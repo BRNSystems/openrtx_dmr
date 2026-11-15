@@ -1,0 +1,73 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#ifndef OPMODE_CW_H
+#define OPMODE_CW_H
+
+#ifndef __cplusplus
+#error This header is C++ only!
+#endif
+
+#include "OpMode.hpp"
+#include "core/audio_path.h"
+#include "core/audio_stream.h"
+#include "protocols/data/cw.h"
+
+#include <cstddef>
+#include <memory>
+
+class OpMode_CW : public OpMode
+{
+public:
+    OpMode_CW();
+    ~OpMode_CW() override;
+
+    void enable() override;
+    void disable() override;
+    void update(rtxStatus_t *const status, const bool newCfg) override;
+
+    opmode getID() override
+    {
+        return OPMODE_CW;
+    }
+
+private:
+    bool startTx();
+    void updateTx(rtxStatus_t *const status);
+    void stopTx();
+#ifdef CONFIG_DATA_RX
+    bool startRx();
+    void updateRx(rtxStatus_t *const status);
+    void stopRx();
+#endif
+
+    static constexpr size_t TX_BLOCK_SAMPLES = 960U;
+    static constexpr size_t TX_BUFFER_SAMPLES = 2U * TX_BLOCK_SAMPLES;
+    static constexpr uint32_t TX_SAMPLE_RATE = 48000U;
+
+    std::unique_ptr<struct ook_pulse[]> pulses;
+    size_t pulseCount;
+    std::unique_ptr<stream_sample_t[]> sampleBuffer;
+    streamId txStream;
+    pathId txPath;
+    size_t pulseIndex;
+    uint32_t pulseSamplesRemaining;
+    uint32_t tonePhase;
+    uint32_t tonePhaseStep;
+    uint8_t flushBlocks;
+    bool transmitting;
+    bool carrierTx;
+    bool encoderFinished;
+    bool waitPttRelease;
+#ifdef CONFIG_DATA_RX
+    struct cw_decoder decoder;
+    std::unique_ptr<stream_sample_t[]> rxBuffer;
+    streamId rxStream;
+    pathId rxPath;
+#endif
+};
+
+#endif // OPMODE_CW_H

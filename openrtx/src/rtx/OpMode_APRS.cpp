@@ -1,0 +1,340 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include "hwconfig.h"
+#ifdef CONFIG_APRS
+
+#include "rtx/OpMode_APRS.hpp"
+
+#include <cstring>
+
+#include "core/state.h"
+#include "interfaces/platform.h"
+#include "interfaces/radio.h"
+#include "protocols/data/aprs.h"
+
+OpMode_APRS::OpMode_APRS() : frameBits(0U), txStream(-1), txPath(-1),
+                             flushBlocks(0U), txRunning(false),
+                             messengerTx(false), encoderFinished(false),
+                             waitPttRelease(true)
+{
+#ifdef CONFIG_DATA_RX
+    rxStream = -1;
+    rxPath = -1;
+#endif
+}
+
+OpMode_APRS::~OpMode_APRS()
+{
+    disable();
+}
+
+void OpMode_APRS::enable()
+{
+    txRunning = false;
+    messengerTx = false;
+    encoderFinished = false;
+    flushBlocks = 0U;
+    waitPttRelease = !platform_getPttStatus();
+}
+
+void OpMode_APRS::disable()
+{
+    stopTx();
+#ifdef CONFIG_DATA_RX
+    stopRx();
+#endif
+    radio_disableRtx();
+    platform_ledOff(RED);
+}
+
+bool OpMode_APRS::startTx(const bool message)
+{
+    if (!message && ((state.gps_data.fix_quality == 0U) ||
+                     (state.gps_data.fix_type < FIX_TYPE_2D)))
+        return false;
+
+#ifdef CONFIG_DATA_RX
+    stopRx();
+#endif
+
+    struct ax25_address source = {};
+    size_t callLength = 0U;
+    while ((callLength < sizeof(source.callsign) - 1U) &&
+           (state.settings.callsign[callLength] != '\0')) {
+        char character = state.settings.callsign[callLength];
+        if ((character >= 'a') && (character <= 'z'))
+            character = (char)(character - 'a' + 'A');
+        source.callsign[callLength] = character;
+        callLength++;
+    }
+    source.callsign[callLength] = '\0';
+    source.ssid = 0U;
+
+    frame = std::make_unique<uint8_t[]>(AX25_FRAME_CAPACITY);
+    const bool encoded = message
+        ? aprs_encode_message_frame(&source, state.settings.aprs_message_to,
+                                    state.settings.aprs_message_text,
+                                    frame.get(), AX25_FRAME_CAPACITY, &frameBits)
+        : aprs_encode_position_frame(&source, state.gps_data.latitude,
+                                     state.gps_data.longitude, '/', '>', "",
+                                     frame.get(), AX25_FRAME_CAPACITY,
+                                     &frameBits);
+    if (!encoded ||
+        !ax25_modulator_init(&modulator, frame.get(), AX25_FRAME_CAPACITY,
+                             frameBits, TX_SAMPLE_RATE, 10000U)) {
+        frame.reset();
+        return false;
+    }
+
+    sampleBuffer = std::make_unique<stream_sample_t[]>(TX_BUFFER_SAMPLES);
+    memset(sampleBuffer.get(), 0, TX_BUFFER_SAMPLES * sizeof(stream_sample_t));
+    txPath = audioPath_request(SOURCE_MCU, SINK_RTX, PRIO_TX);
+    if (txPath < 0) {
+        sampleBuffer.reset();
+        frame.reset();
+        return false;
+    }
+
+    radio_enableTx();
+    txStream = audioStream_start(txPath, sampleBuffer.get(), TX_BUFFER_SAMPLES,
+                                 TX_SAMPLE_RATE, STREAM_OUTPUT | BUF_CIRC_DOUBLE);
+    if (txStream < 0) {
+        radio_disableRtx();
+        audioPath_release(txPath);
+        txPath = -1;
+        sampleBuffer.reset();
+        frame.reset();
+        return false;
+    }
+
+    txRunning = true;
+    encoderFinished = false;
+    flushBlocks = 0U;
+    return true;
+}
+
+void OpMode_APRS::updateTx(rtxStatus_t *const status)
+{
+    stream_sample_t *idleBuffer = outputStream_getIdleBuffer(txStream);
+    if (idleBuffer == nullptr) {
+        finishTx(status);
+        status->opStatus = OFF;
+        return;
+    }
+
+    if (encoderFinished) {
+        memset(idleBuffer, 0, TX_BLOCK_SAMPLES * sizeof(stream_sample_t));
+        if (!outputStream_sync(txStream, true)) {
+            finishTx(status);
+            status->opStatus = OFF;
+            return;
+        }
+        if (++flushBlocks >= 2U) {
+            finishTx(status);
+            status->opStatus = OFF;
+        }
+        return;
+    }
+
+    const size_t generated = ax25_modulator_generate(&modulator, idleBuffer,
+                                                      TX_BLOCK_SAMPLES);
+    if (generated < TX_BLOCK_SAMPLES) {
+        memset(idleBuffer + generated, 0,
+               (TX_BLOCK_SAMPLES - generated) * sizeof(stream_sample_t));
+        encoderFinished = true;
+        flushBlocks = 0U;
+    }
+
+    if (!outputStream_sync(txStream, true)) {
+        finishTx(status);
+        status->opStatus = OFF;
+    }
+}
+
+void OpMode_APRS::finishTx(rtxStatus_t *const status)
+{
+    if (messengerTx) {
+        status->smsTxGeneration++;
+        messengerTx = false;
+    }
+    stopTx();
+}
+
+void OpMode_APRS::stopTx()
+{
+    if (txStream >= 0) {
+        audioStream_stop(txStream);
+        txStream = -1;
+    }
+    if (txPath >= 0) {
+        audioPath_release(txPath);
+        txPath = -1;
+    }
+    if (txRunning)
+        radio_disableRtx();
+
+    sampleBuffer.reset();
+    frame.reset();
+    frameBits = 0U;
+    txRunning = false;
+    messengerTx = false;
+}
+
+#ifdef CONFIG_DATA_RX
+bool OpMode_APRS::startRx()
+{
+    if (rxStream >= 0)
+        return true;
+
+    constexpr size_t RX_BLOCK_SAMPLES = 480U;
+    rxPath = audioPath_request(SOURCE_RTX, SINK_MCU, PRIO_RX);
+    if (rxPath < 0)
+        return false;
+
+    rxBuffer = std::make_unique<stream_sample_t[]>(2U * RX_BLOCK_SAMPLES);
+    memset(rxBuffer.get(), 0, 2U * RX_BLOCK_SAMPLES * sizeof(stream_sample_t));
+    if (!ax25_afsk_decoder_init(&decoder, 24000U)) {
+        audioPath_release(rxPath);
+        rxPath = -1;
+        rxBuffer.reset();
+        return false;
+    }
+
+    rxStream = audioStream_start(rxPath, rxBuffer.get(), 2U * RX_BLOCK_SAMPLES,
+                                 24000U, STREAM_INPUT | BUF_CIRC_DOUBLE);
+    if (rxStream < 0) {
+        audioPath_release(rxPath);
+        rxPath = -1;
+        rxBuffer.reset();
+        return false;
+    }
+    return true;
+}
+
+static bool callsign_matches(const char *left, const char *right)
+{
+    for (size_t i = 0U; i < 10U; i++) {
+        char leftChar = left[i];
+        char rightChar = right[i];
+        if ((leftChar >= 'a') && (leftChar <= 'z'))
+            leftChar = (char)(leftChar - 'a' + 'A');
+        if ((rightChar >= 'a') && (rightChar <= 'z'))
+            rightChar = (char)(rightChar - 'a' + 'A');
+        if (leftChar != rightChar)
+            return false;
+        if (leftChar == '\0')
+            return true;
+    }
+    return true;
+}
+
+void OpMode_APRS::updateRx(rtxStatus_t *const status)
+{
+    if ((rxStream < 0) && !startRx())
+        return;
+
+    const dataBlock_t block = inputStream_getData(rxStream);
+    if ((block.data == nullptr) || (block.len == 0U))
+        return;
+
+    struct ax25_address destination = {};
+    struct ax25_address source = {};
+    uint8_t information[APRS_POSITION_MAX_LENGTH + 1U];
+    size_t informationLength = 0U;
+    if (!ax25_afsk_decoder_process(&decoder, block.data, block.len,
+                                   &destination, &source, information,
+                                   sizeof(information), &informationLength))
+        return;
+
+    if (!callsign_matches(destination.callsign, "APRS"))
+        return;
+
+    char addressee[10];
+    char text[APRS_MESSAGE_MAX_LENGTH + 1U];
+    size_t textLength = 0U;
+    if (!aprs_decode_message(information, informationLength, addressee,
+                             sizeof(addressee), text, sizeof(text),
+                             &textLength))
+        return;
+
+    if (!callsign_matches(addressee, state.settings.callsign) &&
+        !callsign_matches(addressee, "ALL"))
+        return;
+
+    strncpy(status->smsRxSourceCall, source.callsign,
+            sizeof(status->smsRxSourceCall) - 1U);
+    if (source.ssid != 0U) {
+        const size_t used = strlen(status->smsRxSourceCall);
+        if (used + 2U < sizeof(status->smsRxSourceCall))
+            sniprintf(status->smsRxSourceCall + used,
+                      sizeof(status->smsRxSourceCall) - used, "-%u",
+                      source.ssid);
+    }
+    strncpy(status->smsRxDestinationCall, addressee,
+            sizeof(status->smsRxDestinationCall) - 1U);
+    status->smsRxText[0] = '\0';
+    memcpy(status->smsRxText, text, textLength);
+    status->smsRxText[textLength] = '\0';
+    status->smsRxTransport = SMS_TRANSPORT_APRS;
+    status->smsRxGeneration++;
+}
+
+void OpMode_APRS::stopRx()
+{
+    if (rxStream >= 0) {
+        audioStream_terminate(rxStream);
+        rxStream = -1;
+    }
+    if (rxPath >= 0) {
+        audioPath_release(rxPath);
+        rxPath = -1;
+    }
+    rxBuffer.reset();
+}
+#endif
+
+void OpMode_APRS::update(rtxStatus_t *const status, const bool newCfg)
+{
+    (void)newCfg;
+    if (status->opStatus == OFF) {
+        radio_enableRx();
+        status->opStatus = RX;
+    }
+
+    const bool sendRequested = status->smsTxRequest == SMS_TX_REQUEST_APRS;
+    if (sendRequested)
+        status->smsTxRequest = SMS_TX_REQUEST_NONE;
+
+    const bool ptt = platform_getPttStatus();
+    if (!ptt)
+        waitPttRelease = true;
+
+    if (!txRunning && (sendRequested || (ptt && waitPttRelease)) &&
+        (status->txDisable == 0U)) {
+        if (!sendRequested)
+            waitPttRelease = false;
+        if (startTx(sendRequested)) {
+            messengerTx = sendRequested;
+            status->opStatus = TX;
+        } else if (sendRequested) {
+            status->smsTxGeneration++;
+        }
+    }
+
+    if (txRunning) {
+        platform_ledOn(RED);
+        updateTx(status);
+    } else {
+        platform_ledOff(RED);
+#ifdef CONFIG_DATA_RX
+        if (!ptt)
+            updateRx(status);
+#endif
+    }
+}
+
+#endif

@@ -10,6 +10,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "rtx/rtx.h"
+#if defined(CONFIG_OOK) || defined(CONFIG_CW)
+#include "protocols/data/ook.h"
+#include <stddef.h>
+#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -76,6 +80,14 @@ void radio_enableRx();
  * Enable the TX stage.
  */
 void radio_enableTx();
+
+#if defined(CONFIG_OOK) || defined(CONFIG_CW)
+/** Start a timer-driven keyed-carrier pulse sequence while the radio is in TX. */
+int radio_ookTransmit(const struct ook_pulse *pulses, size_t count);
+
+/** Return true while the keyed-carrier pulse sequence is being emitted. */
+bool radio_ookActive();
+#endif
 
 /**
  * Disable both the RX and TX stages, as long as transmission of CTC/DCS code

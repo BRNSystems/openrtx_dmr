@@ -13,6 +13,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#define OOK_REMOTE_PROFILE_COUNT 4U
+#define OOK_REMOTE_NAME_SIZE 16U
+#define OOK_MAX_PULSES_PER_FRAME 132U
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -31,6 +35,19 @@ struct ook_pulse
 {
     bool carrier_on;
     uint32_t duration_us;
+};
+
+/** Persistent fixed-code remote parameters; rolling-code systems are excluded. */
+struct ook_remote_profile
+{
+    char name[OOK_REMOTE_NAME_SIZE];
+    uint32_t code;
+    uint32_t pulse_us;
+    uint16_t repeats;
+    uint8_t protocol;
+    uint8_t argument;
+    uint8_t extra;
+    bool configured;
 };
 
 /**

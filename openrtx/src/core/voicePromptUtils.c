@@ -124,6 +124,22 @@ void vp_announceRadioMode(const uint8_t mode, const enum vpQueueFlags flags)
         case OPMODE_M17:
             vp_queueStringTableEntry(&currentLanguage->m17);
             break;
+
+        case OPMODE_RTTY:
+            vp_queueString("RTTY", vpAnnounceCommonSymbols);
+            break;
+
+        case OPMODE_POCSAG:
+            vp_queueString("POCSAG", vpAnnounceCommonSymbols);
+            break;
+
+        case OPMODE_OOK:
+            vp_queueString("OOK", vpAnnounceCommonSymbols);
+            break;
+
+        case OPMODE_APRS:
+            vp_queueString("APRS", vpAnnounceCommonSymbols);
+            break;
     }
 
     playIfNeeded(flags);

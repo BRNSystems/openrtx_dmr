@@ -37,6 +37,7 @@ extern const struct Adc adc1;
 
 /* Device supports an optional GPS chip */
 #define CONFIG_GPS
+#define CONFIG_APRS
 #define CONFIG_GPS_STM32_USART1
 #define CONFIG_NMEA_RBUF_SIZE 128
 
@@ -65,6 +66,14 @@ extern const struct Adc adc1;
 
 /* Device supports DMR mode (proof of concept, needs the TYT codec image) */
 #define CONFIG_DMR
+#define CONFIG_RTTY
+#define CONFIG_POCSAG
+#define CONFIG_OOK
+#define CONFIG_CW
+#define CONFIG_SSTV
+#define CONFIG_SMS_HISTORY
+#define CONFIG_CPS_EDIT
+#define CONFIG_MASTER_TX_POWER
 
 /* TX power levels, in mW: the Plus 10W offers 1W, 5W and 10W */
 #ifdef PLATFORM_MDUV3x0P

@@ -15,6 +15,9 @@
 #include "core/event.h"
 #include "hwconfig.h"
 #include "core/ui.h"
+#ifdef CONFIG_SMS_HISTORY
+#include "protocols/data/sms_history.h"
+#endif
 
 // Maximum menu entry length
 #define MAX_ENTRY_LEN 21
@@ -35,7 +38,16 @@ enum uiScreen
     MENU_TOP,
     MENU_BANK,
     MENU_CHANNEL,
+#ifdef CONFIG_CPS_EDIT
+    CHANNEL_EDIT,
+#endif
     MENU_CONTACTS,
+#ifdef CONFIG_SMS_HISTORY
+    SMS_MENU,
+    SMS_COMPOSE,
+    SMS_INBOX,
+    SMS_READ,
+#endif
     MENU_GPS,
     MENU_SETTINGS,
     MENU_BACKUP_RESTORE,
@@ -48,6 +60,19 @@ enum uiScreen
     SETTINGS_DISPLAY,
     SETTINGS_GPS,
     SETTINGS_RADIO,
+#ifdef CONFIG_RTTY
+    SETTINGS_RTTY,
+#endif
+#ifdef CONFIG_POCSAG
+    SETTINGS_POCSAG,
+#endif
+#ifdef CONFIG_OOK
+    SETTINGS_OOK,
+    SETTINGS_OOK_PROFILE,
+#endif
+#ifdef CONFIG_CW
+    SETTINGS_CW,
+#endif
     SETTINGS_M17,
     SETTINGS_FM,
 #ifdef CONFIG_DMR
@@ -64,6 +89,22 @@ enum SetRxTx
     SET_TX
 };
 
+#ifdef CONFIG_SMS_HISTORY
+enum smsMenuItem
+{
+    SMS_MENU_NEW = 0,
+    SMS_MENU_INBOX,
+};
+
+enum smsComposeItem
+{
+    SMS_COMPOSE_TRANSPORT = 0,
+    SMS_COMPOSE_RECIPIENT,
+    SMS_COMPOSE_MESSAGE,
+    SMS_COMPOSE_SEND,
+};
+#endif
+
 // This enum is needed to have item numbers that match
 // menu elements even if some elements may be missing (GPS)
 enum menuItems
@@ -79,6 +120,20 @@ enum menuItems
     M_ABOUT
 };
 
+#ifdef CONFIG_CPS_EDIT
+enum channelEditItems
+{
+    CH_EDIT_NAME = 0,
+    CH_EDIT_MODE,
+    CH_EDIT_RX_FREQ,
+    CH_EDIT_TX_FREQ,
+    CH_EDIT_POWER,
+    CH_EDIT_BANDWIDTH,
+    CH_EDIT_RX_ONLY,
+    CH_EDIT_SAVE,
+};
+#endif
+
 enum settingsItems
 {
     S_DISPLAY = 0,
@@ -89,6 +144,18 @@ enum settingsItems
     S_GPS,
 #endif
     S_RADIO,
+#ifdef CONFIG_RTTY
+    S_RTTY,
+#endif
+#ifdef CONFIG_POCSAG
+    S_POCSAG,
+#endif
+#ifdef CONFIG_OOK
+    S_OOK,
+#endif
+#ifdef CONFIG_CW
+    S_CW,
+#endif
 #ifdef CONFIG_M17
     S_M17,
 #endif
@@ -141,6 +208,10 @@ enum settingsRadioItems
     R_OFFSET,
     R_DIRECTION,
     R_STEP,
+#ifdef CONFIG_MASTER_TX_POWER
+    R_TX_POWER,
+    R_TX_POWER_CUSTOM,
+#endif
 };
 
 enum settingsM17Items
@@ -150,6 +221,49 @@ enum settingsM17Items
     M17_CAN,
     M17_CAN_RX
 };
+
+#ifdef CONFIG_RTTY
+enum settingsRTTYItems
+{
+    RTTY_TEXT = 0,
+    RTTY_SMS_MODE,
+    RTTY_SMS_SOURCE,
+    RTTY_SMS_DESTINATION,
+};
+#endif
+
+#ifdef CONFIG_POCSAG
+enum settingsPOCSAGItems
+{
+    POCSAG_RIC = 0,
+    POCSAG_BAUD,
+    POCSAG_TEXT,
+    POCSAG_OWN_RIC,
+};
+#endif
+
+#ifdef CONFIG_OOK
+enum ookProfileEditItems
+{
+    OOK_PROFILE_NAME = 0,
+    OOK_PROFILE_PROTOCOL,
+    OOK_PROFILE_CODE,
+    OOK_PROFILE_ARGUMENT,
+    OOK_PROFILE_EXTRA,
+    OOK_PROFILE_PULSE,
+    OOK_PROFILE_REPEATS,
+    OOK_PROFILE_SAVE,
+};
+#endif
+
+#ifdef CONFIG_CW
+enum settingsCWItems
+{
+    CW_TEXT = 0,
+    CW_WPM,
+    CW_KEYING,
+};
+#endif
 
 enum settingsDMRItems
 {
@@ -234,6 +348,37 @@ typedef struct ui_state_t
     long long m17_meta_text_last_scroll_tick;
     char new_meta_text[53];
     bool edit_meta_text;
+#ifdef CONFIG_RTTY
+    char new_rtty_text[53];
+    bool edit_rtty_text;
+    bool edit_rtty_sms_id;
+#endif
+#ifdef CONFIG_POCSAG
+    char new_pocsag_text[41];
+    bool edit_pocsag_text;
+    bool edit_pocsag_ric;
+#endif
+#ifdef CONFIG_OOK
+    struct ook_remote_profile edit_ook_profile;
+    uint8_t edit_ook_profile_index;
+    char new_ook_number[11];
+    bool edit_ook_name;
+    bool edit_ook_number_active;
+#endif
+#ifdef CONFIG_CW
+    char new_cw_text[53];
+    bool edit_cw_text;
+#endif
+#ifdef CONFIG_SMS_HISTORY
+    uint8_t sms_transport;
+    char new_sms_target[10];
+    char new_sms_text[SMS_HISTORY_TEXT_SIZE];
+    bool edit_sms_target;
+    bool edit_sms_text;
+    struct sms_history_entry sms_history[8];
+    uint8_t sms_history_count;
+    uint8_t sms_history_selected;
+#endif
 #ifdef CONFIG_RTC
     // Variables used for Time & Date input
     datetime_t new_timedate;
@@ -241,6 +386,13 @@ typedef struct ui_state_t
     char new_time_buf[9];
 #endif
     char new_callsign[10];
+#ifdef CONFIG_CPS_EDIT
+    channel_t edit_channel;
+    uint16_t edit_channel_position;
+    char new_channel_name[CPS_STR_SIZE + 1U];
+    bool edit_channel_name;
+    bool edit_channel_value;
+#endif
     freq_t new_offset;
     // Which state to return to when we exit menu
     uint8_t last_main_state;
@@ -258,6 +410,23 @@ extern const char *settings_items[];
 extern const char *display_items[];
 extern const char *settings_gps_items[];
 extern const char *settings_radio_items[];
+#ifdef CONFIG_CPS_EDIT
+extern const char *channel_edit_items[];
+#endif
+#ifdef CONFIG_RTTY
+extern const char *settings_rtty_items[];
+#endif
+#ifdef CONFIG_POCSAG
+extern const char *settings_pocsag_items[];
+#endif
+#ifdef CONFIG_OOK
+extern const char *settings_ook_items[];
+extern const char *ook_profile_edit_items[];
+#endif
+#ifdef CONFIG_CW
+extern const char *settings_cw_items[];
+extern const uint8_t settings_cw_num;
+#endif
 extern const char *settings_m17_items[];
 extern const char *settings_dmr_items[];
 extern const char *settings_fm_items[];
@@ -270,6 +439,19 @@ extern const uint8_t settings_num;
 extern const uint8_t display_num;
 extern const uint8_t settings_gps_num;
 extern const uint8_t settings_radio_num;
+#ifdef CONFIG_CPS_EDIT
+extern const uint8_t channel_edit_num;
+#endif
+#ifdef CONFIG_RTTY
+extern const uint8_t settings_rtty_num;
+#endif
+#ifdef CONFIG_POCSAG
+extern const uint8_t settings_pocsag_num;
+#endif
+#ifdef CONFIG_OOK
+extern const uint8_t settings_ook_num;
+extern const uint8_t ook_profile_edit_num;
+#endif
 extern const uint8_t settings_m17_num;
 extern const uint8_t settings_dmr_num;
 extern const uint8_t settings_fm_num;
@@ -281,5 +463,27 @@ extern const color_t color_black;
 extern const color_t color_grey;
 extern const color_t color_white;
 extern const color_t yellow_fab413;
+
+#ifdef CONFIG_RTTY
+void _ui_drawSettingsRTTY(ui_state_t *ui_state);
+#endif
+#ifdef CONFIG_POCSAG
+void _ui_drawSettingsPOCSAG(ui_state_t *ui_state);
+#endif
+#ifdef CONFIG_OOK
+void _ui_drawSettingsOOK(ui_state_t *ui_state);
+#endif
+#ifdef CONFIG_CW
+void _ui_drawSettingsCW(ui_state_t *ui_state);
+#endif
+#ifdef CONFIG_SMS_HISTORY
+void _ui_drawSmsMenu(ui_state_t *ui_state);
+void _ui_drawSmsCompose(ui_state_t *ui_state);
+void _ui_drawSmsInbox(ui_state_t *ui_state);
+void _ui_drawSmsRead(ui_state_t *ui_state);
+#endif
+#ifdef CONFIG_CPS_EDIT
+void _ui_drawChannelEdit(ui_state_t *ui_state);
+#endif
 
 #endif /* UI_DEFAULT_H */

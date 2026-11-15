@@ -53,16 +53,33 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/audio_stream.c',
                'openrtx/src/core/audio_path.cpp',
                'openrtx/src/core/data_conversion.c',
+               'openrtx/src/core/tx_power.c',
                'openrtx/src/core/memory_profiling.cpp',
                'openrtx/src/core/voicePrompts.c',
                'openrtx/src/core/voicePromptUtils.c',
                'openrtx/src/core/voicePromptData.S',
                'openrtx/src/core/nvmem_access.c',
                'openrtx/src/protocols/data/ook.c',
+               'openrtx/src/protocols/data/ax25.c',
+               'openrtx/src/protocols/data/ax25_modulator.c',
+               'openrtx/src/protocols/data/ax25_demodulator.c',
+               'openrtx/src/protocols/data/aprs.c',
+               'openrtx/src/protocols/data/cw.c',
+               'openrtx/src/protocols/data/sstv.c',
+               'openrtx/src/protocols/data/sms_history.c',
                'openrtx/src/protocols/data/pocsag.c',
+               'openrtx/src/protocols/data/pocsag_modulator.c',
+               'openrtx/src/protocols/data/rtty.c',
+               'openrtx/src/protocols/data/rtty_sms.c',
                'openrtx/src/rtx/rtx.cpp',
                'openrtx/src/rtx/OpMode_FM.cpp',
+               'openrtx/src/rtx/OpMode_APRS.cpp',
+               'openrtx/src/rtx/OpMode_CW.cpp',
+               'openrtx/src/rtx/OpMode_SSTV.cpp',
                'openrtx/src/rtx/OpMode_M17.cpp',
+               'openrtx/src/rtx/OpMode_OOK.cpp',
+               'openrtx/src/rtx/OpMode_POCSAG.cpp',
+               'openrtx/src/rtx/OpMode_RTTY.cpp',
                'openrtx/src/protocols/M17/DSP.cpp',
                'openrtx/src/protocols/M17/Golay.cpp',
                'openrtx/src/protocols/M17/MetaText.cpp',
@@ -1363,6 +1380,42 @@ ook_test = executable('ook_test',
                        sources : unit_test_src + ['tests/unit/ook.cpp'],
                        kwargs  : unit_test_opts)
 
+ax25_test = executable('ax25_test',
+                       sources : unit_test_src + ['tests/unit/ax25.cpp'],
+                       kwargs  : unit_test_opts)
+
+aprs_test = executable('aprs_test',
+                       sources : unit_test_src + ['tests/unit/aprs.cpp'],
+                       kwargs  : unit_test_opts)
+
+ax25_modulator_test = executable('ax25_modulator_test',
+                                 sources : unit_test_src + ['tests/unit/ax25_modulator.cpp'],
+                                 kwargs  : unit_test_opts)
+
+cw_test = executable('cw_test',
+                      sources : unit_test_src + ['tests/unit/cw.cpp'],
+                      kwargs  : unit_test_opts)
+
+sstv_test = executable('sstv_test',
+                        sources : unit_test_src + ['tests/unit/sstv.cpp'],
+                        kwargs  : unit_test_opts)
+
+sms_history_test = executable('sms_history_test',
+                              sources : unit_test_src + ['tests/unit/sms_history.cpp'],
+                              kwargs  : unit_test_opts)
+
+tx_power_test = executable('tx_power_test',
+                           sources : unit_test_src + ['tests/unit/tx_power.cpp'],
+                           kwargs  : unit_test_opts)
+
+rtty_test = executable('rtty_test',
+                       sources : unit_test_src + ['tests/unit/rtty.cpp'],
+                       kwargs  : unit_test_opts)
+
+rtty_sms_test = executable('rtty_sms_test',
+                            sources : unit_test_src + ['tests/unit/rtty_sms.cpp'],
+                            kwargs  : unit_test_opts)
+
 # Baseband replay (tests/platform/M17Replay.hpp): a command line tool and a
 # unit test replaying a committed recording through the same class. The test
 # gets the asset directory as an absolute path so it does not depend on the
@@ -1394,7 +1447,16 @@ test('Codeplug Test',         cps_test)
 ## test('Linux InputStream Test', linux_inputStream_test)
 test('minmea conversion Test', minmea_conversion_test)
 test('OOK waveform Test', ook_test)
+test('AX.25 frame Test', ax25_test)
+test('APRS position Test', aprs_test)
+test('AX.25 AFSK modulator Test', ax25_modulator_test)
+test('CW keyer Test', cw_test)
+test('SSTV Martin M1 Test', sstv_test)
+test('SMS history Test', sms_history_test)
+test('TX power levels Test', tx_power_test)
 test('POCSAG codec Test', pocsag_test)
+test('RTTY encoder Test', rtty_test)
+test('RTTY SMS framing Test', rtty_sms_test)
 test('UI Check Standby Test', ui_check_standby_test)
 test('M17 Packet Frame Test', m17_packet_test)
 test('DSP Oversampling Test', dsp_oversampling_test)

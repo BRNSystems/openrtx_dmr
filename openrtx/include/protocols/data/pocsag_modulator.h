@@ -1,0 +1,95 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#ifndef POCSAG_MODULATOR_H
+#define POCSAG_MODULATOR_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "protocols/data/pocsag.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** State for streaming packed POCSAG bits as NRZ baseband samples. */
+struct pocsag_modulator
+{
+    const uint8_t *frame;
+    size_t bit_count;
+    size_t bit_position;
+    uint64_t sample_phase;
+    uint32_t sample_rate;
+    uint16_t baud;
+    int16_t amplitude;
+    bool inverted;
+};
+
+/** State for streaming POCSAG NRZ discriminator samples into the decoder. */
+struct pocsag_demodulator
+{
+    uint8_t frame[POCSAG_BATCH_COUNT * POCSAG_BATCH_BYTES];
+    uint32_t sample_rate;
+    uint32_t baud;
+    uint32_t bit_phase;
+    uint32_t sync_shift;
+    size_t capture_bits;
+    uint8_t sync_bits;
+    bool level;
+    bool previous_level;
+    bool timing_locked;
+    bool capturing;
+    bool inverted;
+};
+
+/**
+ * Initialise a POCSAG NRZ sample stream.
+ *
+ * Logical one is mapped to negative baseband (lower RF frequency) unless
+ * `inverted` is true. The frame is consumed MSB first and must remain valid
+ * until generation completes.
+ *
+ * @return true on success.
+ */
+bool pocsag_modulator_init(struct pocsag_modulator *modulator,
+                           const uint8_t *frame, size_t frame_size,
+                           uint32_t sample_rate, uint16_t baud,
+                           int16_t amplitude, bool inverted);
+
+/**
+ * Generate up to `capacity` samples into a caller-owned buffer.
+ *
+ * @return number of samples produced; zero after the frame is complete.
+ */
+size_t pocsag_modulator_generate(struct pocsag_modulator *modulator,
+                                 int16_t *output, size_t capacity);
+
+/**
+ * Initialise a POCSAG NRZ discriminator receiver.
+ *
+ * @return true on success.
+ */
+bool pocsag_demodulator_init(struct pocsag_demodulator *demodulator,
+                             uint32_t sample_rate, uint16_t baud);
+
+/**
+ * Consume discriminator samples and attempt a decode after a complete batch
+ * pair is acquired. The output text is only modified when a page is decoded.
+ *
+ * @return true when a page was decoded.
+ */
+bool pocsag_demodulator_process(struct pocsag_demodulator *demodulator,
+                                const int16_t *samples, size_t sample_count,
+                                uint32_t *sender, char *message,
+                                size_t message_capacity);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // POCSAG_MODULATOR_H

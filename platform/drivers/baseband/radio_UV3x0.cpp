@@ -12,9 +12,14 @@
 #include "hwconfig.h"
 #include <algorithm>
 #include "core/utils.h"
+#include "core/tx_power.h"
 #include "radioUtils.h"
 #include "drivers/baseband/HR_C6000.h"
 #include "drivers/baseband/AT1846S.h"
+#ifdef CONFIG_OOK
+#include "core/nvmem_device.h"
+#include <errno.h>
+#endif
 
 
 static const rtxStatus_t *config;                // Pointer to data structure with radio configuration
@@ -22,74 +27,274 @@ static const rtxStatus_t *config;                // Pointer to data structure wi
 static mduv3x0Calib_t calData;                   // Calibration data
 static Band    currRxBand = BND_NONE;            // Current band for RX
 static Band    currTxBand = BND_NONE;            // Current band for TX
+static uint8_t txpwr_very_lo = 0;
 static uint8_t txpwr_lo   = 0;                   // APC voltage for TX output power control, low power
-#ifdef PLATFORM_MDUV3x0P
 static uint8_t txpwr_mid  = 0;                   // APC voltage for TX output power control, mid power
-#endif
 static uint8_t txpwr_hi   = 0;                   // APC voltage for TX output power control, high power
 static uint8_t rxModBias  = 0;                   // VCXO bias for RX
 static uint8_t txModBias  = 0;                   // VCXO bias for TX
 
 static enum opstatus radioStatus;                // Current operating status
 
-HR_C6000 C6000((const struct spiDevice *) &c6000_spi, { DMR_CS }); // HR_C6000 driver
-static AT1846S& at1846s = AT1846S::instance();   // AT1846S driver
+#if defined(CONFIG_OOK) || defined(CONFIG_CW)
+static const struct ook_pulse *ookPulses;
+static volatile size_t ookPulseCount;
+static volatile size_t ookPulseIndex;
+static volatile bool ookRunning;
 
-#ifdef PLATFORM_MDUV3x0P
-/*
- * MD-UV380 Plus 10W: factors converting the factory low, mid and high power
- * calibration values into the APC drive for 1W, 5W and 10W. Taken from
- * fractionalPowers in calibrationReadFactory(), OpenGD77 MDUV380 firmware,
- * application/source/functions/calibration.c, release 20260130.
- */
-static constexpr float PWR_SCALE_VHF[] = {0.65f, 1.25f, 1.40f};
-static constexpr float PWR_SCALE_UHF[] = {0.70f, 1.20f, 1.35f};
-
-static uint8_t scaleApc(const uint8_t value, const float factor)
+static void ookStopTimer()
 {
-    float apc = static_cast< float >(value) * factor;
-    return static_cast< uint8_t >(std::min(apc, 255.0f));
+    TIM5->CR1 = 0U;
+    TIM5->DIER = 0U;
+    TIM5->SR = 0U;
+    gpio_clearPin(TX_PA_EN);
+    gpio_clearPin(RF_APC_SW);
+    ookRunning = false;
+}
+
+void TIM5_IRQHandler()
+{
+    if ((TIM5->SR & TIM_SR_UIF) == 0U)
+        return;
+
+    TIM5->SR = 0U;
+    ookPulseIndex++;
+    if (ookPulseIndex >= ookPulseCount) {
+        ookStopTimer();
+        return;
+    }
+
+    const struct ook_pulse *pulse = &ookPulses[ookPulseIndex];
+    if (pulse->carrier_on) {
+        gpio_setPin(TX_PA_EN);
+        gpio_setPin(RF_APC_SW);
+    } else {
+        gpio_clearPin(TX_PA_EN);
+        gpio_clearPin(RF_APC_SW);
+    }
+
+    TIM5->CNT = 0U;
+    TIM5->ARR = pulse->duration_us - 1U;
+    TIM5->EGR = TIM_EGR_UG;
+    TIM5->SR = 0U;
+    TIM5->CR1 = TIM_CR1_CEN;
+}
+
+int radio_ookTransmit(const struct ook_pulse *pulses, const size_t count)
+{
+    if ((pulses == NULL) || (count == 0U) || (config->txDisable != 0U) ||
+        (radioStatus != TX) ||
+        ((config->opMode != OPMODE_OOK) &&
+         ((config->opMode != OPMODE_CW) || !config->cwCarrierKeying)))
+        return -EINVAL;
+
+    ookStopTimer();
+    ookPulses = pulses;
+    ookPulseCount = count;
+    ookPulseIndex = 0U;
+
+    RCC->APB1ENR |= RCC_APB1ENR_TIM5EN;
+    TIM5->CR1 = 0U;
+    TIM5->PSC = 83U;
+    TIM5->ARR = pulses[0].duration_us - 1U;
+    TIM5->CNT = 0U;
+    TIM5->DIER = TIM_DIER_UIE;
+    TIM5->EGR = TIM_EGR_UG;
+    TIM5->SR = 0U;
+    NVIC_SetPriority(TIM5_IRQn, 2U);
+    NVIC_ClearPendingIRQ(TIM5_IRQn);
+    NVIC_EnableIRQ(TIM5_IRQn);
+
+    if (pulses[0].carrier_on) {
+        gpio_setPin(TX_PA_EN);
+        gpio_setPin(RF_APC_SW);
+    }
+
+    ookRunning = true;
+    TIM5->CR1 = TIM_CR1_CEN;
+    return 0;
+}
+
+bool radio_ookActive()
+{
+    return ookRunning;
 }
 #endif
 
-/**
- * Compute the APC voltage for a given output power, interpolating linearly
- * between the calibration points: 1W and 5W on the 5W radios, 1W, 5W and 10W
- * on the Plus 10W.
- *
- * @param power: output power, in mW.
- * @return APC voltage, as an 8 bit DAC value.
- */
-static uint8_t apcFromPower(const uint32_t power)
-{
-    float watts = static_cast< float >(power) / 1000.0f;
+HR_C6000 C6000((const struct spiDevice *) &c6000_spi, { DMR_CS }); // HR_C6000 driver
+static AT1846S& at1846s = AT1846S::instance();   // AT1846S driver
+
+/* Fractional APC interpolation factors from GDCKO calibration/trx code. */
+static constexpr float VERY_LOW_FACTOR_VHF = 0.63f;
+static constexpr float VERY_LOW_FACTOR_UHF = 0.72f;
+static constexpr float LOW_500_FACTOR_VHF = 0.35f;
+static constexpr float LOW_500_FACTOR_UHF = 0.40f;
+static constexpr float LOW_750_FACTOR_VHF = 0.70f;
+static constexpr float LOW_750_FACTOR_UHF = 0.70f;
+static constexpr float MID_SCALE_VHF = 1.00f;
+static constexpr float MID_SCALE_UHF = 1.05f;
+static constexpr float HIGH_SCALE_VHF = 1.10f;
+static constexpr float HIGH_SCALE_UHF = 1.25f;
+static constexpr float MID_3W_FACTOR_VHF = 0.34f;
+static constexpr float MID_3W_FACTOR_UHF = 0.25f;
+static constexpr float MID_4W_FACTOR_VHF = 0.61f;
+static constexpr float MID_4W_FACTOR_UHF = 0.55f;
 
 #ifdef PLATFORM_MDUV3x0P
-    watts = std::max(std::min(watts, 10.0f), 1.0f);
-
-    float pwrLo = static_cast< float >(txpwr_lo);
-    float pwrHi = static_cast< float >(txpwr_mid);
-    float wLo   = 1.0f;
-    float wHi   = 5.0f;
-
-    if(watts > 5.0f)
-    {
-        pwrLo = static_cast< float >(txpwr_mid);
-        pwrHi = static_cast< float >(txpwr_hi);
-        wLo   = 5.0f;
-        wHi   = 10.0f;
-    }
-
-    float apc = pwrLo + (pwrHi - pwrLo) * (watts - wLo) / (wHi - wLo);
-#else
-    watts = std::max(std::min(watts, 5.0f), 1.0f);
-
-    float pwrHi = static_cast< float >(txpwr_hi);
-    float pwrLo = static_cast< float >(txpwr_lo);
-    float apc   = pwrLo + (pwrHi - pwrLo)/4.0f*(watts - 1.0f);
+static constexpr float PLUS_LOW_SCALE_VHF = 0.65f;
+static constexpr float PLUS_LOW_SCALE_UHF = 0.70f;
+static constexpr float PLUS_MID_SCALE_VHF = 1.25f;
+static constexpr float PLUS_MID_SCALE_UHF = 1.20f;
+static constexpr float PLUS_HIGH_SCALE_VHF = 1.40f;
+static constexpr float PLUS_HIGH_SCALE_UHF = 1.35f;
+static constexpr float PLUS_LOW_500_VHF = 0.58f;
+static constexpr float PLUS_LOW_500_UHF = 0.55f;
+static constexpr float PLUS_LOW_750_VHF = 0.83f;
+static constexpr float PLUS_LOW_750_UHF = 0.75f;
+static constexpr float PLUS_MID_2W_VHF = 0.21f;
+static constexpr float PLUS_MID_2W_UHF = 0.17f;
+static constexpr float PLUS_MID_3W_VHF = 0.45f;
+static constexpr float PLUS_MID_3W_UHF = 0.43f;
 #endif
 
-    return static_cast< uint8_t >(apc);
+static uint8_t clampApc(const float value)
+{
+    return static_cast<uint8_t>(std::max(0.0f, std::min(value, 255.0f)));
+}
+
+static uint8_t scaleApc(const uint8_t value, const float factor)
+{
+    return clampApc(static_cast<float>(value) * factor);
+}
+
+static float interpolateApc(const uint8_t lower, const uint8_t upper,
+                            const float fraction)
+{
+    return static_cast<float>(lower) +
+           (static_cast<float>(upper) - lower) * fraction;
+}
+
+static bool isUhfTx()
+{
+    return currTxBand == BND_UHF;
+}
+
+static float apcForLevel(const uint8_t level)
+{
+    const bool uhf = isUhfTx();
+    const float veryLow = txpwr_very_lo;
+    const float low = txpwr_lo;
+    const float mid = txpwr_mid;
+    const float high = txpwr_hi;
+
+    switch (level) {
+        case TX_POWER_50_MW:
+            return std::max(veryLow - 10.0f, 0.0f);
+        case TX_POWER_250_MW:
+            return veryLow;
+        case TX_POWER_500_MW:
+#ifdef PLATFORM_MDUV3x0P
+            return interpolateApc(txpwr_very_lo, txpwr_lo,
+                                  uhf ? PLUS_LOW_500_UHF : PLUS_LOW_500_VHF);
+#else
+            return interpolateApc(txpwr_very_lo, txpwr_lo,
+                                  uhf ? LOW_500_FACTOR_UHF : LOW_500_FACTOR_VHF);
+#endif
+        case TX_POWER_750_MW:
+#ifdef PLATFORM_MDUV3x0P
+            return interpolateApc(txpwr_very_lo, txpwr_lo,
+                                  uhf ? PLUS_LOW_750_UHF : PLUS_LOW_750_VHF);
+#else
+            return interpolateApc(txpwr_very_lo, txpwr_lo,
+                                  uhf ? LOW_750_FACTOR_UHF : LOW_750_FACTOR_VHF);
+#endif
+        case TX_POWER_1_W:
+            return low;
+        case TX_POWER_2_W:
+#ifdef PLATFORM_MDUV3x0P
+            return interpolateApc(txpwr_lo, txpwr_mid,
+                                  uhf ? PLUS_MID_2W_UHF : PLUS_MID_2W_VHF);
+#else
+            return mid;
+#endif
+        case TX_POWER_3_W:
+#ifdef PLATFORM_MDUV3x0P
+            return interpolateApc(txpwr_lo, txpwr_mid,
+                                  uhf ? PLUS_MID_3W_UHF : PLUS_MID_3W_VHF);
+#else
+            return interpolateApc(txpwr_mid, txpwr_hi,
+                                  uhf ? MID_3W_FACTOR_UHF : MID_3W_FACTOR_VHF);
+#endif
+        case TX_POWER_LEVEL_7:
+#ifdef PLATFORM_MDUV3x0P
+            return mid;
+#else
+            return interpolateApc(txpwr_mid, txpwr_hi,
+                                  uhf ? MID_4W_FACTOR_UHF : MID_4W_FACTOR_VHF);
+#endif
+        case TX_POWER_LEVEL_8:
+            return high;
+        case TX_POWER_CUSTOM:
+        case TX_POWER_LEVEL_COUNT:
+            break;
+    }
+    return low;
+}
+
+static float apcForChannelPower(const uint32_t powerMilliwatts)
+{
+    if (powerMilliwatts == 0U)
+        return 0.0f;
+    if (powerMilliwatts <= 250U)
+        return txpwr_very_lo;
+    if (powerMilliwatts < 1000U)
+        return interpolateApc(txpwr_very_lo, txpwr_lo,
+                              (powerMilliwatts - 250U) / 750.0f);
+
+#ifdef PLATFORM_MDUV3x0P
+    if (powerMilliwatts <= 5000U)
+        return interpolateApc(txpwr_lo, txpwr_mid,
+                              (powerMilliwatts - 1000U) / 4000.0f);
+    return interpolateApc(txpwr_mid, txpwr_hi,
+                          std::min<uint32_t>(powerMilliwatts, 10000U) /
+                                  1000.0f - 5.0f);
+#else
+    if (powerMilliwatts <= 2000U)
+        return interpolateApc(txpwr_lo, txpwr_mid,
+                              (powerMilliwatts - 1000U) / 1000.0f);
+    return interpolateApc(txpwr_mid, txpwr_hi,
+                          (std::min<uint32_t>(powerMilliwatts, 5000U) - 2000U) /
+                              3000.0f);
+#endif
+}
+
+static uint16_t apcDriveFromConfig()
+{
+    const uint8_t level = config->txPowerLevel < TX_POWER_LEVEL_COUNT
+                              ? config->txPowerLevel
+                              : static_cast<uint8_t>(TX_POWER_1_W);
+    const float selectedApc = apcForLevel(level);
+    const uint32_t selectedPower = tx_power_level_mw(level);
+    const uint32_t channelPower = config->txPower;
+    if (channelPower == 0U)
+        return 0U;
+    float apc = selectedApc;
+
+    if (level == TX_POWER_CUSTOM) {
+        const uint16_t customApc =
+            std::min<uint16_t>(config->txPowerCustom, 4095U);
+        const uint16_t channelLimit = static_cast<uint16_t>(
+            clampApc(apcForChannelPower(channelPower)) * 0xFFU);
+        return std::min(customApc, channelLimit);
+    } else if ((selectedPower != 0U) && (channelPower < selectedPower)) {
+        apc = apcForChannelPower(channelPower);
+    }
+
+    const float channelApc = apcForChannelPower(channelPower);
+    if (apc > channelApc)
+        apc = channelApc;
+
+    return static_cast<uint16_t>(clampApc(apc) * 0xFFU);
 }
 
 void radio_init(const rtxStatus_t *rtxState)
@@ -178,6 +383,56 @@ void radio_setOpmode(const enum opmode mode)
             #endif
             break;
 
+        case OPMODE_RTTY:
+            at1846s.setOpMode(AT1846S_OpMode::DMR);
+            at1846s.setBandwidth(AT1846S_BW::_25);
+            C6000.fmMode();
+            C6000.setInputGain(+6);
+            break;
+
+        case OPMODE_POCSAG:
+            at1846s.setOpMode(AT1846S_OpMode::DMR);
+            at1846s.setBandwidth(AT1846S_BW::_25);
+            C6000.fmMode();
+            C6000.setInputGain(+6);
+            break;
+
+#ifdef CONFIG_APRS
+        case OPMODE_APRS:
+            at1846s.setOpMode(AT1846S_OpMode::DMR);
+            at1846s.setBandwidth(AT1846S_BW::_25);
+            C6000.fmMode();
+            C6000.setInputGain(+6);
+            break;
+#endif
+
+#ifdef CONFIG_OOK
+        case OPMODE_OOK:
+            at1846s.setOpMode(AT1846S_OpMode::DMR);
+            at1846s.setBandwidth(AT1846S_BW::_25);
+            C6000.fmMode();
+            C6000.setInputGain(+6);
+            break;
+#endif
+
+#ifdef CONFIG_CW
+        case OPMODE_CW:
+            at1846s.setOpMode(AT1846S_OpMode::DMR);
+            at1846s.setBandwidth(AT1846S_BW::_25);
+            C6000.fmMode();
+            C6000.setInputGain(+6);
+            break;
+#endif
+
+#ifdef CONFIG_SSTV
+        case OPMODE_SSTV:
+            at1846s.setOpMode(AT1846S_OpMode::DMR);
+            at1846s.setBandwidth(AT1846S_BW::_25);
+            C6000.fmMode();
+            C6000.setInputGain(+6);
+            break;
+#endif
+
         default:
             break;
     }
@@ -236,6 +491,8 @@ void radio_enableRx()
 void radio_enableTx()
 {
     if(config->txDisable == 1) return;
+    const bool cwCarrierKeying =
+        (config->opMode == OPMODE_CW) && config->cwCarrierKeying;
 
     gpio_clearPin(VHF_LNA_EN);
     gpio_clearPin(UHF_LNA_EN);
@@ -245,7 +502,7 @@ void radio_enableTx()
     C6000.setModOffset(txModBias);
     at1846s.setFrequency(config->txFrequency);
 
-    DAC->DHR12L1 = apcFromPower(config->txPower) * 0xFF;
+    DAC->DHR12L1 = apcDriveFromConfig();
 
     switch(config->opMode)
     {
@@ -261,6 +518,38 @@ void radio_enableTx()
             C6000.startAnalogTx(TxAudioSource::LINE_IN, FmConfig::BW_25kHz);
             break;
 
+        case OPMODE_RTTY:
+            C6000.startAnalogTx(TxAudioSource::LINE_IN, FmConfig::BW_25kHz);
+            break;
+
+        case OPMODE_POCSAG:
+            C6000.startAnalogTx(TxAudioSource::LINE_IN, FmConfig::BW_25kHz);
+            break;
+
+#ifdef CONFIG_APRS
+        case OPMODE_APRS:
+            C6000.startAnalogTx(TxAudioSource::LINE_IN, FmConfig::BW_25kHz);
+            break;
+#endif
+
+#ifdef CONFIG_OOK
+        case OPMODE_OOK:
+            C6000.startAnalogTx(TxAudioSource::LINE_IN, FmConfig::BW_25kHz);
+            break;
+#endif
+
+#ifdef CONFIG_CW
+        case OPMODE_CW:
+            C6000.startAnalogTx(TxAudioSource::LINE_IN, FmConfig::BW_25kHz);
+            break;
+#endif
+
+#ifdef CONFIG_SSTV
+        case OPMODE_SSTV:
+            C6000.startAnalogTx(TxAudioSource::LINE_IN, FmConfig::BW_25kHz);
+            break;
+#endif
+
         default:
             break;
     }
@@ -270,7 +559,8 @@ void radio_enableTx()
     // beginning of each transmission. This problem is particularly evident in
     // M17 mode because it causes the truncation of the preamble sequence.
     //
-    if(config->opMode != OPMODE_DMR)
+      if((config->opMode != OPMODE_DMR) && (config->opMode != OPMODE_OOK) &&
+          !cwCarrierKeying)
         sleepFor(0, 50);
 
     at1846s.setFuncMode(AT1846S_FuncMode::TX);
@@ -286,7 +576,8 @@ void radio_enableTx()
     }
 
     // In DMR mode the power amplifier is keyed per burst by the DMR driver
-    if(config->opMode != OPMODE_DMR)
+      if((config->opMode != OPMODE_DMR) && (config->opMode != OPMODE_OOK) &&
+          !cwCarrierKeying)
     {
         gpio_setPin(TX_PA_EN);
         gpio_setPin(RF_APC_SW);
@@ -307,6 +598,9 @@ void radio_enableTx()
 
 void radio_disableRtx()
 {
+#if defined(CONFIG_OOK) || defined(CONFIG_CW)
+    ookStopTimer();
+#endif
     gpio_clearPin(VHF_LNA_EN);
     gpio_clearPin(UHF_LNA_EN);
     gpio_clearPin(TX_PA_EN);
@@ -362,29 +656,42 @@ void radio_updateConfiguration()
         iRangeCal   = calData.uhfCal.sendIrange;
     }
 
-    // APC voltage for TX output power control
+    // Interpolate factory APC calibration anchors at the selected TX frequency.
     txpwr_lo = interpCalParameter(config->txFrequency, txCalPoints, loPwrCal,
                                                                     calPoints);
     txpwr_hi = interpCalParameter(config->txFrequency, txCalPoints, hiPwrCal,
                                                                     calPoints);
 
+    uint8_t *midPwrCal = currTxBand == BND_UHF
+                             ? calData.uhfCal.txMidPower
+                             : calData.vhfCal.txMidPower;
+    const uint8_t rawLow = txpwr_lo;
+    txpwr_mid = interpCalParameter(config->txFrequency, txCalPoints,
+                                   midPwrCal, calPoints);
+
+    if (currTxBand == BND_UHF) {
 #ifdef PLATFORM_MDUV3x0P
-    uint8_t     *midPwrCal = calData.vhfCal.txMidPower;
-    const float *scale     = PWR_SCALE_VHF;
-
-    if(currTxBand == BND_UHF)
-    {
-        midPwrCal = calData.uhfCal.txMidPower;
-        scale     = PWR_SCALE_UHF;
-    }
-
-    uint8_t mid = interpCalParameter(config->txFrequency, txCalPoints,
-                                     midPwrCal, calPoints);
-
-    txpwr_lo  = scaleApc(txpwr_lo, scale[0]);
-    txpwr_mid = scaleApc(mid,      scale[1]);
-    txpwr_hi  = scaleApc(txpwr_hi, scale[2]);
+        txpwr_very_lo = scaleApc(rawLow, 0.40f);
+        txpwr_lo = scaleApc(txpwr_lo, PLUS_LOW_SCALE_UHF);
+        txpwr_mid = scaleApc(txpwr_mid, PLUS_MID_SCALE_UHF);
+        txpwr_hi = scaleApc(txpwr_hi, PLUS_HIGH_SCALE_UHF);
+#else
+        txpwr_very_lo = scaleApc(rawLow, VERY_LOW_FACTOR_UHF);
+        txpwr_mid = scaleApc(txpwr_mid, MID_SCALE_UHF);
+        txpwr_hi = scaleApc(txpwr_hi, HIGH_SCALE_UHF);
 #endif
+    } else {
+#ifdef PLATFORM_MDUV3x0P
+        txpwr_very_lo = scaleApc(rawLow, 0.35f);
+        txpwr_lo = scaleApc(txpwr_lo, PLUS_LOW_SCALE_VHF);
+        txpwr_mid = scaleApc(txpwr_mid, PLUS_MID_SCALE_VHF);
+        txpwr_hi = scaleApc(txpwr_hi, PLUS_HIGH_SCALE_VHF);
+#else
+        txpwr_very_lo = scaleApc(rawLow, VERY_LOW_FACTOR_VHF);
+        txpwr_mid = scaleApc(txpwr_mid, MID_SCALE_VHF);
+        txpwr_hi = scaleApc(txpwr_hi, HIGH_SCALE_VHF);
+#endif
+    }
 
     // HR_C6000 modulation amplitude
     uint8_t Q = interpCalParameter(config->txFrequency, txCalPoints, qRangeCal,

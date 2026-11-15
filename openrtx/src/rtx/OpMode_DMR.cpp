@@ -157,6 +157,7 @@ void OpMode_DMR::rxState(rtxStatus_t *const status)
     status->dmrRxDst    = info.dstId;
     status->dmrRxActive = info.active;
     status->dmrRxCc     = info.colorCode;
+    status->dmrRxPrivate = info.privateCall;
     callActive          = info.active;
 
     if(info.active && (transmitting == false) && codecOk)

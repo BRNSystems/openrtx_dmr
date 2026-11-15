@@ -1,0 +1,130 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include <array>
+#include <cstring>
+#include <string>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "protocols/data/sms_history.h"
+
+static constexpr size_t FLASH_SIZE =
+    SMS_HISTORY_SECTOR_SIZE * SMS_HISTORY_SECTOR_COUNT;
+static std::array<uint8_t, FLASH_SIZE> flash;
+
+static int fakeRead(void *, const uint32_t offset, void *data,
+                    const size_t length)
+{
+    if ((offset + length) > flash.size())
+        return -1;
+    memcpy(data, flash.data() + offset, length);
+    return 0;
+}
+
+static int fakeWrite(void *, const uint32_t offset, const void *data,
+                     const size_t length)
+{
+    if ((offset + length) > flash.size())
+        return -1;
+    const auto *source = static_cast<const uint8_t *>(data);
+    for (size_t i = 0U; i < length; i++) {
+        if ((flash[offset + i] & source[i]) != source[i])
+            return -1;
+        flash[offset + i] &= source[i];
+    }
+    return 0;
+}
+
+static int fakeErase(void *, const uint32_t offset, const size_t length)
+{
+    if (((offset % SMS_HISTORY_SECTOR_SIZE) != 0U) ||
+        ((length % SMS_HISTORY_SECTOR_SIZE) != 0U) ||
+        ((offset + length) > flash.size()))
+        return -1;
+    memset(flash.data() + offset, 0xFF, length);
+    return 0;
+}
+
+static struct sms_history_entry makeEntry(const uint32_t number)
+{
+    struct sms_history_entry entry = {};
+    entry.source = number + 100U;
+    entry.destination = 42U;
+    entry.transport = SMS_TRANSPORT_RTTY;
+    entry.text_length = 1U;
+    entry.text[0] = (char)('A' + (number % 26U));
+    return entry;
+}
+
+TEST_CASE("SMS history preserves newest entries across sector rollover", "[sms]")
+{
+    flash.fill(0xFFU);
+    const struct sms_history_storage storage = {fakeRead, fakeWrite, fakeErase};
+    struct sms_history_store store;
+    REQUIRE(sms_history_init(&store, &storage, nullptr) == 0);
+
+    for (uint32_t i = 0U; i < SMS_HISTORY_CAPACITY + 4U; i++) {
+        const struct sms_history_entry entry = makeEntry(i);
+        REQUIRE(sms_history_append(&store, &entry) == 0);
+    }
+
+    struct sms_history_entry recent[5];
+    size_t count = 0U;
+    REQUIRE(sms_history_read_recent(&store, recent, 5U, &count) == 0);
+    REQUIRE(count == 5U);
+    REQUIRE(recent[0].sequence == SMS_HISTORY_CAPACITY + 3U);
+    REQUIRE(recent[0].source == SMS_HISTORY_CAPACITY + 3U + 100U);
+    REQUIRE(recent[4].sequence == SMS_HISTORY_CAPACITY - 1U);
+}
+
+TEST_CASE("SMS history skips interrupted records without erasing valid data", "[sms]")
+{
+    flash.fill(0xFFU);
+    const struct sms_history_storage storage = {fakeRead, fakeWrite, fakeErase};
+    struct sms_history_store store;
+    REQUIRE(sms_history_init(&store, &storage, nullptr) == 0);
+
+    const struct sms_history_entry first = makeEntry(0U);
+    REQUIRE(sms_history_append(&store, &first) == 0);
+    flash[SMS_HISTORY_RECORD_SIZE] = 0x00U;
+
+    const struct sms_history_entry second = makeEntry(1U);
+    REQUIRE(sms_history_append(&store, &second) == 0);
+
+    struct sms_history_entry recent[2];
+    size_t count = 0U;
+    REQUIRE(sms_history_read_recent(&store, recent, 2U, &count) == 0);
+    REQUIRE(count == 2U);
+    REQUIRE(recent[0].sequence == 1U);
+    REQUIRE(recent[1].sequence == 0U);
+}
+
+TEST_CASE("SMS history persists APRS call signs", "[sms][aprs]")
+{
+    flash.fill(0xFFU);
+    const struct sms_history_storage storage = {fakeRead, fakeWrite, fakeErase};
+    struct sms_history_store store;
+    REQUIRE(sms_history_init(&store, &storage, nullptr) == 0);
+
+    struct sms_history_entry entry = {};
+    entry.transport = SMS_TRANSPORT_APRS;
+    entry.text_length = 4U;
+    memcpy(entry.text, "TEST", entry.text_length);
+    strncpy(entry.source_call, "N0CALL-7", sizeof(entry.source_call) - 1U);
+    strncpy(entry.destination_call, "K1ABC",
+            sizeof(entry.destination_call) - 1U);
+    REQUIRE(sms_history_append(&store, &entry) == 0);
+
+    struct sms_history_entry recent[1];
+    size_t count = 0U;
+    REQUIRE(sms_history_read_recent(&store, recent, 1U, &count) == 0);
+    REQUIRE(count == 1U);
+    REQUIRE(recent[0].transport == SMS_TRANSPORT_APRS);
+    REQUIRE(std::string(recent[0].source_call) == "N0CALL-7");
+    REQUIRE(std::string(recent[0].destination_call) == "K1ABC");
+    REQUIRE(std::string(recent[0].text) == "TEST");
+}

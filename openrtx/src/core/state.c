@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include "core/event.h"
 #include "core/state.h"
+#include "protocols/data/sms_history.h"
 #include "core/battery.h"
 #include "hwconfig.h"
 #include "interfaces/platform.h"
@@ -28,6 +29,10 @@ const size_t n_freq_steps = sizeof(freq_steps) / sizeof(freq_steps[0]);
 void state_init()
 {
     pthread_mutex_init(&state_mutex, NULL);
+
+#ifdef CONFIG_SMS_HISTORY
+    sms_history_default_init();
+#endif
 
     /*
      * Try loading settings from nonvolatile memory and default to sane values

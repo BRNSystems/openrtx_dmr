@@ -9,6 +9,9 @@
 
 #include "hwconfig.h"
 #include <stdbool.h>
+#include "protocols/data/cw.h"
+#include "protocols/data/ook.h"
+#include "core/tx_power.h"
 
 typedef enum
 {
@@ -55,6 +58,24 @@ typedef struct
     uint8_t dmr_tgFilter    : 2,  // DMR talkgroup filter, enum dmrTgFilter
             dmr_ccAny       : 1,  // DMR: receive any colour code
             _reserved2      : 5;
+    char rtty_text[53];           // Direct RTTY message text
+    uint32_t pocsag_ric;          // POCSAG destination capcode
+    uint16_t pocsag_baud;             // POCSAG baud rate
+    char pocsag_text[41];             // POCSAG text, 40 chars plus NUL
+    struct ook_remote_profile ook_profiles[OOK_REMOTE_PROFILE_COUNT];
+    uint8_t ook_selected_profile;     // Selected OOK remote profile
+    bool rtty_sms_enabled;            // Wrap RTTY text in SMS envelope
+    uint32_t rtty_sms_source;         // 24-bit sender ID
+    uint32_t rtty_sms_destination;    // 24-bit destination ID
+    uint8_t rtty_sms_sequence;        // SMS packet sequence number
+    char cw_text[53];                 // CW message, 52 characters plus NUL
+    uint8_t cw_wpm;                   // CW sending speed in words per minute
+    uint32_t pocsag_own_ric;           // POCSAG receive RIC; zero accepts all
+    uint8_t cw_keying;                 // enum cw_keying_mode
+    char aprs_message_to[10];           // APRS message addressee
+    char aprs_message_text[68];         // APRS text, 67 characters plus NUL
+    uint8_t masterTxPowerLevel;          // enum tx_power_level
+    uint16_t masterTxPowerCustom;        // 12-bit DAC APC value for +W-
 }
 __attribute__((packed)) settings_t;
 
@@ -87,6 +108,29 @@ static const settings_t default_settings =
     1,                            // DMR filter: channel talkgroup and RX group
     0,                            // DMR: channel colour code only
     0,                            // not used
+    "",                           // Empty RTTY text
+    0,                            // POCSAG destination capcode
+    1200,                         // POCSAG baud rate
+    "",                           // Empty POCSAG message text
+    {
+        {"Remote 1", 0U, 350U, 5U, OOK_PROTOCOL_EV1527, 0U, 0U, false},
+        {"Remote 2", 0U, 350U, 5U, OOK_PROTOCOL_EV1527, 0U, 0U, false},
+        {"Remote 3", 0U, 350U, 5U, OOK_PROTOCOL_EV1527, 0U, 0U, false},
+        {"Remote 4", 0U, 350U, 5U, OOK_PROTOCOL_EV1527, 0U, 0U, false},
+    },
+    0U,
+    false,
+    0U,
+    0U,
+    0U,
+    "TEST",
+    20U,
+    0U,
+    CW_KEYING_CARRIER,
+    "",
+    "",
+    TX_POWER_1_W,
+    4100U,
 };
 
 #endif /* SETTINGS_H */

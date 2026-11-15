@@ -7,6 +7,7 @@
 #include "wchar.h"
 #include <string.h>
 #include <errno.h>
+#include <stdlib.h>
 #include "core/nvmem_access.h"
 #include "core/nvmem_device.h"
 #include "interfaces/cps_io.h"
@@ -156,6 +157,162 @@ int cps_readChannel(channel_t *channel, uint16_t pos)
     // Note: pos is 1-based because an empty slot in a zone contains index 0
     uint32_t readAddr = chDataBaseAddr + pos * sizeof(mduv3x0Channel_t);
     return _readChannelAtAddress(channel, readAddr);
+}
+
+static bool _encodeBcd(const uint32_t value, uint32_t *bcd)
+{
+    uint32_t remaining = value;
+    uint32_t encoded = 0U;
+
+    for (uint8_t digit = 0U; digit < 8U; digit++) {
+        encoded |= (remaining % 10U) << (digit * 4U);
+        remaining /= 10U;
+    }
+
+    if (remaining != 0U)
+        return false;
+
+    *bcd = encoded;
+    return true;
+}
+
+static int _encodeChannel(const channel_t *channel,
+                          mduv3x0Channel_t *channelData)
+{
+    uint32_t rxFrequency;
+    uint32_t txFrequency;
+
+    if ((channel->mode != OPMODE_FM) && (channel->mode != OPMODE_DMR))
+        return -ENOTSUP;
+    if ((channel->rx_frequency == 0U) || (channel->tx_frequency == 0U) ||
+        (channel->bandwidth > BW_25) ||
+        !_encodeBcd(channel->rx_frequency / 10U, &rxFrequency) ||
+        !_encodeBcd(channel->tx_frequency / 10U, &txFrequency))
+        return -EINVAL;
+
+    bool hasName = false;
+    for (size_t i = 0; i < ARRAY_SIZE(channelData->name); i++) {
+        const uint8_t value = (uint8_t)channel->name[i];
+        channelData->name[i] = value;
+        hasName = hasName || (value != 0U);
+        if (value == 0U) {
+            for (size_t j = i + 1U; j < ARRAY_SIZE(channelData->name); j++)
+                channelData->name[j] = 0U;
+            break;
+        }
+    }
+    if (!hasName)
+        return -EINVAL;
+
+    channelData->channel_mode = channel->mode;
+    channelData->bandwidth = channel->bandwidth == BW_12_5 ? 0U : 1U;
+    channelData->rx_only = channel->rx_only;
+    channelData->rx_frequency = rxFrequency;
+    channelData->tx_frequency = txFrequency;
+    channelData->scan_list_index = channel->scanList_index;
+    channelData->group_list_index = channel->groupList_index;
+    channelData->power = channel->power >= CONFIG_TX_POWER_HIGH ? 3U :
+                         channel->power >= CONFIG_TX_POWER_MID ? 2U : 1U;
+
+    if (channel->mode == OPMODE_FM) {
+        uint32_t tone;
+        if (channel->fm.rxToneEn != 0U) {
+            if (channel->fm.rxTone >= CTCSS_FREQ_NUM)
+                return -EINVAL;
+            if (!_encodeBcd(ctcss_tone[channel->fm.rxTone], &tone))
+                return -EINVAL;
+            channelData->ctcss_dcs_receive = (uint16_t)tone;
+        } else {
+            channelData->ctcss_dcs_receive = 0xFFFFU;
+        }
+
+        if (channel->fm.txToneEn != 0U) {
+            if (channel->fm.txTone >= CTCSS_FREQ_NUM)
+                return -EINVAL;
+            if (!_encodeBcd(ctcss_tone[channel->fm.txTone], &tone))
+                return -EINVAL;
+            channelData->ctcss_dcs_transmit = (uint16_t)tone;
+        } else {
+            channelData->ctcss_dcs_transmit = 0xFFFFU;
+        }
+    } else {
+        if ((channel->dmr.dmr_timeslot < 1U) ||
+            (channel->dmr.dmr_timeslot > 2U) ||
+            (channel->dmr.rxColorCode > 15U) ||
+            (channel->dmr.txColorCode > 15U))
+            return -EINVAL;
+
+        channelData->contact_name_index = channel->dmr.contact_index;
+        channelData->repeater_slot = channel->dmr.dmr_timeslot;
+        channelData->colorcode = channel->dmr.txColorCode;
+    }
+
+    return 0;
+}
+
+static int _writeChannelRecord(const uint32_t address,
+                               const mduv3x0Channel_t *channelData)
+{
+    const size_t eraseSize = eflash.info->erase_size;
+    if ((eraseSize == 0U) || (address + sizeof(*channelData) < address))
+        return -EINVAL;
+
+    const uint32_t sectorAddress = address - (address % eraseSize);
+    const size_t recordOffset = address - sectorAddress;
+    if (recordOffset + sizeof(*channelData) > eraseSize)
+        return -EINVAL;
+
+    uint8_t *sector = (uint8_t *)malloc(eraseSize);
+    if (sector == NULL)
+        return -ENOMEM;
+
+    int ret = nvm_devRead(&eflash, sectorAddress, sector, eraseSize);
+    if (ret < 0)
+        goto exit;
+
+    uint8_t *record = sector + recordOffset;
+    if (memcmp(record, channelData, sizeof(*channelData)) == 0) {
+        ret = 0;
+        goto exit;
+    }
+    memcpy(record, channelData, sizeof(*channelData));
+
+    ret = nvm_devErase(&eflash, sectorAddress, eraseSize);
+    if (ret < 0)
+        goto exit;
+    ret = nvm_devWrite(&eflash, sectorAddress, sector, eraseSize);
+    if (ret < 0)
+        goto exit;
+
+    mduv3x0Channel_t verify;
+    ret = nvm_devRead(&eflash, address, &verify, sizeof(verify));
+    if ((ret == 0) && (memcmp(&verify, channelData, sizeof(verify)) != 0))
+        ret = -EIO;
+
+exit:
+    free(sector);
+    return ret;
+}
+
+int cps_writeChannel(const channel_t channel, const uint16_t pos)
+{
+    if (pos >= maxNumChannels)
+        return -EINVAL;
+
+    const uint32_t address = chDataBaseAddr +
+                             (uint32_t)pos * sizeof(mduv3x0Channel_t);
+    mduv3x0Channel_t channelData;
+    int ret = nvm_devRead(&eflash, address, &channelData, sizeof(channelData));
+    if (ret < 0)
+        return ret;
+    if ((channelData.name[0] == 0U) || (channelData.name[0] == 0xFFFFU))
+        return -ENOENT;
+
+    ret = _encodeChannel(&channel, &channelData);
+    if (ret < 0)
+        return ret;
+
+    return _writeChannelRecord(address, &channelData);
 }
 
 int cps_readBankHeader(bankHdr_t *b_header, uint16_t pos)

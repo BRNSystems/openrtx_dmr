@@ -8,6 +8,7 @@
 #define RTX_H
 
 #include "core/datatypes.h"
+#include "protocols/data/sms_history.h"
 #include <stdint.h>
 #include "core/cps.h"
 #include <pthread.h>
@@ -15,6 +16,14 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+enum sms_tx_request
+{
+    SMS_TX_REQUEST_NONE = 0,
+    SMS_TX_REQUEST_RTTY,
+    SMS_TX_REQUEST_POCSAG,
+    SMS_TX_REQUEST_APRS,
+};
 
 typedef struct
 {
@@ -30,6 +39,8 @@ typedef struct
     freq_t txFrequency;     /**< TX frequency, in Hz           */
 
     uint32_t txPower;       /**< TX power, in mW               */
+    uint8_t txPowerLevel;   /**< Master RF power level         */
+    uint16_t txPowerCustom; /**< Custom 12-bit APC DAC setting  */
     uint8_t  sqlLevel;      /**< Squelch opening level         */
 
     uint16_t rxToneEn : 1,  /**< RX CTC/DCS tone enable        */
@@ -39,6 +50,17 @@ typedef struct
              txTone   : 15; /**< TX CTC/DCS tone               */
 
     bool     toneEn;
+    bool     cwCarrierKeying;            /**< CW PA keyed by pulse timer  */
+
+    uint8_t smsTxRequest;                /**< One-shot messenger TX request */
+    uint32_t smsTxGeneration;            /**< Increments when one-shot TX ends */
+    uint32_t smsRxGeneration;            /**< Increments on each received SMS */
+    uint32_t smsRxSource;                /**< Sender ID or RIC when known     */
+    uint32_t smsRxDestination;           /**< Received RTTY ID or RIC         */
+    uint8_t smsRxTransport;              /**< enum sms_transport              */
+    char smsRxText[SMS_HISTORY_TEXT_SIZE];/**< Most recently received SMS      */
+    char smsRxSourceCall[10];            /**< APRS message source callsign     */
+    char smsRxDestinationCall[10];       /**< APRS message addressee           */
 
     uint8_t  can      : 4,  /**< M17 Channel Access Number     */
              canRxEn  : 1,  /**< M17 Check CAN on RX           */
@@ -63,11 +85,20 @@ typedef struct
     uint8_t  dmrTgFilter  : 2,         /**< DMR received call filter   */
              dmrCcAny     : 1,         /**< DMR receive any CC         */
              dmrRxCc      : 4,         /**< DMR received colour code   */
-             _dmrUnused   : 1;
+             dmrRxPrivate : 1;          /**< Received call is private   */
     uint8_t  dmrColorCode : 4,         /**< DMR colour code            */
              dmrTimeslot  : 2,         /**< DMR timeslot, 1 or 2       */
              dmrPrivate   : 1,         /**< DMR TX is a private call   */
              dmrRxActive  : 1;         /**< DMR call being received    */
+#endif
+#ifdef CONFIG_RTTY
+    char rttyRxText[53];             /**< Received RTTY text             */
+#endif
+#ifdef CONFIG_POCSAG
+    char pocsagRxText[41];            /**< Received POCSAG page          */
+#endif
+#ifdef CONFIG_CW
+    char cwRxText[53];                /**< Decoded CW text               */
 #endif
 }
 rtxStatus_t;
@@ -89,7 +120,13 @@ enum opmode
     OPMODE_NONE = 0,        /**< No opMode selected */
     OPMODE_FM   = 1,        /**< Analog FM          */
     OPMODE_DMR  = 2,        /**< DMR                */
-    OPMODE_M17  = 3         /**< M17                */
+    OPMODE_M17  = 3,        /**< M17                */
+    OPMODE_RTTY = 4,        /**< RTTY AFSK          */
+    OPMODE_POCSAG = 5,      /**< POCSAG             */
+    OPMODE_OOK = 6,         /**< OOK remote         */
+    OPMODE_APRS = 7,        /**< APRS / AX.25       */
+    OPMODE_CW = 8,          /**< Morse keyed carrier */
+    OPMODE_SSTV = 9         /**< Martin M1 slow-scan television */
 };
 
 /**

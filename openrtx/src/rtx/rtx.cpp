@@ -10,6 +10,24 @@
 #include "rtx/rtx.h"
 #include "rtx/OpMode_FM.hpp"
 #include "rtx/OpMode_M17.hpp"
+#ifdef CONFIG_RTTY
+#include "rtx/OpMode_RTTY.hpp"
+#endif
+#ifdef CONFIG_POCSAG
+#include "rtx/OpMode_POCSAG.hpp"
+#endif
+#ifdef CONFIG_OOK
+#include "rtx/OpMode_OOK.hpp"
+#endif
+#ifdef CONFIG_CW
+#include "rtx/OpMode_CW.hpp"
+#endif
+#ifdef CONFIG_SSTV
+#include "rtx/OpMode_SSTV.hpp"
+#endif
+#ifdef CONFIG_APRS
+#include "rtx/OpMode_APRS.hpp"
+#endif
 #ifdef CONFIG_DMR
 #include "rtx/OpMode_DMR.hpp"
 #endif
@@ -25,6 +43,24 @@ static OpMode     noMode;               // Empty opMode handler for opmode::NONE
 static OpMode_FM  fmMode;               // FM mode handler
 #ifdef CONFIG_M17
 static OpMode_M17 m17Mode;              // M17 mode handler
+#endif
+#ifdef CONFIG_RTTY
+static OpMode_RTTY rttyMode;            // RTTY mode handler
+#endif
+#ifdef CONFIG_POCSAG
+static OpMode_POCSAG pocsagMode;        // POCSAG mode handler
+#endif
+#ifdef CONFIG_OOK
+static OpMode_OOK ookMode;              // Fixed-code OOK remote handler
+#endif
+#ifdef CONFIG_CW
+static OpMode_CW cwMode;                // Morse keyed-carrier handler
+#endif
+#ifdef CONFIG_SSTV
+static OpMode_SSTV sstvMode;            // Martin M1 color-bar transmitter
+#endif
+#ifdef CONFIG_APRS
+static OpMode_APRS aprsMode;            // APRS one-shot transmitter
 #endif
 #ifdef CONFIG_DMR
 static OpMode_DMR dmrMode;              // DMR mode handler
@@ -59,6 +95,12 @@ void rtx_init(pthread_mutex_t *m)
     rtxStatus.M17_link[0]   = '\0';
     rtxStatus.M17_refl[0]   = '\0';
     rtxStatus.M17_meta_text[0] = '\0';
+#ifdef CONFIG_RTTY
+    rtxStatus.rttyRxText[0] = '\0';
+#endif
+#ifdef CONFIG_POCSAG
+    rtxStatus.pocsagRxText[0] = '\0';
+#endif
     currMode = &noMode;
 
     /*
@@ -110,8 +152,35 @@ void rtx_task()
         {
             // Copy new configuration and override opStatus flags
             uint8_t tmp = rtxStatus.opStatus;
+            const uint8_t pendingSmsRequest =
+                newCnf->smsTxRequest != SMS_TX_REQUEST_NONE
+                    ? newCnf->smsTxRequest : rtxStatus.smsTxRequest;
+            const uint32_t smsTxGeneration = rtxStatus.smsTxGeneration;
+            const uint32_t smsGeneration = rtxStatus.smsRxGeneration;
+            const uint32_t smsSource = rtxStatus.smsRxSource;
+            const uint32_t smsDestination = rtxStatus.smsRxDestination;
+            const uint8_t smsTransport = rtxStatus.smsRxTransport;
+            char smsText[SMS_HISTORY_TEXT_SIZE];
+                 char smsSourceCall[10];
+                 char smsDestinationCall[10];
+            memcpy(smsText, rtxStatus.smsRxText, sizeof(smsText));
+                 memcpy(smsSourceCall, rtxStatus.smsRxSourceCall,
+                     sizeof(smsSourceCall));
+                 memcpy(smsDestinationCall, rtxStatus.smsRxDestinationCall,
+                     sizeof(smsDestinationCall));
             memcpy(&rtxStatus, newCnf, sizeof(rtxStatus_t));
             rtxStatus.opStatus = tmp;
+            rtxStatus.smsTxRequest = pendingSmsRequest;
+            rtxStatus.smsTxGeneration = smsTxGeneration;
+            rtxStatus.smsRxGeneration = smsGeneration;
+            rtxStatus.smsRxSource = smsSource;
+            rtxStatus.smsRxDestination = smsDestination;
+            rtxStatus.smsRxTransport = smsTransport;
+            memcpy(rtxStatus.smsRxText, smsText, sizeof(smsText));
+                 memcpy(rtxStatus.smsRxSourceCall, smsSourceCall,
+                     sizeof(smsSourceCall));
+                 memcpy(rtxStatus.smsRxDestinationCall, smsDestinationCall,
+                     sizeof(smsDestinationCall));
 
             reconfigure = true;
             newCnf = NULL;
@@ -150,6 +219,24 @@ void rtx_task()
                 case OPMODE_FM:   currMode = &fmMode;  break;
                 #ifdef CONFIG_M17
                 case OPMODE_M17:  currMode = &m17Mode; break;
+                #endif
+                #ifdef CONFIG_RTTY
+                case OPMODE_RTTY: currMode = &rttyMode; break;
+                #endif
+                #ifdef CONFIG_POCSAG
+                case OPMODE_POCSAG: currMode = &pocsagMode; break;
+                #endif
+                #ifdef CONFIG_OOK
+                case OPMODE_OOK: currMode = &ookMode; break;
+                #endif
+                #ifdef CONFIG_CW
+                case OPMODE_CW: currMode = &cwMode; break;
+                #endif
+                #ifdef CONFIG_SSTV
+                case OPMODE_SSTV: currMode = &sstvMode; break;
+                #endif
+                #ifdef CONFIG_APRS
+                case OPMODE_APRS: currMode = &aprsMode; break;
                 #endif
                 #ifdef CONFIG_DMR
                 case OPMODE_DMR:  currMode = &dmrMode; break;

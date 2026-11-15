@@ -50,6 +50,8 @@ typedef struct {
     bool backup_eflash;
     bool restore_eflash;
     bool txDisable;
+    uint8_t smsTxRequest;
+    uint8_t smsReturnMode;
     uint8_t step_index;
 } state_t;
 

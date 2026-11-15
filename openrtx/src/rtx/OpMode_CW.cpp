@@ -1,0 +1,310 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include "hwconfig.h"
+
+#ifdef CONFIG_CW
+
+#include "rtx/OpMode_CW.hpp"
+
+#include <cmath>
+#include <cstring>
+
+#include "core/state.h"
+#include "interfaces/platform.h"
+#include "interfaces/radio.h"
+#include "protocols/data/cw.h"
+
+OpMode_CW::OpMode_CW() : pulseCount(0U), transmitting(false),
+                         carrierTx(true), waitPttRelease(true)
+{
+    txStream = -1;
+    txPath = -1;
+    pulseIndex = 0U;
+    pulseSamplesRemaining = 0U;
+    tonePhase = 0U;
+    tonePhaseStep = (uint32_t)(4294967296.0 * CW_DEFAULT_TONE_HZ /
+                               TX_SAMPLE_RATE);
+    flushBlocks = 0U;
+    encoderFinished = false;
+#ifdef CONFIG_DATA_RX
+    rxStream = -1;
+    rxPath = -1;
+#endif
+}
+
+OpMode_CW::~OpMode_CW()
+{
+    disable();
+}
+
+void OpMode_CW::enable()
+{
+    transmitting = false;
+    waitPttRelease = !platform_getPttStatus();
+    encoderFinished = false;
+    flushBlocks = 0U;
+}
+
+void OpMode_CW::disable()
+{
+    stopTx();
+#ifdef CONFIG_DATA_RX
+    stopRx();
+#endif
+    radio_disableRtx();
+    platform_ledOff(RED);
+}
+
+bool OpMode_CW::startTx()
+{
+#ifdef CONFIG_DATA_RX
+    stopRx();
+#endif
+    const size_t textLength = strnlen(state.settings.cw_text,
+                                      sizeof(state.settings.cw_text));
+    const size_t capacity = CW_MAX_TEXT_LENGTH * 13U;
+    pulses = std::make_unique<struct ook_pulse[]>(capacity);
+    if (!cw_encode(state.settings.cw_text, textLength,
+                   state.settings.cw_wpm, pulses.get(), capacity,
+                   &pulseCount)) {
+        pulses.reset();
+        pulseCount = 0U;
+        return false;
+    }
+
+    carrierTx = state.settings.cw_keying != CW_KEYING_AUDIO;
+    if (carrierTx) {
+        radio_enableTx();
+        if (radio_ookTransmit(pulses.get(), pulseCount) < 0) {
+            radio_disableRtx();
+            pulses.reset();
+            pulseCount = 0U;
+            return false;
+        }
+        transmitting = true;
+        return true;
+    }
+
+    sampleBuffer = std::make_unique<stream_sample_t[]>(TX_BUFFER_SAMPLES);
+    memset(sampleBuffer.get(), 0, TX_BUFFER_SAMPLES * sizeof(stream_sample_t));
+    txPath = audioPath_request(SOURCE_MCU, SINK_RTX, PRIO_TX);
+    if (txPath < 0) {
+        sampleBuffer.reset();
+        pulses.reset();
+        pulseCount = 0U;
+        return false;
+    }
+
+    radio_enableTx();
+    txStream = audioStream_start(txPath, sampleBuffer.get(), TX_BUFFER_SAMPLES,
+                                 TX_SAMPLE_RATE, STREAM_OUTPUT | BUF_CIRC_DOUBLE);
+    if (txStream < 0) {
+        radio_disableRtx();
+        audioPath_release(txPath);
+        txPath = -1;
+        sampleBuffer.reset();
+        pulses.reset();
+        pulseCount = 0U;
+        return false;
+    }
+
+    pulseIndex = 0U;
+    pulseSamplesRemaining = 0U;
+    tonePhase = 0U;
+    encoderFinished = false;
+    flushBlocks = 0U;
+    transmitting = true;
+    return true;
+}
+
+void OpMode_CW::updateTx(rtxStatus_t *const status)
+{
+    stream_sample_t *idleBuffer = outputStream_getIdleBuffer(txStream);
+    if (idleBuffer == nullptr) {
+        stopTx();
+        status->opStatus = OFF;
+        return;
+    }
+
+    if (encoderFinished) {
+        memset(idleBuffer, 0, TX_BLOCK_SAMPLES * sizeof(stream_sample_t));
+        if (!outputStream_sync(txStream, true)) {
+            stopTx();
+            status->opStatus = OFF;
+            return;
+        }
+        if (++flushBlocks >= 2U) {
+            stopTx();
+            status->opStatus = OFF;
+        }
+        return;
+    }
+
+    size_t generated = 0U;
+    while ((generated < TX_BLOCK_SAMPLES) && (pulseIndex < pulseCount)) {
+        if (pulseSamplesRemaining == 0U) {
+            pulseSamplesRemaining =
+                (uint32_t)(((uint64_t)pulses[pulseIndex].duration_us *
+                            TX_SAMPLE_RATE + 500000U) / 1000000U);
+            if (pulseSamplesRemaining == 0U)
+                pulseSamplesRemaining = 1U;
+        }
+
+        if (pulses[pulseIndex].carrier_on) {
+            const float phase = (float)((double)tonePhase *
+                                        (2.0 * 3.14159265358979323846 /
+                                         4294967296.0));
+            idleBuffer[generated] = (stream_sample_t)(10000.0f * sinf(phase));
+            tonePhase += tonePhaseStep;
+        } else {
+            idleBuffer[generated] = 0;
+        }
+
+        generated++;
+        if (--pulseSamplesRemaining == 0U)
+            pulseIndex++;
+    }
+
+    if (generated < TX_BLOCK_SAMPLES) {
+        memset(idleBuffer + generated, 0,
+               (TX_BLOCK_SAMPLES - generated) * sizeof(stream_sample_t));
+        encoderFinished = true;
+        flushBlocks = 0U;
+    }
+
+    if (!outputStream_sync(txStream, true)) {
+        stopTx();
+        status->opStatus = OFF;
+    }
+}
+
+void OpMode_CW::stopTx()
+{
+    if (txStream >= 0) {
+        audioStream_stop(txStream);
+        txStream = -1;
+    }
+    if (txPath >= 0) {
+        audioPath_release(txPath);
+        txPath = -1;
+    }
+    if (transmitting)
+        radio_disableRtx();
+    sampleBuffer.reset();
+    pulses.reset();
+    pulseCount = 0U;
+    transmitting = false;
+}
+
+#ifdef CONFIG_DATA_RX
+bool OpMode_CW::startRx()
+{
+    if (rxStream >= 0)
+        return true;
+
+    constexpr size_t RX_BLOCK_SAMPLES = 480U;
+    rxPath = audioPath_request(SOURCE_RTX, SINK_MCU, PRIO_RX);
+    if (rxPath < 0)
+        return false;
+
+    rxBuffer = std::make_unique<stream_sample_t[]>(2U * RX_BLOCK_SAMPLES);
+    memset(rxBuffer.get(), 0, 2U * RX_BLOCK_SAMPLES * sizeof(stream_sample_t));
+    const uint8_t wordsPerMinute = (state.settings.cw_wpm >= 5U) &&
+                                   (state.settings.cw_wpm <= 60U)
+                                       ? state.settings.cw_wpm : 20U;
+    if (!cw_decoder_init(&decoder, 24000U, wordsPerMinute,
+                         CW_DEFAULT_TONE_HZ)) {
+        audioPath_release(rxPath);
+        rxPath = -1;
+        rxBuffer.reset();
+        return false;
+    }
+
+    rxStream = audioStream_start(rxPath, rxBuffer.get(),
+                                 2U * RX_BLOCK_SAMPLES, 24000U,
+                                 STREAM_INPUT | BUF_CIRC_DOUBLE);
+    if (rxStream < 0) {
+        audioPath_release(rxPath);
+        rxPath = -1;
+        rxBuffer.reset();
+        return false;
+    }
+    return true;
+}
+
+void OpMode_CW::updateRx(rtxStatus_t *const status)
+{
+    if ((rxStream < 0) && !startRx())
+        return;
+
+    const dataBlock_t block = inputStream_getData(rxStream);
+    if ((block.data == nullptr) || (block.len == 0U))
+        return;
+
+    char text[16];
+    const size_t count = cw_decoder_process(&decoder, block.data, block.len,
+                                            text, sizeof(text));
+    size_t length = strnlen(status->cwRxText, sizeof(status->cwRxText));
+    for (size_t i = 0U; (i < count) &&
+                       (length + 1U < sizeof(status->cwRxText)); i++)
+        status->cwRxText[length++] = text[i];
+    status->cwRxText[length] = '\0';
+}
+
+void OpMode_CW::stopRx()
+{
+    if (rxStream >= 0) {
+        audioStream_terminate(rxStream);
+        rxStream = -1;
+    }
+    if (rxPath >= 0) {
+        audioPath_release(rxPath);
+        rxPath = -1;
+    }
+    rxBuffer.reset();
+}
+#endif
+
+void OpMode_CW::update(rtxStatus_t *const status, const bool newCfg)
+{
+    (void)newCfg;
+    if (status->opStatus == OFF) {
+        radio_enableRx();
+        status->opStatus = RX;
+    }
+
+    const bool ptt = platform_getPttStatus();
+    if (!ptt)
+        waitPttRelease = true;
+
+    if (!transmitting && ptt && waitPttRelease && (status->txDisable == 0U)) {
+        waitPttRelease = false;
+        if (startTx())
+            status->opStatus = TX;
+    }
+
+    if (transmitting && carrierTx) {
+        if (!radio_ookActive()) {
+            stopTx();
+            status->opStatus = OFF;
+        }
+    } else if (transmitting) {
+        updateTx(status);
+    } else if (!ptt &&
+               (state.settings.cw_keying == CW_KEYING_AUDIO)) {
+#ifdef CONFIG_DATA_RX
+        updateRx(status);
+#endif
+    }
+
+    if (transmitting)
+        platform_ledOn(RED);
+    else
+        platform_ledOff(RED);
+}
+
+#endif

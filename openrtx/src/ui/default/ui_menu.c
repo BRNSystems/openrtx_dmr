@@ -8,6 +8,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <inttypes.h>
+#include <stddef.h>
 #include "core/utils.h"
 #include "ui/ui_default.h"
 #include "interfaces/nvmem.h"
@@ -376,6 +377,17 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
         case R_STEP:
             value = freq_steps[last_state.step_index];
             break;
+#ifdef CONFIG_MASTER_TX_POWER
+        case R_TX_POWER:
+            sniprintf(buf, max_len, "%s",
+                      tx_power_level_label(
+                          last_state.settings.masterTxPowerLevel));
+            return 0;
+        case R_TX_POWER_CUSTOM:
+            sniprintf(buf, max_len, "%u",
+                      last_state.settings.masterTxPowerCustom);
+            return 0;
+#endif
     }
 
     uint32_t div    = 1;
@@ -447,6 +459,506 @@ int _ui_getM17ValueName(char *buf, uint8_t max_len, uint8_t index)
     }
 
     return 0;
+}
+#endif
+
+#ifdef CONFIG_RTTY
+static int _ui_getRTTYEntryName(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index >= settings_rtty_num)
+        return -1;
+
+    sniprintf(buf, max_len, "%s", settings_rtty_items[index]);
+    return 0;
+}
+
+static int _ui_getRTTYValueName(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index >= settings_rtty_num)
+        return -1;
+
+    switch (index) {
+        case RTTY_TEXT: {
+            const size_t text_length = strlen(last_state.settings.rtty_text);
+            if (text_length > 7U) {
+                char text[8];
+                memcpy(text, last_state.settings.rtty_text, 7U);
+                text[7] = '\0';
+                sniprintf(buf, max_len, "%s*", text);
+            } else {
+                sniprintf(buf, max_len, "%s", last_state.settings.rtty_text);
+            }
+            break;
+        }
+        case RTTY_SMS_MODE:
+            sniprintf(buf, max_len, "%s", last_state.settings.rtty_sms_enabled
+                                                ? currentLanguage->on
+                                                : currentLanguage->off);
+            break;
+        case RTTY_SMS_SOURCE:
+            sniprintf(buf, max_len, "%lu",
+                      (unsigned long)last_state.settings.rtty_sms_source);
+            break;
+        case RTTY_SMS_DESTINATION:
+            sniprintf(buf, max_len, "%lu",
+                      (unsigned long)last_state.settings.rtty_sms_destination);
+            break;
+    }
+
+    return 0;
+}
+
+void _ui_drawSettingsRTTY(ui_state_t *ui_state)
+{
+    gfx_clearScreen();
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              color_white, "RTTY Settings");
+
+    if (ui_state->edit_rtty_text) {
+        const uint8_t box_pad = 2U;
+        uint16_t rect_width = CONFIG_SCREEN_WIDTH - (layout.horizontal_pad * 2U);
+        uint16_t rect_height = (CONFIG_SCREEN_HEIGHT -
+                                (layout.top_h + layout.bottom_h)) / 2U;
+        point_t rect_origin = {(CONFIG_SCREEN_WIDTH - rect_width) / 2,
+                               (CONFIG_SCREEN_HEIGHT - rect_height) / 2};
+
+        gfx_printLine(1, 4, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
+                      layout.horizontal_pad, layout.menu_font, TEXT_ALIGN_LEFT,
+                      color_white, "Message");
+        gfx_drawRect(rect_origin, rect_width, rect_height, color_white, false);
+
+        uint8_t font_height = gfx_getFontHeight(layout.message_font);
+        int16_t text_x = rect_origin.x + box_pad;
+        uint16_t max_x = rect_origin.x + rect_width - box_pad;
+        int16_t clip_top = rect_origin.y + 1;
+        int16_t clip_bottom = rect_origin.y + rect_height - 1;
+        int16_t scroll = gfx_scrollOffsetForCursor(
+            layout.message_font, ui_state->new_rtty_text,
+            ui_state->input_position, text_x, max_x, clip_bottom - clip_top);
+        point_t text_start = {text_x, clip_top + font_height - scroll};
+
+        gfx_printBufferClipped(text_start, layout.message_font, TEXT_ALIGN_LEFT,
+                               color_white, ui_state->new_rtty_text, max_x,
+                               clip_top, clip_bottom);
+    } else {
+        _ui_drawMenuListValue(ui_state, ui_state->menu_selected,
+                              _ui_getRTTYEntryName, _ui_getRTTYValueName);
+    }
+}
+#endif
+
+#ifdef CONFIG_POCSAG
+static int _ui_getPOCSAGEntryName(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index >= settings_pocsag_num)
+        return -1;
+
+    sniprintf(buf, max_len, "%s", settings_pocsag_items[index]);
+    return 0;
+}
+
+static int _ui_getPOCSAGValueName(char *buf, uint8_t max_len, uint8_t index)
+{
+    switch (index) {
+        case POCSAG_RIC:
+            sniprintf(buf, max_len, "%lu",
+                      (unsigned long)last_state.settings.pocsag_ric);
+            break;
+        case POCSAG_BAUD:
+            sniprintf(buf, max_len, "%u",
+                      last_state.settings.pocsag_baud == 0U
+                          ? 1200U : last_state.settings.pocsag_baud);
+            break;
+        case POCSAG_TEXT: {
+            const size_t textLength = strlen(last_state.settings.pocsag_text);
+            if (textLength > 7U) {
+                char text[8];
+                memcpy(text, last_state.settings.pocsag_text, 7U);
+                text[7] = '\0';
+                sniprintf(buf, max_len, "%s*", text);
+            } else {
+                sniprintf(buf, max_len, "%s", last_state.settings.pocsag_text);
+            }
+            break;
+        }
+        case POCSAG_OWN_RIC:
+            sniprintf(buf, max_len, "%lu",
+                      (unsigned long)last_state.settings.pocsag_own_ric);
+            break;
+        default:
+            return -1;
+    }
+
+    return 0;
+}
+
+void _ui_drawSettingsPOCSAG(ui_state_t *ui_state)
+{
+    gfx_clearScreen();
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              color_white, "POCSAG Settings");
+
+    if (ui_state->edit_pocsag_text) {
+        gfx_printLine(1, 4, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
+                      layout.horizontal_pad, layout.menu_font, TEXT_ALIGN_LEFT,
+                      color_white, "Message");
+        gfx_printBufferClipped(layout.line3_pos, layout.message_font,
+                               TEXT_ALIGN_LEFT, color_white,
+                               ui_state->new_pocsag_text,
+                               CONFIG_SCREEN_WIDTH - layout.horizontal_pad,
+                               layout.line2_pos.y,
+                               CONFIG_SCREEN_HEIGHT - layout.bottom_h);
+    } else if (ui_state->edit_pocsag_ric) {
+        gfx_printLine(1, 4, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
+                      layout.horizontal_pad, layout.menu_font, TEXT_ALIGN_LEFT,
+                      color_white, "Destination RIC");
+        gfx_print(layout.line3_large_pos, layout.input_font, TEXT_ALIGN_CENTER,
+                  color_white, "%s", ui_state->new_callsign);
+    } else {
+        _ui_drawMenuListValue(ui_state, ui_state->menu_selected,
+                              _ui_getPOCSAGEntryName, _ui_getPOCSAGValueName);
+    }
+}
+#endif
+
+#ifdef CONFIG_CW
+static int _ui_getCWEntryName(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index >= settings_cw_num)
+        return -1;
+
+    sniprintf(buf, max_len, "%s", settings_cw_items[index]);
+    return 0;
+}
+
+static int _ui_getCWValueName(char *buf, uint8_t max_len, uint8_t index)
+{
+    switch (index) {
+        case CW_TEXT: {
+            const size_t textLength = strlen(last_state.settings.cw_text);
+            if (textLength > 7U) {
+                char text[8];
+                memcpy(text, last_state.settings.cw_text, 7U);
+                text[7] = '\0';
+                sniprintf(buf, max_len, "%s*", text);
+            } else {
+                sniprintf(buf, max_len, "%s", last_state.settings.cw_text);
+            }
+            break;
+        }
+        case CW_WPM:
+            sniprintf(buf, max_len, "%u",
+                      last_state.settings.cw_wpm == 0U
+                          ? 20U : last_state.settings.cw_wpm);
+            break;
+        case CW_KEYING:
+            sniprintf(buf, max_len, "%s",
+                      last_state.settings.cw_keying == CW_KEYING_AUDIO
+                          ? "Audio" : "Carrier");
+            break;
+        default:
+            return -1;
+    }
+
+    return 0;
+}
+
+void _ui_drawSettingsCW(ui_state_t *ui_state)
+{
+    gfx_clearScreen();
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              color_white, "CW Settings");
+
+    if (ui_state->edit_cw_text) {
+        gfx_printLine(1, 4, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
+                      layout.horizontal_pad, layout.menu_font, TEXT_ALIGN_LEFT,
+                      color_white, "Message");
+        gfx_printBufferClipped(layout.line3_pos, layout.message_font,
+                               TEXT_ALIGN_LEFT, color_white,
+                               ui_state->new_cw_text,
+                               CONFIG_SCREEN_WIDTH - layout.horizontal_pad,
+                               layout.line2_pos.y,
+                               CONFIG_SCREEN_HEIGHT - layout.bottom_h);
+    } else {
+        _ui_drawMenuListValue(ui_state, ui_state->menu_selected,
+                              _ui_getCWEntryName, _ui_getCWValueName);
+    }
+}
+#endif
+
+#ifdef CONFIG_SMS_HISTORY
+static const char *smsMenuItems[] = {"New Message", "Inbox"};
+static const char *smsComposeItems[] = {
+    "Transport", "Recipient", "Message", "Send Now"};
+static const ui_state_t *smsDisplayState;
+
+static int _ui_getSmsMenuItem(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index >= sizeof(smsMenuItems) / sizeof(smsMenuItems[0]))
+        return -1;
+    sniprintf(buf, max_len, "%s", smsMenuItems[index]);
+    return 0;
+}
+
+void _ui_drawSmsMenu(ui_state_t *ui_state)
+{
+    gfx_clearScreen();
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              color_white, "Messages");
+    _ui_drawMenuList(ui_state->menu_selected, _ui_getSmsMenuItem);
+}
+
+static int _ui_getSmsComposeItem(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index >= sizeof(smsComposeItems) / sizeof(smsComposeItems[0]))
+        return -1;
+    sniprintf(buf, max_len, "%s", smsComposeItems[index]);
+    return 0;
+}
+
+static int _ui_getSmsComposeValue(char *buf, uint8_t max_len, uint8_t index)
+{
+    switch (index) {
+        case SMS_COMPOSE_TRANSPORT:
+            sniprintf(buf, max_len, "%s",
+                      smsDisplayState->sms_transport == SMS_TRANSPORT_RTTY
+                          ? "RTTY" :
+                      smsDisplayState->sms_transport == SMS_TRANSPORT_APRS
+                          ? "APRS text" : "POCSAG");
+            break;
+        case SMS_COMPOSE_RECIPIENT:
+            if (smsDisplayState->sms_transport == SMS_TRANSPORT_APRS)
+                sniprintf(buf, max_len, "%s",
+                          smsDisplayState->new_sms_target[0] == '\0'
+                              ? "Not set" : smsDisplayState->new_sms_target);
+            else
+                sniprintf(buf, max_len, "%s",
+                          smsDisplayState->new_sms_target[0] == '\0'
+                              ? "Not set" : smsDisplayState->new_sms_target);
+            break;
+        case SMS_COMPOSE_MESSAGE: {
+            const char *text = smsDisplayState->new_sms_text;
+            if (strlen(text) > 7U) {
+                char preview[8];
+                memcpy(preview, text, 7U);
+                preview[7] = '\0';
+                sniprintf(buf, max_len, "%s*", preview);
+            } else {
+                sniprintf(buf, max_len, "%s", text);
+            }
+            break;
+        }
+        case SMS_COMPOSE_SEND:
+            sniprintf(buf, max_len, "%s", "Send");
+            break;
+        default:
+            return -1;
+    }
+    return 0;
+}
+
+void _ui_drawSmsCompose(ui_state_t *ui_state)
+{
+    gfx_clearScreen();
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              color_white, "New Message");
+    if (ui_state->edit_sms_target) {
+        gfx_print(layout.line2_pos, layout.menu_font, TEXT_ALIGN_CENTER,
+                  color_white, "%s",
+                  ui_state->sms_transport == SMS_TRANSPORT_APRS
+                      ? "APRS Addressee" : "Recipient ID");
+        gfx_print(layout.line3_large_pos, layout.input_font, TEXT_ALIGN_CENTER,
+                  color_white, "%s", ui_state->new_sms_target);
+    } else if (ui_state->edit_sms_text) {
+        gfx_printLine(1, 4, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
+                      layout.horizontal_pad, layout.menu_font, TEXT_ALIGN_LEFT,
+                      color_white, "Message");
+        gfx_printBufferClipped(layout.line3_pos, layout.message_font,
+                               TEXT_ALIGN_LEFT, color_white,
+                               ui_state->new_sms_text,
+                               CONFIG_SCREEN_WIDTH - layout.horizontal_pad,
+                               layout.line2_pos.y,
+                               CONFIG_SCREEN_HEIGHT - layout.bottom_h);
+    } else {
+        smsDisplayState = ui_state;
+        _ui_drawMenuListValue(ui_state, ui_state->menu_selected,
+                              _ui_getSmsComposeItem,
+                              _ui_getSmsComposeValue);
+    }
+}
+
+static int _ui_getSmsInboxItem(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index >= smsDisplayState->sms_history_count)
+        return -1;
+
+    const struct sms_history_entry *entry =
+        &smsDisplayState->sms_history[index];
+    if (entry->transport == SMS_TRANSPORT_APRS)
+        sniprintf(buf, max_len, "APRS from %s", entry->source_call);
+    else if ((entry->transport == SMS_TRANSPORT_RTTY) && (entry->source != 0U))
+        sniprintf(buf, max_len, "RTTY from %lu",
+                  (unsigned long)entry->source);
+    else
+        sniprintf(buf, max_len, "POCSAG RIC %lu",
+                  (unsigned long)entry->destination);
+    return 0;
+}
+
+void _ui_drawSmsInbox(ui_state_t *ui_state)
+{
+    gfx_clearScreen();
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              color_white, "Inbox");
+    if (ui_state->sms_history_count == 0U) {
+        gfx_print(layout.line3_pos, layout.menu_font, TEXT_ALIGN_CENTER,
+                  color_white, "No received messages");
+        return;
+    }
+    smsDisplayState = ui_state;
+    _ui_drawMenuList(ui_state->menu_selected, _ui_getSmsInboxItem);
+}
+
+void _ui_drawSmsRead(ui_state_t *ui_state)
+{
+    if (ui_state->sms_history_selected >= ui_state->sms_history_count)
+        return;
+
+    const struct sms_history_entry *entry =
+        &ui_state->sms_history[ui_state->sms_history_selected];
+    gfx_clearScreen();
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              color_white, "%s",
+              entry->transport == SMS_TRANSPORT_RTTY ? "RTTY Message" :
+              entry->transport == SMS_TRANSPORT_APRS ? "APRS Message" :
+                                                       "POCSAG Page");
+    if (entry->transport == SMS_TRANSPORT_APRS)
+        gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_CENTER,
+                  color_white, "%s > %s", entry->source_call,
+                  entry->destination_call);
+    else if ((entry->transport == SMS_TRANSPORT_RTTY) && (entry->source != 0U))
+        gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_CENTER,
+                  color_white, "From %lu", (unsigned long)entry->source);
+    else
+        gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_CENTER,
+                  color_white, "RIC %lu", (unsigned long)entry->destination);
+    gfx_printBufferClipped(layout.line2_pos, layout.message_font,
+                           TEXT_ALIGN_LEFT, color_white, entry->text,
+                           CONFIG_SCREEN_WIDTH - layout.horizontal_pad,
+                           layout.line2_pos.y,
+                           CONFIG_SCREEN_HEIGHT - layout.bottom_h);
+}
+#endif
+
+#ifdef CONFIG_OOK
+static const char *ookProtocolNames[OOK_PROTOCOL_COUNT] = {
+    "PT2262", "EV1527", "rc-switch", "Intertechno", "Manchester",
+};
+static const struct ook_remote_profile *ookEditProfile;
+
+static int _ui_getOOKProfileEntry(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index >= settings_ook_num)
+        return -1;
+
+    sniprintf(buf, max_len, "%s",
+              state.settings.ook_profiles[index].name[0] != '\0'
+                  ? state.settings.ook_profiles[index].name
+                  : settings_ook_items[index]);
+    return 0;
+}
+
+static int _ui_getOOKProfileValue(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index >= settings_ook_num)
+        return -1;
+
+    struct ook_remote_profile profile;
+    const size_t profileOffset = offsetof(settings_t, ook_profiles) +
+                                 index * sizeof(profile);
+    memcpy(&profile, (const uint8_t *)&state.settings + profileOffset,
+           sizeof(profile));
+    if (!profile.configured) {
+        sniprintf(buf, max_len, "%s", "Not set");
+        return 0;
+    }
+    sniprintf(buf, max_len, "%s / %lu",
+              (profile.protocol < OOK_PROTOCOL_COUNT)
+                  ? ookProtocolNames[profile.protocol] : "Invalid",
+              (unsigned long)profile.code);
+    return 0;
+}
+
+static int _ui_getOOKEditEntry(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index >= ook_profile_edit_num)
+        return -1;
+
+    sniprintf(buf, max_len, "%s", ook_profile_edit_items[index]);
+    return 0;
+}
+
+static int _ui_getOOKEditValue(char *buf, uint8_t max_len, uint8_t index)
+{
+    const struct ook_remote_profile *profile = ookEditProfile;
+
+    switch (index) {
+        case OOK_PROFILE_NAME:
+            sniprintf(buf, max_len, "%s", profile->name);
+            break;
+        case OOK_PROFILE_PROTOCOL:
+            sniprintf(buf, max_len, "%s",
+                      profile->protocol < OOK_PROTOCOL_COUNT
+                          ? ookProtocolNames[profile->protocol] : "Invalid");
+            break;
+        case OOK_PROFILE_CODE:
+            sniprintf(buf, max_len, "%lu", (unsigned long)profile->code);
+            break;
+        case OOK_PROFILE_ARGUMENT:
+            sniprintf(buf, max_len, "%u", profile->argument);
+            break;
+        case OOK_PROFILE_EXTRA:
+            sniprintf(buf, max_len, "%u", profile->extra);
+            break;
+        case OOK_PROFILE_PULSE:
+            sniprintf(buf, max_len, "%lu us", (unsigned long)profile->pulse_us);
+            break;
+        case OOK_PROFILE_REPEATS:
+            sniprintf(buf, max_len, "%u", profile->repeats);
+            break;
+        case OOK_PROFILE_SAVE:
+            sniprintf(buf, max_len, "Save");
+            break;
+        default:
+            return -1;
+    }
+
+    return 0;
+}
+
+void _ui_drawSettingsOOK(ui_state_t *ui_state)
+{
+    gfx_clearScreen();
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              color_white, "OOK Remotes");
+
+    if (state.ui_screen == SETTINGS_OOK_PROFILE) {
+        ookEditProfile = &ui_state->edit_ook_profile;
+        if (ui_state->edit_ook_name || ui_state->edit_ook_number_active) {
+            const char *text = ui_state->edit_ook_name
+                                   ? ui_state->new_channel_name
+                                   : ui_state->new_ook_number;
+            gfx_print(layout.line2_pos, layout.menu_font, TEXT_ALIGN_CENTER,
+                      color_white, "%s", text);
+        } else {
+            _ui_drawMenuListValue(ui_state, ui_state->menu_selected,
+                                  _ui_getOOKEditEntry,
+                                  _ui_getOOKEditValue);
+        }
+    } else {
+        _ui_drawMenuListValue(ui_state, ui_state->menu_selected,
+                              _ui_getOOKProfileEntry, _ui_getOOKProfileValue);
+    }
 }
 #endif
 
@@ -659,6 +1171,101 @@ void _ui_drawMenuChannel(ui_state_t* ui_state)
     // Print channel entries
     _ui_drawMenuList(ui_state->menu_selected, _ui_getChannelName);
 }
+
+#ifdef CONFIG_CPS_EDIT
+static channel_t channelEditDisplay;
+
+static int _ui_getChannelEditEntryName(char *buf, uint8_t max_len,
+                                       uint8_t index)
+{
+    if (index >= channel_edit_num)
+        return -1;
+
+    sniprintf(buf, max_len, "%s", channel_edit_items[index]);
+    return 0;
+}
+
+static int _ui_getChannelEditValueName(char *buf, uint8_t max_len,
+                                       uint8_t index)
+{
+    switch (index) {
+        case CH_EDIT_NAME:
+            sniprintf(buf, max_len, "%s", channelEditDisplay.name);
+            break;
+        case CH_EDIT_MODE:
+            sniprintf(buf, max_len, "%s",
+                      channelEditDisplay.mode == OPMODE_DMR ? "DMR" : "FM");
+            break;
+        case CH_EDIT_RX_FREQ:
+            sniprintf(buf, max_len, "%u.%06u",
+                      (unsigned int)(channelEditDisplay.rx_frequency / 1000000U),
+                      (unsigned int)(channelEditDisplay.rx_frequency % 1000000U));
+            break;
+        case CH_EDIT_TX_FREQ:
+            sniprintf(buf, max_len, "%u.%06u",
+                      (unsigned int)(channelEditDisplay.tx_frequency / 1000000U),
+                      (unsigned int)(channelEditDisplay.tx_frequency % 1000000U));
+            break;
+        case CH_EDIT_POWER:
+            sniprintf(buf, max_len, "%lu mW",
+                      (unsigned long)channelEditDisplay.power);
+            break;
+        case CH_EDIT_BANDWIDTH:
+            sniprintf(buf, max_len, "%s",
+                      channelEditDisplay.bandwidth == BW_12_5 ? "12.5 kHz" : "25 kHz");
+            break;
+        case CH_EDIT_RX_ONLY:
+            sniprintf(buf, max_len, "%s",
+                      channelEditDisplay.rx_only ? currentLanguage->on
+                                                 : currentLanguage->off);
+            break;
+        case CH_EDIT_SAVE:
+            sniprintf(buf, max_len, "%s", "Write flash");
+            break;
+    }
+
+    return 0;
+}
+
+void _ui_drawChannelEdit(ui_state_t *ui_state)
+{
+    channelEditDisplay = ui_state->edit_channel;
+    gfx_clearScreen();
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              color_white, "Edit Channel");
+
+    if (ui_state->edit_channel_name) {
+        uint16_t rect_width = CONFIG_SCREEN_WIDTH - (layout.horizontal_pad * 2U);
+        uint16_t rect_height = (CONFIG_SCREEN_HEIGHT -
+                                (layout.top_h + layout.bottom_h)) / 2U;
+        point_t rect_origin = {(CONFIG_SCREEN_WIDTH - rect_width) / 2,
+                               (CONFIG_SCREEN_HEIGHT - rect_height) / 2};
+
+        gfx_printLine(1, 4, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
+                      layout.horizontal_pad, layout.menu_font, TEXT_ALIGN_LEFT,
+                      color_white, "Name");
+        gfx_drawRect(rect_origin, rect_width, rect_height, color_white, false);
+
+        uint8_t font_height = gfx_getFontHeight(layout.message_font);
+        int16_t text_x = rect_origin.x + 2;
+        uint16_t max_x = rect_origin.x + rect_width - 2U;
+        int16_t clip_top = rect_origin.y + 1;
+        int16_t clip_bottom = rect_origin.y + rect_height - 1;
+        int16_t scroll = gfx_scrollOffsetForCursor(
+            layout.message_font, ui_state->new_channel_name,
+            ui_state->input_position, text_x, max_x, clip_bottom - clip_top);
+        point_t text_start = {text_x, clip_top + font_height - scroll};
+
+        gfx_printBufferClipped(text_start, layout.message_font, TEXT_ALIGN_LEFT,
+                               color_white, ui_state->new_channel_name, max_x,
+                               clip_top, clip_bottom);
+    } else {
+        _ui_drawMenuListValue(ui_state, ui_state->menu_selected,
+                              _ui_getChannelEditEntryName,
+                              _ui_getChannelEditValueName);
+    }
+}
+#endif
 
 void _ui_drawMenuContacts(ui_state_t* ui_state)
 {
@@ -1362,6 +1969,30 @@ bool _ui_drawMacroMenu(ui_state_t* ui_state)
             gfx_print(pos_2, layout.top_font, TEXT_ALIGN_CENTER, color_white, "          M17");
             break;
 #endif
+        #ifdef CONFIG_RTTY
+        case OPMODE_RTTY:
+            gfx_print(pos_2, layout.top_font, TEXT_ALIGN_CENTER, color_white,
+                      "         RTTY");
+            break;
+        #endif
+        #ifdef CONFIG_POCSAG
+        case OPMODE_POCSAG:
+            gfx_print(pos_2, layout.top_font, TEXT_ALIGN_CENTER, color_white,
+                      "       POCSAG");
+            break;
+        #endif
+        #ifdef CONFIG_OOK
+        case OPMODE_OOK:
+            gfx_print(pos_2, layout.top_font, TEXT_ALIGN_CENTER, color_white,
+                      "           OOK");
+            break;
+        #endif
+        #ifdef CONFIG_APRS
+        case OPMODE_APRS:
+            gfx_print(pos_2, layout.top_font, TEXT_ALIGN_CENTER, color_white,
+                      "          APRS");
+            break;
+        #endif
     }
 
     gfx_print(pos_2, layout.top_font, TEXT_ALIGN_CENTER,
@@ -1373,23 +2004,25 @@ bool _ui_drawMacroMenu(ui_state_t* ui_state)
     gfx_print(pos_2, layout.top_font, TEXT_ALIGN_RIGHT,
               yellow_fab413, "6        ");
 
-    // Compute x.y format for TX power avoiding to pull in floating point math.
-    // Remember that power is expressed in mW!
-    unsigned int power_int = (last_state.channel.power / 1000);
-    unsigned int power_dec = (last_state.channel.power % 1000) / 100;
-
-    if (power_dec == 0)
-    {
+    // Display the selected master TX power level.
+#ifdef CONFIG_MASTER_TX_POWER
+    gfx_print(pos_2, layout.top_font, TEXT_ALIGN_RIGHT, color_white,
+              "%s", tx_power_level_label(
+                          last_state.settings.masterTxPowerLevel));
+#else
+    const uint32_t shownPower = last_state.channel.power;
+    const unsigned int power_int = shownPower / 1000U;
+    const unsigned int power_dec = (shownPower % 1000U) / 100U;
+    if (power_dec == 0U) {
         // Print power output as an integer without a decimal (i.e "5W")
         gfx_print(pos_2, layout.top_font, TEXT_ALIGN_RIGHT,
-                  color_white, "%dW", power_int);
-    }
-    else
-    {
+                  color_white, "%uW", power_int);
+    } else {
         // Smaller font to fit larger strings on screen (i.e "2.5W")
         gfx_print(pos_2, layout.top_font - 1, TEXT_ALIGN_RIGHT,
-                  color_white, "%d.%dW", power_int, power_dec);
+                  color_white, "%u.%uW", power_int, power_dec);
     }
+#endif
 
     // Third row
 #if defined(CONFIG_UI_NO_KEYBOARD)

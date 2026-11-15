@@ -136,8 +136,10 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                 gfx_drawSymbol(layout.line2_pos, layout.line2_symbol_size,
                                TEXT_ALIGN_LEFT, color_white,
                                SYMBOL_CALL_RECEIVED);
+                const char *destination_type = rtxStatus.dmrRxPrivate ? "ID" : "TG";
                 gfx_print(layout.line2_pos, layout.line2_font,
-                          TEXT_ALIGN_CENTER, color_white, "TG %lu CC%d",
+                          TEXT_ALIGN_CENTER, color_white, "%s %lu CC%d",
+                          destination_type,
                           (unsigned long) rtxStatus.dmrRxDst,
                           rtxStatus.dmrRxCc);
             }
@@ -159,6 +161,83 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
             #endif
             break;
         }
+
+        #ifdef CONFIG_RTTY
+        case OPMODE_RTTY:
+        {
+    #ifdef CONFIG_DATA_RX
+            rtxStatus_t rtxStatus = rtx_getCurrentStatus();
+            gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
+                  color_white, "%s", rtxStatus.rttyRxText[0] != '\0'
+                         ? rtxStatus.rttyRxText
+                         : "RTTY RX/TX");
+    #else
+            gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
+                  color_white, "RTTY TX only");
+    #endif
+            break;
+        }
+    #endif
+    #ifdef CONFIG_POCSAG
+        case OPMODE_POCSAG:
+    #ifdef CONFIG_DATA_RX
+            {
+                rtxStatus_t rtxStatus = rtx_getCurrentStatus();
+                gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
+                          color_white, "%s", rtxStatus.pocsagRxText[0] != '\0'
+                                                         ? rtxStatus.pocsagRxText
+                                                         : "POCSAG RX/TX");
+                break;
+            }
+    #else
+            gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
+                      color_white, "POCSAG TX only");
+            break;
+    #endif
+    #endif
+#ifdef CONFIG_OOK
+        case OPMODE_OOK: {
+            uint8_t profileIndex = state.settings.ook_selected_profile;
+            if (profileIndex >= OOK_REMOTE_PROFILE_COUNT)
+                profileIndex = 0U;
+            gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
+                      color_white, "OOK %s",
+                      state.settings.ook_profiles[profileIndex].name);
+            break;
+        }
+#endif
+    #ifdef CONFIG_CW
+        case OPMODE_CW: {
+            const char *label = state.settings.cw_keying == CW_KEYING_AUDIO
+                                    ? "CW audio"
+                                    : "CW carrier";
+#ifdef CONFIG_DATA_RX
+            const rtxStatus_t cwStatus = rtx_getCurrentStatus();
+            if ((state.settings.cw_keying == CW_KEYING_AUDIO) &&
+                (cwStatus.cwRxText[0] != '\0')) {
+                gfx_print(layout.line2_pos, layout.line2_font,
+                          TEXT_ALIGN_CENTER, color_white, "%s",
+                          cwStatus.cwRxText);
+                break;
+            }
+#endif
+            gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
+                      color_white, "%s %u WPM", label, state.settings.cw_wpm);
+            break;
+        }
+    #endif
+#ifdef CONFIG_SSTV
+        case OPMODE_SSTV:
+            gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
+                      color_white, "SSTV Martin M1 test card");
+            break;
+#endif
+    #ifdef CONFIG_APRS
+        case OPMODE_APRS:
+            gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
+                  color_white, "APRS 1200 AFSK");
+            break;
+    #endif
 
         #ifdef CONFIG_M17
         case OPMODE_M17:

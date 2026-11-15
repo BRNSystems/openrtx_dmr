@@ -32,4 +32,7 @@
  */
 void create_threads();
 
+/** Wait for the UI and RTX threads to stop after SHUTDOWN is requested. */
+void join_threads();
+
 #endif /* THREADS_H */

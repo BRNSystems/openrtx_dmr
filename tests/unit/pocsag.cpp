@@ -7,8 +7,10 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstring>
+#include <vector>
 
 #include "protocols/data/pocsag.h"
+#include "protocols/data/pocsag_modulator.h"
 
 TEST_CASE("POCSAG encodes and decodes an alphanumeric page", "[pocsag]")
 {
@@ -55,4 +57,78 @@ TEST_CASE("POCSAG rejects invalid input and undersized output", "[pocsag]")
     REQUIRE_FALSE(pocsag_encode(1U, "TEST", frame, sizeof(frame) - 1U,
                                 &frameSize));
     REQUIRE_FALSE(pocsag_encode(1U, "", frame, sizeof(frame), &frameSize));
+}
+
+TEST_CASE("POCSAG NRZ samples preserve MSB-first bit timing", "[pocsag]")
+{
+    const uint8_t frame[] = {0xA0U};
+    struct pocsag_modulator modulator;
+    int16_t samples[320];
+
+    REQUIRE(pocsag_modulator_init(&modulator, frame, sizeof(frame), 48000U,
+                                  1200U, 12000, false));
+    REQUIRE(pocsag_modulator_generate(&modulator, samples, sizeof(samples) /
+                                                               sizeof(samples[0])) ==
+            sizeof(samples) / sizeof(samples[0]));
+    REQUIRE(samples[0] == -12000);
+    REQUIRE(samples[39] == -12000);
+    REQUIRE(samples[40] == 12000);
+    REQUIRE(samples[79] == 12000);
+    REQUIRE(samples[80] == -12000);
+    REQUIRE(pocsag_modulator_generate(&modulator, samples, 1U) == 0U);
+}
+
+TEST_CASE("POCSAG NRZ sample polarity can be inverted", "[pocsag]")
+{
+    const uint8_t frame[] = {0x80U};
+    struct pocsag_modulator modulator;
+    int16_t samples[40];
+
+    REQUIRE(pocsag_modulator_init(&modulator, frame, sizeof(frame), 48000U,
+                                  1200U, 10000, true));
+    REQUIRE(pocsag_modulator_generate(&modulator, samples, sizeof(samples) /
+                                                               sizeof(samples[0])) ==
+            sizeof(samples) / sizeof(samples[0]));
+    REQUIRE(samples[0] == 10000);
+    REQUIRE(samples[39] == 10000);
+}
+
+TEST_CASE("POCSAG discriminator decodes generated NRZ samples", "[pocsag]")
+{
+    constexpr uint32_t capcode = 123456U;
+    const char message[] = "PAGE TEST";
+    uint8_t frame[POCSAG_MAX_FRAME_SIZE];
+    size_t frameSize = 0U;
+    struct pocsag_modulator modulator;
+    struct pocsag_demodulator demodulator;
+    std::vector<int16_t> samples(POCSAG_MAX_FRAME_SIZE * 8U * 20U);
+    char decoded[POCSAG_MAX_MESSAGE_LENGTH + 1U] = {};
+    uint32_t sender = 0U;
+
+    REQUIRE(pocsag_encode(capcode, message, frame, sizeof(frame), &frameSize));
+    REQUIRE(pocsag_modulator_init(&modulator, frame, frameSize, 24000U,
+                                  1200U, 12000, false));
+    const size_t sampleCount = pocsag_modulator_generate(
+        &modulator, samples.data(), samples.size());
+    REQUIRE(sampleCount == frameSize * 8U * 20U);
+    REQUIRE(pocsag_demodulator_init(&demodulator, 24000U, 1200U));
+    REQUIRE(pocsag_demodulator_process(&demodulator, samples.data(),
+                                      sampleCount, &sender, decoded,
+                                      sizeof(decoded)));
+    REQUIRE(sender == capcode);
+    REQUIRE(std::strcmp(decoded, message) == 0);
+
+    REQUIRE(pocsag_modulator_init(&modulator, frame, frameSize, 24000U,
+                                  1200U, 12000, true));
+    const size_t invertedSampleCount = pocsag_modulator_generate(
+        &modulator, samples.data(), samples.size());
+    REQUIRE(invertedSampleCount == sampleCount);
+    REQUIRE(pocsag_demodulator_init(&demodulator, 24000U, 1200U));
+    decoded[0] = '\0';
+    sender = 0U;
+    REQUIRE(pocsag_demodulator_process(&demodulator, samples.data(),
+                                      invertedSampleCount, &sender, decoded,
+                                      sizeof(decoded)));
+    REQUIRE(sender == capcode);
+    REQUIRE(std::strcmp(decoded, message) == 0);
 }

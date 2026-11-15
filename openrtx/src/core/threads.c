@@ -32,6 +32,8 @@
 
 /* Mutex for concurrent access to RTX state variable */
 pthread_mutex_t rtx_mutex;
+static pthread_t rtx_thread;
+static pthread_t ui_thread;
 
 #ifdef CONFIG_DMR
 /*
@@ -105,6 +107,9 @@ void *ui_threadFunc(void *arg)
         ui_updateFSM(&sync_rtx);            // Update UI FSM
         ui_saveState();                     // Save local state copy
         pthread_mutex_unlock(&state_mutex); // Unlock r/w access to radio state
+    #ifdef CONFIG_SMS_HISTORY
+        ui_flushSmsHistory();
+    #endif
 
         vp_tick();                           // continue playing voice prompts in progress if any.
 
@@ -117,12 +122,24 @@ void *ui_threadFunc(void *arg)
             rtx_cfg.rxFrequency = state.channel.rx_frequency;
             rtx_cfg.txFrequency = state.channel.tx_frequency;
             rtx_cfg.txPower     = state.channel.power;
+#ifdef CONFIG_MASTER_TX_POWER
+            rtx_cfg.txPowerLevel = state.settings.masterTxPowerLevel;
+            rtx_cfg.txPowerCustom = state.settings.masterTxPowerCustom;
+            const uint32_t masterPower =
+                tx_power_level_mw(state.settings.masterTxPowerLevel);
+            if ((masterPower != 0U) && (masterPower < rtx_cfg.txPower))
+                rtx_cfg.txPower = masterPower;
+#endif
             rtx_cfg.sqlLevel    = state.settings.sqlLevel;
             rtx_cfg.rxToneEn    = state.channel.fm.rxToneEn;
             rtx_cfg.rxTone      = ctcss_tone[state.channel.fm.rxTone];
             rtx_cfg.txToneEn    = state.channel.fm.txToneEn;
             rtx_cfg.txTone      = ctcss_tone[state.channel.fm.txTone];
             rtx_cfg.toneEn      = state.tone_enabled;
+            rtx_cfg.cwCarrierKeying =
+                state.settings.cw_keying != CW_KEYING_AUDIO;
+            rtx_cfg.smsTxRequest = state.smsTxRequest;
+            state.smsTxRequest = SMS_TX_REQUEST_NONE;
 
             // Enable Tx if channel allows it and we are in UI main screen
             rtx_cfg.txDisable = state.channel.rx_only || state.txDisable;
@@ -250,7 +267,6 @@ void create_threads()
     pthread_attr_setschedparam(&rtx_attr, &param);
     #endif
 
-    pthread_t rtx_thread;
     pthread_create(&rtx_thread, &rtx_attr, rtx_threadFunc, NULL);
 
     // Create UI thread
@@ -264,6 +280,11 @@ void create_threads()
     pthread_attr_setstack(&ui_attr, ui_thread_stack, UI_THREAD_STKSIZE);
     #endif
 
-    pthread_t ui_thread;
     pthread_create(&ui_thread, &ui_attr, ui_threadFunc, NULL);
+}
+
+void join_threads()
+{
+    pthread_join(ui_thread, NULL);
+    pthread_join(rtx_thread, NULL);
 }

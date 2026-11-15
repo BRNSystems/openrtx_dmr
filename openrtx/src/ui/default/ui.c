@@ -65,6 +65,18 @@
 #include "hwconfig.h"
 #include "core/voicePromptUtils.h"
 #include "core/beeps.h"
+#ifdef CONFIG_POCSAG
+#include "protocols/data/pocsag.h"
+#endif
+#ifdef CONFIG_RTTY
+#include "protocols/data/rtty_sms.h"
+#endif
+#ifdef CONFIG_CW
+#include "protocols/data/cw.h"
+#endif
+#ifdef CONFIG_APRS
+#include "protocols/data/aprs.h"
+#endif
 
 /* UI main screen functions, their implementation is in "ui_main.c" */
 extern void _ui_drawMainBackground();
@@ -80,6 +92,9 @@ extern void _ui_drawMainMEM(ui_state_t* ui_state);
 extern void _ui_drawMenuTop(ui_state_t* ui_state);
 extern void _ui_drawMenuBank(ui_state_t* ui_state);
 extern void _ui_drawMenuChannel(ui_state_t* ui_state);
+#ifdef CONFIG_CPS_EDIT
+extern void _ui_drawChannelEdit(ui_state_t* ui_state);
+#endif
 extern void _ui_drawMenuContacts(ui_state_t* ui_state);
 #ifdef CONFIG_GPS
 extern void _ui_drawMenuGPS();
@@ -98,10 +113,13 @@ extern void _ui_drawSettingsTimeDateSet(ui_state_t* ui_state);
 #endif
 extern void _ui_drawSettingsDisplay(ui_state_t* ui_state);
 extern void _ui_drawSettingsM17(ui_state_t* ui_state);
+#ifdef CONFIG_RTTY
+extern void _ui_drawSettingsRTTY(ui_state_t* ui_state);
+#endif
+extern void _ui_drawSettingsFM(ui_state_t* ui_state);
 #ifdef CONFIG_DMR
 extern void _ui_drawSettingsDMR(ui_state_t* ui_state);
 #endif
-extern void _ui_drawSettingsFM(ui_state_t* ui_state);
 extern void _ui_drawSettingsVoicePrompts(ui_state_t* ui_state);
 extern void _ui_drawSettingsReset2Defaults(ui_state_t* ui_state);
 extern void _ui_drawSettingsRadio(ui_state_t* ui_state);
@@ -131,6 +149,18 @@ const char *settings_items[] =
     "GPS",
 #endif
     "Radio",
+#ifdef CONFIG_RTTY
+    "RTTY",
+#endif
+#ifdef CONFIG_POCSAG
+    "POCSAG",
+#endif
+#ifdef CONFIG_OOK
+    "OOK Remotes",
+#endif
+#ifdef CONFIG_CW
+    "CW",
+#endif
 #ifdef CONFIG_M17
     "M17",
 #endif
@@ -170,7 +200,76 @@ const char *settings_radio_items[] =
     "Offset",
     "Direction",
     "Step",
+#ifdef CONFIG_MASTER_TX_POWER
+    "TX Power Level",
+    "Custom APC",
+#endif
 };
+
+#ifdef CONFIG_CPS_EDIT
+const char *channel_edit_items[] =
+{
+    "Name",
+    "Mode",
+    "RX Frequency",
+    "TX Frequency",
+    "TX Power",
+    "Bandwidth",
+    "RX Only",
+    "Save Channel",
+};
+#endif
+
+#ifdef CONFIG_RTTY
+const char *settings_rtty_items[] =
+{
+    "Message",
+    "SMS Mode",
+    "SMS Source ID",
+    "SMS Destination ID",
+};
+#endif
+
+#ifdef CONFIG_POCSAG
+const char *settings_pocsag_items[] =
+{
+    "Destination RIC",
+    "Baud Rate",
+    "Message",
+    "Own RIC",
+};
+#endif
+
+#ifdef CONFIG_OOK
+const char *settings_ook_items[] =
+{
+    "Remote 1",
+    "Remote 2",
+    "Remote 3",
+    "Remote 4",
+};
+
+const char *ook_profile_edit_items[] =
+{
+    "Name",
+    "Protocol",
+    "Code",
+    "Argument",
+    "Extra",
+    "Pulse us",
+    "Repeats",
+    "Save Profile",
+};
+#endif
+
+#ifdef CONFIG_CW
+const char *settings_cw_items[] =
+{
+    "Message",
+    "Speed WPM",
+    "Keying Mode",
+};
+#endif
 
 const char * settings_m17_items[] =
 {
@@ -276,6 +375,27 @@ const uint8_t display_num = sizeof(display_items)/sizeof(display_items[0]);
 const uint8_t settings_gps_num = sizeof(settings_gps_items)/sizeof(settings_gps_items[0]);
 #endif
 const uint8_t settings_radio_num = sizeof(settings_radio_items)/sizeof(settings_radio_items[0]);
+#ifdef CONFIG_CPS_EDIT
+const uint8_t channel_edit_num = sizeof(channel_edit_items) /
+                                 sizeof(channel_edit_items[0]);
+#endif
+#ifdef CONFIG_RTTY
+const uint8_t settings_rtty_num = sizeof(settings_rtty_items)/sizeof(settings_rtty_items[0]);
+#endif
+#ifdef CONFIG_POCSAG
+const uint8_t settings_pocsag_num = sizeof(settings_pocsag_items) /
+                                    sizeof(settings_pocsag_items[0]);
+#endif
+#ifdef CONFIG_OOK
+const uint8_t settings_ook_num = sizeof(settings_ook_items) /
+                                 sizeof(settings_ook_items[0]);
+const uint8_t ook_profile_edit_num = sizeof(ook_profile_edit_items) /
+                                     sizeof(ook_profile_edit_items[0]);
+#endif
+#ifdef CONFIG_CW
+const uint8_t settings_cw_num = sizeof(settings_cw_items) /
+                                sizeof(settings_cw_items[0]);
+#endif
 #ifdef CONFIG_M17
 const uint8_t settings_m17_num = sizeof(settings_m17_items)/sizeof(settings_m17_items[0]);
 #endif
@@ -303,6 +423,11 @@ static bool redraw_needed = true;
 
 static bool standby = false;
 static long long last_event_tick = 0;
+#ifdef CONFIG_SMS_HISTORY
+static struct sms_history_entry pendingSmsHistory;
+static bool pendingSmsHistoryAvailable;
+static uint32_t lastSmsGeneration;
+#endif
 
 // UI event queue
 static uint8_t evQueue_rdPos;
@@ -608,6 +733,144 @@ return _ui_freq_check_limits(channel->rx_frequency) &&
        _ui_freq_check_limits(channel->tx_frequency);
 }
 
+#ifdef CONFIG_CPS_EDIT
+static void _ui_channelEditAdjust(const int direction)
+{
+    channel_t *channel = &ui_state.edit_channel;
+
+    switch (ui_state.menu_selected) {
+        case CH_EDIT_MODE:
+#ifdef CONFIG_DMR
+            if (channel->mode == OPMODE_FM) {
+                channel->mode = OPMODE_DMR;
+                memset(&channel->dmr, 0, sizeof(channel->dmr));
+                channel->dmr.dmr_timeslot = 1U;
+            } else if (channel->mode == OPMODE_DMR) {
+                channel->mode = OPMODE_FM;
+                memset(&channel->fm, 0, sizeof(channel->fm));
+            }
+#endif
+            break;
+
+        case CH_EDIT_RX_FREQ:
+        case CH_EDIT_TX_FREQ: {
+            const bool editRx = ui_state.menu_selected == CH_EDIT_RX_FREQ;
+            const freq_t frequency = editRx ? channel->rx_frequency
+                                            : channel->tx_frequency;
+            const freq_t step = freq_steps[state.step_index];
+            freq_t next = frequency;
+
+            if ((direction > 0) && (next <= UINT32_MAX - step))
+                next += step;
+            else if ((direction < 0) && (next >= step))
+                next -= step;
+
+            if (_ui_freq_check_limits(next))
+            {
+                if (editRx)
+                    channel->rx_frequency = next;
+                else
+                    channel->tx_frequency = next;
+            }
+            break;
+        }
+
+        case CH_EDIT_POWER:
+            if (direction > 0) {
+                if (channel->power == CONFIG_TX_POWER_LOW)
+                    channel->power = CONFIG_TX_POWER_MID;
+                else if (channel->power == CONFIG_TX_POWER_MID)
+                    channel->power = CONFIG_TX_POWER_HIGH;
+                else
+                    channel->power = CONFIG_TX_POWER_LOW;
+            } else {
+                if (channel->power == CONFIG_TX_POWER_HIGH)
+                    channel->power = CONFIG_TX_POWER_MID;
+                else if (channel->power == CONFIG_TX_POWER_MID)
+                    channel->power = CONFIG_TX_POWER_LOW;
+                else
+                    channel->power = CONFIG_TX_POWER_HIGH;
+            }
+            break;
+
+        case CH_EDIT_BANDWIDTH:
+            channel->bandwidth = channel->bandwidth == BW_12_5 ? BW_25 : BW_12_5;
+            break;
+
+        case CH_EDIT_RX_ONLY:
+            channel->rx_only = !channel->rx_only;
+            break;
+
+        default:
+            break;
+    }
+}
+
+static void _ui_channelEditSave(bool *sync_rtx)
+{
+    if (cps_writeChannel(ui_state.edit_channel,
+                         ui_state.edit_channel_position) < 0) {
+        vp_announceError(vpqInit);
+        return;
+    }
+
+    int activePosition = state.channel_index;
+    if (state.bank_enabled)
+        activePosition = cps_readBankData(state.bank, state.channel_index);
+
+    if ((activePosition >= 0) &&
+        (activePosition == ui_state.edit_channel_position)) {
+        state.channel = ui_state.edit_channel;
+        *sync_rtx = true;
+    }
+
+    state.ui_screen = MENU_CHANNEL;
+    ui_state.menu_selected = ui_state.edit_channel_position;
+    ui_state.edit_mode = false;
+    ui_state.edit_channel_value = false;
+    ui_state.edit_channel_name = false;
+}
+#endif
+
+#ifdef CONFIG_OOK
+static bool _ui_ookProfileValid(const struct ook_remote_profile *profile)
+{
+    if ((profile->protocol >= OOK_PROTOCOL_COUNT) ||
+        (profile->pulse_us < 50U) || (profile->pulse_us > 5000U) ||
+        (profile->repeats == 0U) || (profile->repeats > 10U))
+        return false;
+
+    switch ((enum ook_protocol)profile->protocol) {
+        case OOK_PROTOCOL_PT2262:
+            if ((profile->argument == 0U) || (profile->argument > 12U) ||
+                (profile->code >> (2U * profile->argument)) != 0U)
+                return false;
+            for (uint8_t i = 0U; i < profile->argument; i++)
+                if (((profile->code >> (2U * i)) & 3U) == 3U)
+                    return false;
+            return true;
+        case OOK_PROTOCOL_EV1527:
+            return (profile->code <= 0xFFFFFU) && (profile->argument <= 15U);
+        case OOK_PROTOCOL_RCSWITCH:
+            return (profile->argument > 0U) && (profile->argument <= 32U) &&
+                   ((profile->argument == 32U) ||
+                    ((profile->code >> profile->argument) == 0U)) &&
+                   (profile->extra >= 1U) && (profile->extra <= 7U);
+        case OOK_PROTOCOL_INTERTECHNO:
+            return (profile->code <= 0x3FFFFFFU) &&
+                   (profile->argument <= 15U) && (profile->extra <= 1U);
+        case OOK_PROTOCOL_MANCHESTER:
+            return (profile->argument > 0U) && (profile->argument <= 32U) &&
+                   ((profile->argument == 32U) ||
+                    ((profile->code >> profile->argument) == 0U));
+        case OOK_PROTOCOL_COUNT:
+            return false;
+    }
+
+    return false;
+}
+#endif
+
 static bool _ui_drawDarkOverlay()
 {
     color_t alpha_grey = {0, 0, 0, 255};
@@ -620,7 +883,7 @@ static int _ui_fsm_loadChannel(int16_t channel_index, bool *sync_rtx)
 {
     channel_t channel;
     int32_t selected_channel = channel_index;
-    // If a bank is active, get index from current bank
+        // If a bank is active, get index from current bank
     if(state.bank_enabled)
     {
         bankHdr_t bank = { 0 };
@@ -1011,22 +1274,142 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
             break;
         case 5:
             // Cycle through radio modes
-            // Cycle FM -> M17 -> DMR -> FM, over the modes available
+            // Cycle through the modes enabled for this target.
             switch(state.channel.mode)
             {
+#if defined(CONFIG_RTTY) || defined(CONFIG_CW) || defined(CONFIG_SSTV)
+                case OPMODE_FM:
+#ifdef CONFIG_CW
+                    state.channel.mode = OPMODE_CW;
+#elif defined(CONFIG_SSTV)
+                    state.channel.mode = OPMODE_SSTV;
+#else
+                    state.channel.mode = OPMODE_RTTY;
+#endif
+                    break;
+#endif
+
+#ifdef CONFIG_RTTY
+                case OPMODE_RTTY:
+#ifdef CONFIG_POCSAG
+                    state.channel.mode = OPMODE_POCSAG;
+#elif defined(CONFIG_M17)
+                    state.channel.mode = OPMODE_M17;
+#elif defined(CONFIG_DMR)
+                    state.channel.mode = OPMODE_DMR;
+#else
+                    state.channel.mode = OPMODE_FM;
+#endif
+                    break;
+#endif
+
+#ifdef CONFIG_CW
+                case OPMODE_CW:
+#ifdef CONFIG_SSTV
+                    state.channel.mode = OPMODE_SSTV;
+#elif defined(CONFIG_RTTY)
+                    state.channel.mode = OPMODE_RTTY;
+#elif defined(CONFIG_POCSAG)
+                    state.channel.mode = OPMODE_POCSAG;
+#elif defined(CONFIG_OOK)
+                    state.channel.mode = OPMODE_OOK;
+#elif defined(CONFIG_APRS)
+                    state.channel.mode = OPMODE_APRS;
+#elif defined(CONFIG_M17)
+                    state.channel.mode = OPMODE_M17;
+#elif defined(CONFIG_DMR)
+                    state.channel.mode = OPMODE_DMR;
+#else
+                    state.channel.mode = OPMODE_FM;
+#endif
+                    break;
+#endif
+
+#ifdef CONFIG_SSTV
+                case OPMODE_SSTV:
+#ifdef CONFIG_RTTY
+                    state.channel.mode = OPMODE_RTTY;
+#elif defined(CONFIG_POCSAG)
+                    state.channel.mode = OPMODE_POCSAG;
+#elif defined(CONFIG_OOK)
+                    state.channel.mode = OPMODE_OOK;
+#elif defined(CONFIG_APRS)
+                    state.channel.mode = OPMODE_APRS;
+#elif defined(CONFIG_M17)
+                    state.channel.mode = OPMODE_M17;
+#elif defined(CONFIG_DMR)
+                    state.channel.mode = OPMODE_DMR;
+#else
+                    state.channel.mode = OPMODE_FM;
+#endif
+                    break;
+#endif
+
+#ifdef CONFIG_POCSAG
+                case OPMODE_POCSAG:
+#ifdef CONFIG_OOK
+                    state.channel.mode = OPMODE_OOK;
+#elif defined(CONFIG_M17)
+                    state.channel.mode = OPMODE_M17;
+#elif defined(CONFIG_DMR)
+                    state.channel.mode = OPMODE_DMR;
+#else
+                    state.channel.mode = OPMODE_FM;
+#endif
+                    break;
+#endif
+
+#ifdef CONFIG_OOK
+                case OPMODE_OOK:
+#ifdef CONFIG_APRS
+                    state.channel.mode = OPMODE_APRS;
+#elif defined(CONFIG_M17)
+                    state.channel.mode = OPMODE_M17;
+#elif defined(CONFIG_DMR)
+                    state.channel.mode = OPMODE_DMR;
+#else
+                    state.channel.mode = OPMODE_FM;
+#endif
+                    break;
+#endif
+
+#ifdef CONFIG_APRS
+                case OPMODE_APRS:
+#ifdef CONFIG_M17
+                    state.channel.mode = OPMODE_M17;
+#elif defined(CONFIG_DMR)
+                    state.channel.mode = OPMODE_DMR;
+#else
+                    state.channel.mode = OPMODE_FM;
+#endif
+                    break;
+#endif
+
                 #ifdef CONFIG_M17
+                #if !defined(CONFIG_RTTY)
                 case OPMODE_FM:
                     state.channel.mode = OPMODE_M17;
                     break;
                 #endif
 
-                #ifdef CONFIG_DMR
-                #ifdef CONFIG_M17
                 case OPMODE_M17:
-                #else
+#ifdef CONFIG_DMR
+                    state.channel.mode = OPMODE_DMR;
+#else
+                    state.channel.mode = OPMODE_FM;
+#endif
+                    break;
+                #endif
+
+                #ifdef CONFIG_DMR
+#if !defined(CONFIG_M17) && !defined(CONFIG_RTTY)
                 case OPMODE_FM:
                 #endif
                     state.channel.mode = OPMODE_DMR;
+                break;
+
+                case OPMODE_DMR:
+                    state.channel.mode = OPMODE_FM;
                     break;
                 #endif
 
@@ -1038,23 +1421,30 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
             vp_announceRadioMode(state.channel.mode, queueFlags);
             break;
         case 6:
-
+#ifdef CONFIG_MASTER_TX_POWER
+            state.settings.masterTxPowerLevel++;
+            state.settings.masterTxPowerLevel %= TX_POWER_LEVEL_COUNT;
+            if (state.settings.masterTxPowerLevel == TX_POWER_CUSTOM)
+                state.settings.masterTxPowerLevel = TX_POWER_50_MW;
+            *sync_rtx = true;
+            vp_announcePower(tx_power_level_mw(
+                                 state.settings.masterTxPowerLevel),
+                             queueFlags);
+#else
             switch(state.channel.power)
             {
                 case CONFIG_TX_POWER_LOW:
                     state.channel.power = CONFIG_TX_POWER_MID;
                     break;
-
                 case CONFIG_TX_POWER_MID:
                     state.channel.power = CONFIG_TX_POWER_HIGH;
                     break;
-
                 default:
                     state.channel.power = CONFIG_TX_POWER_LOW;
             }
-
             *sync_rtx = true;
             vp_announcePower(state.channel.power, queueFlags);
+#endif
             break;
 #ifdef CONFIG_SCREEN_BRIGHTNESS
         case 7:
@@ -1208,10 +1598,7 @@ static void _ui_textInputKeypad(char *buf, uint8_t max_len, kbd_msg_t msg,
     ui_state.last_keypress = now;
 }
 
-#ifdef CONFIG_DMR
-/*
- * Digits-only input, one key press per digit, used for the DMR ID.
- */
+/* Digits-only input, one key press per digit, used for numeric IDs. */
 static void _ui_numInputKeypad(char *buf, uint8_t max_len, kbd_msg_t msg)
 {
     uint8_t num_key = input_getPressedChar(msg);
@@ -1231,7 +1618,6 @@ static void _ui_numInputKeypad(char *buf, uint8_t max_len, kbd_msg_t msg)
     ui_state.input_number = num_key;
     ui_state.last_keypress = getTick();
 }
-#endif
 
 static void _ui_textInputConfirm(char *buf)
 {
@@ -1245,19 +1631,16 @@ static void _ui_textInputDel(char *buf)
     // If we edit a different buffer which allows the underline char, we may
     // not want to exclude it, but when editing callsign, we do not want to say
     // underline since it means the field is empty.
-    if(buf[ui_state.input_position]
-    && buf[ui_state.input_position]!='_')
-        vp_announceInputChar(buf[ui_state.input_position]);
+    uint8_t deletePosition = ui_state.input_position;
+    if ((buf[deletePosition] == '\0') && (deletePosition > 0U))
+        deletePosition--;
 
-    buf[ui_state.input_position] = '\0';
-    // Move back input cursor
-    if(ui_state.input_position > 0)
-    {
-        ui_state.input_position--;
-    // If we deleted the initial character, reset starting condition
-    }
-    else
-        ui_state.last_keypress = 0;
+    if (buf[deletePosition] && (buf[deletePosition] != '_'))
+        vp_announceInputChar(buf[deletePosition]);
+
+    buf[deletePosition] = '\0';
+    ui_state.input_position = deletePosition;
+    ui_state.last_keypress = 0;
     ui_state.input_set = 0;
 }
 
@@ -1439,8 +1822,176 @@ static enum vpGPSInfoFlags GetGPSDirectionOrSpeedChanged()
 }
 #endif // CONFIG_GPS
 
+#ifdef CONFIG_SMS_HISTORY
+static void _ui_sms_beginCompose(ui_state_t *ui_state,
+                                 const uint8_t transport,
+                                 const struct sms_history_entry *reply)
+{
+    ui_state->sms_transport = transport;
+    ui_state->new_sms_text[0] = '\0';
+
+    if (transport == SMS_TRANSPORT_APRS) {
+        const char *recipient = state.settings.aprs_message_to;
+        if ((reply != NULL) &&
+            (reply->transport == SMS_TRANSPORT_APRS) &&
+            (reply->source_call[0] != '\0'))
+            recipient = reply->source_call;
+        strncpy(ui_state->new_sms_target, recipient,
+                sizeof(ui_state->new_sms_target) - 1U);
+    } else {
+        uint32_t recipient = 0U;
+        if ((reply != NULL) && (reply->transport == SMS_TRANSPORT_RTTY) &&
+            (reply->source != 0U)) {
+            recipient = reply->source;
+        } else if (transport == SMS_TRANSPORT_RTTY) {
+            recipient = state.settings.rtty_sms_destination;
+        } else {
+            recipient = state.settings.pocsag_ric;
+        }
+        sniprintf(ui_state->new_sms_target, sizeof(ui_state->new_sms_target),
+                  "%lu", (unsigned long)recipient);
+    }
+
+    ui_state->menu_selected = SMS_COMPOSE_TRANSPORT;
+    ui_state->edit_sms_target = false;
+    ui_state->edit_sms_text = false;
+    state.ui_screen = SMS_COMPOSE;
+}
+
+static void _ui_sms_loadInbox(ui_state_t *ui_state)
+{
+    size_t count = 0U;
+    if (sms_history_default_read_recent(ui_state->sms_history,
+                                        sizeof(ui_state->sms_history) /
+                                            sizeof(ui_state->sms_history[0]),
+                                        &count) < 0)
+        count = 0U;
+
+    ui_state->sms_history_count = (uint8_t)count;
+    ui_state->sms_history_selected = 0U;
+    ui_state->menu_selected = 0U;
+    state.ui_screen = SMS_INBOX;
+}
+
+static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
+{
+    if (state.channel.rx_only)
+        return false;
+
+    const size_t textLength = strlen(ui_state->new_sms_text);
+    if (textLength == 0U)
+        return false;
+    state.smsReturnMode = state.channel.mode;
+
+    if (ui_state->sms_transport == SMS_TRANSPORT_RTTY) {
+        char *end = NULL;
+        const unsigned long recipient =
+            strtoul(ui_state->new_sms_target, &end, 10);
+        if ((end == ui_state->new_sms_target) || (*end != '\0') ||
+            (recipient == 0UL))
+            return false;
+        if ((recipient > 0xFFFFFFUL) || (textLength > RTTY_SMS_TEXT_MAX))
+            return false;
+        state.settings.rtty_sms_enabled = true;
+        state.settings.rtty_sms_destination = (uint32_t)recipient;
+        memset(state.settings.rtty_text, 0, sizeof(state.settings.rtty_text));
+        memcpy(state.settings.rtty_text, ui_state->new_sms_text, textLength);
+        state.channel.mode = OPMODE_RTTY;
+        state.smsTxRequest = SMS_TX_REQUEST_RTTY;
+    } else if (ui_state->sms_transport == SMS_TRANSPORT_POCSAG) {
+        char *end = NULL;
+        const unsigned long recipient =
+            strtoul(ui_state->new_sms_target, &end, 10);
+        if ((end == ui_state->new_sms_target) || (*end != '\0') ||
+            (recipient == 0UL))
+            return false;
+        if ((recipient > POCSAG_MAX_RIC) ||
+            (textLength > POCSAG_MAX_MESSAGE_LENGTH))
+            return false;
+        state.settings.pocsag_ric = (uint32_t)recipient;
+        memset(state.settings.pocsag_text, 0,
+               sizeof(state.settings.pocsag_text));
+        memcpy(state.settings.pocsag_text, ui_state->new_sms_text,
+               textLength);
+        state.channel.mode = OPMODE_POCSAG;
+        state.smsTxRequest = SMS_TX_REQUEST_POCSAG;
+    #ifdef CONFIG_APRS
+        } else if (ui_state->sms_transport == SMS_TRANSPORT_APRS) {
+         char information[12U + APRS_MESSAGE_MAX_LENGTH];
+         if (!aprs_format_message(ui_state->new_sms_target,
+                         ui_state->new_sms_text, information,
+                         sizeof(information)))
+             return false;
+         memset(state.settings.aprs_message_to, 0,
+             sizeof(state.settings.aprs_message_to));
+         strncpy(state.settings.aprs_message_to, ui_state->new_sms_target,
+              sizeof(state.settings.aprs_message_to) - 1U);
+         memset(state.settings.aprs_message_text, 0,
+             sizeof(state.settings.aprs_message_text));
+         memcpy(state.settings.aprs_message_text, ui_state->new_sms_text,
+             textLength);
+         state.channel.mode = OPMODE_APRS;
+         state.smsTxRequest = SMS_TX_REQUEST_APRS;
+    #endif
+    } else {
+        return false;
+    }
+
+    state.txDisable = false;
+    state.ui_screen = ui_state->last_main_state;
+    ui_state->menu_selected = 0U;
+    *sync_rtx = true;
+    return true;
+}
+#endif
+
+static char *_ui_activeTextField(void)
+{
+#ifdef CONFIG_SMS_HISTORY
+    if (state.ui_screen == SMS_COMPOSE) {
+        if (ui_state.edit_sms_target)
+            return ui_state.new_sms_target;
+        if (ui_state.edit_sms_text)
+            return ui_state.new_sms_text;
+    }
+#endif
+#ifdef CONFIG_RTTY
+    if (state.ui_screen == SETTINGS_RTTY) {
+        if (ui_state.edit_rtty_text)
+            return ui_state.new_rtty_text;
+        if (ui_state.edit_rtty_sms_id)
+            return ui_state.new_callsign;
+    }
+#endif
+#ifdef CONFIG_POCSAG
+    if (state.ui_screen == SETTINGS_POCSAG) {
+        if (ui_state.edit_pocsag_text)
+            return ui_state.new_pocsag_text;
+        if (ui_state.edit_pocsag_ric)
+            return ui_state.new_callsign;
+    }
+#endif
+#ifdef CONFIG_CW
+    if ((state.ui_screen == SETTINGS_CW) && ui_state.edit_cw_text)
+        return ui_state.new_cw_text;
+#endif
+#ifdef CONFIG_CPS_EDIT
+    if ((state.ui_screen == CHANNEL_EDIT) && ui_state.edit_channel_name)
+        return ui_state.new_channel_name;
+#endif
+    return NULL;
+}
+
+static bool _ui_textFieldEmpty(const char *text)
+{
+    return (text == NULL) || (text[0] == '\0') || (text[0] == '_');
+}
+
 void ui_updateFSM(bool *sync_rtx)
 {
+#ifdef CONFIG_SMS_HISTORY
+    static uint32_t lastSmsTxGeneration;
+#endif
     // Check for events
     if(evQueue_wrPos == evQueue_rdPos) return;
 
@@ -1519,6 +2070,13 @@ void ui_updateFSM(bool *sync_rtx)
         {
             macro_menu = false;
         }
+
+        char *activeTextField = _ui_activeTextField();
+        if ((activeTextField != NULL) && (msg.keys & KEY_ESC) &&
+            !msg.long_press && !(msg.keys & KEY_HASH) &&
+            !_ui_textFieldEmpty(activeTextField))
+            msg.keys = KEY_LEFT;
+
 #if defined(PLATFORM_TTWRPLUS)
         // T-TWR Plus has no KEY_MONI, using KEY_VOLDOWN long press instead
         if ((msg.keys & KEY_VOLDOWN) && msg.long_press)
@@ -1593,6 +2151,15 @@ void ui_updateFSM(bool *sync_rtx)
                 }
                 else
                 {
+#ifdef CONFIG_SMS_HISTORY
+                    if ((msg.keys & KEY_F1) && msg.long_press) {
+                        ui_state.last_main_state = state.ui_screen;
+                        ui_state.menu_selected = 0U;
+                        state.ui_screen = SMS_MENU;
+                        f1Handled = true;
+                    }
+                    else
+#endif
                     if(msg.keys & KEY_ENTER)
                     {
                         // Save current main state
@@ -1799,6 +2366,15 @@ void ui_updateFSM(bool *sync_rtx)
                 }
                 else
                 {
+#ifdef CONFIG_SMS_HISTORY
+                    if ((msg.keys & KEY_F1) && msg.long_press) {
+                        ui_state.last_main_state = state.ui_screen;
+                        ui_state.menu_selected = 0U;
+                        state.ui_screen = SMS_MENU;
+                        f1Handled = true;
+                    }
+                    else
+#endif
                     if(msg.keys & KEY_ENTER)
                     {
                         // Save current main state
@@ -1869,6 +2445,144 @@ void ui_updateFSM(bool *sync_rtx)
                     }
                 }
                 break;
+#ifdef CONFIG_SMS_HISTORY
+            case SMS_MENU:
+                if (msg.keys & KEY_UP || msg.keys & KNOB_LEFT)
+                    _ui_menuUp(2U);
+                else if (msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT)
+                    _ui_menuDown(2U);
+                else if (msg.keys & KEY_ENTER) {
+                    if (ui_state.menu_selected == SMS_MENU_NEW)
+                        _ui_sms_beginCompose(&ui_state, SMS_TRANSPORT_RTTY,
+                                             NULL);
+                    else
+                        _ui_sms_loadInbox(&ui_state);
+                } else if (msg.keys & KEY_ESC) {
+                    state.ui_screen = ui_state.last_main_state;
+                }
+                break;
+            case SMS_COMPOSE:
+                if (ui_state.edit_sms_target) {
+                    if (msg.keys & KEY_ENTER) {
+                        _ui_textInputConfirm(ui_state.new_sms_target);
+                        ui_state.edit_sms_target = false;
+                    } else if (msg.keys & KEY_ESC) {
+                        ui_state.edit_sms_target = false;
+                    } else if (msg.keys & KEY_UP || msg.keys & KEY_DOWN ||
+                               msg.keys & KEY_LEFT || msg.keys & KEY_RIGHT) {
+                        _ui_textInputDel(ui_state.new_sms_target);
+                    } else if ((ui_state.sms_transport == SMS_TRANSPORT_APRS)
+                                   ? input_isCharPressed(msg)
+                                   : input_isNumberPressed(msg)) {
+                        if (ui_state.sms_transport == SMS_TRANSPORT_APRS)
+                            _ui_textInputKeypad(ui_state.new_sms_target, 9U,
+                                                msg, true);
+                        else
+                            _ui_numInputKeypad(ui_state.new_sms_target, 9U,
+                                               msg);
+                    }
+                } else if (ui_state.edit_sms_text) {
+                    if (msg.keys & KEY_ENTER) {
+                        _ui_textInputConfirm(ui_state.new_sms_text);
+                        ui_state.edit_sms_text = false;
+                    } else if (msg.keys & KEY_ESC) {
+                        ui_state.edit_sms_text = false;
+                    } else if (msg.keys & KEY_UP || msg.keys & KEY_DOWN ||
+                               msg.keys & KEY_LEFT || msg.keys & KEY_RIGHT) {
+                        _ui_textInputDel(ui_state.new_sms_text);
+                    } else if (input_isCharPressed(msg)) {
+                        const uint8_t maxLength =
+                            ui_state.sms_transport == SMS_TRANSPORT_RTTY
+                                ? RTTY_SMS_TEXT_MAX
+                                : ui_state.sms_transport == SMS_TRANSPORT_APRS
+                                      ? APRS_MESSAGE_MAX_LENGTH
+                                      : POCSAG_MAX_MESSAGE_LENGTH;
+                        _ui_textInputKeypad(ui_state.new_sms_text, maxLength,
+                                            msg, false);
+                    }
+                } else if (msg.keys & KEY_UP || msg.keys & KNOB_LEFT) {
+                    _ui_menuUp(4U);
+                } else if (msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT) {
+                    _ui_menuDown(4U);
+                } else if (msg.keys & KEY_ENTER) {
+                    switch (ui_state.menu_selected) {
+                        case SMS_COMPOSE_TRANSPORT:
+                            if (ui_state.sms_transport == SMS_TRANSPORT_RTTY) {
+                                ui_state.sms_transport = SMS_TRANSPORT_POCSAG;
+                                sniprintf(ui_state.new_sms_target,
+                                          sizeof(ui_state.new_sms_target), "%lu",
+                                          (unsigned long)state.settings.pocsag_ric);
+                            } else if (ui_state.sms_transport ==
+                                       SMS_TRANSPORT_POCSAG) {
+#ifdef CONFIG_APRS
+                                ui_state.sms_transport = SMS_TRANSPORT_APRS;
+                                strncpy(ui_state.new_sms_target,
+                                        state.settings.aprs_message_to,
+                                        sizeof(ui_state.new_sms_target) - 1U);
+#else
+                                ui_state.sms_transport = SMS_TRANSPORT_RTTY;
+                                sniprintf(ui_state.new_sms_target,
+                                          sizeof(ui_state.new_sms_target), "%lu",
+                                          (unsigned long)state.settings.rtty_sms_destination);
+#endif
+                            } else {
+                                ui_state.sms_transport = SMS_TRANSPORT_RTTY;
+                                sniprintf(ui_state.new_sms_target,
+                                          sizeof(ui_state.new_sms_target), "%lu",
+                                          (unsigned long)state.settings.rtty_sms_destination);
+                            }
+                            break;
+                        case SMS_COMPOSE_RECIPIENT:
+                            ui_state.edit_sms_target = true;
+                            ui_state.input_position =
+                                strlen(ui_state.new_sms_target);
+                            ui_state.last_keypress = 0;
+                            break;
+                        case SMS_COMPOSE_MESSAGE:
+                            ui_state.edit_sms_text = true;
+                            ui_state.input_position =
+                                strlen(ui_state.new_sms_text);
+                            ui_state.last_keypress = 0;
+                            break;
+                        case SMS_COMPOSE_SEND:
+                            _ui_sms_send(&ui_state, sync_rtx);
+                            break;
+                    }
+                } else if (msg.keys & KEY_ESC) {
+                    state.ui_screen = SMS_MENU;
+                    ui_state.menu_selected = SMS_MENU_NEW;
+                }
+                break;
+            case SMS_INBOX:
+                if ((msg.keys & KEY_UP || msg.keys & KNOB_LEFT) &&
+                    (ui_state.sms_history_count > 0U)) {
+                    ui_state.menu_selected =
+                        (ui_state.menu_selected + ui_state.sms_history_count - 1U) %
+                        ui_state.sms_history_count;
+                } else if ((msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT) &&
+                           (ui_state.sms_history_count > 0U)) {
+                    ui_state.menu_selected =
+                        (ui_state.menu_selected + 1U) %
+                        ui_state.sms_history_count;
+                } else if ((msg.keys & KEY_ENTER) &&
+                           (ui_state.sms_history_count > 0U)) {
+                    ui_state.sms_history_selected = ui_state.menu_selected;
+                    state.ui_screen = SMS_READ;
+                } else if (msg.keys & KEY_ESC) {
+                    state.ui_screen = SMS_MENU;
+                    ui_state.menu_selected = SMS_MENU_INBOX;
+                }
+                break;
+            case SMS_READ:
+                if (msg.keys & KEY_ENTER) {
+                    const struct sms_history_entry *entry =
+                        &ui_state.sms_history[ui_state.sms_history_selected];
+                    _ui_sms_beginCompose(&ui_state, entry->transport, entry);
+                } else if (msg.keys & KEY_ESC) {
+                    state.ui_screen = SMS_INBOX;
+                }
+                break;
+#endif
             // Top menu screen
             case MENU_TOP:
                 if(msg.keys & KEY_UP || msg.keys & KNOB_LEFT)
@@ -1942,6 +2656,22 @@ void ui_updateFSM(bool *sync_rtx)
                             ui_state.menu_selected += 1;
                     }
                 }
+#ifdef CONFIG_CPS_EDIT
+                else if ((state.ui_screen == MENU_CHANNEL) &&
+                         (msg.keys & KEY_F1))
+                {
+                    if ((cps_readChannel(&ui_state.edit_channel,
+                                         ui_state.menu_selected) == 0) &&
+                        _ui_channel_valid(&ui_state.edit_channel)) {
+                        ui_state.edit_channel_position = ui_state.menu_selected;
+                        ui_state.menu_selected = 0U;
+                        ui_state.edit_channel_value = false;
+                        ui_state.edit_channel_name = false;
+                        ui_state.edit_mode = false;
+                        state.ui_screen = CHANNEL_EDIT;
+                    }
+                }
+#endif
                 else if(msg.keys & KEY_ENTER)
                 {
                     if(state.ui_screen == MENU_BANK)
@@ -1981,6 +2711,67 @@ void ui_updateFSM(bool *sync_rtx)
                 else if(msg.keys & KEY_ESC)
                     _ui_menuBack(MENU_TOP);
                 break;
+#ifdef CONFIG_CPS_EDIT
+            case CHANNEL_EDIT:
+                if (ui_state.edit_channel_name) {
+                    if (msg.keys & KEY_ENTER) {
+                        _ui_textInputConfirm(ui_state.new_channel_name);
+                        memset(ui_state.edit_channel.name, 0,
+                               sizeof(ui_state.edit_channel.name));
+                        strncpy(ui_state.edit_channel.name,
+                                ui_state.new_channel_name,
+                                sizeof(ui_state.edit_channel.name) - 1U);
+                        ui_state.edit_channel_name = false;
+                        ui_state.edit_channel_value = false;
+                        ui_state.edit_mode = false;
+                    } else if (msg.keys & KEY_ESC) {
+                        ui_state.edit_channel_name = false;
+                        ui_state.edit_channel_value = false;
+                        ui_state.edit_mode = false;
+                    } else if (msg.keys & KEY_UP || msg.keys & KEY_DOWN ||
+                               msg.keys & KEY_LEFT || msg.keys & KEY_RIGHT) {
+                        _ui_textInputDel(ui_state.new_channel_name);
+                    } else if (input_isCharPressed(msg)) {
+                        _ui_textInputKeypad(ui_state.new_channel_name,
+                                            CPS_STR_SIZE - 1U, msg, false);
+                    }
+                } else if (ui_state.edit_channel_value) {
+                    if (msg.keys & KEY_UP || msg.keys & KNOB_RIGHT)
+                        _ui_channelEditAdjust(1);
+                    else if (msg.keys & KEY_DOWN || msg.keys & KNOB_LEFT)
+                        _ui_channelEditAdjust(-1);
+                    else if (msg.keys & KEY_ENTER || msg.keys & KEY_ESC) {
+                        ui_state.edit_channel_value = false;
+                        ui_state.edit_mode = false;
+                    }
+                } else if (msg.keys & KEY_UP || msg.keys & KNOB_LEFT) {
+                    _ui_menuUp(channel_edit_num);
+                } else if (msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT) {
+                    _ui_menuDown(channel_edit_num);
+                } else if (msg.keys & KEY_ENTER) {
+                    if (ui_state.menu_selected == CH_EDIT_SAVE) {
+                        _ui_channelEditSave(sync_rtx);
+                    } else if (ui_state.menu_selected == CH_EDIT_NAME) {
+                        memset(ui_state.new_channel_name, 0,
+                               sizeof(ui_state.new_channel_name));
+                        strncpy(ui_state.new_channel_name,
+                                ui_state.edit_channel.name,
+                                sizeof(ui_state.new_channel_name) - 1U);
+                        ui_state.input_position = strlen(ui_state.new_channel_name);
+                        ui_state.edit_channel_name = true;
+                        ui_state.edit_channel_value = true;
+                        ui_state.edit_mode = true;
+                    } else {
+                        ui_state.edit_channel_value = true;
+                        ui_state.edit_mode = true;
+                    }
+                } else if (msg.keys & KEY_ESC) {
+                    state.ui_screen = MENU_CHANNEL;
+                    ui_state.menu_selected = ui_state.edit_channel_position;
+                    ui_state.edit_mode = false;
+                }
+                break;
+#endif
 #ifdef CONFIG_GPS
             // GPS menu screen
             case MENU_GPS:
@@ -2023,6 +2814,26 @@ void ui_updateFSM(bool *sync_rtx)
                         case S_RADIO:
                             state.ui_screen = SETTINGS_RADIO;
                             break;
+#ifdef CONFIG_RTTY
+                        case S_RTTY:
+                            state.ui_screen = SETTINGS_RTTY;
+                            break;
+#endif
+#ifdef CONFIG_POCSAG
+                        case S_POCSAG:
+                            state.ui_screen = SETTINGS_POCSAG;
+                            break;
+#endif
+#ifdef CONFIG_OOK
+                        case S_OOK:
+                            state.ui_screen = SETTINGS_OOK;
+                            break;
+#endif
+#ifdef CONFIG_CW
+                        case S_CW:
+                            state.ui_screen = SETTINGS_CW;
+                            break;
+#endif
 #ifdef CONFIG_M17
                         case S_M17:
                             state.ui_screen = SETTINGS_M17;
@@ -2347,6 +3158,43 @@ void ui_updateFSM(bool *sync_rtx)
                                 state.step_index %= n_freq_steps;
                             }
                             break;
+#ifdef CONFIG_MASTER_TX_POWER
+                        case R_TX_POWER:
+                            if (msg.keys & KEY_UP || msg.keys & KEY_RIGHT ||
+                                msg.keys & KNOB_RIGHT) {
+                                state.settings.masterTxPowerLevel =
+                                    (state.settings.masterTxPowerLevel + 1U) %
+                                    TX_POWER_LEVEL_COUNT;
+                            } else if (msg.keys & KEY_DOWN ||
+                                       msg.keys & KEY_LEFT ||
+                                       msg.keys & KNOB_LEFT) {
+                                state.settings.masterTxPowerLevel =
+                                    (state.settings.masterTxPowerLevel +
+                                     TX_POWER_LEVEL_COUNT - 1U) %
+                                    TX_POWER_LEVEL_COUNT;
+                            }
+                            break;
+                        case R_TX_POWER_CUSTOM: {
+                            const uint16_t step = (msg.keys & KEY_HASH)
+                                                      ? 100U : 10U;
+                            if (msg.keys & KEY_UP || msg.keys & KEY_RIGHT ||
+                                msg.keys & KNOB_RIGHT) {
+                                state.settings.masterTxPowerCustom =
+                                    state.settings.masterTxPowerCustom >
+                                            4095U - step
+                                        ? 4095U
+                                        : state.settings.masterTxPowerCustom + step;
+                            } else if (msg.keys & KEY_DOWN ||
+                                       msg.keys & KEY_LEFT ||
+                                       msg.keys & KNOB_LEFT) {
+                                state.settings.masterTxPowerCustom =
+                                    state.settings.masterTxPowerCustom < step
+                                        ? 0U
+                                        : (uint16_t)(state.settings.masterTxPowerCustom - step);
+                            }
+                            break;
+                        }
+#endif
                         default:
                             state.ui_screen = SETTINGS_RADIO;
                     }
@@ -2369,6 +3217,424 @@ void ui_updateFSM(bool *sync_rtx)
                 else if(msg.keys & KEY_ESC)
                     _ui_menuBack(MENU_SETTINGS);
                 break;
+#ifdef CONFIG_RTTY
+            case SETTINGS_RTTY:
+                if (ui_state.edit_rtty_text) {
+                    if (msg.keys & KEY_ENTER) {
+                        _ui_textInputConfirm(ui_state.new_rtty_text);
+                        memset(state.settings.rtty_text, 0,
+                               sizeof(state.settings.rtty_text));
+                        strncpy(state.settings.rtty_text, ui_state.new_rtty_text,
+                                sizeof(state.settings.rtty_text) - 1U);
+                        ui_state.edit_rtty_text = false;
+                        ui_state.edit_mode = false;
+                    } else if (msg.keys & KEY_ESC) {
+                        ui_state.edit_rtty_text = false;
+                        ui_state.edit_mode = false;
+                    } else if (msg.keys & KEY_UP || msg.keys & KEY_DOWN ||
+                               msg.keys & KEY_LEFT || msg.keys & KEY_RIGHT) {
+                        _ui_textInputDel(ui_state.new_rtty_text);
+                    } else if (input_isCharPressed(msg)) {
+                        const uint8_t maxLength = state.settings.rtty_sms_enabled
+                                                      ? RTTY_SMS_TEXT_MAX : 52U;
+                        _ui_textInputKeypad(ui_state.new_rtty_text, maxLength,
+                                            msg, false);
+                    }
+                } else if (ui_state.edit_rtty_sms_id) {
+                    if (msg.keys & KEY_ENTER) {
+                        _ui_textInputConfirm(ui_state.new_callsign);
+                        char *end = NULL;
+                        const unsigned long value =
+                            strtoul(ui_state.new_callsign, &end, 10);
+                        if ((end != ui_state.new_callsign) && (*end == '\0') &&
+                            (value <= 0xFFFFFFUL)) {
+                            if (ui_state.menu_selected == RTTY_SMS_SOURCE)
+                                state.settings.rtty_sms_source = (uint32_t)value;
+                            else
+                                state.settings.rtty_sms_destination = (uint32_t)value;
+                        }
+                        ui_state.edit_rtty_sms_id = false;
+                        ui_state.edit_mode = false;
+                    } else if (msg.keys & KEY_ESC) {
+                        ui_state.edit_rtty_sms_id = false;
+                        ui_state.edit_mode = false;
+                    } else if (msg.keys & KEY_UP || msg.keys & KEY_DOWN ||
+                               msg.keys & KEY_LEFT || msg.keys & KEY_RIGHT) {
+                        _ui_textInputDel(ui_state.new_callsign);
+                    } else if (input_isNumberPressed(msg)) {
+                        _ui_numInputKeypad(ui_state.new_callsign, 8U, msg);
+                    }
+                } else if (ui_state.edit_mode &&
+                           (ui_state.menu_selected == RTTY_SMS_MODE)) {
+                    if (msg.keys & KEY_LEFT || msg.keys & KEY_RIGHT ||
+                        msg.keys & KEY_UP || msg.keys & KEY_DOWN ||
+                        msg.keys & KNOB_LEFT || msg.keys & KNOB_RIGHT ||
+                        msg.keys & KEY_ENTER) {
+                        state.settings.rtty_sms_enabled =
+                            !state.settings.rtty_sms_enabled;
+                        ui_state.edit_mode = false;
+                    } else if (msg.keys & KEY_ESC) {
+                        ui_state.edit_mode = false;
+                    }
+                } else if (msg.keys & KEY_ENTER) {
+                    if (ui_state.menu_selected == RTTY_TEXT) {
+                        ui_state.edit_rtty_text = true;
+                        _ui_textInputReset(ui_state.new_rtty_text,
+                                           sizeof(ui_state.new_rtty_text));
+                        strncpy(ui_state.new_rtty_text,
+                                state.settings.rtty_text,
+                                sizeof(ui_state.new_rtty_text) - 1U);
+                        ui_state.input_position = strlen(ui_state.new_rtty_text);
+                    } else if (ui_state.menu_selected == RTTY_SMS_MODE) {
+                        ui_state.edit_mode = true;
+                    } else {
+                        ui_state.edit_rtty_sms_id = true;
+                        if (ui_state.menu_selected == RTTY_SMS_SOURCE)
+                            sniprintf(ui_state.new_callsign,
+                                      sizeof(ui_state.new_callsign), "%lu",
+                                      (unsigned long)state.settings.rtty_sms_source);
+                        else
+                            sniprintf(ui_state.new_callsign,
+                                      sizeof(ui_state.new_callsign), "%lu",
+                                      (unsigned long)state.settings.rtty_sms_destination);
+                        ui_state.input_position = strlen(ui_state.new_callsign);
+                        ui_state.last_keypress = 0;
+                    }
+                    ui_state.edit_mode = true;
+                } else if (msg.keys & KEY_UP || msg.keys & KNOB_LEFT)
+                {
+                    _ui_menuUp(settings_rtty_num);
+                }
+                else if (msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT)
+                {
+                    _ui_menuDown(settings_rtty_num);
+                }
+                else if (msg.keys & KEY_ESC)
+                {
+                    _ui_menuBack(MENU_SETTINGS);
+                }
+                break;
+#endif
+#ifdef CONFIG_POCSAG
+            case SETTINGS_POCSAG:
+                if (ui_state.edit_pocsag_text) {
+                    if (msg.keys & KEY_ENTER) {
+                        _ui_textInputConfirm(ui_state.new_pocsag_text);
+                        memset(state.settings.pocsag_text, 0,
+                               sizeof(state.settings.pocsag_text));
+                        strncpy(state.settings.pocsag_text,
+                                ui_state.new_pocsag_text,
+                                sizeof(state.settings.pocsag_text) - 1U);
+                        ui_state.edit_pocsag_text = false;
+                        ui_state.edit_mode = false;
+                    } else if (msg.keys & KEY_ESC) {
+                        ui_state.edit_pocsag_text = false;
+                        ui_state.edit_mode = false;
+                    } else if (msg.keys & KEY_UP || msg.keys & KEY_DOWN ||
+                               msg.keys & KEY_LEFT || msg.keys & KEY_RIGHT) {
+                        _ui_textInputDel(ui_state.new_pocsag_text);
+                    } else if (input_isCharPressed(msg)) {
+                        _ui_textInputKeypad(ui_state.new_pocsag_text,
+                                            POCSAG_MAX_MESSAGE_LENGTH, msg, false);
+                    }
+                } else if (ui_state.edit_pocsag_ric) {
+                    if (msg.keys & KEY_ENTER) {
+                        _ui_textInputConfirm(ui_state.new_callsign);
+                        char *end = NULL;
+                        const unsigned long ric = strtoul(ui_state.new_callsign,
+                                                          &end, 10);
+                        if ((end != ui_state.new_callsign) && (*end == '\0') &&
+                            (ric <= POCSAG_MAX_RIC)) {
+                            if (ui_state.menu_selected == POCSAG_RIC)
+                                state.settings.pocsag_ric = (uint32_t)ric;
+                            else
+                                state.settings.pocsag_own_ric = (uint32_t)ric;
+                        }
+                        ui_state.edit_pocsag_ric = false;
+                        ui_state.edit_mode = false;
+                    } else if (msg.keys & KEY_ESC) {
+                        ui_state.edit_pocsag_ric = false;
+                        ui_state.edit_mode = false;
+                    } else if (msg.keys & KEY_UP || msg.keys & KEY_DOWN ||
+                               msg.keys & KEY_LEFT || msg.keys & KEY_RIGHT) {
+                        _ui_textInputDel(ui_state.new_callsign);
+                    } else if (input_isNumberPressed(msg)) {
+                        _ui_numInputKeypad(ui_state.new_callsign, 9U, msg);
+                    }
+                } else if (ui_state.edit_mode) {
+                    if (ui_state.menu_selected == POCSAG_BAUD) {
+                        if (msg.keys & KEY_UP || msg.keys & KNOB_RIGHT)
+                            state.settings.pocsag_baud =
+                                state.settings.pocsag_baud == 512U ? 1200U :
+                                state.settings.pocsag_baud == 1200U ? 2400U : 512U;
+                        else if (msg.keys & KEY_DOWN || msg.keys & KNOB_LEFT)
+                            state.settings.pocsag_baud =
+                                state.settings.pocsag_baud == 512U ? 2400U :
+                                state.settings.pocsag_baud == 2400U ? 1200U : 512U;
+                        else if (msg.keys & KEY_ENTER || msg.keys & KEY_ESC)
+                            ui_state.edit_mode = false;
+                    }
+                } else if (msg.keys & KEY_ENTER) {
+                    ui_state.edit_mode = true;
+                    if (ui_state.menu_selected == POCSAG_TEXT) {
+                        ui_state.edit_pocsag_text = true;
+                        memset(ui_state.new_pocsag_text, 0,
+                               sizeof(ui_state.new_pocsag_text));
+                        strncpy(ui_state.new_pocsag_text,
+                                state.settings.pocsag_text,
+                                sizeof(ui_state.new_pocsag_text) - 1U);
+                    } else if ((ui_state.menu_selected == POCSAG_RIC) ||
+                               (ui_state.menu_selected == POCSAG_OWN_RIC)) {
+                        ui_state.edit_pocsag_ric = true;
+                        sniprintf(ui_state.new_callsign,
+                                  sizeof(ui_state.new_callsign), "%lu",
+                                  (unsigned long)(ui_state.menu_selected ==
+                                                          POCSAG_RIC
+                                                      ? state.settings.pocsag_ric
+                                                      : state.settings.pocsag_own_ric));
+                        ui_state.input_position = strlen(ui_state.new_callsign);
+                        ui_state.last_keypress = 0;
+                    }
+                } else if (msg.keys & KEY_UP || msg.keys & KNOB_LEFT) {
+                    _ui_menuUp(settings_pocsag_num);
+                } else if (msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT) {
+                    _ui_menuDown(settings_pocsag_num);
+                } else if (msg.keys & KEY_ESC) {
+                    _ui_menuBack(MENU_SETTINGS);
+                }
+                break;
+#endif
+#ifdef CONFIG_CW
+            case SETTINGS_CW:
+                if (ui_state.edit_cw_text) {
+                    if (msg.keys & KEY_ENTER) {
+                        _ui_textInputConfirm(ui_state.new_cw_text);
+                        memset(state.settings.cw_text, 0,
+                               sizeof(state.settings.cw_text));
+                        strncpy(state.settings.cw_text, ui_state.new_cw_text,
+                                sizeof(state.settings.cw_text) - 1U);
+                        ui_state.edit_cw_text = false;
+                        ui_state.edit_mode = false;
+                    } else if (msg.keys & KEY_ESC) {
+                        ui_state.edit_cw_text = false;
+                        ui_state.edit_mode = false;
+                    } else if (msg.keys & KEY_UP || msg.keys & KEY_DOWN ||
+                               msg.keys & KEY_LEFT || msg.keys & KEY_RIGHT) {
+                        _ui_textInputDel(ui_state.new_cw_text);
+                    } else if (input_isCharPressed(msg)) {
+                        _ui_textInputKeypad(ui_state.new_cw_text,
+                                            CW_MAX_TEXT_LENGTH, msg, false);
+                    }
+                } else if (ui_state.edit_mode) {
+                    if (ui_state.menu_selected == CW_KEYING) {
+                        if (msg.keys & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT |
+                                        KNOB_LEFT | KNOB_RIGHT | KEY_ENTER))
+                            state.settings.cw_keying =
+                                state.settings.cw_keying == CW_KEYING_CARRIER
+                                    ? CW_KEYING_AUDIO : CW_KEYING_CARRIER;
+                    } else if (msg.keys & KEY_UP || msg.keys & KNOB_RIGHT) {
+                        state.settings.cw_wpm = state.settings.cw_wpm >= 60U
+                                                    ? 5U
+                                                    : state.settings.cw_wpm + 5U;
+                    } else if (msg.keys & KEY_DOWN || msg.keys & KNOB_LEFT) {
+                        state.settings.cw_wpm = state.settings.cw_wpm <= 5U
+                                                    ? 60U
+                                                    : state.settings.cw_wpm - 5U;
+                    }
+                    if (msg.keys & KEY_ENTER || msg.keys & KEY_ESC)
+                        ui_state.edit_mode = false;
+                } else if (msg.keys & KEY_ENTER) {
+                    if (ui_state.menu_selected == CW_TEXT) {
+                        ui_state.edit_cw_text = true;
+                        _ui_textInputReset(ui_state.new_cw_text,
+                                           sizeof(ui_state.new_cw_text));
+                        strncpy(ui_state.new_cw_text, state.settings.cw_text,
+                                sizeof(ui_state.new_cw_text) - 1U);
+                        ui_state.input_position = strlen(ui_state.new_cw_text);
+                    } else {
+                        ui_state.edit_mode = true;
+                    }
+                } else if (msg.keys & KEY_UP || msg.keys & KNOB_LEFT) {
+                    _ui_menuUp(settings_cw_num);
+                } else if (msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT) {
+                    _ui_menuDown(settings_cw_num);
+                } else if (msg.keys & KEY_ESC) {
+                    _ui_menuBack(MENU_SETTINGS);
+                }
+                break;
+#endif
+#ifdef CONFIG_OOK
+            case SETTINGS_OOK:
+                if (msg.keys & KEY_UP || msg.keys & KNOB_LEFT)
+                    _ui_menuUp(settings_ook_num);
+                else if (msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT)
+                    _ui_menuDown(settings_ook_num);
+                else if (msg.keys & KEY_ENTER) {
+                    ui_state.edit_ook_profile_index = ui_state.menu_selected;
+                    ui_state.edit_ook_profile =
+                        state.settings.ook_profiles[ui_state.menu_selected];
+                    ui_state.menu_selected = 0U;
+                    ui_state.edit_mode = false;
+                    ui_state.edit_ook_name = false;
+                    ui_state.edit_ook_number_active = false;
+                    state.ui_screen = SETTINGS_OOK_PROFILE;
+                } else if (msg.keys & KEY_ESC) {
+                    _ui_menuBack(MENU_SETTINGS);
+                }
+                break;
+
+            case SETTINGS_OOK_PROFILE:
+                if (ui_state.edit_ook_name) {
+                    if (msg.keys & KEY_ENTER) {
+                        _ui_textInputConfirm(ui_state.new_channel_name);
+                        memset(ui_state.edit_ook_profile.name, 0,
+                               sizeof(ui_state.edit_ook_profile.name));
+                        strncpy(ui_state.edit_ook_profile.name,
+                                ui_state.new_channel_name,
+                                sizeof(ui_state.edit_ook_profile.name) - 1U);
+                        ui_state.edit_ook_name = false;
+                        ui_state.edit_mode = false;
+                    } else if (msg.keys & KEY_ESC) {
+                        ui_state.edit_ook_name = false;
+                        ui_state.edit_mode = false;
+                    } else if (msg.keys & KEY_UP || msg.keys & KEY_DOWN ||
+                               msg.keys & KEY_LEFT || msg.keys & KEY_RIGHT) {
+                        _ui_textInputDel(ui_state.new_channel_name);
+                    } else if (input_isCharPressed(msg)) {
+                        _ui_textInputKeypad(ui_state.new_channel_name,
+                                            OOK_REMOTE_NAME_SIZE - 1U,
+                                            msg, false);
+                    }
+                } else if (ui_state.edit_ook_number_active) {
+                    if (msg.keys & KEY_ENTER) {
+                        _ui_textInputConfirm(ui_state.new_ook_number);
+                        char *end = NULL;
+                        const unsigned long long value =
+                            strtoull(ui_state.new_ook_number, &end, 10);
+                        const bool valid = (end != ui_state.new_ook_number) &&
+                                           (*end == '\0') &&
+                                           (value <= UINT32_MAX);
+
+                        if (valid) {
+                            switch (ui_state.menu_selected) {
+                                case OOK_PROFILE_CODE:
+                                    ui_state.edit_ook_profile.code =
+                                        (uint32_t)value;
+                                    break;
+                                case OOK_PROFILE_ARGUMENT:
+                                    if (value <= UINT8_MAX)
+                                        ui_state.edit_ook_profile.argument =
+                                            (uint8_t)value;
+                                    break;
+                                case OOK_PROFILE_EXTRA:
+                                    if (value <= UINT8_MAX)
+                                        ui_state.edit_ook_profile.extra =
+                                            (uint8_t)value;
+                                    break;
+                                case OOK_PROFILE_PULSE:
+                                    if ((value >= 50U) && (value <= 5000U))
+                                        ui_state.edit_ook_profile.pulse_us =
+                                            (uint32_t)value;
+                                    break;
+                                case OOK_PROFILE_REPEATS:
+                                    if ((value > 0U) && (value <= 10U))
+                                        ui_state.edit_ook_profile.repeats =
+                                            (uint16_t)value;
+                                    break;
+                            }
+                        }
+                        ui_state.edit_ook_number_active = false;
+                        ui_state.edit_mode = false;
+                    } else if (msg.keys & KEY_ESC) {
+                        ui_state.edit_ook_number_active = false;
+                        ui_state.edit_mode = false;
+                    } else if (msg.keys & KEY_UP || msg.keys & KEY_DOWN ||
+                               msg.keys & KEY_LEFT || msg.keys & KEY_RIGHT) {
+                        _ui_textInputDel(ui_state.new_ook_number);
+                    } else if (input_isNumberPressed(msg)) {
+                        _ui_textInputKeypad(ui_state.new_ook_number, 10U,
+                                            msg, true);
+                    }
+                } else if (ui_state.edit_mode) {
+                    if (ui_state.menu_selected == OOK_PROFILE_PROTOCOL) {
+                        if (msg.keys & KEY_UP || msg.keys & KNOB_RIGHT) {
+                            ui_state.edit_ook_profile.protocol =
+                                (uint8_t)((ui_state.edit_ook_profile.protocol + 1U) %
+                                          OOK_PROTOCOL_COUNT);
+                        } else if (msg.keys & KEY_DOWN || msg.keys & KNOB_LEFT) {
+                            ui_state.edit_ook_profile.protocol =
+                                (uint8_t)((ui_state.edit_ook_profile.protocol +
+                                           OOK_PROTOCOL_COUNT - 1U) %
+                                          OOK_PROTOCOL_COUNT);
+                        } else if (msg.keys & KEY_ENTER || msg.keys & KEY_ESC) {
+                            ui_state.edit_mode = false;
+                        }
+                    }
+                } else if (msg.keys & KEY_UP || msg.keys & KNOB_LEFT) {
+                    _ui_menuUp(ook_profile_edit_num);
+                } else if (msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT) {
+                    _ui_menuDown(ook_profile_edit_num);
+                } else if (msg.keys & KEY_ENTER) {
+                    if (ui_state.menu_selected == OOK_PROFILE_SAVE) {
+                        if (!_ui_ookProfileValid(&ui_state.edit_ook_profile) ||
+                            (ui_state.edit_ook_profile.name[0] == '\0')) {
+                            vp_announceError(vpqInit);
+                            break;
+                        }
+                        state.settings.ook_profiles[
+                            ui_state.edit_ook_profile_index] =
+                                ui_state.edit_ook_profile;
+                        state.settings.ook_profiles[
+                            ui_state.edit_ook_profile_index].configured = true;
+                        state.settings.ook_selected_profile =
+                            ui_state.edit_ook_profile_index;
+                        state.ui_screen = SETTINGS_OOK;
+                        ui_state.menu_selected =
+                            ui_state.edit_ook_profile_index;
+                    } else if (ui_state.menu_selected == OOK_PROFILE_NAME) {
+                        memset(ui_state.new_channel_name, 0,
+                               sizeof(ui_state.new_channel_name));
+                        strncpy(ui_state.new_channel_name,
+                                ui_state.edit_ook_profile.name,
+                                sizeof(ui_state.new_channel_name) - 1U);
+                        ui_state.input_position =
+                            strlen(ui_state.new_channel_name);
+                        ui_state.edit_ook_name = true;
+                        ui_state.edit_mode = true;
+                    } else if (ui_state.menu_selected != OOK_PROFILE_PROTOCOL) {
+                        uint32_t value = 0U;
+                        switch (ui_state.menu_selected) {
+                            case OOK_PROFILE_CODE:
+                                value = ui_state.edit_ook_profile.code;
+                                break;
+                            case OOK_PROFILE_ARGUMENT:
+                                value = ui_state.edit_ook_profile.argument;
+                                break;
+                            case OOK_PROFILE_EXTRA:
+                                value = ui_state.edit_ook_profile.extra;
+                                break;
+                            case OOK_PROFILE_PULSE:
+                                value = ui_state.edit_ook_profile.pulse_us;
+                                break;
+                            case OOK_PROFILE_REPEATS:
+                                value = ui_state.edit_ook_profile.repeats;
+                                break;
+                        }
+                        sniprintf(ui_state.new_ook_number,
+                                  sizeof(ui_state.new_ook_number), "%lu",
+                                  (unsigned long)value);
+                        ui_state.input_position = strlen(ui_state.new_ook_number);
+                        ui_state.edit_ook_number_active = true;
+                        ui_state.edit_mode = true;
+                    } else {
+                        ui_state.edit_mode = true;
+                    }
+                } else if (msg.keys & KEY_ESC) {
+                    state.ui_screen = SETTINGS_OOK;
+                    ui_state.menu_selected = ui_state.edit_ook_profile_index;
+                }
+                break;
+#endif
 #ifdef CONFIG_M17
             // M17 Settings
             case SETTINGS_M17:
@@ -2734,6 +4000,40 @@ void ui_updateFSM(bool *sync_rtx)
     }
     else if(event.type == EVENT_STATUS)
     {
+#ifdef CONFIG_SMS_HISTORY
+        const rtxStatus_t status = rtx_getCurrentStatus();
+        if ((status.smsRxGeneration != lastSmsGeneration) &&
+            (status.smsRxText[0] != '\0')) {
+            memset(&pendingSmsHistory, 0, sizeof(pendingSmsHistory));
+            pendingSmsHistory.source = status.smsRxSource;
+            pendingSmsHistory.destination = status.smsRxDestination;
+            pendingSmsHistory.transport = status.smsRxTransport;
+            pendingSmsHistory.text_length = (uint8_t)strlen(status.smsRxText);
+            strncpy(pendingSmsHistory.text, status.smsRxText,
+                sizeof(pendingSmsHistory.text) - 1U);
+            strncpy(pendingSmsHistory.source_call, status.smsRxSourceCall,
+                sizeof(pendingSmsHistory.source_call) - 1U);
+            strncpy(pendingSmsHistory.destination_call,
+                status.smsRxDestinationCall,
+                sizeof(pendingSmsHistory.destination_call) - 1U);
+            pendingSmsHistoryAvailable = true;
+            lastSmsGeneration = status.smsRxGeneration;
+        }
+        if (status.smsTxGeneration != lastSmsTxGeneration) {
+            lastSmsTxGeneration = status.smsTxGeneration;
+            const bool messengerMode =
+                (status.opMode == OPMODE_RTTY) ||
+                (status.opMode == OPMODE_POCSAG) ||
+                (status.opMode == OPMODE_APRS);
+            const bool mainScreen = (state.ui_screen == MAIN_VFO) ||
+                                    (state.ui_screen == MAIN_MEM);
+            if (messengerMode && mainScreen &&
+                (state.channel.mode == status.opMode)) {
+                state.channel.mode = state.smsReturnMode;
+                *sync_rtx = true;
+            }
+        }
+#endif
 #ifdef CONFIG_GPS
         if ((state.ui_screen == MENU_GPS) &&
             (!vp_isPlaying()) &&
@@ -2758,6 +4058,17 @@ void ui_updateFSM(bool *sync_rtx)
         }
     }
 }
+
+#ifdef CONFIG_SMS_HISTORY
+void ui_flushSmsHistory(void)
+{
+    if (!pendingSmsHistoryAvailable)
+        return;
+
+    pendingSmsHistoryAvailable = false;
+    sms_history_default_append(&pendingSmsHistory);
+}
+#endif
 
 bool ui_updateGUI()
 {
@@ -2796,10 +4107,29 @@ bool ui_updateGUI()
         case MENU_CHANNEL:
             _ui_drawMenuChannel(&ui_state);
             break;
+#ifdef CONFIG_CPS_EDIT
+        case CHANNEL_EDIT:
+            _ui_drawChannelEdit(&ui_state);
+            break;
+#endif
         // Contacts menu screen
         case MENU_CONTACTS:
             _ui_drawMenuContacts(&ui_state);
             break;
+#ifdef CONFIG_SMS_HISTORY
+        case SMS_MENU:
+            _ui_drawSmsMenu(&ui_state);
+            break;
+        case SMS_COMPOSE:
+            _ui_drawSmsCompose(&ui_state);
+            break;
+        case SMS_INBOX:
+            _ui_drawSmsInbox(&ui_state);
+            break;
+        case SMS_READ:
+            _ui_drawSmsRead(&ui_state);
+            break;
+#endif
 #ifdef CONFIG_GPS
         // GPS menu screen
         case MENU_GPS:
@@ -2848,6 +4178,27 @@ bool ui_updateGUI()
         // GPS settings screen
         case SETTINGS_GPS:
             _ui_drawSettingsGPS(&ui_state);
+            break;
+#endif
+#ifdef CONFIG_RTTY
+        case SETTINGS_RTTY:
+            _ui_drawSettingsRTTY(&ui_state);
+            break;
+#endif
+#ifdef CONFIG_POCSAG
+        case SETTINGS_POCSAG:
+            _ui_drawSettingsPOCSAG(&ui_state);
+            break;
+#endif
+#ifdef CONFIG_OOK
+        case SETTINGS_OOK:
+        case SETTINGS_OOK_PROFILE:
+            _ui_drawSettingsOOK(&ui_state);
+            break;
+#endif
+#ifdef CONFIG_CW
+        case SETTINGS_CW:
+            _ui_drawSettingsCW(&ui_state);
             break;
 #endif
 #ifdef CONFIG_M17

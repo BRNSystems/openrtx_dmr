@@ -1,0 +1,87 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#ifndef SMS_HISTORY_H
+#define SMS_HISTORY_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define SMS_HISTORY_TEXT_SIZE 68U
+#define SMS_HISTORY_SECTOR_SIZE 4096U
+#define SMS_HISTORY_SECTOR_COUNT 4U
+#define SMS_HISTORY_RECORD_SIZE 112U
+#define SMS_HISTORY_RECORDS_PER_SECTOR \
+    (SMS_HISTORY_SECTOR_SIZE / SMS_HISTORY_RECORD_SIZE)
+#define SMS_HISTORY_CAPACITY \
+    (SMS_HISTORY_SECTOR_COUNT * SMS_HISTORY_RECORDS_PER_SECTOR)
+
+enum sms_transport
+{
+    SMS_TRANSPORT_RTTY = 1,
+    SMS_TRANSPORT_POCSAG = 2,
+    SMS_TRANSPORT_APRS = 3,
+};
+
+struct sms_history_entry
+{
+    uint32_t sequence;
+    uint32_t source;
+    uint32_t destination;
+    uint8_t transport;
+    uint8_t text_length;
+    char text[SMS_HISTORY_TEXT_SIZE];
+    char source_call[10];
+    char destination_call[10];
+};
+
+struct sms_history_storage
+{
+    int (*read)(void *context, uint32_t offset, void *data, size_t length);
+    int (*write)(void *context, uint32_t offset, const void *data,
+                 size_t length);
+    int (*erase)(void *context, uint32_t offset, size_t length);
+};
+
+struct sms_history_store
+{
+    struct sms_history_storage storage;
+    void *context;
+};
+
+/** Initialize a history store over a byte-addressed flash backend. */
+int sms_history_init(struct sms_history_store *store,
+                     const struct sms_history_storage *storage,
+                     void *context);
+
+/** Append a received message, retaining the newest flash-ring entries. */
+int sms_history_append(struct sms_history_store *store,
+                       const struct sms_history_entry *entry);
+
+/** Read the newest messages first, up to capacity entries. */
+int sms_history_read_recent(struct sms_history_store *store,
+                            struct sms_history_entry *entries,
+                            size_t capacity, size_t *count);
+
+/** Initialize the target's reserved external-flash history ring. */
+int sms_history_default_init(void);
+
+/** Append through the target's initialized external-flash history ring. */
+int sms_history_default_append(const struct sms_history_entry *entry);
+
+/** Read recent entries from the target's initialized external-flash ring. */
+int sms_history_default_read_recent(struct sms_history_entry *entries,
+                                    size_t capacity, size_t *count);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // SMS_HISTORY_H

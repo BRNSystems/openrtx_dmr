@@ -41,6 +41,11 @@ void ui_saveState();
  */
 void ui_updateFSM(bool *sync_rtx);
 
+#ifdef CONFIG_SMS_HISTORY
+/** Persist a queued received message after releasing the shared state lock. */
+void ui_flushSmsHistory(void);
+#endif
+
 /**
  * This function redraws the GUI based on the last radio state.
  *

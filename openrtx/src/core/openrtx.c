@@ -72,6 +72,9 @@ void *openrtx_run(void *arg)
     // Jump to the device management thread
     main_thread(NULL);
 
+    // Let UI and RTX release their devices before the platform is terminated.
+    join_threads();
+
     // Device thread terminated, complete shutdown sequence
     state_terminate();
     platform_terminate();
