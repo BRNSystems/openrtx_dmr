@@ -52,6 +52,9 @@ typedef struct
     bool    gpsSetTime;           // Use GPS to ajust RTC time
     char    M17_meta_text[53];    // M17 Meta Text to send
     uint32_t dmr_id;              // Own DMR ID, 0 when not set
+    uint8_t dmr_tgFilter    : 2,  // DMR talkgroup filter, enum dmrTgFilter
+            dmr_ccAny       : 1,  // DMR: receive any colour code
+            _reserved2      : 5;
 }
 __attribute__((packed)) settings_t;
 
@@ -81,6 +84,9 @@ static const settings_t default_settings =
     false,                        // Update RTC with GPS
     "OpenRTX",                    // Default M17 meta text
     0,                            // DMR ID not set
+    1,                            // DMR filter: channel talkgroup and RX group
+    0,                            // DMR: channel colour code only
+    0,                            // not used
 };
 
 #endif /* SETTINGS_H */

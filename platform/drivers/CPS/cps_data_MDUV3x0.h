@@ -139,4 +139,17 @@ typedef struct
 }
 __attribute__((packed)) mduv3x0Contact_t;
 
+/*
+ * RX group list, layout from dmrconfig (uv380.c, grouplist_t).
+ */
+typedef struct
+{
+    // Bytes 0-31
+    uint16_t name[16];          // Group list name (Unicode)
+
+    // Bytes 32-95
+    uint16_t member[32];        // Contacts, 1-based, 0 terminates the list
+}
+__attribute__((packed)) mduv3x0GroupList_t;
+
 #endif /* NVMDATA_MDUV3x0_H */

@@ -58,6 +58,12 @@ typedef struct
     uint32_t dmrDstId;                 /**< DMR TX talkgroup or ID     */
     uint32_t dmrRxSrc;                 /**< DMR received source ID     */
     uint32_t dmrRxDst;                 /**< DMR received destination   */
+    const uint32_t *dmrRxGroup;        /**< DMR RX group talkgroups    */
+    uint8_t  dmrRxGroupSize;           /**< DMR RX group entries       */
+    uint8_t  dmrTgFilter  : 2,         /**< DMR received call filter   */
+             dmrCcAny     : 1,         /**< DMR receive any CC         */
+             dmrRxCc      : 4,         /**< DMR received colour code   */
+             _dmrUnused   : 1;
     uint8_t  dmrColorCode : 4,         /**< DMR colour code            */
              dmrTimeslot  : 2,         /**< DMR timeslot, 1 or 2       */
              dmrPrivate   : 1,         /**< DMR TX is a private call   */

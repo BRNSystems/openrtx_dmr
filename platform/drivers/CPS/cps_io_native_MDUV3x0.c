@@ -6,6 +6,7 @@
 
 #include "wchar.h"
 #include <string.h>
+#include <errno.h>
 #include "core/nvmem_access.h"
 #include "core/nvmem_device.h"
 #include "interfaces/cps_io.h"
@@ -19,6 +20,8 @@ static const uint32_t zoneBaseAddr       = 0x149E0;  /**< Base address of zones 
 static const uint32_t zoneExtBaseAddr    = 0x31000;  /**< Base address of zone extensions                       */
 static const uint32_t chDataBaseAddr     = 0x110000; /**< Base address of channel data                          */
 static const uint32_t contactBaseAddr    = 0x140000; /**< Base address of contacts                              */
+static const uint32_t groupListBaseAddr  = 0x0EC20;  /**< Base address of RX group lists, from dmrconfig        */
+static const uint32_t maxNumGroupLists   = 250;      /**< Maximum number of RX group lists                      */
 static const uint32_t maxNumChannels     = 3000;     /**< Maximum number of channels in memory                  */
 static const uint32_t maxNumZones        = 250;      /**< Maximum number of zones and zone extensions in memory */
 static const uint32_t maxNumContacts     = 10000;    /**< Maximum number of contacts in memory                  */
@@ -236,4 +239,33 @@ int cps_readContact(contact_t *contact, uint16_t pos)
     contact->info.dmr.rx_tone     = contactData.receive_tone ? true : false;
 
     return 0;
+}
+
+int cps_readRxGroup(uint16_t pos, uint32_t *ids, size_t maxIds)
+{
+    mduv3x0GroupList_t list;
+    size_t count = 0;
+
+    // Group list index in a channel is 1-based, 0 means no list
+    if((pos == 0) || (pos > maxNumGroupLists))
+        return -ENOENT;
+
+    uint32_t addr = groupListBaseAddr + (pos - 1) * sizeof(mduv3x0GroupList_t);
+    W25Qx_readData(addr, ((uint8_t *) &list), sizeof(list));
+
+    for(size_t i = 0; i < ARRAY_SIZE(list.member); i++)
+    {
+        contact_t contact;
+
+        if((list.member[i] == 0) || (list.member[i] == 0xFFFF))
+            break;
+
+        if(count >= maxIds)
+            break;
+
+        if(cps_readContact(&contact, list.member[i]) == 0)
+            ids[count++] = contact.info.dmr.id;
+    }
+
+    return (int) count;
 }

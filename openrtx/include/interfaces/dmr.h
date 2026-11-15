@@ -24,6 +24,17 @@ extern "C" {
 
 #define DMR_VOICE_FRAME_BYTES 9         ///< One AMBE+2 frame, 20 ms of speech.
 #define DMR_ALL_CALL          0xFFFFFF  ///< Destination ID of an all call.
+#define DMR_RX_GROUP_SIZE     32        ///< Maximum talkgroups in an RX group.
+
+/**
+ * Which received group calls are played.
+ */
+enum dmrTgFilter
+{
+    DMR_TG_FILTER_NONE  = 0,    ///< All calls on the timeslot and colour code.
+    DMR_TG_FILTER_RXG   = 1,    ///< Channel talkgroup and its RX group list.
+    DMR_TG_FILTER_TG    = 2,    ///< Channel talkgroup only.
+};
 
 /**
  * Parameters of a DMR channel.
@@ -32,10 +43,15 @@ struct dmrConfig
 {
     uint32_t ownId;             ///< Own DMR ID, 24 bit.
     uint32_t dstId;             ///< Talkgroup or private call ID, 24 bit.
+    uint32_t rxGroup[DMR_RX_GROUP_SIZE];  ///< RX group list talkgroups.
+    uint8_t  rxGroupSize;       ///< Number of entries in rxGroup.
     uint8_t  colorCode   : 4,   ///< Colour code, 0 - 15.
              timeslot    : 2,   ///< Timeslot, 1 or 2.
              privateCall : 1,   ///< Destination is a private call.
              repeater    : 1;   ///< Repeater (RMO) rather than simplex (DMO).
+    uint8_t  tgFilter    : 2,   ///< Received call filter, enum dmrTgFilter.
+             ccAny       : 1,   ///< Lock on any colour code when receiving.
+             _unused     : 5;
 };
 
 /**
@@ -55,6 +71,7 @@ struct dmrCallInfo
 {
     uint32_t srcId;             ///< Source DMR ID.
     uint32_t dstId;             ///< Destination talkgroup or ID.
+    uint8_t  colorCode;         ///< Colour code being received.
     bool     privateCall;       ///< Call is a private call.
     bool     active;            ///< A voice call is being received.
 };

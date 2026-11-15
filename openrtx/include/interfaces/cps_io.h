@@ -8,6 +8,7 @@
 #define CPS_IO_H
 
 #include <stdint.h>
+#include <stddef.h>
 #include "core/cps.h"
 
 #ifdef __cplusplus
@@ -47,6 +48,17 @@ int cps_create(char *cps_name);
  * @return 0 on success, -1 on failure
  */
 int cps_readContact(contact_t *contact, uint16_t pos);
+
+/**
+ * Read the destination IDs of an RX group list. Implemented only by codeplug
+ * formats that have RX group lists.
+ *
+ * @param pos: group list index, as stored in the channel (1-based).
+ * @param ids: destination for the IDs.
+ * @param maxIds: capacity of ids.
+ * @return the number of IDs read, a negative errno value on failure.
+ */
+int cps_readRxGroup(uint16_t pos, uint32_t *ids, size_t maxIds);
 
 /**
  * Read one channel entry from table stored in nonvolatile memory.

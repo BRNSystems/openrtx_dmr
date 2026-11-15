@@ -9,6 +9,7 @@
 #include "interfaces/radio.h"
 #include "core/ambe_codec.h"
 #include "rtx/OpMode_DMR.hpp"
+#include <string.h>
 #include <errno.h>
 
 /*
@@ -107,6 +108,19 @@ void OpMode_DMR::configure(const rtxStatus_t *const status)
     cfg.timeslot    = (status->dmrTimeslot == 2) ? 2 : 1;
     cfg.privateCall = status->dmrPrivate;
     cfg.repeater    = (status->rxFrequency != status->txFrequency);
+    cfg.tgFilter    = status->dmrTgFilter;
+    cfg.ccAny       = status->dmrCcAny;
+    cfg.rxGroupSize = 0;
+
+    if(status->dmrRxGroup != NULL)
+    {
+        size_t size = status->dmrRxGroupSize;
+        if(size > DMR_RX_GROUP_SIZE)
+            size = DMR_RX_GROUP_SIZE;
+
+        memcpy(cfg.rxGroup, status->dmrRxGroup, size * sizeof(uint32_t));
+        cfg.rxGroupSize = size;
+    }
 
     dmr_configure(&cfg);
 }
@@ -142,6 +156,7 @@ void OpMode_DMR::rxState(rtxStatus_t *const status)
     status->dmrRxSrc    = info.srcId;
     status->dmrRxDst    = info.dstId;
     status->dmrRxActive = info.active;
+    status->dmrRxCc     = info.colorCode;
     callActive          = info.active;
 
     if(info.active && (transmitting == false) && codecOk)

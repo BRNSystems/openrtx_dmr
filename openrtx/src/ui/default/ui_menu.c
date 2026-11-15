@@ -444,15 +444,6 @@ int _ui_getM17ValueName(char *buf, uint8_t max_len, uint8_t index)
                                                            currentLanguage->on :
                                                            currentLanguage->off);
             break;
-#ifdef CONFIG_DMR
-        case M17_DMR_ID:
-            if(last_state.settings.dmr_id == 0)
-                sniprintf(buf, max_len, "-");
-            else
-                sniprintf(buf, max_len, "%lu",
-                          (unsigned long) last_state.settings.dmr_id);
-            break;
-#endif
     }
 
     return 0;
@@ -995,17 +986,7 @@ void _ui_drawSettingsM17(ui_state_t* ui_state)
     // Print "M17 Settings" on top bar
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
               color_white, currentLanguage->m17settings);
-    bool editCallsign = (ui_state->menu_selected == M17_CALLSIGN);
-    const char *editLabel = currentLanguage->callsign;
-    #ifdef CONFIG_DMR
-    if(ui_state->menu_selected == M17_DMR_ID)
-    {
-        editCallsign = true;
-        editLabel = "DMR ID";
-    }
-    #endif
-
-    if((ui_state->edit_mode) && editCallsign)
+    if((ui_state->edit_mode) && (ui_state->menu_selected == M17_CALLSIGN))
     {
         uint16_t rect_width = CONFIG_SCREEN_WIDTH - (layout.horizontal_pad * 2);
         uint16_t rect_height = (CONFIG_SCREEN_HEIGHT - (layout.top_h + layout.bottom_h))/2;
@@ -1014,7 +995,7 @@ void _ui_drawSettingsM17(ui_state_t* ui_state)
 
         gfx_printLine(1, 4, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
                     layout.horizontal_pad, layout.menu_font,
-                    TEXT_ALIGN_LEFT, color_white, editLabel);
+                    TEXT_ALIGN_LEFT, color_white, currentLanguage->callsign);
         gfx_drawRect(rect_origin, rect_width, rect_height, color_white, false);
         // Print M17 callsign being typed
         gfx_printLine(1, 1, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
@@ -1061,6 +1042,76 @@ void _ui_drawSettingsM17(ui_state_t* ui_state)
         _ui_drawMenuListValue(ui_state, ui_state->menu_selected, _ui_getM17EntryName,
                               _ui_getM17ValueName);
     }
+}
+#endif
+
+#ifdef CONFIG_DMR
+static const char *dmrTgFilterNames[] = { "None", "TG+RXG", "TG only" };
+
+static int _ui_getDMREntryName(char *buf, uint8_t max_len, uint8_t index)
+{
+    if(index >= settings_dmr_num)
+        return -1;
+
+    sniprintf(buf, max_len, "%s", settings_dmr_items[index]);
+    return 0;
+}
+
+static int _ui_getDMRValueName(char *buf, uint8_t max_len, uint8_t index)
+{
+    switch(index)
+    {
+        case DMR_ID:
+            if(last_state.settings.dmr_id == 0)
+                sniprintf(buf, max_len, "-");
+            else
+                sniprintf(buf, max_len, "%lu",
+                          (unsigned long) last_state.settings.dmr_id);
+            break;
+
+        case DMR_TG_FILTER:
+            sniprintf(buf, max_len, "%s",
+                      dmrTgFilterNames[last_state.settings.dmr_tgFilter % 3]);
+            break;
+
+        case DMR_CC_FILTER:
+            sniprintf(buf, max_len, "%s", last_state.settings.dmr_ccAny ?
+                                          currentLanguage->on :
+                                          currentLanguage->off);
+            break;
+
+        default:
+            return -1;
+    }
+
+    return 0;
+}
+
+void _ui_drawSettingsDMR(ui_state_t* ui_state)
+{
+    gfx_clearScreen();
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              color_white, "DMR Settings");
+
+    if((ui_state->edit_mode) && (ui_state->menu_selected == DMR_ID))
+    {
+        uint16_t rect_width = CONFIG_SCREEN_WIDTH - (layout.horizontal_pad * 2);
+        uint16_t rect_height = (CONFIG_SCREEN_HEIGHT - (layout.top_h + layout.bottom_h))/2;
+        point_t rect_origin = {(CONFIG_SCREEN_WIDTH - rect_width) / 2,
+                               (CONFIG_SCREEN_HEIGHT - rect_height) / 2};
+
+        gfx_printLine(1, 4, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
+                      layout.horizontal_pad, layout.menu_font,
+                      TEXT_ALIGN_LEFT, color_white, "DMR ID");
+        gfx_drawRect(rect_origin, rect_width, rect_height, color_white, false);
+        gfx_printLine(1, 1, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
+                      layout.horizontal_pad, layout.input_font,
+                      TEXT_ALIGN_CENTER, color_white, ui_state->new_callsign);
+        return;
+    }
+
+    _ui_drawMenuListValue(ui_state, ui_state->menu_selected,
+                          _ui_getDMREntryName, _ui_getDMRValueName);
 }
 #endif
 

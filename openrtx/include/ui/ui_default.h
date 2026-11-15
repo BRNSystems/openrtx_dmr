@@ -50,6 +50,9 @@ enum uiScreen
     SETTINGS_RADIO,
     SETTINGS_M17,
     SETTINGS_FM,
+#ifdef CONFIG_DMR
+    SETTINGS_DMR,
+#endif
     SETTINGS_ACCESSIBILITY,
     SETTINGS_RESET2DEFAULTS,
     LOW_BAT
@@ -88,6 +91,9 @@ enum settingsItems
     S_RADIO,
 #ifdef CONFIG_M17
     S_M17,
+#endif
+#ifdef CONFIG_DMR
+    S_DMR,
 #endif
     S_FM,
     S_ACCESSIBILITY,
@@ -142,10 +148,14 @@ enum settingsM17Items
     M17_CALLSIGN = 0,
     M17_METATEXT,
     M17_CAN,
-    M17_CAN_RX,
-#ifdef CONFIG_DMR
-    M17_DMR_ID,
-#endif
+    M17_CAN_RX
+};
+
+enum settingsDMRItems
+{
+    DMR_ID = 0,
+    DMR_TG_FILTER,
+    DMR_CC_FILTER,
 };
 
 enum settingsFMItems
@@ -249,6 +259,7 @@ extern const char *display_items[];
 extern const char *settings_gps_items[];
 extern const char *settings_radio_items[];
 extern const char *settings_m17_items[];
+extern const char *settings_dmr_items[];
 extern const char *settings_fm_items[];
 extern const char * settings_accessibility_items[];
 extern const char *backup_restore_items[];
@@ -260,6 +271,7 @@ extern const uint8_t display_num;
 extern const uint8_t settings_gps_num;
 extern const uint8_t settings_radio_num;
 extern const uint8_t settings_m17_num;
+extern const uint8_t settings_dmr_num;
 extern const uint8_t settings_fm_num;
 extern const uint8_t settings_accessibility_num;
 extern const uint8_t backup_restore_num;

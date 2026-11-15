@@ -137,8 +137,9 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                                TEXT_ALIGN_LEFT, color_white,
                                SYMBOL_CALL_RECEIVED);
                 gfx_print(layout.line2_pos, layout.line2_font,
-                          TEXT_ALIGN_CENTER, color_white, "TG %lu",
-                          (unsigned long) rtxStatus.dmrRxDst);
+                          TEXT_ALIGN_CENTER, color_white, "TG %lu CC%d",
+                          (unsigned long) rtxStatus.dmrRxDst,
+                          rtxStatus.dmrRxCc);
             }
             else if(rtxStatus.dmrOwnId == 0)
             {

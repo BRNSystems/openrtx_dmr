@@ -27,6 +27,7 @@
 #endif
 #ifdef CONFIG_DMR
 #include "interfaces/cps_io.h"
+#include "interfaces/dmr.h"
 #endif
 
 /* Mutex for concurrent access to RTX state variable */
@@ -38,6 +39,8 @@ pthread_mutex_t rtx_mutex;
  * talkgroup on most networks.
  */
 #define DMR_DEFAULT_TG 9
+
+static uint32_t dmrRxGroup[DMR_RX_GROUP_SIZE];
 
 /**
  * Fill the DMR part of the rtx configuration from the current channel, its
@@ -59,6 +62,13 @@ static void dmrConfigure(rtxStatus_t *cfg)
         cfg->dmrDstId   = contact.info.dmr.id;
         cfg->dmrPrivate = (contact.info.dmr.contactType == PRIVATE);
     }
+
+    int size = cps_readRxGroup(state.channel.groupList_index, dmrRxGroup,
+                               DMR_RX_GROUP_SIZE);
+    cfg->dmrRxGroup     = dmrRxGroup;
+    cfg->dmrRxGroupSize = (size > 0) ? size : 0;
+    cfg->dmrTgFilter    = state.settings.dmr_tgFilter;
+    cfg->dmrCcAny       = state.settings.dmr_ccAny;
 }
 #endif
 
