@@ -11,6 +11,7 @@
 #include <stdbool.h>
 #include "core/datatypes.h"
 #include "rtx/rtx.h"
+#include "hwconfig.h"
 
 // Magic number to identify the binary file
 #define CPS_MAGIC 0x43585452
@@ -19,6 +20,23 @@
 #define CPS_VERSION_MINOR  1
 #define CPS_VERSION_NUMBER (CPS_VERSION_MAJOR << 8) | CPS_VERSION_MINOR
 #define CPS_STR_SIZE 32
+
+/*
+ * Low, mid and high TX power levels, in mW: the levels the UI cycles through
+ * and the ones the vendor codeplug settings map to. Targets with a different
+ * power amplifier override them in hwconfig.h.
+ */
+#ifndef CONFIG_TX_POWER_LOW
+#define CONFIG_TX_POWER_LOW  1000
+#endif
+
+#ifndef CONFIG_TX_POWER_MID
+#define CONFIG_TX_POWER_MID  2500
+#endif
+
+#ifndef CONFIG_TX_POWER_HIGH
+#define CONFIG_TX_POWER_HIGH 5000
+#endif
 
 
 /******************************************************************************

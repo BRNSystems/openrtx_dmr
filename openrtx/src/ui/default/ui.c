@@ -1008,16 +1008,16 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
 
             switch(state.channel.power)
             {
-                case 1000:
-                    state.channel.power = 2500;
+                case CONFIG_TX_POWER_LOW:
+                    state.channel.power = CONFIG_TX_POWER_MID;
                     break;
 
-                case 2500:
-                    state.channel.power = 5000;
+                case CONFIG_TX_POWER_MID:
+                    state.channel.power = CONFIG_TX_POWER_HIGH;
                     break;
 
                 default:
-                    state.channel.power = 1000;
+                    state.channel.power = CONFIG_TX_POWER_LOW;
             }
 
             *sync_rtx = true;

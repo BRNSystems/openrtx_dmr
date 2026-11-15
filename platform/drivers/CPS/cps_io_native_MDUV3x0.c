@@ -50,15 +50,15 @@ static int _readChannelAtAddress(channel_t *channel, uint32_t addr)
 
     if(chData.power == 3)
     {
-        channel->power = 5000;  /* High power, 5W */
+        channel->power = CONFIG_TX_POWER_HIGH;
     }
     else if(chData.power == 2)
     {
-        channel->power = 2500;  /* Mid power, 2.5W */
+        channel->power = CONFIG_TX_POWER_MID;
     }
     else
     {
-        channel->power = 1000;  /* Low power, 1W */
+        channel->power = CONFIG_TX_POWER_LOW;
     }
 
     /*
