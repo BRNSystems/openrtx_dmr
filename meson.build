@@ -58,6 +58,8 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/voicePromptUtils.c',
                'openrtx/src/core/voicePromptData.S',
                'openrtx/src/core/nvmem_access.c',
+               'openrtx/src/protocols/data/ook.c',
+               'openrtx/src/protocols/data/pocsag.c',
                'openrtx/src/rtx/rtx.cpp',
                'openrtx/src/rtx/OpMode_FM.cpp',
                'openrtx/src/rtx/OpMode_M17.cpp',
@@ -1353,6 +1355,14 @@ audio_codec_test = executable('audio_codec_test',
                               sources : unit_test_src + ['tests/unit/audio_codec.cpp'],
                               kwargs  : unit_test_opts)
 
+pocsag_test = executable('pocsag_test',
+                         sources : unit_test_src + ['tests/unit/pocsag.cpp'],
+                         kwargs  : unit_test_opts)
+
+ook_test = executable('ook_test',
+                       sources : unit_test_src + ['tests/unit/ook.cpp'],
+                       kwargs  : unit_test_opts)
+
 # Baseband replay (tests/platform/M17Replay.hpp): a command line tool and a
 # unit test replaying a committed recording through the same class. The test
 # gets the asset directory as an absolute path so it does not depend on the
@@ -1383,6 +1393,8 @@ test('M17 Meta Text Unit Test',         m17_metatext_test)
 test('Codeplug Test',         cps_test)
 ## test('Linux InputStream Test', linux_inputStream_test)
 test('minmea conversion Test', minmea_conversion_test)
+test('OOK waveform Test', ook_test)
+test('POCSAG codec Test', pocsag_test)
 test('UI Check Standby Test', ui_check_standby_test)
 test('M17 Packet Frame Test', m17_packet_test)
 test('DSP Oversampling Test', dsp_oversampling_test)
