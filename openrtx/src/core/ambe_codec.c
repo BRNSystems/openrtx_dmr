@@ -1,0 +1,248 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include "core/audio_stream.h"
+#include "core/ambe_codec.h"
+#include "core/threads.h"
+#include "core/dsp.h"
+#include "core/utils.h"
+#include "hwconfig.h"
+#include <pthread.h>
+#include <stdlib.h>
+#include <string.h>
+#include <errno.h>
+
+#define QUEUE_FRAMES     8
+#define DMA_BUF_SAMPLES  (AMBE_FRAME_SAMPLES * 2)  // Double-buffered DMA
+
+#ifndef CONFIG_MIC_GAIN
+#define CONFIG_MIC_GAIN 1
+#endif
+
+#ifndef CONFIG_MIC_OVERSAMPLE
+#define CONFIG_MIC_OVERSAMPLE 1
+#endif
+
+static pathId          audioPath;
+static bool            running;
+static bool            started;     // Thread created and not yet joined
+static bool            reqStop;
+static pthread_t       codecThread;
+static pthread_mutex_t queueMutex = PTHREAD_MUTEX_INITIALIZER;
+
+static uint8_t queue[QUEUE_FRAMES][AMBE_FRAME_BYTES];
+static size_t  readPos;
+static size_t  writePos;
+static size_t  numFrames;
+
+static void queuePush(const uint8_t *frame)
+{
+    pthread_mutex_lock(&queueMutex);
+
+    // Queue full: drop the oldest frame
+    if (numFrames >= QUEUE_FRAMES) {
+        readPos = (readPos + 1) % QUEUE_FRAMES;
+        numFrames -= 1;
+    }
+
+    memcpy(queue[writePos], frame, AMBE_FRAME_BYTES);
+    writePos = (writePos + 1) % QUEUE_FRAMES;
+    numFrames += 1;
+
+    pthread_mutex_unlock(&queueMutex);
+}
+
+static bool queuePop(uint8_t *frame)
+{
+    bool ret = false;
+
+    pthread_mutex_lock(&queueMutex);
+
+    if (numFrames > 0) {
+        memcpy(frame, queue[readPos], AMBE_FRAME_BYTES);
+        readPos = (readPos + 1) % QUEUE_FRAMES;
+        numFrames -= 1;
+        ret = true;
+    }
+
+    pthread_mutex_unlock(&queueMutex);
+    return ret;
+}
+
+static void *encodeFunc(void *arg)
+{
+    (void)arg;
+    struct dcBlock dcBlock;
+    struct decimatorState decimator;
+    uint8_t frame[AMBE_FRAME_BYTES];
+    streamId iStream;
+
+    stream_sample_t *adcBuf = malloc(DMA_BUF_SAMPLES * CONFIG_MIC_OVERSAMPLE
+                                     * sizeof(stream_sample_t));
+    if (adcBuf == NULL)
+        goto exit;
+
+    iStream = audioStream_start(audioPath, adcBuf,
+                                DMA_BUF_SAMPLES * CONFIG_MIC_OVERSAMPLE,
+                                8000 * CONFIG_MIC_OVERSAMPLE,
+                                STREAM_INPUT | BUF_CIRC_DOUBLE);
+    if (iStream < 0)
+        goto exit;
+
+    dsp_resetState(dcBlock);
+    dsp_resetState(decimator);
+
+    while (reqStop == false) {
+        if (audioPath_getStatus(audioPath) != PATH_OPEN)
+            break;
+
+        dataBlock_t audio = inputStream_getData(iStream);
+        if ((audio.data == NULL) || (audio.len == 0))
+            break;
+
+        // Same conditioning as the Codec2 encoder: decimate, remove DC, gain
+        size_t outIdx = 0;
+        for (size_t i = 0; i < audio.len; i++) {
+            int16_t sample = audio.data[i];
+
+#if CONFIG_MIC_OVERSAMPLE > 1
+            if (!dsp_decimator(&decimator, &sample, CONFIG_MIC_OVERSAMPLE))
+                continue;
+#endif
+
+            sample = dsp_dcBlockFilter(&dcBlock, sample);
+            audio.data[outIdx++] = s16_mulSat(sample, CONFIG_MIC_GAIN);
+        }
+
+        ambe_encode(audio.data, frame);
+        queuePush(frame);
+    }
+
+    audioStream_terminate(iStream);
+
+exit:
+    free(adcBuf);
+    running = false;
+    return NULL;
+}
+
+static void *decodeFunc(void *arg)
+{
+    (void)arg;
+    int16_t audioBuf[DMA_BUF_SAMPLES];
+    uint8_t frame[AMBE_FRAME_BYTES];
+    streamId oStream;
+
+    memset(audioBuf, 0x00, sizeof(audioBuf));
+    oStream = audioStream_start(audioPath, audioBuf, DMA_BUF_SAMPLES, 8000,
+                                STREAM_OUTPUT | BUF_CIRC_DOUBLE);
+    if (oStream < 0) {
+        running = false;
+        return NULL;
+    }
+
+    outputStream_sync(oStream, false);
+
+    while (reqStop == false) {
+        if (audioPath_getStatus(audioPath) != PATH_OPEN)
+            break;
+
+        stream_sample_t *buf = outputStream_getIdleBuffer(oStream);
+        if (buf == NULL)
+            break;
+
+        if (queuePop(frame))
+            ambe_decode(frame, buf);
+        else
+            memset(buf, 0x00, AMBE_FRAME_SAMPLES * sizeof(stream_sample_t));
+
+        outputStream_sync(oStream, true);
+    }
+
+    audioStream_stop(oStream);
+    running = false;
+    return NULL;
+}
+
+static int startThread(const pathId path, void *(*func)(void *))
+{
+    pthread_attr_t attr;
+    struct sched_param param;
+
+    if (audioPath_getStatus(path) != PATH_OPEN)
+        return -EINVAL;
+
+    if (started)
+        ambeCodec_stop();
+
+    audioPath = path;
+    readPos   = 0;
+    writePos  = 0;
+    numFrames = 0;
+    reqStop   = false;
+    running   = true;
+
+    pthread_attr_init(&attr);
+    pthread_attr_setstacksize(&attr, CODEC2_THREAD_STKSIZE);
+    param.sched_priority = THREAD_PRIO_HIGH;
+    pthread_attr_setschedparam(&attr, &param);
+
+    if (pthread_create(&codecThread, &attr, func, NULL) != 0) {
+        running = false;
+        return -ENOMEM;
+    }
+
+    started = true;
+    return 0;
+}
+
+int ambeCodec_startEncode(const pathId path)
+{
+    return startThread(path, encodeFunc);
+}
+
+int ambeCodec_startDecode(const pathId path)
+{
+    return startThread(path, decodeFunc);
+}
+
+void ambeCodec_stop(void)
+{
+    if (started == false)
+        return;
+
+    reqStop = true;
+    pthread_join(codecThread, NULL);
+    started = false;
+    running = false;
+}
+
+bool ambeCodec_running(void)
+{
+    return running;
+}
+
+size_t ambeCodec_queued(void)
+{
+    return numFrames;
+}
+
+int ambeCodec_popFrame(uint8_t *frame)
+{
+    if (running == false)
+        return -EPERM;
+
+    return queuePop(frame) ? 0 : -EAGAIN;
+}
+
+int ambeCodec_pushFrame(const uint8_t *frame)
+{
+    if (running == false)
+        return -EPERM;
+
+    queuePush(frame);
+    return 0;
+}

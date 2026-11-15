@@ -142,7 +142,10 @@ enum settingsM17Items
     M17_CALLSIGN = 0,
     M17_METATEXT,
     M17_CAN,
-    M17_CAN_RX
+    M17_CAN_RX,
+#ifdef CONFIG_DMR
+    M17_DMR_ID,
+#endif
 };
 
 enum settingsFMItems

@@ -171,7 +171,10 @@ const char * settings_m17_items[] =
     "Callsign",
     "Meta Txt",
     "CAN",
-    "CAN RX Check"
+    "CAN RX Check",
+#ifdef CONFIG_DMR
+    "DMR ID",
+#endif
 };
 
 const char* settings_fm_items[] =
@@ -996,8 +999,15 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
             #ifdef CONFIG_M17
             if(state.channel.mode == OPMODE_FM)
                 state.channel.mode = OPMODE_M17;
+            #ifdef CONFIG_DMR
+            else if(state.channel.mode == OPMODE_M17)
+                state.channel.mode = OPMODE_DMR;
+            else if(state.channel.mode == OPMODE_DMR)
+                state.channel.mode = OPMODE_FM;
+            #else
             else if(state.channel.mode == OPMODE_M17)
                 state.channel.mode = OPMODE_FM;
+            #endif
             else //catch any invalid states so they don't get locked out
             #endif
                 state.channel.mode = OPMODE_FM;
@@ -1174,6 +1184,31 @@ static void _ui_textInputKeypad(char *buf, uint8_t max_len, kbd_msg_t msg,
     ui_state.input_number = num_key;
     ui_state.last_keypress = now;
 }
+
+#ifdef CONFIG_DMR
+/*
+ * Digits-only input, one key press per digit, used for the DMR ID.
+ */
+static void _ui_numInputKeypad(char *buf, uint8_t max_len, kbd_msg_t msg)
+{
+    uint8_t num_key = input_getPressedChar(msg);
+    if(num_key > 9)
+        return;
+
+    if(ui_state.last_keypress != 0)
+    {
+        if(ui_state.input_position >= (max_len - 1))
+            return;
+
+        ui_state.input_position += 1;
+    }
+
+    buf[ui_state.input_position] = '0' + num_key;
+    vp_announceInputChar(buf[ui_state.input_position]);
+    ui_state.input_number = num_key;
+    ui_state.last_keypress = getTick();
+}
+#endif
 
 static void _ui_textInputConfirm(char *buf)
 {
@@ -2406,6 +2441,33 @@ void ui_updateFSM(bool *sync_rtx)
                                 ui_state.edit_mode = !ui_state.edit_mode;
                             else if(msg.keys & KEY_ESC)
                                 ui_state.edit_mode = false;
+                            break;
+#ifdef CONFIG_DMR
+                        case M17_DMR_ID:
+                            if(msg.keys & KEY_ENTER)
+                            {
+                                _ui_textInputConfirm(ui_state.new_callsign);
+                                unsigned long id = strtoul(ui_state.new_callsign,
+                                                           NULL, 10);
+                                state.settings.dmr_id = (id <= 0xFFFFFF) ? id : 0;
+                                ui_state.edit_mode = false;
+                                *sync_rtx = true;
+                            }
+                            else if(msg.keys & KEY_ESC)
+                            {
+                                ui_state.edit_mode = false;
+                            }
+                            else if(msg.keys & KEY_UP || msg.keys & KEY_DOWN ||
+                                     msg.keys & KEY_LEFT || msg.keys & KEY_RIGHT)
+                            {
+                                _ui_textInputDel(ui_state.new_callsign);
+                            }
+                            else if(input_isCharPressed(msg))
+                            {
+                                _ui_numInputKeypad(ui_state.new_callsign, 8, msg);
+                            }
+                            break;
+#endif
                     }
                 }
                 else
@@ -2415,6 +2477,13 @@ void ui_updateFSM(bool *sync_rtx)
                         // Enable edit mode
                         ui_state.edit_mode = true;
 
+                        #ifdef CONFIG_DMR
+                        if(ui_state.menu_selected == M17_DMR_ID)
+                        {
+                            _ui_textInputReset(ui_state.new_callsign,
+                                    sizeof(ui_state.new_callsign));
+                        }
+                        #endif
                         // If callsign input, reset text input variables
                         if(ui_state.menu_selected == M17_CALLSIGN)
                         {

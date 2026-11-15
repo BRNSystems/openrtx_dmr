@@ -181,6 +181,44 @@ public:
      *
      * @param audio: pointer to a 64 byte audio chunk.
      */
+    /**
+     * Write consecutive registers of a page, starting from a given address.
+     *
+     * @param opMode: register page.
+     * @param addr: first register address.
+     * @param data: register values.
+     * @param len: number of registers to write.
+     */
+    void writeRegs(const M opMode, const uint8_t addr, const uint8_t *data,
+                   const size_t len)
+    {
+        uint8_t cmd[2];
+        cmd[0] = static_cast< uint8_t >(opMode);
+        cmd[1] = addr;
+        ScopedChipSelect cs(uSpi, uCs);
+        spi_send(uSpi, cmd, sizeof(cmd));
+        spi_send(uSpi, data, len);
+    }
+
+    /**
+     * Read consecutive registers of a page, starting from a given address.
+     *
+     * @param opMode: register page.
+     * @param addr: first register address.
+     * @param data: destination for the register values.
+     * @param len: number of registers to read.
+     */
+    void readRegs(const M opMode, const uint8_t addr, uint8_t *data,
+                  const size_t len)
+    {
+        uint8_t cmd[2];
+        cmd[0] = SPI_FLAGS_READ | static_cast< uint8_t >(opMode);
+        cmd[1] = addr;
+        ScopedChipSelect cs(uSpi, uCs);
+        spi_send(uSpi, cmd, sizeof(cmd));
+        spi_receive(uSpi, data, len);
+    }
+
     inline void sendAudio(const uint8_t *audio)
     {
         uint8_t cmd[2];

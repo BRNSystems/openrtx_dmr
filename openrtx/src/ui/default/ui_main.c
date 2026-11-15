@@ -121,10 +121,43 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
             break;
 
         case OPMODE_DMR:
-            // Print talkgroup
+        {
+            #ifdef CONFIG_DMR
+            rtxStatus_t rtxStatus = rtx_getCurrentStatus();
+
+            if(rtxStatus.dmrRxActive && (rtxStatus.dmrRxSrc != 0))
+            {
+                // Caller and destination of the call being received
+                gfx_drawSymbol(layout.line1_pos, layout.line1_symbol_size,
+                               TEXT_ALIGN_LEFT, color_white, SYMBOL_CALL_MADE);
+                gfx_print(layout.line1_pos, layout.line2_font,
+                          TEXT_ALIGN_CENTER, color_white, "%lu",
+                          (unsigned long) rtxStatus.dmrRxSrc);
+                gfx_drawSymbol(layout.line2_pos, layout.line2_symbol_size,
+                               TEXT_ALIGN_LEFT, color_white,
+                               SYMBOL_CALL_RECEIVED);
+                gfx_print(layout.line2_pos, layout.line2_font,
+                          TEXT_ALIGN_CENTER, color_white, "TG %lu",
+                          (unsigned long) rtxStatus.dmrRxDst);
+            }
+            else if(rtxStatus.dmrOwnId == 0)
+            {
+                gfx_print(layout.line2_pos, layout.line2_font,
+                          TEXT_ALIGN_CENTER, color_white, "DMR: set ID");
+            }
+            else
+            {
+                gfx_print(layout.line2_pos, layout.line2_font,
+                          TEXT_ALIGN_CENTER, color_white, "DMR TG%lu TS%d CC%d",
+                          (unsigned long) rtxStatus.dmrDstId,
+                          rtxStatus.dmrTimeslot, rtxStatus.dmrColorCode);
+            }
+            #else
             gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
                     color_white, "DMR TG%s", "");
+            #endif
             break;
+        }
 
         #ifdef CONFIG_M17
         case OPMODE_M17:

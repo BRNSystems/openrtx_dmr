@@ -1,0 +1,143 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#ifndef DMR_H
+#define DMR_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/**
+ * DMR link layer interface, for radios whose baseband chip implements the
+ * DMR air interface (4FSK modem, TDMA timing, framing and FEC). The vocoder
+ * is not part of it: voice crosses this interface as AMBE+2 frames.
+ *
+ * All functions are called from the rtx thread.
+ */
+
+#define DMR_VOICE_FRAME_BYTES 9         ///< One AMBE+2 frame, 20 ms of speech.
+#define DMR_ALL_CALL          0xFFFFFF  ///< Destination ID of an all call.
+
+/**
+ * Parameters of a DMR channel.
+ */
+struct dmrConfig
+{
+    uint32_t ownId;             ///< Own DMR ID, 24 bit.
+    uint32_t dstId;             ///< Talkgroup or private call ID, 24 bit.
+    uint8_t  colorCode   : 4,   ///< Colour code, 0 - 15.
+             timeslot    : 2,   ///< Timeslot, 1 or 2.
+             privateCall : 1,   ///< Destination is a private call.
+             repeater    : 1;   ///< Repeater (RMO) rather than simplex (DMO).
+};
+
+/**
+ * State the RF stage must be in, as requested by the link layer. The power
+ * amplifier itself is keyed per burst by the link layer.
+ */
+enum dmrRadioState
+{
+    DMR_RADIO_RX = 0,   ///< Receive on the RX frequency.
+    DMR_RADIO_TX = 1,   ///< Transmit on the TX frequency, PA gated per burst.
+};
+
+/**
+ * Information about the call being received.
+ */
+struct dmrCallInfo
+{
+    uint32_t srcId;             ///< Source DMR ID.
+    uint32_t dstId;             ///< Destination talkgroup or ID.
+    bool     privateCall;       ///< Call is a private call.
+    bool     active;            ///< A voice call is being received.
+};
+
+/**
+ * Switch the baseband chip to DMR and start the link layer.
+ *
+ * @return 0 on success, a negative errno value otherwise.
+ */
+int dmr_enable(void);
+
+/**
+ * Stop the link layer and release the baseband chip.
+ */
+void dmr_disable(void);
+
+/**
+ * Apply new channel parameters. Takes effect at the next call.
+ *
+ * @param cfg: new parameters.
+ */
+void dmr_configure(const struct dmrConfig *cfg);
+
+/**
+ * Request the start of a voice transmission. In repeater mode the repeater
+ * is woken up first.
+ */
+void dmr_startTx(void);
+
+/**
+ * Request the end of the current voice transmission. The link layer sends
+ * the terminator and then returns to receive.
+ */
+void dmr_stopTx(void);
+
+/**
+ * @return true while a transmission, terminator included, is in progress.
+ */
+bool dmr_txActive(void);
+
+/**
+ * @return true if the repeater did not answer the wake-up requests.
+ */
+bool dmr_txFailed(void);
+
+/**
+ * @return the state the RF stage must be in.
+ */
+enum dmrRadioState dmr_radioState(void);
+
+/**
+ * Tell the link layer whether the RF stage is in transmit, so that it may key
+ * the power amplifier.
+ *
+ * @param armed: true when the RF stage is transmitting on the TX frequency.
+ */
+void dmr_armPa(const bool armed);
+
+/**
+ * Get the next received voice frame.
+ *
+ * @param frame: destination, DMR_VOICE_FRAME_BYTES long.
+ * @return 0 on success, -EAGAIN if no frame is available.
+ */
+int dmr_popRxFrame(uint8_t *frame);
+
+/**
+ * Queue a voice frame for transmission.
+ *
+ * @param frame: source, DMR_VOICE_FRAME_BYTES long.
+ * @return 0 on success, -EAGAIN if the queue is full.
+ */
+int dmr_pushTxFrame(const uint8_t *frame);
+
+/**
+ * Get information about the call being received.
+ *
+ * @param info: destination.
+ */
+void dmr_getCallInfo(struct dmrCallInfo *info);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // DMR_H

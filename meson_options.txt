@@ -1,3 +1,4 @@
 option('asan', type : 'boolean', value : false, description : 'Compile the software with AddressSanitizer')
 option('ubsan', type : 'boolean', value : false, description : 'Compile the software with Undefined Behaviour Sanitizer')
 option('test', type: 'string', description: 'Replace the main OpenRTX source file with a specialized test')
+option('ambe_donor', type: 'string', value: '', description: 'Official TYT MD-9600 firmware to take the AMBE codec from (MD-UV380 DMR proof of concept, local builds only)')

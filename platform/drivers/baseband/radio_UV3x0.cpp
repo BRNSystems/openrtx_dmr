@@ -270,7 +270,8 @@ void radio_enableTx()
     // beginning of each transmission. This problem is particularly evident in
     // M17 mode because it causes the truncation of the preamble sequence.
     //
-    sleepFor(0, 50);
+    if(config->opMode != OPMODE_DMR)
+        sleepFor(0, 50);
 
     at1846s.setFuncMode(AT1846S_FuncMode::TX);
 
@@ -284,8 +285,12 @@ void radio_enableTx()
         gpio_setPin(PA_SEL_SW);
     }
 
-    gpio_setPin(TX_PA_EN);
-    gpio_setPin(RF_APC_SW);
+    // In DMR mode the power amplifier is keyed per burst by the DMR driver
+    if(config->opMode != OPMODE_DMR)
+    {
+        gpio_setPin(TX_PA_EN);
+        gpio_setPin(RF_APC_SW);
+    }
 
     if(config->txToneEn)
     {
@@ -343,6 +348,7 @@ void radio_updateConfiguration()
     uint8_t *qRangeCal   = (config->opMode == OPMODE_FM)
                          ? calData.vhfCal.analogSendQrange
                          : calData.vhfCal.sendQrange;
+    uint8_t *iRangeCal   = calData.vhfCal.sendIrange;
 
     if(currTxBand == BND_UHF)
     {
@@ -353,6 +359,7 @@ void radio_updateConfiguration()
         qRangeCal   = (config->opMode == OPMODE_FM)
                     ? calData.uhfCal.analogSendQrange
                     : calData.uhfCal.sendQrange;
+        iRangeCal   = calData.uhfCal.sendIrange;
     }
 
     // APC voltage for TX output power control
@@ -382,7 +389,14 @@ void radio_updateConfiguration()
     // HR_C6000 modulation amplitude
     uint8_t Q = interpCalParameter(config->txFrequency, txCalPoints, qRangeCal,
                                                                      calPoints);
-    C6000.setModAmplitude(0, Q);
+    uint8_t I = 0;
+
+    // DMR also uses the second modulation path, as OpenGD77 HRC6000SetDMR()
+    if(config->opMode == OPMODE_DMR)
+        I = interpCalParameter(config->txFrequency, txCalPoints, iRangeCal,
+                                                                 calPoints);
+
+    C6000.setModAmplitude(I, Q);
 
     // Set bandwidth, only for analog FM mode
     if(config->opMode == OPMODE_FM)

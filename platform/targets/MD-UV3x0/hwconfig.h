@@ -29,6 +29,7 @@ enum AdcChannel {
 extern const struct gpsDevice gps;
 extern const struct spiCustomDevice c6000_spi;
 extern const struct spiDevice nvm_spi;
+extern const struct spiDevice c6000_vspi;
 extern const struct Adc adc1;
 
 /* Device has a working real time clock */
@@ -52,6 +53,9 @@ extern const struct Adc adc1;
 
 /* Device supports M17 mode */
 #define CONFIG_M17
+
+/* Device supports DMR mode (proof of concept, needs the TYT codec image) */
+#define CONFIG_DMR
 
 /* TX power levels, in mW: the Plus 10W offers 1W, 5W and 10W */
 #ifdef PLATFORM_MDUV3x0P

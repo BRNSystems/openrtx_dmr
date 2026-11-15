@@ -113,4 +113,17 @@
 #define DMR_MOSI  GPIOE,4
 #define DMR_MISO  GPIOE,5
 
+/*
+ * HR_C6000 interrupt lines and voice interface (V_SPI, on SPI2), used in DMR
+ * mode. From Core/Inc/main.h and Core/Src/stm32f4xx_hal_msp.c of the OpenGD77
+ * MDUV380 firmware, release 20260130.
+ */
+#define DMR_TS_INT  GPIOC,0     /* Timeslot interrupt        */
+#define DMR_SYS_INT GPIOC,1     /* System interrupt          */
+#define DMR_TX_INT  GPIOC,2     /* RF transmit interrupt     */
+#define DMR_VCS     GPIOB,12
+#define DMR_VCLK    GPIOB,13
+#define DMR_VMISO   GPIOB,14
+#define DMR_VMOSI   GPIOB,15
+
 #endif /* PINMAP_H */

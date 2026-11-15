@@ -1,0 +1,110 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#ifndef OPMODE_DMR_H
+#define OPMODE_DMR_H
+
+#ifndef __cplusplus
+#error This header is C++ only!
+#endif
+
+#include "interfaces/dmr.h"
+#include "core/audio_path.h"
+#include "OpMode.hpp"
+
+/**
+ * DMR voice operating mode. The DMR air interface is handled by the
+ * platform's DMR link layer (interfaces/dmr.h), the vocoder by the AMBE codec
+ * thread (core/ambe_codec.h); this class connects the two to the audio paths
+ * and the RF stage.
+ */
+class OpMode_DMR : public OpMode
+{
+public:
+    /**
+     * Constructor.
+     */
+    OpMode_DMR();
+
+    /**
+     * Destructor.
+     */
+    ~OpMode_DMR();
+
+    /**
+     * Enable the operating mode.
+     */
+    virtual void enable() override;
+
+    /**
+     * Disable the operating mode: radio, audio amplifier and microphone off.
+     */
+    virtual void disable() override;
+
+    /**
+     * Update the internal FSM.
+     *
+     * @param status: current RTX status.
+     * @param newCfg: true if a new RTX configuration has been applied.
+     */
+    virtual void update(rtxStatus_t *const status, const bool newCfg) override;
+
+    /**
+     * @return OPMODE_DMR.
+     */
+    virtual opmode getID() override
+    {
+        return OPMODE_DMR;
+    }
+
+    /**
+     * @return true while a voice call is being received.
+     */
+    virtual bool rxSquelchOpen() override;
+
+private:
+    /**
+     * Pass the channel parameters to the link layer.
+     */
+    void configure(const rtxStatus_t *const status);
+
+    /**
+     * Put the RF stage in the state requested by the link layer.
+     */
+    void followRadioState(rtxStatus_t *const status);
+
+    /**
+     * Receive side: forward voice frames to the decoder, open and close the
+     * speaker path.
+     */
+    void rxState(rtxStatus_t *const status);
+
+    /**
+     * Transmit side: start and stop transmissions on PTT, forward encoded
+     * frames to the link layer.
+     */
+    void txState(rtxStatus_t *const status);
+
+    /**
+     * Close the speaker path and stop the decoder.
+     */
+    void stopRxAudio();
+
+    /**
+     * Close the microphone path and stop the encoder.
+     */
+    void stopTxAudio();
+
+    pathId             rxAudioPath;  ///< Speaker path, while receiving.
+    pathId             txAudioPath;  ///< Microphone path, while transmitting.
+    enum dmrRadioState radioState;   ///< Current state of the RF stage.
+    bool               linkOk;       ///< DMR link layer is running.
+    bool               codecOk;      ///< AMBE codec is available.
+    bool               transmitting; ///< PTT transmission in progress.
+    bool               callActive;   ///< Voice call being received.
+};
+
+#endif // OPMODE_DMR_H

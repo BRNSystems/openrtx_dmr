@@ -25,9 +25,42 @@
 #if defined(PLATFORM_TTWRPLUS)
 #include "pmu.h"
 #endif
+#ifdef CONFIG_DMR
+#include "interfaces/cps_io.h"
+#endif
 
 /* Mutex for concurrent access to RTX state variable */
 pthread_mutex_t rtx_mutex;
+
+#ifdef CONFIG_DMR
+/*
+ * Talkgroup used when the channel has no valid contact: TG 9, the local
+ * talkgroup on most networks.
+ */
+#define DMR_DEFAULT_TG 9
+
+/**
+ * Fill the DMR part of the rtx configuration from the current channel, its
+ * contact and the settings.
+ */
+static void dmrConfigure(rtxStatus_t *cfg)
+{
+    contact_t contact;
+    uint32_t  ownId = state.settings.dmr_id;
+
+    cfg->dmrOwnId     = (ownId <= 0xFFFFFF) ? ownId : 0;
+    cfg->dmrColorCode = state.channel.dmr.txColorCode;
+    cfg->dmrTimeslot  = (state.channel.dmr.dmr_timeslot == 2) ? 2 : 1;
+    cfg->dmrDstId     = DMR_DEFAULT_TG;
+    cfg->dmrPrivate   = 0;
+
+    if(cps_readContact(&contact, state.channel.dmr.contact_index) == 0)
+    {
+        cfg->dmrDstId   = contact.info.dmr.id;
+        cfg->dmrPrivate = (contact.info.dmr.contactType == PRIVATE);
+    }
+}
+#endif
 
 /**
  * \internal Thread managing user input and UI
@@ -89,6 +122,10 @@ void *ui_threadFunc(void *arg)
             rtx_cfg.canRxEn = state.settings.m17_can_rx;
             strncpy(rtx_cfg.source_address,      state.settings.callsign, 10);
             strncpy(rtx_cfg.destination_address, state.settings.m17_dest, 10);
+
+            #ifdef CONFIG_DMR
+            dmrConfigure(&rtx_cfg);
+            #endif
 
             pthread_mutex_unlock(&rtx_mutex);
 

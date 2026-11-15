@@ -5,6 +5,8 @@ project('OpenRTX', ['c', 'cpp'],
   version : '0.4.5',
   default_options : ['warning_level=3', 'b_staticpic=false'])
 
+fs = import('fs')
+
 ##
 ## Optional defines, common to all souces (e.g. to enable debugging)
 ##
@@ -452,7 +454,11 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'platform/drivers/audio/Cx000_dac.cpp',
                'platform/drivers/baseband/radio_UV3x0.cpp',
                'platform/drivers/baseband/AT1846S_UV3x0.cpp',
-               'platform/drivers/baseband/HR_C6000_UV3x0.cpp']
+               'platform/drivers/baseband/HR_C6000_UV3x0.cpp',
+               'platform/drivers/baseband/dmr_UV3x0.cpp',
+               'platform/drivers/audio/ambe_tyt.c',
+               'openrtx/src/core/ambe_codec.c',
+               'openrtx/src/rtx/OpMode_DMR.cpp']
 
 mduv3x0_inc = ['platform/targets/MD-UV3x0']
 mduv3x0_def =  {'PLATFORM_MDUV3x0': '', 'timegm': 'mktime'}
@@ -1035,6 +1041,7 @@ targets = [
 ]
 
 radio_tool  = find_program('radio_tool')
+merge_ambe  = find_program('scripts/merge_ambe_codec.py')
 bin2sgl     = find_program('scripts/bin2sgl.py',               required:false, disabler:true)
 objcopy     = find_program('objcopy',                          required:false, disabler:true)
 gd77_loader = find_program('scripts/gd-77_firmware_loader.py', required:false, disabler:true)
@@ -1163,6 +1170,26 @@ foreach t : targets
                                  '-D', '@INPUT@',
                                  '-s', t['load_addr']])
       else
+
+        # MD-UV380 DMR proof of concept: merge the TYT AMBE codec, local only
+        # Codec source: the donor firmware when given, otherwise the decrypted
+        # image kept locally (git-excluded) at platform/drivers/audio.
+        ambe_donor = get_option('ambe_donor')
+        ambe_image = meson.project_source_root() / 'platform/drivers/audio/ambe_codec.bin'
+        ambe_args  = []
+        if ambe_donor != ''
+          ambe_args = ['--donor', ambe_donor]
+        elif fs.is_file(ambe_image)
+          ambe_args = ['--codec', ambe_image]
+        endif
+
+        if (name == 'openrtx_mduv3x0' or name == 'openrtx_mduv3x0p') and ambe_args.length() > 0
+          bin = custom_target(name+'_dmr_bin',
+                              output  : name+'_dmr_bin',
+                              input   : bin,
+                              command : [merge_ambe] + ambe_args +
+                                        ['--in', '@INPUT@', '--out', '@OUTPUT@'])
+        endif
 
         wrap = custom_target(name+'_wrap',
                              output  : name+'_wrap',

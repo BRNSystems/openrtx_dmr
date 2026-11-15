@@ -444,6 +444,15 @@ int _ui_getM17ValueName(char *buf, uint8_t max_len, uint8_t index)
                                                            currentLanguage->on :
                                                            currentLanguage->off);
             break;
+#ifdef CONFIG_DMR
+        case M17_DMR_ID:
+            if(last_state.settings.dmr_id == 0)
+                sniprintf(buf, max_len, "-");
+            else
+                sniprintf(buf, max_len, "%lu",
+                          (unsigned long) last_state.settings.dmr_id);
+            break;
+#endif
     }
 
     return 0;
@@ -986,7 +995,17 @@ void _ui_drawSettingsM17(ui_state_t* ui_state)
     // Print "M17 Settings" on top bar
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
               color_white, currentLanguage->m17settings);
-    if((ui_state->edit_mode) && (ui_state->menu_selected == M17_CALLSIGN))
+    bool editCallsign = (ui_state->menu_selected == M17_CALLSIGN);
+    const char *editLabel = currentLanguage->callsign;
+    #ifdef CONFIG_DMR
+    if(ui_state->menu_selected == M17_DMR_ID)
+    {
+        editCallsign = true;
+        editLabel = "DMR ID";
+    }
+    #endif
+
+    if((ui_state->edit_mode) && editCallsign)
     {
         uint16_t rect_width = CONFIG_SCREEN_WIDTH - (layout.horizontal_pad * 2);
         uint16_t rect_height = (CONFIG_SCREEN_HEIGHT - (layout.top_h + layout.bottom_h))/2;
@@ -995,7 +1014,7 @@ void _ui_drawSettingsM17(ui_state_t* ui_state)
 
         gfx_printLine(1, 4, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
                     layout.horizontal_pad, layout.menu_font,
-                    TEXT_ALIGN_LEFT, color_white, currentLanguage->callsign);
+                    TEXT_ALIGN_LEFT, color_white, editLabel);
         gfx_drawRect(rect_origin, rect_width, rect_height, color_white, false);
         // Print M17 callsign being typed
         gfx_printLine(1, 1, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,

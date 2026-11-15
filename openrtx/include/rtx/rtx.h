@@ -53,6 +53,16 @@ typedef struct
     char     M17_link[10];             /**  M17 LSF traffic originator */
     char     M17_refl[10];             /**  M17 LSF reflector module   */
     char     M17_meta_text[53];        /**< M17 Meta Text              */
+#ifdef CONFIG_DMR
+    uint32_t dmrOwnId;                 /**< DMR own ID                 */
+    uint32_t dmrDstId;                 /**< DMR TX talkgroup or ID     */
+    uint32_t dmrRxSrc;                 /**< DMR received source ID     */
+    uint32_t dmrRxDst;                 /**< DMR received destination   */
+    uint8_t  dmrColorCode : 4,         /**< DMR colour code            */
+             dmrTimeslot  : 2,         /**< DMR timeslot, 1 or 2       */
+             dmrPrivate   : 1,         /**< DMR TX is a private call   */
+             dmrRxActive  : 1;         /**< DMR call being received    */
+#endif
 }
 rtxStatus_t;
 
