@@ -27,6 +27,7 @@ struct CalData
     freq_t  txFreq[9];
     uint8_t txHighPower[9];
     uint8_t txLowPower[9];
+    uint8_t txMidPower[9];      ///< Read on dual-band radios only.
     uint8_t rxSensitivity[9];
     uint8_t sendIrange[9];
     uint8_t sendQrange[9];

@@ -127,6 +127,14 @@ void nvm_readCalibData(void *buf)
     nvm_devRead(&secReg, 0x2089, vhfCal->analogSendQrange, 5);
     nvm_devRead(&secReg, 0x2000, ((uint8_t *) &freqs), 40);
 
+    /*
+     * Mid power, UHF and VHF. Offsets from UHFMidPowerCal and VHFMidPowerCal
+     * in the CalibrationData_t layout of OpenGD77 (MDUV380 firmware,
+     * application/source/functions/calibration.c, release 20260130).
+     */
+    nvm_devRead(&secReg, 0x2090, cal->uhfCal.txMidPower, 9);
+    nvm_devRead(&secReg, 0x2099, vhfCal->txMidPower, 5);
+
     for(uint8_t i = 0; i < 5; i++)
     {
         vhfCal->rxFreq[i] = ((freq_t) bcdToBin(freqs[2*i]));
