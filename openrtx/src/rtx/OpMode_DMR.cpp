@@ -196,15 +196,21 @@ void OpMode_DMR::txState(rtxStatus_t *const status)
     {
         stopRxAudio();
         txAudioPath = audioPath_request(SOURCE_MIC, SINK_MCU, PRIO_TX);
-        if(audioPath_getStatus(txAudioPath) == PATH_OPEN)
-            ambeCodec_startEncode(txAudioPath);
-
         dmr_startTx();
         transmitting = true;
     }
 
     if(transmitting == false)
         return;
+
+    /*
+     * Start the encoder once the link layer is transmitting: on radios where
+     * the microphone comes over I2S, the HR_C6000 only clocks it after the
+     * vocoder encode has been started. Retried if the stream fails to start.
+     */
+    if((ambeCodec_running() == false) && (dmr_radioState() == DMR_RADIO_TX)
+       && (audioPath_getStatus(txAudioPath) == PATH_OPEN))
+        ambeCodec_startEncode(txAudioPath);
 
     for(int i = 0; i < FRAMES_PER_UPDATE; i++)
     {

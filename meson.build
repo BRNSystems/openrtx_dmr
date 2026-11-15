@@ -456,6 +456,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'platform/drivers/baseband/AT1846S_UV3x0.cpp',
                'platform/drivers/baseband/HR_C6000_UV3x0.cpp',
                'platform/drivers/baseband/dmr_UV3x0.cpp',
+               'platform/drivers/audio/stm32_i2s.cpp',
                'platform/drivers/audio/ambe_tyt.c',
                'openrtx/src/core/ambe_codec.c',
                'openrtx/src/rtx/OpMode_DMR.cpp']
@@ -471,6 +472,12 @@ mduv3x0_def += openrtx_def + stm32f405_def
 ## TYT MD-UV380 Plus 10W, same as MD-UV380 with swapped pins and a 10W PA
 ##
 mduv3x0p_def = mduv3x0_def + {'PLATFORM_MDUV3x0P': ''}
+
+##
+## Variants for radios with the M17 hardware mod (MCU mic and RX audio paths)
+##
+mduv3x0_mod_def  = mduv3x0_def  + {'CONFIG_MCU_AUDIO_MOD': ''}
+mduv3x0p_mod_def = mduv3x0p_def + {'CONFIG_MCU_AUDIO_MOD': ''}
 
 ##
 ## TYT MD-9600
@@ -714,6 +721,24 @@ foreach k, v : mduv3x0p_def
   endif
 endforeach
 
+mduv3x0_mod_args = []
+foreach k, v : mduv3x0_mod_def
+  if v == ''
+    mduv3x0_mod_args += '-D@0@'.format(k)
+  else
+    mduv3x0_mod_args += '-D@0@=@1@'.format(k, v)
+  endif
+endforeach
+
+mduv3x0p_mod_args = []
+foreach k, v : mduv3x0p_mod_def
+  if v == ''
+    mduv3x0p_mod_args += '-D@0@'.format(k)
+  else
+    mduv3x0p_mod_args += '-D@0@=@1@'.format(k, v)
+  endif
+endforeach
+
 gd77_args = []
 foreach k, v : gd77_def
   if v == ''
@@ -834,6 +859,16 @@ mduv3x0_opts = {
 mduv3x0p_opts = mduv3x0_opts + {
   'c_args'             : mduv3x0p_args,
   'cpp_args'           : mduv3x0p_args,
+}
+
+mduv3x0_mod_opts = mduv3x0_opts + {
+  'c_args'             : mduv3x0_mod_args,
+  'cpp_args'           : mduv3x0_mod_args,
+}
+
+mduv3x0p_mod_opts = mduv3x0_opts + {
+  'c_args'             : mduv3x0p_mod_args,
+  'cpp_args'           : mduv3x0p_mod_args,
 }
 
 gd77_opts = {
@@ -961,6 +996,22 @@ targets = [
   {
     'name'     : 'mduv3x0p',
     'opts'     : mduv3x0p_opts,
+    'flashable': true,
+    'wrap'     : 'UV3X0',
+    'load_addr': '0x0800C000',
+    'cpu'      : 'cm4'
+  },
+  {
+    'name'     : 'mduv3x0_mod',
+    'opts'     : mduv3x0_mod_opts,
+    'flashable': true,
+    'wrap'     : 'UV3X0',
+    'load_addr': '0x0800C000',
+    'cpu'      : 'cm4'
+  },
+  {
+    'name'     : 'mduv3x0p_mod',
+    'opts'     : mduv3x0p_mod_opts,
     'flashable': true,
     'wrap'     : 'UV3X0',
     'load_addr': '0x0800C000',
@@ -1183,7 +1234,9 @@ foreach t : targets
           ambe_args = ['--codec', ambe_image]
         endif
 
-        if (name == 'openrtx_mduv3x0' or name == 'openrtx_mduv3x0p') and ambe_args.length() > 0
+        dmr_targets = ['openrtx_mduv3x0', 'openrtx_mduv3x0p',
+                       'openrtx_mduv3x0_mod', 'openrtx_mduv3x0p_mod']
+        if dmr_targets.contains(name) and ambe_args.length() > 0
           bin = custom_target(name+'_dmr_bin',
                               output  : name+'_dmr_bin',
                               input   : bin,

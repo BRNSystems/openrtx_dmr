@@ -51,8 +51,17 @@ extern const struct Adc adc1;
 #define CONFIG_BAT_LIION
 #define CONFIG_BAT_NCELLS 2
 
-/* Device supports M17 mode */
-#define CONFIG_M17
+/*
+ * CONFIG_MCU_AUDIO_MOD is set by the _mod targets, for radios with the M17
+ * hardware modification: microphone to the MCU ADC (PA3) and demodulated RF
+ * from the HR_C6000 to PC3. Without it the MCU gets the microphone over I2S
+ * from the HR_C6000 (DMR only) and receives no RF audio at all, so the modes
+ * demodulated in software (M17, data modes RX) are left out.
+ */
+#ifdef CONFIG_MCU_AUDIO_MOD
+#define CONFIG_M17          /* Device supports M17 mode               */
+#define CONFIG_DATA_RX      /* Software demodulation of data modes    */
+#endif
 
 /* Device supports DMR mode (proof of concept, needs the TYT codec image) */
 #define CONFIG_DMR
@@ -64,9 +73,14 @@ extern const struct Adc adc1;
 #define CONFIG_TX_POWER_HIGH 10000
 #endif
 
-/* Microphone audio input */
+/* Microphone audio input: ADC with the mod, 8 kHz I2S samples without */
+#ifdef CONFIG_MCU_AUDIO_MOD
 #define CONFIG_MIC_GAIN 32
 #define CONFIG_MIC_OVERSAMPLE 8
+#else
+#define CONFIG_MIC_GAIN 1
+#define CONFIG_MIC_OVERSAMPLE 1
+#endif
 
 /*
  * To enable pwm for display backlight dimming uncomment this directive.

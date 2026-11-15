@@ -21,6 +21,10 @@
 #include "Cx000_dac.h"
 #endif
 
+#if defined(PLATFORM_MDUV3x0) && !defined(CONFIG_MCU_AUDIO_MOD)
+#include "stm32_i2s.h"
+#endif
+
 
 #define PATH(x,y) ((x << 4) | y)
 
@@ -107,7 +111,12 @@ const struct audioDevice inputDevices[] =
 {
     {NULL,                    0,                 0,              SOURCE_MCU},
     {&stm32_adc_audio_driver, (const void *) 13, STM32_ADC_ADC2, SOURCE_RTX},
+    #if defined(PLATFORM_MDUV3x0) && !defined(CONFIG_MCU_AUDIO_MOD)
+    // Unmodified MD-UV380: the microphone reaches the MCU only over I2S
+    {&stm32_i2s_audio_driver, NULL,              0,              SOURCE_MIC},
+    #else
     {&stm32_adc_audio_driver, (const void *) 3,  STM32_ADC_ADC2, SOURCE_MIC},
+    #endif
 };
 
 void audio_init()
