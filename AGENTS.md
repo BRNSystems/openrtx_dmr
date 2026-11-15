@@ -59,6 +59,7 @@ meson test -C build_linux
 meson setup --cross-file cross_cm4.txt build_cm4
 meson compile -C build_cm4 openrtx_md3x0      # TYT MD-380/390
 meson compile -C build_cm4 openrtx_mduv3x0     # TYT MD-UV380/390
+meson compile -C build_cm4 openrtx_mduv3x0p    # TYT MD-UV380/390 Plus 10W
 meson compile -C build_cm4 openrtx_md9600      # TYT MD-9600
 meson compile -C build_cm4 openrtx_gd77        # Radioddity GD-77
 meson compile -C build_cm4 openrtx_dm1801      # Baofeng DM-1801

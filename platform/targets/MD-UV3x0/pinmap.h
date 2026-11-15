@@ -26,7 +26,17 @@
 #define LCD_CS  GPIOD,6
 #define LCD_RS  GPIOD,12
 #define LCD_RST GPIOD,13
+
+/*
+ * Display backlight and PA band selection are swapped on the MD-UV380 Plus
+ * 10W, as found in Core/Inc/main.h of the OpenGD77 MDUV380 firmware, release
+ * 20260130.
+ */
+#ifdef PLATFORM_MDUV3x0P
+#define LCD_BKLIGHT GPIOC,6
+#else
 #define LCD_BKLIGHT GPIOD,8
+#endif
 
 /* Signalling LEDs */
 #define GREEN_LED  GPIOE,0
@@ -85,7 +95,11 @@
 #define UHF_LNA_EN GPIOA,2
 #define TX_PA_EN   GPIOC,5
 #define RF_APC_SW  GPIOC,4
+#ifdef PLATFORM_MDUV3x0P
+#define PA_SEL_SW  GPIOD,8
+#else
 #define PA_SEL_SW  GPIOC,6
+#endif
 #define APC_REF    GPIOA,4
 
 /* I2C for AT1846S */

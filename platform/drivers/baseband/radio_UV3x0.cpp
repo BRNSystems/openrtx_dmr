@@ -23,6 +23,9 @@ static mduv3x0Calib_t calData;                   // Calibration data
 static Band    currRxBand = BND_NONE;            // Current band for RX
 static Band    currTxBand = BND_NONE;            // Current band for TX
 static uint8_t txpwr_lo   = 0;                   // APC voltage for TX output power control, low power
+#ifdef PLATFORM_MDUV3x0P
+static uint8_t txpwr_mid  = 0;                   // APC voltage for TX output power control, mid power
+#endif
 static uint8_t txpwr_hi   = 0;                   // APC voltage for TX output power control, high power
 static uint8_t rxModBias  = 0;                   // VCXO bias for RX
 static uint8_t txModBias  = 0;                   // VCXO bias for TX
@@ -31,6 +34,63 @@ static enum opstatus radioStatus;                // Current operating status
 
 HR_C6000 C6000((const struct spiDevice *) &c6000_spi, { DMR_CS }); // HR_C6000 driver
 static AT1846S& at1846s = AT1846S::instance();   // AT1846S driver
+
+#ifdef PLATFORM_MDUV3x0P
+/*
+ * MD-UV380 Plus 10W: factors converting the factory low, mid and high power
+ * calibration values into the APC drive for 1W, 5W and 10W. Taken from
+ * fractionalPowers in calibrationReadFactory(), OpenGD77 MDUV380 firmware,
+ * application/source/functions/calibration.c, release 20260130.
+ */
+static constexpr float PWR_SCALE_VHF[] = {0.65f, 1.25f, 1.40f};
+static constexpr float PWR_SCALE_UHF[] = {0.70f, 1.20f, 1.35f};
+
+static uint8_t scaleApc(const uint8_t value, const float factor)
+{
+    float apc = static_cast< float >(value) * factor;
+    return static_cast< uint8_t >(std::min(apc, 255.0f));
+}
+#endif
+
+/**
+ * Compute the APC voltage for a given output power, interpolating linearly
+ * between the calibration points: 1W and 5W on the 5W radios, 1W, 5W and 10W
+ * on the Plus 10W.
+ *
+ * @param power: output power, in mW.
+ * @return APC voltage, as an 8 bit DAC value.
+ */
+static uint8_t apcFromPower(const uint32_t power)
+{
+    float watts = static_cast< float >(power) / 1000.0f;
+
+#ifdef PLATFORM_MDUV3x0P
+    watts = std::max(std::min(watts, 10.0f), 1.0f);
+
+    float pwrLo = static_cast< float >(txpwr_lo);
+    float pwrHi = static_cast< float >(txpwr_mid);
+    float wLo   = 1.0f;
+    float wHi   = 5.0f;
+
+    if(watts > 5.0f)
+    {
+        pwrLo = static_cast< float >(txpwr_mid);
+        pwrHi = static_cast< float >(txpwr_hi);
+        wLo   = 5.0f;
+        wHi   = 10.0f;
+    }
+
+    float apc = pwrLo + (pwrHi - pwrLo) * (watts - wLo) / (wHi - wLo);
+#else
+    watts = std::max(std::min(watts, 5.0f), 1.0f);
+
+    float pwrHi = static_cast< float >(txpwr_hi);
+    float pwrLo = static_cast< float >(txpwr_lo);
+    float apc   = pwrLo + (pwrHi - pwrLo)/4.0f*(watts - 1.0f);
+#endif
+
+    return static_cast< uint8_t >(apc);
+}
 
 void radio_init(const rtxStatus_t *rtxState)
 {
@@ -185,13 +245,7 @@ void radio_enableTx()
     C6000.setModOffset(txModBias);
     at1846s.setFrequency(config->txFrequency);
 
-    // Constrain output power between 1W and 5W.
-    float power  = static_cast < float >(config->txPower) / 1000.0f;
-          power  = std::max(std::min(power, 5.0f), 1.0f);
-    float pwrHi  = static_cast< float >(txpwr_hi);
-    float pwrLo  = static_cast< float >(txpwr_lo);
-    float apc    = pwrLo + (pwrHi - pwrLo)/4.0f*(power - 1.0f);
-    DAC->DHR12L1 = static_cast< uint8_t >(apc) * 0xFF;
+    DAC->DHR12L1 = apcFromPower(config->txPower) * 0xFF;
 
     switch(config->opMode)
     {
@@ -306,6 +360,24 @@ void radio_updateConfiguration()
                                                                     calPoints);
     txpwr_hi = interpCalParameter(config->txFrequency, txCalPoints, hiPwrCal,
                                                                     calPoints);
+
+#ifdef PLATFORM_MDUV3x0P
+    uint8_t     *midPwrCal = calData.vhfCal.txMidPower;
+    const float *scale     = PWR_SCALE_VHF;
+
+    if(currTxBand == BND_UHF)
+    {
+        midPwrCal = calData.uhfCal.txMidPower;
+        scale     = PWR_SCALE_UHF;
+    }
+
+    uint8_t mid = interpCalParameter(config->txFrequency, txCalPoints,
+                                     midPwrCal, calPoints);
+
+    txpwr_lo  = scaleApc(txpwr_lo, scale[0]);
+    txpwr_mid = scaleApc(mid,      scale[1]);
+    txpwr_hi  = scaleApc(txpwr_hi, scale[2]);
+#endif
 
     // HR_C6000 modulation amplitude
     uint8_t Q = interpCalParameter(config->txFrequency, txCalPoints, qRangeCal,

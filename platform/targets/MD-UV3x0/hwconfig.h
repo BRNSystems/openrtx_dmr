@@ -53,6 +53,13 @@ extern const struct Adc adc1;
 /* Device supports M17 mode */
 #define CONFIG_M17
 
+/* TX power levels, in mW: the Plus 10W offers 1W, 5W and 10W */
+#ifdef PLATFORM_MDUV3x0P
+#define CONFIG_TX_POWER_LOW  1000
+#define CONFIG_TX_POWER_MID  5000
+#define CONFIG_TX_POWER_HIGH 10000
+#endif
+
 /* Microphone audio input */
 #define CONFIG_MIC_GAIN 32
 #define CONFIG_MIC_OVERSAMPLE 8
