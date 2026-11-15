@@ -13,6 +13,7 @@
 #include <stdbool.h>
 #include "core/cps.h"
 #include "core/gps.h"
+#include "hwconfig.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -50,6 +51,9 @@ typedef struct {
     bool backup_eflash;
     bool restore_eflash;
     bool txDisable;
+#ifdef CONFIG_SSTV
+    bool sstvScreenshot;
+#endif
     uint8_t smsTxRequest;
     uint8_t smsReturnMode;
     uint8_t step_index;

@@ -9,8 +9,17 @@
 #include <cstring>
 
 #include "core/state.h"
+#include "interfaces/delays.h"
 #include "interfaces/platform.h"
 #include "interfaces/radio.h"
+
+#ifndef CONFIG_POCSAG_TX_AMPLITUDE
+#define CONFIG_POCSAG_TX_AMPLITUDE 12000
+#endif
+
+#ifndef CONFIG_POCSAG_TX_INVERTED
+#define CONFIG_POCSAG_TX_INVERTED 0
+#endif
 
 OpMode_POCSAG::OpMode_POCSAG() : txStream(-1), txPath(-1), flushBlocks(0U),
                                 txRunning(false), messengerTx(false),
@@ -69,10 +78,10 @@ bool OpMode_POCSAG::startTx()
     }
 
     const uint32_t sampleRate = TX_SAMPLE_RATE;
-    const int16_t amplitude = 12000;
+    const int16_t amplitude = CONFIG_POCSAG_TX_AMPLITUDE;
     if (!pocsag_modulator_init(&modulator, frame.get(), frameSize, sampleRate,
                                (uint16_t)state.settings.pocsag_baud,
-                               amplitude, false)) {
+                               amplitude, CONFIG_POCSAG_TX_INVERTED)) {
         frame.reset();
         return false;
     }
@@ -279,6 +288,8 @@ void OpMode_POCSAG::update(rtxStatus_t *const status, const bool newCfg)
         } else if (sendRequested) {
             status->smsTxGeneration++;
         }
+    } else if (!txRunning && sendRequested && (status->txDisable != 0U)) {
+        status->smsTxGeneration++;
     }
 
     if (txRunning) {
@@ -290,5 +301,6 @@ void OpMode_POCSAG::update(rtxStatus_t *const status, const bool newCfg)
         if (status->opStatus == RX)
             updateRx(status);
 #endif
+        sleepFor(0u, 5u);
     }
 }

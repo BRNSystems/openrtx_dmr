@@ -485,6 +485,13 @@ void display_renderRows(uint8_t startRow, uint8_t endRow, void *fb)
             }
         } while(lcdWaiting);
     }
+
+    for (uint8_t y = startRow; y < endRow; y++) {
+        for (uint8_t x = 0; x < CONFIG_SCREEN_WIDTH; x++) {
+            const size_t pos = x + y * CONFIG_SCREEN_WIDTH;
+            frameBuffer[pos] = __builtin_bswap16(frameBuffer[pos]);
+        }
+    }
 }
 
 void display_render(void *fb)

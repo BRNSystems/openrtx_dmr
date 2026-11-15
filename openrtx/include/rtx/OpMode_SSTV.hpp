@@ -38,14 +38,11 @@ private:
     void updateTx(rtxStatus_t *const status);
     void stopTx();
 
-    static constexpr uint16_t SOURCE_WIDTH = 160U;
-    static constexpr uint16_t SOURCE_HEIGHT = 128U;
     static constexpr size_t TX_BLOCK_SAMPLES = 960U;
     static constexpr size_t TX_BUFFER_SAMPLES = 2U * TX_BLOCK_SAMPLES;
     static constexpr uint32_t TX_SAMPLE_RATE = 48000U;
 
     struct sstv_encoder encoder;
-    std::unique_ptr<uint8_t[]> image;
     std::unique_ptr<stream_sample_t[]> sampleBuffer;
     streamId txStream;
     pathId txPath;

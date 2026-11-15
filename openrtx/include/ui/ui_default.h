@@ -94,6 +94,13 @@ enum smsMenuItem
 {
     SMS_MENU_NEW = 0,
     SMS_MENU_INBOX,
+#ifdef CONFIG_CW
+    SMS_MENU_CW,
+#endif
+#ifdef CONFIG_SSTV
+    SMS_MENU_SSTV,
+#endif
+    SMS_MENU_COUNT,
 };
 
 enum smsComposeItem
@@ -153,8 +160,11 @@ enum settingsItems
 #ifdef CONFIG_OOK
     S_OOK,
 #endif
-#ifdef CONFIG_CW
+#if defined(CONFIG_CW) && !defined(CONFIG_SMS_HISTORY)
     S_CW,
+#endif
+#if defined(CONFIG_SSTV) && !defined(CONFIG_SMS_HISTORY)
+    S_SSTV,
 #endif
 #ifdef CONFIG_M17
     S_M17,
@@ -212,6 +222,10 @@ enum settingsRadioItems
     R_TX_POWER,
     R_TX_POWER_CUSTOM,
 #endif
+#if defined(CONFIG_OOK) || defined(CONFIG_CW)
+    R_PULSE_PA_HOLD,
+    R_PULSE_PA_LEAD,
+#endif
 };
 
 enum settingsM17Items
@@ -262,6 +276,9 @@ enum settingsCWItems
     CW_TEXT = 0,
     CW_WPM,
     CW_KEYING,
+#ifdef CONFIG_SMS_HISTORY
+    CW_SEND,
+#endif
 };
 #endif
 
@@ -361,7 +378,7 @@ typedef struct ui_state_t
 #ifdef CONFIG_OOK
     struct ook_remote_profile edit_ook_profile;
     uint8_t edit_ook_profile_index;
-    char new_ook_number[11];
+    char new_ook_number[OOK_PT2262_MAX_TRITS + 1];
     bool edit_ook_name;
     bool edit_ook_number_active;
 #endif

@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
 # MD-UV380 / MD-UV390 (Plus 10W) signal paths
 
 For current implementation status, stock/modded capabilities, and outstanding
@@ -104,11 +109,12 @@ at least 20 ms later, switches it off again, because the MD-UV380 has no RX
 interrupt line to do it. All of this runs at TDMA timing, so it has to happen
 in interrupt context or a thread woken from it.
 
-## Data Mode Status
+## Data Modes
 
-POCSAG and fixed-code OOK currently have portable protocol libraries but are
-not connected to a radio OpMode. Direct-text RTTY TX and mod-only software RX
-are implemented, but have not yet been tested over RF. The OOK encoder has no
-timer/PA consumer, and current MD-UV3x0 hardware has no usable OOK envelope
-receiver. SMS-over-RTTY framing is still pending. See
-[MDUV380_DATA_MODES.md](MDUV380_DATA_MODES.md) for the full capability matrix.
+RTTY, POCSAG, APRS, CW audio keying and SSTV use the M17-style baseband TX
+path above (MCU PWM → HR_C6000 `LINE_IN`, no pre-emphasis), so they work on
+stock radios. Their software decoders need the `_mod` discriminator path. OOK
+and CW carrier keying do not use audio: a TIM5 interrupt switches `TX_PA_EN`
+and `RF_APC_SW` per pulse, or only `RF_APC_SW` with Pulse PA Hold on. On-radio
+status and every mode's parameters are in
+[MDUV380_DATA_MODES.md](MDUV380_DATA_MODES.md).

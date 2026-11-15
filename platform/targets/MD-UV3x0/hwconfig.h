@@ -68,12 +68,15 @@ extern const struct Adc adc1;
 #define CONFIG_DMR
 #define CONFIG_RTTY
 #define CONFIG_POCSAG
+#define CONFIG_POCSAG_TX_AMPLITUDE 20400
+#define CONFIG_POCSAG_TX_INVERTED 1
 #define CONFIG_OOK
 #define CONFIG_CW
 #define CONFIG_SSTV
 #define CONFIG_SMS_HISTORY
 #define CONFIG_CPS_EDIT
 #define CONFIG_MASTER_TX_POWER
+#define CONFIG_FORCE_POWER_OFF
 
 /* TX power levels, in mW: the Plus 10W offers 1W, 5W and 10W */
 #ifdef PLATFORM_MDUV3x0P

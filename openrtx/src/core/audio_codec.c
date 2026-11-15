@@ -337,8 +337,7 @@ static void *decodeFunc(void *arg)
         outputStream_sync(oStream, true);
     }
 
-    // Stop stream and wait until its effective termination
-    audioStream_stop(oStream);
+    audioStream_terminate(oStream);
     codec2_destroy(codec2);
 
     // In case thread terminates due to invalid path or stream error, detach it

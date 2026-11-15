@@ -77,6 +77,11 @@ void platform_init();
 void platform_terminate();
 
 /**
+ * Immediately remove the platform power hold without saving state.
+ */
+void platform_forcePowerOff(void);
+
+/**
  * This function reads and returns the current battery voltage in millivolt.
  */
 uint16_t platform_getVbat();

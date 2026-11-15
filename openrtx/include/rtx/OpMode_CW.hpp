@@ -57,9 +57,12 @@ private:
     uint32_t pulseSamplesRemaining;
     uint32_t tonePhase;
     uint32_t tonePhaseStep;
+    long long carrierReadyAt;
     uint8_t flushBlocks;
     bool transmitting;
     bool carrierTx;
+    bool carrierPending;
+    bool messengerTx;
     bool encoderFinished;
     bool waitPttRelease;
 #ifdef CONFIG_DATA_RX

@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
 # MD-UV380 Plus 10W, DMR, POCSAG, SMS and OOK: architecture
 
 For the current stock/modded target matrix, RTTY implementation, OOK/POCSAG
@@ -155,20 +160,25 @@ Follows OpenGD77's `HR-C6000.c`, reduced to group voice calls:
 
 ## 3. Data Modes (current status in MDUV380_DATA_MODES.md)
 
-The protocol libraries are portable code; several still need an RF mode and
-hardware integration. RTTY is now connected as a direct-text mode.
+Protocol code is portable and host-tested; each mode has an OpMode that
+connects it to the radio:
 
 ```
-openrtx/src/protocols/data/pocsag.c  POCSAG bitstream encoder/decoder
-openrtx/src/protocols/data/ook.c     fixed-code OOK pulse sequence encoder
-openrtx/src/protocols/data/rtty.c    ITA2 AFSK sample encoder/decoder
-openrtx/src/rtx/OpMode_RTTY.cpp      direct text TX and mod-only software RX
+openrtx/src/protocols/data/rtty.c, rtty_sms.c   ITA2 AFSK, SMS envelope
+openrtx/src/protocols/data/pocsag*.c            POCSAG codec and NRZ modulator
+openrtx/src/protocols/data/ax25*.c, aprs.c      AX.25 framing, AFSK mod/demod, APRS
+openrtx/src/protocols/data/cw.c                 Morse pulse encoder
+openrtx/src/protocols/data/ook.c                fixed-code OOK pulse encoder
+openrtx/src/protocols/data/sstv.c               Martin M1 encoder
+openrtx/src/protocols/data/sms_history.c        inbox ring in external flash
+openrtx/src/rtx/OpMode_{RTTY,POCSAG,APRS,CW,OOK,SSTV}.cpp
 ```
 
-* POCSAG has no RF modulator/demodulator hookup yet.
-* SMS-over-RTTY framing and message storage are not implemented.
-* OOK has no radio TX consumer, saved-profile UI, or RX envelope hardware path.
-* CW, APRS/AX.25, SSTV, FLEX, and ERMES remain unimplemented.
+* OOK and CW carrier keying hand a pulse list to `radio_ookTransmit()`,
+  which keys the PA from the TIM5 interrupt in `radio_UV3x0.cpp`.
+* SSTV streams the live framebuffer through `gfx_getPixel()` or a colour-bar
+  table, read per sample through the encoder's pixel callback.
+* FLEX and ERMES remain unimplemented.
 
 ## 4. Build and flash
 

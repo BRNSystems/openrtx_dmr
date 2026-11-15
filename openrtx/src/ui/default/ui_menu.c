@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <inttypes.h>
 #include <stddef.h>
+#include "core/input.h"
 #include "core/utils.h"
 #include "ui/ui_default.h"
 #include "interfaces/nvmem.h"
@@ -242,6 +243,13 @@ int _ui_getMenuTopEntryName(char *buf, uint8_t max_len, uint8_t index)
 int _ui_getSettingsEntryName(char *buf, uint8_t max_len, uint8_t index)
 {
     if(index >= settings_num) return -1;
+#if defined(CONFIG_SSTV) && !defined(CONFIG_SMS_HISTORY)
+    if (index == S_SSTV) {
+        sniprintf(buf, max_len, "SSTV: %s",
+                  state.sstvScreenshot ? "Screen" : "Test Card");
+        return 0;
+    }
+#endif
     sniprintf(buf, max_len, "%s", settings_items[index]);
     return 0;
 }
@@ -386,6 +394,16 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
         case R_TX_POWER_CUSTOM:
             sniprintf(buf, max_len, "%u",
                       last_state.settings.masterTxPowerCustom);
+            return 0;
+#endif
+#if defined(CONFIG_OOK) || defined(CONFIG_CW)
+        case R_PULSE_PA_HOLD:
+            sniprintf(buf, max_len, "%s",
+                      last_state.settings.pulse_pa_hold ? "On" : "Off");
+            return 0;
+        case R_PULSE_PA_LEAD:
+            sniprintf(buf, max_len, "%u ms",
+                      last_state.settings.pulse_pa_lead_ms);
             return 0;
 #endif
     }
@@ -547,6 +565,76 @@ void _ui_drawSettingsRTTY(ui_state_t *ui_state)
 }
 #endif
 
+#if defined(CONFIG_POCSAG) || defined(CONFIG_SMS_HISTORY)
+static void _ui_drawMessageEditor(const ui_state_t *ui_state, const char *text)
+{
+    const int16_t max_x = CONFIG_SCREEN_WIDTH - layout.horizontal_pad;
+    const int16_t clip_top = layout.line2_pos.y;
+    const int16_t bar_y = CONFIG_SCREEN_HEIGHT - layout.bottom_h - 3;
+    const int16_t clip_bottom = bar_y - 2;
+    point_t text_start = layout.line3_pos;
+    point_t cursor = text_start;
+    const int16_t line_height = gfx_measureText(layout.message_font, "",
+                                                text_start.x, max_x, 0);
+    const size_t length = strlen(text);
+    size_t position = ui_state->input_position;
+    const long long elapsed = getTick() - ui_state->last_keypress;
+    const bool active = (ui_state->last_keypress != 0) &&
+                        (elapsed < input_longPressTimeout);
+
+    if ((ui_state->last_keypress != 0) && !active && (position < length))
+        position++;
+    if (position > length)
+        position = length;
+
+    uint16_t cursor_width = 0;
+    for (size_t index = 0; index <= position; index++) {
+        const char character = index < length ? text[index] : '_';
+        if (character == '\n') {
+            cursor.x = text_start.x;
+            cursor.y += line_height;
+            continue;
+        }
+        const char glyph[] = {character, '\0'};
+        cursor_width = gfx_getTextWidth(layout.message_font, glyph);
+        if (cursor.x + cursor_width > max_x) {
+            cursor.x = text_start.x;
+            cursor.y += line_height;
+        }
+        if (index != position)
+            cursor.x += cursor_width;
+    }
+
+    const int16_t scroll = cursor.y + 1 > clip_bottom
+                               ? cursor.y + 1 - clip_bottom : 0;
+    text_start.y -= scroll;
+    cursor.y += 1 - scroll;
+
+    gfx_printLine(1, 4, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
+                  layout.horizontal_pad, layout.menu_font, TEXT_ALIGN_LEFT,
+                  color_white, "Message");
+    gfx_printBufferClipped(text_start, layout.message_font, TEXT_ALIGN_LEFT,
+                           color_white, text, max_x, clip_top, clip_bottom);
+    if ((cursor.y >= clip_top) && (cursor.y <= clip_bottom) &&
+        (cursor_width > 0)) {
+        point_t end = {cursor.x + cursor_width - 1, cursor.y};
+        gfx_drawLine(cursor, end, color_white);
+    }
+
+    const uint16_t bar_width = max_x - layout.horizontal_pad;
+    point_t bar = {layout.horizontal_pad, bar_y};
+    gfx_drawRect(bar, bar_width, 3, color_white, false);
+    if (active && (bar_width > 2)) {
+        const uint16_t remaining = (bar_width - 2) *
+            (input_longPressTimeout - elapsed) / input_longPressTimeout;
+        if (remaining > 0) {
+            point_t fill = {bar.x + 1, bar.y + 1};
+            gfx_drawRect(fill, remaining, 1, color_white, true);
+        }
+    }
+}
+#endif
+
 #ifdef CONFIG_POCSAG
 static int _ui_getPOCSAGEntryName(char *buf, uint8_t max_len, uint8_t index)
 {
@@ -599,15 +687,7 @@ void _ui_drawSettingsPOCSAG(ui_state_t *ui_state)
               color_white, "POCSAG Settings");
 
     if (ui_state->edit_pocsag_text) {
-        gfx_printLine(1, 4, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
-                      layout.horizontal_pad, layout.menu_font, TEXT_ALIGN_LEFT,
-                      color_white, "Message");
-        gfx_printBufferClipped(layout.line3_pos, layout.message_font,
-                               TEXT_ALIGN_LEFT, color_white,
-                               ui_state->new_pocsag_text,
-                               CONFIG_SCREEN_WIDTH - layout.horizontal_pad,
-                               layout.line2_pos.y,
-                               CONFIG_SCREEN_HEIGHT - layout.bottom_h);
+        _ui_drawMessageEditor(ui_state, ui_state->new_pocsag_text);
     } else if (ui_state->edit_pocsag_ric) {
         gfx_printLine(1, 4, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
                       layout.horizontal_pad, layout.menu_font, TEXT_ALIGN_LEFT,
@@ -656,6 +736,11 @@ static int _ui_getCWValueName(char *buf, uint8_t max_len, uint8_t index)
                       last_state.settings.cw_keying == CW_KEYING_AUDIO
                           ? "Audio" : "Carrier");
             break;
+    #ifdef CONFIG_SMS_HISTORY
+        case CW_SEND:
+            buf[0] = '\0';
+            break;
+    #endif
         default:
             return -1;
     }
@@ -687,7 +772,15 @@ void _ui_drawSettingsCW(ui_state_t *ui_state)
 #endif
 
 #ifdef CONFIG_SMS_HISTORY
-static const char *smsMenuItems[] = {"New Message", "Inbox"};
+static const char *smsMenuItems[] = {
+    "New Message", "Inbox",
+#ifdef CONFIG_CW
+    "CW",
+#endif
+#ifdef CONFIG_SSTV
+    "SSTV: Test Card",
+#endif
+};
 static const char *smsComposeItems[] = {
     "Transport", "Recipient", "Message", "Send Now"};
 static const ui_state_t *smsDisplayState;
@@ -696,6 +789,13 @@ static int _ui_getSmsMenuItem(char *buf, uint8_t max_len, uint8_t index)
 {
     if (index >= sizeof(smsMenuItems) / sizeof(smsMenuItems[0]))
         return -1;
+#ifdef CONFIG_SSTV
+    if (index == SMS_MENU_SSTV) {
+        sniprintf(buf, max_len, "SSTV: %s",
+                  state.sstvScreenshot ? "Screen" : "Test Card");
+        return 0;
+    }
+#endif
     sniprintf(buf, max_len, "%s", smsMenuItems[index]);
     return 0;
 }
@@ -770,15 +870,7 @@ void _ui_drawSmsCompose(ui_state_t *ui_state)
         gfx_print(layout.line3_large_pos, layout.input_font, TEXT_ALIGN_CENTER,
                   color_white, "%s", ui_state->new_sms_target);
     } else if (ui_state->edit_sms_text) {
-        gfx_printLine(1, 4, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
-                      layout.horizontal_pad, layout.menu_font, TEXT_ALIGN_LEFT,
-                      color_white, "Message");
-        gfx_printBufferClipped(layout.line3_pos, layout.message_font,
-                               TEXT_ALIGN_LEFT, color_white,
-                               ui_state->new_sms_text,
-                               CONFIG_SCREEN_WIDTH - layout.horizontal_pad,
-                               layout.line2_pos.y,
-                               CONFIG_SCREEN_HEIGHT - layout.bottom_h);
+        _ui_drawMessageEditor(ui_state, ui_state->new_sms_text);
     } else {
         smsDisplayState = ui_state;
         _ui_drawMenuListValue(ui_state, ui_state->menu_selected,
@@ -856,6 +948,15 @@ static const char *ookProtocolNames[OOK_PROTOCOL_COUNT] = {
 };
 static const struct ook_remote_profile *ookEditProfile;
 
+// What code, argument and extra mean for each protocol, see ook_validate()
+static const char *ookFieldNames[OOK_PROTOCOL_COUNT][3] = {
+    [OOK_PROTOCOL_PT2262]      = {"Trits", "Trit Count", "Unused"},
+    [OOK_PROTOCOL_EV1527]      = {"Address", "Key", "Unused"},
+    [OOK_PROTOCOL_RCSWITCH]    = {"Code", "Bit Count", "rc Protocol"},
+    [OOK_PROTOCOL_INTERTECHNO] = {"Address", "Unit", "On/Off"},
+    [OOK_PROTOCOL_MANCHESTER]  = {"Code", "Bit Count", "Unused"},
+};
+
 static int _ui_getOOKProfileEntry(char *buf, uint8_t max_len, uint8_t index)
 {
     if (index >= settings_ook_num)
@@ -894,7 +995,13 @@ static int _ui_getOOKEditEntry(char *buf, uint8_t max_len, uint8_t index)
     if (index >= ook_profile_edit_num)
         return -1;
 
-    sniprintf(buf, max_len, "%s", ook_profile_edit_items[index]);
+    const char *name = ook_profile_edit_items[index];
+    const uint8_t protocol = ookEditProfile->protocol;
+    if ((index >= OOK_PROFILE_CODE) && (index <= OOK_PROFILE_EXTRA) &&
+        (protocol < OOK_PROTOCOL_COUNT))
+        name = ookFieldNames[protocol][index - OOK_PROFILE_CODE];
+
+    sniprintf(buf, max_len, "%s", name);
     return 0;
 }
 
@@ -912,7 +1019,11 @@ static int _ui_getOOKEditValue(char *buf, uint8_t max_len, uint8_t index)
                           ? ookProtocolNames[profile->protocol] : "Invalid");
             break;
         case OOK_PROFILE_CODE:
-            sniprintf(buf, max_len, "%lu", (unsigned long)profile->code);
+            if (profile->protocol == OOK_PROTOCOL_PT2262)
+                ook_tritsToString(buf, max_len, profile->code,
+                                  profile->argument);
+            else
+                sniprintf(buf, max_len, "%lu", (unsigned long)profile->code);
             break;
         case OOK_PROFILE_ARGUMENT:
             sniprintf(buf, max_len, "%u", profile->argument);
@@ -1948,6 +2059,20 @@ bool _ui_drawMacroMenu(ui_state_t* ui_state)
 
     }
 #endif
+#ifdef CONFIG_CW
+    else if (last_state.channel.mode == OPMODE_CW)
+    {
+        gfx_print(pos_2, layout.top_font, TEXT_ALIGN_LEFT,
+                  color_white, "       ");
+    }
+#endif
+#ifdef CONFIG_SSTV
+    else if (last_state.channel.mode == OPMODE_SSTV)
+    {
+        gfx_print(pos_2, layout.top_font, TEXT_ALIGN_LEFT,
+                  color_white, "       ");
+    }
+#endif
 
 #if defined(CONFIG_UI_NO_KEYBOARD)
         if (ui_state->macro_menu_selected == 4)
@@ -1992,6 +2117,18 @@ bool _ui_drawMacroMenu(ui_state_t* ui_state)
             gfx_print(pos_2, layout.top_font, TEXT_ALIGN_CENTER, color_white,
                       "          APRS");
             break;
+        #endif
+        #ifdef CONFIG_CW
+                case OPMODE_CW:
+                    gfx_print(pos_2, layout.top_font, TEXT_ALIGN_CENTER, color_white,
+                              "           CW");
+                    break;
+        #endif
+        #ifdef CONFIG_SSTV
+                case OPMODE_SSTV:
+                    gfx_print(pos_2, layout.top_font, TEXT_ALIGN_CENTER, color_white,
+                              "         SSTV");
+                    break;
         #endif
     }
 

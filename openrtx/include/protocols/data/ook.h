@@ -16,6 +16,11 @@
 #define OOK_REMOTE_PROFILE_COUNT 4U
 #define OOK_REMOTE_NAME_SIZE 16U
 #define OOK_MAX_PULSES_PER_FRAME 132U
+#define OOK_PULSE_MIN_US 50U
+#define OOK_PULSE_MAX_US 5000U
+#define OOK_MAX_BITS 32U
+#define OOK_PT2262_MAX_TRITS 12U
+#define OOK_MAX_REPEATS 10U ///< Bound for stored profiles, sizes the TX buffer
 
 #ifdef __cplusplus
 extern "C" {
@@ -51,10 +56,45 @@ struct ook_remote_profile
 };
 
 /**
- * Encode one or more OOK frames as alternating carrier levels and durations.
+ * Check whether a set of parameters can be encoded. The fields are:
  *
- * `argument` is the trit count, key, bit count, or unit according to protocol;
- * `extra` is the rc-switch protocol number or Intertechno on/off bit.
+ * - PT2262: code holds `argument` trits, two bits each, most significant
+ *   first (0 = 0, 1 = 1, 2 = F); argument is the trit count, 1 to 12.
+ * - EV1527: code is the 20-bit address, argument the 4-bit key.
+ * - rc-switch: code is the data word, argument the bit count (1 to 32) and
+ *   extra the rc-switch protocol number (1 to 7).
+ * - Intertechno: code is the 26-bit address, argument the unit (0 to 15)
+ *   and extra the on/off bit.
+ * - Manchester: code is the data word, argument the bit count (1 to 32).
+ *
+ * @return true if ook_encode() accepts the parameters.
+ */
+bool ook_validate(enum ook_protocol protocol, uint32_t code, uint8_t argument,
+                  uint8_t extra, uint32_t pulse_us, uint32_t repeats);
+
+/**
+ * Format a PT2262 code as its trits, most significant first, F for 2.
+ *
+ * @param buf: output buffer.
+ * @param size: size of buf, including the terminator.
+ * @param code: trits packed two bits each.
+ * @param count: number of trits in code.
+ */
+void ook_tritsToString(char *buf, size_t size, uint32_t code, uint8_t count);
+
+/**
+ * Parse a PT2262 code typed as one digit per trit, most significant first,
+ * with 2 standing for F.
+ *
+ * @param text: NUL-terminated string of '0', '1' and '2'.
+ * @param code: receives the trits packed two bits each.
+ * @return the trit count, or 0 if text is empty, too long or not a trit string.
+ */
+uint8_t ook_parseTrits(const char *text, uint32_t *code);
+
+/**
+ * Encode one or more OOK frames as alternating carrier levels and durations.
+ * See ook_validate() for the meaning of code, argument and extra.
  *
  * @param protocol: waveform format to encode.
  * @param code: protocol-specific address or data word.

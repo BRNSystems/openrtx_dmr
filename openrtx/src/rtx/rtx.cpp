@@ -142,6 +142,11 @@ rtxStatus_t rtx_getCurrentStatus()
     return rtxStatus;
 }
 
+bool rtx_isTransmitting()
+{
+    return rtxStatus.opStatus == TX;
+}
+
 void rtx_task()
 {
     // Check if there is a pending new configuration and, in case, read it.

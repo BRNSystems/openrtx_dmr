@@ -23,6 +23,7 @@ enum sms_tx_request
     SMS_TX_REQUEST_RTTY,
     SMS_TX_REQUEST_POCSAG,
     SMS_TX_REQUEST_APRS,
+    SMS_TX_REQUEST_CW,
 };
 
 typedef struct
@@ -51,6 +52,7 @@ typedef struct
 
     bool     toneEn;
     bool     cwCarrierKeying;            /**< CW PA keyed by pulse timer  */
+    bool     pulsePaHold;                /**< OOK/CW: PA on, key APC only */
 
     uint8_t smsTxRequest;                /**< One-shot messenger TX request */
     uint32_t smsTxGeneration;            /**< Increments when one-shot TX ends */
@@ -166,6 +168,12 @@ void rtx_configure(const rtxStatus_t *cfg);
  * @return copy of the RTX driver's internal status data structure.
  */
 rtxStatus_t rtx_getCurrentStatus();
+
+/**
+ * Check whether the radio is transmitting, without copying the whole status.
+ * @return true if the RTX is in TX state.
+ */
+bool rtx_isTransmitting();
 
 /**
  * High-level code is in charge of calling this function periodically, since it

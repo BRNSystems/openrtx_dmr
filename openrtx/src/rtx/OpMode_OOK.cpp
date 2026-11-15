@@ -14,10 +14,12 @@
 #include <cstring>
 
 #include "core/state.h"
+#include "interfaces/delays.h"
 #include "interfaces/platform.h"
 #include "interfaces/radio.h"
 
-OpMode_OOK::OpMode_OOK() : pulseCount(0U), transmitting(false),
+OpMode_OOK::OpMode_OOK() : pulseCount(0U), carrierReadyAt(0),
+                           transmitting(false), carrierPending(false),
                            waitPttRelease(true)
 {
 }
@@ -52,9 +54,9 @@ bool OpMode_OOK::startTx()
     memcpy(&profile, (const uint8_t *)&state.settings + profileOffset,
            sizeof(profile));
 
-    if (!profile.configured || (profile.protocol >= OOK_PROTOCOL_COUNT) ||
-        (profile.repeats == 0U) || (profile.repeats > 10U) ||
-        (profile.pulse_us < 50U) || (profile.pulse_us > 5000U))
+    // Settings come from NVM: bound repeats before sizing the buffer on it,
+    // ook_encode() validates the rest
+    if (!profile.configured || (profile.repeats > OOK_MAX_REPEATS))
         return false;
 
     const size_t capacity = OOK_MAX_PULSES_PER_FRAME * profile.repeats;
@@ -68,13 +70,8 @@ bool OpMode_OOK::startTx()
     }
 
     radio_enableTx();
-    if (radio_ookTransmit(pulses.get(), pulseCount) < 0) {
-        radio_disableRtx();
-        pulses.reset();
-        pulseCount = 0U;
-        return false;
-    }
-
+    carrierReadyAt = getTick() + state.settings.pulse_pa_lead_ms;
+    carrierPending = true;
     transmitting = true;
     return true;
 }
@@ -85,6 +82,7 @@ void OpMode_OOK::stopTx()
         radio_disableRtx();
     pulses.reset();
     pulseCount = 0U;
+    carrierPending = false;
     transmitting = false;
 }
 
@@ -106,15 +104,28 @@ void OpMode_OOK::update(rtxStatus_t *const status, const bool newCfg)
             status->opStatus = TX;
     }
 
-    if (transmitting && !radio_ookActive()) {
-        stopTx();
-        status->opStatus = OFF;
+    if (transmitting) {
+        if (status->txDisable != 0U) {
+            stopTx();
+            status->opStatus = OFF;
+        } else if (carrierPending && (getTick() >= carrierReadyAt)) {
+            carrierPending = false;
+            if (radio_ookTransmit(pulses.get(), pulseCount) < 0) {
+                stopTx();
+                status->opStatus = OFF;
+            }
+        } else if (!carrierPending && !radio_ookActive()) {
+            stopTx();
+            status->opStatus = OFF;
+        }
     }
 
     if (transmitting)
         platform_ledOn(RED);
     else
         platform_ledOff(RED);
+
+    sleepFor(0u, 5u);
 }
 
     #endif

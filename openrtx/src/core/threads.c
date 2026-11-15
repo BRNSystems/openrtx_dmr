@@ -35,6 +35,10 @@ pthread_mutex_t rtx_mutex;
 static pthread_t rtx_thread;
 static pthread_t ui_thread;
 
+#ifdef CONFIG_FORCE_POWER_OFF
+#define FORCE_POWER_OFF_HOLD_MS 3000
+#endif
+
 #ifdef CONFIG_DMR
 /*
  * Talkgroup used when the channel has no valid contact: TG 9, the local
@@ -85,6 +89,10 @@ void *ui_threadFunc(void *arg)
     rtxStatus_t rtx_cfg = { 0 };
     bool        sync_rtx = true;
     long long   time     = 0;
+#ifdef CONFIG_FORCE_POWER_OFF
+    bool        forceOffHeld = false;
+    long long   forceOffStart = 0;
+#endif
 
     // Load initial state and update the UI
     ui_saveState();
@@ -100,13 +108,31 @@ void *ui_threadFunc(void *arg)
 
         if(input_scanKeyboard(&kbd_msg))
         {
+#ifdef CONFIG_FORCE_POWER_OFF
+            if (kbd_msg.keys == KEY_ESC) {
+                if (!forceOffHeld) {
+                    forceOffHeld = true;
+                    forceOffStart = time;
+                }
+            } else {
+                forceOffHeld = false;
+            }
+#endif
             ui_pushEvent(EVENT_KBD, kbd_msg.value);
         }
 
+#ifdef CONFIG_FORCE_POWER_OFF
+        if (forceOffHeld && ((time - forceOffStart) >= FORCE_POWER_OFF_HOLD_MS)) {
+            platform_forcePowerOff();
+            state.devStatus = SHUTDOWN;
+            break;
+        }
+#endif
         pthread_mutex_lock(&state_mutex);   // Lock r/w access to radio state
         ui_updateFSM(&sync_rtx);            // Update UI FSM
         ui_saveState();                     // Save local state copy
         pthread_mutex_unlock(&state_mutex); // Unlock r/w access to radio state
+        ui_flushSettings();
     #ifdef CONFIG_SMS_HISTORY
         ui_flushSmsHistory();
     #endif
@@ -138,6 +164,7 @@ void *ui_threadFunc(void *arg)
             rtx_cfg.toneEn      = state.tone_enabled;
             rtx_cfg.cwCarrierKeying =
                 state.settings.cw_keying != CW_KEYING_AUDIO;
+            rtx_cfg.pulsePaHold = state.settings.pulse_pa_hold;
             rtx_cfg.smsTxRequest = state.smsTxRequest;
             state.smsTxRequest = SMS_TX_REQUEST_NONE;
 

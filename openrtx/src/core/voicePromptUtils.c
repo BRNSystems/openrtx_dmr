@@ -140,6 +140,14 @@ void vp_announceRadioMode(const uint8_t mode, const enum vpQueueFlags flags)
         case OPMODE_APRS:
             vp_queueString("APRS", vpAnnounceCommonSymbols);
             break;
+
+        case OPMODE_CW:
+            vp_queueString("CW", vpAnnounceCommonSymbols);
+            break;
+
+        case OPMODE_SSTV:
+            vp_queueString("SSTV", vpAnnounceCommonSymbols);
+            break;
     }
 
     playIfNeeded(flags);

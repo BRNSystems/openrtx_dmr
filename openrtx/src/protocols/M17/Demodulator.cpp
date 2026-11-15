@@ -8,6 +8,7 @@
 #include "protocols/M17/DSP.hpp"
 #include "protocols/M17/Utils.hpp"
 #include "core/audio_stream.h"
+#include "interfaces/delays.h"
 #include <math.h>
 #include <cstring>
 #include <stdio.h>
@@ -281,13 +282,19 @@ bool Demodulator::sample(int16_t rawSample, bool invertPhase)
 bool Demodulator::update(const bool invertPhase)
 {
     // Audio path closed, nothing to do
-    if(audioPath_getStatus(basebandPath) != PATH_OPEN)
+    if((basebandId < 0) || (audioPath_getStatus(basebandPath) != PATH_OPEN))
+    {
+        sleepFor(0u, 5u);
         return false;
+    }
 
     // Read samples from the ADC
     dataBlock_t baseband = inputStream_getData(basebandId);
     if(baseband.data == NULL)
+    {
+        sleepFor(0u, 5u);
         return false;
+    }
 
     // Process samples
     for(size_t i = 0; i < baseband.len; i++)

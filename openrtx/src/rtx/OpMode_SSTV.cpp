@@ -11,10 +11,34 @@
 #include "rtx/OpMode_SSTV.hpp"
 
 #include <cstring>
+#include <new>
 
 #include "core/state.h"
+#include "core/graphics.h"
+#include "core/utils.h"
+#include "interfaces/delays.h"
 #include "interfaces/platform.h"
 #include "interfaces/radio.h"
+
+static const uint32_t COLOR_BARS[] = {
+    0xFFFFFFU, 0xFFFF00U, 0x00FFFFU, 0x00FF00U,
+    0xFF00FFU, 0xFF0000U, 0x0000FFU, 0x000000U,
+};
+
+static uint32_t colorBarPixel(void *ctx, uint16_t x, uint16_t y)
+{
+    (void)ctx;
+    (void)y;
+    return COLOR_BARS[x];
+}
+
+// Streams the live framebuffer: what is on the LCD while each line is sent
+static uint32_t screenPixel(void *ctx, uint16_t x, uint16_t y)
+{
+    (void)ctx;
+    const color_t color = gfx_getPixel({(int16_t)x, (int16_t)y});
+    return ((uint32_t)color.r << 16) | ((uint32_t)color.g << 8) | color.b;
+}
 
 OpMode_SSTV::OpMode_SSTV() : txStream(-1), txPath(-1), flushBlocks(0U),
                              txRunning(false), encoderFinished(false),
@@ -44,36 +68,25 @@ void OpMode_SSTV::disable()
 
 bool OpMode_SSTV::startTx()
 {
-    static const uint8_t colorBars[8][SSTV_RGB_CHANNELS] = {
-        {255U, 255U, 255U}, {255U, 255U, 0U}, {0U, 255U, 255U},
-        {0U, 255U, 0U},     {255U, 0U, 255U}, {255U, 0U, 0U},
-        {0U, 0U, 255U},     {0U, 0U, 0U},
-    };
-
-    constexpr size_t imageBytes = SOURCE_WIDTH * SOURCE_HEIGHT *
-                                  SSTV_RGB_CHANNELS;
-    image = std::make_unique<uint8_t[]>(imageBytes);
-    for (uint16_t y = 0U; y < SOURCE_HEIGHT; y++) {
-        for (uint16_t x = 0U; x < SOURCE_WIDTH; x++) {
-            const uint8_t *color = colorBars[x * 8U / SOURCE_WIDTH];
-            const size_t offset =
-                ((size_t)y * SOURCE_WIDTH + x) * SSTV_RGB_CHANNELS;
-            memcpy(image.get() + offset, color, SSTV_RGB_CHANNELS);
-        }
-    }
-
-    if (!sstv_encoder_init(&encoder, image.get(), SOURCE_WIDTH, SOURCE_HEIGHT,
-                           TX_SAMPLE_RATE)) {
-        image.reset();
+    bool initialized;
+    if (state.sstvScreenshot)
+        initialized = sstv_encoder_init(&encoder, screenPixel, nullptr,
+                                        CONFIG_SCREEN_WIDTH,
+                                        CONFIG_SCREEN_HEIGHT, TX_SAMPLE_RATE);
+    else
+        initialized = sstv_encoder_init(&encoder, colorBarPixel, nullptr,
+                                        ARRAY_SIZE(COLOR_BARS), 1U,
+                                        TX_SAMPLE_RATE);
+    if (!initialized)
         return false;
-    }
 
-    sampleBuffer = std::make_unique<stream_sample_t[]>(TX_BUFFER_SAMPLES);
+    sampleBuffer.reset(new (std::nothrow) stream_sample_t[TX_BUFFER_SAMPLES]);
+    if (!sampleBuffer)
+        return false;
     memset(sampleBuffer.get(), 0, TX_BUFFER_SAMPLES * sizeof(stream_sample_t));
     txPath = audioPath_request(SOURCE_MCU, SINK_RTX, PRIO_TX);
     if (txPath < 0) {
         sampleBuffer.reset();
-        image.reset();
         return false;
     }
 
@@ -85,7 +98,6 @@ bool OpMode_SSTV::startTx()
         audioPath_release(txPath);
         txPath = -1;
         sampleBuffer.reset();
-        image.reset();
         return false;
     }
 
@@ -136,7 +148,7 @@ void OpMode_SSTV::updateTx(rtxStatus_t *const status)
 void OpMode_SSTV::stopTx()
 {
     if (txStream >= 0) {
-        audioStream_stop(txStream);
+        audioStream_terminate(txStream);
         txStream = -1;
     }
     if (txPath >= 0) {
@@ -147,7 +159,6 @@ void OpMode_SSTV::stopTx()
         radio_disableRtx();
 
     sampleBuffer.reset();
-    image.reset();
     txRunning = false;
 }
 
@@ -174,6 +185,7 @@ void OpMode_SSTV::update(rtxStatus_t *const status, const bool newCfg)
         updateTx(status);
     } else {
         platform_ledOff(RED);
+        sleepFor(0u, 5u);
     }
 }
 

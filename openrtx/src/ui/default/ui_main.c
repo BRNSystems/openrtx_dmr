@@ -229,7 +229,8 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
 #ifdef CONFIG_SSTV
         case OPMODE_SSTV:
             gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                      color_white, "SSTV Martin M1 test card");
+                      color_white, "SSTV M1 %s",
+                      state.sstvScreenshot ? "screen" : "test card");
             break;
 #endif
     #ifdef CONFIG_APRS

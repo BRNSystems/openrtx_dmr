@@ -42,13 +42,34 @@ static volatile size_t ookPulseCount;
 static volatile size_t ookPulseIndex;
 static volatile bool ookRunning;
 
+/*
+ * Pulse modes key TX_PA_EN and RF_APC_SW together by default. With PA hold
+ * enabled, TX_PA_EN is raised by radio_enableTx() and held until
+ * radio_disableRtx(), and only RF_APC_SW is keyed: the PA load on the VCO then
+ * stays constant and the carrier does not drift on every keying edge.
+ * Latched when TX starts, so a configuration change cannot alter it mid-TX.
+ */
+static volatile bool ookHoldPa;
+
+static void ookSetCarrier(const bool on)
+{
+    if (on) {
+        if (!ookHoldPa)
+            gpio_setPin(TX_PA_EN);
+        gpio_setPin(RF_APC_SW);
+    } else {
+        gpio_clearPin(RF_APC_SW);
+        if (!ookHoldPa)
+            gpio_clearPin(TX_PA_EN);
+    }
+}
+
 static void ookStopTimer()
 {
     TIM5->CR1 = 0U;
     TIM5->DIER = 0U;
     TIM5->SR = 0U;
-    gpio_clearPin(TX_PA_EN);
-    gpio_clearPin(RF_APC_SW);
+    ookSetCarrier(false);
     ookRunning = false;
 }
 
@@ -65,13 +86,7 @@ void TIM5_IRQHandler()
     }
 
     const struct ook_pulse *pulse = &ookPulses[ookPulseIndex];
-    if (pulse->carrier_on) {
-        gpio_setPin(TX_PA_EN);
-        gpio_setPin(RF_APC_SW);
-    } else {
-        gpio_clearPin(TX_PA_EN);
-        gpio_clearPin(RF_APC_SW);
-    }
+    ookSetCarrier(pulse->carrier_on);
 
     TIM5->CNT = 0U;
     TIM5->ARR = pulse->duration_us - 1U;
@@ -105,10 +120,8 @@ int radio_ookTransmit(const struct ook_pulse *pulses, const size_t count)
     NVIC_ClearPendingIRQ(TIM5_IRQn);
     NVIC_EnableIRQ(TIM5_IRQn);
 
-    if (pulses[0].carrier_on) {
-        gpio_setPin(TX_PA_EN);
-        gpio_setPin(RF_APC_SW);
-    }
+    if (pulses[0].carrier_on)
+        ookSetCarrier(true);
 
     ookRunning = true;
     TIM5->CR1 = TIM_CR1_CEN;
@@ -155,6 +168,11 @@ static constexpr float PLUS_MID_2W_VHF = 0.21f;
 static constexpr float PLUS_MID_2W_UHF = 0.17f;
 static constexpr float PLUS_MID_3W_VHF = 0.45f;
 static constexpr float PLUS_MID_3W_UHF = 0.43f;
+static constexpr freq_t POCSAG_TX_FREQUENCY_OFFSET = 6000U;
+#endif
+
+#ifdef PLATFORM_MDUV3x0
+static constexpr uint8_t POCSAG_Q_AMPLITUDE = 160U;
 #endif
 
 static uint8_t clampApc(const float value)
@@ -491,8 +509,9 @@ void radio_enableRx()
 void radio_enableTx()
 {
     if(config->txDisable == 1) return;
-    const bool cwCarrierKeying =
-        (config->opMode == OPMODE_CW) && config->cwCarrierKeying;
+    const bool pulseKeying =
+        (config->opMode == OPMODE_OOK) ||
+        ((config->opMode == OPMODE_CW) && config->cwCarrierKeying);
 
     gpio_clearPin(VHF_LNA_EN);
     gpio_clearPin(UHF_LNA_EN);
@@ -500,7 +519,16 @@ void radio_enableTx()
     gpio_clearPin(RF_APC_SW);
 
     C6000.setModOffset(txModBias);
-    at1846s.setFrequency(config->txFrequency);
+    freq_t txFrequency = config->txFrequency;
+#ifdef PLATFORM_MDUV3x0P
+    if ((config->opMode == OPMODE_POCSAG) && (currTxBand == BND_UHF)) {
+        const freq_t correctedFrequency =
+            txFrequency + POCSAG_TX_FREQUENCY_OFFSET;
+        if (getBandFromFrequency(correctedFrequency) == currTxBand)
+            txFrequency = correctedFrequency;
+    }
+#endif
+    at1846s.setFrequency(txFrequency);
 
     DAC->DHR12L1 = apcDriveFromConfig();
 
@@ -559,8 +587,7 @@ void radio_enableTx()
     // beginning of each transmission. This problem is particularly evident in
     // M17 mode because it causes the truncation of the preamble sequence.
     //
-      if((config->opMode != OPMODE_DMR) && (config->opMode != OPMODE_OOK) &&
-          !cwCarrierKeying)
+    if ((config->opMode != OPMODE_DMR) && !pulseKeying)
         sleepFor(0, 50);
 
     at1846s.setFuncMode(AT1846S_FuncMode::TX);
@@ -575,10 +602,16 @@ void radio_enableTx()
         gpio_setPin(PA_SEL_SW);
     }
 
-    // In DMR mode the power amplifier is keyed per burst by the DMR driver
-      if((config->opMode != OPMODE_DMR) && (config->opMode != OPMODE_OOK) &&
-          !cwCarrierKeying)
-    {
+    // In DMR mode the power amplifier is keyed per burst by the DMR driver.
+    // In pulse modes radio_ookTransmit() keys the carrier; with PA hold the
+    // PA is enabled now, ahead of the first pulse.
+    if (pulseKeying) {
+#if defined(CONFIG_OOK) || defined(CONFIG_CW)
+        ookHoldPa = config->pulsePaHold;
+        if (ookHoldPa)
+            gpio_setPin(TX_PA_EN);
+#endif
+    } else if (config->opMode != OPMODE_DMR) {
         gpio_setPin(TX_PA_EN);
         gpio_setPin(RF_APC_SW);
     }
@@ -697,6 +730,11 @@ void radio_updateConfiguration()
     uint8_t Q = interpCalParameter(config->txFrequency, txCalPoints, qRangeCal,
                                                                      calPoints);
     uint8_t I = 0;
+
+#ifdef PLATFORM_MDUV3x0
+    if (config->opMode == OPMODE_POCSAG)
+    Q = POCSAG_Q_AMPLITUDE;
+#endif
 
     // DMR also uses the second modulation path, as OpenGD77 HRC6000SetDMR()
     if(config->opMode == OPMODE_DMR)

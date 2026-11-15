@@ -116,6 +116,14 @@ void gfx_renderRows(uint8_t startRow, uint8_t endRow);
 void gfx_render();
 
 /**
+ * Read back a pixel of the framebuffer, as currently drawn.
+ *
+ * @param pos: pixel position, must be inside the screen.
+ * @return pixel colour, fully opaque.
+ */
+color_t gfx_getPixel(point_t pos);
+
+/**
  * Clears a portion of the screen content
  * This results in a black screen on color displays
  * And a white screen on B/W displays

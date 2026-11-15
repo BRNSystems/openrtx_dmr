@@ -41,6 +41,13 @@ void ui_saveState();
  */
 void ui_updateFSM(bool *sync_rtx);
 
+/**
+ * Save settings and VFO to nonvolatile memory once an applied change has
+ * settled for a couple of seconds. Call periodically from the UI thread,
+ * outside the state lock; it never writes while transmitting.
+ */
+void ui_flushSettings(void);
+
 #ifdef CONFIG_SMS_HISTORY
 /** Persist a queued received message after releasing the shared state lock. */
 void ui_flushSmsHistory(void);

@@ -192,6 +192,25 @@ void gfx_fillScreen(color_t color)
     }
 }
 
+color_t gfx_getPixel(point_t pos)
+{
+    const size_t index = pos.x + pos.y * CONFIG_SCREEN_WIDTH;
+    color_t color = { 0, 0, 0, 255 };
+#ifdef CONFIG_PIX_FMT_RGB565
+    const rgb565_t pixel = framebuffer[index];
+    color.r = (pixel.r * 255U + 15U) / 31U;
+    color.g = (pixel.g * 255U + 31U) / 63U;
+    color.b = (pixel.b * 255U + 15U) / 31U;
+#else
+    if (framebuffer[index / 8U] & (1U << (index % 8U))) {
+        color.r = 255;
+        color.g = 255;
+        color.b = 255;
+    }
+#endif
+    return color;
+}
+
 inline void gfx_setPixel(point_t pos, color_t color)
 {
     if (pos.x >= CONFIG_SCREEN_WIDTH || pos.y >= CONFIG_SCREEN_HEIGHT

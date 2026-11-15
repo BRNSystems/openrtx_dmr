@@ -14,6 +14,7 @@
 #include <cstring>
 
 #include "core/state.h"
+#include "interfaces/delays.h"
 #include "interfaces/platform.h"
 #include "interfaces/radio.h"
 #include "protocols/data/cw.h"
@@ -28,6 +29,9 @@ OpMode_CW::OpMode_CW() : pulseCount(0U), transmitting(false),
     tonePhase = 0U;
     tonePhaseStep = (uint32_t)(4294967296.0 * CW_DEFAULT_TONE_HZ /
                                TX_SAMPLE_RATE);
+    carrierReadyAt = 0;
+    carrierPending = false;
+    messengerTx = false;
     flushBlocks = 0U;
     encoderFinished = false;
 #ifdef CONFIG_DATA_RX
@@ -79,12 +83,8 @@ bool OpMode_CW::startTx()
     carrierTx = state.settings.cw_keying != CW_KEYING_AUDIO;
     if (carrierTx) {
         radio_enableTx();
-        if (radio_ookTransmit(pulses.get(), pulseCount) < 0) {
-            radio_disableRtx();
-            pulses.reset();
-            pulseCount = 0U;
-            return false;
-        }
+        carrierReadyAt = getTick() + state.settings.pulse_pa_lead_ms;
+        carrierPending = true;
         transmitting = true;
         return true;
     }
@@ -185,7 +185,7 @@ void OpMode_CW::updateTx(rtxStatus_t *const status)
 void OpMode_CW::stopTx()
 {
     if (txStream >= 0) {
-        audioStream_stop(txStream);
+        audioStream_terminate(txStream);
         txStream = -1;
     }
     if (txPath >= 0) {
@@ -197,6 +197,7 @@ void OpMode_CW::stopTx()
     sampleBuffer.reset();
     pulses.reset();
     pulseCount = 0U;
+    carrierPending = false;
     transmitting = false;
 }
 
@@ -278,17 +279,37 @@ void OpMode_CW::update(rtxStatus_t *const status, const bool newCfg)
     }
 
     const bool ptt = platform_getPttStatus();
+    const bool sendRequested = status->smsTxRequest == SMS_TX_REQUEST_CW;
+    if (sendRequested)
+        status->smsTxRequest = SMS_TX_REQUEST_NONE;
     if (!ptt)
         waitPttRelease = true;
 
-    if (!transmitting && ptt && waitPttRelease && (status->txDisable == 0U)) {
-        waitPttRelease = false;
-        if (startTx())
+    if (!transmitting && (sendRequested || (ptt && waitPttRelease)) &&
+        (status->txDisable == 0U)) {
+        if (!sendRequested)
+            waitPttRelease = false;
+        if (startTx()) {
+            messengerTx = sendRequested;
             status->opStatus = TX;
+        } else if (sendRequested) {
+            status->smsTxGeneration++;
+        }
+    } else if (!transmitting && sendRequested) {
+        status->smsTxGeneration++;
     }
 
     if (transmitting && carrierTx) {
-        if (!radio_ookActive()) {
+        if (status->txDisable != 0U) {
+            stopTx();
+            status->opStatus = OFF;
+        } else if (carrierPending && (getTick() >= carrierReadyAt)) {
+            carrierPending = false;
+            if (radio_ookTransmit(pulses.get(), pulseCount) < 0) {
+                stopTx();
+                status->opStatus = OFF;
+            }
+        } else if (!carrierPending && !radio_ookActive()) {
             stopTx();
             status->opStatus = OFF;
         }
@@ -301,10 +322,18 @@ void OpMode_CW::update(rtxStatus_t *const status, const bool newCfg)
 #endif
     }
 
+    if (messengerTx && !transmitting) {
+        messengerTx = false;
+        status->smsTxGeneration++;
+    }
+
     if (transmitting)
         platform_ledOn(RED);
     else
         platform_ledOff(RED);
+
+    if (!transmitting || carrierTx)
+        sleepFor(0u, 5u);
 }
 
 #endif

@@ -25,6 +25,7 @@ enum sstv_line_segment
     SSTV_LINE_BLUE,
     SSTV_LINE_PORCH_3,
     SSTV_LINE_RED,
+    SSTV_LINE_PORCH_4,
 };
 
 static uint32_t samples_for_us(const uint32_t duration_us,
@@ -34,13 +35,21 @@ static uint32_t samples_for_us(const uint32_t duration_us,
                       1000000U);
 }
 
+/*
+ * Segment boundaries are placed on an absolute timeline, so that rounding each
+ * segment to whole samples does not accumulate into a line-length error, which
+ * the receiver would show as a slanted image.
+ */
 static void set_tone(struct sstv_encoder *encoder, const uint16_t frequency,
                      const uint32_t duration_us)
 {
     encoder->phase_step =
         (uint32_t)(4294967296.0 * frequency / encoder->sample_rate);
-    encoder->segment_samples =
-        samples_for_us(duration_us, encoder->sample_rate);
+    encoder->elapsed_us += duration_us;
+    const uint32_t end = samples_for_us(encoder->elapsed_us,
+                                        encoder->sample_rate);
+    encoder->segment_samples = end - encoder->elapsed_samples;
+    encoder->elapsed_samples = end;
     encoder->segment_sample = 0U;
 }
 
@@ -91,6 +100,7 @@ static void set_line_segment(struct sstv_encoder *encoder)
         case SSTV_LINE_PORCH_1:
         case SSTV_LINE_PORCH_2:
         case SSTV_LINE_PORCH_3:
+        case SSTV_LINE_PORCH_4:
             set_tone(encoder, 1500U, SSTV_PORCH_US);
             break;
         case SSTV_LINE_GREEN:
@@ -104,19 +114,20 @@ static void set_line_segment(struct sstv_encoder *encoder)
     }
 }
 
-bool sstv_encoder_init(struct sstv_encoder *encoder, const uint8_t *image,
-                       const uint16_t image_width,
+bool sstv_encoder_init(struct sstv_encoder *encoder, sstv_pixel_fn read_pixel,
+                       void *ctx, const uint16_t image_width,
                        const uint16_t image_height,
                        const uint32_t sample_rate)
 {
-    if ((encoder == NULL) || (image == NULL) || (image_width == 0U) ||
+    if ((encoder == NULL) || (read_pixel == NULL) || (image_width == 0U) ||
         (image_width > SSTV_MAX_SOURCE_WIDTH) || (image_height == 0U) ||
         (image_height > SSTV_MAX_SOURCE_HEIGHT) || (sample_rate < 8000U) ||
         (sample_rate > 96000U))
         return false;
 
     memset(encoder, 0, sizeof(*encoder));
-    encoder->image = image;
+    encoder->read_pixel = read_pixel;
+    encoder->ctx = ctx;
     encoder->sample_rate = sample_rate;
     encoder->source_width = image_width;
     encoder->source_height = image_height;
@@ -127,18 +138,17 @@ bool sstv_encoder_init(struct sstv_encoder *encoder, const uint8_t *image,
 
 static uint16_t pixel_frequency(const struct sstv_encoder *encoder)
 {
-    static const uint8_t COLOR_COMPONENTS[] = {1U, 2U, 0U};
+    // Martin M1 scans green, blue, red; shifts select them from 0xRRGGBB
+    static const uint8_t COMPONENT_SHIFT[] = {8U, 0U, 16U};
     const uint32_t pixel =
         (uint32_t)((uint64_t)encoder->segment_sample * SSTV_WIDTH /
                    encoder->segment_samples);
-    const uint32_t source_x = pixel * encoder->source_width / SSTV_WIDTH;
-    const uint32_t source_y =
+    const uint16_t source_x = pixel * encoder->source_width / SSTV_WIDTH;
+    const uint16_t source_y =
         (uint32_t)encoder->line * encoder->source_height / SSTV_HEIGHT;
-    const uint8_t component = COLOR_COMPONENTS[(encoder->line_segment - 2U) / 2U];
-    const size_t offset =
-        ((size_t)source_y * encoder->source_width + source_x) *
-            SSTV_RGB_CHANNELS + component;
-    const uint8_t value = encoder->image[offset];
+    const uint8_t shift = COMPONENT_SHIFT[(encoder->line_segment - 2U) / 2U];
+    const uint32_t rgb = encoder->read_pixel(encoder->ctx, source_x, source_y);
+    const uint8_t value = (uint8_t)(rgb >> shift);
 
     return (uint16_t)(1500U + (uint32_t)value * 800U / 255U);
 }
@@ -158,7 +168,7 @@ static void advance_segment(struct sstv_encoder *encoder)
     }
 
     encoder->line_segment++;
-    if (encoder->line_segment > SSTV_LINE_RED) {
+    if (encoder->line_segment > SSTV_LINE_PORCH_4) {
         encoder->line_segment = SSTV_LINE_SYNC;
         encoder->line++;
         if (encoder->line >= SSTV_HEIGHT) {

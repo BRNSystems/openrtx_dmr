@@ -6,8 +6,11 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # On-Radio Menu Tree
 
 This describes the default UI used by the MD-UV380/390 builds. Items marked
-with a build condition appear only when that `CONFIG_*` option is enabled.
-The Module17 target has a separate UI.
+with a build condition appear only when that `CONFIG_*` option is enabled;
+the MD-UV3x0 enables all of them except `CONFIG_SCREEN_BRIGHTNESS` and
+`CONFIG_SCREEN_CONTRAST`, and `CONFIG_M17` / `CONFIG_DATA_RX` only on the
+`_mod` builds. The Module17 target has a separate UI. Protocol details behind
+these settings are in [MDUV380_DATA_MODES.md](MDUV380_DATA_MODES.md).
 
 ## Main Screens
 
@@ -34,31 +37,57 @@ The Module17 target has a separate UI.
 - Hash enables the 1750 Hz tone in FM. In M17 it opens destination-callsign
   entry.
 - MONI opens the Macro Menu.
-- Long F1 opens the Messages menu; short F1 replays the last voice prompt.
+- Long F1 opens the Messages menu.
 
-**Messages (long F1)**
+**Mode line.** The second line of both main screens shows the active mode:
+
+| Mode | Shows |
+|---|---|
+| DMR | `DMR TG<n> TS<n> CC<n>`; caller and talkgroup during a call; `DMR: set ID` without a DMR ID |
+| RTTY | Last received text on `_mod` builds, else `RTTY RX/TX`; `RTTY TX only` on stock builds |
+| POCSAG | Last received page on `_mod` builds, else `POCSAG RX/TX`; `POCSAG TX only` on stock builds |
+| OOK | `OOK <name>` of the profile PTT will send |
+| CW | `CW carrier <n> WPM` or `CW audio <n> WPM`; received text in audio keying on `_mod` builds |
+| SSTV | `SSTV M1 screen` or `SSTV M1 test card` |
+| APRS | `APRS 1200 AFSK` |
+| M17 | Destination and source callsigns when a stream is received |
+
+PTT transmits in the active mode. RTTY, POCSAG, OOK, CW, SSTV and APRS send
+one transmission per PTT press; release PTT before the next one.
+
+## Messages (long F1)
 
 ```text
 Messages
 |-- New Message
-`-- Inbox (latest 8 received)
-
-New Message
-|-- Transport (RTTY / POCSAG)
-|-- Recipient
-|-- Message
-`-- Send Now
+|   |-- Transport        RTTY / POCSAG / APRS text
+|   |-- Recipient
+|   |-- Message
+|   `-- Send Now
+|-- Inbox                latest 8 received messages
+|-- CW                   [CONFIG_CW]
+|   |-- Message
+|   |-- Speed WPM
+|   |-- Keying Mode
+|   `-- Send Now
+`-- SSTV: Screen / SSTV: Test Card   [CONFIG_SSTV]
 ```
 
- Enter opens the keypad editor for the selected field. RTTY supports up to 20
- characters per SMS, POCSAG up to 40, and APRS text up to 67. Sending switches
- to the selected transport and starts one transmission. APRS GPS position
- reports remain in APRS mode and are not part of Messages. Inbox Enter opens a
- message; Enter there starts a reply. RTTY replies address the stored sender
- ID, APRS replies use the sender callsign, and POCSAG replies use the last
- destination because pages do not carry a sender ID.
-After a one-shot messenger send completes, the radio returns to the mode that
-was active before composing. Manual PTT sends from a protocol mode stay there.
+- **Transport** cycles with Enter. The recipient field changes with it:
+  - **RTTY:** recipient is the 24-bit decimal destination ID; message up to
+    20 characters.
+  - **POCSAG:** recipient is the RIC; message up to 40 characters.
+  - **APRS text:** recipient is the addressee callsign; message up to 67
+    characters.
+- **Send Now** switches to the selected mode, sends once, then returns to the
+  mode that was active before.
+- **Inbox:** Enter opens a message, and Enter there starts a reply. RTTY
+  replies go to the sender ID and APRS replies to the sender callsign. POCSAG
+  pages carry no sender, so replies use the last destination.
+- **CW** opens the CW settings with the message editor already active. Send
+  Now sends the message once in CW mode and returns to the previous mode.
+- **SSTV** toggles the SSTV source with Enter: **Screen** sends the live LCD,
+  **Test Card** sends colour bars. The item shows the current choice.
 
 While editing text or a numeric field, red deletes the character before the
 cursor; when the field is empty, red exits the editor. HASH+red or a long red
@@ -105,8 +134,8 @@ Latch is enabled. On T-TWR Plus, long VOLDOWN is used instead.
 | 8 | Increase display brightness (`CONFIG_SCREEN_BRIGHTNESS`) |
 | 9 | Toggle keypad lock |
 
-On MD-UV3x0, the mode cycle is FM → CW → SSTV → RTTY → POCSAG → OOK → APRS → M17 → DMR → FM
-on `_mod` builds, and FM → CW → SSTV → RTTY → POCSAG → OOK → APRS → DMR → FM on stock builds.
+On MD-UV3x0, the mode cycle is FM → CW → SSTV → RTTY → POCSAG → OOK → APRS →
+M17 → DMR → FM on `_mod` builds, and the same without M17 on stock builds.
 The Macro Menu and main screen display these mode names.
 
 ## Settings
@@ -127,8 +156,10 @@ Settings
 |   |-- Offset
 |   |-- Direction
 |   |-- Step
-|   |-- TX Power Level                 [CONFIG_MASTER_TX_POWER]
-|   `-- Custom APC (0..4095)           [CONFIG_MASTER_TX_POWER]
+|   |-- TX Power Level              [CONFIG_MASTER_TX_POWER]
+|   |-- Custom APC                  [CONFIG_MASTER_TX_POWER]
+|   |-- Pulse PA Hold               [CONFIG_OOK or CONFIG_CW]
+|   `-- Pulse PA Lead               [CONFIG_OOK or CONFIG_CW]
 |-- RTTY                            [CONFIG_RTTY]
 |   |-- Message
 |   |-- SMS Mode
@@ -138,22 +169,19 @@ Settings
 |   |-- Destination RIC
 |   |-- Baud Rate
 |   |-- Message
-|   `-- Own RIC (0 accepts all)
+|   `-- Own RIC
 |-- OOK Remotes                     [CONFIG_OOK]
-|   |-- Remote 1..4
-|   `-- Profile Editor
+|   `-- Remote 1..4
 |       |-- Name
 |       |-- Protocol
-|       |-- Code
-|       |-- Argument
-|       |-- Extra
+|       |-- Code       (label depends on protocol)
+|       |-- Argument   (label depends on protocol)
+|       |-- Extra      (label depends on protocol)
 |       |-- Pulse us
 |       |-- Repeats
 |       `-- Save Profile
-|-- CW                              [CONFIG_CW]
-|   |-- Message
-|   |-- Speed WPM (5..60)
-|   `-- Keying Mode (Carrier / Audio)
+|-- CW                  [CONFIG_CW, only without CONFIG_SMS_HISTORY]
+|-- SSTV Source         [CONFIG_SSTV, only without CONFIG_SMS_HISTORY]
 |-- M17                             [CONFIG_M17]
 |   |-- Callsign
 |   |-- Meta Txt
@@ -173,29 +201,102 @@ Settings
 `-- Default Settings
 ```
 
-RTTY **Message** uses the keypad text editor. Enter confirms the message and
-Esc discards the edit. The RTTY OpMode sends this text once on PTT. SMS Mode
-wraps a message of up to 20 characters in a CRC-protected one-way envelope;
-source and destination IDs are 24-bit decimal values. ACK/retry is not yet
-implemented.
+On MD-UV3x0 (`CONFIG_SMS_HISTORY` on), CW and SSTV are reached from the
+Messages menu instead of Settings.
 
-POCSAG stores a destination RIC, a baud rate (512, 1200, or 2400), and a
-printable alphanumeric message. Own RIC filters received pages; zero accepts all
-RICs. Modded builds decode received pages; stock builds are TX-only. The SMS
-composer remembers the destination independently from Own RIC.
+Settings and the VFO are saved to flash about 2 s after a confirmed change,
+never during TX, and again at power-off; see
+[Settings Persistence](MDUV380_DATA_MODES.md#settings-persistence).
 
-**OOK Remotes** has four fixed-code profile slots. A profile stores protocol,
-code, secondary fields, pulse length, and repeats. Save Profile commits the
-temporary edit; Esc cancels it. PTT in OOK mode transmits the selected profile.
-The current board has no OOK envelope receiver, and RF pulse timing has not yet
-been verified on a radio. KeeLoq rolling-code features are not included.
+### Radio
 
-M17 **Meta Txt** uses a multi-line editor. M17 **Callsign** and the RTTY
-message are separate settings. DMR **TG filter** cycles None, TG+RXG, and
-TG-only; **Any CC** toggles color-code auto-lock.
+| Item | Values | Notes |
+|---|---|---|
+| Offset | Frequency | TX offset from RX; Enter applies it if TX stays in band |
+| Direction | + / − | Swaps the offset sign |
+| Step | Frequency steps | VFO tuning step |
+| TX Power Level | 50 mW … 5 W (10 W on the Plus), `+W-` | Master level, caps every channel's power |
+| Custom APC | 0–4095 | APC DAC value used by the `+W-` level; # changes it in steps of 100 instead of 10 |
+| Pulse PA Hold | Off / On | Off: PA and APC switch together per pulse. On: PA stays on for the whole TX, only APC is keyed |
+| Pulse PA Lead | 0–5000 ms, steps of 100 | Delay between TX start and the first OOK or CW carrier pulse |
 
-**Default Settings** opens a confirmation screen; Enter twice resets settings
-and the VFO, while Esc cancels.
+Enter starts editing an item, Up/Down or the knob change it, and Enter or Esc
+ends the edit.
+
+### RTTY
+
+| Item | Values | Notes |
+|---|---|---|
+| Message | Up to 52 characters | Sent once per PTT in RTTY mode |
+| SMS Mode | Off / On | Wraps up to 20 characters in the CRC-protected SMS envelope |
+| SMS Source ID | 24-bit decimal | This station's ID |
+| SMS Destination ID | 24-bit decimal | Default destination |
+
+### POCSAG
+
+| Item | Values | Notes |
+|---|---|---|
+| Destination RIC | 0–2097151 | Capcode of the outgoing page |
+| Baud Rate | 512 / 1200 / 2400 | Up/Down cycle it |
+| Message | Up to 40 printable characters | Alphanumeric page |
+| Own RIC | 0–2097151 | Receive filter on `_mod` builds; 0 accepts every RIC |
+
+The Messages composer remembers its POCSAG recipient separately from Own RIC.
+
+### OOK Remotes
+
+The list shows each remote as `<protocol> / <code>`, or `Not set`. Enter
+opens a temporary copy of the profile; **Save Profile** stores it and makes
+it the remote PTT sends, Esc discards the edit. Save is refused (error
+prompt) until the profile is valid for its protocol and has a name.
+
+| Item | Values | Notes |
+|---|---|---|
+| Name | Up to 15 characters | Keypad text editor |
+| Protocol | PT2262 / EV1527 / rc-switch / Intertechno / Manchester | Enter, then Up/Down |
+| Code, Argument, Extra | Depend on the protocol | Labelled per protocol, see below |
+| Pulse us | 50–5000 | Base timing unit in microseconds |
+| Repeats | 1–10 | Frames sent per PTT |
+
+| Protocol | Code label | Argument label | Extra label |
+|---|---|---|---|
+| PT2262 | Trits (type 0, 1, 2 = F; shown as `0F01…`) | Trit Count (set from the trits typed) | Unused |
+| EV1527 | Address (20-bit) | Key (0–15) | Unused |
+| rc-switch | Code | Bit Count (1–32) | rc Protocol (1–7) |
+| Intertechno | Address (26-bit) | Unit (0–15) | On/Off (0–1) |
+| Manchester | Code | Bit Count (1–32) | Unused |
+
+Numeric fields start empty and take digits only; Esc keeps the old value, and
+an out-of-range value is rejected with the error prompt. The waveform each
+protocol produces, and the nominal pulse unit for each rc-switch protocol,
+are in [MDUV380_DATA_MODES.md](MDUV380_DATA_MODES.md#ook-fixed-code-remotes).
+
+### CW
+
+| Item | Values | Notes |
+|---|---|---|
+| Message | Up to 52 characters | Letters, digits, space and `. , ? / -` |
+| Speed WPM | 5–60, steps of 5 | |
+| Keying Mode | Carrier / Audio | Carrier: keyed unmodulated carrier. Audio: 700 Hz tone on a steady carrier |
+| Send Now | | Only with `CONFIG_SMS_HISTORY`: sends once and returns |
+
+### M17 and DMR
+
+- M17 **Callsign** is the source callsign; **Meta Txt** uses a multi-line
+  editor; **CAN** is the Channel Access Number; **CAN RX Check** accepts
+  only matching CAN on receive.
+- DMR **DMR ID** is this radio's ID (up to 16777215; TX is refused without
+  one). **TG filter** cycles None, TG+RXG and TG-only. **Any CC** accepts
+  any colour code.
+
+### Other Settings
+
+- **Display:** Timer is the backlight timeout; Battery Icon toggles icon or
+  percentage.
+- **FM:** CTCSS Tone and whether CTCSS is enabled.
+- **Accessibility:** Macro Latch, voice prompt level, phonetic spelling.
+- **Default Settings** opens a confirmation screen; Enter twice resets
+  settings and the VFO, Esc cancels.
 
 ## Channel Editor
 
@@ -237,5 +338,6 @@ codeplug backup before hardware testing.
 - Menu labels and Settings arrays: [ui.c](openrtx/src/ui/default/ui.c)
 - Key navigation and state transitions: [ui.c](openrtx/src/ui/default/ui.c)
 - List rendering and screen contents: [ui_menu.c](openrtx/src/ui/default/ui_menu.c)
+- Main-screen mode line: [ui_main.c](openrtx/src/ui/default/ui_main.c)
 - Screen IDs and edit state: [ui_default.h](openrtx/include/ui/ui_default.h)
 - Feature conditions: [hwconfig.h](platform/targets/MD-UV3x0/hwconfig.h)

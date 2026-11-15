@@ -72,6 +72,11 @@ void platform_terminate()
     gpio_clearPin(PWR_SW);
 }
 
+void platform_forcePowerOff(void)
+{
+    gpio_clearPin(PWR_SW);
+}
+
 uint16_t platform_getVbat()
 {
     /*

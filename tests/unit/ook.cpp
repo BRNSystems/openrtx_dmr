@@ -6,6 +6,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstring>
+
 #include "protocols/data/ook.h"
 
 TEST_CASE("EV1527 encoding preserves bit and sync timings", "[ook]")
@@ -71,4 +73,27 @@ TEST_CASE("OOK validation fails without writing a partial sequence", "[ook]")
     REQUIRE(count == 0U);
     REQUIRE_FALSE(ook_encode(OOK_PROTOCOL_PT2262, 3U, 1U, 0U, 350U, 1U,
                              pulses, 49U, &count));
+}
+TEST_CASE("OOK rejects bit counts beyond 32", "[ook]")
+{
+    REQUIRE(ook_validate(OOK_PROTOCOL_RCSWITCH, 1U, 32U, 1U, 350U, 1U));
+    REQUIRE_FALSE(ook_validate(OOK_PROTOCOL_RCSWITCH, 1U, 33U, 1U, 350U, 1U));
+    REQUIRE_FALSE(ook_validate(OOK_PROTOCOL_MANCHESTER, 1U, 200U, 0U, 350U,
+                               1U));
+    REQUIRE_FALSE(ook_validate(OOK_PROTOCOL_RCSWITCH, 1U, 8U, 8U, 350U, 1U));
+}
+
+TEST_CASE("PT2262 trit strings round-trip", "[ook]")
+{
+    uint32_t code = 0U;
+    char text[OOK_PT2262_MAX_TRITS + 1U];
+
+    REQUIRE(ook_parseTrits("0122", &code) == 4U);
+    REQUIRE(code == 0b00011010U);
+    ook_tritsToString(text, sizeof(text), code, 4U);
+    REQUIRE(std::strcmp(text, "01FF") == 0);
+
+    REQUIRE(ook_parseTrits("", &code) == 0U);
+    REQUIRE(ook_parseTrits("0130", &code) == 0U);
+    REQUIRE(ook_parseTrits("0000000000000", &code) == 0U);
 }

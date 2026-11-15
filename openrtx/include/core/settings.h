@@ -76,6 +76,8 @@ typedef struct
     char aprs_message_text[68];         // APRS text, 67 characters plus NUL
     uint8_t masterTxPowerLevel;          // enum tx_power_level
     uint16_t masterTxPowerCustom;        // 12-bit DAC APC value for +W-
+    bool pulse_pa_hold;                  // OOK/CW: keep PA on, key APC only
+    uint16_t pulse_pa_lead_ms;           // OOK/CW: TX start to first pulse
 }
 __attribute__((packed)) settings_t;
 
@@ -131,6 +133,8 @@ static const settings_t default_settings =
     "",
     TX_POWER_1_W,
     4100U,
+    false,                        // OOK/CW: key PA and APC together
+    0U,                           // OOK/CW: no delay before first pulse
 };
 
 #endif /* SETTINGS_H */

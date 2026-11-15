@@ -39,7 +39,9 @@ private:
 
     std::unique_ptr<struct ook_pulse[]> pulses;
     size_t pulseCount;
+    long long carrierReadyAt;
     bool transmitting;
+    bool carrierPending;
     bool waitPttRelease;
 };
 

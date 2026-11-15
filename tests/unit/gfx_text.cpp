@@ -25,6 +25,27 @@ static constexpr uint16_t WIDE = 4096;
 /* A max_x so narrow (1 px) that every printable glyph triggers a wrap. */
 static constexpr uint16_t NARROW = 1;
 
+TEST_CASE("Graphics reads back drawn pixels", "[gfx]")
+{
+    const color_t black = {0, 0, 0, 255};
+    const color_t red = {255, 0, 0, 255};
+    const color_t green = {0, 255, 0, 255};
+    const color_t blue = {0, 0, 255, 255};
+    const point_t origin = {0, 0};
+    const point_t right = {CONFIG_SCREEN_WIDTH - 1, 0};
+    const point_t bottom = {0, CONFIG_SCREEN_HEIGHT - 1};
+    const point_t middle = {CONFIG_SCREEN_WIDTH / 2, CONFIG_SCREEN_HEIGHT / 2};
+    gfx_fillScreen(black);
+    gfx_setPixel(origin, red);
+    gfx_setPixel(right, green);
+    gfx_setPixel(bottom, blue);
+
+    const color_t pixels[] = {gfx_getPixel(origin), gfx_getPixel(right),
+                              gfx_getPixel(bottom), gfx_getPixel(middle)};
+    const color_t expected[] = {red, green, blue, black};
+    REQUIRE(std::memcmp(pixels, expected, sizeof(expected)) == 0);
+}
+
 /* -----------------------------------------------------------------------
  * gfx_printBuffer regression tests.
  *

@@ -12,6 +12,7 @@
 #include <cstring>
 
 #include "core/state.h"
+#include "interfaces/delays.h"
 #include "interfaces/platform.h"
 #include "interfaces/radio.h"
 #include "protocols/data/aprs.h"
@@ -75,14 +76,20 @@ bool OpMode_APRS::startTx(const bool message)
     source.ssid = 0U;
 
     frame = std::make_unique<uint8_t[]>(AX25_FRAME_CAPACITY);
+    memset(frame.get(), 0x7e, TX_PREAMBLE_FLAGS);
     const bool encoded = message
         ? aprs_encode_message_frame(&source, state.settings.aprs_message_to,
                                     state.settings.aprs_message_text,
-                                    frame.get(), AX25_FRAME_CAPACITY, &frameBits)
+                                    frame.get() + TX_PREAMBLE_FLAGS,
+                                    AX25_FRAME_CAPACITY - TX_PREAMBLE_FLAGS,
+                                    &frameBits)
         : aprs_encode_position_frame(&source, state.gps_data.latitude,
                                      state.gps_data.longitude, '/', '>', "",
-                                     frame.get(), AX25_FRAME_CAPACITY,
+                                     frame.get() + TX_PREAMBLE_FLAGS,
+                                     AX25_FRAME_CAPACITY - TX_PREAMBLE_FLAGS,
                                      &frameBits);
+    if (encoded)
+        frameBits += TX_PREAMBLE_FLAGS * 8U;
     if (!encoded ||
         !ax25_modulator_init(&modulator, frame.get(), AX25_FRAME_CAPACITY,
                              frameBits, TX_SAMPLE_RATE, 10000U)) {
@@ -167,7 +174,7 @@ void OpMode_APRS::finishTx(rtxStatus_t *const status)
 void OpMode_APRS::stopTx()
 {
     if (txStream >= 0) {
-        audioStream_stop(txStream);
+        audioStream_terminate(txStream);
         txStream = -1;
     }
     if (txPath >= 0) {
@@ -323,6 +330,8 @@ void OpMode_APRS::update(rtxStatus_t *const status, const bool newCfg)
         } else if (sendRequested) {
             status->smsTxGeneration++;
         }
+    } else if (!txRunning && sendRequested && (status->txDisable != 0U)) {
+        status->smsTxGeneration++;
     }
 
     if (txRunning) {
@@ -334,6 +343,7 @@ void OpMode_APRS::update(rtxStatus_t *const status, const bool newCfg)
         if (!ptt)
             updateRx(status);
 #endif
+        sleepFor(0u, 5u);
     }
 }
 

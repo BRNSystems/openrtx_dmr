@@ -65,6 +65,7 @@
 #include "hwconfig.h"
 #include "core/voicePromptUtils.h"
 #include "core/beeps.h"
+#include "core/crc.h"
 #ifdef CONFIG_POCSAG
 #include "protocols/data/pocsag.h"
 #endif
@@ -76,6 +77,15 @@
 #endif
 #ifdef CONFIG_APRS
 #include "protocols/data/aprs.h"
+#endif
+
+// Settings and VFO are saved once an applied change has been stable this long
+#define SETTINGS_SAVE_DELAY_MS   2000
+#define SETTINGS_CHECK_PERIOD_MS 500
+
+#if defined(CONFIG_OOK) || defined(CONFIG_CW)
+#define PULSE_PA_LEAD_STEP_MS 100U
+#define PULSE_PA_LEAD_MAX_MS  5000U
 #endif
 
 /* UI main screen functions, their implementation is in "ui_main.c" */
@@ -158,8 +168,11 @@ const char *settings_items[] =
 #ifdef CONFIG_OOK
     "OOK Remotes",
 #endif
-#ifdef CONFIG_CW
+#if defined(CONFIG_CW) && !defined(CONFIG_SMS_HISTORY)
     "CW",
+#endif
+#if defined(CONFIG_SSTV) && !defined(CONFIG_SMS_HISTORY)
+    "SSTV Source",
 #endif
 #ifdef CONFIG_M17
     "M17",
@@ -203,6 +216,10 @@ const char *settings_radio_items[] =
 #ifdef CONFIG_MASTER_TX_POWER
     "TX Power Level",
     "Custom APC",
+#endif
+#if defined(CONFIG_OOK) || defined(CONFIG_CW)
+    "Pulse PA Hold",
+    "Pulse PA Lead",
 #endif
 };
 
@@ -268,6 +285,9 @@ const char *settings_cw_items[] =
     "Message",
     "Speed WPM",
     "Keying Mode",
+#ifdef CONFIG_SMS_HISTORY
+    "Send Now",
+#endif
 };
 #endif
 
@@ -835,39 +855,11 @@ static void _ui_channelEditSave(bool *sync_rtx)
 #ifdef CONFIG_OOK
 static bool _ui_ookProfileValid(const struct ook_remote_profile *profile)
 {
-    if ((profile->protocol >= OOK_PROTOCOL_COUNT) ||
-        (profile->pulse_us < 50U) || (profile->pulse_us > 5000U) ||
-        (profile->repeats == 0U) || (profile->repeats > 10U))
-        return false;
-
-    switch ((enum ook_protocol)profile->protocol) {
-        case OOK_PROTOCOL_PT2262:
-            if ((profile->argument == 0U) || (profile->argument > 12U) ||
-                (profile->code >> (2U * profile->argument)) != 0U)
-                return false;
-            for (uint8_t i = 0U; i < profile->argument; i++)
-                if (((profile->code >> (2U * i)) & 3U) == 3U)
-                    return false;
-            return true;
-        case OOK_PROTOCOL_EV1527:
-            return (profile->code <= 0xFFFFFU) && (profile->argument <= 15U);
-        case OOK_PROTOCOL_RCSWITCH:
-            return (profile->argument > 0U) && (profile->argument <= 32U) &&
-                   ((profile->argument == 32U) ||
-                    ((profile->code >> profile->argument) == 0U)) &&
-                   (profile->extra >= 1U) && (profile->extra <= 7U);
-        case OOK_PROTOCOL_INTERTECHNO:
-            return (profile->code <= 0x3FFFFFFU) &&
-                   (profile->argument <= 15U) && (profile->extra <= 1U);
-        case OOK_PROTOCOL_MANCHESTER:
-            return (profile->argument > 0U) && (profile->argument <= 32U) &&
-                   ((profile->argument == 32U) ||
-                    ((profile->code >> profile->argument) == 0U));
-        case OOK_PROTOCOL_COUNT:
-            return false;
-    }
-
-    return false;
+    // OpMode_OOK allocates OOK_MAX_PULSES_PER_FRAME pulses per repeat
+    return (profile->repeats <= OOK_MAX_REPEATS) &&
+           ook_validate((enum ook_protocol)profile->protocol, profile->code,
+                        profile->argument, profile->extra, profile->pulse_us,
+                        profile->repeats);
 }
 #endif
 
@@ -1828,7 +1820,7 @@ static void _ui_sms_beginCompose(ui_state_t *ui_state,
                                  const struct sms_history_entry *reply)
 {
     ui_state->sms_transport = transport;
-    ui_state->new_sms_text[0] = '\0';
+    memset(ui_state->new_sms_text, 0, sizeof(ui_state->new_sms_text));
 
     if (transport == SMS_TRANSPORT_APRS) {
         const char *recipient = state.settings.aprs_message_to;
@@ -2448,15 +2440,29 @@ void ui_updateFSM(bool *sync_rtx)
 #ifdef CONFIG_SMS_HISTORY
             case SMS_MENU:
                 if (msg.keys & KEY_UP || msg.keys & KNOB_LEFT)
-                    _ui_menuUp(2U);
+                    _ui_menuUp(SMS_MENU_COUNT);
                 else if (msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT)
-                    _ui_menuDown(2U);
+                    _ui_menuDown(SMS_MENU_COUNT);
                 else if (msg.keys & KEY_ENTER) {
                     if (ui_state.menu_selected == SMS_MENU_NEW)
                         _ui_sms_beginCompose(&ui_state, SMS_TRANSPORT_RTTY,
                                              NULL);
-                    else
+                    else if (ui_state.menu_selected == SMS_MENU_INBOX)
                         _ui_sms_loadInbox(&ui_state);
+#ifdef CONFIG_CW
+                    else if (ui_state.menu_selected == SMS_MENU_CW) {
+                        ui_state.menu_selected = CW_TEXT;
+                        ui_state.edit_cw_text = true;
+                        ui_state.edit_mode = false;
+                        _ui_textInputReset(ui_state.new_cw_text,
+                                           sizeof(ui_state.new_cw_text));
+                        state.ui_screen = SETTINGS_CW;
+                    }
+#endif
+#ifdef CONFIG_SSTV
+                    else if (ui_state.menu_selected == SMS_MENU_SSTV)
+                        state.sstvScreenshot = !state.sstvScreenshot;
+#endif
                 } else if (msg.keys & KEY_ESC) {
                     state.ui_screen = ui_state.last_main_state;
                 }
@@ -2543,6 +2549,7 @@ void ui_updateFSM(bool *sync_rtx)
                             ui_state.input_position =
                                 strlen(ui_state.new_sms_text);
                             ui_state.last_keypress = 0;
+                            ui_state.input_set = 0;
                             break;
                         case SMS_COMPOSE_SEND:
                             _ui_sms_send(&ui_state, sync_rtx);
@@ -2829,9 +2836,14 @@ void ui_updateFSM(bool *sync_rtx)
                             state.ui_screen = SETTINGS_OOK;
                             break;
 #endif
-#ifdef CONFIG_CW
+#if defined(CONFIG_CW) && !defined(CONFIG_SMS_HISTORY)
                         case S_CW:
                             state.ui_screen = SETTINGS_CW;
+                            break;
+#endif
+#if defined(CONFIG_SSTV) && !defined(CONFIG_SMS_HISTORY)
+                        case S_SSTV:
+                            state.sstvScreenshot = !state.sstvScreenshot;
                             break;
 #endif
 #ifdef CONFIG_M17
@@ -3195,6 +3207,31 @@ void ui_updateFSM(bool *sync_rtx)
                             break;
                         }
 #endif
+#if defined(CONFIG_OOK) || defined(CONFIG_CW)
+                        case R_PULSE_PA_HOLD:
+                            if (msg.keys & (KEY_UP | KEY_DOWN | KEY_LEFT |
+                                            KEY_RIGHT | KNOB_LEFT |
+                                            KNOB_RIGHT))
+                                state.settings.pulse_pa_hold =
+                                    !state.settings.pulse_pa_hold;
+                            break;
+                        case R_PULSE_PA_LEAD: {
+                            uint16_t *lead = &state.settings.pulse_pa_lead_ms;
+                            if (msg.keys & KEY_UP || msg.keys & KEY_RIGHT ||
+                                msg.keys & KNOB_RIGHT) {
+                                if (*lead < PULSE_PA_LEAD_MAX_MS)
+                                    *lead += PULSE_PA_LEAD_STEP_MS;
+                            } else if (msg.keys & KEY_DOWN ||
+                                       msg.keys & KEY_LEFT ||
+                                       msg.keys & KNOB_LEFT) {
+                                if (*lead >= PULSE_PA_LEAD_STEP_MS)
+                                    *lead -= PULSE_PA_LEAD_STEP_MS;
+                                else
+                                    *lead = 0U;
+                            }
+                            break;
+                        }
+#endif
                         default:
                             state.ui_screen = SETTINGS_RADIO;
                     }
@@ -3319,7 +3356,8 @@ void ui_updateFSM(bool *sync_rtx)
             case SETTINGS_POCSAG:
                 if (ui_state.edit_pocsag_text) {
                     if (msg.keys & KEY_ENTER) {
-                        _ui_textInputConfirm(ui_state.new_pocsag_text);
+                        if (ui_state.input_position < POCSAG_MAX_MESSAGE_LENGTH)
+                            _ui_textInputConfirm(ui_state.new_pocsag_text);
                         memset(state.settings.pocsag_text, 0,
                                sizeof(state.settings.pocsag_text));
                         strncpy(state.settings.pocsag_text,
@@ -3378,11 +3416,12 @@ void ui_updateFSM(bool *sync_rtx)
                     ui_state.edit_mode = true;
                     if (ui_state.menu_selected == POCSAG_TEXT) {
                         ui_state.edit_pocsag_text = true;
-                        memset(ui_state.new_pocsag_text, 0,
-                               sizeof(ui_state.new_pocsag_text));
+                        _ui_textInputReset(ui_state.new_pocsag_text,
+                                           sizeof(ui_state.new_pocsag_text));
                         strncpy(ui_state.new_pocsag_text,
                                 state.settings.pocsag_text,
                                 sizeof(ui_state.new_pocsag_text) - 1U);
+                        ui_state.input_position = strlen(ui_state.new_pocsag_text);
                     } else if ((ui_state.menu_selected == POCSAG_RIC) ||
                                (ui_state.menu_selected == POCSAG_OWN_RIC)) {
                         ui_state.edit_pocsag_ric = true;
@@ -3415,6 +3454,9 @@ void ui_updateFSM(bool *sync_rtx)
                                 sizeof(state.settings.cw_text) - 1U);
                         ui_state.edit_cw_text = false;
                         ui_state.edit_mode = false;
+#ifdef CONFIG_SMS_HISTORY
+                        ui_state.menu_selected = CW_SEND;
+#endif
                     } else if (msg.keys & KEY_ESC) {
                         ui_state.edit_cw_text = false;
                         ui_state.edit_mode = false;
@@ -3451,6 +3493,19 @@ void ui_updateFSM(bool *sync_rtx)
                         strncpy(ui_state.new_cw_text, state.settings.cw_text,
                                 sizeof(ui_state.new_cw_text) - 1U);
                         ui_state.input_position = strlen(ui_state.new_cw_text);
+#ifdef CONFIG_SMS_HISTORY
+                    } else if (ui_state.menu_selected == CW_SEND) {
+                        if (!state.channel.rx_only &&
+                            (state.settings.cw_text[0] != '\0')) {
+                            state.smsReturnMode = state.channel.mode;
+                            state.channel.mode = OPMODE_CW;
+                            state.smsTxRequest = SMS_TX_REQUEST_CW;
+                            state.txDisable = false;
+                            state.ui_screen = ui_state.last_main_state;
+                            ui_state.menu_selected = 0U;
+                            *sync_rtx = true;
+                        }
+#endif
                     } else {
                         ui_state.edit_mode = true;
                     }
@@ -3459,7 +3514,11 @@ void ui_updateFSM(bool *sync_rtx)
                 } else if (msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT) {
                     _ui_menuDown(settings_cw_num);
                 } else if (msg.keys & KEY_ESC) {
+#ifdef CONFIG_SMS_HISTORY
+                    _ui_menuBack(SMS_MENU);
+#else
                     _ui_menuBack(MENU_SETTINGS);
+#endif
                 }
                 break;
 #endif
@@ -3508,6 +3567,10 @@ void ui_updateFSM(bool *sync_rtx)
                 } else if (ui_state.edit_ook_number_active) {
                     if (msg.keys & KEY_ENTER) {
                         _ui_textInputConfirm(ui_state.new_ook_number);
+                        const bool trits =
+                            (ui_state.menu_selected == OOK_PROFILE_CODE) &&
+                            (ui_state.edit_ook_profile.protocol ==
+                             OOK_PROTOCOL_PT2262);
                         char *end = NULL;
                         const unsigned long long value =
                             strtoull(ui_state.new_ook_number, &end, 10);
@@ -3515,34 +3578,53 @@ void ui_updateFSM(bool *sync_rtx)
                                            (*end == '\0') &&
                                            (value <= UINT32_MAX);
 
-                        if (valid) {
+                        bool accepted = false;
+                        if (trits) {
+                            uint32_t code = 0U;
+                            const uint8_t count = ook_parseTrits(
+                                ui_state.new_ook_number, &code);
+                            accepted = count != 0U;
+                            if (accepted) {
+                                ui_state.edit_ook_profile.code = code;
+                                ui_state.edit_ook_profile.argument = count;
+                            }
+                        } else if (valid) {
+                            accepted = true;
                             switch (ui_state.menu_selected) {
                                 case OOK_PROFILE_CODE:
                                     ui_state.edit_ook_profile.code =
                                         (uint32_t)value;
                                     break;
                                 case OOK_PROFILE_ARGUMENT:
-                                    if (value <= UINT8_MAX)
+                                    accepted = value <= UINT8_MAX;
+                                    if (accepted)
                                         ui_state.edit_ook_profile.argument =
                                             (uint8_t)value;
                                     break;
                                 case OOK_PROFILE_EXTRA:
-                                    if (value <= UINT8_MAX)
+                                    accepted = value <= UINT8_MAX;
+                                    if (accepted)
                                         ui_state.edit_ook_profile.extra =
                                             (uint8_t)value;
                                     break;
                                 case OOK_PROFILE_PULSE:
-                                    if ((value >= 50U) && (value <= 5000U))
+                                    accepted = (value >= OOK_PULSE_MIN_US) &&
+                                               (value <= OOK_PULSE_MAX_US);
+                                    if (accepted)
                                         ui_state.edit_ook_profile.pulse_us =
                                             (uint32_t)value;
                                     break;
                                 case OOK_PROFILE_REPEATS:
-                                    if ((value > 0U) && (value <= 10U))
+                                    accepted = (value > 0U) &&
+                                               (value <= OOK_MAX_REPEATS);
+                                    if (accepted)
                                         ui_state.edit_ook_profile.repeats =
                                             (uint16_t)value;
                                     break;
                             }
                         }
+                        if (!accepted)
+                            vp_announceError(vpqInit);
                         ui_state.edit_ook_number_active = false;
                         ui_state.edit_mode = false;
                     } else if (msg.keys & KEY_ESC) {
@@ -3552,8 +3634,9 @@ void ui_updateFSM(bool *sync_rtx)
                                msg.keys & KEY_LEFT || msg.keys & KEY_RIGHT) {
                         _ui_textInputDel(ui_state.new_ook_number);
                     } else if (input_isNumberPressed(msg)) {
-                        _ui_textInputKeypad(ui_state.new_ook_number, 10U,
-                                            msg, true);
+                        _ui_numInputKeypad(ui_state.new_ook_number,
+                                           sizeof(ui_state.new_ook_number) - 1U,
+                                           msg);
                     }
                 } else if (ui_state.edit_mode) {
                     if (ui_state.menu_selected == OOK_PROFILE_PROTOCOL) {
@@ -3602,28 +3685,9 @@ void ui_updateFSM(bool *sync_rtx)
                         ui_state.edit_ook_name = true;
                         ui_state.edit_mode = true;
                     } else if (ui_state.menu_selected != OOK_PROFILE_PROTOCOL) {
-                        uint32_t value = 0U;
-                        switch (ui_state.menu_selected) {
-                            case OOK_PROFILE_CODE:
-                                value = ui_state.edit_ook_profile.code;
-                                break;
-                            case OOK_PROFILE_ARGUMENT:
-                                value = ui_state.edit_ook_profile.argument;
-                                break;
-                            case OOK_PROFILE_EXTRA:
-                                value = ui_state.edit_ook_profile.extra;
-                                break;
-                            case OOK_PROFILE_PULSE:
-                                value = ui_state.edit_ook_profile.pulse_us;
-                                break;
-                            case OOK_PROFILE_REPEATS:
-                                value = ui_state.edit_ook_profile.repeats;
-                                break;
-                        }
-                        sniprintf(ui_state.new_ook_number,
-                                  sizeof(ui_state.new_ook_number), "%lu",
-                                  (unsigned long)value);
-                        ui_state.input_position = strlen(ui_state.new_ook_number);
+                        // Start from an empty field: ESC keeps the old value
+                        _ui_textInputReset(ui_state.new_ook_number,
+                                           sizeof(ui_state.new_ook_number));
                         ui_state.edit_ook_number_active = true;
                         ui_state.edit_mode = true;
                     } else {
@@ -3832,6 +3896,7 @@ void ui_updateFSM(bool *sync_rtx)
                     _ui_menuDown(settings_dmr_num);
                 else if(msg.keys & KEY_ESC)
                 {
+                    nvm_writeSettingsAndVfo(&state.settings, &state.channel);
                     *sync_rtx = true;
                     _ui_menuBack(MENU_SETTINGS);
                 }
@@ -3973,7 +4038,12 @@ void ui_updateFSM(bool *sync_rtx)
 
         // Enable Tx only if in MAIN_VFO or MAIN_MEM states
         bool inMemOrVfo = (state.ui_screen == MAIN_VFO) || (state.ui_screen == MAIN_MEM);
-        if ((macro_menu == true) || ((inMemOrVfo == false) && (state.txDisable == false)))
+        bool inhibitMenuTx = !inMemOrVfo;
+    #ifdef CONFIG_SSTV
+        if (state.channel.mode == OPMODE_SSTV)
+            inhibitMenuTx = false;
+    #endif
+        if ((macro_menu == true) || (inhibitMenuTx && !state.txDisable))
         {
             state.txDisable = true;
             *sync_rtx = true;
@@ -4024,7 +4094,8 @@ void ui_updateFSM(bool *sync_rtx)
             const bool messengerMode =
                 (status.opMode == OPMODE_RTTY) ||
                 (status.opMode == OPMODE_POCSAG) ||
-                (status.opMode == OPMODE_APRS);
+                (status.opMode == OPMODE_APRS) ||
+                (status.opMode == OPMODE_CW);
             const bool mainScreen = (state.ui_screen == MAIN_VFO) ||
                                     (state.ui_screen == MAIN_MEM);
             if (messengerMode && mainScreen &&
@@ -4059,6 +4130,68 @@ void ui_updateFSM(bool *sync_rtx)
     }
 }
 
+void ui_flushSettings(void)
+{
+    static long long checkedAt;
+    static long long changedAt;
+    static uint16_t seenCrc;
+    static uint16_t savedCrc;
+    static bool primed;
+
+    const long long now = getTick();
+    if ((now - checkedAt) < SETTINGS_CHECK_PERIOD_MS)
+        return;
+    checkedAt = now;
+
+    // The UI thread is the only writer of the settings and of the VFO, so
+    // they can be read here without taking the state mutex. In memory mode
+    // state.channel holds a memory channel and the VFO is in vfo_channel.
+    bool vfoActive;
+    switch (state.ui_screen) {
+        case MAIN_VFO:
+        case MAIN_VFO_INPUT:
+            vfoActive = true;
+            break;
+        case MAIN_MEM:
+            vfoActive = false;
+            break;
+        default:
+            vfoActive = ui_state.last_main_state == MAIN_VFO;
+            break;
+    }
+    const channel_t *vfo = vfoActive ? &state.channel : &state.vfo_channel;
+    const uint16_t crc = crc_ccitt(&state.settings, sizeof(state.settings)) ^
+                         crc_ccitt(vfo, sizeof(*vfo));
+
+    // What was loaded at boot is already stored
+    if (!primed) {
+        primed = true;
+        seenCrc = crc;
+        savedCrc = crc;
+        return;
+    }
+
+    if (crc != seenCrc) {
+        seenCrc = crc;
+        changedAt = now;
+        return;
+    }
+
+    // Save once the values have settled, and never while transmitting: a
+    // flash erase stalls the CPU and would break the modulation timing.
+    if ((crc == savedCrc) || ((now - changedAt) < SETTINGS_SAVE_DELAY_MS) ||
+        platform_getPttStatus() || rtx_isTransmitting())
+        return;
+
+    // Never store a brightness of 0, to avoid booting with a black screen
+    const uint8_t brightness = state.settings.brightness;
+    if (brightness == 0)
+        state.settings.brightness = 5;
+    if (nvm_writeSettingsAndVfo(&state.settings, vfo) == 0)
+        savedCrc = crc;
+    state.settings.brightness = brightness;
+}
+
 #ifdef CONFIG_SMS_HISTORY
 void ui_flushSmsHistory(void)
 {
@@ -4072,6 +4205,29 @@ void ui_flushSmsHistory(void)
 
 bool ui_updateGUI()
 {
+#if defined(CONFIG_POCSAG) || defined(CONFIG_SMS_HISTORY)
+    static uint8_t previous_progress = 0;
+    uint8_t progress = 0;
+    bool message_editing = false;
+#ifdef CONFIG_POCSAG
+    message_editing |= (last_state.ui_screen == SETTINGS_POCSAG) &&
+                       ui_state.edit_pocsag_text;
+#endif
+#ifdef CONFIG_SMS_HISTORY
+    message_editing |= (last_state.ui_screen == SMS_COMPOSE) &&
+                       ui_state.edit_sms_text;
+#endif
+    if (message_editing && !standby && !macro_menu &&
+        (ui_state.last_keypress != 0)) {
+        const long long elapsed = getTick() - ui_state.last_keypress;
+        if ((elapsed >= 0) && (elapsed < input_longPressTimeout))
+            progress = 1 + (input_longPressTimeout - elapsed) * 14 /
+                           input_longPressTimeout;
+    }
+    if (!standby && (progress != previous_progress))
+        redraw_needed = true;
+    previous_progress = progress;
+#endif
     if(redraw_needed == false)
         return false;
 

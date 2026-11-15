@@ -8,11 +8,11 @@
 
 #include "protocols/data/ook.h"
 
-#include <limits.h>
+#include "core/utils.h"
 
-#define OOK_PULSE_MIN_US 50U
-#define OOK_PULSE_MAX_US 5000U
-#define OOK_PT2262_MAX_TRITS 12U
+#include <limits.h>
+#include <string.h>
+
 
 struct ook_rc_protocol
 {
@@ -33,14 +33,15 @@ static const struct ook_rc_protocol rc_protocols[] = {
     {150, {2, 62}, {1, 6}, {6, 1}, false},
 };
 
+// Shifting a uint32_t by 32 or more is undefined, so callers bound bits first
 static bool code_fits(const uint32_t code, const uint8_t bits)
 {
-    return bits == 32U || (code >> bits) == 0U;
+    return bits == OOK_MAX_BITS || (code >> bits) == 0U;
 }
 
-static bool valid_request(const enum ook_protocol protocol, const uint32_t code,
-                          const uint8_t argument, const uint8_t extra,
-                          const uint32_t pulse_us, const uint32_t repeats)
+bool ook_validate(const enum ook_protocol protocol, const uint32_t code,
+                  const uint8_t argument, const uint8_t extra,
+                  const uint32_t pulse_us, const uint32_t repeats)
 {
     if (protocol >= OOK_PROTOCOL_COUNT || pulse_us < OOK_PULSE_MIN_US ||
         pulse_us > OOK_PULSE_MAX_US || repeats == 0U)
@@ -58,12 +59,14 @@ static bool valid_request(const enum ook_protocol protocol, const uint32_t code,
         case OOK_PROTOCOL_EV1527:
             return code_fits(code, 20U) && argument <= 15U;
         case OOK_PROTOCOL_RCSWITCH:
-            return argument > 0U && code_fits(code, argument) &&
-                   extra >= 1U && extra <= 7U;
+            return argument > 0U && argument <= OOK_MAX_BITS &&
+                   code_fits(code, argument) && extra >= 1U &&
+                   extra <= ARRAY_SIZE(rc_protocols);
         case OOK_PROTOCOL_INTERTECHNO:
             return code_fits(code, 26U) && argument <= 15U && extra <= 1U;
         case OOK_PROTOCOL_MANCHESTER:
-            return argument > 0U && code_fits(code, argument);
+            return argument > 0U && argument <= OOK_MAX_BITS &&
+                   code_fits(code, argument);
         case OOK_PROTOCOL_COUNT:
             return false;
     }
@@ -182,6 +185,34 @@ static void append_frame(struct ook_pulse *output, size_t *index,
     }
 }
 
+void ook_tritsToString(char *buf, const size_t size, const uint32_t code,
+                       const uint8_t count)
+{
+    static const char TRIT_CHARS[] = {'0', '1', 'F', '?'};
+    size_t i = 0;
+    for (; (i < count) && (i + 1U < size); i++)
+        buf[i] = TRIT_CHARS[(code >> (2U * (count - 1U - i))) & 3U];
+    if (size > 0U)
+        buf[i] = '\0';
+}
+
+uint8_t ook_parseTrits(const char *text, uint32_t *code)
+{
+    const size_t length = strlen(text);
+    if ((length == 0U) || (length > OOK_PT2262_MAX_TRITS))
+        return 0U;
+
+    uint32_t value = 0U;
+    for (size_t i = 0; i < length; i++) {
+        if ((text[i] < '0') || (text[i] > '2'))
+            return 0U;
+        value = (value << 2) | (uint32_t)(text[i] - '0');
+    }
+
+    *code = value;
+    return (uint8_t)length;
+}
+
 bool ook_encode(const enum ook_protocol protocol, const uint32_t code,
                 const uint8_t argument, const uint8_t extra,
                 const uint32_t pulse_us, const uint32_t repeats,
@@ -190,7 +221,7 @@ bool ook_encode(const enum ook_protocol protocol, const uint32_t code,
     if (count != NULL)
         *count = 0U;
     if (count == NULL || output == NULL ||
-        !valid_request(protocol, code, argument, extra, pulse_us, repeats))
+        !ook_validate(protocol, code, argument, extra, pulse_us, repeats))
         return false;
 
     const size_t frame_count = frame_pulse_count(protocol, argument);

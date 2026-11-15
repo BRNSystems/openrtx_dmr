@@ -51,6 +51,7 @@ private:
     static constexpr size_t TX_BUFFER_SAMPLES = 2U * TX_BLOCK_SAMPLES;
     static constexpr uint32_t TX_SAMPLE_RATE = 48000U;
     static constexpr size_t AX25_FRAME_CAPACITY = 512U;
+    static constexpr size_t TX_PREAMBLE_FLAGS = 50U;
 
     struct ax25_modulator modulator;
     std::unique_ptr<uint8_t[]> frame;

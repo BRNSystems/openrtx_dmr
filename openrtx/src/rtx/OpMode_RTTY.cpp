@@ -9,6 +9,7 @@
 #include <cstring>
 
 #include "core/state.h"
+#include "interfaces/delays.h"
 #include "interfaces/platform.h"
 #include "interfaces/radio.h"
 #include "protocols/data/rtty_sms.h"
@@ -162,7 +163,7 @@ void OpMode_RTTY::finishTx(rtxStatus_t *const status)
 void OpMode_RTTY::stopTx()
 {
     if (txStream >= 0) {
-        audioStream_stop(txStream);
+        audioStream_terminate(txStream);
         txStream = -1;
     }
 
@@ -314,6 +315,8 @@ void OpMode_RTTY::update(rtxStatus_t *const status, const bool newCfg)
         } else if (sendRequested) {
             status->smsTxGeneration++;
         }
+    } else if (!txRunning && sendRequested && (status->txDisable != 0U)) {
+        status->smsTxGeneration++;
     }
 
     if (txRunning) {
@@ -325,5 +328,6 @@ void OpMode_RTTY::update(rtxStatus_t *const status, const bool newCfg)
         if (status->opStatus == RX)
             updateRx(status);
 #endif
+        sleepFor(0u, 5u);
     }
 }
