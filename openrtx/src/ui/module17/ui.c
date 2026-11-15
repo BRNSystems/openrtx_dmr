@@ -948,6 +948,12 @@ bool ui_pushEvent(const uint8_t type, const uint32_t data)
     return true;
 }
 
+void ui_flushSettings(void)
+{
+    // Module17 has no memory mode: state.channel is always the VFO
+    state_flushSettings(&state.channel);
+}
+
 void ui_terminate()
 {
 }

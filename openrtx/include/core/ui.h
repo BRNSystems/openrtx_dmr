@@ -42,9 +42,9 @@ void ui_saveState();
 void ui_updateFSM(bool *sync_rtx);
 
 /**
- * Save settings and VFO to nonvolatile memory once an applied change has
- * settled for a couple of seconds. Call periodically from the UI thread,
- * outside the state lock; it never writes while transmitting.
+ * Save settings and the VFO once an applied change has settled, through
+ * state_flushSettings(). Each UI picks which channel is the VFO. Call
+ * periodically from the UI thread, outside the state lock.
  */
 void ui_flushSettings(void);
 

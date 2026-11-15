@@ -65,7 +65,6 @@
 #include "hwconfig.h"
 #include "core/voicePromptUtils.h"
 #include "core/beeps.h"
-#include "core/crc.h"
 #ifdef CONFIG_POCSAG
 #include "protocols/data/pocsag.h"
 #endif
@@ -78,10 +77,6 @@
 #ifdef CONFIG_APRS
 #include "protocols/data/aprs.h"
 #endif
-
-// Settings and VFO are saved once an applied change has been stable this long
-#define SETTINGS_SAVE_DELAY_MS   2000
-#define SETTINGS_CHECK_PERIOD_MS 500
 
 #if defined(CONFIG_OOK) || defined(CONFIG_CW)
 #define PULSE_PA_LEAD_STEP_MS 100U
@@ -4132,20 +4127,8 @@ void ui_updateFSM(bool *sync_rtx)
 
 void ui_flushSettings(void)
 {
-    static long long checkedAt;
-    static long long changedAt;
-    static uint16_t seenCrc;
-    static uint16_t savedCrc;
-    static bool primed;
-
-    const long long now = getTick();
-    if ((now - checkedAt) < SETTINGS_CHECK_PERIOD_MS)
-        return;
-    checkedAt = now;
-
-    // The UI thread is the only writer of the settings and of the VFO, so
-    // they can be read here without taking the state mutex. In memory mode
-    // state.channel holds a memory channel and the VFO is in vfo_channel.
+    // In memory mode state.channel holds a memory channel and the VFO is in
+    // vfo_channel.
     bool vfoActive;
     switch (state.ui_screen) {
         case MAIN_VFO:
@@ -4160,36 +4143,7 @@ void ui_flushSettings(void)
             break;
     }
     const channel_t *vfo = vfoActive ? &state.channel : &state.vfo_channel;
-    const uint16_t crc = crc_ccitt(&state.settings, sizeof(state.settings)) ^
-                         crc_ccitt(vfo, sizeof(*vfo));
-
-    // What was loaded at boot is already stored
-    if (!primed) {
-        primed = true;
-        seenCrc = crc;
-        savedCrc = crc;
-        return;
-    }
-
-    if (crc != seenCrc) {
-        seenCrc = crc;
-        changedAt = now;
-        return;
-    }
-
-    // Save once the values have settled, and never while transmitting: a
-    // flash erase stalls the CPU and would break the modulation timing.
-    if ((crc == savedCrc) || ((now - changedAt) < SETTINGS_SAVE_DELAY_MS) ||
-        platform_getPttStatus() || rtx_isTransmitting())
-        return;
-
-    // Never store a brightness of 0, to avoid booting with a black screen
-    const uint8_t brightness = state.settings.brightness;
-    if (brightness == 0)
-        state.settings.brightness = 5;
-    if (nvm_writeSettingsAndVfo(&state.settings, vfo) == 0)
-        savedCrc = crc;
-    state.settings.brightness = brightness;
+    state_flushSettings(vfo);
 }
 
 #ifdef CONFIG_SMS_HISTORY

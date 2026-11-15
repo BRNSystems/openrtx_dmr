@@ -16,6 +16,12 @@
 #include "interfaces/platform.h"
 #include "interfaces/nvmem.h"
 #include "interfaces/delays.h"
+#include "core/crc.h"
+#include "rtx/rtx.h"
+
+// Settings and VFO are saved once a change has been stable this long
+#define SETTINGS_SAVE_DELAY_MS   2000
+#define SETTINGS_CHECK_PERIOD_MS 500
 
 state_t state;
 pthread_mutex_t state_mutex;
@@ -83,6 +89,49 @@ void state_terminate()
 
     nvm_writeSettingsAndVfo(&state.settings, &state.channel);
     pthread_mutex_destroy(&state_mutex);
+}
+
+void state_flushSettings(const channel_t *vfo)
+{
+    static long long checkedAt;
+    static long long changedAt;
+    static uint16_t seenCrc;
+    static uint16_t savedCrc;
+    static bool primed;
+
+    const long long now = getTick();
+    if ((now - checkedAt) < SETTINGS_CHECK_PERIOD_MS)
+        return;
+    checkedAt = now;
+
+    const uint16_t crc = crc_ccitt(&state.settings, sizeof(state.settings)) ^
+                         crc_ccitt(vfo, sizeof(*vfo));
+
+    // What was loaded at boot is already stored
+    if (!primed) {
+        primed = true;
+        seenCrc = crc;
+        savedCrc = crc;
+        return;
+    }
+
+    if (crc != seenCrc) {
+        seenCrc = crc;
+        changedAt = now;
+        return;
+    }
+
+    if ((crc == savedCrc) || ((now - changedAt) < SETTINGS_SAVE_DELAY_MS) ||
+        platform_getPttStatus() || rtx_isTransmitting())
+        return;
+
+    // Never store a brightness of 0, to avoid booting with a black screen
+    const uint8_t brightness = state.settings.brightness;
+    if (brightness == 0)
+        state.settings.brightness = 5;
+    if (nvm_writeSettingsAndVfo(&state.settings, vfo) == 0)
+        savedCrc = crc;
+    state.settings.brightness = brightness;
 }
 
 void state_task()
