@@ -20,14 +20,12 @@ extern "C" {
 #define CW_MAX_TEXT_LENGTH 52U
 #define CW_DEFAULT_TONE_HZ 700U
 
-enum cw_keying_mode
-{
+enum cw_keying_mode {
     CW_KEYING_CARRIER = 0,
     CW_KEYING_AUDIO = 1,
 };
 
-struct cw_decoder
-{
+struct cw_decoder {
     uint32_t sample_rate;
     uint32_t dot_samples;
     float tone_coefficient;

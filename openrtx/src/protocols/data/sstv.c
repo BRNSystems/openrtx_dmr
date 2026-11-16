@@ -16,8 +16,7 @@
 #define SSTV_COLOR_US 146432U
 #define SSTV_AMPLITUDE 12000.0f
 
-enum sstv_line_segment
-{
+enum sstv_line_segment {
     SSTV_LINE_SYNC = 0,
     SSTV_LINE_PORCH_1,
     SSTV_LINE_GREEN,
@@ -31,8 +30,8 @@ enum sstv_line_segment
 static uint32_t samples_for_us(const uint32_t duration_us,
                                const uint32_t sample_rate)
 {
-    return (uint32_t)(((uint64_t)duration_us * sample_rate + 500000U) /
-                      1000000U);
+    return (uint32_t)(((uint64_t)duration_us * sample_rate + 500000U)
+                      / 1000000U);
 }
 
 /*
@@ -116,13 +115,12 @@ static void set_line_segment(struct sstv_encoder *encoder)
 
 bool sstv_encoder_init(struct sstv_encoder *encoder, sstv_pixel_fn read_pixel,
                        void *ctx, const uint16_t image_width,
-                       const uint16_t image_height,
-                       const uint32_t sample_rate)
+                       const uint16_t image_height, const uint32_t sample_rate)
 {
-    if ((encoder == NULL) || (read_pixel == NULL) || (image_width == 0U) ||
-        (image_width > SSTV_MAX_SOURCE_WIDTH) || (image_height == 0U) ||
-        (image_height > SSTV_MAX_SOURCE_HEIGHT) || (sample_rate < 8000U) ||
-        (sample_rate > 96000U))
+    if ((encoder == NULL) || (read_pixel == NULL) || (image_width == 0U)
+        || (image_width > SSTV_MAX_SOURCE_WIDTH) || (image_height == 0U)
+        || (image_height > SSTV_MAX_SOURCE_HEIGHT) || (sample_rate < 8000U)
+        || (sample_rate > 96000U))
         return false;
 
     memset(encoder, 0, sizeof(*encoder));
@@ -139,13 +137,12 @@ bool sstv_encoder_init(struct sstv_encoder *encoder, sstv_pixel_fn read_pixel,
 static uint16_t pixel_frequency(const struct sstv_encoder *encoder)
 {
     // Martin M1 scans green, blue, red; shifts select them from 0xRRGGBB
-    static const uint8_t COMPONENT_SHIFT[] = {8U, 0U, 16U};
-    const uint32_t pixel =
-        (uint32_t)((uint64_t)encoder->segment_sample * SSTV_WIDTH /
-                   encoder->segment_samples);
+    static const uint8_t COMPONENT_SHIFT[] = { 8U, 0U, 16U };
+    const uint32_t pixel = (uint32_t)((uint64_t)encoder->segment_sample
+                                      * SSTV_WIDTH / encoder->segment_samples);
     const uint16_t source_x = pixel * encoder->source_width / SSTV_WIDTH;
-    const uint16_t source_y =
-        (uint32_t)encoder->line * encoder->source_height / SSTV_HEIGHT;
+    const uint16_t source_y = (uint32_t)encoder->line * encoder->source_height
+                            / SSTV_HEIGHT;
     const uint8_t shift = COMPONENT_SHIFT[(encoder->line_segment - 2U) / 2U];
     const uint32_t rgb = encoder->read_pixel(encoder->ctx, source_x, source_y);
     const uint8_t value = (uint8_t)(rgb >> shift);
@@ -187,18 +184,18 @@ size_t sstv_encoder_generate(struct sstv_encoder *encoder, int16_t *samples,
 
     size_t produced = 0U;
     while ((produced < sample_capacity) && encoder->active) {
-        if ((encoder->header_segment >= SSTV_HEADER_SEGMENTS) &&
-            ((encoder->line_segment == SSTV_LINE_GREEN) ||
-             (encoder->line_segment == SSTV_LINE_BLUE) ||
-             (encoder->line_segment == SSTV_LINE_RED))) {
+        if ((encoder->header_segment >= SSTV_HEADER_SEGMENTS)
+            && ((encoder->line_segment == SSTV_LINE_GREEN)
+                || (encoder->line_segment == SSTV_LINE_BLUE)
+                || (encoder->line_segment == SSTV_LINE_RED))) {
             const uint16_t frequency = pixel_frequency(encoder);
             encoder->phase_step =
                 (uint32_t)(4294967296.0 * frequency / encoder->sample_rate);
         }
 
-        const float phase = (float)((double)encoder->phase *
-                                    (2.0 * 3.14159265358979323846 /
-                                     4294967296.0));
+        const float phase =
+            (float)((double)encoder->phase
+                    * (2.0 * 3.14159265358979323846 / 4294967296.0));
         samples[produced++] = (int16_t)(SSTV_AMPLITUDE * sinf(phase));
         encoder->phase += encoder->phase_step;
         encoder->segment_sample++;

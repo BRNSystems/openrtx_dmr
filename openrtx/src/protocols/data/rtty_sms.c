@@ -18,8 +18,8 @@ static uint16_t crc16_ccitt(const uint8_t *data, const size_t length)
     for (size_t i = 0; i < length; i++) {
         crc ^= (uint16_t)data[i] << 8;
         for (uint8_t bit = 0; bit < 8U; bit++)
-            crc = (crc & 0x8000U) ? (uint16_t)((crc << 1) ^ 0x1021U)
-                                  : (uint16_t)(crc << 1);
+            crc = (crc & 0x8000U) ? (uint16_t)((crc << 1) ^ 0x1021U) :
+                                    (uint16_t)(crc << 1);
     }
     return crc;
 }
@@ -34,9 +34,9 @@ static char upper_ascii(const char value)
 static bool supported_character(const char value)
 {
     const char character = upper_ascii(value);
-    return ((character >= 'A') && (character <= 'Z')) ||
-           ((character >= '0') && (character <= '9')) ||
-           (strchr(" '\".,?!-/:;()#$&", character) != NULL);
+    return ((character >= 'A') && (character <= 'Z'))
+        || ((character >= '0') && (character <= '9'))
+        || (strchr(" '\".,?!-/:;()#$&", character) != NULL);
 }
 
 static void write_hex(char *output, const uint32_t value, const uint8_t digits)
@@ -74,12 +74,12 @@ static bool read_hex(const char *input, const uint8_t digits, uint32_t *value)
 bool rtty_sms_encode(const struct rtty_sms_packet *packet, char *output,
                      const size_t capacity)
 {
-    if ((packet == NULL) || (output == NULL) ||
-        (capacity < RTTY_SMS_FRAME_SIZE + 1U) ||
-        (packet->source > RTTY_SMS_BROADCAST) ||
-        (packet->destination > RTTY_SMS_BROADCAST) ||
-        (packet->text_length == 0U) ||
-        (packet->text_length > RTTY_SMS_TEXT_MAX))
+    if ((packet == NULL) || (output == NULL)
+        || (capacity < RTTY_SMS_FRAME_SIZE + 1U)
+        || (packet->source > RTTY_SMS_BROADCAST)
+        || (packet->destination > RTTY_SMS_BROADCAST)
+        || (packet->text_length == 0U)
+        || (packet->text_length > RTTY_SMS_TEXT_MAX))
         return false;
 
     output[0] = 'S';
@@ -111,17 +111,16 @@ bool rtty_sms_decode(const char *input, const size_t length,
     uint32_t text_length;
     uint32_t received_crc;
 
-    if ((input == NULL) || (packet == NULL) ||
-        (length != RTTY_SMS_FRAME_SIZE) || (input[0] != 'S') ||
-        (input[1] != '1') ||
-        !read_hex(input + 2, 6U, &source) ||
-        !read_hex(input + 8, 6U, &destination) ||
-        !read_hex(input + 14, 2U, &sequence) ||
-        !read_hex(input + 16, 2U, &text_length) ||
-        !read_hex(input + RTTY_SMS_PREFIX_SIZE, 4U, &received_crc) ||
-        (text_length == 0U) || (text_length > RTTY_SMS_TEXT_MAX) ||
-        (crc16_ccitt((const uint8_t *)input, RTTY_SMS_PREFIX_SIZE) !=
-         received_crc))
+    if ((input == NULL) || (packet == NULL) || (length != RTTY_SMS_FRAME_SIZE)
+        || (input[0] != 'S') || (input[1] != '1')
+        || !read_hex(input + 2, 6U, &source)
+        || !read_hex(input + 8, 6U, &destination)
+        || !read_hex(input + 14, 2U, &sequence)
+        || !read_hex(input + 16, 2U, &text_length)
+        || !read_hex(input + RTTY_SMS_PREFIX_SIZE, 4U, &received_crc)
+        || (text_length == 0U) || (text_length > RTTY_SMS_TEXT_MAX)
+        || (crc16_ccitt((const uint8_t *)input, RTTY_SMS_PREFIX_SIZE)
+            != received_crc))
         return false;
 
     for (uint32_t i = 0U; i < text_length; i++)

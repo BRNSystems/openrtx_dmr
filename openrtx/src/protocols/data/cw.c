@@ -9,24 +9,23 @@
 #include <math.h>
 #include <string.h>
 
-struct cw_character
-{
+struct cw_character {
     char character;
     const char *pattern;
 };
 
 static const struct cw_character MORSE_TABLE[] = {
-    {'A', ".-"},   {'B', "-..."}, {'C', "-.-."}, {'D', "-.."},
-    {'E', "."},    {'F', "..-."}, {'G', "--."},  {'H', "...."},
-    {'I', ".."},   {'J', ".---"}, {'K', "-.-"},  {'L', ".-.."},
-    {'M', "--"},   {'N', "-."},   {'O', "---"},  {'P', ".--."},
-    {'Q', "--.-"}, {'R', ".-."},  {'S', "..."},  {'T', "-"},
-    {'U', "..-"},  {'V', "...-"}, {'W', ".--"},  {'X', "-..-"},
-    {'Y', "-.--"}, {'Z', "--.."}, {'0', "-----"},{'1', ".----"},
-    {'2', "..---"},{'3', "...--"},{'4', "....-"},{'5', "....."},
-    {'6', "-...."},{'7', "--..."},{'8', "---.."},{'9', "----."},
-    {'.', ".-.-.-"},{',', "--..--"},{'?', "..--.."},{'/', "-..-."},
-    {'-', "-....-"},
+    { 'A', ".-" },     { 'B', "-..." },   { 'C', "-.-." },   { 'D', "-.." },
+    { 'E', "." },      { 'F', "..-." },   { 'G', "--." },    { 'H', "...." },
+    { 'I', ".." },     { 'J', ".---" },   { 'K', "-.-" },    { 'L', ".-.." },
+    { 'M', "--" },     { 'N', "-." },     { 'O', "---" },    { 'P', ".--." },
+    { 'Q', "--.-" },   { 'R', ".-." },    { 'S', "..." },    { 'T', "-" },
+    { 'U', "..-" },    { 'V', "...-" },   { 'W', ".--" },    { 'X', "-..-" },
+    { 'Y', "-.--" },   { 'Z', "--.." },   { '0', "-----" },  { '1', ".----" },
+    { '2', "..---" },  { '3', "...--" },  { '4', "....-" },  { '5', "....." },
+    { '6', "-...." },  { '7', "--..." },  { '8', "---.." },  { '9', "----." },
+    { '.', ".-.-.-" }, { ',', "--..--" }, { '?', "..--.." }, { '/', "-..-." },
+    { '-', "-....-" },
 };
 
 static const char *morse_pattern(const char character)
@@ -60,9 +59,9 @@ bool cw_encode(const char *text, const size_t text_length,
 {
     if (count != NULL)
         *count = 0U;
-    if ((count == NULL) || (text == NULL) || (output == NULL) ||
-        (text_length == 0U) || (text_length > CW_MAX_TEXT_LENGTH) ||
-        (words_per_minute < 5U) || (words_per_minute > 60U))
+    if ((count == NULL) || (text == NULL) || (output == NULL)
+        || (text_length == 0U) || (text_length > CW_MAX_TEXT_LENGTH)
+        || (words_per_minute < 5U) || (words_per_minute > 60U))
         return false;
 
     size_t required = 0U;
@@ -91,9 +90,9 @@ bool cw_encode(const char *text, const size_t text_length,
     bool haveCharacter = false;
     for (size_t i = 0; i < text_length; i++) {
         if (text[i] == ' ') {
-            if (haveCharacter && (i + 1U < text_length) &&
-                (text[i + 1U] != ' '))
-                output[outputCount++] = (struct ook_pulse){false, 4U * dotUs};
+            if (haveCharacter && (i + 1U < text_length)
+                && (text[i + 1U] != ' '))
+                output[outputCount++] = (struct ook_pulse){ false, 4U * dotUs };
             continue;
         }
 
@@ -103,8 +102,9 @@ bool cw_encode(const char *text, const size_t text_length,
 
         for (size_t symbol = 0; pattern[symbol] != '\0'; symbol++) {
             output[outputCount++] = (struct ook_pulse){
-                true, (pattern[symbol] == '-') ? 3U * dotUs : dotUs};
-            output[outputCount++] = (struct ook_pulse){false, dotUs};
+                true, (pattern[symbol] == '-') ? 3U * dotUs : dotUs
+            };
+            output[outputCount++] = (struct ook_pulse){ false, dotUs };
         }
         haveCharacter = true;
     }
@@ -116,20 +116,18 @@ bool cw_encode(const char *text, const size_t text_length,
 bool cw_decoder_init(struct cw_decoder *decoder, const uint32_t sample_rate,
                      const uint8_t words_per_minute, const uint16_t tone_hz)
 {
-    if ((decoder == NULL) || (sample_rate < 8000U) ||
-        (sample_rate > 96000U) || (words_per_minute < 5U) ||
-        (words_per_minute > 60U) || (tone_hz < 300U) ||
-        (tone_hz >= sample_rate / 2U))
+    if ((decoder == NULL) || (sample_rate < 8000U) || (sample_rate > 96000U)
+        || (words_per_minute < 5U) || (words_per_minute > 60U)
+        || (tone_hz < 300U) || (tone_hz >= sample_rate / 2U))
         return false;
 
     memset(decoder, 0, sizeof(*decoder));
     decoder->sample_rate = sample_rate;
-    decoder->dot_samples = (sample_rate * 1200U) /
-                           (words_per_minute * 1000U);
+    decoder->dot_samples = (sample_rate * 1200U) / (words_per_minute * 1000U);
     decoder->window_samples = sample_rate / 100U;
     decoder->tone_coefficient =
-        2.0f * cosf((float)(2.0 * 3.14159265358979323846 * tone_hz /
-                            sample_rate));
+        2.0f
+        * cosf((float)(2.0 * 3.14159265358979323846 * tone_hz / sample_rate));
     return decoder->dot_samples > 0U && decoder->window_samples > 0U;
 }
 
@@ -138,10 +136,10 @@ static bool window_is_keyed(const struct cw_decoder *decoder)
     if (decoder->energy < 1000.0f)
         return false;
 
-    const float tonePower = decoder->goertzel_q1 * decoder->goertzel_q1 +
-                            decoder->goertzel_q2 * decoder->goertzel_q2 -
-                            decoder->tone_coefficient * decoder->goertzel_q1 *
-                                decoder->goertzel_q2;
+    const float tonePower = decoder->goertzel_q1 * decoder->goertzel_q1
+                          + decoder->goertzel_q2 * decoder->goertzel_q2
+                          - decoder->tone_coefficient * decoder->goertzel_q1
+                                * decoder->goertzel_q2;
     return tonePower > decoder->energy * decoder->window_samples * 0.18f;
 }
 
@@ -178,20 +176,20 @@ static void process_window(struct cw_decoder *decoder, char *output,
         if (decoder->keyed) {
             if (decoder->symbol_count < sizeof(decoder->symbols) - 1U) {
                 decoder->symbols[decoder->symbol_count++] =
-                    decoder->mark_samples < decoder->dot_samples * 2U
-                        ? '.' : '-';
+                    decoder->mark_samples < decoder->dot_samples * 2U ? '.' :
+                                                                        '-';
             }
             decoder->mark_samples = 0U;
         }
         decoder->gap_samples += decoder->window_samples;
         const uint32_t characterGap = decoder->dot_samples * 5U / 2U;
         const uint32_t wordGap = decoder->dot_samples * 11U / 2U;
-        if (!decoder->character_decoded &&
-            (decoder->gap_samples >= characterGap))
+        if (!decoder->character_decoded
+            && (decoder->gap_samples >= characterGap))
             decode_character(decoder, output, output_capacity, produced);
-        if (decoder->character_decoded && !decoder->space_decoded &&
-            (decoder->gap_samples >= wordGap) &&
-            (*produced < output_capacity)) {
+        if (decoder->character_decoded && !decoder->space_decoded
+            && (decoder->gap_samples >= wordGap)
+            && (*produced < output_capacity)) {
             output[(*produced)++] = ' ';
             decoder->space_decoded = true;
         }
@@ -203,16 +201,16 @@ size_t cw_decoder_process(struct cw_decoder *decoder, const int16_t *samples,
                           const size_t sample_count, char *output,
                           const size_t output_capacity)
 {
-    if ((decoder == NULL) || (samples == NULL) || (output == NULL) ||
-        (output_capacity == 0U))
+    if ((decoder == NULL) || (samples == NULL) || (output == NULL)
+        || (output_capacity == 0U))
         return 0U;
 
     size_t produced = 0U;
     for (size_t i = 0U; i < sample_count; i++) {
         const float sample = (float)samples[i];
-        const float q0 = sample + decoder->tone_coefficient *
-                                      decoder->goertzel_q1 -
-                         decoder->goertzel_q2;
+        const float q0 = sample
+                       + decoder->tone_coefficient * decoder->goertzel_q1
+                       - decoder->goertzel_q2;
         decoder->goertzel_q2 = decoder->goertzel_q1;
         decoder->goertzel_q1 = q0;
         decoder->energy += sample * sample;

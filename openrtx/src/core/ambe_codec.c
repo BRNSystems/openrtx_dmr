@@ -16,10 +16,10 @@
 #include <string.h>
 #include <errno.h>
 
-#define QUEUE_FRAMES     24
-#define PREBUFFER_FRAMES 6   // Two 3-frame DMR bursts, before playing
-#define DRAIN_TIMEOUT_MS 80   // No new frame for this long: play what is left
-#define DMA_BUF_SAMPLES  (AMBE_FRAME_SAMPLES * 2)  // Double-buffered DMA
+#define QUEUE_FRAMES 24
+#define PREBUFFER_FRAMES 6  // Two 3-frame DMR bursts, before playing
+#define DRAIN_TIMEOUT_MS 80 // No new frame for this long: play what is left
+#define DMA_BUF_SAMPLES (AMBE_FRAME_SAMPLES * 2) // Double-buffered DMA
 
 #ifndef CONFIG_MIC_GAIN
 #define CONFIG_MIC_GAIN 1
@@ -29,18 +29,18 @@
 #define CONFIG_MIC_OVERSAMPLE 1
 #endif
 
-static pathId          audioPath;
-static bool            running;
-static bool            started;     // Thread created and not yet joined
-static bool            reqStop;
-static pthread_t       codecThread;
+static pathId audioPath;
+static bool running;
+static bool started; // Thread created and not yet joined
+static bool reqStop;
+static pthread_t codecThread;
 static pthread_mutex_t queueMutex = PTHREAD_MUTEX_INITIALIZER;
 
 static uint8_t queue[QUEUE_FRAMES][AMBE_FRAME_BYTES];
-static size_t  readPos;
-static size_t  writePos;
-static size_t  numFrames;
-static long long lastPush;   // Time of the last queued frame
+static size_t readPos;
+static size_t writePos;
+static size_t numFrames;
+static long long lastPush; // Time of the last queued frame
 
 static void queuePush(const uint8_t *frame)
 {
@@ -168,7 +168,7 @@ static void *decodeFunc(void *arg)
 
         // Also play the tail of a call, which may not fill the buffer
         bool tail = (numFrames > 0)
-                  && ((getTick() - lastPush) > DRAIN_TIMEOUT_MS);
+                 && ((getTick() - lastPush) > DRAIN_TIMEOUT_MS);
         if ((playing == false) && ((numFrames >= PREBUFFER_FRAMES) || tail))
             playing = true;
 
@@ -202,11 +202,11 @@ static int startThread(const pathId path, void *(*func)(void *))
     ambe_reset();
 
     audioPath = path;
-    readPos   = 0;
-    writePos  = 0;
+    readPos = 0;
+    writePos = 0;
     numFrames = 0;
-    reqStop   = false;
-    running   = true;
+    reqStop = false;
+    running = true;
 
     pthread_attr_init(&attr);
     pthread_attr_setstacksize(&attr, CODEC2_THREAD_STKSIZE);

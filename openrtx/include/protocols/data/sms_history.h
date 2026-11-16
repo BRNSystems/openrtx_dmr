@@ -23,15 +23,13 @@ extern "C" {
 #define SMS_HISTORY_CAPACITY \
     (SMS_HISTORY_SECTOR_COUNT * SMS_HISTORY_RECORDS_PER_SECTOR)
 
-enum sms_transport
-{
+enum sms_transport {
     SMS_TRANSPORT_RTTY = 1,
     SMS_TRANSPORT_POCSAG = 2,
     SMS_TRANSPORT_APRS = 3,
 };
 
-struct sms_history_entry
-{
+struct sms_history_entry {
     uint32_t sequence;
     uint32_t source;
     uint32_t destination;
@@ -42,24 +40,21 @@ struct sms_history_entry
     char destination_call[10];
 };
 
-struct sms_history_storage
-{
+struct sms_history_storage {
     int (*read)(void *context, uint32_t offset, void *data, size_t length);
     int (*write)(void *context, uint32_t offset, const void *data,
                  size_t length);
     int (*erase)(void *context, uint32_t offset, size_t length);
 };
 
-struct sms_history_store
-{
+struct sms_history_store {
     struct sms_history_storage storage;
     void *context;
 };
 
 /** Initialize a history store over a byte-addressed flash backend. */
 int sms_history_init(struct sms_history_store *store,
-                     const struct sms_history_storage *storage,
-                     void *context);
+                     const struct sms_history_storage *storage, void *context);
 
 /** Append a received message, retaining the newest flash-ring entries. */
 int sms_history_append(struct sms_history_store *store,
@@ -67,8 +62,8 @@ int sms_history_append(struct sms_history_store *store,
 
 /** Read the newest messages first, up to capacity entries. */
 int sms_history_read_recent(struct sms_history_store *store,
-                            struct sms_history_entry *entries,
-                            size_t capacity, size_t *count);
+                            struct sms_history_entry *entries, size_t capacity,
+                            size_t *count);
 
 /** Initialize the target's reserved external-flash history ring. */
 int sms_history_default_init(void);

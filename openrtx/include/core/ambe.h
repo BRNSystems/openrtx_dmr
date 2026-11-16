@@ -21,8 +21,8 @@ extern "C" {
  * calls into a vendor codec image placed in flash at build time.
  */
 
-#define AMBE_FRAME_BYTES   9    ///< Size of one encoded frame, FEC included.
-#define AMBE_FRAME_SAMPLES 160  ///< Samples of one decoded frame, at 8 kHz.
+#define AMBE_FRAME_BYTES 9     ///< Size of one encoded frame, FEC included.
+#define AMBE_FRAME_SAMPLES 160 ///< Samples of one decoded frame, at 8 kHz.
 
 /**
  * Allocate the vocoder state and initialise it.

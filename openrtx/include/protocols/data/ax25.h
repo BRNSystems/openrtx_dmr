@@ -20,8 +20,7 @@ extern "C" {
 #define AX25_AFSK_PHASE_COUNT 20U
 #define AX25_AFSK_MAX_FRAME_BITS 4096U
 
-struct ax25_address
-{
+struct ax25_address {
     char callsign[AX25_CALLSIGN_LENGTH + 1U];
     uint8_t ssid;
 };
@@ -42,8 +41,7 @@ bool ax25_encode_ui(const struct ax25_address *destination,
                     uint8_t *output, size_t capacity, size_t *output_bits);
 
 /** State for streaming an LSB-first AX.25 frame as 1200-baud AFSK samples. */
-struct ax25_modulator
-{
+struct ax25_modulator {
     const uint8_t *frame;
     size_t bit_count;
     size_t bit_position;
@@ -58,8 +56,7 @@ struct ax25_modulator
     bool mark;
 };
 
-struct ax25_afsk_phase
-{
+struct ax25_afsk_phase {
     float mark_q1;
     float mark_q2;
     float space_q1;
@@ -76,8 +73,7 @@ struct ax25_afsk_phase
     bool have_flag;
 };
 
-struct ax25_afsk_decoder
-{
+struct ax25_afsk_decoder {
     struct ax25_afsk_phase phases[AX25_AFSK_PHASE_COUNT];
     uint32_t sample_rate;
     float mark_coefficient;
@@ -86,10 +82,9 @@ struct ax25_afsk_decoder
 };
 
 /** Initialise a 1200-baud AX.25 NRZI AFSK waveform generator. */
-bool ax25_modulator_init(struct ax25_modulator *modulator,
-                         const uint8_t *frame, size_t frame_capacity,
-                         size_t bit_count, uint32_t sample_rate,
-                         uint16_t amplitude);
+bool ax25_modulator_init(struct ax25_modulator *modulator, const uint8_t *frame,
+                         size_t frame_capacity, size_t bit_count,
+                         uint32_t sample_rate, uint16_t amplitude);
 
 /** Generate up to capacity samples; returns zero at frame completion. */
 size_t ax25_modulator_generate(struct ax25_modulator *modulator,

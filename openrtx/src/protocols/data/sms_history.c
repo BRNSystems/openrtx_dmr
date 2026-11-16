@@ -20,8 +20,7 @@
 
 #define SMS_HISTORY_MAGIC 0x48534D52U
 
-struct sms_history_record
-{
+struct sms_history_record {
     uint32_t magic;
     uint32_t sequence;
     uint32_t source;
@@ -54,26 +53,24 @@ static uint16_t record_crc(struct sms_history_record *record)
 static int read_record(struct sms_history_store *store, const uint32_t index,
                        struct sms_history_record *record)
 {
-    const int result = store->storage.read(store->context,
-                                           record_offset(index), record,
-                                           sizeof(*record));
+    const int result = store->storage.read(store->context, record_offset(index),
+                                           record, sizeof(*record));
     if (result < 0)
         return result;
 
-    if ((record->magic != SMS_HISTORY_MAGIC) ||
-        (record->text_length >= SMS_HISTORY_TEXT_SIZE) ||
-        ((record->transport != SMS_TRANSPORT_RTTY) &&
-         (record->transport != SMS_TRANSPORT_POCSAG) &&
-         (record->transport != SMS_TRANSPORT_APRS)) ||
-        (record->crc != record_crc(record)))
+    if ((record->magic != SMS_HISTORY_MAGIC)
+        || (record->text_length >= SMS_HISTORY_TEXT_SIZE)
+        || ((record->transport != SMS_TRANSPORT_RTTY)
+            && (record->transport != SMS_TRANSPORT_POCSAG)
+            && (record->transport != SMS_TRANSPORT_APRS))
+        || (record->crc != record_crc(record)))
         return 0;
 
     return 1;
 }
 
 static int find_latest(struct sms_history_store *store,
-                       struct sms_history_record *latest,
-                       uint32_t *latestIndex)
+                       struct sms_history_record *latest, uint32_t *latestIndex)
 {
     bool found = false;
     for (uint32_t index = 0U; index < SMS_HISTORY_CAPACITY; index++) {
@@ -90,8 +87,8 @@ static int find_latest(struct sms_history_store *store,
     return found ? 1 : 0;
 }
 
-static bool record_erased(struct sms_history_store *store,
-                          const uint32_t index, int *error)
+static bool record_erased(struct sms_history_store *store, const uint32_t index,
+                          int *error)
 {
     uint8_t bytes[SMS_HISTORY_RECORD_SIZE];
     *error = store->storage.read(store->context, record_offset(index), bytes,
@@ -106,11 +103,10 @@ static bool record_erased(struct sms_history_store *store,
 }
 
 int sms_history_init(struct sms_history_store *store,
-                     const struct sms_history_storage *storage,
-                     void *context)
+                     const struct sms_history_storage *storage, void *context)
 {
-    if ((store == NULL) || (storage == NULL) || (storage->read == NULL) ||
-        (storage->write == NULL) || (storage->erase == NULL))
+    if ((store == NULL) || (storage == NULL) || (storage->read == NULL)
+        || (storage->write == NULL) || (storage->erase == NULL))
         return -EINVAL;
 
     store->storage = *storage;
@@ -121,14 +117,14 @@ int sms_history_init(struct sms_history_store *store,
 int sms_history_append(struct sms_history_store *store,
                        const struct sms_history_entry *entry)
 {
-    if ((store == NULL) || (entry == NULL) || (entry->text_length == 0U) ||
-        (entry->text_length >= SMS_HISTORY_TEXT_SIZE) ||
-        ((entry->transport != SMS_TRANSPORT_RTTY) &&
-         (entry->transport != SMS_TRANSPORT_POCSAG) &&
-         (entry->transport != SMS_TRANSPORT_APRS)))
+    if ((store == NULL) || (entry == NULL) || (entry->text_length == 0U)
+        || (entry->text_length >= SMS_HISTORY_TEXT_SIZE)
+        || ((entry->transport != SMS_TRANSPORT_RTTY)
+            && (entry->transport != SMS_TRANSPORT_POCSAG)
+            && (entry->transport != SMS_TRANSPORT_APRS)))
         return -EINVAL;
 
-    struct sms_history_record latest = {0};
+    struct sms_history_record latest = { 0 };
     uint32_t latestIndex = 0U;
     const int latestResult = find_latest(store, &latest, &latestIndex);
     if (latestResult < 0)
@@ -144,20 +140,20 @@ int sms_history_append(struct sms_history_store *store,
     } else {
         sequence = latest.sequence + 1U;
         const uint32_t sector = latestIndex / SMS_HISTORY_RECORDS_PER_SECTOR;
-        const uint32_t sectorEnd = (sector + 1U) *
-                                   SMS_HISTORY_RECORDS_PER_SECTOR;
+        const uint32_t sectorEnd = (sector + 1U)
+                                 * SMS_HISTORY_RECORDS_PER_SECTOR;
         targetIndex = latestIndex + 1U;
         int error = 0;
-        while ((targetIndex < sectorEnd) &&
-               !record_erased(store, targetIndex, &error)) {
+        while ((targetIndex < sectorEnd)
+               && !record_erased(store, targetIndex, &error)) {
             if (error < 0)
                 return error;
             targetIndex++;
         }
 
         if (targetIndex >= sectorEnd) {
-            const uint32_t nextSector =
-                (sector + 1U) % SMS_HISTORY_SECTOR_COUNT;
+            const uint32_t nextSector = (sector + 1U)
+                                      % SMS_HISTORY_SECTOR_COUNT;
             targetIndex = nextSector * SMS_HISTORY_RECORDS_PER_SECTOR;
             const int result = store->storage.erase(
                 store->context, nextSector * SMS_HISTORY_SECTOR_SIZE,
@@ -167,7 +163,7 @@ int sms_history_append(struct sms_history_store *store,
         }
     }
 
-    struct sms_history_record record = {0};
+    struct sms_history_record record = { 0 };
     record.magic = SMS_HISTORY_MAGIC;
     record.sequence = sequence;
     record.source = entry->source;
@@ -175,9 +171,9 @@ int sms_history_append(struct sms_history_store *store,
     record.transport = entry->transport;
     record.text_length = entry->text_length;
     memcpy(record.text, entry->text, entry->text_length);
-        memcpy(record.source_call, entry->source_call, sizeof(record.source_call));
-        memcpy(record.destination_call, entry->destination_call,
-            sizeof(record.destination_call));
+    memcpy(record.source_call, entry->source_call, sizeof(record.source_call));
+    memcpy(record.destination_call, entry->destination_call,
+           sizeof(record.destination_call));
     record.crc = record_crc(&record);
     return store->storage.write(store->context, record_offset(targetIndex),
                                 &record, sizeof(record));
@@ -188,11 +184,11 @@ static void insert_recent(struct sms_history_entry *entries, size_t *count,
                           const struct sms_history_record *record)
 {
     size_t position = 0U;
-    while ((position < *count) &&
-           (entries[position].sequence > record->sequence))
+    while ((position < *count)
+           && (entries[position].sequence > record->sequence))
         position++;
-    if ((position >= capacity) ||
-        ((position == *count) && (*count == capacity)))
+    if ((position >= capacity)
+        || ((position == *count) && (*count == capacity)))
         return;
 
     size_t end = *count < capacity ? *count : capacity - 1U;
@@ -214,8 +210,9 @@ static void insert_recent(struct sms_history_entry *entries, size_t *count,
         '\0';
     memcpy(entries[position].destination_call, record->destination_call,
            sizeof(entries[position].destination_call));
-    entries[position].destination_call[
-        sizeof(entries[position].destination_call) - 1U] = '\0';
+    entries[position]
+        .destination_call[sizeof(entries[position].destination_call) - 1U] =
+        '\0';
     if (*count < capacity)
         (*count)++;
 }
@@ -224,8 +221,8 @@ int sms_history_read_recent(struct sms_history_store *store,
                             struct sms_history_entry *entries,
                             const size_t capacity, size_t *count)
 {
-    if ((store == NULL) || (entries == NULL) || (count == NULL) ||
-        (capacity == 0U))
+    if ((store == NULL) || (entries == NULL) || (count == NULL)
+        || (capacity == 0U))
         return -EINVAL;
 
     *count = 0U;

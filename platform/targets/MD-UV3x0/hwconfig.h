@@ -60,8 +60,8 @@ extern const struct Adc adc1;
  * demodulated in software (M17, data modes RX) are left out.
  */
 #ifdef CONFIG_MCU_AUDIO_MOD
-#define CONFIG_M17          /* Device supports M17 mode               */
-#define CONFIG_DATA_RX      /* Software demodulation of data modes    */
+#define CONFIG_M17     /* Device supports M17 mode               */
+#define CONFIG_DATA_RX /* Software demodulation of data modes    */
 #endif
 
 /* Device supports DMR mode (proof of concept, needs the TYT codec image) */
@@ -76,8 +76,8 @@ extern const struct Adc adc1;
  * (781, Q8) and 1.55 ms flatten it; the peak drive is 7x the steady level,
  * so 4580 gives about +-4.4 kHz with a 32000 peak sample.
  */
-#define CONFIG_POCSAG_TX_AMPLITUDE   4580
-#define CONFIG_POCSAG_TX_COMP_GAIN   781
+#define CONFIG_POCSAG_TX_AMPLITUDE 4580
+#define CONFIG_POCSAG_TX_COMP_GAIN 781
 #define CONFIG_POCSAG_TX_COMP_TAU_US 1550
 #define CONFIG_POCSAG_TX_INVERTED 1
 #define CONFIG_OOK
@@ -90,8 +90,8 @@ extern const struct Adc adc1;
 
 /* TX power levels, in mW: the Plus 10W offers 1W, 5W and 10W */
 #ifdef PLATFORM_MDUV3x0P
-#define CONFIG_TX_POWER_LOW  1000
-#define CONFIG_TX_POWER_MID  5000
+#define CONFIG_TX_POWER_LOW 1000
+#define CONFIG_TX_POWER_MID 5000
 #define CONFIG_TX_POWER_HIGH 10000
 #endif
 

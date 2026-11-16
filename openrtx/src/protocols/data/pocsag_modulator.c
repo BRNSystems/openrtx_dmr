@@ -13,10 +13,10 @@ bool pocsag_modulator_init(struct pocsag_modulator *modulator,
                            const uint32_t sample_rate, const uint16_t baud,
                            const int16_t amplitude, const bool inverted)
 {
-    if ((modulator == NULL) || (frame == NULL) || (frame_size == 0U) ||
-        (frame_size > SIZE_MAX / 8U) || (sample_rate == 0U) ||
-        ((baud != 512U) && (baud != 1200U) && (baud != 2400U)) ||
-        ((uint32_t)baud >= sample_rate) || (amplitude <= 0))
+    if ((modulator == NULL) || (frame == NULL) || (frame_size == 0U)
+        || (frame_size > SIZE_MAX / 8U) || (sample_rate == 0U)
+        || ((baud != 512U) && (baud != 1200U) && (baud != 2400U))
+        || ((uint32_t)baud >= sample_rate) || (amplitude <= 0))
         return false;
 
     memset(modulator, 0, sizeof(*modulator));
@@ -40,8 +40,7 @@ void pocsag_modulator_set_compensation(struct pocsag_modulator *modulator,
      * 1 - exp(-1/n) with n samples per time constant, approximated by
      * 1 / (n + 0.5), within 0.1% for n above 10.
      */
-    const uint64_t n_x1e6 = (uint64_t)time_constant_us *
-                            modulator->sample_rate;
+    const uint64_t n_x1e6 = (uint64_t)time_constant_us * modulator->sample_rate;
     uint64_t beta = (65536ULL * 1000000ULL) / (n_x1e6 + 500000ULL);
     modulator->comp_beta = (beta > 65535U) ? 65535U : (uint16_t)beta;
 }
@@ -76,17 +75,17 @@ size_t pocsag_modulator_generate(struct pocsag_modulator *modulator,
         return 0U;
 
     size_t generated = 0U;
-    while ((generated < capacity) &&
-           (modulator->bit_position < modulator->bit_count)) {
+    while ((generated < capacity)
+           && (modulator->bit_position < modulator->bit_count)) {
         const size_t bit_position = modulator->bit_position;
-        const uint8_t bit = (uint8_t)(
-            (modulator->frame[bit_position >> 3] >>
-             (7U - (bit_position & 7U))) & 1U);
+        const uint8_t bit = (uint8_t)((modulator->frame[bit_position >> 3]
+                                       >> (7U - (bit_position & 7U)))
+                                      & 1U);
         const bool lower_frequency = (bit != 0U) != modulator->inverted;
 
-        const int16_t sample = lower_frequency
-                                   ? (int16_t)-modulator->amplitude
-                                   : modulator->amplitude;
+        const int16_t sample = lower_frequency ?
+                                   (int16_t)-modulator->amplitude :
+                                   modulator->amplitude;
         output[generated++] = compensate(modulator, sample);
 
         modulator->sample_phase += modulator->baud;
@@ -102,9 +101,9 @@ size_t pocsag_modulator_generate(struct pocsag_modulator *modulator,
 bool pocsag_demodulator_init(struct pocsag_demodulator *demodulator,
                              const uint32_t sample_rate, const uint16_t baud)
 {
-    if ((demodulator == NULL) || (sample_rate == 0U) ||
-        ((baud != 512U) && (baud != 1200U) && (baud != 2400U)) ||
-        ((uint32_t)baud >= sample_rate))
+    if ((demodulator == NULL) || (sample_rate == 0U)
+        || ((baud != 512U) && (baud != 1200U) && (baud != 2400U))
+        || ((uint32_t)baud >= sample_rate))
         return false;
 
     memset(demodulator, 0, sizeof(*demodulator));
@@ -117,8 +116,8 @@ static void capture_bit(struct pocsag_demodulator *demodulator,
                         const bool received_bit)
 {
     if (!demodulator->capturing) {
-        demodulator->sync_shift = (demodulator->sync_shift << 1) |
-                                  (received_bit ? 1U : 0U);
+        demodulator->sync_shift = (demodulator->sync_shift << 1)
+                                | (received_bit ? 1U : 0U);
         if (demodulator->sync_bits < 32U)
             demodulator->sync_bits++;
 
@@ -126,8 +125,10 @@ static void capture_bit(struct pocsag_demodulator *demodulator,
             const int sync = pocsag_checkSync(demodulator->sync_shift);
             if (sync != 0) {
                 demodulator->inverted = sync < 0;
-                demodulator->frame[0] = (uint8_t)(demodulator->sync_shift >> 24);
-                demodulator->frame[1] = (uint8_t)(demodulator->sync_shift >> 16);
+                demodulator->frame[0] = (uint8_t)(demodulator->sync_shift
+                                                  >> 24);
+                demodulator->frame[1] = (uint8_t)(demodulator->sync_shift
+                                                  >> 16);
                 demodulator->frame[2] = (uint8_t)(demodulator->sync_shift >> 8);
                 demodulator->frame[3] = (uint8_t)demodulator->sync_shift;
                 demodulator->capture_bits = 32U;
@@ -149,8 +150,8 @@ bool pocsag_demodulator_process(struct pocsag_demodulator *demodulator,
                                 const size_t sample_count, uint32_t *sender,
                                 char *message, const size_t message_capacity)
 {
-    if ((demodulator == NULL) || (samples == NULL) || (message == NULL) ||
-        (message_capacity == 0U))
+    if ((demodulator == NULL) || (samples == NULL) || (message == NULL)
+        || (message_capacity == 0U))
         return false;
 
     const uint32_t frame_bits =
@@ -159,7 +160,8 @@ bool pocsag_demodulator_process(struct pocsag_demodulator *demodulator,
     for (size_t sample = 0; sample < sample_count; sample++) {
         const bool level = samples[sample] < 0;
 
-        if (demodulator->timing_locked && (level != demodulator->previous_level))
+        if (demodulator->timing_locked
+            && (level != demodulator->previous_level))
             demodulator->bit_phase = demodulator->sample_rate / 2U;
 
         demodulator->previous_level = level;
@@ -178,12 +180,12 @@ bool pocsag_demodulator_process(struct pocsag_demodulator *demodulator,
             demodulator->bit_phase -= demodulator->sample_rate;
             capture_bit(demodulator, level);
 
-            if (demodulator->capturing &&
-                (demodulator->capture_bits >= frame_bits)) {
-                const bool decoded = pocsag_decode(
-                    (const uint8_t *)demodulator->frame,
-                    sizeof(demodulator->frame), POCSAG_ANY_RIC, sender,
-                    message, message_capacity);
+            if (demodulator->capturing
+                && (demodulator->capture_bits >= frame_bits)) {
+                const bool decoded =
+                    pocsag_decode((const uint8_t *)demodulator->frame,
+                                  sizeof(demodulator->frame), POCSAG_ANY_RIC,
+                                  sender, message, message_capacity);
                 demodulator->capturing = false;
                 demodulator->capture_bits = 0U;
                 demodulator->sync_bits = 0U;

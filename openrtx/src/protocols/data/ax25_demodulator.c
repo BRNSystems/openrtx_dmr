@@ -25,27 +25,24 @@ static float goertzel_power(const float q1, const float q2,
 
 static bool decode_flag_frame(struct ax25_afsk_phase *phase,
                               struct ax25_address *destination,
-                              struct ax25_address *source,
-                              uint8_t *information,
+                              struct ax25_address *source, uint8_t *information,
                               const size_t information_capacity,
                               size_t *information_length)
 {
     const uint16_t flagStart = (uint16_t)(phase->bit_count - 8U);
     bool decoded = false;
 
-    decoded = ax25_decode_ui(phase->bits, sizeof(phase->bits),
-                             phase->bit_count, destination, source,
-                             information, information_capacity,
-                             information_length);
+    decoded = ax25_decode_ui(phase->bits, sizeof(phase->bits), phase->bit_count,
+                             destination, source, information,
+                             information_capacity, information_length);
 
-    if (!decoded && phase->have_flag &&
-        (flagStart > phase->previous_flag + 8U)) {
+    if (!decoded && phase->have_flag
+        && (flagStart > phase->previous_flag + 8U)) {
         const size_t frameBits = phase->bit_count - phase->previous_flag;
-        uint8_t frame[AX25_AFSK_MAX_FRAME_BITS / 8U] = {0};
+        uint8_t frame[AX25_AFSK_MAX_FRAME_BITS / 8U] = { 0 };
         for (size_t bit = 0U; bit < frameBits; bit++) {
             const size_t sourceBit = phase->previous_flag + bit;
-            if ((phase->bits[sourceBit >> 3] &
-                 (1U << (sourceBit & 7U))) != 0U)
+            if ((phase->bits[sourceBit >> 3] & (1U << (sourceBit & 7U))) != 0U)
                 frame[bit >> 3] |= (uint8_t)(1U << (bit & 7U));
         }
         decoded = ax25_decode_ui(frame, sizeof(frame), frameBits, destination,
@@ -78,8 +75,8 @@ static bool append_bit(struct ax25_afsk_phase *phase, const bool bit,
     else
         phase->bits[position >> 3] &= (uint8_t)~(1U << (position & 7U));
 
-    phase->rolling_bits = (uint8_t)((phase->rolling_bits >> 1) |
-                                    (bit ? 0x80U : 0U));
+    phase->rolling_bits = (uint8_t)((phase->rolling_bits >> 1)
+                                    | (bit ? 0x80U : 0U));
     if (phase->rolling_count < 8U) {
         phase->rolling_count++;
         return false;
@@ -143,20 +140,17 @@ bool ax25_afsk_decoder_init(struct ax25_afsk_decoder *decoder,
     return true;
 }
 
-bool ax25_afsk_decoder_process(struct ax25_afsk_decoder *decoder,
-                               const int16_t *samples,
-                               const size_t sample_count,
-                               struct ax25_address *destination,
-                               struct ax25_address *source,
-                               uint8_t *information,
-                               const size_t information_capacity,
-                               size_t *information_length)
+bool ax25_afsk_decoder_process(
+    struct ax25_afsk_decoder *decoder, const int16_t *samples,
+    const size_t sample_count, struct ax25_address *destination,
+    struct ax25_address *source, uint8_t *information,
+    const size_t information_capacity, size_t *information_length)
 {
     if ((information_length != NULL) && (information_capacity > 0U))
         *information_length = 0U;
-    if ((decoder == NULL) || (samples == NULL) || (destination == NULL) ||
-        (source == NULL) || (information == NULL) ||
-        (information_length == NULL))
+    if ((decoder == NULL) || (samples == NULL) || (destination == NULL)
+        || (source == NULL) || (information == NULL)
+        || (information_length == NULL))
         return false;
 
     for (size_t sample = 0U; sample < sample_count; sample++) {
@@ -168,19 +162,21 @@ bool ax25_afsk_decoder_process(struct ax25_afsk_decoder *decoder,
                 continue;
 
             struct ax25_afsk_phase *phase = &decoder->phases[phaseIndex];
-            const float markQ0 = input + decoder->mark_coefficient *
-                                             phase->mark_q1 - phase->mark_q2;
+            const float markQ0 = input
+                               + decoder->mark_coefficient * phase->mark_q1
+                               - phase->mark_q2;
             phase->mark_q2 = phase->mark_q1;
             phase->mark_q1 = markQ0;
-            const float spaceQ0 = input + decoder->space_coefficient *
-                                              phase->space_q1 - phase->space_q2;
+            const float spaceQ0 = input
+                                + decoder->space_coefficient * phase->space_q1
+                                - phase->space_q2;
             phase->space_q2 = phase->space_q1;
             phase->space_q1 = spaceQ0;
             phase->energy += input * input;
-            if (++phase->sample_count == AX25_SAMPLES_PER_BIT &&
-                process_window(decoder, phase, destination, source,
-                               information, information_capacity,
-                               information_length))
+            if (++phase->sample_count == AX25_SAMPLES_PER_BIT
+                && process_window(decoder, phase, destination, source,
+                                  information, information_capacity,
+                                  information_length))
                 return true;
         }
     }

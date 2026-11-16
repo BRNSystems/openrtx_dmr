@@ -18,9 +18,12 @@
 #include "interfaces/platform.h"
 #include "interfaces/radio.h"
 
-OpMode_OOK::OpMode_OOK() : pulseCount(0U), carrierReadyAt(0),
-                           transmitting(false), carrierPending(false),
-                           waitPttRelease(true)
+OpMode_OOK::OpMode_OOK()
+    : pulseCount(0U)
+    , carrierReadyAt(0)
+    , transmitting(false)
+    , carrierPending(false)
+    , waitPttRelease(true)
 {
 }
 
@@ -48,9 +51,9 @@ bool OpMode_OOK::startTx()
         return false;
 
     struct ook_remote_profile profile;
-    const size_t profileOffset = offsetof(settings_t, ook_profiles) +
-                                 state.settings.ook_selected_profile *
-                                     sizeof(profile);
+    const size_t profileOffset = offsetof(settings_t, ook_profiles)
+                               + state.settings.ook_selected_profile
+                                     * sizeof(profile);
     memcpy(&profile, (const uint8_t *)&state.settings + profileOffset,
            sizeof(profile));
 
@@ -128,4 +131,4 @@ void OpMode_OOK::update(rtxStatus_t *const status, const bool newCfg)
     sleepFor(0u, 5u);
 }
 
-    #endif
+#endif

@@ -26,8 +26,7 @@ extern "C" {
  */
 typedef uint32_t (*sstv_pixel_fn)(void *ctx, uint16_t x, uint16_t y);
 
-struct sstv_encoder
-{
+struct sstv_encoder {
     sstv_pixel_fn read_pixel;
     void *ctx;
     uint32_t sample_rate;

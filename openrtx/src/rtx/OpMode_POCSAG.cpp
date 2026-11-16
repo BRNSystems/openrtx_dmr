@@ -30,12 +30,17 @@
 #define CONFIG_POCSAG_TX_COMP_TAU_US 0
 #endif
 
-OpMode_POCSAG::OpMode_POCSAG() : txStream(-1), txPath(-1), flushBlocks(0U),
-                                txRunning(false), messengerTx(false),
-                                encoderFinished(false),
-                                waitPttRelease(true)
+OpMode_POCSAG::OpMode_POCSAG()
+    : txStream(-1)
+    , txPath(-1)
+    , flushBlocks(0U)
+    , txRunning(false)
+    , messengerTx(false)
+    , encoderFinished(false)
+    , waitPttRelease(true)
 #ifdef CONFIG_DATA_RX
-                                , rxStream(-1), rxPath(-1)
+    , rxStream(-1)
+    , rxPath(-1)
 #endif
 {
 }
@@ -74,9 +79,9 @@ bool OpMode_POCSAG::startTx()
     stopRx();
 #endif
     size_t frameSize = 0U;
-    if ((state.settings.pocsag_baud != 512U) &&
-        (state.settings.pocsag_baud != 1200U) &&
-        (state.settings.pocsag_baud != 2400U))
+    if ((state.settings.pocsag_baud != 512U)
+        && (state.settings.pocsag_baud != 1200U)
+        && (state.settings.pocsag_baud != 2400U))
         state.settings.pocsag_baud = 1200U;
 
     frame = std::make_unique<uint8_t[]>(POCSAG_MAX_FRAME_SIZE);
@@ -89,8 +94,8 @@ bool OpMode_POCSAG::startTx()
     const uint32_t sampleRate = TX_SAMPLE_RATE;
     const int16_t amplitude = CONFIG_POCSAG_TX_AMPLITUDE;
     if (!pocsag_modulator_init(&modulator, frame.get(), frameSize, sampleRate,
-                               (uint16_t)state.settings.pocsag_baud,
-                               amplitude, CONFIG_POCSAG_TX_INVERTED)) {
+                               (uint16_t)state.settings.pocsag_baud, amplitude,
+                               CONFIG_POCSAG_TX_INVERTED)) {
         frame.reset();
         return false;
     }
@@ -110,7 +115,8 @@ bool OpMode_POCSAG::startTx()
 
     radio_enableTx();
     txStream = audioStream_start(txPath, sampleBuffer.get(), TX_BUFFER_SAMPLES,
-                                 TX_SAMPLE_RATE, STREAM_OUTPUT | BUF_CIRC_DOUBLE);
+                                 TX_SAMPLE_RATE,
+                                 STREAM_OUTPUT | BUF_CIRC_DOUBLE);
     if (txStream < 0) {
         radio_disableRtx();
         audioPath_release(txPath);
@@ -150,7 +156,7 @@ void OpMode_POCSAG::updateTx(rtxStatus_t *const status)
     }
 
     const size_t generated = pocsag_modulator_generate(&modulator, idleBuffer,
-                                                        TX_BLOCK_SAMPLES);
+                                                       TX_BLOCK_SAMPLES);
     if (generated < TX_BLOCK_SAMPLES) {
         memset(idleBuffer + generated, 0,
                (TX_BLOCK_SAMPLES - generated) * sizeof(stream_sample_t));
@@ -206,8 +212,9 @@ bool OpMode_POCSAG::startRx()
     rxBuffer = std::make_unique<stream_sample_t[]>(2U * RX_BLOCK_SAMPLES);
     memset(rxBuffer.get(), 0, 2U * RX_BLOCK_SAMPLES * sizeof(stream_sample_t));
 
-    const uint16_t baud = state.settings.pocsag_baud == 0U
-                              ? 1200U : state.settings.pocsag_baud;
+    const uint16_t baud = state.settings.pocsag_baud == 0U ?
+                              1200U :
+                              state.settings.pocsag_baud;
     if (!pocsag_demodulator_init(&demodulator, 24000U, baud)) {
         audioPath_release(rxPath);
         rxPath = -1;
@@ -238,12 +245,13 @@ void OpMode_POCSAG::updateRx(rtxStatus_t *const status)
 
     uint32_t sender;
     char message[POCSAG_MAX_MESSAGE_LENGTH + 1U];
-    if (pocsag_demodulator_process(&demodulator, block.data, block.len,
-                                   &sender, message, sizeof(message)) &&
-        ((state.settings.pocsag_own_ric == POCSAG_ANY_RIC) ||
-         (state.settings.pocsag_own_ric == 0U) ||
-         (state.settings.pocsag_own_ric == sender))) {
-        strncpy(status->pocsagRxText, message, sizeof(status->pocsagRxText) - 1U);
+    if (pocsag_demodulator_process(&demodulator, block.data, block.len, &sender,
+                                   message, sizeof(message))
+        && ((state.settings.pocsag_own_ric == POCSAG_ANY_RIC)
+            || (state.settings.pocsag_own_ric == 0U)
+            || (state.settings.pocsag_own_ric == sender))) {
+        strncpy(status->pocsagRxText, message,
+                sizeof(status->pocsagRxText) - 1U);
         status->pocsagRxText[sizeof(status->pocsagRxText) - 1U] = '\0';
         status->smsRxSource = 0U;
         status->smsRxDestination = sender;
@@ -276,13 +284,12 @@ void OpMode_POCSAG::update(rtxStatus_t *const status, const bool newCfg)
     if (status->opStatus == OFF) {
         radio_enableRx();
         status->opStatus = RX;
-    #ifdef CONFIG_POCSAG
+#ifdef CONFIG_POCSAG
         status->pocsagRxText[0] = '\0';
-    #endif
+#endif
     }
 
-    const bool sendRequested =
-        status->smsTxRequest == SMS_TX_REQUEST_POCSAG;
+    const bool sendRequested = status->smsTxRequest == SMS_TX_REQUEST_POCSAG;
     if (sendRequested)
         status->smsTxRequest = SMS_TX_REQUEST_NONE;
 
@@ -290,8 +297,8 @@ void OpMode_POCSAG::update(rtxStatus_t *const status, const bool newCfg)
     if (!ptt)
         waitPttRelease = true;
 
-    if (!txRunning && (sendRequested || (ptt && waitPttRelease)) &&
-        (status->txDisable == 0U)) {
+    if (!txRunning && (sendRequested || (ptt && waitPttRelease))
+        && (status->txDisable == 0U)) {
         if (!sendRequested)
             waitPttRelease = false;
         if (startTx()) {

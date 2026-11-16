@@ -10,7 +10,7 @@
 #include "protocols/data/pocsag.h"
 #include <string.h>
 
-#define POCSAG_BCH_POLYNOMIAL 0x769U       // x^10 + x^9 + x^8 + x^6 + x^5 + x^3 + 1
+#define POCSAG_BCH_POLYNOMIAL 0x769U // x^10 + x^9 + x^8 + x^6 + x^5 + x^3 + 1
 #define POCSAG_FUNCTION_ALPHA 3U
 #define POCSAG_MESSAGE_WORDS ((POCSAG_MAX_MESSAGE_LENGTH * 7U + 19U) / 20U)
 #define POCSAG_TOTAL_SLOTS (POCSAG_BATCH_COUNT * POCSAG_BATCH_WORDS)
@@ -51,13 +51,15 @@ static void write_word(uint8_t *output, const uint32_t word)
     output[3] = (uint8_t)word;
 }
 
-static uint32_t read_word(const uint8_t *input, const size_t bit_offset, const bool invert)
+static uint32_t read_word(const uint8_t *input, const size_t bit_offset,
+                          const bool invert)
 {
     uint32_t word = 0;
 
     for (unsigned bit = 0; bit < 32; bit++) {
         const size_t position = bit_offset + bit;
-        word = (word << 1) | ((input[position >> 3] >> (7U - (position & 7U))) & 1U);
+        word = (word << 1)
+             | ((input[position >> 3] >> (7U - (position & 7U))) & 1U);
     }
 
     return invert ? ~word : word;
@@ -94,18 +96,22 @@ static bool correct_codeword(uint32_t *word)
     return false;
 }
 
-static void terminate(char *message, const size_t message_capacity, const size_t length)
+static void terminate(char *message, const size_t message_capacity,
+                      const size_t length)
 {
     message[length < message_capacity ? length : message_capacity - 1U] = '\0';
 }
 
 static bool decode_after_address(const uint8_t *input, const size_t input_bits,
-        const size_t address_bit, const bool invert, const uint32_t capcode,
-        const unsigned frame, uint32_t *sender, char *message, const size_t message_capacity)
+                                 const size_t address_bit, const bool invert,
+                                 const uint32_t capcode, const unsigned frame,
+                                 uint32_t *sender, char *message,
+                                 const size_t message_capacity)
 {
     uint32_t address = read_word(input, address_bit, invert);
 
-    if (address == POCSAG_IDLE_WORD || !correct_codeword(&address) || (address >> 31) != 0)
+    if (address == POCSAG_IDLE_WORD || !correct_codeword(&address)
+        || (address >> 31) != 0)
         return false;
 
     const uint32_t found_capcode = (((address >> 13) & 0x3FFFFUL) << 3) | frame;
@@ -120,7 +126,8 @@ static bool decode_after_address(const uint8_t *input, const size_t input_bits,
     unsigned payload_bits = 0;
     bool found_message = false;
 
-    for (size_t position = address_bit + 32U; position + 32U <= input_bits; position += 32U) {
+    for (size_t position = address_bit + 32U; position + 32U <= input_bits;
+         position += 32U) {
         uint32_t codeword = read_word(input, position, invert);
 
         // Messages may continue across a batch boundary.
@@ -145,7 +152,7 @@ static bool decode_after_address(const uint8_t *input, const size_t input_bits,
             for (unsigned i = 0; i < 7U; i++)
                 character |= ((bits >> (6U - i)) & 1U) << i;
 
-            if (character == '\0' || character == 0x04U) {   // NUL padding or EOT
+            if (character == '\0' || character == 0x04U) { // NUL padding or EOT
                 terminate(message, message_capacity, length);
                 return true;
             }
@@ -161,7 +168,7 @@ static bool decode_after_address(const uint8_t *input, const size_t input_bits,
 }
 
 bool pocsag_encode(const uint32_t capcode, const char *message, uint8_t *output,
-        const size_t output_capacity, size_t *output_size)
+                   const size_t output_capacity, size_t *output_size)
 {
     uint32_t slots[POCSAG_TOTAL_SLOTS];
     uint32_t message_words[POCSAG_MESSAGE_WORDS];
@@ -169,8 +176,8 @@ bool pocsag_encode(const uint32_t capcode, const char *message, uint8_t *output,
 
     if (output_size != NULL)
         *output_size = 0;
-    if (message == NULL || output == NULL || capcode > POCSAG_MAX_RIC ||
-        output_capacity < POCSAG_MAX_FRAME_SIZE)
+    if (message == NULL || output == NULL || capcode > POCSAG_MAX_RIC
+        || output_capacity < POCSAG_MAX_FRAME_SIZE)
         return false;
 
     message_length = strlen(message);
@@ -186,7 +193,8 @@ bool pocsag_encode(const uint32_t capcode, const char *message, uint8_t *output,
         for (unsigned bit = 0; bit < 7U; bit++) {
             const size_t bit_index = character * 7U + bit;
             if ((value >> bit) & 1U)
-                message_words[bit_index / 20U] |= 1UL << (19U - (bit_index % 20U));
+                message_words[bit_index / 20U] |= 1UL
+                                               << (19U - (bit_index % 20U));
         }
     }
     const size_t message_word_count = (message_length * 7U + 19U) / 20U;
@@ -197,7 +205,8 @@ bool pocsag_encode(const uint32_t capcode, const char *message, uint8_t *output,
     // Address codeword: flag 0, upper 18 bits of the capcode, 2 function bits.
     // The lower 3 bits of the capcode select the frame (slot pair) within the batch.
     size_t slot = (capcode & 7U) * 2U;
-    slots[slot++] = make_codeword((((capcode >> 3) & 0x3FFFFUL) << 2) | POCSAG_FUNCTION_ALPHA);
+    slots[slot++] = make_codeword((((capcode >> 3) & 0x3FFFFUL) << 2)
+                                  | POCSAG_FUNCTION_ALPHA);
     for (size_t i = 0; i < message_word_count; i++)
         slots[slot++] = make_codeword((1UL << 20) | message_words[i]);
 
@@ -217,13 +226,14 @@ bool pocsag_encode(const uint32_t capcode, const char *message, uint8_t *output,
     return true;
 }
 
-bool pocsag_decode(const uint8_t *input, const size_t input_size, const uint32_t capcode,
-        uint32_t *sender, char *message, const size_t message_capacity)
+bool pocsag_decode(const uint8_t *input, const size_t input_size,
+                   const uint32_t capcode, uint32_t *sender, char *message,
+                   const size_t message_capacity)
 {
     const size_t input_bits = input_size * 8U;
 
-    if (input == NULL || message == NULL || message_capacity == 0 ||
-        (capcode > POCSAG_MAX_RIC && capcode != POCSAG_ANY_RIC))
+    if (input == NULL || message == NULL || message_capacity == 0
+        || (capcode > POCSAG_MAX_RIC && capcode != POCSAG_ANY_RIC))
         return false;
 
     message[0] = '\0';
@@ -243,12 +253,14 @@ bool pocsag_decode(const uint8_t *input, const size_t input_size, const uint32_t
             const size_t address_bit = first_codeword + slot * 32U;
             if (address_bit + 32U > input_bits)
                 break;
-            if (decode_after_address(input, input_bits, address_bit, invert, capcode,
-                    (unsigned)(slot / 2U), sender, message, message_capacity))
+            if (decode_after_address(input, input_bits, address_bit, invert,
+                                     capcode, (unsigned)(slot / 2U), sender,
+                                     message, message_capacity))
                 return true;
         }
 
-        bit += 32U * (POCSAG_BATCH_WORDS + 1U) - 1U;   // continue at the next batch
+        bit += 32U * (POCSAG_BATCH_WORDS + 1U)
+             - 1U; // continue at the next batch
     }
 
     return false;

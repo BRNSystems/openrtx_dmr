@@ -36,13 +36,17 @@ static uint32_t colorBarPixel(void *ctx, uint16_t x, uint16_t y)
 static uint32_t screenPixel(void *ctx, uint16_t x, uint16_t y)
 {
     (void)ctx;
-    const color_t color = gfx_getPixel({(int16_t)x, (int16_t)y});
+    const color_t color = gfx_getPixel({ (int16_t)x, (int16_t)y });
     return ((uint32_t)color.r << 16) | ((uint32_t)color.g << 8) | color.b;
 }
 
-OpMode_SSTV::OpMode_SSTV() : txStream(-1), txPath(-1), flushBlocks(0U),
-                             txRunning(false), encoderFinished(false),
-                             waitPttRelease(true)
+OpMode_SSTV::OpMode_SSTV()
+    : txStream(-1)
+    , txPath(-1)
+    , flushBlocks(0U)
+    , txRunning(false)
+    , encoderFinished(false)
+    , waitPttRelease(true)
 {
 }
 
@@ -92,7 +96,8 @@ bool OpMode_SSTV::startTx()
 
     radio_enableTx();
     txStream = audioStream_start(txPath, sampleBuffer.get(), TX_BUFFER_SAMPLES,
-                                 TX_SAMPLE_RATE, STREAM_OUTPUT | BUF_CIRC_DOUBLE);
+                                 TX_SAMPLE_RATE,
+                                 STREAM_OUTPUT | BUF_CIRC_DOUBLE);
     if (txStream < 0) {
         radio_disableRtx();
         audioPath_release(txPath);
@@ -130,8 +135,8 @@ void OpMode_SSTV::updateTx(rtxStatus_t *const status)
         return;
     }
 
-    const size_t generated = sstv_encoder_generate(
-        &encoder, idleBuffer, TX_BLOCK_SAMPLES);
+    const size_t generated = sstv_encoder_generate(&encoder, idleBuffer,
+                                                   TX_BLOCK_SAMPLES);
     if (generated < TX_BLOCK_SAMPLES) {
         memset(idleBuffer + generated, 0,
                (TX_BLOCK_SAMPLES - generated) * sizeof(stream_sample_t));

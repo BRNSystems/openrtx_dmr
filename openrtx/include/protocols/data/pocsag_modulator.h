@@ -18,24 +18,22 @@ extern "C" {
 #endif
 
 /** State for streaming packed POCSAG bits as NRZ baseband samples. */
-struct pocsag_modulator
-{
+struct pocsag_modulator {
     const uint8_t *frame;
     size_t bit_count;
     size_t bit_position;
     uint64_t sample_phase;
     uint32_t sample_rate;
-    int32_t comp_lowpass;   ///< Compensation low-pass state, Q8.
+    int32_t comp_lowpass; ///< Compensation low-pass state, Q8.
     uint16_t baud;
-    uint16_t comp_gain;     ///< Compensation gain, Q8; 0 when disabled.
-    uint16_t comp_beta;     ///< Compensation low-pass coefficient, Q16.
+    uint16_t comp_gain;   ///< Compensation gain, Q8; 0 when disabled.
+    uint16_t comp_beta;   ///< Compensation low-pass coefficient, Q16.
     int16_t amplitude;
     bool inverted;
 };
 
 /** State for streaming POCSAG NRZ discriminator samples into the decoder. */
-struct pocsag_demodulator
-{
+struct pocsag_demodulator {
     uint8_t frame[POCSAG_BATCH_COUNT * POCSAG_BATCH_BYTES];
     uint32_t sample_rate;
     uint32_t baud;

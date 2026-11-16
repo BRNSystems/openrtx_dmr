@@ -26,8 +26,7 @@
 extern "C" {
 #endif
 
-enum ook_protocol
-{
+enum ook_protocol {
     OOK_PROTOCOL_PT2262 = 0,
     OOK_PROTOCOL_EV1527,
     OOK_PROTOCOL_RCSWITCH,
@@ -36,15 +35,13 @@ enum ook_protocol
     OOK_PROTOCOL_COUNT,
 };
 
-struct ook_pulse
-{
+struct ook_pulse {
     bool carrier_on;
     uint32_t duration_us;
 };
 
 /** Persistent fixed-code remote parameters; rolling-code systems are excluded. */
-struct ook_remote_profile
-{
+struct ook_remote_profile {
     char name[OOK_REMOTE_NAME_SIZE];
     uint32_t code;
     uint32_t pulse_us;

@@ -14,12 +14,17 @@
 #include "interfaces/radio.h"
 #include "protocols/data/rtty_sms.h"
 
-OpMode_RTTY::OpMode_RTTY() : txStream(-1), txPath(-1), flushBlocks(0U),
-                             txRunning(false), messengerTx(false),
-                             encoderFinished(false),
-                             waitPttRelease(true)
+OpMode_RTTY::OpMode_RTTY()
+    : txStream(-1)
+    , txPath(-1)
+    , flushBlocks(0U)
+    , txRunning(false)
+    , messengerTx(false)
+    , encoderFinished(false)
+    , waitPttRelease(true)
 #ifdef CONFIG_DATA_RX
-                             , rxStream(-1), rxPath(-1)
+    , rxStream(-1)
+    , rxPath(-1)
 #endif
 {
 }
@@ -59,8 +64,8 @@ bool OpMode_RTTY::startTx()
 #endif
 
     size_t textLength = 0U;
-    while ((textLength < sizeof(state.settings.rtty_text)) &&
-           (state.settings.rtty_text[textLength] != '\0'))
+    while ((textLength < sizeof(state.settings.rtty_text))
+           && (state.settings.rtty_text[textLength] != '\0'))
         textLength++;
 
     const char *text = state.settings.rtty_text;
@@ -80,9 +85,9 @@ bool OpMode_RTTY::startTx()
         textLength = RTTY_SMS_FRAME_SIZE;
     }
 
-    if ((textLength == 0U) || (textLength >= sizeof(state.settings.rtty_text)) ||
-        !rtty_encoder_init(&encoder, text, textLength,
-                           48000U, 45450U, 2125U, 2295U, 12000U))
+    if ((textLength == 0U) || (textLength >= sizeof(state.settings.rtty_text))
+        || !rtty_encoder_init(&encoder, text, textLength, 48000U, 45450U, 2125U,
+                              2295U, 12000U))
         return false;
 
     sampleBuffer = std::make_unique<stream_sample_t[]>(TX_BUFFER_SAMPLES);
@@ -137,7 +142,7 @@ void OpMode_RTTY::updateTx(rtxStatus_t *const status)
     }
 
     const size_t generated = rtty_generate_samples(&encoder, idleBuffer,
-                                                    TX_BLOCK_SAMPLES);
+                                                   TX_BLOCK_SAMPLES);
     if (generated < TX_BLOCK_SAMPLES) {
         memset(idleBuffer + generated, 0,
                (TX_BLOCK_SAMPLES - generated) * sizeof(stream_sample_t));
@@ -225,12 +230,12 @@ void OpMode_RTTY::updateRx(rtxStatus_t *const status)
     const size_t count = rtty_decode_samples(&decoder, block.data, block.len,
                                              text, sizeof(text));
     size_t length = 0U;
-    while ((length < sizeof(status->rttyRxText)) &&
-           (status->rttyRxText[length] != '\0'))
+    while ((length < sizeof(status->rttyRxText))
+           && (status->rttyRxText[length] != '\0'))
         length++;
 
-    for (size_t i = 0; (i < count) &&
-                       (length + 1U < sizeof(status->rttyRxText)); i++) {
+    for (size_t i = 0;
+         (i < count) && (length + 1U < sizeof(status->rttyRxText)); i++) {
         if ((text[i] != '\r') && (text[i] != '\n'))
             status->rttyRxText[length++] = text[i];
     }
@@ -240,23 +245,22 @@ void OpMode_RTTY::updateRx(rtxStatus_t *const status)
         for (size_t offset = 0U; offset + RTTY_SMS_FRAME_SIZE <= length;
              offset++) {
             struct rtty_sms_packet packet;
-            if ((status->rttyRxText[offset] != 'S') ||
-                !rtty_sms_decode(status->rttyRxText + offset,
-                                 RTTY_SMS_FRAME_SIZE, &packet))
+            if ((status->rttyRxText[offset] != 'S')
+                || !rtty_sms_decode(status->rttyRxText + offset,
+                                    RTTY_SMS_FRAME_SIZE, &packet))
                 continue;
 
-            if ((packet.destination == state.settings.rtty_sms_source) ||
-                (packet.destination == RTTY_SMS_BROADCAST)) {
+            if ((packet.destination == state.settings.rtty_sms_source)
+                || (packet.destination == RTTY_SMS_BROADCAST)) {
                 memcpy(status->rttyRxText, packet.text,
                        packet.text_length + 1U);
-                  status->smsRxSource = packet.source;
-                  status->smsRxDestination = packet.destination;
-                  status->smsRxTransport = SMS_TRANSPORT_RTTY;
+                status->smsRxSource = packet.source;
+                status->smsRxDestination = packet.destination;
+                status->smsRxTransport = SMS_TRANSPORT_RTTY;
                 status->smsRxSourceCall[0] = '\0';
                 status->smsRxDestinationCall[0] = '\0';
-                  memcpy(status->smsRxText, packet.text,
-                      packet.text_length + 1U);
-                  status->smsRxGeneration++;
+                memcpy(status->smsRxText, packet.text, packet.text_length + 1U);
+                status->smsRxGeneration++;
                 return;
             }
         }
@@ -296,8 +300,7 @@ void OpMode_RTTY::update(rtxStatus_t *const status, const bool newCfg)
 #endif
     }
 
-    const bool sendRequested =
-        status->smsTxRequest == SMS_TX_REQUEST_RTTY;
+    const bool sendRequested = status->smsTxRequest == SMS_TX_REQUEST_RTTY;
     if (sendRequested)
         status->smsTxRequest = SMS_TX_REQUEST_NONE;
 
@@ -305,8 +308,8 @@ void OpMode_RTTY::update(rtxStatus_t *const status, const bool newCfg)
     if (!ptt)
         waitPttRelease = true;
 
-    if (!txRunning && (sendRequested || (ptt && waitPttRelease)) &&
-        (status->txDisable == 0U)) {
+    if (!txRunning && (sendRequested || (ptt && waitPttRelease))
+        && (status->txDisable == 0U)) {
         if (!sendRequested)
             waitPttRelease = false;
         if (startTx()) {

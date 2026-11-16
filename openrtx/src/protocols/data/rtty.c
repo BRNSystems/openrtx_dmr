@@ -12,25 +12,23 @@
 #define RTTY_PI 3.14159265358979323846
 #define RTTY_FRAME_IDLE 7U
 
-struct rtty_character
-{
+struct rtty_character {
     char letter;
     char figure;
 };
 
 static const struct rtty_character ita2_table[32] = {
-    {'\0', '\0'}, {'E', '3'}, {'\n', '\n'}, {'A', '-'},
-    {' ', ' '},   {'S', '\''}, {'I', '8'},  {'U', '7'},
-    {'\r', '\r'}, {'D', '$'}, {'R', '4'}, {'J', '\a'},
-    {'N', ','},   {'F', '!'}, {'C', ':'}, {'K', '('},
-    {'T', '5'},   {'Z', '"'}, {'L', ')'}, {'W', '2'},
-    {'H', '#'},   {'Y', '6'}, {'P', '0'}, {'Q', '1'},
-    {'O', '9'},   {'B', '?'}, {'G', '&'}, {'\0', '\0'},
-    {'M', '.'},   {'X', '/'}, {'V', ';'}, {'\0', '\0'},
+    { '\0', '\0' }, { 'E', '3' },  { '\n', '\n' }, { 'A', '-' },
+    { ' ', ' ' },   { 'S', '\'' }, { 'I', '8' },   { 'U', '7' },
+    { '\r', '\r' }, { 'D', '$' },  { 'R', '4' },   { 'J', '\a' },
+    { 'N', ',' },   { 'F', '!' },  { 'C', ':' },   { 'K', '(' },
+    { 'T', '5' },   { 'Z', '"' },  { 'L', ')' },   { 'W', '2' },
+    { 'H', '#' },   { 'Y', '6' },  { 'P', '0' },   { 'Q', '1' },
+    { 'O', '9' },   { 'B', '?' },  { 'G', '&' },   { '\0', '\0' },
+    { 'M', '.' },   { 'X', '/' },  { 'V', ';' },   { '\0', '\0' },
 };
 
-static bool lookup_character(const char character, uint8_t *code,
-                             bool *figures)
+static bool lookup_character(const char character, uint8_t *code, bool *figures)
 {
     char normalized = character;
 
@@ -83,8 +81,8 @@ static bool load_code(struct rtty_encoder *encoder)
         if (encoder->text_position >= encoder->text_length)
             return false;
 
-        if (!lookup_character(encoder->text[encoder->text_position++],
-                              &code, &desired_figures))
+        if (!lookup_character(encoder->text[encoder->text_position++], &code,
+                              &desired_figures))
             return false;
 
         if (desired_figures != encoder->figures) {
@@ -148,8 +146,8 @@ static bool decode_ita2(struct rtty_decoder *decoder, char *character)
         return false;
     }
 
-    *character = decoder->figures ? ita2_table[decoder->frame_code].figure
-                                  : ita2_table[decoder->frame_code].letter;
+    *character = decoder->figures ? ita2_table[decoder->frame_code].figure :
+                                    ita2_table[decoder->frame_code].letter;
     return (*character != '\0') && (*character != '\a');
 }
 
@@ -164,14 +162,14 @@ static bool decode_sample(struct rtty_decoder *decoder, const int16_t sample,
     decoder->in_phase += alpha * (mixed_i - decoder->in_phase);
     decoder->quadrature += alpha * (mixed_q - decoder->quadrature);
 
-    const float metric = decoder->previous_in_phase * decoder->quadrature -
-                         decoder->previous_quadrature * decoder->in_phase;
-    decoder->frequency_metric += 0.01f *
-                                 (metric - decoder->frequency_metric);
-    const float energy = decoder->in_phase * decoder->in_phase +
-                         decoder->quadrature * decoder->quadrature;
-    if (energy > 64.0f && (decoder->frequency_metric > 0.0f ||
-                           decoder->frequency_metric < 0.0f))
+    const float metric = decoder->previous_in_phase * decoder->quadrature
+                       - decoder->previous_quadrature * decoder->in_phase;
+    decoder->frequency_metric += 0.01f * (metric - decoder->frequency_metric);
+    const float energy = decoder->in_phase * decoder->in_phase
+                       + decoder->quadrature * decoder->quadrature;
+    if (energy > 64.0f
+        && (decoder->frequency_metric > 0.0f
+            || decoder->frequency_metric < 0.0f))
         decoder->mark = decoder->frequency_metric < 0.0f;
 
     decoder->previous_in_phase = decoder->in_phase;
@@ -179,18 +177,17 @@ static bool decode_sample(struct rtty_decoder *decoder, const int16_t sample,
 
     const float previous_cos = decoder->oscillator_cos;
     const float previous_sin = decoder->oscillator_sin;
-    decoder->oscillator_cos = previous_cos * decoder->oscillator_cos_step -
-                              previous_sin * decoder->oscillator_sin_step;
-    decoder->oscillator_sin = previous_sin * decoder->oscillator_cos_step +
-                              previous_cos * decoder->oscillator_sin_step;
+    decoder->oscillator_cos = previous_cos * decoder->oscillator_cos_step
+                            - previous_sin * decoder->oscillator_sin_step;
+    decoder->oscillator_sin = previous_sin * decoder->oscillator_cos_step
+                            + previous_cos * decoder->oscillator_sin_step;
 
     if (!decoder->receiving && (energy > 64.0f)) {
-        const uint32_t bit_samples = (uint32_t)(
-            ((uint64_t)decoder->sample_rate * 1000ULL) /
-            decoder->baud_millihz);
+        const uint32_t bit_samples =
+            (uint32_t)(((uint64_t)decoder->sample_rate * 1000ULL)
+                       / decoder->baud_millihz);
 
-        if (decoder->previous_mark && !decoder->mark &&
-            decoder->start_armed) {
+        if (decoder->previous_mark && !decoder->mark && decoder->start_armed) {
             decoder->receiving = true;
             decoder->half_ticks = 0U;
             decoder->frame_code = 0U;
@@ -231,8 +228,8 @@ static bool decode_sample(struct rtty_decoder *decoder, const int16_t sample,
         return false;
     }
 
-    if ((decoder->half_ticks >= 3U) && (decoder->half_ticks <= 11U) &&
-        ((decoder->half_ticks & 1U) != 0U)) {
+    if ((decoder->half_ticks >= 3U) && (decoder->half_ticks <= 11U)
+        && ((decoder->half_ticks & 1U) != 0U)) {
         const uint8_t bit = (uint8_t)((decoder->half_ticks - 3U) / 2U);
         if (decoder->mark)
             decoder->frame_code |= (uint8_t)(1U << bit);
@@ -244,10 +241,10 @@ static bool decode_sample(struct rtty_decoder *decoder, const int16_t sample,
         const bool valid_stop = decoder->mark;
         decoder->receiving = false;
         decoder->start_armed = valid_stop;
-        decoder->mark_run_samples = valid_stop
-                                        ? (uint32_t)(((uint64_t)decoder->sample_rate * 1000ULL) /
-                                                     decoder->baud_millihz)
-                                        : 0U;
+        decoder->mark_run_samples =
+            valid_stop ? (uint32_t)(((uint64_t)decoder->sample_rate * 1000ULL)
+                                    / decoder->baud_millihz) :
+                         0U;
         return valid_stop && decode_ita2(decoder, character);
     }
 
@@ -259,13 +256,13 @@ bool rtty_encoder_init(struct rtty_encoder *encoder, const char *text,
                        const uint32_t baud_millihz, const uint16_t mark_hz,
                        const uint16_t space_hz, const uint16_t amplitude)
 {
-    if ((encoder == NULL) || !validate_text(text, text_length) ||
-        (sample_rate < 8000U) || (sample_rate > 192000U) ||
-        (baud_millihz == 0U) || (baud_millihz > 10000000U) ||
-        (2ULL * baud_millihz >= (uint64_t)sample_rate * 1000ULL) ||
-        (mark_hz == 0U) || (space_hz == 0U) ||
-        (mark_hz >= sample_rate / 2U) || (space_hz >= sample_rate / 2U) ||
-        (mark_hz == space_hz) || (amplitude == 0U) || (amplitude > 32767U))
+    if ((encoder == NULL) || !validate_text(text, text_length)
+        || (sample_rate < 8000U) || (sample_rate > 192000U)
+        || (baud_millihz == 0U) || (baud_millihz > 10000000U)
+        || (2ULL * baud_millihz >= (uint64_t)sample_rate * 1000ULL)
+        || (mark_hz == 0U) || (space_hz == 0U) || (mark_hz >= sample_rate / 2U)
+        || (space_hz >= sample_rate / 2U) || (mark_hz == space_hz)
+        || (amplitude == 0U) || (amplitude > 32767U))
         return false;
 
     memset(encoder, 0, sizeof(*encoder));
@@ -280,7 +277,8 @@ bool rtty_encoder_init(struct rtty_encoder *encoder, const char *text,
     encoder->preamble_pending = true;
     encoder->sample_phase_step = baud_millihz;
     encoder->mark_phase_step = (uint32_t)(4294967296.0 * mark_hz / sample_rate);
-    encoder->space_phase_step = (uint32_t)(4294967296.0 * space_hz / sample_rate);
+    encoder->space_phase_step =
+        (uint32_t)(4294967296.0 * space_hz / sample_rate);
     encoder->phase_step = encoder->space_phase_step;
     return true;
 }
@@ -289,33 +287,29 @@ bool rtty_decoder_init(struct rtty_decoder *decoder, const uint32_t sample_rate,
                        const uint32_t baud_millihz, const uint16_t mark_hz,
                        const uint16_t space_hz)
 {
-    if ((decoder == NULL) || (sample_rate < 8000U) ||
-        (sample_rate > 192000U) || (baud_millihz == 0U) ||
-        (baud_millihz > 10000000U) ||
-        (2ULL * baud_millihz >= (uint64_t)sample_rate * 1000ULL) ||
-        (mark_hz == 0U) || (space_hz == 0U) ||
-        (mark_hz >= sample_rate / 2U) || (space_hz >= sample_rate / 2U) ||
-        (mark_hz == space_hz))
+    if ((decoder == NULL) || (sample_rate < 8000U) || (sample_rate > 192000U)
+        || (baud_millihz == 0U) || (baud_millihz > 10000000U)
+        || (2ULL * baud_millihz >= (uint64_t)sample_rate * 1000ULL)
+        || (mark_hz == 0U) || (space_hz == 0U) || (mark_hz >= sample_rate / 2U)
+        || (space_hz >= sample_rate / 2U) || (mark_hz == space_hz))
         return false;
 
     memset(decoder, 0, sizeof(*decoder));
     decoder->sample_rate = sample_rate;
     decoder->baud_millihz = baud_millihz;
     decoder->oscillator_cos = 1.0f;
-    decoder->oscillator_sin_step = sinf((float)(2.0 * RTTY_PI *
-                                               ((mark_hz + space_hz) / 2U) /
-                                               sample_rate));
-    decoder->oscillator_cos_step = cosf((float)(2.0 * RTTY_PI *
-                                                ((mark_hz + space_hz) / 2U) /
-                                                sample_rate));
+    decoder->oscillator_sin_step = sinf(
+        (float)(2.0 * RTTY_PI * ((mark_hz + space_hz) / 2U) / sample_rate));
+    decoder->oscillator_cos_step = cosf(
+        (float)(2.0 * RTTY_PI * ((mark_hz + space_hz) / 2U) / sample_rate));
     decoder->previous_mark = true;
     decoder->mark = true;
     return true;
 }
 
-size_t rtty_decode_samples(struct rtty_decoder *decoder,
-                           const int16_t *samples, const size_t sample_count,
-                           char *output, const size_t capacity)
+size_t rtty_decode_samples(struct rtty_decoder *decoder, const int16_t *samples,
+                           const size_t sample_count, char *output,
+                           const size_t capacity)
 {
     if ((decoder == NULL) || (samples == NULL) || (output == NULL))
         return 0U;
@@ -323,8 +317,8 @@ size_t rtty_decode_samples(struct rtty_decoder *decoder,
     size_t output_count = 0U;
     for (size_t i = 0; i < sample_count; i++) {
         char character;
-        if (decode_sample(decoder, samples[i], &character) &&
-            (output_count < capacity))
+        if (decode_sample(decoder, samples[i], &character)
+            && (output_count < capacity))
             output[output_count++] = character;
     }
 
@@ -344,12 +338,11 @@ size_t rtty_generate_samples(struct rtty_encoder *encoder, int16_t *output,
         if ((encoder->half_bits_left == 0U) && !next_segment(encoder))
             break;
 
-        encoder->phase_step = encoder->current_mark
-                                  ? encoder->mark_phase_step
-                                  : encoder->space_phase_step;
-        const float sample = (float)encoder->amplitude *
-                             sinf((float)((double)encoder->phase *
-                                          (2.0 * RTTY_PI / 4294967296.0)));
+        encoder->phase_step = encoder->current_mark ? encoder->mark_phase_step :
+                                                      encoder->space_phase_step;
+        const float sample = (float)encoder->amplitude
+                           * sinf((float)((double)encoder->phase
+                                          * (2.0 * RTTY_PI / 4294967296.0)));
         output[generated++] = (int16_t)sample;
         encoder->phase += encoder->phase_step;
 

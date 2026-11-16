@@ -17,10 +17,15 @@
 #include "interfaces/radio.h"
 #include "protocols/data/aprs.h"
 
-OpMode_APRS::OpMode_APRS() : frameBits(0U), txStream(-1), txPath(-1),
-                             flushBlocks(0U), txRunning(false),
-                             messengerTx(false), encoderFinished(false),
-                             waitPttRelease(true)
+OpMode_APRS::OpMode_APRS()
+    : frameBits(0U)
+    , txStream(-1)
+    , txPath(-1)
+    , flushBlocks(0U)
+    , txRunning(false)
+    , messengerTx(false)
+    , encoderFinished(false)
+    , waitPttRelease(true)
 {
 #ifdef CONFIG_DATA_RX
     rxStream = -1;
@@ -54,8 +59,9 @@ void OpMode_APRS::disable()
 
 bool OpMode_APRS::startTx(const bool message)
 {
-    if (!message && ((state.gps_data.fix_quality == 0U) ||
-                     (state.gps_data.fix_type < FIX_TYPE_2D)))
+    if (!message
+        && ((state.gps_data.fix_quality == 0U)
+            || (state.gps_data.fix_type < FIX_TYPE_2D)))
         return false;
 
 #ifdef CONFIG_DATA_RX
@@ -64,8 +70,8 @@ bool OpMode_APRS::startTx(const bool message)
 
     struct ax25_address source = {};
     size_t callLength = 0U;
-    while ((callLength < sizeof(source.callsign) - 1U) &&
-           (state.settings.callsign[callLength] != '\0')) {
+    while ((callLength < sizeof(source.callsign) - 1U)
+           && (state.settings.callsign[callLength] != '\0')) {
         char character = state.settings.callsign[callLength];
         if ((character >= 'a') && (character <= 'z'))
             character = (char)(character - 'a' + 'A');
@@ -77,22 +83,23 @@ bool OpMode_APRS::startTx(const bool message)
 
     frame = std::make_unique<uint8_t[]>(AX25_FRAME_CAPACITY);
     memset(frame.get(), 0x7e, TX_PREAMBLE_FLAGS);
-    const bool encoded = message
-        ? aprs_encode_message_frame(&source, state.settings.aprs_message_to,
-                                    state.settings.aprs_message_text,
-                                    frame.get() + TX_PREAMBLE_FLAGS,
-                                    AX25_FRAME_CAPACITY - TX_PREAMBLE_FLAGS,
-                                    &frameBits)
-        : aprs_encode_position_frame(&source, state.gps_data.latitude,
-                                     state.gps_data.longitude, '/', '>', "",
-                                     frame.get() + TX_PREAMBLE_FLAGS,
-                                     AX25_FRAME_CAPACITY - TX_PREAMBLE_FLAGS,
-                                     &frameBits);
+    const bool encoded =
+        message ?
+            aprs_encode_message_frame(&source, state.settings.aprs_message_to,
+                                      state.settings.aprs_message_text,
+                                      frame.get() + TX_PREAMBLE_FLAGS,
+                                      AX25_FRAME_CAPACITY - TX_PREAMBLE_FLAGS,
+                                      &frameBits) :
+            aprs_encode_position_frame(&source, state.gps_data.latitude,
+                                       state.gps_data.longitude, '/', '>', "",
+                                       frame.get() + TX_PREAMBLE_FLAGS,
+                                       AX25_FRAME_CAPACITY - TX_PREAMBLE_FLAGS,
+                                       &frameBits);
     if (encoded)
         frameBits += TX_PREAMBLE_FLAGS * 8U;
-    if (!encoded ||
-        !ax25_modulator_init(&modulator, frame.get(), AX25_FRAME_CAPACITY,
-                             frameBits, TX_SAMPLE_RATE, 10000U)) {
+    if (!encoded
+        || !ax25_modulator_init(&modulator, frame.get(), AX25_FRAME_CAPACITY,
+                                frameBits, TX_SAMPLE_RATE, 10000U)) {
         frame.reset();
         return false;
     }
@@ -108,7 +115,8 @@ bool OpMode_APRS::startTx(const bool message)
 
     radio_enableTx();
     txStream = audioStream_start(txPath, sampleBuffer.get(), TX_BUFFER_SAMPLES,
-                                 TX_SAMPLE_RATE, STREAM_OUTPUT | BUF_CIRC_DOUBLE);
+                                 TX_SAMPLE_RATE,
+                                 STREAM_OUTPUT | BUF_CIRC_DOUBLE);
     if (txStream < 0) {
         radio_disableRtx();
         audioPath_release(txPath);
@@ -148,7 +156,7 @@ void OpMode_APRS::updateTx(rtxStatus_t *const status)
     }
 
     const size_t generated = ax25_modulator_generate(&modulator, idleBuffer,
-                                                      TX_BLOCK_SAMPLES);
+                                                     TX_BLOCK_SAMPLES);
     if (generated < TX_BLOCK_SAMPLES) {
         memset(idleBuffer + generated, 0,
                (TX_BLOCK_SAMPLES - generated) * sizeof(stream_sample_t));
@@ -268,8 +276,8 @@ void OpMode_APRS::updateRx(rtxStatus_t *const status)
                              &textLength))
         return;
 
-    if (!callsign_matches(addressee, state.settings.callsign) &&
-        !callsign_matches(addressee, "ALL"))
+    if (!callsign_matches(addressee, state.settings.callsign)
+        && !callsign_matches(addressee, "ALL"))
         return;
 
     strncpy(status->smsRxSourceCall, source.callsign,
@@ -320,8 +328,8 @@ void OpMode_APRS::update(rtxStatus_t *const status, const bool newCfg)
     if (!ptt)
         waitPttRelease = true;
 
-    if (!txRunning && (sendRequested || (ptt && waitPttRelease)) &&
-        (status->txDisable == 0U)) {
+    if (!txRunning && (sendRequested || (ptt && waitPttRelease))
+        && (status->txDisable == 0U)) {
         if (!sendRequested)
             waitPttRelease = false;
         if (startTx(sendRequested)) {

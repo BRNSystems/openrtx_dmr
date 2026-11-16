@@ -15,8 +15,8 @@ TEST_CASE("EV1527 encoding preserves bit and sync timings", "[ook]")
     struct ook_pulse pulses[50];
     size_t count = 0U;
 
-    REQUIRE(ook_encode(OOK_PROTOCOL_EV1527, 0xABCDEU, 5U, 0U, 350U, 1U,
-                       pulses, 50U, &count));
+    REQUIRE(ook_encode(OOK_PROTOCOL_EV1527, 0xABCDEU, 5U, 0U, 350U, 1U, pulses,
+                       50U, &count));
     REQUIRE(count == 50U);
     REQUIRE(pulses[0].carrier_on);
     REQUIRE(pulses[0].duration_us == 1050U);
@@ -34,8 +34,8 @@ TEST_CASE("PT2262 emits each trit as its two encoded symbols", "[ook]")
     struct ook_pulse pulses[14];
     size_t count = 0U;
 
-    REQUIRE(ook_encode(OOK_PROTOCOL_PT2262, 0b000110U, 3U, 0U, 350U, 1U,
-                       pulses, 14U, &count));
+    REQUIRE(ook_encode(OOK_PROTOCOL_PT2262, 0b000110U, 3U, 0U, 350U, 1U, pulses,
+                       14U, &count));
     REQUIRE(count == 14U);
     REQUIRE(pulses[0].carrier_on);
     REQUIRE(pulses[0].duration_us == 350U);
@@ -52,8 +52,8 @@ TEST_CASE("Inverted rc-switch protocol inverts carrier levels", "[ook]")
     struct ook_pulse pulses[8];
     size_t count = 0U;
 
-    REQUIRE(ook_encode(OOK_PROTOCOL_RCSWITCH, 5U, 3U, 6U, 450U, 1U,
-                       pulses, 8U, &count));
+    REQUIRE(ook_encode(OOK_PROTOCOL_RCSWITCH, 5U, 3U, 6U, 450U, 1U, pulses, 8U,
+                       &count));
     REQUIRE(count == 8U);
     REQUIRE_FALSE(pulses[0].carrier_on);
     REQUIRE(pulses[0].duration_us == 900U);
@@ -68,18 +68,18 @@ TEST_CASE("OOK validation fails without writing a partial sequence", "[ook]")
     struct ook_pulse pulses[49];
     size_t count = 99U;
 
-    REQUIRE_FALSE(ook_encode(OOK_PROTOCOL_EV1527, 0xABCDEU, 5U, 0U, 350U,
-                             1U, pulses, 49U, &count));
-    REQUIRE(count == 0U);
-    REQUIRE_FALSE(ook_encode(OOK_PROTOCOL_PT2262, 3U, 1U, 0U, 350U, 1U,
+    REQUIRE_FALSE(ook_encode(OOK_PROTOCOL_EV1527, 0xABCDEU, 5U, 0U, 350U, 1U,
                              pulses, 49U, &count));
+    REQUIRE(count == 0U);
+    REQUIRE_FALSE(ook_encode(OOK_PROTOCOL_PT2262, 3U, 1U, 0U, 350U, 1U, pulses,
+                             49U, &count));
 }
 TEST_CASE("OOK rejects bit counts beyond 32", "[ook]")
 {
     REQUIRE(ook_validate(OOK_PROTOCOL_RCSWITCH, 1U, 32U, 1U, 350U, 1U));
     REQUIRE_FALSE(ook_validate(OOK_PROTOCOL_RCSWITCH, 1U, 33U, 1U, 350U, 1U));
-    REQUIRE_FALSE(ook_validate(OOK_PROTOCOL_MANCHESTER, 1U, 200U, 0U, 350U,
-                               1U));
+    REQUIRE_FALSE(
+        ook_validate(OOK_PROTOCOL_MANCHESTER, 1U, 200U, 0U, 350U, 1U));
     REQUIRE_FALSE(ook_validate(OOK_PROTOCOL_RCSWITCH, 1U, 8U, 8U, 350U, 1U));
 }
 

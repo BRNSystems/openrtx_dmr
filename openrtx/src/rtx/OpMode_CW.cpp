@@ -19,16 +19,16 @@
 #include "interfaces/radio.h"
 #include "protocols/data/cw.h"
 
-OpMode_CW::OpMode_CW() : pulseCount(0U), transmitting(false),
-                         carrierTx(true), waitPttRelease(true)
+OpMode_CW::OpMode_CW()
+    : pulseCount(0U), transmitting(false), carrierTx(true), waitPttRelease(true)
 {
     txStream = -1;
     txPath = -1;
     pulseIndex = 0U;
     pulseSamplesRemaining = 0U;
     tonePhase = 0U;
-    tonePhaseStep = (uint32_t)(4294967296.0 * CW_DEFAULT_TONE_HZ /
-                               TX_SAMPLE_RATE);
+    tonePhaseStep =
+        (uint32_t)(4294967296.0 * CW_DEFAULT_TONE_HZ / TX_SAMPLE_RATE);
     carrierReadyAt = 0;
     carrierPending = false;
     messengerTx = false;
@@ -72,9 +72,8 @@ bool OpMode_CW::startTx()
                                       sizeof(state.settings.cw_text));
     const size_t capacity = CW_MAX_TEXT_LENGTH * 13U;
     pulses = std::make_unique<struct ook_pulse[]>(capacity);
-    if (!cw_encode(state.settings.cw_text, textLength,
-                   state.settings.cw_wpm, pulses.get(), capacity,
-                   &pulseCount)) {
+    if (!cw_encode(state.settings.cw_text, textLength, state.settings.cw_wpm,
+                   pulses.get(), capacity, &pulseCount)) {
         pulses.reset();
         pulseCount = 0U;
         return false;
@@ -101,7 +100,8 @@ bool OpMode_CW::startTx()
 
     radio_enableTx();
     txStream = audioStream_start(txPath, sampleBuffer.get(), TX_BUFFER_SAMPLES,
-                                 TX_SAMPLE_RATE, STREAM_OUTPUT | BUF_CIRC_DOUBLE);
+                                 TX_SAMPLE_RATE,
+                                 STREAM_OUTPUT | BUF_CIRC_DOUBLE);
     if (txStream < 0) {
         radio_disableRtx();
         audioPath_release(txPath);
@@ -148,16 +148,18 @@ void OpMode_CW::updateTx(rtxStatus_t *const status)
     while ((generated < TX_BLOCK_SAMPLES) && (pulseIndex < pulseCount)) {
         if (pulseSamplesRemaining == 0U) {
             pulseSamplesRemaining =
-                (uint32_t)(((uint64_t)pulses[pulseIndex].duration_us *
-                            TX_SAMPLE_RATE + 500000U) / 1000000U);
+                (uint32_t)(((uint64_t)pulses[pulseIndex].duration_us
+                                * TX_SAMPLE_RATE
+                            + 500000U)
+                           / 1000000U);
             if (pulseSamplesRemaining == 0U)
                 pulseSamplesRemaining = 1U;
         }
 
         if (pulses[pulseIndex].carrier_on) {
-            const float phase = (float)((double)tonePhase *
-                                        (2.0 * 3.14159265358979323846 /
-                                         4294967296.0));
+            const float phase =
+                (float)((double)tonePhase
+                        * (2.0 * 3.14159265358979323846 / 4294967296.0));
             idleBuffer[generated] = (stream_sample_t)(10000.0f * sinf(phase));
             tonePhase += tonePhaseStep;
         } else {
@@ -214,9 +216,10 @@ bool OpMode_CW::startRx()
 
     rxBuffer = std::make_unique<stream_sample_t[]>(2U * RX_BLOCK_SAMPLES);
     memset(rxBuffer.get(), 0, 2U * RX_BLOCK_SAMPLES * sizeof(stream_sample_t));
-    const uint8_t wordsPerMinute = (state.settings.cw_wpm >= 5U) &&
-                                   (state.settings.cw_wpm <= 60U)
-                                       ? state.settings.cw_wpm : 20U;
+    const uint8_t wordsPerMinute = (state.settings.cw_wpm >= 5U)
+                                        && (state.settings.cw_wpm <= 60U) ?
+                                       state.settings.cw_wpm :
+                                       20U;
     if (!cw_decoder_init(&decoder, 24000U, wordsPerMinute,
                          CW_DEFAULT_TONE_HZ)) {
         audioPath_release(rxPath);
@@ -225,9 +228,8 @@ bool OpMode_CW::startRx()
         return false;
     }
 
-    rxStream = audioStream_start(rxPath, rxBuffer.get(),
-                                 2U * RX_BLOCK_SAMPLES, 24000U,
-                                 STREAM_INPUT | BUF_CIRC_DOUBLE);
+    rxStream = audioStream_start(rxPath, rxBuffer.get(), 2U * RX_BLOCK_SAMPLES,
+                                 24000U, STREAM_INPUT | BUF_CIRC_DOUBLE);
     if (rxStream < 0) {
         audioPath_release(rxPath);
         rxPath = -1;
@@ -250,8 +252,8 @@ void OpMode_CW::updateRx(rtxStatus_t *const status)
     const size_t count = cw_decoder_process(&decoder, block.data, block.len,
                                             text, sizeof(text));
     size_t length = strnlen(status->cwRxText, sizeof(status->cwRxText));
-    for (size_t i = 0U; (i < count) &&
-                       (length + 1U < sizeof(status->cwRxText)); i++)
+    for (size_t i = 0U; (i < count) && (length + 1U < sizeof(status->cwRxText));
+         i++)
         status->cwRxText[length++] = text[i];
     status->cwRxText[length] = '\0';
 }
@@ -285,8 +287,8 @@ void OpMode_CW::update(rtxStatus_t *const status, const bool newCfg)
     if (!ptt)
         waitPttRelease = true;
 
-    if (!transmitting && (sendRequested || (ptt && waitPttRelease)) &&
-        (status->txDisable == 0U)) {
+    if (!transmitting && (sendRequested || (ptt && waitPttRelease))
+        && (status->txDisable == 0U)) {
         if (!sendRequested)
             waitPttRelease = false;
         if (startTx()) {
@@ -315,8 +317,7 @@ void OpMode_CW::update(rtxStatus_t *const status, const bool newCfg)
         }
     } else if (transmitting) {
         updateTx(status);
-    } else if (!ptt &&
-               (state.settings.cw_keying == CW_KEYING_AUDIO)) {
+    } else if (!ptt && (state.settings.cw_keying == CW_KEYING_AUDIO)) {
 #ifdef CONFIG_DATA_RX
         updateRx(status);
 #endif

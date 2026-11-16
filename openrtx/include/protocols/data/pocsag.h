@@ -18,21 +18,21 @@
 extern "C" {
 #endif
 
-#define POCSAG_SYNC_WORD          0x7CD215D8UL
-#define POCSAG_IDLE_WORD          0x7A89C197UL
-#define POCSAG_MAX_RIC            0x1FFFFFUL   ///< 21 bit capcode.
-#define POCSAG_ANY_RIC            0xFFFFFFFFUL ///< pocsag_decode(): any RIC.
-#define POCSAG_MAX_MESSAGE_LENGTH 40U          ///< Longest alphanumeric page.
-#define POCSAG_PREAMBLE_BYTES     72U          ///< 576 bits of 1010...
-#define POCSAG_BATCH_WORDS        16U
-#define POCSAG_BATCH_BYTES        (4U + POCSAG_BATCH_WORDS * 4U)
-#define POCSAG_BATCH_COUNT        2U
+#define POCSAG_SYNC_WORD 0x7CD215D8UL
+#define POCSAG_IDLE_WORD 0x7A89C197UL
+#define POCSAG_MAX_RIC 0x1FFFFFUL     ///< 21 bit capcode.
+#define POCSAG_ANY_RIC 0xFFFFFFFFUL   ///< pocsag_decode(): any RIC.
+#define POCSAG_MAX_MESSAGE_LENGTH 40U ///< Longest alphanumeric page.
+#define POCSAG_PREAMBLE_BYTES 72U     ///< 576 bits of 1010...
+#define POCSAG_BATCH_WORDS 16U
+#define POCSAG_BATCH_BYTES (4U + POCSAG_BATCH_WORDS * 4U)
+#define POCSAG_BATCH_COUNT 2U
 
 /**
  * Size of every frame pocsag_encode() produces: preamble plus two batches.
  */
-#define POCSAG_MAX_FRAME_SIZE (POCSAG_PREAMBLE_BYTES \
-                               + POCSAG_BATCH_COUNT * POCSAG_BATCH_BYTES)
+#define POCSAG_MAX_FRAME_SIZE \
+    (POCSAG_PREAMBLE_BYTES + POCSAG_BATCH_COUNT * POCSAG_BATCH_BYTES)
 
 /**
  * Encode an alphanumeric page.

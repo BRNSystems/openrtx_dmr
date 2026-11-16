@@ -21,13 +21,17 @@
  */
 static constexpr int FRAMES_PER_UPDATE = 6;
 
-OpMode_DMR::OpMode_DMR() : rxAudioPath(-1), txAudioPath(-1),
-                           radioState(DMR_RADIO_RX), linkOk(false),
-                           codecOk(false), transmitting(false),
-                           callActive(false), rxSynced(false),
-                           encoderStarts(0)
+OpMode_DMR::OpMode_DMR()
+    : rxAudioPath(-1)
+    , txAudioPath(-1)
+    , radioState(DMR_RADIO_RX)
+    , linkOk(false)
+    , codecOk(false)
+    , transmitting(false)
+    , callActive(false)
+    , rxSynced(false)
+    , encoderStarts(0)
 {
-
 }
 
 OpMode_DMR::~OpMode_DMR()
@@ -38,14 +42,14 @@ OpMode_DMR::~OpMode_DMR()
 void OpMode_DMR::enable()
 {
     int codecRet = ambe_init();
-    int linkRet  = dmr_enable();
+    int linkRet = dmr_enable();
 
-    codecOk      = (codecRet == 0);
-    linkOk       = (linkRet == 0);
-    radioState   = DMR_RADIO_RX;
+    codecOk = (codecRet == 0);
+    linkOk = (linkRet == 0);
+    radioState = DMR_RADIO_RX;
     transmitting = false;
-    callActive   = false;
-    rxSynced     = false;
+    callActive = false;
+    rxSynced = false;
 
 #ifdef ENABLE_STDIO
     printf("dmr enable: codec %d, link layer %d\r\n", codecRet, linkRet);
@@ -57,33 +61,31 @@ void OpMode_DMR::disable()
     stopTxAudio();
     stopRxAudio();
 
-    if(linkOk)
+    if (linkOk)
         dmr_disable();
 
     radio_disableRtx();
     ambe_terminate();
 
-    linkOk       = false;
-    codecOk      = false;
+    linkOk = false;
+    codecOk = false;
     transmitting = false;
-    callActive   = false;
+    callActive = false;
     platform_ledOff(GREEN);
     platform_ledOff(RED);
 }
 
 void OpMode_DMR::update(rtxStatus_t *const status, const bool newCfg)
 {
-    if(linkOk == false)
-    {
+    if (linkOk == false) {
         sleepFor(0, 30);
         return;
     }
 
-    if(newCfg || (status->opStatus == OFF))
+    if (newCfg || (status->opStatus == OFF))
         configure(status);
 
-    if(status->opStatus == OFF)
-    {
+    if (status->opStatus == OFF) {
         radio_enableRx();
         status->opStatus = RX;
     }
@@ -92,13 +94,13 @@ void OpMode_DMR::update(rtxStatus_t *const status, const bool newCfg)
     txState(status);
     rxState(status);
 
-    if(radioState == DMR_RADIO_TX)
+    if (radioState == DMR_RADIO_TX)
         platform_ledOn(RED);
     else
         platform_ledOff(RED);
 
     // Green as in OpenGD77: on while locked on a DMR signal
-    if(callActive || rxSynced)
+    if (callActive || rxSynced)
         platform_ledOn(GREEN);
     else
         platform_ledOff(GREEN);
@@ -115,20 +117,19 @@ void OpMode_DMR::configure(const rtxStatus_t *const status)
 {
     struct dmrConfig cfg;
 
-    cfg.ownId       = status->dmrOwnId;
-    cfg.dstId       = status->dmrDstId;
-    cfg.colorCode   = status->dmrColorCode;
-    cfg.timeslot    = (status->dmrTimeslot == 2) ? 2 : 1;
+    cfg.ownId = status->dmrOwnId;
+    cfg.dstId = status->dmrDstId;
+    cfg.colorCode = status->dmrColorCode;
+    cfg.timeslot = (status->dmrTimeslot == 2) ? 2 : 1;
     cfg.privateCall = status->dmrPrivate;
-    cfg.repeater    = (status->rxFrequency != status->txFrequency);
-    cfg.tgFilter    = status->dmrTgFilter;
-    cfg.ccAny       = status->dmrCcAny;
+    cfg.repeater = (status->rxFrequency != status->txFrequency);
+    cfg.tgFilter = status->dmrTgFilter;
+    cfg.ccAny = status->dmrCcAny;
     cfg.rxGroupSize = 0;
 
-    if(status->dmrRxGroup != NULL)
-    {
+    if (status->dmrRxGroup != NULL) {
         size_t size = status->dmrRxGroupSize;
-        if(size > DMR_RX_GROUP_SIZE)
+        if (size > DMR_RX_GROUP_SIZE)
             size = DMR_RX_GROUP_SIZE;
 
         memcpy(cfg.rxGroup, status->dmrRxGroup, size * sizeof(uint32_t));
@@ -141,17 +142,14 @@ void OpMode_DMR::configure(const rtxStatus_t *const status)
 void OpMode_DMR::followRadioState(rtxStatus_t *const status)
 {
     enum dmrRadioState wanted = dmr_radioState();
-    if(wanted == radioState)
+    if (wanted == radioState)
         return;
 
-    if((wanted == DMR_RADIO_TX) && (status->txDisable == 0))
-    {
+    if ((wanted == DMR_RADIO_TX) && (status->txDisable == 0)) {
         radio_enableTx();
         dmr_armPa(true);
         status->opStatus = TX;
-    }
-    else
-    {
+    } else {
         dmr_armPa(false);
         radio_enableRx();
         status->opStatus = RX;
@@ -166,49 +164,44 @@ void OpMode_DMR::rxState(rtxStatus_t *const status)
     uint8_t frame[DMR_VOICE_FRAME_BYTES];
 
     dmr_getCallInfo(&info);
-    status->dmrRxSrc    = info.srcId;
-    status->dmrRxDst    = info.dstId;
+    status->dmrRxSrc = info.srcId;
+    status->dmrRxDst = info.dstId;
     status->dmrRxActive = info.active;
-    status->dmrRxCc     = info.colorCode;
+    status->dmrRxCc = info.colorCode;
     status->dmrRxPrivate = info.privateCall;
-    callActive          = info.active;
-    rxSynced            = info.synced;
+    callActive = info.active;
+    rxSynced = info.synced;
 
-    if(info.active && (transmitting == false) && codecOk)
-    {
-        if(audioPath_getStatus(rxAudioPath) != PATH_OPEN)
+    if (info.active && (transmitting == false) && codecOk) {
+        if (audioPath_getStatus(rxAudioPath) != PATH_OPEN)
             rxAudioPath = audioPath_request(SOURCE_MCU, SINK_SPK, PRIO_RX);
 
-        if((audioPath_getStatus(rxAudioPath) == PATH_OPEN)
-           && (ambeCodec_running() == false))
+        if ((audioPath_getStatus(rxAudioPath) == PATH_OPEN)
+            && (ambeCodec_running() == false))
             ambeCodec_startDecode(rxAudioPath);
     }
 
-    for(int i = 0; i < FRAMES_PER_UPDATE; i++)
-    {
-        if(dmr_popRxFrame(frame) < 0)
+    for (int i = 0; i < FRAMES_PER_UPDATE; i++) {
+        if (dmr_popRxFrame(frame) < 0)
             break;
 
-        if(ambeCodec_running() && (transmitting == false))
+        if (ambeCodec_running() && (transmitting == false))
             ambeCodec_pushFrame(frame);
     }
 
     // Call over and queued audio played: close the speaker path
-    if((info.active == false) && (transmitting == false)
-       && (ambeCodec_queued() == 0))
+    if ((info.active == false) && (transmitting == false)
+        && (ambeCodec_queued() == 0))
         stopRxAudio();
 }
 
 void OpMode_DMR::txState(rtxStatus_t *const status)
 {
     uint8_t frame[DMR_VOICE_FRAME_BYTES];
-    bool    ptt = platform_getPttStatus();
-    bool    canTx = codecOk && (status->txDisable == 0)
-                 && (status->dmrOwnId != 0);
+    bool ptt = platform_getPttStatus();
+    bool canTx = codecOk && (status->txDisable == 0) && (status->dmrOwnId != 0);
 
-    if(ptt && canTx && (transmitting == false)
-       && (dmr_txActive() == false))
-    {
+    if (ptt && canTx && (transmitting == false) && (dmr_txActive() == false)) {
         stopRxAudio();
         txAudioPath = audioPath_request(SOURCE_MIC, SINK_MCU, PRIO_TX);
         dmr_startTx();
@@ -216,7 +209,7 @@ void OpMode_DMR::txState(rtxStatus_t *const status)
         encoderStarts = 0;
     }
 
-    if(transmitting == false)
+    if (transmitting == false)
         return;
 
     /*
@@ -224,22 +217,20 @@ void OpMode_DMR::txState(rtxStatus_t *const status)
      * the microphone comes over I2S, the HR_C6000 only clocks it after the
      * vocoder encode has been started. Retried if the stream fails to start.
      */
-    if((ambeCodec_running() == false) && (dmr_radioState() == DMR_RADIO_TX)
-       && (audioPath_getStatus(txAudioPath) == PATH_OPEN)) {
+    if ((ambeCodec_running() == false) && (dmr_radioState() == DMR_RADIO_TX)
+        && (audioPath_getStatus(txAudioPath) == PATH_OPEN)) {
         ambeCodec_startEncode(txAudioPath);
         encoderStarts++;
     }
 
-    for(int i = 0; i < FRAMES_PER_UPDATE; i++)
-    {
-        if(ambeCodec_popFrame(frame) < 0)
+    for (int i = 0; i < FRAMES_PER_UPDATE; i++) {
+        if (ambeCodec_popFrame(frame) < 0)
             break;
 
         dmr_pushTxFrame(frame);
     }
 
-    if((ptt == false) || dmr_txFailed() || (status->txDisable != 0))
-    {
+    if ((ptt == false) || dmr_txFailed() || (status->txDisable != 0)) {
         dmr_stopTx();
         stopTxAudio();
         transmitting = false;
@@ -253,7 +244,7 @@ void OpMode_DMR::txState(rtxStatus_t *const status)
 
 void OpMode_DMR::stopRxAudio()
 {
-    if(audioPath_getStatus(rxAudioPath) == PATH_CLOSED)
+    if (audioPath_getStatus(rxAudioPath) == PATH_CLOSED)
         return;
 
     ambeCodec_stop();
@@ -263,7 +254,7 @@ void OpMode_DMR::stopRxAudio()
 
 void OpMode_DMR::stopTxAudio()
 {
-    if(audioPath_getStatus(txAudioPath) == PATH_CLOSED)
+    if (audioPath_getStatus(txAudioPath) == PATH_CLOSED)
         return;
 
     ambeCodec_stop();

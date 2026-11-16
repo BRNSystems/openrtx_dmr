@@ -12,9 +12,9 @@
 
 TEST_CASE("AX.25 UI frame adds flags, addresses, payload, and FCS", "[ax25]")
 {
-    const struct ax25_address destination = {{"APRS"}, 0U};
-    const struct ax25_address source = {{"N0CALL"}, 7U};
-    const uint8_t information[] = {'!', '>'};
+    const struct ax25_address destination = { { "APRS" }, 0U };
+    const struct ax25_address source = { { "N0CALL" }, 7U };
+    const uint8_t information[] = { '!', '>' };
     uint8_t frame[128] = {};
     size_t bits = 0U;
 
@@ -25,8 +25,8 @@ TEST_CASE("AX.25 UI frame adds flags, addresses, payload, and FCS", "[ax25]")
     uint8_t closingFlag = 0U;
     for (uint8_t bit = 0; bit < 8U; bit++) {
         const size_t position = bits - 8U + bit;
-        closingFlag |= (uint8_t)(((frame[position >> 3] >>
-                                   (position & 7U)) & 1U) << bit);
+        closingFlag |=
+            (uint8_t)(((frame[position >> 3] >> (position & 7U)) & 1U) << bit);
     }
     REQUIRE(closingFlag == 0x7EU);
 
@@ -42,29 +42,27 @@ TEST_CASE("AX.25 UI frame adds flags, addresses, payload, and FCS", "[ax25]")
     REQUIRE(std::strcmp(decodedSource.callsign, "N0CALL") == 0);
     REQUIRE(decodedSource.ssid == 7U);
     REQUIRE(decodedLength == sizeof(information));
-    REQUIRE(std::memcmp(decodedInformation, information,
-                        sizeof(information)) == 0);
+    REQUIRE(std::memcmp(decodedInformation, information, sizeof(information))
+            == 0);
 
     frame[(bits - 16U) >> 3] ^= 0x01U;
-    REQUIRE_FALSE(ax25_decode_ui(frame, sizeof(frame), bits,
-                                 &decodedDestination, &decodedSource,
-                                 decodedInformation,
-                                 sizeof(decodedInformation), &decodedLength));
+    REQUIRE_FALSE(ax25_decode_ui(
+        frame, sizeof(frame), bits, &decodedDestination, &decodedSource,
+        decodedInformation, sizeof(decodedInformation), &decodedLength));
 }
 
 TEST_CASE("AX.25 rejects malformed callsigns and oversized paths", "[ax25]")
 {
-    const struct ax25_address destination = {{"APRS"}, 0U};
-    const struct ax25_address source = {{"BAD!"}, 0U};
-    const uint8_t information[] = {'x'};
+    const struct ax25_address destination = { { "APRS" }, 0U };
+    const struct ax25_address source = { { "BAD!" }, 0U };
+    const uint8_t information[] = { 'x' };
     uint8_t frame[32] = {};
     size_t bits = 0U;
 
     REQUIRE_FALSE(ax25_encode_ui(&destination, &source, nullptr, 0U,
                                  information, sizeof(information), frame,
                                  sizeof(frame), &bits));
-    REQUIRE_FALSE(ax25_encode_ui(&destination, &destination, nullptr,
-                                 AX25_MAX_PATH + 1U, information,
-                                 sizeof(information), frame, sizeof(frame),
-                                 &bits));
+    REQUIRE_FALSE(ax25_encode_ui(
+        &destination, &destination, nullptr, AX25_MAX_PATH + 1U, information,
+        sizeof(information), frame, sizeof(frame), &bits));
 }

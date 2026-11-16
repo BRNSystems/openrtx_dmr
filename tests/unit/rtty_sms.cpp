@@ -10,7 +10,8 @@
 
 #include "protocols/data/rtty_sms.h"
 
-TEST_CASE("RTTY SMS envelope round-trips IDs, sequence, and text", "[rtty][sms]")
+TEST_CASE("RTTY SMS envelope round-trips IDs, sequence, and text",
+          "[rtty][sms]")
 {
     struct rtty_sms_packet sent = {};
     sent.source = 123456U;
@@ -31,7 +32,8 @@ TEST_CASE("RTTY SMS envelope round-trips IDs, sequence, and text", "[rtty][sms]"
     REQUIRE(std::strcmp(received.text, sent.text) == 0);
 }
 
-TEST_CASE("RTTY SMS envelope rejects corruption and unsupported text", "[rtty][sms]")
+TEST_CASE("RTTY SMS envelope rejects corruption and unsupported text",
+          "[rtty][sms]")
 {
     struct rtty_sms_packet packet = {};
     packet.source = 1U;

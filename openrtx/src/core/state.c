@@ -20,7 +20,7 @@
 #include "rtx/rtx.h"
 
 // Settings and VFO are saved once a change has been stable this long
-#define SETTINGS_SAVE_DELAY_MS   2000
+#define SETTINGS_SAVE_DELAY_MS 2000
 #define SETTINGS_CHECK_PERIOD_MS 500
 
 #ifdef ENABLE_STDIO
@@ -119,14 +119,15 @@ void state_flushSettings(const channel_t *vfo)
         return;
     checkedAt = now;
 
-    const uint16_t crc = crc_ccitt(&state.settings, sizeof(state.settings)) ^
-                         crc_ccitt(vfo, sizeof(*vfo));
+    const uint16_t crc = crc_ccitt(&state.settings, sizeof(state.settings))
+                       ^ crc_ccitt(vfo, sizeof(*vfo));
 
     // What was loaded at boot is already stored
     if (!primed) {
 #ifdef ENABLE_STDIO
         printf("settings: boot load %d, vfo load %d, dmr id %lu, mode %u, "
-               "rx %lu\r\n", bootSettingsRet, bootVfoRet,
+               "rx %lu\r\n",
+               bootSettingsRet, bootVfoRet,
                (unsigned long)state.settings.dmr_id, vfo->mode,
                (unsigned long)vfo->rx_frequency);
 #endif
@@ -142,8 +143,8 @@ void state_flushSettings(const channel_t *vfo)
         return;
     }
 
-    if ((crc == savedCrc) || ((now - changedAt) < SETTINGS_SAVE_DELAY_MS) ||
-        platform_getPttStatus() || rtx_isTransmitting())
+    if ((crc == savedCrc) || ((now - changedAt) < SETTINGS_SAVE_DELAY_MS)
+        || platform_getPttStatus() || rtx_isTransmitting())
         return;
 
     // Never store a brightness of 0, to avoid booting with a black screen
@@ -156,8 +157,8 @@ void state_flushSettings(const channel_t *vfo)
     savedCrc = crc;
 #ifdef ENABLE_STDIO
     printf("settings: save %d, dmr id %lu, mode %u, rx %lu "
-           "(boot load %d, vfo load %d)\r\n", ret,
-           (unsigned long)state.settings.dmr_id, vfo->mode,
+           "(boot load %d, vfo load %d)\r\n",
+           ret, (unsigned long)state.settings.dmr_id, vfo->mode,
            (unsigned long)vfo->rx_frequency, bootSettingsRet, bootVfoRet);
 #else
     (void)ret;

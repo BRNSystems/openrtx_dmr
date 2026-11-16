@@ -20,8 +20,7 @@ extern "C" {
 #define RTTY_SMS_BROADCAST 0xFFFFFFU
 
 /** Printable SMS packet carried as an ITA2 RTTY text frame. */
-struct rtty_sms_packet
-{
+struct rtty_sms_packet {
     uint32_t source;
     uint32_t destination;
     uint8_t sequence;

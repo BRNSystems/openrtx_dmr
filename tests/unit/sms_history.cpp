@@ -12,8 +12,8 @@
 
 #include "protocols/data/sms_history.h"
 
-static constexpr size_t FLASH_SIZE =
-    SMS_HISTORY_SECTOR_SIZE * SMS_HISTORY_SECTOR_COUNT;
+static constexpr size_t FLASH_SIZE = SMS_HISTORY_SECTOR_SIZE
+                                   * SMS_HISTORY_SECTOR_COUNT;
 static std::array<uint8_t, FLASH_SIZE> flash;
 
 static int fakeRead(void *, const uint32_t offset, void *data,
@@ -41,9 +41,9 @@ static int fakeWrite(void *, const uint32_t offset, const void *data,
 
 static int fakeErase(void *, const uint32_t offset, const size_t length)
 {
-    if (((offset % SMS_HISTORY_SECTOR_SIZE) != 0U) ||
-        ((length % SMS_HISTORY_SECTOR_SIZE) != 0U) ||
-        ((offset + length) > flash.size()))
+    if (((offset % SMS_HISTORY_SECTOR_SIZE) != 0U)
+        || ((length % SMS_HISTORY_SECTOR_SIZE) != 0U)
+        || ((offset + length) > flash.size()))
         return -1;
     memset(flash.data() + offset, 0xFF, length);
     return 0;
@@ -60,10 +60,12 @@ static struct sms_history_entry makeEntry(const uint32_t number)
     return entry;
 }
 
-TEST_CASE("SMS history preserves newest entries across sector rollover", "[sms]")
+TEST_CASE("SMS history preserves newest entries across sector rollover",
+          "[sms]")
 {
     flash.fill(0xFFU);
-    const struct sms_history_storage storage = {fakeRead, fakeWrite, fakeErase};
+    const struct sms_history_storage storage = { fakeRead, fakeWrite,
+                                                 fakeErase };
     struct sms_history_store store;
     REQUIRE(sms_history_init(&store, &storage, nullptr) == 0);
 
@@ -81,10 +83,12 @@ TEST_CASE("SMS history preserves newest entries across sector rollover", "[sms]"
     REQUIRE(recent[4].sequence == SMS_HISTORY_CAPACITY - 1U);
 }
 
-TEST_CASE("SMS history skips interrupted records without erasing valid data", "[sms]")
+TEST_CASE("SMS history skips interrupted records without erasing valid data",
+          "[sms]")
 {
     flash.fill(0xFFU);
-    const struct sms_history_storage storage = {fakeRead, fakeWrite, fakeErase};
+    const struct sms_history_storage storage = { fakeRead, fakeWrite,
+                                                 fakeErase };
     struct sms_history_store store;
     REQUIRE(sms_history_init(&store, &storage, nullptr) == 0);
 
@@ -106,7 +110,8 @@ TEST_CASE("SMS history skips interrupted records without erasing valid data", "[
 TEST_CASE("SMS history persists APRS call signs", "[sms][aprs]")
 {
     flash.fill(0xFFU);
-    const struct sms_history_storage storage = {fakeRead, fakeWrite, fakeErase};
+    const struct sms_history_storage storage = { fakeRead, fakeWrite,
+                                                 fakeErase };
     struct sms_history_store store;
     REQUIRE(sms_history_init(&store, &storage, nullptr) == 0);
 

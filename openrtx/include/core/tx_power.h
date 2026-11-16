@@ -13,8 +13,7 @@
 extern "C" {
 #endif
 
-enum tx_power_level
-{
+enum tx_power_level {
     TX_POWER_50_MW = 0,
     TX_POWER_250_MW,
     TX_POWER_500_MW,

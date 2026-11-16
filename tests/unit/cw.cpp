@@ -45,8 +45,8 @@ TEST_CASE("CW accepts lowercase text and supported punctuation", "[cw]")
     struct ook_pulse pulses[CW_MAX_TEXT_LENGTH * 13U];
     size_t count = 0U;
 
-    REQUIRE(cw_encode("sos?", 4U, 15U, pulses,
-                      CW_MAX_TEXT_LENGTH * 13U, &count));
+    REQUIRE(
+        cw_encode("sos?", 4U, 15U, pulses, CW_MAX_TEXT_LENGTH * 13U, &count));
     REQUIRE(count == 30U);
     REQUIRE(pulses[0].carrier_on);
     REQUIRE(pulses[0].duration_us == 80000U);
@@ -64,16 +64,16 @@ TEST_CASE("CW audio decoder recovers keyed text", "[cw]")
 
     std::vector<int16_t> samples;
     uint32_t phase = 0U;
-    const uint32_t phaseStep = (uint32_t)((uint64_t)TONE_HZ * 0x100000000ULL /
-                                          SAMPLE_RATE);
+    const uint32_t phaseStep =
+        (uint32_t)((uint64_t)TONE_HZ * 0x100000000ULL / SAMPLE_RATE);
     for (size_t pulse = 0U; pulse < pulseCount; pulse++) {
-        const size_t duration = (size_t)pulses[pulse].duration_us *
-                               SAMPLE_RATE / 1000000U;
+        const size_t duration = (size_t)pulses[pulse].duration_us * SAMPLE_RATE
+                              / 1000000U;
         for (size_t i = 0U; i < duration; i++) {
             if (pulses[pulse].carrier_on) {
-                const double angle = (double)phase *
-                                     (2.0 * 3.14159265358979323846 /
-                                      4294967296.0);
+                const double angle =
+                    (double)phase
+                    * (2.0 * 3.14159265358979323846 / 4294967296.0);
                 samples.push_back((int16_t)(12000.0 * std::sin(angle)));
                 phase += phaseStep;
             } else {

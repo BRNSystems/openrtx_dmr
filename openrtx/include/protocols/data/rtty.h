@@ -16,8 +16,7 @@ extern "C" {
 #endif
 
 /** State for streaming ITA2 RTTY AFSK samples into a caller-owned buffer. */
-struct rtty_encoder
-{
+struct rtty_encoder {
     const char *text;
     size_t text_length;
     size_t text_position;
@@ -45,8 +44,7 @@ struct rtty_encoder
 };
 
 /** State for streaming ITA2 RTTY AFSK demodulation. */
-struct rtty_decoder
-{
+struct rtty_decoder {
     uint32_t sample_rate;
     uint32_t baud_millihz;
     float oscillator_sin;
@@ -123,9 +121,8 @@ bool rtty_decoder_init(struct rtty_decoder *decoder, uint32_t sample_rate,
  *
  * @return number of decoded characters written.
  */
-size_t rtty_decode_samples(struct rtty_decoder *decoder,
-                           const int16_t *samples, size_t sample_count,
-                           char *output, size_t capacity);
+size_t rtty_decode_samples(struct rtty_decoder *decoder, const int16_t *samples,
+                           size_t sample_count, char *output, size_t capacity);
 
 #ifdef __cplusplus
 }

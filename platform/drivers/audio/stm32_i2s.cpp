@@ -14,9 +14,9 @@
 #include <stdlib.h>
 #include <errno.h>
 
-#define I2S_WS GPIOA,15
-#define I2S_CK GPIOC,10
-#define I2S_SD GPIOC,12
+#define I2S_WS GPIOA, 15
+#define I2S_CK GPIOC, 10
+#define I2S_SD GPIOC, 12
 
 /*
  * Time to wait for the master's word select to toggle before giving up: at
@@ -24,12 +24,12 @@
  */
 #define WS_TIMEOUT_US 2000
 
-using Dma1_Stream0 = DmaStream< DMA1_BASE, 0, 0, 3 >; // SPI3_RX, very high prio
+using Dma1_Stream0 = DmaStream<DMA1_BASE, 0, 0, 3>; // SPI3_RX, very high prio
 
-static StreamHandler     stream = Dma1_Stream0::init(10, DataSize::_16BIT, false);
+static StreamHandler stream = Dma1_Stream0::init(10, DataSize::_16BIT, false);
 static struct streamCtx *context;
-static int16_t          *frames;      // Interleaved left/right samples
-static size_t            framesSize;  // Size of frames, in samples
+static int16_t *frames;   // Interleaved left/right samples
+static size_t framesSize; // Size of frames, in samples
 
 void __attribute__((used)) I2S_DMA_Handler()
 {
@@ -98,10 +98,8 @@ static int stm32i2s_start(const uint8_t instance, const void *config,
     __DSB();
 
     // Slave receive, Philips, clock idle high, 16 bit data in 32 bit frames
-    SPI3->I2SCFGR = SPI_I2SCFGR_I2SMOD
-                  | SPI_I2SCFGR_I2SCFG_0
-                  | SPI_I2SCFGR_CKPOL
-                  | SPI_I2SCFGR_CHLEN;
+    SPI3->I2SCFGR = SPI_I2SCFGR_I2SMOD | SPI_I2SCFGR_I2SCFG_0
+                  | SPI_I2SCFGR_CKPOL | SPI_I2SCFGR_CHLEN;
     SPI3->CR2 = SPI_CR2_RXDMAEN;
 
     __disable_irq();
@@ -171,12 +169,10 @@ static void stm32i2s_halt(struct streamCtx *ctx)
 }
 
 #pragma GCC diagnostic ignored "-Wpedantic"
-const struct audioDriver stm32_i2s_audio_driver =
-{
-    .start     = stm32i2s_start,
-    .data      = stm32i2s_data,
-    .sync      = stm32i2s_sync,
-    .stop      = stm32i2s_stop,
-    .terminate = stm32i2s_halt
-};
+const struct audioDriver stm32_i2s_audio_driver = { .start = stm32i2s_start,
+                                                    .data = stm32i2s_data,
+                                                    .sync = stm32i2s_sync,
+                                                    .stop = stm32i2s_stop,
+                                                    .terminate =
+                                                        stm32i2s_halt };
 #pragma GCC diagnostic pop

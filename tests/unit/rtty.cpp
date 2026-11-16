@@ -17,12 +17,11 @@ TEST_CASE("RTTY streams standard ITA2 frame durations", "[rtty]")
     int16_t samples[256];
     size_t sample_count = 0U;
 
-    REQUIRE(rtty_encoder_init(&encoder, message, sizeof(message) - 1U,
-                              48000U, 45450U, 2125U, 2295U, 12000U));
+    REQUIRE(rtty_encoder_init(&encoder, message, sizeof(message) - 1U, 48000U,
+                              45450U, 2125U, 2295U, 12000U));
     for (;;) {
-        const size_t generated = rtty_generate_samples(&encoder, samples,
-                                                       sizeof(samples) /
-                                                           sizeof(samples[0]));
+        const size_t generated = rtty_generate_samples(
+            &encoder, samples, sizeof(samples) / sizeof(samples[0]));
         if (generated == 0U)
             break;
         sample_count += generated;
@@ -40,12 +39,11 @@ TEST_CASE("RTTY inserts a figures shift before digits", "[rtty]")
     size_t sample_count = 0U;
     bool has_audio = false;
 
-    REQUIRE(rtty_encoder_init(&encoder, message, sizeof(message) - 1U,
-                              48000U, 45450U, 2125U, 2295U, 12000U));
+    REQUIRE(rtty_encoder_init(&encoder, message, sizeof(message) - 1U, 48000U,
+                              45450U, 2125U, 2295U, 12000U));
     for (;;) {
-        const size_t generated = rtty_generate_samples(&encoder, samples,
-                                                       sizeof(samples) /
-                                                           sizeof(samples[0]));
+        const size_t generated = rtty_generate_samples(
+            &encoder, samples, sizeof(samples) / sizeof(samples[0]));
         if (generated == 0U)
             break;
         sample_count += generated;
@@ -64,8 +62,8 @@ TEST_CASE("RTTY rejects unsupported text and invalid tone settings", "[rtty]")
 
     REQUIRE_FALSE(rtty_encoder_init(&encoder, invalid, sizeof(invalid) - 1U,
                                     48000U, 45450U, 2125U, 2295U, 12000U));
-    REQUIRE_FALSE(rtty_encoder_init(&encoder, "OK", 2U, 48000U, 45450U,
-                                    2125U, 2125U, 12000U));
+    REQUIRE_FALSE(rtty_encoder_init(&encoder, "OK", 2U, 48000U, 45450U, 2125U,
+                                    2125U, 12000U));
 }
 
 TEST_CASE("RTTY decoder recovers text from generated AFSK samples", "[rtty]")
@@ -77,12 +75,12 @@ TEST_CASE("RTTY decoder recovers text from generated AFSK samples", "[rtty]")
     char decoded[8] = {};
     size_t sample_count = 0U;
 
-    REQUIRE(rtty_encoder_init(&encoder, message, sizeof(message) - 1U,
-                              48000U, 45450U, 2125U, 2295U, 12000U));
+    REQUIRE(rtty_encoder_init(&encoder, message, sizeof(message) - 1U, 48000U,
+                              45450U, 2125U, 2295U, 12000U));
     while (sample_count < samples.size()) {
-        const size_t generated = rtty_generate_samples(
-            &encoder, samples.data() + sample_count,
-            samples.size() - sample_count);
+        const size_t generated =
+            rtty_generate_samples(&encoder, samples.data() + sample_count,
+                                  samples.size() - sample_count);
         if (generated == 0U)
             break;
         sample_count += generated;

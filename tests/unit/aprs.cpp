@@ -24,8 +24,8 @@ TEST_CASE("APRS rounds minute rollover and rejects invalid positions", "[aprs]")
 {
     char information[APRS_POSITION_MAX_LENGTH + 1U];
 
-    const bool encoded = aprs_format_position(12999999, 179999999, '\\', '>', "",
-                                              information, sizeof(information));
+    const bool encoded = aprs_format_position(
+        12999999, 179999999, '\\', '>', "", information, sizeof(information));
     REQUIRE(encoded);
     REQUIRE(std::strcmp(information, "!1300.00N\\18000.00E>") == 0);
     REQUIRE_FALSE(aprs_format_position(90000001, 0, '/', '>', "", information,
@@ -35,20 +35,19 @@ TEST_CASE("APRS rounds minute rollover and rejects invalid positions", "[aprs]")
 
 TEST_CASE("APRS position report encodes as an AX.25 UI frame", "[aprs][ax25]")
 {
-    const struct ax25_address source = {{"N0CALL"}, 7U};
+    const struct ax25_address source = { { "N0CALL" }, 7U };
     uint8_t frame[128] = {};
     size_t bits = 0U;
 
-    REQUIRE(aprs_encode_position_frame(&source, 37774900, -122419400,
-                                       '/', '>', "OPENRTX", frame,
-                                       sizeof(frame), &bits));
+    REQUIRE(aprs_encode_position_frame(&source, 37774900, -122419400, '/', '>',
+                                       "OPENRTX", frame, sizeof(frame), &bits));
     REQUIRE(bits > 128U);
     REQUIRE((frame[0] & 0xFFU) == 0x7EU);
 }
 
 TEST_CASE("APRS directed messages format and round-trip in AX.25", "[aprs]")
 {
-    const struct ax25_address source = {{"N0CALL"}, 7U};
+    const struct ax25_address source = { { "N0CALL" }, 7U };
     uint8_t frame[256] = {};
     size_t frameBits = 0U;
 
