@@ -78,6 +78,29 @@ TEST_CASE("POCSAG NRZ samples preserve MSB-first bit timing", "[pocsag]")
     REQUIRE(pocsag_modulator_generate(&modulator, samples, 1U) == 0U);
 }
 
+TEST_CASE("POCSAG pre-compensation boosts transitions and settles",
+          "[pocsag]")
+{
+    // Inverted: one bit high, then a long run low: 1000 0000 0000 ...
+    const uint8_t frame[] = {0x80U, 0x00U, 0x00U, 0x00U};
+    struct pocsag_modulator modulator;
+    int16_t samples[32 * 40];
+
+    REQUIRE(pocsag_modulator_init(&modulator, frame, sizeof(frame), 48000U,
+                                  1200U, 8000, true));
+    pocsag_modulator_set_compensation(&modulator, 256U, 1000U);
+    REQUIRE(pocsag_modulator_generate(&modulator, samples, sizeof(samples) /
+                                                               sizeof(samples[0])) ==
+            sizeof(samples) / sizeof(samples[0]));
+
+    // The step at the first transition overshoots, then decays to the level
+    REQUIRE(samples[40] < -12000);
+    REQUIRE(samples[40] >= -3 * 8000);
+    REQUIRE(samples[1279] < -7600);
+    REQUIRE(samples[1279] > -8400);
+    REQUIRE(samples[41] < samples[1279]);
+}
+
 TEST_CASE("POCSAG NRZ sample polarity can be inverted", "[pocsag]")
 {
     const uint8_t frame[] = {0x80U};

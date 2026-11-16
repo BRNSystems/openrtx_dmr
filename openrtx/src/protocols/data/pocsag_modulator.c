@@ -29,6 +29,46 @@ bool pocsag_modulator_init(struct pocsag_modulator *modulator,
     return true;
 }
 
+void pocsag_modulator_set_compensation(struct pocsag_modulator *modulator,
+                                       const uint16_t gain_q8,
+                                       const uint32_t time_constant_us)
+{
+    modulator->comp_gain = gain_q8;
+    modulator->comp_lowpass = 0;
+
+    /*
+     * 1 - exp(-1/n) with n samples per time constant, approximated by
+     * 1 / (n + 0.5), within 0.1% for n above 10.
+     */
+    const uint64_t n_x1e6 = (uint64_t)time_constant_us *
+                            modulator->sample_rate;
+    uint64_t beta = (65536ULL * 1000000ULL) / (n_x1e6 + 500000ULL);
+    modulator->comp_beta = (beta > 65535U) ? 65535U : (uint16_t)beta;
+}
+
+/*
+ * Apply the transmitter pre-compensation to one baseband sample.
+ */
+static int16_t compensate(struct pocsag_modulator *modulator,
+                          const int16_t sample)
+{
+    if (modulator->comp_gain == 0U)
+        return sample;
+
+    int64_t error = ((int64_t)sample * 256) - modulator->comp_lowpass;
+    modulator->comp_lowpass += (int32_t)((error * modulator->comp_beta) >> 16);
+
+    int32_t highpass = sample - (modulator->comp_lowpass / 256);
+    int32_t out = sample + ((highpass * (int32_t)modulator->comp_gain) / 256);
+
+    if (out > INT16_MAX)
+        out = INT16_MAX;
+    if (out < INT16_MIN)
+        out = INT16_MIN;
+
+    return (int16_t)out;
+}
+
 size_t pocsag_modulator_generate(struct pocsag_modulator *modulator,
                                  int16_t *output, const size_t capacity)
 {
@@ -44,9 +84,10 @@ size_t pocsag_modulator_generate(struct pocsag_modulator *modulator,
              (7U - (bit_position & 7U))) & 1U);
         const bool lower_frequency = (bit != 0U) != modulator->inverted;
 
-        output[generated++] = lower_frequency
-                                  ? (int16_t)-modulator->amplitude
-                                  : modulator->amplitude;
+        const int16_t sample = lower_frequency
+                                   ? (int16_t)-modulator->amplitude
+                                   : modulator->amplitude;
+        output[generated++] = compensate(modulator, sample);
 
         modulator->sample_phase += modulator->baud;
         if (modulator->sample_phase >= modulator->sample_rate) {
