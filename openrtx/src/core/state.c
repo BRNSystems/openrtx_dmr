@@ -23,6 +23,14 @@
 #define SETTINGS_SAVE_DELAY_MS   2000
 #define SETTINGS_CHECK_PERIOD_MS 500
 
+#ifdef ENABLE_STDIO
+#include <stdio.h>
+
+// Results of the boot-time load, printed once USB is up
+static int bootSettingsRet;
+static int bootVfoRet;
+#endif
+
 state_t state;
 pthread_mutex_t state_mutex;
 static long long int lastUpdate = 0;
@@ -44,7 +52,8 @@ void state_init()
      * Try loading settings from nonvolatile memory and default to sane values
      * in case of failure.
      */
-    if (nvm_readSettings(&state.settings) < 0) {
+    int settingsRet = nvm_readSettings(&state.settings);
+    if (settingsRet < 0) {
         state.settings = default_settings;
     }
 
@@ -52,9 +61,15 @@ void state_init()
      * Try loading VFO configuration from nonvolatile memory and default to sane
      * values in case of failure.
      */
-    if (nvm_readVfoChannelData(&state.channel) < 0) {
+    int vfoRet = nvm_readVfoChannelData(&state.channel);
+    if (vfoRet < 0) {
         state.channel = cps_getDefaultChannel();
     }
+
+#ifdef ENABLE_STDIO
+    bootSettingsRet = settingsRet;
+    bootVfoRet = vfoRet;
+#endif
 
 /*
      * Initialise remaining fields
@@ -109,6 +124,12 @@ void state_flushSettings(const channel_t *vfo)
 
     // What was loaded at boot is already stored
     if (!primed) {
+#ifdef ENABLE_STDIO
+        printf("settings: boot load %d, vfo load %d, dmr id %lu, mode %u, "
+               "rx %lu\r\n", bootSettingsRet, bootVfoRet,
+               (unsigned long)state.settings.dmr_id, vfo->mode,
+               (unsigned long)vfo->rx_frequency);
+#endif
         primed = true;
         seenCrc = crc;
         savedCrc = crc;
@@ -129,8 +150,18 @@ void state_flushSettings(const channel_t *vfo)
     const uint8_t brightness = state.settings.brightness;
     if (brightness == 0)
         state.settings.brightness = 5;
-    if (nvm_writeSettingsAndVfo(&state.settings, vfo) == 0)
-        savedCrc = crc;
+    int ret = nvm_writeSettingsAndVfo(&state.settings, vfo);
+
+    // Also on failure: retrying every check would erase the sector each time
+    savedCrc = crc;
+#ifdef ENABLE_STDIO
+    printf("settings: save %d, dmr id %lu, mode %u, rx %lu "
+           "(boot load %d, vfo load %d)\r\n", ret,
+           (unsigned long)state.settings.dmr_id, vfo->mode,
+           (unsigned long)vfo->rx_frequency, bootSettingsRet, bootVfoRet);
+#else
+    (void)ret;
+#endif
     state.settings.brightness = brightness;
 }
 
