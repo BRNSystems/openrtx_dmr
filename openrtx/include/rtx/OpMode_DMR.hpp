@@ -105,6 +105,8 @@ private:
     bool               codecOk;      ///< AMBE codec is available.
     bool               transmitting; ///< PTT transmission in progress.
     bool               callActive;   ///< Voice call being received.
+    bool               rxSynced;     ///< Locked on a DMR signal.
+    uint16_t           encoderStarts; ///< Encoder starts in this TX.
 };
 
 #endif // OPMODE_DMR_H

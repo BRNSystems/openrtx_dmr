@@ -11,6 +11,9 @@
 #include "rtx/OpMode_DMR.hpp"
 #include <string.h>
 #include <errno.h>
+#ifdef ENABLE_STDIO
+#include <stdio.h>
+#endif
 
 /*
  * Frames moved per update, between the codec and the link layer: more than
@@ -21,7 +24,8 @@ static constexpr int FRAMES_PER_UPDATE = 6;
 OpMode_DMR::OpMode_DMR() : rxAudioPath(-1), txAudioPath(-1),
                            radioState(DMR_RADIO_RX), linkOk(false),
                            codecOk(false), transmitting(false),
-                           callActive(false)
+                           callActive(false), rxSynced(false),
+                           encoderStarts(0)
 {
 
 }
@@ -33,11 +37,19 @@ OpMode_DMR::~OpMode_DMR()
 
 void OpMode_DMR::enable()
 {
-    codecOk      = (ambe_init() == 0);
-    linkOk       = (dmr_enable() == 0);
+    int codecRet = ambe_init();
+    int linkRet  = dmr_enable();
+
+    codecOk      = (codecRet == 0);
+    linkOk       = (linkRet == 0);
     radioState   = DMR_RADIO_RX;
     transmitting = false;
     callActive   = false;
+    rxSynced     = false;
+
+#ifdef ENABLE_STDIO
+    printf("dmr enable: codec %d, link layer %d\r\n", codecRet, linkRet);
+#endif
 }
 
 void OpMode_DMR::disable()
@@ -85,7 +97,8 @@ void OpMode_DMR::update(rtxStatus_t *const status, const bool newCfg)
     else
         platform_ledOff(RED);
 
-    if(callActive)
+    // Green as in OpenGD77: on while locked on a DMR signal
+    if(callActive || rxSynced)
         platform_ledOn(GREEN);
     else
         platform_ledOff(GREEN);
@@ -159,6 +172,7 @@ void OpMode_DMR::rxState(rtxStatus_t *const status)
     status->dmrRxCc     = info.colorCode;
     status->dmrRxPrivate = info.privateCall;
     callActive          = info.active;
+    rxSynced            = info.synced;
 
     if(info.active && (transmitting == false) && codecOk)
     {
@@ -199,6 +213,7 @@ void OpMode_DMR::txState(rtxStatus_t *const status)
         txAudioPath = audioPath_request(SOURCE_MIC, SINK_MCU, PRIO_TX);
         dmr_startTx();
         transmitting = true;
+        encoderStarts = 0;
     }
 
     if(transmitting == false)
@@ -210,8 +225,10 @@ void OpMode_DMR::txState(rtxStatus_t *const status)
      * vocoder encode has been started. Retried if the stream fails to start.
      */
     if((ambeCodec_running() == false) && (dmr_radioState() == DMR_RADIO_TX)
-       && (audioPath_getStatus(txAudioPath) == PATH_OPEN))
+       && (audioPath_getStatus(txAudioPath) == PATH_OPEN)) {
         ambeCodec_startEncode(txAudioPath);
+        encoderStarts++;
+    }
 
     for(int i = 0; i < FRAMES_PER_UPDATE; i++)
     {
@@ -226,6 +243,11 @@ void OpMode_DMR::txState(rtxStatus_t *const status)
         dmr_stopTx();
         stopTxAudio();
         transmitting = false;
+
+#ifdef ENABLE_STDIO
+        // More than one start: the encoder stopped mid-transmission
+        printf("dmr tx: encoder started %u times\r\n", encoderStarts);
+#endif
     }
 }
 
