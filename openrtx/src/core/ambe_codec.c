@@ -9,13 +9,16 @@
 #include "core/threads.h"
 #include "core/dsp.h"
 #include "core/utils.h"
+#include "interfaces/delays.h"
 #include "hwconfig.h"
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>
 
-#define QUEUE_FRAMES     8
+#define QUEUE_FRAMES     24
+#define PREBUFFER_FRAMES 6   // Two 3-frame DMR bursts, before playing
+#define DRAIN_TIMEOUT_MS 80   // No new frame for this long: play what is left
 #define DMA_BUF_SAMPLES  (AMBE_FRAME_SAMPLES * 2)  // Double-buffered DMA
 
 #ifndef CONFIG_MIC_GAIN
@@ -37,6 +40,7 @@ static uint8_t queue[QUEUE_FRAMES][AMBE_FRAME_BYTES];
 static size_t  readPos;
 static size_t  writePos;
 static size_t  numFrames;
+static long long lastPush;   // Time of the last queued frame
 
 static void queuePush(const uint8_t *frame)
 {
@@ -51,6 +55,7 @@ static void queuePush(const uint8_t *frame)
     memcpy(queue[writePos], frame, AMBE_FRAME_BYTES);
     writePos = (writePos + 1) % QUEUE_FRAMES;
     numFrames += 1;
+    lastPush = getTick();
 
     pthread_mutex_unlock(&queueMutex);
 }
@@ -146,6 +151,13 @@ static void *decodeFunc(void *arg)
 
     outputStream_sync(oStream, false);
 
+    /*
+     * Frames arrive in bursts of three every 60 ms: play only with a few
+     * frames queued, and go back to buffering when the queue runs dry, rather
+     * than playing a hole every time a burst is a little late.
+     */
+    bool playing = false;
+
     while (reqStop == false) {
         if (audioPath_getStatus(audioPath) != PATH_OPEN)
             break;
@@ -154,10 +166,18 @@ static void *decodeFunc(void *arg)
         if (buf == NULL)
             break;
 
-        if (queuePop(frame))
+        // Also play the tail of a call, which may not fill the buffer
+        bool tail = (numFrames > 0)
+                  && ((getTick() - lastPush) > DRAIN_TIMEOUT_MS);
+        if ((playing == false) && ((numFrames >= PREBUFFER_FRAMES) || tail))
+            playing = true;
+
+        if (playing && queuePop(frame)) {
             ambe_decode(frame, buf);
-        else
+        } else {
+            playing = false;
             memset(buf, 0x00, AMBE_FRAME_SAMPLES * sizeof(stream_sample_t));
+        }
 
         outputStream_sync(oStream, true);
     }
@@ -177,6 +197,9 @@ static int startThread(const pathId path, void *(*func)(void *))
 
     if (started)
         ambeCodec_stop();
+
+    // Fresh vocoder state for each call and each transmission, as OpenGD77
+    ambe_reset();
 
     audioPath = path;
     readPos   = 0;

@@ -33,6 +33,12 @@ extern "C" {
 int ambe_init(void);
 
 /**
+ * Reset the encoder and decoder state, at the start of a call or of a
+ * transmission.
+ */
+void ambe_reset(void);
+
+/**
  * Release the vocoder state.
  */
 void ambe_terminate(void);

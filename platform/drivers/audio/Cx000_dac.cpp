@@ -43,8 +43,22 @@ static bool stopReq   = false;
 static size_t readPos;
 static size_t beepIncr;
 static struct streamCtx *stream;
+static stream_sample_t  *idleBuf;   // Half last given out by Cx000dac_idleBuf
 static pthread_mutex_t  mutex;
 static pthread_cond_t   wakeup_cond;
+
+/*
+ * Set or clear the "OpenMusic" bit of register 0x06, leaving the other bits
+ * alone: bit 0 selects the SPI vocoder interface, used in DMR mode.
+ */
+static void setOpenMusic(const bool on)
+{
+    uint8_t reg = c6000->readCfgRegister(0x06) & ~0x02;
+    if(on)
+        reg |= 0x02;
+
+    c6000->writeCfgRegister(0x06, reg);
+}
 
 static inline void stopStream()
 {
@@ -52,7 +66,7 @@ static inline void stopStream()
     stream->running = 0;
 
     // Clear the "OpenMusic" bit
-    c6000->writeCfgRegister(0x06, 0x20);
+    setOpenMusic(false);
 }
 
 void Cx000dac_init(HR_C6000 *device)
@@ -153,7 +167,7 @@ int Cx000dac_startBeep(const uint16_t freq)
     funcMode = DAC_BEEP;
 
     // Set the "OpenMusic" bit
-    c6000->writeCfgRegister(0x06, 0x22);
+    setOpenMusic(true);
 
     return 0;
 }
@@ -165,7 +179,7 @@ void Cx000dac_stopBeep()
         return;
 
     // Clear the "OpenMusic" bit
-    c6000->writeCfgRegister(0x06, 0x20);
+    setOpenMusic(false);
     funcMode = DAC_OFF;
 }
 
@@ -194,6 +208,7 @@ static int Cx000dac_start(const uint8_t instance, const void *config,
     syncPoint = false;
     readPos   = 0;
     stream    = ctx;
+    idleBuf   = NULL;
 
     // HR_Cx000 DAC requires data to be in big endian format
     for(size_t i = 0; i < ctx->bufSize; i++)
@@ -203,7 +218,7 @@ static int Cx000dac_start(const uint8_t instance, const void *config,
     }
 
     // Set the "OpenMusic" bit
-    c6000->writeCfgRegister(0x06, 0x22);
+    setOpenMusic(true);
 
     // Audio stream mode takes over beep: switching to stream mode will start
     // the new stream as soon as the HR_Cx000 sample buffer is empty.
@@ -231,6 +246,8 @@ static int Cx000dac_idleBuf(struct streamCtx *ctx, stream_sample_t **buf)
     else
         *buf = ctx->buffer;
 
+    idleBuf = *buf;
+
     return ctx->bufSize/2;
 }
 
@@ -240,10 +257,13 @@ static int Cx000dac_sync(struct streamCtx *ctx, uint8_t dirty)
         return -1;
 
     // HR_Cx000 DAC requires data to be in big endian format
-    if((ctx->bufMode == BUF_CIRC_DOUBLE) && (dirty != 0))
+    if((ctx->bufMode == BUF_CIRC_DOUBLE) && (dirty != 0) && (idleBuf != NULL))
     {
-        stream_sample_t *ptr;
-        Cx000dac_idleBuf(ctx, &ptr);
+        /*
+         * Swap the half the caller filled, not the one idle now: playback may
+         * have crossed the middle of the buffer while the caller was writing.
+         */
+        stream_sample_t *ptr = idleBuf;
 
         for(size_t i = 0; i < ctx->bufSize/2; i++)
         {
