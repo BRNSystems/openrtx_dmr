@@ -769,6 +769,21 @@ void radio_updateConfiguration()
         I = interpCalParameter(config->txFrequency, txCalPoints, iRangeCal,
                                                                  calPoints);
 
+    /*
+     * Carrier keying (OOK, CW with carrier keying) sends a plain carrier and
+     * opens no audio path: with the modulator on, the idle line input reached
+     * the carrier through the slow low-frequency modulation path and the
+     * carrier drifted after each TX start. The offset registers set by
+     * setModOffset() keep it on frequency.
+     */
+    const bool carrierKeying =
+        (config->opMode == OPMODE_OOK) ||
+        ((config->opMode == OPMODE_CW) && config->cwCarrierKeying);
+    if (carrierKeying) {
+        I = 0;
+        Q = 0;
+    }
+
     C6000.setModAmplitude(I, Q);
 
     // Set bandwidth, only for analog FM mode
