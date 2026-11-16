@@ -21,6 +21,15 @@
 #define CONFIG_POCSAG_TX_INVERTED 0
 #endif
 
+// Transmitter pre-compensation, see pocsag_modulator_set_compensation()
+#ifndef CONFIG_POCSAG_TX_COMP_GAIN
+#define CONFIG_POCSAG_TX_COMP_GAIN 0
+#endif
+
+#ifndef CONFIG_POCSAG_TX_COMP_TAU_US
+#define CONFIG_POCSAG_TX_COMP_TAU_US 0
+#endif
+
 OpMode_POCSAG::OpMode_POCSAG() : txStream(-1), txPath(-1), flushBlocks(0U),
                                 txRunning(false), messengerTx(false),
                                 encoderFinished(false),
@@ -85,6 +94,9 @@ bool OpMode_POCSAG::startTx()
         frame.reset();
         return false;
     }
+
+    pocsag_modulator_set_compensation(&modulator, CONFIG_POCSAG_TX_COMP_GAIN,
+                                      CONFIG_POCSAG_TX_COMP_TAU_US);
 
     sampleBuffer = std::make_unique<stream_sample_t[]>(TX_BUFFER_SAMPLES);
     memset(sampleBuffer.get(), 0, TX_BUFFER_SAMPLES * sizeof(stream_sample_t));

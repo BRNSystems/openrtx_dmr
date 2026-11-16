@@ -179,10 +179,6 @@ static constexpr float PLUS_MID_3W_UHF = 0.43f;
 static constexpr freq_t POCSAG_TX_FREQUENCY_OFFSET = 6000U;
 #endif
 
-#ifdef PLATFORM_MDUV3x0
-static constexpr uint8_t POCSAG_Q_AMPLITUDE = 160U;
-#endif
-
 static uint8_t clampApc(const float value)
 {
     return static_cast<uint8_t>(std::max(0.0f, std::min(value, 255.0f)));
@@ -742,10 +738,31 @@ void radio_updateConfiguration()
                                                                      calPoints);
     uint8_t I = 0;
 
-#ifdef PLATFORM_MDUV3x0
-    if (config->opMode == OPMODE_POCSAG)
-    Q = POCSAG_Q_AMPLITUDE;
-#endif
+    /*
+     * POCSAG is NRZ data down to DC and needs both modulation points in
+     * balance: the reference oscillator point (Q) is low-passed by the PLL,
+     * the VCO point (I) carries what is above the loop bandwidth. With Q alone,
+     * or with the analog FM calibration (balanced for pre-emphasised voice),
+     * long runs of equal bits rose to twice the deviation of the first bit
+     * after a transition, failing the BCH check in the receiver. Q comes from
+     * the analog calibration, I from it with the I/Q ratio of the DMR
+     * calibration, which is balanced for a flat 4FSK response.
+     */
+    if (config->opMode == OPMODE_POCSAG) {
+        uint8_t *analogQ = (currTxBand == BND_UHF)
+                         ? calData.uhfCal.analogSendQrange
+                         : calData.vhfCal.analogSendQrange;
+        uint8_t dmrI = interpCalParameter(config->txFrequency, txCalPoints,
+                                          iRangeCal, calPoints);
+        uint8_t dmrQ = Q;   // qRangeCal is the DMR table outside FM mode
+
+        Q = interpCalParameter(config->txFrequency, txCalPoints, analogQ,
+                               calPoints);
+        if (dmrQ != 0) {
+            uint32_t i = ((uint32_t) Q * dmrI + (dmrQ / 2)) / dmrQ;
+            I = (i > 255) ? 255 : static_cast< uint8_t >(i);
+        }
+    }
 
     // DMR also uses the second modulation path, as OpenGD77 HRC6000SetDMR()
     if(config->opMode == OPMODE_DMR)

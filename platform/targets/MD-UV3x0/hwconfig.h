@@ -68,7 +68,17 @@ extern const struct Adc adc1;
 #define CONFIG_DMR
 #define CONFIG_RTTY
 #define CONFIG_POCSAG
-#define CONFIG_POCSAG_TX_AMPLITUDE 20400
+/*
+ * POCSAG TX level and pre-compensation, measured on an MD-UV380 Plus with an
+ * SDR (four pages, all codewords decoded with a matching receiver model): only
+ * ~25% of the deviation follows the baseband at once, the rest with a 5-8 ms
+ * time constant, the two-point modulator's low-frequency path. Gain 3.05
+ * (781, Q8) and 1.55 ms flatten it; the peak drive is 7x the steady level,
+ * so 4580 gives about +-4.4 kHz with a 32000 peak sample.
+ */
+#define CONFIG_POCSAG_TX_AMPLITUDE   4580
+#define CONFIG_POCSAG_TX_COMP_GAIN   781
+#define CONFIG_POCSAG_TX_COMP_TAU_US 1550
 #define CONFIG_POCSAG_TX_INVERTED 1
 #define CONFIG_OOK
 #define CONFIG_CW
