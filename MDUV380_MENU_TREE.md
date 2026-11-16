@@ -73,7 +73,9 @@ Messages
 `-- SSTV: Screen / SSTV: Test Card   [CONFIG_SSTV]
 ```
 
-- **Transport** cycles with Enter. The recipient field changes with it:
+- **Transport** starts with the mode of the current channel or VFO (POCSAG,
+  APRS, otherwise RTTY) and cycles with Enter. The recipient field changes
+  with it:
   - **RTTY:** recipient is the 24-bit decimal destination ID; message up to
     20 characters.
   - **POCSAG:** recipient is the RIC; message up to 40 characters.
@@ -124,9 +126,9 @@ Latch is enabled. On T-TWR Plus, long VOLDOWN is used instead.
 
 | Key | Action |
 |---|---|
-| 1 | Cycle FM CTCSS RX/TX encode/decode combinations |
-| 2 | Decrease the FM TX CTCSS tone; RX tone follows TX |
-| 3 | Increase the FM TX CTCSS tone; RX tone follows TX |
+| 1 | FM: cycle CTCSS RX/TX encode/decode combinations. DMR: switch timeslot 1/2 |
+| 2 | FM: decrease the TX CTCSS tone; RX tone follows TX. DMR: colour code down |
+| 3 | FM: increase the TX CTCSS tone; RX tone follows TX. DMR: colour code up |
 | 4 | Toggle FM bandwidth between 12.5 and 25 kHz |
 | 5 | Cycle enabled radio modes |
 | 6 | Cycle master TX power 50mW → 250mW → 500mW → 750mW → 1W → 2W → 3W → 4W/5W → 5W/10W |

@@ -28,19 +28,19 @@ the devcontainer and, without `--build-only`, flashes it.
 
 ## Mode Status
 
-On-radio results as of 2026-11-15. "Host tests" means the protocol code passes
+On-radio results as of 2026-11-17. "Host tests" means the protocol code passes
 its unit tests on Linux; it says nothing about RF behaviour.
 
 | Mode | TX on the radio | RX on the radio | Needs the audio mod |
 |---|---|---|---|
 | FM | Works (existing path) | Works (existing path) | No |
-| DMR voice | **Works** | Untested | No |
+| DMR voice | **Works** (0% BER on an MMDVM hotspot) | **Works**, but needs a strong signal and audio is sometimes rough | No |
 | M17 | Existing software modem | Existing software decoder | Yes, for RX; mode hidden on stock builds |
 | RTTY | **Works** | Untested | RX only |
 | SMS over RTTY | Works (uses the RTTY transmitter) | Untested | RX only |
-| POCSAG | **Partly works**: receivers decode it only intermittently, with lenient decoding | Untested | RX only |
+| POCSAG | **Works**: an SDR decodes every codeword with a valid BCH | Untested | RX only |
 | APRS position / text | **Works** | Untested | RX only |
-| CW | **Works**, with carrier drift and lower output than FM in carrier keying (see below) | Audio keying only, untested | RX only |
+| CW | **Works**; carrier keying had carrier drift and lower output than FM, drift fix not yet tested (see below) | Audio keying only, untested | RX only |
 | SSTV (Martin M1) | **Works**, test card and live screen | Not implemented | — |
 | OOK fixed-code | Not yet tested over RF | Not possible with current hardware | — |
 | FLEX, ERMES | Not implemented | Not implemented | RX would need it |
@@ -72,12 +72,41 @@ toggles the PA from the UI.
 ### DMR
 
 Group voice calls through the HR_C6000 modem with the TYT AMBE+2 codec run on
-the MCU. TX has been confirmed on the radio; RX has not been tried yet. The
-DMR ID, talkgroup filter and colour-code option are in Settings → DMR; the
-talkgroup, timeslot and colour code come from the channel. With no DMR ID set,
-TX is refused and the main screen shows "DMR: set ID". Licensing and codec
-details are in [DMR Provenance](#dmr-provenance) and
+the MCU. TX works: an MMDVM hotspot decodes it with 0% BER, and an SDR
+recording decodes to clean speech. RX works, but needs a strong signal, and
+audio is sometimes rough. The DMR ID, talkgroup filter and colour-code option
+are in Settings → DMR; the talkgroup, timeslot and colour code come from the
+channel. With no DMR ID set, TX is refused and the main screen shows "DMR: set
+ID". Licensing and codec details are in [DMR Provenance](#dmr-provenance) and
 [MDUV380_ARCHITECTURE.md](MDUV380_ARCHITECTURE.md).
+
+**VFO timeslot and colour code.** Switching the VFO, or a channel in the
+editor, to DMR sets colour code 1 and timeslot 1. In DMR mode the Macro Menu
+keys 1–3 switch the timeslot and step the colour code. Simplex hotspots use
+TS2.
+
+**Receive setup.** The radio setup follows OpenGD77:
+
+- The AT1846S has its own DMR mode (`AT1846S_OpMode::DMR_HRC6000`), with
+  OpenGD77's register table (AF gain at maximum, filters, 12.5 kHz bandwidth
+  bits).
+- The HR_C6000 DMR registers are restored on every RX init. FM audio
+  feedthrough is turned off (register 0x36), and the vocoder runs in
+  SPI-under-MCU mode (0x06 bit 0).
+
+The HR_C6000 interrupts wake the driver thread directly, so "next timeslot"
+writes land within the slot, as in OpenGD77; on simplex, a late write made
+the radio listen to the empty slots. The green LED lights as soon as the
+radio syncs to a DMR signal.
+
+**Transmit.** TX is shifted up by 3 kHz, as OpenGD77 does on this radio.
+Between bursts the AT1846S returns to RX, and goes back to TX 25 ms into the
+idle slot. The vocoder state is reset at the start of every call and every
+transmission. TX waits for two bursts of encoded audio before the first voice
+burst.
+
+**Buffering.** RX playback starts once 6 AMBE frames (120 ms) are queued, and
+the end of a call plays out after 80 ms without new frames.
 
 ### RTTY
 
@@ -100,16 +129,38 @@ and it is not compatible with BRN's binary `DataPacket`.
 NRZ FSK through the line-in path at 512, 1200 or 2400 baud: a 576-bit
 preamble, then batches of a sync word and 16 codewords. It sends an
 alphanumeric page of up to 40 printable characters to the destination RIC
-(21-bit capcode). The MD-UV3x0 build uses an amplitude of 20400 and inverted
-polarity (`CONFIG_POCSAG_TX_AMPLITUDE`, `CONFIG_POCSAG_TX_INVERTED` in
-`hwconfig.h`). On the Plus, UHF POCSAG TX is shifted up by 6 kHz
-(`POCSAG_TX_FREQUENCY_OFFSET` in `radio_UV3x0.cpp`) to correct that radio's
-frequency error, as long as the shifted frequency stays in band.
+(21-bit capcode). Polarity is inverted (`CONFIG_POCSAG_TX_INVERTED`), which
+gives the standard on air: the higher frequency is a 0. On the Plus, UHF POCSAG
+TX is shifted up by 6 kHz (`POCSAG_TX_FREQUENCY_OFFSET` in `radio_UV3x0.cpp`)
+to correct that radio's frequency error, as long as the shifted frequency stays
+in band.
 
-Status: receivers decode pages only intermittently, and only with lenient
-decoding. Likely causes are deviation level, the frequency error and the low
-end of the line-in path; deviation and frequency have not been measured.
-`_mod` builds decode POCSAG; Own RIC filters received pages (0 accepts all).
+**Modulator response.** The two-point modulator's reference oscillator path
+is low-passed by the PLL. SDR recordings showed that only about 25% of the
+deviation followed the data at once; the rest arrived with a 5–9 ms time
+constant. The first bit after each transition was under-deviated, so codewords
+failed their BCH check. Two changes fix this:
+
+- Both modulation points are driven: Q from the analog calibration, I from Q
+  with the DMR calibration's I/Q ratio.
+- The modulator pre-compensates the response:
+  `x + gain · (x − lowpass(x))`, set by `CONFIG_POCSAG_TX_COMP_GAIN` (Q8,
+  781 = 3.05) and `CONFIG_POCSAG_TX_COMP_TAU_US` (1550 µs).
+
+Transitions overshoot to about 7× the steady level, so the amplitude is
+4580 (`CONFIG_POCSAG_TX_AMPLITUDE`), for about ±4.4 kHz deviation.
+
+Measured afterwards with a B210 at 431.125 MHz:
+
+- every codeword of four pages passes BCH;
+- the deviation is the same at every bit position, within about ±100 Hz;
+- the deviation is about ±4.45 kHz;
+- the carrier still wanders about 1–2 kHz over a batch, too slowly for the
+  compensation to remove.
+
+The compensation values come from this one radio; another unit may need its
+own measurement. `_mod` builds decode POCSAG; Own RIC filters received pages
+(0 accepts all).
 
 ### APRS / AX.25
 
@@ -134,14 +185,18 @@ keying modes (Settings → CW → Keying Mode):
   stays on for the whole message. `_mod` builds decode 700 Hz Morse at the
   configured WPM and show it on the main screen; this RX is untested.
 
-TX works on the radio. **Known issues in carrier keying:** the carrier drifts,
-and the output is lower than in FM. Both are unexplained so far. The drift
-is probably the VCO being pulled each time the PA switches; Pulse PA Hold and
-Pulse PA Lead are there to test that. For the lower power, the APC DAC value
-is the same as in FM, so the candidates are the PA and APC loop not reaching
-full output within each pulse, or the AT1846S DMR-mode register set that
-pulse modes share with M17. Measure with a power meter rather than an SDR
-peak.
+TX works on the radio. **Known issues in carrier keying:** the carrier drifted
+after each TX start, and the output is lower than in FM.
+
+- **Drift:** the HR_C6000 kept frequency-modulating the carrier from the idle
+  line input, through the same slow low-frequency path as in POCSAG. Carrier
+  keying (OOK and CW Carrier) now sets both modulation gains to zero. This fix
+  is not tested on the radio yet. Pulse PA Hold and Pulse PA Lead remain, for
+  any drift caused by the PA pulling the VCO.
+- **Lower power:** still unexplained. The APC DAC value is the same as in FM,
+  so the candidates are the PA and APC loop not reaching full output within
+  each pulse, or the AT1846S DMR-mode register set that pulse modes share
+  with M17. Measure with a power meter rather than an SDR peak.
 
 ### SSTV
 
@@ -230,7 +285,9 @@ on any paging frequency.
 On MD-UV3x0, long F1 opens the Messages menu from the VFO or Memory screen
 (see [MDUV380_MENU_TREE.md](MDUV380_MENU_TREE.md)). Compose picks RTTY SMS
 (20 characters, numeric recipient ID), POCSAG (40 characters, recipient RIC)
-or APRS text (67 characters, recipient callsign), then sends one
+or APRS text (67 characters, recipient callsign); a new message starts with
+the transport of the current channel or VFO mode (RTTY when that mode carries
+no messages). It then sends one
 transmission and returns to the previous mode. The inbox keeps the newest 144
 messages in a four-sector ring in external flash starting at 0xF00000, beyond
 the MD-UV3x0 CPS tables, and shows the latest eight. RTTY replies go to the
@@ -247,6 +304,15 @@ Nothing is written while PTT is held or the radio is transmitting, because a
 flash erase stalls the CPU and would break modulation timing. Identical data
 is not rewritten. In Memory mode the VFO is saved, not the memory channel.
 Settings are also saved at power-off.
+
+Settings and VFO share one 128 kB flash sector (sector 11), about 230 saves
+of 567 bytes each; the sector is erased when it is full. Before 2026-11-16 the
+code assumed 1024 saves: after about 230 the saves ran past the end of flash,
+and the radio kept booting from an old save. Each save is now read back. If
+it fails, the sector is erased and the save is written again as the first
+block, so a sector left dirty by the old code recovers on its own. The flash
+driver clears latched error flags before every erase and write, and resets
+the data cache afterwards.
 
 Appending a field to `settings_t` changes the stored layout. The first boot
 after flashing such a build starts from default settings and VFO.
@@ -289,6 +355,24 @@ meson test -C build_linux "RTTY encoder Test" "POCSAG codec Test" \
 ```
 
 The SSTV test checks that a full frame has the nominal Martin M1 length at
-8, 44.1 and 48 kHz. On-radio results are in the [Mode Status](#mode-status)
+8, 44.1 and 48 kHz. The POCSAG test also checks the TX pre-compensation.
+
+**Debug build.** Define `ENABLE_STDIO` to get diagnostics over the USB serial
+port (`/dev/ttyACM0`):
+
+- the DMR link layer's counters, once per second: interrupts, received
+  bursts, drop reasons, TX ring fill;
+- the encoder start count after each transmission;
+- every settings save, and the boot-time load results.
+
+Build it in a separate directory with a copy of the cross file:
+
+```sh
+sed -e "s/^c_args      = \[/c_args      = [ '-DENABLE_STDIO',/" \
+    -e "s/^cpp_args    = \[/cpp_args    = [ '-DENABLE_STDIO',/" \
+    cross_cm4.txt > /tmp/cross_cm4_debug.txt
+meson setup --cross-file /tmp/cross_cm4_debug.txt build_cm4_debug
+meson compile -C build_cm4_debug openrtx_mduv3x0p_wrap
+``` On-radio results are in the [Mode Status](#mode-status)
 table. Before any radiated test, use a dummy load or attenuator and check
 deviation and occupied bandwidth with test equipment.
