@@ -83,6 +83,10 @@
 #define PULSE_PA_LEAD_MAX_MS  5000U
 #endif
 
+#ifdef CONFIG_DMR
+#define DMR_DEFAULT_CC 1U   ///< Colour code of a new DMR channel or VFO.
+#endif
+
 /* UI main screen functions, their implementation is in "ui_main.c" */
 extern void _ui_drawMainBackground();
 extern void _ui_drawMainTop(ui_state_t* ui_state);
@@ -742,6 +746,31 @@ static bool _ui_freq_check_limits(freq_t freq)
     return valid;
 }
 
+#ifdef CONFIG_DMR
+/*
+ * The mode-specific channel data is a union: on a switch to DMR the DMR fields
+ * still hold the FM or M17 data, i.e. a random colour code and timeslot.
+ */
+static void _ui_setDmrDefaults(channel_t *channel)
+{
+    memset(&channel->dmr, 0, sizeof(channel->dmr));
+    channel->dmr.rxColorCode  = DMR_DEFAULT_CC;
+    channel->dmr.txColorCode  = DMR_DEFAULT_CC;
+    channel->dmr.dmr_timeslot = 1U;
+}
+
+/*
+ * Step the colour code of a DMR channel, wrapping within 0 - 15. Receive and
+ * transmit colour codes are kept equal.
+ */
+static void _ui_stepDmrColorCode(channel_t *channel, const int dir)
+{
+    uint8_t cc = (channel->dmr.txColorCode + 16 + dir) % 16;
+    channel->dmr.rxColorCode = cc;
+    channel->dmr.txColorCode = cc;
+}
+#endif
+
 static bool _ui_channel_valid(channel_t* channel)
 {
 return _ui_freq_check_limits(channel->rx_frequency) &&
@@ -758,8 +787,7 @@ static void _ui_channelEditAdjust(const int direction)
 #ifdef CONFIG_DMR
             if (channel->mode == OPMODE_FM) {
                 channel->mode = OPMODE_DMR;
-                memset(&channel->dmr, 0, sizeof(channel->dmr));
-                channel->dmr.dmr_timeslot = 1U;
+                _ui_setDmrDefaults(channel);
             } else if (channel->mode == OPMODE_DMR) {
                 channel->mode = OPMODE_FM;
                 memset(&channel->fm, 0, sizeof(channel->fm));
@@ -1212,8 +1240,23 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
                     state.channel.fm.txToneEn, state.channel.fm.txTone,
                     queueFlags | vpqIncludeDescriptions);
             }
+#ifdef CONFIG_DMR
+            else if (state.channel.mode == OPMODE_DMR)
+            {
+                state.channel.dmr.dmr_timeslot =
+                    (state.channel.dmr.dmr_timeslot == 2) ? 1 : 2;
+                *sync_rtx = true;
+            }
+#endif
             break;
         case 2:
+#ifdef CONFIG_DMR
+            if (state.channel.mode == OPMODE_DMR)
+            {
+                _ui_stepDmrColorCode(&state.channel, -1);
+                *sync_rtx = true;
+            }
+#endif
             if (state.channel.mode == OPMODE_FM)
             {
                 if (state.channel.fm.txTone == 0)
@@ -1237,6 +1280,13 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
             break;
 
         case 3:
+#ifdef CONFIG_DMR
+            if (state.channel.mode == OPMODE_DMR)
+            {
+                _ui_stepDmrColorCode(&state.channel, +1);
+                *sync_rtx = true;
+            }
+#endif
             if(state.channel.mode == OPMODE_FM)
             {
                 state.channel.fm.txTone++;
@@ -1404,6 +1454,10 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
                     state.channel.mode = OPMODE_FM;
                     break;
             }
+#ifdef CONFIG_DMR
+            if (state.channel.mode == OPMODE_DMR)
+                _ui_setDmrDefaults(&state.channel);
+#endif
             *sync_rtx = true;
             vp_announceRadioMode(state.channel.mode, queueFlags);
             break;
@@ -1810,6 +1864,24 @@ static enum vpGPSInfoFlags GetGPSDirectionOrSpeedChanged()
 #endif // CONFIG_GPS
 
 #ifdef CONFIG_SMS_HISTORY
+/*
+ * Messenger transport matching the mode of the current channel or VFO, RTTY
+ * when that mode carries no messages.
+ */
+static uint8_t _ui_sms_defaultTransport(void)
+{
+    switch (state.channel.mode) {
+        case OPMODE_POCSAG:
+            return SMS_TRANSPORT_POCSAG;
+#ifdef CONFIG_APRS
+        case OPMODE_APRS:
+            return SMS_TRANSPORT_APRS;
+#endif
+        default:
+            return SMS_TRANSPORT_RTTY;
+    }
+}
+
 static void _ui_sms_beginCompose(ui_state_t *ui_state,
                                  const uint8_t transport,
                                  const struct sms_history_entry *reply)
@@ -2440,8 +2512,8 @@ void ui_updateFSM(bool *sync_rtx)
                     _ui_menuDown(SMS_MENU_COUNT);
                 else if (msg.keys & KEY_ENTER) {
                     if (ui_state.menu_selected == SMS_MENU_NEW)
-                        _ui_sms_beginCompose(&ui_state, SMS_TRANSPORT_RTTY,
-                                             NULL);
+                        _ui_sms_beginCompose(&ui_state,
+                                             _ui_sms_defaultTransport(), NULL);
                     else if (ui_state.menu_selected == SMS_MENU_INBOX)
                         _ui_sms_loadInbox(&ui_state);
 #ifdef CONFIG_CW
@@ -3891,7 +3963,6 @@ void ui_updateFSM(bool *sync_rtx)
                     _ui_menuDown(settings_dmr_num);
                 else if(msg.keys & KEY_ESC)
                 {
-                    nvm_writeSettingsAndVfo(&state.settings, &state.channel);
                     *sync_rtx = true;
                     _ui_menuBack(MENU_SETTINGS);
                 }

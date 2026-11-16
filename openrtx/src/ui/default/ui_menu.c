@@ -2023,6 +2023,24 @@ bool _ui_drawMacroMenu(ui_state_t* ui_state)
                   color_white, encdec_str);
     }
 #endif
+#ifdef CONFIG_DMR
+    else if (last_state.channel.mode == OPMODE_DMR)
+    {
+        // 1: toggle timeslot, 2/3: colour code down/up
+        gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_LEFT,
+                  yellow_fab413, "1");
+        gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_LEFT,
+                  color_white, "  TS%u", last_state.channel.dmr.dmr_timeslot);
+        gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_CENTER,
+                  yellow_fab413, "2");
+        gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_CENTER,
+                  color_white, "       CC-");
+        gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_RIGHT,
+                  yellow_fab413, "3        ");
+        gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_RIGHT,
+                  color_white, "CC%u+", last_state.channel.dmr.txColorCode);
+    }
+#endif
 
     // Second row
     // Calculate symmetric second row position, line2_pos is asymmetric like main screen
