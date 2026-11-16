@@ -166,6 +166,36 @@ void AT1846S::setOpMode(const AT1846S_OpMode mode)
         i2c_writeReg16(0x44, 0x06CC);
         i2c_writeReg16(0x40, 0x0031);
     }
+    else if(mode == AT1846S_OpMode::DMR_HRC6000)
+    {
+        /*
+         * AT1846DMRSettings from OpenGD77 (MDUV380 release 20260130,
+         * application/source/hardware/AT1846S.c), for 12.5 kHz channels.
+         * Call after setBandwidth(AT1846S_BW::_12P5).
+         */
+        i2c_writeReg16(0x40, 0x0031);   // Undocumented, low frequency audio
+        i2c_writeReg16(0x15, 0x1100);   // IF tuning
+        i2c_writeReg16(0x32, 0x4495);   // AGC target power
+        i2c_writeReg16(0x3A, 0x00C3);   // modu_det_sel
+        i2c_writeReg16(0x3C, 0x1B34);   // pk_det_th
+        i2c_writeReg16(0x3F, 0x29D1);   // rssi3_th
+        i2c_writeReg16(0x41, 0x4122);   // Digital voice gain
+        i2c_writeReg16(0x42, 0x1052);   // VOX shut threshold
+        i2c_writeReg16(0x43, 0x0100);   // FM deviation
+        i2c_writeReg16(0x48, 0x19B1);   // noise1_th
+        i2c_writeReg16(0x58, 0x9CDD);   // Filters, as OpenGD77 for DMR
+        i2c_writeReg16(0x44, 0x07FF);   // AGC and AF gain to maximum
+        i2c_writeReg16(0x33, 0x44A5);   // AGC number, init value
+        i2c_writeReg16(0x0F, 0x8A24);   // Undocumented, AT1846InitSettings
+        i2c_writeReg16(0x05, 0x8763);   // Undocumented, AT1846InitSettings
+
+        /*
+         * Bits 13:12 of 0x30 = 10 for 12.5 kHz, as OpenGD77
+         * AT1846sSetBandWidth() ("Clear the 25Khz Bit") and its RX/TX values
+         * 0x6026/0x60C6; setBandwidth() clears both bits.
+         */
+        maskSetRegister(0x30, 0x3000, 0x2000);
+    }
     else
     {
         // FM mode

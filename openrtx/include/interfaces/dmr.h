@@ -74,6 +74,7 @@ struct dmrCallInfo
     uint8_t  colorCode;         ///< Colour code being received.
     bool     privateCall;       ///< Call is a private call.
     bool     active;            ///< A voice call is being received.
+    bool     synced;            ///< Locked on a DMR signal, maybe no voice.
 };
 
 /**

@@ -27,7 +27,8 @@ enum class AT1846S_BW : uint8_t
 enum class AT1846S_OpMode : uint8_t
 {
     FM  = 0,      ///< Analog FM operation.
-    DMR = 1       ///< DMR operation.
+    DMR = 1,      ///< Digital modes demodulated by the MCU, e.g. M17.
+    DMR_HRC6000 = 2, ///< DMR, 4FSK demodulated by the HR_C6000.
 };
 
 /**

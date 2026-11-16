@@ -148,6 +148,14 @@ static constexpr float MID_SCALE_VHF = 1.00f;
 static constexpr float MID_SCALE_UHF = 1.05f;
 static constexpr float HIGH_SCALE_VHF = 1.10f;
 static constexpr float HIGH_SCALE_UHF = 1.25f;
+
+/*
+ * In the AT1846S configuration used for DMR the MD-UV380 transmits about
+ * 3 kHz low at 12.5 kHz bandwidth. OpenGD77 (MDUV380 release 20260130,
+ * hardware/radioHardwareInterface.c, radioSetFrequency()) corrects it by the
+ * same amount; POCSAG_TX_FREQUENCY_OFFSET is the 25 kHz equivalent.
+ */
+static constexpr freq_t DMR_TX_FREQUENCY_OFFSET = 3000U;
 static constexpr float MID_3W_FACTOR_VHF = 0.34f;
 static constexpr float MID_3W_FACTOR_UHF = 0.25f;
 static constexpr float MID_4W_FACTOR_VHF = 0.61f;
@@ -384,9 +392,9 @@ void radio_setOpmode(const enum opmode mode)
             break;
 
         case OPMODE_DMR:
-            at1846s.setOpMode(AT1846S_OpMode::DMR);
+            // Bandwidth first: the DMR settings override part of it
             at1846s.setBandwidth(AT1846S_BW::_12P5);
-//             C6000.dmrMode();
+            at1846s.setOpMode(AT1846S_OpMode::DMR_HRC6000);
             break;
 
         case OPMODE_M17:
@@ -528,6 +536,9 @@ void radio_enableTx()
             txFrequency = correctedFrequency;
     }
 #endif
+    if (config->opMode == OPMODE_DMR)
+        txFrequency += DMR_TX_FREQUENCY_OFFSET;
+
     at1846s.setFrequency(txFrequency);
 
     DAC->DHR12L1 = apcDriveFromConfig();
