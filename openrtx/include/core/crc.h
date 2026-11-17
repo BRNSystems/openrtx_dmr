@@ -41,6 +41,29 @@ uint16_t crc_m17(const void *data, const size_t len);
  */
 uint16_t crc_ccitt(const void *data, const size_t len);
 
+/**
+ * Compute the CRC-8/I-432-1 (CRC-8/ITU, the ATM header CRC) over a given block
+ * of data: polynomial 0x07, initial value 0x00, not reflected, final XOR 0x55.
+ * The final XOR keeps an all-zero block from checking as valid.
+ *
+ * @param data: input data.
+ * @param len: data length, in bytes.
+ * @return CRC-8/I-432-1, 0xA1 for the ASCII string "123456789".
+ */
+uint8_t crc_itu8(const void *data, const size_t len);
+
+/**
+ * Compute the 32-bit CRC of DMR packet data, ETSI TS 102 361-1 B.3.9: the
+ * CRC-32 polynomial 0x04C11DB7, initial value 0, not reflected, no final
+ * XOR, over the data with the two octets of each pair swapped (an odd last
+ * octet stays in place). It is sent least significant octet first.
+ *
+ * @param data: input data.
+ * @param len: data length, in bytes.
+ * @return the CRC.
+ */
+uint32_t crc_dmr32(const void *data, const size_t len);
+
 #ifdef __cplusplus
 }
 #endif

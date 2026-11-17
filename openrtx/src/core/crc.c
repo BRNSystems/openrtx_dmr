@@ -38,3 +38,47 @@ uint16_t crc_ccitt(const void *data, const size_t len)
 
     return crc;
 }
+
+uint8_t crc_itu8(const void *data, const size_t len)
+{
+    static const uint8_t POLY = 0x07;
+    static const uint8_t XOR_OUT = 0x55;
+    const uint8_t *buf = ((const uint8_t *)data);
+    uint8_t crc = 0;
+
+    for (size_t i = 0; i < len; i++) {
+        crc ^= buf[i];
+        for (uint8_t bit = 0; bit < 8; bit++) {
+            uint8_t msb = crc & 0x80;
+            crc <<= 1;
+            if (msb)
+                crc ^= POLY;
+        }
+    }
+
+    return crc ^ XOR_OUT;
+}
+
+uint32_t crc_dmr32(const void *data, const size_t len)
+{
+    static const uint32_t POLY = 0x04C11DB7;
+    const uint8_t *buf = ((const uint8_t *)data);
+    uint32_t crc = 0;
+
+    for (size_t i = 0; i < len; i++) {
+        // Octets in swapped pairs, the last one alone when len is odd
+        size_t pos = i ^ 1;
+        if (pos >= len)
+            pos = i;
+
+        crc ^= ((uint32_t)buf[pos]) << 24;
+        for (uint8_t bit = 0; bit < 8; bit++) {
+            uint32_t msb = crc & 0x80000000;
+            crc <<= 1;
+            if (msb)
+                crc ^= POLY;
+        }
+    }
+
+    return crc;
+}
