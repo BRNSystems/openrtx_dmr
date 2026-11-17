@@ -533,6 +533,7 @@ int OpMode_DMR::dataNext(const rtxStatus_t *const status)
         data->requestPending = false;
         data->next = DATA_TX_MESSAGE;
         msg->dst = state.dmrSmsDestination;
+        msg->format = state.dmrSmsFormat;
         msg->seq = data->txSeq;
         strncpy(msg->text, state.dmrSmsText, DMR_SMS_TEXT_MAX);
         data->txSeq = (data->txSeq + 1) & 0x7F;
@@ -581,22 +582,26 @@ void OpMode_DMR::smsReceived(rtxStatus_t *const status)
         || msg->ack)
         return;
 
-    if (msg->ackRequested) {
-        data->ackDst = msg->src;
-        data->ackSeq = msg->seq;
-        data->ackPending = true;
-    }
+    // Only TMS has acks and sequence numbers
+    if (msg->format == DMR_SMS_TMS) {
+        if (msg->ackRequested) {
+            data->ackDst = msg->src;
+            data->ackSeq = msg->seq;
+            data->ackPending = true;
+        }
 
-    // A sender that missed our ack sends the message again
-    bool repeat = (msg->src == data->lastSrc) && (msg->seq == data->lastSeq);
-    data->lastSrc = msg->src;
-    data->lastSeq = msg->seq;
-    if (repeat)
-        return;
+        // A sender that missed our ack sends the message again
+        bool repeat = (msg->src == data->lastSrc)
+                   && (msg->seq == data->lastSeq);
+        data->lastSrc = msg->src;
+        data->lastSeq = msg->seq;
+        if (repeat)
+            return;
+    }
 
     status->smsRxSource = msg->src;
     status->smsRxDestination = msg->dst;
-    status->smsRxTransport = SMS_TRANSPORT_DMR;
+    status->smsRxTransport = sms_history_dmrTransport(msg->format);
     status->smsRxSourceCall[0] = '\0';
     status->smsRxDestinationCall[0] = '\0';
     strncpy(status->smsRxText, msg->text, sizeof(status->smsRxText) - 1);

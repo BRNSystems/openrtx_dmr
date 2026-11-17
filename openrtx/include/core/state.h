@@ -69,6 +69,7 @@ typedef struct {
 #ifdef CONFIG_DMR
     uint32_t dmrSmsDestination;            // DMR ID of the message to send
     char dmrSmsText[DMR_SMS_TEXT_MAX + 1]; // Message to send over DMR
+    uint8_t dmrSmsFormat;                  // enum dmrSmsFormat to send it in
 #endif
 } state_t;
 

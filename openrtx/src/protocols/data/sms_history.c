@@ -5,6 +5,7 @@
  */
 
 #include "protocols/data/sms_history.h"
+#include "protocols/data/dmr_sms.h"
 
 #include <errno.h>
 #include <stdbool.h>
@@ -54,7 +55,27 @@ static bool transportValid(const uint8_t transport)
 {
     // Hellschreiber and DTMF are only sent: nothing received is stored
     return ((transport >= SMS_TRANSPORT_RTTY) && (transport <= SMS_TRANSPORT_CW))
-           || (transport == SMS_TRANSPORT_M17);
+           || (transport == SMS_TRANSPORT_M17)
+           || (sms_history_dmrFormat(transport) >= 0);
+}
+
+uint8_t sms_history_dmrTransport(const uint8_t format)
+{
+    if ((format == DMR_SMS_TMS) || (format >= DMR_SMS_FORMAT_COUNT))
+        return SMS_TRANSPORT_DMR;
+
+    return SMS_TRANSPORT_DMR_STANDARD + (format - DMR_SMS_DMR_STANDARD);
+}
+
+int sms_history_dmrFormat(const uint8_t transport)
+{
+    if (transport == SMS_TRANSPORT_DMR)
+        return DMR_SMS_TMS;
+    if ((transport >= SMS_TRANSPORT_DMR_STANDARD)
+        && (transport <= SMS_TRANSPORT_DMR_DEFINED))
+        return DMR_SMS_DMR_STANDARD + (transport - SMS_TRANSPORT_DMR_STANDARD);
+
+    return -EINVAL;
 }
 
 static int read_record(struct sms_history_store *store, const uint32_t index,

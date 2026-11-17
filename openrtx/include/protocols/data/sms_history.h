@@ -32,6 +32,10 @@ enum sms_transport {
     SMS_TRANSPORT_HELL = 6, ///< Sent only: nothing received is stored.
     SMS_TRANSPORT_DTMF = 7, ///< Sent only.
     SMS_TRANSPORT_M17 = 8,
+    SMS_TRANSPORT_DMR_STANDARD = 9, ///< DMR, AnyTone DMR Standard format.
+    SMS_TRANSPORT_DMR_ETSI = 10,    ///< DMR, ETSI IP text.
+    SMS_TRANSPORT_DMR_HYTERA = 11,  ///< DMR, Hytera format.
+    SMS_TRANSPORT_DMR_DEFINED = 12, ///< DMR, ETSI defined short data.
 };
 
 struct sms_history_entry {
@@ -69,6 +73,23 @@ int sms_history_append(struct sms_history_store *store,
 int sms_history_read_recent(struct sms_history_store *store,
                             struct sms_history_entry *entries, size_t capacity,
                             size_t *count);
+
+/**
+ * Transport of a DMR message format: SMS_TRANSPORT_DMR is Motorola TMS,
+ * the others follow enum dmrSmsFormat.
+ *
+ * @param format: enum dmrSmsFormat.
+ * @return enum sms_transport.
+ */
+uint8_t sms_history_dmrTransport(const uint8_t format);
+
+/**
+ * DMR message format of a transport.
+ *
+ * @param transport: enum sms_transport.
+ * @return enum dmrSmsFormat, or -EINVAL for a transport other than DMR.
+ */
+int sms_history_dmrFormat(const uint8_t transport);
 
 /** Initialize the target's reserved external-flash history ring. */
 int sms_history_default_init(void);
