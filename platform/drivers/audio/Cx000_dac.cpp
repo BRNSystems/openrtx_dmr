@@ -290,6 +290,11 @@ static int Cx000dac_sync(struct streamCtx *ctx, uint8_t dirty)
 
     syncPoint = false;
     pthread_mutex_unlock(&mutex);
+
+    // Woken by Cx000dac_halt(): the stream is gone
+    if(ctx->running == 0)
+        return -1;
+
     return 0;
 }
 
@@ -306,7 +311,17 @@ static void Cx000dac_halt(struct streamCtx *ctx)
     if(ctx->running == 0)
         return;
 
+    /*
+     * Wake a thread waiting in Cx000dac_sync(): with the stream stopped the
+     * task no longer signals, and the waiter, often the stream owner when
+     * another thread terminates the stream of a suspended path, would block
+     * forever.
+     */
+    pthread_mutex_lock(&mutex);
     stopStream();
+    syncPoint = true;
+    pthread_cond_signal(&wakeup_cond);
+    pthread_mutex_unlock(&mutex);
 }
 
 #pragma GCC diagnostic ignored "-Wpedantic"

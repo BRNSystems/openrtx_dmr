@@ -11,9 +11,6 @@
 #include "rtx/OpMode_DMR.hpp"
 #include <string.h>
 #include <errno.h>
-#ifdef ENABLE_STDIO
-#include <stdio.h>
-#endif
 
 /*
  * Frames moved per update, between the codec and the link layer: more than
@@ -22,7 +19,8 @@
 static constexpr int FRAMES_PER_UPDATE = 6;
 
 OpMode_DMR::OpMode_DMR()
-    : rxAudioPath(-1)
+    : callSeq(0)
+    , rxAudioPath(-1)
     , txAudioPath(-1)
     , radioState(DMR_RADIO_RX)
     , linkOk(false)
@@ -41,19 +39,18 @@ OpMode_DMR::~OpMode_DMR()
 
 void OpMode_DMR::enable()
 {
-    int codecRet = ambe_init();
-    int linkRet = dmr_enable();
-
-    codecOk = (codecRet == 0);
-    linkOk = (linkRet == 0);
+    /*
+     * No printf here or anywhere else in this OpMode, even in debug builds:
+     * it runs on the rtx thread, whose 512 byte stack printf overflows. The
+     * link layer's debug thread reports instead.
+     */
+    codecOk = (ambe_init() == 0);
+    linkOk = (dmr_enable() == 0);
+    callSeq = 0; // dmr_enable() clears the call info
     radioState = DMR_RADIO_RX;
     transmitting = false;
     callActive = false;
     rxSynced = false;
-
-#ifdef ENABLE_STDIO
-    printf("dmr enable: codec %d, link layer %d\r\n", codecRet, linkRet);
-#endif
 }
 
 void OpMode_DMR::disable()
@@ -173,6 +170,17 @@ void OpMode_DMR::rxState(rtxStatus_t *const status)
     callActive = info.active;
     rxSynced = info.synced;
 
+    /*
+     * A new call: restart the decoder, which resets the vocoder state and
+     * drops the audio still queued from the previous call (OpenGD77
+     * codecInit() on every RX start). Restarted just below.
+     */
+    if (info.callSeq != callSeq) {
+        callSeq = info.callSeq;
+        if (transmitting == false)
+            ambeCodec_stop();
+    }
+
     if (info.active && (transmitting == false) && codecOk) {
         if (audioPath_getStatus(rxAudioPath) != PATH_OPEN)
             rxAudioPath = audioPath_request(SOURCE_MCU, SINK_SPK, PRIO_RX);
@@ -235,11 +243,6 @@ void OpMode_DMR::txState(rtxStatus_t *const status)
         dmr_stopTx();
         stopTxAudio();
         transmitting = false;
-
-#ifdef ENABLE_STDIO
-        // More than one start: the encoder stopped mid-transmission
-        printf("dmr tx: encoder started %u times\r\n", encoderStarts);
-#endif
     }
 }
 

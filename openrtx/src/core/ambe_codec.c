@@ -15,6 +15,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>
+#ifdef ENABLE_STDIO
+#include <stdio.h>
+#endif
 
 #define QUEUE_FRAMES 24
 #define PREBUFFER_FRAMES 6  // Two 3-frame DMR bursts, before playing
@@ -42,6 +45,27 @@ static size_t writePos;
 static size_t numFrames;
 static long long lastPush; // Time of the last queued frame
 
+/*
+ * Playback counters, debug builds only: printed when a decode session ends.
+ */
+#ifdef ENABLE_STDIO
+struct decodeStats {
+    uint32_t decoded;   ///< Frames decoded and played.
+    uint32_t underruns; ///< Playing, then the queue ran dry.
+    uint32_t dropped;   ///< Oldest frames dropped, queue full.
+    uint32_t lateSync;  ///< DAC syncs that missed the sync point.
+    long long startMs;  ///< Decode session start.
+    long long firstMs;  ///< First frame played, -1 if none.
+};
+
+static struct decodeStats decStats;
+#define DEC_STAT_INC(field) (decStats.field++)
+#else
+#define DEC_STAT_INC(field) \
+    do {                    \
+    } while (0)
+#endif
+
 static void queuePush(const uint8_t *frame)
 {
     pthread_mutex_lock(&queueMutex);
@@ -50,6 +74,7 @@ static void queuePush(const uint8_t *frame)
     if (numFrames >= QUEUE_FRAMES) {
         readPos = (readPos + 1) % QUEUE_FRAMES;
         numFrames -= 1;
+        DEC_STAT_INC(dropped);
     }
 
     memcpy(queue[writePos], frame, AMBE_FRAME_BYTES);
@@ -158,6 +183,12 @@ static void *decodeFunc(void *arg)
      */
     bool playing = false;
 
+#ifdef ENABLE_STDIO
+    memset(&decStats, 0x00, sizeof(decStats));
+    decStats.startMs = getTick();
+    decStats.firstMs = -1;
+#endif
+
     while (reqStop == false) {
         if (audioPath_getStatus(audioPath) != PATH_OPEN)
             break;
@@ -174,15 +205,34 @@ static void *decodeFunc(void *arg)
 
         if (playing && queuePop(frame)) {
             ambe_decode(frame, buf);
+            DEC_STAT_INC(decoded);
+#ifdef ENABLE_STDIO
+            if (decStats.firstMs < 0)
+                decStats.firstMs = getTick();
+#endif
         } else {
+            if (playing)
+                DEC_STAT_INC(underruns);
             playing = false;
             memset(buf, 0x00, AMBE_FRAME_SAMPLES * sizeof(stream_sample_t));
         }
 
-        outputStream_sync(oStream, true);
+        if (outputStream_sync(oStream, true) == false)
+            DEC_STAT_INC(lateSync);
     }
 
     audioStream_stop(oStream);
+
+#ifdef ENABLE_STDIO
+    long long firstAfter = (decStats.firstMs < 0)
+                               ? -1
+                               : (decStats.firstMs - decStats.startMs);
+    printf("ambe dec: %lu frames, first after %lld ms | underruns %lu "
+           "dropped %lu late sync %lu\r\n",
+           decStats.decoded, firstAfter, decStats.underruns,
+           decStats.dropped, decStats.lateSync);
+#endif
+
     running = false;
     return NULL;
 }

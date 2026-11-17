@@ -23,8 +23,14 @@ setting is listed in [MDUV380_MENU_TREE.md](MDUV380_MENU_TREE.md).
 The `_mod` targets define `CONFIG_MCU_AUDIO_MOD`; the target configuration then
 defines `CONFIG_M17` and `CONFIG_DATA_RX`. The Plus variants change PA power
 calibration and pin assignments, not the audio paths.
-`scripts/build_flash_mduv3x0.sh [--build-only] <target>` builds a target in
-the devcontainer and, without `--build-only`, flashes it.
+`scripts/build_flash_mduv3x0.sh [--build-only] [--debug] <target>` builds a
+target in the devcontainer and, without `--build-only`, flashes it. The
+default target is `mduv3x0p`. Two shortcuts:
+
+- `scripts/flash_mduv3x0_nonplus.sh [--build-only] [--debug] [--mod]`: the
+  MD-UV380 / MD-UV390 without the Plus, `--mod` for the audio-mod build.
+- `scripts/flash_mduv3x0_debug.sh [<target>]`: the debug build, see
+  [Verification](#verification).
 
 ## Mode Status
 
@@ -71,10 +77,11 @@ toggles the PA from the UI.
 
 ### DMR
 
-Group voice calls through the HR_C6000 modem with the TYT AMBE+2 codec run on
-the MCU. TX works: an MMDVM hotspot decodes it with 0% BER, and an SDR
-recording decodes to clean speech. RX works, but needs a strong signal, and
-audio is sometimes rough. The DMR ID, talkgroup filter and colour-code option
+Group voice calls through the HR_C6000 modem with an AMBE+2 codec run on the
+MCU. With the TYT codec and the earlier link layer, TX worked (an MMDVM
+hotspot decoded it with 0% BER, an SDR recording decoded to clean speech) and
+RX worked but needed a strong signal; the current open codec and GPL link
+layer have not been tried on the radio yet. The DMR ID, talkgroup filter and colour-code option
 are in Settings → DMR; the talkgroup, timeslot and colour code come from the
 channel. With no DMR ID set, TX is refused and the main screen shows "DMR: set
 ID". Licensing and codec details are in [DMR Provenance](#dmr-provenance) and
@@ -340,12 +347,27 @@ write the radio.
 
 ## DMR Provenance
 
-The MD-UV3x0 DMR driver is a local proof of concept derived from the `gdcko`
-OpenGD77 snapshot, whose license forbids commercial use. This branch is kept
-for private, non-commercial work; do not redistribute the DMR-derived files
-or firmware. The hardware interface stays in
-`openrtx/include/interfaces/dmr.h`, so a clean replacement can be made
-without changing the OpMode or codec interfaces.
+Up to commit `73ff07a4` the MD-UV3x0 DMR driver was derived from the 2026
+OpenGD77 release, whose licence forbids commercial use; do not redistribute
+firmware built from those commits. Since 2026-11-17 `dmr_UV3x0.cpp` is
+GPL-3.0-or-later, based on the GPL-era OpenGD77 HR_C6000 driver; it has not
+been tried on the radio yet. Details, and what still blocks publishing the
+repository, are in [MDUV380_LICENSING.md](MDUV380_LICENSING.md).
+
+**Vocoder.** Free software: the mbelib-neo decoder and the OP25 encoder, in
+`lib/openambe` (origin and changes in its README), glued by
+`platform/drivers/audio/ambe_open.cpp`. It has not been tried on the radio
+yet. The debug build prints its time per frame once per second ("ambe open
+decode", "ambe open encode"); a frame is 20 ms. Until 2026-11-17 the build
+merged the TYT codec image from the official MD-9600 firmware into the binary
+instead; that path, its script and its build options are removed.
+
+The TYT path's frame deinterleave table, copied from OpenGD77, sent two air
+bits to C1 bit 21 and none to bit 22, and the unpacked bits were not cleared:
+bit 22 took whatever byte was left on the decoder thread's stack. After a
+transmission that memory held the encoder thread's data, the likely cause of
+RX turning robotic after TX until a reboot. The open codec's table maps every
+bit once.
 
 ## Verification
 
@@ -367,14 +389,9 @@ port (`/dev/ttyACM0`):
 - the encoder start count after each transmission;
 - every settings save, and the boot-time load results.
 
-Build it in a separate directory with a copy of the cross file:
-
-```sh
-sed -e "s/^c_args      = \[/c_args      = [ '-DENABLE_STDIO',/" \
-    -e "s/^cpp_args    = \[/cpp_args    = [ '-DENABLE_STDIO',/" \
-    cross_cm4.txt > /tmp/cross_cm4_debug.txt
-meson setup --cross-file /tmp/cross_cm4_debug.txt build_cm4_debug
-meson compile -C build_cm4_debug openrtx_mduv3x0p_wrap
-``` On-radio results are in the [Mode Status](#mode-status)
+`scripts/flash_mduv3x0_debug.sh [<target>]` builds it in `build_cm4_debug`
+and flashes it; add `--build-only` to only build. The script writes a copy of
+`cross_cm4.txt` with `-DENABLE_STDIO` added to `build_cm4_debug_cross.txt`,
+which meson needs again whenever it reconfigures. On-radio results are in the [Mode Status](#mode-status)
 table. Before any radiated test, use a dummy load or attenuator and check
 deviation and occupied bandwidth with test equipment.

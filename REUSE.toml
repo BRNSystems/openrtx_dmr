@@ -147,6 +147,31 @@ path = [
 SPDX-License-Identifier = "GPL-2.0-or-later"
 SPDX-FileCopyrightText = "Roger VK3KYY"
 
+# Open AMBE+2 vocoder, from OpenDMR: see lib/openambe/README.md. The decoder
+# files carry their own SPDX headers.
+[[annotations]]
+path = "lib/openambe/encoder/**/*"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+SPDX-FileCopyrightText = "2009 Pavel Yazev, 2013-2019 Max H. Parke KA1RBI, OpenDMR"
+
+[[annotations]]
+path = "lib/openambe/encoder/cgolay24128.*"
+precedence = "override"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+SPDX-FileCopyrightText = "2002 Robert H. Morelos-Zaragoza, 2010-2016 Jonathan Naylor G4KLX"
+
+[[annotations]]
+path = "lib/openambe/decoder/pffft.*"
+SPDX-License-Identifier = "LicenseRef-PFFFT"
+SPDX-FileCopyrightText = "2004 UCAR, 2013 Julien Pommier"
+
+[[annotations]]
+path = ["lib/openambe/README.md", "lib/openambe/decoder/CREDITS",
+        "lib/openambe/encoder/CREDITS"]
+precedence = "override"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+SPDX-FileCopyrightText = "OpenDMR, Copyright 2020-2026 OpenRTX Contributors"
+
 [[annotations]]
 path = "lib/QRCode/**/*"
 SPDX-License-Identifier = "MIT"

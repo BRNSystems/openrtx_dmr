@@ -98,6 +98,7 @@ private:
      */
     void stopTxAudio();
 
+    uint32_t callSeq;              ///< Last received call, see dmrCallInfo.
     pathId rxAudioPath;            ///< Speaker path, while receiving.
     pathId txAudioPath;            ///< Microphone path, while transmitting.
     enum dmrRadioState radioState; ///< Current state of the RF stage.

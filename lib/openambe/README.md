@@ -1,0 +1,50 @@
+# openambe
+
+AMBE+2 (DMR, 3600x2450) vocoder from free software, used on the MD-UV3x0.
+The OpenRTX glue is `platform/drivers/audio/ambe_open.cpp`.
+
+Taken from [OpenDMR](https://github.com/MW0MWZ/OpenDMR), commit
+`d28164b39ba4d91ad5948ff22707937f8944f70f`, which packages:
+
+- `decoder/`: the mbelib-neo decoder (arancormonk, based on mbelib by
+  Pavel Yazev), GPL-2.0-or-later, with PFFFT (Julien Pommier, FFTPACK
+  licence, `LICENSES/LicenseRef-PFFFT.txt`). The unused `fftpack.c` is left
+  out.
+- `encoder/`: the OP25 MBE encoder (Max H. Parke KA1RBI) and IMBE vocoder
+  (Pavel Yazev), GPL-3.0-or-later, with the Golay coder of Jonathan Naylor
+  G4KLX, GPL-2.0-or-later.
+
+OpenDMR's own wrapper (`opendmr.cpp`) is not used: it expects frames in
+canonical order and packs the encoder's parameters by field length, not in
+the AMBE+2 bit order of `encode_49bit()`.
+
+## Changes for OpenRTX
+
+Each one is marked `OpenRTX:` in the source.
+
+- `decoder/mbe_compiler.h`: `MBE_THREAD_LOCAL` can be overridden; the build
+  defines it empty, there is one decoder and no thread-local storage.
+- `decoder/ambe3600x2450.c`: the DCT cosine cache is packed (7 KB instead of
+  23 KB) and allocated on the heap by `mbe_allocAmbe2450Cache()`, instead of
+  sitting in `.bss`.
+- `decoder/mbelib.c`, `mbelib.h`: `mbe_initResources()` and
+  `mbe_freeResources()` allocate and free the cache and the FFT plan
+  explicitly; the plan is no longer allocated lazily.
+- `decoder/mbelib.c`, `mbe_math.h`: the harmonic phases (eq 139) and the
+  `cosf()`/`sinf()` arguments are wrapped to [-pi, pi]. Unwrapped, the phase
+  grew every frame and the slow large-argument reduction of the libm made the
+  decoder slower the longer a call lasted: up to 29 ms per 20 ms frame.
+- `encoder/basic_op_inline.h` (new), `basic_op.h`, `basicop2.cc`: the most
+  used ETSI basic operators are inline, with the Cortex-M4 saturating
+  instructions, instead of a call into `basicop2.cc` each; the encoder took
+  about 35 ms per 20 ms frame. Same results as the reference, checked on
+  1186 edge cases; `Overflow` and `Carry` are no longer set by them, nothing
+  reads them.
+- `encoder/mbeenc.cpp`, `mbeenc.h`: `MBEEncoder::encode_dmr_frame()`, from
+  PCM to a frame in DMR air order; the constructor no longer keeps a 2.6 KB
+  `mbe_parms` on the stack.
+
+## Patents
+
+AMBE+2 is DVSI's technology. Some of its patents may still be in force where
+the firmware is used; check before distributing it.

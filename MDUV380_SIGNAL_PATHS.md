@@ -83,9 +83,9 @@ status and licensing limitation are documented in
 [MDUV380_DATA_MODES.md](MDUV380_DATA_MODES.md).
 
 The vocoder is AMBE+2. The HR_C6000 has no usable vocoder of its own on these
-radios, so the codec runs on the MCU. The local OpenRTX proof of concept uses
-the TYT codec image and its non-redistributable source; see the provenance note
-in [MDUV380_DATA_MODES.md](MDUV380_DATA_MODES.md).
+radios, so the codec runs on the MCU: free software, `lib/openambe` (mbelib-neo
+decoder, OP25 encoder); see the provenance note in
+[MDUV380_DATA_MODES.md](MDUV380_DATA_MODES.md).
 
 **RX:** AT1846S in digital RX (reg 0x30 = 0x6026/0x7026) → HR_C6000 demodulates,
 finds the sync, checks colour code and CRC, splits TDMA timeslots →

@@ -5,8 +5,6 @@ project('OpenRTX', ['c', 'cpp'],
   version : '0.4.5',
   default_options : ['warning_level=3', 'b_staticpic=false'])
 
-fs = import('fs')
-
 ##
 ## Optional defines, common to all souces (e.g. to enable debugging)
 ##
@@ -476,9 +474,56 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'platform/drivers/baseband/HR_C6000_UV3x0.cpp',
                'platform/drivers/baseband/dmr_UV3x0.cpp',
                'platform/drivers/audio/stm32_i2s.cpp',
-               'platform/drivers/audio/ambe_tyt.c',
                'openrtx/src/core/ambe_codec.c',
                'openrtx/src/rtx/OpMode_DMR.cpp']
+
+##
+## DMR vocoder: AMBE+2 from free software, lib/openambe (mbelib-neo decoder,
+## OP25 encoder)
+##
+openambe_inc = include_directories('lib/openambe/decoder',
+                                   'lib/openambe/encoder')
+openambe_src = ['lib/openambe/decoder/mbelib.c',
+                'lib/openambe/decoder/mbe_adaptive.c',
+                'lib/openambe/decoder/mbe_unvoiced_fft.c',
+                'lib/openambe/decoder/ambe3600x2450.c',
+                'lib/openambe/decoder/ambe_common.c',
+                'lib/openambe/decoder/ecc.c',
+                'lib/openambe/decoder/ecc_const.c',
+                'lib/openambe/decoder/pffft.c',
+                'lib/openambe/encoder/aux_sub.cc',
+                'lib/openambe/encoder/basicop2.cc',
+                'lib/openambe/encoder/cgolay24128.cpp',
+                'lib/openambe/encoder/ch_encode.cc',
+                'lib/openambe/encoder/dc_rmv.cc',
+                'lib/openambe/encoder/dsp_sub.cc',
+                'lib/openambe/encoder/encode.cc',
+                'lib/openambe/encoder/imbe_vocoder.cc',
+                'lib/openambe/encoder/imbe_vocoder_impl.cc',
+                'lib/openambe/encoder/math_sub.cc',
+                'lib/openambe/encoder/mbeenc.cpp',
+                'lib/openambe/encoder/pe_lpf.cc',
+                'lib/openambe/encoder/pitch_est.cc',
+                'lib/openambe/encoder/pitch_ref.cc',
+                'lib/openambe/encoder/qnt_sub.cc',
+                'lib/openambe/encoder/rand_gen.cc',
+                'lib/openambe/encoder/sa_encode.cc',
+                'lib/openambe/encoder/tbls.cc',
+                'lib/openambe/encoder/v_uv_det.cc']
+# Real time on the MCU: -O2 over the firmware's -Os, single precision
+# constants (no soft double math per frame), no TLS, no SIMD, and the
+# third-party code built without the project's warning level.
+openambe_args = ['-O2', '-fsingle-precision-constant',
+                 '-DMBE_THREAD_LOCAL=', '-DPFFFT_SIMD_DISABLE']
+openambe_lib = static_library('openambe', openambe_src,
+                              include_directories : openambe_inc,
+                              c_args              : openambe_args + ['-std=gnu11'],
+                              cpp_args            : openambe_args + ['-std=gnu++14'],
+                              override_options    : ['warning_level=0'],
+                              build_by_default    : false)
+openambe_dep = declare_dependency(link_with           : openambe_lib,
+                                  include_directories : openambe_inc)
+mduv3x0_src += ['platform/drivers/audio/ambe_open.cpp']
 
 mduv3x0_inc = ['platform/targets/MD-UV3x0']
 mduv3x0_def =  {'PLATFORM_MDUV3x0': '', 'timegm': 'mktime'}
@@ -869,7 +914,7 @@ md3x0_opts = {
 mduv3x0_opts = {
   'sources'            : mduv3x0_src,
   'include_directories': mduv3x0_inc,
-  'dependencies'       : [codec2_dep],
+  'dependencies'       : [codec2_dep, openambe_dep],
   'c_args'             : mduv3x0_args,
   'cpp_args'           : mduv3x0_args,
   'link_args'          : ['-Wl,-T../platform/mcu/STM32F4xx/linker_script_MDx.ld']
@@ -1111,7 +1156,6 @@ targets = [
 ]
 
 radio_tool  = find_program('radio_tool')
-merge_ambe  = find_program('scripts/merge_ambe_codec.py')
 bin2sgl     = find_program('scripts/bin2sgl.py',               required:false, disabler:true)
 objcopy     = find_program('objcopy',                          required:false, disabler:true)
 gd77_loader = find_program('scripts/gd-77_firmware_loader.py', required:false, disabler:true)
@@ -1240,28 +1284,6 @@ foreach t : targets
                                  '-D', '@INPUT@',
                                  '-s', t['load_addr']])
       else
-
-        # MD-UV380 DMR proof of concept: merge the TYT AMBE codec, local only
-        # Codec source: the donor firmware when given, otherwise the decrypted
-        # image kept locally (git-excluded) at platform/drivers/audio.
-        ambe_donor = get_option('ambe_donor')
-        ambe_image = meson.project_source_root() / 'platform/drivers/audio/ambe_codec.bin'
-        ambe_args  = []
-        if ambe_donor != ''
-          ambe_args = ['--donor', ambe_donor]
-        elif fs.is_file(ambe_image)
-          ambe_args = ['--codec', ambe_image]
-        endif
-
-        dmr_targets = ['openrtx_mduv3x0', 'openrtx_mduv3x0p',
-                       'openrtx_mduv3x0_mod', 'openrtx_mduv3x0p_mod']
-        if dmr_targets.contains(name) and ambe_args.length() > 0
-          bin = custom_target(name+'_dmr_bin',
-                              output  : name+'_dmr_bin',
-                              input   : bin,
-                              command : [merge_ambe] + ambe_args +
-                                        ['--in', '@INPUT@', '--out', '@OUTPUT@'])
-        endif
 
         wrap = custom_target(name+'_wrap',
                              output  : name+'_wrap',

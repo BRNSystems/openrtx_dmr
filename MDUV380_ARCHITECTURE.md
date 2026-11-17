@@ -55,9 +55,9 @@ need checking with a dummy load and power meter.
 openrtx/src/rtx/OpMode_DMR.cpp        mode FSM: RX/TX, PTT, squelch, LEDs
         │  uses
         ├── openrtx/include/core/ambe_codec.h   AMBE frame queue + codec thread
-        │       └── platform/.../ambe_tyt.c     calls into the TYT codec blob  ← replaceable
+        │       └── platform/.../ambe_open.cpp  glue to lib/openambe (free AMBE+2)
         └── openrtx/include/interfaces/dmr.h    hardware-agnostic DMR link API
-                └── platform/drivers/baseband/dmr_C6000.cpp
+                └── platform/drivers/baseband/dmr_UV3x0.cpp
                         HR_C6000 DMR state machine, interrupts, PA keying
 ```
 
@@ -67,19 +67,22 @@ openrtx/src/rtx/OpMode_DMR.cpp        mode FSM: RX/TX, PTT, squelch, LEDs
   received source and destination IDs.
 * The codec sits behind `ambe_codec.h`, built like `core/audio_codec.c` (the
   Codec2 one): a high-priority thread with a 16 kB stack, a bounded frame
-  queue, `startEncode(path)` / `startDecode(path)` on an audio path. Swapping
-  in a free vocoder means replacing `ambe_tyt.c` only.
+  queue, `startEncode(path)` / `startDecode(path)` on an audio path. The
+  vocoder itself sits behind `core/ambe.h`, implemented by `ambe_open.cpp`.
 * Nothing DMR-specific goes into the generic `rtxStatus_t` beyond what
   `rtx_configure` already carries; DMR channel data (`dmrInfo_t`: colour
   code, timeslot, contact) already exists in `cps.h`.
 
-### 2.2 HR_C6000 driver (`dmr_C6000.cpp`)
+### 2.2 HR_C6000 driver (`dmr_UV3x0.cpp`)
 
-Follows OpenGD77's `HR-C6000.c`, reduced to group voice calls:
+Follows the GPL-era OpenGD77 `HR-C6000.c` (GPL-2.0-or-later, open-ham/OpenGD77
+commit `b843c1f`; see [MDUV380_LICENSING.md](MDUV380_LICENSING.md)), reduced to
+voice calls:
 
-* **Init / mode switch:** OpenGD77's DMR init sequence (PLL, sync patterns,
-  page 1 auxiliary registers, reg 0x10 = 0x6B for DMR Tier II timeslot mode,
-  interrupt masks 0x81 = 0x19), with the source of each value cited.
+* **Init / mode switch:** on top of the OpenRTX HR_C6000 init, the DMR
+  registers of that driver and of OpenRTX's `dmrMode()` (reg 0x10 = 0x6E for
+  DMR Tier II timeslot mode, sync detection, MS sync pattern, interrupt mask
+  0x81 = 0x19).
 * **Interrupts:** EXTI0 (PC0, timeslot), EXTI1 (PC1, system), EXTI2 (PC2, RF
   TX), falling edge. The HR_C6000 SPI is shared with the FM code and the
   sound FIFO under a pthread mutex, so the handlers do **not** touch SPI:
@@ -91,8 +94,8 @@ Follows OpenGD77's `HR-C6000.c`, reduced to group voice calls:
   ≥ 20 ms later at the next timeslot interrupt). The PA GPIOs are not on the
   shared SPI, so the ISR toggles them directly. The AT1846S TX/RX switch
   (reg 0x30) is on I2C and is done from the thread.
-* **RX state machine:** IDLE → RX_1 ⇄ RX_2 → RX_END, with OpenGD77's timeslot
-  agree/disagree locking (lock after 6 agreeing slots, resync after 4
+* **RX state machine:** IDLE → RX_1 ⇄ RX_2 → RX_END, with timeslot
+  agree/disagree tracking (trusted after 5 agreeing slots, resync after 4
   disagreements), colour-code and CRC checks, terminator detection, and
   timeouts (20 slots idle, 13 slots in RX).
 * **TX state machine:** TX_START_1…5 (voice LC header, sent three times),
@@ -100,37 +103,23 @@ Follows OpenGD77's `HR-C6000.c`, reduced to group voice calls:
   (terminator with LC). In repeater mode, TX waits for the repeater's
   timeslot and uses the opposite slot timing; repeater wake-up
   (REPEATER_WAKE_1…3) is included.
-* **Left out of the proof of concept:** hotspot mode, private calls, talker
-  alias, colour-code scanning, monitor mode, DMR data/SMS.
+* **Left out:** hotspot mode, talker alias, colour-code scanning, monitor
+  mode, DMR data/SMS.
 
 ### 2.3 Codec plumbing
 
-* **Flash layout:** the TYT codec is position-dependent, so the OpenRTX
-  linker script for `mduv3x0p` (and `mduv3x0`) reserves 0x48BB0 bytes at
-  `0x0807537C` (image offset 0x6937C from the 0x0800C000 load address). The
-  OpenRTX image is ~237 kB, ending around 0x08046000, so there is room.
-* **Entry points:** decode `0x08075954`, encode `0x080754AC`, encode ECC
-  `0x08075864`; called with OpenGD77's register and stack layout
-  (`codec_interface.c`), with the 0x7EC / 0x2000 / 0x100-byte working buffers
-  and their initial contents, and the frame unpacking (`initFrame`, Golay
-  decode). Each AMBE frame is 20 ms = 160 samples at 8 kHz, processed as two
-  calls of 80 samples.
-* **Merge step:** `scripts/merge_ambe_codec.py` (local only) pads the raw
-  OpenRTX binary with 0xFF up to offset 0x6937C and appends the codec, before
-  `radio_tool --wrap`. It refuses an image that would overlap the codec. The
-  codec comes from one of two sources:
-  * **embedded (default):** the decrypted image at
-    `platform/drivers/audio/ambe_codec.bin`, ignored by git (`*.bin` in
-    `.gitignore`, plus `.git/info/exclude`);
-  * **donor:** `-Dambe_donor=/path/MD9600.bin` reads 0x48BB0 bytes at offset
-    `0xC2C7C` of the official MD-9600 firmware and XOR-decrypts them with the
-    MD-9600 key. Overrides the embedded image.
-
-  With neither, the build is a plain FM/M17 image; `ambe_init()` finds no
-  codec (the first word must be `0x4FF0E92D`) and DMR TX is refused.
-* **Self-containment check:** tracing the code reachable from the three entry
-  points found no calls outside the codec image and no fixed RAM addresses;
-  it uses the FPU.
+* **Vocoder:** `lib/openambe`, the mbelib-neo decoder and the OP25 encoder
+  (from OpenDMR), built as a static library at `-O2` with single precision
+  constants; origin and local changes in `lib/openambe/README.md`. Until
+  2026-11-17 the build merged the TYT codec image from the MD-9600 firmware
+  into the binary instead; that path is removed.
+* **Frames:** each AMBE+2 frame is 20 ms = 160 samples at 8 kHz in 72 bits,
+  exchanged with the HR_C6000 in DMR air order. `ambe_open.cpp` deinterleaves
+  received frames into the decoder's bit planes (a table checked against the
+  DSD and OP25 tables), and the encoder interleaves its output itself.
+* **Memory:** about 25 kB of heap while DMR runs (encoder, decoder state, a
+  7 kB DCT cache, the FFT plan), allocated by `ambe_init()` and freed by
+  `ambe_terminate()`; no static buffers.
 * **Audio:** RX PCM goes out through the existing `SINK_SPK` path (HR_C6000
   sound FIFO, `Cx000_dac`), and TX PCM comes from `SOURCE_MIC` (MCU ADC), the
   same paths M17 uses. No I2S, unlike OpenGD77.

@@ -17,8 +17,8 @@ extern "C" {
  * AMBE+2 vocoder, as used by DMR: one frame carries 20 ms of speech, 160
  * samples at 8 kHz, in 72 bits (49 voice bits plus FEC).
  *
- * The implementation is platform specific and replaceable: the current one
- * calls into a vendor codec image placed in flash at build time.
+ * The implementation is platform specific: on the MD-UV3x0 it is free
+ * software, lib/openambe glued by platform/drivers/audio/ambe_open.cpp.
  */
 
 #define AMBE_FRAME_BYTES 9     ///< Size of one encoded frame, FEC included.
@@ -27,8 +27,7 @@ extern "C" {
 /**
  * Allocate the vocoder state and initialise it.
  *
- * @return 0 on success, -ENOENT if no codec is present in the firmware image,
- * -ENOMEM if the state cannot be allocated.
+ * @return 0 on success, -ENOMEM if the state cannot be allocated.
  */
 int ambe_init(void);
 
@@ -58,6 +57,15 @@ void ambe_decode(const uint8_t *frame, int16_t *pcm);
  * @param frame: AMBE_FRAME_BYTES of encoded speech, FEC included.
  */
 void ambe_encode(int16_t *pcm, uint8_t *frame);
+
+#ifdef ENABLE_STDIO
+/**
+ * Debug builds: print the encode and decode times since the last call, and
+ * clear them. May block on the USB serial port: call it from a thread with
+ * nothing time critical to do.
+ */
+void ambe_printStats(void);
+#endif
 
 #ifdef __cplusplus
 }

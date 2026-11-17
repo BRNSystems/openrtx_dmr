@@ -67,6 +67,7 @@ enum dmrRadioState {
 struct dmrCallInfo {
     uint32_t srcId;    ///< Source DMR ID.
     uint32_t dstId;    ///< Destination talkgroup or ID.
+    uint32_t callSeq;  ///< Incremented at the start of every received call.
     uint8_t colorCode; ///< Colour code being received.
     bool privateCall;  ///< Call is a private call.
     bool active;       ///< A voice call is being received.
