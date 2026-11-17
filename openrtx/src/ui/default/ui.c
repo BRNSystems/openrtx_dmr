@@ -83,6 +83,17 @@
 #define PULSE_PA_LEAD_MAX_MS  5000U
 #endif
 
+#if defined(CONFIG_DMR) && defined(CONFIG_CPS_EDIT)
+/*
+ * Modes offered by the channel editor, in the order it cycles through them.
+ */
+static const uint8_t channelEditModes[] = {
+    OPMODE_FM,
+    OPMODE_DMR,
+    OPMODE_DMR2,
+};
+#endif
+
 /* UI main screen functions, their implementation is in "ui_main.c" */
 extern void _ui_drawMainBackground();
 extern void _ui_drawMainTop(ui_state_t* ui_state);
@@ -769,13 +780,25 @@ static void _ui_channelEditAdjust(const int direction)
     switch (ui_state.menu_selected) {
         case CH_EDIT_MODE:
 #ifdef CONFIG_DMR
-            if (channel->mode == OPMODE_FM) {
-                channel->mode = OPMODE_DMR;
-                cps_setDmrDefaults(channel);
-            } else if (channel->mode == OPMODE_DMR) {
-                channel->mode = OPMODE_FM;
-                memset(&channel->fm, 0, sizeof(channel->fm));
+        {
+            const bool wasDmr = rtx_isDmrMode(channel->mode);
+            size_t pos = 0;
+
+            for (size_t i = 0; i < ARRAY_SIZE(channelEditModes); i++) {
+                if (channelEditModes[i] == channel->mode)
+                    pos = i;
             }
+
+            pos = (pos + ARRAY_SIZE(channelEditModes) + direction)
+                % ARRAY_SIZE(channelEditModes);
+            channel->mode = channelEditModes[pos];
+
+            // DMR and DMR2 share the DMR settings, FM has its own
+            if (rtx_isDmrMode(channel->mode) == false)
+                memset(&channel->fm, 0, sizeof(channel->fm));
+            else if (wasDmr == false)
+                cps_setDmrDefaults(channel);
+        }
 #endif
             break;
 
@@ -1225,7 +1248,7 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
                     queueFlags | vpqIncludeDescriptions);
             }
 #ifdef CONFIG_DMR
-            else if (state.channel.mode == OPMODE_DMR)
+            else if (rtx_isDmrMode(state.channel.mode))
             {
                 state.channel.dmr.dmr_timeslot =
                     (state.channel.dmr.dmr_timeslot == 2) ? 1 : 2;
@@ -1235,7 +1258,7 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
             break;
         case 2:
 #ifdef CONFIG_DMR
-            if (state.channel.mode == OPMODE_DMR)
+            if (rtx_isDmrMode(state.channel.mode))
             {
                 _ui_stepDmrColorCode(&state.channel, -1);
                 *sync_rtx = true;
@@ -1265,7 +1288,7 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
 
         case 3:
 #ifdef CONFIG_DMR
-            if (state.channel.mode == OPMODE_DMR)
+            if (rtx_isDmrMode(state.channel.mode))
             {
                 _ui_stepDmrColorCode(&state.channel, +1);
                 *sync_rtx = true;
@@ -1430,6 +1453,11 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
                 break;
 
                 case OPMODE_DMR:
+                    state.channel.mode = OPMODE_DMR2;
+                    break;
+
+                // DMR2 keeps the DMR settings of the channel
+                case OPMODE_DMR2:
                     state.channel.mode = OPMODE_FM;
                     break;
                 #endif

@@ -148,6 +148,10 @@ void vp_announceRadioMode(const uint8_t mode, const enum vpQueueFlags flags)
         case OPMODE_SSTV:
             vp_queueString("SSTV", vpAnnounceCommonSymbols);
             break;
+
+        case OPMODE_DMR2:
+            vp_queueString("DMR2", vpAnnounceCommonSymbols);
+            break;
     }
 
     playIfNeeded(flags);
@@ -241,7 +245,8 @@ void vp_announceChannelSummary(const channel_t *channel,
                 vp_announceM17Info(channel, false, localFlags);
                 break;
 
-            case OPMODE_DMR: {
+            case OPMODE_DMR:
+            case OPMODE_DMR2: {
                 vp_announceContactWithIndex(channel->dmr.contact_index,
                                             localFlags);
 

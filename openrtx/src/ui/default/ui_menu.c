@@ -1303,10 +1303,16 @@ static int _ui_getChannelEditValueName(char *buf, uint8_t max_len,
         case CH_EDIT_NAME:
             sniprintf(buf, max_len, "%s", channelEditDisplay.name);
             break;
-        case CH_EDIT_MODE:
-            sniprintf(buf, max_len, "%s",
-                      channelEditDisplay.mode == OPMODE_DMR ? "DMR" : "FM");
-            break;
+        case CH_EDIT_MODE: {
+            const char *mode = "FM";
+
+            if (channelEditDisplay.mode == OPMODE_DMR)
+                mode = "DMR";
+            else if (channelEditDisplay.mode == OPMODE_DMR2)
+                mode = "DMR2";
+
+            sniprintf(buf, max_len, "%s", mode);
+        } break;
         case CH_EDIT_RX_FREQ:
             sniprintf(buf, max_len, "%u.%06u",
                       (unsigned int)(channelEditDisplay.rx_frequency / 1000000U),
@@ -2045,7 +2051,7 @@ bool _ui_drawMacroMenu(ui_state_t* ui_state)
     }
 #endif
 #ifdef CONFIG_DMR
-    else if (last_state.channel.mode == OPMODE_DMR)
+    else if (rtx_isDmrMode(last_state.channel.mode))
     {
         // 1: toggle timeslot, 2/3: colour code down/up
         gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_LEFT,
@@ -2127,6 +2133,9 @@ bool _ui_drawMacroMenu(ui_state_t* ui_state)
             break;
         case OPMODE_DMR:
             gfx_print(pos_2, layout.top_font, TEXT_ALIGN_CENTER, color_white, "          DMR");
+            break;
+        case OPMODE_DMR2:
+            gfx_print(pos_2, layout.top_font, TEXT_ALIGN_CENTER, color_white, "         DMR2");
             break;
 #ifdef CONFIG_M17
         case OPMODE_M17:

@@ -121,9 +121,12 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
             break;
 
         case OPMODE_DMR:
+        case OPMODE_DMR2:
         {
             #ifdef CONFIG_DMR
             rtxStatus_t rtxStatus = rtx_getCurrentStatus();
+            const char *modeName = (last_state.channel.mode == OPMODE_DMR2)
+                                 ? "DMR2" : "DMR";
 
             if(rtxStatus.dmrRxActive && (rtxStatus.dmrRxSrc != 0))
             {
@@ -146,13 +149,14 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
             else if(rtxStatus.dmrOwnId == 0)
             {
                 gfx_print(layout.line2_pos, layout.line2_font,
-                          TEXT_ALIGN_CENTER, color_white, "DMR: set ID");
+                          TEXT_ALIGN_CENTER, color_white, "%s: set ID",
+                          modeName);
             }
             else
             {
                 gfx_print(layout.line2_pos, layout.line2_font,
-                          TEXT_ALIGN_CENTER, color_white, "DMR TG%lu TS%d CC%d",
-                          (unsigned long) rtxStatus.dmrDstId,
+                          TEXT_ALIGN_CENTER, color_white, "%s TG%lu TS%d CC%d",
+                          modeName, (unsigned long) rtxStatus.dmrDstId,
                           rtxStatus.dmrTimeslot, rtxStatus.dmrColorCode);
             }
             #else
@@ -445,6 +449,7 @@ void _ui_drawMainBottom()
                            yellow_fab413);
             break;
         case OPMODE_DMR:
+        case OPMODE_DMR2:
             gfx_drawSmeterLevel(meter_pos,
                                 meter_width,
                                 meter_height,
@@ -508,7 +513,7 @@ void _ui_drawMainMEM(ui_state_t* ui_state)
 
     #ifdef CONFIG_DMR
     // A DMR call puts the caller on the channel name line
-    bool dmrCall = (status.opMode == OPMODE_DMR) && status.dmrRxActive
+    bool dmrCall = rtx_isDmrMode(status.opMode) && status.dmrRxActive
                 && (status.dmrRxSrc != 0);
     #endif
 
