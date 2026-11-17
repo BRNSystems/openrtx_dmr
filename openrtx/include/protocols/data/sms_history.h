@@ -27,6 +27,8 @@ enum sms_transport {
     SMS_TRANSPORT_RTTY = 1,
     SMS_TRANSPORT_POCSAG = 2,
     SMS_TRANSPORT_APRS = 3,
+    SMS_TRANSPORT_DMR = 4,
+    SMS_TRANSPORT_CW = 5,
 };
 
 struct sms_history_entry {

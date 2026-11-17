@@ -10,7 +10,11 @@
 #include "core/dmr_codec.h"
 #include "core/ambe.h"
 #include "core/codec2_dmr.h"
+#include "core/state.h"
+#include "protocols/data/dmr_data.h"
+#include "protocols/data/dmr_sms.h"
 #include "rtx/OpMode_DMR.hpp"
+#include <new>
 #include <string.h>
 #include <errno.h>
 
@@ -20,12 +24,43 @@
  */
 static constexpr int FRAMES_PER_UPDATE = 6;
 
+/*
+ * What a data transmission carries.
+ */
+enum dataTx {
+    DATA_TX_NONE = 0,
+    DATA_TX_ACK,     ///< Ack of a received text message.
+    DATA_TX_MESSAGE, ///< The messenger's text message.
+};
+
+/*
+ * Data state, allocated while the mode is enabled: the reassembly buffer and
+ * the bursts being sent do not fit on the rtx thread stack.
+ */
+struct dmrDataBuffers {
+    struct dmrDataRx rx;
+    struct dmrDataPacket pkt; ///< Received packet, then the one to send.
+    struct dmrSmsMessage msg; ///< Received message, then the one to send.
+    uint8_t tx[DMR_DATA_MAX_BLOCKS][DMR_DATA_BLOCK_BYTES]; ///< Being sent.
+    uint32_t lastSrc; ///< Last message received, to drop its repeats.
+    uint32_t ackDst;  ///< Sender of the message to ack.
+    uint8_t lastSeq;
+    uint8_t ackSeq;
+    uint8_t txSeq;       ///< Sequence number of the next message sent.
+    uint8_t sending;     ///< enum dataTx, of the bursts being sent.
+    uint8_t next;        ///< enum dataTx, of the bursts dataNext() built.
+    bool ackPending;     ///< An ack is waiting for the link layer.
+    bool requestPending; ///< A messenger request is waiting for it.
+    bool failed;         ///< The repeater did not answer.
+};
+
 OpMode_DMR::OpMode_DMR() : OpMode_DMR(&ambe_ops, DMR_FID_ETSI)
 {
 }
 
 OpMode_DMR::OpMode_DMR(const struct vocoder_ops *vocoder, const uint8_t fid)
-    : vocoder(vocoder)
+    : data(nullptr)
+    , vocoder(vocoder)
     , fid(fid)
     , callSeq(0)
     , rxAudioPath(-1)
@@ -54,6 +89,9 @@ void OpMode_DMR::enable()
      */
     codecOk = (dmrCodec_init(vocoder) == 0);
     linkOk = (dmr_enable() == 0);
+
+    // Value-initialised: no message, no request, reassembly reset
+    data = new (std::nothrow) dmrDataBuffers();
     callSeq = 0; // dmr_enable() clears the call info
     radioState = DMR_RADIO_RX;
     transmitting = false;
@@ -71,6 +109,10 @@ void OpMode_DMR::disable()
 
     radio_disableRtx();
     dmrCodec_terminate();
+
+    // The link layer is stopped: it no longer reads the bursts
+    delete data;
+    data = nullptr;
 
     linkOk = false;
     codecOk = false;
@@ -98,6 +140,7 @@ void OpMode_DMR::update(rtxStatus_t *const status, const bool newCfg)
     followRadioState(status);
     txState(status);
     rxState(status);
+    dataState(status);
 
     if (radioState == DMR_RADIO_TX)
         platform_ledOn(RED);
@@ -280,4 +323,139 @@ void OpMode_DMR::stopTxAudio()
     dmrCodec_stop();
     audioPath_release(txAudioPath);
     txAudioPath = -1;
+}
+
+void OpMode_DMR::dataState(rtxStatus_t *const status)
+{
+    bool requested = (status->smsTxRequest == SMS_TX_REQUEST_DMR);
+    if (requested)
+        status->smsTxRequest = SMS_TX_REQUEST_NONE;
+
+    // No buffers: the request ends at once
+    if (data == nullptr) {
+        if (requested)
+            status->smsTxGeneration++;
+        return;
+    }
+
+    data->requestPending = data->requestPending || requested;
+
+    struct dmrDataBlock block;
+    for (int i = 0; i < FRAMES_PER_UPDATE; i++) {
+        if (dmr_popRxData(&block) < 0)
+            break;
+
+        if (dmrData_rxBlock(&data->rx, &block, &data->pkt))
+            packetReceived(status);
+    }
+
+    dataSend(status);
+}
+
+void OpMode_DMR::dataSend(rtxStatus_t *const status)
+{
+    if (data->sending != DATA_TX_NONE) {
+        if (dmr_txFailed()) {
+            dmr_stopTx(); // The repeater did not answer
+            data->failed = true;
+        }
+        if (dmr_txActive())
+            return;
+
+        if (data->sending == DATA_TX_MESSAGE)
+            status->smsTxGeneration++;
+        data->sending = DATA_TX_NONE;
+    }
+
+    // Wait for the end of a voice transmission
+    if (transmitting || dmr_txActive())
+        return;
+
+    int count = dataNext(status);
+    if (count == 0)
+        return;
+
+    if ((count > 0) && (dmr_sendData(data->tx, count) == 0)) {
+        data->sending = data->next;
+        data->failed = false;
+        return;
+    }
+
+    // Not sent: the requester learns it at once
+    if (data->next == DATA_TX_MESSAGE)
+        status->smsTxGeneration++;
+}
+
+int OpMode_DMR::dataNext(const rtxStatus_t *const status)
+{
+    struct dmrDataPacket *pkt = &data->pkt;
+    struct dmrSmsMessage *msg = &data->msg;
+    int ret = 0;
+
+    memset(msg, 0x00, sizeof(*msg));
+    msg->src = status->dmrOwnId;
+
+    if (data->ackPending) {
+        data->ackPending = false;
+        data->next = DATA_TX_ACK;
+        msg->dst = data->ackDst;
+        msg->seq = data->ackSeq;
+        msg->ack = true;
+        ret = dmrSms_encode(msg, pkt);
+    } else if (data->requestPending) {
+        data->requestPending = false;
+        data->next = DATA_TX_MESSAGE;
+        msg->dst = state.dmrSmsDestination;
+        msg->seq = data->txSeq;
+        strncpy(msg->text, state.dmrSmsText, DMR_SMS_TEXT_MAX);
+        data->txSeq = (data->txSeq + 1) & 0x7F;
+        ret = dmrSms_encode(msg, pkt);
+    } else {
+        return 0;
+    }
+
+    if ((status->txDisable != 0) || (status->dmrOwnId == 0))
+        return -EPERM;
+    if (ret < 0)
+        return ret;
+
+    return dmrData_encode(pkt, data->tx);
+}
+
+void OpMode_DMR::packetReceived(rtxStatus_t *const status)
+{
+    if (dmrSms_decode(&data->pkt, &data->msg))
+        smsReceived(status);
+}
+
+void OpMode_DMR::smsReceived(rtxStatus_t *const status)
+{
+    const struct dmrSmsMessage *msg = &data->msg;
+
+    // Ours repeated back by a repeater, others' messages, acks: dropped
+    if ((msg->dst != status->dmrOwnId) || (msg->src == status->dmrOwnId)
+        || msg->ack)
+        return;
+
+    if (msg->ackRequested) {
+        data->ackDst = msg->src;
+        data->ackSeq = msg->seq;
+        data->ackPending = true;
+    }
+
+    // A sender that missed our ack sends the message again
+    bool repeat = (msg->src == data->lastSrc) && (msg->seq == data->lastSeq);
+    data->lastSrc = msg->src;
+    data->lastSeq = msg->seq;
+    if (repeat)
+        return;
+
+    status->smsRxSource = msg->src;
+    status->smsRxDestination = msg->dst;
+    status->smsRxTransport = SMS_TRANSPORT_DMR;
+    status->smsRxSourceCall[0] = '\0';
+    status->smsRxDestinationCall[0] = '\0';
+    strncpy(status->smsRxText, msg->text, sizeof(status->smsRxText) - 1);
+    status->smsRxText[sizeof(status->smsRxText) - 1] = '\0';
+    status->smsRxGeneration++;
 }

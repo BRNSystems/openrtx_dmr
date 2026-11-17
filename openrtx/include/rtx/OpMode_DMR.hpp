@@ -16,12 +16,15 @@
 #include "core/vocoder.h"
 #include "OpMode.hpp"
 
+struct dmrDataBuffers;
+
 /**
  * DMR voice operating mode. The DMR air interface is handled by the
  * platform's DMR link layer (interfaces/dmr.h), the vocoder by the DMR codec
  * thread (core/dmr_codec.h); this class connects the two to the audio paths
  * and the RF stage. Voice is AMBE+2, as in standard DMR; OpMode_DMR2 reuses
- * this class with Codec2.
+ * this class with Codec2. Data packets (protocols/data/dmr_data.h) are sent
+ * and received in both: text messages for the messenger.
  */
 class OpMode_DMR : public OpMode
 {
@@ -120,6 +123,36 @@ private:
      */
     void stopTxAudio();
 
+    /**
+     * Data: receive packets, send the messenger's message and the acks of
+     * the received ones.
+     */
+    void dataState(rtxStatus_t *const status);
+
+    /**
+     * Hand the next packet to the link layer, once it is free.
+     */
+    void dataSend(rtxStatus_t *const status);
+
+    /**
+     * Build the bursts of the next packet to send.
+     *
+     * @return the number of bursts, 0 if nothing is waiting, or a negative
+     * errno value.
+     */
+    int dataNext(const rtxStatus_t *const status);
+
+    /**
+     * Read the text message of a packet just received.
+     */
+    void packetReceived(rtxStatus_t *const status);
+
+    /**
+     * Publish a message just received, and queue its ack.
+     */
+    void smsReceived(rtxStatus_t *const status);
+
+    struct dmrDataBuffers *data;       ///< Data state, while enabled.
     const struct vocoder_ops *vocoder; ///< Vocoder of this mode.
     const uint8_t fid;                 ///< Feature set ID sent in calls.
     uint32_t callSeq;                  ///< Last received call, see dmrCallInfo.

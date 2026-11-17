@@ -14,6 +14,9 @@
 #include "core/cps.h"
 #include "core/gps.h"
 #include "hwconfig.h"
+#ifdef CONFIG_DMR
+#include "protocols/data/dmr_sms.h"
+#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -57,6 +60,10 @@ typedef struct {
     uint8_t smsTxRequest;
     uint8_t smsReturnMode;
     uint8_t step_index;
+#ifdef CONFIG_DMR
+    uint32_t dmrSmsDestination;            // DMR ID of the message to send
+    char dmrSmsText[DMR_SMS_TEXT_MAX + 1]; // Message to send over DMR
+#endif
 } state_t;
 
 extern const uint32_t freq_steps[];

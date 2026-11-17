@@ -50,6 +50,11 @@ static uint16_t record_crc(struct sms_history_record *record)
     return crc;
 }
 
+static bool transportValid(const uint8_t transport)
+{
+    return (transport >= SMS_TRANSPORT_RTTY) && (transport <= SMS_TRANSPORT_CW);
+}
+
 static int read_record(struct sms_history_store *store, const uint32_t index,
                        struct sms_history_record *record)
 {
@@ -60,9 +65,7 @@ static int read_record(struct sms_history_store *store, const uint32_t index,
 
     if ((record->magic != SMS_HISTORY_MAGIC)
         || (record->text_length >= SMS_HISTORY_TEXT_SIZE)
-        || ((record->transport != SMS_TRANSPORT_RTTY)
-            && (record->transport != SMS_TRANSPORT_POCSAG)
-            && (record->transport != SMS_TRANSPORT_APRS))
+        || (transportValid(record->transport) == false)
         || (record->crc != record_crc(record)))
         return 0;
 
@@ -119,9 +122,7 @@ int sms_history_append(struct sms_history_store *store,
 {
     if ((store == NULL) || (entry == NULL) || (entry->text_length == 0U)
         || (entry->text_length >= SMS_HISTORY_TEXT_SIZE)
-        || ((entry->transport != SMS_TRANSPORT_RTTY)
-            && (entry->transport != SMS_TRANSPORT_POCSAG)
-            && (entry->transport != SMS_TRANSPORT_APRS)))
+        || (transportValid(entry->transport) == false))
         return -EINVAL;
 
     struct sms_history_record latest = { 0 };
