@@ -116,6 +116,13 @@ static void *encodeFunc(void *arg)
     uint8_t frame[DMR_VOICE_FRAME_BYTES];
     streamId iStream;
 
+    /*
+     * Fresh vocoder state for each call and each transmission, as OpenGD77.
+     * Here, not in startThread(): creating a Codec2 state takes kilobytes of
+     * stack, far more than the rtx thread has.
+     */
+    vocoder->reset();
+
     stream_sample_t *adcBuf = malloc(DMA_BUF_SAMPLES * CONFIG_MIC_OVERSAMPLE
                                      * sizeof(stream_sample_t));
     if (adcBuf == NULL)
@@ -175,6 +182,8 @@ static void *decodeFunc(void *arg)
     int16_t audioBuf[DMA_BUF_SAMPLES];
     uint8_t frame[DMR_VOICE_FRAME_BYTES];
     streamId oStream;
+
+    vocoder->reset(); // On this thread, as in encodeFunc()
 
     memset(audioBuf, 0x00, sizeof(audioBuf));
     oStream = audioStream_start(audioPath, audioBuf, DMA_BUF_SAMPLES, 8000,
@@ -258,9 +267,6 @@ static int startThread(const pathId path, void *(*func)(void *))
 
     if (started)
         dmrCodec_stop();
-
-    // Fresh vocoder state for each call and each transmission, as OpenGD77
-    vocoder->reset();
 
     audioPath = path;
     readPos = 0;

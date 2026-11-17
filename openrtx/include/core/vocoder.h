@@ -22,6 +22,11 @@ extern "C" {
  *
  * Encoding and decoding never run at the same time, so an implementation may
  * keep a single state for both.
+ *
+ * init() and terminate() run on the rtx thread, whose stack is only
+ * RTX_THREAD_STKSIZE bytes; reset(), encode() and decode() run on the codec
+ * thread, with CODEC2_THREAD_STKSIZE. Work that needs a large stack, such as
+ * codec2_create(), belongs in reset().
  */
 
 #define VOCODER_FRAME_SAMPLES 160 ///< Samples of one frame, at 8 kHz.

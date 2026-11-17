@@ -65,7 +65,9 @@ static pcmFrame decodeTone(F mangle)
     voiceFrame frame;
     pcmFrame pcm;
 
+    // As the codec thread does at the start of a call
     REQUIRE(ops->init() == 0);
+    ops->reset();
 
     for (size_t i = 0; i < TONE_FRAMES; i++) {
         toneFrame(pcm, i);
@@ -127,6 +129,26 @@ TEST_CASE("DMR2 vocoder reset keeps it usable", "[dmr2][codec2]")
     ops->encode(pcm.data(), frame.data());
     REQUIRE(frame[CODEC2_DMR_CRC_BYTE]
             == crc_itu8(frame.data(), CODEC2_DMR_CRC_BYTE));
+
+    ops->terminate();
+}
+
+TEST_CASE("DMR2 vocoder without a state sends muted frames", "[dmr2][codec2]")
+{
+    const struct vocoder_ops *ops = &codec2Dmr_ops;
+    voiceFrame frame;
+    pcmFrame pcm;
+
+    // No reset() after init(): no Codec2 state, as when it is out of memory
+    REQUIRE(ops->init() == 0);
+
+    toneFrame(pcm, 0);
+    ops->encode(pcm.data(), frame.data());
+    REQUIRE(frame[CODEC2_DMR_CRC_BYTE]
+            != crc_itu8(frame.data(), CODEC2_DMR_CRC_BYTE));
+
+    ops->decode(frame.data(), pcm.data());
+    REQUIRE(hasAudio(pcm) == false);
 
     ops->terminate();
 }

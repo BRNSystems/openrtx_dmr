@@ -15,39 +15,45 @@
 #include <errno.h>
 #include <string.h>
 
+/*
+ * Created by reset(), on the codec thread, rather than by init(): the rtx
+ * thread that calls init() has a 512 byte stack, and codec2_create() needs
+ * several kilobytes.
+ */
 static struct CODEC2 *codec2;
 
 static int codec2Dmr_init(void)
 {
-    codec2 = codec2_create(CODEC2_MODE_3200);
-    if (codec2 == NULL)
-        return -ENOMEM;
-
     return 0;
 }
 
 static void codec2Dmr_reset(void)
 {
-    /*
-     * Codec2 has no reset: swap in a new state, and keep the current one if
-     * it cannot be allocated.
-     */
-    struct CODEC2 *fresh = codec2_create(CODEC2_MODE_3200);
-    if (fresh == NULL)
-        return;
+    // Codec2 has no reset: free the current state, then make a new one
+    if (codec2 != NULL)
+        codec2_destroy(codec2);
 
-    codec2_destroy(codec2);
-    codec2 = fresh;
+    codec2 = codec2_create(CODEC2_MODE_3200);
 }
 
 static void codec2Dmr_terminate(void)
 {
-    codec2_destroy(codec2);
+    // No call since init(): there is no state
+    if (codec2 != NULL)
+        codec2_destroy(codec2);
+
     codec2 = NULL;
 }
 
 static void codec2Dmr_encode(int16_t *pcm, uint8_t *frame)
 {
+    // Out of memory at reset(): a frame whose CRC fails, silence for the peer
+    if (codec2 == NULL) {
+        memset(frame, 0x00, DMR_VOICE_FRAME_BYTES);
+        frame[CODEC2_DMR_CRC_BYTE] = ~crc_itu8(frame, CODEC2_DMR_CRC_BYTE);
+        return;
+    }
+
     codec2_encode(codec2, frame, pcm);
     frame[CODEC2_DMR_CRC_BYTE] = crc_itu8(frame, CODEC2_DMR_CRC_BYTE);
 }
@@ -56,7 +62,7 @@ static void codec2Dmr_decode(const uint8_t *frame, int16_t *pcm)
 {
     uint8_t crc = crc_itu8(frame, CODEC2_DMR_CRC_BYTE);
 
-    if (crc != frame[CODEC2_DMR_CRC_BYTE]) {
+    if ((codec2 == NULL) || (crc != frame[CODEC2_DMR_CRC_BYTE])) {
         memset(pcm, 0x00, VOCODER_FRAME_SAMPLES * sizeof(int16_t));
         return;
     }
