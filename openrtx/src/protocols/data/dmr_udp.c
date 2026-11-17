@@ -97,6 +97,8 @@ void dmrUdp_wrap(struct dmrDataPacket *pkt, const size_t payloadLen,
     pkt->dst = dst;
     pkt->sap = DMR_SAP_IP;
     pkt->group = false;
+    pkt->format = DMR_DATA_UNCONFIRMED;
+    pkt->dd = DMR_DD_BINARY;
     pkt->len = DMR_UDP_HEADER_BYTES + payloadLen;
 }
 
@@ -105,8 +107,9 @@ bool dmrUdp_unwrap(const struct dmrDataPacket *pkt, uint16_t *port,
 {
     const uint8_t *ip = pkt->data;
 
-    if ((pkt->sap != DMR_SAP_IP) || (pkt->len < DMR_UDP_HEADER_BYTES)
-        || ((ip[0] >> 4) != 4) || (ip[9] != IP_PROTO_UDP))
+    if ((pkt->format != DMR_DATA_UNCONFIRMED) || (pkt->sap != DMR_SAP_IP)
+        || (pkt->len < DMR_UDP_HEADER_BYTES) || ((ip[0] >> 4) != 4)
+        || (ip[9] != IP_PROTO_UDP))
         return false;
 
     size_t ipLen = (ip[0] & 0x0F) * 4;

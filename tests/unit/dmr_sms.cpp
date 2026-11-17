@@ -14,6 +14,7 @@
 #include "core/crc.h"
 #include "protocols/data/dmr_data.h"
 #include "protocols/data/dmr_sms.h"
+#include "protocols/data/dmr_udp.h"
 
 /*
  * Captured traffic and protocol vectors from ok-dmrlib
@@ -384,4 +385,190 @@ TEST_CASE("DMR defined short data", "[dmr][data]")
     REQUIRE(blocks[0][9] == (12 - 4 - 5) * 8);
     REQUIRE(feedPacket(blocks, count, &rx));
     REQUIRE(rx.len == 5);
+}
+
+/**
+ * A received unconfirmed packet holding the given IPv4 packet.
+ */
+static struct dmrDataPacket ipPacket(const std::vector<uint8_t> &ip)
+{
+    struct dmrDataPacket pkt = {};
+
+    pkt.src = SRC_ID;
+    pkt.dst = DST_ID;
+    pkt.sap = DMR_SAP_IP;
+    pkt.format = DMR_DATA_UNCONFIRMED;
+    pkt.len = ip.size();
+    memcpy(pkt.data, ip.data(), ip.size());
+    return pkt;
+}
+
+/**
+ * A received unconfirmed packet holding a UDP datagram to port, from a
+ * payload in hex.
+ */
+static struct dmrDataPacket udpPacket(const uint16_t port, const char *hex)
+{
+    struct dmrDataPacket pkt = {};
+    std::vector<uint8_t> payload = fromHex(hex);
+
+    memcpy(pkt.data + DMR_UDP_HEADER_BYTES, payload.data(), payload.size());
+    dmrUdp_wrap(&pkt, payload.size(), SRC_ID, DST_ID, port, 1);
+    return pkt;
+}
+
+/**
+ * A received defined short data packet, from its data in hex.
+ */
+static struct dmrDataPacket definedPacket(const uint8_t dd, const char *hex)
+{
+    struct dmrDataPacket pkt = {};
+    std::vector<uint8_t> data = fromHex(hex);
+
+    pkt.src = SRC_ID;
+    pkt.dst = DST_ID;
+    pkt.sap = DMR_SAP_SHORT_DATA;
+    pkt.format = DMR_DATA_DEFINED;
+    pkt.dd = dd;
+    pkt.len = data.size();
+    memcpy(pkt.data, data.data(), data.size());
+    return pkt;
+}
+
+TEST_CASE("DMR SMS reads captured messages of other radios", "[dmr][sms]")
+{
+    struct dmrSmsMessage msg;
+
+    /*
+     * From the hbnet notes on SMS formats
+     * (https://github.com/kf7eel/hbnet/wiki/SMS-GPS-Data-Formats), the IPv4
+     * packets only: an MD-380 with md380tools, TMS, its text after CR LF...
+     */
+    struct dmrDataPacket pkt =
+        ipPacket(fromHex("4500002e000400004011204a0c301eb70c00238b0fa70fa7"
+                         "001a09e40010a00085040d000a0054004500530054000000"));
+    REQUIRE(dmrSms_decode(&pkt, &msg));
+    REQUIRE(msg.format == DMR_SMS_TMS);
+    REQUIRE(std::string(msg.text) == "TEST");
+
+    // ...and an AnyTone in DMR Standard mode
+    pkt = ipPacket(fromHex("450000280005000001115f4f0c301eb70c00238b13981398"
+                           "00143e0c000d000a54004500530054000000"));
+    REQUIRE(dmrSms_decode(&pkt, &msg));
+    REQUIRE(msg.format == DMR_SMS_DMR_STANDARD);
+    REQUIRE(std::string(msg.text) == "TEST");
+
+    // Hytera text of an AnyTone in H-SMS mode, from dmrgo
+    pkt = definedPacket(DMR_DD_BCD, "4500480059005400200054004500530054000000");
+    REQUIRE(dmrSms_decode(&pkt, &msg));
+    REQUIRE(msg.format == DMR_SMS_HYTERA);
+    REQUIRE(std::string(msg.text) == "HYT TEST");
+}
+
+TEST_CASE("DMR SMS tells the formats of port 5016 apart", "[dmr][sms]")
+{
+    struct dmrSmsMessage msg;
+    struct dmrDataPacket pkt;
+
+    // Payloads of the dmrgo tests
+    pkt = udpPacket(5016, "000d000a410042000000");
+    REQUIRE(dmrSms_decode(&pkt, &msg));
+    REQUIRE(msg.format == DMR_SMS_DMR_STANDARD);
+    REQUIRE(std::string(msg.text) == "AB");
+
+    pkt = udpPacket(5016, "00410042");
+    REQUIRE(dmrSms_decode(&pkt, &msg));
+    REQUIRE(msg.format == DMR_SMS_ETSI_IP);
+    REQUIRE(std::string(msg.text) == "AB");
+
+    pkt = udpPacket(5016, "0041004200000000");
+    REQUIRE(dmrSms_decode(&pkt, &msg));
+    REQUIRE(std::string(msg.text) == "AB");
+
+    // No text at all
+    pkt = udpPacket(5016, "000d000a");
+    REQUIRE_FALSE(dmrSms_decode(&pkt, &msg));
+
+    // Other ports are not text
+    pkt = udpPacket(4001, "00410042");
+    REQUIRE_FALSE(dmrSms_decode(&pkt, &msg));
+}
+
+TEST_CASE("DMR SMS reads defined short data texts", "[dmr][sms]")
+{
+    struct dmrSmsMessage msg;
+    struct dmrDataPacket pkt;
+
+    pkt = definedPacket(DMR_DD_ISO8859_1, "48454c4c4f");
+    REQUIRE(dmrSms_decode(&pkt, &msg));
+    REQUIRE(msg.format == DMR_SMS_DEFINED);
+    REQUIRE(std::string(msg.text) == "HELLO");
+
+    pkt = definedPacket(DMR_DD_UTF16LE, "480049000000");
+    REQUIRE(dmrSms_decode(&pkt, &msg));
+    REQUIRE(std::string(msg.text) == "HI");
+
+    pkt = definedPacket(DMR_DD_UTF16BE, "00480049");
+    REQUIRE(dmrSms_decode(&pkt, &msg));
+    REQUIRE(std::string(msg.text) == "HI");
+
+    // BCD digits without the Hytera layout, and binary data, are not text
+    pkt = definedPacket(DMR_DD_BCD, "5551234f");
+    REQUIRE_FALSE(dmrSms_decode(&pkt, &msg));
+    pkt = definedPacket(DMR_DD_BINARY, "48454c4c4f");
+    REQUIRE_FALSE(dmrSms_decode(&pkt, &msg));
+}
+
+TEST_CASE("DMR SMS round trip in every format", "[dmr][sms]")
+{
+    static blockArray blocks;
+
+    for (uint8_t format = 0; format < DMR_SMS_FORMAT_COUNT; format++) {
+        struct dmrSmsMessage msg = {};
+        struct dmrSmsMessage rx;
+
+        msg.src = SRC_ID;
+        msg.dst = DST_ID;
+        msg.format = format;
+        msg.seq = 9;
+        strcpy(msg.text, "Format test, 1 2 3");
+
+        int count = encodeSms(&msg, blocks);
+        REQUIRE(count > 1);
+        REQUIRE(feed(blocks, count, &rx));
+        REQUIRE(rx.format == format);
+        REQUIRE(std::string(rx.text) == msg.text);
+        REQUIRE(rx.src == SRC_ID);
+        REQUIRE(rx.dst == DST_ID);
+    }
+
+    // As dmrgo builds them
+    struct dmrSmsMessage msg = {};
+    struct dmrDataPacket pkt;
+    msg.src = SRC_ID;
+    msg.dst = DST_ID;
+    strcpy(msg.text, "AB");
+
+    msg.format = DMR_SMS_DMR_STANDARD;
+    REQUIRE(dmrSms_encode(&msg, &pkt) == 0);
+    std::vector<uint8_t> payload(pkt.data + DMR_UDP_HEADER_BYTES,
+                                 pkt.data + pkt.len);
+    REQUIRE(payload == fromHex("000d000a410042000000"));
+
+    msg.format = DMR_SMS_ETSI_IP;
+    REQUIRE(dmrSms_encode(&msg, &pkt) == 0);
+    payload.assign(pkt.data + DMR_UDP_HEADER_BYTES, pkt.data + pkt.len);
+    REQUIRE(payload == fromHex("00410042"));
+
+    msg.format = DMR_SMS_HYTERA;
+    REQUIRE(dmrSms_encode(&msg, &pkt) == 0);
+    REQUIRE(pkt.format == DMR_DATA_DEFINED);
+    REQUIRE(pkt.dd == DMR_DD_BCD);
+    REQUIRE(pkt.sap == DMR_SAP_SHORT_DATA);
+    payload.assign(pkt.data, pkt.data + pkt.len);
+    REQUIRE(payload == fromHex("0000410042000000"));
+
+    // Only TMS has acks
+    msg.ack = true;
+    REQUIRE(dmrSms_encode(&msg, &pkt) == -EINVAL);
 }
