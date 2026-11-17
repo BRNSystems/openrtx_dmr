@@ -86,7 +86,9 @@ enum hostlinkCmd {
     HOSTLINK_CMD_SET_POWER = 0x06,
     /// Events to send (1), enum hostlinkEventMask.
     HOSTLINK_CMD_SET_EVENTS = 0x07,
-    /// Transport (1), enum sms_transport, destination (4), text: DMR only.
+    /// Transport (1), enum sms_transport, destination (4), text: DMR on
+    /// the current DMR or DMR2 channel; CW, Hellschreiber or DTMF digits
+    /// (destination ignored) in the CW mode, then back to the mode in use.
     HOSTLINK_CMD_SEND_SMS = 0x10,
     /// Destination (4), SAP (1), flags (1, bit 0: group), packet: sent as an
     /// unconfirmed DMR data packet. Completion in HOSTLINK_EVT_DMR_TX_DONE.

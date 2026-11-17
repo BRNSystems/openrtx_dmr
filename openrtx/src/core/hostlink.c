@@ -14,6 +14,8 @@
 #include "core/state.h"
 #include "core/threads.h"
 #include "core/ui.h"
+#include "protocols/data/cw.h"
+#include "protocols/data/dtmf.h"
 #include "rtx/rtx.h"
 #include "interfaces/delays.h"
 #include "interfaces/platform.h"
@@ -373,14 +375,13 @@ static int cmdSetEvents(const uint8_t *arg, const size_t len)
 }
 
 #ifdef CONFIG_DMR
-static int cmdSendSms(const uint8_t *arg, const size_t len)
+/*
+ * A DMR text message, on the current channel, in DMR or DMR2.
+ */
+static int sendDmrSms(const uint32_t dst, const uint8_t *text, const size_t len)
 {
-    size_t textLen = (len > 5) ? (len - 5) : 0;
-
-    if ((len < 6) || (textLen > DMR_SMS_TEXT_MAX))
+    if (len > DMR_SMS_TEXT_MAX)
         return -EINVAL;
-    if (arg[0] != SMS_TRANSPORT_DMR)
-        return -ENOTSUP;
 
     pthread_mutex_lock(&state_mutex);
     if (rtx_isDmrMode(state.channel.mode) == false) {
@@ -388,9 +389,9 @@ static int cmdSendSms(const uint8_t *arg, const size_t len)
         return -EPERM;
     }
 
-    state.dmrSmsDestination = get32(arg + 1);
+    state.dmrSmsDestination = dst;
     memset(state.dmrSmsText, 0x00, sizeof(state.dmrSmsText));
-    memcpy(state.dmrSmsText, arg + 5, textLen);
+    memcpy(state.dmrSmsText, text, len);
     state.smsTxRequest = SMS_TX_REQUEST_DMR;
     channelChanged();
     return 0;
@@ -505,6 +506,62 @@ static int cmdAudio(const uint8_t *arg, const size_t len)
     return ret;
 }
 
+#ifdef CONFIG_CW
+/*
+ * CW, Hellschreiber or DTMF: the CW mode sends the CW message, then the UI
+ * returns to the mode in use, as for the messenger.
+ */
+static int sendKeyed(const uint8_t transport, const uint8_t *text,
+                     const size_t len)
+{
+    uint8_t request = SMS_TX_REQUEST_CW;
+
+    if (transport == SMS_TRANSPORT_HELL)
+        request = SMS_TX_REQUEST_HELL;
+    if (transport == SMS_TRANSPORT_DTMF) {
+        request = SMS_TX_REQUEST_DTMF;
+        if (dtmf_valid((const char *)text, len) == false)
+            return -EINVAL;
+    }
+
+    if (len > CW_MAX_TEXT_LENGTH)
+        return -EINVAL;
+
+    pthread_mutex_lock(&state_mutex);
+    memset(state.settings.cw_text, 0x00, sizeof(state.settings.cw_text));
+    memcpy(state.settings.cw_text, text, len);
+    state.smsReturnMode = state.channel.mode;
+    state.channel.mode = OPMODE_CW;
+    state.smsTxRequest = request;
+    channelChanged();
+    return 0;
+}
+#endif
+
+static int cmdSendSms(const uint8_t *arg, const size_t len)
+{
+    if (len < 6)
+        return -EINVAL;
+
+    const uint8_t *text = arg + 5;
+    size_t textLen = len - 5;
+
+    switch (arg[0]) {
+#ifdef CONFIG_DMR
+        case SMS_TRANSPORT_DMR:
+            return sendDmrSms(get32(arg + 1), text, textLen);
+#endif
+#ifdef CONFIG_CW
+        case SMS_TRANSPORT_CW:
+        case SMS_TRANSPORT_HELL:
+        case SMS_TRANSPORT_DTMF:
+            return sendKeyed(arg[0], text, textLen);
+#endif
+        default:
+            return -ENOTSUP;
+    }
+}
+
 static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
                       uint8_t *resp, size_t *respLen)
 {
@@ -533,9 +590,9 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
             return cmdPtt(arg, len);
         case HOSTLINK_CMD_AUDIO:
             return cmdAudio(arg, len);
-#ifdef CONFIG_DMR
         case HOSTLINK_CMD_SEND_SMS:
             return cmdSendSms(arg, len);
+#ifdef CONFIG_DMR
         case HOSTLINK_CMD_SEND_DMR_DATA:
             return cmdSendDmrData(arg, len);
         case HOSTLINK_CMD_SEND_DMR_BURSTS:
