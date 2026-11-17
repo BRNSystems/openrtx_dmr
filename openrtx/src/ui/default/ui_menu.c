@@ -807,6 +807,8 @@ static const char *_ui_smsTransportName(const uint8_t transport)
             return "RTTY";
         case SMS_TRANSPORT_APRS:
             return "APRS text";
+        case SMS_TRANSPORT_M17:
+            return "M17";
         case SMS_TRANSPORT_DMR:
             return "DMR";
         case SMS_TRANSPORT_CW:
@@ -893,6 +895,8 @@ void _ui_drawSmsCompose(ui_state_t *ui_state)
                   color_white, "%s",
                   ui_state->sms_transport == SMS_TRANSPORT_APRS
                       ? "APRS Addressee"
+                  : ui_state->sms_transport == SMS_TRANSPORT_M17
+                      ? "M17 Callsign"
                   : ui_state->sms_transport == SMS_TRANSPORT_DMR
                       ? "DMR ID" : "Recipient ID");
         gfx_print(layout.line3_large_pos, layout.input_font, TEXT_ALIGN_CENTER,
@@ -916,6 +920,8 @@ static int _ui_getSmsInboxItem(char *buf, uint8_t max_len, uint8_t index)
         &smsDisplayState->sms_history[index];
     if (entry->transport == SMS_TRANSPORT_APRS)
         sniprintf(buf, max_len, "APRS from %s", entry->source_call);
+    else if (entry->transport == SMS_TRANSPORT_M17)
+        sniprintf(buf, max_len, "M17 from %s", entry->source_call);
     else if (entry->transport == SMS_TRANSPORT_DMR)
         sniprintf(buf, max_len, "DMR from %lu", (unsigned long)entry->source);
     else if ((entry->transport == SMS_TRANSPORT_RTTY) && (entry->source != 0U))
@@ -954,8 +960,10 @@ void _ui_drawSmsRead(ui_state_t *ui_state)
               entry->transport == SMS_TRANSPORT_RTTY ? "RTTY Message" :
               entry->transport == SMS_TRANSPORT_APRS ? "APRS Message" :
               entry->transport == SMS_TRANSPORT_DMR  ? "DMR Message" :
+              entry->transport == SMS_TRANSPORT_M17  ? "M17 Message" :
                                                        "POCSAG Page");
-    if (entry->transport == SMS_TRANSPORT_APRS)
+    if ((entry->transport == SMS_TRANSPORT_APRS)
+        || (entry->transport == SMS_TRANSPORT_M17))
         gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_CENTER,
                   color_white, "%s > %s", entry->source_call,
                   entry->destination_call);

@@ -94,6 +94,9 @@ const uint8_t sms_transports[] = {
 #ifdef CONFIG_APRS
     SMS_TRANSPORT_APRS,
 #endif
+#ifdef CONFIG_M17
+    SMS_TRANSPORT_M17,
+#endif
 #ifdef CONFIG_DMR
     SMS_TRANSPORT_DMR,
 #endif
@@ -1910,6 +1913,10 @@ static uint8_t _ui_sms_defaultTransport(void)
         case OPMODE_APRS:
             return SMS_TRANSPORT_APRS;
 #endif
+#ifdef CONFIG_M17
+        case OPMODE_M17:
+            return SMS_TRANSPORT_M17;
+#endif
 #ifdef CONFIG_DMR
         case OPMODE_DMR:
         case OPMODE_DMR2:
@@ -1945,6 +1952,14 @@ static uint8_t _ui_sms_keyedRequest(const uint8_t transport)
 #endif
 
 /*
+ * Transports addressed with a callsign rather than a number.
+ */
+static bool _ui_sms_callsignRecipient(const uint8_t transport)
+{
+    return (transport == SMS_TRANSPORT_APRS) || (transport == SMS_TRANSPORT_M17);
+}
+
+/*
  * Longest message a transport carries.
  */
 static uint8_t _ui_sms_textMax(const uint8_t transport)
@@ -1959,6 +1974,10 @@ static uint8_t _ui_sms_textMax(const uint8_t transport)
 #ifdef CONFIG_DMR
         case SMS_TRANSPORT_DMR:
             return DMR_SMS_TEXT_MAX;
+#endif
+#ifdef CONFIG_M17
+        case SMS_TRANSPORT_M17:
+            return M17_SMS_TEXT_MAX;
 #endif
 #ifdef CONFIG_CW
         case SMS_TRANSPORT_CW:
@@ -2001,6 +2020,16 @@ static void _ui_sms_setTransport(ui_state_t *ui_state, const uint8_t transport,
 #ifdef CONFIG_APRS
         case SMS_TRANSPORT_APRS: {
             const char *to = state.settings.aprs_message_to;
+            if (replyOk && (reply->source_call[0] != '\0'))
+                to = reply->source_call;
+            strncpy(ui_state->new_sms_target, to,
+                    sizeof(ui_state->new_sms_target) - 1U);
+            return;
+        }
+#endif
+#ifdef CONFIG_M17
+        case SMS_TRANSPORT_M17: {
+            const char *to = state.settings.m17_dest;
             if (replyOk && (reply->source_call[0] != '\0'))
                 to = reply->source_call;
             strncpy(ui_state->new_sms_target, to,
@@ -2121,6 +2150,17 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
         memset(state.dmrSmsText, 0, sizeof(state.dmrSmsText));
         memcpy(state.dmrSmsText, ui_state->new_sms_text, textLength);
         state.smsTxRequest = SMS_TX_REQUEST_DMR;
+#endif
+#ifdef CONFIG_M17
+    } else if (ui_state->sms_transport == SMS_TRANSPORT_M17) {
+        // An empty callsign is a broadcast
+        memset(state.m17SmsDestination, 0, sizeof(state.m17SmsDestination));
+        strncpy(state.m17SmsDestination, ui_state->new_sms_target,
+                sizeof(state.m17SmsDestination) - 1U);
+        memset(state.m17SmsText, 0, sizeof(state.m17SmsText));
+        memcpy(state.m17SmsText, ui_state->new_sms_text, textLength);
+        state.channel.mode = OPMODE_M17;
+        state.smsTxRequest = SMS_TX_REQUEST_M17;
 #endif
 #ifdef CONFIG_CW
     } else if (_ui_sms_keyed(ui_state->sms_transport)) {
@@ -2700,10 +2740,10 @@ void ui_updateFSM(bool *sync_rtx)
                     } else if (msg.keys & KEY_UP || msg.keys & KEY_DOWN ||
                                msg.keys & KEY_LEFT || msg.keys & KEY_RIGHT) {
                         _ui_textInputDel(ui_state.new_sms_target);
-                    } else if ((ui_state.sms_transport == SMS_TRANSPORT_APRS)
+                    } else if (_ui_sms_callsignRecipient(ui_state.sms_transport)
                                    ? input_isCharPressed(msg)
                                    : input_isNumberPressed(msg)) {
-                        if (ui_state.sms_transport == SMS_TRANSPORT_APRS)
+                        if (_ui_sms_callsignRecipient(ui_state.sms_transport))
                             _ui_textInputKeypad(ui_state.new_sms_target, 9U,
                                                 msg, true);
                         else
@@ -4291,6 +4331,7 @@ void ui_updateFSM(bool *sync_rtx)
                 (status.opMode == OPMODE_RTTY) ||
                 (status.opMode == OPMODE_POCSAG) ||
                 (status.opMode == OPMODE_APRS) ||
+                (status.opMode == OPMODE_M17) ||
                 (status.opMode == OPMODE_CW);
             const bool mainScreen = (state.ui_screen == MAIN_VFO) ||
                                     (state.ui_screen == MAIN_MEM);
