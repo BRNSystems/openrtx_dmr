@@ -538,6 +538,36 @@ static int sendKeyed(const uint8_t transport, const uint8_t *text,
 }
 #endif
 
+#ifdef CONFIG_M17
+/*
+ * An M17 text message: the text field is the callsign, a null byte, the
+ * message. The M17 mode sends it, then the UI returns to the mode in use.
+ */
+static int sendM17Sms(const uint8_t *text, const size_t len)
+{
+    const uint8_t *nul = memchr(text, 0, len);
+    if (nul == NULL)
+        return -EINVAL;
+
+    size_t callLen = nul - text;
+    size_t msgLen = len - callLen - 1;
+    if ((callLen >= sizeof(state.m17SmsDestination)) || (msgLen == 0)
+        || (msgLen > M17_SMS_TEXT_MAX))
+        return -EINVAL;
+
+    pthread_mutex_lock(&state_mutex);
+    memset(state.m17SmsDestination, 0x00, sizeof(state.m17SmsDestination));
+    memcpy(state.m17SmsDestination, text, callLen);
+    memset(state.m17SmsText, 0x00, sizeof(state.m17SmsText));
+    memcpy(state.m17SmsText, nul + 1, msgLen);
+    state.smsReturnMode = state.channel.mode;
+    state.channel.mode = OPMODE_M17;
+    state.smsTxRequest = SMS_TX_REQUEST_M17;
+    channelChanged();
+    return 0;
+}
+#endif
+
 static int cmdSendSms(const uint8_t *arg, const size_t len)
 {
     if (len < 6)
@@ -556,6 +586,10 @@ static int cmdSendSms(const uint8_t *arg, const size_t len)
         case SMS_TRANSPORT_HELL:
         case SMS_TRANSPORT_DTMF:
             return sendKeyed(arg[0], text, textLen);
+#endif
+#ifdef CONFIG_M17
+        case SMS_TRANSPORT_M17:
+            return sendM17Sms(text, textLen);
 #endif
         default:
             return -ENOTSUP;
