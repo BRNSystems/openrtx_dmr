@@ -15,6 +15,8 @@
 #include "core/audio_path.h"
 #include "core/audio_stream.h"
 #include "protocols/data/cw.h"
+#include "protocols/data/dtmf.h"
+#include "protocols/data/hell.h"
 
 #include <cstddef>
 #include <memory>
@@ -35,7 +37,19 @@ public:
     }
 
 private:
-    bool startTx();
+    /**
+     * What the audio transmit path sends: the CW message keyed in Morse,
+     * or the same text in Hellschreiber, or as DTMF digits.
+     */
+    enum class TxJob : uint8_t {
+        CW,
+        HELL,
+        DTMF,
+    };
+
+    bool startTx(const TxJob txJob);
+    bool startAudioTx();
+    size_t renderCw(stream_sample_t *out);
     void updateTx(rtxStatus_t *const status);
     void stopTx();
 #ifdef CONFIG_DATA_RX
@@ -48,6 +62,8 @@ private:
     static constexpr size_t TX_BUFFER_SAMPLES = 2U * TX_BLOCK_SAMPLES;
     static constexpr uint32_t TX_SAMPLE_RATE = 48000U;
 
+    struct hell_generator hell;
+    struct dtmf_generator dtmf;
     std::unique_ptr<struct ook_pulse[]> pulses;
     size_t pulseCount;
     std::unique_ptr<stream_sample_t[]> sampleBuffer;
@@ -59,6 +75,7 @@ private:
     uint32_t tonePhaseStep;
     long long carrierReadyAt;
     uint8_t flushBlocks;
+    TxJob job;
     bool transmitting;
     bool carrierTx;
     bool carrierPending;

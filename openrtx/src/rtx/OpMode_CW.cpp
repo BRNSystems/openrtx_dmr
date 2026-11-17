@@ -33,6 +33,7 @@ OpMode_CW::OpMode_CW()
     carrierPending = false;
     messengerTx = false;
     flushBlocks = 0U;
+    job = TxJob::CW;
     encoderFinished = false;
 #ifdef CONFIG_DATA_RX
     rxStream = -1;
@@ -63,13 +64,29 @@ void OpMode_CW::disable()
     platform_ledOff(RED);
 }
 
-bool OpMode_CW::startTx()
+bool OpMode_CW::startTx(const TxJob txJob)
 {
 #ifdef CONFIG_DATA_RX
     stopRx();
 #endif
     const size_t textLength = strnlen(state.settings.cw_text,
                                       sizeof(state.settings.cw_text));
+
+    // Hellschreiber and DTMF: audio only, generated as it goes
+    job = txJob;
+    if (job == TxJob::HELL) {
+        hell_init(&hell, state.settings.cw_text, textLength, TX_SAMPLE_RATE);
+        carrierTx = false;
+        return startAudioTx();
+    }
+    if (job == TxJob::DTMF) {
+        if (!dtmf_init(&dtmf, state.settings.cw_text, textLength,
+                       TX_SAMPLE_RATE))
+            return false;
+        carrierTx = false;
+        return startAudioTx();
+    }
+
     const size_t capacity = CW_MAX_TEXT_LENGTH * 13U;
     pulses = std::make_unique<struct ook_pulse[]>(capacity);
     if (!cw_encode(state.settings.cw_text, textLength, state.settings.cw_wpm,
@@ -88,6 +105,11 @@ bool OpMode_CW::startTx()
         return true;
     }
 
+    return startAudioTx();
+}
+
+bool OpMode_CW::startAudioTx()
+{
     sampleBuffer = std::make_unique<stream_sample_t[]>(TX_BUFFER_SAMPLES);
     memset(sampleBuffer.get(), 0, TX_BUFFER_SAMPLES * sizeof(stream_sample_t));
     txPath = audioPath_request(SOURCE_MCU, SINK_RTX, PRIO_TX);
@@ -144,6 +166,32 @@ void OpMode_CW::updateTx(rtxStatus_t *const status)
         return;
     }
 
+    size_t generated;
+    if (job == TxJob::HELL)
+        generated = hell_render(&hell, idleBuffer, TX_BLOCK_SAMPLES);
+    else if (job == TxJob::DTMF)
+        generated = dtmf_render(&dtmf, idleBuffer, TX_BLOCK_SAMPLES);
+    else
+        generated = renderCw(idleBuffer);
+
+    if (generated < TX_BLOCK_SAMPLES) {
+        memset(idleBuffer + generated, 0,
+               (TX_BLOCK_SAMPLES - generated) * sizeof(stream_sample_t));
+        encoderFinished = true;
+        flushBlocks = 0U;
+    }
+
+    if (!outputStream_sync(txStream, true)) {
+        stopTx();
+        status->opStatus = OFF;
+    }
+}
+
+/*
+ * The next block of the Morse message: the tone keyed by the pulses.
+ */
+size_t OpMode_CW::renderCw(stream_sample_t *idleBuffer)
+{
     size_t generated = 0U;
     while ((generated < TX_BLOCK_SAMPLES) && (pulseIndex < pulseCount)) {
         if (pulseSamplesRemaining == 0U) {
@@ -171,17 +219,7 @@ void OpMode_CW::updateTx(rtxStatus_t *const status)
             pulseIndex++;
     }
 
-    if (generated < TX_BLOCK_SAMPLES) {
-        memset(idleBuffer + generated, 0,
-               (TX_BLOCK_SAMPLES - generated) * sizeof(stream_sample_t));
-        encoderFinished = true;
-        flushBlocks = 0U;
-    }
-
-    if (!outputStream_sync(txStream, true)) {
-        stopTx();
-        status->opStatus = OFF;
-    }
+    return generated;
 }
 
 void OpMode_CW::stopTx()
@@ -281,7 +319,16 @@ void OpMode_CW::update(rtxStatus_t *const status, const bool newCfg)
     }
 
     const bool ptt = platform_getPttStatus();
-    const bool sendRequested = status->smsTxRequest == SMS_TX_REQUEST_CW;
+    // The messenger sends the message as CW, Hellschreiber or DTMF
+    TxJob requestedJob = TxJob::CW;
+    if (status->smsTxRequest == SMS_TX_REQUEST_HELL)
+        requestedJob = TxJob::HELL;
+    else if (status->smsTxRequest == SMS_TX_REQUEST_DTMF)
+        requestedJob = TxJob::DTMF;
+
+    const bool sendRequested = (status->smsTxRequest == SMS_TX_REQUEST_CW)
+                            || (status->smsTxRequest == SMS_TX_REQUEST_HELL)
+                            || (status->smsTxRequest == SMS_TX_REQUEST_DTMF);
     if (sendRequested)
         status->smsTxRequest = SMS_TX_REQUEST_NONE;
     if (!ptt)
@@ -291,7 +338,7 @@ void OpMode_CW::update(rtxStatus_t *const status, const bool newCfg)
         && (status->txDisable == 0U)) {
         if (!sendRequested)
             waitPttRelease = false;
-        if (startTx()) {
+        if (startTx(sendRequested ? requestedJob : TxJob::CW)) {
             messengerTx = sendRequested;
             status->opStatus = TX;
         } else if (sendRequested) {

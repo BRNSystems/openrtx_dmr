@@ -25,6 +25,8 @@ enum sms_tx_request
     SMS_TX_REQUEST_APRS,
     SMS_TX_REQUEST_CW,
     SMS_TX_REQUEST_DMR,
+    SMS_TX_REQUEST_HELL,
+    SMS_TX_REQUEST_DTMF,
 };
 
 typedef struct
