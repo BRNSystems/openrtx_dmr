@@ -1,0 +1,339 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstdint>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include "core/crc.h"
+#include "protocols/data/dmr_data.h"
+#include "protocols/data/dmr_sms.h"
+
+/*
+ * Captured traffic and protocol vectors from ok-dmrlib
+ * (https://github.com/OK-DMR/ok-dmrlib, okdmr/tests): used as data only.
+ */
+static const char *const CRC32_VECTORS[][2] = {
+    // Rate 1/2 data
+    { "d6790062620003bf000700000000000000000000", "210b9a3d" },
+    // Rate 1/2 unconfirmed, Hytera IP/UDP packet
+    { "45000038fb410000401125490c23380b0d0008fd0fa10fa10024276a0d1a22047fff"
+      "ffff694728710f0a522c2d82534e6c0048564770402b",
+      "82616528" },
+    // Short data defined
+    { "0600fb4f3d3f82afc6d80b42ce88668afc7d8b1807e83c308d95bb8be5dd59e95b28"
+      "37e795af87005ae2a743535ca421601d",
+      "c76ae25c" },
+};
+
+static const char *const DATA_HEADERS[] = {
+    "023a2337fc2337fe820081a3",
+    "01402337fc2337fe000ff83a",
+    "434e2337fe2337fc84781bd1",
+};
+
+// TMS text message "ahoj", sequence number 85, ack requested, address 0x01
+static const char TMS_AHOJ[] = "000de00101954461006800"
+                               "6f006a00";
+// TMS ack of message 53
+static const char TMS_ACK_53[] = "00049f009520";
+
+static constexpr size_t IP_UDP_BYTES = 28;
+static constexpr uint32_t SRC_ID = 2308094;
+static constexpr uint32_t DST_ID = 2308092;
+
+using blockArray = uint8_t[DMR_DATA_MAX_BLOCKS][DMR_DATA_BLOCK_BYTES];
+
+static std::vector<uint8_t> fromHex(const std::string &hex)
+{
+    std::vector<uint8_t> out;
+
+    for (size_t i = 0; (i + 1) < hex.size(); i += 2)
+        out.push_back(std::stoi(hex.substr(i, 2), nullptr, 16));
+
+    return out;
+}
+
+static uint16_t headerCrc(const uint8_t *header)
+{
+    return ~crc_ccitt(header, 10) ^ 0xCCCC;
+}
+
+/**
+ * Feed bursts to a reassembler.
+ *
+ * @return true if the last one completed a packet.
+ */
+static bool feedPacket(const blockArray &blocks, const int count,
+                       struct dmrDataPacket *pkt)
+{
+    struct dmrDataRx rx;
+    bool done = false;
+
+    dmrData_rxReset(&rx);
+    for (int i = 0; i < count; i++) {
+        struct dmrDataBlock block;
+        memcpy(block.data, blocks[i], DMR_DATA_BLOCK_BYTES);
+        block.type = (i == 0) ? DMR_DATA_HEADER : DMR_DATA_RATE12;
+        block.crcOk = false;
+        done = dmrData_rxBlock(&rx, &block, pkt);
+    }
+
+    return done;
+}
+
+/**
+ * Feed bursts to a reassembler, then read the message of the packet.
+ *
+ * @return true if they made a text message or ack.
+ */
+static bool feed(const blockArray &blocks, const int count,
+                 struct dmrSmsMessage *msg)
+{
+    struct dmrDataPacket pkt;
+    return feedPacket(blocks, count, &pkt) && dmrSms_decode(&pkt, msg);
+}
+
+/**
+ * Build the bursts of a message.
+ *
+ * @return number of blocks, or a negative errno value.
+ */
+static int encodeSms(const struct dmrSmsMessage *msg, blockArray &blocks)
+{
+    struct dmrDataPacket pkt;
+    int ret = dmrSms_encode(msg, &pkt);
+    return (ret < 0) ? ret : dmrData_encode(&pkt, blocks);
+}
+
+/**
+ * Wrap a TMS PDU from another implementation in IPv4, UDP and an unconfirmed
+ * data packet, as a radio would send it.
+ *
+ * @return number of blocks, data header included.
+ */
+static int wrapTms(const std::vector<uint8_t> &tms, blockArray &blocks)
+{
+    std::vector<uint8_t> pkt(IP_UDP_BYTES, 0x00);
+    pkt[0] = 0x45;
+    pkt[2] = 0;
+    pkt[3] = IP_UDP_BYTES + tms.size();
+    pkt[9] = 17;
+    pkt[12] = 12;
+    pkt[13] = (SRC_ID >> 16) & 0xFF;
+    pkt[14] = (SRC_ID >> 8) & 0xFF;
+    pkt[15] = SRC_ID & 0xFF;
+    pkt[16] = 12;
+    pkt[17] = (DST_ID >> 16) & 0xFF;
+    pkt[18] = (DST_ID >> 8) & 0xFF;
+    pkt[19] = DST_ID & 0xFF;
+    pkt[20] = 0x0F;
+    pkt[21] = 0xA7;
+    pkt[22] = 0x0F;
+    pkt[23] = 0xA7;
+    pkt[25] = 8 + tms.size();
+    pkt.insert(pkt.end(), tms.begin(), tms.end());
+
+    size_t dataBlocks = (pkt.size() + 4 + 11) / 12;
+    size_t userLen = (dataBlocks * 12) - 4;
+    size_t pad = userLen - pkt.size();
+    pkt.resize(userLen, 0x00);
+
+    uint32_t crc = crc_dmr32(pkt.data(), pkt.size());
+    for (int i = 0; i < 4; i++)
+        pkt.push_back((crc >> (8 * i)) & 0xFF);
+
+    uint8_t *h = blocks[0];
+    memset(h, 0x00, 12);
+    h[0] = 0x02;
+    h[1] = 0x40 | pad;
+    h[2] = (DST_ID >> 16) & 0xFF;
+    h[3] = (DST_ID >> 8) & 0xFF;
+    h[4] = DST_ID & 0xFF;
+    h[5] = (SRC_ID >> 16) & 0xFF;
+    h[6] = (SRC_ID >> 8) & 0xFF;
+    h[7] = SRC_ID & 0xFF;
+    h[8] = 0x80 | dataBlocks;
+    uint16_t hcrc = headerCrc(h);
+    h[10] = hcrc >> 8;
+    h[11] = hcrc & 0xFF;
+
+    memcpy(blocks[1], pkt.data(), pkt.size());
+    return 1 + dataBlocks;
+}
+
+TEST_CASE("DMR packet data CRC-32 matches captured traffic", "[dmr][crc]")
+{
+    for (const auto &vector : CRC32_VECTORS) {
+        std::vector<uint8_t> data = fromHex(vector[0]);
+        std::vector<uint8_t> crc = fromHex(vector[1]);
+        uint32_t expected = crc[0] | (crc[1] << 8) | (crc[2] << 16)
+                          | ((uint32_t)crc[3] << 24);
+
+        REQUIRE(crc_dmr32(data.data(), data.size()) == expected);
+    }
+}
+
+TEST_CASE("DMR data header CRC matches captured traffic", "[dmr][crc]")
+{
+    for (const char *hex : DATA_HEADERS) {
+        std::vector<uint8_t> h = fromHex(hex);
+        REQUIRE(headerCrc(h.data()) == ((h[10] << 8) | h[11]));
+    }
+}
+
+TEST_CASE("DMR SMS decodes a TMS message of another implementation",
+          "[dmr][sms]")
+{
+    blockArray blocks;
+    struct dmrSmsMessage msg;
+    int count = wrapTms(fromHex(TMS_AHOJ), blocks);
+
+    REQUIRE(feed(blocks, count, &msg));
+    REQUIRE(std::string(msg.text) == "ahoj");
+    REQUIRE(msg.seq == 85);
+    REQUIRE(msg.ackRequested);
+    REQUIRE(msg.ack == false);
+    REQUIRE(msg.src == SRC_ID);
+    REQUIRE(msg.dst == DST_ID);
+}
+
+TEST_CASE("DMR SMS builds TMS acks as other implementations", "[dmr][sms]")
+{
+    blockArray blocks;
+    struct dmrSmsMessage msg = {};
+    msg.src = SRC_ID;
+    msg.dst = DST_ID;
+    msg.seq = 53;
+    msg.ack = true;
+
+    int count = encodeSms(&msg, blocks);
+    REQUIRE(count == 5); // 34 bytes of IP, UDP and TMS, plus the CRC-32
+
+    std::vector<uint8_t> ack = fromHex(TMS_ACK_53);
+    REQUIRE(memcmp(blocks[1] + IP_UDP_BYTES, ack.data(), ack.size()) == 0);
+
+    struct dmrSmsMessage rx;
+    REQUIRE(feed(blocks, count, &rx));
+    REQUIRE(rx.ack);
+    REQUIRE(rx.seq == 53);
+}
+
+TEST_CASE("DMR SMS round trip", "[dmr][sms]")
+{
+    blockArray blocks;
+    struct dmrSmsMessage msg = {};
+    msg.src = SRC_ID;
+    msg.dst = DST_ID;
+    msg.seq = 100;
+    strcpy(msg.text, "Hello from OpenRTX");
+
+    int count = encodeSms(&msg, blocks);
+    REQUIRE(count > 1);
+    REQUIRE(count <= DMR_DATA_MAX_BLOCKS);
+
+    SECTION("Headers are valid")
+    {
+        REQUIRE(headerCrc(blocks[0]) == ((blocks[0][10] << 8) | blocks[0][11]));
+        REQUIRE((blocks[0][8] & 0x7F) == (count - 1));
+
+        // IPv4 header checksum: the sum over the header folds to zero
+        uint32_t sum = 0;
+        for (int i = 0; i < 20; i += 2)
+            sum += (blocks[1][i] << 8) | blocks[1][i + 1];
+        while (sum >> 16)
+            sum = (sum & 0xFFFF) + (sum >> 16);
+        REQUIRE(sum == 0xFFFF);
+    }
+
+    SECTION("Decodes to the same message")
+    {
+        struct dmrSmsMessage rx;
+        REQUIRE(feed(blocks, count, &rx));
+        REQUIRE(std::string(rx.text) == msg.text);
+        REQUIRE(rx.src == SRC_ID);
+        REQUIRE(rx.dst == DST_ID);
+        REQUIRE(rx.seq == 100);
+        REQUIRE(rx.ackRequested == false);
+    }
+
+    SECTION("A bit error is rejected")
+    {
+        struct dmrSmsMessage rx;
+        blocks[2][3] ^= 0x10;
+        REQUIRE(feed(blocks, count, &rx) == false);
+    }
+}
+
+TEST_CASE("DMR SMS text length limits", "[dmr][sms]")
+{
+    blockArray blocks;
+    struct dmrSmsMessage msg = {};
+    msg.src = SRC_ID;
+    msg.dst = DST_ID;
+
+    memset(msg.text, 'x', DMR_SMS_TEXT_MAX);
+    msg.text[DMR_SMS_TEXT_MAX] = '\0';
+    int count = encodeSms(&msg, blocks);
+    REQUIRE(count == 15); // Header, 162 bytes of packet and the CRC-32
+
+    struct dmrSmsMessage rx;
+    REQUIRE(feed(blocks, count, &rx));
+    REQUIRE(strlen(rx.text) == DMR_SMS_TEXT_MAX);
+
+    msg.text[0] = '\0';
+    REQUIRE(encodeSms(&msg, blocks) == -EINVAL);
+}
+
+TEST_CASE("DMR data packets of any SAP", "[dmr][data]")
+{
+    static blockArray blocks;
+    static struct dmrDataPacket pkt;
+    static struct dmrDataPacket rx;
+
+    pkt.src = SRC_ID;
+    pkt.dst = 91;
+    pkt.sap = DMR_SAP_PROPRIETARY;
+    pkt.group = true;
+
+    SECTION("Round trip, header fields kept")
+    {
+        pkt.len = 37;
+        for (size_t i = 0; i < pkt.len; i++)
+            pkt.data[i] = i * 7;
+
+        int count = dmrData_encode(&pkt, blocks);
+        REQUIRE(count == 5);
+        REQUIRE(feedPacket(blocks, count, &rx));
+        REQUIRE(rx.len == pkt.len);
+        REQUIRE(memcmp(rx.data, pkt.data, pkt.len) == 0);
+        REQUIRE(rx.sap == DMR_SAP_PROPRIETARY);
+        REQUIRE(rx.group);
+        REQUIRE(rx.src == SRC_ID);
+        REQUIRE(rx.dst == 91);
+    }
+
+    SECTION("The MTU fits in the largest packet")
+    {
+        pkt.len = DMR_DATA_MTU;
+        memset(pkt.data, 0xC0, pkt.len);
+        int count = dmrData_encode(&pkt, blocks);
+        REQUIRE(count == DMR_DATA_MAX_BLOCKS);
+        REQUIRE(feedPacket(blocks, count, &rx));
+        REQUIRE(rx.len == DMR_DATA_MTU);
+    }
+
+    SECTION("Empty and oversized packets are refused")
+    {
+        pkt.len = 0;
+        REQUIRE(dmrData_encode(&pkt, blocks) == -EINVAL);
+        pkt.len = DMR_DATA_MTU + 1;
+        REQUIRE(dmrData_encode(&pkt, blocks) == -EINVAL);
+    }
+}

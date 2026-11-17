@@ -476,6 +476,8 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'platform/drivers/audio/stm32_i2s.cpp',
                'openrtx/src/core/dmr_codec.c',
                'openrtx/src/core/codec2_dmr.c',
+               'openrtx/src/protocols/data/dmr_data.c',
+               'openrtx/src/protocols/data/dmr_sms.c',
                'openrtx/src/rtx/OpMode_DMR.cpp',
                'openrtx/src/rtx/OpMode_DMR2.cpp']
 
@@ -1428,6 +1430,12 @@ sms_history_test = executable('sms_history_test',
                               sources : unit_test_src + ['tests/unit/sms_history.cpp'],
                               kwargs  : unit_test_opts)
 
+dmr_sms_test = executable('dmr_sms_test',
+                          sources : unit_test_src + ['openrtx/src/protocols/data/dmr_data.c',
+                                                     'openrtx/src/protocols/data/dmr_sms.c',
+                                                     'tests/unit/dmr_sms.cpp'],
+                          kwargs  : unit_test_opts)
+
 codec2_dmr_test = executable('codec2_dmr_test',
                              sources : unit_test_src + ['openrtx/src/core/codec2_dmr.c',
                                                         'tests/unit/codec2_dmr.cpp'],
@@ -1493,4 +1501,5 @@ test('DSP DC Block Test',    dsp_dcblock_test)
 test('GFX Text Test',        gfx_text_test)
 test('Audio Codec Test',     audio_codec_test)
 test('DMR2 Codec2 Vocoder Test', codec2_dmr_test)
+test('DMR SMS Test',         dmr_sms_test)
 test('M17 Baseband Replay Test', m17_replay_test, timeout : 120) # ~40 s in CI with coverage
