@@ -9,6 +9,7 @@
 #include "interfaces/radio.h"
 #include "core/dmr_codec.h"
 #include "core/ambe.h"
+#include "core/codec2_dmr.h"
 #include "rtx/OpMode_DMR.hpp"
 #include <string.h>
 #include <errno.h>
@@ -19,8 +20,14 @@
  */
 static constexpr int FRAMES_PER_UPDATE = 6;
 
-OpMode_DMR::OpMode_DMR()
-    : callSeq(0)
+OpMode_DMR::OpMode_DMR() : OpMode_DMR(&ambe_ops, DMR_FID_ETSI)
+{
+}
+
+OpMode_DMR::OpMode_DMR(const struct vocoder_ops *vocoder, const uint8_t fid)
+    : vocoder(vocoder)
+    , fid(fid)
+    , callSeq(0)
     , rxAudioPath(-1)
     , txAudioPath(-1)
     , radioState(DMR_RADIO_RX)
@@ -45,7 +52,7 @@ void OpMode_DMR::enable()
      * it runs on the rtx thread, whose 512 byte stack printf overflows. The
      * link layer's debug thread reports instead.
      */
-    codecOk = (dmrCodec_init(&ambe_ops) == 0);
+    codecOk = (dmrCodec_init(vocoder) == 0);
     linkOk = (dmr_enable() == 0);
     callSeq = 0; // dmr_enable() clears the call info
     radioState = DMR_RADIO_RX;
@@ -107,6 +114,11 @@ void OpMode_DMR::update(rtxStatus_t *const status, const bool newCfg)
     sleepFor(0, 5);
 }
 
+bool OpMode_DMR::isOwnVoice(const uint8_t rxFid) const
+{
+    return rxFid != CODEC2_DMR_FID;
+}
+
 bool OpMode_DMR::rxSquelchOpen()
 {
     return callActive;
@@ -125,7 +137,7 @@ void OpMode_DMR::configure(const rtxStatus_t *const status)
     cfg.tgFilter = status->dmrTgFilter;
     cfg.ccAny = status->dmrCcAny;
     cfg.rxGroupSize = 0;
-    cfg.fid = DMR_FID_ETSI;
+    cfg.fid = fid;
 
     if (status->dmrRxGroup != NULL) {
         size_t size = status->dmrRxGroupSize;
@@ -183,7 +195,10 @@ void OpMode_DMR::rxState(rtxStatus_t *const status)
             dmrCodec_stop();
     }
 
-    if (info.active && (transmitting == false) && codecOk) {
+    // A call carrying another vocoder is shown, but not played
+    bool play = info.active && isOwnVoice(info.fid);
+
+    if (play && (transmitting == false) && codecOk) {
         if (audioPath_getStatus(rxAudioPath) != PATH_OPEN)
             rxAudioPath = audioPath_request(SOURCE_MCU, SINK_SPK, PRIO_RX);
 
@@ -196,13 +211,12 @@ void OpMode_DMR::rxState(rtxStatus_t *const status)
         if (dmr_popRxFrame(frame) < 0)
             break;
 
-        if (dmrCodec_running() && (transmitting == false))
+        if (play && dmrCodec_running() && (transmitting == false))
             dmrCodec_pushFrame(frame);
     }
 
     // Call over and queued audio played: close the speaker path
-    if ((info.active == false) && (transmitting == false)
-        && (dmrCodec_queued() == 0))
+    if ((play == false) && (transmitting == false) && (dmrCodec_queued() == 0))
         stopRxAudio();
 }
 

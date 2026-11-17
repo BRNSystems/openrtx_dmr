@@ -13,14 +13,15 @@
 
 #include "interfaces/dmr.h"
 #include "core/audio_path.h"
+#include "core/vocoder.h"
 #include "OpMode.hpp"
 
 /**
  * DMR voice operating mode. The DMR air interface is handled by the
  * platform's DMR link layer (interfaces/dmr.h), the vocoder by the DMR codec
- * thread (core/dmr_codec.h) with AMBE+2; this class connects the two to the
- * audio paths
- * and the RF stage.
+ * thread (core/dmr_codec.h); this class connects the two to the audio paths
+ * and the RF stage. Voice is AMBE+2, as in standard DMR; OpMode_DMR2 reuses
+ * this class with Codec2.
  */
 class OpMode_DMR : public OpMode
 {
@@ -66,6 +67,26 @@ public:
      */
     virtual bool rxSquelchOpen() override;
 
+protected:
+    /**
+     * Constructor for a DMR variant carrying another vocoder in the voice
+     * frames, such as OpMode_DMR2.
+     *
+     * @param vocoder: vocoder carried in the voice frames.
+     * @param fid: feature set ID sent in the link control of a call.
+     */
+    OpMode_DMR(const struct vocoder_ops *vocoder, const uint8_t fid);
+
+    /**
+     * Whether a received call carries this mode's vocoder, from the feature
+     * set ID of its link control. Other calls are muted rather than played
+     * as noise.
+     *
+     * @param rxFid: feature set ID of the received call.
+     * @return true for any call but a DMR2 one.
+     */
+    virtual bool isOwnVoice(const uint8_t rxFid) const;
+
 private:
     /**
      * Pass the channel parameters to the link layer.
@@ -99,16 +120,18 @@ private:
      */
     void stopTxAudio();
 
-    uint32_t callSeq;              ///< Last received call, see dmrCallInfo.
-    pathId rxAudioPath;            ///< Speaker path, while receiving.
-    pathId txAudioPath;            ///< Microphone path, while transmitting.
-    enum dmrRadioState radioState; ///< Current state of the RF stage.
-    bool linkOk;                   ///< DMR link layer is running.
-    bool codecOk;                  ///< Vocoder is available.
-    bool transmitting;             ///< PTT transmission in progress.
-    bool callActive;               ///< Voice call being received.
-    bool rxSynced;                 ///< Locked on a DMR signal.
-    uint16_t encoderStarts;        ///< Encoder starts in this TX.
+    const struct vocoder_ops *vocoder; ///< Vocoder of this mode.
+    const uint8_t fid;                 ///< Feature set ID sent in calls.
+    uint32_t callSeq;                  ///< Last received call, see dmrCallInfo.
+    pathId rxAudioPath;                ///< Speaker path, while receiving.
+    pathId txAudioPath;                ///< Microphone path, while transmitting.
+    enum dmrRadioState radioState;     ///< Current state of the RF stage.
+    bool linkOk;                       ///< DMR link layer is running.
+    bool codecOk;                      ///< Vocoder is available.
+    bool transmitting;                 ///< PTT transmission in progress.
+    bool callActive;                   ///< Voice call being received.
+    bool rxSynced;                     ///< Locked on a DMR signal.
+    uint16_t encoderStarts;            ///< Encoder starts in this TX.
 };
 
 #endif // OPMODE_DMR_H

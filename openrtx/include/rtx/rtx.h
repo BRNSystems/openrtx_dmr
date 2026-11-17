@@ -128,7 +128,8 @@ enum opmode
     OPMODE_OOK = 6,         /**< OOK remote         */
     OPMODE_APRS = 7,        /**< APRS / AX.25       */
     OPMODE_CW = 8,          /**< Morse keyed carrier */
-    OPMODE_SSTV = 9         /**< Martin M1 slow-scan television */
+    OPMODE_SSTV = 9,        /**< Martin M1 slow-scan television */
+    OPMODE_DMR2 = 10,       /**< DMR with Codec2 3200 voice */
 };
 
 /**
@@ -193,6 +194,16 @@ rssi_t rtx_getRssi();
  * @return true if RX squelch is open.
  */
 bool rtx_rxSquelchOpen();
+
+/**
+ * Check whether an operating mode runs on the DMR air interface: DMR, and
+ * DMR2, which carries Codec2 instead of AMBE+2 in the same voice frames. The
+ * radio and the UI handle both the same way.
+ *
+ * @param mode: operating mode, enum opmode.
+ * @return true for OPMODE_DMR and OPMODE_DMR2.
+ */
+bool rtx_isDmrMode(const uint8_t mode);
 
 #ifdef __cplusplus
 }

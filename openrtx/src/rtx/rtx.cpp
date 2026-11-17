@@ -30,6 +30,7 @@
 #endif
 #ifdef CONFIG_DMR
 #include "rtx/OpMode_DMR.hpp"
+#include "rtx/OpMode_DMR2.hpp"
 #endif
 
 static pthread_mutex_t   *cfgMutex;     // Mutex for incoming config messages
@@ -64,6 +65,7 @@ static OpMode_APRS aprsMode;            // APRS one-shot transmitter
 #endif
 #ifdef CONFIG_DMR
 static OpMode_DMR dmrMode;              // DMR mode handler
+static OpMode_DMR2 dmr2Mode;            // DMR with Codec2 mode handler
 #endif
 
 
@@ -245,6 +247,7 @@ void rtx_task()
                 #endif
                 #ifdef CONFIG_DMR
                 case OPMODE_DMR:  currMode = &dmrMode; break;
+                case OPMODE_DMR2: currMode = &dmr2Mode; break;
                 #endif
                 default:   currMode = &noMode;
             }
@@ -315,4 +318,9 @@ rssi_t rtx_getRssi()
 bool rtx_rxSquelchOpen()
 {
     return currMode->rxSquelchOpen();
+}
+
+bool rtx_isDmrMode(const uint8_t mode)
+{
+    return (mode == OPMODE_DMR) || (mode == OPMODE_DMR2);
 }
