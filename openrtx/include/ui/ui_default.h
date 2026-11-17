@@ -495,6 +495,52 @@ void _ui_drawSettingsOOK(ui_state_t *ui_state);
 #ifdef CONFIG_CW
 void _ui_drawSettingsCW(ui_state_t *ui_state);
 #endif
+/**
+ * Print one line of text in at most maxWidth pixels, so that it never runs
+ * over its neighbours or onto the next line: in a font one size smaller if
+ * it does not fit, then cut short at the end.
+ *
+ * @param pos: position, as for gfx_print().
+ * @param font: font of the line.
+ * @param align: alignment, as for gfx_print().
+ * @param color: text colour.
+ * @param maxWidth: width available, in pixels.
+ * @param fmt: printf style format string.
+ */
+void _ui_printFitted(point_t pos, fontSize_t font, textAlign_t align,
+                     color_t color, uint16_t maxWidth, const char *fmt, ...);
+
+/**
+ * Like _ui_printFitted(), but cut at the start, keeping the end of the text:
+ * for received text, whose newest characters come last.
+ *
+ * @param pos: position, as for gfx_print().
+ * @param font: font of the line.
+ * @param align: alignment, as for gfx_print().
+ * @param color: text colour.
+ * @param maxWidth: width available, in pixels.
+ * @param text: text to print.
+ */
+void _ui_printFittedTail(point_t pos, fontSize_t font, textAlign_t align,
+                         color_t color, uint16_t maxWidth, const char *text);
+
+/**
+ * Width of a line between the screen side paddings.
+ *
+ * @return width, in pixels.
+ */
+uint16_t _ui_lineWidth(void);
+
+/**
+ * Width of a centred line with a symbol on its left: room is left for the
+ * symbol on both sides, so the centred text clears it.
+ *
+ * @param size: symbol size.
+ * @param symbol: symbol drawn on the left.
+ * @return width, in pixels.
+ */
+uint16_t _ui_lineWidthBeside(symbolSize_t size, symbol_t symbol);
+
 #ifdef CONFIG_SMS_HISTORY
 void _ui_drawSmsMenu(ui_state_t *ui_state);
 void _ui_drawSmsCompose(ui_state_t *ui_state);

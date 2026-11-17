@@ -145,6 +145,24 @@ static void announceMenuItemIfNeeded(char* name, char* value, bool editMode)
     vp_play();
 }
 
+/*
+ * Print a menu entry cut to maxWidth pixels, in the menu font: entries of a
+ * list keep one font, so they are cut rather than shrunk.
+ */
+static void printMenuText(const point_t pos, const textAlign_t align,
+                          const color_t color, const uint16_t maxWidth,
+                          const char *text)
+{
+    char buf[MAX_ENTRY_LEN];
+    size_t len = gfx_fitText(layout.menu_font, text, maxWidth);
+
+    if (len >= sizeof(buf))
+        len = sizeof(buf) - 1;
+    memcpy(buf, text, len);
+    buf[len] = '\0';
+    gfx_print(pos, layout.menu_font, align, color, "%s", buf);
+}
+
 void _ui_drawMenuList(uint8_t selected, int (*getCurrentEntry)(char *buf, uint8_t max_len, uint8_t index))
 {
     point_t pos = layout.line1_pos;
@@ -171,7 +189,8 @@ void _ui_drawMenuList(uint8_t selected, int (*getCurrentEntry)(char *buf, uint8_
                 gfx_drawRect(rect_pos, CONFIG_SCREEN_WIDTH, layout.menu_h, color_white, true);
                 announceMenuItemIfNeeded(entry_buf, NULL, false);
             }
-            gfx_print(pos, layout.menu_font, TEXT_ALIGN_LEFT, text_color, entry_buf);
+            printMenuText(pos, TEXT_ALIGN_LEFT, text_color, _ui_lineWidth(),
+                          entry_buf);
             pos.y += layout.menu_h;
         }
     }
@@ -226,8 +245,22 @@ void _ui_drawMenuListValue(ui_state_t* ui_state, uint8_t selected,
                                              ui_state->edit_mode);
                 }
             }
-            gfx_print(pos, layout.menu_font, TEXT_ALIGN_LEFT, text_color, entry_buf);
-            gfx_print(pos, layout.menu_font, TEXT_ALIGN_RIGHT, text_color, value_buf);
+            // The value whole, the name in what is left of the line
+            uint16_t line = _ui_lineWidth();
+            uint16_t gap = 2 * gfx_getTextWidth(layout.menu_font, " ");
+            uint16_t valueWidth = gfx_getTextWidth(layout.menu_font,
+                                                   value_buf);
+            if (valueWidth > line)
+                valueWidth = line;
+            uint16_t nameWidth = 0;
+            if (valueWidth == 0)
+                nameWidth = line;
+            else if ((valueWidth + gap) < line)
+                nameWidth = line - valueWidth - gap;
+
+            printMenuText(pos, TEXT_ALIGN_LEFT, text_color, nameWidth,
+                          entry_buf);
+            printMenuText(pos, TEXT_ALIGN_RIGHT, text_color, line, value_buf);
             pos.y += layout.menu_h;
         }
     }
@@ -967,9 +1000,9 @@ void _ui_drawSmsRead(ui_state_t *ui_state)
                                                        "POCSAG Page");
     if ((entry->transport == SMS_TRANSPORT_APRS)
         || (entry->transport == SMS_TRANSPORT_M17))
-        gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_CENTER,
-                  color_white, "%s > %s", entry->source_call,
-                  entry->destination_call);
+        _ui_printFitted(layout.line1_pos, layout.line1_font, TEXT_ALIGN_CENTER,
+                        color_white, _ui_lineWidth(), "%s > %s",
+                        entry->source_call, entry->destination_call);
     else if (((entry->transport == SMS_TRANSPORT_RTTY)
               || (entry->transport == SMS_TRANSPORT_DMR))
              && (entry->source != 0U))
@@ -2010,288 +2043,275 @@ void _ui_drawMacroTop()
 }
 
 /*
- * Right-hand macro entry: the value right-aligned, its key just left of it,
- * so a long value such as "250mW" never runs over the key.
+ * Macro menu: three rows of three entries, one per key 1-9, each its key
+ * then its value. A row is measured before it is drawn, so that its entries
+ * never run over each other: the left one starts at the left edge, the right
+ * one ends at the right edge, the middle one is centred between them.
  */
-static void drawMacroRightEntry(const point_t pos, const char *key,
-                                const bool showKey, const char *value)
+#define MACRO_COLUMNS 3
+#define MACRO_VALUE_LEN 16
+
+/*
+ * Smallest gap between two entries of a row.
+ */
+static uint16_t macroGap(void)
 {
-    gfx_print(pos, layout.top_font, TEXT_ALIGN_RIGHT, color_white, "%s",
-              value);
-
-    if (showKey == false)
-        return;
-
-    uint16_t gap = gfx_getTextWidth(layout.top_font, " ");
-    uint16_t valueWidth = gfx_getTextWidth(layout.top_font, value);
-    point_t keyPos = { (uint16_t)(pos.x + valueWidth + gap), pos.y };
-
-    gfx_print(keyPos, layout.top_font, TEXT_ALIGN_RIGHT, yellow_fab413, "%s",
-              key);
+    return 2 * gfx_getTextWidth(layout.top_font, " ");
 }
 
-bool _ui_drawMacroMenu(ui_state_t* ui_state)
-{
-    // Header
-    _ui_drawMacroTop();
-    // First row
-    if (last_state.channel.mode == OPMODE_FM)
-    {
+struct macroEntry {
+    char key[2];                  ///< Key, as text.
+    char value[MACRO_VALUE_LEN];  ///< What it does; empty if nothing.
+    uint16_t width;               ///< Key, gap and value, in pixels.
+    bool showKey;
+};
+
 /*
- * If we have a keyboard installed draw all numbers, otherwise draw only the
- * currently selected number.
+ * Width of an entry, its value in font.
  */
-#if defined(CONFIG_UI_NO_KEYBOARD)
-        if (ui_state->macro_menu_selected == 0)
-#endif  // CONFIG_UI_NO_KEYBOARD
-            gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_LEFT,
-                      yellow_fab413, "1");
-        if (last_state.channel.mode == OPMODE_FM)
-        {
-            char encdec_str[9]  = {0};
-            sniprintf(encdec_str, 9, "  %s",
-                    _ui_getToneEnabledString(last_state.channel.fm.txToneEn,
-                                             last_state.channel.fm.rxToneEn,
-                                             true));
+static uint16_t macroEntryWidth(const struct macroEntry *e,
+                                const fontSize_t font)
+{
+    if (e->showKey == false)
+        return 0;
 
-            gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_LEFT,
-                      color_white, encdec_str);
-            uint16_t tone = ctcss_tone[last_state.channel.fm.txTone];
-            gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_LEFT,
-                      color_white, "       %d.%d", (tone / 10), (tone % 10));
-#if defined(CONFIG_UI_NO_KEYBOARD)
-        if (ui_state->macro_menu_selected == 1)
-#endif // CONFIG_UI_NO_KEYBOARD
-        gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_CENTER,
-                  yellow_fab413, "2");
-        gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_CENTER,
-                  color_white,   "       T-");
-    }
-#ifdef CONFIG_M17
-    else if (last_state.channel.mode == OPMODE_M17)
-    {
-        gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_LEFT,
-                  yellow_fab413, "1");
-        gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_LEFT,
-                  color_white, "          ");
-        gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_CENTER,
-                  yellow_fab413, "2");
-    }
-#endif
-#if defined(CONFIG_UI_NO_KEYBOARD)
-        if (ui_state->macro_menu_selected == 2)
-#endif  // CONFIG_UI_NO_KEYBOARD
-            gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_RIGHT,
-                      yellow_fab413, "3        ");
-        gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_RIGHT,
-                  color_white, " T+");
-    }
-#ifdef CONFIG_M17
-    else if (last_state.channel.mode == OPMODE_M17)
-    {
-        char encdec_str[9] = "        ";
-        gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_CENTER,
-                  color_white, encdec_str);
-    }
-#endif
-#ifdef CONFIG_DMR
-    else if (rtx_isDmrMode(last_state.channel.mode))
-    {
-        // 1: toggle timeslot, 2/3: colour code down/up
-        gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_LEFT,
-                  yellow_fab413, "1");
-        gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_LEFT,
-                  color_white, "  TS%u", last_state.channel.dmr.dmr_timeslot);
-        gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_CENTER,
-                  yellow_fab413, "2");
-        gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_CENTER,
-                  color_white, "       CC-");
-        char cc_str[8];
-        sniprintf(cc_str, sizeof(cc_str), "CC%u+",
-                  last_state.channel.dmr.txColorCode);
-        drawMacroRightEntry(layout.line1_pos, "3", true, cc_str);
-    }
-#endif
+    uint16_t width = gfx_getTextWidth(layout.top_font, e->key);
+    if (e->value[0] != '\0')
+        width += gfx_getTextWidth(layout.top_font, " ")
+               + gfx_getTextWidth(font, e->value);
 
-    // Second row
-    // Calculate symmetric second row position, line2_pos is asymmetric like main screen
-    point_t pos_2 = {layout.line1_pos.x, layout.line1_pos.y +
-                    (layout.line3_large_pos.y - layout.line1_pos.y)/2};
+    return width;
+}
 
-#if defined(CONFIG_UI_NO_KEYBOARD)
-        if (ui_state->macro_menu_selected == 3)
-#endif // CONFIG_UI_NO_KEYBOARD
-    gfx_print(pos_2, layout.top_font, TEXT_ALIGN_LEFT,
-              yellow_fab413, "4");
+/*
+ * Total width of a row, with the gaps between its entries.
+ */
+static uint16_t macroRowWidth(struct macroEntry *row, const fontSize_t font)
+{
+    uint16_t width = 2 * macroGap();
 
-    if (last_state.channel.mode == OPMODE_FM)
-    {
-        char bw_str[12] = { 0 };
-        switch (last_state.channel.bandwidth)
-        {
-            case BW_12_5:
-                sniprintf(bw_str, 12, "  BW12.5");
-                break;
-            case BW_25:
-                sniprintf(bw_str, 12, "  BW   25");
-                break;
+    for (size_t i = 0; i < MACRO_COLUMNS; i++) {
+        row[i].width = macroEntryWidth(&row[i], font);
+        width += row[i].width;
+    }
+
+    return width;
+}
+
+/*
+ * Values in the font that fits the row: the menu font, then one size
+ * smaller, then the longest value cut short until the row fits.
+ */
+static fontSize_t macroRowFit(struct macroEntry *row)
+{
+    const uint16_t avail = CONFIG_SCREEN_WIDTH - (2 * layout.horizontal_pad);
+    fontSize_t font = layout.top_font;
+
+    if ((macroRowWidth(row, font) > avail) && (font > FONT_SIZE_5PT))
+        font = (fontSize_t)(font - 1);
+
+    while (macroRowWidth(row, font) > avail) {
+        size_t widest = 0;
+        for (size_t i = 1; i < MACRO_COLUMNS; i++) {
+            if (row[i].width > row[widest].width)
+                widest = i;
         }
 
-        gfx_print(pos_2, layout.top_font, TEXT_ALIGN_LEFT,
-                  color_white, bw_str);
+        size_t len = strlen(row[widest].value);
+        if (len == 0)
+            break;
+        row[widest].value[len - 1] = '\0';
     }
-#ifdef CONFIG_M17
-    else if (last_state.channel.mode == OPMODE_M17)
-    {
-        gfx_print(pos_2, layout.top_font, TEXT_ALIGN_LEFT,
-                  color_white, "       ");
 
-    }
-#endif
-#ifdef CONFIG_CW
-    else if (last_state.channel.mode == OPMODE_CW)
-    {
-        gfx_print(pos_2, layout.top_font, TEXT_ALIGN_LEFT,
-                  color_white, "       ");
-    }
-#endif
-#ifdef CONFIG_SSTV
-    else if (last_state.channel.mode == OPMODE_SSTV)
-    {
-        gfx_print(pos_2, layout.top_font, TEXT_ALIGN_LEFT,
-                  color_white, "       ");
-    }
-#endif
+    return font;
+}
 
+static void drawMacroEntry(const struct macroEntry *e, point_t pos,
+                           const fontSize_t font)
+{
+    if (e->showKey == false)
+        return;
+
+    gfx_print(pos, layout.top_font, TEXT_ALIGN_LEFT, yellow_fab413, e->key);
+    if (e->value[0] == '\0')
+        return;
+
+    pos.x += gfx_getTextWidth(layout.top_font, e->key)
+           + gfx_getTextWidth(layout.top_font, " ");
+    gfx_print(pos, font, TEXT_ALIGN_LEFT, color_white, "%s", e->value);
+}
+
+/*
+ * One row of the macro menu.
+ *
+ * @param ui_state: UI state, for the key selected without a keyboard.
+ * @param y: baseline of the row.
+ * @param first: index of the first key of the row, 0, 3 or 6.
+ * @param values: what each key does, NULL if it does nothing in this mode.
+ */
+static void drawMacroRow(const ui_state_t *ui_state, const uint16_t y,
+                         const uint8_t first,
+                         const char *values[MACRO_COLUMNS])
+{
+    struct macroEntry row[MACRO_COLUMNS];
+
+    for (uint8_t i = 0; i < MACRO_COLUMNS; i++) {
+        struct macroEntry *e = &row[i];
+        uint8_t index = first + i;
+
+        e->key[0] = (char)('1' + index);
+        e->key[1] = '\0';
+        e->value[0] = '\0';
+        if (values[i] != NULL)
+            strncat(e->value, values[i], sizeof(e->value) - 1);
 #if defined(CONFIG_UI_NO_KEYBOARD)
-        if (ui_state->macro_menu_selected == 4)
-#endif // CONFIG_UI_NO_KEYBOARD
-    gfx_print(pos_2, layout.top_font, TEXT_ALIGN_CENTER,
-              yellow_fab413, "5");
-
-    char mode_str[12] = "";
-    switch(last_state.channel.mode)
-    {
-        case OPMODE_FM:
-            gfx_print(pos_2, layout.top_font, TEXT_ALIGN_CENTER, color_white, "         FM");
-            break;
-        case OPMODE_DMR:
-            gfx_print(pos_2, layout.top_font, TEXT_ALIGN_CENTER, color_white, "          DMR");
-            break;
-        case OPMODE_DMR2:
-            gfx_print(pos_2, layout.top_font, TEXT_ALIGN_CENTER, color_white, "         DMR2");
-            break;
-#ifdef CONFIG_M17
-        case OPMODE_M17:
-            gfx_print(pos_2, layout.top_font, TEXT_ALIGN_CENTER, color_white, "          M17");
-            break;
-#endif
-        #ifdef CONFIG_RTTY
-        case OPMODE_RTTY:
-            gfx_print(pos_2, layout.top_font, TEXT_ALIGN_CENTER, color_white,
-                      "         RTTY");
-            break;
-        #endif
-        #ifdef CONFIG_POCSAG
-        case OPMODE_POCSAG:
-            gfx_print(pos_2, layout.top_font, TEXT_ALIGN_CENTER, color_white,
-                      "       POCSAG");
-            break;
-        #endif
-        #ifdef CONFIG_OOK
-        case OPMODE_OOK:
-            gfx_print(pos_2, layout.top_font, TEXT_ALIGN_CENTER, color_white,
-                      "           OOK");
-            break;
-        #endif
-        #ifdef CONFIG_APRS
-        case OPMODE_APRS:
-            gfx_print(pos_2, layout.top_font, TEXT_ALIGN_CENTER, color_white,
-                      "          APRS");
-            break;
-        #endif
-        #ifdef CONFIG_CW
-                case OPMODE_CW:
-                    gfx_print(pos_2, layout.top_font, TEXT_ALIGN_CENTER, color_white,
-                              "           CW");
-                    break;
-        #endif
-        #ifdef CONFIG_SSTV
-                case OPMODE_SSTV:
-                    gfx_print(pos_2, layout.top_font, TEXT_ALIGN_CENTER, color_white,
-                              "         SSTV");
-                    break;
-        #endif
-    }
-
-    gfx_print(pos_2, layout.top_font, TEXT_ALIGN_CENTER,
-              color_white, mode_str);
-
-    // Display the selected master TX power level.
-#ifdef CONFIG_MASTER_TX_POWER
-    bool showKey6 = true;
-#if defined(CONFIG_UI_NO_KEYBOARD)
-    showKey6 = (ui_state->macro_menu_selected == 5);
-#endif // CONFIG_UI_NO_KEYBOARD
-    drawMacroRightEntry(pos_2, "6", showKey6,
-                        tx_power_level_label(
-                            last_state.settings.masterTxPowerLevel));
+        // Only the key under the knob
+        e->showKey = (ui_state->macro_menu_selected == index);
 #else
-#if defined(CONFIG_UI_NO_KEYBOARD)
-        if (ui_state->macro_menu_selected == 5)
-#endif // CONFIG_UI_NO_KEYBOARD
-    gfx_print(pos_2, layout.top_font, TEXT_ALIGN_RIGHT,
-              yellow_fab413, "6        ");
+        e->showKey = (values[i] != NULL);
+        (void)ui_state;
+#endif
+    }
 
-    const uint32_t shownPower = last_state.channel.power;
-    const unsigned int power_int = shownPower / 1000U;
-    const unsigned int power_dec = (shownPower % 1000U) / 100U;
-    if (power_dec == 0U) {
-        // Print power output as an integer without a decimal (i.e "5W")
-        gfx_print(pos_2, layout.top_font, TEXT_ALIGN_RIGHT,
-                  color_white, "%uW", power_int);
-    } else {
-        // Smaller font to fit larger strings on screen (i.e "2.5W")
-        gfx_print(pos_2, layout.top_font - 1, TEXT_ALIGN_RIGHT,
-                  color_white, "%u.%uW", power_int, power_dec);
+    fontSize_t font = macroRowFit(row);
+    uint16_t gap = macroGap();
+    uint16_t left = layout.horizontal_pad;
+    uint16_t right = CONFIG_SCREEN_WIDTH - layout.horizontal_pad;
+
+    // Middle entry centred, but never over its neighbours
+    uint16_t middle = (CONFIG_SCREEN_WIDTH - row[1].width) / 2;
+    uint16_t middleMin = left + row[0].width + gap;
+    uint16_t middleMax = right - row[2].width - gap - row[1].width;
+    if (middle < middleMin)
+        middle = middleMin;
+    if (middle > middleMax)
+        middle = middleMax;
+
+    drawMacroEntry(&row[0], (point_t){ left, y }, font);
+    drawMacroEntry(&row[1], (point_t){ middle, y }, font);
+    drawMacroEntry(&row[2], (point_t){ (uint16_t)(right - row[2].width), y },
+                   font);
+}
+
+static const char *_ui_macroModeName(const uint8_t mode)
+{
+    switch (mode) {
+        case OPMODE_FM:
+            return "FM";
+        case OPMODE_DMR:
+            return "DMR";
+        case OPMODE_DMR2:
+            return "DMR2";
+        case OPMODE_M17:
+            return "M17";
+        case OPMODE_RTTY:
+            return "RTTY";
+        case OPMODE_POCSAG:
+            return "POCSAG";
+        case OPMODE_OOK:
+            return "OOK";
+        case OPMODE_APRS:
+            return "APRS";
+        case OPMODE_CW:
+            return "CW";
+        case OPMODE_SSTV:
+            return "SSTV";
+        default:
+            return "";
+    }
+}
+
+/*
+ * First row, keys 1 to 3: CTCSS in FM, timeslot and colour code in DMR.
+ */
+static void drawMacroRow1(const ui_state_t *ui_state, const uint16_t y)
+{
+    char tone[MACRO_VALUE_LEN];
+    const char *values[MACRO_COLUMNS] = { NULL, NULL, NULL };
+
+    if (last_state.channel.mode == OPMODE_FM) {
+        uint16_t ctcss = ctcss_tone[last_state.channel.fm.txTone];
+        sniprintf(tone, sizeof(tone), "%s %u.%u",
+                  _ui_getToneEnabledString(last_state.channel.fm.txToneEn,
+                                           last_state.channel.fm.rxToneEn,
+                                           true),
+                  ctcss / 10, ctcss % 10);
+        values[0] = tone;
+        values[1] = "T-";
+        values[2] = "T+";
+    }
+#ifdef CONFIG_DMR
+    char ts[MACRO_VALUE_LEN];
+    char cc[MACRO_VALUE_LEN];
+    if (rtx_isDmrMode(last_state.channel.mode)) {
+        sniprintf(ts, sizeof(ts), "TS%u", last_state.channel.dmr.dmr_timeslot);
+        sniprintf(cc, sizeof(cc), "CC%u+", last_state.channel.dmr.txColorCode);
+        values[0] = ts;
+        values[1] = "CC-";
+        values[2] = cc;
     }
 #endif
 
-    // Third row
-#if defined(CONFIG_UI_NO_KEYBOARD)
-        if (ui_state->macro_menu_selected == 6)
-#endif // CONFIG_UI_NO_KEYBOARD
-    gfx_print(layout.line3_large_pos, layout.top_font, TEXT_ALIGN_LEFT,
-              yellow_fab413, "7");
-#ifdef CONFIG_SCREEN_BRIGHTNESS
-    gfx_print(layout.line3_large_pos, layout.top_font, TEXT_ALIGN_LEFT,
-              color_white, "  B-");
-    gfx_print(layout.line3_large_pos, layout.top_font, TEXT_ALIGN_LEFT,
-              color_white, "       %5d",
-              state.settings.brightness);
-#endif
+    drawMacroRow(ui_state, y, 0, values);
+}
 
-#if defined(CONFIG_UI_NO_KEYBOARD)
-        if (ui_state->macro_menu_selected == 7)
-#endif // CONFIG_UI_NO_KEYBOARD
-    gfx_print(layout.line3_large_pos, layout.top_font, TEXT_ALIGN_CENTER,
-              yellow_fab413, "8");
-#ifdef CONFIG_SCREEN_BRIGHTNESS
-    gfx_print(layout.line3_large_pos, layout.top_font, TEXT_ALIGN_CENTER,
-              color_white, "        B+");
-#endif
+/*
+ * Second row, keys 4 to 6: FM bandwidth, operating mode, TX power.
+ */
+static void drawMacroRow2(const ui_state_t *ui_state, const uint16_t y)
+{
+    char power[MACRO_VALUE_LEN];
+    const char *values[MACRO_COLUMNS] = { NULL, NULL, power };
 
-#if defined(CONFIG_UI_NO_KEYBOARD)
-        if (ui_state->macro_menu_selected == 8)
-#endif // CONFIG_UI_NO_KEYBOARD
-    gfx_print(layout.line3_large_pos, layout.top_font, TEXT_ALIGN_RIGHT,
-              yellow_fab413, "9        ");
-    if( ui_state->input_locked == true )
-        gfx_print(layout.line3_large_pos, layout.top_font, TEXT_ALIGN_RIGHT,
-                  color_white, "Unlk");
+    if (last_state.channel.mode == OPMODE_FM)
+        values[0] = (last_state.channel.bandwidth == BW_12_5) ? "BW12.5"
+                                                              : "BW25";
+    values[1] = _ui_macroModeName(last_state.channel.mode);
+
+#ifdef CONFIG_MASTER_TX_POWER
+    sniprintf(power, sizeof(power), "%s",
+              tx_power_level_label(last_state.settings.masterTxPowerLevel));
+#else
+    const uint32_t mw = last_state.channel.power;
+    if (((mw % 1000U) / 100U) == 0U)
+        sniprintf(power, sizeof(power), "%uW", (unsigned int)(mw / 1000U));
     else
-        gfx_print(layout.line3_large_pos, layout.top_font, TEXT_ALIGN_RIGHT,
-                    color_white, "Lck");
+        sniprintf(power, sizeof(power), "%u.%uW", (unsigned int)(mw / 1000U),
+                  (unsigned int)((mw % 1000U) / 100U));
+#endif
+
+    drawMacroRow(ui_state, y, 3, values);
+}
+
+/*
+ * Third row, keys 7 to 9: brightness down and up, keypad lock.
+ */
+static void drawMacroRow3(const ui_state_t *ui_state, const uint16_t y)
+{
+    const char *values[MACRO_COLUMNS] = { NULL, NULL, NULL };
+
+    values[2] = ui_state->input_locked ? "Unlk" : "Lck";
+#ifdef CONFIG_SCREEN_BRIGHTNESS
+    char brightness[MACRO_VALUE_LEN];
+    sniprintf(brightness, sizeof(brightness), "B- %d",
+              state.settings.brightness);
+    values[0] = brightness;
+    values[1] = "B+";
+#endif
+
+    drawMacroRow(ui_state, y, 6, values);
+}
+
+bool _ui_drawMacroMenu(ui_state_t *ui_state)
+{
+    // Second row halfway between the first and the third
+    uint16_t row2 = layout.line1_pos.y
+                  + ((layout.line3_large_pos.y - layout.line1_pos.y) / 2);
+
+    _ui_drawMacroTop();
+    drawMacroRow1(ui_state, layout.line1_pos.y);
+    drawMacroRow2(ui_state, row2);
+    drawMacroRow3(ui_state, layout.line3_large_pos.y);
 
     // Draw S-meter bar
     _ui_drawMainBottom();

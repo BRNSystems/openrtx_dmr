@@ -7,6 +7,7 @@
 #include "interfaces/platform.h"
 #include "interfaces/cps_io.h"
 #include "interfaces/delays.h"
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdint.h>
 #include "ui/ui_default.h"
@@ -14,6 +15,61 @@
 #include "ui/ui_strings.h"
 #include "core/utils.h"
 #include "ui/utils.h"
+
+/*
+ * Longest text of a fitted line, which is cut to the screen width anyway.
+ */
+#define FITTED_TEXT_LEN 64
+
+/*
+ * Font for a line of maxWidth pixels: one size smaller if the text does not
+ * fit, down to 6 pt, below which text is hard to read.
+ */
+static fontSize_t fittedFont(fontSize_t font, const uint16_t maxWidth,
+                             const char *text)
+{
+    if ((gfx_getTextWidth(font, text) > maxWidth) && (font > FONT_SIZE_6PT))
+        font = (fontSize_t)(font - 1);
+
+    return font;
+}
+
+void _ui_printFitted(point_t pos, fontSize_t font, textAlign_t align,
+                     color_t color, uint16_t maxWidth, const char *fmt, ...)
+{
+    char text[FITTED_TEXT_LEN];
+    va_list ap;
+
+    va_start(ap, fmt);
+    vsniprintf(text, sizeof(text), fmt, ap);
+    va_end(ap);
+
+    font = fittedFont(font, maxWidth, text);
+    text[gfx_fitText(font, text, maxWidth)] = '\0';
+    gfx_print(pos, font, align, color, "%s", text);
+}
+
+void _ui_printFittedTail(point_t pos, fontSize_t font, textAlign_t align,
+                         color_t color, uint16_t maxWidth, const char *text)
+{
+    font = fittedFont(font, maxWidth, text);
+    while ((text[0] != '\0') && (gfx_getTextWidth(font, text) > maxWidth))
+        text++;
+
+    gfx_print(pos, font, align, color, "%s", text);
+}
+
+uint16_t _ui_lineWidth(void)
+{
+    return CONFIG_SCREEN_WIDTH - (2 * layout.horizontal_pad);
+}
+
+uint16_t _ui_lineWidthBeside(symbolSize_t size, symbol_t symbol)
+{
+    uint16_t side = gfx_getSymbolWidth(size, symbol) + layout.horizontal_pad;
+
+    return _ui_lineWidth() - (2 * side);
+}
 
 void _ui_drawMainBackground()
 {
@@ -61,9 +117,9 @@ void _ui_drawBankChannel()
 {
     // Print Bank number, channel number and Channel name
     uint16_t b = (last_state.bank_enabled) ? last_state.bank : 0;
-    gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_CENTER,
-              color_white, "%01d-%03d: %.12s",
-              b, last_state.channel_index + 1, last_state.channel.name);
+    _ui_printFitted(layout.line1_pos, layout.line1_font, TEXT_ALIGN_CENTER,
+                    color_white, _ui_lineWidth(), "%01d-%03d: %.12s", b,
+                    last_state.channel_index + 1, last_state.channel.name);
 }
 
 const char* _ui_getToneEnabledString(bool tone_tx_enable, bool tone_rx_enable,
@@ -109,9 +165,13 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
             if (tone_tx_enable || tone_rx_enable)
             {
                 uint16_t tone = ctcss_tone[last_state.channel.fm.txTone];
-                gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                          color_white, "%s %d.%d %s", bw_str, (tone / 10),
-                          (tone % 10), _ui_getToneEnabledString(tone_tx_enable, tone_rx_enable, true));
+                _ui_printFitted(layout.line2_pos, layout.line2_font,
+                                TEXT_ALIGN_CENTER, color_white,
+                                _ui_lineWidth(), "%s %d.%d %s", bw_str,
+                                (tone / 10), (tone % 10),
+                                _ui_getToneEnabledString(tone_tx_enable,
+                                                         tone_rx_enable,
+                                                         true));
             }
             else
             {
@@ -133,18 +193,22 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                 // Caller and destination of the call being received
                 gfx_drawSymbol(layout.line1_pos, layout.line1_symbol_size,
                                TEXT_ALIGN_LEFT, color_white, SYMBOL_CALL_MADE);
-                gfx_print(layout.line1_pos, layout.line2_font,
-                          TEXT_ALIGN_CENTER, color_white, "%lu",
-                          (unsigned long) rtxStatus.dmrRxSrc);
+                _ui_printFitted(layout.line1_pos, layout.line2_font,
+                                TEXT_ALIGN_CENTER, color_white,
+                                _ui_lineWidthBeside(layout.line1_symbol_size,
+                                                    SYMBOL_CALL_MADE),
+                                "%lu", (unsigned long)rtxStatus.dmrRxSrc);
                 gfx_drawSymbol(layout.line2_pos, layout.line2_symbol_size,
                                TEXT_ALIGN_LEFT, color_white,
                                SYMBOL_CALL_RECEIVED);
                 const char *destination_type = rtxStatus.dmrRxPrivate ? "ID" : "TG";
-                gfx_print(layout.line2_pos, layout.line2_font,
-                          TEXT_ALIGN_CENTER, color_white, "%s %lu CC%d",
-                          destination_type,
-                          (unsigned long) rtxStatus.dmrRxDst,
-                          rtxStatus.dmrRxCc);
+                _ui_printFitted(layout.line2_pos, layout.line2_font,
+                                TEXT_ALIGN_CENTER, color_white,
+                                _ui_lineWidthBeside(layout.line2_symbol_size,
+                                                    SYMBOL_CALL_RECEIVED),
+                                "%s %lu CC%d", destination_type,
+                                (unsigned long)rtxStatus.dmrRxDst,
+                                rtxStatus.dmrRxCc);
             }
             else if(rtxStatus.dmrOwnId == 0)
             {
@@ -154,10 +218,11 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
             }
             else
             {
-                gfx_print(layout.line2_pos, layout.line2_font,
-                          TEXT_ALIGN_CENTER, color_white, "%s TG%lu TS%d CC%d",
-                          modeName, (unsigned long) rtxStatus.dmrDstId,
-                          rtxStatus.dmrTimeslot, rtxStatus.dmrColorCode);
+                _ui_printFitted(layout.line2_pos, layout.line2_font,
+                                TEXT_ALIGN_CENTER, color_white,
+                                _ui_lineWidth(), "%s TG%lu TS%d CC%d",
+                                modeName, (unsigned long)rtxStatus.dmrDstId,
+                                rtxStatus.dmrTimeslot, rtxStatus.dmrColorCode);
             }
             #else
             gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
@@ -171,10 +236,12 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
         {
     #ifdef CONFIG_DATA_RX
             rtxStatus_t rtxStatus = rtx_getCurrentStatus();
-            gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                  color_white, "%s", rtxStatus.rttyRxText[0] != '\0'
-                         ? rtxStatus.rttyRxText
-                         : "RTTY RX/TX");
+            _ui_printFittedTail(layout.line2_pos, layout.line2_font,
+                                TEXT_ALIGN_CENTER, color_white,
+                                _ui_lineWidth(),
+                                rtxStatus.rttyRxText[0] != '\0'
+                                    ? rtxStatus.rttyRxText
+                                    : "RTTY RX/TX");
     #else
             gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
                   color_white, "RTTY TX only");
@@ -187,10 +254,12 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
     #ifdef CONFIG_DATA_RX
             {
                 rtxStatus_t rtxStatus = rtx_getCurrentStatus();
-                gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                          color_white, "%s", rtxStatus.pocsagRxText[0] != '\0'
-                                                         ? rtxStatus.pocsagRxText
-                                                         : "POCSAG RX/TX");
+                _ui_printFitted(layout.line2_pos, layout.line2_font,
+                                TEXT_ALIGN_CENTER, color_white,
+                                _ui_lineWidth(), "%s",
+                                rtxStatus.pocsagRxText[0] != '\0'
+                                    ? rtxStatus.pocsagRxText
+                                    : "POCSAG RX/TX");
                 break;
             }
     #else
@@ -204,9 +273,10 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
             uint8_t profileIndex = state.settings.ook_selected_profile;
             if (profileIndex >= OOK_REMOTE_PROFILE_COUNT)
                 profileIndex = 0U;
-            gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                      color_white, "OOK %s",
-                      state.settings.ook_profiles[profileIndex].name);
+            _ui_printFitted(layout.line2_pos, layout.line2_font,
+                            TEXT_ALIGN_CENTER, color_white, _ui_lineWidth(),
+                            "OOK %s",
+                            state.settings.ook_profiles[profileIndex].name);
             break;
         }
 #endif
@@ -219,14 +289,15 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
             const rtxStatus_t cwStatus = rtx_getCurrentStatus();
             if ((state.settings.cw_keying == CW_KEYING_AUDIO) &&
                 (cwStatus.cwRxText[0] != '\0')) {
-                gfx_print(layout.line2_pos, layout.line2_font,
-                          TEXT_ALIGN_CENTER, color_white, "%s",
-                          cwStatus.cwRxText);
+                _ui_printFittedTail(layout.line2_pos, layout.line2_font,
+                                    TEXT_ALIGN_CENTER, color_white,
+                                    _ui_lineWidth(), cwStatus.cwRxText);
                 break;
             }
 #endif
-            gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                      color_white, "%s %u WPM", label, state.settings.cw_wpm);
+            _ui_printFitted(layout.line2_pos, layout.line2_font,
+                            TEXT_ALIGN_CENTER, color_white, _ui_lineWidth(),
+                            "%s %u WPM", label, state.settings.cw_wpm);
             break;
         }
     #endif
@@ -256,15 +327,21 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                 gfx_drawSymbol(layout.line2_pos, layout.line2_symbol_size, TEXT_ALIGN_LEFT,
                                color_white, SYMBOL_CALL_RECEIVED);
 
-                gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                          color_white, "%s", rtxStatus.M17_dst);
+                _ui_printFitted(layout.line2_pos, layout.line2_font,
+                                TEXT_ALIGN_CENTER, color_white,
+                                _ui_lineWidthBeside(layout.line2_symbol_size,
+                                                    SYMBOL_CALL_RECEIVED),
+                                "%s", rtxStatus.M17_dst);
 
                 // Source address
                 gfx_drawSymbol(layout.line1_pos, layout.line1_symbol_size, TEXT_ALIGN_LEFT,
                                color_white, SYMBOL_CALL_MADE);
 
-                gfx_print(layout.line1_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                          color_white, "%s", rtxStatus.M17_src);
+                _ui_printFitted(layout.line1_pos, layout.line2_font,
+                                TEXT_ALIGN_CENTER, color_white,
+                                _ui_lineWidthBeside(layout.line1_symbol_size,
+                                                    SYMBOL_CALL_MADE),
+                                "%s", rtxStatus.M17_src);
 
                 // RF link (if present)
                 if(rtxStatus.M17_link[0] != '\0')
@@ -272,8 +349,12 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                     gfx_drawSymbol(layout.line4_pos, layout.line3_symbol_size, TEXT_ALIGN_LEFT,
                                    color_white, SYMBOL_ACCESS_POINT);
 
-                    gfx_print(layout.line4_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                              color_white, "%s", rtxStatus.M17_link);
+                    _ui_printFitted(layout.line4_pos, layout.line2_font,
+                                    TEXT_ALIGN_CENTER, color_white,
+                                    _ui_lineWidthBeside(
+                                        layout.line3_symbol_size,
+                                        SYMBOL_ACCESS_POINT),
+                                    "%s", rtxStatus.M17_link);
                 }
 
                 // Meta text (if present)
@@ -292,8 +373,9 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                                           &ui_state->m17_meta_text_scroll_position);
                         ui_state->m17_meta_text_last_scroll_tick = now;
                     }
-                    gfx_print(layout.line3_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                              color_white, "%s", msg);
+                    _ui_printFitted(layout.line3_pos, layout.line2_font,
+                                    TEXT_ALIGN_CENTER, color_white,
+                                    _ui_lineWidth(), "%s", msg);
                 }
                 // Reflector (if present)
                 else if(rtxStatus.M17_refl[0] != '\0')
@@ -301,8 +383,12 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                     gfx_drawSymbol(layout.line3_pos, layout.line4_symbol_size, TEXT_ALIGN_LEFT,
                                    color_white, SYMBOL_NETWORK);
 
-                    gfx_print(layout.line3_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                              color_white, "%s", rtxStatus.M17_refl);
+                    _ui_printFitted(layout.line3_pos, layout.line2_font,
+                                    TEXT_ALIGN_CENTER, color_white,
+                                    _ui_lineWidthBeside(
+                                        layout.line4_symbol_size,
+                                        SYMBOL_NETWORK),
+                                    "%s", rtxStatus.M17_refl);
                 }
                 
                 // Reset scroll position when meta text becomes empty
@@ -326,8 +412,9 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                         dst = rtxStatus.destination_address;
                 }
 
-                gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                          color_white, "M17 #%s", dst);
+                _ui_printFitted(layout.line2_pos, layout.line2_font,
+                                TEXT_ALIGN_CENTER, color_white,
+                                _ui_lineWidth(), "M17 #%s", dst);
             }
             break;
         }
