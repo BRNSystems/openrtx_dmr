@@ -113,7 +113,17 @@ assignments (`platform/targets/MD-UV3x0/pinmap.h`), the calibration layout
 (`nvmem_MDx.c`) and the I2S frame-start wait (`stm32_i2s.cpp`). Register
 values and pin numbers describe the hardware and are low risk; no OpenGD77
 code is copied into these files. Comments such as "as OpenGD77 does" in
-`OpMode_DMR.cpp` and `ambe_codec.c` describe behaviour, not copied code.
+`OpMode_DMR.cpp` and `dmr_codec.c` (formerly `ambe_codec.c`) describe
+behaviour, not copied code.
+
+## References for DMR2 and DMR SMS
+
+`codec2_dmr.h`, `dmr_sms.c`, the DMR CRC-32 and the data bursts in
+`dmr_UV3x0.cpp` are our own code. The formats were written from ETSI TS
+102 361 and checked against MMDVMHost (GPL-2.0-or-later), SDRTrunk
+(GPL-3.0-or-later), DSD-FME (GPL-2.0-or-later) and ok-dmrlib
+(AGPL-3.0). No code is copied from them. `tests/unit/dmr_sms.cpp` uses
+ok-dmrlib's captured traffic and protocol bytes as test data.
 
 ## Fine
 

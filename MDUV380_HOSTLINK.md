@@ -1,0 +1,580 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
+# MD-UV3x0: DMR2, DMR Messaging and the Host Link
+
+This document covers the features added to the MD-UV3x0 branch on
+2026-11-17: what was added and where, a tutorial, the host link reference, and
+channel programming.
+
+1. [What was added](#1-what-was-added)
+2. [Tutorial](#2-tutorial)
+3. [Host link reference](#3-host-link-reference)
+4. [Channel programming](#4-channel-programming)
+5. [Status and limits](#5-status-and-limits)
+
+**Status in one line:** everything builds for the MD-UV380 and MD-UV380
+Plus, the protocol and framing code passes unit tests, and the host link is
+tested end to end against the Linux emulator. Nothing that touches the DMR
+radio path (DMR2 voice, DMR messages and data, spy, digital audio) has been
+tried on a radio yet. See [Status and limits](#5-status-and-limits).
+
+---
+
+## 1. What was added
+
+### 1.1 DMR2: DMR with Codec2 voice
+
+DMR2 is a separate operating mode (`OPMODE_DMR2`). DMR itself is unchanged
+and stays standard AMBE+2 DMR.
+
+- **One DMR implementation, two vocoders.** `OpMode_DMR2` derives from
+  `OpMode_DMR` and only passes it another vocoder and feature set ID. The
+  HR_C6000 link layer, timing, RF setup and channel settings are shared.
+- **Pluggable vocoder.** The DMR codec thread (`core/dmr_codec.c`, formerly
+  `ambe_codec.c`) drives any `struct vocoder_ops` (`core/vocoder.h`): AMBE+2
+  (`platform/drivers/audio/ambe_open.cpp`) or Codec2 (`core/codec2_dmr.c`).
+- **Voice frames.** A DMR voice frame is 72 bits per 20 ms. DMR2 puts the 64
+  bits of a Codec2 3200 frame (the M17 codec) in it, followed by a
+  CRC-8/I-432-1 (`crc_itu8()`). Frames failing the CRC (AMBE+2 frames, bit
+  errors) are played as silence. There is no FEC on the Codec2 bits.
+- **The DMR2 flag.** The link control of a DMR2 call carries feature set ID
+  **0x4F** (`CODEC2_DMR_FID`) instead of 0x00. The call stays a normal group
+  or private voice call for repeaters and networks. DMR2 plays only 0x4F
+  calls; DMR mutes them. MMDVMHost (hotspots) regenerates AMBE+2 FEC only for
+  FID 0x00 and 0x10, so it passes DMR2 frames untouched. 0x4F is not a known
+  manufacturer FID, but it is not allocated by the DMR Association either.
+- **UI.** Macro Menu key 5 cycles … → DMR → DMR2 → FM; the channel editor
+  offers FM, DMR, DMR2; the main screen shows `DMR2 TG… TS… CC…`; voice
+  prompts say "DMR2". DMR ↔ DMR2 keeps the timeslot, colour code and contact.
+- **Codeplug.** The TYT channel record stores the mode in 2 bits (1 analog,
+  2 digital). DMR2 channels are stored as **3**, a value the TYT firmware does
+  not use; the stock CPS and firmware may not show them.
+
+### 1.2 DMR text messages and packet data
+
+- **Packet data** (`protocols/data/dmr_data.c`): unconfirmed data packets
+  (ETSI TS 102 361-1 9.2.6) of any service access point (SAP), up to 500
+  bytes: a data header with CRC-CCITT, rate 1/2 blocks, a CRC-32
+  (`crc_dmr32()`). Checked against captured traffic from ok-dmrlib.
+- **Text messages** (`protocols/data/dmr_sms.c`): the Motorola Text Messaging
+  Service, the format BrandMeister and most DMR radios use: UDP port 4007 in
+  IPv4, radio N at 12.N, UTF-16LE text, up to 64 characters. Received
+  messages are acked when the sender asks, and repeats are dropped.
+- **Link layer** (`dmr_UV3x0.cpp`): sends and receives data header (type 6)
+  and rate 1/2 (type 7) bursts the way it sends the voice LC header. This is
+  inferred from the burst types the HR_C6000 is known to handle and is the
+  part most likely to need fixing on the radio.
+- Both DMR and DMR2 send and receive data. Messages are sent on the current
+  channel, which must already be in DMR or DMR2.
+
+### 1.3 Messenger changes
+
+- Messages → New Message → **Transport** opens a list: RTTY, POCSAG, APRS
+  text, **DMR**, **CW**.
+- CW messages are a transport like the others (no recipient). The separate
+  CW item left the Messages menu; CW speed and keying moved back to
+  Settings → CW.
+
+| Transport | Recipient | Longest message |
+|---|---|---|
+| RTTY | Numeric ID | 20 |
+| POCSAG | RIC | 40 |
+| APRS text | Callsign | 67 |
+| DMR | DMR ID | 64 |
+| CW | — | 52 |
+
+### 1.4 Host link and `rtxctl.py`
+
+- **Radio** (`core/hostlink.c`): a thread on the USB serial port. It runs
+  commands from the PC (mode, frequency, power, DMR settings, keys, PTT,
+  audio, messages, DMR packets, raw bursts) and sends events (received
+  messages and packets, spy, screen, audio). Settings changes go through the
+  UI thread (`EVENT_HOST`), never straight to the radio.
+- **Linux emulator:** the USB port is a pseudo-terminal
+  (`platform/mcu/x86_64/drivers/usb_vcom.c`), linked at
+  `/tmp/openrtx_hostlink`.
+- **PC** (`scripts/rtxctl.py`): a command line tool, standard library only
+  (pyserial is used when installed, needed on Windows). It also does IP over
+  DMR, file transfer and an emulation window.
+- **Shared port in debug builds:** `printf` text and link frames share the
+  port. Frames are SLIP-delimited and written whole; each `printf` write ends
+  with a SLIP END byte, so the PC tells text from frames.
+
+### 1.5 Fixes found on the way
+
+- `core/cps.h` included `rtx/rtx.h` before `hwconfig.h`: a file including
+  `cps.h` first saw `rtxStatus_t` without its `CONFIG_DMR` fields, a
+  different layout from the rest of the firmware.
+- USB writes on the STM32 were not thread safe; `vcom_writeBlock()` now
+  takes a mutex.
+- The channel's DMR defaults (colour code 1, timeslot 1) moved from the UI to
+  `cps_setDmrDefaults()`, shared by the UI and the host link.
+
+### 1.6 Tests
+
+| Test | Covers |
+|---|---|
+| `DMR2 Codec2 Vocoder Test` | CRC-8, Codec2 frames in DMR frames, muting |
+| `DMR SMS Test` | CRC-32 and data header CRC on captured traffic, TMS from another implementation, packets of any SAP, limits |
+| `Host Link Frame Test` | SLIP and frame CRC, against vectors shared with the PC tool |
+| `scripts/test_rtxctl.py` | PC framing, debug text split, screen decoding, IP to DMR ID |
+| Emulator, by hand | ping, status, frequency, mode, power, errors, keys, screen mirror |
+
+---
+
+## 2. Tutorial
+
+### 2.1 Setup
+
+On Linux, give your user access to the serial port (group `uucp` on Arch,
+`dialout` on Debian and Ubuntu), then log in again:
+
+```sh
+sudo usermod -aG uucp "$USER"     # or dialout
+```
+
+Build and flash with the branch script (Docker devcontainer):
+
+```sh
+scripts/build_flash_mduv3x0.sh mduv3x0p          # release
+scripts/build_flash_mduv3x0.sh --debug mduv3x0p  # debug: diagnostics too
+```
+
+The radio appears as `/dev/ttyACM0`. Check the link:
+
+```sh
+scripts/rtxctl.py ping
+# <name>: host link v1, commands up to 508 bytes
+```
+
+The name is the model from the radio's calibration data (`Linux` on the
+emulator).
+
+```sh
+scripts/rtxctl.py status
+```
+
+### 2.2 Trying it without a radio
+
+The Linux emulator has the same host link. Its shell quits at end of input,
+so keep stdin open:
+
+```sh
+meson setup build_linux && meson compile -C build_linux openrtx_linux
+cd build_linux && sleep infinity | ./openrtx_linux
+# Host link on /dev/pts/7 (/tmp/openrtx_hostlink)
+```
+
+`rtxctl.py` picks `/tmp/openrtx_hostlink` by itself when it exists. DMR is
+not built for Linux, so DMR commands answer "not supported".
+
+### 2.3 Tuning
+
+```sh
+scripts/rtxctl.py status
+scripts/rtxctl.py mode fm
+scripts/rtxctl.py freq 433.450              # simplex
+scripts/rtxctl.py freq 439.575 431.975      # RX, TX: repeater
+scripts/rtxctl.py power 1000                # mW
+scripts/rtxctl.py key enter down enter      # as on the keypad
+```
+
+Changes apply to the active channel or VFO, as if made on the keypad. In VFO
+mode they are saved with the VFO about 2 s later; on a memory channel they
+last until you change channel (see [Channel programming](#4-channel-programming)).
+
+### 2.4 DMR setup
+
+1. Set your DMR ID on the radio: Settings → DMR → DMR ID. Without it the
+   radio refuses to transmit DMR.
+2. Put the channel in DMR, and set colour code and timeslot:
+
+   ```sh
+   scripts/rtxctl.py mode dmr
+   scripts/rtxctl.py dmr --cc 1 --ts 2
+   ```
+
+   The talkgroup is the channel's contact from the codeplug (TG 9 when the
+   channel has none); the host link cannot set it yet.
+
+### 2.5 DMR text messages
+
+From the radio: Messages (long F1) → New Message → Transport → DMR, then
+Recipient (DMR ID) and Message. From the PC:
+
+```sh
+scripts/rtxctl.py sms 2308094 "hello from the PC"
+scripts/rtxctl.py monitor                   # received messages and packets
+```
+
+Received messages also land in the radio's inbox.
+
+### 2.6 DMR2 voice
+
+Both radios need this firmware. Select DMR2 (Macro Menu key 5 after DMR, or
+`rtxctl.py mode dmr2`), same frequency, colour code and timeslot, and talk.
+Before using a network, check it is transparent with a **private call to the
+BrandMeister Parrot (9990)**: if you hear yourself, the path passes Codec2.
+Use private calls or an unused talkgroup: other users' radios hear muted or
+garbled audio.
+
+### 2.7 Data over DMR
+
+Packets go to a DMR ID on the current DMR or DMR2 channel, about 1.6 kbit/s:
+
+```sh
+scripts/rtxctl.py send-data 2308094 --hex 48656c6c6f --sap 9
+scripts/rtxctl.py send-data 2308094 --file small.bin
+```
+
+**Files.** On the receiving PC, then on the sending one:
+
+```sh
+scripts/rtxctl.py file-recv --out received/
+scripts/rtxctl.py file-send 2308094 photo.jpg
+```
+
+Each 491-byte chunk is acknowledged and sent again up to five times, 15 s
+apart.
+
+**IP over DMR.** On each PC, with its radio:
+
+```sh
+sudo scripts/rtxctl.py tun
+# dmr0: 12.35.55.252/8, radio N is 12.N
+```
+
+Radio N has address 12.N (DMR ID 2308092 = 0x2337FC → 12.35.55.252). Then
+`ping 12.35.55.254` reaches the radio with DMR ID 2308094. The MTU is 500.
+Amateur rules apply: most countries forbid encryption, so no SSH or TLS.
+
+**Raw bursts**, for experiments with other formats: a data header, then rate
+1/2 blocks, 12 bytes each, sent as given:
+
+```sh
+scripts/rtxctl.py send-bursts --file bursts.bin
+```
+
+### 2.8 Spy
+
+```sh
+scripts/rtxctl.py spy
+# 17:02:11 RX voice 2308094 > 91 FID 0x4f: 8a3c...
+# 17:02:12 TX data burst type 6 2308092 > 2308094: 0240...
+```
+
+Every voice frame and data burst crossing the HR_C6000, both directions. If
+the PC falls behind, frames are dropped, not delayed.
+
+### 2.9 Emulation
+
+```sh
+scripts/rtxctl.py emulate --audio --mic
+```
+
+A window with the radio's screen. PC keys map to the radio:
+
+| PC | Radio |
+|---|---|
+| 0–9, `*`, `#` | Keypad |
+| Enter / Esc, Backspace | Green / red |
+| Arrows | Arrows |
+| F1–F6 | Function keys |
+| `m` | MONI |
+| `+` / `-` | Volume |
+| Shift + key | Long press |
+| Space (hold) | PTT |
+
+The first key only wakes the radio from standby, as on the keypad. Audio
+needs `aplay`/`arecord` and works in DMR and DMR2 only. Audio from scripts:
+
+```sh
+scripts/rtxctl.py audio-rx | aplay -f S16_LE -r 8000 -c 1
+arecord -f S16_LE -r 8000 -c 1 | scripts/rtxctl.py audio-tx
+```
+
+### 2.10 Debug builds
+
+```sh
+scripts/rtxctl.py console          # debug text
+scripts/rtxctl.py --log monitor    # debug text on stderr, plus a command
+```
+
+Only one program can have the port open, so use `--log` instead of a second
+terminal. A plain terminal on the port shows the text with a stray `À` (0xC0)
+after each write.
+
+### 2.11 Scripting
+
+`rtxctl.py` is importable:
+
+```python
+import sys; sys.path.insert(0, "scripts")
+import rtxctl as r
+
+link = r.Link(r.default_port())
+print(link.status())
+link.command(r.CMD_SET_FREQ, r.struct.pack("<II", 433_450_000, 0))
+link.set_events(r.EVENTS_MESSAGES)
+for event in r.next_events(link, timeout=10):
+    r.print_event(event, False)
+link.close()                       # also turns events off
+```
+
+---
+
+## 3. Host link reference
+
+The source of truth is `openrtx/include/core/hostlink.h`; this section
+explains it.
+
+### 3.1 Transport and framing
+
+- USB CDC serial port (baud rate irrelevant), or the emulator's
+  pseudo-terminal.
+- Frames are SLIP encoded (RFC 1055): `END` 0xC0 before and after,
+  `END` → `ESC ESC_END` (0xDB 0xDC), `ESC` → `ESC ESC_ESC` (0xDB 0xDD).
+- Decoded frame:
+
+  ```text
+  | type (1) | sequence (1) | payload | CRC-16 (2, big endian) |
+  ```
+
+  CRC-16/XMODEM (poly 0x1021, init 0) over type, sequence and payload;
+  check value 0x31C3 for `123456789`.
+- Payload fields are **little endian**.
+- **Commands** come from the PC. The radio answers each with type
+  `command | 0x80`, the same sequence number, and a payload starting with a
+  status byte. Send the next command only after the response: the radio
+  buffers one frame (1024 bytes on the USB side). Frames with a bad CRC get
+  no response; the PC tool waits 0.5 s and sends again, three times.
+- **Events** come from the radio unprompted, sequence 0, once enabled with
+  `SET_EVENTS`. `DMR_TX_DONE` is always sent.
+- Largest command payload: **508 bytes** (`HOSTLINK_FRAME_MAX` 512 minus
+  header and CRC), so an escaped frame always fits the radio's buffer.
+- **Debug text** (debug builds): any chunk between END bytes that is not a
+  valid frame. Each `printf` write ends with an END.
+
+### 3.2 Status codes
+
+Responses and `DMR_TX_DONE` carry 0 or minus one of these (Linux errno
+numbers, whatever the radio's C library uses):
+
+| Code | Name | Meaning |
+|---|---|---|
+| 0 | OK | Done |
+| 1 | EPERM | Not in the right mode (e.g. DMR command outside DMR/DMR2) |
+| 5 | EIO | Other error |
+| 11 | EAGAIN | Try again |
+| 12 | ENOMEM | Out of memory |
+| 16 | EBUSY | Queue full: send again (audio, DMR data) |
+| 22 | EINVAL | Bad payload |
+| 34 | ERANGE | Frequency outside the radio's bands |
+| 95 | ENOTSUP | Unknown command, or feature not on this radio |
+| 110 | ETIMEDOUT | Repeater did not answer the wake-up |
+| 125 | ECANCELED | The mode was left before the packet went out |
+
+### 3.3 Commands
+
+| Code | Command | Payload | Response after status |
+|---|---|---|---|
+| 0x01 | PING | — | version u8, max payload u16, name 10 B |
+| 0x02 | STATUS | — | see 3.5 |
+| 0x03 | SET_FREQ | RX u32 Hz, TX u32 Hz (0: = RX) | — |
+| 0x04 | SET_MODE | mode u8 (3.6) | — |
+| 0x05 | SET_DMR | colour code u8 (0–15), timeslot u8 (1–2) | — |
+| 0x06 | SET_POWER | mW u32 | — |
+| 0x07 | SET_EVENTS | mask u8 (3.4) | — |
+| 0x10 | SEND_SMS | transport u8 (4 = DMR), destination u32, ASCII text ≤ 64 | — |
+| 0x11 | SEND_DMR_DATA | destination u32, SAP u8, flags u8 (bit 0 group), data ≤ 500 | — then `DMR_TX_DONE` |
+| 0x12 | SEND_DMR_BURSTS | 2–42 × 12 B: data header, rate 1/2 blocks | — then `DMR_TX_DONE` |
+| 0x20 | KEY | keys u32 (3.6), flags u8 (bit 0 long press) | — |
+| 0x21 | SCREEN | — | — (next screen events carry all rows) |
+| 0x22 | PTT | on u8 | — |
+| 0x23 | AUDIO | 160 × s16, 8 kHz (320 B) | — (EBUSY: send again) |
+
+Notes:
+
+- SET_FREQ, SET_MODE, SET_DMR and SET_POWER edit the active channel or VFO
+  and ask the UI to reconfigure the radio. Switching to DMR or DMR2 from
+  another mode applies the DMR defaults; switching to FM clears the tones.
+- SEND_SMS, SEND_DMR_DATA and SEND_DMR_BURSTS need the channel in DMR or
+  DMR2 (EPERM). One packet at a time: EBUSY until `DMR_TX_DONE`.
+- PTT keys DMR and DMR2 only; the PC's audio replaces the microphone (silence
+  if the PC is late). It is released `HOSTLINK_PTT_HOLD_MS` (2 s) after the
+  last PTT command or audio frame: send PTT every second while holding.
+
+### 3.4 Events
+
+| Code | Event | Mask bit | Payload |
+|---|---|---|---|
+| 0x40 | MESSAGE | 0x01 | transport u8, source u32, destination u32, text |
+| 0x41 | DMR_DATA | 0x02 | source u32, destination u32, SAP u8, flags u8, data |
+| 0x42 | DMR_TX_DONE | always | status i8 |
+| 0x43 | SPY | 0x04 | direction u8, kind u8, source u32, destination u32, FID u8, info u8, frame |
+| 0x44 | SCREEN | 0x08 | see 3.5 |
+| 0x45 | AUDIO | 0x10 | 160 × s16, 8 kHz |
+
+- MESSAGE covers every messenger transport, not only DMR.
+- DMR_DATA forwards every packet received on the timeslot and colour code;
+  the PC filters by destination.
+- Queues are short (2 packets, 24 spy frames, 4 audio frames); overflow drops.
+- `SET_EVENTS` empties the queues and makes the next screen update complete.
+  A failed write (no reader) sets the mask to 0.
+
+### 3.5 Layouts
+
+**STATUS response** (33 bytes after the status, `<BBIIhIBIBBIBIB`):
+
+| Field | Type | |
+|---|---|---|
+| mode | u8 | 3.6 |
+| state | u8 | 0 off, 1 RX, 2 TX |
+| RX, TX frequency | u32, u32 | Hz |
+| RSSI | i16 | dBm |
+| power | u32 | mW |
+| bandwidth | u8 | 0 12.5 kHz, 1 25 kHz |
+| DMR own ID | u32 | 0 on radios without DMR |
+| colour code, timeslot | u8, u8 | |
+| destination | u32 | talkgroup or ID |
+| call active | u8 | a DMR call is received |
+| caller | u32 | its source ID |
+| events | u8 | mask enabled |
+
+**SCREEN event:** format u8, width u16, height u16, first row u16, rows u8,
+then the rows:
+
+- format 0, RGB565 run length: runs of count u8 (1–255), pixel u16
+  (red bits 11–15, green 5–10, blue 0–4) until the row is full;
+- format 1, monochrome: width / 8 bytes per row, pixel x in bit x % 8.
+
+Only rows whose CRC changed are sent, at most 10 updates a second.
+
+**SPY event:** direction 0 RX, 1 TX; kind 0 voice frame (9 bytes, AMBE+2 or
+DMR2), 1 data burst (12 bytes, info = data type 6 or 7, bit 7 set if the
+chip flagged a bad CRC). Source and destination come from the call's link
+control, or the data header.
+
+### 3.6 Values
+
+**Modes** (`enum opmode`): 1 FM, 2 DMR, 3 M17, 4 RTTY, 5 POCSAG, 6 OOK,
+7 APRS, 8 CW, 9 SSTV, 10 DMR2. Modes not built for the radio answer EINVAL.
+
+**Transports** (`enum sms_transport`): 1 RTTY, 2 POCSAG, 3 APRS, 4 DMR, 5 CW.
+
+**Keys** (`enum key`, bit masks): 0–9 bits 0–9, `*` 10, `#` 11, ENTER 12,
+ESC 13, UP 14, DOWN 15, LEFT 16, RIGHT 17, MONI 18, F1–F6 19–24, VOLUP 25,
+VOLDOWN 26.
+
+**SAPs** (`enum dmrSap`): 0 UDT, 2 TCP/IP header compression, 3 UDP/IP
+header compression, 4 IP, 5 ARP, 9 proprietary, 10 short data. Text messages
+and `tun` use 4; `file-send` uses 9.
+
+**Addresses:** radio N is IPv4 12.N, as Motorola radios and BrandMeister use.
+
+---
+
+## 4. Channel programming
+
+### 4.1 Where channels live
+
+The MD-UV3x0 keeps the TYT codeplug format in its SPI flash: channels,
+contacts (talkgroups), zones and RX group lists, as written by the TYT CPS or
+other CPS tools. OpenRTX reads them (`platform/drivers/CPS/cps_io_native_MDUV3x0.c`).
+`scripts/rtxc_editor.py` edits the OpenRTX `.rtxc` format used by the Linux
+emulator and other radios; it does not talk to the MD-UV3x0.
+
+| What | Where it is set |
+|---|---|
+| Channels: frequencies, mode, power, bandwidth, RX only, name | CPS, or the radio's channel editor |
+| DMR colour code and timeslot | CPS; on the radio, Macro Menu keys 1–3 |
+| Talkgroup of a DMR channel | CPS (the channel's contact); TG 9 when none |
+| Contacts, zones, RX groups | CPS only |
+| DMR ID, talkgroup filter, any colour code | Radio: Settings → DMR |
+| Live: frequency, mode, colour code, timeslot, power | Host link |
+
+### 4.2 On the radio
+
+Channels → select a channel → **F1: Edit Channel** (`CONFIG_CPS_EDIT`):
+
+```text
+Edit Channel
+|-- Name
+|-- Mode (FM / DMR / DMR2)
+|-- RX Frequency
+|-- TX Frequency
+|-- TX Power
+|-- Bandwidth
+|-- RX Only
+`-- Save Channel (writes flash)
+```
+
+Switching the mode to DMR or DMR2 from FM sets colour code 1 and timeslot 1;
+DMR ↔ DMR2 keeps them. Save writes the existing record only: it does not
+create or delete channels, or edit contacts and zones. On the main screen,
+Macro Menu key 1 toggles the timeslot and keys 2 and 3 step the colour code.
+The write path has not been tested on a radio: back up the codeplug first.
+
+DMR2 channels are stored with mode value 3. The stock TYT CPS and firmware
+do not know it, and may hide or reject such channels.
+
+### 4.3 Over USB
+
+The host link changes the **active** channel, not the codeplug:
+
+- **VFO:** changes are saved with the VFO about 2 s later, as keypad changes
+  are, and survive a power cycle.
+- **Memory channel:** changes last until you change channel. To keep them,
+  use the channel editor, or set up the VFO and save it as you would on the
+  keypad.
+
+A typical session:
+
+```sh
+scripts/rtxctl.py key esc                   # main screen
+scripts/rtxctl.py mode dmr2
+scripts/rtxctl.py freq 438.800 430.200
+scripts/rtxctl.py dmr --cc 1 --ts 2
+scripts/rtxctl.py power 2500
+scripts/rtxctl.py status
+```
+
+Reading and writing codeplug records over USB is not implemented. It would
+be new host link commands over `cps_readChannel()`/`cps_writeChannel()`,
+with read-only contacts and zones (the MD-UV3x0 driver writes channels only).
+
+---
+
+## 5. Status and limits
+
+| Feature | Builds | Unit tests | Emulator | Radio |
+|---|---|---|---|---|
+| DMR2 voice | Yes | Yes | — (no DMR) | Untested |
+| DMR2 FID flag, muting | Yes | — | — | Untested |
+| DMR SMS (TMS) | Yes | Yes | — | Untested |
+| DMR data, IP, files, raw bursts | Yes | Packet layer | — | Untested |
+| Host link control, keys, screen | Yes | Framing | **Tested** | Untested |
+| Spy, digital audio, PC PTT | Yes | — | — | Untested |
+| Debug text sharing the port | Yes | PC split | — | Untested |
+| Messenger transport list | Yes | — | — | Untested |
+
+Known limits:
+
+- HR_C6000 data bursts: the burst type encoding is inferred, not verified.
+- DMR2 has no FEC on the Codec2 bits: less range than DMR.
+- BrandMeister: routing should work (it ignores the FID); its AMBE features
+  (Hoseline, cross-mode bridges) turn DMR2 into noise. Untested.
+- DMR messages: private only, uncompressed IPv4 (SAP 4); radios sending
+  UDP/IP header compression (SAP 3) are not decoded.
+- Audio streaming only in DMR and DMR2: FM audio never reaches the MCU on a
+  stock MD-UV3x0.
+- One program on the port at a time.
+- The talkgroup cannot be set over the host link.
+
+References used: ETSI TS 102 361-1/-2/-3; MMDVMHost (FID handling), SDRTrunk
+(FID list), DSD-FME and ok-dmrlib (TMS format, test vectors). No code was
+copied from them; see `MDUV380_LICENSING.md`.

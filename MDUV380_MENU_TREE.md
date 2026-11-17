@@ -60,34 +60,32 @@ one transmission per PTT press; release PTT before the next one.
 ```text
 Messages
 |-- New Message
-|   |-- Transport        RTTY / POCSAG / APRS text
+|   |-- Transport        list: RTTY / POCSAG / APRS text / DMR / CW
 |   |-- Recipient
 |   |-- Message
 |   `-- Send Now
 |-- Inbox                latest 8 received messages
-|-- CW                   [CONFIG_CW]
-|   |-- Message
-|   |-- Speed WPM
-|   |-- Keying Mode
-|   `-- Send Now
 `-- SSTV: Screen / SSTV: Test Card   [CONFIG_SSTV]
 ```
 
 - **Transport** starts with the mode of the current channel or VFO (POCSAG,
-  APRS, otherwise RTTY) and cycles with Enter. The recipient field changes
+  APRS, DMR, CW, otherwise RTTY). Enter opens the list of transports; Enter
+  there picks one, Esc keeps the current one. The recipient field changes
   with it:
   - **RTTY:** recipient is the 24-bit decimal destination ID; message up to
     20 characters.
   - **POCSAG:** recipient is the RIC; message up to 40 characters.
   - **APRS text:** recipient is the addressee callsign; message up to 67
     characters.
+  - **DMR** [CONFIG_DMR]: recipient is the DMR ID; message up to 64
+    characters. Sent on the current channel, which must be in DMR or DMR2.
+  - **CW** [CONFIG_CW]: no recipient; message up to 52 characters, at the
+    speed and keying set in Settings → CW.
 - **Send Now** switches to the selected mode, sends once, then returns to the
-  mode that was active before.
+  mode that was active before. DMR sends in the current mode.
 - **Inbox:** Enter opens a message, and Enter there starts a reply. RTTY
   replies go to the sender ID and APRS replies to the sender callsign. POCSAG
   pages carry no sender, so replies use the last destination.
-- **CW** opens the CW settings with the message editor already active. Send
-  Now sends the message once in CW mode and returns to the previous mode.
 - **SSTV** toggles the SSTV source with Enter: **Screen** sends the live LCD,
   **Test Card** sends colour bars. The item shows the current choice.
 
@@ -137,7 +135,7 @@ Latch is enabled. On T-TWR Plus, long VOLDOWN is used instead.
 | 9 | Toggle keypad lock |
 
 On MD-UV3x0, the mode cycle is FM → CW → SSTV → RTTY → POCSAG → OOK → APRS →
-M17 → DMR → FM on `_mod` builds, and the same without M17 on stock builds.
+M17 → DMR → DMR2 → FM on `_mod` builds, and the same without M17 on stock builds.
 The Macro Menu and main screen display these mode names.
 
 ## Settings
@@ -182,7 +180,10 @@ Settings
 |       |-- Pulse us
 |       |-- Repeats
 |       `-- Save Profile
-|-- CW                  [CONFIG_CW, only without CONFIG_SMS_HISTORY]
+|-- CW                  [CONFIG_CW]
+|   |-- Message
+|   |-- Speed WPM
+|   `-- Keying Mode
 |-- SSTV Source         [CONFIG_SSTV, only without CONFIG_SMS_HISTORY]
 |-- M17                             [CONFIG_M17]
 |   |-- Callsign
@@ -203,8 +204,9 @@ Settings
 `-- Default Settings
 ```
 
-On MD-UV3x0 (`CONFIG_SMS_HISTORY` on), CW and SSTV are reached from the
-Messages menu instead of Settings.
+On MD-UV3x0 (`CONFIG_SMS_HISTORY` on), the SSTV source is chosen from the
+Messages menu instead of Settings, and CW messages are sent from
+Messages → New Message.
 
 Settings and the VFO are saved to flash about 2 s after a confirmed change,
 never during TX, and again at power-off; see
@@ -308,7 +310,7 @@ selected existing channel in a temporary editor:
 ```text
 Edit Channel
 |-- Name
-|-- Mode (FM / DMR)
+|-- Mode (FM / DMR / DMR2)
 |-- RX Frequency
 |-- TX Frequency
 |-- TX Power

@@ -41,6 +41,9 @@ its unit tests on Linux; it says nothing about RF behaviour.
 |---|---|---|---|
 | FM | Works (existing path) | Works (existing path) | No |
 | DMR voice | **Works** (0% BER on an MMDVM hotspot) | **Works**, but needs a strong signal and audio is sometimes rough | No |
+| DMR2 voice (DMR with Codec2) | Untested | Untested | No |
+| DMR SMS (Motorola TMS) | Untested | Untested | No |
+| DMR data from a PC (host link) | Untested | Untested | No |
 | M17 | Existing software modem | Existing software decoder | Yes, for RX; mode hidden on stock builds |
 | RTTY | **Works** | Untested | RX only |
 | SMS over RTTY | Works (uses the RTTY transmitter) | Untested | RX only |
@@ -91,6 +94,13 @@ ID". Licensing and codec details are in [DMR Provenance](#dmr-provenance) and
 editor, to DMR sets colour code 1 and timeslot 1. In DMR mode the Macro Menu
 keys 1–3 switch the timeslot and step the colour code. Simplex hotspots use
 TS2.
+
+**DMR2.** The same DMR link with Codec2 3200, the M17 codec, in place of
+AMBE+2: each 72-bit voice frame holds a 64-bit Codec2 frame and a CRC-8.
+The link control carries feature set ID 0x4F, so DMR mutes DMR2 calls and
+hotspots leave the Codec2 frames alone. Only another DMR2 radio decodes the
+voice. It is after DMR in the key 5 mode cycle and in the channel editor.
+Details in [MDUV380_ARCHITECTURE.md](MDUV380_ARCHITECTURE.md), section 2.5.
 
 **Receive setup.** The radio setup follows OpenGD77:
 
@@ -185,8 +195,9 @@ tested over RF.
 ### CW
 
 Morse code at 5–60 WPM; letters, digits, space and `. , ? / -`; up to 52
-characters. PTT, or Messages → CW → Send Now, sends the message once. Two
-keying modes (Settings → CW → Keying Mode):
+characters. PTT sends the stored message (Settings → CW → Message) once;
+Messages → New Message with transport CW sends a new one. Two keying modes
+(Settings → CW → Keying Mode):
 
 - **Carrier:** unmodulated carrier keyed on and off by the TIM5 pulse timer.
   The PA behaviour is set by the pulse-keying settings below.
@@ -292,17 +303,25 @@ on any paging frequency.
 ## Messages and Inbox
 
 On MD-UV3x0, long F1 opens the Messages menu from the VFO or Memory screen
-(see [MDUV380_MENU_TREE.md](MDUV380_MENU_TREE.md)). Compose picks RTTY SMS
-(20 characters, numeric recipient ID), POCSAG (40 characters, recipient RIC)
-or APRS text (67 characters, recipient callsign); a new message starts with
-the transport of the current channel or VFO mode (RTTY when that mode carries
-no messages). It then sends one
-transmission and returns to the previous mode. The inbox keeps the newest 144
+(see [MDUV380_MENU_TREE.md](MDUV380_MENU_TREE.md)). Compose → Transport
+opens a list: RTTY SMS (20 characters, numeric recipient ID), POCSAG (40
+characters, recipient RIC), APRS text (67 characters, recipient callsign),
+DMR (64 characters, recipient DMR ID) or CW (52 characters, no recipient). A
+new message starts with the transport of the current channel or VFO mode
+(RTTY when that mode carries no messages). It then sends one transmission
+and returns to the previous mode. DMR messages are sent on the current
+channel, which must be in DMR or DMR2. The inbox keeps the newest 144
 messages in a four-sector ring in external flash starting at 0xF00000, beyond
 the MD-UV3x0 CPS tables, and shows the latest eight. RTTY replies go to the
 sender ID, APRS replies to the sender callsign; POCSAG pages carry no sender,
-so replies go to the last destination. DMR is not a messenger transport: the
-DMR link only carries AMBE voice frames.
+so replies go to the last destination. DMR replies go to the sender ID;
+received DMR messages are acked when the sender asks for it.
+
+## PC Host Link
+
+Control, data over DMR, a packet spy and emulation (screen, keys, digital
+voice audio) over the USB serial port, with `scripts/rtxctl.py`: see
+[MDUV380_HOSTLINK.md](MDUV380_HOSTLINK.md).
 
 ## Settings Persistence
 

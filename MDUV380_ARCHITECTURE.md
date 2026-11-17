@@ -54,8 +54,9 @@ need checking with a dummy load and power meter.
 ```
 openrtx/src/rtx/OpMode_DMR.cpp        mode FSM: RX/TX, PTT, squelch, LEDs
         │  uses
-        ├── openrtx/include/core/ambe_codec.h   AMBE frame queue + codec thread
-        │       └── platform/.../ambe_open.cpp  glue to lib/openambe (free AMBE+2)
+        ├── openrtx/include/core/dmr_codec.h    DMR frame queue + codec thread
+        │       ├── platform/.../ambe_open.cpp  DMR: lib/openambe (free AMBE+2)
+        │       └── openrtx/src/core/codec2_dmr.c  DMR2: Codec2 3200, as M17
         └── openrtx/include/interfaces/dmr.h    hardware-agnostic DMR link API
                 └── platform/drivers/baseband/dmr_UV3x0.cpp
                         HR_C6000 DMR state machine, interrupts, PA keying
@@ -65,10 +66,12 @@ openrtx/src/rtx/OpMode_DMR.cpp        mode FSM: RX/TX, PTT, squelch, LEDs
   (own ID, destination talkgroup, colour code, timeslot), start/stop RX and
   TX, exchange 27-byte voice frames (3 × 9-byte AMBE), and read the last
   received source and destination IDs.
-* The codec sits behind `ambe_codec.h`, built like `core/audio_codec.c` (the
-  Codec2 one): a high-priority thread with a 16 kB stack, a bounded frame
-  queue, `startEncode(path)` / `startDecode(path)` on an audio path. The
-  vocoder itself sits behind `core/ambe.h`, implemented by `ambe_open.cpp`.
+* The codec sits behind `dmr_codec.h`, built like `core/audio_codec.c` (the
+  M17 one): a high-priority thread with a 16 kB stack, a bounded frame
+  queue buffered for the 3-frame bursts, `startEncode(path)` /
+  `startDecode(path)` on an audio path. The vocoder itself is a
+  `struct vocoder_ops` (`core/vocoder.h`) given to `dmrCodec_init()`:
+  `ambe_ops` for DMR, `codec2Dmr_ops` for DMR2.
 * Nothing DMR-specific goes into the generic `rtxStatus_t` beyond what
   `rtx_configure` already carries; DMR channel data (`dmrInfo_t`: colour
   code, timeslot, contact) already exists in `cps.h`.
@@ -118,8 +121,8 @@ voice calls:
   received frames into the decoder's bit planes (a table checked against the
   DSD and OP25 tables), and the encoder interleaves its output itself.
 * **Memory:** about 25 kB of heap while DMR runs (encoder, decoder state, a
-  7 kB DCT cache, the FFT plan), allocated by `ambe_init()` and freed by
-  `ambe_terminate()`; no static buffers.
+  7 kB DCT cache, the FFT plan), allocated by `ambe_ops.init` and freed by
+  `ambe_ops.terminate`; no static buffers.
 * **Audio:** RX PCM goes out through the existing `SINK_SPK` path (HR_C6000
   sound FIFO, `Cx000_dac`), and TX PCM comes from `SOURCE_MIC` (MCU ADC), the
   same paths M17 uses. No I2S, unlike OpenGD77.
@@ -138,7 +141,69 @@ voice calls:
   scanning, and radio validation. The DMR-derived driver remains local-only
   because of its upstream non-commercial license restriction.
 
-### 2.5 Test plan (on the radio)
+### 2.5 DMR2
+
+DMR2 (`OPMODE_DMR2`) is a separate operating mode: DMR with Codec2 instead
+of AMBE+2. DMR itself is unchanged and stays standard AMBE+2 DMR.
+`OpMode_DMR2` derives from `OpMode_DMR` and only passes it the Codec2
+vocoder, so the link layer, codec thread, RF setup and channel settings are
+shared.
+
+* **Frames:** a DMR voice frame is 72 bits per 20 ms; Codec2 3200, the M17
+  mode, is 64 bits per 20 ms. Each frame carries the 8 Codec2 bytes and
+  their CRC-8/I-432-1 (`crc_itu8()` in `core/crc.h`). The CRC tells Codec2
+  from AMBE+2, and catches bit errors, which DMR does not correct in voice
+  frames. A frame that fails it is played as silence. There is no FEC on
+  the Codec2 bits, so DMR2 has less margin than DMR.
+* **Flag:** the link control of a DMR2 call carries feature set ID 0x4F
+  (`CODEC2_DMR_FID`) instead of 0x00. The call stays a standard group or
+  private voice call. DMR2 plays only calls with that FID, and DMR mutes
+  them. MMDVMHost regenerates the AMBE+2 FEC of voice frames only for FID
+  0x00 and 0x10, so hotspots pass Codec2 frames unchanged. 0x4F is not a
+  known manufacturer FID (SDRTrunk's list), but it is not allocated by the
+  DMR Association either.
+* **Air interface:** unchanged otherwise. Repeaters and networks carry the
+  bursts, IDs and talkgroups normally, and only a DMR2 radio decodes the
+  voice. Untested on BrandMeister: its routing ignores the FID, but its AMBE
+  features (Hoseline, cross-mode bridges) will turn DMR2 into noise. Use a
+  private call or an unused talkgroup; a private call to the Parrot (9990)
+  checks that the path is transparent.
+* **Codeplug:** the TYT channel record keeps the mode in 2 bits, analog (1)
+  and digital (2). DMR2 channels are stored as 3, a value the TYT firmware
+  does not use; the stock CPS and firmware may not show such channels.
+* **UI:** the key 5 mode cycle goes DMR → DMR2 → FM, and the channel editor
+  cycles FM, DMR and DMR2. DMR ↔ DMR2 keeps the timeslot, colour code and
+  contact. The main screen shows `DMR2 TG<n> TS<n> CC<n>`.
+
+### 2.6 DMR SMS
+
+Text messages over DMR, as BrandMeister and most DMR radios exchange them:
+the Motorola Text Messaging Service, a UDP datagram to port 4007 (radio N is
+IPv4 address 12.N, text in UTF-16LE), in an unconfirmed data packet of a data
+header and rate 1/2 blocks with a CRC-32 (ETSI TS 102 361-1 9.2.6, B.3.9).
+
+* `protocols/data/dmr_data.c` builds and reassembles unconfirmed data
+  packets of any service access point, up to 500 bytes;
+  `protocols/data/dmr_sms.c` puts TMS messages in them. Both are
+  hardware-agnostic. The CRCs are checked against captured traffic, and
+  parsing against a TMS PDU of another implementation
+  (`tests/unit/dmr_sms.cpp`).
+* The host link (`core/hostlink.c`, [MDUV380_HOSTLINK.md](MDUV380_HOSTLINK.md))
+  hands `OpMode_DMR` packets and raw bursts from a PC, and gets every packet
+  received.
+* `dmr_UV3x0.cpp` sends data header (type 6) and rate 1/2 (type 7) bursts
+  the way it sends the voice LC header: the 12-byte payload in the data
+  registers, the data type in the upper nibble of register 0x50. That the
+  HR_C6000 handles these two types this way is inferred from the types it
+  is known to handle, not yet verified on the radio.
+* `OpMode_DMR` sends the messenger's message, acks received messages that
+  ask for it, drops repeats and its own messages coming back from a
+  repeater. It works in DMR and DMR2. Messages are sent only from a channel
+  already in DMR or DMR2, as FM channels have no timeslot or colour code.
+* Private messages only, IPv4 headers uncompressed (SAP 4). Radios that
+  send UDP/IP header compression (SAP 3) are not decoded yet.
+
+### 2.7 Test plan (on the radio)
 
 1. Without the donor file: FM and M17 still work, DMR shows "codec missing".
 2. With the codec merged: receive a local repeater or hotspot on a known
