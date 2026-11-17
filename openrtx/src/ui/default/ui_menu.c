@@ -2231,6 +2231,8 @@ static const char *_ui_macroModeName(const uint8_t mode)
             return "DMR";
         case OPMODE_DMR2:
             return "DMR2";
+        case OPMODE_YSF:
+            return "YSF";
         case OPMODE_M17:
             return "M17";
         case OPMODE_RTTY:

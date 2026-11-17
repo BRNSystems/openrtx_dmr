@@ -1486,9 +1486,19 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
 
                 // DMR2 keeps the DMR settings of the channel
                 case OPMODE_DMR2:
+#ifdef CONFIG_YSF
+                    state.channel.mode = OPMODE_YSF;
+#else
                     state.channel.mode = OPMODE_FM;
+#endif
                     break;
                 #endif
+
+#ifdef CONFIG_YSF
+                case OPMODE_YSF:
+                    state.channel.mode = OPMODE_FM;
+                    break;
+#endif
 
                 default:
                     state.channel.mode = OPMODE_FM;

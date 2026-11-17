@@ -314,6 +314,36 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                   color_white, "APRS 1200 AFSK");
             break;
     #endif
+#ifdef CONFIG_YSF
+        case OPMODE_YSF: {
+            rtxStatus_t rtxStatus = rtx_getCurrentStatus();
+
+            if (rtxStatus.ysfRxActive == 0) {
+                gfx_print(layout.line2_pos, layout.line2_font,
+                          TEXT_ALIGN_CENTER, color_white, "YSF DN ALL");
+                break;
+            }
+
+            // Caller and destination of the call being received
+            gfx_drawSymbol(layout.line1_pos, layout.line1_symbol_size,
+                           TEXT_ALIGN_LEFT, color_white, SYMBOL_CALL_MADE);
+            _ui_printFitted(layout.line1_pos, layout.line2_font,
+                            TEXT_ALIGN_CENTER, color_white,
+                            _ui_lineWidthBeside(layout.line1_symbol_size,
+                                                SYMBOL_CALL_MADE),
+                            "%s", rtxStatus.ysfRxSrc);
+            gfx_drawSymbol(layout.line2_pos, layout.line2_symbol_size,
+                           TEXT_ALIGN_LEFT, color_white,
+                           SYMBOL_CALL_RECEIVED);
+            _ui_printFitted(layout.line2_pos, layout.line2_font,
+                            TEXT_ALIGN_CENTER, color_white,
+                            _ui_lineWidthBeside(layout.line2_symbol_size,
+                                                SYMBOL_CALL_RECEIVED),
+                            "%s DG-ID %u", rtxStatus.ysfRxDst,
+                            rtxStatus.ysfRxDgId);
+            break;
+        }
+#endif
 
         #ifdef CONFIG_M17
         case OPMODE_M17:
@@ -545,6 +575,9 @@ void _ui_drawMainBottom()
                                 volume,
                                 true);
             break;
+        #ifdef CONFIG_YSF
+        case OPMODE_YSF:
+        #endif
         #ifdef CONFIG_M17
         case OPMODE_M17:
             gfx_drawSmeterLevel(meter_pos,
