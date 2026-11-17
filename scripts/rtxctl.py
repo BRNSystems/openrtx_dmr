@@ -12,6 +12,7 @@ The protocol is described in openrtx/include/core/hostlink.h. Examples:
     rtxctl.py freq 433.450
     rtxctl.py mode dmr
     rtxctl.py sms 2308094 "hello"
+    rtxctl.py m17 OM1ABC "hello"
     rtxctl.py hell "CQ DE OM1ABC"
     rtxctl.py dtmf "*12345#"
     rtxctl.py monitor
@@ -87,6 +88,7 @@ TRANSPORT_DMR = 4
 TRANSPORT_CW = 5
 TRANSPORT_HELL = 6
 TRANSPORT_DTMF = 7
+TRANSPORT_M17 = 8
 DTMF_DIGITS = set("0123456789*#ABCDabcd")
 DATA_HEADER = 6
 
@@ -99,7 +101,7 @@ MODE_NAMES = {v: k.upper() for k, v in MODES.items()}
 MODE_NAMES[0] = "NONE"
 
 TRANSPORTS = {1: "RTTY", 2: "POCSAG", 3: "APRS", 4: "DMR", 5: "CW", 6: "HELL",
-              7: "DTMF"}
+              7: "DTMF", 8: "M17"}
 
 # enum key, openrtx/include/interfaces/keyboard.h
 KEYS = {str(d): 1 << d for d in range(10)}
@@ -505,6 +507,16 @@ def cmd_keyed(link: Link, args) -> None:
         raise LinkError("DTMF digits are 0-9, *, # and A-D")
     text = args.text.encode("ascii", errors="replace")
     link.command(CMD_SEND_SMS, struct.pack("<BI", transport, 0) + text)
+
+
+def cmd_m17(link: Link, args) -> None:
+    """M17 text message, sent by the radio's M17 mode."""
+    call = args.callsign.upper().encode("ascii")
+    if len(call) > 9:
+        raise LinkError("M17 callsigns are up to 9 characters")
+    text = args.text.encode("ascii", errors="replace")
+    link.command(CMD_SEND_SMS, struct.pack("<BI", TRANSPORT_M17, 0) + call
+                 + b"\0" + text)
 
 
 def read_payload(args) -> bytes:
@@ -941,6 +953,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("dst", type=int)
     p.add_argument("text")
     p.set_defaults(func=cmd_sms)
+
+    p = sub.add_parser("m17", help="send an M17 text message")
+    p.add_argument("callsign", help="destination; ALL for a broadcast")
+    p.add_argument("text")
+    p.set_defaults(func=cmd_m17)
 
     for name, helptext in (
             ("cw", "send text in Morse (the radio's CW settings)"),
