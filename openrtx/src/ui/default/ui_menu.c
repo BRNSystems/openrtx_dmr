@@ -1042,10 +1042,11 @@ void _ui_drawSmsRead(ui_state_t *ui_state)
     else
         gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_CENTER,
                   color_white, "RIC %lu", (unsigned long)entry->destination);
+    // The text from below the sender line: its first line rises above line 2
     gfx_printBufferClipped(layout.line2_pos, layout.message_font,
                            TEXT_ALIGN_LEFT, color_white, entry->text,
                            CONFIG_SCREEN_WIDTH - layout.horizontal_pad,
-                           layout.line2_pos.y,
+                           layout.line1_pos.y + 1,
                            CONFIG_SCREEN_HEIGHT - layout.bottom_h);
 }
 #endif
