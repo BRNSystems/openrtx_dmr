@@ -86,8 +86,9 @@ enum hostlinkCmd {
     HOSTLINK_CMD_SET_POWER = 0x06,
     /// Events to send (1), enum hostlinkEventMask.
     HOSTLINK_CMD_SET_EVENTS = 0x07,
-    /// Transport (1), enum sms_transport, destination (4), text: DMR on
-    /// the current DMR or DMR2 channel; CW, Hellschreiber or DTMF digits
+    /// Transport (1), enum sms_transport, destination (4), text: DMR, in
+    /// the format of the transport (TMS, DMR Standard, ETSI, Hytera,
+    /// Defined), on the current DMR or DMR2 channel; CW, Hellschreiber or DTMF digits
     /// (destination ignored) in the CW mode, then back to the mode in use;
     /// M17 (destination ignored, text: callsign, null byte, message) in the
     /// M17 mode, then back.

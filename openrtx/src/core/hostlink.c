@@ -376,9 +376,11 @@ static int cmdSetEvents(const uint8_t *arg, const size_t len)
 
 #ifdef CONFIG_DMR
 /*
- * A DMR text message, on the current channel, in DMR or DMR2.
+ * A DMR text message, in the format of its transport, on the current
+ * channel, in DMR or DMR2.
  */
-static int sendDmrSms(const uint32_t dst, const uint8_t *text, const size_t len)
+static int sendDmrSms(const uint8_t format, const uint32_t dst,
+                      const uint8_t *text, const size_t len)
 {
     if (len > DMR_SMS_TEXT_MAX)
         return -EINVAL;
@@ -390,6 +392,7 @@ static int sendDmrSms(const uint32_t dst, const uint8_t *text, const size_t len)
     }
 
     state.dmrSmsDestination = dst;
+    state.dmrSmsFormat = format;
     memset(state.dmrSmsText, 0x00, sizeof(state.dmrSmsText));
     memcpy(state.dmrSmsText, text, len);
     state.smsTxRequest = SMS_TX_REQUEST_DMR;
@@ -576,11 +579,13 @@ static int cmdSendSms(const uint8_t *arg, const size_t len)
     const uint8_t *text = arg + 5;
     size_t textLen = len - 5;
 
-    switch (arg[0]) {
 #ifdef CONFIG_DMR
-        case SMS_TRANSPORT_DMR:
-            return sendDmrSms(get32(arg + 1), text, textLen);
+    int dmrFormat = sms_history_dmrFormat(arg[0]);
+    if (dmrFormat >= 0)
+        return sendDmrSms(dmrFormat, get32(arg + 1), text, textLen);
 #endif
+
+    switch (arg[0]) {
 #ifdef CONFIG_CW
         case SMS_TRANSPORT_CW:
         case SMS_TRANSPORT_HELL:
