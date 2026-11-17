@@ -57,6 +57,11 @@
  */
 #define TX_PREBUFFER_FRAMES (2 * BURST_FRAMES)
 
+/*
+ * Received data bursts queued for the protocol layer: a whole message.
+ */
+#define DATA_RING_BLOCKS 16
+
 #define START_TICK_TIMEOUT 20  ///< Idle slots before a resync.
 #define END_TICK_TIMEOUT 13    ///< Slots without data before ending RX.
 #define TS_LOCK_MAX 5          ///< Timecode agreements counted.
@@ -119,6 +124,13 @@
 #define BURST_TERMINATOR_LC 0x20
 #define BURST_BS_ACTIVATION 0x30
 #define BURST_VOICE(seq) (0x08 + ((seq) << 4)) ///< Voice frame A to F.
+/*
+ * The upper nibble is the ETSI data type of the burst, as in the three values
+ * above (1, 2 and 3): data header (6) and rate 1/2 data (7) bursts are sent
+ * the same way, with their 12-byte payload in the data registers. Not yet
+ * verified on the chip.
+ */
+#define BURST_DATA(type) ((type) << 4)
 
 /* Register 0x41, next timeslot */
 #define NEXT_NOTHING 0x00
@@ -157,6 +169,8 @@ enum SlotState {
     TX_END_2,
     TX_END_3_DMO,
     TX_END_3_RMO,
+    DATA_1,
+    DATA_2,
     WAKE_1,
     WAKE_2,
     WAKE_3,
@@ -284,6 +298,13 @@ static struct dmrConfig newCfg;
 static bool cfgPending;
 static bool txPrimed; ///< TX prebuffer filled once.
 static struct dmrCallInfo callInfo;
+static struct dmrDataBlock dataRing[DATA_RING_BLOCKS]; ///< Under ringMutex.
+static uint8_t dataRd;
+static uint8_t dataCount;
+static const uint8_t (*dataTx)[DMR_DATA_BLOCK_BYTES]; ///< Data to send.
+static size_t dataTxCount;
+static size_t dataTxPos;
+static bool dataTxPending; ///< The transmission is data, not voice.
 
 /* Flags written by the rtx thread, read by the driver thread */
 static volatile bool txEnabled;
@@ -721,13 +742,22 @@ static void startEncoder()
 /*
  * Repeater: our timeslot is free, transmit in it.
  */
+/*
+ * First state of a transmission, once the channel is ours.
+ */
+static enum SlotState firstTxState()
+{
+    return dataTxPending ? DATA_2 : TX_START_1;
+}
+
 static void transitionToTx()
 {
     if (chipColorCode != cfg.colorCode)
         setChipColorCode(cfg.colorCode);
 
-    startEncoder();
-    slotState = TX_START_1;
+    if (dataTxPending == false)
+        startEncoder();
+    slotState = firstTxState();
     setCallActive(false);
     setRadioState(DMR_RADIO_TX);
 }
@@ -742,7 +772,8 @@ static void startTxSequence(const enum SlotState first)
         setChipColorCode(cfg.colorCode);
 
     writeCfg(0x40, 0xE3); // TX and RX enabled, active timing
-    startEncoder();
+    if (dataTxPending == false)
+        startEncoder();
     slotState = first;
     wakeDeadline = getTick() + WAKEUP_RETRY_MS;
     setRadioState(DMR_RADIO_TX);
@@ -827,6 +858,31 @@ static void handleVoiceBurst(const int sequence, const uint8_t syncClass)
     setCallActive(true);
 }
 
+/*
+ * A data burst of the channel's timeslot: queued for the protocol layer,
+ * which reassembles the packets.
+ */
+static void handleDataBurst(const int dataType)
+{
+    bool inSlot = rxRepeater ? timeslotOk()
+                             : ((slotState == IDLE) || (slotState == RX_1));
+    if ((inSlot == false) || (colorCodeOk() == false))
+        return;
+
+    struct dmrDataBlock block;
+    C6000.readRegs(C6000_SpiOpModes::DATA, 0x00, block.data,
+                   sizeof(block.data));
+    block.type = dataType;
+    block.crcOk = rxCrcOk;
+
+    pthread_mutex_lock(&ringMutex);
+    if (dataCount < DATA_RING_BLOCKS) {
+        dataRing[(dataRd + dataCount) % DATA_RING_BLOCKS] = block;
+        dataCount++;
+    }
+    pthread_mutex_unlock(&ringMutex);
+}
+
 static void handleReceivedData()
 {
     uint8_t reg51 = readCfg(0x51);
@@ -847,6 +903,13 @@ static void handleReceivedData()
         STAT_INC(rxBadCc);
     if (privacy)
         STAT_INC(rxPrivacy);
+
+    // Before the CRC check: rate 1/2 blocks carry no CRC of their own
+    bool dataBurst = (syncClass == SYNC_CLASS_DATA)
+                  && ((dataType == DMR_DATA_HEADER)
+                      || (dataType == DMR_DATA_RATE12));
+    if (dataBurst && (privacy == false) && (slotState < TX_START_1))
+        handleDataBurst(dataType);
 
     bool inRx = (slotState == RX_1) || (slotState == RX_2);
     if (inRx && (privacy || (rxCrcOk == false) || (colorCodeOk() == false)))
@@ -1040,6 +1103,36 @@ static void slotTxEnd2()
     }
 }
 
+/*
+ * Data: the next burst of the packet goes out in the next slot.
+ */
+static void slotData2()
+{
+    uint8_t type = (dataTxPos == 0) ? DMR_DATA_HEADER : DMR_DATA_RATE12;
+
+    writeLc(dataTx[dataTxPos]);
+    transmitNextSlot();
+    writeCfg(0x50, BURST_DATA(type));
+    dataTxPos++;
+    slotState = DATA_1;
+}
+
+/*
+ * Data: idle slot, or the end of the packet once its last burst is out.
+ */
+static void slotData1()
+{
+    if (dataTxPos < dataTxCount) {
+        writeCfg(0x41, NEXT_NOTHING);
+        slotState = DATA_2;
+        return;
+    }
+
+    dataTxPending = false;
+    txEnabled = false;
+    slotTxEnd2();
+}
+
 static void slotWake1()
 {
     uint8_t lc[LC_LENGTH];
@@ -1161,6 +1254,14 @@ static void handleTimeslot()
             slotState = RX_1;
             break;
 
+        case DATA_1:
+            slotData1();
+            break;
+
+        case DATA_2:
+            slotData2();
+            break;
+
         case WAKE_1:
             slotWake1();
             break;
@@ -1228,7 +1329,7 @@ static void txTick(const uint32_t now)
             wakeTries = 0;
             startTxSequence(WAKE_1);
         } else {
-            startTxSequence(TX_START_1);
+            startTxSequence(firstTxState());
         }
 
         lastIrqTick = now;
@@ -1244,10 +1345,11 @@ static void txTick(const uint32_t now)
             startTxSequence(WAKE_1);
     }
 
-    // PTT released while waking the repeater, outside the wake-up burst
+    // PTT released, or data given up, while waking the repeater
     if ((txEnabled == false) && (wakeState != WAKE_NONE)
         && (slotState != WAKE_2)) {
         wakeState = WAKE_NONE;
+        dataTxPending = false;
         if (slotState >= WAKE_1)
             endRx();
         txOverAfter(0);
@@ -1568,6 +1670,9 @@ static void resetState()
     skipCount = 0;
     txOverPending = false;
     encoderOn = false;
+    dataTxPending = false;
+    dataRd = 0;
+    dataCount = 0;
     ccHold = true;
     ccIdleSince = getTick();
     lastRxColorCode = 0xFF;
@@ -1740,6 +1845,42 @@ int dmr_pushTxFrame(const uint8_t *frame)
     pthread_mutex_unlock(&ringMutex);
 
     return full ? -EAGAIN : 0;
+}
+
+int dmr_sendData(const uint8_t (*blocks)[DMR_DATA_BLOCK_BYTES],
+                 const size_t count)
+{
+    if (txActive)
+        return -EBUSY;
+
+    // The unlock orders these writes before the flags below
+    pthread_mutex_lock(&ringMutex);
+    dataTx = blocks;
+    dataTxCount = count;
+    dataTxPos = 0;
+    dataTxPending = true;
+    pthread_mutex_unlock(&ringMutex);
+
+    wakeState = WAKE_NONE;
+    txActive = true;
+    txEnabled = true;
+    return 0;
+}
+
+int dmr_popRxData(struct dmrDataBlock *block)
+{
+    int ret = -EAGAIN;
+
+    pthread_mutex_lock(&ringMutex);
+    if (dataCount > 0) {
+        *block = dataRing[dataRd];
+        dataRd = (dataRd + 1) % DATA_RING_BLOCKS;
+        dataCount--;
+        ret = 0;
+    }
+    pthread_mutex_unlock(&ringMutex);
+
+    return ret;
 }
 
 void dmr_getCallInfo(struct dmrCallInfo *info)

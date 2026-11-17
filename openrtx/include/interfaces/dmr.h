@@ -8,6 +8,7 @@
 #define DMR_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -17,7 +18,9 @@ extern "C" {
 /**
  * DMR link layer interface, for radios whose baseband chip implements the
  * DMR air interface (4FSK modem, TDMA timing, framing and FEC). The vocoder
- * is not part of it: voice crosses this interface as AMBE+2 frames.
+ * is not part of it: voice crosses this interface as AMBE+2 frames. Packet
+ * data crosses it as the 12-byte payloads of data bursts, framed above it
+ * (protocols/data/dmr_sms.h).
  *
  * All functions are called from the rtx thread.
  */
@@ -25,6 +28,25 @@ extern "C" {
 #define DMR_VOICE_FRAME_BYTES 9 ///< One AMBE+2 frame, 20 ms of speech.
 #define DMR_ALL_CALL 0xFFFFFF   ///< Destination ID of an all call.
 #define DMR_RX_GROUP_SIZE 32    ///< Maximum talkgroups in an RX group.
+#define DMR_DATA_BLOCK_BYTES 12 ///< Payload of a data burst, before FEC.
+
+/**
+ * Data types of the data bursts carried by this interface, ETSI TS 102 361-1
+ * 9.3.6.
+ */
+enum dmrDataType {
+    DMR_DATA_HEADER = 6, ///< Data header.
+    DMR_DATA_RATE12 = 7, ///< Rate 1/2 data block.
+};
+
+/**
+ * A received data burst.
+ */
+struct dmrDataBlock {
+    uint8_t data[DMR_DATA_BLOCK_BYTES]; ///< Payload, FEC removed.
+    uint8_t type;                       ///< enum dmrDataType.
+    bool crcOk;                         ///< The chip found its CRC valid.
+};
 
 /**
  * Feature set IDs (FID) of the link control, ETSI TS 102 361-2 7.2.1: the
@@ -154,6 +176,28 @@ int dmr_popRxFrame(uint8_t *frame);
  * @return 0 on success, -EAGAIN if the queue is full.
  */
 int dmr_pushTxFrame(const uint8_t *frame);
+
+/**
+ * Transmit a data packet: a data header, then rate 1/2 data blocks, in
+ * consecutive bursts of the channel timeslot. In repeater mode the repeater
+ * is woken up first. dmr_txActive() is true until the last burst is sent.
+ *
+ * @param blocks: payloads, the data header first; not copied, they must stay
+ * valid until dmr_txActive() returns false.
+ * @param count: number of blocks, data header included.
+ * @return 0 on success, -EBUSY if a transmission is in progress.
+ */
+int dmr_sendData(const uint8_t (*blocks)[DMR_DATA_BLOCK_BYTES],
+                 const size_t count);
+
+/**
+ * Get the next received data burst, of any packet on the channel's timeslot
+ * and colour code.
+ *
+ * @param block: destination.
+ * @return 0 on success, -EAGAIN if no burst is available.
+ */
+int dmr_popRxData(struct dmrDataBlock *block);
 
 /**
  * Get information about the call being received.
