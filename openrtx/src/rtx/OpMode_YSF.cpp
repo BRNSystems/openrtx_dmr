@@ -1,0 +1,300 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include "interfaces/delays.h"
+#include "interfaces/platform.h"
+#include "interfaces/radio.h"
+#include "core/ambe.h"
+#include "core/dmr_codec.h"
+#include "rtx/OpMode_YSF.hpp"
+#include <cstring>
+
+using namespace YSF;
+
+/*
+ * Preamble before the header, as MMDVM sends it with its default TX delay.
+ */
+static constexpr size_t PREAMBLE_FRAMES = 2;
+
+/*
+ * Wait for the vocoder: a poll every 5 ms, up to four frames of 100 ms.
+ */
+static constexpr uint32_t VOICE_POLL_MS = 5;
+static constexpr uint32_t VOICE_TIMEOUT_POLLS = 80;
+
+/*
+ * Destination of the calls sent: everyone.
+ */
+static constexpr char DESTINATION[] = "ALL";
+
+/*
+ * A callsign received, space padded, as text without the padding.
+ */
+static void callsignText(char *dst, const callsign_t &src)
+{
+    size_t len = src.size();
+    while ((len > 0) && ((src[len - 1] == ' ') || (src[len - 1] == '\0')))
+        len--;
+
+    memcpy(dst, src.data(), len);
+    dst[len] = '\0';
+}
+
+OpMode_YSF::OpMode_YSF()
+    : rxAudioPath(-1)
+    , txAudioPath(-1)
+    , codecOk(false)
+    , startRx(false)
+    , startTx(false)
+    , callActive(false)
+    , invertTxPhase(false)
+    , invertRxPhase(false)
+{
+}
+
+OpMode_YSF::~OpMode_YSF()
+{
+    disable();
+}
+
+void OpMode_YSF::enable()
+{
+    codecOk = (dmrCodec_init(&ambe_ops) == 0);
+    modulator.init();
+    demodulator.init();
+    decoder.reset();
+    startRx = true;
+    startTx = false;
+    callActive = false;
+}
+
+void OpMode_YSF::disable()
+{
+    startRx = false;
+    startTx = false;
+    callActive = false;
+    dmrCodec_stop();
+    dmrCodec_terminate();
+    codecOk = false;
+    audioPath_release(rxAudioPath);
+    audioPath_release(txAudioPath);
+    rxAudioPath = -1;
+    txAudioPath = -1;
+    radio_disableRtx();
+    modulator.terminate();
+    demodulator.terminate();
+    platform_ledOff(GREEN);
+    platform_ledOff(RED);
+}
+
+void OpMode_YSF::update(rtxStatus_t *const status, const bool newCfg)
+{
+    (void)newCfg;
+
+#if defined(PLATFORM_MD3x0) || defined(PLATFORM_MDUV3x0)
+    // As M17: TX inverted on the MDx radios, RX on the VHF ones
+    invertTxPhase = true;
+    invertRxPhase = (platform_getHwInfo()->vhf_band == 1);
+#endif
+
+    switch (status->opStatus) {
+        case OFF:
+            offState(status);
+            break;
+        case RX:
+            rxState(status);
+            break;
+        case TX:
+            txState(status);
+            break;
+        default:
+            break;
+    }
+
+    if (status->opStatus == TX) {
+        platform_ledOff(GREEN);
+        platform_ledOn(RED);
+    } else {
+        platform_ledOff(RED);
+        if (callActive)
+            platform_ledOn(GREEN);
+        else
+            platform_ledOff(GREEN);
+    }
+}
+
+void OpMode_YSF::offState(rtxStatus_t *const status)
+{
+    radio_disableRtx();
+
+    if (startRx) {
+        status->opStatus = RX;
+        return;
+    }
+
+    if (platform_getPttStatus() && (status->txDisable == 0) && codecOk) {
+        startTx = true;
+        status->opStatus = TX;
+        return;
+    }
+
+    sleepFor(0, 30);
+}
+
+void OpMode_YSF::rxState(rtxStatus_t *const status)
+{
+    if (startRx) {
+        demodulator.startBasebandSampling();
+        radio_enableRx();
+        startRx = false;
+    }
+
+    if (demodulator.update(invertRxPhase)) {
+        const frame_t &frame = demodulator.frame();
+
+        if (decoder.decode(frame)) {
+            switch (decoder.fich().frameType()) {
+                case FrameType::HEADER:
+                    endCall(status);
+                    callActive = true;
+                    publishCall(status);
+                    break;
+                case FrameType::COMMUNICATIONS:
+                    callActive = true;
+                    publishCall(status);
+                    if (decoder.fich().dataType() == DataType::VD_MODE2)
+                        playVoice(frame);
+                    break;
+                case FrameType::TERMINATOR:
+                    endCall(status);
+                    break;
+                default:
+                    break;
+            }
+        }
+    }
+
+    // The signal is gone: let the decoder play what is queued, then stop
+    if (callActive && (demodulator.isLocked() == false)
+        && (dmrCodec_queued() == 0))
+        endCall(status);
+
+    if (platform_getPttStatus() && (status->txDisable == 0)) {
+        demodulator.stopBasebandSampling();
+        endCall(status);
+        status->opStatus = OFF;
+    }
+}
+
+void OpMode_YSF::txState(rtxStatus_t *const status)
+{
+    frame_t frame;
+
+    if (startTx) {
+        startTx = false;
+        startTransmission(status);
+        return;
+    }
+
+    bool last = (platform_getPttStatus() == false) || (popVoice() == false);
+    if (last == false) {
+        encoder.encodeVoice(frame, voice);
+        modulator.sendFrame(frame);
+        return;
+    }
+
+    encoder.encodeTerminator(frame);
+    modulator.sendFrame(frame);
+    modulator.stop();
+
+    dmrCodec_stop();
+    audioPath_release(txAudioPath);
+    txAudioPath = -1;
+
+    startRx = true;
+    status->opStatus = OFF;
+}
+
+void OpMode_YSF::startTransmission(const rtxStatus_t *const status)
+{
+    frame_t frame;
+
+    encoder.reset(status->source_address, DESTINATION, 0);
+
+    txAudioPath = audioPath_request(SOURCE_MIC, SINK_MCU, PRIO_TX);
+    dmrCodec_startEncode(txAudioPath);
+
+    radio_enableTx();
+    modulator.invertPhase(invertTxPhase);
+    modulator.start();
+    modulator.sendPreamble(PREAMBLE_FRAMES);
+
+    encoder.encodeHeader(frame);
+    modulator.sendFrame(frame);
+}
+
+bool OpMode_YSF::popVoice()
+{
+    for (size_t i = 0; i < BLOCKS; i++) {
+        uint32_t polls = 0;
+        while (dmrCodec_popFrame(voice[i].data()) < 0) {
+            if ((dmrCodec_running() == false)
+                || (polls++ >= VOICE_TIMEOUT_POLLS))
+                return false;
+            sleepFor(0, VOICE_POLL_MS);
+        }
+    }
+
+    return true;
+}
+
+void OpMode_YSF::playVoice(const frame_t &frame)
+{
+    if (codecOk == false)
+        return;
+
+    if (rxAudioPath < 0)
+        rxAudioPath = audioPath_request(SOURCE_MCU, SINK_SPK, PRIO_RX);
+    if (audioPath_getStatus(rxAudioPath) != PATH_OPEN)
+        return;
+
+    if (dmrCodec_running() == false)
+        dmrCodec_startDecode(rxAudioPath);
+
+    for (size_t i = 0; i < BLOCKS; i++) {
+        ambe_t ambe;
+        decoder.decodeVoice(frame, i, ambe);
+        dmrCodec_pushFrame(ambe.data());
+    }
+}
+
+void OpMode_YSF::endCall(rtxStatus_t *const status)
+{
+    callActive = false;
+    dmrCodec_stop();
+    audioPath_release(rxAudioPath);
+    rxAudioPath = -1;
+    decoder.reset();
+
+#ifdef CONFIG_YSF
+    status->ysfRxActive = 0;
+#else
+    (void)status;
+#endif
+}
+
+void OpMode_YSF::publishCall(rtxStatus_t *const status)
+{
+#ifdef CONFIG_YSF
+    callsignText(status->ysfRxSrc, decoder.source());
+    callsignText(status->ysfRxDst, decoder.destination());
+    status->ysfRxDgId = decoder.fich().dgId();
+    status->ysfRxActive = 1;
+#else
+    (void)status;
+    (void)callsignText;
+#endif
+}

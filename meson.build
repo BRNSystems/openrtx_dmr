@@ -496,7 +496,8 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/hostlink.c',
                'openrtx/src/core/slip.c',
                'openrtx/src/rtx/OpMode_DMR.cpp',
-               'openrtx/src/rtx/OpMode_DMR2.cpp']
+               'openrtx/src/rtx/OpMode_DMR2.cpp',
+               'openrtx/src/rtx/OpMode_YSF.cpp']
 
 ##
 ## DMR vocoder: AMBE+2 from free software, lib/openambe (mbelib-neo decoder,

@@ -1,0 +1,131 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#ifndef OPMODE_YSF_H
+#define OPMODE_YSF_H
+
+#ifndef __cplusplus
+#error This header is C++ only!
+#endif
+
+#include "core/audio_path.h"
+#include "protocols/YSF/Demodulator.hpp"
+#include "protocols/YSF/FrameDecoder.hpp"
+#include "protocols/YSF/FrameEncoder.hpp"
+#include "protocols/YSF/Modulator.hpp"
+#include "OpMode.hpp"
+
+/**
+ * Yaesu System Fusion voice, V/D mode 2 (DN): C4FM through the software
+ * modem, as M17, and AMBE+2 through the DMR codec thread (core/dmr_codec.h),
+ * as DMR. Needs the baseband audio of the MCU audio modification to receive.
+ */
+class OpMode_YSF : public OpMode
+{
+public:
+    /**
+     * Constructor.
+     */
+    OpMode_YSF();
+
+    /**
+     * Destructor.
+     */
+    ~OpMode_YSF();
+
+    /**
+     * Enable the mode: vocoder, modulator and demodulator.
+     */
+    virtual void enable() override;
+
+    /**
+     * Disable the mode and release everything.
+     */
+    virtual void disable() override;
+
+    /**
+     * Update the internal FSM.
+     *
+     * @param status: current RTX status.
+     * @param newCfg: true if a new RTX configuration has been applied.
+     */
+    virtual void update(rtxStatus_t *const status, const bool newCfg) override;
+
+    /**
+     * @return OPMODE_YSF.
+     */
+    virtual opmode getID() override
+    {
+        return OPMODE_YSF;
+    }
+
+    /**
+     * @return true while a voice call is being received.
+     */
+    virtual bool rxSquelchOpen() override
+    {
+        return callActive;
+    }
+
+private:
+    /**
+     * Stopped: start receiving, or transmitting on PTT.
+     */
+    void offState(rtxStatus_t *const status);
+
+    /**
+     * Receiving: demodulate, decode and play the voice.
+     */
+    void rxState(rtxStatus_t *const status);
+
+    /**
+     * Transmitting: a frame per update, until PTT is released.
+     */
+    void txState(rtxStatus_t *const status);
+
+    /**
+     * Start a transmission: vocoder, modulator, preamble and header.
+     */
+    void startTransmission(const rtxStatus_t *const status);
+
+    /**
+     * Wait for the five AMBE+2 frames of a communications frame.
+     *
+     * @return false if the encoder stopped.
+     */
+    bool popVoice();
+
+    /**
+     * Play the voice of a communications frame.
+     */
+    void playVoice(const YSF::frame_t &frame);
+
+    /**
+     * End a received call: stop the decoder, release the speaker.
+     */
+    void endCall(rtxStatus_t *const status);
+
+    /**
+     * Publish the callsigns received.
+     */
+    void publishCall(rtxStatus_t *const status);
+
+    YSF::Modulator modulator;                   ///< C4FM modulator.
+    YSF::Demodulator demodulator;               ///< C4FM demodulator.
+    YSF::FrameEncoder encoder;                  ///< Frames sent.
+    YSF::FrameDecoder decoder;                  ///< Frames received.
+    std::array<YSF::ambe_t, YSF::BLOCKS> voice; ///< Voice of a frame sent.
+    pathId rxAudioPath;                         ///< Speaker, while receiving.
+    pathId txAudioPath;                         ///< Microphone, while sending.
+    bool codecOk;                               ///< Vocoder available.
+    bool startRx;                               ///< RX to start.
+    bool startTx;                               ///< TX to start.
+    bool callActive;                            ///< Voice call being received.
+    bool invertTxPhase;                         ///< TX baseband inversion.
+    bool invertRxPhase;                         ///< RX baseband inversion.
+};
+
+#endif // OPMODE_YSF_H

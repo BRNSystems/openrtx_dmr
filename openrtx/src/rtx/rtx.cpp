@@ -32,6 +32,9 @@
 #include "rtx/OpMode_DMR.hpp"
 #include "rtx/OpMode_DMR2.hpp"
 #endif
+#ifdef CONFIG_YSF
+#include "rtx/OpMode_YSF.hpp"
+#endif
 
 static pthread_mutex_t   *cfgMutex;     // Mutex for incoming config messages
 static const rtxStatus_t *newCnf;       // Pointer for incoming config messages
@@ -66,6 +69,9 @@ static OpMode_APRS aprsMode;            // APRS one-shot transmitter
 #ifdef CONFIG_DMR
 static OpMode_DMR dmrMode;              // DMR mode handler
 static OpMode_DMR2 dmr2Mode;            // DMR with Codec2 mode handler
+#endif
+#ifdef CONFIG_YSF
+static OpMode_YSF ysfMode;              // System Fusion mode handler
 #endif
 
 
@@ -248,6 +254,9 @@ void rtx_task()
                 #ifdef CONFIG_DMR
                 case OPMODE_DMR:  currMode = &dmrMode; break;
                 case OPMODE_DMR2: currMode = &dmr2Mode; break;
+                #endif
+                #ifdef CONFIG_YSF
+                case OPMODE_YSF:  currMode = &ysfMode; break;
                 #endif
                 default:   currMode = &noMode;
             }

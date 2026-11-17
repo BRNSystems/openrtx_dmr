@@ -98,6 +98,12 @@ typedef struct
              dmrPrivate   : 1,         /**< DMR TX is a private call   */
              dmrRxActive  : 1;         /**< DMR call being received    */
 #endif
+#ifdef CONFIG_YSF
+    char     ysfRxSrc[11];             /**< YSF received source        */
+    char     ysfRxDst[11];             /**< YSF received destination   */
+    uint8_t  ysfRxDgId : 7,            /**< YSF received DG-ID         */
+             ysfRxActive : 1;          /**< YSF call being received    */
+#endif
 #ifdef CONFIG_RTTY
     char rttyRxText[53];             /**< Received RTTY text             */
 #endif
@@ -135,6 +141,7 @@ enum opmode
     OPMODE_CW = 8,          /**< Morse keyed carrier */
     OPMODE_SSTV = 9,        /**< Martin M1 slow-scan television */
     OPMODE_DMR2 = 10,       /**< DMR with Codec2 3200 voice */
+    OPMODE_YSF = 11,        /**< System Fusion V/D mode 2 (DN) */
 };
 
 /**
