@@ -98,6 +98,9 @@ enum smsMenuItem
 #ifdef CONFIG_SSTV
     SMS_MENU_SSTV,
 #endif
+#if defined(CONFIG_DMR) && defined(CONFIG_GPS)
+    SMS_MENU_DMR_POSITION,
+#endif
     SMS_MENU_COUNT,
 };
 

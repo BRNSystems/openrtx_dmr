@@ -772,6 +772,9 @@ static const char *smsMenuItems[] = {
 #ifdef CONFIG_SSTV
     "SSTV: Test Card",
 #endif
+#if defined(CONFIG_DMR) && defined(CONFIG_GPS)
+    "DMR: Send Position",
+#endif
 };
 static const char *smsComposeItems[] = {
     "Transport", "Recipient", "Message", "Send Now"};

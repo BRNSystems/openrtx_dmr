@@ -2201,6 +2201,25 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
     *sync_rtx = true;
     return true;
 }
+
+#if defined(CONFIG_DMR) && defined(CONFIG_GPS)
+/*
+ * Send the GPS position as a DMR LRRP report, on the DMR channel in use: its
+ * colour code and timeslot reach the repeater.
+ */
+static void _ui_sms_sendPosition(ui_state_t *ui_state, bool *sync_rtx)
+{
+    if (state.channel.rx_only || !rtx_isDmrMode(state.channel.mode))
+        return;
+
+    state.smsReturnMode = state.channel.mode;
+    state.smsTxRequest = SMS_TX_REQUEST_DMR_POSITION;
+    state.txDisable = false;
+    state.ui_screen = ui_state->last_main_state;
+    ui_state->menu_selected = 0U;
+    *sync_rtx = true;
+}
+#endif
 #endif
 
 static char *_ui_activeTextField(void)
@@ -2725,6 +2744,10 @@ void ui_updateFSM(bool *sync_rtx)
 #ifdef CONFIG_SSTV
                     else if (ui_state.menu_selected == SMS_MENU_SSTV)
                         state.sstvScreenshot = !state.sstvScreenshot;
+#endif
+#if defined(CONFIG_DMR) && defined(CONFIG_GPS)
+                    else if (ui_state.menu_selected == SMS_MENU_DMR_POSITION)
+                        _ui_sms_sendPosition(&ui_state, sync_rtx);
 #endif
                 } else if (msg.keys & KEY_ESC) {
                     state.ui_screen = ui_state.last_main_state;
