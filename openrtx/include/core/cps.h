@@ -10,8 +10,9 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "core/datatypes.h"
-#include "rtx/rtx.h"
+// Before rtx.h: rtxStatus_t has fields that depend on the configuration
 #include "hwconfig.h"
+#include "rtx/rtx.h"
 
 // Magic number to identify the binary file
 #define CPS_MAGIC 0x43585452
