@@ -19,11 +19,14 @@
 #define CRC32_BYTES 4
 #define MAX_ID 0xFFFFFF
 
-/* Header fields, ETSI TS 102 361-1 9.3.17 and 9.3.18 */
+/* Header fields, ETSI TS 102 361-1 9.2.6, 9.2.12, 9.3.17 and 9.3.18 */
 enum dataHeaderField {
+    DPF_MASK = 0x0F,
     DPF_UNCONFIRMED = 0x02, ///< Data packet format: unconfirmed data.
+    DPF_DEFINED = 0x0D,     ///< Data packet format: defined short data.
     HEADER_GROUP = 0x80,
     HEADER_FULL_MESSAGE = 0x80,
+    DD_FULL_MESSAGE = 0x01, ///< Octet 8 of a defined data header.
 };
 
 static void put24(uint8_t *dst, const uint32_t value)
@@ -43,19 +46,45 @@ static uint16_t headerCrc(const uint8_t *header)
     return ~crc_ccitt(header, HEADER_CRC_BYTES) ^ HEADER_CRC_MASK;
 }
 
+/*
+ * Unconfirmed data header: pad octet count and blocks to follow.
+ */
+static void unconfirmedHeader(uint8_t *header, const size_t dataBlocks,
+                              const size_t padOctets)
+{
+    header[0] |= ((padOctets >> 4) & 0x01) << 4 | DPF_UNCONFIRMED;
+    header[1] |= padOctets & 0x0F;
+    header[8] = HEADER_FULL_MESSAGE | dataBlocks;
+}
+
+/*
+ * Defined data header: appended blocks, DD format and bit padding.
+ */
+static void definedHeader(const struct dmrDataPacket *pkt, uint8_t *header,
+                          const size_t dataBlocks, const size_t padOctets)
+{
+    header[0] |= ((dataBlocks >> 4) & 0x03) << 4 | DPF_DEFINED;
+    header[1] |= dataBlocks & 0x0F;
+    header[8] = ((pkt->dd & 0x3F) << 2) | DD_FULL_MESSAGE;
+    header[9] = padOctets * 8;
+}
+
 static void buildHeader(const struct dmrDataPacket *pkt, uint8_t *header,
                         const size_t dataBlocks, const size_t padOctets)
 {
     uint16_t crc;
 
     memset(header, 0x00, DMR_DATA_BLOCK_BYTES);
-    header[0] = ((padOctets >> 4) & 0x01) << 4 | DPF_UNCONFIRMED;
     if (pkt->group)
         header[0] |= HEADER_GROUP;
-    header[1] = ((pkt->sap & 0x0F) << 4) | (padOctets & 0x0F);
+    header[1] = (pkt->sap & 0x0F) << 4;
     put24(header + 2, pkt->dst);
     put24(header + 5, pkt->src);
-    header[8] = HEADER_FULL_MESSAGE | dataBlocks;
+
+    if (pkt->format == DMR_DATA_DEFINED)
+        definedHeader(pkt, header, dataBlocks, padOctets);
+    else
+        unconfirmedHeader(header, dataBlocks, padOctets);
 
     crc = headerCrc(header);
     header[10] = crc >> 8;
@@ -96,22 +125,39 @@ void dmrData_rxReset(struct dmrDataRx *rx)
 static void rxHeader(struct dmrDataRx *rx, const struct dmrDataBlock *block)
 {
     const uint8_t *h = block->data;
-    uint8_t blocks = h[8] & 0x7F;
     uint16_t crc = (h[10] << 8) | h[11];
     bool crcOk = block->crcOk || (crc == headerCrc(h));
-    bool unconfirmed = (h[0] & 0x0F) == DPF_UNCONFIRMED;
     size_t maxBlocks = sizeof(rx->data) / DMR_DATA_BLOCK_BYTES;
+    uint8_t blocks;
 
     dmrData_rxReset(rx);
-    if ((crcOk == false) || (unconfirmed == false) || (blocks == 0)
-        || (blocks > maxBlocks))
+    if (crcOk == false)
+        return;
+
+    switch (h[0] & DPF_MASK) {
+        case DPF_UNCONFIRMED:
+            blocks = h[8] & 0x7F;
+            rx->format = DMR_DATA_UNCONFIRMED;
+            rx->dd = DMR_DD_BINARY;
+            rx->padOctets = (((h[0] >> 4) & 0x01) << 4) | (h[1] & 0x0F);
+            break;
+        case DPF_DEFINED:
+            blocks = (((h[0] >> 4) & 0x03) << 4) | (h[1] & 0x0F);
+            rx->format = DMR_DATA_DEFINED;
+            rx->dd = h[8] >> 2;
+            rx->padOctets = h[9] / 8;
+            break;
+        default:
+            return;
+    }
+
+    if ((blocks == 0) || (blocks > maxBlocks))
         return;
 
     rx->dst = get24(h + 2);
     rx->src = get24(h + 5);
     rx->sap = h[1] >> 4;
     rx->group = (h[0] & HEADER_GROUP) != 0;
-    rx->padOctets = (((h[0] >> 4) & 0x01) << 4) | (h[1] & 0x0F);
     rx->expected = blocks;
 }
 
@@ -135,6 +181,8 @@ static bool rxComplete(const struct dmrDataRx *rx, struct dmrDataPacket *pkt)
     pkt->dst = rx->dst;
     pkt->sap = rx->sap;
     pkt->group = rx->group;
+    pkt->format = rx->format;
+    pkt->dd = rx->dd;
     pkt->len = len;
     memcpy(pkt->data, rx->data, len);
     return true;

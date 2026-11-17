@@ -337,3 +337,51 @@ TEST_CASE("DMR data packets of any SAP", "[dmr][data]")
         REQUIRE(dmrData_encode(&pkt, blocks) == -EINVAL);
     }
 }
+
+TEST_CASE("DMR defined short data", "[dmr][data]")
+{
+    static blockArray blocks;
+    static struct dmrDataPacket pkt;
+    static struct dmrDataPacket rx;
+
+    // Hytera text of an AnyTone in H-SMS mode, "HYT TEST", from dmrgo
+    std::vector<uint8_t> hsms =
+        fromHex("4500480059005400200054004500530054000000");
+
+    pkt.src = SRC_ID;
+    pkt.dst = DST_ID;
+    pkt.sap = DMR_SAP_SHORT_DATA;
+    pkt.format = DMR_DATA_DEFINED;
+    pkt.dd = DMR_DD_BCD;
+    pkt.len = hsms.size();
+    memcpy(pkt.data, hsms.data(), hsms.size());
+
+    // 20 octets and the CRC-32: two blocks, no padding
+    int count = dmrData_encode(&pkt, blocks);
+    REQUIRE(count == 3);
+
+    // DD_HEAD, ETSI TS 102 361-1 Table 9.17C
+    const uint8_t *h = blocks[0];
+    REQUIRE((h[0] & 0x0F) == 0x0D);     // Data packet format
+    REQUIRE((h[0] & 0x30) == 0x00);     // Appended blocks, high bits
+    REQUIRE(h[1] == 0xA2);              // SAP, appended blocks
+    REQUIRE((h[8] >> 2) == DMR_DD_BCD); // DD format
+    REQUIRE((h[8] & 0x01) == 0x01);     // Full message
+    REQUIRE(h[9] == 0);                 // Bit padding
+    REQUIRE(((h[10] << 8) | h[11]) == headerCrc(h));
+
+    REQUIRE(feedPacket(blocks, count, &rx));
+    REQUIRE(rx.format == DMR_DATA_DEFINED);
+    REQUIRE(rx.dd == DMR_DD_BCD);
+    REQUIRE(rx.sap == DMR_SAP_SHORT_DATA);
+    REQUIRE(rx.len == hsms.size());
+    REQUIRE(memcmp(rx.data, hsms.data(), hsms.size()) == 0);
+
+    // Padding is given in bits
+    pkt.len = 5;
+    count = dmrData_encode(&pkt, blocks);
+    REQUIRE(count == 2);
+    REQUIRE(blocks[0][9] == (12 - 4 - 5) * 8);
+    REQUIRE(feedPacket(blocks, count, &rx));
+    REQUIRE(rx.len == 5);
+}
