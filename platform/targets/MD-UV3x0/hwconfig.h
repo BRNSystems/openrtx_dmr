@@ -57,10 +57,11 @@ extern const struct Adc adc1;
  * hardware modification: microphone to the MCU ADC (PA3) and demodulated RF
  * from the HR_C6000 to PC3. Without it the MCU gets the microphone over I2S
  * from the HR_C6000 (DMR only) and receives no RF audio at all, so the modes
- * demodulated in software (M17, data modes RX) are left out.
+ * demodulated in software (M17, System Fusion, data modes RX) are left out.
  */
 #ifdef CONFIG_MCU_AUDIO_MOD
 #define CONFIG_M17     /* Device supports M17 mode               */
+#define CONFIG_YSF     /* System Fusion V/D mode 2, needs DMR    */
 #define CONFIG_DATA_RX /* Software demodulation of data modes    */
 #endif
 
