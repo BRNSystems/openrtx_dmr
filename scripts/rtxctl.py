@@ -12,6 +12,8 @@ The protocol is described in openrtx/include/core/hostlink.h. Examples:
     rtxctl.py freq 433.450
     rtxctl.py mode dmr
     rtxctl.py sms 2308094 "hello"
+    rtxctl.py hell "CQ DE OM1ABC"
+    rtxctl.py dtmf "*12345#"
     rtxctl.py monitor
     rtxctl.py spy
     rtxctl.py file-send 2308094 photo.jpg
@@ -82,6 +84,10 @@ MAX_BURSTS = 42
 SAP_IP = 0x04
 SAP_PROPRIETARY = 0x09
 TRANSPORT_DMR = 4
+TRANSPORT_CW = 5
+TRANSPORT_HELL = 6
+TRANSPORT_DTMF = 7
+DTMF_DIGITS = set("0123456789*#ABCDabcd")
 DATA_HEADER = 6
 
 # enum opmode, openrtx/include/rtx/rtx.h
@@ -92,7 +98,8 @@ MODES = {
 MODE_NAMES = {v: k.upper() for k, v in MODES.items()}
 MODE_NAMES[0] = "NONE"
 
-TRANSPORTS = {1: "RTTY", 2: "POCSAG", 3: "APRS", 4: "DMR", 5: "CW"}
+TRANSPORTS = {1: "RTTY", 2: "POCSAG", 3: "APRS", 4: "DMR", 5: "CW", 6: "HELL",
+              7: "DTMF"}
 
 # enum key, openrtx/include/interfaces/keyboard.h
 KEYS = {str(d): 1 << d for d in range(10)}
@@ -488,6 +495,16 @@ def cmd_sms(link: Link, args) -> None:
     text = args.text.encode("ascii", errors="replace")
     link.command(CMD_SEND_SMS, struct.pack("<BI", TRANSPORT_DMR, args.dst)
                  + text)
+
+
+def cmd_keyed(link: Link, args) -> None:
+    """CW, Hellschreiber or DTMF, sent by the radio's CW mode."""
+    transport = {"cw": TRANSPORT_CW, "hell": TRANSPORT_HELL,
+                 "dtmf": TRANSPORT_DTMF}[args.command]
+    if transport == TRANSPORT_DTMF and not set(args.text) <= DTMF_DIGITS:
+        raise LinkError("DTMF digits are 0-9, *, # and A-D")
+    text = args.text.encode("ascii", errors="replace")
+    link.command(CMD_SEND_SMS, struct.pack("<BI", transport, 0) + text)
 
 
 def read_payload(args) -> bytes:
@@ -924,6 +941,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("dst", type=int)
     p.add_argument("text")
     p.set_defaults(func=cmd_sms)
+
+    for name, helptext in (
+            ("cw", "send text in Morse (the radio's CW settings)"),
+            ("hell", "send text in Hellschreiber, for fldigi or a waterfall"),
+            ("dtmf", "send DTMF digits: 0-9 * # A-D")):
+        p = sub.add_parser(name, help=helptext)
+        p.add_argument("text")
+        p.set_defaults(func=cmd_keyed)
 
     for name, func, helptext in (
             ("send-data", cmd_send_data, "send a DMR data packet"),
