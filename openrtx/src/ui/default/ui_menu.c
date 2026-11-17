@@ -811,6 +811,10 @@ static const char *_ui_smsTransportName(const uint8_t transport)
             return "DMR";
         case SMS_TRANSPORT_CW:
             return "CW";
+        case SMS_TRANSPORT_HELL:
+            return "Hell";
+        case SMS_TRANSPORT_DTMF:
+            return "DTMF";
         default:
             return "POCSAG";
     }
@@ -849,7 +853,9 @@ static int _ui_getSmsComposeValue(char *buf, uint8_t max_len, uint8_t index)
                       _ui_smsTransportName(smsDisplayState->sms_transport));
             break;
         case SMS_COMPOSE_RECIPIENT:
-            if (smsDisplayState->sms_transport == SMS_TRANSPORT_CW)
+            if ((smsDisplayState->sms_transport == SMS_TRANSPORT_CW)
+                || (smsDisplayState->sms_transport == SMS_TRANSPORT_HELL)
+                || (smsDisplayState->sms_transport == SMS_TRANSPORT_DTMF))
                 sniprintf(buf, max_len, "%s", "None");
             else
                 sniprintf(buf, max_len, "%s",

@@ -73,6 +73,7 @@
 #endif
 #ifdef CONFIG_CW
 #include "protocols/data/cw.h"
+#include "protocols/data/dtmf.h"
 #endif
 #ifdef CONFIG_APRS
 #include "protocols/data/aprs.h"
@@ -98,6 +99,8 @@ const uint8_t sms_transports[] = {
 #endif
 #ifdef CONFIG_CW
     SMS_TRANSPORT_CW,
+    SMS_TRANSPORT_HELL,
+    SMS_TRANSPORT_DTMF,
 #endif
 };
 
@@ -1921,6 +1924,26 @@ static uint8_t _ui_sms_defaultTransport(void)
     }
 }
 
+#ifdef CONFIG_CW
+/*
+ * Transports the CW mode sends, from the CW message: no recipient.
+ */
+static bool _ui_sms_keyed(const uint8_t transport)
+{
+    return (transport == SMS_TRANSPORT_CW) || (transport == SMS_TRANSPORT_HELL)
+           || (transport == SMS_TRANSPORT_DTMF);
+}
+
+static uint8_t _ui_sms_keyedRequest(const uint8_t transport)
+{
+    if (transport == SMS_TRANSPORT_HELL)
+        return SMS_TX_REQUEST_HELL;
+    if (transport == SMS_TRANSPORT_DTMF)
+        return SMS_TX_REQUEST_DTMF;
+    return SMS_TX_REQUEST_CW;
+}
+#endif
+
 /*
  * Longest message a transport carries.
  */
@@ -1939,6 +1962,8 @@ static uint8_t _ui_sms_textMax(const uint8_t transport)
 #endif
 #ifdef CONFIG_CW
         case SMS_TRANSPORT_CW:
+        case SMS_TRANSPORT_HELL:
+        case SMS_TRANSPORT_DTMF:
             return CW_MAX_TEXT_LENGTH;
 #endif
         default:
@@ -1985,6 +2010,8 @@ static void _ui_sms_setTransport(ui_state_t *ui_state, const uint8_t transport,
 #endif
 #ifdef CONFIG_CW
         case SMS_TRANSPORT_CW:
+        case SMS_TRANSPORT_HELL:
+        case SMS_TRANSPORT_DTMF:
             return; // Not addressed
 #endif
 #ifdef CONFIG_DMR
@@ -2096,11 +2123,15 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
         state.smsTxRequest = SMS_TX_REQUEST_DMR;
 #endif
 #ifdef CONFIG_CW
-    } else if (ui_state->sms_transport == SMS_TRANSPORT_CW) {
+    } else if (_ui_sms_keyed(ui_state->sms_transport)) {
+        // Sent by the CW mode, from the CW message
+        if ((ui_state->sms_transport == SMS_TRANSPORT_DTMF)
+            && !dtmf_valid(ui_state->new_sms_text, textLength))
+            return false;
         memset(state.settings.cw_text, 0, sizeof(state.settings.cw_text));
         memcpy(state.settings.cw_text, ui_state->new_sms_text, textLength);
         state.channel.mode = OPMODE_CW;
-        state.smsTxRequest = SMS_TX_REQUEST_CW;
+        state.smsTxRequest = _ui_sms_keyedRequest(ui_state->sms_transport);
 #endif
     #ifdef CONFIG_APRS
         } else if (ui_state->sms_transport == SMS_TRANSPORT_APRS) {
@@ -2707,8 +2738,8 @@ void ui_updateFSM(bool *sync_rtx)
                             break;
                         case SMS_COMPOSE_RECIPIENT:
 #ifdef CONFIG_CW
-                            // CW messages have no recipient
-                            if (ui_state.sms_transport == SMS_TRANSPORT_CW)
+                            // CW, Hellschreiber and DTMF have no recipient
+                            if (_ui_sms_keyed(ui_state.sms_transport))
                                 break;
 #endif
                             ui_state.edit_sms_target = true;
