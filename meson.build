@@ -89,7 +89,11 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/M17/FrameEncoder.cpp',
                'openrtx/src/protocols/M17/SmsPacket.cpp',
                'openrtx/src/protocols/M17/FrameDecoder.cpp',
-               'openrtx/src/protocols/M17/LinkSetupFrame.cpp']
+               'openrtx/src/protocols/M17/LinkSetupFrame.cpp',
+               'openrtx/src/protocols/YSF/Coding.cpp',
+               'openrtx/src/protocols/YSF/Fich.cpp',
+               'openrtx/src/protocols/YSF/FrameEncoder.cpp',
+               'openrtx/src/protocols/YSF/FrameDecoder.cpp']
 
 openrtx_inc = ['openrtx/include', 'platform']
 
@@ -1453,6 +1457,10 @@ hostlink_frame_test = executable('hostlink_frame_test',
                                  sources : unit_test_src + ['tests/unit/hostlink_frame.cpp'],
                                  kwargs  : unit_test_opts)
 
+ysf_frame_test = executable('ysf_frame_test',
+                            sources : unit_test_src + ['tests/unit/ysf_frame.cpp'],
+                            kwargs  : unit_test_opts)
+
 dmr_sms_test = executable('dmr_sms_test',
                           sources : unit_test_src + ['openrtx/src/protocols/data/dmr_data.c',
                                                      'openrtx/src/protocols/data/dmr_sms.c',
@@ -1535,6 +1543,7 @@ test('GFX Text Test',        gfx_text_test)
 test('Audio Codec Test',     audio_codec_test)
 test('DMR2 Codec2 Vocoder Test', codec2_dmr_test)
 test('DMR SMS Test',         dmr_sms_test)
+test('YSF Frame Test',       ysf_frame_test)
 test('DMR LRRP Test',        dmr_lrrp_test)
 test('Host Link Frame Test', hostlink_frame_test)
 test('M17 Baseband Replay Test', m17_replay_test, timeout : 120) # ~40 s in CI with coverage
