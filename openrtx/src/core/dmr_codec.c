@@ -6,6 +6,7 @@
 
 #include "core/audio_stream.h"
 #include "core/dmr_codec.h"
+#include "core/hostlink.h"
 #include "core/threads.h"
 #include "core/dsp.h"
 #include "core/utils.h"
@@ -23,6 +24,10 @@
 #define PREBUFFER_FRAMES 6  // Two 3-frame DMR bursts, before playing
 #define DRAIN_TIMEOUT_MS 80 // No new frame for this long: play what is left
 #define DMA_BUF_SAMPLES (VOCODER_FRAME_SAMPLES * 2) // Double-buffered DMA
+
+#if VOCODER_FRAME_SAMPLES != HOSTLINK_AUDIO_SAMPLES
+#error The host link audio frames must be vocoder frames
+#endif
 
 #ifndef CONFIG_MIC_GAIN
 #define CONFIG_MIC_GAIN 1
@@ -148,6 +153,10 @@ static void *encodeFunc(void *arg)
             audio.data[outIdx++] = s16_mulSat(sample, CONFIG_MIC_GAIN);
         }
 
+        // The PC holds the PTT: its audio, or silence, not the microphone
+        if (hostlink_ptt() && (hostlink_takeAudio(audio.data) == false))
+            memset(audio.data, 0x00, VOCODER_FRAME_SAMPLES * sizeof(int16_t));
+
         vocoder->encode(audio.data, frame);
         queuePush(frame);
     }
@@ -206,6 +215,7 @@ static void *decodeFunc(void *arg)
 
         if (playing && queuePop(frame)) {
             vocoder->decode(frame, buf);
+            hostlink_audioRx(buf);
             DEC_STAT_INC(decoded);
 #ifdef ENABLE_STDIO
             if (decStats.firstMs < 0)

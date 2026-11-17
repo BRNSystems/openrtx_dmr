@@ -24,7 +24,8 @@ struct dmrDataBuffers;
  * thread (core/dmr_codec.h); this class connects the two to the audio paths
  * and the RF stage. Voice is AMBE+2, as in standard DMR; OpMode_DMR2 reuses
  * this class with Codec2. Data packets (protocols/data/dmr_data.h) are sent
- * and received in both: text messages for the messenger.
+ * and received in both: text messages for the messenger, and packets and
+ * raw bursts of the host link (core/hostlink.h).
  */
 class OpMode_DMR : public OpMode
 {
@@ -124,8 +125,8 @@ private:
     void stopTxAudio();
 
     /**
-     * Data: receive packets, send the messenger's message and the acks of
-     * the received ones.
+     * Data: receive packets, send the messenger's message, the acks of the
+     * received ones and the host link's packets.
      */
     void dataState(rtxStatus_t *const status);
 
@@ -143,7 +144,7 @@ private:
     int dataNext(const rtxStatus_t *const status);
 
     /**
-     * Read the text message of a packet just received.
+     * Forward a packet just received, and read its text message.
      */
     void packetReceived(rtxStatus_t *const status);
 

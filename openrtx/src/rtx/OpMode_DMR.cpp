@@ -11,6 +11,7 @@
 #include "core/ambe.h"
 #include "core/codec2_dmr.h"
 #include "core/state.h"
+#include "core/hostlink.h"
 #include "protocols/data/dmr_data.h"
 #include "protocols/data/dmr_sms.h"
 #include "rtx/OpMode_DMR.hpp"
@@ -31,6 +32,7 @@ enum dataTx {
     DATA_TX_NONE = 0,
     DATA_TX_ACK,     ///< Ack of a received text message.
     DATA_TX_MESSAGE, ///< The messenger's text message.
+    DATA_TX_HOST,    ///< A packet or bursts of the host link.
 };
 
 /*
@@ -53,6 +55,17 @@ struct dmrDataBuffers {
     bool requestPending; ///< A messenger request is waiting for it.
     bool failed;         ///< The repeater did not answer.
 };
+
+/*
+ * Copy a frame crossing the DMR chip to the host link spy, with the call
+ * information already in s.
+ */
+static void spy(struct hostlinkSpy *s, const uint8_t *frame, const size_t len)
+{
+    s->len = len;
+    memcpy(s->data, frame, len);
+    hostlink_spy(s);
+}
 
 OpMode_DMR::OpMode_DMR() : OpMode_DMR(&ambe_ops, DMR_FID_ETSI)
 {
@@ -111,6 +124,13 @@ void OpMode_DMR::disable()
     dmrCodec_terminate();
 
     // The link layer is stopped: it no longer reads the bursts
+    if (data != nullptr) {
+        bool raw;
+        bool hostPending = hostlink_takeDmrTx(&data->pkt, &raw);
+        if (hostPending || (data->sending == DATA_TX_HOST))
+            hostlink_dmrTxDone(-ECANCELED);
+    }
+
     delete data;
     data = nullptr;
 
@@ -250,10 +270,23 @@ void OpMode_DMR::rxState(rtxStatus_t *const status)
             dmrCodec_startDecode(rxAudioPath);
     }
 
+    struct hostlinkSpy spied;
+    bool spying = hostlink_spyEnabled();
+    if (spying) {
+        spied.dir = HOSTLINK_SPY_RX;
+        spied.kind = HOSTLINK_SPY_VOICE;
+        spied.src = info.srcId;
+        spied.dst = info.dstId;
+        spied.fid = info.fid;
+        spied.info = 0;
+    }
+
     for (int i = 0; i < FRAMES_PER_UPDATE; i++) {
         if (dmr_popRxFrame(frame) < 0)
             break;
 
+        if (spying)
+            spy(&spied, frame, DMR_VOICE_FRAME_BYTES);
         if (play && dmrCodec_running() && (transmitting == false))
             dmrCodec_pushFrame(frame);
     }
@@ -266,7 +299,7 @@ void OpMode_DMR::rxState(rtxStatus_t *const status)
 void OpMode_DMR::txState(rtxStatus_t *const status)
 {
     uint8_t frame[DMR_VOICE_FRAME_BYTES];
-    bool ptt = platform_getPttStatus();
+    bool ptt = platform_getPttStatus() || hostlink_ptt();
     bool canTx = codecOk && (status->txDisable == 0) && (status->dmrOwnId != 0);
 
     if (ptt && canTx && (transmitting == false) && (dmr_txActive() == false)) {
@@ -291,10 +324,23 @@ void OpMode_DMR::txState(rtxStatus_t *const status)
         encoderStarts++;
     }
 
+    struct hostlinkSpy spied;
+    bool spying = hostlink_spyEnabled();
+    if (spying) {
+        spied.dir = HOSTLINK_SPY_TX;
+        spied.kind = HOSTLINK_SPY_VOICE;
+        spied.src = status->dmrOwnId;
+        spied.dst = status->dmrDstId;
+        spied.fid = fid;
+        spied.info = 0;
+    }
+
     for (int i = 0; i < FRAMES_PER_UPDATE; i++) {
         if (dmrCodec_popFrame(frame) < 0)
             break;
 
+        if (spying)
+            spy(&spied, frame, DMR_VOICE_FRAME_BYTES);
         dmr_pushTxFrame(frame);
     }
 
@@ -345,7 +391,20 @@ void OpMode_DMR::dataState(rtxStatus_t *const status)
         if (dmr_popRxData(&block) < 0)
             break;
 
-        if (dmrData_rxBlock(&data->rx, &block, &data->pkt))
+        bool done = dmrData_rxBlock(&data->rx, &block, &data->pkt);
+
+        if (hostlink_spyEnabled()) {
+            struct hostlinkSpy spied;
+            spied.dir = HOSTLINK_SPY_RX;
+            spied.kind = HOSTLINK_SPY_DATA_BURST;
+            spied.src = data->rx.src;
+            spied.dst = data->rx.dst;
+            spied.fid = 0;
+            spied.info = block.type | (block.crcOk ? 0x00 : 0x80);
+            spy(&spied, block.data, DMR_DATA_BLOCK_BYTES);
+        }
+
+        if (done)
             packetReceived(status);
     }
 
@@ -364,6 +423,8 @@ void OpMode_DMR::dataSend(rtxStatus_t *const status)
 
         if (data->sending == DATA_TX_MESSAGE)
             status->smsTxGeneration++;
+        if (data->sending == DATA_TX_HOST)
+            hostlink_dmrTxDone(data->failed ? -ETIMEDOUT : 0);
         data->sending = DATA_TX_NONE;
     }
 
@@ -378,18 +439,34 @@ void OpMode_DMR::dataSend(rtxStatus_t *const status)
     if ((count > 0) && (dmr_sendData(data->tx, count) == 0)) {
         data->sending = data->next;
         data->failed = false;
+
+        if (hostlink_spyEnabled()) {
+            struct hostlinkSpy spied;
+            spied.dir = HOSTLINK_SPY_TX;
+            spied.kind = HOSTLINK_SPY_DATA_BURST;
+            spied.src = status->dmrOwnId;
+            spied.dst = data->pkt.dst;
+            spied.fid = 0;
+            for (int i = 0; i < count; i++) {
+                spied.info = (i == 0) ? DMR_DATA_HEADER : DMR_DATA_RATE12;
+                spy(&spied, data->tx[i], DMR_DATA_BLOCK_BYTES);
+            }
+        }
         return;
     }
 
     // Not sent: the requester learns it at once
     if (data->next == DATA_TX_MESSAGE)
         status->smsTxGeneration++;
+    if (data->next == DATA_TX_HOST)
+        hostlink_dmrTxDone((count < 0) ? count : -EIO);
 }
 
 int OpMode_DMR::dataNext(const rtxStatus_t *const status)
 {
     struct dmrDataPacket *pkt = &data->pkt;
     struct dmrSmsMessage *msg = &data->msg;
+    bool raw = false;
     int ret = 0;
 
     memset(msg, 0x00, sizeof(*msg));
@@ -410,6 +487,9 @@ int OpMode_DMR::dataNext(const rtxStatus_t *const status)
         strncpy(msg->text, state.dmrSmsText, DMR_SMS_TEXT_MAX);
         data->txSeq = (data->txSeq + 1) & 0x7F;
         ret = dmrSms_encode(msg, pkt);
+    } else if (hostlink_takeDmrTx(pkt, &raw)) {
+        data->next = DATA_TX_HOST;
+        pkt->src = status->dmrOwnId;
     } else {
         return 0;
     }
@@ -419,11 +499,19 @@ int OpMode_DMR::dataNext(const rtxStatus_t *const status)
     if (ret < 0)
         return ret;
 
+    if (raw) {
+        memcpy(data->tx, pkt->data, pkt->len);
+        return pkt->len / DMR_DATA_BLOCK_BYTES;
+    }
+
     return dmrData_encode(pkt, data->tx);
 }
 
 void OpMode_DMR::packetReceived(rtxStatus_t *const status)
 {
+    // The PC gets every packet of the channel, and filters them itself
+    hostlink_dmrRx(&data->pkt);
+
     if (dmrSms_decode(&data->pkt, &data->msg))
         smsReceived(status);
 }
