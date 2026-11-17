@@ -99,6 +99,10 @@ const uint8_t sms_transports[] = {
 #endif
 #ifdef CONFIG_DMR
     SMS_TRANSPORT_DMR,
+    SMS_TRANSPORT_DMR_STANDARD,
+    SMS_TRANSPORT_DMR_ETSI,
+    SMS_TRANSPORT_DMR_HYTERA,
+    SMS_TRANSPORT_DMR_DEFINED,
 #endif
 #ifdef CONFIG_CW
     SMS_TRANSPORT_CW,
@@ -1973,6 +1977,10 @@ static uint8_t _ui_sms_textMax(const uint8_t transport)
 #endif
 #ifdef CONFIG_DMR
         case SMS_TRANSPORT_DMR:
+        case SMS_TRANSPORT_DMR_STANDARD:
+        case SMS_TRANSPORT_DMR_ETSI:
+        case SMS_TRANSPORT_DMR_HYTERA:
+        case SMS_TRANSPORT_DMR_DEFINED:
             return DMR_SMS_TEXT_MAX;
 #endif
 #ifdef CONFIG_M17
@@ -2045,6 +2053,10 @@ static void _ui_sms_setTransport(ui_state_t *ui_state, const uint8_t transport,
 #endif
 #ifdef CONFIG_DMR
         case SMS_TRANSPORT_DMR:
+        case SMS_TRANSPORT_DMR_STANDARD:
+        case SMS_TRANSPORT_DMR_ETSI:
+        case SMS_TRANSPORT_DMR_HYTERA:
+        case SMS_TRANSPORT_DMR_DEFINED:
             recipient = state.dmrSmsDestination;
             break;
 #endif
@@ -2141,12 +2153,13 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
         state.channel.mode = OPMODE_POCSAG;
         state.smsTxRequest = SMS_TX_REQUEST_POCSAG;
 #ifdef CONFIG_DMR
-    } else if (ui_state->sms_transport == SMS_TRANSPORT_DMR) {
+    } else if (sms_history_dmrFormat(ui_state->sms_transport) >= 0) {
         // On the DMR channel in use: others have no timeslot or colour code
         if (!rtx_isDmrMode(state.channel.mode) ||
             !_ui_sms_recipientId(ui_state, 0xFFFFFFUL, &recipient))
             return false;
         state.dmrSmsDestination = recipient;
+        state.dmrSmsFormat = sms_history_dmrFormat(ui_state->sms_transport);
         memset(state.dmrSmsText, 0, sizeof(state.dmrSmsText));
         memcpy(state.dmrSmsText, ui_state->new_sms_text, textLength);
         state.smsTxRequest = SMS_TX_REQUEST_DMR;

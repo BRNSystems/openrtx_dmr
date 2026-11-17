@@ -847,6 +847,14 @@ static const char *_ui_smsTransportName(const uint8_t transport)
             return "M17";
         case SMS_TRANSPORT_DMR:
             return "DMR";
+        case SMS_TRANSPORT_DMR_STANDARD:
+            return "DMR Standard";
+        case SMS_TRANSPORT_DMR_ETSI:
+            return "DMR ETSI";
+        case SMS_TRANSPORT_DMR_HYTERA:
+            return "DMR Hytera";
+        case SMS_TRANSPORT_DMR_DEFINED:
+            return "DMR Defined";
         case SMS_TRANSPORT_CW:
             return "CW";
         case SMS_TRANSPORT_HELL:
@@ -933,7 +941,7 @@ void _ui_drawSmsCompose(ui_state_t *ui_state)
                       ? "APRS Addressee"
                   : ui_state->sms_transport == SMS_TRANSPORT_M17
                       ? "M17 Callsign"
-                  : ui_state->sms_transport == SMS_TRANSPORT_DMR
+                  : (sms_history_dmrFormat(ui_state->sms_transport) >= 0)
                       ? "DMR ID" : "Recipient ID");
         gfx_print(layout.line3_large_pos, layout.input_font, TEXT_ALIGN_CENTER,
                   color_white, "%s", ui_state->new_sms_target);
@@ -958,7 +966,7 @@ static int _ui_getSmsInboxItem(char *buf, uint8_t max_len, uint8_t index)
         sniprintf(buf, max_len, "APRS from %s", entry->source_call);
     else if (entry->transport == SMS_TRANSPORT_M17)
         sniprintf(buf, max_len, "M17 from %s", entry->source_call);
-    else if (entry->transport == SMS_TRANSPORT_DMR)
+    else if (sms_history_dmrFormat(entry->transport) >= 0)
         sniprintf(buf, max_len, "DMR from %lu", (unsigned long)entry->source);
     else if ((entry->transport == SMS_TRANSPORT_RTTY) && (entry->source != 0U))
         sniprintf(buf, max_len, "RTTY from %lu",
@@ -995,7 +1003,7 @@ void _ui_drawSmsRead(ui_state_t *ui_state)
               color_white, "%s",
               entry->transport == SMS_TRANSPORT_RTTY ? "RTTY Message" :
               entry->transport == SMS_TRANSPORT_APRS ? "APRS Message" :
-              entry->transport == SMS_TRANSPORT_DMR  ? "DMR Message" :
+              (sms_history_dmrFormat(entry->transport) >= 0) ? "DMR Message" :
               entry->transport == SMS_TRANSPORT_M17  ? "M17 Message" :
                                                        "POCSAG Page");
     if ((entry->transport == SMS_TRANSPORT_APRS)
@@ -1004,7 +1012,7 @@ void _ui_drawSmsRead(ui_state_t *ui_state)
                         color_white, _ui_lineWidth(), "%s > %s",
                         entry->source_call, entry->destination_call);
     else if (((entry->transport == SMS_TRANSPORT_RTTY)
-              || (entry->transport == SMS_TRANSPORT_DMR))
+              || (sms_history_dmrFormat(entry->transport) >= 0))
              && (entry->source != 0U))
         gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_CENTER,
                   color_white, "From %lu", (unsigned long)entry->source);
