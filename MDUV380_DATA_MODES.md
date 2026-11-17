@@ -43,6 +43,7 @@ its unit tests on Linux; it says nothing about RF behaviour.
 | DMR voice | **Works** (0% BER on an MMDVM hotspot) | **Works**, but needs a strong signal and audio is sometimes rough | No |
 | DMR2 voice (DMR with Codec2) | Untested | Untested | No |
 | DMR SMS (Motorola TMS) | Untested | Untested | No |
+| DMR SMS (DMR Standard, ETSI, Hytera, defined) | Untested | Untested | No |
 | DMR position reports (LRRP) | Untested | Untested | No |
 | DMR data from a PC (host link) | Untested | Untested | No |
 | M17 | Existing software modem | Existing software decoder | Yes, for RX; mode hidden on stock builds |
@@ -309,7 +310,8 @@ On MD-UV3x0, long F1 opens the Messages menu from the VFO or Memory screen
 (see [MDUV380_MENU_TREE.md](MDUV380_MENU_TREE.md)). Compose → Transport
 opens a list: RTTY SMS (20 characters, numeric recipient ID), POCSAG (40
 characters, recipient RIC), APRS text (67 characters, recipient callsign),
-DMR (64 characters, recipient DMR ID), or CW, Hell (Hellschreiber) or DTMF
+DMR (64 characters, recipient DMR ID; DMR is Motorola TMS, and DMR
+Standard, DMR ETSI, DMR Hytera and DMR Defined send the other formats), or CW, Hell (Hellschreiber) or DTMF
 (52 characters, no recipient; DTMF takes 0–9, `*`, `#`, A–D only). A
 new message starts with the transport of the current channel or VFO mode
 (RTTY when that mode carries no messages). It then sends one transmission

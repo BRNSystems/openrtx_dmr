@@ -64,6 +64,13 @@ and stays standard AMBE+2 DMR.
   Service, the format BrandMeister and most DMR radios use: UDP port 4007 in
   IPv4, radio N at 12.N, UTF-16LE text, up to 64 characters. Received
   messages are acked when the sender asks, and repeats are dropped.
+- **Other message formats** (`protocols/data/dmr_sms.c`): received in
+  any of them, sent in the one of the transport. DMR Standard as AnyTone
+  radios send it (UDP port 5016, CR LF then UTF-16LE), ETSI IP text (port
+  5016, UTF-16BE), Hytera as AnyTone radios send it in H-SMS mode, and ETSI
+  defined short data text (`DD_HEAD`, sent ISO 8859-1). Only TMS has acks
+  and repeat detection. Messenger transports: DMR (TMS), DMR Standard, DMR
+  ETSI, DMR Hytera, DMR Defined; `rtxctl.py sms --format`.
 - **Position reports** (`protocols/data/dmr_lrrp.c`): Motorola LRRP
   location reports, UDP port 4001. Messages → DMR: Send Position sends the
   GPS fix to BrandMeister's APRS gateway for the own DMR ID (MCC999, MCC
@@ -225,6 +232,7 @@ Recipient (DMR ID) and Message. From the PC:
 
 ```sh
 scripts/rtxctl.py sms 2308094 "hello from the PC"
+scripts/rtxctl.py sms -f standard 2308094 "to an AnyTone"
 scripts/rtxctl.py monitor                   # received messages and packets
 ```
 
@@ -591,6 +599,7 @@ with read-only contacts and zones (the MD-UV3x0 driver writes channels only).
 | DMR2 voice | Yes | Yes | — (no DMR) | Untested |
 | DMR2 FID flag, muting | Yes | — | — | Untested |
 | DMR SMS (TMS) | Yes | Yes | — | Untested |
+| DMR SMS (DMR Standard, ETSI, Hytera, defined) | Yes | Yes | — | Untested |
 | DMR position reports (LRRP) | Yes | Yes | — | Untested |
 | DMR data, IP, files, raw bursts | Yes | Packet layer | — | Untested |
 | Host link control, keys, screen | Yes | Framing | **Tested** | Untested |
@@ -614,5 +623,6 @@ Known limits:
 
 References used: ETSI TS 102 361-1/-2/-3; MMDVMHost (FID handling), SDRTrunk
 (FID list), DSD-FME and ok-dmrlib (TMS and LRRP formats, test vectors),
-RadioFoundry (the LRRP report BrandMeister takes). No code was
+RadioFoundry (the LRRP report BrandMeister takes), dmrgo and the hbnet notes
+(the other text formats, test vectors). No code was
 copied from them; see `MDUV380_LICENSING.md`.

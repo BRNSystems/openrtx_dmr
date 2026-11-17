@@ -202,6 +202,10 @@ header and rate 1/2 blocks with a CRC-32 (ETSI TS 102 361-1 9.2.6, B.3.9).
   already in DMR or DMR2, as FM channels have no timeslot or colour code.
 * Private messages only, IPv4 headers uncompressed (SAP 4). Radios that
   send UDP/IP header compression (SAP 3) are not decoded yet.
+* The other text formats: DMR Standard (AnyTone), ETSI IP text, Hytera and
+  ETSI defined short data. `dmr_data.c` also builds and reads defined short
+  data packets (`DD_HEAD`), which carry the last two. Each format is a
+  messenger transport, so that a reply goes back in the format received.
 * `protocols/data/dmr_udp.c` builds and reads the IPv4 and UDP headers,
   shared by TMS and LRRP.
 * Position reports: `protocols/data/dmr_lrrp.c` builds the Motorola LRRP

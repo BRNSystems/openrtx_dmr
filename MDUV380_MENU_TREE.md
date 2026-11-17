@@ -60,7 +60,8 @@ one transmission per PTT press; release PTT before the next one.
 ```text
 Messages
 |-- New Message
-|   |-- Transport        list: RTTY / POCSAG / APRS text / DMR / CW / Hell / DTMF
+|   |-- Transport        list: RTTY / POCSAG / APRS text / M17 / DMR / DMR Standard /
+|   |                    DMR ETSI / DMR Hytera / DMR Defined / CW / Hell / DTMF
 |   |-- Recipient
 |   |-- Message
 |   `-- Send Now
