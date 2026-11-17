@@ -140,7 +140,8 @@ Latch is enabled. On T-TWR Plus, long VOLDOWN is used instead.
 | 9 | Toggle keypad lock |
 
 On MD-UV3x0, the mode cycle is FM → CW → SSTV → RTTY → POCSAG → OOK → APRS →
-M17 → DMR → DMR2 → FM on `_mod` builds, and the same without M17 on stock builds.
+M17 → DMR → DMR2 → YSF → FM on `_mod` builds, and the same without M17 and
+YSF on stock builds.
 The Macro Menu and main screen display these mode names.
 
 ## Settings

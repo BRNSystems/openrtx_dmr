@@ -224,6 +224,17 @@ header and rate 1/2 blocks with a CRC-32 (ETSI TS 102 361-1 9.2.6, B.3.9).
    a scope or SDR.
 4. TX to a hotspot: check the call appears with the right ID and talkgroup.
 
+## 2.8 System Fusion
+
+`protocols/YSF/` holds the frame coding (`Fich`, `Coding`, `FrameEncoder`,
+`FrameDecoder`) and the C4FM modem (`Modulator`, `Demodulator`). The
+convolutional code and Golay(24,12) are those of M17, and the demodulator
+uses the M17 correlator, synchronizer, clock recovery and deviation
+estimator. `OpMode_YSF` joins the modem to the DMR codec thread: the voice
+channel carries the 49 bits of an AMBE+2 frame, converted to and from the
+DMR frame the vocoder uses (`Coding::encodeVoice()`, `decodeVoice()`).
+The radio is set up as for M17. Tests: `YSF Frame Test`, `YSF Modem Test`.
+
 ## 3. Data Modes (current status in MDUV380_DATA_MODES.md)
 
 Protocol code is portable and host-tested; each mode has an OpMode that

@@ -47,6 +47,7 @@ its unit tests on Linux; it says nothing about RF behaviour.
 | DMR position reports (LRRP) | Untested | Untested | No |
 | DMR data from a PC (host link) | Untested | Untested | No |
 | M17 | Existing software modem | Existing software decoder | Yes, for RX; mode hidden on stock builds |
+| System Fusion voice (V/D mode 2, DN) | Untested; host tests pass | Untested; host tests pass | Yes, for TX and RX; mode hidden on stock builds |
 | RTTY | **Works** | Untested | RX only |
 | SMS over RTTY | Works (uses the RTTY transmitter) | Untested | RX only |
 | POCSAG | **Works**: an SDR decodes every codeword with a valid BCH | Untested | RX only |
@@ -130,6 +131,28 @@ burst.
 
 **Buffering.** RX playback starts once 6 AMBE frames (120 ms) are queued, and
 the end of a call plays out after 80 ms without new frames.
+
+### System Fusion
+
+Yaesu System Fusion voice in V/D mode 2 (DN), on the `_mod` builds only:
+the MCU needs the microphone and the discriminator, as for M17.
+
+- `protocols/YSF/`: frames (FICH, header and terminator callsigns, data
+  channel, voice channel) as MMDVMHost and MMDVM_CM build them, and a C4FM
+  modem: 4FSK at 4800 symbols per second, root raised cosine with a
+  roll-off of 0.2, ±2.7 kHz. The demodulator reuses the blocks of the M17
+  one.
+- Voice is AMBE+2, the DMR vocoder: each voice channel holds the 49 bits
+  of a DMR AMBE+2 frame, converted both ways, through the DMR codec thread.
+  The conversion is checked against the silence frames of MMDVM_CM.
+- `OpMode_YSF`: a preamble, a header, a frame per 100 ms of speech and a
+  terminator, from the own callsign to `ALL`, DG-ID 0. Received calls show
+  their caller, destination and DG-ID.
+- Not done: V/D mode 1 (DW), voice full rate (VW, IMBE), data, DG-ID
+  selection, channels in the codeplug (the VFO only).
+
+Untested on the radio. Check first against an MMDVM hotspot in YSF mode:
+the deviation (±2.7 kHz) and the polarity, which follows M17's.
 
 ### RTTY
 

@@ -125,6 +125,15 @@ behaviour, not copied code.
 (AGPL-3.0). No code is copied from them. `tests/unit/dmr_sms.cpp` uses
 ok-dmrlib's captured traffic and protocol bytes as test data.
 
+## References for System Fusion
+
+`protocols/YSF/` is our own code. The formats were written from MMDVMHost
+(GPL-2.0-or-later), MMDVM (GPL-2.0-or-later) and MMDVM_CM
+(GPL-2.0-or-later); no code is copied from them. `tests/unit/ysf_frame.cpp`
+uses the DMR and YSF silence frames of MMDVM_CM as test data, and
+`YSF/DSP.hpp` the filter of MMDVM, `rcosdesign(0.2, 8, sps, 'sqrt')`,
+generated again.
+
 ## Fine
 
 - Everything else the branch adds is GPL-3.0-or-later.
