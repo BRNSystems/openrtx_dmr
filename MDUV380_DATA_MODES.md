@@ -43,6 +43,7 @@ its unit tests on Linux; it says nothing about RF behaviour.
 | DMR voice | **Works** (0% BER on an MMDVM hotspot) | **Works**, but needs a strong signal and audio is sometimes rough | No |
 | DMR2 voice (DMR with Codec2) | Untested | Untested | No |
 | DMR SMS (Motorola TMS) | Untested | Untested | No |
+| DMR position reports (LRRP) | Untested | Untested | No |
 | DMR data from a PC (host link) | Untested | Untested | No |
 | M17 | Existing software modem | Existing software decoder | Yes, for RX; mode hidden on stock builds |
 | RTTY | **Works** | Untested | RX only |
@@ -319,6 +320,10 @@ the MD-UV3x0 CPS tables, and shows the latest eight. RTTY replies go to the
 sender ID, APRS replies to the sender callsign; POCSAG pages carry no sender,
 so replies go to the last destination. DMR replies go to the sender ID;
 received DMR messages are acked when the sender asks for it.
+
+Messages → DMR: Send Position sends the GPS fix as an LRRP report to
+BrandMeister's APRS gateway, on the current channel, which must be in DMR or
+DMR2. Received position reports land in the inbox as text.
 
 ## PC Host Link
 

@@ -64,6 +64,11 @@ and stays standard AMBE+2 DMR.
   Service, the format BrandMeister and most DMR radios use: UDP port 4007 in
   IPv4, radio N at 12.N, UTF-16LE text, up to 64 characters. Received
   messages are acked when the sender asks, and repeats are dropped.
+- **Position reports** (`protocols/data/dmr_lrrp.c`): Motorola LRRP
+  location reports, UDP port 4001. Messages → DMR: Send Position sends the
+  GPS fix to BrandMeister's APRS gateway for the own DMR ID (MCC999, MCC
+  being its first three digits), which forwards it to APRS-IS. Received
+  reports go to the inbox as text, `50.89154N 15.21016E 4km/h 324deg`.
 - **Link layer** (`dmr_UV3x0.cpp`): sends and receives data header (type 6)
   and rate 1/2 (type 7) bursts the way it sends the voice LC header. This is
   inferred from the burst types the HR_C6000 is known to handle and is the
@@ -130,6 +135,7 @@ they transmit on a stock radio. Hell and DTMF are transmit only.
 |---|---|
 | `DMR2 Codec2 Vocoder Test` | CRC-8, Codec2 frames in DMR frames, muting |
 | `DMR SMS Test` | CRC-32 and data header CRC on captured traffic, TMS from another implementation, packets of any SAP, limits |
+| `DMR LRRP Test` | Location reports captured by ok-dmrlib, round trips, the report layout BrandMeister takes, APRS gateway IDs |
 | `Host Link Frame Test` | SLIP and frame CRC, against vectors shared with the PC tool |
 | `Hellschreiber and DTMF Test` | Hell font, pixel order and timing; DTMF tones decoded back with Goertzel filters |
 | `scripts/test_rtxctl.py` | PC framing, debug text split, screen decoding, IP to DMR ID |
@@ -223,6 +229,10 @@ scripts/rtxctl.py monitor                   # received messages and packets
 ```
 
 Received messages also land in the radio's inbox.
+
+**Position reports**: on a DMR channel to BrandMeister, with a GPS fix,
+Messages → DMR: Send Position. The position appears on APRS-IS under the
+callsign registered for the DMR ID.
 
 **CW, Hellschreiber and DTMF** need no particular channel: the radio switches
 to the CW mode for the transmission and back.
@@ -581,6 +591,7 @@ with read-only contacts and zones (the MD-UV3x0 driver writes channels only).
 | DMR2 voice | Yes | Yes | — (no DMR) | Untested |
 | DMR2 FID flag, muting | Yes | — | — | Untested |
 | DMR SMS (TMS) | Yes | Yes | — | Untested |
+| DMR position reports (LRRP) | Yes | Yes | — | Untested |
 | DMR data, IP, files, raw bursts | Yes | Packet layer | — | Untested |
 | Host link control, keys, screen | Yes | Framing | **Tested** | Untested |
 | Spy, digital audio, PC PTT | Yes | — | — | Untested |
@@ -602,5 +613,6 @@ Known limits:
 - The talkgroup cannot be set over the host link.
 
 References used: ETSI TS 102 361-1/-2/-3; MMDVMHost (FID handling), SDRTrunk
-(FID list), DSD-FME and ok-dmrlib (TMS format, test vectors). No code was
+(FID list), DSD-FME and ok-dmrlib (TMS and LRRP formats, test vectors),
+RadioFoundry (the LRRP report BrandMeister takes). No code was
 copied from them; see `MDUV380_LICENSING.md`.

@@ -202,6 +202,14 @@ header and rate 1/2 blocks with a CRC-32 (ETSI TS 102 361-1 9.2.6, B.3.9).
   already in DMR or DMR2, as FM channels have no timeslot or colour code.
 * Private messages only, IPv4 headers uncompressed (SAP 4). Radios that
   send UDP/IP header compression (SAP 3) are not decoded yet.
+* `protocols/data/dmr_udp.c` builds and reads the IPv4 and UDP headers,
+  shared by TMS and LRRP.
+* Position reports: `protocols/data/dmr_lrrp.c` builds the Motorola LRRP
+  Triggered Location Report that BrandMeister forwards to APRS-IS (UDP port
+  4001, to the APRS gateway MCC999 of a seven-digit DMR ID), and reads any
+  location report. `OpMode_DMR` sends the GPS fix on request and publishes
+  received reports to the inbox as text. Formatting uses no printf: it runs
+  on the 512-byte rtx thread stack (`tests/unit/dmr_lrrp.cpp`).
 
 ### 2.7 Test plan (on the radio)
 

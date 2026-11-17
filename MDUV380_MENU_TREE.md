@@ -65,7 +65,8 @@ Messages
 |   |-- Message
 |   `-- Send Now
 |-- Inbox                latest 8 received messages
-`-- SSTV: Screen / SSTV: Test Card   [CONFIG_SSTV]
+|-- SSTV: Screen / SSTV: Test Card   [CONFIG_SSTV]
+`-- DMR: Send Position   GPS fix to the BrandMeister APRS gateway, DMR channel
 ```
 
 - **Transport** starts with the mode of the current channel or VFO (POCSAG,
