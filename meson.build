@@ -63,6 +63,8 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/data/ax25_demodulator.c',
                'openrtx/src/protocols/data/aprs.c',
                'openrtx/src/protocols/data/cw.c',
+               'openrtx/src/protocols/data/hell.c',
+               'openrtx/src/protocols/data/dtmf.c',
                'openrtx/src/protocols/data/sstv.c',
                'openrtx/src/protocols/data/sms_history.c',
                'openrtx/src/protocols/data/pocsag.c',
@@ -1424,6 +1426,10 @@ ax25_modulator_test = executable('ax25_modulator_test',
                                  sources : unit_test_src + ['tests/unit/ax25_modulator.cpp'],
                                  kwargs  : unit_test_opts)
 
+hell_dtmf_test = executable('hell_dtmf_test',
+                            sources : unit_test_src + ['tests/unit/hell_dtmf.cpp'],
+                            kwargs  : unit_test_opts)
+
 cw_test = executable('cw_test',
                       sources : unit_test_src + ['tests/unit/cw.cpp'],
                       kwargs  : unit_test_opts)
@@ -1498,6 +1504,7 @@ test('AX.25 frame Test', ax25_test)
 test('APRS position Test', aprs_test)
 test('AX.25 AFSK modulator Test', ax25_modulator_test)
 test('CW keyer Test', cw_test)
+test('Hellschreiber and DTMF Test', hell_dtmf_test)
 test('SSTV Martin M1 Test', sstv_test)
 test('SMS history Test', sms_history_test)
 test('TX power levels Test', tx_power_test)
