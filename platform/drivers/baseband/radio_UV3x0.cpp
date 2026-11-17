@@ -502,9 +502,15 @@ void radio_enableRx()
         gpio_setPin(UHF_LNA_EN);
     }
 
+    // Disarm the detector too, or a tone from the previous channel keeps
+    // reporting "tone squelch open" on a channel without one
     if(config->rxToneEn)
     {
         at1846s.enableRxCtcss(config->rxTone);
+    }
+    else
+    {
+        at1846s.disableRxCtcss();
     }
 
     radioStatus = RX;

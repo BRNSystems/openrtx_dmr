@@ -178,6 +178,16 @@ public:
     }
 
     /**
+     * Turn off reception CTCSS tone decoding, leaving the other bits of
+     * register 0x3A as they are.
+     */
+    void disableRxCtcss()
+    {
+        maskSetRegister(0x3A, 0x0008, 0x0000);  // Disable CTCSS2 freq. detection
+        i2c_writeReg16(0x4D, 0x0000);           // Clear CTCSS2 frequency reg.
+    }
+
+    /**
      * Check if CTCSS tone is detected when in RX mode.
      *
      * @return true if the RX CTCSS tone is being detected.

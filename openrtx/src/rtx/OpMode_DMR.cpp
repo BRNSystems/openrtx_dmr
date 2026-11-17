@@ -99,8 +99,9 @@ void OpMode_DMR::update(rtxStatus_t *const status, const bool newCfg)
     else
         platform_ledOff(RED);
 
-    // Green as in OpenGD77: on while locked on a DMR signal
-    if (callActive || rxSynced)
+    // Green as in OpenGD77: on while locked on a DMR signal, off in TX
+    bool receiving = (radioState != DMR_RADIO_TX) && (callActive || rxSynced);
+    if (receiving)
         platform_ledOn(GREEN);
     else
         platform_ledOff(GREEN);

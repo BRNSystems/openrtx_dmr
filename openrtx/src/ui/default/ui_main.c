@@ -497,13 +497,28 @@ void _ui_drawMainMEM(ui_state_t* ui_state)
     _ui_drawMainTop(ui_state);
     _ui_drawModeInfo(ui_state);
 
+    rtxStatus_t status = rtx_getCurrentStatus();
+    bool callShown = false;
+
     #ifdef CONFIG_M17
     // Show channel data if the OpMode is not M17 or there is no valid LSF data
-    rtxStatus_t status = rtx_getCurrentStatus();
-    if((status.opMode != OPMODE_M17) || (status.lsfOk == false))
+    if ((status.opMode == OPMODE_M17) && status.lsfOk)
+        callShown = true;
     #endif
+
+    #ifdef CONFIG_DMR
+    // A DMR call puts the caller on the channel name line
+    bool dmrCall = (status.opMode == OPMODE_DMR) && status.dmrRxActive
+                && (status.dmrRxSrc != 0);
+    #endif
+
+    if (callShown == false)
     {
-        _ui_drawBankChannel();
+    #ifdef CONFIG_DMR
+        if (dmrCall == false)
+    #endif
+            _ui_drawBankChannel();
+
         _ui_drawFrequency();
     }
 

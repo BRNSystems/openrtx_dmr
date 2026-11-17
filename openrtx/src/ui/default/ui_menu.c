@@ -1959,6 +1959,27 @@ void _ui_drawMacroTop()
     }
 }
 
+/*
+ * Right-hand macro entry: the value right-aligned, its key just left of it,
+ * so a long value such as "250mW" never runs over the key.
+ */
+static void drawMacroRightEntry(const point_t pos, const char *key,
+                                const bool showKey, const char *value)
+{
+    gfx_print(pos, layout.top_font, TEXT_ALIGN_RIGHT, color_white, "%s",
+              value);
+
+    if (showKey == false)
+        return;
+
+    uint16_t gap = gfx_getTextWidth(layout.top_font, " ");
+    uint16_t valueWidth = gfx_getTextWidth(layout.top_font, value);
+    point_t keyPos = { (uint16_t)(pos.x + valueWidth + gap), pos.y };
+
+    gfx_print(keyPos, layout.top_font, TEXT_ALIGN_RIGHT, yellow_fab413, "%s",
+              key);
+}
+
 bool _ui_drawMacroMenu(ui_state_t* ui_state)
 {
     // Header
@@ -2035,10 +2056,10 @@ bool _ui_drawMacroMenu(ui_state_t* ui_state)
                   yellow_fab413, "2");
         gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_CENTER,
                   color_white, "       CC-");
-        gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_RIGHT,
-                  yellow_fab413, "3        ");
-        gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_RIGHT,
-                  color_white, "CC%u+", last_state.channel.dmr.txColorCode);
+        char cc_str[8];
+        sniprintf(cc_str, sizeof(cc_str), "CC%u+",
+                  last_state.channel.dmr.txColorCode);
+        drawMacroRightEntry(layout.line1_pos, "3", true, cc_str);
     }
 #endif
 
@@ -2153,18 +2174,22 @@ bool _ui_drawMacroMenu(ui_state_t* ui_state)
     gfx_print(pos_2, layout.top_font, TEXT_ALIGN_CENTER,
               color_white, mode_str);
 
+    // Display the selected master TX power level.
+#ifdef CONFIG_MASTER_TX_POWER
+    bool showKey6 = true;
+#if defined(CONFIG_UI_NO_KEYBOARD)
+    showKey6 = (ui_state->macro_menu_selected == 5);
+#endif // CONFIG_UI_NO_KEYBOARD
+    drawMacroRightEntry(pos_2, "6", showKey6,
+                        tx_power_level_label(
+                            last_state.settings.masterTxPowerLevel));
+#else
 #if defined(CONFIG_UI_NO_KEYBOARD)
         if (ui_state->macro_menu_selected == 5)
 #endif // CONFIG_UI_NO_KEYBOARD
     gfx_print(pos_2, layout.top_font, TEXT_ALIGN_RIGHT,
               yellow_fab413, "6        ");
 
-    // Display the selected master TX power level.
-#ifdef CONFIG_MASTER_TX_POWER
-    gfx_print(pos_2, layout.top_font, TEXT_ALIGN_RIGHT, color_white,
-              "%s", tx_power_level_label(
-                          last_state.settings.masterTxPowerLevel));
-#else
     const uint32_t shownPower = last_state.channel.power;
     const unsigned int power_int = shownPower / 1000U;
     const unsigned int power_dec = (shownPower % 1000U) / 100U;

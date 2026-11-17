@@ -101,7 +101,9 @@ radio syncs to a DMR signal.
 
 **Transmit.** TX is shifted up by 3 kHz, as OpenGD77 does on this radio.
 Between bursts the AT1846S returns to RX, and goes back to TX 25 ms into the
-idle slot. The vocoder state is reset at the start of every call and every
+idle slot. If a burst starts before that, the RF transmit interrupt switches
+it at once, as OpenGD77 does; the debug build counts these as "rf late". The
+vocoder state is reset at the start of every call and every
 transmission. TX waits for two bursts of encoded audio before the first voice
 burst.
 

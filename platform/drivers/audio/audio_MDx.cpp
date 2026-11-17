@@ -64,6 +64,15 @@ static const struct PwmChannelCfg stm32pwm_cfg =
 };
 
 #if defined(PLATFORM_MDUV3x0) || defined (PLATFORM_DM1701)
+/*
+ * The HR_C6000 DAC FIFO holds 32 samples, 4 ms at 8 kHz, and is refilled
+ * only once empty. Polled every 4 ms, a poll landing just before the FIFO
+ * runs out waited another 4 ms, and the clock drift between the two chips
+ * made such gaps recur through the stream, distorting the audio. At 1 ms a
+ * gap is at most 8 samples.
+ */
+static constexpr long long DAC_POLL_MS = 1;
+
 static void *audio_thread(void *arg)
 {
     (void) arg;
@@ -86,7 +95,7 @@ static void *audio_thread(void *arg)
             oldVolume = state.volume;
         }
 
-        now += 4;
+        now += DAC_POLL_MS;
         sleepUntil(now);
     }
 
