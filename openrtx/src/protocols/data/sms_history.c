@@ -54,9 +54,10 @@ static uint16_t record_crc(struct sms_history_record *record)
 static bool transportValid(const uint8_t transport)
 {
     // Hellschreiber and DTMF are only sent: nothing received is stored
-    return ((transport >= SMS_TRANSPORT_RTTY) && (transport <= SMS_TRANSPORT_CW))
-           || (transport == SMS_TRANSPORT_M17)
-           || (sms_history_dmrFormat(transport) >= 0);
+    return ((transport >= SMS_TRANSPORT_RTTY)
+            && (transport <= SMS_TRANSPORT_CW))
+        || (transport == SMS_TRANSPORT_M17)
+        || (sms_history_dmrFormat(transport) >= 0);
 }
 
 uint8_t sms_history_dmrTransport(const uint8_t format)
@@ -95,11 +96,15 @@ static int read_record(struct sms_history_store *store, const uint32_t index,
     return 1;
 }
 
-static int find_latest(struct sms_history_store *store,
-                       struct sms_history_record *latest, uint32_t *latestIndex)
+/*
+ * Newest record between two slots, first included and end excluded.
+ */
+static int find_latest_in(struct sms_history_store *store, const uint32_t first,
+                          const uint32_t end, struct sms_history_record *latest,
+                          uint32_t *latestIndex)
 {
     bool found = false;
-    for (uint32_t index = 0U; index < SMS_HISTORY_CAPACITY; index++) {
+    for (uint32_t index = first; index < end; index++) {
         struct sms_history_record record;
         const int valid = read_record(store, index, &record);
         if (valid < 0)
@@ -111,6 +116,39 @@ static int find_latest(struct sms_history_store *store,
         }
     }
     return found ? 1 : 0;
+}
+
+/*
+ * Newest record: sectors fill in order, so it is in the sector whose first
+ * record is the newest; the whole ring is read only when no sector has a
+ * valid first record.
+ */
+static int find_latest(struct sms_history_store *store,
+                       struct sms_history_record *latest, uint32_t *latestIndex)
+{
+    const uint32_t perSector = SMS_HISTORY_RECORDS_PER_SECTOR;
+    struct sms_history_record head = { 0 };
+    uint32_t headIndex = 0U;
+    bool found = false;
+
+    for (uint32_t sector = 0U; sector < SMS_HISTORY_SECTOR_COUNT; sector++) {
+        struct sms_history_record record;
+        const int valid = read_record(store, sector * perSector, &record);
+        if (valid < 0)
+            return valid;
+        if ((valid > 0) && (!found || (record.sequence > head.sequence))) {
+            head = record;
+            headIndex = sector * perSector;
+            found = true;
+        }
+    }
+
+    if (found == false)
+        return find_latest_in(store, 0U, SMS_HISTORY_CAPACITY, latest,
+                              latestIndex);
+
+    return find_latest_in(store, headIndex, headIndex + perSector, latest,
+                          latestIndex);
 }
 
 static bool record_erased(struct sms_history_store *store, const uint32_t index,
@@ -203,9 +241,133 @@ int sms_history_append(struct sms_history_store *store,
                                 &record, sizeof(record));
 }
 
+static void entry_from_record(struct sms_history_entry *entry,
+                              const struct sms_history_record *record,
+                              const uint32_t index)
+{
+    entry->sequence = record->sequence;
+    entry->slot = (uint16_t)index;
+    entry->source = record->source;
+    entry->destination = record->destination;
+    entry->transport = record->transport;
+    entry->text_length = record->text_length;
+    memcpy(entry->text, record->text, record->text_length);
+    entry->text[record->text_length] = '\0';
+    memcpy(entry->source_call, record->source_call, sizeof(entry->source_call));
+    entry->source_call[sizeof(entry->source_call) - 1U] = '\0';
+    memcpy(entry->destination_call, record->destination_call,
+           sizeof(entry->destination_call));
+    entry->destination_call[sizeof(entry->destination_call) - 1U] = '\0';
+}
+
+int sms_history_span(struct sms_history_store *store,
+                     struct sms_history_span *span)
+{
+    uint32_t newestSeq = 0U;
+    uint32_t oldestSeq = 0U;
+
+    memset(span, 0, sizeof(*span));
+    for (uint32_t index = 0U; index < SMS_HISTORY_CAPACITY; index++) {
+        struct sms_history_record record;
+        const int valid = read_record(store, index, &record);
+        if (valid < 0)
+            return valid;
+        if (valid == 0)
+            continue;
+
+        if ((span->count == 0U) || (record.sequence > newestSeq)) {
+            newestSeq = record.sequence;
+            span->newest = (uint16_t)index;
+        }
+        if ((span->count == 0U) || (record.sequence < oldestSeq)) {
+            oldestSeq = record.sequence;
+            span->oldest = (uint16_t)index;
+        }
+        span->count++;
+    }
+
+    return 0;
+}
+
+/*
+ * Next slot, towards older or newer records.
+ */
+static uint32_t step_slot(const uint32_t index, const bool older)
+{
+    if (older)
+        return (index + SMS_HISTORY_CAPACITY - 1U) % SMS_HISTORY_CAPACITY;
+
+    return (index + 1U) % SMS_HISTORY_CAPACITY;
+}
+
+/*
+ * Entering a sector from one end, with no record there: when the other end
+ * has none either, the sector is unused, and the walk goes to its other end
+ * at once. Returns the slots skipped.
+ */
+static int skip_unused_sector(struct sms_history_store *store, uint32_t *index,
+                              const bool older)
+{
+    const uint32_t perSector = SMS_HISTORY_RECORDS_PER_SECTOR;
+    const uint32_t inSector = *index % perSector;
+    const bool entering = older ? (inSector == (perSector - 1U)) :
+                                  (inSector == 0U);
+    if (entering == false)
+        return 0;
+
+    const uint32_t otherEnd = older ? (*index - inSector) :
+                                      (*index + perSector - 1U);
+    struct sms_history_record record;
+    const int valid = read_record(store, otherEnd, &record);
+    if (valid != 0)
+        return valid;
+
+    *index = otherEnd;
+    return (int)(perSector - 1U);
+}
+
+int sms_history_read_from(struct sms_history_store *store, uint16_t slot,
+                          const bool older, struct sms_history_entry *entries,
+                          const size_t capacity, size_t *count)
+{
+    uint32_t index = slot % SMS_HISTORY_CAPACITY;
+    uint32_t previous = 0U;
+
+    *count = 0U;
+    for (uint32_t steps = 0U;
+         (steps < SMS_HISTORY_CAPACITY) && (*count < capacity);
+         steps++, index = step_slot(index, older)) {
+        struct sms_history_record record;
+        const int valid = read_record(store, index, &record);
+        if (valid < 0)
+            return valid;
+
+        if (valid == 0) {
+            const int skipped = skip_unused_sector(store, &index, older);
+            if (skipped < 0)
+                return skipped;
+            steps += (uint32_t)skipped;
+            continue;
+        }
+
+        // Past the end: the walk came round to the other end of the ring
+        bool wrapped = older ? (record.sequence >= previous) :
+                               (record.sequence <= previous);
+        if ((*count > 0U) && wrapped)
+            break;
+
+        entry_from_record(&entries[*count], &record, index);
+        previous = record.sequence;
+        (*count)++;
+    }
+
+    return 0;
+}
+
 static void insert_recent(struct sms_history_entry *entries, size_t *count,
                           const size_t capacity,
-                          const struct sms_history_record *record)
+                          const struct sms_history_record *record,
+                          const uint32_t index)
 {
     size_t position = 0U;
     while ((position < *count)
@@ -221,22 +383,7 @@ static void insert_recent(struct sms_history_entry *entries, size_t *count,
         end--;
     }
 
-    entries[position].sequence = record->sequence;
-    entries[position].source = record->source;
-    entries[position].destination = record->destination;
-    entries[position].transport = record->transport;
-    entries[position].text_length = record->text_length;
-    memcpy(entries[position].text, record->text, record->text_length);
-    entries[position].text[record->text_length] = '\0';
-    memcpy(entries[position].source_call, record->source_call,
-           sizeof(entries[position].source_call));
-    entries[position].source_call[sizeof(entries[position].source_call) - 1U] =
-        '\0';
-    memcpy(entries[position].destination_call, record->destination_call,
-           sizeof(entries[position].destination_call));
-    entries[position]
-        .destination_call[sizeof(entries[position].destination_call) - 1U] =
-        '\0';
+    entry_from_record(&entries[position], record, index);
     if (*count < capacity)
         (*count)++;
 }
@@ -256,7 +403,7 @@ int sms_history_read_recent(struct sms_history_store *store,
         if (valid < 0)
             return valid;
         if (valid > 0)
-            insert_recent(entries, count, capacity, &record);
+            insert_recent(entries, count, capacity, &record, index);
     }
     return 0;
 }
@@ -306,6 +453,23 @@ int sms_history_default_append(const struct sms_history_entry *entry)
     if (!defaultStoreInitialized)
         return -ENODEV;
     return sms_history_append(&defaultStore, entry);
+}
+
+int sms_history_default_span(struct sms_history_span *span)
+{
+    if (!defaultStoreInitialized)
+        return -ENODEV;
+    return sms_history_span(&defaultStore, span);
+}
+
+int sms_history_default_read_from(const uint16_t slot, const bool older,
+                                  struct sms_history_entry *entries,
+                                  const size_t capacity, size_t *count)
+{
+    if (!defaultStoreInitialized)
+        return -ENODEV;
+    return sms_history_read_from(&defaultStore, slot, older, entries, capacity,
+                                 count);
 }
 
 int sms_history_default_read_recent(struct sms_history_entry *entries,

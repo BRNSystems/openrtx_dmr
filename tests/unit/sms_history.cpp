@@ -133,3 +133,127 @@ TEST_CASE("SMS history persists APRS call signs", "[sms][aprs]")
     REQUIRE(std::string(recent[0].destination_call) == "K1ABC");
     REQUIRE(std::string(recent[0].text) == "TEST");
 }
+/**
+ * A history of count entries, numbered from 0, in an erased flash.
+ */
+static void fillHistory(struct sms_history_store *store, const uint32_t count)
+{
+    static const struct sms_history_storage storage = { fakeRead, fakeWrite,
+                                                        fakeErase };
+
+    flash.fill(0xFFU);
+    REQUIRE(sms_history_init(store, &storage, nullptr) == 0);
+    for (uint32_t i = 0U; i < count; i++) {
+        const struct sms_history_entry entry = makeEntry(i);
+        REQUIRE(sms_history_append(store, &entry) == 0);
+    }
+}
+
+TEST_CASE("SMS history pages through the inbox", "[sms]")
+{
+    struct sms_history_store store;
+    struct sms_history_span span;
+    struct sms_history_entry page[8];
+    size_t count = 0U;
+
+    SECTION("Empty")
+    {
+        fillHistory(&store, 0U);
+        REQUIRE(sms_history_span(&store, &span) == 0);
+        REQUIRE(span.count == 0U);
+        REQUIRE(sms_history_read_from(&store, 0U, true, page, 8U, &count) == 0);
+        REQUIRE(count == 0U);
+    }
+
+    SECTION("Spread over sectors, the rest of the ring unused")
+    {
+        const uint32_t total = 100U;
+        fillHistory(&store, total);
+        REQUIRE(sms_history_span(&store, &span) == 0);
+        REQUIRE(span.count == total);
+
+        // Newest first, then on from the last one read
+        REQUIRE(
+            sms_history_read_from(&store, span.newest, true, page, 8U, &count)
+            == 0);
+        REQUIRE(count == 8U);
+        REQUIRE(page[0].sequence == total - 1U);
+        REQUIRE(page[7].sequence == total - 8U);
+        REQUIRE(
+            sms_history_read_from(&store, page[7].slot, true, page, 8U, &count)
+            == 0);
+        REQUIRE(page[0].sequence == total - 8U);
+
+        // The oldest ones, and nothing beyond them
+        REQUIRE(
+            sms_history_read_from(&store, span.oldest, true, page, 8U, &count)
+            == 0);
+        REQUIRE(count == 1U);
+        REQUIRE(page[0].sequence == 0U);
+        REQUIRE(
+            sms_history_read_from(&store, span.oldest, false, page, 8U, &count)
+            == 0);
+        REQUIRE(count == 8U);
+        REQUIRE(page[7].sequence == 7U);
+
+        // Nothing newer than the newest
+        REQUIRE(
+            sms_history_read_from(&store, span.newest, false, page, 8U, &count)
+            == 0);
+        REQUIRE(count == 1U);
+    }
+
+    SECTION("Ring wrapped round")
+    {
+        const uint32_t total = SMS_HISTORY_CAPACITY + 50U;
+        fillHistory(&store, total);
+        REQUIRE(sms_history_span(&store, &span) == 0);
+
+        // A sector is erased ahead of the newest records
+        const uint32_t erased = SMS_HISTORY_RECORDS_PER_SECTOR
+                              - (50U % SMS_HISTORY_RECORDS_PER_SECTOR);
+        REQUIRE(span.count == SMS_HISTORY_CAPACITY - erased);
+
+        REQUIRE(
+            sms_history_read_from(&store, span.newest, true, page, 8U, &count)
+            == 0);
+        REQUIRE(page[0].sequence == total - 1U);
+
+        // Across the end of the ring, older and newer
+        uint16_t slot = span.newest;
+        uint32_t seen = 0U;
+        uint32_t expected = total - 1U;
+        do {
+            REQUIRE(sms_history_read_from(&store, slot, true, page, 8U, &count)
+                    == 0);
+            for (size_t i = (seen == 0U) ? 0U : 1U; i < count; i++) {
+                REQUIRE(page[i].sequence == expected);
+                expected--;
+                seen++;
+            }
+            slot = page[count - 1U].slot;
+        } while (count == 8U);
+        REQUIRE(seen == span.count);
+
+        REQUIRE(
+            sms_history_read_from(&store, span.oldest, false, page, 8U, &count)
+            == 0);
+        REQUIRE(count == 8U);
+        REQUIRE(page[0].sequence == total - span.count);
+        REQUIRE(page[7].sequence == total - span.count + 7U);
+    }
+
+    SECTION("Damaged records are skipped")
+    {
+        fillHistory(&store, 10U);
+        flash[5U * SMS_HISTORY_RECORD_SIZE] = 0x00U;
+        REQUIRE(sms_history_span(&store, &span) == 0);
+        REQUIRE(span.count == 9U);
+        REQUIRE(
+            sms_history_read_from(&store, span.newest, true, page, 8U, &count)
+            == 0);
+        REQUIRE(count == 8U);
+        REQUIRE(page[3].sequence == 6U);
+        REQUIRE(page[4].sequence == 4U);
+    }
+}

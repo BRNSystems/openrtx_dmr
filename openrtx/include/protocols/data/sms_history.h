@@ -7,6 +7,7 @@
 #ifndef SMS_HISTORY_H
 #define SMS_HISTORY_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -16,7 +17,7 @@ extern "C" {
 
 #define SMS_HISTORY_TEXT_SIZE 68U
 #define SMS_HISTORY_SECTOR_SIZE 4096U
-#define SMS_HISTORY_SECTOR_COUNT 4U
+#define SMS_HISTORY_SECTOR_COUNT 64U
 #define SMS_HISTORY_RECORD_SIZE 112U
 #define SMS_HISTORY_RECORDS_PER_SECTOR \
     (SMS_HISTORY_SECTOR_SIZE / SMS_HISTORY_RECORD_SIZE)
@@ -40,6 +41,7 @@ enum sms_transport {
 
 struct sms_history_entry {
     uint32_t sequence;
+    uint16_t slot; ///< Where the entry is stored, for sms_history_read_from().
     uint32_t source;
     uint32_t destination;
     uint8_t transport;
@@ -69,6 +71,41 @@ int sms_history_init(struct sms_history_store *store,
 int sms_history_append(struct sms_history_store *store,
                        const struct sms_history_entry *entry);
 
+/**
+ * Messages stored, and where the newest and the oldest are.
+ */
+struct sms_history_span {
+    uint32_t count;  ///< Messages stored.
+    uint16_t newest; ///< Slot of the newest message.
+    uint16_t oldest; ///< Slot of the oldest message.
+};
+
+/**
+ * Count the messages stored, reading every slot: once, when the inbox opens.
+ *
+ * @param store: history store.
+ * @param span: filled with the count and the newest and oldest slots.
+ * @return 0, or a negative errno value of the storage.
+ */
+int sms_history_span(struct sms_history_store *store,
+                     struct sms_history_span *span);
+
+/**
+ * Read messages from a slot on, towards older or newer ones, skipping
+ * damaged slots: a page of the inbox, without reading the others.
+ *
+ * @param store: history store.
+ * @param slot: slot of the first message read, as a span or an entry gives.
+ * @param older: true to read towards older messages, false towards newer.
+ * @param entries: destination, in the order read.
+ * @param capacity: entries to read at most.
+ * @param count: filled with the entries read, fewer at either end.
+ * @return 0, or a negative errno value of the storage.
+ */
+int sms_history_read_from(struct sms_history_store *store, uint16_t slot,
+                          bool older, struct sms_history_entry *entries,
+                          size_t capacity, size_t *count);
+
 /** Read the newest messages first, up to capacity entries. */
 int sms_history_read_recent(struct sms_history_store *store,
                             struct sms_history_entry *entries, size_t capacity,
@@ -96,6 +133,14 @@ int sms_history_default_init(void);
 
 /** Append through the target's initialized external-flash history ring. */
 int sms_history_default_append(const struct sms_history_entry *entry);
+
+/** sms_history_span() on the target's external-flash ring. */
+int sms_history_default_span(struct sms_history_span *span);
+
+/** sms_history_read_from() on the target's external-flash ring. */
+int sms_history_default_read_from(uint16_t slot, bool older,
+                                  struct sms_history_entry *entries,
+                                  size_t capacity, size_t *count);
 
 /** Read recent entries from the target's initialized external-flash ring. */
 int sms_history_default_read_recent(struct sms_history_entry *entries,
