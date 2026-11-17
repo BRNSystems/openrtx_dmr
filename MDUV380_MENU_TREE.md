@@ -60,7 +60,7 @@ one transmission per PTT press; release PTT before the next one.
 ```text
 Messages
 |-- New Message
-|   |-- Transport        list: RTTY / POCSAG / APRS text / DMR / CW
+|   |-- Transport        list: RTTY / POCSAG / APRS text / DMR / CW / Hell / DTMF
 |   |-- Recipient
 |   |-- Message
 |   `-- Send Now
@@ -81,6 +81,9 @@ Messages
     characters. Sent on the current channel, which must be in DMR or DMR2.
   - **CW** [CONFIG_CW]: no recipient; message up to 52 characters, at the
     speed and keying set in Settings → CW.
+  - **Hell** [CONFIG_CW]: Hellschreiber, a keyed 1000 Hz tone, no
+    recipient; up to 52 characters.
+  - **DTMF** [CONFIG_CW]: digits 0–9, `*`, `#`, A–D, no recipient.
 - **Send Now** switches to the selected mode, sends once, then returns to the
   mode that was active before. DMR sends in the current mode.
 - **Inbox:** Enter opens a message, and Enter there starts a reply. RTTY

@@ -74,7 +74,11 @@ and stays standard AMBE+2 DMR.
 ### 1.3 Messenger changes
 
 - Messages → New Message → **Transport** opens a list: RTTY, POCSAG, APRS
-  text, **DMR**, **CW**.
+  text, **DMR**, **CW**, **Hell**, **DTMF**.
+- **Hellschreiber** (Feld-Hell, `protocols/data/hell.c`): text as a keyed
+  1000 Hz tone, 245 pixels a second, read on fldigi or any SDR waterfall.
+- **DTMF** (`protocols/data/dtmf.c`): digit strings, 100 ms tones and gaps,
+  for repeater control and identification.
 - CW messages are a transport like the others (no recipient). The separate
   CW item left the Messages menu; CW speed and keying moved back to
   Settings → CW.
@@ -86,6 +90,12 @@ and stays standard AMBE+2 DMR.
 | APRS text | Callsign | 67 |
 | DMR | DMR ID | 64 |
 | CW | — | 52 |
+| Hell (Hellschreiber) | — | 52 |
+| DTMF | — | 52 digits: 0–9, `*`, `#`, A–D |
+
+CW, Hell and DTMF are sent by the CW mode from the CW message (Settings →
+CW → Message, which the messenger overwrites), through the MCU audio path:
+they transmit on a stock radio. Hell and DTMF are transmit only.
 
 ### 1.4 Host link and `rtxctl.py`
 
@@ -121,6 +131,7 @@ and stays standard AMBE+2 DMR.
 | `DMR2 Codec2 Vocoder Test` | CRC-8, Codec2 frames in DMR frames, muting |
 | `DMR SMS Test` | CRC-32 and data header CRC on captured traffic, TMS from another implementation, packets of any SAP, limits |
 | `Host Link Frame Test` | SLIP and frame CRC, against vectors shared with the PC tool |
+| `Hellschreiber and DTMF Test` | Hell font, pixel order and timing; DTMF tones decoded back with Goertzel filters |
 | `scripts/test_rtxctl.py` | PC framing, debug text split, screen decoding, IP to DMR ID |
 | Emulator, by hand | ping, status, frequency, mode, power, errors, keys, screen mirror |
 
@@ -212,6 +223,15 @@ scripts/rtxctl.py monitor                   # received messages and packets
 ```
 
 Received messages also land in the radio's inbox.
+
+**CW, Hellschreiber and DTMF** need no particular channel: the radio switches
+to the CW mode for the transmission and back.
+
+```sh
+scripts/rtxctl.py cw "CQ DE OM1ABC"         # at the CW speed and keying
+scripts/rtxctl.py hell "CQ DE OM1ABC"       # read it in fldigi, Feld-Hell
+scripts/rtxctl.py dtmf "*12345#"            # repeater control
+```
 
 ### 2.6 DMR2 voice
 
@@ -389,7 +409,7 @@ numbers, whatever the radio's C library uses):
 | 0x05 | SET_DMR | colour code u8 (0–15), timeslot u8 (1–2) | — |
 | 0x06 | SET_POWER | mW u32 | — |
 | 0x07 | SET_EVENTS | mask u8 (3.4) | — |
-| 0x10 | SEND_SMS | transport u8 (4 = DMR), destination u32, ASCII text ≤ 64 | — |
+| 0x10 | SEND_SMS | transport u8, destination u32, ASCII text | — |
 | 0x11 | SEND_DMR_DATA | destination u32, SAP u8, flags u8 (bit 0 group), data ≤ 500 | — then `DMR_TX_DONE` |
 | 0x12 | SEND_DMR_BURSTS | 2–42 × 12 B: data header, rate 1/2 blocks | — then `DMR_TX_DONE` |
 | 0x20 | KEY | keys u32 (3.6), flags u8 (bit 0 long press) | — |
@@ -402,8 +422,12 @@ Notes:
 - SET_FREQ, SET_MODE, SET_DMR and SET_POWER edit the active channel or VFO
   and ask the UI to reconfigure the radio. Switching to DMR or DMR2 from
   another mode applies the DMR defaults; switching to FM clears the tones.
-- SEND_SMS, SEND_DMR_DATA and SEND_DMR_BURSTS need the channel in DMR or
-  DMR2 (EPERM). One packet at a time: EBUSY until `DMR_TX_DONE`.
+- SEND_SMS with transport 4 (DMR, text ≤ 64) needs the channel in DMR or
+  DMR2 (EPERM). Transports 5, 6, 7 (CW, Hell, DTMF, text ≤ 52, destination
+  ignored) switch to the CW mode for the transmission, then back; DTMF
+  accepts only DTMF digits (EINVAL). Other transports answer ENOTSUP.
+- SEND_DMR_DATA and SEND_DMR_BURSTS need the channel in DMR or DMR2
+  (EPERM). One packet at a time: EBUSY until `DMR_TX_DONE`.
 - PTT keys DMR and DMR2 only; the PC's audio replaces the microphone (silence
   if the PC is late). It is released `HOSTLINK_PTT_HOLD_MS` (2 s) after the
   last PTT command or audio frame: send PTT every second while holding.
@@ -464,7 +488,8 @@ control, or the data header.
 **Modes** (`enum opmode`): 1 FM, 2 DMR, 3 M17, 4 RTTY, 5 POCSAG, 6 OOK,
 7 APRS, 8 CW, 9 SSTV, 10 DMR2. Modes not built for the radio answer EINVAL.
 
-**Transports** (`enum sms_transport`): 1 RTTY, 2 POCSAG, 3 APRS, 4 DMR, 5 CW.
+**Transports** (`enum sms_transport`): 1 RTTY, 2 POCSAG, 3 APRS, 4 DMR, 5 CW,
+6 Hell, 7 DTMF.
 
 **Keys** (`enum key`, bit masks): 0–9 bits 0–9, `*` 10, `#` 11, ENTER 12,
 ESC 13, UP 14, DOWN 15, LEFT 16, RIGHT 17, MONI 18, F1–F6 19–24, VOLUP 25,
@@ -561,6 +586,7 @@ with read-only contacts and zones (the MD-UV3x0 driver writes channels only).
 | Spy, digital audio, PC PTT | Yes | — | — | Untested |
 | Debug text sharing the port | Yes | PC split | — | Untested |
 | Messenger transport list | Yes | — | — | Untested |
+| Hellschreiber, DTMF | Yes | Yes | — | Untested |
 
 Known limits:
 

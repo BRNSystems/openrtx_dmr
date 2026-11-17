@@ -50,6 +50,8 @@ its unit tests on Linux; it says nothing about RF behaviour.
 | POCSAG | **Works**: an SDR decodes every codeword with a valid BCH | Untested | RX only |
 | APRS position / text | **Works** | Untested | RX only |
 | CW | **Works**; carrier keying had carrier drift and lower output than FM, drift fix not yet tested (see below) | Audio keying only, untested | RX only |
+| Hellschreiber (Feld-Hell) | Untested; host tests pass | Not implemented | — |
+| DTMF | Untested; host tests pass | Not implemented | — |
 | SSTV (Martin M1) | **Works**, test card and live screen | Not implemented | — |
 | OOK fixed-code | Not yet tested over RF | Not possible with current hardware | — |
 | FLEX, ERMES | Not implemented | Not implemented | RX would need it |
@@ -306,7 +308,8 @@ On MD-UV3x0, long F1 opens the Messages menu from the VFO or Memory screen
 (see [MDUV380_MENU_TREE.md](MDUV380_MENU_TREE.md)). Compose → Transport
 opens a list: RTTY SMS (20 characters, numeric recipient ID), POCSAG (40
 characters, recipient RIC), APRS text (67 characters, recipient callsign),
-DMR (64 characters, recipient DMR ID) or CW (52 characters, no recipient). A
+DMR (64 characters, recipient DMR ID), or CW, Hell (Hellschreiber) or DTMF
+(52 characters, no recipient; DTMF takes 0–9, `*`, `#`, A–D only). A
 new message starts with the transport of the current channel or VFO mode
 (RTTY when that mode carries no messages). It then sends one transmission
 and returns to the previous mode. DMR messages are sent on the current
