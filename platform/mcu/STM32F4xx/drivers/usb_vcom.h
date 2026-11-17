@@ -29,6 +29,7 @@ int vcom_init();
 
 /**
 * Write a block of data. This function blocks until all data have been sent.
+* Thread safe: a block is never mixed with another thread's.
 * \param buffer buffer where take data to write.
 * \param size buffer size
 * \return number of bytes written or a negative number on failure.

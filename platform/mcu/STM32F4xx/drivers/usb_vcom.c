@@ -7,6 +7,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stdbool.h>
+#include <pthread.h>
 #include "usbd_core.h"
 #include "usb_defines.h"
 #include "usbd_desc.h"
@@ -44,6 +45,7 @@ struct rb
 rxRingBuf;
 
 bool txDone;    /* Flag for end of data transmission. */
+static pthread_mutex_t writeMutex = PTHREAD_MUTEX_INITIALIZER;
 
 /* USB CDC device Configuration Descriptor */
 uint8_t usbd_cdc_CfgDesc[USB_CDC_CONFIG_DESC_SIZ] =
@@ -207,6 +209,11 @@ int vcom_init()
 
 ssize_t vcom_writeBlock(const void* buf, size_t len)
 {
+    ssize_t ret = len;
+
+    // One transfer at a time: printf and the host link share the port
+    pthread_mutex_lock(&writeMutex);
+
     txDone = false;
     DCD_EP_Tx (&USB_OTG_dev, CDC_IN_EP, (uint8_t*) buf, len);
 
@@ -219,11 +226,13 @@ ssize_t vcom_writeBlock(const void* buf, size_t len)
         if(timeout > 500)
         {
             DCD_EP_Flush(&USB_OTG_dev, CDC_IN_EP);
-            return -1;
+            ret = -1;
+            break;
         }
     }
 
-    return len;
+    pthread_mutex_unlock(&writeMutex);
+    return ret;
 }
 
 ssize_t vcom_readBlock(void* buf, size_t len)
