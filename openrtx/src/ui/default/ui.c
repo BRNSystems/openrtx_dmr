@@ -2089,18 +2089,95 @@ static void _ui_sms_beginCompose(ui_state_t *ui_state,
     state.ui_screen = SMS_COMPOSE;
 }
 
+/*
+ * Inbox rows on screen, which are the rows loaded.
+ */
+static uint8_t _ui_sms_inboxRows(void)
+{
+    uint8_t rows = _ui_menuRows();
+
+    if (rows > ARRAY_SIZE(ui_state.sms_history))
+        rows = ARRAY_SIZE(ui_state.sms_history);
+
+    return rows;
+}
+
+/*
+ * Load the rows from message first on, from the rows loaded: the inbox
+ * holds thousands of messages, of which only the rows on screen are read.
+ */
+static void _ui_sms_loadRows(ui_state_t *ui_state, const uint16_t first)
+{
+    struct sms_history_entry *rows = ui_state->sms_history;
+    const uint8_t count = _ui_sms_inboxRows();
+    uint16_t slot = ui_state->sms_inbox_newest;
+    bool older = true;
+    size_t read = 0U;
+
+    // Moves of one row start from the rows loaded, when a screen of them is
+    const bool loaded = (count > 1U) && (ui_state->sms_history_count == count);
+
+    if (loaded && (first == (ui_state->sms_inbox_first + 1U))) {
+        // One row down: on from the second row
+        slot = rows[1].slot;
+    } else if (loaded && ((first + 1U) == ui_state->sms_inbox_first)) {
+        // One row up: the message before the first row, then on from it
+        struct sms_history_entry newer[2];
+        if ((sms_history_default_read_from(rows[0].slot, false, newer, 2U,
+                                           &read) == 0)
+            && (read == 2U))
+            slot = newer[1].slot;
+    } else if (first > 0U) {
+        // The last rows: from the oldest message, then in reverse
+        slot = ui_state->sms_inbox_oldest;
+        older = false;
+    }
+
+    if (sms_history_default_read_from(slot, older, rows, count, &read) < 0)
+        read = 0U;
+
+    for (size_t i = 0U; (older == false) && (i < (read / 2U)); i++) {
+        struct sms_history_entry swap = rows[i];
+        rows[i] = rows[read - 1U - i];
+        rows[read - 1U - i] = swap;
+    }
+
+    ui_state->sms_history_count = (uint8_t)read;
+    ui_state->sms_inbox_first = first;
+}
+
+/*
+ * Select a message, scrolling as menu lists do: the selection is on the
+ * last row once past the first screen.
+ */
+static void _ui_sms_inboxSelect(ui_state_t *ui_state, const uint16_t selected)
+{
+    const uint8_t rows = _ui_sms_inboxRows();
+    uint16_t first = 0U;
+
+    if (selected >= rows)
+        first = selected - rows + 1U;
+
+    ui_state->sms_inbox_selected = selected;
+    if (first != ui_state->sms_inbox_first)
+        _ui_sms_loadRows(ui_state, first);
+}
+
 static void _ui_sms_loadInbox(ui_state_t *ui_state)
 {
-    size_t count = 0U;
-    if (sms_history_default_read_recent(ui_state->sms_history,
-                                        sizeof(ui_state->sms_history) /
-                                            sizeof(ui_state->sms_history[0]),
-                                        &count) < 0)
-        count = 0U;
+    struct sms_history_span span;
 
-    ui_state->sms_history_count = (uint8_t)count;
+    if (sms_history_default_span(&span) < 0)
+        span.count = 0U;
+
+    ui_state->sms_inbox_total = (uint16_t)span.count;
+    ui_state->sms_inbox_newest = span.newest;
+    ui_state->sms_inbox_oldest = span.oldest;
+    ui_state->sms_inbox_selected = 0U;
     ui_state->sms_history_selected = 0U;
+    ui_state->sms_history_count = 0U;
     ui_state->menu_selected = 0U;
+    _ui_sms_loadRows(ui_state, 0U);
     state.ui_screen = SMS_INBOX;
 }
 
@@ -2853,26 +2930,31 @@ void ui_updateFSM(bool *sync_rtx)
                     state.ui_screen = SMS_COMPOSE;
                 }
                 break;
-            case SMS_INBOX:
+            case SMS_INBOX: {
+                const uint16_t total = ui_state.sms_inbox_total;
+                const uint16_t selected = ui_state.sms_inbox_selected;
                 if ((msg.keys & KEY_UP || msg.keys & KNOB_LEFT) &&
-                    (ui_state.sms_history_count > 0U)) {
-                    ui_state.menu_selected =
-                        (ui_state.menu_selected + ui_state.sms_history_count - 1U) %
-                        ui_state.sms_history_count;
+                    (total > 0U)) {
+                    _ui_sms_inboxSelect(&ui_state, (selected == 0U)
+                                                       ? (total - 1U)
+                                                       : (selected - 1U));
                 } else if ((msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT) &&
-                           (ui_state.sms_history_count > 0U)) {
-                    ui_state.menu_selected =
-                        (ui_state.menu_selected + 1U) %
-                        ui_state.sms_history_count;
+                           (total > 0U)) {
+                    _ui_sms_inboxSelect(&ui_state, ((selected + 1U) < total)
+                                                       ? (selected + 1U)
+                                                       : 0U);
                 } else if ((msg.keys & KEY_ENTER) &&
-                           (ui_state.sms_history_count > 0U)) {
-                    ui_state.sms_history_selected = ui_state.menu_selected;
+                           ((selected - ui_state.sms_inbox_first)
+                            < ui_state.sms_history_count)) {
+                    ui_state.sms_history_selected =
+                        selected - ui_state.sms_inbox_first;
                     state.ui_screen = SMS_READ;
                 } else if (msg.keys & KEY_ESC) {
                     state.ui_screen = SMS_MENU;
                     ui_state.menu_selected = SMS_MENU_INBOX;
                 }
                 break;
+            }
             case SMS_READ:
                 if (msg.keys & KEY_ENTER) {
                     const struct sms_history_entry *entry =

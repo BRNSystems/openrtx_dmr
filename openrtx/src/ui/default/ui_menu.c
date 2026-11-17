@@ -163,6 +163,12 @@ static void printMenuText(const point_t pos, const textAlign_t align,
     gfx_print(pos, layout.menu_font, align, color, "%s", buf);
 }
 
+uint8_t _ui_menuRows(void)
+{
+    return ((CONFIG_SCREEN_HEIGHT - 1 - layout.line1_pos.y) / layout.menu_h)
+         + 1;
+}
+
 void _ui_drawMenuList(uint8_t selected, int (*getCurrentEntry)(char *buf, uint8_t max_len, uint8_t index))
 {
     point_t pos = layout.line1_pos;
@@ -955,13 +961,9 @@ void _ui_drawSmsCompose(ui_state_t *ui_state)
     }
 }
 
-static int _ui_getSmsInboxItem(char *buf, uint8_t max_len, uint8_t index)
+static void _ui_smsInboxItem(const struct sms_history_entry *entry, char *buf,
+                             const size_t max_len)
 {
-    if (index >= smsDisplayState->sms_history_count)
-        return -1;
-
-    const struct sms_history_entry *entry =
-        &smsDisplayState->sms_history[index];
     if (entry->transport == SMS_TRANSPORT_APRS)
         sniprintf(buf, max_len, "APRS from %s", entry->source_call);
     else if (entry->transport == SMS_TRANSPORT_M17)
@@ -974,21 +976,42 @@ static int _ui_getSmsInboxItem(char *buf, uint8_t max_len, uint8_t index)
     else
         sniprintf(buf, max_len, "POCSAG RIC %lu",
                   (unsigned long)entry->destination);
-    return 0;
 }
 
 void _ui_drawSmsInbox(ui_state_t *ui_state)
 {
     gfx_clearScreen();
-    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-              color_white, "Inbox");
-    if (ui_state->sms_history_count == 0U) {
+    if (ui_state->sms_inbox_total == 0U) {
+        gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+                  color_white, "Inbox");
         gfx_print(layout.line3_pos, layout.menu_font, TEXT_ALIGN_CENTER,
                   color_white, "No received messages");
         return;
     }
-    smsDisplayState = ui_state;
-    _ui_drawMenuList(ui_state->menu_selected, _ui_getSmsInboxItem);
+
+    _ui_printFitted(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+                    color_white, _ui_lineWidth(), "Inbox %u/%u",
+                    ui_state->sms_inbox_selected + 1U,
+                    ui_state->sms_inbox_total);
+
+    // The rows loaded, as _ui_drawMenuList() draws them
+    point_t pos = layout.line1_pos;
+    for (uint8_t i = 0; i < ui_state->sms_history_count; i++) {
+        char buf[MAX_ENTRY_LEN];
+        color_t color = color_white;
+
+        _ui_smsInboxItem(&ui_state->sms_history[i], buf, sizeof(buf));
+        if ((ui_state->sms_inbox_first + i) == ui_state->sms_inbox_selected) {
+            point_t rect = { 0, pos.y - layout.menu_h + 3 };
+            gfx_drawRect(rect, CONFIG_SCREEN_WIDTH, layout.menu_h,
+                         color_white, true);
+            color = color_black;
+            announceMenuItemIfNeeded(buf, NULL, false);
+        }
+
+        printMenuText(pos, TEXT_ALIGN_LEFT, color, _ui_lineWidth(), buf);
+        pos.y += layout.menu_h;
+    }
 }
 
 void _ui_drawSmsRead(ui_state_t *ui_state)

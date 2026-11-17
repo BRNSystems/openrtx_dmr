@@ -390,9 +390,14 @@ typedef struct ui_state_t
     char new_sms_text[SMS_HISTORY_TEXT_SIZE];
     bool edit_sms_target;
     bool edit_sms_text;
-    struct sms_history_entry sms_history[8];
-    uint8_t sms_history_count;
-    uint8_t sms_history_selected;
+    struct sms_history_entry sms_history[8]; // Inbox rows on screen
+    uint8_t sms_history_count;               // Rows loaded
+    uint8_t sms_history_selected;            // Row of the message read
+    uint16_t sms_inbox_total;    // Messages in the inbox
+    uint16_t sms_inbox_selected; // Selected message, 0 the newest
+    uint16_t sms_inbox_first;    // Message of the first row loaded
+    uint16_t sms_inbox_newest;   // Slot of the newest message
+    uint16_t sms_inbox_oldest;   // Slot of the oldest message
 #endif
 #ifdef CONFIG_RTC
     // Variables used for Time & Date input
@@ -540,6 +545,13 @@ uint16_t _ui_lineWidth(void);
  * @return width, in pixels.
  */
 uint16_t _ui_lineWidthBeside(symbolSize_t size, symbol_t symbol);
+
+/**
+ * Rows of a menu list that fit on the screen.
+ *
+ * @return number of rows.
+ */
+uint8_t _ui_menuRows(void);
 
 #ifdef CONFIG_SMS_HISTORY
 void _ui_drawSmsMenu(ui_state_t *ui_state);
