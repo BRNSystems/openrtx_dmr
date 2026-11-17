@@ -211,6 +211,9 @@ static bool modeOk(const uint8_t mode)
         case OPMODE_DMR:
         case OPMODE_DMR2:
 #endif
+#ifdef CONFIG_YSF
+        case OPMODE_YSF:
+#endif
 #ifdef CONFIG_RTTY
         case OPMODE_RTTY:
 #endif
