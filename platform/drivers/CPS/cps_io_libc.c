@@ -106,7 +106,7 @@ int _updateCtNumbering(uint16_t pos, bool add)
                 c.m17.contact_index--;
             cps_writeChannel(c, i);
         }
-        if (c.mode == OPMODE_DMR && c.dmr.contact_index >= pos)
+        if (rtx_isDmrMode(c.mode) && c.dmr.contact_index >= pos)
         {
             if (add)
                 c.dmr.contact_index++;

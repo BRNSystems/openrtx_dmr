@@ -388,6 +388,7 @@ void radio_setOpmode(const enum opmode mode)
             break;
 
         case OPMODE_DMR:
+        case OPMODE_DMR2:
             // Bandwidth first: the DMR settings override part of it
             at1846s.setBandwidth(AT1846S_BW::_12P5);
             at1846s.setOpMode(AT1846S_OpMode::DMR_HRC6000);
@@ -538,7 +539,7 @@ void radio_enableTx()
             txFrequency = correctedFrequency;
     }
 #endif
-    if (config->opMode == OPMODE_DMR)
+    if (rtx_isDmrMode(config->opMode))
         txFrequency += DMR_TX_FREQUENCY_OFFSET;
 
     at1846s.setFrequency(txFrequency);
@@ -600,7 +601,7 @@ void radio_enableTx()
     // beginning of each transmission. This problem is particularly evident in
     // M17 mode because it causes the truncation of the preamble sequence.
     //
-    if ((config->opMode != OPMODE_DMR) && !pulseKeying)
+    if (!rtx_isDmrMode(config->opMode) && !pulseKeying)
         sleepFor(0, 50);
 
     at1846s.setFuncMode(AT1846S_FuncMode::TX);
@@ -624,7 +625,7 @@ void radio_enableTx()
         if (ookHoldPa)
             gpio_setPin(TX_PA_EN);
 #endif
-    } else if (config->opMode != OPMODE_DMR) {
+    } else if (!rtx_isDmrMode(config->opMode)) {
         gpio_setPin(TX_PA_EN);
         gpio_setPin(RF_APC_SW);
     }
@@ -771,7 +772,7 @@ void radio_updateConfiguration()
     }
 
     // DMR also uses the second modulation path, as OpenGD77 HRC6000SetDMR()
-    if(config->opMode == OPMODE_DMR)
+    if (rtx_isDmrMode(config->opMode))
         I = interpCalParameter(config->txFrequency, txCalPoints, iRangeCal,
                                                                  calPoints);
 

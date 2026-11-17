@@ -15,6 +15,16 @@
 #include "cps_data_MDUV3x0.h"
 #include "drivers/NVM/W25Qx.h"
 
+/*
+ * Values of the channel_mode field. The TYT firmware uses analog and digital
+ * only; OpenRTX keeps DMR2 channels in the value it leaves unused.
+ */
+enum mduv3x0ChannelMode {
+    MDUV3X0_MODE_ANALOG = 1,  ///< FM.
+    MDUV3X0_MODE_DIGITAL = 2, ///< DMR, AMBE+2 voice.
+    MDUV3X0_MODE_DMR2 = 3,    ///< DMR2, Codec2 voice: OpenRTX only.
+};
+
 extern const struct nvmDevice eflash;
 
 static const uint32_t zoneBaseAddr       = 0x149E0;  /**< Base address of zones                                 */
@@ -44,7 +54,21 @@ static int _readChannelAtAddress(channel_t *channel, uint32_t addr)
     #pragma GCC diagnostic ignored "-Waddress-of-packed-member"
     if(wcslen((wchar_t *) chData.name) == 0) return -1;
 
-    channel->mode            = chData.channel_mode;
+    switch (chData.channel_mode) {
+        case MDUV3X0_MODE_ANALOG:
+            channel->mode = OPMODE_FM;
+            break;
+        case MDUV3X0_MODE_DIGITAL:
+            channel->mode = OPMODE_DMR;
+            break;
+        case MDUV3X0_MODE_DMR2:
+            channel->mode = OPMODE_DMR2;
+            break;
+        default:
+            channel->mode = OPMODE_NONE;
+            break;
+    }
+
     channel->bandwidth       = (chData.bandwidth == 0) ? 0 : 1;     // Consider 20kHz as 25kHz
     channel->rx_only         = chData.rx_only;
     channel->rx_frequency    = bcdToBin(chData.rx_frequency) * 10;
@@ -111,7 +135,7 @@ static int _readChannelAtAddress(channel_t *channel, uint32_t addr)
 
         // TODO: Implement warning screen if tone was not found
     }
-    else if(channel->mode == OPMODE_DMR)
+    else if (rtx_isDmrMode(channel->mode))
     {
         channel->dmr.contact_index = chData.contact_name_index;
         channel->dmr.dmr_timeslot      = chData.repeater_slot;
@@ -182,7 +206,7 @@ static int _encodeChannel(const channel_t *channel,
     uint32_t rxFrequency;
     uint32_t txFrequency;
 
-    if ((channel->mode != OPMODE_FM) && (channel->mode != OPMODE_DMR))
+    if ((channel->mode != OPMODE_FM) && !rtx_isDmrMode(channel->mode))
         return -ENOTSUP;
     if ((channel->rx_frequency == 0U) || (channel->tx_frequency == 0U) ||
         (channel->bandwidth > BW_25) ||
@@ -204,7 +228,17 @@ static int _encodeChannel(const channel_t *channel,
     if (!hasName)
         return -EINVAL;
 
-    channelData->channel_mode = channel->mode;
+    switch (channel->mode) {
+        case OPMODE_FM:
+            channelData->channel_mode = MDUV3X0_MODE_ANALOG;
+            break;
+        case OPMODE_DMR:
+            channelData->channel_mode = MDUV3X0_MODE_DIGITAL;
+            break;
+        default:
+            channelData->channel_mode = MDUV3X0_MODE_DMR2;
+            break;
+    }
     channelData->bandwidth = channel->bandwidth == BW_12_5 ? 0U : 1U;
     channelData->rx_only = channel->rx_only;
     channelData->rx_frequency = rxFrequency;
