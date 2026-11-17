@@ -286,6 +286,25 @@ int16_t gfx_scrollOffsetForCursor(fontSize_t size, const char *buf,
 uint16_t gfx_getTextWidth(fontSize_t size, const char *buf);
 
 /**
+ * How much of a text fits in a width, on one line.
+ *
+ * @param size: text font size.
+ * @param buf: NUL-terminated text.
+ * @param maxWidth: width available, in pixels.
+ * @return the number of leading characters that fit.
+ */
+size_t gfx_fitText(fontSize_t size, const char *buf, uint16_t maxWidth);
+
+/**
+ * Width of a symbol, as gfx_drawSymbol() draws it.
+ *
+ * @param size: symbol size.
+ * @param symbol: symbol.
+ * @return its width, in pixels.
+ */
+uint16_t gfx_getSymbolWidth(symbolSize_t size, symbol_t symbol);
+
+/**
  * Prints text from a char buffer into a clipped rectangular region.
  *
  * Like gfx_printBuffer but with an explicit right-edge limit and a

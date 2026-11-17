@@ -461,6 +461,24 @@ uint16_t gfx_getTextWidth(fontSize_t size, const char *buf)
     return get_line_size(f, buf, strlen(buf), CONFIG_SCREEN_WIDTH);
 }
 
+size_t gfx_fitText(fontSize_t size, const char *buf, uint16_t maxWidth)
+{
+    GFXfont f = fonts[size];
+    uint16_t width = 0;
+    size_t i;
+
+    for (i = 0; buf[i] != '\0'; i++) {
+        if ((buf[i] < f.first) || (buf[i] > f.last))
+            continue;
+
+        width += f.glyph[buf[i] - f.first].xAdvance;
+        if (width > maxWidth)
+            break;
+    }
+
+    return i;
+}
+
 point_t gfx_printBuffer(point_t start, fontSize_t size, textAlign_t alignment,
                         color_t color, const char *buf)
 {
@@ -677,6 +695,14 @@ void gfx_printError(const char *text, fontSize_t size)
     box_start.y = (CONFIG_SCREEN_HEIGHT / 2) - (text_size.y / 2);
     // Draw the error box
     gfx_drawRect(box_start, text_size.x, text_size.y, red, false);
+}
+
+uint16_t gfx_getSymbolWidth(symbolSize_t size, symbol_t symbol)
+{
+    // Symbol tables follow the fonts, as in gfx_drawSymbol()
+    const char buffer[2] = { (char)symbol, '\0' };
+
+    return gfx_getTextWidth((fontSize_t)(size + FONT_SIZE_NUM), buffer);
 }
 
 point_t gfx_drawSymbol(point_t start, symbolSize_t size, textAlign_t alignment,

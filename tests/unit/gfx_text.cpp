@@ -493,3 +493,30 @@ TEST_CASE("gfx_printBufferClipped lays out the whole string, however long",
 
     REQUIRE((sz_long.y - sz_short.y) == (int16_t)(29 * TT_Y_ADVANCE));
 }
+
+TEST_CASE("gfx_fitText counts the characters that fit", "[gfx][text]")
+{
+    const char *text = "Hello";
+    uint16_t full = gfx_getTextWidth(FONT_SIZE_5PT, text);
+    uint16_t first = gfx_getTextWidth(FONT_SIZE_5PT, "H");
+
+    REQUIRE(gfx_fitText(FONT_SIZE_5PT, text, WIDE) == 5);
+    REQUIRE(gfx_fitText(FONT_SIZE_5PT, text, full) == 5);
+    REQUIRE(gfx_fitText(FONT_SIZE_5PT, text, full - 1) == 4);
+    REQUIRE(gfx_fitText(FONT_SIZE_5PT, text, first) == 1);
+    REQUIRE(gfx_fitText(FONT_SIZE_5PT, text, 0) == 0);
+    REQUIRE(gfx_fitText(FONT_SIZE_5PT, "", WIDE) == 0);
+}
+
+TEST_CASE("gfx_getSymbolWidth matches what gfx_drawSymbol draws", "[gfx]")
+{
+    const color_t white = { 255, 255, 255, 255 };
+    const point_t start = { 0, 20 };
+
+    point_t end = gfx_drawSymbol(start, SYMBOLS_SIZE_8PT, TEXT_ALIGN_LEFT,
+                                 white, SYMBOL_LOCK);
+    uint16_t width = gfx_getSymbolWidth(SYMBOLS_SIZE_8PT, SYMBOL_LOCK);
+
+    REQUIRE(width > 0);
+    REQUIRE(width == end.x);
+}
