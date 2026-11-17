@@ -89,6 +89,10 @@ TRANSPORT_CW = 5
 TRANSPORT_HELL = 6
 TRANSPORT_DTMF = 7
 TRANSPORT_M17 = 8
+
+# DMR message formats, as transports: enum sms_transport
+DMR_FORMATS = {"tms": TRANSPORT_DMR, "standard": 9, "etsi": 10, "hytera": 11,
+               "defined": 12}
 DTMF_DIGITS = set("0123456789*#ABCDabcd")
 DATA_HEADER = 6
 
@@ -101,7 +105,8 @@ MODE_NAMES = {v: k.upper() for k, v in MODES.items()}
 MODE_NAMES[0] = "NONE"
 
 TRANSPORTS = {1: "RTTY", 2: "POCSAG", 3: "APRS", 4: "DMR", 5: "CW", 6: "HELL",
-              7: "DTMF", 8: "M17"}
+              7: "DTMF", 8: "M17", 9: "DMR Standard", 10: "DMR ETSI",
+              11: "DMR Hytera", 12: "DMR Defined"}
 
 # enum key, openrtx/include/interfaces/keyboard.h
 KEYS = {str(d): 1 << d for d in range(10)}
@@ -495,8 +500,8 @@ def press(link: Link, name: str, long_press: bool = False) -> None:
 
 def cmd_sms(link: Link, args) -> None:
     text = args.text.encode("ascii", errors="replace")
-    link.command(CMD_SEND_SMS, struct.pack("<BI", TRANSPORT_DMR, args.dst)
-                 + text)
+    transport = DMR_FORMATS[args.format]
+    link.command(CMD_SEND_SMS, struct.pack("<BI", transport, args.dst) + text)
 
 
 def cmd_keyed(link: Link, args) -> None:
@@ -952,6 +957,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("sms", help="send a DMR text message")
     p.add_argument("dst", type=int)
     p.add_argument("text")
+    p.add_argument("-f", "--format", choices=DMR_FORMATS, default="tms",
+                   help="message format: tms (Motorola, default), standard "
+                   "(AnyTone DMR Standard), etsi, hytera, defined")
     p.set_defaults(func=cmd_sms)
 
     p = sub.add_parser("m17", help="send an M17 text message")
