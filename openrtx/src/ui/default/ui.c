@@ -83,10 +83,6 @@
 #define PULSE_PA_LEAD_MAX_MS  5000U
 #endif
 
-#ifdef CONFIG_DMR
-#define DMR_DEFAULT_CC 1U   ///< Colour code of a new DMR channel or VFO.
-#endif
-
 /* UI main screen functions, their implementation is in "ui_main.c" */
 extern void _ui_drawMainBackground();
 extern void _ui_drawMainTop(ui_state_t* ui_state);
@@ -748,18 +744,6 @@ static bool _ui_freq_check_limits(freq_t freq)
 
 #ifdef CONFIG_DMR
 /*
- * The mode-specific channel data is a union: on a switch to DMR the DMR fields
- * still hold the FM or M17 data, i.e. a random colour code and timeslot.
- */
-static void _ui_setDmrDefaults(channel_t *channel)
-{
-    memset(&channel->dmr, 0, sizeof(channel->dmr));
-    channel->dmr.rxColorCode  = DMR_DEFAULT_CC;
-    channel->dmr.txColorCode  = DMR_DEFAULT_CC;
-    channel->dmr.dmr_timeslot = 1U;
-}
-
-/*
  * Step the colour code of a DMR channel, wrapping within 0 - 15. Receive and
  * transmit colour codes are kept equal.
  */
@@ -787,7 +771,7 @@ static void _ui_channelEditAdjust(const int direction)
 #ifdef CONFIG_DMR
             if (channel->mode == OPMODE_FM) {
                 channel->mode = OPMODE_DMR;
-                _ui_setDmrDefaults(channel);
+                cps_setDmrDefaults(channel);
             } else if (channel->mode == OPMODE_DMR) {
                 channel->mode = OPMODE_FM;
                 memset(&channel->fm, 0, sizeof(channel->fm));
@@ -1456,7 +1440,7 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
             }
 #ifdef CONFIG_DMR
             if (state.channel.mode == OPMODE_DMR)
-                _ui_setDmrDefaults(&state.channel);
+                cps_setDmrDefaults(&state.channel);
 #endif
             *sync_rtx = true;
             vp_announceRadioMode(state.channel.mode, queueFlags);

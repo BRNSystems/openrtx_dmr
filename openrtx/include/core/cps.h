@@ -330,4 +330,13 @@ __attribute__((packed)) cps_header_t; // 88B
  */
 channel_t cps_getDefaultChannel();
 
+/**
+ * Give a channel switched to DMR or DMR2 the DMR defaults: colour code 1,
+ * timeslot 1, no contact. The mode-specific channel data is a union, so on a
+ * switch from another mode the DMR fields hold random values.
+ *
+ * @param channel: channel to set up.
+ */
+void cps_setDmrDefaults(channel_t *channel);
+
 #endif // CPS_H
