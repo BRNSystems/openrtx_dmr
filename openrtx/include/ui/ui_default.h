@@ -45,6 +45,7 @@ enum uiScreen
 #ifdef CONFIG_SMS_HISTORY
     SMS_MENU,
     SMS_COMPOSE,
+    SMS_TRANSPORT,
     SMS_INBOX,
     SMS_READ,
 #endif
@@ -94,9 +95,6 @@ enum smsMenuItem
 {
     SMS_MENU_NEW = 0,
     SMS_MENU_INBOX,
-#ifdef CONFIG_CW
-    SMS_MENU_CW,
-#endif
 #ifdef CONFIG_SSTV
     SMS_MENU_SSTV,
 #endif
@@ -160,7 +158,7 @@ enum settingsItems
 #ifdef CONFIG_OOK
     S_OOK,
 #endif
-#if defined(CONFIG_CW) && !defined(CONFIG_SMS_HISTORY)
+#ifdef CONFIG_CW
     S_CW,
 #endif
 #if defined(CONFIG_SSTV) && !defined(CONFIG_SMS_HISTORY)
@@ -276,9 +274,6 @@ enum settingsCWItems
     CW_TEXT = 0,
     CW_WPM,
     CW_KEYING,
-#ifdef CONFIG_SMS_HISTORY
-    CW_SEND,
-#endif
 };
 #endif
 
@@ -444,6 +439,10 @@ extern const char *ook_profile_edit_items[];
 extern const char *settings_cw_items[];
 extern const uint8_t settings_cw_num;
 #endif
+#ifdef CONFIG_SMS_HISTORY
+extern const uint8_t sms_transports[];
+extern const uint8_t sms_transports_num;
+#endif
 extern const char *settings_m17_items[];
 extern const char *settings_dmr_items[];
 extern const char *settings_fm_items[];
@@ -496,6 +495,7 @@ void _ui_drawSettingsCW(ui_state_t *ui_state);
 #ifdef CONFIG_SMS_HISTORY
 void _ui_drawSmsMenu(ui_state_t *ui_state);
 void _ui_drawSmsCompose(ui_state_t *ui_state);
+void _ui_drawSmsTransport(ui_state_t *ui_state);
 void _ui_drawSmsInbox(ui_state_t *ui_state);
 void _ui_drawSmsRead(ui_state_t *ui_state);
 #endif

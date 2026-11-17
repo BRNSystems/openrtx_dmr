@@ -83,6 +83,27 @@
 #define PULSE_PA_LEAD_MAX_MS  5000U
 #endif
 
+#ifdef CONFIG_SMS_HISTORY
+/*
+ * Messenger transports, in the order of the transport list.
+ */
+const uint8_t sms_transports[] = {
+    SMS_TRANSPORT_RTTY,
+    SMS_TRANSPORT_POCSAG,
+#ifdef CONFIG_APRS
+    SMS_TRANSPORT_APRS,
+#endif
+#ifdef CONFIG_DMR
+    SMS_TRANSPORT_DMR,
+#endif
+#ifdef CONFIG_CW
+    SMS_TRANSPORT_CW,
+#endif
+};
+
+const uint8_t sms_transports_num = ARRAY_SIZE(sms_transports);
+#endif
+
 #if defined(CONFIG_DMR) && defined(CONFIG_CPS_EDIT)
 /*
  * Modes offered by the channel editor, in the order it cycles through them.
@@ -174,7 +195,7 @@ const char *settings_items[] =
 #ifdef CONFIG_OOK
     "OOK Remotes",
 #endif
-#if defined(CONFIG_CW) && !defined(CONFIG_SMS_HISTORY)
+#ifdef CONFIG_CW
     "CW",
 #endif
 #if defined(CONFIG_SSTV) && !defined(CONFIG_SMS_HISTORY)
@@ -291,9 +312,6 @@ const char *settings_cw_items[] =
     "Message",
     "Speed WPM",
     "Keying Mode",
-#ifdef CONFIG_SMS_HISTORY
-    "Send Now",
-#endif
 };
 #endif
 
@@ -1889,39 +1907,113 @@ static uint8_t _ui_sms_defaultTransport(void)
         case OPMODE_APRS:
             return SMS_TRANSPORT_APRS;
 #endif
+#ifdef CONFIG_DMR
+        case OPMODE_DMR:
+        case OPMODE_DMR2:
+            return SMS_TRANSPORT_DMR;
+#endif
+#ifdef CONFIG_CW
+        case OPMODE_CW:
+            return SMS_TRANSPORT_CW;
+#endif
         default:
             return SMS_TRANSPORT_RTTY;
     }
+}
+
+/*
+ * Longest message a transport carries.
+ */
+static uint8_t _ui_sms_textMax(const uint8_t transport)
+{
+    switch (transport) {
+        case SMS_TRANSPORT_RTTY:
+            return RTTY_SMS_TEXT_MAX;
+#ifdef CONFIG_APRS
+        case SMS_TRANSPORT_APRS:
+            return APRS_MESSAGE_MAX_LENGTH;
+#endif
+#ifdef CONFIG_DMR
+        case SMS_TRANSPORT_DMR:
+            return DMR_SMS_TEXT_MAX;
+#endif
+#ifdef CONFIG_CW
+        case SMS_TRANSPORT_CW:
+            return CW_MAX_TEXT_LENGTH;
+#endif
+        default:
+            return POCSAG_MAX_MESSAGE_LENGTH;
+    }
+}
+
+/*
+ * Position of a transport in the transport list, 0 if it is not there.
+ */
+static uint8_t _ui_sms_transportIndex(const uint8_t transport)
+{
+    for (uint8_t i = 0; i < sms_transports_num; i++) {
+        if (sms_transports[i] == transport)
+            return i;
+    }
+
+    return 0;
+}
+
+/*
+ * Select a transport, with its usual recipient: the sender of the message
+ * replied to, or the last one used.
+ */
+static void _ui_sms_setTransport(ui_state_t *ui_state, const uint8_t transport,
+                                 const struct sms_history_entry *reply)
+{
+    bool replyOk = (reply != NULL) && (reply->transport == transport);
+    uint32_t recipient;
+
+    ui_state->sms_transport = transport;
+    memset(ui_state->new_sms_target, 0, sizeof(ui_state->new_sms_target));
+
+    switch (transport) {
+#ifdef CONFIG_APRS
+        case SMS_TRANSPORT_APRS: {
+            const char *to = state.settings.aprs_message_to;
+            if (replyOk && (reply->source_call[0] != '\0'))
+                to = reply->source_call;
+            strncpy(ui_state->new_sms_target, to,
+                    sizeof(ui_state->new_sms_target) - 1U);
+            return;
+        }
+#endif
+#ifdef CONFIG_CW
+        case SMS_TRANSPORT_CW:
+            return; // Not addressed
+#endif
+#ifdef CONFIG_DMR
+        case SMS_TRANSPORT_DMR:
+            recipient = state.dmrSmsDestination;
+            break;
+#endif
+        case SMS_TRANSPORT_RTTY:
+            recipient = state.settings.rtty_sms_destination;
+            break;
+        default:
+            recipient = state.settings.pocsag_ric;
+            break;
+    }
+
+    if (replyOk && (reply->source != 0U))
+        recipient = reply->source;
+
+    if (recipient != 0U)
+        sniprintf(ui_state->new_sms_target, sizeof(ui_state->new_sms_target),
+                  "%lu", (unsigned long)recipient);
 }
 
 static void _ui_sms_beginCompose(ui_state_t *ui_state,
                                  const uint8_t transport,
                                  const struct sms_history_entry *reply)
 {
-    ui_state->sms_transport = transport;
+    _ui_sms_setTransport(ui_state, transport, reply);
     memset(ui_state->new_sms_text, 0, sizeof(ui_state->new_sms_text));
-
-    if (transport == SMS_TRANSPORT_APRS) {
-        const char *recipient = state.settings.aprs_message_to;
-        if ((reply != NULL) &&
-            (reply->transport == SMS_TRANSPORT_APRS) &&
-            (reply->source_call[0] != '\0'))
-            recipient = reply->source_call;
-        strncpy(ui_state->new_sms_target, recipient,
-                sizeof(ui_state->new_sms_target) - 1U);
-    } else {
-        uint32_t recipient = 0U;
-        if ((reply != NULL) && (reply->transport == SMS_TRANSPORT_RTTY) &&
-            (reply->source != 0U)) {
-            recipient = reply->source;
-        } else if (transport == SMS_TRANSPORT_RTTY) {
-            recipient = state.settings.rtty_sms_destination;
-        } else {
-            recipient = state.settings.pocsag_ric;
-        }
-        sniprintf(ui_state->new_sms_target, sizeof(ui_state->new_sms_target),
-                  "%lu", (unsigned long)recipient);
-    }
 
     ui_state->menu_selected = SMS_COMPOSE_TRANSPORT;
     ui_state->edit_sms_target = false;
@@ -1944,48 +2036,72 @@ static void _ui_sms_loadInbox(ui_state_t *ui_state)
     state.ui_screen = SMS_INBOX;
 }
 
+/*
+ * Numeric recipient of the message being composed, from 1 to max.
+ */
+static bool _ui_sms_recipientId(const ui_state_t *ui_state,
+                                const unsigned long max, uint32_t *id)
+{
+    char *end = NULL;
+    const unsigned long value = strtoul(ui_state->new_sms_target, &end, 10);
+
+    if ((end == ui_state->new_sms_target) || (*end != '\0') || (value == 0UL)
+        || (value > max))
+        return false;
+
+    *id = (uint32_t)value;
+    return true;
+}
+
 static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
 {
     if (state.channel.rx_only)
         return false;
 
     const size_t textLength = strlen(ui_state->new_sms_text);
-    if (textLength == 0U)
+    if ((textLength == 0U) ||
+        (textLength > _ui_sms_textMax(ui_state->sms_transport)))
         return false;
     state.smsReturnMode = state.channel.mode;
 
+    uint32_t recipient = 0U;
     if (ui_state->sms_transport == SMS_TRANSPORT_RTTY) {
-        char *end = NULL;
-        const unsigned long recipient =
-            strtoul(ui_state->new_sms_target, &end, 10);
-        if ((end == ui_state->new_sms_target) || (*end != '\0') ||
-            (recipient == 0UL))
-            return false;
-        if ((recipient > 0xFFFFFFUL) || (textLength > RTTY_SMS_TEXT_MAX))
+        if (!_ui_sms_recipientId(ui_state, 0xFFFFFFUL, &recipient))
             return false;
         state.settings.rtty_sms_enabled = true;
-        state.settings.rtty_sms_destination = (uint32_t)recipient;
+        state.settings.rtty_sms_destination = recipient;
         memset(state.settings.rtty_text, 0, sizeof(state.settings.rtty_text));
         memcpy(state.settings.rtty_text, ui_state->new_sms_text, textLength);
         state.channel.mode = OPMODE_RTTY;
         state.smsTxRequest = SMS_TX_REQUEST_RTTY;
     } else if (ui_state->sms_transport == SMS_TRANSPORT_POCSAG) {
-        char *end = NULL;
-        const unsigned long recipient =
-            strtoul(ui_state->new_sms_target, &end, 10);
-        if ((end == ui_state->new_sms_target) || (*end != '\0') ||
-            (recipient == 0UL))
+        if (!_ui_sms_recipientId(ui_state, POCSAG_MAX_RIC, &recipient))
             return false;
-        if ((recipient > POCSAG_MAX_RIC) ||
-            (textLength > POCSAG_MAX_MESSAGE_LENGTH))
-            return false;
-        state.settings.pocsag_ric = (uint32_t)recipient;
+        state.settings.pocsag_ric = recipient;
         memset(state.settings.pocsag_text, 0,
                sizeof(state.settings.pocsag_text));
         memcpy(state.settings.pocsag_text, ui_state->new_sms_text,
                textLength);
         state.channel.mode = OPMODE_POCSAG;
         state.smsTxRequest = SMS_TX_REQUEST_POCSAG;
+#ifdef CONFIG_DMR
+    } else if (ui_state->sms_transport == SMS_TRANSPORT_DMR) {
+        // On the DMR channel in use: others have no timeslot or colour code
+        if (!rtx_isDmrMode(state.channel.mode) ||
+            !_ui_sms_recipientId(ui_state, 0xFFFFFFUL, &recipient))
+            return false;
+        state.dmrSmsDestination = recipient;
+        memset(state.dmrSmsText, 0, sizeof(state.dmrSmsText));
+        memcpy(state.dmrSmsText, ui_state->new_sms_text, textLength);
+        state.smsTxRequest = SMS_TX_REQUEST_DMR;
+#endif
+#ifdef CONFIG_CW
+    } else if (ui_state->sms_transport == SMS_TRANSPORT_CW) {
+        memset(state.settings.cw_text, 0, sizeof(state.settings.cw_text));
+        memcpy(state.settings.cw_text, ui_state->new_sms_text, textLength);
+        state.channel.mode = OPMODE_CW;
+        state.smsTxRequest = SMS_TX_REQUEST_CW;
+#endif
     #ifdef CONFIG_APRS
         } else if (ui_state->sms_transport == SMS_TRANSPORT_APRS) {
          char information[12U + APRS_MESSAGE_MAX_LENGTH];
@@ -2528,16 +2644,6 @@ void ui_updateFSM(bool *sync_rtx)
                                              _ui_sms_defaultTransport(), NULL);
                     else if (ui_state.menu_selected == SMS_MENU_INBOX)
                         _ui_sms_loadInbox(&ui_state);
-#ifdef CONFIG_CW
-                    else if (ui_state.menu_selected == SMS_MENU_CW) {
-                        ui_state.menu_selected = CW_TEXT;
-                        ui_state.edit_cw_text = true;
-                        ui_state.edit_mode = false;
-                        _ui_textInputReset(ui_state.new_cw_text,
-                                           sizeof(ui_state.new_cw_text));
-                        state.ui_screen = SETTINGS_CW;
-                    }
-#endif
 #ifdef CONFIG_SSTV
                     else if (ui_state.menu_selected == SMS_MENU_SSTV)
                         state.sstvScreenshot = !state.sstvScreenshot;
@@ -2576,13 +2682,9 @@ void ui_updateFSM(bool *sync_rtx)
                                msg.keys & KEY_LEFT || msg.keys & KEY_RIGHT) {
                         _ui_textInputDel(ui_state.new_sms_text);
                     } else if (input_isCharPressed(msg)) {
-                        const uint8_t maxLength =
-                            ui_state.sms_transport == SMS_TRANSPORT_RTTY
-                                ? RTTY_SMS_TEXT_MAX
-                                : ui_state.sms_transport == SMS_TRANSPORT_APRS
-                                      ? APRS_MESSAGE_MAX_LENGTH
-                                      : POCSAG_MAX_MESSAGE_LENGTH;
-                        _ui_textInputKeypad(ui_state.new_sms_text, maxLength,
+                        _ui_textInputKeypad(ui_state.new_sms_text,
+                                            _ui_sms_textMax(
+                                                ui_state.sms_transport),
                                             msg, false);
                     }
                 } else if (msg.keys & KEY_UP || msg.keys & KNOB_LEFT) {
@@ -2592,32 +2694,16 @@ void ui_updateFSM(bool *sync_rtx)
                 } else if (msg.keys & KEY_ENTER) {
                     switch (ui_state.menu_selected) {
                         case SMS_COMPOSE_TRANSPORT:
-                            if (ui_state.sms_transport == SMS_TRANSPORT_RTTY) {
-                                ui_state.sms_transport = SMS_TRANSPORT_POCSAG;
-                                sniprintf(ui_state.new_sms_target,
-                                          sizeof(ui_state.new_sms_target), "%lu",
-                                          (unsigned long)state.settings.pocsag_ric);
-                            } else if (ui_state.sms_transport ==
-                                       SMS_TRANSPORT_POCSAG) {
-#ifdef CONFIG_APRS
-                                ui_state.sms_transport = SMS_TRANSPORT_APRS;
-                                strncpy(ui_state.new_sms_target,
-                                        state.settings.aprs_message_to,
-                                        sizeof(ui_state.new_sms_target) - 1U);
-#else
-                                ui_state.sms_transport = SMS_TRANSPORT_RTTY;
-                                sniprintf(ui_state.new_sms_target,
-                                          sizeof(ui_state.new_sms_target), "%lu",
-                                          (unsigned long)state.settings.rtty_sms_destination);
-#endif
-                            } else {
-                                ui_state.sms_transport = SMS_TRANSPORT_RTTY;
-                                sniprintf(ui_state.new_sms_target,
-                                          sizeof(ui_state.new_sms_target), "%lu",
-                                          (unsigned long)state.settings.rtty_sms_destination);
-                            }
+                            ui_state.menu_selected =
+                                _ui_sms_transportIndex(ui_state.sms_transport);
+                            state.ui_screen = SMS_TRANSPORT;
                             break;
                         case SMS_COMPOSE_RECIPIENT:
+#ifdef CONFIG_CW
+                            // CW messages have no recipient
+                            if (ui_state.sms_transport == SMS_TRANSPORT_CW)
+                                break;
+#endif
                             ui_state.edit_sms_target = true;
                             ui_state.input_position =
                                 strlen(ui_state.new_sms_target);
@@ -2637,6 +2723,20 @@ void ui_updateFSM(bool *sync_rtx)
                 } else if (msg.keys & KEY_ESC) {
                     state.ui_screen = SMS_MENU;
                     ui_state.menu_selected = SMS_MENU_NEW;
+                }
+                break;
+            case SMS_TRANSPORT:
+                if (msg.keys & KEY_UP || msg.keys & KNOB_LEFT) {
+                    _ui_menuUp(sms_transports_num);
+                } else if (msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT) {
+                    _ui_menuDown(sms_transports_num);
+                } else if (msg.keys & (KEY_ENTER | KEY_ESC)) {
+                    if (msg.keys & KEY_ENTER)
+                        _ui_sms_setTransport(
+                            &ui_state, sms_transports[ui_state.menu_selected],
+                            NULL);
+                    ui_state.menu_selected = SMS_COMPOSE_TRANSPORT;
+                    state.ui_screen = SMS_COMPOSE;
                 }
                 break;
             case SMS_INBOX:
@@ -2915,7 +3015,7 @@ void ui_updateFSM(bool *sync_rtx)
                             state.ui_screen = SETTINGS_OOK;
                             break;
 #endif
-#if defined(CONFIG_CW) && !defined(CONFIG_SMS_HISTORY)
+#ifdef CONFIG_CW
                         case S_CW:
                             state.ui_screen = SETTINGS_CW;
                             break;
@@ -3533,9 +3633,6 @@ void ui_updateFSM(bool *sync_rtx)
                                 sizeof(state.settings.cw_text) - 1U);
                         ui_state.edit_cw_text = false;
                         ui_state.edit_mode = false;
-#ifdef CONFIG_SMS_HISTORY
-                        ui_state.menu_selected = CW_SEND;
-#endif
                     } else if (msg.keys & KEY_ESC) {
                         ui_state.edit_cw_text = false;
                         ui_state.edit_mode = false;
@@ -3572,19 +3669,6 @@ void ui_updateFSM(bool *sync_rtx)
                         strncpy(ui_state.new_cw_text, state.settings.cw_text,
                                 sizeof(ui_state.new_cw_text) - 1U);
                         ui_state.input_position = strlen(ui_state.new_cw_text);
-#ifdef CONFIG_SMS_HISTORY
-                    } else if (ui_state.menu_selected == CW_SEND) {
-                        if (!state.channel.rx_only &&
-                            (state.settings.cw_text[0] != '\0')) {
-                            state.smsReturnMode = state.channel.mode;
-                            state.channel.mode = OPMODE_CW;
-                            state.smsTxRequest = SMS_TX_REQUEST_CW;
-                            state.txDisable = false;
-                            state.ui_screen = ui_state.last_main_state;
-                            ui_state.menu_selected = 0U;
-                            *sync_rtx = true;
-                        }
-#endif
                     } else {
                         ui_state.edit_mode = true;
                     }
@@ -3593,11 +3677,7 @@ void ui_updateFSM(bool *sync_rtx)
                 } else if (msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT) {
                     _ui_menuDown(settings_cw_num);
                 } else if (msg.keys & KEY_ESC) {
-#ifdef CONFIG_SMS_HISTORY
-                    _ui_menuBack(SMS_MENU);
-#else
                     _ui_menuBack(MENU_SETTINGS);
-#endif
                 }
                 break;
 #endif
@@ -4315,6 +4395,9 @@ bool ui_updateGUI()
             break;
         case SMS_COMPOSE:
             _ui_drawSmsCompose(&ui_state);
+            break;
+        case SMS_TRANSPORT:
+            _ui_drawSmsTransport(&ui_state);
             break;
         case SMS_INBOX:
             _ui_drawSmsInbox(&ui_state);

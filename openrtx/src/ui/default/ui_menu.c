@@ -736,11 +736,6 @@ static int _ui_getCWValueName(char *buf, uint8_t max_len, uint8_t index)
                       last_state.settings.cw_keying == CW_KEYING_AUDIO
                           ? "Audio" : "Carrier");
             break;
-    #ifdef CONFIG_SMS_HISTORY
-        case CW_SEND:
-            buf[0] = '\0';
-            break;
-    #endif
         default:
             return -1;
     }
@@ -774,9 +769,6 @@ void _ui_drawSettingsCW(ui_state_t *ui_state)
 #ifdef CONFIG_SMS_HISTORY
 static const char *smsMenuItems[] = {
     "New Message", "Inbox",
-#ifdef CONFIG_CW
-    "CW",
-#endif
 #ifdef CONFIG_SSTV
     "SSTV: Test Card",
 #endif
@@ -808,6 +800,39 @@ void _ui_drawSmsMenu(ui_state_t *ui_state)
     _ui_drawMenuList(ui_state->menu_selected, _ui_getSmsMenuItem);
 }
 
+static const char *_ui_smsTransportName(const uint8_t transport)
+{
+    switch (transport) {
+        case SMS_TRANSPORT_RTTY:
+            return "RTTY";
+        case SMS_TRANSPORT_APRS:
+            return "APRS text";
+        case SMS_TRANSPORT_DMR:
+            return "DMR";
+        case SMS_TRANSPORT_CW:
+            return "CW";
+        default:
+            return "POCSAG";
+    }
+}
+
+static int _ui_getSmsTransportItem(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index >= sms_transports_num)
+        return -1;
+
+    sniprintf(buf, max_len, "%s", _ui_smsTransportName(sms_transports[index]));
+    return 0;
+}
+
+void _ui_drawSmsTransport(ui_state_t *ui_state)
+{
+    gfx_clearScreen();
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              color_white, "Transport");
+    _ui_drawMenuList(ui_state->menu_selected, _ui_getSmsTransportItem);
+}
+
 static int _ui_getSmsComposeItem(char *buf, uint8_t max_len, uint8_t index)
 {
     if (index >= sizeof(smsComposeItems) / sizeof(smsComposeItems[0]))
@@ -821,16 +846,11 @@ static int _ui_getSmsComposeValue(char *buf, uint8_t max_len, uint8_t index)
     switch (index) {
         case SMS_COMPOSE_TRANSPORT:
             sniprintf(buf, max_len, "%s",
-                      smsDisplayState->sms_transport == SMS_TRANSPORT_RTTY
-                          ? "RTTY" :
-                      smsDisplayState->sms_transport == SMS_TRANSPORT_APRS
-                          ? "APRS text" : "POCSAG");
+                      _ui_smsTransportName(smsDisplayState->sms_transport));
             break;
         case SMS_COMPOSE_RECIPIENT:
-            if (smsDisplayState->sms_transport == SMS_TRANSPORT_APRS)
-                sniprintf(buf, max_len, "%s",
-                          smsDisplayState->new_sms_target[0] == '\0'
-                              ? "Not set" : smsDisplayState->new_sms_target);
+            if (smsDisplayState->sms_transport == SMS_TRANSPORT_CW)
+                sniprintf(buf, max_len, "%s", "None");
             else
                 sniprintf(buf, max_len, "%s",
                           smsDisplayState->new_sms_target[0] == '\0'
@@ -866,7 +886,9 @@ void _ui_drawSmsCompose(ui_state_t *ui_state)
         gfx_print(layout.line2_pos, layout.menu_font, TEXT_ALIGN_CENTER,
                   color_white, "%s",
                   ui_state->sms_transport == SMS_TRANSPORT_APRS
-                      ? "APRS Addressee" : "Recipient ID");
+                      ? "APRS Addressee"
+                  : ui_state->sms_transport == SMS_TRANSPORT_DMR
+                      ? "DMR ID" : "Recipient ID");
         gfx_print(layout.line3_large_pos, layout.input_font, TEXT_ALIGN_CENTER,
                   color_white, "%s", ui_state->new_sms_target);
     } else if (ui_state->edit_sms_text) {
@@ -888,6 +910,8 @@ static int _ui_getSmsInboxItem(char *buf, uint8_t max_len, uint8_t index)
         &smsDisplayState->sms_history[index];
     if (entry->transport == SMS_TRANSPORT_APRS)
         sniprintf(buf, max_len, "APRS from %s", entry->source_call);
+    else if (entry->transport == SMS_TRANSPORT_DMR)
+        sniprintf(buf, max_len, "DMR from %lu", (unsigned long)entry->source);
     else if ((entry->transport == SMS_TRANSPORT_RTTY) && (entry->source != 0U))
         sniprintf(buf, max_len, "RTTY from %lu",
                   (unsigned long)entry->source);
@@ -923,12 +947,15 @@ void _ui_drawSmsRead(ui_state_t *ui_state)
               color_white, "%s",
               entry->transport == SMS_TRANSPORT_RTTY ? "RTTY Message" :
               entry->transport == SMS_TRANSPORT_APRS ? "APRS Message" :
+              entry->transport == SMS_TRANSPORT_DMR  ? "DMR Message" :
                                                        "POCSAG Page");
     if (entry->transport == SMS_TRANSPORT_APRS)
         gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_CENTER,
                   color_white, "%s > %s", entry->source_call,
                   entry->destination_call);
-    else if ((entry->transport == SMS_TRANSPORT_RTTY) && (entry->source != 0U))
+    else if (((entry->transport == SMS_TRANSPORT_RTTY)
+              || (entry->transport == SMS_TRANSPORT_DMR))
+             && (entry->source != 0U))
         gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_CENTER,
                   color_white, "From %lu", (unsigned long)entry->source);
     else
