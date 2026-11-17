@@ -31,6 +31,7 @@ enum sms_transport {
     SMS_TRANSPORT_CW = 5,
     SMS_TRANSPORT_HELL = 6, ///< Sent only: nothing received is stored.
     SMS_TRANSPORT_DTMF = 7, ///< Sent only.
+    SMS_TRANSPORT_M17 = 8,
 };
 
 struct sms_history_entry {

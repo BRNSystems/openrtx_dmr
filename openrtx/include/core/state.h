@@ -18,6 +18,8 @@
 #include "protocols/data/dmr_sms.h"
 #endif
 
+#define M17_SMS_TEXT_MAX 64 ///< Longest M17 text message, M17::SmsPacket.
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -60,6 +62,10 @@ typedef struct {
     uint8_t smsTxRequest;
     uint8_t smsReturnMode;
     uint8_t step_index;
+#ifdef CONFIG_M17
+    char m17SmsDestination[10];            // Callsign of the message to send
+    char m17SmsText[M17_SMS_TEXT_MAX + 1]; // Message to send over M17
+#endif
 #ifdef CONFIG_DMR
     uint32_t dmrSmsDestination;            // DMR ID of the message to send
     char dmrSmsText[DMR_SMS_TEXT_MAX + 1]; // Message to send over DMR

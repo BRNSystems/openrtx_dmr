@@ -12,6 +12,8 @@
 #include "rtx/OpMode_M17.hpp"
 #include "core/audio_codec.h"
 #include <errno.h>
+#include <new>
+#include <cstring>
 #include "core/gps.h"
 #include "core/state.h"
 #include "core/utils.h"
@@ -27,9 +29,13 @@ extern mod17Calib_t mod17CalData;
 using namespace std;
 using namespace M17;
 
+static_assert(SmsPacket::TEXT_MAX == M17_SMS_TEXT_MAX,
+              "The messenger and M17::SmsPacket must agree on text length");
+
 OpMode_M17::OpMode_M17() : startRx(false), startTx(false), locked(false),
                            dataValid(false), extendedCall(false),
-                           invertTxPhase(false), invertRxPhase(false)
+                           invertTxPhase(false), invertRxPhase(false),
+                           smsFrameCount(0), smsFrameIndex(0), packetTx(false)
 {
 
 }
@@ -49,12 +55,16 @@ void OpMode_M17::enable()
     extendedCall = false;
     startRx      = true;
     startTx      = false;
+    packetTx     = false;
+    sms.reset(new (std::nothrow) SmsPacket());
 }
 
 void OpMode_M17::disable()
 {
     startRx = false;
     startTx = false;
+    packetTx = false;
+    sms.reset();
     platform_ledOff(GREEN);
     platform_ledOff(RED);
     audioPath_release(rxAudioPath);
@@ -141,6 +151,19 @@ void OpMode_M17::offState(rtxStatus_t *const status)
     codec_stop(txAudioPath);
     audioPath_release(txAudioPath);
 
+    // The messenger's text message
+    if(status->smsTxRequest == SMS_TX_REQUEST_M17)
+    {
+        status->smsTxRequest = SMS_TX_REQUEST_NONE;
+        if(startSms(status))
+        {
+            status->opStatus = TX;
+            return;
+        }
+
+        status->smsTxGeneration++;
+    }
+
     if(startRx)
     {
         status->opStatus = RX;
@@ -181,6 +204,8 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
         audioPath_release(rxAudioPath);
 
         decoder.reset();
+        if(sms)
+            sms->reset();
         locked = lock;
     }
 
@@ -254,9 +279,16 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
                 bool callMatch = (Callsign(status->source_address) == dst)
                                || dst.isSpecial();
 
-                // Open audio path only if CAN and callsign match
+                // Text messages, in Packet Mode
+                bool packet = (streamType.fields.dataMode == DATAMODE_PACKET);
+                if((type == FrameType::PACKET) && packet && canMatch && callMatch
+                   && sms && sms->addFrame(decoder.getPacketFrame()))
+                    smsReceived(status, src, dst);
+
+                // Open audio path only for a voice stream to us, on our CAN
                 uint8_t pthSts = audioPath_getStatus(rxAudioPath);
-                if((pthSts == PATH_CLOSED) && (canMatch == true) && (callMatch == true))
+                if((pthSts == PATH_CLOSED) && (canMatch == true) && (callMatch == true)
+                   && (packet == false))
                 {
                     rxAudioPath = audioPath_request(SOURCE_MCU, SINK_SPK, PRIO_RX);
                     pthSts = audioPath_getStatus(rxAudioPath);
@@ -279,7 +311,9 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
 
     locked = lock;
 
-    if(platform_getPttStatus())
+    // PTT, or a text message to send: through OFF to TX
+    bool smsRequest = (status->smsTxRequest == SMS_TX_REQUEST_M17);
+    if(platform_getPttStatus() || smsRequest)
     {
         demodulator.stopBasebandSampling();
         locked = false;
@@ -310,6 +344,12 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
 void OpMode_M17::txState(rtxStatus_t *const status)
 {
     frame_t m17Frame;
+
+    if(packetTx)
+    {
+        packetTxState(status);
+        return;
+    }
 
     if(startTx)
     {
@@ -401,6 +441,94 @@ void OpMode_M17::txState(rtxStatus_t *const status)
         modulator.sendFrame(m17Frame);
         modulator.stop();
     }
+}
+
+bool OpMode_M17::startSms(rtxStatus_t *const status)
+{
+    if((status->txDisable != 0) || (sms == nullptr))
+        return false;
+
+#ifdef CONFIG_M17
+    smsFrameCount  = sms->encode(state.m17SmsText, smsFrames);
+    smsDestination = M17::Callsign(state.m17SmsDestination);
+#else
+    // Built without the M17 mode: no message to send
+    smsFrameCount = 0;
+#endif
+    if(smsFrameCount == 0)
+        return false;
+
+    smsFrameIndex = 0;
+    packetTx      = true;
+    startTx       = true;
+    return true;
+}
+
+void OpMode_M17::packetTxState(rtxStatus_t *const status)
+{
+    frame_t m17Frame;
+
+    if(startTx)
+    {
+        startTx = false;
+
+        LinkSetupFrame lsf;
+        lsf.clear();
+        lsf.setSource(status->source_address);
+
+        if(!smsDestination.isEmpty())
+            lsf.setDestination(smsDestination);
+
+        // Packet Mode: the other TYPE bits are reserved
+        streamType_t type;
+        type.value           = 0;
+        type.fields.dataMode = DATAMODE_PACKET;
+        type.fields.CAN      = status->can;
+        lsf.setType(type);
+
+        encoder.reset();
+        encoder.encodeLsf(lsf, m17Frame);
+
+        radio_enableTx();
+        modulator.invertPhase(invertTxPhase);
+        modulator.start();
+        modulator.sendPreamble();
+        modulator.sendFrame(m17Frame);
+        return;
+    }
+
+    if(smsFrameIndex < smsFrameCount)
+    {
+        encoder.encodePacketFrame(smsFrames[smsFrameIndex], m17Frame);
+        modulator.sendFrame(m17Frame);
+        smsFrameIndex++;
+        return;
+    }
+
+    encoder.encodeEotFrame(m17Frame);
+    modulator.sendFrame(m17Frame);
+    modulator.stop();
+
+    packetTx = false;
+    startRx  = true;
+    status->opStatus = OFF;
+    status->smsTxGeneration++;
+}
+
+void OpMode_M17::smsReceived(rtxStatus_t *const status, const char *src,
+                             const char *dst)
+{
+    status->smsRxSource      = 0;
+    status->smsRxDestination = 0;
+    status->smsRxTransport   = SMS_TRANSPORT_M17;
+    strncpy(status->smsRxSourceCall, src, sizeof(status->smsRxSourceCall) - 1);
+    status->smsRxSourceCall[sizeof(status->smsRxSourceCall) - 1] = '\0';
+    strncpy(status->smsRxDestinationCall, dst,
+            sizeof(status->smsRxDestinationCall) - 1);
+    status->smsRxDestinationCall[sizeof(status->smsRxDestinationCall) - 1] = '\0';
+    strncpy(status->smsRxText, sms->text(), sizeof(status->smsRxText) - 1);
+    status->smsRxText[sizeof(status->smsRxText) - 1] = '\0';
+    status->smsRxGeneration++;
 }
 
 bool OpMode_M17::compareCallsigns(const std::string& localCs,

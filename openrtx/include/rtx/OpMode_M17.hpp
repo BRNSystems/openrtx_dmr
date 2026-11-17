@@ -12,8 +12,11 @@
 #include "protocols/M17/Demodulator.hpp"
 #include "protocols/M17/Modulator.hpp"
 #include "protocols/M17/MetaText.hpp"
+#include "protocols/M17/SmsPacket.hpp"
 #include "core/audio_path.h"
 #include "OpMode.hpp"
+#include <array>
+#include <memory>
 
 /**
  * Specialisation of the OpMode class for the management of M17 operating mode.
@@ -109,6 +112,32 @@ private:
     void txState(rtxStatus_t *const status);
 
     /**
+     * Prepare the transmission of the messenger's text message.
+     *
+     * @param status: current RTX status.
+     * @return true if the message is ready to send.
+     */
+    bool startSms(rtxStatus_t *const status);
+
+    /**
+     * TX state of a text message, in Packet Mode: one frame per call, the
+     * link setup frame, the packet frames, then the end of transmission.
+     *
+     * @param status: current RTX status.
+     */
+    void packetTxState(rtxStatus_t *const status);
+
+    /**
+     * Publish a text message just received.
+     *
+     * @param status: current RTX status.
+     * @param src: callsign of the sender.
+     * @param dst: callsign it was sent to.
+     */
+    void smsReceived(rtxStatus_t *const status, const char *src,
+                     const char *dst);
+
+    /**
      * Compare two callsigns in plain text form.
      * The comparison does not take into account the country prefixes (strips
      * the '/' and whatever is in front from all callsigns). It does take into
@@ -140,6 +169,12 @@ private:
     M17::FrameEncoder encoder;      ///< M17 frame encoder
     uint16_t gpsTimer;                 ///< GPS data transmission interval timer
     M17::MetaText metaText;            ///< M17 metatext accumulator
+    std::unique_ptr<M17::SmsPacket> sms; ///< Text messages, while enabled
+    std::array<M17::PacketFrame, M17::SmsPacket::MAX_FRAMES> smsFrames;
+    M17::Callsign smsDestination;      ///< Of the message sent; empty: all
+    size_t smsFrameCount;              ///< Packet frames of the message sent
+    size_t smsFrameIndex;              ///< Next packet frame to send
+    bool packetTx;                     ///< Sending a text message
 };
 
 #endif /* OPMODE_M17_H */

@@ -52,7 +52,9 @@ static uint16_t record_crc(struct sms_history_record *record)
 
 static bool transportValid(const uint8_t transport)
 {
-    return (transport >= SMS_TRANSPORT_RTTY) && (transport <= SMS_TRANSPORT_CW);
+    // Hellschreiber and DTMF are only sent: nothing received is stored
+    return ((transport >= SMS_TRANSPORT_RTTY) && (transport <= SMS_TRANSPORT_CW))
+           || (transport == SMS_TRANSPORT_M17);
 }
 
 static int read_record(struct sms_history_store *store, const uint32_t index,
