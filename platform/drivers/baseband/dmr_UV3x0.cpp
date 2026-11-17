@@ -529,6 +529,7 @@ static void setCallActive(const bool active)
     if (active == false) {
         callInfo.srcId = 0;
         callInfo.dstId = 0;
+        callInfo.fid = DMR_FID_ETSI;
     }
     pthread_mutex_unlock(&ringMutex);
 }
@@ -655,6 +656,7 @@ static void sendLcHeader()
 
     memset(lc, 0x00, sizeof(lc));
     lc[0] = cfg.privateCall ? PC_CALL_FLAG : TG_CALL_FLAG;
+    lc[1] = cfg.fid;
     lc[3] = (cfg.dstId >> 16) & 0xFF;
     lc[4] = (cfg.dstId >> 8) & 0xFF;
     lc[5] = cfg.dstId & 0xFF;
@@ -783,6 +785,7 @@ static void handleLinkControl(const uint8_t *lc, const bool crcOk)
     callInfo.dstId = receivedDst;
     callInfo.privateCall = receivedPrivate;
     callInfo.colorCode = rxColorCode;
+    callInfo.fid = lc[1];
     pthread_mutex_unlock(&ringMutex);
 }
 

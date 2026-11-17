@@ -125,6 +125,7 @@ void OpMode_DMR::configure(const rtxStatus_t *const status)
     cfg.tgFilter = status->dmrTgFilter;
     cfg.ccAny = status->dmrCcAny;
     cfg.rxGroupSize = 0;
+    cfg.fid = DMR_FID_ETSI;
 
     if (status->dmrRxGroup != NULL) {
         size_t size = status->dmrRxGroupSize;

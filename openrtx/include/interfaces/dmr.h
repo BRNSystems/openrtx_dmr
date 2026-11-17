@@ -27,6 +27,15 @@ extern "C" {
 #define DMR_RX_GROUP_SIZE 32    ///< Maximum talkgroups in an RX group.
 
 /**
+ * Feature set IDs (FID) of the link control, ETSI TS 102 361-2 7.2.1: the
+ * standard one, and the manufacturer IDs whose voice calls carry AMBE+2.
+ */
+enum dmrFid {
+    DMR_FID_ETSI = 0x00, ///< Standard feature set.
+    DMR_FID_DMRA = 0x10, ///< Motorola.
+};
+
+/**
  * Which received group calls are played.
  */
 enum dmrTgFilter {
@@ -43,6 +52,7 @@ struct dmrConfig {
     uint32_t dstId; ///< Talkgroup or private call ID, 24 bit.
     uint32_t rxGroup[DMR_RX_GROUP_SIZE]; ///< RX group list talkgroups.
     uint8_t rxGroupSize;                 ///< Number of entries in rxGroup.
+    uint8_t fid;                         ///< Voice LC feature set ID.
     uint8_t colorCode : 4,               ///< Colour code, 0 - 15.
         timeslot      : 2,               ///< Timeslot, 1 or 2.
         privateCall   : 1,               ///< Destination is a private call.
@@ -69,6 +79,7 @@ struct dmrCallInfo {
     uint32_t dstId;    ///< Destination talkgroup or ID.
     uint32_t callSeq;  ///< Incremented at the start of every received call.
     uint8_t colorCode; ///< Colour code being received.
+    uint8_t fid;       ///< Feature set ID of the call's link control.
     bool privateCall;  ///< Call is a private call.
     bool active;       ///< A voice call is being received.
     bool synced;       ///< Locked on a DMR signal, maybe no voice.
