@@ -11,11 +11,14 @@
  * This enum describes the event message type:
  * - EVENT_KBD is used to send a keypress
  * - EVENT_STATUS is used to send a status change notification
+ * - EVENT_HOST tells the UI the host link changed the radio state: the UI
+ *   pushes the new configuration to the rtx thread
  */
 enum eventType_t
 {
     EVENT_KBD    = 0,
-    EVENT_STATUS = 1
+    EVENT_STATUS = 1,
+    EVENT_HOST   = 2,
 };
 
 /**

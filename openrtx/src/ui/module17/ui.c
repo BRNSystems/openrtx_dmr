@@ -496,6 +496,13 @@ void ui_updateFSM(bool *sync_rtx)
     event_t event   = evQueue[evQueue_rdPos];
     evQueue_rdPos   = newTail;
 
+    // The host link changed the radio state: reconfigure the rtx
+    if(event.type == EVENT_HOST)
+    {
+        *sync_rtx = true;
+        return;
+    }
+
     // Process pressed keys
     if(event.type == EVENT_KBD)
     {

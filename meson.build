@@ -478,6 +478,8 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/codec2_dmr.c',
                'openrtx/src/protocols/data/dmr_data.c',
                'openrtx/src/protocols/data/dmr_sms.c',
+               'openrtx/src/core/hostlink.c',
+               'openrtx/src/core/slip.c',
                'openrtx/src/rtx/OpMode_DMR.cpp',
                'openrtx/src/rtx/OpMode_DMR2.cpp']
 

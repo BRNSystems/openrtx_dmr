@@ -5,6 +5,9 @@
  */
 
 #include "hwconfig.h"
+#ifdef CONFIG_HOSTLINK
+#include "core/hostlink.h"
+#endif
 #include <pthread.h>
 #include "core/ui.h"
 #include "core/state.h"
@@ -191,6 +194,9 @@ void *ui_threadFunc(void *arg)
         if(ui_updateGUI() == true)
         {
             gfx_render();
+            #ifdef CONFIG_HOSTLINK
+            hostlink_screenUpdated();
+            #endif
         }
 
         // 40Hz update rate for keyboard and UI
@@ -308,6 +314,10 @@ void create_threads()
     #endif
 
     pthread_create(&ui_thread, &ui_attr, ui_threadFunc, NULL);
+
+    #ifdef CONFIG_HOSTLINK
+    hostlink_init();
+    #endif
 }
 
 void join_threads()

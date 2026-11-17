@@ -84,6 +84,12 @@ extern const struct Adc adc1;
 #define CONFIG_CW
 #define CONFIG_SSTV
 #define CONFIG_SMS_HISTORY
+
+/*
+ * Host link on the USB serial port (core/hostlink.h, scripts/rtxctl.py). In
+ * debug builds printf shares the port, its text between the link's frames.
+ */
+#define CONFIG_HOSTLINK
 #define CONFIG_CPS_EDIT
 #define CONFIG_MASTER_TX_POWER
 #define CONFIG_FORCE_POWER_OFF

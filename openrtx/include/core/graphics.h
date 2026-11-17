@@ -109,6 +109,15 @@ void gfx_terminate();
 void gfx_renderRows(uint8_t startRow, uint8_t endRow);
 
 /**
+ * Read-only access to the framebuffer, for the screen mirror of the host
+ * link: CONFIG_SCREEN_HEIGHT rows of CONFIG_SCREEN_WIDTH RGB565 pixels, or of
+ * CONFIG_SCREEN_WIDTH bits with CONFIG_PIX_FMT_BW.
+ *
+ * @return the framebuffer.
+ */
+const void *gfx_framebuffer(void);
+
+/**
  * This function calls the correspondent method of the low level interface display.h
  * Copy framebuffer content to the display internal buffer. To be called
  * whenever there is need to update the display.

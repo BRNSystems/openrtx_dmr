@@ -1,0 +1,991 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include "core/hostlink.h"
+#include "core/slip.h"
+#include "core/crc.h"
+#include "core/cps.h"
+#include "core/event.h"
+#include "core/graphics.h"
+#include "core/input.h"
+#include "core/state.h"
+#include "core/threads.h"
+#include "core/ui.h"
+#include "rtx/rtx.h"
+#include "interfaces/delays.h"
+#include "interfaces/platform.h"
+#include "drivers/usb_vcom.h"
+#include <errno.h>
+#include <pthread.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define THREAD_STKSIZE 3072
+#define READ_CHUNK 64  ///< Bytes read from the port at a time.
+#define POLL_BUSY_MS 1 ///< Sleep while bytes arrive.
+#define POLL_IDLE_MS 5
+#define MESSAGE_POLL_MS 100
+#define RX_PACKETS 2           ///< Received DMR packets queued for the PC.
+#define SPY_FRAMES 24          ///< Spied frames queued: eight voice bursts.
+#define AUDIO_RX_FRAMES 4      ///< Received audio queued for the PC.
+#define AUDIO_TX_FRAMES 6      ///< PC audio queued for the encoder.
+#define SCREEN_PERIOD_MS 100   ///< Screen mirror: at most 10 updates a second.
+#define SCREEN_PAYLOAD_MAX 480 ///< Pixel bytes of a screen event.
+#define SCREEN_HEADER_BYTES 8
+#define RUN_MAX 255
+#define RESPONSE_MAX (HOSTLINK_FRAME_MAX + 32)
+#define CRC_BYTES 2
+#define HEADER_BYTES 2 ///< Type and sequence number.
+
+/*
+ * Buffers, allocated by hostlink_init(): the rtx thread and the host link
+ * thread share the packet and spy queues, under the mutex.
+ */
+struct hostlinkBuffers {
+    struct dmrDataPacket txPkt;             ///< From the PC, to send.
+    struct dmrDataPacket rxPkt[RX_PACKETS]; ///< Received, for the PC.
+    struct hostlinkSpy spy[SPY_FRAMES];     ///< Spied, for the PC.
+    int16_t audioRx[AUDIO_RX_FRAMES][HOSTLINK_AUDIO_SAMPLES];
+    int16_t audioTx[AUDIO_TX_FRAMES][HOSTLINK_AUDIO_SAMPLES];
+    uint16_t rowCrc[CONFIG_SCREEN_HEIGHT];           ///< Of the rows last sent.
+    uint8_t rxFrame[HOSTLINK_FRAME_MAX];             ///< Frame from the PC.
+    uint8_t frame[RESPONSE_MAX];                     ///< Frame to the PC.
+    uint8_t encoded[SLIP_ENCODED_MAX(RESPONSE_MAX)]; ///< Frame, encoded.
+    struct slipDecoder slip;
+    uint8_t rxPktRd;
+    uint8_t rxPktCount;
+    uint8_t spyRd;
+    uint8_t spyCount;
+    uint8_t audioRxRd;
+    uint8_t audioRxCount;
+    uint8_t audioTxRd;
+    uint8_t audioTxCount;
+    bool screenAll;  ///< Send every row, changed or not.
+    int8_t txResult; ///< Result of the PC's packet.
+    bool txPending;  ///< txPkt waits for the rtx thread.
+    bool txRaw;      ///< txPkt holds burst payloads.
+    bool txDone;     ///< txResult waits for the PC.
+};
+
+static struct hostlinkBuffers *hl;
+static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
+static pthread_t thread;
+static volatile uint8_t eventMask;
+static uint32_t messageGeneration;
+static long long lastMessagePoll;
+static long long lastScreen;
+static volatile bool screenDirty;
+static volatile bool pttOn;
+static volatile long long pttUntil; ///< PTT released at this tick.
+
+static void put16(uint8_t *dst, const uint16_t value)
+{
+    dst[0] = value & 0xFF;
+    dst[1] = value >> 8;
+}
+
+static void put32(uint8_t *dst, const uint32_t value)
+{
+    for (size_t i = 0; i < 4; i++)
+        dst[i] = (value >> (8 * i)) & 0xFF;
+}
+
+static uint32_t get32(const uint8_t *src)
+{
+    return src[0] | (src[1] << 8) | (src[2] << 16) | ((uint32_t)src[3] << 24);
+}
+
+/*
+ * Write a frame of len bytes, in hl->frame, adding its CRC. One write for
+ * the whole frame: debug text from printf, which shares the port, falls
+ * between frames, never inside one. A failed write means no one reads the
+ * port: the events stop.
+ */
+static bool writeFrame(size_t len)
+{
+    uint16_t crc = crc_ccitt(hl->frame, len);
+    hl->frame[len++] = crc >> 8;
+    hl->frame[len++] = crc & 0xFF;
+
+    size_t encodedLen = slip_encode(hl->frame, len, hl->encoded);
+    bool ok = vcom_writeBlock(hl->encoded, encodedLen) >= 0;
+    if (ok == false)
+        eventMask = 0;
+
+    return ok;
+}
+
+/*
+ * Status byte of a result: minus an enum hostlinkStatus value. The C library
+ * of the radios numbers some errors differently from Linux, some beyond what
+ * a byte holds.
+ */
+static uint8_t wireStatus(const int result)
+{
+    int8_t status;
+
+    switch (-result) {
+        case 0:
+            status = HOSTLINK_OK;
+            break;
+        case EPERM:
+            status = -HOSTLINK_EPERM;
+            break;
+        case EAGAIN:
+            status = -HOSTLINK_EAGAIN;
+            break;
+        case ENOMEM:
+            status = -HOSTLINK_ENOMEM;
+            break;
+        case EBUSY:
+            status = -HOSTLINK_EBUSY;
+            break;
+        case EINVAL:
+            status = -HOSTLINK_EINVAL;
+            break;
+        case ERANGE:
+            status = -HOSTLINK_ERANGE;
+            break;
+        case ENOTSUP:
+            status = -HOSTLINK_ENOTSUP;
+            break;
+        case ETIMEDOUT:
+            status = -HOSTLINK_ETIMEDOUT;
+            break;
+        case ECANCELED:
+            status = -HOSTLINK_ECANCELED;
+            break;
+        default:
+            status = -HOSTLINK_EIO;
+            break;
+    }
+
+    return (uint8_t)status;
+}
+
+/*
+ * Start an event frame: returns where its payload goes.
+ */
+static uint8_t *startEvent(const uint8_t type)
+{
+    hl->frame[0] = type;
+    hl->frame[1] = 0;
+    return hl->frame + HEADER_BYTES;
+}
+
+/*
+ * The channel being changed, under the state mutex: the UI then pushes it to
+ * the rtx thread.
+ */
+static void channelChanged(void)
+{
+    pthread_mutex_unlock(&state_mutex);
+    ui_pushEvent(EVENT_HOST, 0);
+}
+
+static bool freqOk(const uint32_t freq)
+{
+    const hwInfo_t *hw = platform_getHwInfo();
+    uint32_t mhz = freq / 1000000;
+    bool vhf = hw->vhf_band && (mhz >= hw->vhf_minFreq)
+            && (mhz < hw->vhf_maxFreq);
+    bool uhf = hw->uhf_band && (mhz >= hw->uhf_minFreq)
+            && (mhz < hw->uhf_maxFreq);
+
+    return vhf || uhf;
+}
+
+static bool modeOk(const uint8_t mode)
+{
+    switch (mode) {
+        case OPMODE_FM:
+#ifdef CONFIG_M17
+        case OPMODE_M17:
+#endif
+#ifdef CONFIG_DMR
+        case OPMODE_DMR:
+        case OPMODE_DMR2:
+#endif
+#ifdef CONFIG_RTTY
+        case OPMODE_RTTY:
+#endif
+#ifdef CONFIG_POCSAG
+        case OPMODE_POCSAG:
+#endif
+#ifdef CONFIG_OOK
+        case OPMODE_OOK:
+#endif
+#ifdef CONFIG_APRS
+        case OPMODE_APRS:
+#endif
+#ifdef CONFIG_CW
+        case OPMODE_CW:
+#endif
+#ifdef CONFIG_SSTV
+        case OPMODE_SSTV:
+#endif
+            return true;
+        default:
+            return false;
+    }
+}
+
+static int cmdPing(uint8_t *resp, size_t *respLen)
+{
+    const hwInfo_t *hw = platform_getHwInfo();
+
+    resp[0] = HOSTLINK_VERSION;
+    put16(resp + 1, HOSTLINK_FRAME_MAX - HEADER_BYTES - CRC_BYTES);
+    memset(resp + 3, 0x00, sizeof(hw->name));
+    memcpy(resp + 3, hw->name, strnlen(hw->name, sizeof(hw->name)));
+    *respLen = 3 + sizeof(hw->name);
+    return 0;
+}
+
+static int cmdStatus(uint8_t *resp, size_t *respLen)
+{
+    rtxStatus_t st = rtx_getCurrentStatus();
+    rssi_t rssi = rtx_getRssi();
+    size_t n = 0;
+
+    resp[n++] = st.opMode;
+    resp[n++] = st.opStatus;
+    put32(resp + n, st.rxFrequency);
+    n += 4;
+    put32(resp + n, st.txFrequency);
+    n += 4;
+    put16(resp + n, (uint16_t)(int16_t)rssi);
+    n += 2;
+    put32(resp + n, st.txPower);
+    n += 4;
+    resp[n++] = st.bandwidth;
+    memset(resp + n, 0x00, 15);
+#ifdef CONFIG_DMR
+    put32(resp + n, st.dmrOwnId);
+    resp[n + 4] = st.dmrColorCode;
+    resp[n + 5] = st.dmrTimeslot;
+    put32(resp + n + 6, st.dmrDstId);
+    resp[n + 10] = st.dmrRxActive;
+    put32(resp + n + 11, st.dmrRxSrc);
+#endif
+    n += 15;
+    resp[n++] = eventMask;
+
+    *respLen = n;
+    return 0;
+}
+
+static int cmdSetFreq(const uint8_t *arg, const size_t len)
+{
+    if (len != 8)
+        return -EINVAL;
+
+    uint32_t rx = get32(arg);
+    uint32_t tx = get32(arg + 4);
+    if (tx == 0)
+        tx = rx;
+
+    if ((freqOk(rx) == false) || (freqOk(tx) == false))
+        return -ERANGE;
+
+    pthread_mutex_lock(&state_mutex);
+    state.channel.rx_frequency = rx;
+    state.channel.tx_frequency = tx;
+    channelChanged();
+    return 0;
+}
+
+static int cmdSetMode(const uint8_t *arg, const size_t len)
+{
+    if ((len != 1) || (modeOk(arg[0]) == false))
+        return -EINVAL;
+
+    uint8_t mode = arg[0];
+
+    pthread_mutex_lock(&state_mutex);
+    uint8_t old = state.channel.mode;
+    state.channel.mode = mode;
+
+    // The mode-specific data is a union: start it from sane values
+    if ((mode == OPMODE_FM) && (old != OPMODE_FM))
+        memset(&state.channel.fm, 0x00, sizeof(state.channel.fm));
+    if (rtx_isDmrMode(mode) && (rtx_isDmrMode(old) == false))
+        cps_setDmrDefaults(&state.channel);
+
+    channelChanged();
+    return 0;
+}
+
+static int cmdSetDmr(const uint8_t *arg, const size_t len)
+{
+    if ((len != 2) || (arg[0] > 15) || (arg[1] < 1) || (arg[1] > 2))
+        return -EINVAL;
+
+    pthread_mutex_lock(&state_mutex);
+    if (rtx_isDmrMode(state.channel.mode) == false) {
+        pthread_mutex_unlock(&state_mutex);
+        return -EPERM;
+    }
+
+    state.channel.dmr.rxColorCode = arg[0];
+    state.channel.dmr.txColorCode = arg[0];
+    state.channel.dmr.dmr_timeslot = arg[1];
+    channelChanged();
+    return 0;
+}
+
+static int cmdSetPower(const uint8_t *arg, const size_t len)
+{
+    if (len != 4)
+        return -EINVAL;
+
+    uint32_t power = get32(arg);
+    if (power == 0)
+        return -EINVAL;
+
+    pthread_mutex_lock(&state_mutex);
+    state.channel.power = power;
+    channelChanged();
+    return 0;
+}
+
+static int cmdSetEvents(const uint8_t *arg, const size_t len)
+{
+    if (len != 1)
+        return -EINVAL;
+
+    // Messages received before are not sent
+    messageGeneration = rtx_getCurrentStatus().smsRxGeneration;
+
+    pthread_mutex_lock(&mutex);
+    hl->rxPktCount = 0;
+    hl->spyCount = 0;
+    hl->audioRxCount = 0;
+    pthread_mutex_unlock(&mutex);
+
+    hl->screenAll = true;
+    screenDirty = true;
+    eventMask = arg[0];
+    return 0;
+}
+
+#ifdef CONFIG_DMR
+static int cmdSendSms(const uint8_t *arg, const size_t len)
+{
+    size_t textLen = (len > 5) ? (len - 5) : 0;
+
+    if ((len < 6) || (textLen > DMR_SMS_TEXT_MAX))
+        return -EINVAL;
+    if (arg[0] != SMS_TRANSPORT_DMR)
+        return -ENOTSUP;
+
+    pthread_mutex_lock(&state_mutex);
+    if (rtx_isDmrMode(state.channel.mode) == false) {
+        pthread_mutex_unlock(&state_mutex);
+        return -EPERM;
+    }
+
+    state.dmrSmsDestination = get32(arg + 1);
+    memset(state.dmrSmsText, 0x00, sizeof(state.dmrSmsText));
+    memcpy(state.dmrSmsText, arg + 5, textLen);
+    state.smsTxRequest = SMS_TX_REQUEST_DMR;
+    channelChanged();
+    return 0;
+}
+
+/*
+ * Queue a packet for the rtx thread, once the channel is in DMR or DMR2.
+ */
+static int queueDmrTx(const uint8_t *data, const size_t len, const uint32_t dst,
+                      const uint8_t sap, const bool group, const bool raw)
+{
+    if (rtx_isDmrMode(state.channel.mode) == false)
+        return -EPERM;
+
+    int ret = 0;
+    pthread_mutex_lock(&mutex);
+    if (hl->txPending) {
+        ret = -EBUSY;
+    } else {
+        memcpy(hl->txPkt.data, data, len);
+        hl->txPkt.len = len;
+        hl->txPkt.dst = dst;
+        hl->txPkt.sap = sap;
+        hl->txPkt.group = group;
+        hl->txRaw = raw;
+        hl->txPending = true;
+    }
+    pthread_mutex_unlock(&mutex);
+
+    return ret;
+}
+
+static int cmdSendDmrData(const uint8_t *arg, const size_t len)
+{
+    size_t dataLen = (len > 6) ? (len - 6) : 0;
+
+    if ((dataLen == 0) || (dataLen > DMR_DATA_MTU))
+        return -EINVAL;
+
+    return queueDmrTx(arg + 6, dataLen, get32(arg), arg[4],
+                      (arg[5] & 0x01) != 0, false);
+}
+
+static int cmdSendDmrBursts(const uint8_t *arg, const size_t len)
+{
+    size_t count = len / DMR_DATA_BLOCK_BYTES;
+
+    if (((len % DMR_DATA_BLOCK_BYTES) != 0) || (count < 2)
+        || (count > HOSTLINK_MAX_BURSTS))
+        return -EINVAL;
+
+    return queueDmrTx(arg, len, 0, 0, false, true);
+}
+#endif
+
+static int cmdKey(const uint8_t *arg, const size_t len)
+{
+    kbd_msg_t msg;
+
+    if (len != 5)
+        return -EINVAL;
+
+    msg.value = 0;
+    msg.keys = get32(arg);
+    msg.long_press = arg[4] & 0x01;
+    return ui_pushEvent(EVENT_KBD, msg.value) ? 0 : -EBUSY;
+}
+
+static int cmdScreen(void)
+{
+    hl->screenAll = true;
+    screenDirty = true;
+    return 0;
+}
+
+static int cmdPtt(const uint8_t *arg, const size_t len)
+{
+    if (len != 1)
+        return -EINVAL;
+
+    pttUntil = getTick() + HOSTLINK_PTT_HOLD_MS;
+    pttOn = (arg[0] != 0);
+    if (pttOn == false) {
+        pthread_mutex_lock(&mutex);
+        hl->audioTxCount = 0;
+        pthread_mutex_unlock(&mutex);
+    }
+
+    return 0;
+}
+
+static int cmdAudio(const uint8_t *arg, const size_t len)
+{
+    int ret = 0;
+
+    if (len != (HOSTLINK_AUDIO_SAMPLES * sizeof(int16_t)))
+        return -EINVAL;
+
+    pthread_mutex_lock(&mutex);
+    if (hl->audioTxCount < AUDIO_TX_FRAMES) {
+        uint8_t wr = (hl->audioTxRd + hl->audioTxCount) % AUDIO_TX_FRAMES;
+        for (size_t i = 0; i < HOSTLINK_AUDIO_SAMPLES; i++)
+            hl->audioTx[wr][i] = (int16_t)(arg[2 * i] | (arg[2 * i + 1] << 8));
+        hl->audioTxCount++;
+    } else {
+        ret = -EBUSY;
+    }
+    pthread_mutex_unlock(&mutex);
+
+    // Audio keeps the PTT held
+    pttUntil = getTick() + HOSTLINK_PTT_HOLD_MS;
+    return ret;
+}
+
+static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
+                      uint8_t *resp, size_t *respLen)
+{
+    *respLen = 0;
+
+    switch (cmd) {
+        case HOSTLINK_CMD_PING:
+            return cmdPing(resp, respLen);
+        case HOSTLINK_CMD_STATUS:
+            return cmdStatus(resp, respLen);
+        case HOSTLINK_CMD_SET_FREQ:
+            return cmdSetFreq(arg, len);
+        case HOSTLINK_CMD_SET_MODE:
+            return cmdSetMode(arg, len);
+        case HOSTLINK_CMD_SET_DMR:
+            return cmdSetDmr(arg, len);
+        case HOSTLINK_CMD_SET_POWER:
+            return cmdSetPower(arg, len);
+        case HOSTLINK_CMD_SET_EVENTS:
+            return cmdSetEvents(arg, len);
+        case HOSTLINK_CMD_KEY:
+            return cmdKey(arg, len);
+        case HOSTLINK_CMD_SCREEN:
+            return cmdScreen();
+        case HOSTLINK_CMD_PTT:
+            return cmdPtt(arg, len);
+        case HOSTLINK_CMD_AUDIO:
+            return cmdAudio(arg, len);
+#ifdef CONFIG_DMR
+        case HOSTLINK_CMD_SEND_SMS:
+            return cmdSendSms(arg, len);
+        case HOSTLINK_CMD_SEND_DMR_DATA:
+            return cmdSendDmrData(arg, len);
+        case HOSTLINK_CMD_SEND_DMR_BURSTS:
+            return cmdSendDmrBursts(arg, len);
+#endif
+        default:
+            return -ENOTSUP;
+    }
+}
+
+/*
+ * A frame from the PC: run its command, answer it.
+ */
+static void handleFrame(const size_t len)
+{
+    const uint8_t *f = hl->rxFrame;
+
+    if (len < (HEADER_BYTES + CRC_BYTES))
+        return;
+
+    size_t dataLen = len - CRC_BYTES;
+    uint16_t crc = (f[dataLen] << 8) | f[dataLen + 1];
+    if ((crc != crc_ccitt(f, dataLen)) || (f[0] & HOSTLINK_RESPONSE))
+        return;
+
+    // The payload is copied out: hl->frame holds the response
+    uint8_t *resp = hl->frame + HEADER_BYTES + 1;
+    size_t respLen;
+    int status = runCommand(f[0], f + HEADER_BYTES, dataLen - HEADER_BYTES,
+                            resp, &respLen);
+
+    hl->frame[0] = f[0] | HOSTLINK_RESPONSE;
+    hl->frame[1] = f[1];
+    hl->frame[2] = wireStatus(status);
+    writeFrame(HEADER_BYTES + 1 + respLen);
+}
+
+static void sendMessageEvent(void)
+{
+    long long now = getTick();
+    if ((now - lastMessagePoll) < MESSAGE_POLL_MS)
+        return;
+
+    lastMessagePoll = now;
+    rtxStatus_t st = rtx_getCurrentStatus();
+    if (st.smsRxGeneration == messageGeneration)
+        return;
+
+    messageGeneration = st.smsRxGeneration;
+    size_t textLen = strnlen(st.smsRxText, sizeof(st.smsRxText));
+    uint8_t *p = startEvent(HOSTLINK_EVT_MESSAGE);
+    p[0] = st.smsRxTransport;
+    put32(p + 1, st.smsRxSource);
+    put32(p + 5, st.smsRxDestination);
+    memcpy(p + 9, st.smsRxText, textLen);
+    writeFrame(HEADER_BYTES + 9 + textLen);
+}
+
+static void sendDataEvents(void)
+{
+    // Each event is built in hl->frame, out of the lock
+    for (;;) {
+        uint8_t *p = startEvent(HOSTLINK_EVT_DMR_DATA);
+        size_t len = 0;
+
+        pthread_mutex_lock(&mutex);
+        if (hl->rxPktCount > 0) {
+            const struct dmrDataPacket *pkt = &hl->rxPkt[hl->rxPktRd];
+            put32(p, pkt->src);
+            put32(p + 4, pkt->dst);
+            p[8] = pkt->sap;
+            p[9] = pkt->group ? 0x01 : 0x00;
+            memcpy(p + 10, pkt->data, pkt->len);
+            len = 10 + pkt->len;
+            hl->rxPktRd = (hl->rxPktRd + 1) % RX_PACKETS;
+            hl->rxPktCount--;
+        }
+        pthread_mutex_unlock(&mutex);
+
+        if ((len == 0) || (writeFrame(HEADER_BYTES + len) == false))
+            break;
+    }
+}
+
+static void sendSpyEvents(void)
+{
+    for (;;) {
+        struct hostlinkSpy spy;
+        bool have = false;
+
+        pthread_mutex_lock(&mutex);
+        if (hl->spyCount > 0) {
+            spy = hl->spy[hl->spyRd];
+            hl->spyRd = (hl->spyRd + 1) % SPY_FRAMES;
+            hl->spyCount--;
+            have = true;
+        }
+        pthread_mutex_unlock(&mutex);
+
+        if (have == false)
+            break;
+
+        uint8_t *p = startEvent(HOSTLINK_EVT_SPY);
+        p[0] = spy.dir;
+        p[1] = spy.kind;
+        put32(p + 2, spy.src);
+        put32(p + 6, spy.dst);
+        p[10] = spy.fid;
+        p[11] = spy.info;
+        memcpy(p + 12, spy.data, spy.len);
+        if (writeFrame(HEADER_BYTES + 12 + spy.len) == false)
+            break;
+    }
+}
+
+static void sendAudioEvents(void)
+{
+    for (;;) {
+        uint8_t *p = startEvent(HOSTLINK_EVT_AUDIO);
+        bool have = false;
+
+        pthread_mutex_lock(&mutex);
+        if (hl->audioRxCount > 0) {
+            const int16_t *pcm = hl->audioRx[hl->audioRxRd];
+            for (size_t i = 0; i < HOSTLINK_AUDIO_SAMPLES; i++)
+                put16(p + (2 * i), (uint16_t)pcm[i]);
+            hl->audioRxRd = (hl->audioRxRd + 1) % AUDIO_RX_FRAMES;
+            hl->audioRxCount--;
+            have = true;
+        }
+        pthread_mutex_unlock(&mutex);
+
+        size_t len = HOSTLINK_AUDIO_SAMPLES * sizeof(int16_t);
+        if ((have == false) || (writeFrame(HEADER_BYTES + len) == false))
+            break;
+    }
+}
+
+#ifdef CONFIG_PIX_FMT_BW
+#define SCREEN_FORMAT HOSTLINK_SCREEN_BW
+#define ROW_BYTES (CONFIG_SCREEN_WIDTH / 8)
+
+/*
+ * One row of a 1 bpp screen: the framebuffer is a bit stream, so the row may
+ * start inside a byte.
+ */
+static size_t encodeRow(const size_t y, uint8_t *out)
+{
+    const uint8_t *fb = gfx_framebuffer();
+
+    memset(out, 0x00, ROW_BYTES);
+    for (size_t x = 0; x < CONFIG_SCREEN_WIDTH; x++) {
+        size_t bit = (y * CONFIG_SCREEN_WIDTH) + x;
+        if (fb[bit / 8] & (1 << (bit % 8)))
+            out[x / 8] |= 1 << (x % 8);
+    }
+
+    return ROW_BYTES;
+}
+#else
+#define SCREEN_FORMAT HOSTLINK_SCREEN_RGB565_RLE
+#define ROW_BYTES (CONFIG_SCREEN_WIDTH * 3) ///< Worst case, no two alike.
+
+/*
+ * One RGB565 row, run length encoded: runs of count, pixel.
+ */
+static size_t encodeRow(const size_t y, uint8_t *out)
+{
+    const uint16_t *row = (const uint16_t *)gfx_framebuffer()
+                        + (y * CONFIG_SCREEN_WIDTH);
+    size_t n = 0;
+    size_t x = 0;
+
+    while (x < CONFIG_SCREEN_WIDTH) {
+        uint16_t pixel = row[x];
+        uint8_t run = 1;
+        while (((x + run) < CONFIG_SCREEN_WIDTH) && (run < RUN_MAX)
+               && (row[x + run] == pixel))
+            run++;
+
+        out[n++] = run;
+        put16(out + n, pixel);
+        n += 2;
+        x += run;
+    }
+
+    return n;
+}
+#endif
+
+static uint16_t rowCrc(const size_t y)
+{
+    const uint8_t *fb = gfx_framebuffer();
+#ifdef CONFIG_PIX_FMT_BW
+    // Whole bytes around the row: neighbours only add spurious updates
+    size_t start = (y * CONFIG_SCREEN_WIDTH) / 8;
+    size_t len = (CONFIG_SCREEN_WIDTH / 8) + 1;
+#else
+    size_t start = y * CONFIG_SCREEN_WIDTH * sizeof(uint16_t);
+    size_t len = CONFIG_SCREEN_WIDTH * sizeof(uint16_t);
+#endif
+
+    return crc_ccitt(fb + start, len);
+}
+
+/*
+ * Send a screen event of rows starting at first, their pixels already in the
+ * event payload.
+ */
+static bool flushScreen(uint8_t *p, const size_t first, const uint8_t rows,
+                        const size_t used)
+{
+    p[0] = SCREEN_FORMAT;
+    put16(p + 1, CONFIG_SCREEN_WIDTH);
+    put16(p + 3, CONFIG_SCREEN_HEIGHT);
+    put16(p + 5, first);
+    p[7] = rows;
+    return writeFrame(HEADER_BYTES + SCREEN_HEADER_BYTES + used);
+}
+
+/*
+ * Send the screen rows that changed, consecutive ones in one event while
+ * they fit.
+ */
+static void sendScreen(void)
+{
+    uint8_t row[ROW_BYTES];
+    long long now = getTick();
+
+    if ((screenDirty == false) || ((now - lastScreen) < SCREEN_PERIOD_MS))
+        return;
+
+    screenDirty = false;
+    lastScreen = now;
+
+    uint8_t *p = startEvent(HOSTLINK_EVT_SCREEN);
+    size_t used = 0;
+    size_t first = 0;
+    uint8_t rows = 0;
+
+    for (size_t y = 0; y < CONFIG_SCREEN_HEIGHT; y++) {
+        uint16_t crc = rowCrc(y);
+        bool changed = hl->screenAll || (crc != hl->rowCrc[y]);
+        hl->rowCrc[y] = crc;
+
+        size_t rowLen = changed ? encodeRow(y, row) : 0;
+        bool full = (used + rowLen) > SCREEN_PAYLOAD_MAX;
+        if ((rows > 0) && ((changed == false) || full)) {
+            if (flushScreen(p, first, rows, used) == false)
+                return; // No one reads: the next update sends it all
+            used = 0;
+            rows = 0;
+        }
+
+        if (changed) {
+            if (rows == 0)
+                first = y;
+            memcpy(p + SCREEN_HEADER_BYTES + used, row, rowLen);
+            used += rowLen;
+            rows++;
+        }
+    }
+
+    if (rows > 0)
+        flushScreen(p, first, rows, used);
+
+    hl->screenAll = false;
+}
+
+static void sendTxDone(void)
+{
+    int8_t result = 0;
+    bool done = false;
+
+    pthread_mutex_lock(&mutex);
+    if (hl->txDone) {
+        result = hl->txResult;
+        hl->txDone = false;
+        done = true;
+    }
+    pthread_mutex_unlock(&mutex);
+
+    // Sent whatever the event mask: the PC waits for it
+    if (done) {
+        uint8_t *p = startEvent(HOSTLINK_EVT_DMR_TX_DONE);
+        p[0] = wireStatus(result);
+        writeFrame(HEADER_BYTES + 1);
+    }
+}
+
+static void *hostlinkThread(void *arg)
+{
+    (void)arg;
+    uint8_t buf[READ_CHUNK];
+
+    while (state.devStatus != SHUTDOWN) {
+        ssize_t n = vcom_readBlock(buf, sizeof(buf));
+        for (ssize_t i = 0; i < n; i++) {
+            size_t len = slip_decode(&hl->slip, buf[i]);
+            if (len > 0)
+                handleFrame(len);
+        }
+
+        sendTxDone();
+        if (eventMask & HOSTLINK_EVENTS_MESSAGES)
+            sendMessageEvent();
+        if (eventMask & HOSTLINK_EVENTS_DMR_DATA)
+            sendDataEvents();
+        if (eventMask & HOSTLINK_EVENTS_SPY)
+            sendSpyEvents();
+        if (eventMask & HOSTLINK_EVENTS_AUDIO)
+            sendAudioEvents();
+        if (eventMask & HOSTLINK_EVENTS_SCREEN)
+            sendScreen();
+
+        sleepFor(0, (n > 0) ? POLL_BUSY_MS : POLL_IDLE_MS);
+    }
+
+    return NULL;
+}
+
+int hostlink_init(void)
+{
+    pthread_attr_t attr;
+
+    hl = calloc(1, sizeof(*hl));
+    if (hl == NULL)
+        return -ENOMEM;
+
+    slip_initDecoder(&hl->slip, hl->rxFrame, sizeof(hl->rxFrame));
+
+    pthread_attr_init(&attr);
+#ifdef _MIOSIX
+    struct sched_param param;
+    pthread_attr_setstacksize(&attr, THREAD_STKSIZE);
+    param.sched_priority = THREAD_PRIO_LOW;
+    pthread_attr_setschedparam(&attr, &param);
+#endif
+
+    if (pthread_create(&thread, &attr, hostlinkThread, NULL) != 0) {
+        free(hl);
+        hl = NULL;
+        return -ENOMEM;
+    }
+
+    return 0;
+}
+
+bool hostlink_takeDmrTx(struct dmrDataPacket *pkt, bool *raw)
+{
+    bool ret = false;
+
+    if (hl == NULL)
+        return false;
+
+    pthread_mutex_lock(&mutex);
+    if (hl->txPending) {
+        *pkt = hl->txPkt;
+        *raw = hl->txRaw;
+        hl->txPending = false;
+        ret = true;
+    }
+    pthread_mutex_unlock(&mutex);
+
+    return ret;
+}
+
+void hostlink_dmrTxDone(const int result)
+{
+    if (hl == NULL)
+        return;
+
+    pthread_mutex_lock(&mutex);
+    hl->txResult = result;
+    hl->txDone = true;
+    pthread_mutex_unlock(&mutex);
+}
+
+void hostlink_dmrRx(const struct dmrDataPacket *pkt)
+{
+    if ((hl == NULL) || ((eventMask & HOSTLINK_EVENTS_DMR_DATA) == 0))
+        return;
+
+    pthread_mutex_lock(&mutex);
+    if (hl->rxPktCount < RX_PACKETS) {
+        uint8_t wr = (hl->rxPktRd + hl->rxPktCount) % RX_PACKETS;
+        hl->rxPkt[wr] = *pkt;
+        hl->rxPktCount++;
+    }
+    pthread_mutex_unlock(&mutex);
+}
+
+bool hostlink_spyEnabled(void)
+{
+    return (hl != NULL) && ((eventMask & HOSTLINK_EVENTS_SPY) != 0);
+}
+
+void hostlink_spy(const struct hostlinkSpy *spy)
+{
+    if (hostlink_spyEnabled() == false)
+        return;
+
+    pthread_mutex_lock(&mutex);
+    if (hl->spyCount < SPY_FRAMES) {
+        hl->spy[(hl->spyRd + hl->spyCount) % SPY_FRAMES] = *spy;
+        hl->spyCount++;
+    }
+    pthread_mutex_unlock(&mutex);
+}
+
+bool hostlink_ptt(void)
+{
+    return pttOn && ((getTick() - pttUntil) < 0);
+}
+
+bool hostlink_takeAudio(int16_t *pcm)
+{
+    bool ret = false;
+
+    if (hl == NULL)
+        return false;
+
+    pthread_mutex_lock(&mutex);
+    if (hl->audioTxCount > 0) {
+        memcpy(pcm, hl->audioTx[hl->audioTxRd],
+               HOSTLINK_AUDIO_SAMPLES * sizeof(int16_t));
+        hl->audioTxRd = (hl->audioTxRd + 1) % AUDIO_TX_FRAMES;
+        hl->audioTxCount--;
+        ret = true;
+    }
+    pthread_mutex_unlock(&mutex);
+
+    return ret;
+}
+
+void hostlink_audioRx(const int16_t *pcm)
+{
+    if ((hl == NULL) || ((eventMask & HOSTLINK_EVENTS_AUDIO) == 0))
+        return;
+
+    pthread_mutex_lock(&mutex);
+    if (hl->audioRxCount < AUDIO_RX_FRAMES) {
+        uint8_t wr = (hl->audioRxRd + hl->audioRxCount) % AUDIO_RX_FRAMES;
+        memcpy(hl->audioRx[wr], pcm, HOSTLINK_AUDIO_SAMPLES * sizeof(int16_t));
+        hl->audioRxCount++;
+    }
+    pthread_mutex_unlock(&mutex);
+}
+
+void hostlink_screenUpdated(void)
+{
+    screenDirty = true;
+}

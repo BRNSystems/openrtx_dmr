@@ -7,6 +7,8 @@
 #include <stdio.h>
 #include <reent.h>
 #include "../drivers/usb_vcom.h"
+#include "core/slip.h"
+#include "hwconfig.h"
 #include "filesystem/file_access.h"
 
 using namespace std;
@@ -24,7 +26,17 @@ int _write_r(struct _reent *ptr, int fd, const void *buf, size_t cnt)
     #ifdef ENABLE_STDIO
     if(fd == STDOUT_FILENO || fd == STDERR_FILENO)
     {
+        /*
+         * With the host link the port is shared: its frames are delimited
+         * by SLIP END bytes, which text never contains. Ending each write
+         * with an END lets the PC tell this text from the frames, at once
+         * (scripts/rtxctl.py console).
+         */
         vcom_writeBlock(buf, cnt);
+        #ifdef CONFIG_HOSTLINK
+        static const uint8_t end = SLIP_END;
+        vcom_writeBlock(&end, 1);
+        #endif
         return cnt;
     }
     #else

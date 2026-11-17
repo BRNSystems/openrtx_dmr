@@ -2192,6 +2192,13 @@ void ui_updateFSM(bool *sync_rtx)
     redraw_needed = true;
     if(standby) redraw_needed = false;
 
+    // The host link changed the radio state: reconfigure the rtx
+    if(event.type == EVENT_HOST)
+    {
+        *sync_rtx = true;
+        return;
+    }
+
     // Check if battery has enough charge to operate.
     // Check is skipped if there is an ongoing transmission, since the voltage
     // drop caused by the RF PA power absorption causes spurious triggers of

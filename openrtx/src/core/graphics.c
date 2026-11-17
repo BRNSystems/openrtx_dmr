@@ -160,6 +160,11 @@ void gfx_renderRows(uint8_t startRow, uint8_t endRow)
     display_renderRows(startRow, endRow, framebuffer);
 }
 
+const void *gfx_framebuffer(void)
+{
+    return framebuffer;
+}
+
 void gfx_render()
 {
     display_render(framebuffer);

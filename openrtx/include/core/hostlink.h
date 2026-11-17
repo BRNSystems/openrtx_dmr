@@ -1,0 +1,265 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#ifndef HOSTLINK_H
+#define HOSTLINK_H
+
+#include "protocols/data/dmr_data.h"
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/**
+ * Host link: control of the radio and data exchange with a PC over the USB
+ * serial port, see scripts/rtxctl.py.
+ *
+ * Frames are SLIP encoded (core/slip.h). A frame is
+ *
+ *     | type (1) | sequence (1) | payload | CRC-16 (2) |
+ *
+ * the CRC being crc_ccitt() of type, sequence and payload, most significant
+ * byte first. Multi-byte payload fields are little endian.
+ *
+ * The PC sends commands; the radio answers each one with a response, of type
+ * command | HOSTLINK_RESPONSE, the same sequence number, and a payload that
+ * starts with a status byte: 0, or minus an enum hostlinkStatus value. The
+ * PC sends the
+ * next command only once it has the response: the radio buffers one frame.
+ * Frames failing the CRC get no response.
+ *
+ * The radio sends events, unprompted and with sequence number 0, once the PC
+ * has enabled them with HOSTLINK_CMD_SET_EVENTS. The PC clears them before
+ * closing the port: the radio also clears them when writes fail.
+ */
+
+#define HOSTLINK_VERSION 1         ///< Protocol version, in the ping response.
+#define HOSTLINK_FRAME_MAX 512     ///< Largest frame from the PC, decoded.
+#define HOSTLINK_RESPONSE 0x80     ///< Set in the type of responses.
+#define HOSTLINK_MAX_BURSTS 42     ///< Bursts of HOSTLINK_CMD_SEND_DMR_BURSTS.
+#define HOSTLINK_AUDIO_SAMPLES 160 ///< Samples of an audio frame, 20 ms.
+#define HOSTLINK_PTT_HOLD_MS 2000  ///< PC PTT without news before release.
+
+/**
+ * Errors, in response and HOSTLINK_EVT_DMR_TX_DONE status bytes, negated:
+ * the Linux errno numbers, the same whatever the radio's C library numbers
+ * them.
+ */
+enum hostlinkStatus {
+    HOSTLINK_OK = 0,
+    HOSTLINK_EPERM = 1,       ///< Not in the right mode.
+    HOSTLINK_EIO = 5,         ///< Any other error.
+    HOSTLINK_EAGAIN = 11,     ///< Try again.
+    HOSTLINK_ENOMEM = 12,     ///< Out of memory.
+    HOSTLINK_EBUSY = 16,      ///< Queue full, send again later.
+    HOSTLINK_EINVAL = 22,     ///< Bad payload.
+    HOSTLINK_ERANGE = 34,     ///< Frequency out of the radio's bands.
+    HOSTLINK_ENOTSUP = 95,    ///< Unknown command, or not on this radio.
+    HOSTLINK_ETIMEDOUT = 110, ///< The repeater did not answer.
+    HOSTLINK_ECANCELED = 125, ///< The mode was left before sending.
+};
+
+/**
+ * Commands, from the PC. Payloads, then response payloads after the status.
+ */
+enum hostlinkCmd {
+    /// -, then version (1), largest command payload (2), radio name (10).
+    HOSTLINK_CMD_PING = 0x01,
+    /// -, then mode (1), RX/TX (1), RX and TX frequency in Hz (4 + 4),
+    /// RSSI in dBm (2, signed), power in mW (4), bandwidth (1), DMR own ID
+    /// (4), colour code (1), timeslot (1), destination (4), call active (1),
+    /// caller (4), events enabled (1).
+    HOSTLINK_CMD_STATUS = 0x02,
+    /// RX frequency, TX frequency in Hz (4 + 4); TX 0 is the RX frequency.
+    HOSTLINK_CMD_SET_FREQ = 0x03,
+    /// Operating mode (1), enum opmode.
+    HOSTLINK_CMD_SET_MODE = 0x04,
+    /// Colour code (1), timeslot (1): the channel must be in DMR or DMR2.
+    HOSTLINK_CMD_SET_DMR = 0x05,
+    /// TX power in mW (4).
+    HOSTLINK_CMD_SET_POWER = 0x06,
+    /// Events to send (1), enum hostlinkEventMask.
+    HOSTLINK_CMD_SET_EVENTS = 0x07,
+    /// Transport (1), enum sms_transport, destination (4), text: DMR only.
+    HOSTLINK_CMD_SEND_SMS = 0x10,
+    /// Destination (4), SAP (1), flags (1, bit 0: group), packet: sent as an
+    /// unconfirmed DMR data packet. Completion in HOSTLINK_EVT_DMR_TX_DONE.
+    HOSTLINK_CMD_SEND_DMR_DATA = 0x11,
+    /// Burst payloads, 12 bytes each: a data header, then rate 1/2 blocks,
+    /// sent as they are. Completion in HOSTLINK_EVT_DMR_TX_DONE.
+    HOSTLINK_CMD_SEND_DMR_BURSTS = 0x12,
+    /// Keys (4), enum key, flags (1, bit 0: long press): a key press, as
+    /// from the keypad.
+    HOSTLINK_CMD_KEY = 0x20,
+    /// -: the next HOSTLINK_EVT_SCREEN events carry the whole screen.
+    HOSTLINK_CMD_SCREEN = 0x21,
+    /// On (1): DMR and DMR2 transmit, with the PC's audio. Released after
+    /// HOSTLINK_PTT_HOLD_MS without HOSTLINK_CMD_PTT or audio.
+    HOSTLINK_CMD_PTT = 0x22,
+    /// HOSTLINK_AUDIO_SAMPLES samples, 16 bit signed, 8 kHz: transmitted in
+    /// place of the microphone while the PC holds the PTT. -EBUSY when the
+    /// queue is full: send it again.
+    HOSTLINK_CMD_AUDIO = 0x23,
+};
+
+/**
+ * Events, from the radio.
+ */
+enum hostlinkEvent {
+    /// Transport (1), source (4), destination (4), text: any messenger
+    /// transport. HOSTLINK_EVENTS_MESSAGES.
+    HOSTLINK_EVT_MESSAGE = 0x40,
+    /// Source (4), destination (4), SAP (1), flags (1, bit 0: group), packet:
+    /// a DMR data packet received. HOSTLINK_EVENTS_DMR_DATA.
+    HOSTLINK_EVT_DMR_DATA = 0x41,
+    /// Status (1): the data or bursts of the PC were sent (0), or not.
+    HOSTLINK_EVT_DMR_TX_DONE = 0x42,
+    /// Direction (1), kind (1), source (4), destination (4), FID (1), info
+    /// (1), payload: a frame crossing the DMR chip. HOSTLINK_EVENTS_SPY.
+    HOSTLINK_EVT_SPY = 0x43,
+    /// Format (1), enum hostlinkScreenFormat, width (2), height (2), first
+    /// row (2), rows (1), pixels: rows of the screen that changed.
+    /// HOSTLINK_EVENTS_SCREEN.
+    HOSTLINK_EVT_SCREEN = 0x44,
+    /// HOSTLINK_AUDIO_SAMPLES samples, 16 bit signed, 8 kHz: received audio
+    /// of the digital voice modes. HOSTLINK_EVENTS_AUDIO.
+    HOSTLINK_EVT_AUDIO = 0x45,
+};
+
+/**
+ * Pixel formats of HOSTLINK_EVT_SCREEN.
+ */
+enum hostlinkScreenFormat {
+    /// Runs of count (1, 1 - 255), pixel (2, RGB565: red in bits 11 - 15).
+    HOSTLINK_SCREEN_RGB565_RLE = 0,
+    /// Rows of width / 8 bytes, a set bit a lit pixel, first pixel in bit 0.
+    HOSTLINK_SCREEN_BW = 1,
+};
+
+/**
+ * Events the PC enables.
+ */
+enum hostlinkEventMask {
+    HOSTLINK_EVENTS_MESSAGES = 0x01, ///< Received text messages.
+    HOSTLINK_EVENTS_DMR_DATA = 0x02, ///< Received DMR data packets.
+    HOSTLINK_EVENTS_SPY = 0x04,      ///< Voice frames and data bursts.
+    HOSTLINK_EVENTS_SCREEN = 0x08,   ///< Screen mirror.
+    HOSTLINK_EVENTS_AUDIO = 0x10,    ///< Received audio.
+};
+
+/**
+ * Spy event fields.
+ */
+enum hostlinkSpyField {
+    HOSTLINK_SPY_RX = 0,         ///< Direction: received.
+    HOSTLINK_SPY_TX = 1,         ///< Direction: sent.
+    HOSTLINK_SPY_VOICE = 0,      ///< Kind: 9-byte voice frame.
+    HOSTLINK_SPY_DATA_BURST = 1, ///< Kind: 12-byte data burst; info is its
+                                 ///< data type, bit 7 set if its CRC is bad.
+};
+
+/**
+ * A frame crossing the DMR chip, for HOSTLINK_EVT_SPY.
+ */
+struct hostlinkSpy {
+    uint32_t src;                       ///< Source ID of the call.
+    uint32_t dst;                       ///< Destination of the call.
+    uint8_t dir;                        ///< HOSTLINK_SPY_RX or _TX.
+    uint8_t kind;                       ///< HOSTLINK_SPY_VOICE or _DATA_BURST.
+    uint8_t fid;                        ///< Feature set ID of the call.
+    uint8_t info;                       ///< See enum hostlinkSpyField.
+    uint8_t len;                        ///< Bytes in data.
+    uint8_t data[DMR_DATA_BLOCK_BYTES]; ///< Frame.
+};
+
+/**
+ * Allocate the buffers and start the host link thread. Call once, after
+ * the USB serial port is initialised.
+ *
+ * @return 0 on success, -ENOMEM if the buffers or the thread cannot be
+ * allocated.
+ */
+int hostlink_init(void);
+
+/*
+ * Functions below are called from the rtx thread, by the DMR operating mode:
+ * they never block for long. They do nothing before hostlink_init().
+ */
+
+/**
+ * Take the packet the PC asked to send, if any.
+ *
+ * @param pkt: destination; src is left to the caller.
+ * @param raw: set if pkt->data holds burst payloads, to send as they are.
+ * @return true if a packet was taken.
+ */
+bool hostlink_takeDmrTx(struct dmrDataPacket *pkt, bool *raw);
+
+/**
+ * Report the end of the transmission of the packet taken.
+ *
+ * @param result: 0 if sent, a negative errno value otherwise.
+ */
+void hostlink_dmrTxDone(const int result);
+
+/**
+ * Forward a received DMR data packet to the PC, if it asked for them.
+ *
+ * @param pkt: received packet.
+ */
+void hostlink_dmrRx(const struct dmrDataPacket *pkt);
+
+/**
+ * @return true if the PC asked for the spy events.
+ */
+bool hostlink_spyEnabled(void);
+
+/**
+ * Forward a frame crossing the DMR chip to the PC. Dropped when the queue is
+ * full.
+ *
+ * @param spy: frame and call information.
+ */
+void hostlink_spy(const struct hostlinkSpy *spy);
+
+/**
+ * @return true while the PC holds the PTT.
+ */
+bool hostlink_ptt(void);
+
+/*
+ * Functions below are called from the codec threads.
+ */
+
+/**
+ * Take an audio frame of the PC, to transmit.
+ *
+ * @param pcm: destination, HOSTLINK_AUDIO_SAMPLES samples.
+ * @return true if a frame was taken.
+ */
+bool hostlink_takeAudio(int16_t *pcm);
+
+/**
+ * Forward a frame of received audio to the PC, if it asked for it.
+ *
+ * @param pcm: HOSTLINK_AUDIO_SAMPLES samples.
+ */
+void hostlink_audioRx(const int16_t *pcm);
+
+/**
+ * Called from the UI thread once the screen is rendered: the screen mirror
+ * sends the rows that changed.
+ */
+void hostlink_screenUpdated(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // HOSTLINK_H
