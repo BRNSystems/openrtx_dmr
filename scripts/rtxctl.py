@@ -1,0 +1,1016 @@
+#!/usr/bin/env python3
+#
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+"""Control an OpenRTX radio over its USB host link, and move data over DMR.
+
+The protocol is described in openrtx/include/core/hostlink.h. Examples:
+
+    rtxctl.py status
+    rtxctl.py freq 433.450
+    rtxctl.py mode dmr
+    rtxctl.py sms 2308094 "hello"
+    rtxctl.py monitor
+    rtxctl.py spy
+    rtxctl.py file-send 2308094 photo.jpg
+    rtxctl.py file-recv
+    sudo rtxctl.py tun
+    rtxctl.py emulate
+    rtxctl.py audio-rx | aplay -f S16_LE -r 8000 -c 1
+    arecord -f S16_LE -r 8000 -c 1 | rtxctl.py audio-tx
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import queue
+import select
+import struct
+import sys
+import threading
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable, Optional
+
+# -- Protocol constants, from openrtx/include/core/hostlink.h ---------------
+
+VERSION = 1
+RESPONSE = 0x80
+
+CMD_PING = 0x01
+CMD_STATUS = 0x02
+CMD_SET_FREQ = 0x03
+CMD_SET_MODE = 0x04
+CMD_SET_DMR = 0x05
+CMD_SET_POWER = 0x06
+CMD_SET_EVENTS = 0x07
+CMD_SEND_SMS = 0x10
+CMD_SEND_DMR_DATA = 0x11
+CMD_SEND_DMR_BURSTS = 0x12
+CMD_KEY = 0x20
+CMD_SCREEN = 0x21
+CMD_PTT = 0x22
+CMD_AUDIO = 0x23
+
+EVT_MESSAGE = 0x40
+EVT_DMR_DATA = 0x41
+EVT_DMR_TX_DONE = 0x42
+EVT_SPY = 0x43
+EVT_SCREEN = 0x44
+EVT_AUDIO = 0x45
+
+EVENTS_MESSAGES = 0x01
+EVENTS_DMR_DATA = 0x02
+EVENTS_SPY = 0x04
+EVENTS_SCREEN = 0x08
+EVENTS_AUDIO = 0x10
+
+SCREEN_RGB565_RLE = 0
+SCREEN_BW = 1
+
+AUDIO_SAMPLES = 160
+AUDIO_BYTES = 2 * AUDIO_SAMPLES
+PTT_KEEPALIVE_S = 1.0
+DMR_DATA_MTU = 500
+DMR_BLOCK_BYTES = 12
+MAX_BURSTS = 42
+
+SAP_IP = 0x04
+SAP_PROPRIETARY = 0x09
+TRANSPORT_DMR = 4
+DATA_HEADER = 6
+
+# enum opmode, openrtx/include/rtx/rtx.h
+MODES = {
+    "fm": 1, "dmr": 2, "m17": 3, "rtty": 4, "pocsag": 5, "ook": 6,
+    "aprs": 7, "cw": 8, "sstv": 9, "dmr2": 10,
+}
+MODE_NAMES = {v: k.upper() for k, v in MODES.items()}
+MODE_NAMES[0] = "NONE"
+
+TRANSPORTS = {1: "RTTY", 2: "POCSAG", 3: "APRS", 4: "DMR", 5: "CW"}
+
+# enum key, openrtx/include/interfaces/keyboard.h
+KEYS = {str(d): 1 << d for d in range(10)}
+KEYS.update({
+    "star": 1 << 10, "*": 1 << 10, "hash": 1 << 11, "#": 1 << 11,
+    "enter": 1 << 12, "esc": 1 << 13, "up": 1 << 14, "down": 1 << 15,
+    "left": 1 << 16, "right": 1 << 17, "moni": 1 << 18, "f1": 1 << 19,
+    "f2": 1 << 20, "f3": 1 << 21, "f4": 1 << 22, "f5": 1 << 23,
+    "f6": 1 << 24, "volup": 1 << 25, "voldown": 1 << 26,
+})
+
+DEFAULT_PORTS = ("/tmp/openrtx_hostlink", "/dev/ttyACM0")
+
+# enum hostlinkStatus: Linux errno numbers, whatever the PC runs
+STATUS_NAMES = {
+    1: "not in the right mode (EPERM)",
+    5: "error (EIO)",
+    11: "try again (EAGAIN)",
+    12: "out of memory (ENOMEM)",
+    16: "busy (EBUSY)",
+    22: "invalid argument (EINVAL)",
+    34: "out of range (ERANGE)",
+    95: "not supported (ENOTSUP)",
+    110: "repeater did not answer (ETIMEDOUT)",
+    125: "canceled (ECANCELED)",
+}
+EBUSY = 16
+
+
+def status_text(status: int) -> str:
+    return STATUS_NAMES.get(-status, f"error {status}")
+
+
+class LinkError(RuntimeError):
+    def __init__(self, message: str, status: int = 0) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+# -- Framing ----------------------------------------------------------------
+
+SLIP_END = 0xC0
+SLIP_ESC = 0xDB
+SLIP_ESC_END = 0xDC
+SLIP_ESC_ESC = 0xDD
+
+
+def crc16(data: bytes) -> int:
+    """CRC-16/XMODEM, as crc_ccitt() of openrtx/src/core/crc.c."""
+    crc = 0
+    for byte in data:
+        crc ^= byte << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x1021) if crc & 0x8000 else (crc << 1)
+            crc &= 0xFFFF
+    return crc
+
+
+def slip_encode(frame: bytes) -> bytes:
+    out = bytearray([SLIP_END])
+    for byte in frame:
+        if byte == SLIP_END:
+            out += bytes([SLIP_ESC, SLIP_ESC_END])
+        elif byte == SLIP_ESC:
+            out += bytes([SLIP_ESC, SLIP_ESC_ESC])
+        else:
+            out.append(byte)
+    out.append(SLIP_END)
+    return bytes(out)
+
+
+class SlipDecoder:
+    def __init__(self) -> None:
+        self.buf = bytearray()
+        self.escaped = False
+
+    def feed(self, data: bytes) -> list[bytes]:
+        frames = []
+        for byte in data:
+            if byte == SLIP_END:
+                if self.buf:
+                    frames.append(bytes(self.buf))
+                self.buf.clear()
+                self.escaped = False
+            elif self.escaped:
+                self.buf.append({SLIP_ESC_END: SLIP_END,
+                                 SLIP_ESC_ESC: SLIP_ESC}.get(byte, byte))
+                self.escaped = False
+            elif byte == SLIP_ESC:
+                self.escaped = True
+            else:
+                self.buf.append(byte)
+        return frames
+
+
+def build_frame(ftype: int, seq: int, payload: bytes) -> bytes:
+    body = bytes([ftype, seq]) + payload
+    return body + struct.pack(">H", crc16(body))
+
+
+def split_stream(decoder: "SlipDecoder", data: bytes):
+    """Frames of the link, and the radio's debug text between them.
+
+    Debug builds print on the same port: their text never contains a SLIP
+    END byte, and each write ends with one. A chunk that is not a valid frame
+    is that text.
+    """
+    frames, texts = [], []
+    for chunk in decoder.feed(data):
+        parsed = parse_frame(chunk)
+        if parsed is None:
+            texts.append(chunk)
+        else:
+            frames.append(parsed)
+    return frames, texts
+
+
+def parse_frame(frame: bytes) -> Optional[tuple[int, int, bytes]]:
+    if len(frame) < 4:
+        return None
+    body, crc = frame[:-2], struct.unpack(">H", frame[-2:])[0]
+    if crc16(body) != crc:
+        return None
+    return body[0], body[1], body[2:]
+
+
+# -- Serial port --------------------------------------------------------------
+
+class Port:
+    """Raw serial port: pyserial when installed, else POSIX termios."""
+
+    def __init__(self, path: str) -> None:
+        self.serial = None
+        self.fd = -1
+        try:
+            import serial  # type: ignore
+
+            self.serial = serial.Serial(path, 115200, timeout=0.05)
+        except ImportError:
+            import termios
+            import tty
+
+            self.fd = os.open(path, os.O_RDWR | os.O_NOCTTY)
+            tty.setraw(self.fd)
+            attrs = termios.tcgetattr(self.fd)
+            attrs[3] &= ~termios.ECHO
+            termios.tcsetattr(self.fd, termios.TCSANOW, attrs)
+
+    def read(self) -> bytes:
+        if self.serial is not None:
+            return self.serial.read(4096)
+        ready, _, _ = select.select([self.fd], [], [], 0.05)
+        return os.read(self.fd, 4096) if ready else b""
+
+    def write(self, data: bytes) -> None:
+        if self.serial is not None:
+            self.serial.write(data)
+            return
+        view = memoryview(data)
+        while view:
+            written = os.write(self.fd, view)
+            view = view[written:]
+
+    def close(self) -> None:
+        if self.serial is not None:
+            self.serial.close()
+        elif self.fd >= 0:
+            os.close(self.fd)
+
+
+def default_port() -> str:
+    for path in DEFAULT_PORTS:
+        if os.path.exists(path):
+            return path
+    return DEFAULT_PORTS[-1]
+
+
+# -- Link -----------------------------------------------------------------------
+
+@dataclass
+class Event:
+    type: int
+    payload: bytes
+
+
+class Link:
+    """Commands and responses, events to a queue, on a reader thread."""
+
+    TIMEOUT_S = 0.5
+    RETRIES = 3
+
+    def __init__(self, path: str,
+                 log: Optional[Callable[[bytes], None]] = None) -> None:
+        self.port = Port(path)
+        self.log = log
+        self.events: queue.Queue[Event] = queue.Queue()
+        self.responses: queue.Queue[tuple[int, int, bytes]] = queue.Queue()
+        self.tx_done: queue.Queue[int] = queue.Queue()
+        self.lock = threading.Lock()
+        self.seq = 0
+        self.running = True
+        self.reader = threading.Thread(target=self._read, daemon=True)
+        self.reader.start()
+
+    def _read(self) -> None:
+        decoder = SlipDecoder()
+        while self.running:
+            try:
+                data = self.port.read()
+            except OSError:
+                break
+            frames, texts = split_stream(decoder, data)
+            if self.log is not None:
+                for text in texts:
+                    self.log(text)
+            for parsed in frames:
+                ftype, seq, payload = parsed
+                if ftype & RESPONSE:
+                    self.responses.put(parsed)
+                elif ftype == EVT_DMR_TX_DONE:
+                    self.tx_done.put(struct.unpack("b", payload[:1])[0])
+                else:
+                    self.events.put(Event(ftype, payload))
+
+    def command(self, cmd: int, payload: bytes = b"") -> bytes:
+        """Send a command; return the response payload after the status."""
+        with self.lock:
+            for _ in range(self.RETRIES):
+                self.seq = (self.seq % 255) + 1
+                self.port.write(slip_encode(build_frame(cmd, self.seq,
+                                                        payload)))
+                deadline = time.monotonic() + self.TIMEOUT_S
+                while True:
+                    left = deadline - time.monotonic()
+                    if left <= 0:
+                        break
+                    try:
+                        rtype, rseq, rdata = self.responses.get(timeout=left)
+                    except queue.Empty:
+                        break
+                    if (rtype == cmd | RESPONSE) and (rseq == self.seq):
+                        status = struct.unpack("b", rdata[:1])[0]
+                        if status < 0:
+                            raise LinkError(status_text(status), status)
+                        return rdata[1:]
+        raise LinkError("no response from the radio")
+
+    def set_events(self, mask: int) -> None:
+        self.command(CMD_SET_EVENTS, bytes([mask]))
+
+    def close(self) -> None:
+        try:
+            self.set_events(0)
+        except LinkError:
+            pass
+        self.running = False
+        self.reader.join(timeout=1)
+        self.port.close()
+
+    # Requests used by several commands
+
+    def status(self) -> dict:
+        fields = struct.unpack("<BBIIhIBIBBIBIB", self.command(CMD_STATUS))
+        names = ("mode", "op", "rx", "tx", "rssi", "power", "bandwidth",
+                 "dmr_id", "cc", "ts", "dst", "call", "caller", "events")
+        return dict(zip(names, fields))
+
+    def send_dmr_data(self, dst: int, data: bytes, sap: int = SAP_IP,
+                      group: bool = False, timeout: float = 60) -> None:
+        """Send a DMR data packet and wait until it is on air."""
+        self.drain_tx_done()
+        self.command(CMD_SEND_DMR_DATA,
+                     struct.pack("<IBB", dst, sap, 1 if group else 0) + data)
+        self.wait_tx_done(timeout)
+
+    def drain_tx_done(self) -> None:
+        """Forget completions of transmissions no one waited for."""
+        while not self.tx_done.empty():
+            self.tx_done.get_nowait()
+
+    def wait_tx_done(self, timeout: float) -> None:
+        try:
+            status = self.tx_done.get(timeout=timeout)
+        except queue.Empty:
+            raise LinkError("transmission did not end") from None
+        if status < 0:
+            raise LinkError(f"not sent: {status_text(status)}", status)
+
+
+def next_events(link: Link, timeout: float = 0.1):
+    """Events received so far, waiting up to timeout for the first."""
+    try:
+        yield link.events.get(timeout=timeout)
+        while True:
+            yield link.events.get_nowait()
+    except queue.Empty:
+        return
+
+
+# -- Event decoding ---------------------------------------------------------------
+
+def decode_data_event(payload: bytes) -> tuple[int, int, int, bool, bytes]:
+    src, dst, sap, flags = struct.unpack("<IIBB", payload[:10])
+    return src, dst, sap, bool(flags & 1), payload[10:]
+
+
+def decode_screen_rows(payload: bytes):
+    """Yield (y, [pixel values]) of a screen event; RGB565 or 0/1."""
+    fmt, width, _height, first, rows = struct.unpack("<BHHHB", payload[:8])
+    data = payload[8:]
+    pos = 0
+    for row in range(rows):
+        pixels: list[int] = []
+        if fmt == SCREEN_BW:
+            raw = data[pos:pos + width // 8]
+            pos += width // 8
+            pixels = [(raw[x // 8] >> (x % 8)) & 1 for x in range(width)]
+        else:
+            while len(pixels) < width:
+                count = data[pos]
+                value = data[pos + 1] | (data[pos + 2] << 8)
+                pos += 3
+                pixels += [value] * count
+        yield first + row, fmt, pixels
+
+
+def rgb565_to_hex(value: int) -> str:
+    r = (value >> 11) & 0x1F
+    g = (value >> 5) & 0x3F
+    b = value & 0x1F
+    return f"#{(r << 3) | (r >> 2):02x}{(g << 2) | (g >> 4):02x}" \
+           f"{(b << 3) | (b >> 2):02x}"
+
+
+# -- Commands ------------------------------------------------------------------
+
+def mhz(value: str) -> int:
+    return int(round(float(value) * 1e6))
+
+
+def cmd_ping(link: Link, args) -> None:
+    version, maxlen, name = struct.unpack("<BH10s", link.command(CMD_PING))
+    print(f"{name.rstrip(b'\0').decode()}: host link v{version}, "
+          f"commands up to {maxlen} bytes")
+
+
+def cmd_status(link: Link, args) -> None:
+    st = link.status()
+    op = {0: "off", 1: "RX", 2: "TX"}.get(st["op"], "?")
+    print(f"mode     {MODE_NAMES.get(st['mode'], st['mode'])} ({op})")
+    print(f"RX       {st['rx'] / 1e6:.5f} MHz")
+    print(f"TX       {st['tx'] / 1e6:.5f} MHz")
+    print(f"RSSI     {st['rssi']} dBm")
+    print(f"power    {st['power']} mW, "
+          f"{'25' if st['bandwidth'] else '12.5'} kHz")
+    if st["dmr_id"] or st["cc"] or st["ts"]:
+        print(f"DMR      ID {st['dmr_id']}, CC{st['cc']} TS{st['ts']}, "
+              f"to {st['dst']}")
+        if st["call"]:
+            print(f"call     from {st['caller']}")
+
+
+def cmd_freq(link: Link, args) -> None:
+    tx = mhz(args.tx) if args.tx else 0
+    link.command(CMD_SET_FREQ, struct.pack("<II", mhz(args.rx), tx))
+
+
+def cmd_mode(link: Link, args) -> None:
+    link.command(CMD_SET_MODE, bytes([MODES[args.mode]]))
+
+
+def cmd_dmr(link: Link, args) -> None:
+    link.command(CMD_SET_DMR, bytes([args.cc, args.ts]))
+
+
+def cmd_power(link: Link, args) -> None:
+    link.command(CMD_SET_POWER, struct.pack("<I", args.mw))
+
+
+def cmd_key(link: Link, args) -> None:
+    for name in args.keys:
+        press(link, name.lower(), args.long)
+
+
+def press(link: Link, name: str, long_press: bool = False) -> None:
+    if name not in KEYS:
+        raise LinkError(f"unknown key {name}; known: {', '.join(KEYS)}")
+    link.command(CMD_KEY, struct.pack("<IB", KEYS[name], 1 if long_press
+                                      else 0))
+
+
+def cmd_sms(link: Link, args) -> None:
+    text = args.text.encode("ascii", errors="replace")
+    link.command(CMD_SEND_SMS, struct.pack("<BI", TRANSPORT_DMR, args.dst)
+                 + text)
+
+
+def read_payload(args) -> bytes:
+    if args.hex:
+        return bytes.fromhex(args.hex)
+    if args.file:
+        return Path(args.file).read_bytes()
+    return sys.stdin.buffer.read()
+
+
+def cmd_send_data(link: Link, args) -> None:
+    data = read_payload(args)
+    if not 0 < len(data) <= DMR_DATA_MTU:
+        raise LinkError(f"packets are 1 to {DMR_DATA_MTU} bytes")
+    link.send_dmr_data(args.dst, data, args.sap, args.group)
+    print(f"sent {len(data)} bytes")
+
+
+def cmd_send_bursts(link: Link, args) -> None:
+    data = read_payload(args)
+    if len(data) % DMR_BLOCK_BYTES or not 2 <= len(data) // 12 <= MAX_BURSTS:
+        raise LinkError(f"2 to {MAX_BURSTS} bursts of {DMR_BLOCK_BYTES} bytes")
+    link.drain_tx_done()
+    link.command(CMD_SEND_DMR_BURSTS, data)
+    link.wait_tx_done(60)
+    print(f"sent {len(data) // DMR_BLOCK_BYTES} bursts")
+
+
+def print_event(event: Event, show_spy: bool) -> None:
+    now = time.strftime("%H:%M:%S")
+    if event.type == EVT_MESSAGE:
+        transport, src, dst = struct.unpack("<BII", event.payload[:9])
+        text = event.payload[9:].decode("ascii", errors="replace")
+        print(f"{now} {TRANSPORTS.get(transport, transport)} message "
+              f"{src} > {dst}: {text}")
+    elif event.type == EVT_DMR_DATA:
+        src, dst, sap, group, data = decode_data_event(event.payload)
+        kind = "TG" if group else "ID"
+        print(f"{now} DMR data {src} > {kind} {dst}, SAP {sap}, "
+              f"{len(data)} bytes: {data[:32].hex()}"
+              f"{'...' if len(data) > 32 else ''}")
+    elif event.type == EVT_SPY and show_spy:
+        direction, kind, src, dst, fid, info = struct.unpack(
+            "<BBIIBB", event.payload[:12])
+        frame = event.payload[12:]
+        arrow = "TX" if direction else "RX"
+        if kind == 0:
+            print(f"{now} {arrow} voice {src} > {dst} FID 0x{fid:02x}: "
+                  f"{frame.hex()}")
+        else:
+            bad = " bad CRC" if info & 0x80 else ""
+            print(f"{now} {arrow} data burst type {info & 0x0F}{bad} "
+                  f"{src} > {dst}: {frame.hex()}")
+
+
+def cmd_monitor(link: Link, args) -> None:
+    mask = EVENTS_MESSAGES | EVENTS_DMR_DATA
+    if args.spy:
+        mask |= EVENTS_SPY
+    link.set_events(mask)
+    print("monitoring, ctrl-C to stop", file=sys.stderr)
+    while True:
+        for event in next_events(link):
+            print_event(event, True)
+        sys.stdout.flush()
+
+
+def cmd_console(link: Link, args) -> None:
+    """Debug text of the radio; main() routes it to stdout."""
+    if args.events:
+        link.set_events(EVENTS_MESSAGES | EVENTS_DMR_DATA)
+    print("radio console, ctrl-C to stop", file=sys.stderr)
+    while True:
+        for event in next_events(link, 0.5):
+            print_event(event, False)
+        sys.stdout.flush()
+
+
+def cmd_spy(link: Link, args) -> None:
+    link.set_events(EVENTS_SPY)
+    print("spying on the DMR chip, ctrl-C to stop", file=sys.stderr)
+    while True:
+        for event in next_events(link):
+            print_event(event, True)
+        sys.stdout.flush()
+
+
+# -- File transfer ---------------------------------------------------------------
+#
+# Stop and wait, over proprietary-SAP DMR packets:
+#     | 'RF' | type (1) | transfer (2) | chunk (2) | chunks (2) | data |
+# chunk 0 carries the file name; the receiver acks each chunk, the sender
+# sends it again after ACK_TIMEOUT_S.
+
+FILE_MAGIC = b"RF"
+FILE_DATA = 0
+FILE_ACK = 1
+FILE_HEADER = struct.Struct("<2sBHHH")
+FILE_CHUNK = DMR_DATA_MTU - FILE_HEADER.size
+ACK_TIMEOUT_S = 15
+FILE_RETRIES = 5
+
+
+def wait_file_ack(link: Link, peer: int, xfer: int, chunk: int) -> bool:
+    deadline = time.monotonic() + ACK_TIMEOUT_S
+    while time.monotonic() < deadline:
+        for event in next_events(link):
+            if event.type != EVT_DMR_DATA:
+                continue
+            src, _dst, sap, _group, data = decode_data_event(event.payload)
+            if (src != peer) or (sap != SAP_PROPRIETARY) \
+                    or len(data) < FILE_HEADER.size:
+                continue
+            magic, ftype, fx, fc, _n = FILE_HEADER.unpack(
+                data[:FILE_HEADER.size])
+            if (magic, ftype, fx, fc) == (FILE_MAGIC, FILE_ACK, xfer, chunk):
+                return True
+    return False
+
+
+def cmd_file_send(link: Link, args) -> None:
+    path = Path(args.file)
+    body = path.read_bytes()
+    chunks = [path.name.encode()[:FILE_CHUNK]]
+    chunks += [body[i:i + FILE_CHUNK] for i in range(0, len(body), FILE_CHUNK)]
+    xfer = int(time.time()) & 0xFFFF
+    link.set_events(EVENTS_DMR_DATA)
+
+    for index, chunk in enumerate(chunks):
+        header = FILE_HEADER.pack(FILE_MAGIC, FILE_DATA, xfer, index,
+                                  len(chunks))
+        for attempt in range(FILE_RETRIES):
+            link.send_dmr_data(args.dst, header + chunk, SAP_PROPRIETARY)
+            if wait_file_ack(link, args.dst, xfer, index):
+                break
+            print(f"chunk {index}: no ack, try {attempt + 2}",
+                  file=sys.stderr)
+        else:
+            raise LinkError(f"chunk {index} not acknowledged")
+        print(f"{index + 1}/{len(chunks)}", file=sys.stderr)
+
+    print(f"sent {path.name}, {len(body)} bytes")
+
+
+def cmd_file_recv(link: Link, args) -> None:
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    transfers: dict[tuple[int, int], dict[int, bytes]] = {}
+    link.set_events(EVENTS_DMR_DATA)
+    print("waiting for files, ctrl-C to stop", file=sys.stderr)
+
+    while True:
+        for event in next_events(link):
+            if event.type != EVT_DMR_DATA:
+                continue
+            src, _dst, sap, _group, data = decode_data_event(event.payload)
+            if sap != SAP_PROPRIETARY or len(data) < FILE_HEADER.size:
+                continue
+            magic, ftype, xfer, chunk, count = FILE_HEADER.unpack(
+                data[:FILE_HEADER.size])
+            if magic != FILE_MAGIC or ftype != FILE_DATA:
+                continue
+
+            parts = transfers.setdefault((src, xfer), {})
+            parts[chunk] = data[FILE_HEADER.size:]
+            ack = FILE_HEADER.pack(FILE_MAGIC, FILE_ACK, xfer, chunk, count)
+            link.send_dmr_data(src, ack, SAP_PROPRIETARY)
+
+            if len(parts) == count:
+                name = Path(parts[0].decode(errors="replace")).name or "file"
+                body = b"".join(parts[i] for i in range(1, count))
+                (out / name).write_bytes(body)
+                print(f"received {name} from {src}, {len(body)} bytes")
+                del transfers[(src, xfer)]
+
+
+# -- IP over DMR --------------------------------------------------------------------
+
+TUNSETIFF = 0x400454CA
+IFF_TUN = 0x0001
+IFF_NO_PI = 0x1000
+MOTOROLA_NET = 12
+
+
+def ip_to_dmr_id(packet: bytes) -> Optional[int]:
+    """DMR ID of the destination of an IPv4 packet: 12.N is radio N."""
+    if len(packet) < 20 or packet[0] >> 4 != 4 or packet[16] != MOTOROLA_NET:
+        return None
+    return int.from_bytes(packet[17:20], "big")
+
+
+def cmd_tun(link: Link, args) -> None:
+    import fcntl
+    import subprocess
+
+    own = link.status()["dmr_id"]
+    if own == 0:
+        raise LinkError("set the radio's DMR ID first")
+
+    fd = os.open("/dev/net/tun", os.O_RDWR)
+    fcntl.ioctl(fd, TUNSETIFF, struct.pack("16sH", args.name.encode(),
+                                           IFF_TUN | IFF_NO_PI))
+    address = f"{MOTOROLA_NET}.{own >> 16}.{(own >> 8) & 0xFF}.{own & 0xFF}"
+    for cmd in (["ip", "addr", "add", f"{address}/8", "dev", args.name],
+                ["ip", "link", "set", args.name, "mtu", str(DMR_DATA_MTU),
+                 "up"]):
+        subprocess.run(cmd, check=True)
+    print(f"{args.name}: {address}/8, radio N is {MOTOROLA_NET}.N",
+          file=sys.stderr)
+
+    link.set_events(EVENTS_DMR_DATA)
+    outgoing: queue.Queue[bytes] = queue.Queue(maxsize=args.queue)
+
+    def sender() -> None:
+        while True:
+            packet = outgoing.get()
+            dst = ip_to_dmr_id(packet)
+            if dst is None:
+                continue
+            try:
+                link.send_dmr_data(dst, packet, SAP_IP)
+            except LinkError as err:
+                print(f"TX: {err}", file=sys.stderr)
+
+    threading.Thread(target=sender, daemon=True).start()
+
+    while True:
+        ready, _, _ = select.select([fd], [], [], 0.05)
+        if ready:
+            packet = os.read(fd, 2048)
+            if len(packet) <= DMR_DATA_MTU:
+                try:
+                    outgoing.put_nowait(packet)
+                except queue.Full:
+                    pass  # Like a router: drop, TCP backs off
+
+        for event in next_events(link, 0):
+            if event.type != EVT_DMR_DATA:
+                continue
+            src, dst, sap, group, data = decode_data_event(event.payload)
+            if sap == SAP_IP and src != own and (dst == own or group):
+                os.write(fd, data)
+
+
+# -- Audio -------------------------------------------------------------------------
+
+def cmd_audio_rx(link: Link, args) -> None:
+    link.set_events(EVENTS_AUDIO)
+    out = sys.stdout.buffer
+    while True:
+        for event in next_events(link):
+            if event.type == EVT_AUDIO:
+                out.write(event.payload)
+        out.flush()
+
+
+def send_audio_frame(link: Link, frame: bytes) -> None:
+    while True:
+        try:
+            link.command(CMD_AUDIO, frame)
+            return
+        except LinkError as err:
+            if err.status != -EBUSY:
+                raise
+            time.sleep(0.01)
+
+
+def cmd_audio_tx(link: Link, args) -> None:
+    source = sys.stdin.buffer
+    link.command(CMD_PTT, b"\x01")
+    try:
+        while True:
+            frame = source.read(AUDIO_BYTES)
+            if len(frame) < AUDIO_BYTES:
+                break
+            send_audio_frame(link, frame)
+    finally:
+        link.command(CMD_PTT, b"\x00")
+
+
+# -- Emulation window ----------------------------------------------------------------
+
+# PC keys, as Tk names them, to radio keys
+TK_KEYS = {
+    **{str(d): str(d) for d in range(10)},
+    "asterisk": "star", "numbersign": "hash", "Return": "enter",
+    "KP_Enter": "enter", "Escape": "esc", "BackSpace": "esc", "Up": "up",
+    "Down": "down", "Left": "left", "Right": "right", "m": "moni",
+    "F1": "f1", "F2": "f2", "F3": "f3", "F4": "f4", "F5": "f5", "F6": "f6",
+    "plus": "volup", "minus": "voldown",
+}
+
+
+def cmd_emulate(link: Link, args) -> None:
+    import shutil
+    import subprocess
+    import tkinter as tk
+
+    scale = args.scale
+    root = tk.Tk()
+    root.title("OpenRTX")
+    image: Optional[tk.PhotoImage] = None
+    label = tk.Label(root)
+    label.pack()
+    tk.Label(root, text="keys: digits * # Enter Esc arrows F1-F6 m (moni) "
+             "+/- (volume); Shift: long press; space: PTT").pack()
+
+    player = None
+    if args.audio and shutil.which("aplay"):
+        player = subprocess.Popen(["aplay", "-q", "-f", "S16_LE", "-r", "8000",
+                                   "-c", "1"], stdin=subprocess.PIPE)
+    recorder = None
+    ptt = {"on": False, "last": 0.0}
+
+    mask = EVENTS_SCREEN | EVENTS_MESSAGES
+    if player is not None:
+        mask |= EVENTS_AUDIO
+    link.set_events(mask)
+    link.command(CMD_SCREEN)
+
+    def draw(y: int, fmt: int, pixels: list[int]) -> None:
+        nonlocal image
+        if image is None or image.width() != len(pixels) * scale:
+            image = tk.PhotoImage(width=len(pixels) * scale,
+                                  height=args.height * scale)
+            label.configure(image=image)
+        if fmt == SCREEN_BW:
+            colors = ["#000000" if p else "#c8d8c0" for p in pixels]
+        else:
+            colors = [rgb565_to_hex(p) for p in pixels]
+        row = "{" + " ".join(c for c in colors for _ in range(scale)) + "}"
+        for dy in range(scale):
+            image.put(row, to=(0, y * scale + dy))
+
+    def poll() -> None:
+        for event in next_events(link, 0):
+            if event.type == EVT_SCREEN:
+                for y, fmt, pixels in decode_screen_rows(event.payload):
+                    draw(y, fmt, pixels)
+            elif event.type == EVT_AUDIO and player is not None:
+                player.stdin.write(event.payload)
+            else:
+                print_event(event, False)
+        if ptt["on"]:
+            pump_mic()
+        root.after(20, poll)
+
+    def pump_mic() -> None:
+        if recorder is not None:
+            while select.select([recorder.stdout], [], [], 0)[0]:
+                frame = recorder.stdout.read(AUDIO_BYTES)
+                if len(frame) == AUDIO_BYTES:
+                    send_audio_frame(link, frame)
+        elif time.monotonic() - ptt["last"] > PTT_KEEPALIVE_S:
+            link.command(CMD_PTT, b"\x01")
+            ptt["last"] = time.monotonic()
+
+    def key_down(event) -> None:
+        nonlocal recorder
+        if event.keysym == "space":
+            if not ptt["on"]:
+                ptt["on"] = True
+                ptt["last"] = time.monotonic()
+                link.command(CMD_PTT, b"\x01")
+                if args.mic and shutil.which("arecord"):
+                    recorder = subprocess.Popen(
+                        ["arecord", "-q", "-f", "S16_LE", "-r", "8000", "-c",
+                         "1"], stdout=subprocess.PIPE)
+            return
+        name = TK_KEYS.get(event.keysym)
+        if name:
+            press(link, name, bool(event.state & 0x1))
+
+    def key_up(event) -> None:
+        nonlocal recorder
+        if event.keysym == "space" and ptt["on"]:
+            ptt["on"] = False
+            link.command(CMD_PTT, b"\x00")
+            if recorder is not None:
+                recorder.terminate()
+                recorder = None
+
+    root.bind("<KeyPress>", key_down)
+    root.bind("<KeyRelease>", key_up)
+    root.after(20, poll)
+    try:
+        root.mainloop()
+    finally:
+        if ptt["on"]:
+            link.command(CMD_PTT, b"\x00")
+        if player is not None:
+            player.terminate()
+
+
+# -- Main --------------------------------------------------------------------------
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("-p", "--port", default=None,
+                        help=f"serial port (default: {' or '.join(DEFAULT_PORTS)})")
+    parser.add_argument("--log", action="store_true",
+                        help="print the radio's debug text to stderr")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("ping", help="check the link").set_defaults(func=cmd_ping)
+    sub.add_parser("status", help="radio state").set_defaults(func=cmd_status)
+
+    p = sub.add_parser("freq", help="set the frequency, in MHz")
+    p.add_argument("rx")
+    p.add_argument("tx", nargs="?", help="TX frequency, default the RX one")
+    p.set_defaults(func=cmd_freq)
+
+    p = sub.add_parser("mode", help="set the operating mode")
+    p.add_argument("mode", choices=sorted(MODES))
+    p.set_defaults(func=cmd_mode)
+
+    p = sub.add_parser("dmr", help="set the DMR colour code and timeslot")
+    p.add_argument("--cc", type=int, required=True, choices=range(16))
+    p.add_argument("--ts", type=int, required=True, choices=(1, 2))
+    p.set_defaults(func=cmd_dmr)
+
+    p = sub.add_parser("power", help="set the TX power, in mW")
+    p.add_argument("mw", type=int)
+    p.set_defaults(func=cmd_power)
+
+    p = sub.add_parser("key", help="press keys: 0-9 star hash enter esc up "
+                       "down left right moni f1-f6 volup voldown")
+    p.add_argument("keys", nargs="+")
+    p.add_argument("--long", action="store_true", help="long press")
+    p.set_defaults(func=cmd_key)
+
+    p = sub.add_parser("sms", help="send a DMR text message")
+    p.add_argument("dst", type=int)
+    p.add_argument("text")
+    p.set_defaults(func=cmd_sms)
+
+    for name, func, helptext in (
+            ("send-data", cmd_send_data, "send a DMR data packet"),
+            ("send-bursts", cmd_send_bursts,
+             "send raw 12-byte bursts: a data header, then rate 1/2 blocks")):
+        p = sub.add_parser(name, help=helptext)
+        if func is cmd_send_data:
+            p.add_argument("dst", type=int)
+            p.add_argument("--sap", type=int, default=SAP_IP)
+            p.add_argument("--group", action="store_true")
+        source = p.add_mutually_exclusive_group()
+        source.add_argument("--hex")
+        source.add_argument("--file")
+        p.set_defaults(func=func)
+
+    p = sub.add_parser("monitor", help="print received messages and packets")
+    p.add_argument("--spy", action="store_true",
+                   help="also voice frames and data bursts")
+    p.set_defaults(func=cmd_monitor)
+
+    p = sub.add_parser("console", help="print the debug text of debug builds")
+    p.add_argument("--events", action="store_true",
+                   help="also received messages and packets")
+    p.set_defaults(func=cmd_console)
+
+    sub.add_parser("spy", help="print the voice frames and data bursts of "
+                   "the DMR chip").set_defaults(func=cmd_spy)
+
+    p = sub.add_parser("file-send", help="send a file over DMR data")
+    p.add_argument("dst", type=int)
+    p.add_argument("file")
+    p.set_defaults(func=cmd_file_send)
+
+    p = sub.add_parser("file-recv", help="receive files over DMR data")
+    p.add_argument("--out", default=".")
+    p.set_defaults(func=cmd_file_recv)
+
+    p = sub.add_parser("tun", help="IP over DMR on a TUN interface (root)")
+    p.add_argument("--name", default="dmr0")
+    p.add_argument("--queue", type=int, default=8,
+                   help="packets queued for the air before dropping")
+    p.set_defaults(func=cmd_tun)
+
+    p = sub.add_parser("emulate", help="screen, keys and audio in a window")
+    p.add_argument("--scale", type=int, default=3)
+    p.add_argument("--height", type=int, default=128, help="screen height")
+    p.add_argument("--audio", action="store_true",
+                   help="play received digital voice (aplay)")
+    p.add_argument("--mic", action="store_true",
+                   help="transmit the PC microphone on PTT (arecord)")
+    p.set_defaults(func=cmd_emulate)
+
+    sub.add_parser("audio-rx", help="received digital voice to stdout, "
+                   "S16_LE 8 kHz").set_defaults(func=cmd_audio_rx)
+    sub.add_parser("audio-tx", help="transmit stdin, S16_LE 8 kHz, in DMR "
+                   "or DMR2").set_defaults(func=cmd_audio_tx)
+    return parser
+
+
+def write_text(stream):
+    def write(text: bytes) -> None:
+        stream.write(text.decode("utf-8", errors="replace"))
+        stream.flush()
+    return write
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    args = build_parser().parse_args(argv)
+
+    log = None
+    if args.command == "console":
+        log = write_text(sys.stdout)
+    elif args.log:
+        log = write_text(sys.stderr)
+
+    link = Link(args.port or default_port(), log)
+    try:
+        args.func(link, args)
+    except LinkError as err:
+        print(f"Error: {err}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        pass
+    finally:
+        link.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

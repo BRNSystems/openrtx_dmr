@@ -100,6 +100,6 @@ if ! "$build_only"; then
         radio_tool -d 0 -f -i "$build_dir/$firmware"
 
     if "$debug"; then
-        printf 'Diagnostics: connect to /dev/ttyACM0 once the radio has booted\n'
+        printf 'Diagnostics: scripts/rtxctl.py console, once the radio has booted\n'
     fi
 fi
