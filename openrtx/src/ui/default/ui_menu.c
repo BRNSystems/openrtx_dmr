@@ -816,7 +816,7 @@ static const char *smsMenuItems[] = {
 #endif
 };
 static const char *smsComposeItems[] = {
-    "Transport", "Recipient", "Message", "Send Now"};
+    "Recipient", "Message", "Send Now"};
 static const ui_state_t *smsDisplayState;
 
 static int _ui_getSmsMenuItem(char *buf, uint8_t max_len, uint8_t index)
@@ -885,7 +885,7 @@ void _ui_drawSmsTransport(ui_state_t *ui_state)
 {
     gfx_clearScreen();
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-              color_white, "Transport");
+              color_white, "New Message");
     _ui_drawMenuList(ui_state->menu_selected, _ui_getSmsTransportItem);
 }
 
@@ -900,10 +900,6 @@ static int _ui_getSmsComposeItem(char *buf, uint8_t max_len, uint8_t index)
 static int _ui_getSmsComposeValue(char *buf, uint8_t max_len, uint8_t index)
 {
     switch (index) {
-        case SMS_COMPOSE_TRANSPORT:
-            sniprintf(buf, max_len, "%s",
-                      _ui_smsTransportName(smsDisplayState->sms_transport));
-            break;
         case SMS_COMPOSE_RECIPIENT:
             if ((smsDisplayState->sms_transport == SMS_TRANSPORT_CW)
                 || (smsDisplayState->sms_transport == SMS_TRANSPORT_HELL)
@@ -938,8 +934,9 @@ static int _ui_getSmsComposeValue(char *buf, uint8_t max_len, uint8_t index)
 void _ui_drawSmsCompose(ui_state_t *ui_state)
 {
     gfx_clearScreen();
-    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-              color_white, "New Message");
+    _ui_printFitted(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+                    color_white, _ui_lineWidth(), "%s Message",
+                    _ui_smsTransportName(ui_state->sms_transport));
     if (ui_state->edit_sms_target) {
         gfx_print(layout.line2_pos, layout.menu_font, TEXT_ALIGN_CENTER,
                   color_white, "%s",

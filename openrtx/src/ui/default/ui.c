@@ -2083,10 +2083,20 @@ static void _ui_sms_beginCompose(ui_state_t *ui_state,
     _ui_sms_setTransport(ui_state, transport, reply);
     memset(ui_state->new_sms_text, 0, sizeof(ui_state->new_sms_text));
 
-    ui_state->menu_selected = SMS_COMPOSE_TRANSPORT;
+    ui_state->menu_selected = SMS_COMPOSE_RECIPIENT;
     ui_state->edit_sms_target = false;
     ui_state->edit_sms_text = false;
     state.ui_screen = SMS_COMPOSE;
+}
+
+/*
+ * The list of transports of a new message, on the one given.
+ */
+static void _ui_sms_pickTransport(ui_state_t *ui_state,
+                                  const uint8_t transport)
+{
+    ui_state->menu_selected = _ui_sms_transportIndex(transport);
+    state.ui_screen = SMS_TRANSPORT;
 }
 
 /*
@@ -2827,8 +2837,8 @@ void ui_updateFSM(bool *sync_rtx)
                     _ui_menuDown(SMS_MENU_COUNT);
                 else if (msg.keys & KEY_ENTER) {
                     if (ui_state.menu_selected == SMS_MENU_NEW)
-                        _ui_sms_beginCompose(&ui_state,
-                                             _ui_sms_defaultTransport(), NULL);
+                        _ui_sms_pickTransport(&ui_state,
+                                              _ui_sms_defaultTransport());
                     else if (ui_state.menu_selected == SMS_MENU_INBOX)
                         _ui_sms_loadInbox(&ui_state);
 #ifdef CONFIG_SSTV
@@ -2879,16 +2889,11 @@ void ui_updateFSM(bool *sync_rtx)
                                             msg, false);
                     }
                 } else if (msg.keys & KEY_UP || msg.keys & KNOB_LEFT) {
-                    _ui_menuUp(4U);
+                    _ui_menuUp(SMS_COMPOSE_COUNT);
                 } else if (msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT) {
-                    _ui_menuDown(4U);
+                    _ui_menuDown(SMS_COMPOSE_COUNT);
                 } else if (msg.keys & KEY_ENTER) {
                     switch (ui_state.menu_selected) {
-                        case SMS_COMPOSE_TRANSPORT:
-                            ui_state.menu_selected =
-                                _ui_sms_transportIndex(ui_state.sms_transport);
-                            state.ui_screen = SMS_TRANSPORT;
-                            break;
                         case SMS_COMPOSE_RECIPIENT:
 #ifdef CONFIG_CW
                             // CW, Hellschreiber and DTMF have no recipient
@@ -2912,8 +2917,8 @@ void ui_updateFSM(bool *sync_rtx)
                             break;
                     }
                 } else if (msg.keys & KEY_ESC) {
-                    state.ui_screen = SMS_MENU;
-                    ui_state.menu_selected = SMS_MENU_NEW;
+                    // Back to the transports, to send it another way
+                    _ui_sms_pickTransport(&ui_state, ui_state.sms_transport);
                 }
                 break;
             case SMS_TRANSPORT:
@@ -2921,13 +2926,13 @@ void ui_updateFSM(bool *sync_rtx)
                     _ui_menuUp(sms_transports_num);
                 } else if (msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT) {
                     _ui_menuDown(sms_transports_num);
-                } else if (msg.keys & (KEY_ENTER | KEY_ESC)) {
-                    if (msg.keys & KEY_ENTER)
-                        _ui_sms_setTransport(
-                            &ui_state, sms_transports[ui_state.menu_selected],
-                            NULL);
-                    ui_state.menu_selected = SMS_COMPOSE_TRANSPORT;
-                    state.ui_screen = SMS_COMPOSE;
+                } else if (msg.keys & KEY_ENTER) {
+                    _ui_sms_beginCompose(
+                        &ui_state, sms_transports[ui_state.menu_selected],
+                        NULL);
+                } else if (msg.keys & KEY_ESC) {
+                    state.ui_screen = SMS_MENU;
+                    ui_state.menu_selected = SMS_MENU_NEW;
                 }
                 break;
             case SMS_INBOX: {

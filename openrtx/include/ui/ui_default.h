@@ -106,10 +106,10 @@ enum smsMenuItem
 
 enum smsComposeItem
 {
-    SMS_COMPOSE_TRANSPORT = 0,
-    SMS_COMPOSE_RECIPIENT,
+    SMS_COMPOSE_RECIPIENT = 0,
     SMS_COMPOSE_MESSAGE,
     SMS_COMPOSE_SEND,
+    SMS_COMPOSE_COUNT,
 };
 #endif
 
