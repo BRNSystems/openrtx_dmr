@@ -312,13 +312,15 @@ opens a list: RTTY SMS (20 characters, numeric recipient ID), POCSAG (40
 characters, recipient RIC), APRS text (67 characters, recipient callsign),
 DMR (64 characters, recipient DMR ID; DMR is Motorola TMS, and DMR
 Standard, DMR ETSI, DMR Hytera and DMR Defined send the other formats), or CW, Hell (Hellschreiber) or DTMF
-(52 characters, no recipient; DTMF takes 0–9, `*`, `#`, A–D only). A
-new message starts with the transport of the current channel or VFO mode
-(RTTY when that mode carries no messages). It then sends one transmission
+(52 characters, no recipient; DTMF takes 0–9, `*`, `#`, A–D only). New
+Message opens the list of transports on the one of the current channel or
+VFO mode (RTTY when that mode carries no messages); Enter opens the message
+for it. It then sends one transmission
 and returns to the previous mode. DMR messages are sent on the current
-channel, which must be in DMR or DMR2. The inbox keeps the newest 144
-messages in a four-sector ring in external flash starting at 0xF00000, beyond
-the MD-UV3x0 CPS tables, and shows the latest eight. RTTY replies go to the
+channel, which must be in DMR or DMR2. The inbox keeps the newest 2304
+messages in a 64-sector ring (256 kB) in external flash starting at
+0xF00000, beyond the MD-UV3x0 CPS tables, and browses all of them, reading
+only the rows on screen. RTTY replies go to the
 sender ID, APRS replies to the sender callsign; POCSAG pages carry no sender,
 so replies go to the last destination. DMR replies go to the sender ID;
 received DMR messages are acked when the sender asks for it.

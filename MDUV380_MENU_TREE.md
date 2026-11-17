@@ -59,21 +59,21 @@ one transmission per PTT press; release PTT before the next one.
 
 ```text
 Messages
-|-- New Message
-|   |-- Transport        list: RTTY / POCSAG / APRS text / M17 / DMR / DMR Standard /
+|-- New Message        list: RTTY / POCSAG / APRS text / M17 / DMR / DMR Standard /
 |   |                    DMR ETSI / DMR Hytera / DMR Defined / CW / Hell / DTMF
-|   |-- Recipient
-|   |-- Message
-|   `-- Send Now
-|-- Inbox                latest 8 received messages
+|   `-- <Transport> Message
+|       |-- Recipient
+|       |-- Message
+|       `-- Send Now
+|-- Inbox                every stored message, newest first: Inbox 8/300
 |-- SSTV: Screen / SSTV: Test Card   [CONFIG_SSTV]
 `-- DMR: Send Position   GPS fix to the BrandMeister APRS gateway, DMR channel
 ```
 
-- **Transport** starts with the mode of the current channel or VFO (POCSAG,
-  APRS, DMR, CW, otherwise RTTY). Enter opens the list of transports; Enter
-  there picks one, Esc keeps the current one. The recipient field changes
-  with it:
+- **New Message** opens the list of transports, on the one of the current
+  channel or VFO mode (POCSAG, APRS, M17, DMR, CW, otherwise RTTY). Enter
+  opens the message for that transport; Esc from the message goes back to
+  the list. The recipient field depends on the transport:
   - **RTTY:** recipient is the 24-bit decimal destination ID; message up to
     20 characters.
   - **POCSAG:** recipient is the RIC; message up to 40 characters.
