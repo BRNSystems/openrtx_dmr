@@ -28,6 +28,7 @@ enum sms_tx_request
     SMS_TX_REQUEST_HELL,
     SMS_TX_REQUEST_DTMF,
     SMS_TX_REQUEST_M17,
+    SMS_TX_REQUEST_DMR_POSITION, ///< GPS position, DMR LRRP report.
 };
 
 typedef struct

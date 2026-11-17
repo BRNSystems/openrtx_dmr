@@ -14,6 +14,7 @@
 #include "interfaces/dmr.h"
 #include "core/audio_path.h"
 #include "core/vocoder.h"
+#include "protocols/data/dmr_data.h"
 #include "OpMode.hpp"
 
 struct dmrDataBuffers;
@@ -126,7 +127,7 @@ private:
 
     /**
      * Data: receive packets, send the messenger's message, the acks of the
-     * received ones and the host link's packets.
+     * received ones, position reports and the host link's packets.
      */
     void dataState(rtxStatus_t *const status);
 
@@ -152,6 +153,24 @@ private:
      * Publish a message just received, and queue its ack.
      */
     void smsReceived(rtxStatus_t *const status);
+
+    /**
+     * Build the position report of the GPS fix, to BrandMeister's APRS
+     * gateway of our DMR ID.
+     *
+     * @param status: current RTX status.
+     * @param pkt: filled with the report.
+     * @return 0, -ENODATA without a fix, or -EINVAL if our DMR ID has no
+     * gateway.
+     */
+    int positionEncode(const rtxStatus_t *const status,
+                       struct dmrDataPacket *pkt);
+
+    /**
+     * Publish the position of a packet just received, when it is an LRRP
+     * location report.
+     */
+    void positionReceived(rtxStatus_t *const status);
 
     struct dmrDataBuffers *data;       ///< Data state, while enabled.
     const struct vocoder_ops *vocoder; ///< Vocoder of this mode.

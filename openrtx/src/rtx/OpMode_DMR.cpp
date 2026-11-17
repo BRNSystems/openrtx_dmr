@@ -13,7 +13,9 @@
 #include "core/state.h"
 #include "core/hostlink.h"
 #include "protocols/data/dmr_data.h"
+#include "protocols/data/dmr_lrrp.h"
 #include "protocols/data/dmr_sms.h"
+#include "protocols/data/dmr_udp.h"
 #include "rtx/OpMode_DMR.hpp"
 #include <new>
 #include <string.h>
@@ -30,9 +32,10 @@ static constexpr int FRAMES_PER_UPDATE = 6;
  */
 enum dataTx {
     DATA_TX_NONE = 0,
-    DATA_TX_ACK,     ///< Ack of a received text message.
-    DATA_TX_MESSAGE, ///< The messenger's text message.
-    DATA_TX_HOST,    ///< A packet or bursts of the host link.
+    DATA_TX_ACK,      ///< Ack of a received text message.
+    DATA_TX_MESSAGE,  ///< The messenger's text message.
+    DATA_TX_HOST,     ///< A packet or bursts of the host link.
+    DATA_TX_POSITION, ///< The GPS position, to the APRS gateway.
 };
 
 /*
@@ -46,14 +49,16 @@ struct dmrDataBuffers {
     uint8_t tx[DMR_DATA_MAX_BLOCKS][DMR_DATA_BLOCK_BYTES]; ///< Being sent.
     uint32_t lastSrc; ///< Last message received, to drop its repeats.
     uint32_t ackDst;  ///< Sender of the message to ack.
+    uint16_t ipId;    ///< IPv4 identification of the next position report.
     uint8_t lastSeq;
     uint8_t ackSeq;
-    uint8_t txSeq;       ///< Sequence number of the next message sent.
-    uint8_t sending;     ///< enum dataTx, of the bursts being sent.
-    uint8_t next;        ///< enum dataTx, of the bursts dataNext() built.
-    bool ackPending;     ///< An ack is waiting for the link layer.
-    bool requestPending; ///< A messenger request is waiting for it.
-    bool failed;         ///< The repeater did not answer.
+    uint8_t txSeq;        ///< Sequence number of the next message sent.
+    uint8_t sending;      ///< enum dataTx, of the bursts being sent.
+    uint8_t next;         ///< enum dataTx, of the bursts dataNext() built.
+    bool ackPending;      ///< An ack is waiting for the link layer.
+    bool requestPending;  ///< A messenger request is waiting for it.
+    bool positionPending; ///< A position request is waiting for it.
+    bool failed;          ///< The repeater did not answer.
 };
 
 /*
@@ -65,6 +70,49 @@ static void spy(struct hostlinkSpy *s, const uint8_t *frame, const size_t len)
     s->len = len;
     memcpy(s->data, frame, len);
     hostlink_spy(s);
+}
+
+/*
+ * Transmissions the messenger waits for: it learns their end through
+ * smsTxGeneration.
+ */
+static bool isMessengerTx(const uint8_t kind)
+{
+    return (kind == DATA_TX_MESSAGE) || (kind == DATA_TX_POSITION);
+}
+
+/*
+ * The GPS position, as LRRP sends it: the speed and the course are left out
+ * when standing still, where the GPS course means nothing.
+ *
+ * @return false without a fix.
+ */
+static bool gpsPosition(struct dmrPosition *pos)
+{
+    const gps_t *gps = &state.gps_data;
+
+    if ((gps->fix_quality == 0) || (gps->fix_type < FIX_TYPE_2D))
+        return false;
+
+    memset(pos, 0x00, sizeof(*pos));
+    pos->latitude = gps->latitude;
+    pos->longitude = gps->longitude;
+    pos->speed = gps->speed;
+    pos->course = DMR_LRRP_UNKNOWN;
+    if ((gps->speed > 0) && (gps->tmg_true >= 0))
+        pos->course = gps->tmg_true;
+
+    // The GPS gives the year in two digits
+    if (gps->timestamp.month != 0) {
+        pos->year = 2000 + gps->timestamp.year;
+        pos->month = gps->timestamp.month;
+        pos->day = gps->timestamp.date;
+        pos->hour = gps->timestamp.hour;
+        pos->minute = gps->timestamp.minute;
+        pos->second = gps->timestamp.second;
+    }
+
+    return true;
 }
 
 OpMode_DMR::OpMode_DMR() : OpMode_DMR(&ambe_ops, DMR_FID_ETSI)
@@ -374,17 +422,19 @@ void OpMode_DMR::stopTxAudio()
 void OpMode_DMR::dataState(rtxStatus_t *const status)
 {
     bool requested = (status->smsTxRequest == SMS_TX_REQUEST_DMR);
-    if (requested)
+    bool position = (status->smsTxRequest == SMS_TX_REQUEST_DMR_POSITION);
+    if (requested || position)
         status->smsTxRequest = SMS_TX_REQUEST_NONE;
 
     // No buffers: the request ends at once
     if (data == nullptr) {
-        if (requested)
+        if (requested || position)
             status->smsTxGeneration++;
         return;
     }
 
     data->requestPending = data->requestPending || requested;
+    data->positionPending = data->positionPending || position;
 
     struct dmrDataBlock block;
     for (int i = 0; i < FRAMES_PER_UPDATE; i++) {
@@ -421,7 +471,7 @@ void OpMode_DMR::dataSend(rtxStatus_t *const status)
         if (dmr_txActive())
             return;
 
-        if (data->sending == DATA_TX_MESSAGE)
+        if (isMessengerTx(data->sending))
             status->smsTxGeneration++;
         if (data->sending == DATA_TX_HOST)
             hostlink_dmrTxDone(data->failed ? -ETIMEDOUT : 0);
@@ -456,7 +506,7 @@ void OpMode_DMR::dataSend(rtxStatus_t *const status)
     }
 
     // Not sent: the requester learns it at once
-    if (data->next == DATA_TX_MESSAGE)
+    if (isMessengerTx(data->next))
         status->smsTxGeneration++;
     if (data->next == DATA_TX_HOST)
         hostlink_dmrTxDone((count < 0) ? count : -EIO);
@@ -487,6 +537,10 @@ int OpMode_DMR::dataNext(const rtxStatus_t *const status)
         strncpy(msg->text, state.dmrSmsText, DMR_SMS_TEXT_MAX);
         data->txSeq = (data->txSeq + 1) & 0x7F;
         ret = dmrSms_encode(msg, pkt);
+    } else if (data->positionPending) {
+        data->positionPending = false;
+        data->next = DATA_TX_POSITION;
+        ret = positionEncode(status, pkt);
     } else if (hostlink_takeDmrTx(pkt, &raw)) {
         data->next = DATA_TX_HOST;
         pkt->src = status->dmrOwnId;
@@ -514,6 +568,8 @@ void OpMode_DMR::packetReceived(rtxStatus_t *const status)
 
     if (dmrSms_decode(&data->pkt, &data->msg))
         smsReceived(status);
+    else
+        positionReceived(status);
 }
 
 void OpMode_DMR::smsReceived(rtxStatus_t *const status)
@@ -545,5 +601,49 @@ void OpMode_DMR::smsReceived(rtxStatus_t *const status)
     status->smsRxDestinationCall[0] = '\0';
     strncpy(status->smsRxText, msg->text, sizeof(status->smsRxText) - 1);
     status->smsRxText[sizeof(status->smsRxText) - 1] = '\0';
+    status->smsRxGeneration++;
+}
+
+int OpMode_DMR::positionEncode(const rtxStatus_t *const status,
+                               struct dmrDataPacket *pkt)
+{
+    struct dmrPosition pos;
+    uint32_t gateway = dmrLrrp_aprsGateway(status->dmrOwnId);
+
+    if (gateway == 0)
+        return -EINVAL;
+    if (gpsPosition(&pos) == false)
+        return -ENODATA;
+
+    size_t len = dmrLrrp_encodeReport(&pos, pkt->data + DMR_UDP_HEADER_BYTES);
+    dmrUdp_wrap(pkt, len, status->dmrOwnId, gateway, DMR_LRRP_PORT,
+                data->ipId++);
+    return 0;
+}
+
+void OpMode_DMR::positionReceived(rtxStatus_t *const status)
+{
+    const struct dmrDataPacket *pkt = &data->pkt;
+    struct dmrPosition pos;
+    const uint8_t *doc;
+    uint16_t port;
+    size_t len;
+
+    if ((dmrUdp_unwrap(pkt, &port, &doc, &len) == false)
+        || (port != DMR_LRRP_PORT))
+        return;
+
+    // Ours repeated back by a repeater: dropped
+    if ((pkt->src == status->dmrOwnId)
+        || (dmrLrrp_decodeReport(doc, len, &pos) == false))
+        return;
+
+    // Others' reports too: on simplex, those to an APRS gateway are heard
+    status->smsRxSource = pkt->src;
+    status->smsRxDestination = pkt->dst;
+    status->smsRxTransport = SMS_TRANSPORT_DMR;
+    status->smsRxSourceCall[0] = '\0';
+    status->smsRxDestinationCall[0] = '\0';
+    dmrLrrp_format(&pos, status->smsRxText, sizeof(status->smsRxText));
     status->smsRxGeneration++;
 }
