@@ -27,6 +27,9 @@ enum Mod17Flags {
 /* Device supports M17 mode */
 #define CONFIG_M17
 
+/* Host link on a pseudo-terminal, see platform/mcu/x86_64/drivers/usb_vcom.c */
+#define CONFIG_HOSTLINK
+
 #ifdef __cplusplus
 }
 #endif

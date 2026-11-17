@@ -377,9 +377,13 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'platform/targets/linux/platform.c',
              'platform/drivers/tones/toneGenerator_sdl.cpp',
              'platform/drivers/CPS/cps_io_libc.c',
-             'platform/drivers/NVM/posix_file.c']
+             'platform/drivers/NVM/posix_file.c',
+             'platform/mcu/x86_64/drivers/usb_vcom.c',
+             'openrtx/src/core/hostlink.c',
+             'openrtx/src/core/slip.c']
 
 linux_inc = ['platform/targets/linux',
+             'platform/mcu/x86_64',
              'platform/targets/linux/emulator',
              'platform/drivers/audio',
              'platform/drivers/tones']
@@ -1432,6 +1436,10 @@ sms_history_test = executable('sms_history_test',
                               sources : unit_test_src + ['tests/unit/sms_history.cpp'],
                               kwargs  : unit_test_opts)
 
+hostlink_frame_test = executable('hostlink_frame_test',
+                                 sources : unit_test_src + ['tests/unit/hostlink_frame.cpp'],
+                                 kwargs  : unit_test_opts)
+
 dmr_sms_test = executable('dmr_sms_test',
                           sources : unit_test_src + ['openrtx/src/protocols/data/dmr_data.c',
                                                      'openrtx/src/protocols/data/dmr_sms.c',
@@ -1504,4 +1512,5 @@ test('GFX Text Test',        gfx_text_test)
 test('Audio Codec Test',     audio_codec_test)
 test('DMR2 Codec2 Vocoder Test', codec2_dmr_test)
 test('DMR SMS Test',         dmr_sms_test)
+test('Host Link Frame Test', hostlink_frame_test)
 test('M17 Baseband Replay Test', m17_replay_test, timeout : 120) # ~40 s in CI with coverage

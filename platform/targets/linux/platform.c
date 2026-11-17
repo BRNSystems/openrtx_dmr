@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include "core/gps.h"
 #include "emulator.h"
+#include "drivers/usb_vcom.h"
 #include "toneGenerator_sdl.h"
 
 /*
@@ -35,6 +36,9 @@ void platform_init()
 {
     nvm_init();
     emulator_start();
+#ifdef CONFIG_HOSTLINK
+    vcom_init();
+#endif
 }
 
 void platform_terminate()
