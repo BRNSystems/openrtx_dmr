@@ -5,7 +5,7 @@
  */
 
 #include "core/audio_stream.h"
-#include "core/ambe_codec.h"
+#include "core/dmr_codec.h"
 #include "core/threads.h"
 #include "core/dsp.h"
 #include "core/utils.h"
@@ -22,7 +22,7 @@
 #define QUEUE_FRAMES 24
 #define PREBUFFER_FRAMES 6  // Two 3-frame DMR bursts, before playing
 #define DRAIN_TIMEOUT_MS 80 // No new frame for this long: play what is left
-#define DMA_BUF_SAMPLES (AMBE_FRAME_SAMPLES * 2) // Double-buffered DMA
+#define DMA_BUF_SAMPLES (VOCODER_FRAME_SAMPLES * 2) // Double-buffered DMA
 
 #ifndef CONFIG_MIC_GAIN
 #define CONFIG_MIC_GAIN 1
@@ -32,6 +32,7 @@
 #define CONFIG_MIC_OVERSAMPLE 1
 #endif
 
+static const struct vocoder_ops *vocoder;
 static pathId audioPath;
 static bool running;
 static bool started; // Thread created and not yet joined
@@ -39,7 +40,7 @@ static bool reqStop;
 static pthread_t codecThread;
 static pthread_mutex_t queueMutex = PTHREAD_MUTEX_INITIALIZER;
 
-static uint8_t queue[QUEUE_FRAMES][AMBE_FRAME_BYTES];
+static uint8_t queue[QUEUE_FRAMES][DMR_VOICE_FRAME_BYTES];
 static size_t readPos;
 static size_t writePos;
 static size_t numFrames;
@@ -77,7 +78,7 @@ static void queuePush(const uint8_t *frame)
         DEC_STAT_INC(dropped);
     }
 
-    memcpy(queue[writePos], frame, AMBE_FRAME_BYTES);
+    memcpy(queue[writePos], frame, DMR_VOICE_FRAME_BYTES);
     writePos = (writePos + 1) % QUEUE_FRAMES;
     numFrames += 1;
     lastPush = getTick();
@@ -92,7 +93,7 @@ static bool queuePop(uint8_t *frame)
     pthread_mutex_lock(&queueMutex);
 
     if (numFrames > 0) {
-        memcpy(frame, queue[readPos], AMBE_FRAME_BYTES);
+        memcpy(frame, queue[readPos], DMR_VOICE_FRAME_BYTES);
         readPos = (readPos + 1) % QUEUE_FRAMES;
         numFrames -= 1;
         ret = true;
@@ -107,7 +108,7 @@ static void *encodeFunc(void *arg)
     (void)arg;
     struct dcBlock dcBlock;
     struct decimatorState decimator;
-    uint8_t frame[AMBE_FRAME_BYTES];
+    uint8_t frame[DMR_VOICE_FRAME_BYTES];
     streamId iStream;
 
     stream_sample_t *adcBuf = malloc(DMA_BUF_SAMPLES * CONFIG_MIC_OVERSAMPLE
@@ -147,7 +148,7 @@ static void *encodeFunc(void *arg)
             audio.data[outIdx++] = s16_mulSat(sample, CONFIG_MIC_GAIN);
         }
 
-        ambe_encode(audio.data, frame);
+        vocoder->encode(audio.data, frame);
         queuePush(frame);
     }
 
@@ -163,7 +164,7 @@ static void *decodeFunc(void *arg)
 {
     (void)arg;
     int16_t audioBuf[DMA_BUF_SAMPLES];
-    uint8_t frame[AMBE_FRAME_BYTES];
+    uint8_t frame[DMR_VOICE_FRAME_BYTES];
     streamId oStream;
 
     memset(audioBuf, 0x00, sizeof(audioBuf));
@@ -204,7 +205,7 @@ static void *decodeFunc(void *arg)
             playing = true;
 
         if (playing && queuePop(frame)) {
-            ambe_decode(frame, buf);
+            vocoder->decode(frame, buf);
             DEC_STAT_INC(decoded);
 #ifdef ENABLE_STDIO
             if (decStats.firstMs < 0)
@@ -214,7 +215,7 @@ static void *decodeFunc(void *arg)
             if (playing)
                 DEC_STAT_INC(underruns);
             playing = false;
-            memset(buf, 0x00, AMBE_FRAME_SAMPLES * sizeof(stream_sample_t));
+            memset(buf, 0x00, VOCODER_FRAME_SAMPLES * sizeof(stream_sample_t));
         }
 
         if (outputStream_sync(oStream, true) == false)
@@ -227,7 +228,7 @@ static void *decodeFunc(void *arg)
     long long firstAfter = (decStats.firstMs < 0)
                                ? -1
                                : (decStats.firstMs - decStats.startMs);
-    printf("ambe dec: %lu frames, first after %lld ms | underruns %lu "
+    printf("dmr dec: %lu frames, first after %lld ms | underruns %lu "
            "dropped %lu late sync %lu\r\n",
            decStats.decoded, firstAfter, decStats.underruns,
            decStats.dropped, decStats.lateSync);
@@ -246,10 +247,10 @@ static int startThread(const pathId path, void *(*func)(void *))
         return -EINVAL;
 
     if (started)
-        ambeCodec_stop();
+        dmrCodec_stop();
 
     // Fresh vocoder state for each call and each transmission, as OpenGD77
-    ambe_reset();
+    vocoder->reset();
 
     audioPath = path;
     readPos = 0;
@@ -272,17 +273,36 @@ static int startThread(const pathId path, void *(*func)(void *))
     return 0;
 }
 
-int ambeCodec_startEncode(const pathId path)
+int dmrCodec_init(const struct vocoder_ops *ops)
+{
+    int ret = ops->init();
+    vocoder = (ret == 0) ? ops : NULL;
+
+    return ret;
+}
+
+void dmrCodec_terminate(void)
+{
+    // Also called after a failed init
+    if (vocoder == NULL)
+        return;
+
+    dmrCodec_stop();
+    vocoder->terminate();
+    vocoder = NULL;
+}
+
+int dmrCodec_startEncode(const pathId path)
 {
     return startThread(path, encodeFunc);
 }
 
-int ambeCodec_startDecode(const pathId path)
+int dmrCodec_startDecode(const pathId path)
 {
     return startThread(path, decodeFunc);
 }
 
-void ambeCodec_stop(void)
+void dmrCodec_stop(void)
 {
     if (started == false)
         return;
@@ -293,17 +313,17 @@ void ambeCodec_stop(void)
     running = false;
 }
 
-bool ambeCodec_running(void)
+bool dmrCodec_running(void)
 {
     return running;
 }
 
-size_t ambeCodec_queued(void)
+size_t dmrCodec_queued(void)
 {
     return numFrames;
 }
 
-int ambeCodec_popFrame(uint8_t *frame)
+int dmrCodec_popFrame(uint8_t *frame)
 {
     if (running == false)
         return -EPERM;
@@ -311,7 +331,7 @@ int ambeCodec_popFrame(uint8_t *frame)
     return queuePop(frame) ? 0 : -EAGAIN;
 }
 
-int ambeCodec_pushFrame(const uint8_t *frame)
+int dmrCodec_pushFrame(const uint8_t *frame)
 {
     if (running == false)
         return -EPERM;

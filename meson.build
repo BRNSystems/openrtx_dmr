@@ -474,7 +474,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'platform/drivers/baseband/HR_C6000_UV3x0.cpp',
                'platform/drivers/baseband/dmr_UV3x0.cpp',
                'platform/drivers/audio/stm32_i2s.cpp',
-               'openrtx/src/core/ambe_codec.c',
+               'openrtx/src/core/dmr_codec.c',
                'openrtx/src/rtx/OpMode_DMR.cpp']
 
 ##

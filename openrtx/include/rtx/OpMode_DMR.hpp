@@ -17,8 +17,9 @@
 
 /**
  * DMR voice operating mode. The DMR air interface is handled by the
- * platform's DMR link layer (interfaces/dmr.h), the vocoder by the AMBE codec
- * thread (core/ambe_codec.h); this class connects the two to the audio paths
+ * platform's DMR link layer (interfaces/dmr.h), the vocoder by the DMR codec
+ * thread (core/dmr_codec.h) with AMBE+2; this class connects the two to the
+ * audio paths
  * and the RF stage.
  */
 class OpMode_DMR : public OpMode
@@ -103,7 +104,7 @@ private:
     pathId txAudioPath;            ///< Microphone path, while transmitting.
     enum dmrRadioState radioState; ///< Current state of the RF stage.
     bool linkOk;                   ///< DMR link layer is running.
-    bool codecOk;                  ///< AMBE codec is available.
+    bool codecOk;                  ///< Vocoder is available.
     bool transmitting;             ///< PTT transmission in progress.
     bool callActive;               ///< Voice call being received.
     bool rxSynced;                 ///< Locked on a DMR signal.

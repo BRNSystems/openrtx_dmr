@@ -7,7 +7,7 @@
 #ifndef AMBE_H
 #define AMBE_H
 
-#include <stdint.h>
+#include "core/vocoder.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -21,42 +21,11 @@ extern "C" {
  * software, lib/openambe glued by platform/drivers/audio/ambe_open.cpp.
  */
 
-#define AMBE_FRAME_BYTES 9     ///< Size of one encoded frame, FEC included.
-#define AMBE_FRAME_SAMPLES 160 ///< Samples of one decoded frame, at 8 kHz.
-
 /**
- * Allocate the vocoder state and initialise it.
- *
- * @return 0 on success, -ENOMEM if the state cannot be allocated.
+ * AMBE+2 operations for the DMR codec thread. Frames are DMR_VOICE_FRAME_BYTES
+ * of encoded speech, FEC included, in DMR air order.
  */
-int ambe_init(void);
-
-/**
- * Reset the encoder and decoder state, at the start of a call or of a
- * transmission.
- */
-void ambe_reset(void);
-
-/**
- * Release the vocoder state.
- */
-void ambe_terminate(void);
-
-/**
- * Decode one frame.
- *
- * @param frame: AMBE_FRAME_BYTES of encoded speech, FEC included.
- * @param pcm: AMBE_FRAME_SAMPLES output samples.
- */
-void ambe_decode(const uint8_t *frame, int16_t *pcm);
-
-/**
- * Encode one frame.
- *
- * @param pcm: AMBE_FRAME_SAMPLES input samples, may be modified.
- * @param frame: AMBE_FRAME_BYTES of encoded speech, FEC included.
- */
-void ambe_encode(int16_t *pcm, uint8_t *frame);
+extern const struct vocoder_ops ambe_ops;
 
 #ifdef ENABLE_STDIO
 /**

@@ -7,7 +7,8 @@
 #include "interfaces/platform.h"
 #include "interfaces/delays.h"
 #include "interfaces/radio.h"
-#include "core/ambe_codec.h"
+#include "core/dmr_codec.h"
+#include "core/ambe.h"
 #include "rtx/OpMode_DMR.hpp"
 #include <string.h>
 #include <errno.h>
@@ -44,7 +45,7 @@ void OpMode_DMR::enable()
      * it runs on the rtx thread, whose 512 byte stack printf overflows. The
      * link layer's debug thread reports instead.
      */
-    codecOk = (ambe_init() == 0);
+    codecOk = (dmrCodec_init(&ambe_ops) == 0);
     linkOk = (dmr_enable() == 0);
     callSeq = 0; // dmr_enable() clears the call info
     radioState = DMR_RADIO_RX;
@@ -62,7 +63,7 @@ void OpMode_DMR::disable()
         dmr_disable();
 
     radio_disableRtx();
-    ambe_terminate();
+    dmrCodec_terminate();
 
     linkOk = false;
     codecOk = false;
@@ -178,7 +179,7 @@ void OpMode_DMR::rxState(rtxStatus_t *const status)
     if (info.callSeq != callSeq) {
         callSeq = info.callSeq;
         if (transmitting == false)
-            ambeCodec_stop();
+            dmrCodec_stop();
     }
 
     if (info.active && (transmitting == false) && codecOk) {
@@ -186,21 +187,21 @@ void OpMode_DMR::rxState(rtxStatus_t *const status)
             rxAudioPath = audioPath_request(SOURCE_MCU, SINK_SPK, PRIO_RX);
 
         if ((audioPath_getStatus(rxAudioPath) == PATH_OPEN)
-            && (ambeCodec_running() == false))
-            ambeCodec_startDecode(rxAudioPath);
+            && (dmrCodec_running() == false))
+            dmrCodec_startDecode(rxAudioPath);
     }
 
     for (int i = 0; i < FRAMES_PER_UPDATE; i++) {
         if (dmr_popRxFrame(frame) < 0)
             break;
 
-        if (ambeCodec_running() && (transmitting == false))
-            ambeCodec_pushFrame(frame);
+        if (dmrCodec_running() && (transmitting == false))
+            dmrCodec_pushFrame(frame);
     }
 
     // Call over and queued audio played: close the speaker path
     if ((info.active == false) && (transmitting == false)
-        && (ambeCodec_queued() == 0))
+        && (dmrCodec_queued() == 0))
         stopRxAudio();
 }
 
@@ -226,14 +227,14 @@ void OpMode_DMR::txState(rtxStatus_t *const status)
      * the microphone comes over I2S, the HR_C6000 only clocks it after the
      * vocoder encode has been started. Retried if the stream fails to start.
      */
-    if ((ambeCodec_running() == false) && (dmr_radioState() == DMR_RADIO_TX)
+    if ((dmrCodec_running() == false) && (dmr_radioState() == DMR_RADIO_TX)
         && (audioPath_getStatus(txAudioPath) == PATH_OPEN)) {
-        ambeCodec_startEncode(txAudioPath);
+        dmrCodec_startEncode(txAudioPath);
         encoderStarts++;
     }
 
     for (int i = 0; i < FRAMES_PER_UPDATE; i++) {
-        if (ambeCodec_popFrame(frame) < 0)
+        if (dmrCodec_popFrame(frame) < 0)
             break;
 
         dmr_pushTxFrame(frame);
@@ -251,7 +252,7 @@ void OpMode_DMR::stopRxAudio()
     if (audioPath_getStatus(rxAudioPath) == PATH_CLOSED)
         return;
 
-    ambeCodec_stop();
+    dmrCodec_stop();
     audioPath_release(rxAudioPath);
     rxAudioPath = -1;
 }
@@ -261,7 +262,7 @@ void OpMode_DMR::stopTxAudio()
     if (audioPath_getStatus(txAudioPath) == PATH_CLOSED)
         return;
 
-    ambeCodec_stop();
+    dmrCodec_stop();
     audioPath_release(txAudioPath);
     txAudioPath = -1;
 }

@@ -80,7 +80,16 @@ static void timingPrint(const char *name, struct ambeTiming *t)
 }
 #endif
 
-int ambe_init(void)
+static void ambe_reset(void)
+{
+    mbe_initMbeParms(&st->cur, &st->prev, &st->prevEnhanced);
+
+    // MBEEncoder has no reset: construct it again in place
+    st->encoder->~MBEEncoder();
+    new (st->encoder) MBEEncoder();
+}
+
+static int ambe_init(void)
 {
     st = new (std::nothrow) openAmbe;
     if (st == NULL)
@@ -104,16 +113,7 @@ error:
     return -ENOMEM;
 }
 
-void ambe_reset(void)
-{
-    mbe_initMbeParms(&st->cur, &st->prev, &st->prevEnhanced);
-
-    // MBEEncoder has no reset: construct it again in place
-    st->encoder->~MBEEncoder();
-    new (st->encoder) MBEEncoder();
-}
-
-void ambe_terminate(void)
+static void ambe_terminate(void)
 {
     if (st == NULL)
         return;
@@ -124,7 +124,7 @@ void ambe_terminate(void)
     st = NULL;
 }
 
-void ambe_decode(const uint8_t *frame, int16_t *pcm)
+static void ambe_decode(const uint8_t *frame, int16_t *pcm)
 {
     char planes[4][24];
     char *cells = &planes[0][0];
@@ -150,7 +150,7 @@ void ambe_decode(const uint8_t *frame, int16_t *pcm)
 #endif
 }
 
-void ambe_encode(int16_t *pcm, uint8_t *frame)
+static void ambe_encode(int16_t *pcm, uint8_t *frame)
 {
 #ifdef ENABLE_STDIO
     uint32_t start = DWT->CYCCNT;
@@ -162,6 +162,15 @@ void ambe_encode(int16_t *pcm, uint8_t *frame)
     timingAdd(&encTiming, start);
 #endif
 }
+
+// C++14 has no designated initializers: in struct vocoder_ops order
+const struct vocoder_ops ambe_ops = {
+    ambe_init,      // init
+    ambe_reset,     // reset
+    ambe_terminate, // terminate
+    ambe_encode,    // encode
+    ambe_decode,    // decode
+};
 
 #ifdef ENABLE_STDIO
 void ambe_printStats(void)
