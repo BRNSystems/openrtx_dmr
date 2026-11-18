@@ -42,7 +42,7 @@ extern "C" {
 #define HOSTLINK_VERSION 1         ///< Protocol version, in the ping response.
 #define HOSTLINK_FRAME_MAX 512     ///< Largest frame from the PC, decoded.
 #define HOSTLINK_RESPONSE 0x80     ///< Set in the type of responses.
-#define HOSTLINK_MAX_BURSTS 42     ///< Bursts of HOSTLINK_CMD_SEND_DMR_BURSTS.
+#define HOSTLINK_MAX_BURSTS 41     ///< Bursts of HOSTLINK_CMD_SEND_DMR_BURSTS.
 #define HOSTLINK_AUDIO_SAMPLES 160 ///< Samples of an audio frame, 20 ms.
 #define HOSTLINK_PTT_HOLD_MS 2000  ///< PC PTT without news before release.
 

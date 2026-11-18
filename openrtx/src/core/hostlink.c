@@ -25,6 +25,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+// Raw bursts are queued in the payload of a packet
+#if (HOSTLINK_MAX_BURSTS * DMR_DATA_BLOCK_BYTES) > DMR_DATA_MTU
+#error HOSTLINK_MAX_BURSTS does not fit in a DMR data packet
+#endif
+
 #define THREAD_STKSIZE 3072
 #define READ_CHUNK 64  ///< Bytes read from the port at a time.
 #define POLL_BUSY_MS 1 ///< Sleep while bytes arrive.
