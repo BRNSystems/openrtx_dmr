@@ -790,8 +790,10 @@ static void handleLinkControl(const uint8_t *lc, const bool crcOk)
         || (memcmp(previousLc, lc, LC_LENGTH) == 0))
         return;
 
-    memcpy(previousLc, lc, LC_LENGTH);
-
+    /*
+     * Not remembered when dropped here: the same link control must be read
+     * again once the timeslot or the colour code is right.
+     */
     if (((rxRepeater && (timeslotOk() == false)) || (colorCodeOk() == false)))
         return;
 
@@ -810,6 +812,7 @@ static void handleLinkControl(const uint8_t *lc, const bool crcOk)
         return;
     }
 
+    memcpy(previousLc, lc, LC_LENGTH);
     STAT_INC(lcAccepted);
     pthread_mutex_lock(&ringMutex);
     callInfo.srcId = receivedSrc;
