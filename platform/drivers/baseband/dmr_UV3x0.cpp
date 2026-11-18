@@ -689,19 +689,6 @@ static void sendLcHeader()
     writeLc(lc);
 }
 
-static void applyConfig()
-{
-    pthread_mutex_lock(&ringMutex);
-    cfg = newCfg;
-    cfgPending = false;
-    pthread_mutex_unlock(&ringMutex);
-
-    setChipColorCode(cfg.colorCode);
-    writeCfg(0x14, cfg.ownId & 0xFF); // Local address
-    writeCfg(0x15, (cfg.ownId >> 8) & 0xFF);
-    writeCfg(0x16, (cfg.ownId >> 16) & 0xFF);
-}
-
 /*
  * A new call: drop the frames of the previous one and have the codec start
  * from a fresh state (see dmrCallInfo.callSeq).
@@ -731,6 +718,43 @@ static void endRx()
     setCallActive(false);
     slotState = IDLE;
     tickCount = 0;
+}
+
+/*
+ * Whether the parameters of the link itself differ, rather than only the
+ * call filter or the destination.
+ */
+static bool linkChanged(const struct dmrConfig *a, const struct dmrConfig *b)
+{
+    return (a->ownId != b->ownId) || (a->colorCode != b->colorCode)
+        || (a->timeslot != b->timeslot) || (a->repeater != b->repeater);
+}
+
+/*
+ * Take the new channel parameters, outside a transmission. New link
+ * parameters are written to the chip, and end a reception in progress; a new
+ * destination or filter applies at once.
+ *
+ * @param force: write the link parameters even if unchanged.
+ */
+static void applyConfig(const bool force)
+{
+    pthread_mutex_lock(&ringMutex);
+    bool link = force || linkChanged(&cfg, &newCfg);
+    cfg = newCfg;
+    cfgPending = false;
+    pthread_mutex_unlock(&ringMutex);
+
+    if (link == false)
+        return;
+
+    setChipColorCode(cfg.colorCode);
+    writeCfg(0x14, cfg.ownId & 0xFF); // Local address
+    writeCfg(0x15, (cfg.ownId >> 8) & 0xFF);
+    writeCfg(0x16, (cfg.ownId >> 16) & 0xFF);
+
+    if (slotState != IDLE)
+        endRx();
 }
 
 static void startEncoder()
@@ -1432,8 +1456,9 @@ static void tick()
         rfSwitch(true);
     }
 
-    if (cfgPending && (slotState == IDLE))
-        applyConfig();
+    // Not mid-transmission: the link control being sent stays as it is
+    if (cfgPending && (slotState < TX_START_1))
+        applyConfig(false);
 
     txTick(now);
     ccHoldTick(now);
@@ -1622,7 +1647,7 @@ static void initChip()
     writeCfg(0x81, 0x19); // Interrupt mask
     writeCfg(0x87, 0x00); // Send end sub-interrupts disabled
     writeCfg(0x83, 0xFF); // Clear all interrupt flags
-    applyConfig();
+    applyConfig(true);
     initDigitalRx();
 }
 
