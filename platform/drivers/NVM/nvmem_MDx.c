@@ -197,10 +197,11 @@ void nvm_readCalibData(void *buf)
     nvm_devRead(&secReg, 0x2090, cal->uhfCal.txMidPower, 9);
     nvm_devRead(&secReg, 0x2099, vhfCal->txMidPower, 5);
 
+    // Stored divided by ten, as the UHF ones
     for(uint8_t i = 0; i < 5; i++)
     {
-        vhfCal->rxFreq[i] = ((freq_t) bcdToBin(freqs[2*i]));
-        vhfCal->txFreq[i] = ((freq_t) bcdToBin(freqs[2*i+1]));
+        vhfCal->rxFreq[i] = ((freq_t) bcdToBin(freqs[2*i])) * 10;
+        vhfCal->txFreq[i] = ((freq_t) bcdToBin(freqs[2*i+1])) * 10;
     }
     #endif
 }
