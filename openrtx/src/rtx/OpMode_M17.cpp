@@ -669,10 +669,14 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
                     demodulator.holdTiming();
                 #endif
 
-                // Open audio path only for a voice stream to us, on our CAN
+                // Open audio path only for a voice stream to us, on our CAN,
+                // and only on a frame whose payload was decoded: a rejected
+                // one repeats the previous, and before the first accepted
+                // frame there is none to repeat.
                 uint8_t pthSts = audioPath_getStatus(rxAudioPath);
                 if((pthSts == PATH_CLOSED) && (canMatch == true) && (callMatch == true)
-                   && (packetMode == false))
+                   && (packetMode == false) && (type == FrameType::STREAM)
+                   && decoder.streamFrameValid())
                 {
                     rxAudioPath = audioPath_request(SOURCE_MCU, SINK_SPK, PRIO_RX);
                     pthSts = audioPath_getStatus(rxAudioPath);

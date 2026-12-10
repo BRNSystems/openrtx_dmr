@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <random>
 #include <vector>
 
 #include "protocols/M17/FrameDecoder.hpp"
@@ -179,4 +180,48 @@ TEST_CASE("Decoder takes no LICH segments of a previous transmission",
     LinkSetupFrame lsf = dec.getLsf();
     LinkSetupFrame want = enc.getCurrentLsf();
     REQUIRE(memcmp(lsf.getData(), want.getData(), sizeof(lsf)) == 0);
+}
+
+TEST_CASE("Decoder reports whether the last stream payload was accepted",
+          "[m17][decoder]")
+{
+    FrameEncoder enc;
+    LinkSetupFrame lsf;
+    lsf.clear();
+    lsf.setSource("N0CALL");
+    lsf.setDestination("ALL");
+    frame_t good;
+    enc.encodeLsf(lsf, good);
+
+    payload_t payload;
+    payload.fill(0x5A);
+    enc.encodeStreamFrame(payload, good, false);
+
+    FrameDecoder dec;
+    dec.reset();
+    REQUIRE(dec.streamFrameValid() == false);
+
+    // First stream frame of the transmission undecodable: the frame read back
+    // is the cleared one, and is reported as not accepted
+    std::mt19937 rng(11);
+    frame_t bad = good;
+    for (size_t i = 2; i < bad.size(); i++)
+        bad[i] = static_cast<uint8_t>(rng());
+    REQUIRE(dec.decodeFrame(bad) == FrameType::STREAM);
+    REQUIRE(dec.streamFrameValid() == false);
+
+    REQUIRE(dec.decodeFrame(good) == FrameType::STREAM);
+    REQUIRE(dec.streamFrameValid() == true);
+    StreamFrame got = dec.getStreamFrame();
+    REQUIRE(memcmp(got.data(), payload.data(), payload.size()) == 0);
+
+    // A later rejected frame keeps the previous payload, not accepted
+    REQUIRE(dec.decodeFrame(bad) == FrameType::STREAM);
+    REQUIRE(dec.streamFrameValid() == false);
+    got = dec.getStreamFrame();
+    REQUIRE(memcmp(got.data(), payload.data(), payload.size()) == 0);
+
+    dec.decodeFrame(good);
+    dec.reset();
+    REQUIRE(dec.streamFrameValid() == false);
 }

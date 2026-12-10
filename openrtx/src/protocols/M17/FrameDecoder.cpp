@@ -27,7 +27,8 @@ enum codedSteps {
 static constexpr uint32_t SURE = 0xFFFF; // A sure bit corrected
 
 FrameDecoder::FrameDecoder()
-    : packetCorrected(0), bertCorrected(0), bertEnabled(false)
+    : streamValid(false), packetCorrected(0), bertCorrected(0),
+      bertEnabled(false)
 {
     bertFrame.fill(0);
 }
@@ -42,6 +43,7 @@ void FrameDecoder::reset()
     lsf.clear();
     lsfFromLich.clear();
     streamFrame.clear();
+    streamValid = false;
     packetFrame.clear();
 }
 
@@ -251,7 +253,8 @@ void FrameDecoder::decodeStream(const lich_t &lich, const FrameBits &bits)
     // Skip payload copy if BER is too high to avoid audio artifacts
     uint32_t corrected = viterbi.decodeRun(bits, STREAM_STEPS, tmp.data(),
                                            tmp.size(), DATA_PUNCTURE);
-    if (corrected < MAX_CORRECTED)
+    streamValid = (corrected < MAX_CORRECTED);
+    if (streamValid)
         memcpy(&streamFrame.frameData, tmp.data(), tmp.size());
 }
 
