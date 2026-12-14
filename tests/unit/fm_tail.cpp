@@ -47,11 +47,14 @@ bool hostlink_ptt()
 {
     return hostPtt;
 }
-void rtx_ledOn(const led_t)
+static bool ledLit[2]; // GREEN and RED
+void rtx_ledOn(const led_t led)
 {
+    ledLit[led] = true;
 }
-void rtx_ledOff(const led_t)
+void rtx_ledOff(const led_t led)
 {
+    ledLit[led] = false;
 }
 void sleepFor(unsigned int, unsigned int)
 {
@@ -60,9 +63,10 @@ long long getTick()
 {
     return tick;
 }
+static bool toneHeard;
 bool radio_checkRxDigitalSquelch()
 {
-    return false;
+    return toneHeard;
 }
 void radio_enableRx()
 {
@@ -1384,4 +1388,41 @@ TEST_CASE("FM is heard through the filters, or else directly", "[fm][filter]")
         REQUIRE_FALSE(filterRunning);
         REQUIRE_FALSE(directOpen);
     }
+}
+
+TEST_CASE("The LED shows only what a tone squelch lets through", "[fm]")
+{
+    resetFakes();
+    toneHeard = false;
+    rtxStatus_t status = {};
+    OpMode_FM fm;
+    fm.enable();
+    fm.update(&status, false); // Off to RX
+    signal = true;
+
+    SECTION("No tone squelch: green with a carrier")
+    {
+        fm.update(&status, false);
+        REQUIRE(ledLit[GREEN]);
+        REQUIRE_FALSE(ledLit[RED]);
+    }
+
+    SECTION("Tone squelch: dark without the tone, both with it")
+    {
+        status.rxToneEn = 1;
+        fm.update(&status, false);
+        REQUIRE_FALSE(ledLit[GREEN]);
+        REQUIRE_FALSE(ledLit[RED]);
+
+        toneHeard = true;
+        fm.update(&status, false);
+        REQUIRE(ledLit[GREEN]);
+        REQUIRE(ledLit[RED]);
+    }
+
+    signal = false;
+    toneHeard = false;
+    fm.update(&status, false);
+    REQUIRE_FALSE(ledLit[GREEN]);
+    REQUIRE_FALSE(ledLit[RED]);
 }
