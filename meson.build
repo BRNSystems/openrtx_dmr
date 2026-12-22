@@ -2148,6 +2148,10 @@ hostlink_nvm_test = executable('hostlink_nvm_test',
                                sources : unit_test_src + ['tests/unit/hostlink_nvm.cpp'],
                                kwargs  : unit_test_opts)
 
+m17_decoder_test = executable('m17_decoder_test',
+                              sources : unit_test_src + ['tests/unit/M17_decoder.cpp'],
+                              kwargs  : unit_test_opts)
+
 w25qx_security_test = executable('w25qx_security_test',
                                  sources : unit_test_src + ['tests/unit/w25qx_security.cpp',
                                                             'platform/drivers/NVM/W25Qx.c'],
@@ -3044,6 +3048,7 @@ test('DMR Signal Test',      dmr_signal_test)
 test('Host Link Frame Test', hostlink_frame_test)
 test('Host Link NVM Test', hostlink_nvm_test)
 test('W25Qx Security Register Test', w25qx_security_test)
+test('M17 Decoder Test', m17_decoder_test)
 test('HR_C6000 Symbol Slots Test', c6000_slots_test)
 test('HR_C6000 FM Copy Halves Test', c6000_halves_test)
 test('Recorder 8 kHz Speaker Test', recorder_speaker_test)

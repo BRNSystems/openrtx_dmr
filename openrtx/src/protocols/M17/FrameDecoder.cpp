@@ -166,6 +166,10 @@ void FrameDecoder::decodeLSF(const FrameBits &bits)
 
     viterbi.decodeRun(bits, LSF_STEPS, tmp.data(), tmp.size(), LSF_PUNCTURE);
     memcpy(&lsf.data, tmp.data(), tmp.size());
+
+    // An LSF starts a new transmission: LICH segments collected so far
+    // belong to the previous one
+    lsfSegmentMap = 0;
 }
 
 void FrameDecoder::decodePacket(const FrameBits &bits)
@@ -231,10 +235,11 @@ void FrameDecoder::decodeStream(const lich_t &lich, const FrameBits &bits)
         // Mark this segment as present
         lsfSegmentMap |= 1 << segmentNum;
 
-        // Check if we have received all the six LICH segments
-        if (lsfSegmentMap == 0x3F) {
-            if (lsfFromLich.valid())
-                lsf = lsfFromLich;
+        // META may change at a superframe boundary: six segments taken from two
+        // superframes then fail the CRC. Keep them in that case, newer ones
+        // overwrite them until all six are from the same superframe.
+        if ((lsfSegmentMap == 0x3F) && lsfFromLich.valid()) {
+            lsf = lsfFromLich;
             lsfSegmentMap = 0;
             lsfFromLich.clear();
         }
