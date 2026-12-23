@@ -116,7 +116,8 @@ void state_terminate();
  * Save settings and VFO to nonvolatile memory once a change has been stable
  * for a couple of seconds. Call periodically from the UI thread, which owns
  * the settings and the VFO, outside the state lock. Nothing is written while
- * transmitting, since a flash erase stalls the CPU.
+ * transmitting, or while the squelch is open or a digital call is received,
+ * since a flash erase stalls the CPU.
  *
  * @param vfo: the VFO channel; in memory mode it is not state.channel.
  */

@@ -146,8 +146,10 @@ void state_flushSettings(const channel_t *vfo)
         return;
     }
 
+    // A flash erase stalls the CPU: not while sending or receiving
     if ((crc == savedCrc) || ((now - changedAt) < SETTINGS_SAVE_DELAY_MS)
-        || platform_getPttStatus() || rtx_isTransmitting())
+        || platform_getPttStatus() || rtx_isTransmitting()
+        || rtx_rxSquelchOpen())
         return;
 
     // Never store a brightness of 0, to avoid booting with a black screen
