@@ -185,4 +185,12 @@ SECTIONS
         . = ALIGN(8);
     } > smallram
     _bss_end = .;
+
+    /* Kept across a reset: never initialized or cleared by the startup code */
+    .noinit (NOLOAD) :
+    {
+        *(.noinit)
+        *(.noinit.*)
+        . = ALIGN(8);
+    } > smallram
 }
