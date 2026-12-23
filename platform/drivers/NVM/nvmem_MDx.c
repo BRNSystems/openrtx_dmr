@@ -27,6 +27,47 @@ static const struct W25QxCfg eflashCfg =
 W25Qx_DEVICE_DEFINE(eflash, eflashCfg)
 W25Qx_SECREG_DEFINE(secReg, eflashCfg)
 
+/*
+ * Settings and VFO, in sector 11 of the internal flash (RM0090, table 5),
+ * where nvmem_settings_MDx.c keeps them. The area is read only, so that a
+ * host can back it up: only nvmem_settings_MDx.c writes it.
+ */
+#define SETTINGS_ADDRESS 0x080E0000U
+#define SETTINGS_SIZE    0x20000U
+
+static int settingsRead(const struct nvmDevice *dev, uint32_t address,
+                        void *data, size_t len)
+{
+    (void) dev;
+
+    memcpy(data, (const void *) address, len);
+
+    return 0;
+}
+
+static const struct nvmOps settingsOps =
+{
+    .read  = settingsRead,
+    .write = NULL,
+    .erase = NULL,
+    .sync  = NULL,
+};
+
+static const struct nvmInfo settingsInfo =
+{
+    .write_size   = 0,
+    .erase_size   = 0,
+    .erase_cycles = 0,
+    .device_info  = NVM_FLASH,
+};
+
+static const struct nvmDevice settingsFlash =
+{
+    .priv = NULL,
+    .ops  = &settingsOps,
+    .info = &settingsInfo,
+};
+
 static const struct nvmDescriptor nvmDevices[] =
 {
     {
@@ -52,7 +93,23 @@ static const struct nvmDescriptor nvmDevices[] =
         .size       = 0x100,        // 256 byte
         .nbPart     = 0,
         .partitions = NULL
-    }
+    },
+    {
+        .name       = "Hw info",
+        .dev        = &secReg,
+        .baseAddr   = 0x3000,
+        .size       = 0x100,        // 256 byte
+        .nbPart     = 0,
+        .partitions = NULL
+    },
+    {
+        .name       = "Settings",
+        .dev        = &settingsFlash,
+        .baseAddr   = SETTINGS_ADDRESS,
+        .size       = SETTINGS_SIZE,
+        .nbPart     = 0,
+        .partitions = NULL
+    },
 };
 
 const struct nvmTable nvmTab = {
