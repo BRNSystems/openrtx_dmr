@@ -486,6 +486,7 @@ numbers, whatever the radio's C library uses):
 | 0x08 | MEMORY | — | heap size u32, free u32, lowest free since boot u32 (0 if not counted) |
 | 0x09 | BOOTLOADER | — | — then the radio restarts into its DFU mode and stays there until flashed (ENOTSUP, EBUSY in TX) |
 | 0x0A | CRASH_REPORT | — | text: the reset cause, then the kernel's error text of the previous run (ENOTSUP without a crash log) |
+| 0x0B | STACKS | — | per thread: name (8, null padded), stack size u32, lowest free u32; empty where not profiled |
 | 0x10 | SEND_SMS | transport u8, destination u32, ASCII text | — |
 | 0x11 | SEND_DMR_DATA | destination u32, SAP u8, flags u8 (bit 0 group), data ≤ 500 | — then `DMR_TX_DONE` |
 | 0x12 | SEND_DMR_BURSTS | 2–42 × 12 B: data header, rate 1/2 blocks | — then `DMR_TX_DONE` |
@@ -512,7 +513,8 @@ Notes:
 - NVM areas are the radio's NVM table (`interfaces/nvmem.h`), in its order;
   offsets are from the start of the area, and reads and writes past its end
   answer EINVAL. An area with the erase flag must be erased (one erase unit
-  per command, up to 0.4 s for a 4 kB sector) before it is written.
+  per command, up to 0.4 s for a 4 kB sector: Winbond W25Q128FV datasheet,
+  AC electrical characteristics, tSE) before it is written.
 - PTT keys DMR and DMR2 only; the PC's audio replaces the microphone (silence
   if the PC is late). It is released `HOSTLINK_PTT_HOLD_MS` (2 s) after the
   last PTT command or audio frame: send PTT every second while holding.

@@ -12,26 +12,31 @@ Requested by the user, 2026-12-23.
 The radio restarts into the TYT bootloader's USB DFU mode without anyone
 holding PTT and side key 1 at power on, so `radio_tool` can flash it right
 away. Triggers: the host link (`rtxctl.py dfu`, which then waits for the DFU
-device) and a menu entry with a confirmation. The radio stays in DFU mode at
+device) and, planned, a menu entry with a confirmation. The radio stays in DFU mode at
 every power on until a firmware is flashed: the bootloader itself is never
 touched. Refused while transmitting.
 
 ## Hardware facts
-- The TYT bootloader takes no software flag (RAM word, backup register or
-  reset cause). It stays in DFU mode when PTT and side key 1 are held, or
-  when the initial stack pointer of the application, at 0x0800C000, fails
-  `(SP & 0x2FFE0000) == 0x20000000`. Source: RadioFoundry
-  `docs/spec/hardware-dm1701.md` 15.4, from a dump of the DM-1701's
-  bootloader. **Unverified on the MD-UV3x0**: its bootloader has not been
-  dumped (RadioFoundry `hardware-mduv380.md` 11).
+- Before starting the application, the TYT bootloader checks the first word
+  of its vector table, the initial stack pointer at 0x0800C000, with
+  `(SP & 0x2FFE0000) == 0x20000000`; a value that fails keeps it in DFU
+  mode, as the key combination does. It reads no request from the
+  application. This, and the idea of failing the check on purpose, come
+  from RadioFoundry `docs/spec/hardware-dm1701.md` 15.4, which documents it
+  from the DM-1701's bootloader as a proposal its firmware does not use.
+  **Measured on the user's MD-UV390 Plus, 2026-12-23:** after
+  `rtxctl.py dfu` the radio enumerated as 0483:df11 and stayed there until
+  `radio_tool` wrote a firmware.
 - Our image's initial stack pointer is 0x20000200 (`_main_stack_top`,
-  `linker_script_MDx.ld`). Clearing bit 29 makes it 0x00000200: one byte
-  program at 0x0800C003, 0x20 to 0x00, with no erase, because programming
-  NOR flash only clears bits.
-- ST's ROM bootloader (system memory) is not used: TYT radios are at read
-  protection level 1 (measured on a DM-1701, same document 15.4), where the
-  ROM bootloader's only way to write flash mass-erases it, the TYT
-  bootloader included.
+  `linker_script_MDx.ld`). Without bit 29 it is 0x00000200, which fails the
+  check. Its top byte is at 0x0800C003; writing 0x00 there needs no erase,
+  since an STM32F4 flash write can turn bits from 1 to 0 but not back
+  (RM0090, embedded flash memory interface chapter, programming and erase
+  operations).
+- ST's ROM bootloader (system memory) is not used: on a radio at read
+  protection level 1, a flash write through it first mass-erases the flash,
+  the TYT bootloader included. The DM-1701 is at level 1 (RadioFoundry, same
+  section); **verify on radio** for the MD-UV3x0.
 - `radio_tool` writes sector 3 again with the full image, which restores the
   stack pointer word (its log erases and writes from 0x0800C000).
 

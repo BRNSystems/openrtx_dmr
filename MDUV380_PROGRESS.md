@@ -34,7 +34,19 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   frame. These are not measured yet; a host link report of each thread's
   lowest free stack is the next step before changing sizes. The method is
   in "Stack analysis" below.
-- **Next step:** the per-thread stack report, then the full backup, then M2.
+- **Fix verified on the radio:** `v0.4.5-167-gc156d920` ran 6 min with no
+  restart (it restarted about once a minute before).
+- **Stack report** (`b6f12051`..`8f8e8271`, `rtxctl.py stacks`): built, not
+  yet on the radio. Spec: `docs/specs/diagnostics.md`.
+- **M1 clean-room review** done by a separate session (branch
+  `m1-clean-room-review`, `docs/reviews/m1-clean-room.md`): nothing copied;
+  wording and citation fixes applied in the docs.
+- **Parallel work in worktrees** (branches, to merge after review):
+  `m11-littlefs` (littlefs, logs, file commands from host link 0x40; Linux
+  only), `m2-review-fixes`, `m3-signal-dcs`. Each keeps its notes in
+  `docs/progress/<branch>.md`.
+- **Next step:** the full backup (running), then flash the stack report and
+  measure the rtx thread (512 B) in FM, DMR, M17 and APRS.
   `git stash pop` the CW fix (`stash@{0}`, "WIP review fix: CW Hell/DTMF
   carrier keying") when M2 starts.
 - **How to implement a milestone:** read its spec in `docs/specs/`, the

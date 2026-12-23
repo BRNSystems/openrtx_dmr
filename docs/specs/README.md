@@ -30,6 +30,8 @@ alone.
 | [dcs.md](dcs.md) | M3 |
 | [tone-tail.md](tone-tail.md) | M3 |
 | [scan.md](scan.md) | M4 |
+| [dfu-entry.md](dfu-entry.md) | M1 follow-up |
+| [diagnostics.md](diagnostics.md) | M1 follow-up |
 | [dual-watch.md](dual-watch.md) | M5 |
 | [band-scope.md](band-scope.md) | M6 |
 | [fox-hunt.md](fox-hunt.md) | M6 |
