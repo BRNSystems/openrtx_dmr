@@ -1,0 +1,18 @@
+{
+  "openrtx_mduv3x0p": {
+    "heap": 89600,
+    "regions": {
+      "flash": 402476,
+      "largeram": 40960,
+      "smallram": 16448
+    }
+  },
+  "openrtx_mduv3x0p_mod": {
+    "heap": 89600,
+    "regions": {
+      "flash": 434060,
+      "largeram": 40960,
+      "smallram": 33592
+    }
+  }
+}
