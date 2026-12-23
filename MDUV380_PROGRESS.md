@@ -68,7 +68,7 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   | `m7-stock-rx-tap` | `33f395c8` | done; stock image over budget (APRS decoder state in CCM: move to heap, own branch after M2b) |
   | `m8-hrc6000` | `mduv3x0p-features` | in progress, flag off by default |
   | `m10-sstv-rx` | `m7-stock-rx-tap` | in progress |
-  | `m11-littlefs` | `mduv3x0p-features` | in progress, Linux only, host link 0x40+ |
+  | `m11-littlefs` | `89802ffc` | stage 1 done (fs, log, file commands; Linux only, host link 0x40-0x48); next: build each commit alone; 6 questions for the user in its progress file |
 
   Not started: M4 (after M3), M5 (after M4), M6 (after M3), M9 (after
   M8), M12 and M13 (after M11), the integration merge onto `mduv3x0p`.
