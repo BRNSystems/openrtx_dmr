@@ -175,6 +175,26 @@ static uint8_t _ui_nextMode(const uint8_t mode)
     return cycleModes[0];
 }
 
+#ifdef CONFIG_DMR
+/*
+ * Whether the cycle, from FM, has gone through DMR to reach a mode. Entering
+ * DMR gives the channel the DMR defaults, in the union the FM tones share.
+ */
+static bool _ui_cyclePastDmr(const uint8_t mode)
+{
+    bool pastDmr = false;
+
+    for (size_t i = 0; i < ARRAY_SIZE(cycleModes); i++) {
+        if (cycleModes[i] == OPMODE_DMR)
+            pastDmr = true;
+        if (cycleModes[i] == mode)
+            return pastDmr;
+    }
+
+    return false;
+}
+#endif
+
 /* UI main screen functions, their implementation is in "ui_main.c" */
 extern void _ui_drawMainBackground();
 extern void _ui_drawMainTop(ui_state_t* ui_state);
@@ -1400,15 +1420,21 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
                 vp_announceBandwidth(state.channel.bandwidth, queueFlags);
             }
             break;
-        case 5:
-            state.channel.mode = _ui_nextMode(state.channel.mode);
+        case 5: {
+            const uint8_t prevMode = state.channel.mode;
+
+            state.channel.mode = _ui_nextMode(prevMode);
 #ifdef CONFIG_DMR
             if (state.channel.mode == OPMODE_DMR)
                 cps_setDmrDefaults(&state.channel);
+            // Back in FM: the tones hold DMR data, start from no tone
+            if ((state.channel.mode == OPMODE_FM) && _ui_cyclePastDmr(prevMode))
+                memset(&state.channel.fm, 0, sizeof(state.channel.fm));
 #endif
             *sync_rtx = true;
             vp_announceRadioMode(state.channel.mode, queueFlags);
             break;
+        }
         case 6:
 #ifdef CONFIG_MASTER_TX_POWER
             state.settings.masterTxPowerLevel++;
