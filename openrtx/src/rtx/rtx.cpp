@@ -174,13 +174,13 @@ void rtx_task()
             const uint32_t smsDestination = rtxStatus.smsRxDestination;
             const uint8_t smsTransport = rtxStatus.smsRxTransport;
             char smsText[SMS_HISTORY_TEXT_SIZE];
-                 char smsSourceCall[10];
-                 char smsDestinationCall[10];
+            char smsSourceCall[10];
+            char smsDestinationCall[10];
             memcpy(smsText, rtxStatus.smsRxText, sizeof(smsText));
-                 memcpy(smsSourceCall, rtxStatus.smsRxSourceCall,
-                     sizeof(smsSourceCall));
-                 memcpy(smsDestinationCall, rtxStatus.smsRxDestinationCall,
-                     sizeof(smsDestinationCall));
+            memcpy(smsSourceCall, rtxStatus.smsRxSourceCall,
+                   sizeof(smsSourceCall));
+            memcpy(smsDestinationCall, rtxStatus.smsRxDestinationCall,
+                   sizeof(smsDestinationCall));
             memcpy(&rtxStatus, newCnf, sizeof(rtxStatus_t));
             rtxStatus.opStatus = tmp;
             rtxStatus.smsTxRequest = pendingSmsRequest;
@@ -190,10 +190,10 @@ void rtx_task()
             rtxStatus.smsRxDestination = smsDestination;
             rtxStatus.smsRxTransport = smsTransport;
             memcpy(rtxStatus.smsRxText, smsText, sizeof(smsText));
-                 memcpy(rtxStatus.smsRxSourceCall, smsSourceCall,
-                     sizeof(smsSourceCall));
-                 memcpy(rtxStatus.smsRxDestinationCall, smsDestinationCall,
-                     sizeof(smsDestinationCall));
+            memcpy(rtxStatus.smsRxSourceCall, smsSourceCall,
+                   sizeof(smsSourceCall));
+            memcpy(rtxStatus.smsRxDestinationCall, smsDestinationCall,
+                   sizeof(smsDestinationCall));
 
             reconfigure = true;
             newCnf = NULL;
