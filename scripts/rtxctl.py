@@ -382,7 +382,7 @@ class Link:
     def close(self) -> None:
         try:
             self.set_events(0)
-        except LinkError:
+        except (LinkError, OSError):  # Also a port gone with the radio
             pass
         self.running = False
         self.reader.join(timeout=1)
