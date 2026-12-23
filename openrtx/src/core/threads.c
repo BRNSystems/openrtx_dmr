@@ -39,6 +39,10 @@ pthread_mutex_t rtx_mutex;
 static pthread_t rtx_thread;
 static pthread_t ui_thread;
 
+// Configuration sent to the rtx thread. Kept off the UI thread's stack: it
+// is large, and the stack also has to hold the deepest drawing path.
+static rtxStatus_t rtx_cfg;
+
 #ifdef CONFIG_FORCE_POWER_OFF
 #define FORCE_POWER_OFF_HOLD_MS 3000
 #endif
@@ -90,7 +94,6 @@ void *ui_threadFunc(void *arg)
     (void) arg;
 
     kbd_msg_t   kbd_msg;
-    rtxStatus_t rtx_cfg = { 0 };
     bool        sync_rtx = true;
     long long   time     = 0;
 #ifdef CONFIG_FORCE_POWER_OFF
