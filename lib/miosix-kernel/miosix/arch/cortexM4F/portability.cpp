@@ -29,6 +29,7 @@
 #include "interfaces/portability.h"
 #include "kernel/kernel.h"
 #include "kernel/error.h"
+#include "kernel/logging.h"
 #include "interfaces/bsp.h"
 #include "kernel/scheduler/scheduler.h"
 #include "kernel/scheduler/tick_interrupt.h"
@@ -136,17 +137,57 @@ void ISR_auxTimer()
 }
 #endif //SCHED_TYPE_CONTROL_BASED
 
+#ifdef WITH_ERRLOG
+static void IRQlogHex(const char *label, unsigned int x)
+{
+    static const char digits[]="0123456789abcdef";
+    char text[]=" 0x........";
+    for(int i=10;i>=3;i--)
+    {
+        text[i]=digits[x & 0xf];
+        x>>=4;
+    }
+    IRQerrorLog(label);
+    IRQerrorLog(text);
+}
+#endif //WITH_ERRLOG
+
+/**
+ * \internal
+ * OpenRTX: report which thread overflowed before the error handler reboots:
+ * the bottom of its stack, its stack pointer, and the program counter and
+ * link register of the frame the hardware stacked on it, which tell the
+ * code it was running. The frame is read from the thread's stack pointer,
+ * which is just below the watermark when the overflow is caught, still RAM.
+ */
+static void IRQstackOverflow(const unsigned int *watermark,
+                             const unsigned int *sp)
+{
+    #ifdef WITH_ERRLOG
+    IRQlogHex("\r\nstack",reinterpret_cast<unsigned int>(watermark));
+    IRQlogHex(" sp",reinterpret_cast<unsigned int>(sp));
+    IRQlogHex(" pc",sp[6]);
+    IRQlogHex(" lr",sp[5]);
+    #else //WITH_ERRLOG
+    (void)watermark;
+    (void)sp;
+    #endif //WITH_ERRLOG
+    miosix::errorHandler(miosix::STACK_OVERFLOW);
+}
+
 void IRQstackOverflowCheck()
 {
     const unsigned int watermarkSize=miosix::WATERMARK_LEN/sizeof(unsigned int);
+    const unsigned int *sp=reinterpret_cast<const unsigned int*>(
+        miosix::cur->ctxsave[0]);
     for(unsigned int i=0;i<watermarkSize;i++)
     {
         if(miosix::cur->watermark[i]!=miosix::WATERMARK_FILL)
-            miosix::errorHandler(miosix::STACK_OVERFLOW);
+            IRQstackOverflow(miosix::cur->watermark,sp);
     }
     if(miosix::cur->ctxsave[0] < reinterpret_cast<unsigned int>(
             miosix::cur->watermark+watermarkSize))
-        miosix::errorHandler(miosix::STACK_OVERFLOW);
+        IRQstackOverflow(miosix::cur->watermark,sp);
 }
 
 void IRQsystemReboot()
