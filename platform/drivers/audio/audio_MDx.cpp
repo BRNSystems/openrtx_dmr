@@ -5,6 +5,7 @@
  */
 
 #include "interfaces/platform.h"
+#include "core/memory_profiling.h"
 #include "interfaces/delays.h"
 #include "interfaces/audio.h"
 #include "interfaces/radio.h"
@@ -75,6 +76,7 @@ static constexpr long long DAC_POLL_MS = 1;
 
 static void *audio_thread(void *arg)
 {
+    memprof_registerThread("audio");
     (void) arg;
 
     static uint8_t oldVolume = 0xFF;

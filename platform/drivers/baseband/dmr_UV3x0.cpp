@@ -28,6 +28,7 @@
  */
 
 #include "interfaces/dmr.h"
+#include "core/memory_profiling.h"
 #include "interfaces/delays.h"
 #include "peripherals/gpio.h"
 #include "drivers/SPI/spi_stm32.h"
@@ -1452,6 +1453,7 @@ static void wakeDriver()
  */
 static void *tickerThread(void *arg)
 {
+    memprof_registerThread("dmr tick");
     (void)arg;
 
     while (tickerRun) {
@@ -1522,6 +1524,7 @@ static void handleEvents()
 
 static void *dmrThread(void *arg)
 {
+    memprof_registerThread("dmr");
     (void)arg;
 
     {
