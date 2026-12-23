@@ -66,7 +66,7 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   | `m2b-messenger-fixes` | `m2-review-fixes` | in progress (messenger settings, smsTxRequest race, RTTY sequence owner, CW sync dropout) |
   | `m3-signal-dcs` | `mduv3x0p-features` | in progress |
   | `m7-stock-rx-tap` | `33f395c8` | done; stock image over budget (APRS decoder state in CCM: move to heap, own branch after M2b) |
-  | `m8-hrc6000` | `mduv3x0p-features` | in progress, flag off by default |
+  | `m8-hrc6000` | `33f395c8` | framework done, flags off; start/stop sequences missing: copy RadioFoundry `docs/spec/modem-hrc6000.md` 10.3, 10.4, 10.6 into `docs/hardware-facts.md` (allowed source, cite it), then fill the 4 methods in `HR_C6000.cpp`; 11 questions in its progress file |
   | `m10-sstv-rx` | `m7-stock-rx-tap` | in progress |
   | `m11-littlefs` | `89802ffc` | stage 1 done (fs, log, file commands; Linux only, host link 0x40-0x48); next: build each commit alone; 6 questions for the user in its progress file |
 
