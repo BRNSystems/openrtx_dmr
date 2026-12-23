@@ -449,7 +449,8 @@ def mhz(value: str) -> int:
 
 def cmd_ping(link: Link, args) -> None:
     version, maxlen, name = struct.unpack("<BH10s", link.command(CMD_PING))
-    print(f"{name.rstrip(b'\0').decode()}: host link v{version}, "
+    name = name.rstrip(b"\0").decode()
+    print(f"{name}: host link v{version}, "
           f"commands up to {maxlen} bytes")
 
 
