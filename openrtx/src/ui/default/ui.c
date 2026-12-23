@@ -125,6 +125,55 @@ static const uint8_t channelEditModes[] = {
 };
 #endif
 
+/*
+ * Modes the macro menu key 5 cycles through, in order, then back to the
+ * first.
+ */
+static const uint8_t cycleModes[] = {
+    OPMODE_FM,
+#ifdef CONFIG_CW
+    OPMODE_CW,
+#endif
+#ifdef CONFIG_SSTV
+    OPMODE_SSTV,
+#endif
+#ifdef CONFIG_RTTY
+    OPMODE_RTTY,
+#endif
+#ifdef CONFIG_POCSAG
+    OPMODE_POCSAG,
+#endif
+#ifdef CONFIG_OOK
+    OPMODE_OOK,
+#endif
+#ifdef CONFIG_APRS
+    OPMODE_APRS,
+#endif
+#ifdef CONFIG_M17
+    OPMODE_M17,
+#endif
+#ifdef CONFIG_DMR
+    OPMODE_DMR,
+    OPMODE_DMR2,
+#endif
+#ifdef CONFIG_YSF
+    OPMODE_YSF,
+#endif
+};
+
+/*
+ * Mode after a given one in cycleModes, the first for a mode not in it.
+ */
+static uint8_t _ui_nextMode(const uint8_t mode)
+{
+    for (size_t i = 0; i < ARRAY_SIZE(cycleModes); i++) {
+        if (cycleModes[i] == mode)
+            return cycleModes[(i + 1) % ARRAY_SIZE(cycleModes)];
+    }
+
+    return cycleModes[0];
+}
+
 /* UI main screen functions, their implementation is in "ui_main.c" */
 extern void _ui_drawMainBackground();
 extern void _ui_drawMainTop(ui_state_t* ui_state);
@@ -1345,165 +1394,7 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
             }
             break;
         case 5:
-            // Cycle through radio modes
-            // Cycle through the modes enabled for this target.
-            switch(state.channel.mode)
-            {
-#if defined(CONFIG_RTTY) || defined(CONFIG_CW) || defined(CONFIG_SSTV)
-                case OPMODE_FM:
-#ifdef CONFIG_CW
-                    state.channel.mode = OPMODE_CW;
-#elif defined(CONFIG_SSTV)
-                    state.channel.mode = OPMODE_SSTV;
-#else
-                    state.channel.mode = OPMODE_RTTY;
-#endif
-                    break;
-#endif
-
-#ifdef CONFIG_RTTY
-                case OPMODE_RTTY:
-#ifdef CONFIG_POCSAG
-                    state.channel.mode = OPMODE_POCSAG;
-#elif defined(CONFIG_M17)
-                    state.channel.mode = OPMODE_M17;
-#elif defined(CONFIG_DMR)
-                    state.channel.mode = OPMODE_DMR;
-#else
-                    state.channel.mode = OPMODE_FM;
-#endif
-                    break;
-#endif
-
-#ifdef CONFIG_CW
-                case OPMODE_CW:
-#ifdef CONFIG_SSTV
-                    state.channel.mode = OPMODE_SSTV;
-#elif defined(CONFIG_RTTY)
-                    state.channel.mode = OPMODE_RTTY;
-#elif defined(CONFIG_POCSAG)
-                    state.channel.mode = OPMODE_POCSAG;
-#elif defined(CONFIG_OOK)
-                    state.channel.mode = OPMODE_OOK;
-#elif defined(CONFIG_APRS)
-                    state.channel.mode = OPMODE_APRS;
-#elif defined(CONFIG_M17)
-                    state.channel.mode = OPMODE_M17;
-#elif defined(CONFIG_DMR)
-                    state.channel.mode = OPMODE_DMR;
-#else
-                    state.channel.mode = OPMODE_FM;
-#endif
-                    break;
-#endif
-
-#ifdef CONFIG_SSTV
-                case OPMODE_SSTV:
-#ifdef CONFIG_RTTY
-                    state.channel.mode = OPMODE_RTTY;
-#elif defined(CONFIG_POCSAG)
-                    state.channel.mode = OPMODE_POCSAG;
-#elif defined(CONFIG_OOK)
-                    state.channel.mode = OPMODE_OOK;
-#elif defined(CONFIG_APRS)
-                    state.channel.mode = OPMODE_APRS;
-#elif defined(CONFIG_M17)
-                    state.channel.mode = OPMODE_M17;
-#elif defined(CONFIG_DMR)
-                    state.channel.mode = OPMODE_DMR;
-#else
-                    state.channel.mode = OPMODE_FM;
-#endif
-                    break;
-#endif
-
-#ifdef CONFIG_POCSAG
-                case OPMODE_POCSAG:
-#ifdef CONFIG_OOK
-                    state.channel.mode = OPMODE_OOK;
-#elif defined(CONFIG_M17)
-                    state.channel.mode = OPMODE_M17;
-#elif defined(CONFIG_DMR)
-                    state.channel.mode = OPMODE_DMR;
-#else
-                    state.channel.mode = OPMODE_FM;
-#endif
-                    break;
-#endif
-
-#ifdef CONFIG_OOK
-                case OPMODE_OOK:
-#ifdef CONFIG_APRS
-                    state.channel.mode = OPMODE_APRS;
-#elif defined(CONFIG_M17)
-                    state.channel.mode = OPMODE_M17;
-#elif defined(CONFIG_DMR)
-                    state.channel.mode = OPMODE_DMR;
-#else
-                    state.channel.mode = OPMODE_FM;
-#endif
-                    break;
-#endif
-
-#ifdef CONFIG_APRS
-                case OPMODE_APRS:
-#ifdef CONFIG_M17
-                    state.channel.mode = OPMODE_M17;
-#elif defined(CONFIG_DMR)
-                    state.channel.mode = OPMODE_DMR;
-#else
-                    state.channel.mode = OPMODE_FM;
-#endif
-                    break;
-#endif
-
-                #ifdef CONFIG_M17
-                #if !defined(CONFIG_RTTY)
-                case OPMODE_FM:
-                    state.channel.mode = OPMODE_M17;
-                    break;
-                #endif
-
-                case OPMODE_M17:
-#ifdef CONFIG_DMR
-                    state.channel.mode = OPMODE_DMR;
-#else
-                    state.channel.mode = OPMODE_FM;
-#endif
-                    break;
-                #endif
-
-                #ifdef CONFIG_DMR
-#if !defined(CONFIG_M17) && !defined(CONFIG_RTTY)
-                case OPMODE_FM:
-                #endif
-                    state.channel.mode = OPMODE_DMR;
-                break;
-
-                case OPMODE_DMR:
-                    state.channel.mode = OPMODE_DMR2;
-                    break;
-
-                // DMR2 keeps the DMR settings of the channel
-                case OPMODE_DMR2:
-#ifdef CONFIG_YSF
-                    state.channel.mode = OPMODE_YSF;
-#else
-                    state.channel.mode = OPMODE_FM;
-#endif
-                    break;
-                #endif
-
-#ifdef CONFIG_YSF
-                case OPMODE_YSF:
-                    state.channel.mode = OPMODE_FM;
-                    break;
-#endif
-
-                default:
-                    state.channel.mode = OPMODE_FM;
-                    break;
-            }
+            state.channel.mode = _ui_nextMode(state.channel.mode);
 #ifdef CONFIG_DMR
             if (state.channel.mode == OPMODE_DMR)
                 cps_setDmrDefaults(&state.channel);

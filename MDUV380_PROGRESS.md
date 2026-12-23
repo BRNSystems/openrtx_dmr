@@ -12,7 +12,7 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
-- **Next step:** phase 1, repository hygiene.
+- **Next step:** phase 3, FM squelch.
 - **Build check per commit:** in the devcontainer image
   (`ghcr.io/openrtx/openrtx-devcontainer`), build `openrtx_mduv3x0p` and
   `openrtx_mduv3x0p_mod` (cross_cm4.txt) and `openrtx_linux`, then
@@ -33,11 +33,11 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 - [x] docs: add the work plan and this file
 
 ### 1. Repository hygiene
-- [ ] remove the `.bisect_wt` gitlink and `.bisect_run.sh`
-- [ ] fix the misplaced `sendAudio()` doc comment
+- [x] remove the `.bisect_wt` gitlink and `.bisect_run.sh`
+- [x] fix the misplaced `sendAudio()` doc comment
 
 ### 2. Mode cycle
-- [ ] table of enabled modes for the macro key 5 cycle, with a test
+- [x] table of enabled modes for the macro key 5 cycle (no unit test: the table lives in ui.c, which tests do not link)
 
 ### 3. FM squelch
 - [ ] restore the AT1846S FM registers that the digital modes change
