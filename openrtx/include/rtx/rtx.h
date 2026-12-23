@@ -202,10 +202,19 @@ bool rtx_isTransmitting();
 void rtx_task();
 
 /**
- * Get current RSSI in dBm.
+ * Get current RSSI in dBm, corrected by the RSSI offset of the band of the
+ * RX frequency when the target has CONFIG_RSSI_CAL.
  * @return RSSI value in dBm.
  */
 rssi_t rtx_getRssi();
+
+/**
+ * Get current RSSI in dBm as the radio reports it, filtered, without the
+ * correction of rtx_getRssi(): the value to compare with a signal generator
+ * when the offsets are measured.
+ * @return RSSI value in dBm.
+ */
+rssi_t rtx_getRawRssi();
 
 /**
  * Get current status of the RX squelch. This function is thread-safe and can

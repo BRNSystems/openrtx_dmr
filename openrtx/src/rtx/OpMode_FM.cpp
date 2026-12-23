@@ -79,8 +79,12 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
     if(status->opStatus == RX)
     {
         // RF squelch mechanism
+#ifdef CONFIG_RSSI_CAL
+        rssi_t squelch = status->sqlDbm;
+#else
         // This turns squelch (0 to 15) into RSSI (-127.0dbm to -61dbm)
         rssi_t squelch = -127 + (status->sqlLevel * 66) / 15;
+#endif
         rssi_t rssi    = rtx_getRssi();
 
         // Provide a bit of hysteresis, only change state if the RSSI has

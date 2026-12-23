@@ -8,6 +8,7 @@
 #include "hwconfig.h"
 #include <string.h>
 #include "rtx/rtx.h"
+#include "core/rssi.h"
 #include "rtx/OpMode_FM.hpp"
 #include "rtx/OpMode_M17.hpp"
 #ifdef CONFIG_RTTY
@@ -39,7 +40,8 @@
 static pthread_mutex_t   *cfgMutex;     // Mutex for incoming config messages
 static const rtxStatus_t *newCnf;       // Pointer for incoming config messages
 static rtxStatus_t        rtxStatus;    // RTX driver status
-static rssi_t             rssi;         // Current RSSI in dBm
+static rssi_t             rssi;         // Current RSSI in dBm, uncorrected
+static int8_t             rssiOffset;   // Correction of the RX band, dB
 static bool               reinitFilter; // Flag for RSSI filter re-initialisation
 
 static OpMode  *currMode;               // Pointer to currently active opMode handler
@@ -92,6 +94,11 @@ void rtx_init(pthread_mutex_t *m)
     rtxStatus.txFrequency   = 430000000;
     rtxStatus.txPower       = 0.0f;
     rtxStatus.sqlLevel      = 1;
+#ifdef CONFIG_RSSI_CAL
+    rtxStatus.sqlDbm        = rssi_sqlFromLevel(1);
+    rtxStatus.rssiOffsetVhf = 0;
+    rtxStatus.rssiOffsetUhf = 0;
+#endif
     rtxStatus.rxToneEn      = 0;
     rtxStatus.rxTone        = 0;
     rtxStatus.txToneEn      = 0;
@@ -121,6 +128,7 @@ void rtx_init(pthread_mutex_t *m)
      * Initial value for RSSI filter
      */
     rssi         = radio_getRssi();
+    rssiOffset   = 0;
     reinitFilter = false;
 }
 
@@ -266,6 +274,12 @@ void rtx_task()
 
         // Tell radio driver that there was a change in its configuration.
         radio_updateConfiguration();
+
+#ifdef CONFIG_RSSI_CAL
+        rssiOffset = rssi_bandOffset(rtxStatus.rxFrequency,
+                                     rtxStatus.rssiOffsetVhf,
+                                     rtxStatus.rssiOffsetUhf);
+#endif
     }
 
     /*
@@ -320,6 +334,11 @@ void rtx_task()
 }
 
 rssi_t rtx_getRssi()
+{
+    return rssi + rssiOffset;
+}
+
+rssi_t rtx_getRawRssi()
 {
     return rssi;
 }
