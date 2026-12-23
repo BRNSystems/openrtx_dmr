@@ -49,6 +49,15 @@ private:
 
     bool startTx(const TxJob txJob);
     bool startAudioTx();
+
+    /**
+     * Key the carrier with the pulse timer or modulate it with audio, and
+     * have the radio set its modulation for it.
+     *
+     * @param status: rtx status, its cwCarrierKeying updated.
+     * @param carrier: true for carrier keying.
+     */
+    void setCarrierKeying(rtxStatus_t *const status, const bool carrier);
     size_t renderCw(stream_sample_t *out);
     void updateTx(rtxStatus_t *const status);
     void stopTx();
