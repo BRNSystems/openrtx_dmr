@@ -396,7 +396,8 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/hostlink.c',
              'openrtx/src/core/hostlink_nvm.c',
              'openrtx/src/core/slip.c',
-             'openrtx/src/core/fs.c']
+             'openrtx/src/core/fs.c',
+             'openrtx/src/core/log.c']
 
 linux_inc = ['platform/targets/linux',
              'platform/mcu/x86_64',
@@ -1475,6 +1476,10 @@ fs_test = executable('fs_test',
                      sources : unit_test_src + ['tests/unit/fs.cpp'],
                      kwargs  : unit_test_opts)
 
+log_test = executable('log_test',
+                      sources : unit_test_src + ['tests/unit/log.cpp'],
+                      kwargs  : unit_test_opts)
+
 hostlink_frame_test = executable('hostlink_frame_test',
                                  sources : unit_test_src + ['tests/unit/hostlink_frame.cpp'],
                                  kwargs  : unit_test_opts)
@@ -1580,4 +1585,5 @@ test('DMR LRRP Test',        dmr_lrrp_test)
 test('Host Link Frame Test', hostlink_frame_test)
 test('Host Link NVM Test', hostlink_nvm_test)
 test('File System Test', fs_test)
+test('Log Test', log_test)
 test('M17 Baseband Replay Test', m17_replay_test, timeout : 120) # ~40 s in CI with coverage
