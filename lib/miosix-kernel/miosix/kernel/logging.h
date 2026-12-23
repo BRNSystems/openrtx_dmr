@@ -91,7 +91,17 @@ inline void errorLog(const char *fmt, ...)
  * paused, or within an IRQ.
  * \param string to print
  */
-#ifdef WITH_ERRLOG
+#if defined(WITH_ERRLOG) && defined(WITH_ERRLOG_HOOK)
+/*
+ * OpenRTX: the board stores the error text, e.g. for a crash report after the
+ * reboot, instead of a console device.
+ */
+extern "C" void IRQerrorLogHook(const char *string);
+inline void IRQerrorLog(const char *string)
+{
+    IRQerrorLogHook(string);
+}
+#elif defined(WITH_ERRLOG)
 inline void IRQerrorLog(const char *string)
 {
     miosix::DefaultConsole::instance().IRQget()->IRQwrite(string);
