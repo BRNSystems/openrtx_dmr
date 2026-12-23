@@ -24,6 +24,7 @@ The protocol is described in openrtx/include/core/hostlink.h. Examples:
     rtxctl.py audio-rx | aplay -f S16_LE -r 8000 -c 1
     arecord -f S16_LE -r 8000 -c 1 | rtxctl.py audio-tx
     rtxctl.py memory
+    rtxctl.py dfu
     rtxctl.py nvm
     rtxctl.py backup backups/2026-12-23
     rtxctl.py restore backups/2026-12-23 "External flash" --yes
@@ -58,6 +59,7 @@ CMD_SET_DMR = 0x05
 CMD_SET_POWER = 0x06
 CMD_SET_EVENTS = 0x07
 CMD_MEMORY = 0x08
+CMD_BOOTLOADER = 0x09
 CMD_SEND_SMS = 0x10
 CMD_SEND_DMR_DATA = 0x11
 CMD_SEND_DMR_BURSTS = 0x12
@@ -1032,6 +1034,41 @@ def radio_name(link) -> str:
     return name.rstrip(b"\0").decode(errors="replace")
 
 
+DFU_IDS = ("0483", "df11")  # The TYT bootloader's USB IDs
+DFU_WAIT_S = 10.0
+USB_DEVICES = Path("/sys/bus/usb/devices")
+
+
+def dfu_present(devices: Path = USB_DEVICES) -> bool:
+    """A USB device with the bootloader's IDs is attached (Linux sysfs)."""
+    for dev in devices.glob("*"):
+        try:
+            ids = ((dev / "idVendor").read_text().strip(),
+                   (dev / "idProduct").read_text().strip())
+        except OSError:
+            continue
+        if ids == DFU_IDS:
+            return True
+    return False
+
+
+def cmd_dfu(link: Link, args) -> None:
+    link.command(CMD_BOOTLOADER)
+    link.running = False  # The port goes away with the radio
+    if not USB_DEVICES.exists():
+        print("restarting into the bootloader")
+        return
+    deadline = time.monotonic() + DFU_WAIT_S
+    while time.monotonic() < deadline:
+        if dfu_present():
+            print("the radio is in DFU mode: flash it with radio_tool. It "
+                  "stays in DFU mode until a firmware is written.")
+            return
+        time.sleep(0.2)
+    raise LinkError("no DFU device appeared: if the screen stays dark, hold "
+                    "PTT and side key 1 at power on and flash")
+
+
 def cmd_memory(link: Link, args) -> None:
     size, free, lowest = struct.unpack("<III", link.command(CMD_MEMORY))
     if size == 0:
@@ -1121,6 +1158,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("ping", help="check the link").set_defaults(func=cmd_ping)
     sub.add_parser("status", help="radio state").set_defaults(func=cmd_status)
     sub.add_parser("memory", help="heap use").set_defaults(func=cmd_memory)
+    sub.add_parser("dfu", help="restart into the bootloader, to flash"
+                   ).set_defaults(func=cmd_dfu)
     sub.add_parser("nvm", help="list the NVM areas").set_defaults(func=cmd_nvm)
 
     p = sub.add_parser("backup", help="save every NVM area to a directory")
