@@ -56,13 +56,17 @@ extern const struct Adc adc1;
  * CONFIG_MCU_AUDIO_MOD is set by the _mod targets, for radios with the M17
  * hardware modification: microphone to the MCU ADC (PA3) and demodulated RF
  * from the HR_C6000 to PC3. Without it the MCU gets the microphone over I2S
- * from the HR_C6000 (DMR only) and receives no RF audio at all, so the modes
- * demodulated in software (M17, System Fusion, data modes RX) are left out.
+ * from the HR_C6000, and the FM receive audio, de-emphasised and 8 kHz, over
+ * the same I2S (CONFIG_RX_TAP_I2S, docs/specs/stock-rx-tap.md): enough for
+ * the voice band data modes, not for M17 and System Fusion.
  */
 #ifdef CONFIG_MCU_AUDIO_MOD
 #define CONFIG_M17     /* Device supports M17 mode               */
 #define CONFIG_YSF     /* System Fusion V/D mode 2, needs DMR    */
 #define CONFIG_DATA_RX /* Software demodulation of data modes    */
+#else
+#define CONFIG_RX_TAP_I2S /* RX audio over I2S, unverified on radio */
+#define CONFIG_DATA_RX    /* Software demodulation of data modes    */
 #endif
 
 /* Device supports DMR mode (proof of concept, needs the TYT codec image) */
