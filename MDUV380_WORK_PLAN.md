@@ -4,51 +4,202 @@ SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-# MD-UV380 Plus (_mod): bugs, scan, dual watch, DCS, D-STAR
+# MD-UV390 Plus 10 W: Work Plan
 
-## 0. Setup for resumable work (first commit, docs only)
-- Copy this plan into the repo as `MDUV380_WORK_PLAN.md` (SPDX header, linked from `MDUV380_ARCHITECTURE.md`).
-- Add `MDUV380_PROGRESS.md`: one section per phase with a checkbox per commit, the commit SHA once done, test status (Linux unit tests, ARM build, on-radio check pending or done), and a "Next step" and "Open questions" block at the top that an agent reads first.
-- Rule for every later commit: update the progress file and the affected doc (`MDUV380_DATA_MODES.md`, `MDUV380_MENU_TREE.md`, `MDUV380_HOSTLINK.md`, `MDUV380_ARCHITECTURE.md`) in the same commit as the code.
-- Build check per commit: devcontainer image, `openrtx_mduv3x0p` + `openrtx_mduv3x0p_mod` ARM builds, `openrtx_linux` + `meson test`, as `.bisect_run.sh` does.
+Revised 2026-12-23 after a survey of the reference projects. Inventory:
+[docs/feature-matrix.md](docs/feature-matrix.md); hardware facts:
+[docs/hardware-facts.md](docs/hardware-facts.md); feature specs:
+[docs/specs/](docs/specs/README.md); references and clean-room rules:
+[docs/references.md](docs/references.md); state of the work:
+[MDUV380_PROGRESS.md](MDUV380_PROGRESS.md).
 
-## 1. Repository hygiene
-- Remove the `.bisect_wt` gitlink and `.bisect_run.sh` committed in "some planning" (it breaks `git submodule` and `git worktree`). Move the script to `scripts/` if worth keeping.
-- Move the misplaced doc comment of `HR_Cx000::sendAudio()` (new `writeRegs`/`readRegs` were inserted between them).
+## 1. Where we are
 
-## 2. Bug: only FM and M17 in the mode cycle on the radio
-- Code on HEAD cycles FM, CW, SSTV, RTTY, POCSAG, OOK, APRS, M17, DMR, DMR2, YSF; a fresh `_mod` build contains all of them. FM and M17 only is exactly what master offers, so first confirm which image is flashed (Info screen version must read `v0.2-1626-g3482f4d8` or later).
-- If the image is right: reproduce with a Linux build that defines the MD-UV3x0 mode macros, and check `smsReturnMode` (never initialised, restored on any `smsTxGeneration` change, ui.c:4473) and any mode reset on MEM channel reload.
-- Replace the nested `#ifdef` cycle in `_ui_fsm_menuMacro` case 5 with a table of enabled modes (like `channelEditModes`), so the cycle cannot skip modes; unit test the table order.
+- **Goal:** a multi-mode OpenRTX for the TYT MD-UV390 Plus 10 W: FM, DMR,
+  DMR2, M17, System Fusion and data modes, with the everyday features of the
+  OpenGD77 forks (scan, dual watch, DCS, scope), modular so any feature can
+  be switched off or reverted alone.
+- **Base:** OpenRTX (GPL-3.0-or-later), branch `mduv3x0p`, work branch
+  `mduv3x0p-features`. Not RadioFoundry, not OpenGD77.
+- **Board:** MD-UV390 **Plus 10 W** (`PLATFORM_MDUV3x0P`). The user's radio
+  has the M17 mod: build `openrtx_mduv3x0p_mod`. The stock build
+  `openrtx_mduv3x0p` is for unmodified Plus 10 W radios. Never use a 5 W
+  build (`openrtx_mduv3x0`): the swapped pins leave the display dark.
+- **Done before this plan:** Plus 10 W target, DMR (HR_C6000 driver derived
+  from GPL OpenGD77, free AMBE+2 in `lib/openambe`), DMR2, System Fusion DN
+  (mod), RTTY, POCSAG, OOK, APRS, CW/Hell/DTMF, SSTV TX, messenger with
+  inbox, host link; see `MDUV380_DATA_MODES.md`.
+- **Done in this session** (`mduv3x0p-features`, 13 commits on `3482f4d8`, not pushed):
+  plan and progress files; removed the committed bisect worktree; mode cycle
+  from a table; AT1846S FM gains restored after digital modes; two warnings;
+  DCS end to end (untested on air); Plus power interpolation above 5 W;
+  custom APC scaling. A code review found 12 bugs; 3 are fixed, 9 are M2.
+- **Reported by the user:** only FM and M17 in the mode cycle, squelch always
+  open. The flashed image was not built from this branch (the Info screen did
+  not show `v0.2-1626-g3482f4d8`); a fresh `_mod` build has every mode. The
+  squelch path is master's; M3 (RSSI and squelch in dBm, with a signal
+  generator) settles it.
 
-## 3. Bug: squelch always open in FM
-- Check whether `rtx_getRssi()` reads sane values after leaving DMR or M17: `AT1846S_OpMode::DMR_HRC6000` and `DMR` rewrite 0x15, 0x32, 0x33, 0x3A, 0x3C, 0x3F, 0x41-0x44, 0x48, 0x0F, 0x05, and `setOpMode(FM)` restores only 0x58 and 0x40. Restore the FM values from `AT1846S::init()` (cite source).
-- Check that `radio_disableAfOutput()` survives `C6000.fmMode()` and the DAC/beep paths (reg 0x26), so FM audio is not passed while the speaker is on for a beep or prompt.
-- Show RSSI and squelch threshold on the host link to debug on the radio; test with `rtxctl.py`.
+Everything the user specified is kept: scan, dual watch, DCS and D-STAR
+(phase 5-8 of the first plan), the bug sweep, plan and progress files, docs
+kept current. One change is proposed: **D-STAR moves after M17 and YSF on
+stock radios**, because those reuse the HR_C6000 symbol path and reach more
+users, while D-STAR needs a vocoder import that needs your approval
+(GPL-2.0 mbelib-neo, [docs/specs/dstar.md](docs/specs/dstar.md)).
 
-## 4. Full bug sweep
-- Run `/code-review` over `master..HEAD` module by module (rtx, protocols, ui, core, drivers); fix each confirmed finding as its own commit; log findings in the progress file.
-- Fix compiler warnings in our own files (e.g. `ui.c:3609` packed member address) and the misindented block in `rtx.cpp` config copy.
+## 2. Rules for every milestone
 
-## 5. DCS (CDCSS) on FM
-- core: DCS code table and Golay(23,12) word builder (104 codes, N and I), reference RadioFoundry `core/radio/tones.c` (MIT, attribute).
-- drivers: AT1846S `enableTxCdcss()/enableRxCdcss()` and detection, from the AT1846S datasheet registers (cite pages).
-- Channel data: reuse `fm` tone fields with a type bit; persistent changes appended only; TYT codeplug DCS import in `cps_io_native_MDUV3x0.c`.
-- ui: tone picker none / CTCSS / DCS N / DCS I; voice prompts; macro key 1-3.
+- One `CONFIG_` flag per feature, its own module, one commit per layer;
+  module prefix in each commit message; Co-Authored-By line; no sign-off
+  (the user signs off); PRs from agents stay draft.
+- Implementation from `docs/specs/` and the chip documents in a session that
+  does not open the reference repos; a separate review session compares the
+  result with them and rewrites what is too close ([docs/references.md](docs/references.md)).
+- Each commit builds `openrtx_mduv3x0p`, `openrtx_mduv3x0p_mod` and
+  `openrtx_linux`, and passes `meson test`; size report against the budget
+  (M1).
+- Flashing and transmitting only with the user's explicit approval.
+- Docs and `MDUV380_PROGRESS.md` updated in the same commit as the code.
+- `settings_t` and `stringsTable_t` only grow at the end.
 
-## 6. Channel scan
-- core: scan state machine (channel list or VFO range with step), stop on squelch open, resume after carrier drop + hang time or timeout; priority and skip flag per channel.
-- rtx stays unaware: UI thread steps frequency through `sync_rtx`, respecting "UI never calls the radio API".
-- ui: start/stop from the main screen, scan indicator, settings for resume mode and dwell; works in FM first, then digital modes by detection where the OpMode reports activity.
+## 3. Scoring and grouping
 
-## 7. Dual watch / A-B VFO
-- state: VFO B in UI state, A/B toggle key, display both frequencies (reference TA8BMO A/B screen, RadioFoundry dual watch; no code copied from OpenGD77).
-- Dual watch built on the scan engine with two entries; TX on the selected VFO.
+Score 1-5 each: usefulness (U), effort (E, 5 = small), risk (R, 5 = low),
+resources (C, 5 = cheap). Sum out of 20.
 
-## 8. D-STAR (per `MDUV380_MODE_PLAN.md` section 1)
-- lib/openambe: AMBE 3600x2400 decoder from mbelib-neo `f7b04d6`, DCT cache on the heap; D-STAR encoder path.
-- core vocoder, protocols (header, voice frames, slow data, GMSK modem) with tests, `OpMode_DSTAR`, radio setup, settings appended, ui, host link, docs.
+### Must have
 
-## Order and questions
-- Order: 0, 1, 2, 3 (the reported bugs), 4, 5, 6, 7, 8.
-- Questions: which exact image and flashing tool was used; does squelch fail on a fresh boot in FM or only after switching from another mode; is "settings appended" acceptable for VFO B and DCS, which needs a settings version bump.
+| Feature | U | E | R | C | Sum | Spec |
+|---|---|---|---|---|---|---|
+| Backup and restore | 5 | 4 | 5 | 5 | 19 | backup-restore |
+| Size report | 4 | 5 | 5 | 5 | 19 | size-report |
+| Review fixes (txDisable first) | 5 | 4 | 4 | 5 | 18 | review-fixes |
+| RSSI / squelch in dBm | 5 | 4 | 4 | 5 | 18 | rssi-squelch-dbm |
+| Scan | 5 | 3 | 4 | 5 | 17 | scan |
+| DCS (done; review and air test) | 4 | 5 | 3 | 5 | 17 | dcs |
+| Dual watch / A-B | 5 | 3 | 3 | 5 | 16 | dual-watch |
+
+### Should have
+
+| Feature | U | E | R | C | Sum | Spec |
+|---|---|---|---|---|---|---|
+| Tone tail elimination | 3 | 4 | 4 | 5 | 16 | tone-tail |
+| Band scope (+ waterfall) | 4 | 3 | 3 | 4 | 14 | band-scope |
+| Fox hunt | 3 | 4 | 5 | 5 | 17 | fox-hunt |
+| Stock RX tap (data modes without the mod) | 4 | 3 | 3 | 4 | 14 | stock-rx-tap |
+| HR_C6000 symbol TX + FM copy RX | 4 | 2 | 3 | 4 | 13 | hrc6000-symbol-tx, hrc6000-fm-copy |
+| M17 / YSF on stock radios | 4 | 3 | 2 | 5 | 14 | digital-on-stock |
+| SSTV RX | 3 | 2 | 4 | 3 | 12 | sstv-rx |
+| Event log / Last heard | 3 | 3 | 3 | 4 | 13 | event-log |
+| Repeater shift / band plan | 3 | 4 | 5 | 5 | 17 | repeater-shift |
+| TX status line | 2 | 5 | 5 | 5 | 17 | tx-status |
+| M17 destinations, BERT | 3 | 3 | 4 | 4 | 14 | m17-extras |
+| D-STAR | 3 | 1 | 2 | 2 | 8 | dstar |
+
+### Experimental
+
+- NXDN (AMBE+2 already here; RF `nxdn.md`), P25 phase 1 (needs an IMBE
+  decoder: library question), DMRA AES-256 (separate build, off by default,
+  legal note; [docs/specs/aes256.md](docs/specs/aes256.md)), satellites and
+  Doppler, GPX track log, home screens / analog meter, 5-tone selcall.
+
+### Rejected
+
+- True dual receive: one AT1846S, one HR_C6000 (md-uv390-firmware README).
+- P25 phase 2: TDMA H-DQPSK, the HR_C6000 has no profile for it (RF
+  `modem-hrc6000.md` 10.1).
+- Menu languages beyond English and Spanish, web flasher, phone link: outside
+  the firmware or too costly for their use here.
+- Using the TYT codec donor: we have the free AMBE+2 in `lib/openambe`.
+
+## 4. Milestones
+
+Each milestone builds, is testable on its own, and can be rolled back by
+reverting its commits (they touch only its module plus one hook each in
+shared files) or by leaving its flag undefined.
+
+### M1. Backup, recovery, size report
+- Scope: host-link backup/restore of SPI flash, security registers and the
+  settings sector; `scripts/size_report.py` with a baseline; peak heap
+  measurement over the host link.
+- Files: `openrtx/src/core/hostlink_nvm.c`, `hostlink.c`, `nvmem_MDx.c`,
+  `scripts/rtxctl.py`, `scripts/size_report.py`, `scripts/size_baseline.json`.
+- Depends on: nothing. Budget: 3 KB flash, 0.5 KB RAM.
+- Host tests: manifest, CRC, size parser. Radio: backup twice and compare.
+- Rollback: revert its commits (part of the host link, no flag).
+
+### M2. Review fixes
+- Scope: the nine open findings in `MDUV380_PROGRESS.md` phase 4, txDisable
+  first; the stashed CW keying fix.
+- Files: `OpMode_POCSAG/RTTY/APRS/SSTV/CW/M17.cpp`, `threads.c`, `rtx.cpp`,
+  `ui.c`, `state.c`, `hostlink.c`, `sms_history.c`.
+- Budget: ≈ 1 KB. Tests: host where pure; radio: PTT into a menu stops TX.
+- Rollback: one commit per finding.
+
+### M3. Signal level, DCS, tone tail
+- Scope: RSSI and squelch in dBm with per-band offset; DCS clean-room review
+  and air test; tone tail elimination.
+- Files: `core/rssi.c`, `radio_UV3x0.cpp`, `OpMode_FM.cpp`, `AT1846S.h`,
+  ui, settings (appended).
+- Depends on: M1 (backup before testing). Budget: 2 KB.
+- Radio: signal generator levels; DCS against a commercial radio.
+- Rollback: `CONFIG_RSSI_CAL`, `CONFIG_DCS`, `CONFIG_TONE_TAIL`.
+
+### M4. Scan
+- Scope: scan engine, activity flag from each OpMode, UI, skip list.
+- Files: `core/scan.c`, `tests/unit/scan.cpp`, OpModes (one line each),
+  `ui_scan.c`. Budget: 3 KB, 0.3 KB RAM.
+- Depends on: M3 (squelch in dBm). Rollback: `CONFIG_SCAN`.
+
+### M5. Dual watch and VFO B
+- Files: `core/dualwatch.c`, `ui_dual.c`, settings (appended).
+- Depends on: M4. Budget: 3 KB, 0.3 KB.
+- Radio: FM A/B with a signal on B; DMR on one side.
+- Rollback: `CONFIG_DUAL_WATCH`.
+
+### M6. Band scope and fox hunt
+- Files: `rtx/OpMode_Scope.cpp`, `ui_scope.c`, `ui_foxhunt.c`.
+- Depends on: M3. Budget: 5.5 KB flash, bins on the heap.
+- Radio: measure the sweep time per bin; record it in hardware-facts.
+- Rollback: `CONFIG_BAND_SCOPE`, `CONFIG_FOX_HUNT`.
+
+### M7. Stock RX tap
+- Files: `stm32_i2s.cpp`, `audio_MDx.cpp`, 8 kHz decoder variants.
+- Depends on: M2. Budget: 1 KB + 1 KB buffers.
+- Radio (stock radio needed, or the mod radio with the stock build):
+  APRS from another radio.
+- Rollback: `CONFIG_RX_TAP_I2S`.
+
+### M8. HR_C6000 symbol TX and FM copy RX
+- Files: `HR_C6000.cpp/.h` (register methods), `C6000_symtx.cpp`,
+  `C6000_fmrx.cpp`, `audio_MDx.cpp`.
+- Depends on: M1, M2. Budget: 4 KB, 1.6 KB.
+- Radio: M17 test pattern into an SDR; FM copy level and band.
+- Rollback: `CONFIG_HRC6000_SYMBOLS`, `CONFIG_HRC6000_FMCOPY`.
+
+### M9. M17 and YSF on stock radios
+- Depends on: M8. Budget: 1 KB. Rollback: `CONFIG_M17_CHIP`,
+  `CONFIG_YSF_CHIP`.
+
+### M10. SSTV RX
+- Depends on: M7 (stock) or the mod. Budget: 6 KB flash, framebuffer as the
+  picture. Rollback: `CONFIG_SSTV_RX`.
+
+### M11. Event log, repeater shift, TX status
+- Depends on: the SPI flash layout answer (event log only). Budget: 5 KB.
+
+### M12. M17 extras
+- Depends on: M9 for stock radios. Budget: 5 KB.
+
+### M13. D-STAR
+- As `MDUV380_MODE_PLAN.md` section 1, after the vocoder-import approval.
+  Budget: 25 KB flash, 20 KB heap while running (estimate).
+
+### Experimental track
+NXDN (after M8), AES-256 (separate build, after approval), P25 (after the
+IMBE question), satellites, GPX.
+
+## 5. Questions for the user
+
+Kept in [MDUV380_PROGRESS.md](MDUV380_PROGRESS.md) "Open questions", most
+important first.

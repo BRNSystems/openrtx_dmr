@@ -12,21 +12,49 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
-- **Next step:** phase 6, channel scan (phase 4 review running: fold
-  its findings in as separate commits).
+- **State (2026-12-23):** the plan was revised as a planning-only task
+  (no code changes, nothing committed after `4a02ac7c`). The revised plan,
+  the inventory and the specs are **uncommitted** in the working tree:
+  `MDUV380_WORK_PLAN.md`, this file, `docs/references.md`,
+  `docs/hardware-facts.md`, `docs/feature-matrix.md`, `docs/specs/*.md`.
+  **Waiting for the user's approval** of the plan before any implementation.
+- **Next step after approval:** milestone M1 (backup and size report), then
+  M2 (the open review fixes below, txDisable first).
+- **Stashed work:** `stash@{0}` "WIP review fix: CW Hell/DTMF carrier
+  keying": the fix for the CW finding below, not built or committed.
+  `git stash pop` when M2 starts.
+- **How to implement a milestone:** read its spec in `docs/specs/`, the
+  facts in `docs/hardware-facts.md` and the rules in `docs/references.md`.
+  Do **not** open the reference repos in an implementation session; a
+  separate review session compares the result with them.
 - **Build check per commit:** in the devcontainer image
   (`ghcr.io/openrtx/openrtx-devcontainer`), build `openrtx_mduv3x0p` and
   `openrtx_mduv3x0p_mod` (cross_cm4.txt) and `openrtx_linux`, then
-  `meson test -C build_linux`.
-- **On-radio checks:** none done in this work; every item below marked
-  "radio: pending" needs a check on an MD-UV380 Plus.
+  `meson test`. Only build the Linux targets in the Linux build dir: a plain
+  `meson compile` there also tries the ARM targets with the host compiler.
+  A fresh `_mod` image built from HEAD is in `build_cm4_u/` (not flashed).
+- **On-radio checks:** none done in this work; every item marked
+  "radio: pending" needs a check on the MD-UV390 Plus 10 W. Flashing and
+  transmitting need the user's explicit approval each time.
 
 ## Open questions
 
-- Which image was flashed when only FM and M17 showed: the Info screen did
-  not show `v0.2-1626-g3482f4d8`, so it was an older image.
-- Does the squelch stay open from a fresh boot in FM, or only after leaving
-  another mode?
+Most important first; the same list closes the plan review.
+
+1. Approve the revised plan and the milestone order (M1 → M13)?
+2. Is SPI flash 0xF00000-0xF3FFFF free on your radio, i.e. does the TYT
+   CSV user-ID database stop below it? (The inbox writes there today.)
+3. May the DCS code written while reading RadioFoundry's driver stay after a
+   clean-room review, or should it be rewritten from the spec now?
+4. Vocoder libraries: import mbelib-neo's AMBE 3600x2400 (D-STAR) and IMBE
+   (P25) decoders (GPL-2.0-or-later, a library reuse)?
+5. AES-256: build it at all (separate build, off by default)? Which AES
+   implementation and licence?
+6. Key bindings for scan, A/B and the scope (the macro keys 1-9 are taken).
+7. Do you have a stock (unmodified) Plus 10 W to test M7-M9, or should the
+   stock build be tested on your modded radio?
+8. Which image was flashed when only FM and M17 showed, and does the squelch
+   stay open from a fresh boot in FM or only after another mode?
 
 ## Phases
 
@@ -49,7 +77,29 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   reading RSSI with `scripts/rtxctl.py status`.
 
 ### 4. Bug sweep
-- [ ] review of `master..HEAD`, findings fixed one per commit
+- [x] review of `master..3482f4d8` (code-review, medium); findings below,
+  each verified then fixed in its own commit
+- [x] Plus: APC interpolation above 5 W runs 0..5 instead of 0..1
+  (`b71e2d3a`); radio: pending
+- [x] custom TX power written right-aligned into `DHR12L1` (`4a02ac7c`);
+  radio: pending
+- [ ] CW: Hell and DTMF sent with no RF under carrier keying (fix in
+  `stash@{0}`)
+- [ ] host link: 42 DMR bursts overrun the 500-byte packet buffer
+- [ ] ui: FM tones taken from DMR data after the mode cycle (shared union)
+- [ ] rtx: data modes keep transmitting after txDisable (safety)
+- [ ] core: a messenger TX request lost by a second sync
+- [ ] core: DMR RX group read by the rtx thread while the UI rewrites it
+- [ ] core: settings flash erase stalls the CPU during RX
+- [x] drivers: AT1846S FM registers after digital modes (`9efeb5e3`)
+- [ ] ui: an RTTY message changes the RTTY settings for good
+- [ ] protocols: inbox at 0xF00000 of the SPI flash may overlap the TYT
+  contact database; needs the vendor flash layout
+
+### 5-8 (first plan)
+
+Superseded by the milestones M1-M13 of the revised plan; DCS (phase 5) is
+done and continues as M3 (review, air test).
 
 ### 5. DCS
 - [x] core: DCS code table and codeword (`3fd68055`), test `DCS Test`
