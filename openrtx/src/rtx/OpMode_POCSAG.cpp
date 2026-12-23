@@ -204,6 +204,12 @@ bool OpMode_POCSAG::startRx()
     if (rxStream >= 0)
         return true;
 
+#ifdef CONFIG_RX_TAP_I2S
+    // The stock voice band audio does not carry 2400 baud (0 means 1200)
+    if (state.settings.pocsag_baud > 1200U)
+        return false;
+#endif
+
     constexpr size_t RX_BLOCK_SAMPLES = 480U;
     rxPath = audioPath_request(SOURCE_RTX, SINK_MCU, PRIO_RX);
     if (rxPath < 0)
