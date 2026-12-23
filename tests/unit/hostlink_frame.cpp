@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "core/crc.h"
+#include "core/hostlink.h"
 #include "core/slip.h"
 
 /*
@@ -105,4 +106,14 @@ TEST_CASE("SLIP decodes the PC tool's frames", "[hostlink][slip]")
         REQUIRE(frames.size() == 1);
         REQUIRE(frames[0] == fromHex(PING_FRAME));
     }
+}
+
+TEST_CASE("Host link DMR bursts fit the packet buffer", "[hostlink]")
+{
+    // The bursts of HOSTLINK_CMD_SEND_DMR_BURSTS are copied into the data
+    // of a struct dmrDataPacket; scripts/rtxctl.py has the same limit
+    struct dmrDataPacket pkt;
+
+    REQUIRE(HOSTLINK_MAX_BURSTS == 41);
+    REQUIRE((HOSTLINK_MAX_BURSTS * DMR_DATA_BLOCK_BYTES) <= sizeof(pkt.data));
 }

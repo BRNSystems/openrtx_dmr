@@ -488,7 +488,7 @@ numbers, whatever the radio's C library uses):
 | 0x0A | CRASH_REPORT | — | text: the reset cause, then the kernel's error text of the previous run (ENOTSUP without a crash log) |
 | 0x10 | SEND_SMS | transport u8, destination u32, ASCII text | — |
 | 0x11 | SEND_DMR_DATA | destination u32, SAP u8, flags u8 (bit 0 group), data ≤ 500 | — then `DMR_TX_DONE` |
-| 0x12 | SEND_DMR_BURSTS | 2–42 × 12 B: data header, rate 1/2 blocks | — then `DMR_TX_DONE` |
+| 0x12 | SEND_DMR_BURSTS | 2–41 × 12 B: data header, rate 1/2 blocks | — then `DMR_TX_DONE` |
 | 0x20 | KEY | keys u32 (3.6), flags u8 (bit 0 long press) | — |
 | 0x21 | SCREEN | — | — (next screen events carry all rows) |
 | 0x22 | PTT | on u8 | — |
