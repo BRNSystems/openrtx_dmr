@@ -77,7 +77,9 @@ enum hostlinkCmd {
     /// -, then mode (1), RX/TX (1), RX and TX frequency in Hz (4 + 4),
     /// RSSI in dBm (2, signed), power in mW (4), bandwidth (1), DMR own ID
     /// (4), colour code (1), timeslot (1), destination (4), call active (1),
-    /// caller (4), events enabled (1).
+    /// caller (4), events enabled (1), RSSI before the band offset in dBm
+    /// (2, signed), squelch in dBm (1, signed), RSSI offset VHF and UHF in
+    /// dB (1 + 1, signed).
     HOSTLINK_CMD_STATUS = 0x02,
     /// RX frequency, TX frequency in Hz (4 + 4); TX 0 is the RX frequency.
     HOSTLINK_CMD_SET_FREQ = 0x03,
@@ -99,6 +101,13 @@ enum hostlinkCmd {
     /// -, then text: the cause of the last reset and the error that caused
     /// it, if one was recorded. -ENOTSUP on radios without it.
     HOSTLINK_CMD_CRASH_REPORT = 0x0A,
+    /// RSSI offset VHF, UHF in dB (1 + 1, signed, within +-50): stored in
+    /// the settings, added to the reading on that band. -ERANGE beyond,
+    /// -ENOTSUP on radios without CONFIG_RSSI_CAL.
+    HOSTLINK_CMD_SET_RSSI_CAL = 0x0B,
+    /// Squelch in dBm (1, signed, -127 to -61): stored in the settings.
+    /// -ERANGE outside, -ENOTSUP on radios without CONFIG_RSSI_CAL.
+    HOSTLINK_CMD_SET_SQUELCH = 0x0C,
     /// Transport (1), enum sms_transport, destination (4), text: DMR, in
     /// the format of the transport (TMS, DMR Standard, ETSI, Hytera,
     /// Defined), on the current DMR or DMR2 channel; CW, Hellschreiber or DTMF digits

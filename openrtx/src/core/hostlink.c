@@ -13,6 +13,7 @@
 #include "core/graphics.h"
 #include "core/input.h"
 #include "core/memory_profiling.h"
+#include "core/rssi.h"
 #include "core/state.h"
 #include "core/threads.h"
 #include "core/ui.h"
@@ -269,6 +270,11 @@ static int cmdStatus(uint8_t *resp, size_t *respLen)
 #endif
     n += 15;
     resp[n++] = eventMask;
+    putLe16(resp + n, (uint16_t)(int16_t)rtx_getRawRssi());
+    n += 2;
+    resp[n++] = (uint8_t)state.settings.sqlDbm;
+    resp[n++] = (uint8_t)state.settings.rssiOffsetVhf;
+    resp[n++] = (uint8_t)state.settings.rssiOffsetUhf;
 
     *respLen = n;
     return 0;
@@ -393,6 +399,50 @@ static int cmdSetPower(const uint8_t *arg, const size_t len)
     state.channel.power = power;
     channelChanged();
     return 0;
+}
+
+static int cmdSetRssiCal(const uint8_t *arg, const size_t len)
+{
+#ifdef CONFIG_RSSI_CAL
+    if (len != 2)
+        return -EINVAL;
+
+    const int8_t vhf = (int8_t)arg[0];
+    const int8_t uhf = (int8_t)arg[1];
+    if ((rssi_offsetValid(vhf) == false) || (rssi_offsetValid(uhf) == false))
+        return -ERANGE;
+
+    pthread_mutex_lock(&state_mutex);
+    state.settings.rssiOffsetVhf = vhf;
+    state.settings.rssiOffsetUhf = uhf;
+    channelChanged();
+    return 0;
+#else
+    (void)arg;
+    (void)len;
+    return -ENOTSUP;
+#endif
+}
+
+static int cmdSetSquelch(const uint8_t *arg, const size_t len)
+{
+#ifdef CONFIG_RSSI_CAL
+    if (len != 1)
+        return -EINVAL;
+
+    const int8_t sql = (int8_t)arg[0];
+    if (rssi_sqlValid(sql) == false)
+        return -ERANGE;
+
+    pthread_mutex_lock(&state_mutex);
+    state.settings.sqlDbm = sql;
+    channelChanged();
+    return 0;
+#else
+    (void)arg;
+    (void)len;
+    return -ENOTSUP;
+#endif
 }
 
 static int cmdSetEvents(const uint8_t *arg, const size_t len)
@@ -668,6 +718,10 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
             return cmdBootloader();
         case HOSTLINK_CMD_CRASH_REPORT:
             return cmdCrashReport(resp, respLen);
+        case HOSTLINK_CMD_SET_RSSI_CAL:
+            return cmdSetRssiCal(arg, len);
+        case HOSTLINK_CMD_SET_SQUELCH:
+            return cmdSetSquelch(arg, len);
         case HOSTLINK_CMD_KEY:
             return cmdKey(arg, len);
         case HOSTLINK_CMD_SCREEN:
