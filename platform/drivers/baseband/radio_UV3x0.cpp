@@ -183,6 +183,18 @@ static constexpr freq_t POCSAG_TX_FREQUENCY_OFFSET = 6000U;
 static constexpr uint16_t DAC_MAX = 4095U;   // 12-bit APC DAC
 static constexpr uint8_t DAC_SHIFT = 4U;     // Left-aligned DAC register
 
+/*
+ * Send the channel's TX CTCSS tone or DCS code.
+ */
+static void enableTxTone()
+{
+    if (config->txToneType == TONE_CTCSS)
+        at1846s.enableTxCtcss(config->txTone);
+    else
+        at1846s.enableTxCdcss(dcs_word(config->txTone),
+                              config->txToneType == TONE_DCS_INV);
+}
+
 static uint8_t clampApc(const float value)
 {
     return static_cast<uint8_t>(std::max(0.0f, std::min(value, 255.0f)));
@@ -650,13 +662,7 @@ void radio_enableTx()
     }
 
     if(config->txToneEn)
-    {
-        if (config->txToneType == TONE_CTCSS)
-            at1846s.enableTxCtcss(config->txTone);
-        else
-            at1846s.enableTxCdcss(dcs_word(config->txTone),
-                                  config->txToneType == TONE_DCS_INV);
-    }
+        enableTxTone();
 
     if (config->toneEn)
     {
@@ -664,6 +670,19 @@ void radio_enableTx()
     }
 
     radioStatus = TX;
+}
+
+void radio_setToneTail(const bool enable)
+{
+    if ((radioStatus != TX) || (config->txToneEn == 0))
+        return;
+
+    if (enable == false)
+        enableTxTone();
+    else if (config->txToneType == TONE_CTCSS)
+        at1846s.disableTxSubaudio();    // No phase reversal: tone off
+    else
+        at1846s.enableTxDcsTurnOff();
 }
 
 void radio_disableRtx()

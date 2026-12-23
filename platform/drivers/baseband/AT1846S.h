@@ -163,7 +163,28 @@ public:
         i2c_writeReg16(0x4B, 0x0000);           // Clear CDCSS bits
         i2c_writeReg16(0x4C, 0x0000);
         // Enable CTCSS TX, no CDCSS word selected
-        maskSetRegister(0x4E, TX_SUBAUDIO_MASK, 0x0600);
+        maskSetRegister(0x4E, TX_SUBAUDIO_MASK, TX_CTCSS);
+    }
+
+    /**
+     * Send the DCS turn-off code in place of the DCS word, carrier on: a
+     * 134.4 Hz tone, the DCS bit rate. Receivers decoding DCS close their
+     * squelch on it before the carrier drops (docs/specs/tone-tail.md).
+     */
+    void enableTxDcsTurnOff()
+    {
+        // CTCSS1 frequency, 0.01 Hz units, as in enableTxCtcss()
+        i2c_writeReg16(0x4A, DCS_TURN_OFF_TONE);
+        maskSetRegister(0x4E, TX_SUBAUDIO_MASK, TX_CTCSS);
+    }
+
+    /**
+     * Stop sending any TX sub-audio, CTCSS or DCS, leaving the carrier and
+     * the receive detection as they are.
+     */
+    void disableTxSubaudio()
+    {
+        maskSetRegister(0x4E, TX_SUBAUDIO_MASK, 0x0000);
     }
 
     /**
@@ -434,6 +455,7 @@ private:
      * select what reception detects; register 0x1C reports it.
      */
     static constexpr uint16_t TX_SUBAUDIO_MASK    = 0x07C0;
+    static constexpr uint16_t TX_CTCSS            = 0x0600;
     static constexpr uint16_t TX_CDCSS_NORMAL     = 0x0480;
     static constexpr uint16_t TX_CDCSS_INVERTED   = 0x0580;
     static constexpr uint16_t RX_CDCSS_NORMAL     = 0x0002;
@@ -441,6 +463,7 @@ private:
     static constexpr uint16_t FLAG_CDCSS          = 0x0080;
     static constexpr uint16_t FLAG_CDCSS_INVERTED = 0x0040;
     static constexpr uint16_t CDCSS_CLOCK         = 13440; ///< 134.4 bit/s.
+    static constexpr uint16_t DCS_TURN_OFF_TONE   = 13440; ///< 134.4 Hz.
     static constexpr uint8_t  CDCSS_WORD_BITS     = 23;
 
     /**
