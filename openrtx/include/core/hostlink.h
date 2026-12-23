@@ -89,6 +89,9 @@ enum hostlinkCmd {
     HOSTLINK_CMD_SET_POWER = 0x06,
     /// Events to send (1), enum hostlinkEventMask.
     HOSTLINK_CMD_SET_EVENTS = 0x07,
+    /// -, then heap size (4), free heap (4), lowest free heap since boot
+    /// (4), in bytes; all 0 where the platform does not count them.
+    HOSTLINK_CMD_MEMORY = 0x08,
     /// Transport (1), enum sms_transport, destination (4), text: DMR, in
     /// the format of the transport (TMS, DMR Standard, ETSI, Hytera,
     /// Defined), on the current DMR or DMR2 channel; CW, Hellschreiber or DTMF digits

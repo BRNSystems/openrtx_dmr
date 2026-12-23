@@ -12,6 +12,7 @@
 #include "core/event.h"
 #include "core/graphics.h"
 #include "core/input.h"
+#include "core/memory_profiling.h"
 #include "core/state.h"
 #include "core/threads.h"
 #include "core/ui.h"
@@ -268,6 +269,15 @@ static int cmdStatus(uint8_t *resp, size_t *respLen)
     resp[n++] = eventMask;
 
     *respLen = n;
+    return 0;
+}
+
+static int cmdMemory(uint8_t *resp, size_t *respLen)
+{
+    putLe32(resp, getHeapSize());
+    putLe32(resp + 4, getCurrentFreeHeap());
+    putLe32(resp + 8, getAbsoluteFreeHeap());
+    *respLen = 12;
     return 0;
 }
 
@@ -612,6 +622,8 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
             return cmdSetPower(arg, len);
         case HOSTLINK_CMD_SET_EVENTS:
             return cmdSetEvents(arg, len);
+        case HOSTLINK_CMD_MEMORY:
+            return cmdMemory(resp, respLen);
         case HOSTLINK_CMD_KEY:
             return cmdKey(arg, len);
         case HOSTLINK_CMD_SCREEN:
