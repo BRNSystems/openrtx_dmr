@@ -29,6 +29,8 @@
 #include "rtx/OpMode_APRS.hpp"
 #endif
 #ifdef CONFIG_DMR
+#include "core/utils.h"
+#include "interfaces/dmr.h"
 #include "rtx/OpMode_DMR.hpp"
 #include "rtx/OpMode_DMR2.hpp"
 #endif
@@ -42,6 +44,9 @@ static uint8_t            newSmsTx;     // Messenger TX request not yet taken
 static rtxStatus_t        rtxStatus;    // RTX driver status
 static rssi_t             rssi;         // Current RSSI in dBm
 static bool               reinitFilter; // Flag for RSSI filter re-initialisation
+#ifdef CONFIG_DMR
+static uint32_t dmrRxGroup[DMR_RX_GROUP_SIZE]; // RX group, copied in rtx_task()
+#endif
 
 static OpMode  *currMode;               // Pointer to currently active opMode handler
 static OpMode     noMode;               // Empty opMode handler for opmode::NONE
@@ -75,6 +80,29 @@ static OpMode_DMR2 dmr2Mode;            // DMR with Codec2 mode handler
 static OpMode_YSF ysfMode;              // System Fusion mode handler
 #endif
 
+
+#ifdef CONFIG_DMR
+/*
+ * Take the RX group list by value while holding the configuration mutex: the
+ * UI thread rewrites the list it points to at the next configuration.
+ */
+static void copyDmrRxGroup()
+{
+    size_t size = 0;
+
+    if(rtxStatus.dmrRxGroup != NULL)
+    {
+        size = rtxStatus.dmrRxGroupSize;
+        if(size > ARRAY_SIZE(dmrRxGroup))
+            size = ARRAY_SIZE(dmrRxGroup);
+
+        memcpy(dmrRxGroup, rtxStatus.dmrRxGroup, size * sizeof(uint32_t));
+    }
+
+    rtxStatus.dmrRxGroup     = dmrRxGroup;
+    rtxStatus.dmrRxGroupSize = size;
+}
+#endif
 
 void rtx_init(pthread_mutex_t *m)
 {
@@ -201,6 +229,9 @@ void rtx_task()
                    sizeof(smsSourceCall));
             memcpy(rtxStatus.smsRxDestinationCall, smsDestinationCall,
                    sizeof(smsDestinationCall));
+#ifdef CONFIG_DMR
+            copyDmrRxGroup();
+#endif
 
             reconfigure = true;
             newCnf = NULL;
