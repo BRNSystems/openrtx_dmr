@@ -5,6 +5,7 @@
  */
 
 #include <array>
+#include <cerrno>
 #include <cstring>
 #include <string>
 
@@ -255,5 +256,51 @@ TEST_CASE("SMS history pages through the inbox", "[sms]")
         REQUIRE(count == 8U);
         REQUIRE(page[3].sequence == 6U);
         REQUIRE(page[4].sequence == 4U);
+    }
+}
+
+TEST_CASE("SMS history erases no data that is not its own", "[sms]")
+{
+    static const uint8_t OTHER = 0x5AU;
+    struct sms_history_store store;
+
+    SECTION("An empty inbox over other data stays off")
+    {
+        fillHistory(&store, 0U);
+        flash[SMS_HISTORY_SECTOR_SIZE - 1U] = OTHER;
+
+        const struct sms_history_entry entry = makeEntry(0U);
+        REQUIRE(sms_history_append(&store, &entry) == -EEXIST);
+        REQUIRE(flash[SMS_HISTORY_SECTOR_SIZE - 1U] == OTHER);
+        REQUIRE(sms_history_append(&store, &entry) == -EEXIST);
+
+        struct sms_history_span span;
+        REQUIRE(sms_history_span(&store, &span) == 0);
+        REQUIRE(span.count == 0U);
+    }
+
+    SECTION("The ring stops before a sector of other data")
+    {
+        fillHistory(&store, SMS_HISTORY_RECORDS_PER_SECTOR);
+        flash[SMS_HISTORY_SECTOR_SIZE + 5U] = OTHER;
+
+        const struct sms_history_entry entry = makeEntry(99U);
+        REQUIRE(sms_history_append(&store, &entry) == -EEXIST);
+        REQUIRE(flash[SMS_HISTORY_SECTOR_SIZE + 5U] == OTHER);
+
+        struct sms_history_span span;
+        REQUIRE(sms_history_span(&store, &span) == 0);
+        REQUIRE(span.count == SMS_HISTORY_RECORDS_PER_SECTOR);
+    }
+
+    SECTION("A sector with a damaged record is still the inbox's")
+    {
+        fillHistory(&store, SMS_HISTORY_CAPACITY);
+        // Damage every record of the sector the next append erases
+        for (size_t i = 0U; i < SMS_HISTORY_RECORDS_PER_SECTOR; i++)
+            flash[(i * SMS_HISTORY_RECORD_SIZE) + 20U] ^= 0xFFU;
+
+        const struct sms_history_entry entry = makeEntry(SMS_HISTORY_CAPACITY);
+        REQUIRE(sms_history_append(&store, &entry) == 0);
     }
 }

@@ -61,13 +61,24 @@ struct sms_history_storage {
 struct sms_history_store {
     struct sms_history_storage storage;
     void *context;
+    bool foreign; ///< Erasing stopped: a sector held data not the inbox's.
 };
 
 /** Initialize a history store over a byte-addressed flash backend. */
 int sms_history_init(struct sms_history_store *store,
                      const struct sms_history_storage *storage, void *context);
 
-/** Append a received message, retaining the newest flash-ring entries. */
+/**
+ * Append a received message, retaining the newest flash-ring entries. A
+ * sector is erased for new entries only if it is erased already or holds
+ * inbox records: on any other data the store leaves it alone and appends
+ * nothing from then on.
+ *
+ * @param store: history store.
+ * @param entry: message to append.
+ * @return 0, -EEXIST once a sector held other data, -EINVAL for an entry
+ * that cannot be stored, or a negative errno value of the storage.
+ */
 int sms_history_append(struct sms_history_store *store,
                        const struct sms_history_entry *entry);
 
@@ -131,7 +142,10 @@ int sms_history_dmrFormat(const uint8_t transport);
 /** Initialize the target's reserved external-flash history ring. */
 int sms_history_default_init(void);
 
-/** Append through the target's initialized external-flash history ring. */
+/**
+ * Append through the target's initialized external-flash history ring. With
+ * ENABLE_STDIO it prints when the ring turns off on other data.
+ */
 int sms_history_default_append(const struct sms_history_entry *entry);
 
 /** sms_history_span() on the target's external-flash ring. */

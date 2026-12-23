@@ -18,6 +18,9 @@
 #ifdef CONFIG_SMS_HISTORY
 #include "core/nvmem_access.h"
 #endif
+#ifdef ENABLE_STDIO
+#include <stdio.h>
+#endif
 
 #define SMS_HISTORY_MAGIC 0x48534D52U
 
@@ -151,6 +154,14 @@ static int find_latest(struct sms_history_store *store,
                           latestIndex);
 }
 
+static bool bytes_erased(const uint8_t *bytes, const size_t length)
+{
+    for (size_t i = 0U; i < length; i++)
+        if (bytes[i] != 0xFFU)
+            return false;
+    return true;
+}
+
 static bool record_erased(struct sms_history_store *store, const uint32_t index,
                           int *error)
 {
@@ -160,10 +171,63 @@ static bool record_erased(struct sms_history_store *store, const uint32_t index,
     if (*error < 0)
         return false;
 
-    for (size_t i = 0U; i < sizeof(bytes); i++)
-        if (bytes[i] != 0xFFU)
-            return false;
-    return true;
+    return bytes_erased(bytes, sizeof(bytes));
+}
+
+/*
+ * Whether a sector is the inbox's to erase: it is erased, or a slot holds an
+ * inbox record, damaged or not. Other data there belongs to someone else,
+ * e.g. the vendor's contact database. Returns 1 if it is, 0 if not.
+ */
+static int sector_own(struct sms_history_store *store, const uint32_t sector)
+{
+    const uint32_t first = sector * SMS_HISTORY_RECORDS_PER_SECTOR;
+    const size_t used = SMS_HISTORY_RECORDS_PER_SECTOR
+                      * SMS_HISTORY_RECORD_SIZE;
+    uint8_t bytes[SMS_HISTORY_RECORD_SIZE];
+    bool erased = true;
+
+    for (uint32_t i = 0U; i < SMS_HISTORY_RECORDS_PER_SECTOR; i++) {
+        const int result = store->storage.read(
+            store->context, record_offset(first + i), bytes, sizeof(bytes));
+        if (result < 0)
+            return result;
+
+        uint32_t magic;
+        memcpy(&magic, bytes, sizeof(magic));
+        if (magic == SMS_HISTORY_MAGIC)
+            return 1;
+        erased = erased && bytes_erased(bytes, sizeof(bytes));
+    }
+
+    // The bytes after the last slot
+    const int result = store->storage.read(
+        store->context, sector * SMS_HISTORY_SECTOR_SIZE + used, bytes,
+        SMS_HISTORY_SECTOR_SIZE - used);
+    if (result < 0)
+        return result;
+
+    erased = erased && bytes_erased(bytes, SMS_HISTORY_SECTOR_SIZE - used);
+    return erased ? 1 : 0;
+}
+
+/*
+ * Erase a sector for new records, only if it is the inbox's: on other data
+ * the store turns off for good.
+ */
+static int erase_sector(struct sms_history_store *store, const uint32_t sector)
+{
+    const int own = sector_own(store, sector);
+    if (own < 0)
+        return own;
+    if (own == 0) {
+        store->foreign = true;
+        return -EEXIST;
+    }
+
+    return store->storage.erase(store->context,
+                                sector * SMS_HISTORY_SECTOR_SIZE,
+                                SMS_HISTORY_SECTOR_SIZE);
 }
 
 int sms_history_init(struct sms_history_store *store,
@@ -175,6 +239,7 @@ int sms_history_init(struct sms_history_store *store,
 
     store->storage = *storage;
     store->context = context;
+    store->foreign = false;
     return 0;
 }
 
@@ -185,6 +250,8 @@ int sms_history_append(struct sms_history_store *store,
         || (entry->text_length >= SMS_HISTORY_TEXT_SIZE)
         || (transportValid(entry->transport) == false))
         return -EINVAL;
+    if (store->foreign)
+        return -EEXIST;
 
     struct sms_history_record latest = { 0 };
     uint32_t latestIndex = 0U;
@@ -195,8 +262,7 @@ int sms_history_append(struct sms_history_store *store,
     uint32_t targetIndex = 0U;
     uint32_t sequence = 0U;
     if (latestResult == 0) {
-        const int result = store->storage.erase(store->context, 0U,
-                                                SMS_HISTORY_SECTOR_SIZE);
+        const int result = erase_sector(store, 0U);
         if (result < 0)
             return result;
     } else {
@@ -217,9 +283,7 @@ int sms_history_append(struct sms_history_store *store,
             const uint32_t nextSector = (sector + 1U)
                                       % SMS_HISTORY_SECTOR_COUNT;
             targetIndex = nextSector * SMS_HISTORY_RECORDS_PER_SECTOR;
-            const int result = store->storage.erase(
-                store->context, nextSector * SMS_HISTORY_SECTOR_SIZE,
-                SMS_HISTORY_SECTOR_SIZE);
+            const int result = erase_sector(store, nextSector);
             if (result < 0)
                 return result;
         }
@@ -452,7 +516,17 @@ int sms_history_default_append(const struct sms_history_entry *entry)
 {
     if (!defaultStoreInitialized)
         return -ENODEV;
-    return sms_history_append(&defaultStore, entry);
+
+    const bool wasForeign = defaultStore.foreign;
+    const int ret = sms_history_append(&defaultStore, entry);
+#ifdef ENABLE_STDIO
+    if (defaultStore.foreign && !wasForeign)
+        printf("sms history: other data at 0x%08X, inbox not stored\r\n",
+               SMS_HISTORY_FLASH_BASE);
+#else
+    (void)wasForeign;
+#endif
+    return ret;
 }
 
 int sms_history_default_span(struct sms_history_span *span)
