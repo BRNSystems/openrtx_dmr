@@ -98,5 +98,103 @@ class IpOverDmr(unittest.TestCase):
         self.assertIsNone(rtxctl.ip_to_dmr_id(bytes(header)))
 
 
+class FakeNorRadio:
+    """The NVM commands over a NOR flash: an erase sets a sector to 0xFF, a
+    write can only clear bits. Area 0 is the flash, area 1 read only."""
+
+    SECTOR = 4096
+
+    def __init__(self, size: int = 4 * SECTOR) -> None:
+        self.flash = bytearray(b"\xff" * size)
+        self.calib = bytes(range(256))
+        self.erases = 0
+        self.writes = 0
+
+    def command(self, cmd, payload=b"", timeout=0.5):
+        if cmd == rtxctl.CMD_NVM_INFO:
+            areas = [(len(self.flash), self.SECTOR,
+                      rtxctl.NVM_WRITE | rtxctl.NVM_ERASE, b"External flash"),
+                     (len(self.calib), 0, 0, b"Cal. data 1")]
+            if payload[0] >= len(areas):
+                raise rtxctl.LinkError("no area", -rtxctl.ENOENT)
+            size, erase, flags, name = areas[payload[0]]
+            return struct.pack("<IIB", size, erase, flags) + name
+        area, offset = struct.unpack("<BI", payload[:5])
+        mem = self.flash if area == 0 else self.calib
+        if cmd == rtxctl.CMD_NVM_READ:
+            (count,) = struct.unpack("<H", payload[5:7])
+            assert count <= rtxctl.NVM_READ_MAX
+            return bytes(mem[offset:offset + count])
+        if cmd == rtxctl.CMD_NVM_ERASE:
+            assert offset % self.SECTOR == 0
+            self.flash[offset:offset + self.SECTOR] = b"\xff" * self.SECTOR
+            self.erases += 1
+            return b""
+        if cmd == rtxctl.CMD_NVM_WRITE:
+            data = payload[5:]
+            assert len(data) <= rtxctl.NVM_WRITE_MAX
+            for i, b in enumerate(data):
+                self.flash[offset + i] &= b
+            self.writes += 1
+            return b""
+        raise AssertionError(cmd)
+
+
+def no_report(_name, _done, _total):
+    pass
+
+
+class Nvm(unittest.TestCase):
+    def test_areas_listed_until_enoent(self):
+        areas = rtxctl.nvm_areas(FakeNorRadio())
+        self.assertEqual([a.name for a in areas],
+                         ["External flash", "Cal. data 1"])
+        self.assertEqual(areas[0].file_name, "00-external_flash.bin")
+        self.assertEqual(areas[1].flags, 0)
+
+    def test_read_in_chunks(self):
+        radio = FakeNorRadio()
+        self.assertEqual(rtxctl.nvm_read(radio, 1, 10, 200),
+                         radio.calib[10:210])
+
+    def test_restore_writes_only_changed_sectors(self):
+        radio = FakeNorRadio()
+        radio.flash[:] = bytes(i & 0x7F for i in range(len(radio.flash)))
+        image = bytearray(radio.flash)
+        image[5000] ^= 0xFF        # one byte of sector 1
+        image[3 * 4096:] = b"\xff" * 4096  # sector 3 left erased
+        area = rtxctl.nvm_areas(radio)[0]
+        written, skipped = rtxctl.nvm_restore_area(radio, area, bytes(image),
+                                                   no_report)
+        self.assertEqual((written, skipped), (2, 2))
+        self.assertEqual(radio.flash, image)
+        self.assertEqual(radio.erases, 2)
+        self.assertEqual(radio.writes, 16)  # sector 3 needs no page written
+
+    def test_restore_refuses_read_only_and_wrong_size(self):
+        radio = FakeNorRadio()
+        flash, calib = rtxctl.nvm_areas(radio)
+        with self.assertRaises(rtxctl.LinkError):
+            rtxctl.nvm_restore_area(radio, calib, bytes(256), no_report)
+        with self.assertRaises(rtxctl.LinkError):
+            rtxctl.nvm_restore_area(radio, flash, bytes(100), no_report)
+
+    def test_restore_detects_bad_read_back(self):
+        radio = FakeNorRadio()
+        radio.flash[0] = 0x00
+        area = rtxctl.nvm_areas(radio)[0]
+        original = radio.command
+
+        def no_erase(cmd, payload=b"", timeout=0.5):
+            if cmd == rtxctl.CMD_NVM_ERASE:
+                return b""   # the erase does nothing: 0x00 stays
+            return original(cmd, payload, timeout)
+
+        radio.command = no_erase
+        with self.assertRaises(rtxctl.LinkError):
+            rtxctl.nvm_restore_area(radio, area,
+                                    b"\xaa" * len(radio.flash), no_report)
+
+
 if __name__ == "__main__":
     unittest.main()

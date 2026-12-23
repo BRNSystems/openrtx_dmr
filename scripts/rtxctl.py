@@ -23,11 +23,17 @@ The protocol is described in openrtx/include/core/hostlink.h. Examples:
     rtxctl.py emulate
     rtxctl.py audio-rx | aplay -f S16_LE -r 8000 -c 1
     arecord -f S16_LE -r 8000 -c 1 | rtxctl.py audio-tx
+    rtxctl.py memory
+    rtxctl.py nvm
+    rtxctl.py backup backups/2026-12-23
+    rtxctl.py restore backups/2026-12-23 "External flash" --yes
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import os
 import queue
 import select
@@ -51,6 +57,7 @@ CMD_SET_MODE = 0x04
 CMD_SET_DMR = 0x05
 CMD_SET_POWER = 0x06
 CMD_SET_EVENTS = 0x07
+CMD_MEMORY = 0x08
 CMD_SEND_SMS = 0x10
 CMD_SEND_DMR_DATA = 0x11
 CMD_SEND_DMR_BURSTS = 0x12
@@ -58,6 +65,10 @@ CMD_KEY = 0x20
 CMD_SCREEN = 0x21
 CMD_PTT = 0x22
 CMD_AUDIO = 0x23
+CMD_NVM_INFO = 0x30
+CMD_NVM_READ = 0x31
+CMD_NVM_ERASE = 0x32
+CMD_NVM_WRITE = 0x33
 
 EVT_MESSAGE = 0x40
 EVT_DMR_DATA = 0x41
@@ -81,6 +92,10 @@ PTT_KEEPALIVE_S = 1.0
 DMR_DATA_MTU = 500
 DMR_BLOCK_BYTES = 12
 MAX_BURSTS = 42
+NVM_READ_MAX = 512
+NVM_WRITE_MAX = 256
+NVM_WRITE = 0x01
+NVM_ERASE = 0x02
 
 SAP_IP = 0x04
 SAP_PROPRIETARY = 0x09
@@ -123,6 +138,7 @@ DEFAULT_PORTS = ("/tmp/openrtx_hostlink", "/dev/ttyACM0")
 # enum hostlinkStatus: Linux errno numbers, whatever the PC runs
 STATUS_NAMES = {
     1: "not in the right mode (EPERM)",
+    2: "no such NVM area (ENOENT)",
     5: "error (EIO)",
     11: "try again (EAGAIN)",
     12: "out of memory (ENOMEM)",
@@ -133,6 +149,7 @@ STATUS_NAMES = {
     110: "repeater did not answer (ETIMEDOUT)",
     125: "canceled (ECANCELED)",
 }
+ENOENT = 2
 EBUSY = 16
 
 
@@ -331,14 +348,15 @@ class Link:
                 else:
                     self.events.put(Event(ftype, payload))
 
-    def command(self, cmd: int, payload: bytes = b"") -> bytes:
+    def command(self, cmd: int, payload: bytes = b"",
+                timeout: float = TIMEOUT_S) -> bytes:
         """Send a command; return the response payload after the status."""
         with self.lock:
             for _ in range(self.RETRIES):
                 self.seq = (self.seq % 255) + 1
                 self.port.write(slip_encode(build_frame(cmd, self.seq,
                                                         payload)))
-                deadline = time.monotonic() + self.TIMEOUT_S
+                deadline = time.monotonic() + timeout
                 while True:
                     left = deadline - time.monotonic()
                     if left <= 0:
@@ -919,6 +937,178 @@ def cmd_emulate(link: Link, args) -> None:
 
 # -- Main --------------------------------------------------------------------------
 
+# -- NVM backup and restore -------------------------------------------------
+
+NVM_ERASE_TIMEOUT_S = 2.0  # A 4 kB sector erase of a W25Q takes up to 0.4 s
+MANIFEST = "manifest.json"
+
+
+@dataclass
+class NvmArea:
+    index: int
+    name: str
+    size: int
+    erase_size: int
+    flags: int
+
+    @property
+    def file_name(self) -> str:
+        slug = "".join(c if c.isalnum() else "_" for c in self.name.lower())
+        return f"{self.index:02d}-{slug.strip('_')}.bin"
+
+
+def nvm_areas(link) -> list[NvmArea]:
+    """The NVM areas of the radio, in the order of its table."""
+    areas = []
+    while True:
+        try:
+            info = link.command(CMD_NVM_INFO, bytes([len(areas)]))
+        except LinkError as err:
+            if err.status == -ENOENT:
+                return areas
+            raise
+        size, erase_size, flags = struct.unpack("<IIB", info[:9])
+        areas.append(NvmArea(len(areas), info[9:].decode(errors="replace"),
+                             size, erase_size, flags))
+
+
+def nvm_read(link, area: int, offset: int, count: int) -> bytes:
+    data = bytearray()
+    while len(data) < count:
+        n = min(NVM_READ_MAX, count - len(data))
+        data += link.command(CMD_NVM_READ, struct.pack(
+            "<BIH", area, offset + len(data), n))
+    return bytes(data)
+
+
+def progress(text: str, done: int, total: int) -> None:
+    print(f"\r{text}: {100 * done // max(total, 1):3d} %", end="",
+          file=sys.stderr, flush=True)
+
+
+def nvm_restore_area(link, area: NvmArea, image: bytes,
+                     report: Callable[[str, int, int], None] = progress
+                     ) -> tuple[int, int]:
+    """Write image to the area, one erase unit at a time, skipping units that
+    already match, and reading back each one written. Return the units
+    written and skipped."""
+    if not area.flags & NVM_WRITE:
+        raise LinkError(f"{area.name}: the radio does not write this area")
+    if len(image) != area.size:
+        raise LinkError(f"{area.name}: image of {len(image)} bytes, "
+                        f"area of {area.size}")
+    erase = bool(area.flags & NVM_ERASE)
+    unit = area.erase_size if erase else NVM_WRITE_MAX
+    if erase and unit % NVM_WRITE_MAX:
+        raise LinkError(f"{area.name}: erase unit {unit} is not a multiple "
+                        f"of {NVM_WRITE_MAX}")
+
+    written = skipped = 0
+    for offset in range(0, area.size, unit):
+        want = image[offset:offset + unit]
+        if nvm_read(link, area.index, offset, len(want)) == want:
+            skipped += 1
+        else:
+            if erase:
+                link.command(CMD_NVM_ERASE, struct.pack("<BI", area.index,
+                                                        offset),
+                             timeout=NVM_ERASE_TIMEOUT_S)
+            for page in range(0, len(want), NVM_WRITE_MAX):
+                chunk = want[page:page + NVM_WRITE_MAX]
+                if erase and chunk == b"\xff" * len(chunk):
+                    continue
+                link.command(CMD_NVM_WRITE, struct.pack(
+                    "<BI", area.index, offset + page) + chunk)
+            if nvm_read(link, area.index, offset, len(want)) != want:
+                raise LinkError(f"{area.name}: read back differs at "
+                                f"0x{offset:06x}")
+            written += 1
+        report(area.name, offset + len(want), area.size)
+    return written, skipped
+
+
+def radio_name(link) -> str:
+    _, _, name = struct.unpack("<BH10s", link.command(CMD_PING))
+    return name.rstrip(b"\0").decode(errors="replace")
+
+
+def cmd_memory(link: Link, args) -> None:
+    size, free, lowest = struct.unpack("<III", link.command(CMD_MEMORY))
+    if size == 0:
+        print("this platform does not count its heap")
+        return
+    print(f"heap     {size} bytes")
+    print(f"free     {free} bytes now, {lowest} at the lowest since boot")
+    print(f"peak use {size - lowest} bytes")
+
+
+def cmd_nvm(link: Link, args) -> None:
+    for a in nvm_areas(link):
+        access = ("read/write" if a.flags & NVM_WRITE else "read only")
+        if a.flags & NVM_ERASE:
+            access += f", erase {a.erase_size} bytes"
+        print(f"{a.index:2d}  {a.name:24s} {a.size:9d} bytes  {access}")
+
+
+def cmd_backup(link: Link, args) -> None:
+    out = Path(args.dir)
+    out.mkdir(parents=True, exist_ok=True)
+    manifest = {"radio": radio_name(link),
+                "time": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "areas": []}
+    for area in nvm_areas(link):
+        data = bytearray()
+        for offset in range(0, area.size, NVM_READ_MAX):
+            data += nvm_read(link, area.index, offset,
+                             min(NVM_READ_MAX, area.size - offset))
+            progress(area.name, len(data), area.size)
+        print(file=sys.stderr)
+        if args.verify and nvm_read(link, area.index, 0, area.size) != data:
+            raise LinkError(f"{area.name}: two reads differ")
+        (out / area.file_name).write_bytes(data)
+        manifest["areas"].append({
+            "index": area.index, "name": area.name, "size": area.size,
+            "erase_size": area.erase_size, "flags": area.flags,
+            "file": area.file_name,
+            "sha256": hashlib.sha256(data).hexdigest()})
+    (out / MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n")
+    print(f"{len(manifest['areas'])} areas saved in {out}")
+
+
+def cmd_restore(link: Link, args) -> None:
+    src = Path(args.dir)
+    manifest = json.loads((src / MANIFEST).read_text())
+    saved = next((a for a in manifest["areas"]
+                  if args.area in (a["name"], str(a["index"]))), None)
+    if saved is None:
+        raise LinkError(f"no area {args.area!r} in {src / MANIFEST}")
+    area = next((a for a in nvm_areas(link) if a.name == saved["name"]),
+                None)
+    image = (src / saved["file"]).read_bytes()
+    if hashlib.sha256(image).hexdigest() != saved["sha256"]:
+        raise LinkError(f"{saved['file']} does not match its checksum")
+
+    problems = []
+    name = radio_name(link)
+    if name != manifest["radio"]:
+        problems.append(f"the backup is of a {manifest['radio']}, "
+                        f"the radio is a {name}")
+    if area is None:
+        raise LinkError(f"the radio has no area {saved['name']!r}")
+    if area.size != saved["size"]:
+        problems.append(f"the area is {area.size} bytes, the backup "
+                        f"{saved['size']}")
+    if problems and not args.force:
+        raise LinkError("; ".join(problems) + " (--force to write anyway)")
+    if not args.yes:
+        raise LinkError(f"this overwrites {area.name} on the radio: "
+                        "add --yes")
+
+    written, skipped = nvm_restore_area(link, area, image)
+    print(file=sys.stderr)
+    print(f"{area.name}: {written} units written, {skipped} unchanged. "
+          "Restart the radio now.")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -930,6 +1120,23 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("ping", help="check the link").set_defaults(func=cmd_ping)
     sub.add_parser("status", help="radio state").set_defaults(func=cmd_status)
+    sub.add_parser("memory", help="heap use").set_defaults(func=cmd_memory)
+    sub.add_parser("nvm", help="list the NVM areas").set_defaults(func=cmd_nvm)
+
+    p = sub.add_parser("backup", help="save every NVM area to a directory")
+    p.add_argument("dir")
+    p.add_argument("--verify", action="store_true",
+                   help="read each area twice and compare")
+    p.set_defaults(func=cmd_backup)
+
+    p = sub.add_parser("restore", help="write one NVM area from a backup")
+    p.add_argument("dir")
+    p.add_argument("area", help="area name or index, as 'nvm' lists them")
+    p.add_argument("--yes", action="store_true",
+                   help="really overwrite the area")
+    p.add_argument("--force", action="store_true",
+                   help="write a backup of another radio or area size")
+    p.set_defaults(func=cmd_restore)
 
     p = sub.add_parser("freq", help="set the frequency, in MHz")
     p.add_argument("rx")
