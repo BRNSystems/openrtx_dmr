@@ -55,7 +55,29 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   `m12-log-shift-txstatus`, `m13-m17-extras`. Started: M2, M3, M7, M8, M11.
   Waiting: M4 (M3), M5 (M4), M6 (M3), M9 (M8), M10 (M7), M12 and M13
   (M11). M14 D-STAR waits for the vocoder import approval.
-- **Next step:** the full backup (running), then flash the stack report and
+- **Thread status (2026-12-23 23:55, session near its usage limit):** each
+  branch has its own notes in `docs/progress/<branch>.md`; worktrees are in
+  `.claude/worktrees/agent-*` (`git worktree list`).
+
+  | Branch | Base | State |
+  |---|---|---|
+  | `m1-clean-room-review` | `89802ffc` | done; findings applied in `33f395c8` |
+  | `m2-review-fixes` | `89802ffc` | done, 9 fixes; 8 radio checks |
+  | `m2b-messenger-fixes` | `m2-review-fixes` | in progress (messenger settings, smsTxRequest race, RTTY sequence owner, CW sync dropout) |
+  | `m3-signal-dcs` | `mduv3x0p-features` | in progress |
+  | `m7-stock-rx-tap` | `33f395c8` | done; stock image over budget (APRS decoder state in CCM: move to heap, own branch after M2b) |
+  | `m8-hrc6000` | `mduv3x0p-features` | in progress, flag off by default |
+  | `m10-sstv-rx` | `m7-stock-rx-tap` | in progress |
+  | `m11-littlefs` | `mduv3x0p-features` | in progress, Linux only, host link 0x40+ |
+
+  Not started: M4 (after M3), M5 (after M4), M6 (after M3), M9 (after
+  M8), M12 and M13 (after M11), the integration merge onto `mduv3x0p`.
+  To resume a thread: check out its branch in its worktree, read its
+  progress file, continue from "next step".
+- **Radio backup:** `rtxctl.py backup --verify` into
+  `../mduv390-backups/2026-12-23-b` started 23:19; check that directory's
+  manifest. If it is incomplete, run it again (needs the radio connected).
+- **Next step:** the full backup, then flash the stack report and
   measure the rtx thread (512 B) in FM, DMR, M17 and APRS.
   `git stash pop` the CW fix (`stash@{0}`, "WIP review fix: CW Hell/DTMF
   carrier keying") when M2 starts.
