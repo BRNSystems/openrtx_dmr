@@ -30,6 +30,13 @@ enum Mod17Flags {
 /* Host link on a pseudo-terminal, see platform/mcu/x86_64/drivers/usb_vcom.c */
 #define CONFIG_HOSTLINK
 
+/*
+ * Flash file system (core/fs.h) on NVM area 1, the emulated external flash
+ * of platform/drivers/NVM/nvmem_linux.c
+ */
+#define CONFIG_FLASH_FS
+#define CONFIG_FLASH_FS_AREA 1
+
 #ifdef __cplusplus
 }
 #endif
