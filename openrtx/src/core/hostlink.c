@@ -283,6 +283,18 @@ static int cmdMemory(uint8_t *resp, size_t *respLen)
     return 0;
 }
 
+static int cmdCrashReport(uint8_t *resp, size_t *respLen)
+{
+#ifdef CONFIG_CRASH_LOG
+    *respLen = platform_crashReport((char *)resp, HOSTLINK_FRAME_MAX);
+    return 0;
+#else
+    (void)resp;
+    (void)respLen;
+    return -ENOTSUP;
+#endif
+}
+
 static int cmdBootloader(void)
 {
 #ifdef CONFIG_BOOTLOADER_ENTRY
@@ -654,6 +666,8 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
             return cmdMemory(resp, respLen);
         case HOSTLINK_CMD_BOOTLOADER:
             return cmdBootloader();
+        case HOSTLINK_CMD_CRASH_REPORT:
+            return cmdCrashReport(resp, respLen);
         case HOSTLINK_CMD_KEY:
             return cmdKey(arg, len);
         case HOSTLINK_CMD_SCREEN:

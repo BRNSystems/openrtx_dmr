@@ -96,6 +96,9 @@ enum hostlinkCmd {
     /// update mode, where it stays until a firmware is written. -ENOTSUP on
     /// radios without it, -EBUSY while transmitting.
     HOSTLINK_CMD_BOOTLOADER = 0x09,
+    /// -, then text: the cause of the last reset and the error that caused
+    /// it, if one was recorded. -ENOTSUP on radios without it.
+    HOSTLINK_CMD_CRASH_REPORT = 0x0A,
     /// Transport (1), enum sms_transport, destination (4), text: DMR, in
     /// the format of the transport (TMS, DMR Standard, ETSI, Hytera,
     /// Defined), on the current DMR or DMR2 channel; CW, Hellschreiber or DTMF digits
