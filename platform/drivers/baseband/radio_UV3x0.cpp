@@ -16,6 +16,7 @@
 #include "radioUtils.h"
 #include "drivers/baseband/HR_C6000.h"
 #include "drivers/baseband/AT1846S.h"
+#include "core/dcs.h"
 #ifdef CONFIG_OOK
 #include "core/nvmem_device.h"
 #include <errno.h>
@@ -467,7 +468,10 @@ void radio_setOpmode(const enum opmode mode)
 
 bool radio_checkRxDigitalSquelch()
 {
-    return at1846s.rxCtcssDetected();
+    if (config->rxToneType == TONE_CTCSS)
+        return at1846s.rxCtcssDetected();
+
+    return at1846s.rxCdcssDetected(config->rxToneType == TONE_DCS_INV);
 }
 
 void radio_enableAfOutput()
@@ -511,7 +515,11 @@ void radio_enableRx()
     // reporting "tone squelch open" on a channel without one
     if(config->rxToneEn)
     {
-        at1846s.enableRxCtcss(config->rxTone);
+        if (config->rxToneType == TONE_CTCSS)
+            at1846s.enableRxCtcss(config->rxTone);
+        else
+            at1846s.enableRxCdcss(dcs_word(config->rxTone),
+                                  config->rxToneType == TONE_DCS_INV);
     }
     else
     {
@@ -639,7 +647,11 @@ void radio_enableTx()
 
     if(config->txToneEn)
     {
-        at1846s.enableTxCtcss(config->txTone);
+        if (config->txToneType == TONE_CTCSS)
+            at1846s.enableTxCtcss(config->txTone);
+        else
+            at1846s.enableTxCdcss(dcs_word(config->txTone),
+                                  config->txToneType == TONE_DCS_INV);
     }
 
     if (config->toneEn)

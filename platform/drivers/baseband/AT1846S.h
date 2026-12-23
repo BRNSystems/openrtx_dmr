@@ -162,7 +162,49 @@ public:
         i2c_writeReg16(0x4A, freq*10);          // Set CTCSS1 frequency reg.
         i2c_writeReg16(0x4B, 0x0000);           // Clear CDCSS bits
         i2c_writeReg16(0x4C, 0x0000);
-        maskSetRegister(0x4E, 0x0600, 0x0600);  // Enable CTCSS TX
+        // Enable CTCSS TX, no CDCSS word selected
+        maskSetRegister(0x4E, TX_SUBAUDIO_MASK, 0x0600);
+    }
+
+    /**
+     * Enable a DCS code for transmission.
+     *
+     * @param word: 23-bit DCS word, from dcs_word().
+     * @param inverted: true to send the code inverted.
+     */
+    void enableTxCdcss(const uint32_t word, const bool inverted)
+    {
+        setCdcssWord(word);
+        maskSetRegister(0x4E, TX_SUBAUDIO_MASK,
+                        inverted ? TX_CDCSS_INVERTED : TX_CDCSS_NORMAL);
+    }
+
+    /**
+     * Enable the detection of a DCS code during reception.
+     *
+     * @param word: 23-bit DCS word, from dcs_word().
+     * @param inverted: true to detect the code inverted.
+     */
+    void enableRxCdcss(const uint32_t word, const bool inverted)
+    {
+        setCdcssWord(word);
+        // The word selection of 0x4E applies to the detector too
+        maskSetRegister(0x4E, TX_SUBAUDIO_MASK,
+                        inverted ? TX_CDCSS_INVERTED : TX_CDCSS_NORMAL);
+        maskSetRegister(0x3A, 0x001F,
+                        inverted ? RX_CDCSS_INVERTED : RX_CDCSS_NORMAL);
+    }
+
+    /**
+     * Check if the DCS code set by enableRxCdcss() is received.
+     *
+     * @param inverted: true for the inverted code.
+     * @return true if the code is being detected.
+     */
+    bool rxCdcssDetected(const bool inverted)
+    {
+        uint16_t reg = i2c_readReg16(0x1C);
+        return (reg & (inverted ? FLAG_CDCSS_INVERTED : FLAG_CDCSS)) != 0;
     }
 
     /**
@@ -183,7 +225,8 @@ public:
      */
     void disableRxCtcss()
     {
-        maskSetRegister(0x3A, 0x0008, 0x0000);  // Disable CTCSS2 freq. detection
+        // Disable CTCSS2 and CDCSS detection
+        maskSetRegister(0x3A, 0x000E, 0x0000);
         i2c_writeReg16(0x4D, 0x0000);           // Clear CTCSS2 frequency reg.
     }
 
@@ -207,9 +250,11 @@ public:
      */
     inline void disableCtcss()
     {
-        maskSetRegister(0x4E, 0x0600, 0x0000);  // Disable TX CTCSS
+        maskSetRegister(0x4E, TX_SUBAUDIO_MASK, 0x0000); // No TX sub-audio
         maskSetRegister(0x3A, 0x001F, 0x0000);  // Disable CTCSS freq. detection
         i2c_writeReg16(0x4A, 0x0000);           // Clear CTCSS1 frequency reg.
+        i2c_writeReg16(0x4B, 0x0000);           // Clear CDCSS bits
+        i2c_writeReg16(0x4C, 0x0000);
         i2c_writeReg16(0x4D, 0x0000);           // Clear CTCSS2 frequency reg.
     }
 
@@ -357,6 +402,46 @@ public:
     }
 
 private:
+
+    /**
+     * Load a DCS word into the CDCSS registers, 0x4B and 0x4C, and set the
+     * CDCSS bit clock in 0x4A.
+     *
+     * The chip sends the register value from bit 22 and compares received
+     * bits in that order, while DCS sends bit 0 of the word first: the
+     * register takes the word bit-reversed. As RadioFoundry (MIT),
+     * drivers/rf/at1846s/at1846s.c, dcs_code_regs(),
+     * https://github.com/radiofoundry/radiofoundry, which notes that the
+     * datasheet example (023 as 0x0076 / 0x3813) goes out backwards.
+     *
+     * @param word: 23-bit DCS word.
+     */
+    void setCdcssWord(const uint32_t word)
+    {
+        uint32_t reversed = 0;
+        for (uint8_t i = 0; i < CDCSS_WORD_BITS; i++)
+            reversed |= ((word >> i) & 1U) << (CDCSS_WORD_BITS - 1 - i);
+
+        i2c_writeReg16(0x4A, CDCSS_CLOCK);
+        i2c_writeReg16(0x4B, static_cast< uint16_t >(reversed >> 16));
+        i2c_writeReg16(0x4C, static_cast< uint16_t >(reversed & 0xFFFF));
+    }
+
+    /*
+     * Sub-audio fields, as RadioFoundry drivers/rf/at1846s/at1846s.c and .h:
+     * register 0x4E bits 10:9 select CTCSS (11) or CDCSS (10) for TX, bits
+     * 8:6 the 23-bit CDCSS word and its polarity; register 0x3A bits 4:0
+     * select what reception detects; register 0x1C reports it.
+     */
+    static constexpr uint16_t TX_SUBAUDIO_MASK    = 0x07C0;
+    static constexpr uint16_t TX_CDCSS_NORMAL     = 0x0480;
+    static constexpr uint16_t TX_CDCSS_INVERTED   = 0x0580;
+    static constexpr uint16_t RX_CDCSS_NORMAL     = 0x0002;
+    static constexpr uint16_t RX_CDCSS_INVERTED   = 0x0004;
+    static constexpr uint16_t FLAG_CDCSS          = 0x0080;
+    static constexpr uint16_t FLAG_CDCSS_INVERTED = 0x0040;
+    static constexpr uint16_t CDCSS_CLOCK         = 13440; ///< 134.4 bit/s.
+    static constexpr uint8_t  CDCSS_WORD_BITS     = 23;
 
     /**
      * Constructor.

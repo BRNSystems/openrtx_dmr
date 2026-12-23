@@ -92,6 +92,7 @@ extern const struct Adc adc1;
  */
 #define CONFIG_HOSTLINK
 #define CONFIG_CPS_EDIT
+#define CONFIG_DCS     /* DCS codes on FM, AT1846S CDCSS     */
 #define CONFIG_MASTER_TX_POWER
 #define CONFIG_FORCE_POWER_OFF
 

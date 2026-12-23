@@ -130,8 +130,8 @@ Latch is enabled. On T-TWR Plus, long VOLDOWN is used instead.
 | Key | Action |
 |---|---|
 | 1 | FM: cycle CTCSS RX/TX encode/decode combinations. DMR: switch timeslot 1/2 |
-| 2 | FM: decrease the TX CTCSS tone; RX tone follows TX. DMR: colour code down |
-| 3 | FM: increase the TX CTCSS tone; RX tone follows TX. DMR: colour code up |
+| 2 | FM: step the TX tone back through CTCSS, DCS (D023N…) and inverted DCS (D023I…); RX tone follows TX. DMR: colour code down |
+| 3 | FM: step the TX tone forward, as key 2. DMR: colour code up |
 | 4 | Toggle FM bandwidth between 12.5 and 25 kHz |
 | 5 | Cycle enabled radio modes |
 | 6 | Cycle master TX power 50mW → 250mW → 500mW → 750mW → 1W → 2W → 3W → 4W/5W → 5W/10W |
@@ -303,7 +303,8 @@ are in [MDUV380_DATA_MODES.md](MDUV380_DATA_MODES.md#ook-fixed-code-remotes).
 
 - **Display:** Timer is the backlight timeout; Battery Icon toggles icon or
   percentage.
-- **FM:** CTCSS Tone and whether CTCSS is enabled.
+- **FM:** CTCSS Tone, a CTCSS tone or DCS code (`CONFIG_DCS`), and whether
+  the tone is enabled.
 - **Accessibility:** Macro Latch, voice prompt level, phonetic spelling.
 - **Default Settings** opens a confirmation screen; Enter twice resets
   settings and the VFO, Esc cancels.

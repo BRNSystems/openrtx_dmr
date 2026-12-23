@@ -319,6 +319,17 @@ settings in Settings → Radio control the PA:
 With PA Hold on, the PA is powered but has no APC drive between pulses;
 check on an SDR whether any carrier leaks out in the gaps.
 
+### FM Sub-Audio: CTCSS and DCS
+
+FM channels carry a CTCSS tone or a DCS code (`CONFIG_DCS`, both builds):
+the 104 standard codes, normal or inverted, sent and detected by the
+AT1846S CDCSS block. `core/dcs.h` holds the codes and their Golay(23,12)
+words; the chip takes the word bit-reversed (RadioFoundry's AT1846S driver
+notes the datasheet example goes out backwards). TYT codeplugs store DCS as
+octal digits tagged `0x8000` (normal) or `0xC000` (inverted); both are read
+and written. Not tested on a radio yet; no DCS turn-off code at the end of a
+transmission.
+
 ### FLEX and ERMES
 
 Not implemented. 4FSK is only a modulation family: FLEX has 1600/2, 3200/2,
