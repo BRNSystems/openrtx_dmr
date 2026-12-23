@@ -484,6 +484,8 @@ numbers, whatever the radio's C library uses):
 | 0x06 | SET_POWER | mW u32 | — |
 | 0x07 | SET_EVENTS | mask u8 (3.4) | — |
 | 0x08 | MEMORY | — | heap size u32, free u32, lowest free since boot u32 (0 if not counted) |
+| 0x09 | BOOTLOADER | — | — then the radio restarts into its DFU mode and stays there until flashed (ENOTSUP, EBUSY in TX) |
+| 0x0A | CRASH_REPORT | — | text: the reset cause, then the kernel's error text of the previous run (ENOTSUP without a crash log) |
 | 0x10 | SEND_SMS | transport u8, destination u32, ASCII text | — |
 | 0x11 | SEND_DMR_DATA | destination u32, SAP u8, flags u8 (bit 0 group), data ≤ 500 | — then `DMR_TX_DONE` |
 | 0x12 | SEND_DMR_BURSTS | 2–42 × 12 B: data header, rate 1/2 blocks | — then `DMR_TX_DONE` |

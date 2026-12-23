@@ -12,9 +12,16 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
-- **State (2026-12-23):** plan approved; **M1 code done**, its radio checks
-  and its clean-room review are open (milestone M1 below).
-- **Next step:** M2 (the open review fixes in phase 4, txDisable first).
+- **State (2026-12-23, evening):** M1 flashed on the radio
+  (`v0.2-1649-g314d6a3e`). **The radio restarts about once a minute**, idle
+  in FM, with or without USB traffic (kernel log: 22:35:38, 22:36:47,
+  22:37:40, 22:38:49, 22:39:49, 22:40:49; "lowest free heap since boot"
+  back to its boot value each time). The emulator runs 150 s without it.
+  Not yet known whether `3482f4d8` (before this branch) does it too. The
+  full backup cannot finish (fails after 20-50 s) until this is fixed.
+- **Next step:** flash the crash-log image (`ac41ad7d` and up), read
+  `rtxctl.py crash` after a restart, fix the cause; then the full backup,
+  then M2. DFU entry (`rtxctl.py dfu`) is in the same image, untested.
   `git stash pop` the CW fix (`stash@{0}`, "WIP review fix: CW Hell/DTMF
   carrier keying") when M2 starts.
 - **How to implement a milestone:** read its spec in `docs/specs/`, the
@@ -49,9 +56,9 @@ Most important first; the same list closes the plan review.
 1. ~~Approve the revised plan~~: approved 2026-12-23; M1 started.
 2. Is SPI flash 0xF00000-0xF3FFFF free on your radio, i.e. does the TYT
    CSV user-ID database stop below it? (The inbox writes there today.)
-3. File system for the SPI flash (M11, your idea): littlefs (BSD-3-Clause,
-   a library import), or our own simpler log-structured store? FatFs from
-   Miosix is already in the base but suits NOR flash badly.
+3. ~~File system~~: littlefs over the whole SPI flash, the TYT codeplug
+   migrated into files (decided 2026-12-23). Open: the mass storage option
+   (`docs/specs/flash-files.md`, "Mass storage").
 4. May the DCS code written while reading RadioFoundry's driver stay after a
    clean-room review, or should it be rewritten from the spec now?
 5. Vocoder libraries: import mbelib-neo's AMBE 3600x2400 (D-STAR) and IMBE
@@ -119,9 +126,22 @@ Most important first; the same list closes the plan review.
 - [x] emulator end to end: memory, nvm, backup --verify, restore with and
   without --yes, second backup equal
 - [x] docs: `MDUV380_HOSTLINK.md` 2.11-2.12 and 3.3, hardware facts 2
-- [ ] radio (needs approval to flash): `rtxctl.py nvm`; `backup --verify`
-  twice and `cmp` the two; `memory` after DMR, M17 and data modes, peak
-  heap into `docs/hardware-facts.md` 2
+- [x] radio: flashed `v0.2-1649-g314d6a3e` with `radio_tool` (approved);
+  `ping`, `nvm` (5 areas as expected), `memory`: peak heap 23 040 B in FM,
+  64 000 B after DMR (DMR ≈ 41 KB)
+- [ ] radio: `backup --verify` fails after 20-50 s: the radio restarts
+  about once a minute, also idle (see Resume here)
+- [x] host link reads about 10 kB/s: a 16 MB backup takes about 27 min.
+  The PC side (pyserial read timeout of 50 ms per read) is the first
+  suspect
+- [x] drivers: the 5 W `openrtx_mduv3x0` did not build since `4a02ac7c`
+  (APC constants inside the Plus `#ifdef`): `fixup!` commit `a4d78276`,
+  to squash
+- [x] DFU entry: `d2cc64fe`, `3c243c48`, `16b8f79f`, spec
+  `docs/specs/dfu-entry.md`; radio: pending
+- [x] crash log: `59ee2d98` (kernel hook), `d54f9273` (STM32F4 record in
+  `.noinit`), `33833827`, `45e74400`, `ac41ad7d`; radio: pending (does the
+  TYT bootloader keep the CCM and the reset flags?)
 - [ ] clean-room review in a separate session: compare M1 with the
   references that back up radios (the DB2OE fork's qRTX backup, OpenGD77's
   CPS backup protocol) and rewrite anything too close. No reference was

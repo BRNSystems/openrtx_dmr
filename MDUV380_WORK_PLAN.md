@@ -186,15 +186,17 @@ shared files) or by leaving its flag undefined.
 - Depends on: M7 (stock) or the mod. Budget: 6 KB flash, framebuffer as the
   picture. Rollback: `CONFIG_SSTV_RX`.
 
-### M11. Files in the SPI flash, voice recorder
-- Scope: a power-fail-safe file system in a reserved SPI flash region on the
-  NVM API; text files; record and play encoded voice (Codec2 3200 for M17
-  and the mic, AMBE+2 frames for DMR); transmit a recording; host link
-  `ls/get/put/rm`. Spec: [docs/specs/flash-files.md](docs/specs/flash-files.md).
-- Files: `core/fs.c` (or a library under `lib/`), `core/recorder.c`,
+### M11. littlefs over the whole SPI flash, logs, voice recorder
+- Scope (decided 2026-12-23): littlefs (subproject) over the whole 16 MB;
+  the TYT codeplug and the inbox migrated into files, PC-assisted, after a
+  verified backup; logging to files first; then text files, the voice
+  recorder (Codec2 3200, AMBE+2 frames) and host link `ls/get/put/rm`.
+  Spec: [docs/specs/flash-files.md](docs/specs/flash-files.md).
+- Files: `subprojects/littlefs.wrap`, `core/fs.c` (littlefs on the NVM API),
+  `core/log.c`, the codeplug backend on files, `core/recorder.c`,
   `ui_files.c`, `hostlink.c`, `rtxctl.py`.
-- Depends on: M1 (backup first), the flash layout answer and the file system
-  choice (questions 2 and 3). Budget: 15 KB flash, 2 KB RAM while open.
+- Depends on: the restart bug fixed and a full backup made (M1 radio checks);
+  the mass storage choice. Budget: 15 KB flash, 2 KB RAM while open.
 - Host tests: the file system on a RAM device with power cuts injected.
   Radio: record and play an M17 and a DMR call.
 - Rollback: `CONFIG_FLASH_FS`, `CONFIG_VOICE_RECORDER`.

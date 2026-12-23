@@ -84,6 +84,15 @@ From `scripts/size_report.py` on the images and `linker_script_MDx.ld`
 | FM 25 kHz reaches only ≈ 3.5 kHz deviation at 0 dB mic gain in OpenRTX | DB2OE `README.md` "Known limitations" | doc (one radio) |
 | Receive is possible 134-136, 200-260, 480-520 MHz per the datasheet; FM only, receive only | RF `hardware-mduv380.md` "Receive past the rated bands" | doc |
 
+## 5a. Bootloader
+
+| Fact | Source | Status |
+|---|---|---|
+| Entered by holding PTT and side key 1 at power on; USB 0483:df11, "AnyRoad Technology Digital Radio in USB mode" | RF `hardware-mduv380.md` 11; `radio_tool -l` on the user's radio, 2026-12-23 | ours |
+| No software flag: stays in DFU only for the key combination or an initial stack pointer at 0x0800C000 failing `(SP & 0x2FFE0000) == 0x20000000` | RF `hardware-dm1701.md` 15.4 (DM-1701 dump) | doc; **unverified on the MD-UV3x0** |
+| Read protection level 1, so ST's ROM DFU would mass-erase the flash | RF `hardware-dm1701.md` 15.4 (measured on a DM-1701) | doc; assumed for the MD-UV3x0 |
+| `radio_tool` erases and writes sectors 3-7 from 0x0800C000 | its output, 2026-12-23 | ours |
+
 ## 6. Storage
 
 | Fact | Source | Status |
@@ -115,3 +124,5 @@ From `scripts/size_report.py` on the images and `linker_script_MDx.ld`
 5. Settings sector erase time.
 6. SPI flash 0xF00000 free on a radio with a TYT user-ID database.
 7. FM deviation at 25 kHz (3.5 kHz reported by DB2OE).
+8. The MD-UV3x0 bootloader stays in DFU for a bad initial stack pointer
+   (section 5a), checked by the first `rtxctl.py dfu`.
