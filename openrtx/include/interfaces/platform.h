@@ -7,6 +7,7 @@
 #ifndef PLATFORM_H
 #define PLATFORM_H
 
+#include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
 #include "core/datetime.h"
@@ -75,6 +76,16 @@ void platform_init();
  * Usually called at power-down
  */
 void platform_terminate();
+
+/**
+ * Report of the previous run, on targets with CONFIG_CRASH_LOG: the cause of
+ * the last reset and the error that caused it, if one was recorded.
+ *
+ * @param buf: destination, null terminated.
+ * @param len: size of buf, at least 1.
+ * @return the length of the report, without the null byte.
+ */
+size_t platform_crashReport(char *buf, size_t len);
 
 /**
  * Restart into the bootloader's USB firmware update mode, on targets with

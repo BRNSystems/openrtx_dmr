@@ -20,6 +20,7 @@
 #include "drivers/GPS/gps_stm32.h"
 #include "core/gps.h"
 #include "flash.h"
+#include "crash_log.h"
 #include <errno.h>
 
 #ifdef CONFIG_SCREEN_BRIGHTNESS
@@ -31,6 +32,8 @@ static hwInfo_t hwInfo;
 
 void platform_init()
 {
+    crashLog_init();                 /* Before anything can fault again     */
+
     /* Configure GPIOs */
     gpio_setMode(GREEN_LED, OUTPUT);
     gpio_setMode(RED_LED,   OUTPUT);
@@ -72,6 +75,11 @@ void platform_terminate()
 
     /* Finally, remove power supply */
     gpio_clearPin(PWR_SW);
+}
+
+size_t platform_crashReport(char *buf, size_t len)
+{
+    return crashLog_report(buf, len);
 }
 
 /*

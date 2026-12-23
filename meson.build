@@ -548,10 +548,13 @@ openambe_lib = static_library('openambe', openambe_src,
                               build_by_default    : false)
 openambe_dep = declare_dependency(link_with           : openambe_lib,
                                   include_directories : openambe_inc)
-mduv3x0_src += ['platform/drivers/audio/ambe_open.cpp']
+mduv3x0_src += ['platform/drivers/audio/ambe_open.cpp',
+                'platform/mcu/STM32F4xx/drivers/crash_log.c']
 
 mduv3x0_inc = ['platform/targets/MD-UV3x0']
-mduv3x0_def =  {'PLATFORM_MDUV3x0': '', 'timegm': 'mktime'}
+# The kernel's error text goes to the crash log (crash_log.h)
+mduv3x0_def =  {'PLATFORM_MDUV3x0': '', 'timegm': 'mktime',
+                'WITH_ERRLOG': '', 'WITH_ERRLOG_HOOK': ''}
 
 mduv3x0_src += openrtx_src + stm32f405_src + ui_src_default + mdx_src
 mduv3x0_inc += openrtx_inc + stm32f405_inc
