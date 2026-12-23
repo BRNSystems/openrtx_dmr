@@ -24,17 +24,23 @@ code: verify on radio), **unverified**. "RF" is RadioFoundry at `4f755642`
 | Plus 10 W power levels 1 / 5 / 10 W from factory low/mid/high scaled by VHF 0.65 / 1.25 / 1.40, UHF 0.70 / 1.20 / 1.35 | RF `hardware-mduv380.md` 8 (table row "10 W"); our `radio_UV3x0.cpp` | doc |
 | PC3 is not connected on a stock radio (the mod wires the discriminator there) | RF `hardware-mduv380.md` 3 (unverified there) | unverified |
 
-## 2. Memory (our build, 2026-12-23, HEAD of `mduv3x0p-features`)
+## 2. Memory (our build, 2026-12-23, `b8a04969`)
 
-From `arm-miosix-eabi-size -A` and `linker_script_MDx.ld`:
+From `scripts/size_report.py` on the images and `linker_script_MDx.ld`
+(baseline in `scripts/size_baseline.json`):
 
 | Region | Size | `openrtx_mduv3x0p` | `openrtx_mduv3x0p_mod` |
 |---|---|---|---|
-| Flash for the application (0x0800C000, 1 MB − 48 KB boot − 128 KB settings) | 868 352 B | 401 776 B (46.3 %) | 433 376 B (49.9 %) |
-| CCM 64 KB (`.data` + `.bss` + 512 B main stack) | 65 536 B | 16 960 B (25.9 %) | 34 104 B (52.0 %) |
-| Main RAM 128 KB: `.bss2` (framebuffer 160 × 128 × 2) | 131 072 B | 40 960 B | 40 960 B |
-| Main RAM left for heap and thread stacks | | ≈ 90 KB (**estimate**: thread stacks come out of it) | ≈ 90 KB (**estimate**) |
+| `flash` 0x0800C000 (1 MB − 48 KB boot − 128 KB settings): `.text`, `.ARM.exidx`, the load copy of `.data` | 868 352 B | 402 476 B (46.3 %) | 434 060 B (50.0 %) |
+| `smallram` CCM 0x10000000: `.data` + `.bss` | 65 536 B | 16 448 B (25.1 %) | 33 592 B (51.3 %) |
+| `largeram` 0x20000200: `.bss2` (framebuffer 160 × 128 × 2) | 130 560 B | 40 960 B | 40 960 B |
+| Heap: `_end` to `_heap_end` (0x20020000), before thread stacks | | 89 600 B | 89 600 B |
 
+- The 512-byte main stack is at 0x20000000, below `largeram`, not in the
+  CCM (`_main_stack_top`, linker script line 49).
+- Thread stacks come out of the heap. The peak heap use is now measurable
+  on the radio: `rtxctl.py memory` (lowest free heap since boot); **not yet
+  measured**.
 - DMR takes about 25 KB of heap while it runs (`MDUV380_ARCHITECTURE.md`
   2.3); its codec thread has a 16 KB stack. Runtime heap use is in
   `state.heap_usage`; no measurement of the peak exists yet (**open**).

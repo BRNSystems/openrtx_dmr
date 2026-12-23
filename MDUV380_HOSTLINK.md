@@ -145,8 +145,10 @@ they transmit on a stock radio. Hell and DTMF are transmit only.
 | `DMR LRRP Test` | Location reports captured by ok-dmrlib, round trips, the report layout BrandMeister takes, APRS gateway IDs |
 | `Host Link Frame Test` | SLIP and frame CRC, against vectors shared with the PC tool |
 | `Hellschreiber and DTMF Test` | Hell font, pixel order and timing; DTMF tones decoded back with Goertzel filters |
-| `scripts/test_rtxctl.py` | PC framing, debug text split, screen decoding, IP to DMR ID |
-| Emulator, by hand | ping, status, frequency, mode, power, errors, keys, screen mirror |
+| `Host Link NVM Test` | NVM commands on the emulator's NVM file: area list, write and read back, lengths, bounds, unknown area, area without erase |
+| `scripts/test_rtxctl.py` | PC framing, debug text split, screen decoding, IP to DMR ID; backup and restore against a fake NOR flash (changed units only, erase, read back) |
+| `scripts/test_size_report.py` | ELF and linker-script reading, region use, baseline, threshold |
+| Emulator, by hand | ping, status, frequency, mode, power, errors, keys, screen mirror; `memory`, `nvm`, `backup --verify`, `restore` with and without `--yes`, a second backup equal to the restored image |
 
 ---
 
@@ -346,7 +348,60 @@ Only one program can have the port open, so use `--log` instead of a second
 terminal. A plain terminal on the port shows the text with a stray `À` (0xC0)
 after each write.
 
-### 2.11 Scripting
+### 2.11 Backup and restore
+
+Save everything the radio keeps before flashing a new firmware, and keep the
+directory: the factory calibration cannot be made again.
+
+```sh
+scripts/rtxctl.py nvm               # expected on an MD-UV3x0, not yet run
+#  0  External flash            16777216 bytes  read/write, erase 4096 bytes
+#  1  Cal. data 1                    256 bytes  read only
+#  2  Cal. data 2                    256 bytes  read only
+#  3  Hw info                        256 bytes  read only
+#  4  Settings                    131072 bytes  read only
+scripts/rtxctl.py backup backups/2026-12-23 --verify
+```
+
+`backup` writes one `NN-name.bin` per area and `manifest.json` (radio name,
+time, size and SHA-256 of each area). `--verify` reads each area twice; use
+it, the SPI flash takes a few minutes either way.
+
+`restore` writes one area back: only the external flash (the TYT codeplug,
+the contact and ID database, the inbox) is writable. The calibration and the
+hardware information are read only in the driver, and the settings are
+written only by the firmware.
+
+```sh
+scripts/rtxctl.py restore backups/2026-12-23 "External flash" --yes
+```
+
+It refuses a backup of another radio name or area size (`--force` writes it
+anyway), and refuses while the radio transmits. It reads each 4 kB sector
+first and leaves it alone if it matches, so an interrupted restore is
+simply run again. Restart the radio afterwards: the firmware keeps what it
+read at boot.
+
+`memory` reports the heap: size, free now, and the lowest free since boot,
+whose difference is the peak use (0 on the emulator, which does not count).
+
+### 2.12 Memory use of a build
+
+```sh
+scripts/size_report.py build_cm4/openrtx_mduv3x0p_mod \
+    --ld platform/mcu/STM32F4xx/linker_script_MDx.ld
+#   region          used      size     use   change
+#   flash         434060    868352   50.0%       +0
+#   smallram       33592     65536   51.3%       +0
+#   largeram       40960    130560   31.4%       +0
+#   heap left      89600                         +0  (before thread stacks)
+```
+
+`--update` stores the image as its baseline in `scripts/size_baseline.json`;
+`--compare old.elf` lists the symbols that grew most. It fails past 90 %
+flash or 85 % CCM (`smallram`).
+
+### 2.13 Scripting
 
 `rtxctl.py` is importable:
 
@@ -406,6 +461,7 @@ numbers, whatever the radio's C library uses):
 |---|---|---|
 | 0 | OK | Done |
 | 1 | EPERM | Not in the right mode (e.g. DMR command outside DMR/DMR2) |
+| 2 | ENOENT | No such NVM area |
 | 5 | EIO | Other error |
 | 11 | EAGAIN | Try again |
 | 12 | ENOMEM | Out of memory |
@@ -427,6 +483,7 @@ numbers, whatever the radio's C library uses):
 | 0x05 | SET_DMR | colour code u8 (0–15), timeslot u8 (1–2) | — |
 | 0x06 | SET_POWER | mW u32 | — |
 | 0x07 | SET_EVENTS | mask u8 (3.4) | — |
+| 0x08 | MEMORY | — | heap size u32, free u32, lowest free since boot u32 (0 if not counted) |
 | 0x10 | SEND_SMS | transport u8, destination u32, ASCII text | — |
 | 0x11 | SEND_DMR_DATA | destination u32, SAP u8, flags u8 (bit 0 group), data ≤ 500 | — then `DMR_TX_DONE` |
 | 0x12 | SEND_DMR_BURSTS | 2–42 × 12 B: data header, rate 1/2 blocks | — then `DMR_TX_DONE` |
@@ -434,6 +491,10 @@ numbers, whatever the radio's C library uses):
 | 0x21 | SCREEN | — | — (next screen events carry all rows) |
 | 0x22 | PTT | on u8 | — |
 | 0x23 | AUDIO | 160 × s16, 8 kHz (320 B) | — (EBUSY: send again) |
+| 0x30 | NVM_INFO | area u8 | size u32, erase unit u32, flags u8 (bit 0 writable, bit 1 erase before write), name; ENOENT past the last area |
+| 0x31 | NVM_READ | area u8, offset u32, length u16 (1–512) | the bytes |
+| 0x32 | NVM_ERASE | area u8, offset u32 (erase-unit aligned) | — (ENOTSUP without erase, EBUSY in TX) |
+| 0x33 | NVM_WRITE | area u8, offset u32, bytes (1–256) | — (ENOTSUP if read only, EBUSY in TX) |
 
 Notes:
 
@@ -446,6 +507,10 @@ Notes:
   accepts only DTMF digits (EINVAL). Other transports answer ENOTSUP.
 - SEND_DMR_DATA and SEND_DMR_BURSTS need the channel in DMR or DMR2
   (EPERM). One packet at a time: EBUSY until `DMR_TX_DONE`.
+- NVM areas are the radio's NVM table (`interfaces/nvmem.h`), in its order;
+  offsets are from the start of the area, and reads and writes past its end
+  answer EINVAL. An area with the erase flag must be erased (one erase unit
+  per command, up to 0.4 s for a 4 kB sector) before it is written.
 - PTT keys DMR and DMR2 only; the PC's audio replaces the microphone (silence
   if the PC is late). It is released `HOSTLINK_PTT_HOLD_MS` (2 s) after the
   last PTT command or audio frame: send PTT every second while holding.

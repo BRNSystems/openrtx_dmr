@@ -94,9 +94,9 @@ hardware mod.
 
 ### Resources (measured base, budgets are estimates)
 
-Free today on `openrtx_mduv3x0p_mod`: flash ≈ 435 KB, CCM ≈ 31 KB, heap
-≈ 90 KB minus thread stacks (peak heap not measured: milestone M1 measures
-it). Budgets per milestone are in the plan; a milestone that exceeds its
+Free today on `openrtx_mduv3x0p_mod` (`scripts/size_report.py`): flash
+434 292 B, CCM 31 944 B, heap 89 600 B before thread stacks (peak heap not
+measured yet: `rtxctl.py memory` on the radio). Budgets per milestone are in the plan; a milestone that exceeds its
 budget by more than 25 % stops for review.
 
 ### Conflicts

@@ -12,17 +12,11 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
-- **State (2026-12-23):** the plan was revised as a planning-only task
-  (no code changes, nothing committed after `4a02ac7c`). The revised plan,
-  the inventory and the specs are **uncommitted** in the working tree:
-  `MDUV380_WORK_PLAN.md`, this file, `docs/references.md`,
-  `docs/hardware-facts.md`, `docs/feature-matrix.md`, `docs/specs/*.md`.
-  **Waiting for the user's approval** of the plan before any implementation.
-- **Next step after approval:** milestone M1 (backup and size report), then
-  M2 (the open review fixes below, txDisable first).
-- **Stashed work:** `stash@{0}` "WIP review fix: CW Hell/DTMF carrier
-  keying": the fix for the CW finding below, not built or committed.
-  `git stash pop` when M2 starts.
+- **State (2026-12-23):** plan approved; **M1 code done**, its radio checks
+  and its clean-room review are open (milestone M1 below).
+- **Next step:** M2 (the open review fixes in phase 4, txDisable first).
+  `git stash pop` the CW fix (`stash@{0}`, "WIP review fix: CW Hell/DTMF
+  carrier keying") when M2 starts.
 - **How to implement a milestone:** read its spec in `docs/specs/`, the
   facts in `docs/hardware-facts.md` and the rules in `docs/references.md`.
   Do **not** open the reference repos in an implementation session; a
@@ -30,9 +24,20 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 - **Build check per commit:** in the devcontainer image
   (`ghcr.io/openrtx/openrtx-devcontainer`), build `openrtx_mduv3x0p` and
   `openrtx_mduv3x0p_mod` (cross_cm4.txt) and `openrtx_linux`, then
-  `meson test`. Only build the Linux targets in the Linux build dir: a plain
-  `meson compile` there also tries the ARM targets with the host compiler.
-  A fresh `_mod` image built from HEAD is in `build_cm4_u/` (not flashed).
+  `meson test`, `python3 scripts/test_rtxctl.py`,
+  `python3 scripts/test_size_report.py`, and `scripts/size_report.py` on
+  both images against the baseline. Only build the Linux targets in the
+  Linux build dir: a plain `meson compile` there also tries the ARM targets
+  with the host compiler.
+- **Formatter:** `scripts/clang_format.sh` also rewrites seven files that
+  are not on its exclusion list (`dcs.c/.h`, `dmr_codec.c`,
+  `dmr_UV3x0.cpp`, `SmsPacket.hpp`, `sms_history.h`, MD-UV3x0
+  `hwconfig.h`), collapsing aligned columns: revert those, keep only the
+  changes to the files of the commit. Fixing their input belongs in its own
+  formatting commit.
+- **Emulator end to end:** run it as `sleep infinity | openrtx_linux`
+  (its shell quits at end of input), with `XDG_STATE_HOME` set to a
+  scratch directory so that its NVM file is not the user's.
 - **On-radio checks:** none done in this work; every item marked
   "radio: pending" needs a check on the MD-UV390 Plus 10 W. Flashing and
   transmitting need the user's explicit approval each time.
@@ -98,6 +103,29 @@ Most important first; the same list closes the plan review.
 - [ ] ui: an RTTY message changes the RTTY settings for good
 - [ ] protocols: inbox at 0xF00000 of the SPI flash may overlap the TYT
   contact database; needs the vendor flash layout
+
+### M1. Backup, recovery, size report
+- [x] drivers: MDx NVM table lists security register 3 and the settings
+  sector, read only (`537b7d2d`)
+- [x] core: little-endian helpers moved to `utils.h` (`c46ac0bd`)
+- [x] core: NVM commands of the host link, `core/hostlink_nvm.c`, test
+  `Host Link NVM Test` (`90d4897d`)
+- [x] scripts: rtxctl runs on Python < 3.12 (`3f0ea057`, an old bug)
+- [x] core: memory command, heap size / free / lowest free (`b8a04969`)
+- [x] scripts: `rtxctl.py nvm / backup / restore / memory`, tests against
+  a fake NOR flash (`da9c8ec7`)
+- [x] scripts: `size_report.py`, tests, baseline of both Plus images
+  (`9c72527a`)
+- [x] emulator end to end: memory, nvm, backup --verify, restore with and
+  without --yes, second backup equal
+- [x] docs: `MDUV380_HOSTLINK.md` 2.11-2.12 and 3.3, hardware facts 2
+- [ ] radio (needs approval to flash): `rtxctl.py nvm`; `backup --verify`
+  twice and `cmp` the two; `memory` after DMR, M17 and data modes, peak
+  heap into `docs/hardware-facts.md` 2
+- [ ] clean-room review in a separate session: compare M1 with the
+  references that back up radios (the DB2OE fork's qRTX backup, OpenGD77's
+  CPS backup protocol) and rewrite anything too close. No reference was
+  opened while writing M1.
 
 ### 5-8 (first plan)
 
