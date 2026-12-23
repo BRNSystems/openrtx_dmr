@@ -25,6 +25,7 @@ The protocol is described in openrtx/include/core/hostlink.h. Examples:
     arecord -f S16_LE -r 8000 -c 1 | rtxctl.py audio-tx
     rtxctl.py memory
     rtxctl.py dfu
+    rtxctl.py crash
     rtxctl.py nvm
     rtxctl.py backup backups/2026-12-23
     rtxctl.py restore backups/2026-12-23 "External flash" --yes
@@ -60,6 +61,7 @@ CMD_SET_POWER = 0x06
 CMD_SET_EVENTS = 0x07
 CMD_MEMORY = 0x08
 CMD_BOOTLOADER = 0x09
+CMD_CRASH_REPORT = 0x0A
 CMD_SEND_SMS = 0x10
 CMD_SEND_DMR_DATA = 0x11
 CMD_SEND_DMR_BURSTS = 0x12
@@ -1069,6 +1071,10 @@ def cmd_dfu(link: Link, args) -> None:
                     "PTT and side key 1 at power on and flash")
 
 
+def cmd_crash(link: Link, args) -> None:
+    print(link.command(CMD_CRASH_REPORT).decode(errors="replace"))
+
+
 def cmd_memory(link: Link, args) -> None:
     size, free, lowest = struct.unpack("<III", link.command(CMD_MEMORY))
     if size == 0:
@@ -1160,6 +1166,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("memory", help="heap use").set_defaults(func=cmd_memory)
     sub.add_parser("dfu", help="restart into the bootloader, to flash"
                    ).set_defaults(func=cmd_dfu)
+    sub.add_parser("crash", help="why the radio last restarted"
+                   ).set_defaults(func=cmd_crash)
     sub.add_parser("nvm", help="list the NVM areas").set_defaults(func=cmd_nvm)
 
     p = sub.add_parser("backup", help="save every NVM area to a directory")
