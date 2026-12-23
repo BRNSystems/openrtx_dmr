@@ -45,6 +45,110 @@ Ideas and decisions from the user, 2026-12-23.
 - **Logging** is the first user: a text log in files, with the crash report
   (`rtxctl.py crash`) appended at each boot after a crash.
 
+## Stage 1: file system, log, host link (Linux only)
+Stage 1 builds the layers that do not touch the radio's flash: littlefs on
+the NVM API, the log, and file access over the host link. It is enabled only
+on the Linux target (emulator and unit tests). **No ARM target defines
+`CONFIG_FLASH_FS`**: the MD-UV3x0 flash still holds the TYT codeplug and no
+verified backup exists, so the code is not linked there. The codeplug
+migration and mass storage are later stages, after the user's decisions.
+
+### Volume
+- `CONFIG_FLASH_FS` enables it; `CONFIG_FLASH_FS_AREA` is the index of the
+  NVM area the volume covers (whole area, offset 0). Both in the target's
+  `hwconfig.h`.
+- On Linux the volume is a new NVM area 1, "External flash": a 1 MiB file
+  `flash.bin` next to `state.bin`, behaving as NOR flash (4 KiB erase to
+  0xFF, writes only clear bits), so that littlefs runs against the same
+  rules as on a W25Q. A new file starts erased (all 0xFF).
+- littlefs geometry: block = the area device's erase unit (4 KiB), block
+  count = area size / block; read and program size 16 bytes, cache 256
+  bytes (one W25Q page), lookahead 16 bytes (128 blocks per scan), block
+  cycles 500, names up to 63 bytes (`LFS_NAME_MAX`, stored in the
+  superblock), paths up to 127 bytes.
+- RAM: nothing until mount. `fs_mount()` allocates the littlefs state, the
+  read and program caches and the lookahead buffer in one block (about
+  1.3 KB on a 32-bit target); `fs_unmount()` frees it. Each open file or
+  directory is one more allocation (file: its state plus a 256-byte cache),
+  freed at close. littlefs is built with `LFS_NO_MALLOC`: every buffer comes
+  from `core/fs.c`.
+- **Never formatted implicitly.** At boot the firmware mounts the volume;
+  if that fails (blank or corrupt) the file system stays unmounted, the log
+  keeps lines in RAM, and file commands answer ENODEV. Formatting happens
+  only on an explicit request: `fs_format()`, called by the host link
+  FS_FORMAT command, which needs a confirm argument.
+
+### `core/fs.h`
+All functions return 0 (or a byte count) on success and a negative errno
+value on failure; littlefs errors are mapped to errno names (a corrupt
+volume reads as EIO, an unmounted one as ENODEV). One mutex serialises all
+calls, so any thread may use them, but each call may wait for flash I/O:
+never from the rtx thread.
+
+- `fs_mount()`, `fs_unmount()`, `fs_format()` (formats and mounts; EBUSY
+  while files are open), `fs_isMounted()`.
+- Files: `fs_open(&file, path, flags)` with `FS_O_READ`, `FS_O_WRITE`,
+  `FS_O_CREATE`, `FS_O_TRUNC`, `FS_O_APPEND`, `FS_O_EXCL`; `fs_read`,
+  `fs_write` (return bytes), `fs_seek` (absolute), `fs_size`, `fs_close`. A
+  file's content is committed at close (littlefs: atomic per close).
+- Names: `fs_remove` (file or empty directory), `fs_rename` (replaces an
+  existing file), `fs_mkdir`, `fs_stat` (type and size).
+- Directories: `fs_dirOpen`, `fs_dirRead` (1 per entry, 0 at the end,
+  skips `.` and `..`), `fs_dirClose`.
+- `fs_usage()`: block size, block count, blocks in use.
+
+### Log
+See [log.md](log.md). The UI thread calls `log_flush()` every 5 s while the
+radio neither transmits nor has the squelch open; the volume is mounted at
+boot after the NVM, and the log is flushed and the volume unmounted at
+shutdown.
+
+### Host link (commands 0x50 - 0x58)
+The file system commands take the range 0x50 - 0x5F, allocated to the
+module in MDUV380_HOSTLINK.md 3.3a (0x40 - 0x4F are events only). Paths are absolute, without a NUL, at the
+end of the payload unless said otherwise. Changes (write, remove, mkdir,
+rename, format) answer EBUSY while transmitting. Every command answers
+ENODEV while no volume is mounted (FORMAT excepted).
+
+| Code | Command | Payload | Response |
+|---|---|---|---|
+| 0x50 | FS_INFO | - | block size u32, block count u32, blocks used u32 |
+| 0x51 | FS_LIST | first entry u16, path | entries from that one, as many as fit: type u8 (1 file, 2 directory), size u32, name length u8, name; none past the end |
+| 0x52 | FS_STAT | path | type u8, size u32 |
+| 0x53 | FS_READ | offset u32, length u16 (1-512), path | the bytes; fewer at the end of the file |
+| 0x54 | FS_WRITE | offset u32, path length u8, path, bytes (0-256) | -; offset 0 creates or truncates the file, any other offset must be the file's size (append), else EINVAL |
+| 0x55 | FS_REMOVE | path | - |
+| 0x56 | FS_MKDIR | path | - |
+| 0x57 | FS_RENAME | old path, NUL, new path | - |
+| 0x58 | FS_FORMAT | `FORMAT` (6 bytes ASCII) | -, then the volume is formatted and mounted; EINVAL without the word, EBUSY with files open |
+
+New status codes (Linux numbers): EBADF 9, EEXIST 17, ENODEV 19, ENOTDIR 20,
+EISDIR 21, EFBIG 27, ENOSPC 28, ENAMETOOLONG 36, ENOTEMPTY 39.
+
+Commands are stateless (each opens and closes the file), so a PC that goes
+away leaves no file open. A `put` from `rtxctl.py` writes `<path>~` and
+renames it over `<path>` at the end, so a cut transfer never replaces a
+good file.
+
+### `rtxctl.py`
+`ls [path]`, `get <remote> [local]`, `put <local> <remote>`, `rm <path>`,
+`mkdir <path>`, `log [--previous]`, `df`, `fs-format --yes` (refuses
+without `--yes`).
+
+### Tests (stage 1)
+- Catch2 `tests/unit/fs.cpp` on the Linux NVM backend in a fresh
+  `XDG_STATE_HOME`: format and mount, a blank volume does not mount, files
+  across a remount, append, seek, directory listing, rename and remove,
+  errors, usage, EBUSY on format with a file open, a file larger than the
+  caches, NOR rules (a write that sets bits fails the read back).
+- Catch2 `tests/unit/log.cpp`: line format, ring wrap, drops when full and
+  the drop line, flush to the file, rotation at the size limit, lines kept
+  while the volume is unmounted.
+- Catch2 `tests/unit/hostlink_fs.cpp`: every command, bounds and refusals.
+- `scripts/test_rtxctl.py`: the file commands against a fake radio.
+- Not yet: power cuts injected at each write (needs a test NVM device that
+  fails mid-operation; next stage).
+
 ## Migration from the TYT layout
 The TYT codeplug cannot stay in place once the volume covers the flash, and
 RAM cannot hold it (up to 1.6 MB). The firmware already reads it
