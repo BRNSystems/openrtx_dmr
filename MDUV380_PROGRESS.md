@@ -45,6 +45,16 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   `m11-littlefs` (littlefs, logs, file commands from host link 0x40; Linux
   only), `m2-review-fixes`, `m3-signal-dcs`. Each keeps its notes in
   `docs/progress/<branch>.md`.
+- **Integration plan (user, 2026-12-23):** local branches only, no push, no
+  PRs. Each milestone is its own branch from `mduv3x0p-features`; when they
+  are done an integration agent merges them onto `mduv3x0p` in this order,
+  building all targets and running the tests after each, and stops at the
+  first failure: `mduv3x0p-features`, `m2-review-fixes`, `m3-signal-dcs`,
+  `m4-scan`, `m5-dual-watch`, `m6-scope-foxhunt`, `m7-stock-rx-tap`,
+  `m8-hrc6000`, `m9-digital-on-stock`, `m10-sstv-rx`, `m11-littlefs`,
+  `m12-log-shift-txstatus`, `m13-m17-extras`. Started: M2, M3, M7, M8, M11.
+  Waiting: M4 (M3), M5 (M4), M6 (M3), M9 (M8), M10 (M7), M12 and M13
+  (M11). M14 D-STAR waits for the vocoder import approval.
 - **Next step:** the full backup (running), then flash the stack report and
   measure the rtx thread (512 B) in FM, DMR, M17 and APRS.
   `git stash pop` the CW fix (`stash@{0}`, "WIP review fix: CW Hell/DTMF
