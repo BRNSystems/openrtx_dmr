@@ -91,6 +91,7 @@ resources (C, 5 = cheap). Sum out of 20.
 | M17 / YSF on stock radios | 4 | 3 | 2 | 5 | 14 | digital-on-stock |
 | SSTV RX | 3 | 2 | 4 | 3 | 12 | sstv-rx |
 | Event log / Last heard | 3 | 3 | 3 | 4 | 13 | event-log |
+| Files in flash, voice recorder | 4 | 2 | 3 | 3 | 12 | flash-files |
 | Repeater shift / band plan | 3 | 4 | 5 | 5 | 17 | repeater-shift |
 | TX status line | 2 | 5 | 5 | 5 | 17 | tx-status |
 | M17 destinations, BERT | 3 | 3 | 4 | 4 | 14 | m17-extras |
@@ -185,17 +186,31 @@ shared files) or by leaving its flag undefined.
 - Depends on: M7 (stock) or the mod. Budget: 6 KB flash, framebuffer as the
   picture. Rollback: `CONFIG_SSTV_RX`.
 
-### M11. Event log, repeater shift, TX status
-- Depends on: the SPI flash layout answer (event log only). Budget: 5 KB.
+### M11. Files in the SPI flash, voice recorder
+- Scope: a power-fail-safe file system in a reserved SPI flash region on the
+  NVM API; text files; record and play encoded voice (Codec2 3200 for M17
+  and the mic, AMBE+2 frames for DMR); transmit a recording; host link
+  `ls/get/put/rm`. Spec: [docs/specs/flash-files.md](docs/specs/flash-files.md).
+- Files: `core/fs.c` (or a library under `lib/`), `core/recorder.c`,
+  `ui_files.c`, `hostlink.c`, `rtxctl.py`.
+- Depends on: M1 (backup first), the flash layout answer and the file system
+  choice (questions 2 and 3). Budget: 15 KB flash, 2 KB RAM while open.
+- Host tests: the file system on a RAM device with power cuts injected.
+  Radio: record and play an M17 and a DMR call.
+- Rollback: `CONFIG_FLASH_FS`, `CONFIG_VOICE_RECORDER`.
 
-### M12. M17 extras
-- Depends on: M9 for stock radios. Budget: 5 KB.
+### M12. Event log, repeater shift, TX status
+- Depends on: M11 (the log is a file). Budget: 5 KB.
 
-### M13. D-STAR
+### M13. M17 extras
+- Depends on: M9 for stock radios; destinations stored as a file (M11). Budget: 5 KB.
+
+### M14. D-STAR
 - As `MDUV380_MODE_PLAN.md` section 1, after the vocoder-import approval.
   Budget: 25 KB flash, 20 KB heap while running (estimate).
 
 ### Experimental track
+
 NXDN (after M8), AES-256 (separate build, after approval), P25 (after the
 IMBE question), satellites, GPX.
 

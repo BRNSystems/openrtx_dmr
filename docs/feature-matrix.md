@@ -36,6 +36,7 @@ hardware mod.
 | Waterfall under the scope | TW | README "Spectrum and waterfall" | works | both | no | Colour history | Optional rows on the framebuffer | 1 KB / 0 / low | no | low |
 | Fox hunt (RSSI tone, max hold, GPS of max) | RT3S | README "Fox-hunt mode" | works | both | no | Beep pitch from RSSI, max-hold | RSSI screen with pitch beep; GPS fix of maximum if GPS | 1.5 KB / 32 B / – | no | low |
 | TX statistics (power, voltage, temperature) | PH, TW | PH README "TA2TWC screens" | works | both | no | What to show during TX | TX screen line with V, set power, TX time | 0.5 KB / – / – | no | low |
+| Files in SPI flash: text, voice recorder (rec/play/TX) | user idea; none of the references | – | – | both | no (inbox is a fixed region) | – | File system on the NVM API; Codec2 / AMBE frames stored as received; [specs/flash-files.md](specs/flash-files.md) | 15 KB / 2 KB / low | no | med (flash layout, library choice) |
 | Event log / Last heard in flash | RT3S, DB2OE | RT3S README "Event log"; DB2OE "Last Heard log" | works / exp | both | no (inbox only) | Fields, flash wear | Ring in SPI flash next to the inbox, after the flash-layout question is settled | 3 KB / 0.3 KB / – | no | med (flash layout) |
 | GPX track log | RT3S | README "GPS track log to GPX" | works | G models | no | – | Points in SPI flash ring; host link exports GPX | 2 KB / 0.2 KB / – | no | low |
 | APRS RX on stock radios | RT3S | `aprsRx.c:5`, `i2s.c:133-184` | works | both | mod only (`CONFIG_DATA_RX`) | FM audio on I2S3 at 8 kHz | `stm32_i2s` input as `SOURCE_RTX` on stock builds; reuse our AFSK demodulator | 1 KB / I2S buffers 1 KB / med | **no** | med |
@@ -113,7 +114,8 @@ budget by more than 25 % stops for review.
 - **Timers/DMA:** TIM5 (OOK/CW pulses), TIM3 CH3 (modulator PWM), ADC2 DMA
   (mod RX), SPI DMA (display): a scope must not retune during a TX.
 - **SPI flash:** our inbox at 0xF00000 vs the TYT user-ID database (open);
-  event log, GPX and last heard need a reserved, documented region.
+  inbox, event log, GPX, last heard and recordings share one reserved,
+  documented region through the file system (M11).
 - **Codeplug:** TYT format read/write (`cps_io_native_MDUV3x0.c`); DCS now
   round-trips; new per-channel fields (scan skip) map to TYT bits where they
   exist, else to an OpenRTX side table.

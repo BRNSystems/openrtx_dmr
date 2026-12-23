@@ -14,12 +14,11 @@ callers per mode; the host link reads the whole log.
 
 ## Interfaces
 `core/eventlog.c`: append(record), iterate newest first; fixed 32-byte
-records; sector-aligned ring with a sequence number for power-fail safety
-(same scheme as the inbox, `protocols/data/sms_history.c`).
+records in a file of the flash file system ([flash-files.md](flash-files.md)),
+rotated when it reaches its size limit.
 
 ## Hardware facts
-Region: **open** (see `hardware-facts.md` 6): needs a reserved SPI flash
-area once the TYT layout is known.
+Storage: the file system region (M11).
 
 ## Edge cases
 Flash wear: at most one record per over; erase never during RX (stall).

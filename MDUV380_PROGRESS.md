@@ -41,19 +41,22 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 Most important first; the same list closes the plan review.
 
-1. Approve the revised plan and the milestone order (M1 → M13)?
+1. ~~Approve the revised plan~~: approved 2026-12-23; M1 started.
 2. Is SPI flash 0xF00000-0xF3FFFF free on your radio, i.e. does the TYT
    CSV user-ID database stop below it? (The inbox writes there today.)
-3. May the DCS code written while reading RadioFoundry's driver stay after a
+3. File system for the SPI flash (M11, your idea): littlefs (BSD-3-Clause,
+   a library import), or our own simpler log-structured store? FatFs from
+   Miosix is already in the base but suits NOR flash badly.
+4. May the DCS code written while reading RadioFoundry's driver stay after a
    clean-room review, or should it be rewritten from the spec now?
-4. Vocoder libraries: import mbelib-neo's AMBE 3600x2400 (D-STAR) and IMBE
+5. Vocoder libraries: import mbelib-neo's AMBE 3600x2400 (D-STAR) and IMBE
    (P25) decoders (GPL-2.0-or-later, a library reuse)?
-5. AES-256: build it at all (separate build, off by default)? Which AES
+6. AES-256: build it at all (separate build, off by default)? Which AES
    implementation and licence?
-6. Key bindings for scan, A/B and the scope (the macro keys 1-9 are taken).
-7. Do you have a stock (unmodified) Plus 10 W to test M7-M9, or should the
+7. Key bindings for scan, A/B and the scope (the macro keys 1-9 are taken).
+8. Do you have a stock (unmodified) Plus 10 W to test M7-M9, or should the
    stock build be tested on your modded radio?
-8. Which image was flashed when only FM and M17 showed, and does the squelch
+9. Which image was flashed when only FM and M17 showed, and does the squelch
    stay open from a fresh boot in FM or only after another mode?
 
 ## Phases
@@ -98,7 +101,7 @@ Most important first; the same list closes the plan review.
 
 ### 5-8 (first plan)
 
-Superseded by the milestones M1-M13 of the revised plan; DCS (phase 5) is
+Superseded by the milestones M1-M14 of the revised plan; DCS (phase 5) is
 done and continues as M3 (review, air test).
 
 ### 5. DCS
