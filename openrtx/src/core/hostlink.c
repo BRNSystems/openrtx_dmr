@@ -45,6 +45,8 @@
 #define CRC_BYTES 2
 #define HEADER_BYTES 2          ///< Type and sequence number.
 #define BOOTLOADER_DELAY_MS 100 ///< The response leaves before the restart.
+#define STACKS_MAX 16           ///< Threads in a stack report, 256 bytes.
+#define STACK_NAME_BYTES 8      ///< Thread name in a stack report.
 
 /*
  * Buffers, allocated by hostlink_init(): the rtx thread and the host link
@@ -280,6 +282,24 @@ static int cmdMemory(uint8_t *resp, size_t *respLen)
     putLe32(resp + 4, getCurrentFreeHeap());
     putLe32(resp + 8, getAbsoluteFreeHeap());
     *respLen = 12;
+    return 0;
+}
+
+static int cmdStacks(uint8_t *resp, size_t *respLen)
+{
+    struct threadStack stacks[STACKS_MAX];
+    const size_t count = memprof_threadStacks(stacks, ARRAY_SIZE(stacks));
+
+    size_t n = 0;
+    for (size_t i = 0; i < count; i++) {
+        memset(resp + n, 0, STACK_NAME_BYTES);
+        strncpy((char *)resp + n, stacks[i].name, STACK_NAME_BYTES);
+        putLe32(resp + n + STACK_NAME_BYTES, stacks[i].size);
+        putLe32(resp + n + STACK_NAME_BYTES + 4, stacks[i].minFree);
+        n += STACK_NAME_BYTES + 8;
+    }
+
+    *respLen = n;
     return 0;
 }
 
@@ -668,6 +688,8 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
             return cmdBootloader();
         case HOSTLINK_CMD_CRASH_REPORT:
             return cmdCrashReport(resp, respLen);
+        case HOSTLINK_CMD_STACKS:
+            return cmdStacks(resp, respLen);
         case HOSTLINK_CMD_KEY:
             return cmdKey(arg, len);
         case HOSTLINK_CMD_SCREEN:
@@ -976,6 +998,7 @@ static void sendTxDone(void)
 
 static void *hostlinkThread(void *arg)
 {
+    memprof_registerThread("hostlink");
     (void)arg;
     uint8_t buf[READ_CHUNK];
 

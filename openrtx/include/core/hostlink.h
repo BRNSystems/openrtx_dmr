@@ -99,6 +99,10 @@ enum hostlinkCmd {
     /// -, then text: the cause of the last reset and the error that caused
     /// it, if one was recorded. -ENOTSUP on radios without it.
     HOSTLINK_CMD_CRASH_REPORT = 0x0A,
+    /// -, then per started thread: name (8, null padded), stack size u32,
+    /// lowest free stack since the thread started u32. Empty where stacks
+    /// are not profiled.
+    HOSTLINK_CMD_STACKS = 0x0B,
     /// Transport (1), enum sms_transport, destination (4), text: DMR, in
     /// the format of the transport (TMS, DMR Standard, ETSI, Hytera,
     /// Defined), on the current DMR or DMR2 channel; CW, Hellschreiber or DTMF digits
