@@ -62,6 +62,8 @@ CMD_SET_EVENTS = 0x07
 CMD_MEMORY = 0x08
 CMD_BOOTLOADER = 0x09
 CMD_CRASH_REPORT = 0x0A
+CMD_SET_RSSI_CAL = 0x0B
+CMD_SET_SQUELCH = 0x0C
 CMD_SEND_SMS = 0x10
 CMD_SEND_DMR_DATA = 0x11
 CMD_SEND_DMR_BURSTS = 0x12
@@ -391,10 +393,7 @@ class Link:
     # Requests used by several commands
 
     def status(self) -> dict:
-        fields = struct.unpack("<BBIIhIBIBBIBIB", self.command(CMD_STATUS))
-        names = ("mode", "op", "rx", "tx", "rssi", "power", "bandwidth",
-                 "dmr_id", "cc", "ts", "dst", "call", "caller", "events")
-        return dict(zip(names, fields))
+        return parse_status(self.command(CMD_STATUS))
 
     def send_dmr_data(self, dst: int, data: bytes, sap: int = SAP_IP,
                       group: bool = False, timeout: float = 60) -> None:
@@ -465,6 +464,44 @@ def rgb565_to_hex(value: int) -> str:
 
 # -- Commands ------------------------------------------------------------------
 
+STATUS_FORMAT = "<BBIIhIBIBBIBIB"
+STATUS_FIELDS = ("mode", "op", "rx", "tx", "rssi", "power", "bandwidth",
+                 "dmr_id", "cc", "ts", "dst", "call", "caller", "events")
+# Appended by radios with the dBm squelch; older firmware stops before
+STATUS_RSSI_FORMAT = "<hbbb"
+STATUS_RSSI_FIELDS = ("raw_rssi", "squelch", "offset_vhf", "offset_uhf")
+RSSI_OFFSET_MAX = 50
+UHF_START_HZ = 300_000_000
+
+
+def parse_status(payload: bytes) -> dict:
+    """STATUS response: the common fields, and the RSSI calibration ones
+    when the firmware sends them."""
+    size = struct.calcsize(STATUS_FORMAT)
+    st = dict(zip(STATUS_FIELDS, struct.unpack(STATUS_FORMAT,
+                                               payload[:size])))
+    extra = payload[size:size + struct.calcsize(STATUS_RSSI_FORMAT)]
+    if len(extra) == struct.calcsize(STATUS_RSSI_FORMAT):
+        st.update(zip(STATUS_RSSI_FIELDS,
+                      struct.unpack(STATUS_RSSI_FORMAT, extra)))
+    return st
+
+
+def measured_offsets(st: dict, raw_readings: list, level: float) -> tuple:
+    """Offsets after a measurement against a generator at `level` dBm on
+    the RX frequency of `st`: that band's offset makes the mean raw reading
+    read `level`, the other band's stays."""
+    if not raw_readings:
+        raise LinkError("no RSSI reading")
+    offset = round(level - sum(raw_readings) / len(raw_readings))
+    if abs(offset) > RSSI_OFFSET_MAX:
+        raise LinkError(f"offset {offset} dB is beyond +-{RSSI_OFFSET_MAX}: "
+                        "check the generator level and the frequency")
+    if st["rx"] < UHF_START_HZ:
+        return offset, st["offset_uhf"]
+    return st["offset_vhf"], offset
+
+
 def mhz(value: str) -> int:
     return int(round(float(value) * 1e6))
 
@@ -483,6 +520,10 @@ def cmd_status(link: Link, args) -> None:
     print(f"RX       {st['rx'] / 1e6:.5f} MHz")
     print(f"TX       {st['tx'] / 1e6:.5f} MHz")
     print(f"RSSI     {st['rssi']} dBm")
+    if "raw_rssi" in st:
+        print(f"         {st['raw_rssi']} dBm before the offset "
+              f"(VHF {st['offset_vhf']:+d} dB, UHF {st['offset_uhf']:+d} dB)")
+        print(f"squelch  {st['squelch']} dBm")
     print(f"power    {st['power']} mW, "
           f"{'25' if st['bandwidth'] else '12.5'} kHz")
     if st["dmr_id"] or st["cc"] or st["ts"]:
@@ -1071,6 +1112,30 @@ def cmd_dfu(link: Link, args) -> None:
                     "PTT and side key 1 at power on and flash")
 
 
+def cmd_rssi_cal(link: Link, args) -> None:
+    if args.measure is not None:
+        st = link.status()
+        if "raw_rssi" not in st:
+            raise LinkError("this firmware does not report the raw RSSI")
+        readings = []
+        for _ in range(args.samples):
+            readings.append(link.status()["raw_rssi"])
+            time.sleep(0.2)
+        vhf, uhf = measured_offsets(st, readings, args.measure)
+        print(f"mean raw RSSI {sum(readings) / len(readings):.1f} dBm "
+              f"over {len(readings)} readings")
+    elif (args.vhf is None) or (args.uhf is None):
+        raise LinkError("give both offsets, or --measure DBM")
+    else:
+        vhf, uhf = args.vhf, args.uhf
+    link.command(CMD_SET_RSSI_CAL, struct.pack("<bb", vhf, uhf))
+    print(f"offsets  VHF {vhf:+d} dB, UHF {uhf:+d} dB")
+
+
+def cmd_squelch(link: Link, args) -> None:
+    link.command(CMD_SET_SQUELCH, struct.pack("<b", args.dbm))
+
+
 def cmd_crash(link: Link, args) -> None:
     print(link.command(CMD_CRASH_REPORT).decode(errors="replace"))
 
@@ -1198,6 +1263,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cc", type=int, required=True, choices=range(16))
     p.add_argument("--ts", type=int, required=True, choices=(1, 2))
     p.set_defaults(func=cmd_dmr)
+
+    p = sub.add_parser("rssi-cal", help="set the RSSI offsets of VHF and "
+                       "UHF in dB, or measure the one of the RX band")
+    p.add_argument("vhf", type=int, nargs="?")
+    p.add_argument("uhf", type=int, nargs="?")
+    p.add_argument("--measure", type=float, metavar="DBM",
+                   help="generator level at the antenna on the RX frequency")
+    p.add_argument("--samples", type=int, default=10,
+                   help="readings to average (default 10, 0.2 s apart)")
+    p.set_defaults(func=cmd_rssi_cal)
+
+    p = sub.add_parser("squelch", help="set the squelch, in dBm "
+                       "(-127 to -61)")
+    p.add_argument("dbm", type=int)
+    p.set_defaults(func=cmd_squelch)
 
     p = sub.add_parser("power", help="set the TX power, in mW")
     p.add_argument("mw", type=int)
