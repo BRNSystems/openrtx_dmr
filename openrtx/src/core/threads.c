@@ -47,6 +47,13 @@ static rtxStatus_t rtx_cfg;
 #define FORCE_POWER_OFF_HOLD_MS 3000
 #endif
 
+#ifdef CONFIG_FLASH_FS
+#include "core/log.h"
+
+// The log goes to the flash at most this often, see docs/specs/log.md
+#define LOG_FLUSH_PERIOD_MS 5000
+#endif
+
 #ifdef CONFIG_DMR
 /*
  * Talkgroup used when the channel has no valid contact: TG 9, the local
@@ -100,6 +107,9 @@ void *ui_threadFunc(void *arg)
     bool        forceOffHeld = false;
     long long   forceOffStart = 0;
 #endif
+#ifdef CONFIG_FLASH_FS
+    long long   lastLogFlush = 0;
+#endif
 
     // Load initial state and update the UI
     ui_saveState();
@@ -142,6 +152,15 @@ void *ui_threadFunc(void *arg)
         ui_flushSettings();
     #ifdef CONFIG_SMS_HISTORY
         ui_flushSmsHistory();
+    #endif
+    #ifdef CONFIG_FLASH_FS
+        // Flash writes hold the SPI bus: not while a signal is on the air
+        if(((time - lastLogFlush) >= LOG_FLUSH_PERIOD_MS)
+           && (!rtx_isTransmitting()) && (!rtx_rxSquelchOpen()))
+        {
+            log_flush();
+            lastLogFlush = time;
+        }
     #endif
 
         vp_tick();                           // continue playing voice prompts in progress if any.
