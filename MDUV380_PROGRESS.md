@@ -19,9 +19,15 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   back to its boot value each time). The emulator runs 150 s without it.
   Not yet known whether `3482f4d8` (before this branch) does it too. The
   full backup cannot finish (fails after 20-50 s) until this is fixed.
-- **Next step:** flash the crash-log image (`ac41ad7d` and up), read
-  `rtxctl.py crash` after a restart, fix the cause; then the full backup,
-  then M2. DFU entry (`rtxctl.py dfu`) is in the same image, untested.
+- **Found (crash log on the radio, `029b463b`):** the restart is a
+  kernel **stack overflow** ("reset: pin software / ***Stack overflow");
+  the CCM record and RCC_CSR survive the TYT bootloader. Which thread is
+  not known yet: `6b0d99aa` logs the stack bottom, sp, pc and lr.
+- **DFU entry works on the radio** (`rtxctl.py dfu` → 0483:df11, stays
+  there until flashed).
+- **Next step:** flash `6b0d99aa` and up (the radio is waiting in DFU),
+  read `rtxctl.py crash`, map pc/lr with `arm-none-eabi-addr2line`, size
+  that thread's stack; then the full backup, then M2.
   `git stash pop` the CW fix (`stash@{0}`, "WIP review fix: CW Hell/DTMF
   carrier keying") when M2 starts.
 - **How to implement a milestone:** read its spec in `docs/specs/`, the
