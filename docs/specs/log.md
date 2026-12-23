@@ -22,7 +22,8 @@ Line format, one line per call, at most 95 characters plus the newline
     12.345 I fs: mounted, 3 of 256 blocks used
 ```
 
-seconds since boot with milliseconds, right aligned in 10 columns, the
+seconds since boot with milliseconds, right aligned in 10 columns (on
+Linux the tick is the Unix time, so the field is wider), the
 level letter (E error, W warning, I info, D debug), the module name, a
 colon, the text.
 
@@ -36,12 +37,15 @@ colon, the text.
   the line into the ring, and returns. It never waits for flash. If the
   ring has no room for the whole line, the line is dropped and counted.
   Before `log_init()` it does nothing.
-- `log_flush()`: called from one thread (the UI thread). Copies a chunk
-  out of the ring under the mutex, writes it to the file outside the mutex,
-  then releases the chunk from the ring, until the ring is empty. A count
-  of dropped lines becomes a line of its own (`log: N lines dropped`)
-  before the next text. Returns -ENODEV and keeps the lines when no volume
-  is mounted; on a write error the lines not written stay in the ring.
+- `log_flush()`: called from one thread (the UI thread). Takes the bytes in
+  the ring at the start of the flush, copies them out a 128-byte chunk at a
+  time under the mutex and writes each to the file outside it. They leave
+  the ring only once the file is closed, i.e. committed (littlefs commits
+  at close). A count of dropped lines becomes a line of its own (`log: N
+  lines dropped`) before the next text. Returns -ENODEV and keeps the lines
+  when no volume is mounted; after a write error all the lines stay, so the
+  next flush may repeat a few of them. Lines written during a flush wait for
+  the next one.
 - Rotation: before writing, if the file's size plus the bytes pending
   reaches `CONFIG_LOG_FILE_MAX` (default 32768), `previous.txt` is removed
   and `current.txt` renamed to it. `/log` is created when missing.
@@ -63,7 +67,8 @@ up to 0.4 s, which is why the flush never runs on the rtx thread.
 
 ## Edge cases
 Ring full (drop, count, report); volume not mounted (keep; drop when full);
-file write fails (lines stay, retried next flush); rotation fails (keep
+file write fails (lines stay, retried next flush, possibly repeated);
+squelch open for a long time (no flush: the ring fills and drops); rotation fails (keep
 appending to `current.txt`); line longer than 95 characters (cut).
 
 ## Tests
@@ -76,6 +81,9 @@ rotation at the limit, `/log` created.
 in stage 1.
 
 ## Open
+- A busy channel holds the squelch open and so the flush: should the UI
+  thread flush anyway once the ring is, say, three quarters full, accepting
+  a short SPI stall while receiving?
 - The crash report as the first entry after a crash (needs the radio).
 - Which modules log what: a separate change per module.
 - On the radio: flush on the UI thread (2 KB stack) or a thread of its own;

@@ -67,11 +67,18 @@ migration and mass storage are later stages, after the user's decisions.
   cycles 500, names up to 63 bytes (`LFS_NAME_MAX`, stored in the
   superblock), paths up to 127 bytes.
 - RAM: nothing until mount. `fs_mount()` allocates the littlefs state, the
-  read and program caches and the lookahead buffer in one block (about
-  1.3 KB on a 32-bit target); `fs_unmount()` frees it. Each open file or
-  directory is one more allocation (file: its state plus a 256-byte cache),
-  freed at close. littlefs is built with `LFS_NO_MALLOC`: every buffer comes
-  from `core/fs.c`.
+  read and program caches and the lookahead buffer in one block (740 bytes
+  on Cortex-M4, 808 on x86-64); `fs_unmount()` frees it. Each open file is
+  one more allocation of 352 bytes (its state, configuration and 256-byte
+  cache), a directory 52, freed at close. littlefs is built with
+  `LFS_NO_MALLOC`: every buffer comes from `core/fs.c`.
+- Flash, measured as `-Os` Cortex-M4 objects (not linked into any radio
+  image yet): littlefs 15.4 KB, `fs.c` 1.8 KB, `log.c` 0.9 KB,
+  `hostlink_fs.c` 0.8 KB: 19 KB, over the 15 KB budget of the plan.
+- Stack (`-fstack-usage`, Cortex-M4 frames): `hostlink_fsCommand` 296 B
+  with its two path buffers, `log_flush` 184 B, `log_write` 136 B plus
+  `vsnprintf`, littlefs frames up to 224 B each (`lfs_rename`), nested a few
+  deep.
 - **Never formatted implicitly.** At boot the firmware mounts the volume;
   if that fails (blank or corrupt) the file system stays unmounted, the log
   keeps lines in RAM, and file commands answer ENODEV. Formatting happens
@@ -140,12 +147,17 @@ without `--yes`).
   `XDG_STATE_HOME`: format and mount, a blank volume does not mount, files
   across a remount, append, seek, directory listing, rename and remove,
   errors, usage, EBUSY on format with a file open, a file larger than the
-  caches, NOR rules (a write that sets bits fails the read back).
+  caches. The NOR rules of the emulated flash (erase to 0xFF, writes only
+  clear bits) are in `tests/unit/hostlink_nvm.cpp`.
 - Catch2 `tests/unit/log.cpp`: line format, ring wrap, drops when full and
   the drop line, flush to the file, rotation at the size limit, lines kept
   while the volume is unmounted.
 - Catch2 `tests/unit/hostlink_fs.cpp`: every command, bounds and refusals.
 - `scripts/test_rtxctl.py`: the file commands against a fake radio.
+- Emulator end to end: `fs-format --yes`, `put`, `get`, `ls`, `mkdir`, `rm`,
+  `log`, and the files after a restart. The emulator's default RSSI
+  (-100 dBm) holds the squelch open, which holds the log flush: set
+  `rssi -140` in its shell first.
 - Not yet: power cuts injected at each write (needs a test NVM device that
   fails mid-operation; next stage).
 

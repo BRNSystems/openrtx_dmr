@@ -145,10 +145,13 @@ they transmit on a stock radio. Hell and DTMF are transmit only.
 | `DMR LRRP Test` | Location reports captured by ok-dmrlib, round trips, the report layout BrandMeister takes, APRS gateway IDs |
 | `Host Link Frame Test` | SLIP and frame CRC, against vectors shared with the PC tool |
 | `Hellschreiber and DTMF Test` | Hell font, pixel order and timing; DTMF tones decoded back with Goertzel filters |
-| `Host Link NVM Test` | NVM commands on the emulator's NVM file: area list, write and read back, lengths, bounds, unknown area, area without erase |
-| `scripts/test_rtxctl.py` | PC framing, debug text split, screen decoding, IP to DMR ID; backup and restore against a fake NOR flash (changed units only, erase, read back) |
+| `Host Link NVM Test` | NVM commands on the emulator's NVM files: area list, write and read back, lengths, bounds, unknown area, area without erase, the emulated NOR flash (erase, writes only clear bits) |
+| `File System Test` | `core/fs.h` on the emulated flash: blank volume, remount, append, seek, directories, rename, remove, errors, EBUSY with files open, a 40 kB file, usage, format |
+| `Log Test` | `core/log.h`: line format, lines kept without a volume, long lines cut, drops counted, ring wrap, rotation |
+| `Host Link FS Test` | FS_* commands: no volume, the format word, info, chunked write and read back, append offsets, list paging, rename, remove, bad requests |
+| `scripts/test_rtxctl.py` | PC framing, debug text split, screen decoding, IP to DMR ID; backup and restore against a fake NOR flash (changed units only, erase, read back); file commands against a fake file system (list paging, chunked get, put through a temporary name, a lost response, `fs-format --yes`, `log`) |
 | `scripts/test_size_report.py` | ELF and linker-script reading, region use, baseline, threshold |
-| Emulator, by hand | ping, status, frequency, mode, power, errors, keys, screen mirror; `memory`, `nvm`, `backup --verify`, `restore` with and without `--yes`, a second backup equal to the restored image |
+| Emulator, by hand | ping, status, frequency, mode, power, errors, keys, screen mirror; `memory`, `nvm`, `backup --verify`, `restore` with and without `--yes`, a second backup equal to the restored image; `ls` without a volume, `fs-format` with and without `--yes`, `df`, `put`, `get` (5000 random bytes back equal), `mkdir`, `rm` of a full and an empty directory, `log`, the files and the log after a restart |
 
 ---
 
@@ -401,7 +404,37 @@ scripts/size_report.py build_cm4/openrtx_mduv3x0p_mod \
 `--compare old.elf` lists the symbols that grew most. It fails past 90 %
 flash or 85 % CCM (`smallram`).
 
-### 2.13 Scripting
+### 2.13 Files (emulator only for now)
+
+The firmware can keep files in a littlefs volume over the external flash
+([docs/specs/flash-files.md](docs/specs/flash-files.md)). Only the Linux
+emulator enables it today (`CONFIG_FLASH_FS`), on a 1 MiB `flash.bin` next to
+its `state.bin`: the MD-UV3x0 flash still holds the TYT codeplug.
+
+```sh
+(echo "rssi -140"; sleep infinity) | build_linux/openrtx_linux &
+scripts/rtxctl.py -p /tmp/openrtx_hostlink ls
+# Error: no file system on the radio: rtxctl.py fs-format (ENODEV)
+scripts/rtxctl.py -p /tmp/openrtx_hostlink fs-format --yes
+scripts/rtxctl.py -p /tmp/openrtx_hostlink put notes.txt /notes.txt
+scripts/rtxctl.py -p /tmp/openrtx_hostlink ls /
+#        -  log/
+#       18  notes.txt
+scripts/rtxctl.py -p /tmp/openrtx_hostlink get /notes.txt -
+scripts/rtxctl.py -p /tmp/openrtx_hostlink log
+#   1798065448.992 I boot: OpenRTX v0.4.5-174-ga1bc20f4
+#   1798065448.993 I fs: mounted
+scripts/rtxctl.py -p /tmp/openrtx_hostlink df
+```
+
+A blank volume is never formatted by itself: `fs-format --yes` does it, and
+erases every file. `put` writes `<path>~` and renames it at the end, so a
+transfer cut short leaves the old file. `log --previous` also prints the
+file before the current one. The log reaches the file every 5 s, and only
+while the squelch is closed: the emulator's default RSSI (-100 dBm) opens
+it, hence `rssi -140`.
+
+### 2.14 Scripting
 
 `rtxctl.py` is importable:
 
@@ -461,13 +494,22 @@ numbers, whatever the radio's C library uses):
 |---|---|---|
 | 0 | OK | Done |
 | 1 | EPERM | Not in the right mode (e.g. DMR command outside DMR/DMR2) |
-| 2 | ENOENT | No such NVM area |
-| 5 | EIO | Other error |
+| 2 | ENOENT | No such NVM area or file |
+| 5 | EIO | Other error (also a corrupt file system) |
+| 9 | EBADF | File not open for that |
 | 11 | EAGAIN | Try again |
 | 12 | ENOMEM | Out of memory |
-| 16 | EBUSY | Queue full: send again (audio, DMR data) |
+| 16 | EBUSY | Queue full: send again (audio, DMR data); transmitting; files open |
+| 17 | EEXIST | File or directory exists |
+| 19 | ENODEV | No file system mounted |
+| 20 | ENOTDIR | Not a directory |
+| 21 | EISDIR | Is a directory |
 | 22 | EINVAL | Bad payload |
+| 27 | EFBIG | File too large |
+| 28 | ENOSPC | File system full |
 | 34 | ERANGE | Frequency outside the radio's bands |
+| 36 | ENAMETOOLONG | File name over 63 bytes |
+| 39 | ENOTEMPTY | Directory not empty |
 | 95 | ENOTSUP | Unknown command, or feature not on this radio |
 | 110 | ETIMEDOUT | Repeater did not answer the wake-up |
 | 125 | ECANCELED | The mode was left before the packet went out |
@@ -497,6 +539,21 @@ numbers, whatever the radio's C library uses):
 | 0x31 | NVM_READ | area u8, offset u32, length u16 (1–512) | the bytes |
 | 0x32 | NVM_ERASE | area u8, offset u32 (erase-unit aligned) | — (ENOTSUP without erase, EBUSY in TX) |
 | 0x33 | NVM_WRITE | area u8, offset u32, bytes (1–256) | — (ENOTSUP if read only, EBUSY in TX) |
+| 0x50 | FS_INFO | — | block size u32, block count u32, blocks used u32 |
+| 0x51 | FS_LIST | first entry u16, path | entries from that one, as many as fit in 512 B: type u8 (1 file, 2 directory), size u32, name length u8, name; none past the end |
+| 0x52 | FS_STAT | path | type u8, size u32 |
+| 0x53 | FS_READ | offset u32, length u16 (1–512), path | the bytes; fewer at the end of the file |
+| 0x54 | FS_WRITE | offset u32, path length u8, path, bytes (0–256) | — (offset 0 creates or truncates; any other must be the file size, else EINVAL) |
+| 0x55 | FS_REMOVE | path | — (a file or an empty directory) |
+| 0x56 | FS_MKDIR | path | — |
+| 0x57 | FS_RENAME | old path, NUL, new path | — (replaces a file at the new path) |
+| 0x58 | FS_FORMAT | `FORMAT` (6 B ASCII) | — then the volume is empty and mounted (EINVAL without the word, EBUSY with files open) |
+
+Command ranges, one per module, so that work on separate branches does not
+collide: 0x01–0x0F radio control (0x0B and up taken on the main branch, e.g.
+the stack report), 0x10–0x1F messages and data, 0x20–0x2F keys, screen and
+audio, 0x30–0x3F NVM, **0x50–0x5F file system**; 0x40–0x4F are events only.
+The full allocation is in 3.3a.
 
 Notes:
 
@@ -513,6 +570,12 @@ Notes:
   offsets are from the start of the area, and reads and writes past its end
   answer EINVAL. An area with the erase flag must be erased (one erase unit
   per command, up to 0.4 s for a 4 kB sector) before it is written.
+- File system commands (`core/hostlink_fs.c`, only where `CONFIG_FLASH_FS`
+  is set, today the emulator; elsewhere they answer ENOTSUP): paths are
+  absolute, up to 127 bytes, names up to 63, no NUL. Every command opens and
+  closes what it uses. All answer ENODEV without a mounted volume (FORMAT
+  excepted); WRITE, REMOVE, MKDIR, RENAME and FORMAT answer EBUSY while
+  transmitting. A change may erase blocks: the PC waits 5 s for them.
 - PTT keys DMR and DMR2 only; the PC's audio replaces the microphone (silence
   if the PC is late). It is released `HOSTLINK_PTT_HOLD_MS` (2 s) after the
   last PTT command or audio frame: send PTT every second while holding.
@@ -674,6 +737,7 @@ with read-only contacts and zones (the MD-UV3x0 driver writes channels only).
 | Debug text sharing the port | Yes | PC split | — | Untested |
 | Messenger transport list | Yes | — | — | Untested |
 | Hellschreiber, DTMF | Yes | Yes | — | Untested |
+| Files, log (`CONFIG_FLASH_FS`) | Linux only | Yes | **Tested** | Not enabled |
 
 Known limits:
 
