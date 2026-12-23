@@ -47,6 +47,9 @@ extern "C" {
 #define HOSTLINK_PTT_HOLD_MS 2000  ///< PC PTT without news before release.
 #define HOSTLINK_NVM_READ_MAX 512  ///< Bytes of HOSTLINK_CMD_NVM_READ.
 #define HOSTLINK_NVM_WRITE_MAX 256 ///< Bytes of HOSTLINK_CMD_NVM_WRITE.
+#define HOSTLINK_FS_READ_MAX 512   ///< Bytes of HOSTLINK_CMD_FS_READ.
+#define HOSTLINK_FS_WRITE_MAX 256  ///< Bytes of HOSTLINK_CMD_FS_WRITE.
+#define HOSTLINK_FS_FORMAT_WORD "FORMAT" ///< Confirms HOSTLINK_CMD_FS_FORMAT.
 
 /**
  * Errors, in response and HOSTLINK_EVT_DMR_TX_DONE status bytes, negated:
@@ -55,17 +58,26 @@ extern "C" {
  */
 enum hostlinkStatus {
     HOSTLINK_OK = 0,
-    HOSTLINK_EPERM = 1,       ///< Not in the right mode.
-    HOSTLINK_ENOENT = 2,      ///< No such NVM area.
-    HOSTLINK_EIO = 5,         ///< Any other error.
-    HOSTLINK_EAGAIN = 11,     ///< Try again.
-    HOSTLINK_ENOMEM = 12,     ///< Out of memory.
-    HOSTLINK_EBUSY = 16,      ///< Queue full, send again later.
-    HOSTLINK_EINVAL = 22,     ///< Bad payload.
-    HOSTLINK_ERANGE = 34,     ///< Frequency out of the radio's bands.
-    HOSTLINK_ENOTSUP = 95,    ///< Unknown command, or not on this radio.
-    HOSTLINK_ETIMEDOUT = 110, ///< The repeater did not answer.
-    HOSTLINK_ECANCELED = 125, ///< The mode was left before sending.
+    HOSTLINK_EPERM = 1,         ///< Not in the right mode.
+    HOSTLINK_ENOENT = 2,        ///< No such NVM area or file.
+    HOSTLINK_EIO = 5,           ///< Any other error.
+    HOSTLINK_EBADF = 9,         ///< File not open for that.
+    HOSTLINK_EAGAIN = 11,       ///< Try again.
+    HOSTLINK_ENOMEM = 12,       ///< Out of memory.
+    HOSTLINK_EBUSY = 16,        ///< Queue full, send again later.
+    HOSTLINK_EEXIST = 17,       ///< The file exists.
+    HOSTLINK_ENODEV = 19,       ///< No file system mounted.
+    HOSTLINK_ENOTDIR = 20,      ///< Not a directory.
+    HOSTLINK_EISDIR = 21,       ///< Is a directory.
+    HOSTLINK_EINVAL = 22,       ///< Bad payload.
+    HOSTLINK_EFBIG = 27,        ///< File too large.
+    HOSTLINK_ENOSPC = 28,       ///< File system full.
+    HOSTLINK_ERANGE = 34,       ///< Frequency out of the radio's bands.
+    HOSTLINK_ENAMETOOLONG = 36, ///< File name too long.
+    HOSTLINK_ENOTEMPTY = 39,    ///< Directory not empty.
+    HOSTLINK_ENOTSUP = 95,      ///< Unknown command, or not on this radio.
+    HOSTLINK_ETIMEDOUT = 110,   ///< The repeater did not answer.
+    HOSTLINK_ECANCELED = 125,   ///< The mode was left before sending.
 };
 
 /**
@@ -139,6 +151,39 @@ enum hostlinkCmd {
     /// -ENOTSUP in an area without HOSTLINK_NVM_WRITE, -EBUSY while
     /// transmitting.
     HOSTLINK_CMD_NVM_WRITE = 0x33,
+
+    /*
+     * File system commands (core/hostlink_fs.h), 0x50 to 0x5F: the range of
+     * the module. Paths are absolute, without a NUL, last in the payload
+     * unless said otherwise. All answer -ENODEV while no volume is mounted;
+     * those that change the volume answer -EBUSY while transmitting.
+     */
+
+    /// -, then block size (4), block count (4), blocks in use (4).
+    HOSTLINK_CMD_FS_INFO = 0x50,
+    /// First entry (2), path of a directory, then its entries from that one,
+    /// as many as fit: type (1), enum fsType, size (4), name length (1),
+    /// name. None past the last.
+    HOSTLINK_CMD_FS_LIST = 0x51,
+    /// Path, then type (1), enum fsType, size (4).
+    HOSTLINK_CMD_FS_STAT = 0x52,
+    /// Offset (4), length (2, up to HOSTLINK_FS_READ_MAX), path, then the
+    /// bytes: fewer at the end of the file.
+    HOSTLINK_CMD_FS_READ = 0x53,
+    /// Offset (4), path length (1), path, bytes (up to
+    /// HOSTLINK_FS_WRITE_MAX). Offset 0 creates or truncates the file; any
+    /// other offset must be the file's size, else -EINVAL.
+    HOSTLINK_CMD_FS_WRITE = 0x54,
+    /// Path: remove a file or an empty directory.
+    HOSTLINK_CMD_FS_REMOVE = 0x55,
+    /// Path: create a directory.
+    HOSTLINK_CMD_FS_MKDIR = 0x56,
+    /// Old path, NUL, new path: rename, replacing a file at the new path.
+    HOSTLINK_CMD_FS_RENAME = 0x57,
+    /// HOSTLINK_FS_FORMAT_WORD, without a NUL: erase the volume, write an
+    /// empty one and mount it. -EINVAL without the word, -EBUSY with files
+    /// open or while transmitting.
+    HOSTLINK_CMD_FS_FORMAT = 0x58,
 };
 
 /**

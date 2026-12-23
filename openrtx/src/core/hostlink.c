@@ -4,7 +4,9 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "hwconfig.h"
 #include "core/hostlink.h"
+#include "core/hostlink_fs.h"
 #include "core/hostlink_nvm.h"
 #include "core/slip.h"
 #include "core/crc.h"
@@ -151,6 +153,35 @@ static uint8_t wireStatus(const int result)
         case ECANCELED:
             status = -HOSTLINK_ECANCELED;
             break;
+#ifdef CONFIG_FLASH_FS
+        case EBADF:
+            status = -HOSTLINK_EBADF;
+            break;
+        case EEXIST:
+            status = -HOSTLINK_EEXIST;
+            break;
+        case ENODEV:
+            status = -HOSTLINK_ENODEV;
+            break;
+        case ENOTDIR:
+            status = -HOSTLINK_ENOTDIR;
+            break;
+        case EISDIR:
+            status = -HOSTLINK_EISDIR;
+            break;
+        case EFBIG:
+            status = -HOSTLINK_EFBIG;
+            break;
+        case ENOSPC:
+            status = -HOSTLINK_ENOSPC;
+            break;
+        case ENAMETOOLONG:
+            status = -HOSTLINK_ENAMETOOLONG;
+            break;
+        case ENOTEMPTY:
+            status = -HOSTLINK_ENOTEMPTY;
+            break;
+#endif
         default:
             status = -HOSTLINK_EIO;
             break;
@@ -683,6 +714,18 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
         case HOSTLINK_CMD_NVM_ERASE:
         case HOSTLINK_CMD_NVM_WRITE:
             return hostlink_nvmCommand(cmd, arg, len, resp, respLen);
+#ifdef CONFIG_FLASH_FS
+        case HOSTLINK_CMD_FS_INFO:
+        case HOSTLINK_CMD_FS_LIST:
+        case HOSTLINK_CMD_FS_STAT:
+        case HOSTLINK_CMD_FS_READ:
+        case HOSTLINK_CMD_FS_WRITE:
+        case HOSTLINK_CMD_FS_REMOVE:
+        case HOSTLINK_CMD_FS_MKDIR:
+        case HOSTLINK_CMD_FS_RENAME:
+        case HOSTLINK_CMD_FS_FORMAT:
+            return hostlink_fsCommand(cmd, arg, len, resp, respLen);
+#endif
 #ifdef CONFIG_DMR
         case HOSTLINK_CMD_SEND_DMR_DATA:
             return cmdSendDmrData(arg, len);
