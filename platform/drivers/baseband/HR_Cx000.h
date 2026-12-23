@@ -176,12 +176,6 @@ public:
     }
 
     /**
-     * Send audio to the DAC FIFO for playback via the "OpenMusic" mode.
-     * This function assumes that audio chunk is composed of 64 bytes.
-     *
-     * @param audio: pointer to a 64 byte audio chunk.
-     */
-    /**
      * Write consecutive registers of a page, starting from a given address.
      *
      * @param opMode: register page.
@@ -219,6 +213,12 @@ public:
         spi_receive(uSpi, data, len);
     }
 
+    /**
+     * Send audio to the DAC FIFO for playback via the "OpenMusic" mode.
+     * This function assumes that audio chunk is composed of 64 bytes.
+     *
+     * @param audio: pointer to a 64 byte audio chunk.
+     */
     inline void sendAudio(const uint8_t *audio)
     {
         uint8_t cmd[2];
