@@ -9,7 +9,10 @@
 
 /*
  * Golay(23,12) generator polynomial, x^11 + x^10 + x^6 + x^5 + x^4 + x^2 + 1,
- * as in RadioFoundry (MIT), drivers/rf/subaudio/subaudio.c,
+ * one of the two generators of the binary Golay code
+ * (https://en.wikipedia.org/wiki/Binary_Golay_code). The AT1846S datasheet
+ * example, 023 sent as 0x763813, confirms the choice (tests/unit/dcs.cpp).
+ * First taken from RadioFoundry (MIT), drivers/rf/subaudio/subaudio.c,
  * https://github.com/radiofoundry/radiofoundry
  */
 #define DCS_GOLAY_POLY 0xC75U
