@@ -416,6 +416,10 @@ typedef struct ui_state_t
     freq_t new_offset;
     // Which state to return to when we exit menu
     uint8_t last_main_state;
+#ifdef CONFIG_RSSI_CAL
+    // Tick until which the mode line shows the squelch
+    long long sql_shown_until;
+#endif
 #if defined(CONFIG_UI_NO_KEYBOARD)
     uint8_t macro_menu_selected;
 #endif // UI_NO_KEYBOARD
@@ -500,6 +504,18 @@ void _ui_drawSettingsOOK(ui_state_t *ui_state);
 #ifdef CONFIG_CW
 void _ui_drawSettingsCW(ui_state_t *ui_state);
 #endif
+/**
+ * For a while after the squelch changed, print it in dBm and S-units, as
+ * "SQL -110dBm S2", centred on a line. Only with CONFIG_RSSI_CAL.
+ *
+ * @param ui_state: the UI state, which records when the squelch changed.
+ * @param pos: position, as for gfx_print().
+ * @param font: font of the line.
+ * @return true if the squelch was printed, false if the line is free.
+ */
+bool _ui_drawSquelch(const ui_state_t *ui_state, point_t pos,
+                     fontSize_t font);
+
 /**
  * Print one line of text in at most maxWidth pixels, so that it never runs
  * over its neighbours or onto the next line: in a font one size smaller if

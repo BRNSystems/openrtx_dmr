@@ -2050,8 +2050,14 @@ void _ui_drawSettingsRadio(ui_state_t* ui_state)
     }
 }
 
-void _ui_drawMacroTop()
+void _ui_drawMacroTop(const ui_state_t *ui_state)
 {
+#ifdef CONFIG_RSSI_CAL
+    // The squelch being set takes the place of the title
+    if (_ui_drawSquelch(ui_state, layout.top_pos, layout.top_font) == false)
+#else
+    (void)ui_state;
+#endif
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
                 color_white, currentLanguage->macroMenu);
     if (macro_latched)
@@ -2344,7 +2350,7 @@ bool _ui_drawMacroMenu(ui_state_t *ui_state)
     uint16_t row2 = layout.line1_pos.y
                   + ((layout.line3_large_pos.y - layout.line1_pos.y) / 2);
 
-    _ui_drawMacroTop();
+    _ui_drawMacroTop(ui_state);
     drawMacroRow1(ui_state, layout.line1_pos.y);
     drawMacroRow2(ui_state, row2);
     drawMacroRow3(ui_state, layout.line3_large_pos.y);

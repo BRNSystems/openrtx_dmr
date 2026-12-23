@@ -63,6 +63,7 @@
 #include "core/input.h"
 #include "core/utils.h"
 #include "core/dcs.h"
+#include "core/rssi.h"
 #include "hwconfig.h"
 #include "core/voicePromptUtils.h"
 #include "core/beeps.h"
@@ -84,6 +85,8 @@
 #define PULSE_PA_LEAD_STEP_MS 100U
 #define PULSE_PA_LEAD_MAX_MS  5000U
 #endif
+
+#define SQUELCH_SHOW_MS 2000 ///< Squelch on the mode line after a change.
 
 #ifdef CONFIG_SMS_HISTORY
 /*
@@ -1315,6 +1318,33 @@ static void _ui_stepTone(const bool up)
     fm->txTone = index;
 }
 
+#ifdef CONFIG_RSSI_CAL
+/*
+ * Move the squelch by one dB, or to the dBm of the knob's old 0-15 level on a
+ * radio with an absolute knob; announce it and show it on the mode line.
+ */
+static void _ui_stepSquelch(const int8_t delta, bool *sync_rtx,
+                            const enum vpQueueFlags queueFlags)
+{
+#ifdef CONFIG_KNOB_ABSOLUTE
+    int16_t level = (int16_t)platform_getChSelector() - 1 + delta;
+    if (level < 0)
+        level = 0;
+    const int8_t sql = rssi_sqlFromLevel((uint8_t)level);
+#else
+    const int8_t sql = rssi_sqlStep(state.settings.sqlDbm, delta);
+#endif
+
+    ui_state.sql_shown_until = getTick() + SQUELCH_SHOW_MS;
+    if (sql == state.settings.sqlDbm)
+        return;
+
+    state.settings.sqlDbm = sql;
+    *sync_rtx = true;
+    vp_announceSquelch(sql, queueFlags);
+}
+#endif
+
 static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
 {
     // If there is no keyboard left and right select the menu entry to edit
@@ -1461,6 +1491,9 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
     if(msg.keys & KEY_LEFT || msg.keys & KEY_DOWN || msg.keys & KNOB_LEFT)
 #endif // PLATFORM_TTWRPLUS
     {
+#ifdef CONFIG_RSSI_CAL
+        _ui_stepSquelch(-1, sync_rtx, queueFlags);
+#else
 #ifdef CONFIG_KNOB_ABSOLUTE // If the radio has an absolute position knob
         state.settings.sqlLevel = platform_getChSelector() - 1;
 #endif // CONFIG_KNOB_ABSOLUTE
@@ -1470,6 +1503,7 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
             *sync_rtx = true;
             vp_announceSquelch(state.settings.sqlLevel, queueFlags);
         }
+#endif // CONFIG_RSSI_CAL
     }
 
 #if defined(PLATFORM_TTWRPLUS)
@@ -1478,6 +1512,9 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
     else if(msg.keys & KEY_RIGHT || msg.keys & KEY_UP || msg.keys & KNOB_RIGHT)
 #endif // PLATFORM_TTWRPLUS
     {
+#ifdef CONFIG_RSSI_CAL
+        _ui_stepSquelch(+1, sync_rtx, queueFlags);
+#else
 #ifdef CONFIG_KNOB_ABSOLUTE
         state.settings.sqlLevel = platform_getChSelector() - 1;
 #endif
@@ -1487,6 +1524,7 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
             *sync_rtx = true;
             vp_announceSquelch(state.settings.sqlLevel, queueFlags);
         }
+#endif // CONFIG_RSSI_CAL
     }
 }
 

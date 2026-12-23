@@ -5,6 +5,7 @@
  */
 
 #include "core/dcs.h"
+#include "core/rssi.h"
 #include "interfaces/platform.h"
 #include "interfaces/cps_io.h"
 #include "interfaces/delays.h"
@@ -145,6 +146,24 @@ const char* _ui_getToneEnabledString(bool tone_tx_enable, bool tone_rx_enable,
     return strings[use_abbreviation][index];
 }
 
+#define RSSI_LEVEL_TEXT_SIZE 16 ///< " %lddBm" of any rssi_t, terminated.
+
+#ifdef CONFIG_RSSI_CAL
+bool _ui_drawSquelch(const ui_state_t *ui_state, point_t pos,
+                     fontSize_t font)
+{
+    if (getTick() >= ui_state->sql_shown_until)
+        return false;
+
+    const int8_t sql = last_state.settings.sqlDbm;
+    char sunit[RSSI_SUNIT_NAME_SIZE];
+    rssi_sUnitName(sql, sunit);
+    gfx_print(pos, font, TEXT_ALIGN_CENTER, color_white, "SQL %ddBm %s", sql,
+              sunit);
+    return true;
+}
+#endif
+
 void _ui_drawModeInfo(ui_state_t* ui_state)
 {
     char bw_str[8] = { 0 };
@@ -159,6 +178,17 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
             else if(last_state.channel.bandwidth == BW_25)
                 sniprintf(bw_str, 8, "FM");
 
+            // Signal level in dBm, after the mode
+            char level[RSSI_LEVEL_TEXT_SIZE] = { 0 };
+#ifdef CONFIG_RSSI_CAL
+            if (_ui_drawSquelch(ui_state, layout.line2_pos,
+                                layout.line2_font))
+                break;
+
+            sniprintf(level, sizeof(level), " %lddBm",
+                      (long)last_state.rssi);
+#endif
+
             // Get encdec string
             bool tone_tx_enable = last_state.channel.fm.txToneEn;
             bool tone_rx_enable = last_state.channel.fm.rxToneEn;
@@ -170,15 +200,15 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                              last_state.channel.fm.txTone, tone);
                 _ui_printFitted(layout.line2_pos, layout.line2_font,
                                 TEXT_ALIGN_CENTER, color_white,
-                                _ui_lineWidth(), "%s %s %s", bw_str, tone,
+                                _ui_lineWidth(), "%s %s %s%s", bw_str, tone,
                                 _ui_getToneEnabledString(tone_tx_enable,
                                                          tone_rx_enable,
-                                                         true));
+                                                         true), level);
             }
             else
             {
                 gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                          color_white, "%s", bw_str );
+                          color_white, "%s%s", bw_str, level);
             }
             break;
 
@@ -548,7 +578,11 @@ void _ui_drawMainBottom()
 {
     // Squelch bar
     rssi_t   rssi = last_state.rssi;
+#ifdef CONFIG_RSSI_CAL
+    uint8_t  squelch = rssi_sqlToLevel(last_state.settings.sqlDbm);
+#else
     uint8_t  squelch = last_state.settings.sqlLevel;
+#endif
     uint8_t  volume = last_state.volume;
     uint16_t meter_width = CONFIG_SCREEN_WIDTH - 2 * layout.horizontal_pad;
     uint16_t meter_height = layout.bottom_h;

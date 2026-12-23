@@ -399,7 +399,7 @@ void vp_announceCTCSS(const fmInfo_t *fm, const enum vpQueueFlags flags)
     playIfNeeded(flags);
 }
 
-void vp_announceSquelch(const uint8_t squelch, const enum vpQueueFlags flags)
+void vp_announceSquelch(const int16_t squelch, const enum vpQueueFlags flags)
 {
     clearCurrPromptIfNeeded(flags);
 
