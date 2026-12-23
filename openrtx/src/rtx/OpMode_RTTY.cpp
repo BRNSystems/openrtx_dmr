@@ -57,7 +57,7 @@ void OpMode_RTTY::disable()
     platform_ledOff(RED);
 }
 
-bool OpMode_RTTY::startTx(const bool messenger)
+bool OpMode_RTTY::startTx(rtxStatus_t *const status, const bool messenger)
 {
 #ifdef CONFIG_DATA_RX
     stopRx();
@@ -118,8 +118,13 @@ bool OpMode_RTTY::startTx(const bool messenger)
     txRunning = true;
     encoderFinished = false;
     flushBlocks = 0U;
+#ifdef CONFIG_RTTY
+    // The UI advances the sequence number when it sees this
     if (sms)
-        state.settings.rtty_sms_sequence++;
+        status->rttySmsSent++;
+#else
+    (void)status;
+#endif
     return true;
 }
 
@@ -319,7 +324,7 @@ void OpMode_RTTY::update(rtxStatus_t *const status, const bool newCfg)
         && (status->txDisable == 0U)) {
         if (!sendRequested)
             waitPttRelease = false;
-        if (startTx(sendRequested)) {
+        if (startTx(status, sendRequested)) {
             messengerTx = sendRequested;
             status->opStatus = TX;
         } else if (sendRequested) {

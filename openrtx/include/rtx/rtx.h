@@ -108,6 +108,7 @@ typedef struct
 #endif
 #ifdef CONFIG_RTTY
     char rttyRxText[53];             /**< Received RTTY text             */
+    uint8_t rttySmsSent;             /**< Counts the RTTY SMS sent       */
 #endif
 #ifdef CONFIG_POCSAG
     char pocsagRxText[41];            /**< Received POCSAG page          */

@@ -563,6 +563,9 @@ static struct sms_history_entry pendingSmsHistory;
 static bool pendingSmsHistoryAvailable;
 static uint32_t lastSmsGeneration;
 #endif
+#ifdef CONFIG_RTTY
+static uint8_t lastRttySmsSent; // rtxStatus_t rttySmsSent seen last
+#endif
 
 // UI event queue
 static uint8_t evQueue_rdPos;
@@ -4368,8 +4371,16 @@ void ui_updateFSM(bool *sync_rtx)
     }
     else if(event.type == EVENT_STATUS)
     {
-#ifdef CONFIG_SMS_HISTORY
+#if defined(CONFIG_SMS_HISTORY) || defined(CONFIG_RTTY)
         const rtxStatus_t status = rtx_getCurrentStatus();
+#endif
+#ifdef CONFIG_RTTY
+        // The UI owns the RTTY SMS sequence: advance it by the SMS sent
+        state.settings.rtty_sms_sequence += (uint8_t)(status.rttySmsSent
+                                                      - lastRttySmsSent);
+        lastRttySmsSent = status.rttySmsSent;
+#endif
+#ifdef CONFIG_SMS_HISTORY
         if ((status.smsRxGeneration != lastSmsGeneration) &&
             (status.smsRxText[0] != '\0')) {
             memset(&pendingSmsHistory, 0, sizeof(pendingSmsHistory));

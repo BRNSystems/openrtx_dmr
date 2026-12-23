@@ -208,6 +208,9 @@ void rtx_task()
             const uint32_t smsSource = rtxStatus.smsRxSource;
             const uint32_t smsDestination = rtxStatus.smsRxDestination;
             const uint8_t smsTransport = rtxStatus.smsRxTransport;
+#ifdef CONFIG_RTTY
+            const uint8_t rttySmsSent = rtxStatus.rttySmsSent;
+#endif
             char smsText[SMS_HISTORY_TEXT_SIZE];
             char smsSourceCall[10];
             char smsDestinationCall[10];
@@ -224,6 +227,9 @@ void rtx_task()
             rtxStatus.smsRxSource = smsSource;
             rtxStatus.smsRxDestination = smsDestination;
             rtxStatus.smsRxTransport = smsTransport;
+#ifdef CONFIG_RTTY
+            rtxStatus.rttySmsSent = rttySmsSent;
+#endif
             memcpy(rtxStatus.smsRxText, smsText, sizeof(smsText));
             memcpy(rtxStatus.smsRxSourceCall, smsSourceCall,
                    sizeof(smsSourceCall));
