@@ -78,6 +78,9 @@ typedef struct
     uint16_t masterTxPowerCustom;        // 12-bit DAC APC value for +W-
     bool pulse_pa_hold;                  // OOK/CW: keep PA on, key APC only
     uint16_t pulse_pa_lead_ms;           // OOK/CW: TX start to first pulse
+    int8_t  sqlDbm;                      // Squelch in dBm, core/rssi.h
+    int8_t  rssiOffsetVhf;               // RSSI correction below 300 MHz, dB
+    int8_t  rssiOffsetUhf;               // RSSI correction from 300 MHz, dB
 }
 __attribute__((packed)) settings_t;
 
@@ -135,6 +138,9 @@ static const settings_t default_settings =
     4100U,
     false,                        // OOK/CW: key PA and APC together
     0U,                           // OOK/CW: no delay before first pulse
+    -110,                         // Squelch -110 dBm, the old level 4
+    0,                            // No RSSI correction on VHF
+    0,                            // No RSSI correction on UHF
 };
 
 #endif /* SETTINGS_H */

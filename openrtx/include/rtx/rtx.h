@@ -48,6 +48,11 @@ typedef struct
     uint8_t txPowerLevel;   /**< Master RF power level         */
     uint16_t txPowerCustom; /**< Custom 12-bit APC DAC setting  */
     uint8_t  sqlLevel;      /**< Squelch opening level         */
+#ifdef CONFIG_RSSI_CAL
+    int8_t   sqlDbm;        /**< Squelch opening level, dBm    */
+    int8_t   rssiOffsetVhf; /**< RSSI correction, VHF, dB      */
+    int8_t   rssiOffsetUhf; /**< RSSI correction, UHF, dB      */
+#endif
 
     uint16_t rxToneEn   : 1,  /**< RX CTC/DCS tone enable          */
              rxToneType : 2,  /**< RX tone type, enum toneType     */

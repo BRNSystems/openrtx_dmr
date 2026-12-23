@@ -164,6 +164,11 @@ void *ui_threadFunc(void *arg)
                 rtx_cfg.txPower = masterPower;
 #endif
             rtx_cfg.sqlLevel    = state.settings.sqlLevel;
+#ifdef CONFIG_RSSI_CAL
+            rtx_cfg.sqlDbm        = state.settings.sqlDbm;
+            rtx_cfg.rssiOffsetVhf = state.settings.rssiOffsetVhf;
+            rtx_cfg.rssiOffsetUhf = state.settings.rssiOffsetUhf;
+#endif
             rtx_cfg.rxToneEn    = state.channel.fm.rxToneEn;
             rtx_cfg.rxToneType  = state.channel.fm.rxToneType;
             rtx_cfg.rxTone      = dcs_toneValue(state.channel.fm.rxToneType,
