@@ -39,6 +39,7 @@ path = [
     "subprojects/radio_tool.wrap",
     "subprojects/codec2.wrap",
     "subprojects/XPowersLib.wrap",
+    "subprojects/littlefs.wrap",
     "scripts/uf2families.json",
     "scripts/generate_symbols.py",
 ]
