@@ -6,6 +6,7 @@
 
 #include "core/utils.h"
 #include "drivers/baseband/HR_C6000.h"
+#include <errno.h>
 
 /*
  * Table of HR_C6000 CTCSS tones, used for reverse lookup of tone index to be
@@ -76,4 +77,44 @@ void HR_C6000::sendTone(const uint32_t freq, const uint8_t deviation)
     writeCfgRegister(0xAD, 0x11);
     writeCfgRegister(0x60, 0x00);         // Disable FM transmission
     writeCfgRegister(0x60, 0x80);         // Enable FM transmission, start sending the tone
+}
+
+/*
+ * Physical layer mode and FM copy. The register sequences are in
+ * RadioFoundry docs/spec/modem-hrc6000.md 10.3 (set-up and close of the
+ * symbol transmitter) and 10.6 (FM copy), but not yet in our tree: until
+ * they are, the sessions do not start (docs/progress/m8-hrc6000.md, open
+ * questions 1 and 2).
+ */
+int HR_C6000::startSymbolTx()
+{
+    return -ENOTSUP;
+}
+
+void HR_C6000::stopSymbolTx()
+{
+    // Close sequence and DMR receive set-up (RF 10.3, 10.4 rule 4): open.
+}
+
+void HR_C6000::writeSymbols(const uint8_t half, const uint8_t *data)
+{
+    uint8_t addr = (half == 0) ? 0x00 : SYMBOL_HALF1_ADDR;
+    writeRegs(C6000_SpiOpModes::DATA, addr, data, SYMBOL_HALF_BYTES);
+}
+
+int HR_C6000::startFmCopy()
+{
+    return -ENOTSUP;
+}
+
+void HR_C6000::stopFmCopy()
+{
+    // Close values and receive set-up (RF 10.6): open.
+}
+
+void HR_C6000::readFmCopy(const size_t first, uint8_t *data,
+                          const size_t count)
+{
+    uint16_t addr = FM_COPY_ADDR + (2 * first);
+    readRegs16(C6000_SpiOpModes::DATA, addr, data, 2 * count);
 }

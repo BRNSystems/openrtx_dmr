@@ -21,6 +21,15 @@ enum class C6000_SpiOpModes : uint8_t
     AMBE1K = 7      ///< AMBE1000 configuration register.
 };
 
+/*
+ * System interrupt flags, register 0x82: bit 1 is raised each time the FM
+ * copy has filled one of its two halves, every 32 ms. RadioFoundry
+ * docs/spec/modem-hrc6000.md 10.6 at 4f755642
+ * (https://github.com/RadioFoundry/RadioFoundry), see docs/hardware-facts.md
+ * section 3. Flags are cleared by writing them to register 0x83.
+ */
+#define HR_C6000_REG82_FM_COPY 0x02
+
 class HR_C6000 : public HR_Cx000 < C6000_SpiOpModes >
 {
 public:
@@ -76,7 +85,108 @@ public:
      */
     void sendTone(const uint32_t freq, const uint8_t deviation);
 
+    /**
+     * Put the chip in physical layer mode, to transmit the 4FSK symbols
+     * written with writeSymbols() at 4800 symbols/s.
+     *
+     * @return 0 on success, -ENOTSUP while the set-up sequence of
+     * modem-hrc6000.md 10.3 is not documented in our tree.
+     */
+    int startSymbolTx();
+
+    /**
+     * Leave physical layer mode and restore the DMR receive set-up.
+     */
+    void stopSymbolTx();
+
+    /**
+     * Write one half of the physical layer TX RAM, page 2 0x00-0x23 or
+     * 0x24-0x47: the symbols of one 30 ms slot, four per byte.
+     *
+     * @param half: TX RAM half, 0 or 1.
+     * @param data: SYMBOL_HALF_BYTES bytes of packed symbols.
+     */
+    void writeSymbols(const uint8_t half, const uint8_t *data);
+
+    /**
+     * Start copying the output of the chip's FM demodulator to its RAM, two
+     * halves of FM_COPY_HALF_SAMPLES samples at 8 kHz.
+     *
+     * @return 0 on success, -ENOTSUP while the set-up values of
+     * modem-hrc6000.md 10.6 are not documented in our tree.
+     */
+    int startFmCopy();
+
+    /**
+     * Stop the FM copy and restore the receive set-up.
+     */
+    void stopFmCopy();
+
+    /**
+     * Read samples of the FM copy, page 2 from 0x030, 16-bit big endian,
+     * the two halves one after the other.
+     *
+     * @param first: index of the first sample, from 0 to
+     * 2 * FM_COPY_HALF_SAMPLES - 1.
+     * @param data: destination, 2 bytes per sample.
+     * @param count: number of samples.
+     */
+    void readFmCopy(const size_t first, uint8_t *data, const size_t count);
+
+    /**
+     * Read the system interrupt flags, register 0x82.
+     *
+     * @return the flags, HR_C6000_REG82_* bits.
+     */
+    inline uint8_t sysInterrupts()
+    {
+        return readCfgRegister(0x82);
+    }
+
+    /**
+     * Clear system interrupt flags, register 0x83.
+     *
+     * @param flags: the flags to clear, HR_C6000_REG82_* bits.
+     */
+    inline void clearSysInterrupts(const uint8_t flags)
+    {
+        writeCfgRegister(0x83, flags);
+    }
+
+    /// Bytes in a TX RAM half: 144 symbols of 2 bits, one slot (RF 10.3).
+    static constexpr size_t SYMBOL_HALF_BYTES = 36;
+    /// Samples in an FM copy half, 32 ms at 8 kHz (RF 10.6).
+    static constexpr size_t FM_COPY_HALF_SAMPLES = 256;
+
 private:
+
+    /**
+     * Read consecutive registers with 16-bit addresses, in one burst.
+     *
+     * @param opMode: register page.
+     * @param addr: first register address.
+     * @param data: destination for the register values.
+     * @param len: number of registers to read.
+     */
+    void readRegs16(const C6000_SpiOpModes opMode, const uint16_t addr,
+                    uint8_t *data, const size_t len)
+    {
+        uint8_t cmd[3];
+
+        cmd[0] = SPI_FLAGS_READ | SPI_FLAGS_EXTD
+               | static_cast< uint8_t >(opMode);
+        cmd[1] = addr & 0xFF;
+        cmd[2] = (addr >> 8) & 0x07;
+
+        ScopedChipSelect cs(uSpi, uCs);
+        spi_send(uSpi, cmd, sizeof(cmd));
+        spi_receive(uSpi, data, len);
+    }
+
+    /// Second TX RAM half, page 2 (RF 10.3).
+    static constexpr uint8_t SYMBOL_HALF1_ADDR = 0x24;
+    /// First FM copy sample, page 2 (RF 10.6).
+    static constexpr uint16_t FM_COPY_ADDR = 0x030;
 
     /**
      * Write a register with 16-bit address.
