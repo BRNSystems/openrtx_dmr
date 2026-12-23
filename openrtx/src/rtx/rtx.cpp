@@ -208,6 +208,8 @@ void rtx_task()
             const uint32_t smsSource = rtxStatus.smsRxSource;
             const uint32_t smsDestination = rtxStatus.smsRxDestination;
             const uint8_t smsTransport = rtxStatus.smsRxTransport;
+            // The CW mode sets the keying, not the configuration
+            const bool cwCarrierKeying = rtxStatus.cwCarrierKeying;
 #ifdef CONFIG_RTTY
             const uint8_t rttySmsSent = rtxStatus.rttySmsSent;
 #endif
@@ -227,6 +229,7 @@ void rtx_task()
             rtxStatus.smsRxSource = smsSource;
             rtxStatus.smsRxDestination = smsDestination;
             rtxStatus.smsRxTransport = smsTransport;
+            rtxStatus.cwCarrierKeying = cwCarrierKeying;
 #ifdef CONFIG_RTTY
             rtxStatus.rttySmsSent = rttySmsSent;
 #endif

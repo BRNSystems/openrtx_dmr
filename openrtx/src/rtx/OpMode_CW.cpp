@@ -384,8 +384,6 @@ void OpMode_CW::update(rtxStatus_t *const status, const bool newCfg)
             status->opStatus = OFF;
         }
     } else if (transmitting) {
-        // A reconfiguration copies the setting back in: keep audio keying
-        setCarrierKeying(status, false);
         updateTx(status);
     } else if (!ptt && (state.settings.cw_keying == CW_KEYING_AUDIO)) {
 #ifdef CONFIG_DATA_RX

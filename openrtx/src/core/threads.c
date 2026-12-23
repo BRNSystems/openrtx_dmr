@@ -179,8 +179,6 @@ void *ui_threadFunc(void *arg)
             rtx_cfg.txTone      = dcs_toneValue(state.channel.fm.txToneType,
                                                 state.channel.fm.txTone);
             rtx_cfg.toneEn      = state.tone_enabled;
-            rtx_cfg.cwCarrierKeying =
-                state.settings.cw_keying != CW_KEYING_AUDIO;
             rtx_cfg.pulsePaHold = state.settings.pulse_pa_hold;
 
             // Enable Tx if channel allows it and we are in UI main screen

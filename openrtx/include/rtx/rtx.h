@@ -58,7 +58,7 @@ typedef struct
              txTone     : 13; /**< TX CTCSS tone (0.1 Hz) or DCS code */
 
     bool     toneEn;
-    bool     cwCarrierKeying;            /**< CW PA keyed by pulse timer  */
+    bool     cwCarrierKeying;            /**< CW PA keyed, set by CW mode */
     bool     pulsePaHold;                /**< OOK/CW: PA on, key APC only */
 
     uint8_t smsTxRequest;                /**< rtx_requestSmsTx() request  */
