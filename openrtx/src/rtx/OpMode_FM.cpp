@@ -158,7 +158,8 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
     switch(status->opStatus)
     {
         case RX:
-            if(radio_checkRxDigitalSquelch())
+            // The detector flags of a tone type not armed mean nothing
+            if((status->rxToneEn == 1) && radio_checkRxDigitalSquelch())
             {
                 platform_ledOn(GREEN);  // Red + green LEDs ("orange"): tone squelch open
                 platform_ledOn(RED);
