@@ -3497,19 +3497,21 @@ void ui_updateFSM(bool *sync_rtx)
                                     !state.settings.pulse_pa_hold;
                             break;
                         case R_PULSE_PA_LEAD: {
-                            uint16_t *lead = &state.settings.pulse_pa_lead_ms;
+                            // A copy: settings_t is packed
+                            uint16_t lead = state.settings.pulse_pa_lead_ms;
                             if (msg.keys & KEY_UP || msg.keys & KEY_RIGHT ||
                                 msg.keys & KNOB_RIGHT) {
-                                if (*lead < PULSE_PA_LEAD_MAX_MS)
-                                    *lead += PULSE_PA_LEAD_STEP_MS;
+                                if (lead < PULSE_PA_LEAD_MAX_MS)
+                                    lead += PULSE_PA_LEAD_STEP_MS;
                             } else if (msg.keys & KEY_DOWN ||
                                        msg.keys & KEY_LEFT ||
                                        msg.keys & KNOB_LEFT) {
-                                if (*lead >= PULSE_PA_LEAD_STEP_MS)
-                                    *lead -= PULSE_PA_LEAD_STEP_MS;
+                                if (lead >= PULSE_PA_LEAD_STEP_MS)
+                                    lead -= PULSE_PA_LEAD_STEP_MS;
                                 else
-                                    *lead = 0U;
+                                    lead = 0U;
                             }
+                            state.settings.pulse_pa_lead_ms = lead;
                             break;
                         }
 #endif
