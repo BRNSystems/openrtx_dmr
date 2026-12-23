@@ -49,11 +49,13 @@ typedef struct
     uint16_t txPowerCustom; /**< Custom 12-bit APC DAC setting  */
     uint8_t  sqlLevel;      /**< Squelch opening level         */
 
-    uint16_t rxToneEn : 1,  /**< RX CTC/DCS tone enable        */
-             rxTone   : 15; /**< RX CTC/DCS tone               */
+    uint16_t rxToneEn   : 1,  /**< RX CTC/DCS tone enable          */
+             rxToneType : 2,  /**< RX tone type, enum toneType     */
+             rxTone     : 13; /**< RX CTCSS tone (0.1 Hz) or DCS code */
 
-    uint16_t txToneEn : 1,  /**< TX CTC/DCS tone enable        */
-             txTone   : 15; /**< TX CTC/DCS tone               */
+    uint16_t txToneEn   : 1,  /**< TX CTC/DCS tone enable          */
+             txToneType : 2,  /**< TX tone type, enum toneType     */
+             txTone     : 13; /**< TX CTCSS tone (0.1 Hz) or DCS code */
 
     bool     toneEn;
     bool     cwCarrierKeying;            /**< CW PA keyed by pulse timer  */

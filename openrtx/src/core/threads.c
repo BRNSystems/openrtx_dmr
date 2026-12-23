@@ -20,6 +20,7 @@
 #include "rtx/rtx.h"
 #include <string.h>
 #include "core/utils.h"
+#include "core/dcs.h"
 #include "core/input.h"
 #include "core/backup.h"
 #include "core/gps.h"
@@ -161,9 +162,13 @@ void *ui_threadFunc(void *arg)
 #endif
             rtx_cfg.sqlLevel    = state.settings.sqlLevel;
             rtx_cfg.rxToneEn    = state.channel.fm.rxToneEn;
-            rtx_cfg.rxTone      = ctcss_tone[state.channel.fm.rxTone];
+            rtx_cfg.rxToneType  = state.channel.fm.rxToneType;
+            rtx_cfg.rxTone      = dcs_toneValue(state.channel.fm.rxToneType,
+                                                state.channel.fm.rxTone);
             rtx_cfg.txToneEn    = state.channel.fm.txToneEn;
-            rtx_cfg.txTone      = ctcss_tone[state.channel.fm.txTone];
+            rtx_cfg.txToneType  = state.channel.fm.txToneType;
+            rtx_cfg.txTone      = dcs_toneValue(state.channel.fm.txToneType,
+                                                state.channel.fm.txTone);
             rtx_cfg.toneEn      = state.tone_enabled;
             rtx_cfg.cwCarrierKeying =
                 state.settings.cw_keying != CW_KEYING_AUDIO;

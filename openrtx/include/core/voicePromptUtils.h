@@ -98,11 +98,12 @@ character by character.
 void vp_announceText(const char *text, const enum vpQueueFlags flags);
 
 /**
+ * Announce the RX and TX tones of a channel, CTCSS or DCS.
  *
+ * @param fm: FM information of the channel.
+ * @param flags: queue flags.
  */
-void vp_announceCTCSS(const bool rxToneEnabled, const uint8_t rxTone,
-                      const bool txToneEnabled, const uint8_t txTone,
-                      const enum vpQueueFlags flags);
+void vp_announceCTCSS(const fmInfo_t *fm, const enum vpQueueFlags flags);
 
 /**
  *

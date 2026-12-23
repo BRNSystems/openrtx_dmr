@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "core/dcs.h"
 #include "interfaces/platform.h"
 #include "interfaces/cps_io.h"
 #include "interfaces/delays.h"
@@ -164,11 +165,12 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
             // Print Bandwidth, Tone and encdec info
             if (tone_tx_enable || tone_rx_enable)
             {
-                uint16_t tone = ctcss_tone[last_state.channel.fm.txTone];
+                char tone[DCS_TONE_NAME_SIZE];
+                dcs_toneName(last_state.channel.fm.txToneType,
+                             last_state.channel.fm.txTone, tone);
                 _ui_printFitted(layout.line2_pos, layout.line2_font,
                                 TEXT_ALIGN_CENTER, color_white,
-                                _ui_lineWidth(), "%s %d.%d %s", bw_str,
-                                (tone / 10), (tone % 10),
+                                _ui_lineWidth(), "%s %s %s", bw_str, tone,
                                 _ui_getToneEnabledString(tone_tx_enable,
                                                          tone_rx_enable,
                                                          true));

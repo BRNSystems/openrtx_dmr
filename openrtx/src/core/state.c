@@ -17,6 +17,7 @@
 #include "interfaces/nvmem.h"
 #include "interfaces/delays.h"
 #include "core/crc.h"
+#include "core/cps.h"
 #include "rtx/rtx.h"
 
 // Settings and VFO are saved once a change has been stable this long
@@ -65,6 +66,8 @@ void state_init()
     if (vfoRet < 0) {
         state.channel = cps_getDefaultChannel();
     }
+
+    cps_checkTones(&state.channel);
 
 #ifdef ENABLE_STDIO
     bootSettingsRet = settingsRet;

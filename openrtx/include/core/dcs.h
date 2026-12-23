@@ -47,6 +47,39 @@ extern const uint16_t dcs_codes[DCS_CODE_NUM];
 uint32_t dcs_word(const uint16_t code);
 
 /**
+ * Check that a tone type and index name an existing tone.
+ *
+ * @param type: tone type, enum toneType.
+ * @param index: index in ctcss_tone[] or dcs_codes[].
+ * @return true if the tone exists.
+ */
+bool dcs_toneValid(const uint8_t type, const uint8_t index);
+
+/**
+ * Value of a tone for the radio: the CTCSS frequency in tenths of Hz, or the
+ * DCS code.
+ *
+ * @param type: tone type, enum toneType, valid.
+ * @param index: index in ctcss_tone[] or dcs_codes[], valid.
+ * @return the tone value.
+ */
+uint16_t dcs_toneValue(const uint8_t type, const uint8_t index);
+
+/**
+ * Name of a tone: "88.5" for a CTCSS tone, "D023N" or "D023I" for a DCS code.
+ *
+ * @param type: tone type, enum toneType, valid.
+ * @param index: index in ctcss_tone[] or dcs_codes[], valid.
+ * @param buf: destination, at least DCS_TONE_NAME_SIZE bytes.
+ */
+void dcs_toneName(const uint8_t type, const uint8_t index, char *buf);
+
+/**
+ * Size of the buffer dcs_toneName() fills, terminator included.
+ */
+#define DCS_TONE_NAME_SIZE 6
+
+/**
  * Step a tone through every CTCSS tone, then every DCS code normal, then
  * every DCS code inverted, wrapping around at both ends. A type or index out
  * of range restarts from the first CTCSS tone.

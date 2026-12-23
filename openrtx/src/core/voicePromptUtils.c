@@ -9,6 +9,7 @@
  * building blocks in voicePrompts.h/c.
  */
 
+#include "core/dcs.h"
 #include "core/voicePromptUtils.h"
 
 #include "core/state.h"
@@ -239,9 +240,7 @@ void vp_announceChannelSummary(const channel_t *channel,
                 addSilenceIfNeeded(localFlags);
 
                 if (channel->fm.rxToneEn || channel->fm.txToneEn) {
-                    vp_announceCTCSS(channel->fm.rxToneEn, channel->fm.rxTone,
-                                     channel->fm.txToneEn, channel->fm.txTone,
-                                     localFlags);
+                    vp_announceCTCSS(&channel->fm, localFlags);
                 }
             } break;
 
@@ -342,13 +341,24 @@ void vp_announceText(const char *text, const enum vpQueueFlags flags)
     playIfNeeded(flags);
 }
 
-void vp_announceCTCSS(const bool rxToneEnabled, const uint8_t rxTone,
-                      const bool txToneEnabled, const uint8_t txTone,
-                      const enum vpQueueFlags flags)
+/*
+ * Queue a tone: its frequency in Hz for CTCSS, its name for DCS.
+ */
+static void queueTone(const uint8_t type, const uint8_t index)
+{
+    char buffer[DCS_TONE_NAME_SIZE];
+
+    dcs_toneName(type, index, buffer);
+    vp_queueString(buffer, vpAnnounceCommonSymbols);
+    if (type == TONE_CTCSS)
+        vp_queuePrompt(PROMPT_HERTZ);
+}
+
+void vp_announceCTCSS(const fmInfo_t *fm, const enum vpQueueFlags flags)
 {
     clearCurrPromptIfNeeded(flags);
 
-    if ((rxToneEnabled == false) && (txToneEnabled == false)) {
+    if ((fm->rxToneEn == 0) && (fm->txToneEn == 0)) {
         if (flags & vpqIncludeDescriptions)
             vp_queuePrompt(PROMPT_TONE);
 
@@ -357,47 +367,33 @@ void vp_announceCTCSS(const bool rxToneEnabled, const uint8_t rxTone,
         return;
     }
 
-    char buffer[16] = "\0";
-
     // If the rx and tx tones are the same and both are enabled, just say Tone.
-    if ((rxToneEnabled && txToneEnabled) && (rxTone == txTone)) {
+    if (fm->rxToneEn && fm->txToneEn && (fm->rxTone == fm->txTone)
+        && (fm->rxToneType == fm->txToneType)) {
         if (flags & vpqIncludeDescriptions)
             vp_queuePrompt(PROMPT_TONE);
 
-        uint16_t tone = ctcss_tone[rxTone];
-        sniprintf(buffer, sizeof(buffer), "%d.%d", (tone / 10), (tone % 10));
-
-        vp_queueString(buffer, vpAnnounceCommonSymbols);
-        vp_queuePrompt(PROMPT_HERTZ);
+        queueTone(fm->rxToneType, fm->rxTone);
         playIfNeeded(flags);
-
         return;
     }
 
     // Speak the individual rx and tx tones.
-    if (rxToneEnabled) {
+    if (fm->rxToneEn) {
         if (flags & vpqIncludeDescriptions) {
             vp_queuePrompt(PROMPT_RECEIVE);
             vp_queuePrompt(PROMPT_TONE);
         }
 
-        uint16_t tone = ctcss_tone[rxTone];
-        sniprintf(buffer, sizeof(buffer), "%d.%d", (tone / 10), (tone % 10));
-
-        vp_queueString(buffer, vpAnnounceCommonSymbols);
-        vp_queuePrompt(PROMPT_HERTZ);
+        queueTone(fm->rxToneType, fm->rxTone);
     }
-    if (txToneEnabled) {
+    if (fm->txToneEn) {
         if (flags & vpqIncludeDescriptions) {
             vp_queuePrompt(PROMPT_TRANSMIT);
             vp_queuePrompt(PROMPT_TONE);
         }
 
-        uint16_t tone = ctcss_tone[txTone];
-        sniprintf(buffer, sizeof(buffer), "%d.%d", (tone / 10), (tone % 10));
-
-        vp_queueString(buffer, vpAnnounceCommonSymbols);
-        vp_queuePrompt(PROMPT_HERTZ);
+        queueTone(fm->txToneType, fm->txTone);
     }
 
     playIfNeeded(flags);

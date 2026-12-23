@@ -117,8 +117,11 @@ typedef struct
             rxTone   : 7;   //< RX CTC/DCS tone index
     uint8_t txToneEn : 1,   //< TX CTC/DCS tone enable
             txTone   : 7;   //< TX CTC/DCS tone index
+    uint8_t rxToneType : 2, //< RX tone type, enum toneType
+            txToneType : 2, //< TX tone type, enum toneType
+            _reserved  : 4;
 }
-__attribute__((packed)) fmInfo_t; // 2B
+__attribute__((packed)) fmInfo_t; // 3B
 
 
 
@@ -329,6 +332,15 @@ __attribute__((packed)) cps_header_t; // 88B
  * the running hardware on limitations.
  */
 channel_t cps_getDefaultChannel();
+
+/**
+ * Reset the FM tones of a channel read from storage to the first CTCSS tone
+ * when their type or index names no tone, as in a VFO or codeplug written
+ * before the tone type existed.
+ *
+ * @param channel: channel to check.
+ */
+void cps_checkTones(channel_t *channel);
 
 /**
  * Give a channel switched to DMR or DMR2 the DMR defaults: colour code 1,

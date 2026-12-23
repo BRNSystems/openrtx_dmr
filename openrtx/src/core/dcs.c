@@ -50,9 +50,47 @@ static uint8_t toneCount(const uint8_t type)
     return (type == TONE_CTCSS) ? CTCSS_FREQ_NUM : DCS_CODE_NUM;
 }
 
+bool dcs_toneValid(const uint8_t type, const uint8_t index)
+{
+    return (type <= TONE_DCS_INV) && (index < toneCount(type));
+}
+
+uint16_t dcs_toneValue(const uint8_t type, const uint8_t index)
+{
+    if (type == TONE_CTCSS)
+        return ctcss_tone[index];
+
+    return dcs_codes[index];
+}
+
+void dcs_toneName(const uint8_t type, const uint8_t index, char *buf)
+{
+    const uint16_t value = dcs_toneValue(type, index);
+
+    if (type == TONE_CTCSS) {
+        // Up to 254.1 Hz: four digits with the point, no leading zero
+        char *p = buf;
+        if (value >= 1000U)
+            *p++ = (char)('0' + (value / 1000U));
+        *p++ = (char)('0' + ((value / 100U) % 10U));
+        *p++ = (char)('0' + ((value / 10U) % 10U));
+        *p++ = '.';
+        *p++ = (char)('0' + (value % 10U));
+        *p = '\0';
+        return;
+    }
+
+    buf[0] = 'D';
+    buf[1] = (char)('0' + ((value >> 6) & 0x7U));
+    buf[2] = (char)('0' + ((value >> 3) & 0x7U));
+    buf[3] = (char)('0' + (value & 0x7U));
+    buf[4] = (type == TONE_DCS_INV) ? 'I' : 'N';
+    buf[5] = '\0';
+}
+
 void dcs_stepTone(uint8_t *type, uint8_t *index, const bool up)
 {
-    if ((*type > TONE_DCS_INV) || (*index >= toneCount(*type))) {
+    if (!dcs_toneValid(*type, *index)) {
         *type = TONE_CTCSS;
         *index = 0;
         return;

@@ -62,6 +62,7 @@
 #include "core/battery.h"
 #include "core/input.h"
 #include "core/utils.h"
+#include "core/dcs.h"
 #include "hwconfig.h"
 #include "core/voicePromptUtils.h"
 #include "core/beeps.h"
@@ -993,6 +994,7 @@ static int _ui_fsm_loadChannel(int16_t channel_index, bool *sync_rtx)
     }
 
     int result = cps_readChannel(&channel, channel_index);
+    cps_checkTones(&channel);
     // Read successful and channel is valid
     if((result != -1) && _ui_channel_valid(&channel))
     {
@@ -1287,6 +1289,32 @@ int _ui_handleToneSelectScroll(bool direction_up)
     return 1;
 }
 
+/*
+ * Step the RX and TX tone of the channel together: through CTCSS, DCS and
+ * inverted DCS on radios with DCS, through CTCSS alone on the others.
+ */
+static void _ui_stepTone(const bool up)
+{
+    fmInfo_t *fm = &state.channel.fm;
+    uint8_t type = fm->txToneType;
+    uint8_t index = fm->txTone;
+
+#ifdef CONFIG_DCS
+    dcs_stepTone(&type, &index, up);
+#else
+    type = TONE_CTCSS;
+    if (up)
+        index = (index + 1U) % CTCSS_FREQ_NUM;
+    else
+        index = (index == 0U) ? (CTCSS_FREQ_NUM - 1U) : (index - 1U);
+#endif
+
+    fm->rxToneType = type;
+    fm->txToneType = type;
+    fm->rxTone = index;
+    fm->txTone = index;
+}
+
 static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
 {
     // If there is no keyboard left and right select the menu entry to edit
@@ -1319,10 +1347,8 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
             {
                 _ui_handleToneSelectScroll(true);
                 *sync_rtx                 = true;
-                vp_announceCTCSS(
-                    state.channel.fm.rxToneEn, state.channel.fm.rxTone,
-                    state.channel.fm.txToneEn, state.channel.fm.txTone,
-                    queueFlags | vpqIncludeDescriptions);
+                vp_announceCTCSS(&state.channel.fm,
+                                 queueFlags | vpqIncludeDescriptions);
             }
 #ifdef CONFIG_DMR
             else if (rtx_isDmrMode(state.channel.mode))
@@ -1343,23 +1369,9 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
 #endif
             if (state.channel.mode == OPMODE_FM)
             {
-                if (state.channel.fm.txTone == 0)
-                {
-                    state.channel.fm.txTone = CTCSS_FREQ_NUM-1;
-                }
-                else
-                {
-                    state.channel.fm.txTone--;
-                }
-
-                state.channel.fm.txTone %= CTCSS_FREQ_NUM;
-                state.channel.fm.rxTone = state.channel.fm.txTone;
+                _ui_stepTone(false);
                 *sync_rtx = true;
-                vp_announceCTCSS(state.channel.fm.rxToneEn,
-                                 state.channel.fm.rxTone,
-                                 state.channel.fm.txToneEn,
-                                 state.channel.fm.txTone,
-                                 queueFlags);
+                vp_announceCTCSS(&state.channel.fm, queueFlags);
             }
             break;
 
@@ -1373,15 +1385,10 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
 #endif
             if(state.channel.mode == OPMODE_FM)
             {
-                state.channel.fm.txTone++;
-                state.channel.fm.txTone %= CTCSS_FREQ_NUM;
-                state.channel.fm.rxTone = state.channel.fm.txTone;
+                _ui_stepTone(true);
                 *sync_rtx = true;
-                vp_announceCTCSS(state.channel.fm.rxToneEn,
-                                 state.channel.fm.rxTone,
-                                 state.channel.fm.txToneEn,
-                                 state.channel.fm.txTone,
-                                 queueFlags |vpqIncludeDescriptions);
+                vp_announceCTCSS(&state.channel.fm,
+                                 queueFlags | vpqIncludeDescriptions);
             }
             break;
         case 4:
@@ -4174,25 +4181,11 @@ void ui_updateFSM(bool *sync_rtx)
                     {
                         case CTCSS_Tone:
                             if (msg.keys & KEY_DOWN || msg.keys & KNOB_LEFT)
-                            {
-                                if (state.channel.fm.txTone == 0)
-                                {
-                                    state.channel.fm.txTone =
-                                        CTCSS_FREQ_NUM - 1;
-                                }
-                                else
-                                {
-                                    state.channel.fm.txTone--;
-                                }
-                            }
+                                _ui_stepTone(false);
                             else if (msg.keys & KEY_UP || msg.keys & KNOB_RIGHT)
-                            {
-                                state.channel.fm.txTone++;
-                            } else if (msg.keys & KEY_ENTER) {
+                                _ui_stepTone(true);
+                            else if (msg.keys & KEY_ENTER)
                                 ui_state.edit_mode = false;
-                            }
-                            state.channel.fm.txTone %= CTCSS_FREQ_NUM;
-                            state.channel.fm.rxTone = state.channel.fm.txTone;
                             *sync_rtx = true;
                             break;
                         case CTCSS_Enabled:

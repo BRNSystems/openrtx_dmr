@@ -8,6 +8,8 @@
 #include "calibration/calibInfo_Mod17.h"
 #include <string.h>
 #include "core/crc.h"
+#include "core/cps.h"
+#include "core/dcs.h"
 #include "flash.h"
 
 /*
@@ -120,6 +122,8 @@ int nvm_readVfoChannelData(channel_t *channel)
     channel->fm.rxTone    = 0; //and no ctcss/dcs selected
     channel->fm.txToneEn  = 0;
     channel->fm.txTone    = 0;
+    channel->fm.rxToneType = TONE_CTCSS;
+    channel->fm.txToneType = TONE_CTCSS;
 
     return 0;
 }

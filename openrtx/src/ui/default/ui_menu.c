@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "core/dcs.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -1195,8 +1196,10 @@ int _ui_getFMValueName(char* buf, uint8_t max_len, uint8_t index)
 
     switch (index) {
         case CTCSS_Tone: {
-            uint16_t tone = ctcss_tone[last_state.channel.fm.txTone];
-            sniprintf(buf, max_len, "%d.%d", (tone / 10), (tone % 10));
+            char tone[DCS_TONE_NAME_SIZE];
+            dcs_toneName(last_state.channel.fm.txToneType,
+                         last_state.channel.fm.txTone, tone);
+            sniprintf(buf, max_len, "%s", tone);
             break;
         }
 
@@ -2261,12 +2264,14 @@ static void drawMacroRow1(const ui_state_t *ui_state, const uint16_t y)
     const char *values[MACRO_COLUMNS] = { NULL, NULL, NULL };
 
     if (last_state.channel.mode == OPMODE_FM) {
-        uint16_t ctcss = ctcss_tone[last_state.channel.fm.txTone];
-        sniprintf(tone, sizeof(tone), "%s %u.%u",
+        char name[DCS_TONE_NAME_SIZE];
+        dcs_toneName(last_state.channel.fm.txToneType,
+                     last_state.channel.fm.txTone, name);
+        sniprintf(tone, sizeof(tone), "%s %s",
                   _ui_getToneEnabledString(last_state.channel.fm.txToneEn,
                                            last_state.channel.fm.rxToneEn,
                                            true),
-                  ctcss / 10, ctcss % 10);
+                  name);
         values[0] = tone;
         values[1] = "T-";
         values[2] = "T+";

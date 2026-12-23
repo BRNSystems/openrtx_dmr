@@ -6,6 +6,7 @@
 
 #include "interfaces/platform.h"
 #include "core/cps.h"
+#include "core/dcs.h"
 #include <string.h>
 
 #define DMR_DEFAULT_CC 1 ///< Colour code of a new DMR channel or VFO.
@@ -48,6 +49,8 @@ channel_t cps_getDefaultChannel()
     channel.fm.rxTone   = 0; //and no ctcss/dcs selected
     channel.fm.txToneEn = 0;
     channel.fm.txTone   = 0;
+    channel.fm.rxToneType = TONE_CTCSS;
+    channel.fm.txToneType = TONE_CTCSS;
     return channel;
 }
 
@@ -57,4 +60,19 @@ void cps_setDmrDefaults(channel_t *channel)
     channel->dmr.rxColorCode = DMR_DEFAULT_CC;
     channel->dmr.txColorCode = DMR_DEFAULT_CC;
     channel->dmr.dmr_timeslot = 1;
+}
+
+void cps_checkTones(channel_t *channel)
+{
+    fmInfo_t *fm = &channel->fm;
+
+    if (!dcs_toneValid(fm->rxToneType, fm->rxTone)) {
+        fm->rxToneType = TONE_CTCSS;
+        fm->rxTone = 0;
+    }
+
+    if (!dcs_toneValid(fm->txToneType, fm->txTone)) {
+        fm->txToneType = TONE_CTCSS;
+        fm->txTone = 0;
+    }
 }
