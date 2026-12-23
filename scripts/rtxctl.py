@@ -29,6 +29,10 @@ The protocol is described in openrtx/include/core/hostlink.h. Examples:
     rtxctl.py nvm
     rtxctl.py backup backups/2026-12-23
     rtxctl.py restore backups/2026-12-23 "External flash" --yes
+    rtxctl.py ls /log
+    rtxctl.py get /log/current.txt
+    rtxctl.py put notes.txt /notes.txt
+    rtxctl.py log
 """
 
 from __future__ import annotations
@@ -73,6 +77,15 @@ CMD_NVM_INFO = 0x30
 CMD_NVM_READ = 0x31
 CMD_NVM_ERASE = 0x32
 CMD_NVM_WRITE = 0x33
+CMD_FS_INFO = 0x50
+CMD_FS_LIST = 0x51
+CMD_FS_STAT = 0x52
+CMD_FS_READ = 0x53
+CMD_FS_WRITE = 0x54
+CMD_FS_REMOVE = 0x55
+CMD_FS_MKDIR = 0x56
+CMD_FS_RENAME = 0x57
+CMD_FS_FORMAT = 0x58
 
 EVT_MESSAGE = 0x40
 EVT_DMR_DATA = 0x41
@@ -100,6 +113,14 @@ NVM_READ_MAX = 512
 NVM_WRITE_MAX = 256
 NVM_WRITE = 0x01
 NVM_ERASE = 0x02
+FS_READ_MAX = 512
+FS_WRITE_MAX = 256
+FS_PATH_MAX = 127
+FS_FORMAT_WORD = b"FORMAT"
+FS_TYPE_FILE = 1
+FS_TYPE_DIR = 2
+LOG_CURRENT = "/log/current.txt"   # openrtx/include/core/log.h
+LOG_PREVIOUS = "/log/previous.txt"
 
 SAP_IP = 0x04
 SAP_PROPRIETARY = 0x09
@@ -142,19 +163,30 @@ DEFAULT_PORTS = ("/tmp/openrtx_hostlink", "/dev/ttyACM0")
 # enum hostlinkStatus: Linux errno numbers, whatever the PC runs
 STATUS_NAMES = {
     1: "not in the right mode (EPERM)",
-    2: "no such NVM area (ENOENT)",
+    2: "no such file or NVM area (ENOENT)",
     5: "error (EIO)",
+    9: "file not open for that (EBADF)",
     11: "try again (EAGAIN)",
     12: "out of memory (ENOMEM)",
     16: "busy (EBUSY)",
+    17: "file exists (EEXIST)",
+    19: "no file system on the radio: rtxctl.py fs-format (ENODEV)",
+    20: "not a directory (ENOTDIR)",
+    21: "is a directory (EISDIR)",
     22: "invalid argument (EINVAL)",
+    27: "file too large (EFBIG)",
+    28: "file system full (ENOSPC)",
     34: "out of range (ERANGE)",
+    36: "name too long (ENAMETOOLONG)",
+    39: "directory not empty (ENOTEMPTY)",
     95: "not supported (ENOTSUP)",
     110: "repeater did not answer (ETIMEDOUT)",
     125: "canceled (ECANCELED)",
 }
 ENOENT = 2
 EBUSY = 16
+ENODEV = 19
+EINVAL = 22
 
 
 def status_text(status: int) -> str:
@@ -1152,6 +1184,181 @@ def cmd_restore(link: Link, args) -> None:
           "Restart the radio now.")
 
 
+# -- Files on the radio's flash file system ----------------------------------
+
+FS_TIMEOUT_S = 5.0  # A change may erase blocks, up to 0.4 s each on a W25Q
+
+
+@dataclass
+class FsEntry:
+    name: str
+    type: int
+    size: int
+
+    @property
+    def is_dir(self) -> bool:
+        return self.type == FS_TYPE_DIR
+
+
+def fs_path(path: str) -> bytes:
+    raw = path.encode()
+    if not raw.startswith(b"/") or len(raw) > FS_PATH_MAX or b"\0" in raw:
+        raise LinkError(f"{path!r}: paths start with / and have up to "
+                        f"{FS_PATH_MAX} bytes")
+    return raw
+
+
+def fs_usage(link) -> tuple[int, int, int]:
+    """Block size, block count and blocks in use of the volume."""
+    return struct.unpack("<III", link.command(CMD_FS_INFO))
+
+
+def fs_list(link, path: str = "/") -> list[FsEntry]:
+    raw = fs_path(path)
+    entries = []
+    while True:
+        resp = link.command(CMD_FS_LIST, struct.pack("<H", len(entries)) + raw)
+        if not resp:
+            return entries
+        i = 0
+        while i < len(resp):
+            ftype, size, name_len = struct.unpack("<BIB", resp[i:i + 6])
+            name = resp[i + 6:i + 6 + name_len].decode(errors="replace")
+            entries.append(FsEntry(name, ftype, size))
+            i += 6 + name_len
+
+
+def fs_stat(link, path: str) -> FsEntry:
+    ftype, size = struct.unpack("<BI", link.command(CMD_FS_STAT,
+                                                    fs_path(path)))
+    return FsEntry(path.rstrip("/").rsplit("/", 1)[-1] or "/", ftype, size)
+
+
+def fs_read(link, path: str) -> bytes:
+    raw = fs_path(path)
+    data = bytearray()
+    while True:
+        chunk = link.command(CMD_FS_READ, struct.pack(
+            "<IH", len(data), FS_READ_MAX) + raw)
+        data += chunk
+        if len(chunk) < FS_READ_MAX:
+            return bytes(data)
+
+
+def fs_write_file(link, path: str, data: bytes) -> None:
+    """Write data to path in chunks; each appends at the end of the file."""
+    raw = fs_path(path)
+    head = struct.pack("<B", len(raw)) + raw
+    offset = 0
+    while True:
+        chunk = data[offset:offset + FS_WRITE_MAX]
+        try:
+            link.command(CMD_FS_WRITE,
+                         struct.pack("<I", offset) + head + chunk,
+                         timeout=FS_TIMEOUT_S)
+        except LinkError as err:
+            # A response lost, the command sent again: the first one wrote
+            if not (err.status == -EINVAL and offset > 0 and fs_stat(
+                    link, path).size == offset + len(chunk)):
+                raise
+        offset += len(chunk)
+        if offset >= len(data):
+            return
+
+
+def fs_put(link, path: str, data: bytes) -> None:
+    """Write a file through a temporary name, so that a transfer cut short
+    never replaces the file."""
+    tmp = path + "~"
+    fs_write_file(link, tmp, data)
+    fs_rename(link, tmp, path)
+
+
+def fs_rename(link, old: str, new: str) -> None:
+    link.command(CMD_FS_RENAME, fs_path(old) + b"\0" + fs_path(new),
+                 timeout=FS_TIMEOUT_S)
+
+
+def fs_remove(link, path: str) -> None:
+    link.command(CMD_FS_REMOVE, fs_path(path), timeout=FS_TIMEOUT_S)
+
+
+def fs_mkdir(link, path: str) -> None:
+    link.command(CMD_FS_MKDIR, fs_path(path), timeout=FS_TIMEOUT_S)
+
+
+def fs_format(link) -> None:
+    link.command(CMD_FS_FORMAT, FS_FORMAT_WORD, timeout=FS_TIMEOUT_S)
+
+
+def fs_join(directory: str, name: str) -> str:
+    return directory.rstrip("/") + "/" + name
+
+
+def cmd_ls(link: Link, args) -> None:
+    entry = fs_stat(link, args.path)
+    if not entry.is_dir:
+        print(f"{entry.size:9d}  {args.path}")
+        return
+    for e in sorted(fs_list(link, args.path), key=lambda e: e.name):
+        size = "-" if e.is_dir else str(e.size)
+        print(f"{size:>9s}  {e.name}{'/' if e.is_dir else ''}")
+
+
+def cmd_get(link: Link, args) -> None:
+    data = fs_read(link, args.remote)
+    if args.local == "-":
+        sys.stdout.buffer.write(data)
+        sys.stdout.flush()
+        return
+    local = Path(args.local or args.remote.rsplit("/", 1)[-1])
+    local.write_bytes(data)
+    print(f"{args.remote}: {len(data)} bytes to {local}")
+
+
+def cmd_put(link: Link, args) -> None:
+    local = Path(args.local)
+    remote = args.remote
+    if remote.endswith("/"):
+        remote += local.name
+    data = local.read_bytes()
+    fs_put(link, remote, data)
+    print(f"{local}: {len(data)} bytes to {remote}")
+
+
+def cmd_rm(link: Link, args) -> None:
+    fs_remove(link, args.path)
+
+
+def cmd_mkdir(link: Link, args) -> None:
+    fs_mkdir(link, args.path)
+
+
+def cmd_df(link: Link, args) -> None:
+    block, count, used = fs_usage(link)
+    print(f"{used * block} of {count * block} bytes used "
+          f"({used} of {count} blocks of {block} bytes)")
+
+
+def cmd_log(link: Link, args) -> None:
+    paths = [LOG_PREVIOUS, LOG_CURRENT] if args.previous else [LOG_CURRENT]
+    for path in paths:
+        try:
+            sys.stdout.write(fs_read(link, path).decode(errors="replace"))
+        except LinkError as err:
+            if err.status != -ENOENT:
+                raise
+    sys.stdout.flush()
+
+
+def cmd_fs_format(link: Link, args) -> None:
+    if not args.yes:
+        raise LinkError("this erases every file on the radio's file system: "
+                        "add --yes")
+    fs_format(link)
+    print("file system formatted and mounted")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -1175,6 +1382,44 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--verify", action="store_true",
                    help="read each area twice and compare")
     p.set_defaults(func=cmd_backup)
+
+    p = sub.add_parser("ls", help="list a directory of the file system")
+    p.add_argument("path", nargs="?", default="/")
+    p.set_defaults(func=cmd_ls)
+
+    p = sub.add_parser("get", help="copy a file from the radio")
+    p.add_argument("remote")
+    p.add_argument("local", nargs="?", default=None,
+                   help="destination, - for stdout (default: the file name)")
+    p.set_defaults(func=cmd_get)
+
+    p = sub.add_parser("put", help="copy a file to the radio")
+    p.add_argument("local")
+    p.add_argument("remote", help="destination path; ending in / keeps the "
+                   "file name")
+    p.set_defaults(func=cmd_put)
+
+    p = sub.add_parser("rm", help="remove a file or an empty directory")
+    p.add_argument("path")
+    p.set_defaults(func=cmd_rm)
+
+    p = sub.add_parser("mkdir", help="create a directory")
+    p.add_argument("path")
+    p.set_defaults(func=cmd_mkdir)
+
+    sub.add_parser("df", help="space of the file system"
+                   ).set_defaults(func=cmd_df)
+
+    p = sub.add_parser("log", help="print the radio's log file")
+    p.add_argument("--previous", action="store_true",
+                   help="also the file before the current one")
+    p.set_defaults(func=cmd_log)
+
+    p = sub.add_parser("fs-format", help="erase the file system and start "
+                       "an empty one")
+    p.add_argument("--yes", action="store_true",
+                   help="confirm: every file is lost")
+    p.set_defaults(func=cmd_fs_format)
 
     p = sub.add_parser("restore", help="write one NVM area from a backup")
     p.add_argument("dir")

@@ -10,6 +10,8 @@ The frame vectors are also in tests/unit/hostlink_frame.cpp, which checks the
 radio's side of the framing against them.
 """
 
+import contextlib
+import io
 import struct
 import sys
 import unittest
@@ -194,6 +196,218 @@ class Nvm(unittest.TestCase):
         with self.assertRaises(rtxctl.LinkError):
             rtxctl.nvm_restore_area(radio, area,
                                     b"\xaa" * len(radio.flash), no_report)
+
+
+class FakeFsRadio:
+    """The file system commands over a dictionary: path to bytes for files,
+    path to None for directories. Responses are cut at FS_READ_MAX bytes,
+    as on the radio."""
+
+    def __init__(self) -> None:
+        self.files = {"/": None}
+        self.mounted = True
+        self.formats = 0
+        self.writes = []
+        self.lose_response = set()  # write offsets answered once, then lost
+
+    def _check(self, path: bytes) -> str:
+        assert path.startswith(b"/") and len(path) <= rtxctl.FS_PATH_MAX
+        return path.decode()
+
+    def _parent(self, path: str) -> str:
+        return path.rsplit("/", 1)[0] or "/"
+
+    def _err(self, errno: int):
+        return rtxctl.LinkError("fake", -errno)
+
+    def command(self, cmd, payload=b"", timeout=0.5):
+        if cmd == rtxctl.CMD_FS_FORMAT:
+            if payload != rtxctl.FS_FORMAT_WORD:
+                raise self._err(rtxctl.EINVAL)
+            self.files = {"/": None}
+            self.mounted = True
+            self.formats += 1
+            return b""
+        if not self.mounted:
+            raise self._err(rtxctl.ENODEV)
+        if cmd == rtxctl.CMD_FS_INFO:
+            return struct.pack("<III", 4096, 256, 2 + len(self.files))
+        if cmd == rtxctl.CMD_FS_LIST:
+            (first,) = struct.unpack("<H", payload[:2])
+            path = self._check(payload[2:])
+            if path not in self.files:
+                raise self._err(rtxctl.ENOENT)
+            names = sorted(p for p in self.files
+                           if p != "/" and self._parent(p) == path)
+            out = b""
+            for p in names[first:]:
+                name = p.rsplit("/", 1)[1].encode()
+                data = self.files[p]
+                entry = struct.pack("<BIB", rtxctl.FS_TYPE_DIR if data is None
+                                    else rtxctl.FS_TYPE_FILE,
+                                    0 if data is None else len(data),
+                                    len(name)) + name
+                if len(out) + len(entry) > rtxctl.FS_READ_MAX:
+                    break
+                out += entry
+            return out
+        if cmd == rtxctl.CMD_FS_STAT:
+            path = self._check(payload)
+            if path not in self.files:
+                raise self._err(rtxctl.ENOENT)
+            data = self.files[path]
+            if data is None:
+                return struct.pack("<BI", rtxctl.FS_TYPE_DIR, 0)
+            return struct.pack("<BI", rtxctl.FS_TYPE_FILE, len(data))
+        if cmd == rtxctl.CMD_FS_READ:
+            offset, count = struct.unpack("<IH", payload[:6])
+            assert 0 < count <= rtxctl.FS_READ_MAX
+            path = self._check(payload[6:])
+            if path not in self.files:
+                raise self._err(rtxctl.ENOENT)
+            return bytes(self.files[path][offset:offset + count])
+        if cmd == rtxctl.CMD_FS_WRITE:
+            offset, path_len = struct.unpack("<IB", payload[:5])
+            path = self._check(payload[5:5 + path_len])
+            data = payload[5 + path_len:]
+            assert len(data) <= rtxctl.FS_WRITE_MAX
+            if self._parent(path) not in self.files:
+                raise self._err(rtxctl.ENOENT)
+            if offset == 0:
+                self.files[path] = bytearray()
+            elif path not in self.files:
+                raise self._err(rtxctl.ENOENT)
+            elif len(self.files[path]) != offset:
+                raise self._err(rtxctl.EINVAL)
+            self.files[path] += data
+            self.writes.append((path, offset))
+            if offset in self.lose_response:
+                self.lose_response.discard(offset)
+                raise rtxctl.LinkError("no response from the radio")
+            return b""
+        if cmd == rtxctl.CMD_FS_RENAME:
+            old, new = (self._check(p) for p in payload.split(b"\0"))
+            if old not in self.files:
+                raise self._err(rtxctl.ENOENT)
+            self.files[new] = self.files.pop(old)
+            return b""
+        if cmd == rtxctl.CMD_FS_REMOVE:
+            path = self._check(payload)
+            if path not in self.files:
+                raise self._err(rtxctl.ENOENT)
+            if any(self._parent(p) == path for p in self.files if p != "/"):
+                raise self._err(39)
+            del self.files[path]
+            return b""
+        if cmd == rtxctl.CMD_FS_MKDIR:
+            path = self._check(payload)
+            if path in self.files:
+                raise self._err(17)
+            self.files[path] = None
+            return b""
+        raise AssertionError(cmd)
+
+
+class RetryingFsRadio(FakeFsRadio):
+    """A lost response: the link sends the command again, as Link.command
+    does after its timeout."""
+
+    def command(self, cmd, payload=b"", timeout=0.5):
+        try:
+            return super().command(cmd, payload, timeout)
+        except rtxctl.LinkError as err:
+            if err.status != 0:
+                raise
+            return super().command(cmd, payload, timeout)
+
+
+class Files(unittest.TestCase):
+    def test_list_over_several_responses(self):
+        radio = FakeFsRadio()
+        for i in range(40):
+            radio.files[f"/file_with_a_long_name_{i:04d}.txt"] = b"x" * i
+        radio.files["/log"] = None
+        entries = rtxctl.fs_list(radio, "/")
+        self.assertEqual(len(entries), 41)
+        log = next(e for e in entries if e.name == "log")
+        self.assertTrue(log.is_dir)
+        sizes = {e.name: e.size for e in entries if not e.is_dir}
+        self.assertEqual(sizes["file_with_a_long_name_0039.txt"], 39)
+
+    def test_get_in_chunks(self):
+        radio = FakeFsRadio()
+        data = bytes(i & 0xFF for i in range(3 * rtxctl.FS_READ_MAX))
+        radio.files["/big.bin"] = bytearray(data)
+        self.assertEqual(rtxctl.fs_read(radio, "/big.bin"), data)
+        radio.files["/empty"] = bytearray()
+        self.assertEqual(rtxctl.fs_read(radio, "/empty"), b"")
+
+    def test_put_through_a_temporary_name(self):
+        radio = FakeFsRadio()
+        radio.files["/notes.txt"] = bytearray(b"old")
+        data = bytes(range(256)) * 3 + b"end"
+        rtxctl.fs_put(radio, "/notes.txt", data)
+        self.assertEqual(bytes(radio.files["/notes.txt"]), data)
+        self.assertNotIn("/notes.txt~", radio.files)
+        self.assertEqual([w[0] for w in radio.writes],
+                         ["/notes.txt~"] * 4)
+        self.assertEqual([w[1] for w in radio.writes], [0, 256, 512, 768])
+
+    def test_put_empty_file(self):
+        radio = FakeFsRadio()
+        rtxctl.fs_put(radio, "/empty", b"")
+        self.assertEqual(radio.files["/empty"], bytearray())
+
+    def test_put_survives_a_lost_response(self):
+        radio = RetryingFsRadio()
+        radio.lose_response = {256}
+        data = bytes(700)
+        rtxctl.fs_put(radio, "/a.bin", data)
+        self.assertEqual(bytes(radio.files["/a.bin"]), data)
+
+    def test_cut_transfer_keeps_the_old_file(self):
+        radio = FakeFsRadio()
+        radio.files["/notes.txt"] = bytearray(b"good")
+        radio.lose_response = {256}
+        with self.assertRaises(rtxctl.LinkError):
+            rtxctl.fs_put(radio, "/notes.txt", bytes(700))
+        self.assertEqual(bytes(radio.files["/notes.txt"]), b"good")
+
+    def test_paths_checked(self):
+        radio = FakeFsRadio()
+        for bad in ("relative", "/" + "a" * rtxctl.FS_PATH_MAX, "/a\0b"):
+            with self.assertRaises(rtxctl.LinkError):
+                rtxctl.fs_stat(radio, bad)
+
+    def test_format_needs_yes(self):
+        radio = FakeFsRadio()
+        radio.files["/a"] = bytearray(b"x")
+        args = rtxctl.build_parser().parse_args(["fs-format"])
+        with self.assertRaises(rtxctl.LinkError):
+            args.func(radio, args)
+        self.assertEqual(radio.formats, 0)
+        args = rtxctl.build_parser().parse_args(["fs-format", "--yes"])
+        args.func(radio, args)
+        self.assertEqual(radio.formats, 1)
+        self.assertEqual(radio.files, {"/": None})
+
+    def test_log_without_previous(self):
+        radio = FakeFsRadio()
+        radio.files["/log"] = None
+        radio.files["/log/current.txt"] = bytearray(b"    1.000 I fs: ok\n")
+        args = rtxctl.build_parser().parse_args(["log", "--previous"])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            args.func(radio, args)
+        self.assertEqual(out.getvalue(), "    1.000 I fs: ok\n")
+
+    def test_no_volume(self):
+        radio = FakeFsRadio()
+        radio.mounted = False
+        with self.assertRaises(rtxctl.LinkError) as ctx:
+            rtxctl.fs_list(radio, "/")
+        self.assertEqual(ctx.exception.status, -rtxctl.ENODEV)
+        self.assertIn("fs-format", rtxctl.status_text(-rtxctl.ENODEV))
 
 
 if __name__ == "__main__":
