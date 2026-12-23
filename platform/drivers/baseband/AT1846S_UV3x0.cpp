@@ -198,7 +198,16 @@ void AT1846S::setOpMode(const AT1846S_OpMode mode)
     }
     else
     {
-        // FM mode
+        /*
+         * FM mode. The digital modes change the AGC, gain and deviation
+         * registers: put back the values of init(), or FM keeps the
+         * deviation and gains of the last digital mode.
+         */
+        i2c_writeReg16(0x33, 0x44A5);   // AGC number, init value
+        i2c_writeReg16(0x41, 0x4122);   // Voice digital gain
+        i2c_writeReg16(0x42, 0x1052);   // VOX shut threshold
+        i2c_writeReg16(0x43, 0x0100);   // FM deviation
+        i2c_writeReg16(0x44, 0x07FF);   // TX and AF gains
         i2c_writeReg16(0x58, 0x9C05);   // Bit 0  = 1: CTCSS LPF badwidth to 250Hz
                                         // Bit 3  = 0: enable CTCSS HPF
                                         // Bit 4  = 0: enable CTCSS LPF

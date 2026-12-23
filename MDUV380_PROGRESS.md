@@ -12,7 +12,7 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
-- **Next step:** phase 3, FM squelch.
+- **Next step:** phase 4, bug sweep.
 - **Build check per commit:** in the devcontainer image
   (`ghcr.io/openrtx/openrtx-devcontainer`), build `openrtx_mduv3x0p` and
   `openrtx_mduv3x0p_mod` (cross_cm4.txt) and `openrtx_linux`, then
@@ -40,7 +40,12 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 - [x] table of enabled modes for the macro key 5 cycle (no unit test: the table lives in ui.c, which tests do not link)
 
 ### 3. FM squelch
-- [ ] restore the AT1846S FM registers that the digital modes change
+- [x] restore the AT1846S FM registers that the digital modes change
+  (0x33, 0x41-0x44: FM kept the deviation and gains of M17, YSF and the
+  data modes); radio: pending
+- No other cause of an always-open squelch found in the code: the FM
+  squelch path is master's. Check on a radio flashed with this branch,
+  reading RSSI with `scripts/rtxctl.py status`.
 
 ### 4. Bug sweep
 - [ ] review of `master..HEAD`, findings fixed one per commit
