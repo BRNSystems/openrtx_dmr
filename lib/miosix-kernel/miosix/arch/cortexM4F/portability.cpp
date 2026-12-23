@@ -159,6 +159,8 @@ static void IRQlogHex(const char *label, unsigned int x)
  * link register of the frame the hardware stacked on it, which tell the
  * code it was running. The frame is read from the thread's stack pointer,
  * which is just below the watermark when the overflow is caught, still RAM.
+ * Frame layout: ARMv7-M Architecture Reference Manual, B1.5.6, r0-r3, r12,
+ * lr, pc, xPSR from the stack pointer up.
  */
 static void IRQstackOverflow(const unsigned int *watermark,
                              const unsigned int *sp)
