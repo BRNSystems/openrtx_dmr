@@ -14,6 +14,7 @@
 #include "core/state.h"
 #include "core/threads.h"
 #include "core/ui.h"
+#include "core/utils.h"
 #include "protocols/data/cw.h"
 #include "protocols/data/dtmf.h"
 #include "rtx/rtx.h"
@@ -82,23 +83,6 @@ static long long lastScreen;
 static volatile bool screenDirty;
 static volatile bool pttOn;
 static volatile long long pttUntil; ///< PTT released at this tick.
-
-static void put16(uint8_t *dst, const uint16_t value)
-{
-    dst[0] = value & 0xFF;
-    dst[1] = value >> 8;
-}
-
-static void put32(uint8_t *dst, const uint32_t value)
-{
-    for (size_t i = 0; i < 4; i++)
-        dst[i] = (value >> (8 * i)) & 0xFF;
-}
-
-static uint32_t get32(const uint8_t *src)
-{
-    return src[0] | (src[1] << 8) | (src[2] << 16) | ((uint32_t)src[3] << 24);
-}
 
 /*
  * Write a frame of len bytes, in hl->frame, adding its CRC. One write for
@@ -243,7 +227,7 @@ static int cmdPing(uint8_t *resp, size_t *respLen)
     const hwInfo_t *hw = platform_getHwInfo();
 
     resp[0] = HOSTLINK_VERSION;
-    put16(resp + 1, HOSTLINK_FRAME_MAX - HEADER_BYTES - CRC_BYTES);
+    putLe16(resp + 1, HOSTLINK_FRAME_MAX - HEADER_BYTES - CRC_BYTES);
     memset(resp + 3, 0x00, sizeof(hw->name));
     memcpy(resp + 3, hw->name, strnlen(hw->name, sizeof(hw->name)));
     *respLen = 3 + sizeof(hw->name);
@@ -258,23 +242,23 @@ static int cmdStatus(uint8_t *resp, size_t *respLen)
 
     resp[n++] = st.opMode;
     resp[n++] = st.opStatus;
-    put32(resp + n, st.rxFrequency);
+    putLe32(resp + n, st.rxFrequency);
     n += 4;
-    put32(resp + n, st.txFrequency);
+    putLe32(resp + n, st.txFrequency);
     n += 4;
-    put16(resp + n, (uint16_t)(int16_t)rssi);
+    putLe16(resp + n, (uint16_t)(int16_t)rssi);
     n += 2;
-    put32(resp + n, st.txPower);
+    putLe32(resp + n, st.txPower);
     n += 4;
     resp[n++] = st.bandwidth;
     memset(resp + n, 0x00, 15);
 #ifdef CONFIG_DMR
-    put32(resp + n, st.dmrOwnId);
+    putLe32(resp + n, st.dmrOwnId);
     resp[n + 4] = st.dmrColorCode;
     resp[n + 5] = st.dmrTimeslot;
-    put32(resp + n + 6, st.dmrDstId);
+    putLe32(resp + n + 6, st.dmrDstId);
     resp[n + 10] = st.dmrRxActive;
-    put32(resp + n + 11, st.dmrRxSrc);
+    putLe32(resp + n + 11, st.dmrRxSrc);
 #endif
     n += 15;
     resp[n++] = eventMask;
@@ -288,8 +272,8 @@ static int cmdSetFreq(const uint8_t *arg, const size_t len)
     if (len != 8)
         return -EINVAL;
 
-    uint32_t rx = get32(arg);
-    uint32_t tx = get32(arg + 4);
+    uint32_t rx = getLe32(arg);
+    uint32_t tx = getLe32(arg + 4);
     if (tx == 0)
         tx = rx;
 
@@ -347,7 +331,7 @@ static int cmdSetPower(const uint8_t *arg, const size_t len)
     if (len != 4)
         return -EINVAL;
 
-    uint32_t power = get32(arg);
+    uint32_t power = getLe32(arg);
     if (power == 0)
         return -EINVAL;
 
@@ -437,7 +421,7 @@ static int cmdSendDmrData(const uint8_t *arg, const size_t len)
     if ((dataLen == 0) || (dataLen > DMR_DATA_MTU))
         return -EINVAL;
 
-    return queueDmrTx(arg + 6, dataLen, get32(arg), arg[4],
+    return queueDmrTx(arg + 6, dataLen, getLe32(arg), arg[4],
                       (arg[5] & 0x01) != 0, false);
 }
 
@@ -461,7 +445,7 @@ static int cmdKey(const uint8_t *arg, const size_t len)
         return -EINVAL;
 
     msg.value = 0;
-    msg.keys = get32(arg);
+    msg.keys = getLe32(arg);
     msg.long_press = arg[4] & 0x01;
     return ui_pushEvent(EVENT_KBD, msg.value) ? 0 : -EBUSY;
 }
@@ -585,7 +569,7 @@ static int cmdSendSms(const uint8_t *arg, const size_t len)
 #ifdef CONFIG_DMR
     int dmrFormat = sms_history_dmrFormat(arg[0]);
     if (dmrFormat >= 0)
-        return sendDmrSms(dmrFormat, get32(arg + 1), text, textLen);
+        return sendDmrSms(dmrFormat, getLe32(arg + 1), text, textLen);
 #endif
 
     switch (arg[0]) {
@@ -687,8 +671,8 @@ static void sendMessageEvent(void)
     size_t textLen = strnlen(st.smsRxText, sizeof(st.smsRxText));
     uint8_t *p = startEvent(HOSTLINK_EVT_MESSAGE);
     p[0] = st.smsRxTransport;
-    put32(p + 1, st.smsRxSource);
-    put32(p + 5, st.smsRxDestination);
+    putLe32(p + 1, st.smsRxSource);
+    putLe32(p + 5, st.smsRxDestination);
     memcpy(p + 9, st.smsRxText, textLen);
     writeFrame(HEADER_BYTES + 9 + textLen);
 }
@@ -703,8 +687,8 @@ static void sendDataEvents(void)
         pthread_mutex_lock(&mutex);
         if (hl->rxPktCount > 0) {
             const struct dmrDataPacket *pkt = &hl->rxPkt[hl->rxPktRd];
-            put32(p, pkt->src);
-            put32(p + 4, pkt->dst);
+            putLe32(p, pkt->src);
+            putLe32(p + 4, pkt->dst);
             p[8] = pkt->sap;
             p[9] = pkt->group ? 0x01 : 0x00;
             memcpy(p + 10, pkt->data, pkt->len);
@@ -740,8 +724,8 @@ static void sendSpyEvents(void)
         uint8_t *p = startEvent(HOSTLINK_EVT_SPY);
         p[0] = spy.dir;
         p[1] = spy.kind;
-        put32(p + 2, spy.src);
-        put32(p + 6, spy.dst);
+        putLe32(p + 2, spy.src);
+        putLe32(p + 6, spy.dst);
         p[10] = spy.fid;
         p[11] = spy.info;
         memcpy(p + 12, spy.data, spy.len);
@@ -760,7 +744,7 @@ static void sendAudioEvents(void)
         if (hl->audioRxCount > 0) {
             const int16_t *pcm = hl->audioRx[hl->audioRxRd];
             for (size_t i = 0; i < HOSTLINK_AUDIO_SAMPLES; i++)
-                put16(p + (2 * i), (uint16_t)pcm[i]);
+                putLe16(p + (2 * i), (uint16_t)pcm[i]);
             hl->audioRxRd = (hl->audioRxRd + 1) % AUDIO_RX_FRAMES;
             hl->audioRxCount--;
             have = true;
@@ -816,7 +800,7 @@ static size_t encodeRow(const size_t y, uint8_t *out)
             run++;
 
         out[n++] = run;
-        put16(out + n, pixel);
+        putLe16(out + n, pixel);
         n += 2;
         x += run;
     }
@@ -848,9 +832,9 @@ static bool flushScreen(uint8_t *p, const size_t first, const uint8_t rows,
                         const size_t used)
 {
     p[0] = SCREEN_FORMAT;
-    put16(p + 1, CONFIG_SCREEN_WIDTH);
-    put16(p + 3, CONFIG_SCREEN_HEIGHT);
-    put16(p + 5, first);
+    putLe16(p + 1, CONFIG_SCREEN_WIDTH);
+    putLe16(p + 3, CONFIG_SCREEN_HEIGHT);
+    putLe16(p + 5, first);
     p[7] = rows;
     return writeFrame(HEADER_BYTES + SCREEN_HEADER_BYTES + used);
 }

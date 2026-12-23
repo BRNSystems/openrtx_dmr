@@ -120,6 +120,41 @@ static inline int32_t fixedPointToCoord(const int32_t value, const uint8_t unit)
 }
 
 /**
+ * Store a 16-bit value, least significant byte first.
+ *
+ * @param dst: destination, two bytes.
+ * @param value: value to store.
+ */
+static inline void putLe16(uint8_t *dst, const uint16_t value)
+{
+    dst[0] = value & 0xFF;
+    dst[1] = value >> 8;
+}
+
+/**
+ * Store a 32-bit value, least significant byte first.
+ *
+ * @param dst: destination, four bytes.
+ * @param value: value to store.
+ */
+static inline void putLe32(uint8_t *dst, const uint32_t value)
+{
+    for (size_t i = 0; i < 4; i++)
+        dst[i] = (value >> (8 * i)) & 0xFF;
+}
+
+/**
+ * Load a 32-bit value stored least significant byte first.
+ *
+ * @param src: source, four bytes.
+ * @return the value.
+ */
+static inline uint32_t getLe32(const uint8_t *src)
+{
+    return src[0] | (src[1] << 8) | (src[2] << 16) | ((uint32_t)src[3] << 24);
+}
+
+/**
  * Multiply two signed 16-bit values without wrap around.
  *
  * @param a: first value
