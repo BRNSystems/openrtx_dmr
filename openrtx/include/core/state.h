@@ -17,6 +17,9 @@
 #ifdef CONFIG_DMR
 #include "protocols/data/dmr_sms.h"
 #endif
+#ifdef CONFIG_RTTY
+#include "protocols/data/rtty_sms.h"
+#endif
 
 #define M17_SMS_TEXT_MAX 64 ///< Longest M17 text message, M17::SmsPacket.
 
@@ -70,6 +73,10 @@ typedef struct {
     uint32_t dmrSmsDestination;            // DMR ID of the message to send
     char dmrSmsText[DMR_SMS_TEXT_MAX + 1]; // Message to send over DMR
     uint8_t dmrSmsFormat;                  // enum dmrSmsFormat to send it in
+#endif
+#ifdef CONFIG_RTTY
+    uint32_t rttySmsDestination;             // RTTY ID of the message to send
+    char rttySmsText[RTTY_SMS_TEXT_MAX + 1]; // Message to send over RTTY
 #endif
 } state_t;
 

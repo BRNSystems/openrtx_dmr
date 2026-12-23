@@ -2154,16 +2154,7 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
     state.smsReturnMode = state.channel.mode;
 
     uint32_t recipient = 0U;
-    if (ui_state->sms_transport == SMS_TRANSPORT_RTTY) {
-        if (!_ui_sms_recipientId(ui_state, 0xFFFFFFUL, &recipient))
-            return false;
-        state.settings.rtty_sms_enabled = true;
-        state.settings.rtty_sms_destination = recipient;
-        memset(state.settings.rtty_text, 0, sizeof(state.settings.rtty_text));
-        memcpy(state.settings.rtty_text, ui_state->new_sms_text, textLength);
-        state.channel.mode = OPMODE_RTTY;
-        state.smsTxRequest = SMS_TX_REQUEST_RTTY;
-    } else if (ui_state->sms_transport == SMS_TRANSPORT_POCSAG) {
+    if (ui_state->sms_transport == SMS_TRANSPORT_POCSAG) {
         if (!_ui_sms_recipientId(ui_state, POCSAG_MAX_RIC, &recipient))
             return false;
         state.settings.pocsag_ric = recipient;
@@ -2173,6 +2164,17 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
                textLength);
         state.channel.mode = OPMODE_POCSAG;
         state.smsTxRequest = SMS_TX_REQUEST_POCSAG;
+#ifdef CONFIG_RTTY
+    } else if (ui_state->sms_transport == SMS_TRANSPORT_RTTY) {
+        // Apart from the RTTY mode's own message and SMS setting
+        if (!_ui_sms_recipientId(ui_state, 0xFFFFFFUL, &recipient))
+            return false;
+        state.rttySmsDestination = recipient;
+        memset(state.rttySmsText, 0, sizeof(state.rttySmsText));
+        memcpy(state.rttySmsText, ui_state->new_sms_text, textLength);
+        state.channel.mode = OPMODE_RTTY;
+        state.smsTxRequest = SMS_TX_REQUEST_RTTY;
+#endif
 #ifdef CONFIG_DMR
     } else if (sms_history_dmrFormat(ui_state->sms_transport) >= 0) {
         // On the DMR channel in use: others have no timeslot or colour code
