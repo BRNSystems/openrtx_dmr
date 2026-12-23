@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "core/dcs.h"
 #include "wchar.h"
 #include <string.h>
 #include <errno.h>
@@ -40,6 +41,59 @@ static const uint32_t maxNumContacts     = 10000;    /**< Maximum number of cont
 static inline void W25Qx_readData(uint32_t addr, void *buf, size_t len)
 {
     nvm_devRead(&eflash, addr, buf, len);
+}
+
+/*
+ * Sub-audio fields of a TYT channel: 0xFFFF for none, the CTCSS frequency in
+ * tenths of Hz as BCD, or a DCS code as three octal digits, one per nibble,
+ * tagged in bits 15:14 with 10 (normal) or 11 (inverted). As dmrconfig,
+ * md380.c, decode_tone(), https://github.com/sergev/dmrconfig.
+ */
+#define TONE_NONE        0xFFFFU
+#define TONE_TAG_SHIFT   14U
+#define TONE_TAG_DCS     2U
+#define TONE_TAG_DCS_INV 3U
+
+/*
+ * Decode a TYT sub-audio field into a tone type and index.
+ *
+ * @return true if the field holds a tone this firmware knows.
+ */
+static bool _decodeTone(const uint16_t css, uint8_t *type, uint8_t *index)
+{
+    if ((css == 0U) || (css == TONE_NONE))
+        return false;
+
+    const uint16_t tag = css >> TONE_TAG_SHIFT;
+    if (tag < TONE_TAG_DCS) {
+        const uint16_t tone = (uint16_t) bcdToBin(css);
+        for (uint8_t i = 0; i < CTCSS_FREQ_NUM; i++) {
+            if (ctcss_tone[i] == tone) {
+                *type = TONE_CTCSS;
+                *index = i;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    const uint16_t d2 = (css >> 8) & 0xFU;
+    const uint16_t d1 = (css >> 4) & 0xFU;
+    const uint16_t d0 = css & 0xFU;
+    if ((d2 > 7U) || (d1 > 7U) || (d0 > 7U))
+        return false;
+
+    const uint16_t code = (uint16_t)((d2 << 6) | (d1 << 3) | d0);
+    for (uint8_t i = 0; i < DCS_CODE_NUM; i++) {
+        if (dcs_codes[i] == code) {
+            *type = (tag == TONE_TAG_DCS_INV) ? TONE_DCS_INV : TONE_DCS;
+            *index = i;
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -101,37 +155,20 @@ static int _readChannelAtAddress(channel_t *channel, uint32_t addr)
     /* Load mode-specific parameters */
     if(channel->mode == OPMODE_FM)
     {
-        channel->fm.txToneEn = 0;
-        channel->fm.rxToneEn = 0;
-        uint16_t rx_css = chData.ctcss_dcs_receive;
-        uint16_t tx_css = chData.ctcss_dcs_transmit;
+        uint8_t type = TONE_CTCSS;
+        uint8_t index = 0;
 
-        // TODO: Implement binary search to speed up this lookup
-        if((rx_css != 0) && (rx_css != 0xFFFF))
-        {
-            for(int i = 0; i < CTCSS_FREQ_NUM; i++)
-            {
-                if(ctcss_tone[i] == ((uint16_t) bcdToBin(rx_css)))
-                {
-                    channel->fm.rxTone = i;
-                    channel->fm.rxToneEn = 1;
-                    break;
-                }
-            }
-        }
+        channel->fm.rxToneEn = _decodeTone(chData.ctcss_dcs_receive, &type,
+                                           &index);
+        channel->fm.rxToneType = type;
+        channel->fm.rxTone = index;
 
-        if((tx_css != 0) && (tx_css != 0xFFFF))
-        {
-            for(int i = 0; i < CTCSS_FREQ_NUM; i++)
-            {
-                if(ctcss_tone[i] == ((uint16_t) bcdToBin(tx_css)))
-                {
-                    channel->fm.txTone = i;
-                    channel->fm.txToneEn = 1;
-                    break;
-                }
-            }
-        }
+        type = TONE_CTCSS;
+        index = 0;
+        channel->fm.txToneEn = _decodeTone(chData.ctcss_dcs_transmit, &type,
+                                           &index);
+        channel->fm.txToneType = type;
+        channel->fm.txTone = index;
 
         // TODO: Implement warning screen if tone was not found
     }
@@ -200,6 +237,29 @@ static bool _encodeBcd(const uint32_t value, uint32_t *bcd)
     return true;
 }
 
+static bool _encodeTone(const uint8_t type, const uint8_t index,
+                        uint16_t *css)
+{
+    if (!dcs_toneValid(type, index))
+        return false;
+
+    if (type == TONE_CTCSS) {
+        uint32_t bcd;
+        if (!_encodeBcd(ctcss_tone[index], &bcd))
+            return false;
+
+        *css = (uint16_t)bcd;
+        return true;
+    }
+
+    const uint16_t code = dcs_codes[index];
+    const uint16_t tag = (type == TONE_DCS_INV) ? TONE_TAG_DCS_INV
+                                                : TONE_TAG_DCS;
+    *css = (uint16_t)((tag << TONE_TAG_SHIFT) | (((code >> 6) & 7U) << 8)
+                      | (((code >> 3) & 7U) << 4) | (code & 7U));
+    return true;
+}
+
 static int _encodeChannel(const channel_t *channel,
                           mduv3x0Channel_t *channelData)
 {
@@ -249,26 +309,21 @@ static int _encodeChannel(const channel_t *channel,
                          channel->power >= CONFIG_TX_POWER_MID ? 2U : 1U;
 
     if (channel->mode == OPMODE_FM) {
-        uint32_t tone;
+        uint16_t tone = TONE_NONE;
         if (channel->fm.rxToneEn != 0U) {
-            if (channel->fm.rxTone >= CTCSS_FREQ_NUM)
+            if (!_encodeTone(channel->fm.rxToneType, channel->fm.rxTone,
+                             &tone))
                 return -EINVAL;
-            if (!_encodeBcd(ctcss_tone[channel->fm.rxTone], &tone))
-                return -EINVAL;
-            channelData->ctcss_dcs_receive = (uint16_t)tone;
-        } else {
-            channelData->ctcss_dcs_receive = 0xFFFFU;
         }
+        channelData->ctcss_dcs_receive = tone;
 
+        tone = TONE_NONE;
         if (channel->fm.txToneEn != 0U) {
-            if (channel->fm.txTone >= CTCSS_FREQ_NUM)
+            if (!_encodeTone(channel->fm.txToneType, channel->fm.txTone,
+                             &tone))
                 return -EINVAL;
-            if (!_encodeBcd(ctcss_tone[channel->fm.txTone], &tone))
-                return -EINVAL;
-            channelData->ctcss_dcs_transmit = (uint16_t)tone;
-        } else {
-            channelData->ctcss_dcs_transmit = 0xFFFFU;
         }
+        channelData->ctcss_dcs_transmit = tone;
     } else {
         if ((channel->dmr.dmr_timeslot < 1U) ||
             (channel->dmr.dmr_timeslot > 2U) ||

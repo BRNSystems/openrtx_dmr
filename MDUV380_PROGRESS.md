@@ -12,7 +12,8 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
-- **Next step:** phase 4, bug sweep.
+- **Next step:** phase 6, channel scan (phase 4 review running: fold
+  its findings in as separate commits).
 - **Build check per commit:** in the devcontainer image
   (`ghcr.io/openrtx/openrtx-devcontainer`), build `openrtx_mduv3x0p` and
   `openrtx_mduv3x0p_mod` (cross_cm4.txt) and `openrtx_linux`, then
@@ -51,10 +52,14 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 - [ ] review of `master..HEAD`, findings fixed one per commit
 
 ### 5. DCS
-- [ ] core: DCS code table and codeword
-- [ ] drivers: AT1846S DCS encode and decode
-- [ ] channel and codeplug fields
-- [ ] ui: tone picker
+- [x] core: DCS code table and codeword (`3fd68055`), test `DCS Test`
+- [x] core/ui: tone type in channel and rtxStatus, picker, display, voice
+  prompts (`6c6eac9d`)
+- [x] drivers: AT1846S DCS encode and decode, `CONFIG_DCS` on MD-UV3x0;
+  radio: pending
+- [x] drivers: TYT codeplug DCS read and write
+- [ ] later: DCS turn-off code (RadioFoundry `at1846s_tx_tail()`), and a
+  separate RX tone in the channel editor
 
 ### 6. Channel scan
 - [ ] core scan engine, ui
