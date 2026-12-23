@@ -342,6 +342,12 @@ void OpMode_APRS::update(rtxStatus_t *const status, const bool newCfg)
         status->smsTxGeneration++;
     }
 
+    // TX disabled during a transmission, e.g. by a menu: stop now
+    if (txRunning && (status->txDisable != 0U)) {
+        finishTx(status);
+        status->opStatus = OFF;
+    }
+
     if (txRunning) {
         platform_ledOn(RED);
         updateTx(status);

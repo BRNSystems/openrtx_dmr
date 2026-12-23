@@ -185,6 +185,12 @@ void OpMode_SSTV::update(rtxStatus_t *const status, const bool newCfg)
             status->opStatus = TX;
     }
 
+    // TX disabled during a transmission, e.g. by a menu: stop now
+    if (txRunning && (status->txDisable != 0U)) {
+        stopTx();
+        status->opStatus = OFF;
+    }
+
     if (txRunning) {
         platform_ledOn(RED);
         updateTx(status);

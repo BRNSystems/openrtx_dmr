@@ -468,6 +468,19 @@ void OpMode_M17::packetTxState(rtxStatus_t *const status)
 {
     frame_t m17Frame;
 
+    // TX disabled during the message, e.g. by a menu: stop now
+    if(status->txDisable != 0)
+    {
+        modulator.stop();
+        radio_disableRtx();
+        packetTx = false;
+        startTx  = false;
+        startRx  = true;
+        status->opStatus = OFF;
+        status->smsTxGeneration++;
+        return;
+    }
+
     if(startTx)
     {
         startTx = false;

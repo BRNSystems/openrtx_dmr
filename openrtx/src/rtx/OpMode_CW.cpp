@@ -348,11 +348,14 @@ void OpMode_CW::update(rtxStatus_t *const status, const bool newCfg)
         status->smsTxGeneration++;
     }
 
+    // TX disabled during a transmission, e.g. by a menu: stop now
+    if (transmitting && (status->txDisable != 0U)) {
+        stopTx();
+        status->opStatus = OFF;
+    }
+
     if (transmitting && carrierTx) {
-        if (status->txDisable != 0U) {
-            stopTx();
-            status->opStatus = OFF;
-        } else if (carrierPending && (getTick() >= carrierReadyAt)) {
+        if (carrierPending && (getTick() >= carrierReadyAt)) {
             carrierPending = false;
             if (radio_ookTransmit(pulses.get(), pulseCount) < 0) {
                 stopTx();
