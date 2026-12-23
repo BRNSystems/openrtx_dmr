@@ -594,17 +594,37 @@ void _ui_drawMainBottom()
     }
 }
 
+/*
+ * A copy of the rtx status is large. The tests that need one are kept out of
+ * line, so that the copy is not on the stack while the screen is drawn.
+ */
+static bool __attribute__((noinline)) m17CallShown(void)
+{
+#ifdef CONFIG_M17
+    rtxStatus_t status = rtx_getCurrentStatus();
+    return (status.opMode == OPMODE_M17) && status.lsfOk;
+#else
+    return false;
+#endif
+}
+
+#ifdef CONFIG_DMR
+static bool __attribute__((noinline)) dmrCallShown(void)
+{
+    rtxStatus_t status = rtx_getCurrentStatus();
+    return rtx_isDmrMode(status.opMode) && status.dmrRxActive
+        && (status.dmrRxSrc != 0);
+}
+#endif
+
 void _ui_drawMainVFO(ui_state_t* ui_state)
 {
     gfx_clearScreen();
     _ui_drawMainTop(ui_state);
     _ui_drawModeInfo(ui_state);
 
-    #ifdef CONFIG_M17
     // Show VFO frequency if the OpMode is not M17 or there is no valid LSF data
-    rtxStatus_t status = rtx_getCurrentStatus();
-    if((status.opMode != OPMODE_M17) || (status.lsfOk == false))
-    #endif
+    if (m17CallShown() == false)
         _ui_drawFrequency();
 
     _ui_drawMainBottom();
@@ -624,19 +644,12 @@ void _ui_drawMainMEM(ui_state_t* ui_state)
     _ui_drawMainTop(ui_state);
     _ui_drawModeInfo(ui_state);
 
-    rtxStatus_t status = rtx_getCurrentStatus();
-    bool callShown = false;
-
-    #ifdef CONFIG_M17
     // Show channel data if the OpMode is not M17 or there is no valid LSF data
-    if ((status.opMode == OPMODE_M17) && status.lsfOk)
-        callShown = true;
-    #endif
+    bool callShown = m17CallShown();
 
     #ifdef CONFIG_DMR
     // A DMR call puts the caller on the channel name line
-    bool dmrCall = rtx_isDmrMode(status.opMode) && status.dmrRxActive
-                && (status.dmrRxSrc != 0);
+    bool dmrCall = dmrCallShown();
     #endif
 
     if (callShown == false)
