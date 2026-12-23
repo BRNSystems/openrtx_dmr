@@ -63,6 +63,9 @@ typedef struct
              txTone     : 13; /**< TX CTCSS tone (0.1 Hz) or DCS code */
 
     bool     toneEn;
+#ifdef CONFIG_TONE_TAIL
+    uint16_t toneTailMs;    /**< FM TX tone tail in ms, 0: none */
+#endif
     bool     cwCarrierKeying;            /**< CW PA keyed by pulse timer  */
     bool     pulsePaHold;                /**< OOK/CW: PA on, key APC only */
 
