@@ -946,7 +946,9 @@ def cmd_emulate(link: Link, args) -> None:
 
 # -- NVM backup and restore -------------------------------------------------
 
-NVM_ERASE_TIMEOUT_S = 2.0  # A 4 kB sector erase of a W25Q takes up to 0.4 s
+# A 4 kB sector erase of the W25Q128 takes up to 400 ms (Winbond W25Q128FV
+# datasheet, AC electrical characteristics, tSE)
+NVM_ERASE_TIMEOUT_S = 2.0
 MANIFEST = "manifest.json"
 
 
