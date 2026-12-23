@@ -34,20 +34,17 @@ repo was opened in this session.
   new warnings (before the last ui commit); emulator: status, rssi-cal,
   --measure, squelch, ERANGE paths, FM line and squelch bar on screen.
 
-## In progress / exact next step
-1. Last commit `11d1f155` (macro title) is built for Linux only. Check its
-   screenshot (emulator, squelch changed in a latched macro menu), then
-   `git commit --fixup` into "ui: set the squelch in dBm ..." and
-   autosquash (`GIT_SEQUENCE_EDITOR=true git rebase -i --autosquash
-   a9acab55`).
-2. Full build of all targets + `meson test`, then size report:
-   `python3 scripts/size_report.py build_cm4/openrtx_mduv3x0p_mod --ld
-   platform/mcu/STM32F4xx/linker_script_MDx.ld` (baseline image of
-   `89802ffc` saved in the scratchpad, may be gone: rebuild it to use
-   `--compare`).
-3. docs commit: `MDUV380_HOSTLINK.md` 3.3/3.5 (new commands, STATUS 38 B),
-   `docs/specs/dcs.md` state, `docs/hardware-facts.md` 8 (new radio checks).
-4. Optional: build each commit (bisectability) for Linux + `_mod`.
+## State (end of session)
+- All M3 code committed; full build (`_mod`, `mduv3x0p`, `mduv3x0`,
+  `md3x0`, `gd77`, `mod17`, `dm1701`, `openrtx_linux`) without new
+  warnings, `meson test` 38/38, `scripts/test_rtxctl.py` OK.
+- Size of `openrtx_mduv3x0p_mod` against `89802ffc`: flash +1396 B
+  (436 744 -> 438 140), CCM +48 B, heap unchanged. Budget 2 KB.
+- Emulator: squelch text seen in the macro menu title
+  (`SQL -94dBm S5`), `FM -97dBm` on the mode line.
+- Not done: building every intermediate commit (only the two flag-enable
+  points and the tip were built); the clean-room comparison of the DCS
+  code with RadioFoundry (separate session).
 
 ## Decisions
 - Offset applied once in `rtx.cpp`, not in `radio_UV3x0.cpp`.
