@@ -552,8 +552,8 @@ static int cmdAudio(const uint8_t *arg, const size_t len)
 
 #ifdef CONFIG_CW
 /*
- * CW, Hellschreiber or DTMF: the CW mode sends the CW message, then the UI
- * returns to the mode in use, as for the messenger.
+ * CW, Hellschreiber or DTMF: the CW mode sends the text, as for the messenger,
+ * leaving its own message as it is; then the UI returns to the mode in use.
  */
 static int sendKeyed(const uint8_t transport, const uint8_t *text,
                      const size_t len)
@@ -572,8 +572,8 @@ static int sendKeyed(const uint8_t transport, const uint8_t *text,
         return -EINVAL;
 
     pthread_mutex_lock(&state_mutex);
-    memset(state.settings.cw_text, 0x00, sizeof(state.settings.cw_text));
-    memcpy(state.settings.cw_text, text, len);
+    memset(state.messengerText, 0x00, sizeof(state.messengerText));
+    memcpy(state.messengerText, text, len);
     state.smsReturnMode = state.channel.mode;
     state.channel.mode = OPMODE_CW;
     state.smsTxRequest = request;

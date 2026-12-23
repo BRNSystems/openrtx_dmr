@@ -64,24 +64,22 @@ void OpMode_CW::disable()
     platform_ledOff(RED);
 }
 
-bool OpMode_CW::startTx(const TxJob txJob)
+bool OpMode_CW::startTx(const TxJob txJob, const char *text)
 {
 #ifdef CONFIG_DATA_RX
     stopRx();
 #endif
-    const size_t textLength = strnlen(state.settings.cw_text,
-                                      sizeof(state.settings.cw_text));
+    const size_t textLength = strnlen(text, CW_MAX_TEXT_LENGTH + 1U);
 
     // Hellschreiber and DTMF: audio only, generated as it goes
     job = txJob;
     if (job == TxJob::HELL) {
-        hell_init(&hell, state.settings.cw_text, textLength, TX_SAMPLE_RATE);
+        hell_init(&hell, text, textLength, TX_SAMPLE_RATE);
         carrierTx = false;
         return startAudioTx();
     }
     if (job == TxJob::DTMF) {
-        if (!dtmf_init(&dtmf, state.settings.cw_text, textLength,
-                       TX_SAMPLE_RATE))
+        if (!dtmf_init(&dtmf, text, textLength, TX_SAMPLE_RATE))
             return false;
         carrierTx = false;
         return startAudioTx();
@@ -89,7 +87,7 @@ bool OpMode_CW::startTx(const TxJob txJob)
 
     const size_t capacity = CW_MAX_TEXT_LENGTH * 13U;
     pulses = std::make_unique<struct ook_pulse[]>(capacity);
-    if (!cw_encode(state.settings.cw_text, textLength, state.settings.cw_wpm,
+    if (!cw_encode(text, textLength, state.settings.cw_wpm,
                    pulses.get(), capacity, &pulseCount)) {
         pulses.reset();
         pulseCount = 0U;
@@ -352,7 +350,13 @@ void OpMode_CW::update(rtxStatus_t *const status, const bool newCfg)
         // Hellschreiber and DTMF are audio, whatever the CW keying setting
         const bool keyed = state.settings.cw_keying != CW_KEYING_AUDIO;
         setCarrierKeying(status, (txJob == TxJob::CW) && keyed);
-        if (startTx(txJob)) {
+        // The messenger's text, apart from the CW mode's own message
+        const char *text = state.settings.cw_text;
+#ifdef CONFIG_CW
+        if (sendRequested)
+            text = state.messengerText;
+#endif
+        if (startTx(txJob, text)) {
             messengerTx = sendRequested;
             status->opStatus = TX;
         } else if (sendRequested) {

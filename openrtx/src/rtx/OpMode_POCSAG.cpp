@@ -73,7 +73,7 @@ void OpMode_POCSAG::disable()
     platform_ledOff(RED);
 }
 
-bool OpMode_POCSAG::startTx()
+bool OpMode_POCSAG::startTx(const bool messenger)
 {
 #ifdef CONFIG_DATA_RX
     stopRx();
@@ -84,9 +84,21 @@ bool OpMode_POCSAG::startTx()
         && (state.settings.pocsag_baud != 2400U))
         state.settings.pocsag_baud = 1200U;
 
+    // The POCSAG mode's own page, or the messenger's
+    uint32_t ric = state.settings.pocsag_ric;
+    const char *text = state.settings.pocsag_text;
+#ifdef CONFIG_POCSAG
+    if (messenger) {
+        ric = state.messengerDestination;
+        text = state.messengerText;
+    }
+#else
+    (void)messenger;
+#endif
+
     frame = std::make_unique<uint8_t[]>(POCSAG_MAX_FRAME_SIZE);
-    if (!pocsag_encode(state.settings.pocsag_ric, state.settings.pocsag_text,
-                       frame.get(), POCSAG_MAX_FRAME_SIZE, &frameSize)) {
+    if (!pocsag_encode(ric, text, frame.get(), POCSAG_MAX_FRAME_SIZE,
+                       &frameSize)) {
         frame.reset();
         return false;
     }
@@ -301,7 +313,7 @@ void OpMode_POCSAG::update(rtxStatus_t *const status, const bool newCfg)
         && (status->txDisable == 0U)) {
         if (!sendRequested)
             waitPttRelease = false;
-        if (startTx()) {
+        if (startTx(sendRequested)) {
             messengerTx = sendRequested;
             status->opStatus = TX;
         } else if (sendRequested) {

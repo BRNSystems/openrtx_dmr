@@ -80,6 +80,17 @@
 #include "protocols/data/aprs.h"
 #endif
 
+// The messenger's text for these modes goes in state.messengerText
+#if (defined(CONFIG_POCSAG)                                   \
+     && (POCSAG_MAX_MESSAGE_LENGTH > MESSENGER_TEXT_MAX))     \
+    || (defined(CONFIG_RTTY)                                  \
+        && (RTTY_SMS_TEXT_MAX > MESSENGER_TEXT_MAX))          \
+    || (defined(CONFIG_CW) && (CW_MAX_TEXT_LENGTH > MESSENGER_TEXT_MAX)) \
+    || (defined(CONFIG_APRS)                                  \
+        && (APRS_MESSAGE_MAX_LENGTH > MESSENGER_TEXT_MAX))
+#error A messenger text does not fit in state.messengerText
+#endif
+
 #if defined(CONFIG_OOK) || defined(CONFIG_CW)
 #define PULSE_PA_LEAD_STEP_MS 100U
 #define PULSE_PA_LEAD_MAX_MS  5000U
@@ -1962,6 +1973,8 @@ static void _ui_sms_setTransport(ui_state_t *ui_state, const uint8_t transport,
 #ifdef CONFIG_APRS
         case SMS_TRANSPORT_APRS: {
             const char *to = state.settings.aprs_message_to;
+            if (state.messengerDestinationCall[0] != '\0')
+                to = state.messengerDestinationCall; // Last APRS addressee
             if (replyOk && (reply->source_call[0] != '\0'))
                 to = reply->source_call;
             strncpy(ui_state->new_sms_target, to,
@@ -2142,6 +2155,16 @@ static bool _ui_sms_recipientId(const ui_state_t *ui_state,
     return true;
 }
 
+/*
+ * Hand a message over to a mode that has a message setting of its own, which
+ * is left as it is.
+ */
+static void _ui_sms_setMessengerText(const char *text, const size_t length)
+{
+    memset(state.messengerText, 0, sizeof(state.messengerText));
+    memcpy(state.messengerText, text, length);
+}
+
 static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
 {
     if (state.channel.rx_only)
@@ -2157,21 +2180,17 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
     if (ui_state->sms_transport == SMS_TRANSPORT_POCSAG) {
         if (!_ui_sms_recipientId(ui_state, POCSAG_MAX_RIC, &recipient))
             return false;
-        state.settings.pocsag_ric = recipient;
-        memset(state.settings.pocsag_text, 0,
-               sizeof(state.settings.pocsag_text));
-        memcpy(state.settings.pocsag_text, ui_state->new_sms_text,
-               textLength);
+        state.messengerDestination = recipient;
+        _ui_sms_setMessengerText(ui_state->new_sms_text, textLength);
         state.channel.mode = OPMODE_POCSAG;
         state.smsTxRequest = SMS_TX_REQUEST_POCSAG;
 #ifdef CONFIG_RTTY
     } else if (ui_state->sms_transport == SMS_TRANSPORT_RTTY) {
-        // Apart from the RTTY mode's own message and SMS setting
+        // Always as an RTTY SMS, whatever the RTTY mode's SMS setting
         if (!_ui_sms_recipientId(ui_state, 0xFFFFFFUL, &recipient))
             return false;
-        state.rttySmsDestination = recipient;
-        memset(state.rttySmsText, 0, sizeof(state.rttySmsText));
-        memcpy(state.rttySmsText, ui_state->new_sms_text, textLength);
+        state.messengerDestination = recipient;
+        _ui_sms_setMessengerText(ui_state->new_sms_text, textLength);
         state.channel.mode = OPMODE_RTTY;
         state.smsTxRequest = SMS_TX_REQUEST_RTTY;
 #endif
@@ -2200,12 +2219,11 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
 #endif
 #ifdef CONFIG_CW
     } else if (_ui_sms_keyed(ui_state->sms_transport)) {
-        // Sent by the CW mode, from the CW message
+        // Sent by the CW mode
         if ((ui_state->sms_transport == SMS_TRANSPORT_DTMF)
             && !dtmf_valid(ui_state->new_sms_text, textLength))
             return false;
-        memset(state.settings.cw_text, 0, sizeof(state.settings.cw_text));
-        memcpy(state.settings.cw_text, ui_state->new_sms_text, textLength);
+        _ui_sms_setMessengerText(ui_state->new_sms_text, textLength);
         state.channel.mode = OPMODE_CW;
         state.smsTxRequest = _ui_sms_keyedRequest(ui_state->sms_transport);
 #endif
@@ -2216,14 +2234,11 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
                          ui_state->new_sms_text, information,
                          sizeof(information)))
              return false;
-         memset(state.settings.aprs_message_to, 0,
-             sizeof(state.settings.aprs_message_to));
-         strncpy(state.settings.aprs_message_to, ui_state->new_sms_target,
-              sizeof(state.settings.aprs_message_to) - 1U);
-         memset(state.settings.aprs_message_text, 0,
-             sizeof(state.settings.aprs_message_text));
-         memcpy(state.settings.aprs_message_text, ui_state->new_sms_text,
-             textLength);
+         memset(state.messengerDestinationCall, 0,
+             sizeof(state.messengerDestinationCall));
+         strncpy(state.messengerDestinationCall, ui_state->new_sms_target,
+              sizeof(state.messengerDestinationCall) - 1U);
+         _ui_sms_setMessengerText(ui_state->new_sms_text, textLength);
          state.channel.mode = OPMODE_APRS;
          state.smsTxRequest = SMS_TX_REQUEST_APRS;
     #endif

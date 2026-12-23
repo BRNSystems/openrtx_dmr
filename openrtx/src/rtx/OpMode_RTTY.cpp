@@ -70,9 +70,9 @@ bool OpMode_RTTY::startTx(const bool messenger)
     const bool sms = messenger || state.settings.rtty_sms_enabled;
 #ifdef CONFIG_RTTY
     if (messenger) {
-        text = state.rttySmsText;
-        textLength = strnlen(text, sizeof(state.rttySmsText));
-        destination = state.rttySmsDestination;
+        text = state.messengerText;
+        textLength = strnlen(text, sizeof(state.messengerText));
+        destination = state.messengerDestination;
     }
 #endif
 
