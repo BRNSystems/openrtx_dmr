@@ -5,6 +5,7 @@
  */
 
 #include "core/audio_stream.h"
+#include "core/memory_profiling.h"
 #include "core/dmr_codec.h"
 #include "core/hostlink.h"
 #include "core/threads.h"
@@ -110,6 +111,7 @@ static bool queuePop(uint8_t *frame)
 
 static void *encodeFunc(void *arg)
 {
+    memprof_registerThread("ambe enc");
     (void)arg;
     struct dcBlock dcBlock;
     struct decimatorState decimator;
@@ -178,6 +180,7 @@ exit:
 
 static void *decodeFunc(void *arg)
 {
+    memprof_registerThread("ambe dec");
     (void)arg;
     int16_t audioBuf[DMA_BUF_SAMPLES];
     uint8_t frame[DMR_VOICE_FRAME_BYTES];

@@ -5,6 +5,7 @@
  */
 
 #include "hwconfig.h"
+#include "core/memory_profiling.h"
 #ifdef CONFIG_HOSTLINK
 #include "core/hostlink.h"
 #endif
@@ -91,6 +92,7 @@ static void dmrConfigure(rtxStatus_t *cfg)
  */
 void *ui_threadFunc(void *arg)
 {
+    memprof_registerThread("ui");
     (void) arg;
 
     kbd_msg_t   kbd_msg;
@@ -223,6 +225,7 @@ void *ui_threadFunc(void *arg)
  */
 void *main_thread(void *arg)
 {
+    memprof_registerThread("main");
     (void) arg;
 
     long long time = 0;
@@ -268,6 +271,7 @@ void *main_thread(void *arg)
  */
 void *rtx_threadFunc(void *arg)
 {
+    memprof_registerThread("rtx");
     (void) arg;
 
     rtx_init(&rtx_mutex);

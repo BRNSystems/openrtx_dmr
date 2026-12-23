@@ -5,6 +5,7 @@
  */
 
 #include "core/audio_stream.h"
+#include "core/memory_profiling.h"
 #include "core/audio_codec.h"
 #include <pthread.h>
 #include "core/threads.h"
@@ -178,6 +179,7 @@ int codec_pushFrame(const uint8_t *frame, const bool blocking)
 
 static void *encodeFunc(void *arg)
 {
+    memprof_registerThread("c2 enc");
     streamId iStream;
     pathId iPath = *((pathId *)arg);
     struct CODEC2 *codec2;
@@ -271,6 +273,7 @@ exit:
 
 static void *decodeFunc(void *arg)
 {
+    memprof_registerThread("c2 dec");
     streamId oStream;
     pathId oPath = *((pathId *)arg);
     int16_t audioBuf[DMA_BUF_SAMPLES];
