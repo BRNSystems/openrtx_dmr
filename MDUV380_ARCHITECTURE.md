@@ -11,7 +11,9 @@ status, RX hardware limits, SMS plan, and PC-tool status, see
 original design notes and historical implementation details.
 
 Technical design of the work on the `mduv3x0p` branch. Signal paths and
-hardware background are in `MDUV380_SIGNAL_PATHS.md`.
+hardware background are in `MDUV380_SIGNAL_PATHS.md`. Work in progress and
+what comes next are in [MDUV380_WORK_PLAN.md](MDUV380_WORK_PLAN.md) and
+[MDUV380_PROGRESS.md](MDUV380_PROGRESS.md).
 
 Historical status legend: **done** meant built but not radio-tested at the
 time these notes were written; see the current-status document above.
