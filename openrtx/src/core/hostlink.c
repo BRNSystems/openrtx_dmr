@@ -43,7 +43,8 @@
 #define RUN_MAX 255
 #define RESPONSE_MAX (HOSTLINK_FRAME_MAX + 32)
 #define CRC_BYTES 2
-#define HEADER_BYTES 2 ///< Type and sequence number.
+#define HEADER_BYTES 2          ///< Type and sequence number.
+#define BOOTLOADER_DELAY_MS 100 ///< The response leaves before the restart.
 
 /*
  * Buffers, allocated by hostlink_init(): the rtx thread and the host link
@@ -85,6 +86,7 @@ static long long lastScreen;
 static volatile bool screenDirty;
 static volatile bool pttOn;
 static volatile long long pttUntil; ///< PTT released at this tick.
+static bool bootloaderRequested;    ///< Host link thread only.
 
 /*
  * Write a frame of len bytes, in hl->frame, adding its CRC. One write for
@@ -279,6 +281,32 @@ static int cmdMemory(uint8_t *resp, size_t *respLen)
     putLe32(resp + 8, getAbsoluteFreeHeap());
     *respLen = 12;
     return 0;
+}
+
+static int cmdBootloader(void)
+{
+#ifdef CONFIG_BOOTLOADER_ENTRY
+    if (rtx_isTransmitting())
+        return -EBUSY;
+
+    bootloaderRequested = true;
+    return 0;
+#else
+    return -ENOTSUP;
+#endif
+}
+
+/*
+ * Once its response is sent: the PC sees the radio go, then its DFU device
+ * appear. On failure the radio stays here, which the PC sees too.
+ */
+static void enterBootloader(void)
+{
+#ifdef CONFIG_BOOTLOADER_ENTRY
+    bootloaderRequested = false;
+    sleepFor(0, BOOTLOADER_DELAY_MS);
+    platform_rebootToBootloader();
+#endif
 }
 
 static int cmdSetFreq(const uint8_t *arg, const size_t len)
@@ -624,6 +652,8 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
             return cmdSetEvents(arg, len);
         case HOSTLINK_CMD_MEMORY:
             return cmdMemory(resp, respLen);
+        case HOSTLINK_CMD_BOOTLOADER:
+            return cmdBootloader();
         case HOSTLINK_CMD_KEY:
             return cmdKey(arg, len);
         case HOSTLINK_CMD_SCREEN:
@@ -942,6 +972,9 @@ static void *hostlinkThread(void *arg)
             if (len > 0)
                 handleFrame(len);
         }
+
+        if (bootloaderRequested)
+            enterBootloader();
 
         sendTxDone();
         if (eventMask & HOSTLINK_EVENTS_MESSAGES)

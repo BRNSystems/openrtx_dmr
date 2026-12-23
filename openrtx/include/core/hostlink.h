@@ -92,6 +92,10 @@ enum hostlinkCmd {
     /// -, then heap size (4), free heap (4), lowest free heap since boot
     /// (4), in bytes; all 0 where the platform does not count them.
     HOSTLINK_CMD_MEMORY = 0x08,
+    /// -: answered, then the radio restarts into the bootloader's firmware
+    /// update mode, where it stays until a firmware is written. -ENOTSUP on
+    /// radios without it, -EBUSY while transmitting.
+    HOSTLINK_CMD_BOOTLOADER = 0x09,
     /// Transport (1), enum sms_transport, destination (4), text: DMR, in
     /// the format of the transport (TMS, DMR Standard, ETSI, Hytera,
     /// Defined), on the current DMR or DMR2 channel; CW, Hellschreiber or DTMF digits
