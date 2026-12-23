@@ -14,23 +14,64 @@ turn-off code (134 Hz for ≈ 200 ms). On receive with a tone, a phase
 reversal or turn-off closes the squelch at once instead of waiting for the
 carrier to drop.
 
+### What is built now (2026-12-23)
+The CTCSS phase reversal needs an AT1846S register that is not documented
+here, so the first version does:
+
+- **DCS channel:** for the tail the TX sub-audio switches from the DCS
+  word to a 134.4 Hz tone (the DCS bit rate, the value the driver already
+  writes as the CDCSS bit clock), the turn-off code.
+- **CTCSS channel:** for the tail the CTCSS tone is switched off and the
+  carrier stays ("no-tone tail"). A receiver with tone squelch closes when
+  its decoder loses the tone, before our carrier drops.
+- The microphone is disconnected for the tail: the tail is silent.
+- Receive is unchanged: the AT1846S CDCSS and CTCSS detectors drop their
+  flag when the code or tone stops, and OpMode_FM already closes the
+  squelch on that flag every 30 ms. Detecting the 134.4 Hz turn-off tone
+  while the DCS detector runs is not done (two detectors at once: not
+  documented).
+
+Settings (FM menu): "Tone tail" Off/On (default Off), "Tail time" 50 to
+1000 ms in 50 ms steps (default 200 ms). Off, or a channel without a TX
+tone: the carrier drops at PTT release as before.
+
 ## Interfaces
-Settings (appended): tail mode (off, 120°, 180°), tail length (ms). OpMode_FM
-handles the tail as a state after TX; the AT1846S driver gets named setters.
+- Settings (appended): tail mode (2-bit field: 0 off, 1 on; 2 and 3 kept
+  for 120° and 180° phase reversal), tail length in ms (uint16).
+- rtxStatus (behind the flag): tail length in ms, 0 when off.
+- `radio_setToneTail(bool)` (`interfaces/radio.h`): replace the TX tone by
+  its tail signal, or restore it, with the carrier on. Targets with
+  `CONFIG_TONE_TAIL` implement it.
+- OpMode_FM handles the tail as a state after TX: status stays TX until the
+  tail ends; the AT1846S driver gets named setters
+  (`enableTxDcsTurnOff()`, `disableTxSubaudio()`).
 
 ## Hardware facts
-- RF's driver switches DCS TX to a CTCSS selection for the tail
-  (`at1846s.c` `at1846s_tx_tail()`, code: verify).
+- TX sub-audio select, AT1846S reg 0x4E bits 10:9: 11 CTCSS, 10 CDCSS; reg
+  0x4A: CTCSS1 frequency in 0.01 Hz, also the CDCSS bit clock (`AT1846S.h`;
+  [hardware-facts.md](../hardware-facts.md) 5, code: verify on radio).
+- The turn-off code as a 134 Hz tone for ≈ 200 ms: from the earlier text of
+  this spec (behaviour of a reference driver); no standards document at
+  hand. **Verify** against a commercial radio.
 - CTCSS phase reversal on the AT1846S: register not known (**open**; check
   the datasheet before implementing).
 
 ## Edge cases
-PTT pressed again during the tail: TX resumes without a gap. txDisable
-during the tail: carrier off at once.
+PTT pressed again during the tail: the tone comes back and the microphone
+reconnects, without a gap in the carrier. txDisable during the tail:
+carrier off at once. A mode change during the tail: OpMode_FM's `disable()`
+turns the radio off.
 
 ## Tests
-Radio: a second radio with tone squelch shows no squelch tail noise.
+Radio: a second radio with tone squelch shows no squelch tail noise, on a
+CTCSS and on a DCS channel; PTT pressed again in the tail; TX LED and the
+TX state on screen last the tail time.
 
 ## Isolation
-`CONFIG_TONE_TAIL`; inside `OpMode_FM` and `AT1846S.h`; commits: drivers,
-rtx, ui.
+`CONFIG_TONE_TAIL` (MD-UV3x0); inside `OpMode_FM`, `radio_UV3x0.cpp` and
+`AT1846S.h`; commits: drivers, rtx, core (settings), ui.
+
+## Open
+- AT1846S CTCSS phase reversal register (needs the datasheet).
+- Whether the AT1846S can detect the 134.4 Hz turn-off while its CDCSS
+  detector runs.
