@@ -178,9 +178,10 @@ static constexpr float PLUS_MID_2W_UHF = 0.17f;
 static constexpr float PLUS_MID_3W_VHF = 0.45f;
 static constexpr float PLUS_MID_3W_UHF = 0.43f;
 static constexpr freq_t POCSAG_TX_FREQUENCY_OFFSET = 6000U;
+#endif
+
 static constexpr uint16_t DAC_MAX = 4095U;   // 12-bit APC DAC
 static constexpr uint8_t DAC_SHIFT = 4U;     // Left-aligned DAC register
-#endif
 
 static uint8_t clampApc(const float value)
 {
