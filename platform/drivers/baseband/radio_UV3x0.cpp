@@ -178,6 +178,8 @@ static constexpr float PLUS_MID_2W_UHF = 0.17f;
 static constexpr float PLUS_MID_3W_VHF = 0.45f;
 static constexpr float PLUS_MID_3W_UHF = 0.43f;
 static constexpr freq_t POCSAG_TX_FREQUENCY_OFFSET = 6000U;
+static constexpr uint16_t DAC_MAX = 4095U;   // 12-bit APC DAC
+static constexpr uint8_t DAC_SHIFT = 4U;     // Left-aligned DAC register
 #endif
 
 static uint8_t clampApc(const float value)
@@ -304,8 +306,9 @@ static uint16_t apcDriveFromConfig()
     float apc = selectedApc;
 
     if (level == TX_POWER_CUSTOM) {
-        const uint16_t customApc =
-            std::min<uint16_t>(config->txPowerCustom, 4095U);
+        // DHR12L1 is left aligned: the 12-bit custom value goes in bits 15:4
+        const uint16_t customApc = static_cast<uint16_t>(
+            std::min<uint16_t>(config->txPowerCustom, DAC_MAX) << DAC_SHIFT);
         const uint16_t channelLimit = static_cast<uint16_t>(
             clampApc(apcForChannelPower(channelPower)) * 0xFFU);
         return std::min(customApc, channelLimit);
