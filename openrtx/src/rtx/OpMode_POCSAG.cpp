@@ -79,10 +79,10 @@ bool OpMode_POCSAG::startTx(const bool messenger)
     stopRx();
 #endif
     size_t frameSize = 0U;
-    if ((state.settings.pocsag_baud != 512U)
-        && (state.settings.pocsag_baud != 1200U)
-        && (state.settings.pocsag_baud != 2400U))
-        state.settings.pocsag_baud = 1200U;
+    // An unknown rate is sent at 1200 baud, the setting left as it is
+    uint16_t baud = state.settings.pocsag_baud;
+    if ((baud != 512U) && (baud != 1200U) && (baud != 2400U))
+        baud = 1200U;
 
     // The POCSAG mode's own page, or the messenger's
     uint32_t ric = state.settings.pocsag_ric;
@@ -106,7 +106,7 @@ bool OpMode_POCSAG::startTx(const bool messenger)
     const uint32_t sampleRate = TX_SAMPLE_RATE;
     const int16_t amplitude = CONFIG_POCSAG_TX_AMPLITUDE;
     if (!pocsag_modulator_init(&modulator, frame.get(), frameSize, sampleRate,
-                               (uint16_t)state.settings.pocsag_baud, amplitude,
+                               baud, amplitude,
                                CONFIG_POCSAG_TX_INVERTED)) {
         frame.reset();
         return false;
