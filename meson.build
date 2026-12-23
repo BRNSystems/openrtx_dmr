@@ -390,6 +390,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'platform/drivers/NVM/posix_file.c',
              'platform/mcu/x86_64/drivers/usb_vcom.c',
              'openrtx/src/core/hostlink.c',
+             'openrtx/src/core/hostlink_nvm.c',
              'openrtx/src/core/slip.c']
 
 linux_inc = ['platform/targets/linux',
@@ -495,6 +496,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/protocols/data/dmr_udp.c',
                'openrtx/src/protocols/data/dmr_lrrp.c',
                'openrtx/src/core/hostlink.c',
+               'openrtx/src/core/hostlink_nvm.c',
                'openrtx/src/core/slip.c',
                'openrtx/src/rtx/OpMode_DMR.cpp',
                'openrtx/src/rtx/OpMode_DMR2.cpp',
@@ -1457,6 +1459,10 @@ sms_history_test = executable('sms_history_test',
                               sources : unit_test_src + ['tests/unit/sms_history.cpp'],
                               kwargs  : unit_test_opts)
 
+hostlink_nvm_test = executable('hostlink_nvm_test',
+                               sources : unit_test_src + ['tests/unit/hostlink_nvm.cpp'],
+                               kwargs  : unit_test_opts)
+
 hostlink_frame_test = executable('hostlink_frame_test',
                                  sources : unit_test_src + ['tests/unit/hostlink_frame.cpp'],
                                  kwargs  : unit_test_opts)
@@ -1560,4 +1566,5 @@ test('YSF Frame Test',       ysf_frame_test)
 test('YSF Modem Test',       ysf_modem_test)
 test('DMR LRRP Test',        dmr_lrrp_test)
 test('Host Link Frame Test', hostlink_frame_test)
+test('Host Link NVM Test', hostlink_nvm_test)
 test('M17 Baseband Replay Test', m17_replay_test, timeout : 120) # ~40 s in CI with coverage

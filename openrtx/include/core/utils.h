@@ -132,6 +132,17 @@ static inline void putLe16(uint8_t *dst, const uint16_t value)
 }
 
 /**
+ * Load a 16-bit value stored least significant byte first.
+ *
+ * @param src: source, two bytes.
+ * @return the value.
+ */
+static inline uint16_t getLe16(const uint8_t *src)
+{
+    return src[0] | (src[1] << 8);
+}
+
+/**
  * Store a 32-bit value, least significant byte first.
  *
  * @param dst: destination, four bytes.

@@ -5,6 +5,7 @@
  */
 
 #include "core/hostlink.h"
+#include "core/hostlink_nvm.h"
 #include "core/slip.h"
 #include "core/crc.h"
 #include "core/cps.h"
@@ -119,6 +120,9 @@ static uint8_t wireStatus(const int result)
             break;
         case EPERM:
             status = -HOSTLINK_EPERM;
+            break;
+        case ENOENT:
+            status = -HOSTLINK_ENOENT;
             break;
         case EAGAIN:
             status = -HOSTLINK_EAGAIN;
@@ -618,6 +622,11 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
             return cmdAudio(arg, len);
         case HOSTLINK_CMD_SEND_SMS:
             return cmdSendSms(arg, len);
+        case HOSTLINK_CMD_NVM_INFO:
+        case HOSTLINK_CMD_NVM_READ:
+        case HOSTLINK_CMD_NVM_ERASE:
+        case HOSTLINK_CMD_NVM_WRITE:
+            return hostlink_nvmCommand(cmd, arg, len, resp, respLen);
 #ifdef CONFIG_DMR
         case HOSTLINK_CMD_SEND_DMR_DATA:
             return cmdSendDmrData(arg, len);

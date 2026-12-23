@@ -45,6 +45,8 @@ extern "C" {
 #define HOSTLINK_MAX_BURSTS 42     ///< Bursts of HOSTLINK_CMD_SEND_DMR_BURSTS.
 #define HOSTLINK_AUDIO_SAMPLES 160 ///< Samples of an audio frame, 20 ms.
 #define HOSTLINK_PTT_HOLD_MS 2000  ///< PC PTT without news before release.
+#define HOSTLINK_NVM_READ_MAX 512  ///< Bytes of HOSTLINK_CMD_NVM_READ.
+#define HOSTLINK_NVM_WRITE_MAX 256 ///< Bytes of HOSTLINK_CMD_NVM_WRITE.
 
 /**
  * Errors, in response and HOSTLINK_EVT_DMR_TX_DONE status bytes, negated:
@@ -54,6 +56,7 @@ extern "C" {
 enum hostlinkStatus {
     HOSTLINK_OK = 0,
     HOSTLINK_EPERM = 1,       ///< Not in the right mode.
+    HOSTLINK_ENOENT = 2,      ///< No such NVM area.
     HOSTLINK_EIO = 5,         ///< Any other error.
     HOSTLINK_EAGAIN = 11,     ///< Try again.
     HOSTLINK_ENOMEM = 12,     ///< Out of memory.
@@ -111,6 +114,29 @@ enum hostlinkCmd {
     /// place of the microphone while the PC holds the PTT. -EBUSY when the
     /// queue is full: send it again.
     HOSTLINK_CMD_AUDIO = 0x23,
+    /// Area (1), an index of the radio's NVM table, then size (4), erase
+    /// unit (4), flags (1), enum hostlinkNvmFlag, name. -ENOENT past the
+    /// last area.
+    HOSTLINK_CMD_NVM_INFO = 0x30,
+    /// Area (1), offset (4), length (2, up to HOSTLINK_NVM_READ_MAX), then
+    /// the bytes.
+    HOSTLINK_CMD_NVM_READ = 0x31,
+    /// Area (1), offset (4): erase the erase unit there. -ENOTSUP in an
+    /// area without HOSTLINK_NVM_ERASE, -EBUSY while transmitting.
+    HOSTLINK_CMD_NVM_ERASE = 0x32,
+    /// Area (1), offset (4), bytes (up to HOSTLINK_NVM_WRITE_MAX): write
+    /// them; an area with HOSTLINK_NVM_ERASE is erased first, by the PC.
+    /// -ENOTSUP in an area without HOSTLINK_NVM_WRITE, -EBUSY while
+    /// transmitting.
+    HOSTLINK_CMD_NVM_WRITE = 0x33,
+};
+
+/**
+ * Flags of HOSTLINK_CMD_NVM_INFO.
+ */
+enum hostlinkNvmFlag {
+    HOSTLINK_NVM_WRITE = 0x01, ///< The PC may write the area.
+    HOSTLINK_NVM_ERASE = 0x02, ///< Erase before writing.
 };
 
 /**
