@@ -106,8 +106,7 @@ bool OpMode_POCSAG::startTx(const bool messenger)
     const uint32_t sampleRate = TX_SAMPLE_RATE;
     const int16_t amplitude = CONFIG_POCSAG_TX_AMPLITUDE;
     if (!pocsag_modulator_init(&modulator, frame.get(), frameSize, sampleRate,
-                               baud, amplitude,
-                               CONFIG_POCSAG_TX_INVERTED)) {
+                               baud, amplitude, CONFIG_POCSAG_TX_INVERTED)) {
         frame.reset();
         return false;
     }

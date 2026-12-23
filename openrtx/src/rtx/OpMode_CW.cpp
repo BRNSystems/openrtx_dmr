@@ -87,8 +87,8 @@ bool OpMode_CW::startTx(const TxJob txJob, const char *text)
 
     const size_t capacity = CW_MAX_TEXT_LENGTH * 13U;
     pulses = std::make_unique<struct ook_pulse[]>(capacity);
-    if (!cw_encode(text, textLength, state.settings.cw_wpm,
-                   pulses.get(), capacity, &pulseCount)) {
+    if (!cw_encode(text, textLength, state.settings.cw_wpm, pulses.get(),
+                   capacity, &pulseCount)) {
         pulses.reset();
         pulseCount = 0U;
         return false;

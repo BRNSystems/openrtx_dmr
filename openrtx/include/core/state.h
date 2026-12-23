@@ -81,9 +81,9 @@ typedef struct {
     || defined(CONFIG_APRS)
     // Messenger message for the modes that have a message setting of their
     // own: sent from here, the setting left as it is
-    uint32_t messengerDestination;               // RTTY ID or POCSAG RIC
-    char messengerDestinationCall[10];           // APRS addressee
-    char messengerText[MESSENGER_TEXT_MAX + 1];  // Message to send
+    uint32_t messengerDestination;              // RTTY ID or POCSAG RIC
+    char messengerDestinationCall[10];          // APRS addressee
+    char messengerText[MESSENGER_TEXT_MAX + 1]; // Message to send
 #endif
 } state_t;
 
