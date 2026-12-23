@@ -83,14 +83,15 @@ size_t platform_crashReport(char *buf, size_t len)
 }
 
 /*
- * The TYT bootloader takes no software request to stay in its DFU mode: it
- * stays there when PTT and side key 1 are held at power on, or when the
- * application's initial stack pointer fails (SP & 0x2FFE0000) == 0x20000000.
- * Clearing bit 29 of that word fails the check until the next firmware write
- * restores it, and needs no erase: programming flash only clears bits. Found
- * in the DM-1701's bootloader, RadioFoundry docs/spec/hardware-dm1701.md
- * 15.4 (https://github.com/RadioFoundry/RadioFoundry); unverified on the
- * MD-UV3x0's, see docs/specs/dfu-entry.md.
+ * Restart into the TYT bootloader's DFU mode by making our initial stack
+ * pointer, the first word at 0x0800C000, fail the bootloader's check
+ * (SP & 0x2FFE0000) == 0x20000000: clearing bit 29 does, until the next
+ * firmware write puts the word back. The write needs no erase, as a flash
+ * write only turns bits from 1 to 0 (RM0090, flash programming). The check
+ * and this use of it are documented in RadioFoundry
+ * docs/spec/hardware-dm1701.md 15.4
+ * (https://github.com/RadioFoundry/RadioFoundry); it works on the MD-UV390
+ * Plus (docs/specs/dfu-entry.md).
  */
 #define APP_VECTORS     0x0800C000U
 #define SP_IN_RAM       (1U << 29)
