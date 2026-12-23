@@ -290,7 +290,11 @@ enum settingsDMRItems
 enum settingsFMItems
 {
     CTCSS_Tone,
-    CTCSS_Enabled
+    CTCSS_Enabled,
+#ifdef CONFIG_TONE_TAIL
+    FM_TONE_TAIL,
+    FM_TONE_TAIL_TIME,
+#endif
 };
 
 /**

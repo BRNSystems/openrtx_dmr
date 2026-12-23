@@ -1209,6 +1209,19 @@ int _ui_getFMValueName(char* buf, uint8_t max_len, uint8_t index)
                                              last_state.channel.fm.rxToneEn,
                                              false));
             break;
+
+#ifdef CONFIG_TONE_TAIL
+        case FM_TONE_TAIL:
+            sniprintf(buf, max_len, "%s",
+                      (last_state.settings.toneTail == TONE_TAIL_ON)
+                          ? currentLanguage->on : currentLanguage->off);
+            break;
+
+        case FM_TONE_TAIL_TIME:
+            sniprintf(buf, max_len, "%u ms",
+                      (unsigned)last_state.settings.toneTailMs);
+            break;
+#endif
     }
 
     return 0;

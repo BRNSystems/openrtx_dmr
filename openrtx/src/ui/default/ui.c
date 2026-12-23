@@ -398,7 +398,11 @@ const char *settings_dmr_items[] =
 const char* settings_fm_items[] =
 {
     "CTCSS Tone",
-    "CTCSS En."
+    "CTCSS En.",
+#ifdef CONFIG_TONE_TAIL
+    "Tone tail",
+    "Tail time",
+#endif
 };
 
 const char * settings_accessibility_items[] =
@@ -1342,6 +1346,43 @@ static void _ui_stepSquelch(const int8_t delta, bool *sync_rtx,
     state.settings.sqlDbm = sql;
     *sync_rtx = true;
     vp_announceSquelch(sql, queueFlags);
+}
+#endif
+
+#ifdef CONFIG_TONE_TAIL
+/*
+ * Edit the tone tail entries of the FM settings: up and down switch the
+ * tail on and off, or change its length by one step.
+ */
+static void _ui_editToneTail(const kbd_msg_t msg, bool *sync_rtx)
+{
+    const bool down = (msg.keys & KEY_DOWN) || (msg.keys & KNOB_LEFT);
+    const bool up = (msg.keys & KEY_UP) || (msg.keys & KNOB_RIGHT);
+    settings_t *settings = &state.settings;
+
+    if (msg.keys & KEY_ENTER) {
+        ui_state.edit_mode = false;
+        return;
+    }
+
+    if ((down == false) && (up == false))
+        return;
+
+    if (ui_state.menu_selected == FM_TONE_TAIL) {
+        settings->toneTail = (settings->toneTail == TONE_TAIL_ON)
+                           ? TONE_TAIL_OFF : TONE_TAIL_ON;
+    } else {
+        uint16_t ms = settings->toneTailMs;
+        if ((ms < TONE_TAIL_MIN_MS) || (ms > TONE_TAIL_MAX_MS))
+            ms = TONE_TAIL_DEFAULT_MS;
+        if (up && (ms < TONE_TAIL_MAX_MS))
+            ms += TONE_TAIL_STEP_MS;
+        if (down && (ms > TONE_TAIL_MIN_MS))
+            ms -= TONE_TAIL_STEP_MS;
+        settings->toneTailMs = ms;
+    }
+
+    *sync_rtx = true;
 }
 #endif
 
@@ -4239,6 +4280,12 @@ void ui_updateFSM(bool *sync_rtx)
 
                             *sync_rtx = true;
                             break;
+#ifdef CONFIG_TONE_TAIL
+                        case FM_TONE_TAIL:
+                        case FM_TONE_TAIL_TIME:
+                            _ui_editToneTail(msg, sync_rtx);
+                            break;
+#endif
                     }
                 }
                 else if (msg.keys & KEY_UP || msg.keys & KNOB_LEFT)
