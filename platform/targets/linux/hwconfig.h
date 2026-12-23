@@ -30,6 +30,9 @@ enum Mod17Flags {
 /* Host link on a pseudo-terminal, see platform/mcu/x86_64/drivers/usb_vcom.c */
 #define CONFIG_HOSTLINK
 
+/* Squelch in dBm, per-band RSSI offsets, core/rssi.h */
+#define CONFIG_RSSI_CAL
+
 #ifdef __cplusplus
 }
 #endif

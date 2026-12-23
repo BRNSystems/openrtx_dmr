@@ -95,6 +95,7 @@ extern const struct Adc adc1;
 #define CONFIG_BOOTLOADER_ENTRY /* Reboot into DFU, platform.c */
 #define CONFIG_CRASH_LOG        /* Last crash, crash_log.h        */
 #define CONFIG_DCS     /* DCS codes on FM, AT1846S CDCSS     */
+#define CONFIG_RSSI_CAL         /* Squelch in dBm, RSSI offsets     */
 #define CONFIG_MASTER_TX_POWER
 #define CONFIG_FORCE_POWER_OFF
 
