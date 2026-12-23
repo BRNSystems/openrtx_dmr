@@ -19,15 +19,22 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   back to its boot value each time). The emulator runs 150 s without it.
   Not yet known whether `3482f4d8` (before this branch) does it too. The
   full backup cannot finish (fails after 20-50 s) until this is fixed.
-- **Found (crash log on the radio, `029b463b`):** the restart is a
-  kernel **stack overflow** ("reset: pin software / ***Stack overflow");
-  the CCM record and RCC_CSR survive the TYT bootloader. Which thread is
-  not known yet: `6b0d99aa` logs the stack bottom, sp, pc and lr.
-- **DFU entry works on the radio** (`rtxctl.py dfu` → 0483:df11, stays
-  there until flashed).
-- **Next step:** flash `6b0d99aa` and up (the radio is waiting in DFU),
-  read `rtxctl.py crash`, map pc/lr with `arm-none-eabi-addr2line`, size
-  that thread's stack; then the full backup, then M2.
+- **Found (crash log on the radio):** the restart was a stack overflow of
+  the **UI thread** (2 KB): pc in `gfx_setPixel`. Its deepest path,
+  measured with `-fstack-usage` and the call graph from the disassembly,
+  was 2032 B: `ui_threadFunc` held a 552 B `rtxStatus_t`, and
+  `_ui_drawMainVFO`/`MEM` another, under `_ui_drawModeInfo`'s own.
+  Fixed in `b9fd27c5` and `c156d920` (now 1312 B), flashed as
+  `v0.4.5-167-gc156d920`. The CCM record and RCC_CSR survive the TYT
+  bootloader.
+- **DFU entry works on the radio** (`rtxctl.py dfu` gives 0483:df11; it
+  stays there until flashed).
+- **Open, stacks:** the rtx thread has 512 B. On paper, from direct calls
+  only: FM 504 B, M17 752 B, APRS 1532 B, YSF 792 B, before an exception
+  frame. These are not measured yet; a host link report of each thread's
+  lowest free stack is the next step before changing sizes. The method is
+  in "Stack analysis" below.
+- **Next step:** the per-thread stack report, then the full backup, then M2.
   `git stash pop` the CW fix (`stash@{0}`, "WIP review fix: CW Hell/DTMF
   carrier keying") when M2 starts.
 - **How to implement a milestone:** read its spec in `docs/specs/`, the
@@ -54,6 +61,14 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 - **On-radio checks:** none done in this work; every item marked
   "radio: pending" needs a check on the MD-UV390 Plus 10 W. Flashing and
   transmitting need the user's explicit approval each time.
+
+## Stack analysis
+Build with a copy of `cross_cm4.txt` that has `'-fstack-usage',` as the
+first element of `c_args` and `cpp_args` (passing `-Dc_args` drops the CPU
+flags). Then combine the `.su` frames with the direct calls of
+`arm-miosix-eabi-objdump -d -C`, and take the deepest path from a thread's
+entry function. Virtual calls (the OpMode `update()`s) are not followed:
+add their depth by hand.
 
 ## Open questions
 
