@@ -19,6 +19,12 @@ review of milestone M3 must compare `core/dcs.c` and the AT1846S methods with
 RF `subaudio.c` and `at1846s.c`, and rewrite them from this spec if they are
 too close.**
 
+M3 (2026-12-23, branch `m3-signal-dcs`, no reference opened): review
+against this spec only. Found and fixed: the FM LED read the DCS detector
+flags on channels without an RX tone. The Golay generator is now cited from
+the code's definition. The comparison with RadioFoundry is still to do in
+the separate review session.
+
 ## Hardware facts
 - 104 standard codes; word = code (bits 8:0), marker 100 (11:9), Golay(23,12)
   parity (22:12); 023 → 0x763813 (datasheet example quoted by RF).
@@ -40,4 +46,5 @@ read/write round trip with the TYT CPS.
 `CONFIG_DCS`; `core/dcs.c`; driver methods in `AT1846S.h`.
 
 ## Open
-Turn-off code at TX end: [tone-tail.md](tone-tail.md).
+Turn-off code at TX end: done as a 134.4 Hz tail, `CONFIG_TONE_TAIL`
+([tone-tail.md](tone-tail.md)), untested on air.
