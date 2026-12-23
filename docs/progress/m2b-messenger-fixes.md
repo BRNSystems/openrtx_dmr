@@ -21,7 +21,7 @@ inbox location. Nothing flashed or tried on a radio.
 2. `threads.c` takes `state.smsTxRequest` outside `state_mutex`: done.
    Copied and cleared inside the locked `ui_updateFSM` section when
    `sync_rtx` is set (UI thread, not rtx: allowed).
-3. `OpMode_RTTY` increments `rtty_sms_sequence`: to do. Plan: an
+3. `OpMode_RTTY` increments `rtty_sms_sequence`: done. An
    `rttySmsSent` counter in `rtxStatus_t` (kept across a configuration
    copy in `rtx_task()`), the UI adds the difference to the setting on
    EVENT_STATUS; the mode only reads the setting.
@@ -34,7 +34,7 @@ the rtx thread (fix with a local).
 
 ## Next step
 
-Fix 3 (RTTY sequence), then fix 4, each built with
+Fix 4 (CW keying), then the POCSAG baud write, each built with
 `/tmp/claude-1000/s/668939400526/scratchpad/build.sh` (devcontainer
 command of the task) and committed.
 
