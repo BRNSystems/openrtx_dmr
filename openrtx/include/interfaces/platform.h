@@ -77,6 +77,16 @@ void platform_init();
 void platform_terminate();
 
 /**
+ * Restart into the bootloader's USB firmware update mode, on targets with
+ * CONFIG_BOOTLOADER_ENTRY. The radio stays in that mode, at every power on,
+ * until a firmware is written. The caller makes sure the radio does not
+ * transmit.
+ *
+ * @return only on failure, a negative errno value.
+ */
+int platform_rebootToBootloader(void);
+
+/**
  * Immediately remove the platform power hold without saving state.
  */
 void platform_forcePowerOff(void);

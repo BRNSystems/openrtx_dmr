@@ -19,6 +19,8 @@
 #include "drivers/audio/Cx000_dac.h"
 #include "drivers/GPS/gps_stm32.h"
 #include "core/gps.h"
+#include "flash.h"
+#include <errno.h>
 
 #ifdef CONFIG_SCREEN_BRIGHTNESS
 #include "drivers/backlight/backlight.h"
@@ -70,6 +72,40 @@ void platform_terminate()
 
     /* Finally, remove power supply */
     gpio_clearPin(PWR_SW);
+}
+
+/*
+ * The TYT bootloader takes no software request to stay in its DFU mode: it
+ * stays there when PTT and side key 1 are held at power on, or when the
+ * application's initial stack pointer fails (SP & 0x2FFE0000) == 0x20000000.
+ * Clearing bit 29 of that word fails the check until the next firmware write
+ * restores it, and needs no erase: programming flash only clears bits. Found
+ * in the DM-1701's bootloader, RadioFoundry docs/spec/hardware-dm1701.md
+ * 15.4 (https://github.com/RadioFoundry/RadioFoundry); unverified on the
+ * MD-UV3x0's, see docs/specs/dfu-entry.md.
+ */
+#define APP_VECTORS     0x0800C000U
+#define SP_IN_RAM       (1U << 29)
+#define SP_TOP_BYTE     3U
+#define SP_TOP_SHIFT    24U
+
+int platform_rebootToBootloader(void)
+{
+    volatile const uint32_t *sp = (volatile const uint32_t *) APP_VECTORS;
+
+    // An image not started by the bootloader, e.g. loaded by a debugger
+    if(SCB->VTOR != APP_VECTORS)
+        return -ENOTSUP;
+
+    uint8_t topByte = (*sp & ~SP_IN_RAM) >> SP_TOP_SHIFT;
+
+    __disable_irq();
+    flash_write(APP_VECTORS + SP_TOP_BYTE, &topByte, 1);
+    if((*sp & SP_IN_RAM) == 0)
+        NVIC_SystemReset();
+    __enable_irq();
+
+    return -EIO;
 }
 
 void platform_forcePowerOff(void)
