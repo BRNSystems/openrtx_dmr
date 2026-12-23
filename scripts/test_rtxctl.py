@@ -140,6 +140,26 @@ class FakeNorRadio:
         raise AssertionError(cmd)
 
 
+class FakeStackRadio:
+    def __init__(self, data: bytes) -> None:
+        self.data = data
+
+    def command(self, cmd, payload=b"", timeout=0.5):
+        assert cmd == rtxctl.CMD_STACKS
+        return self.data
+
+
+class Stacks(unittest.TestCase):
+    def test_entries_decoded(self):
+        data = (struct.pack("<8sII", b"ui", 2048, 700)
+                + struct.pack("<8sII", b"dmr tick", 512, 96))
+        self.assertEqual(rtxctl.thread_stacks(FakeStackRadio(data)),
+                         [("ui", 2048, 700), ("dmr tick", 512, 96)])
+
+    def test_empty_where_not_profiled(self):
+        self.assertEqual(rtxctl.thread_stacks(FakeStackRadio(b"")), [])
+
+
 def no_report(_name, _done, _total):
     pass
 

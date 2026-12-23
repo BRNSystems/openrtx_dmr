@@ -26,6 +26,7 @@ The protocol is described in openrtx/include/core/hostlink.h. Examples:
     rtxctl.py memory
     rtxctl.py dfu
     rtxctl.py crash
+    rtxctl.py stacks
     rtxctl.py nvm
     rtxctl.py backup backups/2026-12-23
     rtxctl.py restore backups/2026-12-23 "External flash" --yes
@@ -62,6 +63,8 @@ CMD_SET_EVENTS = 0x07
 CMD_MEMORY = 0x08
 CMD_BOOTLOADER = 0x09
 CMD_CRASH_REPORT = 0x0A
+CMD_STACKS = 0x0B
+STACK_ENTRY = struct.Struct("<8sII")
 CMD_SEND_SMS = 0x10
 CMD_SEND_DMR_DATA = 0x11
 CMD_SEND_DMR_BURSTS = 0x12
@@ -1085,6 +1088,23 @@ def cmd_memory(link: Link, args) -> None:
     print(f"peak use {size - lowest} bytes")
 
 
+def thread_stacks(link: Link) -> list:
+    """(name, size, lowest free) of each thread the radio has started."""
+    data = link.command(CMD_STACKS)
+    return [(name.rstrip(b"\0").decode(errors="replace"), size, free)
+            for name, size, free in STACK_ENTRY.iter_unpack(data)]
+
+
+def cmd_stacks(link: Link, args) -> None:
+    stacks = thread_stacks(link)
+    if not stacks:
+        print("this platform does not profile its stacks")
+        return
+    print(f"{'thread':10} {'size':>6} {'peak':>6} {'free':>6}")
+    for name, size, free in stacks:
+        print(f"{name:10} {size:6} {size - free:6} {free:6}")
+
+
 def cmd_nvm(link: Link, args) -> None:
     for a in nvm_areas(link):
         access = ("read/write" if a.flags & NVM_WRITE else "read only")
@@ -1164,6 +1184,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("ping", help="check the link").set_defaults(func=cmd_ping)
     sub.add_parser("status", help="radio state").set_defaults(func=cmd_status)
     sub.add_parser("memory", help="heap use").set_defaults(func=cmd_memory)
+    sub.add_parser("stacks", help="stack use of each thread"
+                   ).set_defaults(func=cmd_stacks)
     sub.add_parser("dfu", help="restart into the bootloader, to flash"
                    ).set_defaults(func=cmd_dfu)
     sub.add_parser("crash", help="why the radio last restarted"
