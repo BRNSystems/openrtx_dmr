@@ -279,8 +279,8 @@ static float apcForChannelPower(const uint32_t powerMilliwatts)
         return interpolateApc(txpwr_lo, txpwr_mid,
                               (powerMilliwatts - 1000U) / 4000.0f);
     return interpolateApc(txpwr_mid, txpwr_hi,
-                          std::min<uint32_t>(powerMilliwatts, 10000U) /
-                                  1000.0f - 5.0f);
+                          (std::min<uint32_t>(powerMilliwatts, 10000U) - 5000U) /
+                              5000.0f);
 #else
     if (powerMilliwatts <= 2000U)
         return interpolateApc(txpwr_lo, txpwr_mid,
