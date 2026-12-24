@@ -6,9 +6,11 @@
 
 #include "core/nvmem_access.h"
 #include "core/nvmem_device.h"
+#include "core/crc.h"
 #include <stdint.h>
 #include <limits.h>
 #include <errno.h>
+#include <string.h>
 #include "eeep.h"
 
 // NOTE: cannot use an enum for these because enum type is "int"
@@ -18,7 +20,6 @@
 #define EEEP_PAGE_ACTIVE      (0x000000FF)
 #define EEEP_PAGE_INACTIVE    (0x00000000)
 #define EEEP_PAGE_HDR_SIZE    sizeof(uint32_t)
-#define EEEP_MAX_ENTRIES      (8)
 
 enum RecordStatus
 {
@@ -39,6 +40,15 @@ struct eeepEntry
 {
     uint32_t physAddr;
     uint16_t virtAddr;
+};
+
+/**
+ * Header record of an object stored with eeep_writeObject().
+ */
+struct eeepObject
+{
+    uint16_t size;      ///< Object size, in bytes
+    uint16_t crc;       ///< CCITT CRC of the whole object
 };
 
 static uint32_t nextRecordAddress(const uint32_t addr, const struct eeepRecord *rec)
@@ -85,7 +95,7 @@ static int findRecord(struct eeepData *priv, uint32_t *memAddr, const uint16_t v
     if(*memAddr != 0xFFFFFFFF)
         return 0;
 
-    return -1;
+    return -ENOENT;
 }
 
 static int writeRecord(struct eeepData *priv, uint16_t virtAddr, const void *data,
@@ -222,6 +232,13 @@ static int swapBlock(struct eeepData *priv)
     return 0;
 }
 
+static uint32_t freeSpace(const struct eeepData *priv)
+{
+    uint32_t usedSpace = (priv->writeAddr - priv->readAddr) + EEEP_PAGE_HDR_SIZE;
+
+    return priv->nvm->info->erase_size - usedSpace;
+}
+
 static int eeep_read(const struct nvmDevice *dev, uint32_t offset, void *data,
                      size_t len)
 {
@@ -229,7 +246,7 @@ static int eeep_read(const struct nvmDevice *dev, uint32_t offset, void *data,
     struct eeepRecord rec;
     uint32_t memAddr;
 
-    if((offset >= 0xFFFF) || (len >= 255))
+    if((offset >= 0xFFFF) || (len > EEEP_RECORD_MAX))
         return -EINVAL;
 
     int ret = findRecord(priv, &memAddr, offset);
@@ -257,21 +274,90 @@ static int eeep_write(const struct nvmDevice *dev, uint32_t offset,
     struct eeepData *priv = (struct eeepData *) dev->priv;
     int ret;
 
-    if((offset >= 0xFFFF) || (len >= 255))
+    if((offset >= 0xFFFF) || (len > EEEP_RECORD_MAX))
         return -EINVAL;
 
-    uint32_t usedSpace = (priv->writeAddr - priv->readAddr) + EEEP_PAGE_HDR_SIZE;
-    uint32_t freeSpace = priv->nvm->info->erase_size - usedSpace;
     uint32_t entrySize = sizeof(struct eeepRecord) + len;
 
-    if(entrySize > freeSpace)
+    if(entrySize > freeSpace(priv))
     {
         ret = swapBlock(priv);
         if(ret < 0)
             return ret;
+
+        // The live records copied over may still leave too little room:
+        // writing anyway would run into the next page.
+        if(entrySize > freeSpace(priv))
+            return -ENOSPC;
     }
 
     return writeRecord(priv, offset, data, len);
+}
+
+int eeep_writeObject(const struct nvmDevice *dev, const uint16_t virtAddr,
+                     const void *data, const size_t len)
+{
+    const uint8_t *ptr = (const uint8_t *) data;
+    uint16_t addr = virtAddr + 1;
+
+    // Data first, header last: until the header is rewritten, a read sees the
+    // old CRC and rejects the half-written object.
+    for(size_t done = 0; done < len; done += EEEP_RECORD_MAX)
+    {
+        size_t chunk = len - done;
+        if(chunk > EEEP_RECORD_MAX)
+            chunk = EEEP_RECORD_MAX;
+
+        int ret = eeep_write(dev, addr, ptr + done, chunk);
+        if(ret < 0)
+            return ret;
+
+        addr += 1;
+    }
+
+    struct eeepObject hdr =
+    {
+        .size = len,
+        .crc  = crc_ccitt(data, len),
+    };
+
+    return eeep_write(dev, virtAddr, &hdr, sizeof(hdr));
+}
+
+int eeep_readObject(const struct nvmDevice *dev, const uint16_t virtAddr,
+                    void *data, const size_t len)
+{
+    struct eeepObject hdr;
+    uint8_t *ptr = (uint8_t *) data;
+    uint16_t addr = virtAddr + 1;
+
+    // A record shorter than requested is read short: fill with the erased
+    // value so a short header cannot pass the size check by chance.
+    memset(&hdr, 0xFF, sizeof(hdr));
+    int ret = eeep_read(dev, virtAddr, &hdr, sizeof(hdr));
+    if(ret < 0)
+        return ret;
+
+    if(hdr.size != len)
+        return -EBADMSG;
+
+    for(size_t done = 0; done < len; done += EEEP_RECORD_MAX)
+    {
+        size_t chunk = len - done;
+        if(chunk > EEEP_RECORD_MAX)
+            chunk = EEEP_RECORD_MAX;
+
+        ret = eeep_read(dev, addr, ptr + done, chunk);
+        if(ret < 0)
+            return ret;
+
+        addr += 1;
+    }
+
+    if(crc_ccitt(data, len) != hdr.crc)
+        return -EBADMSG;
+
+    return 0;
 }
 
 int eeep_init(const struct nvmDevice *dev, const uint32_t nvm,
