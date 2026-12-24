@@ -42,7 +42,14 @@ using namespace miosix;
 #define REQ_MAX_LUN 0xFE ///< Get Max LUN.
 #define BCD_DEVICE_DISK 0x01 ///< bcdDevice low byte while a disk: 2.01.
 
-// Measured with -fstack-usage, see docs/progress/m11-littlefs.md
+/*
+ * The deepest path, a WRITE making a chunk directory (msc_dataOut ->
+ * fs_mkdir -> directory compact -> SPI), is 1916 B of Cortex-M4 frames,
+ * measured with -fstack-usage and the objdump call graph (see
+ * docs/progress/m11-littlefs.md). With the thread entry, the saved context
+ * (CTXSAVE_ON_STACK, 100 B) and the watermark, about 2 KB; 3 KB leaves half
+ * of that again as margin, as for the log thread.
+ */
 #define DISK_THREAD_STKSIZE 3072
 
 extern USB_OTG_CORE_HANDLE USB_OTG_dev;
