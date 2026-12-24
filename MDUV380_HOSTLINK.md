@@ -400,6 +400,21 @@ scripts/rtxctl.py squelch -115
 scripts/rtxctl.py status                    # RSSI, raw RSSI, offsets, squelch
 ```
 
+### 2.11b A/B sides and dual watch
+
+On the radio MONI + `*` shows the other side and MONI + `#` turns dual watch
+on or off; its settings are at the end of Settings > Radio. Over USB:
+
+```sh
+scripts/rtxctl.py dual b                    # show side B
+scripts/rtxctl.py freq 433.5                # SET_FREQ edits the side shown
+scripts/rtxctl.py dual a
+scripts/rtxctl.py dual set --on on --mode stay --quiet 3 --interval 1.5
+scripts/rtxctl.py dual set --hold 2 --settle 0.09 --alert once --ptt shown
+scripts/rtxctl.py dual status               # sides, settings, receiving where
+scripts/rtxctl.py dual monitor              # print each change (event 0x4B)
+```
+
 ### 2.12 Memory use of a build
 
 ```sh
@@ -487,6 +502,48 @@ numbers, whatever the radio's C library uses):
 | 110 | ETIMEDOUT | Repeater did not answer the wake-up |
 | 125 | ECANCELED | The mode was left before the packet went out |
 
+### 3.3a Code allocation
+
+Every branch takes its command and event codes from this table, so that
+branches merge without renumbering. A feature group with more than a few
+operations uses one code and an operation byte first in the payload
+(`op u8`), so the 7-bit command space (the top bit marks a response) does
+not run out. Codes not listed are free; take a new one by adding it here
+first, on `mduv3x0p-features`.
+
+| Codes | Group | Owner | Form |
+|---|---|---|---|
+| 0x01-0x0B | System (ping, status, frequency, mode, DMR, power, events, memory, bootloader, crash report, stacks) | existing | one code each |
+| 0x0C, 0x0D | SET_RSSI_CAL, SET_SQUELCH (were 0x0B, 0x0C on `m3-signal-dcs`) | M3 | one code each |
+| 0x0E, 0x0F | free (system) | | |
+| 0x10-0x1F | Messaging and DMR data (0x10-0x12 used) | existing, M2 | one code each |
+| 0x20-0x2F | Remote control: keys, screen, PTT, audio (0x20-0x23 used) | existing | one code each |
+| 0x30-0x3F | Raw NVM (0x30-0x33 used) | existing | one code each |
+| 0x40-0x4F | **Events only** (radio to PC), no commands; 0x40-0x45 used, new events from 0x46 | all | |
+| 0x50-0x5F | File system (were 0x40-0x48 on `m11-littlefs`) | M11 | one code each |
+| 0x60 | SCAN | M4 | op u8 |
+| 0x61 | DUAL_WATCH | M5 | op u8 |
+| 0x62 | SCOPE | M6 | op u8 |
+| 0x63 | FOX_HUNT | M6 | op u8 |
+| 0x64 | SSTV | M10 | op u8 |
+| 0x65 | C6000 digital on stock | M9 | op u8 |
+| 0x66 | LOG | M12 | op u8 |
+| 0x67 | REPEATER_SHIFT / TX_STATUS | M12 | op u8 |
+| 0x68 | M17 extras | M13 | op u8 |
+| 0x69 | D-STAR | M14 | op u8 |
+| 0x6A-0x6F | free (features) | | |
+| 0x70 | SETTINGS: list, get, set by setting id | host link completion | op u8 |
+| 0x71 | CHANNEL: count, read, write, delete | host link completion | op u8 |
+| 0x72 | CONTACT: count, read, write, delete | host link completion | op u8 |
+| 0x73 | ZONE / BANK: count, read, write | host link completion | op u8 |
+| 0x74 | VFO: read, write (A and B) | host link completion | op u8 |
+| 0x75-0x7F | free | | |
+
+Event codes for features: 0x46 SCAN, 0x47 SCOPE, 0x48 FOX_HUNT, 0x49
+SSTV, 0x4A LOG, 0x4B DUAL_WATCH, 0x4C C6000; 0x4D-0x4F free. The
+`SET_EVENTS` mask has room for three more bits; the first branch that needs
+a fourth widens it to u32, keeping a one-byte payload valid.
+
 ### 3.3 Commands
 
 | Code | Command | Payload | Response after status |
@@ -514,6 +571,7 @@ numbers, whatever the radio's C library uses):
 | 0x31 | NVM_READ | area u8, offset u32, length u16 (1–512) | the bytes |
 | 0x32 | NVM_ERASE | area u8, offset u32 (erase-unit aligned) | — (ENOTSUP without erase, EBUSY in TX) |
 | 0x33 | NVM_WRITE | area u8, offset u32, bytes (1–256) | — (ENOTSUP if read only, EBUSY in TX) |
+| 0x61 | DUAL_WATCH | op u8, then: 0 STATUS —; 1 SELECT side u8 (0 A, 1 B); 2 ENABLE on u8; 3 GET —; 4 SET the GET layout (12 B, or its first 6) | STATUS: see 3.5; GET: see 3.5; others — (ENOTSUP without `CONFIG_DUAL_WATCH`) |
 
 Notes:
 
@@ -544,6 +602,7 @@ Notes:
 | 0x43 | SPY | 0x04 | direction u8, kind u8, source u32, destination u32, FID u8, info u8, frame |
 | 0x44 | SCREEN | 0x08 | see 3.5 |
 | 0x45 | AUDIO | 0x10 | 160 × s16, 8 kHz |
+| 0x4B | DUAL_WATCH | 0x40 | change u8 (0 side shown, 1 holding the other side, 2 back home, 3 signal heard on the other side, 4 on/off or settings), then the DUAL_WATCH STATUS layout |
 
 - MESSAGE covers every messenger transport, not only DMR.
 - DMR_DATA forwards every packet received on the timeslot and colour code;
@@ -574,6 +633,21 @@ Notes:
 | raw RSSI | i16 | dBm, before the band offset |
 | squelch | i8 | dBm (used with `CONFIG_RSSI_CAL`) |
 | offset VHF, UHF | i8, i8 | dB, added to the reading below / from 300 MHz |
+
+**DUAL_WATCH STATUS** (22 bytes, `<BBBBBBHHBHIIB`): side shown u8 (0 A,
+1 B), dual watch on u8, mode u8 (0 switch, 1 stay), receiver on the other
+side u8, last change u8 (as the event), changes counted u8, quiet time u16
+ms, interval u16 ms, then the other side: memory channel u8, channel index
+u16, RX u32 Hz, TX u32 Hz, mode u8 (3.6).
+
+**DUAL_WATCH GET / SET** (12 bytes, `<BBHHHHBB`): on u8, mode u8, quiet
+time u16 ms, interval u16 ms, hold time u16 ms (switch mode, after the
+signal drops), settling time u16 ms (after a retune), alert u8 (stay mode:
+0 once per signal, 1 every peek, 2 never), PTT while holding u8 (0 on the
+side shown, 1 on the side heard). Quiet, interval and hold are 500–10000 in
+steps of 100, settling 30–500 in steps of 10 (ERANGE outside); SET of 6
+bytes keeps the last four. SELECT takes effect once the radio is on a main
+screen.
 
 **SCREEN event:** format u8, width u16, height u16, first row u16, rows u8,
 then the rows:
