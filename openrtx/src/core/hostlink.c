@@ -31,7 +31,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifndef CONFIG_FLASH_FS
 #define THREAD_STKSIZE 3072
+#else
+// A file rename that compacts a directory reaches 3048 B (Cortex-M4)
+#define THREAD_STKSIZE 4096
+#endif
 #define READ_CHUNK 64  ///< Bytes read from the port at a time.
 #define POLL_BUSY_MS 1 ///< Sleep while bytes arrive.
 #define POLL_IDLE_MS 5
