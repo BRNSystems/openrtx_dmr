@@ -1390,7 +1390,7 @@ def cmd_fs_format(link: Link, args) -> None:
                             "hold the stock codeplug: make a backup with "
                             "'backup DIR --verify' and pass --backup DIR "
                             "(or use 'migrate')")
-        check_backup(link, Path(args.backup))
+        check_backup(link, Path(args.backup), full=args.full_compare)
     fs_format(link)
     print("file system formatted and mounted")
 
@@ -1403,10 +1403,12 @@ SPOT_CHECK_UNITS = 32            # Erase units of a large area compared
 SMALL_AREA_MAX = 4096            # Areas compared whole (calibration, ...)
 
 
-def check_backup(link, src: Path, now: Optional[float] = None) -> dict:
+def check_backup(link, src: Path, now: Optional[float] = None,
+                 full: bool = False) -> dict:
     """Refuse unless src holds a backup made with --verify in the last hour,
     of this radio, whose files match their checksums and whose areas match
-    the radio: small ones whole, large ones at SPOT_CHECK_UNITS places."""
+    the radio: small ones whole, large ones at SPOT_CHECK_UNITS places, or
+    whole with full (a read of the whole flash, as long as a backup)."""
     try:
         manifest = json.loads((src / MANIFEST).read_text())
     except (OSError, ValueError) as err:
@@ -1442,12 +1444,17 @@ def check_backup(link, src: Path, now: Optional[float] = None) -> dict:
         if area.size <= SMALL_AREA_MAX:
             offsets = [0]
             unit = area.size
+        elif full:
+            unit = NVM_READ_MAX
+            offsets = range(0, area.size, unit)
         else:
             unit = area.erase_size or NVM_READ_MAX
             units = area.size // unit
             offsets = [(i * units // SPOT_CHECK_UNITS) * unit
                        for i in range(min(SPOT_CHECK_UNITS, units))]
-        for offset in offsets:
+        for done, offset in enumerate(offsets):
+            if full and len(offsets) > 1:
+                progress(f"comparing {area.name}", done, len(offsets))
             if nvm_read(link, area.index, offset, unit) != \
                     image[offset:offset + unit]:
                 problems.append(f"the radio's {area.name} differs from the "
@@ -1567,7 +1574,7 @@ def cmd_export_codeplug(link: Link, args) -> None:
 
 def cmd_migrate(link: Link, args) -> None:
     src = Path(args.backup)
-    check_backup(link, src)
+    check_backup(link, src, full=args.full_compare)
     if fs_mounted(link):
         try:
             fs_stat(link, CPS_CODEPLUG)
@@ -1660,6 +1667,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--backup", default=None,
                    help="a verified backup of the radio, needed while it has "
                    "no file system")
+    p.add_argument("--full-compare", action="store_true",
+                   help="compare the whole flash with the backup, not 32 "
+                   "places (as long as reading a backup)")
     p.set_defaults(func=cmd_fs_format)
 
     p = sub.add_parser("export-codeplug", help="save the radio's codeplug as "
@@ -1673,6 +1683,9 @@ def build_parser() -> argparse.ArgumentParser:
                    help="the backup directory, made in the last hour")
     p.add_argument("--yes", action="store_true",
                    help="format the whole flash and write the files")
+    p.add_argument("--full-compare", action="store_true",
+                   help="compare the whole flash with the backup, not 32 "
+                   "places (as long as reading a backup)")
     p.set_defaults(func=cmd_migrate)
 
     p = sub.add_parser("restore", help="write one NVM area from a backup")
