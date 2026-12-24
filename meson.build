@@ -102,6 +102,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/M17/Demodulator.cpp',
                'openrtx/src/protocols/M17/FrameEncoder.cpp',
                'openrtx/src/protocols/M17/SmsPacket.cpp',
+               'openrtx/src/protocols/M17/Bert.cpp',
                'openrtx/src/protocols/M17/FrameDecoder.cpp',
                'openrtx/src/protocols/M17/LinkSetupFrame.cpp',
                'openrtx/src/protocols/YSF/Coding.cpp',
@@ -123,6 +124,7 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_scope.c',
                   'openrtx/src/ui/default/ui_foxhunt.c',
                   'openrtx/src/ui/default/ui_lastheard.c',
+                  'openrtx/src/ui/default/ui_m17extras.c',
                   'openrtx/src/ui/default/ui_scope_settings.c',
                   'openrtx/src/ui/default/ui_scan.c',
                   'openrtx/src/ui/default/ui_dual.c',
@@ -419,8 +421,10 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/hostlink_scan.c',
              'openrtx/src/core/hostlink_log.c',
              'openrtx/src/core/hostlink_shift.c',
+             'openrtx/src/core/hostlink_m17.c',
              'openrtx/src/core/slip.c',
              'openrtx/src/core/fs.c',
+             'openrtx/src/core/m17_dest.c',
              'openrtx/src/core/log.c',
              'openrtx/src/core/eventlog.c',
              'openrtx/src/rtx/overlog.c',
@@ -545,8 +549,10 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/hostlink_scan.c',
                'openrtx/src/core/hostlink_log.c',
                'openrtx/src/core/hostlink_shift.c',
+               'openrtx/src/core/hostlink_m17.c',
                'openrtx/src/core/slip.c',
                'openrtx/src/core/fs.c',
+               'openrtx/src/core/m17_dest.c',
                'openrtx/src/core/log.c',
                'openrtx/src/core/eventlog.c',
                'openrtx/src/rtx/overlog.c',
@@ -1472,6 +1478,10 @@ m17_packet_test = executable('m17_packet_test',
                               sources : unit_test_src + ['tests/unit/M17_packet.cpp'],
                               kwargs  : unit_test_opts)
 
+m17_bert_test = executable('m17_bert_test',
+                           sources : unit_test_src + ['tests/unit/M17_bert.cpp'],
+                           kwargs  : unit_test_opts)
+
 dsp_oversampling_test = executable('dsp_oversampling_test',
                                     sources : unit_test_src + ['tests/unit/dsp_oversampling.cpp'],
                                     kwargs  : unit_test_opts)
@@ -1558,6 +1568,10 @@ userdb_test = executable('userdb_test',
 fs_test = executable('fs_test',
                      sources : unit_test_src + ['tests/unit/fs.cpp'],
                      kwargs  : unit_test_opts)
+
+m17_dest_test = executable('m17_dest_test',
+                           sources : unit_test_src + ['tests/unit/m17_dest.cpp'],
+                           kwargs  : unit_test_opts)
 
 log_test = executable('log_test',
                       sources : unit_test_src + ['tests/unit/log.cpp'],
@@ -1740,6 +1754,7 @@ test('RTTY SMS framing Test', rtty_sms_test)
 test('UI Check Standby Test', ui_check_standby_test)
 test('M17 Packet Frame Test', m17_packet_test)
 test('M17 SMS Test', m17_sms_test)
+test('M17 BERT Test', m17_bert_test)
 test('DSP Oversampling Test', dsp_oversampling_test)
 test('DSP DC Block Test',    dsp_dcblock_test)
 test('GFX Text Test',        gfx_text_test)
@@ -1758,6 +1773,7 @@ test('File System Test', fs_test)
 test('Settings File Test', settings_file_test)
 test('SMS Inbox File Test', sms_file_test, timeout : 120) # ~25 s, a full ring
 test('User Database Test', userdb_test)
+test('M17 Destinations Test', m17_dest_test)
 test('Log Test', log_test)
 test('Host Link FS Test', hostlink_fs_test)
 test('Codeplug File Test', cps_fs_test)

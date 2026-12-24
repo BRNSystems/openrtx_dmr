@@ -195,6 +195,9 @@ enum hostlinkCmd {
     /// Operation (1), enum hostlinkShiftOp in core/hostlink_shift.h: the
     /// repeater shift and the TX status.
     HOSTLINK_CMD_SHIFT = 0x67,
+    /// Operation (1), enum hostlinkM17Op in core/hostlink_m17.h: BERT,
+    /// reflector commands, destination and the M17 extras' settings.
+    HOSTLINK_CMD_M17 = 0x68,
 
     /*
      * File system commands (core/hostlink_fs.h), 0x50 to 0x5F: the range of

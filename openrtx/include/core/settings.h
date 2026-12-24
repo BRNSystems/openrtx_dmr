@@ -246,6 +246,10 @@ typedef struct
             event_log       : 1,         // Event log on, core/eventlog.h
             tx_status       : 1,         // TX status line on
             tx_timer        : 3;         // TX timer, txstatus_timerS()
+    uint8_t m17CmdSend     : 1,          // enum m17CmdSend
+            m17CmdLength   : 2,          // enum m17CmdLength
+            m17BusyWait    : 2,          // enum m17BusyWait
+            _reservedM13a  : 3;
 }
 __attribute__((packed)) settings_t;
 
@@ -261,6 +265,36 @@ enum deviationHz
     DEVIATION_DMR_HZ = 1944,
     DEVIATION_MIN_HZ = 1000,
     DEVIATION_MAX_HZ = 4000,
+};
+
+/**
+ * How an M17 reflector command is sent, docs/specs/m17-extras.md.
+ */
+enum m17CmdSend
+{
+    M17_CMD_SEND_PTT = 0, ///< As the destination of the next transmission.
+    M17_CMD_SEND_NOW,     ///< At once, a short transmission.
+};
+
+/**
+ * Stream frames of an M17 command sent at once.
+ */
+enum m17CmdLength
+{
+    M17_CMD_LENGTH_6 = 0, ///< 6 frames, 240 ms.
+    M17_CMD_LENGTH_12,    ///< 12 frames, 480 ms.
+    M17_CMD_LENGTH_25,    ///< 25 frames, 1 s.
+};
+
+/**
+ * Longest wait for a free channel before an M17 text message.
+ */
+enum m17BusyWait
+{
+    M17_BUSY_WAIT_OFF = 0, ///< Send at once.
+    M17_BUSY_WAIT_2S,      ///< Up to 2 s.
+    M17_BUSY_WAIT_5S,      ///< Up to 5 s.
+    M17_BUSY_WAIT_10S,     ///< Up to 10 s.
 };
 
 /// Default gain of the radio modem's 8 kHz receive baseband.
@@ -405,6 +439,10 @@ static const settings_t default_settings =
     1,                            // Event log on
     1,                            // TX status line on
     0,                            // No TX timer
+    M17_CMD_SEND_PTT,             // M17 reflector commands on the next PTT
+    M17_CMD_LENGTH_12,            // M17 command sent at once: 12 frames
+    M17_BUSY_WAIT_5S,             // M17 messages wait up to 5 s for the channel
+    0,                            // not used
 };
 
 #endif /* SETTINGS_H */

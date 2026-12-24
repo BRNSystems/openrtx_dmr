@@ -744,6 +744,39 @@ int _ui_getM17ValueName(char *buf, uint8_t max_len, uint8_t index)
                                                            currentLanguage->on :
                                                            currentLanguage->off);
             break;
+#ifdef CONFIG_M17_DEST
+        case M17_ITEM_DEST:
+            sniprintf(buf, max_len, "%s", last_state.settings.m17_dest);
+            break;
+        case M17_ITEM_CMD_SEND:
+            sniprintf(buf, max_len, "%s",
+                      (last_state.settings.m17CmdSend == M17_CMD_SEND_NOW)
+                          ? "Now"
+                          : "PTT");
+            break;
+        case M17_ITEM_CMD_LENGTH: {
+            static const uint16_t ms[] = { 240, 480, 1000 };
+            sniprintf(buf, max_len, "%u ms",
+                      ms[last_state.settings.m17CmdLength % ARRAY_SIZE(ms)]);
+            break;
+        }
+#endif
+#ifdef CONFIG_M17_BERT
+        case M17_ITEM_BERT:
+            buf[0] = '\0';
+            break;
+#endif
+#ifdef CONFIG_M17_BUSY_WAIT
+        case M17_ITEM_BUSY_WAIT: {
+            static const uint8_t sec[] = { 0, 2, 5, 10 };
+            const uint8_t s = sec[last_state.settings.m17BusyWait];
+            if (s == 0)
+                sniprintf(buf, max_len, "%s", currentLanguage->off);
+            else
+                sniprintf(buf, max_len, "%u s", s);
+            break;
+        }
+#endif
     }
 
     return 0;

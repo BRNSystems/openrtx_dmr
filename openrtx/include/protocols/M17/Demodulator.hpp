@@ -83,6 +83,14 @@ public:
     void setChipGain(const uint8_t gain);
 
     /**
+     * Look for the BERT sync word too, to lock on a BERT transmission,
+     * which has no LSF. Off by default.
+     *
+     * @param enable: true to lock on BERT frames.
+     */
+    void setBert(const bool enable);
+
+    /**
      * Returns the a frame decoded from the baseband signal.
      *
      * @return reference to the internal data structure containing the last
@@ -179,7 +187,8 @@ private:
      * Check a syncword by its symbol signs, independent of the deviation.
      *
      * @param frame: frame starting with the syncword.
-     * @return true if the signs match an LSF, stream or packet syncword.
+     * @return true if the signs match an LSF, stream or packet syncword,
+     * or a BERT one while enabled.
      */
     bool validSyncSigns(const frame_t &frame);
 
@@ -193,6 +202,7 @@ private:
     static constexpr size_t  SAMPLE_BUF_SIZE    = FRAME_SAMPLES / 2;
     static constexpr size_t  SYNCWORD_SAMPLES   = SAMPLES_PER_SYMBOL * SYNCWORD_SYMBOLS;
     static constexpr size_t  UPSAMPLE_8K        = RX_SAMPLE_RATE / 8000;
+    static constexpr int8_t  BERT_SIGN          = 2;  ///< syncSign of a BERT sync word.
 
     static constexpr size_t  BASEBAND_SIZE      = 2 * SAMPLE_BUF_SIZE;
 
@@ -245,9 +255,13 @@ private:
     struct dcBlock                 dcBlock;         ///< State of the DC removal filter
     uint8_t                        chipGain;        ///< Gain of sample8k().
     bool                           chipPath;        ///< From the radio's modem.
+    bool                           bert;            ///< Lock on BERT frames too.
 
     Correlator   < SYNCWORD_SYMBOLS, SAMPLES_PER_SYMBOL > correlator;
     Synchronizer < SYNCWORD_SYMBOLS, SAMPLES_PER_SYMBOL > lsfSync   {{ +3, +3, +3, +3, -3, -3, +3, -3 }};
+    #ifdef CONFIG_M17_BERT
+    Synchronizer < SYNCWORD_SYMBOLS, SAMPLES_PER_SYMBOL > bertSync  {{ -3, +3, -3, -3, +3, +3, +3, +3 }};
+    #endif
     Iir          < 3 >                                        sampleFilter{sfNum, sfDen};
     DevEstimator                                              devEstimator;
     ClockRecovery< SAMPLES_PER_SYMBOL >                       clockRec;

@@ -51,6 +51,11 @@ enum Mod17Flags {
 /* A/B sides and dual watch, core/dualwatch.h */
 #define CONFIG_DUAL_WATCH
 
+/* M17 extras, docs/specs/m17-extras.md: BERT, destinations, busy wait */
+#define CONFIG_M17_BERT
+#define CONFIG_M17_DEST
+#define CONFIG_M17_BUSY_WAIT
+
 /*
  * Flash file system (core/fs.h) on NVM area 1, the emulated external flash
  * of platform/drivers/NVM/nvmem_linux.c

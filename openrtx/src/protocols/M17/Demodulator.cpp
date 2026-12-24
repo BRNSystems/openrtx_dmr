@@ -8,6 +8,7 @@
 #include "protocols/M17/DSP.hpp"
 #include "protocols/M17/Utils.hpp"
 #include "core/audio_stream.h"
+#include "core/utils.h"
 #include "interfaces/delays.h"
 #include <math.h>
 #include <algorithm>
@@ -135,7 +136,7 @@ static inline void pushLog(const log_entry_t& e)
 
 
 Demodulator::Demodulator() : basebandId(-1), basebandPath(-1),
-    chipGain(UPSAMPLE_8K), chipPath(false)
+    chipGain(UPSAMPLE_8K), chipPath(false), bert(false)
 {
 
 }
@@ -218,6 +219,11 @@ void Demodulator::setChipPath(const bool chip)
 void Demodulator::setChipGain(const uint8_t gain)
 {
     chipGain = gain;
+}
+
+void Demodulator::setBert(const bool enable)
+{
+    bert = enable;
 }
 
 void Demodulator::stopBasebandSampling()
@@ -401,6 +407,9 @@ void Demodulator::reset()
     rrc_24k.reset();
     correlator.reset();
     lsfSync.reset();
+    #ifdef CONFIG_M17_BERT
+    bertSync.reset();
+    #endif
     sampleFilter.reset();
     devEstimator.init({0, 0});
     clockRec.reset();
@@ -414,6 +423,14 @@ void Demodulator::unlockedState()
     // detects both, as a positive or a negative correlation peak.
     // Not on the packet syncword: packets need the LSF, and voice mimics it
     syncSign = lsfSync.update(correlator, syncThresh, -syncThresh);
+
+    // A BERT transmission starts with its own sync word: no LSF, no stream
+    #ifdef CONFIG_M17_BERT
+    if(bert && (syncSign == 0)
+       && (bertSync.update(correlator, syncThresh, INT32_MIN) > 0))
+        syncSign = BERT_SIGN;
+    #endif
+
     if(syncSign != 0) {
         samplingPoint = lsfSync.samplingIndex();
         missedSyncs   = 0;
@@ -447,9 +464,15 @@ bool Demodulator::validSyncSigns(const frame_t &frame)
     const uint8_t signs[2] = { static_cast< uint8_t >(frame[0] & SIGNS),
                                static_cast< uint8_t >(frame[1] & SIGNS) };
 
-    for(const syncw_t &sync :
-        { LSF_SYNC_WORD, STREAM_SYNC_WORD, PACKET_SYNC_WORD })
+    // The BERT one last, only while enabled
+    const syncw_t *syncwords[] = { &LSF_SYNC_WORD, &STREAM_SYNC_WORD,
+                                   &PACKET_SYNC_WORD, &BERT_SYNC_WORD };
+    const size_t count = bert ? ARRAY_SIZE(syncwords)
+                              : (ARRAY_SIZE(syncwords) - 1);
+
+    for(size_t i = 0; i < count; i++)
     {
+        const syncw_t &sync = *syncwords[i];
         syncw_t target = { static_cast< uint8_t >(sync[0] & SIGNS),
                            static_cast< uint8_t >(sync[1] & SIGNS) };
         if(compareSyncwords(signs, target, 1))
@@ -464,8 +487,11 @@ void Demodulator::syncedState()
     quantizeSyncword(samplingPoint);
 
     // Positive correlation peak: LSF syncword, negative: stream syncword
-    const syncw_t &syncword = (syncSign > 0) ? LSF_SYNC_WORD : STREAM_SYNC_WORD;
-    bool valid = compareSyncwords(demodFrame->data(), syncword, 0);
+    const syncw_t *syncword = (syncSign > 0) ? &LSF_SYNC_WORD : &STREAM_SYNC_WORD;
+    if(syncSign == BERT_SIGN)
+        syncword = &BERT_SYNC_WORD;
+
+    bool valid = compareSyncwords(demodFrame->data(), *syncword, 0);
 
     if(valid) {
         // Forget the symbol timing gathered before this lock
@@ -514,6 +540,8 @@ void Demodulator::syncUpdateState()
     bool valid = compareSyncwords(readyFrame->data(), LSF_SYNC_WORD, 1)
                | compareSyncwords(readyFrame->data(), STREAM_SYNC_WORD, 1)
                | compareSyncwords(readyFrame->data(), PACKET_SYNC_WORD, 1);
+    if(bert)
+        valid |= compareSyncwords(readyFrame->data(), BERT_SYNC_WORD, 1);
 
     bool eot = compareSyncwords(readyFrame->data(), EOT_SYNC_WORD, 1);
 

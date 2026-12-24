@@ -32,11 +32,38 @@ using namespace M17;
 static_assert(SmsPacket::TEXT_MAX == M17_SMS_TEXT_MAX,
               "The messenger and M17::SmsPacket must agree on text length");
 
+#ifdef CONFIG_M17_DEST
+// Stream frames of a command sent at once, by enum m17CmdLength
+static constexpr uint8_t commandLengths[] = { 6, 12, 25, 25 };
+#endif
+
+#ifdef CONFIG_M17_BUSY_WAIT
+// Longest wait for a free channel, ms, by enum m17BusyWait
+static constexpr uint16_t busyWaitMs[] = { 0, 2000, 5000, 10000 };
+#endif
+
 OpMode_M17::OpMode_M17() : startRx(false), startTx(false), locked(false),
                            dataValid(false), extendedCall(false),
                            invertTxPhase(false), invertRxPhase(false),
                            smsFrameCount(0), smsFrameIndex(0), packetTx(false)
 {
+    lastHeard[0] = '\0';
+    #ifdef CONFIG_M17_BERT
+    bertMode = M17_BERT_OFF;
+    bertGen  = 0;
+    bertTx   = false;
+    #endif
+    #ifdef CONFIG_M17_DEST
+    nextDest[0]    = '\0';
+    commandDest[0] = '\0';
+    commandGen     = -1;
+    commandFrames  = 0;
+    commandPending = false;
+    commandTx      = false;
+    #endif
+    #ifdef CONFIG_M17_BUSY_WAIT
+    waitStart = 0;
+    #endif
     #ifdef CONFIG_CHIP_MODEM_ONLY
     chipPath = true;
     #elif defined(CONFIG_CHIP_MODEM)
@@ -65,6 +92,23 @@ void OpMode_M17::enable()
     startTx      = false;
     packetTx     = false;
     sms.reset(new (std::nothrow) SmsPacket());
+
+    #ifdef CONFIG_M17_BERT
+    // Off until the first update says otherwise
+    bertMode = M17_BERT_OFF;
+    bertTx   = false;
+    demodulator.setBert(false);
+    decoder.enableBert(false);
+    #endif
+    #ifdef CONFIG_M17_DEST
+    // A command given in another mode is not sent on entering this one
+    commandGen     = -1;
+    commandPending = false;
+    commandTx      = false;
+    #endif
+    #ifdef CONFIG_M17_BUSY_WAIT
+    waitStart = 0;
+    #endif
 }
 
 void OpMode_M17::disable()
@@ -141,6 +185,13 @@ void OpMode_M17::update(rtxStatus_t *const status, const bool newCfg)
     modulator.setDeviation(status->m17DeviationHz);
     #endif
 
+    #ifdef CONFIG_M17_BERT
+    bertSettings(status);
+    #endif
+    #ifdef CONFIG_M17_DEST
+    commandSettings(status);
+    #endif
+
     // Main FSM logic
     switch(status->opStatus)
     {
@@ -203,6 +254,21 @@ void OpMode_M17::offState(rtxStatus_t *const status)
         status->smsTxGeneration++;
     }
 
+    #ifdef CONFIG_M17_DEST
+    // A reflector command to send at once, never with TX disabled
+    if(commandPending)
+    {
+        commandPending = false;
+        if(status->txDisable == 0)
+        {
+            commandTx = true;
+            startTx   = true;
+            status->opStatus = TX;
+            return;
+        }
+    }
+    #endif
+
     if(startRx)
     {
         status->opStatus = RX;
@@ -212,6 +278,9 @@ void OpMode_M17::offState(rtxStatus_t *const status)
     if(platform_getPttStatus() && (status->txDisable == 0))
     {
         startTx = true;
+        #ifdef CONFIG_M17_BERT
+        bertTx  = (bertMode == M17_BERT_TX);
+        #endif
         status->opStatus = TX;
         return;
     }
@@ -257,6 +326,11 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
             auto  type    = decoder.decodeFrame(frame);
             auto  lsf     = decoder.getLsf();
             status->lsfOk = lsf.valid();
+
+            #ifdef CONFIG_M17_BERT
+            if(type == FrameType::BERT)
+                bert.check(decoder.getBertFrame(), decoder.getBertCorrected());
+            #endif
 
             if(status->lsfOk)
             {
@@ -307,6 +381,8 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
                     }
                 }
                 // M17_src already set above for non-encrypted streams
+                strncpy(lastHeard, status->M17_src, sizeof(lastHeard) - 1);
+                lastHeard[sizeof(lastHeard) - 1] = '\0';
 
                 // Check CAN on RX, if enabled.
                 // If check is disabled, force match to true.
@@ -353,6 +429,13 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
 
     // PTT, or a text message to send: through OFF to TX
     bool smsRequest = (status->smsTxRequest == SMS_TX_REQUEST_M17);
+    #ifdef CONFIG_M17_BUSY_WAIT
+    if(smsRequest && waitForChannel(status, lock))
+        smsRequest = false;
+    #endif
+    #ifdef CONFIG_M17_DEST
+    smsRequest |= commandPending;
+    #endif
     if(platform_getPttStatus() || smsRequest)
     {
         demodulator.stopBasebandSampling();
@@ -391,6 +474,22 @@ void OpMode_M17::txState(rtxStatus_t *const status)
         return;
     }
 
+    #ifdef CONFIG_M17_BERT
+    if(bertTx)
+    {
+        bertTxState(status);
+        return;
+    }
+    #endif
+
+    #ifdef CONFIG_M17_DEST
+    if(commandTx)
+    {
+        commandTxState(status);
+        return;
+    }
+    #endif
+
     if(startTx)
     {
         startTx = false;
@@ -401,6 +500,14 @@ void OpMode_M17::txState(rtxStatus_t *const status)
         lsf.setSource(status->source_address);
 
         Callsign dst(status->destination_address);
+        #ifdef CONFIG_M17_DEST
+        // A command for the next transmission only
+        if(nextDest[0] != '\0')
+        {
+            dst = Callsign(nextDest);
+            nextDest[0] = '\0';
+        }
+        #endif
         if(!dst.isEmpty())
             lsf.setDestination(dst);
 
@@ -583,6 +690,164 @@ void OpMode_M17::smsReceived(rtxStatus_t *const status, const char *src,
     status->smsRxText[sizeof(status->smsRxText) - 1] = '\0';
     status->smsRxGeneration++;
 }
+
+void OpMode_M17::getStatus(struct rtxM17Status *m17) const
+{
+    memset(m17, 0, sizeof(*m17));
+    memcpy(m17->lastHeard, lastHeard, sizeof(m17->lastHeard));
+    m17->lastHeard[sizeof(m17->lastHeard) - 1] = '\0';
+
+    #ifdef CONFIG_M17_BERT
+    m17->bertBits      = bert.bits();
+    m17->bertErrors    = bert.errors();
+    m17->bertCorrected = bert.corrected();
+    m17->bertFrames    = bert.frames();
+    m17->bertLocked    = bert.locked() ? 1 : 0;
+    #endif
+}
+
+#ifdef CONFIG_M17_BERT
+void OpMode_M17::bertSettings(const rtxStatus_t *const status)
+{
+    if(status->m17BertGen != bertGen)
+    {
+        bertGen = status->m17BertGen;
+        bert.reset();
+    }
+
+    if(status->m17BertMode == bertMode)
+        return;
+
+    bertMode = status->m17BertMode;
+    const bool on = (bertMode != M17_BERT_OFF);
+    demodulator.setBert(on);
+    decoder.enableBert(on);
+}
+
+void OpMode_M17::bertTxState(rtxStatus_t *const status)
+{
+    frame_t m17Frame;
+
+    if(startTx)
+    {
+        startTx = false;
+
+        radio_enableTx();
+        modulator.invertPhase(invertTxPhase);
+        modulator.start();
+        modulator.sendPreamble(true);
+    }
+
+    bert_t bits;
+    bert.generate(bits);
+    encoder.encodeBertFrame(bits, m17Frame);
+    modulator.sendFrame(m17Frame);
+
+    if(platform_getPttStatus() && (status->txDisable == 0))
+        return;
+
+    encoder.encodeEotFrame(m17Frame);
+    modulator.sendFrame(m17Frame);
+    modulator.stop();
+
+    bertTx  = false;
+    startRx = true;
+    status->opStatus = OFF;
+}
+#endif
+
+#ifdef CONFIG_M17_DEST
+void OpMode_M17::commandSettings(const rtxStatus_t *const status)
+{
+    if(status->m17CommandGen == commandGen)
+        return;
+
+    const bool first = (commandGen < 0);
+    commandGen = status->m17CommandGen;
+    if(first)
+        return;
+
+    char *dest = status->m17CommandNow ? commandDest : nextDest;
+    strncpy(dest, status->m17Command, sizeof(nextDest) - 1);
+    dest[sizeof(nextDest) - 1] = '\0';
+
+    if(status->m17CommandNow)
+    {
+        commandFrames  = commandLengths[status->m17CommandLength];
+        commandPending = true;
+    }
+}
+
+void OpMode_M17::commandTxState(rtxStatus_t *const status)
+{
+    frame_t m17Frame;
+
+    if(startTx)
+    {
+        startTx = false;
+
+        LinkSetupFrame lsf;
+        lsf.clear();
+        lsf.setSource(status->source_address);
+        lsf.setDestination(Callsign(commandDest));
+
+        streamType_t type;
+        type.value           = 0;
+        type.fields.dataMode = DATAMODE_STREAM;
+        type.fields.dataType = DATATYPE_VOICE;
+        type.fields.CAN      = status->can;
+        lsf.setType(type);
+
+        encoder.reset();
+        encoder.encodeLsf(lsf, m17Frame);
+
+        radio_enableTx();
+        modulator.invertPhase(invertTxPhase);
+        modulator.start();
+        modulator.sendPreamble();
+        modulator.sendFrame(m17Frame);
+        return;
+    }
+
+    // Silent stream frames, all zero, the last one marked
+    payload_t silence;
+    silence.fill(0);
+    commandFrames--;
+    const bool last = (commandFrames == 0) || (status->txDisable != 0);
+    encoder.encodeStreamFrame(silence, m17Frame, last);
+    modulator.sendFrame(m17Frame);
+
+    if(last == false)
+        return;
+
+    encoder.encodeEotFrame(m17Frame);
+    modulator.sendFrame(m17Frame);
+    modulator.stop();
+
+    commandTx = false;
+    startRx   = true;
+    status->opStatus = OFF;
+}
+#endif
+
+#ifdef CONFIG_M17_BUSY_WAIT
+bool OpMode_M17::waitForChannel(const rtxStatus_t *const status,
+                                const bool lock)
+{
+    const long long now = getTick();
+    const uint16_t limit = busyWaitMs[status->m17BusyWait];
+    const bool busy = lock || (rtx_getRssi() > rtx_squelchDbm(status));
+
+    if(waitStart == 0)
+        waitStart = now;
+
+    if(busy && ((now - waitStart) < limit))
+        return true;
+
+    waitStart = 0;
+    return false;
+}
+#endif
 
 bool OpMode_M17::compareCallsigns(const std::string& localCs,
                                   const std::string& incomingCs)

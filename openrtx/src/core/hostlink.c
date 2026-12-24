@@ -9,6 +9,7 @@
 #include "core/hostlink_foxhunt.h"
 #include "core/hostlink_cps.h"
 #include "core/hostlink_fs.h"
+#include "core/hostlink_m17.h"
 #include "core/hostlink_log.h"
 #include "core/hostlink_nvm.h"
 #include "core/hostlink_scope.h"
@@ -1344,6 +1345,8 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
             return hostlink_foxCommand(arg, len, resp, respLen);
         case HOSTLINK_CMD_C6000:
             return cmdC6000(arg, len, resp, respLen);
+        case HOSTLINK_CMD_M17:
+            return hostlink_m17Command(arg, len, resp, respLen);
         case HOSTLINK_CMD_LOG:
             return hostlink_logCommand(arg, len, resp, respLen);
         case HOSTLINK_CMD_SHIFT:

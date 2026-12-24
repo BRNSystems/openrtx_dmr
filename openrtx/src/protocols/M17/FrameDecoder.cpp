@@ -15,8 +15,9 @@
 
 using namespace M17;
 
-FrameDecoder::FrameDecoder()
+FrameDecoder::FrameDecoder() : bertCorrected(0), bertEnabled(false)
 {
+    bertFrame.fill(0);
 }
 
 FrameDecoder::~FrameDecoder()
@@ -57,6 +58,10 @@ FrameType FrameDecoder::decodeFrame(const frame_t &frame)
 
         case FrameType::PACKET:
             decodePacket(data);
+            break;
+
+        case FrameType::BERT:
+            decodeBert(data);
             break;
 
         case FrameType::EOT:
@@ -112,6 +117,17 @@ FrameType FrameDecoder::getFrameType(const std::array<uint8_t, 2> &syncWord)
         minDistance = hammDistance;
     }
 
+    // BERT frame, only while enabled
+    if (bertEnabled) {
+        hammDistance = hammingDistance(syncWord[0], BERT_SYNC_WORD[0])
+                     + hammingDistance(syncWord[1], BERT_SYNC_WORD[1]);
+
+        if (hammDistance < minDistance) {
+            type = FrameType::BERT;
+            minDistance = hammDistance;
+        }
+    }
+
     // Check value of minimum hamming distance found, if exceeds the allowed
     // limit consider the frame as of unknown type.
     if (minDistance > MAX_SYNC_HAMM_DISTANCE) {
@@ -152,6 +168,19 @@ void FrameDecoder::decodePacket(const std::array<uint8_t, 46> &data)
 
     if (bitErrs < MAX_VITERBI_ERRORS)
         memcpy(&packetFrame.frameData, tmp.data(), tmp.size());
+}
+
+void FrameDecoder::decodeBert(const std::array<uint8_t, 46> &data)
+{
+    // 201 Viterbi steps, the 197 bits and the flush. Each decision is about
+    // the bit four steps back, so the 200 bits out start three bits before
+    // the pattern: realign left, as for packets
+    bertCorrected = viterbi.decodePunctured(data, bertFrame, DATA_PUNCTURE);
+
+    for (size_t i = 0; i < bertFrame.size(); i++) {
+        uint8_t next = (i < bertFrame.size() - 1) ? bertFrame[i + 1] : 0;
+        bertFrame[i] = (bertFrame[i] << 3) | (next >> 5);
+    }
 }
 
 void FrameDecoder::decodeStream(const std::array<uint8_t, 46> &data)

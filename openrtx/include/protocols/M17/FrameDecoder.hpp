@@ -28,7 +28,8 @@ enum class FrameType : uint8_t {
     STREAM = 2,     ///< Frame is a stream data frame.
     PACKET = 3,     ///< Frame is a packet data frame.
     EOT = 4,        ///< Frame is an End Of Transmission frame.
-    UNKNOWN = 5     ///< Frame is unknown.
+    UNKNOWN = 5,    ///< Frame is unknown.
+    BERT = 6,       ///< Frame is a BERT frame, when enabled.
 };
 
 /**
@@ -92,6 +93,35 @@ public:
         return packetFrame;
     }
 
+    /**
+     * Recognise BERT frames, which are not part of a normal transmission:
+     * their sync word is two bits from the stream one.
+     *
+     * @param enable: true to decode BERT frames.
+     */
+    void enableBert(const bool enable)
+    {
+        bertEnabled = enable;
+    }
+
+    /**
+     * Get the latest BERT frame decoded.
+     *
+     * @return a reference to its 197 bits.
+     */
+    const bert_t &getBertFrame() const
+    {
+        return bertFrame;
+    }
+
+    /**
+     * @return bits the FEC corrected in the latest BERT frame.
+     */
+    uint16_t getBertCorrected() const
+    {
+        return bertCorrected;
+    }
+
 private:
     /**
      * Determine frame type by searching which syncword among the standard M17
@@ -129,6 +159,13 @@ private:
     void decodePacket(const std::array<uint8_t, 46> &data);
 
     /**
+     * Decode a BERT frame into the internal BERT frame field.
+     *
+     * @param data: byte array containing frame data, without sync word.
+     */
+    void decodeBert(const std::array<uint8_t, 46> &data);
+
+    /**
      * Decode a LICH block.
      *
      * @param segment: byte array where to store the decoded Link Setup Frame
@@ -143,6 +180,9 @@ private:
     LinkSetupFrame lsfFromLich; ///< LSF assembled from LICH segments.
     StreamFrame streamFrame;    ///< Latest stream dat frame received.
     PacketFrame packetFrame;    ///< Latest packet data frame received.
+    bert_t bertFrame;           ///< Latest BERT frame received.
+    uint16_t bertCorrected;     ///< Bits corrected in it.
+    bool bertEnabled;           ///< BERT frames are recognised.
     HardViterbi viterbi;        ///< Viterbi decoder.
 
     ///< Maximum allowed hamming distance when determining the frame type.

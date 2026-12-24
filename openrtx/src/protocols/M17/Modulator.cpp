@@ -121,13 +121,14 @@ bool Modulator::start()
     return true;
 }
 
-void Modulator::sendPreamble()
+void Modulator::sendPreamble(const bool bert)
 {
     // Fill symbol buffer with preamble, made of alternated +3 and -3 symbols
+    const int8_t first = bert ? -3 : +3;
     for(size_t i = 0; i < symbols.size(); i += 2)
     {
-        symbols[i]     = +3;
-        symbols[i + 1] = -3;
+        symbols[i]     = first;
+        symbols[i + 1] = -first;
     }
 
     // Generate and transmit a 160 ms preamble (four 40 ms frames).

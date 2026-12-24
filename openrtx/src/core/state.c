@@ -339,3 +339,13 @@ void state_resetSettingsAndVfo()
     state.settings = default_settings;
     state.channel = cps_getDefaultChannel();
 }
+
+#ifdef CONFIG_M17_DEST
+void state_m17Command(const char *text, const bool now)
+{
+    strncpy(state.m17Command, text, sizeof(state.m17Command) - 1);
+    state.m17Command[sizeof(state.m17Command) - 1] = '\0';
+    state.m17CommandNow = now;
+    state.m17CommandGen++;
+}
+#endif

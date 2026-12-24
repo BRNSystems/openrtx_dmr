@@ -114,6 +114,9 @@ typedef struct
     const char* txStatus;
     const char* txTimer;
     const char* eventLog;
+    const char* m17CmdSend;
+    const char* m17CmdLength;
+    const char* m17BusyWait;
 }
 stringsTable_t;
 

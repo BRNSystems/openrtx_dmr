@@ -78,9 +78,12 @@ public:
     bool start();
 
     /**
-     * Send an 80ms long transmission preamble.
+     * Send the transmission preamble: alternating +3 and -3 symbols before
+     * an LSF, -3 and +3 before BERT frames.
+     *
+     * @param bert: true for the preamble of a BERT transmission.
      */
-    void sendPreamble();
+    void sendPreamble(const bool bert = false);
 
     /**
      * Generate and transmit the baseband signal obtained by 4FSK modulation of

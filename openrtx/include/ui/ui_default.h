@@ -91,6 +91,12 @@ enum uiScreen
 #ifdef CONFIG_EVENT_LOG
     LAST_HEARD,
 #endif
+#ifdef CONFIG_M17_DEST
+    M17_DEST,
+#endif
+#ifdef CONFIG_M17_BERT
+    M17_BERT,
+#endif
 #if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
     SETTINGS_SCOPE,
 #endif
@@ -360,7 +366,18 @@ enum settingsM17Items
     M17_CALLSIGN = 0,
     M17_METATEXT,
     M17_CAN,
-    M17_CAN_RX
+    M17_CAN_RX,
+#ifdef CONFIG_M17_DEST
+    M17_ITEM_DEST,
+    M17_ITEM_CMD_SEND,
+    M17_ITEM_CMD_LENGTH,
+#endif
+#ifdef CONFIG_M17_BERT
+    M17_ITEM_BERT,
+#endif
+#ifdef CONFIG_M17_BUSY_WAIT
+    M17_ITEM_BUSY_WAIT,
+#endif
 };
 
 #ifdef CONFIG_RTTY
@@ -854,6 +871,82 @@ size_t _ui_lastHeardCount(void);
  * @param ui_state: the UI state, for the selected entry.
  */
 void _ui_drawLastHeard(ui_state_t *ui_state);
+#endif
+
+#ifdef CONFIG_M17_DEST
+/**
+ * Open the M17 Destinations screen: reads the book from its file, on the
+ * heap until _ui_m17DestExit().
+ *
+ * @return 0, or -ENOMEM.
+ */
+int _ui_m17DestEnter(void);
+
+/**
+ * Leave the Destinations screen, freeing the book.
+ */
+void _ui_m17DestExit(void);
+
+/**
+ * @return the lines of the Destinations screen: the commands, then the
+ * reflectors and the stations.
+ */
+size_t _ui_m17DestCount(void);
+
+/**
+ * ENTER on a line: send a command, save the last station heard, or make
+ * an entry the destination (and link to a reflector when commands are
+ * sent at once).
+ *
+ * @param row: the line.
+ * @param sync_rtx: set when the rtx configuration changes.
+ */
+void _ui_m17DestSelect(const uint8_t row, bool *sync_rtx);
+
+/**
+ * Remove the entry of a line and save the book; command lines are kept.
+ *
+ * @param row: the line.
+ */
+void _ui_m17DestDelete(const uint8_t row);
+
+/**
+ * Draw the Destinations screen.
+ *
+ * @param ui_state: the UI state, for the selected line.
+ */
+void _ui_drawM17Dest(ui_state_t *ui_state);
+#endif
+
+#ifdef CONFIG_M17_BERT
+/**
+ * Open the BERT page: the M17 mode also receives BERT frames.
+ *
+ * @param sync_rtx: set.
+ */
+void _ui_m17BertEnter(bool *sync_rtx);
+
+/**
+ * Leave the BERT page: BERT off.
+ *
+ * @param sync_rtx: set.
+ */
+void _ui_m17BertExit(bool *sync_rtx);
+
+/**
+ * A key on the BERT page, ESC excepted: ENTER clears the counters, # makes
+ * the PTT send BERT frames or voice.
+ *
+ * @param msg: the key.
+ * @param sync_rtx: set when the rtx configuration changes.
+ */
+void _ui_m17BertKey(const kbd_msg_t msg, bool *sync_rtx);
+
+/**
+ * Draw the BERT page: lock, frames, bits, errors, BER after the FEC and
+ * on the channel.
+ */
+void _ui_drawM17Bert(void);
 #endif
 
 #ifdef CONFIG_TX_STATUS
