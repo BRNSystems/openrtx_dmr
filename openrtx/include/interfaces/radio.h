@@ -100,6 +100,16 @@ bool radio_ookActive();
 void radio_setToneTail(const bool enable);
 
 /**
+ * Retune the receiver to a frequency in the band it is in, and change
+ * nothing else: the band scope calls it for each bin, where a full
+ * radio_updateConfiguration() would cost too much time. Only targets with
+ * CONFIG_BAND_SCOPE implement it.
+ *
+ * @param freq: receive frequency, Hz, in the band of rxFrequency.
+ */
+void radio_setRxFrequency(const freq_t freq);
+
+/**
  * Disable both the RX and TX stages, as long as transmission of CTC/DCS code
  * and digital squelch.
  */

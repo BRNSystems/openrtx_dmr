@@ -7,6 +7,7 @@
 #include "interfaces/radio.h"
 #include "hwconfig.h"
 #include <string.h>
+#include <errno.h>
 #include "rtx/rtx.h"
 #include "core/rssi.h"
 #include "rtx/OpMode_FM.hpp"
@@ -35,6 +36,9 @@
 #endif
 #ifdef CONFIG_YSF
 #include "rtx/OpMode_YSF.hpp"
+#endif
+#ifdef CONFIG_BAND_SCOPE
+#include "rtx/OpMode_Scope.hpp"
 #endif
 
 static pthread_mutex_t   *cfgMutex;     // Mutex for incoming config messages
@@ -74,6 +78,11 @@ static OpMode_DMR2 dmr2Mode;            // DMR with Codec2 mode handler
 #endif
 #ifdef CONFIG_YSF
 static OpMode_YSF ysfMode;              // System Fusion mode handler
+#endif
+#ifdef CONFIG_BAND_SCOPE
+static OpMode_Scope scopeMode;          // Band scope sweep, receive only
+// Held while a sweep is copied out and while the scope frees its sweeps
+static pthread_mutex_t scopeMutex = PTHREAD_MUTEX_INITIALIZER;
 #endif
 
 
@@ -115,6 +124,9 @@ void rtx_init(pthread_mutex_t *m)
 #endif
 #ifdef CONFIG_POCSAG
     rtxStatus.pocsagRxText[0] = '\0';
+#endif
+#ifdef CONFIG_BAND_SCOPE
+    rtxStatus.scopeSweep = NULL;
 #endif
     currMode = &noMode;
 
@@ -189,7 +201,14 @@ void rtx_task()
                    sizeof(smsSourceCall));
             memcpy(smsDestinationCall, rtxStatus.smsRxDestinationCall,
                    sizeof(smsDestinationCall));
+#ifdef CONFIG_BAND_SCOPE
+            // Written by the scope OpMode only, never by a configuration
+            const struct scopeSweep *scopeSweep = rtxStatus.scopeSweep;
+#endif
             memcpy(&rtxStatus, newCnf, sizeof(rtxStatus_t));
+#ifdef CONFIG_BAND_SCOPE
+            rtxStatus.scopeSweep = scopeSweep;
+#endif
             rtxStatus.opStatus = tmp;
             rtxStatus.smsTxRequest = pendingSmsRequest;
             rtxStatus.smsTxGeneration = smsTxGeneration;
@@ -231,7 +250,22 @@ void rtx_task()
             // Forward opMode change also to radio driver
             radio_setOpmode(static_cast< enum opmode >(rtxStatus.opMode));
 
+#ifdef CONFIG_BAND_SCOPE
+            // The scope frees its sweeps when disabled: not while copied
+            if(currMode == &scopeMode)
+            {
+                pthread_mutex_lock(&scopeMutex);
+                rtxStatus.scopeSweep = NULL;
+                currMode->disable();
+                pthread_mutex_unlock(&scopeMutex);
+            }
+            else
+            {
+                currMode->disable();
+            }
+#else
             currMode->disable();
+#endif
             rtxStatus.opStatus = OFF;
 
             switch(rtxStatus.opMode)
@@ -265,6 +299,9 @@ void rtx_task()
                 #endif
                 #ifdef CONFIG_YSF
                 case OPMODE_YSF:  currMode = &ysfMode; break;
+                #endif
+                #ifdef CONFIG_BAND_SCOPE
+                case OPMODE_SCOPE: currMode = &scopeMode; break;
                 #endif
                 default:   currMode = &noMode;
             }
@@ -352,3 +389,20 @@ bool rtx_isDmrMode(const uint8_t mode)
 {
     return (mode == OPMODE_DMR) || (mode == OPMODE_DMR2);
 }
+
+#ifdef CONFIG_BAND_SCOPE
+int rtx_getScopeSweep(struct scopeSweep *sweep)
+{
+    int ret = -ENOENT;
+
+    pthread_mutex_lock(&scopeMutex);
+    if(rtxStatus.scopeSweep != NULL)
+    {
+        memcpy(sweep, rtxStatus.scopeSweep, sizeof(struct scopeSweep));
+        ret = 0;
+    }
+    pthread_mutex_unlock(&scopeMutex);
+
+    return ret;
+}
+#endif
