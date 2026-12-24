@@ -49,6 +49,7 @@ import hashlib
 import json
 import os
 import queue
+import re
 import select
 import struct
 import sys
@@ -337,14 +338,9 @@ SLIP_ESC_ESC = 0xDD
 
 
 def crc16(data: bytes) -> int:
-    """CRC-16/XMODEM, as crc_ccitt() of openrtx/src/core/crc.c."""
-    crc = 0
-    for byte in data:
-        crc ^= byte << 8
-        for _ in range(8):
-            crc = ((crc << 1) ^ 0x1021) if crc & 0x8000 else (crc << 1)
-            crc &= 0xFFFF
-    return crc
+    """CRC-16/XMODEM, as crc_ccitt() of openrtx/src/core/crc.c: the CCITT
+    polynomial from 0, which binascii computes in C."""
+    return binascii.crc_hqx(data, 0)
 
 
 def slip_encode(frame: bytes) -> bytes:
@@ -361,26 +357,30 @@ def slip_encode(frame: bytes) -> bytes:
 
 
 class SlipDecoder:
+    """Frames between END bytes. A whole frame is unescaped at once: a byte
+    loop in Python would cost seconds per megabyte of a backup."""
+
+    ESCAPED = re.compile(rb"\xdb(.)?", re.DOTALL)
+
     def __init__(self) -> None:
         self.buf = bytearray()
-        self.escaped = False
+
+    @staticmethod
+    def _unescape(match: re.Match) -> bytes:
+        byte = match.group(1)
+        if byte is None:        # ESC just before END
+            return b""
+        return {b"\xdc": b"\xc0", b"\xdd": b"\xdb"}.get(byte, byte)
 
     def feed(self, data: bytes) -> list[bytes]:
         frames = []
-        for byte in data:
-            if byte == SLIP_END:
-                if self.buf:
-                    frames.append(bytes(self.buf))
-                self.buf.clear()
-                self.escaped = False
-            elif self.escaped:
-                self.buf.append({SLIP_ESC_END: SLIP_END,
-                                 SLIP_ESC_ESC: SLIP_ESC}.get(byte, byte))
-                self.escaped = False
-            elif byte == SLIP_ESC:
-                self.escaped = True
-            else:
-                self.buf.append(byte)
+        chunks = data.split(bytes([SLIP_END]))
+        self.buf += chunks[0]
+        for chunk in chunks[1:]:
+            frame = self.ESCAPED.sub(self._unescape, bytes(self.buf))
+            if frame:
+                frames.append(frame)
+            self.buf[:] = chunk
         return frames
 
 
@@ -438,8 +438,12 @@ class Port:
             termios.tcsetattr(self.fd, termios.TCSANOW, attrs)
 
     def read(self) -> bytes:
+        """What has arrived, waiting up to 50 ms for the first byte."""
         if self.serial is not None:
-            return self.serial.read(4096)
+            # read(n) waits for all n bytes: only ask for those already in
+            data = self.serial.read(1)
+            waiting = self.serial.in_waiting
+            return data + self.serial.read(waiting) if waiting else data
         ready, _, _ = select.select([self.fd], [], [], 0.05)
         return os.read(self.fd, 4096) if ready else b""
 

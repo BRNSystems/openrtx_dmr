@@ -67,6 +67,16 @@ class Framing(unittest.TestCase):
         self.assertEqual(texts, [b"dmr: rx 3 bursts\r\n", b"stats ok\r\n"])
         self.assertEqual([f[0] for f in frames], [0x01, 0x11])
 
+    def test_decoder_across_chunks(self):
+        # Escapes split between reads, an escape before END, an unknown one
+        stream = bytes.fromhex(ESCAPE_SLIP) + b"\xc0a\xdb\xc0b\xdbxc\xc0"
+        dec = rtxctl.SlipDecoder()
+        frames = []
+        for i in range(len(stream)):
+            frames += dec.feed(stream[i:i + 1])
+        self.assertEqual(frames, [bytes.fromhex(ESCAPE_FRAME), b"a",
+                                  b"bxc"])
+
     def test_bad_crc_rejected(self):
         frame = bytearray(bytes.fromhex(PING_FRAME))
         frame[-1] ^= 1
