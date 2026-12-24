@@ -268,6 +268,14 @@ bool log_waitLines(void)
     return running;
 }
 
+void log_wake(void)
+{
+    pthread_mutex_lock(&mutex);
+    written++;
+    pthread_cond_signal(&linesCond);
+    pthread_mutex_unlock(&mutex);
+}
+
 int log_stop(void)
 {
     pthread_mutex_lock(&flushMutex);

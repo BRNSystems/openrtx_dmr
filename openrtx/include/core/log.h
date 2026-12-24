@@ -91,6 +91,12 @@ int log_flush(void);
 bool log_waitLines(void);
 
 /**
+ * Wake the thread waiting in log_waitLines() as a line would, without
+ * writing one: for another store flushed by the same thread, the event log.
+ */
+void log_wake(void);
+
+/**
  * Flush the log a last time, then make log_flush() refuse and
  * log_waitLines() return false, so that the flushing thread ends. Call once
  * at shutdown, before unmounting the volume.
