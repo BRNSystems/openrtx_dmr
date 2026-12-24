@@ -12,6 +12,33 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **State (2026-12-24, late):** `mduv3x0p` at `f2e8d3d7` = everything
+  below plus round 3d (`settings-candidates`, merge `953f1543`, scope on
+  the shared squelch rule `700582da`), `fix-settings-storage` (`3f71b158`),
+  M11 stage 3 USB mass storage (`903fe71b`, `CONFIG_USB_MSC` off), log and
+  disk threads in the stack report, `voiceprompts.vpc` regenerated with
+  `scripts/vpc_tool.py sync` (run it after every merge that appends
+  strings). 14 targets build, 54/54 tests, 4 script test suites. Not
+  flashed since `c5ae3cf4`.
+- **Building:** only in the devcontainer
+  (`ghcr.io/openrtx/openrtx-devcontainer`), never with the host's meson
+  (it breaks the build dirs). Wrapper and integration script:
+  scratchpad `integration/dk.sh`, `integration/build.sh <step>`, scratchpad
+  `/tmp/claude-1000/s/505878828014/scratchpad` (lost on reboot: `dk.sh`
+  runs `docker run --rm -v <repo>:<repo> -e HOME=/tmp <image> sh -c 'chmod
+  o+x /root && setpriv --reuid=<uid> --regid=<gid> --clear-groups "$@"'`).
+- **Agents running (started 2026-12-24), one worktree each under
+  `.claude/worktrees/<branch>`, base `f2e8d3d7`, rules in scratchpad
+  `agent-rules.md`, notes in `docs/progress/<branch>.md`:**
+  `hostlink-completion` (0x70-0x74), `fast-backup`, `sstv-save`,
+  `storage-to-fs`, `aprs-heap`, `file-browser`, `voice-recorder` (0x6A,
+  event 0x4D), `m12-log-shift-txstatus`, `m13-m17-extras`,
+  `clean-room-review-m2-m11` (only M1 had its review). Merge each onto
+  `mduv3x0p` when it builds and its tests pass; then `vpc_tool.py sync`.
+- **Rule change (user, 2026-12-24):** values may be looked up in the
+  reference projects while implementing, never their code
+  (`docs/references.md`).
+
 - **Current state (2026-12-24, end of session):** `mduv3x0p` `111780cd` =
   M1-M11 stage 2 (no mass storage), M4+M5, M6/M9 settings, squelch fix.
   Flashed to the radio as `openrtx_mduv3x0p_mod` at the user's request.
@@ -276,17 +303,17 @@ Most important first; the same list closes the plan review.
   (`b71e2d3a`); radio: pending
 - [x] custom TX power written right-aligned into `DHR12L1` (`4a02ac7c`);
   radio: pending
-- [ ] CW: Hell and DTMF sent with no RF under carrier keying (fix in
+- [x] CW: Hell and DTMF sent with no RF under carrier keying (fix in
   `stash@{0}`)
-- [ ] host link: 42 DMR bursts overrun the 500-byte packet buffer
-- [ ] ui: FM tones taken from DMR data after the mode cycle (shared union)
-- [ ] rtx: data modes keep transmitting after txDisable (safety)
-- [ ] core: a messenger TX request lost by a second sync
-- [ ] core: DMR RX group read by the rtx thread while the UI rewrites it
-- [ ] core: settings flash erase stalls the CPU during RX
+- [x] host link: 42 DMR bursts overrun the 500-byte packet buffer
+- [x] ui: FM tones taken from DMR data after the mode cycle (shared union)
+- [x] rtx: data modes keep transmitting after txDisable (safety)
+- [x] core: a messenger TX request lost by a second sync
+- [x] core: DMR RX group read by the rtx thread while the UI rewrites it
+- [x] core: settings flash erase stalls the CPU during RX
 - [x] drivers: AT1846S FM registers after digital modes (`9efeb5e3`)
-- [ ] ui: an RTTY message changes the RTTY settings for good
-- [ ] protocols: inbox at 0xF00000 of the SPI flash may overlap the TYT
+- [x] ui: an RTTY message changes the RTTY settings for good
+- [x] (all fixed in M2, `80a7f634`..`cd39657f`, see docs/progress/m2-review-fixes.md) protocols: inbox at 0xF00000 of the SPI flash may overlap the TYT
   contact database; needs the vendor flash layout
 
 ### M1. Backup, recovery, size report
@@ -320,7 +347,7 @@ Most important first; the same list closes the plan review.
 - [x] crash log: `59ee2d98` (kernel hook), `d54f9273` (STM32F4 record in
   `.noinit`), `33833827`, `45e74400`, `ac41ad7d`; radio: pending (does the
   TYT bootloader keep the CCM and the reset flags?)
-- [ ] clean-room review in a separate session: compare M1 with the
+- [x] clean-room review in a separate session (`m1-clean-room-review`): compare M1 with the
   references that back up radios (the DB2OE fork's qRTX backup, OpenGD77's
   CPS backup protocol) and rewrite anything too close. No reference was
   opened while writing M1.
@@ -341,10 +368,10 @@ done and continues as M3 (review, air test).
   separate RX tone in the channel editor
 
 ### 6. Channel scan
-- [ ] core scan engine, ui
+- [x] core scan engine, ui (M4)
 
 ### 7. Dual watch / A-B VFO
-- [ ] VFO B, A/B key, dual watch on the scan engine
+- [x] VFO B, A/B key, dual watch on the scan engine (M5)
 
 ### 8. D-STAR
 - [ ] see MDUV380_MODE_PLAN.md section 1
