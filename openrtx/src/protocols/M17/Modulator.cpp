@@ -18,7 +18,8 @@
 using namespace M17;
 
 
-Modulator::Modulator()
+Modulator::Modulator() : outPath(-1), rrcGain(RRC_GAIN), invPhase(false),
+    chipPath(false)
 {
 
 }
@@ -31,9 +32,14 @@ Modulator::~Modulator()
 void Modulator::init()
 {
     #ifdef CONFIG_M17_CHIP
-    symbolOut.init();
-    txRunning = false;
-    #else
+    if(chipPath)
+    {
+        symbolOut.init();
+        txRunning = false;
+        return;
+    }
+    #endif
+
     /*
      * Allocate a chunk of memory to contain two complete buffers for baseband
      * audio.
@@ -45,15 +51,27 @@ void Modulator::init()
     #if defined(PLATFORM_MD3x0) || defined(PLATFORM_MDUV3x0)
     pwmComp.reset();
     #endif
-    #endif
+}
+
+void Modulator::setChipPath(const bool chip)
+{
+    chipPath = chip;
+}
+
+void Modulator::setDeviation(const uint16_t hz)
+{
+    rrcGain = RRC_GAIN * static_cast< float >(hz) / DEVIATION_HZ;
 }
 
 void Modulator::terminate()
 {
     #ifdef CONFIG_M17_CHIP
-    symbolOut.terminate();
-    txRunning = false;
-    return;
+    if(chipPath)
+    {
+        symbolOut.terminate();
+        txRunning = false;
+        return;
+    }
     #endif
 
     // Terminate an ongoing stream, if present
@@ -76,8 +94,11 @@ bool Modulator::start()
         return true;
 
     #ifdef CONFIG_M17_CHIP
-    txRunning = symbolOut.start();
-    return txRunning;
+    if(chipPath)
+    {
+        txRunning = symbolOut.start();
+        return txRunning;
+    }
     #endif
 
     #ifndef PLATFORM_LINUX
@@ -132,9 +153,12 @@ void Modulator::stop()
         return;
 
     #ifdef CONFIG_M17_CHIP
-    symbolOut.stop();
-    txRunning = false;
-    return;
+    if(chipPath)
+    {
+        symbolOut.stop();
+        txRunning = false;
+        return;
+    }
     #endif
 
     audioStream_stop(outStream);
@@ -156,24 +180,29 @@ void Modulator::invertPhase(const bool status)
 void Modulator::sendSymbols()
 {
     #ifdef CONFIG_M17_CHIP
-    // Inverted for the write only: the preamble sends the buffer four times
-    if(invPhase)
+    if(chipPath)
     {
-        for(auto& sym : symbols)
-            sym = -sym;
-    }
+        // Inverted for the write only: the preamble sends it four times
+        if(invPhase)
+        {
+            for(auto& sym : symbols)
+                sym = -sym;
+        }
 
-    symbolOut.write(symbols.data(), symbols.size());
+        symbolOut.write(symbols.data(), symbols.size());
 
-    if(invPhase)
-    {
-        for(auto& sym : symbols)
-            sym = -sym;
+        if(invPhase)
+        {
+            for(auto& sym : symbols)
+                sym = -sym;
+        }
+
+        return;
     }
-    #else
+    #endif
+
     symbolsToBaseband();
     sendBaseband();
-    #endif
 }
 
 void Modulator::symbolsToBaseband()
@@ -188,7 +217,7 @@ void Modulator::symbolsToBaseband()
     for(size_t i = 0; i < FRAME_SAMPLES; i++)
     {
         float elem    = static_cast< float >(idleBuffer[i]);
-        elem          = M17::rrc_48k(elem * RRC_GAIN) - RRC_OFFSET;
+        elem          = M17::rrc_48k(elem * rrcGain) - RRC_OFFSET;
         #if defined(PLATFORM_MD3x0) || defined(PLATFORM_MDUV3x0)
         elem          = pwmComp(elem);
         #endif

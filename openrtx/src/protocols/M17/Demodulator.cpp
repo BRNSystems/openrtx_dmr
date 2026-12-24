@@ -134,7 +134,8 @@ static inline void pushLog(const log_entry_t& e)
 #endif
 
 
-Demodulator::Demodulator() : basebandId(-1), basebandPath(-1)
+Demodulator::Demodulator() : basebandId(-1), basebandPath(-1),
+    chipGain(UPSAMPLE_8K), chipPath(false)
 {
 
 }
@@ -152,7 +153,13 @@ void Demodulator::init()
      * placement new.
      */
 
-    baseband_buffer = std::make_unique< int16_t[] >(BASEBAND_SIZE);
+    size_t size = BASEBAND_SIZE;
+    #ifdef CONFIG_M17_CHIP
+    if(chipPath)
+        size = CHIP_SIZE;
+    #endif
+
+    baseband_buffer = std::make_unique< int16_t[] >(size);
     demodFrame      = std::make_unique< frame_t >();
     readyFrame      = std::make_unique< frame_t >();
 
@@ -185,12 +192,32 @@ void Demodulator::terminate()
 
 void Demodulator::startBasebandSampling()
 {
+    size_t size = BASEBAND_SIZE;
+    uint32_t rate = RX_SAMPLE_RATE;
+    #ifdef CONFIG_M17_CHIP
+    if(chipPath)
+    {
+        size = CHIP_SIZE;
+        rate = CHIP_RATE;
+    }
+    #endif
+
     basebandPath = audioPath_request(SOURCE_RTX, SINK_MCU, PRIO_RX);
     basebandId = audioStream_start(basebandPath, baseband_buffer.get(),
-                                   BASEBAND_SIZE, BASEBAND_RATE,
+                                   size, rate,
                                    STREAM_INPUT | BUF_CIRC_DOUBLE);
 
     reset();
+}
+
+void Demodulator::setChipPath(const bool chip)
+{
+    chipPath = chip;
+}
+
+void Demodulator::setChipGain(const uint8_t gain)
+{
+    chipGain = gain;
 }
 
 void Demodulator::stopBasebandSampling()
@@ -283,7 +310,7 @@ bool Demodulator::sample(int16_t rawSample, bool invertPhase)
 bool Demodulator::sample8k(int16_t rawSample, bool invertPhase)
 {
     // Gain of the zero stuffing compensated, saturating
-    int32_t scaled = static_cast< int32_t >(rawSample) * UPSAMPLE_8K;
+    int32_t scaled = static_cast< int32_t >(rawSample) * chipGain;
     scaled = std::min< int32_t >(std::max< int32_t >(scaled, INT16_MIN),
                                  INT16_MAX);
 
@@ -315,10 +342,14 @@ bool Demodulator::update(const bool invertPhase)
     for(size_t i = 0; i < baseband.len; i++)
     {
         #ifdef CONFIG_M17_CHIP
-        sample8k(baseband.data[i], invertPhase);
-        #else
-        sample(baseband.data[i], invertPhase);
+        if(chipPath)
+        {
+            sample8k(baseband.data[i], invertPhase);
+            continue;
+        }
         #endif
+
+        sample(baseband.data[i], invertPhase);
     }
 
     return newFrame;
