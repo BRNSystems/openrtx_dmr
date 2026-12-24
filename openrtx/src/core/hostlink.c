@@ -16,6 +16,10 @@
 #include "core/hostlink_scan.h"
 #include "core/hostlink_shift.h"
 #include "core/hostlink_config.h"
+#ifdef CONFIG_VOICE_RECORDER
+#include "core/hostlink_recorder.h"
+#include "core/recorder.h"
+#endif
 #include "core/slip.h"
 #include "core/crc.h"
 #include "core/dualwatch.h"
@@ -71,6 +75,7 @@
 #define HEADER_BYTES 2          ///< Type and sequence number.
 #define BOOTLOADER_DELAY_MS 100 ///< The response leaves before the restart.
 #define STACKS_MAX 16           ///< Threads in a stack report, 256 bytes.
+
 #define STACK_NAME_BYTES 8      ///< Thread name in a stack report.
 #define SSTV_MODE_BYTES 8       ///< Mode name in the SSTV status.
 
@@ -104,6 +109,9 @@ struct hostlinkBuffers {
     bool txDone;     ///< txResult waits for the PC.
 };
 
+#ifdef CONFIG_VOICE_RECORDER
+static uint32_t recorderChanges; ///< recorder_changes() of the last event.
+#endif
 static struct hostlinkBuffers *hl;
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_t thread;
@@ -1335,6 +1343,23 @@ static int cmdDualWatch(const uint8_t *arg, const size_t len, uint8_t *resp,
 }
 #endif
 
+#ifdef CONFIG_VOICE_RECORDER
+/*
+ * The recorder status, when it changed since the last event.
+ */
+static void sendRecorderEvent(void)
+{
+    const uint32_t changes = recorder_changes();
+
+    if (changes == recorderChanges)
+        return;
+
+    recorderChanges = changes;
+    uint8_t *p = startEvent(HOSTLINK_EVT_RECORDER);
+    writeFrame(HEADER_BYTES + hostlink_recorderStatus(p));
+}
+#endif
+
 static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
                       uint8_t *resp, size_t *respLen)
 {
@@ -1403,6 +1428,10 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
 #ifdef CONFIG_SETTINGS_INI
         case HOSTLINK_CMD_CONFIG:
             return hostlink_configCommand(arg, len, resp, respLen);
+#endif
+#ifdef CONFIG_VOICE_RECORDER
+        case HOSTLINK_CMD_RECORDER:
+            return hostlink_recorderCommand(arg, len, resp, respLen);
 #endif
 #ifdef CONFIG_FLASH_FS
         case HOSTLINK_CMD_FS_INFO:
@@ -1829,6 +1858,9 @@ static void *hostlinkThread(void *arg)
             sendC6000Event();
         if (eventMask & HOSTLINK_EVENTS_SCAN)
             sendScanEvent();
+#ifdef CONFIG_VOICE_RECORDER
+        sendRecorderEvent();
+#endif
 #ifdef CONFIG_DUAL_WATCH
         if (eventMask & HOSTLINK_EVENTS_DUAL_WATCH)
             sendDualEvent();
