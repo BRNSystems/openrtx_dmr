@@ -48,12 +48,9 @@ Mod17 warning `-Waddress-of-packed-member` at nvmem_Mod17.c:89
 
 ## Next step
 
-In nvmem_Mod17.c drop `__attribute__((packed))` from memory_t (layout is
-unchanged: 132 B header, packed dataBlock_t follows), include <stddef.h>,
-add `BUILD_ASSERT(offsetof(memory_t, data) == ((1 + FLAG_WORDS) *
-sizeof(uint32_t)), settingsLayoutUnchanged);`, rebuild openrtx_mod17,
-commit as a fixup of 53a42adb. Then run scripts/clang_format.sh on the new
-files (block_flags.c/.h, settings_storage.cpp), and optionally split the
-tests out of 53a42adb. Nothing flashed: on-device checks are still to do
-(CS7000: change a setting, reboot, it persists; Mod17: >300 saves, no
-fault, settings persist).
+Done (2026-12-24): `memory_t` in nvmem_Mod17.c is no longer packed, with a
+`settingsLayoutUnchanged` build assertion (squashed into `e3906cc2`), and
+`tests/unit/settings_storage.cpp` formatted. 46/46 tests; linux, mod17,
+cs7000, mduv3x0p_mod, md3x0 build. Ready to merge. Nothing flashed:
+on-device checks are still to do (CS7000: change a setting, reboot, it
+persists; Mod17: >300 saves, no fault, settings persist).
