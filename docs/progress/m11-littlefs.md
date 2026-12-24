@@ -56,6 +56,10 @@ Stage 2, from the user's answers of 2026-12-24 (see "Stage 2" below).
   since the backup; with a fresh backup and `--yes` it writes `/cps`; a
   second run refuses; `restore` unmounts and puts the flash back (5 units
   written).
+- Bisect check of all 30 commits of `89802ffc..m11-littlefs` after the
+  stage 2 rewrite (2026-12-24): each builds alone (`openrtx_linux`,
+  `openrtx_mduv3x0p_mod`), `meson test` passes at each (37 rising to 42),
+  `test_rtxctl.py` passes at each scripts commit (14, 24, 31 tests).
 - In progress: nothing.
 - Next step: none in M11 stage 2. Mass storage is the next stage (not
   started); after it the storage branch (notes below).
