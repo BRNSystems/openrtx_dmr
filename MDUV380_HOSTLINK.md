@@ -701,7 +701,8 @@ first, on `mduv3x0p-features`.
 | 0x67 | REPEATER_SHIFT / TX_STATUS | M12 | op u8 |
 | 0x68 | M17 extras | M13 | op u8 |
 | 0x69 | D-STAR | M14 | op u8 |
-| 0x6A-0x6F | free (features) | | |
+| 0x6A | RECORDER: record, stop, play, list | voice recorder (M11) | op u8 |
+| 0x6B-0x6F | free (features) | | |
 | 0x70 | SETTINGS: list, get, set by setting id | host link completion | op u8 |
 | 0x71 | CHANNEL: count, read, write, delete | host link completion | op u8 |
 | 0x72 | CONTACT: count, read, write, delete | host link completion | op u8 |
@@ -710,7 +711,8 @@ first, on `mduv3x0p-features`.
 | 0x75-0x7F | free | | |
 
 Event codes for features: 0x46 SCAN, 0x47 SCOPE, 0x48 FOX_HUNT, 0x49
-SSTV, 0x4A LOG, 0x4B DUAL_WATCH, 0x4C C6000; 0x4D-0x4F free. The
+SSTV, 0x4A LOG, 0x4B DUAL_WATCH, 0x4C C6000, 0x4D RECORDER; 0x4E-0x4F
+free. The
 `SET_EVENTS` mask bits: 0x01-0x10 existing, **0x20 SCAN (M4)**,
 **0x40 DUAL_WATCH (M5)**, **0x80 C6000 (M9)**: the u8 mask is full. SSTV (0x49) is always sent; scope and fox hunt (0x47, 0x48) are
 switched by their own EVENTS op. The first branch that needs more bits
