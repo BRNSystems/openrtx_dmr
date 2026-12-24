@@ -83,6 +83,8 @@ typedef struct
             log_level      : 2,          // enum logLevel, the least kept
             log_ring       : 2,          // Log ring, log_ringSize(), at boot
             _reserved3     : 2;
+    uint8_t usb_disk_size  : 2,          // New USB disk, msc_diskSectors()
+            _reserved4     : 6;
 }
 __attribute__((packed)) settings_t;
 
@@ -144,6 +146,8 @@ static const settings_t default_settings =
     1,                            // Log flushed every 5 s
     3,                            // Every log line kept (LOG_LEVEL_DEBUG)
     1,                            // 2 KB log ring
+    0,                            // not used
+    1,                            // 2 MB USB disk
     0,                            // not used
 };
 
