@@ -48,6 +48,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/dcs.c',
                'openrtx/src/core/rssi.c',
                'openrtx/src/core/scope.c',
+               'openrtx/src/core/foxhunt.c',
                'openrtx/src/core/datetime.c',
                'openrtx/src/core/openrtx.c',
                'openrtx/src/core/audio_codec.c',
@@ -1515,6 +1516,10 @@ gps_distance_test = executable('gps_distance_test',
                               sources : unit_test_src + ['tests/unit/gps_distance.cpp'],
                               kwargs  : unit_test_opts)
 
+foxhunt_test = executable('foxhunt_test',
+                         sources : unit_test_src + ['tests/unit/foxhunt.cpp'],
+                         kwargs  : unit_test_opts)
+
 tx_power_test = executable('tx_power_test',
                            sources : unit_test_src + ['tests/unit/tx_power.cpp'],
                            kwargs  : unit_test_opts)
@@ -1570,6 +1575,7 @@ test('DCS Test', dcs_test)
 test('RSSI and Squelch Test', rssi_test)
 test('Band Scope Test', scope_test)
 test('GPS Distance Test', gps_distance_test)
+test('Fox Hunt Test', foxhunt_test)
 test('POCSAG codec Test', pocsag_test)
 test('RTTY encoder Test', rtty_test)
 test('RTTY SMS framing Test', rtty_sms_test)
