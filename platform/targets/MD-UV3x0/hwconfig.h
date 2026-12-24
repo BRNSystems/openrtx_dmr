@@ -160,6 +160,13 @@ extern const struct Adc adc1;
 #define CONFIG_FLASH_FS
 #define CONFIG_FLASH_FS_AREA 0
 
+/*
+ * USB Files (Settings > Radio): the USB port shows the flash file system to
+ * the PC as an MTP device instead of the serial port, see
+ * docs/specs/mtp.md. Needs CONFIG_FLASH_FS.
+ */
+#define CONFIG_USB_MTP
+
 /* TX power levels, in mW: the Plus 10W offers 1W, 5W and 10W */
 #ifdef PLATFORM_MDUV3x0P
 #define CONFIG_TX_POWER_LOW 1000
