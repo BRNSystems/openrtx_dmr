@@ -11,6 +11,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <new>
 
 #include "core/state.h"
 #include "interfaces/delays.h"
@@ -46,6 +47,10 @@ void OpMode_APRS::enable()
     encoderFinished = false;
     flushBlocks = 0U;
     waitPttRelease = !platform_getPttStatus();
+#ifdef CONFIG_DATA_RX
+    // Held for the whole mode session; without it the mode only transmits
+    decoder.reset(new (std::nothrow) struct ax25_afsk_decoder);
+#endif
 }
 
 void OpMode_APRS::disable()
@@ -53,6 +58,7 @@ void OpMode_APRS::disable()
     stopTx();
 #ifdef CONFIG_DATA_RX
     stopRx();
+    decoder.reset();
 #endif
     radio_disableRtx();
     platform_ledOff(RED);
@@ -212,6 +218,8 @@ bool OpMode_APRS::startRx()
 {
     if (rxStream >= 0)
         return true;
+    if (!decoder)
+        return false;
 
     constexpr size_t RX_BLOCK_SAMPLES = 480U;
     rxPath = audioPath_request(SOURCE_RTX, SINK_MCU, PRIO_RX);
@@ -220,7 +228,7 @@ bool OpMode_APRS::startRx()
 
     rxBuffer = std::make_unique<stream_sample_t[]>(2U * RX_BLOCK_SAMPLES);
     memset(rxBuffer.get(), 0, 2U * RX_BLOCK_SAMPLES * sizeof(stream_sample_t));
-    if (!ax25_afsk_decoder_init(&decoder, 24000U)) {
+    if (!ax25_afsk_decoder_init(decoder.get(), 24000U)) {
         audioPath_release(rxPath);
         rxPath = -1;
         rxBuffer.reset();
@@ -268,7 +276,7 @@ void OpMode_APRS::updateRx(rtxStatus_t *const status)
     struct ax25_address source = {};
     uint8_t information[APRS_POSITION_MAX_LENGTH + 1U];
     size_t informationLength = 0U;
-    if (!ax25_afsk_decoder_process(&decoder, block.data, block.len,
+    if (!ax25_afsk_decoder_process(decoder.get(), block.data, block.len,
                                    &destination, &source, information,
                                    sizeof(information), &informationLength))
         return;
