@@ -511,8 +511,8 @@ first, on `mduv3x0p-features`.
 
 Event codes for features: 0x46 SCAN, 0x47 SCOPE, 0x48 FOX_HUNT, 0x49
 SSTV, 0x4A LOG, 0x4B DUAL_WATCH, 0x4C C6000; 0x4D-0x4F free. The
-`SET_EVENTS` mask bits: 0x01-0x10 existing, **0x80 C6000 (M9)**; 0x20 and
-0x40 free. SSTV (0x49) is always sent; scope and fox hunt (0x47, 0x48) are
+`SET_EVENTS` mask bits: 0x01-0x10 existing, **0x40 DUAL_WATCH (M5)**,
+**0x80 C6000 (M9)**; 0x20 free. SSTV (0x49) is always sent; scope and fox hunt (0x47, 0x48) are
 switched by their own EVENTS op. The first branch that needs more bits
 widens the mask to u32, keeping a one-byte payload valid.
 

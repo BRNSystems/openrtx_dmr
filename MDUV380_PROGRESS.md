@@ -90,7 +90,7 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   | Branch | Worktree | Was doing |
   |---|---|---|
   | `m4-scan` | `m4-scan` | user answers: skip marks, priority, PTT stay/jump, host link 0x60 done in `63bfe53e`; rtxctl side uncommitted |
-  | `m5-dual-watch` | `m5-dual-watch` | dual watch on the M4 engine, `683637c5`; merges `m4-scan` again when M4 lands |
+  | `m5-dual-watch` | `m5-dual-watch` | done `4c6c2589`: dual watch on the scan engine, host link 0x61/0x4B mask 0x40, 6 settings; next: `git merge m4-scan` when M4 lands, rerun `e2e.py`; fixes the emulator settings partition (settings_t > 512 B) |
   | `m6-scope-foxhunt` | `m6-scope-foxhunt` | done `d95a4f6e`: scope + fox hunt, host link 0x62/0x63; in merge round 2; 3 questions, 6 radio checks |
   | `m9-digital-on-stock` | `m9-digital-on-stock` | done `98781687`: M17/YSF via HR_C6000 (flags off), host link 0x65; in merge round 2 with the FM copy router fix (non-8 kHz to the I2S tap); 6 questions, 9 radio checks |
   | `fix-squelch-helper` | `fix-squelch-helper` | done `effeb73a`: shared squelch rule; SSTV speaker used the stale 0-15 level (~-110 dBm) on CONFIG_RSSI_CAL targets; in merge round 2 |
@@ -106,7 +106,9 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   `8ecf8257` (non-8 kHz to the I2S tap). 13 targets, 44/44 tests, and the
   stock image with the chip flags on (`CONFIG_M17_CHIP`, `CONFIG_YSF_CHIP`)
   build. Logs: scratchpad `integration/logs/r2-*/`. M6 and M9 settings
-  follow-ups go into round 3.
+  follow-ups go into round 3. **Check at every merge:** `sizeof(settings_t)`
+  against each target's settings storage (M5 found the emulator's 512 B
+  partition overflowed; fixed on `m5-dual-watch` `7e2388fa`).
 - **Thread status (2026-12-23 23:55, session near its usage limit):** each
   branch has its own notes in `docs/progress/<branch>.md`; worktrees are in
   `.claude/worktrees/agent-*` (`git worktree list`).
