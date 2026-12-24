@@ -45,10 +45,9 @@ Stage 2, from the user's answers of 2026-12-24 (see "Stage 2" below).
   (`9ef8b3f2`); MD-UV3x0 driver uses the files once migrated (`3af55b4f`);
   inbox off the flash under a volume (`bc70aa61`); UI 3.5 KB and host link
   4 KB stacks under CONFIG_FLASH_FS (`fc118bac`); CONFIG_FLASH_FS on the
-  MD-UV3x0 (`a0cf3154`).
-- In progress: host link FS_UNMOUNT (0x5A) and NVM erase/write refused on
-  the file system area while mounted, so `rtxctl restore` can go back to
-  stock.
+  MD-UV3x0 (`a0cf3154`); host link FS_UNMOUNT 0x5A, NVM erase/write
+  refused on the volume's area while mounted (`core: host link: unmount`).
+- In progress: `scripts: rtxctl` migration.
 - Next steps, in order: `scripts: rtxctl`: backup manifest `verified`,
   `export-codeplug`, `migrate --backup DIR --yes` (checks in "Stage 2"),
   `fs-format` asks for `--backup` when no volume is mounted (not on the
