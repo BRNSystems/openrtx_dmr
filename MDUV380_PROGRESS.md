@@ -101,6 +101,12 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   Queued, not started: host link
   completion 0x70-0x74, SSTV picture save to fs (after M11), all storage
   to the fs (after M11), APRS decoder state from CCM to the heap, M12, M13.
+- **Merge round 2 done (2026-12-24):** `mduv3x0p` at `8ecf8257` = round 1,
+  squelch fix, M6 (`d95a4f6e`), M9 (`98781687`), FM copy router fix
+  `8ecf8257` (non-8 kHz to the I2S tap). 13 targets, 44/44 tests, and the
+  stock image with the chip flags on (`CONFIG_M17_CHIP`, `CONFIG_YSF_CHIP`)
+  build. Logs: scratchpad `integration/logs/r2-*/`. M6 and M9 settings
+  follow-ups go into round 3.
 - **Thread status (2026-12-23 23:55, session near its usage limit):** each
   branch has its own notes in `docs/progress/<branch>.md`; worktrees are in
   `.claude/worktrees/agent-*` (`git worktree list`).
