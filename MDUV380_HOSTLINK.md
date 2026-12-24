@@ -417,6 +417,17 @@ scripts/rtxctl.py fox reset                     # forget the maximum
 scripts/rtxctl.py fox                           # with distance and bearing
 ```
 
+Variants to try on the radio (also in Settings > Scope & Fox):
+
+```sh
+scripts/rtxctl.py scope set --wrap wrap         # past 174 MHz on to 400 MHz
+scripts/rtxctl.py scope set --settle 1000 --first keep
+scripts/rtxctl.py scope set --decay hold --top -67
+scripts/rtxctl.py scope watch --period 1000     # a sweep a second
+scripts/rtxctl.py fox set --volume 50 --top -60 --beep-period 300
+scripts/rtxctl.py fox watch --period 200
+```
+
 ### 2.12 Memory use of a build
 
 ```sh
@@ -603,10 +614,10 @@ Notes:
 | 0 | GET | — | scope state, see 3.5 |
 | 1 | START | centre u32 Hz (0 or none: the channel's RX) | — (ERANGE outside the bands) |
 | 2 | STOP | — | — |
-| 3 | SET | step index u8 (0–6), bins index u8 (0–2), waterfall u8 | — (ERANGE beyond) |
+| 3 | SET | step index u8 (0–6), bins index u8 (0–2), waterfall u8, then optionally wrap u8, settle index u8 (0–3), keep first u8, decay index u8 (0–3), range index u8 (0–3) | — (ERANGE beyond) |
 | 4 | LISTEN | frequency u32 Hz, 0: sweep again | — (EPERM if closed, ERANGE outside the bands) |
 | 5 | READ | — | the last full sweep, see 3.5 (ENOENT before the first) |
-| 6 | EVENTS | on u8 | — |
+| 6 | EVENTS | on u8, optionally period u16 ms (50–60000, 0: 200) | — (ERANGE beyond) |
 
 **FOX_HUNT operations** (`core/hostlink_foxhunt.h`; ENOTSUP without
 `CONFIG_FOX_HUNT`):
@@ -617,8 +628,8 @@ Notes:
 | 1 | START | — | — (open: forgets the maximum) |
 | 2 | STOP | — | — |
 | 3 | RESET | — | — forgets the maximum |
-| 4 | SET | beep u8, pitch range index u8 (0–2) | — (ERANGE beyond) |
-| 5 | EVENTS | on u8 | — |
+| 4 | SET | beep u8, pitch range index u8 (0–2), then optionally volume index u8 (0–4), top index u8 (0–3), beep period index u8 (0–3) | — (ERANGE beyond) |
+| 5 | EVENTS | on u8, optionally period u16 ms (100–60000, 0: 600) | — (ERANGE beyond) |
 
 - START and STOP open and close the screen, as the menu does; the UI carries
   them out after the response. One request at a time: EBUSY until the UI
@@ -627,8 +638,15 @@ Notes:
   nothing.
 - SET changes the settings whether the screen is open or not. SET of an
   open scope restarts the sweep with the new geometry.
-- Scope steps: 5, 6.25, 10, 12.5, 25, 50, 100 kHz; bins: 32, 64, 128. Fox
-  hunt pitch ranges: 400–1600, 600–2400, 300–3000 Hz.
+- SET with only the first fields leaves the others as they are.
+- Scope steps: 5, 6.25, 10, 12.5, 25, 50, 100 kHz; bins: 32, 64, 128;
+  settle: 500, 250, 1000, 2000 µs; peak decay: 1, 2, 4 dB a sweep, hold;
+  bar top: −47, −37, −57, −67 dBm. Wrap 0 leaves the bins past the band
+  edge unmeasured, 1 moves them on to the other band (one band: its other
+  edge). Keep first 0 drops the first RSSI reading after each retune.
+- Fox hunt pitch ranges: 400–1600, 600–2400, 300–3000 Hz; volume: the
+  speaker's, 25, 50, 75, 100 % (a knob position, used while a beep plays);
+  top: −40, −30, −50, −60 dBm; beep period: 600, 300, 1000, 1500 ms.
 - The scope never transmits: PTT on the radio closes it first. The fox hunt
   is receive only too.
 
@@ -642,8 +660,8 @@ Notes:
 | 0x43 | SPY | 0x04 | direction u8, kind u8, source u32, destination u32, FID u8, info u8, frame |
 | 0x44 | SCREEN | 0x08 | see 3.5 |
 | 0x45 | AUDIO | 0x10 | 160 × s16, 8 kHz |
-| 0x47 | SCOPE | SCOPE op 6 | a new full sweep, as SCOPE READ; at most 5 a second |
-| 0x48 | FOX_HUNT | FOX_HUNT op 5 | fox hunt state, as FOX_HUNT GET; every 0.6 s while open |
+| 0x47 | SCOPE | SCOPE op 6 | a new full sweep, as SCOPE READ; at most one per period (200 ms) |
+| 0x48 | FOX_HUNT | FOX_HUNT op 5 | fox hunt state, as FOX_HUNT GET; every period (600 ms) while open |
 
 - MESSAGE covers every messenger transport, not only DMR.
 - DMR_DATA forwards every packet received on the timeslot and colour code;
@@ -678,16 +696,23 @@ Notes:
 | squelch | i8 | dBm (used with `CONFIG_RSSI_CAL`) |
 | offset VHF, UHF | i8, i8 | dB, added to the reading below / from 300 MHz |
 
-**SCOPE GET response** (18 bytes, `<BBIIBBBIB`): open u8, listening u8,
-centre u32 Hz, listened (or centre) frequency u32 Hz, step index u8, bins
-index u8, waterfall u8, step u32 Hz, bins u8.
+**SCOPE GET response** (29 bytes, `<BBIIBBBIB` then `<BBHBBBBbH`; firmware
+before the variants sends the first 18): open u8, listening u8, centre u32
+Hz, listened (or centre) frequency u32 Hz, step index u8, bins index u8,
+waterfall u8, step u32 Hz, bins u8; then wrap u8, settle index u8, settle
+u16 µs, keep first u8, decay index u8, decay u8 dB (0 hold), range index
+u8, bar top i8 dBm, event period u16 ms.
 
 **Sweep** (SCOPE READ and the SCOPE event, 13 bytes then the levels,
 `<IIIB`): sweep number u32, first bin u32 Hz, step u32 Hz, bins u8, then one
 i8 per bin, dBm after the band offset; −128 marks a bin outside the radio's
-bands. Bin i is at first + i × step; the centre is bin bins / 2.
+bands. Then (`<BBi`, absent before the variants) wrap bin u8, below u8,
+wrap i32 Hz. Bin i is at first + i × step, plus wrap if wrap is not 0 and
+either below is 0 and i ≥ wrap bin, or below is 1 and i < wrap bin; the
+centre is bin bins / 2.
 
-**FOX_HUNT GET response** (30 bytes, `<BBBhbHHHBhBiiIH`):
+**FOX_HUNT GET response** (39 bytes, `<BBBhbHHHBhBiiIH` then `<BBBbBHH`;
+firmware before the variants sends the first 30):
 
 | Field | Type | |
 |---|---|---|
@@ -704,6 +729,10 @@ bands. Bin i is at first + i × step; the centre is bin bins / 2.
 | latitude, longitude | i32, i32 | microdegrees, of the maximum |
 | distance | u32 | m from here to the maximum, 0xFFFFFFFF without both fixes |
 | bearing | u16 | degrees, 0xFFFF without both fixes |
+| volume index, volume | u8, u8 | %, 0 the speaker volume |
+| top index, top | u8, i8 | dBm of the highest pitch |
+| period index, period | u8, u16 | ms between beeps |
+| event period | u16 | ms between FOX_HUNT events |
 
 **SCREEN event:** format u8, width u16, height u16, first row u16, rows u8,
 then the rows:
