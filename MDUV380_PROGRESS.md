@@ -70,7 +70,7 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   | `m10-sstv-rx` | `m7-stock-rx-tap` | in progress (decoder WIP, not built yet) |
   | `m4-scan` | `m3-signal-dcs` | started 2026-12-24 (worktree `.claude/worktrees/m4-scan`) |
 | `m6-scope-foxhunt` | `m3-signal-dcs` | started 2026-12-24 (worktree `.claude/worktrees/m6-scope-foxhunt`) |
-| `m11-littlefs` | `89802ffc` | stage 1 done (fs, log, file commands; Linux only, host link 0x40-0x48); next: build each commit alone; 6 questions for the user in its progress file |
+| `m11-littlefs` | `89802ffc` | stage 1 done and bisectable (every commit builds and passes alone, tip `0787b936`); Linux only, host link 0x40-0x48; waits on 6 questions for the user in its progress file |
 
   Not started: M5 (after M4), M9 (after
   M8), M12 and M13 (after M11), the integration merge onto `mduv3x0p`.
