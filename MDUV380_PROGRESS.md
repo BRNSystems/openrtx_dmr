@@ -133,7 +133,9 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   3. Round 3e: `m11-littlefs`: regenerate `voiceprompts.vpc`, add the log
      thread to STACKS, reconcile `nvmem_linux.c` (settings 1536 B + flash
      area 1), keep the CONFIG_FLASH_FS stack sizes.
-  4. `m11-littlefs` mass storage and `fix-settings-storage`: continue from
+  4. `m11-littlefs` (tip `0168ee14`, mass storage half done: spec, `core/msc.c`,
+     USB disk driver not yet called; next: menu entry, stack, flag off,
+     per-commit check) and `fix-settings-storage`: continue from
      each one's progress file "Next step", then merge.
   5. Queued: host link completion 0x70-0x74, SSTV picture save to the fs,
      all storage to the fs (incl. the TYT user DB), APRS state CCM to the heap,
