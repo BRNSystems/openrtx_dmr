@@ -111,7 +111,8 @@ static void printLevel(const point_t pos, const char *label, const rssi_t level,
 {
     char sunit[RSSI_SUNIT_NAME_SIZE];
 
-    rssi_sUnitName(level, sunit);
+    rssi_sUnitName(rssi_sMeterLevel(level, last_state.settings.sMeterScale),
+                   sunit);
     gfx_print(pos, layout.line1_font, TEXT_ALIGN_CENTER, color, "%s %lddBm %s",
               label, (long)level, sunit);
 }
