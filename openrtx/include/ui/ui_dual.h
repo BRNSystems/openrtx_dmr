@@ -35,6 +35,10 @@ enum uiDualSetting {
     UI_DUAL_MODE,      ///< enum dualMode.
     UI_DUAL_QUIET,     ///< Quiet time before peeks.
     UI_DUAL_INTERVAL,  ///< Time between peeks.
+    UI_DUAL_HANG,      ///< Hold time after a signal on the other side.
+    UI_DUAL_GUARD,     ///< Settling time after a retune.
+    UI_DUAL_ALERT,     ///< When the stay mode alerts, enum dualAlert.
+    UI_DUAL_PTT,       ///< Where PTT transmits while holding, enum dualPtt.
 };
 
 /**

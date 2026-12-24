@@ -29,18 +29,21 @@
 enum dualUi {
     QUIET_STEP_MS = 500,    ///< Quiet time step in the menu.
     INTERVAL_STEP_MS = 500, ///< Interval step in the menu.
+    HANG_STEP_MS = 500,     ///< Hold time step in the menu.
+    GUARD_STEP_MS = 10,     ///< Settling time step in the menu.
+    ALERT_COUNT = DUAL_ALERT_NEVER + 1,
     ALERT_SHOW_MS = 5000,   ///< The alert mark stays this long.
     MODE_COUNT = DUAL_STAY + 1,
 };
 
 static struct dualwatch dw;
-static uint32_t alertAt;    // Time of the last alert
-static uint16_t homeCrc;    // Channel shown when the engine started
-static uint16_t otherCrc;   // Other side when the engine started
-static uint8_t settingsKey; // Dual watch settings when it started
-static bool running;        // The engine runs
-static bool txInhibited;    // Dual watch disabled TX while away
-static bool alertShown;     // The alert mark is on
+static uint32_t alertAt;     // Time of the last alert
+static uint16_t homeCrc;     // Channel shown when the engine started
+static uint16_t otherCrc;    // Other side when the engine started
+static uint16_t settingsKey; // Dual watch settings when it started
+static bool running;         // The engine runs
+static bool txInhibited;     // Dual watch disabled TX while away
+static bool alertShown;      // The alert mark is on
 
 static bool modeBuilt(const uint8_t mode)
 {
@@ -127,6 +130,10 @@ static void apply(const enum dualAction action, bool *sync_rtx)
                 report(DUAL_EVENT_HOME);
             setAway(false, sync_rtx);
             break;
+        case DUAL_HEARD:
+            setAway(false, sync_rtx);
+            report(DUAL_EVENT_ALERT);
+            break;
         case DUAL_ALERT:
             setAway(false, sync_rtx);
             vp_beep(BEEP_FUNCTION_LATCH_ON, LONG_BEEP);
@@ -139,11 +146,18 @@ static void apply(const enum dualAction action, bool *sync_rtx)
     }
 }
 
-static uint8_t currentSettingsKey(void)
+/*
+ * The dual watch settings, to restart the engine when one changes.
+ */
+static uint16_t currentSettingsKey(void)
 {
-    return (uint8_t)(state.settings.dualQuiet * 31U
-                     + state.settings.dualInterval * 7U
-                     + state.settings.dualMode);
+    const uint8_t values[] = {
+        state.settings.dualQuiet, state.settings.dualInterval,
+        state.settings.dualMode,  state.settings.dualHang,
+        state.settings.dualGuard, state.settings.dualAlert,
+    };
+
+    return crc_ccitt(values, sizeof(values));
 }
 
 static void start(void)
@@ -247,6 +261,12 @@ void ui_dualUpdate(bool editMode, bool *sync_rtx)
 
     if (alertShown && ((getTick() - alertAt) >= ALERT_SHOW_MS))
         alertShown = false;
+
+    // PTT while listening to the other side: answer there if wanted
+    if (running && platform_getPttStatus()
+        && (dualwatch_state(&dw) == DUAL_HOLDING)
+        && (state.settings.dualPtt == DUAL_PTT_HEARD))
+        swapSides(sync_rtx);
 
     const bool active = state.settings.dualWatch && mainScreen() && !editMode
                      && !ui_scanRunning() && !platform_getPttStatus()
@@ -388,6 +408,23 @@ void ui_dualEditSetting(uint8_t item, kbd_msg_t msg)
                                        DUAL_INTERVAL_MIN_MS,
                                        DUAL_INTERVAL_MAX_MS);
             break;
+        case UI_DUAL_HANG:
+            s->dualHang = stepTime(s->dualHang, dir, HANG_STEP_MS,
+                                   DUAL_HANG_MIN_MS, DUAL_HANG_MAX_MS);
+            break;
+        case UI_DUAL_GUARD: {
+            const int32_t ms = s->dualGuard * DUAL_GUARD_STEP_MS
+                             + dir * GUARD_STEP_MS;
+            if ((ms >= DUAL_GUARD_MIN_MS) && (ms <= DUAL_GUARD_MAX_MS))
+                s->dualGuard = ms / DUAL_GUARD_STEP_MS;
+            break;
+        }
+        case UI_DUAL_ALERT:
+            s->dualAlert = (s->dualAlert + ALERT_COUNT + dir) % ALERT_COUNT;
+            break;
+        case UI_DUAL_PTT:
+            s->dualPtt ^= 1;
+            break;
         default:
             break;
     }
@@ -397,6 +434,7 @@ void ui_dualSettingValue(char *buf, uint8_t maxLen, uint8_t item,
                          const settings_t *settings)
 {
     static const char *modeNames[] = { "Switch", "Stay" };
+    static const char *alertNames[] = { "Once", "Every", "Never" };
 
     switch (item) {
         case UI_DUAL_WATCH:
@@ -413,6 +451,22 @@ void ui_dualSettingValue(char *buf, uint8_t maxLen, uint8_t item,
         case UI_DUAL_INTERVAL:
             snprintf(buf, maxLen, "%u.%us", settings->dualInterval / 10,
                      settings->dualInterval % 10);
+            break;
+        case UI_DUAL_HANG:
+            snprintf(buf, maxLen, "%u.%us", settings->dualHang / 10,
+                     settings->dualHang % 10);
+            break;
+        case UI_DUAL_GUARD:
+            snprintf(buf, maxLen, "%u ms",
+                     settings->dualGuard * DUAL_GUARD_STEP_MS);
+            break;
+        case UI_DUAL_ALERT:
+            snprintf(buf, maxLen, "%s",
+                     alertNames[settings->dualAlert % ARRAY_SIZE(alertNames)]);
+            break;
+        case UI_DUAL_PTT:
+            snprintf(buf, maxLen, "%s",
+                     (settings->dualPtt == DUAL_PTT_HEARD) ? "Heard" : "Shown");
             break;
         default:
             buf[0] = '\0';

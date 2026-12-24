@@ -239,6 +239,10 @@ enum settingsRadioItems
     R_DUAL_MODE,
     R_DUAL_QUIET,
     R_DUAL_INTERVAL,
+    R_DUAL_HANG,
+    R_DUAL_GUARD,
+    R_DUAL_ALERT,
+    R_DUAL_PTT,
 #endif
 };
 

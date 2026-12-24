@@ -325,6 +325,10 @@ const char *settings_radio_items[] =
     "DW mode",
     "DW quiet",
     "DW interval",
+    "DW hold",
+    "DW settle",
+    "DW alert",
+    "DW PTT",
 #endif
 };
 
@@ -3664,6 +3668,10 @@ void ui_updateFSM(bool *sync_rtx)
                         case R_DUAL_MODE:
                         case R_DUAL_QUIET:
                         case R_DUAL_INTERVAL:
+                        case R_DUAL_HANG:
+                        case R_DUAL_GUARD:
+                        case R_DUAL_ALERT:
+                        case R_DUAL_PTT:
                             ui_dualEditSetting(ui_state.menu_selected
                                                    - R_DUAL_WATCH,
                                                msg);
