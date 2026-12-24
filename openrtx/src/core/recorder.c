@@ -1,0 +1,1704 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include "core/recorder.h"
+#include "core/audio_codec.h"
+#include "core/audio_path.h"
+#include "core/datetime.h"
+#include "core/audio_stream.h"
+#include "core/fs.h"
+#include "core/memory_profiling.h"
+#include "core/rec_capture.h"
+#include "core/settings.h"
+#include "core/state.h"
+#include "core/threads.h"
+#include "core/hostlink.h"
+#include "core/utils.h"
+#include "interfaces/delays.h"
+#include "interfaces/platform.h"
+#include "rtx/rtx.h"
+#include <errno.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#ifdef CONFIG_DMR
+#include "core/ambe.h"
+#include "core/dmr_codec.h"
+#endif
+
+#ifndef CONFIG_RECORDER_QUEUE
+#define CONFIG_RECORDER_QUEUE 2048
+#endif
+
+#define BUSY_PERIOD_MS 20   ///< Thread period while working.
+#define IDLE_PERIOD_MS 100  ///< Thread period with nothing to do.
+#define SPACE_CHECK_MS 5000 ///< Free space check while writing.
+#define START_RETRY_MS 500  ///< Encoder start retry.
+#define PLAY_CHUNK_FRAMES 8 ///< Frames read from a file at a time.
+#define DMR_QUEUE_AHEAD 3   ///< DMR codec frames queued ahead.
+#define C2_HALF_BYTES 8     ///< Codec2 3200 frame, 20 ms.
+#define SEND_RING_FRAMES 64 ///< Frames of a file read ahead to send.
+#define SEND_FRAME_MAX 9    ///< Largest frame sent: AMBE+2.
+#define SEND_STALL_MS 1500  ///< A send no OpMode takes from is stopped.
+#define WAV_RATE 8000       ///< WAV playback sample rate.
+
+/**
+ * The vocoder a playback or an encoder uses.
+ */
+enum vocoder {
+    VOC_NONE = 0,   ///< None.
+    VOC_CODEC2 = 1, ///< core/audio_codec.h.
+    VOC_DMR = 2,    ///< core/dmr_codec.h, with ambe_ops.
+    VOC_WAV = 3,    ///< No vocoder: WAV samples (rec_capture, a stream).
+};
+
+/**
+ * What the encoder of the recorder thread records.
+ */
+enum encoderKind {
+    ENC_FM = 0,  ///< FM received audio.
+    ENC_MIC = 1, ///< Microphone memo.
+};
+
+/**
+ * A playback in progress: recorder thread only.
+ */
+struct playback {
+    struct fsFile *file;                            ///< Being played.
+    struct recHeader hdr;                           ///< Its header.
+    uint8_t buf[PLAY_CHUNK_FRAMES * REC_FRAME_MAX]; ///< Frames read.
+    stream_sample_t wav[REC_FRAME_SAMPLES * 2];     ///< WAV output.
+    size_t bufFrames;                               ///< Frames in buf.
+    size_t bufNext;                                 ///< Next frame of buf.
+    streamId stream;                                ///< WAV output.
+    pathId path;                                    ///< Speaker path.
+    uint8_t vocoder;                                ///< enum vocoder.
+    bool ownDmrInit;                                ///< DMR codec ours.
+    bool eof;                                       ///< All frames read.
+};
+
+/**
+ * A recording sent over the air. The recorder thread reads the file ahead
+ * into the ring, the rtx thread takes the frames: ring under mutex.
+ */
+struct send {
+    struct fsFile *file;                             ///< Being sent.
+    long long lastTake;                              ///< Frame last taken, ms.
+    uint8_t ring[SEND_RING_FRAMES * SEND_FRAME_MAX]; ///< Frames read ahead.
+    uint16_t frameSize;                              ///< Bytes of a frame.
+    uint8_t head;                                    ///< Next frame taken.
+    uint8_t count;                                   ///< Frames in the ring.
+    bool eof;                                        ///< All frames read.
+};
+
+/**
+ * The recorder. One allocation, the queue ring at the end.
+ */
+struct recorder {
+    pthread_t thread;             ///< The recorder thread.
+    pthread_mutex_t mutex;        ///< Queue, requests and status.
+    pthread_mutex_t vocMutex;     ///< Use of the vocoders.
+    struct fsFile *file;          ///< File being written.
+    struct playback play;         ///< Playback.
+    struct send send;             ///< Sending, send.file not NULL.
+    struct recQueue queue;        ///< Frames to write.
+    struct recorderStatus status; ///< Status, under mutex.
+    struct recHeader hdr;         ///< Header of the file written.
+    struct recCall encCall;       ///< Call of the encoder's frames.
+    long long lastCommit;         ///< File last committed, ms.
+    long long lastSpaceCheck;     ///< Free space last checked, ms.
+    long long encRetryAt;         ///< Encoder start retry time, ms.
+    long long sqlClosedAt;        ///< FM squelch closed since, ms.
+    uint32_t changes;             ///< Status changes, under mutex.
+    uint32_t dataBytes;           ///< Frame bytes of the file written.
+    pathId encPath;               ///< Encoder input path.
+    char path[REC_PATH_SIZE];     ///< File being written.
+    char playReq[REC_PATH_SIZE];  ///< Playback requested, "" none.
+    char sendReq[REC_PATH_SIZE];  ///< Send requested, "" none.
+    uint8_t opMode;               ///< Current mode, enum opmode.
+    uint8_t encKind;              ///< enum encoderKind.
+    uint8_t encVoc;               ///< enum vocoder of the encoder.
+    bool encRunning;              ///< Encoder started.
+    bool encOwnDmr;               ///< The encoder initialised the DMR codec.
+    bool manual;                  ///< Manual recording of the radio.
+    bool memo;                    ///< Microphone memo.
+    bool paused;                  ///< Recording or playback paused.
+    bool sending;                 ///< A send runs: the OpModes transmit.
+    bool stopPlay;                ///< Playback stop requested.
+    bool full;                    ///< Below the space kept free.
+    bool quit;                    ///< recorder_terminate() called.
+    uint8_t ring[];               ///< CONFIG_RECORDER_QUEUE bytes.
+};
+
+static struct recorder *rec;
+
+static const uint16_t commitS[REC_COMMITS] = { 0, 10, 30, 60 };
+static const uint16_t hangMs[REC_HANGS] = { 1000, 2000, 5000, 10000 };
+static const uint16_t minFreeKb[REC_MIN_FREES] = { 64, 256, 1024, 4096 };
+
+uint32_t recorder_commitMs(const uint8_t index)
+{
+    return commitS[index % REC_COMMITS] * 1000U;
+}
+
+uint32_t recorder_hangMs(const uint8_t index)
+{
+    return hangMs[index % REC_HANGS];
+}
+
+uint32_t recorder_minFree(const uint8_t index)
+{
+    return minFreeKb[index % REC_MIN_FREES] * 1024U;
+}
+
+/*
+ * Status, under mutex.
+ */
+static void changed(void)
+{
+    rec->changes++;
+}
+
+static void setStatus(const uint8_t state, const char *name,
+                      const uint32_t frames)
+{
+    pthread_mutex_lock(&rec->mutex);
+    rec->status.state = state;
+    rec->status.frames = frames;
+    snprintf(rec->status.name, sizeof(rec->status.name), "%s", name);
+    changed();
+    pthread_mutex_unlock(&rec->mutex);
+}
+
+static const char *baseName(const char *path)
+{
+    const char *slash = strrchr(path, '/');
+    return (slash == NULL) ? path : slash + 1;
+}
+
+/*
+ * Free space against the setting. Any thread but the rtx one.
+ */
+static bool spaceLeft(void)
+{
+    struct fsUsage usage;
+
+    if (fs_usage(&usage) < 0)
+        return false;
+
+    const uint64_t freeBytes = (uint64_t)(usage.blockCount - usage.blocksUsed)
+                             * usage.blockSize;
+    return freeBytes >= recorder_minFree(state.settings.recMinFree);
+}
+
+static void setFull(const bool full)
+{
+    if (rec->full == full)
+        return;
+
+    rec->full = full;
+    pthread_mutex_lock(&rec->mutex);
+    changed();
+    pthread_mutex_unlock(&rec->mutex);
+}
+
+/*
+ * Writing files: recorder thread only.
+ */
+static void fillHeader(struct recHeader *hdr, const struct recCall *call)
+{
+    const datetime_t t = utcToLocalTime(state.time,
+                                        state.settings.utc_timezone);
+
+    memset(hdr, 0, sizeof(*hdr));
+    hdr->frequency = state.channel.rx_frequency;
+    hdr->srcId = call->srcId;
+    hdr->dstId = call->dstId;
+    memcpy(hdr->callsign, call->callsign, REC_CALLSIGN_SIZE);
+    hdr->format = call->format;
+    hdr->mode = call->mode;
+    hdr->flags = call->flags;
+    hdr->start.year = t.year;
+    hdr->start.month = (uint8_t)t.month;
+    hdr->start.day = (uint8_t)t.date;
+    hdr->start.hour = (uint8_t)t.hour;
+    hdr->start.minute = (uint8_t)t.minute;
+    hdr->start.second = (uint8_t)t.second;
+}
+
+/*
+ * Create a file of a name not taken yet, in rec->path.
+ */
+static int createFile(const struct recHeader *hdr)
+{
+    const uint8_t flags = FS_O_WRITE | FS_O_CREATE | FS_O_EXCL;
+    char name[REC_NAME_SIZE];
+    int ret = fs_mkdir(REC_DIR);
+
+    if ((ret < 0) && (ret != -EEXIST))
+        return ret;
+
+    for (uint8_t suffix = 1; suffix <= REC_NAME_SUFFIX_MAX; suffix++) {
+        recFile_name(hdr, suffix, name);
+        snprintf(rec->path, sizeof(rec->path), "%s/%s", REC_DIR, name);
+        ret = fs_open(&rec->file, rec->path, flags);
+        if (ret != -EEXIST)
+            return ret;
+    }
+
+    return -EEXIST;
+}
+
+/*
+ * The file is no longer written: closed, or lost after an error.
+ */
+static void fileClosed(void)
+{
+    rec->file = NULL;
+
+    pthread_mutex_lock(&rec->mutex);
+    rec->status.flags &= ~RECORDER_FLAG_FILE_OPEN;
+    if (rec->status.state == RECORDER_RECORDING)
+        rec->status.state = RECORDER_IDLE;
+    changed();
+    pthread_mutex_unlock(&rec->mutex);
+}
+
+/*
+ * A WAV file carries its sizes in its header: write them for the frames
+ * written so far. The position is left at the end of the file.
+ */
+static int patchWavSizes(void)
+{
+    uint8_t riff[4];
+    uint8_t data[4];
+    int ret = 0;
+
+    if (!recFile_isWav(rec->hdr.format))
+        return 0;
+
+    rec->hdr.dataBytes = rec->dataBytes;
+    recFile_wavSizes(&rec->hdr, riff, data);
+
+    ret = fs_seek(rec->file, REC_WAV_RIFF_OFS);
+    if (ret == 0)
+        ret = (fs_write(rec->file, riff, sizeof(riff)) == sizeof(riff)) ? 0 :
+                                                                          -EIO;
+    if (ret == 0)
+        ret = fs_seek(rec->file, rec->hdr.headerSize - sizeof(data));
+    if (ret == 0)
+        ret = (fs_write(rec->file, data, sizeof(data)) == sizeof(data)) ? 0 :
+                                                                          -EIO;
+    if (ret == 0)
+        ret = fs_seek(rec->file, rec->hdr.headerSize + rec->dataBytes);
+
+    return ret;
+}
+
+static void closeFile(void)
+{
+    if (rec->file == NULL)
+        return;
+
+    patchWavSizes();
+    fs_close(rec->file);
+    fileClosed();
+}
+
+static void openFile(const struct recCall *call, const long long now)
+{
+    struct recHeader *hdr = &rec->hdr;
+    uint8_t buf[REC_HEADER_MAX];
+
+    closeFile();
+
+    if (!fs_isMounted())
+        return;
+
+    if (!spaceLeft()) {
+        setFull(true);
+        return;
+    }
+
+    setFull(false);
+    fillHeader(hdr, call);
+    if (createFile(hdr) < 0) {
+        rec->file = NULL;
+        return;
+    }
+
+    const size_t len = recFile_writeHeader(hdr, buf);
+    hdr->headerSize = (uint16_t)len;
+    rec->dataBytes = 0;
+    if (fs_write(rec->file, buf, len) != (int)len) {
+        fs_close(rec->file);
+        fs_remove(rec->path);
+        rec->file = NULL;
+        return;
+    }
+
+    rec->lastCommit = now;
+    rec->lastSpaceCheck = now;
+
+    pthread_mutex_lock(&rec->mutex);
+    rec->status.flags |= RECORDER_FLAG_FILE_OPEN;
+    pthread_mutex_unlock(&rec->mutex);
+    setStatus(RECORDER_RECORDING, baseName(rec->path), 0);
+}
+
+/*
+ * End the session: a manual recording or memo stops, the next frame of an
+ * auto recording starts a new file.
+ */
+static void endSession(void)
+{
+    pthread_mutex_lock(&rec->mutex);
+    recQueue_end(&rec->queue);
+    rec->manual = false;
+    rec->memo = false;
+    rec->status.flags &= ~(RECORDER_FLAG_MANUAL | RECORDER_FLAG_MEMO);
+    changed();
+    pthread_mutex_unlock(&rec->mutex);
+}
+
+/*
+ * A write failed, the volume full or gone: keep what was written and stop.
+ */
+static void writeFailed(void)
+{
+    closeFile();
+    endSession();
+    setFull(fs_isMounted() && !spaceLeft());
+}
+
+static void writeFrame(const struct recRecord *r)
+{
+    if (rec->file == NULL)
+        return;
+
+    if (fs_write(rec->file, r->frame, r->len) != r->len) {
+        writeFailed();
+        return;
+    }
+
+    rec->dataBytes += r->len;
+    pthread_mutex_lock(&rec->mutex);
+    rec->status.frames++;
+    pthread_mutex_unlock(&rec->mutex);
+}
+
+/*
+ * littlefs shows what was written once the file is closed: close and reopen
+ * it every commit period, and check the space left.
+ */
+static void maintainFile(const long long now)
+{
+    if (rec->file == NULL)
+        return;
+
+    // Reopened without FS_O_APPEND, so the WAV sizes can be patched
+    const uint32_t commit = recorder_commitMs(state.settings.recCommit);
+    if ((commit != 0) && ((now - rec->lastCommit) >= (long long)commit)) {
+        rec->lastCommit = now;
+        patchWavSizes();
+        fs_close(rec->file);
+        rec->file = NULL;
+        int ret = fs_open(&rec->file, rec->path, FS_O_WRITE);
+        if (ret == 0)
+            ret = fs_seek(rec->file, rec->hdr.headerSize + rec->dataBytes);
+        if (ret < 0) {
+            if (rec->file != NULL)
+                fs_close(rec->file);
+            fileClosed();
+            endSession();
+            return;
+        }
+    }
+
+    if ((now - rec->lastSpaceCheck) < SPACE_CHECK_MS)
+        return;
+
+    rec->lastSpaceCheck = now;
+    if (!spaceLeft()) {
+        closeFile();
+        setFull(true);
+        endSession();
+    }
+}
+
+static void drainQueue(const long long now)
+{
+    const uint32_t hang = recorder_hangMs(state.settings.recHang);
+    struct recRecord r;
+
+    pthread_mutex_lock(&rec->mutex);
+    bool manual = rec->manual || rec->memo;
+    recQueue_expire(&rec->queue, now, manual ? 0 : hang);
+    pthread_mutex_unlock(&rec->mutex);
+
+    for (;;) {
+        pthread_mutex_lock(&rec->mutex);
+        bool got = recQueue_pop(&rec->queue, &r);
+        bool open = rec->queue.open;
+        pthread_mutex_unlock(&rec->mutex);
+
+        if (!got) {
+            if (!open)
+                closeFile();
+            return;
+        }
+
+        if (r.kind == REC_RECORD_START)
+            openFile(&r.call, now);
+        else
+            writeFrame(&r);
+    }
+}
+
+/*
+ * Producing frames.
+ */
+/*
+ * A direction setting (enum recDir: bit 0 RX, bit 1 TX) takes the frame:
+ * REC_FLAG_RX and REC_FLAG_TX are the same bits.
+ */
+static bool directionTakes(const uint8_t dir, const struct recCall *call)
+{
+    return (dir & call->flags & (REC_FLAG_RX | REC_FLAG_TX)) != 0;
+}
+
+static bool autoRecords(const struct recCall *call)
+{
+    const settings_t *s = &state.settings;
+
+    if (!directionTakes(s->recAuto, call))
+        return false;
+
+    switch (call->mode) {
+        case OPMODE_FM:
+            return s->recFm;
+        case OPMODE_M17:
+            return s->recM17;
+        case OPMODE_DMR:
+        case OPMODE_DMR2:
+            return s->recDmr;
+        default:
+            return false;
+    }
+}
+
+/*
+ * Queue a frame of the radio or of the encoder, under mutex.
+ */
+static void queueFrame(const struct recCall *call, const uint8_t *frame)
+{
+    struct recCall c = *call;
+    uint32_t hang = 0;
+
+    pthread_mutex_lock(&rec->mutex);
+
+    bool take = false;
+    if (rec->memo)
+        take = (call->flags & REC_FLAG_MIC) != 0;
+    else if (rec->manual)
+        take = directionTakes(state.settings.recManualDir, call);
+    else
+        take = autoRecords(call);
+
+    // A paused recording keeps its file open and takes nothing
+    if ((rec->manual || rec->memo) && rec->paused)
+        take = false;
+
+    if (rec->manual || rec->memo)
+        c.flags |= REC_FLAG_MANUAL;
+    else
+        hang = recorder_hangMs(state.settings.recHang);
+
+    if (take) {
+        recQueue_frame(&rec->queue, &c, frame, getTick(), hang);
+        rec->status.dropped = rec->queue.dropped;
+    }
+
+    pthread_mutex_unlock(&rec->mutex);
+}
+
+void recorder_frame(const struct recCall *call, const uint8_t *frame)
+{
+    if (rec == NULL)
+        return;
+
+    // A memo takes the microphone alone
+    if (call->flags & REC_FLAG_MIC)
+        return;
+
+    queueFrame(call, frame);
+}
+
+/*
+ * The radio transmits or is about to: the OpModes take the vocoders.
+ * Checked under vocMutex before the recorder starts one, so a TX start that
+ * releases the vocoders (recorder_releaseVocoders()) comes either before the
+ * check or after the start, and stops it.
+ */
+static bool txWanted(void)
+{
+    return rtx_isTransmitting() || platform_getPttStatus() || hostlink_ptt();
+}
+
+/*
+ * The encoder of the raw sources, FM RX audio or the microphone, in the
+ * format of the source's setting: Codec2 (codec_*), AMBE+2 (dmrCodec_*
+ * with ambe_ops) or WAV (rec_capture). Started and stopped under vocMutex.
+ */
+static uint8_t encoderFormat(const uint8_t kind)
+{
+    const settings_t *s = &state.settings;
+    const uint8_t choice = (kind == ENC_MIC) ? s->recMemoFormat :
+                                               s->recFmFormat;
+
+    return choice + REC_FORMAT_CODEC2;
+}
+
+/*
+ * Can the vocoder of a raw source format run in this mode: the Codec2
+ * codec belongs to M17, the DMR codec to DMR, DMR2 and YSF.
+ */
+static bool encoderFree(const uint8_t format, const uint8_t opMode)
+{
+    switch (format) {
+        case REC_FORMAT_CODEC2:
+            return opMode != OPMODE_M17;
+#ifdef CONFIG_DMR
+        case REC_FORMAT_AMBE:
+            return (opMode != OPMODE_DMR) && (opMode != OPMODE_DMR2)
+                && (opMode != OPMODE_YSF);
+#endif
+        case REC_FORMAT_PCM:
+        case REC_FORMAT_ULAW:
+            return true;
+        default:
+            return false;
+    }
+}
+
+/*
+ * Frames of the WAV capture thread. Received FM only with the squelch open.
+ */
+static void captureFrame(const uint8_t *frame, size_t len)
+{
+    (void)len;
+
+    if ((rec->encCall.flags & REC_FLAG_MIC) || rtx_rxSquelchOpen())
+        queueFrame(&rec->encCall, frame);
+}
+
+static void stopEncoder(void)
+{
+    if (!rec->encRunning)
+        return;
+
+    switch (rec->encVoc) {
+        case VOC_CODEC2:
+            codec_stop(rec->encPath);
+            codec_terminate();
+            break;
+#ifdef CONFIG_DMR
+        case VOC_DMR:
+            dmrCodec_stop();
+            if (rec->encOwnDmr)
+                dmrCodec_terminate();
+            break;
+#endif
+        default:
+            recCapture_stop();
+            break;
+    }
+
+    audioPath_release(rec->encPath);
+    rec->encPath = -1;
+    rec->encRunning = false;
+    rec->encOwnDmr = false;
+}
+
+static bool runEncoder(const uint8_t format, const pathId path)
+{
+    switch (format) {
+        case REC_FORMAT_CODEC2:
+            codec_init();
+            if (codec_startEncode(path))
+                return true;
+            codec_terminate();
+            return false;
+#ifdef CONFIG_DMR
+        case REC_FORMAT_AMBE:
+            if (dmrCodec_init(&ambe_ops) < 0)
+                return false;
+            if (dmrCodec_startEncode(path) == 0) {
+                rec->encOwnDmr = true;
+                return true;
+            }
+            dmrCodec_terminate();
+            return false;
+#endif
+        default:
+            return recCapture_start(path, format, captureFrame) == 0;
+    }
+}
+
+static bool startEncoder(const uint8_t kind)
+{
+    const enum AudioSource src = (kind == ENC_MIC) ? SOURCE_MIC : SOURCE_RTX;
+    const uint8_t format = encoderFormat(kind);
+
+    if (txWanted() || !encoderFree(format, rec->opMode))
+        return false;
+
+    pathId path = audioPath_request(src, SINK_MCU, PRIO_RX);
+    if (path < 0)
+        return false;
+
+    memset(&rec->encCall, 0, sizeof(rec->encCall));
+    rec->encCall.format = format;
+    if (kind == ENC_MIC) {
+        rec->encCall.flags = REC_FLAG_MIC;
+    } else {
+        rec->encCall.mode = OPMODE_FM;
+        rec->encCall.flags = REC_FLAG_RX;
+    }
+
+    if (!runEncoder(format, path)) {
+        audioPath_release(path);
+        return false;
+    }
+
+    rec->encPath = path;
+    rec->encKind = kind;
+    rec->encVoc = (format == REC_FORMAT_CODEC2) ? VOC_CODEC2 :
+                  (format == REC_FORMAT_AMBE)   ? VOC_DMR :
+                                                  VOC_WAV;
+    rec->encRunning = true;
+    return true;
+}
+
+/*
+ * FM received audio is kept for the hang time after the squelch closes, so
+ * a squelch that flickers does not restart the codec thread.
+ */
+static bool fmWanted(const long long now)
+{
+    if ((rec->opMode != OPMODE_FM) || txWanted())
+        return false;
+
+    pthread_mutex_lock(&rec->mutex);
+    bool manual = rec->manual;
+    pthread_mutex_unlock(&rec->mutex);
+
+    const settings_t *s = &state.settings;
+    const uint8_t dir = manual ? s->recManualDir : s->recAuto;
+    if (!(dir & REC_DIR_RX) || (!manual && !s->recFm))
+        return false;
+
+    if (rtx_rxSquelchOpen()) {
+        rec->sqlClosedAt = 0;
+        return true;
+    }
+
+    if (rec->sqlClosedAt == 0)
+        rec->sqlClosedAt = now;
+
+    const uint32_t hang = recorder_hangMs(state.settings.recHang);
+    return (now - rec->sqlClosedAt) < (long long)hang;
+}
+
+/*
+ * Frames of the vocoder encoders; the WAV capture hands its own over.
+ */
+static void takeEncoded(void)
+{
+    const bool take = (rec->encKind == ENC_MIC) || rtx_rxSquelchOpen();
+    uint8_t frame[SEND_FRAME_MAX];
+
+    if (rec->encVoc == VOC_CODEC2) {
+        // codec_queueEmpty() is true for a codec running on another path,
+        // as a voice prompt that took it over: its frames are not ours
+        while (!codec_queueEmpty(rec->encPath)) {
+            if (codec_popFrame(frame, false) < 0)
+                break;
+            if (take)
+                queueFrame(&rec->encCall, frame);
+        }
+    }
+#ifdef CONFIG_DMR
+    else if (rec->encVoc == VOC_DMR) {
+        while (dmrCodec_queued() > 0) {
+            if (dmrCodec_popFrame(frame) < 0)
+                break;
+            if (take)
+                queueFrame(&rec->encCall, frame);
+        }
+    }
+#endif
+}
+
+static bool encoderAlive(void)
+{
+    if (audioPath_getStatus(rec->encPath) != PATH_OPEN)
+        return false;
+
+    switch (rec->encVoc) {
+        case VOC_CODEC2:
+            return codec_running();
+#ifdef CONFIG_DMR
+        case VOC_DMR:
+            return dmrCodec_running();
+#endif
+        default:
+            return recCapture_running();
+    }
+}
+
+static void stepEncoder(const long long now)
+{
+    pthread_mutex_lock(&rec->mutex);
+    bool memo = rec->memo;
+    pthread_mutex_unlock(&rec->mutex);
+
+    if (memo && txWanted()) {
+        endSession();
+        memo = false;
+    }
+
+    bool want = memo || fmWanted(now);
+    uint8_t kind = memo ? ENC_MIC : ENC_FM;
+
+    pthread_mutex_lock(&rec->vocMutex);
+
+    // A format setting changed while the encoder runs restarts it
+    if (rec->encRunning
+        && (!want || (rec->encKind != kind)
+            || (rec->encCall.format != encoderFormat(kind))))
+        stopEncoder();
+
+    if (want && !rec->encRunning && (now >= rec->encRetryAt)) {
+        if (!startEncoder(kind))
+            rec->encRetryAt = now + START_RETRY_MS;
+    }
+
+    bool died = false;
+    if (rec->encRunning) {
+        takeEncoded();
+        died = !encoderAlive();
+        if (died)
+            stopEncoder();
+    }
+
+    pthread_mutex_unlock(&rec->vocMutex);
+
+    // A memo ends when the microphone is taken (TX) or the codec is lost
+    if (died && memo)
+        endSession();
+}
+
+/*
+ * Playback, recorder thread. Vocoder calls under vocMutex, file reads not.
+ */
+static uint8_t vocoderFor(const uint8_t format, const uint8_t opMode)
+{
+    if (format == REC_FORMAT_CODEC2)
+        return VOC_CODEC2;
+
+    (void)opMode;
+    if (recFile_isWav(format))
+        return VOC_WAV;
+
+#ifdef CONFIG_DMR
+    if ((format == REC_FORMAT_AMBE) && (opMode != OPMODE_DMR2))
+        return VOC_DMR;
+#endif
+
+    return VOC_NONE;
+}
+
+static bool startWav(struct playback *p)
+{
+    memset(p->wav, 0, sizeof(p->wav));
+    p->stream = audioStream_start(p->path, p->wav, ARRAY_SIZE(p->wav), WAV_RATE,
+                                  STREAM_OUTPUT | BUF_CIRC_DOUBLE);
+
+    return p->stream >= 0;
+}
+
+static bool startVocoder(struct playback *p)
+{
+    if (txWanted())
+        return false;
+
+    p->path = audioPath_request(SOURCE_MCU, SINK_SPK, PRIO_PROMPT);
+    if (p->path < 0)
+        return false;
+
+    if (p->vocoder == VOC_WAV) {
+        if (startWav(p))
+            return true;
+    } else if (p->vocoder == VOC_CODEC2) {
+        codec_init();
+        if (codec_startDecode(p->path))
+            return true;
+        codec_terminate();
+    }
+#ifdef CONFIG_DMR
+    else {
+        const bool ownsCodec = (rec->opMode == OPMODE_DMR)
+                            || (rec->opMode == OPMODE_YSF);
+        p->ownDmrInit = !ownsCodec;
+        if (!p->ownDmrInit || (dmrCodec_init(&ambe_ops) == 0)) {
+            if (dmrCodec_startDecode(p->path) == 0)
+                return true;
+        }
+        if (p->ownDmrInit)
+            dmrCodec_terminate();
+        p->ownDmrInit = false;
+    }
+#endif
+
+    audioPath_release(p->path);
+    p->path = -1;
+    return false;
+}
+
+static void stopVocoder(struct playback *p)
+{
+    if (p->vocoder == VOC_WAV) {
+        audioStream_terminate(p->stream);
+        p->stream = -1;
+    } else if (p->vocoder == VOC_CODEC2) {
+        codec_stop(p->path);
+        codec_terminate();
+    }
+#ifdef CONFIG_DMR
+    else if (p->vocoder == VOC_DMR) {
+        dmrCodec_stop();
+        if (p->ownDmrInit)
+            dmrCodec_terminate();
+    }
+#endif
+
+    if (p->path >= 0)
+        audioPath_release(p->path);
+
+    p->path = -1;
+    p->vocoder = VOC_NONE;
+    p->ownDmrInit = false;
+}
+
+static void stopPlayback(void)
+{
+    struct playback *p = &rec->play;
+
+    if (p->file == NULL)
+        return;
+
+    pthread_mutex_lock(&rec->vocMutex);
+    stopVocoder(p);
+    pthread_mutex_unlock(&rec->vocMutex);
+
+    fs_close(p->file);
+    p->file = NULL;
+    setStatus(RECORDER_IDLE, "", 0);
+}
+
+/*
+ * Open a recording and read its header.
+ */
+static int openRecording(struct fsFile **file, const char *path,
+                         struct recHeader *hdr)
+{
+    uint8_t buf[REC_HEADER_SIZE];
+
+    int ret = fs_open(file, path, FS_O_READ);
+    if (ret < 0)
+        return ret;
+
+    ret = fs_read(*file, buf, sizeof(buf));
+    if (ret >= 0)
+        ret = recFile_parseHeader(buf, (size_t)ret, hdr);
+    if (ret == 0)
+        ret = fs_seek(*file, hdr->headerSize);
+
+    if (ret < 0) {
+        fs_close(*file);
+        *file = NULL;
+    }
+
+    return (ret < 0) ? ret : 0;
+}
+
+static void startPlayback(const char *path)
+{
+    struct playback *p = &rec->play;
+
+    stopPlayback();
+    if (openRecording(&p->file, path, &p->hdr) < 0)
+        return;
+
+    p->bufFrames = 0;
+    p->bufNext = 0;
+    p->eof = false;
+
+    pthread_mutex_lock(&rec->vocMutex);
+    p->vocoder = vocoderFor(p->hdr.format, rec->opMode);
+    bool ok = (p->vocoder != VOC_NONE) && startVocoder(p);
+    if (!ok)
+        p->vocoder = VOC_NONE;
+    pthread_mutex_unlock(&rec->vocMutex);
+
+    if (!ok) {
+        fs_close(p->file);
+        p->file = NULL;
+        return;
+    }
+
+    setStatus(RECORDER_PLAYING, baseName(path), 0);
+}
+
+static void readFrames(struct playback *p)
+{
+    const size_t size = recFile_frameSize(p->hdr.format);
+
+    int ret = fs_read(p->file, p->buf, size * PLAY_CHUNK_FRAMES);
+    if (ret <= 0) {
+        p->eof = true;
+        return;
+    }
+
+    p->bufFrames = (size_t)ret / size;
+    p->bufNext = 0;
+    if (p->bufFrames == 0)
+        p->eof = true;
+}
+
+/*
+ * Queue the next frame to the decoder: false if it has no room now.
+ */
+static bool pushFrame(struct playback *p, const uint8_t *frame)
+{
+    if (p->vocoder == VOC_CODEC2)
+        return codec_pushFrame(frame, false) == 0;
+
+#ifdef CONFIG_DMR
+    if (dmrCodec_queued() >= DMR_QUEUE_AHEAD)
+        return false;
+    return dmrCodec_pushFrame(frame) == 0;
+#else
+    return false;
+#endif
+}
+
+static bool decoderRunning(const struct playback *p)
+{
+    if (p->vocoder == VOC_CODEC2)
+        return codec_running();
+#ifdef CONFIG_DMR
+    if (p->vocoder == VOC_DMR)
+        return dmrCodec_running();
+#endif
+    return false;
+}
+
+static bool decoderDrained(const struct playback *p)
+{
+    if (p->vocoder == VOC_CODEC2)
+        return codec_queueEmpty(p->path);
+#ifdef CONFIG_DMR
+    if (p->vocoder == VOC_DMR)
+        return dmrCodec_queued() == 0;
+#endif
+    return true;
+}
+
+/*
+ * One 20 ms block of a WAV to the idle half of the stream, silence while
+ * paused; blocks until the stream wants the next. Returns false when the
+ * playback is over.
+ */
+static void wavSamples(const struct playback *p, const uint8_t *frame,
+                       stream_sample_t *out)
+{
+    for (size_t i = 0; i < REC_FRAME_SAMPLES; i++) {
+        if (p->hdr.format == REC_FORMAT_ULAW)
+            out[i] = recFile_ulawDecode(frame[i]);
+        else
+            out[i] = (int16_t)(frame[2 * i] | (frame[(2 * i) + 1] << 8));
+    }
+}
+
+static bool feedWav(struct playback *p, const bool paused)
+{
+    const size_t size = recFile_frameSize(p->hdr.format);
+    const uint8_t *frame = NULL;
+
+    if (!paused) {
+        if ((p->bufNext >= p->bufFrames) && !p->eof)
+            readFrames(p);
+        if (p->bufNext >= p->bufFrames)
+            return false;
+        frame = p->buf + (p->bufNext * size);
+    }
+
+    // The rtx thread may stop the stream (recorder_releaseVocoders())
+    pthread_mutex_lock(&rec->vocMutex);
+    const streamId id = p->stream;
+    stream_sample_t *out = NULL;
+    if (p->vocoder == VOC_WAV)
+        out = outputStream_getIdleBuffer(id);
+    if (out == NULL) {
+        pthread_mutex_unlock(&rec->vocMutex);
+        return false;
+    }
+    if (frame == NULL)
+        memset(out, 0, REC_FRAME_SAMPLES * sizeof(stream_sample_t));
+    else
+        wavSamples(p, frame, out);
+    pthread_mutex_unlock(&rec->vocMutex);
+
+    if (frame != NULL) {
+        p->bufNext++;
+        pthread_mutex_lock(&rec->mutex);
+        rec->status.frames++;
+        pthread_mutex_unlock(&rec->mutex);
+    }
+
+    return outputStream_sync(id, true);
+}
+
+/*
+ * Feed the decoder. Returns false when the playback is over.
+ */
+static bool feedDecoder(struct playback *p)
+{
+    const size_t size = recFile_frameSize(p->hdr.format);
+    uint32_t pushed = 0;
+
+    for (;;) {
+        if ((p->bufNext >= p->bufFrames) && !p->eof)
+            readFrames(p);
+        if (p->bufNext >= p->bufFrames)
+            break;
+
+        pthread_mutex_lock(&rec->vocMutex);
+        bool alive = decoderRunning(p);
+        bool ok = alive && pushFrame(p, p->buf + (p->bufNext * size));
+        pthread_mutex_unlock(&rec->vocMutex);
+
+        if (!alive)
+            return false;
+        if (!ok)
+            break;
+
+        p->bufNext++;
+        pushed++;
+    }
+
+    if (pushed > 0) {
+        pthread_mutex_lock(&rec->mutex);
+        rec->status.frames += pushed;
+        pthread_mutex_unlock(&rec->mutex);
+    }
+
+    if (!p->eof || (p->bufNext < p->bufFrames))
+        return true;
+
+    pthread_mutex_lock(&rec->vocMutex);
+    bool drained = decoderDrained(p) || !decoderRunning(p);
+    pthread_mutex_unlock(&rec->vocMutex);
+
+    return !drained;
+}
+
+static bool playbackInterrupted(void)
+{
+    if (txWanted())
+        return true;
+
+    return state.settings.recRxStopsPlay && rtx_rxActivity();
+}
+
+static void stepPlayback(void)
+{
+    char path[REC_PATH_SIZE];
+
+    pthread_mutex_lock(&rec->mutex);
+    bool stop = rec->stopPlay;
+    rec->stopPlay = false;
+    memcpy(path, rec->playReq, sizeof(path));
+    rec->playReq[0] = '\0';
+    pthread_mutex_unlock(&rec->mutex);
+
+    if (stop)
+        stopPlayback();
+    if (path[0] != '\0')
+        startPlayback(path);
+
+    struct playback *p = &rec->play;
+    if (p->file == NULL)
+        return;
+
+    pthread_mutex_lock(&rec->mutex);
+    const bool paused = rec->paused;
+    pthread_mutex_unlock(&rec->mutex);
+
+    bool more = true;
+    if (playbackInterrupted())
+        more = false;
+    else if (p->vocoder == VOC_WAV)
+        more = feedWav(p, paused);
+    else if (!paused)
+        more = feedDecoder(p);
+
+    if (!more)
+        stopPlayback();
+}
+
+/*
+ * Sending a recording, recorder thread: the file is read into the ring,
+ * the OpModes take it with recorder_txPeek() and recorder_txDrop().
+ */
+static uint8_t sendFormat(const uint8_t opMode)
+{
+    switch (opMode) {
+        case OPMODE_M17:
+        case OPMODE_DMR2:
+            return REC_FORMAT_CODEC2;
+        case OPMODE_DMR:
+            return REC_FORMAT_AMBE;
+        default:
+            return REC_FORMAT_NONE;
+    }
+}
+
+static void endSend(void)
+{
+    struct send *sd = &rec->send;
+
+    pthread_mutex_lock(&rec->mutex);
+    rec->sending = false;
+    sd->count = 0;
+    pthread_mutex_unlock(&rec->mutex);
+
+    if (sd->file == NULL)
+        return;
+
+    fs_close(sd->file);
+    sd->file = NULL;
+    setStatus(RECORDER_IDLE, "", 0);
+}
+
+/*
+ * Read frames into the free part of the ring. File reads outside the
+ * mutex, the copy in it.
+ */
+static void fillSendRing(struct send *sd)
+{
+    uint8_t buf[PLAY_CHUNK_FRAMES * SEND_FRAME_MAX];
+
+    pthread_mutex_lock(&rec->mutex);
+    size_t room = SEND_RING_FRAMES - sd->count;
+    pthread_mutex_unlock(&rec->mutex);
+
+    if (sd->eof || (room == 0))
+        return;
+    if (room > PLAY_CHUNK_FRAMES)
+        room = PLAY_CHUNK_FRAMES;
+
+    const int ret = fs_read(sd->file, buf, room * sd->frameSize);
+    const size_t frames = (ret > 0) ? ((size_t)ret / sd->frameSize) : 0;
+    if (frames < room)
+        sd->eof = true;
+
+    pthread_mutex_lock(&rec->mutex);
+    for (size_t i = 0; i < frames; i++) {
+        const size_t slot = (sd->head + sd->count) % SEND_RING_FRAMES;
+        memcpy(sd->ring + (slot * SEND_FRAME_MAX), buf + (i * sd->frameSize),
+               sd->frameSize);
+        sd->count++;
+    }
+    pthread_mutex_unlock(&rec->mutex);
+}
+
+static void startSend(const char *path)
+{
+    struct send *sd = &rec->send;
+    struct recHeader hdr;
+
+    endSend();
+    if (openRecording(&sd->file, path, &hdr) < 0)
+        return;
+
+    if (hdr.format != sendFormat(rec->opMode)) {
+        fs_close(sd->file);
+        sd->file = NULL;
+        return;
+    }
+
+    sd->frameSize = (uint16_t)recFile_frameSize(hdr.format);
+    sd->head = 0;
+    sd->count = 0;
+    sd->eof = false;
+    fillSendRing(sd);
+
+    pthread_mutex_lock(&rec->mutex);
+    sd->lastTake = getTick();
+    rec->sending = true;
+    pthread_mutex_unlock(&rec->mutex);
+    setStatus(RECORDER_SENDING, baseName(path), 0);
+}
+
+/*
+ * A send ends at the end of the file, when the PTT is pressed (the
+ * microphone takes over on the next press), on a mode change, or when no
+ * OpMode takes its frames (TX refused or locked).
+ */
+static void stepSend(const long long now)
+{
+    struct send *sd = &rec->send;
+    char path[REC_PATH_SIZE];
+
+    pthread_mutex_lock(&rec->mutex);
+    memcpy(path, rec->sendReq, sizeof(path));
+    rec->sendReq[0] = '\0';
+    const bool stopped = (sd->file != NULL) && !rec->sending;
+    const long long lastTake = sd->lastTake;
+    const size_t queued = sd->count;
+    pthread_mutex_unlock(&rec->mutex);
+
+    if (stopped)
+        endSend();
+
+    // The values read above are of the send before: judge a new one next
+    if (path[0] != '\0') {
+        startSend(path);
+        return;
+    }
+    if (sd->file == NULL)
+        return;
+
+    const bool over = sd->eof && (queued == 0);
+    const bool stall = (now - lastTake) > SEND_STALL_MS;
+    const bool wrongMode = sendFormat(rec->opMode) == REC_FORMAT_NONE;
+    if (over || stall || wrongMode || platform_getPttStatus()) {
+        endSend();
+        return;
+    }
+
+    fillSendRing(sd);
+}
+
+/*
+ * The thread.
+ */
+static bool busy(void)
+{
+    pthread_mutex_lock(&rec->mutex);
+    bool active = rec->manual || rec->memo || rec->queue.open
+               || (rec->queue.count > 0);
+    pthread_mutex_unlock(&rec->mutex);
+
+    return active || rec->encRunning || (rec->file != NULL)
+        || (rec->play.file != NULL) || (rec->send.file != NULL)
+        || rtx_rxSquelchOpen();
+}
+
+static void updateAutoFlag(void)
+{
+    const bool on = state.settings.recAuto != REC_DIR_OFF;
+    const bool shown = (rec->status.flags & RECORDER_FLAG_AUTO) != 0;
+
+    if (on == shown)
+        return;
+
+    pthread_mutex_lock(&rec->mutex);
+    rec->status.flags ^= RECORDER_FLAG_AUTO;
+    changed();
+    pthread_mutex_unlock(&rec->mutex);
+}
+
+static void *recorderThread(void *arg)
+{
+    (void)arg;
+
+    memprof_registerThread("recorder");
+
+    while (!rec->quit) {
+        const long long now = getTick();
+
+        updateAutoFlag();
+        stepEncoder(now);
+        drainQueue(now);
+        maintainFile(now);
+        stepPlayback();
+        stepSend(now);
+
+        // A WAV playback is paced by its stream
+        if ((rec->play.file == NULL) || (rec->play.vocoder != VOC_WAV))
+            sleepFor(0u, busy() ? BUSY_PERIOD_MS : IDLE_PERIOD_MS);
+    }
+
+    stopPlayback();
+    endSend();
+    pthread_mutex_lock(&rec->vocMutex);
+    stopEncoder();
+    pthread_mutex_unlock(&rec->vocMutex);
+    drainQueue(getTick());
+    closeFile();
+
+    return NULL;
+}
+
+int recorder_init(void)
+{
+    pthread_attr_t attr;
+
+    rec = calloc(1, sizeof(*rec) + CONFIG_RECORDER_QUEUE);
+    if (rec == NULL)
+        return -ENOMEM;
+
+    pthread_mutex_init(&rec->mutex, NULL);
+    pthread_mutex_init(&rec->vocMutex, NULL);
+    recQueue_init(&rec->queue, rec->ring, CONFIG_RECORDER_QUEUE);
+    rec->encPath = -1;
+    rec->play.path = -1;
+    rec->play.stream = -1;
+    rec->opMode = OPMODE_NONE;
+
+    pthread_attr_init(&attr);
+#ifdef _MIOSIX
+    struct sched_param param;
+    pthread_attr_setstacksize(&attr, RECORDER_THREAD_STKSIZE);
+    param.sched_priority = THREAD_PRIO_LOW;
+    pthread_attr_setschedparam(&attr, &param);
+#endif
+
+    if (pthread_create(&rec->thread, &attr, recorderThread, NULL) != 0) {
+        free(rec);
+        rec = NULL;
+        return -ENOMEM;
+    }
+
+    return 0;
+}
+
+void recorder_terminate(void)
+{
+    if (rec == NULL)
+        return;
+
+    rec->quit = true;
+    pthread_join(rec->thread, NULL);
+    pthread_mutex_destroy(&rec->mutex);
+    pthread_mutex_destroy(&rec->vocMutex);
+    free(rec);
+    rec = NULL;
+}
+
+/*
+ * Called by the rtx thread: stop the vocoders now, the thread closes the
+ * files at its next step.
+ */
+static void releaseVocoders(void)
+{
+    struct playback *p = &rec->play;
+
+    pthread_mutex_lock(&rec->vocMutex);
+    stopEncoder();
+    if (p->vocoder != VOC_NONE)
+        stopVocoder(p);
+    pthread_mutex_unlock(&rec->vocMutex);
+}
+
+void recorder_releaseVocoders(void)
+{
+    if (rec == NULL)
+        return;
+
+    releaseVocoders();
+
+    pthread_mutex_lock(&rec->mutex);
+    if (rec->memo) {
+        rec->memo = false;
+        rec->status.flags &= ~RECORDER_FLAG_MEMO;
+        recQueue_end(&rec->queue);
+        changed();
+    }
+    pthread_mutex_unlock(&rec->mutex);
+}
+
+void recorder_modeChange(const uint8_t opMode)
+{
+    if (rec == NULL)
+        return;
+
+    pthread_mutex_lock(&rec->vocMutex);
+    rec->opMode = opMode;
+    pthread_mutex_unlock(&rec->vocMutex);
+
+    recorder_releaseVocoders();
+
+    // A file holds one mode
+    pthread_mutex_lock(&rec->mutex);
+    recQueue_end(&rec->queue);
+    pthread_mutex_unlock(&rec->mutex);
+}
+
+/*
+ * Modes a manual recording takes: those with recorder_frame() taps or the
+ * FM encoder (its vocoder free there); a memo where its vocoder is free.
+ */
+static bool modeRecords(const uint8_t opMode, const bool mic)
+{
+    if (mic)
+        return encoderFree(encoderFormat(ENC_MIC), opMode);
+    if (opMode == OPMODE_FM)
+        return encoderFree(encoderFormat(ENC_FM), opMode);
+
+    switch (opMode) {
+        case OPMODE_FM:
+        case OPMODE_M17:
+        case OPMODE_DMR:
+        case OPMODE_DMR2:
+            return true;
+        default:
+            return false;
+    }
+}
+
+int recorder_record(const uint8_t source)
+{
+    if (rec == NULL)
+        return -ENODEV;
+    if (source > RECORDER_SOURCE_MIC)
+        return -EINVAL;
+    if (!fs_isMounted())
+        return -ENODEV;
+
+    const bool mic = (source == RECORDER_SOURCE_MIC);
+    if (mic && txWanted())
+        return -EBUSY;
+    if (!modeRecords(rec->opMode, mic))
+        return -ENOTSUP;
+    if (!spaceLeft())
+        return -ENOSPC;
+
+    int ret = 0;
+    pthread_mutex_lock(&rec->mutex);
+    if ((rec->status.state == RECORDER_PLAYING) || (rec->playReq[0] != '\0')
+        || rec->sending || (rec->sendReq[0] != '\0') || (mic && rec->manual)
+        || (!mic && rec->memo)) {
+        ret = -EBUSY;
+    } else {
+        recQueue_end(&rec->queue);
+        rec->paused = false;
+        if (mic)
+            rec->memo = true;
+        else
+            rec->manual = true;
+        rec->status.flags |= mic ? RECORDER_FLAG_MEMO : RECORDER_FLAG_MANUAL;
+        rec->status.flags &= ~RECORDER_FLAG_FULL;
+        changed();
+    }
+    pthread_mutex_unlock(&rec->mutex);
+
+    if (ret == 0)
+        rec->full = false;
+
+    return ret;
+}
+
+void recorder_stop(void)
+{
+    if (rec == NULL)
+        return;
+
+    pthread_mutex_lock(&rec->mutex);
+    recQueue_end(&rec->queue);
+    rec->manual = false;
+    rec->memo = false;
+    rec->paused = false;
+    rec->stopPlay = true;
+    rec->playReq[0] = '\0';
+    rec->sending = false;
+    rec->sendReq[0] = '\0';
+    rec->status.flags &= ~(RECORDER_FLAG_MANUAL | RECORDER_FLAG_MEMO);
+    changed();
+    pthread_mutex_unlock(&rec->mutex);
+}
+
+int recorder_pause(void)
+{
+    int ret = 0;
+
+    if (rec == NULL)
+        return -ENODEV;
+
+    pthread_mutex_lock(&rec->mutex);
+    if (rec->manual || rec->memo || (rec->status.state == RECORDER_PLAYING)) {
+        rec->paused = !rec->paused;
+        changed();
+    } else {
+        ret = -EINVAL;
+    }
+    pthread_mutex_unlock(&rec->mutex);
+
+    return ret;
+}
+
+int recorder_send(const char *path)
+{
+    struct fsFile *file;
+    struct recHeader hdr;
+
+    if ((rec == NULL) || !fs_isMounted())
+        return -ENODEV;
+    if (strlen(path) >= REC_PATH_SIZE)
+        return -ENAMETOOLONG;
+    if (rtx_getCurrentStatus().txDisable != 0)
+        return -EPERM;
+    if (txWanted())
+        return -EBUSY;
+
+    int ret = openRecording(&file, path, &hdr);
+    if (ret < 0)
+        return ret;
+    fs_close(file);
+
+    if ((hdr.format == REC_FORMAT_NONE)
+        || (hdr.format != sendFormat(rec->opMode)))
+        return -ENOTSUP;
+
+    pthread_mutex_lock(&rec->mutex);
+    if (rec->manual || rec->memo || rec->sending
+        || (rec->status.state == RECORDER_PLAYING)) {
+        ret = -EBUSY;
+    } else {
+        snprintf(rec->sendReq, sizeof(rec->sendReq), "%s", path);
+    }
+    pthread_mutex_unlock(&rec->mutex);
+
+    return ret;
+}
+
+bool recorder_sending(void)
+{
+    // Read without the mutex: one byte, written by the recorder and UI
+    return (rec != NULL) && rec->sending;
+}
+
+int recorder_txPeek(uint8_t *frame, const size_t len)
+{
+    int ret = 0;
+
+    if (rec == NULL)
+        return -ENODATA;
+
+    pthread_mutex_lock(&rec->mutex);
+    struct send *sd = &rec->send;
+    if (!rec->sending || (len != sd->frameSize)) {
+        ret = -ENODATA;
+    } else if ((sd->count == 0) && sd->eof) {
+        // Over now, so the OpMode does not key up again before the
+        // recorder thread closes the file
+        rec->sending = false;
+        ret = -ENODATA;
+    } else if (sd->count == 0) {
+        ret = -EAGAIN;
+    } else {
+        memcpy(frame, sd->ring + (sd->head * SEND_FRAME_MAX), len);
+        sd->lastTake = getTick();
+    }
+    pthread_mutex_unlock(&rec->mutex);
+
+    return ret;
+}
+
+void recorder_txDrop(void)
+{
+    if (rec == NULL)
+        return;
+
+    pthread_mutex_lock(&rec->mutex);
+    struct send *sd = &rec->send;
+    if (sd->count > 0) {
+        sd->head = (sd->head + 1) % SEND_RING_FRAMES;
+        sd->count--;
+        rec->status.frames++;
+    }
+    pthread_mutex_unlock(&rec->mutex);
+}
+
+int recorder_play(const char *path)
+{
+    struct fsFile *file;
+    struct recHeader hdr;
+
+    if (rec == NULL)
+        return -ENODEV;
+    if (!fs_isMounted())
+        return -ENODEV;
+    if (strlen(path) >= REC_PATH_SIZE)
+        return -ENAMETOOLONG;
+    if (txWanted())
+        return -EBUSY;
+
+    int ret = openRecording(&file, path, &hdr);
+    if (ret < 0)
+        return ret;
+    fs_close(file);
+
+    if (vocoderFor(hdr.format, rec->opMode) == VOC_NONE)
+        return -ENOTSUP;
+
+    pthread_mutex_lock(&rec->mutex);
+    if (rec->manual || rec->memo || rec->sending) {
+        ret = -EBUSY;
+    } else {
+        snprintf(rec->playReq, sizeof(rec->playReq), "%s", path);
+        rec->stopPlay = false;
+        rec->paused = false;
+    }
+    pthread_mutex_unlock(&rec->mutex);
+
+    return ret;
+}
+
+void recorder_getStatus(struct recorderStatus *st)
+{
+    if (rec == NULL) {
+        memset(st, 0, sizeof(*st));
+        return;
+    }
+
+    pthread_mutex_lock(&rec->mutex);
+    *st = rec->status;
+    if (rec->full)
+        st->flags |= RECORDER_FLAG_FULL;
+    if (rec->paused)
+        st->flags |= RECORDER_FLAG_PAUSED;
+    if ((st->state == RECORDER_IDLE) && (rec->manual || rec->memo))
+        st->state = RECORDER_RECORDING;
+    pthread_mutex_unlock(&rec->mutex);
+}
+
+uint32_t recorder_changes(void)
+{
+    if (rec == NULL)
+        return 0;
+
+    pthread_mutex_lock(&rec->mutex);
+    uint32_t n = rec->changes;
+    pthread_mutex_unlock(&rec->mutex);
+
+    return n;
+}
