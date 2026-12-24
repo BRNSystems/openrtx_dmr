@@ -42,6 +42,30 @@ const uint32_t freq_steps[] = { 1000,  5000,  6250,  10000, 12500,
                                 15000, 20000, 25000, 50000, 100000 };
 const size_t n_freq_steps = sizeof(freq_steps) / sizeof(freq_steps[0]);
 
+/*
+ * Replace the tuning settings a loaded block does not hold, as an erased
+ * field, by their defaults.
+ */
+static void checkTuningSettings(settings_t *s)
+{
+    const int8_t gain = s->fmMicGain;
+
+    if ((gain < FM_MIC_GAIN_MIN) || (gain > FM_MIC_GAIN_MAX)
+        || (((gain - FM_MIC_GAIN_MIN) % FM_MIC_GAIN_STEP) != 0))
+        s->fmMicGain = default_settings.fmMicGain;
+    if (s->dmrMicGain > DMR_MIC_GAIN_MAX)
+        s->dmrMicGain = default_settings.dmrMicGain;
+    if ((s->dmrTxShift < -DMR_TX_SHIFT_MAX)
+        || (s->dmrTxShift > DMR_TX_SHIFT_MAX))
+        s->dmrTxShift = default_settings.dmrTxShift;
+    if ((s->pocsagTxShift < -POCSAG_TX_SHIFT_MAX)
+        || (s->pocsagTxShift > POCSAG_TX_SHIFT_MAX))
+        s->pocsagTxShift = default_settings.pocsagTxShift;
+    if ((s->ysfPreamble < YSF_PREAMBLE_MIN)
+        || (s->ysfPreamble > YSF_PREAMBLE_MAX))
+        s->ysfPreamble = default_settings.ysfPreamble;
+}
+
 void state_init()
 {
     pthread_mutex_init(&state_mutex, NULL);
@@ -58,6 +82,8 @@ void state_init()
     if (settingsRet < 0) {
         state.settings = default_settings;
     }
+
+    checkTuningSettings(&state.settings);
 
 #ifdef CONFIG_RSSI_CAL
     // A block saved before the dBm squelch existed
