@@ -35,6 +35,16 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   event 0x4D), `m12-log-shift-txstatus`, `m13-m17-extras`,
   `clean-room-review-m2-m11` (only M1 had its review). Merge each onto
   `mduv3x0p` when it builds and its tests pass; then `vpc_tool.py sync`.
+- **Sequential from now on (user, 2026-12-24):** one agent at a time to
+  save tokens, MTP first. Merged since: `aprs-heap` (`4b520187`),
+  `clean-room-review-m2-m11` (`5efded5e`), `fast-backup` (`c0f0b933`);
+  `mduv3x0p` at `c0f0b933`, 14 targets, 54/54. **Paused mid-work** (stopped,
+  uncommitted files left in each worktree: check `git status` and the
+  branch's `docs/progress/<branch>.md` before continuing), in this order
+  after `mtp`: `m12-log-shift-txstatus` (7 commits, clean),
+  `storage-to-fs` (16, 1 file), `m13-m17-extras` (8, 1), `sstv-save`
+  (8, 1), `file-browser` (5, 4), `hostlink-completion` (3, 7),
+  `voice-recorder` (2, 3).
 - **USB file access (user, 2026-12-24):** the PC must reach the whole
   littlefs volume (codeplug, logs, everything), over **MTP**. The USB disk
   mode (a separate FAT disk inside littlefs) was not what was meant: reverted
