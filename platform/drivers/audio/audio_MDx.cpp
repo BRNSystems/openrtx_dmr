@@ -283,5 +283,19 @@ bool audio_checkPathCompatibility(const enum AudioSource p1Source,
     uint8_t p1Index = (p1Source * 3) + p1Sink;
     uint8_t p2Index = (p2Source * 3) + p2Sink;
 
+#ifdef PLATFORM_MDUV3x0
+    /*
+     * RX audio to the speaker and to the MCU at once, for a data mode that
+     * is also heard (SSTV): the speaker is the AF output enable, the MCU
+     * input the discriminator ADC or the HR_C6000 I2S tap, two separate
+     * signal paths. Radio check pending, docs/progress/m10-sstv-rx.md.
+     */
+    const bool rxSpeaker = (p1Source == SOURCE_RTX) && (p2Source == SOURCE_RTX)
+                        && (((p1Sink == SINK_SPK) && (p2Sink == SINK_MCU))
+                            || ((p1Sink == SINK_MCU) && (p2Sink == SINK_SPK)));
+    if (rxSpeaker)
+        return true;
+#endif
+
     return pathCompatibilityMatrix[p1Index][p2Index] == 1;
 }
