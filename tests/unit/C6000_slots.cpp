@@ -15,7 +15,7 @@ using Fill = C6000Slots::Fill;
 
 static constexpr uint32_t SLOT_MS = 30;
 
-TEST_CASE("C6000 slots: idle start, PA from the second interrupt",
+TEST_CASE("C6000 slots: idle start, PA and data from the second interrupt",
           "[c6000][symtx]")
 {
     C6000Slots slots;
@@ -25,15 +25,12 @@ TEST_CASE("C6000 slots: idle start, PA from the second interrupt",
     REQUIRE(slots.half() == 0);
     REQUIRE_FALSE(slots.paAllowed());
 
-    REQUIRE(slots.interrupt(2 * SLOT_MS, true) == Fill::IDLE);
+    REQUIRE(slots.interrupt(2 * SLOT_MS, true) == Fill::DATA);
     REQUIRE(slots.half() == 1);
     REQUIRE(slots.paAllowed());
 
     REQUIRE(slots.interrupt(3 * SLOT_MS, true) == Fill::DATA);
     REQUIRE(slots.half() == 0);
-
-    REQUIRE(slots.interrupt(4 * SLOT_MS, true) == Fill::DATA);
-    REQUIRE(slots.half() == 1);
     REQUIRE(slots.underruns() == 0);
 }
 
@@ -43,13 +40,13 @@ TEST_CASE("C6000 slots: underrun sends idle and is counted",
     C6000Slots slots;
     slots.reset(0);
 
-    for (uint32_t i = 1; i <= 3; i++)
+    for (uint32_t i = 1; i <= 2; i++)
         slots.interrupt(i * SLOT_MS, true);
 
-    REQUIRE(slots.interrupt(4 * SLOT_MS, false) == Fill::IDLE);
+    REQUIRE(slots.interrupt(3 * SLOT_MS, false) == Fill::IDLE);
     REQUIRE(slots.underruns() == 1);
     REQUIRE(slots.paAllowed());
-    REQUIRE(slots.interrupt(5 * SLOT_MS, true) == Fill::DATA);
+    REQUIRE(slots.interrupt(4 * SLOT_MS, true) == Fill::DATA);
     REQUIRE_FALSE(slots.finished());
 }
 
@@ -59,21 +56,23 @@ TEST_CASE("C6000 slots: stop after the data and one idle slot",
     C6000Slots slots;
     slots.reset(0);
 
-    for (uint32_t i = 1; i <= 3; i++)
+    for (uint32_t i = 1; i <= 2; i++)
         slots.interrupt(i * SLOT_MS, true);
 
-    // Last data half written at interrupt 4
+    // Last data half written at interrupt 3, on air in slot 4
     slots.stop();
-    REQUIRE(slots.interrupt(4 * SLOT_MS, true) == Fill::DATA);
+    REQUIRE(slots.interrupt(3 * SLOT_MS, true) == Fill::DATA);
+    REQUIRE(slots.interrupt(4 * SLOT_MS, false) == Fill::IDLE);
     REQUIRE(slots.interrupt(5 * SLOT_MS, false) == Fill::IDLE);
-    REQUIRE(slots.interrupt(6 * SLOT_MS, false) == Fill::IDLE);
     REQUIRE(slots.paAllowed());
     REQUIRE_FALSE(slots.finished());
-    REQUIRE(slots.interrupt(7 * SLOT_MS, false) == Fill::NONE);
+
+    // Idle slot 5 over: PA off at interrupt 6
+    REQUIRE(slots.interrupt(6 * SLOT_MS, false) == Fill::NONE);
     REQUIRE(slots.finished());
     REQUIRE_FALSE(slots.paAllowed());
     REQUIRE(slots.underruns() == 0);
-    REQUIRE(slots.interrupt(8 * SLOT_MS, false) == Fill::NONE);
+    REQUIRE(slots.interrupt(7 * SLOT_MS, false) == Fill::NONE);
 }
 
 TEST_CASE("C6000 slots: abort ends at the next interrupt", "[c6000][symtx]")
@@ -134,6 +133,16 @@ TEST_CASE("C6000 slots: modulation scaling", "[c6000][symtx]")
     // M17 outer symbols, 2400 Hz
     REQUIRE(C6000Slots::scaleModulation(100, 2400, &out) == 0);
     REQUIRE(out == 123);
+
+    // The example pair of RF 10.3: Mod1 / Mod2 0x52 / 0x2A
+    REQUIRE(C6000Slots::scaleModulation(0x52, 1800, &out) == 0);
+    REQUIRE(out == 0x4C);
+    REQUIRE(C6000Slots::scaleModulation(0x2A, 1800, &out) == 0);
+    REQUIRE(out == 0x27);
+    REQUIRE(C6000Slots::scaleModulation(0x52, 2400, &out) == 0);
+    REQUIRE(out == 0x65);
+    REQUIRE(C6000Slots::scaleModulation(0x2A, 2400, &out) == 0);
+    REQUIRE(out == 0x34);
 
     // A calibration of 204 or more clips at 2400 Hz
     REQUIRE(C6000Slots::scaleModulation(220, 2400, &out) == -ERANGE);

@@ -112,7 +112,8 @@ public:
     /**
      * Pack symbols into TX RAM bytes, four per byte, the first in bits 7:6.
      * Symbols +3, +1, -1, -3 map to the dibits 01, 00, 10, 11 (ETSI TS 102
-     * 361-1, table 10.3, assumed for the chip: open question 3). A symbol 0
+     * 361-1, table 10.3, assumed for the chip, docs/hardware-facts.md 4a;
+     * the first symbol in bits 7:6 is RF 10.3). A symbol 0
      * (idle) packs as +1 on even and -1 on odd positions.
      *
      * @param symbols: input symbols, a multiple of 4.
@@ -158,8 +159,8 @@ private:
 
     /// Interrupt from which the PA may be on (RF 10.3).
     static constexpr uint32_t PA_IRQ = 2;
-    /// First interrupt that writes data (RF 10.3).
-    static constexpr uint32_t DATA_IRQ = 3;
+    /// First interrupt that writes data, on air in slot 3 (RF 10.3).
+    static constexpr uint32_t DATA_IRQ = 2;
     /// Interrupts after the last data half: idle, idle, end.
     static constexpr uint32_t DRAIN_IRQS = 3;
     /// +1, -1, +1, -1: dibits 00 10 00 10.
