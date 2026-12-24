@@ -11,6 +11,7 @@
 #define S0_DBM (-127)           ///< S9 less nine S-units of 6 dB.
 #define SUNIT_DB 6              ///< dB per S-unit up to S9.
 #define MAX_OVER_S9 60          ///< Largest "S9+N" shown.
+#define S9_93_SHIFT 20          ///< From S9 at -93 dBm to S9 at -73 dBm.
 
 bool rssi_sqlValid(const int16_t dbm)
 {
@@ -96,6 +97,11 @@ void rssi_sUnitName(const rssi_t dbm, char *buf)
         *p++ = (char)('0' + (over / 10));
     *p++ = (char)('0' + (over % 10));
     *p = '\0';
+}
+
+rssi_t rssi_sMeterLevel(const rssi_t dbm, const uint8_t scale)
+{
+    return (scale == SMETER_S9_93) ? (dbm + S9_93_SHIFT) : dbm;
 }
 
 void rssi_checkSettings(int8_t *sqlDbm, const uint8_t sqlLevel,

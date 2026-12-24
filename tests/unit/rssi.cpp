@@ -46,6 +46,21 @@ TEST_CASE("RSSI S-unit names agree with the meter up to S9", "[rssi]")
     }
 }
 
+TEST_CASE("RSSI S-meter scale", "[rssi]")
+{
+    char buf[RSSI_SUNIT_NAME_SIZE];
+
+    REQUIRE(rssi_sMeterLevel(-73, SMETER_S9_73) == -73);
+    REQUIRE(rssi_sMeterLevel(-93, SMETER_S9_93) == -73);
+    REQUIRE(rssi_sMeterLevel(-93, 7) == -93);
+
+    rssi_sUnitName(rssi_sMeterLevel(-93, SMETER_S9_93), buf);
+    REQUIRE(strcmp(buf, "S9") == 0);
+    rssi_sUnitName(rssi_sMeterLevel(-99, SMETER_S9_93), buf);
+    REQUIRE(strcmp(buf, "S8") == 0);
+    REQUIRE(rssiToSlevel(rssi_sMeterLevel(-93, SMETER_S9_93)) == 9);
+}
+
 TEST_CASE("RSSI old squelch levels map to the old formula", "[rssi]")
 {
     REQUIRE(rssi_sqlFromLevel(0) == -127);

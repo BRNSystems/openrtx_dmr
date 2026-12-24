@@ -28,6 +28,14 @@ enum rssiLimits {
 // clang-format on
 
 /**
+ * Level of S9 on the S-meter, settings.sMeterScale.
+ */
+enum sMeterScale {
+    SMETER_S9_73 = 0, ///< S9 at -73 dBm.
+    SMETER_S9_93 = 1, ///< S9 at -93 dBm, IARU Region 1 above 30 MHz.
+};
+
+/**
  * Size of the buffer rssi_sUnitName() fills, terminator included:
  * "S9+60" at most.
  */
@@ -108,6 +116,16 @@ int8_t rssi_bandOffset(const freq_t freq, const int8_t vhf, const int8_t uhf);
  * @param buf: destination, at least RSSI_SUNIT_NAME_SIZE bytes.
  */
 void rssi_sUnitName(const rssi_t dbm, char *buf);
+
+/**
+ * The level to give rssi_sUnitName() and rssiToSlevel(), whose S9 is -73 dBm,
+ * so that they read on a scale.
+ *
+ * @param dbm: level in dBm.
+ * @param scale: enum sMeterScale; other values count as SMETER_S9_73.
+ * @return the level for the S-meter.
+ */
+rssi_t rssi_sMeterLevel(const rssi_t dbm, const uint8_t scale);
 
 /**
  * Replace the values a settings block from before the dBm squelch does not

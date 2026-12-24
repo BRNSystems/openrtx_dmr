@@ -14,6 +14,7 @@
 #include "core/tx_power.h"
 #include "core/scope.h"
 #include "core/foxhunt.h"
+#include "core/rssi.h"
 
 typedef enum
 {
@@ -82,14 +83,6 @@ enum tuningLimits {
 enum toneTailDcs {
     TONE_TAIL_DCS_TURN_OFF = 0, ///< 134.4 Hz turn-off tone.
     TONE_TAIL_DCS_NO_CODE  = 1, ///< Sub-audio off, carrier kept.
-};
-
-/**
- * Level of S9 on the S-meter.
- */
-enum sMeterScale {
-    SMETER_S9_73 = 0, ///< S9 at -73 dBm.
-    SMETER_S9_93 = 1, ///< S9 at -93 dBm, IARU Region 1 above 30 MHz.
 };
 
 /**
