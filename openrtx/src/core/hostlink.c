@@ -20,6 +20,9 @@
 #include "protocols/data/cw.h"
 #include "protocols/data/dtmf.h"
 #include "rtx/rtx.h"
+#ifdef CONFIG_SSTV_RX
+#include "rtx/sstv_rx.h"
+#endif
 #include "interfaces/delays.h"
 #include "interfaces/platform.h"
 #include "drivers/usb_vcom.h"
@@ -47,6 +50,7 @@
 #define BOOTLOADER_DELAY_MS 100 ///< The response leaves before the restart.
 #define STACKS_MAX 16           ///< Threads in a stack report, 256 bytes.
 #define STACK_NAME_BYTES 8      ///< Thread name in a stack report.
+#define SSTV_MODE_BYTES 8       ///< Mode name in the SSTV status.
 
 /*
  * Buffers, allocated by hostlink_init(): the rtx thread and the host link
@@ -84,6 +88,10 @@ static pthread_t thread;
 static volatile uint8_t eventMask;
 static uint32_t messageGeneration;
 static long long lastMessagePoll;
+#if defined(CONFIG_SSTV_RX) && defined(CONFIG_PIX_FMT_RGB565)
+static uint16_t sstvPictures; ///< SSTV pictures already announced.
+static bool sstvReceiving;    ///< SSTV picture announced, its end not yet.
+#endif
 static long long lastScreen;
 static volatile bool screenDirty;
 static volatile bool pttOn;
@@ -301,6 +309,100 @@ static int cmdStacks(uint8_t *resp, size_t *respLen)
 
     *respLen = n;
     return 0;
+}
+
+#if defined(CONFIG_SSTV_RX) && defined(CONFIG_PIX_FMT_RGB565)
+static size_t putSstvStatus(uint8_t *p, const struct sstvRxStatus *st)
+{
+    uint8_t flags = 0;
+    if (st->shown)
+        flags |= HOSTLINK_SSTV_SHOWN;
+    if (st->receiving)
+        flags |= HOSTLINK_SSTV_RECEIVING;
+    if (st->supported)
+        flags |= HOSTLINK_SSTV_SUPPORTED;
+
+    p[0] = flags;
+    p[1] = st->vis;
+    putLe16(p + 2, st->pictures);
+    putLe16(p + 4, st->rows);
+    putLe16(p + 6, st->lastRow);
+    memset(p + 8, 0, SSTV_MODE_BYTES);
+    if (st->mode != NULL)
+        strncpy((char *)p + 8, st->mode, SSTV_MODE_BYTES);
+
+    return HOSTLINK_SSTV_STATUS_BYTES;
+}
+
+/*
+ * One row of the screen: the picture is read back from the framebuffer,
+ * there is no picture buffer.
+ */
+static int sstvRow(const uint8_t *arg, const size_t len, uint8_t *resp,
+                   size_t *respLen)
+{
+    if ((len != 1) || (arg[0] >= CONFIG_SCREEN_HEIGHT))
+        return -EINVAL;
+
+    const uint16_t *row = (const uint16_t *)gfx_framebuffer()
+                        + (arg[0] * CONFIG_SCREEN_WIDTH);
+    for (size_t x = 0; x < CONFIG_SCREEN_WIDTH; x++)
+        putLe16(resp + *respLen + (2 * x), row[x]);
+
+    *respLen += CONFIG_SCREEN_WIDTH * sizeof(uint16_t);
+    return 0;
+}
+
+static int sstvSetSettings(const uint8_t *arg, const size_t len)
+{
+    if ((len != 2) || (arg[0] > 1) || (arg[1] > 1))
+        return -EINVAL;
+
+    pthread_mutex_lock(&state_mutex);
+    state.settings.sstv_rx_speaker = (arg[0] != 0);
+    state.sstvScreenshot = (arg[1] != 0);
+    pthread_mutex_unlock(&state_mutex);
+
+    // Redraws the menu; the OpMode reads the setting on its own
+    ui_pushEvent(EVENT_HOST, 0);
+    return 0;
+}
+#endif
+
+static int cmdSstv(const uint8_t *arg, const size_t len, uint8_t *resp,
+                   size_t *respLen)
+{
+#if defined(CONFIG_SSTV_RX) && defined(CONFIG_PIX_FMT_RGB565)
+    if (len < 1)
+        return -EINVAL;
+
+    struct sstvRxStatus st;
+    switch (arg[0]) {
+        case HOSTLINK_SSTV_STATUS:
+            sstvRx_getStatus(&st);
+            *respLen = putSstvStatus(resp, &st);
+            return 0;
+        case HOSTLINK_SSTV_ROW:
+            sstvRx_getStatus(&st);
+            *respLen = putSstvStatus(resp, &st);
+            return sstvRow(arg + 1, len - 1, resp, respLen);
+        case HOSTLINK_SSTV_GET_SETTINGS:
+            resp[0] = state.settings.sstv_rx_speaker ? 1 : 0;
+            resp[1] = state.sstvScreenshot ? 1 : 0;
+            *respLen = 2;
+            return 0;
+        case HOSTLINK_SSTV_SET_SETTINGS:
+            return sstvSetSettings(arg + 1, len - 1);
+        default:
+            return -ENOTSUP;
+    }
+#else
+    (void)arg;
+    (void)len;
+    (void)resp;
+    (void)respLen;
+    return -ENOTSUP;
+#endif
 }
 
 static int cmdCrashReport(uint8_t *resp, size_t *respLen)
@@ -698,6 +800,8 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
             return cmdPtt(arg, len);
         case HOSTLINK_CMD_AUDIO:
             return cmdAudio(arg, len);
+        case HOSTLINK_CMD_SSTV:
+            return cmdSstv(arg, len, resp, respLen);
         case HOSTLINK_CMD_SEND_SMS:
             return cmdSendSms(arg, len);
         case HOSTLINK_CMD_NVM_INFO:
@@ -996,6 +1100,34 @@ static void sendTxDone(void)
     }
 }
 
+/*
+ * Picture start and end, from the receiver status: pictures are tens of
+ * seconds long, far longer than the poll period. Sent whatever the mask.
+ */
+static void sendSstvEvents(void)
+{
+#if defined(CONFIG_SSTV_RX) && defined(CONFIG_PIX_FMT_RGB565)
+    struct sstvRxStatus st;
+    sstvRx_getStatus(&st);
+
+    // A new picture may follow the last one at once: end it first
+    if (sstvReceiving && ((st.pictures != sstvPictures) || !st.receiving)) {
+        uint8_t *p = startEvent(HOSTLINK_EVT_SSTV);
+        p[0] = HOSTLINK_SSTV_END;
+        writeFrame(HEADER_BYTES + 1 + putSstvStatus(p + 1, &st));
+        sstvReceiving = false;
+    }
+
+    if (st.pictures != sstvPictures) {
+        uint8_t *p = startEvent(HOSTLINK_EVT_SSTV);
+        p[0] = HOSTLINK_SSTV_START;
+        writeFrame(HEADER_BYTES + 1 + putSstvStatus(p + 1, &st));
+        sstvPictures = st.pictures;
+        sstvReceiving = st.receiving != 0;
+    }
+#endif
+}
+
 static void *hostlinkThread(void *arg)
 {
     memprof_registerThread("hostlink");
@@ -1014,6 +1146,7 @@ static void *hostlinkThread(void *arg)
             enterBootloader();
 
         sendTxDone();
+        sendSstvEvents();
         if (eventMask & HOSTLINK_EVENTS_MESSAGES)
             sendMessageEvent();
         if (eventMask & HOSTLINK_EVENTS_DMR_DATA)
