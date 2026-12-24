@@ -449,7 +449,9 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/protocols/data/sms_history_file.c',
              'openrtx/src/core/userdb.c',
              'openrtx/src/core/settings_table.c',
+             'openrtx/src/core/config_file.c',
              'openrtx/src/core/text_file.c',
+             'openrtx/src/core/config_sync.c',
              'openrtx/src/core/settings_help.c',
              'openrtx/src/core/channel_text.c',
              'platform/drivers/CPS/cps_io_fs.c']
@@ -586,7 +588,9 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/hostlink_fs.c',
                'openrtx/src/core/hostlink_cps.c',
                'openrtx/src/core/settings_table.c',
+               'openrtx/src/core/config_file.c',
                'openrtx/src/core/text_file.c',
+               'openrtx/src/core/config_sync.c',
                'openrtx/src/core/settings_help.c',
                'openrtx/src/core/channel_text.c',
                'platform/drivers/CPS/cps_io_fs.c',
@@ -1584,6 +1588,10 @@ hostlink_nvm_test = executable('hostlink_nvm_test',
                                sources : unit_test_src + ['tests/unit/hostlink_nvm.cpp'],
                                kwargs  : unit_test_opts)
 
+config_file_test = executable('config_file_test',
+                              sources : unit_test_src + ['tests/unit/config_file.cpp'],
+                              kwargs  : unit_test_opts)
+
 settings_file_test = executable('settings_file_test',
                                 sources : unit_test_src + ['tests/unit/settings_file.cpp'],
                                 kwargs  : unit_test_opts)
@@ -1825,6 +1833,7 @@ test('HR_C6000 FM Copy Halves Test', c6000_halves_test)
 test('Host Link Scope and Fox Hunt Test', hostlink_scope_test)
 test('File System Test', fs_test)
 test('Settings File Test', settings_file_test)
+test('Config File Test', config_file_test)
 test('SMS Inbox File Test', sms_file_test, timeout : 120) # ~25 s, a full ring
 test('User Database Test', userdb_test)
 test('M17 Destinations Test', m17_dest_test)
