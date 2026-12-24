@@ -270,6 +270,21 @@ void *ui_threadFunc(void *arg)
             dmrConfigure(&rtx_cfg, ch);
             #endif
 
+            #ifdef CONFIG_M17_BERT
+            rtx_cfg.m17BertMode = state.m17BertMode;
+            rtx_cfg.m17BertGen  = state.m17BertGen;
+            #endif
+            #ifdef CONFIG_M17_DEST
+            memcpy(rtx_cfg.m17Command, state.m17Command,
+                   sizeof(rtx_cfg.m17Command));
+            rtx_cfg.m17CommandGen    = state.m17CommandGen;
+            rtx_cfg.m17CommandNow    = state.m17CommandNow;
+            rtx_cfg.m17CommandLength = state.settings.m17CmdLength;
+            #endif
+            #ifdef CONFIG_M17_BUSY_WAIT
+            rtx_cfg.m17BusyWait = state.settings.m17BusyWait;
+            #endif
+
             #ifdef CONFIG_BAND_SCOPE
             rtx_cfg.scopeStep   = state.settings.scopeStep;
             rtx_cfg.scopeBins   = state.settings.scopeBins;

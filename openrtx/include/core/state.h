@@ -116,6 +116,15 @@ typedef struct {
     uint8_t dualEvent;         // Last change, enum dualEvent
     uint8_t dualGeneration;    // Counts the changes
 #endif
+#ifdef CONFIG_M17_BERT
+    uint8_t m17BertMode;       // enum m17BertMode, set by the BERT page
+    uint8_t m17BertGen;        // Incremented to clear the BERT counters
+#endif
+#ifdef CONFIG_M17_DEST
+    char m17Command[10];       // Destination of the last reflector command
+    uint8_t m17CommandGen;     // Incremented by each new command
+    bool m17CommandNow;        // Send it at once, not on the next PTT
+#endif
 } state_t;
 
 extern const uint32_t freq_steps[];
