@@ -24,18 +24,17 @@ engine. No reference repo was opened in this session.
   while `state.dualAway` is set, DMR contact and RX group included
   (`683637c5`).
 
+- ui (`19d3c421`, `9c56510a`), drivers (`5335e67d`), host link
+  (`87c45142`, `7caba9b6`), rtxctl (`1b92b1d0`, `e1b0a60b`) committed.
+
 ## In progress
-- ui: `ui/ui_dual.h` written (not committed); `ui_dual.c` and the hooks
-  in `ui.c`, `ui_main.c`, `ui_menu.c`, `ui_default.h` next.
+- Emulator end to end (scripts in `.../scratchpad/m5/`).
 
 ## Next step
-1. ui commit (`ui_dual.c`, menu entries, MONI + `*` / MONI + `#`, top bar).
-2. drivers commit: `CONFIG_DUAL_WATCH` in MD-UV3x0 and linux `hwconfig.h`.
-3. host link: command 0x61 DUAL_WATCH (op byte), event 0x4B, mask bit;
-   `rtxctl.py`, `test_rtxctl.py`; copy section 3.3a of `dc8552df` into
-   `MDUV380_HOSTLINK.md` (`git show dc8552df -- MDUV380_HOSTLINK.md |
-   git apply` applies cleanly).
-4. Emulator end to end, sizes, docs.
+1. Emulator end to end; screenshots of the top bar and the menu.
+2. Copy section 3.3a of `dc8552df` into `MDUV380_HOSTLINK.md` (`git show
+   dc8552df -- MDUV380_HOSTLINK.md | git apply`), document 0x61 and 0x4B
+   there; spec "Implementation" section; sizes; final progress.
 
 ## Build
 - Scripts in `/tmp/claude-1000/s/129408056033/scratchpad/m5/`:
