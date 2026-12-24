@@ -69,7 +69,8 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   | `m8-hrc6000` | `33f395c8` | done to radio checks (tip `679dce02`): start/stop sequences from RF `docs/spec` 10.3/10.4/10.6, flags off; sessions end in our FM RX set-up; 11 radio checks |
 | `m9-digital-on-stock` | `m8-hrc6000` | started 2026-12-24 (worktree `.claude/worktrees/m9-digital-on-stock`) |
   | `m10-sstv-rx` | `m7-stock-rx-tap` | follow-ups in progress (user 2026-12-24): stack measured in the emulator, speaker-during-decode setting, picture to PC read from the framebuffer; host decode done at `ee7d766f`. **Queued after M11:** save received pictures to the file system (own branch) |
-  | `m4-scan` | `m3-signal-dcs` | started 2026-12-24 (worktree `.claude/worktrees/m4-scan`) |
+  | `m4-scan` | `m3-signal-dcs` | done on the host (tip `d4afc5b6`): scan engine (CONFIG_SCAN), VFO/MEM scan, nuisance delete, `rxActivity` flag; +2.9 KB flash, +360 B CCM; 7 questions, 5 radio checks |
+| `m5-dual-watch` | `m4-scan` | started 2026-12-24 (worktree `.claude/worktrees/m5-dual-watch`) |
 | `m6-scope-foxhunt` | `m3-signal-dcs` | started 2026-12-24 (worktree `.claude/worktrees/m6-scope-foxhunt`) |
 | `m11-littlefs` | `89802ffc` | stage 2 in progress (user answers 2026-12-24: 19 KB ok; RX flush as a menu setting; flush thread; 16 MiB emulator volume; LFS_NAME_MAX 63; codeplug migration gated on a backup the user runs); stage 1 bisectable (every commit builds and passes alone, tip `0787b936`); Linux only, host link 0x40-0x48; waits on 6 questions for the user in its progress file |
 
@@ -80,7 +81,7 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   first (`docs/specs/storage-on-fs.md`), with the migration of existing
   data and the backup gate M11 uses.
 
-  Not started: M5 (after M4), M12 and M13 (after M11), the integration merge onto `mduv3x0p`.
+  Not started: M12 and M13 (after M11), the integration merge onto `mduv3x0p`.
   To resume a thread: check out its branch in its worktree, read its
   progress file, continue from "next step".
 - **Radio backup:** `rtxctl.py backup --verify` into
