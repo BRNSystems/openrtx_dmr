@@ -1841,7 +1841,12 @@ def rgb565_to_rgb(value: int) -> bytes:
 
 
 def png_bytes(rows: list) -> bytes:
-    """An 8-bit RGB PNG of RGB565 rows, standard library only."""
+    """An 8-bit RGB PNG of RGB565 rows, standard library only.
+
+    Layout from the PNG specification (W3C, second edition, 5.2 signature,
+    5.3 chunk layout, 11.2.2 IHDR: colour type 2 is truecolour), with filter
+    type 0 on every row (9.2). https://www.w3.org/TR/2003/REC-PNG-20031110/
+    """
     def chunk(kind: bytes, data: bytes) -> bytes:
         crc = binascii.crc32(kind + data) & 0xFFFFFFFF
         return struct.pack(">I", len(data)) + kind + data + \
