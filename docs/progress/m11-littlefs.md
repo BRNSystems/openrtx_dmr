@@ -61,28 +61,84 @@ Stage 2, from the user's answers of 2026-12-24 (see "Stage 2" below).
   `openrtx_mduv3x0p_mod`), `meson test` passes at each (37 rising to 42),
   `test_rtxctl.py` passes at each scripts commit (14, 24, 31 tests).
 - Stage 2 answers applied: 3.3a row copied, `--full-compare`.
-- Stage 3, mass storage (`CONFIG_USB_MSC`, not defined anywhere yet):
+- Stage 3, mass storage (`CONFIG_USB_MSC`, defined commented out in
+  `platform/targets/MD-UV3x0/hwconfig.h`, so in no build):
   spec (flash-files.md "Mass storage"); `core/msc.c` BOT and SCSI over
   4 KB chunk files in `/usb/disk/HH/CC`, `USB Disk Test` (5 cases);
   setting `usb_disk_size` (1-8 MB, 2 MB); `interfaces/usb_disk.h` and the
-  STM32 class driver `usb_msc.cpp` (built into the MD-UV3x0 images, never
-  called: +16 B, the serial write guard). Builds at every commit; 43 tests.
+  STM32 class driver `usb_msc.cpp`; Settings > Radio "USB Disk" (a screen
+  "Connect to the PC", or "No disk" when `usbDisk_start()` failed; Back or
+  the PC's eject calls `usbDisk_stop()`, and so does any other screen
+  taking over, such as low battery) and "USB Disk Size"; four strings
+  appended to the English and Spanish tables (`usbDisk`, `usbDiskSize`,
+  `usbDiskConnect`, `usbDiskFailed`); `DISK_THREAD_STKSIZE` 3072 from the
+  measurement below; MDUV380_HOSTLINK.md 2.15 (Scripting is now 2.16).
+  Builds at every commit; 43 tests. With `CONFIG_USB_MSC` defined, a
+  scratch `build_msc` (cross_cm4.txt) builds and links
+  `openrtx_mduv3x0p_mod`, `openrtx_mduv3x0p`, `openrtx_mduv3x0` without
+  warnings in the new code: `mduv3x0p_mod` flash 465872 B against 462192 B
+  without (+3.6 KB).
 - In progress: nothing uncommitted.
-- Next step for mass storage, in order:
-  1. ui: Settings > Radio "USB Disk" entry under `CONFIG_USB_MSC`
-     (string appended to every language table): on entry
-     `usbDisk_start(msc_diskSectors(state.settings.usb_disk_size))`, a
-     screen "USB disk: connect to the PC", Back or `usbDisk_ejected()`
-     calls `usbDisk_stop()`; "USB Disk Size" choice for the setting.
-  2. Measure the disk thread stack with `-fstack-usage` (build_su, the
-     stackdepth.py method) and set `DISK_THREAD_STKSIZE` (3072 now, a
-     guess) from it.
-  3. `CONFIG_USB_MSC` in platform/targets/MD-UV3x0/hwconfig.h, off
-     (commented) by default; a scratch ARM build with it defined.
-  4. Docs: MDUV380_HOSTLINK.md tutorial; radio checks: enumeration on
-     Linux, Windows (bcdDevice 2.01 for the disk), FAT format, copy,
-     eject, power cut while writing; IRQ wakeup latency (no forced
-     reschedule from the USB interrupt).
+- Next step for mass storage: the radio checks below (flashing needs the
+  user's approval), then `CONFIG_USB_MSC` on. At the merge onto
+  `mduv3x0p`: `memprof_registerThread("disk")` as the first line of
+  `diskThreadFunc()` in `usb_msc.cpp` (the stack registry is not on this
+  branch; a thread started again under the same name replaces its entry),
+  and regenerate `voiceprompts.vpc` (four more strings). Later: a recursive
+  `rtxctl.py rm` to drop a disk (today one file at a time).
+
+### Disk thread stack (2026-12-24)
+
+Measured as in MDUV380_PROGRESS.md "Stack analysis": a copy of
+`cross_cm4.txt` with `-fstack-usage` first in `c_args` and `cpp_args`,
+`CONFIG_USB_MSC` defined, `openrtx_mduv3x0p_mod`; the `.su` frames joined
+with the direct calls of `arm-miosix-eabi-objdump -d -C`, deepest path
+from `diskThreadFunc`. Indirect calls added by hand: littlefs's block
+device calls (`lfs_bd_*`) to `bdRead`/`bdProg`/`bdErase`/`bdSync`, the
+other littlefs indirect calls to every littlefs function whose address is
+taken (an over-estimate), `nvm_read`/`write`/`erase` to the W25Qx ops and
+the SPI calls to `spiStm32_transfer`. Left out: assert, the kernel's error
+and first-use paths (`allocateIdleThread`, `reboot`), newlib leaves
+without frames (`memcpy`, `memset`).
+
+- Deepest: **1916 B**, a WRITE whose chunk needs a new directory:
+  `diskThreadFunc` 24, `msc_dataOut` 48, `storeChunk` 104, `fs_mkdir` 16,
+  `lfs_mkdir` 184, then the directory compact and relocation of littlefs
+  (about 1300 B) down to `nvm_api_write` 48, `waitUntilReady` 32,
+  `spiStm32_transfer` 12.
+- The same script gives `log_flush` 1972 B (stage 2 had 1840 B with fewer
+  callbacks followed), so it errs high.
+- Plus the thread entry (8 B), the context saved on the stack
+  (`CTXSAVE_ON_STACK`, 100 B) and the watermark (16 B): about 2 KB.
+  3072 keeps the log thread's margin of half again.
+
+## Radio checks for the USB disk (none run)
+
+With a build that defines `CONFIG_USB_MSC`, on the MD-UV390 Plus 10 W:
+
+1. Enumeration on Linux: `dmesg` shows a USB mass storage device with one
+   LUN, `lsblk` the size chosen (2 MB by default); back to `ttyACM` after
+   Back on the radio and after `eject`.
+2. Enumeration on Windows (the disk reports bcdDevice 2.01, the serial
+   port 2.00, with the same VID and PID): the disk appears and offers to
+   format; the COM port comes back after Back.
+3. FAT format from the PC (`mkfs.vfat`, and Windows' own format) and a
+   `fsck.vfat -n` afterwards.
+4. Copy a file of about the disk's size to it, eject, show the disk
+   again, compare (`cmp`); `rtxctl.py df` before and after.
+5. Eject from the PC: the radio leaves the screen by itself (within one
+   status event) and the serial port comes back.
+6. Power cut while writing (pull the battery during a copy): the volume
+   still mounts, the disk shows again, `fsck.vfat` repairs at most the
+   file being copied.
+7. IRQ wakeup latency: the USB interrupt wakes the disk thread with
+   `IRQwakeup()` and no forced reschedule, so it runs at the next tick.
+   Measure the copy speed (`dd` of 1 MB both ways); if it is far below a
+   few hundred KB/s, add a reschedule from the interrupt.
+8. The heap while the disk is shown (`rtxctl memory` before and after):
+   expected 4 KB chunk buffer + 3 KB stack more, back after Back.
+9. Receive and transmit while the disk is shown (TX only with the user's
+   approval): audio and modulation unaffected while the PC writes.
 
 ## Settings added in M11
 
@@ -95,6 +151,7 @@ language table (English, Spanish), in Settings > Radio:
 | `log_period` | 1, 5, 15, 60 s | 5 s |
 | `log_level` | Error, Warning, Info, Debug | Debug |
 | `log_ring` | 1, 2, 4, 8 KB (next boot) | 2 KB |
+| `usb_disk_size` | 1, 2, 4, 8 MB (a new disk) | 2 MB |
 
 Kept fixed: `LFS_NAME_MAX` (in the superblock), the littlefs geometry and
 the log file limit (32 KB, a change would need a rotation of old files),
@@ -254,5 +311,5 @@ ones too:
 ## Not done (later stages)
 
 Power-cut injection tests (a test NVM device failing mid-write), the crash
-report as the first log entry, modules writing to the log, mass storage,
-any test on a radio (nothing was flashed).
+report as the first log entry, modules writing to the log, mass storage
+enabled in a build, any test on a radio (nothing was flashed).
