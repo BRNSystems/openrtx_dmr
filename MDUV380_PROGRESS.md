@@ -91,11 +91,12 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   |---|---|---|
   | `m4-scan` | `m4-scan` | user answers: skip marks, priority, PTT stay/jump, host link 0x60 done in `63bfe53e`; rtxctl side uncommitted |
   | `m5-dual-watch` | `m5-dual-watch` | dual watch on the M4 engine, `683637c5`; merges `m4-scan` again when M4 lands |
-  | `m6-scope-foxhunt` | `m6-scope-foxhunt` | scope and fox hunt, rtxctl done `490c2039`; size check left |
-  | `m9-digital-on-stock` | `m9-digital-on-stock` | OpMode side on the C6000, `6620e4af`; per-commit build and sizes left; check the SOURCE_RTX order |
+  | `m6-scope-foxhunt` | `m6-scope-foxhunt` | done `d95a4f6e`: scope + fox hunt, host link 0x62/0x63; in merge round 2; 3 questions, 6 radio checks |
+  | `m9-digital-on-stock` | `m9-digital-on-stock` | done `98781687`: M17/YSF via HR_C6000 (flags off), host link 0x65; in merge round 2 with the FM copy router fix (non-8 kHz to the I2S tap); 6 questions, 9 radio checks |
+  | `fix-squelch-helper` | `fix-squelch-helper` | done `effeb73a`: shared squelch rule; SSTV speaker used the stale 0-15 level (~-110 dBm) on CONFIG_RSSI_CAL targets; in merge round 2 |
   | `m11-littlefs` | `agent-ad80d16250431b3e7` | stage 2: flush setting and thread, 16 MiB volume, FS codes 0x50, radio fs on (`a0cf3154`); codeplug-file backend next |
 
-  Queued, not started: shared squelch helper (FM + SSTV), host link
+  Queued, not started: host link
   completion 0x70-0x74, SSTV picture save to fs (after M11), all storage
   to the fs (after M11), APRS decoder state from CCM to the heap, M12, M13.
 - **Thread status (2026-12-23 23:55, session near its usage limit):** each
