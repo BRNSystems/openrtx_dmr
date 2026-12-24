@@ -38,8 +38,16 @@ the frequency or channel name.
   360 ms, M17 160 ms, YSF 200 ms). Estimates.
 - Keys: `*` starts (main screens), `*` while scanning deletes the channel
   for this scan, ESC ends it; PTT while seeking goes back to the start
-  channel (TX is disabled while seeking).
-- Skip: no TYT channel field; the SPI-flash bitmap is not built yet.
+  channel, or with the "Scan PTT: Stay" setting ends the scan there and
+  transmits (TX is disabled while seeking otherwise).
+- Skip: no TYT channel field; `core/scan_skip.h` holds up to 32 marked
+  channels in the settings until the file system replaces the backend.
+  `*` in the channel list toggles it.
+- Priority: one channel (`#` in the channel list, or the menu), looked at
+  every 1-30 s (default 2) while seeking and while stopped elsewhere;
+  activity there stops the scan on it. It is entry `count` of the engine.
+- Host link: command 0x60 SCAN with an op byte, event 0x46
+  (`MDUV380_HOSTLINK.md` 3.3).
 
 ## Hardware facts
 - After a retune the AT1846S RSSI reads full scale for one sample: the rtx

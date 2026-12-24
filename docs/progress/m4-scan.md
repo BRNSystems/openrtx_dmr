@@ -79,6 +79,8 @@ is only extended):
   event 0x46, mask bit 0x20.
 - `9b421a64` scripts: `rtxctl.py scan status|start|stop|delete|skip|
   skip-clear|settings|priority|watch`, tests in `test_rtxctl.py`.
+- docs: `MDUV380_HOSTLINK.md` has section 3.3a as in `dc8552df` and the
+  SCAN command, ops, status layout and event; tutorial 2.11b; spec notes.
 
 Verified so far: `Scan Engine Test` 22 cases / 293 assertions;
 `test_rtxctl.py` 23 tests OK; Linux builds without warnings; emulator:
@@ -86,19 +88,17 @@ channel list marks shown, MEM scan skips the marked channel and peeks at
 the priority channel about every 2 s.
 
 ## In progress
-- Docs commit: copy section 3.3a of MDUV380_HOSTLINK.md verbatim from
-  `dc8552df`, add the SCAN rows; this file's decisions and questions.
+- Builds, sizes and emulator runs of phase 2 (Next step 1-2).
 
 ## Next step
-1. Docs commit (above).
-2. Build all four images from the tip and snapshots of each phase-2
+1. Build all four images from the tip and snapshots of each phase-2
    commit (`m4scan/snapbuild.sh <sha>`, `m4scan/build.sh` for the tip,
    scratch dir `/tmp/claude-1000/s/129408056033/scratchpad/m4scan/`);
    sizes against `build_cm4_base`.
-3. Emulator: host link scan commands end to end, a long mixed FM/M17
+2. Emulator: host link scan commands end to end, a long mixed FM/M17
    scan with `rtxctl.py memory` before and after (the Linux build has no
    DMR, so the 41 KB DMR heap per switch is not testable there).
-4. Report to the coordinator.
+3. Report to the coordinator.
 
 ## Decisions
 1. Engine API: entries are positions; the owner answers `skip(pos)` and
