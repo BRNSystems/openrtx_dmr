@@ -324,6 +324,9 @@ const char *menu_items[] =
 #ifdef CONFIG_FILE_BROWSER
     "Files",
 #endif
+#ifdef CONFIG_TOOLS
+    "Tools",
+#endif
     "Settings",
     "Info",
     "About"
@@ -2946,6 +2949,10 @@ void ui_updateFSM(bool *sync_rtx)
     if((ui_state.files != NULL) && (state.ui_screen != FILE_BROWSER))
         _ui_filesExit(&ui_state);
 #endif
+#ifdef CONFIG_TOOLS
+    if(_ui_toolsOpen() && (state.ui_screen != TOOLS))
+        _ui_toolsExit();
+#endif
 
     // The host link changed the radio state: reconfigure the rtx
     if(event.type == EVENT_HOST)
@@ -3673,6 +3680,12 @@ void ui_updateFSM(bool *sync_rtx)
                                 state.ui_screen = FILE_BROWSER;
                             break;
 #endif
+#ifdef CONFIG_TOOLS
+                        case M_TOOLS:
+                            if(_ui_toolsEnter() == 0)
+                                state.ui_screen = TOOLS;
+                            break;
+#endif
                         case M_SETTINGS:
                             state.ui_screen = MENU_SETTINGS;
                             break;
@@ -4070,6 +4083,15 @@ void ui_updateFSM(bool *sync_rtx)
                 }
                 break;
             }
+#endif
+#ifdef CONFIG_TOOLS
+            case TOOLS:
+                if(!_ui_toolsKey(msg))
+                {
+                    _ui_toolsExit();
+                    _ui_menuBack(MENU_TOP);
+                }
+                break;
 #endif
             // Info menu screen
             case MENU_INFO:
@@ -5925,6 +5947,11 @@ bool ui_updateGUI()
 #ifdef CONFIG_FILE_BROWSER
         case FILE_BROWSER:
             _ui_drawFiles(&ui_state);
+            break;
+#endif
+#ifdef CONFIG_TOOLS
+        case TOOLS:
+            _ui_drawTools();
             break;
 #endif
         // Low battery screen
