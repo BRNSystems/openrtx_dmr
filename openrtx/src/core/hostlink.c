@@ -34,6 +34,9 @@
 #ifdef CONFIG_SSTV_RX
 #include "rtx/sstv_rx.h"
 #endif
+#ifdef CONFIG_SSTV_SAVE
+#include "core/sstv_save.h"
+#endif
 #include "interfaces/delays.h"
 #include "interfaces/chip_modem.h"
 #include "interfaces/platform.h"
@@ -435,14 +438,58 @@ static int sstvRow(const uint8_t *arg, const size_t len, uint8_t *resp,
     return 0;
 }
 
+static int sstvGetSettings(uint8_t *resp, size_t *respLen)
+{
+    resp[0] = state.settings.sstv_rx_speaker ? 1 : 0;
+    resp[1] = state.sstvScreenshot ? 1 : 0;
+    *respLen = 2;
+#ifdef CONFIG_SSTV_SAVE
+    resp[2] = state.settings.sstv_save;
+    resp[3] = state.settings.sstv_keep;
+    *respLen = 4;
+#endif
+    return 0;
+}
+
+#ifdef CONFIG_SSTV_SAVE
+static int sstvSaveStatus(uint8_t *resp, size_t *respLen)
+{
+    struct sstvSaveStats stats;
+
+    sstvSave_getStats(&stats);
+    resp[0] = sstvSave_busy() ? 1 : 0;
+    putLe16(resp + 1, stats.saved);
+    putLe16(resp + 3, stats.discarded);
+    putLe16(resp + 5, stats.failed);
+    putLe16(resp + 7, stats.droppedRows);
+    *respLen = HOSTLINK_SSTV_SAVE_STATUS_BYTES;
+    return 0;
+}
+#endif
+
+// Two bytes leave the saver settings as they are
 static int sstvSetSettings(const uint8_t *arg, const size_t len)
 {
-    if ((len != 2) || (arg[0] > 1) || (arg[1] > 1))
+    if (((len != 2) && (len != 4)) || (arg[0] > 1) || (arg[1] > 1))
         return -EINVAL;
+#ifdef CONFIG_SSTV_SAVE
+    if ((len == 4) && ((arg[2] >= SSTV_SAVE_MODES)
+                       || (arg[3] >= SSTV_SAVE_KEEPS)))
+        return -EINVAL;
+#else
+    if (len == 4)
+        return -ENOTSUP;
+#endif
 
     pthread_mutex_lock(&state_mutex);
     state.settings.sstv_rx_speaker = (arg[0] != 0);
     state.sstvScreenshot = (arg[1] != 0);
+#ifdef CONFIG_SSTV_SAVE
+    if (len == 4) {
+        state.settings.sstv_save = arg[2];
+        state.settings.sstv_keep = arg[3];
+    }
+#endif
     pthread_mutex_unlock(&state_mutex);
 
     // Redraws the menu; the OpMode reads the setting on its own
@@ -469,12 +516,13 @@ static int cmdSstv(const uint8_t *arg, const size_t len, uint8_t *resp,
             *respLen = putSstvStatus(resp, &st);
             return sstvRow(arg + 1, len - 1, resp, respLen);
         case HOSTLINK_SSTV_GET_SETTINGS:
-            resp[0] = state.settings.sstv_rx_speaker ? 1 : 0;
-            resp[1] = state.sstvScreenshot ? 1 : 0;
-            *respLen = 2;
-            return 0;
+            return sstvGetSettings(resp, respLen);
         case HOSTLINK_SSTV_SET_SETTINGS:
             return sstvSetSettings(arg + 1, len - 1);
+#ifdef CONFIG_SSTV_SAVE
+        case HOSTLINK_SSTV_SAVE_STATUS:
+            return sstvSaveStatus(resp, respLen);
+#endif
         default:
             return -ENOTSUP;
     }

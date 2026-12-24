@@ -40,6 +40,7 @@ alone.
 | [hrc6000-fm-copy.md](hrc6000-fm-copy.md) | M8 |
 | [digital-on-stock.md](digital-on-stock.md) | M9 |
 | [sstv-rx.md](sstv-rx.md) | M10 |
+| [sstv-save.md](sstv-save.md) | M10 follow-up |
 | [flash-files.md](flash-files.md) | M11 |
 | [mtp.md](mtp.md) | M11 follow-up |
 | [log.md](log.md) | M11 |

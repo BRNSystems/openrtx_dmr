@@ -147,8 +147,8 @@ library only); `sstv-status`, `sstv-settings`.
 ## Picture sink (saver hook)
 `sstvRx_setSink()` attaches one `struct sstvRx_sink_ops` {start(vis, mode),
 row(row, RGB565 pixels), end()}; the decoder thread calls it for every
-picture, whatever the UI shows, outside the queue lock. A file saver (after
-M11) attaches here; its calls must return quickly.
+picture, whatever the UI shows, outside the queue lock. The file saver
+([sstv-save.md](sstv-save.md)) attaches here; its calls must return quickly.
 
 ## Memory
 Heap while the mode runs: decoder object (~2.5 KB: ring, 4 × 160 B line

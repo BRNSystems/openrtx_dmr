@@ -15,6 +15,9 @@
 #include "core/threads.h"
 #include "core/state.h"
 #include "core/ui.h"
+#ifdef CONFIG_SSTV_SAVE
+#include "core/sstv_save.h"
+#endif
 #ifdef CONFIG_FLASH_FS
 #include "core/fs.h"
 #include "core/log.h"
@@ -55,6 +58,10 @@ void openrtx_init()
     #ifdef CONFIG_EVENT_LOG
     eventlog_init();
     eventlog_setEnabled(state.settings.event_log);
+    #endif
+
+    #ifdef CONFIG_SSTV_SAVE
+    sstvSave_init();    // Received SSTV pictures to files, as the setting says
     #endif
 
     gfx_init();         // Initialize display and graphics driver

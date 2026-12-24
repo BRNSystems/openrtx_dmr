@@ -194,6 +194,13 @@ extern const struct Adc adc1;
 #define CONFIG_M17_DEST
 #define CONFIG_M17_BUSY_WAIT
 
+/*
+ * Received SSTV pictures saved to /sstv (core/sstv_save.h), as the "SSTV
+ * Save" setting says (off by default). Needs CONFIG_SSTV_RX and
+ * CONFIG_FLASH_FS.
+ */
+#define CONFIG_SSTV_SAVE
+
 /* TX power levels, in mW: the Plus 10W offers 1W, 5W and 10W */
 #ifdef PLATFORM_MDUV3x0P
 #define CONFIG_TX_POWER_LOW 1000

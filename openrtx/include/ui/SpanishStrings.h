@@ -112,5 +112,10 @@ const stringsTable_t spanishStrings =
     .m17CmdSend        = "Envio orden",
     .m17CmdLength      = "Duracion orden",
     .m17BusyWait       = "Espera canal",
+    .sstvSave          = "Guardar SSTV",
+    .sstvKeep          = "Conservar SSTV",
+    .sstvPictures      = "Imagenes SSTV",
+    .sstvFull          = "Completas",
+    .sstvNoPictures    = "Sin imagenes",
 };
 #endif  // SPANISHSTRINGS_H
