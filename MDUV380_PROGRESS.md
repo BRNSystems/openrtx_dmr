@@ -123,6 +123,20 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   `state.scanReport`); fixed on `m5-dual-watch` `8eaee321`, re-merge then
   3d (settings-candidates), 3e (M11). settings_t 674 B. Watch for
   `_reservedN` name clashes in settings.h between branches.
+- **Stopped for the usage limit (2026-12-24, evening).** To resume:
+  1. `mduv3x0p`: check the integration worktree log. If the top commit is
+     not a re-merge of `m5-dual-watch` `8eaee321`, do that merge and run
+     `scratchpad/integration/build.sh`: all 12 ARM targets plus cs7000p.
+  2. Round 3d: `settings-candidates` `40c806b7`. Then FM and SSTV must
+     share one squelch rule (`rtx_squelchUpdate`), with no ±1 dB copies left.
+  3. Round 3e: `m11-littlefs`: regenerate `voiceprompts.vpc`, add the log
+     thread to STACKS, reconcile `nvmem_linux.c` (settings 1536 B + flash
+     area 1), keep the CONFIG_FLASH_FS stack sizes.
+  4. `m11-littlefs` mass storage and `fix-settings-storage`: continue from
+     each one's progress file "Next step", then merge.
+  5. Queued: host link completion 0x70-0x74, SSTV picture save to the fs,
+     all storage to the fs (incl. the TYT user DB), APRS state CCM to the heap,
+     M12, M13. Rule: an undecided choice becomes a setting.
 - **Thread status (2026-12-23 23:55, session near its usage limit):** each
   branch has its own notes in `docs/progress/<branch>.md`; worktrees are in
   `.claude/worktrees/agent-*` (`git worktree list`).
