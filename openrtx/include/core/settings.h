@@ -365,7 +365,7 @@ static const settings_t default_settings =
     "",
     "",
     TX_POWER_1_W,
-    4100U,
+    4095U,                        // Custom APC: the 12-bit DAC maximum
     false,                        // OOK/CW: key PA and APC together
     0U,                           // OOK/CW: no delay before first pulse
     -110,                         // Squelch -110 dBm, the old level 4
