@@ -66,43 +66,56 @@ on the same engine. No reference repo was opened in this session.
 Commits on top of `d4afc5b6` (M5 builds on `d4afc5b6`; the engine API it
 uses is only extended):
 - `ca909513` core: scan: priority entry.
-- `1fbb95ff` linux: settings partition of the emulator state file 512 B
-  -> 1 KB (settings_t grew to 561 B and was no longer saved), with a
-  build check.
-- `e6a7736d` core: skip marks (`core/scan_skip.h`), priority channel,
+- `9d866a89` linux: emulator state file settings partition 512 B -> 1 KB
+  (settings_t grew to 561 B and was no longer saved), build check;
+  `Host Link NVM Test` follows the 1.5 kB area.
+- `7e8f4ac3` core: skip marks (`core/scan_skip.h`), priority channel,
   interval and PTT settings.
-- `53656ab0` core: `state.scanReport`, `enum scanRequest`, `EVENT_HOST`
+- `641f9ea1` core: `state.scanReport`, `enum scanRequest`, `EVENT_HOST`
   payload = feature group + request.
-- `acd05270` ui: `*` / `#` in the channel list mark skip / priority,
+- `0d287351` ui: `*` / `#` in the channel list mark skip / priority,
   `SCAN P`, menu entries, host requests, no settings save while scanning.
-- `3245fa25` core: hostlink SCAN 0x60, event 0x46, mask bit 0x20.
-- `ab3f9b8e` scripts: `rtxctl.py scan ...`.
-- `7261bfca`, `9ee27561` docs.
-- `0c6c4b86` core: guard, per-mode listen times, priority on a stop as
-  settings (old values as defaults).
-- `fcf4e8b7` ui: their menu entries. `27bc4277` core: hostlink SCAN
-  settings carry them. `52729464` scripts: rtxctl options.
+- `0a0f8746` core: hostlink SCAN 0x60, event 0x46, mask bit 0x20.
+- `dccebbc2` scripts: `rtxctl.py scan ...`.
+- `79b6aa23`, `0d31e75b` docs (host link 3.3a copied from `dc8552df`).
+- `c8a6e332` core: guard, per-mode listen times, priority on a stop as
+  settings (old values as defaults). `a44da187` ui: their menu entries.
+  `8db90d5d` core: hostlink SCAN settings carry them. `67e0435e`
+  scripts: rtxctl options.
 
-Verified: `Scan Engine Test` 24 cases / 313 assertions; `test_rtxctl.py`
-OK; meson test 39/39 (before the settings commits); all four images
-built at each commit up to `3245fa25` (old shas) without new warnings.
-Emulator: host link start / EPERM / EBUSY / ERANGE, settings, priority,
-skip get/set/clear, delete, stop, SCAN events on stop / resume / priority
-look; a 120 s mixed FM/M17 channel scan (about a mode switch per step):
-process memory flat (VmRSS 12976 -> 12988 kB, VmData unchanged); the
-Linux build does not count its heap (MEMORY answers 0).
+## Tests and builds (phase 2)
+- `meson test` 39/39 at the tip; `Scan Engine Test` 24 cases / 313
+  assertions; `test_rtxctl.py` 23 OK; `test_size_report.py` OK.
+- All four images built at every phase-2 code commit (snapshots) and at
+  the tip, no new warnings.
+- Size of the tip against `2afe7f08` (phase 1 + 2):
+
+  | Image | flash (text + data) | CCM (.data + .bss) |
+  |---|---|---|
+  | `openrtx_mduv3x0p_mod` | +7 012 B | +616 B |
+  | `openrtx_mduv3x0p` | +7 124 B | +608 B |
+  | `openrtx_mduv3x0` | +7 124 B | +608 B |
+
+  Phase 2 alone: about +4.2 KB flash, +250 B CCM (settings_t +79 B is in
+  `state` and in the UI's copy of it).
+- Emulator (`m4scan/emu/host2.sh`, `persist.sh`): host link start /
+  EPERM (wrong screen) / EBUSY (running) / ERANGE, settings get/set,
+  priority, skip get/set/clear, delete, stop; SCAN events on stop, resume
+  and priority looks; a 120 s mixed FM/M17 channel scan (a mode switch
+  at almost every step) with a skipped channel and a priority channel:
+  stops only on FM channels with a signal, process memory flat (VmRSS
+  12836 -> 12848 kB, VmData unchanged). Settings, skip marks and the
+  priority survive an emulator restart.
+- The Linux build does not count its heap (MEMORY answers 0), and has no
+  DMR: the 41 KB DMR heap per switch is checked only on the radio
+  (radio check 3).
 
 ## In progress
-- Re-test persistence across an emulator restart with `1fbb95ff`.
+- Nothing. All phase-2 work is committed.
 
 ## Next step
-1. Emulator: restart persistence (`m4scan/emu/persist.sh`), the mixed
-   run again (`m4scan/emu/host2.sh`).
-2. Build all four images from the tip and snapshots of the new commits
-   (`m4scan/snapbuild.sh <sha>`, `m4scan/build.sh`), sizes against
-   `build_cm4_base`; scratch dir
-   `/tmp/claude-1000/s/129408056033/scratchpad/m4scan/`.
-3. Report to the coordinator.
+- Report to the coordinator; then the radio checks below after approval
+  to flash.
 
 ## Decisions
 1. Engine API: entries are positions; the owner answers `skip(pos)` and
@@ -173,6 +186,9 @@ Linux build does not count its heap (MEMORY answers 0).
     `SCAN_REPORT_VFO_OK`) so the host link needs no UI screen names; the
     UI runs start / stop / delete from `EVENT_HOST`. The event is sent
     when the report generation changes (polled every 100 ms).
+15. Mixed modes are scanned (FM/DMR/M17/YSF); each switch to DMR costs
+    about 41 KB of heap allocated and freed (known cost).
+
 16. Made settings instead of left open (menu and host link): the guard
     after a retune (20-300 ms, default 90), the listening time per kind
     (FM 60, FM with tone 250, DMR 360, M17 160, YSF 200; 20-1000 ms),
@@ -181,8 +197,6 @@ Linux build does not count its heap (MEMORY answers 0).
     stay). Not made settings: the nuisance-delete size (16, a fixed
     array in `struct scan`, a larger one costs RAM in every build) and
     the VFO step (already the VFO's step setting).
-15. Mixed modes are scanned (FM/DMR/M17/YSF); each switch to DMR costs
-    about 41 KB of heap allocated and freed (known cost).
 
 ## Open questions
 1. Key bindings: is `*` / `*` / ESC acceptable (plan question 7)?
@@ -211,8 +225,14 @@ Linux build does not count its heap (MEMORY answers 0).
 2. CTCSS/DCS channel in the list: stops only with the right tone within
    250 ms of listening.
 3. DMR channel: stops on a call with the channel's colour code, not on
-   another colour code (unless "any CC"); mixed FM/DMR list: heap
-   (`rtxctl.py memory`) and step time.
+   another colour code (unless "any CC"); mixed FM/DMR list over
+   minutes: lowest free heap (`rtxctl.py memory`) stays put, step time.
+6. Tune the guard and listen settings (menu or `rtxctl.py scan settings
+   --guard --listen-fm ...`): shortest values that still stop on a weak
+   signal, per mode.
+7. Priority channel with a signal while seeking and while stopped
+   elsewhere, both values of "Prio. on stop"; PTT Stay while seeking
+   transmits on the passing channel.
 4. PTT on a stop transmits on the stop channel; PTT while seeking: no RF
    until back on the start channel.
 5. VFO edge scan 144-146 MHz at 12.5 kHz; band scan without edges.
