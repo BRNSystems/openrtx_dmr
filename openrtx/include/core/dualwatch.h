@@ -33,6 +33,23 @@ enum dualMode {
 };
 
 /**
+ * When DUAL_STAY alerts.
+ */
+enum dualAlert {
+    DUAL_ALERT_ONCE = 0,  ///< Once per signal: again after a quiet peek.
+    DUAL_ALERT_EVERY = 1, ///< On every peek that hears a signal.
+    DUAL_ALERT_NEVER = 2, ///< Never: only the host link event.
+};
+
+/**
+ * Where PTT transmits while DUAL_SWITCH listens to the other side.
+ */
+enum dualPtt {
+    DUAL_PTT_SHOWN = 0, ///< On the side shown, after going home.
+    DUAL_PTT_HEARD = 1, ///< On the side heard, which becomes the side shown.
+};
+
+/**
  * What the caller does after a call to the engine.
  */
 enum dualAction {
@@ -41,6 +58,7 @@ enum dualAction {
     DUAL_HOLD,     ///< A signal on the other side: stay tuned there.
     DUAL_HOME,     ///< Tune home again.
     DUAL_ALERT,    ///< Tune home again and alert: a signal on the other side.
+    DUAL_HEARD,    ///< Tune home again: a signal there, no alert wanted.
 };
 
 /**
@@ -83,6 +101,13 @@ enum dualTime {
     DUAL_INTERVAL_MIN_MS = 500,
     DUAL_INTERVAL_MAX_MS = 10000,
     DUAL_INTERVAL_DEFAULT_MS = 1500,
+    DUAL_HANG_MIN_MS = 500,
+    DUAL_HANG_MAX_MS = 10000,
+    DUAL_HANG_DEFAULT_MS = 2000,
+    DUAL_GUARD_STEP_MS = 10, ///< Unit of the settling time setting.
+    DUAL_GUARD_MIN_MS = 30,
+    DUAL_GUARD_MAX_MS = 500,
+    DUAL_GUARD_DEFAULT_MS = 90,
 };
 
 /**
@@ -107,6 +132,7 @@ struct dualwatch_config {
     uint16_t guardMs;    ///< After a retune, activity is ignored this long.
     uint16_t hangMs;     ///< DUAL_SWITCH: quiet time before going home.
     uint8_t mode;        ///< enum dualMode.
+    uint8_t alert;       ///< enum dualAlert.
 };
 
 /**

@@ -27,6 +27,7 @@ static dualwatch_config makeConfig(const uint8_t mode)
     cfg.guardMs = GUARD_MS;
     cfg.hangMs = HANG_MS;
     cfg.mode = mode;
+    cfg.alert = DUAL_ALERT_ONCE;
     return cfg;
 }
 
@@ -41,6 +42,7 @@ struct fakeRadio {
     uint32_t peeks;
     uint32_t alerts;
     uint32_t holds;
+    uint32_t heard;
 };
 
 static dualAction step(dualwatch *dw, fakeRadio &radio, uint32_t &now)
@@ -59,6 +61,10 @@ static dualAction step(dualwatch *dw, fakeRadio &radio, uint32_t &now)
             break;
         case DUAL_ALERT:
             radio.alerts++;
+            radio.away = false;
+            break;
+        case DUAL_HEARD:
+            radio.heard++;
             radio.away = false;
             break;
         case DUAL_HOME:
@@ -334,5 +340,35 @@ TEST_CASE("Dual watch settings check", "[dualwatch]")
     dualwatch_config cfg;
     dualwatch_configFromSettings(&s, &cfg);
     REQUIRE(cfg.quietMs == 5000);
-    REQUIRE(cfg.guardMs == SCAN_GUARD_MS);
+    REQUIRE(cfg.guardMs == DUAL_GUARD_DEFAULT_MS);
+    REQUIRE(cfg.hangMs == DUAL_HANG_DEFAULT_MS);
+    REQUIRE(cfg.alert == DUAL_ALERT_ONCE);
+}
+
+TEST_CASE("Dual watch stay mode alert choices", "[dualwatch]")
+{
+    dualwatch dw;
+    fakeRadio radio = {};
+    dualwatch_config cfg = makeConfig(DUAL_STAY);
+    uint32_t now = 0;
+
+    SECTION("Every peek")
+    {
+        cfg.alert = DUAL_ALERT_EVERY;
+        dualwatch_start(&dw, &cfg, LISTEN_MS, LISTEN_MS, now);
+        radio.otherSignal = true;
+        runUntil(&dw, radio, now, 20000);
+        REQUIRE(radio.alerts == radio.peeks);
+        REQUIRE(radio.alerts > 5);
+    }
+
+    SECTION("Never")
+    {
+        cfg.alert = DUAL_ALERT_NEVER;
+        dualwatch_start(&dw, &cfg, LISTEN_MS, LISTEN_MS, now);
+        radio.otherSignal = true;
+        runUntil(&dw, radio, now, 20000);
+        REQUIRE(radio.alerts == 0);
+        REQUIRE(radio.heard == 1);
+    }
 }

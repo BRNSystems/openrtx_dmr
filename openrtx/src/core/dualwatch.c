@@ -91,10 +91,15 @@ static enum dualAction tickAway(struct dualwatch *dw, const uint32_t now,
 
     if ((dw->state == DUAL_PEEKING) && scan_stopped(&dw->scan)) {
         if (dw->cfg.mode == DUAL_STAY) {
-            const bool alert = (dw->otherBusy == false);
+            bool alert = (dw->cfg.alert == DUAL_ALERT_EVERY);
+            if (dw->cfg.alert == DUAL_ALERT_ONCE)
+                alert = (dw->otherBusy == false);
+            const bool first = (dw->otherBusy == false);
             dw->otherBusy = true;
             goHome(dw, now);
-            return alert ? DUAL_ALERT : DUAL_HOME;
+            if (alert)
+                return DUAL_ALERT;
+            return first ? DUAL_HEARD : DUAL_HOME;
         }
 
         dw->state = DUAL_HOLDING;
@@ -200,6 +205,15 @@ void dualwatch_checkSettings(settings_t *settings)
     settings->dualInterval =
         checkTime(settings->dualInterval, DUAL_INTERVAL_MIN_MS,
                   DUAL_INTERVAL_MAX_MS, DUAL_INTERVAL_DEFAULT_MS);
+    settings->dualHang = checkTime(settings->dualHang, DUAL_HANG_MIN_MS,
+                                   DUAL_HANG_MAX_MS, DUAL_HANG_DEFAULT_MS);
+
+    const uint32_t guardMs = (uint32_t)settings->dualGuard * DUAL_GUARD_STEP_MS;
+    if ((guardMs < DUAL_GUARD_MIN_MS) || (guardMs > DUAL_GUARD_MAX_MS))
+        settings->dualGuard = DUAL_GUARD_DEFAULT_MS / DUAL_GUARD_STEP_MS;
+
+    if (settings->dualAlert > DUAL_ALERT_NEVER)
+        settings->dualAlert = DUAL_ALERT_ONCE;
 
     if ((vfo->mode == OPMODE_NONE) || (vfo->mode > OPMODE_YSF)
         || (inBand(vfo->rx_frequency) == false)
@@ -213,7 +227,8 @@ void dualwatch_configFromSettings(const settings_t *settings,
 {
     cfg->quietMs = settings->dualQuiet * DUAL_SETTING_STEP_MS;
     cfg->intervalMs = settings->dualInterval * DUAL_SETTING_STEP_MS;
-    cfg->guardMs = SCAN_GUARD_MS;
-    cfg->hangMs = settings->scanHang * SCAN_SETTING_STEP_MS;
+    cfg->guardMs = settings->dualGuard * DUAL_GUARD_STEP_MS;
+    cfg->hangMs = settings->dualHang * DUAL_SETTING_STEP_MS;
     cfg->mode = settings->dualMode;
+    cfg->alert = settings->dualAlert;
 }

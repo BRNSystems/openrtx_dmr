@@ -115,6 +115,11 @@ typedef struct
     uint8_t dualQuiet;                   // Home quiet before peeks, 100 ms
     uint8_t dualInterval;                // Time between peeks, 100 ms
     channel_t dualVfoB;                  // VFO of side B
+    uint8_t dualHang;                    // Hold after the signal, 100 ms
+    uint8_t dualGuard;                   // Settling after a retune, 10 ms
+    uint8_t dualAlert       : 2,         // enum dualAlert, core/dualwatch.h
+            dualPtt         : 1,         // enum dualPtt, core/dualwatch.h
+            _reserved6      : 5;
 }
 __attribute__((packed)) settings_t;
 
@@ -194,6 +199,11 @@ static const settings_t default_settings =
         { 0, 0, 0, 0, 0 },
         { { 0, 0, 0, 0, 0, 0, 0 } },
     },
+    20,                           // Dual watch holds 2 s after the signal
+    9,                            // Dual watch settling time 90 ms
+    0,                            // Dual watch alerts once per signal
+    0,                            // PTT while holding: TX on the side shown
+    0,                            // not used
 };
 
 #endif /* SETTINGS_H */
