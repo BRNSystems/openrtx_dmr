@@ -34,6 +34,24 @@ typedef enum
 }
 display_timer_t;
 
+/**
+ * Tail of an FM transmission with a TX tone (docs/specs/tone-tail.md).
+ */
+enum toneTailMode {
+    TONE_TAIL_OFF = 0, ///< Carrier off at PTT release.
+    TONE_TAIL_ON  = 1, ///< DCS turn-off code or no CTCSS tone, then off.
+};
+
+/**
+ * Tail length limits and step, in ms.
+ */
+enum toneTailTime {
+    TONE_TAIL_MIN_MS     = 50,
+    TONE_TAIL_MAX_MS     = 1000,
+    TONE_TAIL_STEP_MS    = 50,
+    TONE_TAIL_DEFAULT_MS = 200,
+};
+
 typedef struct
 {
     uint8_t brightness;           // Display brightness
@@ -78,6 +96,12 @@ typedef struct
     uint16_t masterTxPowerCustom;        // 12-bit DAC APC value for +W-
     bool pulse_pa_hold;                  // OOK/CW: keep PA on, key APC only
     uint16_t pulse_pa_lead_ms;           // OOK/CW: TX start to first pulse
+    int8_t  sqlDbm;                      // Squelch in dBm, core/rssi.h
+    int8_t  rssiOffsetVhf;               // RSSI correction below 300 MHz, dB
+    int8_t  rssiOffsetUhf;               // RSSI correction from 300 MHz, dB
+    uint8_t toneTail        : 2,         // enum toneTailMode
+            _reserved3      : 6;
+    uint16_t toneTailMs;                 // Tail length, ms
 }
 __attribute__((packed)) settings_t;
 
@@ -135,6 +159,12 @@ static const settings_t default_settings =
     4100U,
     false,                        // OOK/CW: key PA and APC together
     0U,                           // OOK/CW: no delay before first pulse
+    -110,                         // Squelch -110 dBm, the old level 4
+    0,                            // No RSSI correction on VHF
+    0,                            // No RSSI correction on UHF
+    TONE_TAIL_OFF,                // No tone tail
+    0,                            // not used
+    TONE_TAIL_DEFAULT_MS,         // Tone tail length
 };
 
 #endif /* SETTINGS_H */

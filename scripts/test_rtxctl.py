@@ -216,5 +216,40 @@ class Nvm(unittest.TestCase):
                                     b"\xaa" * len(radio.flash), no_report)
 
 
+STATUS_V1 = struct.pack("<BBIIhIBIBBIBIB", 1, 1, 145500000, 145500000, -90,
+                        1000, 1, 0, 0, 0, 0, 0, 0, 0)
+
+
+class Status(unittest.TestCase):
+    def test_old_firmware_has_no_rssi_fields(self):
+        st = rtxctl.parse_status(STATUS_V1)
+        self.assertEqual(st["rssi"], -90)
+        self.assertNotIn("raw_rssi", st)
+
+    def test_rssi_fields(self):
+        st = rtxctl.parse_status(STATUS_V1 + struct.pack("<hbbb", -95, -110,
+                                                         5, -3))
+        self.assertEqual((st["raw_rssi"], st["squelch"], st["offset_vhf"],
+                          st["offset_uhf"]), (-95, -110, 5, -3))
+
+    def test_measured_offset_of_the_rx_band(self):
+        vhf = {"rx": 145500000, "offset_vhf": 0, "offset_uhf": -3}
+        uhf = {"rx": 433500000, "offset_vhf": 7, "offset_uhf": 0}
+        self.assertEqual(rtxctl.measured_offsets(vhf, [-94, -96], -100),
+                         (-5, -3))
+        self.assertEqual(rtxctl.measured_offsets(uhf, [-110], -100),
+                         (7, 10))
+
+    def test_error_names_still_known(self):
+        self.assertIsInstance(rtxctl.status_text(-34), str)
+
+    def test_measured_offset_out_of_range(self):
+        st = {"rx": 145500000, "offset_vhf": 0, "offset_uhf": 0}
+        with self.assertRaises(rtxctl.LinkError):
+            rtxctl.measured_offsets(st, [-40], -100)
+        with self.assertRaises(rtxctl.LinkError):
+            rtxctl.measured_offsets(st, [], -100)
+
+
 if __name__ == "__main__":
     unittest.main()

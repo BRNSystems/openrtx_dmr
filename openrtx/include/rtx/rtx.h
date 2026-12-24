@@ -48,6 +48,11 @@ typedef struct
     uint8_t txPowerLevel;   /**< Master RF power level         */
     uint16_t txPowerCustom; /**< Custom 12-bit APC DAC setting  */
     uint8_t  sqlLevel;      /**< Squelch opening level         */
+#ifdef CONFIG_RSSI_CAL
+    int8_t   sqlDbm;        /**< Squelch opening level, dBm    */
+    int8_t   rssiOffsetVhf; /**< RSSI correction, VHF, dB      */
+    int8_t   rssiOffsetUhf; /**< RSSI correction, UHF, dB      */
+#endif
 
     uint16_t rxToneEn   : 1,  /**< RX CTC/DCS tone enable          */
              rxToneType : 2,  /**< RX tone type, enum toneType     */
@@ -58,6 +63,9 @@ typedef struct
              txTone     : 13; /**< TX CTCSS tone (0.1 Hz) or DCS code */
 
     bool     toneEn;
+#ifdef CONFIG_TONE_TAIL
+    uint16_t toneTailMs;    /**< FM TX tone tail in ms, 0: none */
+#endif
     bool     cwCarrierKeying;            /**< CW PA keyed, set by CW mode */
     bool     pulsePaHold;                /**< OOK/CW: PA on, key APC only */
 
@@ -208,10 +216,19 @@ bool rtx_isTransmitting();
 void rtx_task();
 
 /**
- * Get current RSSI in dBm.
+ * Get current RSSI in dBm, corrected by the RSSI offset of the band of the
+ * RX frequency when the target has CONFIG_RSSI_CAL.
  * @return RSSI value in dBm.
  */
 rssi_t rtx_getRssi();
+
+/**
+ * Get current RSSI in dBm as the radio reports it, filtered, without the
+ * correction of rtx_getRssi(): the value to compare with a signal generator
+ * when the offsets are measured.
+ * @return RSSI value in dBm.
+ */
+rssi_t rtx_getRawRssi();
 
 /**
  * Get current status of the RX squelch. This function is thread-safe and can

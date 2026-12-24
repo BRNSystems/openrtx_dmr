@@ -57,6 +57,24 @@ static rtxStatus_t rtx_cfg;
 
 static uint32_t dmrRxGroup[DMR_RX_GROUP_SIZE];
 
+#ifdef CONFIG_TONE_TAIL
+/*
+ * Tone tail length for the rtx, 0 when off. A length out of range, as an
+ * erased settings field, is the default.
+ */
+static uint16_t toneTailMs(const settings_t *settings)
+{
+    if (settings->toneTail != TONE_TAIL_ON)
+        return 0;
+
+    if ((settings->toneTailMs < TONE_TAIL_MIN_MS)
+        || (settings->toneTailMs > TONE_TAIL_MAX_MS))
+        return TONE_TAIL_DEFAULT_MS;
+
+    return settings->toneTailMs;
+}
+#endif
+
 /**
  * Fill the DMR part of the rtx configuration from the current channel, its
  * contact and the settings.
@@ -172,6 +190,11 @@ void *ui_threadFunc(void *arg)
                 rtx_cfg.txPower = masterPower;
 #endif
             rtx_cfg.sqlLevel    = state.settings.sqlLevel;
+#ifdef CONFIG_RSSI_CAL
+            rtx_cfg.sqlDbm        = state.settings.sqlDbm;
+            rtx_cfg.rssiOffsetVhf = state.settings.rssiOffsetVhf;
+            rtx_cfg.rssiOffsetUhf = state.settings.rssiOffsetUhf;
+#endif
             rtx_cfg.rxToneEn    = state.channel.fm.rxToneEn;
             rtx_cfg.rxToneType  = state.channel.fm.rxToneType;
             rtx_cfg.rxTone      = dcs_toneValue(state.channel.fm.rxToneType,
@@ -181,6 +204,9 @@ void *ui_threadFunc(void *arg)
             rtx_cfg.txTone      = dcs_toneValue(state.channel.fm.txToneType,
                                                 state.channel.fm.txTone);
             rtx_cfg.toneEn      = state.tone_enabled;
+#ifdef CONFIG_TONE_TAIL
+            rtx_cfg.toneTailMs  = toneTailMs(&state.settings);
+#endif
             rtx_cfg.pulsePaHold = state.settings.pulse_pa_hold;
 
             // Enable Tx if channel allows it and we are in UI main screen

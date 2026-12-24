@@ -90,6 +90,16 @@ bool radio_ookActive();
 #endif
 
 /**
+ * While transmitting, replace the TX CTCSS tone or DCS code by its tail
+ * signal, so that receivers close their tone squelch before the carrier
+ * drops, or bring the tone back. The carrier stays on either way. Only
+ * targets with CONFIG_TONE_TAIL implement it.
+ *
+ * @param enable: true for the tail signal, false for the channel's tone.
+ */
+void radio_setToneTail(const bool enable);
+
+/**
  * Disable both the RX and TX stages, as long as transmission of CTC/DCS code
  * and digital squelch.
  */

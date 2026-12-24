@@ -63,6 +63,7 @@
 #include "core/input.h"
 #include "core/utils.h"
 #include "core/dcs.h"
+#include "core/rssi.h"
 #include "hwconfig.h"
 #include "core/voicePromptUtils.h"
 #include "core/beeps.h"
@@ -95,6 +96,8 @@
 #define PULSE_PA_LEAD_STEP_MS 100U
 #define PULSE_PA_LEAD_MAX_MS  5000U
 #endif
+
+#define SQUELCH_SHOW_MS 2000 ///< Squelch on the mode line after a change.
 
 #ifdef CONFIG_SMS_HISTORY
 /*
@@ -426,7 +429,11 @@ const char *settings_dmr_items[] =
 const char* settings_fm_items[] =
 {
     "CTCSS Tone",
-    "CTCSS En."
+    "CTCSS En.",
+#ifdef CONFIG_TONE_TAIL
+    "Tone tail",
+    "Tail time",
+#endif
 };
 
 const char * settings_accessibility_items[] =
@@ -1349,6 +1356,70 @@ static void _ui_stepTone(const bool up)
     fm->txTone = index;
 }
 
+#ifdef CONFIG_RSSI_CAL
+/*
+ * Move the squelch by one dB, or to the dBm of the knob's old 0-15 level on a
+ * radio with an absolute knob; announce it and show it on the mode line.
+ */
+static void _ui_stepSquelch(const int8_t delta, bool *sync_rtx,
+                            const enum vpQueueFlags queueFlags)
+{
+#ifdef CONFIG_KNOB_ABSOLUTE
+    int16_t level = (int16_t)platform_getChSelector() - 1 + delta;
+    if (level < 0)
+        level = 0;
+    const int8_t sql = rssi_sqlFromLevel((uint8_t)level);
+#else
+    const int8_t sql = rssi_sqlStep(state.settings.sqlDbm, delta);
+#endif
+
+    ui_state.sql_shown_until = getTick() + SQUELCH_SHOW_MS;
+    if (sql == state.settings.sqlDbm)
+        return;
+
+    state.settings.sqlDbm = sql;
+    *sync_rtx = true;
+    vp_announceSquelch(sql, queueFlags);
+}
+#endif
+
+#ifdef CONFIG_TONE_TAIL
+/*
+ * Edit the tone tail entries of the FM settings: up and down switch the
+ * tail on and off, or change its length by one step.
+ */
+static void _ui_editToneTail(const kbd_msg_t msg, bool *sync_rtx)
+{
+    const bool down = (msg.keys & KEY_DOWN) || (msg.keys & KNOB_LEFT);
+    const bool up = (msg.keys & KEY_UP) || (msg.keys & KNOB_RIGHT);
+    settings_t *settings = &state.settings;
+
+    if (msg.keys & KEY_ENTER) {
+        ui_state.edit_mode = false;
+        return;
+    }
+
+    if ((down == false) && (up == false))
+        return;
+
+    if (ui_state.menu_selected == FM_TONE_TAIL) {
+        settings->toneTail = (settings->toneTail == TONE_TAIL_ON)
+                           ? TONE_TAIL_OFF : TONE_TAIL_ON;
+    } else {
+        uint16_t ms = settings->toneTailMs;
+        if ((ms < TONE_TAIL_MIN_MS) || (ms > TONE_TAIL_MAX_MS))
+            ms = TONE_TAIL_DEFAULT_MS;
+        if (up && (ms < TONE_TAIL_MAX_MS))
+            ms += TONE_TAIL_STEP_MS;
+        if (down && (ms > TONE_TAIL_MIN_MS))
+            ms -= TONE_TAIL_STEP_MS;
+        settings->toneTailMs = ms;
+    }
+
+    *sync_rtx = true;
+}
+#endif
+
 static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
 {
     // If there is no keyboard left and right select the menu entry to edit
@@ -1501,6 +1572,9 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
     if(msg.keys & KEY_LEFT || msg.keys & KEY_DOWN || msg.keys & KNOB_LEFT)
 #endif // PLATFORM_TTWRPLUS
     {
+#ifdef CONFIG_RSSI_CAL
+        _ui_stepSquelch(-1, sync_rtx, queueFlags);
+#else
 #ifdef CONFIG_KNOB_ABSOLUTE // If the radio has an absolute position knob
         state.settings.sqlLevel = platform_getChSelector() - 1;
 #endif // CONFIG_KNOB_ABSOLUTE
@@ -1510,6 +1584,7 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
             *sync_rtx = true;
             vp_announceSquelch(state.settings.sqlLevel, queueFlags);
         }
+#endif // CONFIG_RSSI_CAL
     }
 
 #if defined(PLATFORM_TTWRPLUS)
@@ -1518,6 +1593,9 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
     else if(msg.keys & KEY_RIGHT || msg.keys & KEY_UP || msg.keys & KNOB_RIGHT)
 #endif // PLATFORM_TTWRPLUS
     {
+#ifdef CONFIG_RSSI_CAL
+        _ui_stepSquelch(+1, sync_rtx, queueFlags);
+#else
 #ifdef CONFIG_KNOB_ABSOLUTE
         state.settings.sqlLevel = platform_getChSelector() - 1;
 #endif
@@ -1527,6 +1605,7 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
             *sync_rtx = true;
             vp_announceSquelch(state.settings.sqlLevel, queueFlags);
         }
+#endif // CONFIG_RSSI_CAL
     }
 }
 
@@ -4247,6 +4326,12 @@ void ui_updateFSM(bool *sync_rtx)
 
                             *sync_rtx = true;
                             break;
+#ifdef CONFIG_TONE_TAIL
+                        case FM_TONE_TAIL:
+                        case FM_TONE_TAIL_TIME:
+                            _ui_editToneTail(msg, sync_rtx);
+                            break;
+#endif
                     }
                 }
                 else if (msg.keys & KEY_UP || msg.keys & KNOB_LEFT)

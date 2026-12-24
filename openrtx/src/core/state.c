@@ -18,6 +18,7 @@
 #include "interfaces/delays.h"
 #include "core/crc.h"
 #include "core/cps.h"
+#include "core/rssi.h"
 #include "rtx/rtx.h"
 
 // Settings and VFO are saved once a change has been stable this long
@@ -57,6 +58,13 @@ void state_init()
     if (settingsRet < 0) {
         state.settings = default_settings;
     }
+
+#ifdef CONFIG_RSSI_CAL
+    // A block saved before the dBm squelch existed
+    rssi_checkSettings(&state.settings.sqlDbm, state.settings.sqlLevel,
+                       &state.settings.rssiOffsetVhf,
+                       &state.settings.rssiOffsetUhf);
+#endif
 
     /*
      * Try loading VFO configuration from nonvolatile memory and default to sane

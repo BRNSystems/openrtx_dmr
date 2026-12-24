@@ -77,9 +77,42 @@ public:
 
 private:
 
+    /**
+     * End the transmission: release the microphone, turn the radio off and
+     * go back to receive.
+     *
+     * @param status: pointer to the RTX status, its opStatus is updated.
+     */
+    void stopTx(rtxStatus_t *const status);
+
+#ifdef CONFIG_TONE_TAIL
+    /**
+     * Start the tone tail at PTT release, if the channel sends a tone and
+     * the tail is on: microphone off, tail signal on, carrier kept.
+     *
+     * @param status: pointer to the RTX status.
+     * @return true if the tail started, false to end the transmission now.
+     */
+    bool startTail(rtxStatus_t *const status);
+
+    /**
+     * Run the tone tail: end it when its time is up or TX is disabled, or
+     * resume the transmission if PTT is pressed again.
+     *
+     * @param status: pointer to the RTX status.
+     */
+    void updateTail(rtxStatus_t *const status);
+#endif
+
+#ifdef CONFIG_TONE_TAIL
+    long long tailEnd;  ///< Tick at which the tone tail ends.
+#endif
     bool   rfSqlOpen;   ///< Flag for RF squelch status (analog squelch).
     bool   sqlOpen;     ///< Flag for squelch status.
     bool   enterRx;     ///< Flag for RX management.
+#ifdef CONFIG_TONE_TAIL
+    bool   inTail;      ///< Transmitting the tone tail.
+#endif
     pathId rxAudioPath; ///< Audio path ID for RX
     pathId txAudioPath; ///< Audio path ID for TX
 };

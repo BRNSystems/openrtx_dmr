@@ -126,3 +126,8 @@ From `scripts/size_report.py` on the images and `linker_script_MDx.ld`
 7. FM deviation at 25 kHz (3.5 kHz reported by DB2OE).
 8. ~~The MD-UV3x0 bootloader stays in DFU for a bad initial stack
    pointer~~: confirmed 2026-12-23 (section 5a).
+9. RSSI offsets per band against a signal generator, and the squelch
+   opening within 2 dB of its dBm setting (M3,
+   `docs/progress/m3-signal-dcs.md`).
+10. Tone tail: AT1846S 0x4E CTCSS select with 0x4A = 134.40 Hz as the DCS
+    turn-off; tone off with carrier for CTCSS (M3).

@@ -111,9 +111,12 @@ void vp_announceCTCSS(const fmInfo_t *fm, const enum vpQueueFlags flags);
 void vp_announcePower(const uint32_t power, const enum vpQueueFlags flags);
 
 /**
+ * Announce the squelch level.
  *
+ * @param squelch: squelch level, 0-15, or dBm with CONFIG_RSSI_CAL.
+ * @param flags: control flags.
  */
-void vp_announceSquelch(const uint8_t squelch, const enum vpQueueFlags flags);
+void vp_announceSquelch(const int16_t squelch, const enum vpQueueFlags flags);
 
 /**
  *

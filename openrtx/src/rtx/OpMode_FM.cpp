@@ -39,6 +39,10 @@ void _setVolume()
 
 OpMode_FM::OpMode_FM() : rfSqlOpen(false), sqlOpen(false), enterRx(true)
 {
+#ifdef CONFIG_TONE_TAIL
+    tailEnd = 0;
+    inTail  = false;
+#endif
 }
 
 OpMode_FM::~OpMode_FM()
@@ -51,6 +55,9 @@ void OpMode_FM::enable()
     rfSqlOpen = false;
     sqlOpen   = false;
     enterRx   = true;
+#ifdef CONFIG_TONE_TAIL
+    inTail    = false;
+#endif
 }
 
 void OpMode_FM::disable()
@@ -64,6 +71,9 @@ void OpMode_FM::disable()
     rfSqlOpen = false;
     sqlOpen   = false;
     enterRx   = false;
+#ifdef CONFIG_TONE_TAIL
+    inTail    = false;
+#endif
 }
 
 void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
@@ -79,8 +89,12 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
     if(status->opStatus == RX)
     {
         // RF squelch mechanism
+#ifdef CONFIG_RSSI_CAL
+        rssi_t squelch = status->sqlDbm;
+#else
         // This turns squelch (0 to 15) into RSSI (-127.0dbm to -61dbm)
         rssi_t squelch = -127 + (status->sqlLevel * 66) / 15;
+#endif
         rssi_t rssi    = rtx_getRssi();
 
         // Provide a bit of hysteresis, only change state if the RSSI has
@@ -127,21 +141,25 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
         status->opStatus = TX;
     }
 
-    if(!platform_getPttStatus() && (status->opStatus == TX))
+#ifdef CONFIG_TONE_TAIL
+    if(inTail)
+        updateTail(status);
+    else if(!platform_getPttStatus() && (status->opStatus == TX))
     {
-        audioPath_release(txAudioPath);
-        radio_disableRtx();
-
-        status->opStatus = OFF;
-        enterRx = true;
-        sqlOpen = false;  // Force squelch to be redetected.
+        if(startTail(status) == false)
+            stopTx(status);
     }
+#else
+    if(!platform_getPttStatus() && (status->opStatus == TX))
+        stopTx(status);
+#endif
 
     // Led control logic
     switch(status->opStatus)
     {
         case RX:
-            if(radio_checkRxDigitalSquelch())
+            // The detector flags of a tone type not armed mean nothing
+            if((status->rxToneEn == 1) && radio_checkRxDigitalSquelch())
             {
                 platform_ledOn(GREEN);  // Red + green LEDs ("orange"): tone squelch open
                 platform_ledOn(RED);
@@ -178,3 +196,52 @@ bool OpMode_FM::rxSquelchOpen()
 {
     return sqlOpen;
 }
+
+void OpMode_FM::stopTx(rtxStatus_t *const status)
+{
+    audioPath_release(txAudioPath);
+    radio_disableRtx();
+
+    status->opStatus = OFF;
+    enterRx = true;
+    sqlOpen = false;  // Force squelch to be redetected.
+#ifdef CONFIG_TONE_TAIL
+    inTail  = false;
+#endif
+}
+
+#ifdef CONFIG_TONE_TAIL
+bool OpMode_FM::startTail(rtxStatus_t *const status)
+{
+    if((status->txToneEn == 0) || (status->toneTailMs == 0))
+        return false;
+
+    // A silent tail: the microphone goes, the carrier stays
+    audioPath_release(txAudioPath);
+    radio_setToneTail(true);
+    tailEnd = getTick() + status->toneTailMs;
+    inTail  = true;
+    return true;
+}
+
+void OpMode_FM::updateTail(rtxStatus_t *const status)
+{
+    if(status->txDisable == 1)
+    {
+        stopTx(status);
+        return;
+    }
+
+    // PTT again: tone and microphone back, the carrier never dropped
+    if(platform_getPttStatus())
+    {
+        radio_setToneTail(false);
+        txAudioPath = audioPath_request(SOURCE_MIC, SINK_RTX, PRIO_TX);
+        inTail = false;
+        return;
+    }
+
+    if(getTick() >= tailEnd)
+        stopTx(status);
+}
+#endif

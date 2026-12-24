@@ -385,6 +385,21 @@ read at boot.
 `memory` reports the heap: size, free now, and the lowest free since boot,
 whose difference is the peak use (0 on the emulator, which does not count).
 
+### 2.11a RSSI calibration and squelch
+
+With a signal generator at a known level on the RX frequency (in dBm at
+the antenna connector):
+
+```sh
+scripts/rtxctl.py freq 145.5
+scripts/rtxctl.py rssi-cal --measure -100   # sets the VHF offset
+scripts/rtxctl.py freq 433.5
+scripts/rtxctl.py rssi-cal --measure -100   # sets the UHF offset
+scripts/rtxctl.py rssi-cal 3 -2             # or set both by hand
+scripts/rtxctl.py squelch -115
+scripts/rtxctl.py status                    # RSSI, raw RSSI, offsets, squelch
+```
+
 ### 2.12 Memory use of a build
 
 ```sh
@@ -529,6 +544,8 @@ a fourth widens it to u32, keeping a one-byte payload valid.
 | 0x09 | BOOTLOADER | — | — then the radio restarts into its DFU mode and stays there until flashed (ENOTSUP, EBUSY in TX) |
 | 0x0A | CRASH_REPORT | — | text: the reset cause, then the kernel's error text of the previous run (ENOTSUP without a crash log) |
 | 0x0B | STACKS | — | per thread: name (8, null padded), stack size u32, lowest free u32; empty where not profiled |
+| 0x0B | SET_RSSI_CAL | VHF i8, UHF i8 (dB, ±50) | — (ERANGE beyond, ENOTSUP without `CONFIG_RSSI_CAL`) |
+| 0x0C | SET_SQUELCH | dBm i8 (−127 to −61) | — (ERANGE outside, ENOTSUP without `CONFIG_RSSI_CAL`) |
 | 0x10 | SEND_SMS | transport u8, destination u32, ASCII text | — |
 | 0x11 | SEND_DMR_DATA | destination u32, SAP u8, flags u8 (bit 0 group), data ≤ 500 | — then `DMR_TX_DONE` |
 | 0x12 | SEND_DMR_BURSTS | 2–41 × 12 B: data header, rate 1/2 blocks | — then `DMR_TX_DONE` |
@@ -581,7 +598,8 @@ Notes:
 
 ### 3.5 Layouts
 
-**STATUS response** (33 bytes after the status, `<BBIIhIBIBBIBIB`):
+**STATUS response** (38 bytes after the status, `<BBIIhIBIBBIBIB` then
+`<hbbb`; firmware before the dBm squelch sends only the first 33):
 
 | Field | Type | |
 |---|---|---|
@@ -597,6 +615,9 @@ Notes:
 | call active | u8 | a DMR call is received |
 | caller | u32 | its source ID |
 | events | u8 | mask enabled |
+| raw RSSI | i16 | dBm, before the band offset |
+| squelch | i8 | dBm (used with `CONFIG_RSSI_CAL`) |
+| offset VHF, UHF | i8, i8 | dB, added to the reading below / from 300 MHz |
 
 **SCREEN event:** format u8, width u16, height u16, first row u16, rows u8,
 then the rows:
