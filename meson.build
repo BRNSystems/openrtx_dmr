@@ -1461,6 +1461,10 @@ sstv_test = executable('sstv_test',
                         sources : unit_test_src + ['tests/unit/sstv.cpp'],
                         kwargs  : unit_test_opts)
 
+sstv_rx_test = executable('sstv_rx_test',
+                          sources : unit_test_src + ['tests/unit/sstv_rx.cpp'],
+                          kwargs  : unit_test_opts)
+
 sms_history_test = executable('sms_history_test',
                               sources : unit_test_src + ['tests/unit/sms_history.cpp'],
                               kwargs  : unit_test_opts)
@@ -1553,6 +1557,7 @@ test('AX.25 AFSK modulator Test', ax25_modulator_test)
 test('CW keyer Test', cw_test)
 test('Hellschreiber and DTMF Test', hell_dtmf_test)
 test('SSTV Martin M1 Test', sstv_test)
+test('SSTV RX Test', sstv_rx_test)
 test('SMS history Test', sms_history_test)
 test('TX power levels Test', tx_power_test)
 test('DCS Test', dcs_test)
