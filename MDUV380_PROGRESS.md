@@ -62,6 +62,21 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   - Modem modes to send files between radios.
   - Channels and every setting stored as files; every codeplug field
     settable on the radio.
+  - `file-browser` also creates files and folders.
+  - New branch `tools`: calculator, simple ciphers (Caesar and the
+    like), common utilities, unit conversion, and RF calculations (dBm
+    and W, VSWR and return loss, wavelength and antenna length, path
+    loss, LC resonance).
+  - New branch `pager-ook` (user, 2026-12-24, night): receive and send
+    POCSAG (512/1200/2400), decode fixed-code OOK remotes (PT2262,
+    EV1527 and the like) and more such protocols, with more options.
+    Ideas may come from the user's own project
+    `~/Documents/Programming/projects/pager` (`docs/PROTOCOLS.md`). This
+    radio has no OOK or packet engine: everything goes through the FM
+    discriminator audio (OOK by FM quieting).
+- **Merged since (single session):** `storage-to-fs` (`0013dfed`),
+  `m13-m17-extras` (`9facac3c`, host link 0x68, `rtxctl.py m17x`),
+  `sstv-save` (`bed613e5`); 64/64 tests.
 - **USB file access (user, 2026-12-24):** the PC must reach the whole
   littlefs volume (codeplug, logs, everything), over **MTP**. The USB disk
   mode (a separate FAT disk inside littlefs) was not what was meant: reverted
