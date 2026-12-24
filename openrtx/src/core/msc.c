@@ -585,6 +585,11 @@ void msc_dataOut(const uint8_t *buf, const size_t len)
     }
 }
 
+uint32_t msc_dataLeft(void)
+{
+    return hostLength - done;
+}
+
 uint32_t msc_residue(void)
 {
     return hostLength - length;

@@ -101,6 +101,7 @@ static Result run(const std::vector<uint8_t> &cb, uint32_t length, bool in,
     while (msc_phase() == MSC_PHASE_DATA_OUT) {
         size_t n = std::min(PACKET, out.size() - sent);
         REQUIRE(n > 0);
+        REQUIRE(msc_dataLeft() == out.size() - sent);
         msc_dataOut(&out[sent], n);
         sent += n;
     }

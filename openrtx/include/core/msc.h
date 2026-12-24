@@ -102,6 +102,13 @@ size_t msc_dataIn(uint8_t *buf, const size_t max);
 void msc_dataOut(const uint8_t *buf, const size_t len);
 
 /**
+ * @return bytes the PC still has to send in the data-out phase: the class
+ * driver arms its endpoint for at most this many, so that a transfer never
+ * waits past the data phase.
+ */
+uint32_t msc_dataLeft(void);
+
+/**
  * @return bytes of the data phase the device did not use: after a data-in
  * phase that ends on a whole packet with a residue, the class driver sends
  * a zero-length packet.
