@@ -507,6 +507,11 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/hostlink.c',
                'openrtx/src/core/hostlink_nvm.c',
                'openrtx/src/core/slip.c',
+               'openrtx/src/core/fs.c',
+               'openrtx/src/core/log.c',
+               'openrtx/src/core/hostlink_fs.c',
+               'openrtx/src/core/hostlink_cps.c',
+               'platform/drivers/CPS/cps_io_fs.c',
                'openrtx/src/rtx/OpMode_DMR.cpp',
                'openrtx/src/rtx/OpMode_DMR2.cpp',
                'openrtx/src/rtx/OpMode_YSF.cpp']
@@ -951,7 +956,7 @@ md3x0_opts = {
 mduv3x0_opts = {
   'sources'            : mduv3x0_src,
   'include_directories': mduv3x0_inc,
-  'dependencies'       : [codec2_dep, openambe_dep],
+  'dependencies'       : [codec2_dep, openambe_dep, littlefs_dep],
   'c_args'             : mduv3x0_args,
   'cpp_args'           : mduv3x0_args,
   'link_args'          : ['-Wl,-T../platform/mcu/STM32F4xx/linker_script_MDx.ld']
