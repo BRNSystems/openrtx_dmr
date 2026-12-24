@@ -52,15 +52,17 @@ under Open.
   symbols at 4800/s). Both halves count as filled at start; a half the
   producer did not refill since it was last sent is an underrun.
 - Slots: the n-th timeslot interrupt of the session writes the half the
-  slot after it reads, alternating from half 0. Interrupts 1 and 2 write
-  idle symbols, data from interrupt 3; the PA may be keyed from interrupt
-  2. After the last data half: two idle halves, and the session ends at
-  the third interrupt, so one idle slot goes on air after the last symbol.
-- Packing: 4 symbols per byte, the first in bits 7:6, dibits as ETSI TS
-  102 361-1 table 10.3 (+3 = 01, +1 = 00, −1 = 10, −3 = 11). The chip is a
-  DMR modem, so this is assumed, not documented, for page 2.
+  slot after it reads, alternating from half 0 (RF 10.3: slot n + 1 reads
+  0x00 when n is odd). Interrupt 1 writes idle symbols, data from
+  interrupt 2, on air from slot 3; the PA may be keyed from interrupt 2.
+  After the last data half: two idle halves, and the session ends at the
+  third interrupt, so one idle slot goes on air after the last symbol.
+- Packing: 4 symbols per byte, the first in bits 7:6 (RF 10.3), dibits as
+  ETSI TS 102 361-1 table 10.3 (+3 = 01, +1 = 00, −1 = 10, −3 = 11). The
+  mapping is assumed for page 2, not documented: verify on radio.
 - Idle: a symbol 0 packs as +1 and −1 alternating (zero mean, the smallest
-  deviation). A software choice, to compare with the RF 10.3 idle pattern.
+  deviation). The idle pattern is the profile's (RF 10.3): a software
+  choice.
 - Deviation: `scaleModulation()` scales each calibrated value by target /
   1944 Hz, clipped to 255, and reports the clip.
 - Timeslot events: the audio thread (1 ms) polls the EXTI line 0 pending
@@ -71,11 +73,15 @@ under Open.
   refused (-EBUSY) while line 0 is already unmasked, i.e. DMR runs.
 - PA: the driver does not drive PA pins. `C6000symtx_paAllowed()` says when
   the PA may be on; the radio driver uses it (M9).
-- Chip calls: `HR_C6000::startSymbolTx()` / `stopSymbolTx()` hold the
-  set-up and close sequences. Until those are documented here,
-  `startSymbolTx()` returns -ENOTSUP and the stream never starts.
+- Chip calls: `HR_C6000::startSymbolTx(idle)` / `stopSymbolTx()` hold the
+  set-up and close sequences of `docs/hardware-facts.md` 4a; idle goes into
+  both halves before the chip's own timing starts. `writeSymbols()` writes
+  a half and arms the next slot (0x41 = 0x80). Close returns to our FM
+  receive set-up, not RF's DMR one: the session runs inside an FM-type
+  OpMode.
+- 2400 symbols/s: a 4800/s stream with each symbol twice (RF 10.1); still
+  refused until M9 needs it.
 
 ## Open
-See `docs/progress/m8-hrc6000.md`: set-up and close sequences (10.3, 10.4
-rule 4), dibit mapping and bit order of page 2, idle pattern, which half
-the first slot reads, the 2400/s set-up, the 0x45/0x46 calibration pair.
+See `docs/progress/m8-hrc6000.md`: the dibit mapping of page 2, and the
+radio checks.

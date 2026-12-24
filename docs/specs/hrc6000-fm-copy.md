@@ -47,20 +47,21 @@ second radio; DMR still works after a session.
   stays low while any flag of 0x82 is set (our `dmr_UV3x0.cpp`,
   `handleEvents()`), so polling its level misses nothing. Low: read 0x82;
   with bit 1, read the new half, then clear bit 1 in 0x83.
-- Half detection, as read here from "by the last sample": at each event
-  read the last sample of both halves; the half whose last sample changed
-  since the previous event is the new one. Neither or both changed:
-  alternate from the previous one. To check against RF 10.6.
-- Layout: half 0 at page 2 0x030, half 1 right after it (0x230), read with
-  one 16-bit-address burst per half. Contiguity and the burst read with
-  16-bit addresses are assumptions (open).
+- Half detection: at each event read the last sample of both halves; the
+  half whose last sample changed since the previous event is the new one.
+  Neither or both changed: alternate from the previous one (RF 10.6).
+- Layout: half 0 at page 2 0x030, half 1 right after it at 0x230 (the
+  manual's RAM tables, RF 8.1), read with one 11-bit-address burst per
+  half; addresses auto-increment in a burst (RF 1.1).
 - Samples are swapped from big endian in place in the stream buffer; no
   extra buffer on the 512-byte audio thread stack.
 - Stall: no event for 200 ms restarts the copy (stop, start).
-- Chip calls: `HR_C6000::startFmCopy()` / `stopFmCopy()`; until the 10.6
-  values are documented here `startFmCopy()` returns -ENOTSUP.
+- Chip calls: `HR_C6000::startFmCopy()` / `stopFmCopy()`, the set-up of
+  `docs/hardware-facts.md` 4a. Start saves 0x34 and 0x81, stop writes them
+  back and returns to our FM receive set-up with the feed-through on.
+  After a transmission the copy is started again (0x40 = 0xC3, RF 10.6):
+  the OpModes stop the receive stream while they transmit.
 
 ## Open
-See `docs/progress/m8-hrc6000.md`: set-up and close values, the value of
-0x40 to restore after a transmission, contiguity of the halves, 16-bit
-burst read, I/Q inversion per band.
+See `docs/progress/m8-hrc6000.md`: I/Q inversion per band, the radio
+checks.
