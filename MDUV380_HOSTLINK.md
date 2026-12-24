@@ -367,8 +367,11 @@ scripts/rtxctl.py backup backups/2026-12-23 --verify
 ```
 
 `backup` writes one `NN-name.bin` per area and `manifest.json` (radio name,
-time, size and SHA-256 of each area). `--verify` reads each area twice; use
-it, the SPI flash takes a few minutes either way.
+time, size and SHA-256 of each area). `--verify` reads each area twice and
+names the ranges where the two reads differ; use it. With 16 reads in
+flight (3.1) the 16 MiB flash should take under a minute per read on the
+radio (estimated from the USB limits, not yet measured), 4 s on the
+emulator; it was 27 minutes before.
 
 `restore` writes one area back: only the external flash (the TYT codeplug,
 the contact and ID database, the inbox) is writable. The calibration and the
@@ -633,9 +636,17 @@ explains it.
 - Payload fields are **little endian**.
 - **Commands** come from the PC. The radio answers each with type
   `command | 0x80`, the same sequence number, and a payload starting with a
-  status byte. Send the next command only after the response: the radio
-  buffers one frame (1024 bytes on the USB side). Frames with a bad CRC get
-  no response; the PC tool waits 0.5 s and sends again, three times.
+  status byte. Frames with a bad CRC get no response; the PC tool waits
+  0.5 s and sends again, three times.
+- **Several commands in flight:** the radio takes the commands from its
+  USB buffer (1024 bytes) one after the other and answers each in turn, in
+  order, so the PC may send more before the first response. Keep the
+  frames not yet answered under 768 encoded bytes, or the buffer drops the
+  oldest. `rtxctl.py` does this only for commands that may run twice
+  (`NVM_READ`, and `NVM_WRITE` of one erased sector): up to 16 in flight,
+  and when a response is missing it sends the unanswered ones again. Every
+  firmware with the host link allows it; nothing in the protocol changed.
+  Any other command: wait for its response.
 - **Events** come from the radio unprompted, sequence 0, once enabled with
   `SET_EVENTS`. `DMR_TX_DONE` is always sent.
 - Largest command payload: **508 bytes** (`HOSTLINK_FRAME_MAX` 512 minus
