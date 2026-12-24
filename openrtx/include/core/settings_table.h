@@ -66,6 +66,7 @@ enum settingSection {
     SECTION_FOX,     ///< Fox hunt.
     SECTION_LOG,     ///< Logs.
     SECTION_STORAGE, ///< USB and files.
+    SECTION_RECORDER, ///< Voice recorder.
     SECTION_COUNT,   ///< Number of sections.
 };
 
@@ -242,6 +243,18 @@ enum settingId {
     SETTING_TEXT_SCROLL,
     SETTING_SQL_STEP,
     SETTING_SQL_AUTO_MARGIN,
+    SETTING_REC_AUTO,
+    SETTING_REC_FM,
+    SETTING_REC_M17,
+    SETTING_REC_DMR,
+    SETTING_REC_MANUAL_DIR,
+    SETTING_REC_FM_FORMAT,
+    SETTING_REC_MEMO_FORMAT,
+    SETTING_REC_FM_TX,
+    SETTING_REC_RX_STOPS_PLAY,
+    SETTING_REC_COMMIT,
+    SETTING_REC_HANG,
+    SETTING_REC_MIN_FREE,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

@@ -26,6 +26,9 @@
 #include "core/backup.h"
 #include "core/gps.h"
 #include "core/voicePrompts.h"
+#ifdef CONFIG_VOICE_RECORDER
+#include "core/recorder.h"
+#endif
 
 #if defined(PLATFORM_TTWRPLUS)
 #include "pmu.h"
@@ -466,6 +469,11 @@ void create_threads()
 {
     // Create RTX state mutex
     pthread_mutex_init(&rtx_mutex, NULL);
+
+    #ifdef CONFIG_VOICE_RECORDER
+    // Before the rtx thread, which hands it frames; off if it fails
+    recorder_init();
+    #endif
 
     // Create rtx radio thread
     pthread_attr_t rtx_attr;

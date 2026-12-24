@@ -457,6 +457,11 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/settings_help.c',
              'openrtx/src/core/channel_text.c',
              'openrtx/src/core/hostlink_config.c',
+             'openrtx/src/core/rec_file.c',
+             'openrtx/src/core/rec_queue.c',
+             'openrtx/src/core/rec_capture.c',
+             'openrtx/src/core/recorder.c',
+             'openrtx/src/core/hostlink_recorder.c',
              'platform/drivers/CPS/cps_io_fs.c']
 
 linux_inc = ['platform/targets/linux',
@@ -605,6 +610,11 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/settings_file.c',
                'openrtx/src/protocols/data/sms_history_file.c',
                'openrtx/src/core/userdb.c',
+               'openrtx/src/core/rec_file.c',
+               'openrtx/src/core/rec_queue.c',
+               'openrtx/src/core/rec_capture.c',
+               'openrtx/src/core/recorder.c',
+               'openrtx/src/core/hostlink_recorder.c',
                'openrtx/src/rtx/OpMode_DMR.cpp',
                'openrtx/src/rtx/OpMode_DMR2.cpp',
                'openrtx/src/rtx/OpMode_YSF.cpp']
@@ -1640,6 +1650,13 @@ fs_path_test = executable('fs_path_test',
 file_browser_test = executable('file_browser_test',
                                sources : unit_test_src + ['tests/unit/file_browser.cpp'],
                                kwargs  : unit_test_opts)
+rec_file_test = executable('rec_file_test',
+                           sources : unit_test_src + ['tests/unit/rec_file.cpp'],
+                           kwargs  : unit_test_opts)
+
+rec_queue_test = executable('rec_queue_test',
+                            sources : unit_test_src + ['tests/unit/rec_queue.cpp'],
+                            kwargs  : unit_test_opts)
 
 log_test = executable('log_test',
                       sources : unit_test_src + ['tests/unit/log.cpp'],
@@ -1855,6 +1872,8 @@ test('Tools Test', tools_test)
 test('Text Edit Test', text_edit_test)
 test('File Browser Test', file_browser_test)
 test('Log Test', log_test)
+test('Recording File Test', rec_file_test)
+test('Recorder Queue Test', rec_queue_test)
 test('Host Link FS Test', hostlink_fs_test)
 test('Codeplug File Test', cps_fs_test)
 test('Host Link Codeplug Test', hostlink_cps_test)

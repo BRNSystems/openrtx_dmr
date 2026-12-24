@@ -18,6 +18,10 @@
 #include "core/state.h"
 #include "core/utils.h"
 #include "rtx/rtx.h"
+#include "core/rec_file.h"
+#ifdef CONFIG_VOICE_RECORDER
+#include "core/recorder.h"
+#endif
 
 #ifdef PLATFORM_MOD17
 #include "calibration/calibInfo_Mod17.h"
@@ -42,7 +46,74 @@ static constexpr uint8_t commandLengths[] = { 6, 12, 25, 25 };
 static constexpr uint16_t busyWaitMs[] = { 0, 2000, 5000, 10000 };
 #endif
 
-OpMode_M17::OpMode_M17() : startRx(false), startTx(false), locked(false),
+static constexpr size_t C2_FRAME_BYTES = 8;  // Codec2 3200, 20 ms
+
+/*
+ * The PTT of a voice stream: the key, or a recording sent
+ * (core/recorder.h), which transmits like a held key.
+ */
+static bool voicePtt()
+{
+#ifdef CONFIG_VOICE_RECORDER
+    return platform_getPttStatus() || recorder_sending();
+#else
+    return platform_getPttStatus();
+#endif
+}
+
+/*
+ * Two Codec2 frames of the recording sent. A frame not read yet is sent as
+ * silence. Returns false at the end of the recording.
+ */
+static bool recordingFrames(uint8_t *data)
+{
+#ifdef CONFIG_VOICE_RECORDER
+    bool more = true;
+
+    for (size_t i = 0; i < 2; i++) {
+        uint8_t *half = data + (i * C2_FRAME_BYTES);
+        const int ret = recorder_txPeek(half, C2_FRAME_BYTES);
+        if (ret == 0) {
+            recorder_txDrop();
+            continue;
+        }
+        memset(half, 0, C2_FRAME_BYTES);
+        if (ret == -ENODATA)
+            more = false;
+    }
+
+    return more && recorder_sending();
+#else
+    memset(data, 0, 2 * C2_FRAME_BYTES);
+    return false;
+#endif
+}
+
+/*
+ * Hand stream frames to the voice recorder.
+ */
+static void recordFrames(const uint8_t *data, const char *callsign,
+                         const uint8_t flags)
+{
+#ifdef CONFIG_VOICE_RECORDER
+    struct recCall call;
+
+    memset(&call, 0, sizeof(call));
+    call.mode   = OPMODE_M17;
+    call.flags  = flags;
+    call.format = REC_FORMAT_CODEC2;
+    strncpy(call.callsign, callsign, REC_CALLSIGN_SIZE);
+    recorder_frame(&call, data);
+    recorder_frame(&call, data + C2_FRAME_BYTES);
+#else
+    (void) data;
+    (void) callsign;
+    (void) flags;
+#endif
+}
+
+OpMode_M17::OpMode_M17() : startRx(false), startTx(false), txFromFile(false),
+                           locked(false),
                            dataValid(false), extendedCall(false),
                            invertTxPhase(false), invertRxPhase(false),
                            smsFrameCount(0), smsFrameIndex(0), packetTx(false)
@@ -275,7 +346,7 @@ void OpMode_M17::offState(rtxStatus_t *const status)
         return;
     }
 
-    if(platform_getPttStatus() && (status->txDisable == 0))
+    if(voicePtt() && (status->txDisable == 0))
     {
         startTx = true;
         #ifdef CONFIG_M17_BERT
@@ -419,6 +490,7 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
                     StreamFrame sf = decoder.getStreamFrame();
                     codec_pushFrame(sf.data(),     false);
                     codec_pushFrame(sf.data() + 8, false);
+                    recordFrames(sf.data(), status->M17_src, REC_FLAG_RX);
                 }
             }
         }
@@ -436,7 +508,7 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
     #ifdef CONFIG_M17_DEST
     smsRequest |= commandPending;
     #endif
-    if(platform_getPttStatus() || smsRequest)
+    if(voicePtt() || smsRequest)
     {
         demodulator.stopBasebandSampling();
         locked = false;
@@ -531,8 +603,13 @@ void OpMode_M17::txState(rtxStatus_t *const status)
         encoder.reset();
         encoder.encodeLsf(lsf, m17Frame);
 
-        txAudioPath = audioPath_request(SOURCE_MIC, SINK_MCU, PRIO_TX);
-        codec_startEncode(txAudioPath);
+        // A recording sent needs neither the microphone nor the encoder
+        txFromFile = voicePtt() && !platform_getPttStatus();
+        if(!txFromFile)
+        {
+            txAudioPath = audioPath_request(SOURCE_MIC, SINK_MCU, PRIO_TX);
+            codec_startEncode(txAudioPath);
+        }
         radio_enableTx();
 
         modulator.invertPhase(invertTxPhase);
@@ -543,13 +620,21 @@ void OpMode_M17::txState(rtxStatus_t *const status)
     payload_t dataFrame;
     bool      lastFrame = false;
 
-    // Wait until there are 16 bytes of compressed speech, then send them
-    codec_popFrame(dataFrame.data(),     true);
-    codec_popFrame(dataFrame.data() + 8, true);
-
-    if(platform_getPttStatus() == false)
+    if(txFromFile)
     {
-        lastFrame = true;
+        lastFrame = !recordingFrames(dataFrame.data());
+    }
+    else
+    {
+        // Wait until there are 16 bytes of compressed speech, then send them
+        codec_popFrame(dataFrame.data(),     true);
+        codec_popFrame(dataFrame.data() + 8, true);
+        lastFrame = !platform_getPttStatus();
+        recordFrames(dataFrame.data(), state.settings.callsign, REC_FLAG_TX);
+    }
+
+    if(lastFrame)
+    {
         startRx   = true;
         status->opStatus = OFF;
     }

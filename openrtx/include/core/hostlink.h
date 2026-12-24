@@ -201,6 +201,9 @@ enum hostlinkCmd {
     /// Operation (1), enum hostlinkConfigOp in core/hostlink_config.h: read
     /// the text configuration files again. -ENOTSUP without them.
     HOSTLINK_CMD_CONFIG = 0x69,
+    /// Operation (1), enum hostlinkRecorderOp in core/hostlink_recorder.h:
+    /// the voice recorder. -ENOTSUP without it.
+    HOSTLINK_CMD_RECORDER = 0x6A,
 
     /*
      * File system commands (core/hostlink_fs.h), 0x50 to 0x5F: the range of
@@ -416,6 +419,9 @@ enum hostlinkEvent {
     /// transmission or an FM copy starts or ends, or the copy restarts.
     /// HOSTLINK_EVENTS_C6000.
     HOSTLINK_EVT_C6000 = 0x4C,
+    /// hostlink_recorderStatus(), whenever the recorder's state, flags or
+    /// file change: a few per over, sent whatever the event mask.
+    HOSTLINK_EVT_RECORDER = 0x4D,
 };
 
 /**

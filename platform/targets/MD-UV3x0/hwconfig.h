@@ -163,6 +163,9 @@ extern const struct Adc adc1;
 /* Main menu > Files, ui_files.c; needs CONFIG_FLASH_FS */
 #define CONFIG_FILE_BROWSER
 
+/* Voice recorder, core/recorder.h; needs CONFIG_FLASH_FS */
+#define CONFIG_VOICE_RECORDER
+
 /* MONI + a key saves the screen to /screens, core/screenshot.h */
 #define CONFIG_SCREENSHOT
 

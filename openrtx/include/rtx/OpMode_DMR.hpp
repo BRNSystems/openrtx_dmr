@@ -182,6 +182,7 @@ private:
     bool linkOk;                       ///< DMR link layer is running.
     bool codecOk;                      ///< Vocoder is available.
     bool transmitting;                 ///< PTT transmission in progress.
+    bool txFromFile;                   ///< TX sends a recording, no mic.
     bool callActive;                   ///< Voice call being received.
     bool rxSynced;                     ///< Locked on a DMR signal.
     uint16_t encoderStarts;            ///< Encoder starts in this TX.

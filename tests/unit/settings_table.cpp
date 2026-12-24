@@ -180,6 +180,18 @@ static const char *const NAMES[] = {
     "text_scroll",
     "sql_step",
     "sql_auto_margin",
+    "rec_auto",
+    "rec_fm",
+    "rec_m17",
+    "rec_dmr",
+    "rec_manual_dir",
+    "rec_fm_format",
+    "rec_memo_format",
+    "rec_fm_tx",
+    "rec_rx_stops_play",
+    "rec_commit",
+    "rec_hang",
+    "rec_min_free",
 };
 
 static bool isNumber(const struct settingInfo *info)
