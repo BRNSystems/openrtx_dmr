@@ -167,6 +167,15 @@ extern const struct Adc adc1;
  */
 #define CONFIG_USB_MTP
 
+/* Event log of the overs on the file system, core/eventlog.h */
+#define CONFIG_EVENT_LOG
+
+/* Repeater shifts of the band plans, core/bandplan.h */
+#define CONFIG_BANDPLAN
+
+/* TX status line and TX timer, ui/default/ui_main.c */
+#define CONFIG_TX_STATUS
+
 /* TX power levels, in mW: the Plus 10W offers 1W, 5W and 10W */
 #ifdef PLATFORM_MDUV3x0P
 #define CONFIG_TX_POWER_LOW 1000
