@@ -16,6 +16,9 @@
 #include "ui/ui_strings.h"
 #include "core/utils.h"
 #include "ui/utils.h"
+#ifdef CONFIG_SSTV_RX
+#include "rtx/sstv_rx.h"
+#endif
 
 /*
  * Longest text of a fitted line, which is cut to the screen width anyway.
@@ -304,11 +307,23 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
         }
     #endif
 #ifdef CONFIG_SSTV
-        case OPMODE_SSTV:
+        case OPMODE_SSTV: {
+#ifdef CONFIG_SSTV_RX
+            struct sstvRxStatus sstvStatus;
+            sstvRx_getStatus(&sstvStatus);
+            if ((sstvStatus.headers > 0) && (sstvStatus.supported == 0)) {
+                _ui_printFitted(layout.line2_pos, layout.line2_font,
+                                TEXT_ALIGN_CENTER, color_white,
+                                _ui_lineWidth(), "SSTV VIS %u: no mode",
+                                sstvStatus.vis);
+                break;
+            }
+#endif
             gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
                       color_white, "SSTV M1 %s",
                       state.sstvScreenshot ? "screen" : "test card");
             break;
+        }
 #endif
     #ifdef CONFIG_APRS
         case OPMODE_APRS:
@@ -629,6 +644,51 @@ void _ui_drawMainVFO(ui_state_t* ui_state)
 
     _ui_drawMainBottom();
 }
+
+#ifdef CONFIG_SSTV_RX
+static void _ui_drawSstvRow(uint16_t row, const uint16_t *pixels)
+{
+    for (uint16_t x = 0; x < SSTV_RX_WIDTH; x++) {
+        const uint16_t px = pixels[x];
+        const color_t color = { (px >> 8) & 0xF8, (px >> 3) & 0xFC,
+                                (px << 3) & 0xF8, 255 };
+        const point_t pos = { (int16_t)x, (int16_t)row };
+
+        gfx_setPixel(pos, color);
+    }
+}
+
+bool _ui_drawSstvPicture(ui_state_t *ui_state, bool *drawn)
+{
+    struct sstvRxStatus status;
+    sstvRx_getStatus(&status);
+    *drawn = false;
+
+    const bool mainScreen = (last_state.ui_screen == MAIN_VFO)
+                         || (last_state.ui_screen == MAIN_MEM);
+    if ((last_state.channel.mode != OPMODE_SSTV) || !mainScreen) {
+        // A picture that started elsewhere is not shown
+        ui_state->sstv_pictures = status.pictures;
+        ui_state->sstv_picture = false;
+        return false;
+    }
+
+    if (status.pictures != ui_state->sstv_pictures) {
+        ui_state->sstv_pictures = status.pictures;
+        ui_state->sstv_picture = true;
+        gfx_clearScreen();
+        *drawn = true;
+    }
+
+    if (!ui_state->sstv_picture)
+        return false;
+
+    if (sstvRx_popRows(_ui_drawSstvRow) > 0)
+        *drawn = true;
+
+    return true;
+}
+#endif
 
 void _ui_drawMainVFOInput(ui_state_t* ui_state)
 {

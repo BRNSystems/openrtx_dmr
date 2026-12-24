@@ -2334,6 +2334,14 @@ void ui_updateFSM(bool *sync_rtx)
         // unless is the MONI key for the MACRO functions
         if (_ui_exitStandby(now) && !(msg.keys & KEY_MONI))
             return;
+#ifdef CONFIG_SSTV_RX
+        // The first key press closes a received SSTV picture
+        if (ui_state.sstv_picture && (msg.keys != 0))
+        {
+            ui_state.sstv_picture = false;
+            return;
+        }
+#endif
         // If MONI is pressed, activate MACRO functions
         bool moniPressed = msg.keys & KEY_MONI;
         if(moniPressed || macro_latched)
@@ -4442,6 +4450,14 @@ bool ui_updateGUI()
     if (!standby && (progress != previous_progress))
         redraw_needed = true;
     previous_progress = progress;
+#endif
+#ifdef CONFIG_SSTV_RX
+    bool sstvDrawn;
+    if (_ui_drawSstvPicture(&ui_state, &sstvDrawn))
+    {
+        redraw_needed = false;
+        return sstvDrawn;
+    }
 #endif
     if(redraw_needed == false)
         return false;
