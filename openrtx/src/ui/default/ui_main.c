@@ -670,15 +670,16 @@ bool _ui_drawSstvPicture(ui_state_t *ui_state, bool *drawn)
         // A picture that started elsewhere is not shown
         ui_state->sstv_pictures = status.pictures;
         ui_state->sstv_picture = false;
-        return false;
-    }
-
-    if (status.pictures != ui_state->sstv_pictures) {
+    } else if (status.pictures != ui_state->sstv_pictures) {
         ui_state->sstv_pictures = status.pictures;
         ui_state->sstv_picture = true;
         gfx_clearScreen();
         *drawn = true;
     }
+
+    // For the host link, which reads the picture back from the screen
+    if (ui_state->sstv_picture != (status.shown != 0))
+        sstvRx_setShown(ui_state->sstv_picture);
 
     if (!ui_state->sstv_picture)
         return false;
