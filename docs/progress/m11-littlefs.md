@@ -61,11 +61,28 @@ Stage 2, from the user's answers of 2026-12-24 (see "Stage 2" below).
   `openrtx_mduv3x0p_mod`), `meson test` passes at each (37 rising to 42),
   `test_rtxctl.py` passes at each scripts commit (14, 24, 31 tests).
 - Stage 2 answers applied: 3.3a row copied, `--full-compare`.
-- In progress: stage 3, mass storage (`CONFIG_USB_MSC`, off by default).
-- Spec: docs/specs/flash-files.md "Mass storage" (stage 3 design).
-- Next step: `core/msc.c` (BOT and SCSI over chunk files) with Catch2
-  tests, then the `usb_disk_size` setting, then the STM32 class driver and
-  the menu entry.
+- Stage 3, mass storage (`CONFIG_USB_MSC`, not defined anywhere yet):
+  spec (flash-files.md "Mass storage"); `core/msc.c` BOT and SCSI over
+  4 KB chunk files in `/usb/disk/HH/CC`, `USB Disk Test` (5 cases);
+  setting `usb_disk_size` (1-8 MB, 2 MB); `interfaces/usb_disk.h` and the
+  STM32 class driver `usb_msc.cpp` (built into the MD-UV3x0 images, never
+  called: +16 B, the serial write guard). Builds at every commit; 43 tests.
+- In progress: nothing uncommitted.
+- Next step for mass storage, in order:
+  1. ui: Settings > Radio "USB Disk" entry under `CONFIG_USB_MSC`
+     (string appended to every language table): on entry
+     `usbDisk_start(msc_diskSectors(state.settings.usb_disk_size))`, a
+     screen "USB disk: connect to the PC", Back or `usbDisk_ejected()`
+     calls `usbDisk_stop()`; "USB Disk Size" choice for the setting.
+  2. Measure the disk thread stack with `-fstack-usage` (build_su, the
+     stackdepth.py method) and set `DISK_THREAD_STKSIZE` (3072 now, a
+     guess) from it.
+  3. `CONFIG_USB_MSC` in platform/targets/MD-UV3x0/hwconfig.h, off
+     (commented) by default; a scratch ARM build with it defined.
+  4. Docs: MDUV380_HOSTLINK.md tutorial; radio checks: enumeration on
+     Linux, Windows (bcdDevice 2.01 for the disk), FAT format, copy,
+     eject, power cut while writing; IRQ wakeup latency (no forced
+     reschedule from the USB interrupt).
 
 ## Settings added in M11
 
