@@ -168,10 +168,12 @@ enum hostlinkDualOp {
     HOSTLINK_DUAL_SELECT = 1,
     /// On (1, 0 or 1): dual watch on or off.
     HOSTLINK_DUAL_ENABLE = 2,
-    /// -, then on (1), mode (1), quiet time (2), interval (2).
+    /// -, then on (1), mode (1), quiet time (2), interval (2), hold time
+    /// (2, 500 - 10000), settling time (2, 30 - 500, multiple of 10), alert
+    /// (1, enum dualAlert), PTT while holding (1, enum dualPtt).
     HOSTLINK_DUAL_GET = 3,
-    /// On (1), mode (1), quiet time (2), interval (2): stored in the
-    /// settings.
+    /// The response of HOSTLINK_DUAL_GET, or its first 6 bytes: stored in
+    /// the settings.
     HOSTLINK_DUAL_SET = 4,
 };
 

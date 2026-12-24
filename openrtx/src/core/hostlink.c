@@ -700,6 +700,14 @@ static int cmdSendSms(const uint8_t *arg, const size_t len)
 }
 
 #ifdef CONFIG_DUAL_WATCH
+/**
+ * Sizes of the HOSTLINK_DUAL_SET payload: all settings, or the first ones.
+ */
+enum dualSettingsBytes {
+    DUAL_SETTINGS_SHORT = 6,
+    DUAL_SETTINGS_BYTES = 12,
+};
+
 /*
  * HOSTLINK_DUAL_STATUS payload, under the state mutex.
  */
@@ -743,9 +751,39 @@ static void dualChanged(const uint8_t event)
     channelChanged();
 }
 
+/*
+ * HOSTLINK_DUAL_GET payload, under the state mutex.
+ */
+static size_t dualSettings(uint8_t *p)
+{
+    const settings_t *s = &state.settings;
+
+    p[0] = s->dualWatch;
+    p[1] = s->dualMode;
+    putLe16(p + 2, s->dualQuiet * DUAL_SETTING_STEP_MS);
+    putLe16(p + 4, s->dualInterval * DUAL_SETTING_STEP_MS);
+    putLe16(p + 6, s->dualHang * DUAL_SETTING_STEP_MS);
+    putLe16(p + 8, s->dualGuard * DUAL_GUARD_STEP_MS);
+    p[10] = s->dualAlert;
+    p[11] = s->dualPtt;
+    return DUAL_SETTINGS_BYTES;
+}
+
+static bool dualGuardOk(const uint16_t ms)
+{
+    return (ms >= DUAL_GUARD_MIN_MS) && (ms <= DUAL_GUARD_MAX_MS)
+        && ((ms % DUAL_GUARD_STEP_MS) == 0);
+}
+
 static int dualSet(const uint8_t *arg, const size_t len)
 {
-    if ((len != 6) || (arg[0] > 1) || (arg[1] > DUAL_STAY))
+    const bool all = (len == DUAL_SETTINGS_BYTES);
+
+    if (((len != DUAL_SETTINGS_SHORT) && !all) || (arg[0] > 1)
+        || (arg[1] > DUAL_STAY))
+        return -EINVAL;
+
+    if (all && ((arg[10] > DUAL_ALERT_NEVER) || (arg[11] > DUAL_PTT_HEARD)))
         return -EINVAL;
 
     const uint16_t quiet = getLe16(arg + 2);
@@ -753,11 +791,22 @@ static int dualSet(const uint8_t *arg, const size_t len)
     if ((dualTimeOk(quiet) == false) || (dualTimeOk(interval) == false))
         return -ERANGE;
 
+    if (all && ((dualTimeOk(getLe16(arg + 6)) == false)
+                || (dualGuardOk(getLe16(arg + 8)) == false)))
+        return -ERANGE;
+
     pthread_mutex_lock(&state_mutex);
-    state.settings.dualWatch = arg[0];
-    state.settings.dualMode = arg[1];
-    state.settings.dualQuiet = quiet / DUAL_SETTING_STEP_MS;
-    state.settings.dualInterval = interval / DUAL_SETTING_STEP_MS;
+    settings_t *s = &state.settings;
+    s->dualWatch = arg[0];
+    s->dualMode = arg[1];
+    s->dualQuiet = quiet / DUAL_SETTING_STEP_MS;
+    s->dualInterval = interval / DUAL_SETTING_STEP_MS;
+    if (all) {
+        s->dualHang = getLe16(arg + 6) / DUAL_SETTING_STEP_MS;
+        s->dualGuard = getLe16(arg + 8) / DUAL_GUARD_STEP_MS;
+        s->dualAlert = arg[10];
+        s->dualPtt = arg[11];
+    }
     dualChanged(DUAL_EVENT_SETTINGS);
     return 0;
 }
@@ -794,13 +843,8 @@ static int cmdDualWatch(const uint8_t *arg, const size_t len, uint8_t *resp,
             return 0;
         case HOSTLINK_DUAL_GET:
             pthread_mutex_lock(&state_mutex);
-            resp[0] = state.settings.dualWatch;
-            resp[1] = state.settings.dualMode;
-            putLe16(resp + 2, state.settings.dualQuiet * DUAL_SETTING_STEP_MS);
-            putLe16(resp + 4,
-                    state.settings.dualInterval * DUAL_SETTING_STEP_MS);
+            *respLen = dualSettings(resp);
             pthread_mutex_unlock(&state_mutex);
-            *respLen = 6;
             return 0;
         case HOSTLINK_DUAL_SET:
             return dualSet(p, n);
