@@ -196,7 +196,8 @@ shared files) or by leaving its flag undefined.
   `core/log.c`, the codeplug backend on files, `core/recorder.c`,
   `ui_files.c`, `hostlink.c`, `rtxctl.py`.
 - Depends on: the restart bug fixed and a full backup made (M1 radio checks);
-  the mass storage choice. Budget: 15 KB flash, 2 KB RAM while open.
+  the PC access to the volume: MTP (`docs/specs/mtp.md`, `CONFIG_USB_MTP`).
+  Budget: 15 KB flash, 2 KB RAM while open.
 - Host tests: the file system on a RAM device with power cuts injected.
   Radio: record and play an M17 and a DMR call.
 - Rollback: `CONFIG_FLASH_FS`, `CONFIG_VOICE_RECORDER`.

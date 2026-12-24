@@ -135,7 +135,7 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   | `m4-scan` | `m3-signal-dcs` | done on the host (tip `d4afc5b6`): scan engine (CONFIG_SCAN), VFO/MEM scan, nuisance delete, `rxActivity` flag; +2.9 KB flash, +360 B CCM; 7 questions, 5 radio checks |
 | `m5-dual-watch` | `m4-scan` | started 2026-12-24 (worktree `.claude/worktrees/m5-dual-watch`) |
 | `m6-scope-foxhunt` | `m3-signal-dcs` | started 2026-12-24 (worktree `.claude/worktrees/m6-scope-foxhunt`) |
-| `m11-littlefs` | `89802ffc` | stage 2 done `d01706aa`, all 31 commits bisectable: log thread (3 KB stack), log settings, 16 MiB emulator volume, codeplug in files (`/cps/`), `rtxctl migrate` gated on a fresh verified backup + `--yes`, FS_UNMOUNT before raw writes; never formats at boot (no volume = TYT codeplug as before); calibration is in the security registers. Merge after M4/M5: regenerate `voiceprompts.vpc`, add the log thread to `rtxctl stacks`. Next: mass storage. Inbox in RAM while mounted until storage-on-fs |
+| `m11-littlefs` | `89802ffc` | stage 2 done `d01706aa`, all 31 commits bisectable: log thread (3 KB stack), log settings, 16 MiB emulator volume, codeplug in files (`/cps/`), `rtxctl migrate` gated on a fresh verified backup + `--yes`, FS_UNMOUNT before raw writes; never formats at boot (no volume = TYT codeplug as before); calibration is in the security registers. Merge after M4/M5: regenerate `voiceprompts.vpc`, add the log thread to `rtxctl stacks`. Next: the PC's access to the volume (MTP, branch `mtp`). Inbox in RAM while mounted until storage-on-fs |
 
   **Queued after M11 (user, 2026-12-24):** move all storage to the file
   system: settings, the message inboxes (today at SPI flash 0xF00000),
@@ -195,8 +195,9 @@ Most important first; the same list closes the plan review.
 2. Is SPI flash 0xF00000-0xF3FFFF free on your radio, i.e. does the TYT
    CSV user-ID database stop below it? (The inbox writes there today.)
 3. ~~File system~~: littlefs over the whole SPI flash, the TYT codeplug
-   migrated into files (decided 2026-12-23). Open: the mass storage option
-   (`docs/specs/flash-files.md`, "Mass storage").
+   migrated into files (decided 2026-12-23). The PC sees the whole volume
+   over USB as an MTP device (decided 2026-12-24, `docs/specs/mtp.md`); the
+   FAT disk image design was reverted.
 4. May the DCS code written while reading RadioFoundry's driver stay after a
    clean-room review, or should it be rewritten from the spec now?
 5. Vocoder libraries: import mbelib-neo's AMBE 3600x2400 (D-STAR) and IMBE

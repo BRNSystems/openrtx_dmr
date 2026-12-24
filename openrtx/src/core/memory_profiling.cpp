@@ -13,9 +13,9 @@
 #include <pthread.h>
 
 /*
- * Ten threads register today (ui, main, rtx, hostlink, log, the codec2 and
- * AMBE encoders and decoders, SSTV RX); the host link report has room for
- * 16 (STACKS_MAX in core/hostlink.c), 12 bytes each.
+ * Eleven threads register today (ui, main, rtx, hostlink, log, MTP, the
+ * codec2 and AMBE encoders and decoders, SSTV RX); the host link report has
+ * room for 16 (STACKS_MAX in core/hostlink.c), 12 bytes each.
  */
 #define MAX_THREADS 16
 

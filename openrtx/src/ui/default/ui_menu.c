@@ -23,6 +23,9 @@
 #include "ui/ui_strings.h"
 #include "core/voicePromptUtils.h"
 #include "core/log.h"
+#ifdef CONFIG_USB_MTP
+#include "interfaces/usb_files.h"
+#endif
 
 #ifdef PLATFORM_TTWRPLUS
 #include "drivers/baseband/SA8x8.h"
@@ -630,6 +633,15 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
 #ifdef CONFIG_YSF
         case R_YSF_PREAMBLE:
             _ui_getTuningValue(buf, max_len, TUNE_YSF_PREAMBLE);
+            return 0;
+#endif
+#ifdef CONFIG_USB_MTP
+        case R_USB_FILES:
+            buf[0] = '\0';
+            return 0;
+        case R_USB_FILES_END:
+            sniprintf(buf, max_len, "%s",
+                      last_state.settings.usbFilesExit ? "PC Close" : "Back");
             return 0;
 #endif
     }
@@ -2246,6 +2258,21 @@ void _ui_drawSettingsReset2Defaults(ui_state_t* ui_state)
 
     drawcnt++;
 }
+
+#ifdef CONFIG_USB_MTP
+void _ui_drawSettingsUsbFiles(void)
+{
+    const char *text = usbFiles_active() ? currentLanguage->usbFilesConnect
+                                         : currentLanguage->usbFilesNoFs;
+
+    gfx_clearScreen();
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              color_white, currentLanguage->usbFiles);
+    gfx_printLine(1, 2, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
+                  layout.horizontal_pad, layout.top_font,
+                  TEXT_ALIGN_CENTER, color_white, text);
+}
+#endif
 
 void _ui_drawSettingsRadio(ui_state_t* ui_state)
 {
