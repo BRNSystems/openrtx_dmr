@@ -102,6 +102,7 @@ typedef struct
     uint8_t toneTail        : 2,         // enum toneTailMode
             _reserved3      : 6;
     uint16_t toneTailMs;                 // Tail length, ms
+    bool sstv_rx_speaker;                // SSTV: received audio on the speaker
 }
 __attribute__((packed)) settings_t;
 
@@ -165,6 +166,7 @@ static const settings_t default_settings =
     TONE_TAIL_OFF,                // No tone tail
     0,                            // not used
     TONE_TAIL_DEFAULT_MS,         // Tone tail length
+    false,                        // SSTV: decode without the speaker
 };
 
 #endif /* SETTINGS_H */

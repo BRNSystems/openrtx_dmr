@@ -157,6 +157,46 @@ enum hostlinkCmd {
     /// -ENOTSUP in an area without HOSTLINK_NVM_WRITE, -EBUSY while
     /// transmitting.
     HOSTLINK_CMD_NVM_WRITE = 0x33,
+    /// Op (1), enum hostlinkSstvOp, then its arguments: SSTV receive, see
+    /// the operations. -ENOTSUP without SSTV receive.
+    HOSTLINK_CMD_SSTV = 0x64,
+};
+
+/**
+ * Operations of HOSTLINK_CMD_SSTV. The status is HOSTLINK_SSTV_STATUS_BYTES:
+ * flags (1), enum hostlinkSstvFlag, VIS code (1), pictures started (2), rows
+ * received of the last picture (2), its last row (2), mode (8, null padded).
+ */
+enum hostlinkSstvOp {
+    /// -: the status.
+    HOSTLINK_SSTV_STATUS = 0x00,
+    /// Row (1), below CONFIG_SCREEN_HEIGHT: the status, then that row of the
+    /// screen as CONFIG_SCREEN_WIDTH RGB565 pixels (2 each), read back from
+    /// the framebuffer: the picture only while HOSTLINK_SSTV_SHOWN is set.
+    HOSTLINK_SSTV_ROW = 0x01,
+    /// -: speaker (1, 0 or 1), TX source (1, 0 test card, 1 screen).
+    HOSTLINK_SSTV_GET_SETTINGS = 0x02,
+    /// Speaker (1), TX source (1), as HOSTLINK_SSTV_GET_SETTINGS.
+    HOSTLINK_SSTV_SET_SETTINGS = 0x03,
+};
+
+#define HOSTLINK_SSTV_STATUS_BYTES 16 ///< Status of HOSTLINK_CMD_SSTV.
+
+/**
+ * Flags of the HOSTLINK_CMD_SSTV status.
+ */
+enum hostlinkSstvFlag {
+    HOSTLINK_SSTV_SHOWN = 0x01,     ///< The last picture is on the screen.
+    HOSTLINK_SSTV_RECEIVING = 0x02, ///< The last picture is still arriving.
+    HOSTLINK_SSTV_SUPPORTED = 0x04, ///< The last VIS code is a known mode.
+};
+
+/**
+ * Kinds of HOSTLINK_EVT_SSTV.
+ */
+enum hostlinkSstvEvent {
+    HOSTLINK_SSTV_START = 0x00, ///< A picture starts.
+    HOSTLINK_SSTV_END = 0x01,   ///< The picture ended or was cut off.
 };
 
 /**
@@ -189,6 +229,10 @@ enum hostlinkEvent {
     /// HOSTLINK_AUDIO_SAMPLES samples, 16 bit signed, 8 kHz: received audio
     /// of the digital voice modes. HOSTLINK_EVENTS_AUDIO.
     HOSTLINK_EVT_AUDIO = 0x45,
+    /// Kind (1), enum hostlinkSstvEvent, then the HOSTLINK_CMD_SSTV status:
+    /// an SSTV picture started or ended. Sent whatever the event mask, as
+    /// pictures are minutes apart.
+    HOSTLINK_EVT_SSTV = 0x49,
 };
 
 /**

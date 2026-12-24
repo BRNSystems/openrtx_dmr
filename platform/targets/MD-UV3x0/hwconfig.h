@@ -88,6 +88,7 @@ extern const struct Adc adc1;
 #define CONFIG_OOK
 #define CONFIG_CW
 #define CONFIG_SSTV
+#define CONFIG_SSTV_RX /* SSTV picture receive, needs CONFIG_DATA_RX */
 #define CONFIG_SMS_HISTORY
 
 /*

@@ -812,6 +812,9 @@ static const char *smsMenuItems[] = {
 #ifdef CONFIG_SSTV
     "SSTV: Test Card",
 #endif
+#ifdef CONFIG_SSTV_RX
+    "SSTV Speaker", // Drawn from currentLanguage->sstvSpeaker
+#endif
 #if defined(CONFIG_DMR) && defined(CONFIG_GPS)
     "DMR: Send Position",
 #endif
@@ -828,6 +831,14 @@ static int _ui_getSmsMenuItem(char *buf, uint8_t max_len, uint8_t index)
     if (index == SMS_MENU_SSTV) {
         sniprintf(buf, max_len, "SSTV: %s",
                   state.sstvScreenshot ? "Screen" : "Test Card");
+        return 0;
+    }
+#endif
+#ifdef CONFIG_SSTV_RX
+    if (index == SMS_MENU_SSTV_SPEAKER) {
+        sniprintf(buf, max_len, "%s: %s", currentLanguage->sstvSpeaker,
+                  state.settings.sstv_rx_speaker ? currentLanguage->on :
+                                                   currentLanguage->off);
         return 0;
     }
 #endif

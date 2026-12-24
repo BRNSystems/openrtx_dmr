@@ -27,6 +27,9 @@ The protocol is described in openrtx/include/core/hostlink.h. Examples:
     rtxctl.py dfu
     rtxctl.py crash
     rtxctl.py stacks
+    rtxctl.py sstv-status
+    rtxctl.py sstv-save picture.png --wait
+    rtxctl.py sstv-settings --speaker on
     rtxctl.py nvm
     rtxctl.py backup backups/2026-12-23
     rtxctl.py restore backups/2026-12-23 "External flash" --yes
@@ -35,6 +38,7 @@ The protocol is described in openrtx/include/core/hostlink.h. Examples:
 from __future__ import annotations
 
 import argparse
+import binascii
 import hashlib
 import json
 import os
@@ -44,6 +48,7 @@ import struct
 import sys
 import threading
 import time
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
@@ -78,6 +83,17 @@ CMD_NVM_INFO = 0x30
 CMD_NVM_READ = 0x31
 CMD_NVM_ERASE = 0x32
 CMD_NVM_WRITE = 0x33
+CMD_SSTV = 0x64
+SSTV_OP_STATUS = 0x00
+SSTV_OP_ROW = 0x01
+SSTV_OP_GET_SETTINGS = 0x02
+SSTV_OP_SET_SETTINGS = 0x03
+SSTV_STATUS = struct.Struct("<BBHHH8s")
+SSTV_SHOWN = 0x01
+SSTV_RECEIVING = 0x02
+SSTV_SUPPORTED = 0x04
+SSTV_START = 0x00
+SSTV_END = 0x01
 
 EVT_MESSAGE = 0x40
 EVT_DMR_DATA = 0x41
@@ -85,6 +101,7 @@ EVT_DMR_TX_DONE = 0x42
 EVT_SPY = 0x43
 EVT_SCREEN = 0x44
 EVT_AUDIO = 0x45
+EVT_SSTV = 0x49
 
 EVENTS_MESSAGES = 0x01
 EVENTS_DMR_DATA = 0x02
@@ -630,6 +647,10 @@ def print_event(event: Event, show_spy: bool) -> None:
         print(f"{now} DMR data {src} > {kind} {dst}, SAP {sap}, "
               f"{len(data)} bytes: {data[:32].hex()}"
               f"{'...' if len(data) > 32 else ''}")
+    elif event.type == EVT_SSTV:
+        kind = "start" if event.payload[0] == SSTV_START else "end"
+        status = decode_sstv_status(event.payload[1:])
+        print(f"{now} SSTV {kind}: {status.describe()}")
     elif event.type == EVT_SPY and show_spy:
         direction, kind, src, dst, fid, info = struct.unpack(
             "<BBIIBB", event.payload[:12])
@@ -1172,6 +1193,124 @@ def cmd_stacks(link: Link, args) -> None:
         print(f"{name:10} {size:6} {size - free:6} {free:6}")
 
 
+@dataclass
+class SstvStatus:
+    flags: int
+    vis: int
+    pictures: int
+    rows: int
+    last_row: int
+    mode: str
+
+    def describe(self) -> str:
+        if self.pictures == 0:
+            return "no picture since boot"
+        if not self.flags & SSTV_SUPPORTED:
+            return f"last VIS code {self.vis}: no such mode"
+        state = "receiving" if self.flags & SSTV_RECEIVING else "ended"
+        shown = "shown" if self.flags & SSTV_SHOWN else "not shown"
+        return (f"{self.mode} (VIS {self.vis}), {state}, {self.rows} rows, "
+                f"last row {self.last_row}, {shown}; "
+                f"{self.pictures} pictures since boot")
+
+
+def decode_sstv_status(data: bytes) -> SstvStatus:
+    """The status that starts SSTV responses and events."""
+    flags, vis, pictures, rows, last, mode = SSTV_STATUS.unpack_from(data)
+    return SstvStatus(flags, vis, pictures, rows, last,
+                      mode.rstrip(b"\0").decode(errors="replace"))
+
+
+def sstv_status(link: Link) -> SstvStatus:
+    return decode_sstv_status(link.command(CMD_SSTV, bytes([SSTV_OP_STATUS])))
+
+
+def sstv_picture(link: Link, height: int) -> tuple[SstvStatus, list]:
+    """Status and the screen rows, as lists of RGB565 values."""
+    status = sstv_status(link)
+    rows = []
+    for y in range(height):
+        data = link.command(CMD_SSTV, bytes([SSTV_OP_ROW, y]))
+        pixels = data[SSTV_STATUS.size:]
+        rows.append([v for (v,) in struct.iter_unpack("<H", pixels)])
+    return status, rows
+
+
+def sstv_settings(link: Link) -> tuple[bool, bool]:
+    """(speaker on, TX from the screen)."""
+    data = link.command(CMD_SSTV, bytes([SSTV_OP_GET_SETTINGS]))
+    return bool(data[0]), bool(data[1])
+
+
+def set_sstv_settings(link: Link, speaker: bool, screen: bool) -> None:
+    link.command(CMD_SSTV, bytes([SSTV_OP_SET_SETTINGS, int(speaker),
+                                  int(screen)]))
+
+
+def rgb565_to_rgb(value: int) -> bytes:
+    r = (value >> 11) & 0x1F
+    g = (value >> 5) & 0x3F
+    b = value & 0x1F
+    return bytes([(r << 3) | (r >> 2), (g << 2) | (g >> 4), (b << 3) | (b >> 2)])
+
+
+def png_bytes(rows: list) -> bytes:
+    """An 8-bit RGB PNG of RGB565 rows, standard library only."""
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        crc = binascii.crc32(kind + data) & 0xFFFFFFFF
+        return struct.pack(">I", len(data)) + kind + data + \
+            struct.pack(">I", crc)
+
+    width = len(rows[0])
+    raw = b"".join(b"\0" + b"".join(rgb565_to_rgb(p) for p in row)
+                   for row in rows)
+    header = struct.pack(">IIBBBBB", width, len(rows), 8, 2, 0, 0, 0)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+            + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+
+
+def wait_sstv_end(link: Link) -> None:
+    """Block until the radio reports the end of the picture."""
+    print("waiting for the picture to end, ctrl-C to stop", file=sys.stderr)
+    while True:
+        for event in next_events(link, 1.0):
+            if event.type == EVT_SSTV and event.payload[0] == SSTV_END:
+                return
+
+
+def cmd_sstv_status(link: Link, args) -> None:
+    print(sstv_status(link).describe())
+
+
+def cmd_sstv_save(link: Link, args) -> None:
+    status = sstv_status(link)
+    if status.pictures == 0:
+        raise LinkError("no SSTV picture received since boot")
+    if args.wait and status.flags & SSTV_RECEIVING:
+        wait_sstv_end(link)
+        status = sstv_status(link)
+    if not (status.flags & SSTV_SHOWN) and not args.force:
+        raise LinkError("the last SSTV picture is not on the screen (a key "
+                        "closed it, or another screen is open); --force "
+                        "saves the screen anyway")
+    status, rows = sstv_picture(link, args.height)
+    Path(args.file).write_bytes(png_bytes(rows))
+    print(f"{args.file}: {status.describe()}")
+
+
+def cmd_sstv_settings(link: Link, args) -> None:
+    speaker, screen = sstv_settings(link)
+    if args.speaker is not None or args.source is not None:
+        if args.speaker is not None:
+            speaker = args.speaker == "on"
+        if args.source is not None:
+            screen = args.source == "screen"
+        set_sstv_settings(link, speaker, screen)
+        speaker, screen = sstv_settings(link)
+    print(f"speaker {'on' if speaker else 'off'}, "
+          f"TX source {'screen' if screen else 'test card'}")
+
+
 def cmd_nvm(link: Link, args) -> None:
     for a in nvm_areas(link):
         access = ("read/write" if a.flags & NVM_WRITE else "read only")
@@ -1258,6 +1397,24 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("crash", help="why the radio last restarted"
                    ).set_defaults(func=cmd_crash)
     sub.add_parser("nvm", help="list the NVM areas").set_defaults(func=cmd_nvm)
+
+    sub.add_parser("sstv-status", help="SSTV receiver: mode, VIS, rows"
+                   ).set_defaults(func=cmd_sstv_status)
+    p = sub.add_parser("sstv-save", help="save the received SSTV picture, "
+                       "read back from the screen, as a PNG")
+    p.add_argument("file")
+    p.add_argument("--wait", action="store_true",
+                   help="wait for the picture being received to end")
+    p.add_argument("--force", action="store_true",
+                   help="save the screen even if the picture is not shown")
+    p.add_argument("--height", type=int, default=128, help="screen height")
+    p.set_defaults(func=cmd_sstv_save)
+    p = sub.add_parser("sstv-settings", help="show or set the SSTV settings")
+    p.add_argument("--speaker", choices=["on", "off"],
+                   help="received audio on the speaker")
+    p.add_argument("--source", choices=["card", "screen"],
+                   help="what SSTV transmits")
+    p.set_defaults(func=cmd_sstv_settings)
 
     p = sub.add_parser("backup", help="save every NVM area to a directory")
     p.add_argument("dir")

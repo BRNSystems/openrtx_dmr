@@ -95,5 +95,6 @@ const stringsTable_t spanishStrings =
     .CAN               = "CAN",
     .canRxCheck        = "CAN RX Check",
     .metaText          = "Meta Txt",
+    .sstvSpeaker       = "Altavoz SSTV",
 };
 #endif  // SPANISHSTRINGS_H

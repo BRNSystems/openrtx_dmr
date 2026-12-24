@@ -20,6 +20,12 @@
 #include "interfaces/platform.h"
 #include "interfaces/radio.h"
 
+#ifdef CONFIG_SSTV_RX
+#include "core/memory_profiling.h"
+#include "core/threads.h"
+#include "rtx/sstv_rx.h"
+#endif
+
 static const uint32_t COLOR_BARS[] = {
     0xFFFFFFU, 0xFFFF00U, 0x00FFFFU, 0x00FF00U,
     0xFF00FFU, 0xFF0000U, 0x0000FFU, 0x000000U,
@@ -47,6 +53,15 @@ OpMode_SSTV::OpMode_SSTV()
     , txRunning(false)
     , encoderFinished(false)
     , waitPttRelease(true)
+#ifdef CONFIG_SSTV_RX
+    , rxPath(-1)
+    , speakerPath(-1)
+    , visSeen(0U)
+    , rxRunning(false)
+    , rxStop(false)
+    , rxEnded(false)
+    , rxPicture(false)
+#endif
 {
 }
 
@@ -66,12 +81,18 @@ void OpMode_SSTV::enable()
 void OpMode_SSTV::disable()
 {
     stopTx();
+#ifdef CONFIG_SSTV_RX
+    stopRx();
+#endif
     radio_disableRtx();
     platform_ledOff(RED);
 }
 
 bool OpMode_SSTV::startTx()
 {
+#ifdef CONFIG_SSTV_RX
+    stopRx();
+#endif
     bool initialized;
     if (state.sstvScreenshot)
         initialized = sstv_encoder_init(&encoder, screenPixel, nullptr,
@@ -167,6 +188,163 @@ void OpMode_SSTV::stopTx()
     txRunning = false;
 }
 
+#ifdef CONFIG_SSTV_RX
+/*
+ * Receive runs in its own thread, which reads the audio stream and decodes
+ * it: the rtx thread only starts and stops it (docs/specs/sstv-rx.md).
+ */
+bool OpMode_SSTV::startRx()
+{
+    if (rxRunning)
+        return true;
+
+    rxPath = audioPath_request(SOURCE_RTX, SINK_MCU, PRIO_RX);
+    if (rxPath < 0)
+        return false;
+
+    discriminator.reset(new (std::nothrow) SSTV::Discriminator());
+    decoder.reset(new (std::nothrow) SSTV::Decoder(
+        SSTV_RX_WIDTH, SSTV_RX_HEIGHT, storeRow, nullptr));
+    rxBuffer.reset(new (std::nothrow) stream_sample_t[2U * RX_BLOCK_SAMPLES]);
+    if (!discriminator || !decoder || !rxBuffer || (sstvRx_open() < 0)) {
+        releaseRx();
+        return false;
+    }
+
+    memset(rxBuffer.get(), 0, 2U * RX_BLOCK_SAMPLES * sizeof(stream_sample_t));
+    visSeen = 0U;
+    rxPicture = false;
+    rxStop = false;
+    rxEnded = false;
+
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setstacksize(&attr, RX_STACK_SIZE);
+#ifdef _MIOSIX
+    struct sched_param param;
+    param.sched_priority = THREAD_PRIO_HIGH;
+    pthread_attr_setschedparam(&attr, &param);
+#endif
+    if (pthread_create(&rxThread, &attr, rxThreadFunc, this) != 0) {
+        releaseRx();
+        return false;
+    }
+
+    rxRunning = true;
+    return true;
+}
+
+void OpMode_SSTV::stopRx()
+{
+    if (!rxRunning)
+        return;
+
+    rxStop = true;
+    pthread_join(rxThread, nullptr);
+    rxRunning = false;
+    updateSpeaker();
+    releaseRx();
+}
+
+/*
+ * The received audio on the speaker while receive runs, when the setting asks
+ * for it: the whole time, not gated by the squelch, since the decoder needs no
+ * squelch either.
+ */
+void OpMode_SSTV::updateSpeaker()
+{
+    const bool wanted = rxRunning && state.settings.sstv_rx_speaker;
+
+    if (wanted && (speakerPath < 0))
+        speakerPath = audioPath_request(SOURCE_RTX, SINK_SPK, PRIO_RX);
+
+    if (!wanted && (speakerPath >= 0)) {
+        audioPath_release(speakerPath);
+        speakerPath = -1;
+    }
+}
+
+void OpMode_SSTV::releaseRx()
+{
+    sstvRx_close();
+    audioPath_release(rxPath);
+    rxPath = -1;
+    rxBuffer.reset();
+    decoder.reset();
+    discriminator.reset();
+}
+
+void *OpMode_SSTV::rxThreadFunc(void *arg)
+{
+    memprof_registerThread("sstv rx");
+    static_cast<OpMode_SSTV *>(arg)->receive();
+    return nullptr;
+}
+
+void OpMode_SSTV::receive()
+{
+    const streamId stream = audioStream_start(rxPath, rxBuffer.get(),
+                                              2U * RX_BLOCK_SAMPLES,
+                                              SSTV::Discriminator::INPUT_RATE,
+                                              STREAM_INPUT | BUF_CIRC_DOUBLE);
+    if (stream < 0) {
+        rxEnded = true;
+        return;
+    }
+
+    while (!rxStop) {
+        if (audioPath_getStatus(rxPath) != PATH_OPEN)
+            break;
+
+        const dataBlock_t block = inputStream_getData(stream);
+        if ((block.data == nullptr) || (block.len == 0U))
+            break;
+
+        for (size_t i = 0; i < block.len; i++) {
+            int16_t frequency;
+            if (discriminator->sample(block.data[i], frequency))
+                decode(frequency);
+        }
+    }
+
+    sstvRx_end();
+    audioStream_terminate(stream);
+    rxEnded = true;
+}
+
+void OpMode_SSTV::decode(const int16_t frequency)
+{
+    decoder->sample(frequency);
+    if (decoder->visCount() != visSeen)
+        reportHeader();
+
+    // Complete or signal lost
+    if (rxPicture && (decoder->mode() == nullptr)) {
+        rxPicture = false;
+        sstvRx_end();
+    }
+}
+
+// Called before the first row of a new picture can be queued
+void OpMode_SSTV::reportHeader()
+{
+    if (rxPicture)
+        sstvRx_end();
+
+    rxPicture = decoder->mode() != nullptr;
+    visSeen = decoder->visCount();
+    const SSTV::Mode *mode = decoder->mode();
+    sstvRx_header(decoder->lastVis(), (mode != nullptr) ? mode->name : nullptr);
+}
+
+void OpMode_SSTV::storeRow(void *ctx, uint16_t row, const uint8_t *rgb,
+                           size_t width)
+{
+    (void)ctx;
+    sstvRx_pushRow(row, rgb, width);
+}
+#endif
+
 void OpMode_SSTV::update(rtxStatus_t *const status, const bool newCfg)
 {
     (void)newCfg;
@@ -196,6 +374,14 @@ void OpMode_SSTV::update(rtxStatus_t *const status, const bool newCfg)
         updateTx(status);
     } else {
         platform_ledOff(RED);
+#ifdef CONFIG_SSTV_RX
+        // A thread that ended by itself (path lost) is restarted
+        if (rxEnded)
+            stopRx();
+        if (status->opStatus == RX)
+            startRx();
+        updateSpeaker();
+#endif
         sleepFor(0u, 5u);
     }
 }

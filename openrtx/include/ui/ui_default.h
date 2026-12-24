@@ -98,6 +98,9 @@ enum smsMenuItem
 #ifdef CONFIG_SSTV
     SMS_MENU_SSTV,
 #endif
+#ifdef CONFIG_SSTV_RX
+    SMS_MENU_SSTV_SPEAKER,
+#endif
 #if defined(CONFIG_DMR) && defined(CONFIG_GPS)
     SMS_MENU_DMR_POSITION,
 #endif
@@ -427,6 +430,10 @@ typedef struct ui_state_t
 #if defined(CONFIG_UI_NO_KEYBOARD)
     uint8_t macro_menu_selected;
 #endif // UI_NO_KEYBOARD
+#ifdef CONFIG_SSTV_RX
+    uint16_t sstv_pictures; // SSTV pictures started, as last seen
+    bool sstv_picture;      // Received SSTV picture on the main screen
+#endif
 }
 ui_state_t;
 
@@ -582,6 +589,18 @@ void _ui_drawSmsRead(ui_state_t *ui_state);
 #endif
 #ifdef CONFIG_CPS_EDIT
 void _ui_drawChannelEdit(ui_state_t *ui_state);
+#endif
+#ifdef CONFIG_SSTV_RX
+/**
+ * Show a received SSTV picture on the main screen in SSTV mode: a new picture
+ * clears the screen, then each row is drawn as it arrives. The main screen is
+ * not drawn while the picture is shown; any key closes it.
+ *
+ * @param ui_state: UI state.
+ * @param drawn: set when the framebuffer changed and needs to be rendered.
+ * @return true while the picture is shown.
+ */
+bool _ui_drawSstvPicture(ui_state_t *ui_state, bool *drawn);
 #endif
 
 #endif /* UI_DEFAULT_H */
