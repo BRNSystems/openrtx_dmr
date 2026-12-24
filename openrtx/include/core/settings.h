@@ -254,7 +254,8 @@ typedef struct
             sstv_keep      : 3,          // Pictures kept, sstvSave_keepCount()
             _reservedSv1   : 3;
     uint8_t screenshotKey  : 2,          // enum screenshotKey
-            _reservedFb1   : 6;
+            csvMerge       : 1,          // CSV import: 0 mirror, 1 merge
+            _reservedFb1   : 5;
 }
 __attribute__((packed)) settings_t;
 
@@ -365,7 +366,7 @@ static const settings_t default_settings =
     "",
     "",
     TX_POWER_1_W,
-    4100U,
+    4095U,                        // Custom APC: the 12-bit DAC maximum
     false,                        // OOK/CW: key PA and APC together
     0U,                           // OOK/CW: no delay before first pulse
     -110,                         // Squelch -110 dBm, the old level 4
@@ -462,6 +463,7 @@ static const settings_t default_settings =
     2,                            // 20 SSTV pictures kept
     0,                            // not used
     SCREENSHOT_KEY_F1,            // Screenshot with MONI and F1
+    0,                            // CSV import mirrors the files
     0,                            // not used
 };
 

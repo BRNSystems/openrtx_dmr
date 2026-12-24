@@ -5,6 +5,7 @@
  */
 
 #include "interfaces/cps_io.h"
+#include <errno.h>
 #include <string.h>
 #include <stdio.h>
 #include <time.h>
@@ -348,7 +349,7 @@ int cps_writeBankHeader(bankHdr_t b_header, uint16_t pos)
           SEEK_CUR);
     uint32_t offset = 0;
     fread(&offset, sizeof(uint32_t), 1, cps_file);
-    fseek(cps_file, header.b_count - pos * sizeof(uint32_t) + offset, SEEK_CUR);
+    fseek(cps_file, (header.b_count - pos - 1) * sizeof(uint32_t) + offset, SEEK_CUR);
     fwrite(&b_header, sizeof(bankHdr_t), 1, cps_file);
     return 0;
 }
@@ -358,7 +359,7 @@ int cps_writeBankData(uint32_t ch, uint16_t bank_pos, uint16_t pos)
     cps_header_t header = { 0 };
     if (_readHeader(&header))
         return -1;
-    if (pos >= header.b_count + 1)
+    if (bank_pos >= header.b_count)
         return -1;
     fseek(cps_file,
           header.ct_count * sizeof(contact_t) +
@@ -485,4 +486,38 @@ int cps_insertBankData(uint32_t ch, uint16_t bank_pos, uint16_t pos)
     _pushDown(p, sizeof(uint32_t));
     fwrite(&ch, sizeof(uint32_t), 1, cps_file);
     return 0;
+}
+
+int cps_slots(struct cpsSlots *slots)
+{
+    cps_header_t header = { 0 };
+    if (_readHeader(&header))
+        return -EIO;
+
+    slots->contacts = header.ct_count;
+    slots->channels = header.ch_count;
+    slots->banks = header.b_count;
+    return 0;
+}
+
+int cps_writeBank(const bankHdr_t *header, const uint32_t *channels,
+                  uint16_t pos)
+{
+    bankHdr_t old = { 0 };
+    if (cps_readBankHeader(&old, pos) < 0)
+        return -ENOENT;
+
+    // The file grows: new entries are inserted after the old ones. A bank
+    // that shrinks leaves unused bytes after its entries.
+    for (uint16_t i = old.ch_count; i < header->ch_count; i++) {
+        if (cps_insertBankData(0, pos, i) < 0)
+            return -EIO;
+    }
+
+    for (uint16_t i = 0; i < header->ch_count; i++) {
+        if (cps_writeBankData(channels[i], pos, i) < 0)
+            return -EIO;
+    }
+
+    return (cps_writeBankHeader(*header, pos) < 0) ? -EIO : 0;
 }

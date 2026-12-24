@@ -15,6 +15,7 @@
 #include "core/hostlink_scope.h"
 #include "core/hostlink_scan.h"
 #include "core/hostlink_shift.h"
+#include "core/hostlink_config.h"
 #include "core/slip.h"
 #include "core/crc.h"
 #include "core/dualwatch.h"
@@ -1399,6 +1400,10 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
             return hostlink_logCommand(arg, len, resp, respLen);
         case HOSTLINK_CMD_SHIFT:
             return hostlink_shiftCommand(arg, len, resp, respLen);
+#ifdef CONFIG_SETTINGS_INI
+        case HOSTLINK_CMD_CONFIG:
+            return hostlink_configCommand(arg, len, resp, respLen);
+#endif
 #ifdef CONFIG_FLASH_FS
         case HOSTLINK_CMD_FS_INFO:
         case HOSTLINK_CMD_FS_LIST:

@@ -192,6 +192,38 @@ void state_terminate();
 void state_flushSettings(const channel_t *vfo);
 
 /**
+ * Save the settings and the VFO at once if they changed since the last
+ * save, as before the PC gets the files (USB Files). From the UI thread,
+ * outside the state lock.
+ *
+ * @param vfo: the VFO channel, as for state_flushSettings().
+ * @return 0, or the error of the save.
+ */
+int state_saveSettingsNow(const channel_t *vfo);
+
+/**
+ * @param vfo: the VFO channel, as for state_flushSettings().
+ * @return true if the settings or the VFO changed since they were last
+ * stored.
+ */
+bool state_settingsPending(const channel_t *vfo);
+
+#ifdef CONFIG_SETTINGS_INI
+struct textReport;
+
+/**
+ * Read the settings file again (core/config_file.h) over the settings and
+ * VFO A in use, as the host link asks after a PC changed it. The file is
+ * read outside the state lock; the result is stored under it. The caller
+ * tells the UI, which applies what the menus apply at once.
+ *
+ * @param report: filled with what the file held; may be NULL.
+ * @return 0, or the error of configFile_load(); nothing changes then.
+ */
+int state_reloadSettings(struct textReport *report);
+#endif
+
+/**
  * Update radio state fetching data from device drivers.
  */
 void state_task();

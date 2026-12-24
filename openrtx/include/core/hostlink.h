@@ -198,6 +198,9 @@ enum hostlinkCmd {
     /// Operation (1), enum hostlinkM17Op in core/hostlink_m17.h: BERT,
     /// reflector commands, destination and the M17 extras' settings.
     HOSTLINK_CMD_M17 = 0x68,
+    /// Operation (1), enum hostlinkConfigOp in core/hostlink_config.h: read
+    /// the text configuration files again. -ENOTSUP without them.
+    HOSTLINK_CMD_CONFIG = 0x69,
 
     /*
      * File system commands (core/hostlink_fs.h), 0x50 to 0x5F: the range of

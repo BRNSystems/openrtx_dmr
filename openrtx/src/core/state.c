@@ -28,6 +28,11 @@
 #include "core/fs.h"
 #include "core/settings_file.h"
 #endif
+#ifdef CONFIG_SETTINGS_INI
+#include <stdlib.h>
+#include "core/config_file.h"
+#include "core/ui.h"
+#endif
 
 // Settings and VFO are saved once a change has been stable this long
 #define SETTINGS_SAVE_DELAY_MS 2000
@@ -44,6 +49,8 @@ static int bootVfoRet;
 state_t state;
 pthread_mutex_t state_mutex;
 static long long int lastUpdate = 0;
+// CRC of the settings and VFO last stored
+static uint16_t savedCrc;
 #ifdef CONFIG_SETTINGS_FILE
 // Settings taken from the sector or the defaults with a volume mounted
 static bool fileBehind;
@@ -116,9 +123,18 @@ void state_init()
     // Fields a shorter file does not hold keep their defaults
     state.settings = default_settings;
     state.channel = cps_getDefaultChannel();
+#ifdef CONFIG_SETTINGS_INI
+    // The text file first; without one, the binary file, then saved as text
+    settingsRet = configFile_load(&state.settings, &state.channel, NULL);
+    const bool textBehind = (settingsRet < 0) && fs_isMounted();
+    if (settingsRet < 0)
+        settingsRet = settingsFile_load(&state.settings, &state.channel);
+#else
     settingsRet = settingsFile_load(&state.settings, &state.channel);
+    const bool textBehind = false;
+#endif
     vfoRet = settingsRet;
-    fileBehind = (settingsRet < 0) && fs_isMounted();
+    fileBehind = ((settingsRet < 0) && fs_isMounted()) || textBehind;
 #endif
 
     /*
@@ -214,7 +230,11 @@ void state_init()
  */
 static int saveSettingsAndVfo(const channel_t *vfo)
 {
-#ifdef CONFIG_SETTINGS_FILE
+#if defined(CONFIG_SETTINGS_INI)
+    const int ret = configFile_save(&state.settings, vfo);
+    if (ret != -ENODEV)
+        return ret;
+#elif defined(CONFIG_SETTINGS_FILE)
     const int ret = settingsFile_save(&state.settings, vfo);
     if (ret != -ENODEV)
         return ret;
@@ -234,12 +254,28 @@ void state_terminate()
     pthread_mutex_destroy(&state_mutex);
 }
 
+/*
+ * Store the settings and the VFO whose CRC is crc.
+ */
+static int saveNow(const channel_t *vfo, const uint16_t crc)
+{
+    // Never store a brightness of 0, to avoid booting with a black screen
+    const uint8_t brightness = state.settings.brightness;
+    if (brightness == 0)
+        state.settings.brightness = 5;
+    const int ret = saveSettingsAndVfo(vfo);
+    state.settings.brightness = brightness;
+
+    // Also on failure: retrying every check would erase the sector each time
+    savedCrc = crc;
+    return ret;
+}
+
 void state_flushSettings(const channel_t *vfo)
 {
     static long long checkedAt;
     static long long changedAt;
     static uint16_t seenCrc;
-    static uint16_t savedCrc;
     static bool primed;
 
     const long long now = getTick();
@@ -282,14 +318,7 @@ void state_flushSettings(const channel_t *vfo)
         || rtx_rxSquelchOpen())
         return;
 
-    // Never store a brightness of 0, to avoid booting with a black screen
-    const uint8_t brightness = state.settings.brightness;
-    if (brightness == 0)
-        state.settings.brightness = 5;
-    int ret = saveSettingsAndVfo(vfo);
-
-    // Also on failure: retrying every check would erase the sector each time
-    savedCrc = crc;
+    int ret = saveNow(vfo, crc);
 #ifdef ENABLE_STDIO
     printf("settings: save %d, dmr id %lu, mode %u, rx %lu "
            "(boot load %d, vfo load %d)\r\n",
@@ -298,7 +327,24 @@ void state_flushSettings(const channel_t *vfo)
 #else
     (void)ret;
 #endif
-    state.settings.brightness = brightness;
+}
+
+static uint16_t settingsCrc(const channel_t *vfo)
+{
+    return crc_ccitt(&state.settings, sizeof(state.settings))
+           ^ crc_ccitt(vfo, sizeof(*vfo));
+}
+
+int state_saveSettingsNow(const channel_t *vfo)
+{
+    const uint16_t crc = settingsCrc(vfo);
+
+    return (crc == savedCrc) ? 0 : saveNow(vfo, crc);
+}
+
+bool state_settingsPending(const channel_t *vfo)
+{
+    return settingsCrc(vfo) != savedCrc;
 }
 
 void state_task()
@@ -362,4 +408,36 @@ void state_m17Command(const char *text, const bool now)
     state.m17CommandNow = now;
     state.m17CommandGen++;
 }
+#endif
+
+#ifdef CONFIG_SETTINGS_INI
+int state_reloadSettings(struct textReport *report)
+{
+    struct copy {
+        settings_t settings;
+        channel_t vfo;
+    } *copy = malloc(sizeof(struct copy));
+
+    if (copy == NULL)
+        return -ENOMEM;
+
+    // Read into a copy: the file system is slow, the state stays unlocked
+    pthread_mutex_lock(&state_mutex);
+    copy->settings = state.settings;
+    ui_hostVfoGet(false, &copy->vfo);
+    pthread_mutex_unlock(&state_mutex);
+
+    int ret = configFile_load(&copy->settings, &copy->vfo, report);
+    if (ret == 0) {
+        checkTuningSettings(&copy->settings);
+        pthread_mutex_lock(&state_mutex);
+        state.settings = copy->settings;
+        ui_hostVfoSet(false, &copy->vfo);
+        pthread_mutex_unlock(&state_mutex);
+    }
+
+    free(copy);
+    return ret;
+}
+
 #endif

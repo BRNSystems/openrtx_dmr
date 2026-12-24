@@ -1,0 +1,1114 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include "core/settings_table.h"
+#include "core/dualwatch.h"
+#include "core/log.h"
+#include "core/bandplan.h"
+#include "core/rssi.h"
+#include "core/scan.h"
+#include "core/sstv_save.h"
+#include "core/utils.h"
+#include "core/voicePrompts.h"
+#include "interfaces/dmr.h"
+#include "interfaces/platform.h"
+#include <errno.h>
+#include <stdbool.h>
+#include <string.h>
+
+#define OOK_FIELDS 8 ///< Settings of one OOK profile.
+#define FIELD_SIZE(f) sizeof(((settings_t *)0)->f)
+#define MHZ 1000000U ///< Hz in a MHz.
+
+/*
+ * Limits of the settings that no header gives. The counts of the lookup
+ * tables of core/scope.c and core/foxhunt.c are checked against
+ * scope_*Count() and foxhunt_*Count() by the unit test.
+ */
+enum settingLimit {
+    UNIT_100MS = 100,         ///< ms in a 100 ms unit.
+    UNIT_10MS = 10,           ///< ms in a 10 ms unit.
+    DMR_ID_MAX = 16777215,    ///< 24-bit DMR and RTTY SMS IDs.
+    POCSAG_RIC_MAX = 2097151, ///< 21-bit POCSAG capcode.
+    TIMEZONE_MIN = -24,       ///< UTC-12, in half hours.
+    TIMEZONE_MAX = 28,        ///< UTC+14, in half hours.
+    SQL_LEVEL_MAX = 15,       ///< As the menu.
+    M17_CAN_MAX = 15,
+    CW_WPM_MIN = 5,           ///< As the menu.
+    CW_WPM_MAX = 60,
+    BRIGHTNESS_MIN = 5,       ///< As the menu.
+    BRIGHTNESS_MAX = 100,
+    APC_MAX = 4095,           ///< 12-bit DAC.
+    PULSE_LEAD_MAX_MS = 5000, ///< As the menu, in its steps.
+    PULSE_LEAD_STEP_MS = 100,
+    CHIP_RX_GAIN_MIN = 1,
+    CHIP_RX_GAIN_MAX = 7,
+    SQL_HYSTERESIS_MAX = 3,
+    OOK_PROFILE_MAX = OOK_REMOTE_PROFILE_COUNT - 1,
+    SCOPE_STEPS = 7,
+    SCOPE_BIN_COUNTS = 3,
+    SCOPE_SETTLES = 4,
+    SCOPE_DECAYS = 4,
+    SCOPE_RANGES = 4,
+    FOX_PITCHES = 3,
+    FOX_VOLUMES = 5,
+    FOX_TOPS = 4,
+    FOX_PERIODS = 4,
+    TX_TIMER_CHOICES_COUNT = 6, ///< TX_TIMER_CHOICES of the default UI.
+    M17_CMD_LENGTHS = 3,
+    M17_BUSY_WAITS = 4,
+};
+
+// clang-format off
+#define NUM(n, lo, hi)       { .name = (n), .min = (lo), .max = (hi), \
+                               .step = 1, .type = SETTING_INT }
+#define STEP(n, lo, hi, st)  { .name = (n), .min = (lo), .max = (hi), \
+                               .step = (st), .type = SETTING_INT }
+#define UNUM(n, hi)          { .name = (n), .min = 0, .max = (int32_t)(hi), \
+                               .step = 1, .type = SETTING_UINT }
+#define FLAG(n)              NUM(n, 0, 1)
+#define TEXT(n, size)        { .name = (n), .max = (size), \
+                               .type = SETTING_STRING }
+#define RAW(n, size, fl)     { .name = (n), .max = (size), \
+                               .type = SETTING_BYTES, .flags = (fl) }
+#define OOK(p)                                                              \
+    [SETTING_OOK##p##_NAME] = TEXT("ook" #p "_name", OOK_REMOTE_NAME_SIZE), \
+    [SETTING_OOK##p##_CODE] = UNUM("ook" #p "_code", UINT32_MAX),           \
+    [SETTING_OOK##p##_PULSE_US] = { .name = "ook" #p "_pulse_us",           \
+        .min = OOK_PULSE_MIN_US, .max = OOK_PULSE_MAX_US, .step = 1,        \
+        .type = SETTING_UINT },                                             \
+    [SETTING_OOK##p##_REPEATS] = NUM("ook" #p "_repeats", 0,                \
+                                     OOK_MAX_REPEATS),                      \
+    [SETTING_OOK##p##_PROTOCOL] = NUM("ook" #p "_protocol", 0,              \
+                                      OOK_PROTOCOL_COUNT - 1),              \
+    [SETTING_OOK##p##_ARGUMENT] = NUM("ook" #p "_argument", 0, UINT8_MAX),  \
+    [SETTING_OOK##p##_EXTRA] = NUM("ook" #p "_extra", 0, UINT8_MAX),        \
+    [SETTING_OOK##p##_CONFIGURED] = FLAG("ook" #p "_configured")
+
+static const struct settingInfo table[SETTING_COUNT] = {
+    [SETTING_BRIGHTNESS] = NUM("brightness", BRIGHTNESS_MIN, BRIGHTNESS_MAX),
+    [SETTING_CONTRAST] = NUM("contrast", 0, UINT8_MAX),
+    [SETTING_SQL_LEVEL] = NUM("sql_level", 0, SQL_LEVEL_MAX),
+    [SETTING_VOX_LEVEL] = NUM("vox_level", 0, UINT8_MAX),
+    [SETTING_UTC_TIMEZONE] =
+        NUM("utc_offset_30min", TIMEZONE_MIN, TIMEZONE_MAX),
+    [SETTING_GPS_ENABLED] = FLAG("gps_enabled"),
+    [SETTING_CALLSIGN] = TEXT("callsign", FIELD_SIZE(callsign)),
+    [SETTING_DISPLAY_TIMER] = NUM("display_timer", TIMER_OFF, TIMER_1H),
+    [SETTING_M17_CAN] = NUM("m17_can", 0, M17_CAN_MAX),
+    [SETTING_VP_LEVEL] = NUM("vp_level", vpNone, vpHigh),
+    [SETTING_VP_PHONETIC] = FLAG("vp_phonetic"),
+    [SETTING_MACRO_LATCH] = FLAG("macro_latch"),
+    [SETTING_M17_CAN_RX] = FLAG("m17_can_rx"),
+    [SETTING_M17_DEST] = TEXT("m17_dest", sizeof(((settings_t *)0)->m17_dest)),
+    [SETTING_BATTERY_ICON] = FLAG("battery_icon"),
+    [SETTING_GPS_SET_TIME] = FLAG("gps_set_time"),
+    [SETTING_M17_META_TEXT] =
+        TEXT("m17_meta_text", sizeof(((settings_t *)0)->M17_meta_text)),
+    [SETTING_DMR_ID] = UNUM("dmr_id", DMR_ID_MAX),
+    [SETTING_DMR_TG_FILTER] =
+        NUM("dmr_tg_filter", DMR_TG_FILTER_NONE, DMR_TG_FILTER_TG),
+    [SETTING_DMR_CC_ANY] = FLAG("dmr_cc_any"),
+    [SETTING_RTTY_TEXT] =
+        TEXT("rtty_text", FIELD_SIZE(rtty_text)),
+    [SETTING_POCSAG_RIC] = UNUM("pocsag_ric", POCSAG_RIC_MAX),
+    [SETTING_POCSAG_BAUD] = NUM("pocsag_baud", 512, 2400),
+    [SETTING_POCSAG_TEXT] =
+        TEXT("pocsag_text", FIELD_SIZE(pocsag_text)),
+    OOK(1),
+    OOK(2),
+    OOK(3),
+    OOK(4),
+    [SETTING_OOK_PROFILE] = NUM("ook_profile", 0, OOK_PROFILE_MAX),
+    [SETTING_RTTY_SMS] = FLAG("rtty_sms"),
+    [SETTING_RTTY_SMS_SOURCE] = UNUM("rtty_sms_source", DMR_ID_MAX),
+    [SETTING_RTTY_SMS_DESTINATION] = UNUM("rtty_sms_destination", DMR_ID_MAX),
+    [SETTING_RTTY_SMS_SEQUENCE] = NUM("rtty_sms_sequence", 0, UINT8_MAX),
+    [SETTING_CW_TEXT] = TEXT("cw_text", FIELD_SIZE(cw_text)),
+    [SETTING_CW_WPM] = NUM("cw_wpm", CW_WPM_MIN, CW_WPM_MAX),
+    [SETTING_POCSAG_OWN_RIC] = UNUM("pocsag_own_ric", POCSAG_RIC_MAX),
+    [SETTING_CW_KEYING] = NUM("cw_keying", CW_KEYING_CARRIER, CW_KEYING_AUDIO),
+    [SETTING_APRS_TO] =
+        TEXT("aprs_to", FIELD_SIZE(aprs_message_to)),
+    [SETTING_APRS_TEXT] =
+        TEXT("aprs_text", FIELD_SIZE(aprs_message_text)),
+    [SETTING_TX_POWER_LEVEL] =
+        NUM("tx_power_level", 0, TX_POWER_LEVEL_COUNT - 1),
+    [SETTING_TX_POWER_CUSTOM] = NUM("tx_power_custom", 0, APC_MAX),
+    [SETTING_PULSE_PA_HOLD] = FLAG("pulse_pa_hold"),
+    [SETTING_PULSE_PA_LEAD_MS] =
+        STEP("pulse_pa_lead_ms", 0, PULSE_LEAD_MAX_MS, PULSE_LEAD_STEP_MS),
+    [SETTING_SQL_DBM] = NUM("sql_dbm", RSSI_SQL_MIN, RSSI_SQL_MAX),
+    [SETTING_RSSI_OFFSET_VHF] =
+        NUM("rssi_offset_vhf", -RSSI_OFFSET_MAX, RSSI_OFFSET_MAX),
+    [SETTING_RSSI_OFFSET_UHF] =
+        NUM("rssi_offset_uhf", -RSSI_OFFSET_MAX, RSSI_OFFSET_MAX),
+    [SETTING_TONE_TAIL] = NUM("tone_tail", TONE_TAIL_OFF, TONE_TAIL_ON),
+    [SETTING_TONE_TAIL_MS] =
+        STEP("tone_tail_ms", TONE_TAIL_MIN_MS, TONE_TAIL_MAX_MS,
+             TONE_TAIL_STEP_MS),
+    [SETTING_SSTV_SPEAKER] = FLAG("sstv_speaker"),
+    [SETTING_SCOPE_STEP] = NUM("scope_step", 0, SCOPE_STEPS - 1),
+    [SETTING_SCOPE_BINS] = NUM("scope_bins", 0, SCOPE_BIN_COUNTS - 1),
+    [SETTING_SCOPE_WATERFALL] = FLAG("scope_waterfall"),
+    [SETTING_FOX_BEEP] = FLAG("fox_beep"),
+    [SETTING_FOX_PITCH] = NUM("fox_pitch", 0, FOX_PITCHES - 1),
+    [SETTING_SCOPE_WRAP] = FLAG("scope_wrap"),
+    [SETTING_SCOPE_SETTLE] = NUM("scope_settle", 0, SCOPE_SETTLES - 1),
+    [SETTING_SCOPE_KEEP_FIRST] = FLAG("scope_keep_first"),
+    [SETTING_SCOPE_DECAY] = NUM("scope_decay", 0, SCOPE_DECAYS - 1),
+    [SETTING_SCOPE_RANGE] = NUM("scope_range", 0, SCOPE_RANGES - 1),
+    [SETTING_FOX_VOLUME] = NUM("fox_volume", 0, FOX_VOLUMES - 1),
+    [SETTING_FOX_TOP] = NUM("fox_top", 0, FOX_TOPS - 1),
+    [SETTING_FOX_PERIOD] = NUM("fox_period", 0, FOX_PERIODS - 1),
+    [SETTING_M17_DEVIATION_HZ] =
+        NUM("m17_deviation_hz", DEVIATION_MIN_HZ, DEVIATION_MAX_HZ),
+    [SETTING_YSF_DEVIATION_HZ] =
+        NUM("ysf_deviation_hz", DEVIATION_MIN_HZ, DEVIATION_MAX_HZ),
+    [SETTING_DMR_DEVIATION_HZ] =
+        NUM("dmr_deviation_hz", DEVIATION_MIN_HZ, DEVIATION_MAX_HZ),
+    [SETTING_CHIP_PATH] = FLAG("chip_path"),
+    [SETTING_CHIP_RX_INV_VHF] = FLAG("chip_rx_invert_vhf"),
+    [SETTING_CHIP_RX_INV_UHF] = FLAG("chip_rx_invert_uhf"),
+    [SETTING_CHIP_TX_INVERT] = FLAG("chip_tx_invert"),
+    [SETTING_CHIP_RX_GAIN] =
+        NUM("chip_rx_gain", CHIP_RX_GAIN_MIN, CHIP_RX_GAIN_MAX),
+    [SETTING_CHIP_IDLE] = NUM("chip_idle", CHIP_IDLE_ALTERNATE, 3),
+    [SETTING_CHIP_DIBITS] = NUM("chip_dibits", CHIP_DIBITS_ETSI, 3),
+    [SETTING_CHIP_TIMEOUT] = NUM("chip_timeout", CHIP_TIMEOUT_200MS, 3),
+    [SETTING_SCAN_RESUME] =
+        NUM("scan_resume", SCAN_RESUME_CARRIER, SCAN_RESUME_NEVER),
+    [SETTING_SCAN_PTT] = NUM("scan_ptt", SCAN_PTT_JUMP, SCAN_PTT_STAY),
+    [SETTING_SCAN_PRIORITY_ON_STOP] = FLAG("scan_priority_on_stop"),
+    [SETTING_SCAN_HANG] =
+        NUM("scan_hang_100ms", SCAN_HANG_MIN_MS / UNIT_100MS,
+            SCAN_HANG_MAX_MS / UNIT_100MS),
+    [SETTING_SCAN_DWELL] =
+        NUM("scan_dwell_100ms", SCAN_DWELL_MIN_MS / UNIT_100MS,
+            SCAN_DWELL_MAX_MS / UNIT_100MS),
+    [SETTING_SCAN_LOWER] = UNUM("scan_lower_hz", UINT32_MAX),
+    [SETTING_SCAN_UPPER] = UNUM("scan_upper_hz", UINT32_MAX),
+    [SETTING_SCAN_PRIORITY] = NUM("scan_priority", 0, UINT16_MAX),
+    [SETTING_SCAN_PRIORITY_TIME] =
+        NUM("scan_priority_time_s", SCAN_PRIORITY_MIN_S, SCAN_PRIORITY_MAX_S),
+    [SETTING_SCAN_SKIP] =
+        RAW("scan_skip", FIELD_SIZE(scanSkip), 0),
+    [SETTING_SCAN_GUARD] =
+        NUM("scan_guard_10ms", SCAN_GUARD_MIN_MS / UNIT_10MS,
+            SCAN_GUARD_MAX_MS / UNIT_10MS),
+    [SETTING_SCAN_LISTEN_FM] =
+        NUM("scan_listen_fm_10ms", SCAN_LISTEN_MIN_MS / UNIT_10MS,
+            SCAN_LISTEN_MAX_MS / UNIT_10MS),
+    [SETTING_SCAN_LISTEN_TONE] =
+        NUM("scan_listen_tone_10ms", SCAN_LISTEN_MIN_MS / UNIT_10MS,
+            SCAN_LISTEN_MAX_MS / UNIT_10MS),
+    [SETTING_SCAN_LISTEN_DMR] =
+        NUM("scan_listen_dmr_10ms", SCAN_LISTEN_MIN_MS / UNIT_10MS,
+            SCAN_LISTEN_MAX_MS / UNIT_10MS),
+    [SETTING_SCAN_LISTEN_M17] =
+        NUM("scan_listen_m17_10ms", SCAN_LISTEN_MIN_MS / UNIT_10MS,
+            SCAN_LISTEN_MAX_MS / UNIT_10MS),
+    [SETTING_SCAN_LISTEN_YSF] =
+        NUM("scan_listen_ysf_10ms", SCAN_LISTEN_MIN_MS / UNIT_10MS,
+            SCAN_LISTEN_MAX_MS / UNIT_10MS),
+    [SETTING_DUAL_WATCH] = FLAG("dual_watch"),
+    [SETTING_DUAL_MODE] = NUM("dual_mode", DUAL_SWITCH, DUAL_STAY),
+    [SETTING_DUAL_QUIET] =
+        NUM("dual_quiet_100ms", DUAL_QUIET_MIN_MS / UNIT_100MS,
+            DUAL_QUIET_MAX_MS / UNIT_100MS),
+    [SETTING_DUAL_INTERVAL] =
+        NUM("dual_interval_100ms", DUAL_INTERVAL_MIN_MS / UNIT_100MS,
+            DUAL_INTERVAL_MAX_MS / UNIT_100MS),
+    [SETTING_DUAL_VFO_B] =
+        RAW("dual_vfo_b", sizeof(channel_t), SETTING_READ_ONLY),
+    [SETTING_DUAL_HANG] =
+        NUM("dual_hang_100ms", DUAL_HANG_MIN_MS / UNIT_100MS,
+            DUAL_HANG_MAX_MS / UNIT_100MS),
+    [SETTING_DUAL_GUARD] =
+        NUM("dual_guard_10ms", DUAL_GUARD_MIN_MS / UNIT_10MS,
+            DUAL_GUARD_MAX_MS / UNIT_10MS),
+    [SETTING_DUAL_ALERT] =
+        NUM("dual_alert", DUAL_ALERT_ONCE, DUAL_ALERT_NEVER),
+    [SETTING_DUAL_PTT] = NUM("dual_ptt", DUAL_PTT_SHOWN, DUAL_PTT_HEARD),
+    [SETTING_LOG_FLUSH_RX] = NUM("log_flush_rx", 0, LOG_FLUSH_RX_COUNT - 1),
+    [SETTING_LOG_PERIOD] = NUM("log_period", 0, LOG_PERIOD_COUNT - 1),
+    [SETTING_LOG_LEVEL] = NUM("log_level", LOG_LEVEL_ERROR, LOG_LEVEL_DEBUG),
+    [SETTING_LOG_RING] =
+        { .name = "log_ring", .max = LOG_RING_COUNT - 1, .step = 1,
+          .type = SETTING_INT, .flags = SETTING_BOOT },
+    [SETTING_FM_MIC_GAIN] =
+        STEP("fm_mic_gain_db", FM_MIC_GAIN_MIN, FM_MIC_GAIN_MAX,
+             FM_MIC_GAIN_STEP),
+    [SETTING_DMR_MIC_GAIN] = NUM("dmr_mic_gain", 0, DMR_MIC_GAIN_MAX),
+    [SETTING_DMR_TX_SHIFT] =
+        NUM("dmr_tx_shift_100hz", -DMR_TX_SHIFT_MAX, DMR_TX_SHIFT_MAX),
+    [SETTING_POCSAG_TX_SHIFT] =
+        NUM("pocsag_tx_shift_100hz", -POCSAG_TX_SHIFT_MAX, POCSAG_TX_SHIFT_MAX),
+    [SETTING_YSF_PREAMBLE] =
+        NUM("ysf_preamble", YSF_PREAMBLE_MIN, YSF_PREAMBLE_MAX),
+    [SETTING_SQL_HYSTERESIS] = NUM("sql_hysteresis", 0, SQL_HYSTERESIS_MAX),
+    [SETTING_TONE_TAIL_DCS] =
+        NUM("tone_tail_dcs", TONE_TAIL_DCS_TURN_OFF, TONE_TAIL_DCS_NO_CODE),
+    [SETTING_SMETER_SCALE] = NUM("smeter_scale", 0, 1),
+    [SETTING_LONG_PRESS] = NUM("long_press", LONG_PRESS_500, LONG_PRESS_1500),
+    [SETTING_USB_FILES_EXIT] = FLAG("usb_files_exit"),
+    [SETTING_BANDPLAN_REGION] = NUM("bandplan_region", 0,
+                                    BANDPLAN_REGIONS - 1),
+    [SETTING_SHIFT_AUTO] = FLAG("shift_auto"),
+    [SETTING_EVENT_LOG] = FLAG("event_log"),
+    [SETTING_TX_STATUS] = FLAG("tx_status"),
+    [SETTING_TX_TIMER] = NUM("tx_timer", 0, TX_TIMER_CHOICES_COUNT - 1),
+    [SETTING_M17_CMD_SEND] = FLAG("m17_cmd_send"),
+    [SETTING_M17_CMD_LENGTH] = NUM("m17_cmd_length", 0, M17_CMD_LENGTHS - 1),
+    [SETTING_M17_BUSY_WAIT] = NUM("m17_busy_wait", 0, M17_BUSY_WAITS - 1),
+    [SETTING_SSTV_SAVE] = NUM("sstv_save", 0, SSTV_SAVE_MODES - 1),
+    [SETTING_SSTV_KEEP] = NUM("sstv_keep", 0, SSTV_SAVE_KEEPS - 1),
+    [SETTING_SCREENSHOT_KEY] = NUM("screenshot_key", 0, SCREENSHOT_KEYS - 1),
+    [SETTING_CSV_MERGE] = FLAG("csv_merge"),
+};
+// clang-format on
+
+static bool isNumber(const struct settingInfo *info)
+{
+    return (info->type == SETTING_INT) || (info->type == SETTING_UINT);
+}
+
+/*
+ * A scan edge: 0 (the VFO's band) or a frequency inside a band.
+ */
+static bool scanEdgeOk(const int64_t freq)
+{
+    const hwInfo_t *hw = platform_getHwInfo();
+
+    if (freq == 0)
+        return true;
+
+    const bool vhf = hw->vhf_band && (freq >= (int64_t)hw->vhf_minFreq * MHZ)
+                  && (freq < (int64_t)hw->vhf_maxFreq * MHZ);
+    const bool uhf = hw->uhf_band && (freq >= (int64_t)hw->uhf_minFreq * MHZ)
+                  && (freq < (int64_t)hw->uhf_maxFreq * MHZ);
+    return vhf || uhf;
+}
+
+/*
+ * Checks a plain range does not express.
+ */
+static bool valueOk(const uint16_t id, const int64_t value)
+{
+    switch (id) {
+        case SETTING_POCSAG_BAUD:
+            return (value == 512) || (value == 1200) || (value == 2400);
+        case SETTING_SCAN_LOWER:
+        case SETTING_SCAN_UPPER:
+            return scanEdgeOk(value);
+        default:
+            return true;
+    }
+}
+
+static bool inRange(const struct settingInfo *info, const int64_t value)
+{
+    int64_t min = info->min;
+    int64_t max = info->max;
+
+    if (info->type == SETTING_UINT) {
+        min = (uint32_t)info->min;
+        max = (uint32_t)info->max;
+    }
+
+    return (value >= min) && (value <= max)
+        && (((value - min) % info->step) == 0);
+}
+
+/*
+ * Profile of an OOK setting id; the fields are reached through the array,
+ * since settings_t is packed.
+ */
+static size_t ookIndex(const uint16_t id)
+{
+    return (id - SETTING_OOK1_NAME) / OOK_FIELDS;
+}
+
+static int64_t ookGet(const settings_t *s, const uint16_t id)
+{
+    const size_t i = ookIndex(id);
+
+    switch ((id - SETTING_OOK1_NAME) % OOK_FIELDS) {
+        case SETTING_OOK1_CODE - SETTING_OOK1_NAME:
+            return s->ook_profiles[i].code;
+        case SETTING_OOK1_PULSE_US - SETTING_OOK1_NAME:
+            return s->ook_profiles[i].pulse_us;
+        case SETTING_OOK1_REPEATS - SETTING_OOK1_NAME:
+            return s->ook_profiles[i].repeats;
+        case SETTING_OOK1_PROTOCOL - SETTING_OOK1_NAME:
+            return s->ook_profiles[i].protocol;
+        case SETTING_OOK1_ARGUMENT - SETTING_OOK1_NAME:
+            return s->ook_profiles[i].argument;
+        case SETTING_OOK1_EXTRA - SETTING_OOK1_NAME:
+            return s->ook_profiles[i].extra;
+        default:
+            return s->ook_profiles[i].configured;
+    }
+}
+
+static void ookSet(settings_t *s, const uint16_t id, const int64_t value)
+{
+    const size_t i = ookIndex(id);
+
+    switch ((id - SETTING_OOK1_NAME) % OOK_FIELDS) {
+        case SETTING_OOK1_CODE - SETTING_OOK1_NAME:
+            s->ook_profiles[i].code = (uint32_t)value;
+            break;
+        case SETTING_OOK1_PULSE_US - SETTING_OOK1_NAME:
+            s->ook_profiles[i].pulse_us = (uint32_t)value;
+            break;
+        case SETTING_OOK1_REPEATS - SETTING_OOK1_NAME:
+            s->ook_profiles[i].repeats = (uint16_t)value;
+            break;
+        case SETTING_OOK1_PROTOCOL - SETTING_OOK1_NAME:
+            s->ook_profiles[i].protocol = (uint8_t)value;
+            break;
+        case SETTING_OOK1_ARGUMENT - SETTING_OOK1_NAME:
+            s->ook_profiles[i].argument = (uint8_t)value;
+            break;
+        case SETTING_OOK1_EXTRA - SETTING_OOK1_NAME:
+            s->ook_profiles[i].extra = (uint8_t)value;
+            break;
+        default:
+            s->ook_profiles[i].configured = (value != 0);
+            break;
+    }
+}
+
+static int64_t getField(const settings_t *s, const uint16_t id)
+{
+    if ((id >= SETTING_OOK1_NAME) && (id <= SETTING_OOK4_CONFIGURED))
+        return ookGet(s, id);
+    if ((id >= SETTING_SCAN_LISTEN_FM) && (id <= SETTING_SCAN_LISTEN_YSF))
+        return s->scanListen[id - SETTING_SCAN_LISTEN_FM];
+
+    switch (id) {
+        case SETTING_BRIGHTNESS:
+            return s->brightness;
+        case SETTING_CONTRAST:
+            return s->contrast;
+        case SETTING_SQL_LEVEL:
+            return s->sqlLevel;
+        case SETTING_VOX_LEVEL:
+            return s->voxLevel;
+        case SETTING_UTC_TIMEZONE:
+            return s->utc_timezone;
+        case SETTING_GPS_ENABLED:
+            return s->gps_enabled;
+        case SETTING_DISPLAY_TIMER:
+            return s->display_timer;
+        case SETTING_M17_CAN:
+            return s->m17_can;
+        case SETTING_VP_LEVEL:
+            return s->vpLevel;
+        case SETTING_VP_PHONETIC:
+            return s->vpPhoneticSpell;
+        case SETTING_MACRO_LATCH:
+            return s->macroMenuLatch;
+        case SETTING_M17_CAN_RX:
+            return s->m17_can_rx;
+        case SETTING_BATTERY_ICON:
+            return s->showBatteryIcon;
+        case SETTING_GPS_SET_TIME:
+            return s->gpsSetTime;
+        case SETTING_DMR_ID:
+            return s->dmr_id;
+        case SETTING_DMR_TG_FILTER:
+            return s->dmr_tgFilter;
+        case SETTING_DMR_CC_ANY:
+            return s->dmr_ccAny;
+        case SETTING_POCSAG_RIC:
+            return s->pocsag_ric;
+        case SETTING_POCSAG_BAUD:
+            return s->pocsag_baud;
+        case SETTING_OOK_PROFILE:
+            return s->ook_selected_profile;
+        case SETTING_RTTY_SMS:
+            return s->rtty_sms_enabled;
+        case SETTING_RTTY_SMS_SOURCE:
+            return s->rtty_sms_source;
+        case SETTING_RTTY_SMS_DESTINATION:
+            return s->rtty_sms_destination;
+        case SETTING_RTTY_SMS_SEQUENCE:
+            return s->rtty_sms_sequence;
+        case SETTING_CW_WPM:
+            return s->cw_wpm;
+        case SETTING_POCSAG_OWN_RIC:
+            return s->pocsag_own_ric;
+        case SETTING_CW_KEYING:
+            return s->cw_keying;
+        case SETTING_TX_POWER_LEVEL:
+            return s->masterTxPowerLevel;
+        case SETTING_TX_POWER_CUSTOM:
+            return s->masterTxPowerCustom;
+        case SETTING_PULSE_PA_HOLD:
+            return s->pulse_pa_hold;
+        case SETTING_PULSE_PA_LEAD_MS:
+            return s->pulse_pa_lead_ms;
+        case SETTING_SQL_DBM:
+            return s->sqlDbm;
+        case SETTING_RSSI_OFFSET_VHF:
+            return s->rssiOffsetVhf;
+        case SETTING_RSSI_OFFSET_UHF:
+            return s->rssiOffsetUhf;
+        case SETTING_TONE_TAIL:
+            return s->toneTail;
+        case SETTING_TONE_TAIL_MS:
+            return s->toneTailMs;
+        case SETTING_SSTV_SPEAKER:
+            return s->sstv_rx_speaker;
+        case SETTING_SCOPE_STEP:
+            return s->scopeStep;
+        case SETTING_SCOPE_BINS:
+            return s->scopeBins;
+        case SETTING_SCOPE_WATERFALL:
+            return s->scopeWaterfall;
+        case SETTING_FOX_BEEP:
+            return s->foxBeep;
+        case SETTING_FOX_PITCH:
+            return s->foxPitch;
+        case SETTING_SCOPE_WRAP:
+            return s->scopeWrap;
+        case SETTING_SCOPE_SETTLE:
+            return s->scopeSettle;
+        case SETTING_SCOPE_KEEP_FIRST:
+            return s->scopeKeepFirst;
+        case SETTING_SCOPE_DECAY:
+            return s->scopeDecay;
+        case SETTING_SCOPE_RANGE:
+            return s->scopeRange;
+        case SETTING_FOX_VOLUME:
+            return s->foxVolume;
+        case SETTING_FOX_TOP:
+            return s->foxTop;
+        case SETTING_FOX_PERIOD:
+            return s->foxPeriod;
+        case SETTING_M17_DEVIATION_HZ:
+            return s->m17_deviation_hz;
+        case SETTING_YSF_DEVIATION_HZ:
+            return s->ysf_deviation_hz;
+        case SETTING_DMR_DEVIATION_HZ:
+            return s->dmr_deviation_hz;
+        case SETTING_CHIP_PATH:
+            return s->chip_path;
+        case SETTING_CHIP_RX_INV_VHF:
+            return s->chip_rx_inv_vhf;
+        case SETTING_CHIP_RX_INV_UHF:
+            return s->chip_rx_inv_uhf;
+        case SETTING_CHIP_TX_INVERT:
+            return s->chip_tx_invert;
+        case SETTING_CHIP_RX_GAIN:
+            return s->chip_rx_gain;
+        case SETTING_CHIP_IDLE:
+            return s->chip_idle;
+        case SETTING_CHIP_DIBITS:
+            return s->chip_dibits;
+        case SETTING_CHIP_TIMEOUT:
+            return s->chip_timeout;
+        case SETTING_SCAN_RESUME:
+            return s->scanResume;
+        case SETTING_SCAN_PTT:
+            return s->scanPtt;
+        case SETTING_SCAN_PRIORITY_ON_STOP:
+            return s->scanPriorityOnStop;
+        case SETTING_SCAN_HANG:
+            return s->scanHang;
+        case SETTING_SCAN_DWELL:
+            return s->scanDwell;
+        case SETTING_SCAN_LOWER:
+            return s->scanLower;
+        case SETTING_SCAN_UPPER:
+            return s->scanUpper;
+        case SETTING_SCAN_PRIORITY:
+            return s->scanPriority;
+        case SETTING_SCAN_PRIORITY_TIME:
+            return s->scanPriorityTime;
+        case SETTING_SCAN_GUARD:
+            return s->scanGuard;
+        case SETTING_DUAL_WATCH:
+            return s->dualWatch;
+        case SETTING_DUAL_MODE:
+            return s->dualMode;
+        case SETTING_DUAL_QUIET:
+            return s->dualQuiet;
+        case SETTING_DUAL_INTERVAL:
+            return s->dualInterval;
+        case SETTING_DUAL_HANG:
+            return s->dualHang;
+        case SETTING_DUAL_GUARD:
+            return s->dualGuard;
+        case SETTING_DUAL_ALERT:
+            return s->dualAlert;
+        case SETTING_DUAL_PTT:
+            return s->dualPtt;
+        case SETTING_LOG_FLUSH_RX:
+            return s->log_flush_rx;
+        case SETTING_LOG_PERIOD:
+            return s->log_period;
+        case SETTING_LOG_LEVEL:
+            return s->log_level;
+        case SETTING_LOG_RING:
+            return s->log_ring;
+        case SETTING_FM_MIC_GAIN:
+            return s->fmMicGain;
+        case SETTING_DMR_MIC_GAIN:
+            return s->dmrMicGain;
+        case SETTING_DMR_TX_SHIFT:
+            return s->dmrTxShift;
+        case SETTING_POCSAG_TX_SHIFT:
+            return s->pocsagTxShift;
+        case SETTING_YSF_PREAMBLE:
+            return s->ysfPreamble;
+        case SETTING_SQL_HYSTERESIS:
+            return s->sqlHysteresis;
+        case SETTING_TONE_TAIL_DCS:
+            return s->toneTailDcs;
+        case SETTING_SMETER_SCALE:
+            return s->sMeterScale;
+        case SETTING_LONG_PRESS:
+            return s->longPress;
+        case SETTING_USB_FILES_EXIT:
+            return s->usbFilesExit;
+        case SETTING_BANDPLAN_REGION:
+            return s->bandplan_region;
+        case SETTING_SHIFT_AUTO:
+            return s->shift_auto;
+        case SETTING_EVENT_LOG:
+            return s->event_log;
+        case SETTING_TX_STATUS:
+            return s->tx_status;
+        case SETTING_TX_TIMER:
+            return s->tx_timer;
+        case SETTING_M17_CMD_SEND:
+            return s->m17CmdSend;
+        case SETTING_M17_CMD_LENGTH:
+            return s->m17CmdLength;
+        case SETTING_M17_BUSY_WAIT:
+            return s->m17BusyWait;
+        case SETTING_SSTV_SAVE:
+            return s->sstv_save;
+        case SETTING_SSTV_KEEP:
+            return s->sstv_keep;
+        case SETTING_SCREENSHOT_KEY:
+            return s->screenshotKey;
+        default:
+            return s->csvMerge;
+    }
+}
+
+/*
+ * Store a value already checked against the table.
+ */
+static void setField(settings_t *s, const uint16_t id, const int64_t v)
+{
+    if ((id >= SETTING_OOK1_NAME) && (id <= SETTING_OOK4_CONFIGURED)) {
+        ookSet(s, id, v);
+        return;
+    }
+    if ((id >= SETTING_SCAN_LISTEN_FM) && (id <= SETTING_SCAN_LISTEN_YSF)) {
+        s->scanListen[id - SETTING_SCAN_LISTEN_FM] = (uint8_t)v;
+        return;
+    }
+
+    switch (id) {
+        case SETTING_BRIGHTNESS:
+            s->brightness = v;
+            break;
+        case SETTING_CONTRAST:
+            s->contrast = v;
+            break;
+        case SETTING_SQL_LEVEL:
+            s->sqlLevel = v;
+            break;
+        case SETTING_VOX_LEVEL:
+            s->voxLevel = v;
+            break;
+        case SETTING_UTC_TIMEZONE:
+            s->utc_timezone = v;
+            break;
+        case SETTING_GPS_ENABLED:
+            s->gps_enabled = v;
+            break;
+        case SETTING_DISPLAY_TIMER:
+            s->display_timer = v;
+            break;
+        case SETTING_M17_CAN:
+            s->m17_can = v;
+            break;
+        case SETTING_VP_LEVEL:
+            s->vpLevel = v;
+            break;
+        case SETTING_VP_PHONETIC:
+            s->vpPhoneticSpell = v;
+            break;
+        case SETTING_MACRO_LATCH:
+            s->macroMenuLatch = v;
+            break;
+        case SETTING_M17_CAN_RX:
+            s->m17_can_rx = v;
+            break;
+        case SETTING_BATTERY_ICON:
+            s->showBatteryIcon = v;
+            break;
+        case SETTING_GPS_SET_TIME:
+            s->gpsSetTime = v;
+            break;
+        case SETTING_DMR_ID:
+            s->dmr_id = v;
+            break;
+        case SETTING_DMR_TG_FILTER:
+            s->dmr_tgFilter = v;
+            break;
+        case SETTING_DMR_CC_ANY:
+            s->dmr_ccAny = v;
+            break;
+        case SETTING_POCSAG_RIC:
+            s->pocsag_ric = v;
+            break;
+        case SETTING_POCSAG_BAUD:
+            s->pocsag_baud = v;
+            break;
+        case SETTING_OOK_PROFILE:
+            s->ook_selected_profile = v;
+            break;
+        case SETTING_RTTY_SMS:
+            s->rtty_sms_enabled = v;
+            break;
+        case SETTING_RTTY_SMS_SOURCE:
+            s->rtty_sms_source = v;
+            break;
+        case SETTING_RTTY_SMS_DESTINATION:
+            s->rtty_sms_destination = v;
+            break;
+        case SETTING_RTTY_SMS_SEQUENCE:
+            s->rtty_sms_sequence = v;
+            break;
+        case SETTING_CW_WPM:
+            s->cw_wpm = v;
+            break;
+        case SETTING_POCSAG_OWN_RIC:
+            s->pocsag_own_ric = v;
+            break;
+        case SETTING_CW_KEYING:
+            s->cw_keying = v;
+            break;
+        case SETTING_TX_POWER_LEVEL:
+            s->masterTxPowerLevel = v;
+            break;
+        case SETTING_TX_POWER_CUSTOM:
+            s->masterTxPowerCustom = v;
+            break;
+        case SETTING_PULSE_PA_HOLD:
+            s->pulse_pa_hold = v;
+            break;
+        case SETTING_PULSE_PA_LEAD_MS:
+            s->pulse_pa_lead_ms = v;
+            break;
+        case SETTING_SQL_DBM:
+            s->sqlDbm = v;
+            break;
+        case SETTING_RSSI_OFFSET_VHF:
+            s->rssiOffsetVhf = v;
+            break;
+        case SETTING_RSSI_OFFSET_UHF:
+            s->rssiOffsetUhf = v;
+            break;
+        case SETTING_TONE_TAIL:
+            s->toneTail = v;
+            break;
+        case SETTING_TONE_TAIL_MS:
+            s->toneTailMs = v;
+            break;
+        case SETTING_SSTV_SPEAKER:
+            s->sstv_rx_speaker = v;
+            break;
+        case SETTING_SCOPE_STEP:
+            s->scopeStep = v;
+            break;
+        case SETTING_SCOPE_BINS:
+            s->scopeBins = v;
+            break;
+        case SETTING_SCOPE_WATERFALL:
+            s->scopeWaterfall = v;
+            break;
+        case SETTING_FOX_BEEP:
+            s->foxBeep = v;
+            break;
+        case SETTING_FOX_PITCH:
+            s->foxPitch = v;
+            break;
+        case SETTING_SCOPE_WRAP:
+            s->scopeWrap = v;
+            break;
+        case SETTING_SCOPE_SETTLE:
+            s->scopeSettle = v;
+            break;
+        case SETTING_SCOPE_KEEP_FIRST:
+            s->scopeKeepFirst = v;
+            break;
+        case SETTING_SCOPE_DECAY:
+            s->scopeDecay = v;
+            break;
+        case SETTING_SCOPE_RANGE:
+            s->scopeRange = v;
+            break;
+        case SETTING_FOX_VOLUME:
+            s->foxVolume = v;
+            break;
+        case SETTING_FOX_TOP:
+            s->foxTop = v;
+            break;
+        case SETTING_FOX_PERIOD:
+            s->foxPeriod = v;
+            break;
+        case SETTING_M17_DEVIATION_HZ:
+            s->m17_deviation_hz = v;
+            break;
+        case SETTING_YSF_DEVIATION_HZ:
+            s->ysf_deviation_hz = v;
+            break;
+        case SETTING_DMR_DEVIATION_HZ:
+            s->dmr_deviation_hz = v;
+            break;
+        case SETTING_CHIP_PATH:
+            s->chip_path = v;
+            break;
+        case SETTING_CHIP_RX_INV_VHF:
+            s->chip_rx_inv_vhf = v;
+            break;
+        case SETTING_CHIP_RX_INV_UHF:
+            s->chip_rx_inv_uhf = v;
+            break;
+        case SETTING_CHIP_TX_INVERT:
+            s->chip_tx_invert = v;
+            break;
+        case SETTING_CHIP_RX_GAIN:
+            s->chip_rx_gain = v;
+            break;
+        case SETTING_CHIP_IDLE:
+            s->chip_idle = v;
+            break;
+        case SETTING_CHIP_DIBITS:
+            s->chip_dibits = v;
+            break;
+        case SETTING_CHIP_TIMEOUT:
+            s->chip_timeout = v;
+            break;
+        case SETTING_SCAN_RESUME:
+            s->scanResume = v;
+            break;
+        case SETTING_SCAN_PTT:
+            s->scanPtt = v;
+            break;
+        case SETTING_SCAN_PRIORITY_ON_STOP:
+            s->scanPriorityOnStop = v;
+            break;
+        case SETTING_SCAN_HANG:
+            s->scanHang = v;
+            break;
+        case SETTING_SCAN_DWELL:
+            s->scanDwell = v;
+            break;
+        case SETTING_SCAN_LOWER:
+            s->scanLower = v;
+            break;
+        case SETTING_SCAN_UPPER:
+            s->scanUpper = v;
+            break;
+        case SETTING_SCAN_PRIORITY:
+            s->scanPriority = v;
+            break;
+        case SETTING_SCAN_PRIORITY_TIME:
+            s->scanPriorityTime = v;
+            break;
+        case SETTING_SCAN_GUARD:
+            s->scanGuard = v;
+            break;
+        case SETTING_DUAL_WATCH:
+            s->dualWatch = v;
+            break;
+        case SETTING_DUAL_MODE:
+            s->dualMode = v;
+            break;
+        case SETTING_DUAL_QUIET:
+            s->dualQuiet = v;
+            break;
+        case SETTING_DUAL_INTERVAL:
+            s->dualInterval = v;
+            break;
+        case SETTING_DUAL_HANG:
+            s->dualHang = v;
+            break;
+        case SETTING_DUAL_GUARD:
+            s->dualGuard = v;
+            break;
+        case SETTING_DUAL_ALERT:
+            s->dualAlert = v;
+            break;
+        case SETTING_DUAL_PTT:
+            s->dualPtt = v;
+            break;
+        case SETTING_LOG_FLUSH_RX:
+            s->log_flush_rx = v;
+            break;
+        case SETTING_LOG_PERIOD:
+            s->log_period = v;
+            break;
+        case SETTING_LOG_LEVEL:
+            s->log_level = v;
+            break;
+        case SETTING_LOG_RING:
+            s->log_ring = v;
+            break;
+        case SETTING_FM_MIC_GAIN:
+            s->fmMicGain = v;
+            break;
+        case SETTING_DMR_MIC_GAIN:
+            s->dmrMicGain = v;
+            break;
+        case SETTING_DMR_TX_SHIFT:
+            s->dmrTxShift = v;
+            break;
+        case SETTING_POCSAG_TX_SHIFT:
+            s->pocsagTxShift = v;
+            break;
+        case SETTING_YSF_PREAMBLE:
+            s->ysfPreamble = v;
+            break;
+        case SETTING_SQL_HYSTERESIS:
+            s->sqlHysteresis = v;
+            break;
+        case SETTING_TONE_TAIL_DCS:
+            s->toneTailDcs = v;
+            break;
+        case SETTING_SMETER_SCALE:
+            s->sMeterScale = v;
+            break;
+        case SETTING_LONG_PRESS:
+            s->longPress = v;
+            break;
+        case SETTING_USB_FILES_EXIT:
+            s->usbFilesExit = v;
+            break;
+        case SETTING_BANDPLAN_REGION:
+            s->bandplan_region = v;
+            break;
+        case SETTING_SHIFT_AUTO:
+            s->shift_auto = v;
+            break;
+        case SETTING_EVENT_LOG:
+            s->event_log = v;
+            break;
+        case SETTING_TX_STATUS:
+            s->tx_status = v;
+            break;
+        case SETTING_TX_TIMER:
+            s->tx_timer = v;
+            break;
+        case SETTING_M17_CMD_SEND:
+            s->m17CmdSend = v;
+            break;
+        case SETTING_M17_CMD_LENGTH:
+            s->m17CmdLength = v;
+            break;
+        case SETTING_M17_BUSY_WAIT:
+            s->m17BusyWait = v;
+            break;
+        case SETTING_SSTV_SAVE:
+            s->sstv_save = v;
+            break;
+        case SETTING_SSTV_KEEP:
+            s->sstv_keep = v;
+            break;
+        case SETTING_SCREENSHOT_KEY:
+            s->screenshotKey = v;
+            break;
+        default:
+            s->csvMerge = v;
+            break;
+    }
+}
+
+static const uint8_t *fieldData(const settings_t *s, const uint16_t id)
+{
+    if ((id >= SETTING_OOK1_NAME) && (id <= SETTING_OOK4_NAME))
+        return (const uint8_t *)s->ook_profiles[ookIndex(id)].name;
+
+    switch (id) {
+        case SETTING_CALLSIGN:
+            return (const uint8_t *)s->callsign;
+        case SETTING_M17_DEST:
+            return (const uint8_t *)s->m17_dest;
+        case SETTING_M17_META_TEXT:
+            return (const uint8_t *)s->M17_meta_text;
+        case SETTING_RTTY_TEXT:
+            return (const uint8_t *)s->rtty_text;
+        case SETTING_POCSAG_TEXT:
+            return (const uint8_t *)s->pocsag_text;
+        case SETTING_CW_TEXT:
+            return (const uint8_t *)s->cw_text;
+        case SETTING_APRS_TO:
+            return (const uint8_t *)s->aprs_message_to;
+        case SETTING_APRS_TEXT:
+            return (const uint8_t *)s->aprs_message_text;
+        case SETTING_SCAN_SKIP:
+            return (const uint8_t *)s->scanSkip;
+        default:
+            return (const uint8_t *)&s->dualVfoB;
+    }
+}
+
+const struct settingInfo *settings_info(const uint16_t id)
+{
+    if (id >= SETTING_COUNT)
+        return NULL;
+
+    return &table[id];
+}
+
+int settings_getNumber(const settings_t *s, const uint16_t id, int64_t *value)
+{
+    const struct settingInfo *info = settings_info(id);
+
+    if (info == NULL)
+        return -ENOENT;
+    if (isNumber(info) == false)
+        return -EINVAL;
+
+    *value = getField(s, id);
+    return 0;
+}
+
+int settings_setNumber(settings_t *s, const uint16_t id, const int64_t value)
+{
+    const struct settingInfo *info = settings_info(id);
+
+    if (info == NULL)
+        return -ENOENT;
+    if (isNumber(info) == false)
+        return -EINVAL;
+    if (info->flags & SETTING_READ_ONLY)
+        return -EPERM;
+    if ((inRange(info, value) == false) || (valueOk(id, value) == false))
+        return -ERANGE;
+
+    setField(s, id, value);
+    return 0;
+}
+
+const uint8_t *settings_getData(const settings_t *s, const uint16_t id)
+{
+    const struct settingInfo *info = settings_info(id);
+
+    if ((info == NULL) || isNumber(info))
+        return NULL;
+
+    return fieldData(s, id);
+}
+
+int settings_setData(settings_t *s, const uint16_t id, const uint8_t *data,
+                     const size_t len)
+{
+    const struct settingInfo *info = settings_info(id);
+
+    if (info == NULL)
+        return -ENOENT;
+    if (isNumber(info))
+        return -EINVAL;
+    if (info->flags & SETTING_READ_ONLY)
+        return -EPERM;
+
+    const size_t size = (size_t)info->max;
+    if (info->type == SETTING_BYTES) {
+        if (len != size)
+            return -EINVAL;
+    } else {
+        if (len >= size)
+            return -EINVAL;
+        for (size_t i = 0; i < len; i++) {
+            if ((data[i] < ' ') || (data[i] > '~'))
+                return -EINVAL;
+        }
+    }
+
+    uint8_t *field = (uint8_t *)fieldData(s, id);
+    memset(field, 0, size);
+    memcpy(field, data, len);
+    return 0;
+}
+
+static const char *const sectionNames[SECTION_COUNT] = {
+    [SECTION_UI] = "ui",       [SECTION_RADIO] = "radio",
+    [SECTION_FM] = "fm",       [SECTION_DMR] = "dmr",
+    [SECTION_M17] = "m17",     [SECTION_YSF] = "ysf",
+    [SECTION_MODEM] = "modem", [SECTION_SCAN] = "scan",
+    [SECTION_DUAL] = "dual",   [SECTION_GPS] = "gps",
+    [SECTION_RTTY] = "rtty",   [SECTION_POCSAG] = "pocsag",
+    [SECTION_CW] = "cw",       [SECTION_APRS] = "aprs",
+    [SECTION_OOK] = "ook",     [SECTION_SSTV] = "sstv",
+    [SECTION_SCOPE] = "scope", [SECTION_FOX] = "fox",
+    [SECTION_LOG] = "log",     [SECTION_STORAGE] = "storage",
+};
+
+/*
+ * The section of a setting from the start of its name, first match wins;
+ * a name no rule matches goes to [radio].
+ */
+static const struct {
+    const char *prefix;
+    uint8_t section;
+} sectionRules[] = {
+    { "brightness", SECTION_UI },  { "contrast", SECTION_UI },
+    { "display_", SECTION_UI },    { "battery_", SECTION_UI },
+    { "smeter_", SECTION_UI },     { "long_press", SECTION_UI },
+    { "screenshot_", SECTION_UI }, { "macro_", SECTION_UI },
+    { "vp_", SECTION_UI },         { "tone_tail", SECTION_FM },
+    { "fm_", SECTION_FM },         { "dmr_", SECTION_DMR },
+    { "m17_", SECTION_M17 },       { "ysf_", SECTION_YSF },
+    { "chip_", SECTION_MODEM },    { "scan_", SECTION_SCAN },
+    { "dual_", SECTION_DUAL },     { "gps_", SECTION_GPS },
+    { "utc_", SECTION_GPS },       { "rtty_", SECTION_RTTY },
+    { "pocsag_", SECTION_POCSAG }, { "cw_", SECTION_CW },
+    { "aprs_", SECTION_APRS },     { "ook", SECTION_OOK },
+    { "sstv_", SECTION_SSTV },     { "scope_", SECTION_SCOPE },
+    { "fox_", SECTION_FOX },       { "log_", SECTION_LOG },
+    { "event_log", SECTION_LOG },
+    { "csv_", SECTION_STORAGE },  { "usb_", SECTION_STORAGE },
+};
+
+uint8_t settings_section(const uint16_t id)
+{
+    const char *name = table[id].name;
+
+    for (size_t i = 0; i < ARRAY_SIZE(sectionRules); i++) {
+        const char *prefix = sectionRules[i].prefix;
+        if (strncmp(name, prefix, strlen(prefix)) == 0)
+            return sectionRules[i].section;
+    }
+
+    return SECTION_RADIO;
+}
+
+const char *settings_sectionName(const uint8_t section)
+{
+    return (section < SECTION_COUNT) ? sectionNames[section] : NULL;
+}
+
+uint16_t settings_find(const char *name, const size_t len)
+{
+    for (uint16_t id = 0; id < SETTING_COUNT; id++) {
+        if ((strncmp(table[id].name, name, len) == 0)
+            && (table[id].name[len] == '\0'))
+            return id;
+    }
+
+    return SETTING_COUNT;
+}

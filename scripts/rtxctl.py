@@ -139,6 +139,12 @@ LOG_READ_MAX = 15
 LOG_RECORD = struct.Struct("<IIHBBbB9s9s")
 LOG_KINDS = {1: "TX", 2: "RX", 3: "MSG"}
 CMD_SHIFT = 0x67
+CMD_CONFIG = 0x69
+CONFIG_RELOAD = 0x00
+CONFIG_EXPORT = 0x01
+CONFIG_IMPORT = 0x02
+CONFIG_CSV_FILES = {"contacts": 0x01, "channels": 0x02, "zones": 0x04}
+CONFIG_SETTINGS_PATH = "/config/settings.ini"
 CMD_M17 = 0x68
 M17_OPS = {"status": 0, "bert": 1, "bert-clear": 2, "command": 3, "dest": 4,
            "settings": 5}
@@ -2883,6 +2889,106 @@ def fs_mounted(link) -> bool:
     return True
 
 
+def config_reload(link) -> tuple[int, int, int]:
+    """Have the radio read settings.ini again: (applied, skipped, first
+    skipped line)."""
+    return struct.unpack("<HHH", link.command(
+        CMD_CONFIG, bytes([CONFIG_RELOAD]), timeout=FS_TIMEOUT_S))
+
+
+def print_reload(report: tuple[int, int, int], what: str = "reloaded",
+                 unit: str = "values") -> None:
+    applied, skipped, first = report
+    text = f"{what}: {applied} {unit} applied"
+    if skipped:
+        text += f", {skipped} lines skipped (first: line {first}, see the log)"
+    print(text)
+
+
+def current_seen(lines: list[str], section: str) -> bool:
+    return any(l.strip() == f"[{section}]" for l in lines)
+
+
+def config_set_line(text: str, name: str, value: str) -> str:
+    """Set 'key' (any section) or 'section.key' in the INI text, adding the
+    key at the end of its section, or the section, when missing. Values
+    with spaces, quotes or ';' are quoted."""
+    section, _, key = name.rpartition(".")
+    if any(c in value for c in ' ;"\\') or value == "":
+        value = '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    lines = text.split("\n")
+    current = None
+    last_of_section = None
+    for i, line in enumerate(lines):
+        stripped = line.strip()
+        if stripped.startswith("["):
+            current = stripped[1:stripped.find("]")]
+            continue
+        if section and current != section:
+            continue
+        if section and stripped:
+            last_of_section = i
+        k, eq, rest = stripped.partition("=")
+        if eq and k.strip() == key:
+            comment = ""
+            if rest.lstrip().startswith('"'):
+                end = rest.find('"', rest.find('"') + 1)
+                tail = rest[end + 1:] if end >= 0 else ""
+            else:
+                tail = rest
+            if ";" in tail:
+                comment = " ;" + tail.split(";", 1)[1]
+            lines[i] = f"{key} = {value}{comment}"
+            return "\n".join(lines)
+    if not section:
+        raise LinkError(f"{key}: not in settings.ini (use section.key to add "
+                        "it)")
+    if last_of_section is None and current_seen(lines, section):
+        last_of_section = next(i for i, l in enumerate(lines)
+                               if l.strip() == f"[{section}]")
+    if last_of_section is None:
+        lines += ["", f"[{section}]", f"{key} = {value}"]
+    else:
+        lines.insert(last_of_section + 1, f"{key} = {value}")
+    return "\n".join(lines)
+
+
+def cmd_config(link: Link, args) -> None:
+    if args.op == "pull":
+        Path(args.file).write_bytes(fs_read(link, CONFIG_SETTINGS_PATH))
+        print(f"{CONFIG_SETTINGS_PATH} -> {args.file}")
+    elif args.op == "push":
+        fs_put(link, CONFIG_SETTINGS_PATH, Path(args.file).read_bytes())
+        print_reload(config_reload(link))
+    elif args.op == "reload":
+        print_reload(config_reload(link))
+    elif args.op == "export":
+        link.command(CMD_CONFIG, bytes([CONFIG_EXPORT]), timeout=60)
+        print("codeplug written to /config/channels.csv, contacts.csv, "
+              "zones.csv")
+    elif args.op == "import":
+        mask = 0
+        for name in args.files or CONFIG_CSV_FILES:
+            if name not in CONFIG_CSV_FILES:
+                sys.exit(f"unknown file {name}: channels, contacts or zones")
+            mask |= CONFIG_CSV_FILES[name]
+        print_reload(struct.unpack("<HHH", link.command(
+            CMD_CONFIG, bytes([CONFIG_IMPORT, mask]), timeout=60)),
+            "imported", "rows")
+    elif args.op == "get":
+        print(fs_read(link, CONFIG_SETTINGS_PATH).decode(errors="replace"),
+              end="")
+    else:
+        text = fs_read(link, CONFIG_SETTINGS_PATH).decode()
+        for pair in args.pairs:
+            name, eq, value = pair.partition("=")
+            if not eq:
+                raise LinkError(f"{pair}: expected key=value")
+            text = config_set_line(text, name.strip(), value.strip())
+        fs_put(link, CONFIG_SETTINGS_PATH, text.encode())
+        print_reload(config_reload(link))
+
+
 def cmd_fs_format(link: Link, args) -> None:
     if not args.yes:
         raise LinkError("this erases every file on the radio's file system: "
@@ -3209,6 +3315,28 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--previous", action="store_true",
                    help="also the file before the current one")
     p.set_defaults(func=cmd_log)
+
+    p = sub.add_parser("config", help="the settings file, "
+                       "/config/settings.ini")
+    csub = p.add_subparsers(dest="op", required=True)
+    q = csub.add_parser("pull", help="copy it to the PC")
+    q.add_argument("file")
+    q = csub.add_parser("push", help="copy a file to the radio and apply it")
+    q.add_argument("file")
+    csub.add_parser("reload", help="apply the file as it is on the radio")
+    csub.add_parser("export", help="write the codeplug as CSV files in "
+                    "/config (get them with 'get')")
+    q = csub.add_parser("import", help="write the CSV files in /config "
+                        "back to the codeplug (csv_merge decides what a "
+                        "missing row does)")
+    q.add_argument("files", nargs="*",
+                   help="only these of channels, contacts and zones "
+                   "(default: all three)")
+    csub.add_parser("get", help="print it")
+    q = csub.add_parser("set", help="change values and apply them: key=value "
+                        "or section.key=value, e.g. ui.brightness=80")
+    q.add_argument("pairs", nargs="+")
+    p.set_defaults(func=cmd_config)
 
     p = sub.add_parser("fs-format", help="erase the file system and start "
                        "an empty one")

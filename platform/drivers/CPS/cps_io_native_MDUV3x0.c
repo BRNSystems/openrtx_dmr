@@ -373,48 +373,82 @@ static int _encodeChannel(const channel_t *channel,
     return 0;
 }
 
-static int _writeChannelRecord(const uint32_t address,
-                               const mduv3x0Channel_t *channelData)
+/*
+ * Write len bytes, at most a sector, at address of the external flash. Each
+ * sector the bytes touch is read, changed, erased and written back, since a
+ * record may cross a sector boundary; then the bytes are read back.
+ */
+static int _writeFlash(const uint32_t address, const void *data,
+                       const size_t len)
 {
     const size_t eraseSize = eflash.info->erase_size;
-    if ((eraseSize == 0U) || (address + sizeof(*channelData) < address))
-        return -EINVAL;
-
-    const uint32_t sectorAddress = address - (address % eraseSize);
-    const size_t recordOffset = address - sectorAddress;
-    if (recordOffset + sizeof(*channelData) > eraseSize)
+    if ((eraseSize == 0U) || (len > eraseSize) || (address + len < address))
         return -EINVAL;
 
     uint8_t *sector = (uint8_t *)malloc(eraseSize);
     if (sector == NULL)
         return -ENOMEM;
 
-    int ret = nvm_devRead(&eflash, sectorAddress, sector, eraseSize);
-    if (ret < 0)
-        goto exit;
+    const uint8_t *src = (const uint8_t *)data;
+    uint32_t addr = address;
+    size_t left = len;
+    int ret = 0;
 
-    uint8_t *record = sector + recordOffset;
-    if (memcmp(record, channelData, sizeof(*channelData)) == 0) {
-        ret = 0;
-        goto exit;
+    while (left > 0U) {
+        const uint32_t sectorAddress = addr - (addr % eraseSize);
+        const size_t offset = addr - sectorAddress;
+        size_t chunk = eraseSize - offset;
+        if (chunk > left)
+            chunk = left;
+
+        ret = nvm_devRead(&eflash, sectorAddress, sector, eraseSize);
+        if (ret < 0)
+            goto exit;
+
+        if (memcmp(sector + offset, src, chunk) != 0) {
+            memcpy(sector + offset, src, chunk);
+            ret = nvm_devErase(&eflash, sectorAddress, eraseSize);
+            if (ret < 0)
+                goto exit;
+            ret = nvm_devWrite(&eflash, sectorAddress, sector, eraseSize);
+            if (ret < 0)
+                goto exit;
+        }
+
+        addr += chunk;
+        src += chunk;
+        left -= chunk;
     }
-    memcpy(record, channelData, sizeof(*channelData));
 
-    ret = nvm_devErase(&eflash, sectorAddress, eraseSize);
-    if (ret < 0)
-        goto exit;
-    ret = nvm_devWrite(&eflash, sectorAddress, sector, eraseSize);
-    if (ret < 0)
-        goto exit;
-
-    mduv3x0Channel_t verify;
-    ret = nvm_devRead(&eflash, address, &verify, sizeof(verify));
-    if ((ret == 0) && (memcmp(&verify, channelData, sizeof(verify)) != 0))
+    ret = nvm_devRead(&eflash, address, sector, len);
+    if ((ret == 0) && (memcmp(sector, data, len) != 0))
         ret = -EIO;
 
 exit:
     free(sector);
     return ret;
+}
+
+/*
+ * A TYT name, UTF-16 in units, from an ASCII name: one character per
+ * unit, zero filled, cut at units characters.
+ */
+static void _encodeName(const char *name, uint16_t *out, const size_t units)
+{
+    size_t i = 0;
+
+    for (; (i < units) && (name[i] != '\0'); i++)
+        out[i] = (uint8_t)name[i];
+    for (; i < units; i++)
+        out[i] = 0U;
+}
+
+/*
+ * A TYT name slot holds a record: not zero, not erased.
+ */
+static bool _nameUsed(const uint16_t first)
+{
+    return (first != 0U) && (first != 0xFFFFU);
 }
 
 int cps_writeChannel(const channel_t channel, const uint16_t pos)
@@ -434,14 +468,131 @@ int cps_writeChannel(const channel_t channel, const uint16_t pos)
     int ret = nvm_devRead(&eflash, address, &channelData, sizeof(channelData));
     if (ret < 0)
         return ret;
-    if ((channelData.name[0] == 0U) || (channelData.name[0] == 0xFFFFU))
+    if (!_nameUsed(channelData.name[0]))
         return -ENOENT;
 
-    ret = _encodeChannel(&channel, &channelData);
+    // An empty name empties the slot
+    if (channel.name[0] == '\0') {
+        memset(channelData.name, 0, sizeof(channelData.name));
+    } else {
+        ret = _encodeChannel(&channel, &channelData);
+        if (ret < 0)
+            return ret;
+    }
+
+    return _writeFlash(address, &channelData, sizeof(channelData));
+}
+
+int cps_writeContact(const contact_t contact, const uint16_t pos)
+{
+#ifdef CONFIG_FLASH_FS
+    if (source == CPS_SOURCE_FILE)
+        return cpsFs_writeContact(&contact, pos);
+    if ((source == CPS_SOURCE_NONE) || fs_isMounted())
+        return -EBUSY;
+#endif
+    if (pos >= maxNumContacts)
+        return -EINVAL;
+
+    const uint32_t address = contactBaseAddr +
+                             (uint32_t)pos * sizeof(mduv3x0Contact_t);
+    mduv3x0Contact_t contactData;
+    int ret = nvm_devRead(&eflash, address, &contactData, sizeof(contactData));
     if (ret < 0)
         return ret;
 
-    return _writeChannelRecord(address, &channelData);
+    // An empty name empties the slot
+    if (contact.name[0] == '\0') {
+        if (!_nameUsed(contactData.name[0]))
+            return -ENOENT;
+        memset(contactData.name, 0, sizeof(contactData.name));
+        return _writeFlash(address, &contactData, sizeof(contactData));
+    }
+
+    if ((contact.mode != OPMODE_DMR) || (contact.info.dmr.id == 0U) ||
+        (contact.info.dmr.id > 0xFFFFFFU))
+        return -EINVAL;
+
+    // The inverse of cps_readContact(); the unused bits as TYT sets them
+    contactData.id[0] = contact.info.dmr.id & 0xFFU;
+    contactData.id[1] = (contact.info.dmr.id >> 8) & 0xFFU;
+    contactData.id[2] = (contact.info.dmr.id >> 16) & 0xFFU;
+    contactData.type = contact.info.dmr.contactType;
+    contactData.receive_tone = contact.info.dmr.rx_tone ? 1U : 0U;
+    contactData._unused2 = 3U;
+    _encodeName(contact.name, contactData.name,
+                ARRAY_SIZE(contactData.name));
+
+    return _writeFlash(address, &contactData, sizeof(contactData));
+}
+
+int cps_writeBank(const bankHdr_t *header, const uint32_t *channels,
+                  const uint16_t pos)
+{
+#ifdef CONFIG_FLASH_FS
+    if (source == CPS_SOURCE_FILE)
+        return cpsFs_writeBank(header, channels, pos);
+    if ((source == CPS_SOURCE_NONE) || fs_isMounted())
+        return -EBUSY;
+#endif
+    mduv3x0Zone_t zoneData;
+    mduv3x0ZoneExt_t zoneExtData;
+    const size_t members = ARRAY_SIZE(zoneData.member_a)
+                         + ARRAY_SIZE(zoneExtData.ext_a);
+
+    if (pos >= maxNumZones)
+        return -ENOENT;
+    if ((header->name[0] == '\0') || (header->ch_count > members))
+        return -EINVAL;
+
+    const uint32_t zoneAddr = zoneBaseAddr + pos * sizeof(mduv3x0Zone_t);
+    const uint32_t zoneExtAddr = zoneExtBaseAddr
+                               + pos * sizeof(mduv3x0ZoneExt_t);
+    int ret = nvm_devRead(&eflash, zoneAddr, &zoneData, sizeof(zoneData));
+    if (ret == 0)
+        ret = nvm_devRead(&eflash, zoneExtAddr, &zoneExtData,
+                          sizeof(zoneExtData));
+    if (ret < 0)
+        return ret;
+
+    _encodeName(header->name, zoneData.name, ARRAY_SIZE(zoneData.name));
+
+    // Members are 1-based, 0 ends the list; side B is left as it is
+    for (size_t i = 0; i < members; i++) {
+        uint16_t member = 0U;
+        if (i < header->ch_count) {
+            if (channels[i] >= maxNumChannels)
+                return -EINVAL;
+            member = (uint16_t)(channels[i] + 1U);
+        }
+
+        if (i < ARRAY_SIZE(zoneData.member_a))
+            zoneData.member_a[i] = member;
+        else
+            zoneExtData.ext_a[i - ARRAY_SIZE(zoneData.member_a)] = member;
+    }
+
+    ret = _writeFlash(zoneAddr, &zoneData, sizeof(zoneData));
+    if (ret == 0)
+        ret = _writeFlash(zoneExtAddr, &zoneExtData, sizeof(zoneExtData));
+
+    return ret;
+}
+
+int cps_slots(struct cpsSlots *slots)
+{
+#ifdef CONFIG_FLASH_FS
+    if (source == CPS_SOURCE_FILE)
+        return cpsFs_slots(slots);
+    if (source == CPS_SOURCE_NONE) {
+        memset(slots, 0, sizeof(*slots));
+        return 0;
+    }
+#endif
+    slots->contacts = maxNumContacts;
+    slots->channels = maxNumChannels;
+    slots->banks = maxNumZones;
+    return 0;
 }
 
 int cps_readBankHeader(bankHdr_t *b_header, uint16_t pos)

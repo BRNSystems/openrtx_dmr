@@ -448,6 +448,15 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/settings_file.c',
              'openrtx/src/protocols/data/sms_history_file.c',
              'openrtx/src/core/userdb.c',
+             'openrtx/src/core/settings_table.c',
+             'openrtx/src/core/config_file.c',
+             'openrtx/src/core/text_file.c',
+             'openrtx/src/core/config_sync.c',
+             'openrtx/src/core/csv.c',
+             'openrtx/src/core/codeplug_csv.c',
+             'openrtx/src/core/settings_help.c',
+             'openrtx/src/core/channel_text.c',
+             'openrtx/src/core/hostlink_config.c',
              'platform/drivers/CPS/cps_io_fs.c']
 
 linux_inc = ['platform/targets/linux',
@@ -581,6 +590,15 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/rtx/overlog.c',
                'openrtx/src/core/hostlink_fs.c',
                'openrtx/src/core/hostlink_cps.c',
+               'openrtx/src/core/settings_table.c',
+               'openrtx/src/core/config_file.c',
+               'openrtx/src/core/text_file.c',
+               'openrtx/src/core/config_sync.c',
+               'openrtx/src/core/csv.c',
+               'openrtx/src/core/codeplug_csv.c',
+               'openrtx/src/core/settings_help.c',
+               'openrtx/src/core/channel_text.c',
+               'openrtx/src/core/hostlink_config.c',
                'platform/drivers/CPS/cps_io_fs.c',
                'openrtx/src/core/mtp.c',
                'platform/mcu/STM32F4xx/drivers/usb_mtp.cpp',
@@ -1576,6 +1594,14 @@ hostlink_nvm_test = executable('hostlink_nvm_test',
                                sources : unit_test_src + ['tests/unit/hostlink_nvm.cpp'],
                                kwargs  : unit_test_opts)
 
+codeplug_csv_test = executable('codeplug_csv_test',
+                               sources : unit_test_src + ['tests/unit/codeplug_csv.cpp'],
+                               kwargs  : unit_test_opts)
+
+config_file_test = executable('config_file_test',
+                              sources : unit_test_src + ['tests/unit/config_file.cpp'],
+                              kwargs  : unit_test_opts)
+
 settings_file_test = executable('settings_file_test',
                                 sources : unit_test_src + ['tests/unit/settings_file.cpp'],
                                 kwargs  : unit_test_opts)
@@ -1649,6 +1675,10 @@ hostlink_fs_test = executable('hostlink_fs_test',
 
 hostlink_frame_test = executable('hostlink_frame_test',
                                  sources : unit_test_src + ['tests/unit/hostlink_frame.cpp'],
+                                 kwargs  : unit_test_opts)
+
+settings_table_test = executable('settings_table_test',
+                                 sources : unit_test_src + ['tests/unit/settings_table.cpp'],
                                  kwargs  : unit_test_opts)
 
 hostlink_scope_test = executable('hostlink_scope_test',
@@ -1813,6 +1843,8 @@ test('HR_C6000 FM Copy Halves Test', c6000_halves_test)
 test('Host Link Scope and Fox Hunt Test', hostlink_scope_test)
 test('File System Test', fs_test)
 test('Settings File Test', settings_file_test)
+test('Config File Test', config_file_test)
+test('Codeplug CSV Test', codeplug_csv_test)
 test('SMS Inbox File Test', sms_file_test, timeout : 120) # ~25 s, a full ring
 test('User Database Test', userdb_test)
 test('M17 Destinations Test', m17_dest_test)
@@ -1827,6 +1859,7 @@ test('Host Link FS Test', hostlink_fs_test)
 test('Codeplug File Test', cps_fs_test)
 test('Host Link Codeplug Test', hostlink_cps_test)
 test('MTP Test', mtp_test)
+test('Settings Table Test', settings_table_test)
 test('M17 Baseband Replay Test', m17_replay_test, timeout : 120) # ~40 s in CI with coverage
 test('Settings Storage Test', settings_storage_test)
 test('Band Plan Test', bandplan_test)

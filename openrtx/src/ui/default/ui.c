@@ -85,6 +85,10 @@
 #ifdef CONFIG_SSTV_SAVE
 #include "core/sstv_file.h"
 #include "core/sstv_save.h"
+#ifdef CONFIG_SETTINGS_INI
+#include "core/codeplug_csv.h"
+#include "core/config_sync.h"
+#endif
 #endif
 #ifdef CONFIG_BANDPLAN
 #include "core/bandplan.h"
@@ -371,6 +375,7 @@ const char *settings_items[] =
     "Scope & Fox",
 #endif
     "Accessibility",
+    "Save Settings",
     "Default Settings"
 };
 
@@ -2193,6 +2198,9 @@ static void _ui_menuBack(uint8_t prev_state)
     }
 }
 
+// Settings > Save Settings was pressed: saved by ui_flushSettings()
+static bool saveAsked;
+
 #ifdef CONFIG_USB_MTP
 /*
  * Where the USB Files screen goes back to: Settings > Radio or the menu.
@@ -2200,13 +2208,30 @@ static void _ui_menuBack(uint8_t prev_state)
 static uint8_t usbFilesBackScreen;
 static uint8_t usbFilesBackSelected;
 
+/*
+ * What ui_flushSettings() does around USB Files, outside the state lock:
+ * the files are written before the PC sees them, and read again after it
+ * if the PC changed them.
+ */
+static enum {
+    USB_SYNC_NONE = 0, ///< Nothing to do.
+    USB_SYNC_START,    ///< Save the settings, then show the files.
+    USB_SYNC_CHECK,    ///< Files hidden again: apply what the PC changed.
+} usbFilesSync;
+
 static void _ui_usbFilesOpen(void)
 {
-    // On failure the screen says so; the port stays serial
-    usbFiles_start();
+    // Started by ui_flushSettings(); on failure the screen says so
+    usbFilesSync = USB_SYNC_START;
     usbFilesBackScreen = state.ui_screen;
     usbFilesBackSelected = ui_state.menu_selected;
     state.ui_screen = SETTINGS_USB_FILES;
+}
+
+static void _ui_usbFilesStop(void)
+{
+    usbFiles_stop();
+    usbFilesSync = USB_SYNC_CHECK;
 }
 
 static void _ui_usbFilesBack(void)
@@ -3021,6 +3046,101 @@ static bool _ui_textFieldEmpty(const char *text)
     return (text == NULL) || (text[0] == '\0') || (text[0] == '_');
 }
 
+/*
+ * Settings read again by the host link (core/hostlink_config.h): apply at
+ * once what the menu applies at once. After a codeplug import, the memory
+ * channel shown is loaded again.
+ */
+static void _ui_hostSettings(const uint32_t payload, bool *sync_rtx)
+{
+    switch (HOST_EVENT_GROUP(payload)) {
+        case HOST_EVENT_SETTINGS:
+            if (!standby)
+                display_setBacklightLevel(state.settings.brightness);
+#ifdef CONFIG_SCREEN_CONTRAST
+            display_setContrast(state.settings.contrast);
+#endif
+#ifdef CONFIG_FLASH_FS
+            log_setLevel(state.settings.log_level);
+#endif
+#ifdef CONFIG_EVENT_LOG
+            eventlog_setEnabled(state.settings.event_log);
+#endif
+            break;
+        case HOST_EVENT_CODEPLUG:
+            if (state.ui_screen == MAIN_MEM)
+                _ui_fsm_loadChannel(state.channel_index, sync_rtx);
+            break;
+        default:
+            break;
+    }
+}
+
+/*
+ * The VFO of the side shown: state.channel while the main screen shows the
+ * VFO, else vfo_channel (as ui_saveState()).
+ */
+static channel_t *_ui_shownVfo(void)
+{
+    bool vfoActive;
+
+    switch (state.ui_screen) {
+        case MAIN_VFO:
+        case MAIN_VFO_INPUT:
+            vfoActive = true;
+            break;
+        case MAIN_MEM:
+            vfoActive = false;
+            break;
+        default:
+            vfoActive = ui_state.last_main_state == MAIN_VFO;
+            break;
+    }
+
+    return vfoActive ? &state.channel : &state.vfo_channel;
+}
+
+void ui_hostVfoGet(const bool sideB, channel_t *vfo)
+{
+#ifdef CONFIG_DUAL_WATCH
+    if (sideB != (state.dualSideB != 0)) {
+        const struct dualSide *other = &state.dualOther;
+        *vfo = other->mem ? other->vfo : other->channel;
+        return;
+    }
+#else
+    if (sideB) {
+        *vfo = state.settings.dualVfoB;
+        return;
+    }
+#endif
+
+    *vfo = *_ui_shownVfo();
+}
+
+bool ui_hostVfoSet(const bool sideB, const channel_t *vfo)
+{
+#ifdef CONFIG_DUAL_WATCH
+    if (sideB != (state.dualSideB != 0)) {
+        // A side parked on its VFO is tuned to it when shown, or peeked
+        struct dualSide *other = &state.dualOther;
+        other->vfo = *vfo;
+        if (!other->mem)
+            other->channel = *vfo;
+        return false;
+    }
+#else
+    if (sideB) {
+        state.settings.dualVfoB = *vfo;
+        return false;
+    }
+#endif
+
+    channel_t *shown = _ui_shownVfo();
+    *shown = *vfo;
+    return shown == &state.channel;
+}
+
 #if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
 /*
  * Carry out what the host link asked for in state.hostRequest. Opening one
@@ -3165,6 +3285,7 @@ void ui_updateFSM(bool *sync_rtx)
         if (HOST_EVENT_GROUP(event.payload) == HOST_EVENT_SCAN)
             ui_scanHostRequest(HOST_EVENT_REQUEST(event.payload), sync_rtx);
 #endif
+        _ui_hostSettings(event.payload, sync_rtx);
         return;
     }
 
@@ -4086,6 +4207,12 @@ void ui_updateFSM(bool *sync_rtx)
                 else if(msg.keys & KEY_ENTER)
                 {
 
+                    // Saved by ui_flushSettings(), outside the state lock
+                    if (ui_state.menu_selected == S_SAVE) {
+                        saveAsked = true;
+                        vp_playMenuBeepIfNeeded(true);
+                        break;
+                    }
                     switch(ui_state.menu_selected)
                     {
                         case S_DISPLAY:
@@ -5728,7 +5855,7 @@ void ui_updateFSM(bool *sync_rtx)
 #ifdef CONFIG_USB_MTP
             case SETTINGS_USB_FILES:
                 if(msg.keys & KEY_ESC) {
-                    usbFiles_stop();
+                    _ui_usbFilesStop();
                     _ui_usbFilesBack();
                 }
                 break;
@@ -5801,7 +5928,7 @@ void ui_updateFSM(bool *sync_rtx)
         const bool filesShown = (state.ui_screen == SETTINGS_USB_FILES);
         const bool pcClosed = state.settings.usbFilesExit && usbFiles_closed();
         if (usbFiles_active() && (pcClosed || !filesShown)) {
-            usbFiles_stop();
+            _ui_usbFilesStop();
             if (filesShown)
                 _ui_usbFilesBack();
         }
@@ -5884,16 +6011,46 @@ void ui_updateFSM(bool *sync_rtx)
     }
 }
 
-void ui_flushSettings(void)
+#ifdef CONFIG_USB_MTP
+/*
+ * Before USB Files: every setting written, the codeplug exported, the files
+ * noted. After it: the files the PC changed read again, and applied as
+ * after the host link's reload and import.
+ */
+static void _ui_usbFilesSync(const channel_t *vfo)
 {
-#ifdef CONFIG_SCAN
-    // Not the channels passing by, nor a flash erase during the scan
-    if (ui_scanRunning())
+    if (usbFilesSync == USB_SYNC_START) {
+        usbFilesSync = USB_SYNC_NONE;
+        state_saveSettingsNow(vfo);
+#ifdef CONFIG_SETTINGS_INI
+        codeplugCsv_export();
+        configSync_mark();
+#endif
+        usbFiles_start();
         return;
+    }
+
+    usbFilesSync = USB_SYNC_NONE;
+#ifdef CONFIG_SETTINGS_INI
+    const uint8_t changed = configSync_changed();
+    if (((changed & CONFIG_FILE_SETTINGS) != 0)
+        && (state_reloadSettings(NULL) == 0))
+        ui_pushEvent(EVENT_HOST, HOST_EVENT(HOST_EVENT_SETTINGS, 0));
+    if ((changed & CONFIG_FILE_CODEPLUG) != 0) {
+        codeplugCsv_import(changed & CONFIG_FILE_CODEPLUG,
+                           !state.settings.csvMerge, NULL);
+        ui_pushEvent(EVENT_HOST, HOST_EVENT(HOST_EVENT_CODEPLUG, 0));
+    }
+#endif
+}
 #endif
 
-    // In memory mode state.channel holds a memory channel and the VFO is in
-    // vfo_channel.
+/*
+ * The VFO that is stored: in memory mode state.channel holds a memory
+ * channel and the VFO is in vfo_channel; with dual watch, side A's.
+ */
+static const channel_t *_ui_storedVfo(void)
+{
     bool vfoActive;
     switch (state.ui_screen) {
         case MAIN_VFO:
@@ -5911,6 +6068,38 @@ void ui_flushSettings(void)
 #ifdef CONFIG_DUAL_WATCH
     // The stored VFO is side A's; side B's goes with the settings
     vfo = ui_dualVfoA(vfo);
+#endif
+    return vfo;
+}
+
+bool _ui_settingsSaved(void)
+{
+    return !state_settingsPending(_ui_storedVfo());
+}
+
+void ui_flushSettings(void)
+{
+#ifdef CONFIG_SCAN
+    // Not the channels passing by, nor a flash erase during the scan
+    if (ui_scanRunning())
+        return;
+#endif
+
+    const channel_t *vfo = _ui_storedVfo();
+
+    // Settings > Save Settings; not while sending, a flash erase stalls
+    if (saveAsked && !platform_getPttStatus() && !rtx_isTransmitting()) {
+        saveAsked = false;
+        state_saveSettingsNow(vfo);
+    }
+#ifdef CONFIG_USB_MTP
+    if (usbFilesSync != USB_SYNC_NONE) {
+        _ui_usbFilesSync(vfo);
+        return;
+    }
+    // The files are the PC's while it is shown them: saved after
+    if (usbFiles_active())
+        return;
 #endif
     state_flushSettings(vfo);
 }

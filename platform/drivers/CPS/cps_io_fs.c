@@ -225,6 +225,63 @@ int cpsFs_readRxGroup(const uint16_t pos, uint32_t *ids, const size_t maxIds)
     return (int)count;
 }
 
+/*
+ * Write len bytes at offset of a file opened for writing.
+ */
+static int writeAt(struct fsFile *file, const uint32_t offset,
+                   const void *buf, const size_t len)
+{
+    int ret = fs_seek(file, offset);
+    if (ret < 0)
+        return ret;
+
+    ret = fs_write(file, buf, len);
+    if (ret < 0)
+        return ret;
+
+    return ((size_t)ret == len) ? 0 : -EIO;
+}
+
+/*
+ * Close a file written to: the data is in the file once it is closed.
+ */
+static int closeWritten(struct codeplug *cp, const int ret)
+{
+    int closed = fs_close(cp->file);
+    return (ret < 0) ? ret : closed;
+}
+
+int cpsFs_slots(struct cpsSlots *slots)
+{
+    struct codeplug cp;
+
+    int ret = openCodeplug(&cp, FS_O_READ);
+    if (ret < 0)
+        return ret;
+
+    slots->contacts = cp.header.ct_count;
+    slots->channels = cp.header.ch_count;
+    slots->banks = cp.header.b_count;
+    return fs_close(cp.file);
+}
+
+int cpsFs_writeContact(const contact_t *contact, const uint16_t pos)
+{
+    struct codeplug cp;
+
+    int ret = openCodeplug(&cp, FS_O_READ | FS_O_WRITE);
+    if (ret < 0)
+        return ret;
+
+    if (pos >= cp.header.ct_count)
+        ret = -ENOENT;
+    else
+        ret = writeAt(cp.file, sizeof(cps_header_t) + (pos * sizeof(*contact)),
+                      contact, sizeof(*contact));
+
+    return closeWritten(&cp, ret);
+}
+
 int cpsFs_writeChannel(const channel_t *channel, const uint16_t pos)
 {
     struct codeplug cp;
@@ -233,18 +290,62 @@ int cpsFs_writeChannel(const channel_t *channel, const uint16_t pos)
     if (ret < 0)
         return ret;
 
-    if (pos >= cp.header.ch_count) {
+    if (pos >= cp.header.ch_count)
         ret = -ENOENT;
-    } else {
-        ret = fs_seek(cp.file,
-                      channelsStart(&cp.header) + (pos * sizeof(*channel)));
-        if (ret >= 0)
-            ret = fs_write(cp.file, channel, sizeof(*channel));
-        if (ret >= 0)
-            ret = ((size_t)ret == sizeof(*channel)) ? 0 : -EIO;
-    }
+    else
+        ret = writeAt(cp.file,
+                      channelsStart(&cp.header) + (pos * sizeof(*channel)),
+                      channel, sizeof(*channel));
 
-    // The new channel is in the file once it is closed
-    int closed = fs_close(cp.file);
-    return (ret < 0) ? ret : closed;
+    return closeWritten(&cp, ret);
+}
+
+/*
+ * Channels the bank at offset has room for: up to the next bank, or to the
+ * end of the file for the last one, so a bank shrunk before can grow back.
+ */
+static int bankCapacity(struct codeplug *cp, const uint16_t pos,
+                        const uint32_t offset, uint32_t *capacity)
+{
+    uint32_t end;
+    int ret;
+
+    if ((pos + 1) < cp->header.b_count) {
+        ret = bankOffset(cp, pos + 1, &end);
+    } else {
+        ret = fs_size(cp->file);
+        end = (uint32_t)ret;
+    }
+    if (ret < 0)
+        return ret;
+
+    const uint32_t start = offset + sizeof(bankHdr_t);
+    *capacity = (end > start) ? (end - start) / sizeof(uint32_t) : 0;
+    return 0;
+}
+
+int cpsFs_writeBank(const bankHdr_t *bHeader, const uint32_t *channels,
+                    const uint16_t pos)
+{
+    struct codeplug cp;
+    uint32_t offset;
+    uint32_t capacity;
+
+    int ret = openCodeplug(&cp, FS_O_READ | FS_O_WRITE);
+    if (ret < 0)
+        return ret;
+
+    ret = bankOffset(&cp, pos, &offset);
+    if (ret == 0)
+        ret = bankCapacity(&cp, pos, offset, &capacity);
+    // Banks are packed: one grows only into the room it has
+    if ((ret == 0) && (bHeader->ch_count > capacity))
+        ret = -ENOSPC;
+    if (ret == 0)
+        ret = writeAt(cp.file, offset, bHeader, sizeof(*bHeader));
+    if (ret == 0)
+        ret = writeAt(cp.file, offset + sizeof(*bHeader), channels,
+                      bHeader->ch_count * sizeof(*channels));
+
+    return closeWritten(&cp, ret);
 }

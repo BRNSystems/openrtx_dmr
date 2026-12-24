@@ -1,0 +1,568 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include "core/settings_help.h"
+#include "core/settings_table.h"
+
+/*
+ * The comments of the settings file (core/config_file.h). Labels and value
+ * names are those of the menus; a setting with no menu says how else it
+ * is set.
+ */
+
+#define H(w, t, c) { .where = (w), .text = (t), .choices = (c) }
+
+#define OFF_ON "Off|On"
+#define D "Settings > Display > "
+#define G "Settings > GPS > "
+#define T "Settings > Radio > TX & shift > "
+#define SC "Settings > Radio > Scan > "
+#define DW "Settings > Radio > Dual watch > "
+#define LG "Settings > Radio > Logging > "
+#define ST "Settings > Radio > USB & screen > "
+#define MD "Settings > Radio > Modem & debug > "
+#define FM "Settings > FM > "
+#define DMR "Settings > DMR > "
+#define M17 "Settings > M17 > "
+#define RT "Settings > RTTY > "
+#define PG "Settings > POCSAG > "
+#define CW "Settings > CW > "
+#define SS "Messages > "
+#define SF "Settings > Scope & Fox > "
+#define AC "Settings > Accessibility > "
+
+#define OOK_HELP(p)                                                            \
+    [SETTING_OOK##p##_NAME] = H("Settings > OOK Remotes > Remote " #p          \
+                                " > Name",                                     \
+                                "Name shown in the list.", NULL),              \
+    [SETTING_OOK##p##_CODE] = H("Settings > OOK Remotes > Remote " #p          \
+                                " > Code",                                     \
+                                "Code sent: trits (PT2262), "                  \
+                                "address (EV1527, Intertechno) or code.",      \
+                                NULL),                                         \
+    [SETTING_OOK##p##_PULSE_US] = H("Settings > OOK Remotes > Remote " #p      \
+                                    " > Pulse us",                             \
+                                    "Base pulse length, "                      \
+                                    "microseconds.",                           \
+                                    NULL),                                     \
+    [SETTING_OOK##p##_REPEATS] = H("Settings > OOK Remotes > Remote " #p       \
+                                   " > Repeats",                               \
+                                   "Times the code is sent.", NULL),           \
+    [SETTING_OOK##p##_PROTOCOL] =                                              \
+        H("Settings > OOK Remotes > Remote " #p " > Protocol", "Code format.", \
+          "PT2262|EV1527|rc-switch|Intertechno|"                               \
+          "Manchester"),                                                       \
+    [SETTING_OOK##p##_ARGUMENT] = H("Settings > OOK Remotes > Remote " #p      \
+                                    " > Argument",                             \
+                                    "Trit count (PT2262), "                    \
+                                    "key (EV1527), bit count (rc-switch, "     \
+                                    "Manchester) or unit (Intertechno).",      \
+                                    NULL),                                     \
+    [SETTING_OOK##p##_EXTRA] = H("Settings > OOK Remotes > Remote " #p         \
+                                 " > Extra",                                   \
+                                 "rc-switch protocol number, or "              \
+                                 "on/off for Intertechno; else unused.",       \
+                                 NULL),                                        \
+    [SETTING_OOK##p##_CONFIGURED] = H(NULL,                                    \
+                                      "Set once the profile has been "         \
+                                      "saved; 0 shows the default.",           \
+                                      OFF_ON)
+
+static const struct settingHelp help[SETTING_COUNT] = {
+    // Display and keys
+    [SETTING_BRIGHTNESS] = H(D "Brightness", "Backlight level, percent.", NULL),
+    [SETTING_CONTRAST] = H(D "Contrast",
+                           "LCD contrast, on displays that "
+                           "have one.",
+                           NULL),
+    [SETTING_DISPLAY_TIMER] = H(D "Timer",
+                                "Backlight off after this long "
+                                "without a key.",
+                                "Off|5 s|10 s|15 s|20 s|25 s|30 s|1 min|"
+                                "2 min|3 min|4 min|5 min|15 min|30 min|"
+                                "45 min|1 hour"),
+    [SETTING_BATTERY_ICON] = H(D "Battery Icon",
+                               "Battery as an icon "
+                               "instead of a percentage.",
+                               OFF_ON),
+    [SETTING_SMETER_SCALE] = H(D "S-meter S9", "Level the S-meter calls S9.",
+                               "-73 dBm (HF)|-93 dBm (VHF/UHF)"),
+    [SETTING_LONG_PRESS] = H(AC "Long press",
+                             "How long a key is held for "
+                             "a long press.",
+                             "500 ms|700 ms|1000 ms|1500 ms"),
+    [SETTING_MACRO_LATCH] = H(AC "Macro Latch",
+                              "The macro menu (Moni) "
+                              "stays open after Moni is released.",
+                              OFF_ON),
+    [SETTING_VP_LEVEL] = H(AC "Voice", "Voice prompts.",
+                           "None|Beep|Low|Medium|High"),
+    [SETTING_VP_PHONETIC] = H(AC "Phonetic",
+                              "Spell letters phonetically "
+                              "(Alfa, Bravo).",
+                              OFF_ON),
+    [SETTING_SCREENSHOT_KEY] = H(ST "Screenshot",
+                                 "Keys that save the "
+                                 "screen as a BMP in /screens.",
+                                 "Off|Moni+F1"),
+
+    // Radio
+    [SETTING_CALLSIGN] = H(M17 "Callsign",
+                           "Your callsign, for M17, APRS, "
+                           "RTTY and CW.",
+                           NULL),
+    [SETTING_SQL_LEVEL] = H(NULL,
+                            "Old squelch level, kept for older files; "
+                            "sql_dbm is the one used.",
+                            NULL),
+    [SETTING_SQL_DBM] = H("Main screen > Moni > Squelch",
+                          "Squelch opens "
+                          "above this signal, dBm.",
+                          NULL),
+    [SETTING_SQL_HYSTERESIS] = H(FM "Sql hyst.",
+                                 "The squelch closes this "
+                                 "much below where it opened.",
+                                 "1 dB|2 dB|3 dB|4 dB"),
+    [SETTING_VOX_LEVEL] = H(NULL, "VOX level; VOX is not used yet.", NULL),
+    [SETTING_RSSI_OFFSET_VHF] = H("rtxctl.py rssi-cal",
+                                  "Correction added "
+                                  "to the RSSI below 300 MHz, dB.",
+                                  NULL),
+    [SETTING_RSSI_OFFSET_UHF] = H("rtxctl.py rssi-cal",
+                                  "Correction added "
+                                  "to the RSSI from 300 MHz, dB.",
+                                  NULL),
+    [SETTING_TX_POWER_LEVEL] = H(T "TX Power Level",
+                                 "Power of every "
+                                 "transmission, as the list on the radio "
+                                 "(50 mW up; the last is Custom APC). "
+                                 "0 is the first entry.",
+                                 NULL),
+    [SETTING_TX_POWER_CUSTOM] = H(T "Custom APC",
+                                  "Power-control DAC value "
+                                  "used by the last power level (+W-).",
+                                  NULL),
+    [SETTING_PULSE_PA_HOLD] = H(T "Pulse PA Hold",
+                                "OOK and CW: the PA "
+                                "stays on and only the power control is "
+                                "keyed.",
+                                OFF_ON),
+    [SETTING_PULSE_PA_LEAD_MS] = H(T "Pulse PA Lead",
+                                   "OOK and CW: time "
+                                   "from TX start to the first pulse, ms.",
+                                   NULL),
+    [SETTING_BANDPLAN_REGION] = H(T "Shift Region",
+                                  "IARU region of the "
+                                  "band plan used by Auto Shift.",
+                                  "Region 1 (Europe, Africa)|"
+                                  "Region 2 (Americas)|Region 3 (Asia)"),
+    [SETTING_SHIFT_AUTO] = H(T "Auto Shift",
+                             "In VFO mode, set the "
+                             "repeater shift from the band plan.",
+                             OFF_ON),
+    [SETTING_TX_STATUS] = H(T "TX Status",
+                            "Status line with power and "
+                            "battery while transmitting.",
+                            OFF_ON),
+    [SETTING_TX_TIMER] = H(T "TX Timer",
+                           "Transmit time limit, shown as a "
+                           "bar.",
+                           "Off|0:30|1:00|2:00|3:00|5:00"),
+
+    // FM
+    [SETTING_FM_MIC_GAIN] = H(FM "Mic gain", "FM microphone gain, dB.", NULL),
+    [SETTING_TONE_TAIL] = H(FM "Tone tail",
+                            "At PTT release, keep the "
+                            "carrier without CTCSS (or with the DCS "
+                            "turn-off code) so the receiver squelch closes "
+                            "without a noise burst.",
+                            OFF_ON),
+    [SETTING_TONE_TAIL_MS] = H(FM "Tail time",
+                               "Length of the tone tail, "
+                               "ms.",
+                               NULL),
+    [SETTING_TONE_TAIL_DCS] = H(FM "DCS tail",
+                                "What the tail sends on a "
+                                "DCS channel.",
+                                "Turn-off (134.4 Hz)|No code"),
+
+    // DMR
+    [SETTING_DMR_ID] = H(DMR "DMR ID", "Your DMR ID, 0 when not set.", NULL),
+    [SETTING_DMR_TG_FILTER] = H(DMR "TG filter", "Which calls are heard.",
+                                "None (all)|TG+RXG (talkgroup and RX group)|"
+                                "TG only"),
+    [SETTING_DMR_CC_ANY] = H(DMR "Any CC", "Receive any colour code.", OFF_ON),
+    [SETTING_DMR_MIC_GAIN] = H(DMR "Mic gain",
+                               "DMR microphone gain step, "
+                               "3 dB each.",
+                               NULL),
+    [SETTING_DMR_TX_SHIFT] = H(DMR "TX shift",
+                               "Frequency correction of "
+                               "DMR TX, 100 Hz units.",
+                               NULL),
+    [SETTING_DMR_DEVIATION_HZ] = H(MD "DMR Deviation",
+                                   "Deviation of the "
+                                   "outer DMR symbols, Hz.",
+                                   NULL),
+
+    // M17
+    [SETTING_M17_CAN] = H(M17 "CAN", "Channel access number sent.", NULL),
+    [SETTING_M17_CAN_RX] = H(M17 "CAN RX Check",
+                             "Only play calls with "
+                             "your CAN.",
+                             OFF_ON),
+    [SETTING_M17_DEST] = H("Main screen > M17 destination",
+                           "Destination "
+                           "callsign, empty for broadcast.",
+                           NULL),
+    [SETTING_M17_META_TEXT] = H(M17 "Meta Txt",
+                                "Text sent along with M17 "
+                                "voice.",
+                                NULL),
+    [SETTING_M17_DEVIATION_HZ] = H(MD "M17 Deviation",
+                                   "Deviation of the "
+                                   "outer M17 symbols, Hz.",
+                                   NULL),
+    [SETTING_M17_CMD_SEND] = H(M17 "Cmd Send",
+                               "Reflector commands (from "
+                               "Destinations) are sent at the next PTT or "
+                               "at once.",
+                               "PTT|Now"),
+    [SETTING_M17_CMD_LENGTH] = H(M17 "Cmd Length",
+                                 "Length of a command "
+                                 "sent at once.",
+                                 "6 frames (240 ms)|"
+                                 "12 frames (480 ms)|25 frames (1 s)"),
+    [SETTING_M17_BUSY_WAIT] = H(M17 "Busy Wait",
+                                "Messages wait this long "
+                                "for a free channel.",
+                                "Off|2 s|5 s|10 s"),
+
+    // System Fusion
+    [SETTING_YSF_DEVIATION_HZ] = H(MD "YSF Deviation",
+                                   "Deviation of the "
+                                   "outer YSF symbols, Hz.",
+                                   NULL),
+    [SETTING_YSF_PREAMBLE] = H(MD "YSF Preamble",
+                               "Frames sent before the "
+                               "header.",
+                               NULL),
+
+    // Modem
+    [SETTING_CHIP_PATH] = H(MD "Dbg Modem Path",
+                            "M17 and YSF through the "
+                            "MCU or the radio's own modem chip.",
+                            "MCU|Chip"),
+    [SETTING_CHIP_RX_INV_VHF] = H(MD "Dbg RX Inv VHF",
+                                  "Invert the modem "
+                                  "chip's received symbols on VHF.",
+                                  OFF_ON),
+    [SETTING_CHIP_RX_INV_UHF] = H(MD "Dbg RX Inv UHF",
+                                  "Invert the modem "
+                                  "chip's received symbols on UHF.",
+                                  OFF_ON),
+    [SETTING_CHIP_TX_INVERT] = H(MD "Dbg TX Invert",
+                                 "Invert the symbols "
+                                 "sent to the modem chip.",
+                                 OFF_ON),
+    [SETTING_CHIP_RX_GAIN] = H(MD "Dbg RX Gain",
+                               "Modem chip RX gain, x1 "
+                               "to x7.",
+                               NULL),
+    [SETTING_CHIP_IDLE] = H(MD "Dbg Idle Syms",
+                            "Symbols the modem chip "
+                            "sends while idle.",
+                            "+1 -1|+1|-1|+3 -3"),
+    [SETTING_CHIP_DIBITS] = H(MD "Dbg Dibits",
+                              "Bit order of the modem "
+                              "chip's symbols.",
+                              "ETSI|Binary|Gray|Swapped"),
+    [SETTING_CHIP_TIMEOUT] = H(MD "Dbg IRQ Timeout",
+                               "Modem chip stall "
+                               "time.",
+                               "200 ms|100 ms|400 ms|800 ms"),
+
+    // Scan
+    [SETTING_SCAN_RESUME] = H(SC "Scan resume",
+                              "When the scan moves on "
+                              "from a busy channel.",
+                              "Carrier (when it drops)|Time (after dwell)|"
+                              "Never"),
+    [SETTING_SCAN_PTT] = H(SC "Scan PTT",
+                           "PTT during a scan transmits "
+                           "on the start channel or stays where it "
+                           "stopped.",
+                           "Start|Stay"),
+    [SETTING_SCAN_PRIORITY_ON_STOP] = H(SC "Prio. on stop",
+                                        "Also look at "
+                                        "the priority channel while "
+                                        "stopped.",
+                                        "No|Yes"),
+    [SETTING_SCAN_HANG] = H(SC "Scan hang",
+                            "Wait after the carrier drops, "
+                            "100 ms units.",
+                            NULL),
+    [SETTING_SCAN_DWELL] = H(SC "Scan dwell",
+                             "Time on a busy channel with "
+                             "Resume = Time, 100 ms units.",
+                             NULL),
+    [SETTING_SCAN_LOWER] = H(SC "Scan low",
+                             "VFO scan lower edge, Hz; 0: "
+                             "the band edge.",
+                             NULL),
+    [SETTING_SCAN_UPPER] = H(SC "Scan high",
+                             "VFO scan upper edge, Hz; 0: "
+                             "the band edge.",
+                             NULL),
+    [SETTING_SCAN_PRIORITY] = H(SC "Scan prio.",
+                                "Priority channel number, "
+                                "0 for none.",
+                                NULL),
+    [SETTING_SCAN_PRIORITY_TIME] = H(SC "Prio. time",
+                                     "Seconds between "
+                                     "looks at the priority channel.",
+                                     NULL),
+    [SETTING_SCAN_SKIP] = H("Scan screen > skip key",
+                            "Skipped channels: "
+                            "32 numbers + 1, 2 bytes each, little endian; "
+                            "0 is a free slot.",
+                            NULL),
+    [SETTING_SCAN_GUARD] = H(SC "Scan guard",
+                             "Activity ignored after a "
+                             "retune, 10 ms units.",
+                             NULL),
+    [SETTING_SCAN_LISTEN_FM] = H(SC "Listen FM",
+                                 "Time to detect an FM "
+                                 "carrier, 10 ms units.",
+                                 NULL),
+    [SETTING_SCAN_LISTEN_TONE] = H(SC "Listen tone",
+                                   "Time to detect a "
+                                   "CTCSS/DCS tone, 10 ms units.",
+                                   NULL),
+    [SETTING_SCAN_LISTEN_DMR] = H(SC "Listen DMR",
+                                  "Time to detect DMR, "
+                                  "10 ms units.",
+                                  NULL),
+    [SETTING_SCAN_LISTEN_M17] = H(SC "Listen M17",
+                                  "Time to detect M17, "
+                                  "10 ms units.",
+                                  NULL),
+    [SETTING_SCAN_LISTEN_YSF] = H(SC "Listen YSF",
+                                  "Time to detect YSF, "
+                                  "10 ms units.",
+                                  NULL),
+
+    // Dual watch
+    [SETTING_DUAL_WATCH] = H(DW "Dual watch",
+                             "Watch side B while on side "
+                             "A.",
+                             OFF_ON),
+    [SETTING_DUAL_MODE] = H(DW "DW mode", "On a signal on the other side.",
+                            "Switch (listen there)|Stay (alert only)"),
+    [SETTING_DUAL_QUIET] = H(DW "DW quiet",
+                             "Home must be quiet this long "
+                             "before a peek, 100 ms units.",
+                             NULL),
+    [SETTING_DUAL_INTERVAL] = H(DW "DW interval",
+                                "Time between peeks, "
+                                "100 ms units.",
+                                NULL),
+    [SETTING_DUAL_VFO_B] = H(NULL, "VFO of side B, in [vfo_b].", NULL),
+    [SETTING_DUAL_HANG] = H(DW "DW hold",
+                            "Stay after the signal ends, "
+                            "100 ms units.",
+                            NULL),
+    [SETTING_DUAL_GUARD] = H(DW "DW settle",
+                             "Settling after a retune, "
+                             "10 ms units.",
+                             NULL),
+    [SETTING_DUAL_ALERT] = H(DW "DW alert", "Beep on activity.",
+                             "Once|Every|Never"),
+    [SETTING_DUAL_PTT] = H(DW "DW PTT", "Which side PTT transmits on.",
+                           "Shown|Heard"),
+
+    // GPS
+    [SETTING_GPS_ENABLED] = H(G "GPS Enabled", "GPS receiver on.", OFF_ON),
+    [SETTING_GPS_SET_TIME] = H(G "GPS Set Time", "Set the clock from GPS.",
+                               OFF_ON),
+    [SETTING_UTC_TIMEZONE] = H(G "UTC Timezone",
+                               "Time zone, half hours "
+                               "from UTC (2 is UTC+1).",
+                               NULL),
+
+    // RTTY
+    [SETTING_RTTY_TEXT] = H(RT "Message", "Text sent in RTTY.", NULL),
+    [SETTING_RTTY_SMS] = H(RT "SMS Mode",
+                           "Wrap the text in an SMS "
+                           "envelope.",
+                           OFF_ON),
+    [SETTING_RTTY_SMS_SOURCE] = H(RT "SMS Source ID", "24-bit sender ID.",
+                                  NULL),
+    [SETTING_RTTY_SMS_DESTINATION] = H(RT "SMS Destination ID",
+                                       "24-bit "
+                                       "destination ID.",
+                                       NULL),
+    [SETTING_RTTY_SMS_SEQUENCE] = H(NULL,
+                                    "Sequence number of the next SMS "
+                                    "packet; counts up by itself.",
+                                    NULL),
+
+    // POCSAG
+    [SETTING_POCSAG_RIC] = H(PG "Destination RIC",
+                             "Pager address sent "
+                             "to.",
+                             NULL),
+    [SETTING_POCSAG_BAUD] = H(PG "Baud Rate", "512, 1200 or 2400.", NULL),
+    [SETTING_POCSAG_TEXT] = H(PG "Message", "Text sent.", NULL),
+    [SETTING_POCSAG_OWN_RIC] = H(PG "Own RIC",
+                                 "Address received; 0 "
+                                 "accepts all.",
+                                 NULL),
+    [SETTING_POCSAG_TX_SHIFT] = H(PG "TX shift",
+                                  "Frequency correction of "
+                                  "POCSAG TX on UHF, 100 Hz units.",
+                                  NULL),
+
+    // CW
+    [SETTING_CW_TEXT] = H(CW "Message", "Text sent in Morse.", NULL),
+    [SETTING_CW_WPM] = H(CW "Speed WPM", "Words per minute.", NULL),
+    [SETTING_CW_KEYING] = H(CW "Keying Mode",
+                            "Key the carrier, or a tone "
+                            "on FM.",
+                            "Carrier|Audio tone"),
+
+    // APRS
+    [SETTING_APRS_TO] = H("APRS screen > To",
+                          "Addressee of APRS "
+                          "messages.",
+                          NULL),
+    [SETTING_APRS_TEXT] = H("APRS screen > Text",
+                            "Text of the APRS "
+                            "message.",
+                            NULL),
+
+    // OOK
+    OOK_HELP(1),
+    OOK_HELP(2),
+    OOK_HELP(3),
+    OOK_HELP(4),
+    [SETTING_OOK_PROFILE] = H("OOK screen",
+                              "Remote selected, 0 is Remote "
+                              "1.",
+                              NULL),
+
+    // SSTV
+    [SETTING_SSTV_SPEAKER] = H(SS "SSTV Speaker",
+                               "Received SSTV audio on the "
+                               "speaker.",
+                               OFF_ON),
+    [SETTING_SSTV_SAVE] = H(SS "SSTV Save",
+                            "Save received pictures to "
+                            "/sstv.",
+                            "Off|On (partial too)|Full only"),
+    [SETTING_SSTV_KEEP] = H(SS "SSTV Keep", "Pictures kept; the oldest go.",
+                            "5|10|20|50|100"),
+
+    // Scope and fox hunt
+    [SETTING_SCOPE_STEP] = H(SF "Scope step", "Band scope bin step.",
+                             "5 kHz|6.25 kHz|10 kHz|12.5 kHz|25 kHz|50 kHz|"
+                             "100 kHz"),
+    [SETTING_SCOPE_BINS] = H(SF "Scope bins", "Bins in a sweep.", "32|64|128"),
+    [SETTING_SCOPE_WATERFALL] = H(SF "Waterfall", "Show waterfall rows.",
+                                  OFF_ON),
+    [SETTING_SCOPE_WRAP] = H(SF "Band edge",
+                             "At a band edge, wrap to the "
+                             "other band.",
+                             "Stop|Wrap"),
+    [SETTING_SCOPE_SETTLE] = H(SF "Settle",
+                               "Wait after a retune before "
+                               "reading the RSSI.",
+                               "500 us|250 us|1000 us|2000 us"),
+    [SETTING_SCOPE_KEEP_FIRST] = H(SF "1st RSSI",
+                                   "Keep the first RSSI "
+                                   "after a retune.",
+                                   "Drop|Keep"),
+    [SETTING_SCOPE_DECAY] = H(SF "Peak fall", "Peak marker fall per sweep.",
+                              "1 dB|2 dB|4 dB|Hold"),
+    [SETTING_SCOPE_RANGE] = H(SF "Bar top", "Level at the top of the bars.",
+                              "-47 dBm|-37 dBm|-57 dBm|-67 dBm"),
+    [SETTING_FOX_BEEP] = H(SF "Fox beep", "Beep that rises with the signal.",
+                           OFF_ON),
+    [SETTING_FOX_PITCH] = H(SF "Fox pitch", "Pitch range of the beep.",
+                            "400-1600 Hz|600-2400 Hz|300-3000 Hz"),
+    [SETTING_FOX_VOLUME] = H(SF "Fox volume", "Beep volume.",
+                             "Volume knob|25%|50%|75%|100%"),
+    [SETTING_FOX_TOP] = H(SF "Fox top", "Signal at the top pitch.",
+                          "-40 dBm|-30 dBm|-50 dBm|-60 dBm"),
+    [SETTING_FOX_PERIOD] = H(SF "Fox period", "Time between beeps.",
+                             "600 ms|300 ms|1000 ms|1500 ms"),
+
+    // Logs
+    [SETTING_LOG_FLUSH_RX] = H(LG "Log During RX",
+                               "Write the log to flash "
+                               "while receiving (a write can stall audio).",
+                               "Off|On|At 50%|At 75%|At 90%"),
+    [SETTING_LOG_PERIOD] = H(LG "Log Period",
+                             "How often the log is "
+                             "written.",
+                             "1 s|5 s|15 s|60 s"),
+    [SETTING_LOG_LEVEL] = H(LG "Log Level", "Least important line kept.",
+                            "Error|Warning|Info|Debug"),
+    [SETTING_LOG_RING] = H(LG "Log Buffer",
+                           "RAM buffer of the log, used "
+                           "from the next start.",
+                           "1 KB|2 KB|4 KB|8 KB"),
+    [SETTING_EVENT_LOG] = H(LG "Event Log",
+                            "Keep a log of calls and "
+                            "events in /log/events.bin.",
+                            OFF_ON),
+
+    // Storage
+    [SETTING_CSV_MERGE] = H(NULL,
+                            "What an import of channels.csv and "
+                            "contacts.csv does with a record the file "
+                            "leaves out (USB Files, rtxctl.py config "
+                            "import).",
+                            "Mirror (it is deleted)|Merge (it stays)"),
+    [SETTING_USB_FILES_EXIT] = H(ST "USB Files End",
+                                 "USB Files ends with "
+                                 "Back on the radio, or when the PC closes "
+                                 "the device.",
+                                 "Back|PC Close"),
+};
+
+static const char *const sectionHelp[SECTION_COUNT] = {
+    [SECTION_UI] = "Display, keys and voice prompts",
+    [SECTION_RADIO] = "Identity, squelch, TX power and repeater shift",
+    [SECTION_FM] = "FM: microphone, squelch tail",
+    [SECTION_DMR] = "DMR",
+    [SECTION_M17] = "M17",
+    [SECTION_YSF] = "System Fusion",
+    [SECTION_MODEM] = "Modem chip and deviation: change only to debug",
+    [SECTION_SCAN] = "Channel and VFO scan",
+    [SECTION_DUAL] = "Dual watch (A/B)",
+    [SECTION_GPS] = "GPS and time zone",
+    [SECTION_RTTY] = "RTTY",
+    [SECTION_POCSAG] = "POCSAG pager",
+    [SECTION_CW] = "CW beacon",
+    [SECTION_APRS] = "APRS messages",
+    [SECTION_OOK] = "OOK remotes (433 MHz sockets, gates)",
+    [SECTION_SSTV] = "SSTV receive",
+    [SECTION_SCOPE] = "Band scope",
+    [SECTION_FOX] = "Fox hunt",
+    [SECTION_LOG] = "Logs",
+    [SECTION_STORAGE] = "USB and files",
+};
+
+const struct settingHelp *settings_help(const uint16_t id)
+{
+    return &help[id];
+}
+
+const char *settings_sectionHelp(const uint8_t section)
+{
+    return sectionHelp[section];
+}

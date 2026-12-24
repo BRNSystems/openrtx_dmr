@@ -5,6 +5,7 @@
  */
 
 #include <catch2/catch_test_macros.hpp>
+#include <cerrno>
 #include <cstring>
 
 extern "C" {
@@ -167,6 +168,77 @@ TEST_CASE("CPS out-of-order codeplug creation", "[cps]")
     cps_insertBankData(0, 0, 0);
     cps_insertChannel(ch1, 0);
     cps_insertBankData(0, 0, 0);
+
+    cps_close();
+}
+
+TEST_CASE("CPS bank overwrite", "[cps]")
+{
+    cps_create("/tmp/test6.rtxc");
+    cps_open("/tmp/test6.rtxc");
+
+    bankHdr_t b1 = { "Bank 1", 0 };
+    bankHdr_t b2 = { "Bank 2", 0 };
+    REQUIRE(cps_insertBankHeader(b1, 0) == 0);
+    REQUIRE(cps_insertBankHeader(b2, 1) == 0);
+    REQUIRE(cps_insertBankData(7, 0, 0) == 0);
+    REQUIRE(cps_insertBankData(8, 1, 0) == 0);
+
+    // The second bank's header is renamed, nothing else moves
+    bankHdr_t renamed = { "Renamed", 1 };
+    REQUIRE(cps_writeBankHeader(renamed, 1) == 0);
+    REQUIRE(cps_writeBankData(9, 1, 0) == 0);
+    REQUIRE(cps_writeBankData(9, 2, 0) == -1);
+
+    bankHdr_t b = {};
+    REQUIRE(cps_readBankHeader(&b, 0) == 0);
+    REQUIRE(strcmp(b.name, "Bank 1") == 0);
+    REQUIRE(cps_readBankHeader(&b, 1) == 0);
+    REQUIRE(strcmp(b.name, "Renamed") == 0);
+    REQUIRE(b.ch_count == 1);
+    REQUIRE(cps_readBankData(0, 0) == 7);
+    REQUIRE(cps_readBankData(1, 0) == 9);
+
+    cps_close();
+}
+
+TEST_CASE("CPS slots and whole bank writes", "[cps]")
+{
+    cps_create("/tmp/test7.rtxc");
+    cps_open("/tmp/test7.rtxc");
+
+    bankHdr_t b1 = { "Bank 1", 0 };
+    bankHdr_t b2 = { "Bank 2", 0 };
+    REQUIRE(cps_insertBankHeader(b1, 0) == 0);
+    REQUIRE(cps_insertBankHeader(b2, 1) == 0);
+    REQUIRE(cps_insertBankData(5, 1, 0) == 0);
+
+    struct cpsSlots slots;
+    REQUIRE(cps_slots(&slots) == 0);
+    REQUIRE(slots.contacts == 0);
+    REQUIRE(slots.channels == 0);
+    REQUIRE(slots.banks == 2);
+
+    // The first bank grows, then shrinks; the second stays
+    bankHdr_t grown = { "Grown", 3 };
+    const uint32_t list[] = { 4, 3, 2 };
+    REQUIRE(cps_writeBank(&grown, list, 0) == 0);
+    bankHdr_t b = {};
+    REQUIRE(cps_readBankHeader(&b, 0) == 0);
+    REQUIRE(strcmp(b.name, "Grown") == 0);
+    REQUIRE(b.ch_count == 3);
+    REQUIRE(cps_readBankData(0, 0) == 4);
+    REQUIRE(cps_readBankData(0, 2) == 2);
+    REQUIRE(cps_readBankData(1, 0) == 5);
+
+    bankHdr_t shrunk = { "Shrunk", 1 };
+    REQUIRE(cps_writeBank(&shrunk, list + 2, 0) == 0);
+    REQUIRE(cps_readBankHeader(&b, 0) == 0);
+    REQUIRE(b.ch_count == 1);
+    REQUIRE(cps_readBankData(0, 0) == 2);
+    REQUIRE(cps_readBankData(0, 1) == -1);
+    REQUIRE(cps_readBankData(1, 0) == 5);
+    REQUIRE(cps_writeBank(&shrunk, list, 2) == -ENOENT);
 
     cps_close();
 }

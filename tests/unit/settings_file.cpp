@@ -19,6 +19,7 @@ extern "C" {
 #include "interfaces/nvmem.h"
 }
 #include "core/fs.h"
+#include "core/config_file.h"
 #include "core/settings_file.h"
 #include "drivers/NVM/posix_file.h"
 
@@ -323,11 +324,12 @@ TEST_CASE("Settings file: the state moves from the sector to the file",
     REQUIRE(state.settings.dmr_id == 2310008);
     REQUIRE(state.channel.rx_frequency == 145600000);
     REQUIRE_FALSE(exists(SETTINGS_FILE_PATH));
+    REQUIRE_FALSE(exists(CONFIG_SETTINGS_PATH));
 
-    // A change saved goes to the file, the sector stays as it was
+    // A change saved goes to the text file (CONFIG_SETTINGS_INI), the sector stays as it was
     state.settings.dmr_id = 2310009;
     state_terminate();
-    REQUIRE(exists(SETTINGS_FILE_PATH));
+    REQUIRE(exists(CONFIG_SETTINGS_PATH));
 
     settings_t s;
     channel_t c;

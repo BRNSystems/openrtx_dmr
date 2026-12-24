@@ -190,3 +190,55 @@ TEST_CASE("Codeplug file: RX group lists", "[cps][fs]")
     REQUIRE(cpsFs_readRxGroup(2, ids, 1) == 1);
     REQUIRE(cpsFs_readRxGroup(3, ids, CPS_FS_RXGROUP_MAX) == -ENOENT);
 }
+
+TEST_CASE("Codeplug file: slots, contacts and zones written in place",
+          "[cps][fs]")
+{
+    freshVolume();
+    std::vector<uint8_t> data = codeplug();
+    writeFile(CPS_FS_CODEPLUG, data);
+
+    struct cpsSlots slots;
+    REQUIRE(cpsFs_slots(&slots) == 0);
+    REQUIRE(slots.contacts == 2);
+    REQUIRE(slots.channels == 3);
+    REQUIRE(slots.banks == 2);
+
+    // A contact into the unused slot, then the first one emptied
+    contact_t contact = {};
+    strcpy(contact.name, "TG 91");
+    contact.mode = OPMODE_DMR;
+    contact.info.dmr.id = 91;
+    REQUIRE(cpsFs_writeContact(&contact, 1) == 0);
+    REQUIRE(cpsFs_writeContact(&contact, 2) == -ENOENT);
+    contact_t empty = {};
+    REQUIRE(cpsFs_writeContact(&empty, 0) == 0);
+    REQUIRE(cpsFs_readContact(&contact, 0) == -ENOENT);
+    REQUIRE(cpsFs_readContact(&contact, 1) == 0);
+    REQUIRE(contact.info.dmr.id == 91);
+
+    // Zone A shrinks to one channel and is renamed; it cannot grow back
+    // past its two, and zone B is not moved
+    bankHdr_t bank = {};
+    strcpy(bank.name, "Zone C");
+    bank.ch_count = 1;
+    const uint32_t one[] = { 2 };
+    REQUIRE(cpsFs_writeBank(&bank, one, 0) == 0);
+    REQUIRE(cpsFs_readBankHeader(&bank, 0) == 0);
+    REQUIRE(strcmp(bank.name, "Zone C") == 0);
+    REQUIRE(bank.ch_count == 1);
+    REQUIRE(cpsFs_readBankData(0, 0) == 2);
+    REQUIRE(cpsFs_readBankData(0, 1) == -ENOENT);
+    REQUIRE(cpsFs_readBankData(1, 0) == 2);
+
+    const uint32_t three[] = { 0, 1, 2 };
+    bank.ch_count = 2;
+    REQUIRE(cpsFs_writeBank(&bank, three, 0) == 0);
+    bank.ch_count = 3;
+    REQUIRE(cpsFs_writeBank(&bank, three, 0) == -ENOSPC);
+    REQUIRE(cpsFs_writeBank(&bank, three, 2) == -ENOENT);
+
+    struct fsInfo info;
+    REQUIRE(fs_stat(CPS_FS_CODEPLUG, &info) == 0);
+    REQUIRE(info.size == data.size());
+}
