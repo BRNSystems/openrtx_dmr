@@ -730,6 +730,7 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
         case HOSTLINK_CMD_FS_MKDIR:
         case HOSTLINK_CMD_FS_RENAME:
         case HOSTLINK_CMD_FS_FORMAT:
+        case HOSTLINK_CMD_FS_UNMOUNT:
             return hostlink_fsCommand(cmd, arg, len, resp, respLen);
         case HOSTLINK_CMD_CPS_READ:
             return hostlink_cpsRead(arg, len, resp, respLen);

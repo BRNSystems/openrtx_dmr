@@ -197,6 +197,10 @@ enum hostlinkCmd {
     /// core/cps.h, as the RTXC file stores them. Reads the radio's codeplug
     /// for the migration into files; -ENOTSUP for a kind the radio lacks.
     HOSTLINK_CMD_CPS_READ = 0x59,
+    /// -: flush the log and unmount the volume, so that the PC may write
+    /// the flash under it (an NVM restore); it is mounted again at the next
+    /// boot. -EBUSY with files open.
+    HOSTLINK_CMD_FS_UNMOUNT = 0x5A,
 };
 
 /**

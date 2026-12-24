@@ -283,6 +283,17 @@ static int cmdFormat(const uint8_t *arg, const size_t len)
     return ret;
 }
 
+static int cmdUnmount(const size_t len)
+{
+    if (len != 0)
+        return -EINVAL;
+
+    log_write(LOG_LEVEL_WARN, "fs", "unmounted from the host link");
+    log_flush();
+
+    return fs_unmount();
+}
+
 int hostlink_fsCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
                        uint8_t *resp, size_t *respLen)
 {
@@ -307,6 +318,8 @@ int hostlink_fsCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
             return cmdRename(arg, len);
         case HOSTLINK_CMD_FS_FORMAT:
             return cmdFormat(arg, len);
+        case HOSTLINK_CMD_FS_UNMOUNT:
+            return cmdUnmount(len);
         default:
             return -ENOTSUP;
     }

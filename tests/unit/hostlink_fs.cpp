@@ -18,6 +18,7 @@
 #include "core/fs.h"
 #include "core/hostlink.h"
 #include "core/hostlink_fs.h"
+#include "core/hostlink_nvm.h"
 #include "core/nvmem_access.h"
 #include "core/utils.h"
 #include "interfaces/nvmem.h"
@@ -373,4 +374,37 @@ TEST_CASE("Host link FS refuses bad requests", "[hostlink][fs]")
     {
         REQUIRE(run(HOSTLINK_CMD_NVM_INFO, { 0 }, resp) == -ENOTSUP);
     }
+}
+
+TEST_CASE("Host link FS unmount lets the PC write the flash", "[hostlink][fs]")
+{
+    Bytes resp(HOSTLINK_FS_READ_MAX);
+    size_t len;
+    uint8_t erase[5] = { CONFIG_FLASH_FS_AREA, 0, 0, 0, 0 };
+    uint8_t write[6] = { CONFIG_FLASH_FS_AREA, 0, 0, 0, 0, 0x00 };
+
+    freshVolume();
+
+    // Raw changes under a mounted volume are refused
+    REQUIRE(hostlink_nvmCommand(HOSTLINK_CMD_NVM_ERASE, erase, sizeof(erase),
+                                resp.data(), &len)
+            == -EBUSY);
+    REQUIRE(hostlink_nvmCommand(HOSTLINK_CMD_NVM_WRITE, write, sizeof(write),
+                                resp.data(), &len)
+            == -EBUSY);
+
+    REQUIRE(run(HOSTLINK_CMD_FS_UNMOUNT, text("x"), resp) == -EINVAL);
+    REQUIRE(run(HOSTLINK_CMD_FS_UNMOUNT, {}, resp) == 0);
+    REQUIRE(!fs_isMounted());
+    REQUIRE(run(HOSTLINK_CMD_FS_UNMOUNT, {}, resp) == -ENODEV);
+    REQUIRE(run(HOSTLINK_CMD_FS_INFO, {}, resp) == -ENODEV);
+
+    // Both superblock copies, blocks 0 and 1
+    for (uint32_t block = 0; block < 2; block++) {
+        putLe32(erase + 1, block * BLOCK_SIZE);
+        REQUIRE(hostlink_nvmCommand(HOSTLINK_CMD_NVM_ERASE, erase,
+                                    sizeof(erase), resp.data(), &len)
+                == 0);
+    }
+    REQUIRE(fs_mount() == -ENODEV);
 }
