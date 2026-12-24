@@ -67,7 +67,15 @@ typedef struct
 
     bool     toneEn;
 #ifdef CONFIG_TONE_TAIL
-    uint16_t toneTailMs;    /**< FM TX tone tail in ms, 0: none */
+    uint16_t toneTailMs     : 15, /**< FM TX tone tail in ms, 0: none  */
+             toneTailNoCode : 1;  /**< DCS tail without turn-off code */
+#endif
+#ifdef CONFIG_FM_MIC_GAIN
+    int8_t   fmMicGain;     /**< FM microphone gain, dB        */
+#endif
+#ifdef CONFIG_TX_FREQ_SHIFT
+    int16_t  dmrTxShift;    /**< DMR TX shift, Hz              */
+    int16_t  pocsagTxShift; /**< POCSAG UHF TX shift, Hz       */
 #endif
     bool     cwCarrierKeying;            /**< CW PA keyed, set by CW mode */
     bool     pulsePaHold;                /**< OOK/CW: PA on, key APC only */
@@ -106,6 +114,7 @@ typedef struct
              dmrCcAny     : 1,         /**< DMR receive any CC         */
              dmrRxCc      : 4,         /**< DMR received colour code   */
              dmrRxPrivate : 1;          /**< Received call is private   */
+    uint8_t  dmrMicGain;               /**< DMR mic gain, 3 dB steps   */
     uint8_t  dmrColorCode : 4,         /**< DMR colour code            */
              dmrTimeslot  : 2,         /**< DMR timeslot, 1 or 2       */
              dmrPrivate   : 1,         /**< DMR TX is a private call   */

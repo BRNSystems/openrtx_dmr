@@ -81,7 +81,8 @@ struct dmrConfig {
         repeater      : 1;               ///< Repeater (RMO), not simplex.
     uint8_t tgFilter  : 2,               ///< Call filter, enum dmrTgFilter.
         ccAny         : 1,               ///< Receive on any colour code.
-        _unused       : 5;
+        micGain       : 4,               ///< Mic gain, 3 dB steps, 0: -12 dB.
+        _unused       : 1;
 };
 
 /**
