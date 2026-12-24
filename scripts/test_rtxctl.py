@@ -160,6 +160,48 @@ class Stacks(unittest.TestCase):
         self.assertEqual(rtxctl.thread_stacks(FakeStackRadio(b"")), [])
 
 
+class FakeC6000Radio:
+    def __init__(self) -> None:
+        self.sent = []
+
+    def command(self, cmd, payload=b"", timeout=0.5):
+        assert cmd == rtxctl.CMD_C6000
+        self.sent.append(payload)
+        if payload[0] == rtxctl.C6000_STATUS:
+            return struct.pack("<BBIIIIII", 0x01, 0x05, 3, 400, 2, 1, 900, 1)
+        if payload[0] == rtxctl.C6000_GET_DEVIATION:
+            return struct.pack("<HHBBB", 2500, 2400, 0x6B, 0x37, 0)
+        return b""
+
+
+class C6000(unittest.TestCase):
+    def test_status_decoded(self):
+        st = rtxctl.c6000_status(FakeC6000Radio())
+        self.assertTrue(st["m17"])
+        self.assertFalse(st["ysf"])
+        self.assertTrue(st["tx_active"])
+        self.assertFalse(st["pa_on"])
+        self.assertTrue(st["rx_active"])
+        self.assertEqual((st["tx_sessions"], st["tx_slots"],
+                          st["tx_underruns"], st["tx_timeouts"],
+                          st["rx_blocks"], st["rx_restarts"]),
+                         (3, 400, 2, 1, 900, 1))
+
+    def test_status_size_matches_radio(self):
+        # HOSTLINK_C6000_STATUS_BYTES in openrtx/include/core/hostlink.h
+        self.assertEqual(rtxctl.C6000_STATUS_ENTRY.size, 26)
+
+    def test_deviation_read_and_set(self):
+        radio = FakeC6000Radio()
+        rtxctl.c6000_set_deviation(radio, rtxctl.MODES["m17"], 2500)
+        dev = rtxctl.c6000_deviation(radio, rtxctl.MODES["m17"])
+        self.assertEqual(radio.sent, [bytes([0x02, 3, 0xC4, 0x09]),
+                                      bytes([0x01, 3])])
+        self.assertEqual(dev, {"target": 2500, "default": 2400,
+                               "mod1": 0x6B, "mod2": 0x37,
+                               "clipped": False})
+
+
 def no_report(_name, _done, _total):
     pass
 
