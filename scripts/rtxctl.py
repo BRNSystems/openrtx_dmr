@@ -145,6 +145,17 @@ CONFIG_EXPORT = 0x01
 CONFIG_IMPORT = 0x02
 CONFIG_CSV_FILES = {"contacts": 0x01, "channels": 0x02, "zones": 0x04}
 CONFIG_SETTINGS_PATH = "/config/settings.ini"
+CMD_RECORDER = 0x6A
+REC_STATUS = 0x00
+REC_RECORD = 0x01
+REC_STOP = 0x02
+REC_PLAY = 0x03
+REC_PAUSE = 0x04
+REC_SEND = 0x05
+REC_DIR = "/rec"
+REC_STATES = {0: "idle", 1: "recording", 2: "playing", 3: "sending"}
+REC_FLAGS = {0x01: "manual", 0x02: "memo", 0x04: "auto", 0x08: "full",
+             0x10: "file open", 0x20: "paused"}
 CMD_M17 = 0x68
 M17_OPS = {"status": 0, "bert": 1, "bert-clear": 2, "command": 3, "dest": 4,
            "settings": 5}
@@ -188,6 +199,7 @@ EVT_SSTV = 0x49
 EVT_LOG = 0x4A
 EVT_DUAL_WATCH = 0x4B
 EVT_C6000 = 0x4C
+EVT_RECORDER = 0x4D
 
 EVENTS_MESSAGES = 0x01
 EVENTS_DMR_DATA = 0x02
@@ -2953,6 +2965,43 @@ def config_set_line(text: str, name: str, value: str) -> str:
     return "\n".join(lines)
 
 
+def rec_path(name: str) -> str:
+    return name if name.startswith("/") else f"{REC_DIR}/{name}"
+
+
+def print_rec_status(resp: bytes) -> None:
+    state, flags, frames, dropped, name_len = struct.unpack("<BBIIB",
+                                                            resp[:11])
+    name = resp[11:11 + name_len].decode(errors="replace")
+    shown = [text for bit, text in REC_FLAGS.items() if flags & bit]
+    print(f"{REC_STATES.get(state, state)}  {name or '-'}  frames {frames}"
+          f" ({frames * 20 / 1000:.1f} s)  dropped {dropped}"
+          f"  [{', '.join(shown)}]")
+
+
+def cmd_rec(link: Link, args) -> None:
+    if args.op == "status":
+        print_rec_status(link.command(CMD_RECORDER, bytes([REC_STATUS])))
+    elif args.op == "start":
+        link.command(CMD_RECORDER, bytes([REC_RECORD, 1 if args.mic else 0]))
+        print("recording the " + ("microphone" if args.mic else "radio"))
+    elif args.op == "stop":
+        link.command(CMD_RECORDER, bytes([REC_STOP]))
+    elif args.op == "pause":
+        link.command(CMD_RECORDER, bytes([REC_PAUSE]))
+    elif args.op in ("play", "send"):
+        op = REC_PLAY if args.op == "play" else REC_SEND
+        link.command(CMD_RECORDER, bytes([op]) + rec_path(args.name).encode())
+    elif args.op == "ls":
+        for entry in fs_list(link, REC_DIR):
+            print(f"{entry.size:10d}  {entry.name}")
+    else:
+        path = rec_path(args.name)
+        local = args.local or path.rsplit("/", 1)[-1]
+        Path(local).write_bytes(fs_read(link, path))
+        print(f"{path} -> {local}")
+
+
 def cmd_config(link: Link, args) -> None:
     if args.op == "pull":
         Path(args.file).write_bytes(fs_read(link, CONFIG_SETTINGS_PATH))
@@ -3337,6 +3386,26 @@ def build_parser() -> argparse.ArgumentParser:
                         "or section.key=value, e.g. ui.brightness=80")
     q.add_argument("pairs", nargs="+")
     p.set_defaults(func=cmd_config)
+
+    p = sub.add_parser("rec", help="the voice recorder, recordings in /rec")
+    rsub = p.add_subparsers(dest="op", required=True)
+    rsub.add_parser("status", help="what it does")
+    q = rsub.add_parser("start", help="start a manual recording")
+    q.add_argument("--mic", action="store_true",
+                   help="a microphone memo, not the radio")
+    rsub.add_parser("stop", help="end a recording, a playback or a send")
+    rsub.add_parser("pause", help="pause or resume")
+    q = rsub.add_parser("play", help="play a recording to the speaker")
+    q.add_argument("name", help="in /rec, or an absolute path")
+    q = rsub.add_parser("send", help="TRANSMIT a recording as it is: .c2 in "
+                        "M17 and DMR2, .amb in DMR")
+    q.add_argument("name", help="in /rec, or an absolute path")
+    rsub.add_parser("ls", help="list the recordings")
+    q = rsub.add_parser("get", help="copy a recording to the PC")
+    q.add_argument("name", help="in /rec, or an absolute path")
+    q.add_argument("local", nargs="?", help="file on the PC (default: the "
+                   "same name)")
+    p.set_defaults(func=cmd_rec)
 
     p = sub.add_parser("fs-format", help="erase the file system and start "
                        "an empty one")
