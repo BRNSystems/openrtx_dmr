@@ -94,7 +94,7 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   | `m6-scope-foxhunt` | `m6-scope-foxhunt` | round 2 done `f6fff4bb`: every scope/fox choice a setting (band wrap, settle 250-2000 us, first reading, peak decay, bar top, beep volume, top level, beep period), Settings > Scope & Fox, `CONFIG_BEEP_VOLUME`; merge round 3a; no open questions |
   | `m9-digital-on-stock` | `m9-digital-on-stock` | done `98781687`: M17/YSF via HR_C6000 (flags off), host link 0x65; in merge round 2 with the FM copy router fix (non-8 kHz to the I2S tap); 6 questions, 9 radio checks |
   | `fix-squelch-helper` | `fix-squelch-helper` | done `effeb73a`: shared squelch rule; SSTV speaker used the stale 0-15 level (~-110 dBm) on CONFIG_RSSI_CAL targets; in merge round 2 |
-  | `m11-littlefs` | `agent-ad80d16250431b3e7` | stage 2: flush setting and thread, 16 MiB volume, FS codes 0x50, radio fs on (`a0cf3154`); codeplug-file backend next |
+  | `m11-littlefs` | `agent-ad80d16250431b3e7` | stage 2 done `d01706aa`; waits for its merge |
 
   | `settings-candidates` | `settings-candidates` | started 2026-12-24 from `mduv3x0p` `14eac7aa`: audit of hard-coded choices into settings (spec `docs/specs/settings-candidates.md`), then implement; user rule: undecided choices become settings, defaults = today |
 
@@ -126,7 +126,7 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   | `m4-scan` | `m3-signal-dcs` | done on the host (tip `d4afc5b6`): scan engine (CONFIG_SCAN), VFO/MEM scan, nuisance delete, `rxActivity` flag; +2.9 KB flash, +360 B CCM; 7 questions, 5 radio checks |
 | `m5-dual-watch` | `m4-scan` | started 2026-12-24 (worktree `.claude/worktrees/m5-dual-watch`) |
 | `m6-scope-foxhunt` | `m3-signal-dcs` | started 2026-12-24 (worktree `.claude/worktrees/m6-scope-foxhunt`) |
-| `m11-littlefs` | `89802ffc` | stage 2 in progress (user answers 2026-12-24: 19 KB ok; RX flush as a menu setting; flush thread; 16 MiB emulator volume; LFS_NAME_MAX 63; codeplug migration gated on a backup the user runs); stage 1 bisectable (every commit builds and passes alone, tip `0787b936`); Linux only, host link 0x40-0x48; waits on 6 questions for the user in its progress file |
+| `m11-littlefs` | `89802ffc` | stage 2 done `d01706aa`, all 31 commits bisectable: log thread (3 KB stack), log settings, 16 MiB emulator volume, codeplug in files (`/cps/`), `rtxctl migrate` gated on a fresh verified backup + `--yes`, FS_UNMOUNT before raw writes; never formats at boot (no volume = TYT codeplug as before); calibration is in the security registers. Merge after M4/M5: regenerate `voiceprompts.vpc`, add the log thread to `rtxctl stacks`. Next: mass storage. Inbox in RAM while mounted until storage-on-fs |
 
   **Queued after M11 (user, 2026-12-24):** move all storage to the file
   system: settings, the message inboxes (today at SPI flash 0xF00000),
