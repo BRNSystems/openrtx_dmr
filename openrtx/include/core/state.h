@@ -73,6 +73,10 @@ typedef struct {
     struct foxhunt fox;     // Fox hunt maximum and beep timing
     bool foxActive;         // Fox hunt screen shown
 #endif
+#if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
+    freq_t hostRequestFreq; // Frequency of hostRequest
+    uint8_t hostRequest;    // enum hostRequest, for the UI
+#endif
 #ifdef CONFIG_M17
     char m17SmsDestination[10];            // Callsign of the message to send
     char m17SmsText[M17_SMS_TEXT_MAX + 1]; // Message to send over M17
@@ -92,6 +96,20 @@ enum TunerMode {
     CH,
     SCAN,
     CHSCAN,
+};
+
+/**
+ * What the host link asks the UI to do, in state.hostRequest, followed by an
+ * EVENT_HOST: screens the UI owns are opened and closed by the UI only.
+ */
+enum hostRequest {
+    HOST_REQUEST_NONE = 0,
+    HOST_REQUEST_SCOPE_START,  ///< Open the scope on hostRequestFreq.
+    HOST_REQUEST_SCOPE_STOP,   ///< Close the scope.
+    HOST_REQUEST_SCOPE_CONFIG, ///< Scope settings changed: restart sweeping.
+    HOST_REQUEST_SCOPE_LISTEN, ///< Listen on hostRequestFreq, 0: sweep.
+    HOST_REQUEST_FOX_START,    ///< Open the fox hunt.
+    HOST_REQUEST_FOX_STOP,     ///< Close the fox hunt.
 };
 
 enum RtxStatus {
