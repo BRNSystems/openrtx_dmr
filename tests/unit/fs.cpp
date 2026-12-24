@@ -17,6 +17,7 @@
 
 #include "core/fs.h"
 #include "core/nvmem_access.h"
+#include "drivers/NVM/posix_file.h"
 #include "interfaces/nvmem.h"
 #include "hwconfig.h"
 
@@ -277,4 +278,86 @@ TEST_CASE("File system: format empties the volume", "[fs]")
     REQUIRE(fs_unmount() == 0);
     REQUIRE(fs_format() == 0);
     REQUIRE(fs_isMounted());
+}
+
+TEST_CASE("File system: the generation counts the changes", "[fs]")
+{
+    freshVolume();
+
+    uint32_t gen = fs_generation();
+    writeFile("/a", "x");
+    REQUIRE(fs_generation() == gen);
+    REQUIRE(fs_rename("/a", "/b") == 0);
+    REQUIRE(fs_generation() != gen);
+
+    gen = fs_generation();
+    REQUIRE(fs_remove("/b") == 0);
+    REQUIRE(fs_generation() != gen);
+
+    gen = fs_generation();
+    REQUIRE(fs_unmount() == 0);
+    REQUIRE(fs_generation() != gen);
+
+    gen = fs_generation();
+    REQUIRE(fs_mount() == 0);
+    REQUIRE(fs_generation() != gen);
+
+    gen = fs_generation();
+    REQUIRE(fs_format() == 0);
+    REQUIRE(fs_generation() != gen);
+}
+
+/*
+ * Replace a file through a temporary name, as the users of the volume do;
+ * errors are expected once the power is cut.
+ */
+static void replaceFile(const char *path, const char *tmp,
+                        const std::string &text)
+{
+    struct fsFile *f;
+
+    if (fs_open(&f, tmp, FS_O_WRITE | FS_O_CREATE | FS_O_TRUNC) < 0)
+        return;
+    int written = fs_write(f, text.data(), text.size());
+    int closed = fs_close(f);
+    if ((written == (int)text.size()) && (closed == 0))
+        fs_rename(tmp, path);
+}
+
+TEST_CASE("File system: a file replaced through a rename survives power cuts",
+          "[fs]")
+{
+    const std::string oldText(3000, 'o');
+    const std::string newText(5000, 'n');
+
+    freshVolume();
+    writeFile("/keep", "other file");
+    writeFile("/data", oldText);
+    REQUIRE(fs_unmount() == 0);
+
+    // The flash after a cut stays as the cut left it for the next round, as
+    // on a radio restarted after each cut
+    bool completed = false;
+    for (long ops = 0; !completed; ops++) {
+        REQUIRE(fs_mount() == 0);
+        posixFlash_cutAfter(ops);
+        replaceFile("/data", "/data.tmp", newText);
+        completed = !posixFlash_cutHappened();
+        posixFlash_cutAfter(-1);
+        REQUIRE(fs_unmount() == 0);
+
+        REQUIRE(fs_mount() == 0);
+        const std::string text = readFile("/data");
+        REQUIRE(((text == oldText) || (text == newText)));
+        REQUIRE(readFile("/keep") == "other file");
+        if (completed)
+            REQUIRE(text == newText);
+
+        // Back to the old content for the next cut
+        if (text == newText)
+            writeFile("/data", oldText);
+        REQUIRE(fs_unmount() == 0);
+        REQUIRE(ops < 1000);
+    }
+    REQUIRE(fs_mount() == 0);
 }

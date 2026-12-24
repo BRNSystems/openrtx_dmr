@@ -11,6 +11,7 @@ radio's side of the framing against them.
 """
 
 import argparse
+import binascii
 import contextlib
 import io
 import json
@@ -999,6 +1000,82 @@ class Files(unittest.TestCase):
             rtxctl.fs_list(radio, "/")
         self.assertEqual(ctx.exception.status, -rtxctl.ENODEV)
         self.assertIn("fs-format", rtxctl.status_text(-rtxctl.ENODEV))
+
+
+
+USERDB_CSV = (
+    "RADIO_ID,CALLSIGN,FIRST_NAME,LAST_NAME,CITY,STATE,COUNTRY\n"
+    "2620002,DL1ABC,Jürgen,Muster,Berlin,,Germany\n"
+    "2310001,OM1ABC,Bruno,X,Bratislava,,Slovakia\n"
+    "2310001,OM1DUP,Duplicate,X,,,\n"
+    "notanid,X,Y,,,,\n"
+    "16777216,BIG,Too large,,,,\n"
+    "2310003,OM3VERYLONGCALL,Maximilianus Augustus,,,,\n"
+    "short\n"
+)
+
+
+class UserDb(unittest.TestCase):
+    def test_parse_sorts_and_drops(self):
+        users = rtxctl.userdb_parse_csv(USERDB_CSV)
+        self.assertEqual([u[0] for u in users], [2310001, 2310003, 2620002])
+        self.assertEqual(users[0][1:], ("OM1ABC", "Bruno"))
+
+    def test_columns_in_any_order(self):
+        text = "Name,Callsign,Radio_ID\nAnna,OM0AAA,2310009\n"
+        self.assertEqual(rtxctl.userdb_parse_csv(text),
+                         [(2310009, "OM0AAA", "Anna")])
+        with self.assertRaises(rtxctl.LinkError):
+            rtxctl.userdb_parse_csv("ID,CALL\n1,X\n")
+
+    def test_prefix_and_limit(self):
+        users = rtxctl.userdb_parse_csv(USERDB_CSV, ["262"])
+        self.assertEqual([u[0] for u in users], [2620002])
+        users = rtxctl.userdb_parse_csv(USERDB_CSV, limit=1)
+        self.assertEqual([u[0] for u in users], [2310001])
+
+    def test_layout(self):
+        users = rtxctl.userdb_parse_csv(USERDB_CSV)
+        data = rtxctl.userdb_build(users)
+        self.assertEqual(len(data), 16 + 3 * 24)
+        magic, version, size, count, crc, reserved = struct.unpack(
+            "<IHHIHH", data[:16])
+        self.assertEqual(data[:4], b"OUDB")
+        self.assertEqual((version, size, count, reserved), (1, 24, 3, 0))
+        self.assertEqual(crc, binascii.crc_hqx(data[:12], 0))
+        record = data[16 + 24:16 + 48]
+        self.assertEqual(int.from_bytes(record[:3], "little"), 2310003)
+        self.assertEqual(record[3:11], b"OM3VERYL")
+        self.assertEqual(record[11:24], b"Maximilianus ")
+        # Accents dropped for the radio's fonts, padded with NUL
+        last = data[16 + 48:]
+        self.assertEqual(last[11:24], b"Jurgen" + bytes(7))
+
+    def test_crc_is_the_firmware_one(self):
+        # crc_ccitt() of core/crc.c: CRC-16/XMODEM, check value 0x31C3
+        self.assertEqual(binascii.crc_hqx(b"123456789", 0), 0x31C3)
+
+    def test_import_over_the_file_system(self):
+        radio = FakeFsRadio()
+        data = rtxctl.userdb_build(rtxctl.userdb_parse_csv(USERDB_CSV))
+        rtxctl.userdb_import(radio, data)
+        self.assertEqual(bytes(radio.files["/db/users.bin"]), data)
+        self.assertIsNone(radio.files["/db"])
+        # Again, over the first one: /db exists already
+        rtxctl.userdb_import(radio, data[:16 + 24])
+        self.assertEqual(len(radio.files["/db/users.bin"]), 40)
+        self.assertNotIn("/db/users.bin~", radio.files)
+
+    def test_build_needs_no_radio(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "user.csv"
+            out = Path(tmp) / "users.bin"
+            src.write_text(USERDB_CSV, encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(rtxctl.main(["userdb-build", str(src),
+                                              str(out), "--prefix", "231"]),
+                                 0)
+            self.assertEqual(len(out.read_bytes()), 16 + 2 * 24)
 
 
 class FakeRadio:

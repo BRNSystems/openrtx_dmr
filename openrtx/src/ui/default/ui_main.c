@@ -25,6 +25,9 @@
 #include "rtx/rtx.h"
 #endif
 #endif
+#ifdef CONFIG_USER_DB
+#include "core/userdb.h"
+#endif
 
 /*
  * Longest text of a fitted line, which is cut to the screen width anyway.
@@ -80,6 +83,29 @@ uint16_t _ui_lineWidthBeside(symbolSize_t size, symbol_t symbol)
 
     return _ui_lineWidth() - (2 * side);
 }
+
+#ifdef CONFIG_DMR
+/*
+ * Caller of a received DMR call, beside its symbol: callsign and name from
+ * the user database when it holds the ID, else the ID.
+ */
+static void _ui_printDmrCaller(const uint32_t id)
+{
+    const uint16_t width = _ui_lineWidthBeside(layout.line1_symbol_size,
+                                               SYMBOL_CALL_MADE);
+#ifdef CONFIG_USER_DB
+    struct userdbEntry user;
+
+    if (userdb_lookup(id, &user) == 0) {
+        _ui_printFitted(layout.line1_pos, layout.line2_font, TEXT_ALIGN_CENTER,
+                        color_white, width, "%s %s", user.callsign, user.name);
+        return;
+    }
+#endif
+    _ui_printFitted(layout.line1_pos, layout.line2_font, TEXT_ALIGN_CENTER,
+                    color_white, width, "%lu", (unsigned long)id);
+}
+#endif
 
 void _ui_drawMainBackground()
 {
@@ -250,11 +276,7 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                 // Caller and destination of the call being received
                 gfx_drawSymbol(layout.line1_pos, layout.line1_symbol_size,
                                TEXT_ALIGN_LEFT, color_white, SYMBOL_CALL_MADE);
-                _ui_printFitted(layout.line1_pos, layout.line2_font,
-                                TEXT_ALIGN_CENTER, color_white,
-                                _ui_lineWidthBeside(layout.line1_symbol_size,
-                                                    SYMBOL_CALL_MADE),
-                                "%lu", (unsigned long)rtxStatus.dmrRxSrc);
+                _ui_printDmrCaller(rtxStatus.dmrRxSrc);
                 gfx_drawSymbol(layout.line2_pos, layout.line2_symbol_size,
                                TEXT_ALIGN_LEFT, color_white,
                                SYMBOL_CALL_RECEIVED);

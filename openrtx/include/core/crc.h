@@ -42,6 +42,18 @@ uint16_t crc_m17(const void *data, const size_t len);
 uint16_t crc_ccitt(const void *data, const size_t len);
 
 /**
+ * Continue a CCITT 16-bit CRC over one more block: crc_ccitt() of two blocks
+ * one after the other equals crc_ccittUpdate() of the second block from the
+ * crc_ccitt() of the first.
+ *
+ * @param crc: CRC of the blocks before, 0 for the first one.
+ * @param data: input data.
+ * @param len: data length, in bytes.
+ * @return CCITT CRC of the blocks so far.
+ */
+uint16_t crc_ccittUpdate(uint16_t crc, const void *data, const size_t len);
+
+/**
  * Compute the CRC-8/I-432-1 (CRC-8/ITU, the ATM header CRC) over a given block
  * of data: polynomial 0x07, initial value 0x00, not reflected, final XOR 0x55.
  * The final XOR keeps an all-zero block from checking as valid.
