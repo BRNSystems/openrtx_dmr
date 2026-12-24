@@ -46,6 +46,21 @@ TEST_CASE("RSSI S-unit names agree with the meter up to S9", "[rssi]")
     }
 }
 
+TEST_CASE("RSSI S-meter scale", "[rssi]")
+{
+    char buf[RSSI_SUNIT_NAME_SIZE];
+
+    REQUIRE(rssi_sMeterLevel(-73, SMETER_S9_73) == -73);
+    REQUIRE(rssi_sMeterLevel(-93, SMETER_S9_93) == -73);
+    REQUIRE(rssi_sMeterLevel(-93, 7) == -93);
+
+    rssi_sUnitName(rssi_sMeterLevel(-93, SMETER_S9_93), buf);
+    REQUIRE(strcmp(buf, "S9") == 0);
+    rssi_sUnitName(rssi_sMeterLevel(-99, SMETER_S9_93), buf);
+    REQUIRE(strcmp(buf, "S8") == 0);
+    REQUIRE(rssiToSlevel(rssi_sMeterLevel(-93, SMETER_S9_93)) == 9);
+}
+
 TEST_CASE("RSSI old squelch levels map to the old formula", "[rssi]")
 {
     REQUIRE(rssi_sqlFromLevel(0) == -127);
@@ -68,6 +83,21 @@ TEST_CASE("RSSI squelch steps stop at the ends", "[rssi]")
     REQUIRE(rssi_sqlStep(RSSI_SQL_MIN, -1) == RSSI_SQL_MIN);
     REQUIRE(rssi_sqlToLevel(-128) == 0);
     REQUIRE(rssi_sqlToLevel(-60) == 15);
+}
+
+TEST_CASE("RSSI squelch hysteresis", "[rssi]")
+{
+    for (uint8_t hyst = 1; hyst <= 4; hyst++) {
+        // Closed: opens only above the level plus the hysteresis
+        REQUIRE_FALSE(rssi_sqlUpdate(false, -110 + hyst, -110, hyst));
+        REQUIRE(rssi_sqlUpdate(false, -110 + hyst + 1, -110, hyst));
+        // Open: closes only below the level less the hysteresis
+        REQUIRE(rssi_sqlUpdate(true, -110 - hyst, -110, hyst));
+        REQUIRE_FALSE(rssi_sqlUpdate(true, -110 - hyst - 1, -110, hyst));
+        // At the level the state does not change
+        REQUIRE(rssi_sqlUpdate(true, -110, -110, hyst));
+        REQUIRE_FALSE(rssi_sqlUpdate(false, -110, -110, hyst));
+    }
 }
 
 TEST_CASE("RSSI settings from before the dBm squelch", "[rssi]")

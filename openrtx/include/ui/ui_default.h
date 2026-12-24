@@ -240,7 +240,8 @@ enum displayItems
     D_CONTRAST,
 #endif
     D_TIMER,
-    D_BATTERY
+    D_BATTERY,
+    D_SMETER,
 };
 
 #ifdef CONFIG_GPS
@@ -259,6 +260,7 @@ enum settingsAccessibilityItems
     A_MACRO_LATCH = 0,
     A_LEVEL,
     A_PHONETIC,
+    A_LONG_PRESS,
 };
 
 enum settingsRadioItems
@@ -324,6 +326,9 @@ enum settingsRadioItems
     R_LOG_LEVEL,
     R_LOG_RING,
 #endif
+#ifdef CONFIG_YSF
+    R_YSF_PREAMBLE,
+#endif
 };
 
 enum settingsM17Items
@@ -351,6 +356,9 @@ enum settingsPOCSAGItems
     POCSAG_BAUD,
     POCSAG_TEXT,
     POCSAG_OWN_RIC,
+#ifdef CONFIG_TX_FREQ_SHIFT
+    POCSAG_TX_SHIFT,
+#endif
 };
 #endif
 
@@ -382,6 +390,10 @@ enum settingsDMRItems
     DMR_ID = 0,
     DMR_TG_FILTER,
     DMR_CC_FILTER,
+    DMR_MIC,
+#ifdef CONFIG_TX_FREQ_SHIFT
+    DMR_TX_SHIFT,
+#endif
 };
 
 enum settingsFMItems
@@ -391,7 +403,29 @@ enum settingsFMItems
 #ifdef CONFIG_TONE_TAIL
     FM_TONE_TAIL,
     FM_TONE_TAIL_TIME,
+    FM_TONE_TAIL_DCS,
 #endif
+    FM_SQL_HYSTERESIS,
+#ifdef CONFIG_FM_MIC_GAIN
+    FM_MIC_GAIN,
+#endif
+};
+
+/**
+ * Tuning settings of docs/specs/settings-candidates.md, edited and shown by
+ * the same two functions from whichever menu holds them.
+ */
+enum tuningSetting
+{
+    TUNE_FM_MIC_GAIN = 0,
+    TUNE_DMR_MIC_GAIN,
+    TUNE_DMR_TX_SHIFT,
+    TUNE_POCSAG_TX_SHIFT,
+    TUNE_YSF_PREAMBLE,
+    TUNE_SQL_HYSTERESIS,
+    TUNE_TONE_TAIL_DCS,
+    TUNE_SMETER_SCALE,
+    TUNE_LONG_PRESS,
 };
 
 /**

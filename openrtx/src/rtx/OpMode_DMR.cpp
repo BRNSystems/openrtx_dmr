@@ -247,6 +247,7 @@ void OpMode_DMR::configure(const rtxStatus_t *const status)
     cfg.repeater = (status->rxFrequency != status->txFrequency);
     cfg.tgFilter = status->dmrTgFilter;
     cfg.ccAny = status->dmrCcAny;
+    cfg.micGain = status->dmrMicGain;
     cfg.rxGroupSize = 0;
     cfg.fid = fid;
 

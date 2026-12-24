@@ -349,7 +349,8 @@ const char *display_items[] =
     "Contrast",
 #endif
     "Timer",
-    "Battery Icon"
+    "Battery Icon",
+    "S-meter S9",
 };
 
 #ifdef CONFIG_GPS
@@ -426,6 +427,9 @@ const char *settings_radio_items[] =
     "Log Level",
     "Log Buffer",
 #endif
+#ifdef CONFIG_YSF
+    "YSF Preamble",
+#endif
 };
 
 #ifdef CONFIG_CPS_EDIT
@@ -459,6 +463,9 @@ const char *settings_pocsag_items[] =
     "Baud Rate",
     "Message",
     "Own RIC",
+#ifdef CONFIG_TX_FREQ_SHIFT
+    "TX shift",
+#endif
 };
 #endif
 
@@ -507,6 +514,10 @@ const char *settings_dmr_items[] =
     "DMR ID",
     "TG filter",
     "Any CC",
+    "Mic gain",
+#ifdef CONFIG_TX_FREQ_SHIFT
+    "TX shift",
+#endif
 };
 #endif
 
@@ -517,6 +528,11 @@ const char* settings_fm_items[] =
 #ifdef CONFIG_TONE_TAIL
     "Tone tail",
     "Tail time",
+    "DCS tail",
+#endif
+    "Sql hyst.",
+#ifdef CONFIG_FM_MIC_GAIN
+    "Mic gain",
 #endif
 };
 
@@ -524,7 +540,8 @@ const char * settings_accessibility_items[] =
 {
     "Macro Latch",
     "Voice",
-    "Phonetic"
+    "Phonetic",
+    "Long press",
 };
 
 const char *backup_restore_items[] =
@@ -1522,6 +1539,105 @@ static void _ui_editToneTail(const kbd_msg_t msg, bool *sync_rtx)
 }
 #endif
 
+/*
+ * Direction of a value change from the keys: +1 up, -1 down, 0 neither.
+ */
+static int8_t _ui_stepDirection(const kbd_msg_t msg)
+{
+    if (msg.keys & (KEY_UP | KEY_RIGHT | KNOB_RIGHT))
+        return 1;
+    if (msg.keys & (KEY_DOWN | KEY_LEFT | KNOB_LEFT))
+        return -1;
+
+    return 0;
+}
+
+/*
+ * A value moved by delta, stopping at min and max.
+ */
+static int16_t _ui_stepClamp(const int16_t value, const int16_t delta,
+                             const int16_t min, const int16_t max)
+{
+    int16_t next = value + delta;
+
+    if (next < min)
+        next = min;
+    if (next > max)
+        next = max;
+
+    return next;
+}
+
+/*
+ * Move a tuning setting one step in a direction; a two-way choice toggles.
+ */
+static void _ui_stepTuning(const enum tuningSetting id, const int8_t dir)
+{
+    settings_t *s = &state.settings;
+
+    if (dir == 0)
+        return;
+
+    switch (id) {
+        case TUNE_FM_MIC_GAIN:
+            s->fmMicGain = _ui_stepClamp(s->fmMicGain, dir * FM_MIC_GAIN_STEP,
+                                         FM_MIC_GAIN_MIN, FM_MIC_GAIN_MAX);
+            break;
+        case TUNE_DMR_MIC_GAIN:
+            s->dmrMicGain = _ui_stepClamp(s->dmrMicGain, dir, 0,
+                                          DMR_MIC_GAIN_MAX);
+            break;
+        case TUNE_DMR_TX_SHIFT:
+            s->dmrTxShift = _ui_stepClamp(s->dmrTxShift, dir,
+                                          -DMR_TX_SHIFT_MAX,
+                                          DMR_TX_SHIFT_MAX);
+            break;
+        case TUNE_POCSAG_TX_SHIFT:
+            s->pocsagTxShift = _ui_stepClamp(s->pocsagTxShift, dir,
+                                             -POCSAG_TX_SHIFT_MAX,
+                                             POCSAG_TX_SHIFT_MAX);
+            break;
+        case TUNE_YSF_PREAMBLE:
+            s->ysfPreamble = _ui_stepClamp(s->ysfPreamble, dir,
+                                           YSF_PREAMBLE_MIN,
+                                           YSF_PREAMBLE_MAX);
+            break;
+        case TUNE_SQL_HYSTERESIS:
+            s->sqlHysteresis = _ui_stepClamp(s->sqlHysteresis, dir, 0, 3);
+            break;
+        case TUNE_TONE_TAIL_DCS:
+            s->toneTailDcs = !s->toneTailDcs;
+            break;
+        case TUNE_SMETER_SCALE:
+            s->sMeterScale = !s->sMeterScale;
+            break;
+        case TUNE_LONG_PRESS:
+            s->longPress = _ui_stepClamp(s->longPress, dir, LONG_PRESS_500,
+                                         LONG_PRESS_1500);
+            break;
+    }
+}
+
+/*
+ * Edit a tuning setting in a menu's edit mode: up and down step it, enter
+ * leaves the edit mode.
+ */
+static void _ui_editTuning(const enum tuningSetting id, const kbd_msg_t msg,
+                           bool *sync_rtx)
+{
+    if (msg.keys & KEY_ENTER) {
+        ui_state.edit_mode = false;
+        return;
+    }
+
+    const int8_t dir = _ui_stepDirection(msg);
+    if (dir == 0)
+        return;
+
+    _ui_stepTuning(id, dir);
+    *sync_rtx = true;
+}
+
 static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
 {
     // If there is no keyboard left and right select the menu entry to edit
@@ -1762,7 +1878,7 @@ static void _ui_textInputKeypad(char *buf, uint8_t max_len, kbd_msg_t msg,
     // Get currently pressed number key
     uint8_t num_key = input_getPressedChar(msg);
 
-    bool key_timeout = ((now - ui_state.last_keypress) >= input_longPressTimeout);
+    bool key_timeout = ((now - ui_state.last_keypress) >= input_longPressMs());
     bool same_key = ui_state.input_number == num_key;
     // Get number of symbols related to currently pressed key
     uint8_t num_symbols = 0;
@@ -3702,6 +3818,9 @@ void ui_updateFSM(bool *sync_rtx)
                         case D_BATTERY:
                             state.settings.showBatteryIcon = !state.settings.showBatteryIcon;
                             break;
+                        case D_SMETER:
+                            _ui_stepTuning(TUNE_SMETER_SCALE, -1);
+                            break;
                         default:
                             state.ui_screen = SETTINGS_DISPLAY;
                     }
@@ -3728,6 +3847,9 @@ void ui_updateFSM(bool *sync_rtx)
                         case D_TIMER:
                             _ui_changeTimer(+1);
                             vp_announceDisplayTimer();
+                            break;
+                        case D_SMETER:
+                            _ui_stepTuning(TUNE_SMETER_SCALE, 1);
                             break;
                         default:
                             state.ui_screen = SETTINGS_DISPLAY;
@@ -4083,6 +4205,12 @@ void ui_updateFSM(bool *sync_rtx)
                                     state.settings.log_ring, LOG_RING_COUNT);
                             break;
 #endif
+#ifdef CONFIG_YSF
+                        case R_YSF_PREAMBLE:
+                            _ui_stepTuning(TUNE_YSF_PREAMBLE,
+                                           _ui_stepDirection(msg));
+                            break;
+#endif
                         default:
                             state.ui_screen = SETTINGS_RADIO;
                     }
@@ -4263,6 +4391,15 @@ void ui_updateFSM(bool *sync_rtx)
                         else if (msg.keys & KEY_ENTER || msg.keys & KEY_ESC)
                             ui_state.edit_mode = false;
                     }
+#ifdef CONFIG_TX_FREQ_SHIFT
+                    else if (ui_state.menu_selected == POCSAG_TX_SHIFT) {
+                        if (msg.keys & KEY_ESC)
+                            ui_state.edit_mode = false;
+                        else
+                            _ui_editTuning(TUNE_POCSAG_TX_SHIFT, msg,
+                                           sync_rtx);
+                    }
+#endif
                 } else if (msg.keys & KEY_ENTER) {
                     ui_state.edit_mode = true;
                     if (ui_state.menu_selected == POCSAG_TEXT) {
@@ -4720,6 +4857,20 @@ void ui_updateFSM(bool *sync_rtx)
                         state.settings.dmr_ccAny = !state.settings.dmr_ccAny;
                         *sync_rtx = true;
                     }
+                    else if(ui_state.menu_selected == DMR_MIC)
+                    {
+                        _ui_stepTuning(TUNE_DMR_MIC_GAIN,
+                                       (msg.keys & KEY_LEFT) ? -1 : 1);
+                        *sync_rtx = true;
+                    }
+#ifdef CONFIG_TX_FREQ_SHIFT
+                    else if(ui_state.menu_selected == DMR_TX_SHIFT)
+                    {
+                        _ui_stepTuning(TUNE_DMR_TX_SHIFT,
+                                       (msg.keys & KEY_LEFT) ? -1 : 1);
+                        *sync_rtx = true;
+                    }
+#endif
                 }
                 else if(msg.keys & KEY_UP || msg.keys & KNOB_LEFT)
                     _ui_menuUp(settings_dmr_num);
@@ -4787,6 +4938,18 @@ void ui_updateFSM(bool *sync_rtx)
                         case FM_TONE_TAIL_TIME:
                             _ui_editToneTail(msg, sync_rtx);
                             break;
+                        case FM_TONE_TAIL_DCS:
+                            _ui_editTuning(TUNE_TONE_TAIL_DCS, msg, sync_rtx);
+                            break;
+#endif
+                        case FM_SQL_HYSTERESIS:
+                            _ui_editTuning(TUNE_SQL_HYSTERESIS, msg,
+                                           sync_rtx);
+                            break;
+#ifdef CONFIG_FM_MIC_GAIN
+                        case FM_MIC_GAIN:
+                            _ui_editTuning(TUNE_FM_MIC_GAIN, msg, sync_rtx);
+                            break;
 #endif
                     }
                 }
@@ -4819,6 +4982,9 @@ void ui_updateFSM(bool *sync_rtx)
                         case A_PHONETIC:
                             _ui_changePhoneticSpell(false);
                             break;
+                        case A_LONG_PRESS:
+                            _ui_stepTuning(TUNE_LONG_PRESS, -1);
+                            break;
                         default:
                             state.ui_screen = SETTINGS_ACCESSIBILITY;
                     }
@@ -4836,6 +5002,9 @@ void ui_updateFSM(bool *sync_rtx)
                             break;
                         case A_PHONETIC:
                             _ui_changePhoneticSpell(true);
+                            break;
+                        case A_LONG_PRESS:
+                            _ui_stepTuning(TUNE_LONG_PRESS, 1);
                             break;
                         default:
                             state.ui_screen = SETTINGS_ACCESSIBILITY;
@@ -5049,9 +5218,9 @@ bool ui_updateGUI()
     if (message_editing && !standby && !macro_menu &&
         (ui_state.last_keypress != 0)) {
         const long long elapsed = getTick() - ui_state.last_keypress;
-        if ((elapsed >= 0) && (elapsed < input_longPressTimeout))
-            progress = 1 + (input_longPressTimeout - elapsed) * 14 /
-                           input_longPressTimeout;
+        if ((elapsed >= 0) && (elapsed < input_longPressMs()))
+            progress = 1 + (input_longPressMs() - elapsed) * 14 /
+                           input_longPressMs();
     }
     if (!standby && (progress != previous_progress))
         redraw_needed = true;

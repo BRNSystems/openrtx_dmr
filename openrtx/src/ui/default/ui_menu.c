@@ -69,6 +69,57 @@ const char *display_timer_values[] =
     "45 min",
     "1 hour"
 };
+/*
+ * Value of a tuning setting as shown in its menu, from last_state.
+ */
+static void _ui_getTuningValue(char *buf, const uint8_t max_len,
+                               const enum tuningSetting id)
+{
+    const settings_t *s = &last_state.settings;
+    int16_t shift = 0;
+
+    switch (id) {
+        case TUNE_FM_MIC_GAIN:
+            sniprintf(buf, max_len, "%d dB", s->fmMicGain);
+            return;
+        case TUNE_DMR_MIC_GAIN:
+            sniprintf(buf, max_len, "%d dB",
+                      DMR_MIC_GAIN_DB_MIN
+                          + (s->dmrMicGain * DMR_MIC_GAIN_DB_STEP));
+            return;
+        case TUNE_DMR_TX_SHIFT:
+            shift = s->dmrTxShift;
+            break;
+        case TUNE_POCSAG_TX_SHIFT:
+            shift = s->pocsagTxShift;
+            break;
+        case TUNE_YSF_PREAMBLE:
+            sniprintf(buf, max_len, "%u", s->ysfPreamble);
+            return;
+        case TUNE_SQL_HYSTERESIS:
+            sniprintf(buf, max_len, "%u dB", s->sqlHysteresis + 1U);
+            return;
+        case TUNE_TONE_TAIL_DCS:
+            sniprintf(buf, max_len, "%s",
+                      (s->toneTailDcs == TONE_TAIL_DCS_NO_CODE) ? "No code"
+                                                                : "Turn-off");
+            return;
+        case TUNE_SMETER_SCALE:
+            sniprintf(buf, max_len, "%s",
+                      (s->sMeterScale == SMETER_S9_93) ? "-93 dBm"
+                                                       : "-73 dBm");
+            return;
+        case TUNE_LONG_PRESS:
+            sniprintf(buf, max_len, "%u ms", input_longPressMs());
+            return;
+    }
+
+    // A TX shift, in 100 Hz units, as kHz with its sign
+    const char sign = (shift < 0) ? '-' : '+';
+    const uint16_t units = (shift < 0) ? -shift : shift;
+    sniprintf(buf, max_len, "%c%u.%u kHz", sign, units / 10U, units % 10U);
+}
+
 void _ui_reset_menu_anouncement_tracking()
  {
      *priorSelectedMenuName='\0';
@@ -342,6 +393,9 @@ int _ui_getDisplayValueName(char *buf, uint8_t max_len, uint8_t index)
                      currentLanguage->on :
                      currentLanguage->off);
 	    return 0;
+        case D_SMETER:
+            _ui_getTuningValue(buf, max_len, TUNE_SMETER_SCALE);
+            return 0;
     }
     sniprintf(buf, max_len, "%d", value);
     return 0;
@@ -573,6 +627,11 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
                                  / 1024));
             return 0;
 #endif
+#ifdef CONFIG_YSF
+        case R_YSF_PREAMBLE:
+            _ui_getTuningValue(buf, max_len, TUNE_YSF_PREAMBLE);
+            return 0;
+#endif
     }
 
     uint32_t div    = 1;
@@ -747,7 +806,7 @@ static void _ui_drawMessageEditor(const ui_state_t *ui_state, const char *text)
     size_t position = ui_state->input_position;
     const long long elapsed = getTick() - ui_state->last_keypress;
     const bool active = (ui_state->last_keypress != 0) &&
-                        (elapsed < input_longPressTimeout);
+                        (elapsed < input_longPressMs());
 
     if ((ui_state->last_keypress != 0) && !active && (position < length))
         position++;
@@ -793,7 +852,7 @@ static void _ui_drawMessageEditor(const ui_state_t *ui_state, const char *text)
     gfx_drawRect(bar, bar_width, 3, color_white, false);
     if (active && (bar_width > 2)) {
         const uint16_t remaining = (bar_width - 2) *
-            (input_longPressTimeout - elapsed) / input_longPressTimeout;
+            (input_longPressMs() - elapsed) / input_longPressMs();
         if (remaining > 0) {
             point_t fill = {bar.x + 1, bar.y + 1};
             gfx_drawRect(fill, remaining, 1, color_white, true);
@@ -840,6 +899,11 @@ static int _ui_getPOCSAGValueName(char *buf, uint8_t max_len, uint8_t index)
             sniprintf(buf, max_len, "%lu",
                       (unsigned long)last_state.settings.pocsag_own_ric);
             break;
+#ifdef CONFIG_TX_FREQ_SHIFT
+        case POCSAG_TX_SHIFT:
+            _ui_getTuningValue(buf, max_len, TUNE_POCSAG_TX_SHIFT);
+            break;
+#endif
         default:
             return -1;
     }
@@ -1359,6 +1423,20 @@ int _ui_getFMValueName(char* buf, uint8_t max_len, uint8_t index)
             sniprintf(buf, max_len, "%u ms",
                       (unsigned)last_state.settings.toneTailMs);
             break;
+
+        case FM_TONE_TAIL_DCS:
+            _ui_getTuningValue(buf, max_len, TUNE_TONE_TAIL_DCS);
+            break;
+#endif
+
+        case FM_SQL_HYSTERESIS:
+            _ui_getTuningValue(buf, max_len, TUNE_SQL_HYSTERESIS);
+            break;
+
+#ifdef CONFIG_FM_MIC_GAIN
+        case FM_MIC_GAIN:
+            _ui_getTuningValue(buf, max_len, TUNE_FM_MIC_GAIN);
+            break;
 #endif
     }
 
@@ -1400,6 +1478,9 @@ int _ui_getAccessibilityValueName(char *buf, uint8_t max_len, uint8_t index)
             break;
         case A_MACRO_LATCH:
             sniprintf(buf, max_len, "%s", last_state.settings.macroMenuLatch ? currentLanguage->on : currentLanguage->off);
+            break;
+        case A_LONG_PRESS:
+            _ui_getTuningValue(buf, max_len, TUNE_LONG_PRESS);
             break;
     }
     return 0;
@@ -2069,6 +2150,16 @@ static int _ui_getDMRValueName(char *buf, uint8_t max_len, uint8_t index)
                                           currentLanguage->on :
                                           currentLanguage->off);
             break;
+
+        case DMR_MIC:
+            _ui_getTuningValue(buf, max_len, TUNE_DMR_MIC_GAIN);
+            break;
+
+#ifdef CONFIG_TX_FREQ_SHIFT
+        case DMR_TX_SHIFT:
+            _ui_getTuningValue(buf, max_len, TUNE_DMR_TX_SHIFT);
+            break;
+#endif
 
         default:
             return -1;

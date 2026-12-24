@@ -108,6 +108,7 @@ static void dmrConfigure(rtxStatus_t *cfg, const channel_t *ch)
     cfg->dmrRxGroupSize = (size > 0) ? size : 0;
     cfg->dmrTgFilter    = state.settings.dmr_tgFilter;
     cfg->dmrCcAny       = state.settings.dmr_ccAny;
+    cfg->dmrMicGain     = state.settings.dmrMicGain;
 }
 #endif
 
@@ -203,6 +204,7 @@ void *ui_threadFunc(void *arg)
                 rtx_cfg.txPower = masterPower;
 #endif
             rtx_cfg.sqlLevel    = state.settings.sqlLevel;
+            rtx_cfg.sqlHyst     = state.settings.sqlHysteresis;
 #ifdef CONFIG_RSSI_CAL
             rtx_cfg.sqlDbm        = state.settings.sqlDbm;
             rtx_cfg.rssiOffsetVhf = state.settings.rssiOffsetVhf;
@@ -218,7 +220,18 @@ void *ui_threadFunc(void *arg)
                                                 ch->fm.txTone);
             rtx_cfg.toneEn      = state.tone_enabled;
 #ifdef CONFIG_TONE_TAIL
-            rtx_cfg.toneTailMs  = toneTailMs(&state.settings);
+            rtx_cfg.toneTailMs     = toneTailMs(&state.settings);
+            rtx_cfg.toneTailNoCode = (state.settings.toneTailDcs
+                                      == TONE_TAIL_DCS_NO_CODE);
+#endif
+#ifdef CONFIG_FM_MIC_GAIN
+            rtx_cfg.fmMicGain     = state.settings.fmMicGain;
+#endif
+#ifdef CONFIG_TX_FREQ_SHIFT
+            rtx_cfg.dmrTxShift    = state.settings.dmrTxShift
+                                  * TX_SHIFT_UNIT_HZ;
+            rtx_cfg.pocsagTxShift = state.settings.pocsagTxShift
+                                  * TX_SHIFT_UNIT_HZ;
 #endif
             rtx_cfg.pulsePaHold = state.settings.pulse_pa_hold;
 #ifdef CONFIG_DEVIATION_SETTINGS

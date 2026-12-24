@@ -178,7 +178,8 @@ bool _ui_drawSquelch(const ui_state_t *ui_state, point_t pos,
 
     const int8_t sql = last_state.settings.sqlDbm;
     char sunit[RSSI_SUNIT_NAME_SIZE];
-    rssi_sUnitName(sql, sunit);
+    rssi_sUnitName(rssi_sMeterLevel(sql, last_state.settings.sMeterScale),
+                   sunit);
     gfx_print(pos, font, TEXT_ALIGN_CENTER, color_white, "SQL %ddBm %s", sql,
               sunit);
     return true;
@@ -610,7 +611,8 @@ void _ui_drawVFOMiddleInput(ui_state_t* ui_state)
 void _ui_drawMainBottom()
 {
     // Squelch bar
-    rssi_t   rssi = last_state.rssi;
+    rssi_t   rssi = rssi_sMeterLevel(last_state.rssi,
+                                     last_state.settings.sMeterScale);
 #ifdef CONFIG_RSSI_CAL
     uint8_t  squelch = rssi_sqlToLevel(last_state.settings.sqlDbm);
 #else

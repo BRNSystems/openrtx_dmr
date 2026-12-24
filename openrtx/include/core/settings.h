@@ -16,6 +16,7 @@
 #include "core/foxhunt.h"
 #include "interfaces/chip_modem.h"
 #include "core/cps.h"
+#include "core/rssi.h"
 
 typedef enum
 {
@@ -67,6 +68,57 @@ enum toneTailTime {
  * (core/scan.h).
  */
 #define SCAN_LISTEN_SLOTS 5
+
+/**
+ * Tuning settings: limits, and defaults that keep today's behaviour
+ * (docs/specs/settings-candidates.md). The microphone gains are those of the
+ * MD-UV3x0 driver.
+ */
+enum tuningLimits {
+    FM_MIC_GAIN_MIN      = -12, ///< FM microphone gain, dB.
+    FM_MIC_GAIN_MAX      = 12,
+    FM_MIC_GAIN_STEP     = 3,
+    FM_MIC_GAIN_DEFAULT  = -3,  ///< As the TYT firmware.
+    DMR_MIC_GAIN_MAX     = 15,  ///< DMR microphone gain step, 3 dB each.
+    DMR_MIC_GAIN_DEFAULT = 5,   ///< +3 dB.
+    DMR_MIC_GAIN_DB_MIN  = -12, ///< Gain of step 0, dB.
+    DMR_MIC_GAIN_DB_STEP = 3,
+    TX_SHIFT_UNIT_HZ     = 100, ///< Unit of the TX shift settings.
+    DMR_TX_SHIFT_MAX     = 50,  ///< DMR TX shift limit either way, units.
+    POCSAG_TX_SHIFT_MAX  = 99,  ///< POCSAG TX shift limit either way, units.
+    YSF_PREAMBLE_MIN     = 1,   ///< YSF preamble, frames.
+    YSF_PREAMBLE_MAX     = 8,
+    YSF_PREAMBLE_DEFAULT = 2,   ///< As MMDVM's default TX delay.
+};
+
+/**
+ * DCS tone tail signal.
+ */
+enum toneTailDcs {
+    TONE_TAIL_DCS_TURN_OFF = 0, ///< 134.4 Hz turn-off tone.
+    TONE_TAIL_DCS_NO_CODE  = 1, ///< Sub-audio off, carrier kept.
+};
+
+/**
+ * Long press time, index of input_longPressMs()'s table.
+ */
+enum longPress {
+    LONG_PRESS_500  = 0,
+    LONG_PRESS_700  = 1,
+    LONG_PRESS_1000 = 2,
+    LONG_PRESS_1500 = 3,
+};
+
+/*
+ * TX frequency shifts of the target, in Hz (MD-UV3x0 hwconfig.h).
+ */
+#ifndef CONFIG_DMR_TX_SHIFT_HZ
+#define CONFIG_DMR_TX_SHIFT_HZ 0
+#endif
+
+#ifndef CONFIG_POCSAG_TX_SHIFT_HZ
+#define CONFIG_POCSAG_TX_SHIFT_HZ 0
+#endif
 
 typedef struct
 {
@@ -177,6 +229,16 @@ typedef struct
             log_level      : 2,          // enum logLevel, the least kept
             log_ring       : 2,          // Log ring, log_ringSize(), at boot
             _reserved12    : 2;
+    int8_t  fmMicGain;                   // FM microphone gain, dB
+    uint8_t dmrMicGain;                  // DMR microphone gain step
+    int8_t  dmrTxShift;                  // DMR TX shift, 100 Hz units
+    int8_t  pocsagTxShift;               // POCSAG UHF TX shift, 100 Hz
+    uint8_t ysfPreamble;                 // YSF preamble, frames
+    uint8_t sqlHysteresis   : 2,         // Squelch hysteresis, dB - 1
+            toneTailDcs     : 1,         // enum toneTailDcs
+            sMeterScale     : 1,         // enum sMeterScale
+            longPress       : 2,         // enum longPress
+            _reserved13     : 2;
 }
 __attribute__((packed)) settings_t;
 
@@ -318,6 +380,16 @@ static const settings_t default_settings =
     1,                            // Log flushed every 5 s
     3,                            // Every log line kept (LOG_LEVEL_DEBUG)
     1,                            // 2 KB log ring
+    0,                            // not used
+    FM_MIC_GAIN_DEFAULT,          // FM microphone gain -3 dB
+    DMR_MIC_GAIN_DEFAULT,         // DMR microphone gain +3 dB
+    CONFIG_DMR_TX_SHIFT_HZ / TX_SHIFT_UNIT_HZ,    // DMR TX shift
+    CONFIG_POCSAG_TX_SHIFT_HZ / TX_SHIFT_UNIT_HZ, // POCSAG UHF TX shift
+    YSF_PREAMBLE_DEFAULT,         // YSF preamble 2 frames
+    0,                            // Squelch hysteresis 1 dB
+    TONE_TAIL_DCS_TURN_OFF,       // DCS tail: turn-off tone
+    SMETER_S9_73,                 // S9 at -73 dBm
+    LONG_PRESS_700,               // Long press 700 ms
     0,                            // not used
 };
 

@@ -9,7 +9,6 @@
 #include "interfaces/radio.h"
 #include "rtx/OpMode_FM.hpp"
 #include "rtx/rtx.h"
-#include "core/rssi.h"
 
 #if defined(PLATFORM_TTWRPLUS)
 #include "drivers/baseband/AT1846S.h"
@@ -89,9 +88,8 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
     // RX logic
     if(status->opStatus == RX)
     {
-        // RF squelch mechanism, with 1 dB of hysteresis
-        rfSqlOpen = rssi_sqlUpdate(rfSqlOpen, rtx_getRssi(),
-                                   rtx_squelchDbm(status));
+        // RF squelch mechanism, with the hysteresis setting
+        rfSqlOpen = rtx_squelchUpdate(status, rfSqlOpen);
 
         // Local flags for current RF and tone squelch status
         bool rfSql   = ((status->rxToneEn == 0) && (rfSqlOpen == true));

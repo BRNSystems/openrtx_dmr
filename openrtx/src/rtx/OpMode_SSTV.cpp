@@ -16,7 +16,6 @@
 #include "core/state.h"
 #include "core/graphics.h"
 #include "core/utils.h"
-#include "core/rssi.h"
 #include "interfaces/delays.h"
 #include "interfaces/platform.h"
 #include "interfaces/radio.h"
@@ -251,13 +250,12 @@ void OpMode_SSTV::stopRx()
 
 /*
  * Squelch for the speaker only: the decoder gets the audio whatever it says.
- * The same rule as OpMode_FM: the squelch level with 1 dB of hysteresis, or
+ * The same rule as OpMode_FM: the squelch level with its hysteresis, or
  * the tone squelch when an RX tone is set.
  */
 bool OpMode_SSTV::squelchOpen(const rtxStatus_t *const status)
 {
-    rfSqlOpen = rssi_sqlUpdate(rfSqlOpen, rtx_getRssi(),
-                               rtx_squelchDbm(status));
+    rfSqlOpen = rtx_squelchUpdate(status, rfSqlOpen);
 
     if (status->rxToneEn != 0)
         return radio_checkRxDigitalSquelch();

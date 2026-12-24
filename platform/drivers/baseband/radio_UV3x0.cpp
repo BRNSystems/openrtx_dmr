@@ -166,9 +166,10 @@ static constexpr float HIGH_SCALE_UHF = 1.25f;
  * In the AT1846S configuration used for DMR the MD-UV380 transmits about
  * 3 kHz low at 12.5 kHz bandwidth. OpenGD77 (MDUV380 release 20260130,
  * hardware/radioHardwareInterface.c, radioSetFrequency()) corrects it by the
- * same amount; POCSAG_TX_FREQUENCY_OFFSET is the 25 kHz equivalent.
+ * same amount; the POCSAG shift on UHF is the 25 kHz equivalent. Both are
+ * settings now (config->dmrTxShift, pocsagTxShift), with these values as
+ * defaults (CONFIG_DMR_TX_SHIFT_HZ, CONFIG_POCSAG_TX_SHIFT_HZ in hwconfig.h).
  */
-static constexpr freq_t DMR_TX_FREQUENCY_OFFSET = 3000U;
 static constexpr float MID_3W_FACTOR_VHF = 0.34f;
 static constexpr float MID_3W_FACTOR_UHF = 0.25f;
 static constexpr float MID_4W_FACTOR_VHF = 0.61f;
@@ -189,7 +190,6 @@ static constexpr float PLUS_MID_2W_VHF = 0.21f;
 static constexpr float PLUS_MID_2W_UHF = 0.17f;
 static constexpr float PLUS_MID_3W_VHF = 0.45f;
 static constexpr float PLUS_MID_3W_UHF = 0.43f;
-static constexpr freq_t POCSAG_TX_FREQUENCY_OFFSET = 6000U;
 #endif
 
 static constexpr uint16_t DAC_MAX = 4095U;   // 12-bit APC DAC
@@ -572,7 +572,9 @@ void radio_setOpmode(const enum opmode mode)
 #endif
             at1846s.setOpMode(AT1846S_OpMode::FM);  // AT1846S in FM mode
             C6000.fmMode();                         // HR_C6000 in FM mode
-            C6000.setInputGain(-3);                 // Input gain in dB, as per TYT firmware
+#ifdef CONFIG_FM_MIC_GAIN
+            C6000.setInputGain(config->fmMicGain);  // Setting, TYT -3 dB
+#endif
             break;
 
         case OPMODE_DMR:
@@ -734,16 +736,16 @@ void radio_enableTx()
 
     C6000.setModOffset(txModBias);
     freq_t txFrequency = config->txFrequency;
-#ifdef PLATFORM_MDUV3x0P
+#ifdef CONFIG_TX_FREQ_SHIFT
     if ((config->opMode == OPMODE_POCSAG) && (currTxBand == BND_UHF)) {
         const freq_t correctedFrequency =
-            txFrequency + POCSAG_TX_FREQUENCY_OFFSET;
+            txFrequency + config->pocsagTxShift;
         if (getBandFromFrequency(correctedFrequency) == currTxBand)
             txFrequency = correctedFrequency;
     }
-#endif
     if (rtx_isDmrMode(config->opMode))
-        txFrequency += DMR_TX_FREQUENCY_OFFSET;
+        txFrequency += config->dmrTxShift;
+#endif
 
     at1846s.setFrequency(txFrequency);
 
@@ -862,7 +864,11 @@ void radio_setToneTail(const bool enable)
 
     if (enable == false)
         enableTxTone();
+#ifdef CONFIG_TONE_TAIL
+    else if ((config->txToneType == TONE_CTCSS) || config->toneTailNoCode)
+#else
     else if (config->txToneType == TONE_CTCSS)
+#endif
         at1846s.disableTxSubaudio();    // No phase reversal: tone off
     else
         at1846s.enableTxDcsTurnOff();
@@ -903,6 +909,12 @@ void radio_disableRtx()
 
 void radio_updateConfiguration()
 {
+#ifdef CONFIG_FM_MIC_GAIN
+    // The microphone gain setting may change without a mode change
+    if (config->opMode == OPMODE_FM)
+        C6000.setInputGain(config->fmMicGain);
+#endif
+
     currRxBand = getBandFromFrequency(config->rxFrequency);
     currTxBand = getBandFromFrequency(config->txFrequency);
 

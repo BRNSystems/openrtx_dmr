@@ -139,6 +139,17 @@ extern const struct Adc adc1;
 #define CONFIG_DUAL_WATCH       /* A/B sides, core/dualwatch.h    */
 #define CONFIG_MASTER_TX_POWER
 #define CONFIG_FORCE_POWER_OFF
+#define CONFIG_FM_MIC_GAIN      /* FM microphone gain setting      */
+
+/*
+ * TX frequency shifts, user settings with these defaults: DMR is shifted up
+ * 3 kHz, POCSAG on the Plus UHF band 6 kHz (radio_UV3x0.cpp).
+ */
+#define CONFIG_TX_FREQ_SHIFT
+#define CONFIG_DMR_TX_SHIFT_HZ 3000
+#ifdef PLATFORM_MDUV3x0P
+#define CONFIG_POCSAG_TX_SHIFT_HZ 6000
+#endif
 
 /*
  * Flash file system (core/fs.h) over NVM area 0, the whole 16 MB W25Q128.

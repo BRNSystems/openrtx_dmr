@@ -9,15 +9,11 @@
 #include "interfaces/radio.h"
 #include "core/ambe.h"
 #include "core/dmr_codec.h"
+#include "core/state.h"
 #include "rtx/OpMode_YSF.hpp"
 #include <cstring>
 
 using namespace YSF;
-
-/*
- * Preamble before the header, as MMDVM sends it with its default TX delay.
- */
-static constexpr size_t PREAMBLE_FRAMES = 2;
 
 /*
  * Wait for the vocoder: a poll every 5 ms, up to four frames of 100 ms.
@@ -269,7 +265,8 @@ void OpMode_YSF::startTransmission(const rtxStatus_t *const status)
     radio_enableTx();
     modulator.invertPhase(invertTxPhase);
     modulator.start();
-    modulator.sendPreamble(PREAMBLE_FRAMES);
+    // Frames of preamble, settings.ysfPreamble (default 2, as MMDVM's TX delay)
+    modulator.sendPreamble(state.settings.ysfPreamble);
 
     encoder.encodeHeader(frame);
     modulator.sendFrame(frame);

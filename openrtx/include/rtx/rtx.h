@@ -44,6 +44,8 @@ typedef struct
             opStatus   : 2, /**< Operating status (OFF, ...)   */
             rxActivity : 1, /**< The OpMode hears its mode     */
             _padding   : 1; /**< Padding to 8 bits             */
+    uint8_t sqlHyst    : 2, /**< Squelch hysteresis, dB - 1    */
+            _padding2  : 6; /**< Padding to 8 bits             */
 
     freq_t rxFrequency;     /**< RX frequency, in Hz           */
     freq_t txFrequency;     /**< TX frequency, in Hz           */
@@ -68,7 +70,15 @@ typedef struct
 
     bool     toneEn;
 #ifdef CONFIG_TONE_TAIL
-    uint16_t toneTailMs;    /**< FM TX tone tail in ms, 0: none */
+    uint16_t toneTailMs     : 15, /**< FM TX tone tail in ms, 0: none  */
+             toneTailNoCode : 1;  /**< DCS tail without turn-off code */
+#endif
+#ifdef CONFIG_FM_MIC_GAIN
+    int8_t   fmMicGain;     /**< FM microphone gain, dB        */
+#endif
+#ifdef CONFIG_TX_FREQ_SHIFT
+    int16_t  dmrTxShift;    /**< DMR TX shift, Hz              */
+    int16_t  pocsagTxShift; /**< POCSAG UHF TX shift, Hz       */
 #endif
     bool     cwCarrierKeying;            /**< CW PA keyed, set by CW mode */
     bool     pulsePaHold;                /**< OOK/CW: PA on, key APC only */
@@ -107,6 +117,7 @@ typedef struct
              dmrCcAny     : 1,         /**< DMR receive any CC         */
              dmrRxCc      : 4,         /**< DMR received colour code   */
              dmrRxPrivate : 1;          /**< Received call is private   */
+    uint8_t  dmrMicGain;               /**< DMR mic gain, 3 dB steps   */
     uint8_t  dmrColorCode : 4,         /**< DMR colour code            */
              dmrTimeslot  : 2,         /**< DMR timeslot, 1 or 2       */
              dmrPrivate   : 1,         /**< DMR TX is a private call   */
@@ -271,6 +282,16 @@ rssi_t rtx_getRawRssi();
  * @return the squelch opening level in dBm.
  */
 rssi_t rtx_squelchDbm(const rtxStatus_t *status);
+
+/**
+ * Next state of the RF squelch at the current RSSI, with the configured
+ * opening level and hysteresis (rssi_sqlUpdate()).
+ *
+ * @param status: rtx configuration.
+ * @param open: current state, true if open.
+ * @return the new state, true if open.
+ */
+bool rtx_squelchUpdate(const rtxStatus_t *status, const bool open);
 
 /**
  * Get current status of the RX squelch. This function is thread-safe and can
