@@ -337,6 +337,19 @@ TEST_CASE("Scan listening time per mode", "[scan]")
     REQUIRE(scan_listenTime(OPMODE_NONE) == 0);
 }
 
+TEST_CASE("Scan listening time per channel", "[scan]")
+{
+    channel_t channel = {};
+
+    channel.mode = OPMODE_FM;
+    REQUIRE(scan_channelListenTime(&channel) == SCAN_LISTEN_FM_MS);
+    channel.fm.rxToneEn = 1;
+    REQUIRE(scan_channelListenTime(&channel) == SCAN_LISTEN_TONE_MS);
+
+    channel.mode = OPMODE_M17;
+    REQUIRE(scan_channelListenTime(&channel) == SCAN_LISTEN_M17_MS);
+}
+
 TEST_CASE("Scan settings checks and timing", "[scan]")
 {
     settings_t settings = default_settings;

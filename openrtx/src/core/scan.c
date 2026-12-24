@@ -214,6 +214,14 @@ uint16_t scan_listenTime(uint8_t mode)
     }
 }
 
+uint16_t scan_channelListenTime(const channel_t *channel)
+{
+    if ((channel->mode == OPMODE_FM) && (channel->fm.rxToneEn == 1))
+        return SCAN_LISTEN_TONE_MS;
+
+    return scan_listenTime(channel->mode);
+}
+
 /*
  * A time setting in SCAN_SETTING_STEP_MS units, or its default when out of
  * range.

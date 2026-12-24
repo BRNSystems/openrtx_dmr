@@ -7,6 +7,7 @@
 #ifndef SCAN_H
 #define SCAN_H
 
+#include "core/cps.h"
 #include "core/settings.h"
 #include <stdbool.h>
 #include <stdint.h>
@@ -52,6 +53,7 @@ enum scanTime {
     SCAN_LISTEN_DMR_MS = 360,   ///< DMR: one superframe to sync.
     SCAN_LISTEN_M17_MS = 160,   ///< M17: four 40 ms frames to lock.
     SCAN_LISTEN_YSF_MS = 200,   ///< YSF: two 100 ms frames to lock.
+    SCAN_LISTEN_TONE_MS = 250,  ///< FM with an RX tone: tone decoding.
     SCAN_SETTING_STEP_MS = 100, ///< Unit of the hang and dwell settings.
     SCAN_HANG_MIN_MS = 500,
     SCAN_HANG_MAX_MS = 10000,
@@ -217,6 +219,15 @@ uint32_t scan_home(const struct scan *s);
  * @return ms; 0 for a mode the scan cannot detect, which should be skipped.
  */
 uint16_t scan_listenTime(uint8_t mode);
+
+/**
+ * Listening time of a channel: that of its mode, longer on an FM channel
+ * with an RX tone or code, which the squelch waits for.
+ *
+ * @param channel: channel.
+ * @return ms; 0 for a mode the scan cannot detect.
+ */
+uint16_t scan_channelListenTime(const channel_t *channel);
 
 /**
  * Put the scan settings in range: an out-of-range value, as an erased
