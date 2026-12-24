@@ -28,11 +28,14 @@ extern "C" {
  * Scan settings in the radio settings menu.
  */
 enum uiScanSetting {
-    UI_SCAN_RESUME = 0, ///< Resume rule, enum scanResume.
-    UI_SCAN_HANG,       ///< Hang time.
-    UI_SCAN_DWELL,      ///< Dwell time.
-    UI_SCAN_LOWER,      ///< VFO scan lower edge.
-    UI_SCAN_UPPER,      ///< VFO scan upper edge.
+    UI_SCAN_RESUME = 0,    ///< Resume rule, enum scanResume.
+    UI_SCAN_HANG,          ///< Hang time.
+    UI_SCAN_DWELL,         ///< Dwell time.
+    UI_SCAN_LOWER,         ///< VFO scan lower edge.
+    UI_SCAN_UPPER,         ///< VFO scan upper edge.
+    UI_SCAN_PTT,           ///< PTT while seeking, enum scanPtt.
+    UI_SCAN_PRIORITY,      ///< Priority channel.
+    UI_SCAN_PRIORITY_TIME, ///< Priority look interval.
 };
 
 /**
@@ -56,9 +59,43 @@ bool ui_scanKey(kbd_msg_t msg, bool locked, bool *sync_rtx);
 void ui_scanUpdate(bool *sync_rtx);
 
 /**
+ * Run a request of the host link (EVENT_HOST with HOST_EVENT_SCAN). A start
+ * needs the main screen of its list and no TX; the host link reads the
+ * outcome in state.scanReport.
+ *
+ * @param request: enum scanRequest.
+ * @param sync_rtx: set when the rtx needs the new channel.
+ */
+void ui_scanHostRequest(uint32_t request, bool *sync_rtx);
+
+/**
  * @return true while a scan runs.
  */
 bool ui_scanRunning(void);
+
+/**
+ * @return true while a scan has the priority channel tuned.
+ */
+bool ui_scanOnPriority(void);
+
+/**
+ * Handle a key on the channel list: '*' marks or unmarks the channel to
+ * skip, '#' makes it the priority channel, or no longer.
+ *
+ * @param msg: the key event.
+ * @param channel: channel index of the selected entry.
+ * @return true if the key was used.
+ */
+bool ui_scanChannelKey(kbd_msg_t msg, uint16_t channel);
+
+/**
+ * Marks of a channel in the channel list.
+ *
+ * @param channel: channel index.
+ * @return "P " for the priority channel, "x " for a skipped one, "Px "
+ * for both, else "".
+ */
+const char *ui_scanChannelMark(uint16_t channel);
 
 /**
  * Change a scan setting from the radio settings menu.

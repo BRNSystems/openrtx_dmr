@@ -120,7 +120,7 @@ void _ui_drawMainTop(ui_state_t * ui_state)
         if (ui_state->input_locked == true)
             scanPos.x += layout.top_h;
         gfx_print(scanPos, FONT_SIZE_6PT, TEXT_ALIGN_LEFT, color_white,
-                  "SCAN");
+                  ui_scanOnPriority() ? "SCAN P" : "SCAN");
     }
 #endif
 }

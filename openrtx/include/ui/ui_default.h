@@ -233,6 +233,9 @@ enum settingsRadioItems
     R_SCAN_DWELL,
     R_SCAN_LOWER,
     R_SCAN_UPPER,
+    R_SCAN_PTT,
+    R_SCAN_PRIORITY,
+    R_SCAN_PRIORITY_TIME,
 #endif
 };
 

@@ -453,6 +453,9 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
         case R_SCAN_DWELL:
         case R_SCAN_LOWER:
         case R_SCAN_UPPER:
+        case R_SCAN_PTT:
+        case R_SCAN_PRIORITY:
+        case R_SCAN_PRIORITY_TIME:
             ui_scanSettingValue(buf, max_len, index - R_SCAN_RESUME,
                                 &last_state.settings);
             return 0;
@@ -1372,8 +1375,14 @@ int _ui_getChannelName(char *buf, uint8_t max_len, uint8_t index)
 {
     channel_t channel;
     int result = cps_readChannel(&channel, index);
+#ifdef CONFIG_SCAN
+    if(result != -1)
+        sniprintf(buf, max_len, "%s%s", ui_scanChannelMark(index),
+                  channel.name);
+#else
     if(result != -1)
         sniprintf(buf, max_len, "%s", channel.name);
+#endif
     return result;
 }
 
