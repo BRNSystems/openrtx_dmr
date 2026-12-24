@@ -3021,6 +3021,96 @@ static bool _ui_textFieldEmpty(const char *text)
     return (text == NULL) || (text[0] == '\0') || (text[0] == '_');
 }
 
+/*
+ * Settings read again by the host link (core/hostlink_config.h): apply at
+ * once what the menu applies at once.
+ */
+static void _ui_hostSettings(const uint32_t payload)
+{
+    switch (HOST_EVENT_GROUP(payload)) {
+        case HOST_EVENT_SETTINGS:
+            if (!standby)
+                display_setBacklightLevel(state.settings.brightness);
+#ifdef CONFIG_SCREEN_CONTRAST
+            display_setContrast(state.settings.contrast);
+#endif
+#ifdef CONFIG_FLASH_FS
+            log_setLevel(state.settings.log_level);
+#endif
+#ifdef CONFIG_EVENT_LOG
+            eventlog_setEnabled(state.settings.event_log);
+#endif
+            break;
+        default:
+            break;
+    }
+}
+
+/*
+ * The VFO of the side shown: state.channel while the main screen shows the
+ * VFO, else vfo_channel (as ui_saveState()).
+ */
+static channel_t *_ui_shownVfo(void)
+{
+    bool vfoActive;
+
+    switch (state.ui_screen) {
+        case MAIN_VFO:
+        case MAIN_VFO_INPUT:
+            vfoActive = true;
+            break;
+        case MAIN_MEM:
+            vfoActive = false;
+            break;
+        default:
+            vfoActive = ui_state.last_main_state == MAIN_VFO;
+            break;
+    }
+
+    return vfoActive ? &state.channel : &state.vfo_channel;
+}
+
+void ui_hostVfoGet(const bool sideB, channel_t *vfo)
+{
+#ifdef CONFIG_DUAL_WATCH
+    if (sideB != (state.dualSideB != 0)) {
+        const struct dualSide *other = &state.dualOther;
+        *vfo = other->mem ? other->vfo : other->channel;
+        return;
+    }
+#else
+    if (sideB) {
+        *vfo = state.settings.dualVfoB;
+        return;
+    }
+#endif
+
+    *vfo = *_ui_shownVfo();
+}
+
+bool ui_hostVfoSet(const bool sideB, const channel_t *vfo)
+{
+#ifdef CONFIG_DUAL_WATCH
+    if (sideB != (state.dualSideB != 0)) {
+        // A side parked on its VFO is tuned to it when shown, or peeked
+        struct dualSide *other = &state.dualOther;
+        other->vfo = *vfo;
+        if (!other->mem)
+            other->channel = *vfo;
+        return false;
+    }
+#else
+    if (sideB) {
+        state.settings.dualVfoB = *vfo;
+        return false;
+    }
+#endif
+
+    channel_t *shown = _ui_shownVfo();
+    *shown = *vfo;
+    return shown == &state.channel;
+}
+
 #if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
 /*
  * Carry out what the host link asked for in state.hostRequest. Opening one
@@ -3165,6 +3255,7 @@ void ui_updateFSM(bool *sync_rtx)
         if (HOST_EVENT_GROUP(event.payload) == HOST_EVENT_SCAN)
             ui_scanHostRequest(HOST_EVENT_REQUEST(event.payload), sync_rtx);
 #endif
+        _ui_hostSettings(event.payload);
         return;
     }
 

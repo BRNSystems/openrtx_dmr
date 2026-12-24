@@ -9,6 +9,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "core/cps.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -73,6 +74,25 @@ bool ui_pushEvent(const uint8_t type, const uint32_t data);
  * This function terminates the User Interface.
  */
 void ui_terminate();
+
+/**
+ * Read a VFO for the host link: side A is the VFO of the main screen, side
+ * B the other side of the A/B display. Call with the state mutex held.
+ *
+ * @param sideB: false for side A, true for side B.
+ * @param vfo: filled with the VFO.
+ */
+void ui_hostVfoGet(const bool sideB, channel_t *vfo);
+
+/**
+ * Write a VFO for the host link, into the copy that holds it. Call with the
+ * state mutex held.
+ *
+ * @param sideB: false for side A, true for side B.
+ * @param vfo: the new VFO, already checked.
+ * @return true if it is the VFO tuned: the rtx needs a sync.
+ */
+bool ui_hostVfoSet(const bool sideB, const channel_t *vfo);
 
 #ifdef __cplusplus
 }

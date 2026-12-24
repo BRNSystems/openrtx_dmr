@@ -30,6 +30,7 @@ enum hostEventGroup
 {
     HOST_EVENT_SYNC = 0, ///< The radio state changed.
     HOST_EVENT_SCAN = 1, ///< enum scanRequest, core/scan.h.
+    HOST_EVENT_SETTINGS = 2, ///< Settings read again: apply them.
 };
 
 #define HOST_EVENT_GROUP(payload)   ((payload) & 0xFF)
