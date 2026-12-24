@@ -1,0 +1,192 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cerrno>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <vector>
+
+#include "core/fs.h"
+#include "drivers/CPS/cps_io_fs.h"
+#include "interfaces/nvmem.h"
+
+/*
+ * The codeplug files on the Linux flash file system, in a fresh directory:
+ * two contacts (the second an unused slot), three channels (the middle one
+ * unused) and two zones.
+ */
+static constexpr uint32_t ZONE_A[] = { 0, 2 };
+static constexpr uint32_t ZONE_B[] = { 2 };
+
+static void freshVolume()
+{
+    static bool opened = false;
+
+    if (!opened) {
+        char dir[] = "/tmp/cps_fs_test_XXXXXX";
+        REQUIRE(mkdtemp(dir) != nullptr);
+        setenv("XDG_STATE_HOME", dir, 1);
+        nvm_init();
+        opened = true;
+    }
+
+    if (fs_isMounted())
+        REQUIRE(fs_unmount() == 0);
+    REQUIRE(fs_format() == 0);
+    REQUIRE(fs_mkdir(CPS_FS_DIR) == 0);
+}
+
+static void append(std::vector<uint8_t> &out, const void *data, size_t len)
+{
+    const uint8_t *p = static_cast<const uint8_t *>(data);
+    out.insert(out.end(), p, p + len);
+}
+
+static void appendZone(std::vector<uint8_t> &out, const char *name,
+                       const uint32_t *channels, uint16_t count)
+{
+    bankHdr_t hdr = {};
+    strcpy(hdr.name, name);
+    hdr.ch_count = count;
+    append(out, &hdr, sizeof(hdr));
+    append(out, channels, count * sizeof(uint32_t));
+}
+
+static std::vector<uint8_t> codeplug()
+{
+    std::vector<uint8_t> out;
+
+    cps_header_t header = {};
+    header.magic = CPS_MAGIC;
+    header.version_number = CPS_VERSION_NUMBER;
+    header.ct_count = 2;
+    header.ch_count = 3;
+    header.b_count = 2;
+    append(out, &header, sizeof(header));
+
+    contact_t contacts[2] = {};
+    strcpy(contacts[0].name, "TG 9");
+    contacts[0].mode = OPMODE_DMR;
+    contacts[0].info.dmr.id = 9;
+    append(out, contacts, sizeof(contacts));
+
+    channel_t channels[3] = {};
+    strcpy(channels[0].name, "Local");
+    channels[0].rx_frequency = 433450000;
+    strcpy(channels[2].name, "Repeater");
+    channels[2].rx_frequency = 438800000;
+    append(out, channels, sizeof(channels));
+
+    uint32_t offsets[2] = { 0, sizeof(bankHdr_t) + sizeof(ZONE_A) };
+    append(out, offsets, sizeof(offsets));
+    appendZone(out, "Zone A", ZONE_A, 2);
+    appendZone(out, "Zone B", ZONE_B, 1);
+
+    return out;
+}
+
+static void writeFile(const char *path, const std::vector<uint8_t> &data)
+{
+    struct fsFile *f;
+
+    REQUIRE(fs_open(&f, path, FS_O_WRITE | FS_O_CREATE | FS_O_TRUNC) == 0);
+    REQUIRE(fs_write(f, data.data(), data.size()) == (int)data.size());
+    REQUIRE(fs_close(f) == 0);
+}
+
+TEST_CASE("Codeplug file: missing or bad", "[cps][fs]")
+{
+    freshVolume();
+    channel_t channel;
+
+    REQUIRE(cpsFs_check() == -ENOENT);
+    REQUIRE(cpsFs_readChannel(&channel, 0) == -ENOENT);
+
+    std::vector<uint8_t> data = codeplug();
+    data[0] ^= 0xFF;
+    writeFile(CPS_FS_CODEPLUG, data);
+    REQUIRE(cpsFs_check() == -EINVAL);
+    REQUIRE(cpsFs_readChannel(&channel, 0) == -EINVAL);
+}
+
+TEST_CASE("Codeplug file: records, unused slots, zones", "[cps][fs]")
+{
+    freshVolume();
+    writeFile(CPS_FS_CODEPLUG, codeplug());
+    REQUIRE(cpsFs_check() == 0);
+
+    contact_t contact;
+    REQUIRE(cpsFs_readContact(&contact, 0) == 0);
+    REQUIRE(strcmp(contact.name, "TG 9") == 0);
+    REQUIRE(contact.info.dmr.id == 9);
+    REQUIRE(cpsFs_readContact(&contact, 1) == -ENOENT);
+    REQUIRE(cpsFs_readContact(&contact, 2) == -ENOENT);
+
+    channel_t channel;
+    REQUIRE(cpsFs_readChannel(&channel, 0) == 0);
+    REQUIRE(strcmp(channel.name, "Local") == 0);
+    REQUIRE(cpsFs_readChannel(&channel, 1) == -ENOENT);
+    REQUIRE(cpsFs_readChannel(&channel, 2) == 0);
+    REQUIRE(channel.rx_frequency == 438800000);
+    REQUIRE(cpsFs_readChannel(&channel, 3) == -ENOENT);
+
+    bankHdr_t bank;
+    REQUIRE(cpsFs_readBankHeader(&bank, 1) == 0);
+    REQUIRE(strcmp(bank.name, "Zone B") == 0);
+    REQUIRE(bank.ch_count == 1);
+    REQUIRE(cpsFs_readBankHeader(&bank, 2) == -ENOENT);
+    REQUIRE(cpsFs_readBankData(0, 0) == 0);
+    REQUIRE(cpsFs_readBankData(0, 1) == 2);
+    REQUIRE(cpsFs_readBankData(0, 2) == -ENOENT);
+    REQUIRE(cpsFs_readBankData(1, 0) == 2);
+}
+
+TEST_CASE("Codeplug file: a channel written in place", "[cps][fs]")
+{
+    freshVolume();
+    std::vector<uint8_t> data = codeplug();
+    writeFile(CPS_FS_CODEPLUG, data);
+
+    channel_t channel;
+    REQUIRE(cpsFs_readChannel(&channel, 2) == 0);
+    channel.rx_frequency = 145500000;
+    REQUIRE(cpsFs_writeChannel(&channel, 2) == 0);
+    REQUIRE(cpsFs_writeChannel(&channel, 3) == -ENOENT);
+
+    REQUIRE(cpsFs_readChannel(&channel, 2) == 0);
+    REQUIRE(channel.rx_frequency == 145500000);
+    REQUIRE(strcmp(channel.name, "Repeater") == 0);
+
+    struct fsInfo info;
+    REQUIRE(fs_stat(CPS_FS_CODEPLUG, &info) == 0);
+    REQUIRE(info.size == data.size());
+    REQUIRE(cpsFs_readBankData(1, 0) == 2);
+}
+
+TEST_CASE("Codeplug file: RX group lists", "[cps][fs]")
+{
+    freshVolume();
+    uint32_t ids[CPS_FS_RXGROUP_MAX];
+
+    REQUIRE(cpsFs_readRxGroup(1, ids, CPS_FS_RXGROUP_MAX) == -ENOENT);
+
+    std::vector<uint8_t> data(2 * CPS_FS_RXGROUP_MAX * sizeof(uint32_t));
+    uint32_t list2[] = { 91, 2308, 0 };
+    memcpy(data.data() + CPS_FS_RXGROUP_MAX * sizeof(uint32_t), list2,
+           sizeof(list2));
+    writeFile(CPS_FS_RXGROUPS, data);
+
+    REQUIRE(cpsFs_readRxGroup(0, ids, CPS_FS_RXGROUP_MAX) == -ENOENT);
+    REQUIRE(cpsFs_readRxGroup(1, ids, CPS_FS_RXGROUP_MAX) == 0);
+    REQUIRE(cpsFs_readRxGroup(2, ids, CPS_FS_RXGROUP_MAX) == 2);
+    REQUIRE(ids[0] == 91);
+    REQUIRE(ids[1] == 2308);
+    REQUIRE(cpsFs_readRxGroup(2, ids, 1) == 1);
+    REQUIRE(cpsFs_readRxGroup(3, ids, CPS_FS_RXGROUP_MAX) == -ENOENT);
+}
