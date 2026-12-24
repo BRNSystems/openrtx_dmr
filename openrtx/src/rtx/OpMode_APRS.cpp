@@ -9,6 +9,7 @@
 
 #include "rtx/OpMode_APRS.hpp"
 
+#include <cstdio>
 #include <cstring>
 
 #include "core/state.h"
