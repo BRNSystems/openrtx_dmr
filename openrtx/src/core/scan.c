@@ -1,0 +1,250 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include "core/scan.h"
+#include "rtx/rtx.h"
+#include <errno.h>
+
+enum scanState {
+    SCAN_IDLE = 0, ///< No scan.
+    SCAN_SEEK,     ///< Looking for a signal on the tuned entry.
+    SCAN_HOLD,     ///< Stopped on a signal.
+};
+
+static bool deleted(const struct scan *s, const uint32_t pos)
+{
+    for (uint8_t i = 0; i < s->nDeleted; i++) {
+        if (s->deleted[i] == pos)
+            return true;
+    }
+
+    return false;
+}
+
+static bool usable(const struct scan *s, const uint32_t pos)
+{
+    return (deleted(s, pos) == false) && (s->ops->skip(s->ctx, pos) == false);
+}
+
+/*
+ * Tune an entry and start looking for a signal on it.
+ */
+static void seek(struct scan *s, const uint32_t pos, const uint32_t now)
+{
+    s->position = pos;
+    s->tunedAt = now;
+    s->listenMs = s->ops->listenTime(s->ctx, pos);
+    s->state = SCAN_SEEK;
+}
+
+/*
+ * The usable entry after the tuned one, wrapping round, the tuned one last.
+ * Returns false when there is none.
+ */
+static bool following(const struct scan *s, uint32_t *next)
+{
+    uint32_t pos = s->position;
+
+    for (uint32_t i = 0; i < s->count; i++) {
+        pos = (pos + 1 < s->count) ? (pos + 1) : 0;
+        if (usable(s, pos)) {
+            *next = pos;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+int scan_start(struct scan *s, const struct scan_ops *ops, void *ctx,
+               const struct scan_config *cfg, uint32_t count, uint32_t home,
+               uint32_t now)
+{
+    if ((count == 0) || (home >= count))
+        return -EINVAL;
+
+    s->ops = ops;
+    s->ctx = ctx;
+    s->cfg = *cfg;
+    s->count = count;
+    s->home = home;
+    s->position = home;
+    s->nDeleted = 0;
+    s->state = SCAN_IDLE;
+
+    uint32_t first;
+    if (following(s, &first) == false)
+        return -ENOENT;
+
+    seek(s, first, now);
+    return 0;
+}
+
+void scan_stop(struct scan *s)
+{
+    s->state = SCAN_IDLE;
+}
+
+enum scanAction scan_next(struct scan *s, uint32_t now)
+{
+    if (s->state == SCAN_IDLE)
+        return SCAN_END;
+
+    uint32_t next;
+    if (following(s, &next) == false) {
+        s->state = SCAN_IDLE;
+        return SCAN_END;
+    }
+
+    const bool moved = (next != s->position);
+    seek(s, next, now);
+
+    return moved ? SCAN_TUNE : SCAN_STAY;
+}
+
+void scan_goto(struct scan *s, uint32_t pos, uint32_t now)
+{
+    seek(s, pos, now);
+}
+
+int scan_delete(struct scan *s)
+{
+    if (deleted(s, s->position))
+        return 0;
+
+    if (s->nDeleted >= SCAN_MAX_DELETED)
+        return -ENOSPC;
+
+    s->deleted[s->nDeleted] = s->position;
+    s->nDeleted++;
+    return 0;
+}
+
+static enum scanAction tickSeek(struct scan *s, const uint32_t now,
+                                const bool activity)
+{
+    const uint32_t elapsed = now - s->tunedAt;
+
+    if (elapsed < s->cfg.guardMs)
+        return SCAN_STAY;
+
+    if (activity) {
+        if (s->cfg.resume == SCAN_RESUME_NEVER) {
+            s->state = SCAN_IDLE;
+            return SCAN_END;
+        }
+
+        s->state = SCAN_HOLD;
+        s->heardAt = now;
+        return SCAN_STAY;
+    }
+
+    if (elapsed >= ((uint32_t)s->cfg.guardMs + s->listenMs))
+        return scan_next(s, now);
+
+    return SCAN_STAY;
+}
+
+static enum scanAction tickHold(struct scan *s, const uint32_t now,
+                                const bool activity)
+{
+    uint32_t wait = s->cfg.dwellMs;
+
+    if (s->cfg.resume == SCAN_RESUME_CARRIER) {
+        if (activity)
+            s->heardAt = now;
+        wait = s->cfg.hangMs;
+    }
+
+    if ((now - s->heardAt) >= wait)
+        return scan_next(s, now);
+
+    return SCAN_STAY;
+}
+
+enum scanAction scan_tick(struct scan *s, uint32_t now, bool activity)
+{
+    switch (s->state) {
+        case SCAN_SEEK:
+            return tickSeek(s, now, activity);
+        case SCAN_HOLD:
+            return tickHold(s, now, activity);
+        default:
+            return SCAN_END;
+    }
+}
+
+bool scan_running(const struct scan *s)
+{
+    return s->state != SCAN_IDLE;
+}
+
+bool scan_stopped(const struct scan *s)
+{
+    return s->state == SCAN_HOLD;
+}
+
+uint32_t scan_position(const struct scan *s)
+{
+    return s->position;
+}
+
+uint32_t scan_home(const struct scan *s)
+{
+    return s->home;
+}
+
+uint16_t scan_listenTime(uint8_t mode)
+{
+    switch (mode) {
+        case OPMODE_FM:
+            return SCAN_LISTEN_FM_MS;
+        case OPMODE_DMR:
+        case OPMODE_DMR2:
+            return SCAN_LISTEN_DMR_MS;
+        case OPMODE_M17:
+            return SCAN_LISTEN_M17_MS;
+        case OPMODE_YSF:
+            return SCAN_LISTEN_YSF_MS;
+        default:
+            return 0;
+    }
+}
+
+/*
+ * A time setting in SCAN_SETTING_STEP_MS units, or its default when out of
+ * range.
+ */
+static uint8_t checkTime(const uint8_t value, const uint16_t minMs,
+                         const uint16_t maxMs, const uint16_t defaultMs)
+{
+    const uint32_t ms = (uint32_t)value * SCAN_SETTING_STEP_MS;
+
+    if ((ms < minMs) || (ms > maxMs))
+        return defaultMs / SCAN_SETTING_STEP_MS;
+
+    return value;
+}
+
+void scan_checkSettings(settings_t *settings)
+{
+    if (settings->scanResume > SCAN_RESUME_NEVER)
+        settings->scanResume = SCAN_RESUME_CARRIER;
+
+    settings->scanHang = checkTime(settings->scanHang, SCAN_HANG_MIN_MS,
+                                   SCAN_HANG_MAX_MS, SCAN_HANG_DEFAULT_MS);
+    settings->scanDwell = checkTime(settings->scanDwell, SCAN_DWELL_MIN_MS,
+                                    SCAN_DWELL_MAX_MS, SCAN_DWELL_DEFAULT_MS);
+}
+
+void scan_configFromSettings(const settings_t *settings,
+                             struct scan_config *cfg)
+{
+    cfg->guardMs = SCAN_GUARD_MS;
+    cfg->hangMs = settings->scanHang * SCAN_SETTING_STEP_MS;
+    cfg->dwellMs = settings->scanDwell * SCAN_SETTING_STEP_MS;
+    cfg->resume = settings->scanResume;
+}

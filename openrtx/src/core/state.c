@@ -19,6 +19,7 @@
 #include "core/crc.h"
 #include "core/cps.h"
 #include "core/rssi.h"
+#include "core/scan.h"
 #include "rtx/rtx.h"
 
 // Settings and VFO are saved once a change has been stable this long
@@ -64,6 +65,11 @@ void state_init()
     rssi_checkSettings(&state.settings.sqlDbm, state.settings.sqlLevel,
                        &state.settings.rssiOffsetVhf,
                        &state.settings.rssiOffsetUhf);
+#endif
+
+#ifdef CONFIG_SCAN
+    // A block saved before the scan settings existed
+    scan_checkSettings(&state.settings);
 #endif
 
     /*

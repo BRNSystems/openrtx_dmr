@@ -102,6 +102,12 @@ typedef struct
     uint8_t toneTail        : 2,         // enum toneTailMode
             _reserved3      : 6;
     uint16_t toneTailMs;                 // Tail length, ms
+    uint8_t scanResume      : 2,         // enum scanResume, core/scan.h
+            _reserved4      : 6;
+    uint8_t scanHang;                    // Scan hang time, 100 ms units
+    uint8_t scanDwell;                   // Scan dwell time, 100 ms units
+    uint32_t scanLower;                  // VFO scan lower edge, Hz
+    uint32_t scanUpper;                  // VFO scan upper edge, Hz
 }
 __attribute__((packed)) settings_t;
 
@@ -165,6 +171,12 @@ static const settings_t default_settings =
     TONE_TAIL_OFF,                // No tone tail
     0,                            // not used
     TONE_TAIL_DEFAULT_MS,         // Tone tail length
+    0,                            // Scan resumes when the carrier drops
+    0,                            // not used
+    20,                           // Scan hang time 2 s
+    50,                           // Scan dwell time 5 s
+    0,                            // VFO scan edges not set: the VFO's band
+    0,
 };
 
 #endif /* SETTINGS_H */

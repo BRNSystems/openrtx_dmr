@@ -1,0 +1,242 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#ifndef SCAN_H
+#define SCAN_H
+
+#include "core/settings.h"
+#include <stdbool.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/**
+ * Scan engine (docs/specs/scan.md): steps through a list of entries, stops
+ * on a signal and resumes by the chosen rule. An entry is a position in the
+ * list, 0 to count - 1; what it stands for (a channel, a bank member, a VFO
+ * frequency) is up to the caller, which tunes it. Pure logic: no radio, no
+ * clock, no codeplug access.
+ */
+
+/**
+ * When a scan stopped on a signal moves on.
+ */
+enum scanResume {
+    SCAN_RESUME_CARRIER = 0, ///< When the signal drops plus the hang time.
+    SCAN_RESUME_DWELL = 1,   ///< After the dwell time, signal or not.
+    SCAN_RESUME_NEVER = 2,   ///< Never: the scan ends on the channel.
+};
+
+/**
+ * What the caller does after a call to the engine.
+ */
+enum scanAction {
+    SCAN_STAY = 0, ///< Keep the entry tuned now.
+    SCAN_TUNE = 1, ///< Tune the entry at scan_position().
+    SCAN_END = 2,  ///< The scan is over; nothing to tune.
+};
+
+/**
+ * Times of the engine and limits of the settings, in ms. Detection times
+ * are estimates (docs/specs/scan.md, "Hardware facts"), to be checked on
+ * the radio.
+ */
+enum scanTime {
+    SCAN_GUARD_MS = 90,         ///< Retune to a trusted activity flag.
+    SCAN_LISTEN_FM_MS = 60,     ///< FM: squelch decision after the guard.
+    SCAN_LISTEN_DMR_MS = 360,   ///< DMR: one superframe to sync.
+    SCAN_LISTEN_M17_MS = 160,   ///< M17: four 40 ms frames to lock.
+    SCAN_LISTEN_YSF_MS = 200,   ///< YSF: two 100 ms frames to lock.
+    SCAN_SETTING_STEP_MS = 100, ///< Unit of the hang and dwell settings.
+    SCAN_HANG_MIN_MS = 500,
+    SCAN_HANG_MAX_MS = 10000,
+    SCAN_HANG_DEFAULT_MS = 2000,
+    SCAN_DWELL_MIN_MS = 1000,
+    SCAN_DWELL_MAX_MS = 25000,
+    SCAN_DWELL_DEFAULT_MS = 5000,
+};
+
+/**
+ * Most entries one scan can nuisance-delete.
+ */
+#define SCAN_MAX_DELETED 16
+
+/**
+ * Callbacks into the owner of the list.
+ */
+struct scan_ops {
+    /**
+     * Whether an entry is left out: not valid, a mode not built in, marked
+     * to skip.
+     *
+     * @param ctx: the context given to scan_start().
+     * @param pos: entry.
+     * @return true to leave it out.
+     */
+    bool (*skip)(void *ctx, uint32_t pos);
+
+    /**
+     * How long to look for a signal on an entry after the guard time.
+     *
+     * @param ctx: the context given to scan_start().
+     * @param pos: entry.
+     * @return listening time in ms, scan_listenTime() of its mode.
+     */
+    uint16_t (*listenTime)(void *ctx, uint32_t pos);
+};
+
+/**
+ * Timing of one scan.
+ */
+struct scan_config {
+    uint16_t guardMs; ///< After a retune, activity is ignored this long.
+    uint16_t hangMs;  ///< SCAN_RESUME_CARRIER: quiet time before moving on.
+    uint16_t dwellMs; ///< SCAN_RESUME_DWELL: time on a stop.
+    uint8_t resume;   ///< enum scanResume.
+};
+
+/**
+ * State of one scan. Fields are private to core/scan.c.
+ */
+struct scan {
+    const struct scan_ops *ops;
+    void *ctx;
+    uint32_t count;    ///< Entries in the list.
+    uint32_t home;     ///< Entry tuned when the scan started.
+    uint32_t position; ///< Entry tuned now.
+    uint32_t tunedAt;  ///< Time of the last retune, ms.
+    uint32_t heardAt;  ///< Stop time, then last activity, ms.
+    uint32_t deleted[SCAN_MAX_DELETED];
+    struct scan_config cfg;
+    uint16_t listenMs; ///< Listening time of the entry.
+    uint8_t nDeleted;
+    uint8_t state;     ///< Seeking, stopped or idle.
+};
+
+/**
+ * Start a scan of count entries from home: the first entry visited is the
+ * next one after home that is not skipped, wrapping round, home itself
+ * last. The caller then tunes scan_position().
+ *
+ * @param s: scan state.
+ * @param ops: callbacks, kept until the scan ends.
+ * @param ctx: context passed to the callbacks.
+ * @param cfg: timing, copied.
+ * @param count: number of entries.
+ * @param home: entry tuned now.
+ * @param now: time in ms.
+ * @return 0 on success, -EINVAL for an empty list or home out of it,
+ * -ENOENT if every entry is skipped.
+ */
+int scan_start(struct scan *s, const struct scan_ops *ops, void *ctx,
+               const struct scan_config *cfg, uint32_t count, uint32_t home,
+               uint32_t now);
+
+/**
+ * End the scan. The tuned entry is left to the caller: scan_position() to
+ * stay, scan_home() to go back.
+ *
+ * @param s: scan state.
+ */
+void scan_stop(struct scan *s);
+
+/**
+ * Advance the scan. Call it periodically, at least as often as the shortest
+ * time of the configuration.
+ *
+ * @param s: scan state.
+ * @param now: time in ms.
+ * @param activity: the receiver hears its mode on the tuned entry
+ * (rtx_rxActivity()).
+ * @return what the caller does next.
+ */
+enum scanAction scan_tick(struct scan *s, uint32_t now, bool activity);
+
+/**
+ * Move to the next entry now, whatever the state.
+ *
+ * @param s: scan state.
+ * @param now: time in ms.
+ * @return SCAN_TUNE, SCAN_STAY if the tuned entry is the only one left, or
+ * SCAN_END if none is left.
+ */
+enum scanAction scan_next(struct scan *s, uint32_t now);
+
+/**
+ * Tune a given entry next and look for a signal there, as if the scan had
+ * stepped to it. Lets a caller such as dual watch pick the entry itself.
+ *
+ * @param s: scan state.
+ * @param pos: entry, below the count.
+ * @param now: time in ms.
+ */
+void scan_goto(struct scan *s, uint32_t pos, uint32_t now);
+
+/**
+ * Leave the tuned entry out for the rest of this scan (nuisance delete).
+ * The scan stays on it until scan_next() is called.
+ *
+ * @param s: scan state.
+ * @return 0 on success, -ENOSPC when SCAN_MAX_DELETED are deleted already.
+ */
+int scan_delete(struct scan *s);
+
+/**
+ * @param s: scan state.
+ * @return true from scan_start() until the scan ends.
+ */
+bool scan_running(const struct scan *s);
+
+/**
+ * @param s: scan state.
+ * @return true while the scan is stopped on a signal.
+ */
+bool scan_stopped(const struct scan *s);
+
+/**
+ * @param s: scan state.
+ * @return the entry to tune now.
+ */
+uint32_t scan_position(const struct scan *s);
+
+/**
+ * @param s: scan state.
+ * @return the entry that was tuned when the scan started.
+ */
+uint32_t scan_home(const struct scan *s);
+
+/**
+ * Listening time of an operating mode, for scan_ops.listenTime.
+ *
+ * @param mode: enum opmode.
+ * @return ms; 0 for a mode the scan cannot detect, which should be skipped.
+ */
+uint16_t scan_listenTime(uint8_t mode);
+
+/**
+ * Put the scan settings in range: an out-of-range value, as an erased
+ * settings field, becomes its default.
+ *
+ * @param settings: settings to check.
+ */
+void scan_checkSettings(settings_t *settings);
+
+/**
+ * Timing of a scan from the settings.
+ *
+ * @param settings: checked settings.
+ * @param cfg: timing to fill.
+ */
+void scan_configFromSettings(const settings_t *settings,
+                             struct scan_config *cfg);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // SCAN_H
