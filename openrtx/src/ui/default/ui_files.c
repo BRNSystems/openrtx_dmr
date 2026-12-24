@@ -94,6 +94,20 @@ struct textArea {
     int16_t bottom; ///< Last row.
 };
 
+/**
+ * The rows above the entries of a directory.
+ */
+enum newRow {
+    NEW_ROW_FILE = 0, ///< Create a file and edit it.
+    NEW_ROW_DIR,      ///< Create a folder.
+    NEW_ROWS,
+};
+
+static const char *const newRowNames[NEW_ROWS] = {
+    [NEW_ROW_FILE] = "<new file>",
+    [NEW_ROW_DIR] = "<new folder>",
+};
+
 static const char *const actionNames[] = {
     [FILES_ACTION_VIEW] = "View",         [FILES_ACTION_RENAME] = "Rename",
     [FILES_ACTION_DELETE] = "Delete",     [FILES_ACTION_EDIT] = "Edit",
@@ -173,29 +187,58 @@ static uint8_t pageRows(void)
     return rows;
 }
 
+/*
+ * The list shows NEW_ROWS rows to create a file or a folder, then the
+ * entries of the directory: fb->selected and fb->first count both, the
+ * entries in fb->rows start at the entry dirFirst().
+ */
+static uint16_t listCount(const struct fileBrowser *fb)
+{
+    return fb->total + NEW_ROWS;
+}
+
+static uint16_t dirFirst(const struct fileBrowser *fb)
+{
+    return (fb->first > NEW_ROWS) ? (fb->first - NEW_ROWS) : 0;
+}
+
+static const struct fsInfo *entryAt(const struct fileBrowser *fb,
+                                    const uint16_t index)
+{
+    if (index < NEW_ROWS)
+        return NULL;
+
+    const uint16_t row = index - NEW_ROWS - dirFirst(fb);
+    return (row < fb->rowCount) ? &fb->rows[row] : NULL;
+}
+
 static const struct fsInfo *selectedRow(const struct fileBrowser *fb)
 {
-    const uint16_t row = fb->selected - fb->first;
-
-    return (row < fb->rowCount) ? &fb->rows[row] : NULL;
+    return entryAt(fb, fb->selected);
 }
 
 static void announceSelected(const struct fileBrowser *fb)
 {
     const struct fsInfo *row = selectedRow(fb);
 
-    if ((state.settings.vpLevel < vpLow) || (row == NULL))
+    if ((state.settings.vpLevel < vpLow)
+        || ((row == NULL) && (fb->selected >= NEW_ROWS)))
         return;
 
     vp_flush();
-    vp_announceText(row->name, vpqDefault);
+    vp_announceText((row != NULL) ? row->name : newRowNames[fb->selected],
+                    vpqDefault);
     vp_play();
 }
 
 static void loadPage(struct fileBrowser *fb)
 {
-    const int ret = fbrowser_readPage(fb->path, fb->first, fb->rows,
-                                      pageRows());
+    const uint8_t shown = (fb->first < NEW_ROWS) ? (NEW_ROWS - fb->first) : 0;
+    const uint8_t rows = pageRows();
+    int ret = 0;
+
+    if (rows > shown)
+        ret = fbrowser_readPage(fb->path, dirFirst(fb), fb->rows, rows - shown);
 
     fb->rowCount = (ret > 0) ? (uint8_t)ret : 0;
     if (ret < 0)
@@ -217,8 +260,11 @@ static void loadDir(struct fileBrowser *fb)
         return;
     }
 
-    if (fb->selected >= fb->total)
-        fb->selected = (fb->total > 0) ? (fb->total - 1) : 0;
+    // An empty directory selects <new file>
+    if (fb->total == 0)
+        fb->selected = NEW_ROW_FILE;
+    if (fb->selected >= listCount(fb))
+        fb->selected = listCount(fb) - 1;
     fb->first = fbrowser_pageFirst(fb->selected, pageRows());
     loadPage(fb);
 
@@ -258,31 +304,30 @@ static void enterDir(struct fileBrowser *fb)
         return;
 
     memcpy(fb->path, fb->entry, sizeof(fb->path));
-    fb->selected = 0;
+    fb->selected = NEW_ROWS;
     loadDir(fb);
     announceSelected(fb);
 }
 
 /*
- * The actions of the selected entry, then the creation of new ones in the
- * directory: an empty directory offers only those.
+ * The actions of the selected entry. Files and folders are created from
+ * the rows at the top of the list.
  */
 static void openActions(struct fileBrowser *fb)
 {
     const struct fsInfo *row = selectedRow(fb);
 
+    if (row == NULL)
+        return;
+
     fb->actionCount = 0;
-    if ((row != NULL) && (row->type == FS_TYPE_FILE)) {
+    if (row->type == FS_TYPE_FILE) {
         fb->actions[fb->actionCount++] = FILES_ACTION_VIEW;
         if (!_ui_isImage(row->name))
             fb->actions[fb->actionCount++] = FILES_ACTION_EDIT;
     }
-    if (row != NULL) {
-        fb->actions[fb->actionCount++] = FILES_ACTION_RENAME;
-        fb->actions[fb->actionCount++] = FILES_ACTION_DELETE;
-    }
-    fb->actions[fb->actionCount++] = FILES_ACTION_NEW_FILE;
-    fb->actions[fb->actionCount++] = FILES_ACTION_NEW_DIR;
+    fb->actions[fb->actionCount++] = FILES_ACTION_RENAME;
+    fb->actions[fb->actionCount++] = FILES_ACTION_DELETE;
     fb->action = 0;
     fb->view = FILES_ACTIONS;
 }
@@ -577,10 +622,6 @@ static void doAction(ui_state_t *ui_state, struct fileBrowser *fb)
             if (selectedPath(fb) == 0)
                 openEditor(fb, fb->entry);
             break;
-        case FILES_ACTION_NEW_FILE:
-        case FILES_ACTION_NEW_DIR:
-            startNew(ui_state, fb, fb->actions[fb->action]);
-            break;
         case FILES_ACTION_RENAME:
             startRename(ui_state, fb);
             break;
@@ -602,19 +643,22 @@ static void deleteSelected(struct fileBrowser *fb)
         showError(fb, ret);
 }
 
-static bool listKey(struct fileBrowser *fb, const kbd_msg_t msg)
+static bool listKey(ui_state_t *ui_state, struct fileBrowser *fb,
+                    const kbd_msg_t msg)
 {
+    const uint16_t count = listCount(fb);
+
     if ((msg.keys & KEY_UP) || (msg.keys & KNOB_LEFT)) {
-        if (fb->total > 0)
-            selectEntry(fb, (fb->selected > 0) ? (fb->selected - 1) :
-                                                 (fb->total - 1));
+        selectEntry(fb, (fb->selected > 0) ? (fb->selected - 1) : (count - 1));
     } else if ((msg.keys & KEY_DOWN) || (msg.keys & KNOB_RIGHT)) {
-        if (fb->total > 0)
-            selectEntry(
-                fb, ((fb->selected + 1) < fb->total) ? (fb->selected + 1) : 0);
+        selectEntry(fb, ((fb->selected + 1) < count) ? (fb->selected + 1) : 0);
     } else if (msg.keys & KEY_ENTER) {
         const struct fsInfo *row = selectedRow(fb);
-        if ((row != NULL) && (row->type == FS_TYPE_DIR))
+        if (fb->selected == NEW_ROW_FILE)
+            startNew(ui_state, fb, FILES_ACTION_NEW_FILE);
+        else if (fb->selected == NEW_ROW_DIR)
+            startNew(ui_state, fb, FILES_ACTION_NEW_DIR);
+        else if ((row != NULL) && (row->type == FS_TYPE_DIR))
             enterDir(fb);
         else
             openActions(fb);
@@ -625,7 +669,7 @@ static bool listKey(struct fileBrowser *fb, const kbd_msg_t msg)
             return false;
 
         fspath_parent(fb->path);
-        fb->selected = 0;
+        fb->selected = NEW_ROWS;
         loadDir(fb);
         announceSelected(fb);
     }
@@ -706,6 +750,7 @@ int _ui_filesEnter(ui_state_t *ui_state)
         return -ENOMEM;
 
     strcpy(fb->path, "/");
+    fb->selected = NEW_ROWS;
     ui_state->files = fb;
     if (fs_isMounted())
         loadDir(fb);
@@ -735,7 +780,7 @@ bool _ui_filesKey(ui_state_t *ui_state, const kbd_msg_t msg)
 
     switch (fb->view) {
         case FILES_LIST:
-            return listKey(fb, msg);
+            return listKey(ui_state, fb, msg);
         case FILES_ACTIONS:
             actionsKey(ui_state, fb, msg);
             break;
@@ -858,6 +903,18 @@ static void drawRow(const struct fsInfo *row, const point_t pos,
     gfx_print(pos, layout.menu_font, TEXT_ALIGN_RIGHT, color, "%s", size);
 }
 
+static void drawNewRow(const char *name, const point_t pos, const bool selected)
+{
+    if (selected) {
+        const point_t rect = { 0, (int16_t)(pos.y - layout.menu_h + 3) };
+        gfx_drawRect(rect, CONFIG_SCREEN_WIDTH, layout.menu_h, color_white,
+                     true);
+    }
+
+    gfx_print(pos, layout.menu_font, TEXT_ALIGN_LEFT,
+              selected ? color_black : color_white, "%s", name);
+}
+
 static void drawBottom(const struct fileBrowser *fb)
 {
     char space[FBROWSER_SIZE_TEXT];
@@ -880,12 +937,16 @@ static void drawList(const struct fileBrowser *fb)
     _ui_printFittedTail(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
                         color_white, _ui_lineWidth(), fb->path);
 
-    if (fb->total == 0)
-        gfx_print(layout.line3_pos, layout.menu_font, TEXT_ALIGN_CENTER,
-                  color_white, "Empty");
+    for (uint16_t i = fb->first; i < listCount(fb); i++) {
+        const struct fsInfo *row = entryAt(fb, i);
+        const bool selected = (i == fb->selected);
 
-    for (uint8_t i = 0; i < fb->rowCount; i++) {
-        drawRow(&fb->rows[i], pos, (fb->first + i) == fb->selected);
+        if (i < NEW_ROWS)
+            drawNewRow(newRowNames[i], pos, selected);
+        else if (row != NULL)
+            drawRow(row, pos, selected);
+        else
+            break;
         pos.y += layout.menu_h;
     }
 
