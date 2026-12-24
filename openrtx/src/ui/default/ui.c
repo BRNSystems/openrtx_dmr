@@ -2357,6 +2357,48 @@ static bool _ui_textFieldEmpty(const char *text)
     return (text == NULL) || (text[0] == '\0') || (text[0] == '_');
 }
 
+#if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
+/*
+ * Carry out what the host link asked for in state.hostRequest. Opening one
+ * of the scope and the fox hunt closes the other.
+ */
+static void _ui_hostRequest(bool *sync_rtx)
+{
+    const uint8_t request = state.hostRequest;
+    state.hostRequest = HOST_REQUEST_NONE;
+
+    switch(request)
+    {
+#ifdef CONFIG_BAND_SCOPE
+        case HOST_REQUEST_SCOPE_START:
+#ifdef CONFIG_FOX_HUNT
+            if(state.foxActive)
+                _ui_foxhuntExit();
+#endif
+            // fall through
+        case HOST_REQUEST_SCOPE_STOP:
+        case HOST_REQUEST_SCOPE_CONFIG:
+        case HOST_REQUEST_SCOPE_LISTEN:
+            _ui_scopeHost(&ui_state, request, state.hostRequestFreq, sync_rtx);
+            break;
+#endif
+#ifdef CONFIG_FOX_HUNT
+        case HOST_REQUEST_FOX_START:
+#ifdef CONFIG_BAND_SCOPE
+            if(state.scopeActive)
+                _ui_scopeExit(&ui_state, sync_rtx);
+#endif
+            // fall through
+        case HOST_REQUEST_FOX_STOP:
+            _ui_foxhuntHost(&ui_state, request);
+            break;
+#endif
+        default:
+            break;
+    }
+}
+#endif
+
 void ui_updateFSM(bool *sync_rtx)
 {
 #ifdef CONFIG_SMS_HISTORY
@@ -2389,6 +2431,9 @@ void ui_updateFSM(bool *sync_rtx)
     if(event.type == EVENT_HOST)
     {
         *sync_rtx = true;
+#if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
+        _ui_hostRequest(sync_rtx);
+#endif
         return;
     }
 
@@ -2999,7 +3044,8 @@ void ui_updateFSM(bool *sync_rtx)
 #endif
 #ifdef CONFIG_BAND_SCOPE
                         case M_SCOPE:
-                            if(_ui_scopeEnter(&ui_state, sync_rtx) == 0)
+                            if(_ui_scopeEnter(&ui_state, state.channel.rx_frequency,
+                                              sync_rtx) == 0)
                                 state.ui_screen = BAND_SCOPE;
                             break;
 #endif

@@ -55,6 +55,19 @@ void _ui_foxhuntExit(void)
     state.foxActive = false;
 }
 
+void _ui_foxhuntHost(ui_state_t *ui_state, const uint8_t request)
+{
+    if ((request == HOST_REQUEST_FOX_START) && !state.foxActive) {
+        if ((state.ui_screen == MAIN_VFO) || (state.ui_screen == MAIN_MEM))
+            ui_state->last_main_state = state.ui_screen;
+        _ui_foxhuntEnter();
+        state.ui_screen = FOX_HUNT;
+    } else if ((request == HOST_REQUEST_FOX_STOP) && state.foxActive) {
+        _ui_foxhuntExit();
+        state.ui_screen = ui_state->last_main_state;
+    }
+}
+
 void _ui_foxhuntKey(const kbd_msg_t msg)
 {
     const uint8_t ranges = foxhunt_pitchRangeCount();

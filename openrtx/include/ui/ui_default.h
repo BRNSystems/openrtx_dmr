@@ -607,10 +607,23 @@ void _ui_drawChannelEdit(ui_state_t *ui_state);
  * OPMODE_SCOPE at the next synchronisation.
  *
  * @param ui_state: the UI state, which keeps the scope's view.
+ * @param center: centre frequency, Hz.
  * @param sync_rtx: set to reconfigure the rtx.
  * @return 0, or -ENOMEM without memory for the view.
  */
-int _ui_scopeEnter(ui_state_t *ui_state, bool *sync_rtx);
+int _ui_scopeEnter(ui_state_t *ui_state, const freq_t center, bool *sync_rtx);
+
+/**
+ * Carry out a scope request of the host link: open or re-centre, close,
+ * restart after a settings change, listen.
+ *
+ * @param ui_state: the UI state.
+ * @param request: enum hostRequest, one of HOST_REQUEST_SCOPE_*.
+ * @param freq: frequency of the request, Hz.
+ * @param sync_rtx: set to reconfigure the rtx.
+ */
+void _ui_scopeHost(ui_state_t *ui_state, const uint8_t request,
+                   const freq_t freq, bool *sync_rtx);
 
 /**
  * Close the band scope: free its view and give the rtx back the channel.
@@ -657,6 +670,14 @@ void _ui_foxhuntEnter(void);
  * Leave the fox hunt.
  */
 void _ui_foxhuntExit(void);
+
+/**
+ * Carry out a fox hunt request of the host link: open or close the screen.
+ *
+ * @param ui_state: the UI state, for the screen to go back to.
+ * @param request: enum hostRequest, HOST_REQUEST_FOX_START or _STOP.
+ */
+void _ui_foxhuntHost(ui_state_t *ui_state, const uint8_t request);
 
 /**
  * Handle a key on the fox hunt screen, ESC excepted: reset the maximum,

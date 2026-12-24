@@ -149,13 +149,13 @@ static void changeGeometry(struct scopeView *view, bool *sync_rtx)
     retune(view, sync_rtx);
 }
 
-int _ui_scopeEnter(ui_state_t *ui_state, bool *sync_rtx)
+int _ui_scopeEnter(ui_state_t *ui_state, const freq_t center, bool *sync_rtx)
 {
     struct scopeView *view = malloc(sizeof(struct scopeView));
     if (view == NULL)
         return -ENOMEM;
 
-    state.scopeCenter = state.channel.rx_frequency;
+    state.scopeCenter = center;
     view->marker = 0;
     resetView(view);
     ui_state->scope = view;
@@ -223,6 +223,53 @@ void _ui_scopeKey(ui_state_t *ui_state, const kbd_msg_t msg, bool *sync_rtx)
         state.settings.scopeBins = bins;
     } else if (msg.keys & KEY_7) {
         state.settings.scopeWaterfall = !state.settings.scopeWaterfall;
+    }
+}
+
+/*
+ * Open the scope for the host link, or re-centre it if it is open.
+ */
+static void hostStart(ui_state_t *ui_state, const freq_t center, bool *sync_rtx)
+{
+    if (state.scopeActive) {
+        state.scopeCenter = center;
+        changeGeometry(ui_state->scope, sync_rtx);
+        return;
+    }
+
+    if ((state.ui_screen == MAIN_VFO) || (state.ui_screen == MAIN_MEM))
+        ui_state->last_main_state = state.ui_screen;
+
+    if (_ui_scopeEnter(ui_state, center, sync_rtx) == 0)
+        state.ui_screen = BAND_SCOPE;
+}
+
+void _ui_scopeHost(ui_state_t *ui_state, const uint8_t request,
+                   const freq_t freq, bool *sync_rtx)
+{
+    if (request == HOST_REQUEST_SCOPE_START) {
+        hostStart(ui_state, freq, sync_rtx);
+        return;
+    }
+
+    if (!state.scopeActive)
+        return;
+
+    switch (request) {
+        case HOST_REQUEST_SCOPE_STOP:
+            _ui_scopeExit(ui_state, sync_rtx);
+            state.ui_screen = ui_state->last_main_state;
+            break;
+        case HOST_REQUEST_SCOPE_CONFIG:
+            changeGeometry(ui_state->scope, sync_rtx);
+            break;
+        case HOST_REQUEST_SCOPE_LISTEN:
+            state.scopeListen = (freq != 0);
+            state.scopeFreq = state.scopeListen ? freq : state.scopeCenter;
+            *sync_rtx = true;
+            break;
+        default:
+            break;
     }
 }
 
