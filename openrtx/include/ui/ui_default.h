@@ -91,6 +91,9 @@ enum uiScreen
 #if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
     SETTINGS_SCOPE,
 #endif
+#ifdef CONFIG_USB_MSC
+    SETTINGS_USB_DISK,
+#endif
     LOW_BAT
 };
 
@@ -328,6 +331,10 @@ enum settingsRadioItems
 #endif
 #ifdef CONFIG_YSF
     R_YSF_PREAMBLE,
+#endif
+#ifdef CONFIG_USB_MSC
+    R_USB_DISK,
+    R_USB_DISK_SIZE,
 #endif
 };
 

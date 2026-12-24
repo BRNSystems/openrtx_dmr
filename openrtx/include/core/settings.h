@@ -239,6 +239,8 @@ typedef struct
             sMeterScale     : 1,         // enum sMeterScale
             longPress       : 2,         // enum longPress
             _reserved13     : 2;
+    uint8_t usb_disk_size  : 2,          // New USB disk, msc_diskSectors()
+            _reserved14    : 6;
 }
 __attribute__((packed)) settings_t;
 
@@ -390,6 +392,8 @@ static const settings_t default_settings =
     TONE_TAIL_DCS_TURN_OFF,       // DCS tail: turn-off tone
     SMETER_S9_73,                 // S9 at -73 dBm
     LONG_PRESS_700,               // Long press 700 ms
+    0,                            // not used
+    1,                            // 2 MB USB disk
     0,                            // not used
 };
 

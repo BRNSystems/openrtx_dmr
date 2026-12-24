@@ -211,6 +211,10 @@ ssize_t vcom_writeBlock(const void* buf, size_t len)
 {
     ssize_t ret = len;
 
+    // While the port is a USB disk (usb_msc.cpp) endpoint 1 is the disk's
+    if (USB_OTG_dev.dev.class_cb != &USBD_CDC_cb)
+        return ret;
+
     // One transfer at a time: printf and the host link share the port
     pthread_mutex_lock(&writeMutex);
 

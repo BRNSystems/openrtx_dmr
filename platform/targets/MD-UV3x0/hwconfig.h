@@ -160,6 +160,14 @@ extern const struct Adc adc1;
 #define CONFIG_FLASH_FS
 #define CONFIG_FLASH_FS_AREA 0
 
+/*
+ * USB disk (core/msc.h, Settings > Radio > USB Disk): the USB port shows a
+ * disk kept as files on the flash file system instead of the serial port.
+ * Needs CONFIG_FLASH_FS. Off until checked on a radio
+ * (docs/progress/m11-littlefs.md "Radio checks").
+ */
+// #define CONFIG_USB_MSC
+
 /* TX power levels, in mW: the Plus 10W offers 1W, 5W and 10W */
 #ifdef PLATFORM_MDUV3x0P
 #define CONFIG_TX_POWER_LOW 1000

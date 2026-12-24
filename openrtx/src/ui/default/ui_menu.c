@@ -23,6 +23,10 @@
 #include "ui/ui_strings.h"
 #include "core/voicePromptUtils.h"
 #include "core/log.h"
+#ifdef CONFIG_USB_MSC
+#include "core/msc.h"
+#include "interfaces/usb_disk.h"
+#endif
 
 #ifdef PLATFORM_TTWRPLUS
 #include "drivers/baseband/SA8x8.h"
@@ -631,6 +635,19 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
         case R_YSF_PREAMBLE:
             _ui_getTuningValue(buf, max_len, TUNE_YSF_PREAMBLE);
             return 0;
+#endif
+#ifdef CONFIG_USB_MSC
+        case R_USB_DISK:
+            buf[0] = '\0';
+            return 0;
+        case R_USB_DISK_SIZE: {
+            const uint32_t bytes =
+                msc_diskSectors(last_state.settings.usb_disk_size)
+                * MSC_SECTOR_SIZE;
+            sniprintf(buf, max_len, "%lu MB",
+                      (unsigned long)(bytes / (1024 * 1024)));
+            return 0;
+        }
 #endif
     }
 
@@ -2246,6 +2263,21 @@ void _ui_drawSettingsReset2Defaults(ui_state_t* ui_state)
 
     drawcnt++;
 }
+
+#ifdef CONFIG_USB_MSC
+void _ui_drawSettingsUsbDisk(void)
+{
+    const char *text = usbDisk_active() ? currentLanguage->usbDiskConnect
+                                        : currentLanguage->usbDiskFailed;
+
+    gfx_clearScreen();
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              color_white, currentLanguage->usbDisk);
+    gfx_printLine(1, 2, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
+                  layout.horizontal_pad, layout.top_font,
+                  TEXT_ALIGN_CENTER, color_white, text);
+}
+#endif
 
 void _ui_drawSettingsRadio(ui_state_t* ui_state)
 {
