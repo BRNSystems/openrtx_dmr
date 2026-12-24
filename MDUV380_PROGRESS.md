@@ -13,19 +13,19 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 ## Resume here
 
 - **Next session (after 2026-12-24):** `mduv3x0p` at `0e89c04d`
-  (voice-recorder core merged; flashed to the radio). Plan with the
+  (voice-recorder core merged and flashed; then `882dd258` dev-scripts). Plan with the
   task list: `~/.claude/plans/b4b524e9-798c-4bfb-ab4d-cb35b1a27ae8-drafts/plan-for-review.md`.
   Next: branch `recorder-ui` from `mduv3x0p` (worktree in
   `.claude/worktrees/`): the recorder screen (record, pause, play, send,
   time, level), Settings > Recorder menu over the existing setting ids,
   play/send from Files; then 4b USB sound card, 4c noise squelch, 5
-  pager-ook. Helpers (git-ignored): `.claude/tools/integration/dk.sh`
-  (devcontainer), `buildwt.sh` (14 targets + tests: `dk.sh env W=<wt>
-  buildwt.sh <name>`), `.claude/tools/e2e/run.sh` (emulator driver,
-  steps `cli:`, `put:`, `shot`, `recget`, `@last`), `ed.py` (exact
-  replacements), `hunks.py`, `meson_stage.py`. Rule (user): every
-  helper lives in `.claude/tools/`, never in the /tmp scratchpad.
-  Flash/TX only with
+  pager-ook. Helpers, committed in `scripts/` (merge `882dd258`):
+  `devcontainer.sh <cmd>`, `build_all.sh <worktree> [step]` (14 targets
+  + tests, logs in `<worktree>/build_logs/`), `emu_run.sh <worktree>
+  <out> steps...` with `emu_drive.py` (steps `cli:`, `put:`, `shot`,
+  `recget`, `@last`; out-dir inside the repo), `emu_tone.py`,
+  `edit_replace.py`, `stage_hunks.py`, `stage_meson.py`. Rule (user):
+  tools live in git, never in the /tmp scratchpad. Flash/TX only with
   approval; user signs off commits.
 
 - **State (2026-12-24, late):** `mduv3x0p` at `f2e8d3d7` = everything
