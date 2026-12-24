@@ -253,6 +253,8 @@ typedef struct
     uint8_t sstv_save      : 2,          // enum sstvSaveMode, core/sstv_save.h
             sstv_keep      : 3,          // Pictures kept, sstvSave_keepCount()
             _reservedSv1   : 3;
+    uint8_t screenshotKey  : 2,          // enum screenshotKey
+            _reservedFb1   : 6;
 }
 __attribute__((packed)) settings_t;
 
@@ -273,6 +275,16 @@ enum deviationHz
 /**
  * How an M17 reflector command is sent, docs/specs/m17-extras.md.
  */
+/**
+ * The key that, with MONI, saves a screenshot.
+ */
+enum screenshotKey
+{
+    SCREENSHOT_KEY_OFF = 0, ///< No screenshots.
+    SCREENSHOT_KEY_F1,      ///< MONI and the side button F1.
+    SCREENSHOT_KEYS,        ///< Number of choices.
+};
+
 enum m17CmdSend
 {
     M17_CMD_SEND_PTT = 0, ///< As the destination of the next transmission.
@@ -448,6 +460,8 @@ static const settings_t default_settings =
     0,                            // not used
     0,                            // SSTV pictures not saved (SSTV_SAVE_OFF)
     2,                            // 20 SSTV pictures kept
+    0,                            // not used
+    SCREENSHOT_KEY_F1,            // Screenshot with MONI and F1
     0,                            // not used
 };
 
