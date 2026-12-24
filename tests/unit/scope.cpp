@@ -97,21 +97,21 @@ TEST_CASE("Scope peak hold decays slowly", "[scope]")
     const int8_t strong[4] = { -60, -100, SCOPE_NO_LEVEL, -120 };
     const int8_t weak[4] = { -120, -100, SCOPE_NO_LEVEL, -110 };
 
-    scope_updatePeaks(peak, strong, 4);
+    scope_updatePeaks(peak, strong, 4, 1);
     REQUIRE(peak[0] == -60);
     REQUIRE(peak[1] == -100);
     REQUIRE(peak[2] == SCOPE_NO_LEVEL);
     REQUIRE(peak[3] == -120);
 
-    scope_updatePeaks(peak, weak, 4);
-    REQUIRE(peak[0] == -60 - SCOPE_PEAK_DECAY);
+    scope_updatePeaks(peak, weak, 4, 1);
+    REQUIRE(peak[0] == -61);
     REQUIRE(peak[1] == -100);
     REQUIRE(peak[2] == SCOPE_NO_LEVEL);
     REQUIRE(peak[3] == -110);
 
     // Down to the level of the sweep, not below it
     for (int i = 0; i < 100; i++)
-        scope_updatePeaks(peak, weak, 4);
+        scope_updatePeaks(peak, weak, 4, 1);
     REQUIRE(peak[0] == -120);
     REQUIRE(peak[3] == -110);
 }
@@ -140,10 +140,127 @@ TEST_CASE("Scope re-centre rounds to the step", "[scope]")
 
 TEST_CASE("Scope bar height", "[scope]")
 {
-    REQUIRE(scope_barHeight(SCOPE_NO_LEVEL, 60) == 0);
-    REQUIRE(scope_barHeight(SCOPE_FLOOR_DBM, 60) == 0);
-    REQUIRE(scope_barHeight(SCOPE_TOP_DBM, 60) == 60);
-    REQUIRE(scope_barHeight(0, 60) == 60);
-    REQUIRE(scope_barHeight(-87, 60) == 30);
-    REQUIRE(scope_barHeight(-126, 80) == 1);
+    REQUIRE(scope_barHeight(SCOPE_NO_LEVEL, -47, 60) == 0);
+    REQUIRE(scope_barHeight(SCOPE_FLOOR_DBM, -47, 60) == 0);
+    REQUIRE(scope_barHeight(-47, -47, 60) == 60);
+    REQUIRE(scope_barHeight(0, -47, 60) == 60);
+    REQUIRE(scope_barHeight(-87, -47, 60) == 30);
+    REQUIRE(scope_barHeight(-126, -47, 80) == 1);
+    REQUIRE(scope_barHeight(-97, -67, 60) == 30);
+}
+
+TEST_CASE("Scope peak hold with other decays", "[scope]")
+{
+    int8_t peak[1] = { -60 };
+    const int8_t weak[1] = { -120 };
+
+    scope_updatePeaks(peak, weak, 1, 4);
+    REQUIRE(peak[0] == -64);
+    scope_updatePeaks(peak, weak, 1, 0);
+    REQUIRE(peak[0] == -64);
+}
+
+TEST_CASE("Scope variant tables", "[scope]")
+{
+    REQUIRE(scope_settleCount() == 4);
+    REQUIRE(scope_settleUs(SCOPE_SETTLE_DEFAULT) == 500);
+    REQUIRE(scope_settleUs(0) == 250);
+    REQUIRE(scope_settleUs(3) == 2000);
+    REQUIRE(scope_settleUs(99) == 500);
+    REQUIRE(scope_decayCount() == 4);
+    REQUIRE(scope_decayDb(SCOPE_DECAY_DEFAULT) == 1);
+    REQUIRE(scope_decayDb(3) == 0);
+    REQUIRE(scope_rangeCount() == 4);
+    REQUIRE(scope_topDbm(SCOPE_RANGE_DEFAULT) == -47);
+    REQUIRE(scope_topDbm(3) == -67);
+}
+
+static struct scopeSweep sweepAt(const freq_t center, const uint32_t step,
+                                 const uint8_t bins)
+{
+    struct scopeSweep sweep = {};
+
+    sweep.step = step;
+    sweep.bins = bins;
+    sweep.first = scope_firstFreq(center, step, bins);
+    return sweep;
+}
+
+TEST_CASE("Scope wraps between the bands", "[scope]")
+{
+    hwInfo_t hw = {};
+    hw.vhf_band = 1;
+    hw.vhf_minFreq = 136;
+    hw.vhf_maxFreq = 174;
+    hw.uhf_band = 1;
+    hw.uhf_minFreq = 400;
+    hw.uhf_maxFreq = 480;
+
+    SECTION("inside a band, no wrap")
+    {
+        struct scopeSweep sweep = sweepAt(145500000, 12500, 64);
+        scope_setWrap(&sweep, &hw);
+        REQUIRE(sweep.wrapHz == 0);
+        REQUIRE(scope_binFreq(&sweep, 63) == 145500000 + 31 * 12500);
+    }
+
+    SECTION("past the top of VHF on to the bottom of UHF")
+    {
+        struct scopeSweep sweep = sweepAt(173900000, 12500, 32);
+        scope_setWrap(&sweep, &hw);
+        // Bins 0-23 are 173.7-173.9875, bin 24 would be 174.0
+        REQUIRE(sweep.wrapBin == 24);
+        REQUIRE(sweep.wrapBelow == 0);
+        REQUIRE(scope_binFreq(&sweep, 23) == 173987500);
+        REQUIRE(scope_binFreq(&sweep, 24) == 400000000);
+        REQUIRE(scope_binFreq(&sweep, 31) == 400087500);
+        REQUIRE(scope_inBand(scope_binFreq(&sweep, 24), &hw));
+    }
+
+    SECTION("below the bottom of VHF on to the top of UHF")
+    {
+        struct scopeSweep sweep = sweepAt(136100000, 12500, 32);
+        scope_setWrap(&sweep, &hw);
+        // Bins 0-7 are below 136.0
+        REQUIRE(sweep.wrapBin == 8);
+        REQUIRE(sweep.wrapBelow == 1);
+        REQUIRE(scope_binFreq(&sweep, 7) == 479987500);
+        REQUIRE(scope_binFreq(&sweep, 0) == 479900000);
+        REQUIRE(scope_binFreq(&sweep, 8) == 136000000);
+        REQUIRE(scope_inBand(scope_binFreq(&sweep, 0), &hw));
+    }
+
+    SECTION("past the top of UHF on to the bottom of VHF")
+    {
+        struct scopeSweep sweep = sweepAt(479950000, 25000, 32);
+        scope_setWrap(&sweep, &hw);
+        REQUIRE(sweep.wrapBin == 18);
+        REQUIRE(scope_binFreq(&sweep, 17) == 479975000);
+        REQUIRE(scope_binFreq(&sweep, 18) == 136000000);
+    }
+
+    SECTION("below the bottom of UHF on to the top of VHF")
+    {
+        struct scopeSweep sweep = sweepAt(400000000, 100000, 32);
+        scope_setWrap(&sweep, &hw);
+        REQUIRE(sweep.wrapBin == 16);
+        REQUIRE(sweep.wrapBelow == 1);
+        REQUIRE(scope_binFreq(&sweep, 15) == 173900000);
+        REQUIRE(scope_binFreq(&sweep, 16) == 400000000);
+    }
+
+    SECTION("one band wraps on to its other edge")
+    {
+        hw.uhf_band = 0;
+        struct scopeSweep sweep = sweepAt(173900000, 12500, 32);
+        scope_setWrap(&sweep, &hw);
+        REQUIRE(scope_binFreq(&sweep, 24) == 136000000);
+    }
+
+    SECTION("centre outside the bands, no wrap")
+    {
+        struct scopeSweep sweep = sweepAt(300000000, 12500, 32);
+        scope_setWrap(&sweep, &hw);
+        REQUIRE(sweep.wrapHz == 0);
+    }
 }

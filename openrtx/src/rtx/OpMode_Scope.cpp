@@ -110,6 +110,9 @@ void OpMode_Scope::configure(const rtxStatus_t *const status)
     work->step = scope_stepHz(status->scopeStep);
     work->bins = scope_binCount(status->scopeBins);
     work->first = scope_firstFreq(status->rxFrequency, work->step, work->bins);
+    work->wrapHz = 0;
+    work->wrapBin = 0;
+    work->wrapBelow = 0;
     bin = 0;
 }
 
@@ -156,6 +159,9 @@ void OpMode_Scope::publish(rtxStatus_t *const status)
     work->first = ready->first;
     work->step = ready->step;
     work->bins = ready->bins;
+    work->wrapHz = ready->wrapHz;
+    work->wrapBin = ready->wrapBin;
+    work->wrapBelow = ready->wrapBelow;
     bin = 0;
 }
 

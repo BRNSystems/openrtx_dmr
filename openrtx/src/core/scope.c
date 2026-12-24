@@ -23,6 +23,35 @@ static const uint8_t binCounts[] = {
     SCOPE_BINS_MAX,
 };
 
+static const uint16_t settleUs[] = {
+    250,
+    500,
+    1000,
+    2000,
+};
+
+static const uint8_t decayDb[] = {
+    1,
+    2,
+    4,
+    0,
+};
+
+static const int8_t topDbm[] = {
+    -47,
+    -37,
+    -57,
+    -67,
+};
+
+/*
+ * A band of the radio, as scope_inBand() tests it: low included, high not.
+ */
+struct band {
+    freq_t low;
+    freq_t high;
+};
+
 uint8_t scope_stepCount(void)
 {
     return ARRAY_SIZE(stepsHz);
@@ -49,6 +78,45 @@ uint8_t scope_binCount(const uint8_t index)
     return binCounts[index];
 }
 
+uint8_t scope_settleCount(void)
+{
+    return ARRAY_SIZE(settleUs);
+}
+
+uint16_t scope_settleUs(const uint8_t index)
+{
+    if (index >= ARRAY_SIZE(settleUs))
+        return settleUs[SCOPE_SETTLE_DEFAULT];
+
+    return settleUs[index];
+}
+
+uint8_t scope_decayCount(void)
+{
+    return ARRAY_SIZE(decayDb);
+}
+
+uint8_t scope_decayDb(const uint8_t index)
+{
+    if (index >= ARRAY_SIZE(decayDb))
+        return decayDb[SCOPE_DECAY_DEFAULT];
+
+    return decayDb[index];
+}
+
+uint8_t scope_rangeCount(void)
+{
+    return ARRAY_SIZE(topDbm);
+}
+
+int8_t scope_topDbm(const uint8_t index)
+{
+    if (index >= ARRAY_SIZE(topDbm))
+        return topDbm[SCOPE_RANGE_DEFAULT];
+
+    return topDbm[index];
+}
+
 freq_t scope_firstFreq(const freq_t center, const uint32_t step,
                        const uint8_t bins)
 {
@@ -62,7 +130,72 @@ freq_t scope_firstFreq(const freq_t center, const uint32_t step,
 
 freq_t scope_binFreq(const struct scopeSweep *sweep, const uint8_t bin)
 {
-    return sweep->first + (bin * sweep->step);
+    const freq_t freq = sweep->first + (bin * sweep->step);
+    const bool above = (bin >= sweep->wrapBin);
+
+    if ((sweep->wrapHz != 0) && (above != (sweep->wrapBelow != 0)))
+        return freq + sweep->wrapHz;
+
+    return freq;
+}
+
+/*
+ * The bands of the radio, lower first.
+ */
+static size_t radioBands(const hwInfo_t *hw, struct band *bands)
+{
+    size_t n = 0;
+
+    if (hw->vhf_band) {
+        bands[n].low = hw->vhf_minFreq * HZ_PER_MHZ;
+        bands[n].high = hw->vhf_maxFreq * HZ_PER_MHZ;
+        n++;
+    }
+    if (hw->uhf_band) {
+        bands[n].low = hw->uhf_minFreq * HZ_PER_MHZ;
+        bands[n].high = hw->uhf_maxFreq * HZ_PER_MHZ;
+        n++;
+    }
+
+    return n;
+}
+
+void scope_setWrap(struct scopeSweep *sweep, const hwInfo_t *hw)
+{
+    struct band bands[2];
+    const size_t count = radioBands(hw, bands);
+    const freq_t first = sweep->first;
+    const uint32_t step = sweep->step;
+    const freq_t center = first + ((sweep->bins / 2) * step);
+    const freq_t last = first + ((sweep->bins - 1) * step);
+
+    sweep->wrapHz = 0;
+    sweep->wrapBin = 0;
+    sweep->wrapBelow = 0;
+
+    size_t in = count;
+    for (size_t i = 0; i < count; i++) {
+        if ((center >= bands[i].low) && (center < bands[i].high))
+            in = i;
+    }
+    if (in == count)
+        return;
+
+    const struct band *next = &bands[(in + 1) % count];
+    const struct band *prev = &bands[(in + count - 1) % count];
+
+    if (last >= bands[in].high) {
+        // Bin k is the first at or past the top: it goes to the next bottom
+        const uint32_t k = (bands[in].high - first + step - 1) / step;
+        sweep->wrapBin = (uint8_t)k;
+        sweep->wrapHz = (int32_t)(next->low - (first + (k * step)));
+    } else if (first < bands[in].low) {
+        // Bin k is the first in the band: bin k - 1 goes to the previous top
+        const uint32_t k = (bands[in].low - first + step - 1) / step;
+        sweep->wrapBin = (uint8_t)k;
+        sweep->wrapBelow = 1;
+        sweep->wrapHz = (int32_t)(prev->high - first - (k * step));
+    }
 }
 
 bool scope_inBand(const freq_t freq, const hwInfo_t *hw)
@@ -76,10 +209,11 @@ bool scope_inBand(const freq_t freq, const hwInfo_t *hw)
     return vhf || uhf;
 }
 
-void scope_updatePeaks(int8_t *peak, const int8_t *level, const size_t bins)
+void scope_updatePeaks(int8_t *peak, const int8_t *level, const size_t bins,
+                       const uint8_t decay)
 {
     for (size_t i = 0; i < bins; i++) {
-        int16_t held = peak[i] - SCOPE_PEAK_DECAY;
+        int16_t held = peak[i] - decay;
 
         if ((level[i] == SCOPE_NO_LEVEL) || (held < level[i]))
             held = level[i];
@@ -107,9 +241,10 @@ freq_t scope_roundToStep(const freq_t freq, const uint32_t step)
     return ((freq + (step / 2)) / step) * step;
 }
 
-uint16_t scope_barHeight(const int8_t level, const uint16_t height)
+uint16_t scope_barHeight(const int8_t level, const int8_t top,
+                         const uint16_t height)
 {
-    const int16_t span = SCOPE_TOP_DBM - SCOPE_FLOOR_DBM;
+    const int16_t span = top - SCOPE_FLOOR_DBM;
     int16_t above = level - SCOPE_FLOOR_DBM;
 
     if (above <= 0)

@@ -28,10 +28,11 @@ enum scopeLimits {
     SCOPE_BINS_MAX     = 128,  ///< Most bins in a sweep.
     SCOPE_NO_LEVEL     = -128, ///< Level of a bin outside the bands.
     SCOPE_FLOOR_DBM    = -127, ///< Level at the bottom of a bar.
-    SCOPE_TOP_DBM      = -47,  ///< Level at the top of a bar.
-    SCOPE_PEAK_DECAY   = 1,    ///< Peak hold decay, dB per sweep.
     SCOPE_STEP_DEFAULT = 3,    ///< Step index of 12.5 kHz.
     SCOPE_BINS_DEFAULT = 1,    ///< Bins index of 64 bins.
+    SCOPE_SETTLE_DEFAULT = 1,  ///< Settle index of 500 us.
+    SCOPE_DECAY_DEFAULT  = 0,  ///< Peak decay index of 1 dB a sweep.
+    SCOPE_RANGE_DEFAULT  = 0,  ///< Bar top index of -47 dBm.
 };
 // clang-format on
 
@@ -42,7 +43,10 @@ struct scopeSweep {
     uint32_t seq;                 ///< Sweep number, one more for each sweep.
     freq_t first;                 ///< Frequency of bin 0, Hz.
     uint32_t step;                ///< Spacing of the bins, Hz.
+    int32_t wrapHz;               ///< Added to the wrapped bins, 0: none.
     uint8_t bins;                 ///< Number of bins.
+    uint8_t wrapBin;              ///< First bin at or above the wrap.
+    uint8_t wrapBelow;            ///< The bins below wrapBin wrap, not above.
     int8_t level[SCOPE_BINS_MAX]; ///< dBm per bin, SCOPE_NO_LEVEL off band.
 };
 
@@ -89,7 +93,68 @@ freq_t scope_firstFreq(const freq_t center, const uint32_t step,
                        const uint8_t bins);
 
 /**
- * Frequency of a bin.
+ * Number of settle times scope_settleUs() knows.
+ *
+ * @return number of settle times.
+ */
+uint8_t scope_settleCount(void);
+
+/**
+ * Time the receiver is left to settle after each retune, before the level
+ * of a bin is read, for a settle index as the settings store it.
+ *
+ * @param index: settle index; an unknown index gives the default.
+ * @return settle time, us: 250, 500, 1000 or 2000.
+ */
+uint16_t scope_settleUs(const uint8_t index);
+
+/**
+ * Number of peak decays scope_decayDb() knows.
+ *
+ * @return number of peak decays.
+ */
+uint8_t scope_decayCount(void);
+
+/**
+ * Fall of the peak hold per sweep, for a decay index as the settings store
+ * it.
+ *
+ * @param index: decay index; an unknown index gives the default.
+ * @return decay, dB per sweep: 1, 2 or 4, or 0 to hold the peaks.
+ */
+uint8_t scope_decayDb(const uint8_t index);
+
+/**
+ * Number of bar ranges scope_topDbm() knows.
+ *
+ * @return number of ranges.
+ */
+uint8_t scope_rangeCount(void);
+
+/**
+ * Level at the top of a full bar, for a range index as the settings store
+ * it; the bottom stays at SCOPE_FLOOR_DBM.
+ *
+ * @param index: range index; an unknown index gives the default.
+ * @return level, dBm: -47, -37, -57 or -67.
+ */
+int8_t scope_topDbm(const uint8_t index);
+
+/**
+ * Wrap the bins of a sweep that pass the edge of the band holding its
+ * centre on to the other band: past the top of VHF on to the bottom of UHF,
+ * below the bottom of VHF on to the top of UHF, and the same way from UHF.
+ * A radio with one band wraps on to the other edge of that band. Sets
+ * wrapHz, wrapBin and wrapBelow from first, step and bins; no wrap if the
+ * sweep stays inside the band or its centre is outside every band.
+ *
+ * @param sweep: the sweep, first, step and bins set.
+ * @param hw: hardware information of the radio.
+ */
+void scope_setWrap(struct scopeSweep *sweep, const hwInfo_t *hw);
+
+/**
+ * Frequency of a bin, wrapped if scope_setWrap() set a wrap.
  *
  * @param sweep: the sweep.
  * @param bin: index of the bin.
@@ -109,14 +174,16 @@ bool scope_inBand(const freq_t freq, const hwInfo_t *hw);
 
 /**
  * Update the peak hold of each bin with a sweep: a bin rises at once to a
- * higher level and falls by SCOPE_PEAK_DECAY dB per sweep, never below the
+ * higher level and falls by decay dB per sweep, never below the
  * level of the sweep. Bins outside the bands hold SCOPE_NO_LEVEL.
  *
  * @param peak: peak of each bin, updated.
  * @param level: levels of the sweep.
  * @param bins: number of bins.
+ * @param decay: fall per sweep, dB; 0 holds the peaks.
  */
-void scope_updatePeaks(int8_t *peak, const int8_t *level, const size_t bins);
+void scope_updatePeaks(int8_t *peak, const int8_t *level, const size_t bins,
+                       const uint8_t decay);
 
 /**
  * Find the strongest bin; the first one of equal levels.
@@ -138,14 +205,16 @@ int scope_strongest(const int8_t *level, const size_t bins);
 freq_t scope_roundToStep(const freq_t freq, const uint32_t step);
 
 /**
- * Height of the bar of a level, SCOPE_FLOOR_DBM to SCOPE_TOP_DBM mapped
- * onto 0 to a full height.
+ * Height of the bar of a level, SCOPE_FLOOR_DBM to top mapped onto 0 to a
+ * full height.
  *
  * @param level: level, dBm; SCOPE_NO_LEVEL gives 0.
+ * @param top: level of a full bar, dBm, above SCOPE_FLOOR_DBM.
  * @param height: full height, pixels.
  * @return bar height, 0 to height.
  */
-uint16_t scope_barHeight(const int8_t level, const uint16_t height);
+uint16_t scope_barHeight(const int8_t level, const int8_t top,
+                         const uint16_t height);
 
 #ifdef __cplusplus
 }
