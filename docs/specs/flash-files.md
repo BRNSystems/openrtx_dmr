@@ -263,6 +263,35 @@ itself, without a PC.
   next key: "Not found", "Not empty", "Name exists", "Bad name", "Name too
   long", "No space", "I/O error", or "Error -<n>".
 
+### Editor, image viewer, new entries, screenshots (user, 2026-12-24)
+- Actions also offer **Edit** (files that are not `.bmp`), **New file**
+  and **New folder** (in the directory listed; an empty directory offers
+  only these). A new name is typed as for Rename and refused the same
+  way, or with "Name exists"; a new file opens in the editor and exists
+  once it is saved.
+- **Editor** (`ui_editor.c`, `core/text_edit.h`): files up to 4096 bytes
+  of text (no control bytes but tab, CR, newline): "Too large" or "Not
+  text" otherwise. Keys: the keypad types at the cursor with
+  multi-tap (`#` a new line, again `#`; `*` punctuation), Up and Down move
+  the cursor one character, Left and Right one line (where the keyboard
+  has them), Enter saves, Esc deletes the character before the cursor,
+  Esc held leaves (the character its press deleted comes back) and asks
+  "Save changes?" for a changed text: Enter saves, `#` drops, Esc goes
+  back. A save writes `<name>~` and renames it over the file. One heap
+  block of about 4.5 KB while open.
+- **Image viewer** (`ui_imageview.c`, `core/bmp.h`): View on a `.bmp`
+  shows it scaled to fit the screen, its shape kept: uncompressed 16 bit
+  (RGB565 bit fields, RGB555), 24 and 32 bit, top-down or bottom-up, up to
+  1024 pixels wide. Rows are read from the file as they are drawn, one
+  row held. Esc or Enter goes back.
+- **Screenshots** (`core/screenshot.h`, `CONFIG_SCREENSHOT`, RGB565
+  displays): MONI with the side button F1, as Settings > Radio >
+  Screenshot says (Moni+F1 by default, or Off; MONI with `*` and `#` are
+  the A/B side keys of dual watch) saves the screen as last drawn to
+  `/screens/scrNNNN.bmp` (the highest number there plus one, up to 9999),
+  in the SSTV picture format, through `shot.tmp` and a rename. A high
+  beep when saved, a low one when not.
+
 ### Memory and files
 - Everything the screen holds is one heap allocation made when it opens
   and freed when it closes (about 1.2 KB): one page of rows, the path, the
