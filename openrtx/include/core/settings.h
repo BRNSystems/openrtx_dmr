@@ -78,6 +78,7 @@ typedef struct
     uint16_t masterTxPowerCustom;        // 12-bit DAC APC value for +W-
     bool pulse_pa_hold;                  // OOK/CW: keep PA on, key APC only
     uint16_t pulse_pa_lead_ms;           // OOK/CW: TX start to first pulse
+    bool sstv_rx_speaker;                // SSTV: received audio on the speaker
 }
 __attribute__((packed)) settings_t;
 
@@ -135,6 +136,7 @@ static const settings_t default_settings =
     4100U,
     false,                        // OOK/CW: key PA and APC together
     0U,                           // OOK/CW: no delay before first pulse
+    false,                        // SSTV: decode without the speaker
 };
 
 #endif /* SETTINGS_H */
