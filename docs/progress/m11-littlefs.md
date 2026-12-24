@@ -47,12 +47,11 @@ Stage 2, from the user's answers of 2026-12-24 (see "Stage 2" below).
   4 KB stacks under CONFIG_FLASH_FS (`fc118bac`); CONFIG_FLASH_FS on the
   MD-UV3x0 (`a0cf3154`); host link FS_UNMOUNT 0x5A, NVM erase/write
   refused on the volume's area while mounted (`core: host link: unmount`).
-- In progress: `scripts: rtxctl` migration.
-- Next steps, in order: `scripts: rtxctl`: backup manifest `verified`,
-  `export-codeplug`, `migrate --backup DIR --yes` (checks in "Stage 2"),
-  `fs-format` asks for `--backup` when no volume is mounted (not on the
-  emulator), `restore` unmounts first; tests in `test_rtxctl.py`. Then the
-  docs commit (specs, MDUV380_HOSTLINK.md 1 MiB -> 16 MiB, this file), an
+  `rtxctl.py` migration (`05b1fa33`): backup manifest `verified`,
+  `export-codeplug`, `migrate --backup DIR --yes`, `fs-format --backup`,
+  `restore` unmounts first; 31 tests in `test_rtxctl.py`.
+- In progress: the emulator end-to-end run.
+- Next steps, in order: the docs commit (specs, MDUV380_HOSTLINK.md 1 MiB -> 16 MiB, this file), an
   emulator end-to-end run of the log thread and of `export-codeplug`, and
   the per-commit bisect check of `89802ffc..m11-littlefs` again.
 - Mass storage: not started; stays the recorded next stage.
