@@ -326,6 +326,143 @@ TEST_CASE("Scan clock wraps round", "[scan]")
     REQUIRE(scan_stopped(&s));
 }
 
+static constexpr uint16_t PRIORITY_MS = 2000;
+
+/*
+ * The fake receiver of the priority entry, position count.
+ */
+static bool heardAt(const fakeList &list, const scan *s, const uint32_t count)
+{
+    const uint32_t pos = scan_position(s);
+    const uint32_t bit = (pos == count) ? 31 : pos;
+    return (list.signalMask & (1u << bit)) != 0;
+}
+
+static scanAction runPriority(scan *s, const fakeList &list, uint32_t &now,
+                              const uint32_t end, const uint32_t count,
+                              bool &visited)
+{
+    scanAction action = SCAN_STAY;
+
+    while ((now < end) && (action != SCAN_END)) {
+        now += TICK_MS;
+        action = scan_tick(s, now, heardAt(list, s, count));
+        if (scan_onPriority(s))
+            visited = true;
+    }
+
+    return action;
+}
+
+TEST_CASE("Scan priority entry while seeking", "[scan]")
+{
+    scan s;
+    fakeList list = { 0, 0 };
+    const scan_config cfg = makeConfig(SCAN_RESUME_CARRIER);
+    uint32_t now = 0;
+    bool visited = false;
+
+    REQUIRE(scan_start(&s, &FAKE_OPS, &list, &cfg, 4, 0, now) == 0);
+    scan_setPriority(&s, PRIORITY_MS, now);
+
+    // Not before the interval
+    runPriority(&s, list, now, PRIORITY_MS - TICK_MS, 4, visited);
+    REQUIRE(visited == false);
+
+    // Then once, and back to the list, on the entry after the one left
+    uint32_t left = 0;
+    while (scan_onPriority(&s) == false) {
+        left = scan_position(&s);
+        now += TICK_MS;
+        scan_tick(&s, now, false);
+    }
+    REQUIRE(scan_position(&s) == 4);
+    REQUIRE(scan_stopped(&s) == false);
+
+    scanAction action = SCAN_STAY;
+    while (action == SCAN_STAY) {
+        now += TICK_MS;
+        action = scan_tick(&s, now, false);
+    }
+    REQUIRE(action == SCAN_TUNE);
+    REQUIRE(scan_onPriority(&s) == false);
+    REQUIRE(scan_position(&s) == (left + 1) % 4);
+}
+
+TEST_CASE("Scan stops on priority activity", "[scan]")
+{
+    scan s;
+    fakeList list = { 0, 1u << 31 };
+    const scan_config cfg = makeConfig(SCAN_RESUME_CARRIER);
+    uint32_t now = 0;
+    bool visited = false;
+
+    REQUIRE(scan_start(&s, &FAKE_OPS, &list, &cfg, 4, 0, now) == 0);
+    scan_setPriority(&s, PRIORITY_MS, now);
+    runPriority(&s, list, now, 4000, 4, visited);
+    REQUIRE(scan_stopped(&s));
+    REQUIRE(scan_onPriority(&s));
+    REQUIRE(scan_position(&s) == 4);
+
+    // The signal drops: the hang time, then on from the entry left
+    list.signalMask = 0;
+    const scanAction action = runPriority(&s, list, now, now + HANG_MS, 4,
+                                          visited);
+    REQUIRE(action == SCAN_TUNE);
+    REQUIRE(scan_onPriority(&s) == false);
+    REQUIRE(scan_position(&s) < 4);
+}
+
+TEST_CASE("Scan looks at the priority entry while stopped", "[scan]")
+{
+    scan s;
+    fakeList list = { 0, 1u << 1 };
+    const scan_config cfg = makeConfig(SCAN_RESUME_CARRIER);
+    uint32_t now = 0;
+    bool visited = false;
+
+    REQUIRE(scan_start(&s, &FAKE_OPS, &list, &cfg, 4, 0, now) == 0);
+    scan_setPriority(&s, PRIORITY_MS, now);
+    runPriority(&s, list, now, 500, 4, visited);
+    REQUIRE(scan_stopped(&s));
+    REQUIRE(scan_position(&s) == 1);
+
+    // Held on 1: a look at the priority, then back to the stop on 1
+    runPriority(&s, list, now, 2500, 4, visited);
+    REQUIRE(visited);
+    REQUIRE(scan_onPriority(&s) == false);
+    REQUIRE(scan_stopped(&s));
+    REQUIRE(scan_position(&s) == 1);
+
+    // Hang time on 1 still counts from its last activity
+    list.signalMask = 0;
+    const uint32_t dropped = now;
+    runPriority(&s, list, now, dropped + HANG_MS + 400, 4, visited);
+    REQUIRE(scan_stopped(&s) == false);
+}
+
+TEST_CASE("Scan delete on the priority turns it off", "[scan]")
+{
+    scan s;
+    fakeList list = { 0, 1u << 31 };
+    const scan_config cfg = makeConfig(SCAN_RESUME_CARRIER);
+    uint32_t now = 0;
+    bool visited = false;
+
+    REQUIRE(scan_start(&s, &FAKE_OPS, &list, &cfg, 4, 0, now) == 0);
+    scan_setPriority(&s, PRIORITY_MS, now);
+    runPriority(&s, list, now, 4000, 4, visited);
+    REQUIRE(scan_onPriority(&s));
+
+    REQUIRE(scan_delete(&s) == 0);
+    REQUIRE(scan_next(&s, now) == SCAN_TUNE);
+    REQUIRE(scan_onPriority(&s) == false);
+
+    visited = false;
+    runPriority(&s, list, now, now + 10000, 4, visited);
+    REQUIRE(visited == false);
+}
+
 TEST_CASE("Scan listening time per mode", "[scan]")
 {
     REQUIRE(scan_listenTime(OPMODE_FM) == SCAN_LISTEN_FM_MS);

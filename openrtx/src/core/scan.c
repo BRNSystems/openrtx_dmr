@@ -74,6 +74,8 @@ int scan_start(struct scan *s, const struct scan_ops *ops, void *ctx,
     s->position = home;
     s->nDeleted = 0;
     s->state = SCAN_IDLE;
+    s->priorityMs = 0;
+    s->onPriority = false;
 
     uint32_t first;
     if (following(s, &first) == false)
@@ -88,10 +90,25 @@ void scan_stop(struct scan *s)
     s->state = SCAN_IDLE;
 }
 
+/*
+ * Leave the priority entry: the list entry tuned before it is current again.
+ */
+static void leavePriority(struct scan *s, const uint32_t now)
+{
+    s->onPriority = false;
+    s->position = s->returnPos;
+    s->priorityAt = now;
+}
+
 enum scanAction scan_next(struct scan *s, uint32_t now)
 {
     if (s->state == SCAN_IDLE)
         return SCAN_END;
+
+    // Moving on from the priority entry: from where the scan was before
+    const bool wasPriority = s->onPriority;
+    if (wasPriority)
+        leavePriority(s, now);
 
     uint32_t next;
     if (following(s, &next) == false) {
@@ -99,7 +116,7 @@ enum scanAction scan_next(struct scan *s, uint32_t now)
         return SCAN_END;
     }
 
-    const bool moved = (next != s->position);
+    const bool moved = wasPriority || (next != s->position);
     seek(s, next, now);
 
     return moved ? SCAN_TUNE : SCAN_STAY;
@@ -107,11 +124,61 @@ enum scanAction scan_next(struct scan *s, uint32_t now)
 
 void scan_goto(struct scan *s, uint32_t pos, uint32_t now)
 {
+    s->onPriority = false;
     seek(s, pos, now);
+}
+
+void scan_setPriority(struct scan *s, uint16_t intervalMs, uint32_t now)
+{
+    s->priorityMs = intervalMs;
+    s->priorityAt = now;
+}
+
+bool scan_onPriority(const struct scan *s)
+{
+    return s->onPriority;
+}
+
+static bool priorityDue(const struct scan *s, const uint32_t now)
+{
+    return (s->priorityMs != 0) && (s->onPriority == false)
+        && ((now - s->priorityAt) >= s->priorityMs);
+}
+
+/*
+ * Tune the priority entry, remembering where the scan was.
+ */
+static enum scanAction peekPriority(struct scan *s, const uint32_t now)
+{
+    s->returnPos = s->position;
+    s->returnHold = (s->state == SCAN_HOLD);
+    seek(s, s->count, now);
+    s->onPriority = true;
+    return SCAN_TUNE;
+}
+
+/*
+ * Nothing on the priority entry: back to the stop it interrupted, its
+ * timers moved on by the time spent away, or on to the next entry.
+ */
+static enum scanAction returnFromPriority(struct scan *s, const uint32_t now)
+{
+    if (s->returnHold == false)
+        return scan_next(s, now);
+
+    s->heardAt += now - s->tunedAt;
+    leavePriority(s, now);
+    s->state = SCAN_HOLD;
+    return SCAN_TUNE;
 }
 
 int scan_delete(struct scan *s)
 {
+    if (s->onPriority) {
+        s->priorityMs = 0;
+        return 0;
+    }
+
     if (deleted(s, s->position))
         return 0;
 
@@ -142,10 +209,16 @@ static enum scanAction tickSeek(struct scan *s, const uint32_t now,
         return SCAN_STAY;
     }
 
-    if (elapsed >= ((uint32_t)s->cfg.guardMs + s->listenMs))
-        return scan_next(s, now);
+    if (elapsed < ((uint32_t)s->cfg.guardMs + s->listenMs))
+        return SCAN_STAY;
 
-    return SCAN_STAY;
+    if (s->onPriority)
+        return returnFromPriority(s, now);
+
+    if (priorityDue(s, now))
+        return peekPriority(s, now);
+
+    return scan_next(s, now);
 }
 
 static enum scanAction tickHold(struct scan *s, const uint32_t now,
@@ -161,6 +234,9 @@ static enum scanAction tickHold(struct scan *s, const uint32_t now,
 
     if ((now - s->heardAt) >= wait)
         return scan_next(s, now);
+
+    if (priorityDue(s, now))
+        return peekPriority(s, now);
 
     return SCAN_STAY;
 }

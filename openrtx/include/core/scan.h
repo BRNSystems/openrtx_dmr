@@ -108,16 +108,21 @@ struct scan_config {
 struct scan {
     const struct scan_ops *ops;
     void *ctx;
-    uint32_t count;    ///< Entries in the list.
-    uint32_t home;     ///< Entry tuned when the scan started.
-    uint32_t position; ///< Entry tuned now.
-    uint32_t tunedAt;  ///< Time of the last retune, ms.
-    uint32_t heardAt;  ///< Stop time, then last activity, ms.
+    uint32_t count;      ///< Entries in the list.
+    uint32_t home;       ///< Entry tuned when the scan started.
+    uint32_t position;   ///< Entry tuned now.
+    uint32_t tunedAt;    ///< Time of the last retune, ms.
+    uint32_t heardAt;    ///< Stop time, then last activity, ms.
     uint32_t deleted[SCAN_MAX_DELETED];
+    uint32_t priorityAt; ///< End of the last look at the priority entry.
+    uint32_t returnPos;  ///< Entry to go back to after the priority.
     struct scan_config cfg;
-    uint16_t listenMs; ///< Listening time of the entry.
+    uint16_t listenMs;   ///< Listening time of the entry.
+    uint16_t priorityMs; ///< Priority interval, 0: no priority entry.
     uint8_t nDeleted;
-    uint8_t state;     ///< Seeking, stopped or idle.
+    uint8_t state;       ///< Seeking, stopped or idle.
+    bool onPriority;     ///< The priority entry is tuned.
+    bool returnHold;     ///< Stopped on returnPos before the priority.
 };
 
 /**
@@ -180,7 +185,28 @@ enum scanAction scan_next(struct scan *s, uint32_t now);
 void scan_goto(struct scan *s, uint32_t pos, uint32_t now);
 
 /**
+ * Look at a priority entry every intervalMs during the scan: when the scan
+ * moves on from an entry, and while it is stopped on one. The priority
+ * entry is position count, outside the list: the callbacks get pos ==
+ * count for it. On a signal there the scan stops on it, as on any entry;
+ * else it goes back where it was. scan_start() turns the priority off.
+ *
+ * @param s: running scan.
+ * @param intervalMs: time between two looks, 0 to turn the priority off.
+ * @param now: time in ms, from which the first interval counts.
+ */
+void scan_setPriority(struct scan *s, uint16_t intervalMs, uint32_t now);
+
+/**
+ * @param s: scan state.
+ * @return true while the priority entry is tuned (scan_position() is then
+ * the count).
+ */
+bool scan_onPriority(const struct scan *s);
+
+/**
  * Leave the tuned entry out for the rest of this scan (nuisance delete).
+ * On the priority entry, turns the priority off for this scan.
  * The scan stays on it until scan_next() is called.
  *
  * @param s: scan state.
