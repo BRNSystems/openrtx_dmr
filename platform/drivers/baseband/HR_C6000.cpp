@@ -6,7 +6,6 @@
 
 #include "core/utils.h"
 #include "drivers/baseband/HR_C6000.h"
-#include <errno.h>
 
 /*
  * Table of HR_C6000 CTCSS tones, used for reverse lookup of tone index to be
@@ -80,36 +79,80 @@ void HR_C6000::sendTone(const uint32_t freq, const uint8_t deviation)
 }
 
 /*
- * Physical layer mode and FM copy. The register sequences are in
- * RadioFoundry docs/spec/modem-hrc6000.md 10.3 (set-up and close of the
- * symbol transmitter) and 10.6 (FM copy), but not yet in our tree: until
- * they are, the sessions do not start (docs/progress/m8-hrc6000.md, open
- * questions 1 and 2).
+ * Physical layer mode and FM copy: RadioFoundry docs/spec/modem-hrc6000.md
+ * 10.3 and 10.6 at 4f755642 (https://github.com/RadioFoundry/RadioFoundry),
+ * restated with the step tables in docs/hardware-facts.md section 4a.
  */
-int HR_C6000::startSymbolTx()
+void HR_C6000::startSymbolTx(const uint8_t *idle)
 {
-    return -ENOTSUP;
+    writeCfgRegister(0x41, 0x00); // Nothing in the next slot
+    writeCfgRegister(0x10, HR_C6000_REG10_TIER2 | HR_C6000_REG10_TIMESLOT
+                               | HR_C6000_REG10_LAYER(0)
+                               | HR_C6000_REG10_RELAY
+                               | HR_C6000_REG10_ALIGNED);
+    writeCfgRegister(0x20, 0x00); // Every access field impolite
+    writeCfgRegister(0x21, HR_C6000_REG21_CLEAR_ENC);
+    writeCfgRegister(0x22, HR_C6000_REG22_ENCODE_I2S);
+
+    writeRegs(C6000_SpiOpModes::DATA, 0x00, idle, SYMBOL_HALF_BYTES);
+    writeRegs(C6000_SpiOpModes::DATA, SYMBOL_HALF1_ADDR, idle,
+              SYMBOL_HALF_BYTES);
+
+    // Own slot timing: the first timeslot interrupt within 30 ms
+    writeCfgRegister(0x40, HR_C6000_REG40_TX_EN | HR_C6000_REG40_RX_EN
+                               | HR_C6000_REG40_MASTER
+                               | HR_C6000_REG40_DECODE(3));
 }
 
 void HR_C6000::stopSymbolTx()
 {
-    // Close sequence and DMR receive set-up (RF 10.3, 10.4 rule 4): open.
+    fmReceive();
+    writeCfgRegister(0x22, HR_C6000_REG22_I2S); // Encoder stopped
 }
 
 void HR_C6000::writeSymbols(const uint8_t half, const uint8_t *data)
 {
     uint8_t addr = (half == 0) ? 0x00 : SYMBOL_HALF1_ADDR;
     writeRegs(C6000_SpiOpModes::DATA, addr, data, SYMBOL_HALF_BYTES);
+    writeCfgRegister(0x41, HR_C6000_REG41_TX_NEXT);
 }
 
-int HR_C6000::startFmCopy()
+void HR_C6000::startFmCopy()
 {
-    return -ENOTSUP;
+    fmFilters = readCfgRegister(0x34);
+    irqMask = readCfgRegister(0x81);
+
+    writeCfgRegister(0x41, 0x00); // Nothing in the next slot
+    writeCfgRegister(0x40, HR_C6000_REG40_TX_EN | HR_C6000_REG40_RX_EN
+                               | HR_C6000_REG40_DECODE(3));
+    writeCfgRegister(0x36, 0x00); // No FM audio to the speaker, before FM
+    writeCfgRegister(0x60, 0x00); // No analog TX
+    writeCfgRegister(0x34, 0x00); // Every receive audio filter off
+    writeCfgRegister(0x10, HR_C6000_REG10_FM);
+    writeCfgRegister(0x81, irqMask | HR_C6000_REG82_FM_COPY);
+    writeCfgRegister(0x83, HR_C6000_REG83_CLEAR_ALL);
 }
 
 void HR_C6000::stopFmCopy()
 {
-    // Close values and receive set-up (RF 10.6): open.
+    writeCfgRegister(0x81, irqMask);
+    writeCfgRegister(0x34, fmFilters);
+    fmReceive();
+    writeCfgRegister(0x36, HR_C6000_REG36_FEED_THROUGH);
+}
+
+/*
+ * Our FM receive set-up, as left by init() and fmMode() and as written by
+ * dmr_UV3x0.cpp when it leaves DMR: receive only with passive timing, FM,
+ * receive in the next slot (docs/hardware-facts.md section 4a, "Close on
+ * this radio").
+ */
+void HR_C6000::fmReceive()
+{
+    writeCfgRegister(0x41, 0x00); // Nothing in the next slot
+    writeCfgRegister(0x40, HR_C6000_REG40_RX_EN | HR_C6000_REG40_DECODE(3));
+    writeCfgRegister(0x10, HR_C6000_REG10_FM);
+    writeCfgRegister(0x41, HR_C6000_REG41_RX_NEXT);
 }
 
 void HR_C6000::readFmCopy(const size_t first, uint8_t *data,

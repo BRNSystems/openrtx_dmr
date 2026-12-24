@@ -102,11 +102,7 @@ static void copyHalf(const uint8_t half)
 static void restart()
 {
     C6000.stopFmCopy();
-    if (C6000.startFmCopy() < 0) {
-        endSession();
-        return;
-    }
-
+    C6000.startFmCopy();
     resetHalves();
 }
 
@@ -157,10 +153,7 @@ static int fmrx_start(struct streamCtx *ctx)
     if ((EXTI->IMR & EXTI_IMR_MR1) != 0)
         return -EBUSY;
 
-    int ret = C6000.startFmCopy();
-    if (ret < 0)
-        return ret;
-
+    C6000.startFmCopy();
     gpio_setMode(DMR_SYS_INT, INPUT);
 
     pthread_mutex_lock(&mutex);

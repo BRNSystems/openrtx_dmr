@@ -14,8 +14,9 @@
 #include <errno.h>
 
 /*
- * Symbol rates: 4800/s is the chip's slot rate (RF 10.3), 2400/s is TX only
- * (RF 10.1) and its set-up is not documented yet.
+ * Symbol rates: 4800/s is the chip's slot rate (RF 10.3). 2400/s has no
+ * set-up of its own: a 4800/s stream with each symbol twice (RF 10.1,
+ * docs/hardware-facts.md section 4a), still refused here.
  */
 static constexpr uint32_t SYMBOL_RATE = 4800;
 static constexpr uint32_t SYMBOL_RATE_HALF = 2400;
@@ -191,9 +192,10 @@ static int symtx_start(struct streamCtx *ctx)
     if ((EXTI->IMR & EXTI_IMR_MR0) != 0)
         return -EBUSY;
 
-    int ret = C6000.startSymbolTx();
-    if (ret < 0)
-        return ret;
+    uint8_t idle[HR_C6000::SYMBOL_HALF_BYTES];
+    C6000Slots::packIdle(idle, sizeof(idle));
+
+    C6000.startSymbolTx(idle);
 
     stream = ctx;
     readPos = 0;
