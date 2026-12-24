@@ -95,6 +95,9 @@
 #ifdef CONFIG_USB_MTP
 #include "interfaces/usb_files.h"
 #endif
+#ifdef CONFIG_FILE_BROWSER
+#include "core/fs.h"
+#endif
 #ifdef CONFIG_APRS
 #include "protocols/data/aprs.h"
 #endif
@@ -314,6 +317,9 @@ const char *menu_items[] =
 #endif
 #ifdef CONFIG_EVENT_LOG
     "Last heard",
+#endif
+#ifdef CONFIG_FILE_BROWSER
+    "Files",
 #endif
     "Settings",
     "Info",
@@ -2881,6 +2887,11 @@ void ui_updateFSM(bool *sync_rtx)
     if(state.foxActive && (state.ui_screen != FOX_HUNT))
         _ui_foxhuntExit();
 #endif
+#ifdef CONFIG_FILE_BROWSER
+    // However the screen was left, its state goes with it
+    if((ui_state.files != NULL) && (state.ui_screen != FILE_BROWSER))
+        _ui_filesExit(&ui_state);
+#endif
 
     // The host link changed the radio state: reconfigure the rtx
     if(event.type == EVENT_HOST)
@@ -3598,6 +3609,12 @@ void ui_updateFSM(bool *sync_rtx)
                             }
                             break;
 #endif
+#ifdef CONFIG_FILE_BROWSER
+                        case M_FILES:
+                            if(_ui_filesEnter(&ui_state) == 0)
+                                state.ui_screen = FILE_BROWSER;
+                            break;
+#endif
                         case M_SETTINGS:
                             state.ui_screen = MENU_SETTINGS;
                             break;
@@ -3961,6 +3978,40 @@ void ui_updateFSM(bool *sync_rtx)
                     _ui_m17BertKey(msg, sync_rtx);
                 }
                 break;
+#endif
+#ifdef CONFIG_FILE_BROWSER
+            case FILE_BROWSER:
+            {
+                // A new name is typed with the keypad text input
+                char *name = _ui_filesRenameBuffer(&ui_state);
+                if(name == NULL)
+                {
+                    if(!_ui_filesKey(&ui_state, msg))
+                    {
+                        _ui_filesExit(&ui_state);
+                        _ui_menuBack(MENU_TOP);
+                    }
+                }
+                else if(msg.keys & KEY_ENTER)
+                {
+                    _ui_textInputConfirm(name);
+                    _ui_filesRenameEnd(&ui_state, true);
+                }
+                else if(msg.keys & KEY_ESC)
+                {
+                    _ui_filesRenameEnd(&ui_state, false);
+                }
+                else if(msg.keys & KEY_UP || msg.keys & KEY_DOWN ||
+                        msg.keys & KEY_LEFT || msg.keys & KEY_RIGHT)
+                {
+                    _ui_textInputDel(name);
+                }
+                else if(input_isCharPressed(msg))
+                {
+                    _ui_textInputKeypad(name, FS_NAME_MAX, msg, false);
+                }
+                break;
+            }
 #endif
             // Info menu screen
             case MENU_INFO:
@@ -5799,6 +5850,11 @@ bool ui_updateGUI()
 #ifdef CONFIG_M17_BERT
         case M17_BERT:
             _ui_drawM17Bert();
+            break;
+#endif
+#ifdef CONFIG_FILE_BROWSER
+        case FILE_BROWSER:
+            _ui_drawFiles(&ui_state);
             break;
 #endif
         // Low battery screen

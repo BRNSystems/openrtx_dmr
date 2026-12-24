@@ -110,6 +110,9 @@ enum uiScreen
 #ifdef CONFIG_USB_MTP
     SETTINGS_USB_FILES,
 #endif
+#ifdef CONFIG_FILE_BROWSER
+    FILE_BROWSER,
+#endif
     LOW_BAT
 };
 
@@ -168,6 +171,9 @@ enum menuItems
 #endif
 #ifdef CONFIG_EVENT_LOG
     M_LAST_HEARD,
+#endif
+#ifdef CONFIG_FILE_BROWSER
+    M_FILES,
 #endif
     M_SETTINGS,
     M_INFO,
@@ -624,6 +630,10 @@ typedef struct ui_state_t
     // Band scope screen, on the heap while it is open, ui_scope.c
     struct scopeView *scope;
 #endif
+#ifdef CONFIG_FILE_BROWSER
+    // File browser screen, on the heap while it is open, ui_files.c
+    struct fileBrowser *files;
+#endif
 }
 ui_state_t;
 
@@ -1070,6 +1080,54 @@ void _ui_foxhuntStatus(void);
  * Draw the fox hunt screen.
  */
 void _ui_drawFoxhunt(void);
+#endif
+
+#ifdef CONFIG_FILE_BROWSER
+/**
+ * Open the file browser at the root of the volume.
+ *
+ * @param ui_state: the UI state, which keeps the browser's state.
+ * @return 0, or -ENOMEM without memory for it.
+ */
+int _ui_filesEnter(ui_state_t *ui_state);
+
+/**
+ * Close the file browser and free its state.
+ *
+ * @param ui_state: the UI state.
+ */
+void _ui_filesExit(ui_state_t *ui_state);
+
+/**
+ * Handle a key on the file browser screen, while not renaming.
+ *
+ * @param ui_state: the UI state.
+ * @param msg: the key event.
+ * @return false when the screen is to be left (Esc at the root).
+ */
+bool _ui_filesKey(ui_state_t *ui_state, const kbd_msg_t msg);
+
+/**
+ * @param ui_state: the UI state.
+ * @return the name being typed, for the keypad text input, while renaming;
+ * NULL otherwise.
+ */
+char *_ui_filesRenameBuffer(ui_state_t *ui_state);
+
+/**
+ * End the typing of a new name.
+ *
+ * @param ui_state: the UI state.
+ * @param confirm: rename to the typed name, else keep the old one.
+ */
+void _ui_filesRenameEnd(ui_state_t *ui_state, const bool confirm);
+
+/**
+ * Draw the file browser screen.
+ *
+ * @param ui_state: the UI state.
+ */
+void _ui_drawFiles(const ui_state_t *ui_state);
 #endif
 
 #endif /* UI_DEFAULT_H */
