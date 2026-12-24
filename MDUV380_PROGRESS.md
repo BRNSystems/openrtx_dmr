@@ -17,7 +17,11 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   Flashed to the radio as `openrtx_mduv3x0p_mod` at the user's request.
   Settings reset to defaults on this first boot (struct grew). Voice prompts
   not regenerated (spoken prompts may be wrong). File system: not formatted,
-  TYT codeplug used until `rtxctl.py migrate`. Next: the steps under
+  Then `c5ae3cf4` (rtx thread stack 512 B → 2 kB: switching to OOK
+  overflowed it and restarted the radio) flashed; OOK to be retested.
+  **The radio's file system was formatted at the user's request, without
+  a backup**: the TYT codeplug is gone, calibration (security registers)
+  kept, channels come from `/cps/` (empty). Next: the steps under
   "Stopped for the usage limit" below.
 
 - **State (2026-12-23, evening):** M1 flashed on the radio
@@ -150,6 +154,10 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   5. Queued: host link completion 0x70-0x74, SSTV picture save to the fs,
      all storage to the fs (incl. the TYT user DB), APRS state CCM to the heap,
      M12, M13. Rule: an undecided choice becomes a setting.
+  6. Queued (user, 2026-12-24): a simple file browser on the radio, as a
+     menu screen to list directories, show sizes, delete and rename. Also
+     a faster backup (pyserial timeout, larger reads; 16 MB --verify takes
+     about an hour now), and measuring the rtx stack with `rtxctl.py stacks`.
 - **Thread status (2026-12-23 23:55, session near its usage limit):** each
   branch has its own notes in `docs/progress/<branch>.md`; worktrees are in
   `.claude/worktrees/agent-*` (`git worktree list`).
