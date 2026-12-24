@@ -36,6 +36,9 @@ enum Mod17Flags {
 /* Channel scan, core/scan.h */
 #define CONFIG_SCAN
 
+/* A/B sides and dual watch, core/dualwatch.h */
+#define CONFIG_DUAL_WATCH
+
 #ifdef __cplusplus
 }
 #endif
