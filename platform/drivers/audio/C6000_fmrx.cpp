@@ -7,6 +7,7 @@
 #include "drivers/audio/C6000_fmrx.h"
 #include "drivers/audio/C6000_halves.hpp"
 #include "drivers/audio/stm32_adc.h"
+#include "drivers/audio/stm32_i2s.h"
 #include "interfaces/delays.h"
 #include "peripherals/gpio.h"
 #include "hwconfig.h"
@@ -17,6 +18,16 @@
 static constexpr uint32_t FM_COPY_RATE = 8000;
 /// Buffer sizes are a multiple of this: each chip half fits a stream half.
 static constexpr size_t BLOCK_SAMPLES = 2 * HR_C6000::FM_COPY_HALF_SAMPLES;
+
+/*
+ * Driver of the streams at other rates: the I2S RX tap where the radio has
+ * it, as an unmodified radio gets no RF audio on the ADC, else the ADC.
+ */
+#ifdef CONFIG_RX_TAP_I2S
+static const struct audioDriver *const otherRates = &stm32_i2s_audio_driver;
+#else
+static const struct audioDriver *const otherRates = &stm32_adc_audio_driver;
+#endif
 
 static C6000Halves halves;
 static struct streamCtx *fmCtx;  ///< Stream fed by the FM copy, if any.
@@ -246,11 +257,11 @@ static int router_start(const uint8_t instance, const void *config,
                         struct streamCtx *ctx)
 {
     if (ctx->sampleRate != FM_COPY_RATE) {
-        // A stream slot once used for the FM copy, now reused for the ADC
+        // A stream slot once used for the FM copy, now reused for another rate
         if (ctx == fmCtx)
             fmCtx = NULL;
 
-        return stm32_adc_audio_driver.start(instance, config, ctx);
+        return otherRates->start(instance, config, ctx);
     }
 
     int ret = fmrx_start(ctx);
@@ -263,7 +274,7 @@ static int router_start(const uint8_t instance, const void *config,
 static int router_data(struct streamCtx *ctx, stream_sample_t **buf)
 {
     if (ctx != fmCtx)
-        return stm32_adc_audio_driver.data(ctx, buf);
+        return otherRates->data(ctx, buf);
 
     return fmrx_data(ctx, buf);
 }
@@ -271,7 +282,7 @@ static int router_data(struct streamCtx *ctx, stream_sample_t **buf)
 static int router_sync(struct streamCtx *ctx, uint8_t dirty)
 {
     if (ctx != fmCtx)
-        return stm32_adc_audio_driver.sync(ctx, dirty);
+        return otherRates->sync(ctx, dirty);
 
     return fmrx_sync(ctx, dirty);
 }
@@ -279,7 +290,7 @@ static int router_sync(struct streamCtx *ctx, uint8_t dirty)
 static void router_stop(struct streamCtx *ctx)
 {
     if (ctx != fmCtx) {
-        stm32_adc_audio_driver.stop(ctx);
+        otherRates->stop(ctx);
         return;
     }
 
@@ -289,7 +300,7 @@ static void router_stop(struct streamCtx *ctx)
 static void router_terminate(struct streamCtx *ctx)
 {
     if (ctx != fmCtx) {
-        stm32_adc_audio_driver.terminate(ctx);
+        otherRates->terminate(ctx);
         return;
     }
 

@@ -139,8 +139,12 @@ const struct audioDevice inputDevices[] =
     {NULL,                    0,                 0,              SOURCE_MCU},
     #if defined(CONFIG_HRC6000_FMCOPY) && defined(PLATFORM_MDUV3x0) \
         && !defined(CONFIG_MCU_AUDIO_MOD)
-    // 8 kHz streams from the HR_C6000 FM copy, the others from the ADC
+    // 8 kHz streams from the HR_C6000 FM copy, the others from the I2S tap
+    #ifdef CONFIG_RX_TAP_I2S
+    {&C6000_fmrx_audio_driver, (const void *) STM32_I2S_RX_TAP, 0, SOURCE_RTX},
+    #else
     {&C6000_fmrx_audio_driver, (const void *) 13, STM32_ADC_ADC2, SOURCE_RTX},
+    #endif
     #elif defined(CONFIG_RX_TAP_I2S)
     // Unmodified MD-UV380: FM receive audio from the HR_C6000 over I2S
     {&stm32_i2s_audio_driver, (const void *) STM32_I2S_RX_TAP, 0, SOURCE_RTX},

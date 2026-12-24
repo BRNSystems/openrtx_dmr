@@ -17,8 +17,9 @@ extern "C" {
 /**
  * Input driver for SOURCE_RTX on stock MD-UV3x0 radios. An 8 kHz stream
  * delivers the HR_C6000's own FM demodulator output (0-2.75 kHz, flat),
- * read from the chip's FM copy RAM; any other stream is passed to the ADC
- * driver, whose instance and configuration are the device's. The buffer
+ * read from the chip's FM copy RAM; any other stream is passed to the I2S
+ * RX tap driver with CONFIG_RX_TAP_I2S, else to the ADC driver, whose
+ * instance and configuration are the device's. The buffer
  * size is a multiple of 512 samples. Single instance. Design in
  * docs/specs/hrc6000-fm-copy.md.
  */
