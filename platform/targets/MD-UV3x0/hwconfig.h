@@ -87,6 +87,13 @@ extern const struct Adc adc1;
 #define CONFIG_BASEBAND_RX_HALF 256
 #endif
 
+#ifdef CONFIG_M17_CHIP
+#define CONFIG_M17
+#endif
+#ifdef CONFIG_YSF_CHIP
+#define CONFIG_YSF
+#endif
+
 /* Device supports DMR mode (proof of concept, needs the TYT codec image) */
 #define CONFIG_DMR
 #define CONFIG_RTTY
