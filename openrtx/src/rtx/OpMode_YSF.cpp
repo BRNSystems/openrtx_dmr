@@ -52,6 +52,11 @@ OpMode_YSF::OpMode_YSF()
     , callActive(false)
     , invertTxPhase(false)
     , invertRxPhase(false)
+#ifdef CONFIG_CHIP_MODEM_ONLY
+    , chipPath(true)
+#elif defined(CONFIG_CHIP_MODEM)
+    , chipPath(false)
+#endif
 {
 }
 
@@ -63,6 +68,10 @@ OpMode_YSF::~OpMode_YSF()
 void OpMode_YSF::enable()
 {
     codecOk = (dmrCodec_init(&ambe_ops) == 0);
+#ifdef CONFIG_YSF_CHIP
+    modulator.setChipPath(chipPath);
+    demodulator.setChipPath(chipPath);
+#endif
     modulator.init();
     demodulator.init();
     decoder.reset();
@@ -90,6 +99,27 @@ void OpMode_YSF::disable()
     platform_ledOff(RED);
 }
 
+#ifdef CONFIG_YSF_CHIP
+void OpMode_YSF::chipSettings(const rtxStatus_t *const status)
+{
+    const bool chip = (status->chipPath != 0);
+    if ((chip != chipPath) && (status->opStatus != TX)) {
+        disable();
+        chipPath = chip;
+        enable();
+    }
+
+    if (chipPath == false)
+        return;
+
+    const hwInfo_t *hwinfo = platform_getHwInfo();
+    const bool vhf = (status->rxFrequency <= (hwinfo->vhf_maxFreq * 1000000U));
+    invertTxPhase = (status->chipTxInvert != 0);
+    invertRxPhase = (vhf ? status->chipRxInvVhf : status->chipRxInvUhf) != 0;
+    demodulator.setChipGain(status->chipRxGain);
+}
+#endif
+
 void OpMode_YSF::update(rtxStatus_t *const status, const bool newCfg)
 {
     (void)newCfg;
@@ -98,11 +128,13 @@ void OpMode_YSF::update(rtxStatus_t *const status, const bool newCfg)
     // As M17: TX inverted on the MDx radios, RX on the VHF ones
     invertTxPhase = true;
     invertRxPhase = (platform_getHwInfo()->vhf_band == 1);
-#ifdef CONFIG_YSF_CHIP
-    // The radio's own modem: no inverting analog stage on either side
-    invertTxPhase = false;
-    invertRxPhase = false;
 #endif
+#ifdef CONFIG_YSF_CHIP
+    // The radio's own modem: inverted as set, by default not at all
+    chipSettings(status);
+#endif
+#ifdef CONFIG_DEVIATION_SETTINGS
+    modulator.setDeviation(status->ysfDeviationHz);
 #endif
 
     switch (status->opStatus) {

@@ -72,6 +72,15 @@ public:
 
 private:
     /**
+     * Follow the settings of the radio's modem: change between it and the
+     * MCU baseband outside TX, by disabling and enabling the mode again,
+     * and set its phase inversions and receive gain.
+     *
+     * @param status: current RTX status.
+     */
+    void chipSettings(const rtxStatus_t *const status);
+
+    /**
      * Stopped: start receiving, or transmitting on PTT.
      */
     void offState(rtxStatus_t *const status);
@@ -126,6 +135,9 @@ private:
     bool callActive;                            ///< Voice call being received.
     bool invertTxPhase;                         ///< TX baseband inversion.
     bool invertRxPhase;                         ///< RX baseband inversion.
+#ifdef CONFIG_CHIP_MODEM
+    bool chipPath;                              ///< Through the modem.
+#endif
 };
 
 #endif // OPMODE_YSF_H
