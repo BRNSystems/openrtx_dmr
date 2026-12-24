@@ -267,7 +267,7 @@ void Decoder::decode(const int16_t frequency)
         curScan = scan;
         curX = x;
     } else if (x != curX) {
-        flushPixel();
+        storePixel();
         curX = x;
     }
 
@@ -321,7 +321,7 @@ bool Decoder::searchSync()
     return true;
 }
 
-void Decoder::flushPixel()
+void Decoder::storePixel()
 {
     if (accCount == 0)
         return;
@@ -337,7 +337,7 @@ void Decoder::closeScan()
     if (curScan < 0)
         return;
 
-    flushPixel();
+    storePixel();
     const uint8_t emit = current->scans[curScan].emit;
     curScan = -1;
     if (emit != 0)
