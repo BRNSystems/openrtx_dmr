@@ -21,6 +21,7 @@
 #include "core/rssi.h"
 #include "core/scan.h"
 #include "core/dualwatch.h"
+#include "core/sstv_save.h"
 #include "rtx/rtx.h"
 #include <errno.h>
 #ifdef CONFIG_SETTINGS_FILE
@@ -88,6 +89,18 @@ static void checkTuningSettings(settings_t *s)
         s->ysfPreamble = default_settings.ysfPreamble;
 }
 
+/*
+ * Replace SSTV saver settings out of range, as an erased field, by their
+ * defaults.
+ */
+static void checkSstvSettings(settings_t *s)
+{
+    if (s->sstv_save >= SSTV_SAVE_MODES)
+        s->sstv_save = default_settings.sstv_save;
+    if (s->sstv_keep >= SSTV_SAVE_KEEPS)
+        s->sstv_keep = default_settings.sstv_keep;
+}
+
 void state_init()
 {
     pthread_mutex_init(&state_mutex, NULL);
@@ -120,6 +133,7 @@ void state_init()
     }
 
     checkTuningSettings(&state.settings);
+    checkSstvSettings(&state.settings);
 
 #ifdef CONFIG_RSSI_CAL
     // A block saved before the dBm squelch existed

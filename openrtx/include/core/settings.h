@@ -250,6 +250,9 @@ typedef struct
             m17CmdLength   : 2,          // enum m17CmdLength
             m17BusyWait    : 2,          // enum m17BusyWait
             _reservedM13a  : 3;
+    uint8_t sstv_save      : 2,          // enum sstvSaveMode, core/sstv_save.h
+            sstv_keep      : 3,          // Pictures kept, sstvSave_keepCount()
+            _reservedSv1   : 3;
 }
 __attribute__((packed)) settings_t;
 
@@ -442,6 +445,9 @@ static const settings_t default_settings =
     M17_CMD_SEND_PTT,             // M17 reflector commands on the next PTT
     M17_CMD_LENGTH_12,            // M17 command sent at once: 12 frames
     M17_BUSY_WAIT_5S,             // M17 messages wait up to 5 s for the channel
+    0,                            // not used
+    0,                            // SSTV pictures not saved (SSTV_SAVE_OFF)
+    2,                            // 20 SSTV pictures kept
     0,                            // not used
 };
 

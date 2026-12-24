@@ -12,11 +12,15 @@
 #include <cstring>
 #include <set>
 #include <string>
+#include <unistd.h>
 #include <vector>
 
 #include "core/fs.h"
 #include "core/sstv_file.h"
+#include "core/sstv_save.h"
+#include "core/state.h"
 #include "interfaces/nvmem.h"
+#include "rtx/sstv_rx.h"
 
 /*
  * The pictures go to the emulator's file system volume, as in the file
@@ -279,4 +283,192 @@ TEST_CASE("SSTV file: scan, prune and list", "[sstv][file]")
     REQUIRE(sstvFile_prune(0) == 2);
     REQUIRE(sstvFile_scan(&scan) == 0);
     REQUIRE(scan.count == 0);
+}
+
+/*
+ * The saver end to end: pictures go through the receiver's row queue, as the
+ * decoder thread hands them over, and the saver thread writes them.
+ */
+
+static constexpr unsigned ROW_PAUSE_US = 3000; ///< Between rows, < a row time.
+
+// Row y as the decoder gives it: red x, green y, blue 255 - x
+static std::vector<uint8_t> rgbRow(const uint16_t y)
+{
+    std::vector<uint8_t> rgb(3 * SSTV_RX_WIDTH);
+
+    for (size_t x = 0; x < SSTV_RX_WIDTH; x++) {
+        rgb[3 * x] = (uint8_t)x;
+        rgb[3 * x + 1] = (uint8_t)y;
+        rgb[3 * x + 2] = (uint8_t)(255 - x);
+    }
+
+    return rgb;
+}
+
+static std::vector<uint16_t> rgb565Row(const uint16_t y)
+{
+    const std::vector<uint8_t> rgb = rgbRow(y);
+    std::vector<uint16_t> row(SSTV_RX_WIDTH);
+
+    for (size_t x = 0; x < SSTV_RX_WIDTH; x++)
+        row[x] = ((rgb[3 * x] >> 3) << 11) | ((rgb[3 * x + 1] >> 2) << 5)
+               | (rgb[3 * x + 2] >> 3);
+
+    return row;
+}
+
+static void waitSaver()
+{
+    for (int i = 0; (i < 2000) && sstvSave_busy(); i++)
+        usleep(1000);
+    REQUIRE_FALSE(sstvSave_busy());
+}
+
+// Receive rows first to last, skipping skip; end the picture if end is set
+static void receive(const char *mode, const uint16_t first, const uint16_t last,
+                    const int skip, const bool end)
+{
+    sstvRx_header(44, mode);
+    for (uint16_t y = first; y <= last; y++) {
+        if (y == skip)
+            continue;
+        sstvRx_pushRow(y, rgbRow(y).data(), SSTV_RX_WIDTH);
+        usleep(ROW_PAUSE_US);
+        // The UI drains the row queue meanwhile
+        sstvRx_popRows([](uint16_t, const uint16_t *) {});
+    }
+    if (end)
+        sstvRx_end();
+}
+
+static void startSaver(const uint8_t mode, const uint8_t keep)
+{
+    static bool attached = false;
+
+    freshVolume();
+    if (!attached) {
+        sstvSave_init();
+        REQUIRE(sstvRx_open() == 0);
+        attached = true;
+    }
+    state.settings.sstv_save = mode;
+    state.settings.sstv_keep = keep;
+}
+
+static std::set<std::string> pictures()
+{
+    struct sstvFileName names[SSTV_FILE_HEIGHT];
+    std::set<std::string> out;
+
+    const int n = sstvFile_list(names, SSTV_FILE_HEIGHT);
+    REQUIRE(n >= 0);
+    for (int i = 0; i < n; i++)
+        out.insert(names[i].name);
+
+    return out;
+}
+
+TEST_CASE("SSTV saver: a picture with a gap, ended early", "[sstv][save]")
+{
+    startSaver(SSTV_SAVE_ON, 2);
+    struct sstvSaveStats before;
+    sstvSave_getStats(&before);
+
+    receive("M1", 0, 39, 7, true);
+    waitSaver();
+
+    REQUIRE(pictures() == std::set<std::string>{ "00001_m1.bmp" });
+    const std::string data = readFile("/sstv/00001_m1.bmp");
+    REQUIRE(data.size() == SSTV_FILE_BYTES);
+
+    struct fsFile *f;
+    std::vector<uint16_t> row(SSTV_FILE_WIDTH);
+    const std::vector<uint16_t> black(SSTV_FILE_WIDTH, 0);
+    REQUIRE(sstvFile_open(&f, "00001_m1.bmp") == 0);
+    for (uint16_t y = 0; y < SSTV_FILE_HEIGHT; y++) {
+        REQUIRE(sstvFile_readRow(f, y, row.data()) == 0);
+        if ((y == 7) || (y > 39))
+            REQUIRE(row == black);
+        else
+            REQUIRE(row == rgb565Row(y));
+    }
+    REQUIRE(fs_close(f) == 0);
+
+    struct sstvSaveStats after;
+    sstvSave_getStats(&after);
+    REQUIRE(after.saved == before.saved + 1);
+    REQUIRE(after.droppedRows == before.droppedRows);
+}
+
+TEST_CASE("SSTV saver: too short pictures are not kept", "[sstv][save]")
+{
+    startSaver(SSTV_SAVE_ON, 2);
+    struct sstvSaveStats before;
+    sstvSave_getStats(&before);
+
+    // A false header: a few rows only
+    receive("R36", 0, SSTV_SAVE_MIN_ROWS - 2, -1, true);
+    waitSaver();
+    REQUIRE(pictures().empty());
+
+    // Full only: 100 rows are not enough, 125 are
+    state.settings.sstv_save = SSTV_SAVE_FULL;
+    receive("S1", 0, 99, -1, true);
+    waitSaver();
+    REQUIRE(pictures().empty());
+    receive("S1", 0, 124, -1, true);
+    waitSaver();
+    REQUIRE(pictures() == std::set<std::string>{ "00001_s1.bmp" });
+
+    struct sstvSaveStats after;
+    sstvSave_getStats(&after);
+    REQUIRE(after.discarded == before.discarded + 2);
+    REQUIRE(after.saved == before.saved + 1);
+}
+
+TEST_CASE("SSTV saver: off saves nothing", "[sstv][save]")
+{
+    startSaver(SSTV_SAVE_OFF, 2);
+
+    receive("M1", 0, 30, -1, false);
+    REQUIRE_FALSE(sstvSave_busy());
+    sstvRx_end();
+    struct fsInfo info;
+    REQUIRE(fs_stat("/sstv", &info) == -ENOENT);
+}
+
+TEST_CASE("SSTV saver: the oldest pictures go beyond the count kept",
+          "[sstv][save]")
+{
+    startSaver(SSTV_SAVE_ON, 0);
+    REQUIRE(sstvSave_keepCount(0) == 5);
+    REQUIRE(sstvSave_keepCount(4) == 100);
+    REQUIRE(sstvSave_keepCount(7) == 100);
+
+    for (int i = 0; i < 7; i++) {
+        receive("M2", 0, SSTV_SAVE_MIN_ROWS, -1, true);
+        waitSaver();
+    }
+
+    REQUIRE(pictures()
+            == std::set<std::string>{ "00003_m2.bmp", "00004_m2.bmp",
+                                      "00005_m2.bmp", "00006_m2.bmp",
+                                      "00007_m2.bmp" });
+}
+
+TEST_CASE("SSTV saver: a new picture closes the one being written",
+          "[sstv][save]")
+{
+    startSaver(SSTV_SAVE_ON, 2);
+
+    // No end between the pictures: a VIS header in the middle of a picture
+    receive("M1", 0, 20, -1, false);
+    receive("PD120", 0, 30, -1, true);
+    waitSaver();
+
+    REQUIRE(pictures()
+            == std::set<std::string>{ "00001_m1.bmp", "00002_pd120.bmp" });
+    REQUIRE(readFile("/sstv/00001_m1.bmp").size() == SSTV_FILE_BYTES);
+    REQUIRE(readFile("/sstv/00002_pd120.bmp").size() == SSTV_FILE_BYTES);
 }
