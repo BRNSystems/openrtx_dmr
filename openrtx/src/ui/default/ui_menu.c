@@ -458,17 +458,32 @@ int _ui_getSettingsGPSValueName(char *buf, uint8_t max_len, uint8_t index)
 }
 #endif
 
+/* The UI state of the radio settings drawn, for the list's getters. */
+static const ui_state_t *radioUi;
+
 int _ui_getRadioEntryName(char *buf, uint8_t max_len, uint8_t index)
 {
-    if(index >= settings_radio_num) return -1;
-    sniprintf(buf, max_len, "%s", settings_radio_items[index]);
+    if(index >= _ui_radioCount(radioUi)) return -1;
+    if(radioUi->radio_section == RADIO_SECTION_LIST)
+    {
+        sniprintf(buf, max_len, "%s", _ui_radioSectionName(index));
+        return 0;
+    }
+    sniprintf(buf, max_len, "%s",
+              settings_radio_items[_ui_radioItem(radioUi, index)]);
     return 0;
 }
 
 int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
 {
-    if(index >= settings_radio_num)
+    if(index >= _ui_radioCount(radioUi))
         return -1;
+    if(radioUi->radio_section == RADIO_SECTION_LIST)
+    {
+        buf[0] = '\0';
+        return 0;
+    }
+    index = _ui_radioItem(radioUi, index);
 
     // Only returning the sign
     if(index == R_DIRECTION)
@@ -2456,13 +2471,21 @@ void _ui_drawSettingsUsbFiles(void)
 void _ui_drawSettingsRadio(ui_state_t* ui_state)
 {
     gfx_clearScreen();
+    radioUi = ui_state;
 
-    // Print "Radio Settings" on top bar
-    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-              color_white, currentLanguage->radioSettings);
+    // "Radio Settings" on top, or the section entered
+    if (ui_state->radio_section == RADIO_SECTION_LIST)
+        gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+                  color_white, currentLanguage->radioSettings);
+    else
+        gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+                  color_white, "%s",
+                  _ui_radioSectionName(ui_state->radio_section));
 
     // Handle the special case where a frequency is being input
-    if ((ui_state->menu_selected == R_OFFSET) && (ui_state->edit_mode))
+    if ((ui_state->radio_section != RADIO_SECTION_LIST)
+        && (_ui_radioItem(ui_state, ui_state->menu_selected) == R_OFFSET)
+        && (ui_state->edit_mode))
     {
         char buf[17] = { 0 };
         uint16_t rect_width = CONFIG_SCREEN_WIDTH - (layout.horizontal_pad * 2);
