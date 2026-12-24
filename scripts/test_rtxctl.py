@@ -260,6 +260,16 @@ class DualWatch(unittest.TestCase):
         self.assertEqual(rtxctl.CMD_DUAL_WATCH, 0x61)
         self.assertEqual(rtxctl.EVT_DUAL_WATCH, 0x4B)
 
+    def test_settings_round_trip(self):
+        raw = struct.pack("<BBHHHHBB", 1, 1, 3000, 1500, 2000, 90, 2, 1)
+        st = rtxctl.parse_dual_settings(raw)
+        self.assertEqual((st["on"], st["mode"], st["alert"], st["ptt"]),
+                         ("on", "stay", "never", "heard"))
+        self.assertEqual((st["hold"], st["settle"]), (2.0, 0.09))
+        self.assertEqual(rtxctl.build_dual_settings(st), raw)
+        self.assertIn("settle 90 ms",
+                      rtxctl.format_dual_settings(st))
+
     def test_parser(self):
         args = rtxctl.build_parser().parse_args(
             ["dual", "set", "--mode", "stay", "--quiet", "2.5"])

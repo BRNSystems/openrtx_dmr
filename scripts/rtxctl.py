@@ -652,6 +652,39 @@ def format_dual_status(st: dict) -> str:
             f"{st['last']} (#{st['count']})")
 
 
+DUAL_ALERTS = {"once": 0, "every": 1, "never": 2}
+DUAL_PTTS = {"shown": 0, "heard": 1}
+DUAL_SETTINGS_FORMAT = "<BBHHHHBB"
+
+
+def parse_dual_settings(payload: bytes) -> dict:
+    """Response of DUAL_GET: times in seconds, choices by name."""
+    on, mode, quiet, interval, hold, settle, alert, ptt = struct.unpack(
+        DUAL_SETTINGS_FORMAT, payload[:12])
+    names = {v: k for k, v in DUAL_ALERTS.items()}
+    return {"on": "on" if on else "off", "mode": "stay" if mode else "switch",
+            "quiet": quiet / 1000, "interval": interval / 1000,
+            "hold": hold / 1000, "settle": settle / 1000,
+            "alert": names.get(alert, "once"),
+            "ptt": "heard" if ptt else "shown"}
+
+
+def build_dual_settings(st: dict) -> bytes:
+    """Payload of DUAL_SET after the operation byte."""
+    return struct.pack(DUAL_SETTINGS_FORMAT, st["on"] == "on",
+                       DUAL_MODES[st["mode"]], round(st["quiet"] * 1000),
+                       round(st["interval"] * 1000), round(st["hold"] * 1000),
+                       round(st["settle"] * 1000), DUAL_ALERTS[st["alert"]],
+                       DUAL_PTTS[st["ptt"]])
+
+
+def format_dual_settings(st: dict) -> str:
+    return (f"dual watch {st['on']}, {st['mode']}, quiet {st['quiet']:g} s, "
+            f"interval {st['interval']:g} s, hold {st['hold']:g} s, settle "
+            f"{st['settle'] * 1000:g} ms, alert {st['alert']}, PTT while "
+            f"holding on the side {st['ptt']}")
+
+
 def cmd_dual(link: Link, args) -> None:
     """A/B sides and dual watch."""
     op = args.op
@@ -664,24 +697,18 @@ def cmd_dual(link: Link, args) -> None:
     elif op in ("on", "off"):
         link.command(CMD_DUAL_WATCH, bytes([DUAL_ENABLE, op == "on"]))
     elif op == "get":
-        on, mode, quiet, interval = struct.unpack(
-            "<BBHH", link.command(CMD_DUAL_WATCH, bytes([DUAL_GET])))
-        print(f"dual watch {'on' if on else 'off'}, "
-              f"{'stay' if mode else 'switch'}, quiet {quiet / 1000:g} s, "
-              f"interval {interval / 1000:g} s")
+        print(format_dual_settings(parse_dual_settings(
+            link.command(CMD_DUAL_WATCH, bytes([DUAL_GET])))))
     elif op == "set":
-        on, mode, quiet, interval = struct.unpack(
-            "<BBHH", link.command(CMD_DUAL_WATCH, bytes([DUAL_GET])))
-        if args.on is not None:
-            on = args.on == "on"
-        if args.mode is not None:
-            mode = DUAL_MODES[args.mode]
-        if args.quiet is not None:
-            quiet = round(args.quiet * 1000)
-        if args.interval is not None:
-            interval = round(args.interval * 1000)
-        link.command(CMD_DUAL_WATCH, struct.pack("<BBBHH", DUAL_SET, on,
-                                                 mode, quiet, interval))
+        st = parse_dual_settings(link.command(CMD_DUAL_WATCH,
+                                              bytes([DUAL_GET])))
+        for name in ("on", "mode", "quiet", "interval", "hold", "settle",
+                     "alert", "ptt"):
+            value = getattr(args, name)
+            if value is not None:
+                st[name] = value
+        link.command(CMD_DUAL_WATCH, bytes([DUAL_SET])
+                     + build_dual_settings(st))
     elif op == "monitor":
         link.set_events(EVENTS_DUAL_WATCH)
         print("dual watch changes, ctrl-C to stop", file=sys.stderr)
@@ -1375,6 +1402,18 @@ def build_parser() -> argparse.ArgumentParser:
                    "(0.5-10, 0.1 steps)")
     p.add_argument("--interval", type=float,
                    help="set: seconds between peeks (0.5-10, 0.1 steps)")
+    p.add_argument("--hold", type=float,
+                   help="set: switch mode, seconds on the other side after "
+                   "its signal drops (0.5-10, 0.1 steps)")
+    p.add_argument("--settle", type=float,
+                   help="set: seconds after a retune before the receiver is "
+                   "trusted (0.03-0.5, 0.01 steps)")
+    p.add_argument("--alert", choices=list(DUAL_ALERTS),
+                   help="set: stay mode, beep once per signal, on every "
+                   "peek, or never")
+    p.add_argument("--ptt", choices=list(DUAL_PTTS),
+                   help="set: PTT while holding the other side transmits on "
+                   "the side shown, or on the side heard")
     p.set_defaults(func=cmd_dual)
 
     p = sub.add_parser("power", help="set the TX power, in mW")
