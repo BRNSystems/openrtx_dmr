@@ -115,6 +115,10 @@ void fbrowser_errorText(char *buf, const int err)
         { -ENOSPC, "No space" },
         { -EIO, "I/O error" },
         { -ENODEV, "No file system" },
+        { -EILSEQ, "Not text" },
+        { -EFBIG, "Too large" },
+        { -ENOTSUP, "Not supported" },
+        { -ENOMEM, "No memory" },
     };
 
     for (size_t i = 0; i < ARRAY_SIZE(texts); i++) {
