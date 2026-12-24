@@ -540,7 +540,7 @@ a fourth widens it to u32, keeping a one-byte payload valid.
 | 0x31 | NVM_READ | area u8, offset u32, length u16 (1–512) | the bytes |
 | 0x32 | NVM_ERASE | area u8, offset u32 (erase-unit aligned) | — (ENOTSUP without erase, EBUSY in TX) |
 | 0x33 | NVM_WRITE | area u8, offset u32, bytes (1–256) | — (ENOTSUP if read only, EBUSY in TX) |
-| 0x65 | C6000 | op u8, then: 0x00 STATUS —; 0x01 GET_DEVIATION mode u8; 0x02 SET_DEVIATION mode u8, Hz u16 (0 default) | STATUS: 26 bytes, see 3.5; GET_DEVIATION: Hz in use u16, default u16, Mod1 u8, Mod2 u8, clipped u8; SET: — (ERANGE out of 500–5000 Hz). ENOTSUP without the chip flags or for another mode |
+| 0x65 | C6000 | op u8, then: 0x00 STATUS —; 0x01 GET_DEVIATION mode u8; 0x02 SET_DEVIATION mode u8, Hz u16 (0 default); 0x03 GET_OPTIONS —; 0x04 SET_OPTIONS 8 × u8 | STATUS: 26 bytes, see 3.5; GET_DEVIATION: setting Hz u16, default u16, Mod1 u8, Mod2 u8, clipped u8 (the last three 0 off the modem); SET_DEVIATION: — (ERANGE out of 1000–4000 Hz); GET_OPTIONS: selectable u8, then path, RX invert VHF, RX invert UHF, TX invert, RX gain 1–7, idle, dibits, timeout (u8 each); SET_OPTIONS: — (EINVAL out of range). ENOTSUP for an op the build lacks or another mode |
 
 Notes:
 
@@ -558,11 +558,18 @@ Notes:
   answer EINVAL. An area with the erase flag must be erased (one erase unit
   per command, up to 0.4 s for a 4 kB sector: Winbond W25Q128FV datasheet,
   AC electrical characteristics, tSE) before it is written.
-- C6000 (M9, `docs/specs/digital-on-stock.md`) is on the radios without the
-  mod built with `CONFIG_M17_CHIP` or `CONFIG_YSF_CHIP`. SET_DEVIATION holds
-  until restart and reconfigures the radio at once; GET_DEVIATION gives the
+- C6000 (M9, `docs/specs/digital-on-stock.md`): STATUS and the options are
+  in builds with `CONFIG_M17_CHIP` or `CONFIG_YSF_CHIP`, stock or mod; the
+  deviations in every MD-UV3x0 build and the emulator
+  (`CONFIG_DEVIATION_SETTINGS`), for M17 (3), YSF (11) and DMR (2).
+  SET_DEVIATION and SET_OPTIONS write the menu settings (`settings_t`),
+  saved as any setting, and reconfigure the radio at once; a path change
+  waits for the end of a TX. GET_DEVIATION gives, through the modem, the
   values for the current TX frequency, from the DMR calibration scaled from
-  1944 Hz (`docs/hardware-facts.md` section 4).
+  1944 Hz (`docs/hardware-facts.md` section 4). The options are debug
+  settings: path 0 MCU, 1 HR_C6000 (selectable u8 0: the modem is the only
+  path, stock radios); idle 0 +1/-1, 1 +1, 2 -1, 3 +3/-3; dibits 0 ETSI, 1
+  binary, 2 Gray, 3 ETSI swapped; timeout 0 200 ms, 1 100, 2 400, 3 800.
 - PTT keys DMR and DMR2 only; the PC's audio replaces the microphone (silence
   if the PC is late). It is released `HOSTLINK_PTT_HOLD_MS` (2 s) after the
   last PTT command or audio frame: send PTT every second while holding.
