@@ -6,6 +6,7 @@
 
 #include "core/hostlink.h"
 #include "core/hostlink_nvm.h"
+#include "core/hostlink_scan.h"
 #include "core/slip.h"
 #include "core/crc.h"
 #include "core/dualwatch.h"
@@ -35,6 +36,7 @@
 #define POLL_BUSY_MS 1 ///< Sleep while bytes arrive.
 #define POLL_IDLE_MS 5
 #define MESSAGE_POLL_MS 100
+#define SCAN_POLL_MS 100
 #define RX_PACKETS 2           ///< Received DMR packets queued for the PC.
 #define SPY_FRAMES 24          ///< Spied frames queued: eight voice bursts.
 #define AUDIO_RX_FRAMES 4      ///< Received audio queued for the PC.
@@ -85,6 +87,7 @@ static volatile uint8_t eventMask;
 static uint32_t messageGeneration;
 static uint8_t dualGeneration; ///< Dual watch changes already sent.
 static long long lastMessagePoll;
+static long long lastScanPoll;
 static long long lastScreen;
 static volatile bool screenDirty;
 static volatile bool pttOn;
@@ -923,6 +926,8 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
         case HOSTLINK_CMD_NVM_ERASE:
         case HOSTLINK_CMD_NVM_WRITE:
             return hostlink_nvmCommand(cmd, arg, len, resp, respLen);
+        case HOSTLINK_CMD_SCAN:
+            return hostlink_scanCommand(arg, len, resp, respLen);
         case HOSTLINK_CMD_DUAL_WATCH:
             return cmdDualWatch(arg, len, resp, respLen);
 #ifdef CONFIG_DMR
@@ -982,6 +987,18 @@ static void sendMessageEvent(void)
     putLe32(p + 5, st.smsRxDestination);
     memcpy(p + 9, st.smsRxText, textLen);
     writeFrame(HEADER_BYTES + 9 + textLen);
+}
+
+static void sendScanEvent(void)
+{
+    long long now = getTick();
+    if ((now - lastScanPoll) < SCAN_POLL_MS)
+        return;
+
+    lastScanPoll = now;
+    uint8_t *p = startEvent(HOSTLINK_EVT_SCAN);
+    if (hostlink_scanEvent(p))
+        writeFrame(HEADER_BYTES + HOSTLINK_SCAN_STATUS_BYTES);
 }
 
 static void sendDataEvents(void)
@@ -1243,6 +1260,8 @@ static void *hostlinkThread(void *arg)
             sendAudioEvents();
         if (eventMask & HOSTLINK_EVENTS_SCREEN)
             sendScreen();
+        if (eventMask & HOSTLINK_EVENTS_SCAN)
+            sendScanEvent();
 #ifdef CONFIG_DUAL_WATCH
         if (eventMask & HOSTLINK_EVENTS_DUAL_WATCH)
             sendDualEvent();

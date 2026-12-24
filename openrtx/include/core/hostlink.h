@@ -148,6 +148,9 @@ enum hostlinkCmd {
     /// -ENOTSUP in an area without HOSTLINK_NVM_WRITE, -EBUSY while
     /// transmitting.
     HOSTLINK_CMD_NVM_WRITE = 0x33,
+    /// Operation (1), enum hostlinkScanOp, then its payload: the channel
+    /// scan, core/hostlink_scan.h. -ENOTSUP without CONFIG_SCAN.
+    HOSTLINK_CMD_SCAN = 0x60,
     /// Operation (1), enum hostlinkDualOp, then its payload: A/B sides and
     /// dual watch. -ENOTSUP on radios without CONFIG_DUAL_WATCH.
     HOSTLINK_CMD_DUAL_WATCH = 0x61,
@@ -207,6 +210,9 @@ enum hostlinkEvent {
     /// HOSTLINK_AUDIO_SAMPLES samples, 16 bit signed, 8 kHz: received audio
     /// of the digital voice modes. HOSTLINK_EVENTS_AUDIO.
     HOSTLINK_EVT_AUDIO = 0x45,
+    /// The scan status of HOSTLINK_SCAN_STATUS, when the scan stops on a
+    /// signal, resumes or ends. HOSTLINK_EVENTS_SCAN.
+    HOSTLINK_EVT_SCAN = 0x46,
     /// Change (1), enum dualEvent, then the response of
     /// HOSTLINK_DUAL_STATUS: a side shown, a signal held or alerted on the
     /// other side, dual watch on or off. HOSTLINK_EVENTS_DUAL_WATCH.
@@ -232,6 +238,7 @@ enum hostlinkEventMask {
     HOSTLINK_EVENTS_SPY = 0x04,      ///< Voice frames and data bursts.
     HOSTLINK_EVENTS_SCREEN = 0x08,   ///< Screen mirror.
     HOSTLINK_EVENTS_AUDIO = 0x10,    ///< Received audio.
+    HOSTLINK_EVENTS_SCAN = 0x20,     ///< Scan stops and resumes.
     HOSTLINK_EVENTS_DUAL_WATCH = 0x40, ///< Dual watch changes.
 };
 

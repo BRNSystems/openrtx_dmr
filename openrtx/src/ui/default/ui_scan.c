@@ -6,7 +6,9 @@
 
 #include "ui/ui_scan.h"
 #include "ui/ui_default.h"
+#include "core/event.h"
 #include "core/scan.h"
+#include "core/scan_skip.h"
 #include "core/state.h"
 #include "interfaces/cps_io.h"
 #include "interfaces/delays.h"
@@ -17,7 +19,8 @@
 #include <stdio.h>
 
 /**
- * What the entries of the scan stand for.
+ * What the entries of the scan stand for. Entry listCount, past the list,
+ * is the priority channel.
  */
 enum scanList {
     LIST_MEM = 0, ///< Members of the bank, or all channels.
@@ -32,19 +35,26 @@ enum scanMenuStep {
     EDGE_STEP_SMALL = 100000, ///< Left and right by 100 kHz.
     HANG_STEP_MS = 500,       ///< Hang time step.
     DWELL_STEP_MS = 1000,     ///< Dwell time step.
+    LISTEN_STEP_MS = 10,      ///< Guard and listen time step.
     RESUME_COUNT = SCAN_RESUME_NEVER + 1,
+    MS_PER_S = 1000,
 };
 
 static struct scan scan;
-static channel_t home;     // Channel tuned when the scan started
-static channel_t visit;    // MEM: channel read by the last skip check
-static uint32_t visitPos;  // MEM: entry held in visit
-static freq_t lower;       // VFO: frequency of entry 0
-static uint32_t step;      // VFO: step between entries
-static uint16_t homeIndex; // MEM: channel_index when the scan started
-static uint8_t list;       // enum scanList
-static bool visitValid;    // MEM: visit holds a channel
-static bool txInhibited;   // The scan disabled TX while it seeks
+static channel_t home;         // Channel tuned when the scan started
+static channel_t visit;        // Channel of entry visitPos
+static uint32_t visitPos;      // Entry held in visit
+static uint32_t listCount;     // Entries in the list
+static freq_t lower;           // VFO: frequency of entry 0
+static uint32_t step;          // VFO: step between entries
+static uint16_t homeIndex;     // channel_index when the scan started
+static uint16_t visitIndex;    // Channel index of visit
+static uint16_t tunedIndex;    // Channel index tuned, UINT16_MAX on a VFO
+static uint16_t priorityIndex; // Channel index of the priority channel
+static uint8_t list;           // enum scanList
+static uint8_t reportState;    // enum scanReportState last published
+static bool visitValid;        // visit holds the channel of visitPos
+static bool txInhibited;       // The scan disabled TX while it seeks
 
 static bool modeBuilt(const uint8_t mode)
 {
@@ -70,18 +80,21 @@ static bool modeBuilt(const uint8_t mode)
 }
 
 /*
- * Read the channel of a MEM entry, as the MEM screen loads it.
+ * A channel the scan can visit: its mode is built and detectable, its
+ * frequencies in band.
  */
-static int readEntry(const uint32_t pos, channel_t *channel)
+static bool scannable(const channel_t *channel)
 {
-    int index = pos;
+    if ((modeBuilt(channel->mode) == false)
+        || (scan_channelListenTime(channel) == 0))
+        return false;
 
-    if (state.bank_enabled)
-        index = cps_readBankData(state.bank, pos);
+    return _ui_freq_check_limits(channel->rx_frequency)
+        && _ui_freq_check_limits(channel->tx_frequency);
+}
 
-    if (index < 0)
-        return -ENOENT;
-
+static int readChannel(const uint16_t index, channel_t *channel)
+{
     if (cps_readChannel(channel, index) < 0)
         return -ENOENT;
 
@@ -89,31 +102,60 @@ static int readEntry(const uint32_t pos, channel_t *channel)
     return 0;
 }
 
+/*
+ * Read the channel of a MEM entry, as the MEM screen loads it.
+ */
+static int readEntry(const uint32_t pos, channel_t *channel, uint16_t *index)
+{
+    int ch = pos;
+
+    if (state.bank_enabled)
+        ch = cps_readBankData(state.bank, pos);
+
+    if ((ch < 0) || (ch >= UINT16_MAX))
+        return -ENOENT;
+
+    *index = ch;
+    return readChannel(ch, channel);
+}
+
+/*
+ * Load the channel of an entry, MEM or priority, into visit.
+ */
+static void loadVisit(const uint32_t pos)
+{
+    if (visitValid && (visitPos == pos))
+        return;
+
+    visitPos = pos;
+    if (pos == listCount) {
+        visitIndex = priorityIndex;
+        visitValid = (readChannel(priorityIndex, &visit) == 0);
+    } else {
+        visitValid = (readEntry(pos, &visit, &visitIndex) == 0);
+    }
+}
+
+static uint16_t visitListen(const uint32_t pos)
+{
+    loadVisit(pos);
+    return visitValid ? scan_channelListenSetting(&state.settings, &visit) : 0;
+}
+
 static bool memSkip(void *ctx, uint32_t pos)
 {
     (void)ctx;
 
-    visitPos = pos;
-    visitValid = (readEntry(pos, &visit) == 0);
-    if (visitValid == false)
-        return true;
-
-    if ((modeBuilt(visit.mode) == false)
-        || (scan_channelListenTime(&visit) == 0))
-        return true;
-
-    return (_ui_freq_check_limits(visit.rx_frequency) == false)
-        || (_ui_freq_check_limits(visit.tx_frequency) == false);
+    loadVisit(pos);
+    return (visitValid == false) || (scannable(&visit) == false)
+        || scanSkip_get(visitIndex);
 }
 
 static uint16_t memListen(void *ctx, uint32_t pos)
 {
     (void)ctx;
 
-    if ((visitValid == false) || (visitPos != pos))
-        visitValid = (readEntry(pos, &visit) == 0);
-
-    return scan_channelListenTime(&visit);
+    return visitListen(pos);
 }
 
 static bool vfoSkip(void *ctx, uint32_t pos)
@@ -126,9 +168,11 @@ static bool vfoSkip(void *ctx, uint32_t pos)
 static uint16_t vfoListen(void *ctx, uint32_t pos)
 {
     (void)ctx;
-    (void)pos;
 
-    return scan_channelListenTime(&home);
+    if (pos == listCount)
+        return visitListen(pos);
+
+    return scan_channelListenSetting(&state.settings, &home);
 }
 
 static const struct scan_ops memOps = {
@@ -148,9 +192,10 @@ static const struct scan_ops vfoOps = {
 static uint32_t memCount(void)
 {
     uint32_t count = 0;
+    uint16_t index;
     channel_t channel;
 
-    while ((count < UINT16_MAX) && (readEntry(count, &channel) == 0))
+    while ((count < UINT16_MAX) && (readEntry(count, &channel, &index) == 0))
         count++;
 
     return count;
@@ -204,21 +249,59 @@ static bool vfoRange(freq_t *min, freq_t *max)
 
 static void tune(const uint32_t pos)
 {
-    if (list == LIST_VFO) {
+    if ((list == LIST_VFO) && (pos != listCount)) {
         const int32_t offset = (int32_t)home.tx_frequency
                              - (int32_t)home.rx_frequency;
+        state.channel = home;
         state.channel.rx_frequency = lower + pos * step;
         state.channel.tx_frequency = state.channel.rx_frequency + offset;
         if (_ui_freq_check_limits(state.channel.tx_frequency) == false)
             state.channel.tx_frequency = state.channel.rx_frequency;
+        tunedIndex = UINT16_MAX;
         return;
     }
 
-    if ((visitValid == false) || (visitPos != pos))
-        visitValid = (readEntry(pos, &visit) == 0);
-
+    loadVisit(pos);
     state.channel = visit;
-    state.channel_index = pos;
+    tunedIndex = visitIndex;
+
+    // The bank position of the priority channel is not known
+    if (pos != listCount)
+        state.channel_index = pos;
+    else if ((list == LIST_MEM) && (state.bank_enabled == false))
+        state.channel_index = priorityIndex;
+}
+
+/*
+ * Publish the scan for the host link, a new generation when its state
+ * changed.
+ */
+static void publish(void)
+{
+    struct scanReport *r = &state.scanReport;
+    uint8_t now = SCAN_REPORT_IDLE;
+
+    if (scan_running(&scan))
+        now = scan_stopped(&scan) ? SCAN_REPORT_STOP : SCAN_REPORT_SEEK;
+
+    if (now != reportState)
+        r->generation++;
+
+    reportState = now;
+    r->state = now;
+    r->flags = 0;
+    if ((now != SCAN_REPORT_IDLE) && (list == LIST_VFO))
+        r->flags |= SCAN_REPORT_VFO;
+    if (scan_onPriority(&scan))
+        r->flags |= SCAN_REPORT_PRIORITY;
+    if ((now == SCAN_REPORT_IDLE) && (state.ui_screen == MAIN_MEM))
+        r->flags = SCAN_REPORT_MEM_OK;
+    if ((now == SCAN_REPORT_IDLE) && (state.ui_screen == MAIN_VFO))
+        r->flags = SCAN_REPORT_VFO_OK;
+    r->position = scan_position(&scan);
+    r->rxFrequency = state.channel.rx_frequency;
+    r->channel = tunedIndex;
+    r->deleted = scan_deletedCount(&scan);
 }
 
 /*
@@ -241,13 +324,11 @@ static void updateTxInhibit(bool *sync_rtx)
 }
 
 /*
- * End the scan: on the channel it is stopped on, else back home. Off the
- * main screen TX stays disabled, as the UI wants it there.
+ * End the scan: on the channel tuned if stay, else back home. Off the main
+ * screen TX stays disabled, as the UI wants it there.
  */
-static void finish(const bool mainScreen, bool *sync_rtx)
+static void finish(const bool mainScreen, const bool stay, bool *sync_rtx)
 {
-    const bool stay = scan_stopped(&scan);
-
     scan_stop(&scan);
     if (stay == false) {
         state.channel = home;
@@ -259,6 +340,7 @@ static void finish(const bool mainScreen, bool *sync_rtx)
     else
         txInhibited = false;
 
+    publish();
     *sync_rtx = true;
 }
 
@@ -270,18 +352,18 @@ static void apply(const enum scanAction action, bool *sync_rtx)
     }
 
     updateTxInhibit(sync_rtx);
+    publish();
 }
 
 static int startMem(const uint32_t now, const struct scan_config *cfg)
 {
-    const uint32_t count = memCount();
-
+    listCount = memCount();
     list = LIST_MEM;
     visitValid = false;
-    if (state.channel_index >= count)
+    if (state.channel_index >= listCount)
         return -ENOENT;
 
-    return scan_start(&scan, &memOps, NULL, cfg, count, state.channel_index,
+    return scan_start(&scan, &memOps, NULL, cfg, listCount, state.channel_index,
                       now);
 }
 
@@ -291,19 +373,36 @@ static int startVfo(const uint32_t now, const struct scan_config *cfg)
     const freq_t rx = state.channel.rx_frequency;
 
     list = LIST_VFO;
+    visitValid = false;
     step = freq_steps[state.step_index];
     if (vfoRange(&lower, &max) == false)
         return -ENOENT;
 
-    const uint32_t count = (max - lower) / step + 1;
+    listCount = (max - lower) / step + 1;
     uint32_t start = 0;
     if ((rx >= lower) && (rx <= max))
         start = (rx - lower) / step;
 
-    return scan_start(&scan, &vfoOps, NULL, cfg, count, start, now);
+    return scan_start(&scan, &vfoOps, NULL, cfg, listCount, start, now);
 }
 
-static void start(bool *sync_rtx)
+/*
+ * Look at the priority channel of the settings, if it can be scanned.
+ */
+static void startPriority(const uint32_t now)
+{
+    if (scan_priorityChannel(&state.settings, &priorityIndex) == false)
+        return;
+
+    loadVisit(listCount);
+    if ((visitValid == false) || (scannable(&visit) == false))
+        return;
+
+    scan_setPriority(&scan, state.settings.scanPriorityTime * MS_PER_S,
+                     state.settings.scanPriorityOnStop, now);
+}
+
+static int start(bool *sync_rtx)
 {
     struct scan_config cfg;
     const uint32_t now = getTick();
@@ -311,10 +410,10 @@ static void start(bool *sync_rtx)
 
     // Refused during TX
     if (platform_getPttStatus() || rtx_isTransmitting())
-        return;
+        return -EBUSY;
 
     if (scan_channelListenTime(&state.channel) == 0)
-        return;
+        return -ENOTSUP;
 
     home = state.channel;
     homeIndex = state.channel_index;
@@ -326,9 +425,17 @@ static void start(bool *sync_rtx)
         ret = startVfo(now, &cfg);
 
     if (ret < 0)
-        return;
+        return ret;
 
+    startPriority(now);
     apply(SCAN_TUNE, sync_rtx);
+    return 0;
+}
+
+static void deleteChannel(bool *sync_rtx)
+{
+    scan_delete(&scan);
+    apply(scan_next(&scan, getTick()), sync_rtx);
 }
 
 bool ui_scanKey(kbd_msg_t msg, bool locked, bool *sync_rtx)
@@ -351,33 +458,103 @@ bool ui_scanKey(kbd_msg_t msg, bool locked, bool *sync_rtx)
         return true;
 
     if (msg.keys & KEY_STAR) {
-        scan_delete(&scan);
-        apply(scan_next(&scan, getTick()), sync_rtx);
+        deleteChannel(sync_rtx);
         return true;
     }
 
-    finish(true, sync_rtx);
+    finish(true, scan_stopped(&scan), sync_rtx);
     return (msg.keys & KEY_ESC) != 0;
 }
 
 void ui_scanUpdate(bool *sync_rtx)
 {
-    if (scan_running(&scan) == false)
+    if (scan_running(&scan) == false) {
+        publish();
         return;
+    }
 
     const bool mainScreen = (state.ui_screen == MAIN_VFO)
                          || (state.ui_screen == MAIN_MEM);
-    if ((mainScreen == false) || platform_getPttStatus()) {
-        finish(mainScreen, sync_rtx);
+    if (mainScreen == false) {
+        finish(false, scan_stopped(&scan), sync_rtx);
+        return;
+    }
+
+    if (platform_getPttStatus()) {
+        const bool stay = scan_stopped(&scan)
+                       || (state.settings.scanPtt == SCAN_PTT_STAY);
+        finish(true, stay, sync_rtx);
         return;
     }
 
     apply(scan_tick(&scan, getTick(), rtx_rxActivity()), sync_rtx);
 }
 
+void ui_scanHostRequest(uint32_t request, bool *sync_rtx)
+{
+    const bool running = scan_running(&scan);
+
+    switch (request) {
+        case SCAN_REQUEST_START_MEM:
+        case SCAN_REQUEST_START_VFO: {
+            const uint8_t screen = (request == SCAN_REQUEST_START_MEM) ?
+                                       MAIN_MEM :
+                                       MAIN_VFO;
+            if ((running == false) && (state.ui_screen == screen))
+                start(sync_rtx);
+            break;
+        }
+        case SCAN_REQUEST_STOP:
+            if (running)
+                finish(true, scan_stopped(&scan), sync_rtx);
+            break;
+        case SCAN_REQUEST_DELETE:
+            if (running)
+                deleteChannel(sync_rtx);
+            break;
+        default:
+            break;
+    }
+}
+
 bool ui_scanRunning(void)
 {
     return scan_running(&scan);
+}
+
+bool ui_scanOnPriority(void)
+{
+    return scan_running(&scan) && scan_onPriority(&scan);
+}
+
+bool ui_scanChannelKey(kbd_msg_t msg, uint16_t channel)
+{
+    if (msg.long_press)
+        return false;
+
+    if (msg.keys & KEY_STAR) {
+        scanSkip_set(channel, !scanSkip_get(channel));
+        return true;
+    }
+
+    if (msg.keys & KEY_HASH) {
+        const uint16_t value = channel + 1;
+        state.settings.scanPriority = (state.settings.scanPriority == value) ?
+                                          0 :
+                                          value;
+        return true;
+    }
+
+    return false;
+}
+
+const char *ui_scanChannelMark(uint16_t channel)
+{
+    static const char *marks[] = { "", "x ", "P ", "Px " };
+    const bool priority = (state.settings.scanPriority == channel + 1);
+    const bool skip = scanSkip_get(channel);
+
+    return marks[(priority ? 2 : 0) + (skip ? 1 : 0)];
 }
 
 static uint8_t stepTime(const uint8_t value, const int dir,
@@ -390,6 +567,21 @@ static uint8_t stepTime(const uint8_t value, const int dir,
         return value;
 
     return ms / SCAN_SETTING_STEP_MS;
+}
+
+/*
+ * Step a time setting in SCAN_TIME_UNIT_MS units by LISTEN_STEP_MS.
+ */
+static uint8_t stepTime10(const uint8_t value, const int dir,
+                          const uint16_t minMs, const uint16_t maxMs)
+{
+    const int32_t ms = (int32_t)value * SCAN_TIME_UNIT_MS
+                     + dir * LISTEN_STEP_MS;
+
+    if ((ms < minMs) || (ms > maxMs))
+        return value;
+
+    return ms / SCAN_TIME_UNIT_MS;
 }
 
 static uint32_t stepEdge(const uint32_t edge, const int32_t delta,
@@ -456,6 +648,42 @@ void ui_scanEditSetting(uint8_t item, kbd_msg_t msg, uint32_t vfoFrequency)
                 s->scanUpper = edge;
             break;
         }
+        case UI_SCAN_PTT:
+            if (dir != 0)
+                s->scanPtt = (s->scanPtt == SCAN_PTT_JUMP) ? SCAN_PTT_STAY :
+                                                             SCAN_PTT_JUMP;
+            break;
+        case UI_SCAN_PRIORITY:
+            if (msg.keys & KEY_0)
+                s->scanPriority = 0;
+            else if ((dir > 0) && (s->scanPriority < UINT16_MAX - 1))
+                s->scanPriority++;
+            else if ((dir < 0) && (s->scanPriority > 0))
+                s->scanPriority--;
+            break;
+        case UI_SCAN_PRIORITY_ON_STOP:
+            if (dir != 0)
+                s->scanPriorityOnStop = !s->scanPriorityOnStop;
+            break;
+        case UI_SCAN_GUARD:
+            s->scanGuard = stepTime10(s->scanGuard, dir, SCAN_GUARD_MIN_MS,
+                                      SCAN_GUARD_MAX_MS);
+            break;
+        case UI_SCAN_LISTEN_FM:
+        case UI_SCAN_LISTEN_TONE:
+        case UI_SCAN_LISTEN_DMR:
+        case UI_SCAN_LISTEN_M17:
+        case UI_SCAN_LISTEN_YSF: {
+            uint8_t *t = &s->scanListen[item - UI_SCAN_LISTEN_FM];
+            *t = stepTime10(*t, dir, SCAN_LISTEN_MIN_MS, SCAN_LISTEN_MAX_MS);
+            break;
+        }
+        case UI_SCAN_PRIORITY_TIME: {
+            const int time = s->scanPriorityTime + dir;
+            if ((time >= SCAN_PRIORITY_MIN_S) && (time <= SCAN_PRIORITY_MAX_S))
+                s->scanPriorityTime = time;
+            break;
+        }
         default:
             break;
     }
@@ -465,6 +693,7 @@ void ui_scanSettingValue(char *buf, uint8_t maxLen, uint8_t item,
                          const settings_t *settings)
 {
     static const char *resumeNames[] = { "Carrier", "Time", "Never" };
+    static const char *pttNames[] = { "Start", "Stay" };
     uint32_t edge = 0;
 
     switch (item) {
@@ -480,6 +709,36 @@ void ui_scanSettingValue(char *buf, uint8_t maxLen, uint8_t item,
         case UI_SCAN_DWELL:
             snprintf(buf, maxLen, "%u.%us", settings->scanDwell / 10,
                      settings->scanDwell % 10);
+            return;
+        case UI_SCAN_PTT:
+            snprintf(buf, maxLen, "%s",
+                     pttNames[settings->scanPtt % ARRAY_SIZE(pttNames)]);
+            return;
+        case UI_SCAN_PRIORITY:
+            if (settings->scanPriority == 0)
+                snprintf(buf, maxLen, "None");
+            else
+                snprintf(buf, maxLen, "%u", settings->scanPriority);
+            return;
+        case UI_SCAN_PRIORITY_TIME:
+            snprintf(buf, maxLen, "%us", settings->scanPriorityTime);
+            return;
+        case UI_SCAN_PRIORITY_ON_STOP:
+            snprintf(buf, maxLen, "%s",
+                     settings->scanPriorityOnStop ? "Yes" : "No");
+            return;
+        case UI_SCAN_GUARD:
+            snprintf(buf, maxLen, "%ums",
+                     settings->scanGuard * SCAN_TIME_UNIT_MS);
+            return;
+        case UI_SCAN_LISTEN_FM:
+        case UI_SCAN_LISTEN_TONE:
+        case UI_SCAN_LISTEN_DMR:
+        case UI_SCAN_LISTEN_M17:
+        case UI_SCAN_LISTEN_YSF:
+            snprintf(buf, maxLen, "%ums",
+                     settings->scanListen[item - UI_SCAN_LISTEN_FM]
+                         * SCAN_TIME_UNIT_MS);
             return;
         case UI_SCAN_LOWER:
             edge = settings->scanLower;

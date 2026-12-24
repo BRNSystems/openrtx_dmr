@@ -400,7 +400,23 @@ scripts/rtxctl.py squelch -115
 scripts/rtxctl.py status                    # RSSI, raw RSSI, offsets, squelch
 ```
 
-### 2.11b A/B sides and dual watch
+### 2.11b Channel scan
+
+```sh
+./scripts/rtxctl.py scan start mem         # on the MEM screen
+./scripts/rtxctl.py scan start vfo --lower 144 --upper 146
+./scripts/rtxctl.py scan watch             # stops and resumes
+./scripts/rtxctl.py scan skip 3 on         # leave channel 3 out
+./scripts/rtxctl.py scan priority 1 --interval 2
+./scripts/rtxctl.py scan settings --resume time --dwell 5 --ptt stay
+./scripts/rtxctl.py scan stop
+```
+
+Channel numbers are from 1, as in the channel list. On the radio, `*` on
+a main screen starts the scan; in the channel list `*` marks a channel to
+skip (`x`) and `#` makes it the priority channel (`P`).
+
+### 2.11c A/B sides and dual watch
 
 On the radio MONI + `*` shows the other side and MONI + `#` turns dual watch
 on or off; its settings are at the end of Settings > Radio. Over USB:
@@ -520,7 +536,7 @@ first, on `mduv3x0p-features`.
 | 0x20-0x2F | Remote control: keys, screen, PTT, audio (0x20-0x23 used) | existing | one code each |
 | 0x30-0x3F | Raw NVM (0x30-0x33 used) | existing | one code each |
 | 0x40-0x4F | **Events only** (radio to PC), no commands; 0x40-0x45 used, new events from 0x46 | all | |
-| 0x50-0x5F | File system (were 0x40-0x48 on `m11-littlefs`) | M11 | one code each |
+| 0x50-0x5F | File system (were 0x40-0x48 on `m11-littlefs`): 0x50-0x58 files, 0x59 CPS_READ, 0x5A FS_UNMOUNT | M11 | one code each |
 | 0x60 | SCAN | M4 | op u8 |
 | 0x61 | DUAL_WATCH | M5 | op u8 |
 | 0x62 | SCOPE | M6 | op u8 |
@@ -541,8 +557,10 @@ first, on `mduv3x0p-features`.
 
 Event codes for features: 0x46 SCAN, 0x47 SCOPE, 0x48 FOX_HUNT, 0x49
 SSTV, 0x4A LOG, 0x4B DUAL_WATCH, 0x4C C6000; 0x4D-0x4F free. The
-`SET_EVENTS` mask has room for three more bits; the first branch that needs
-a fourth widens it to u32, keeping a one-byte payload valid.
+`SET_EVENTS` mask bits: 0x01-0x10 existing, **0x20 SCAN (M4)**,
+**0x40 DUAL_WATCH (M5)**, **0x80 C6000 (M9)**: the u8 mask is full. SSTV (0x49) is always sent; scope and fox hunt (0x47, 0x48) are
+switched by their own EVENTS op. The first branch that needs more bits
+widens the mask to u32, keeping a one-byte payload valid.
 
 ### 3.3 Commands
 
@@ -571,6 +589,7 @@ a fourth widens it to u32, keeping a one-byte payload valid.
 | 0x31 | NVM_READ | area u8, offset u32, length u16 (1–512) | the bytes |
 | 0x32 | NVM_ERASE | area u8, offset u32 (erase-unit aligned) | — (ENOTSUP without erase, EBUSY in TX) |
 | 0x33 | NVM_WRITE | area u8, offset u32, bytes (1–256) | — (ENOTSUP if read only, EBUSY in TX) |
+| 0x60 | SCAN | op u8, then the op's payload (below) | the op's response (ENOTSUP without `CONFIG_SCAN`) |
 | 0x61 | DUAL_WATCH | op u8, then: 0 STATUS —; 1 SELECT side u8 (0 A, 1 B); 2 ENABLE on u8; 3 GET —; 4 SET the GET layout (12 B, or its first 6) | STATUS: see 3.5; GET: see 3.5; others — (ENOTSUP without `CONFIG_DUAL_WATCH`) |
 
 Notes:
@@ -592,6 +611,30 @@ Notes:
   if the PC is late). It is released `HOSTLINK_PTT_HOLD_MS` (2 s) after the
   last PTT command or audio frame: send PTT every second while holding.
 
+SCAN operations (`core/hostlink_scan.h`); channels are indexes from 0,
+times in ms, frequencies in Hz:
+
+| Op | Name | Payload | Response after status |
+|---|---|---|---|
+| 0x00 | STATUS | — | scan status (14 B, below) |
+| 0x01 | START | list u8 (0 channels, 1 VFO); VFO only: lower u32, upper u32 (both 0: the band) | — (EPERM off that list's main screen, EBUSY in TX or while scanning, ERANGE edge out of band) |
+| 0x02 | STOP | — | — as ESC (EPERM if no scan) |
+| 0x03 | DELETE | — | — nuisance delete, as `*` (EPERM if no scan) |
+| 0x04 | SKIP_GET | channel u16 | skip u8 |
+| 0x05 | SKIP_SET | channel u16, skip u8 | — (ENOSPC: 32 channels marked) |
+| 0x06 | SKIP_CLEAR | — | — |
+| 0x07 | SETTINGS_GET | — | resume u8 (0 carrier, 1 time, 2 never), PTT u8 (0 start, 1 stay), hang u16, dwell u16, lower u32, upper u32, guard u16, listen FM, FM with tone, DMR, M17, YSF 5 × u16, priority on a stop u8 (27 B) |
+| 0x08 | SETTINGS_SET | as SETTINGS_GET's response | — (ERANGE: hang 500–10000, dwell 1000–25000 in 100 ms steps, guard 20–300 and listen 20–1000 in 10 ms steps, edges 0 or in band) |
+| 0x09 | PRIORITY_GET | — | channel u16 (0xFFFF none), interval u8 s |
+| 0x0A | PRIORITY_SET | channel u16 (0xFFFF none), interval u8 (1–30 s) | — (ERANGE) |
+
+Scan status, `<BBIHIBB`: state u8 (0 idle, 1 seeking, 2 stopped), flags
+u8 (bit 0 VFO list, bit 1 on the priority channel, bit 2 idle and a
+channel scan can start, bit 3 idle and a VFO scan can start), position
+u32, channel u16 (0xFFFF in a VFO scan), RX frequency u32, deleted u8,
+channels marked to skip u8. START, STOP and DELETE are run by the UI
+within 25 ms; read STATUS or wait for the SCAN event to see the result.
+
 ### 3.4 Events
 
 | Code | Event | Mask bit | Payload |
@@ -602,6 +645,7 @@ Notes:
 | 0x43 | SPY | 0x04 | direction u8, kind u8, source u32, destination u32, FID u8, info u8, frame |
 | 0x44 | SCREEN | 0x08 | see 3.5 |
 | 0x45 | AUDIO | 0x10 | 160 × s16, 8 kHz |
+| 0x46 | SCAN | 0x20 | scan status (3.3), when the scan stops, resumes or ends |
 | 0x4B | DUAL_WATCH | 0x40 | change u8 (0 side shown, 1 holding the other side, 2 back home, 3 signal heard on the other side, 4 on/off or settings), then the DUAL_WATCH STATUS layout |
 
 - MESSAGE covers every messenger transport, not only DMR.

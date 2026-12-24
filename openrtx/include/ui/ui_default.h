@@ -233,6 +233,16 @@ enum settingsRadioItems
     R_SCAN_DWELL,
     R_SCAN_LOWER,
     R_SCAN_UPPER,
+    R_SCAN_PTT,
+    R_SCAN_PRIORITY,
+    R_SCAN_PRIORITY_TIME,
+    R_SCAN_PRIORITY_ON_STOP,
+    R_SCAN_GUARD,
+    R_SCAN_LISTEN_FM,
+    R_SCAN_LISTEN_TONE,
+    R_SCAN_LISTEN_DMR,
+    R_SCAN_LISTEN_M17,
+    R_SCAN_LISTEN_YSF,
 #endif
 #ifdef CONFIG_DUAL_WATCH
     R_DUAL_WATCH, // The dual watch entries, in enum uiDualSetting order
