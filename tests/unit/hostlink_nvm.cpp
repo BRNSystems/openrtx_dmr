@@ -23,7 +23,7 @@
  * file, writable, with no erase. The file goes in a fresh directory, never in
  * the emulator's own state.
  */
-static constexpr size_t AREA_SIZE = 1024;
+static constexpr size_t AREA_SIZE = 1536;
 
 static void openNvm()
 {

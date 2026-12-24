@@ -14,6 +14,8 @@
 #include "interfaces/nvmem.h"
 
 #define NVM_MAX_PATHLEN 256
+#define SETTINGS_PARTITION_SIZE 1024
+#define STATE_SIZE (0x0200 + SETTINGS_PARTITION_SIZE)
 
 POSIX_FILE_DEVICE_DEFINE(stateDevice)
 
@@ -25,16 +27,20 @@ const struct nvmPartition statePartitions[] =
     },
     {
         .offset = 0x0200,   // Second partition, settings
-        .size   = 512
+        .size   = SETTINGS_PARTITION_SIZE
     }
 };
+
+// The settings must fit their partition, or they are never saved
+typedef char settingsFitPartition[(sizeof(settings_t)
+                                   <= SETTINGS_PARTITION_SIZE) ? 1 : -1];
 
 const struct nvmDescriptor stateNvm =
 {
     .name       = "Device state NVM area",
     .dev        = (const struct nvmDevice *) &stateDevice,
     .baseAddr   = 0x00000000,
-    .size       = 1024,
+    .size       = STATE_SIZE,
     .nbPart     = sizeof(statePartitions) / sizeof(struct nvmPartition),
     .partitions = statePartitions
 };
@@ -126,7 +132,7 @@ void nvm_init()
 
     strcat(memory_path, "state.bin");
 
-    int ret = posixFile_init(&stateDevice, memory_path, 1024);
+    int ret = posixFile_init(&stateDevice, memory_path, STATE_SIZE);
     if(ret < 0)
         printf("Opening of state file failed with status %d\n", ret);
 
