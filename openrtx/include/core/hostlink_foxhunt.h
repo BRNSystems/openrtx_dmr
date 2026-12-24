@@ -24,12 +24,14 @@ enum hostlinkFoxOp {
     HOSTLINK_FOX_START  = 0x01, ///< Open the fox hunt screen.
     HOSTLINK_FOX_STOP   = 0x02, ///< Close it.
     HOSTLINK_FOX_RESET  = 0x03, ///< Forget the maximum.
-    HOSTLINK_FOX_SET    = 0x04, ///< Beep on u8, pitch range index u8.
-    HOSTLINK_FOX_EVENTS = 0x05, ///< HOSTLINK_EVT_FOX_HUNT on u8.
+    HOSTLINK_FOX_SET    = 0x04, ///< Beep, pitch [, volume, top, period].
+    HOSTLINK_FOX_EVENTS = 0x05, ///< EVT_FOX_HUNT on u8 [, period u16 ms].
 };
 // clang-format on
 
-#define HOSTLINK_FOX_EVENT_MS 600 ///< Time between two events, as the beep.
+#define HOSTLINK_FOX_EVENT_MS 600       ///< Default time between two events.
+#define HOSTLINK_FOX_EVENT_MIN_MS 100   ///< Shortest period a PC may ask.
+#define HOSTLINK_FOX_EVENT_MAX_MS 60000 ///< Longest period a PC may ask.
 
 /**
  * Run a HOSTLINK_CMD_FOX_HUNT command, from the host link thread.
@@ -45,7 +47,8 @@ int hostlink_foxCommand(const uint8_t *arg, const size_t len, uint8_t *resp,
 
 /**
  * Payload of a HOSTLINK_EVT_FOX_HUNT event, if one is due: events are on,
- * the fox hunt is open and HOSTLINK_FOX_EVENT_MS have passed.
+ * the fox hunt is open and the event period, by default
+ * HOSTLINK_FOX_EVENT_MS, has passed.
  *
  * @param payload: destination, room for 40 bytes.
  * @param now: current tick, ms.

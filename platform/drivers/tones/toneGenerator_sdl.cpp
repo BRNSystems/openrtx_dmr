@@ -22,6 +22,7 @@ static pthread_once_t beepOnce = PTHREAD_ONCE_INIT;
 static pthread_mutex_t beepMutex = PTHREAD_MUTEX_INITIALIZER;
 static int beepActive = 0;
 static uint16_t beepFreq = 0;
+static uint8_t beepVolume = 0;  // 0: full amplitude
 
 static void *beepThreadFunc(void *arg)
 {
@@ -47,6 +48,9 @@ static void *beepThreadFunc(void *arg)
         pthread_mutex_lock(&beepMutex);
         int active = beepActive;
         uint16_t freq = beepFreq;
+        const double amplitude = (beepVolume == 0)
+                               ? BEEP_AMPLITUDE
+                               : (BEEP_AMPLITUDE * beepVolume) / 255.0;
         pthread_mutex_unlock(&beepMutex);
 
         if (active != 0) {
@@ -58,7 +62,7 @@ static void *beepThreadFunc(void *arg)
 
             double step = (2.0 * M_PI * (double)freq) / (double)BEEP_RATE;
             for (size_t i = 0; i < BEEP_CHUNK; i++) {
-                chunk[i] = (stream_sample_t)(BEEP_AMPLITUDE * sin(phase));
+                chunk[i] = (stream_sample_t)(amplitude * sin(phase));
                 phase += step;
                 if (phase >= (2.0 * M_PI))
                     phase -= (2.0 * M_PI);
@@ -97,6 +101,13 @@ void toneGen_sdl_start(uint16_t freq)
     pthread_mutex_lock(&beepMutex);
     beepFreq = freq;
     beepActive = 1;
+    pthread_mutex_unlock(&beepMutex);
+}
+
+void toneGen_sdl_setVolume(const uint8_t volume)
+{
+    pthread_mutex_lock(&beepMutex);
+    beepVolume = volume;
     pthread_mutex_unlock(&beepMutex);
 }
 

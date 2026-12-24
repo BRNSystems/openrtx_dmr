@@ -32,33 +32,33 @@ TEST_CASE("Fox hunt pitch follows the level", "[foxhunt]")
     REQUIRE(low == 400);
     REQUIRE(high == 1600);
 
-    REQUIRE(foxhunt_pitch(SQUELCH - 1, SQUELCH, 0) == 0);
-    REQUIRE(foxhunt_pitch(SQUELCH, SQUELCH, 0) == 400);
-    REQUIRE(foxhunt_pitch(FOXHUNT_TOP_DBM, SQUELCH, 0) == 1600);
-    REQUIRE(foxhunt_pitch(-20, SQUELCH, 0) == 1600);
+    REQUIRE(foxhunt_pitch(SQUELCH - 1, SQUELCH, -40, 0) == 0);
+    REQUIRE(foxhunt_pitch(SQUELCH, SQUELCH, -40, 0) == 400);
+    REQUIRE(foxhunt_pitch(-40, SQUELCH, -40, 0) == 1600);
+    REQUIRE(foxhunt_pitch(-20, SQUELCH, -40, 0) == 1600);
     // Half way from -110 to -40 dBm
-    REQUIRE(foxhunt_pitch(-75, SQUELCH, 0) == 1000);
+    REQUIRE(foxhunt_pitch(-75, SQUELCH, -40, 0) == 1000);
 
     // Rising with the level, never falling
     uint16_t last = 0;
     for (rssi_t dbm = SQUELCH; dbm <= 0; dbm++) {
-        const uint16_t pitch = foxhunt_pitch(dbm, SQUELCH, 0);
+        const uint16_t pitch = foxhunt_pitch(dbm, SQUELCH, -40, 0);
         REQUIRE(pitch >= last);
         last = pitch;
     }
 
     // A squelch above the top of the scale: high pitch once open
-    REQUIRE(foxhunt_pitch(-30, -35, 0) == 1600);
-    REQUIRE(foxhunt_pitch(-36, -35, 0) == 0);
+    REQUIRE(foxhunt_pitch(-30, -35, -40, 0) == 1600);
+    REQUIRE(foxhunt_pitch(-36, -35, -40, 0) == 0);
 }
 
 TEST_CASE("Fox hunt pitch ranges from settings indices", "[foxhunt]")
 {
     REQUIRE(foxhunt_pitchRangeCount() == 3);
-    REQUIRE(foxhunt_pitch(SQUELCH, SQUELCH, 1) == 600);
-    REQUIRE(foxhunt_pitch(FOXHUNT_TOP_DBM, SQUELCH, 2) == 3000);
+    REQUIRE(foxhunt_pitch(SQUELCH, SQUELCH, -40, 1) == 600);
+    REQUIRE(foxhunt_pitch(-40, SQUELCH, -40, 2) == 3000);
     // An erased settings field: the default range
-    REQUIRE(foxhunt_pitch(SQUELCH, SQUELCH, 3) == 400);
+    REQUIRE(foxhunt_pitch(SQUELCH, SQUELCH, -40, 3) == 400);
 }
 
 TEST_CASE("Fox hunt maximum and its position", "[foxhunt]")
@@ -97,12 +97,36 @@ TEST_CASE("Fox hunt beeps every 0.6 s", "[foxhunt]")
     struct foxhunt fox;
     foxhunt_reset(&fox);
 
-    REQUIRE(foxhunt_beepDue(&fox, 1000));
-    REQUIRE_FALSE(foxhunt_beepDue(&fox, 1100));
-    REQUIRE_FALSE(foxhunt_beepDue(&fox, 1599));
-    REQUIRE(foxhunt_beepDue(&fox, 1600));
+    REQUIRE(foxhunt_beepDue(&fox, 1000, 600));
+    REQUIRE_FALSE(foxhunt_beepDue(&fox, 1100, 600));
+    REQUIRE_FALSE(foxhunt_beepDue(&fox, 1599, 600));
+    REQUIRE(foxhunt_beepDue(&fox, 1600, 600));
     // Late by a long time: one beep, then the period again
-    REQUIRE(foxhunt_beepDue(&fox, 9000));
-    REQUIRE_FALSE(foxhunt_beepDue(&fox, 9100));
-    REQUIRE(foxhunt_beepDue(&fox, 9600));
+    REQUIRE(foxhunt_beepDue(&fox, 9000, 600));
+    REQUIRE_FALSE(foxhunt_beepDue(&fox, 9100, 600));
+    REQUIRE(foxhunt_beepDue(&fox, 9600, 600));
+}
+
+TEST_CASE("Fox hunt variant tables", "[foxhunt]")
+{
+    REQUIRE(foxhunt_topCount() == 4);
+    REQUIRE(foxhunt_topDbm(FOXHUNT_TOP_DEFAULT) == -40);
+    REQUIRE(foxhunt_topDbm(3) == -60);
+    REQUIRE(foxhunt_topDbm(9) == -40);
+    REQUIRE(foxhunt_periodCount() == 4);
+    REQUIRE(foxhunt_periodMs(FOXHUNT_PERIOD_DEFAULT) == 600);
+    REQUIRE(foxhunt_periodMs(1) == 300);
+    REQUIRE(foxhunt_volumeCount() == 5);
+    REQUIRE(foxhunt_volume(FOXHUNT_VOLUME_DEFAULT) == FOXHUNT_VOLUME_FOLLOW);
+    REQUIRE(foxhunt_volume(4) == 100);
+
+    // A lower top: the highest pitch is reached earlier
+    REQUIRE(foxhunt_pitch(-60, SQUELCH, -60, 0) == 1600);
+    REQUIRE(foxhunt_pitch(-85, SQUELCH, -60, 0) == 1000);
+
+    struct foxhunt fox;
+    foxhunt_reset(&fox);
+    REQUIRE(foxhunt_beepDue(&fox, 0, 1500));
+    REQUIRE_FALSE(foxhunt_beepDue(&fox, 1499, 1500));
+    REQUIRE(foxhunt_beepDue(&fox, 1500, 1500));
 }

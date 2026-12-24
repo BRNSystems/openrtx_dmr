@@ -46,13 +46,31 @@ opened. Separate from M4 scan (`m4-scan`): no shared code.
   `size_report.py --compare` prints the region change against
   `size_baseline.json`, not against the compared ELF (+10836 there).
 
+- Round 2 (user: make open choices settings), new commits on top of
+  `d95a4f6e`: scope band wrap (stop/wrap), settle 500/250/1000/2000 us,
+  keep or drop the 1st RSSI, peak decay 1/2/4 dB/hold, bar top
+  -47/-37/-57/-67 dBm; fox hunt volume speaker/25/50/75/100 %
+  (`CONFIG_BEEP_VOLUME`, `platform_setBeepVolume()`), top -40/-30/-50/-60
+  dBm, beep period 600/300/1000/1500 ms; all appended to settings_t with
+  today's behaviour as default; Settings > Scope & Fox menu (all 13
+  scope and fox settings); host link SCOPE/FOX_HUNT SET and GET carry
+  them (old short SET still works), sweep carries its wrap, EVENTS takes
+  an optional period (scope 50-60000 ms, default 200; fox 100-60000,
+  default 600); rtxctl `--wrap --settle --first --decay --top`, `--volume
+  --top --beep-period`, `watch --period`.
+- Round 2 checks: meson test 42/42, test_rtxctl 31 OK, every commit
+  builds (linux, mduv3x0p_mod, mduv3x0); tip builds linux, mduv3x0p_mod,
+  mduv3x0p, mduv3x0, md3x0, gd77, mod17, dm1701. Emulator: menu shown,
+  values edited; host link SET/GET of every variant; wrapped sweep at
+  173.9 MHz goes 173.9 then 400.0 MHz. Sizes against `d95a4f6e`: flash
+  +2704 (mod) / +2692, RAM +16; against `2afe7f08`: mod flash +9484,
+  RAM +232.
+
 ## In progress
 - Nothing.
 
 ## Next step
-- Radio checks below, after approval. Then the merge onto `mduv3x0p`
-  (M3's SET_RSSI_CAL/SET_SQUELCH move to 0x0C/0x0D there; M6 does not use
-  them).
+- Radio checks below, after approval; then merge onto `mduv3x0p`.
 
 ## Decisions
 - Sweep: 5 ms of bins then 5 ms sleep; 500 us settle after each retune,
@@ -69,12 +87,27 @@ opened. Separate from M4 scan (`m4-scan`): no shared code.
   one is pending); opening one feature closes the other.
 - Scope events at most 5 a second; fox events every 600 ms.
 
+- Round 2: the three open questions became settings, and so did the
+  peak decay, the bar top, the fox hunt top and beep period; event rates
+  are a host link parameter of EVENTS, as they belong to the PC session.
+  Kept fixed: sweep busy/idle 5/5 ms, listen period 30 ms, beep length
+  75 ms, meter floor -127 dBm.
+- Fixed beep volume: on the MD-UV3x0 the knob only sets the HR_C6000 DAC
+  gain, so a fixed level puts its own value in that gain while a beep
+  plays (a knob position: 50 % = knob half way). Key beeps while the fox
+  hunt screen is open use it too.
+- Settings: every new field reads 0 as today's behaviour (500 us is
+  index 0). A settings block of the old size fails its CRC and loads the
+  defaults anyway.
+
 ## Open questions
-- Settle time per bin on the AT1846S (500 us is a guess): measure.
-- Should the scope stop at band edges or wrap between VHF and UHF?
-- Fox hunt: should the beep use the speaker volume or a fixed level?
+- None left in M6: undecided choices are settings with variants.
 
 ## Radio checks (not done: no flashing or TX)
+- Settle 250/500/1000/2000 us with the 1st reading dropped and kept:
+  which gives levels that match a slow single-channel reading.
+- Wrap at 174/400 MHz and 136/480 MHz edges on the radio.
+- Fox volume 25-100 % against the knob; does the gain change click.
 - Scope on a known carrier: bin level matches the FM screen dBm.
 - Sweep speed with 128 bins; no audio pops while sweeping.
 - Listen opens on a carrier, closes under the squelch.

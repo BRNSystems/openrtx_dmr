@@ -24,9 +24,11 @@ extern "C" {
 
 // clang-format off
 enum foxhuntLimits {
-    FOXHUNT_TOP_DBM        = -40, ///< Level of the highest pitch.
-    FOXHUNT_BEEP_PERIOD_MS = 600, ///< Time from one beep to the next.
     FOXHUNT_PITCH_DEFAULT  = 0,   ///< Pitch range index of 400-1600 Hz.
+    FOXHUNT_TOP_DEFAULT    = 0,   ///< Top index of -40 dBm.
+    FOXHUNT_PERIOD_DEFAULT = 0,   ///< Beep period index of 600 ms.
+    FOXHUNT_VOLUME_DEFAULT = 0,   ///< Beep volume index: the speaker's.
+    FOXHUNT_VOLUME_FOLLOW  = 0,   ///< foxhunt_volume(): no fixed level.
 };
 // clang-format on
 
@@ -59,17 +61,66 @@ uint8_t foxhunt_pitchRangeCount(void);
 void foxhunt_pitchRange(const uint8_t range, uint16_t *low, uint16_t *high);
 
 /**
+ * Number of top levels foxhunt_topDbm() knows.
+ *
+ * @return number of top levels.
+ */
+uint8_t foxhunt_topCount(void);
+
+/**
+ * Level at which the pitch reaches the top of its range, for a top index as
+ * the settings store it.
+ *
+ * @param index: top index; an unknown one gives the default.
+ * @return level, dBm: -40, -30, -50 or -60.
+ */
+rssi_t foxhunt_topDbm(const uint8_t index);
+
+/**
+ * Number of beep periods foxhunt_periodMs() knows.
+ *
+ * @return number of periods.
+ */
+uint8_t foxhunt_periodCount(void);
+
+/**
+ * Time from one beep to the next, for a period index as the settings store
+ * it.
+ *
+ * @param index: period index; an unknown one gives the default.
+ * @return period, ms: 600, 300, 1000 or 1500.
+ */
+uint16_t foxhunt_periodMs(const uint8_t index);
+
+/**
+ * Number of beep volumes foxhunt_volume() knows.
+ *
+ * @return number of volumes.
+ */
+uint8_t foxhunt_volumeCount(void);
+
+/**
+ * Loudness of the beep, for a volume index as the settings store it.
+ *
+ * @param index: volume index; an unknown one gives the default.
+ * @return FOXHUNT_VOLUME_FOLLOW to follow the speaker volume, else a fixed
+ * level in percent: 25, 50, 75 or 100.
+ */
+uint8_t foxhunt_volume(const uint8_t index);
+
+/**
  * Pitch of the beep for a level: the low end of the range at the squelch
- * level, rising linearly to the high end at FOXHUNT_TOP_DBM, and held there
+ * level, rising linearly to the high end at the top level, and held there
  * above it.
  *
  * @param level: signal level, dBm.
  * @param squelch: squelch level, dBm.
+ * @param top: level of the highest pitch, dBm.
  * @param range: pitch range index.
  * @return pitch in Hz, or 0 below the squelch: no beep.
  */
 uint16_t foxhunt_pitch(const rssi_t level, const rssi_t squelch,
-                       const uint8_t range);
+                       const rssi_t top, const uint8_t range);
 
 /**
  * Forget the maximum and its position.
@@ -90,14 +141,16 @@ void foxhunt_reset(struct foxhunt *fox);
 bool foxhunt_update(struct foxhunt *fox, const rssi_t level, const gps_t *gps);
 
 /**
- * Check whether a beep is due, and if it is, schedule the next one
- * FOXHUNT_BEEP_PERIOD_MS later. The first call is always due.
+ * Check whether a beep is due, and if it is, schedule the next one a period
+ * later. The first call is always due.
  *
  * @param fox: fox hunt state.
  * @param now: current tick, ms.
+ * @param period: time to the next beep, ms.
  * @return true if a beep is due now.
  */
-bool foxhunt_beepDue(struct foxhunt *fox, const long long now);
+bool foxhunt_beepDue(struct foxhunt *fox, const long long now,
+                     const uint16_t period);
 
 #ifdef __cplusplus
 }

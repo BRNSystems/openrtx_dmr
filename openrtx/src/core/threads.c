@@ -226,6 +226,9 @@ void *ui_threadFunc(void *arg)
             rtx_cfg.scopeStep   = state.settings.scopeStep;
             rtx_cfg.scopeBins   = state.settings.scopeBins;
             rtx_cfg.scopeListen = state.scopeListen;
+            rtx_cfg.scopeWrap   = state.settings.scopeWrap;
+            rtx_cfg.scopeKeep   = state.settings.scopeKeepFirst;
+            rtx_cfg.scopeSettle = state.settings.scopeSettle;
             if(state.scopeActive)
             {
                 // Receive only, on the scope's frequency

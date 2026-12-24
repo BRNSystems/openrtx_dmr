@@ -302,7 +302,8 @@ void _ui_scopeStatus(ui_state_t *ui_state, bool *sync_rtx)
 
     const uint8_t bins = view->sweep.bins;
     view->hasSweep = true;
-    scope_updatePeaks(view->peak, view->sweep.level, bins);
+    scope_updatePeaks(view->peak, view->sweep.level, bins,
+                      scope_decayDb(state.settings.scopeDecay));
 
     view->head = (view->head + 1) % WATERFALL_ROWS;
     memcpy(view->rows[view->head], view->sweep.level, bins);
@@ -327,7 +328,8 @@ static color_t shade(const int8_t level)
     if (level == SCOPE_NO_LEVEL)
         return blankColor;
 
-    const uint16_t t = scope_barHeight(level, SHADE_STEPS);
+    const uint16_t t = scope_barHeight(
+        level, scope_topDbm(last_state.settings.scopeRange), SHADE_STEPS);
     if (t < 255) {
         color.b = (uint8_t)t;
     } else if (t < 510) {
@@ -357,6 +359,7 @@ static void drawBars(const struct scopeView *view, const int16_t top,
                      const uint16_t height)
 {
     const struct scopeSweep *sweep = &view->sweep;
+    const int8_t full = scope_topDbm(last_state.settings.scopeRange);
     const int16_t bottom = top + height;
     uint16_t px;
     int16_t x0;
@@ -373,13 +376,13 @@ static void drawBars(const struct scopeView *view, const int16_t top,
             continue;
         }
 
-        const uint16_t bar = scope_barHeight(level, height);
+        const uint16_t bar = scope_barHeight(level, full, height);
         if (bar > 0) {
             point_t pos = { x, (int16_t)(bottom - bar) };
             gfx_drawRect(pos, px, bar, barColor, true);
         }
 
-        const uint16_t peak = scope_barHeight(view->peak[i], height);
+        const uint16_t peak = scope_barHeight(view->peak[i], full, height);
         if (peak > 0) {
             point_t pos = { x, (int16_t)(bottom - peak) };
             gfx_drawRect(pos, px, 1, peakColor, true);

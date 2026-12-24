@@ -446,5 +446,79 @@ class ScopeAndFoxHunt(unittest.TestCase):
         self.assertEqual(args.op, "get")
 
 
+# The variants, after the payloads above, as the firmware appends them
+SCOPE_VARIANTS = bytes([1, 3]) + (2000).to_bytes(2, "little") \
+    + bytes([1, 3, 0, 3, -67 & 0xFF]) + (500).to_bytes(2, "little")
+SWEEP_WRAP = bytes([2, 0]) + (226000000).to_bytes(4, "little", signed=True)
+FOX_VARIANTS = bytes([2, 50, 3, -60 & 0xFF, 2]) \
+    + (1000).to_bytes(2, "little") + (600).to_bytes(2, "little")
+
+
+class ScopeAndFoxVariants(unittest.TestCase):
+    def args(self, *argv):
+        return rtxctl.build_parser().parse_args(list(argv))
+
+    def test_scope_variants(self):
+        payload = SCOPE_GET + SCOPE_VARIANTS
+        self.assertEqual(len(payload), 29)
+        st = rtxctl.parse_scope_state(payload)
+        self.assertEqual((st["wrap"], st["settle_us"], st["keep_first"]),
+                         (1, 2000, 1))
+        self.assertEqual((st["decay_db"], st["top_dbm"], st["event_ms"]),
+                         (0, -67, 500))
+        self.assertEqual(rtxctl.SCOPE_SETTLE_US[st["settle_index"]],
+                         st["settle_us"])
+        self.assertEqual(rtxctl.SCOPE_TOPS[st["range_index"]], st["top_dbm"])
+
+    def test_old_firmware_without_variants(self):
+        st = rtxctl.parse_scope_state(SCOPE_GET)
+        self.assertNotIn("wrap", st)
+        self.assertEqual(rtxctl.scope_settings(st, self.args(
+            "scope", "set", "--bins", "128")), bytes([3, 2, 1]))
+        with self.assertRaises(rtxctl.LinkError):
+            rtxctl.scope_settings(st, self.args("scope", "set", "--wrap",
+                                                "wrap"))
+
+    def test_scope_set_payload(self):
+        st = rtxctl.parse_scope_state(SCOPE_GET + SCOPE_VARIANTS)
+        args = self.args("scope", "set", "--wrap", "stop", "--settle", "250",
+                         "--first", "drop", "--decay", "2", "--top", "-37")
+        self.assertEqual(rtxctl.scope_settings(st, args),
+                         bytes([3, 1, 1, 0, 1, 0, 1, 1]))
+        # Options not given keep the radio's values
+        self.assertEqual(rtxctl.scope_settings(st, self.args("scope", "set")),
+                         bytes([3, 1, 1, 1, 3, 1, 3, 3]))
+
+    def test_sweep_wrap(self):
+        # Bins from 2 on are 226 MHz higher: VHF top on to UHF
+        sweep = rtxctl.parse_sweep(SWEEP + SWEEP_WRAP)
+        self.assertEqual(sweep["freqs"][:2], [145100000, 145112500])
+        self.assertEqual(sweep["freqs"][2], 145125000 + 226000000)
+        below = SWEEP + bytes([1, 1]) + (-5000000).to_bytes(4, "little",
+                                                            signed=True)
+        sweep = rtxctl.parse_sweep(below)
+        self.assertEqual(sweep["freqs"][0], 140100000)
+        self.assertEqual(sweep["freqs"][1], 145112500)
+        self.assertEqual(rtxctl.parse_sweep(SWEEP)["freqs"][2], 145125000)
+
+    def test_fox_variants(self):
+        st = rtxctl.parse_fox_state(FOX_GET + FOX_VARIANTS)
+        self.assertEqual(len(FOX_GET + FOX_VARIANTS), 39)
+        self.assertEqual((st["volume"], st["top_dbm"], st["period_ms"]),
+                         (50, -60, 1000))
+        self.assertIn("50 %", rtxctl.fox_text(st))
+        args = self.args("fox", "set", "--volume", "speaker", "--top", "-30",
+                         "--beep-period", "300")
+        self.assertEqual(rtxctl.fox_settings(st, args),
+                         bytes([1, 2, 0, 1, 1]))
+
+    def test_events_period(self):
+        self.assertEqual(rtxctl.events_payload(self.args("scope", "watch")),
+                         bytes([1, 0, 0]))
+        self.assertEqual(rtxctl.events_payload(
+            self.args("fox", "watch", "--period", "1000")),
+            bytes([1, 0xE8, 0x03]))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -112,6 +112,15 @@ typedef struct
     uint8_t foxBeep         : 1,         // Fox hunt beep on
             foxPitch        : 2,         // Fox hunt pitch range, foxhunt.h
             _reserved5      : 5;
+    uint8_t scopeWrap       : 1,         // Band scope wraps to the other band
+            scopeSettle     : 2,         // Band scope settle index, scope.h
+            scopeKeepFirst  : 1,         // Keep the 1st RSSI after a retune
+            scopeDecay      : 2,         // Band scope peak decay index
+            scopeRange      : 2;         // Band scope bar top index
+    uint8_t foxVolume       : 3,         // Fox hunt beep volume, foxhunt.h
+            foxTop          : 2,         // Fox hunt top level index
+            foxPeriod       : 2,         // Fox hunt beep period index
+            _reserved6      : 1;
 }
 __attribute__((packed)) settings_t;
 
@@ -182,6 +191,15 @@ static const settings_t default_settings =
     0,                            // not used
     1,                            // Fox hunt beep on
     FOXHUNT_PITCH_DEFAULT,        // Fox hunt pitch 400-1600 Hz
+    0,                            // not used
+    0,                            // Band scope stops at the band edges
+    SCOPE_SETTLE_DEFAULT,         // Band scope settle 500 us
+    0,                            // Band scope drops the 1st RSSI reading
+    SCOPE_DECAY_DEFAULT,          // Band scope peaks fall 1 dB a sweep
+    SCOPE_RANGE_DEFAULT,          // Band scope bars up to -47 dBm
+    FOXHUNT_VOLUME_DEFAULT,       // Fox hunt beep at the speaker volume
+    FOXHUNT_TOP_DEFAULT,          // Fox hunt top pitch at -40 dBm
+    FOXHUNT_PERIOD_DEFAULT,       // Fox hunt beep every 600 ms
     0,                            // not used
 };
 

@@ -76,7 +76,7 @@ TEST_CASE("Host link scope settings", "[hostlink][scope]")
     REQUIRE(scope({ HOSTLINK_SCOPE_GET, 0 }, resp) == -EINVAL);
 
     REQUIRE(scope({ HOSTLINK_SCOPE_GET }, resp) == 0);
-    REQUIRE(resp.size() == 18);
+    REQUIRE(resp.size() == 29);
     REQUIRE(resp[0] == 0); // Not open
     REQUIRE(resp[10] == SCOPE_STEP_DEFAULT);
     REQUIRE(resp[11] == SCOPE_BINS_DEFAULT);
@@ -97,6 +97,29 @@ TEST_CASE("Host link scope settings", "[hostlink][scope]")
     REQUIRE(resp[12] == 0);
     REQUIRE(getLe32(resp.data() + 13) == 100000);
     REQUIRE(resp[17] == 128);
+
+    // Variants: defaults, then every setting at once
+    REQUIRE(scope({ HOSTLINK_SCOPE_GET }, resp) == 0);
+    REQUIRE(resp[18] == 0);                    // Stop at band edges
+    REQUIRE(getLe16(resp.data() + 20) == 500); // Settle, us
+    REQUIRE(resp[22] == 0);                    // Drop the 1st reading
+    REQUIRE(resp[24] == 1);                    // Peak decay, dB
+    REQUIRE((int8_t)resp[26] == -47);          // Bar top, dBm
+    REQUIRE(getLe16(resp.data() + 27) == 200); // Event period, ms
+    REQUIRE(scope({ HOSTLINK_SCOPE_SET, 3, 1, 1, 1, 4, 0, 0, 0 }, resp)
+            == -ERANGE);
+    REQUIRE(scope({ HOSTLINK_SCOPE_SET, 3, 1, 1, 2, 0, 0, 0, 0 }, resp)
+            == -ERANGE);
+    REQUIRE(scope({ HOSTLINK_SCOPE_SET, 3, 1, 1, 1, 3, 1, 3, 3 }, resp) == 0);
+    REQUIRE(scope({ HOSTLINK_SCOPE_GET }, resp) == 0);
+    REQUIRE(resp[18] == 1);
+    REQUIRE(getLe16(resp.data() + 20) == 2000);
+    REQUIRE(resp[22] == 1);
+    REQUIRE(resp[24] == 0);
+    REQUIRE((int8_t)resp[26] == -67);
+    // The short form leaves the variants
+    REQUIRE(scope({ HOSTLINK_SCOPE_SET, 3, 1, 1 }, resp) == 0);
+    REQUIRE(state.settings.scopeWrap == 1);
 
     // Open: the UI restarts the sweep
     state.scopeActive = true;
@@ -151,6 +174,10 @@ TEST_CASE("Host link scope sweeps and events", "[hostlink][scope]")
     REQUIRE(scope({ HOSTLINK_SCOPE_READ }, resp) == -ENOENT);
 
     REQUIRE(scope({ HOSTLINK_SCOPE_EVENTS, 2 }, resp) == -EINVAL);
+    REQUIRE(scope({ HOSTLINK_SCOPE_EVENTS, 1, 10, 0 }, resp) == -ERANGE);
+    REQUIRE(scope({ HOSTLINK_SCOPE_EVENTS, 1, 0xF4, 0x01 }, resp) == 0);
+    REQUIRE(scope({ HOSTLINK_SCOPE_GET }, resp) == 0);
+    REQUIRE(getLe16(resp.data() + 27) == 500);
     REQUIRE(scope({ HOSTLINK_SCOPE_EVENTS, 1 }, resp) == 0);
     REQUIRE(hostlink_scopeEvent(payload, 100000) == 0);
     hostlink_scopeEventsOff();
@@ -167,7 +194,7 @@ TEST_CASE("Host link fox hunt", "[hostlink][foxhunt]")
     REQUIRE(fox({ HOSTLINK_FOX_GET, 0 }, resp) == -EINVAL);
 
     REQUIRE(fox({ HOSTLINK_FOX_GET }, resp) == 0);
-    REQUIRE(resp.size() == 30);
+    REQUIRE(resp.size() == 39);
     REQUIRE(resp[0] == 0); // Not open
     REQUIRE(resp[1] == 1); // Beep on
     REQUIRE(resp[2] == FOXHUNT_PITCH_DEFAULT);
@@ -185,6 +212,19 @@ TEST_CASE("Host link fox hunt", "[hostlink][foxhunt]")
     REQUIRE(resp[1] == 0);
     REQUIRE(resp[2] == 2);
     REQUIRE(getLe16(resp.data() + 10) == 3000);
+
+    // Variants: defaults, then every setting at once
+    REQUIRE(resp[31] == FOXHUNT_VOLUME_FOLLOW);
+    REQUIRE((int8_t)resp[33] == -40);
+    REQUIRE(getLe16(resp.data() + 35) == 600);
+    REQUIRE(getLe16(resp.data() + 37) == 600);
+    REQUIRE(fox({ HOSTLINK_FOX_SET, 0, 2, 5, 0, 0 }, resp) == -ERANGE);
+    REQUIRE(fox({ HOSTLINK_FOX_SET, 0, 2, 2, 3, 2 }, resp) == 0);
+    REQUIRE(fox({ HOSTLINK_FOX_GET }, resp) == 0);
+    REQUIRE(resp[31] == 50);
+    REQUIRE((int8_t)resp[33] == -60);
+    REQUIRE(getLe16(resp.data() + 35) == 1000);
+    REQUIRE(fox({ HOSTLINK_FOX_EVENTS, 0, 50, 0 }, resp) == -ERANGE);
 
     // Closed: stopping does nothing, starting asks the UI
     REQUIRE(fox({ HOSTLINK_FOX_STOP }, resp) == 0);
@@ -210,11 +250,11 @@ TEST_CASE("Host link fox hunt", "[hostlink][foxhunt]")
     REQUIRE_FALSE(state.fox.hasMax);
 
     // Events: one every 0.6 s while open
-    REQUIRE(fox({ HOSTLINK_FOX_EVENTS, 1 }, resp) == 0);
-    REQUIRE(hostlink_foxEvent(payload, 100000) == 30);
+    REQUIRE(fox({ HOSTLINK_FOX_EVENTS, 1 }, resp) == 0); // Default period
+    REQUIRE(hostlink_foxEvent(payload, 100000) == 39);
     REQUIRE(payload[0] == 1);
     REQUIRE(hostlink_foxEvent(payload, 100300) == 0);
-    REQUIRE(hostlink_foxEvent(payload, 100600) == 30);
+    REQUIRE(hostlink_foxEvent(payload, 100600) == 39);
     state.foxActive = false;
     REQUIRE(hostlink_foxEvent(payload, 101200) == 0);
     hostlink_foxEventsOff();

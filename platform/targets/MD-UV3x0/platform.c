@@ -235,6 +235,11 @@ void platform_beepStop()
     Cx000dac_stopBeep();
 }
 
+void platform_setBeepVolume(const uint8_t volume)
+{
+    Cx000dac_setBeepVolume(volume);
+}
+
 datetime_t platform_getCurrentTime()
 {
     return rtc_getTime();

@@ -98,13 +98,15 @@ static void *audio_thread(void *arg)
         #endif
         #endif
 
-        if(state.volume != oldVolume)
+        // A beep may have its own volume, Cx000dac_setBeepVolume()
+        const uint8_t volume = Cx000dac_volume(state.volume);
+        if(volume != oldVolume)
         {
             // Apply new volume level, map 0 - 255 range into -31 to 31
-            int8_t gain = ((int8_t) (state.volume / 4)) - 32;
+            int8_t gain = ((int8_t) (volume / 4)) - 32;
             C6000.setDacGain(gain);
 
-            oldVolume = state.volume;
+            oldVolume = volume;
         }
 
         now += DAC_POLL_MS;

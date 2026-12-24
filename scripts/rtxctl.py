@@ -168,6 +168,15 @@ SCOPE_GET_FORMAT = "<BBIIBBBIB"
 SCOPE_GET_FIELDS = ("active", "listen", "center", "freq", "step_index",
                     "bins_index", "waterfall", "step_hz", "bins")
 SCOPE_SWEEP_FORMAT = "<IIIB"
+SCOPE_WRAP_FORMAT = "<BBi"
+# Variants, after the fields above, in firmware that has them
+SCOPE_VARIANT_FORMAT = "<BBHBBBBbH"
+SCOPE_VARIANT_FIELDS = ("wrap", "settle_index", "settle_us", "keep_first",
+                        "decay_index", "decay_db", "range_index", "top_dbm",
+                        "event_ms")
+SCOPE_SETTLE_US = (500, 250, 1000, 2000)
+SCOPE_DECAYS = ("1", "2", "4", "hold")
+SCOPE_TOPS = (-47, -37, -57, -67)
 FOX_OPS = {"get": 0, "start": 1, "stop": 2, "reset": 3, "set": 4,
            "events": 5}
 FOX_PITCHES = ("400-1600", "600-2400", "300-3000")
@@ -175,6 +184,12 @@ FOX_GET_FORMAT = "<BBBhbHHHBhBiiIH"
 FOX_GET_FIELDS = ("active", "beep", "pitch_index", "level", "squelch",
                   "pitch", "low", "high", "has_max", "max", "has_max_pos",
                   "max_lat", "max_lon", "distance", "bearing")
+FOX_VARIANT_FORMAT = "<BBBbBHH"
+FOX_VARIANT_FIELDS = ("volume_index", "volume", "top_index", "top_dbm",
+                      "period_index", "period_ms", "event_ms")
+FOX_VOLUMES = ("speaker", "25", "50", "75", "100")
+FOX_TOPS = (-40, -30, -50, -60)
+FOX_PERIODS = (600, 300, 1000, 1500)
 FOX_NO_DISTANCE = 0xFFFFFFFF
 FOX_NO_BEARING = 0xFFFF
 
@@ -555,29 +570,51 @@ def measured_offsets(st: dict, raw_readings: list, level: float) -> tuple:
     return st["offset_vhf"], offset
 
 
+def parse_with_variants(payload: bytes, fmt: str, fields: tuple,
+                        vfmt: str, vfields: tuple) -> dict:
+    """A GET response: the common fields, and the variants when the firmware
+    sends them."""
+    size = struct.calcsize(fmt)
+    st = dict(zip(fields, struct.unpack(fmt, payload[:size])))
+    extra = payload[size:size + struct.calcsize(vfmt)]
+    if len(extra) == struct.calcsize(vfmt):
+        st.update(zip(vfields, struct.unpack(vfmt, extra)))
+    return st
+
+
 def parse_scope_state(payload: bytes) -> dict:
     """SCOPE GET response."""
-    size = struct.calcsize(SCOPE_GET_FORMAT)
-    return dict(zip(SCOPE_GET_FIELDS,
-                    struct.unpack(SCOPE_GET_FORMAT, payload[:size])))
+    return parse_with_variants(payload, SCOPE_GET_FORMAT, SCOPE_GET_FIELDS,
+                               SCOPE_VARIANT_FORMAT, SCOPE_VARIANT_FIELDS)
 
 
 def parse_sweep(payload: bytes) -> dict:
     """SCOPE READ response and SCOPE event: the levels in dBm, None where
-    the frequency is outside the radio's bands."""
+    the frequency is outside the radio's bands, and the frequency of each
+    bin, wrapped on to the other band where the sweep wraps."""
     size = struct.calcsize(SCOPE_SWEEP_FORMAT)
     seq, first, step, bins = struct.unpack(SCOPE_SWEEP_FORMAT,
                                            payload[:size])
     levels = struct.unpack(f"<{bins}b", payload[size:size + bins])
-    return {"seq": seq, "first": first, "step": step,
+    wrap_bin, below, wrap_hz = 0, 0, 0
+    wrap_size = struct.calcsize(SCOPE_WRAP_FORMAT)
+    tail = payload[size + bins:size + bins + wrap_size]
+    if len(tail) == wrap_size:
+        wrap_bin, below, wrap_hz = struct.unpack(SCOPE_WRAP_FORMAT, tail)
+    freqs = []
+    for i in range(bins):
+        freq = first + i * step
+        if wrap_hz and ((i >= wrap_bin) != bool(below)):
+            freq += wrap_hz
+        freqs.append(freq)
+    return {"seq": seq, "first": first, "step": step, "freqs": freqs,
             "levels": [None if v == SCOPE_NO_LEVEL else v for v in levels]}
 
 
 def parse_fox_state(payload: bytes) -> dict:
     """FOX_HUNT GET response and FOX_HUNT event."""
-    size = struct.calcsize(FOX_GET_FORMAT)
-    st = dict(zip(FOX_GET_FIELDS,
-                  struct.unpack(FOX_GET_FORMAT, payload[:size])))
+    st = parse_with_variants(payload, FOX_GET_FORMAT, FOX_GET_FIELDS,
+                             FOX_VARIANT_FORMAT, FOX_VARIANT_FIELDS)
     if st["distance"] == FOX_NO_DISTANCE:
         st["distance"] = None
     if st["bearing"] == FOX_NO_BEARING:
@@ -588,8 +625,8 @@ def parse_fox_state(payload: bytes) -> dict:
 def sweep_text(sweep: dict) -> str:
     """A sweep as one line per bin: frequency, level, a bar."""
     lines = [f"sweep {sweep['seq']}, step {sweep['step'] / 1e3:g} kHz"]
-    for i, level in enumerate(sweep["levels"]):
-        freq = (sweep["first"] + i * sweep["step"]) / 1e6
+    for freq, level in zip(sweep["freqs"], sweep["levels"]):
+        freq /= 1e6
         if level is None:
             lines.append(f"{freq:11.5f}  ---")
         else:
@@ -614,6 +651,10 @@ def fox_text(st: dict) -> str:
                          f"{st['bearing']} deg")
     else:
         lines.append("maximum  none yet")
+    if "volume" in st:
+        volume = f"{st['volume']} %" if st["volume"] else "speaker volume"
+        lines.append(f"beep     {volume}, every {st['period_ms']} ms, "
+                     f"top pitch at {st['top_dbm']} dBm")
     return "\n".join(lines)
 
 
@@ -1274,6 +1315,75 @@ def print_scope_state(st: dict) -> None:
         print("scope    closed")
     print(f"sweep    {st['bins']} bins of {st['step_hz'] / 1e3:g} kHz, "
           f"waterfall {'on' if st['waterfall'] else 'off'}")
+    if "wrap" in st:
+        decay = f"{st['decay_db']} dB" if st["decay_db"] else "hold"
+        edge = "wraps to the other band" if st["wrap"] \
+            else "stops at the band edges"
+        print(f"         {edge}, "
+              f"settle {st['settle_us']} us, "
+              f"{'keeps' if st['keep_first'] else 'drops'} the 1st reading")
+        print(f"         peaks fall {decay}, bars up to {st['top_dbm']} dBm, "
+              f"events every {st['event_ms']} ms")
+
+
+def scope_settings(st: dict, args) -> bytes:
+    """SET payload: the GET state with the options given changed; the
+    variants only to firmware that reports them."""
+    step, bins, waterfall = st["step_index"], st["bins_index"], st["waterfall"]
+    if args.step is not None:
+        step = SCOPE_STEPS_HZ.index(int(round(args.step * 1e3)))
+    if args.bins is not None:
+        bins = SCOPE_BINS.index(args.bins)
+    if args.waterfall is not None:
+        waterfall = args.waterfall == "on"
+    payload = bytes([step, bins, waterfall])
+    variants = (args.wrap, args.settle, args.first, args.decay, args.top)
+    if "wrap" not in st:
+        if any(v is not None for v in variants):
+            raise LinkError("this firmware has no scope variants")
+        return payload
+    wrap, settle = st["wrap"], st["settle_index"]
+    keep, decay, top = st["keep_first"], st["decay_index"], st["range_index"]
+    if args.wrap is not None:
+        wrap = args.wrap == "wrap"
+    if args.settle is not None:
+        settle = SCOPE_SETTLE_US.index(args.settle)
+    if args.first is not None:
+        keep = args.first == "keep"
+    if args.decay is not None:
+        decay = SCOPE_DECAYS.index(args.decay)
+    if args.top is not None:
+        top = SCOPE_TOPS.index(args.top)
+    return payload + bytes([wrap, settle, keep, decay, top])
+
+
+def fox_settings(st: dict, args) -> bytes:
+    """SET payload, as scope_settings()."""
+    beep, pitch = st["beep"], st["pitch_index"]
+    if args.beep is not None:
+        beep = args.beep == "on"
+    if args.pitch is not None:
+        pitch = FOX_PITCHES.index(args.pitch)
+    payload = bytes([beep, pitch])
+    variants = (args.volume, args.top, args.beep_period)
+    if "volume" not in st:
+        if any(v is not None for v in variants):
+            raise LinkError("this firmware has no fox hunt variants")
+        return payload
+    volume, top, period = st["volume_index"], st["top_index"], \
+        st["period_index"]
+    if args.volume is not None:
+        volume = FOX_VOLUMES.index(args.volume)
+    if args.top is not None:
+        top = FOX_TOPS.index(args.top)
+    if args.beep_period is not None:
+        period = FOX_PERIODS.index(args.beep_period)
+    return payload + bytes([volume, top, period])
+
+
+def events_payload(args) -> bytes:
+    """EVENTS on, with the period asked, 0 for the radio's default."""
+    return struct.pack("<BH", 1, args.period or 0)
 
 
 def cmd_scope(link: Link, args) -> None:
@@ -1284,23 +1394,14 @@ def cmd_scope(link: Link, args) -> None:
         scope_command(link, "stop")
     elif args.op == "set":
         st = parse_scope_state(scope_command(link, "get"))
-        step = st["step_index"]
-        bins = st["bins_index"]
-        waterfall = st["waterfall"]
-        if args.step is not None:
-            step = SCOPE_STEPS_HZ.index(int(round(args.step * 1e3)))
-        if args.bins is not None:
-            bins = SCOPE_BINS.index(args.bins)
-        if args.waterfall is not None:
-            waterfall = args.waterfall == "on"
-        scope_command(link, "set", bytes([step, bins, waterfall]))
+        scope_command(link, "set", scope_settings(st, args))
     elif args.op == "listen":
         freq = mhz(args.mhz) if args.mhz else 0
         scope_command(link, "listen", struct.pack("<I", freq))
     elif args.op == "read":
         print(sweep_text(parse_sweep(scope_command(link, "read"))))
     elif args.op == "watch":
-        scope_command(link, "events", b"\x01")
+        scope_command(link, "events", events_payload(args))
         print("watching sweeps, ctrl-C to stop", file=sys.stderr)
         while True:
             for event in next_events(link):
@@ -1320,15 +1421,9 @@ def cmd_fox(link: Link, args) -> None:
         fox_command(link, "reset")
     elif args.op == "set":
         st = parse_fox_state(fox_command(link, "get"))
-        beep = st["beep"]
-        pitch = st["pitch_index"]
-        if args.beep is not None:
-            beep = args.beep == "on"
-        if args.pitch is not None:
-            pitch = FOX_PITCHES.index(args.pitch)
-        fox_command(link, "set", bytes([beep, pitch]))
+        fox_command(link, "set", fox_settings(st, args))
     elif args.op == "watch":
-        fox_command(link, "events", b"\x01")
+        fox_command(link, "events", events_payload(args))
         print("watching the fox hunt, ctrl-C to stop", file=sys.stderr)
         while True:
             for event in next_events(link):
@@ -1736,6 +1831,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--bins", type=int, choices=SCOPE_BINS,
                    help="set: bins in a sweep")
     p.add_argument("--waterfall", choices=("on", "off"), help="set")
+    p.add_argument("--wrap", choices=("stop", "wrap"),
+                   help="set: at the band edges stop, or wrap to the other "
+                   "band")
+    p.add_argument("--settle", type=int, choices=SCOPE_SETTLE_US,
+                   help="set: settle time after a retune, us")
+    p.add_argument("--first", choices=("drop", "keep"),
+                   help="set: the first RSSI reading after a retune")
+    p.add_argument("--decay", choices=SCOPE_DECAYS,
+                   help="set: peak fall per sweep, dB, or hold")
+    p.add_argument("--top", type=int, choices=SCOPE_TOPS,
+                   help="set: level of a full bar, dBm")
+    p.add_argument("--period", type=int,
+                   help="watch: ms between sweeps sent (radio default 200)")
     p.set_defaults(func=cmd_scope)
 
     p = sub.add_parser("fox", help="fox hunt: get, start, stop, reset, set, "
@@ -1744,6 +1852,14 @@ def build_parser() -> argparse.ArgumentParser:
                    choices=("get", "start", "stop", "reset", "set", "watch"))
     p.add_argument("--beep", choices=("on", "off"), help="set")
     p.add_argument("--pitch", choices=FOX_PITCHES, help="set: range, Hz")
+    p.add_argument("--volume", choices=FOX_VOLUMES,
+                   help="set: beep at the speaker volume, or fixed, %%")
+    p.add_argument("--top", type=int, choices=FOX_TOPS,
+                   help="set: level of the highest pitch, dBm")
+    p.add_argument("--beep-period", type=int, choices=FOX_PERIODS,
+                   help="set: ms from one beep to the next")
+    p.add_argument("--period", type=int,
+                   help="watch: ms between states sent (radio default 600)")
     p.set_defaults(func=cmd_fox)
 
     p = sub.add_parser("power", help="set the TX power, in mW")
