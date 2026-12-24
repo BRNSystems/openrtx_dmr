@@ -93,7 +93,9 @@ void _ui_foxhuntStatus(void)
 
     foxhunt_update(fox, level, gpsPosition());
 
-    if (!state.settings.foxBeep || !foxhunt_beepDue(fox, getTick()))
+    if (!state.settings.foxBeep
+        || !foxhunt_beepDue(fox, getTick(),
+                            foxhunt_periodMs(FOXHUNT_PERIOD_DEFAULT)))
         return;
 
     // A beep would cut a voice prompt short: skip this one
@@ -101,6 +103,7 @@ void _ui_foxhuntStatus(void)
         return;
 
     const uint16_t pitch = foxhunt_pitch(level, squelchDbm(&state.settings),
+                                         foxhunt_topDbm(FOXHUNT_TOP_DEFAULT),
                                          state.settings.foxPitch);
     if (pitch != 0)
         vp_tone(pitch, BEEP_TICKS);
@@ -122,7 +125,7 @@ static void printLevel(const point_t pos, const char *label, const rssi_t level,
 static int16_t meterX(const rssi_t level, const uint16_t width)
 {
     rssi_t above = level - METER_FLOOR;
-    const rssi_t span = FOXHUNT_TOP_DBM - METER_FLOOR;
+    const rssi_t span = foxhunt_topDbm(FOXHUNT_TOP_DEFAULT) - METER_FLOOR;
 
     if (above < 0)
         above = 0;
