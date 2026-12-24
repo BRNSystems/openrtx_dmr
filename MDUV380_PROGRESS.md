@@ -71,7 +71,9 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   alone has two 0x0B case labels (fixed by the next commit; `git bisect
   skip` it). `audio_MDx.cpp` SOURCE_RTX chain: FMCOPY, then I2S tap, then
   ADC (M9 to check). Logs: scratchpad `integration/logs/`. M10's
-  squelch-speaker commits are being merged next.
+  squelch-speaker commits merged as `75c1c0f0` (all targets, 40/40 tests).
+  Agents stopped at the usage limit 2026-12-24 ~11:00; resume each from its
+  worktree and progress file.
 - **Thread status (2026-12-23 23:55, session near its usage limit):** each
   branch has its own notes in `docs/progress/<branch>.md`; worktrees are in
   `.claude/worktrees/agent-*` (`git worktree list`).
