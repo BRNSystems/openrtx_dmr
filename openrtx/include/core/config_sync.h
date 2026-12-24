@@ -25,7 +25,11 @@ extern "C" {
  * The configuration files, as bits of the masks below.
  */
 enum configFile {
-    CONFIG_FILE_SETTINGS = 0x01, ///< /config/settings.ini.
+    CONFIG_FILE_CONTACTS = 0x01, ///< contacts.csv, CODEPLUG_CSV_FILE_*.
+    CONFIG_FILE_CHANNELS = 0x02, ///< channels.csv.
+    CONFIG_FILE_ZONES = 0x04,    ///< zones.csv.
+    CONFIG_FILE_CODEPLUG = 0x07, ///< The three CSV files.
+    CONFIG_FILE_SETTINGS = 0x08, ///< /config/settings.ini.
 };
 
 /**

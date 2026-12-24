@@ -5,6 +5,7 @@
  */
 
 #include <stddef.h>
+#include "core/codeplug_csv.h"
 #include "core/config_file.h"
 #include "core/config_sync.h"
 #include "core/text_file.h"
@@ -14,6 +15,9 @@ static const struct {
     const char *path;
     uint8_t bit;
 } files[] = {
+    { CODEPLUG_CSV_CONTACTS, CONFIG_FILE_CONTACTS },
+    { CODEPLUG_CSV_CHANNELS, CONFIG_FILE_CHANNELS },
+    { CODEPLUG_CSV_ZONES, CONFIG_FILE_ZONES },
     { CONFIG_SETTINGS_PATH, CONFIG_FILE_SETTINGS },
 };
 
