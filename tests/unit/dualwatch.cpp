@@ -271,24 +271,26 @@ TEST_CASE("Dual watch goes home on demand", "[dualwatch]")
 
 TEST_CASE("Dual watch same reception", "[dualwatch]")
 {
+    settings_t settings = default_settings;
+    scan_checkSettings(&settings);
     channel_t a = fmChannel(145500000);
     channel_t b = fmChannel(145500000);
 
     REQUIRE(dualwatch_sameReception(&a, &b));
-    REQUIRE(dualwatch_listenTime(&b, &a) == 0);
+    REQUIRE(dualwatch_listenTime(&settings, &b, &a) == 0);
 
     SECTION("Other frequency")
     {
         b.rx_frequency = 433500000;
         REQUIRE(dualwatch_sameReception(&a, &b) == false);
-        REQUIRE(dualwatch_listenTime(&b, &a) == SCAN_LISTEN_FM_MS);
+        REQUIRE(dualwatch_listenTime(&settings, &b, &a) == SCAN_LISTEN_FM_MS);
     }
 
     SECTION("Same frequency, an RX tone on one side")
     {
         b.fm.rxToneEn = 1;
         REQUIRE(dualwatch_sameReception(&a, &b) == false);
-        REQUIRE(dualwatch_listenTime(&b, &a) == SCAN_LISTEN_TONE_MS);
+        REQUIRE(dualwatch_listenTime(&settings, &b, &a) == SCAN_LISTEN_TONE_MS);
     }
 
     SECTION("DMR with different colour codes")
@@ -300,14 +302,14 @@ TEST_CASE("Dual watch same reception", "[dualwatch]")
         REQUIRE(dualwatch_sameReception(&a, &b));
         b.dmr.rxColorCode = 2;
         REQUIRE(dualwatch_sameReception(&a, &b) == false);
-        REQUIRE(dualwatch_listenTime(&b, &a) == SCAN_LISTEN_DMR_MS);
+        REQUIRE(dualwatch_listenTime(&settings, &b, &a) == SCAN_LISTEN_DMR_MS);
     }
 
     SECTION("A mode the receiver cannot detect")
     {
         b.rx_frequency = 433500000;
         b.mode = OPMODE_RTTY;
-        REQUIRE(dualwatch_listenTime(&b, &a) == 0);
+        REQUIRE(dualwatch_listenTime(&settings, &b, &a) == 0);
     }
 }
 

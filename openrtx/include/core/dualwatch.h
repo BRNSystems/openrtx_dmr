@@ -194,11 +194,13 @@ uint8_t dualwatch_state(const struct dualwatch *dw);
  * watched, because its mode cannot be detected or it receives exactly what
  * home receives.
  *
+ * @param settings: checked settings, for the scan's listening times.
  * @param other: channel of the other side.
  * @param home: channel of home.
  * @return ms, 0 to never peek.
  */
-uint16_t dualwatch_listenTime(const channel_t *other, const channel_t *home);
+uint16_t dualwatch_listenTime(const settings_t *settings,
+                              const channel_t *other, const channel_t *home);
 
 /**
  * Whether two channels receive the same thing: frequency, mode, and the RX

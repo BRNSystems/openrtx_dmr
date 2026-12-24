@@ -161,12 +161,13 @@ bool dualwatch_sameReception(const channel_t *a, const channel_t *b)
     }
 }
 
-uint16_t dualwatch_listenTime(const channel_t *other, const channel_t *home)
+uint16_t dualwatch_listenTime(const settings_t *settings,
+                              const channel_t *other, const channel_t *home)
 {
     if (dualwatch_sameReception(other, home))
         return 0;
 
-    return scan_channelListenTime(other);
+    return scan_channelListenSetting(settings, other);
 }
 
 /*

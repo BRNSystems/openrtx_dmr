@@ -145,10 +145,12 @@ static void start(void)
     uint16_t otherListen = 0;
 
     if (watchable(other))
-        otherListen = dualwatch_listenTime(other, &state.channel);
+        otherListen = dualwatch_listenTime(&state.settings, other,
+                                           &state.channel);
 
     dualwatch_configFromSettings(&state.settings, &cfg);
-    dualwatch_start(&dw, &cfg, scan_channelListenTime(&state.channel),
+    dualwatch_start(&dw, &cfg,
+                    scan_channelListenSetting(&state.settings, &state.channel),
                     otherListen, getTick());
     homeCrc = crc_ccitt(&state.channel, sizeof(state.channel));
     otherCrc = crc_ccitt(other, sizeof(*other));
