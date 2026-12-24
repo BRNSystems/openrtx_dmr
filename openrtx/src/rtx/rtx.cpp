@@ -47,6 +47,11 @@
 #include "rtx/overlog.h"
 #endif
 #include "interfaces/delays.h"
+#ifdef CONFIG_VOICE_RECORDER
+#include "core/recorder.h"
+#include "core/hostlink.h"
+#include "interfaces/platform.h"
+#endif
 
 static pthread_mutex_t   *cfgMutex;     // Mutex for incoming config messages
 static const rtxStatus_t *newCnf;       // Pointer for incoming config messages
@@ -55,6 +60,9 @@ static rtxStatus_t        rtxStatus;    // RTX driver status
 static rssi_t             rssi;         // Current RSSI in dBm, uncorrected
 static int8_t             rssiOffset;   // Correction of the RX band, dB
 static bool               reinitFilter; // Flag for RSSI filter re-initialisation
+#ifdef CONFIG_VOICE_RECORDER
+static bool               pttWas;       // PTT at the last step, recorder
+#endif
 #ifdef CONFIG_DMR
 static uint32_t dmrRxGroup[DMR_RX_GROUP_SIZE]; // RX group, copied in rtx_task()
 #endif
@@ -358,6 +366,10 @@ void rtx_task()
             currMode->disable();
 #endif
             rtxStatus.opStatus = OFF;
+#ifdef CONFIG_VOICE_RECORDER
+            // Before the new mode takes its vocoder
+            recorder_modeChange(rtxStatus.opMode);
+#endif
 
             switch(rtxStatus.opMode)
             {
@@ -452,6 +464,18 @@ void rtx_task()
         // Reinit required if current operating status is TX or OFF
         reinitFilter = true;
     }
+
+#ifdef CONFIG_VOICE_RECORDER
+    /*
+     * A PTT press takes the vocoders back from the recorder (playback, the
+     * encoder of a memo) before the OpMode starts its own. A recording
+     * sent is the OpMode's own TX.
+     */
+    const bool ptt = platform_getPttStatus() || hostlink_ptt();
+    if(ptt && !pttWas)
+        recorder_releaseVocoders();
+    pttWas = ptt;
+#endif
 
     /*
      * Forward the periodic update step to the currently active opMode handler.

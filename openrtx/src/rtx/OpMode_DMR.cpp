@@ -10,6 +10,8 @@
 #include "core/dmr_codec.h"
 #include "core/ambe.h"
 #include "core/codec2_dmr.h"
+#include "core/crc.h"
+#include "core/rec_file.h"
 #include "core/state.h"
 #include "core/hostlink.h"
 #include "protocols/data/dmr_data.h"
@@ -17,6 +19,9 @@
 #include "protocols/data/dmr_sms.h"
 #include "protocols/data/dmr_udp.h"
 #include "rtx/OpMode_DMR.hpp"
+#ifdef CONFIG_VOICE_RECORDER
+#include "core/recorder.h"
+#endif
 #include <new>
 #include <string.h>
 #include <errno.h>
@@ -26,6 +31,79 @@
  * the 3 frames of one 60 ms burst, so the queues never fall behind.
  */
 static constexpr int FRAMES_PER_UPDATE = 6;
+
+/*
+ * The PTT of a voice call: the key, the host link, or a recording sent
+ * (core/recorder.h), which transmits like a held key.
+ */
+static bool voicePtt()
+{
+    bool ptt = platform_getPttStatus() || hostlink_ptt();
+#ifdef CONFIG_VOICE_RECORDER
+    ptt = ptt || recorder_sending();
+#endif
+    return ptt;
+}
+
+/*
+ * Hand a voice frame to the voice recorder: an AMBE+2 frame whole, of a
+ * DMR2 frame the Codec2 bytes without their CRC.
+ */
+static void recordFrame(const uint8_t mode, const uint8_t *frame,
+                        const uint32_t src, const uint32_t dst,
+                        const uint8_t flags)
+{
+#ifdef CONFIG_VOICE_RECORDER
+    struct recCall call;
+
+    memset(&call, 0, sizeof(call));
+    call.srcId = src;
+    call.dstId = dst;
+    call.mode = mode;
+    call.flags = flags;
+    call.format = (mode == OPMODE_DMR2) ? REC_FORMAT_CODEC2 : REC_FORMAT_AMBE;
+    recorder_frame(&call, frame);
+#else
+    (void)mode;
+    (void)frame;
+    (void)src;
+    (void)dst;
+    (void)flags;
+#endif
+}
+
+/*
+ * Move frames of the recording sent to the link layer, as many as it takes.
+ * A DMR2 frame gets its CRC (core/codec2_dmr.h). Returns false at the end
+ * of the recording.
+ */
+static bool sendRecording(const uint8_t mode)
+{
+#ifdef CONFIG_VOICE_RECORDER
+    const size_t len = (mode == OPMODE_DMR2) ? CODEC2_DMR_CRC_BYTE :
+                                               DMR_VOICE_FRAME_BYTES;
+    uint8_t frame[DMR_VOICE_FRAME_BYTES];
+
+    for (int i = 0; i < FRAMES_PER_UPDATE; i++) {
+        const int ret = recorder_txPeek(frame, len);
+        if (ret == -EAGAIN)
+            break;
+        if (ret < 0)
+            return false;
+
+        if (mode == OPMODE_DMR2)
+            frame[CODEC2_DMR_CRC_BYTE] = crc_itu8(frame, CODEC2_DMR_CRC_BYTE);
+        if (dmr_pushTxFrame(frame) < 0)
+            break;
+        recorder_txDrop();
+    }
+
+    return recorder_sending();
+#else
+    (void)mode;
+    return false;
+#endif
+}
 
 /*
  * What a data transmission carries.
@@ -130,6 +208,7 @@ OpMode_DMR::OpMode_DMR(const struct vocoder_ops *vocoder, const uint8_t fid)
     , linkOk(false)
     , codecOk(false)
     , transmitting(false)
+    , txFromFile(false)
     , callActive(false)
     , rxSynced(false)
     , encoderStarts(0)
@@ -339,6 +418,8 @@ void OpMode_DMR::rxState(rtxStatus_t *const status)
             spy(&spied, frame, DMR_VOICE_FRAME_BYTES);
         if (play && dmrCodec_running() && (transmitting == false))
             dmrCodec_pushFrame(frame);
+        if (play && (transmitting == false))
+            recordFrame(getID(), frame, info.srcId, info.dstId, REC_FLAG_RX);
     }
 
     // Call over and queued audio played: close the speaker path
@@ -349,12 +430,15 @@ void OpMode_DMR::rxState(rtxStatus_t *const status)
 void OpMode_DMR::txState(rtxStatus_t *const status)
 {
     uint8_t frame[DMR_VOICE_FRAME_BYTES];
-    bool ptt = platform_getPttStatus() || hostlink_ptt();
+    bool ptt = voicePtt();
     bool canTx = codecOk && (status->txDisable == 0) && (status->dmrOwnId != 0);
 
     if (ptt && canTx && (transmitting == false) && (dmr_txActive() == false)) {
         stopRxAudio();
-        txAudioPath = audioPath_request(SOURCE_MIC, SINK_MCU, PRIO_TX);
+        // A recording sent needs neither the microphone nor the encoder
+        txFromFile = !platform_getPttStatus() && !hostlink_ptt();
+        if (txFromFile == false)
+            txAudioPath = audioPath_request(SOURCE_MIC, SINK_MCU, PRIO_TX);
         dmr_startTx();
         transmitting = true;
         encoderStarts = 0;
@@ -362,6 +446,16 @@ void OpMode_DMR::txState(rtxStatus_t *const status)
 
     if (transmitting == false)
         return;
+
+    if (txFromFile) {
+        if ((sendRecording(getID()) == false) || dmr_txFailed()
+            || (status->txDisable != 0)) {
+            dmr_stopTx();
+            transmitting = false;
+            txFromFile = false;
+        }
+        return;
+    }
 
     /*
      * Start the encoder once the link layer is transmitting: on radios where
@@ -392,6 +486,8 @@ void OpMode_DMR::txState(rtxStatus_t *const status)
         if (spying)
             spy(&spied, frame, DMR_VOICE_FRAME_BYTES);
         dmr_pushTxFrame(frame);
+        recordFrame(getID(), frame, status->dmrOwnId, status->dmrDstId,
+                    REC_FLAG_TX);
     }
 
     if ((ptt == false) || dmr_txFailed() || (status->txDisable != 0)) {
