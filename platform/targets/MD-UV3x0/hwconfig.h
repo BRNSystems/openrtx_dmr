@@ -160,6 +160,9 @@ extern const struct Adc adc1;
 #define CONFIG_FLASH_FS
 #define CONFIG_FLASH_FS_AREA 0
 
+/* Main menu > Files, ui_files.c; needs CONFIG_FLASH_FS */
+#define CONFIG_FILE_BROWSER
+
 /*
  * Settings and VFO in /sys/settings.bin while a volume is mounted
  * (core/settings_file.h), taken once from the MCU settings sector, which is
