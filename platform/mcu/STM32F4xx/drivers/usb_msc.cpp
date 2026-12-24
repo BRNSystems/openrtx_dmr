@@ -18,6 +18,7 @@ extern "C" {
 #include "usb_dcd.h"
 }
 
+#include "core/memory_profiling.h"
 #include "core/msc.h"
 #include "interfaces/delays.h"
 #include "interfaces/usb_disk.h"
@@ -271,6 +272,8 @@ static bool transport(void)
 static void *diskThreadFunc(void *arg)
 {
     (void)arg;
+
+    memprof_registerThread("disk");
 
     while ((waitFor(EVENT_RESET | EVENT_STOP) & EVENT_STOP) == 0) {
         take(EVENT_RESET);
