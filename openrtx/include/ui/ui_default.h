@@ -178,6 +178,9 @@ enum menuItems
 #ifdef CONFIG_FILE_BROWSER
     M_FILES,
 #endif
+#ifdef CONFIG_USB_MTP
+    M_USB_FILES,
+#endif
 #ifdef CONFIG_TOOLS
     M_TOOLS,
 #endif
@@ -210,14 +213,18 @@ enum settingsItems
     S_GPS,
 #endif
     S_RADIO,
+    S_FM,
+#ifdef CONFIG_DMR
+    S_DMR,
+#endif
+#ifdef CONFIG_M17
+    S_M17,
+#endif
 #ifdef CONFIG_RTTY
     S_RTTY,
 #endif
 #ifdef CONFIG_POCSAG
     S_POCSAG,
-#endif
-#ifdef CONFIG_OOK
-    S_OOK,
 #endif
 #ifdef CONFIG_CW
     S_CW,
@@ -225,13 +232,9 @@ enum settingsItems
 #if defined(CONFIG_SSTV) && !defined(CONFIG_SMS_HISTORY)
     S_SSTV,
 #endif
-#ifdef CONFIG_M17
-    S_M17,
+#ifdef CONFIG_OOK
+    S_OOK,
 #endif
-#ifdef CONFIG_DMR
-    S_DMR,
-#endif
-    S_FM,
 #if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
     S_SCOPE,
 #endif
@@ -550,6 +553,8 @@ typedef struct ui_state_t
 {
     // Index of the currently selected menu entry
     uint8_t menu_selected;
+    // Section of Settings > Radio shown, or RADIO_SECTION_LIST
+    uint8_t radio_section;
     // If true we can change a menu entry value with UP/DOWN
     bool edit_mode;
     bool input_locked;
@@ -687,6 +692,29 @@ extern const uint8_t settings_num;
 extern const uint8_t display_num;
 extern const uint8_t settings_gps_num;
 extern const uint8_t settings_radio_num;
+
+/** ui_state_t radio_section while the list of sections is shown. */
+#define RADIO_SECTION_LIST 0xFF
+
+/**
+ * Settings > Radio is shown in sections: rows of the list on screen, the
+ * sections or the settings of the section entered.
+ *
+ * @return number of rows.
+ */
+uint8_t _ui_radioCount(const ui_state_t *ui_state);
+
+/**
+ * @param index: a row of the section entered.
+ * @return its enum settingsRadioItems entry.
+ */
+uint8_t _ui_radioItem(const ui_state_t *ui_state, const uint8_t index);
+
+/**
+ * @param index: a section.
+ * @return its name, NULL past the last.
+ */
+const char *_ui_radioSectionName(const uint8_t index);
 #ifdef CONFIG_CPS_EDIT
 extern const uint8_t channel_edit_num;
 #endif

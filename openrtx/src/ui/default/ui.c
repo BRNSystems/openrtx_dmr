@@ -324,6 +324,9 @@ const char *menu_items[] =
 #ifdef CONFIG_FILE_BROWSER
     "Files",
 #endif
+#ifdef CONFIG_USB_MTP
+    "USB Files",
+#endif
 #ifdef CONFIG_TOOLS
     "Tools",
 #endif
@@ -342,14 +345,18 @@ const char *settings_items[] =
     "GPS",
 #endif
     "Radio",
+    "FM",
+#ifdef CONFIG_DMR
+    "DMR",
+#endif
+#ifdef CONFIG_M17
+    "M17",
+#endif
 #ifdef CONFIG_RTTY
     "RTTY",
 #endif
 #ifdef CONFIG_POCSAG
     "POCSAG",
-#endif
-#ifdef CONFIG_OOK
-    "OOK Remotes",
 #endif
 #ifdef CONFIG_CW
     "CW",
@@ -357,13 +364,9 @@ const char *settings_items[] =
 #if defined(CONFIG_SSTV) && !defined(CONFIG_SMS_HISTORY)
     "SSTV Source",
 #endif
-#ifdef CONFIG_M17
-    "M17",
+#ifdef CONFIG_OOK
+    "OOK Remotes",
 #endif
-#ifdef CONFIG_DMR
-    "DMR",
-#endif
-    "FM",
 #if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
     "Scope & Fox",
 #endif
@@ -678,6 +681,161 @@ const uint8_t display_num = sizeof(display_items)/sizeof(display_items[0]);
 const uint8_t settings_gps_num = sizeof(settings_gps_items)/sizeof(settings_gps_items[0]);
 #endif
 const uint8_t settings_radio_num = sizeof(settings_radio_items)/sizeof(settings_radio_items[0]);
+
+/*
+ * Sections of Settings > Radio, each a list of enum settingsRadioItems
+ * entries, in the order shown (user, 2026-12-24: one long list was hard to
+ * find things in).
+ */
+static const uint8_t radioTxItems[] = {
+    R_OFFSET,
+    R_DIRECTION,
+    R_STEP,
+#ifdef CONFIG_BANDPLAN
+    R_SHIFT_REGION,
+    R_SHIFT_AUTO,
+#endif
+#ifdef CONFIG_MASTER_TX_POWER
+    R_TX_POWER,
+    R_TX_POWER_CUSTOM,
+#endif
+#if defined(CONFIG_OOK) || defined(CONFIG_CW)
+    R_PULSE_PA_HOLD,
+    R_PULSE_PA_LEAD,
+#endif
+#ifdef CONFIG_TX_STATUS
+    R_TX_STATUS,
+    R_TX_TIMER,
+#endif
+};
+
+#ifdef CONFIG_SCAN
+static const uint8_t radioScanItems[] = {
+    R_SCAN_RESUME,
+    R_SCAN_HANG,
+    R_SCAN_DWELL,
+    R_SCAN_LOWER,
+    R_SCAN_UPPER,
+    R_SCAN_PTT,
+    R_SCAN_PRIORITY,
+    R_SCAN_PRIORITY_TIME,
+    R_SCAN_PRIORITY_ON_STOP,
+    R_SCAN_GUARD,
+    R_SCAN_LISTEN_FM,
+    R_SCAN_LISTEN_TONE,
+    R_SCAN_LISTEN_DMR,
+    R_SCAN_LISTEN_M17,
+    R_SCAN_LISTEN_YSF,
+};
+#endif
+
+#ifdef CONFIG_DUAL_WATCH
+static const uint8_t radioDualItems[] = {
+    R_DUAL_WATCH,
+    R_DUAL_MODE,
+    R_DUAL_QUIET,
+    R_DUAL_INTERVAL,
+    R_DUAL_HANG,
+    R_DUAL_GUARD,
+    R_DUAL_ALERT,
+    R_DUAL_PTT,
+};
+#endif
+
+#if defined(CONFIG_FLASH_FS) || defined(CONFIG_EVENT_LOG)
+static const uint8_t radioLogItems[] = {
+#ifdef CONFIG_EVENT_LOG
+    R_EVENT_LOG,
+#endif
+#ifdef CONFIG_FLASH_FS
+    R_LOG_FLUSH_RX,
+    R_LOG_PERIOD,
+    R_LOG_LEVEL,
+    R_LOG_RING,
+#endif
+};
+#endif
+
+#if defined(CONFIG_USB_MTP) || defined(CONFIG_SCREENSHOT)
+static const uint8_t radioStorageItems[] = {
+#ifdef CONFIG_USB_MTP
+    R_USB_FILES,
+    R_USB_FILES_END,
+#endif
+#ifdef CONFIG_SCREENSHOT
+    R_SCREENSHOT_KEY,
+#endif
+};
+#endif
+
+#if defined(CONFIG_DEVIATION_SETTINGS) || defined(CONFIG_CHIP_MODEM) \
+    || defined(CONFIG_YSF)
+static const uint8_t radioModemItems[] = {
+#ifdef CONFIG_DEVIATION_SETTINGS
+    R_M17_DEVIATION,
+    R_YSF_DEVIATION,
+    R_DMR_DEVIATION,
+#endif
+#ifdef CONFIG_YSF
+    R_YSF_PREAMBLE,
+#endif
+#ifdef CONFIG_CHIP_MODEM
+#ifndef CONFIG_CHIP_MODEM_ONLY
+    R_CHIP_PATH,
+#endif
+    R_CHIP_RX_INV_VHF,
+    R_CHIP_RX_INV_UHF,
+    R_CHIP_TX_INVERT,
+    R_CHIP_RX_GAIN,
+    R_CHIP_IDLE,
+    R_CHIP_DIBITS,
+    R_CHIP_TIMEOUT,
+#endif
+};
+#endif
+
+static const struct {
+    const char *name;
+    const uint8_t *items;
+    uint8_t count;
+} radioSections[] = {
+    { "TX & shift", radioTxItems, ARRAY_SIZE(radioTxItems) },
+#ifdef CONFIG_SCAN
+    { "Scan", radioScanItems, ARRAY_SIZE(radioScanItems) },
+#endif
+#ifdef CONFIG_DUAL_WATCH
+    { "Dual watch", radioDualItems, ARRAY_SIZE(radioDualItems) },
+#endif
+#if defined(CONFIG_FLASH_FS) || defined(CONFIG_EVENT_LOG)
+    { "Logging", radioLogItems, ARRAY_SIZE(radioLogItems) },
+#endif
+#if defined(CONFIG_USB_MTP) || defined(CONFIG_SCREENSHOT)
+    { "USB & screen", radioStorageItems, ARRAY_SIZE(radioStorageItems) },
+#endif
+#if defined(CONFIG_DEVIATION_SETTINGS) || defined(CONFIG_CHIP_MODEM) \
+    || defined(CONFIG_YSF)
+    { "Modem & debug", radioModemItems, ARRAY_SIZE(radioModemItems) },
+#endif
+};
+
+uint8_t _ui_radioCount(const ui_state_t *ui_state)
+{
+    if (ui_state->radio_section >= ARRAY_SIZE(radioSections))
+        return ARRAY_SIZE(radioSections);
+
+    return radioSections[ui_state->radio_section].count;
+}
+
+uint8_t _ui_radioItem(const ui_state_t *ui_state, const uint8_t index)
+{
+    return radioSections[ui_state->radio_section].items[index];
+}
+
+const char *_ui_radioSectionName(const uint8_t index)
+{
+    return (index < ARRAY_SIZE(radioSections)) ? radioSections[index].name
+                                               : NULL;
+}
 #ifdef CONFIG_CPS_EDIT
 const uint8_t channel_edit_num = sizeof(channel_edit_items) /
                                  sizeof(channel_edit_items[0]);
@@ -2033,6 +2191,48 @@ static void _ui_menuBack(uint8_t prev_state)
         ui_state.menu_selected = 0;
         vp_playMenuBeepIfNeeded(true);
     }
+}
+
+#ifdef CONFIG_USB_MTP
+/*
+ * Where the USB Files screen goes back to: Settings > Radio or the menu.
+ */
+static uint8_t usbFilesBackScreen;
+static uint8_t usbFilesBackSelected;
+
+static void _ui_usbFilesOpen(void)
+{
+    // On failure the screen says so; the port stays serial
+    usbFiles_start();
+    usbFilesBackScreen = state.ui_screen;
+    usbFilesBackSelected = ui_state.menu_selected;
+    state.ui_screen = SETTINGS_USB_FILES;
+}
+
+static void _ui_usbFilesBack(void)
+{
+    state.ui_screen = usbFilesBackScreen;
+    ui_state.menu_selected = usbFilesBackSelected;
+}
+#endif
+
+/*
+ * The list of sections of Settings > Radio: Enter opens one.
+ */
+static void _ui_radioSectionKey(kbd_msg_t msg)
+{
+    if(msg.keys & KEY_UP || msg.keys & KNOB_LEFT)
+        _ui_menuUp(_ui_radioCount(&ui_state));
+    else if(msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT)
+        _ui_menuDown(_ui_radioCount(&ui_state));
+    else if(msg.keys & KEY_ENTER)
+    {
+        ui_state.radio_section = ui_state.menu_selected;
+        ui_state.menu_selected = 0;
+        vp_playMenuBeepIfNeeded(true);
+    }
+    else if(msg.keys & KEY_ESC)
+        _ui_menuBack(MENU_SETTINGS);
 }
 
 static void _ui_textInputReset(char *buf, size_t bufSize)
@@ -3680,6 +3880,12 @@ void ui_updateFSM(bool *sync_rtx)
                                 state.ui_screen = FILE_BROWSER;
                             break;
 #endif
+#ifdef CONFIG_USB_MTP
+                        case M_USB_FILES:
+                            // Remembers this entry before the reset below
+                            _ui_usbFilesOpen();
+                            break;
+#endif
 #ifdef CONFIG_TOOLS
                         case M_TOOLS:
                             if(_ui_toolsEnter() == 0)
@@ -3896,6 +4102,7 @@ void ui_updateFSM(bool *sync_rtx)
                             break;
 #endif
                         case S_RADIO:
+                            ui_state.radio_section = RADIO_SECTION_LIST;
                             state.ui_screen = SETTINGS_RADIO;
                             break;
 #ifdef CONFIG_RTTY
@@ -4284,10 +4491,19 @@ void ui_updateFSM(bool *sync_rtx)
 #endif
             // Radio Settings
             case SETTINGS_RADIO:
+            {
+                if (ui_state.radio_section == RADIO_SECTION_LIST)
+                {
+                    _ui_radioSectionKey(msg);
+                    break;
+                }
+
+                const uint8_t item = _ui_radioItem(&ui_state,
+                                                   ui_state.menu_selected);
                 // If the entry is selected with enter we are in edit_mode
                 if (ui_state.edit_mode)
                 {
-                    switch(ui_state.menu_selected)
+                    switch(item)
                     {
                         case R_OFFSET:
                             // Handle offset frequency input
@@ -4526,7 +4742,7 @@ void ui_updateFSM(bool *sync_rtx)
                                 (ui_state.last_main_state == MAIN_MEM)
                                     ? state.vfo_channel.rx_frequency
                                     : state.channel.rx_frequency;
-                            ui_scanEditSetting(ui_state.menu_selected
+                            ui_scanEditSetting(item
                                                    - R_SCAN_RESUME,
                                                msg, vfo);
                             break;
@@ -4541,7 +4757,7 @@ void ui_updateFSM(bool *sync_rtx)
                         case R_DUAL_GUARD:
                         case R_DUAL_ALERT:
                         case R_DUAL_PTT:
-                            ui_dualEditSetting(ui_state.menu_selected
+                            ui_dualEditSetting(item
                                                    - R_DUAL_WATCH,
                                                msg);
                             break;
@@ -4640,32 +4856,36 @@ void ui_updateFSM(bool *sync_rtx)
                             state.ui_screen = SETTINGS_RADIO;
                     }
                     // If ENTER or ESC are pressed, exit edit mode, R_OFFSET is managed separately
-                    if((ui_state.menu_selected != R_OFFSET && msg.keys & KEY_ENTER) || msg.keys & KEY_ESC)
+                    if((item != R_OFFSET && msg.keys & KEY_ENTER) || msg.keys & KEY_ESC)
                         ui_state.edit_mode = false;
                 }
                 else if(msg.keys & KEY_UP || msg.keys & KNOB_LEFT)
-                    _ui_menuUp(settings_radio_num);
+                    _ui_menuUp(_ui_radioCount(&ui_state));
                 else if(msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT)
-                    _ui_menuDown(settings_radio_num);
+                    _ui_menuDown(_ui_radioCount(&ui_state));
 #ifdef CONFIG_USB_MTP
                 else if((msg.keys & KEY_ENTER) &&
-                        (ui_state.menu_selected == R_USB_FILES)) {
-                    // On failure the screen says so; the port stays serial
-                    usbFiles_start();
-                    state.ui_screen = SETTINGS_USB_FILES;
+                        (item == R_USB_FILES)) {
+                    _ui_usbFilesOpen();
                 }
 #endif
                 else if(msg.keys & KEY_ENTER) {
                     ui_state.edit_mode = true;
                     // If we are entering R_OFFSET clear temp offset
-                    if (ui_state.menu_selected == R_OFFSET)
+                    if (item == R_OFFSET)
                         ui_state.new_offset = 0;
                     // Reset input position
                     ui_state.input_position = 0;
                 }
                 else if(msg.keys & KEY_ESC)
-                    _ui_menuBack(MENU_SETTINGS);
+                {
+                    // Back to the sections, on the one left
+                    ui_state.menu_selected = ui_state.radio_section;
+                    ui_state.radio_section = RADIO_SECTION_LIST;
+                    vp_playMenuBeepIfNeeded(true);
+                }
                 break;
+            }
 #ifdef CONFIG_RTTY
             case SETTINGS_RTTY:
                 if (ui_state.edit_rtty_text) {
@@ -5509,7 +5729,7 @@ void ui_updateFSM(bool *sync_rtx)
             case SETTINGS_USB_FILES:
                 if(msg.keys & KEY_ESC) {
                     usbFiles_stop();
-                    state.ui_screen = SETTINGS_RADIO;
+                    _ui_usbFilesBack();
                 }
                 break;
 #endif
@@ -5583,7 +5803,7 @@ void ui_updateFSM(bool *sync_rtx)
         if (usbFiles_active() && (pcClosed || !filesShown)) {
             usbFiles_stop();
             if (filesShown)
-                state.ui_screen = SETTINGS_RADIO;
+                _ui_usbFilesBack();
         }
 #endif
 #if defined(CONFIG_SMS_HISTORY) || defined(CONFIG_RTTY)
