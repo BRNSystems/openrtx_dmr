@@ -429,6 +429,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/mtp.c',
              'openrtx/src/core/settings_file.c',
              'openrtx/src/protocols/data/sms_history_file.c',
+             'openrtx/src/core/userdb.c',
              'platform/drivers/CPS/cps_io_fs.c']
 
 linux_inc = ['platform/targets/linux',
@@ -556,6 +557,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'platform/mcu/STM32F4xx/drivers/usb_mtp.cpp',
                'openrtx/src/core/settings_file.c',
                'openrtx/src/protocols/data/sms_history_file.c',
+               'openrtx/src/core/userdb.c',
                'openrtx/src/rtx/OpMode_DMR.cpp',
                'openrtx/src/rtx/OpMode_DMR2.cpp',
                'openrtx/src/rtx/OpMode_YSF.cpp']
@@ -1549,6 +1551,10 @@ sms_file_test = executable('sms_file_test',
                            sources : unit_test_src + ['tests/unit/sms_file.cpp'],
                            kwargs  : unit_test_opts)
 
+userdb_test = executable('userdb_test',
+                         sources : unit_test_src + ['tests/unit/userdb.cpp'],
+                         kwargs  : unit_test_opts)
+
 fs_test = executable('fs_test',
                      sources : unit_test_src + ['tests/unit/fs.cpp'],
                      kwargs  : unit_test_opts)
@@ -1751,6 +1757,7 @@ test('Host Link Scope and Fox Hunt Test', hostlink_scope_test)
 test('File System Test', fs_test)
 test('Settings File Test', settings_file_test)
 test('SMS Inbox File Test', sms_file_test, timeout : 120) # ~25 s, a full ring
+test('User Database Test', userdb_test)
 test('Log Test', log_test)
 test('Host Link FS Test', hostlink_fs_test)
 test('Codeplug File Test', cps_fs_test)
