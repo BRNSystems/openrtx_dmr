@@ -12,6 +12,14 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Current state (2026-12-24, end of session):** `mduv3x0p` `111780cd` =
+  M1-M11 stage 2 (no mass storage), M4+M5, M6/M9 settings, squelch fix.
+  Flashed to the radio as `openrtx_mduv3x0p_mod` at the user's request.
+  Settings reset to defaults on this first boot (struct grew). Voice prompts
+  not regenerated (spoken prompts may be wrong). File system: not formatted,
+  TYT codeplug used until `rtxctl.py migrate`. Next: the steps under
+  "Stopped for the usage limit" below.
+
 - **State (2026-12-23, evening):** M1 flashed on the radio
   (`v0.2-1649-g314d6a3e`). **The radio restarts about once a minute**, idle
   in FM, with or without USB traffic (kernel log: 22:35:38, 22:36:47,
