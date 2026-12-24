@@ -27,10 +27,15 @@
 static const char levelLetter[] = { 'E', 'W', 'I', 'D' };
 
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t flushMutex = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t linesCond = PTHREAD_COND_INITIALIZER;
 static char *ring;       ///< CONFIG_LOG_BUFFER_SIZE bytes, NULL before init.
 static size_t head;      ///< Where the next line goes.
 static size_t count;     ///< Bytes in the ring, ending at head.
 static uint32_t dropped; ///< Lines dropped since the last flush.
+static uint32_t written; ///< Lines written or dropped, wrapping.
+static uint32_t seen;    ///< written at the last log_waitLines().
+static bool stopped;     ///< Set by log_stop().
 
 int log_init(void)
 {
@@ -41,6 +46,9 @@ int log_init(void)
     head = 0;
     count = 0;
     dropped = 0;
+    written = 0;
+    seen = 0;
+    stopped = false;
 
     return 0;
 }
@@ -92,6 +100,8 @@ static void push(const char *line, const size_t len)
         count += len;
     }
 
+    written++;
+    pthread_cond_signal(&linesCond);
     pthread_mutex_unlock(&mutex);
 }
 
@@ -183,7 +193,7 @@ static int openLog(struct fsFile **file)
     return ret;
 }
 
-int log_flush(void)
+static int flush(void)
 {
     struct fsFile *file;
     char chunk[FLUSH_CHUNK];
@@ -234,5 +244,42 @@ int log_flush(void)
         pthread_mutex_unlock(&mutex);
     }
 
+    return ret;
+}
+
+int log_flush(void)
+{
+    pthread_mutex_lock(&flushMutex);
+    int ret = stopped ? -ECANCELED : flush();
+    pthread_mutex_unlock(&flushMutex);
+
+    return ret;
+}
+
+bool log_waitLines(void)
+{
+    pthread_mutex_lock(&mutex);
+
+    while ((written == seen) && (!stopped))
+        pthread_cond_wait(&linesCond, &mutex);
+
+    seen = written;
+    bool running = !stopped;
+
+    pthread_mutex_unlock(&mutex);
+    return running;
+}
+
+int log_stop(void)
+{
+    pthread_mutex_lock(&flushMutex);
+    int ret = flush();
+
+    pthread_mutex_lock(&mutex);
+    stopped = true;
+    pthread_cond_signal(&linesCond);
+    pthread_mutex_unlock(&mutex);
+
+    pthread_mutex_unlock(&flushMutex);
     return ret;
 }

@@ -17,6 +17,15 @@
 #define CODEC2_THREAD_STKSIZE 16384
 #define AUDIO_THREAD_STKSIZE  512
 
+/*
+ * Log flush thread (CONFIG_FLASH_FS): its deepest path, log_flush() through
+ * a littlefs rename that compacts a directory down to the SPI driver, is
+ * 1840 B of Cortex-M4 frames (-fstack-usage and the call graph, see
+ * docs/progress/m11-littlefs.md), about 2 KB with the thread entry and an
+ * exception frame. 3 KB leaves half of that again as margin.
+ */
+#define LOG_THREAD_STKSIZE    3072
+
 /**
  * Thread priority levels, UNIX-like: lower level, higher thread priority
  */

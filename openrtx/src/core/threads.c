@@ -52,6 +52,8 @@ static rtxStatus_t rtx_cfg;
 
 // The log goes to the flash at most this often, see docs/specs/log.md
 #define LOG_FLUSH_PERIOD_MS 5000
+
+static pthread_t log_thread;
 #endif
 
 #ifdef CONFIG_DMR
@@ -107,9 +109,6 @@ void *ui_threadFunc(void *arg)
     bool        forceOffHeld = false;
     long long   forceOffStart = 0;
 #endif
-#ifdef CONFIG_FLASH_FS
-    long long   lastLogFlush = 0;
-#endif
 
     // Load initial state and update the UI
     ui_saveState();
@@ -152,15 +151,6 @@ void *ui_threadFunc(void *arg)
         ui_flushSettings();
     #ifdef CONFIG_SMS_HISTORY
         ui_flushSmsHistory();
-    #endif
-    #ifdef CONFIG_FLASH_FS
-        // Flash writes hold the SPI bus: not while a signal is on the air
-        if(((time - lastLogFlush) >= LOG_FLUSH_PERIOD_MS)
-           && (!rtx_isTransmitting()) && (!rtx_rxSquelchOpen()))
-        {
-            log_flush();
-            lastLogFlush = time;
-        }
     #endif
 
         vp_tick();                           // continue playing voice prompts in progress if any.
@@ -301,6 +291,59 @@ void *rtx_threadFunc(void *arg)
     return NULL;
 }
 
+#ifdef CONFIG_FLASH_FS
+/*
+ * Flash writes hold the SPI bus: not while transmitting, nor while the
+ * squelch is open.
+ */
+static bool logFlushAllowed(void)
+{
+    if (rtx_isTransmitting())
+        return false;
+
+    return !rtx_rxSquelchOpen();
+}
+
+/**
+ * \internal Thread writing the log to the file system. It sleeps until a
+ * line is written, then waits LOG_FLUSH_PERIOD_MS so that the lines of that
+ * period go in one flush, and again for as long as the channel is busy.
+ * log_stop() ends it.
+ */
+static void *log_threadFunc(void *arg)
+{
+    (void) arg;
+
+    while (log_waitLines()) {
+        do {
+            sleepFor(0u, LOG_FLUSH_PERIOD_MS);
+        } while (!logFlushAllowed());
+
+        log_flush();
+    }
+
+    return NULL;
+}
+
+static void createLogThread(void)
+{
+    pthread_attr_t log_attr;
+    pthread_attr_init(&log_attr);
+
+    // Not joined: log_stop() flushes and ends it at shutdown
+    pthread_attr_setdetachstate(&log_attr, PTHREAD_CREATE_DETACHED);
+
+    #ifndef __ZEPHYR__
+    pthread_attr_setstacksize(&log_attr, LOG_THREAD_STKSIZE);
+    #else
+    void *log_thread_stack = malloc(LOG_THREAD_STKSIZE * sizeof(uint8_t));
+    pthread_attr_setstack(&log_attr, log_thread_stack, LOG_THREAD_STKSIZE);
+    #endif
+
+    pthread_create(&log_thread, &log_attr, log_threadFunc, NULL);
+}
+#endif
+
 /**
  * \internal This function creates all the system tasks and mutexes.
  */
@@ -341,6 +384,10 @@ void create_threads()
     #endif
 
     pthread_create(&ui_thread, &ui_attr, ui_threadFunc, NULL);
+
+    #ifdef CONFIG_FLASH_FS
+    createLogThread();
+    #endif
 
     #ifdef CONFIG_HOSTLINK
     hostlink_init();

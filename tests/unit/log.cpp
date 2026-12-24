@@ -12,6 +12,7 @@
 #include <regex>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "core/fs.h"
@@ -213,4 +214,26 @@ TEST_CASE("Log: nothing happens before init", "[log]")
 
     log_write(LOG_LEVEL_INFO, "test", "lost");
     REQUIRE(readFile(LOG_PATH_CURRENT).empty());
+}
+
+TEST_CASE("Log: a written line wakes the flushing thread", "[log]")
+{
+    freshLog();
+
+    bool woke = false;
+    std::thread waiter([&woke]() { woke = log_waitLines(); });
+    log_write(LOG_LEVEL_INFO, "test", "wake up");
+    waiter.join();
+    REQUIRE(woke);
+
+    // The line was seen: the next wait needs a new one, or log_stop()
+    std::thread stopper([]() { log_waitLines(); });
+    REQUIRE(log_stop() == 0);
+    stopper.join();
+
+    REQUIRE(lines(readFile(LOG_PATH_CURRENT)).size() == 1);
+    REQUIRE(log_flush() == -ECANCELED);
+    REQUIRE(!log_waitLines());
+
+    log_terminate();
 }

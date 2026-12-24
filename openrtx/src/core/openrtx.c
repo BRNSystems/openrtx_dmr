@@ -92,7 +92,7 @@ void *openrtx_run(void *arg)
     join_threads();
 
     #ifdef CONFIG_FLASH_FS
-    log_flush();
+    log_stop();
     fs_unmount();
     #endif
 

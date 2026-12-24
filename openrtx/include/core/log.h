@@ -7,6 +7,7 @@
 #ifndef LOG_H
 #define LOG_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -71,13 +72,32 @@ void log_write(const enum logLevel level, const char *module, const char *fmt,
  * Write the lines in the ring to LOG_PATH_CURRENT, creating LOG_PATH_DIR if
  * needed. If the file would reach CONFIG_LOG_FILE_MAX bytes, it becomes
  * LOG_PATH_PREVIOUS first. A count of dropped lines is written as a line of
- * its own. Waits for the flash: call it from one thread only, never the rtx
- * thread.
+ * its own. Waits for the flash: never call it from the rtx thread. Flushes
+ * from two threads are serialised.
  *
  * @return 0 on success, -ENODEV with the lines kept if no volume is mounted,
- * or the error of the file system, with the lines not written kept.
+ * -ECANCELED after log_stop(), or the error of the file system, with the
+ * lines not written kept.
  */
 int log_flush(void);
+
+/**
+ * Wait until a line was written or dropped since the last call, or until
+ * log_stop(). Wakes on the line itself, without polling. For the one thread
+ * that flushes the log.
+ *
+ * @return true when there are lines to flush, false after log_stop().
+ */
+bool log_waitLines(void);
+
+/**
+ * Flush the log a last time, then make log_flush() refuse and
+ * log_waitLines() return false, so that the flushing thread ends. Call once
+ * at shutdown, before unmounting the volume.
+ *
+ * @return the result of the last flush, as log_flush().
+ */
+int log_stop(void);
 
 #ifdef __cplusplus
 }
