@@ -130,3 +130,27 @@ void FrameEncoder::encodePacketFrame(const PacketFrame& frame,
                          output.begin());
     std::copy(punctured.begin(), punctured.end(), oIt);
 }
+
+void FrameEncoder::encodeBertFrame(const bert_t& bert, frame_t& output)
+{
+    // The four flush bits follow the 197 pattern bits: the three spare bits
+    // of the last byte and one more zero byte, as in a flush
+    std::array<uint8_t, sizeof(bert_t) + 1> bits;
+    std::copy(bert.begin(), bert.end(), bits.begin());
+    bits[sizeof(bert_t) - 1] &= 0xF8;
+    bits[sizeof(bert_t)] = 0;
+
+    std::array<uint8_t, 2 * sizeof(bits)> encoded;
+    encoder.reset();
+    encoder.encode(bits.data(), encoded.data(), bits.size());
+
+    // 402 coded bits, P2 leaves 368.5 of them: puncture() stops at 368
+    std::array<uint8_t, 46> punctured;
+    puncture(encoded, punctured, DATA_PUNCTURE);
+    interleave(punctured);
+    decorrelate(punctured);
+
+    auto oIt = std::copy(BERT_SYNC_WORD.begin(), BERT_SYNC_WORD.end(),
+                         output.begin());
+    std::copy(punctured.begin(), punctured.end(), oIt);
+}

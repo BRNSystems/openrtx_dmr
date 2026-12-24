@@ -89,6 +89,16 @@ public:
     void encodePacketFrame(const PacketFrame& frame, frame_t& output);
 
     /**
+     * Encode the 197 bits of a BERT frame into a frame ready for
+     * transmission, prepended with the BERT sync word: convolutional code,
+     * P2 puncturing to 368 bits, interleaving and decorrelation.
+     *
+     * @param bert: BERT frame bits, from M17::Bert.
+     * @param output: destination buffer for the encoded data.
+     */
+    void encodeBertFrame(const bert_t& bert, frame_t& output);
+
+    /**
      * Get a copy of the LSF data belonging to the current transmission.
      *
      * @return LSF data.
