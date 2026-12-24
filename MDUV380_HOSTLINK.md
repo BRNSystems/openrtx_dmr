@@ -404,12 +404,13 @@ scripts/size_report.py build_cm4/openrtx_mduv3x0p_mod \
 `--compare old.elf` lists the symbols that grew most. It fails past 90 %
 flash or 85 % CCM (`smallram`).
 
-### 2.13 Files (emulator only for now)
+### 2.13 Files
 
 The firmware can keep files in a littlefs volume over the external flash
-([docs/specs/flash-files.md](docs/specs/flash-files.md)). Only the Linux
-emulator enables it today (`CONFIG_FLASH_FS`), on a 1 MiB `flash.bin` next to
-its `state.bin`: the MD-UV3x0 flash still holds the TYT codeplug.
+([docs/specs/flash-files.md](docs/specs/flash-files.md)), `CONFIG_FLASH_FS`:
+on the emulator a 16 MiB `flash.bin` next to its `state.bin`, on the
+MD-UV3x0 the whole 16 MB flash. The radio's flash holds the TYT codeplug
+until it is migrated (2.14), so nothing is formatted there by itself.
 
 ```sh
 (echo "rssi -140"; sleep infinity) | build_linux/openrtx_linux &
@@ -430,11 +431,48 @@ scripts/rtxctl.py -p /tmp/openrtx_hostlink df
 A blank volume is never formatted by itself: `fs-format --yes` does it, and
 erases every file. `put` writes `<path>~` and renames it at the end, so a
 transfer cut short leaves the old file. `log --previous` also prints the
-file before the current one. The log reaches the file every 5 s, and only
-while the squelch is closed: the emulator's default RSSI (-100 dBm) opens
-it, hence `rssi -140`.
+file before the current one. A log thread writes the file 5 s after a
+line, and only while the squelch is closed: the emulator's default RSSI
+(-100 dBm) opens it, hence `rssi -140`. The radio menu (Settings, Radio)
+sets this: Log During RX (Off, On, or once the RAM buffer is 50/75/90 %
+full), Log Period (1, 5, 15, 60 s), Log Level (Error to Debug) and Log
+Buffer (1-8 KB, at the next boot). With Log During RX Off a long busy
+channel fills the buffer, and the lines past it are dropped and counted.
 
-### 2.14 Scripting
+### 2.14 Moving the codeplug into files
+
+Only when you decide to: the TYT layout is overwritten, and only the
+backup brings it back. Tested on the emulator only, not yet on a radio.
+
+```sh
+scripts/rtxctl.py backup backups/2026-12-24 --verify   # first, always
+scripts/rtxctl.py migrate --backup backups/2026-12-24
+# 1 contacts, 2 channels, 1 zones, 0 rxgroups, saved in backups/2026-12-24
+# Error: checked and exported, nothing changed on the radio: add --yes ...
+scripts/rtxctl.py migrate --backup backups/2026-12-24 --yes
+# codeplug written to /cps/codeplug.rtxc: restart the radio, ...
+```
+
+`migrate` refuses a backup not made with `--verify`, of another radio,
+older than an hour, whose files do not match their checksums, or that the
+radio no longer matches (the small areas whole, the flash at 32 places).
+It reads the codeplug over the host link (`CPS_READ`), saves
+`codeplug.rtxc` and `rxgroups.bin` in the backup directory, and only with
+`--yes` formats the flash, writes `/cps/` and reads it back. Restart the
+radio. `export-codeplug DIR` saves the two files without touching the
+radio; `scripts/rtxc_editor.py` edits `codeplug.rtxc`.
+
+The TYT user database (DMR ID to name) does not come along. The inbox
+stays in RAM while a volume is mounted. To go back to the stock firmware:
+
+```sh
+scripts/rtxctl.py restore backups/2026-12-24 "External flash" --yes
+```
+
+which unmounts the volume first; the radio refuses raw NVM writes to the
+flash while a volume is mounted.
+
+### 2.15 Scripting
 
 `rtxctl.py` is importable:
 
@@ -590,6 +628,8 @@ a fourth widens it to u32, keeping a one-byte payload valid.
 | 0x56 | FS_MKDIR | path | — |
 | 0x57 | FS_RENAME | old path, NUL, new path | — (replaces a file at the new path) |
 | 0x58 | FS_FORMAT | `FORMAT` (6 B ASCII) | — then the volume is empty and mounted (EINVAL without the word, EBUSY with files open) |
+| 0x59 | CPS_READ | kind u8 (1 contact, 2 channel, 3 zone, 4 RX group), first u16 | count u8, then per record present u8 and the record (39, 94, 34 + 64 × i32, 1 + 32 × u32 B); RX groups ENOTSUP without DMR |
+| 0x5A | FS_UNMOUNT | — | — the log is flushed and the volume unmounted (ENODEV if none) |
 
 Command ranges, one per module, so that work on separate branches does not
 collide: 0x01–0x0F radio control (0x0B and up taken on the main branch, e.g.

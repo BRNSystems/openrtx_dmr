@@ -38,23 +38,60 @@ Stage 2, from the user's answers of 2026-12-24 (see "Stage 2" below).
 
 - Done (committed, each built: Linux + `meson test`, ARM `mduv3x0p_mod`):
   FS host link commands moved to 0x50-0x58 (history rewritten, no commit
-  uses 0x40), MDUV380_HOSTLINK.md 3.3a copied; log flush thread
-  (`6d08d3a0`), setting `log_flush_rx` (`262f5c0f`) and its radio menu
-  entry (`904f8dc9`); 16 MiB emulator flash (`f7be12a6`); codeplug files
-  backend `cps_io_fs.c` (`ca149862`); host link CPS_READ 0x59
-  (`9ef8b3f2`); MD-UV3x0 driver uses the files once migrated (`3af55b4f`);
-  inbox off the flash under a volume (`bc70aa61`); UI 3.5 KB and host link
-  4 KB stacks under CONFIG_FLASH_FS (`fc118bac`); CONFIG_FLASH_FS on the
-  MD-UV3x0 (`a0cf3154`); host link FS_UNMOUNT 0x5A, NVM erase/write
-  refused on the volume's area while mounted (`core: host link: unmount`).
-  `rtxctl.py` migration (`05b1fa33`): backup manifest `verified`,
-  `export-codeplug`, `migrate --backup DIR --yes`, `fs-format --backup`,
-  `restore` unmounts first; 31 tests in `test_rtxctl.py`.
-- In progress: the emulator end-to-end run.
-- Next steps, in order: the docs commit (specs, MDUV380_HOSTLINK.md 1 MiB -> 16 MiB, this file), an
-  emulator end-to-end run of the log thread and of `export-codeplug`, and
-  the per-commit bisect check of `89802ffc..m11-littlefs` again.
-- Mass storage: not started; stays the recorded next stage.
+  uses 0x40), MDUV380_HOSTLINK.md 3.3a copied; log flush thread, setting
+  and menu entry; 16 MiB emulator flash; codeplug files backend
+  `cps_io_fs.c`; host link CPS_READ 0x59; the MD-UV3x0 CPS driver reads the
+  files once migrated (and nothing from the raw flash on a volume without
+  them); inbox off the flash under a volume; UI 3.5 KB and host link 4 KB
+  stacks under CONFIG_FLASH_FS; CONFIG_FLASH_FS on the MD-UV3x0; host link
+  FS_UNMOUNT 0x5A, NVM erase/write refused on the volume's area while
+  mounted; `rtxctl.py` migration (`backup --verify` manifest, `migrate`,
+  `export-codeplug`, `fs-format --backup`, `restore` unmounts first);
+  log settings (flush during RX, period, level, ring size) and their menu
+  entries; specs and MDUV380_HOSTLINK.md 2.13, 2.14, 3.3.
+- Emulator end to end (2026-12-24, devcontainer): fs-format, df (4096
+  blocks), the log thread flushes only after `rssi -140`, `export-codeplug`
+  of the default codeplug equals it (channels, contacts, zone), `migrate`
+  refuses without a backup, without `--yes`, and after the flash changed
+  since the backup; with a fresh backup and `--yes` it writes `/cps`; a
+  second run refuses; `restore` unmounts and puts the flash back (5 units
+  written).
+- In progress: nothing.
+- Next step: none in M11 stage 2. Mass storage is the next stage (not
+  started); after it the storage branch (notes below).
+
+## Settings added in M11
+
+All appended at the end of `settings_t`, strings at the end of every
+language table (English, Spanish), in Settings > Radio:
+
+| Field | Choices | Default |
+|---|---|---|
+| `log_flush_rx` | Off, On, at 50 / 75 / 90 % ring fill | Off |
+| `log_period` | 1, 5, 15, 60 s | 5 s |
+| `log_level` | Error, Warning, Info, Debug | Debug |
+| `log_ring` | 1, 2, 4, 8 KB (next boot) | 2 KB |
+
+Kept fixed: `LFS_NAME_MAX` (in the superblock), the littlefs geometry and
+the log file limit (32 KB, a change would need a rotation of old files),
+and everything about migration and formatting (gated on the backup).
+
+## For the storage branch (all storage onto the file system)
+
+- Boot order today: `platform_init()` (NVM), `state_init()` (settings from
+  the settings sector), then `fs_mount()`, then `cps_open()`. Settings read
+  from a file need the mount moved before `state_init()`, with the
+  settings defaults used when no volume is mounted.
+- The fs API is general: small record files work as `cps_io_fs.c` does
+  (open per call, `fs_seek`, fixed-size records). No raw flash region is
+  reserved outside the volume.
+- The inbox (`sms_history`, 0xF00000) stays in RAM while mounted.
+- Appending strings shifts `PROMPT_VOICE_NAME` (NUM_VOICE_PROMPTS plus the
+  string count): `voiceprompts.vpc` must be regenerated at the merge.
+- The log thread must be added to the stack report (`rtxctl stacks`) when
+  merged with the branch that has it.
+- 3.3a on `mduv3x0p-features` should list 0x59 CPS_READ and 0x5A
+  FS_UNMOUNT in the file system range.
 
 ## Stage 2
 
@@ -63,8 +100,8 @@ the session):
 
 - Flash budget accepted; littlefs unchanged.
 - Log flush in its own thread (`LOG_THREAD_STKSIZE` 3072): it sleeps on a
-  condition until a line is written, waits 5 s, waits again while
-  transmitting or (unless the setting allows it) while the squelch is open,
+  condition until a line is written, waits the period (5 s), waits again
+  while transmitting or (as `log_flush_rx` says) while the squelch is open,
   then flushes. `log_stop()` does the last flush at shutdown. Stack: 1840 B
   deepest on Cortex-M4 (`log_flush` -> `lfs_rename` -> directory compact ->
   SPI), measured with `-fstack-usage` and the objdump call graph, littlefs
@@ -120,7 +157,7 @@ was needed.
 ## Decisions
 
 - **The Linux volume is a new NVM area**, not the existing 1 kB state area:
-  area 1, "External flash", a 1 MiB file that behaves as NOR flash (erase
+  area 1, "External flash", a 16 MiB file (1 MiB in stage 1) that behaves as NOR flash (erase
   4 KiB to 0xFF, writes AND into the old bytes). littlefs then runs under
   the same rules as on a W25Q. The host link NVM test now expects two areas.
 - **littlefs build:** `LFS_NO_MALLOC` (every buffer from `fs.c`, on the heap
@@ -146,9 +183,8 @@ was needed.
   EBADF: documented in `fs.h` as a caller error; the host link never does it.
 - **Log time** is `getTick()`: seconds since boot on a radio, the Unix time
   in ms on Linux (wider field).
-- **Log flush** every 5 s from the UI thread, only while not transmitting
-  and with the squelch closed; lines leave the ring only after the file is
-  closed (committed).
+- **Log flush** (stage 1: from the UI thread; stage 2: its own thread, see
+  above); lines leave the ring only after the file is closed (committed).
 
 ## Cost
 
@@ -167,23 +203,24 @@ being 15.4 KB.
 
 ## Open questions for the user
 
-1. **Flash budget:** 19 KB on Cortex-M4 against the 15 KB of the plan.
-   Accept it, or look for savings (`LFS_NO_ASSERT` on the radio saves some)?
-2. **Log flush while the squelch is open:** a busy channel holds the flush
-   and the ring then drops lines. Flush anyway once the ring is three
-   quarters full?
-3. **Where the flush runs on a radio:** the UI thread has 2 KB of stack
-   (1312 B used at its deepest); `log_flush` plus littlefs adds several
-   hundred bytes. Measure first, or give the flush its own thread?
-4. **Emulator volume size:** 1 MiB here, the radio 16 MiB. Enough for the
-   emulator?
-5. **`LFS_NAME_MAX=63`:** fixed in the superblock from the first format on a
-   radio; fine for names like `/rec/2026-12-23_1530_dmr.amb`?
-6. Next stage, needing your decisions: the verified full backup, then the
-   codeplug migration, and the mass storage option.
+Stage 1 questions 1-6 were answered on 2026-12-24 ("Stage 2"). New ones:
+
+1. `rtxctl fs-format` skips the backup check on a radio named "Linux"
+   (the emulator); `migrate` never does. Fine?
+2. The backup check compares the 16 MB flash at 32 spread erase units, not
+   whole (a full read takes minutes). Enough, or compare it all?
+3. `CPS_READ` (0x59) reads the codeplug while it is still in the TYT
+   layout; does it collide with the planned 0x71-0x73 channel commands, or
+   should those reuse it?
+4. Asserts in littlefs on the radio (`LFS_NO_ASSERT` saves flash but hides
+   corruption as wrong data): keep them on?
+5. The TYT user database (DMR ID to name) is lost by the migration. Copy it
+   into a file in a later stage?
+6. The heap: about 8 KB more while mounted (caches, log ring, thread
+   stacks) on a radio. To be measured on the hardware.
 
 ## Not done (later stages)
 
 Power-cut injection tests (a test NVM device failing mid-write), the crash
-report as the first log entry, modules writing to the log, enabling on the
-MD-UV3x0.
+report as the first log entry, modules writing to the log, mass storage,
+any test on a radio (nothing was flashed).
