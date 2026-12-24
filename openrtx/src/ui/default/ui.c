@@ -98,6 +98,9 @@
 #ifdef CONFIG_FILE_BROWSER
 #include "core/fs.h"
 #endif
+#ifdef CONFIG_SCREENSHOT
+#include "core/screenshot.h"
+#endif
 #ifdef CONFIG_APRS
 #include "protocols/data/aprs.h"
 #endif
@@ -469,6 +472,9 @@ const char *settings_radio_items[] =
 #endif
 #ifdef CONFIG_EVENT_LOG
     "Event Log",
+#endif
+#ifdef CONFIG_SCREENSHOT
+    "Screenshot",
 #endif
 };
 
@@ -1384,7 +1390,8 @@ static void _ui_changeBrightness(int variation)
 #endif
 
 #if defined(CONFIG_FLASH_FS) || defined(CONFIG_BANDPLAN) \
-    || defined(CONFIG_TX_STATUS) || defined(CONFIG_M17_BUSY_WAIT)
+    || defined(CONFIG_TX_STATUS) || defined(CONFIG_M17_BUSY_WAIT) \
+    || defined(CONFIG_SCREENSHOT)
 /*
  * Step a menu choice forward (up, right) or back (down, left) among count
  * values, wrapping around, and announce the new value's position.
@@ -1746,6 +1753,53 @@ static void _ui_editTuning(const enum tuningSetting id, const kbd_msg_t msg,
     _ui_stepTuning(id, dir);
     *sync_rtx = true;
 }
+
+#ifdef CONFIG_SCREENSHOT
+/**
+ * A screenshot asked for: MONI shows its own menu, so the picture is the
+ * first screen drawn once MONI is released.
+ */
+enum screenshotState {
+    SHOT_NONE = 0, ///< Nothing asked.
+    SHOT_ASKED,    ///< Waiting for a screen without the MONI menu.
+    SHOT_DRAWN,    ///< That screen is rendered: save it.
+};
+
+static uint8_t screenshotState = SHOT_NONE;
+
+/*
+ * MONI with the key of the Screenshot setting asks for a screenshot.
+ */
+static bool _ui_screenshotKey(kbd_msg_t msg)
+{
+    static const uint32_t keys[SCREENSHOT_KEYS] = {
+        [SCREENSHOT_KEY_OFF] = 0,
+        [SCREENSHOT_KEY_F1] = KEY_F1,
+    };
+    const uint32_t key = keys[state.settings.screenshotKey % SCREENSHOT_KEYS];
+
+    if ((key == 0) || msg.long_press || ((msg.keys & key) == 0))
+        return false;
+
+    screenshotState = SHOT_ASKED;
+    return true;
+}
+
+/*
+ * From ui_updateGUI(): save the frame rendered after the last call, then
+ * beep high when saved, low when not.
+ */
+static void _ui_screenshotTask(void)
+{
+    if (screenshotState != SHOT_DRAWN)
+        return;
+
+    screenshotState = SHOT_NONE;
+    const int ret = screenshot_save(NULL);
+    vp_beep((ret == 0) ? BEEP_FUNCTION_LATCH_ON : BEEP_FUNCTION_LATCH_OFF,
+            SHORT_BEEP);
+}
+#endif
 
 static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
 {
@@ -2973,6 +3027,10 @@ void ui_updateFSM(bool *sync_rtx)
                 }
             }
 
+#ifdef CONFIG_SCREENSHOT
+            if (_ui_screenshotKey(msg))
+                return;
+#endif
 #ifdef CONFIG_DUAL_WATCH
             if (ui_dualMacroKey(msg, sync_rtx))
                 return;
@@ -4539,6 +4597,15 @@ void ui_updateFSM(bool *sync_rtx)
                             eventlog_setEnabled(state.settings.event_log);
                             break;
 #endif
+#ifdef CONFIG_SCREENSHOT
+                        case R_SCREENSHOT_KEY:
+                            state.settings.screenshotKey =
+                                _ui_cycleChoice(
+                                    msg, &currentLanguage->screenshotKey,
+                                    state.settings.screenshotKey,
+                                    SCREENSHOT_KEYS);
+                            break;
+#endif
 #ifdef CONFIG_USB_MTP
                         case R_USB_FILES_END:
                             state.settings.usbFilesExit =
@@ -5619,6 +5686,9 @@ void ui_flushSmsHistory(void)
 
 bool ui_updateGUI()
 {
+#ifdef CONFIG_SCREENSHOT
+    _ui_screenshotTask();
+#endif
 #if defined(CONFIG_POCSAG) || defined(CONFIG_SMS_HISTORY)
     static uint8_t previous_progress = 0;
     uint8_t progress = 0;
@@ -5869,6 +5939,13 @@ bool ui_updateGUI()
         _ui_drawDarkOverlay();
         _ui_drawMacroMenu(&ui_state);
     }
+#ifdef CONFIG_SCREENSHOT
+    // Rendered once this returns: the next call saves it
+    else if (screenshotState == SHOT_ASKED)
+    {
+        screenshotState = SHOT_DRAWN;
+    }
+#endif
 
     redraw_needed = false;
     return true;

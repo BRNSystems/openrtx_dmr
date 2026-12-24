@@ -377,6 +377,9 @@ enum settingsRadioItems
 #ifdef CONFIG_EVENT_LOG
     R_EVENT_LOG,
 #endif
+#ifdef CONFIG_SCREENSHOT
+    R_SCREENSHOT_KEY,
+#endif
 };
 
 enum settingsM17Items
