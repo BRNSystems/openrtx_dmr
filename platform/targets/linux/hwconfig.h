@@ -64,6 +64,9 @@ enum Mod17Flags {
 /* Repeater shifts of the band plans, core/bandplan.h */
 #define CONFIG_BANDPLAN
 
+/* TX status line and TX timer, ui/default/ui_main.c */
+#define CONFIG_TX_STATUS
+
 #ifdef __cplusplus
 }
 #endif

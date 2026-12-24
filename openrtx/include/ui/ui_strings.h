@@ -111,6 +111,9 @@ typedef struct
     const char* usbFilesNoFs;
     const char* shiftRegion;
     const char* autoShift;
+    const char* txStatus;
+    const char* txTimer;
+    const char* eventLog;
 }
 stringsTable_t;
 

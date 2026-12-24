@@ -106,5 +106,8 @@ const stringsTable_t spanishStrings =
     .usbFilesNoFs      = "Sin sistema de archivos",
     .shiftRegion       = "Region despl.",
     .autoShift         = "Despl. auto",
+    .txStatus          = "Estado TX",
+    .txTimer           = "Temporiz. TX",
+    .eventLog          = "Registro",
 };
 #endif  // SPANISHSTRINGS_H

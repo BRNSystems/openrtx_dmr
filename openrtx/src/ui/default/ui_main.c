@@ -21,6 +21,9 @@
 #include "ui/utils.h"
 #ifdef CONFIG_SSTV_RX
 #include "rtx/sstv_rx.h"
+#ifdef CONFIG_TX_STATUS
+#include "rtx/rtx.h"
+#endif
 #endif
 
 /*
@@ -608,6 +611,68 @@ void _ui_drawVFOMiddleInput(ui_state_t* ui_state)
     }
 }
 
+#ifdef CONFIG_TX_STATUS
+/* TX timer choices of settings_t.tx_timer, seconds; 0 is Off */
+static const uint16_t txTimerS[TX_TIMER_CHOICES] = { 0, 30, 60, 120, 180, 300 };
+
+/* Height of the TX timer bar along the top of the meter, pixels */
+#define TX_BAR_H 2
+
+uint16_t txstatus_timerS(const uint8_t index)
+{
+    return (index < TX_TIMER_CHOICES) ? txTimerS[index] : 0;
+}
+
+/*
+ * The TX status line between the frequency and the meter: power, battery
+ * under load and TX time, against the timer when one is set; the timer bar
+ * fills along the top of the meter and turns red past the limit.
+ */
+static void _ui_drawTxStatus(const point_t meterPos, const uint16_t meterWidth)
+{
+    static const color_t red = { 255, 0, 0, 255 };
+    const uint32_t txMs = rtx_txTimeMs();
+
+    if ((last_state.settings.tx_status == 0) || (txMs == 0))
+        return;
+
+    const uint32_t mw = rtx_txPower();
+    const uint16_t mv = platform_getVbat();
+    const uint32_t s = txMs / 1000;
+    const uint16_t limit = txstatus_timerS(last_state.settings.tx_timer);
+    char pwr[12];
+    char tim[24];
+
+    if (mw >= 1000)
+        sniprintf(pwr, sizeof(pwr), "%lu.%luW", (unsigned long)(mw / 1000),
+                  (unsigned long)((mw % 1000) / 100));
+    else
+        sniprintf(pwr, sizeof(pwr), "%lumW", (unsigned long)mw);
+
+    if (limit == 0)
+        sniprintf(tim, sizeof(tim), "%lu:%02lu", (unsigned long)(s / 60),
+                  (unsigned long)(s % 60));
+    else
+        sniprintf(tim, sizeof(tim), "%lu:%02lu/%u:%02u",
+                  (unsigned long)(s / 60), (unsigned long)(s % 60),
+                  (unsigned)(limit / 60), (unsigned)(limit % 60));
+
+    const point_t textPos = { 0, (uint16_t)(meterPos.y - 1) };
+    gfx_print(textPos, FONT_SIZE_5PT, TEXT_ALIGN_CENTER, color_white,
+              "%s %u.%02uV %s", pwr, (unsigned)(mv / 1000),
+              (unsigned)((mv % 1000) / 10), tim);
+
+    if (limit == 0)
+        return;
+
+    const bool over = s >= limit;
+    const uint32_t fill = over ? meterWidth
+                               : (meterWidth * txMs) / (limit * 1000lu);
+    gfx_drawRect(meterPos, (uint16_t)fill, TX_BAR_H,
+                 over ? red : yellow_fab413, true);
+}
+#endif
+
 void _ui_drawMainBottom()
 {
     // Squelch bar
@@ -624,6 +689,16 @@ void _ui_drawMainBottom()
     point_t meter_pos = { layout.horizontal_pad,
                           CONFIG_SCREEN_HEIGHT - meter_height - layout.bottom_pad};
     uint8_t mic_level = platform_getMicLevel();
+#ifdef CONFIG_TX_STATUS
+    // In TX the FM meter shows the microphone, as in the digital modes
+    const bool fmTx = (last_state.channel.mode == OPMODE_FM)
+                   && (rtx_txTimeMs() != 0);
+
+    if (fmTx)
+        gfx_drawSmeterLevel(meter_pos, meter_width, meter_height, rssi,
+                            mic_level, volume, true);
+    else
+#endif
     switch(last_state.channel.mode)
     {
         case OPMODE_FM:
@@ -661,6 +736,10 @@ void _ui_drawMainBottom()
             break;
         #endif
     }
+
+#ifdef CONFIG_TX_STATUS
+    _ui_drawTxStatus(meter_pos, meter_width);
+#endif
 }
 
 /*

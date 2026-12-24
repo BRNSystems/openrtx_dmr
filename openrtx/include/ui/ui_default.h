@@ -340,6 +340,13 @@ enum settingsRadioItems
     R_SHIFT_REGION,
     R_SHIFT_AUTO,
 #endif
+#ifdef CONFIG_TX_STATUS
+    R_TX_STATUS,
+    R_TX_TIMER,
+#endif
+#ifdef CONFIG_EVENT_LOG
+    R_EVENT_LOG,
+#endif
 };
 
 enum settingsM17Items
@@ -814,6 +821,19 @@ void _ui_scopeStatus(ui_state_t *ui_state, bool *sync_rtx);
  * @param ui_state: the UI state.
  */
 void _ui_drawScope(const ui_state_t *ui_state);
+#endif
+
+#ifdef CONFIG_TX_STATUS
+/** Number of TX timer choices, the values of settings_t.tx_timer. */
+#define TX_TIMER_CHOICES 6
+
+/**
+ * Length of a TX timer choice.
+ *
+ * @param index: the choice, settings_t.tx_timer.
+ * @return the timer, in seconds; 0 for Off.
+ */
+uint16_t txstatus_timerS(const uint8_t index);
 #endif
 
 #ifdef CONFIG_FOX_HUNT

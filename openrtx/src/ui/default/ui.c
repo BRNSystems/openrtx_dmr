@@ -85,6 +85,9 @@
 #ifdef CONFIG_BANDPLAN
 #include "core/bandplan.h"
 #endif
+#ifdef CONFIG_EVENT_LOG
+#include "core/eventlog.h"
+#endif
 #ifdef CONFIG_USB_MTP
 #include "interfaces/usb_files.h"
 #endif
@@ -446,6 +449,13 @@ const char *settings_radio_items[] =
 #ifdef CONFIG_BANDPLAN
     "Shift Region",
     "Auto Shift",
+#endif
+#ifdef CONFIG_TX_STATUS
+    "TX Status",
+    "TX Timer",
+#endif
+#ifdef CONFIG_EVENT_LOG
+    "Event Log",
 #endif
 };
 
@@ -4313,6 +4323,30 @@ void ui_updateFSM(bool *sync_rtx)
                                 _ui_cycleChoice(
                                     msg, &currentLanguage->autoShift,
                                     state.settings.shift_auto, 2);
+                            break;
+#endif
+#ifdef CONFIG_TX_STATUS
+                        case R_TX_STATUS:
+                            state.settings.tx_status =
+                                _ui_cycleChoice(
+                                    msg, &currentLanguage->txStatus,
+                                    state.settings.tx_status, 2);
+                            break;
+                        case R_TX_TIMER:
+                            state.settings.tx_timer =
+                                _ui_cycleChoice(
+                                    msg, &currentLanguage->txTimer,
+                                    state.settings.tx_timer,
+                                    TX_TIMER_CHOICES);
+                            break;
+#endif
+#ifdef CONFIG_EVENT_LOG
+                        case R_EVENT_LOG:
+                            state.settings.event_log =
+                                _ui_cycleChoice(
+                                    msg, &currentLanguage->eventLog,
+                                    state.settings.event_log, 2);
+                            eventlog_setEnabled(state.settings.event_log);
                             break;
 #endif
 #ifdef CONFIG_USB_MTP
