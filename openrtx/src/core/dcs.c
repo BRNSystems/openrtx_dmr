@@ -8,18 +8,25 @@
 #include "core/cps.h"
 
 /*
- * Golay(23,12) generator polynomial, x^11 + x^10 + x^6 + x^5 + x^4 + x^2 + 1,
- * one of the two generators of the binary Golay code
- * (https://en.wikipedia.org/wiki/Binary_Golay_code). The AT1846S datasheet
- * example, 023 sent as 0x763813, confirms the choice (tests/unit/dcs.cpp).
- * First taken from RadioFoundry (MIT), drivers/rf/subaudio/subaudio.c,
- * https://github.com/radiofoundry/radiofoundry
+ * The Golay(23,12) generator x^11 + x^10 + x^6 + x^5 + x^4 + x^2 + 1, one of
+ * the two generators of the binary Golay code
+ * (https://en.wikipedia.org/wiki/Binary_Golay_code), kept without its x^11
+ * term: these are the feedback taps of the 11-bit parity register in
+ * dcs_word(). The AT1846S datasheet example, 023 sent as 0x763813, shows that
+ * DCS uses this generator and not the other one (tests/unit/dcs.cpp).
+ * RadioFoundry (MIT), drivers/rf/subaudio/subaudio.c,
+ * https://github.com/radiofoundry/radiofoundry, is where we first read it.
  */
-#define DCS_GOLAY_POLY 0xC75U
-#define DCS_MARKER     0x800U   ///< Bits 11:9 of the word = 100.
-#define DCS_DATA_BITS  12U
-#define DCS_CODE_MASK  0x1FFU
+#define GOLAY_TAPS        0x475U
+#define GOLAY_PARITY_BITS 11U
+#define DCS_INFO_BITS     12U
+#define DCS_FIXED_BITS    (4U << 9) ///< Bits 11:9 of the word are 100.
+#define DCS_CODE_MASK     0x1FFU
 
+/*
+ * The 104 standard DCS codes. A fact list, the same in every radio that
+ * offers DCS (RadioFoundry core/radio/tones.c carries the same values).
+ */
 const uint16_t dcs_codes[DCS_CODE_NUM] = {
     0023, 0025, 0026, 0031, 0032, 0036, 0043, 0047, 0051, 0053, 0054, 0065,
     0071, 0072, 0073, 0074, 0114, 0115, 0116, 0122, 0125, 0131, 0132, 0134,
@@ -34,15 +41,26 @@ const uint16_t dcs_codes[DCS_CODE_NUM] = {
 
 uint32_t dcs_word(const uint16_t code)
 {
-    const uint32_t data = DCS_MARKER | (code & DCS_CODE_MASK);
-    uint32_t rem = data << (DCS_DATA_BITS - 1U);
+    const uint32_t info = DCS_FIXED_BITS | (code & DCS_CODE_MASK);
+    const uint32_t regMask = (1U << GOLAY_PARITY_BITS) - 1U;
+    uint32_t parity = 0;
 
-    for (uint32_t bit = 22U; bit >= (DCS_DATA_BITS - 1U); bit--) {
-        if ((rem & (1UL << bit)) != 0U)
-            rem ^= (uint32_t)DCS_GOLAY_POLY << (bit - (DCS_DATA_BITS - 1U));
+    /*
+     * Systematic cyclic encoder: the information bits enter the division
+     * register high bit first; whenever the bit entering differs from the
+     * one leaving the top of the register, the generator taps are applied.
+     * What stays in the register is info(x) * x^11 mod g(x).
+     */
+    for (int i = DCS_INFO_BITS - 1; i >= 0; i--) {
+        const uint32_t in = (info >> i) & 1U;
+        const uint32_t out = (parity >> (GOLAY_PARITY_BITS - 1U)) & 1U;
+
+        parity = (parity << 1) & regMask;
+        if (in != out)
+            parity ^= GOLAY_TAPS;
     }
 
-    return (rem << DCS_DATA_BITS) | data;
+    return (parity << DCS_INFO_BITS) | info;
 }
 
 /*

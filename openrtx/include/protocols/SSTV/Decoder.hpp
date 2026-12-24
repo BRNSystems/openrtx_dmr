@@ -103,7 +103,7 @@ private:
     void endPicture();
     void decode(const int16_t frequency);
     bool searchSync();
-    void flushPixel();
+    void storePixel();
     void closeScan();
     void emitLines(const uint8_t count);
     void convertLine(const uint8_t line);
