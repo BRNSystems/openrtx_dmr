@@ -111,7 +111,12 @@ one, because it samples each scan by time into the output width.
    samples below 1350 Hz (centre of the plateau). Found if ≥ 60 % of the
    window: the frame starts there; else the expected start is kept ("noise
    burst: keep the line"). 10 misses in a row end the picture. Positions
-   are in 1/256 sample, so a missing sync does not drift.
+   are in 1/256 sample, so a missing sync does not drift. The 1350 Hz
+   threshold is the midpoint of the 1200 Hz sync and the 1500 Hz black
+   level; the limit of 10 misses is a tuning value. Both happen to equal
+   the constants of opengd77-rt3s-experiments `sstvRx.c` (clean-room review,
+   docs/reviews/m2-m11-clean-room.md); recorded here as values, verify on
+   air.
 5. Pixels: each scan is split by time into the output width (160); every
    output pixel is the mean of its samples (box filter, also the anti-alias
    for 320 and 640 px modes). Byte = (f − 1500) × 255 / 800, clamped.
