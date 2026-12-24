@@ -20,6 +20,9 @@
 #ifdef CONFIG_FLASH_FS
 #include "core/fs.h"
 #endif
+#ifdef CONFIG_SMS_FILE
+#include "protocols/data/sms_history_file.h"
+#endif
 #endif
 #ifdef ENABLE_STDIO
 #include <stdio.h>
@@ -483,7 +486,7 @@ static bool defaultStoreInitialized;
 
 /*
  * A mounted file system covers the whole flash, this region included: the
- * inbox stays in RAM until it moves into files.
+ * inbox is then kept in files (CONFIG_SMS_FILE), or not at all.
  */
 static bool flashTaken(void)
 {
@@ -529,7 +532,14 @@ int sms_history_default_init(void)
         flash_erase,
     };
 
+#ifdef CONFIG_SMS_FILE
+    // Chosen once at boot: the volume is mounted before the state
+    const int result = fs_isMounted() ? sms_history_file_init(&defaultStore)
+                                      : sms_history_init(&defaultStore,
+                                                         &storage, NULL);
+#else
     const int result = sms_history_init(&defaultStore, &storage, NULL);
+#endif
     defaultStoreInitialized = result == 0;
     return result;
 }
