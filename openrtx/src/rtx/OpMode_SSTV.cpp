@@ -59,6 +59,7 @@ OpMode_SSTV::OpMode_SSTV()
     , rxRunning(false)
     , rxStop(false)
     , rxEnded(false)
+    , rxPicture(false)
 #endif
 {
 }
@@ -211,6 +212,7 @@ bool OpMode_SSTV::startRx()
 
     memset(rxBuffer.get(), 0, 2U * RX_BLOCK_SAMPLES * sizeof(stream_sample_t));
     visSeen = 0U;
+    rxPicture = false;
     rxStop = false;
     rxEnded = false;
 
@@ -280,22 +282,36 @@ void OpMode_SSTV::receive()
 
         for (size_t i = 0; i < block.len; i++) {
             int16_t frequency;
-            if (!discriminator->sample(block.data[i], frequency))
-                continue;
-
-            decoder->sample(frequency);
-            if (decoder->visCount() != visSeen)
-                reportHeader();
+            if (discriminator->sample(block.data[i], frequency))
+                decode(frequency);
         }
     }
 
+    sstvRx_end();
     audioStream_terminate(stream);
     rxEnded = true;
+}
+
+void OpMode_SSTV::decode(const int16_t frequency)
+{
+    decoder->sample(frequency);
+    if (decoder->visCount() != visSeen)
+        reportHeader();
+
+    // Complete or signal lost
+    if (rxPicture && (decoder->mode() == nullptr)) {
+        rxPicture = false;
+        sstvRx_end();
+    }
 }
 
 // Called before the first row of a new picture can be queued
 void OpMode_SSTV::reportHeader()
 {
+    if (rxPicture)
+        sstvRx_end();
+
+    rxPicture = decoder->mode() != nullptr;
     visSeen = decoder->visCount();
     const SSTV::Mode *mode = decoder->mode();
     sstvRx_header(decoder->lastVis(), (mode != nullptr) ? mode->name : nullptr);

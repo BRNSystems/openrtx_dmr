@@ -49,6 +49,7 @@ private:
     void stopRx();
     void releaseRx();
     void receive();
+    void decode(const int16_t frequency);
     void reportHeader();
     static void *rxThreadFunc(void *arg);
     static void storeRow(void *ctx, uint16_t row, const uint8_t *rgb,
@@ -81,6 +82,7 @@ private:
     bool rxRunning;   ///< Decoder thread started, not joined.
     bool rxStop;      ///< Decoder thread asked to end.
     bool rxEnded;     ///< Decoder thread ended by itself.
+    bool rxPicture;   ///< A picture is being received.
 #endif
 };
 
