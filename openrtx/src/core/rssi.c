@@ -55,11 +55,12 @@ int8_t rssi_sqlStep(const int8_t dbm, const int8_t delta)
     return (int8_t)next;
 }
 
-bool rssi_sqlUpdate(const bool open, const rssi_t rssi, const rssi_t sql)
+bool rssi_sqlUpdate(const bool open, const rssi_t rssi, const rssi_t sql,
+                    const uint8_t hysteresis)
 {
-    if (!open && (rssi > (sql + 1)))
+    if (!open && (rssi > (sql + hysteresis)))
         return true;
-    if (open && (rssi < (sql - 1)))
+    if (open && (rssi < (sql - hysteresis)))
         return false;
 
     return open;

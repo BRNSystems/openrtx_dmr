@@ -42,7 +42,7 @@ typedef struct
             txDisable : 1,  /**< Disable TX operation          */
             scan      : 1,  /**< Scan enabled                  */
             opStatus  : 2,  /**< Operating status (OFF, ...)   */
-            _padding  : 2;  /**< Padding to 8 bits             */
+            sqlHyst   : 2;  /**< Squelch hysteresis, dB - 1    */
 
     freq_t rxFrequency;     /**< RX frequency, in Hz           */
     freq_t txFrequency;     /**< TX frequency, in Hz           */
@@ -250,6 +250,16 @@ rssi_t rtx_getRawRssi();
  * @return the squelch opening level in dBm.
  */
 rssi_t rtx_squelchDbm(const rtxStatus_t *status);
+
+/**
+ * Next state of the RF squelch at the current RSSI, with the configured
+ * opening level and hysteresis (rssi_sqlUpdate()).
+ *
+ * @param status: rtx configuration.
+ * @param open: current state, true if open.
+ * @return the new state, true if open.
+ */
+bool rtx_squelchUpdate(const rtxStatus_t *status, const bool open);
 
 /**
  * Get current status of the RX squelch. This function is thread-safe and can

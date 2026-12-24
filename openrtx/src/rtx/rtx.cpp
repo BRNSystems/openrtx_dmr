@@ -128,6 +128,7 @@ void rtx_init(pthread_mutex_t *m)
     rtxStatus.opMode        = OPMODE_NONE;
     rtxStatus.bandwidth     = BW_25;
     rtxStatus.txDisable     = 0;
+    rtxStatus.sqlHyst       = 0;
     rtxStatus.opStatus      = OFF;
     rtxStatus.rxFrequency   = 430000000;
     rtxStatus.txFrequency   = 430000000;
@@ -441,6 +442,12 @@ rssi_t rtx_squelchDbm(const rtxStatus_t *status)
 #else
     return rssi_sqlFromLevel(status->sqlLevel);
 #endif
+}
+
+bool rtx_squelchUpdate(const rtxStatus_t *status, const bool open)
+{
+    return rssi_sqlUpdate(open, rtx_getRssi(), rtx_squelchDbm(status),
+                          status->sqlHyst + 1);
 }
 
 bool rtx_rxSquelchOpen()

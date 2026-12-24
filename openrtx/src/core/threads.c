@@ -190,6 +190,7 @@ void *ui_threadFunc(void *arg)
                 rtx_cfg.txPower = masterPower;
 #endif
             rtx_cfg.sqlLevel    = state.settings.sqlLevel;
+            rtx_cfg.sqlHyst     = state.settings.sqlHysteresis;
 #ifdef CONFIG_RSSI_CAL
             rtx_cfg.sqlDbm        = state.settings.sqlDbm;
             rtx_cfg.rssiOffsetVhf = state.settings.rssiOffsetVhf;

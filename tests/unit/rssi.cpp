@@ -70,6 +70,21 @@ TEST_CASE("RSSI squelch steps stop at the ends", "[rssi]")
     REQUIRE(rssi_sqlToLevel(-60) == 15);
 }
 
+TEST_CASE("RSSI squelch hysteresis", "[rssi]")
+{
+    for (uint8_t hyst = 1; hyst <= 4; hyst++) {
+        // Closed: opens only above the level plus the hysteresis
+        REQUIRE_FALSE(rssi_sqlUpdate(false, -110 + hyst, -110, hyst));
+        REQUIRE(rssi_sqlUpdate(false, -110 + hyst + 1, -110, hyst));
+        // Open: closes only below the level less the hysteresis
+        REQUIRE(rssi_sqlUpdate(true, -110 - hyst, -110, hyst));
+        REQUIRE_FALSE(rssi_sqlUpdate(true, -110 - hyst - 1, -110, hyst));
+        // At the level the state does not change
+        REQUIRE(rssi_sqlUpdate(true, -110, -110, hyst));
+        REQUIRE_FALSE(rssi_sqlUpdate(false, -110, -110, hyst));
+    }
+}
+
 TEST_CASE("RSSI settings from before the dBm squelch", "[rssi]")
 {
     SECTION("Erased fields")
