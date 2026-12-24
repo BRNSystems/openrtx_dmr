@@ -50,6 +50,9 @@ static rtxStatus_t rtx_cfg;
 
 #ifdef CONFIG_FLASH_FS
 #include "core/log.h"
+#ifdef CONFIG_EVENT_LOG
+#include "core/eventlog.h"
+#endif
 
 static pthread_t log_thread;
 #endif
@@ -397,9 +400,9 @@ static bool logFlushAllowed(void)
 
 /**
  * \internal Thread writing the log to the file system. It sleeps until a
- * line is written, then waits the flush period (settings_t log_period) so
- * that the lines of that period go in one flush, and again for as long as
- * the channel is busy.
+ * line or an event log record is written, then waits the flush period
+ * (settings_t log_period) so that the lines of that period go in one flush,
+ * and again for as long as the channel is busy.
  * log_stop() ends it.
  */
 static void *log_threadFunc(void *arg)
@@ -414,6 +417,9 @@ static void *log_threadFunc(void *arg)
         } while (!logFlushAllowed());
 
         log_flush();
+#ifdef CONFIG_EVENT_LOG
+        eventlog_flush();
+#endif
     }
 
     return NULL;

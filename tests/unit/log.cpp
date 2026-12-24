@@ -238,6 +238,21 @@ TEST_CASE("Log: a written line wakes the flushing thread", "[log]")
     log_terminate();
 }
 
+TEST_CASE("Log: log_wake() wakes the thread without a line", "[log]")
+{
+    freshLog();
+
+    bool woke = false;
+    std::thread waiter([&woke]() { woke = log_waitLines(); });
+    log_wake();
+    waiter.join();
+    REQUIRE(woke);
+    REQUIRE(log_fill() == 0);
+
+    log_stop();
+    log_terminate();
+}
+
 TEST_CASE("Log: level filter and fill", "[log]")
 {
     freshLog();

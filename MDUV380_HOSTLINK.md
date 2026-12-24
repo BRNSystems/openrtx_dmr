@@ -725,6 +725,8 @@ widens the mask to u32, keeping a one-byte payload valid.
 | 0x63 | FOX_HUNT | op u8, then by operation (below) | by operation |
 | 0x64 | SSTV | op u8, then: 0x00 STATUS —; 0x01 ROW row u8; 0x02 GET_SETTINGS —; 0x03 SET_SETTINGS speaker u8, TX source u8 | STATUS: SSTV status (below); ROW: SSTV status, then that screen row as 160 × RGB565 u16; GET_SETTINGS: speaker u8 (0/1), TX source u8 (0 test card, 1 screen); SET_SETTINGS: — (ENOTSUP without SSTV receive) |
 | 0x65 | C6000 | op u8, then: 0x00 STATUS —; 0x01 GET_DEVIATION mode u8; 0x02 SET_DEVIATION mode u8, Hz u16 (0 default); 0x03 GET_OPTIONS —; 0x04 SET_OPTIONS 8 × u8 | STATUS: 26 bytes, see 3.5; GET_DEVIATION: setting Hz u16, default u16, Mod1 u8, Mod2 u8, clipped u8 (the last three 0 off the modem); SET_DEVIATION: — (ERANGE out of 1000–4000 Hz); GET_OPTIONS: selectable u8, then path, RX invert VHF, RX invert UHF, TX invert, RX gain 1–7, idle, dibits, timeout (u8 each); SET_OPTIONS: — (EINVAL out of range). ENOTSUP for an op the build lacks or another mode |
+| 0x66 | LOG | op u8, then: 0x00 INFO —; 0x01 READ first u32 (0 the newest), count u8 (1–15); 0x02 HEARD —; 0x03 CLEAR —; 0x04 ENABLE on u8; 0x05 EVENTS on u8 | INFO: records u32, appended since boot u32, dropped u32, on u8; READ, HEARD: count u8, then the 32-byte records (docs/specs/event-log.md), newest first; others — (ENOTSUP without `CONFIG_EVENT_LOG`) |
+| 0x67 | SHIFT | op u8, then: 0x00 GET —; 0x01 SET direction u8 (0 simplex, 1 plus, 2 minus), offset u32 Hz (0 the band's usual); 0x02 SETTINGS region u8 (0–2), auto u8; 0x03 TX_STATUS — | GET: region u8, auto u8, direction u8, RX u32, TX u32, offset u32, band plan shift i32, usual offset u32; SET: — (ERANGE outside the bands); TX_STATUS: in TX u8, ms u32, power mW u32, battery mV u16, mic level u8, timer s u16 (0 off), status line on u8. ENOTSUP for an op the build lacks |
 | 0x50 | FS_INFO | — | block size u32, block count u32, blocks used u32 |
 | 0x51 | FS_LIST | first entry u16, path | entries from that one, as many as fit in 512 B: type u8 (1 file, 2 directory), size u32, name length u8, name; none past the end |
 | 0x52 | FS_STAT | path | type u8, size u32 |
@@ -871,6 +873,7 @@ within 25 ms; read STATUS or wait for the SCAN event to see the result.
 | 0x47 | SCOPE | SCOPE op 6 | a new full sweep, as SCOPE READ; at most one per period (200 ms) |
 | 0x48 | FOX_HUNT | FOX_HUNT op 5 | fox hunt state, as FOX_HUNT GET; every period (600 ms) while open |
 | 0x49 | SSTV | always | kind u8 (0 picture start, 1 end), SSTV status (3.3) |
+| 0x4A | LOG | LOG op 5 | appended since boot u32, then the newest record (32 B); a burst sends only the newest, read the rest with LOG READ |
 | 0x4B | DUAL_WATCH | 0x40 | change u8 (0 side shown, 1 holding the other side, 2 back home, 3 signal heard on the other side, 4 on/off or settings), then the DUAL_WATCH STATUS layout |
 | 0x4C | C6000 | 0x80 | the C6000 STATUS payload, when a symbol TX or an FM copy starts or ends, or the copy restarts |
 
@@ -883,7 +886,7 @@ within 25 ms; read STATUS or wait for the SCAN event to see the result.
 - SSTV is sent whatever the mask, as DMR_TX_DONE is: pictures are minutes
   apart, and SSTV then needs none of the mask's three free bits (decided
   2026-12-24).
-- SCOPE and FOX_HUNT events are switched on by their own EVENTS operation,
+- SCOPE, FOX_HUNT and LOG events are switched on by their own EVENTS operation,
   not by a mask bit. `SET_EVENTS` with 0, and a failed write, switch them
   off as well.
 

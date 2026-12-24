@@ -104,5 +104,10 @@ const stringsTable_t englishStrings =
     .usbFilesEnd       = "USB Files End",
     .usbFilesConnect   = "Open on the PC",
     .usbFilesNoFs      = "No file system",
+    .shiftRegion       = "Shift Region",
+    .autoShift         = "Auto Shift",
+    .txStatus          = "TX Status",
+    .txTimer           = "TX Timer",
+    .eventLog          = "Event Log",
 };
 #endif  // ENGLISHSTRINGS_H

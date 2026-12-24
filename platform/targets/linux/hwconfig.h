@@ -58,6 +58,15 @@ enum Mod17Flags {
 #define CONFIG_FLASH_FS
 #define CONFIG_FLASH_FS_AREA 1
 
+/* Event log of the overs on the file system, core/eventlog.h */
+#define CONFIG_EVENT_LOG
+
+/* Repeater shifts of the band plans, core/bandplan.h */
+#define CONFIG_BANDPLAN
+
+/* TX status line and TX timer, ui/default/ui_main.c */
+#define CONFIG_TX_STATUS
+
 #ifdef __cplusplus
 }
 #endif

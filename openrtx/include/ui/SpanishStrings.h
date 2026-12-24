@@ -104,5 +104,10 @@ const stringsTable_t spanishStrings =
     .usbFilesEnd       = "Fin archivos USB",
     .usbFilesConnect   = "Abrir en el PC",
     .usbFilesNoFs      = "Sin sistema de archivos",
+    .shiftRegion       = "Region despl.",
+    .autoShift         = "Despl. auto",
+    .txStatus          = "Estado TX",
+    .txTimer           = "Temporiz. TX",
+    .eventLog          = "Registro",
 };
 #endif  // SPANISHSTRINGS_H

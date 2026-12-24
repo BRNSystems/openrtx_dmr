@@ -88,6 +88,9 @@ enum uiScreen
 #ifdef CONFIG_FOX_HUNT
     FOX_HUNT,
 #endif
+#ifdef CONFIG_EVENT_LOG
+    LAST_HEARD,
+#endif
 #if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
     SETTINGS_SCOPE,
 #endif
@@ -144,6 +147,9 @@ enum menuItems
 #endif
 #ifdef CONFIG_FOX_HUNT
     M_FOXHUNT,
+#endif
+#ifdef CONFIG_EVENT_LOG
+    M_LAST_HEARD,
 #endif
     M_SETTINGS,
     M_INFO,
@@ -335,6 +341,17 @@ enum settingsRadioItems
 #ifdef CONFIG_USB_MTP
     R_USB_FILES,
     R_USB_FILES_END,
+#endif
+#ifdef CONFIG_BANDPLAN
+    R_SHIFT_REGION,
+    R_SHIFT_AUTO,
+#endif
+#ifdef CONFIG_TX_STATUS
+    R_TX_STATUS,
+    R_TX_TIMER,
+#endif
+#ifdef CONFIG_EVENT_LOG
+    R_EVENT_LOG,
 #endif
 };
 
@@ -810,6 +827,46 @@ void _ui_scopeStatus(ui_state_t *ui_state, bool *sync_rtx);
  * @param ui_state: the UI state.
  */
 void _ui_drawScope(const ui_state_t *ui_state);
+#endif
+
+#ifdef CONFIG_EVENT_LOG
+/**
+ * Open the Last Heard screen: reads the list from the event log, on the
+ * heap until _ui_lastHeardExit().
+ *
+ * @return 0, or -ENOMEM.
+ */
+int _ui_lastHeardEnter(void);
+
+/**
+ * Leave the Last Heard screen, freeing the list.
+ */
+void _ui_lastHeardExit(void);
+
+/**
+ * @return the entries of the list shown.
+ */
+size_t _ui_lastHeardCount(void);
+
+/**
+ * Draw the Last Heard screen: caller, mode and UTC time, newest first.
+ *
+ * @param ui_state: the UI state, for the selected entry.
+ */
+void _ui_drawLastHeard(ui_state_t *ui_state);
+#endif
+
+#ifdef CONFIG_TX_STATUS
+/** Number of TX timer choices, the values of settings_t.tx_timer. */
+#define TX_TIMER_CHOICES 6
+
+/**
+ * Length of a TX timer choice.
+ *
+ * @param index: the choice, settings_t.tx_timer.
+ * @return the timer, in seconds; 0 for Off.
+ */
+uint16_t txstatus_timerS(const uint8_t index);
 #endif
 
 #ifdef CONFIG_FOX_HUNT

@@ -635,6 +635,38 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
             _ui_getTuningValue(buf, max_len, TUNE_YSF_PREAMBLE);
             return 0;
 #endif
+#ifdef CONFIG_BANDPLAN
+        case R_SHIFT_REGION:
+            sniprintf(buf, max_len, "Region %u",
+                      (unsigned)(last_state.settings.bandplan_region + 1));
+            return 0;
+        case R_SHIFT_AUTO:
+            sniprintf(buf, max_len, "%s",
+                      last_state.settings.shift_auto ? "On" : "Off");
+            return 0;
+#endif
+#ifdef CONFIG_TX_STATUS
+        case R_TX_STATUS:
+            sniprintf(buf, max_len, "%s",
+                      last_state.settings.tx_status ? "On" : "Off");
+            return 0;
+        case R_TX_TIMER: {
+            const uint16_t s = txstatus_timerS(last_state.settings.tx_timer);
+
+            if (s == 0)
+                sniprintf(buf, max_len, "Off");
+            else
+                sniprintf(buf, max_len, "%u:%02u", (unsigned)(s / 60),
+                          (unsigned)(s % 60));
+            return 0;
+        }
+#endif
+#ifdef CONFIG_EVENT_LOG
+        case R_EVENT_LOG:
+            sniprintf(buf, max_len, "%s",
+                      last_state.settings.event_log ? "On" : "Off");
+            return 0;
+#endif
 #ifdef CONFIG_USB_MTP
         case R_USB_FILES:
             buf[0] = '\0';

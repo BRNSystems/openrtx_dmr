@@ -7,6 +7,7 @@
 #include "core/hostlink_fs.h"
 #include "core/fs.h"
 #include "core/hostlink.h"
+#include "core/eventlog.h"
 #include "core/log.h"
 #include "core/utils.h"
 #include "rtx/rtx.h"
@@ -290,6 +291,9 @@ static int cmdUnmount(const size_t len)
 
     log_write(LOG_LEVEL_WARN, "fs", "unmounted from the host link");
     log_flush();
+#ifdef CONFIG_EVENT_LOG
+    eventlog_flush();
+#endif
 
     return fs_unmount();
 }

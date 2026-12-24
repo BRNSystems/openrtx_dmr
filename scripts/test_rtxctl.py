@@ -1177,5 +1177,42 @@ class Migration(unittest.TestCase):
         self.assertFalse(self.radio.fs.mounted)
 
 
+# Byte for byte as core/hostlink_log.c and core/hostlink_shift.c write them
+LOG_TIME = (26 << 26) | (12 << 22) | (24 << 17) | (18 << 12) | (5 << 6) | 9
+LOG_RX = struct.pack("<IIHBBbB9s9s", LOG_TIME, 433475000, 125, 2, 3, -87, 0,
+                     b"OK1ABC", b"ALL")
+
+
+class EventLog(unittest.TestCase):
+    def test_time(self):
+        self.assertEqual(rtxctl.log_time(LOG_TIME), "2026-12-24 18:05:09")
+        self.assertEqual(rtxctl.log_time(0), "unknown time")
+
+    def test_record(self):
+        r = rtxctl.parse_log_record(LOG_RX)
+        self.assertEqual((r["src"], r["dst"], r["rssi"]),
+                         ("OK1ABC", "ALL", -87))
+        text = rtxctl.log_record_text(r)
+        self.assertIn("RX  M17", text)
+        self.assertIn("12.5 s -87 dBm OK1ABC > ALL", text)
+
+    def test_records(self):
+        recs = rtxctl.parse_log_records(bytes([2]) + LOG_RX + LOG_RX)
+        self.assertEqual(len(recs), 2)
+
+    def test_shift(self):
+        st = rtxctl.parse_shift(struct.pack("<BBBIIIiI", 0, 1, 2, 145600000,
+                                            145000000, 600000, -600000,
+                                            600000))
+        self.assertEqual((st["region"], st["auto"], st["direction"]),
+                         (1, 1, 2))
+        self.assertEqual(st["band_shift"], -600000)
+
+    def test_tx_status(self):
+        st = rtxctl.parse_tx_status(struct.pack("<BIIHBHB", 1, 4200, 10000,
+                                                7400, 80, 60, 1))
+        self.assertEqual((st["ms"], st["mw"], st["timer"]), (4200, 10000, 60))
+
+
 if __name__ == "__main__":
     unittest.main()

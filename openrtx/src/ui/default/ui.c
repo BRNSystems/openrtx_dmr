@@ -82,6 +82,12 @@
 #ifdef CONFIG_FLASH_FS
 #include "core/log.h"
 #endif
+#ifdef CONFIG_BANDPLAN
+#include "core/bandplan.h"
+#endif
+#ifdef CONFIG_EVENT_LOG
+#include "core/eventlog.h"
+#endif
 #ifdef CONFIG_USB_MTP
 #include "interfaces/usb_files.h"
 #endif
@@ -302,6 +308,9 @@ const char *menu_items[] =
 #ifdef CONFIG_FOX_HUNT
     "Fox hunt",
 #endif
+#ifdef CONFIG_EVENT_LOG
+    "Last heard",
+#endif
     "Settings",
     "Info",
     "About"
@@ -439,6 +448,17 @@ const char *settings_radio_items[] =
 #ifdef CONFIG_USB_MTP
     "USB Files",
     "USB Files End",
+#endif
+#ifdef CONFIG_BANDPLAN
+    "Shift Region",
+    "Auto Shift",
+#endif
+#ifdef CONFIG_TX_STATUS
+    "TX Status",
+    "TX Timer",
+#endif
+#ifdef CONFIG_EVENT_LOG
+    "Event Log",
 #endif
 };
 
@@ -1002,6 +1022,58 @@ return _ui_freq_check_limits(channel->rx_frequency) &&
        _ui_freq_check_limits(channel->tx_frequency);
 }
 
+#ifdef CONFIG_BANDPLAN
+/*
+ * TX frequency of the auto shift: the band plan's shift for the RX
+ * frequency, simplex outside the repeater sub-bands or where the shift
+ * leaves the radio's bands.
+ */
+static freq_t _ui_autoShiftTx(const freq_t rx)
+{
+    const freq_t tx = rx + bandplan_shift(rx, state.settings.bandplan_region);
+
+    return _ui_freq_check_limits(tx) ? tx : rx;
+}
+
+/*
+ * The VFO's RX frequency changed: with the auto shift on, the TX follows.
+ */
+static void _ui_applyAutoShift(void)
+{
+    if (state.settings.shift_auto && (state.ui_screen == MAIN_VFO))
+        state.channel.tx_frequency =
+            _ui_autoShiftTx(state.channel.rx_frequency);
+}
+
+/*
+ * MONI + 0 in the VFO: simplex, plus, minus, with the band's usual offset,
+ * or the one set by hand outside the 2 m and 70 cm bands. A TX frequency
+ * outside the radio's bands is refused: the channel goes simplex.
+ */
+static void _ui_stepShift(bool *sync_rtx, const enum vpQueueFlags flags)
+{
+    const freq_t rx = state.channel.rx_frequency;
+    const freq_t tx = state.channel.tx_frequency;
+    const uint8_t dir = bandplan_nextDirection(bandplan_direction(rx, tx));
+    uint32_t offset = bandplan_offset(rx, state.settings.bandplan_region);
+
+    if (offset == 0)
+        offset = (tx > rx) ? (tx - rx) : (rx - tx);
+
+    const freq_t newTx = bandplan_txFrequency(rx, dir, offset);
+    const bool refused = (dir != SHIFT_SIMPLEX)
+                      && ((offset == 0) || !_ui_freq_check_limits(newTx));
+
+    state.channel.tx_frequency = refused ? rx : newTx;
+    *sync_rtx = true;
+
+    if (refused)
+        vp_announceError(flags);
+    else
+        vp_announceFrequencies(rx, state.channel.tx_frequency, flags);
+}
+#endif
+
 #ifdef CONFIG_CPS_EDIT
 static void _ui_channelEditAdjust(const int direction)
 {
@@ -1178,10 +1250,15 @@ static void _ui_fsm_confirmVFOInput(bool *sync_rtx)
     else if(ui_state.input_set == SET_TX)
     {
         // Save new frequency setting
-        // If TX frequency was not set, TX = RX
+        // If TX frequency was not set, TX = RX, or the auto shift's
         if(ui_state.new_tx_frequency == 0)
         {
             ui_state.new_tx_frequency = ui_state.new_rx_frequency;
+#ifdef CONFIG_BANDPLAN
+            if (state.settings.shift_auto)
+                ui_state.new_tx_frequency =
+                    _ui_autoShiftTx(ui_state.new_rx_frequency);
+#endif
         }
         // Apply new frequencies if they are valid
         if(_ui_freq_check_limits(ui_state.new_rx_frequency) &&
@@ -1285,7 +1362,8 @@ static void _ui_changeBrightness(int variation)
 }
 #endif
 
-#ifdef CONFIG_FLASH_FS
+#if defined(CONFIG_FLASH_FS) || defined(CONFIG_BANDPLAN) \
+    || defined(CONFIG_TX_STATUS)
 /*
  * Step a menu choice forward (up, right) or back (down, left) among count
  * values, wrapping around, and announce the new value's position.
@@ -1672,6 +1750,14 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
 #endif // CONFIG_UI_NO_KEYBOARD
     // CTCSS Encode/Decode Selection
     enum vpQueueFlags queueFlags = vp_getVoiceLevelQueueFlags();
+
+#ifdef CONFIG_BANDPLAN
+    if ((msg.keys & KEY_0) && !msg.long_press && (state.ui_screen == MAIN_VFO))
+    {
+        _ui_stepShift(sync_rtx, queueFlags);
+        return;
+    }
+#endif
 
     switch(ui_state.input_number)
     {
@@ -2993,6 +3079,9 @@ void ui_updateFSM(bool *sync_rtx)
                         {
                             state.channel.rx_frequency += freq_steps[state.step_index];
                             state.channel.tx_frequency += freq_steps[state.step_index];
+#ifdef CONFIG_BANDPLAN
+                            _ui_applyAutoShift();
+#endif
                             *sync_rtx = true;
                             vp_announceFrequencies(state.channel.rx_frequency,
                                                    state.channel.tx_frequency,
@@ -3007,6 +3096,9 @@ void ui_updateFSM(bool *sync_rtx)
                         {
                             state.channel.rx_frequency -= freq_steps[state.step_index];
                             state.channel.tx_frequency -= freq_steps[state.step_index];
+#ifdef CONFIG_BANDPLAN
+                            _ui_applyAutoShift();
+#endif
                             *sync_rtx = true;
                             vp_announceFrequencies(state.channel.rx_frequency,
                                                    state.channel.tx_frequency,
@@ -3412,6 +3504,14 @@ void ui_updateFSM(bool *sync_rtx)
                             state.ui_screen = FOX_HUNT;
                             break;
 #endif
+#ifdef CONFIG_EVENT_LOG
+                        case M_LAST_HEARD:
+                            if (_ui_lastHeardEnter() == 0) {
+                                ui_state.menu_selected = 0;
+                                state.ui_screen = LAST_HEARD;
+                            }
+                            break;
+#endif
                         case M_SETTINGS:
                             state.ui_screen = MENU_SETTINGS;
                             break;
@@ -3732,6 +3832,18 @@ void ui_updateFSM(bool *sync_rtx)
                     _ui_menuBack(MENU_TOP);
                 else
                     _ui_foxhuntKey(msg);
+                break;
+#endif
+#ifdef CONFIG_EVENT_LOG
+            case LAST_HEARD:
+                if (msg.keys & KEY_ESC) {
+                    _ui_lastHeardExit();
+                    _ui_menuBack(MENU_TOP);
+                } else if ((msg.keys & KEY_UP) || (msg.keys & KNOB_LEFT)) {
+                    _ui_menuUp(_ui_lastHeardCount());
+                } else if ((msg.keys & KEY_DOWN) || (msg.keys & KNOB_RIGHT)) {
+                    _ui_menuDown(_ui_lastHeardCount());
+                }
                 break;
 #endif
             // Info menu screen
@@ -4219,6 +4331,45 @@ void ui_updateFSM(bool *sync_rtx)
                         case R_YSF_PREAMBLE:
                             _ui_stepTuning(TUNE_YSF_PREAMBLE,
                                            _ui_stepDirection(msg));
+                            break;
+#endif
+#ifdef CONFIG_BANDPLAN
+                        case R_SHIFT_REGION:
+                            state.settings.bandplan_region =
+                                _ui_cycleChoice(
+                                    msg, &currentLanguage->shiftRegion,
+                                    state.settings.bandplan_region,
+                                    BANDPLAN_REGIONS);
+                            break;
+                        case R_SHIFT_AUTO:
+                            state.settings.shift_auto =
+                                _ui_cycleChoice(
+                                    msg, &currentLanguage->autoShift,
+                                    state.settings.shift_auto, 2);
+                            break;
+#endif
+#ifdef CONFIG_TX_STATUS
+                        case R_TX_STATUS:
+                            state.settings.tx_status =
+                                _ui_cycleChoice(
+                                    msg, &currentLanguage->txStatus,
+                                    state.settings.tx_status, 2);
+                            break;
+                        case R_TX_TIMER:
+                            state.settings.tx_timer =
+                                _ui_cycleChoice(
+                                    msg, &currentLanguage->txTimer,
+                                    state.settings.tx_timer,
+                                    TX_TIMER_CHOICES);
+                            break;
+#endif
+#ifdef CONFIG_EVENT_LOG
+                        case R_EVENT_LOG:
+                            state.settings.event_log =
+                                _ui_cycleChoice(
+                                    msg, &currentLanguage->eventLog,
+                                    state.settings.event_log, 2);
+                            eventlog_setEnabled(state.settings.event_log);
                             break;
 #endif
 #ifdef CONFIG_USB_MTP
@@ -5456,6 +5607,11 @@ bool ui_updateGUI()
 #ifdef CONFIG_FOX_HUNT
         case FOX_HUNT:
             _ui_drawFoxhunt();
+            break;
+#endif
+#ifdef CONFIG_EVENT_LOG
+        case LAST_HEARD:
+            _ui_drawLastHeard(&ui_state);
             break;
 #endif
         // Low battery screen

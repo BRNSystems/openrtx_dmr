@@ -52,6 +52,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/scan.c',
                'openrtx/src/core/scan_skip.c',
                'openrtx/src/core/dualwatch.c',
+               'openrtx/src/core/bandplan.c',
                'openrtx/src/core/datetime.c',
                'openrtx/src/core/openrtx.c',
                'openrtx/src/core/audio_codec.c',
@@ -121,6 +122,7 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_menu.c',
                   'openrtx/src/ui/default/ui_scope.c',
                   'openrtx/src/ui/default/ui_foxhunt.c',
+                  'openrtx/src/ui/default/ui_lastheard.c',
                   'openrtx/src/ui/default/ui_scope_settings.c',
                   'openrtx/src/ui/default/ui_scan.c',
                   'openrtx/src/ui/default/ui_dual.c',
@@ -415,9 +417,13 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/hostlink_scope.c',
              'openrtx/src/core/hostlink_foxhunt.c',
              'openrtx/src/core/hostlink_scan.c',
+             'openrtx/src/core/hostlink_log.c',
+             'openrtx/src/core/hostlink_shift.c',
              'openrtx/src/core/slip.c',
              'openrtx/src/core/fs.c',
              'openrtx/src/core/log.c',
+             'openrtx/src/core/eventlog.c',
+             'openrtx/src/rtx/overlog.c',
              'openrtx/src/core/hostlink_fs.c',
              'openrtx/src/core/hostlink_cps.c',
              'openrtx/src/core/mtp.c',
@@ -534,9 +540,13 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/hostlink_scope.c',
                'openrtx/src/core/hostlink_foxhunt.c',
                'openrtx/src/core/hostlink_scan.c',
+               'openrtx/src/core/hostlink_log.c',
+               'openrtx/src/core/hostlink_shift.c',
                'openrtx/src/core/slip.c',
                'openrtx/src/core/fs.c',
                'openrtx/src/core/log.c',
+               'openrtx/src/core/eventlog.c',
+               'openrtx/src/rtx/overlog.c',
                'openrtx/src/core/hostlink_fs.c',
                'openrtx/src/core/hostlink_cps.c',
                'platform/drivers/CPS/cps_io_fs.c',
@@ -1535,6 +1545,18 @@ log_test = executable('log_test',
                       sources : unit_test_src + ['tests/unit/log.cpp'],
                       kwargs  : unit_test_opts)
 
+bandplan_test = executable('bandplan_test',
+                           sources : unit_test_src + ['tests/unit/bandplan.cpp'],
+                           kwargs  : unit_test_opts)
+
+eventlog_test = executable('eventlog_test',
+                           sources : unit_test_src + ['tests/unit/eventlog.cpp'],
+                           kwargs  : unit_test_opts)
+
+overlog_test = executable('overlog_test',
+                          sources : unit_test_src + ['tests/unit/overlog.cpp'],
+                          kwargs  : unit_test_opts)
+
 cps_fs_test = executable('cps_fs_test',
                          sources : unit_test_src + ['tests/unit/cps_fs.cpp'],
                          kwargs  : unit_test_opts)
@@ -1722,3 +1744,6 @@ test('Host Link Codeplug Test', hostlink_cps_test)
 test('MTP Test', mtp_test)
 test('M17 Baseband Replay Test', m17_replay_test, timeout : 120) # ~40 s in CI with coverage
 test('Settings Storage Test', settings_storage_test)
+test('Band Plan Test', bandplan_test)
+test('Event Log Test', eventlog_test)
+test('Over Log Test', overlog_test)
