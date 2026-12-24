@@ -118,6 +118,11 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   `eeep.c:232/260`; the write error is ignored, `nvmem_CS7000.c:173`);
   Mod17 writes past sector 11 after 267 saves (`nvmem_Mod17.c:155` wraps
   at 2047, not at the sector's block count). Fix branch `fix-settings-storage` started 2026-12-24 (user approved), from `531c06de`.
+- **Merge rounds 3b, 3c (2026-12-24):** 3b M9 settings `531c06de` OK; 3c
+  M4+M5 `c6894a14` broke 7 targets without CONFIG_SCAN (`ui_scan.c` used
+  `state.scanReport`); fixed on `m5-dual-watch` `8eaee321`, re-merge then
+  3d (settings-candidates), 3e (M11). settings_t 674 B. Watch for
+  `_reservedN` name clashes in settings.h between branches.
 - **Thread status (2026-12-23 23:55, session near its usage limit):** each
   branch has its own notes in `docs/progress/<branch>.md`; worktrees are in
   `.claude/worktrees/agent-*` (`git worktree list`).
