@@ -105,6 +105,7 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
         // Local flags for current RF and tone squelch status
         bool rfSql   = ((status->rxToneEn == 0) && (rfSqlOpen == true));
         bool toneSql = ((status->rxToneEn == 1) && radio_checkRxDigitalSquelch());
+        status->rxActivity = rfSql || toneSql;
 
         // Audio control
         if((sqlOpen == false) && (rfSql || toneSql))

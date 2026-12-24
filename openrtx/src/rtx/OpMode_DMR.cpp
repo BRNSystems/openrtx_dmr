@@ -294,6 +294,7 @@ void OpMode_DMR::rxState(rtxStatus_t *const status)
     status->dmrRxPrivate = info.privateCall;
     callActive = info.active;
     rxSynced = info.synced;
+    status->rxActivity = info.active;
 
     /*
      * A new call: restart the decoder, which resets the vocoder state and

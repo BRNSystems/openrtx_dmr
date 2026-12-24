@@ -35,11 +35,12 @@ typedef struct
 {
     uint8_t opMode;         /**< Operating mode (FM, DMR, ...) */
 
-    uint8_t bandwidth : 2,  /**< Channel bandwidth             */
-            txDisable : 1,  /**< Disable TX operation          */
-            scan      : 1,  /**< Scan enabled                  */
-            opStatus  : 2,  /**< Operating status (OFF, ...)   */
-            _padding  : 2;  /**< Padding to 8 bits             */
+    uint8_t bandwidth  : 2, /**< Channel bandwidth             */
+            txDisable  : 1, /**< Disable TX operation          */
+            scan       : 1, /**< Scan enabled                  */
+            opStatus   : 2, /**< Operating status (OFF, ...)   */
+            rxActivity : 1, /**< The OpMode hears its mode     */
+            _padding   : 1; /**< Padding to 8 bits             */
 
     freq_t rxFrequency;     /**< RX frequency, in Hz           */
     freq_t txFrequency;     /**< TX frequency, in Hz           */
@@ -225,6 +226,16 @@ rssi_t rtx_getRawRssi();
  * @return true if RX squelch is open.
  */
 bool rtx_rxSquelchOpen();
+
+/**
+ * Check whether the receiver hears its mode on the tuned frequency: FM
+ * squelch open (tone squelch with an RX tone), a DMR call, an M17 or YSF
+ * sync. Cleared on every reconfiguration and outside RX; used by the scan.
+ * Thread-safe in the same way as rtx_rxSquelchOpen().
+ *
+ * @return true while the OpMode hears its mode.
+ */
+bool rtx_rxActivity();
 
 /**
  * Check whether an operating mode runs on the DMR air interface: DMR, and

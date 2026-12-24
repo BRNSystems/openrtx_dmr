@@ -43,6 +43,7 @@ static rtxStatus_t        rtxStatus;    // RTX driver status
 static rssi_t             rssi;         // Current RSSI in dBm, uncorrected
 static int8_t             rssiOffset;   // Correction of the RX band, dB
 static bool               reinitFilter; // Flag for RSSI filter re-initialisation
+static freq_t             prevRxFrequency; // RX frequency of the last configuration
 
 static OpMode  *currMode;               // Pointer to currently active opMode handler
 static OpMode     noMode;               // Empty opMode handler for opmode::NONE
@@ -90,6 +91,7 @@ void rtx_init(pthread_mutex_t *m)
     rtxStatus.bandwidth     = BW_25;
     rtxStatus.txDisable     = 0;
     rtxStatus.opStatus      = OFF;
+    rtxStatus.rxActivity    = 0;
     rtxStatus.rxFrequency   = 430000000;
     rtxStatus.txFrequency   = 430000000;
     rtxStatus.txPower       = 0.0f;
@@ -130,6 +132,7 @@ void rtx_init(pthread_mutex_t *m)
     rssi         = radio_getRssi();
     rssiOffset   = 0;
     reinitFilter = false;
+    prevRxFrequency = rtxStatus.rxFrequency;
 }
 
 void rtx_terminate()
@@ -212,6 +215,15 @@ void rtx_task()
 
     if(reconfigure)
     {
+        // A new frequency: start the RSSI filter again from its first
+        // reading rather than from the level of the old one
+        if(rtxStatus.rxFrequency != prevRxFrequency)
+            reinitFilter = true;
+        prevRxFrequency = rtxStatus.rxFrequency;
+
+        // What the OpMode heard was on the old configuration
+        rtxStatus.rxActivity = 0;
+
         // Force TX and RX tone squelch to off for OpModes different from FM.
         if(rtxStatus.opMode != OPMODE_FM)
         {
@@ -331,6 +343,9 @@ void rtx_task()
      * version of the RSSI level.
      */
     currMode->update(&rtxStatus, reconfigure);
+
+    if(rtxStatus.opStatus != RX)
+        rtxStatus.rxActivity = 0;
 }
 
 rssi_t rtx_getRssi()
@@ -346,6 +361,11 @@ rssi_t rtx_getRawRssi()
 bool rtx_rxSquelchOpen()
 {
     return currMode->rxSquelchOpen();
+}
+
+bool rtx_rxActivity()
+{
+    return rtxStatus.rxActivity;
 }
 
 bool rtx_isDmrMode(const uint8_t mode)
