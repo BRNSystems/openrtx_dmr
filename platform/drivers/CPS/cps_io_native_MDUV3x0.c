@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "hwconfig.h"
 #include "core/dcs.h"
 #include "wchar.h"
 #include <string.h>
@@ -15,6 +16,25 @@
 #include "core/utils.h"
 #include "cps_data_MDUV3x0.h"
 #include "drivers/NVM/W25Qx.h"
+#ifdef CONFIG_FLASH_FS
+#include "core/fs.h"
+#include "drivers/CPS/cps_io_fs.h"
+
+/*
+ * Where cps_open() found the codeplug: the TYT layout in the raw flash, the
+ * files on the volume once migrated (docs/specs/flash-files.md), or nowhere,
+ * a volume without the codeplug file, whose blocks are not TYT records:
+ * reads answer -ENOENT. Writes to the TYT layout are refused whenever a
+ * volume is mounted, also one formatted since cps_open().
+ */
+enum cpsSource {
+    CPS_SOURCE_TYT = 0,
+    CPS_SOURCE_FILE,
+    CPS_SOURCE_NONE,
+};
+
+static enum cpsSource source;
+#endif
 
 /*
  * Values of the channel_mode field. The TYT firmware uses analog and digital
@@ -190,6 +210,14 @@ static int _readChannelAtAddress(channel_t *channel, uint32_t addr)
 int cps_open(char *cps_name)
 {
     (void) cps_name;
+#ifdef CONFIG_FLASH_FS
+    if (cpsFs_check() == 0)
+        source = CPS_SOURCE_FILE;
+    else if (fs_isMounted())
+        source = CPS_SOURCE_NONE;
+    else
+        source = CPS_SOURCE_TYT;
+#endif
     return 0;
 }
 
@@ -211,6 +239,12 @@ int cps_create(char *cps_name)
 
 int cps_readChannel(channel_t *channel, uint16_t pos)
 {
+#ifdef CONFIG_FLASH_FS
+    if (source == CPS_SOURCE_FILE)
+        return cpsFs_readChannel(channel, pos);
+    if (source == CPS_SOURCE_NONE)
+        return -ENOENT;
+#endif
     if(pos >= maxNumChannels) return -1;
 
     memset(channel, 0x00, sizeof(channel_t));
@@ -385,6 +419,12 @@ exit:
 
 int cps_writeChannel(const channel_t channel, const uint16_t pos)
 {
+#ifdef CONFIG_FLASH_FS
+    if (source == CPS_SOURCE_FILE)
+        return cpsFs_writeChannel(&channel, pos);
+    if ((source == CPS_SOURCE_NONE) || fs_isMounted())
+        return -EBUSY;
+#endif
     if (pos >= maxNumChannels)
         return -EINVAL;
 
@@ -406,6 +446,12 @@ int cps_writeChannel(const channel_t channel, const uint16_t pos)
 
 int cps_readBankHeader(bankHdr_t *b_header, uint16_t pos)
 {
+#ifdef CONFIG_FLASH_FS
+    if (source == CPS_SOURCE_FILE)
+        return cpsFs_readBankHeader(b_header, pos);
+    if (source == CPS_SOURCE_NONE)
+        return -ENOENT;
+#endif
     if(pos >= maxNumZones) return -1;
 
     mduv3x0Zone_t zoneData;
@@ -433,6 +479,12 @@ int cps_readBankHeader(bankHdr_t *b_header, uint16_t pos)
 
 int cps_readBankData(uint16_t bank_pos, uint16_t ch_pos)
 {
+#ifdef CONFIG_FLASH_FS
+    if (source == CPS_SOURCE_FILE)
+        return cpsFs_readBankData(bank_pos, ch_pos);
+    if (source == CPS_SOURCE_NONE)
+        return -ENOENT;
+#endif
     if(bank_pos >= maxNumZones) return -1;
 
     mduv3x0Zone_t zoneData;
@@ -455,6 +507,12 @@ int cps_readBankData(uint16_t bank_pos, uint16_t ch_pos)
 
 int cps_readContact(contact_t *contact, uint16_t pos)
 {
+#ifdef CONFIG_FLASH_FS
+    if (source == CPS_SOURCE_FILE)
+        return cpsFs_readContact(contact, pos);
+    if (source == CPS_SOURCE_NONE)
+        return -ENOENT;
+#endif
     if(pos >= maxNumContacts) return -1;
 
     mduv3x0Contact_t contactData;
@@ -489,6 +547,12 @@ int cps_readContact(contact_t *contact, uint16_t pos)
 
 int cps_readRxGroup(uint16_t pos, uint32_t *ids, size_t maxIds)
 {
+#ifdef CONFIG_FLASH_FS
+    if (source == CPS_SOURCE_FILE)
+        return cpsFs_readRxGroup(pos, ids, maxIds);
+    if (source == CPS_SOURCE_NONE)
+        return -ENOENT;
+#endif
     mduv3x0GroupList_t list;
     size_t count = 0;
 
