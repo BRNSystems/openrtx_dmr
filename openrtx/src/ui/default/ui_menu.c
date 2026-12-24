@@ -446,6 +446,12 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
                       last_state.settings.pulse_pa_lead_ms);
             return 0;
 #endif
+#ifdef CONFIG_FLASH_FS
+        case R_LOG_FLUSH_RX:
+            sniprintf(buf, max_len, "%s",
+                      last_state.settings.log_flush_rx ? "On" : "Off");
+            return 0;
+#endif
     }
 
     uint32_t div    = 1;

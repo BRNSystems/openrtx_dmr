@@ -308,6 +308,9 @@ const char *settings_radio_items[] =
     "Pulse PA Hold",
     "Pulse PA Lead",
 #endif
+#ifdef CONFIG_FLASH_FS
+    "Log During RX",
+#endif
 };
 
 #ifdef CONFIG_CPS_EDIT
@@ -3521,6 +3524,20 @@ void ui_updateFSM(bool *sync_rtx)
                             state.settings.pulse_pa_lead_ms = lead;
                             break;
                         }
+#endif
+#ifdef CONFIG_FLASH_FS
+                        case R_LOG_FLUSH_RX:
+                            if (msg.keys & (KEY_UP | KEY_DOWN | KEY_LEFT |
+                                            KEY_RIGHT | KNOB_LEFT |
+                                            KNOB_RIGHT)) {
+                                state.settings.log_flush_rx =
+                                    !state.settings.log_flush_rx;
+                                vp_announceSettingsOnOffToggle(
+                                    &currentLanguage->logFlushRx,
+                                    vp_getVoiceLevelQueueFlags(),
+                                    state.settings.log_flush_rx);
+                            }
+                            break;
 #endif
                         default:
                             state.ui_screen = SETTINGS_RADIO;

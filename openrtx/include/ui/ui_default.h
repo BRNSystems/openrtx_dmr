@@ -227,6 +227,9 @@ enum settingsRadioItems
     R_PULSE_PA_HOLD,
     R_PULSE_PA_LEAD,
 #endif
+#ifdef CONFIG_FLASH_FS
+    R_LOG_FLUSH_RX,
+#endif
 };
 
 enum settingsM17Items

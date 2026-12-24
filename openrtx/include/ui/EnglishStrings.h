@@ -95,5 +95,6 @@ const stringsTable_t englishStrings =
     .CAN               = "CAN",
     .canRxCheck        = "CAN RX Check",
     .metaText          = "Meta Txt",
+    .logFlushRx        = "Log During RX",
 };
 #endif  // ENGLISHSTRINGS_H
