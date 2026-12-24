@@ -105,17 +105,18 @@ private:
      */
     void stopListening();
 
-    static constexpr long long BUSY_MS = 5;        ///< Sweep time per update.
-    static constexpr unsigned int IDLE_MS = 5;     ///< Sleep after it.
-    static constexpr unsigned int LISTEN_MS = 30;  ///< Period, listening.
-    static constexpr unsigned int SETTLE_US = 500; ///< Retune to RSSI read.
+    static constexpr long long BUSY_MS = 5;       ///< Sweep time per update.
+    static constexpr unsigned int IDLE_MS = 5;    ///< Sleep after it.
+    static constexpr unsigned int LISTEN_MS = 30; ///< Period, listening.
 
     struct scopeSweep *ready; ///< Last full sweep, published.
     struct scopeSweep *work;  ///< Sweep being measured.
     uint32_t seq;             ///< Number of the next sweep.
     pathId rxAudioPath;       ///< Audio path while listening.
+    uint16_t settleUs;        ///< Retune to RSSI read, us.
     uint8_t bin;              ///< Next bin of the work sweep.
     bool listening;           ///< Listening, not sweeping.
+    bool keepFirst;           ///< Keep the first RSSI after a retune.
     bool rfSqlOpen;           ///< RF squelch with hysteresis.
     bool sqlOpen;             ///< Audio path open.
 };

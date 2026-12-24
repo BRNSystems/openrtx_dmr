@@ -23,8 +23,10 @@ OpMode_Scope::OpMode_Scope()
     , work(nullptr)
     , seq(0)
     , rxAudioPath(0)
+    , settleUs(scope_settleUs(SCOPE_SETTLE_DEFAULT))
     , bin(0)
     , listening(false)
+    , keepFirst(false)
     , rfSqlOpen(false)
     , sqlOpen(false)
 {
@@ -113,6 +115,10 @@ void OpMode_Scope::configure(const rtxStatus_t *const status)
     work->wrapHz = 0;
     work->wrapBin = 0;
     work->wrapBelow = 0;
+    if (status->scopeWrap != 0)
+        scope_setWrap(work, platform_getHwInfo());
+    settleUs = scope_settleUs(status->scopeSettle);
+    keepFirst = (status->scopeKeep != 0);
     bin = 0;
 }
 
@@ -123,10 +129,11 @@ bool OpMode_Scope::measureBin(const rtxStatus_t *const status)
 
     if (scope_inBand(freq, platform_getHwInfo())) {
         radio_setRxFrequency(freq);
-        delayUs(SETTLE_US);
+        delayUs(settleUs);
 
-        // The first reading after a retune is full scale
-        (void)radio_getRssi();
+        // The first reading after a retune may be full scale
+        if (!keepFirst)
+            (void)radio_getRssi();
         rssi_t rssi = radio_getRssi();
 #ifdef CONFIG_RSSI_CAL
         rssi += rssi_bandOffset(freq, status->rssiOffsetVhf,

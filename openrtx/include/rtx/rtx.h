@@ -131,7 +131,10 @@ typedef struct
     uint8_t  scopeStep   : 3,          /**< Bin step index, core/scope.h */
              scopeBins   : 2,          /**< Bin count index              */
              scopeListen : 1,          /**< Listen on rxFrequency        */
-             _scopeUnused: 2;
+             scopeWrap   : 1,          /**< Wrap to the other band       */
+             scopeKeep   : 1;          /**< Keep 1st RSSI after retune   */
+    uint8_t  scopeSettle : 2,          /**< Settle index, core/scope.h   */
+             _scopeUnused: 6;
 #endif
 }
 rtxStatus_t;
