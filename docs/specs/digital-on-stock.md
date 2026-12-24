@@ -31,3 +31,20 @@ or MMDVM.
 
 ## Isolation
 `CONFIG_M17_CHIP`, `CONFIG_YSF_CHIP`; commits per layer.
+
+## Design (implementation session, 2026-12-24)
+- Build-time choice: `CONFIG_M17_CHIP` / `CONFIG_YSF_CHIP` in the
+  MD-UV3x0 `hwconfig.h` (or `-D`) define the modes, the M8 drivers and the
+  block sizes `CONFIG_SYMBOL_TX_HALF` (288) and `CONFIG_BASEBAND_RX_HALF`
+  (256). The mod builds undefine them; the mod-build setting is not done.
+- TX: the modulators write unshaped symbols to `core/SymbolStream`, which
+  starts the stream once both halves are filled and returns from `stop()`
+  after the last symbol.
+- RX: 8 kHz into the existing 24 kHz demodulators by `sample8k()`: zero
+  stuffing by 3, the RRC removes the images.
+- No phase inversion on the chip path. Deviation: the DMR pair scaled
+  from 1944 Hz to 2400 Hz (M17) and 2700 / 0.946 Hz (YSF, as our MCU
+  path; the 1800 Hz above is an open question).
+- Host link: 0x65 (status, deviation get and set), event 0x4C.
+- Progress, questions and radio checks:
+  `docs/progress/m9-digital-on-stock.md`.
