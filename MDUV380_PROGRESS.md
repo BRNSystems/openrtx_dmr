@@ -12,6 +12,20 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Next session (after 2026-12-24):** `mduv3x0p` at `0e89c04d`
+  (voice-recorder core merged; flashed to the radio). Plan with the
+  task list: `~/.claude/plans/b4b524e9-798c-4bfb-ab4d-cb35b1a27ae8-drafts/plan-for-review.md`.
+  Next: branch `recorder-ui` from `mduv3x0p` (worktree in
+  `.claude/worktrees/`): the recorder screen (record, pause, play, send,
+  time, level), Settings > Recorder menu over the existing setting ids,
+  play/send from Files; then 4b USB sound card, 4c noise squelch, 5
+  pager-ook. Helpers (git-ignored): `.claude/tools/integration/dk.sh`
+  (devcontainer), `buildwt.sh` (14 targets + tests: `dk.sh env W=<wt>
+  buildwt.sh <name>`), `.claude/tools/e2e/run.sh` (emulator driver,
+  steps `cli:`, `put:`, `shot`, `recget`, `@last`), `ed.py` (exact
+  replacements), `hunks.py`, `meson_stage.py`. Flash/TX only with
+  approval; user signs off commits.
+
 - **State (2026-12-24, late):** `mduv3x0p` at `f2e8d3d7` = everything
   below plus round 3d (`settings-candidates`, merge `953f1543`, scope on
   the shared squelch rule `700582da`), `fix-settings-storage` (`3f71b158`),
