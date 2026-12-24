@@ -10,6 +10,8 @@
 #include <cstdint>
 
 #include "core/scan.h"
+#include "core/scan_skip.h"
+#include "core/state.h"
 #include "rtx/rtx.h"
 
 static constexpr uint32_t TICK_MS = 25; // UI thread period
@@ -525,5 +527,78 @@ TEST_CASE("Scan settings checks and timing", "[scan]")
         REQUIRE(cfg.resume == SCAN_RESUME_NEVER);
         REQUIRE(cfg.hangMs == SCAN_HANG_MIN_MS);
         REQUIRE(cfg.dwellMs == SCAN_DWELL_MAX_MS);
+    }
+}
+
+TEST_CASE("Scan skip marks", "[scan]")
+{
+    scanSkip_clear();
+    REQUIRE(scanSkip_count() == 0);
+    REQUIRE(scanSkip_get(0) == false);
+
+    REQUIRE(scanSkip_set(0, true) == 0);
+    REQUIRE(scanSkip_set(2999, true) == 0);
+    REQUIRE(scanSkip_set(2999, true) == 0);
+    REQUIRE(scanSkip_count() == 2);
+    REQUIRE(scanSkip_get(0));
+    REQUIRE(scanSkip_get(2999));
+    REQUIRE(scanSkip_get(1) == false);
+
+    REQUIRE(scanSkip_set(0, false) == 0);
+    REQUIRE(scanSkip_get(0) == false);
+    REQUIRE(scanSkip_set(0, false) == 0);
+    REQUIRE(scanSkip_count() == 1);
+
+    REQUIRE(scanSkip_set(UINT16_MAX, true) == -EINVAL);
+    REQUIRE(scanSkip_get(UINT16_MAX) == false);
+
+    scanSkip_clear();
+    for (uint16_t i = 0; i < SCAN_SKIP_SLOTS; i++)
+        REQUIRE(scanSkip_set(i, true) == 0);
+    REQUIRE(scanSkip_set(SCAN_SKIP_SLOTS, true) == -ENOSPC);
+    REQUIRE(scanSkip_count() == SCAN_SKIP_SLOTS);
+    scanSkip_clear();
+    REQUIRE(scanSkip_count() == 0);
+}
+
+TEST_CASE("Scan priority, PTT and skip settings", "[scan]")
+{
+    settings_t settings = default_settings;
+    uint16_t channel = 0;
+
+    SECTION("defaults")
+    {
+        scan_checkSettings(&settings);
+        REQUIRE(settings.scanPtt == SCAN_PTT_JUMP);
+        REQUIRE(settings.scanPriorityTime == SCAN_PRIORITY_DEFAULT_S);
+        REQUIRE(scan_priorityChannel(&settings, &channel) == false);
+    }
+
+    SECTION("erased")
+    {
+        settings.scanResume = 3;
+        settings.scanPtt = 1;
+        settings.scanPriority = 0xFFFF;
+        settings.scanPriorityTime = 0xFF;
+        for (size_t i = 0; i < SCAN_SKIP_SLOTS; i++)
+            settings.scanSkip[i] = 0xFFFF;
+        scan_checkSettings(&settings);
+        REQUIRE(settings.scanPtt == SCAN_PTT_JUMP);
+        REQUIRE(settings.scanPriority == 0);
+        REQUIRE(settings.scanPriorityTime == SCAN_PRIORITY_DEFAULT_S);
+        for (size_t i = 0; i < SCAN_SKIP_SLOTS; i++)
+            REQUIRE(settings.scanSkip[i] == 0);
+    }
+
+    SECTION("set")
+    {
+        settings.scanPtt = SCAN_PTT_STAY;
+        settings.scanPriority = 5;
+        settings.scanPriorityTime = SCAN_PRIORITY_MAX_S;
+        scan_checkSettings(&settings);
+        REQUIRE(settings.scanPtt == SCAN_PTT_STAY);
+        REQUIRE(scan_priorityChannel(&settings, &channel));
+        REQUIRE(channel == 4);
+        REQUIRE(settings.scanPriorityTime == SCAN_PRIORITY_MAX_S);
     }
 }

@@ -5,6 +5,7 @@
  */
 
 #include "core/scan.h"
+#include "core/utils.h"
 #include "rtx/rtx.h"
 #include <errno.h>
 
@@ -315,13 +316,37 @@ static uint8_t checkTime(const uint8_t value, const uint16_t minMs,
 
 void scan_checkSettings(settings_t *settings)
 {
-    if (settings->scanResume > SCAN_RESUME_NEVER)
+    // Erased: the PTT bit of the same byte is erased too
+    if (settings->scanResume > SCAN_RESUME_NEVER) {
         settings->scanResume = SCAN_RESUME_CARRIER;
+        settings->scanPtt = SCAN_PTT_JUMP;
+    }
+
+    if (settings->scanPriority == UINT16_MAX)
+        settings->scanPriority = 0;
+
+    if ((settings->scanPriorityTime < SCAN_PRIORITY_MIN_S)
+        || (settings->scanPriorityTime > SCAN_PRIORITY_MAX_S))
+        settings->scanPriorityTime = SCAN_PRIORITY_DEFAULT_S;
+
+    for (size_t i = 0; i < ARRAY_SIZE(settings->scanSkip); i++) {
+        if (settings->scanSkip[i] == UINT16_MAX)
+            settings->scanSkip[i] = 0;
+    }
 
     settings->scanHang = checkTime(settings->scanHang, SCAN_HANG_MIN_MS,
                                    SCAN_HANG_MAX_MS, SCAN_HANG_DEFAULT_MS);
     settings->scanDwell = checkTime(settings->scanDwell, SCAN_DWELL_MIN_MS,
                                     SCAN_DWELL_MAX_MS, SCAN_DWELL_DEFAULT_MS);
+}
+
+bool scan_priorityChannel(const settings_t *settings, uint16_t *channel)
+{
+    if (settings->scanPriority == 0)
+        return false;
+
+    *channel = settings->scanPriority - 1;
+    return true;
 }
 
 void scan_configFromSettings(const settings_t *settings,

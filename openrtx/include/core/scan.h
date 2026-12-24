@@ -34,6 +34,14 @@ enum scanResume {
 };
 
 /**
+ * What PTT does while the scan seeks.
+ */
+enum scanPtt {
+    SCAN_PTT_JUMP = 0, ///< Back to the start channel, transmit there.
+    SCAN_PTT_STAY = 1, ///< Transmit on the channel being passed.
+};
+
+/**
  * What the caller does after a call to the engine.
  */
 enum scanAction {
@@ -61,6 +69,9 @@ enum scanTime {
     SCAN_DWELL_MIN_MS = 1000,
     SCAN_DWELL_MAX_MS = 25000,
     SCAN_DWELL_DEFAULT_MS = 5000,
+    SCAN_PRIORITY_MIN_S = 1,
+    SCAN_PRIORITY_MAX_S = 30,
+    SCAN_PRIORITY_DEFAULT_S = 2,
 };
 
 /**
@@ -262,6 +273,15 @@ uint16_t scan_channelListenTime(const channel_t *channel);
  * @param settings: settings to check.
  */
 void scan_checkSettings(settings_t *settings);
+
+/**
+ * Priority channel of the settings.
+ *
+ * @param settings: checked settings.
+ * @param channel: the channel index, when there is one.
+ * @return true if a priority channel is set.
+ */
+bool scan_priorityChannel(const settings_t *settings, uint16_t *channel);
 
 /**
  * Timing of a scan from the settings.
