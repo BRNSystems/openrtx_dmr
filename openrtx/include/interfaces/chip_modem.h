@@ -87,25 +87,14 @@ struct chipModemDeviation {
 void chipModem_stats(struct chipModemStats *stats);
 
 /**
- * Read the deviation of a mode and the modulation values it gives on the
- * current TX frequency.
+ * Read the deviation of a mode, its setting as last configured, and the
+ * modulation values it gives on the current TX frequency.
  *
  * @param mode: operating mode, enum opmode.
  * @param dev: filled with the deviation.
  * @return 0 on success, -ENOTSUP for a mode not sent through the modem.
  */
 int chipModem_getDeviation(const uint8_t mode, struct chipModemDeviation *dev);
-
-/**
- * Set the deviation of a mode, until the next restart. It is applied at the
- * next radio configuration.
- *
- * @param mode: operating mode, enum opmode.
- * @param targetHz: outer symbol deviation, Hz; 0 for the default.
- * @return 0 on success, -ENOTSUP for a mode not sent through the modem,
- * -ERANGE for a deviation out of range.
- */
-int chipModem_setDeviation(const uint8_t mode, const uint16_t targetHz);
 
 #ifdef __cplusplus
 }

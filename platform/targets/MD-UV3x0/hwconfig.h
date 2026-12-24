@@ -66,19 +66,14 @@ extern const struct Adc adc1;
 #endif
 
 /*
- * Without the mod, CONFIG_M17_CHIP and CONFIG_YSF_CHIP (off by default, set
- * here or with -D) send M17 and System Fusion through the HR_C6000's own
- * modem and receive them from its FM demodulator
- * (docs/specs/digital-on-stock.md). Symbols go out in halves of two 144-
- * symbol timeslots, the baseband comes in at 8 kHz in the 256-sample halves
- * of the FM copy (docs/hardware-facts.md section 4a). The mod builds use
- * the MCU path.
+ * CONFIG_M17_CHIP and CONFIG_YSF_CHIP (off by default, set here or with -D)
+ * send M17 and System Fusion through the HR_C6000's own modem and receive
+ * them from its FM demodulator (docs/specs/digital-on-stock.md). Symbols go
+ * out in halves of two 144-symbol timeslots, the baseband comes in at 8 kHz
+ * in the 256-sample halves of the FM copy (docs/hardware-facts.md section
+ * 4a). Without the mod it is the only path for these modes; with the mod a
+ * debug setting chooses it at run time instead of the MCU path, the default.
  */
-#ifdef CONFIG_MCU_AUDIO_MOD
-#undef CONFIG_M17_CHIP
-#undef CONFIG_YSF_CHIP
-#endif
-
 #if defined(CONFIG_M17_CHIP) || defined(CONFIG_YSF_CHIP)
 #define CONFIG_CHIP_MODEM /* interfaces/chip_modem.h */
 #ifndef CONFIG_MCU_AUDIO_MOD
