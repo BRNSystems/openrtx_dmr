@@ -167,6 +167,9 @@ extern const struct Adc adc1;
  */
 #define CONFIG_SETTINGS_FILE
 
+/* The inbox in /sms/inbox/ while a volume is mounted, sms_history_file.h */
+#define CONFIG_SMS_FILE
+
 /*
  * USB Files (Settings > Radio): the USB port shows the flash file system to
  * the PC as an MTP device instead of the serial port, see
