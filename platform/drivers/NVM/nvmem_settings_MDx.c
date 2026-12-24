@@ -47,6 +47,17 @@ __attribute__((packed)) memory_t;
 #define NUM_BLOCKS           ((SECTOR_BLOCKS < FLAG_BLOCKS) ? SECTOR_BLOCKS \
                                                             : FLAG_BLOCKS)
 
+/*
+ * Fewer blocks per erase wear the sector out sooner: below this, settings_t
+ * and channel_t have grown too large for the sector and the layout has to
+ * change.
+ */
+#define MIN_BLOCKS           64U
+
+BUILD_ASSERT(NUM_BLOCKS >= MIN_BLOCKS, settingsSectorTooSmall);
+BUILD_ASSERT((sizeof(memory_t) + (NUM_BLOCKS * sizeof(dataBlock_t)))
+             <= SETTINGS_SECTOR_SIZE, settingsBlocksFitSector);
+
 static const uint32_t MEM_MAGIC   = 0x584E504F;    // "OPNX"
 static const uint32_t baseAddress = 0x080E0000;
 memory_t *memory = ((memory_t *) baseAddress);
