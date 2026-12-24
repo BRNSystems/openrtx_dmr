@@ -88,6 +88,9 @@ enum uiScreen
 #ifdef CONFIG_FOX_HUNT
     FOX_HUNT,
 #endif
+#if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
+    SETTINGS_SCOPE,
+#endif
     LOW_BAT
 };
 
@@ -187,9 +190,37 @@ enum settingsItems
     S_DMR,
 #endif
     S_FM,
+#if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
+    S_SCOPE,
+#endif
     S_ACCESSIBILITY,
     S_RESET2DEFAULTS,
 };
+
+#if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
+/**
+ * Lines of Settings > Scope & Fox, ui_scope_settings.c.
+ */
+enum scopeSettingsItems {
+#ifdef CONFIG_BAND_SCOPE
+    SC_STEP = 0,
+    SC_BINS,
+    SC_WATERFALL,
+    SC_WRAP,
+    SC_SETTLE,
+    SC_KEEP_FIRST,
+    SC_DECAY,
+    SC_RANGE,
+#endif
+#ifdef CONFIG_FOX_HUNT
+    SC_FOX_BEEP,
+    SC_FOX_PITCH,
+    SC_FOX_VOLUME,
+    SC_FOX_TOP,
+    SC_FOX_PERIOD,
+#endif
+};
+#endif
 
 enum backupRestoreItems
 {
@@ -504,6 +535,9 @@ extern const uint8_t ook_profile_edit_num;
 extern const uint8_t settings_m17_num;
 extern const uint8_t settings_dmr_num;
 extern const uint8_t settings_fm_num;
+#if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
+extern const uint8_t settings_scope_num;
+#endif
 extern const uint8_t settings_accessibility_num;
 extern const uint8_t backup_restore_num;
 extern const uint8_t info_num;
@@ -678,6 +712,37 @@ void _ui_foxhuntExit(void);
  * @param request: enum hostRequest, HOST_REQUEST_FOX_START or _STOP.
  */
 void _ui_foxhuntHost(ui_state_t *ui_state, const uint8_t request);
+
+#if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
+/**
+ * Step the value of a line of Settings > Scope & Fox, wrapping round.
+ *
+ * @param item: enum scopeSettingsItems.
+ * @param up: to the next value, else the previous one.
+ */
+void _ui_scopeSettingsChange(const uint8_t item, const bool up);
+
+/**
+ * Draw Settings > Scope & Fox.
+ *
+ * @param ui_state: the UI state, for the line selected and edit mode.
+ */
+void _ui_drawSettingsScope(ui_state_t *ui_state);
+#endif
+
+/**
+ * Draw a menu of lines with a value each, ui_menu.c.
+ *
+ * @param ui_state: the UI state, for the edit mode.
+ * @param selected: line selected.
+ * @param getCurrentEntry: name of a line, -1 past the last.
+ * @param getCurrentValue: value of a line, -1 past the last.
+ */
+void _ui_drawMenuListValue(ui_state_t *ui_state, uint8_t selected,
+                           int (*getCurrentEntry)(char *buf, uint8_t max_len,
+                                                  uint8_t index),
+                           int (*getCurrentValue)(char *buf, uint8_t max_len,
+                                                  uint8_t index));
 
 /**
  * Handle a key on the fox hunt screen, ESC excepted: reset the maximum,

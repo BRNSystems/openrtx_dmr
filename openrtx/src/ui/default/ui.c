@@ -277,6 +277,9 @@ const char *settings_items[] =
     "DMR",
 #endif
     "FM",
+#if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
+    "Scope & Fox",
+#endif
     "Accessibility",
     "Default Settings"
 };
@@ -3300,6 +3303,11 @@ void ui_updateFSM(bool *sync_rtx)
                         case S_FM:
                             state.ui_screen = SETTINGS_FM;
                             break;
+#if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
+                        case S_SCOPE:
+                            state.ui_screen = SETTINGS_SCOPE;
+                            break;
+#endif
                         case S_ACCESSIBILITY:
                             state.ui_screen = SETTINGS_ACCESSIBILITY;
                             break;
@@ -4345,6 +4353,26 @@ void ui_updateFSM(bool *sync_rtx)
                 }
                 break;
 #endif
+#if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
+            case SETTINGS_SCOPE:
+                if (ui_state.edit_mode) {
+                    if (msg.keys & (KEY_UP | KEY_RIGHT | KNOB_RIGHT))
+                        _ui_scopeSettingsChange(ui_state.menu_selected, true);
+                    else if (msg.keys & (KEY_DOWN | KEY_LEFT | KNOB_LEFT))
+                        _ui_scopeSettingsChange(ui_state.menu_selected, false);
+                    else if (msg.keys & (KEY_ENTER | KEY_ESC))
+                        ui_state.edit_mode = false;
+                } else if (msg.keys & KEY_ENTER) {
+                    ui_state.edit_mode = true;
+                } else if (msg.keys & (KEY_UP | KNOB_LEFT)) {
+                    _ui_menuUp(settings_scope_num);
+                } else if (msg.keys & (KEY_DOWN | KNOB_RIGHT)) {
+                    _ui_menuDown(settings_scope_num);
+                } else if (msg.keys & KEY_ESC) {
+                    _ui_menuBack(MENU_SETTINGS);
+                }
+                break;
+#endif
             case SETTINGS_FM:
                 if (ui_state.edit_mode)
                 {
@@ -4779,6 +4807,11 @@ bool ui_updateGUI()
         case SETTINGS_FM:
             _ui_drawSettingsFM(&ui_state);
             break;
+#if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
+        case SETTINGS_SCOPE:
+            _ui_drawSettingsScope(&ui_state);
+            break;
+#endif
         case SETTINGS_ACCESSIBILITY:
             _ui_drawSettingsAccessibility(&ui_state);
             break;
