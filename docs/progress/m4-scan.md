@@ -62,42 +62,46 @@ on the same engine. No reference repo was opened in this session.
   (one RTTY channel) visits the five FM channels, skips the RTTY one,
   wraps. Screens: `SCAN` in the top bar, settings entries.
 
-## Phase 2 (coordinator answers 1-6)
-Committed on top of `d4afc5b6` (M5 builds on `d4afc5b6`; the engine API
-is only extended):
-- `ca909513` core: scan: priority entry (`scan_setPriority`,
-  `scan_onPriority`, position `count` is the priority channel).
-- `d557e79d` core: scan: skip marks (`core/scan_skip.h`), priority
-  channel, priority interval and PTT settings (appended to `settings_t`).
-- `c54f3705` core: scan: `state.scanReport`, `enum scanRequest`,
-  `EVENT_HOST` payload = feature group + request.
-- `d469d6ad` ui: `*` / `#` in the channel list mark skip / priority
-  (`x ` / `P ` before the name), `SCAN P` in the top bar, menu entries
-  Scan PTT, Scan prio., Prio. time; host requests; settings not saved
-  while scanning.
-- `a172fb57` core: hostlink: SCAN 0x60 (ops in `core/hostlink_scan.h`),
-  event 0x46, mask bit 0x20.
-- `9b421a64` scripts: `rtxctl.py scan status|start|stop|delete|skip|
-  skip-clear|settings|priority|watch`, tests in `test_rtxctl.py`.
-- docs: `MDUV380_HOSTLINK.md` has section 3.3a as in `dc8552df` and the
-  SCAN command, ops, status layout and event; tutorial 2.11b; spec notes.
+## Phase 2 (coordinator answers 1-6, then "make it a setting")
+Commits on top of `d4afc5b6` (M5 builds on `d4afc5b6`; the engine API it
+uses is only extended):
+- `ca909513` core: scan: priority entry.
+- `1fbb95ff` linux: settings partition of the emulator state file 512 B
+  -> 1 KB (settings_t grew to 561 B and was no longer saved), with a
+  build check.
+- `e6a7736d` core: skip marks (`core/scan_skip.h`), priority channel,
+  interval and PTT settings.
+- `53656ab0` core: `state.scanReport`, `enum scanRequest`, `EVENT_HOST`
+  payload = feature group + request.
+- `acd05270` ui: `*` / `#` in the channel list mark skip / priority,
+  `SCAN P`, menu entries, host requests, no settings save while scanning.
+- `3245fa25` core: hostlink SCAN 0x60, event 0x46, mask bit 0x20.
+- `ab3f9b8e` scripts: `rtxctl.py scan ...`.
+- `7261bfca`, `9ee27561` docs.
+- `0c6c4b86` core: guard, per-mode listen times, priority on a stop as
+  settings (old values as defaults).
+- `fcf4e8b7` ui: their menu entries. `27bc4277` core: hostlink SCAN
+  settings carry them. `52729464` scripts: rtxctl options.
 
-Verified so far: `Scan Engine Test` 22 cases / 293 assertions;
-`test_rtxctl.py` 23 tests OK; Linux builds without warnings; emulator:
-channel list marks shown, MEM scan skips the marked channel and peeks at
-the priority channel about every 2 s.
+Verified: `Scan Engine Test` 24 cases / 313 assertions; `test_rtxctl.py`
+OK; meson test 39/39 (before the settings commits); all four images
+built at each commit up to `3245fa25` (old shas) without new warnings.
+Emulator: host link start / EPERM / EBUSY / ERANGE, settings, priority,
+skip get/set/clear, delete, stop, SCAN events on stop / resume / priority
+look; a 120 s mixed FM/M17 channel scan (about a mode switch per step):
+process memory flat (VmRSS 12976 -> 12988 kB, VmData unchanged); the
+Linux build does not count its heap (MEMORY answers 0).
 
 ## In progress
-- Builds, sizes and emulator runs of phase 2 (Next step 1-2).
+- Re-test persistence across an emulator restart with `1fbb95ff`.
 
 ## Next step
-1. Build all four images from the tip and snapshots of each phase-2
-   commit (`m4scan/snapbuild.sh <sha>`, `m4scan/build.sh` for the tip,
-   scratch dir `/tmp/claude-1000/s/129408056033/scratchpad/m4scan/`);
-   sizes against `build_cm4_base`.
-2. Emulator: host link scan commands end to end, a long mixed FM/M17
-   scan with `rtxctl.py memory` before and after (the Linux build has no
-   DMR, so the 41 KB DMR heap per switch is not testable there).
+1. Emulator: restart persistence (`m4scan/emu/persist.sh`), the mixed
+   run again (`m4scan/emu/host2.sh`).
+2. Build all four images from the tip and snapshots of the new commits
+   (`m4scan/snapbuild.sh <sha>`, `m4scan/build.sh`), sizes against
+   `build_cm4_base`; scratch dir
+   `/tmp/claude-1000/s/129408056033/scratchpad/m4scan/`.
 3. Report to the coordinator.
 
 ## Decisions
@@ -169,6 +173,14 @@ the priority channel about every 2 s.
     `SCAN_REPORT_VFO_OK`) so the host link needs no UI screen names; the
     UI runs start / stop / delete from `EVENT_HOST`. The event is sent
     when the report generation changes (polled every 100 ms).
+16. Made settings instead of left open (menu and host link): the guard
+    after a retune (20-300 ms, default 90), the listening time per kind
+    (FM 60, FM with tone 250, DMR 360, M17 160, YSF 200; 20-1000 ms),
+    whether the priority is looked at while stopped (default yes), the
+    priority interval (1-30 s, default 2), PTT while seeking (start /
+    stay). Not made settings: the nuisance-delete size (16, a fixed
+    array in `struct scan`, a larger one costs RAM in every build) and
+    the VFO step (already the VFO's step setting).
 15. Mixed modes are scanned (FM/DMR/M17/YSF); each switch to DMR costs
     about 41 KB of heap allocated and freed (known cost).
 

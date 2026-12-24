@@ -605,8 +605,8 @@ times in ms, frequencies in Hz:
 | 0x04 | SKIP_GET | channel u16 | skip u8 |
 | 0x05 | SKIP_SET | channel u16, skip u8 | — (ENOSPC: 32 channels marked) |
 | 0x06 | SKIP_CLEAR | — | — |
-| 0x07 | SETTINGS_GET | — | resume u8 (0 carrier, 1 time, 2 never), PTT u8 (0 start, 1 stay), hang u16, dwell u16, lower u32, upper u32 |
-| 0x08 | SETTINGS_SET | as SETTINGS_GET's response | — (ERANGE: hang 500–10000, dwell 1000–25000 in 100 ms steps, edges 0 or in band) |
+| 0x07 | SETTINGS_GET | — | resume u8 (0 carrier, 1 time, 2 never), PTT u8 (0 start, 1 stay), hang u16, dwell u16, lower u32, upper u32, guard u16, listen FM, FM with tone, DMR, M17, YSF 5 × u16, priority on a stop u8 (27 B) |
+| 0x08 | SETTINGS_SET | as SETTINGS_GET's response | — (ERANGE: hang 500–10000, dwell 1000–25000 in 100 ms steps, guard 20–300 and listen 20–1000 in 10 ms steps, edges 0 or in band) |
 | 0x09 | PRIORITY_GET | — | channel u16 (0xFFFF none), interval u8 s |
 | 0x0A | PRIORITY_SET | channel u16 (0xFFFF none), interval u8 (1–30 s) | — (ERANGE) |
 
