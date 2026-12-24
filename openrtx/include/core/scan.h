@@ -72,6 +72,23 @@ enum scanTime {
     SCAN_PRIORITY_MIN_S = 1,
     SCAN_PRIORITY_MAX_S = 30,
     SCAN_PRIORITY_DEFAULT_S = 2,
+    SCAN_TIME_UNIT_MS = 10, ///< Unit of the guard and listen settings.
+    SCAN_GUARD_MIN_MS = 20,
+    SCAN_GUARD_MAX_MS = 300,
+    SCAN_LISTEN_MIN_MS = 20,
+    SCAN_LISTEN_MAX_MS = 1000,
+};
+
+/**
+ * Listening times of the settings, index of settings_t.scanListen.
+ */
+enum scanListenKind {
+    SCAN_LISTEN_KIND_FM = 0,   ///< FM without an RX tone.
+    SCAN_LISTEN_KIND_TONE = 1, ///< FM with an RX tone.
+    SCAN_LISTEN_KIND_DMR = 2,  ///< DMR and DMR2.
+    SCAN_LISTEN_KIND_M17 = 3,
+    SCAN_LISTEN_KIND_YSF = 4,
+    SCAN_LISTEN_KINDS,
 };
 
 /**
@@ -178,6 +195,7 @@ struct scan {
     uint8_t state;       ///< Seeking, stopped or idle.
     bool onPriority;     ///< The priority entry is tuned.
     bool returnHold;     ///< Stopped on returnPos before the priority.
+    bool priorityOnStop; ///< Look at the priority while stopped too.
 };
 
 /**
@@ -241,16 +259,19 @@ void scan_goto(struct scan *s, uint32_t pos, uint32_t now);
 
 /**
  * Look at a priority entry every intervalMs during the scan: when the scan
- * moves on from an entry, and while it is stopped on one. The priority
+ * moves on from an entry, and, if onStop, while it is stopped on one. The
+ * priority
  * entry is position count, outside the list: the callbacks get pos ==
  * count for it. On a signal there the scan stops on it, as on any entry;
  * else it goes back where it was. scan_start() turns the priority off.
  *
  * @param s: running scan.
  * @param intervalMs: time between two looks, 0 to turn the priority off.
+ * @param onStop: also look while stopped on a signal.
  * @param now: time in ms, from which the first interval counts.
  */
-void scan_setPriority(struct scan *s, uint16_t intervalMs, uint32_t now);
+void scan_setPriority(struct scan *s, uint16_t intervalMs, bool onStop,
+                      uint32_t now);
 
 /**
  * @param s: scan state.
@@ -315,6 +336,16 @@ uint16_t scan_listenTime(uint8_t mode);
  * @return ms; 0 for a mode the scan cannot detect.
  */
 uint16_t scan_channelListenTime(const channel_t *channel);
+
+/**
+ * Listening time of a channel from the settings.
+ *
+ * @param settings: checked settings.
+ * @param channel: the channel.
+ * @return listening time in ms, 0 for a mode the scan cannot detect.
+ */
+uint16_t scan_channelListenSetting(const settings_t *settings,
+                                   const channel_t *channel);
 
 /**
  * Put the scan settings in range: an out-of-range value, as an erased

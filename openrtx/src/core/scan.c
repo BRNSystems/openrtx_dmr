@@ -129,9 +129,11 @@ void scan_goto(struct scan *s, uint32_t pos, uint32_t now)
     seek(s, pos, now);
 }
 
-void scan_setPriority(struct scan *s, uint16_t intervalMs, uint32_t now)
+void scan_setPriority(struct scan *s, uint16_t intervalMs, bool onStop,
+                      uint32_t now)
 {
     s->priorityMs = intervalMs;
+    s->priorityOnStop = onStop;
     s->priorityAt = now;
 }
 
@@ -236,7 +238,7 @@ static enum scanAction tickHold(struct scan *s, const uint32_t now,
     if ((now - s->heardAt) >= wait)
         return scan_next(s, now);
 
-    if (priorityDue(s, now))
+    if (s->priorityOnStop && priorityDue(s, now))
         return peekPriority(s, now);
 
     return SCAN_STAY;
@@ -296,6 +298,38 @@ uint16_t scan_listenTime(uint8_t mode)
     }
 }
 
+/*
+ * The listen kind of a channel, -ENOENT for a mode the scan cannot detect.
+ */
+static int listenKind(const channel_t *channel)
+{
+    switch (channel->mode) {
+        case OPMODE_FM:
+            return (channel->fm.rxToneEn == 1) ? SCAN_LISTEN_KIND_TONE :
+                                                 SCAN_LISTEN_KIND_FM;
+        case OPMODE_DMR:
+        case OPMODE_DMR2:
+            return SCAN_LISTEN_KIND_DMR;
+        case OPMODE_M17:
+            return SCAN_LISTEN_KIND_M17;
+        case OPMODE_YSF:
+            return SCAN_LISTEN_KIND_YSF;
+        default:
+            return -ENOENT;
+    }
+}
+
+uint16_t scan_channelListenSetting(const settings_t *settings,
+                                   const channel_t *channel)
+{
+    const int kind = listenKind(channel);
+
+    if (kind < 0)
+        return 0;
+
+    return settings->scanListen[kind] * SCAN_TIME_UNIT_MS;
+}
+
 uint16_t scan_channelListenTime(const channel_t *channel)
 {
     if ((channel->mode == OPMODE_FM) && (channel->fm.rxToneEn == 1))
@@ -325,6 +359,25 @@ void scan_checkSettings(settings_t *settings)
     if (settings->scanResume > SCAN_RESUME_NEVER) {
         settings->scanResume = SCAN_RESUME_CARRIER;
         settings->scanPtt = SCAN_PTT_JUMP;
+        settings->scanPriorityOnStop = 1;
+    }
+
+    if ((settings->scanGuard < SCAN_GUARD_MIN_MS / SCAN_TIME_UNIT_MS)
+        || (settings->scanGuard > SCAN_GUARD_MAX_MS / SCAN_TIME_UNIT_MS))
+        settings->scanGuard = SCAN_GUARD_MS / SCAN_TIME_UNIT_MS;
+
+    static const uint16_t listenDefaults[SCAN_LISTEN_SLOTS] = {
+        [SCAN_LISTEN_KIND_FM] = SCAN_LISTEN_FM_MS,
+        [SCAN_LISTEN_KIND_TONE] = SCAN_LISTEN_TONE_MS,
+        [SCAN_LISTEN_KIND_DMR] = SCAN_LISTEN_DMR_MS,
+        [SCAN_LISTEN_KIND_M17] = SCAN_LISTEN_M17_MS,
+        [SCAN_LISTEN_KIND_YSF] = SCAN_LISTEN_YSF_MS,
+    };
+    for (size_t i = 0; i < ARRAY_SIZE(settings->scanListen); i++) {
+        const uint8_t value = settings->scanListen[i];
+        if ((value < SCAN_LISTEN_MIN_MS / SCAN_TIME_UNIT_MS)
+            || (value > SCAN_LISTEN_MAX_MS / SCAN_TIME_UNIT_MS))
+            settings->scanListen[i] = listenDefaults[i] / SCAN_TIME_UNIT_MS;
     }
 
     if (settings->scanPriority == UINT16_MAX)
@@ -357,7 +410,7 @@ bool scan_priorityChannel(const settings_t *settings, uint16_t *channel)
 void scan_configFromSettings(const settings_t *settings,
                              struct scan_config *cfg)
 {
-    cfg->guardMs = SCAN_GUARD_MS;
+    cfg->guardMs = settings->scanGuard * SCAN_TIME_UNIT_MS;
     cfg->hangMs = settings->scanHang * SCAN_SETTING_STEP_MS;
     cfg->dwellMs = settings->scanDwell * SCAN_SETTING_STEP_MS;
     cfg->resume = settings->scanResume;

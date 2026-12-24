@@ -366,7 +366,7 @@ TEST_CASE("Scan priority entry while seeking", "[scan]")
     bool visited = false;
 
     REQUIRE(scan_start(&s, &FAKE_OPS, &list, &cfg, 4, 0, now) == 0);
-    scan_setPriority(&s, PRIORITY_MS, now);
+    scan_setPriority(&s, PRIORITY_MS, true, now);
 
     // Not before the interval
     runPriority(&s, list, now, PRIORITY_MS - TICK_MS, 4, visited);
@@ -401,7 +401,7 @@ TEST_CASE("Scan stops on priority activity", "[scan]")
     bool visited = false;
 
     REQUIRE(scan_start(&s, &FAKE_OPS, &list, &cfg, 4, 0, now) == 0);
-    scan_setPriority(&s, PRIORITY_MS, now);
+    scan_setPriority(&s, PRIORITY_MS, true, now);
     runPriority(&s, list, now, 4000, 4, visited);
     REQUIRE(scan_stopped(&s));
     REQUIRE(scan_onPriority(&s));
@@ -425,7 +425,7 @@ TEST_CASE("Scan looks at the priority entry while stopped", "[scan]")
     bool visited = false;
 
     REQUIRE(scan_start(&s, &FAKE_OPS, &list, &cfg, 4, 0, now) == 0);
-    scan_setPriority(&s, PRIORITY_MS, now);
+    scan_setPriority(&s, PRIORITY_MS, true, now);
     runPriority(&s, list, now, 500, 4, visited);
     REQUIRE(scan_stopped(&s));
     REQUIRE(scan_position(&s) == 1);
@@ -453,7 +453,7 @@ TEST_CASE("Scan delete on the priority turns it off", "[scan]")
     bool visited = false;
 
     REQUIRE(scan_start(&s, &FAKE_OPS, &list, &cfg, 4, 0, now) == 0);
-    scan_setPriority(&s, PRIORITY_MS, now);
+    scan_setPriority(&s, PRIORITY_MS, true, now);
     runPriority(&s, list, now, 4000, 4, visited);
     REQUIRE(scan_onPriority(&s));
 
@@ -601,5 +601,86 @@ TEST_CASE("Scan priority, PTT and skip settings", "[scan]")
         REQUIRE(scan_priorityChannel(&settings, &channel));
         REQUIRE(channel == 4);
         REQUIRE(settings.scanPriorityTime == SCAN_PRIORITY_MAX_S);
+    }
+}
+
+TEST_CASE("Scan priority not looked at on a stop", "[scan]")
+{
+    scan s;
+    fakeList list = { 0, 1u << 1 };
+    const scan_config cfg = makeConfig(SCAN_RESUME_CARRIER);
+    uint32_t now = 0;
+    bool visited = false;
+
+    REQUIRE(scan_start(&s, &FAKE_OPS, &list, &cfg, 4, 0, now) == 0);
+    scan_setPriority(&s, PRIORITY_MS, false, now);
+    runPriority(&s, list, now, 500, 4, visited);
+    REQUIRE(scan_stopped(&s));
+    REQUIRE(scan_position(&s) == 1);
+
+    // Held on 1 well past the interval: no look at the priority
+    visited = false;
+    runPriority(&s, list, now, 500 + 4 * PRIORITY_MS, 4, visited);
+    REQUIRE(visited == false);
+    REQUIRE(scan_stopped(&s));
+    REQUIRE(scan_position(&s) == 1);
+}
+
+TEST_CASE("Scan guard and listen settings", "[scan]")
+{
+    settings_t settings = default_settings;
+    struct scan_config cfg;
+    channel_t channel = {};
+
+    SECTION("defaults are today's times")
+    {
+        scan_checkSettings(&settings);
+        scan_configFromSettings(&settings, &cfg);
+        REQUIRE(cfg.guardMs == SCAN_GUARD_MS);
+        REQUIRE(settings.scanPriorityOnStop == 1);
+        REQUIRE(SCAN_LISTEN_KINDS == SCAN_LISTEN_SLOTS);
+        channel.mode = OPMODE_FM;
+        REQUIRE(scan_channelListenSetting(&settings, &channel)
+                == SCAN_LISTEN_FM_MS);
+        channel.fm.rxToneEn = 1;
+        REQUIRE(scan_channelListenSetting(&settings, &channel)
+                == SCAN_LISTEN_TONE_MS);
+        channel.mode = OPMODE_DMR;
+        REQUIRE(scan_channelListenSetting(&settings, &channel)
+                == SCAN_LISTEN_DMR_MS);
+        channel.mode = OPMODE_M17;
+        REQUIRE(scan_channelListenSetting(&settings, &channel)
+                == SCAN_LISTEN_M17_MS);
+        channel.mode = OPMODE_YSF;
+        REQUIRE(scan_channelListenSetting(&settings, &channel)
+                == SCAN_LISTEN_YSF_MS);
+        channel.mode = OPMODE_RTTY;
+        REQUIRE(scan_channelListenSetting(&settings, &channel) == 0);
+    }
+
+    SECTION("changed")
+    {
+        settings.scanGuard = 15;
+        settings.scanListen[SCAN_LISTEN_KIND_M17] = 40;
+        scan_checkSettings(&settings);
+        scan_configFromSettings(&settings, &cfg);
+        REQUIRE(cfg.guardMs == 150);
+        channel.mode = OPMODE_M17;
+        REQUIRE(scan_channelListenSetting(&settings, &channel) == 400);
+    }
+
+    SECTION("erased or out of range")
+    {
+        settings.scanGuard = 0xFF;
+        for (size_t i = 0; i < SCAN_LISTEN_SLOTS; i++)
+            settings.scanListen[i] = (i % 2) ? 0xFF : 0;
+        scan_checkSettings(&settings);
+        REQUIRE(settings.scanGuard * SCAN_TIME_UNIT_MS == SCAN_GUARD_MS);
+        channel.mode = OPMODE_FM;
+        REQUIRE(scan_channelListenSetting(&settings, &channel)
+                == SCAN_LISTEN_FM_MS);
+        channel.mode = OPMODE_DMR;
+        REQUIRE(scan_channelListenSetting(&settings, &channel)
+                == SCAN_LISTEN_DMR_MS);
     }
 }

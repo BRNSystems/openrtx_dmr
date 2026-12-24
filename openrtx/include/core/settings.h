@@ -58,6 +58,12 @@ enum toneTailTime {
  */
 #define SCAN_SKIP_SLOTS 32
 
+/**
+ * Listening times of the scan in the settings, one per enum scanListenKind
+ * (core/scan.h).
+ */
+#define SCAN_LISTEN_SLOTS 5
+
 typedef struct
 {
     uint8_t brightness;           // Display brightness
@@ -110,7 +116,8 @@ typedef struct
     uint16_t toneTailMs;                 // Tail length, ms
     uint8_t scanResume      : 2,         // enum scanResume, core/scan.h
             scanPtt         : 1,         // enum scanPtt, core/scan.h
-            _reserved4      : 5;
+            scanPriorityOnStop : 1,      // Priority looks on a stop too
+            _reserved4      : 4;
     uint8_t scanHang;                    // Scan hang time, 100 ms units
     uint8_t scanDwell;                   // Scan dwell time, 100 ms units
     uint32_t scanLower;                  // VFO scan lower edge, Hz
@@ -118,6 +125,8 @@ typedef struct
     uint16_t scanPriority;               // Priority channel + 1, 0: none
     uint8_t scanPriorityTime;            // Priority look interval, s
     uint16_t scanSkip[SCAN_SKIP_SLOTS];  // Skipped channels + 1, 0: free
+    uint8_t scanGuard;                   // Ignore activity after a retune, 10 ms
+    uint8_t scanListen[SCAN_LISTEN_SLOTS]; // enum scanListenKind, 10 ms
 }
 __attribute__((packed)) settings_t;
 
@@ -183,6 +192,7 @@ static const settings_t default_settings =
     TONE_TAIL_DEFAULT_MS,         // Tone tail length
     0,                            // Scan resumes when the carrier drops
     0,                            // PTT while seeking: back to the start
+    1,                            // Priority looks on a stop too
     0,                            // not used
     20,                           // Scan hang time 2 s
     50,                           // Scan dwell time 5 s
@@ -191,6 +201,8 @@ static const settings_t default_settings =
     0,                            // No priority channel
     2,                            // Priority look every 2 s
     { 0 },                        // No skipped channel
+    9,                            // Scan guard 90 ms
+    { 6, 25, 36, 16, 20 },        // Listen FM, tone, DMR, M17, YSF (10 ms)
 };
 
 #endif /* SETTINGS_H */

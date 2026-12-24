@@ -397,7 +397,8 @@ static void startPriority(const uint32_t now)
     if ((visitValid == false) || (scannable(&visit) == false))
         return;
 
-    scan_setPriority(&scan, state.settings.scanPriorityTime * MS_PER_S, now);
+    scan_setPriority(&scan, state.settings.scanPriorityTime * MS_PER_S,
+                     state.settings.scanPriorityOnStop, now);
 }
 
 static int start(bool *sync_rtx)
