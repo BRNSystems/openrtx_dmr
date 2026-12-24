@@ -234,6 +234,12 @@ enum settingsRadioItems
     R_SCAN_LOWER,
     R_SCAN_UPPER,
 #endif
+#ifdef CONFIG_DUAL_WATCH
+    R_DUAL_WATCH, // The dual watch entries, in enum uiDualSetting order
+    R_DUAL_MODE,
+    R_DUAL_QUIET,
+    R_DUAL_INTERVAL,
+#endif
 };
 
 enum settingsM17Items

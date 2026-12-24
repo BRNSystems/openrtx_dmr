@@ -14,6 +14,7 @@
 #include "core/utils.h"
 #include "ui/ui_default.h"
 #include "ui/ui_scan.h"
+#include "ui/ui_dual.h"
 #include "interfaces/nvmem.h"
 #include "interfaces/cps_io.h"
 #include "interfaces/platform.h"
@@ -454,6 +455,15 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
         case R_SCAN_LOWER:
         case R_SCAN_UPPER:
             ui_scanSettingValue(buf, max_len, index - R_SCAN_RESUME,
+                                &last_state.settings);
+            return 0;
+#endif
+#ifdef CONFIG_DUAL_WATCH
+        case R_DUAL_WATCH:
+        case R_DUAL_MODE:
+        case R_DUAL_QUIET:
+        case R_DUAL_INTERVAL:
+            ui_dualSettingValue(buf, max_len, index - R_DUAL_WATCH,
                                 &last_state.settings);
             return 0;
 #endif

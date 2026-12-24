@@ -53,6 +53,7 @@
 #include <math.h>
 #include "ui/ui_default.h"
 #include "ui/ui_scan.h"
+#include "ui/ui_dual.h"
 #include "rtx/rtx.h"
 #include "interfaces/platform.h"
 #include "interfaces/display.h"
@@ -318,6 +319,12 @@ const char *settings_radio_items[] =
     "Scan dwell",
     "Scan low",
     "Scan high",
+#endif
+#ifdef CONFIG_DUAL_WATCH
+    "Dual watch",
+    "DW mode",
+    "DW quiet",
+    "DW interval",
 #endif
 };
 
@@ -2368,6 +2375,10 @@ void ui_updateFSM(bool *sync_rtx)
     // The scan moves on with or without events
     ui_scanUpdate(sync_rtx);
 #endif
+#ifdef CONFIG_DUAL_WATCH
+    // Dual watch too, and it goes home off the main screens
+    ui_dualUpdate(ui_state.edit_mode, sync_rtx);
+#endif
 
     // Check for events
     if(evQueue_wrPos == evQueue_rdPos) return;
@@ -2447,6 +2458,10 @@ void ui_updateFSM(bool *sync_rtx)
                 }
             }
 
+#ifdef CONFIG_DUAL_WATCH
+            if (ui_dualMacroKey(msg, sync_rtx))
+                return;
+#endif
             _ui_fsm_menuMacro(msg, sync_rtx);
             return;
         }
@@ -2482,6 +2497,9 @@ void ui_updateFSM(bool *sync_rtx)
             // VFO screen
             case MAIN_VFO:
             {
+#ifdef CONFIG_DUAL_WATCH
+                ui_dualKey(sync_rtx);
+#endif
 #ifdef CONFIG_SCAN
                 if (ui_scanKey(msg, ui_state.input_locked, sync_rtx))
                     break;
@@ -2693,6 +2711,9 @@ void ui_updateFSM(bool *sync_rtx)
                 break;
             // MEM screen
             case MAIN_MEM:
+#ifdef CONFIG_DUAL_WATCH
+                ui_dualKey(sync_rtx);
+#endif
 #ifdef CONFIG_SCAN
                 if (ui_scanKey(msg, ui_state.input_locked, sync_rtx))
                     break;
@@ -3638,6 +3659,16 @@ void ui_updateFSM(bool *sync_rtx)
                             break;
                         }
 #endif
+#ifdef CONFIG_DUAL_WATCH
+                        case R_DUAL_WATCH:
+                        case R_DUAL_MODE:
+                        case R_DUAL_QUIET:
+                        case R_DUAL_INTERVAL:
+                            ui_dualEditSetting(ui_state.menu_selected
+                                                   - R_DUAL_WATCH,
+                                               msg);
+                            break;
+#endif
                         default:
                             state.ui_screen = SETTINGS_RADIO;
                     }
@@ -4526,6 +4557,10 @@ void ui_flushSettings(void)
             break;
     }
     const channel_t *vfo = vfoActive ? &state.channel : &state.vfo_channel;
+#ifdef CONFIG_DUAL_WATCH
+    // The stored VFO is side A's; side B's goes with the settings
+    vfo = ui_dualVfoA(vfo);
+#endif
     state_flushSettings(vfo);
 }
 
