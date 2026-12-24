@@ -295,3 +295,26 @@ uint8_t log_fill(void)
 
     return percent;
 }
+
+uint8_t log_rxFlushFill(const uint8_t mode)
+{
+    static const uint8_t fill[LOG_FLUSH_RX_COUNT] = {
+        [LOG_FLUSH_RX_NEVER] = 101,  [LOG_FLUSH_RX_ALWAYS] = 0,
+        [LOG_FLUSH_RX_FILL_50] = 50, [LOG_FLUSH_RX_FILL_75] = 75,
+        [LOG_FLUSH_RX_FILL_90] = 90,
+    };
+
+    return (mode < LOG_FLUSH_RX_COUNT) ? fill[mode] : 101;
+}
+
+uint32_t log_periodMs(const uint8_t index)
+{
+    static const uint16_t periodS[LOG_PERIOD_COUNT] = { 1, 5, 15, 60 };
+
+    return periodS[index % LOG_PERIOD_COUNT] * 1000U;
+}
+
+size_t log_ringSize(const uint8_t index)
+{
+    return (size_t)1024 << (index % LOG_RING_COUNT);
+}

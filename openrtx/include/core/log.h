@@ -29,7 +29,6 @@ extern "C" {
 #define LOG_PATH_DIR "/log" ///< Directory of the log.
 #define LOG_PATH_CURRENT "/log/current.txt"   ///< The file written to.
 #define LOG_PATH_PREVIOUS "/log/previous.txt" ///< The file before it.
-#define LOG_RING_DEFAULT 2048 ///< Bytes of the ring unless set otherwise.
 
 /**
  * Levels, most severe first.
@@ -44,8 +43,7 @@ enum logLevel {
 /**
  * Allocate the ring buffer. Call once, before the threads start.
  *
- * @param size: bytes of the ring, LOG_RING_DEFAULT unless the user set
- * another size.
+ * @param size: bytes of the ring, log_ringSize() of the setting.
  * @return 0 on success, -ENOMEM.
  */
 int log_init(const size_t size);
@@ -114,6 +112,41 @@ void log_setLevel(const enum logLevel level);
  * @return how full the ring is, in percent, 0 before log_init().
  */
 uint8_t log_fill(void);
+
+/**
+ * When the log may be written while the squelch is open, settings_t
+ * log_flush_rx. Flash writes hold the SPI bus.
+ */
+enum logFlushRx {
+    LOG_FLUSH_RX_NEVER = 0, ///< Wait for the squelch to close.
+    LOG_FLUSH_RX_ALWAYS,    ///< As on a quiet channel.
+    LOG_FLUSH_RX_FILL_50,   ///< Once the ring is half full.
+    LOG_FLUSH_RX_FILL_75,   ///< Once the ring is three quarters full.
+    LOG_FLUSH_RX_FILL_90,   ///< Once the ring is 90 % full.
+    LOG_FLUSH_RX_COUNT,     ///< Number of choices.
+};
+
+#define LOG_PERIOD_COUNT 4 ///< Choices of settings_t log_period.
+#define LOG_RING_COUNT 4   ///< Choices of settings_t log_ring.
+
+/**
+ * @param mode: enum logFlushRx.
+ * @return the ring fill, in percent, from which log_fill() allows a flush
+ * with the squelch open: 0 always, above 100 never.
+ */
+uint8_t log_rxFlushFill(const uint8_t mode);
+
+/**
+ * @param index: settings_t log_period, below LOG_PERIOD_COUNT.
+ * @return the time between flushes: 1, 5, 15 or 60 s.
+ */
+uint32_t log_periodMs(const uint8_t index);
+
+/**
+ * @param index: settings_t log_ring, below LOG_RING_COUNT.
+ * @return bytes of the ring: 1, 2, 4 or 8 KB.
+ */
+size_t log_ringSize(const uint8_t index);
 
 #ifdef __cplusplus
 }

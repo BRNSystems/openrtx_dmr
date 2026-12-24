@@ -50,9 +50,6 @@ static rtxStatus_t rtx_cfg;
 #ifdef CONFIG_FLASH_FS
 #include "core/log.h"
 
-// The log goes to the flash at most this often, see docs/specs/log.md
-#define LOG_FLUSH_PERIOD_MS 5000
-
 static pthread_t log_thread;
 #endif
 
@@ -294,21 +291,26 @@ void *rtx_threadFunc(void *arg)
 #ifdef CONFIG_FLASH_FS
 /*
  * Flash writes hold the SPI bus: never while transmitting, and while the
- * squelch is open only if the user allows it. Without that setting a long
- * busy channel holds the lines in RAM, and the ring drops them once full.
+ * squelch is open only as the user allows it (settings_t log_flush_rx).
+ * Otherwise a long busy channel holds the lines in RAM, and the ring drops
+ * them once full.
  */
 static bool logFlushAllowed(void)
 {
     if (rtx_isTransmitting())
         return false;
 
-    return state.settings.log_flush_rx || !rtx_rxSquelchOpen();
+    if (!rtx_rxSquelchOpen())
+        return true;
+
+    return log_fill() >= log_rxFlushFill(state.settings.log_flush_rx);
 }
 
 /**
  * \internal Thread writing the log to the file system. It sleeps until a
- * line is written, then waits LOG_FLUSH_PERIOD_MS so that the lines of that
- * period go in one flush, and again for as long as the channel is busy.
+ * line is written, then waits the flush period (settings_t log_period) so
+ * that the lines of that period go in one flush, and again for as long as
+ * the channel is busy.
  * log_stop() ends it.
  */
 static void *log_threadFunc(void *arg)
@@ -317,7 +319,7 @@ static void *log_threadFunc(void *arg)
 
     while (log_waitLines()) {
         do {
-            sleepFor(0u, LOG_FLUSH_PERIOD_MS);
+            sleepFor(0u, log_periodMs(state.settings.log_period));
         } while (!logFlushAllowed());
 
         log_flush();

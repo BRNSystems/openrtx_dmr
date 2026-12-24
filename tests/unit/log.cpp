@@ -263,3 +263,16 @@ TEST_CASE("Log: level filter and fill", "[log]")
 
     log_terminate();
 }
+
+TEST_CASE("Log: values of the settings", "[log]")
+{
+    REQUIRE(log_periodMs(1) == 5000); // the default, settings_t
+    REQUIRE(log_periodMs(0) == 1000);
+    REQUIRE(log_periodMs(3) == 60000);
+    REQUIRE(log_ringSize(1) == RING_SIZE);
+    REQUIRE(log_ringSize(3) == 8192);
+    REQUIRE(log_rxFlushFill(LOG_FLUSH_RX_NEVER) > 100);
+    REQUIRE(log_rxFlushFill(LOG_FLUSH_RX_ALWAYS) == 0);
+    REQUIRE(log_rxFlushFill(LOG_FLUSH_RX_FILL_75) == 75);
+    REQUIRE(log_rxFlushFill(LOG_FLUSH_RX_COUNT) > 100);
+}

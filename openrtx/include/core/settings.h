@@ -78,7 +78,11 @@ typedef struct
     uint16_t masterTxPowerCustom;        // 12-bit DAC APC value for +W-
     bool pulse_pa_hold;                  // OOK/CW: keep PA on, key APC only
     uint16_t pulse_pa_lead_ms;           // OOK/CW: TX start to first pulse
-    bool log_flush_rx;                   // Write the log while receiving
+    uint8_t log_flush_rx;                // enum logFlushRx
+    uint8_t log_period     : 2,          // Log flush period, log_periodMs()
+            log_level      : 2,          // enum logLevel, the least kept
+            log_ring       : 2,          // Log ring, log_ringSize(), at boot
+            _reserved3     : 2;
 }
 __attribute__((packed)) settings_t;
 
@@ -136,7 +140,11 @@ static const settings_t default_settings =
     4100U,
     false,                        // OOK/CW: key PA and APC together
     0U,                           // OOK/CW: no delay before first pulse
-    false,                        // Log written only with the squelch closed
+    0,                            // Log written only with the squelch closed
+    1,                            // Log flushed every 5 s
+    3,                            // Every log line kept (LOG_LEVEL_DEBUG)
+    1,                            // 2 KB log ring
+    0,                            // not used
 };
 
 #endif /* SETTINGS_H */
