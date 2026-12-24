@@ -422,6 +422,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/hostlink_shift.c',
              'openrtx/src/core/slip.c',
              'openrtx/src/core/fs.c',
+             'openrtx/src/core/m17_dest.c',
              'openrtx/src/core/log.c',
              'openrtx/src/core/eventlog.c',
              'openrtx/src/rtx/overlog.c',
@@ -548,6 +549,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/hostlink_shift.c',
                'openrtx/src/core/slip.c',
                'openrtx/src/core/fs.c',
+               'openrtx/src/core/m17_dest.c',
                'openrtx/src/core/log.c',
                'openrtx/src/core/eventlog.c',
                'openrtx/src/rtx/overlog.c',
@@ -1564,6 +1566,10 @@ fs_test = executable('fs_test',
                      sources : unit_test_src + ['tests/unit/fs.cpp'],
                      kwargs  : unit_test_opts)
 
+m17_dest_test = executable('m17_dest_test',
+                           sources : unit_test_src + ['tests/unit/m17_dest.cpp'],
+                           kwargs  : unit_test_opts)
+
 log_test = executable('log_test',
                       sources : unit_test_src + ['tests/unit/log.cpp'],
                       kwargs  : unit_test_opts)
@@ -1764,6 +1770,7 @@ test('File System Test', fs_test)
 test('Settings File Test', settings_file_test)
 test('SMS Inbox File Test', sms_file_test, timeout : 120) # ~25 s, a full ring
 test('User Database Test', userdb_test)
+test('M17 Destinations Test', m17_dest_test)
 test('Log Test', log_test)
 test('Host Link FS Test', hostlink_fs_test)
 test('Codeplug File Test', cps_fs_test)
