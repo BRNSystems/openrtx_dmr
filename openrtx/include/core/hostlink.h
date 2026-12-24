@@ -50,6 +50,9 @@ extern "C" {
 #define HOSTLINK_FS_READ_MAX 512   ///< Bytes of HOSTLINK_CMD_FS_READ.
 #define HOSTLINK_FS_WRITE_MAX 256  ///< Bytes of HOSTLINK_CMD_FS_WRITE.
 #define HOSTLINK_FS_FORMAT_WORD "FORMAT" ///< Confirms HOSTLINK_CMD_FS_FORMAT.
+#define HOSTLINK_CPS_READ_MAX 512        ///< Bytes of HOSTLINK_CMD_CPS_READ.
+#define HOSTLINK_CPS_ZONE_MAX 64         ///< Channels of a zone in CPS_READ.
+#define HOSTLINK_CPS_RXGROUP_MAX 32      ///< IDs of an RX group in CPS_READ.
 
 /**
  * Errors, in response and HOSTLINK_EVT_DMR_TX_DONE status bytes, negated:
@@ -184,6 +187,26 @@ enum hostlinkCmd {
     /// empty one and mount it. -EINVAL without the word, -EBUSY with files
     /// open or while transmitting.
     HOSTLINK_CMD_FS_FORMAT = 0x58,
+    /// Kind (1), enum hostlinkCpsKind, first index (2), then a count (1)
+    /// and that many records from that index, as many as fit in
+    /// HOSTLINK_CPS_READ_MAX: present (1), 0 for an unused slot, and the
+    /// record, zeros when unused. Contact: contact_t; channel: channel_t;
+    /// zone: bankHdr_t and HOSTLINK_CPS_ZONE_MAX channel indices (4 each,
+    /// -1 past its count); RX group, from 1: an ID count (1) and
+    /// HOSTLINK_CPS_RXGROUP_MAX IDs (4 each). The packed structs of
+    /// core/cps.h, as the RTXC file stores them. Reads the radio's codeplug
+    /// for the migration into files; -ENOTSUP for a kind the radio lacks.
+    HOSTLINK_CMD_CPS_READ = 0x59,
+};
+
+/**
+ * Record kinds of HOSTLINK_CMD_CPS_READ.
+ */
+enum hostlinkCpsKind {
+    HOSTLINK_CPS_CONTACT = 1, ///< contact_t, from 0.
+    HOSTLINK_CPS_CHANNEL = 2, ///< channel_t, from 0.
+    HOSTLINK_CPS_ZONE = 3,    ///< bankHdr_t and channel indices, from 0.
+    HOSTLINK_CPS_RXGROUP = 4, ///< DMR RX group list, from 1.
 };
 
 /**

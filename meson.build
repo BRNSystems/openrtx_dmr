@@ -399,6 +399,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/fs.c',
              'openrtx/src/core/log.c',
              'openrtx/src/core/hostlink_fs.c',
+             'openrtx/src/core/hostlink_cps.c',
              'platform/drivers/CPS/cps_io_fs.c']
 
 linux_inc = ['platform/targets/linux',
@@ -1486,6 +1487,10 @@ cps_fs_test = executable('cps_fs_test',
                          sources : unit_test_src + ['tests/unit/cps_fs.cpp'],
                          kwargs  : unit_test_opts)
 
+hostlink_cps_test = executable('hostlink_cps_test',
+                               sources : unit_test_src + ['tests/unit/hostlink_cps.cpp'],
+                               kwargs  : unit_test_opts)
+
 hostlink_fs_test = executable('hostlink_fs_test',
                               sources : unit_test_src + ['tests/unit/hostlink_fs.cpp'],
                               kwargs  : unit_test_opts)
@@ -1598,4 +1603,5 @@ test('File System Test', fs_test)
 test('Log Test', log_test)
 test('Host Link FS Test', hostlink_fs_test)
 test('Codeplug File Test', cps_fs_test)
+test('Host Link Codeplug Test', hostlink_cps_test)
 test('M17 Baseband Replay Test', m17_replay_test, timeout : 120) # ~40 s in CI with coverage

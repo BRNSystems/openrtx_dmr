@@ -6,6 +6,7 @@
 
 #include "hwconfig.h"
 #include "core/hostlink.h"
+#include "core/hostlink_cps.h"
 #include "core/hostlink_fs.h"
 #include "core/hostlink_nvm.h"
 #include "core/slip.h"
@@ -725,6 +726,8 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
         case HOSTLINK_CMD_FS_RENAME:
         case HOSTLINK_CMD_FS_FORMAT:
             return hostlink_fsCommand(cmd, arg, len, resp, respLen);
+        case HOSTLINK_CMD_CPS_READ:
+            return hostlink_cpsRead(arg, len, resp, respLen);
 #endif
 #ifdef CONFIG_DMR
         case HOSTLINK_CMD_SEND_DMR_DATA:
