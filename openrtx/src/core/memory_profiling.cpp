@@ -12,7 +12,12 @@
 #include <miosix.h>
 #include <pthread.h>
 
-#define MAX_THREADS 10
+/*
+ * Ten threads register today (ui, main, rtx, hostlink, log, the codec2 and
+ * AMBE encoders and decoders, SSTV RX); the host link report has room for
+ * 16 (STACKS_MAX in core/hostlink.c), 12 bytes each.
+ */
+#define MAX_THREADS 16
 
 struct registeredStack {
     const char *name;
