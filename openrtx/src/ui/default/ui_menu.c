@@ -620,7 +620,7 @@ static void _ui_drawMessageEditor(const ui_state_t *ui_state, const char *text)
     size_t position = ui_state->input_position;
     const long long elapsed = getTick() - ui_state->last_keypress;
     const bool active = (ui_state->last_keypress != 0) &&
-                        (elapsed < input_longPressTimeout);
+                        (elapsed < input_longPressMs());
 
     if ((ui_state->last_keypress != 0) && !active && (position < length))
         position++;
@@ -666,7 +666,7 @@ static void _ui_drawMessageEditor(const ui_state_t *ui_state, const char *text)
     gfx_drawRect(bar, bar_width, 3, color_white, false);
     if (active && (bar_width > 2)) {
         const uint16_t remaining = (bar_width - 2) *
-            (input_longPressTimeout - elapsed) / input_longPressTimeout;
+            (input_longPressMs() - elapsed) / input_longPressMs();
         if (remaining > 0) {
             point_t fill = {bar.x + 1, bar.y + 1};
             gfx_drawRect(fill, remaining, 1, color_white, true);

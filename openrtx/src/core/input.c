@@ -8,10 +8,20 @@
 #include <inttypes.h>
 #include <stdbool.h>
 #include "core/input.h"
+#include "core/state.h"
+#include "core/utils.h"
 
 static long long keyTs[KBD_NUM_KEYS]; // Timestamp of each keypress
 static uint32_t longPressSent;        // Flags to manage long-press events
 static keyboard_t prevKeys = 0;       // Previous keyboard status
+
+// Long press times of enum longPress, in ms
+static const uint16_t longPressMs[] = { 500, 700, 1000, 1500 };
+
+uint16_t input_longPressMs(void)
+{
+    return longPressMs[state.settings.longPress % ARRAY_SIZE(longPressMs)];
+}
 
 bool input_scanKeyboard(kbd_msg_t *msg)
 {
@@ -47,7 +57,7 @@ bool input_scanKeyboard(kbd_msg_t *msg)
 
             // The key is pressed and its long-press timer is over
             if (((keys & mask) != 0) && ((longPressSent & mask) == 0)
-                && ((now - keyTs[k]) >= input_longPressTimeout)) {
+                && ((now - keyTs[k]) >= input_longPressMs())) {
                 msg->long_press = 1;
                 msg->keys = keys;
                 kbd_event = true;

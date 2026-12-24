@@ -1666,7 +1666,7 @@ static void _ui_textInputKeypad(char *buf, uint8_t max_len, kbd_msg_t msg,
     // Get currently pressed number key
     uint8_t num_key = input_getPressedChar(msg);
 
-    bool key_timeout = ((now - ui_state.last_keypress) >= input_longPressTimeout);
+    bool key_timeout = ((now - ui_state.last_keypress) >= input_longPressMs());
     bool same_key = ui_state.input_number == num_key;
     // Get number of symbols related to currently pressed key
     uint8_t num_symbols = 0;
@@ -4691,9 +4691,9 @@ bool ui_updateGUI()
     if (message_editing && !standby && !macro_menu &&
         (ui_state.last_keypress != 0)) {
         const long long elapsed = getTick() - ui_state.last_keypress;
-        if ((elapsed >= 0) && (elapsed < input_longPressTimeout))
-            progress = 1 + (input_longPressTimeout - elapsed) * 14 /
-                           input_longPressTimeout;
+        if ((elapsed >= 0) && (elapsed < input_longPressMs()))
+            progress = 1 + (input_longPressMs() - elapsed) * 14 /
+                           input_longPressMs();
     }
     if (!standby && (progress != previous_progress))
         redraw_needed = true;

@@ -16,9 +16,11 @@ extern "C" {
 #endif
 
 /**
- * Time interval in milliseconds after which a keypress is considered a long-press
+ * Time after which a keypress is a long press, set by settings.longPress.
+ *
+ * @return the time, in milliseconds.
  */
-static const uint16_t input_longPressTimeout = 700;
+uint16_t input_longPressMs(void);
 
 /**
  * Structure that represents a keyboard event payload
