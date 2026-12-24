@@ -89,8 +89,8 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
   | Branch | Worktree | Was doing |
   |---|---|---|
-  | `m4-scan` | `m4-scan` | user answers: skip marks, priority, PTT stay/jump, host link 0x60 done in `63bfe53e`; rtxctl side uncommitted |
-  | `m5-dual-watch` | `m5-dual-watch` | done `4c6c2589`: dual watch on the scan engine, host link 0x61/0x4B mask 0x40, 6 settings; next: `git merge m4-scan` when M4 lands, rerun `e2e.py`; fixes the emulator settings partition (settings_t > 512 B) |
+  | `m4-scan` | `m4-scan` | done `8e430874`: skip (32 slots in settings, backend to fs later), priority channel, Scan PTT start/stay, guard and listen times as settings, host link 0x60/0x46 mask 0x20; commits after `d4afc5b6` rewritten |
+  | `m5-dual-watch` | `m5-dual-watch` | done `4c6c2589`: dual watch on the scan engine, host link 0x61/0x4B mask 0x40, 6 settings; merging `m4-scan` now (one emulator partition, fold `modeBuilt()`), then round 3; fixes the emulator settings partition (settings_t > 512 B) |
   | `m6-scope-foxhunt` | `m6-scope-foxhunt` | done `d95a4f6e`: scope + fox hunt, host link 0x62/0x63; in merge round 2; 3 questions, 6 radio checks |
   | `m9-digital-on-stock` | `m9-digital-on-stock` | done `98781687`: M17/YSF via HR_C6000 (flags off), host link 0x65; in merge round 2 with the FM copy router fix (non-8 kHz to the I2S tap); 6 questions, 9 radio checks |
   | `fix-squelch-helper` | `fix-squelch-helper` | done `effeb73a`: shared squelch rule; SSTV speaker used the stale 0-15 level (~-110 dBm) on CONFIG_RSSI_CAL targets; in merge round 2 |
