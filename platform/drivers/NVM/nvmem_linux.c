@@ -25,7 +25,7 @@ const struct nvmPartition statePartitions[] =
     },
     {
         .offset = 0x0200,   // Second partition, settings
-        .size   = 512
+        .size   = 1536
     }
 };
 
@@ -34,7 +34,7 @@ const struct nvmDescriptor stateNvm =
     .name       = "Device state NVM area",
     .dev        = (const struct nvmDevice *) &stateDevice,
     .baseAddr   = 0x00000000,
-    .size       = 1024,
+    .size       = 2048,
     .nbPart     = sizeof(statePartitions) / sizeof(struct nvmPartition),
     .partitions = statePartitions
 };
@@ -126,7 +126,7 @@ void nvm_init()
 
     strcat(memory_path, "state.bin");
 
-    int ret = posixFile_init(&stateDevice, memory_path, 1024);
+    int ret = posixFile_init(&stateDevice, memory_path, stateNvm.size);
     if(ret < 0)
         printf("Opening of state file failed with status %d\n", ret);
 

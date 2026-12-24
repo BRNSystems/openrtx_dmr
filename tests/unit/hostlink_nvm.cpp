@@ -19,11 +19,11 @@
 #include "interfaces/nvmem.h"
 
 /*
- * The commands run on the NVM table of the Linux target: one 1 kB area in a
+ * The commands run on the NVM table of the Linux target: one 2 kB area in a
  * file, writable, with no erase. The file goes in a fresh directory, never in
  * the emulator's own state.
  */
-static constexpr size_t AREA_SIZE = 1024;
+static constexpr size_t AREA_SIZE = 2048;
 
 static void openNvm()
 {
