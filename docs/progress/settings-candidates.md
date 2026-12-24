@@ -21,13 +21,19 @@ Baseline (`14eac7aa`): all build, 44/44 tests; `openrtx_mduv3x0p` text
 425 988 / data 2 016 / bss 68 664; `_mod` 450 328 / 2 032 / 74 272.
 
 ## Done
-- docs: spec and this file.
+- docs: spec and this file (`feb6e1f0`).
+- core: settings fields, defaults, boot check, MD-UV3x0 shift defaults
+  (`68117242`).
+- rtx: squelch hysteresis, `rtx_squelchUpdate()`, test (`23fbc2f5`).
+- core + ui: S-meter scale, `rssi_sMeterLevel()`, test (`23f293d1`,
+  `31d5774f`).
 
 ## In progress
 - (nothing)
 
 ## Next step
-- core: append the settings fields, defaults and boot check.
+- core: long press time (`input_longPressMs()`), then drivers (mic gains,
+  TX shifts, DCS tail), rtx YSF preamble, ui menu entries, emulator check.
 
 ## Decisions
 - Settings appended in one group at the end of `settings_t`: five bytes
