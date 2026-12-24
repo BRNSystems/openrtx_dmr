@@ -98,7 +98,8 @@ static bool memSkip(void *ctx, uint32_t pos)
     if (visitValid == false)
         return true;
 
-    if ((modeBuilt(visit.mode) == false) || (scan_listenTime(visit.mode) == 0))
+    if ((modeBuilt(visit.mode) == false)
+        || (scan_channelListenTime(&visit) == 0))
         return true;
 
     return (_ui_freq_check_limits(visit.rx_frequency) == false)
@@ -112,7 +113,7 @@ static uint16_t memListen(void *ctx, uint32_t pos)
     if ((visitValid == false) || (visitPos != pos))
         visitValid = (readEntry(pos, &visit) == 0);
 
-    return scan_listenTime(visit.mode);
+    return scan_channelListenTime(&visit);
 }
 
 static bool vfoSkip(void *ctx, uint32_t pos)
@@ -127,7 +128,7 @@ static uint16_t vfoListen(void *ctx, uint32_t pos)
     (void)ctx;
     (void)pos;
 
-    return scan_listenTime(home.mode);
+    return scan_channelListenTime(&home);
 }
 
 static const struct scan_ops memOps = {
@@ -312,7 +313,7 @@ static void start(bool *sync_rtx)
     if (platform_getPttStatus() || rtx_isTransmitting())
         return;
 
-    if (scan_listenTime(state.channel.mode) == 0)
+    if (scan_channelListenTime(&state.channel) == 0)
         return;
 
     home = state.channel;
