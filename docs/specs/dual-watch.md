@@ -20,6 +20,18 @@ or stays home and beeps ("stay"). TX always uses the active side.
 - Built on `core/scan.c` as a two-entry list with a home entry and
   priority rules.
 
+## Implementation (M5, `docs/progress/m5-dual-watch.md`)
+- The side shown keeps `state.channel` and the fields around it; the
+  other side is parked in `state.dualOther`. MONI + `*` swaps them,
+  MONI + `#` turns dual watch on or off (up/down keep tuning).
+- A peek sets `state.dualAway`: the rtx is configured from the other side,
+  TX is disabled; PTT or a key brings it home first.
+- `core/dualwatch.c` drives `scan_goto()` on a two-entry list. Settings:
+  on/off, switch/stay, quiet 3 s, interval 1.5 s, hold 2 s, settling
+  90 ms, alert once/every/never, PTT while holding on the side shown or
+  heard; side B's VFO.
+- Host link: command 0x61 DUAL_WATCH, event 0x4B (`MDUV380_HOSTLINK.md`).
+
 ## Hardware facts
 - One receiver: switching only (md-uv390-firmware README "Row watch";
   `hardware-facts.md` 1).
