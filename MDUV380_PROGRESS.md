@@ -130,7 +130,9 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
      (e.g. `_reserved12`); `sqlHyst:2` needs its own rtxStatus byte (M4's
      `rxActivity` took the spare bit); make `OpMode_Scope::listen()`
      (`OpMode_Scope.cpp:176-187`, old ±1 dB copy) call `rtx_squelchUpdate()`.
-  3. Round 3e: `m11-littlefs`: regenerate `voiceprompts.vpc`, add the log
+  3. Done 2026-12-24: M11 stage 2 (`d01706aa`) merged as `111780cd`;
+     only linux (51/51), mduv3x0p, _mod, md3x0, mod17 built: build the
+     other targets first. Still to do from the 3e list: regenerate `voiceprompts.vpc`, add the log
      thread to STACKS, reconcile `nvmem_linux.c` (settings 1536 B + flash
      area 1), keep the CONFIG_FLASH_FS stack sizes.
   4. `m11-littlefs` (tip `0168ee14`, mass storage half done: spec, `core/msc.c`,
