@@ -109,5 +109,8 @@ const stringsTable_t spanishStrings =
     .txStatus          = "Estado TX",
     .txTimer           = "Temporiz. TX",
     .eventLog          = "Registro",
+    .m17CmdSend        = "Envio orden",
+    .m17CmdLength      = "Duracion orden",
+    .m17BusyWait       = "Espera canal",
 };
 #endif  // SPANISHSTRINGS_H

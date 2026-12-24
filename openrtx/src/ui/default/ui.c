@@ -535,7 +535,18 @@ const char * settings_m17_items[] =
     "Callsign",
     "Meta Txt",
     "CAN",
-    "CAN RX Check"
+    "CAN RX Check",
+#ifdef CONFIG_M17_DEST
+    "Destinations",
+    "Cmd Send",
+    "Cmd Length",
+#endif
+#ifdef CONFIG_M17_BERT
+    "BERT",
+#endif
+#ifdef CONFIG_M17_BUSY_WAIT
+    "Busy Wait",
+#endif
 };
 
 #ifdef CONFIG_DMR
@@ -1363,7 +1374,7 @@ static void _ui_changeBrightness(int variation)
 #endif
 
 #if defined(CONFIG_FLASH_FS) || defined(CONFIG_BANDPLAN) \
-    || defined(CONFIG_TX_STATUS)
+    || defined(CONFIG_TX_STATUS) || defined(CONFIG_M17_BUSY_WAIT)
 /*
  * Step a menu choice forward (up, right) or back (down, left) among count
  * values, wrapping around, and announce the new value's position.
@@ -3846,6 +3857,36 @@ void ui_updateFSM(bool *sync_rtx)
                 }
                 break;
 #endif
+#ifdef CONFIG_M17_DEST
+            case M17_DEST:
+                if (msg.keys & KEY_ESC) {
+                    _ui_m17DestExit();
+                    ui_state.menu_selected = M17_ITEM_DEST;
+                    state.ui_screen = SETTINGS_M17;
+                } else if (msg.keys & KEY_ENTER) {
+                    _ui_m17DestSelect(ui_state.menu_selected, sync_rtx);
+                } else if (msg.long_press && (msg.keys & KEY_HASH)) {
+                    _ui_m17DestDelete(ui_state.menu_selected);
+                    if (ui_state.menu_selected >= _ui_m17DestCount())
+                        ui_state.menu_selected = _ui_m17DestCount() - 1;
+                } else if ((msg.keys & KEY_UP) || (msg.keys & KNOB_LEFT)) {
+                    _ui_menuUp(_ui_m17DestCount());
+                } else if ((msg.keys & KEY_DOWN) || (msg.keys & KNOB_RIGHT)) {
+                    _ui_menuDown(_ui_m17DestCount());
+                }
+                break;
+#endif
+#ifdef CONFIG_M17_BERT
+            case M17_BERT:
+                if (msg.keys & KEY_ESC) {
+                    _ui_m17BertExit(sync_rtx);
+                    ui_state.menu_selected = M17_ITEM_BERT;
+                    state.ui_screen = SETTINGS_M17;
+                } else {
+                    _ui_m17BertKey(msg, sync_rtx);
+                }
+                break;
+#endif
             // Info menu screen
             case MENU_INFO:
                 if(msg.keys & KEY_UP || msg.keys & KNOB_LEFT)
@@ -4944,10 +4985,63 @@ void ui_updateFSM(bool *sync_rtx)
                                 ui_state.edit_mode = !ui_state.edit_mode;
                             else if(msg.keys & KEY_ESC)
                                 ui_state.edit_mode = false;
+                            break;
+#ifdef CONFIG_M17_DEST
+                        case M17_ITEM_CMD_SEND:
+                            if(msg.keys & (KEY_ENTER | KEY_ESC))
+                                ui_state.edit_mode = false;
+                            else
+                                state.settings.m17CmdSend = _ui_cycleChoice(
+                                    msg, &currentLanguage->m17CmdSend,
+                                    state.settings.m17CmdSend, 2);
+                            break;
+                        case M17_ITEM_CMD_LENGTH:
+                            if(msg.keys & (KEY_ENTER | KEY_ESC))
+                                ui_state.edit_mode = false;
+                            else
+                                state.settings.m17CmdLength = _ui_cycleChoice(
+                                    msg, &currentLanguage->m17CmdLength,
+                                    state.settings.m17CmdLength, 3);
+                            break;
+#endif
+#ifdef CONFIG_M17_BUSY_WAIT
+                        case M17_ITEM_BUSY_WAIT:
+                            if(msg.keys & (KEY_ENTER | KEY_ESC))
+                                ui_state.edit_mode = false;
+                            else
+                                state.settings.m17BusyWait = _ui_cycleChoice(
+                                    msg, &currentLanguage->m17BusyWait,
+                                    state.settings.m17BusyWait, 4);
+                            break;
+#endif
+                        default:
+                            ui_state.edit_mode = false;
+                            break;
                     }
                 }
                 else
                 {
+#ifdef CONFIG_M17_DEST
+                    if((msg.keys & KEY_ENTER)
+                       && (ui_state.menu_selected == M17_ITEM_DEST))
+                    {
+                        if(_ui_m17DestEnter() == 0)
+                        {
+                            ui_state.menu_selected = 0;
+                            state.ui_screen = M17_DEST;
+                        }
+                    }
+                    else
+#endif
+#ifdef CONFIG_M17_BERT
+                    if((msg.keys & KEY_ENTER)
+                       && (ui_state.menu_selected == M17_ITEM_BERT))
+                    {
+                        _ui_m17BertEnter(sync_rtx);
+                        state.ui_screen = M17_BERT;
+                    }
+                    else
+#endif
                     if(msg.keys & KEY_ENTER)
                     {
                         // Enable edit mode
@@ -5612,6 +5706,16 @@ bool ui_updateGUI()
 #ifdef CONFIG_EVENT_LOG
         case LAST_HEARD:
             _ui_drawLastHeard(&ui_state);
+            break;
+#endif
+#ifdef CONFIG_M17_DEST
+        case M17_DEST:
+            _ui_drawM17Dest(&ui_state);
+            break;
+#endif
+#ifdef CONFIG_M17_BERT
+        case M17_BERT:
+            _ui_drawM17Bert();
             break;
 #endif
         // Low battery screen

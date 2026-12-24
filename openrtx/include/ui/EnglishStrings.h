@@ -109,5 +109,8 @@ const stringsTable_t englishStrings =
     .txStatus          = "TX Status",
     .txTimer           = "TX Timer",
     .eventLog          = "Event Log",
+    .m17CmdSend        = "Cmd Send",
+    .m17CmdLength      = "Cmd Length",
+    .m17BusyWait       = "Busy Wait",
 };
 #endif  // ENGLISHSTRINGS_H
