@@ -81,6 +81,9 @@ enum uiScreen
 #endif
     SETTINGS_ACCESSIBILITY,
     SETTINGS_RESET2DEFAULTS,
+#ifdef CONFIG_USB_MSC
+    SETTINGS_USB_DISK,
+#endif
     LOW_BAT
 };
 
@@ -232,6 +235,10 @@ enum settingsRadioItems
     R_LOG_PERIOD,
     R_LOG_LEVEL,
     R_LOG_RING,
+#endif
+#ifdef CONFIG_USB_MSC
+    R_USB_DISK,
+    R_USB_DISK_SIZE,
 #endif
 };
 
