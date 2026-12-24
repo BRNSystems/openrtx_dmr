@@ -75,6 +75,7 @@ CMD_NVM_INFO = 0x30
 CMD_NVM_READ = 0x31
 CMD_NVM_ERASE = 0x32
 CMD_NVM_WRITE = 0x33
+CMD_DUAL_WATCH = 0x61
 
 EVT_MESSAGE = 0x40
 EVT_DMR_DATA = 0x41
@@ -82,12 +83,24 @@ EVT_DMR_TX_DONE = 0x42
 EVT_SPY = 0x43
 EVT_SCREEN = 0x44
 EVT_AUDIO = 0x45
+EVT_DUAL_WATCH = 0x4B
 
 EVENTS_MESSAGES = 0x01
 EVENTS_DMR_DATA = 0x02
 EVENTS_SPY = 0x04
 EVENTS_SCREEN = 0x08
 EVENTS_AUDIO = 0x10
+EVENTS_DUAL_WATCH = 0x40
+
+# HOSTLINK_CMD_DUAL_WATCH operations, enum hostlinkDualOp
+DUAL_STATUS = 0
+DUAL_SELECT = 1
+DUAL_ENABLE = 2
+DUAL_GET = 3
+DUAL_SET = 4
+DUAL_MODES = {"switch": 0, "stay": 1}
+# enum dualEvent
+DUAL_EVENTS = {0: "side", 1: "hold", 2: "home", 3: "alert", 4: "settings"}
 
 SCREEN_RGB565_RLE = 0
 SCREEN_BW = 1
@@ -614,6 +627,70 @@ def cmd_send_bursts(link: Link, args) -> None:
     print(f"sent {len(data) // DMR_BLOCK_BYTES} bursts")
 
 
+def parse_dual_status(payload: bytes) -> dict:
+    """Response of DUAL_STATUS, also the DUAL_WATCH event after its byte."""
+    (side, on, mode, away, last, count, quiet, interval, mem, index, rx, tx,
+     opmode) = struct.unpack("<BBBBBBHHBHIIB", payload[:22])
+    return {"side": "AB"[side & 1], "on": bool(on),
+            "mode": "stay" if mode else "switch", "away": bool(away),
+            "last": DUAL_EVENTS.get(last, last), "count": count,
+            "quiet_ms": quiet, "interval_ms": interval, "other_mem": bool(mem),
+            "other_index": index, "other_rx": rx, "other_tx": tx,
+            "other_mode": MODE_NAMES.get(opmode, opmode)}
+
+
+def format_dual_status(st: dict) -> str:
+    other = "AB"[st["side"] == "A"]
+    where = (f"channel {st['other_index'] + 1}" if st["other_mem"]
+             else "VFO")
+    return (f"side {st['side']} shown; dual watch "
+            f"{'on' if st['on'] else 'off'}, {st['mode']}, quiet "
+            f"{st['quiet_ms'] / 1000:g} s, interval "
+            f"{st['interval_ms'] / 1000:g} s; {other}: {where} "
+            f"{st['other_rx'] / 1e6:.5f} MHz {st['other_mode']}"
+            f"{', receiving there' if st['away'] else ''}; last change "
+            f"{st['last']} (#{st['count']})")
+
+
+def cmd_dual(link: Link, args) -> None:
+    """A/B sides and dual watch."""
+    op = args.op
+    if op == "status":
+        st = parse_dual_status(link.command(CMD_DUAL_WATCH,
+                                            bytes([DUAL_STATUS])))
+        print(format_dual_status(st))
+    elif op in ("a", "b"):
+        link.command(CMD_DUAL_WATCH, bytes([DUAL_SELECT, op == "b"]))
+    elif op in ("on", "off"):
+        link.command(CMD_DUAL_WATCH, bytes([DUAL_ENABLE, op == "on"]))
+    elif op == "get":
+        on, mode, quiet, interval = struct.unpack(
+            "<BBHH", link.command(CMD_DUAL_WATCH, bytes([DUAL_GET])))
+        print(f"dual watch {'on' if on else 'off'}, "
+              f"{'stay' if mode else 'switch'}, quiet {quiet / 1000:g} s, "
+              f"interval {interval / 1000:g} s")
+    elif op == "set":
+        on, mode, quiet, interval = struct.unpack(
+            "<BBHH", link.command(CMD_DUAL_WATCH, bytes([DUAL_GET])))
+        if args.on is not None:
+            on = args.on == "on"
+        if args.mode is not None:
+            mode = DUAL_MODES[args.mode]
+        if args.quiet is not None:
+            quiet = round(args.quiet * 1000)
+        if args.interval is not None:
+            interval = round(args.interval * 1000)
+        link.command(CMD_DUAL_WATCH, struct.pack("<BBBHH", DUAL_SET, on,
+                                                 mode, quiet, interval))
+    elif op == "monitor":
+        link.set_events(EVENTS_DUAL_WATCH)
+        print("dual watch changes, ctrl-C to stop", file=sys.stderr)
+        while True:
+            for event in next_events(link):
+                print_event(event, False)
+            sys.stdout.flush()
+
+
 def print_event(event: Event, show_spy: bool) -> None:
     now = time.strftime("%H:%M:%S")
     if event.type == EVT_MESSAGE:
@@ -627,6 +704,11 @@ def print_event(event: Event, show_spy: bool) -> None:
         print(f"{now} DMR data {src} > {kind} {dst}, SAP {sap}, "
               f"{len(data)} bytes: {data[:32].hex()}"
               f"{'...' if len(data) > 32 else ''}")
+    elif event.type == EVT_DUAL_WATCH:
+        st = parse_dual_status(event.payload[1:])
+        print(f"{now} dual watch "
+              f"{DUAL_EVENTS.get(event.payload[0], event.payload[0])}: "
+              f"{format_dual_status(st)}")
     elif event.type == EVT_SPY and show_spy:
         direction, kind, src, dst, fid, info = struct.unpack(
             "<BBIIBB", event.payload[:12])
@@ -1278,6 +1360,22 @@ def build_parser() -> argparse.ArgumentParser:
                        "(-127 to -61)")
     p.add_argument("dbm", type=int)
     p.set_defaults(func=cmd_squelch)
+
+    p = sub.add_parser("dual", help="A/B sides and dual watch: status, show "
+                       "side a or b, on, off, get or set the settings, "
+                       "monitor the changes")
+    p.add_argument("op", choices=["status", "a", "b", "on", "off", "get",
+                                  "set", "monitor"])
+    p.add_argument("--on", choices=["on", "off"], help="set: dual watch")
+    p.add_argument("--mode", choices=list(DUAL_MODES),
+                   help="set: on a signal on the other side, switch to it "
+                   "or stay and beep")
+    p.add_argument("--quiet", type=float,
+                   help="set: seconds the side shown is quiet before peeks "
+                   "(0.5-10, 0.1 steps)")
+    p.add_argument("--interval", type=float,
+                   help="set: seconds between peeks (0.5-10, 0.1 steps)")
+    p.set_defaults(func=cmd_dual)
 
     p = sub.add_parser("power", help="set the TX power, in mW")
     p.add_argument("mw", type=int)

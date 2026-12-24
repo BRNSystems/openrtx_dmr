@@ -231,5 +231,40 @@ class Status(unittest.TestCase):
             rtxctl.measured_offsets(st, [], -100)
 
 
+
+class DualWatch(unittest.TestCase):
+    STATUS = struct.pack("<BBBBBBHHBHIIB", 1, 1, 0, 1, 1, 7, 3000, 1500, 0,
+                         0, 433500000, 433500000, 1)
+
+    def test_status_layout(self):
+        self.assertEqual(len(self.STATUS), 22)
+        st = rtxctl.parse_dual_status(self.STATUS)
+        self.assertEqual(st["side"], "B")
+        self.assertTrue(st["on"])
+        self.assertEqual(st["mode"], "switch")
+        self.assertTrue(st["away"])
+        self.assertEqual(st["last"], "hold")
+        self.assertEqual(st["count"], 7)
+        self.assertEqual((st["quiet_ms"], st["interval_ms"]), (3000, 1500))
+        self.assertEqual(st["other_rx"], 433500000)
+        self.assertEqual(st["other_mode"], "FM")
+
+    def test_status_text(self):
+        text = rtxctl.format_dual_status(rtxctl.parse_dual_status(
+            self.STATUS))
+        self.assertIn("side B shown", text)
+        self.assertIn("A: VFO 433.50000 MHz FM", text)
+        self.assertIn("receiving there", text)
+
+    def test_codes(self):
+        self.assertEqual(rtxctl.CMD_DUAL_WATCH, 0x61)
+        self.assertEqual(rtxctl.EVT_DUAL_WATCH, 0x4B)
+
+    def test_parser(self):
+        args = rtxctl.build_parser().parse_args(
+            ["dual", "set", "--mode", "stay", "--quiet", "2.5"])
+        self.assertEqual((args.op, args.mode, args.quiet),
+                         ("set", "stay", 2.5))
+
 if __name__ == "__main__":
     unittest.main()
