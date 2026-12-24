@@ -14,6 +14,7 @@
 #include "core/state.h"
 #include "core/voicePrompts.h"
 #include "interfaces/delays.h"
+#include "interfaces/platform.h"
 #include "rtx/rtx.h"
 #include "ui/ui_default.h"
 
@@ -22,6 +23,10 @@
 #define METER_H 8        ///< Meter height, pixels.
 #define METRES_PER_KM 1000U
 #define TEXT_SIZE 32     ///< Longest line of text, terminated.
+
+#ifdef CONFIG_BEEP_VOLUME
+static uint8_t beepPercent = FOXHUNT_VOLUME_FOLLOW; ///< Beep volume set.
+#endif
 
 static const color_t meterColor = { 0, 200, 0, 255 };
 static const color_t maxColor = { 250, 180, 19, 255 };
@@ -44,15 +49,35 @@ static const gps_t *gpsPosition(void)
     return NULL;
 }
 
+/*
+ * Give the beeps the volume of the setting, or the speaker's.
+ */
+static void setBeepVolume(const uint8_t index)
+{
+#ifdef CONFIG_BEEP_VOLUME
+    const uint8_t percent = foxhunt_volume(index);
+
+    if (percent == beepPercent)
+        return;
+
+    platform_setBeepVolume((uint8_t)((percent * UINT8_MAX) / 100));
+    beepPercent = percent;
+#else
+    (void)index;
+#endif
+}
+
 void _ui_foxhuntEnter(void)
 {
     foxhunt_reset(&state.fox);
     state.foxActive = true;
+    setBeepVolume(state.settings.foxVolume);
 }
 
 void _ui_foxhuntExit(void)
 {
     state.foxActive = false;
+    setBeepVolume(FOXHUNT_VOLUME_DEFAULT);
 }
 
 void _ui_foxhuntHost(ui_state_t *ui_state, const uint8_t request)
@@ -93,9 +118,12 @@ void _ui_foxhuntStatus(void)
 
     foxhunt_update(fox, level, gpsPosition());
 
+    // The setting may change from the host link while the screen is open
+    setBeepVolume(state.settings.foxVolume);
+
     if (!state.settings.foxBeep
         || !foxhunt_beepDue(fox, getTick(),
-                            foxhunt_periodMs(FOXHUNT_PERIOD_DEFAULT)))
+                            foxhunt_periodMs(state.settings.foxPeriod)))
         return;
 
     // A beep would cut a voice prompt short: skip this one
@@ -103,7 +131,7 @@ void _ui_foxhuntStatus(void)
         return;
 
     const uint16_t pitch = foxhunt_pitch(level, squelchDbm(&state.settings),
-                                         foxhunt_topDbm(FOXHUNT_TOP_DEFAULT),
+                                         foxhunt_topDbm(state.settings.foxTop),
                                          state.settings.foxPitch);
     if (pitch != 0)
         vp_tone(pitch, BEEP_TICKS);
@@ -125,7 +153,8 @@ static void printLevel(const point_t pos, const char *label, const rssi_t level,
 static int16_t meterX(const rssi_t level, const uint16_t width)
 {
     rssi_t above = level - METER_FLOOR;
-    const rssi_t span = foxhunt_topDbm(FOXHUNT_TOP_DEFAULT) - METER_FLOOR;
+    const rssi_t span = foxhunt_topDbm(last_state.settings.foxTop)
+                      - METER_FLOOR;
 
     if (above < 0)
         above = 0;

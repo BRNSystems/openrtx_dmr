@@ -303,7 +303,7 @@ void _ui_scopeStatus(ui_state_t *ui_state, bool *sync_rtx)
     const uint8_t bins = view->sweep.bins;
     view->hasSweep = true;
     scope_updatePeaks(view->peak, view->sweep.level, bins,
-                      scope_decayDb(SCOPE_DECAY_DEFAULT));
+                      scope_decayDb(state.settings.scopeDecay));
 
     view->head = (view->head + 1) % WATERFALL_ROWS;
     memcpy(view->rows[view->head], view->sweep.level, bins);
@@ -328,8 +328,8 @@ static color_t shade(const int8_t level)
     if (level == SCOPE_NO_LEVEL)
         return blankColor;
 
-    const uint16_t t = scope_barHeight(level, scope_topDbm(SCOPE_RANGE_DEFAULT),
-                                       SHADE_STEPS);
+    const uint16_t t = scope_barHeight(
+        level, scope_topDbm(last_state.settings.scopeRange), SHADE_STEPS);
     if (t < 255) {
         color.b = (uint8_t)t;
     } else if (t < 510) {
@@ -359,7 +359,7 @@ static void drawBars(const struct scopeView *view, const int16_t top,
                      const uint16_t height)
 {
     const struct scopeSweep *sweep = &view->sweep;
-    const int8_t full = scope_topDbm(SCOPE_RANGE_DEFAULT);
+    const int8_t full = scope_topDbm(last_state.settings.scopeRange);
     const int16_t bottom = top + height;
     uint16_t px;
     int16_t x0;

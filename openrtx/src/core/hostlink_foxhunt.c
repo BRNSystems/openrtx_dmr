@@ -78,7 +78,7 @@ static size_t putState(uint8_t *p)
     putLe16(p + 3, (uint16_t)(int16_t)level);
     p[5] = (uint8_t)(int8_t)squelch;
     putLe16(p + 6, foxhunt_pitch(level, squelch,
-                                 foxhunt_topDbm(FOXHUNT_TOP_DEFAULT), range));
+                                 foxhunt_topDbm(state.settings.foxTop), range));
     putLe16(p + 8, low);
     putLe16(p + 10, high);
     p[12] = fox->hasMax;
