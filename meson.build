@@ -49,6 +49,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/rssi.c',
                'openrtx/src/core/scope.c',
                'openrtx/src/core/foxhunt.c',
+               'openrtx/src/core/fs_path.c',
                'openrtx/src/core/scan.c',
                'openrtx/src/core/scan_skip.c',
                'openrtx/src/core/dualwatch.c',
@@ -1579,6 +1580,9 @@ m17_dest_test = executable('m17_dest_test',
 sstv_save_test = executable('sstv_save_test',
                             sources : unit_test_src + ['tests/unit/sstv_save.cpp'],
                             kwargs  : unit_test_opts)
+fs_path_test = executable('fs_path_test',
+                          sources : unit_test_src + ['tests/unit/fs_path.cpp'],
+                          kwargs  : unit_test_opts)
 
 log_test = executable('log_test',
                       sources : unit_test_src + ['tests/unit/log.cpp'],
@@ -1782,6 +1786,7 @@ test('SMS Inbox File Test', sms_file_test, timeout : 120) # ~25 s, a full ring
 test('User Database Test', userdb_test)
 test('M17 Destinations Test', m17_dest_test)
 test('SSTV Save Test', sstv_save_test)
+test('File Path Test', fs_path_test)
 test('Log Test', log_test)
 test('Host Link FS Test', hostlink_fs_test)
 test('Codeplug File Test', cps_fs_test)
