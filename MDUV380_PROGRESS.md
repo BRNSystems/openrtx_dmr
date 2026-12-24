@@ -65,6 +65,13 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   contacts 0x72, zones 0x73, VFO 0x74). Also after round 1: one shared
   squelch helper for `OpMode_FM` (M3's dBm rule) and the SSTV OpMode, which
   carries its own copy.
+- **Merge round 1 done (2026-12-24):** `mduv3x0p` at `de719580` = features,
+  M2, M2b, M3 + renumber `f8b26004`, M7, M8, M10 (`fa671300`); every
+  target and test passes after each step. Known: the M3 merge `3292c579`
+  alone has two 0x0B case labels (fixed by the next commit; `git bisect
+  skip` it). `audio_MDx.cpp` SOURCE_RTX chain: FMCOPY, then I2S tap, then
+  ADC (M9 to check). Logs: scratchpad `integration/logs/`. M10's
+  squelch-speaker commits are being merged next.
 - **Thread status (2026-12-23 23:55, session near its usage limit):** each
   branch has its own notes in `docs/progress/<branch>.md`; worktrees are in
   `.claude/worktrees/agent-*` (`git worktree list`).
