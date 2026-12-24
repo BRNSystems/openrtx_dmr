@@ -605,6 +605,9 @@ Notes:
 - Queues are short (2 packets, 24 spy frames, 4 audio frames); overflow drops.
 - `SET_EVENTS` empties the queues and makes the next screen update complete.
   A failed write (no reader) sets the mask to 0.
+- SSTV is sent whatever the mask, as DMR_TX_DONE is: pictures are minutes
+  apart, and SSTV then needs none of the mask's three free bits (decided
+  2026-12-24).
 
 ### 3.5 Layouts
 

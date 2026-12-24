@@ -61,6 +61,7 @@ OpMode_SSTV::OpMode_SSTV()
     , rxStop(false)
     , rxEnded(false)
     , rxPicture(false)
+    , rfSqlOpen(false)
 #endif
 {
 }
@@ -242,18 +243,39 @@ void OpMode_SSTV::stopRx()
     rxStop = true;
     pthread_join(rxThread, nullptr);
     rxRunning = false;
-    updateSpeaker();
+    updateSpeaker(false);
+    rfSqlOpen = false;
     releaseRx();
 }
 
 /*
- * The received audio on the speaker while receive runs, when the setting asks
- * for it: the whole time, not gated by the squelch, since the decoder needs no
- * squelch either.
+ * Squelch for the speaker only: the decoder gets the audio whatever it says.
+ * The same rule as OpMode_FM: level 0-15 mapped to -127..-61 dBm with 1 dB of
+ * hysteresis, or the tone squelch when an RX tone is set.
  */
-void OpMode_SSTV::updateSpeaker()
+bool OpMode_SSTV::squelchOpen(const rtxStatus_t *const status)
 {
-    const bool wanted = rxRunning && state.settings.sstv_rx_speaker;
+    const rssi_t squelch = -127 + (status->sqlLevel * 66) / 15;
+    const rssi_t rssi = rtx_getRssi();
+
+    if (!rfSqlOpen && (rssi > (squelch + 1)))
+        rfSqlOpen = true;
+    if (rfSqlOpen && (rssi < (squelch - 1)))
+        rfSqlOpen = false;
+
+    if (status->rxToneEn != 0)
+        return radio_checkRxDigitalSquelch();
+
+    return rfSqlOpen;
+}
+
+/*
+ * The received audio on the speaker while receive runs, when the setting asks
+ * for it and the squelch is open.
+ */
+void OpMode_SSTV::updateSpeaker(const bool open)
+{
+    const bool wanted = rxRunning && open && state.settings.sstv_rx_speaker;
 
     if (wanted && (speakerPath < 0))
         speakerPath = audioPath_request(SOURCE_RTX, SINK_SPK, PRIO_RX);
@@ -380,7 +402,7 @@ void OpMode_SSTV::update(rtxStatus_t *const status, const bool newCfg)
             stopRx();
         if (status->opStatus == RX)
             startRx();
-        updateSpeaker();
+        updateSpeaker(squelchOpen(status));
 #endif
         sleepFor(0u, 5u);
     }

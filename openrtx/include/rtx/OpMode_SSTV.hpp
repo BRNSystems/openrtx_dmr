@@ -51,7 +51,8 @@ private:
     void receive();
     void decode(const int16_t frequency);
     void reportHeader();
-    void updateSpeaker();
+    bool squelchOpen(const rtxStatus_t *const status);
+    void updateSpeaker(const bool open);
     static void *rxThreadFunc(void *arg);
     static void storeRow(void *ctx, uint16_t row, const uint8_t *rgb,
                          size_t width);
@@ -85,6 +86,7 @@ private:
     bool rxStop;        ///< Decoder thread asked to end.
     bool rxEnded;       ///< Decoder thread ended by itself.
     bool rxPicture;     ///< A picture is being received.
+    bool rfSqlOpen;     ///< RF squelch of the speaker, with hysteresis.
 #endif
 };
 
