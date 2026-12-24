@@ -55,6 +55,14 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   `m12-log-shift-txstatus`, `m13-m17-extras`. Started: M2, M3, M7, M8, M11.
   Waiting: M4 (M3), M5 (M4), M6 (M3), M9 (M8), M10 (M7), M12 and M13
   (M11). M14 D-STAR waits for the vocoder import approval.
+- **Merging (user, 2026-12-24):** every branch is merged onto `mduv3x0p`
+  as soon as it works (builds, tests pass), not all at the end. Worktree
+  `.claude/worktrees/integration`. First round: `mduv3x0p-features`, M2,
+  M2b, M3 (+ host link renumber to 0x0C/0x0D), M7, M8. Host link codes per
+  feature: MDUV380_HOSTLINK.md 3.3a; the user wants every feature fully
+  reachable over the host link. **Queued after the merges:** a host link
+  completion branch for the existing stores (settings 0x70, channels 0x71,
+  contacts 0x72, zones 0x73, VFO 0x74).
 - **Thread status (2026-12-23 23:55, session near its usage limit):** each
   branch has its own notes in `docs/progress/<branch>.md`; worktrees are in
   `.claude/worktrees/agent-*` (`git worktree list`).
