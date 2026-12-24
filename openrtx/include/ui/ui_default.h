@@ -113,6 +113,9 @@ enum uiScreen
 #ifdef CONFIG_FILE_BROWSER
     FILE_BROWSER,
 #endif
+#ifdef CONFIG_TOOLS
+    TOOLS,
+#endif
     LOW_BAT
 };
 
@@ -174,6 +177,9 @@ enum menuItems
 #endif
 #ifdef CONFIG_FILE_BROWSER
     M_FILES,
+#endif
+#ifdef CONFIG_TOOLS
+    M_TOOLS,
 #endif
     M_SETTINGS,
     M_INFO,
@@ -793,6 +799,39 @@ uint16_t _ui_lineWidthBeside(symbolSize_t size, symbol_t symbol);
  * @return number of rows.
  */
 uint8_t _ui_menuRows(void);
+
+#ifdef CONFIG_TOOLS
+/**
+ * Open the Tools screen, ui_tools.c: calculator, ciphers, RF calculations
+ * and unit conversions. Its state is on the heap, about 1.3 KB, until
+ * _ui_toolsExit().
+ *
+ * @return 0, or -ENOMEM.
+ */
+int _ui_toolsEnter(void);
+
+/**
+ * Close the Tools screen. Safe when it is closed.
+ */
+void _ui_toolsExit(void);
+
+/**
+ * @return true while the Tools screen is open.
+ */
+bool _ui_toolsOpen(void);
+
+/**
+ * A key on the Tools screen.
+ *
+ * @return false when the screen is to be left.
+ */
+bool _ui_toolsKey(const kbd_msg_t msg);
+
+/**
+ * Draw the Tools screen.
+ */
+void _ui_drawTools(void);
+#endif
 
 #ifdef CONFIG_SMS_HISTORY
 void _ui_drawSmsMenu(ui_state_t *ui_state);
