@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <stdint.h>
 #include "ui/ui_default.h"
+#include "ui/ui_scan.h"
 #include <string.h>
 #include "ui/ui_strings.h"
 #include "core/utils.h"
@@ -113,6 +114,15 @@ void _ui_drawMainTop(ui_state_t * ui_state)
     if (ui_state->input_locked == true)
       gfx_drawSymbol(layout.top_pos, layout.top_symbol_size, TEXT_ALIGN_LEFT,
                      color_white, SYMBOL_LOCK);
+#ifdef CONFIG_SCAN
+    if (ui_scanRunning()) {
+        point_t scanPos = { layout.top_pos.x, layout.top_pos.y - 2 };
+        if (ui_state->input_locked == true)
+            scanPos.x += layout.top_h;
+        gfx_print(scanPos, FONT_SIZE_6PT, TEXT_ALIGN_LEFT, color_white,
+                  "SCAN");
+    }
+#endif
 }
 
 void _ui_drawBankChannel()

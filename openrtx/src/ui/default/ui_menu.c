@@ -13,6 +13,7 @@
 #include "core/input.h"
 #include "core/utils.h"
 #include "ui/ui_default.h"
+#include "ui/ui_scan.h"
 #include "interfaces/nvmem.h"
 #include "interfaces/cps_io.h"
 #include "interfaces/platform.h"
@@ -444,6 +445,16 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
         case R_PULSE_PA_LEAD:
             sniprintf(buf, max_len, "%u ms",
                       last_state.settings.pulse_pa_lead_ms);
+            return 0;
+#endif
+#ifdef CONFIG_SCAN
+        case R_SCAN_RESUME:
+        case R_SCAN_HANG:
+        case R_SCAN_DWELL:
+        case R_SCAN_LOWER:
+        case R_SCAN_UPPER:
+            ui_scanSettingValue(buf, max_len, index - R_SCAN_RESUME,
+                                &last_state.settings);
             return 0;
 #endif
     }

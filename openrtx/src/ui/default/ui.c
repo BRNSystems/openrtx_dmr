@@ -52,6 +52,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include "ui/ui_default.h"
+#include "ui/ui_scan.h"
 #include "rtx/rtx.h"
 #include "interfaces/platform.h"
 #include "interfaces/display.h"
@@ -310,6 +311,13 @@ const char *settings_radio_items[] =
 #if defined(CONFIG_OOK) || defined(CONFIG_CW)
     "Pulse PA Hold",
     "Pulse PA Lead",
+#endif
+#ifdef CONFIG_SCAN
+    "Scan resume",
+    "Scan hang",
+    "Scan dwell",
+    "Scan low",
+    "Scan high",
 #endif
 };
 
@@ -817,7 +825,7 @@ static void _ui_timedate_add_digit(datetime_t *timedate, uint8_t pos,
 }
 #endif
 
-static bool _ui_freq_check_limits(freq_t freq)
+bool _ui_freq_check_limits(freq_t freq)
 {
     bool valid = false;
     const hwInfo_t* hwinfo = platform_getHwInfo();
@@ -2356,6 +2364,11 @@ void ui_updateFSM(bool *sync_rtx)
 #ifdef CONFIG_SMS_HISTORY
     static uint32_t lastSmsTxGeneration;
 #endif
+#ifdef CONFIG_SCAN
+    // The scan moves on with or without events
+    ui_scanUpdate(sync_rtx);
+#endif
+
     // Check for events
     if(evQueue_wrPos == evQueue_rdPos) return;
 
@@ -2469,6 +2482,10 @@ void ui_updateFSM(bool *sync_rtx)
             // VFO screen
             case MAIN_VFO:
             {
+#ifdef CONFIG_SCAN
+                if (ui_scanKey(msg, ui_state.input_locked, sync_rtx))
+                    break;
+#endif
                 // Enable Tx in MAIN_VFO mode
                 if (state.txDisable)
                 {
@@ -2676,6 +2693,10 @@ void ui_updateFSM(bool *sync_rtx)
                 break;
             // MEM screen
             case MAIN_MEM:
+#ifdef CONFIG_SCAN
+                if (ui_scanKey(msg, ui_state.input_locked, sync_rtx))
+                    break;
+#endif
                 // Enable Tx in MAIN_MEM mode
                 if (state.txDisable)
                 {
@@ -3598,6 +3619,22 @@ void ui_updateFSM(bool *sync_rtx)
                                     lead = 0U;
                             }
                             state.settings.pulse_pa_lead_ms = lead;
+                            break;
+                        }
+#endif
+#ifdef CONFIG_SCAN
+                        case R_SCAN_RESUME:
+                        case R_SCAN_HANG:
+                        case R_SCAN_DWELL:
+                        case R_SCAN_LOWER:
+                        case R_SCAN_UPPER: {
+                            const freq_t vfo =
+                                (ui_state.last_main_state == MAIN_MEM)
+                                    ? state.vfo_channel.rx_frequency
+                                    : state.channel.rx_frequency;
+                            ui_scanEditSetting(ui_state.menu_selected
+                                                   - R_SCAN_RESUME,
+                                               msg, vfo);
                             break;
                         }
 #endif
