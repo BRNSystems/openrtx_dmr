@@ -47,12 +47,20 @@ opened. Separate from M4 scan (`m4-scan`): no shared code.
   `size_baseline.json`, not against the compared ELF (+10836 there).
 
 ## In progress
-- Nothing.
+Round 2 (user: make the open choices settings), new commits on top of
+`d95a4f6e`, nothing rewritten:
+- done: `aacc18ab` core scope tables (wrap, settle 250/500/1000/2000 us,
+  peak decay 1/2/4/hold, bar top -47/-37/-57/-67 dBm); `b6461a74` core
+  foxhunt tables (top -40/-30/-50/-60 dBm, period 600/300/1000/1500 ms,
+  volume follow/25/50/75/100 %).
+- next, in order: drivers beep level (`CONFIG_BEEP_LEVEL`,
+  `platform_setBeepLevel`); settings fields appended; rtx scope uses
+  settle/discard/wrap; ui uses decay/range and fox top/period/volume;
+  ui "Scope & Fox" settings menu; host link SET/GET of the new fields and
+  EVENTS period; rtxctl; docs.
 
 ## Next step
-- Radio checks below, after approval. Then the merge onto `mduv3x0p`
-  (M3's SET_RSSI_CAL/SET_SQUELCH move to 0x0C/0x0D there; M6 does not use
-  them).
+- Continue the list above, then the radio checks.
 
 ## Decisions
 - Sweep: 5 ms of bins then 5 ms sleep; 500 us settle after each retune,
