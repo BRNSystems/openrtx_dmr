@@ -229,6 +229,9 @@ enum settingsRadioItems
 #endif
 #ifdef CONFIG_FLASH_FS
     R_LOG_FLUSH_RX,
+    R_LOG_PERIOD,
+    R_LOG_LEVEL,
+    R_LOG_RING,
 #endif
 };
 

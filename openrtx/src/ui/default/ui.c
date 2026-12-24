@@ -76,6 +76,9 @@
 #include "protocols/data/cw.h"
 #include "protocols/data/dtmf.h"
 #endif
+#ifdef CONFIG_FLASH_FS
+#include "core/log.h"
+#endif
 #ifdef CONFIG_APRS
 #include "protocols/data/aprs.h"
 #endif
@@ -310,6 +313,9 @@ const char *settings_radio_items[] =
 #endif
 #ifdef CONFIG_FLASH_FS
     "Log During RX",
+    "Log Period",
+    "Log Level",
+    "Log Buffer",
 #endif
 };
 
@@ -1133,6 +1139,24 @@ static void _ui_changeBrightness(int variation)
     if(state.settings.brightness < 5)   state.settings.brightness = 5;
 
     display_setBacklightLevel(state.settings.brightness);
+}
+#endif
+
+#ifdef CONFIG_FLASH_FS
+/*
+ * Step a menu choice forward (up, right) or back (down, left) among count
+ * values, wrapping around, and announce the new value's position.
+ */
+static uint8_t _ui_cycleChoice(kbd_msg_t msg, const char *const *name,
+                               uint8_t value, uint8_t count)
+{
+    if (msg.keys & (KEY_RIGHT | KEY_UP | KNOB_RIGHT))
+        value = (value + 1) % count;
+    else if (msg.keys & (KEY_LEFT | KEY_DOWN | KNOB_LEFT))
+        value = (value + count - 1) % count;
+
+    vp_announceSettingsInt(name, vp_getVoiceLevelQueueFlags(), value);
+    return value;
 }
 #endif
 
@@ -3527,16 +3551,30 @@ void ui_updateFSM(bool *sync_rtx)
 #endif
 #ifdef CONFIG_FLASH_FS
                         case R_LOG_FLUSH_RX:
-                            if (msg.keys & (KEY_UP | KEY_DOWN | KEY_LEFT |
-                                            KEY_RIGHT | KNOB_LEFT |
-                                            KNOB_RIGHT)) {
-                                state.settings.log_flush_rx =
-                                    !state.settings.log_flush_rx;
-                                vp_announceSettingsOnOffToggle(
-                                    &currentLanguage->logFlushRx,
-                                    vp_getVoiceLevelQueueFlags(),
-                                    state.settings.log_flush_rx);
-                            }
+                            state.settings.log_flush_rx =
+                                _ui_cycleChoice(
+                                    msg, &currentLanguage->logFlushRx,
+                                    state.settings.log_flush_rx, LOG_FLUSH_RX_COUNT);
+                            break;
+                        case R_LOG_PERIOD:
+                            state.settings.log_period =
+                                _ui_cycleChoice(
+                                    msg, &currentLanguage->logPeriod,
+                                    state.settings.log_period, LOG_PERIOD_COUNT);
+                            break;
+                        case R_LOG_LEVEL:
+                            state.settings.log_level =
+                                _ui_cycleChoice(
+                                    msg, &currentLanguage->logLevel,
+                                    state.settings.log_level, LOG_LEVEL_DEBUG + 1);
+                            log_setLevel(state.settings.log_level);
+                            break;
+                        case R_LOG_RING:
+                            // Takes effect at the next boot
+                            state.settings.log_ring =
+                                _ui_cycleChoice(
+                                    msg, &currentLanguage->logBuffer,
+                                    state.settings.log_ring, LOG_RING_COUNT);
                             break;
 #endif
                         default:

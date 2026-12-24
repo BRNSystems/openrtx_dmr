@@ -96,5 +96,8 @@ const stringsTable_t spanishStrings =
     .canRxCheck        = "CAN RX Check",
     .metaText          = "Meta Txt",
     .logFlushRx        = "Registro en RX",
+    .logPeriod         = "Periodo registro",
+    .logLevel          = "Nivel registro",
+    .logBuffer         = "Bufer registro",
 };
 #endif  // SPANISHSTRINGS_H
