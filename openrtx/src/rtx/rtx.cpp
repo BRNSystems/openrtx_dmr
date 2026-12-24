@@ -64,8 +64,10 @@ static uint32_t           txStart;      // Tick the TX began, ms; 0 outside TX
 static struct overLog     overLog;      // Overs for the event log
 #endif
 
-static OpMode  *currMode;               // Pointer to currently active opMode handler
 static OpMode     noMode;               // Empty opMode handler for opmode::NONE
+// Pointer to currently active opMode handler, valid before rtx_init(): the
+// voice recorder thread asks it about the squelch from boot
+static OpMode  *currMode = &noMode;
 static OpMode_FM  fmMode;               // FM mode handler
 #ifdef CONFIG_M17
 static OpMode_M17 m17Mode;              // M17 mode handler
