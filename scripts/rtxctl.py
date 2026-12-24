@@ -100,8 +100,18 @@ CMD_C6000 = 0x65
 C6000_STATUS = 0x00
 C6000_GET_DEVIATION = 0x01
 C6000_SET_DEVIATION = 0x02
+C6000_GET_OPTIONS = 0x03
+C6000_SET_OPTIONS = 0x04
 C6000_STATUS_ENTRY = struct.Struct("<BBIIIIII")
 C6000_DEVIATION = struct.Struct("<HHBBB")
+# HOSTLINK_C6000_GET_OPTIONS, after the byte saying if the path is selectable
+C6000_OPTIONS = ("chip_path", "rx_invert_vhf", "rx_invert_uhf", "tx_invert",
+                 "rx_gain", "idle", "dibits", "timeout")
+C6000_CHOICES = {
+    "idle": ("alternate", "plus1", "minus1", "outer"),
+    "dibits": ("etsi", "binary", "gray", "swapped"),
+    "timeout": ("200ms", "100ms", "400ms", "800ms"),
+}
 
 EVT_MESSAGE = 0x40
 EVT_DMR_DATA = 0x41
@@ -1615,9 +1625,50 @@ def c6000_deviation(link: Link, mode: int) -> dict:
 
 
 def c6000_set_deviation(link: Link, mode: int, hz: int) -> None:
-    """Set the deviation of a mode in Hz, 0 for its default."""
+    """Set the deviation setting of a mode in Hz, 0 for its default."""
     link.command(CMD_C6000, struct.pack("<BBH", C6000_SET_DEVIATION, mode,
                                         hz))
+
+
+def c6000_options(link: Link) -> dict:
+    """Settings of the modem, and whether its path can be chosen."""
+    data = link.command(CMD_C6000, bytes([C6000_GET_OPTIONS]))
+    opts = dict(zip(C6000_OPTIONS, data[1:1 + len(C6000_OPTIONS)]))
+    opts["selectable"] = bool(data[0])
+    return opts
+
+
+def c6000_set_options(link: Link, opts: dict) -> None:
+    """Write the settings of the modem, all of them."""
+    link.command(CMD_C6000, bytes([C6000_SET_OPTIONS])
+                 + bytes(opts[name] for name in C6000_OPTIONS))
+
+
+def parse_c6000_option(name: str, value: str) -> int:
+    """A value of a modem option, by its name or number."""
+    if name in C6000_CHOICES:
+        choices = C6000_CHOICES[name]
+        if value in choices:
+            return choices.index(value)
+    if value in ("on", "chip"):
+        return 1
+    if value in ("off", "mcu"):
+        return 0
+    return int(value)
+
+
+def print_c6000_options(opts: dict) -> None:
+    for name in C6000_OPTIONS:
+        value = opts[name]
+        if name in C6000_CHOICES:
+            value = C6000_CHOICES[name][value]
+        elif name == "chip_path":
+            value = "chip" if value else "mcu"
+            if not opts["selectable"]:
+                value += " (only path)"
+        elif name != "rx_gain":
+            value = "on" if value else "off"
+        print(f"{name:14} {value}")
 
 
 def print_c6000_status(st: dict) -> None:
@@ -1643,6 +1694,19 @@ def cmd_c6000(link: Link, args) -> None:
                 if event.type == EVT_C6000:
                     print_c6000_status(decode_c6000_status(event.payload))
                     print()
+        return
+
+    if args.op == "options":
+        opts = c6000_options(link)
+        for pair in args.set:
+            name, _, value = pair.partition("=")
+            if name not in C6000_OPTIONS:
+                raise SystemExit(f"unknown option {name}")
+            opts[name] = parse_c6000_option(name, value)
+        if args.set:
+            c6000_set_options(link, opts)
+            opts = c6000_options(link)
+        print_c6000_options(opts)
         return
 
     mode = MODES[args.mode]
@@ -1761,16 +1825,20 @@ def build_parser() -> argparse.ArgumentParser:
                    help="what SSTV transmits")
     p.set_defaults(func=cmd_sstv_settings)
     p = sub.add_parser("c6000", help="M17 and YSF through the HR_C6000 "
-                       "modem, on radios without the mod")
+                       "modem, and the deviation settings")
     c6000 = p.add_subparsers(dest="op", required=True)
     c6000.add_parser("status", help="sessions and counters")
     c6000.add_parser("monitor", help="print the status at each session "
                      "change")
-    q = c6000.add_parser("deviation", help="read, or set until restart, "
-                         "the deviation of a mode")
-    q.add_argument("mode", choices=("m17", "ysf"))
+    q = c6000.add_parser("deviation", help="read or set the deviation "
+                         "setting of a mode")
+    q.add_argument("mode", choices=("m17", "ysf", "dmr"))
     q.add_argument("hz", nargs="?", help="outer deviation in Hz, or "
                    "'default'")
+    q = c6000.add_parser("options", help="read or set the modem's debug "
+                         "settings, as name=value: "
+                         + ", ".join(C6000_OPTIONS))
+    q.add_argument("set", nargs="*")
     p.set_defaults(func=cmd_c6000)
 
     p = sub.add_parser("backup", help="save every NVM area to a directory")

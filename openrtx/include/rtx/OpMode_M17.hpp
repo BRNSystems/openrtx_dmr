@@ -88,6 +88,15 @@ public:
 private:
 
     /**
+     * Follow the settings of the radio's modem: change between it and the
+     * MCU baseband outside TX, by disabling and enabling the mode again,
+     * and set its phase inversions and receive gain.
+     *
+     * @param status: current RTX status.
+     */
+    void chipSettings(const rtxStatus_t *const status);
+
+    /**
      * Function handling the OFF operating state.
      *
      * @param status: pointer to the rtxStatus_t structure containing the
@@ -161,6 +170,9 @@ private:
     bool extendedCall;                 ///< Extended callsign data received
     bool invertTxPhase;                ///< TX signal phase inversion setting.
     bool invertRxPhase;                ///< RX signal phase inversion setting.
+    #ifdef CONFIG_CHIP_MODEM
+    bool chipPath;                     ///< Through the radio's modem.
+    #endif
     pathId rxAudioPath;                ///< Audio path ID for RX
     pathId txAudioPath;                ///< Audio path ID for TX
     M17::Modulator    modulator;    ///< M17 modulator.

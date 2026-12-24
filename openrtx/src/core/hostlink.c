@@ -873,22 +873,113 @@ static void c6000Status(uint8_t *p)
     putLe32(p + 22, st.rxRestarts);
 }
 
+/*
+ * The modem's options as HOSTLINK_C6000_GET_OPTIONS sends them.
+ */
+static void c6000Options(uint8_t *p)
+{
+    const settings_t *s = &state.settings;
+
+#ifdef CONFIG_CHIP_MODEM_ONLY
+    p[0] = 0;
+#else
+    p[0] = 1;
+#endif
+    p[1] = s->chip_path;
+    p[2] = s->chip_rx_inv_vhf;
+    p[3] = s->chip_rx_inv_uhf;
+    p[4] = s->chip_tx_invert;
+    p[5] = s->chip_rx_gain;
+    p[6] = s->chip_idle;
+    p[7] = s->chip_dibits;
+    p[8] = s->chip_timeout;
+}
+
+static int c6000SetOptions(const uint8_t *arg, const size_t len)
+{
+    if (len != (HOSTLINK_C6000_OPTIONS_BYTES - 1))
+        return -EINVAL;
+
+    for (size_t i = 0; i < 4; i++) {
+        if (arg[i] > 1)
+            return -EINVAL;
+    }
+
+    if ((arg[4] < 1) || (arg[4] > 7))
+        return -EINVAL;
+
+    for (size_t i = 5; i < 8; i++) {
+        if (arg[i] > 3)
+            return -EINVAL;
+    }
+
+    pthread_mutex_lock(&state_mutex);
+    state.settings.chip_path = arg[0];
+    state.settings.chip_rx_inv_vhf = arg[1];
+    state.settings.chip_rx_inv_uhf = arg[2];
+    state.settings.chip_tx_invert = arg[3];
+    state.settings.chip_rx_gain = arg[4];
+    state.settings.chip_idle = arg[5];
+    state.settings.chip_dibits = arg[6];
+    state.settings.chip_timeout = arg[7];
+    channelChanged();
+    return 0;
+}
+#endif
+
+#ifdef CONFIG_DEVIATION_SETTINGS
+/*
+ * Deviation setting of a mode and its default, under the state mutex.
+ *
+ * @return 0, or -ENOTSUP for a mode without one.
+ */
+static int deviationSetting(const uint8_t mode, uint16_t *hz,
+                            uint16_t *defaultHz)
+{
+    switch (mode) {
+        case OPMODE_M17:
+            *hz = state.settings.m17_deviation_hz;
+            *defaultHz = DEVIATION_M17_HZ;
+            return 0;
+        case OPMODE_YSF:
+            *hz = state.settings.ysf_deviation_hz;
+            *defaultHz = DEVIATION_YSF_HZ;
+            return 0;
+        case OPMODE_DMR:
+            *hz = state.settings.dmr_deviation_hz;
+            *defaultHz = DEVIATION_DMR_HZ;
+            return 0;
+        default:
+            return -ENOTSUP;
+    }
+}
+
 static int c6000GetDeviation(const uint8_t *arg, const size_t len,
                              uint8_t *resp, size_t *respLen)
 {
     if (len != 1)
         return -EINVAL;
 
-    struct chipModemDeviation dev;
-    int ret = chipModem_getDeviation(arg[0], &dev);
+    uint16_t hz;
+    uint16_t defaultHz;
+    pthread_mutex_lock(&state_mutex);
+    int ret = deviationSetting(arg[0], &hz, &defaultHz);
+    pthread_mutex_unlock(&state_mutex);
     if (ret < 0)
         return ret;
 
-    putLe16(resp, dev.targetHz);
-    putLe16(resp + 2, dev.defaultHz);
-    resp[4] = dev.mod1;
-    resp[5] = dev.mod2;
-    resp[6] = dev.clipped;
+    memset(resp, 0, 7);
+    putLe16(resp, hz);
+    putLe16(resp + 2, defaultHz);
+#ifdef CONFIG_CHIP_MODEM
+    // The modulation values, through the modem only
+    struct chipModemDeviation dev;
+    if (chipModem_getDeviation(arg[0], &dev) == 0) {
+        resp[4] = dev.mod1;
+        resp[5] = dev.mod2;
+        resp[6] = dev.clipped;
+    }
+#endif
     *respLen = 7;
     return 0;
 }
@@ -898,12 +989,28 @@ static int c6000SetDeviation(const uint8_t *arg, const size_t len)
     if (len != 3)
         return -EINVAL;
 
-    int ret = chipModem_setDeviation(arg[0], getLe16(arg + 1));
-    if (ret < 0)
-        return ret;
-
-    // The radio driver applies it at its next configuration
+    uint16_t hz = getLe16(arg + 1);
+    uint16_t current;
+    uint16_t defaultHz;
     pthread_mutex_lock(&state_mutex);
+    int ret = deviationSetting(arg[0], &current, &defaultHz);
+    if (hz == 0)
+        hz = defaultHz;
+    if ((ret == 0) && ((hz < DEVIATION_MIN_HZ) || (hz > DEVIATION_MAX_HZ)))
+        ret = -ERANGE;
+    if (ret < 0) {
+        pthread_mutex_unlock(&state_mutex);
+        return ret;
+    }
+
+    if (arg[0] == OPMODE_M17)
+        state.settings.m17_deviation_hz = hz;
+    else if (arg[0] == OPMODE_YSF)
+        state.settings.ysf_deviation_hz = hz;
+    else
+        state.settings.dmr_deviation_hz = hz;
+
+    // Saved as any setting; the rtx thread applies it at once
     channelChanged();
     return 0;
 }
@@ -912,31 +1019,39 @@ static int c6000SetDeviation(const uint8_t *arg, const size_t len)
 static int cmdC6000(const uint8_t *arg, const size_t len, uint8_t *resp,
                     size_t *respLen)
 {
-#ifdef CONFIG_CHIP_MODEM
     if (len < 1)
         return -EINVAL;
 
     switch (arg[0]) {
+#ifdef CONFIG_CHIP_MODEM
         case HOSTLINK_C6000_STATUS:
             if (len != 1)
                 return -EINVAL;
             c6000Status(resp);
             *respLen = HOSTLINK_C6000_STATUS_BYTES;
             return 0;
+        case HOSTLINK_C6000_GET_OPTIONS:
+            if (len != 1)
+                return -EINVAL;
+            pthread_mutex_lock(&state_mutex);
+            c6000Options(resp);
+            pthread_mutex_unlock(&state_mutex);
+            *respLen = HOSTLINK_C6000_OPTIONS_BYTES;
+            return 0;
+        case HOSTLINK_C6000_SET_OPTIONS:
+            return c6000SetOptions(arg + 1, len - 1);
+#endif
+#ifdef CONFIG_DEVIATION_SETTINGS
         case HOSTLINK_C6000_GET_DEVIATION:
             return c6000GetDeviation(arg + 1, len - 1, resp, respLen);
         case HOSTLINK_C6000_SET_DEVIATION:
             return c6000SetDeviation(arg + 1, len - 1);
+#endif
         default:
+            (void)resp;
+            (void)respLen;
             return -ENOTSUP;
     }
-#else
-    (void)arg;
-    (void)len;
-    (void)resp;
-    (void)respLen;
-    return -ENOTSUP;
-#endif
 }
 
 static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,

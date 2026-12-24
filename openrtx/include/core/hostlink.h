@@ -165,8 +165,8 @@ enum hostlinkCmd {
     /// the operations. -ENOTSUP without SSTV receive.
     HOSTLINK_CMD_SSTV = 0x64,
     /// Operation (1), enum hostlinkC6000Op, then its payload: M17 and System
-    /// Fusion through the HR_C6000's own modem on radios without the mod.
-    /// -ENOTSUP on radios without it.
+    /// Fusion through the HR_C6000's own modem, and the deviation settings.
+    /// -ENOTSUP for an operation the radio does not have.
     HOSTLINK_CMD_C6000 = 0x65,
 };
 
@@ -218,16 +218,28 @@ enum hostlinkC6000Op {
     /// ended by a missing timeslot interrupt, FM copy halves read, FM copy
     /// restarts after a stall (4 each, since boot).
     HOSTLINK_C6000_STATUS = 0x00,
-    /// Mode (1), enum opmode, then deviation in use (2) and by default
-    /// (2), in Hz, Mod1 (1) and Mod2 (1) at the current TX frequency,
-    /// clipped (1). -ENOTSUP for a mode not through the modem.
+    /// Mode (1), enum opmode, then the deviation setting (2) and its
+    /// default (2), in Hz, and through the modem Mod1 (1) and Mod2 (1) at
+    /// the current TX frequency and clipped (1), else zero. M17, System
+    /// Fusion and DMR, -ENOTSUP for other modes.
     HOSTLINK_C6000_GET_DEVIATION = 0x01,
-    /// Mode (1), deviation in Hz (2, 0 for the default), until restart,
-    /// applied at once. -ERANGE out of 500 - 5000 Hz.
+    /// Mode (1), deviation in Hz (2, 0 for the default): the setting of the
+    /// menu, saved, applied at once on both paths. -ERANGE out of
+    /// 1000 - 4000 Hz.
     HOSTLINK_C6000_SET_DEVIATION = 0x02,
+    /// -, then HOSTLINK_C6000_OPTIONS_BYTES: path selectable (1, 0 where
+    /// the modem is the only path), then the settings: through the modem
+    /// (1), invert RX on VHF (1), on UHF (1), invert TX (1), RX gain (1,
+    /// 1 - 7), idle symbols (1, enum chipIdle), dibits (1, enum
+    /// chipDibits), interrupt timeout (1, enum chipTimeout).
+    HOSTLINK_C6000_GET_OPTIONS = 0x03,
+    /// The settings as HOSTLINK_C6000_GET_OPTIONS sends them, without the
+    /// first byte: saved, applied at once outside TX. -EINVAL out of range.
+    HOSTLINK_C6000_SET_OPTIONS = 0x04,
 };
 
 #define HOSTLINK_C6000_STATUS_BYTES 26 ///< Of HOSTLINK_C6000_STATUS.
+#define HOSTLINK_C6000_OPTIONS_BYTES 9 ///< Of HOSTLINK_C6000_GET_OPTIONS.
 
 /**
  * Flags of HOSTLINK_CMD_NVM_INFO.

@@ -25,7 +25,7 @@ namespace M17
 {
 
 /**
- * Modulator device for M17 protocol. With CONFIG_M17_CHIP the symbols go
+ * Modulator device for M17 protocol. With CONFIG_M17_CHIP the symbols can go
  * unshaped to the radio's own modem, through a SymbolStream, instead of as
  * 48 kHz baseband.
  */
@@ -47,6 +47,23 @@ public:
      * Allocate buffers for baseband audio generation and initialise modulator.
      */
     void init();
+
+    /**
+     * Send the symbols to the radio's own modem rather than as baseband,
+     * with CONFIG_M17_CHIP. Set before init(), it holds until terminate().
+     *
+     * @param chip: true for the radio's modem.
+     */
+    void setChipPath(const bool chip);
+
+    /**
+     * Set the deviation of the outer symbols of the baseband, which is
+     * DEVIATION_HZ until set. Through the radio's modem the radio driver
+     * sets it instead.
+     *
+     * @param hz: outer symbol deviation, Hz.
+     */
+    void setDeviation(const uint16_t hz);
 
     /**
      * Forcefully shutdown modulator and deallocate data buffers.
@@ -108,8 +125,9 @@ private:
     static constexpr size_t SAMPLES_PER_SYMBOL = TX_SAMPLE_RATE / SYMBOL_RATE;
     static constexpr size_t FRAME_SAMPLES      = FRAME_SYMBOLS * SAMPLES_PER_SYMBOL;
 
-    static constexpr float  RRC_GAIN          = 23000.0f;
+    static constexpr float  RRC_GAIN          = 23000.0f;  ///< For DEVIATION_HZ.
     static constexpr float  RRC_OFFSET        = 0.0f;
+    static constexpr uint16_t DEVIATION_HZ    = 2400;      ///< Outer symbols.
 
     std::array< int8_t, FRAME_SYMBOLS > symbols;
     std::unique_ptr< int16_t[] > baseband_buffer;  ///< Buffer for baseband audio handling.
@@ -117,7 +135,9 @@ private:
     streamId                     outStream;        ///< Baseband output stream ID.
     pathId                       outPath;          ///< Baseband output path ID.
     bool                         txRunning;        ///< Transmission running.
+    float                        rrcGain;          ///< Symbol to baseband gain.
     bool                         invPhase;        ///< Invert signal phase
+    bool                         chipPath;         ///< Through the radio's modem.
 
     #if defined(PLATFORM_MD3x0) || defined(PLATFORM_MDUV3x0)
     PwmCompensator pwmComp;

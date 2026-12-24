@@ -24,6 +24,9 @@
 
 #if defined(PLATFORM_MDUV3x0) && !defined(CONFIG_MCU_AUDIO_MOD)
 #include "stm32_i2s.h"
+#endif
+
+#ifdef PLATFORM_MDUV3x0
 #include "C6000_symtx.h"
 #include "C6000_fmrx.h"
 #endif
@@ -89,7 +92,7 @@ static void *audio_thread(void *arg)
     while(state.devStatus != SHUTDOWN)
     {
         Cx000dac_task();
-        #if defined(PLATFORM_MDUV3x0) && !defined(CONFIG_MCU_AUDIO_MOD)
+        #ifdef PLATFORM_MDUV3x0
         #ifdef CONFIG_HRC6000_SYMBOLS
         C6000symtx_task();
         #endif
@@ -127,8 +130,7 @@ const struct audioDevice outputDevices[] =
     #else
     {&stm32_pwm_audio_driver, &stm32pwm_cfg, 0, SINK_SPK},
     #endif
-    #if defined(CONFIG_HRC6000_SYMBOLS) && defined(PLATFORM_MDUV3x0) \
-        && !defined(CONFIG_MCU_AUDIO_MOD)
+    #if defined(CONFIG_HRC6000_SYMBOLS) && defined(PLATFORM_MDUV3x0)
     // Symbol streams through the HR_C6000, the others through the PWM
     {&C6000_symtx_audio_driver, &stm32pwm_cfg, 0, SINK_RTX},
     #else
@@ -139,9 +141,9 @@ const struct audioDevice outputDevices[] =
 const struct audioDevice inputDevices[] =
 {
     {NULL,                    0,                 0,              SOURCE_MCU},
-    #if defined(CONFIG_HRC6000_FMCOPY) && defined(PLATFORM_MDUV3x0) \
-        && !defined(CONFIG_MCU_AUDIO_MOD)
+    #if defined(CONFIG_HRC6000_FMCOPY) && defined(PLATFORM_MDUV3x0)
     // 8 kHz streams from the HR_C6000 FM copy, the others from the I2S tap
+    // where the radio has it, else from the ADC
     #ifdef CONFIG_RX_TAP_I2S
     {&C6000_fmrx_audio_driver, (const void *) STM32_I2S_RX_TAP, 0, SOURCE_RTX},
     #else

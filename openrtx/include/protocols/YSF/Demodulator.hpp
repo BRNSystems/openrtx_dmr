@@ -72,6 +72,23 @@ public:
     void stopBasebandSampling();
 
     /**
+     * Receive the radio's own FM demodulator output at 8 kHz, through
+     * sample8k(), rather than the 24 kHz baseband, with CONFIG_YSF_CHIP.
+     * Set before init(), it holds until terminate().
+     *
+     * @param chip: true for the radio's demodulator.
+     */
+    void setChipPath(const bool chip);
+
+    /**
+     * Set the gain of sample8k(), UPSAMPLE_8K until set: the zero stuffing
+     * divides the level by UPSAMPLE_8K.
+     *
+     * @param gain: gain, 1 to 7.
+     */
+    void setChipGain(const uint8_t gain);
+
+    /**
      * Process the samples of the last half buffer.
      *
      * @param invertPhase: invert the baseband first.
@@ -152,17 +169,16 @@ private:
     static constexpr size_t SYNC_ERRORS = 3; ///< Accepted in a sync word.
     static constexpr size_t UPSAMPLE_8K = RX_SAMPLE_RATE / 8000;
 
+    static constexpr size_t BASEBAND_SIZE = 2 * BUF_SAMPLES;
+
     /*
-     * Baseband input stream. With CONFIG_YSF_CHIP it is the radio's own FM
+     * Baseband input stream through the radio's modem: its own FM
      * demodulator output at 8 kHz, in halves of CONFIG_BASEBAND_RX_HALF
      * samples, the target's block size, each sample through sample8k().
      */
 #ifdef CONFIG_YSF_CHIP
-    static constexpr size_t BASEBAND_RATE = 8000;
-    static constexpr size_t BASEBAND_SIZE = 2 * CONFIG_BASEBAND_RX_HALF;
-#else
-    static constexpr size_t BASEBAND_RATE = RX_SAMPLE_RATE;
-    static constexpr size_t BASEBAND_SIZE = 2 * BUF_SAMPLES;
+    static constexpr size_t CHIP_RATE = 8000;
+    static constexpr size_t CHIP_SIZE = 2 * CONFIG_BASEBAND_RX_HALF;
 #endif
     static constexpr uint8_t VERIFIED_SYNCS = 5;
 
@@ -213,6 +229,8 @@ private:
     DevEstimator devEstimator;    ///< Symbol levels.
     Correlator<SYNC_SYMBOLS, SAMPLES_PER_SYMBOL> correlator;
     Synchronizer<SYNC_SYMBOLS, SAMPLES_PER_SYMBOL> sync;
+    uint8_t chipGain; ///< Gain of sample8k().
+    bool chipPath;    ///< From the radio's modem.
     ClockRecovery<SAMPLES_PER_SYMBOL> clockRec;
 };
 

@@ -48,3 +48,15 @@ or MMDVM.
 - Host link: 0x65 (status, deviation get and set), event 0x4C.
 - Progress, questions and radio checks:
   `docs/progress/m9-digital-on-stock.md`.
+
+## Settings (implementation session, round 2, 2026-12-24)
+
+The path of the mod builds is the debug setting "Dbg Modem Path" (MCU by
+default) when they are built with the chip flags; the modulators and
+demodulators take the path before `init()`, and the OpMode re-enables
+itself on a change outside TX. The deviation of each mode (M17 2400, YSF
+2700, DMR 1944 Hz by default) is a setting on both paths. The values this
+spec leaves to the radio are debug settings with the spec's value as
+default: RX inversion per band, RX gain of the 8 kHz input, idle symbols,
+dibit map and interrupt timeout. Details in
+`docs/progress/m9-digital-on-stock.md`.

@@ -14,6 +14,7 @@
 #include "core/tx_power.h"
 #include "core/scope.h"
 #include "core/foxhunt.h"
+#include "interfaces/chip_modem.h"
 
 typedef enum
 {
@@ -121,9 +122,38 @@ typedef struct
             foxTop          : 2,         // Fox hunt top level index
             foxPeriod       : 2,         // Fox hunt beep period index
             _reserved6      : 1;
+    uint16_t m17_deviation_hz;           // M17 outer symbol deviation, Hz
+    uint16_t ysf_deviation_hz;           // YSF outer symbol deviation, Hz
+    uint16_t dmr_deviation_hz;           // DMR outer symbol deviation, Hz
+    uint8_t  chip_path       : 1,        // M17/YSF through the radio's modem
+             chip_rx_inv_vhf : 1,        // Invert the modem's RX on VHF
+             chip_rx_inv_uhf : 1,        // Invert the modem's RX on UHF
+             chip_tx_invert  : 1,        // Invert the symbols to the modem
+             chip_rx_gain    : 3,        // Gain of the modem's RX, 1 - 7
+             _reserved7      : 1;
+    uint8_t  chip_idle       : 2,        // Modem idle symbols, enum chipIdle
+             chip_dibits     : 2,        // Modem symbol bits, enum chipDibits
+             chip_timeout    : 2,        // Modem stall time, enum chipTimeout
+             _reserved8      : 2;
 }
 __attribute__((packed)) settings_t;
 
+/**
+ * Outer symbol deviations: defaults and the range accepted from the menu,
+ * the host link and NVM. The DMR default is the deviation the radio's
+ * calibration is made for (docs/hardware-facts.md section 4).
+ */
+enum deviationHz
+{
+    DEVIATION_M17_HZ = 2400,
+    DEVIATION_YSF_HZ = 2700,
+    DEVIATION_DMR_HZ = 1944,
+    DEVIATION_MIN_HZ = 1000,
+    DEVIATION_MAX_HZ = 4000,
+};
+
+/// Default gain of the radio modem's 8 kHz receive baseband.
+#define CHIP_RX_GAIN_DEFAULT 3
 
 static const settings_t default_settings =
 {
@@ -200,6 +230,19 @@ static const settings_t default_settings =
     FOXHUNT_VOLUME_DEFAULT,       // Fox hunt beep at the speaker volume
     FOXHUNT_TOP_DEFAULT,          // Fox hunt top pitch at -40 dBm
     FOXHUNT_PERIOD_DEFAULT,       // Fox hunt beep every 600 ms
+    0,                            // not used
+    DEVIATION_M17_HZ,             // M17 deviation
+    DEVIATION_YSF_HZ,             // YSF deviation
+    DEVIATION_DMR_HZ,             // DMR deviation
+    0,                            // M17/YSF through the MCU where it can
+    0,                            // Modem RX not inverted on VHF
+    0,                            // Modem RX not inverted on UHF
+    0,                            // Modem TX not inverted
+    CHIP_RX_GAIN_DEFAULT,         // Modem RX gain
+    0,                            // not used
+    CHIP_IDLE_ALTERNATE,          // Modem idle symbols
+    CHIP_DIBITS_ETSI,             // Modem symbol bits
+    CHIP_TIMEOUT_200MS,           // Modem stall time
     0,                            // not used
 };
 

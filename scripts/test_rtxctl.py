@@ -242,6 +242,8 @@ class FakeC6000Radio:
             return struct.pack("<BBIIIIII", 0x01, 0x05, 3, 400, 2, 1, 900, 1)
         if payload[0] == rtxctl.C6000_GET_DEVIATION:
             return struct.pack("<HHBBB", 2500, 2400, 0x6B, 0x37, 0)
+        if payload[0] == rtxctl.C6000_GET_OPTIONS:
+            return bytes([1, 0, 1, 0, 0, 3, 0, 2, 0])
         return b""
 
 
@@ -271,6 +273,20 @@ class C6000(unittest.TestCase):
         self.assertEqual(dev, {"target": 2500, "default": 2400,
                                "mod1": 0x6B, "mod2": 0x37,
                                "clipped": False})
+
+    def test_options_read_and_set(self):
+        radio = FakeC6000Radio()
+        opts = rtxctl.c6000_options(radio)
+        self.assertTrue(opts["selectable"])
+        self.assertEqual((opts["chip_path"], opts["rx_invert_vhf"],
+                          opts["rx_gain"], opts["dibits"]), (0, 1, 3, 2))
+
+        opts["chip_path"] = rtxctl.parse_c6000_option("chip_path", "chip")
+        opts["idle"] = rtxctl.parse_c6000_option("idle", "outer")
+        rtxctl.c6000_set_options(radio, opts)
+        # HOSTLINK_C6000_SET_OPTIONS: the settings without the first byte
+        self.assertEqual(radio.sent[-1], bytes([0x04, 1, 1, 0, 0, 3, 3, 2,
+                                                0]))
 
 
 def no_report(_name, _done, _total):

@@ -21,8 +21,10 @@ Modulator::Modulator()
     , outStream(-1)
     , outPath(-1)
     , rrc(RRC_TAPS_48K)
+    , rrcGain(RRC_GAIN)
     , txRunning(false)
     , invPhase(false)
+    , chipPath(false)
 {
 }
 
@@ -34,9 +36,11 @@ Modulator::~Modulator()
 void Modulator::init()
 {
 #ifdef CONFIG_YSF_CHIP
-    symbolOut.init();
-    txRunning = false;
-    return;
+    if (chipPath) {
+        symbolOut.init();
+        txRunning = false;
+        return;
+    }
 #endif
 
     basebandBuffer = std::make_unique<int16_t[]>(2 * HALF_SAMPLES);
@@ -48,12 +52,24 @@ void Modulator::init()
 #endif
 }
 
+void Modulator::setChipPath(const bool chip)
+{
+    chipPath = chip;
+}
+
+void Modulator::setDeviation(const uint16_t hz)
+{
+    rrcGain = RRC_GAIN * static_cast<float>(hz) / DEVIATION_HZ;
+}
+
 void Modulator::terminate()
 {
 #ifdef CONFIG_YSF_CHIP
-    symbolOut.terminate();
-    txRunning = false;
-    return;
+    if (chipPath) {
+        symbolOut.terminate();
+        txRunning = false;
+        return;
+    }
 #endif
 
     if (txRunning) {
@@ -72,8 +88,10 @@ bool Modulator::start()
         return true;
 
 #ifdef CONFIG_YSF_CHIP
-    txRunning = symbolOut.start();
-    return txRunning;
+    if (chipPath) {
+        txRunning = symbolOut.start();
+        return txRunning;
+    }
 #endif
 
     outPath = audioPath_request(SOURCE_MCU, SINK_RTX, PRIO_TX);
@@ -124,9 +142,11 @@ void Modulator::stop()
         return;
 
 #ifdef CONFIG_YSF_CHIP
-    symbolOut.stop();
-    txRunning = false;
-    return;
+    if (chipPath) {
+        symbolOut.stop();
+        txRunning = false;
+        return;
+    }
 #endif
 
     audioStream_stop(outStream);
@@ -148,13 +168,15 @@ void Modulator::invertPhase(const bool invert)
 void Modulator::sendHalf()
 {
 #ifdef CONFIG_YSF_CHIP
-    if (invPhase) {
-        for (auto &sym : symbols)
-            sym = -sym;
-    }
+    if (chipPath) {
+        if (invPhase) {
+            for (auto &sym : symbols)
+                sym = -sym;
+        }
 
-    symbolOut.write(symbols.data(), symbols.size());
-    return;
+        symbolOut.write(symbols.data(), symbols.size());
+        return;
+    }
 #endif
 
     if ((txRunning == false) || (audioPath_getStatus(outPath) != PATH_OPEN))
@@ -163,7 +185,7 @@ void Modulator::sendHalf()
     for (size_t i = 0; i < HALF_SAMPLES; i++) {
         float in = 0.0f;
         if ((i % SAMPLES_PER_SYMBOL) == 0)
-            in = symbols[i / SAMPLES_PER_SYMBOL] * RRC_GAIN;
+            in = symbols[i / SAMPLES_PER_SYMBOL] * rrcGain;
 
         float out = rrc(in);
 #if defined(PLATFORM_MD3x0) || defined(PLATFORM_MDUV3x0)

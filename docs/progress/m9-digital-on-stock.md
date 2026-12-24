@@ -20,7 +20,12 @@ Built and tested on the host; nothing flashed or transmitted.
 default); set with `-D`, or in the MD-UV3x0 `hwconfig.h`, they put M17 and
 System Fusion in the mode cycle of `openrtx_mduv3x0p` (no mod), turn on the
 M8 drivers (`CONFIG_HRC6000_SYMBOLS`, `CONFIG_HRC6000_FMCOPY`) and
-`CONFIG_CHIP_MODEM`. The mod builds ignore them.
+`CONFIG_CHIP_MODEM`. On the mod builds they add the chip path next to the
+MCU path, chosen at run time by a debug setting (MCU by default).
+
+Round 2 (settings, on top of `98781687`): the deviations of M17, YSF and
+DMR and the undecided constants of M8 and M9 are menu settings, today's
+values by default; see "Settings" below.
 
 Size (`arm-miosix-eabi-size`, text / data / bss, against `679dce02`):
 - Flags off: `openrtx_mduv3x0p` 403824 / 1968 / 56544, +8 B text (the
@@ -40,17 +45,60 @@ every commit builds `openrtx_linux`, `openrtx_mduv3x0p` and `_mod`, flags
 off and on. Host link checked on the emulator: `rtxctl.py c6000 status`
 answers ENOTSUP there, as on any build without the flags.
 
+Round 2 sizes (text / bss, against `98781687`):
+- Flags off: `openrtx_mduv3x0p` 404640 / 56568 (+816 text: the deviation
+  settings, their menu entries and host link ops); `_mod` 436444 / 73744
+  (+1016).
+- Flags on, `openrtx_mduv3x0p` 437260 / 62720 (+3952 against 433308:
+  options, menu, and the MCU path now linked beside the chip path);
+  `_mod` with the flags (new: chip path selectable) 443608 / 73936.
+- `size_report.py` passes on all four; every commit `889fc97c..b33551be`
+  builds `openrtx_linux`, `_mduv3x0p` and `_mod`, flags off and on.
+- Tests: `meson test` 39/39 (new cases in `C6000_slots` and
+  `C6000_halves`), `test_rtxctl.py` 20/20, `test_size_report.py`.
+- Emulator: `rtxctl.py c6000 deviation m17|ysf|dmr [hz|default]` reads and
+  writes the settings, ERANGE above 4000 Hz, kept across a restart;
+  `c6000 options` and `status` ENOTSUP there (no modem).
+
 ## In progress
 
-Nothing: M9 is complete up to the radio checks and the open questions.
+Nothing: round 2 is complete up to the radio checks.
 
 ## Next step
 
-The radio checks below (approval needed). Then the mod-build setting
-(chip path or analog path, spec "Behaviour"), not done: it needs a
-`settings_t` field at the end, a menu entry with strings in every language
-table, the routers of `audio_MDx.cpp` on the mod builds and a runtime
-choice in the modulators and demodulators, which now choose at build time.
+The radio checks below (approval needed), trying the setting variants.
+At the merge onto `mduv3x0p`: `settings_t` gets fields from other
+branches too (the settings-candidates branch); keep every branch's fields
+in merge order at the end, and re-check the SOURCE_RTX note below, now
+that the mod builds route through the C6000 drivers as well.
+
+## Settings (round 2)
+
+All appended at the end of `settings_t`, checked at boot (out-of-range
+deviations and a gain of 0 read from an older block fall back to the
+defaults), passed to the rtx thread in `rtxStatus`. Menu: Settings > Radio,
+after Pulse PA Lead; the debug ones are prefixed "Dbg" (there is no debug
+section). Names are literals, as the other radio settings; no string table
+entries, so `stringsTable_t` is unchanged. Host link: 0x65 ops 0x01 to 0x04.
+
+| Setting | Default | Variants | Where |
+|---|---|---|---|
+| M17 Deviation | 2400 Hz | keys 1-5: 2400, 2200, 2600, 2000, 2800; arrows 10 Hz, # + arrows 100 Hz; 1000-4000 | chip path (Mod1/Mod2 scale) and MCU path (RRC gain) |
+| YSF Deviation | 2700 Hz | 2700, 1800, 2400, 3000, 2000 | both paths; the chip one / 0.946 |
+| DMR Deviation | 1944 Hz | 1944, 1800, 2100, 1700, 2300 | the HR_C6000 I/Q pair, scaled from the calibration |
+| Dbg Modem Path | MCU | Chip / MCU; mod builds with the chip flags only | M17 and YSF, switched outside TX |
+| Dbg RX Inv VHF / UHF | Off / Off | On / Off | chip path RX, by the RX band |
+| Dbg TX Invert | Off | On / Off | chip path symbols |
+| Dbg RX Gain | x3 | x1 - x7 | `sample8k()` |
+| Dbg Idle Syms | +1 -1 | +1, -1, +3 -3 | C6000 symbol TX idle and padding |
+| Dbg Dibits | ETSI | Binary, Gray, Swapped | C6000 TX RAM packing |
+| Dbg IRQ Timeout | 200 ms | 100, 400, 800 ms | symbol TX end and FM copy restart |
+
+Questions that became settings: 1 (YSF deviation), 3 (FM copy polarity per
+band), 4 (FM copy gain), and from M8 the dibit map and the idle pattern
+(its radio check 9) and the 200 ms timeouts. Left as constants: the PA
+interrupt (2) and the drain (idle, idle, end), RF's sequence, and the
+block sizes, which are the chip's.
 
 ## Done
 
@@ -125,24 +173,30 @@ there is no clash. Later, the M7 tap's 8 to 24 kHz FIR could replace
 - After a symbol TX the FM copy is set up again by the next receive stream
   start (RF 10.6, 0x40 = 0xC3); `stopAnalogTx()` is skipped in the chip
   modes, as nothing started it.
-- YSF deviation 2700 Hz, as our MCU-path `YSF::Modulator`, so both paths
-  send the same; see open question 1.
-- Host link deviation set holds until restart (not a setting yet).
+- YSF deviation 2700 Hz by default, as our MCU-path `YSF::Modulator`, so
+  both paths send the same; 1800 is variant 2 of the setting.
+- Round 2: the path is chosen before `init()` of the modulators and
+  demodulators; the OpMode disables and enables itself when the setting
+  changes outside TX. On stock builds (`CONFIG_CHIP_MODEM_ONLY`) the
+  threads force it to the chip, the menu entry is hidden.
+- The deviation of the MCU path scales the RRC gain by setting / default:
+  the analog chain after it is uncalibrated, so the default stays the
+  reference.
+- `chipModem_setDeviation()` is gone: the host link writes the settings,
+  the radio driver reads them from `rtxStatus` like any configuration.
 
 ## Open questions
 
 1. YSF deviation: the spec (`hrc6000-symbol-tx.md`) says "C4FM 1800 /
-   0.946"; our `YSF::Modulator` sends 2700 Hz (MMDVM level ratio). The chip
-   path uses 2700 / 0.946 for now; which is right? `rtxctl.py c6000
-   deviation ysf 1800` tries the other on the radio.
+   0.946"; our `YSF::Modulator` sends 2700 Hz (MMDVM level ratio). Now a
+   setting (default 2700, variant 1800): to settle on the radio.
 2. Event mask bit: 3.3a allocates event codes but not `SET_EVENTS` mask
    bits; M9 took 0x80 (the others were 0x01-0x10). Please allocate it
    centrally.
 3. FM copy polarity: assumed not inverted on either band (RF 10.6:
-   positive is above the carrier). DB2OE notes an inversion by first LO
-   side; verify per band.
-4. FM copy level against the ADC path: unknown counts per kHz; the × 3 of
-   `sample8k()` saturates at full scale.
+   positive is above the carrier). Now settings per band (Dbg RX Inv).
+4. FM copy level against the ADC path: unknown counts per kHz. Now a
+   setting (Dbg RX Gain, x3 default).
 5. Microphone over I2S during symbol TX: 0x22 = 0x86 starts the chip's
    encoder with I2S; whether the mic samples keep flowing is not
    documented to us.
@@ -163,7 +217,11 @@ All need the user's approval; nothing was flashed or transmitted. With
 5. txDisable or a mode change during TX: carrier off at once (disarm).
 6. Long transmissions: `c6000 status` underruns stay 0 (mic clock against
    the chip's).
-7. RX polarity on VHF and UHF (open question 3), and level (question 4).
+7. RX polarity on VHF and UHF and RX gain: try the Dbg settings.
+10. Round 2: each setting variant on the SDR (deviation per mode, DMR
+    included; idle pattern and dibits, which a wrong map shows as a
+    scrambled constellation); on a mod radio with the flags, switching
+    Dbg Modem Path while receiving and the MCU path unchanged with it off.
 8. FM, DMR and the M17 SMS after M17/YSF sessions (close into our FM
    set-up).
 9. The M8 checks of `docs/progress/m8-hrc6000.md`, which these cover in

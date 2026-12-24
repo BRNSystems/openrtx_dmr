@@ -123,6 +123,46 @@ TEST_CASE("C6000 slots: symbol packing", "[c6000][symtx]")
         REQUIRE(b == out[1]);
 }
 
+TEST_CASE("C6000 slots: dibit maps and idle patterns from the settings",
+          "[c6000][symtx]")
+{
+    const int16_t symbols[] = { 3, 1, -1, -3, 0, 0, 0, 0 };
+    uint8_t out[2];
+
+    C6000Slots::pack(symbols, 8, out, CHIP_DIBITS_BINARY, CHIP_IDLE_PLUS1);
+    REQUIRE(out[0] == 0xE4); // 11 10 01 00
+    REQUIRE(out[1] == 0xAA); // +1 +1 +1 +1
+
+    C6000Slots::pack(symbols, 8, out, CHIP_DIBITS_GRAY, CHIP_IDLE_MINUS1);
+    REQUIRE(out[0] == 0xB4); // 10 11 01 00
+    REQUIRE(out[1] == 0x55); // -1 -1 -1 -1
+
+    C6000Slots::pack(symbols, 8, out, CHIP_DIBITS_SWAPPED, CHIP_IDLE_OUTER);
+    REQUIRE(out[0] == 0x87); // 10 00 01 11
+    REQUIRE(out[1] == 0xBB); // +3 -3 +3 -3
+
+    uint8_t idle[3];
+    C6000Slots::packIdle(idle, sizeof(idle), CHIP_DIBITS_SWAPPED,
+                         CHIP_IDLE_OUTER);
+    for (uint8_t b : idle)
+        REQUIRE(b == out[1]);
+}
+
+TEST_CASE("C6000 slots: interrupt timeout from the settings",
+          "[c6000][symtx]")
+{
+    C6000Slots slots;
+    slots.setTimeout(800);
+    slots.reset(1000);
+
+    REQUIRE_FALSE(slots.expire(1800));
+    REQUIRE(slots.expire(1801));
+
+    // Kept for the next session
+    slots.reset(2000);
+    REQUIRE_FALSE(slots.expire(2800));
+}
+
 TEST_CASE("C6000 slots: modulation scaling", "[c6000][symtx]")
 {
     uint8_t out;

@@ -37,7 +37,11 @@ OpMode_M17::OpMode_M17() : startRx(false), startTx(false), locked(false),
                            invertTxPhase(false), invertRxPhase(false),
                            smsFrameCount(0), smsFrameIndex(0), packetTx(false)
 {
-
+    #ifdef CONFIG_CHIP_MODEM_ONLY
+    chipPath = true;
+    #elif defined(CONFIG_CHIP_MODEM)
+    chipPath = false;
+    #endif
 }
 
 OpMode_M17::~OpMode_M17()
@@ -48,6 +52,10 @@ OpMode_M17::~OpMode_M17()
 void OpMode_M17::enable()
 {
     codec_init();
+    #ifdef CONFIG_M17_CHIP
+    modulator.setChipPath(chipPath);
+    demodulator.setChipPath(chipPath);
+    #endif
     modulator.init();
     demodulator.init();
     locked       = false;
@@ -74,6 +82,28 @@ void OpMode_M17::disable()
     modulator.terminate();
     demodulator.terminate();
 }
+
+#ifdef CONFIG_M17_CHIP
+void OpMode_M17::chipSettings(const rtxStatus_t *const status)
+{
+    const bool chip = (status->chipPath != 0);
+    if ((chip != chipPath) && (status->opStatus != TX))
+    {
+        disable();
+        chipPath = chip;
+        enable();
+    }
+
+    if (chipPath == false)
+        return;
+
+    const hwInfo_t *hwinfo = platform_getHwInfo();
+    const bool vhf = (status->rxFrequency <= (hwinfo->vhf_maxFreq * 1000000U));
+    invertTxPhase = (status->chipTxInvert != 0);
+    invertRxPhase = (vhf ? status->chipRxInvVhf : status->chipRxInvUhf) != 0;
+    demodulator.setChipGain(status->chipRxGain);
+}
+#endif
 
 void OpMode_M17::update(rtxStatus_t *const status, const bool newCfg)
 {
@@ -103,9 +133,12 @@ void OpMode_M17::update(rtxStatus_t *const status, const bool newCfg)
     #endif
 
     #ifdef CONFIG_M17_CHIP
-    // The radio's own modem: no inverting analog stage on either side
-    invertTxPhase = false;
-    invertRxPhase = false;
+    // The radio's own modem: inverted as set, by default not at all
+    chipSettings(status);
+    #endif
+
+    #ifdef CONFIG_DEVIATION_SETTINGS
+    modulator.setDeviation(status->m17DeviationHz);
     #endif
 
     // Main FSM logic

@@ -34,6 +34,13 @@ extern const struct audioDriver C6000_fmrx_audio_driver;
 void C6000fmrx_stats(struct chipModemStats *stats);
 
 /**
+ * Set the time without an FM copy event after which the copy is restarted.
+ *
+ * @param ms: timeout, in ms.
+ */
+void C6000fmrx_setTimeout(const uint32_t ms);
+
+/**
  * Driver task: serves the FM copy events. To be called every 1 ms from the
  * HR_C6000 audio thread.
  */

@@ -99,6 +99,26 @@
 
 #define SQUELCH_SHOW_MS 2000 ///< Squelch on the mode line after a change.
 
+#ifdef CONFIG_DEVIATION_SETTINGS
+/*
+ * Deviations to test, picked with the keys 1 to 5; the arrows step by
+ * DEVIATION_FINE_HZ, by DEVIATION_STEP_HZ with # held. The first of each is
+ * the default.
+ */
+#define DEVIATION_FINE_HZ 10U
+#define DEVIATION_STEP_HZ 100U
+#define DEVIATION_VARIANTS 5U
+static const uint16_t m17Deviations[DEVIATION_VARIANTS] = {
+    2400, 2200, 2600, 2000, 2800,
+};
+static const uint16_t ysfDeviations[DEVIATION_VARIANTS] = {
+    2700, 1800, 2400, 3000, 2000,
+};
+static const uint16_t dmrDeviations[DEVIATION_VARIANTS] = {
+    1944, 1800, 2100, 1700, 2300,
+};
+#endif
+
 #ifdef CONFIG_SMS_HISTORY
 /*
  * Messenger transports, in the order of the transport list.
@@ -350,6 +370,23 @@ const char *settings_radio_items[] =
 #if defined(CONFIG_OOK) || defined(CONFIG_CW)
     "Pulse PA Hold",
     "Pulse PA Lead",
+#endif
+#ifdef CONFIG_DEVIATION_SETTINGS
+    "M17 Deviation",
+    "YSF Deviation",
+    "DMR Deviation",
+#endif
+#ifdef CONFIG_CHIP_MODEM
+#ifndef CONFIG_CHIP_MODEM_ONLY
+    "Dbg Modem Path",
+#endif
+    "Dbg RX Inv VHF",
+    "Dbg RX Inv UHF",
+    "Dbg TX Invert",
+    "Dbg RX Gain",
+    "Dbg Idle Syms",
+    "Dbg Dibits",
+    "Dbg IRQ Timeout",
 #endif
 };
 
@@ -2448,6 +2485,51 @@ static void _ui_hostRequest(bool *sync_rtx)
 }
 #endif
 
+#ifdef CONFIG_DEVIATION_SETTINGS
+/*
+ * A deviation edited with the keys: a variant, or a step.
+ */
+static uint16_t _ui_editDeviation(const uint16_t hz, const uint16_t *variants,
+                                  kbd_msg_t msg)
+{
+    const uint16_t step = (msg.keys & KEY_HASH) ? DEVIATION_STEP_HZ
+                                                : DEVIATION_FINE_HZ;
+    uint16_t value = hz;
+
+    if (input_isNumberPressed(msg)) {
+        const uint8_t n = input_getPressedNumber(msg);
+        if ((n >= 1) && (n <= DEVIATION_VARIANTS))
+            value = variants[n - 1];
+    } else if (msg.keys & (KEY_UP | KEY_RIGHT | KNOB_RIGHT)) {
+        value += step;
+    } else if (msg.keys & (KEY_DOWN | KEY_LEFT | KNOB_LEFT)) {
+        value -= step;
+    }
+
+    if ((value < DEVIATION_MIN_HZ) || (value > DEVIATION_MAX_HZ))
+        return hz;
+
+    return value;
+}
+#endif
+
+#ifdef CONFIG_CHIP_MODEM
+/*
+ * A debug option of the radio's modem cycled with the arrows, 0 to max.
+ */
+static uint8_t _ui_cycleOption(const uint8_t value, const uint8_t max,
+                               kbd_msg_t msg)
+{
+    if (msg.keys & (KEY_UP | KEY_RIGHT | KNOB_RIGHT))
+        return (value >= max) ? 0 : value + 1;
+
+    if (msg.keys & (KEY_DOWN | KEY_LEFT | KNOB_LEFT))
+        return (value == 0) ? max : value - 1;
+
+    return value;
+}
+#endif
+
 void ui_updateFSM(bool *sync_rtx)
 {
 #ifdef CONFIG_SMS_HISTORY
@@ -3762,6 +3844,84 @@ void ui_updateFSM(bool *sync_rtx)
                             state.settings.pulse_pa_lead_ms = lead;
                             break;
                         }
+#endif
+#ifdef CONFIG_DEVIATION_SETTINGS
+                        // Copies: settings_t is packed
+                        case R_M17_DEVIATION: {
+                            uint16_t hz = state.settings.m17_deviation_hz;
+                            hz = _ui_editDeviation(hz, m17Deviations, msg);
+                            state.settings.m17_deviation_hz = hz;
+                            *sync_rtx = true;
+                            break;
+                        }
+                        case R_YSF_DEVIATION: {
+                            uint16_t hz = state.settings.ysf_deviation_hz;
+                            hz = _ui_editDeviation(hz, ysfDeviations, msg);
+                            state.settings.ysf_deviation_hz = hz;
+                            *sync_rtx = true;
+                            break;
+                        }
+                        case R_DMR_DEVIATION: {
+                            uint16_t hz = state.settings.dmr_deviation_hz;
+                            hz = _ui_editDeviation(hz, dmrDeviations, msg);
+                            state.settings.dmr_deviation_hz = hz;
+                            *sync_rtx = true;
+                            break;
+                        }
+#endif
+#ifdef CONFIG_CHIP_MODEM
+#ifndef CONFIG_CHIP_MODEM_ONLY
+                        case R_CHIP_PATH:
+                            state.settings.chip_path =
+                                _ui_cycleOption(state.settings.chip_path, 1,
+                                                msg);
+                            *sync_rtx = true;
+                            break;
+#endif
+                        case R_CHIP_RX_INV_VHF:
+                            state.settings.chip_rx_inv_vhf =
+                                _ui_cycleOption(state.settings.chip_rx_inv_vhf,
+                                                1, msg);
+                            *sync_rtx = true;
+                            break;
+                        case R_CHIP_RX_INV_UHF:
+                            state.settings.chip_rx_inv_uhf =
+                                _ui_cycleOption(state.settings.chip_rx_inv_uhf,
+                                                1, msg);
+                            *sync_rtx = true;
+                            break;
+                        case R_CHIP_TX_INVERT:
+                            state.settings.chip_tx_invert =
+                                _ui_cycleOption(state.settings.chip_tx_invert,
+                                                1, msg);
+                            *sync_rtx = true;
+                            break;
+                        case R_CHIP_RX_GAIN: {
+                            // 1 to 7: cycled as 0 to 6
+                            uint8_t gain = state.settings.chip_rx_gain - 1;
+                            gain = _ui_cycleOption(gain, 6, msg);
+                            state.settings.chip_rx_gain = gain + 1;
+                            *sync_rtx = true;
+                            break;
+                        }
+                        case R_CHIP_IDLE:
+                            state.settings.chip_idle =
+                                _ui_cycleOption(state.settings.chip_idle, 3,
+                                                msg);
+                            *sync_rtx = true;
+                            break;
+                        case R_CHIP_DIBITS:
+                            state.settings.chip_dibits =
+                                _ui_cycleOption(state.settings.chip_dibits, 3,
+                                                msg);
+                            *sync_rtx = true;
+                            break;
+                        case R_CHIP_TIMEOUT:
+                            state.settings.chip_timeout =
+                                _ui_cycleOption(state.settings.chip_timeout, 3,
+                                                msg);
+                            *sync_rtx = true;
+                            break;
 #endif
                         default:
                             state.ui_screen = SETTINGS_RADIO;

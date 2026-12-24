@@ -42,6 +42,9 @@ enum Mod17Flags {
 /* Beep volume apart from the speaker, platform_setBeepVolume() */
 #define CONFIG_BEEP_VOLUME
 
+/* Deviation of the digital modes set in the menu, core/settings.h */
+#define CONFIG_DEVIATION_SETTINGS
+
 #ifdef __cplusplus
 }
 #endif

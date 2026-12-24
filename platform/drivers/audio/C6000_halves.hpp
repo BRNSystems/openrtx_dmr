@@ -55,8 +55,16 @@ public:
                    const uint16_t last1);
 
     /**
-     * Check the stall timeout: no event for STALL_MS. The timer restarts,
-     * so a stall is reported once per STALL_MS.
+     * Set the stall timeout, STALL_MS until set. It is kept across
+     * sessions.
+     *
+     * @param ms: timeout, in ms.
+     */
+    void setStallTime(const uint32_t ms);
+
+    /**
+     * Check the stall timeout: no event for the stall time. The timer
+     * restarts, so a stall is reported once per stall time.
      *
      * @param now: current time, in ms.
      * @return true if the copy has stalled and must be restarted.
@@ -68,6 +76,7 @@ public:
 
 private:
     uint32_t lastEvent; ///< Time of the last event or restart, ms.
+    uint32_t stallMs;   ///< Stall timeout, ms.
     uint16_t prev0;     ///< Last sample of half 0 at the previous event.
     uint16_t prev1;     ///< Last sample of half 1 at the previous event.
     uint8_t lastHalf;   ///< Half found at the previous event.

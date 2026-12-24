@@ -21,6 +21,9 @@
 #include "core/nvmem_device.h"
 #include <errno.h>
 #endif
+#ifdef CONFIG_DEVIATION_SETTINGS
+#include "core/settings.h"
+#endif
 #ifdef CONFIG_CHIP_MODEM
 #include "drivers/audio/C6000_fmrx.h"
 #include "drivers/audio/C6000_slots.hpp"
@@ -345,12 +348,29 @@ static uint16_t apcDriveFromConfig()
     return static_cast<uint16_t>(clampApc(apc) * 0xFFU);
 }
 
+#ifdef CONFIG_DEVIATION_SETTINGS
+/*
+ * A modulation value calibrated for the DMR deviation, scaled to targetHz.
+ */
+static uint8_t scaleMod(const uint8_t cal, const uint16_t targetHz)
+{
+    const uint32_t value = ((uint32_t) cal * targetHz
+                            + (DEVIATION_DMR_HZ / 2)) / DEVIATION_DMR_HZ;
+
+    return (value > UINT8_MAX) ? UINT8_MAX : static_cast<uint8_t>(value);
+}
+#endif
+
 /*
  * Modes sent through the HR_C6000's own modem and received from its FM copy
  * (docs/specs/digital-on-stock.md).
  */
 static bool chipModem(const uint8_t mode)
 {
+#ifdef CONFIG_CHIP_MODEM
+    if (config->chipPath == 0)
+        return false;
+#endif
 #ifdef CONFIG_M17_CHIP
     if (mode == OPMODE_M17)
         return true;
@@ -374,18 +394,14 @@ static pthread_mutex_t symbolPaMutex = PTHREAD_MUTEX_INITIALIZER;
 static bool symbolPaArmed;
 
 /*
- * Outer symbol deviation: M17 2400 Hz; System Fusion 2700 Hz, as the MCU
- * path sends it (YSF::Modulator). Through the chip, C4FM targets the
- * deviation divided by 0.946 (modem-hrc6000.md 10.3, docs/hardware-facts.md
- * section 4). Set from the host link until the next restart.
+ * Outer symbol deviation, from the settings (core/settings.h). Through the
+ * chip, C4FM targets the deviation divided by 0.946 (modem-hrc6000.md 10.3,
+ * docs/hardware-facts.md section 4).
  */
-static constexpr uint16_t M17_DEVIATION_HZ = 2400;
-static constexpr uint16_t YSF_DEVIATION_HZ = 2700;
 static constexpr uint32_t C4FM_CORRECTION = 946; ///< Per mille.
-static constexpr uint16_t DEVIATION_MIN_HZ = 500;
-static constexpr uint16_t DEVIATION_MAX_HZ = 5000;
-static uint16_t m17Deviation = M17_DEVIATION_HZ;
-static uint16_t ysfDeviation = YSF_DEVIATION_HZ;
+
+/// Modem interrupt timeouts, ms, indexed by enum chipTimeout.
+static constexpr uint32_t chipTimeoutMs[] = { 200, 100, 400, 800 };
 
 static void symbolPaKey(const bool on)
 {
@@ -411,14 +427,27 @@ static void symbolPaArm(const bool arm)
     pthread_mutex_unlock(&symbolPaMutex);
 }
 
-static uint16_t *chipDeviation(const uint8_t mode)
+static uint16_t chipDeviation(const uint8_t mode)
 {
-    return (mode == OPMODE_M17) ? &m17Deviation : &ysfDeviation;
+    return (mode == OPMODE_M17) ? config->m17DeviationHz
+                                : config->ysfDeviationHz;
 }
 
 static uint16_t chipDefaultDeviation(const uint8_t mode)
 {
-    return (mode == OPMODE_M17) ? M17_DEVIATION_HZ : YSF_DEVIATION_HZ;
+    return (mode == OPMODE_M17) ? DEVIATION_M17_HZ : DEVIATION_YSF_HZ;
+}
+
+/*
+ * Options of the modem chosen in the settings, to test them on the radio.
+ */
+static void chipOptions()
+{
+    const uint32_t timeout = chipTimeoutMs[config->chipTimeout];
+
+    C6000symtx_setFormat(config->chipDibits, config->chipIdle);
+    C6000symtx_setTimeout(timeout);
+    C6000fmrx_setTimeout(timeout);
 }
 
 /*
@@ -439,7 +468,7 @@ static int chipModPair(const uint8_t mode, uint8_t *mod2, uint8_t *mod1)
     uint8_t dmrMod1 = interpCalParameter(config->txFrequency, cal->txFreq,
                                          cal->sendQrange, count);
 
-    uint32_t target = *chipDeviation(mode);
+    uint32_t target = chipDeviation(mode);
     if (mode != OPMODE_M17)
         target = (target * 1000 + (C4FM_CORRECTION / 2)) / C4FM_CORRECTION;
 
@@ -461,24 +490,11 @@ int chipModem_getDeviation(const uint8_t mode, struct chipModemDeviation *dev)
         return -ENOTSUP;
 
     memset(dev, 0, sizeof(*dev));
-    dev->targetHz = *chipDeviation(mode);
+    dev->targetHz = chipDeviation(mode);
     dev->defaultHz = chipDefaultDeviation(mode);
     if (currTxBand != BND_NONE)
         dev->clipped = (chipModPair(mode, &dev->mod2, &dev->mod1) < 0) ? 1 : 0;
 
-    return 0;
-}
-
-int chipModem_setDeviation(const uint8_t mode, const uint16_t targetHz)
-{
-    if (chipModem(mode) == false)
-        return -ENOTSUP;
-
-    uint16_t hz = (targetHz == 0) ? chipDefaultDeviation(mode) : targetHz;
-    if ((hz < DEVIATION_MIN_HZ) || (hz > DEVIATION_MAX_HZ))
-        return -ERANGE;
-
-    *chipDeviation(mode) = hz;
     return 0;
 }
 #endif
@@ -1002,9 +1018,19 @@ void radio_updateConfiguration()
      * carrier drifted after each TX start. The offset registers set by
      * setModOffset() keep it on frequency.
      */
+#ifdef CONFIG_DEVIATION_SETTINGS
+    // The calibration gives 1944 Hz (docs/hardware-facts.md section 4)
+    if (rtx_isDmrMode(config->opMode)) {
+        I = scaleMod(I, config->dmrDeviationHz);
+        Q = scaleMod(Q, config->dmrDeviationHz);
+    }
+#endif
+
 #ifdef CONFIG_CHIP_MODEM
-    if (chipModem(config->opMode))
+    if (chipModem(config->opMode)) {
         chipModPair(config->opMode, &I, &Q);
+        chipOptions();
+    }
 #endif
 
     const bool carrierKeying =
