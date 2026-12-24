@@ -34,15 +34,34 @@ symbols. Nothing here writes the radio's flash, and nothing formats at boot.
 
 ## Resume here
 
-- Done: all of stage 1, committed; full test suite passes at the branch tip.
+- Done: all of stage 1, committed; every commit builds and passes alone
+  (see "Bisectability" below).
 - In progress: nothing.
-- Next step: build and test each commit alone (bisectability): for each
-  commit from `89802ffc..m11-littlefs`, `meson compile -C build_linux
-  openrtx_linux` and `meson test -C build_linux` in the devcontainer. Only
-  the tip was run in full; the intermediate commits were built while being
-  made, but not re-run after the fixup of the host link commit.
-- Then: the user's answers to the open questions below, and the review
-  session against the references.
+- Next step: the user's answers to the open questions below, then the
+  review session against the references.
+
+## Bisectability (2026-12-24)
+
+Each commit of `89802ffc..m11-littlefs` checked out alone in a scratch
+worktree and built in the devcontainer (`ghcr.io/openrtx/openrtx-devcontainer`):
+`meson compile openrtx_linux` and `meson test` in a Linux build dir,
+`openrtx_mduv3x0p_mod` with `cross_cm4.txt` for each commit touching code,
+`scripts/test_rtxctl.py` for the scripts commit. Build dirs were reused
+from one commit to the next (meson reconfigures on each change). No fixup
+was needed.
+
+| Commit | openrtx_linux | meson test | mduv3x0p_mod | test_rtxctl |
+|---|---|---|---|---|
+| `89802ffc` (base) | pass | 37/37 | pass | 14 pass |
+| `c6d2f142` docs: specs | pass | 37/37 | n/a | n/a |
+| `66a3ad24` build: littlefs | pass | 37/37 | pass | n/a |
+| `64a5b991` linux: NVM area | pass | 37/37 | pass | n/a |
+| `287eebb6` core: fs | pass | 38/38 | pass | n/a |
+| `5806ae2e` core: log | pass | 39/39 | pass | n/a |
+| `a1bc20f4` core: mount, flush | pass | 39/39 | pass | n/a |
+| `5582b9ca` core: host link files | pass | 40/40 | pass | n/a |
+| `fada5933` scripts: rtxctl | pass | 40/40 | n/a | 24 pass |
+| `dd7bcc0d` docs | pass | 40/40 | n/a | n/a |
 
 ## Tests
 
