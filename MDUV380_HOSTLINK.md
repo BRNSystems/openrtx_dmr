@@ -547,8 +547,10 @@ It reads the codeplug over the host link (`CPS_READ`), saves
 radio. `export-codeplug DIR` saves the two files without touching the
 radio; `scripts/rtxc_editor.py` edits `codeplug.rtxc`.
 
-The TYT user database (DMR ID to name) does not come along. The inbox
-stays in RAM while a volume is mounted. To go back to the stock firmware:
+The TYT user database (DMR ID to name) does not come along: build a new
+one on the PC (2.15a). On the first boot with a volume the settings move
+from the MCU sector into `/sys/settings.bin`, and received messages go to
+`/sms/inbox/` files (2.15a). To go back to the stock firmware:
 
 ```sh
 scripts/rtxctl.py restore backups/2026-12-24 "External flash" --yes
@@ -556,6 +558,30 @@ scripts/rtxctl.py restore backups/2026-12-24 "External flash" --yes
 
 which unmounts the volume first; the radio refuses raw NVM writes to the
 flash while a volume is mounted.
+
+### 2.14a Settings, inbox and DMR users in files
+
+With a volume mounted ([docs/specs/storage-on-fs.md](docs/specs/storage-on-fs.md)):
+
+- `/sys/settings.bin`: settings and VFO, saved a few seconds after a
+  change. Taken once from the MCU settings sector, which stays as it was
+  (without a volume the radio saves there as before). A file that does not
+  check is renamed `/sys/settings.bad` and the radio starts from the
+  sector or the defaults. `rtxctl.py get /sys/settings.bin` keeps a copy.
+- `/sms/inbox/00` to `3F`: the received messages, one file per 36.
+- `/db/users.bin`: the DMR user database; during a DMR call the main
+  screen shows the caller's callsign and name instead of the ID.
+
+```sh
+scripts/rtxctl.py userdb-build user.csv users.bin --prefix 231   # on the PC
+scripts/rtxctl.py userdb-import user.csv --prefix 231,262        # to the radio
+```
+
+The CSV is radioid.net's `user.csv` (or any CSV with `RADIO_ID`,
+`CALLSIGN` and `FIRST_NAME` columns). Each user takes 24 bytes; the whole
+world (about 300 000 users) is 7 MB and slow to copy at 256 bytes per
+command, so `--prefix` (IDs starting with these digits, the country code)
+or `--limit` keep it small. `rtxctl.py rm /db/users.bin` removes it.
 
 ### 2.15 Scripting
 
