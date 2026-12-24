@@ -19,7 +19,9 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   `.claude/worktrees/`): the recorder screen (record, pause, play, send,
   time, level), Settings > Recorder menu over the existing setting ids,
   play/send from Files; then 4b USB sound card, 4c noise squelch, 5
-  pager-ook. Helpers, committed in `scripts/` (merge `882dd258`):
+  pager-ook, 6 modem file transfer, 7 codeplug on the radio, 8 on-radio
+  help (help key combination on every screen and entry, Help menu with
+  how-tos, voice prompts; texts from settings_help.c). Helpers, committed in `scripts/` (merge `882dd258`):
   `devcontainer.sh <cmd>`, `build_all.sh <worktree> [step]` (14 targets
   + tests, logs in `<worktree>/build_logs/`), `emu_run.sh <worktree>
   <out> steps...` with `emu_drive.py` (steps `cli:`, `put:`, `shot`,
