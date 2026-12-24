@@ -52,7 +52,9 @@ static uint16_t visitIndex;    // Channel index of visit
 static uint16_t tunedIndex;    // Channel index tuned, UINT16_MAX on a VFO
 static uint16_t priorityIndex; // Channel index of the priority channel
 static uint8_t list;           // enum scanList
+#ifdef CONFIG_SCAN
 static uint8_t reportState;    // enum scanReportState last published
+#endif
 static bool visitValid;        // visit holds the channel of visitPos
 static bool txInhibited;       // The scan disabled TX while it seeks
 
@@ -278,6 +280,8 @@ static void tune(const uint32_t pos)
  */
 static void publish(void)
 {
+// The report is in state only with CONFIG_SCAN
+#ifdef CONFIG_SCAN
     struct scanReport *r = &state.scanReport;
     uint8_t now = SCAN_REPORT_IDLE;
 
@@ -302,6 +306,7 @@ static void publish(void)
     r->rxFrequency = state.channel.rx_frequency;
     r->channel = tunedIndex;
     r->deleted = scan_deletedCount(&scan);
+#endif
 }
 
 /*
