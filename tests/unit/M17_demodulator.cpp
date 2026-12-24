@@ -20,6 +20,7 @@
 #include "protocols/M17/FrameDecoder.hpp"
 #include "protocols/M17/Synchronizer.hpp"
 #include "core/fir.hpp"
+#include "FmCopy.hpp"
 #include "M17Signal.hpp"
 
 // M17 demodulation constants
@@ -695,5 +696,32 @@ TEST_CASE("Demodulator keeps the signal level through a dropout",
         INFO("Frame " << f);
         if ((f < DROP_FRAME) || (s.frameStart[f] >= dropEnd))
             REQUIRE(received[f]);
+    }
+}
+
+TEST_CASE("Demodulator receives an 8 kHz baseband through sample8k",
+          "[m17][demodulator]")
+{
+    static constexpr size_t NUM_FRAMES = 12;
+
+    TestStream s = makeStream(NUM_FRAMES, 1500.0f);
+    std::vector<bool> received(NUM_FRAMES, false);
+    M17::Demodulator demod;
+    demod.init();
+
+    for (int16_t sample : FmCopy::baseband8k(s.baseband)) {
+        if (demod.sample8k(sample) == false)
+            continue;
+
+        const M17::frame_t &frame = demod.getFrame();
+        for (size_t f = 0; f < NUM_FRAMES; f++) {
+            if (frame == s.frames[f])
+                received[f] = true;
+        }
+    }
+
+    for (size_t f = 0; f < NUM_FRAMES; f++) {
+        INFO("Frame " << f);
+        REQUIRE(received[f]);
     }
 }

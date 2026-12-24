@@ -1381,10 +1381,11 @@ m17_metatext_test = executable('m17_metatext_test',
                  
 # Test signals shared by the M17 tests (tests/platform/M17Signal.hpp)
 m17_signal_src = ['tests/platform/NoisyChannel.cpp', 'tests/platform/M17Signal.cpp']
+fm_copy_src = ['tests/platform/FmCopy.cpp']
 m17_signal_inc = linux_inc + ['tests/platform']
 
 m17_demodulator_test = executable('m17_demodulator_test',
-                            sources: unit_test_src + m17_signal_src + ['tests/unit/M17_demodulator.cpp'],
+                            sources: unit_test_src + m17_signal_src + fm_copy_src + ['tests/unit/M17_demodulator.cpp'],
                             kwargs: unit_test_opts + {'include_directories' : m17_signal_inc})
 
 m17_rrc_test = executable('m17_rrc_test',
@@ -1480,8 +1481,8 @@ ysf_frame_test = executable('ysf_frame_test',
                             kwargs  : unit_test_opts)
 
 ysf_modem_test = executable('ysf_modem_test',
-                            sources : unit_test_src + ['tests/unit/ysf_modem.cpp'],
-                            kwargs  : unit_test_opts)
+                            sources : unit_test_src + fm_copy_src + ['tests/unit/ysf_modem.cpp'],
+                            kwargs  : unit_test_opts + {'include_directories' : m17_signal_inc})
 
 dmr_sms_test = executable('dmr_sms_test',
                           sources : unit_test_src + ['openrtx/src/protocols/data/dmr_data.c',
