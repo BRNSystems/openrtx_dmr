@@ -1,0 +1,389 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cerrno>
+#include <cstdint>
+#include <cstring>
+#include <set>
+#include <string>
+
+#include "core/foxhunt.h"
+#include "core/scan.h"
+#include "core/scope.h"
+#include "core/settings_table.h"
+#include "core/utils.h"
+#include "ui/ui_default.h"
+
+/*
+ * The setting ids are a protocol: this list pins every name to its id.
+ * Append new settings at the end, never edit or reorder the list.
+ */
+static const char *const NAMES[] = {
+    "brightness",
+    "contrast",
+    "sql_level",
+    "vox_level",
+    "utc_offset_30min",
+    "gps_enabled",
+    "callsign",
+    "display_timer",
+    "m17_can",
+    "vp_level",
+    "vp_phonetic",
+    "macro_latch",
+    "m17_can_rx",
+    "m17_dest",
+    "battery_icon",
+    "gps_set_time",
+    "m17_meta_text",
+    "dmr_id",
+    "dmr_tg_filter",
+    "dmr_cc_any",
+    "rtty_text",
+    "pocsag_ric",
+    "pocsag_baud",
+    "pocsag_text",
+    "ook1_name",
+    "ook1_code",
+    "ook1_pulse_us",
+    "ook1_repeats",
+    "ook1_protocol",
+    "ook1_argument",
+    "ook1_extra",
+    "ook1_configured",
+    "ook2_name",
+    "ook2_code",
+    "ook2_pulse_us",
+    "ook2_repeats",
+    "ook2_protocol",
+    "ook2_argument",
+    "ook2_extra",
+    "ook2_configured",
+    "ook3_name",
+    "ook3_code",
+    "ook3_pulse_us",
+    "ook3_repeats",
+    "ook3_protocol",
+    "ook3_argument",
+    "ook3_extra",
+    "ook3_configured",
+    "ook4_name",
+    "ook4_code",
+    "ook4_pulse_us",
+    "ook4_repeats",
+    "ook4_protocol",
+    "ook4_argument",
+    "ook4_extra",
+    "ook4_configured",
+    "ook_profile",
+    "rtty_sms",
+    "rtty_sms_source",
+    "rtty_sms_destination",
+    "rtty_sms_sequence",
+    "cw_text",
+    "cw_wpm",
+    "pocsag_own_ric",
+    "cw_keying",
+    "aprs_to",
+    "aprs_text",
+    "tx_power_level",
+    "tx_power_custom",
+    "pulse_pa_hold",
+    "pulse_pa_lead_ms",
+    "sql_dbm",
+    "rssi_offset_vhf",
+    "rssi_offset_uhf",
+    "tone_tail",
+    "tone_tail_ms",
+    "sstv_speaker",
+    "scope_step",
+    "scope_bins",
+    "scope_waterfall",
+    "fox_beep",
+    "fox_pitch",
+    "scope_wrap",
+    "scope_settle",
+    "scope_keep_first",
+    "scope_decay",
+    "scope_range",
+    "fox_volume",
+    "fox_top",
+    "fox_period",
+    "m17_deviation_hz",
+    "ysf_deviation_hz",
+    "dmr_deviation_hz",
+    "chip_path",
+    "chip_rx_invert_vhf",
+    "chip_rx_invert_uhf",
+    "chip_tx_invert",
+    "chip_rx_gain",
+    "chip_idle",
+    "chip_dibits",
+    "chip_timeout",
+    "scan_resume",
+    "scan_ptt",
+    "scan_priority_on_stop",
+    "scan_hang_100ms",
+    "scan_dwell_100ms",
+    "scan_lower_hz",
+    "scan_upper_hz",
+    "scan_priority",
+    "scan_priority_time_s",
+    "scan_skip",
+    "scan_guard_10ms",
+    "scan_listen_fm_10ms",
+    "scan_listen_tone_10ms",
+    "scan_listen_dmr_10ms",
+    "scan_listen_m17_10ms",
+    "scan_listen_ysf_10ms",
+    "dual_watch",
+    "dual_mode",
+    "dual_quiet_100ms",
+    "dual_interval_100ms",
+    "dual_vfo_b",
+    "dual_hang_100ms",
+    "dual_guard_10ms",
+    "dual_alert",
+    "dual_ptt",
+    "log_flush_rx",
+    "log_period",
+    "log_level",
+    "log_ring",
+    "fm_mic_gain_db",
+    "dmr_mic_gain",
+    "dmr_tx_shift_100hz",
+    "pocsag_tx_shift_100hz",
+    "ysf_preamble",
+    "sql_hysteresis",
+    "tone_tail_dcs",
+    "smeter_scale",
+    "long_press",
+    "usb_files_exit",
+    "bandplan_region",
+    "shift_auto",
+    "event_log",
+    "tx_status",
+    "tx_timer",
+    "m17_cmd_send",
+    "m17_cmd_length",
+    "m17_busy_wait",
+    "sstv_save",
+    "sstv_keep",
+    "screenshot_key",
+};
+
+static bool isNumber(const struct settingInfo *info)
+{
+    return (info->type == SETTING_INT) || (info->type == SETTING_UINT);
+}
+
+static int64_t minOf(const struct settingInfo *info)
+{
+    if (info->type == SETTING_UINT)
+        return (uint32_t)info->min;
+    return info->min;
+}
+
+static int64_t maxOf(const struct settingInfo *info)
+{
+    if (info->type == SETTING_UINT)
+        return (uint32_t)info->max;
+    return info->max;
+}
+
+/*
+ * Settings with a check beyond the range: left out of the range sweeps.
+ */
+static bool special(const uint16_t id)
+{
+    return (id == SETTING_POCSAG_BAUD) || (id == SETTING_SCAN_LOWER)
+        || (id == SETTING_SCAN_UPPER);
+}
+
+TEST_CASE("Settings table ids and names", "[settings]")
+{
+    REQUIRE(ARRAY_SIZE(NAMES) == SETTING_COUNT);
+    REQUIRE(settings_info(SETTING_COUNT) == nullptr);
+
+    std::set<std::string> seen;
+    for (uint16_t id = 0; id < SETTING_COUNT; id++) {
+        const struct settingInfo *info = settings_info(id);
+        REQUIRE(info != nullptr);
+        REQUIRE(info->name != nullptr);
+        INFO("id " << id);
+        REQUIRE(strcmp(info->name, NAMES[id]) == 0);
+        REQUIRE(strlen(info->name) < 32);
+        REQUIRE(seen.insert(info->name).second);
+        REQUIRE(info->type <= SETTING_BYTES);
+        if (isNumber(info)) {
+            REQUIRE(info->step >= 1);
+            REQUIRE(minOf(info) <= maxOf(info));
+        } else {
+            REQUIRE(info->max > 0);
+        }
+    }
+}
+
+TEST_CASE("Settings table ranges match the feature tables", "[settings]")
+{
+    REQUIRE(settings_info(SETTING_SCOPE_STEP)->max == scope_stepCount() - 1);
+    REQUIRE(settings_info(SETTING_SCOPE_BINS)->max
+            == scope_binCountCount() - 1);
+    REQUIRE(settings_info(SETTING_SCOPE_SETTLE)->max
+            == scope_settleCount() - 1);
+    REQUIRE(settings_info(SETTING_SCOPE_DECAY)->max == scope_decayCount() - 1);
+    REQUIRE(settings_info(SETTING_SCOPE_RANGE)->max == scope_rangeCount() - 1);
+    REQUIRE(settings_info(SETTING_FOX_PITCH)->max
+            == foxhunt_pitchRangeCount() - 1);
+    REQUIRE(settings_info(SETTING_FOX_VOLUME)->max
+            == foxhunt_volumeCount() - 1);
+    REQUIRE(settings_info(SETTING_FOX_TOP)->max == foxhunt_topCount() - 1);
+    REQUIRE(settings_info(SETTING_FOX_PERIOD)->max
+            == foxhunt_periodCount() - 1);
+    REQUIRE(settings_info(SETTING_TX_TIMER)->max == TX_TIMER_CHOICES - 1);
+    REQUIRE(settings_info(SETTING_M17_CMD_LENGTH)->max == M17_CMD_LENGTH_25);
+    REQUIRE(settings_info(SETTING_M17_BUSY_WAIT)->max == M17_BUSY_WAIT_10S);
+}
+
+TEST_CASE("Settings table defaults are in range", "[settings]")
+{
+    settings_t s = default_settings;
+
+    for (uint16_t id = 0; id < SETTING_COUNT; id++) {
+        const struct settingInfo *info = settings_info(id);
+        int64_t value;
+        if (isNumber(info) == false)
+            continue;
+        INFO(info->name);
+        REQUIRE(settings_getNumber(&s, id, &value) == 0);
+        // Default 4100, above the 12-bit DAC: the driver clamps it
+        if (id == SETTING_TX_POWER_CUSTOM)
+            continue;
+        REQUIRE(settings_setNumber(&s, id, value) == 0);
+    }
+}
+
+TEST_CASE("Settings table numbers hold their whole range", "[settings]")
+{
+    settings_t s = default_settings;
+
+    // Every field at its limit, then read back: a field too narrow for its
+    // range, or two ids on one field, show up here
+    for (int limit = 0; limit < 2; limit++) {
+        for (uint16_t id = 0; id < SETTING_COUNT; id++) {
+            const struct settingInfo *info = settings_info(id);
+            if ((isNumber(info) == false) || special(id))
+                continue;
+            int64_t value = limit ? maxOf(info) : minOf(info);
+            value -= (value - minOf(info)) % info->step;
+            INFO(info->name << " = " << value);
+            REQUIRE(settings_setNumber(&s, id, value) == 0);
+        }
+        for (uint16_t id = 0; id < SETTING_COUNT; id++) {
+            const struct settingInfo *info = settings_info(id);
+            if ((isNumber(info) == false) || special(id))
+                continue;
+            int64_t want = limit ? maxOf(info) : minOf(info);
+            want -= (want - minOf(info)) % info->step;
+            int64_t value;
+            INFO(info->name);
+            REQUIRE(settings_getNumber(&s, id, &value) == 0);
+            REQUIRE(value == want);
+        }
+    }
+}
+
+TEST_CASE("Settings table refuses values out of range", "[settings]")
+{
+    settings_t s = default_settings;
+
+    for (uint16_t id = 0; id < SETTING_COUNT; id++) {
+        const struct settingInfo *info = settings_info(id);
+        if ((isNumber(info) == false) || special(id))
+            continue;
+        INFO(info->name);
+        REQUIRE(settings_setNumber(&s, id, minOf(info) - 1) == -ERANGE);
+        REQUIRE(settings_setNumber(&s, id, maxOf(info) + 1) == -ERANGE);
+        if (info->step > 1)
+            REQUIRE(settings_setNumber(&s, id, minOf(info) + 1) == -ERANGE);
+    }
+
+    REQUIRE(memcmp(&s, &default_settings, sizeof(s)) == 0);
+}
+
+TEST_CASE("Settings table special checks", "[settings]")
+{
+    settings_t s = default_settings;
+    int64_t value;
+
+    REQUIRE(settings_setNumber(&s, SETTING_POCSAG_BAUD, 1000) == -ERANGE);
+    REQUIRE(settings_setNumber(&s, SETTING_POCSAG_BAUD, 512) == 0);
+    REQUIRE(s.pocsag_baud == 512);
+
+    REQUIRE(settings_setNumber(&s, SETTING_SCAN_LOWER, 100) == -ERANGE);
+    REQUIRE(settings_setNumber(&s, SETTING_SCAN_LOWER, 300000000) == -ERANGE);
+    REQUIRE(settings_setNumber(&s, SETTING_SCAN_LOWER, 144000000) == 0);
+    REQUIRE(settings_setNumber(&s, SETTING_SCAN_UPPER, 146000000) == 0);
+    REQUIRE(settings_setNumber(&s, SETTING_SCAN_UPPER, 0) == 0);
+    REQUIRE(s.scanLower == 144000000);
+    REQUIRE(s.scanUpper == 0);
+
+    REQUIRE(settings_setNumber(&s, SETTING_OOK3_CODE, UINT32_MAX) == 0);
+    REQUIRE(s.ook_profiles[2].code == UINT32_MAX);
+    REQUIRE(settings_setNumber(&s, SETTING_SCAN_LISTEN_DMR, 40) == 0);
+    REQUIRE(s.scanListen[SCAN_LISTEN_KIND_DMR] == 40);
+    REQUIRE(settings_setNumber(&s, SETTING_FM_MIC_GAIN, 6) == 0);
+    REQUIRE(s.fmMicGain == 6);
+
+    REQUIRE(settings_getNumber(&s, SETTING_CALLSIGN, &value) == -EINVAL);
+    REQUIRE(settings_setNumber(&s, SETTING_CALLSIGN, 1) == -EINVAL);
+    REQUIRE(settings_getNumber(&s, SETTING_COUNT, &value) == -ENOENT);
+    REQUIRE(settings_setNumber(&s, SETTING_COUNT, 0) == -ENOENT);
+}
+
+TEST_CASE("Settings table strings and bytes", "[settings]")
+{
+    settings_t s = default_settings;
+    const uint8_t call[] = "AB1CDE";
+
+    REQUIRE(settings_setData(&s, SETTING_CALLSIGN, call, 6) == 0);
+    REQUIRE(strcmp(s.callsign, "AB1CDE") == 0);
+    REQUIRE(settings_getData(&s, SETTING_CALLSIGN)
+            == (const uint8_t *)s.callsign);
+
+    // Nine characters fit a ten byte field, ten do not
+    const uint8_t longCall[] = "ABCDEFGHIJ";
+    REQUIRE(settings_setData(&s, SETTING_CALLSIGN, longCall, 9) == 0);
+    REQUIRE(strcmp(s.callsign, "ABCDEFGHI") == 0);
+    REQUIRE(settings_setData(&s, SETTING_CALLSIGN, longCall, 10) == -EINVAL);
+
+    const uint8_t control[] = { 'A', 0x01 };
+    REQUIRE(settings_setData(&s, SETTING_CALLSIGN, control, 2) == -EINVAL);
+    REQUIRE(settings_setData(&s, SETTING_CALLSIGN, call, 0) == 0);
+    REQUIRE(s.callsign[0] == '\0');
+
+    const uint8_t name[] = "Gate";
+    REQUIRE(settings_setData(&s, SETTING_OOK2_NAME, name, 4) == 0);
+    REQUIRE(strcmp(s.ook_profiles[1].name, "Gate") == 0);
+
+    uint8_t skip[sizeof(s.scanSkip)] = { 0 };
+    skip[0] = 5;
+    REQUIRE(settings_setData(&s, SETTING_SCAN_SKIP, skip, sizeof(skip)) == 0);
+    REQUIRE(s.scanSkip[0] == 5);
+    REQUIRE(settings_setData(&s, SETTING_SCAN_SKIP, skip, 2) == -EINVAL);
+
+    uint8_t vfo[sizeof(channel_t)] = { 0 };
+    REQUIRE(settings_setData(&s, SETTING_DUAL_VFO_B, vfo, sizeof(vfo))
+            == -EPERM);
+    REQUIRE(settings_getData(&s, SETTING_DUAL_VFO_B)
+            == (const uint8_t *)&s.dualVfoB);
+
+    REQUIRE(settings_getData(&s, SETTING_BRIGHTNESS) == nullptr);
+    REQUIRE(settings_setData(&s, SETTING_BRIGHTNESS, call, 1) == -EINVAL);
+    REQUIRE(settings_setData(&s, SETTING_COUNT, call, 1) == -ENOENT);
+}

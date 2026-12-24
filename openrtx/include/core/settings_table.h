@@ -1,0 +1,273 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#ifndef SETTINGS_TABLE_H
+#define SETTINGS_TABLE_H
+
+#include "core/settings.h"
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/**
+ * Every field of settings_t by a stable id, with its name, type and range
+ * (docs/specs/hostlink-stores.md). The ids are append-only: a new setting
+ * takes the next id before SETTING_COUNT, no id is ever moved or reused.
+ * Values are in the unit settings_t stores them in. The functions work on
+ * the settings_t given, without locking.
+ */
+
+/**
+ * Kinds of value.
+ */
+enum settingType {
+    SETTING_INT = 0,    ///< Signed number.
+    SETTING_UINT = 1,   ///< Unsigned number, up to 32 bits.
+    SETTING_STRING = 2, ///< Printable ASCII, NUL terminated in its field.
+    SETTING_BYTES = 3,  ///< Raw array of a fixed size.
+};
+
+/**
+ * Flags of a setting.
+ */
+enum settingFlag {
+    SETTING_READ_ONLY = 0x01, ///< Set by another command.
+    SETTING_BOOT = 0x02,      ///< Used at start-up only.
+};
+
+/**
+ * Description of a setting. For SETTING_UINT, min and max hold the
+ * unsigned values; for strings and bytes, max is the field size.
+ */
+struct settingInfo {
+    const char *name; ///< Lower case, words joined by '_'.
+    int32_t min;      ///< Lowest value.
+    int32_t max;      ///< Highest value, or the field size.
+    uint16_t step;    ///< Values are min plus a multiple of step.
+    uint8_t type;     ///< enum settingType.
+    uint8_t flags;    ///< enum settingFlag.
+};
+
+/**
+ * Setting ids. Append only, before SETTING_COUNT.
+ */
+enum settingId {
+    SETTING_BRIGHTNESS = 0,
+    SETTING_CONTRAST,
+    SETTING_SQL_LEVEL,
+    SETTING_VOX_LEVEL,
+    SETTING_UTC_TIMEZONE,
+    SETTING_GPS_ENABLED,
+    SETTING_CALLSIGN,
+    SETTING_DISPLAY_TIMER,
+    SETTING_M17_CAN,
+    SETTING_VP_LEVEL,
+    SETTING_VP_PHONETIC,
+    SETTING_MACRO_LATCH,
+    SETTING_M17_CAN_RX,
+    SETTING_M17_DEST,
+    SETTING_BATTERY_ICON,
+    SETTING_GPS_SET_TIME,
+    SETTING_M17_META_TEXT,
+    SETTING_DMR_ID,
+    SETTING_DMR_TG_FILTER,
+    SETTING_DMR_CC_ANY,
+    SETTING_RTTY_TEXT,
+    SETTING_POCSAG_RIC,
+    SETTING_POCSAG_BAUD,
+    SETTING_POCSAG_TEXT,
+    SETTING_OOK1_NAME, ///< First of four profiles, eight fields each.
+    SETTING_OOK1_CODE,
+    SETTING_OOK1_PULSE_US,
+    SETTING_OOK1_REPEATS,
+    SETTING_OOK1_PROTOCOL,
+    SETTING_OOK1_ARGUMENT,
+    SETTING_OOK1_EXTRA,
+    SETTING_OOK1_CONFIGURED,
+    SETTING_OOK2_NAME,
+    SETTING_OOK2_CODE,
+    SETTING_OOK2_PULSE_US,
+    SETTING_OOK2_REPEATS,
+    SETTING_OOK2_PROTOCOL,
+    SETTING_OOK2_ARGUMENT,
+    SETTING_OOK2_EXTRA,
+    SETTING_OOK2_CONFIGURED,
+    SETTING_OOK3_NAME,
+    SETTING_OOK3_CODE,
+    SETTING_OOK3_PULSE_US,
+    SETTING_OOK3_REPEATS,
+    SETTING_OOK3_PROTOCOL,
+    SETTING_OOK3_ARGUMENT,
+    SETTING_OOK3_EXTRA,
+    SETTING_OOK3_CONFIGURED,
+    SETTING_OOK4_NAME,
+    SETTING_OOK4_CODE,
+    SETTING_OOK4_PULSE_US,
+    SETTING_OOK4_REPEATS,
+    SETTING_OOK4_PROTOCOL,
+    SETTING_OOK4_ARGUMENT,
+    SETTING_OOK4_EXTRA,
+    SETTING_OOK4_CONFIGURED,
+    SETTING_OOK_PROFILE,
+    SETTING_RTTY_SMS,
+    SETTING_RTTY_SMS_SOURCE,
+    SETTING_RTTY_SMS_DESTINATION,
+    SETTING_RTTY_SMS_SEQUENCE,
+    SETTING_CW_TEXT,
+    SETTING_CW_WPM,
+    SETTING_POCSAG_OWN_RIC,
+    SETTING_CW_KEYING,
+    SETTING_APRS_TO,
+    SETTING_APRS_TEXT,
+    SETTING_TX_POWER_LEVEL,
+    SETTING_TX_POWER_CUSTOM,
+    SETTING_PULSE_PA_HOLD,
+    SETTING_PULSE_PA_LEAD_MS,
+    SETTING_SQL_DBM,
+    SETTING_RSSI_OFFSET_VHF,
+    SETTING_RSSI_OFFSET_UHF,
+    SETTING_TONE_TAIL,
+    SETTING_TONE_TAIL_MS,
+    SETTING_SSTV_SPEAKER,
+    SETTING_SCOPE_STEP,
+    SETTING_SCOPE_BINS,
+    SETTING_SCOPE_WATERFALL,
+    SETTING_FOX_BEEP,
+    SETTING_FOX_PITCH,
+    SETTING_SCOPE_WRAP,
+    SETTING_SCOPE_SETTLE,
+    SETTING_SCOPE_KEEP_FIRST,
+    SETTING_SCOPE_DECAY,
+    SETTING_SCOPE_RANGE,
+    SETTING_FOX_VOLUME,
+    SETTING_FOX_TOP,
+    SETTING_FOX_PERIOD,
+    SETTING_M17_DEVIATION_HZ,
+    SETTING_YSF_DEVIATION_HZ,
+    SETTING_DMR_DEVIATION_HZ,
+    SETTING_CHIP_PATH,
+    SETTING_CHIP_RX_INV_VHF,
+    SETTING_CHIP_RX_INV_UHF,
+    SETTING_CHIP_TX_INVERT,
+    SETTING_CHIP_RX_GAIN,
+    SETTING_CHIP_IDLE,
+    SETTING_CHIP_DIBITS,
+    SETTING_CHIP_TIMEOUT,
+    SETTING_SCAN_RESUME,
+    SETTING_SCAN_PTT,
+    SETTING_SCAN_PRIORITY_ON_STOP,
+    SETTING_SCAN_HANG,
+    SETTING_SCAN_DWELL,
+    SETTING_SCAN_LOWER,
+    SETTING_SCAN_UPPER,
+    SETTING_SCAN_PRIORITY,
+    SETTING_SCAN_PRIORITY_TIME,
+    SETTING_SCAN_SKIP,
+    SETTING_SCAN_GUARD,
+    SETTING_SCAN_LISTEN_FM, ///< One per enum scanListenKind.
+    SETTING_SCAN_LISTEN_TONE,
+    SETTING_SCAN_LISTEN_DMR,
+    SETTING_SCAN_LISTEN_M17,
+    SETTING_SCAN_LISTEN_YSF,
+    SETTING_DUAL_WATCH,
+    SETTING_DUAL_MODE,
+    SETTING_DUAL_QUIET,
+    SETTING_DUAL_INTERVAL,
+    SETTING_DUAL_VFO_B,
+    SETTING_DUAL_HANG,
+    SETTING_DUAL_GUARD,
+    SETTING_DUAL_ALERT,
+    SETTING_DUAL_PTT,
+    SETTING_LOG_FLUSH_RX,
+    SETTING_LOG_PERIOD,
+    SETTING_LOG_LEVEL,
+    SETTING_LOG_RING,
+    SETTING_FM_MIC_GAIN,
+    SETTING_DMR_MIC_GAIN,
+    SETTING_DMR_TX_SHIFT,
+    SETTING_POCSAG_TX_SHIFT,
+    SETTING_YSF_PREAMBLE,
+    SETTING_SQL_HYSTERESIS,
+    SETTING_TONE_TAIL_DCS,
+    SETTING_SMETER_SCALE,
+    SETTING_LONG_PRESS,
+    SETTING_USB_FILES_EXIT,
+    SETTING_BANDPLAN_REGION,
+    SETTING_SHIFT_AUTO,
+    SETTING_EVENT_LOG,
+    SETTING_TX_STATUS,
+    SETTING_TX_TIMER,
+    SETTING_M17_CMD_SEND,
+    SETTING_M17_CMD_LENGTH,
+    SETTING_M17_BUSY_WAIT,
+    SETTING_SSTV_SAVE,
+    SETTING_SSTV_KEEP,
+    SETTING_SCREENSHOT_KEY,
+    SETTING_COUNT, ///< Number of settings, not a setting.
+};
+
+/**
+ * Description of a setting.
+ *
+ * @param id: setting id.
+ * @return the description, NULL for an id at or past SETTING_COUNT.
+ */
+const struct settingInfo *settings_info(const uint16_t id);
+
+/**
+ * Read a number setting.
+ *
+ * @param s: settings to read.
+ * @param id: setting id.
+ * @param value: filled with the value.
+ * @return 0, -ENOENT for an unknown id, -EINVAL for a string or bytes.
+ */
+int settings_getNumber(const settings_t *s, const uint16_t id, int64_t *value);
+
+/**
+ * Write a number setting after checking its range and step.
+ *
+ * @param s: settings to change.
+ * @param id: setting id.
+ * @param value: new value.
+ * @return 0, -ENOENT for an unknown id, -EINVAL for a string or bytes,
+ * -EPERM for a read-only setting, -ERANGE out of range or off the step.
+ */
+int settings_setNumber(settings_t *s, const uint16_t id, const int64_t value);
+
+/**
+ * Where a string or bytes setting is stored.
+ *
+ * @param s: settings to read.
+ * @param id: setting id.
+ * @return the field, its size is the max of settings_info(); NULL for an
+ * unknown id or a number.
+ */
+const uint8_t *settings_getData(const settings_t *s, const uint16_t id);
+
+/**
+ * Write a string or bytes setting. A string takes up to its field size
+ * less one printable ASCII bytes, without the NUL; bytes take exactly the
+ * field size.
+ *
+ * @param s: settings to change.
+ * @param id: setting id.
+ * @param data: new value.
+ * @param len: bytes in data.
+ * @return 0, -ENOENT for an unknown id, -EPERM for a read-only setting,
+ * -EINVAL for a number, a wrong length or a byte outside printable ASCII.
+ */
+int settings_setData(settings_t *s, const uint16_t id, const uint8_t *data,
+                     const size_t len);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // SETTINGS_TABLE_H

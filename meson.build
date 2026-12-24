@@ -448,6 +448,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/settings_file.c',
              'openrtx/src/protocols/data/sms_history_file.c',
              'openrtx/src/core/userdb.c',
+             'openrtx/src/core/settings_table.c',
              'platform/drivers/CPS/cps_io_fs.c']
 
 linux_inc = ['platform/targets/linux',
@@ -581,6 +582,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/rtx/overlog.c',
                'openrtx/src/core/hostlink_fs.c',
                'openrtx/src/core/hostlink_cps.c',
+               'openrtx/src/core/settings_table.c',
                'platform/drivers/CPS/cps_io_fs.c',
                'openrtx/src/core/mtp.c',
                'platform/mcu/STM32F4xx/drivers/usb_mtp.cpp',
@@ -1651,6 +1653,10 @@ hostlink_frame_test = executable('hostlink_frame_test',
                                  sources : unit_test_src + ['tests/unit/hostlink_frame.cpp'],
                                  kwargs  : unit_test_opts)
 
+settings_table_test = executable('settings_table_test',
+                                 sources : unit_test_src + ['tests/unit/settings_table.cpp'],
+                                 kwargs  : unit_test_opts)
+
 hostlink_scope_test = executable('hostlink_scope_test',
                                  sources : unit_test_src + ['tests/unit/hostlink_scope.cpp'],
                                  kwargs  : unit_test_opts)
@@ -1827,6 +1833,7 @@ test('Host Link FS Test', hostlink_fs_test)
 test('Codeplug File Test', cps_fs_test)
 test('Host Link Codeplug Test', hostlink_cps_test)
 test('MTP Test', mtp_test)
+test('Settings Table Test', settings_table_test)
 test('M17 Baseband Replay Test', m17_replay_test, timeout : 120) # ~40 s in CI with coverage
 test('Settings Storage Test', settings_storage_test)
 test('Band Plan Test', bandplan_test)
