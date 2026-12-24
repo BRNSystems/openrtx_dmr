@@ -25,6 +25,8 @@ static size_t writePos;          ///< Next sample to write.
 static bool active;              ///< Session running, task serving it.
 static bool stopReq;             ///< Stop at the next sync point.
 static bool syncPoint;
+static uint32_t halvesRead;      ///< Chip halves copied.
+static uint32_t restarts;        ///< Restarts after a stall.
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t wakeup = PTHREAD_COND_INITIALIZER;
 
@@ -76,6 +78,7 @@ static void copyHalf(const uint8_t half)
         dst[i] = __builtin_bswap16(dst[i]);
 
     writePos += HR_C6000::FM_COPY_HALF_SAMPLES;
+    halvesRead++;
 
     bool isSyncPoint = (prev < mid) && (writePos >= mid);
     if (writePos >= stream->bufSize) {
@@ -101,6 +104,7 @@ static void copyHalf(const uint8_t half)
  */
 static void restart()
 {
+    restarts++;
     C6000.stopFmCopy();
     C6000.startFmCopy();
     resetHalves();
@@ -138,6 +142,15 @@ void C6000fmrx_task()
 
     // Other flags have no reader in this session: clear them too
     C6000.clearSysInterrupts(flags);
+    pthread_mutex_unlock(&mutex);
+}
+
+void C6000fmrx_stats(struct chipModemStats *stats)
+{
+    pthread_mutex_lock(&mutex);
+    stats->rxBlocks = halvesRead;
+    stats->rxRestarts = restarts;
+    stats->rxActive = active ? 1 : 0;
     pthread_mutex_unlock(&mutex);
 }
 

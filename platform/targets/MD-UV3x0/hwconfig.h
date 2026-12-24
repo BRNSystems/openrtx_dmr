@@ -69,6 +69,35 @@ extern const struct Adc adc1;
 #define CONFIG_DATA_RX    /* Software demodulation of data modes    */
 #endif
 
+/*
+ * Without the mod, CONFIG_M17_CHIP and CONFIG_YSF_CHIP (off by default, set
+ * here or with -D) send M17 and System Fusion through the HR_C6000's own
+ * modem and receive them from its FM demodulator
+ * (docs/specs/digital-on-stock.md). Symbols go out in halves of two 144-
+ * symbol timeslots, the baseband comes in at 8 kHz in the 256-sample halves
+ * of the FM copy (docs/hardware-facts.md section 4a). The mod builds use
+ * the MCU path.
+ */
+#ifdef CONFIG_MCU_AUDIO_MOD
+#undef CONFIG_M17_CHIP
+#undef CONFIG_YSF_CHIP
+#endif
+
+#if defined(CONFIG_M17_CHIP) || defined(CONFIG_YSF_CHIP)
+#define CONFIG_CHIP_MODEM /* interfaces/chip_modem.h */
+#define CONFIG_HRC6000_SYMBOLS
+#define CONFIG_HRC6000_FMCOPY
+#define CONFIG_SYMBOL_TX_HALF 288
+#define CONFIG_BASEBAND_RX_HALF 256
+#endif
+
+#ifdef CONFIG_M17_CHIP
+#define CONFIG_M17
+#endif
+#ifdef CONFIG_YSF_CHIP
+#define CONFIG_YSF
+#endif
+
 /* Device supports DMR mode (proof of concept, needs the TYT codec image) */
 #define CONFIG_DMR
 #define CONFIG_RTTY

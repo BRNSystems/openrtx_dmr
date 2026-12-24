@@ -7,6 +7,7 @@
 #include "protocols/YSF/Demodulator.hpp"
 #include "protocols/M17/Utils.hpp"
 #include "interfaces/delays.h"
+#include <algorithm>
 #include <cstdlib>
 
 using namespace YSF;
@@ -60,7 +61,7 @@ Demodulator::~Demodulator()
 
 void Demodulator::init()
 {
-    basebandBuffer = std::make_unique<int16_t[]>(2 * BUF_SAMPLES);
+    basebandBuffer = std::make_unique<int16_t[]>(BASEBAND_SIZE);
     demodFrame = std::make_unique<frame_t>();
     readyFrame = std::make_unique<frame_t>();
     reset();
@@ -78,7 +79,7 @@ void Demodulator::startBasebandSampling()
 {
     basebandPath = audioPath_request(SOURCE_RTX, SINK_MCU, PRIO_RX);
     basebandId = audioStream_start(basebandPath, basebandBuffer.get(),
-                                   2 * BUF_SAMPLES, RX_SAMPLE_RATE,
+                                   BASEBAND_SIZE, BASEBAND_RATE,
                                    STREAM_INPUT | BUF_CIRC_DOUBLE);
     reset();
 }
@@ -106,8 +107,13 @@ bool Demodulator::update(const bool invertPhase)
         return false;
     }
 
-    for (size_t i = 0; i < baseband.len; i++)
+    for (size_t i = 0; i < baseband.len; i++) {
+#ifdef CONFIG_YSF_CHIP
+        sample8k(baseband.data[i], invertPhase);
+#else
         sample(baseband.data[i], invertPhase);
+#endif
+    }
 
     return newFrame;
 }
@@ -160,6 +166,19 @@ bool Demodulator::sample(const int16_t rawSample, const bool invertPhase)
     }
 
     sampleIndex = (sampleIndex + 1) % SAMPLES_PER_SYMBOL;
+    return newFrame;
+}
+
+bool Demodulator::sample8k(const int16_t rawSample, const bool invertPhase)
+{
+    // Gain of the zero stuffing compensated, saturating
+    int32_t scaled = static_cast<int32_t>(rawSample) * UPSAMPLE_8K;
+    scaled = std::min<int32_t>(std::max<int32_t>(scaled, INT16_MIN), INT16_MAX);
+
+    sample(static_cast<int16_t>(scaled), invertPhase);
+    for (size_t i = 1; i < UPSAMPLE_8K; i++)
+        sample(0, invertPhase);
+
     return newFrame;
 }
 

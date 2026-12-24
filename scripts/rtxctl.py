@@ -96,6 +96,12 @@ SSTV_RECEIVING = 0x02
 SSTV_SUPPORTED = 0x04
 SSTV_START = 0x00
 SSTV_END = 0x01
+CMD_C6000 = 0x65
+C6000_STATUS = 0x00
+C6000_GET_DEVIATION = 0x01
+C6000_SET_DEVIATION = 0x02
+C6000_STATUS_ENTRY = struct.Struct("<BBIIIIII")
+C6000_DEVIATION = struct.Struct("<HHBBB")
 
 EVT_MESSAGE = 0x40
 EVT_DMR_DATA = 0x41
@@ -106,12 +112,14 @@ EVT_AUDIO = 0x45
 EVT_SCOPE = 0x47
 EVT_FOX_HUNT = 0x48
 EVT_SSTV = 0x49
+EVT_C6000 = 0x4C
 
 EVENTS_MESSAGES = 0x01
 EVENTS_DMR_DATA = 0x02
 EVENTS_SPY = 0x04
 EVENTS_SCREEN = 0x08
 EVENTS_AUDIO = 0x10
+EVENTS_C6000 = 0x80
 
 SCREEN_RGB565_RLE = 0
 SCREEN_BW = 1
@@ -1483,6 +1491,76 @@ def cmd_sstv_settings(link: Link, args) -> None:
           f"TX source {'screen' if screen else 'test card'}")
 
 
+def decode_c6000_status(payload: bytes) -> dict:
+    """HR_C6000 modem status, of the command and of its event."""
+    fields = C6000_STATUS_ENTRY.unpack(payload[:C6000_STATUS_ENTRY.size])
+    names = ("modes", "state", "tx_sessions", "tx_slots", "tx_underruns",
+             "tx_timeouts", "rx_blocks", "rx_restarts")
+    st = dict(zip(names, fields))
+    st["m17"] = bool(st["modes"] & 0x01)
+    st["ysf"] = bool(st["modes"] & 0x02)
+    st["tx_active"] = bool(st["state"] & 0x01)
+    st["pa_on"] = bool(st["state"] & 0x02)
+    st["rx_active"] = bool(st["state"] & 0x04)
+    return st
+
+
+def c6000_status(link: Link) -> dict:
+    return decode_c6000_status(link.command(CMD_C6000,
+                                            bytes([C6000_STATUS])))
+
+
+def c6000_deviation(link: Link, mode: int) -> dict:
+    """Deviation of a mode through the modem, and its modulation values."""
+    data = link.command(CMD_C6000, bytes([C6000_GET_DEVIATION, mode]))
+    names = ("target", "default", "mod1", "mod2", "clipped")
+    dev = dict(zip(names, C6000_DEVIATION.unpack(data)))
+    dev["clipped"] = bool(dev["clipped"])
+    return dev
+
+
+def c6000_set_deviation(link: Link, mode: int, hz: int) -> None:
+    """Set the deviation of a mode in Hz, 0 for its default."""
+    link.command(CMD_C6000, struct.pack("<BBH", C6000_SET_DEVIATION, mode,
+                                        hz))
+
+
+def print_c6000_status(st: dict) -> None:
+    modes = [name for name in ("m17", "ysf") if st[name]]
+    state = [name for name in ("tx_active", "pa_on", "rx_active")
+             if st[name]]
+    print(f"modes    {' '.join(modes) or 'none'}")
+    print(f"state    {' '.join(state) or 'idle'}")
+    print(f"TX       {st['tx_sessions']} sessions, {st['tx_slots']} slots, "
+          f"{st['tx_underruns']} underruns, {st['tx_timeouts']} timeouts")
+    print(f"RX       {st['rx_blocks']} blocks, {st['rx_restarts']} restarts")
+
+
+def cmd_c6000(link: Link, args) -> None:
+    if args.op == "status":
+        print_c6000_status(c6000_status(link))
+        return
+
+    if args.op == "monitor":
+        link.set_events(EVENTS_C6000)
+        while True:
+            for event in next_events(link, 1.0):
+                if event.type == EVT_C6000:
+                    print_c6000_status(decode_c6000_status(event.payload))
+                    print()
+        return
+
+    mode = MODES[args.mode]
+    if args.hz is not None:
+        hz = 0 if args.hz == "default" else int(args.hz)
+        c6000_set_deviation(link, mode, hz)
+    dev = c6000_deviation(link, mode)
+    clipped = ", clipped" if dev["clipped"] else ""
+    print(f"{args.mode.upper()} {dev['target']} Hz (default "
+          f"{dev['default']}), Mod1 {dev['mod1']} Mod2 {dev['mod2']}"
+          f"{clipped}")
+
+
 def cmd_nvm(link: Link, args) -> None:
     for a in nvm_areas(link):
         access = ("read/write" if a.flags & NVM_WRITE else "read only")
@@ -1587,6 +1665,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--source", choices=["card", "screen"],
                    help="what SSTV transmits")
     p.set_defaults(func=cmd_sstv_settings)
+    p = sub.add_parser("c6000", help="M17 and YSF through the HR_C6000 "
+                       "modem, on radios without the mod")
+    c6000 = p.add_subparsers(dest="op", required=True)
+    c6000.add_parser("status", help="sessions and counters")
+    c6000.add_parser("monitor", help="print the status at each session "
+                     "change")
+    q = c6000.add_parser("deviation", help="read, or set until restart, "
+                         "the deviation of a mode")
+    q.add_argument("mode", choices=("m17", "ysf"))
+    q.add_argument("hz", nargs="?", help="outer deviation in Hz, or "
+                   "'default'")
+    p.set_defaults(func=cmd_c6000)
 
     p = sub.add_parser("backup", help="save every NVM area to a directory")
     p.add_argument("dir")

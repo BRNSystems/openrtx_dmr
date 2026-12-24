@@ -12,9 +12,11 @@
 #endif
 
 #include "core/audio_stream.h"
+#include "core/SymbolStream.hpp"
 #include "protocols/M17/PwmCompensator.hpp"
 #include "protocols/M17/Constants.hpp"
 #include "core/audio_path.h"
+#include "hwconfig.h"
 #include <cstdint>
 #include <memory>
 #include <array>
@@ -23,7 +25,9 @@ namespace M17
 {
 
 /**
- * Modulator device for M17 protocol.
+ * Modulator device for M17 protocol. With CONFIG_M17_CHIP the symbols go
+ * unshaped to the radio's own modem, through a SymbolStream, instead of as
+ * 48 kHz baseband.
  */
 class Modulator
 {
@@ -95,6 +99,11 @@ private:
      */
     void sendBaseband();
 
+    /**
+     * Send the symbol buffer: as baseband, or to the radio's modem.
+     */
+    void sendSymbols();
+
     static constexpr size_t TX_SAMPLE_RATE     = 48000;
     static constexpr size_t SAMPLES_PER_SYMBOL = TX_SAMPLE_RATE / SYMBOL_RATE;
     static constexpr size_t FRAME_SAMPLES      = FRAME_SYMBOLS * SAMPLES_PER_SYMBOL;
@@ -112,6 +121,10 @@ private:
 
     #if defined(PLATFORM_MD3x0) || defined(PLATFORM_MDUV3x0)
     PwmCompensator pwmComp;
+    #endif
+
+    #ifdef CONFIG_M17_CHIP
+    SymbolStream symbolOut;   ///< Symbols to the radio's own modem.
     #endif
 };
 

@@ -164,6 +164,10 @@ enum hostlinkCmd {
     /// Op (1), enum hostlinkSstvOp, then its arguments: SSTV receive, see
     /// the operations. -ENOTSUP without SSTV receive.
     HOSTLINK_CMD_SSTV = 0x64,
+    /// Operation (1), enum hostlinkC6000Op, then its payload: M17 and System
+    /// Fusion through the HR_C6000's own modem on radios without the mod.
+    /// -ENOTSUP on radios without it.
+    HOSTLINK_CMD_C6000 = 0x65,
 };
 
 /**
@@ -204,6 +208,28 @@ enum hostlinkSstvEvent {
 };
 
 /**
+ * Operations of HOSTLINK_CMD_C6000.
+ */
+enum hostlinkC6000Op {
+    /// -, then HOSTLINK_C6000_STATUS_BYTES: modes (1, bit 0 M17, bit 1
+    /// System Fusion through the modem), state (1, bit 0 symbol
+    /// transmission, bit 1 PA allowed, bit 2 FM copy), symbol transmissions
+    /// ended, data slots sent, idle slots for lack of data, transmissions
+    /// ended by a missing timeslot interrupt, FM copy halves read, FM copy
+    /// restarts after a stall (4 each, since boot).
+    HOSTLINK_C6000_STATUS = 0x00,
+    /// Mode (1), enum opmode, then deviation in use (2) and by default
+    /// (2), in Hz, Mod1 (1) and Mod2 (1) at the current TX frequency,
+    /// clipped (1). -ENOTSUP for a mode not through the modem.
+    HOSTLINK_C6000_GET_DEVIATION = 0x01,
+    /// Mode (1), deviation in Hz (2, 0 for the default), until restart,
+    /// applied at once. -ERANGE out of 500 - 5000 Hz.
+    HOSTLINK_C6000_SET_DEVIATION = 0x02,
+};
+
+#define HOSTLINK_C6000_STATUS_BYTES 26 ///< Of HOSTLINK_C6000_STATUS.
+
+/**
  * Flags of HOSTLINK_CMD_NVM_INFO.
  */
 enum hostlinkNvmFlag {
@@ -241,6 +267,10 @@ enum hostlinkEvent {
     /// an SSTV picture started or ended. Sent whatever the event mask, as
     /// pictures are minutes apart.
     HOSTLINK_EVT_SSTV = 0x49,
+    /// The payload of HOSTLINK_C6000_STATUS, whenever a symbol
+    /// transmission or an FM copy starts or ends, or the copy restarts.
+    /// HOSTLINK_EVENTS_C6000.
+    HOSTLINK_EVT_C6000 = 0x4C,
 };
 
 /**
@@ -262,6 +292,7 @@ enum hostlinkEventMask {
     HOSTLINK_EVENTS_SPY = 0x04,      ///< Voice frames and data bursts.
     HOSTLINK_EVENTS_SCREEN = 0x08,   ///< Screen mirror.
     HOSTLINK_EVENTS_AUDIO = 0x10,    ///< Received audio.
+    HOSTLINK_EVENTS_C6000 = 0x80,    ///< HR_C6000 modem sessions.
 };
 
 /**

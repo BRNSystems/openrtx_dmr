@@ -27,6 +27,7 @@
 #include "rtx/sstv_rx.h"
 #endif
 #include "interfaces/delays.h"
+#include "interfaces/chip_modem.h"
 #include "interfaces/platform.h"
 #include "drivers/usb_vcom.h"
 #include <errno.h>
@@ -100,6 +101,10 @@ static volatile bool screenDirty;
 static volatile bool pttOn;
 static volatile long long pttUntil; ///< PTT released at this tick.
 static bool bootloaderRequested;    ///< Host link thread only.
+#ifdef CONFIG_CHIP_MODEM
+static uint8_t c6000Last[HOSTLINK_C6000_STATUS_BYTES]; ///< Last event sent.
+static long long lastC6000Poll;
+#endif
 
 /*
  * Write a frame of len bytes, in hl->frame, adding its CRC. One write for
@@ -843,6 +848,97 @@ static int cmdSendSms(const uint8_t *arg, const size_t len)
     }
 }
 
+#ifdef CONFIG_CHIP_MODEM
+/*
+ * Payload of HOSTLINK_C6000_STATUS and HOSTLINK_EVT_C6000.
+ */
+static void c6000Status(uint8_t *p)
+{
+    struct chipModemStats st;
+    chipModem_stats(&st);
+
+    p[0] = 0;
+#ifdef CONFIG_M17_CHIP
+    p[0] |= 0x01;
+#endif
+#ifdef CONFIG_YSF_CHIP
+    p[0] |= 0x02;
+#endif
+    p[1] = st.txActive | (st.paOn << 1) | (st.rxActive << 2);
+    putLe32(p + 2, st.txSessions);
+    putLe32(p + 6, st.txSlots);
+    putLe32(p + 10, st.txUnderruns);
+    putLe32(p + 14, st.txTimeouts);
+    putLe32(p + 18, st.rxBlocks);
+    putLe32(p + 22, st.rxRestarts);
+}
+
+static int c6000GetDeviation(const uint8_t *arg, const size_t len,
+                             uint8_t *resp, size_t *respLen)
+{
+    if (len != 1)
+        return -EINVAL;
+
+    struct chipModemDeviation dev;
+    int ret = chipModem_getDeviation(arg[0], &dev);
+    if (ret < 0)
+        return ret;
+
+    putLe16(resp, dev.targetHz);
+    putLe16(resp + 2, dev.defaultHz);
+    resp[4] = dev.mod1;
+    resp[5] = dev.mod2;
+    resp[6] = dev.clipped;
+    *respLen = 7;
+    return 0;
+}
+
+static int c6000SetDeviation(const uint8_t *arg, const size_t len)
+{
+    if (len != 3)
+        return -EINVAL;
+
+    int ret = chipModem_setDeviation(arg[0], getLe16(arg + 1));
+    if (ret < 0)
+        return ret;
+
+    // The radio driver applies it at its next configuration
+    pthread_mutex_lock(&state_mutex);
+    channelChanged();
+    return 0;
+}
+#endif
+
+static int cmdC6000(const uint8_t *arg, const size_t len, uint8_t *resp,
+                    size_t *respLen)
+{
+#ifdef CONFIG_CHIP_MODEM
+    if (len < 1)
+        return -EINVAL;
+
+    switch (arg[0]) {
+        case HOSTLINK_C6000_STATUS:
+            if (len != 1)
+                return -EINVAL;
+            c6000Status(resp);
+            *respLen = HOSTLINK_C6000_STATUS_BYTES;
+            return 0;
+        case HOSTLINK_C6000_GET_DEVIATION:
+            return c6000GetDeviation(arg + 1, len - 1, resp, respLen);
+        case HOSTLINK_C6000_SET_DEVIATION:
+            return c6000SetDeviation(arg + 1, len - 1);
+        default:
+            return -ENOTSUP;
+    }
+#else
+    (void)arg;
+    (void)len;
+    (void)resp;
+    (void)respLen;
+    return -ENOTSUP;
+#endif
+}
+
 static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
                       uint8_t *resp, size_t *respLen)
 {
@@ -896,6 +992,8 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
             return hostlink_scopeCommand(arg, len, resp, respLen);
         case HOSTLINK_CMD_FOX_HUNT:
             return hostlink_foxCommand(arg, len, resp, respLen);
+        case HOSTLINK_CMD_C6000:
+            return cmdC6000(arg, len, resp, respLen);
 #ifdef CONFIG_DMR
         case HOSTLINK_CMD_SEND_DMR_DATA:
             return cmdSendDmrData(arg, len);
@@ -1166,6 +1264,32 @@ static void sendScreen(void)
     hl->screenAll = false;
 }
 
+/*
+ * The modem's status, when its sessions changed since the last event.
+ */
+static void sendC6000Event(void)
+{
+#ifdef CONFIG_CHIP_MODEM
+    long long now = getTick();
+    if ((now - lastC6000Poll) < MESSAGE_POLL_MS)
+        return;
+
+    lastC6000Poll = now;
+    uint8_t *p = startEvent(HOSTLINK_EVT_C6000);
+    c6000Status(p);
+
+    // Slots, underruns and halves change all along: not a reason to send
+    bool changed = (memcmp(p, c6000Last, 6) != 0)
+                || (memcmp(p + 14, c6000Last + 14, 4) != 0)
+                || (memcmp(p + 22, c6000Last + 22, 4) != 0);
+    if (changed == false)
+        return;
+
+    memcpy(c6000Last, p, sizeof(c6000Last));
+    writeFrame(HEADER_BYTES + HOSTLINK_C6000_STATUS_BYTES);
+#endif
+}
+
 static void sendTxDone(void)
 {
     int8_t result = 0;
@@ -1260,6 +1384,8 @@ static void *hostlinkThread(void *arg)
         if (eventMask & HOSTLINK_EVENTS_SCREEN)
             sendScreen();
         sendFeatureEvents();
+        if (eventMask & HOSTLINK_EVENTS_C6000)
+            sendC6000Event();
 
         sleepFor(0, (n > 0) ? POLL_BUSY_MS : POLL_IDLE_MS);
     }

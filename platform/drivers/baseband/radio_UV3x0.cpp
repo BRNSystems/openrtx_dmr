@@ -21,6 +21,15 @@
 #include "core/nvmem_device.h"
 #include <errno.h>
 #endif
+#ifdef CONFIG_CHIP_MODEM
+#include "drivers/audio/C6000_fmrx.h"
+#include "drivers/audio/C6000_slots.hpp"
+#include "drivers/audio/C6000_symtx.h"
+#include "interfaces/chip_modem.h"
+#include <errno.h>
+#include <pthread.h>
+#include <string.h>
+#endif
 
 
 static const rtxStatus_t *config;                // Pointer to data structure with radio configuration
@@ -336,6 +345,144 @@ static uint16_t apcDriveFromConfig()
     return static_cast<uint16_t>(clampApc(apc) * 0xFFU);
 }
 
+/*
+ * Modes sent through the HR_C6000's own modem and received from its FM copy
+ * (docs/specs/digital-on-stock.md).
+ */
+static bool chipModem(const uint8_t mode)
+{
+#ifdef CONFIG_M17_CHIP
+    if (mode == OPMODE_M17)
+        return true;
+#endif
+#if defined(CONFIG_YSF_CHIP) && defined(CONFIG_YSF)
+    if (mode == OPMODE_YSF)
+        return true;
+#endif
+    (void) mode;
+    return false;
+}
+
+#ifdef CONFIG_CHIP_MODEM
+/*
+ * The symbol driver says when the PA may be on, from the second timeslot
+ * (modem-hrc6000.md 10.3). The PA follows it only while armed, from
+ * radio_enableTx() to radio_disableRtx() or radio_enableRx(), under the
+ * mutex: a late call from the audio thread cannot leave it on.
+ */
+static pthread_mutex_t symbolPaMutex = PTHREAD_MUTEX_INITIALIZER;
+static bool symbolPaArmed;
+
+/*
+ * Outer symbol deviation: M17 2400 Hz; System Fusion 2700 Hz, as the MCU
+ * path sends it (YSF::Modulator). Through the chip, C4FM targets the
+ * deviation divided by 0.946 (modem-hrc6000.md 10.3, docs/hardware-facts.md
+ * section 4). Set from the host link until the next restart.
+ */
+static constexpr uint16_t M17_DEVIATION_HZ = 2400;
+static constexpr uint16_t YSF_DEVIATION_HZ = 2700;
+static constexpr uint32_t C4FM_CORRECTION = 946; ///< Per mille.
+static constexpr uint16_t DEVIATION_MIN_HZ = 500;
+static constexpr uint16_t DEVIATION_MAX_HZ = 5000;
+static uint16_t m17Deviation = M17_DEVIATION_HZ;
+static uint16_t ysfDeviation = YSF_DEVIATION_HZ;
+
+static void symbolPaKey(const bool on)
+{
+    pthread_mutex_lock(&symbolPaMutex);
+    if (on && symbolPaArmed) {
+        gpio_setPin(TX_PA_EN);
+        gpio_setPin(RF_APC_SW);
+    } else {
+        gpio_clearPin(TX_PA_EN);
+        gpio_clearPin(RF_APC_SW);
+    }
+    pthread_mutex_unlock(&symbolPaMutex);
+}
+
+static void symbolPaArm(const bool arm)
+{
+    pthread_mutex_lock(&symbolPaMutex);
+    symbolPaArmed = arm;
+    if (arm == false) {
+        gpio_clearPin(TX_PA_EN);
+        gpio_clearPin(RF_APC_SW);
+    }
+    pthread_mutex_unlock(&symbolPaMutex);
+}
+
+static uint16_t *chipDeviation(const uint8_t mode)
+{
+    return (mode == OPMODE_M17) ? &m17Deviation : &ysfDeviation;
+}
+
+static uint16_t chipDefaultDeviation(const uint8_t mode)
+{
+    return (mode == OPMODE_M17) ? M17_DEVIATION_HZ : YSF_DEVIATION_HZ;
+}
+
+/*
+ * The modulation pair of a chip modem mode at the TX frequency: the DMR
+ * calibration, made for 1944 Hz, scaled to the mode's target
+ * (modem-hrc6000.md 10.3).
+ *
+ * @return 0, or -ERANGE if a value was clipped.
+ */
+static int chipModPair(const uint8_t mode, uint8_t *mod2, uint8_t *mod1)
+{
+    const bool uhf = (currTxBand == BND_UHF);
+    const struct CalData *cal = uhf ? &calData.uhfCal : &calData.vhfCal;
+    const uint8_t count = uhf ? 9 : 5;
+
+    uint8_t dmrMod2 = interpCalParameter(config->txFrequency, cal->txFreq,
+                                         cal->sendIrange, count);
+    uint8_t dmrMod1 = interpCalParameter(config->txFrequency, cal->txFreq,
+                                         cal->sendQrange, count);
+
+    uint32_t target = *chipDeviation(mode);
+    if (mode != OPMODE_M17)
+        target = (target * 1000 + (C4FM_CORRECTION / 2)) / C4FM_CORRECTION;
+
+    int ret2 = C6000Slots::scaleModulation(dmrMod2, target, mod2);
+    int ret1 = C6000Slots::scaleModulation(dmrMod1, target, mod1);
+    return (ret1 < 0) ? ret1 : ret2;
+}
+
+void chipModem_stats(struct chipModemStats *stats)
+{
+    memset(stats, 0, sizeof(*stats));
+    C6000symtx_stats(stats);
+    C6000fmrx_stats(stats);
+}
+
+int chipModem_getDeviation(const uint8_t mode, struct chipModemDeviation *dev)
+{
+    if (chipModem(mode) == false)
+        return -ENOTSUP;
+
+    memset(dev, 0, sizeof(*dev));
+    dev->targetHz = *chipDeviation(mode);
+    dev->defaultHz = chipDefaultDeviation(mode);
+    if (currTxBand != BND_NONE)
+        dev->clipped = (chipModPair(mode, &dev->mod2, &dev->mod1) < 0) ? 1 : 0;
+
+    return 0;
+}
+
+int chipModem_setDeviation(const uint8_t mode, const uint16_t targetHz)
+{
+    if (chipModem(mode) == false)
+        return -ENOTSUP;
+
+    uint16_t hz = (targetHz == 0) ? chipDefaultDeviation(mode) : targetHz;
+    if ((hz < DEVIATION_MIN_HZ) || (hz > DEVIATION_MAX_HZ))
+        return -ERANGE;
+
+    *chipDeviation(mode) = hz;
+    return 0;
+}
+#endif
+
 void radio_init(const rtxStatus_t *rtxState)
 {
     config      = rtxState;
@@ -382,6 +529,10 @@ void radio_init(const rtxStatus_t *rtxState)
      */
     at1846s.init();
     radio_disableAfOutput();
+
+#ifdef CONFIG_CHIP_MODEM
+    C6000symtx_setPaControl(symbolPaKey);
+#endif
 }
 
 void radio_terminate()
@@ -510,6 +661,9 @@ void radio_disableAfOutput()
 
 void radio_enableRx()
 {
+#ifdef CONFIG_CHIP_MODEM
+    symbolPaArm(false);
+#endif
     gpio_clearPin(TX_PA_EN);
     gpio_clearPin(RF_APC_SW);
     gpio_clearPin(VHF_LNA_EN);
@@ -555,6 +709,7 @@ void radio_enableTx()
     const bool pulseKeying =
         (config->opMode == OPMODE_OOK) ||
         ((config->opMode == OPMODE_CW) && config->cwCarrierKeying);
+    const bool symbols = chipModem(config->opMode);
 
     gpio_clearPin(VHF_LNA_EN);
     gpio_clearPin(UHF_LNA_EN);
@@ -592,7 +747,10 @@ void radio_enableTx()
 #ifdef CONFIG_YSF
         case OPMODE_YSF:
 #endif
-            C6000.startAnalogTx(TxAudioSource::LINE_IN, FmConfig::BW_25kHz);
+            // Through the chip's modem the symbol stream sets the chip up
+            if (symbols == false)
+                C6000.startAnalogTx(TxAudioSource::LINE_IN,
+                                    FmConfig::BW_25kHz);
             break;
 
         case OPMODE_RTTY:
@@ -636,7 +794,7 @@ void radio_enableTx()
     // beginning of each transmission. This problem is particularly evident in
     // M17 mode because it causes the truncation of the preamble sequence.
     //
-    if (!rtx_isDmrMode(config->opMode) && !pulseKeying)
+    if (!rtx_isDmrMode(config->opMode) && !pulseKeying && !symbols)
         sleepFor(0, 50);
 
     at1846s.setFuncMode(AT1846S_FuncMode::TX);
@@ -653,8 +811,13 @@ void radio_enableTx()
 
     // In DMR mode the power amplifier is keyed per burst by the DMR driver.
     // In pulse modes radio_ookTransmit() keys the carrier; with PA hold the
-    // PA is enabled now, ahead of the first pulse.
-    if (pulseKeying) {
+    // PA is enabled now, ahead of the first pulse. Through the chip's modem
+    // the symbol driver keys it from the second timeslot.
+    if (symbols) {
+#ifdef CONFIG_CHIP_MODEM
+        symbolPaArm(true);
+#endif
+    } else if (pulseKeying) {
 #if defined(CONFIG_OOK) || defined(CONFIG_CW)
         ookHoldPa = config->pulsePaHold;
         if (ookHoldPa)
@@ -698,6 +861,9 @@ void radio_setRxFrequency(const freq_t freq)
 
 void radio_disableRtx()
 {
+#ifdef CONFIG_CHIP_MODEM
+    symbolPaArm(false);
+#endif
 #if defined(CONFIG_OOK) || defined(CONFIG_CW)
     ookStopTimer();
 #endif
@@ -708,7 +874,7 @@ void radio_disableRtx()
     DAC->DHR12L1 = 0;
 
     // If we are currently transmitting, stop tone and C6000 TX
-    if(radioStatus == TX)
+    if((radioStatus == TX) && (chipModem(config->opMode) == false))
     {
         C6000.stopAnalogTx();
     }
@@ -836,6 +1002,11 @@ void radio_updateConfiguration()
      * carrier drifted after each TX start. The offset registers set by
      * setModOffset() keep it on frequency.
      */
+#ifdef CONFIG_CHIP_MODEM
+    if (chipModem(config->opMode))
+        chipModPair(config->opMode, &I, &Q);
+#endif
+
     const bool carrierKeying =
         (config->opMode == OPMODE_OOK) ||
         ((config->opMode == OPMODE_CW) && config->cwCarrierKeying);

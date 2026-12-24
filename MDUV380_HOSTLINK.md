@@ -579,6 +579,7 @@ widens the mask to u32, keeping a one-byte payload valid.
 | 0x62 | SCOPE | op u8, then by operation (below) | by operation |
 | 0x63 | FOX_HUNT | op u8, then by operation (below) | by operation |
 | 0x64 | SSTV | op u8, then: 0x00 STATUS —; 0x01 ROW row u8; 0x02 GET_SETTINGS —; 0x03 SET_SETTINGS speaker u8, TX source u8 | STATUS: SSTV status (below); ROW: SSTV status, then that screen row as 160 × RGB565 u16; GET_SETTINGS: speaker u8 (0/1), TX source u8 (0 test card, 1 screen); SET_SETTINGS: — (ENOTSUP without SSTV receive) |
+| 0x65 | C6000 | op u8, then: 0x00 STATUS —; 0x01 GET_DEVIATION mode u8; 0x02 SET_DEVIATION mode u8, Hz u16 (0 default) | STATUS: 26 bytes, see 3.5; GET_DEVIATION: Hz in use u16, default u16, Mod1 u8, Mod2 u8, clipped u8; SET: — (ERANGE out of 500–5000 Hz). ENOTSUP without the chip flags or for another mode |
 
 Notes:
 
@@ -604,6 +605,11 @@ Notes:
   `rtxctl.py sstv-save picture.png [--wait]` refuses otherwise unless
   `--force`. `rtxctl.py sstv-status`, `rtxctl.py sstv-settings [--speaker
   on|off] [--source card|screen]`.
+- C6000 (M9, `docs/specs/digital-on-stock.md`) is on the radios without the
+  mod built with `CONFIG_M17_CHIP` or `CONFIG_YSF_CHIP`. SET_DEVIATION holds
+  until restart and reconfigures the radio at once; GET_DEVIATION gives the
+  values for the current TX frequency, from the DMR calibration scaled from
+  1944 Hz (`docs/hardware-facts.md` section 4).
 - PTT keys DMR and DMR2 only; the PC's audio replaces the microphone (silence
   if the PC is late). It is released `HOSTLINK_PTT_HOLD_MS` (2 s) after the
   last PTT command or audio frame: send PTT every second while holding.
@@ -658,6 +664,7 @@ Notes:
 | 0x47 | SCOPE | SCOPE op 6 | a new full sweep, as SCOPE READ; at most 5 a second |
 | 0x48 | FOX_HUNT | FOX_HUNT op 5 | fox hunt state, as FOX_HUNT GET; every 0.6 s while open |
 | 0x49 | SSTV | always | kind u8 (0 picture start, 1 end), SSTV status (3.3) |
+| 0x4C | C6000 | 0x80 | the C6000 STATUS payload, when a symbol TX or an FM copy starts or ends, or the copy restarts |
 
 - MESSAGE covers every messenger transport, not only DMR.
 - DMR_DATA forwards every packet received on the timeslot and colour code;
@@ -673,6 +680,12 @@ Notes:
   off as well.
 
 ### 3.5 Layouts
+
+C6000 STATUS (26 bytes): modes u8 (bit 0 M17, bit 1 YSF through the
+modem), state u8 (bit 0 symbol TX, bit 1 PA allowed, bit 2 FM copy), then
+u32 each, since boot: symbol transmissions ended, data slots sent, idle slots
+for lack of data, transmissions ended by a missing timeslot interrupt, FM
+copy halves read, FM copy restarts after a stall.
 
 **STATUS response** (38 bytes after the status, `<BBIIhIBIBBIBIB` then
 `<hbbb`; firmware before the dBm squelch sends only the first 33):

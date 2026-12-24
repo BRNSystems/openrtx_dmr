@@ -30,6 +30,10 @@ Modulator::~Modulator()
 
 void Modulator::init()
 {
+    #ifdef CONFIG_M17_CHIP
+    symbolOut.init();
+    txRunning = false;
+    #else
     /*
      * Allocate a chunk of memory to contain two complete buffers for baseband
      * audio.
@@ -41,10 +45,17 @@ void Modulator::init()
     #if defined(PLATFORM_MD3x0) || defined(PLATFORM_MDUV3x0)
     pwmComp.reset();
     #endif
+    #endif
 }
 
 void Modulator::terminate()
 {
+    #ifdef CONFIG_M17_CHIP
+    symbolOut.terminate();
+    txRunning = false;
+    return;
+    #endif
+
     // Terminate an ongoing stream, if present
     if(txRunning)
     {
@@ -63,6 +74,11 @@ bool Modulator::start()
 {
     if(txRunning)
         return true;
+
+    #ifdef CONFIG_M17_CHIP
+    txRunning = symbolOut.start();
+    return txRunning;
+    #endif
 
     #ifndef PLATFORM_LINUX
     outPath = audioPath_request(SOURCE_MCU, SINK_RTX, PRIO_TX);
@@ -95,10 +111,7 @@ void Modulator::sendPreamble()
 
     // Generate and transmit a 160 ms preamble (four 40 ms frames).
     for (size_t frame = 0; frame < 4; frame++)
-    {
-        symbolsToBaseband();
-        sendBaseband();
-    }
+        sendSymbols();
 }
 
 void Modulator::sendFrame(const frame_t& frame)
@@ -110,14 +123,19 @@ void Modulator::sendFrame(const frame_t& frame)
         it       = std::copy(sym.begin(), sym.end(), it);
     }
 
-    symbolsToBaseband();
-    sendBaseband();
+    sendSymbols();
 }
 
 void Modulator::stop()
 {
     if(txRunning == false)
         return;
+
+    #ifdef CONFIG_M17_CHIP
+    symbolOut.stop();
+    txRunning = false;
+    return;
+    #endif
 
     audioStream_stop(outStream);
     txRunning  = false;
@@ -134,6 +152,29 @@ void Modulator::invertPhase(const bool status)
     invPhase = status;
 }
 
+
+void Modulator::sendSymbols()
+{
+    #ifdef CONFIG_M17_CHIP
+    // Inverted for the write only: the preamble sends the buffer four times
+    if(invPhase)
+    {
+        for(auto& sym : symbols)
+            sym = -sym;
+    }
+
+    symbolOut.write(symbols.data(), symbols.size());
+
+    if(invPhase)
+    {
+        for(auto& sym : symbols)
+            sym = -sym;
+    }
+    #else
+    symbolsToBaseband();
+    sendBaseband();
+    #endif
+}
 
 void Modulator::symbolsToBaseband()
 {

@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <random>
 #include <vector>
@@ -17,6 +18,7 @@
 #include "protocols/YSF/Demodulator.hpp"
 #include "protocols/YSF/FrameDecoder.hpp"
 #include "protocols/YSF/FrameEncoder.hpp"
+#include "FmCopy.hpp"
 
 using namespace YSF;
 
@@ -80,8 +82,11 @@ static std::vector<int16_t> baseband(const std::vector<frame_t> &frames,
  *
  * @param noise: standard deviation of the noise added.
  * @param exactVoice: check every voice bit, not only the protected fields.
+ * @param at8k: through sample8k(), at 8 kHz as from the radio's own FM
+ * demodulator.
  */
-static void loopback(const float noise, const bool exactVoice)
+static void loopback(const float noise, const bool exactVoice,
+                     const bool at8k = false)
 {
     std::mt19937 rng(42);
     FrameEncoder encoder;
@@ -103,8 +108,13 @@ static void loopback(const float noise, const bool exactVoice)
 
     size_t received = 0;
     size_t voiceFrames = 0;
-    for (int16_t sample : baseband(frames, noise, rng)) {
-        if (demod.sample(sample) == false)
+    std::vector<int16_t> signal = baseband(frames, noise, rng);
+    if (at8k)
+        signal = FmCopy::baseband8k(signal);
+
+    for (int16_t sample : signal) {
+        bool ready = at8k ? demod.sample8k(sample) : demod.sample(sample);
+        if (ready == false)
             continue;
 
         const frame_t &frame = demod.frame();
@@ -143,5 +153,10 @@ TEST_CASE("YSF modem loopback", "[ysf]")
     SECTION("With noise")
     {
         loopback(200.0f, false);
+    }
+
+    SECTION("At 8 kHz, band-limited to 2.75 kHz")
+    {
+        loopback(1.0f, true, true);
     }
 }

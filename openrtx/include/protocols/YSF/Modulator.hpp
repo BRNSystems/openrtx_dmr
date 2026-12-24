@@ -14,6 +14,8 @@
 #include "core/audio_path.h"
 #include "core/audio_stream.h"
 #include "core/fir.hpp"
+#include "core/SymbolStream.hpp"
+#include "hwconfig.h"
 #include "protocols/M17/PwmCompensator.hpp"
 #include "protocols/YSF/Constants.hpp"
 #include "protocols/YSF/DSP.hpp"
@@ -27,7 +29,9 @@ namespace YSF
 /**
  * C4FM modulator of System Fusion: 4FSK at 4800 symbols per second, root
  * raised cosine shaped, as baseband for the FM modulator. A frame is sent in
- * two halves of 50 ms, which keeps the double buffer at 9.6 kB.
+ * two halves of 50 ms, which keeps the double buffer at 9.6 kB. With
+ * CONFIG_YSF_CHIP the symbols go unshaped to the radio's own modem, through
+ * a SymbolStream, instead.
  */
 class Modulator
 {
@@ -117,6 +121,9 @@ private:
 
 #if defined(PLATFORM_MD3x0) || defined(PLATFORM_MDUV3x0)
     PwmCompensator pwmComp;
+#endif
+#ifdef CONFIG_YSF_CHIP
+    SymbolStream symbolOut; ///< Symbols to the radio's own modem.
 #endif
 };
 

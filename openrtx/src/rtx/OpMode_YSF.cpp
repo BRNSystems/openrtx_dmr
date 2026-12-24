@@ -98,6 +98,11 @@ void OpMode_YSF::update(rtxStatus_t *const status, const bool newCfg)
     // As M17: TX inverted on the MDx radios, RX on the VHF ones
     invertTxPhase = true;
     invertRxPhase = (platform_getHwInfo()->vhf_band == 1);
+#ifdef CONFIG_YSF_CHIP
+    // The radio's own modem: no inverting analog stage on either side
+    invertTxPhase = false;
+    invertRxPhase = false;
+#endif
 #endif
 
     switch (status->opStatus) {

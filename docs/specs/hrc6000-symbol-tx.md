@@ -71,8 +71,11 @@ under Open.
   functional description: an unmasked line sets its pending bit on the
   selected edge; to verify on radio). No change to `dmr_UV3x0.cpp`; start is
   refused (-EBUSY) while line 0 is already unmasked, i.e. DMR runs.
-- PA: the driver does not drive PA pins. `C6000symtx_paAllowed()` says when
-  the PA may be on; the radio driver uses it (M9).
+- PA: the driver does not drive PA pins. It calls the function the radio
+  driver set with `C6000symtx_setPaControl()` at interrupt 2 and at the end
+  (M9; M8 had `C6000symtx_paAllowed()` to poll).
+- Stop: the sync after a stop waits for the end of the session, so it
+  returns after the last symbol and the idle slot (M9).
 - Chip calls: `HR_C6000::startSymbolTx(idle)` / `stopSymbolTx()` hold the
   set-up and close sequences of `docs/hardware-facts.md` 4a; idle goes into
   both halves before the chip's own timing starts. `writeSymbols()` writes

@@ -8,6 +8,7 @@
 #define C6000_FMRX_H
 
 #include "interfaces/audio.h"
+#include "interfaces/chip_modem.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -22,6 +23,14 @@ extern "C" {
  * docs/specs/hrc6000-fm-copy.md.
  */
 extern const struct audioDriver C6000_fmrx_audio_driver;
+
+/**
+ * Read the receive counters and state: the rx fields of the modem
+ * statistics.
+ *
+ * @param stats: statistics to fill.
+ */
+void C6000fmrx_stats(struct chipModemStats *stats);
 
 /**
  * Driver task: serves the FM copy events. To be called every 1 ms from the
