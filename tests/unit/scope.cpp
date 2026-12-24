@@ -164,7 +164,7 @@ TEST_CASE("Scope variant tables", "[scope]")
 {
     REQUIRE(scope_settleCount() == 4);
     REQUIRE(scope_settleUs(SCOPE_SETTLE_DEFAULT) == 500);
-    REQUIRE(scope_settleUs(0) == 250);
+    REQUIRE(scope_settleUs(1) == 250);
     REQUIRE(scope_settleUs(3) == 2000);
     REQUIRE(scope_settleUs(99) == 500);
     REQUIRE(scope_decayCount() == 4);

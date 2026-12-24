@@ -30,7 +30,7 @@ enum scopeLimits {
     SCOPE_FLOOR_DBM    = -127, ///< Level at the bottom of a bar.
     SCOPE_STEP_DEFAULT = 3,    ///< Step index of 12.5 kHz.
     SCOPE_BINS_DEFAULT = 1,    ///< Bins index of 64 bins.
-    SCOPE_SETTLE_DEFAULT = 1,  ///< Settle index of 500 us.
+    SCOPE_SETTLE_DEFAULT = 0,  ///< Settle index of 500 us.
     SCOPE_DECAY_DEFAULT  = 0,  ///< Peak decay index of 1 dB a sweep.
     SCOPE_RANGE_DEFAULT  = 0,  ///< Bar top index of -47 dBm.
 };
@@ -104,7 +104,7 @@ uint8_t scope_settleCount(void);
  * of a bin is read, for a settle index as the settings store it.
  *
  * @param index: settle index; an unknown index gives the default.
- * @return settle time, us: 250, 500, 1000 or 2000.
+ * @return settle time, us: 500, 250, 1000 or 2000.
  */
 uint16_t scope_settleUs(const uint8_t index);
 

@@ -23,9 +23,10 @@ static const uint8_t binCounts[] = {
     SCOPE_BINS_MAX,
 };
 
+// The default first: a settings field added as zero means the default
 static const uint16_t settleUs[] = {
-    250,
     500,
+    250,
     1000,
     2000,
 };
