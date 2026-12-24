@@ -20,6 +20,7 @@
 #include <cmath>
 #include "core/audio_path.h"
 #include "core/audio_stream.h"
+#include "hwconfig.h"
 #include "protocols/M17/Datatypes.hpp"
 #include "protocols/M17/Constants.hpp"
 #include "protocols/M17/Correlator.hpp"
@@ -92,6 +93,18 @@ public:
     bool sample(int16_t rawSample, bool invertPhase = false);
 
     /**
+     * Process a baseband sample taken at 8 kHz, a third of the demodulator
+     * rate: the sample and two zeros go through sample(), whose RRC filter
+     * removes the images above 4 kHz.
+     *
+     * @param rawSample: signed 16-bit baseband sample, at 8 kHz.
+     * @param invertPhase: invert the phase of the sample before decoding.
+     * @return true if a new frame has been fully decoded and not yet read
+     * with getFrame().
+     */
+    bool sample8k(int16_t rawSample, bool invertPhase = false);
+
+    /**
      * @return true if a demodulator is locked on an M17 stream.
      */
     bool isLocked();
@@ -162,6 +175,20 @@ private:
     static constexpr size_t  FRAME_SAMPLES      = FRAME_SYMBOLS * SAMPLES_PER_SYMBOL;
     static constexpr size_t  SAMPLE_BUF_SIZE    = FRAME_SAMPLES / 2;
     static constexpr size_t  SYNCWORD_SAMPLES   = SAMPLES_PER_SYMBOL * SYNCWORD_SYMBOLS;
+    static constexpr size_t  UPSAMPLE_8K        = RX_SAMPLE_RATE / 8000;
+
+    /**
+     * Baseband input stream. With CONFIG_M17_CHIP it is the radio's own FM
+     * demodulator output at 8 kHz, in halves of CONFIG_BASEBAND_RX_HALF
+     * samples, the target's block size, each sample through sample8k().
+     */
+    #ifdef CONFIG_M17_CHIP
+    static constexpr size_t  BASEBAND_RATE      = 8000;
+    static constexpr size_t  BASEBAND_SIZE      = 2 * CONFIG_BASEBAND_RX_HALF;
+    #else
+    static constexpr size_t  BASEBAND_RATE      = RX_SAMPLE_RATE;
+    static constexpr size_t  BASEBAND_SIZE      = 2 * SAMPLE_BUF_SIZE;
+    #endif
 
     /**
      * Internal state of the demodulator.
