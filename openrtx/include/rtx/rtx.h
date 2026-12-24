@@ -166,8 +166,46 @@ typedef struct
              chipTimeout  : 2,        /**< Stall time, enum chipTimeout  */
              _chipUnused2 : 2;
 #endif
+#ifdef CONFIG_M17_BERT
+    uint8_t  m17BertMode;             /**< enum m17BertMode              */
+    uint8_t  m17BertGen;              /**< Changed: clear the counters   */
+#endif
+#ifdef CONFIG_M17_DEST
+    char     m17Command[10];          /**< Destination of a command      */
+    uint8_t  m17CommandGen;           /**< Changed: a new command        */
+    uint8_t  m17CommandNow    : 1,    /**< Send it at once, enum m17CmdSend */
+             m17CommandLength : 2,    /**< enum m17CmdLength             */
+             _m17Unused       : 5;
+#endif
+#ifdef CONFIG_M17_BUSY_WAIT
+    uint8_t  m17BusyWait;             /**< enum m17BusyWait              */
+#endif
 }
 rtxStatus_t;
+
+/**
+ * M17 bit error rate test, the rtxStatus m17BertMode.
+ */
+enum m17BertMode
+{
+    M17_BERT_OFF = 0, ///< Normal operation.
+    M17_BERT_RX,      ///< Receive BERT frames too, count their errors.
+    M17_BERT_TX,      ///< As M17_BERT_RX, and the PTT sends BERT frames.
+};
+
+/**
+ * What the M17 mode received, for the UI and the host link.
+ */
+struct rtxM17Status
+{
+    uint32_t bertBits;       ///< BERT bits checked.
+    uint32_t bertErrors;     ///< BERT bits wrong, after the FEC.
+    uint32_t bertCorrected;  ///< BERT bits corrected by the FEC.
+    uint32_t bertFrames;     ///< BERT frames received.
+    char     lastHeard[10];  ///< Source of the last valid LSF, "" if none.
+    uint8_t  bertLocked : 1, ///< BERT checker locked on the pattern.
+             _unused    : 7;
+};
 
 /**
  * \enum bandwidth Enumeration type defining the current rtx bandwidth.
@@ -264,6 +302,15 @@ uint32_t rtx_txTimeMs();
  * @return TX power, in mW.
  */
 uint32_t rtx_txPower();
+
+/**
+ * Get what the M17 mode received: the BERT counters and the last station
+ * heard. Read without a lock while the rtx thread may update them: a value
+ * may be one frame old against another.
+ *
+ * @param status: filled, zero without the M17 mode.
+ */
+void rtx_getM17Status(struct rtxM17Status *status);
 
 /**
  * High-level code is in charge of calling this function periodically, since it

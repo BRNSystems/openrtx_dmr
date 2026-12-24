@@ -229,6 +229,15 @@ bool rtx_isTransmitting()
     return rtxStatus.opStatus == TX;
 }
 
+void rtx_getM17Status(struct rtxM17Status *status)
+{
+    #ifdef CONFIG_M17
+    m17Mode.getStatus(status);
+    #else
+    memset(status, 0, sizeof(*status));
+    #endif
+}
+
 void rtx_task()
 {
     // Check if there is a pending new configuration and, in case, read it.

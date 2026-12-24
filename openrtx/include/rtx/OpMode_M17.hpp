@@ -13,6 +13,7 @@
 #include "protocols/M17/Modulator.hpp"
 #include "protocols/M17/MetaText.hpp"
 #include "protocols/M17/SmsPacket.hpp"
+#include "protocols/M17/Bert.hpp"
 #include "core/audio_path.h"
 #include "OpMode.hpp"
 #include <array>
@@ -85,6 +86,13 @@ public:
         return dataValid;
     }
 
+    /**
+     * Get the BERT counters and the last station heard.
+     *
+     * @param m17: filled.
+     */
+    void getStatus(struct rtxM17Status *m17) const;
+
 private:
 
     /**
@@ -147,6 +155,50 @@ private:
                      const char *dst);
 
     /**
+     * Follow the BERT mode and the clearing of its counters.
+     *
+     * @param status: current RTX status.
+     */
+    void bertSettings(const rtxStatus_t *const status);
+
+    /**
+     * TX state of a BERT transmission: the BERT preamble, then one BERT
+     * frame per call while the PTT is pressed, then the end of
+     * transmission.
+     *
+     * @param status: current RTX status.
+     */
+    void bertTxState(rtxStatus_t *const status);
+
+    /**
+     * Take a new reflector command: to send at once, or as the destination
+     * of the next transmission. The first command seen after enable() is
+     * not new.
+     *
+     * @param status: current RTX status.
+     */
+    void commandSettings(const rtxStatus_t *const status);
+
+    /**
+     * TX state of a command sent at once: one frame per call, the LSF, the
+     * stream frames, silent, then the end of transmission.
+     *
+     * @param status: current RTX status.
+     */
+    void commandTxState(rtxStatus_t *const status);
+
+    /**
+     * Whether a text message must wait for the channel: it is busy, by an
+     * M17 lock or the RSSI over the squelch, and the longest wait set has
+     * not passed since the message was requested.
+     *
+     * @param status: current RTX status.
+     * @param lock: the demodulator is locked.
+     * @return true to wait.
+     */
+    bool waitForChannel(const rtxStatus_t *const status, const bool lock);
+
+    /**
      * Compare two callsigns in plain text form.
      * The comparison does not take into account the country prefixes (strips
      * the '/' and whatever is in front from all callsigns). It does take into
@@ -187,6 +239,24 @@ private:
     size_t smsFrameCount;              ///< Packet frames of the message sent
     size_t smsFrameIndex;              ///< Next packet frame to send
     bool packetTx;                     ///< Sending a text message
+    char lastHeard[10];                ///< Source of the last valid LSF
+    #ifdef CONFIG_M17_BERT
+    M17::Bert bert;                    ///< BERT pattern and counters
+    uint8_t bertMode;                  ///< enum m17BertMode followed
+    uint8_t bertGen;                   ///< m17BertGen followed
+    bool bertTx;                       ///< Sending BERT frames
+    #endif
+    #ifdef CONFIG_M17_DEST
+    char nextDest[10];                 ///< For the next PTT, "": none
+    char commandDest[10];              ///< Of the command sent at once
+    int16_t commandGen;                ///< m17CommandGen followed, -1: none
+    uint8_t commandFrames;             ///< Stream frames left to send
+    bool commandPending;               ///< A command to send at once
+    bool commandTx;                    ///< Sending it
+    #endif
+    #ifdef CONFIG_M17_BUSY_WAIT
+    long long waitStart;               ///< Message waiting since, 0: not
+    #endif
 };
 
 #endif /* OPMODE_M17_H */
