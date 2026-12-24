@@ -109,6 +109,15 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   follow-ups go into round 3. **Check at every merge:** `sizeof(settings_t)`
   against each target's settings storage (M5 found the emulator's 512 B
   partition overflowed; fixed on `m5-dual-watch` `7e2388fa`).
+- **Merge round 3a done (2026-12-24):** `mduv3x0p` at `239dde60` = round 2
+  + features docs + M6 settings (`f6fff4bb`); 44/44, all targets.
+  `sizeof(settings_t)` 482 B (probe: scratchpad `integration/size.sh`):
+  emulator partition 512 B (30 B left; M4/M5 enlarge it), MDx 226 blocks
+  per sector. **Pre-existing bugs found on other targets (already at
+  `3482f4d8`, 471 B):** CS7000 never saves settings (eeep records < 255 B,
+  `eeep.c:232/260`; the write error is ignored, `nvmem_CS7000.c:173`);
+  Mod17 writes past sector 11 after 267 saves (`nvmem_Mod17.c:155` wraps
+  at 2047, not at the sector's block count). Queued: a fix branch.
 - **Thread status (2026-12-23 23:55, session near its usage limit):** each
   branch has its own notes in `docs/progress/<branch>.md`; worktrees are in
   `.claude/worktrees/agent-*` (`git worktree list`).
