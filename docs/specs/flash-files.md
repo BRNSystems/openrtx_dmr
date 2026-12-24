@@ -237,8 +237,9 @@ them instead (below), which needs no composite descriptor.
 
 ### The disk
 - 512-byte sectors, kept in 4 KB chunks, one littlefs file per chunk:
-  `/usb/disk/` holds `info` (the sector count, u32) and `0000` to `ffff`
-  (the chunk index, hex). A missing chunk reads as zeros, so a new disk
+  `/usb/disk/` holds `info` (the sector count, u32) and chunk `i` as
+  `/usb/disk/HH/CC`, `HH` = i / 64 and `CC` = i % 64 in hex: 64 files a
+  directory, since littlefs looks a name up through the whole directory. A missing chunk reads as zeros, so a new disk
   costs nothing until the PC writes; a chunk the PC fills with zeros is
   removed. One file per chunk, because littlefs rewrites a file from the
   written offset to its end: a single image file would rewrite megabytes
