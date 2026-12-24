@@ -36,6 +36,8 @@ The protocol is described in openrtx/include/core/hostlink.h. Examples:
     rtxctl.py ls /log
     rtxctl.py get /log/current.txt
     rtxctl.py put notes.txt /notes.txt
+    rtxctl.py userdb-build user.csv users.bin --prefix 231
+    rtxctl.py userdb-import user.csv --prefix 231
     rtxctl.py log
     rtxctl.py backup backups/2026-12-24 --verify
     rtxctl.py migrate --backup backups/2026-12-24 --yes
@@ -45,6 +47,8 @@ from __future__ import annotations
 
 import argparse
 import binascii
+import csv
+import io
 import hashlib
 import json
 import os
@@ -55,6 +59,7 @@ import struct
 import sys
 import threading
 import time
+import unicodedata
 import zlib
 from dataclasses import dataclass
 from pathlib import Path
@@ -328,6 +333,7 @@ STATUS_NAMES = {
 }
 ENOENT = 2
 EBUSY = 16
+EEXIST = 17
 ENODEV = 19
 EINVAL = 22
 ENOTSUP = 95
@@ -2453,6 +2459,112 @@ def fs_join(directory: str, name: str) -> str:
     return directory.rstrip("/") + "/" + name
 
 
+# DMR user database, /db/users.bin (docs/specs/storage-on-fs.md, core/userdb.h)
+USERDB_PATH = "/db/users.bin"
+USERDB_MAGIC = 0x4244554F  # "OUDB"
+USERDB_VERSION = 1
+USERDB_CALL_SIZE = 8
+USERDB_NAME_SIZE = 13
+USERDB_RECORD_SIZE = 3 + USERDB_CALL_SIZE + USERDB_NAME_SIZE
+USERDB_ID_MAX = 0xFFFFFF
+
+# Header names of the columns, lower case: radioid.net's user.csv first
+USERDB_ID_COLUMNS = ("radio_id", "id", "radio id", "dmr id", "dmrid")
+USERDB_CALL_COLUMNS = ("callsign", "call")
+USERDB_NAME_COLUMNS = ("first_name", "name", "fname")
+
+
+def userdb_ascii(text: str, size: int) -> bytes:
+    """Text the radio's fonts can show: accents dropped, cut to size."""
+    plain = unicodedata.normalize("NFKD", text.strip())
+    data = plain.encode("ascii", errors="ignore")
+    return data[:size].ljust(size, b"\0")
+
+
+def userdb_column(header: list[str], names: tuple) -> int:
+    lower = [h.strip().lower() for h in header]
+    for name in names:
+        if name in lower:
+            return lower.index(name)
+    raise LinkError(f"no column {names[0].upper()} in the CSV header")
+
+
+def userdb_parse_csv(text: str, prefixes: Optional[list[str]] = None,
+                     limit: Optional[int] = None) -> list[tuple]:
+    """Users (id, callsign, name) of a CSV with a header row, ascending by
+    ID: IDs out of range or not numbers dropped, a repeated ID keeps its
+    first row, only IDs starting with one of the prefixes when given."""
+    rows = csv.reader(io.StringIO(text))
+    header = next(rows, None)
+    if header is None:
+        raise LinkError("empty CSV")
+    id_col = userdb_column(header, USERDB_ID_COLUMNS)
+    call_col = userdb_column(header, USERDB_CALL_COLUMNS)
+    name_col = userdb_column(header, USERDB_NAME_COLUMNS)
+    users = {}
+    for row in rows:
+        if len(row) <= max(id_col, call_col, name_col):
+            continue
+        field = row[id_col].strip()
+        if not field.isdigit():
+            continue
+        if prefixes and not any(field.startswith(p) for p in prefixes):
+            continue
+        user_id = int(field)
+        if not 1 <= user_id <= USERDB_ID_MAX or user_id in users:
+            continue
+        users[user_id] = (user_id, row[call_col].strip(),
+                          row[name_col].strip())
+    ordered = [users[k] for k in sorted(users)]
+    return ordered[:limit] if limit is not None else ordered
+
+
+def userdb_build(users: list[tuple]) -> bytes:
+    """The database file of users ascending by ID."""
+    head = struct.pack("<IHHI", USERDB_MAGIC, USERDB_VERSION,
+                       USERDB_RECORD_SIZE, len(users))
+    out = bytearray(head + struct.pack("<HH", binascii.crc_hqx(head, 0), 0))
+    for user_id, call, name in users:
+        out += user_id.to_bytes(3, "little")
+        out += userdb_ascii(call, USERDB_CALL_SIZE)
+        out += userdb_ascii(name, USERDB_NAME_SIZE)
+    return bytes(out)
+
+
+def userdb_from_args(args) -> bytes:
+    text = Path(args.csv).read_text(encoding="utf-8", errors="replace")
+    prefixes = args.prefix.split(",") if args.prefix else None
+    users = userdb_parse_csv(text, prefixes, args.limit)
+    if not users:
+        raise LinkError("no users in the CSV")
+    print(f"{len(users)} users, {users[0][0]} to {users[-1][0]}")
+    return userdb_build(users)
+
+
+def cmd_userdb_build(link, args) -> None:
+    data = userdb_from_args(args)
+    Path(args.out).write_bytes(data)
+    print(f"{len(data)} bytes to {args.out}")
+
+
+def userdb_import(link, data: bytes) -> None:
+    """Copy the database to the radio and read it back."""
+    try:
+        fs_mkdir(link, USERDB_PATH.rsplit("/", 1)[0])
+    except LinkError as err:
+        if err.status != -EEXIST:
+            raise
+    fs_put(link, USERDB_PATH, data)
+    if fs_read(link, USERDB_PATH) != data:
+        raise LinkError(f"{USERDB_PATH} reads back different")
+
+
+def cmd_userdb_import(link: Link, args) -> None:
+    data = userdb_from_args(args)
+    userdb_import(link, data)
+    print(f"{len(data)} bytes to {USERDB_PATH}, read back")
+
+
 def cmd_ls(link: Link, args) -> None:
     entry = fs_stat(link, args.path)
     if not entry.is_dir:
@@ -2838,6 +2950,22 @@ def build_parser() -> argparse.ArgumentParser:
                    "no file system")
     p.set_defaults(func=cmd_fs_format)
 
+    for name, helptext in (("userdb-build", "build the DMR user database "
+                            "file from a CSV, on the PC"),
+                           ("userdb-import", "build the DMR user database "
+                            "from a CSV and copy it to the radio")):
+        p = sub.add_parser(name, help=helptext)
+        p.add_argument("csv", help="radioid.net user.csv, or any CSV with "
+                       "RADIO_ID, CALLSIGN and FIRST_NAME columns")
+        if name == "userdb-build":
+            p.add_argument("out")
+            p.set_defaults(func=cmd_userdb_build, offline=True)
+        else:
+            p.set_defaults(func=cmd_userdb_import)
+        p.add_argument("--prefix", help="only IDs starting with these, "
+                       "comma separated (e.g. 231,262)")
+        p.add_argument("--limit", type=int, help="at most this many users")
+
     p = sub.add_parser("export-codeplug", help="save the radio's codeplug as "
                        "the files of the migration")
     p.add_argument("dir")
@@ -3128,6 +3256,14 @@ def main(argv: Optional[list[str]] = None) -> int:
         log = write_text(sys.stdout)
     elif args.log:
         log = write_text(sys.stderr)
+
+    if getattr(args, "offline", False):
+        try:
+            args.func(None, args)
+        except LinkError as err:
+            print(f"Error: {err}", file=sys.stderr)
+            return 1
+        return 0
 
     link = Link(args.port or default_port(), log)
     try:
