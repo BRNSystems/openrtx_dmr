@@ -308,6 +308,9 @@ const char *menu_items[] =
 #ifdef CONFIG_FOX_HUNT
     "Fox hunt",
 #endif
+#ifdef CONFIG_EVENT_LOG
+    "Last heard",
+#endif
     "Settings",
     "Info",
     "About"
@@ -3501,6 +3504,14 @@ void ui_updateFSM(bool *sync_rtx)
                             state.ui_screen = FOX_HUNT;
                             break;
 #endif
+#ifdef CONFIG_EVENT_LOG
+                        case M_LAST_HEARD:
+                            if (_ui_lastHeardEnter() == 0) {
+                                ui_state.menu_selected = 0;
+                                state.ui_screen = LAST_HEARD;
+                            }
+                            break;
+#endif
                         case M_SETTINGS:
                             state.ui_screen = MENU_SETTINGS;
                             break;
@@ -3821,6 +3832,18 @@ void ui_updateFSM(bool *sync_rtx)
                     _ui_menuBack(MENU_TOP);
                 else
                     _ui_foxhuntKey(msg);
+                break;
+#endif
+#ifdef CONFIG_EVENT_LOG
+            case LAST_HEARD:
+                if (msg.keys & KEY_ESC) {
+                    _ui_lastHeardExit();
+                    _ui_menuBack(MENU_TOP);
+                } else if ((msg.keys & KEY_UP) || (msg.keys & KNOB_LEFT)) {
+                    _ui_menuUp(_ui_lastHeardCount());
+                } else if ((msg.keys & KEY_DOWN) || (msg.keys & KNOB_RIGHT)) {
+                    _ui_menuDown(_ui_lastHeardCount());
+                }
                 break;
 #endif
             // Info menu screen
@@ -5584,6 +5607,11 @@ bool ui_updateGUI()
 #ifdef CONFIG_FOX_HUNT
         case FOX_HUNT:
             _ui_drawFoxhunt();
+            break;
+#endif
+#ifdef CONFIG_EVENT_LOG
+        case LAST_HEARD:
+            _ui_drawLastHeard(&ui_state);
             break;
 #endif
         // Low battery screen
