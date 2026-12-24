@@ -33,6 +33,9 @@ enum Mod17Flags {
 /* Squelch in dBm, per-band RSSI offsets, core/rssi.h */
 #define CONFIG_RSSI_CAL
 
+/* Channel scan, core/scan.h */
+#define CONFIG_SCAN
+
 #ifdef __cplusplus
 }
 #endif

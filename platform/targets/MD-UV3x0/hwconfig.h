@@ -97,6 +97,7 @@ extern const struct Adc adc1;
 #define CONFIG_DCS     /* DCS codes on FM, AT1846S CDCSS     */
 #define CONFIG_RSSI_CAL         /* Squelch in dBm, RSSI offsets     */
 #define CONFIG_TONE_TAIL        /* FM CTCSS/DCS tone tail         */
+#define CONFIG_SCAN             /* Channel scan, core/scan.h      */
 #define CONFIG_MASTER_TX_POWER
 #define CONFIG_FORCE_POWER_OFF
 
