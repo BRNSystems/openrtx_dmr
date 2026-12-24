@@ -141,6 +141,9 @@ LOG_KINDS = {1: "TX", 2: "RX", 3: "MSG"}
 CMD_SHIFT = 0x67
 CMD_CONFIG = 0x69
 CONFIG_RELOAD = 0x00
+CONFIG_EXPORT = 0x01
+CONFIG_IMPORT = 0x02
+CONFIG_CSV_FILES = {"contacts": 0x01, "channels": 0x02, "zones": 0x04}
 CONFIG_SETTINGS_PATH = "/config/settings.ini"
 CMD_M17 = 0x68
 M17_OPS = {"status": 0, "bert": 1, "bert-clear": 2, "command": 3, "dest": 4,
@@ -2893,9 +2896,10 @@ def config_reload(link) -> tuple[int, int, int]:
         CMD_CONFIG, bytes([CONFIG_RELOAD]), timeout=FS_TIMEOUT_S))
 
 
-def print_reload(report: tuple[int, int, int]) -> None:
+def print_reload(report: tuple[int, int, int], what: str = "reloaded",
+                 unit: str = "values") -> None:
     applied, skipped, first = report
-    text = f"reloaded: {applied} values applied"
+    text = f"{what}: {applied} {unit} applied"
     if skipped:
         text += f", {skipped} lines skipped (first: line {first}, see the log)"
     print(text)
@@ -2958,6 +2962,19 @@ def cmd_config(link: Link, args) -> None:
         print_reload(config_reload(link))
     elif args.op == "reload":
         print_reload(config_reload(link))
+    elif args.op == "export":
+        link.command(CMD_CONFIG, bytes([CONFIG_EXPORT]), timeout=60)
+        print("codeplug written to /config/channels.csv, contacts.csv, "
+              "zones.csv")
+    elif args.op == "import":
+        mask = 0
+        for name in args.files or CONFIG_CSV_FILES:
+            if name not in CONFIG_CSV_FILES:
+                sys.exit(f"unknown file {name}: channels, contacts or zones")
+            mask |= CONFIG_CSV_FILES[name]
+        print_reload(struct.unpack("<HHH", link.command(
+            CMD_CONFIG, bytes([CONFIG_IMPORT, mask]), timeout=60)),
+            "imported", "rows")
     elif args.op == "get":
         print(fs_read(link, CONFIG_SETTINGS_PATH).decode(errors="replace"),
               end="")
@@ -3307,6 +3324,14 @@ def build_parser() -> argparse.ArgumentParser:
     q = csub.add_parser("push", help="copy a file to the radio and apply it")
     q.add_argument("file")
     csub.add_parser("reload", help="apply the file as it is on the radio")
+    csub.add_parser("export", help="write the codeplug as CSV files in "
+                    "/config (get them with 'get')")
+    q = csub.add_parser("import", help="write the CSV files in /config "
+                        "back to the codeplug (csv_merge decides what a "
+                        "missing row does)")
+    q.add_argument("files", nargs="*",
+                   help="only these of channels, contacts and zones "
+                   "(default: all three)")
     csub.add_parser("get", help="print it")
     q = csub.add_parser("set", help="change values and apply them: key=value "
                         "or section.key=value, e.g. ui.brightness=80")
