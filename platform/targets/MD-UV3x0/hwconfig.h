@@ -161,6 +161,13 @@ extern const struct Adc adc1;
 #define CONFIG_FLASH_FS_AREA 0
 
 /*
+ * Settings and VFO in /sys/settings.bin while a volume is mounted
+ * (core/settings_file.h), taken once from the MCU settings sector, which is
+ * then only read. Without a volume the sector, as before.
+ */
+#define CONFIG_SETTINGS_FILE
+
+/*
  * USB Files (Settings > Radio): the USB port shows the flash file system to
  * the PC as an MTP device instead of the serial port, see
  * docs/specs/mtp.md. Needs CONFIG_FLASH_FS.
