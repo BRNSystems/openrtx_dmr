@@ -62,7 +62,9 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   feature: MDUV380_HOSTLINK.md 3.3a; the user wants every feature fully
   reachable over the host link. **Queued after the merges:** a host link
   completion branch for the existing stores (settings 0x70, channels 0x71,
-  contacts 0x72, zones 0x73, VFO 0x74).
+  contacts 0x72, zones 0x73, VFO 0x74). Also after round 1: one shared
+  squelch helper for `OpMode_FM` (M3's dBm rule) and the SSTV OpMode, which
+  carries its own copy.
 - **Thread status (2026-12-23 23:55, session near its usage limit):** each
   branch has its own notes in `docs/progress/<branch>.md`; worktrees are in
   `.claude/worktrees/agent-*` (`git worktree list`).
@@ -76,7 +78,7 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   | `m7-stock-rx-tap` | `33f395c8` | done; stock image over budget (APRS decoder state in CCM: move to heap, own branch after M2b) |
   | `m8-hrc6000` | `33f395c8` | done to radio checks (tip `679dce02`): start/stop sequences from RF `docs/spec` 10.3/10.4/10.6, flags off; sessions end in our FM RX set-up; 11 radio checks |
 | `m9-digital-on-stock` | `m8-hrc6000` | started 2026-12-24 (worktree `.claude/worktrees/m9-digital-on-stock`) |
-  | `m10-sstv-rx` | `m7-stock-rx-tap` | done on the host (tip `fa671300`): decode, speaker setting, host link 0x64/event 0x49, PNG save from rtxctl, saver hook `sstvRx_setSink()`; stack 1 KB (ARM ~250 B, emulator 487 B); in merge round 1. **Queued after M11:** save pictures to the fs (BMP, `/sstv/<date>_<time>_<mode>.bmp`) |
+  | `m10-sstv-rx` | `m7-stock-rx-tap` | done on the host (tip `31124dcc`): decode, speaker setting (follows the squelch), host link 0x64/event 0x49, PNG save from rtxctl, saver hook `sstvRx_setSink()`; stack 1 KB (ARM ~250 B, emulator 487 B); in merge round 1. **Queued after M11:** save pictures to the fs (BMP, `/sstv/<date>_<time>_<mode>.bmp`) |
   | `m4-scan` | `m3-signal-dcs` | done on the host (tip `d4afc5b6`): scan engine (CONFIG_SCAN), VFO/MEM scan, nuisance delete, `rxActivity` flag; +2.9 KB flash, +360 B CCM; 7 questions, 5 radio checks |
 | `m5-dual-watch` | `m4-scan` | started 2026-12-24 (worktree `.claude/worktrees/m5-dual-watch`) |
 | `m6-scope-foxhunt` | `m3-signal-dcs` | started 2026-12-24 (worktree `.claude/worktrees/m6-scope-foxhunt`) |
