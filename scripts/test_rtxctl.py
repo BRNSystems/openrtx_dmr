@@ -10,10 +10,14 @@ The frame vectors are also in tests/unit/hostlink_frame.cpp, which checks the
 radio's side of the framing against them.
 """
 
+import argparse
 import contextlib
 import io
+import json
 import struct
 import sys
+import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -408,6 +412,182 @@ class Files(unittest.TestCase):
             rtxctl.fs_list(radio, "/")
         self.assertEqual(ctx.exception.status, -rtxctl.ENODEV)
         self.assertIn("fs-format", rtxctl.status_text(-rtxctl.ENODEV))
+
+
+class FakeRadio:
+    """A radio with NVM areas, a file system and a codeplug: the NVM and file
+    commands go to FakeNorRadio and FakeFsRadio, CPS_READ to the records
+    below. Slot 1 of the contacts and channels is unused, as on a TYT
+    codeplug; zone 0 lists channels 2 and 0."""
+
+    def __init__(self, name: bytes = b"MD-UV3x0") -> None:
+        self.name = name
+        self.nvm = FakeNorRadio(16 * FakeNorRadio.SECTOR)
+        self.nvm.flash[:] = bytes(i * 7 & 0xFF for i in range(len(self.nvm.flash)))
+        self.fs = FakeFsRadio()
+        self.fs.mounted = False
+        self.commands = []
+        contact = bytearray(39)
+        contact[:4] = b"TG 9"
+        self.contacts = [bytes(contact), None, bytes(contact)]
+        self.channels = []
+        for i in range(3):
+            ch = bytearray(94)
+            if i != 1:
+                ch[16:19] = f"Ch{i}".encode()
+            self.channels.append(bytes(ch) if i != 1 else None)
+        zone = bytearray(34 + 4 * rtxctl.CPS_ZONE_MAX)
+        zone[:6] = b"Zone A"
+        struct.pack_into("<H", zone, 32, 3)
+        struct.pack_into(f"<{rtxctl.CPS_ZONE_MAX}i", zone, 34,
+                         2, 0, 7, *([-1] * (rtxctl.CPS_ZONE_MAX - 3)))
+        self.zones = [bytes(zone)]
+        group = bytearray(1 + 4 * rtxctl.CPS_RXGROUP_MAX)
+        group[0] = 2
+        struct.pack_into("<II", group, 1, 91, 2308)
+        self.groups = [bytes(group)]
+
+    def _records(self, kind):
+        return {1: self.contacts, 2: self.channels, 3: self.zones,
+                4: self.groups}[kind]
+
+    def command(self, cmd, payload=b"", timeout=0.5):
+        self.commands.append(cmd)
+        if cmd == rtxctl.CMD_PING:
+            return struct.pack("<BH10s", 1, 0, self.name)
+        if rtxctl.CMD_NVM_INFO <= cmd <= rtxctl.CMD_NVM_WRITE:
+            return self.nvm.command(cmd, payload, timeout)
+        if cmd == rtxctl.CMD_FS_UNMOUNT:
+            if not self.fs.mounted:
+                raise rtxctl.LinkError("fake", -rtxctl.ENODEV)
+            self.fs.mounted = False
+            return b""
+        if cmd == rtxctl.CMD_CPS_READ:
+            kind, first = struct.unpack("<BH", payload)
+            size = {k[0]: k[1] for k in rtxctl.CPS_KINDS.values()}[kind]
+            records = self._records(kind)
+            base = 1 if kind == 4 else 0
+            count = (rtxctl.CPS_READ_MAX - 1) // (1 + size)
+            out = bytearray([count])
+            for pos in range(first, first + count):
+                i = pos - base
+                rec = records[i] if 0 <= i < len(records) else None
+                out += bytes([rec is not None]) + (rec or bytes(size))
+            return bytes(out)
+        return self.fs.command(cmd, payload, timeout)
+
+
+def backup(radio, directory, verify=True):
+    args = argparse.Namespace(dir=str(directory), verify=verify)
+    with contextlib.redirect_stdout(io.StringIO()), \
+            contextlib.redirect_stderr(io.StringIO()):
+        rtxctl.cmd_backup(radio, args)
+
+
+def run(radio, *argv):
+    args = rtxctl.build_parser().parse_args(list(argv))
+    with contextlib.redirect_stdout(io.StringIO()), \
+            contextlib.redirect_stderr(io.StringIO()):
+        args.func(radio, args)
+
+
+class Migration(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.radio = FakeRadio()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_backup_check_accepts_a_fresh_verified_backup(self):
+        backup(self.radio, self.dir)
+        manifest = json.loads((self.dir / rtxctl.MANIFEST).read_text())
+        self.assertTrue(manifest["verified"])
+        rtxctl.check_backup(self.radio, self.dir)
+
+    def test_backup_check_refusals(self):
+        backup(self.radio, self.dir, verify=False)
+        with self.assertRaisesRegex(rtxctl.LinkError, "--verify"):
+            rtxctl.check_backup(self.radio, self.dir)
+
+        backup(self.radio, self.dir)
+        with self.assertRaisesRegex(rtxctl.LinkError, "minutes old"):
+            rtxctl.check_backup(self.radio, self.dir,
+                                now=time.time() + 2 * 3600)
+        with self.assertRaisesRegex(rtxctl.LinkError, "is a OTHER"):
+            rtxctl.check_backup(FakeRadio(b"OTHER"), self.dir)
+
+        self.radio.nvm.flash[0] ^= 0xFF          # the flash changed since
+        with self.assertRaisesRegex(rtxctl.LinkError, "differs"):
+            rtxctl.check_backup(self.radio, self.dir)
+        self.radio.nvm.flash[0] ^= 0xFF
+
+        self.radio.nvm.calib = bytes(256)        # another unit
+        with self.assertRaisesRegex(rtxctl.LinkError, "Cal. data 1"):
+            rtxctl.check_backup(self.radio, self.dir)
+
+        with self.assertRaisesRegex(rtxctl.LinkError, "no readable"):
+            rtxctl.check_backup(self.radio, self.dir / "missing")
+
+    def test_backup_file_checksum(self):
+        backup(self.radio, self.dir)
+        image = self.dir / "00-external_flash.bin"
+        image.write_bytes(b"x" + image.read_bytes()[1:])
+        with self.assertRaisesRegex(rtxctl.LinkError, "checksum"):
+            rtxctl.check_backup(self.radio, self.dir)
+
+    def test_export_keeps_indices(self):
+        rtxc = rtxctl.rtxc_module()
+        with contextlib.redirect_stderr(io.StringIO()):
+            codeplug, groups, counts = rtxctl.export_codeplug(self.radio)
+        self.assertEqual(counts, {"contact": 2, "channel": 2, "zone": 1,
+                                  "rxgroup": 1})
+        doc = rtxc.Codeplug.parse(codeplug)
+        self.assertEqual(len(doc.contacts), 3)
+        self.assertEqual(bytes(doc.contacts[1]), bytes(39))   # unused slot
+        self.assertEqual(rtxc.channel_name(doc.channels[2]), "Ch2")
+        self.assertEqual(doc.zones[0].name, "Zone A")
+        self.assertEqual(doc.zones[0].channels, [2, 0])     # 7 is past the end
+        self.assertEqual(len(groups), 4 * rtxctl.CPS_RXGROUP_MAX)
+        self.assertEqual(struct.unpack_from("<III", groups), (91, 2308, 0))
+
+    def test_migrate_needs_the_backup_and_yes(self):
+        with self.assertRaises(rtxctl.LinkError):
+            run(self.radio, "migrate", "--backup", str(self.dir))
+        backup(self.radio, self.dir)
+        with self.assertRaisesRegex(rtxctl.LinkError, "--yes"):
+            run(self.radio, "migrate", "--backup", str(self.dir))
+        self.assertEqual(self.radio.fs.formats, 0)
+        self.assertTrue((self.dir / "codeplug.rtxc").exists())
+
+        run(self.radio, "migrate", "--backup", str(self.dir), "--yes")
+        files = self.radio.fs.files
+        self.assertEqual(self.radio.fs.formats, 1)
+        self.assertEqual(bytes(files[rtxctl.CPS_CODEPLUG]),
+                         (self.dir / "codeplug.rtxc").read_bytes())
+        self.assertEqual(bytes(files[rtxctl.CPS_RXGROUPS]),
+                         (self.dir / "rxgroups.bin").read_bytes())
+        with self.assertRaisesRegex(rtxctl.LinkError, "already migrated"):
+            run(self.radio, "migrate", "--backup", str(self.dir), "--yes")
+
+    def test_format_without_a_volume_needs_a_backup(self):
+        with self.assertRaisesRegex(rtxctl.LinkError, "backup"):
+            run(self.radio, "fs-format", "--yes")
+        backup(self.radio, self.dir)
+        run(self.radio, "fs-format", "--yes", "--backup", str(self.dir))
+        self.assertEqual(self.radio.fs.formats, 1)
+
+        emulator = FakeRadio(b"Linux")
+        run(emulator, "fs-format", "--yes")
+        self.assertEqual(emulator.fs.formats, 1)
+
+    def test_restore_unmounts_first(self):
+        backup(self.radio, self.dir)
+        self.radio.fs.mounted = True
+        run(self.radio, "restore", str(self.dir), "External flash", "--yes")
+        self.assertIn(rtxctl.CMD_FS_UNMOUNT, self.radio.commands)
+        self.assertFalse(self.radio.fs.mounted)
 
 
 if __name__ == "__main__":

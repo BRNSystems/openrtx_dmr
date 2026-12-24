@@ -33,6 +33,8 @@ The protocol is described in openrtx/include/core/hostlink.h. Examples:
     rtxctl.py get /log/current.txt
     rtxctl.py put notes.txt /notes.txt
     rtxctl.py log
+    rtxctl.py backup backups/2026-12-24 --verify
+    rtxctl.py migrate --backup backups/2026-12-24 --yes
 """
 
 from __future__ import annotations
@@ -86,6 +88,8 @@ CMD_FS_REMOVE = 0x55
 CMD_FS_MKDIR = 0x56
 CMD_FS_RENAME = 0x57
 CMD_FS_FORMAT = 0x58
+CMD_CPS_READ = 0x59
+CMD_FS_UNMOUNT = 0x5A
 
 EVT_MESSAGE = 0x40
 EVT_DMR_DATA = 0x41
@@ -121,6 +125,12 @@ FS_TYPE_FILE = 1
 FS_TYPE_DIR = 2
 LOG_CURRENT = "/log/current.txt"   # openrtx/include/core/log.h
 LOG_PREVIOUS = "/log/previous.txt"
+CPS_READ_MAX = 512        # openrtx/include/core/hostlink.h
+CPS_ZONE_MAX = 64
+CPS_RXGROUP_MAX = 32
+CPS_DIR = "/cps"          # platform/drivers/CPS/cps_io_fs.h
+CPS_CODEPLUG = "/cps/codeplug.rtxc"
+CPS_RXGROUPS = "/cps/rxgroups.bin"
 
 SAP_IP = 0x04
 SAP_PROPRIETARY = 0x09
@@ -187,6 +197,7 @@ ENOENT = 2
 EBUSY = 16
 ENODEV = 19
 EINVAL = 22
+ENOTSUP = 95
 
 
 def status_text(status: int) -> str:
@@ -1129,7 +1140,8 @@ def cmd_backup(link: Link, args) -> None:
     out = Path(args.dir)
     out.mkdir(parents=True, exist_ok=True)
     manifest = {"radio": radio_name(link),
-                "time": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "areas": []}
+                "time": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                "verified": bool(args.verify), "areas": []}
     for area in nvm_areas(link):
         data = bytearray()
         for offset in range(0, area.size, NVM_READ_MAX):
@@ -1178,6 +1190,12 @@ def cmd_restore(link: Link, args) -> None:
         raise LinkError(f"this overwrites {area.name} on the radio: "
                         "add --yes")
 
+    # The file system covers the flash: unmount it, or the radio refuses
+    try:
+        link.command(CMD_FS_UNMOUNT)
+    except LinkError as err:
+        if err.status not in (-ENODEV, -ENOTSUP):
+            raise
     written, skipped = nvm_restore_area(link, area, image)
     print(file=sys.stderr)
     print(f"{area.name}: {written} units written, {skipped} unchanged. "
@@ -1351,12 +1369,232 @@ def cmd_log(link: Link, args) -> None:
     sys.stdout.flush()
 
 
+def fs_mounted(link) -> bool:
+    try:
+        fs_usage(link)
+    except LinkError as err:
+        if err.status == -ENODEV:
+            return False
+        raise
+    return True
+
+
 def cmd_fs_format(link: Link, args) -> None:
     if not args.yes:
         raise LinkError("this erases every file on the radio's file system: "
                         "add --yes")
+    # Without a volume the flash may still hold the stock codeplug
+    if not fs_mounted(link) and radio_name(link) != EMULATOR_NAME:
+        if args.backup is None:
+            raise LinkError("the radio has no file system yet, its flash may "
+                            "hold the stock codeplug: make a backup with "
+                            "'backup DIR --verify' and pass --backup DIR "
+                            "(or use 'migrate')")
+        check_backup(link, Path(args.backup))
     fs_format(link)
     print("file system formatted and mounted")
+
+
+# -- Codeplug migration into files --------------------------------------------
+
+EMULATOR_NAME = "Linux"          # The emulator holds no stock data
+BACKUP_MAX_AGE_S = 3600          # docs/specs/flash-files.md, migration step 1
+SPOT_CHECK_UNITS = 32            # Erase units of a large area compared
+SMALL_AREA_MAX = 4096            # Areas compared whole (calibration, ...)
+
+
+def check_backup(link, src: Path, now: Optional[float] = None) -> dict:
+    """Refuse unless src holds a backup made with --verify in the last hour,
+    of this radio, whose files match their checksums and whose areas match
+    the radio: small ones whole, large ones at SPOT_CHECK_UNITS places."""
+    try:
+        manifest = json.loads((src / MANIFEST).read_text())
+    except (OSError, ValueError) as err:
+        raise LinkError(f"no readable backup in {src}: {err}")
+
+    problems = []
+    if not manifest.get("verified"):
+        problems.append("the backup was made without --verify")
+    name = radio_name(link)
+    if manifest.get("radio") != name:
+        problems.append(f"the backup is of a {manifest.get('radio')}, "
+                        f"the radio is a {name}")
+    try:
+        made = time.mktime(time.strptime(manifest["time"][:19],
+                                         "%Y-%m-%dT%H:%M:%S"))
+        age = (time.time() if now is None else now) - made
+        if not 0 <= age <= BACKUP_MAX_AGE_S:
+            problems.append(f"the backup is {int(age // 60)} minutes old, "
+                            f"at most {BACKUP_MAX_AGE_S // 60} allowed")
+    except (KeyError, ValueError):
+        problems.append("the backup has no valid time")
+
+    radio_areas = {a.name: a for a in nvm_areas(link)}
+    for saved in manifest.get("areas", []):
+        image = (src / saved["file"]).read_bytes()
+        if hashlib.sha256(image).hexdigest() != saved["sha256"]:
+            problems.append(f"{saved['file']} does not match its checksum")
+            continue
+        area = radio_areas.get(saved["name"])
+        if area is None or area.size != len(image):
+            problems.append(f"the radio's {saved['name']} differs in size")
+            continue
+        if area.size <= SMALL_AREA_MAX:
+            offsets = [0]
+            unit = area.size
+        else:
+            unit = area.erase_size or NVM_READ_MAX
+            units = area.size // unit
+            offsets = [(i * units // SPOT_CHECK_UNITS) * unit
+                       for i in range(min(SPOT_CHECK_UNITS, units))]
+        for offset in offsets:
+            if nvm_read(link, area.index, offset, unit) != \
+                    image[offset:offset + unit]:
+                problems.append(f"the radio's {area.name} differs from the "
+                                f"backup at 0x{offset:06x}")
+                break
+    if not manifest.get("areas"):
+        problems.append("the backup holds no areas")
+    if problems:
+        raise LinkError("; ".join(problems) + ": make a new backup with "
+                        "'backup DIR --verify'")
+    return manifest
+
+
+# Record kinds of CMD_CPS_READ: kind, record size, slots asked for (the TYT
+# MD-UV3x0 maxima; a smaller codeplug ends in unused slots)
+CPS_KINDS = {
+    "contact": (1, 39, 10000),
+    "channel": (2, 94, 3000),
+    "zone": (3, 34 + 4 * CPS_ZONE_MAX, 250),
+    "rxgroup": (4, 1 + 4 * CPS_RXGROUP_MAX, 250),
+}
+
+
+def cps_read_all(link, kind: str,
+                 report: Callable[[str, int, int], None] = progress
+                 ) -> list[Optional[bytes]]:
+    """Every slot of a kind, None for an unused one, the trailing unused ones
+    dropped. Slots of RX groups count from 1."""
+    code, size, limit = CPS_KINDS[kind]
+    first = 1 if kind == "rxgroup" else 0
+    records: list[Optional[bytes]] = []
+    pos = first
+    while pos < first + limit:
+        resp = link.command(CMD_CPS_READ, struct.pack("<BH", code, pos))
+        count = resp[0]
+        if count == 0:
+            break
+        for i in range(min(count, first + limit - pos)):
+            entry = resp[1 + i * (1 + size):1 + (i + 1) * (1 + size)]
+            records.append(bytes(entry[1:]) if entry[0] else None)
+        pos += count
+        report(kind + "s", pos - first, limit)
+    while records and records[-1] is None:
+        records.pop()
+    return records
+
+
+def rtxc_module():
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import rtxc_editor
+    return rtxc_editor
+
+
+def build_codeplug(radio: str, contacts, channels, zones) -> bytes:
+    """An RTXC file of the records; unused slots become empty records, so
+    indices stay as on the radio. The result is parsed back with
+    rtxc_editor.py before it is returned."""
+    rtxc = rtxc_module()
+    doc = rtxc.Codeplug()
+    doc.author = "rtxctl migrate"
+    doc.description = radio
+    doc.contacts = [bytearray(r or bytes(rtxc.CONTACT_SIZE)) for r in contacts]
+    doc.channels = [bytearray(r or bytes(rtxc.CHANNEL_SIZE)) for r in channels]
+    for rec in zones:
+        if rec is None:
+            doc.zones.append(rtxc.Zone("", []))
+            continue
+        name, count = rtxc.ZONE_HEADER.unpack_from(rec)
+        members = struct.unpack_from(f"<{CPS_ZONE_MAX}i", rec,
+                                     rtxc.ZONE_HEADER.size)[:count]
+        doc.zones.append(rtxc.Zone(
+            name.split(b"\0", 1)[0].decode(errors="replace"),
+            [m for m in members if 0 <= m < len(doc.channels)]))
+    data = doc.encode()
+    rtxc.Codeplug.parse(data)
+    return data
+
+
+def build_rxgroups(groups) -> bytes:
+    """Records of CPS_RXGROUP_MAX 32-bit IDs, list 1 first, 0 ending a
+    shorter list (platform/drivers/CPS/cps_io_fs.h)."""
+    out = bytearray()
+    for rec in groups:
+        count = rec[0] if rec else 0
+        ids = struct.unpack_from(f"<{CPS_RXGROUP_MAX}I", rec, 1) if rec \
+            else ()
+        out += struct.pack(f"<{CPS_RXGROUP_MAX}I",
+                           *(list(ids[:count]) + [0] * (CPS_RXGROUP_MAX - count)))
+    return bytes(out)
+
+
+def export_codeplug(link) -> tuple[bytes, bytes, dict]:
+    """The radio's codeplug as the two files of the migration, and counts."""
+    records = {}
+    for kind in CPS_KINDS:
+        try:
+            records[kind] = cps_read_all(link, kind)
+        except LinkError as err:
+            if err.status != -ENOTSUP:
+                raise
+            records[kind] = []
+        print(file=sys.stderr)
+    codeplug = build_codeplug(radio_name(link), records["contact"],
+                              records["channel"], records["zone"])
+    counts = {k: sum(r is not None for r in v) for k, v in records.items()}
+    return codeplug, build_rxgroups(records["rxgroup"]), counts
+
+
+def cmd_export_codeplug(link: Link, args) -> None:
+    out = Path(args.dir)
+    out.mkdir(parents=True, exist_ok=True)
+    codeplug, rxgroups, counts = export_codeplug(link)
+    (out / "codeplug.rtxc").write_bytes(codeplug)
+    (out / "rxgroups.bin").write_bytes(rxgroups)
+    print(", ".join(f"{n} {k}s" for k, n in counts.items()) + f" in {out}")
+
+
+def cmd_migrate(link: Link, args) -> None:
+    src = Path(args.backup)
+    check_backup(link, src)
+    if fs_mounted(link):
+        try:
+            fs_stat(link, CPS_CODEPLUG)
+            raise LinkError(f"already migrated: {CPS_CODEPLUG} exists")
+        except LinkError as err:
+            if err.status != -ENOENT:
+                raise
+
+    codeplug, rxgroups, counts = export_codeplug(link)
+    (src / "codeplug.rtxc").write_bytes(codeplug)
+    (src / "rxgroups.bin").write_bytes(rxgroups)
+    print(", ".join(f"{n} {k}s" for k, n in counts.items())
+          + f", saved in {src}")
+    if not args.yes:
+        raise LinkError("checked and exported, nothing changed on the radio: "
+                        "add --yes to format the whole flash and write the "
+                        "codeplug files (restore the backup to go back)")
+
+    fs_format(link)
+    fs_mkdir(link, CPS_DIR)
+    fs_put(link, CPS_RXGROUPS, rxgroups)
+    fs_put(link, CPS_CODEPLUG, codeplug)
+    for path, data in ((CPS_RXGROUPS, rxgroups), (CPS_CODEPLUG, codeplug)):
+        if fs_read(link, path) != data:
+            raise LinkError(f"{path} reads back differently")
+    print(f"codeplug written to {CPS_CODEPLUG}: restart the radio, it reads "
+          "its codeplug from the files from now on")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1419,7 +1657,23 @@ def build_parser() -> argparse.ArgumentParser:
                        "an empty one")
     p.add_argument("--yes", action="store_true",
                    help="confirm: every file is lost")
+    p.add_argument("--backup", default=None,
+                   help="a verified backup of the radio, needed while it has "
+                   "no file system")
     p.set_defaults(func=cmd_fs_format)
+
+    p = sub.add_parser("export-codeplug", help="save the radio's codeplug as "
+                       "the files of the migration")
+    p.add_argument("dir")
+    p.set_defaults(func=cmd_export_codeplug)
+
+    p = sub.add_parser("migrate", help="move the codeplug into files, after "
+                       "'backup DIR --verify'")
+    p.add_argument("--backup", required=True,
+                   help="the backup directory, made in the last hour")
+    p.add_argument("--yes", action="store_true",
+                   help="format the whole flash and write the files")
+    p.set_defaults(func=cmd_migrate)
 
     p = sub.add_parser("restore", help="write one NVM area from a backup")
     p.add_argument("dir")
