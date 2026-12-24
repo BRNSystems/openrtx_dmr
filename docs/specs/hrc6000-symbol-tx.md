@@ -40,3 +40,48 @@ Radio: M17 test pattern into an SDR, deviation and symbol rate measured
 `CONFIG_HRC6000_SYMBOLS`; `platform/drivers/audio/C6000_symtx.cpp` (own
 name and design); commits: drivers HR_C6000 register methods, audio driver,
 docs.
+
+## Design (implementation session, 2026-12-23)
+Written without the RF document at hand: what it still has to supply is
+under Open.
+- Selection: on a stock build with the flag, the `SINK_RTX` device is a
+  small router in `C6000_symtx.cpp`. A stream at a symbol rate (4800, 2400)
+  goes to the chip, any other rate to the PWM driver as today, so CW, APRS,
+  RTTY, POCSAG and SSTV keep their tone path. Mod builds are unchanged.
+- Stream: circular double buffer, each half a whole number of slots (144
+  symbols at 4800/s). Both halves count as filled at start; a half the
+  producer did not refill since it was last sent is an underrun.
+- Slots: the n-th timeslot interrupt of the session writes the half the
+  slot after it reads, alternating from half 0 (RF 10.3: slot n + 1 reads
+  0x00 when n is odd). Interrupt 1 writes idle symbols, data from
+  interrupt 2, on air from slot 3; the PA may be keyed from interrupt 2.
+  After the last data half: two idle halves, and the session ends at the
+  third interrupt, so one idle slot goes on air after the last symbol.
+- Packing: 4 symbols per byte, the first in bits 7:6 (RF 10.3), dibits as
+  ETSI TS 102 361-1 table 10.3 (+3 = 01, +1 = 00, −1 = 10, −3 = 11). The
+  mapping is assumed for page 2, not documented: verify on radio.
+- Idle: a symbol 0 packs as +1 and −1 alternating (zero mean, the smallest
+  deviation). The idle pattern is the profile's (RF 10.3): a software
+  choice.
+- Deviation: `scaleModulation()` scales each calibrated value by target /
+  1944 Hz, clipped to 255, and reports the clip.
+- Timeslot events: the audio thread (1 ms) polls the EXTI line 0 pending
+  bit, with the line unmasked in EXTI_IMR and the EXTI0 interrupt left
+  disabled in the NVIC (RM0090, chapter "Interrupts and events", EXTI
+  functional description: an unmasked line sets its pending bit on the
+  selected edge; to verify on radio). No change to `dmr_UV3x0.cpp`; start is
+  refused (-EBUSY) while line 0 is already unmasked, i.e. DMR runs.
+- PA: the driver does not drive PA pins. `C6000symtx_paAllowed()` says when
+  the PA may be on; the radio driver uses it (M9).
+- Chip calls: `HR_C6000::startSymbolTx(idle)` / `stopSymbolTx()` hold the
+  set-up and close sequences of `docs/hardware-facts.md` 4a; idle goes into
+  both halves before the chip's own timing starts. `writeSymbols()` writes
+  a half and arms the next slot (0x41 = 0x80). Close returns to our FM
+  receive set-up, not RF's DMR one: the session runs inside an FM-type
+  OpMode.
+- 2400 symbols/s: a 4800/s stream with each symbol twice (RF 10.1); still
+  refused until M9 needs it.
+
+## Open
+See `docs/progress/m8-hrc6000.md`: the dibit mapping of page 2, and the
+radio checks.

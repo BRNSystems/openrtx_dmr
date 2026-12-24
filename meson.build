@@ -485,6 +485,10 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'platform/drivers/backlight/backlight_MDx.c',
                'platform/drivers/chSelector/chSelector_UV3x0.c',
                'platform/drivers/audio/Cx000_dac.cpp',
+               'platform/drivers/audio/C6000_symtx.cpp',
+               'platform/drivers/audio/C6000_slots.cpp',
+               'platform/drivers/audio/C6000_fmrx.cpp',
+               'platform/drivers/audio/C6000_halves.cpp',
                'platform/drivers/baseband/radio_UV3x0.cpp',
                'platform/drivers/baseband/AT1846S_UV3x0.cpp',
                'platform/drivers/baseband/HR_C6000_UV3x0.cpp',
@@ -1518,6 +1522,16 @@ rtty_sms_test = executable('rtty_sms_test',
                             sources : unit_test_src + ['tests/unit/rtty_sms.cpp'],
                             kwargs  : unit_test_opts)
 
+c6000_slots_test = executable('c6000_slots_test',
+                              sources : unit_test_src + ['platform/drivers/audio/C6000_slots.cpp',
+                                                         'tests/unit/C6000_slots.cpp'],
+                              kwargs  : unit_test_opts)
+
+c6000_halves_test = executable('c6000_halves_test',
+                               sources : unit_test_src + ['platform/drivers/audio/C6000_halves.cpp',
+                                                          'tests/unit/C6000_halves.cpp'],
+                               kwargs  : unit_test_opts)
+
 # Baseband replay (tests/platform/M17Replay.hpp): a command line tool and a
 # unit test replaying a committed recording through the same class. The test
 # gets the asset directory as an absolute path so it does not depend on the
@@ -1576,4 +1590,6 @@ test('YSF Modem Test',       ysf_modem_test)
 test('DMR LRRP Test',        dmr_lrrp_test)
 test('Host Link Frame Test', hostlink_frame_test)
 test('Host Link NVM Test', hostlink_nvm_test)
+test('HR_C6000 Symbol Slots Test', c6000_slots_test)
+test('HR_C6000 FM Copy Halves Test', c6000_halves_test)
 test('M17 Baseband Replay Test', m17_replay_test, timeout : 120) # ~40 s in CI with coverage

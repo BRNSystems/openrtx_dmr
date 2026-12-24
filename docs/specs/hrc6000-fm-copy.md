@@ -35,3 +35,33 @@ second radio; DMR still works after a session.
 
 ## Isolation
 `CONFIG_HRC6000_FMCOPY`; `platform/drivers/audio/C6000_fmrx.cpp`.
+
+## Design (implementation session, 2026-12-23)
+- Selection: on a stock build with the flag, the `SOURCE_RTX` device is a
+  router in `C6000_fmrx.cpp`: an 8 kHz stream goes to the FM copy, any
+  other rate to the ADC driver as today. Mod builds are unchanged. 8 kHz
+  only: resampling, or 8 kHz demodulators, is M9's choice.
+- Stream: circular double or linear, its size a multiple of 512 samples,
+  so each 256-sample chip half lands inside one stream half.
+- Events: the audio thread (1 ms) reads the system interrupt line PC1. It
+  stays low while any flag of 0x82 is set (our `dmr_UV3x0.cpp`,
+  `handleEvents()`), so polling its level misses nothing. Low: read 0x82;
+  with bit 1, read the new half, then clear bit 1 in 0x83.
+- Half detection: at each event read the last sample of both halves; the
+  half whose last sample changed since the previous event is the new one.
+  Neither or both changed: alternate from the previous one (RF 10.6).
+- Layout: half 0 at page 2 0x030, half 1 right after it at 0x230 (the
+  manual's RAM tables, RF 8.1), read with one 11-bit-address burst per
+  half; addresses auto-increment in a burst (RF 1.1).
+- Samples are swapped from big endian in place in the stream buffer; no
+  extra buffer on the 512-byte audio thread stack.
+- Stall: no event for 200 ms restarts the copy (stop, start).
+- Chip calls: `HR_C6000::startFmCopy()` / `stopFmCopy()`, the set-up of
+  `docs/hardware-facts.md` 4a. Start saves 0x34 and 0x81, stop writes them
+  back and returns to our FM receive set-up with the feed-through on.
+  After a transmission the copy is started again (0x40 = 0xC3, RF 10.6):
+  the OpModes stop the receive stream while they transmit.
+
+## Open
+See `docs/progress/m8-hrc6000.md`: I/Q inversion per band, the radio
+checks.
