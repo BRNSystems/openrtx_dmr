@@ -36,8 +36,8 @@ it is set over the host link from a measurement against a signal generator.
   are 136-174 and 400-480 MHz; the datasheet's extra receive ranges
   (134-136, 200-260, 480-520 MHz) fall on the same sides.
 - Host link: STATUS gets five bytes appended (raw RSSI i16, squelch dBm i8,
-  offset VHF i8, offset UHF i8); `SET_RSSI_CAL` (0x0B: VHF i8, UHF i8,
-  ERANGE beyond ±50) and `SET_SQUELCH` (0x0C: dBm i8, ERANGE outside
+  offset VHF i8, offset UHF i8); `SET_RSSI_CAL` (0x0C: VHF i8, UHF i8,
+  ERANGE beyond ±50) and `SET_SQUELCH` (0x0D: dBm i8, ERANGE outside
   −127..−61), both ENOTSUP without the flag. `rtxctl.py rssi-cal` sets the
   offsets or measures one against a known generator level; `rtxctl.py
   squelch` sets the squelch.

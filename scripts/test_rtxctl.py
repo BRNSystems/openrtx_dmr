@@ -220,6 +220,19 @@ STATUS_V1 = struct.pack("<BBIIhIBIBBIBIB", 1, 1, 145500000, 145500000, -90,
                         1000, 1, 0, 0, 0, 0, 0, 0, 0)
 
 
+class Codes(unittest.TestCase):
+    def test_command_codes_unique(self):
+        codes = {k: v for k, v in vars(rtxctl).items()
+                 if k.startswith("CMD_") and isinstance(v, int)}
+        self.assertEqual(len(set(codes.values())), len(codes))
+
+    def test_rssi_codes_follow_stacks(self):
+        # MDUV380_HOSTLINK.md 3.3a: STACKS 0x0B, then the M3 commands
+        self.assertEqual(rtxctl.CMD_STACKS, 0x0B)
+        self.assertEqual(rtxctl.CMD_SET_RSSI_CAL, 0x0C)
+        self.assertEqual(rtxctl.CMD_SET_SQUELCH, 0x0D)
+
+
 class Status(unittest.TestCase):
     def test_old_firmware_has_no_rssi_fields(self):
         st = rtxctl.parse_status(STATUS_V1)

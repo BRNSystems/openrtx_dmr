@@ -21,8 +21,8 @@ repo was opened in this session.
     FM squelch in dBm (hysteresis ±1 dB unchanged).
   - ui: squelch keys step 1 dB; FM mode line shows `-97dBm`; for 2 s after
     a change `SQL -98dBm S4` on the mode line and in the macro menu title.
-  - host link: STATUS + raw RSSI, squelch, offsets; `SET_RSSI_CAL` 0x0B,
-    `SET_SQUELCH` 0x0C. rtxctl: `rssi-cal VHF UHF`, `rssi-cal --measure
+  - host link: STATUS + raw RSSI, squelch, offsets; `SET_RSSI_CAL` 0x0C,
+    `SET_SQUELCH` 0x0D (0x0B, 0x0C on this branch; moved when merged). rtxctl: `rssi-cal VHF UHF`, `rssi-cal --measure
     DBM`, `squelch DBM`; tests in `scripts/test_rtxctl.py`.
 - `CONFIG_TONE_TAIL` (MD-UV3x0): AT1846S `enableTxDcsTurnOff()` (134.4 Hz),
   `disableTxSubaudio()`; `radio_setToneTail()`; settings appended

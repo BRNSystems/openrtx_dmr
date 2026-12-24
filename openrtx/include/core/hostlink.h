@@ -113,10 +113,10 @@ enum hostlinkCmd {
     /// RSSI offset VHF, UHF in dB (1 + 1, signed, within +-50): stored in
     /// the settings, added to the reading on that band. -ERANGE beyond,
     /// -ENOTSUP on radios without CONFIG_RSSI_CAL.
-    HOSTLINK_CMD_SET_RSSI_CAL = 0x0B,
+    HOSTLINK_CMD_SET_RSSI_CAL = 0x0C,
     /// Squelch in dBm (1, signed, -127 to -61): stored in the settings.
     /// -ERANGE outside, -ENOTSUP on radios without CONFIG_RSSI_CAL.
-    HOSTLINK_CMD_SET_SQUELCH = 0x0C,
+    HOSTLINK_CMD_SET_SQUELCH = 0x0D,
     /// Transport (1), enum sms_transport, destination (4), text: DMR, in
     /// the format of the transport (TMS, DMR Standard, ETSI, Hytera,
     /// Defined), on the current DMR or DMR2 channel; CW, Hellschreiber or DTMF digits
