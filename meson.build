@@ -428,6 +428,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/m17_dest.c',
              'openrtx/src/core/sstv_file.c',
              'openrtx/src/core/sstv_save.c',
+             'openrtx/src/core/file_browser.c',
              'openrtx/src/core/log.c',
              'openrtx/src/core/eventlog.c',
              'openrtx/src/rtx/overlog.c',
@@ -558,6 +559,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/m17_dest.c',
                'openrtx/src/core/sstv_file.c',
                'openrtx/src/core/sstv_save.c',
+               'openrtx/src/core/file_browser.c',
                'openrtx/src/core/log.c',
                'openrtx/src/core/eventlog.c',
                'openrtx/src/rtx/overlog.c',
@@ -1584,6 +1586,10 @@ fs_path_test = executable('fs_path_test',
                           sources : unit_test_src + ['tests/unit/fs_path.cpp'],
                           kwargs  : unit_test_opts)
 
+file_browser_test = executable('file_browser_test',
+                               sources : unit_test_src + ['tests/unit/file_browser.cpp'],
+                               kwargs  : unit_test_opts)
+
 log_test = executable('log_test',
                       sources : unit_test_src + ['tests/unit/log.cpp'],
                       kwargs  : unit_test_opts)
@@ -1787,6 +1793,7 @@ test('User Database Test', userdb_test)
 test('M17 Destinations Test', m17_dest_test)
 test('SSTV Save Test', sstv_save_test)
 test('File Path Test', fs_path_test)
+test('File Browser Test', file_browser_test)
 test('Log Test', log_test)
 test('Host Link FS Test', hostlink_fs_test)
 test('Codeplug File Test', cps_fs_test)
