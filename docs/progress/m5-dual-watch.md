@@ -8,8 +8,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 Branch from `m4-scan` at `d4afc5b6`. Spec:
 [dual watch](../specs/dual-watch.md), on the [scan](../specs/scan.md)
-engine. No reference repo was opened in this session. `scan.c` / `scan.h`
-are unchanged, so `git merge m4-scan` should not conflict there.
+engine. No reference repo was opened in this session. `m4-scan` (tip
+`8e430874`) is merged in (`52f10e3d`); `scan.c` / `scan.h` were never
+changed here.
 
 ## Done
 - core: `core/dualwatch.c` / `.h` (`d7aa430d`, `ad68e259`): engine on
@@ -42,10 +43,20 @@ are unchanged, so `git merge m4-scan` should not conflict there.
   `settings_t` is now 588 B, past the old 512 B, so settings were not
   saved in the emulator. Same offset, so older state files still load.
 
+- Merge of `m4-scan` (`52f10e3d`): settings_t has M4's fields (priority,
+  skip slots, scan guard and listen times) then dual watch's; emulator
+  settings partition: M4's macros and `sizeof(settings_t)` build check,
+  1536 B at 0x200 in a 2 kB state file; host link SCAN 0x60 / 0x46 / 0x20
+  and DUAL_WATCH 0x61 / 0x4B / 0x40; section 3.3a as on
+  `mduv3x0p-features`; the scan tutorial is 2.11b, dual watch 2.11c.
+- After the merge: `ui_scanModeBuilt()` replaces the copy in `ui_dual.c`
+  (`18f61301`); peeks use the scan's listen time settings
+  (`scan_channelListenSetting()`, `4fdda8f4`).
+
 ## Tests and builds
-- `meson test`: 40/40 OK (39 before + `Dual Watch Test`; `Host Link NVM
-  Test` updated to the 2 kB area); `test_rtxctl.py` 24 OK;
-  `test_size_report.py` OK.
+- `meson test`: 40/40 OK (with `Dual Watch Test`; `Host Link NVM Test` on
+  the 2 kB area); `test_rtxctl.py` 28 OK (M4's and M5's);
+  `test_size_report.py` OK. Same after the merge.
 - Built without new warnings: `openrtx_linux`, `openrtx_linux_mod17`,
   `openrtx_linux_smallscreen`, `openrtx_mduv3x0p`,
   `openrtx_mduv3x0p_mod`, `openrtx_mduv3x0`. Each commit built on its own
@@ -58,6 +69,14 @@ are unchanged, so `git merge m4-scan` should not conflict there.
   | `openrtx_mduv3x0p_mod` | +4 112 B (440 924 -> 445 036) | +776 B |
   | `openrtx_mduv3x0p` | +3 968 B (409 472 -> 413 440) | +776 B |
   | `openrtx_mduv3x0` | +3 968 B | +776 B |
+
+  After the merge, against the `m4-scan` tip `8e430874`:
+
+  | Image | flash | CCM |
+  |---|---|---|
+  | `openrtx_mduv3x0p_mod` | +3 976 B (445 120 -> 449 096) | +800 B |
+  | `openrtx_mduv3x0p` | +4 112 B (413 676 -> 417 788) | +800 B |
+  | `openrtx_mduv3x0` | +4 112 B | +800 B |
 
   Heap unchanged. `state` and `last_state` +296 B each (`struct
   dualSide` 194 B, settings +101 B); `settings_t` 588 B.
@@ -76,13 +95,17 @@ are unchanged, so `git merge m4-scan` should not conflict there.
   - same frequency and no tone on both sides: no peeks;
   - MONI + `*` swaps back and forth; settings and side B's VFO survive a
     restart. Screens: top bar, Settings > Radio entries.
+  - After the merge the same run gives the same results.
+  - Scan check (`emu_cps.sh scan.py`, M4's six-channel codeplug, side A on
+    MEM, B on 433.500): dual watch peeks to B on MEM; during a MEM scan
+    with CH3 as priority every 2 s no peek and never 433.500, the priority
+    looks are reported, the RTTY channel is skipped; after the scan stops
+    the peeks come back.
 
 ## In progress
 - Nothing. All M5 code is committed.
 
 ## Next step
-- `git merge m4-scan` when its extension lands; then rebuild and rerun
-  `e2e.py`.
 - Clean-room review session, then radio checks below after approval to
   flash.
 
@@ -123,13 +146,12 @@ are unchanged, so `git merge m4-scan` should not conflict there.
     `stringsTable_t` entries.
 11. `ui_dual.c` is wrapped in `#ifdef CONFIG_DUAL_WATCH` because the state
     fields it uses exist only with the flag.
-12. `modeBuilt()` is duplicated from `ui_scan.c` (static there); to fold
-    into one helper after the `m4-scan` merge.
+12. Dual watch pauses during a scan and the scan's priority is untouched;
+    the peeks listen as long as the scan does (its listen time settings),
+    while the settling time stays dual watch's own (DW settle).
 
 ## Open questions
-1. Event mask bit 0x40 for 0x4B: section 3.3a does not allocate the three
-   free `SET_EVENTS` bits; another branch may pick the same one.
-2. `default_settings` is now built in code in `state_init` and
+1. `default_settings` is now built in code in `state_init` and
    `state_resetSettingsAndVfo` (+824 B) rather than copied from a 488 B
    table; the compiler chose it, worth a look when settings move to the
    file system.
