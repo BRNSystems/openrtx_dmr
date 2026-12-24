@@ -20,19 +20,24 @@ extern "C" {
  * +1, +3 or 0 for idle, and is sent through the HR_C6000 physical layer
  * mode; any other stream is passed to the PWM driver, whose configuration
  * is the device's config field. Circular double buffer only, each half a
- * whole number of 144-symbol slots. Single instance. Design in
+ * whole number of 144-symbol slots. A stop returns once the last symbol
+ * and one idle slot are sent. Single instance. Design in
  * docs/specs/hrc6000-symbol-tx.md.
  */
 extern const struct audioDriver C6000_symtx_audio_driver;
 
 /**
- * Tell whether the power amplifier may be on: from the second timeslot of a
- * symbol transmission until its end. Before, the modulator is not yet on
- * its idle level (modem-hrc6000.md 10.3).
+ * Set the function that keys the power amplifier. The driver calls it with
+ * true at the second timeslot of a symbol transmission, when the modulator
+ * has reached its idle level (modem-hrc6000.md 10.3), and with false at the
+ * end of the session or at a terminate. Called from the HR_C6000 audio
+ * thread, or from the thread that terminates the stream, with the driver's
+ * lock held: it must not call back into the driver. The PA pins are the
+ * radio driver's, which sets this function at its initialization.
  *
- * @return true if the PA may be on.
+ * @param paKey: function keying the PA on or off.
  */
-bool C6000symtx_paAllowed();
+void C6000symtx_setPaControl(void (*paKey)(const bool on));
 
 /**
  * Driver task: serves the timeslot interrupt. To be called every 1 ms from

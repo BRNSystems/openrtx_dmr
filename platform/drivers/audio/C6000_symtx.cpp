@@ -32,6 +32,8 @@ static bool stopReq;             ///< Stop at the next sync point.
 static bool dataEnd;             ///< No more data after the stop.
 static bool aborted;             ///< Terminated: PA off, end at once.
 static bool syncPoint;
+static bool paKeyed;             ///< Last state given to paControl.
+static void (*paControl)(const bool on);
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t wakeup = PTHREAD_COND_INITIALIZER;
 
@@ -70,16 +72,33 @@ static void eventsOff()
 }
 
 /*
- * After a terminate the stream was already released, and its context may
- * serve another stream by now: it is left alone.
+ * Tell the radio driver when the PA may be on. Called with the mutex held.
+ */
+static void keyPa(const bool on)
+{
+    if (on == paKeyed)
+        return;
+
+    paKeyed = on;
+    paControl(on);
+}
+
+/*
+ * The PA goes off before the chip leaves physical layer mode. After a
+ * terminate the stream was already released, and its context may serve
+ * another stream by now: it is left alone.
  */
 static void endSession()
 {
+    pthread_mutex_lock(&mutex);
+    keyPa(false);
+    pthread_mutex_unlock(&mutex);
+
     C6000.stopSymbolTx();
     eventsOff();
-    active = false;
 
     pthread_mutex_lock(&mutex);
+    active = false;
     if (aborted == false) {
         stream->running = 0;
         syncPoint = true;
@@ -145,6 +164,7 @@ void C6000symtx_task()
     if (aborted)
         slots.abort();
     C6000Slots::Fill fill = slots.interrupt(now, ready);
+    keyPa(slots.paAllowed() && (aborted == false));
 
     uint8_t symbols[HR_C6000::SYMBOL_HALF_BYTES];
     if (fill == C6000Slots::Fill::DATA) {
@@ -168,9 +188,9 @@ void C6000symtx_task()
     }
 }
 
-bool C6000symtx_paAllowed()
+void C6000symtx_setPaControl(void (*paKey)(const bool on))
 {
-    return active && (aborted == false) && slots.paAllowed();
+    paControl = paKey;
 }
 
 static int symtx_start(struct streamCtx *ctx)
@@ -235,6 +255,16 @@ static int symtx_sync(struct streamCtx *ctx, uint8_t dirty)
 
     pthread_mutex_lock(&mutex);
 
+    // After a stop: wait for the last symbol and the idle slot to be sent
+    if (stopReq) {
+        while (active && (aborted == false))
+            pthread_cond_wait(&wakeup, &mutex);
+
+        syncPoint = false;
+        pthread_mutex_unlock(&mutex);
+        return 0;
+    }
+
     if (dirty != 0)
         filled[idleHalf] = true;
 
@@ -268,8 +298,7 @@ static void symtx_stop(struct streamCtx *ctx)
 }
 
 /*
- * Immediate stop: the stream is released and the PA no longer allowed from
- * now; the chip leaves physical layer mode at the next interrupt or,
+ * Immediate stop: the stream is released and the PA keyed off now; the chip leaves physical layer mode at the next interrupt or,
  * without one, at the interrupt timeout. Until then a new symbol stream is
  * refused.
  */
@@ -277,6 +306,7 @@ static void symtx_terminate(struct streamCtx *ctx)
 {
     pthread_mutex_lock(&mutex);
     if (active && (ctx == stream) && (aborted == false)) {
+        keyPa(false);
         aborted = true;
         ctx->running = 0;
         syncPoint = true;
