@@ -33,6 +33,15 @@ extern "C" {
 #define DIV_ROUND_UP(n, d) (((n) + (d) - 1) / (d))
 
 /**
+ * Compile-time assertion, valid C99 at file scope: when the condition is false
+ * the array size is negative and the build fails, naming the typedef.
+ *
+ * @param cond: integer constant expression that must be true.
+ * @param name: identifier, unique in the scope, saying what is checked.
+ */
+#define BUILD_ASSERT(cond, name) typedef char name[(cond) ? 1 : -1]
+
+/**
  * This function allows to obtain the value of a given calibration parameter for
  * frequencies outside the calibration points. It works by searching the two
  * calibration points containing the target frequency and then by linearly
