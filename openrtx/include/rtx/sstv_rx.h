@@ -31,9 +31,43 @@ struct sstvRxStatus {
     const char *mode;      ///< Mode of the last picture, NULL before the first.
     uint16_t pictures;     ///< Pictures started since boot.
     uint16_t headers;      ///< VIS headers received since boot.
+    uint16_t rows;         ///< Rows received of the last picture.
+    uint16_t lastRow;      ///< Index of the last row received.
     uint8_t vis;           ///< Last VIS code, supported or not.
     uint8_t supported : 1, ///< Last VIS code is a supported mode.
-        _reserved     : 7;
+        receiving     : 1, ///< The last picture is still being received.
+        shown         : 1, ///< The UI shows the last picture.
+        _reserved     : 5;
+};
+
+/**
+ * Receiver of whole pictures, beside the UI: for example a saver that writes
+ * each picture to a file. Called on the SSTV decoder thread, outside the
+ * queue lock: each call must return quickly (copy the row, write elsewhere),
+ * or the decoder misses audio.
+ */
+struct sstvRx_sink_ops {
+    /**
+     * A picture starts.
+     *
+     * @param vis: its VIS code.
+     * @param mode: short mode name, as in the mode table.
+     */
+    void (*start)(uint8_t vis, const char *mode);
+
+    /**
+     * A row of the picture is complete. Rows arrive in increasing order; a
+     * row may be missing when the signal fades.
+     *
+     * @param row: row index, 0 to SSTV_RX_HEIGHT - 1.
+     * @param pixels: SSTV_RX_WIDTH pixels, RGB565.
+     */
+    void (*row)(uint16_t row, const uint16_t *pixels);
+
+    /**
+     * The picture ended: complete, signal lost, or receive stopped.
+     */
+    void (*end)(void);
 };
 
 /**
@@ -67,6 +101,12 @@ void sstvRx_close(void);
 void sstvRx_header(const uint8_t vis, const char *mode);
 
 /**
+ * Record the end of the picture being received: complete, signal lost or
+ * receive stopped. Does nothing when no picture is being received.
+ */
+void sstvRx_end(void);
+
+/**
  * Queue a finished row. Dropped when the queue is full or not open.
  *
  * @param row: row index, 0 to SSTV_RX_HEIGHT - 1.
@@ -82,6 +122,20 @@ void sstvRx_pushRow(const uint16_t row, const uint8_t *rgb, const size_t width);
  * @return the number of rows passed to draw.
  */
 size_t sstvRx_popRows(const sstvRx_drawFn draw);
+
+/**
+ * Record whether the UI shows the last picture, for the host link.
+ *
+ * @param shown: true while the picture is on the screen.
+ */
+void sstvRx_setShown(const bool shown);
+
+/**
+ * Attach a picture sink, or detach it with NULL. One sink at a time.
+ *
+ * @param ops: sink, which must outlive its attachment.
+ */
+void sstvRx_setSink(const struct sstvRx_sink_ops *ops);
 
 /**
  * Read the receiver status.
