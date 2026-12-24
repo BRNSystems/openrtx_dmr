@@ -100,9 +100,5 @@ const stringsTable_t spanishStrings =
     .logPeriod         = "Periodo registro",
     .logLevel          = "Nivel registro",
     .logBuffer         = "Bufer registro",
-    .usbDisk           = "Disco USB",
-    .usbDiskSize       = "Tam. disco USB",
-    .usbDiskConnect    = "Conecte al PC",
-    .usbDiskFailed     = "Sin disco",
 };
 #endif  // SPANISHSTRINGS_H

@@ -838,7 +838,7 @@ class FakeRadio:
 
     def __init__(self, name: bytes = b"MD-UV3x0") -> None:
         self.name = name
-        self.nvm = FakeNorRadio(64 * FakeNorRadio.SECTOR)
+        self.nvm = FakeNorRadio(16 * FakeNorRadio.SECTOR)
         self.nvm.flash[:] = bytes(i * 7 & 0xFF for i in range(len(self.nvm.flash)))
         self.fs = FakeFsRadio()
         self.fs.mounted = False
@@ -938,17 +938,6 @@ class Migration(unittest.TestCase):
         with self.assertRaisesRegex(rtxctl.LinkError, "differs"):
             rtxctl.check_backup(self.radio, self.dir)
         self.radio.nvm.flash[0] ^= 0xFF
-
-        self.radio.nvm.flash[FakeNorRadio.SECTOR] ^= 0xFF  # between the samples
-        rtxctl.check_backup(self.radio, self.dir)
-        with self.assertRaisesRegex(rtxctl.LinkError, "at 0x001000"), \
-                contextlib.redirect_stderr(io.StringIO()):
-            rtxctl.check_backup(self.radio, self.dir, full=True)
-        with self.assertRaisesRegex(rtxctl.LinkError, "differs"), \
-                contextlib.redirect_stderr(io.StringIO()):
-            run(self.radio, "migrate", "--backup", str(self.dir),
-                "--full-compare")
-        self.radio.nvm.flash[FakeNorRadio.SECTOR] ^= 0xFF
 
         self.radio.nvm.calib = bytes(256)        # another unit
         with self.assertRaisesRegex(rtxctl.LinkError, "Cal. data 1"):

@@ -529,9 +529,7 @@ scripts/rtxctl.py migrate --backup backups/2026-12-24 --yes
 
 `migrate` refuses a backup not made with `--verify`, of another radio,
 older than an hour, whose files do not match their checksums, or that the
-radio no longer matches (the small areas whole, the flash at 32 places;
-`--full-compare` reads the whole flash: 38 s on the emulator instead of
-2 s, on a radio as long as one read pass of `backup`).
+radio no longer matches (the small areas whole, the flash at 32 places).
 It reads the codeplug over the host link (`CPS_READ`), saves
 `codeplug.rtxc` and `rxgroups.bin` in the backup directory, and only with
 `--yes` formats the flash, writes `/cps/` and reads it back. Restart the
@@ -548,51 +546,7 @@ scripts/rtxctl.py restore backups/2026-12-24 "External flash" --yes
 which unmounts the volume first; the radio refuses raw NVM writes to the
 flash while a volume is mounted.
 
-### 2.15 USB disk
-
-Not in any build yet: define `CONFIG_USB_MSC` in
-`platform/targets/MD-UV3x0/hwconfig.h` (it needs `CONFIG_FLASH_FS` and a
-volume, 2.13 or 2.14). Not tried on a radio; the emulator has no USB disk.
-
-The radio can show the PC a USB stick kept as files on its volume
-([docs/specs/flash-files.md](docs/specs/flash-files.md), "Mass storage").
-The PC formats it and copies files to it as to any stick; the radio does
-not read them, and its own files stay reachable only over the host link.
-
-1. Settings > Radio > USB Disk Size: 1, 2, 4 or 8 MB (2 MB by default).
-   It applies to a disk made from then on: an existing disk keeps its
-   size.
-2. Settings > Radio > USB Disk, Enter. The screen says "Connect to the
-   PC"; the serial port goes away and a 512-byte-sector disk appears
-   ("No disk" instead: no volume, or the disk could not be opened; the
-   port then stays the serial port).
-3. The first time, format it on the PC:
-
-```sh
-lsblk                                    # find it, say /dev/sdX
-sudo mkfs.vfat -n RADIO /dev/sdX         # whole disk, no partition table
-```
-
-   (Windows offers to format it by itself; FAT32 or FAT, default size.)
-4. Copy files to it, then eject it (`eject /dev/sdX`, or "Eject" in the
-   file manager or in Windows) before you unplug it. The eject, or Back on
-   the radio, ends the disk: the radio comes back as the serial port and
-   `rtxctl.py` works again.
-
-Each 4 KB of the disk is a file under `/usb/disk/` on the volume; parts
-the PC never wrote take no room. `rtxctl.py ls /usb/disk` shows them and
-`df` the room they take, shared with the radio's own files. A power cut
-or an unplug leaves each 4 KB as it was before or after the last write,
-never half written, but the PC's file system may still need a check
-(`fsck.vfat`) if it was not ejected. To start a new disk, of a new size,
-remove `/usb/disk` over the host link: `rtxctl.py rm` takes one file or
-empty directory at a time (`info`, each `HH/CC`, each `HH`, then
-`/usb/disk`); there is no recursive remove yet.
-
-While the disk is shown there is no host link, and the radio keeps
-receiving and transmitting as before.
-
-### 2.16 Scripting
+### 2.15 Scripting
 
 `rtxctl.py` is importable:
 

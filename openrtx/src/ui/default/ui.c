@@ -82,10 +82,6 @@
 #ifdef CONFIG_FLASH_FS
 #include "core/log.h"
 #endif
-#ifdef CONFIG_USB_MSC
-#include "core/msc.h"
-#include "interfaces/usb_disk.h"
-#endif
 #ifdef CONFIG_APRS
 #include "protocols/data/aprs.h"
 #endif
@@ -282,9 +278,6 @@ extern void _ui_drawSettingsDMR(ui_state_t* ui_state);
 #endif
 extern void _ui_drawSettingsVoicePrompts(ui_state_t* ui_state);
 extern void _ui_drawSettingsReset2Defaults(ui_state_t* ui_state);
-#ifdef CONFIG_USB_MSC
-extern void _ui_drawSettingsUsbDisk(void);
-#endif
 extern void _ui_drawSettingsRadio(ui_state_t* ui_state);
 extern bool _ui_drawMacroMenu(ui_state_t* ui_state);
 extern void _ui_reset_menu_anouncement_tracking();
@@ -436,10 +429,6 @@ const char *settings_radio_items[] =
 #endif
 #ifdef CONFIG_YSF
     "YSF Preamble",
-#endif
-#ifdef CONFIG_USB_MSC
-    "USB Disk",
-    "USB Disk Size",
 #endif
 };
 
@@ -4222,15 +4211,6 @@ void ui_updateFSM(bool *sync_rtx)
                                            _ui_stepDirection(msg));
                             break;
 #endif
-#ifdef CONFIG_USB_MSC
-                        case R_USB_DISK_SIZE:
-                            // Size of a disk made from now on
-                            state.settings.usb_disk_size =
-                                _ui_cycleChoice(
-                                    msg, &currentLanguage->usbDiskSize,
-                                    state.settings.usb_disk_size, MSC_DISK_SIZES);
-                            break;
-#endif
                         default:
                             state.ui_screen = SETTINGS_RADIO;
                     }
@@ -4242,14 +4222,6 @@ void ui_updateFSM(bool *sync_rtx)
                     _ui_menuUp(settings_radio_num);
                 else if(msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT)
                     _ui_menuDown(settings_radio_num);
-#ifdef CONFIG_USB_MSC
-                else if((msg.keys & KEY_ENTER) &&
-                        (ui_state.menu_selected == R_USB_DISK)) {
-                    // On failure the screen says so; the port stays serial
-                    usbDisk_start(msc_diskSectors(state.settings.usb_disk_size));
-                    state.ui_screen = SETTINGS_USB_DISK;
-                }
-#endif
                 else if(msg.keys & KEY_ENTER) {
                     ui_state.edit_mode = true;
                     // If we are entering R_OFFSET clear temp offset
@@ -5047,14 +5019,6 @@ void ui_updateFSM(bool *sync_rtx)
                 else if(msg.keys & KEY_ESC)
                     _ui_menuBack(MENU_SETTINGS);
                 break;
-#ifdef CONFIG_USB_MSC
-            case SETTINGS_USB_DISK:
-                if(msg.keys & KEY_ESC) {
-                    usbDisk_stop();
-                    state.ui_screen = SETTINGS_RADIO;
-                }
-                break;
-#endif
             case SETTINGS_RESET2DEFAULTS:
                 if(! ui_state.edit_mode){
                     //require a confirmation ENTER, then another
@@ -5117,16 +5081,6 @@ void ui_updateFSM(bool *sync_rtx)
     }
     else if(event.type == EVENT_STATUS)
     {
-#ifdef CONFIG_USB_MSC
-        // The PC ejected the disk, or another screen (low battery) took
-        // over: back to the serial port
-        const bool diskShown = (state.ui_screen == SETTINGS_USB_DISK);
-        if (usbDisk_active() && (usbDisk_ejected() || !diskShown)) {
-            usbDisk_stop();
-            if (diskShown)
-                state.ui_screen = SETTINGS_RADIO;
-        }
-#endif
 #if defined(CONFIG_SMS_HISTORY) || defined(CONFIG_RTTY)
         const rtxStatus_t status = rtx_getCurrentStatus();
 #endif
@@ -5439,12 +5393,6 @@ bool ui_updateGUI()
         case SETTINGS_RESET2DEFAULTS:
             _ui_drawSettingsReset2Defaults(&ui_state);
             break;
-#ifdef CONFIG_USB_MSC
-        // USB disk shown to the PC
-        case SETTINGS_USB_DISK:
-            _ui_drawSettingsUsbDisk();
-            break;
-#endif
         // Screen to set frequency offset and step
         case SETTINGS_RADIO:
             _ui_drawSettingsRadio(&ui_state);
