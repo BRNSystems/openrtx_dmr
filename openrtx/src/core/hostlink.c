@@ -9,9 +9,11 @@
 #include "core/hostlink_foxhunt.h"
 #include "core/hostlink_cps.h"
 #include "core/hostlink_fs.h"
+#include "core/hostlink_log.h"
 #include "core/hostlink_nvm.h"
 #include "core/hostlink_scope.h"
 #include "core/hostlink_scan.h"
+#include "core/hostlink_shift.h"
 #include "core/slip.h"
 #include "core/crc.h"
 #include "core/dualwatch.h"
@@ -137,6 +139,7 @@ static bool writeFrame(size_t len)
         eventMask = 0;
         hostlink_scopeEventsOff();
         hostlink_foxEventsOff();
+        hostlink_logEventsOff();
     }
 
     return ok;
@@ -262,7 +265,7 @@ int hostlink_uiRequest(const uint8_t request, const uint32_t freq)
 #endif
 }
 
-static bool freqOk(const uint32_t freq)
+bool hostlink_freqOk(const uint32_t freq)
 {
     const hwInfo_t *hw = platform_getHwInfo();
     uint32_t mhz = freq / 1000000;
@@ -531,7 +534,8 @@ static int cmdSetFreq(const uint8_t *arg, const size_t len)
     if (tx == 0)
         tx = rx;
 
-    if ((freqOk(rx) == false) || (freqOk(tx) == false))
+    if ((hostlink_freqOk(rx) == false)
+        || (hostlink_freqOk(tx) == false))
         return -ERANGE;
 
     pthread_mutex_lock(&state_mutex);
@@ -664,6 +668,7 @@ static int cmdSetEvents(const uint8_t *arg, const size_t len)
     if (eventMask == 0) {
         hostlink_scopeEventsOff();
         hostlink_foxEventsOff();
+        hostlink_logEventsOff();
     }
     return 0;
 }
@@ -1339,6 +1344,10 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
             return hostlink_foxCommand(arg, len, resp, respLen);
         case HOSTLINK_CMD_C6000:
             return cmdC6000(arg, len, resp, respLen);
+        case HOSTLINK_CMD_LOG:
+            return hostlink_logCommand(arg, len, resp, respLen);
+        case HOSTLINK_CMD_SHIFT:
+            return hostlink_shiftCommand(arg, len, resp, respLen);
 #ifdef CONFIG_FLASH_FS
         case HOSTLINK_CMD_FS_INFO:
         case HOSTLINK_CMD_FS_LIST:
@@ -1722,6 +1731,10 @@ static void sendFeatureEvents(void)
         writeFrame(HEADER_BYTES + n);
 
     n = hostlink_foxEvent(startEvent(HOSTLINK_EVT_FOX_HUNT), now);
+    if (n > 0)
+        writeFrame(HEADER_BYTES + n);
+
+    n = hostlink_logEvent(startEvent(HOSTLINK_EVT_LOG));
     if (n > 0)
         writeFrame(HEADER_BYTES + n);
 }

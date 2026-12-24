@@ -189,6 +189,12 @@ enum hostlinkCmd {
     /// Fusion through the HR_C6000's own modem, and the deviation settings.
     /// -ENOTSUP for an operation the radio does not have.
     HOSTLINK_CMD_C6000 = 0x65,
+    /// Operation (1), enum hostlinkLogOp in core/hostlink_log.h: the event
+    /// log and the Last Heard list.
+    HOSTLINK_CMD_LOG = 0x66,
+    /// Operation (1), enum hostlinkShiftOp in core/hostlink_shift.h: the
+    /// repeater shift and the TX status.
+    HOSTLINK_CMD_SHIFT = 0x67,
 
     /*
      * File system commands (core/hostlink_fs.h), 0x50 to 0x5F: the range of
@@ -384,6 +390,9 @@ enum hostlinkEvent {
     /// an SSTV picture started or ended. Sent whatever the event mask, as
     /// pictures are minutes apart.
     HOSTLINK_EVT_SSTV = 0x49,
+    /// Records appended since boot (4), then the newest record (32), after
+    /// HOSTLINK_LOG_EVENTS.
+    HOSTLINK_EVT_LOG = 0x4A,
     /// Change (1), enum dualEvent, then the response of
     /// HOSTLINK_DUAL_STATUS: a side shown, a signal held or alerted on the
     /// other side, dual watch on or off. HOSTLINK_EVENTS_DUAL_WATCH.
@@ -534,6 +543,13 @@ void hostlink_screenUpdated(void);
  * -ENOTSUP on a radio without such requests.
  */
 int hostlink_uiRequest(const uint8_t request, const uint32_t freq);
+
+/**
+ * @param freq: frequency, Hz.
+ * @return true if it is inside one of the radio's bands, the check of
+ * HOSTLINK_CMD_SET_FREQ.
+ */
+bool hostlink_freqOk(const uint32_t freq);
 
 #ifdef __cplusplus
 }
