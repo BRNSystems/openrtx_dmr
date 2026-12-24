@@ -96,10 +96,13 @@
 #define TX_OVER_MS 35
 
 /*
- * Codec microphone gain in DMR mode, register 0xE4 bits 3:0, 3 dB steps.
- * The OpenRTX FM init leaves 0x27, 6 dB hotter.
+ * Codec microphone gain in DMR mode: the -12 dB first stage (0xE4 bits 5:4 =
+ * 10) and dmrConfig.micGain as the 3 dB second stage, bits 3:0 (HR_C6000
+ * gain layout as setInputGain() in HR_Cx000.cpp). The setting's default 5
+ * was chosen against the FM level; the OpenRTX FM init leaves 0x27, 6 dB
+ * hotter.
  */
-#define DMR_MIC_GAIN 5
+#define MIC_GAIN_FIRST_STAGE_M12DB 0x20
 
 #define TG_CALL_FLAG 0x00
 #define PC_CALL_FLAG 0x03
@@ -652,7 +655,7 @@ static void initDigitalRx()
     writeCfg(0x01, 0xF0); // Two-point modulation, IF receive
     writeCfg(0x10, 0x6E); // DMR, Tier II, timeslot mode, layer 2, slot 1
     writeCfg(0xE0, 0xC9); // Codec under MCU control, I2S slave
-    writeCfg(0xE4, 0x20 + DMR_MIC_GAIN);
+    writeCfg(0xE4, MIC_GAIN_FIRST_STAGE_M12DB | cfg.micGain);
     writeCfg(0x26, 0xFD); // Undocumented, IF ADC
     /*
      * FM audio feedthrough off: the OpenRTX HR_C6000 init turns it on for FM,
@@ -697,6 +700,7 @@ static void applyConfig()
     pthread_mutex_unlock(&ringMutex);
 
     setChipColorCode(cfg.colorCode);
+    writeCfg(0xE4, MIC_GAIN_FIRST_STAGE_M12DB | cfg.micGain);
     writeCfg(0x14, cfg.ownId & 0xFF); // Local address
     writeCfg(0x15, (cfg.ownId >> 8) & 0xFF);
     writeCfg(0x16, (cfg.ownId >> 16) & 0xFF);

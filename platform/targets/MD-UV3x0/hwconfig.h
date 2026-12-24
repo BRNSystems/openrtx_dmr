@@ -135,6 +135,7 @@ extern const struct Adc adc1;
 #define CONFIG_FOX_HUNT         /* Fox hunt screen, ui_foxhunt.c */
 #define CONFIG_MASTER_TX_POWER
 #define CONFIG_FORCE_POWER_OFF
+#define CONFIG_FM_MIC_GAIN      /* FM microphone gain setting      */
 
 /*
  * TX frequency shifts, user settings with these defaults: DMR is shifted up
