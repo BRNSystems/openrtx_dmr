@@ -9,6 +9,7 @@
 
 #include <stdbool.h>
 #include "interfaces/audio.h"
+#include "interfaces/chip_modem.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -38,6 +39,14 @@ extern const struct audioDriver C6000_symtx_audio_driver;
  * @param paKey: function keying the PA on or off.
  */
 void C6000symtx_setPaControl(void (*paKey)(const bool on));
+
+/**
+ * Read the transmit counters and state: the tx fields and paOn of the
+ * modem statistics.
+ *
+ * @param stats: statistics to fill.
+ */
+void C6000symtx_stats(struct chipModemStats *stats);
 
 /**
  * Driver task: serves the timeslot interrupt. To be called every 1 ms from

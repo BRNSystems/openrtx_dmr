@@ -33,6 +33,10 @@ static bool dataEnd;             ///< No more data after the stop.
 static bool aborted;             ///< Terminated: PA off, end at once.
 static bool syncPoint;
 static bool paKeyed;             ///< Last state given to paControl.
+static uint32_t sessions;        ///< Sessions ended.
+static uint32_t slotsSent;       ///< Data slots sent.
+static uint32_t underruns;       ///< Idle slots for lack of data.
+static uint32_t timeouts;        ///< Sessions ended by the timeout.
 static void (*paControl)(const bool on);
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t wakeup = PTHREAD_COND_INITIALIZER;
@@ -99,6 +103,8 @@ static void endSession()
 
     pthread_mutex_lock(&mutex);
     active = false;
+    sessions++;
+    underruns += slots.underruns();
     if (aborted == false) {
         stream->running = 0;
         syncPoint = true;
@@ -150,8 +156,10 @@ void C6000symtx_task()
     uint32_t now = getTick();
 
     if ((EXTI->PR & EXTI_PR_PR0) == 0) {
-        if (slots.expire(now))
+        if (slots.expire(now)) {
+            timeouts++;
             endSession();
+        }
 
         return;
     }
@@ -170,6 +178,7 @@ void C6000symtx_task()
     if (fill == C6000Slots::Fill::DATA) {
         C6000Slots::pack(&stream->buffer[readPos], C6000Slots::SLOT_SYMBOLS,
                          symbols);
+        slotsSent++;
         advance();
     }
     pthread_mutex_unlock(&mutex);
@@ -186,6 +195,18 @@ void C6000symtx_task()
         C6000.writeSymbols(slots.half(), symbols);
         break;
     }
+}
+
+void C6000symtx_stats(struct chipModemStats *stats)
+{
+    pthread_mutex_lock(&mutex);
+    stats->txSessions = sessions;
+    stats->txSlots = slotsSent;
+    stats->txUnderruns = underruns + (active ? slots.underruns() : 0);
+    stats->txTimeouts = timeouts;
+    stats->txActive = active ? 1 : 0;
+    stats->paOn = paKeyed ? 1 : 0;
+    pthread_mutex_unlock(&mutex);
 }
 
 void C6000symtx_setPaControl(void (*paKey)(const bool on))
