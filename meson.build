@@ -643,6 +643,7 @@ mod17_src = ['platform/targets/Module17/platform.c',
              'platform/drivers/display/SSD1309_Mod17.c',
              'platform/drivers/keyboard/keyboard_Mod17.c',
              'platform/drivers/NVM/nvmem_Mod17.c',
+             'platform/drivers/NVM/block_flags.c',
              'platform/drivers/CPS/cps_io_native_Mod17.c',
              'platform/drivers/baseband/radio_Mod17.cpp',
              'platform/drivers/audio/audio_Mod17.c',
@@ -1589,6 +1590,16 @@ m17_replay_test = executable('m17_replay_test',
                              sources : unit_test_src + m17_replay_src + m17_signal_src + ['tests/unit/M17_replay.cpp'],
                              kwargs  : m17_replay_test_opts)
 
+# Own sources, not unit_test_src: the test defines the NVM table, over a RAM
+# flash, in place of the emulator's
+settings_storage_test = executable('settings_storage_test',
+                                   sources : ['openrtx/src/core/crc.c',
+                                              'openrtx/src/core/nvmem_access.c',
+                                              'platform/drivers/NVM/eeep.c',
+                                              'platform/drivers/NVM/block_flags.c',
+                                              'tests/unit/settings_storage.cpp'],
+                                   kwargs  : unit_test_opts)
+
 test('M17 Golay Unit Test',   m17_golay_test)
 test('M17 Viterbi Unit Test', m17_viterbi_test)
 test('M17 Demodulator Test',  m17_demodulator_test)
@@ -1634,3 +1645,4 @@ test('HR_C6000 Symbol Slots Test', c6000_slots_test)
 test('HR_C6000 FM Copy Halves Test', c6000_halves_test)
 test('Host Link Scope and Fox Hunt Test', hostlink_scope_test)
 test('M17 Baseband Replay Test', m17_replay_test, timeout : 120) # ~40 s in CI with coverage
+test('Settings Storage Test', settings_storage_test)

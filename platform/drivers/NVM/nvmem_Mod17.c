@@ -6,8 +6,12 @@
 
 #include "interfaces/nvmem.h"
 #include "calibration/calibInfo_Mod17.h"
+#include <stddef.h>
 #include <string.h>
+#include <errno.h>
 #include "core/crc.h"
+#include "core/utils.h"
+#include "drivers/NVM/block_flags.h"
 #include "core/cps.h"
 #include "core/dcs.h"
 #include "flash.h"
@@ -24,13 +28,47 @@ typedef struct
 }
 __attribute__((packed)) dataBlock_t;
 
+#define FLAG_WORDS 32
+
+/*
+ * Not packed: its members are all 32-bit words, so the layout is the same,
+ * and the flags can be passed by pointer without an unaligned access.
+ */
 typedef struct
 {
     uint32_t    magic;
-    uint32_t    flags[32];
-    dataBlock_t data[1024];
+    uint32_t    flags[FLAG_WORDS];
+    dataBlock_t data[];
 }
-__attribute__((packed)) memory_t;
+memory_t;
+
+// Blocks start right after the flags, as when memory_t was packed
+BUILD_ASSERT(offsetof(memory_t, data) == ((1 + FLAG_WORDS) * sizeof(uint32_t)),
+             settingsLayoutUnchanged);
+
+/*
+ * Settings live in sector 11 of the STM32F405 flash, 128 kB at 0x080E0000
+ * (RM0090, table 5). The number of blocks is bounded both by the sector size
+ * and by the usage flags, one bit per block, so the wrap point follows the
+ * size of the data block.
+ */
+#define SETTINGS_SECTOR      11
+#define SETTINGS_SECTOR_SIZE 0x20000U
+#define SECTOR_BLOCKS        ((SETTINGS_SECTOR_SIZE - sizeof(memory_t)) \
+                              / sizeof(dataBlock_t))
+#define FLAG_BLOCKS          (FLAG_WORDS * BLOCK_FLAGS_PER_WORD)
+#define NUM_BLOCKS           ((SECTOR_BLOCKS < FLAG_BLOCKS) ? SECTOR_BLOCKS \
+                                                            : FLAG_BLOCKS)
+
+/*
+ * Fewer blocks per erase wear the sector out sooner: below this, settings_t
+ * has grown too large for the sector and the layout has to change.
+ */
+#define MIN_BLOCKS           64U
+
+BUILD_ASSERT(NUM_BLOCKS >= MIN_BLOCKS, settingsSectorTooSmall);
+BUILD_ASSERT((sizeof(memory_t) + (NUM_BLOCKS * sizeof(dataBlock_t)))
+             <= SETTINGS_SECTOR_SIZE, settingsBlocksFitSector);
 
 static const uint32_t MEM_MAGIC   = 0x584E504F;    // "OPNX"
 static const uint32_t baseAddress = 0x080E0000;
@@ -46,48 +84,74 @@ const struct nvmTable nvmTab = {
 /**
  * \internal
  * Utility function to find the currently active data block inside memory, that
- * is the one containing the last saved settings. Blocks containing legacy data
- * are marked with numbers starting from 4096.
+ * is the one containing the last saved settings.
  *
- * @return number currently active data block or -1 if memory data is invalid.
+ * @return number of the currently active data block, -ENOENT if the sector
+ * holds no valid block, -EBADMSG if the block fails its CRC.
  */
 static int findActiveBlock()
 {
     // Check for invalid memory data
     if(memory->magic != MEM_MAGIC)
-        return -1;
+        return -ENOENT;
 
-    uint16_t block = 0;
-    uint16_t bit   = 0;
+    size_t used = blockFlags_count(memory->flags, FLAG_WORDS);
 
-    // Find the first 32-bit block not full of zeroes
-    for(; block < 32; block++)
-    {
-        if(memory->flags[block] != 0x00000000)
-        {
-            break;
-        }
-    }
+    // No block written yet, or more blocks flagged than the sector holds
+    if((used == 0) || (used > NUM_BLOCKS))
+        return -ENOENT;
 
-    // Find the last zero within a block
-    for(; bit < 32; bit++)
-    {
-        if((memory->flags[block] & (1 << bit)) != 0)
-        {
-            break;
-        }
-    }
-
-    block = (block * 32) + bit;
-    block -= 1;
+    size_t block = used - 1;
 
     // Check data validity
     const size_t crcLen = sizeof(settings_t) + sizeof(mod17Calib_t);
     uint16_t crc = crc_ccitt(&(memory->data[block].settings), crcLen);
     if(crc != memory->data[block].crc)
-        return -2;
+        return -EBADMSG;
 
     return block;
+}
+
+/**
+ * \internal
+ * Erase the settings sector and mark it as initialised.
+ *
+ * @return 0 on success, -EIO on failure.
+ */
+static int resetSector()
+{
+    if(flash_eraseSector(SETTINGS_SECTOR) == false)
+        return -EIO;
+
+    flash_write((uint32_t) &(memory->magic), &MEM_MAGIC, sizeof(MEM_MAGIC));
+    if(memory->magic != MEM_MAGIC)
+        return -EIO;
+
+    return 0;
+}
+
+/**
+ * \internal
+ * Write a data block, mark it as used and check that it reads back as the
+ * active one.
+ *
+ * @param block: index of the block, must be erased.
+ * @param data: block content.
+ * @return 0 on success, -EIO on failure.
+ */
+static int writeBlock(const int block, const dataBlock_t *data)
+{
+    flash_write((uint32_t) &(memory->data[block]), data, sizeof(dataBlock_t));
+
+    uint32_t flag = ~(1U << (block % BLOCK_FLAGS_PER_WORD));
+    flash_write((uint32_t) &(memory->flags[block / BLOCK_FLAGS_PER_WORD]),
+                &flag, sizeof(uint32_t));
+
+    if((memcmp(&(memory->data[block]), data, sizeof(dataBlock_t)) != 0)
+       || (findActiveBlock() != block))
+        return -EIO;
+
+    return 0;
 }
 
 void nvm_init()
@@ -133,7 +197,8 @@ int nvm_readSettings(settings_t *settings)
     int block = findActiveBlock();
 
     // Invalid data found
-    if(block < 0) return -1;
+    if(block < 0)
+        return block;
 
     memcpy(settings,      &(memory->data[block].settings),    sizeof(settings_t));
     memcpy(&mod17CalData, &(memory->data[block].calibration), sizeof(mod17Calib_t));
@@ -143,27 +208,7 @@ int nvm_readSettings(settings_t *settings)
 
 int nvm_writeSettings(const settings_t *settings)
 {
-    uint32_t addr    = 0;
-    int      block   = findActiveBlock();
-    uint16_t prevCrc = 0;
-
-    /*
-     * Memory never initialised or save space finished: erase all the sector.
-     * On STM32F405 the settings are saved in sector 11, starting at address
-     * 0x08060000.
-     */
-    if((block < 0) || (block >= 2047))
-    {
-        flash_eraseSector(11);
-        addr = ((uint32_t) &(memory->magic));
-        flash_write(addr, &MEM_MAGIC, sizeof(MEM_MAGIC));
-        block = 0;
-    }
-    else
-    {
-        prevCrc = memory->data[block].crc;
-        block += 1;
-    }
+    int block = findActiveBlock();
 
     dataBlock_t tmpBlock;
     memcpy((&tmpBlock.settings),    settings,      sizeof(settings_t));
@@ -172,20 +217,41 @@ int nvm_writeSettings(const settings_t *settings)
     const size_t crcLen = sizeof(settings_t) + sizeof(mod17Calib_t);
     tmpBlock.crc = crc_ccitt(&(tmpBlock.settings), crcLen);
 
-    // New data is equal to the old one, avoid saving
-    if((block != 0) && (tmpBlock.crc == prevCrc))
-        return 0;
+    /*
+     * Memory never initialised or save space finished: erase all the sector.
+     */
+    if((block < 0) || ((size_t)(block + 1) >= NUM_BLOCKS))
+    {
+        int ret = resetSector();
+        if(ret < 0)
+            return ret;
 
-    // Save data
-    addr = ((uint32_t) &(memory->data[block]));
-    flash_write(addr, &tmpBlock, sizeof(dataBlock_t));
+        block = 0;
+    }
+    else
+    {
+        // New data is equal to the old one, avoid saving
+        if(tmpBlock.crc == memory->data[block].crc)
+            return 0;
 
-    // Update the flags marking used data blocks
-    uint32_t flag = ~(1 << (block % 32));
-    addr = ((uint32_t) &(memory->flags[block / 32]));
-    flash_write(addr, &flag, sizeof(uint32_t));
+        block += 1;
+    }
 
-    return 0;
+    int ret = writeBlock(block, &tmpBlock);
+
+    /*
+     * The next block was not clean, for instance left over by an interrupted
+     * write: every later save would fail in the same place. Start over on a
+     * freshly erased sector.
+     */
+    if((ret < 0) && (block != 0))
+    {
+        ret = resetSector();
+        if(ret == 0)
+            ret = writeBlock(0, &tmpBlock);
+    }
+
+    return ret;
 }
 
 int nvm_writeSettingsAndVfo(const settings_t *settings, const channel_t *vfo)
