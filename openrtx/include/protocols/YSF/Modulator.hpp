@@ -52,6 +52,23 @@ public:
     void init();
 
     /**
+     * Send the symbols to the radio's own modem rather than as baseband,
+     * with CONFIG_YSF_CHIP. Set before init(), it holds until terminate().
+     *
+     * @param chip: true for the radio's modem.
+     */
+    void setChipPath(const bool chip);
+
+    /**
+     * Set the deviation of the outer symbols of the baseband, which is
+     * DEVIATION_HZ until set. Through the radio's modem the radio driver
+     * sets it instead.
+     *
+     * @param hz: outer symbol deviation, Hz.
+     */
+    void setDeviation(const uint16_t hz);
+
+    /**
      * Stop any transmission and free the buffers.
      */
     void terminate();
@@ -106,9 +123,11 @@ private:
      * Gain from symbol to baseband: the M17 gain, for ±2.4 kHz, scaled for
      * ±2.7 kHz. System Fusion deviates by 1893/1362 the DMR deviation, the
      * ratio of the levels of MMDVM (YSFTX.cpp, DMRTX.cpp), which shape both
-     * with the same filter: 1.39 × 1944 Hz.
+     * with the same filter: 1.39 × 1944 Hz. DEVIATION_HZ is the outer
+     * symbol deviation RRC_GAIN gives.
      */
     static constexpr float RRC_GAIN = 23000.0f * 2700.0f / 2400.0f;
+    static constexpr uint16_t DEVIATION_HZ = 2700;
 
     std::unique_ptr<int16_t[]> basebandBuffer; ///< Double buffer.
     std::array<int8_t, HALF_SYMBOLS> symbols;  ///< Half frame of symbols.
@@ -116,8 +135,10 @@ private:
     streamId outStream;                        ///< Baseband output stream.
     pathId outPath;                            ///< Baseband output path.
     Fir<RRC_TAPS_48K.size()> rrc;              ///< Shaping filter.
+    float rrcGain;                             ///< Symbol to baseband gain.
     bool txRunning;                            ///< Transmission running.
     bool invPhase;                             ///< Invert the baseband.
+    bool chipPath;                             ///< Through the modem.
 
 #if defined(PLATFORM_MD3x0) || defined(PLATFORM_MDUV3x0)
     PwmCompensator pwmComp;
