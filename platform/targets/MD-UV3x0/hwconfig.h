@@ -166,6 +166,9 @@ extern const struct Adc adc1;
 /* MONI + a key saves the screen to /screens, core/screenshot.h */
 #define CONFIG_SCREENSHOT
 
+/* Tools menu: calculator, ciphers, RF calculations, unit conversions */
+#define CONFIG_TOOLS
+
 /*
  * Settings and VFO in /sys/settings.bin while a volume is mounted
  * (core/settings_file.h), taken once from the MCU settings sector, which is
