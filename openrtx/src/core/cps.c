@@ -23,6 +23,9 @@ channel_t cps_getDefaultChannel()
 {
     channel_t channel;
 
+    // Name, description and the mode's block start empty
+    memset(&channel, 0, sizeof(channel));
+
     #ifdef PLATFORM_MOD17
     channel.mode      = OPMODE_M17;
     #else
