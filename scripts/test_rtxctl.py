@@ -474,6 +474,54 @@ class Pipeline(unittest.TestCase):
                              rtxctl.Link.PIPELINE_BYTES)
 
 
+class Verify(unittest.TestCase):
+    def test_ranges(self):
+        a = bytes(10000)
+        b = bytearray(a)
+        b[5] = b[6] = b[9000] = 1
+        self.assertEqual(rtxctl.differing_ranges(a, bytes(b)),
+                         [(5, 7), (9000, 9001)])
+        self.assertEqual(rtxctl.differing_ranges(a, a), [])
+        self.assertEqual(rtxctl.format_ranges([(5, 7), (9000, 9001)]),
+                         "0x000005-0x000006, 0x002328-0x002328")
+        self.assertTrue(rtxctl.format_ranges([(i, i + 1) for i in
+                                              range(0, 40, 2)])
+                        .endswith("and 12 more"))
+
+    def test_backup_reports_where_reads_differ(self):
+        radio = FakeRadio()
+        reads = {}
+        original = radio.command
+
+        def flaky(cmd, payload=b"", timeout=0.5):
+            data = original(cmd, payload, timeout)
+            if cmd == rtxctl.CMD_NVM_READ and payload[0] == 0:
+                (offset,) = struct.unpack("<I", payload[1:5])
+                reads[offset] = reads.get(offset, 0) + 1
+                if offset == 8192 and reads[offset] == 2:
+                    data = data[:3] + b"\x00" + data[4:]
+            return data
+
+        radio.command = flaky
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(rtxctl.LinkError) as ctx:
+                backup(radio, tmp)
+            self.assertIn("0x002003-0x002003", str(ctx.exception))
+            self.assertFalse((Path(tmp) / rtxctl.MANIFEST).exists())
+
+    def test_backup_over_the_pipeline(self):
+        radio = FakeRadio()
+        link = FakeLink(radio)
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                backup(link, tmp)
+                files = sorted(Path(tmp).glob("0*.bin"))
+                self.assertEqual(files[0].read_bytes(),
+                                 bytes(radio.nvm.flash))
+        finally:
+            link.close()
+
+
 STATUS_V1 = struct.pack("<BBIIhIBIBBIBIB", 1, 1, 145500000, 145500000, -90,
                         1000, 1, 0, 0, 0, 0, 0, 0, 0)
 

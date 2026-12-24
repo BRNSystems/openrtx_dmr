@@ -1442,6 +1442,7 @@ def cmd_emulate(link: Link, args) -> None:
 # A 4 kB sector erase of the W25Q128 takes up to 400 ms (Winbond W25Q128FV
 # datasheet, AC electrical characteristics, tSE)
 NVM_ERASE_TIMEOUT_S = 2.0
+BACKUP_BLOCK = 64 * 1024  # Read between two progress reports
 MANIFEST = "manifest.json"
 
 
@@ -1474,6 +1475,11 @@ def nvm_areas(link) -> list[NvmArea]:
                              size, erase_size, flags))
 
 
+def progress(text: str, done: int, total: int) -> None:
+    print(f"\r{text}: {100 * done // max(total, 1):3d} %", end="",
+          file=sys.stderr, flush=True)
+
+
 def requests(link, cmd: int, payloads: list[bytes]) -> list[bytes]:
     """Responses to the commands: several in flight on a Link, one after the
     other on anything else with a command() (the tests' fake radios)."""
@@ -1489,10 +1495,39 @@ def nvm_read(link, area: int, offset: int, count: int) -> bytes:
     return b"".join(requests(link, CMD_NVM_READ, payloads))
 
 
+def nvm_read_area(link, area: NvmArea, text: str,
+                  report: Callable[[str, int, int], None] = progress
+                  ) -> bytes:
+    """The whole area, BACKUP_BLOCK bytes at a time for the progress."""
+    data = bytearray()
+    while len(data) < area.size:
+        data += nvm_read(link, area.index, len(data),
+                         min(BACKUP_BLOCK, area.size - len(data)))
+        report(text, len(data), area.size)
+    return bytes(data)
 
-def progress(text: str, done: int, total: int) -> None:
-    print(f"\r{text}: {100 * done // max(total, 1):3d} %", end="",
-          file=sys.stderr, flush=True)
+
+def differing_ranges(a: bytes, b: bytes, block: int = 4096) -> list:
+    """The [start, end) ranges where a and b differ, of equal length."""
+    ranges: list[list[int]] = []
+    for base in range(0, len(a), block):
+        if a[base:base + block] == b[base:base + block]:
+            continue
+        for i in range(base, min(base + block, len(a))):
+            if a[i] == b[i]:
+                continue
+            if ranges and ranges[-1][1] == i:
+                ranges[-1][1] = i + 1
+            else:
+                ranges.append([i, i + 1])
+    return [tuple(r) for r in ranges]
+
+
+def format_ranges(ranges: list, limit: int = 8) -> str:
+    text = ", ".join(f"0x{s:06x}-0x{e - 1:06x}" for s, e in ranges[:limit])
+    if len(ranges) > limit:
+        text += f" and {len(ranges) - limit} more"
+    return text
 
 
 def nvm_restore_area(link, area: NvmArea, image: bytes,
@@ -2101,14 +2136,17 @@ def cmd_backup(link: Link, args) -> None:
                 "time": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
                 "verified": bool(args.verify), "areas": []}
     for area in nvm_areas(link):
-        data = bytearray()
-        for offset in range(0, area.size, NVM_READ_MAX):
-            data += nvm_read(link, area.index, offset,
-                             min(NVM_READ_MAX, area.size - offset))
-            progress(area.name, len(data), area.size)
-        print(file=sys.stderr)
-        if args.verify and nvm_read(link, area.index, 0, area.size) != data:
-            raise LinkError(f"{area.name}: two reads differ")
+        start = time.monotonic()
+        data = nvm_read_area(link, area, area.name)
+        if args.verify:
+            again = nvm_read_area(link, area, f"{area.name}, verify")
+            ranges = differing_ranges(data, again)
+            if ranges:
+                print(file=sys.stderr)
+                raise LinkError(f"{area.name}: two reads differ at "
+                                f"{format_ranges(ranges)}")
+        seconds = time.monotonic() - start
+        print(f" ({seconds:.1f} s)", file=sys.stderr)
         (out / area.file_name).write_bytes(data)
         manifest["areas"].append({
             "index": area.index, "name": area.name, "size": area.size,
