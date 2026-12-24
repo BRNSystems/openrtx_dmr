@@ -6,15 +6,21 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <memory>
+#include <pthread.h>
 #include <vector>
 
 #include "protocols/data/sstv.h"
 #include "protocols/SSTV/Decoder.hpp"
 #include "protocols/SSTV/Discriminator.hpp"
+#include "rtx/sstv_rx.h"
 
 using namespace SSTV;
 
@@ -185,6 +191,66 @@ static std::vector<int16_t> martinM1Audio(const uint32_t rate)
     return audio;
 }
 
+static std::vector<int16_t> robot36Audio()
+{
+    ToneWriter writer;
+    writer.vis(8);
+    for (uint16_t line = 0; line < 240; line++) {
+        const uint16_t pair = line & ~1U;
+        writer.tone(9.0, 1200);
+        writer.tone(3.0, 1500);
+        writer.scan(88.0, [line](double u) {
+            uint8_t rgb[3];
+            testPixel(u, line, 240, rgb);
+            return toY(rgb);
+        });
+        const bool even = (line % 2) == 0;
+        writer.tone(4.5, even ? 1500 : 2300);
+        writer.tone(1.5, 1900);
+        writer.scan(44.0, [pair, even](double u) {
+            uint8_t a[3];
+            uint8_t b[3];
+            testPixel(u, pair, 240, a);
+            testPixel(u, pair + 1, 240, b);
+            return even ? (toRy(a) + toRy(b)) / 2.0 : (toBy(a) + toBy(b)) / 2.0;
+        });
+    }
+
+    return writer.audio;
+}
+
+static std::vector<int16_t> pd120Audio()
+{
+    ToneWriter writer;
+    writer.vis(95);
+    for (uint16_t pair = 0; pair < 496; pair += 2) {
+        auto luma = [](uint16_t line) {
+            return [line](double u) {
+                uint8_t rgb[3];
+                testPixel(u, line, 496, rgb);
+                return toY(rgb);
+            };
+        };
+        auto chroma = [pair](double (*convert)(const uint8_t *)) {
+            return [pair, convert](double u) {
+                uint8_t a[3];
+                uint8_t b[3];
+                testPixel(u, pair, 496, a);
+                testPixel(u, pair + 1, 496, b);
+                return (convert(a) + convert(b)) / 2.0;
+            };
+        };
+        writer.tone(20.0, 1200);
+        writer.tone(2.080, 1500);
+        writer.scan(121.6, luma(pair));
+        writer.scan(121.6, chroma(toRy));
+        writer.scan(121.6, chroma(toBy));
+        writer.scan(121.6, luma(pair + 1));
+    }
+
+    return writer.audio;
+}
+
 // Line of the test picture as a scan of one RGB component
 static auto rgbScan(const uint16_t line, const uint16_t lines, const int c)
 {
@@ -290,32 +356,9 @@ TEST_CASE("SSTV RX decodes Scottie S1", "[sstv][rx]")
 
 TEST_CASE("SSTV RX decodes Robot 36", "[sstv][rx]")
 {
-    ToneWriter writer;
-    writer.vis(8);
-    for (uint16_t line = 0; line < 240; line++) {
-        const uint16_t pair = line & ~1U;
-        writer.tone(9.0, 1200);
-        writer.tone(3.0, 1500);
-        writer.scan(88.0, [line](double u) {
-            uint8_t rgb[3];
-            testPixel(u, line, 240, rgb);
-            return toY(rgb);
-        });
-        const bool even = (line % 2) == 0;
-        writer.tone(4.5, even ? 1500 : 2300);
-        writer.tone(1.5, 1900);
-        writer.scan(44.0, [pair, even](double u) {
-            uint8_t a[3];
-            uint8_t b[3];
-            testPixel(u, pair, 240, a);
-            testPixel(u, pair + 1, 240, b);
-            return even ? (toRy(a) + toRy(b)) / 2.0 : (toBy(a) + toBy(b)) / 2.0;
-        });
-    }
-
     Picture picture;
     Decoder decoder(WIDTH, HEIGHT, storeRow, &picture);
-    decodeAudio(writer.audio, decoder);
+    decodeAudio(robot36Audio(), decoder);
 
     REQUIRE(decoder.lastVis() == 8);
     requireComplete(picture);
@@ -324,36 +367,9 @@ TEST_CASE("SSTV RX decodes Robot 36", "[sstv][rx]")
 
 TEST_CASE("SSTV RX decodes PD 120", "[sstv][rx]")
 {
-    ToneWriter writer;
-    writer.vis(95);
-    for (uint16_t pair = 0; pair < 496; pair += 2) {
-        auto luma = [](uint16_t line) {
-            return [line](double u) {
-                uint8_t rgb[3];
-                testPixel(u, line, 496, rgb);
-                return toY(rgb);
-            };
-        };
-        auto chroma = [pair](double (*convert)(const uint8_t *)) {
-            return [pair, convert](double u) {
-                uint8_t a[3];
-                uint8_t b[3];
-                testPixel(u, pair, 496, a);
-                testPixel(u, pair + 1, 496, b);
-                return (convert(a) + convert(b)) / 2.0;
-            };
-        };
-        writer.tone(20.0, 1200);
-        writer.tone(2.080, 1500);
-        writer.scan(121.6, luma(pair));
-        writer.scan(121.6, chroma(toRy));
-        writer.scan(121.6, chroma(toBy));
-        writer.scan(121.6, luma(pair + 1));
-    }
-
     Picture picture;
     Decoder decoder(WIDTH, HEIGHT, storeRow, &picture);
-    decodeAudio(writer.audio, decoder);
+    decodeAudio(pd120Audio(), decoder);
 
     REQUIRE(decoder.lastVis() == 95);
     requireComplete(picture);
@@ -391,4 +407,174 @@ TEST_CASE("SSTV RX ends a picture when the signal is lost", "[sstv][rx]")
     REQUIRE(decoder.mode() == nullptr);
     REQUIRE(picture.rows > 20);
     REQUIRE(picture.rows < 45);
+}
+
+/*
+ * Stack of the SSTV decoder thread, measured on the host: the per-sample path
+ * of OpMode_SSTV::receive() (discriminator, decoder, VIS report, row queue
+ * and picture sink) on a thread whose stack is painted before it starts.
+ * x86_64 frames are not Cortex-M4 frames: this bounds the call depth, the
+ * ARM number comes from -fstack-usage (docs/progress/m10-sstv-rx.md).
+ */
+static constexpr size_t STACK_BYTES = 64 * 1024;
+static constexpr uint8_t STACK_PAINT = 0xA5;
+static constexpr size_t BLOCK_SAMPLES = 480;
+
+struct SinkCount {
+    size_t starts;
+    size_t rows;
+    size_t ends;
+};
+
+static SinkCount sinkCount;
+
+static void sinkStart(uint8_t vis, const char *mode)
+{
+    (void)vis;
+    (void)mode;
+    sinkCount.starts++;
+}
+
+static void sinkRow(uint16_t row, const uint16_t *pixels)
+{
+    (void)row;
+    (void)pixels;
+    sinkCount.rows++;
+}
+
+static void sinkEnd(void)
+{
+    sinkCount.ends++;
+}
+
+// Positional: designated initializers are C++20
+static const struct sstvRx_sink_ops COUNTING_SINK = {
+    sinkStart,
+    sinkRow,
+    sinkEnd,
+};
+
+static void queueRow(void *ctx, uint16_t row, const uint8_t *rgb, size_t width)
+{
+    (void)ctx;
+    sstvRx_pushRow(row, rgb, width);
+}
+
+static void dropRow(uint16_t row, const uint16_t *pixels)
+{
+    (void)row;
+    (void)pixels;
+}
+
+struct StackRun {
+    const std::vector<int16_t> *audio;
+    uint8_t *stack;  ///< Lowest address of the thread's stack.
+    uintptr_t entry; ///< Stack pointer at the thread function's entry.
+    size_t pictures;
+};
+
+static constexpr size_t PAINT_MARGIN = 64; ///< Left alone below the entry.
+
+/*
+ * Repaint the stack below the caller's frame: glibc has written its own data
+ * near the top before the thread function runs.
+ */
+static void __attribute__((noinline)) repaint(StackRun *run)
+{
+    uint8_t marker;
+    run->entry = reinterpret_cast<uintptr_t>(&marker);
+    const uintptr_t base = reinterpret_cast<uintptr_t>(run->stack);
+    memset(run->stack, STACK_PAINT, run->entry - PAINT_MARGIN - base);
+}
+
+static void *decodeOnThread(void *arg)
+{
+    StackRun *run = static_cast<StackRun *>(arg);
+    repaint(run);
+    std::unique_ptr<Discriminator> discriminator(new Discriminator());
+    std::unique_ptr<Decoder> decoder(
+        new Decoder(SSTV_RX_WIDTH, SSTV_RX_HEIGHT, queueRow, nullptr));
+    uint16_t visSeen = 0;
+    bool picture = false;
+
+    const std::vector<int16_t> &audio = *run->audio;
+    for (size_t start = 0; start < audio.size(); start += BLOCK_SAMPLES) {
+        const size_t end = std::min(start + BLOCK_SAMPLES, audio.size());
+        for (size_t i = start; i < end; i++) {
+            int16_t frequency;
+            if (!discriminator->sample(audio[i], frequency))
+                continue;
+
+            decoder->sample(frequency);
+            if (decoder->visCount() != visSeen) {
+                if (picture)
+                    sstvRx_end();
+                picture = decoder->mode() != nullptr;
+                visSeen = decoder->visCount();
+                const Mode *mode = decoder->mode();
+                sstvRx_header(decoder->lastVis(),
+                              (mode != nullptr) ? mode->name : nullptr);
+                run->pictures++;
+            }
+
+            if (picture && (decoder->mode() == nullptr)) {
+                picture = false;
+                sstvRx_end();
+            }
+        }
+
+        // The UI thread drains the queue
+        sstvRx_popRows(dropRow);
+    }
+
+    sstvRx_end();
+    return nullptr;
+}
+
+TEST_CASE("SSTV RX decoder thread stack high-water mark", "[sstv][rx][stack]")
+{
+    std::vector<int16_t> audio = martinM1Audio(RATE);
+    const std::vector<int16_t> robot = robot36Audio();
+    const std::vector<int16_t> pd = pd120Audio();
+    audio.insert(audio.end(), robot.begin(), robot.end());
+    audio.insert(audio.end(), pd.begin(), pd.end());
+    audio.insert(audio.end(), RATE, 0);
+
+    std::unique_ptr<uint8_t[]> stack(new uint8_t[STACK_BYTES]);
+    memset(stack.get(), STACK_PAINT, STACK_BYTES);
+    StackRun run = { &audio, stack.get(), 0, 0 };
+
+    sinkCount = {};
+    sstvRx_setSink(&COUNTING_SINK);
+    REQUIRE(sstvRx_open() == 0);
+
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    REQUIRE(pthread_attr_setstack(&attr, stack.get(), STACK_BYTES) == 0);
+    pthread_t thread;
+    REQUIRE(pthread_create(&thread, &attr, decodeOnThread, &run) == 0);
+    pthread_join(thread, nullptr);
+    pthread_attr_destroy(&attr);
+
+    sstvRx_close();
+    sstvRx_setSink(nullptr);
+
+    // The stack grows down: the paint left at its low end was never touched
+    size_t untouched = 0;
+    while ((untouched < STACK_BYTES) && (stack[untouched] == STACK_PAINT))
+        untouched++;
+
+    const uintptr_t lowest = reinterpret_cast<uintptr_t>(stack.get())
+                           + untouched;
+    const size_t depth = run.entry - lowest;
+    std::printf("SSTV decoder thread stack: %zu bytes below the thread "
+                "function's entry (host build)\n",
+                depth);
+
+    REQUIRE(run.pictures == 3);
+    REQUIRE(sinkCount.starts == 3);
+    REQUIRE(sinkCount.ends == 3);
+    REQUIRE(sinkCount.rows == 3 * SSTV_RX_HEIGHT);
+    REQUIRE(untouched > 0);
+    REQUIRE(depth < (STACK_BYTES / 2));
 }
