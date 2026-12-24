@@ -390,6 +390,10 @@ const char *display_items[] =
     "Timer",
     "Battery Icon",
     "S-meter S9",
+    "Menu memory",
+#ifdef CONFIG_FILE_BROWSER
+    "Text scroll",
+#endif
 };
 
 #ifdef CONFIG_GPS
@@ -599,6 +603,11 @@ const char* settings_fm_items[] =
     "DCS tail",
 #endif
     "Sql hyst.",
+#ifdef CONFIG_RSSI_CAL
+    "Auto sql",
+    "Auto margin",
+    "Sql step",
+#endif
 #ifdef CONFIG_FM_MIC_GAIN
     "Mic gain",
 #endif
@@ -886,6 +895,19 @@ static ui_state_t ui_state;
 static bool macro_menu = false;
 static bool layout_ready = false;
 static bool redraw_needed = true;
+
+#define MENU_MEMORY_DEPTH 8 ///< Menu levels remembered on the way down.
+
+/**
+ * A menu level passed on the way down, and the entry it was left from.
+ */
+struct menuLevel {
+    uint8_t screen;   ///< enum uiScreen.
+    uint8_t selected; ///< Its menu_selected.
+};
+
+static struct menuLevel menuLevels[MENU_MEMORY_DEPTH];
+static uint8_t menuDepth;
 
 static bool standby = false;
 static long long last_event_tick = 0;
@@ -1771,7 +1793,9 @@ static void _ui_stepSquelch(const int8_t delta, bool *sync_rtx,
         level = 0;
     const int8_t sql = rssi_sqlFromLevel((uint8_t)level);
 #else
-    const int8_t sql = rssi_sqlStep(state.settings.sqlDbm, delta);
+    static const int8_t stepDb[SQL_STEPS] = { 1, 3, 6 };
+    const int8_t step = stepDb[state.settings.sqlStep % SQL_STEPS];
+    const int8_t sql = rssi_sqlStep(state.settings.sqlDbm, delta * step);
 #endif
 
     ui_state.sql_shown_until = getTick() + SQUELCH_SHOW_MS;
@@ -1781,6 +1805,52 @@ static void _ui_stepSquelch(const int8_t delta, bool *sync_rtx,
     state.settings.sqlDbm = sql;
     *sync_rtx = true;
     vp_announceSquelch(sql, queueFlags);
+}
+
+#define SQL_AUTO_LISTEN_MS 1000 ///< Auto squelch listens this long.
+
+/*
+ * Auto squelch: listen to the noise for a second, then put the squelch
+ * the margin above the loudest of it.
+ */
+static void _ui_sqlAutoStart(void)
+{
+    ui_state.sql_auto_until = getTick() + SQL_AUTO_LISTEN_MS;
+    ui_state.sql_auto_peak = INT16_MIN;
+}
+
+bool _ui_sqlAutoListening(void)
+{
+    return ui_state.sql_auto_until != 0;
+}
+
+static void _ui_sqlAutoUpdate(bool *sync_rtx)
+{
+    static const int8_t marginDb[SQL_MARGINS] = { 3, 6, 10 };
+
+    if (ui_state.sql_auto_until == 0)
+        return;
+
+    const rssi_t rssi = rtx_getRssi();
+    if (rssi > ui_state.sql_auto_peak)
+        ui_state.sql_auto_peak = (int16_t)rssi;
+
+    const long long now = getTick();
+    if (now < ui_state.sql_auto_until)
+        return;
+
+    ui_state.sql_auto_until = 0;
+    const int8_t margin = marginDb[state.settings.sqlAutoMargin % SQL_MARGINS];
+    int16_t sql = ui_state.sql_auto_peak + margin;
+    if (sql < RSSI_SQL_MIN)
+        sql = RSSI_SQL_MIN;
+    if (sql > RSSI_SQL_MAX)
+        sql = RSSI_SQL_MAX;
+    state.settings.sqlDbm = (int8_t)sql;
+    ui_state.sql_shown_until = now + SQUELCH_SHOW_MS;
+    redraw_needed = true;
+    *sync_rtx = true;
+    vp_announceSquelch(state.settings.sqlDbm, vp_getVoiceLevelQueueFlags());
 }
 #endif
 
@@ -1896,6 +1966,20 @@ static void _ui_stepTuning(const enum tuningSetting id, const int8_t dir)
         case TUNE_LONG_PRESS:
             s->longPress = _ui_stepClamp(s->longPress, dir, LONG_PRESS_500,
                                          LONG_PRESS_1500);
+            break;
+        case TUNE_MENU_MEMORY:
+            s->menuMemory = !s->menuMemory;
+            break;
+        case TUNE_TEXT_SCROLL:
+            s->textScroll = _ui_stepClamp(s->textScroll, dir, 0,
+                                          TEXT_SCROLLS - 1);
+            break;
+        case TUNE_SQL_STEP:
+            s->sqlStep = _ui_stepClamp(s->sqlStep, dir, 0, SQL_STEPS - 1);
+            break;
+        case TUNE_SQL_AUTO_MARGIN:
+            s->sqlAutoMargin = _ui_stepClamp(s->sqlAutoMargin, dir, 0,
+                                             SQL_MARGINS - 1);
             break;
     }
 }
@@ -3228,7 +3312,65 @@ static uint8_t _ui_cycleOption(const uint8_t value, const uint8_t max,
 }
 #endif
 
+/*
+ * The screen changed from prev, left at entry sel: going down, remember
+ * the level; going back up to a level remembered, select its entry again.
+ * The main screens forget every level.
+ */
+static void _ui_menuMemory(const uint8_t prev, const uint8_t sel)
+{
+    const uint8_t now = state.ui_screen;
+
+    if (now < MENU_TOP) {
+        menuDepth = 0;
+        return;
+    }
+
+    for (uint8_t i = 0; i < menuDepth; i++) {
+        if (menuLevels[i].screen != now)
+            continue;
+        // A handler that picked an entry itself keeps its choice
+        if (state.settings.menuMemory && (ui_state.menu_selected == 0))
+            ui_state.menu_selected = menuLevels[i].selected;
+        menuDepth = i;
+        return;
+    }
+
+    if (prev < MENU_TOP)
+        return;
+
+    // The deepest levels are kept: drop the oldest
+    if (menuDepth == MENU_MEMORY_DEPTH) {
+        memmove(menuLevels, menuLevels + 1,
+                sizeof(menuLevels) - sizeof(menuLevels[0]));
+        menuDepth--;
+    }
+    menuLevels[menuDepth].screen = prev;
+    menuLevels[menuDepth].selected = sel;
+    menuDepth++;
+}
+
+static void _ui_updateFSMStep(bool *sync_rtx);
+
 void ui_updateFSM(bool *sync_rtx)
+{
+    const uint8_t screen = state.ui_screen;
+    const uint8_t selected = ui_state.menu_selected;
+
+#ifdef CONFIG_RSSI_CAL
+    _ui_sqlAutoUpdate(sync_rtx);
+#endif
+#ifdef CONFIG_FILE_BROWSER
+    if (_ui_filesTick(&ui_state))
+        redraw_needed = true;
+#endif
+    _ui_updateFSMStep(sync_rtx);
+
+    if (state.ui_screen != screen)
+        _ui_menuMemory(screen, selected);
+}
+
+static void _ui_updateFSMStep(bool *sync_rtx)
 {
 #ifdef CONFIG_SMS_HISTORY
     static uint32_t lastSmsTxGeneration;
@@ -4524,6 +4666,14 @@ void ui_updateFSM(bool *sync_rtx)
                         case D_SMETER:
                             _ui_stepTuning(TUNE_SMETER_SCALE, -1);
                             break;
+                        case D_MENU_MEMORY:
+                            _ui_stepTuning(TUNE_MENU_MEMORY, -1);
+                            break;
+#ifdef CONFIG_FILE_BROWSER
+                        case D_TEXT_SCROLL:
+                            _ui_stepTuning(TUNE_TEXT_SCROLL, -1);
+                            break;
+#endif
                         default:
                             state.ui_screen = SETTINGS_DISPLAY;
                     }
@@ -4554,6 +4704,14 @@ void ui_updateFSM(bool *sync_rtx)
                         case D_SMETER:
                             _ui_stepTuning(TUNE_SMETER_SCALE, 1);
                             break;
+                        case D_MENU_MEMORY:
+                            _ui_stepTuning(TUNE_MENU_MEMORY, 1);
+                            break;
+#ifdef CONFIG_FILE_BROWSER
+                        case D_TEXT_SCROLL:
+                            _ui_stepTuning(TUNE_TEXT_SCROLL, 1);
+                            break;
+#endif
                         default:
                             state.ui_screen = SETTINGS_DISPLAY;
                     }
@@ -5779,6 +5937,18 @@ void ui_updateFSM(bool *sync_rtx)
                             _ui_editTuning(TUNE_SQL_HYSTERESIS, msg,
                                            sync_rtx);
                             break;
+#ifdef CONFIG_RSSI_CAL
+                        case FM_SQL_AUTO:
+                            ui_state.edit_mode = false;
+                            break;
+                        case FM_SQL_AUTO_MARGIN:
+                            _ui_editTuning(TUNE_SQL_AUTO_MARGIN, msg,
+                                           sync_rtx);
+                            break;
+                        case FM_SQL_STEP:
+                            _ui_editTuning(TUNE_SQL_STEP, msg, sync_rtx);
+                            break;
+#endif
 #ifdef CONFIG_FM_MIC_GAIN
                         case FM_MIC_GAIN:
                             _ui_editTuning(TUNE_FM_MIC_GAIN, msg, sync_rtx);
@@ -5790,10 +5960,11 @@ void ui_updateFSM(bool *sync_rtx)
                     _ui_menuUp(settings_fm_num);
                 else if (msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT)
                     _ui_menuDown(settings_fm_num);
-                else if (msg.keys & KEY_ENTER)
-                    ui_state.edit_mode = !ui_state.edit_mode;
-                else if (msg.keys & KEY_ESC)
-                    _ui_menuBack(MENU_SETTINGS);
+#ifdef CONFIG_RSSI_CAL
+                else if ((msg.keys & KEY_ENTER)
+                         && (ui_state.menu_selected == FM_SQL_AUTO))
+                    _ui_sqlAutoStart();
+#endif
                 else if (msg.keys & KEY_ENTER)
                     ui_state.edit_mode = !ui_state.edit_mode;
                 else if (msg.keys & KEY_ESC)

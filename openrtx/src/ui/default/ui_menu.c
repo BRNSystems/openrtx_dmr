@@ -119,6 +119,28 @@ static void _ui_getTuningValue(char *buf, const uint8_t max_len,
         case TUNE_LONG_PRESS:
             sniprintf(buf, max_len, "%u ms", input_longPressMs());
             return;
+        case TUNE_MENU_MEMORY:
+            sniprintf(buf, max_len, "%s",
+                      s->menuMemory ? currentLanguage->on
+                                    : currentLanguage->off);
+            return;
+        case TUNE_TEXT_SCROLL: {
+            static const char *const names[TEXT_SCROLLS] = { "Page", "Line",
+                                                             "Smooth" };
+            sniprintf(buf, max_len, "%s", names[s->textScroll % TEXT_SCROLLS]);
+            return;
+        }
+        case TUNE_SQL_STEP: {
+            static const uint8_t stepDb[SQL_STEPS] = { 1, 3, 6 };
+            sniprintf(buf, max_len, "%u dB", stepDb[s->sqlStep % SQL_STEPS]);
+            return;
+        }
+        case TUNE_SQL_AUTO_MARGIN: {
+            static const uint8_t marginDb[SQL_MARGINS] = { 3, 6, 10 };
+            sniprintf(buf, max_len, "+%u dB",
+                      marginDb[s->sqlAutoMargin % SQL_MARGINS]);
+            return;
+        }
     }
 
     // A TX shift, in 100 Hz units, as kHz with its sign
@@ -431,6 +453,14 @@ int _ui_getDisplayValueName(char *buf, uint8_t max_len, uint8_t index)
         case D_SMETER:
             _ui_getTuningValue(buf, max_len, TUNE_SMETER_SCALE);
             return 0;
+        case D_MENU_MEMORY:
+            _ui_getTuningValue(buf, max_len, TUNE_MENU_MEMORY);
+            return 0;
+#ifdef CONFIG_FILE_BROWSER
+        case D_TEXT_SCROLL:
+            _ui_getTuningValue(buf, max_len, TUNE_TEXT_SCROLL);
+            return 0;
+#endif
     }
     sniprintf(buf, max_len, "%d", value);
     return 0;
@@ -1666,6 +1696,23 @@ int _ui_getFMValueName(char* buf, uint8_t max_len, uint8_t index)
         case FM_SQL_HYSTERESIS:
             _ui_getTuningValue(buf, max_len, TUNE_SQL_HYSTERESIS);
             break;
+
+#ifdef CONFIG_RSSI_CAL
+        case FM_SQL_AUTO:
+            if (_ui_sqlAutoListening())
+                sniprintf(buf, max_len, "Listening");
+            else
+                sniprintf(buf, max_len, "%d dBm", last_state.settings.sqlDbm);
+            break;
+
+        case FM_SQL_AUTO_MARGIN:
+            _ui_getTuningValue(buf, max_len, TUNE_SQL_AUTO_MARGIN);
+            break;
+
+        case FM_SQL_STEP:
+            _ui_getTuningValue(buf, max_len, TUNE_SQL_STEP);
+            break;
+#endif
 
 #ifdef CONFIG_FM_MIC_GAIN
         case FM_MIC_GAIN:

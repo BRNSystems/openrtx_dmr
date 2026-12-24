@@ -78,6 +78,9 @@ struct fileBrowser {
     uint8_t nameFor;                     ///< enum filesAction of the name.
     uint8_t backHead;                    ///< Next slot of pageBack.
     uint8_t backCount;                   ///< Offsets in pageBack.
+    uint8_t pixelShift;                  ///< Smooth scroll: rows' offset.
+    int8_t glide;                        ///< Smooth scroll: direction.
+    bool glideHeld;                      ///< Glide until the key is up.
     bool hasError;                       ///< error is shown.
 };
 
@@ -103,6 +106,41 @@ static void textArea(struct textArea *area)
     area->maxX = CONFIG_SCREEN_WIDTH - layout.horizontal_pad;
     area->top = (int16_t)(layout.top_h + 1);
     area->bottom = CONFIG_SCREEN_HEIGHT - 1;
+}
+
+#define GLIDE_PX 2 ///< Smooth scroll: pixels a UI cycle (25 ms).
+
+/*
+ * Height of a text row.
+ */
+static uint16_t rowHeight(const struct textArea *area)
+{
+    return gfx_measureText(layout.message_font, "x", (uint16_t)area->x,
+                           area->maxX, 1);
+}
+
+/*
+ * Characters of the first row of a text, its newline included.
+ */
+static size_t firstRow(const char *text, const size_t len,
+                       const struct textArea *area)
+{
+    const uint16_t one = rowHeight(area);
+    size_t count = 0;
+
+    if ((len > 0) && (text[0] == '\n'))
+        return 1;
+
+    while ((count < len)
+           && (gfx_measureText(layout.message_font, text, (uint16_t)area->x,
+                               area->maxX, count + 1)
+               <= one))
+        count++;
+
+    if ((count < len) && (text[count] == '\n'))
+        count++;
+
+    return count;
 }
 
 static bool textFits(const char *text, size_t count, void *arg)
@@ -277,6 +315,9 @@ static void loadText(struct fileBrowser *fb, const uint32_t offset)
 
     fbrowser_sanitize(fb->text, (size_t)len);
     textArea(&area);
+    // Gliding, a row more shows partly below
+    if (state.settings.textScroll == TEXT_SCROLL_SMOOTH)
+        area.bottom += (int16_t)rowHeight(&area);
     fb->textLen = (uint16_t)fbrowser_pageBreak(
         fb->text, (size_t)len, (offset + (uint32_t)len) < fb->textSize,
         textFits, &area);
@@ -341,6 +382,104 @@ static void lastPage(struct fileBrowser *fb)
     loadText(fb, offset);
     while (hasNextPage(fb))
         nextPage(fb);
+}
+
+/*
+ * Line scrolling: the start of the row after, or before, the first one
+ * shown. The row before is found by laying the text out again from a line
+ * start at most a chunk back.
+ */
+static void nextRow(struct fileBrowser *fb)
+{
+    struct textArea area;
+
+    if (!hasNextPage(fb))
+        return;
+
+    textArea(&area);
+    const size_t row = firstRow(fb->text, fb->textLen, &area);
+    if (row > 0)
+        loadText(fb, fb->textOffset + (uint32_t)row);
+}
+
+static void previousRow(struct fileBrowser *fb)
+{
+    struct textArea area;
+    const uint32_t target = fb->textOffset;
+    uint32_t base = 0;
+
+    if (target == 0)
+        return;
+
+    textArea(&area);
+    if (target > FILES_TEXT_CHUNK) {
+        base = target - FILES_TEXT_CHUNK;
+        loadText(fb, base);
+        base += (uint32_t)fbrowser_skipLine(fb->text, fb->textLen);
+    }
+
+    // Rows from the line start until the one that ends at the target
+    uint32_t row = base;
+    loadText(fb, base);
+    for (;;) {
+        const size_t len = firstRow(fb->text, fb->textLen, &area);
+        if ((len == 0) || ((row + len) >= target))
+            break;
+        row += (uint32_t)len;
+        loadText(fb, row);
+    }
+
+    loadText(fb, row);
+}
+
+/*
+ * Smooth scrolling: move the rows a few pixels; a whole row moves the text
+ * itself. The glide stops at either end of the file.
+ */
+static bool glideStep(struct fileBrowser *fb)
+{
+    struct textArea area;
+
+    textArea(&area);
+    const uint8_t height = (uint8_t)rowHeight(&area);
+
+    if (fb->glide > 0) {
+        if (!hasNextPage(fb) && (fb->pixelShift == 0))
+            return false;
+        fb->pixelShift += GLIDE_PX;
+        if (fb->pixelShift >= height) {
+            // Let go, the glide ends on the row
+            fb->pixelShift = fb->glideHeld ? fb->pixelShift - height : 0;
+            nextRow(fb);
+            return fb->glideHeld;
+        }
+        return true;
+    }
+
+    if ((fb->textOffset == 0) && (fb->pixelShift == 0))
+        return false;
+    if (fb->pixelShift >= GLIDE_PX) {
+        fb->pixelShift -= GLIDE_PX;
+        return (fb->pixelShift > 0) || fb->glideHeld;
+    }
+    previousRow(fb);
+    fb->pixelShift = (uint8_t)(fb->pixelShift + height - GLIDE_PX);
+    return true;
+}
+
+bool _ui_filesTick(ui_state_t *ui_state)
+{
+    struct fileBrowser *fb = ui_state->files;
+
+    if ((fb == NULL) || (fb->view != FILES_TEXT) || (fb->glide == 0))
+        return false;
+
+    if (!glideStep(fb)) {
+        fb->glide = 0;
+        fb->glideHeld = false;
+    }
+
+    return true;
 }
 
 static void openText(struct fileBrowser *fb)
@@ -507,14 +646,50 @@ static void actionsKey(ui_state_t *ui_state, struct fileBrowser *fb,
         fb->view = FILES_LIST;
 }
 
+/*
+ * Up or down in the mode of the text_scroll setting. Left and right always
+ * turn a page.
+ */
+static void scrollKey(struct fileBrowser *fb, const kbd_msg_t msg,
+                      const int8_t dir)
+{
+    const bool page = (msg.keys & (KEY_LEFT | KEY_RIGHT)) != 0;
+
+    switch (page ? TEXT_SCROLL_PAGE : state.settings.textScroll) {
+        case TEXT_SCROLL_LINE:
+            if (dir > 0)
+                nextRow(fb);
+            else
+                previousRow(fb);
+            break;
+        case TEXT_SCROLL_SMOOTH:
+            fb->glide = dir;
+            fb->glideHeld = msg.long_press;
+            break;
+        default:
+            fb->pixelShift = 0;
+            if (dir > 0)
+                nextPage(fb);
+            else
+                previousPage(fb);
+            break;
+    }
+}
+
 static void textKey(struct fileBrowser *fb, const kbd_msg_t msg)
 {
+    // A key let go ends a glide held down, at the next whole row
+    if (msg.keys == 0) {
+        fb->glideHeld = false;
+        return;
+    }
+
     if ((msg.keys & KEY_DOWN) || (msg.keys & KEY_RIGHT)
         || (msg.keys & KNOB_RIGHT))
-        nextPage(fb);
+        scrollKey(fb, msg, 1);
     else if ((msg.keys & KEY_UP) || (msg.keys & KEY_LEFT)
              || (msg.keys & KNOB_LEFT))
-        previousPage(fb);
+        scrollKey(fb, msg, -1);
     else if (msg.keys & KEY_1)
         firstPage(fb);
     else if (msg.keys & KEY_9)
@@ -798,7 +973,8 @@ static void drawText(const struct fileBrowser *fb)
     textArea(&area);
     const point_t start = {
         area.x,
-        (int16_t)(area.top + gfx_getFontHeight(layout.message_font)),
+        (int16_t)(area.top + gfx_getFontHeight(layout.message_font)
+                  - fb->pixelShift),
     };
     gfx_printBufferClipped(start, layout.message_font, TEXT_ALIGN_LEFT,
                            color_white, fb->text, area.maxX, area.top,
