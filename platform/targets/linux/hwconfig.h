@@ -58,6 +58,9 @@ enum Mod17Flags {
 #define CONFIG_FLASH_FS
 #define CONFIG_FLASH_FS_AREA 1
 
+/* Event log of the overs on the file system, core/eventlog.h */
+#define CONFIG_EVENT_LOG
+
 #ifdef __cplusplus
 }
 #endif

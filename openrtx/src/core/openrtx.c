@@ -19,6 +19,9 @@
 #include "core/fs.h"
 #include "core/log.h"
 #endif
+#ifdef CONFIG_EVENT_LOG
+#include "core/eventlog.h"
+#endif
 #ifdef PLATFORM_LINUX
 #include <stdlib.h>
 #endif
@@ -43,6 +46,10 @@ void openrtx_init()
         log_write(LOG_LEVEL_INFO, "fs", "mounted");
     else
         log_write(LOG_LEVEL_WARN, "fs", "not mounted: %d", fsRet);
+    #endif
+    #ifdef CONFIG_EVENT_LOG
+    eventlog_init();
+    eventlog_setEnabled(state.settings.event_log);
     #endif
 
     gfx_init();         // Initialize display and graphics driver
@@ -92,6 +99,9 @@ void *openrtx_run(void *arg)
     // Let UI and RTX release their devices before the platform is terminated.
     join_threads();
 
+    #ifdef CONFIG_EVENT_LOG
+    eventlog_flush();
+    #endif
     #ifdef CONFIG_FLASH_FS
     log_stop();
     fs_unmount();
