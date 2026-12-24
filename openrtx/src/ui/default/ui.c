@@ -234,6 +234,9 @@ const char *menu_items[] =
 #ifdef CONFIG_GPS
     "GPS",
 #endif
+#ifdef CONFIG_BAND_SCOPE
+    "Scope",
+#endif
     "Settings",
     "Info",
     "About"
@@ -2369,6 +2372,12 @@ void ui_updateFSM(bool *sync_rtx)
     redraw_needed = true;
     if(standby) redraw_needed = false;
 
+#ifdef CONFIG_BAND_SCOPE
+    // However the screen was left, the sweep stops with it
+    if(state.scopeActive && (state.ui_screen != BAND_SCOPE))
+        _ui_scopeExit(&ui_state, sync_rtx);
+#endif
+
     // The host link changed the radio state: reconfigure the rtx
     if(event.type == EVENT_HOST)
     {
@@ -2981,6 +2990,12 @@ void ui_updateFSM(bool *sync_rtx)
                             state.ui_screen = MENU_GPS;
                             break;
 #endif
+#ifdef CONFIG_BAND_SCOPE
+                        case M_SCOPE:
+                            if(_ui_scopeEnter(&ui_state, sync_rtx) == 0)
+                                state.ui_screen = BAND_SCOPE;
+                            break;
+#endif
                         case M_SETTINGS:
                             state.ui_screen = MENU_SETTINGS;
                             break;
@@ -3272,6 +3287,19 @@ void ui_updateFSM(bool *sync_rtx)
                 if(msg.keys & KEY_ESC)
                     _ui_menuBack(MENU_TOP);
                 break;
+#ifdef CONFIG_BAND_SCOPE
+            case BAND_SCOPE:
+                if(msg.keys & KEY_ESC)
+                {
+                    _ui_scopeExit(&ui_state, sync_rtx);
+                    _ui_menuBack(MENU_TOP);
+                }
+                else
+                {
+                    _ui_scopeKey(&ui_state, msg, sync_rtx);
+                }
+                break;
+#endif
             // Info menu screen
             case MENU_INFO:
                 if(msg.keys & KEY_UP || msg.keys & KNOB_LEFT)
@@ -4458,6 +4486,11 @@ void ui_updateFSM(bool *sync_rtx)
         }
 #endif //            CONFIG_GPS
 
+#ifdef CONFIG_BAND_SCOPE
+        if(state.ui_screen == BAND_SCOPE)
+            _ui_scopeStatus(&ui_state, sync_rtx);
+#endif
+
         if (txOngoing || rtx_rxSquelchOpen() || (state.volume != last_state.volume))
         {
             _ui_exitStandby(now);
@@ -4686,6 +4719,11 @@ bool ui_updateGUI()
         case SETTINGS_RADIO:
             _ui_drawSettingsRadio(&ui_state);
             break;
+#ifdef CONFIG_BAND_SCOPE
+        case BAND_SCOPE:
+            _ui_drawScope(&ui_state);
+            break;
+#endif
         // Low battery screen
         case LOW_BAT:
             _ui_drawLowBatteryScreen();

@@ -11,6 +11,7 @@
 #include "core/state.h"
 #include "core/graphics.h"
 #include "interfaces/keyboard.h"
+#include "core/input.h"
 #include <stdint.h>
 #include "core/event.h"
 #include "hwconfig.h"
@@ -81,6 +82,9 @@ enum uiScreen
 #endif
     SETTINGS_ACCESSIBILITY,
     SETTINGS_RESET2DEFAULTS,
+#ifdef CONFIG_BAND_SCOPE
+    BAND_SCOPE,
+#endif
     LOW_BAT
 };
 
@@ -122,6 +126,9 @@ enum menuItems
     M_CONTACTS,
 #ifdef CONFIG_GPS
     M_GPS,
+#endif
+#ifdef CONFIG_BAND_SCOPE
+    M_SCOPE,
 #endif
     M_SETTINGS,
     M_INFO,
@@ -427,6 +434,10 @@ typedef struct ui_state_t
 #if defined(CONFIG_UI_NO_KEYBOARD)
     uint8_t macro_menu_selected;
 #endif // UI_NO_KEYBOARD
+#ifdef CONFIG_BAND_SCOPE
+    // Band scope screen, on the heap while it is open, ui_scope.c
+    struct scopeView *scope;
+#endif
 }
 ui_state_t;
 
@@ -582,6 +593,52 @@ void _ui_drawSmsRead(ui_state_t *ui_state);
 #endif
 #ifdef CONFIG_CPS_EDIT
 void _ui_drawChannelEdit(ui_state_t *ui_state);
+#endif
+
+#ifdef CONFIG_BAND_SCOPE
+/**
+ * Open the band scope around the current channel: the rtx thread starts
+ * OPMODE_SCOPE at the next synchronisation.
+ *
+ * @param ui_state: the UI state, which keeps the scope's view.
+ * @param sync_rtx: set to reconfigure the rtx.
+ * @return 0, or -ENOMEM without memory for the view.
+ */
+int _ui_scopeEnter(ui_state_t *ui_state, bool *sync_rtx);
+
+/**
+ * Close the band scope: free its view and give the rtx back the channel.
+ *
+ * @param ui_state: the UI state.
+ * @param sync_rtx: set to reconfigure the rtx.
+ */
+void _ui_scopeExit(ui_state_t *ui_state, bool *sync_rtx);
+
+/**
+ * Handle a key on the band scope screen, ESC and PTT excepted: marker,
+ * re-centre, listen, step, bins and waterfall.
+ *
+ * @param ui_state: the UI state.
+ * @param msg: the key event.
+ * @param sync_rtx: set to reconfigure the rtx.
+ */
+void _ui_scopeKey(ui_state_t *ui_state, const kbd_msg_t msg, bool *sync_rtx);
+
+/**
+ * Periodic update of the band scope screen: take a new sweep, or leave the
+ * scope for the main screen on PTT.
+ *
+ * @param ui_state: the UI state.
+ * @param sync_rtx: set to reconfigure the rtx.
+ */
+void _ui_scopeStatus(ui_state_t *ui_state, bool *sync_rtx);
+
+/**
+ * Draw the band scope screen.
+ *
+ * @param ui_state: the UI state.
+ */
+void _ui_drawScope(const ui_state_t *ui_state);
 #endif
 
 #endif /* UI_DEFAULT_H */
