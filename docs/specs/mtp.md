@@ -22,9 +22,14 @@ another project was used.
 ## Behaviour
 - **Settings > Radio > USB Files** (last entry, on targets with
   `CONFIG_USB_MTP`): the USB port stops being the serial port and comes back
-  as an MTP device. The screen says so and shows "Back to exit". **Back**
-  returns to the serial port; so does any other screen taking over (low
-  battery). At boot the port is always the serial port.
+  as an MTP device; the screen says "Open on the PC". **Back** returns to
+  the serial port; so does any other screen taking over (low battery).
+  At boot the port is always the serial port.
+- **Settings > Radio > USB Files End:** "Back" (default) or "PC Close".
+  With "PC Close" the PC's CloseSession (a file manager unmounting the
+  device, `jmtpfs` unmounted) or Device Reset also returns to the serial
+  port. "Back" is the default because mtp-tools open and close a session
+  for every command.
 - On the PC the radio appears as a portable device ("OpenRTX"): one storage,
   "Flash", with the folders and files of the volume. Copy to and from the
   radio, make folders, rename, delete (folders with their contents), move.
@@ -75,7 +80,8 @@ another project was used.
   - `mtp_cancel()`, `mtp_reset()`: the class requests Cancel and Device
     Reset.
 - `interfaces/usb_files.h`: `usbFiles_start()`, `usbFiles_stop()`,
-  `usbFiles_active()`, called by the UI thread.
+  `usbFiles_active()`, `usbFiles_closed()`, called by the UI thread.
+- `mtp_sessionOpen()`: whether the PC holds a session, for USB Files End.
 - `platform/mcu/STM32F4xx/drivers/usb_mtp.cpp`: the still image class on
   the ST USB device library, the endpoints, the MTP thread.
 
@@ -192,8 +198,13 @@ InvalidObjectPropValue, InvalidDataset, ObjectTooLarge.
   B dataset buffer, the object table) and the 2 KB transfer buffer on the
   heap, and the MTP thread's stack; all freed at Back.
 - The MTP thread waits on the USB interrupt (endpoint completion, the class
-  requests), registered as "mtp" in `rtxctl.py stacks`. Its stack is sized
-  from the measured deepest path (see `docs/progress/mtp.md`).
+  requests), registered as "mtp" in `rtxctl.py stacks`. Its stack, 3 KB,
+  is sized from the measured deepest path, 2092 B (a rename through a
+  littlefs directory compact, see `docs/progress/mtp.md`). The stack is
+  freed at Back, so the thread writes its lowest free stack to the log
+  (`rtxctl.py log`: "mtp: lowest free stack ...") as it ends.
+- Everything that may go deep into littlefs (removing an unfinished
+  upload) runs in the MTP thread, never in the UI thread.
 - Throughput is bounded by the flash: littlefs over the W25Q128 SPI flash
   (page program, 4 KB erases) more than USB full speed. To measure on the
   radio.

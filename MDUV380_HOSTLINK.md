@@ -513,6 +513,14 @@ full), Log Period (1, 5, 15, 60 s), Log Level (Error to Debug) and Log
 Buffer (1-8 KB, at the next boot). With Log During RX Off a long busy
 channel fills the buffer, and the lines past it are dropped and counted.
 
+Without `rtxctl.py`, Settings > Radio > USB Files shows the whole volume
+to the PC as an MTP device, as a phone does (a file manager on Linux
+through gvfs or `jmtpfs`, Windows Explorer): copy, rename, delete, make
+folders ([docs/specs/mtp.md](docs/specs/mtp.md), `CONFIG_USB_MTP`). While
+that screen is shown there is no serial port, so `rtxctl.py` and every
+host link command wait until Back is pressed. The emulator has no USB
+device and no USB Files entry.
+
 ### 2.14 Moving the codeplug into files
 
 Only when you decide to: the TYT layout is overwritten, and only the

@@ -6,29 +6,29 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # Progress: mtp
 
-Branch `mtp` from `mduv3x0p` at `1f6d02ad` (USB mass storage reverted),
-worktree `.claude/worktrees/mtp`. Spec: `docs/specs/mtp.md`.
+Branch `mtp` from `1f6d02ad`. Spec: `docs/specs/mtp.md`.
 
-Baseline (`1f6d02ad`): `openrtx_mduv3x0p_mod` text 494 932 / data 2 248 /
-bss 75 816.
+Size `openrtx_mduv3x0p_mod`: before 494 932 / 2 248 / 75 816; with
+`CONFIG_USB_MTP` 503 772 / 2 392 / 75 888. Heap while shown: state ~1 KB,
+2 KB transfer buffer, 3 KB stack, object table.
 
 ## Done
-- docs: spec `docs/specs/mtp.md`; flash-files.md "Mass storage" replaced by
-  a pointer; MDUV380_PROGRESS.md open question 3; work plan.
+- docs spec, core `core/mtp.c` + `MTP Test`, driver `usb_mtp.cpp` +
+  `interfaces/usb_files.h`, setting `usbFilesExit`, ui USB Files / USB
+  Files End, flag on MD-UV3x0.
 
-## In progress
-- core: `core/mtp.c` and its test.
-
-## Next step
-- driver `usb_mtp.cpp`, ui entry, flag on MD-UV3x0, stack measurement.
+## Stack
+`mtpThreadFunc` 2092 B deepest (rename -> littlefs compact), stack 3072 B;
+`usbFiles_stop` 128 B in the UI thread. The thread logs its lowest free
+stack when it ends.
 
 ## Decisions
-- No Microsoft OS descriptor: Windows' in-box MTP driver matches the still
-  image class (06/01/01); a distinct USB serial number in MTP mode keeps
-  Windows from reusing the serial port's driver binding.
-- Object handles: a heap table of entries (parent, type, name), filled per
-  listed folder, refreshed at each listing; no path hashing.
-- No events sent; no GetObjectPropList.
+No MS OS descriptor (class 06/01/01 binds wpdmtp); distinct USB serial
+(MCU UID), bcdDevice 2.02; heap handle table refreshed per listing;
+uploads via `/.mtp-upload` + rename; no events, no GetObjectPropList.
 
-## Radio checks
-See `docs/specs/mtp.md` "Radio checks"; none done, each needs approval.
+## Merge notes
+Regenerate `voiceprompts.vpc`; no host link codes used.
+
+## Radio checks (none done, need approval)
+See `docs/specs/mtp.md` "Radio checks".
