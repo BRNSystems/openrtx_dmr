@@ -86,6 +86,7 @@
 #include "core/sstv_file.h"
 #include "core/sstv_save.h"
 #ifdef CONFIG_SETTINGS_INI
+#include "core/codeplug_csv.h"
 #include "core/config_sync.h"
 #endif
 #endif
@@ -3047,9 +3048,10 @@ static bool _ui_textFieldEmpty(const char *text)
 
 /*
  * Settings read again by the host link (core/hostlink_config.h): apply at
- * once what the menu applies at once.
+ * once what the menu applies at once. After a codeplug import, the memory
+ * channel shown is loaded again.
  */
-static void _ui_hostSettings(const uint32_t payload)
+static void _ui_hostSettings(const uint32_t payload, bool *sync_rtx)
 {
     switch (HOST_EVENT_GROUP(payload)) {
         case HOST_EVENT_SETTINGS:
@@ -3064,6 +3066,10 @@ static void _ui_hostSettings(const uint32_t payload)
 #ifdef CONFIG_EVENT_LOG
             eventlog_setEnabled(state.settings.event_log);
 #endif
+            break;
+        case HOST_EVENT_CODEPLUG:
+            if (state.ui_screen == MAIN_MEM)
+                _ui_fsm_loadChannel(state.channel_index, sync_rtx);
             break;
         default:
             break;
@@ -3279,7 +3285,7 @@ void ui_updateFSM(bool *sync_rtx)
         if (HOST_EVENT_GROUP(event.payload) == HOST_EVENT_SCAN)
             ui_scanHostRequest(HOST_EVENT_REQUEST(event.payload), sync_rtx);
 #endif
-        _ui_hostSettings(event.payload);
+        _ui_hostSettings(event.payload, sync_rtx);
         return;
     }
 
@@ -6007,9 +6013,9 @@ void ui_updateFSM(bool *sync_rtx)
 
 #ifdef CONFIG_USB_MTP
 /*
- * Before USB Files: every setting written, the files noted. After it: the
- * settings file read again if the PC changed it, and applied as after the
- * host link's reload.
+ * Before USB Files: every setting written, the codeplug exported, the files
+ * noted. After it: the files the PC changed read again, and applied as
+ * after the host link's reload and import.
  */
 static void _ui_usbFilesSync(const channel_t *vfo)
 {
@@ -6017,6 +6023,7 @@ static void _ui_usbFilesSync(const channel_t *vfo)
         usbFilesSync = USB_SYNC_NONE;
         state_saveSettingsNow(vfo);
 #ifdef CONFIG_SETTINGS_INI
+        codeplugCsv_export();
         configSync_mark();
 #endif
         usbFiles_start();
@@ -6029,6 +6036,11 @@ static void _ui_usbFilesSync(const channel_t *vfo)
     if (((changed & CONFIG_FILE_SETTINGS) != 0)
         && (state_reloadSettings(NULL) == 0))
         ui_pushEvent(EVENT_HOST, HOST_EVENT(HOST_EVENT_SETTINGS, 0));
+    if ((changed & CONFIG_FILE_CODEPLUG) != 0) {
+        codeplugCsv_import(changed & CONFIG_FILE_CODEPLUG,
+                           !state.settings.csvMerge, NULL);
+        ui_pushEvent(EVENT_HOST, HOST_EVENT(HOST_EVENT_CODEPLUG, 0));
+    }
 #endif
 }
 #endif
