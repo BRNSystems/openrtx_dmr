@@ -62,14 +62,43 @@ on the same engine. No reference repo was opened in this session.
   (one RTTY channel) visits the five FM channels, skips the RTTY one,
   wraps. Screens: `SCAN` in the top bar, settings entries.
 
+## Phase 2 (coordinator answers 1-6)
+Committed on top of `d4afc5b6` (M5 builds on `d4afc5b6`; the engine API
+is only extended):
+- `ca909513` core: scan: priority entry (`scan_setPriority`,
+  `scan_onPriority`, position `count` is the priority channel).
+- `d557e79d` core: scan: skip marks (`core/scan_skip.h`), priority
+  channel, priority interval and PTT settings (appended to `settings_t`).
+- `c54f3705` core: scan: `state.scanReport`, `enum scanRequest`,
+  `EVENT_HOST` payload = feature group + request.
+- `d469d6ad` ui: `*` / `#` in the channel list mark skip / priority
+  (`x ` / `P ` before the name), `SCAN P` in the top bar, menu entries
+  Scan PTT, Scan prio., Prio. time; host requests; settings not saved
+  while scanning.
+- `a172fb57` core: hostlink: SCAN 0x60 (ops in `core/hostlink_scan.h`),
+  event 0x46, mask bit 0x20.
+- `9b421a64` scripts: `rtxctl.py scan status|start|stop|delete|skip|
+  skip-clear|settings|priority|watch`, tests in `test_rtxctl.py`.
+
+Verified so far: `Scan Engine Test` 22 cases / 293 assertions;
+`test_rtxctl.py` 23 tests OK; Linux builds without warnings; emulator:
+channel list marks shown, MEM scan skips the marked channel and peeks at
+the priority channel about every 2 s.
+
 ## In progress
-- Nothing. All M4 code is committed.
+- Docs commit: copy section 3.3a of MDUV380_HOSTLINK.md verbatim from
+  `dc8552df`, add the SCAN rows; this file's decisions and questions.
 
 ## Next step
-- Clean-room review session (compare with the references), then radio
-  checks below after approval to flash.
-- M5 (dual watch): build on `scan_goto()` / `scan_tick()` with a two-entry
-  list; peek timing is the caller's (see Decisions 9).
+1. Docs commit (above).
+2. Build all four images from the tip and snapshots of each phase-2
+   commit (`m4scan/snapbuild.sh <sha>`, `m4scan/build.sh` for the tip,
+   scratch dir `/tmp/claude-1000/s/129408056033/scratchpad/m4scan/`);
+   sizes against `build_cm4_base`.
+3. Emulator: host link scan commands end to end, a long mixed FM/M17
+   scan with `rtxctl.py memory` before and after (the Linux build has no
+   DMR, so the 41 KB DMR heap per switch is not testable there).
+4. Report to the coordinator.
 
 ## Decisions
 1. Engine API: entries are positions; the owner answers `skip(pos)` and
@@ -115,6 +144,34 @@ on the same engine. No reference repo was opened in this session.
     `CONFIG_SCAN`: a padding bit and a few instructions, and the filter
     restart also stops the meter lagging after a retune.
 
+11. Skip storage: a list of 32 channel indexes (+1, 0 free) appended to
+    `settings_t`, behind `core/scan_skip.h`. It survives a restart in the
+    settings sector with no new flash area; a bitmap of all channels
+    does not fit the settings. The storage-on-file-system step replaces
+    the backend with a file, keeping the interface.
+12. PTT while seeking is a setting, `scanPtt` (a reserved bit next to
+    `scanResume`): Start (default, back to the start channel) or Stay
+    (end the scan and transmit on the passing channel). On a stop PTT
+    always transmits there. Menu labels are literals (no new
+    `stringsTable_t` entries).
+13. Priority channel: one channel (`scanPriority`, index + 1), looked at
+    every `scanPriorityTime` seconds (1-30, default 2), both while
+    seeking and while stopped on another channel (spec allows a look
+    back). A look is one guard plus the priority channel's listen time;
+    activity there stops the scan on it, with the usual resume rules;
+    when it ends, the scan goes back to where it was (a stop keeps its
+    remaining hang). A skipped, empty or unscannable priority channel
+    is ignored. In a VFO scan the priority channel is a memory channel.
+    Nuisance delete on the priority channel turns the priority off for
+    this scan.
+14. Host link: ops of 0x60 in `core/hostlink_scan.h`; a start is checked
+    against flags the UI publishes (`SCAN_REPORT_MEM_OK` /
+    `SCAN_REPORT_VFO_OK`) so the host link needs no UI screen names; the
+    UI runs start / stop / delete from `EVENT_HOST`. The event is sent
+    when the report generation changes (polled every 100 ms).
+15. Mixed modes are scanned (FM/DMR/M17/YSF); each switch to DMR costs
+    about 41 KB of heap allocated and freed (known cost).
+
 ## Open questions
 1. Key bindings: is `*` / `*` / ESC acceptable (plan question 7)?
 2. Per-channel skip storage: where in SPI flash, or wait for littlefs?
@@ -127,8 +184,13 @@ on the same engine. No reference repo was opened in this session.
 5. Listening times and the 90 ms guard are estimates (radio check 1).
 6. Should PTT while seeking stay on the passing channel instead of going
    home?
-7. A priority channel (look back at one channel while scanning) is not in
-   the spec; wanted?
+7. Answered by the coordinator (keys stay; skip, host link, mixed modes,
+   PTT setting and priority added), questions 1-4, 6, 7 closed.
+8. Event mask bit 0x20 for SCAN: other branches may allocate the same
+   bit; check at merge.
+9. Skip list holds 32 channels: enough until the file system backend?
+10. Priority details (decision 13): interval range, look while stopped,
+    VFO scans using a memory channel.
 
 ## Radio checks (none done; need approval to flash)
 1. FM scan over five channels with a signal on one: it stops on it, never
