@@ -483,6 +483,8 @@ class Link:
 
     TIMEOUT_S = 0.5
     RETRIES = 3
+    PIPELINE_MAX = 16
+    PIPELINE_BYTES = 768
 
     def __init__(self, path: str,
                  log: Optional[Callable[[bytes], None]] = None) -> None:
@@ -540,6 +542,56 @@ class Link:
                             raise LinkError(status_text(status), status)
                         return rdata[1:]
         raise LinkError("no response from the radio")
+
+    def pipeline(self, cmd: int, payloads: list[bytes],
+                 timeout: float = TIMEOUT_S) -> list[bytes]:
+        """Send the commands with several in flight; return their response
+        payloads, in order.
+
+        The radio takes commands from its USB buffer one after the other and
+        answers each in turn, so a few may wait there together: up to
+        PIPELINE_MAX, of PIPELINE_BYTES encoded at most (it holds 1024).
+        Only for commands that may run twice: when a response is missing for
+        timeout, the commands still unanswered are sent again.
+        """
+        results: list[Optional[bytes]] = [None] * len(payloads)
+        pending: dict[int, tuple[int, int]] = {}  # seq: index, bytes
+        todo = list(reversed(range(len(payloads))))  # The next one last
+        in_flight = retries = 0
+        with self.lock:
+            while todo or pending:
+                while todo and (len(pending) < self.PIPELINE_MAX):
+                    seq = (self.seq % 255) + 1
+                    encoded = slip_encode(build_frame(cmd, seq,
+                                                      payloads[todo[-1]]))
+                    if pending and (in_flight + len(encoded)
+                                    > self.PIPELINE_BYTES):
+                        break
+                    self.seq = seq
+                    self.port.write(encoded)
+                    pending[seq] = (todo.pop(), len(encoded))
+                    in_flight += len(encoded)
+                try:
+                    rtype, rseq, rdata = self.responses.get(timeout=timeout)
+                except queue.Empty:
+                    retries += 1
+                    if retries >= self.RETRIES:
+                        raise LinkError("no response from the radio")
+                    todo += sorted((i for i, _ in pending.values()),
+                                   reverse=True)
+                    pending.clear()
+                    in_flight = 0
+                    continue
+                if (rtype != cmd | RESPONSE) or (rseq not in pending):
+                    continue
+                status = struct.unpack("b", rdata[:1])[0]
+                if status < 0:
+                    raise LinkError(status_text(status), status)
+                index, size = pending.pop(rseq)
+                in_flight -= size
+                results[index] = rdata[1:]
+                retries = 0
+        return results  # type: ignore[return-value]
 
     def set_events(self, mask: int) -> None:
         self.command(CMD_SET_EVENTS, bytes([mask]))
@@ -1422,13 +1474,20 @@ def nvm_areas(link) -> list[NvmArea]:
                              size, erase_size, flags))
 
 
+def requests(link, cmd: int, payloads: list[bytes]) -> list[bytes]:
+    """Responses to the commands: several in flight on a Link, one after the
+    other on anything else with a command() (the tests' fake radios)."""
+    if hasattr(link, "pipeline"):
+        return link.pipeline(cmd, payloads)
+    return [link.command(cmd, p) for p in payloads]
+
+
 def nvm_read(link, area: int, offset: int, count: int) -> bytes:
-    data = bytearray()
-    while len(data) < count:
-        n = min(NVM_READ_MAX, count - len(data))
-        data += link.command(CMD_NVM_READ, struct.pack(
-            "<BIH", area, offset + len(data), n))
-    return bytes(data)
+    payloads = [struct.pack("<BIH", area, pos,
+                            min(NVM_READ_MAX, offset + count - pos))
+                for pos in range(offset, offset + count, NVM_READ_MAX)]
+    return b"".join(requests(link, CMD_NVM_READ, payloads))
+
 
 
 def progress(text: str, done: int, total: int) -> None:
@@ -1463,12 +1522,14 @@ def nvm_restore_area(link, area: NvmArea, image: bytes,
                 link.command(CMD_NVM_ERASE, struct.pack("<BI", area.index,
                                                         offset),
                              timeout=NVM_ERASE_TIMEOUT_S)
+            # Written again after a lost response: the same bits, harmless
+            pages = []
             for page in range(0, len(want), NVM_WRITE_MAX):
                 chunk = want[page:page + NVM_WRITE_MAX]
-                if erase and chunk == b"\xff" * len(chunk):
-                    continue
-                link.command(CMD_NVM_WRITE, struct.pack(
-                    "<BI", area.index, offset + page) + chunk)
+                if not (erase and chunk == b"\xff" * len(chunk)):
+                    pages.append(struct.pack("<BI", area.index,
+                                             offset + page) + chunk)
+            requests(link, CMD_NVM_WRITE, pages)
             if nvm_read(link, area.index, offset, len(want)) != want:
                 raise LinkError(f"{area.name}: read back differs at "
                                 f"0x{offset:06x}")
