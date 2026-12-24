@@ -224,6 +224,106 @@ radio answers each file request through `core/fs.h` and keeps running.
 Spec: [mtp.md](mtp.md). The earlier design, a separate FAT disk image
 inside littlefs shown as USB mass storage, was rejected and reverted.
 
+## File browser
+Asked by the user, 2026-12-24: look at the volume's files on the radio
+itself, without a PC.
+
+### Behaviour
+- Main menu > Files. It opens at `/`. The top line is the directory's
+  path (its end, when it does not fit), the bottom line the volume's free
+  space ("1.9 MB free"). Each row is a name, directories with a `/` after
+  it, and the size of a file on the right ("512 B", "12 KB", "1.5 MB").
+- Without a mounted volume the screen says "No file system" and nothing
+  else works; an empty directory says "Empty".
+- Keys in the list: Up and Down move the selection; Enter on a directory
+  enters it; Enter on a file opens the actions; Esc goes to the parent
+  directory, or back to the menu at `/`. `#` opens the actions of a
+  directory too.
+- Actions (a small menu): View (files only), Rename, Delete. Esc goes back
+  to the list.
+- **Delete** asks "Delete <name>?": Enter deletes, Esc keeps it. A
+  directory must be empty ("Directory not empty" otherwise); there is no
+  recursive delete on the radio, the PC has `rtxctl.py rm -r`.
+- **Rename** edits the name with the keypad text input of the messenger
+  (multi-tap, arrows delete the last character), starting from the old
+  name. Enter renames, Esc cancels. A name is refused, with a message, if
+  it is empty, `.` or `..`, holds `/`, is longer than 63 bytes, or makes a
+  path longer than 127 bytes. An existing file of the new name is
+  **not** replaced: the browser checks with `fs_stat` first and says
+  "Name exists" (`fs_rename` itself would replace it).
+- **View** shows a text file page by page in the message font, word
+  wrapped: Down or Right the next page, Up or Left the previous one, `1` the
+  first page, `9` the last (the end of the file, for a log), Esc back to
+  the list. Bytes that are not printable ASCII show as `.`; a CR or a
+  tab shows as a space, so a page's characters stay the file's bytes. The top line shows the name and the position
+  in percent.
+- After every change (delete, rename) the directory is listed again and
+  the selection kept on the same row number, or the last row.
+- An error is shown on the bottom line instead of the free space until the
+  next key: "Not found", "Not empty", "Name exists", "Bad name", "Name too
+  long", "No space", "I/O error", or "Error -<n>".
+
+### Memory and files
+- Everything the screen holds is one heap allocation made when it opens
+  and freed when it closes (about 1.2 KB): one page of rows, the path, the
+  rename buffer, the viewer's text chunk and its page stack. Nothing in
+  `.bss`, nothing while the screen is closed.
+- Only `core/fs.h`. Each operation opens and closes what it uses before it
+  returns: no directory or file stays open between key presses, so a host
+  link command, the log flush or `fs_unmount()` never finds the browser
+  holding the volume.
+- **The list is read a page at a time.** Entering a directory counts its
+  entries once (one pass of `fs_dirRead`); showing a page opens the
+  directory, skips to the page's first entry and reads at most a screen of
+  rows. A directory of any size needs only a screen of `struct fsInfo`.
+  The page is the one holding the selection: first row =
+  selection - selection mod rows. Entries come in littlefs order (by name
+  within a directory), not sorted again.
+- The viewer reads 320 bytes at the page's offset and lays as much of it
+  out as fits the screen, breaking after the last newline or space that
+  fits when the next page does not start on one; the next page starts
+  where this one stopped. The offsets of the last 32 pages are kept for
+  Up; past them Up goes to the first page. `9` reads from 320 bytes before
+  the end, after its first newline. The volume may change under the
+  viewer (the log grows): a short read just ends the page.
+
+### Where the code is
+- `core/fs_path.h` (`fspath_join`, `fspath_parent`, `fspath_name`,
+  `fspath_checkName`): path text, no file system calls.
+- `core/file_browser.h` (`fbrowser_*`): counting and reading a page of a
+  directory, a size as text, the free space, an error as text, the text
+  viewer's sanitising and page break. The page fit takes a callback, so
+  the tests run it without the display.
+- `ui/default/ui_files.c`: the screen; the keypad text input stays in
+  `ui.c`, which hands the key to it while renaming.
+- `CONFIG_FILE_BROWSER` (needs `CONFIG_FLASH_FS`) in the target's
+  `hwconfig.h`; Linux and MD-UV3x0.
+- Stack: the browser runs fs calls on the UI thread (2 KB). Measured with
+  `-fstack-usage` (see the progress file); the frames above the fs calls
+  are kept small and the path buffers are in the heap block.
+
+### Host link
+No new command: the browser only reads and changes files the host link
+already reaches (0x51 FS_LIST, 0x52 FS_STAT, 0x55 FS_REMOVE, 0x57
+FS_RENAME). `rtxctl.py rm -r <path>` removes a directory and everything
+in it from the PC: it lists the directory with FS_LIST, removes files and
+then subdirectories depth first with FS_REMOVE, and the directory last.
+Without `-r` a directory must be empty, as before. `rm -r /` refuses (use
+`fs-format --yes`).
+
+### Tests
+- Catch2 `tests/unit/fs_path.cpp`: join (root, trailing slash, too long),
+  parent (root, one level, deep), last name, name checks.
+- Catch2 `tests/unit/file_browser.cpp` on the Linux volume: count and
+  pages of a directory larger than a page, the last page short, a page
+  past the end empty, sizes as text, error texts, text sanitising, the
+  page break with a fake fit (whole text fits, break at a space, at a
+  newline, a word longer than the page).
+- `scripts/test_rtxctl.py`: `rm -r` depth first, refusal of `/`, `rm`
+  without `-r` on a directory unchanged.
+- Radio (with approval): open Files, enter `/log`, view `current.txt`,
+  go to its end; rename a test file and delete it.
+
 ## Hardware facts
 - 4 KB sector erase, 256-byte pages (`W25Qx.c` `SECT_SIZE`, page writes in
   `core/backup.c`).
