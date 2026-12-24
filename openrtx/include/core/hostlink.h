@@ -293,11 +293,20 @@ enum hostlinkSstvOp {
     /// screen as CONFIG_SCREEN_WIDTH RGB565 pixels (2 each), read back from
     /// the framebuffer: the picture only while HOSTLINK_SSTV_SHOWN is set.
     HOSTLINK_SSTV_ROW = 0x01,
-    /// -: speaker (1, 0 or 1), TX source (1, 0 test card, 1 screen).
+    /// -: speaker (1, 0 or 1), TX source (1, 0 test card, 1 screen), then
+    /// with CONFIG_SSTV_SAVE picture saving (1, enum sstvSaveMode) and the
+    /// pictures kept (1, index of sstvSave_keepCount()).
     HOSTLINK_SSTV_GET_SETTINGS = 0x02,
-    /// Speaker (1), TX source (1), as HOSTLINK_SSTV_GET_SETTINGS.
+    /// Speaker (1), TX source (1), then optionally saving (1) and pictures
+    /// kept (1), as HOSTLINK_SSTV_GET_SETTINGS.
     HOSTLINK_SSTV_SET_SETTINGS = 0x03,
+    /// -: the picture saver: busy (1, a picture being written), pictures
+    /// saved (2), discarded for too few rows (2), failed (2) and rows
+    /// dropped (2) since boot. ENOTSUP without CONFIG_SSTV_SAVE.
+    HOSTLINK_SSTV_SAVE_STATUS = 0x04,
 };
+
+#define HOSTLINK_SSTV_SAVE_STATUS_BYTES 9 ///< Of HOSTLINK_SSTV_SAVE_STATUS.
 
 #define HOSTLINK_SSTV_STATUS_BYTES 16 ///< Status of HOSTLINK_CMD_SSTV.
 
