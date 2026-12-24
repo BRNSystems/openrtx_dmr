@@ -41,7 +41,10 @@ nothing run on the radio.
     `sstv-settings`, monitor prints the events; tests (`db632f61`)
   - test: decoder thread stack measurement (`b1d4aa34`)
 - [x] event 0x49 is sent whatever the mask, like DMR_TX_DONE, so SSTV
-  takes no `SET_EVENTS` bit (the mask has three bits left for every branch)
+  takes no `SET_EVENTS` bit (the mask has three bits left for every
+  branch): approved by the user on 2026-12-24
+- [x] rtx: the speaker follows the squelch (user, 2026-12-24): open only
+  while the RF or tone squelch is open, decoding unaffected (`59ee9519`)
 - [x] every commit builds `openrtx_linux`, `openrtx_mduv3x0p`,
   `openrtx_mduv3x0p_mod`; `meson test` 38/38; `test_rtxctl.py` OK
 
@@ -87,8 +90,8 @@ Results:
 ## Size (against `2bbe32f8`, the branch base)
 | Image | flash | CCM (`.data`+`.bss`) |
 |---|---|---|
-| `openrtx_mduv3x0p` | 418 904 B (+5 924) | 29 136 B (+80) |
-| `openrtx_mduv3x0p_mod` | 443 180 B (+5 928) | 34 760 B (+80) |
+| `openrtx_mduv3x0p` | 419 000 B (+6 020) | 29 136 B (+80) |
+| `openrtx_mduv3x0p_mod` | 443 276 B (+6 024) | 34 760 B (+80) |
 
 Heap while SSTV RX runs: about 7.6 KB (decoder 2.3 KB, discriminator
 0.6 KB, audio blocks 1.9 KB, row queue with sink row 1.6 KB, thread stack
@@ -131,17 +134,18 @@ What it needs from this branch, already in place:
 - The decoder gives 8-bit RGB rows; the queue keeps RGB565.
 - UI: a picture takes over the main screen in SSTV mode; the first key
   closes it. A picture that starts while a menu is open is not shown.
-- Speaker: opened for the whole receive, not gated by the squelch (the
-  decoder is not gated either); the setting sits in the messages menu next
+- Speaker: open only while the squelch is open (user, 2026-12-24), with
+  the FM rule copied into `OpMode_SSTV::squelchOpen()` rather than shared,
+  so that the M3 squelch rework (dBm squelch, `m3-signal-dcs`) merges
+  without conflict; at that merge, make both use one helper. The decoder is
+  never gated. The setting sits in the messages menu next
   to the SSTV source, where SSTV lives on this target (`CONFIG_SMS_HISTORY`).
 - Settings: appending a field changes the size of the MDx settings block,
   so saved settings are reset to defaults once at the update, as with every
   appended field.
 
 ## Open questions
-1. Speaker: should it follow the squelch instead (quiet without signal)?
-   It is always open while the setting is on now.
-2. Does the stock I2S tap deliver audio with the squelch closed? (To be
+1. Does the stock I2S tap deliver audio with the squelch closed? (To be
    tested on the radio later; radio check 4.)
 
 ## Radio checks (none done; each needs approval)
@@ -157,8 +161,11 @@ What it needs from this branch, already in place:
 5. A key closes the picture; leaving SSTV mode mid-picture does not crash;
    PTT during receive transmits and receive resumes after.
 6. An unsupported mode (e.g. Robot 24, VIS 4) shows "SSTV VIS 4: no mode".
-7. "SSTV Speaker: On": the signal is heard while the picture still decodes
-   (both images); "Off": silent. No click or stall when TX starts.
+7. "SSTV Speaker: On": the signal is heard while the squelch is open,
+   silent without signal (squelch closed), also with a CTCSS RX tone set
+   (tone squelch); the picture decodes the same with the speaker on or off
+   and with the squelch closed (both images). "Off": always silent. No
+   click or stall when TX starts.
 8. `rtxctl.py sstv-save picture.png` while a picture is shown and with
    `--wait`: the PNG matches the screen; refused when another screen is
    open. `rtxctl.py monitor` prints the SSTV start and end events;

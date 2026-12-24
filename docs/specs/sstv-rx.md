@@ -124,8 +124,11 @@ one, because it samples each scan by time into the output width.
 A setting (`settings.sstv_rx_speaker`, messages menu "SSTV Speaker: On /
 Off", default off) plays the received audio while receive runs: the OpMode
 opens `SOURCE_RTX` → `SINK_SPK` beside the decoder's `SOURCE_RTX` →
-`SINK_MCU`, not gated by the squelch, and closes it for TX. The MD-UV3x0
-audio driver allows the two paths together.
+`SINK_MCU` only while the squelch is open, and closes it for TX. The
+squelch is the FM one: the level (0-15) mapped to -127..-61 dBm with 1 dB
+of hysteresis, or the tone squelch when an RX tone is set. Decoding never
+depends on it: the decoder gets the audio with the squelch closed too. The
+MD-UV3x0 audio driver allows the two paths together.
 
 ## Picture to the PC
 Host link command 0x64 SSTV (MDUV380_HOSTLINK.md 3.3, 3.3a), op byte first:
