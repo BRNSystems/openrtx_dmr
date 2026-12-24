@@ -47,6 +47,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/crc.c',
                'openrtx/src/core/dcs.c',
                'openrtx/src/core/rssi.c',
+               'openrtx/src/core/scope.c',
                'openrtx/src/core/datetime.c',
                'openrtx/src/core/openrtx.c',
                'openrtx/src/core/audio_codec.c',
@@ -1506,6 +1507,10 @@ rssi_test = executable('rssi_test',
                       sources : unit_test_src + ['tests/unit/rssi.cpp'],
                       kwargs  : unit_test_opts)
 
+scope_test = executable('scope_test',
+                       sources : unit_test_src + ['tests/unit/scope.cpp'],
+                       kwargs  : unit_test_opts)
+
 tx_power_test = executable('tx_power_test',
                            sources : unit_test_src + ['tests/unit/tx_power.cpp'],
                            kwargs  : unit_test_opts)
@@ -1559,6 +1564,7 @@ test('SMS history Test', sms_history_test)
 test('TX power levels Test', tx_power_test)
 test('DCS Test', dcs_test)
 test('RSSI and Squelch Test', rssi_test)
+test('Band Scope Test', scope_test)
 test('POCSAG codec Test', pocsag_test)
 test('RTTY encoder Test', rtty_test)
 test('RTTY SMS framing Test', rtty_sms_test)
