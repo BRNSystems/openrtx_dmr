@@ -36,6 +36,9 @@ enum Mod17Flags {
 /* Band scope, rtx/OpMode_Scope.cpp */
 #define CONFIG_BAND_SCOPE
 
+/* Fox hunt screen, ui_foxhunt.c */
+#define CONFIG_FOX_HUNT
+
 #ifdef __cplusplus
 }
 #endif

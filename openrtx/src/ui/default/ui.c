@@ -237,6 +237,9 @@ const char *menu_items[] =
 #ifdef CONFIG_BAND_SCOPE
     "Scope",
 #endif
+#ifdef CONFIG_FOX_HUNT
+    "Fox hunt",
+#endif
     "Settings",
     "Info",
     "About"
@@ -2377,6 +2380,10 @@ void ui_updateFSM(bool *sync_rtx)
     if(state.scopeActive && (state.ui_screen != BAND_SCOPE))
         _ui_scopeExit(&ui_state, sync_rtx);
 #endif
+#ifdef CONFIG_FOX_HUNT
+    if(state.foxActive && (state.ui_screen != FOX_HUNT))
+        _ui_foxhuntExit();
+#endif
 
     // The host link changed the radio state: reconfigure the rtx
     if(event.type == EVENT_HOST)
@@ -2996,6 +3003,12 @@ void ui_updateFSM(bool *sync_rtx)
                                 state.ui_screen = BAND_SCOPE;
                             break;
 #endif
+#ifdef CONFIG_FOX_HUNT
+                        case M_FOXHUNT:
+                            _ui_foxhuntEnter();
+                            state.ui_screen = FOX_HUNT;
+                            break;
+#endif
                         case M_SETTINGS:
                             state.ui_screen = MENU_SETTINGS;
                             break;
@@ -3298,6 +3311,14 @@ void ui_updateFSM(bool *sync_rtx)
                 {
                     _ui_scopeKey(&ui_state, msg, sync_rtx);
                 }
+                break;
+#endif
+#ifdef CONFIG_FOX_HUNT
+            case FOX_HUNT:
+                if(msg.keys & KEY_ESC)
+                    _ui_menuBack(MENU_TOP);
+                else
+                    _ui_foxhuntKey(msg);
                 break;
 #endif
             // Info menu screen
@@ -4490,6 +4511,10 @@ void ui_updateFSM(bool *sync_rtx)
         if(state.ui_screen == BAND_SCOPE)
             _ui_scopeStatus(&ui_state, sync_rtx);
 #endif
+#ifdef CONFIG_FOX_HUNT
+        if(state.ui_screen == FOX_HUNT)
+            _ui_foxhuntStatus();
+#endif
 
         if (txOngoing || rtx_rxSquelchOpen() || (state.volume != last_state.volume))
         {
@@ -4722,6 +4747,11 @@ bool ui_updateGUI()
 #ifdef CONFIG_BAND_SCOPE
         case BAND_SCOPE:
             _ui_drawScope(&ui_state);
+            break;
+#endif
+#ifdef CONFIG_FOX_HUNT
+        case FOX_HUNT:
+            _ui_drawFoxhunt();
             break;
 #endif
         // Low battery screen

@@ -85,6 +85,9 @@ enum uiScreen
 #ifdef CONFIG_BAND_SCOPE
     BAND_SCOPE,
 #endif
+#ifdef CONFIG_FOX_HUNT
+    FOX_HUNT,
+#endif
     LOW_BAT
 };
 
@@ -129,6 +132,9 @@ enum menuItems
 #endif
 #ifdef CONFIG_BAND_SCOPE
     M_SCOPE,
+#endif
+#ifdef CONFIG_FOX_HUNT
+    M_FOXHUNT,
 #endif
     M_SETTINGS,
     M_INFO,
@@ -639,6 +645,36 @@ void _ui_scopeStatus(ui_state_t *ui_state, bool *sync_rtx);
  * @param ui_state: the UI state.
  */
 void _ui_drawScope(const ui_state_t *ui_state);
+#endif
+
+#ifdef CONFIG_FOX_HUNT
+/**
+ * Open the fox hunt screen with no maximum recorded.
+ */
+void _ui_foxhuntEnter(void);
+
+/**
+ * Leave the fox hunt.
+ */
+void _ui_foxhuntExit(void);
+
+/**
+ * Handle a key on the fox hunt screen, ESC excepted: reset the maximum,
+ * beep on/off, pitch range.
+ *
+ * @param msg: the key event.
+ */
+void _ui_foxhuntKey(const kbd_msg_t msg);
+
+/**
+ * Periodic update of the fox hunt: record the level and beep when due.
+ */
+void _ui_foxhuntStatus(void);
+
+/**
+ * Draw the fox hunt screen.
+ */
+void _ui_drawFoxhunt(void);
 #endif
 
 #endif /* UI_DEFAULT_H */
