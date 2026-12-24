@@ -53,11 +53,13 @@ Round 2 (user: make the open choices settings), new commits on top of
   peak decay 1/2/4/hold, bar top -47/-37/-57/-67 dBm); `b6461a74` core
   foxhunt tables (top -40/-30/-50/-60 dBm, period 600/300/1000/1500 ms,
   volume follow/25/50/75/100 %).
-- next, in order: drivers beep level (`CONFIG_BEEP_LEVEL`,
-  `platform_setBeepLevel`); settings fields appended; rtx scope uses
-  settle/discard/wrap; ui uses decay/range and fox top/period/volume;
-  ui "Scope & Fox" settings menu; host link SET/GET of the new fields and
-  EVENTS period; rtxctl; docs.
+- done since: `bb0dcb36` drivers beep volume (`CONFIG_BEEP_VOLUME`);
+  settle default first; `eddf33a8` settings appended (scopeWrap,
+  scopeSettle, scopeKeepFirst, scopeDecay, scopeRange, foxVolume, foxTop,
+  foxPeriod; zero = today's behaviour); `4b013ddf` rtx uses settle, keep
+  first, wrap; `848b5507` ui uses decay, range, fox top/period/volume.
+- next, in order: ui "Scope & Fox" settings menu; host link SET/GET of
+  the new fields and EVENTS period; rtxctl; docs.
 
 ## Next step
 - Continue the list above, then the radio checks.
