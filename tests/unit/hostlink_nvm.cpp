@@ -20,12 +20,12 @@
 
 /*
  * The commands run on the NVM table of the Linux target: a 1 kB area in a
- * file, writable, with no erase, and a 1 MiB file behaving as NOR flash. The
+ * file, writable, with no erase, and a 16 MiB file behaving as NOR flash. The
  * files go in a fresh directory, never in the emulator's own state.
  */
 static constexpr size_t AREA_SIZE = 1024;
 static constexpr uint8_t FLASH_AREA = 1;
-static constexpr size_t FLASH_SIZE = 1024 * 1024;
+static constexpr size_t FLASH_SIZE = 16 * 1024 * 1024;
 static constexpr size_t FLASH_SECTOR = 4096;
 
 static void openNvm()

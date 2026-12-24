@@ -22,10 +22,10 @@
 
 /*
  * The file system runs on the Linux NVM table, area CONFIG_FLASH_FS_AREA: a
- * 1 MiB file behaving as NOR flash, in a fresh directory, never the
+ * 16 MiB file behaving as NOR flash, in a fresh directory, never the
  * emulator's own.
  */
-static constexpr size_t FLASH_SIZE = 1024 * 1024;
+static constexpr size_t FLASH_SIZE = 16 * 1024 * 1024;
 static constexpr size_t BLOCK_SIZE = 4096;
 
 static void openNvm()

@@ -28,7 +28,7 @@
  * directory, never the emulator's own state.
  */
 static constexpr size_t BLOCK_SIZE = 4096;
-static constexpr size_t BLOCK_COUNT = 256;
+static constexpr size_t BLOCK_COUNT = 4096; // 16 MiB
 
 using Bytes = std::vector<uint8_t>;
 

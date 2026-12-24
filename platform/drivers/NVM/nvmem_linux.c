@@ -18,7 +18,7 @@
 POSIX_FILE_DEVICE_DEFINE(stateDevice)
 POSIX_FLASH_DEVICE_DEFINE(flashDevice)
 
-#define FLASH_SIZE (1024 * 1024) ///< Emulated external flash, flash.bin
+#define FLASH_SIZE (16 * 1024 * 1024) ///< Emulated external flash, flash.bin
 
 const struct nvmPartition statePartitions[] =
 {
