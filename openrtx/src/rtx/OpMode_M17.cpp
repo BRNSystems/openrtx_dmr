@@ -102,6 +102,12 @@ void OpMode_M17::update(rtxStatus_t *const status, const bool newCfg)
     invertRxPhase = true;
     #endif
 
+    #ifdef CONFIG_M17_CHIP
+    // The radio's own modem: no inverting analog stage on either side
+    invertTxPhase = false;
+    invertRxPhase = false;
+    #endif
+
     // Main FSM logic
     switch(status->opStatus)
     {
