@@ -19,7 +19,10 @@
 #include "core/scan.h"
 #include "core/scan_skip.h"
 
-#define SETTINGS_BYTES 14 ///< Of HOSTLINK_SCAN_SETTINGS_GET and _SET.
+#define SETTINGS_BYTES 27 ///< Of HOSTLINK_SCAN_SETTINGS_GET and _SET.
+#define GUARD_AT 14       ///< Offset of the guard time in them.
+#define LISTEN_AT 16      ///< Offset of the listen times in them.
+#define ON_STOP_AT (LISTEN_AT + 2 * SCAN_LISTEN_SLOTS)
 #define PRIORITY_BYTES 3  ///< Of HOSTLINK_SCAN_PRIORITY_GET and _SET.
 #define NO_CHANNEL 0xFFFF ///< No priority channel, on the wire.
 #define MHZ 1000000
@@ -43,15 +46,15 @@ static bool edgeOk(const uint32_t edge)
 }
 
 /*
- * A time in ms as a setting in SCAN_SETTING_STEP_MS units, or -ERANGE.
+ * A time in ms as a setting in unit ms, or -ERANGE.
  */
 static int timeSetting(const uint16_t ms, const uint16_t min,
-                       const uint16_t max)
+                       const uint16_t max, const uint16_t unit)
 {
-    if ((ms < min) || (ms > max) || ((ms % SCAN_SETTING_STEP_MS) != 0))
+    if ((ms < min) || (ms > max) || ((ms % unit) != 0))
         return -ERANGE;
 
-    return ms / SCAN_SETTING_STEP_MS;
+    return ms / unit;
 }
 
 /*
@@ -158,6 +161,10 @@ static void settingsGet(uint8_t *resp, size_t *respLen)
     putLe16(resp + 4, s->scanDwell * SCAN_SETTING_STEP_MS);
     putLe32(resp + 6, s->scanLower);
     putLe32(resp + 10, s->scanUpper);
+    putLe16(resp + GUARD_AT, s->scanGuard * SCAN_TIME_UNIT_MS);
+    for (size_t i = 0; i < SCAN_LISTEN_SLOTS; i++)
+        putLe16(resp + LISTEN_AT + 2 * i, s->scanListen[i] * SCAN_TIME_UNIT_MS);
+    resp[ON_STOP_AT] = s->scanPriorityOnStop;
     pthread_mutex_unlock(&state_mutex);
 
     *respLen = SETTINGS_BYTES;
@@ -169,14 +176,27 @@ static int settingsSet(const uint8_t *arg, const size_t len)
         return -EINVAL;
 
     const int hang = timeSetting(getLe16(arg + 2), SCAN_HANG_MIN_MS,
-                                 SCAN_HANG_MAX_MS);
+                                 SCAN_HANG_MAX_MS, SCAN_SETTING_STEP_MS);
     const int dwell = timeSetting(getLe16(arg + 4), SCAN_DWELL_MIN_MS,
-                                  SCAN_DWELL_MAX_MS);
+                                  SCAN_DWELL_MAX_MS, SCAN_SETTING_STEP_MS);
+    const int guard = timeSetting(getLe16(arg + GUARD_AT), SCAN_GUARD_MIN_MS,
+                                  SCAN_GUARD_MAX_MS, SCAN_TIME_UNIT_MS);
+    const uint8_t onStop = arg[ON_STOP_AT];
+    int listen[SCAN_LISTEN_SLOTS];
+    bool listenOk = true;
+    for (size_t i = 0; i < SCAN_LISTEN_SLOTS; i++) {
+        listen[i] = timeSetting(getLe16(arg + LISTEN_AT + 2 * i),
+                                SCAN_LISTEN_MIN_MS, SCAN_LISTEN_MAX_MS,
+                                SCAN_TIME_UNIT_MS);
+        if (listen[i] < 0)
+            listenOk = false;
+    }
     const uint32_t lower = getLe32(arg + 6);
     const uint32_t upper = getLe32(arg + 10);
 
     if ((arg[0] > SCAN_RESUME_NEVER) || (arg[1] > SCAN_PTT_STAY) || (hang < 0)
-        || (dwell < 0) || (edgeOk(lower) == false) || (edgeOk(upper) == false))
+        || (dwell < 0) || (guard < 0) || (listenOk == false) || (onStop > 1)
+        || (edgeOk(lower) == false) || (edgeOk(upper) == false))
         return -ERANGE;
 
     pthread_mutex_lock(&state_mutex);
@@ -186,6 +206,10 @@ static int settingsSet(const uint8_t *arg, const size_t len)
     state.settings.scanDwell = dwell;
     state.settings.scanLower = lower;
     state.settings.scanUpper = upper;
+    state.settings.scanGuard = guard;
+    for (size_t i = 0; i < SCAN_LISTEN_SLOTS; i++)
+        state.settings.scanListen[i] = listen[i];
+    state.settings.scanPriorityOnStop = onStop;
     pthread_mutex_unlock(&state_mutex);
 
     return 0;

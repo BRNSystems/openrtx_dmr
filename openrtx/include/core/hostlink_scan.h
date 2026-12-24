@@ -41,10 +41,13 @@ enum hostlinkScanOp {
     /// -: unmark every channel.
     HOSTLINK_SCAN_SKIP_CLEAR = 0x06,
     /// -, then resume (1, enum scanResume), PTT (1, enum scanPtt), hang
-    /// (2, ms), dwell (2, ms), lower edge (4), upper edge (4).
+    /// (2, ms), dwell (2, ms), lower edge (4), upper edge (4), guard (2,
+    /// ms), listen times (5 x 2, ms, enum scanListenKind order), priority
+    /// looks on a stop (1).
     HOSTLINK_SCAN_SETTINGS_GET = 0x07,
     /// As the response of HOSTLINK_SCAN_SETTINGS_GET. -ERANGE for a value
-    /// out of range; times are multiples of 100 ms, an edge 0 or in band.
+    /// out of range: hang and dwell are multiples of 100 ms, guard (20 -
+    /// 300) and listen (20 - 1000) of 10 ms, an edge 0 or in band.
     HOSTLINK_SCAN_SETTINGS_SET = 0x08,
     /// -, then channel (2, 0xFFFF: none), interval (1, s).
     HOSTLINK_SCAN_PRIORITY_GET = 0x09,
