@@ -25,6 +25,18 @@
 #include "drivers/baseband/SA8x8.h"
 #endif
 
+#ifdef CONFIG_CHIP_MODEM
+/*
+ * Values of the radio modem's debug options, by enum chipIdle, chipDibits
+ * and chipTimeout.
+ */
+static const char *const chipIdleNames[] = { "+1 -1", "+1", "-1", "+3 -3" };
+static const char *const chipDibitNames[] = { "ETSI", "Binary", "Gray",
+                                              "Swapped" };
+static const char *const chipTimeoutNames[] = { "200 ms", "100 ms", "400 ms",
+                                                "800 ms" };
+#endif
+
 /* UI main screen helper functions, their implementation is in "ui_main.c" */
 extern void _ui_drawMainBottom();
 extern const char* _ui_getToneEnabledString(bool tone_tx_enable,
@@ -444,6 +456,55 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
         case R_PULSE_PA_LEAD:
             sniprintf(buf, max_len, "%u ms",
                       last_state.settings.pulse_pa_lead_ms);
+            return 0;
+#endif
+#ifdef CONFIG_DEVIATION_SETTINGS
+        case R_M17_DEVIATION:
+            sniprintf(buf, max_len, "%u Hz",
+                      last_state.settings.m17_deviation_hz);
+            return 0;
+        case R_YSF_DEVIATION:
+            sniprintf(buf, max_len, "%u Hz",
+                      last_state.settings.ysf_deviation_hz);
+            return 0;
+        case R_DMR_DEVIATION:
+            sniprintf(buf, max_len, "%u Hz",
+                      last_state.settings.dmr_deviation_hz);
+            return 0;
+#endif
+#ifdef CONFIG_CHIP_MODEM
+#ifndef CONFIG_CHIP_MODEM_ONLY
+        case R_CHIP_PATH:
+            sniprintf(buf, max_len, "%s",
+                      last_state.settings.chip_path ? "Chip" : "MCU");
+            return 0;
+#endif
+        case R_CHIP_RX_INV_VHF:
+            sniprintf(buf, max_len, "%s",
+                      last_state.settings.chip_rx_inv_vhf ? "On" : "Off");
+            return 0;
+        case R_CHIP_RX_INV_UHF:
+            sniprintf(buf, max_len, "%s",
+                      last_state.settings.chip_rx_inv_uhf ? "On" : "Off");
+            return 0;
+        case R_CHIP_TX_INVERT:
+            sniprintf(buf, max_len, "%s",
+                      last_state.settings.chip_tx_invert ? "On" : "Off");
+            return 0;
+        case R_CHIP_RX_GAIN:
+            sniprintf(buf, max_len, "x%u", last_state.settings.chip_rx_gain);
+            return 0;
+        case R_CHIP_IDLE:
+            sniprintf(buf, max_len, "%s",
+                      chipIdleNames[last_state.settings.chip_idle]);
+            return 0;
+        case R_CHIP_DIBITS:
+            sniprintf(buf, max_len, "%s",
+                      chipDibitNames[last_state.settings.chip_dibits]);
+            return 0;
+        case R_CHIP_TIMEOUT:
+            sniprintf(buf, max_len, "%s",
+                      chipTimeoutNames[last_state.settings.chip_timeout]);
             return 0;
 #endif
     }

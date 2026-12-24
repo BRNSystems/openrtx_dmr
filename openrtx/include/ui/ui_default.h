@@ -227,6 +227,23 @@ enum settingsRadioItems
     R_PULSE_PA_HOLD,
     R_PULSE_PA_LEAD,
 #endif
+#ifdef CONFIG_DEVIATION_SETTINGS
+    R_M17_DEVIATION,
+    R_YSF_DEVIATION,
+    R_DMR_DEVIATION,
+#endif
+#ifdef CONFIG_CHIP_MODEM
+#ifndef CONFIG_CHIP_MODEM_ONLY
+    R_CHIP_PATH,
+#endif
+    R_CHIP_RX_INV_VHF,
+    R_CHIP_RX_INV_UHF,
+    R_CHIP_TX_INVERT,
+    R_CHIP_RX_GAIN,
+    R_CHIP_IDLE,
+    R_CHIP_DIBITS,
+    R_CHIP_TIMEOUT,
+#endif
 };
 
 enum settingsM17Items
