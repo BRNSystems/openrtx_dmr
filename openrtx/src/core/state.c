@@ -22,6 +22,11 @@
 #include "core/scan.h"
 #include "core/dualwatch.h"
 #include "rtx/rtx.h"
+#include <errno.h>
+#ifdef CONFIG_SETTINGS_FILE
+#include "core/fs.h"
+#include "core/settings_file.h"
+#endif
 
 // Settings and VFO are saved once a change has been stable this long
 #define SETTINGS_SAVE_DELAY_MS 2000
@@ -38,6 +43,10 @@ static int bootVfoRet;
 state_t state;
 pthread_mutex_t state_mutex;
 static long long int lastUpdate = 0;
+#ifdef CONFIG_SETTINGS_FILE
+// Settings taken from the sector or the defaults with a volume mounted
+static bool fileBehind;
+#endif
 
 // Commonly used frequency steps, expressed in Hz
 const uint32_t freq_steps[] = { 1000,  5000,  6250,  10000, 12500,
@@ -87,13 +96,27 @@ void state_init()
     sms_history_default_init();
 #endif
 
+    int settingsRet = -ENOENT;
+    int vfoRet = -ENOENT;
+
+#ifdef CONFIG_SETTINGS_FILE
+    // Fields a shorter file does not hold keep their defaults
+    state.settings = default_settings;
+    state.channel = cps_getDefaultChannel();
+    settingsRet = settingsFile_load(&state.settings, &state.channel);
+    vfoRet = settingsRet;
+    fileBehind = (settingsRet < 0) && fs_isMounted();
+#endif
+
     /*
      * Try loading settings from nonvolatile memory and default to sane values
-     * in case of failure.
+     * in case of failure. With a settings file, the sector is read once, to
+     * move its content into the file.
      */
-    int settingsRet = nvm_readSettings(&state.settings);
     if (settingsRet < 0) {
-        state.settings = default_settings;
+        settingsRet = nvm_readSettings(&state.settings);
+        if (settingsRet < 0)
+            state.settings = default_settings;
     }
 
     checkTuningSettings(&state.settings);
@@ -114,9 +137,10 @@ void state_init()
      * Try loading VFO configuration from nonvolatile memory and default to sane
      * values in case of failure.
      */
-    int vfoRet = nvm_readVfoChannelData(&state.channel);
     if (vfoRet < 0) {
-        state.channel = cps_getDefaultChannel();
+        vfoRet = nvm_readVfoChannelData(&state.channel);
+        if (vfoRet < 0)
+            state.channel = cps_getDefaultChannel();
     }
 
     cps_checkTones(&state.channel);
@@ -171,6 +195,20 @@ void state_init()
         state.settings.chip_rx_gain = CHIP_RX_GAIN_DEFAULT;
 }
 
+/*
+ * Save to the settings file while a volume is mounted, else to the NVM.
+ */
+static int saveSettingsAndVfo(const channel_t *vfo)
+{
+#ifdef CONFIG_SETTINGS_FILE
+    const int ret = settingsFile_save(&state.settings, vfo);
+    if (ret != -ENODEV)
+        return ret;
+#endif
+
+    return nvm_writeSettingsAndVfo(&state.settings, vfo);
+}
+
 void state_terminate()
 {
     // Never store a brightness of 0 to avoid booting with a black screen
@@ -178,7 +216,7 @@ void state_terminate()
         state.settings.brightness = 5;
     }
 
-    nvm_writeSettingsAndVfo(&state.settings, &state.channel);
+    saveSettingsAndVfo(&state.channel);
     pthread_mutex_destroy(&state_mutex);
 }
 
@@ -210,6 +248,11 @@ void state_flushSettings(const channel_t *vfo)
         primed = true;
         seenCrc = crc;
         savedCrc = crc;
+#ifdef CONFIG_SETTINGS_FILE
+        // Not in the file yet: saved at once
+        if (fileBehind)
+            savedCrc = (uint16_t)~crc;
+#endif
         return;
     }
 
@@ -229,7 +272,7 @@ void state_flushSettings(const channel_t *vfo)
     const uint8_t brightness = state.settings.brightness;
     if (brightness == 0)
         state.settings.brightness = 5;
-    int ret = nvm_writeSettingsAndVfo(&state.settings, vfo);
+    int ret = saveSettingsAndVfo(vfo);
 
     // Also on failure: retrying every check would erase the sector each time
     savedCrc = crc;

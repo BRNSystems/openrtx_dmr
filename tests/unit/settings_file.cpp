@@ -308,3 +308,46 @@ TEST_CASE("Settings file: a save survives power cuts", "[settings][fs]")
         REQUIRE(ops < 1000);
     }
 }
+
+TEST_CASE("Settings file: the state moves from the sector to the file",
+          "[settings][fs]")
+{
+    freshVolume();
+
+    // The sector holds what the firmware before the file saved
+    const settings_t sector = someSettings(2310008);
+    const channel_t sectorVfo = someChannel(145600000);
+    REQUIRE(nvm_writeSettingsAndVfo(&sector, &sectorVfo) == 0);
+
+    state_init();
+    REQUIRE(state.settings.dmr_id == 2310008);
+    REQUIRE(state.channel.rx_frequency == 145600000);
+    REQUIRE_FALSE(exists(SETTINGS_FILE_PATH));
+
+    // A change saved goes to the file, the sector stays as it was
+    state.settings.dmr_id = 2310009;
+    state_terminate();
+    REQUIRE(exists(SETTINGS_FILE_PATH));
+
+    settings_t s;
+    channel_t c;
+    REQUIRE(nvm_readSettings(&s) == 0);
+    REQUIRE(nvm_readVfoChannelData(&c) == 0);
+    REQUIRE(s.dmr_id == 2310008);
+
+    // Next boot: from the file
+    state_init();
+    REQUIRE(state.settings.dmr_id == 2310009);
+    REQUIRE(state.channel.rx_frequency == 145600000);
+    state_terminate();
+
+    // No volume: the sector, as before
+    REQUIRE(fs_unmount() == 0);
+    state_init();
+    REQUIRE(state.settings.dmr_id == 2310008);
+    state.settings.dmr_id = 2310010;
+    state_terminate();
+    REQUIRE(nvm_readSettings(&s) == 0);
+    REQUIRE(s.dmr_id == 2310010);
+    REQUIRE(fs_mount() == 0);
+}

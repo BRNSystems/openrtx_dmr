@@ -33,15 +33,20 @@ void openrtx_init()
     state.devStatus = STARTUP;
 
     platform_init();    // Initialize low-level platform drivers
+
+    #ifdef CONFIG_FLASH_FS
+    // Before the state: the settings may be in a file. A volume is only
+    // formatted on the user's request, never here: without one the settings
+    // come from the NVM and the log keeps its lines in RAM
+    int fsRet = fs_mount();
+    #endif
+
     state_init();       // Initialize radio state
 
     #ifdef CONFIG_FLASH_FS
-    // A volume is only formatted on the user's request, never here: without
-    // one the log keeps its lines in RAM
     log_init(log_ringSize(state.settings.log_ring));
     log_setLevel(state.settings.log_level);
     log_write(LOG_LEVEL_INFO, "boot", "OpenRTX %s", GIT_VERSION);
-    int fsRet = fs_mount();
     if(fsRet == 0)
         log_write(LOG_LEVEL_INFO, "fs", "mounted");
     else
@@ -99,6 +104,10 @@ void *openrtx_run(void *arg)
     // Let UI and RTX release their devices before the platform is terminated.
     join_threads();
 
+    // Device thread terminated, complete shutdown sequence. The settings
+    // may go to a file: saved before the volume is unmounted
+    state_terminate();
+
     #ifdef CONFIG_EVENT_LOG
     eventlog_flush();
     #endif
@@ -107,8 +116,6 @@ void *openrtx_run(void *arg)
     fs_unmount();
     #endif
 
-    // Device thread terminated, complete shutdown sequence
-    state_terminate();
     platform_terminate();
 
     return NULL;

@@ -67,6 +67,9 @@ enum Mod17Flags {
 /* TX status line and TX timer, ui/default/ui_main.c */
 #define CONFIG_TX_STATUS
 
+/* Settings and VFO in /sys/settings.bin, core/settings_file.h */
+#define CONFIG_SETTINGS_FILE
+
 #ifdef __cplusplus
 }
 #endif
