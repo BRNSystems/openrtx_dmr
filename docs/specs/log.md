@@ -53,6 +53,9 @@ colon, the text.
   the next one. -ECANCELED after `log_stop()`.
 - `log_waitLines()`: blocks until a line was written since the last call
   (a condition variable signalled by `log_write`), false once stopped.
+- `log_wake()`: wakes the log thread as a line would, without a line: for
+  another store flushed by the same thread, the event log
+  ([event-log.md](event-log.md)).
 - `log_stop()`: flushes once more, then makes `log_waitLines()` return false
   and `log_flush()` refuse, so that the volume can be unmounted.
 - Rotation: before writing, if the file's size plus the bytes pending
@@ -78,7 +81,11 @@ waits again a period at a time while flushing is not allowed:
   a long busy channel still fills the ring and its lines are dropped (and
   counted).
 
-At shutdown `log_stop()` flushes once more before the volume is unmounted.
+After each `log_flush()` the thread also flushes the event log
+(`eventlog_flush()`, under `CONFIG_EVENT_LOG`), under the same rules.
+
+At shutdown the event log, then `log_stop()`, flush once more before the
+volume is unmounted.
 
 The stack: the deepest normal path, `log_flush` through littlefs to the
 W25Q driver, needs 1840 B on Cortex-M4 (GCC 9.2 `-fstack-usage` frames
