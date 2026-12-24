@@ -124,11 +124,12 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   3d (settings-candidates), 3e (M11). settings_t 674 B. Watch for
   `_reservedN` name clashes in settings.h between branches.
 - **Stopped for the usage limit (2026-12-24, evening).** To resume:
-  1. `mduv3x0p`: check the integration worktree log. If the top commit is
-     not a re-merge of `m5-dual-watch` `8eaee321`, do that merge and run
-     `scratchpad/integration/build.sh`: all 12 ARM targets plus cs7000p.
-  2. Round 3d: `settings-candidates` `40c806b7`. Then FM and SSTV must
-     share one squelch rule (`rtx_squelchUpdate`), with no ±1 dB copies left.
+  1. Done: `mduv3x0p` at `2d4e3c5f` builds every target, 46/46 tests,
+     settings_t 674 B.
+  2. Round 3d: `settings-candidates` `40c806b7`. Rename its `_reserved6`
+     (e.g. `_reserved12`); `sqlHyst:2` needs its own rtxStatus byte (M4's
+     `rxActivity` took the spare bit); make `OpMode_Scope::listen()`
+     (`OpMode_Scope.cpp:176-187`, old ±1 dB copy) call `rtx_squelchUpdate()`.
   3. Round 3e: `m11-littlefs`: regenerate `voiceprompts.vpc`, add the log
      thread to STACKS, reconcile `nvmem_linux.c` (settings 1536 B + flash
      area 1), keep the CONFIG_FLASH_FS stack sizes.
