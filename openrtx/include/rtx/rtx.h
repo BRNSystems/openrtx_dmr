@@ -253,6 +253,19 @@ rtxStatus_t rtx_getCurrentStatus();
 bool rtx_isTransmitting();
 
 /**
+ * Time since the radio entered TX, without copying the whole status.
+ * Thread-safe in the same way as rtx_isTransmitting().
+ * @return ms since the TX began, 0 when not transmitting.
+ */
+uint32_t rtx_txTimeMs();
+
+/**
+ * Power of the configuration in use, without copying the whole status.
+ * @return TX power, in mW.
+ */
+uint32_t rtx_txPower();
+
+/**
  * High-level code is in charge of calling this function periodically, since it
  * contains all the RTX management functionalities.
  */

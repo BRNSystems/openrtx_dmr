@@ -42,6 +42,11 @@
 #ifdef CONFIG_BAND_SCOPE
 #include "rtx/OpMode_Scope.hpp"
 #endif
+#ifdef CONFIG_EVENT_LOG
+#include "core/state.h"
+#include "rtx/overlog.h"
+#endif
+#include "interfaces/delays.h"
 
 static pthread_mutex_t   *cfgMutex;     // Mutex for incoming config messages
 static const rtxStatus_t *newCnf;       // Pointer for incoming config messages
@@ -54,6 +59,10 @@ static bool               reinitFilter; // Flag for RSSI filter re-initialisatio
 static uint32_t dmrRxGroup[DMR_RX_GROUP_SIZE]; // RX group, copied in rtx_task()
 #endif
 static freq_t             prevRxFrequency; // RX frequency of the last configuration
+static uint32_t           txStart;      // Tick the TX began, ms; 0 outside TX
+#ifdef CONFIG_EVENT_LOG
+static struct overLog     overLog;      // Overs for the event log
+#endif
 
 static OpMode  *currMode;               // Pointer to currently active opMode handler
 static OpMode     noMode;               // Empty opMode handler for opmode::NONE
@@ -176,6 +185,10 @@ void rtx_init(pthread_mutex_t *m)
     rssiOffset   = 0;
     reinitFilter = false;
     prevRxFrequency = rtxStatus.rxFrequency;
+    txStart = 0;
+#ifdef CONFIG_EVENT_LOG
+    overlog_reset(&overLog, rtxStatus.smsRxGeneration);
+#endif
 }
 
 void rtx_terminate()
@@ -438,6 +451,31 @@ void rtx_task()
 
     if(rtxStatus.opStatus != RX)
         rtxStatus.rxActivity = 0;
+
+    const long long now = getTick();
+    if(rtxStatus.opStatus != TX)
+        txStart = 0;
+    else if(txStart == 0)
+        txStart = (uint32_t) now | 1U;  // 0 means no TX
+
+#ifdef CONFIG_EVENT_LOG
+    struct eventRecord over;
+    if(overlog_update(&overLog, &rtxStatus, rtx_getRssi(), now, &state.time,
+                      &over))
+        eventlog_append(&over);
+#endif
+}
+
+uint32_t rtx_txTimeMs()
+{
+    const uint32_t start = txStart;
+
+    return (start == 0) ? 0 : ((uint32_t) getTick() - start);
+}
+
+uint32_t rtx_txPower()
+{
+    return rtxStatus.txPower;
 }
 
 rssi_t rtx_getRssi()
