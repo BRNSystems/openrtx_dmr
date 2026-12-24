@@ -2761,6 +2761,11 @@ void ui_updateFSM(bool *sync_rtx)
                     else if (ui_state.menu_selected == SMS_MENU_SSTV)
                         state.sstvScreenshot = !state.sstvScreenshot;
 #endif
+#ifdef CONFIG_SSTV_RX
+                    else if (ui_state.menu_selected == SMS_MENU_SSTV_SPEAKER)
+                        state.settings.sstv_rx_speaker =
+                            !state.settings.sstv_rx_speaker;
+#endif
 #if defined(CONFIG_DMR) && defined(CONFIG_GPS)
                     else if (ui_state.menu_selected == SMS_MENU_DMR_POSITION)
                         _ui_sms_sendPosition(&ui_state, sync_rtx);
