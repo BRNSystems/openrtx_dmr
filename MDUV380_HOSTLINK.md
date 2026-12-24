@@ -472,6 +472,48 @@ numbers, whatever the radio's C library uses):
 | 110 | ETIMEDOUT | Repeater did not answer the wake-up |
 | 125 | ECANCELED | The mode was left before the packet went out |
 
+### 3.3a Code allocation
+
+Every branch takes its command and event codes from this table, so that
+branches merge without renumbering. A feature group with more than a few
+operations uses one code and an operation byte first in the payload
+(`op u8`), so the 7-bit command space (the top bit marks a response) does
+not run out. Codes not listed are free; take a new one by adding it here
+first, on `mduv3x0p-features`.
+
+| Codes | Group | Owner | Form |
+|---|---|---|---|
+| 0x01-0x0B | System (ping, status, frequency, mode, DMR, power, events, memory, bootloader, crash report, stacks) | existing | one code each |
+| 0x0C, 0x0D | SET_RSSI_CAL, SET_SQUELCH (were 0x0B, 0x0C on `m3-signal-dcs`) | M3 | one code each |
+| 0x0E, 0x0F | free (system) | | |
+| 0x10-0x1F | Messaging and DMR data (0x10-0x12 used) | existing, M2 | one code each |
+| 0x20-0x2F | Remote control: keys, screen, PTT, audio (0x20-0x23 used) | existing | one code each |
+| 0x30-0x3F | Raw NVM (0x30-0x33 used) | existing | one code each |
+| 0x40-0x4F | **Events only** (radio to PC), no commands; 0x40-0x45 used, new events from 0x46 | all | |
+| 0x50-0x5F | File system (were 0x40-0x48 on `m11-littlefs`) | M11 | one code each |
+| 0x60 | SCAN | M4 | op u8 |
+| 0x61 | DUAL_WATCH | M5 | op u8 |
+| 0x62 | SCOPE | M6 | op u8 |
+| 0x63 | FOX_HUNT | M6 | op u8 |
+| 0x64 | SSTV | M10 | op u8 |
+| 0x65 | C6000 digital on stock | M9 | op u8 |
+| 0x66 | LOG | M12 | op u8 |
+| 0x67 | REPEATER_SHIFT / TX_STATUS | M12 | op u8 |
+| 0x68 | M17 extras | M13 | op u8 |
+| 0x69 | D-STAR | M14 | op u8 |
+| 0x6A-0x6F | free (features) | | |
+| 0x70 | SETTINGS: list, get, set by setting id | host link completion | op u8 |
+| 0x71 | CHANNEL: count, read, write, delete | host link completion | op u8 |
+| 0x72 | CONTACT: count, read, write, delete | host link completion | op u8 |
+| 0x73 | ZONE / BANK: count, read, write | host link completion | op u8 |
+| 0x74 | VFO: read, write (A and B) | host link completion | op u8 |
+| 0x75-0x7F | free | | |
+
+Event codes for features: 0x46 SCAN, 0x47 SCOPE, 0x48 FOX_HUNT, 0x49
+SSTV, 0x4A LOG, 0x4B DUAL_WATCH, 0x4C C6000; 0x4D-0x4F free. The
+`SET_EVENTS` mask has room for three more bits; the first branch that needs
+a fourth widens it to u32, keeping a one-byte payload valid.
+
 ### 3.3 Commands
 
 | Code | Command | Payload | Response after status |
@@ -498,6 +540,7 @@ numbers, whatever the radio's C library uses):
 | 0x31 | NVM_READ | area u8, offset u32, length u16 (1–512) | the bytes |
 | 0x32 | NVM_ERASE | area u8, offset u32 (erase-unit aligned) | — (ENOTSUP without erase, EBUSY in TX) |
 | 0x33 | NVM_WRITE | area u8, offset u32, bytes (1–256) | — (ENOTSUP if read only, EBUSY in TX) |
+| 0x64 | SSTV | op u8, then: 0x00 STATUS —; 0x01 ROW row u8; 0x02 GET_SETTINGS —; 0x03 SET_SETTINGS speaker u8, TX source u8 | STATUS: SSTV status (below); ROW: SSTV status, then that screen row as 160 × RGB565 u16; GET_SETTINGS: speaker u8 (0/1), TX source u8 (0 test card, 1 screen); SET_SETTINGS: — (ENOTSUP without SSTV receive) |
 
 Notes:
 
@@ -515,6 +558,14 @@ Notes:
   answer EINVAL. An area with the erase flag must be erased (one erase unit
   per command, up to 0.4 s for a 4 kB sector: Winbond W25Q128FV datasheet,
   AC electrical characteristics, tSE) before it is written.
+- SSTV status (16 B, also in the SSTV event): flags u8 (bit 0 the picture is
+  on the screen, bit 1 still receiving, bit 2 the last VIS code is a known
+  mode), VIS u8, pictures since boot u16, rows received u16, last row u16,
+  mode 8 B (null padded, e.g. `M1`, `PD120`). ROW reads the picture back
+  from the framebuffer, so it is the picture only while bit 0 is set:
+  `rtxctl.py sstv-save picture.png [--wait]` refuses otherwise unless
+  `--force`. `rtxctl.py sstv-status`, `rtxctl.py sstv-settings [--speaker
+  on|off] [--source card|screen]`.
 - PTT keys DMR and DMR2 only; the PC's audio replaces the microphone (silence
   if the PC is late). It is released `HOSTLINK_PTT_HOLD_MS` (2 s) after the
   last PTT command or audio frame: send PTT every second while holding.
@@ -529,6 +580,7 @@ Notes:
 | 0x43 | SPY | 0x04 | direction u8, kind u8, source u32, destination u32, FID u8, info u8, frame |
 | 0x44 | SCREEN | 0x08 | see 3.5 |
 | 0x45 | AUDIO | 0x10 | 160 × s16, 8 kHz |
+| 0x49 | SSTV | always | kind u8 (0 picture start, 1 end), SSTV status (3.3) |
 
 - MESSAGE covers every messenger transport, not only DMR.
 - DMR_DATA forwards every packet received on the timeslot and colour code;

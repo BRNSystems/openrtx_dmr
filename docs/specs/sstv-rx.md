@@ -120,12 +120,35 @@ one, because it samples each scan by time into the output width.
 6. Decoder needs a lookahead for the sync search: a ring of 512 frequency
    samples (int16, 1 KB) and a decode cursor 300 samples behind the newest.
 
+## Speaker
+A setting (`settings.sstv_rx_speaker`, messages menu "SSTV Speaker: On /
+Off", default off) plays the received audio while receive runs: the OpMode
+opens `SOURCE_RTX` → `SINK_SPK` beside the decoder's `SOURCE_RTX` →
+`SINK_MCU`, not gated by the squelch, and closes it for TX. The MD-UV3x0
+audio driver allows the two paths together.
+
+## Picture to the PC
+Host link command 0x64 SSTV (MDUV380_HOSTLINK.md 3.3, 3.3a), op byte first:
+status (mode, VIS, rows, last row, shown, receiving), one row of the screen
+per call read back from the framebuffer (no picture buffer), and the
+settings (speaker, TX source) get and set. Event 0x49 SSTV at each picture
+start and end. `rtxctl.py sstv-save FILE.png [--wait]` checks that the
+picture is shown, reads the 128 rows and writes an RGB PNG (standard
+library only); `sstv-status`, `sstv-settings`.
+
+## Picture sink (saver hook)
+`sstvRx_setSink()` attaches one `struct sstvRx_sink_ops` {start(vis, mode),
+row(row, RGB565 pixels), end()}; the decoder thread calls it for every
+picture, whatever the UI shows, outside the queue lock. A file saver (after
+M11) attaches here; its calls must return quickly.
+
 ## Memory
 Heap while the mode runs: decoder object (~2.5 KB: ring, 4 × 160 B line
 channels, one RGB row), discriminator (~0.6 KB of filter history), decoder
 thread stack (1 KB), audio blocks (2 × 480 samples, 1.9 KB), row queue
-(1.3 KB): about 7.3 KB. Static: the queue pointer, its mutex and the status
-(56 B of CCM). The deepest call path of the decoder thread, from
+with its sink row (1.6 KB): about 7.6 KB. Static: the queue and sink
+pointers, the mutex, the status and the host link event state (80 B of
+CCM). The deepest call path of the decoder thread, from
 `-fstack-usage`, is about 200 B before an exception frame.
 
 ## Hardware facts
