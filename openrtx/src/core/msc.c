@@ -26,6 +26,7 @@
 #define REPLY_MAX 36              ///< Bytes of the longest short answer.
 #define SECTORS_PER_CHUNK (MSC_CHUNK_SIZE / MSC_SECTOR_SIZE)
 #define CHUNKS_PER_DIR 64         ///< Chunk files in a directory of the disk.
+#define CHUNK_PATH_MAX 32 ///< Room for any path chunkPath() makes.
 
 enum scsiOp {
     SCSI_TEST_UNIT_READY = 0x00,
@@ -134,7 +135,7 @@ static void chunkPath(char *path, const size_t size, const uint32_t index)
  */
 static int loadChunk(const uint32_t index)
 {
-    char path[sizeof(MSC_DISK_DIR "/00/00") + 4];
+    char path[CHUNK_PATH_MAX];
     struct fsFile *file;
     int ret;
 
@@ -175,7 +176,7 @@ static bool chunkIsZero(void)
  */
 static int storeChunk(void)
 {
-    char path[sizeof(MSC_DISK_DIR "/00/00") + 4];
+    char path[CHUNK_PATH_MAX];
     struct fsFile *file;
     int ret;
 
@@ -193,7 +194,7 @@ static int storeChunk(void)
     ret = fs_open(&file, path, FS_O_WRITE | FS_O_CREATE | FS_O_TRUNC);
     if (ret == -ENOENT) {
         // The chunk's directory, made with its first chunk
-        char dir[sizeof(MSC_DISK_DIR "/00") + 4];
+        char dir[CHUNK_PATH_MAX];
 
         snprintf(dir, sizeof(dir), MSC_DISK_DIR "/%02x",
                  (unsigned)(chunkIndex / CHUNKS_PER_DIR));
