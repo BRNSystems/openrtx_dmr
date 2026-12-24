@@ -28,6 +28,27 @@ the frequency or channel name.
 - Per-channel skip: TYT channel field if one exists (check
   `cps_data_MDUV3x0.h`), else an OpenRTX bitmap in SPI flash.
 
+## Implementation (M4, `docs/progress/m4-scan.md`)
+- `scan_tick(scan, now, activity)` as above; the list owner answers
+  `skip(pos)` and `listenTime(pos)` through `struct scan_ops`, so the
+  engine never reads the codeplug. `scan_goto()` and `scan_home()` are
+  there for dual watch.
+- Each visit: 90 ms guard after the retune (activity ignored), then a
+  listening window per mode (FM 60 ms, FM with RX tone 250 ms, DMR
+  360 ms, M17 160 ms, YSF 200 ms). Estimates.
+- Keys: `*` starts (main screens), `*` while scanning deletes the channel
+  for this scan, ESC ends it; PTT while seeking goes back to the start
+  channel, or with the "Scan PTT: Stay" setting ends the scan there and
+  transmits (TX is disabled while seeking otherwise).
+- Skip: no TYT channel field; `core/scan_skip.h` holds up to 32 marked
+  channels in the settings until the file system replaces the backend.
+  `*` in the channel list toggles it.
+- Priority: one channel (`#` in the channel list, or the menu), looked at
+  every 1-30 s (default 2) while seeking and while stopped elsewhere;
+  activity there stops the scan on it. It is entry `count` of the engine.
+- Host link: command 0x60 SCAN with an op byte, event 0x46
+  (`MDUV380_HOSTLINK.md` 3.3).
+
 ## Hardware facts
 - After a retune the AT1846S RSSI reads full scale for one sample: the rtx
   thread already skips it (`rtx.cpp`). Settle time before a squelch decision:

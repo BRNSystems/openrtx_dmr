@@ -22,6 +22,21 @@ enum eventType_t
 };
 
 /**
+ * Payload of EVENT_HOST: the feature the host link asks something of in
+ * bits 0-7, that feature's request in bits 8-29. HOST_EVENT_SYNC, payload
+ * 0, only asks for an rtx sync.
+ */
+enum hostEventGroup
+{
+    HOST_EVENT_SYNC = 0, ///< The radio state changed.
+    HOST_EVENT_SCAN = 1, ///< enum scanRequest, core/scan.h.
+};
+
+#define HOST_EVENT_GROUP(payload)   ((payload) & 0xFF)
+#define HOST_EVENT_REQUEST(payload) ((payload) >> 8)
+#define HOST_EVENT(group, request)  ((group) | ((request) << 8))
+
+/**
  * The event message is constrained to 32 bits size
  * This is necessary to send event messages in uC OS/III Queues
  * That accept a void * type message, which is 32-bits wide on

@@ -76,27 +76,27 @@ static uint16_t toneTailMs(const settings_t *settings)
 #endif
 
 /**
- * Fill the DMR part of the rtx configuration from the current channel, its
- * contact and the settings.
+ * Fill the DMR part of the rtx configuration from a channel, its contact and
+ * the settings.
  */
-static void dmrConfigure(rtxStatus_t *cfg)
+static void dmrConfigure(rtxStatus_t *cfg, const channel_t *ch)
 {
     contact_t contact;
     uint32_t  ownId = state.settings.dmr_id;
 
     cfg->dmrOwnId     = (ownId <= 0xFFFFFF) ? ownId : 0;
-    cfg->dmrColorCode = state.channel.dmr.txColorCode;
-    cfg->dmrTimeslot  = (state.channel.dmr.dmr_timeslot == 2) ? 2 : 1;
+    cfg->dmrColorCode = ch->dmr.txColorCode;
+    cfg->dmrTimeslot  = (ch->dmr.dmr_timeslot == 2) ? 2 : 1;
     cfg->dmrDstId     = DMR_DEFAULT_TG;
     cfg->dmrPrivate   = 0;
 
-    if(cps_readContact(&contact, state.channel.dmr.contact_index) == 0)
+    if(cps_readContact(&contact, ch->dmr.contact_index) == 0)
     {
         cfg->dmrDstId   = contact.info.dmr.id;
         cfg->dmrPrivate = (contact.info.dmr.contactType == PRIVATE);
     }
 
-    int size = cps_readRxGroup(state.channel.groupList_index, dmrRxGroup,
+    int size = cps_readRxGroup(ch->groupList_index, dmrRxGroup,
                                DMR_RX_GROUP_SIZE);
     cfg->dmrRxGroup     = dmrRxGroup;
     cfg->dmrRxGroupSize = (size > 0) ? size : 0;
@@ -175,12 +175,19 @@ void *ui_threadFunc(void *arg)
         // If synchronization needed take mutex and update RTX configuration
         if(sync_rtx)
         {
+            // The channel to receive: dual watch may look at the other side
+            const channel_t *ch = &state.channel;
+#ifdef CONFIG_DUAL_WATCH
+            if (state.dualAway)
+                ch = &state.dualOther.channel;
+#endif
+
             pthread_mutex_lock(&rtx_mutex);
-            rtx_cfg.opMode      = state.channel.mode;
-            rtx_cfg.bandwidth   = state.channel.bandwidth;
-            rtx_cfg.rxFrequency = state.channel.rx_frequency;
-            rtx_cfg.txFrequency = state.channel.tx_frequency;
-            rtx_cfg.txPower     = state.channel.power;
+            rtx_cfg.opMode      = ch->mode;
+            rtx_cfg.bandwidth   = ch->bandwidth;
+            rtx_cfg.rxFrequency = ch->rx_frequency;
+            rtx_cfg.txFrequency = ch->tx_frequency;
+            rtx_cfg.txPower     = ch->power;
 #ifdef CONFIG_MASTER_TX_POWER
             rtx_cfg.txPowerLevel = state.settings.masterTxPowerLevel;
             rtx_cfg.txPowerCustom = state.settings.masterTxPowerCustom;
@@ -195,14 +202,14 @@ void *ui_threadFunc(void *arg)
             rtx_cfg.rssiOffsetVhf = state.settings.rssiOffsetVhf;
             rtx_cfg.rssiOffsetUhf = state.settings.rssiOffsetUhf;
 #endif
-            rtx_cfg.rxToneEn    = state.channel.fm.rxToneEn;
-            rtx_cfg.rxToneType  = state.channel.fm.rxToneType;
-            rtx_cfg.rxTone      = dcs_toneValue(state.channel.fm.rxToneType,
-                                                state.channel.fm.rxTone);
-            rtx_cfg.txToneEn    = state.channel.fm.txToneEn;
-            rtx_cfg.txToneType  = state.channel.fm.txToneType;
-            rtx_cfg.txTone      = dcs_toneValue(state.channel.fm.txToneType,
-                                                state.channel.fm.txTone);
+            rtx_cfg.rxToneEn    = ch->fm.rxToneEn;
+            rtx_cfg.rxToneType  = ch->fm.rxToneType;
+            rtx_cfg.rxTone      = dcs_toneValue(ch->fm.rxToneType,
+                                                ch->fm.rxTone);
+            rtx_cfg.txToneEn    = ch->fm.txToneEn;
+            rtx_cfg.txToneType  = ch->fm.txToneType;
+            rtx_cfg.txTone      = dcs_toneValue(ch->fm.txToneType,
+                                                ch->fm.txTone);
             rtx_cfg.toneEn      = state.tone_enabled;
 #ifdef CONFIG_TONE_TAIL
             rtx_cfg.toneTailMs  = toneTailMs(&state.settings);
@@ -229,7 +236,7 @@ void *ui_threadFunc(void *arg)
 #endif
 
             // Enable Tx if channel allows it and we are in UI main screen
-            rtx_cfg.txDisable = state.channel.rx_only || state.txDisable;
+            rtx_cfg.txDisable = ch->rx_only || state.txDisable;
 
             // Copy new M17 CAN, source and destination addresses
             rtx_cfg.can = state.settings.m17_can;
@@ -238,7 +245,7 @@ void *ui_threadFunc(void *arg)
             strncpy(rtx_cfg.destination_address, state.settings.m17_dest, 10);
 
             #ifdef CONFIG_DMR
-            dmrConfigure(&rtx_cfg);
+            dmrConfigure(&rtx_cfg, ch);
             #endif
 
             #ifdef CONFIG_BAND_SCOPE

@@ -214,6 +214,8 @@ void OpMode_YSF::rxState(rtxStatus_t *const status)
         }
     }
 
+    status->rxActivity = demodulator.isLocked();
+
     // The signal is gone: let the decoder play what is queued, then stop
     if (callActive && (demodulator.isLocked() == false)
         && (dmrCodec_queued() == 0))

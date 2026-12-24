@@ -291,6 +291,33 @@ enum settingsRadioItems
     R_CHIP_DIBITS,
     R_CHIP_TIMEOUT,
 #endif
+#ifdef CONFIG_SCAN
+    R_SCAN_RESUME, // The scan entries, in enum uiScanSetting order
+    R_SCAN_HANG,
+    R_SCAN_DWELL,
+    R_SCAN_LOWER,
+    R_SCAN_UPPER,
+    R_SCAN_PTT,
+    R_SCAN_PRIORITY,
+    R_SCAN_PRIORITY_TIME,
+    R_SCAN_PRIORITY_ON_STOP,
+    R_SCAN_GUARD,
+    R_SCAN_LISTEN_FM,
+    R_SCAN_LISTEN_TONE,
+    R_SCAN_LISTEN_DMR,
+    R_SCAN_LISTEN_M17,
+    R_SCAN_LISTEN_YSF,
+#endif
+#ifdef CONFIG_DUAL_WATCH
+    R_DUAL_WATCH, // The dual watch entries, in enum uiDualSetting order
+    R_DUAL_MODE,
+    R_DUAL_QUIET,
+    R_DUAL_INTERVAL,
+    R_DUAL_HANG,
+    R_DUAL_GUARD,
+    R_DUAL_ALERT,
+    R_DUAL_PTT,
+#endif
 };
 
 enum settingsM17Items
@@ -583,6 +610,14 @@ void _ui_drawSettingsOOK(ui_state_t *ui_state);
 #ifdef CONFIG_CW
 void _ui_drawSettingsCW(ui_state_t *ui_state);
 #endif
+/**
+ * Check that a frequency is inside a band of the radio.
+ *
+ * @param freq: frequency in Hz.
+ * @return true if the radio tunes it.
+ */
+bool _ui_freq_check_limits(freq_t freq);
+
 /**
  * For a while after the squelch changed, print it in dBm and S-units, as
  * "SQL -110dBm S2", centred on a line. Only with CONFIG_RSSI_CAL.

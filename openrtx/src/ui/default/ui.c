@@ -52,6 +52,8 @@
 #include <stdlib.h>
 #include <math.h>
 #include "ui/ui_default.h"
+#include "ui/ui_scan.h"
+#include "ui/ui_dual.h"
 #include "rtx/rtx.h"
 #include "interfaces/platform.h"
 #include "interfaces/display.h"
@@ -387,6 +389,33 @@ const char *settings_radio_items[] =
     "Dbg Idle Syms",
     "Dbg Dibits",
     "Dbg IRQ Timeout",
+#endif
+#ifdef CONFIG_SCAN
+    "Scan resume",
+    "Scan hang",
+    "Scan dwell",
+    "Scan low",
+    "Scan high",
+    "Scan PTT",
+    "Scan prio.",
+    "Prio. time",
+    "Prio. on stop",
+    "Scan guard",
+    "Listen FM",
+    "Listen tone",
+    "Listen DMR",
+    "Listen M17",
+    "Listen YSF",
+#endif
+#ifdef CONFIG_DUAL_WATCH
+    "Dual watch",
+    "DW mode",
+    "DW quiet",
+    "DW interval",
+    "DW hold",
+    "DW settle",
+    "DW alert",
+    "DW PTT",
 #endif
 };
 
@@ -897,7 +926,7 @@ static void _ui_timedate_add_digit(datetime_t *timedate, uint8_t pos,
 }
 #endif
 
-static bool _ui_freq_check_limits(freq_t freq)
+bool _ui_freq_check_limits(freq_t freq)
 {
     bool valid = false;
     const hwInfo_t* hwinfo = platform_getHwInfo();
@@ -2535,6 +2564,15 @@ void ui_updateFSM(bool *sync_rtx)
 #ifdef CONFIG_SMS_HISTORY
     static uint32_t lastSmsTxGeneration;
 #endif
+#ifdef CONFIG_SCAN
+    // The scan moves on with or without events
+    ui_scanUpdate(sync_rtx);
+#endif
+#ifdef CONFIG_DUAL_WATCH
+    // Dual watch too, and it goes home off the main screens
+    ui_dualUpdate(ui_state.edit_mode, sync_rtx);
+#endif
+
     // Check for events
     if(evQueue_wrPos == evQueue_rdPos) return;
 
@@ -2564,6 +2602,10 @@ void ui_updateFSM(bool *sync_rtx)
         *sync_rtx = true;
 #if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
         _ui_hostRequest(sync_rtx);
+#endif
+#ifdef CONFIG_SCAN
+        if (HOST_EVENT_GROUP(event.payload) == HOST_EVENT_SCAN)
+            ui_scanHostRequest(HOST_EVENT_REQUEST(event.payload), sync_rtx);
 #endif
         return;
     }
@@ -2634,6 +2676,10 @@ void ui_updateFSM(bool *sync_rtx)
                 }
             }
 
+#ifdef CONFIG_DUAL_WATCH
+            if (ui_dualMacroKey(msg, sync_rtx))
+                return;
+#endif
             _ui_fsm_menuMacro(msg, sync_rtx);
             return;
         }
@@ -2669,6 +2715,13 @@ void ui_updateFSM(bool *sync_rtx)
             // VFO screen
             case MAIN_VFO:
             {
+#ifdef CONFIG_DUAL_WATCH
+                ui_dualKey(sync_rtx);
+#endif
+#ifdef CONFIG_SCAN
+                if (ui_scanKey(msg, ui_state.input_locked, sync_rtx))
+                    break;
+#endif
                 // Enable Tx in MAIN_VFO mode
                 if (state.txDisable)
                 {
@@ -2876,6 +2929,13 @@ void ui_updateFSM(bool *sync_rtx)
                 break;
             // MEM screen
             case MAIN_MEM:
+#ifdef CONFIG_DUAL_WATCH
+                ui_dualKey(sync_rtx);
+#endif
+#ifdef CONFIG_SCAN
+                if (ui_scanKey(msg, ui_state.input_locked, sync_rtx))
+                    break;
+#endif
                 // Enable Tx in MAIN_MEM mode
                 if (state.txDisable)
                 {
@@ -3221,6 +3281,11 @@ void ui_updateFSM(bool *sync_rtx)
             case MENU_CHANNEL:
             // Contacts menu screen
             case MENU_CONTACTS:
+#ifdef CONFIG_SCAN
+                if ((state.ui_screen == MENU_CHANNEL)
+                    && ui_scanChannelKey(msg, ui_state.menu_selected))
+                    break;
+#endif
                 if(msg.keys & KEY_UP || msg.keys & KNOB_LEFT)
                     // Using 1 as parameter disables menu wrap around
                     _ui_menuUp(1);
@@ -3921,6 +3986,46 @@ void ui_updateFSM(bool *sync_rtx)
                                 _ui_cycleOption(state.settings.chip_timeout, 3,
                                                 msg);
                             *sync_rtx = true;
+                            break;
+#endif
+#ifdef CONFIG_SCAN
+                        case R_SCAN_RESUME:
+                        case R_SCAN_HANG:
+                        case R_SCAN_DWELL:
+                        case R_SCAN_LOWER:
+                        case R_SCAN_UPPER:
+                        case R_SCAN_PTT:
+                        case R_SCAN_PRIORITY:
+                        case R_SCAN_PRIORITY_TIME:
+                        case R_SCAN_PRIORITY_ON_STOP:
+                        case R_SCAN_GUARD:
+                        case R_SCAN_LISTEN_FM:
+                        case R_SCAN_LISTEN_TONE:
+                        case R_SCAN_LISTEN_DMR:
+                        case R_SCAN_LISTEN_M17:
+                        case R_SCAN_LISTEN_YSF: {
+                            const freq_t vfo =
+                                (ui_state.last_main_state == MAIN_MEM)
+                                    ? state.vfo_channel.rx_frequency
+                                    : state.channel.rx_frequency;
+                            ui_scanEditSetting(ui_state.menu_selected
+                                                   - R_SCAN_RESUME,
+                                               msg, vfo);
+                            break;
+                        }
+#endif
+#ifdef CONFIG_DUAL_WATCH
+                        case R_DUAL_WATCH:
+                        case R_DUAL_MODE:
+                        case R_DUAL_QUIET:
+                        case R_DUAL_INTERVAL:
+                        case R_DUAL_HANG:
+                        case R_DUAL_GUARD:
+                        case R_DUAL_ALERT:
+                        case R_DUAL_PTT:
+                            ui_dualEditSetting(ui_state.menu_selected
+                                                   - R_DUAL_WATCH,
+                                               msg);
                             break;
 #endif
                         default:
@@ -4832,6 +4937,12 @@ void ui_updateFSM(bool *sync_rtx)
 
 void ui_flushSettings(void)
 {
+#ifdef CONFIG_SCAN
+    // Not the channels passing by, nor a flash erase during the scan
+    if (ui_scanRunning())
+        return;
+#endif
+
     // In memory mode state.channel holds a memory channel and the VFO is in
     // vfo_channel.
     bool vfoActive;
@@ -4848,6 +4959,10 @@ void ui_flushSettings(void)
             break;
     }
     const channel_t *vfo = vfoActive ? &state.channel : &state.vfo_channel;
+#ifdef CONFIG_DUAL_WATCH
+    // The stored VFO is side A's; side B's goes with the settings
+    vfo = ui_dualVfoA(vfo);
+#endif
     state_flushSettings(vfo);
 }
 

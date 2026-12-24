@@ -45,6 +45,12 @@ enum Mod17Flags {
 /* Deviation of the digital modes set in the menu, core/settings.h */
 #define CONFIG_DEVIATION_SETTINGS
 
+/* Channel scan, core/scan.h */
+#define CONFIG_SCAN
+
+/* A/B sides and dual watch, core/dualwatch.h */
+#define CONFIG_DUAL_WATCH
+
 #ifdef __cplusplus
 }
 #endif

@@ -349,6 +349,7 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
     }
 
     locked = lock;
+    status->rxActivity = locked;
 
     // PTT, or a text message to send: through OFF to TX
     bool smsRequest = (status->smsTxRequest == SMS_TX_REQUEST_M17);

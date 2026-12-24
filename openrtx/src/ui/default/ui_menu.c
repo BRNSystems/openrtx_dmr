@@ -13,6 +13,8 @@
 #include "core/input.h"
 #include "core/utils.h"
 #include "ui/ui_default.h"
+#include "ui/ui_scan.h"
+#include "ui/ui_dual.h"
 #include "interfaces/nvmem.h"
 #include "interfaces/cps_io.h"
 #include "interfaces/platform.h"
@@ -505,6 +507,39 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
         case R_CHIP_TIMEOUT:
             sniprintf(buf, max_len, "%s",
                       chipTimeoutNames[last_state.settings.chip_timeout]);
+            return 0;
+#endif
+#ifdef CONFIG_SCAN
+        case R_SCAN_RESUME:
+        case R_SCAN_HANG:
+        case R_SCAN_DWELL:
+        case R_SCAN_LOWER:
+        case R_SCAN_UPPER:
+        case R_SCAN_PTT:
+        case R_SCAN_PRIORITY:
+        case R_SCAN_PRIORITY_TIME:
+        case R_SCAN_PRIORITY_ON_STOP:
+        case R_SCAN_GUARD:
+        case R_SCAN_LISTEN_FM:
+        case R_SCAN_LISTEN_TONE:
+        case R_SCAN_LISTEN_DMR:
+        case R_SCAN_LISTEN_M17:
+        case R_SCAN_LISTEN_YSF:
+            ui_scanSettingValue(buf, max_len, index - R_SCAN_RESUME,
+                                &last_state.settings);
+            return 0;
+#endif
+#ifdef CONFIG_DUAL_WATCH
+        case R_DUAL_WATCH:
+        case R_DUAL_MODE:
+        case R_DUAL_QUIET:
+        case R_DUAL_INTERVAL:
+        case R_DUAL_HANG:
+        case R_DUAL_GUARD:
+        case R_DUAL_ALERT:
+        case R_DUAL_PTT:
+            ui_dualSettingValue(buf, max_len, index - R_DUAL_WATCH,
+                                &last_state.settings);
             return 0;
 #endif
     }
@@ -1433,8 +1468,14 @@ int _ui_getChannelName(char *buf, uint8_t max_len, uint8_t index)
 {
     channel_t channel;
     int result = cps_readChannel(&channel, index);
+#ifdef CONFIG_SCAN
+    if(result != -1)
+        sniprintf(buf, max_len, "%s%s", ui_scanChannelMark(index),
+                  channel.name);
+#else
     if(result != -1)
         sniprintf(buf, max_len, "%s", channel.name);
+#endif
     return result;
 }
 

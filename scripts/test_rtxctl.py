@@ -362,6 +362,38 @@ class Codes(unittest.TestCase):
         self.assertEqual(rtxctl.CMD_SET_SQUELCH, 0x0D)
 
 
+class Scan(unittest.TestCase):
+    def test_status_decoded(self):
+        payload = struct.pack("<BBIHIBB", 2, 0x02, 7, 4, 433125000, 1, 3)
+        st = rtxctl.decode_scan_status(payload)
+        self.assertEqual(st["state"], "stopped")
+        self.assertEqual(st["list"], "channels")
+        self.assertTrue(st["priority"])
+        self.assertEqual((st["channel"], st["rx_frequency"]), (5, 433125000))
+        self.assertEqual((st["deleted"], st["skipped"]), (1, 3))
+        self.assertIn("channel 5", rtxctl.format_scan_status(st))
+
+    def test_vfo_status_has_no_channel(self):
+        payload = struct.pack("<BBIHIBB", 1, 0x01, 40, 0xFFFF, 145500000, 0,
+                              0)
+        st = rtxctl.decode_scan_status(payload)
+        self.assertEqual((st["list"], st["channel"]), ("vfo", None))
+        self.assertIn("entry 40", rtxctl.format_scan_status(st))
+
+    def test_settings_round_trip(self):
+        payload = struct.pack("<BBHHIIH5HB", 1, 1, 2500, 7000, 430000000,
+                              440000000, 90, 60, 250, 360, 160, 200, 1)
+        s = rtxctl.decode_scan_settings(payload)
+        self.assertEqual((s["resume"], s["ptt"]), ("time", "stay"))
+        self.assertEqual((s["hang"], s["dwell"]), (2.5, 7.0))
+        self.assertEqual((s["guard"], s["listen_dmr"]), (90, 360))
+        self.assertTrue(s["priority_on_stop"])
+        self.assertEqual(rtxctl.encode_scan_settings(s), payload)
+
+    def test_mhz_to_hz(self):
+        self.assertEqual(rtxctl.mhz_to_hz(433.0125), 433012500)
+
+
 class Status(unittest.TestCase):
     def test_old_firmware_has_no_rssi_fields(self):
         st = rtxctl.parse_status(STATUS_V1)
@@ -535,6 +567,50 @@ class ScopeAndFoxVariants(unittest.TestCase):
             self.args("fox", "watch", "--period", "1000")),
             bytes([1, 0xE8, 0x03]))
 
+
+class DualWatch(unittest.TestCase):
+    STATUS = struct.pack("<BBBBBBHHBHIIB", 1, 1, 0, 1, 1, 7, 3000, 1500, 0,
+                         0, 433500000, 433500000, 1)
+
+    def test_status_layout(self):
+        self.assertEqual(len(self.STATUS), 22)
+        st = rtxctl.parse_dual_status(self.STATUS)
+        self.assertEqual(st["side"], "B")
+        self.assertTrue(st["on"])
+        self.assertEqual(st["mode"], "switch")
+        self.assertTrue(st["away"])
+        self.assertEqual(st["last"], "hold")
+        self.assertEqual(st["count"], 7)
+        self.assertEqual((st["quiet_ms"], st["interval_ms"]), (3000, 1500))
+        self.assertEqual(st["other_rx"], 433500000)
+        self.assertEqual(st["other_mode"], "FM")
+
+    def test_status_text(self):
+        text = rtxctl.format_dual_status(rtxctl.parse_dual_status(
+            self.STATUS))
+        self.assertIn("side B shown", text)
+        self.assertIn("A: VFO 433.50000 MHz FM", text)
+        self.assertIn("receiving there", text)
+
+    def test_codes(self):
+        self.assertEqual(rtxctl.CMD_DUAL_WATCH, 0x61)
+        self.assertEqual(rtxctl.EVT_DUAL_WATCH, 0x4B)
+
+    def test_settings_round_trip(self):
+        raw = struct.pack("<BBHHHHBB", 1, 1, 3000, 1500, 2000, 90, 2, 1)
+        st = rtxctl.parse_dual_settings(raw)
+        self.assertEqual((st["on"], st["mode"], st["alert"], st["ptt"]),
+                         ("on", "stay", "never", "heard"))
+        self.assertEqual((st["hold"], st["settle"]), (2.0, 0.09))
+        self.assertEqual(rtxctl.build_dual_settings(st), raw)
+        self.assertIn("settle 90 ms",
+                      rtxctl.format_dual_settings(st))
+
+    def test_parser(self):
+        args = rtxctl.build_parser().parse_args(
+            ["dual", "set", "--mode", "stay", "--quiet", "2.5"])
+        self.assertEqual((args.op, args.mode, args.quiet),
+                         ("set", "stay", 2.5))
 
 if __name__ == "__main__":
     unittest.main()

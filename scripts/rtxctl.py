@@ -83,6 +83,8 @@ CMD_NVM_INFO = 0x30
 CMD_NVM_READ = 0x31
 CMD_NVM_ERASE = 0x32
 CMD_NVM_WRITE = 0x33
+CMD_SCAN = 0x60
+CMD_DUAL_WATCH = 0x61
 CMD_SCOPE = 0x62
 CMD_FOX_HUNT = 0x63
 CMD_SSTV = 0x64
@@ -119,9 +121,11 @@ EVT_DMR_TX_DONE = 0x42
 EVT_SPY = 0x43
 EVT_SCREEN = 0x44
 EVT_AUDIO = 0x45
+EVT_SCAN = 0x46
 EVT_SCOPE = 0x47
 EVT_FOX_HUNT = 0x48
 EVT_SSTV = 0x49
+EVT_DUAL_WATCH = 0x4B
 EVT_C6000 = 0x4C
 
 EVENTS_MESSAGES = 0x01
@@ -129,7 +133,19 @@ EVENTS_DMR_DATA = 0x02
 EVENTS_SPY = 0x04
 EVENTS_SCREEN = 0x08
 EVENTS_AUDIO = 0x10
+EVENTS_SCAN = 0x20
+EVENTS_DUAL_WATCH = 0x40
 EVENTS_C6000 = 0x80
+
+# HOSTLINK_CMD_DUAL_WATCH operations, enum hostlinkDualOp
+DUAL_STATUS = 0
+DUAL_SELECT = 1
+DUAL_ENABLE = 2
+DUAL_GET = 3
+DUAL_SET = 4
+DUAL_MODES = {"switch": 0, "stay": 1}
+# enum dualEvent
+DUAL_EVENTS = {0: "side", 1: "hold", 2: "home", 3: "alert", 4: "settings"}
 
 SCREEN_RGB565_RLE = 0
 SCREEN_BW = 1
@@ -144,6 +160,28 @@ NVM_READ_MAX = 512
 NVM_WRITE_MAX = 256
 NVM_WRITE = 0x01
 NVM_ERASE = 0x02
+
+# enum hostlinkScanOp, openrtx/include/core/hostlink_scan.h
+SCAN_STATUS = 0x00
+SCAN_START = 0x01
+SCAN_STOP = 0x02
+SCAN_DELETE = 0x03
+SCAN_SKIP_GET = 0x04
+SCAN_SKIP_SET = 0x05
+SCAN_SKIP_CLEAR = 0x06
+SCAN_SETTINGS_GET = 0x07
+SCAN_SETTINGS_SET = 0x08
+SCAN_PRIORITY_GET = 0x09
+SCAN_PRIORITY_SET = 0x0A
+SCAN_NO_CHANNEL = 0xFFFF
+SCAN_STATUS_FORMAT = "<BBIHIBB"
+SCAN_SETTINGS_FORMAT = "<BBHHIIH5HB"
+SCAN_LISTEN_KINDS = ("fm", "tone", "dmr", "m17", "ysf")
+SCAN_STATES = ("idle", "seeking", "stopped")
+SCAN_RESUMES = ("carrier", "time", "never")
+SCAN_PTTS = ("start", "stay")
+SCAN_FLAG_VFO = 0x01
+SCAN_FLAG_PRIORITY = 0x02
 
 SAP_IP = 0x04
 SAP_PROPRIETARY = 0x09
@@ -507,6 +545,56 @@ def next_events(link: Link, timeout: float = 0.1):
 
 # -- Event decoding ---------------------------------------------------------------
 
+def decode_scan_status(payload: bytes) -> dict:
+    """SCAN status, or the payload of its event."""
+    state, flags, position, channel, freq, deleted, skipped = struct.unpack(
+        SCAN_STATUS_FORMAT, payload)
+    return {
+        "state": SCAN_STATES[state] if state < len(SCAN_STATES) else state,
+        "list": "vfo" if flags & SCAN_FLAG_VFO else "channels",
+        "priority": bool(flags & SCAN_FLAG_PRIORITY),
+        "position": position,
+        "channel": None if channel == SCAN_NO_CHANNEL else channel + 1,
+        "rx_frequency": freq, "deleted": deleted, "skipped": skipped,
+    }
+
+
+def format_scan_status(st: dict) -> str:
+    if st["state"] == "idle":
+        return f"scan idle, {st['skipped']} channels marked to skip"
+    where = (f"channel {st['channel']}" if st["channel"] is not None
+             else f"entry {st['position']}")
+    prio = ", priority" if st["priority"] else ""
+    return (f"scan {st['state']} on {where} ({st['list']}{prio}), "
+            f"{st['rx_frequency'] / 1e6:.5f} MHz, {st['deleted']} deleted")
+
+
+def decode_scan_settings(payload: bytes) -> dict:
+    v = struct.unpack(SCAN_SETTINGS_FORMAT, payload)
+    resume, ptt, hang, dwell, lower, upper, guard = v[:7]
+    s = {"resume": SCAN_RESUMES[resume], "ptt": SCAN_PTTS[ptt],
+         "hang": hang / 1000, "dwell": dwell / 1000,
+         "lower": lower, "upper": upper, "guard": guard,
+         "priority_on_stop": bool(v[12])}
+    for name, ms in zip(SCAN_LISTEN_KINDS, v[7:12]):
+        s["listen_" + name] = ms
+    return s
+
+
+def encode_scan_settings(s: dict) -> bytes:
+    return struct.pack(SCAN_SETTINGS_FORMAT,
+                       SCAN_RESUMES.index(s["resume"]),
+                       SCAN_PTTS.index(s["ptt"]),
+                       round(s["hang"] * 1000), round(s["dwell"] * 1000),
+                       s["lower"], s["upper"], s["guard"],
+                       *(s["listen_" + k] for k in SCAN_LISTEN_KINDS),
+                       int(s["priority_on_stop"]))
+
+
+def mhz_to_hz(mhz: float) -> int:
+    return round(mhz * 1e6)
+
+
 def decode_data_event(payload: bytes) -> tuple[int, int, int, bool, bytes]:
     src, dst, sap, flags = struct.unpack("<IIBB", payload[:10])
     return src, dst, sap, bool(flags & 1), payload[10:]
@@ -780,6 +868,97 @@ def cmd_send_bursts(link: Link, args) -> None:
     print(f"sent {len(data) // DMR_BLOCK_BYTES} bursts")
 
 
+def parse_dual_status(payload: bytes) -> dict:
+    """Response of DUAL_STATUS, also the DUAL_WATCH event after its byte."""
+    (side, on, mode, away, last, count, quiet, interval, mem, index, rx, tx,
+     opmode) = struct.unpack("<BBBBBBHHBHIIB", payload[:22])
+    return {"side": "AB"[side & 1], "on": bool(on),
+            "mode": "stay" if mode else "switch", "away": bool(away),
+            "last": DUAL_EVENTS.get(last, last), "count": count,
+            "quiet_ms": quiet, "interval_ms": interval, "other_mem": bool(mem),
+            "other_index": index, "other_rx": rx, "other_tx": tx,
+            "other_mode": MODE_NAMES.get(opmode, opmode)}
+
+
+def format_dual_status(st: dict) -> str:
+    other = "AB"[st["side"] == "A"]
+    where = (f"channel {st['other_index'] + 1}" if st["other_mem"]
+             else "VFO")
+    return (f"side {st['side']} shown; dual watch "
+            f"{'on' if st['on'] else 'off'}, {st['mode']}, quiet "
+            f"{st['quiet_ms'] / 1000:g} s, interval "
+            f"{st['interval_ms'] / 1000:g} s; {other}: {where} "
+            f"{st['other_rx'] / 1e6:.5f} MHz {st['other_mode']}"
+            f"{', receiving there' if st['away'] else ''}; last change "
+            f"{st['last']} (#{st['count']})")
+
+
+DUAL_ALERTS = {"once": 0, "every": 1, "never": 2}
+DUAL_PTTS = {"shown": 0, "heard": 1}
+DUAL_SETTINGS_FORMAT = "<BBHHHHBB"
+
+
+def parse_dual_settings(payload: bytes) -> dict:
+    """Response of DUAL_GET: times in seconds, choices by name."""
+    on, mode, quiet, interval, hold, settle, alert, ptt = struct.unpack(
+        DUAL_SETTINGS_FORMAT, payload[:12])
+    names = {v: k for k, v in DUAL_ALERTS.items()}
+    return {"on": "on" if on else "off", "mode": "stay" if mode else "switch",
+            "quiet": quiet / 1000, "interval": interval / 1000,
+            "hold": hold / 1000, "settle": settle / 1000,
+            "alert": names.get(alert, "once"),
+            "ptt": "heard" if ptt else "shown"}
+
+
+def build_dual_settings(st: dict) -> bytes:
+    """Payload of DUAL_SET after the operation byte."""
+    return struct.pack(DUAL_SETTINGS_FORMAT, st["on"] == "on",
+                       DUAL_MODES[st["mode"]], round(st["quiet"] * 1000),
+                       round(st["interval"] * 1000), round(st["hold"] * 1000),
+                       round(st["settle"] * 1000), DUAL_ALERTS[st["alert"]],
+                       DUAL_PTTS[st["ptt"]])
+
+
+def format_dual_settings(st: dict) -> str:
+    return (f"dual watch {st['on']}, {st['mode']}, quiet {st['quiet']:g} s, "
+            f"interval {st['interval']:g} s, hold {st['hold']:g} s, settle "
+            f"{st['settle'] * 1000:g} ms, alert {st['alert']}, PTT while "
+            f"holding on the side {st['ptt']}")
+
+
+def cmd_dual(link: Link, args) -> None:
+    """A/B sides and dual watch."""
+    op = args.op
+    if op == "status":
+        st = parse_dual_status(link.command(CMD_DUAL_WATCH,
+                                            bytes([DUAL_STATUS])))
+        print(format_dual_status(st))
+    elif op in ("a", "b"):
+        link.command(CMD_DUAL_WATCH, bytes([DUAL_SELECT, op == "b"]))
+    elif op in ("on", "off"):
+        link.command(CMD_DUAL_WATCH, bytes([DUAL_ENABLE, op == "on"]))
+    elif op == "get":
+        print(format_dual_settings(parse_dual_settings(
+            link.command(CMD_DUAL_WATCH, bytes([DUAL_GET])))))
+    elif op == "set":
+        st = parse_dual_settings(link.command(CMD_DUAL_WATCH,
+                                              bytes([DUAL_GET])))
+        for name in ("on", "mode", "quiet", "interval", "hold", "settle",
+                     "alert", "ptt"):
+            value = getattr(args, name)
+            if value is not None:
+                st[name] = value
+        link.command(CMD_DUAL_WATCH, bytes([DUAL_SET])
+                     + build_dual_settings(st))
+    elif op == "monitor":
+        link.set_events(EVENTS_DUAL_WATCH)
+        print("dual watch changes, ctrl-C to stop", file=sys.stderr)
+        while True:
+            for event in next_events(link):
+                print_event(event, False)
+            sys.stdout.flush()
+
+
 def print_event(event: Event, show_spy: bool) -> None:
     now = time.strftime("%H:%M:%S")
     if event.type == EVT_MESSAGE:
@@ -797,6 +976,11 @@ def print_event(event: Event, show_spy: bool) -> None:
         kind = "start" if event.payload[0] == SSTV_START else "end"
         status = decode_sstv_status(event.payload[1:])
         print(f"{now} SSTV {kind}: {status.describe()}")
+    elif event.type == EVT_DUAL_WATCH:
+        st = parse_dual_status(event.payload[1:])
+        print(f"{now} dual watch "
+              f"{DUAL_EVENTS.get(event.payload[0], event.payload[0])}: "
+              f"{format_dual_status(st)}")
     elif event.type == EVT_SPY and show_spy:
         direction, kind, src, dst, fid, info = struct.unpack(
             "<BBIIBB", event.payload[:12])
@@ -809,6 +993,8 @@ def print_event(event: Event, show_spy: bool) -> None:
             bad = " bad CRC" if info & 0x80 else ""
             print(f"{now} {arrow} data burst type {info & 0x0F}{bad} "
                   f"{src} > {dst}: {frame.hex()}")
+    elif event.type == EVT_SCAN:
+        print(f"{now} {format_scan_status(decode_scan_status(event.payload))}")
 
 
 def cmd_monitor(link: Link, args) -> None:
@@ -1447,6 +1633,78 @@ def cmd_fox(link: Link, args) -> None:
         print(fox_text(parse_fox_state(fox_command(link, "get"))))
 
 
+def cmd_scan(link: Link, args) -> None:
+    action = args.action
+    if action == "status":
+        print(format_scan_status(decode_scan_status(
+            link.command(CMD_SCAN, bytes([SCAN_STATUS])))))
+    elif action == "start":
+        payload = bytes([SCAN_START, 0 if args.list == "mem" else 1])
+        if (args.lower is not None) or (args.upper is not None):
+            if (args.list != "vfo") or None in (args.lower, args.upper):
+                raise LinkError("edges need a vfo scan and both of them")
+            payload += struct.pack("<II", mhz_to_hz(args.lower),
+                                   mhz_to_hz(args.upper))
+        link.command(CMD_SCAN, payload)
+    elif action == "stop":
+        link.command(CMD_SCAN, bytes([SCAN_STOP]))
+    elif action == "delete":
+        link.command(CMD_SCAN, bytes([SCAN_DELETE]))
+    elif action == "skip":
+        ch = struct.pack("<H", args.channel - 1)
+        if args.value is not None:
+            link.command(CMD_SCAN, bytes([SCAN_SKIP_SET]) + ch
+                         + bytes([args.value == "on"]))
+        skip = link.command(CMD_SCAN, bytes([SCAN_SKIP_GET]) + ch)[0]
+        print(f"channel {args.channel} {'skipped' if skip else 'scanned'}")
+    elif action == "skip-clear":
+        link.command(CMD_SCAN, bytes([SCAN_SKIP_CLEAR]))
+    elif action == "settings":
+        s = decode_scan_settings(link.command(CMD_SCAN,
+                                              bytes([SCAN_SETTINGS_GET])))
+        keys = ("resume", "ptt", "hang", "dwell", "guard") + tuple(
+            "listen_" + k for k in SCAN_LISTEN_KINDS)
+        changes = {k: getattr(args, k) for k in keys
+                   if getattr(args, k) is not None}
+        if args.priority_on_stop is not None:
+            changes["priority_on_stop"] = args.priority_on_stop == 'yes'
+        for k in ("lower", "upper"):
+            if getattr(args, k) is not None:
+                changes[k] = mhz_to_hz(getattr(args, k))
+        if changes:
+            s.update(changes)
+            link.command(CMD_SCAN, bytes([SCAN_SETTINGS_SET])
+                         + encode_scan_settings(s))
+        edges = ("band of the VFO" if 0 in (s["lower"], s["upper"]) else
+                 f"{s['lower'] / 1e6:.4f} - {s['upper'] / 1e6:.4f} MHz")
+        print(f"resume {s['resume']}, hang {s['hang']:.1f} s, dwell "
+              f"{s['dwell']:.1f} s, PTT {s['ptt']}, VFO edges {edges}")
+        listen = ", ".join(f"{k} {s['listen_' + k]}" for k in
+                           SCAN_LISTEN_KINDS)
+        print(f"guard {s['guard']} ms, listen ms: {listen}, priority on a "
+              f"stop {'yes' if s['priority_on_stop'] else 'no'}")
+    elif action == "priority":
+        ch, interval = struct.unpack("<HB", link.command(
+            CMD_SCAN, bytes([SCAN_PRIORITY_GET])))
+        if (args.channel is not None) or (args.interval is not None):
+            if args.channel is not None:
+                ch = (SCAN_NO_CHANNEL if args.channel == "none"
+                      else int(args.channel) - 1)
+            if args.interval is not None:
+                interval = args.interval
+            link.command(CMD_SCAN, bytes([SCAN_PRIORITY_SET])
+                         + struct.pack("<HB", ch, interval))
+        name = "none" if ch == SCAN_NO_CHANNEL else f"channel {ch + 1}"
+        print(f"priority {name}, every {interval} s")
+    elif action == "watch":
+        link.set_events(EVENTS_SCAN)
+        print("scan events, ctrl-C to stop", file=sys.stderr)
+        while True:
+            for event in next_events(link):
+                print_event(event, False)
+            sys.stdout.flush()
+
+
 def cmd_crash(link: Link, args) -> None:
     print(link.command(CMD_CRASH_REPORT).decode(errors="replace"))
 
@@ -1929,6 +2187,71 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--period", type=int,
                    help="watch: ms between states sent (radio default 600)")
     p.set_defaults(func=cmd_fox)
+
+    p = sub.add_parser("scan", help="channel scan: status, start, stop, "
+                       "delete, skip, settings, priority, watch")
+    scan = p.add_subparsers(dest="action", required=True)
+    scan.add_parser("status", help="what the scan does")
+    q = scan.add_parser("start", help="start on the main screen of the list")
+    q.add_argument("list", choices=("mem", "vfo"))
+    q.add_argument("--lower", type=float, metavar="MHZ",
+                   help="VFO lower edge, saved in the settings")
+    q.add_argument("--upper", type=float, metavar="MHZ")
+    scan.add_parser("stop", help="end the scan, as ESC")
+    scan.add_parser("delete", help="leave the tuned channel out of this scan")
+    q = scan.add_parser("skip", help="show or mark a channel to skip")
+    q.add_argument("channel", type=int, help="channel number, from 1")
+    q.add_argument("value", nargs="?", choices=("on", "off"))
+    scan.add_parser("skip-clear", help="unmark every channel")
+    q = scan.add_parser("settings", help="show or change the scan settings")
+    q.add_argument("--resume", choices=SCAN_RESUMES)
+    q.add_argument("--ptt", choices=SCAN_PTTS,
+                   help="PTT while seeking: back to the start, or stay")
+    q.add_argument("--hang", type=float, metavar="S")
+    q.add_argument("--dwell", type=float, metavar="S")
+    q.add_argument("--lower", type=float, metavar="MHZ",
+                   help="VFO lower edge, 0 for the band")
+    q.add_argument("--upper", type=float, metavar="MHZ")
+    q.add_argument("--guard", type=int, metavar="MS",
+                   help="activity ignored after a retune, 20-300")
+    for k in SCAN_LISTEN_KINDS:
+        q.add_argument("--listen-" + k, type=int, metavar="MS",
+                       help=f"listening time on {k.upper()} channels, "
+                       "20-1000")
+    q.add_argument("--priority-on-stop", choices=("yes", "no"),
+                   help="look at the priority while stopped too")
+    q = scan.add_parser("priority", help="show or set the priority channel")
+    q.add_argument("channel", nargs="?", help="channel number, or none")
+    q.add_argument("--interval", type=int, metavar="S", help="1 - 30 s")
+    scan.add_parser("watch", help="print the scan stops and resumes")
+    p.set_defaults(func=cmd_scan)
+    p = sub.add_parser("dual", help="A/B sides and dual watch: status, show "
+                       "side a or b, on, off, get or set the settings, "
+                       "monitor the changes")
+    p.add_argument("op", choices=["status", "a", "b", "on", "off", "get",
+                                  "set", "monitor"])
+    p.add_argument("--on", choices=["on", "off"], help="set: dual watch")
+    p.add_argument("--mode", choices=list(DUAL_MODES),
+                   help="set: on a signal on the other side, switch to it "
+                   "or stay and beep")
+    p.add_argument("--quiet", type=float,
+                   help="set: seconds the side shown is quiet before peeks "
+                   "(0.5-10, 0.1 steps)")
+    p.add_argument("--interval", type=float,
+                   help="set: seconds between peeks (0.5-10, 0.1 steps)")
+    p.add_argument("--hold", type=float,
+                   help="set: switch mode, seconds on the other side after "
+                   "its signal drops (0.5-10, 0.1 steps)")
+    p.add_argument("--settle", type=float,
+                   help="set: seconds after a retune before the receiver is "
+                   "trusted (0.03-0.5, 0.01 steps)")
+    p.add_argument("--alert", choices=list(DUAL_ALERTS),
+                   help="set: stay mode, beep once per signal, on every "
+                   "peek, or never")
+    p.add_argument("--ptt", choices=list(DUAL_PTTS),
+                   help="set: PTT while holding the other side transmits on "
+                   "the side shown, or on the side heard")
+    p.set_defaults(func=cmd_dual)
 
     p = sub.add_parser("power", help="set the TX power, in mW")
     p.add_argument("mw", type=int)

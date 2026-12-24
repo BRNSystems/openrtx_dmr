@@ -13,6 +13,8 @@
 #include <stdio.h>
 #include <stdint.h>
 #include "ui/ui_default.h"
+#include "ui/ui_scan.h"
+#include "ui/ui_dual.h"
 #include <string.h>
 #include "ui/ui_strings.h"
 #include "core/utils.h"
@@ -86,14 +88,21 @@ void _ui_drawMainBackground()
 
 void _ui_drawMainTop(ui_state_t * ui_state)
 {
+    bool middleUsed = false;
+#ifdef CONFIG_DUAL_WATCH
+    // Both sides in the middle of the top bar, in place of the clock
+    middleUsed = ui_dualDrawTop();
+#endif
 #ifdef CONFIG_RTC
     // Print clock on top bar
     datetime_t local_time = utcToLocalTime(last_state.time,
                                            last_state.settings.utc_timezone);
-    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-              color_white, "%02d:%02d:%02d", local_time.hour,
-              local_time.minute, local_time.second);
+    if (middleUsed == false)
+        gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+                  color_white, "%02d:%02d:%02d", local_time.hour,
+                  local_time.minute, local_time.second);
 #endif
+    (void)middleUsed;
     // If the radio has no built-in battery, print input voltage
 #ifdef CONFIG_BAT_NONE
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_RIGHT,
@@ -116,6 +125,15 @@ void _ui_drawMainTop(ui_state_t * ui_state)
     if (ui_state->input_locked == true)
       gfx_drawSymbol(layout.top_pos, layout.top_symbol_size, TEXT_ALIGN_LEFT,
                      color_white, SYMBOL_LOCK);
+#ifdef CONFIG_SCAN
+    if (ui_scanRunning()) {
+        point_t scanPos = { layout.top_pos.x, layout.top_pos.y - 2 };
+        if (ui_state->input_locked == true)
+            scanPos.x += layout.top_h;
+        gfx_print(scanPos, FONT_SIZE_6PT, TEXT_ALIGN_LEFT, color_white,
+                  ui_scanOnPriority() ? "SCAN P" : "SCAN");
+    }
+#endif
 }
 
 void _ui_drawBankChannel()

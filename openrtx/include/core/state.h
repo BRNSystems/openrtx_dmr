@@ -12,11 +12,15 @@
 #include <pthread.h>
 #include <stdbool.h>
 #include "core/cps.h"
+#include "core/dualwatch.h"
 #include "core/gps.h"
 #include "core/foxhunt.h"
 #include "hwconfig.h"
 #ifdef CONFIG_DMR
 #include "protocols/data/dmr_sms.h"
+#endif
+#ifdef CONFIG_SCAN
+#include "core/scan.h"
 #endif
 
 #define M17_SMS_TEXT_MAX 64 ///< Longest M17 text message, M17::SmsPacket.
@@ -99,6 +103,18 @@ typedef struct {
     uint32_t messengerDestination;              // RTTY ID or POCSAG RIC
     char messengerDestinationCall[10];          // APRS addressee
     char messengerText[MESSENGER_TEXT_MAX + 1]; // Message to send
+#endif
+#ifdef CONFIG_SCAN
+    struct scanReport scanReport; // The scan, for the host link
+#endif
+#ifdef CONFIG_DUAL_WATCH
+    struct dualSide dualOther; // Side not shown, core/dualwatch.h
+    uint8_t dualSideB   : 1,   // The side shown is B
+            dualAway    : 1,   // The receiver is on the side not shown
+            dualRequest : 2,   // From the host link, enum dualRequest
+            _reserved   : 4;
+    uint8_t dualEvent;         // Last change, enum dualEvent
+    uint8_t dualGeneration;    // Counts the changes
 #endif
 } state_t;
 

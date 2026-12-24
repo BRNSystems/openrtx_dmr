@@ -428,6 +428,37 @@ scripts/rtxctl.py fox set --volume 50 --top -60 --beep-period 300
 scripts/rtxctl.py fox watch --period 200
 ```
 
+### 2.11c Channel scan
+
+```sh
+./scripts/rtxctl.py scan start mem         # on the MEM screen
+./scripts/rtxctl.py scan start vfo --lower 144 --upper 146
+./scripts/rtxctl.py scan watch             # stops and resumes
+./scripts/rtxctl.py scan skip 3 on         # leave channel 3 out
+./scripts/rtxctl.py scan priority 1 --interval 2
+./scripts/rtxctl.py scan settings --resume time --dwell 5 --ptt stay
+./scripts/rtxctl.py scan stop
+```
+
+Channel numbers are from 1, as in the channel list. On the radio, `*` on
+a main screen starts the scan; in the channel list `*` marks a channel to
+skip (`x`) and `#` makes it the priority channel (`P`).
+
+### 2.11d A/B sides and dual watch
+
+On the radio MONI + `*` shows the other side and MONI + `#` turns dual watch
+on or off; its settings are at the end of Settings > Radio. Over USB:
+
+```sh
+scripts/rtxctl.py dual b                    # show side B
+scripts/rtxctl.py freq 433.5                # SET_FREQ edits the side shown
+scripts/rtxctl.py dual a
+scripts/rtxctl.py dual set --on on --mode stay --quiet 3 --interval 1.5
+scripts/rtxctl.py dual set --hold 2 --settle 0.09 --alert once --ptt shown
+scripts/rtxctl.py dual status               # sides, settings, receiving where
+scripts/rtxctl.py dual monitor              # print each change (event 0x4B)
+```
+
 ### 2.12 Memory use of a build
 
 ```sh
@@ -587,6 +618,8 @@ widens the mask to u32, keeping a one-byte payload valid.
 | 0x31 | NVM_READ | area u8, offset u32, length u16 (1–512) | the bytes |
 | 0x32 | NVM_ERASE | area u8, offset u32 (erase-unit aligned) | — (ENOTSUP without erase, EBUSY in TX) |
 | 0x33 | NVM_WRITE | area u8, offset u32, bytes (1–256) | — (ENOTSUP if read only, EBUSY in TX) |
+| 0x60 | SCAN | op u8, then the op's payload (below) | the op's response (ENOTSUP without `CONFIG_SCAN`) |
+| 0x61 | DUAL_WATCH | op u8, then: 0 STATUS —; 1 SELECT side u8 (0 A, 1 B); 2 ENABLE on u8; 3 GET —; 4 SET the GET layout (12 B, or its first 6) | STATUS: see 3.5; GET: see 3.5; others — (ENOTSUP without `CONFIG_DUAL_WATCH`) |
 | 0x62 | SCOPE | op u8, then by operation (below) | by operation |
 | 0x63 | FOX_HUNT | op u8, then by operation (below) | by operation |
 | 0x64 | SSTV | op u8, then: 0x00 STATUS —; 0x01 ROW row u8; 0x02 GET_SETTINGS —; 0x03 SET_SETTINGS speaker u8, TX source u8 | STATUS: SSTV status (below); ROW: SSTV status, then that screen row as 160 × RGB565 u16; GET_SETTINGS: speaker u8 (0/1), TX source u8 (0 test card, 1 screen); SET_SETTINGS: — (ENOTSUP without SSTV receive) |
@@ -676,6 +709,30 @@ Notes:
 - The scope never transmits: PTT on the radio closes it first. The fox hunt
   is receive only too.
 
+SCAN operations (`core/hostlink_scan.h`); channels are indexes from 0,
+times in ms, frequencies in Hz:
+
+| Op | Name | Payload | Response after status |
+|---|---|---|---|
+| 0x00 | STATUS | — | scan status (14 B, below) |
+| 0x01 | START | list u8 (0 channels, 1 VFO); VFO only: lower u32, upper u32 (both 0: the band) | — (EPERM off that list's main screen, EBUSY in TX or while scanning, ERANGE edge out of band) |
+| 0x02 | STOP | — | — as ESC (EPERM if no scan) |
+| 0x03 | DELETE | — | — nuisance delete, as `*` (EPERM if no scan) |
+| 0x04 | SKIP_GET | channel u16 | skip u8 |
+| 0x05 | SKIP_SET | channel u16, skip u8 | — (ENOSPC: 32 channels marked) |
+| 0x06 | SKIP_CLEAR | — | — |
+| 0x07 | SETTINGS_GET | — | resume u8 (0 carrier, 1 time, 2 never), PTT u8 (0 start, 1 stay), hang u16, dwell u16, lower u32, upper u32, guard u16, listen FM, FM with tone, DMR, M17, YSF 5 × u16, priority on a stop u8 (27 B) |
+| 0x08 | SETTINGS_SET | as SETTINGS_GET's response | — (ERANGE: hang 500–10000, dwell 1000–25000 in 100 ms steps, guard 20–300 and listen 20–1000 in 10 ms steps, edges 0 or in band) |
+| 0x09 | PRIORITY_GET | — | channel u16 (0xFFFF none), interval u8 s |
+| 0x0A | PRIORITY_SET | channel u16 (0xFFFF none), interval u8 (1–30 s) | — (ERANGE) |
+
+Scan status, `<BBIHIBB`: state u8 (0 idle, 1 seeking, 2 stopped), flags
+u8 (bit 0 VFO list, bit 1 on the priority channel, bit 2 idle and a
+channel scan can start, bit 3 idle and a VFO scan can start), position
+u32, channel u16 (0xFFFF in a VFO scan), RX frequency u32, deleted u8,
+channels marked to skip u8. START, STOP and DELETE are run by the UI
+within 25 ms; read STATUS or wait for the SCAN event to see the result.
+
 ### 3.4 Events
 
 | Code | Event | Mask bit | Payload |
@@ -686,9 +743,11 @@ Notes:
 | 0x43 | SPY | 0x04 | direction u8, kind u8, source u32, destination u32, FID u8, info u8, frame |
 | 0x44 | SCREEN | 0x08 | see 3.5 |
 | 0x45 | AUDIO | 0x10 | 160 × s16, 8 kHz |
+| 0x46 | SCAN | 0x20 | scan status (3.3), when the scan stops, resumes or ends |
 | 0x47 | SCOPE | SCOPE op 6 | a new full sweep, as SCOPE READ; at most one per period (200 ms) |
 | 0x48 | FOX_HUNT | FOX_HUNT op 5 | fox hunt state, as FOX_HUNT GET; every period (600 ms) while open |
 | 0x49 | SSTV | always | kind u8 (0 picture start, 1 end), SSTV status (3.3) |
+| 0x4B | DUAL_WATCH | 0x40 | change u8 (0 side shown, 1 holding the other side, 2 back home, 3 signal heard on the other side, 4 on/off or settings), then the DUAL_WATCH STATUS layout |
 | 0x4C | C6000 | 0x80 | the C6000 STATUS payload, when a symbol TX or an FM copy starts or ends, or the copy restarts |
 
 - MESSAGE covers every messenger transport, not only DMR.
@@ -770,6 +829,21 @@ firmware before the variants sends the first 30):
 | top index, top | u8, i8 | dBm of the highest pitch |
 | period index, period | u8, u16 | ms between beeps |
 | event period | u16 | ms between FOX_HUNT events |
+
+**DUAL_WATCH STATUS** (22 bytes, `<BBBBBBHHBHIIB`): side shown u8 (0 A,
+1 B), dual watch on u8, mode u8 (0 switch, 1 stay), receiver on the other
+side u8, last change u8 (as the event), changes counted u8, quiet time u16
+ms, interval u16 ms, then the other side: memory channel u8, channel index
+u16, RX u32 Hz, TX u32 Hz, mode u8 (3.6).
+
+**DUAL_WATCH GET / SET** (12 bytes, `<BBHHHHBB`): on u8, mode u8, quiet
+time u16 ms, interval u16 ms, hold time u16 ms (switch mode, after the
+signal drops), settling time u16 ms (after a retune), alert u8 (stay mode:
+0 once per signal, 1 every peek, 2 never), PTT while holding u8 (0 on the
+side shown, 1 on the side heard). Quiet, interval and hold are 500–10000 in
+steps of 100, settling 30–500 in steps of 10 (ERANGE outside); SET of 6
+bytes keeps the last four. SELECT takes effect once the radio is on a main
+screen.
 
 **SCREEN event:** format u8, width u16, height u16, first row u16, rows u8,
 then the rows:

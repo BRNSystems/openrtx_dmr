@@ -19,6 +19,8 @@
 #include "core/crc.h"
 #include "core/cps.h"
 #include "core/rssi.h"
+#include "core/scan.h"
+#include "core/dualwatch.h"
 #include "rtx/rtx.h"
 
 // Settings and VFO are saved once a change has been stable this long
@@ -77,6 +79,11 @@ void state_init()
                        &state.settings.rssiOffsetUhf);
 #endif
 
+#ifdef CONFIG_SCAN
+    // A block saved before the scan settings existed
+    scan_checkSettings(&state.settings);
+#endif
+
     /*
      * Try loading VFO configuration from nonvolatile memory and default to sane
      * values in case of failure.
@@ -87,6 +94,17 @@ void state_init()
     }
 
     cps_checkTones(&state.channel);
+
+#ifdef CONFIG_DUAL_WATCH
+    // A block saved before dual watch existed; side B starts on its VFO
+    dualwatch_checkSettings(&state.settings);
+    memset(&state.dualOther, 0x00, sizeof(state.dualOther));
+    state.dualOther.channel = state.settings.dualVfoB;
+    state.dualOther.vfo = state.settings.dualVfoB;
+    state.dualSideB = 0;
+    state.dualAway = 0;
+    state.dualRequest = DUAL_REQUEST_NONE;
+#endif
 
 #ifdef ENABLE_STDIO
     bootSettingsRet = settingsRet;

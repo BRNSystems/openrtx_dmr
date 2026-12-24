@@ -15,6 +15,7 @@
 #include "core/scope.h"
 #include "core/foxhunt.h"
 #include "interfaces/chip_modem.h"
+#include "core/cps.h"
 
 typedef enum
 {
@@ -54,6 +55,18 @@ enum toneTailTime {
     TONE_TAIL_STEP_MS    = 50,
     TONE_TAIL_DEFAULT_MS = 200,
 };
+
+/**
+ * Channels the scan can mark to skip while the settings hold them
+ * (core/scan_skip.h).
+ */
+#define SCAN_SKIP_SLOTS 32
+
+/**
+ * Listening times of the scan in the settings, one per enum scanListenKind
+ * (core/scan.h).
+ */
+#define SCAN_LISTEN_SLOTS 5
 
 typedef struct
 {
@@ -135,6 +148,30 @@ typedef struct
              chip_dibits     : 2,        // Modem symbol bits, enum chipDibits
              chip_timeout    : 2,        // Modem stall time, enum chipTimeout
              _reserved8      : 2;
+    uint8_t scanResume      : 2,         // enum scanResume, core/scan.h
+            scanPtt         : 1,         // enum scanPtt, core/scan.h
+            scanPriorityOnStop : 1,      // Priority looks on a stop too
+            _reserved9      : 4;
+    uint8_t scanHang;                    // Scan hang time, 100 ms units
+    uint8_t scanDwell;                   // Scan dwell time, 100 ms units
+    uint32_t scanLower;                  // VFO scan lower edge, Hz
+    uint32_t scanUpper;                  // VFO scan upper edge, Hz
+    uint16_t scanPriority;               // Priority channel + 1, 0: none
+    uint8_t scanPriorityTime;            // Priority look interval, s
+    uint16_t scanSkip[SCAN_SKIP_SLOTS];  // Skipped channels + 1, 0: free
+    uint8_t scanGuard;                   // Ignore activity after a retune, 10 ms
+    uint8_t scanListen[SCAN_LISTEN_SLOTS]; // enum scanListenKind, 10 ms
+    uint8_t dualWatch       : 1,         // Dual watch on
+            dualMode        : 1,         // enum dualMode, core/dualwatch.h
+            _reserved10     : 6;
+    uint8_t dualQuiet;                   // Home quiet before peeks, 100 ms
+    uint8_t dualInterval;                // Time between peeks, 100 ms
+    channel_t dualVfoB;                  // VFO of side B
+    uint8_t dualHang;                    // Hold after the signal, 100 ms
+    uint8_t dualGuard;                   // Settling after a retune, 10 ms
+    uint8_t dualAlert       : 2,         // enum dualAlert, core/dualwatch.h
+            dualPtt         : 1,         // enum dualPtt, core/dualwatch.h
+            _reserved11     : 5;
 }
 __attribute__((packed)) settings_t;
 
@@ -243,6 +280,34 @@ static const settings_t default_settings =
     CHIP_IDLE_ALTERNATE,          // Modem idle symbols
     CHIP_DIBITS_ETSI,             // Modem symbol bits
     CHIP_TIMEOUT_200MS,           // Modem stall time
+    0,                            // not used
+    0,                            // Scan resumes when the carrier drops
+    0,                            // PTT while seeking: back to the start
+    1,                            // Priority looks on a stop too
+    0,                            // not used
+    20,                           // Scan hang time 2 s
+    50,                           // Scan dwell time 5 s
+    0,                            // VFO scan edges not set: the VFO's band
+    0,
+    0,                            // No priority channel
+    2,                            // Priority look every 2 s
+    { 0 },                        // No skipped channel
+    9,                            // Scan guard 90 ms
+    { 6, 25, 36, 16, 20 },        // Listen FM, tone, DMR, M17, YSF (10 ms)
+    0,                            // Dual watch off
+    0,                            // Dual watch switches to a signal on B
+    0,                            // not used
+    30,                           // Dual watch quiet time 3 s
+    15,                           // Dual watch peek interval 1.5 s
+    {                             // Side B VFO: set from the hardware bands
+        0, 0, 0, 0, 0, 0, 0, 0, 0, "", "",
+        { 0, 0, 0, 0, 0 },
+        { { 0, 0, 0, 0, 0, 0, 0 } },
+    },
+    20,                           // Dual watch holds 2 s after the signal
+    9,                            // Dual watch settling time 90 ms
+    0,                            // Dual watch alerts once per signal
+    0,                            // PTT while holding: TX on the side shown
     0,                            // not used
 };
 

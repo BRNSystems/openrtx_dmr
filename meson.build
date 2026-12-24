@@ -49,6 +49,9 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/rssi.c',
                'openrtx/src/core/scope.c',
                'openrtx/src/core/foxhunt.c',
+               'openrtx/src/core/scan.c',
+               'openrtx/src/core/scan_skip.c',
+               'openrtx/src/core/dualwatch.c',
                'openrtx/src/core/datetime.c',
                'openrtx/src/core/openrtx.c',
                'openrtx/src/core/audio_codec.c',
@@ -119,6 +122,8 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_scope.c',
                   'openrtx/src/ui/default/ui_foxhunt.c',
                   'openrtx/src/ui/default/ui_scope_settings.c',
+                  'openrtx/src/ui/default/ui_scan.c',
+                  'openrtx/src/ui/default/ui_dual.c',
                   'openrtx/src/ui/default/ui_strings.c']
 
 ui_src_module17 = ['openrtx/src/ui/module17/ui.c',
@@ -405,6 +410,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/hostlink_nvm.c',
              'openrtx/src/core/hostlink_scope.c',
              'openrtx/src/core/hostlink_foxhunt.c',
+             'openrtx/src/core/hostlink_scan.c',
              'openrtx/src/core/slip.c']
 
 linux_inc = ['platform/targets/linux',
@@ -517,6 +523,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/hostlink_nvm.c',
                'openrtx/src/core/hostlink_scope.c',
                'openrtx/src/core/hostlink_foxhunt.c',
+               'openrtx/src/core/hostlink_scan.c',
                'openrtx/src/core/slip.c',
                'openrtx/src/rtx/OpMode_DMR.cpp',
                'openrtx/src/rtx/OpMode_DMR2.cpp',
@@ -1546,6 +1553,14 @@ foxhunt_test = executable('foxhunt_test',
                          sources : unit_test_src + ['tests/unit/foxhunt.cpp'],
                          kwargs  : unit_test_opts)
 
+scan_test = executable('scan_test',
+                      sources : unit_test_src + ['tests/unit/scan.cpp'],
+                      kwargs  : unit_test_opts)
+
+dualwatch_test = executable('dualwatch_test',
+                      sources : unit_test_src + ['tests/unit/dualwatch.cpp'],
+                      kwargs  : unit_test_opts)
+
 tx_power_test = executable('tx_power_test',
                            sources : unit_test_src + ['tests/unit/tx_power.cpp'],
                            kwargs  : unit_test_opts)
@@ -1613,6 +1628,8 @@ test('RSSI and Squelch Test', rssi_test)
 test('Band Scope Test', scope_test)
 test('GPS Distance Test', gps_distance_test)
 test('Fox Hunt Test', foxhunt_test)
+test('Scan Engine Test', scan_test)
+test('Dual Watch Test', dualwatch_test)
 test('POCSAG codec Test', pocsag_test)
 test('RTTY encoder Test', rtty_test)
 test('RTTY SMS framing Test', rtty_sms_test)
