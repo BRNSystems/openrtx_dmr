@@ -18,6 +18,8 @@
 #include "protocols/YSF/Modulator.hpp"
 #include "OpMode.hpp"
 
+#include <memory>
+
 /**
  * Yaesu System Fusion voice, V/D mode 2 (DN): C4FM through the software
  * modem, as M17, and AMBE+2 through the DMR codec thread (core/dmr_codec.h),
@@ -122,10 +124,18 @@ private:
      */
     void publishCall(rtxStatus_t *const status);
 
-    YSF::Modulator modulator;                   ///< C4FM modulator.
-    YSF::Demodulator demodulator;               ///< C4FM demodulator.
-    YSF::FrameEncoder encoder;                  ///< Frames sent.
-    YSF::FrameDecoder decoder;                  ///< Frames received.
+    /**
+     * Modem and frame coding, about 2.8 KB: on the heap while the mode is
+     * enabled, rather than in the static mode object.
+     */
+    struct SignalChain {
+        YSF::Modulator modulator;     ///< C4FM modulator.
+        YSF::Demodulator demodulator; ///< C4FM demodulator.
+        YSF::FrameEncoder encoder;    ///< Frames sent.
+        YSF::FrameDecoder decoder;    ///< Frames received.
+    };
+
+    std::unique_ptr<SignalChain> chain;         ///< While enabled.
     std::array<YSF::ambe_t, YSF::BLOCKS> voice; ///< Voice of a frame sent.
     pathId rxAudioPath;                         ///< Speaker, while receiving.
     pathId txAudioPath;                         ///< Microphone, while sending.

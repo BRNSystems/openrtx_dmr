@@ -12,6 +12,7 @@
 #include "core/state.h"
 #include "rtx/OpMode_YSF.hpp"
 #include <cstring>
+#include <new>
 
 using namespace YSF;
 
@@ -63,14 +64,19 @@ OpMode_YSF::~OpMode_YSF()
 
 void OpMode_YSF::enable()
 {
+    // Held while the mode is enabled; without it the mode stays off
+    chain.reset(new (std::nothrow) SignalChain());
+    if (!chain)
+        return;
+
     codecOk = (dmrCodec_init(&ambe_ops) == 0);
 #ifdef CONFIG_YSF_CHIP
-    modulator.setChipPath(chipPath);
-    demodulator.setChipPath(chipPath);
+    chain->modulator.setChipPath(chipPath);
+    chain->demodulator.setChipPath(chipPath);
 #endif
-    modulator.init();
-    demodulator.init();
-    decoder.reset();
+    chain->modulator.init();
+    chain->demodulator.init();
+    chain->decoder.reset();
     startRx = true;
     startTx = false;
     callActive = false;
@@ -89,8 +95,8 @@ void OpMode_YSF::disable()
     rxAudioPath = -1;
     txAudioPath = -1;
     radio_disableRtx();
-    modulator.terminate();
-    demodulator.terminate();
+    // The destructors terminate the modulator and the demodulator
+    chain.reset();
     platform_ledOff(GREEN);
     platform_ledOff(RED);
 }
@@ -105,14 +111,14 @@ void OpMode_YSF::chipSettings(const rtxStatus_t *const status)
         enable();
     }
 
-    if (chipPath == false)
+    if ((chain == nullptr) || (chipPath == false))
         return;
 
     const hwInfo_t *hwinfo = platform_getHwInfo();
     const bool vhf = (status->rxFrequency <= (hwinfo->vhf_maxFreq * 1000000U));
     invertTxPhase = (status->chipTxInvert != 0);
     invertRxPhase = (vhf ? status->chipRxInvVhf : status->chipRxInvUhf) != 0;
-    demodulator.setChipGain(status->chipRxGain);
+    chain->demodulator.setChipGain(status->chipRxGain);
 }
 #endif
 
@@ -129,8 +135,16 @@ void OpMode_YSF::update(rtxStatus_t *const status, const bool newCfg)
     // The radio's own modem: inverted as set, by default not at all
     chipSettings(status);
 #endif
+
+    // Out of memory when the mode was enabled, or re-enabled above
+    if (!chain) {
+        status->opStatus = OFF;
+        sleepFor(0, 30);
+        return;
+    }
+
 #ifdef CONFIG_DEVIATION_SETTINGS
-    modulator.setDeviation(status->ysfDeviationHz);
+    chain->modulator.setDeviation(status->ysfDeviationHz);
 #endif
 
     switch (status->opStatus) {
@@ -180,16 +194,16 @@ void OpMode_YSF::offState(rtxStatus_t *const status)
 void OpMode_YSF::rxState(rtxStatus_t *const status)
 {
     if (startRx) {
-        demodulator.startBasebandSampling();
+        chain->demodulator.startBasebandSampling();
         radio_enableRx();
         startRx = false;
     }
 
-    if (demodulator.update(invertRxPhase)) {
-        const frame_t &frame = demodulator.frame();
+    if (chain->demodulator.update(invertRxPhase)) {
+        const frame_t &frame = chain->demodulator.frame();
 
-        if (decoder.decode(frame)) {
-            switch (decoder.fich().frameType()) {
+        if (chain->decoder.decode(frame)) {
+            switch (chain->decoder.fich().frameType()) {
                 case FrameType::HEADER:
                     endCall(status);
                     callActive = true;
@@ -198,7 +212,7 @@ void OpMode_YSF::rxState(rtxStatus_t *const status)
                 case FrameType::COMMUNICATIONS:
                     callActive = true;
                     publishCall(status);
-                    if (decoder.fich().dataType() == DataType::VD_MODE2)
+                    if (chain->decoder.fich().dataType() == DataType::VD_MODE2)
                         playVoice(frame);
                     break;
                 case FrameType::TERMINATOR:
@@ -210,15 +224,15 @@ void OpMode_YSF::rxState(rtxStatus_t *const status)
         }
     }
 
-    status->rxActivity = demodulator.isLocked();
+    status->rxActivity = chain->demodulator.isLocked();
 
     // The signal is gone: let the decoder play what is queued, then stop
-    if (callActive && (demodulator.isLocked() == false)
+    if (callActive && (chain->demodulator.isLocked() == false)
         && (dmrCodec_queued() == 0))
         endCall(status);
 
     if (platform_getPttStatus() && (status->txDisable == 0)) {
-        demodulator.stopBasebandSampling();
+        chain->demodulator.stopBasebandSampling();
         endCall(status);
         status->opStatus = OFF;
     }
@@ -236,14 +250,14 @@ void OpMode_YSF::txState(rtxStatus_t *const status)
 
     bool last = (platform_getPttStatus() == false) || (popVoice() == false);
     if (last == false) {
-        encoder.encodeVoice(frame, voice);
-        modulator.sendFrame(frame);
+        chain->encoder.encodeVoice(frame, voice);
+        chain->modulator.sendFrame(frame);
         return;
     }
 
-    encoder.encodeTerminator(frame);
-    modulator.sendFrame(frame);
-    modulator.stop();
+    chain->encoder.encodeTerminator(frame);
+    chain->modulator.sendFrame(frame);
+    chain->modulator.stop();
 
     dmrCodec_stop();
     audioPath_release(txAudioPath);
@@ -257,19 +271,19 @@ void OpMode_YSF::startTransmission(const rtxStatus_t *const status)
 {
     frame_t frame;
 
-    encoder.reset(status->source_address, DESTINATION, 0);
+    chain->encoder.reset(status->source_address, DESTINATION, 0);
 
     txAudioPath = audioPath_request(SOURCE_MIC, SINK_MCU, PRIO_TX);
     dmrCodec_startEncode(txAudioPath);
 
     radio_enableTx();
-    modulator.invertPhase(invertTxPhase);
-    modulator.start();
+    chain->modulator.invertPhase(invertTxPhase);
+    chain->modulator.start();
     // Frames of preamble, settings.ysfPreamble (default 2, as MMDVM's TX delay)
-    modulator.sendPreamble(state.settings.ysfPreamble);
+    chain->modulator.sendPreamble(state.settings.ysfPreamble);
 
-    encoder.encodeHeader(frame);
-    modulator.sendFrame(frame);
+    chain->encoder.encodeHeader(frame);
+    chain->modulator.sendFrame(frame);
 }
 
 bool OpMode_YSF::popVoice()
@@ -302,7 +316,7 @@ void OpMode_YSF::playVoice(const frame_t &frame)
 
     for (size_t i = 0; i < BLOCKS; i++) {
         ambe_t ambe;
-        decoder.decodeVoice(frame, i, ambe);
+        chain->decoder.decodeVoice(frame, i, ambe);
         dmrCodec_pushFrame(ambe.data());
     }
 }
@@ -313,7 +327,7 @@ void OpMode_YSF::endCall(rtxStatus_t *const status)
     dmrCodec_stop();
     audioPath_release(rxAudioPath);
     rxAudioPath = -1;
-    decoder.reset();
+    chain->decoder.reset();
 
 #ifdef CONFIG_YSF
     status->ysfRxActive = 0;
@@ -325,9 +339,9 @@ void OpMode_YSF::endCall(rtxStatus_t *const status)
 void OpMode_YSF::publishCall(rtxStatus_t *const status)
 {
 #ifdef CONFIG_YSF
-    callsignText(status->ysfRxSrc, decoder.source());
-    callsignText(status->ysfRxDst, decoder.destination());
-    status->ysfRxDgId = decoder.fich().dgId();
+    callsignText(status->ysfRxSrc, chain->decoder.source());
+    callsignText(status->ysfRxDst, chain->decoder.destination());
+    status->ysfRxDgId = chain->decoder.fich().dgId();
     status->ysfRxActive = 1;
 #else
     (void)status;

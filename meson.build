@@ -1505,6 +1505,17 @@ sstv_rx_test = executable('sstv_rx_test',
                           sources : unit_test_src + ['tests/unit/sstv_rx.cpp'],
                           kwargs  : unit_test_opts)
 
+# Data modes are off on Linux: this test builds the tree with APRS RX on
+opmode_heap_def = ['-DCONFIG_APRS', '-DCONFIG_DATA_RX', '-DCONFIG_RTTY',
+                   '-DCONFIG_POCSAG']
+opmode_heap_test = executable('opmode_heap_test',
+                              sources             : unit_test_src + ['tests/unit/opmode_heap.cpp'],
+                              c_args              : linux_c_args + opmode_heap_def,
+                              cpp_args            : linux_cpp_args + opmode_heap_def,
+                              include_directories : linux_inc,
+                              dependencies        : unit_test_opts['dependencies'],
+                              link_args           : linux_l_args)
+
 sms_history_test = executable('sms_history_test',
                               sources : unit_test_src + ['tests/unit/sms_history.cpp'],
                               kwargs  : unit_test_opts)
@@ -1667,6 +1678,7 @@ test('Hellschreiber and DTMF Test', hell_dtmf_test)
 test('SSTV Martin M1 Test', sstv_test)
 test('SSTV RX Test', sstv_rx_test)
 test('SMS history Test', sms_history_test)
+test('OpMode heap Test', opmode_heap_test)
 test('TX power levels Test', tx_power_test)
 test('DCS Test', dcs_test)
 test('RSSI and Squelch Test', rssi_test)

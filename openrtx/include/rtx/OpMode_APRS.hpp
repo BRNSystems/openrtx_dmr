@@ -65,7 +65,8 @@ private:
     bool encoderFinished;
     bool waitPttRelease;
 #ifdef CONFIG_DATA_RX
-    struct ax25_afsk_decoder decoder;
+    /// AFSK decoder state, about 11 KB: on the heap while the mode is enabled
+    std::unique_ptr<struct ax25_afsk_decoder> decoder;
     std::unique_ptr<stream_sample_t[]> rxBuffer;
     streamId rxStream;
     pathId rxPath;
