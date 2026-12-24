@@ -41,6 +41,17 @@ const uint32_t freq_steps[] = { 1000,  5000,  6250,  10000, 12500,
                                 15000, 20000, 25000, 50000, 100000 };
 const size_t n_freq_steps = sizeof(freq_steps) / sizeof(freq_steps[0]);
 
+/*
+ * A deviation from NVM, or its default when out of range.
+ */
+static uint16_t checkDeviation(const uint16_t hz, const uint16_t defaultHz)
+{
+    if ((hz < DEVIATION_MIN_HZ) || (hz > DEVIATION_MAX_HZ))
+        return defaultHz;
+
+    return hz;
+}
+
 void state_init()
 {
     pthread_mutex_init(&state_mutex, NULL);
@@ -96,6 +107,16 @@ void state_init()
     if (state.settings.brightness > 100) {
         state.settings.brightness = 100;
     }
+
+    // Fields added after a stored block read as whatever followed it
+    state.settings.m17_deviation_hz =
+        checkDeviation(state.settings.m17_deviation_hz, DEVIATION_M17_HZ);
+    state.settings.ysf_deviation_hz =
+        checkDeviation(state.settings.ysf_deviation_hz, DEVIATION_YSF_HZ);
+    state.settings.dmr_deviation_hz =
+        checkDeviation(state.settings.dmr_deviation_hz, DEVIATION_DMR_HZ);
+    if (state.settings.chip_rx_gain == 0)
+        state.settings.chip_rx_gain = CHIP_RX_GAIN_DEFAULT;
 }
 
 void state_terminate()

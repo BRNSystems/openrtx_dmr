@@ -365,13 +365,12 @@ static bool symbolPaArmed;
  * Outer symbol deviation: M17 2400 Hz; System Fusion 2700 Hz, as the MCU
  * path sends it (YSF::Modulator). Through the chip, C4FM targets the
  * deviation divided by 0.946 (modem-hrc6000.md 10.3, docs/hardware-facts.md
- * section 4). Set from the host link until the next restart.
+ * section 4). Set from the host link until the next restart, within
+ * DEVIATION_MIN_HZ and DEVIATION_MAX_HZ (core/settings.h).
  */
 static constexpr uint16_t M17_DEVIATION_HZ = 2400;
 static constexpr uint16_t YSF_DEVIATION_HZ = 2700;
 static constexpr uint32_t C4FM_CORRECTION = 946; ///< Per mille.
-static constexpr uint16_t DEVIATION_MIN_HZ = 500;
-static constexpr uint16_t DEVIATION_MAX_HZ = 5000;
 static uint16_t m17Deviation = M17_DEVIATION_HZ;
 static uint16_t ysfDeviation = YSF_DEVIATION_HZ;
 

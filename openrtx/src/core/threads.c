@@ -178,6 +178,25 @@ void *ui_threadFunc(void *arg)
             rtx_cfg.cwCarrierKeying =
                 state.settings.cw_keying != CW_KEYING_AUDIO;
             rtx_cfg.pulsePaHold = state.settings.pulse_pa_hold;
+#ifdef CONFIG_DEVIATION_SETTINGS
+            rtx_cfg.m17DeviationHz = state.settings.m17_deviation_hz;
+            rtx_cfg.ysfDeviationHz = state.settings.ysf_deviation_hz;
+            rtx_cfg.dmrDeviationHz = state.settings.dmr_deviation_hz;
+#endif
+#ifdef CONFIG_CHIP_MODEM
+#ifdef CONFIG_CHIP_MODEM_ONLY
+            rtx_cfg.chipPath = 1;   // No other path for M17 and YSF
+#else
+            rtx_cfg.chipPath = state.settings.chip_path;
+#endif
+            rtx_cfg.chipRxInvVhf = state.settings.chip_rx_inv_vhf;
+            rtx_cfg.chipRxInvUhf = state.settings.chip_rx_inv_uhf;
+            rtx_cfg.chipTxInvert = state.settings.chip_tx_invert;
+            rtx_cfg.chipRxGain = state.settings.chip_rx_gain;
+            rtx_cfg.chipIdle = state.settings.chip_idle;
+            rtx_cfg.chipDibits = state.settings.chip_dibits;
+            rtx_cfg.chipTimeout = state.settings.chip_timeout;
+#endif
             rtx_cfg.smsTxRequest = state.smsTxRequest;
             state.smsTxRequest = SMS_TX_REQUEST_NONE;
 

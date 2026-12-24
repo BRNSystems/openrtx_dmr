@@ -30,6 +30,9 @@ enum Mod17Flags {
 /* Host link on a pseudo-terminal, see platform/mcu/x86_64/drivers/usb_vcom.c */
 #define CONFIG_HOSTLINK
 
+/* Deviation of the digital modes set in the menu, core/settings.h */
+#define CONFIG_DEVIATION_SETTINGS
+
 #ifdef __cplusplus
 }
 #endif

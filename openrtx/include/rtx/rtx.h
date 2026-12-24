@@ -115,6 +115,23 @@ typedef struct
 #ifdef CONFIG_CW
     char cwRxText[53];                /**< Decoded CW text               */
 #endif
+#ifdef CONFIG_DEVIATION_SETTINGS
+    uint16_t m17DeviationHz;          /**< M17 outer deviation, Hz       */
+    uint16_t ysfDeviationHz;          /**< YSF outer deviation, Hz       */
+    uint16_t dmrDeviationHz;          /**< DMR outer deviation, Hz       */
+#endif
+#ifdef CONFIG_CHIP_MODEM
+    uint8_t  chipPath     : 1,        /**< M17/YSF through the modem     */
+             chipRxInvVhf : 1,        /**< Invert modem RX on VHF        */
+             chipRxInvUhf : 1,        /**< Invert modem RX on UHF        */
+             chipTxInvert : 1,        /**< Invert symbols to the modem   */
+             chipRxGain   : 3,        /**< Modem RX gain, 1 - 7          */
+             _chipUnused  : 1;
+    uint8_t  chipIdle     : 2,        /**< Idle symbols, enum chipIdle   */
+             chipDibits   : 2,        /**< Symbol bits, enum chipDibits  */
+             chipTimeout  : 2,        /**< Stall time, enum chipTimeout  */
+             _chipUnused2 : 2;
+#endif
 }
 rtxStatus_t;
 

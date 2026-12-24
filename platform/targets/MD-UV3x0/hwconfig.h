@@ -81,6 +81,9 @@ extern const struct Adc adc1;
 
 #if defined(CONFIG_M17_CHIP) || defined(CONFIG_YSF_CHIP)
 #define CONFIG_CHIP_MODEM /* interfaces/chip_modem.h */
+#ifndef CONFIG_MCU_AUDIO_MOD
+#define CONFIG_CHIP_MODEM_ONLY
+#endif
 #define CONFIG_HRC6000_SYMBOLS
 #define CONFIG_HRC6000_FMCOPY
 #define CONFIG_SYMBOL_TX_HALF 288
@@ -93,6 +96,9 @@ extern const struct Adc adc1;
 #ifdef CONFIG_YSF_CHIP
 #define CONFIG_YSF
 #endif
+
+/* Deviation of M17, YSF and DMR set in the menu, core/settings.h */
+#define CONFIG_DEVIATION_SETTINGS
 
 /* Device supports DMR mode (proof of concept, needs the TYT codec image) */
 #define CONFIG_DMR
