@@ -34,11 +34,57 @@ symbols. Nothing here writes the radio's flash, and nothing formats at boot.
 
 ## Resume here
 
-- Done: all of stage 1, committed; every commit builds and passes alone
-  (see "Bisectability" below).
-- In progress: nothing.
-- Next step: the user's answers to the open questions below, then the
-  review session against the references.
+Stage 2, from the user's answers of 2026-12-24 (see "Stage 2" below).
+
+- Done (committed, each built: Linux + `meson test`, ARM `mduv3x0p_mod`):
+  FS host link commands moved to 0x50-0x58 (history rewritten, no commit
+  uses 0x40), MDUV380_HOSTLINK.md 3.3a copied; log flush thread
+  (`6d08d3a0`), setting `log_flush_rx` (`262f5c0f`) and its radio menu
+  entry (`904f8dc9`); 16 MiB emulator flash (`f7be12a6`); codeplug files
+  backend `cps_io_fs.c` (`ca149862`); host link CPS_READ 0x59
+  (`9ef8b3f2`); MD-UV3x0 driver uses the files once migrated (`3af55b4f`);
+  inbox off the flash under a volume (`bc70aa61`); UI 3.5 KB and host link
+  4 KB stacks under CONFIG_FLASH_FS (`fc118bac`); CONFIG_FLASH_FS on the
+  MD-UV3x0 (`a0cf3154`).
+- In progress: host link FS_UNMOUNT (0x5A) and NVM erase/write refused on
+  the file system area while mounted, so `rtxctl restore` can go back to
+  stock.
+- Next steps, in order: `scripts: rtxctl`: backup manifest `verified`,
+  `export-codeplug`, `migrate --backup DIR --yes` (checks in "Stage 2"),
+  `fs-format` asks for `--backup` when no volume is mounted (not on the
+  emulator), `restore` unmounts first; tests in `test_rtxctl.py`. Then the
+  docs commit (specs, MDUV380_HOSTLINK.md 1 MiB -> 16 MiB, this file), an
+  emulator end-to-end run of the log thread and of `export-codeplug`, and
+  the per-commit bisect check of `89802ffc..m11-littlefs` again.
+- Mass storage: not started; stays the recorded next stage.
+
+## Stage 2
+
+Decisions taken here (user answers 2026-12-24, and where they left it to
+the session):
+
+- Flash budget accepted; littlefs unchanged.
+- Log flush in its own thread (`LOG_THREAD_STKSIZE` 3072): it sleeps on a
+  condition until a line is written, waits 5 s, waits again while
+  transmitting or (unless the setting allows it) while the squelch is open,
+  then flushes. `log_stop()` does the last flush at shutdown. Stack: 1840 B
+  deepest on Cortex-M4 (`log_flush` -> `lfs_rename` -> directory compact ->
+  SPI), measured with `-fstack-usage` and the objdump call graph, littlefs
+  and NVM function pointers added by hand, assert and kernel error paths
+  left out; about 2 KB with the thread entry and an exception frame.
+- `LFS_NAME_MAX` stays 63: the longest planned name,
+  `2026-12-23_1530_dmr.amb`, is 23 bytes, and the value cannot change after
+  the first format.
+- Codeplug files: `/cps/codeplug.rtxc` (RTXC, as `cps_io_libc.c`) and
+  `/cps/rxgroups.bin` (RTXC has no RX group lists). Unused TYT slots are
+  kept as empty records so indices stay valid. Opened per call, nothing
+  stays open.
+- The volume covers the whole 16 MB; no raw region is kept outside it. The
+  inbox at 0xF00000 stays in RAM while a volume is mounted, until the
+  storage branch moves it into files.
+- Stacks with the file system on the radio (measured the same way): UI
+  thread 2808 B deepest (a channel write through littlefs), host link
+  3048 B: raised to 3584 and 4096 under CONFIG_FLASH_FS.
 
 ## Bisectability (2026-12-24)
 
