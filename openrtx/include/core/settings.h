@@ -254,7 +254,8 @@ typedef struct
             sstv_keep      : 3,          // Pictures kept, sstvSave_keepCount()
             _reservedSv1   : 3;
     uint8_t screenshotKey  : 2,          // enum screenshotKey
-            _reservedFb1   : 6;
+            csvMerge       : 1,          // CSV import: 0 mirror, 1 merge
+            _reservedFb1   : 5;
 }
 __attribute__((packed)) settings_t;
 
@@ -462,6 +463,7 @@ static const settings_t default_settings =
     2,                            // 20 SSTV pictures kept
     0,                            // not used
     SCREENSHOT_KEY_F1,            // Screenshot with MONI and F1
+    0,                            // CSV import mirrors the files
     0,                            // not used
 };
 

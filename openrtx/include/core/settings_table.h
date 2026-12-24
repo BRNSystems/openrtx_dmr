@@ -237,6 +237,7 @@ enum settingId {
     SETTING_SSTV_SAVE,
     SETTING_SSTV_KEEP,
     SETTING_SCREENSHOT_KEY,
+    SETTING_CSV_MERGE,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

@@ -267,6 +267,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_SSTV_SAVE] = NUM("sstv_save", 0, SSTV_SAVE_MODES - 1),
     [SETTING_SSTV_KEEP] = NUM("sstv_keep", 0, SSTV_SAVE_KEEPS - 1),
     [SETTING_SCREENSHOT_KEY] = NUM("screenshot_key", 0, SCREENSHOT_KEYS - 1),
+    [SETTING_CSV_MERGE] = FLAG("csv_merge"),
 };
 // clang-format on
 
@@ -596,8 +597,10 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->sstv_save;
         case SETTING_SSTV_KEEP:
             return s->sstv_keep;
-        default:
+        case SETTING_SCREENSHOT_KEY:
             return s->screenshotKey;
+        default:
+            return s->csvMerge;
     }
 }
 
@@ -925,8 +928,11 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         case SETTING_SSTV_KEEP:
             s->sstv_keep = v;
             break;
-        default:
+        case SETTING_SCREENSHOT_KEY:
             s->screenshotKey = v;
+            break;
+        default:
+            s->csvMerge = v;
             break;
     }
 }
@@ -1074,7 +1080,8 @@ static const struct {
     { "aprs_", SECTION_APRS },     { "ook", SECTION_OOK },
     { "sstv_", SECTION_SSTV },     { "scope_", SECTION_SCOPE },
     { "fox_", SECTION_FOX },       { "log_", SECTION_LOG },
-    { "event_log", SECTION_LOG },  { "usb_", SECTION_STORAGE },
+    { "event_log", SECTION_LOG },
+    { "csv_", SECTION_STORAGE },  { "usb_", SECTION_STORAGE },
 };
 
 uint8_t settings_section(const uint16_t id)

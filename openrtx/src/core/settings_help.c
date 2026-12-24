@@ -521,6 +521,12 @@ static const struct settingHelp help[SETTING_COUNT] = {
                             OFF_ON),
 
     // Storage
+    [SETTING_CSV_MERGE] = H(NULL,
+                            "What an import of channels.csv and "
+                            "contacts.csv does with a record the file "
+                            "leaves out (USB Files, rtxctl.py config "
+                            "import).",
+                            "Mirror (it is deleted)|Merge (it stays)"),
     [SETTING_USB_FILES_EXIT] = H(ST "USB Files End",
                                  "USB Files ends with "
                                  "Back on the radio, or when the PC closes "
