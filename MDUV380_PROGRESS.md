@@ -72,8 +72,32 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   skip` it). `audio_MDx.cpp` SOURCE_RTX chain: FMCOPY, then I2S tap, then
   ADC (M9 to check). Logs: scratchpad `integration/logs/`. M10's
   squelch-speaker commits merged as `75c1c0f0` (all targets, 40/40 tests).
-  Agents stopped at the usage limit 2026-12-24 ~11:00; resume each from its
-  worktree and progress file.
+- **To resume after a stop (usage limit, closed session), 2026-12-24:**
+  every branch is in its own worktree under `.claude/worktrees/`
+  (`git worktree list`), and each one's `docs/progress/<branch>.md` says
+  Done / In progress / Next step. For each unfinished branch: open its
+  worktree, look at `git status` (uncommitted work is the step in
+  progress), read its progress file, and continue from "Next step" under
+  the rules in "How to implement a milestone" below. When a branch is
+  done and its builds pass, merge it onto `mduv3x0p` in
+  `.claude/worktrees/integration` with
+  `scratchpad/integration/build.sh <step>` (all 13 targets, meson test,
+  rtxctl and size tests; logs in `scratchpad/integration/logs/<step>/`;
+  scratchpad = `/tmp/claude-1000/s/129408056033/scratchpad`, may be
+  cleared on reboot: the script is short, rewrite it from its log if
+  needed). Open at the last stop (11:00), work resumed 2026-12-24:
+
+  | Branch | Worktree | Was doing |
+  |---|---|---|
+  | `m4-scan` | `m4-scan` | user answers: skip marks, priority, PTT stay/jump, host link 0x60 done in `63bfe53e`; rtxctl side uncommitted |
+  | `m5-dual-watch` | `m5-dual-watch` | dual watch on the M4 engine, `683637c5`; merges `m4-scan` again when M4 lands |
+  | `m6-scope-foxhunt` | `m6-scope-foxhunt` | scope and fox hunt, rtxctl done `490c2039`; size check left |
+  | `m9-digital-on-stock` | `m9-digital-on-stock` | OpMode side on the C6000, `6620e4af`; per-commit build and sizes left; check the SOURCE_RTX order |
+  | `m11-littlefs` | `agent-ad80d16250431b3e7` | stage 2: flush setting and thread, 16 MiB volume, FS codes 0x50, radio fs on (`a0cf3154`); codeplug-file backend next |
+
+  Queued, not started: shared squelch helper (FM + SSTV), host link
+  completion 0x70-0x74, SSTV picture save to fs (after M11), all storage
+  to the fs (after M11), APRS decoder state from CCM to the heap, M12, M13.
 - **Thread status (2026-12-23 23:55, session near its usage limit):** each
   branch has its own notes in `docs/progress/<branch>.md`; worktrees are in
   `.claude/worktrees/agent-*` (`git worktree list`).
