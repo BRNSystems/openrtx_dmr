@@ -455,7 +455,9 @@ scripts/rtxctl.py migrate --backup backups/2026-12-24 --yes
 
 `migrate` refuses a backup not made with `--verify`, of another radio,
 older than an hour, whose files do not match their checksums, or that the
-radio no longer matches (the small areas whole, the flash at 32 places).
+radio no longer matches (the small areas whole, the flash at 32 places;
+`--full-compare` reads the whole flash: 38 s on the emulator instead of
+2 s, on a radio as long as one read pass of `backup`).
 It reads the codeplug over the host link (`CPS_READ`), saves
 `codeplug.rtxc` and `rxgroups.bin` in the backup directory, and only with
 `--yes` formats the flash, writes `/cps/` and reads it back. Restart the

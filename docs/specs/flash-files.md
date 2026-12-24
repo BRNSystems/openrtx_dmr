@@ -179,7 +179,8 @@ itself.
    the manifest says it was made with `--verify`, by this radio (name), in
    the last hour, the files match their sha256, and the radio still holds
    them: areas up to 4 KB compared whole, larger ones (the 16 MB flash) at
-   32 erase units spread over the area.
+   32 erase units spread over the area, or whole with `--full-compare`
+   (also on `fs-format`; 38 s on the emulator against 2 s).
 2. The PC reads the codeplug with `CPS_READ` (0x59) and builds
    `codeplug.rtxc` (the RTXC format of `cps_io_libc.c` and
    `scripts/rtxc_editor.py`; unused TYT slots stay as empty records, so

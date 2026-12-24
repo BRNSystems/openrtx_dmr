@@ -60,9 +60,9 @@ Stage 2, from the user's answers of 2026-12-24 (see "Stage 2" below).
   stage 2 rewrite (2026-12-24): each builds alone (`openrtx_linux`,
   `openrtx_mduv3x0p_mod`), `meson test` passes at each (37 rising to 42),
   `test_rtxctl.py` passes at each scripts commit (14, 24, 31 tests).
-- In progress: nothing.
-- Next step: none in M11 stage 2. Mass storage is the next stage (not
-  started); after it the storage branch (notes below).
+- Stage 2 answers applied: 3.3a row copied, `--full-compare`.
+- In progress: stage 3, mass storage (`CONFIG_USB_MSC`, off by default).
+- Next step: the spec section, then the firmware.
 
 ## Settings added in M11
 
@@ -94,8 +94,8 @@ and everything about migration and formatting (gated on the backup).
   string count): `voiceprompts.vpc` must be regenerated at the merge.
 - The log thread must be added to the stack report (`rtxctl stacks`) when
   merged with the branch that has it.
-- 3.3a on `mduv3x0p-features` should list 0x59 CPS_READ and 0x5A
-  FS_UNMOUNT in the file system range.
+- The TYT user database (DMR ID to name) is to be copied into a file on
+  that branch; the migration of M11 leaves it behind.
 
 ## Stage 2
 
@@ -207,21 +207,29 @@ being 15.4 KB.
 
 ## Open questions for the user
 
-Stage 1 questions 1-6 were answered on 2026-12-24 ("Stage 2"). New ones:
+Stage 1 questions were answered on 2026-12-24 ("Stage 2"); the stage 2
+ones too:
 
-1. `rtxctl fs-format` skips the backup check on a radio named "Linux"
-   (the emulator); `migrate` never does. Fine?
-2. The backup check compares the 16 MB flash at 32 spread erase units, not
-   whole (a full read takes minutes). Enough, or compare it all?
-3. `CPS_READ` (0x59) reads the codeplug while it is still in the TYT
-   layout; does it collide with the planned 0x71-0x73 channel commands, or
-   should those reuse it?
-4. Asserts in littlefs on the radio (`LFS_NO_ASSERT` saves flash but hides
-   corruption as wrong data): keep them on?
-5. The TYT user database (DMR ID to name) is lost by the migration. Copy it
-   into a file in a later stage?
-6. The heap: about 8 KB more while mounted (caches, log ring, thread
-   stacks) on a radio. To be measured on the hardware.
+1. `fs-format` skipping the backup check on the emulator: kept; `migrate`
+   never skips it.
+2. Flash compare: 32 places by default, `--full-compare` on `migrate` and
+   `fs-format` reads it all (38 s on the emulator).
+3. CPS_READ 0x59 and FS_UNMOUNT 0x5A are in 3.3a on `mduv3x0p-features`
+   (`ebe3fb73`), copied here; 0x71-0x73 will be structured access over the
+   CPS API, no clash.
+4. littlefs asserts stay on on the radio: corruption must stay visible.
+5. The TYT user database goes into a file on the storage branch.
+6. Heap while mounted: a radio check (below).
+
+## Radio checks (nothing was run on a radio)
+
+- The heap while a volume is mounted (`rtxctl memory` before and after
+  `fs-format`, and after a `put` and a `log`): expected about 8 KB more
+  (caches 740 B, log ring 2 KB, log thread stack 3 KB, the larger UI and
+  host link stacks).
+- The stacks in use against the sizes above, once the stack report is
+  merged.
+- `migrate` on a real codeplug, and `restore` back to the TYT layout.
 
 ## Not done (later stages)
 
