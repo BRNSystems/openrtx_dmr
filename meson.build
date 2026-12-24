@@ -52,6 +52,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/scan.c',
                'openrtx/src/core/scan_skip.c',
                'openrtx/src/core/dualwatch.c',
+               'openrtx/src/core/bandplan.c',
                'openrtx/src/core/datetime.c',
                'openrtx/src/core/openrtx.c',
                'openrtx/src/core/audio_codec.c',
@@ -1535,6 +1536,10 @@ log_test = executable('log_test',
                       sources : unit_test_src + ['tests/unit/log.cpp'],
                       kwargs  : unit_test_opts)
 
+bandplan_test = executable('bandplan_test',
+                           sources : unit_test_src + ['tests/unit/bandplan.cpp'],
+                           kwargs  : unit_test_opts)
+
 cps_fs_test = executable('cps_fs_test',
                          sources : unit_test_src + ['tests/unit/cps_fs.cpp'],
                          kwargs  : unit_test_opts)
@@ -1722,3 +1727,4 @@ test('Host Link Codeplug Test', hostlink_cps_test)
 test('MTP Test', mtp_test)
 test('M17 Baseband Replay Test', m17_replay_test, timeout : 120) # ~40 s in CI with coverage
 test('Settings Storage Test', settings_storage_test)
+test('Band Plan Test', bandplan_test)
