@@ -148,6 +148,31 @@ enum hostlinkCmd {
     /// -ENOTSUP in an area without HOSTLINK_NVM_WRITE, -EBUSY while
     /// transmitting.
     HOSTLINK_CMD_NVM_WRITE = 0x33,
+    /// Operation (1), enum hostlinkDualOp, then its payload: A/B sides and
+    /// dual watch. -ENOTSUP on radios without CONFIG_DUAL_WATCH.
+    HOSTLINK_CMD_DUAL_WATCH = 0x61,
+};
+
+/**
+ * Operations of HOSTLINK_CMD_DUAL_WATCH. Times are in ms, multiples of
+ * 100, quiet time and interval within 500 - 10000 (-ERANGE outside).
+ */
+enum hostlinkDualOp {
+    /// -, then side shown (1, 0 A, 1 B), dual watch on (1), mode (1, enum
+    /// dualMode), receiver on the other side (1), last change (1, enum
+    /// dualEvent), changes counted (1), quiet time (2), interval (2), and
+    /// the other side: memory channel (1), its index (2), RX and TX
+    /// frequency in Hz (4 + 4), operating mode (1).
+    HOSTLINK_DUAL_STATUS = 0,
+    /// Side (1, 0 A, 1 B): shown once the UI is on a main screen.
+    HOSTLINK_DUAL_SELECT = 1,
+    /// On (1, 0 or 1): dual watch on or off.
+    HOSTLINK_DUAL_ENABLE = 2,
+    /// -, then on (1), mode (1), quiet time (2), interval (2).
+    HOSTLINK_DUAL_GET = 3,
+    /// On (1), mode (1), quiet time (2), interval (2): stored in the
+    /// settings.
+    HOSTLINK_DUAL_SET = 4,
 };
 
 /**
@@ -180,6 +205,10 @@ enum hostlinkEvent {
     /// HOSTLINK_AUDIO_SAMPLES samples, 16 bit signed, 8 kHz: received audio
     /// of the digital voice modes. HOSTLINK_EVENTS_AUDIO.
     HOSTLINK_EVT_AUDIO = 0x45,
+    /// Change (1), enum dualEvent, then the response of
+    /// HOSTLINK_DUAL_STATUS: a side shown, a signal held or alerted on the
+    /// other side, dual watch on or off. HOSTLINK_EVENTS_DUAL_WATCH.
+    HOSTLINK_EVT_DUAL_WATCH = 0x4B,
 };
 
 /**
@@ -201,6 +230,7 @@ enum hostlinkEventMask {
     HOSTLINK_EVENTS_SPY = 0x04,      ///< Voice frames and data bursts.
     HOSTLINK_EVENTS_SCREEN = 0x08,   ///< Screen mirror.
     HOSTLINK_EVENTS_AUDIO = 0x10,    ///< Received audio.
+    HOSTLINK_EVENTS_DUAL_WATCH = 0x40, ///< Dual watch changes.
 };
 
 /**

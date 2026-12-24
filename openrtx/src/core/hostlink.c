@@ -8,6 +8,7 @@
 #include "core/hostlink_nvm.h"
 #include "core/slip.h"
 #include "core/crc.h"
+#include "core/dualwatch.h"
 #include "core/cps.h"
 #include "core/event.h"
 #include "core/graphics.h"
@@ -82,6 +83,7 @@ static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_t thread;
 static volatile uint8_t eventMask;
 static uint32_t messageGeneration;
+static uint8_t dualGeneration; ///< Dual watch changes already sent.
 static long long lastMessagePoll;
 static long long lastScreen;
 static volatile bool screenDirty;
@@ -459,6 +461,11 @@ static int cmdSetEvents(const uint8_t *arg, const size_t len)
     hl->audioRxCount = 0;
     pthread_mutex_unlock(&mutex);
 
+#ifdef CONFIG_DUAL_WATCH
+    // Changes before are not sent
+    dualGeneration = state.dualGeneration;
+#endif
+
     hl->screenAll = true;
     screenDirty = true;
     eventMask = arg[0];
@@ -692,6 +699,141 @@ static int cmdSendSms(const uint8_t *arg, const size_t len)
     }
 }
 
+#ifdef CONFIG_DUAL_WATCH
+/*
+ * HOSTLINK_DUAL_STATUS payload, under the state mutex.
+ */
+static size_t dualStatus(uint8_t *p)
+{
+    const struct dualSide *other = &state.dualOther;
+    size_t n = 0;
+
+    p[n++] = state.dualSideB;
+    p[n++] = state.settings.dualWatch;
+    p[n++] = state.settings.dualMode;
+    p[n++] = state.dualAway;
+    p[n++] = state.dualEvent;
+    p[n++] = state.dualGeneration;
+    putLe16(p + n, state.settings.dualQuiet * DUAL_SETTING_STEP_MS);
+    n += 2;
+    putLe16(p + n, state.settings.dualInterval * DUAL_SETTING_STEP_MS);
+    n += 2;
+    p[n++] = other->mem;
+    putLe16(p + n, other->index);
+    n += 2;
+    putLe32(p + n, other->channel.rx_frequency);
+    n += 4;
+    putLe32(p + n, other->channel.tx_frequency);
+    n += 4;
+    p[n++] = other->channel.mode;
+
+    return n;
+}
+
+static bool dualTimeOk(const uint16_t ms)
+{
+    return (ms >= DUAL_QUIET_MIN_MS) && (ms <= DUAL_QUIET_MAX_MS)
+        && ((ms % DUAL_SETTING_STEP_MS) == 0);
+}
+
+static void dualChanged(const uint8_t event)
+{
+    state.dualEvent = event;
+    state.dualGeneration++;
+    channelChanged();
+}
+
+static int dualSet(const uint8_t *arg, const size_t len)
+{
+    if ((len != 6) || (arg[0] > 1) || (arg[1] > DUAL_STAY))
+        return -EINVAL;
+
+    const uint16_t quiet = getLe16(arg + 2);
+    const uint16_t interval = getLe16(arg + 4);
+    if ((dualTimeOk(quiet) == false) || (dualTimeOk(interval) == false))
+        return -ERANGE;
+
+    pthread_mutex_lock(&state_mutex);
+    state.settings.dualWatch = arg[0];
+    state.settings.dualMode = arg[1];
+    state.settings.dualQuiet = quiet / DUAL_SETTING_STEP_MS;
+    state.settings.dualInterval = interval / DUAL_SETTING_STEP_MS;
+    dualChanged(DUAL_EVENT_SETTINGS);
+    return 0;
+}
+
+static int cmdDualWatch(const uint8_t *arg, const size_t len, uint8_t *resp,
+                        size_t *respLen)
+{
+    if (len < 1)
+        return -EINVAL;
+
+    const uint8_t op = arg[0];
+    const uint8_t *p = arg + 1;
+    const size_t n = len - 1;
+
+    switch (op) {
+        case HOSTLINK_DUAL_STATUS:
+            pthread_mutex_lock(&state_mutex);
+            *respLen = dualStatus(resp);
+            pthread_mutex_unlock(&state_mutex);
+            return 0;
+        case HOSTLINK_DUAL_SELECT:
+            if ((n != 1) || (p[0] > 1))
+                return -EINVAL;
+            pthread_mutex_lock(&state_mutex);
+            state.dualRequest = (p[0] == 1) ? DUAL_REQUEST_B : DUAL_REQUEST_A;
+            channelChanged();
+            return 0;
+        case HOSTLINK_DUAL_ENABLE:
+            if ((n != 1) || (p[0] > 1))
+                return -EINVAL;
+            pthread_mutex_lock(&state_mutex);
+            state.settings.dualWatch = p[0];
+            dualChanged(DUAL_EVENT_SETTINGS);
+            return 0;
+        case HOSTLINK_DUAL_GET:
+            pthread_mutex_lock(&state_mutex);
+            resp[0] = state.settings.dualWatch;
+            resp[1] = state.settings.dualMode;
+            putLe16(resp + 2, state.settings.dualQuiet * DUAL_SETTING_STEP_MS);
+            putLe16(resp + 4,
+                    state.settings.dualInterval * DUAL_SETTING_STEP_MS);
+            pthread_mutex_unlock(&state_mutex);
+            *respLen = 6;
+            return 0;
+        case HOSTLINK_DUAL_SET:
+            return dualSet(p, n);
+        default:
+            return -EINVAL;
+    }
+}
+
+static void sendDualEvent(void)
+{
+    if (state.dualGeneration == dualGeneration)
+        return;
+
+    uint8_t *p = startEvent(HOSTLINK_EVT_DUAL_WATCH);
+    pthread_mutex_lock(&state_mutex);
+    dualGeneration = state.dualGeneration;
+    p[0] = state.dualEvent;
+    const size_t n = 1 + dualStatus(p + 1);
+    pthread_mutex_unlock(&state_mutex);
+    writeFrame(HEADER_BYTES + n);
+}
+#else
+static int cmdDualWatch(const uint8_t *arg, const size_t len, uint8_t *resp,
+                        size_t *respLen)
+{
+    (void)arg;
+    (void)len;
+    (void)resp;
+    (void)respLen;
+    return -ENOTSUP;
+}
+#endif
+
 static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
                       uint8_t *resp, size_t *respLen)
 {
@@ -737,6 +879,8 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
         case HOSTLINK_CMD_NVM_ERASE:
         case HOSTLINK_CMD_NVM_WRITE:
             return hostlink_nvmCommand(cmd, arg, len, resp, respLen);
+        case HOSTLINK_CMD_DUAL_WATCH:
+            return cmdDualWatch(arg, len, resp, respLen);
 #ifdef CONFIG_DMR
         case HOSTLINK_CMD_SEND_DMR_DATA:
             return cmdSendDmrData(arg, len);
@@ -1055,6 +1199,10 @@ static void *hostlinkThread(void *arg)
             sendAudioEvents();
         if (eventMask & HOSTLINK_EVENTS_SCREEN)
             sendScreen();
+#ifdef CONFIG_DUAL_WATCH
+        if (eventMask & HOSTLINK_EVENTS_DUAL_WATCH)
+            sendDualEvent();
+#endif
 
         sleepFor(0, (n > 0) ? POLL_BUSY_MS : POLL_IDLE_MS);
     }
