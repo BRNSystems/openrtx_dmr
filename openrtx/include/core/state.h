@@ -12,6 +12,7 @@
 #include <pthread.h>
 #include <stdbool.h>
 #include "core/cps.h"
+#include "core/dualwatch.h"
 #include "core/gps.h"
 #include "hwconfig.h"
 #ifdef CONFIG_DMR
@@ -70,6 +71,15 @@ typedef struct {
     uint32_t dmrSmsDestination;            // DMR ID of the message to send
     char dmrSmsText[DMR_SMS_TEXT_MAX + 1]; // Message to send over DMR
     uint8_t dmrSmsFormat;                  // enum dmrSmsFormat to send it in
+#endif
+#ifdef CONFIG_DUAL_WATCH
+    struct dualSide dualOther; // Side not shown, core/dualwatch.h
+    uint8_t dualSideB   : 1,   // The side shown is B
+            dualAway    : 1,   // The receiver is on the side not shown
+            dualRequest : 2,   // From the host link, enum dualRequest
+            _reserved   : 4;
+    uint8_t dualEvent;         // Last change, enum dualEvent
+    uint8_t dualGeneration;    // Counts the changes
 #endif
 } state_t;
 

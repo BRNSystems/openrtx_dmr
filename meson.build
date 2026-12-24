@@ -48,6 +48,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/dcs.c',
                'openrtx/src/core/rssi.c',
                'openrtx/src/core/scan.c',
+               'openrtx/src/core/dualwatch.c',
                'openrtx/src/core/datetime.c',
                'openrtx/src/core/openrtx.c',
                'openrtx/src/core/audio_codec.c',
@@ -1512,6 +1513,10 @@ scan_test = executable('scan_test',
                       sources : unit_test_src + ['tests/unit/scan.cpp'],
                       kwargs  : unit_test_opts)
 
+dualwatch_test = executable('dualwatch_test',
+                      sources : unit_test_src + ['tests/unit/dualwatch.cpp'],
+                      kwargs  : unit_test_opts)
+
 tx_power_test = executable('tx_power_test',
                            sources : unit_test_src + ['tests/unit/tx_power.cpp'],
                            kwargs  : unit_test_opts)
@@ -1566,6 +1571,7 @@ test('TX power levels Test', tx_power_test)
 test('DCS Test', dcs_test)
 test('RSSI and Squelch Test', rssi_test)
 test('Scan Engine Test', scan_test)
+test('Dual Watch Test', dualwatch_test)
 test('POCSAG codec Test', pocsag_test)
 test('RTTY encoder Test', rtty_test)
 test('RTTY SMS framing Test', rtty_sms_test)

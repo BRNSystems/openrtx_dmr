@@ -12,6 +12,7 @@
 #include "protocols/data/cw.h"
 #include "protocols/data/ook.h"
 #include "core/tx_power.h"
+#include "core/cps.h"
 
 typedef enum
 {
@@ -108,6 +109,12 @@ typedef struct
     uint8_t scanDwell;                   // Scan dwell time, 100 ms units
     uint32_t scanLower;                  // VFO scan lower edge, Hz
     uint32_t scanUpper;                  // VFO scan upper edge, Hz
+    uint8_t dualWatch       : 1,         // Dual watch on
+            dualMode        : 1,         // enum dualMode, core/dualwatch.h
+            _reserved5      : 6;
+    uint8_t dualQuiet;                   // Home quiet before peeks, 100 ms
+    uint8_t dualInterval;                // Time between peeks, 100 ms
+    channel_t dualVfoB;                  // VFO of side B
 }
 __attribute__((packed)) settings_t;
 
@@ -177,6 +184,16 @@ static const settings_t default_settings =
     50,                           // Scan dwell time 5 s
     0,                            // VFO scan edges not set: the VFO's band
     0,
+    0,                            // Dual watch off
+    0,                            // Dual watch switches to a signal on B
+    0,                            // not used
+    30,                           // Dual watch quiet time 3 s
+    15,                           // Dual watch peek interval 1.5 s
+    {                             // Side B VFO: set from the hardware bands
+        0, 0, 0, 0, 0, 0, 0, 0, 0, "", "",
+        { 0, 0, 0, 0, 0 },
+        { { 0, 0, 0, 0, 0, 0, 0 } },
+    },
 };
 
 #endif /* SETTINGS_H */
