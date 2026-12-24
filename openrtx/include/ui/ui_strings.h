@@ -109,6 +109,8 @@ typedef struct
     const char* usbFilesEnd;
     const char* usbFilesConnect;
     const char* usbFilesNoFs;
+    const char* shiftRegion;
+    const char* autoShift;
 }
 stringsTable_t;
 

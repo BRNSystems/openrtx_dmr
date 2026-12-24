@@ -61,6 +61,9 @@ enum Mod17Flags {
 /* Event log of the overs on the file system, core/eventlog.h */
 #define CONFIG_EVENT_LOG
 
+/* Repeater shifts of the band plans, core/bandplan.h */
+#define CONFIG_BANDPLAN
+
 #ifdef __cplusplus
 }
 #endif

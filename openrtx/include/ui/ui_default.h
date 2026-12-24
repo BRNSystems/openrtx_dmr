@@ -336,6 +336,10 @@ enum settingsRadioItems
     R_USB_FILES,
     R_USB_FILES_END,
 #endif
+#ifdef CONFIG_BANDPLAN
+    R_SHIFT_REGION,
+    R_SHIFT_AUTO,
+#endif
 };
 
 enum settingsM17Items

@@ -635,6 +635,16 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
             _ui_getTuningValue(buf, max_len, TUNE_YSF_PREAMBLE);
             return 0;
 #endif
+#ifdef CONFIG_BANDPLAN
+        case R_SHIFT_REGION:
+            sniprintf(buf, max_len, "Region %u",
+                      (unsigned)(last_state.settings.bandplan_region + 1));
+            return 0;
+        case R_SHIFT_AUTO:
+            sniprintf(buf, max_len, "%s",
+                      last_state.settings.shift_auto ? "On" : "Off");
+            return 0;
+#endif
 #ifdef CONFIG_USB_MTP
         case R_USB_FILES:
             buf[0] = '\0';
