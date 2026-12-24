@@ -100,5 +100,9 @@ const stringsTable_t englishStrings =
     .logPeriod         = "Log Period",
     .logLevel          = "Log Level",
     .logBuffer         = "Log Buffer",
+    .usbFiles          = "USB Files",
+    .usbFilesEnd       = "USB Files End",
+    .usbFilesConnect   = "Open on the PC",
+    .usbFilesNoFs      = "No file system",
 };
 #endif  // ENGLISHSTRINGS_H

@@ -100,5 +100,9 @@ const stringsTable_t spanishStrings =
     .logPeriod         = "Periodo registro",
     .logLevel          = "Nivel registro",
     .logBuffer         = "Bufer registro",
+    .usbFiles          = "Archivos USB",
+    .usbFilesEnd       = "Fin archivos USB",
+    .usbFilesConnect   = "Abrir en el PC",
+    .usbFilesNoFs      = "Sin sistema de archivos",
 };
 #endif  // SPANISHSTRINGS_H

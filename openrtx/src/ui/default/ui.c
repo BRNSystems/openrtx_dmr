@@ -82,6 +82,9 @@
 #ifdef CONFIG_FLASH_FS
 #include "core/log.h"
 #endif
+#ifdef CONFIG_USB_MTP
+#include "interfaces/usb_files.h"
+#endif
 #ifdef CONFIG_APRS
 #include "protocols/data/aprs.h"
 #endif
@@ -278,6 +281,9 @@ extern void _ui_drawSettingsDMR(ui_state_t* ui_state);
 #endif
 extern void _ui_drawSettingsVoicePrompts(ui_state_t* ui_state);
 extern void _ui_drawSettingsReset2Defaults(ui_state_t* ui_state);
+#ifdef CONFIG_USB_MTP
+extern void _ui_drawSettingsUsbFiles(void);
+#endif
 extern void _ui_drawSettingsRadio(ui_state_t* ui_state);
 extern bool _ui_drawMacroMenu(ui_state_t* ui_state);
 extern void _ui_reset_menu_anouncement_tracking();
@@ -429,6 +435,10 @@ const char *settings_radio_items[] =
 #endif
 #ifdef CONFIG_YSF
     "YSF Preamble",
+#endif
+#ifdef CONFIG_USB_MTP
+    "USB Files",
+    "USB Files End",
 #endif
 };
 
@@ -4211,6 +4221,14 @@ void ui_updateFSM(bool *sync_rtx)
                                            _ui_stepDirection(msg));
                             break;
 #endif
+#ifdef CONFIG_USB_MTP
+                        case R_USB_FILES_END:
+                            state.settings.usbFilesExit =
+                                _ui_cycleChoice(
+                                    msg, &currentLanguage->usbFilesEnd,
+                                    state.settings.usbFilesExit, 2);
+                            break;
+#endif
                         default:
                             state.ui_screen = SETTINGS_RADIO;
                     }
@@ -4222,6 +4240,14 @@ void ui_updateFSM(bool *sync_rtx)
                     _ui_menuUp(settings_radio_num);
                 else if(msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT)
                     _ui_menuDown(settings_radio_num);
+#ifdef CONFIG_USB_MTP
+                else if((msg.keys & KEY_ENTER) &&
+                        (ui_state.menu_selected == R_USB_FILES)) {
+                    // On failure the screen says so; the port stays serial
+                    usbFiles_start();
+                    state.ui_screen = SETTINGS_USB_FILES;
+                }
+#endif
                 else if(msg.keys & KEY_ENTER) {
                     ui_state.edit_mode = true;
                     // If we are entering R_OFFSET clear temp offset
@@ -5019,6 +5045,14 @@ void ui_updateFSM(bool *sync_rtx)
                 else if(msg.keys & KEY_ESC)
                     _ui_menuBack(MENU_SETTINGS);
                 break;
+#ifdef CONFIG_USB_MTP
+            case SETTINGS_USB_FILES:
+                if(msg.keys & KEY_ESC) {
+                    usbFiles_stop();
+                    state.ui_screen = SETTINGS_RADIO;
+                }
+                break;
+#endif
             case SETTINGS_RESET2DEFAULTS:
                 if(! ui_state.edit_mode){
                     //require a confirmation ENTER, then another
@@ -5081,6 +5115,17 @@ void ui_updateFSM(bool *sync_rtx)
     }
     else if(event.type == EVENT_STATUS)
     {
+#ifdef CONFIG_USB_MTP
+        // The PC closed its session (when set so), or another screen (low
+        // battery) took over: back to the serial port
+        const bool filesShown = (state.ui_screen == SETTINGS_USB_FILES);
+        const bool pcClosed = state.settings.usbFilesExit && usbFiles_closed();
+        if (usbFiles_active() && (pcClosed || !filesShown)) {
+            usbFiles_stop();
+            if (filesShown)
+                state.ui_screen = SETTINGS_RADIO;
+        }
+#endif
 #if defined(CONFIG_SMS_HISTORY) || defined(CONFIG_RTTY)
         const rtxStatus_t status = rtx_getCurrentStatus();
 #endif
@@ -5393,6 +5438,12 @@ bool ui_updateGUI()
         case SETTINGS_RESET2DEFAULTS:
             _ui_drawSettingsReset2Defaults(&ui_state);
             break;
+#ifdef CONFIG_USB_MTP
+        // Files shown to the PC
+        case SETTINGS_USB_FILES:
+            _ui_drawSettingsUsbFiles();
+            break;
+#endif
         // Screen to set frequency offset and step
         case SETTINGS_RADIO:
             _ui_drawSettingsRadio(&ui_state);

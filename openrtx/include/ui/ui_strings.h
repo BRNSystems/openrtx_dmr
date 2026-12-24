@@ -105,6 +105,10 @@ typedef struct
     const char* logPeriod;
     const char* logLevel;
     const char* logBuffer;
+    const char* usbFiles;
+    const char* usbFilesEnd;
+    const char* usbFilesConnect;
+    const char* usbFilesNoFs;
 }
 stringsTable_t;
 
