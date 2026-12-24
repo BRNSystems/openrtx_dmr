@@ -96,7 +96,7 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   | `fix-squelch-helper` | `fix-squelch-helper` | done `effeb73a`: shared squelch rule; SSTV speaker used the stale 0-15 level (~-110 dBm) on CONFIG_RSSI_CAL targets; in merge round 2 |
   | `m11-littlefs` | `agent-ad80d16250431b3e7` | stage 2 done `d01706aa`; waits for its merge |
 
-  | `settings-candidates` | `settings-candidates` | started 2026-12-24 from `mduv3x0p` `14eac7aa`: audit of hard-coded choices into settings (spec `docs/specs/settings-candidates.md`), then implement; user rule: undecided choices become settings, defaults = today |
+  | `settings-candidates` | `settings-candidates` | done `40c806b7`: 9 settings (FM/DMR mic gain, squelch hysteresis, DMR/POCSAG TX shift, DCS tail, S9 scale, YSF preamble, long press), audit in `docs/specs/settings-candidates.md`; merge round 3d, then M11 as 3e |
 
   Queued, not started: host link
   completion 0x70-0x74, SSTV picture save to fs (after M11), all storage
