@@ -13,6 +13,7 @@
 #include <stdbool.h>
 #include "core/cps.h"
 #include "core/gps.h"
+#include "core/foxhunt.h"
 #include "hwconfig.h"
 #ifdef CONFIG_DMR
 #include "protocols/data/dmr_sms.h"
@@ -62,6 +63,16 @@ typedef struct {
     uint8_t smsTxRequest;
     uint8_t smsReturnMode;
     uint8_t step_index;
+#ifdef CONFIG_BAND_SCOPE
+    freq_t scopeCenter;     // Scope centre frequency
+    freq_t scopeFreq;       // Scope centre, or the marker while listening
+    bool scopeActive;       // Scope screen shown: rtx in OPMODE_SCOPE
+    bool scopeListen;       // Scope listens on scopeFreq
+#endif
+#ifdef CONFIG_FOX_HUNT
+    struct foxhunt fox;     // Fox hunt maximum and beep timing
+    bool foxActive;         // Fox hunt screen shown
+#endif
 #ifdef CONFIG_M17
     char m17SmsDestination[10];            // Callsign of the message to send
     char m17SmsText[M17_SMS_TEXT_MAX + 1]; // Message to send over M17
