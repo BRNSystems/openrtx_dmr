@@ -41,7 +41,7 @@ static void freshLog()
     if (fs_isMounted())
         REQUIRE(fs_unmount() == 0);
     REQUIRE(fs_format() == 0);
-    REQUIRE(log_init() == 0);
+    REQUIRE(log_init(RING_SIZE) == 0);
 }
 
 static std::string readFile(const char *path)
@@ -234,6 +234,32 @@ TEST_CASE("Log: a written line wakes the flushing thread", "[log]")
     REQUIRE(lines(readFile(LOG_PATH_CURRENT)).size() == 1);
     REQUIRE(log_flush() == -ECANCELED);
     REQUIRE(!log_waitLines());
+
+    log_terminate();
+}
+
+TEST_CASE("Log: level filter and fill", "[log]")
+{
+    freshLog();
+    REQUIRE(log_fill() == 0);
+
+    log_setLevel(LOG_LEVEL_WARN);
+    log_write(LOG_LEVEL_INFO, "test", "dropped silently");
+    log_write(LOG_LEVEL_WARN, "test", "kept");
+    log_setLevel(LOG_LEVEL_DEBUG);
+    REQUIRE(log_fill() > 0);
+    REQUIRE(log_fill() < 10);
+
+    while (log_fill() < 90)
+        log_write(LOG_LEVEL_DEBUG, "test", "filling the ring up");
+    REQUIRE(log_fill() <= 100);
+
+    REQUIRE(log_flush() == 0);
+    REQUIRE(log_fill() == 0);
+    std::vector<std::string> out = lines(readFile(LOG_PATH_CURRENT));
+    REQUIRE(out.front().find("kept") != std::string::npos);
+    for (const std::string &l : out)
+        REQUIRE(l.find("dropped") == std::string::npos);
 
     log_terminate();
 }

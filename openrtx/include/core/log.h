@@ -29,6 +29,7 @@ extern "C" {
 #define LOG_PATH_DIR "/log" ///< Directory of the log.
 #define LOG_PATH_CURRENT "/log/current.txt"   ///< The file written to.
 #define LOG_PATH_PREVIOUS "/log/previous.txt" ///< The file before it.
+#define LOG_RING_DEFAULT 2048 ///< Bytes of the ring unless set otherwise.
 
 /**
  * Levels, most severe first.
@@ -41,12 +42,13 @@ enum logLevel {
 };
 
 /**
- * Allocate the ring buffer, CONFIG_LOG_BUFFER_SIZE bytes. Call once, before
- * the threads start.
+ * Allocate the ring buffer. Call once, before the threads start.
  *
+ * @param size: bytes of the ring, LOG_RING_DEFAULT unless the user set
+ * another size.
  * @return 0 on success, -ENOMEM.
  */
-int log_init(void);
+int log_init(const size_t size);
 
 /**
  * Free the ring buffer; lines not flushed are lost. Call once, after the
@@ -98,6 +100,20 @@ bool log_waitLines(void);
  * @return the result of the last flush, as log_flush().
  */
 int log_stop(void);
+
+/**
+ * Keep only lines up to a level, the most severe first: LOG_LEVEL_DEBUG,
+ * the default, keeps every line. Lines above it are dropped without being
+ * formatted or counted.
+ *
+ * @param level: the least severe level kept.
+ */
+void log_setLevel(const enum logLevel level);
+
+/**
+ * @return how full the ring is, in percent, 0 before log_init().
+ */
+uint8_t log_fill(void);
 
 #ifdef __cplusplus
 }

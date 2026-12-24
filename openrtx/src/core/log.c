@@ -14,10 +14,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifndef CONFIG_LOG_BUFFER_SIZE
-#define CONFIG_LOG_BUFFER_SIZE 2048
-#endif
-
 #ifndef CONFIG_LOG_FILE_MAX
 #define CONFIG_LOG_FILE_MAX 32768
 #endif
@@ -29,20 +25,23 @@ static const char levelLetter[] = { 'E', 'W', 'I', 'D' };
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t flushMutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t linesCond = PTHREAD_COND_INITIALIZER;
-static char *ring;       ///< CONFIG_LOG_BUFFER_SIZE bytes, NULL before init.
-static size_t head;      ///< Where the next line goes.
+static char *ring;      ///< ringSize bytes, NULL before init.
+static size_t ringSize; ///< Bytes of the ring.
+static uint8_t maxLevel = LOG_LEVEL_DEBUG; ///< Lines above it are dropped.
+static size_t head;                        ///< Where the next line goes.
 static size_t count;     ///< Bytes in the ring, ending at head.
 static uint32_t dropped; ///< Lines dropped since the last flush.
 static uint32_t written; ///< Lines written or dropped, wrapping.
 static uint32_t seen;    ///< written at the last log_waitLines().
 static bool stopped;     ///< Set by log_stop().
 
-int log_init(void)
+int log_init(const size_t size)
 {
-    ring = malloc(CONFIG_LOG_BUFFER_SIZE);
+    ring = malloc(size);
     if (ring == NULL)
         return -ENOMEM;
 
+    ringSize = size;
     head = 0;
     count = 0;
     dropped = 0;
@@ -87,16 +86,16 @@ static void push(const char *line, const size_t len)
 {
     pthread_mutex_lock(&mutex);
 
-    if ((CONFIG_LOG_BUFFER_SIZE - count) < len) {
+    if ((ringSize - count) < len) {
         dropped++;
     } else {
-        size_t first = CONFIG_LOG_BUFFER_SIZE - head;
+        size_t first = ringSize - head;
         if (first > len)
             first = len;
 
         memcpy(ring + head, line, first);
         memcpy(ring, line + first, len - first);
-        head = (head + len) % CONFIG_LOG_BUFFER_SIZE;
+        head = (head + len) % ringSize;
         count += len;
     }
 
@@ -111,7 +110,7 @@ void log_write(const enum logLevel level, const char *module, const char *fmt,
     char line[LOG_LINE_MAX];
     va_list ap;
 
-    if (ring == NULL)
+    if ((ring == NULL) || (level > maxLevel))
         return;
 
     size_t len = prefix(line, level, module);
@@ -134,9 +133,8 @@ static void peek(char *buf, const size_t skip, const size_t len)
 {
     pthread_mutex_lock(&mutex);
 
-    size_t tail = (head + CONFIG_LOG_BUFFER_SIZE - count + skip)
-                % CONFIG_LOG_BUFFER_SIZE;
-    size_t first = CONFIG_LOG_BUFFER_SIZE - tail;
+    size_t tail = (head + ringSize - count + skip) % ringSize;
+    size_t first = ringSize - tail;
     if (first > len)
         first = len;
 
@@ -282,4 +280,18 @@ int log_stop(void)
 
     pthread_mutex_unlock(&flushMutex);
     return ret;
+}
+
+void log_setLevel(const enum logLevel level)
+{
+    maxLevel = level;
+}
+
+uint8_t log_fill(void)
+{
+    pthread_mutex_lock(&mutex);
+    uint8_t percent = (ring == NULL) ? 0 : (uint8_t)((count * 100) / ringSize);
+    pthread_mutex_unlock(&mutex);
+
+    return percent;
 }

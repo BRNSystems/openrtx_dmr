@@ -35,7 +35,7 @@ void openrtx_init()
     #ifdef CONFIG_FLASH_FS
     // A volume is only formatted on the user's request, never here: without
     // one the log keeps its lines in RAM
-    log_init();
+    log_init(LOG_RING_DEFAULT);
     log_write(LOG_LEVEL_INFO, "boot", "OpenRTX %s", GIT_VERSION);
     int fsRet = fs_mount();
     if(fsRet == 0)
