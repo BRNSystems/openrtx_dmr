@@ -82,6 +82,31 @@ const struct nvmTable nvmTab = {
     .nbAreas = ARRAY_SIZE(extMem),
 };
 
+/*
+ * Virtual EEPROM layout. settings_t is larger than one EEEP record, so it is
+ * stored as an EEEP object: a header at SETTINGS_ADDR, data records at the
+ * following addresses. Firmware from when settings_t fitted one record left a
+ * plain record at SETTINGS_ADDR: its size does not match the object header
+ * and it reads as invalid, so defaults are loaded and the next save replaces
+ * it.
+ *
+ * SETTINGS_MAX bounds the size of settings_t. Four data records plus the
+ * header and the VFO keep six of the EEEP_MAX_ENTRIES virtual addresses in
+ * use, and about 1.2 kB of live data, well inside one EEEP page: a W25Qx
+ * sector, 4 kB (Winbond W25Q128JV and W25Q256JV datasheets, Sector Erase
+ * instruction 20h, the erase unit; SECT_SIZE in W25Qx.c), so a page swap
+ * always leaves room for the next record.
+ */
+#define VFO_ADDR            (0x0001)
+#define SETTINGS_ADDR       (0x0002)
+#define SETTINGS_RECORDS    (4)
+#define SETTINGS_MAX        (SETTINGS_RECORDS * EEEP_RECORD_MAX)
+
+BUILD_ASSERT(sizeof(settings_t) <= SETTINGS_MAX, settingsFitEeep);
+BUILD_ASSERT(sizeof(channel_t) <= EEEP_RECORD_MAX, vfoFitsEeepRecord);
+BUILD_ASSERT((1 + EEEP_OBJECT_RECORDS(SETTINGS_MAX)) <= EEEP_MAX_ENTRIES,
+             settingsFitEeepEntries);
+
 static uint16_t settingsCrc;
 static uint16_t vfoCrc;
 
@@ -138,9 +163,9 @@ void nvm_readHwInfo(hwInfo_t *info)
 int nvm_readVfoChannelData(channel_t *channel)
 {
     memset(channel, 0x00, sizeof(channel_t));
-    int ret = nvm_read(1, 0, 0x0001, channel, sizeof(channel_t));
+    int ret = nvm_read(1, 0, VFO_ADDR, channel, sizeof(channel_t));
     if(ret < 0)
-        return -1;
+        return ret;
 
     vfoCrc = crc_ccitt(channel, sizeof(channel_t));
 
@@ -149,10 +174,10 @@ int nvm_readVfoChannelData(channel_t *channel)
 
 int nvm_readSettings(settings_t *settings)
 {
-    memset(settings, 0x00, sizeof(settings_t));
-    int ret = nvm_read(1, 0, 0x0002, settings, sizeof(settings_t));
+    int ret = eeep_readObject(&eeep, SETTINGS_ADDR, settings,
+                              sizeof(settings_t));
     if(ret < 0)
-        return -1;
+        return ret;
 
     settingsCrc = crc_ccitt(settings, sizeof(settings_t));
 
@@ -161,20 +186,31 @@ int nvm_readSettings(settings_t *settings)
 
 int nvm_writeSettings(const settings_t *settings)
 {
-    (void) settings;
+    uint16_t crc = crc_ccitt(settings, sizeof(settings_t));
+    if(crc == settingsCrc)
+        return 0;
 
-    return -1;
+    int ret = eeep_writeObject(&eeep, SETTINGS_ADDR, settings,
+                               sizeof(settings_t));
+    if(ret < 0)
+        return ret;
+
+    settingsCrc = crc;
+
+    return 0;
 }
 
 int nvm_writeSettingsAndVfo(const settings_t *settings, const channel_t *vfo)
 {
     uint16_t crc = crc_ccitt(vfo, sizeof(channel_t));
     if(crc != vfoCrc)
-        nvm_write(1, 0, 0x0001, vfo, sizeof(channel_t));
+    {
+        int ret = nvm_write(1, 0, VFO_ADDR, vfo, sizeof(channel_t));
+        if(ret < 0)
+            return ret;
 
-    crc = crc_ccitt(settings, sizeof(settings_t));
-    if(crc != settingsCrc)
-        nvm_write(1, 0, 0x0002, settings, sizeof(settings_t));
+        vfoCrc = crc;
+    }
 
-    return 0;
+    return nvm_writeSettings(settings);
 }
