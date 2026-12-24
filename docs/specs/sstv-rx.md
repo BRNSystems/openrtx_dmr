@@ -64,15 +64,26 @@ one, because it samples each scan by time into the output width.
   frequency estimate in Hz out per 8 kHz sample.
 - `protocols/SSTV/Decoder` (layer 2, pure, host-testable): frequency
   samples in; VIS detection, line timing, pixel averaging, colour
-  conversion; finished rows out by callback (`row`, RGB565 pixels).
+  conversion; finished rows out by callback (`row`, 8-bit RGB pixels; the
+  row queue stores them as RGB565).
 - `protocols/SSTV/Modes`: the mode table above (`const`, in flash).
 - `OpMode_SSTV` adds RX on `SOURCE_RTX` (mod: ADC; stock: I2S tap, already
-  24 kHz). Audio blocks are handed to a **decoder thread** with its own stack
-  (allocated while the mode runs, `memprof_registerThread("sstv rx")`), so
-  the rtx thread (512 B) only copies a block and returns.
+  24 kHz), under `CONFIG_SSTV_RX`. A **decoder thread** with its own 1 KB
+  stack (allocated while the mode runs, `memprof_registerThread("sstv rx")`)
+  opens the input stream and decodes each block itself, as the codec2
+  encoder thread does; the rtx thread (512 B) only starts and joins it, so
+  it does no per-block work at all. TX stops the receiver; it restarts when
+  TX ends.
+- `rtx/sstv_rx` (C): the row queue (4 rows of 160 RGB565 pixels, allocated
+  while RX runs) and the receiver status (last VIS code, mode, pictures
+  started), behind one mutex.
 - Picture: drawn into the framebuffer (`gfx_setPixel`) by the UI thread from
-  a small row queue, no 40 KB picture buffer (**budget decision**). The
-  picture is lost when the screen is redrawn for something else.
+  the row queue, no 40 KB picture buffer (**budget decision**). On the main
+  screen in SSTV mode a new picture clears the screen and the rows appear
+  as they arrive; the main screen is not redrawn meanwhile. The first key
+  press closes the picture, which is then lost. A picture that starts while
+  another screen is open is not shown. An unsupported VIS code shows as
+  "SSTV VIS n: no mode" on the main screen.
 
 ## Signal chain
 1. Discriminator: real FIR low-pass at 24 kHz (pass ≤ 2.4 kHz, stop ≥
@@ -110,9 +121,12 @@ one, because it samples each scan by time into the output width.
    samples (int16, 1 KB) and a decode cursor 300 samples behind the newest.
 
 ## Memory
-Heap while the mode runs: decoder object (~2.5 KB: filters, ring, 4 × 160
-B line channels), decoder thread stack (1 KB, to measure), audio blocks
-(2 × 480 samples). No static buffers (CCM).
+Heap while the mode runs: decoder object (~2.5 KB: ring, 4 × 160 B line
+channels, one RGB row), discriminator (~0.6 KB of filter history), decoder
+thread stack (1 KB), audio blocks (2 × 480 samples, 1.9 KB), row queue
+(1.3 KB): about 7.3 KB. Static: the queue pointer, its mutex and the status
+(56 B of CCM). The deepest call path of the decoder thread, from
+`-fstack-usage`, is about 200 B before an exception frame.
 
 ## Hardware facts
 8 kHz FM audio is enough: the SSTV band is 1100-2300 Hz and our output is
