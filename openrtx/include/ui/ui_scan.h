@@ -125,6 +125,15 @@ void ui_scanEditSetting(uint8_t item, kbd_msg_t msg, uint32_t vfoFrequency);
 void ui_scanSettingValue(char *buf, uint8_t maxLen, uint8_t item,
                          const settings_t *settings);
 
+/**
+ * Whether an operating mode is built into this firmware and can be detected
+ * by the scan: FM, and DMR, M17 and YSF where built.
+ *
+ * @param mode: enum opmode.
+ * @return true if a scan or dual watch can listen for it.
+ */
+bool ui_scanModeBuilt(uint8_t mode);
+
 #ifdef __cplusplus
 }
 #endif

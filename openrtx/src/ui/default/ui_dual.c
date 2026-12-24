@@ -45,29 +45,6 @@ static bool running;         // The engine runs
 static bool txInhibited;     // Dual watch disabled TX while away
 static bool alertShown;      // The alert mark is on
 
-static bool modeBuilt(const uint8_t mode)
-{
-    switch (mode) {
-        case OPMODE_FM:
-            return true;
-#ifdef CONFIG_DMR
-        case OPMODE_DMR:
-        case OPMODE_DMR2:
-            return true;
-#endif
-#ifdef CONFIG_M17
-        case OPMODE_M17:
-            return true;
-#endif
-#ifdef CONFIG_YSF
-        case OPMODE_YSF:
-            return true;
-#endif
-        default:
-            return false;
-    }
-}
-
 static bool mainScreen(void)
 {
     return (state.ui_screen == MAIN_VFO) || (state.ui_screen == MAIN_MEM);
@@ -75,7 +52,8 @@ static bool mainScreen(void)
 
 static bool watchable(const channel_t *channel)
 {
-    return modeBuilt(channel->mode) && (scan_channelListenTime(channel) != 0)
+    return ui_scanModeBuilt(channel->mode)
+        && (scan_channelListenTime(channel) != 0)
         && _ui_freq_check_limits(channel->rx_frequency);
 }
 

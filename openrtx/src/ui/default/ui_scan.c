@@ -56,7 +56,7 @@ static uint8_t reportState;    // enum scanReportState last published
 static bool visitValid;        // visit holds the channel of visitPos
 static bool txInhibited;       // The scan disabled TX while it seeks
 
-static bool modeBuilt(const uint8_t mode)
+bool ui_scanModeBuilt(const uint8_t mode)
 {
     switch (mode) {
         case OPMODE_FM:
@@ -85,7 +85,7 @@ static bool modeBuilt(const uint8_t mode)
  */
 static bool scannable(const channel_t *channel)
 {
-    if ((modeBuilt(channel->mode) == false)
+    if ((ui_scanModeBuilt(channel->mode) == false)
         || (scan_channelListenTime(channel) == 0))
         return false;
 
