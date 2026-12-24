@@ -23,7 +23,9 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   (devcontainer), `buildwt.sh` (14 targets + tests: `dk.sh env W=<wt>
   buildwt.sh <name>`), `.claude/tools/e2e/run.sh` (emulator driver,
   steps `cli:`, `put:`, `shot`, `recget`, `@last`), `ed.py` (exact
-  replacements), `hunks.py`, `meson_stage.py`. Flash/TX only with
+  replacements), `hunks.py`, `meson_stage.py`. Rule (user): every
+  helper lives in `.claude/tools/`, never in the /tmp scratchpad.
+  Flash/TX only with
   approval; user signs off commits.
 
 - **State (2026-12-24, late):** `mduv3x0p` at `f2e8d3d7` = everything
