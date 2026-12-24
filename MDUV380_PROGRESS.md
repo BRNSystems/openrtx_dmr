@@ -77,6 +77,13 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 - **Merged since (single session):** `storage-to-fs` (`0013dfed`),
   `m13-m17-extras` (`9facac3c`, host link 0x68, `rtxctl.py m17x`),
   `sstv-save` (`bed613e5`); 64/64 tests.
+- **Merged since (single session, 2026-12-24):** `file-browser`
+  (`2d17602d`), `tools` (`2d41dd46`), `menu` (`1a35f8c7`), `config`
+  (`6d095c7f`: settings.ini, channels/contacts/zones CSV, USB Files sync,
+  host link CONFIG 0x69, Save Settings); 14 targets, 72/72 tests. The
+  binary stores of `hostlink-completion` (0x70-0x74) are dropped; its
+  settings table and CPS writes went into `config`, the rest stays parked.
+  Next: `voice-recorder`. Nothing flashed.
 - **USB file access (user, 2026-12-24):** the PC must reach the whole
   littlefs volume (codeplug, logs, everything), over **MTP**. The USB disk
   mode (a separate FAT disk inside littlefs) was not what was meant: reverted
