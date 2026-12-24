@@ -400,6 +400,23 @@ scripts/rtxctl.py squelch -115
 scripts/rtxctl.py status                    # RSSI, raw RSSI, offsets, squelch
 ```
 
+### 2.11b Band scope and fox hunt
+
+```sh
+scripts/rtxctl.py scope start 145.5             # open the scope there
+scripts/rtxctl.py scope set --step 25 --bins 128 --waterfall off
+scripts/rtxctl.py scope read                    # one line per bin
+scripts/rtxctl.py scope watch                   # every new sweep
+scripts/rtxctl.py scope listen 145.525          # stop sweeping, listen
+scripts/rtxctl.py scope listen                  # sweep again
+scripts/rtxctl.py scope stop
+scripts/rtxctl.py fox start                     # the fox hunt screen
+scripts/rtxctl.py fox set --beep on --pitch 300-3000
+scripts/rtxctl.py fox watch                     # level, maximum, pitch
+scripts/rtxctl.py fox reset                     # forget the maximum
+scripts/rtxctl.py fox                           # with distance and bearing
+```
+
 ### 2.12 Memory use of a build
 
 ```sh
@@ -487,6 +504,48 @@ numbers, whatever the radio's C library uses):
 | 110 | ETIMEDOUT | Repeater did not answer the wake-up |
 | 125 | ECANCELED | The mode was left before the packet went out |
 
+### 3.3a Code allocation
+
+Every branch takes its command and event codes from this table, so that
+branches merge without renumbering. A feature group with more than a few
+operations uses one code and an operation byte first in the payload
+(`op u8`), so the 7-bit command space (the top bit marks a response) does
+not run out. Codes not listed are free; take a new one by adding it here
+first, on `mduv3x0p-features`.
+
+| Codes | Group | Owner | Form |
+|---|---|---|---|
+| 0x01-0x0B | System (ping, status, frequency, mode, DMR, power, events, memory, bootloader, crash report, stacks) | existing | one code each |
+| 0x0C, 0x0D | SET_RSSI_CAL, SET_SQUELCH (were 0x0B, 0x0C on `m3-signal-dcs`) | M3 | one code each |
+| 0x0E, 0x0F | free (system) | | |
+| 0x10-0x1F | Messaging and DMR data (0x10-0x12 used) | existing, M2 | one code each |
+| 0x20-0x2F | Remote control: keys, screen, PTT, audio (0x20-0x23 used) | existing | one code each |
+| 0x30-0x3F | Raw NVM (0x30-0x33 used) | existing | one code each |
+| 0x40-0x4F | **Events only** (radio to PC), no commands; 0x40-0x45 used, new events from 0x46 | all | |
+| 0x50-0x5F | File system (were 0x40-0x48 on `m11-littlefs`) | M11 | one code each |
+| 0x60 | SCAN | M4 | op u8 |
+| 0x61 | DUAL_WATCH | M5 | op u8 |
+| 0x62 | SCOPE | M6 | op u8 |
+| 0x63 | FOX_HUNT | M6 | op u8 |
+| 0x64 | SSTV | M10 | op u8 |
+| 0x65 | C6000 digital on stock | M9 | op u8 |
+| 0x66 | LOG | M12 | op u8 |
+| 0x67 | REPEATER_SHIFT / TX_STATUS | M12 | op u8 |
+| 0x68 | M17 extras | M13 | op u8 |
+| 0x69 | D-STAR | M14 | op u8 |
+| 0x6A-0x6F | free (features) | | |
+| 0x70 | SETTINGS: list, get, set by setting id | host link completion | op u8 |
+| 0x71 | CHANNEL: count, read, write, delete | host link completion | op u8 |
+| 0x72 | CONTACT: count, read, write, delete | host link completion | op u8 |
+| 0x73 | ZONE / BANK: count, read, write | host link completion | op u8 |
+| 0x74 | VFO: read, write (A and B) | host link completion | op u8 |
+| 0x75-0x7F | free | | |
+
+Event codes for features: 0x46 SCAN, 0x47 SCOPE, 0x48 FOX_HUNT, 0x49
+SSTV, 0x4A LOG, 0x4B DUAL_WATCH, 0x4C C6000; 0x4D-0x4F free. The
+`SET_EVENTS` mask has room for three more bits; the first branch that needs
+a fourth widens it to u32, keeping a one-byte payload valid.
+
 ### 3.3 Commands
 
 | Code | Command | Payload | Response after status |
@@ -514,6 +573,8 @@ numbers, whatever the radio's C library uses):
 | 0x31 | NVM_READ | area u8, offset u32, length u16 (1–512) | the bytes |
 | 0x32 | NVM_ERASE | area u8, offset u32 (erase-unit aligned) | — (ENOTSUP without erase, EBUSY in TX) |
 | 0x33 | NVM_WRITE | area u8, offset u32, bytes (1–256) | — (ENOTSUP if read only, EBUSY in TX) |
+| 0x62 | SCOPE | op u8, then by operation (below) | by operation |
+| 0x63 | FOX_HUNT | op u8, then by operation (below) | by operation |
 
 Notes:
 
@@ -534,6 +595,43 @@ Notes:
   if the PC is late). It is released `HOSTLINK_PTT_HOLD_MS` (2 s) after the
   last PTT command or audio frame: send PTT every second while holding.
 
+**SCOPE operations** (band scope, `core/hostlink_scope.h`; ENOTSUP without
+`CONFIG_BAND_SCOPE`):
+
+| Op | Name | Payload after op | Response |
+|---|---|---|---|
+| 0 | GET | — | scope state, see 3.5 |
+| 1 | START | centre u32 Hz (0 or none: the channel's RX) | — (ERANGE outside the bands) |
+| 2 | STOP | — | — |
+| 3 | SET | step index u8 (0–6), bins index u8 (0–2), waterfall u8 | — (ERANGE beyond) |
+| 4 | LISTEN | frequency u32 Hz, 0: sweep again | — (EPERM if closed, ERANGE outside the bands) |
+| 5 | READ | — | the last full sweep, see 3.5 (ENOENT before the first) |
+| 6 | EVENTS | on u8 | — |
+
+**FOX_HUNT operations** (`core/hostlink_foxhunt.h`; ENOTSUP without
+`CONFIG_FOX_HUNT`):
+
+| Op | Name | Payload after op | Response |
+|---|---|---|---|
+| 0 | GET | — | fox hunt state, see 3.5 |
+| 1 | START | — | — (open: forgets the maximum) |
+| 2 | STOP | — | — |
+| 3 | RESET | — | — forgets the maximum |
+| 4 | SET | beep u8, pitch range index u8 (0–2) | — (ERANGE beyond) |
+| 5 | EVENTS | on u8 | — |
+
+- START and STOP open and close the screen, as the menu does; the UI carries
+  them out after the response. One request at a time: EBUSY until the UI
+  has taken the previous one (a 100 ms tick at most). Opening the scope
+  closes the fox hunt and the other way round. STOP of a closed screen does
+  nothing.
+- SET changes the settings whether the screen is open or not. SET of an
+  open scope restarts the sweep with the new geometry.
+- Scope steps: 5, 6.25, 10, 12.5, 25, 50, 100 kHz; bins: 32, 64, 128. Fox
+  hunt pitch ranges: 400–1600, 600–2400, 300–3000 Hz.
+- The scope never transmits: PTT on the radio closes it first. The fox hunt
+  is receive only too.
+
 ### 3.4 Events
 
 | Code | Event | Mask bit | Payload |
@@ -544,6 +642,8 @@ Notes:
 | 0x43 | SPY | 0x04 | direction u8, kind u8, source u32, destination u32, FID u8, info u8, frame |
 | 0x44 | SCREEN | 0x08 | see 3.5 |
 | 0x45 | AUDIO | 0x10 | 160 × s16, 8 kHz |
+| 0x47 | SCOPE | SCOPE op 6 | a new full sweep, as SCOPE READ; at most 5 a second |
+| 0x48 | FOX_HUNT | FOX_HUNT op 5 | fox hunt state, as FOX_HUNT GET; every 0.6 s while open |
 
 - MESSAGE covers every messenger transport, not only DMR.
 - DMR_DATA forwards every packet received on the timeslot and colour code;
@@ -551,6 +651,9 @@ Notes:
 - Queues are short (2 packets, 24 spy frames, 4 audio frames); overflow drops.
 - `SET_EVENTS` empties the queues and makes the next screen update complete.
   A failed write (no reader) sets the mask to 0.
+- SCOPE and FOX_HUNT events are switched on by their own EVENTS operation,
+  not by a mask bit. `SET_EVENTS` with 0, and a failed write, switch them
+  off as well.
 
 ### 3.5 Layouts
 
@@ -575,6 +678,33 @@ Notes:
 | squelch | i8 | dBm (used with `CONFIG_RSSI_CAL`) |
 | offset VHF, UHF | i8, i8 | dB, added to the reading below / from 300 MHz |
 
+**SCOPE GET response** (18 bytes, `<BBIIBBBIB`): open u8, listening u8,
+centre u32 Hz, listened (or centre) frequency u32 Hz, step index u8, bins
+index u8, waterfall u8, step u32 Hz, bins u8.
+
+**Sweep** (SCOPE READ and the SCOPE event, 13 bytes then the levels,
+`<IIIB`): sweep number u32, first bin u32 Hz, step u32 Hz, bins u8, then one
+i8 per bin, dBm after the band offset; −128 marks a bin outside the radio's
+bands. Bin i is at first + i × step; the centre is bin bins / 2.
+
+**FOX_HUNT GET response** (30 bytes, `<BBBhbHHHBhBiiIH`):
+
+| Field | Type | |
+|---|---|---|
+| open | u8 | the screen is shown |
+| beep | u8 | setting |
+| pitch range | u8 | index |
+| level | i16 | dBm now |
+| squelch | i8 | dBm, the beep is silent below it |
+| pitch | u16 | Hz now, 0 below the squelch |
+| low, high | u16, u16 | Hz, the range |
+| has maximum | u8 | |
+| maximum | i16 | dBm |
+| has position | u8 | a GPS fix at the maximum |
+| latitude, longitude | i32, i32 | microdegrees, of the maximum |
+| distance | u32 | m from here to the maximum, 0xFFFFFFFF without both fixes |
+| bearing | u16 | degrees, 0xFFFF without both fixes |
+
 **SCREEN event:** format u8, width u16, height u16, first row u16, rows u8,
 then the rows:
 
@@ -592,7 +722,8 @@ control, or the data header.
 ### 3.6 Values
 
 **Modes** (`enum opmode`): 1 FM, 2 DMR, 3 M17, 4 RTTY, 5 POCSAG, 6 OOK,
-7 APRS, 8 CW, 9 SSTV, 10 DMR2. Modes not built for the radio answer EINVAL.
+7 APRS, 8 CW, 9 SSTV, 10 DMR2; 12 SCOPE is reported by STATUS only, the
+SCOPE command opens it. Modes not built for the radio answer EINVAL.
 
 **Transports** (`enum sms_transport`): 1 RTTY, 2 POCSAG, 3 APRS, 4 DMR, 5 CW,
 6 Hell, 7 DTMF.
