@@ -117,7 +117,7 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   `3482f4d8`, 471 B):** CS7000 never saves settings (eeep records < 255 B,
   `eeep.c:232/260`; the write error is ignored, `nvmem_CS7000.c:173`);
   Mod17 writes past sector 11 after 267 saves (`nvmem_Mod17.c:155` wraps
-  at 2047, not at the sector's block count). Queued: a fix branch.
+  at 2047, not at the sector's block count). Fix branch `fix-settings-storage` started 2026-12-24 (user approved), from `531c06de`.
 - **Thread status (2026-12-23 23:55, session near its usage limit):** each
   branch has its own notes in `docs/progress/<branch>.md`; worktrees are in
   `.claude/worktrees/agent-*` (`git worktree list`).
