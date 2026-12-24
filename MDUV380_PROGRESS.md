@@ -90,9 +90,9 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   | Branch | Worktree | Was doing |
   |---|---|---|
   | `m4-scan` | `m4-scan` | done `8e430874`: skip (32 slots in settings, backend to fs later), priority channel, Scan PTT start/stay, guard and listen times as settings, host link 0x60/0x46 mask 0x20; commits after `d4afc5b6` rewritten |
-  | `m5-dual-watch` | `m5-dual-watch` | done `4c6c2589`: dual watch on the scan engine, host link 0x61/0x4B mask 0x40, 6 settings; merging `m4-scan` now (one emulator partition, fold `modeBuilt()`), then round 3; fixes the emulator settings partition (settings_t > 512 B) |
+  | `m5-dual-watch` | `m5-dual-watch` | done `656d2528`, contains `m4-scan` (merge `52f10e3d`); dual watch pauses during a scan, uses the scan listen times; merge round 3c (M4 + M5 in one merge) |
   | `m6-scope-foxhunt` | `m6-scope-foxhunt` | round 2 done `f6fff4bb`: every scope/fox choice a setting (band wrap, settle 250-2000 us, first reading, peak decay, bar top, beep volume, top level, beep period), Settings > Scope & Fox, `CONFIG_BEEP_VOLUME`; merge round 3a; no open questions |
-  | `m9-digital-on-stock` | `m9-digital-on-stock` | done `98781687`: M17/YSF via HR_C6000 (flags off), host link 0x65; in merge round 2 with the FM copy router fix (non-8 kHz to the I2S tap); 6 questions, 9 radio checks |
+  | `m9-digital-on-stock` | `m9-digital-on-stock` | settings round done `eb669b92`: deviation per mode (M17/YSF/DMR, variants on keys 1-5), Dbg Modem Path (mod + chip flags), RX/TX inversion, RX gain, idle symbols, dibit map, IRQ timeout; merge round 3b |
   | `fix-squelch-helper` | `fix-squelch-helper` | done `effeb73a`: shared squelch rule; SSTV speaker used the stale 0-15 level (~-110 dBm) on CONFIG_RSSI_CAL targets; in merge round 2 |
   | `m11-littlefs` | `agent-ad80d16250431b3e7` | stage 2 done `d01706aa`; waits for its merge |
 
@@ -109,6 +109,15 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   follow-ups go into round 3. **Check at every merge:** `sizeof(settings_t)`
   against each target's settings storage (M5 found the emulator's 512 B
   partition overflowed; fixed on `m5-dual-watch` `7e2388fa`).
+- **Merge round 3a done (2026-12-24):** `mduv3x0p` at `239dde60` = round 2
+  + features docs + M6 settings (`f6fff4bb`); 44/44, all targets.
+  `sizeof(settings_t)` 482 B (probe: scratchpad `integration/size.sh`):
+  emulator partition 512 B (30 B left; M4/M5 enlarge it), MDx 226 blocks
+  per sector. **Pre-existing bugs found on other targets (already at
+  `3482f4d8`, 471 B):** CS7000 never saves settings (eeep records < 255 B,
+  `eeep.c:232/260`; the write error is ignored, `nvmem_CS7000.c:173`);
+  Mod17 writes past sector 11 after 267 saves (`nvmem_Mod17.c:155` wraps
+  at 2047, not at the sector's block count). Fix branch `fix-settings-storage` started 2026-12-24 (user approved), from `531c06de`.
 - **Thread status (2026-12-23 23:55, session near its usage limit):** each
   branch has its own notes in `docs/progress/<branch>.md`; worktrees are in
   `.claude/worktrees/agent-*` (`git worktree list`).
