@@ -459,6 +459,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/hostlink_config.c',
              'openrtx/src/core/rec_file.c',
              'openrtx/src/core/rec_queue.c',
+             'openrtx/src/core/rec_capture.c',
              'platform/drivers/CPS/cps_io_fs.c']
 
 linux_inc = ['platform/targets/linux',
@@ -609,6 +610,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/userdb.c',
                'openrtx/src/core/rec_file.c',
                'openrtx/src/core/rec_queue.c',
+               'openrtx/src/core/rec_capture.c',
                'openrtx/src/rtx/OpMode_DMR.cpp',
                'openrtx/src/rtx/OpMode_DMR2.cpp',
                'openrtx/src/rtx/OpMode_YSF.cpp']
