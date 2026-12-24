@@ -1128,6 +1128,74 @@ void _ui_filesRenameEnd(ui_state_t *ui_state, const bool confirm);
  * @param ui_state: the UI state.
  */
 void _ui_drawFiles(const ui_state_t *ui_state);
+
+/** Bytes of a file the editor opens, at most. */
+#define FILES_EDIT_MAX 4096
+
+/**
+ * Open a text file in the editor, ui_editor.c; a file that does not exist
+ * opens empty and is created by the first save. One heap block of about
+ * 4.5 KB until _ui_editorClose().
+ *
+ * @param path: the file.
+ * @return 0, -EFBIG over FILES_EDIT_MAX, -EILSEQ for a file that is not
+ * text, -ENOMEM, or the file system's error.
+ */
+int _ui_editorOpen(const char *path);
+
+/**
+ * Close the editor, dropping changes not saved. Safe when it is closed.
+ */
+void _ui_editorClose(void);
+
+/**
+ * A key in the editor: the keypad types (multi-tap, '#' a new line), Up
+ * and Down move the cursor, Left and Right a line, Enter saves, Esc
+ * deletes the character before the cursor and, held, leaves (asking
+ * whether to save a changed text).
+ *
+ * @param msg: the key.
+ * @return false when the editor is to be closed.
+ */
+bool _ui_editorKey(const kbd_msg_t msg);
+
+/**
+ * Draw the editor: the text around the cursor, scrolled to keep it shown.
+ */
+void _ui_drawEditor(void);
+
+/**
+ * Open a bitmap in the image viewer, ui_imageview.c: its header is read and
+ * one row of it held on the heap until _ui_imageClose().
+ *
+ * @param path: the file.
+ * @return 0, -ENOTSUP for a file it cannot show, -ENOMEM, or the file
+ * system's error.
+ */
+int _ui_imageOpen(const char *path);
+
+/**
+ * Close the image viewer. Safe when it is closed.
+ */
+void _ui_imageClose(void);
+
+/**
+ * A key in the image viewer.
+ *
+ * @return false when it is to be closed (Esc, Enter).
+ */
+bool _ui_imageKey(const kbd_msg_t msg);
+
+/**
+ * @param name: a file name.
+ * @return true for a name ending in ".bmp", any case.
+ */
+bool _ui_isImage(const char *name);
+
+/**
+ * Draw the picture, scaled to fit the screen, read row by row.
+ */
+void _ui_drawImage(void);
 #endif
 
 #endif /* UI_DEFAULT_H */

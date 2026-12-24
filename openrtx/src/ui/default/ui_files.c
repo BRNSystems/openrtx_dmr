@@ -23,7 +23,7 @@
 #define FILES_ROWS_MAX 8     ///< Rows of a directory page, at most.
 #define FILES_TEXT_CHUNK 320 ///< Bytes of a file read for one page.
 #define FILES_PAGES_BACK 32  ///< Page offsets kept for going back.
-#define FILES_ACTIONS_MAX 3  ///< Actions of an entry, at most.
+#define FILES_ACTIONS_MAX 6  ///< Actions of an entry, at most.
 #define PERCENT 100U
 
 /**
@@ -35,6 +35,8 @@ enum filesView {
     FILES_CONFIRM,  ///< Delete the selected entry?
     FILES_RENAME,   ///< Its new name, typed.
     FILES_TEXT,     ///< A page of the selected file.
+    FILES_EDIT,     ///< The selected file in the editor, ui_editor.c.
+    FILES_IMAGE,    ///< The selected picture, ui_imageview.c.
 };
 
 /**
@@ -44,6 +46,9 @@ enum filesAction {
     FILES_ACTION_VIEW = 0, ///< Show a file's text.
     FILES_ACTION_RENAME,   ///< Give it a new name.
     FILES_ACTION_DELETE,   ///< Remove it.
+    FILES_ACTION_EDIT,     ///< Change a text file.
+    FILES_ACTION_NEW_FILE, ///< Create a file in the directory and edit it.
+    FILES_ACTION_NEW_DIR,  ///< Create a directory in the directory.
 };
 
 /**
@@ -70,6 +75,7 @@ struct fileBrowser {
     uint8_t view;                        ///< enum filesView.
     uint8_t actionCount;                 ///< Entries of actions.
     uint8_t action;                      ///< Action selected.
+    uint8_t nameFor;                     ///< enum filesAction of the name.
     uint8_t backHead;                    ///< Next slot of pageBack.
     uint8_t backCount;                   ///< Offsets in pageBack.
     bool hasError;                       ///< error is shown.
@@ -86,9 +92,9 @@ struct textArea {
 };
 
 static const char *const actionNames[] = {
-    [FILES_ACTION_VIEW] = "View",
-    [FILES_ACTION_RENAME] = "Rename",
-    [FILES_ACTION_DELETE] = "Delete",
+    [FILES_ACTION_VIEW] = "View",         [FILES_ACTION_RENAME] = "Rename",
+    [FILES_ACTION_DELETE] = "Delete",     [FILES_ACTION_EDIT] = "Edit",
+    [FILES_ACTION_NEW_FILE] = "New file", [FILES_ACTION_NEW_DIR] = "New folder",
 };
 
 static void textArea(struct textArea *area)
@@ -219,18 +225,26 @@ static void enterDir(struct fileBrowser *fb)
     announceSelected(fb);
 }
 
+/*
+ * The actions of the selected entry, then the creation of new ones in the
+ * directory: an empty directory offers only those.
+ */
 static void openActions(struct fileBrowser *fb)
 {
     const struct fsInfo *row = selectedRow(fb);
 
-    if (row == NULL)
-        return;
-
     fb->actionCount = 0;
-    if (row->type == FS_TYPE_FILE)
+    if ((row != NULL) && (row->type == FS_TYPE_FILE)) {
         fb->actions[fb->actionCount++] = FILES_ACTION_VIEW;
-    fb->actions[fb->actionCount++] = FILES_ACTION_RENAME;
-    fb->actions[fb->actionCount++] = FILES_ACTION_DELETE;
+        if (!_ui_isImage(row->name))
+            fb->actions[fb->actionCount++] = FILES_ACTION_EDIT;
+    }
+    if (row != NULL) {
+        fb->actions[fb->actionCount++] = FILES_ACTION_RENAME;
+        fb->actions[fb->actionCount++] = FILES_ACTION_DELETE;
+    }
+    fb->actions[fb->actionCount++] = FILES_ACTION_NEW_FILE;
+    fb->actions[fb->actionCount++] = FILES_ACTION_NEW_DIR;
     fb->action = 0;
     fb->view = FILES_ACTIONS;
 }
@@ -358,14 +372,75 @@ static void startRename(ui_state_t *ui_state, struct fileBrowser *fb)
     ui_state->input_set = 0;
     ui_state->input_number = UINT8_MAX;
     ui_state->last_keypress = 1;
+    fb->nameFor = FILES_ACTION_RENAME;
     fb->view = FILES_RENAME;
+}
+
+/*
+ * The name of a new file or directory, typed from empty.
+ */
+static void startNew(ui_state_t *ui_state, struct fileBrowser *fb,
+                     const uint8_t action)
+{
+    memset(fb->name, 0, sizeof(fb->name));
+    ui_state->input_position = 0;
+    ui_state->input_set = 0;
+    ui_state->input_number = UINT8_MAX;
+    ui_state->last_keypress = 0;
+    fb->nameFor = action;
+    fb->view = FILES_RENAME;
+}
+
+static void openEditor(struct fileBrowser *fb, const char *path)
+{
+    const int ret = _ui_editorOpen(path);
+
+    if (ret < 0) {
+        showError(fb, ret);
+        fb->view = FILES_LIST;
+        return;
+    }
+
+    fb->view = FILES_EDIT;
+}
+
+/*
+ * View: a picture in the image viewer, anything else as text.
+ */
+static void openView(struct fileBrowser *fb)
+{
+    const struct fsInfo *row = selectedRow(fb);
+
+    if ((row == NULL) || !_ui_isImage(row->name)) {
+        openText(fb);
+        return;
+    }
+
+    int ret = selectedPath(fb);
+    if (ret == 0)
+        ret = _ui_imageOpen(fb->entry);
+    if (ret < 0) {
+        showError(fb, ret);
+        fb->view = FILES_LIST;
+        return;
+    }
+
+    fb->view = FILES_IMAGE;
 }
 
 static void doAction(ui_state_t *ui_state, struct fileBrowser *fb)
 {
     switch (fb->actions[fb->action]) {
         case FILES_ACTION_VIEW:
-            openText(fb);
+            openView(fb);
+            break;
+        case FILES_ACTION_EDIT:
+            if (selectedPath(fb) == 0)
+                openEditor(fb, fb->entry);
+            break;
+        case FILES_ACTION_NEW_FILE:
+        case FILES_ACTION_NEW_DIR:
+            startNew(ui_state, fb, fb->actions[fb->action]);
             break;
         case FILES_ACTION_RENAME:
             startRename(ui_state, fb);
@@ -465,6 +540,8 @@ int _ui_filesEnter(ui_state_t *ui_state)
 
 void _ui_filesExit(ui_state_t *ui_state)
 {
+    _ui_editorClose();
+    _ui_imageClose();
     free(ui_state->files);
     ui_state->files = NULL;
 }
@@ -498,6 +575,19 @@ bool _ui_filesKey(ui_state_t *ui_state, const kbd_msg_t msg)
         case FILES_TEXT:
             textKey(fb, msg);
             break;
+        case FILES_EDIT:
+            if (!_ui_editorKey(msg)) {
+                _ui_editorClose();
+                fb->view = FILES_LIST;
+                loadDir(fb);
+            }
+            break;
+        case FILES_IMAGE:
+            if (!_ui_imageKey(msg)) {
+                _ui_imageClose();
+                fb->view = FILES_LIST;
+            }
+            break;
         default:
             break;
     }
@@ -512,6 +602,30 @@ char *_ui_filesRenameBuffer(ui_state_t *ui_state)
     return (fb->view == FILES_RENAME) ? fb->name : NULL;
 }
 
+/*
+ * Create the file or directory named in fb->target, never over an existing
+ * one; a new file opens in the editor.
+ */
+static void createNew(struct fileBrowser *fb, int ret)
+{
+    struct fsInfo info;
+
+    if ((ret == 0) && (fs_stat(fb->target, &info) == 0))
+        ret = -EEXIST;
+
+    if ((ret == 0) && (fb->nameFor == FILES_ACTION_NEW_DIR))
+        ret = fs_mkdir(fb->target);
+
+    loadDir(fb);
+    if (ret < 0) {
+        showError(fb, ret);
+        return;
+    }
+
+    if (fb->nameFor == FILES_ACTION_NEW_FILE)
+        openEditor(fb, fb->target);
+}
+
 void _ui_filesRenameEnd(ui_state_t *ui_state, const bool confirm)
 {
     struct fileBrowser *fb = ui_state->files;
@@ -523,9 +637,15 @@ void _ui_filesRenameEnd(ui_state_t *ui_state, const bool confirm)
 
     ret = fspath_checkName(fb->name);
     if (ret == 0)
-        ret = selectedPath(fb);
-    if (ret == 0)
         ret = fspath_join(fb->target, sizeof(fb->target), fb->path, fb->name);
+
+    if (fb->nameFor != FILES_ACTION_RENAME) {
+        createNew(fb, ret);
+        return;
+    }
+
+    if (ret == 0)
+        ret = selectedPath(fb);
     if (ret == 0)
         ret = fbrowser_rename(fb->entry, fb->target);
 
@@ -650,7 +770,7 @@ static void drawRename(const ui_state_t *ui_state, const struct fileBrowser *fb)
     const point_t start = { x, (int16_t)(top + fontHeight - scroll) };
 
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER, color_white,
-              "Rename");
+              "%s", actionNames[fb->nameFor]);
     gfx_drawRect(origin, width, height, color_white, false);
     gfx_printBufferClipped(start, layout.message_font, TEXT_ALIGN_LEFT,
                            color_white, fb->name, maxX, top, bottom);
@@ -713,6 +833,12 @@ void _ui_drawFiles(const ui_state_t *ui_state)
             break;
         case FILES_TEXT:
             drawText(fb);
+            break;
+        case FILES_EDIT:
+            _ui_drawEditor();
+            break;
+        case FILES_IMAGE:
+            _ui_drawImage();
             break;
         default:
             drawList(fb);
