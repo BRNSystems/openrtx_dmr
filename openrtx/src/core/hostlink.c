@@ -1765,7 +1765,10 @@ static void *hostlinkThread(void *arg)
             sendDualEvent();
 #endif
 
-        sleepFor(0, (n > 0) ? POLL_BUSY_MS : POLL_IDLE_MS);
+        // A full chunk: more commands are probably waiting (a backup keeps
+        // several NVM reads in flight), read them at once
+        if (n < (ssize_t)sizeof(buf))
+            sleepFor(0, (n > 0) ? POLL_BUSY_MS : POLL_IDLE_MS);
     }
 
     return NULL;

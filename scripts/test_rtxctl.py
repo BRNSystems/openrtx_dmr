@@ -14,6 +14,7 @@ import argparse
 import contextlib
 import io
 import json
+import queue
 import struct
 import sys
 import tempfile
@@ -66,6 +67,16 @@ class Framing(unittest.TestCase):
         frames, texts = rtxctl.split_stream(dec, stream[7:])
         self.assertEqual(texts, [b"dmr: rx 3 bursts\r\n", b"stats ok\r\n"])
         self.assertEqual([f[0] for f in frames], [0x01, 0x11])
+
+    def test_decoder_across_chunks(self):
+        # Escapes split between reads, an escape before END, an unknown one
+        stream = bytes.fromhex(ESCAPE_SLIP) + b"\xc0a\xdb\xc0b\xdbxc\xc0"
+        dec = rtxctl.SlipDecoder()
+        frames = []
+        for i in range(len(stream)):
+            frames += dec.feed(stream[i:i + 1])
+        self.assertEqual(frames, [bytes.fromhex(ESCAPE_FRAME), b"a",
+                                  b"bxc"])
 
     def test_bad_crc_rejected(self):
         frame = bytearray(bytes.fromhex(PING_FRAME))
@@ -349,6 +360,166 @@ class Nvm(unittest.TestCase):
         with self.assertRaises(rtxctl.LinkError):
             rtxctl.nvm_restore_area(radio, area,
                                     b"\xaa" * len(radio.flash), no_report)
+
+
+class FakePort:
+    """The serial port of a Link, with a radio behind it: commands are
+    answered in order, as the radio answers what waits in its USB buffer.
+    drop lists sequence numbers whose response is lost once."""
+
+    def __init__(self, radio) -> None:
+        self.radio = radio
+        self.decoder = rtxctl.SlipDecoder()
+        self.out: "queue.Queue[bytes]" = queue.Queue()
+        self.waiting = 0       # Encoded bytes not answered yet
+        self.most_waiting = 0
+        self.drop: set = set()
+
+    def write(self, data: bytes) -> None:
+        self.waiting += len(data)
+        self.most_waiting = max(self.most_waiting, self.waiting)
+        for frame in self.decoder.feed(data):
+            cmd, seq, payload = rtxctl.parse_frame(frame)
+            try:
+                status, resp = 0, self.radio.command(cmd, payload)
+            except rtxctl.LinkError as err:
+                status, resp = err.status, b""
+            self.waiting = 0
+            if seq in self.drop:
+                self.drop.discard(seq)
+                continue
+            body = struct.pack("b", status) + resp
+            self.out.put(rtxctl.slip_encode(rtxctl.build_frame(
+                cmd | rtxctl.RESPONSE, seq, body)))
+
+    def read(self) -> bytes:
+        try:
+            return self.out.get(timeout=0.01)
+        except queue.Empty:
+            return b""
+
+    def close(self) -> None:
+        pass
+
+
+class FakeLink(rtxctl.Link):
+    """A Link over FakePort, with a short timeout for the lost responses."""
+
+    TIMEOUT_S = 0.05
+
+    def __init__(self, radio) -> None:
+        port = FakePort(radio)
+        original = rtxctl.Port
+        rtxctl.Port = lambda _path: port
+        try:
+            super().__init__("fake")
+        finally:
+            rtxctl.Port = original
+
+    def pipeline(self, cmd, payloads, timeout=TIMEOUT_S):
+        return super().pipeline(cmd, payloads, timeout)
+
+    def close(self) -> None:
+        self.running = False
+        self.reader.join(timeout=1)
+
+
+class Pipeline(unittest.TestCase):
+    def setUp(self):
+        self.radio = FakeNorRadio(256 * FakeNorRadio.SECTOR)
+        self.radio.flash[:] = bytes(i * 13 & 0xFF
+                                    for i in range(len(self.radio.flash)))
+        self.link = FakeLink(self.radio)
+
+    def tearDown(self):
+        self.link.close()
+
+    def test_read_in_order_within_the_buffer(self):
+        data = rtxctl.nvm_read(self.link, 0, 100, 300000)
+        self.assertEqual(data, bytes(self.radio.flash[100:300100]))
+        self.assertLessEqual(self.link.port.most_waiting,
+                             rtxctl.Link.PIPELINE_BYTES)
+
+    def test_lost_responses_sent_again(self):
+        self.link.port.drop = {3, 4, 20}
+        data = rtxctl.nvm_read(self.link, 0, 0, 64 * 1024)
+        self.assertEqual(data, bytes(self.radio.flash[:64 * 1024]))
+
+    def test_error_status_raised(self):
+        original = self.radio.command
+
+        def past_end(cmd, payload=b"", timeout=0.5):
+            if struct.unpack("<I", payload[1:5])[0] >= 2048:
+                raise rtxctl.LinkError("fake", -rtxctl.EINVAL)
+            return original(cmd, payload, timeout)
+
+        self.radio.command = past_end
+        with self.assertRaises(rtxctl.LinkError) as ctx:
+            rtxctl.nvm_read(self.link, 0, 0, 8192)
+        self.assertEqual(ctx.exception.status, -rtxctl.EINVAL)
+
+    def test_no_radio(self):
+        self.link.port.write = lambda data: None
+        with self.assertRaises(rtxctl.LinkError):
+            rtxctl.nvm_read(self.link, 0, 0, 4096)
+
+    def test_restore_pipelines_the_writes(self):
+        area = rtxctl.nvm_areas(self.link)[0]
+        image = bytes(b ^ 0x5A for b in self.radio.flash)
+        written, skipped = rtxctl.nvm_restore_area(self.link, area, image,
+                                                   no_report)
+        self.assertEqual((written, skipped), (256, 0))
+        self.assertEqual(self.radio.flash, image)
+        self.assertLessEqual(self.link.port.most_waiting,
+                             rtxctl.Link.PIPELINE_BYTES)
+
+
+class Verify(unittest.TestCase):
+    def test_ranges(self):
+        a = bytes(10000)
+        b = bytearray(a)
+        b[5] = b[6] = b[9000] = 1
+        self.assertEqual(rtxctl.differing_ranges(a, bytes(b)),
+                         [(5, 7), (9000, 9001)])
+        self.assertEqual(rtxctl.differing_ranges(a, a), [])
+        self.assertEqual(rtxctl.format_ranges([(5, 7), (9000, 9001)]),
+                         "0x000005-0x000006, 0x002328-0x002328")
+        self.assertTrue(rtxctl.format_ranges([(i, i + 1) for i in
+                                              range(0, 40, 2)])
+                        .endswith("and 12 more"))
+
+    def test_backup_reports_where_reads_differ(self):
+        radio = FakeRadio()
+        reads = {}
+        original = radio.command
+
+        def flaky(cmd, payload=b"", timeout=0.5):
+            data = original(cmd, payload, timeout)
+            if cmd == rtxctl.CMD_NVM_READ and payload[0] == 0:
+                (offset,) = struct.unpack("<I", payload[1:5])
+                reads[offset] = reads.get(offset, 0) + 1
+                if offset == 8192 and reads[offset] == 2:
+                    data = data[:3] + b"\x00" + data[4:]
+            return data
+
+        radio.command = flaky
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(rtxctl.LinkError) as ctx:
+                backup(radio, tmp)
+            self.assertIn("0x002003-0x002003", str(ctx.exception))
+            self.assertFalse((Path(tmp) / rtxctl.MANIFEST).exists())
+
+    def test_backup_over_the_pipeline(self):
+        radio = FakeRadio()
+        link = FakeLink(radio)
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                backup(link, tmp)
+                files = sorted(Path(tmp).glob("0*.bin"))
+                self.assertEqual(files[0].read_bytes(),
+                                 bytes(radio.nvm.flash))
+        finally:
+            link.close()
 
 
 STATUS_V1 = struct.pack("<BBIIhIBIBBIBIB", 1, 1, 145500000, 145500000, -90,
