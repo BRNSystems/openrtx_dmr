@@ -241,6 +241,11 @@ typedef struct
             _reserved13     : 2;
     uint8_t usbFilesExit    : 1,         // USB Files ends at the PC's close
             _reservedMtp1   : 7;
+    uint8_t bandplan_region : 2,         // enum bandplanRegion, bandplan.h
+            shift_auto      : 1,         // VFO TX shift from the band plan
+            event_log       : 1,         // Event log on, core/eventlog.h
+            tx_status       : 1,         // TX status line on
+            tx_timer        : 3;         // TX timer, txstatus_timerS()
 }
 __attribute__((packed)) settings_t;
 
@@ -395,6 +400,11 @@ static const settings_t default_settings =
     0,                            // not used
     0,                            // USB Files ends only with Back
     0,                            // not used
+    0,                            // Band plan of IARU Region 1
+    0,                            // TX shift set by hand only
+    1,                            // Event log on
+    1,                            // TX status line on
+    0,                            // No TX timer
 };
 
 #endif /* SETTINGS_H */
