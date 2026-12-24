@@ -249,6 +249,142 @@ class Sstv(unittest.TestCase):
                               b"\0\x00\x00\xff\x00\x00\x00")
 
 
+class FakeSstvSaverRadio(FakeSstvRadio):
+    """SSTV settings with the picture saver, and the file system."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.settings = bytes([0, 1, 0, 2])
+        self.fs = FakeFsRadio()
+
+    def command(self, cmd, payload=b"", timeout=0.5):
+        if cmd != rtxctl.CMD_SSTV:
+            return self.fs.command(cmd, payload, timeout)
+        if payload[0] == rtxctl.SSTV_OP_SET_SETTINGS:
+            assert len(payload) in (3, 5)
+            self.settings = payload[1:] + self.settings[len(payload) - 1:]
+            return b""
+        if payload[0] == rtxctl.SSTV_OP_SAVE_STATUS:
+            return struct.pack("<BHHHH", 1, 7, 2, 0, 3)
+        return super().command(cmd, payload, timeout)
+
+
+def saved_bmp(width: int, height: int, rows: int) -> bytes:
+    """A picture as the radio saves it, RGB565 top-down; rows of the
+    height written, pixel value y * 16 + x."""
+    header = (b"BM" + struct.pack("<IIIIiiHHIIiiII", 66 + 2 * width * height,
+                                  0, 66, 40, width, -height, 1, 16, 3,
+                                  2 * width * height, 2835, 2835, 0, 0)
+              + struct.pack("<III", 0xF800, 0x07E0, 0x001F))
+    pixels = b"".join(struct.pack("<H", y * 16 + x)
+                      for y in range(rows) for x in range(width))
+    return header + pixels
+
+
+class SstvSaved(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.radio = FakeSstvSaverRadio()
+        files = self.radio.fs.files
+        files["/sstv"] = None
+        files["/sstv/00002_20261224-1530_m1.bmp"] = bytearray(
+            saved_bmp(4, 2, 2))
+        files["/sstv/00010_pd120.bmp"] = bytearray(saved_bmp(4, 2, 1))
+        files["/sstv/notes.txt"] = bytearray(b"kept")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def save_args(self, file, saved):
+        return argparse.Namespace(file=file, saved=saved, wait=False,
+                                  force=False, height=128)
+
+    def test_header_matches_the_radio(self):
+        self.assertEqual(len(saved_bmp(160, 128, 128)), 41026)
+
+    def test_rows_top_down_and_short_file(self):
+        rows = rtxctl.bmp_rows(saved_bmp(4, 2, 1))
+        self.assertEqual(rows, [[0, 1, 2, 3], [0, 0, 0, 0]])
+
+    def test_rows_bottom_up(self):
+        data = bytearray(saved_bmp(4, 2, 2))
+        data[22:26] = struct.pack("<i", 2)
+        self.assertEqual(rtxctl.bmp_rows(bytes(data)),
+                         [[16, 17, 18, 19], [0, 1, 2, 3]])
+
+    def test_other_bitmaps_refused(self):
+        data = bytearray(saved_bmp(4, 2, 2))
+        data[28] = 24
+        with self.assertRaises(rtxctl.LinkError):
+            rtxctl.bmp_rows(bytes(data))
+        with self.assertRaises(rtxctl.LinkError):
+            rtxctl.bmp_rows(b"GIF89a" + bytes(80))
+
+    def test_list_newest_first(self):
+        names = [e.name for e in rtxctl.sstv_saved(self.radio)]
+        self.assertEqual(names, ["00010_pd120.bmp",
+                                 "00002_20261224-1530_m1.bmp"])
+        self.assertEqual(rtxctl.sstv_saved(FakeFsRadio()), [])
+
+    def test_pull_latest_as_png(self):
+        out = Path(self.tmp.name) / "latest.png"
+        with contextlib.redirect_stdout(io.StringIO()):
+            rtxctl.cmd_sstv_save(self.radio, self.save_args(str(out),
+                                                            "latest"))
+        png = out.read_bytes()
+        self.assertEqual(png[:8], b"\x89PNG\r\n\x1a\n")
+        self.assertEqual(struct.unpack(">II", png[16:24]), (4, 2))
+
+    def test_pull_by_name_as_bmp(self):
+        out = Path(self.tmp.name) / "m1.bmp"
+        with contextlib.redirect_stdout(io.StringIO()):
+            rtxctl.cmd_sstv_save(self.radio, self.save_args(
+                str(out), "00002_20261224-1530_m1.bmp"))
+        self.assertEqual(out.read_bytes(), saved_bmp(4, 2, 2))
+        with self.assertRaises(rtxctl.LinkError):
+            rtxctl.cmd_sstv_save(self.radio, self.save_args(
+                str(out), "notes.txt"))
+
+    def test_pull_all(self):
+        out = Path(self.tmp.name) / "all"
+        with contextlib.redirect_stdout(io.StringIO()):
+            rtxctl.cmd_sstv_save(self.radio, self.save_args(str(out), "all"))
+        self.assertEqual(sorted(p.name for p in out.iterdir()),
+                         ["00002_20261224-1530_m1.bmp", "00010_pd120.bmp"])
+
+    def test_delete_all_leaves_other_files(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            rtxctl.cmd_sstv_delete(self.radio, argparse.Namespace(name="all"))
+        self.assertEqual(sorted(self.radio.fs.files),
+                         ["/", "/sstv", "/sstv/notes.txt"])
+
+    def test_saver_settings(self):
+        self.assertEqual(rtxctl.sstv_saver_settings(self.radio), ("off", 20))
+        self.assertIsNone(rtxctl.sstv_saver_settings(FakeSstvRadio()))
+        args = argparse.Namespace(speaker=None, source=None, save="full",
+                                  keep=None)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            rtxctl.cmd_sstv_settings(self.radio, args)
+        self.assertEqual(self.radio.settings, bytes([0, 1, 2, 2]))
+        self.assertIn("save full, keep 20", out.getvalue())
+
+        # Two bytes leave the saver settings alone
+        rtxctl.set_sstv_settings(self.radio, True, False)
+        self.assertEqual(self.radio.settings, bytes([1, 0, 2, 2]))
+
+    def test_saver_settings_refused_without_saver(self):
+        args = argparse.Namespace(speaker=None, source=None, save="on",
+                                  keep=None)
+        with self.assertRaises(rtxctl.LinkError):
+            rtxctl.cmd_sstv_settings(FakeSstvRadio(), args)
+
+    def test_save_status(self):
+        status = rtxctl.sstv_save_status(self.radio)
+        self.assertEqual((status.busy, status.saved, status.dropped_rows),
+                         (True, 7, 3))
+        self.assertIn("7 saved, 2 too short", status.describe())
+
+
 class FakeC6000Radio:
     def __init__(self) -> None:
         self.sent = []

@@ -30,6 +30,11 @@ The protocol is described in openrtx/include/core/hostlink.h. Examples:
     rtxctl.py sstv-status
     rtxctl.py sstv-save picture.png --wait
     rtxctl.py sstv-settings --speaker on
+    rtxctl.py sstv-settings --save on --keep 20
+    rtxctl.py sstv-list
+    rtxctl.py sstv-save picture.png --saved latest
+    rtxctl.py sstv-save pictures/ --saved all
+    rtxctl.py sstv-delete 00017_20261224-1530_m1.bmp
     rtxctl.py nvm
     rtxctl.py backup backups/2026-12-23
     rtxctl.py restore backups/2026-12-23 "External flash" --yes
@@ -115,6 +120,10 @@ SSTV_OP_STATUS = 0x00
 SSTV_OP_ROW = 0x01
 SSTV_OP_GET_SETTINGS = 0x02
 SSTV_OP_SET_SETTINGS = 0x03
+SSTV_OP_SAVE_STATUS = 0x04
+SSTV_SAVE_MODES = ["off", "on", "full"]
+SSTV_KEEPS = [5, 10, 20, 50, 100]
+SSTV_DIR = "/sstv"
 SSTV_STATUS = struct.Struct("<BBHHH8s")
 SSTV_SHOWN = 0x01
 SSTV_RECEIVING = 0x02
@@ -2149,9 +2158,110 @@ def sstv_settings(link: Link) -> tuple[bool, bool]:
     return bool(data[0]), bool(data[1])
 
 
-def set_sstv_settings(link: Link, speaker: bool, screen: bool) -> None:
-    link.command(CMD_SSTV, bytes([SSTV_OP_SET_SETTINGS, int(speaker),
-                                  int(screen)]))
+def set_sstv_settings(link: Link, speaker: bool, screen: bool,
+                      saver: Optional[tuple[str, int]] = None) -> None:
+    """Set the settings; saver (mode name, count kept) only if given."""
+    payload = bytes([SSTV_OP_SET_SETTINGS, int(speaker), int(screen)])
+    if saver is not None:
+        payload += bytes([SSTV_SAVE_MODES.index(saver[0]),
+                          SSTV_KEEPS.index(saver[1])])
+    link.command(CMD_SSTV, payload)
+
+
+def sstv_saver_settings(link: Link) -> Optional[tuple[str, int]]:
+    """(save mode name, pictures kept), None without the picture saver."""
+    data = link.command(CMD_SSTV, bytes([SSTV_OP_GET_SETTINGS]))
+    if len(data) < 4:
+        return None
+    return SSTV_SAVE_MODES[data[2]], SSTV_KEEPS[data[3]]
+
+
+@dataclass
+class SstvSaveStatus:
+    busy: bool
+    saved: int
+    discarded: int
+    failed: int
+    dropped_rows: int
+
+    def describe(self) -> str:
+        return (f"saver {'writing' if self.busy else 'idle'}: "
+                f"{self.saved} saved, {self.discarded} too short, "
+                f"{self.failed} failed, {self.dropped_rows} rows dropped "
+                f"since boot")
+
+
+def sstv_save_status(link: Link) -> SstvSaveStatus:
+    data = link.command(CMD_SSTV, bytes([SSTV_OP_SAVE_STATUS]))
+    busy, saved, discarded, failed, dropped = struct.unpack("<BHHHH", data)
+    return SstvSaveStatus(bool(busy), saved, discarded, failed, dropped)
+
+
+def sstv_picture_number(name: str) -> Optional[int]:
+    """Number of a saved picture's name, None for any other file."""
+    if (len(name) < 10 or name[5] != "_" or not name[:5].isdigit()
+            or not name.endswith(".bmp")):
+        return None
+    return int(name[:5])
+
+
+def sstv_saved(link) -> list[FsEntry]:
+    """The saved pictures, newest first; none when the directory is missing."""
+    try:
+        entries = fs_list(link, SSTV_DIR)
+    except LinkError as err:
+        if err.status != -ENOENT:
+            raise
+        return []
+    pictures = [e for e in entries
+                if not e.is_dir and sstv_picture_number(e.name) is not None]
+    return sorted(pictures, key=lambda e: sstv_picture_number(e.name),
+                  reverse=True)
+
+
+def bmp_rows(data: bytes) -> list:
+    """RGB565 rows of a saved picture: a 16-bit BMP with RGB565 masks, top-down
+    or bottom-up. Rows missing at the end of a short file are black."""
+    if len(data) < 66 or data[:2] != b"BM":
+        raise LinkError("not a bitmap")
+    offset, = struct.unpack_from("<I", data, 10)
+    width, height, _planes, bits, compression = struct.unpack_from(
+        "<iiHHI", data, 18)
+    masks = struct.unpack_from("<III", data, 54)
+    if bits != 16 or compression != 3 or masks != (0xF800, 0x07E0, 0x001F):
+        raise LinkError("not an RGB565 bitmap")
+    stride = (width * 2 + 3) & ~3
+    rows = []
+    for y in range(abs(height)):
+        start = offset + y * stride
+        raw = data[start:start + width * 2].ljust(width * 2, b"\0")
+        rows.append([v for (v,) in struct.iter_unpack("<H", raw)])
+    if height > 0:
+        rows.reverse()
+    return rows
+
+
+def pick_saved(link, name: str) -> list[FsEntry]:
+    """The saved pictures a name means: one name, latest or all."""
+    saved = sstv_saved(link)
+    if name == "all":
+        return saved
+    if name == "latest":
+        if not saved:
+            raise LinkError("no saved SSTV picture")
+        return saved[:1]
+    for entry in saved:
+        if entry.name == name:
+            return [entry]
+    raise LinkError(f"{name}: no such saved SSTV picture in {SSTV_DIR}")
+
+
+def write_picture(path: Path, data: bytes) -> None:
+    """A saved picture as is (.bmp) or as a PNG (any other name)."""
+    if path.suffix.lower() == ".bmp":
+        path.write_bytes(data)
+    else:
+        path.write_bytes(png_bytes(bmp_rows(data)))
 
 
 def rgb565_to_rgb(value: int) -> bytes:
@@ -2194,7 +2304,44 @@ def cmd_sstv_status(link: Link, args) -> None:
     print(sstv_status(link).describe())
 
 
+def cmd_sstv_saved(link: Link, args) -> None:
+    """Pull saved pictures from the radio's file system."""
+    entries = pick_saved(link, args.saved)
+    if args.saved == "all":
+        directory = Path(args.file)
+        directory.mkdir(parents=True, exist_ok=True)
+        for entry in entries:
+            data = fs_read(link, fs_join(SSTV_DIR, entry.name))
+            (directory / entry.name).write_bytes(data)
+        print(f"{len(entries)} pictures to {directory}")
+        return
+    entry = entries[0]
+    write_picture(Path(args.file), fs_read(link, fs_join(SSTV_DIR,
+                                                         entry.name)))
+    print(f"{entry.name} to {args.file}")
+
+
+def cmd_sstv_list(link: Link, args) -> None:
+    for entry in sstv_saved(link):
+        print(f"{entry.size:9d}  {entry.name}")
+    try:
+        print(sstv_save_status(link).describe())
+    except LinkError as err:
+        if err.status != -ENOTSUP:
+            raise
+
+
+def cmd_sstv_delete(link: Link, args) -> None:
+    entries = pick_saved(link, args.name)
+    for entry in entries:
+        fs_remove(link, fs_join(SSTV_DIR, entry.name))
+    print(f"{len(entries)} pictures removed")
+
+
 def cmd_sstv_save(link: Link, args) -> None:
+    if args.saved is not None:
+        cmd_sstv_saved(link, args)
+        return
     status = sstv_status(link)
     if status.pictures == 0:
         raise LinkError("no SSTV picture received since boot")
@@ -2212,15 +2359,26 @@ def cmd_sstv_save(link: Link, args) -> None:
 
 def cmd_sstv_settings(link: Link, args) -> None:
     speaker, screen = sstv_settings(link)
-    if args.speaker is not None or args.source is not None:
+    saver = sstv_saver_settings(link)
+    if (args.save is not None or args.keep is not None) and saver is None:
+        raise LinkError("this radio does not save SSTV pictures")
+    if any(v is not None for v in (args.speaker, args.source, args.save,
+                                   args.keep)):
         if args.speaker is not None:
             speaker = args.speaker == "on"
         if args.source is not None:
             screen = args.source == "screen"
-        set_sstv_settings(link, speaker, screen)
+        if saver is not None:
+            saver = (args.save if args.save is not None else saver[0],
+                     args.keep if args.keep is not None else saver[1])
+        set_sstv_settings(link, speaker, screen, saver)
         speaker, screen = sstv_settings(link)
-    print(f"speaker {'on' if speaker else 'off'}, "
-          f"TX source {'screen' if screen else 'test card'}")
+        saver = sstv_saver_settings(link)
+    text = (f"speaker {'on' if speaker else 'off'}, "
+            f"TX source {'screen' if screen else 'test card'}")
+    if saver is not None:
+        text += f", save {saver[0]}, keep {saver[1]}"
+    print(text)
 
 
 def decode_c6000_status(payload: bytes) -> dict:
@@ -2948,8 +3106,12 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("sstv-status", help="SSTV receiver: mode, VIS, rows"
                    ).set_defaults(func=cmd_sstv_status)
     p = sub.add_parser("sstv-save", help="save the received SSTV picture, "
-                       "read back from the screen, as a PNG")
-    p.add_argument("file")
+                       "read back from the screen, as a PNG; or with --saved "
+                       "pull pictures the radio saved")
+    p.add_argument("file", help="PNG file; with --saved a .bmp is kept as "
+                   "is, and with --saved all this is a directory")
+    p.add_argument("--saved", metavar="NAME",
+                   help=f"a picture of {SSTV_DIR}: its name, latest or all")
     p.add_argument("--wait", action="store_true",
                    help="wait for the picture being received to end")
     p.add_argument("--force", action="store_true",
@@ -2961,7 +3123,18 @@ def build_parser() -> argparse.ArgumentParser:
                    help="received audio on the speaker")
     p.add_argument("--source", choices=["card", "screen"],
                    help="what SSTV transmits")
+    p.add_argument("--save", choices=SSTV_SAVE_MODES,
+                   help="save received pictures: full keeps only those with "
+                   "nearly every row")
+    p.add_argument("--keep", type=int, choices=SSTV_KEEPS,
+                   help="pictures kept, the oldest removed")
     p.set_defaults(func=cmd_sstv_settings)
+    sub.add_parser("sstv-list", help=f"saved SSTV pictures in {SSTV_DIR}, "
+                   "newest first, and the saver's counters"
+                   ).set_defaults(func=cmd_sstv_list)
+    p = sub.add_parser("sstv-delete", help="remove saved SSTV pictures")
+    p.add_argument("name", help="picture name, latest or all")
+    p.set_defaults(func=cmd_sstv_delete)
     p = sub.add_parser("c6000", help="M17 and YSF through the HR_C6000 "
                        "modem, and the deviation settings")
     c6000 = p.add_subparsers(dest="op", required=True)
