@@ -1038,3 +1038,70 @@ int settings_setData(settings_t *s, const uint16_t id, const uint8_t *data,
     memcpy(field, data, len);
     return 0;
 }
+
+static const char *const sectionNames[SECTION_COUNT] = {
+    [SECTION_UI] = "ui",       [SECTION_RADIO] = "radio",
+    [SECTION_FM] = "fm",       [SECTION_DMR] = "dmr",
+    [SECTION_M17] = "m17",     [SECTION_YSF] = "ysf",
+    [SECTION_MODEM] = "modem", [SECTION_SCAN] = "scan",
+    [SECTION_DUAL] = "dual",   [SECTION_GPS] = "gps",
+    [SECTION_RTTY] = "rtty",   [SECTION_POCSAG] = "pocsag",
+    [SECTION_CW] = "cw",       [SECTION_APRS] = "aprs",
+    [SECTION_OOK] = "ook",     [SECTION_SSTV] = "sstv",
+    [SECTION_SCOPE] = "scope", [SECTION_FOX] = "fox",
+    [SECTION_LOG] = "log",     [SECTION_STORAGE] = "storage",
+};
+
+/*
+ * The section of a setting from the start of its name, first match wins;
+ * a name no rule matches goes to [radio].
+ */
+static const struct {
+    const char *prefix;
+    uint8_t section;
+} sectionRules[] = {
+    { "brightness", SECTION_UI },  { "contrast", SECTION_UI },
+    { "display_", SECTION_UI },    { "battery_", SECTION_UI },
+    { "smeter_", SECTION_UI },     { "long_press", SECTION_UI },
+    { "screenshot_", SECTION_UI }, { "macro_", SECTION_UI },
+    { "vp_", SECTION_UI },         { "tone_tail", SECTION_FM },
+    { "fm_", SECTION_FM },         { "dmr_", SECTION_DMR },
+    { "m17_", SECTION_M17 },       { "ysf_", SECTION_YSF },
+    { "chip_", SECTION_MODEM },    { "scan_", SECTION_SCAN },
+    { "dual_", SECTION_DUAL },     { "gps_", SECTION_GPS },
+    { "utc_", SECTION_GPS },       { "rtty_", SECTION_RTTY },
+    { "pocsag_", SECTION_POCSAG }, { "cw_", SECTION_CW },
+    { "aprs_", SECTION_APRS },     { "ook", SECTION_OOK },
+    { "sstv_", SECTION_SSTV },     { "scope_", SECTION_SCOPE },
+    { "fox_", SECTION_FOX },       { "log_", SECTION_LOG },
+    { "event_log", SECTION_LOG },  { "usb_", SECTION_STORAGE },
+};
+
+uint8_t settings_section(const uint16_t id)
+{
+    const char *name = table[id].name;
+
+    for (size_t i = 0; i < ARRAY_SIZE(sectionRules); i++) {
+        const char *prefix = sectionRules[i].prefix;
+        if (strncmp(name, prefix, strlen(prefix)) == 0)
+            return sectionRules[i].section;
+    }
+
+    return SECTION_RADIO;
+}
+
+const char *settings_sectionName(const uint8_t section)
+{
+    return (section < SECTION_COUNT) ? sectionNames[section] : NULL;
+}
+
+uint16_t settings_find(const char *name, const size_t len)
+{
+    for (uint16_t id = 0; id < SETTING_COUNT; id++) {
+        if ((strncmp(table[id].name, name, len) == 0)
+            && (table[id].name[len] == '\0'))
+            return id;
+    }
+
+    return SETTING_COUNT;
+}

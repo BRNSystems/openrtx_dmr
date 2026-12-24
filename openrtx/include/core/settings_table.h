@@ -42,6 +42,34 @@ enum settingFlag {
 };
 
 /**
+ * Sections of the settings file (core/config_file.h), in the order they
+ * are written.
+ */
+enum settingSection {
+    SECTION_UI = 0,  ///< Display, keys, voice prompts.
+    SECTION_RADIO,   ///< Squelch, TX power, shift, identity.
+    SECTION_FM,      ///< FM microphone and tone tail.
+    SECTION_DMR,     ///< DMR.
+    SECTION_M17,     ///< M17.
+    SECTION_YSF,     ///< System Fusion.
+    SECTION_MODEM,   ///< The HR_C6000 modem path, debug.
+    SECTION_SCAN,    ///< Channel scan.
+    SECTION_DUAL,    ///< Dual watch.
+    SECTION_GPS,     ///< GPS and time zone.
+    SECTION_RTTY,    ///< RTTY and RTTY SMS.
+    SECTION_POCSAG,  ///< POCSAG.
+    SECTION_CW,      ///< CW.
+    SECTION_APRS,    ///< APRS.
+    SECTION_OOK,     ///< OOK remotes.
+    SECTION_SSTV,    ///< SSTV.
+    SECTION_SCOPE,   ///< Band scope.
+    SECTION_FOX,     ///< Fox hunt.
+    SECTION_LOG,     ///< Logs.
+    SECTION_STORAGE, ///< USB and files.
+    SECTION_COUNT,   ///< Number of sections.
+};
+
+/**
  * Description of a setting. For SETTING_UINT, min and max hold the
  * unsigned values; for strings and bytes, max is the field size.
  */
@@ -219,6 +247,27 @@ enum settingId {
  * @return the description, NULL for an id at or past SETTING_COUNT.
  */
 const struct settingInfo *settings_info(const uint16_t id);
+
+/**
+ * @param id: setting id, below SETTING_COUNT.
+ * @return its enum settingSection, from the start of its name.
+ */
+uint8_t settings_section(const uint16_t id);
+
+/**
+ * @param section: enum settingSection.
+ * @return its name in the settings file, NULL past the last.
+ */
+const char *settings_sectionName(const uint8_t section);
+
+/**
+ * Find a setting by its name.
+ *
+ * @param name: the name.
+ * @param len: bytes of the name, which need not be NUL terminated.
+ * @return its id, or SETTING_COUNT for an unknown name.
+ */
+uint16_t settings_find(const char *name, const size_t len);
 
 /**
  * Read a number setting.
