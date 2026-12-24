@@ -105,6 +105,16 @@ int fs_format(void);
 bool fs_isMounted(void);
 
 /**
+ * A counter for the users that keep a copy of a file in RAM: it changes at
+ * every mount, unmount, format, remove and rename, whether it succeeded or
+ * not, so a copy taken under an older value may be stale. Writes into an
+ * open file do not change it: a file replaced through a rename does.
+ *
+ * @return the current value.
+ */
+uint32_t fs_generation(void);
+
+/**
  * Open a file.
  *
  * @param file: set to the open file.

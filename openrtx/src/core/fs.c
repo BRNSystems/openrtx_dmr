@@ -48,7 +48,8 @@ struct fsDir {
 
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 static struct fsVolume *volume;
-static size_t openCount; ///< Open files and directories.
+static size_t openCount;    ///< Open files and directories.
+static uint32_t generation; ///< Counts the changes of fs_generation().
 
 static int errnoOf(const int err)
 {
@@ -191,6 +192,8 @@ int fs_mount(void)
         volumeFree();
     }
 
+    generation++;
+
 out:
     pthread_mutex_unlock(&mutex);
     return ret;
@@ -210,6 +213,7 @@ int fs_unmount(void)
     if (ret == 0) {
         ret = errnoOf(lfs_unmount(&volume->lfs));
         volumeFree();
+        generation++;
     }
 
     pthread_mutex_unlock(&mutex);
@@ -239,6 +243,8 @@ int fs_format(void)
     if (ret == 0)
         ret = lfs_mount(&volume->lfs, &volume->cfg);
 
+    generation++;
+
     if (ret < 0) {
         ret = errnoOf(ret);
         volumeFree();
@@ -246,6 +252,15 @@ int fs_format(void)
 
 out:
     pthread_mutex_unlock(&mutex);
+    return ret;
+}
+
+uint32_t fs_generation(void)
+{
+    pthread_mutex_lock(&mutex);
+    uint32_t ret = generation;
+    pthread_mutex_unlock(&mutex);
+
     return ret;
 }
 
@@ -369,6 +384,8 @@ int fs_remove(const char *path)
     if (volume != NULL)
         ret = errnoOf(lfs_remove(&volume->lfs, path));
 
+    generation++;
+
     pthread_mutex_unlock(&mutex);
     return ret;
 }
@@ -380,6 +397,8 @@ int fs_rename(const char *oldPath, const char *newPath)
     int ret = -ENODEV;
     if (volume != NULL)
         ret = errnoOf(lfs_rename(&volume->lfs, oldPath, newPath));
+
+    generation++;
 
     pthread_mutex_unlock(&mutex);
     return ret;

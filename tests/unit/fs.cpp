@@ -280,6 +280,33 @@ TEST_CASE("File system: format empties the volume", "[fs]")
     REQUIRE(fs_isMounted());
 }
 
+TEST_CASE("File system: the generation counts the changes", "[fs]")
+{
+    freshVolume();
+
+    uint32_t gen = fs_generation();
+    writeFile("/a", "x");
+    REQUIRE(fs_generation() == gen);
+    REQUIRE(fs_rename("/a", "/b") == 0);
+    REQUIRE(fs_generation() != gen);
+
+    gen = fs_generation();
+    REQUIRE(fs_remove("/b") == 0);
+    REQUIRE(fs_generation() != gen);
+
+    gen = fs_generation();
+    REQUIRE(fs_unmount() == 0);
+    REQUIRE(fs_generation() != gen);
+
+    gen = fs_generation();
+    REQUIRE(fs_mount() == 0);
+    REQUIRE(fs_generation() != gen);
+
+    gen = fs_generation();
+    REQUIRE(fs_format() == 0);
+    REQUIRE(fs_generation() != gen);
+}
+
 /*
  * Replace a file through a temporary name, as the users of the volume do;
  * errors are expected once the power is cut.
