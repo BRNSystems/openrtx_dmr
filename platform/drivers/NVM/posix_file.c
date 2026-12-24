@@ -6,6 +6,7 @@
 
 #include "interfaces/nvmem.h"
 #include <limits.h>
+#include <stdbool.h>
 #include <unistd.h>
 #include <stdio.h>
 #include <errno.h>
@@ -107,6 +108,47 @@ static int nvm_api_write(const struct nvmDevice *dev, uint32_t offset,
     return 0;
 }
 
+/**
+ * What a power cut leaves of a write or an erase.
+ */
+enum powerState {
+    POWER_ON,  ///< The operation completes.
+    POWER_CUT, ///< The power fails during the operation.
+    POWER_OFF, ///< The power is gone: nothing happens.
+};
+
+static long cutBudget = -1; ///< Writes and erases left before the cut.
+static bool cutDone;        ///< The cut operation happened.
+
+void posixFlash_cutAfter(const long ops)
+{
+    cutBudget = ops;
+    cutDone = false;
+}
+
+bool posixFlash_cutHappened(void)
+{
+    return cutDone;
+}
+
+/*
+ * Count a write or an erase against the power cut budget.
+ */
+static enum powerState powerState(void)
+{
+    if (cutBudget < 0)
+        return POWER_ON;
+    if (cutBudget > 0) {
+        cutBudget--;
+        return POWER_ON;
+    }
+    if (cutDone)
+        return POWER_OFF;
+
+    cutDone = true;
+    return POWER_CUT;
+}
+
 /*
  * NOR flash: a write ANDs the data into what is there, an erase sets the
  * unit to 0xFF.
@@ -120,6 +162,13 @@ static int flash_api_write(const struct nvmDevice *dev, uint32_t offset,
 
     if (pDev->fd < 0)
         return -EBADF;
+
+    // The write the power cut stops keeps only its first half
+    const enum powerState power = powerState();
+    if (power == POWER_OFF)
+        return -EIO;
+    if (power == POWER_CUT)
+        len /= 2;
 
     while (len > 0) {
         size_t n = (len > sizeof(buf)) ? sizeof(buf) : len;
@@ -138,7 +187,7 @@ static int flash_api_write(const struct nvmDevice *dev, uint32_t offset,
         len -= n;
     }
 
-    return 0;
+    return (power == POWER_CUT) ? -EIO : 0;
 }
 
 static int flash_api_erase(const struct nvmDevice *dev, uint32_t offset,
@@ -149,6 +198,10 @@ static int flash_api_erase(const struct nvmDevice *dev, uint32_t offset,
 
     if (pDev->fd < 0)
         return -EBADF;
+
+    // An erase the power cut stops leaves the flash as it was
+    if (powerState() != POWER_ON)
+        return -EIO;
 
     memset(erased, 0xFF, sizeof(erased));
     for (size_t done = 0; done < size; done += sizeof(erased)) {

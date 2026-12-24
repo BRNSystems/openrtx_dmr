@@ -8,6 +8,11 @@
 #define POSIX_FILE_H
 
 #include "interfaces/nvmem.h"
+#include <stdbool.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
  * Device driver for file-based nonvolatile memory storage. The driver
@@ -65,6 +70,22 @@ extern const struct nvmInfo posix_flash_info;
     };
 
 /**
+ * Power cut of the NOR flash devices, for the unit tests: after ops more
+ * writes and erases, the next one fails with -EIO, a write keeping only the
+ * first half of its bytes and an erase changing nothing, and so does every
+ * one after it, until the next call. Reads keep working.
+ *
+ * @param ops: operations that still complete, or a negative value for no
+ * cut (the default).
+ */
+void posixFlash_cutAfter(const long ops);
+
+/**
+ * @return true if the power cut set by posixFlash_cutAfter() happened.
+ */
+bool posixFlash_cutHappened(void);
+
+/**
  * Initialize a POSIX file driver instance. A flash device's file is
  * extended with erased bytes (0xFF), any other with zeroes.
  * This function allows also to override the path of the file used for data
@@ -87,5 +108,9 @@ int posixFile_init(struct nvmFileDevice *dev, const char *fileName,
  * @return zero on success, a negative error code otherwise.
  */
 int posixFile_terminate(struct nvmFileDevice *dev);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* POSIX_FILE_H */
