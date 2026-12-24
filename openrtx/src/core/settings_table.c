@@ -272,6 +272,18 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_TEXT_SCROLL] = NUM("text_scroll", 0, TEXT_SCROLLS - 1),
     [SETTING_SQL_STEP] = NUM("sql_step", 0, SQL_STEPS - 1),
     [SETTING_SQL_AUTO_MARGIN] = NUM("sql_auto_margin", 0, SQL_MARGINS - 1),
+    [SETTING_REC_AUTO] = NUM("rec_auto", 0, REC_DIRS - 1),
+    [SETTING_REC_FM] = FLAG("rec_fm"),
+    [SETTING_REC_M17] = FLAG("rec_m17"),
+    [SETTING_REC_DMR] = FLAG("rec_dmr"),
+    [SETTING_REC_MANUAL_DIR] = NUM("rec_manual_dir", REC_DIR_RX, REC_DIRS - 1),
+    [SETTING_REC_FM_FORMAT] = NUM("rec_fm_format", 0, REC_CHOICES - 1),
+    [SETTING_REC_MEMO_FORMAT] = NUM("rec_memo_format", 0, REC_CHOICES - 1),
+    [SETTING_REC_FM_TX] = FLAG("rec_fm_tx"),
+    [SETTING_REC_RX_STOPS_PLAY] = FLAG("rec_rx_stops_play"),
+    [SETTING_REC_COMMIT] = NUM("rec_commit", 0, REC_COMMITS - 1),
+    [SETTING_REC_HANG] = NUM("rec_hang", 0, REC_HANGS - 1),
+    [SETTING_REC_MIN_FREE] = NUM("rec_min_free", 0, REC_MIN_FREES - 1),
 };
 // clang-format on
 
@@ -611,8 +623,32 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->textScroll;
         case SETTING_SQL_STEP:
             return s->sqlStep;
-        default:
+        case SETTING_SQL_AUTO_MARGIN:
             return s->sqlAutoMargin;
+        case SETTING_REC_AUTO:
+            return s->recAuto;
+        case SETTING_REC_FM:
+            return s->recFm;
+        case SETTING_REC_M17:
+            return s->recM17;
+        case SETTING_REC_DMR:
+            return s->recDmr;
+        case SETTING_REC_MANUAL_DIR:
+            return s->recManualDir;
+        case SETTING_REC_FM_FORMAT:
+            return s->recFmFormat;
+        case SETTING_REC_MEMO_FORMAT:
+            return s->recMemoFormat;
+        case SETTING_REC_FM_TX:
+            return s->recFmTx;
+        case SETTING_REC_RX_STOPS_PLAY:
+            return s->recRxStopsPlay;
+        case SETTING_REC_COMMIT:
+            return s->recCommit;
+        case SETTING_REC_HANG:
+            return s->recHang;
+        default:
+            return s->recMinFree;
     }
 }
 
@@ -955,8 +991,44 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         case SETTING_SQL_STEP:
             s->sqlStep = v;
             break;
-        default:
+        case SETTING_SQL_AUTO_MARGIN:
             s->sqlAutoMargin = v;
+            break;
+        case SETTING_REC_AUTO:
+            s->recAuto = v;
+            break;
+        case SETTING_REC_FM:
+            s->recFm = v;
+            break;
+        case SETTING_REC_M17:
+            s->recM17 = v;
+            break;
+        case SETTING_REC_DMR:
+            s->recDmr = v;
+            break;
+        case SETTING_REC_MANUAL_DIR:
+            s->recManualDir = v;
+            break;
+        case SETTING_REC_FM_FORMAT:
+            s->recFmFormat = v;
+            break;
+        case SETTING_REC_MEMO_FORMAT:
+            s->recMemoFormat = v;
+            break;
+        case SETTING_REC_FM_TX:
+            s->recFmTx = v;
+            break;
+        case SETTING_REC_RX_STOPS_PLAY:
+            s->recRxStopsPlay = v;
+            break;
+        case SETTING_REC_COMMIT:
+            s->recCommit = v;
+            break;
+        case SETTING_REC_HANG:
+            s->recHang = v;
+            break;
+        default:
+            s->recMinFree = v;
             break;
     }
 }
@@ -1070,16 +1142,27 @@ int settings_setData(settings_t *s, const uint16_t id, const uint8_t *data,
 }
 
 static const char *const sectionNames[SECTION_COUNT] = {
-    [SECTION_UI] = "ui",       [SECTION_RADIO] = "radio",
-    [SECTION_FM] = "fm",       [SECTION_DMR] = "dmr",
-    [SECTION_M17] = "m17",     [SECTION_YSF] = "ysf",
-    [SECTION_MODEM] = "modem", [SECTION_SCAN] = "scan",
-    [SECTION_DUAL] = "dual",   [SECTION_GPS] = "gps",
-    [SECTION_RTTY] = "rtty",   [SECTION_POCSAG] = "pocsag",
-    [SECTION_CW] = "cw",       [SECTION_APRS] = "aprs",
-    [SECTION_OOK] = "ook",     [SECTION_SSTV] = "sstv",
-    [SECTION_SCOPE] = "scope", [SECTION_FOX] = "fox",
-    [SECTION_LOG] = "log",     [SECTION_STORAGE] = "storage",
+    [SECTION_UI] = "ui",
+    [SECTION_RADIO] = "radio",
+    [SECTION_FM] = "fm",
+    [SECTION_DMR] = "dmr",
+    [SECTION_M17] = "m17",
+    [SECTION_YSF] = "ysf",
+    [SECTION_MODEM] = "modem",
+    [SECTION_SCAN] = "scan",
+    [SECTION_DUAL] = "dual",
+    [SECTION_GPS] = "gps",
+    [SECTION_RTTY] = "rtty",
+    [SECTION_POCSAG] = "pocsag",
+    [SECTION_CW] = "cw",
+    [SECTION_APRS] = "aprs",
+    [SECTION_OOK] = "ook",
+    [SECTION_SSTV] = "sstv",
+    [SECTION_SCOPE] = "scope",
+    [SECTION_FOX] = "fox",
+    [SECTION_LOG] = "log",
+    [SECTION_STORAGE] = "storage",
+    [SECTION_RECORDER] = "recorder",
 };
 
 /*
@@ -1105,8 +1188,8 @@ static const struct {
     { "aprs_", SECTION_APRS },     { "ook", SECTION_OOK },
     { "sstv_", SECTION_SSTV },     { "scope_", SECTION_SCOPE },
     { "fox_", SECTION_FOX },       { "log_", SECTION_LOG },
-    { "event_log", SECTION_LOG },
-    { "csv_", SECTION_STORAGE },  { "usb_", SECTION_STORAGE },
+    { "event_log", SECTION_LOG },  { "csv_", SECTION_STORAGE },
+    { "usb_", SECTION_STORAGE },   { "rec_", SECTION_RECORDER },
 };
 
 uint8_t settings_section(const uint16_t id)

@@ -33,6 +33,7 @@
 #define SS "Messages > "
 #define SF "Settings > Scope & Fox > "
 #define AC "Settings > Accessibility > "
+#define RC "Settings > Recorder > "
 
 #define OOK_HELP(p)                                                            \
     [SETTING_OOK##p##_NAME] = H("Settings > OOK Remotes > Remote " #p          \
@@ -541,6 +542,49 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                   "the loudest noise it heard.",
                                   "3 dB|6 dB|10 dB"),
 
+    // Recorder
+    [SETTING_REC_AUTO] = H(RC "Auto record",
+                           "Records every over of the modes switched on "
+                           "below into its own file, in this direction.",
+                           "Off|RX|TX|Both"),
+    [SETTING_REC_FM] = H(RC "Auto FM", "Auto record takes FM overs.", "Off|On"),
+    [SETTING_REC_M17] = H(RC "Auto M17", "Auto record takes M17 overs.",
+                          "Off|On"),
+    [SETTING_REC_DMR] = H(RC "Auto DMR",
+                          "Auto record takes DMR and DMR2 overs.", "Off|On"),
+    [SETTING_REC_MANUAL_DIR] = H(RC "Manual",
+                                 "What a recording started on the "
+                                 "Recorder screen takes from the radio.",
+                                 "RX|TX|Both"),
+    [SETTING_REC_FM_FORMAT] = H(RC "FM format",
+                                "Format of FM recordings. M17 and DMR are "
+                                "always stored as received, never "
+                                "re-encoded. Codec2 can be sent in M17, "
+                                "AMBE+2 in DMR; WAV plays on a PC.",
+                                "Codec2|AMBE+2|WAV|WAV ulaw"),
+    [SETTING_REC_MEMO_FORMAT] = H(RC "Mic format",
+                                  "Format of microphone memos. Codec2 can "
+                                  "be sent in M17, AMBE+2 in DMR; WAV plays "
+                                  "on a PC.",
+                                  "Codec2|AMBE+2|WAV|WAV ulaw"),
+    [SETTING_REC_FM_TX] = H(RC "FM TX rec",
+                            "Sends FM transmit audio through the "
+                            "processor so own FM overs can be recorded.",
+                            "Off|On"),
+    [SETTING_REC_RX_STOPS_PLAY] =
+        H(RC "RX stops play", "A received signal ends playback.", "Off|On"),
+    [SETTING_REC_COMMIT] = H(RC "Commit",
+                             "How often a recording is made safe on "
+                             "flash while it runs.",
+                             "At end|10 s|30 s|60 s"),
+    [SETTING_REC_HANG] = H(RC "Hang",
+                           "Silence that ends an auto recorded over.",
+                           "1 s|2 s|5 s|10 s"),
+    [SETTING_REC_MIN_FREE] = H(RC "Min free",
+                               "Recording stops when less space than "
+                               "this is left.",
+                               "64 KB|256 KB|1 MB|4 MB"),
+
     // Storage
     [SETTING_CSV_MERGE] = H(NULL,
                             "What an import of channels.csv and "
@@ -576,6 +620,7 @@ static const char *const sectionHelp[SECTION_COUNT] = {
     [SECTION_FOX] = "Fox hunt",
     [SECTION_LOG] = "Logs",
     [SECTION_STORAGE] = "USB and files",
+    [SECTION_RECORDER] = "Voice recorder",
 };
 
 const struct settingHelp *settings_help(const uint16_t id)

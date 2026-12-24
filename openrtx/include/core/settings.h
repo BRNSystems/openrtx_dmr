@@ -261,6 +261,20 @@ typedef struct
             sqlStep        : 2,          // enum sqlStep, MONI+Up/Down
             sqlAutoMargin  : 2,          // enum sqlAutoMargin
             _reservedUt1   : 1;
+    uint8_t recAuto        : 2,          // enum recDir, auto record
+            recFm          : 1,          // Auto record FM overs
+            recM17         : 1,          // Auto record M17 overs
+            recDmr         : 1,          // Auto record DMR and DMR2 overs
+            recManualDir   : 2,          // enum recDir, manual recording
+            _reservedRc1   : 1;
+    uint8_t recFmFormat    : 2,          // enum recFormatChoice, FM
+            recMemoFormat  : 2,          // enum recFormatChoice, mic memos
+            recFmTx        : 1,          // FM TX through the MCU, recordable
+            recRxStopsPlay : 1,          // A signal ends playback
+            recCommit      : 2;          // enum recCommit
+    uint8_t recHang        : 2,          // enum recHang
+            recMinFree     : 2,          // enum recMinFree
+            _reservedRc3   : 4;
 }
 __attribute__((packed)) settings_t;
 
@@ -312,6 +326,67 @@ enum sqlAutoMargin
     SQL_MARGIN_6DB,
     SQL_MARGIN_10DB,
     SQL_MARGINS,
+};
+
+/**
+ * Voice recorder directions: auto record and manual recordings.
+ */
+enum recDir
+{
+    REC_DIR_OFF = 0, // Auto record off; not a manual direction
+    REC_DIR_RX,      // Received overs
+    REC_DIR_TX,      // Own overs
+    REC_DIR_BOTH,    // Both
+    REC_DIRS,
+};
+
+/**
+ * Format of a raw source of the voice recorder (FM, microphone): the
+ * REC_FORMAT_ of core/rec_file.h less one.
+ */
+enum recFormatChoice
+{
+    REC_CHOICE_CODEC2 = 0, // Codec2 3200
+    REC_CHOICE_AMBE,       // AMBE+2
+    REC_CHOICE_PCM,        // WAV, 16-bit PCM
+    REC_CHOICE_ULAW,       // WAV, mu-law
+    REC_CHOICES,
+};
+
+/**
+ * How often an open recording is committed to flash.
+ */
+enum recCommit
+{
+    REC_COMMIT_END = 0, // At the end only
+    REC_COMMIT_10S,
+    REC_COMMIT_30S,
+    REC_COMMIT_60S,
+    REC_COMMITS,
+};
+
+/**
+ * Silence that ends an auto recorded over.
+ */
+enum recHang
+{
+    REC_HANG_1S = 0,
+    REC_HANG_2S,
+    REC_HANG_5S,
+    REC_HANG_10S,
+    REC_HANGS,
+};
+
+/**
+ * Free space below which recording stops.
+ */
+enum recMinFree
+{
+    REC_MIN_FREE_64K = 0,
+    REC_MIN_FREE_256K,
+    REC_MIN_FREE_1M,
+    REC_MIN_FREE_4M,
+    REC_MIN_FREES,
 };
 
 /**
@@ -507,6 +582,20 @@ static const settings_t default_settings =
     TEXT_SCROLL_PAGE,             // Files viewer scrolls by page
     SQL_STEP_1DB,                 // MONI+Up/Down moves the squelch 1 dB
     SQL_MARGIN_6DB,               // Auto squelch 6 dB above the noise
+    0,                            // not used
+    REC_DIR_OFF,                  // No auto record
+    1,                            // Auto record FM
+    1,                            // Auto record M17
+    1,                            // Auto record DMR
+    REC_DIR_BOTH,                 // Manual recording takes RX and TX
+    0,                            // not used
+    REC_CHOICE_CODEC2,            // FM recorded as Codec2
+    REC_CHOICE_PCM,               // Memos recorded as WAV PCM
+    0,                            // FM TX straight from the microphone
+    1,                            // A signal ends playback
+    REC_COMMIT_30S,               // Recording committed every 30 s
+    REC_HANG_2S,                  // An over ends after 2 s of silence
+    REC_MIN_FREE_256K,            // Recording stops below 256 KB free
     0,                            // not used
 };
 
