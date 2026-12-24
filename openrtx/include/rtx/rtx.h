@@ -231,6 +231,16 @@ rssi_t rtx_getRssi();
 rssi_t rtx_getRawRssi();
 
 /**
+ * Squelch opening level of an rtx configuration, in dBm: the dBm setting on
+ * targets with CONFIG_RSSI_CAL, otherwise the 0-15 level mapped onto
+ * RSSI_SQL_MIN..RSSI_SQL_MAX.
+ *
+ * @param status: the rtx configuration.
+ * @return the squelch opening level in dBm.
+ */
+rssi_t rtx_squelchDbm(const rtxStatus_t *status);
+
+/**
  * Get current status of the RX squelch. This function is thread-safe and can
  * be called also from threads other than the one running the RTX task.
  * @return true if RX squelch is open.

@@ -397,6 +397,15 @@ rssi_t rtx_getRawRssi()
     return rssi;
 }
 
+rssi_t rtx_squelchDbm(const rtxStatus_t *status)
+{
+#ifdef CONFIG_RSSI_CAL
+    return status->sqlDbm;
+#else
+    return rssi_sqlFromLevel(status->sqlLevel);
+#endif
+}
+
 bool rtx_rxSquelchOpen()
 {
     return currMode->rxSquelchOpen();

@@ -76,6 +76,18 @@ uint8_t rssi_sqlToLevel(const int8_t dbm);
 int8_t rssi_sqlStep(const int8_t dbm, const int8_t delta);
 
 /**
+ * Next state of an RF squelch with 1 dB of hysteresis: it opens when the RSSI
+ * is more than 1 dB above the opening level and closes when it is more than
+ * 1 dB below it, so a signal at the level does not make it flap.
+ *
+ * @param open: current state, true if open.
+ * @param rssi: current RSSI, in dBm.
+ * @param sql: squelch opening level, in dBm.
+ * @return the new state, true if open.
+ */
+bool rssi_sqlUpdate(const bool open, const rssi_t rssi, const rssi_t sql);
+
+/**
  * The offset that applies on a receive frequency: VHF below 300 MHz, UHF
  * from 300 MHz.
  *

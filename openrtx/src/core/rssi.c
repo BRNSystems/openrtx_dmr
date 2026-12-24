@@ -55,6 +55,16 @@ int8_t rssi_sqlStep(const int8_t dbm, const int8_t delta)
     return (int8_t)next;
 }
 
+bool rssi_sqlUpdate(const bool open, const rssi_t rssi, const rssi_t sql)
+{
+    if (!open && (rssi > (sql + 1)))
+        return true;
+    if (open && (rssi < (sql - 1)))
+        return false;
+
+    return open;
+}
+
 int8_t rssi_bandOffset(const freq_t freq, const int8_t vhf, const int8_t uhf)
 {
     return (freq < UHF_START_HZ) ? vhf : uhf;
