@@ -201,6 +201,19 @@ void state_task();
  */
 void state_resetSettingsAndVfo();
 
+#ifdef CONFIG_M17_DEST
+/**
+ * Hand a reflector command to the M17 mode with the next rtx
+ * configuration: the destination of the next transmission, or a short
+ * transmission at once. The caller holds state_mutex (the UI thread does)
+ * and then asks for the rtx configuration.
+ *
+ * @param text: destination field, at most 9 characters.
+ * @param now: send it at once, not on the next PTT.
+ */
+void state_m17Command(const char *text, const bool now);
+#endif
+
 #ifdef __cplusplus
 } // extern "C"
 #endif
