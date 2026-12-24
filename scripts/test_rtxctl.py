@@ -200,6 +200,36 @@ STATUS_V1 = struct.pack("<BBIIhIBIBBIBIB", 1, 1, 145500000, 145500000, -90,
                         1000, 1, 0, 0, 0, 0, 0, 0, 0)
 
 
+class Scan(unittest.TestCase):
+    def test_status_decoded(self):
+        payload = struct.pack("<BBIHIBB", 2, 0x02, 7, 4, 433125000, 1, 3)
+        st = rtxctl.decode_scan_status(payload)
+        self.assertEqual(st["state"], "stopped")
+        self.assertEqual(st["list"], "channels")
+        self.assertTrue(st["priority"])
+        self.assertEqual((st["channel"], st["rx_frequency"]), (5, 433125000))
+        self.assertEqual((st["deleted"], st["skipped"]), (1, 3))
+        self.assertIn("channel 5", rtxctl.format_scan_status(st))
+
+    def test_vfo_status_has_no_channel(self):
+        payload = struct.pack("<BBIHIBB", 1, 0x01, 40, 0xFFFF, 145500000, 0,
+                              0)
+        st = rtxctl.decode_scan_status(payload)
+        self.assertEqual((st["list"], st["channel"]), ("vfo", None))
+        self.assertIn("entry 40", rtxctl.format_scan_status(st))
+
+    def test_settings_round_trip(self):
+        payload = struct.pack("<BBHHII", 1, 1, 2500, 7000, 430000000,
+                              440000000)
+        s = rtxctl.decode_scan_settings(payload)
+        self.assertEqual((s["resume"], s["ptt"]), ("time", "stay"))
+        self.assertEqual((s["hang"], s["dwell"]), (2.5, 7.0))
+        self.assertEqual(rtxctl.encode_scan_settings(s), payload)
+
+    def test_mhz_to_hz(self):
+        self.assertEqual(rtxctl.mhz_to_hz(433.0125), 433012500)
+
+
 class Status(unittest.TestCase):
     def test_old_firmware_has_no_rssi_fields(self):
         st = rtxctl.parse_status(STATUS_V1)
