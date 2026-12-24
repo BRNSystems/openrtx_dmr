@@ -120,7 +120,8 @@ SCAN_PRIORITY_GET = 0x09
 SCAN_PRIORITY_SET = 0x0A
 SCAN_NO_CHANNEL = 0xFFFF
 SCAN_STATUS_FORMAT = "<BBIHIBB"
-SCAN_SETTINGS_FORMAT = "<BBHHII"
+SCAN_SETTINGS_FORMAT = "<BBHHIIH5HB"
+SCAN_LISTEN_KINDS = ("fm", "tone", "dmr", "m17", "ysf")
 SCAN_STATES = ("idle", "seeking", "stopped")
 SCAN_RESUMES = ("carrier", "time", "never")
 SCAN_PTTS = ("start", "stay")
@@ -478,11 +479,15 @@ def format_scan_status(st: dict) -> str:
 
 
 def decode_scan_settings(payload: bytes) -> dict:
-    resume, ptt, hang, dwell, lower, upper = struct.unpack(
-        SCAN_SETTINGS_FORMAT, payload)
-    return {"resume": SCAN_RESUMES[resume], "ptt": SCAN_PTTS[ptt],
-            "hang": hang / 1000, "dwell": dwell / 1000,
-            "lower": lower, "upper": upper}
+    v = struct.unpack(SCAN_SETTINGS_FORMAT, payload)
+    resume, ptt, hang, dwell, lower, upper, guard = v[:7]
+    s = {"resume": SCAN_RESUMES[resume], "ptt": SCAN_PTTS[ptt],
+         "hang": hang / 1000, "dwell": dwell / 1000,
+         "lower": lower, "upper": upper, "guard": guard,
+         "priority_on_stop": bool(v[12])}
+    for name, ms in zip(SCAN_LISTEN_KINDS, v[7:12]):
+        s["listen_" + name] = ms
+    return s
 
 
 def encode_scan_settings(s: dict) -> bytes:
@@ -490,7 +495,9 @@ def encode_scan_settings(s: dict) -> bytes:
                        SCAN_RESUMES.index(s["resume"]),
                        SCAN_PTTS.index(s["ptt"]),
                        round(s["hang"] * 1000), round(s["dwell"] * 1000),
-                       s["lower"], s["upper"])
+                       s["lower"], s["upper"], s["guard"],
+                       *(s["listen_" + k] for k in SCAN_LISTEN_KINDS),
+                       int(s["priority_on_stop"]))
 
 
 def mhz_to_hz(mhz: float) -> int:
@@ -1235,9 +1242,12 @@ def cmd_scan(link: Link, args) -> None:
     elif action == "settings":
         s = decode_scan_settings(link.command(CMD_SCAN,
                                               bytes([SCAN_SETTINGS_GET])))
-        changes = {k: getattr(args, k) for k in ("resume", "ptt", "hang",
-                                                 "dwell")
+        keys = ("resume", "ptt", "hang", "dwell", "guard") + tuple(
+            "listen_" + k for k in SCAN_LISTEN_KINDS)
+        changes = {k: getattr(args, k) for k in keys
                    if getattr(args, k) is not None}
+        if args.priority_on_stop is not None:
+            changes["priority_on_stop"] = args.priority_on_stop == 'yes'
         for k in ("lower", "upper"):
             if getattr(args, k) is not None:
                 changes[k] = mhz_to_hz(getattr(args, k))
@@ -1249,6 +1259,10 @@ def cmd_scan(link: Link, args) -> None:
                  f"{s['lower'] / 1e6:.4f} - {s['upper'] / 1e6:.4f} MHz")
         print(f"resume {s['resume']}, hang {s['hang']:.1f} s, dwell "
               f"{s['dwell']:.1f} s, PTT {s['ptt']}, VFO edges {edges}")
+        listen = ", ".join(f"{k} {s['listen_' + k]}" for k in
+                           SCAN_LISTEN_KINDS)
+        print(f"guard {s['guard']} ms, listen ms: {listen}, priority on a "
+              f"stop {'yes' if s['priority_on_stop'] else 'no'}")
     elif action == "priority":
         ch, interval = struct.unpack("<HB", link.command(
             CMD_SCAN, bytes([SCAN_PRIORITY_GET])))
@@ -1438,6 +1452,14 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--lower", type=float, metavar="MHZ",
                    help="VFO lower edge, 0 for the band")
     q.add_argument("--upper", type=float, metavar="MHZ")
+    q.add_argument("--guard", type=int, metavar="MS",
+                   help="activity ignored after a retune, 20-300")
+    for k in SCAN_LISTEN_KINDS:
+        q.add_argument("--listen-" + k, type=int, metavar="MS",
+                       help=f"listening time on {k.upper()} channels, "
+                       "20-1000")
+    q.add_argument("--priority-on-stop", choices=("yes", "no"),
+                   help="look at the priority while stopped too")
     q = scan.add_parser("priority", help="show or set the priority channel")
     q.add_argument("channel", nargs="?", help="channel number, or none")
     q.add_argument("--interval", type=int, metavar="S", help="1 - 30 s")

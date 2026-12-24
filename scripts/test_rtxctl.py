@@ -219,11 +219,13 @@ class Scan(unittest.TestCase):
         self.assertIn("entry 40", rtxctl.format_scan_status(st))
 
     def test_settings_round_trip(self):
-        payload = struct.pack("<BBHHII", 1, 1, 2500, 7000, 430000000,
-                              440000000)
+        payload = struct.pack("<BBHHIIH5HB", 1, 1, 2500, 7000, 430000000,
+                              440000000, 90, 60, 250, 360, 160, 200, 1)
         s = rtxctl.decode_scan_settings(payload)
         self.assertEqual((s["resume"], s["ptt"]), ("time", "stay"))
         self.assertEqual((s["hang"], s["dwell"]), (2.5, 7.0))
+        self.assertEqual((s["guard"], s["listen_dmr"]), (90, 360))
+        self.assertTrue(s["priority_on_stop"])
         self.assertEqual(rtxctl.encode_scan_settings(s), payload)
 
     def test_mhz_to_hz(self):
