@@ -51,7 +51,7 @@ the NVM API, the log, and file access over the host link. It is enabled only
 on the Linux target (emulator and unit tests). **No ARM target defines
 `CONFIG_FLASH_FS`**: the MD-UV3x0 flash still holds the TYT codeplug and no
 verified backup exists, so the code is not linked there. The codeplug
-migration and mass storage are later stages, after the user's decisions.
+migration and the PC's access to the volume are later stages, after the user's decisions.
 
 ### Volume
 - `CONFIG_FLASH_FS` enables it; `CONFIG_FLASH_FS_AREA` is the index of the
@@ -217,19 +217,12 @@ with `rtxc_editor.py` and copied over the host link.
 - Rotation at a size limit to `/log/previous.txt`.
 - `rtxctl.py log` reads it; the crash report of the boot is its first entry.
 
-## Mass storage (asked by the user)
-Not built in M11: it is the next stage. littlefs is not a format a PC can
-mount, so a USB mass storage mode cannot show the littlefs volume directly.
-Options:
-
-| Option | How | Cost |
-|---|---|---|
-| Host link file access only | `rtxctl.py ls/get/put/rm`, and a FUSE mount on Linux built on it | no firmware USB change |
-| A FAT image file inside littlefs | the radio shows one file (e.g. 4 MB) as the disk while in mass storage mode, the PC formats it FAT; the radio reads it with FatFs | USB MSC class (the ST library here has CDC only, tinyusb has MSC); two file systems |
-| An emulated FAT view of littlefs | a read-mostly FAT directory built on the fly from the littlefs files | complex; PC writes are hard to map back |
-
-The F405 OTG_FS has enough endpoints for serial and mass storage at once
-(RadioFoundry `hardware-dm1701.md` 16: 3 IN and 3 OUT).
+## The volume on the PC (USB Files, MTP)
+Decided 2026-12-24: the PC sees the whole volume over USB as an MTP device
+(Settings > Radio > USB Files), the way a phone shows its storage; the
+radio answers each file request through `core/fs.h` and keeps running.
+Spec: [mtp.md](mtp.md). The earlier design, a separate FAT disk image
+inside littlefs shown as USB mass storage, was rejected and reverted.
 
 ## Hardware facts
 - 4 KB sector erase, 256-byte pages (`W25Qx.c` `SECT_SIZE`, page writes in
