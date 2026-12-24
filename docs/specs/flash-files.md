@@ -140,7 +140,7 @@ renames it over `<path>` at the end, so a cut transfer never replaces a
 good file.
 
 ### `rtxctl.py`
-`ls [path]`, `get <remote> [local]`, `put <local> <remote>`, `rm <path>`,
+`ls [path]`, `get <remote> [local]`, `put <local> <remote>`, `rm [-r] <path>`,
 `mkdir <path>`, `log [--previous]`, `df`, `fs-format --yes` (refuses
 without `--yes`; while the radio has no volume, that is while it may still
 hold the TYT codeplug, it also needs `--backup DIR`, except on the

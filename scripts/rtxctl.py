@@ -2681,6 +2681,20 @@ def fs_remove(link, path: str) -> None:
     link.command(CMD_FS_REMOVE, fs_path(path), timeout=FS_TIMEOUT_S)
 
 
+def fs_remove_tree(link, path: str) -> int:
+    """Remove a file, or a directory and everything in it, depth first: a
+    directory's entries are listed in full before any is removed, and the
+    directory goes last. Returns the number of entries removed."""
+    if not path.strip("/"):
+        raise LinkError("refusing to remove the root: use fs-format --yes")
+    removed = 0
+    if fs_stat(link, path).is_dir:
+        for entry in fs_list(link, path):
+            removed += fs_remove_tree(link, fs_join(path, entry.name))
+    fs_remove(link, path)
+    return removed + 1
+
+
 def fs_mkdir(link, path: str) -> None:
     link.command(CMD_FS_MKDIR, fs_path(path), timeout=FS_TIMEOUT_S)
 
@@ -2831,7 +2845,11 @@ def cmd_put(link: Link, args) -> None:
 
 
 def cmd_rm(link: Link, args) -> None:
-    fs_remove(link, args.path)
+    if args.recursive:
+        count = fs_remove_tree(link, args.path)
+        print(f"{args.path}: {count} entries removed")
+    else:
+        fs_remove(link, args.path)
 
 
 def cmd_mkdir(link: Link, args) -> None:
@@ -3175,6 +3193,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_put)
 
     p = sub.add_parser("rm", help="remove a file or an empty directory")
+    p.add_argument("-r", "--recursive", action="store_true",
+                   help="remove a directory and everything in it")
     p.add_argument("path")
     p.set_defaults(func=cmd_rm)
 
