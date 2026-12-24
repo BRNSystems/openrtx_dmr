@@ -174,17 +174,7 @@ void OpMode_Scope::publish(rtxStatus_t *const status)
 
 void OpMode_Scope::listen(const rtxStatus_t *const status)
 {
-#ifdef CONFIG_RSSI_CAL
-    const rssi_t squelch = status->sqlDbm;
-#else
-    const rssi_t squelch = -127 + (status->sqlLevel * 66) / 15;
-#endif
-    const rssi_t rssi = rtx_getRssi();
-
-    if (!rfSqlOpen && (rssi > (squelch + 1)))
-        rfSqlOpen = true;
-    if (rfSqlOpen && (rssi < (squelch - 1)))
-        rfSqlOpen = false;
+    rfSqlOpen = rtx_squelchUpdate(status, rfSqlOpen);
 
     if (!sqlOpen && rfSqlOpen) {
         rxAudioPath = audioPath_request(SOURCE_RTX, SINK_SPK, PRIO_RX);
