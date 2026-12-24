@@ -27,19 +27,27 @@ Baseline (`14eac7aa`): all build, 44/44 tests; `openrtx_mduv3x0p` text
 - rtx: squelch hysteresis, `rtx_squelchUpdate()`, test (`23fbc2f5`).
 - core + ui: S-meter scale, `rssi_sMeterLevel()`, test (`23f293d1`,
   `31d5774f`).
+- core: long press time, `input_longPressMs()`.
+- rtx: mic gains, TX shifts (Hz), DCS tail choice in rtxStatus/dmrConfig.
+- drivers: MD-UV3x0 reads them (`CONFIG_FM_MIC_GAIN`,
+  `CONFIG_TX_FREQ_SHIFT`).
+- rtx: YSF preamble from `settings.ysfPreamble`.
 
 ## In progress
 - (nothing)
 
 ## Next step
-- core: long press time (`input_longPressMs()`), then drivers (mic gains,
-  TX shifts, DCS tail), rtx YSF preamble, ui menu entries, emulator check.
+- ui: menu entries (FM: mic gain, sql hysteresis, DCS tail; DMR: mic
+  gain, TX shift; POCSAG: TX shift; Display: S-meter; Radio: YSF
+  preamble; Accessibility: long press), then emulator check, sizes.
 
 ## Decisions
 - Settings appended in one group at the end of `settings_t`: five bytes
   plus one bitfield byte (hysteresis, DCS tail, S-meter, long press).
 - Menu labels and values printed as the neighbouring entries are
   (literal English), so `stringsTable_t` is unchanged.
+- TX shifts carried in rtxStatus in Hz (int16), so the driver needs no
+  unit; the settings keep 100 Hz units in an int8.
 - No settings table exists yet; the spec gives each setting a short name
   and range for the 0x70 SETTINGS command of the host link completion
   branch (not implemented here).
