@@ -472,6 +472,48 @@ numbers, whatever the radio's C library uses):
 | 110 | ETIMEDOUT | Repeater did not answer the wake-up |
 | 125 | ECANCELED | The mode was left before the packet went out |
 
+### 3.3a Code allocation
+
+Every branch takes its command and event codes from this table, so that
+branches merge without renumbering. A feature group with more than a few
+operations uses one code and an operation byte first in the payload
+(`op u8`), so the 7-bit command space (the top bit marks a response) does
+not run out. Codes not listed are free; take a new one by adding it here
+first, on `mduv3x0p-features`.
+
+| Codes | Group | Owner | Form |
+|---|---|---|---|
+| 0x01-0x0B | System (ping, status, frequency, mode, DMR, power, events, memory, bootloader, crash report, stacks) | existing | one code each |
+| 0x0C, 0x0D | SET_RSSI_CAL, SET_SQUELCH (were 0x0B, 0x0C on `m3-signal-dcs`) | M3 | one code each |
+| 0x0E, 0x0F | free (system) | | |
+| 0x10-0x1F | Messaging and DMR data (0x10-0x12 used) | existing, M2 | one code each |
+| 0x20-0x2F | Remote control: keys, screen, PTT, audio (0x20-0x23 used) | existing | one code each |
+| 0x30-0x3F | Raw NVM (0x30-0x33 used) | existing | one code each |
+| 0x40-0x4F | **Events only** (radio to PC), no commands; 0x40-0x45 used, new events from 0x46 | all | |
+| 0x50-0x5F | File system (were 0x40-0x48 on `m11-littlefs`) | M11 | one code each |
+| 0x60 | SCAN | M4 | op u8 |
+| 0x61 | DUAL_WATCH | M5 | op u8 |
+| 0x62 | SCOPE | M6 | op u8 |
+| 0x63 | FOX_HUNT | M6 | op u8 |
+| 0x64 | SSTV | M10 | op u8 |
+| 0x65 | C6000 digital on stock | M9 | op u8 |
+| 0x66 | LOG | M12 | op u8 |
+| 0x67 | REPEATER_SHIFT / TX_STATUS | M12 | op u8 |
+| 0x68 | M17 extras | M13 | op u8 |
+| 0x69 | D-STAR | M14 | op u8 |
+| 0x6A-0x6F | free (features) | | |
+| 0x70 | SETTINGS: list, get, set by setting id | host link completion | op u8 |
+| 0x71 | CHANNEL: count, read, write, delete | host link completion | op u8 |
+| 0x72 | CONTACT: count, read, write, delete | host link completion | op u8 |
+| 0x73 | ZONE / BANK: count, read, write | host link completion | op u8 |
+| 0x74 | VFO: read, write (A and B) | host link completion | op u8 |
+| 0x75-0x7F | free | | |
+
+Event codes for features: 0x46 SCAN, 0x47 SCOPE, 0x48 FOX_HUNT, 0x49
+SSTV, 0x4A LOG, 0x4B DUAL_WATCH, 0x4C C6000; 0x4D-0x4F free. The
+`SET_EVENTS` mask has room for three more bits; the first branch that needs
+a fourth widens it to u32, keeping a one-byte payload valid.
+
 ### 3.3 Commands
 
 | Code | Command | Payload | Response after status |
