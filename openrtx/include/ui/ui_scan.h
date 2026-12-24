@@ -28,14 +28,21 @@ extern "C" {
  * Scan settings in the radio settings menu.
  */
 enum uiScanSetting {
-    UI_SCAN_RESUME = 0,    ///< Resume rule, enum scanResume.
-    UI_SCAN_HANG,          ///< Hang time.
-    UI_SCAN_DWELL,         ///< Dwell time.
-    UI_SCAN_LOWER,         ///< VFO scan lower edge.
-    UI_SCAN_UPPER,         ///< VFO scan upper edge.
-    UI_SCAN_PTT,           ///< PTT while seeking, enum scanPtt.
-    UI_SCAN_PRIORITY,      ///< Priority channel.
-    UI_SCAN_PRIORITY_TIME, ///< Priority look interval.
+    UI_SCAN_RESUME = 0,       ///< Resume rule, enum scanResume.
+    UI_SCAN_HANG,             ///< Hang time.
+    UI_SCAN_DWELL,            ///< Dwell time.
+    UI_SCAN_LOWER,            ///< VFO scan lower edge.
+    UI_SCAN_UPPER,            ///< VFO scan upper edge.
+    UI_SCAN_PTT,              ///< PTT while seeking, enum scanPtt.
+    UI_SCAN_PRIORITY,         ///< Priority channel.
+    UI_SCAN_PRIORITY_TIME,    ///< Priority look interval.
+    UI_SCAN_PRIORITY_ON_STOP, ///< Priority looks while stopped.
+    UI_SCAN_GUARD,            ///< Activity ignored after a retune.
+    UI_SCAN_LISTEN_FM, ///< Listening times, in enum scanListenKind order.
+    UI_SCAN_LISTEN_TONE,
+    UI_SCAN_LISTEN_DMR,
+    UI_SCAN_LISTEN_M17,
+    UI_SCAN_LISTEN_YSF,
 };
 
 /**

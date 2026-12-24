@@ -321,6 +321,13 @@ const char *settings_radio_items[] =
     "Scan PTT",
     "Scan prio.",
     "Prio. time",
+    "Prio. on stop",
+    "Scan guard",
+    "Listen FM",
+    "Listen tone",
+    "Listen DMR",
+    "Listen M17",
+    "Listen YSF",
 #endif
 };
 
@@ -3642,7 +3649,14 @@ void ui_updateFSM(bool *sync_rtx)
                         case R_SCAN_UPPER:
                         case R_SCAN_PTT:
                         case R_SCAN_PRIORITY:
-                        case R_SCAN_PRIORITY_TIME: {
+                        case R_SCAN_PRIORITY_TIME:
+                        case R_SCAN_PRIORITY_ON_STOP:
+                        case R_SCAN_GUARD:
+                        case R_SCAN_LISTEN_FM:
+                        case R_SCAN_LISTEN_TONE:
+                        case R_SCAN_LISTEN_DMR:
+                        case R_SCAN_LISTEN_M17:
+                        case R_SCAN_LISTEN_YSF: {
                             const freq_t vfo =
                                 (ui_state.last_main_state == MAIN_MEM)
                                     ? state.vfo_channel.rx_frequency

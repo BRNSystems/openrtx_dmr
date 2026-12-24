@@ -35,6 +35,7 @@ enum scanMenuStep {
     EDGE_STEP_SMALL = 100000, ///< Left and right by 100 kHz.
     HANG_STEP_MS = 500,       ///< Hang time step.
     DWELL_STEP_MS = 1000,     ///< Dwell time step.
+    LISTEN_STEP_MS = 10,      ///< Guard and listen time step.
     RESUME_COUNT = SCAN_RESUME_NEVER + 1,
     MS_PER_S = 1000,
 };
@@ -138,7 +139,7 @@ static void loadVisit(const uint32_t pos)
 static uint16_t visitListen(const uint32_t pos)
 {
     loadVisit(pos);
-    return visitValid ? scan_channelListenTime(&visit) : 0;
+    return visitValid ? scan_channelListenSetting(&state.settings, &visit) : 0;
 }
 
 static bool memSkip(void *ctx, uint32_t pos)
@@ -171,7 +172,7 @@ static uint16_t vfoListen(void *ctx, uint32_t pos)
     if (pos == listCount)
         return visitListen(pos);
 
-    return scan_channelListenTime(&home);
+    return scan_channelListenSetting(&state.settings, &home);
 }
 
 static const struct scan_ops memOps = {
@@ -568,6 +569,21 @@ static uint8_t stepTime(const uint8_t value, const int dir,
     return ms / SCAN_SETTING_STEP_MS;
 }
 
+/*
+ * Step a time setting in SCAN_TIME_UNIT_MS units by LISTEN_STEP_MS.
+ */
+static uint8_t stepTime10(const uint8_t value, const int dir,
+                          const uint16_t minMs, const uint16_t maxMs)
+{
+    const int32_t ms = (int32_t)value * SCAN_TIME_UNIT_MS
+                     + dir * LISTEN_STEP_MS;
+
+    if ((ms < minMs) || (ms > maxMs))
+        return value;
+
+    return ms / SCAN_TIME_UNIT_MS;
+}
+
 static uint32_t stepEdge(const uint32_t edge, const int32_t delta,
                          const uint32_t vfoFrequency)
 {
@@ -645,6 +661,23 @@ void ui_scanEditSetting(uint8_t item, kbd_msg_t msg, uint32_t vfoFrequency)
             else if ((dir < 0) && (s->scanPriority > 0))
                 s->scanPriority--;
             break;
+        case UI_SCAN_PRIORITY_ON_STOP:
+            if (dir != 0)
+                s->scanPriorityOnStop = !s->scanPriorityOnStop;
+            break;
+        case UI_SCAN_GUARD:
+            s->scanGuard = stepTime10(s->scanGuard, dir, SCAN_GUARD_MIN_MS,
+                                      SCAN_GUARD_MAX_MS);
+            break;
+        case UI_SCAN_LISTEN_FM:
+        case UI_SCAN_LISTEN_TONE:
+        case UI_SCAN_LISTEN_DMR:
+        case UI_SCAN_LISTEN_M17:
+        case UI_SCAN_LISTEN_YSF: {
+            uint8_t *t = &s->scanListen[item - UI_SCAN_LISTEN_FM];
+            *t = stepTime10(*t, dir, SCAN_LISTEN_MIN_MS, SCAN_LISTEN_MAX_MS);
+            break;
+        }
         case UI_SCAN_PRIORITY_TIME: {
             const int time = s->scanPriorityTime + dir;
             if ((time >= SCAN_PRIORITY_MIN_S) && (time <= SCAN_PRIORITY_MAX_S))
@@ -689,6 +722,23 @@ void ui_scanSettingValue(char *buf, uint8_t maxLen, uint8_t item,
             return;
         case UI_SCAN_PRIORITY_TIME:
             snprintf(buf, maxLen, "%us", settings->scanPriorityTime);
+            return;
+        case UI_SCAN_PRIORITY_ON_STOP:
+            snprintf(buf, maxLen, "%s",
+                     settings->scanPriorityOnStop ? "Yes" : "No");
+            return;
+        case UI_SCAN_GUARD:
+            snprintf(buf, maxLen, "%ums",
+                     settings->scanGuard * SCAN_TIME_UNIT_MS);
+            return;
+        case UI_SCAN_LISTEN_FM:
+        case UI_SCAN_LISTEN_TONE:
+        case UI_SCAN_LISTEN_DMR:
+        case UI_SCAN_LISTEN_M17:
+        case UI_SCAN_LISTEN_YSF:
+            snprintf(buf, maxLen, "%ums",
+                     settings->scanListen[item - UI_SCAN_LISTEN_FM]
+                         * SCAN_TIME_UNIT_MS);
             return;
         case UI_SCAN_LOWER:
             edge = settings->scanLower;
