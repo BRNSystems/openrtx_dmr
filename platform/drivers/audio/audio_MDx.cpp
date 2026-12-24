@@ -121,10 +121,15 @@ const struct audioDevice outputDevices[] =
 const struct audioDevice inputDevices[] =
 {
     {NULL,                    0,                 0,              SOURCE_MCU},
+    #ifdef CONFIG_RX_TAP_I2S
+    // Unmodified MD-UV380: FM receive audio from the HR_C6000 over I2S
+    {&stm32_i2s_audio_driver, (const void *) STM32_I2S_RX_TAP, 0, SOURCE_RTX},
+    #else
     {&stm32_adc_audio_driver, (const void *) 13, STM32_ADC_ADC2, SOURCE_RTX},
+    #endif
     #if defined(PLATFORM_MDUV3x0) && !defined(CONFIG_MCU_AUDIO_MOD)
     // Unmodified MD-UV380: the microphone reaches the MCU only over I2S
-    {&stm32_i2s_audio_driver, NULL,              0,              SOURCE_MIC},
+    {&stm32_i2s_audio_driver, (const void *) STM32_I2S_MIC, 0,  SOURCE_MIC},
     #else
     {&stm32_adc_audio_driver, (const void *) 3,  STM32_ADC_ADC2, SOURCE_MIC},
     #endif
