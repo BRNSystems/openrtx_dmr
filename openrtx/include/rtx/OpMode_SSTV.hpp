@@ -16,6 +16,13 @@
 #include "core/audio_stream.h"
 #include "protocols/data/sstv.h"
 
+#ifdef CONFIG_SSTV_RX
+#include "protocols/SSTV/Decoder.hpp"
+#include "protocols/SSTV/Discriminator.hpp"
+
+#include <pthread.h>
+#endif
+
 #include <memory>
 
 class OpMode_SSTV : public OpMode
@@ -37,10 +44,24 @@ private:
     bool startTx();
     void updateTx(rtxStatus_t *const status);
     void stopTx();
+#ifdef CONFIG_SSTV_RX
+    bool startRx();
+    void stopRx();
+    void releaseRx();
+    void receive();
+    void reportHeader();
+    static void *rxThreadFunc(void *arg);
+    static void storeRow(void *ctx, uint16_t row, const uint8_t *rgb,
+                         size_t width);
+#endif
 
     static constexpr size_t TX_BLOCK_SAMPLES = 960U;
     static constexpr size_t TX_BUFFER_SAMPLES = 2U * TX_BLOCK_SAMPLES;
     static constexpr uint32_t TX_SAMPLE_RATE = 48000U;
+#ifdef CONFIG_SSTV_RX
+    static constexpr size_t RX_BLOCK_SAMPLES = 480U;
+    static constexpr size_t RX_STACK_SIZE = 1024U;
+#endif
 
     struct sstv_encoder encoder;
     std::unique_ptr<stream_sample_t[]> sampleBuffer;
@@ -50,6 +71,17 @@ private:
     bool txRunning;
     bool encoderFinished;
     bool waitPttRelease;
+#ifdef CONFIG_SSTV_RX
+    std::unique_ptr<SSTV::Discriminator> discriminator;
+    std::unique_ptr<SSTV::Decoder> decoder;
+    std::unique_ptr<stream_sample_t[]> rxBuffer;
+    pthread_t rxThread;
+    pathId rxPath;
+    uint16_t visSeen; ///< VIS headers already reported.
+    bool rxRunning;   ///< Decoder thread started, not joined.
+    bool rxStop;      ///< Decoder thread asked to end.
+    bool rxEnded;     ///< Decoder thread ended by itself.
+#endif
 };
 
 #endif // OPMODE_SSTV_H
