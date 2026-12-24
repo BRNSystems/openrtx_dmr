@@ -42,6 +42,7 @@ static bool syncPoint = false;
 static bool stopReq   = false;
 static size_t readPos;
 static size_t beepIncr;
+static uint8_t beepVolume;   // 0: the speaker volume
 static struct streamCtx *stream;
 static stream_sample_t  *idleBuf;   // Half last given out by Cx000dac_idleBuf
 static pthread_mutex_t  mutex;
@@ -170,6 +171,19 @@ int Cx000dac_startBeep(const uint16_t freq)
     setOpenMusic(true);
 
     return 0;
+}
+
+void Cx000dac_setBeepVolume(const uint8_t volume)
+{
+    beepVolume = volume;
+}
+
+uint8_t Cx000dac_volume(const uint8_t speaker)
+{
+    if((funcMode == DAC_BEEP) && (beepVolume != 0))
+        return beepVolume;
+
+    return speaker;
 }
 
 void Cx000dac_stopBeep()

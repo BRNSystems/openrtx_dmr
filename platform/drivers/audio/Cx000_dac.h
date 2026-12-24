@@ -36,6 +36,24 @@ int Cx000dac_startBeep(const uint16_t freq);
  */
 void Cx000dac_stopBeep();
 
+/**
+ * Set the volume of the beeps, used in place of the speaker volume while a
+ * beep plays.
+ *
+ * @param volume: 1 - 255 on the scale of state.volume; 0 to use the speaker
+ * volume.
+ */
+void Cx000dac_setBeepVolume(const uint8_t volume);
+
+/**
+ * Volume to give the DAC now: the beep volume while a beep plays, if one
+ * is set, the speaker volume otherwise.
+ *
+ * @param speaker: the speaker volume, state.volume.
+ * @return volume, 0 - 255.
+ */
+uint8_t Cx000dac_volume(const uint8_t speaker);
+
 #ifdef __cplusplus
 }   // extern "C"
 

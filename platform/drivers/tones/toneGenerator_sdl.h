@@ -32,6 +32,14 @@ void toneGen_sdl_start(uint16_t freq);
  */
 void toneGen_sdl_stop(void);
 
+/**
+ * Set the beep volume. The emulator has no speaker volume: 0, following
+ * it, plays at the full beep amplitude.
+ *
+ * @param volume: 1 - 255, a fraction of the full amplitude; 0 for full.
+ */
+void toneGen_sdl_setVolume(const uint8_t volume);
+
 #ifdef __cplusplus
 }
 #endif

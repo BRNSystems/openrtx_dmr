@@ -122,6 +122,11 @@ void platform_beepStop()
     toneGen_sdl_stop();
 }
 
+void platform_setBeepVolume(const uint8_t volume)
+{
+    toneGen_sdl_setVolume(volume);
+}
+
 datetime_t platform_getCurrentTime()
 {
     datetime_t t;

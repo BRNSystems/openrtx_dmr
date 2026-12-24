@@ -39,6 +39,9 @@ enum Mod17Flags {
 /* Fox hunt screen, ui_foxhunt.c */
 #define CONFIG_FOX_HUNT
 
+/* Beep volume apart from the speaker, platform_setBeepVolume() */
+#define CONFIG_BEEP_VOLUME
+
 #ifdef __cplusplus
 }
 #endif

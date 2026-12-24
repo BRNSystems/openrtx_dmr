@@ -159,6 +159,15 @@ void platform_beepStart(uint16_t freq);
  */
 void platform_beepStop();
 
+/**
+ * Set the volume of the beeps, apart from the volume of the speaker. Only on
+ * targets with CONFIG_BEEP_VOLUME.
+ *
+ * @param volume: 1 - 255 on the scale of state.volume, a knob position; 0
+ * to follow the speaker volume again.
+ */
+void platform_setBeepVolume(const uint8_t volume);
+
 #ifdef CONFIG_RTC
 /**
  * Get current UTC date and time.
