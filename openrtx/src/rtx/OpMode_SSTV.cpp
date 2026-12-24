@@ -55,6 +55,7 @@ OpMode_SSTV::OpMode_SSTV()
     , waitPttRelease(true)
 #ifdef CONFIG_SSTV_RX
     , rxPath(-1)
+    , speakerPath(-1)
     , visSeen(0U)
     , rxRunning(false)
     , rxStop(false)
@@ -241,7 +242,26 @@ void OpMode_SSTV::stopRx()
     rxStop = true;
     pthread_join(rxThread, nullptr);
     rxRunning = false;
+    updateSpeaker();
     releaseRx();
+}
+
+/*
+ * The received audio on the speaker while receive runs, when the setting asks
+ * for it: the whole time, not gated by the squelch, since the decoder needs no
+ * squelch either.
+ */
+void OpMode_SSTV::updateSpeaker()
+{
+    const bool wanted = rxRunning && state.settings.sstv_rx_speaker;
+
+    if (wanted && (speakerPath < 0))
+        speakerPath = audioPath_request(SOURCE_RTX, SINK_SPK, PRIO_RX);
+
+    if (!wanted && (speakerPath >= 0)) {
+        audioPath_release(speakerPath);
+        speakerPath = -1;
+    }
 }
 
 void OpMode_SSTV::releaseRx()
@@ -354,6 +374,7 @@ void OpMode_SSTV::update(rtxStatus_t *const status, const bool newCfg)
             stopRx();
         if (status->opStatus == RX)
             startRx();
+        updateSpeaker();
 #endif
         sleepFor(0u, 5u);
     }
