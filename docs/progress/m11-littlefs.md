@@ -62,7 +62,10 @@ Stage 2, from the user's answers of 2026-12-24 (see "Stage 2" below).
   `test_rtxctl.py` passes at each scripts commit (14, 24, 31 tests).
 - Stage 2 answers applied: 3.3a row copied, `--full-compare`.
 - In progress: stage 3, mass storage (`CONFIG_USB_MSC`, off by default).
-- Next step: the spec section, then the firmware.
+- Spec: docs/specs/flash-files.md "Mass storage" (stage 3 design).
+- Next step: `core/msc.c` (BOT and SCSI over chunk files) with Catch2
+  tests, then the `usb_disk_size` setting, then the STM32 class driver and
+  the menu entry.
 
 ## Settings added in M11
 

@@ -219,18 +219,83 @@ with `rtxc_editor.py` and copied over the host link.
 - `rtxctl.py log` reads it; the crash report of the boot is its first entry.
 
 ## Mass storage (asked by the user)
-Not built in M11: it is the next stage. littlefs is not a format a PC can
-mount, so a USB mass storage mode cannot show the littlefs volume directly.
-Options:
+littlefs is not a format a PC can mount, so a USB mass storage mode cannot
+show the littlefs volume directly. Options:
 
 | Option | How | Cost |
 |---|---|---|
 | Host link file access only | `rtxctl.py ls/get/put/rm`, and a FUSE mount on Linux built on it | no firmware USB change |
-| A FAT image file inside littlefs | the radio shows one file (e.g. 4 MB) as the disk while in mass storage mode, the PC formats it FAT; the radio reads it with FatFs | USB MSC class (the ST library here has CDC only, tinyusb has MSC); two file systems |
+| A disk image stored in littlefs | the radio shows a disk kept as files inside littlefs; the PC formats it FAT and uses it as a USB stick | USB MSC class (the ST library here has CDC only); a block layer over files |
 | An emulated FAT view of littlefs | a read-mostly FAT directory built on the fly from the littlefs files | complex; PC writes are hard to map back |
 
-The F405 OTG_FS has enough endpoints for serial and mass storage at once
-(RadioFoundry `hardware-dm1701.md` 16: 3 IN and 3 OUT).
+Stage 3 builds the second, `CONFIG_USB_MSC`, off by default: a USB disk
+for the PC's own files. The radio does not read FAT (no new library); its
+own files stay reachable over the host link. The F405 OTG_FS has enough
+endpoints for serial and mass storage at once (RadioFoundry
+`hardware-dm1701.md` 16: 3 IN and 3 OUT), but the radio switches between
+them instead (below), which needs no composite descriptor.
+
+### The disk
+- 512-byte sectors, kept in 4 KB chunks, one littlefs file per chunk:
+  `/usb/disk/` holds `info` (the sector count, u32) and `0000` to `ffff`
+  (the chunk index, hex). A missing chunk reads as zeros, so a new disk
+  costs nothing until the PC writes; a chunk the PC fills with zeros is
+  removed. One file per chunk, because littlefs rewrites a file from the
+  written offset to its end: a single image file would rewrite megabytes
+  for each FAT update.
+- Size: the `usb_disk_size` setting (1, 2, 4, 8 MB; 2 MB default) when the
+  disk is made. An existing disk keeps the size in `info`, so a changed
+  setting never cuts a disk short; remove `/usb/disk` to make a new one.
+- A chunk is written as littlefs writes a file: the old one stays until
+  the new one is closed, so a power cut or unplug leaves each chunk old or
+  new, never torn. A WRITE command's chunks are all closed before its
+  status goes back to the PC, so what the PC was told is written is on the
+  flash.
+
+### Why the PC can never write the volume under the radio
+- The PC is never given the volume. The disk's block layer (`core/msc.c`)
+  has no NVM handle: it reads and writes through `fs_open`, `fs_read` and
+  `fs_write` on the chunk files of `/usb/disk/` only, with paths it builds
+  from a sector number it checked against the disk's size. No sector
+  number reaches littlefs metadata, another file or the raw flash.
+- So the radio keeps its volume mounted while the disk is shown, littlefs
+  stays the one writer of the flash, and the radio's files and the PC's
+  disk share the free space.
+- The raw NVM path of the host link (`NVM_WRITE` and `NVM_ERASE`) is gone
+  while the disk is shown: the USB port is the mass storage device, not
+  the serial port, and the host link thread has no link. Back in serial
+  mode the NVM commands refuse the volume's area while it is mounted
+  (stage 2).
+
+### Switching
+- Settings > Radio > USB Disk: entering it shows "USB disk: connect the
+  radio to the PC" and switches the USB port from the serial port to the
+  disk: the device detaches, comes back as a mass storage device (no
+  serial port, no host link), and the disk thread starts. Leaving it
+  (Back, or the PC ejecting the disk) stops the thread after the command
+  in progress, closes the disk, and the port comes back as the serial
+  port.
+- At boot the port is always the serial port: the mode is not a setting.
+- `rtxctl.py` cannot reach the radio while the disk is shown.
+
+### Protocol (USB Mass Storage Bulk-Only Transport 1.0, SCSI)
+One LUN; Get Max LUN answers 0; Bulk-Only Mass Storage Reset re-arms the
+command phase. Commands: TEST UNIT READY, REQUEST SENSE, INQUIRY, MODE
+SENSE (6) and (10) (not write protected), START STOP UNIT (eject ends the
+mode), PREVENT ALLOW MEDIUM REMOVAL, READ FORMAT CAPACITIES, READ
+CAPACITY (10), READ (10), WRITE (10), VERIFY (10), SYNCHRONIZE CACHE (10).
+Anything else fails with ILLEGAL REQUEST, INVALID COMMAND OPERATION CODE.
+A sector past the end fails with LOGICAL BLOCK ADDRESS OUT OF RANGE; the
+data of a failed WRITE is read and dropped. A failed file write answers
+MEDIUM ERROR, WRITE ERROR. A CBW of the wrong size or signature stalls
+both endpoints until the reset. An answer shorter than the PC asked for
+ends with a short or zero-length packet and the residue in the CSW.
+
+### Isolation and cost
+`CONFIG_USB_MSC` (needs `CONFIG_FLASH_FS`): `core/msc.c` (BOT and SCSI,
+hardware-agnostic, unit tested on Linux), the ST class driver
+`platform/mcu/STM32F4xx/drivers/usb_msc.c`, the menu entry. RAM only while
+the disk is shown: the 4 KB chunk buffer and the disk thread's stack.
 
 ## Hardware facts
 - 4 KB sector erase, 256-byte pages (`W25Qx.c` `SECT_SIZE`, page writes in
