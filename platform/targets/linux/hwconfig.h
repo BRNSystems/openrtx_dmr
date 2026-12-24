@@ -78,6 +78,12 @@ enum Mod17Flags {
 /* DMR user database in /db/users.bin, core/userdb.h */
 #define CONFIG_USER_DB
 
+/* Main menu > Files, ui_files.c; needs CONFIG_FLASH_FS */
+#define CONFIG_FILE_BROWSER
+
+/* MONI + a key saves the screen to /screens, core/screenshot.h */
+#define CONFIG_SCREENSHOT
+
 #ifdef __cplusplus
 }
 #endif

@@ -49,6 +49,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/rssi.c',
                'openrtx/src/core/scope.c',
                'openrtx/src/core/foxhunt.c',
+               'openrtx/src/core/fs_path.c',
                'openrtx/src/core/scan.c',
                'openrtx/src/core/scan_skip.c',
                'openrtx/src/core/dualwatch.c',
@@ -125,6 +126,9 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_foxhunt.c',
                   'openrtx/src/ui/default/ui_lastheard.c',
                   'openrtx/src/ui/default/ui_m17extras.c',
+                  'openrtx/src/ui/default/ui_files.c',
+                  'openrtx/src/ui/default/ui_editor.c',
+                  'openrtx/src/ui/default/ui_imageview.c',
                   'openrtx/src/ui/default/ui_scope_settings.c',
                   'openrtx/src/ui/default/ui_scan.c',
                   'openrtx/src/ui/default/ui_dual.c',
@@ -427,6 +431,10 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/m17_dest.c',
              'openrtx/src/core/sstv_file.c',
              'openrtx/src/core/sstv_save.c',
+             'openrtx/src/core/file_browser.c',
+             'openrtx/src/core/bmp.c',
+             'openrtx/src/core/text_edit.c',
+             'openrtx/src/core/screenshot.c',
              'openrtx/src/core/log.c',
              'openrtx/src/core/eventlog.c',
              'openrtx/src/rtx/overlog.c',
@@ -557,6 +565,10 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/m17_dest.c',
                'openrtx/src/core/sstv_file.c',
                'openrtx/src/core/sstv_save.c',
+               'openrtx/src/core/file_browser.c',
+               'openrtx/src/core/bmp.c',
+               'openrtx/src/core/text_edit.c',
+               'openrtx/src/core/screenshot.c',
                'openrtx/src/core/log.c',
                'openrtx/src/core/eventlog.c',
                'openrtx/src/rtx/overlog.c',
@@ -1579,6 +1591,19 @@ m17_dest_test = executable('m17_dest_test',
 sstv_save_test = executable('sstv_save_test',
                             sources : unit_test_src + ['tests/unit/sstv_save.cpp'],
                             kwargs  : unit_test_opts)
+bmp_test = executable('bmp_test',
+                      sources : unit_test_src + ['tests/unit/bmp.cpp'],
+                      kwargs  : unit_test_opts)
+text_edit_test = executable('text_edit_test',
+                            sources : unit_test_src + ['tests/unit/text_edit.cpp'],
+                            kwargs  : unit_test_opts)
+fs_path_test = executable('fs_path_test',
+                          sources : unit_test_src + ['tests/unit/fs_path.cpp'],
+                          kwargs  : unit_test_opts)
+
+file_browser_test = executable('file_browser_test',
+                               sources : unit_test_src + ['tests/unit/file_browser.cpp'],
+                               kwargs  : unit_test_opts)
 
 log_test = executable('log_test',
                       sources : unit_test_src + ['tests/unit/log.cpp'],
@@ -1782,6 +1807,10 @@ test('SMS Inbox File Test', sms_file_test, timeout : 120) # ~25 s, a full ring
 test('User Database Test', userdb_test)
 test('M17 Destinations Test', m17_dest_test)
 test('SSTV Save Test', sstv_save_test)
+test('File Path Test', fs_path_test)
+test('BMP Test', bmp_test)
+test('Text Edit Test', text_edit_test)
+test('File Browser Test', file_browser_test)
 test('Log Test', log_test)
 test('Host Link FS Test', hostlink_fs_test)
 test('Codeplug File Test', cps_fs_test)

@@ -117,5 +117,6 @@ const stringsTable_t englishStrings =
     .sstvPictures      = "SSTV Pictures",
     .sstvFull          = "Full",
     .sstvNoPictures    = "No pictures",
+    .screenshotKey     = "Screenshot",
 };
 #endif  // ENGLISHSTRINGS_H

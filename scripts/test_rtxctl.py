@@ -937,6 +937,7 @@ class FakeFsRadio:
         self.formats = 0
         self.writes = []
         self.lose_response = set()  # write offsets answered once, then lost
+        self.removed = []  # paths removed, in order
 
     def _check(self, path: bytes) -> str:
         assert path.startswith(b"/") and len(path) <= rtxctl.FS_PATH_MAX
@@ -1026,6 +1027,7 @@ class FakeFsRadio:
             if any(self._parent(p) == path for p in self.files if p != "/"):
                 raise self._err(39)
             del self.files[path]
+            self.removed.append(path)
             return b""
         if cmd == rtxctl.CMD_FS_MKDIR:
             path = self._check(payload)
@@ -1106,6 +1108,44 @@ class Files(unittest.TestCase):
         for bad in ("relative", "/" + "a" * rtxctl.FS_PATH_MAX, "/a\0b"):
             with self.assertRaises(rtxctl.LinkError):
                 rtxctl.fs_stat(radio, bad)
+
+    def test_rm_recursive_depth_first(self):
+        radio = FakeFsRadio()
+        radio.files["/keep"] = bytearray(b"k")
+        radio.files["/d"] = None
+        radio.files["/d/a"] = bytearray(b"a")
+        radio.files["/d/sub"] = None
+        radio.files["/d/sub/b"] = bytearray(b"b")
+        radio.files["/d/sub/deeper"] = None
+        args = rtxctl.build_parser().parse_args(["rm", "-r", "/d"])
+        args.func(radio, args)
+        self.assertEqual(set(radio.files), {"/", "/keep"})
+        self.assertEqual(radio.removed[-1], "/d")
+        self.assertLess(radio.removed.index("/d/sub/b"),
+                        radio.removed.index("/d/sub"))
+
+    def test_rm_recursive_file_and_root(self):
+        radio = FakeFsRadio()
+        radio.files["/a"] = bytearray(b"a")
+        self.assertEqual(rtxctl.fs_remove_tree(radio, "/a"), 1)
+        self.assertNotIn("/a", radio.files)
+        radio.files["/b"] = bytearray(b"b")
+        for root in ("/", "//"):
+            args = rtxctl.build_parser().parse_args(["rm", "-r", root])
+            with self.assertRaises(rtxctl.LinkError):
+                args.func(radio, args)
+        self.assertIn("/b", radio.files)
+        self.assertEqual(radio.removed, ["/a"])
+
+    def test_rm_without_r_keeps_a_full_directory(self):
+        radio = FakeFsRadio()
+        radio.files["/d"] = None
+        radio.files["/d/a"] = bytearray(b"a")
+        args = rtxctl.build_parser().parse_args(["rm", "/d"])
+        with self.assertRaises(rtxctl.LinkError) as ctx:
+            args.func(radio, args)
+        self.assertEqual(ctx.exception.status, -39)
+        self.assertIn("/d/a", radio.files)
 
     def test_format_needs_yes(self):
         radio = FakeFsRadio()
