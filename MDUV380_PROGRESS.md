@@ -90,7 +90,17 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   `<new file>`/`<new folder>`. Radio RX noise read -92..-97 dBm UHF and
   -78..-93 dBm VHF, so the -110 dBm squelch default never closes; Auto sql
   is the fix until an AT1846S noise squelch. 14 targets, 72/72 tests.
-  Next: `voice-recorder` (WAV capture thread `rec_capture` written).
+- **voice-recorder** (core, no screen yet): /rec recordings; M17, DMR
+  and DMR2 frames stored as received, never re-encoded; FM and mic in
+  their own format (rec_fm_format, rec_memo_format: Codec2, AMBE+2, WAV
+  PCM, WAV mu-law); manual recording with pause, auto record by direction
+  and mode; playback to the speaker; sending a .c2 (M17, DMR2) or .amb
+  (DMR) straight into the stream, no mic and no encoder. Host link 0x6A,
+  event 0x4D, `rtxctl rec`. Emulator: Codec2 and WAV FM recording, pause,
+  playback, M17 send (unpaced there). Not tested: mic memos (no emulator
+  mic), DMR at run time, send timing on air (TX needs approval).
+  Next: the recorder screen, Settings > Recorder menu, play/send from
+  Files; stage 2 own FM TX through the MCU.
 - **USB file access (user, 2026-12-24):** the PC must reach the whole
   littlefs volume (codeplug, logs, everything), over **MTP**. The USB disk
   mode (a separate FAT disk inside littlefs) was not what was meant: reverted
