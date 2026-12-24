@@ -170,3 +170,33 @@ TEST_CASE("CPS out-of-order codeplug creation", "[cps]")
 
     cps_close();
 }
+
+TEST_CASE("CPS bank overwrite", "[cps]")
+{
+    cps_create("/tmp/test6.rtxc");
+    cps_open("/tmp/test6.rtxc");
+
+    bankHdr_t b1 = { "Bank 1", 0 };
+    bankHdr_t b2 = { "Bank 2", 0 };
+    REQUIRE(cps_insertBankHeader(b1, 0) == 0);
+    REQUIRE(cps_insertBankHeader(b2, 1) == 0);
+    REQUIRE(cps_insertBankData(7, 0, 0) == 0);
+    REQUIRE(cps_insertBankData(8, 1, 0) == 0);
+
+    // The second bank's header is renamed, nothing else moves
+    bankHdr_t renamed = { "Renamed", 1 };
+    REQUIRE(cps_writeBankHeader(renamed, 1) == 0);
+    REQUIRE(cps_writeBankData(9, 1, 0) == 0);
+    REQUIRE(cps_writeBankData(9, 2, 0) == -1);
+
+    bankHdr_t b = { 0 };
+    REQUIRE(cps_readBankHeader(&b, 0) == 0);
+    REQUIRE(strcmp(b.name, "Bank 1") == 0);
+    REQUIRE(cps_readBankHeader(&b, 1) == 0);
+    REQUIRE(strcmp(b.name, "Renamed") == 0);
+    REQUIRE(b.ch_count == 1);
+    REQUIRE(cps_readBankData(0, 0) == 7);
+    REQUIRE(cps_readBankData(1, 0) == 9);
+
+    cps_close();
+}
