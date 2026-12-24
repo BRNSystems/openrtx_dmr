@@ -33,6 +33,12 @@ Modulator::~Modulator()
 
 void Modulator::init()
 {
+#ifdef CONFIG_YSF_CHIP
+    symbolOut.init();
+    txRunning = false;
+    return;
+#endif
+
     basebandBuffer = std::make_unique<int16_t[]>(2 * HALF_SAMPLES);
     idleBuffer = basebandBuffer.get();
     txRunning = false;
@@ -44,6 +50,12 @@ void Modulator::init()
 
 void Modulator::terminate()
 {
+#ifdef CONFIG_YSF_CHIP
+    symbolOut.terminate();
+    txRunning = false;
+    return;
+#endif
+
     if (txRunning) {
         audioStream_terminate(outStream);
         txRunning = false;
@@ -58,6 +70,11 @@ bool Modulator::start()
 {
     if (txRunning)
         return true;
+
+#ifdef CONFIG_YSF_CHIP
+    txRunning = symbolOut.start();
+    return txRunning;
+#endif
 
     outPath = audioPath_request(SOURCE_MCU, SINK_RTX, PRIO_TX);
     if (outPath < 0)
@@ -106,6 +123,12 @@ void Modulator::stop()
     if (txRunning == false)
         return;
 
+#ifdef CONFIG_YSF_CHIP
+    symbolOut.stop();
+    txRunning = false;
+    return;
+#endif
+
     audioStream_stop(outStream);
     txRunning = false;
     idleBuffer = basebandBuffer.get();
@@ -124,6 +147,16 @@ void Modulator::invertPhase(const bool invert)
 
 void Modulator::sendHalf()
 {
+#ifdef CONFIG_YSF_CHIP
+    if (invPhase) {
+        for (auto &sym : symbols)
+            sym = -sym;
+    }
+
+    symbolOut.write(symbols.data(), symbols.size());
+    return;
+#endif
+
     if ((txRunning == false) || (audioPath_getStatus(outPath) != PATH_OPEN))
         return;
 

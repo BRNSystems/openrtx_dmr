@@ -18,6 +18,7 @@
 #include "core/dsp.h"
 #include "core/fir.hpp"
 #include "core/iir.hpp"
+#include "hwconfig.h"
 #include "protocols/M17/ClockRecovery.hpp"
 #include "protocols/M17/Correlator.hpp"
 #include "protocols/M17/DevEstimator.hpp"
@@ -88,6 +89,17 @@ public:
     bool sample(const int16_t rawSample, const bool invertPhase = false);
 
     /**
+     * Process one baseband sample taken at 8 kHz, a third of the
+     * demodulator rate: the sample and two zeros go through sample(), whose
+     * RRC filter removes the images above 4 kHz.
+     *
+     * @param rawSample: discriminator sample, at 8 kHz.
+     * @param invertPhase: invert it first.
+     * @return true if a new frame is ready, not yet read with frame().
+     */
+    bool sample8k(const int16_t rawSample, const bool invertPhase = false);
+
+    /**
      * @return the last frame received, starting with its sync word.
      */
     const frame_t &frame();
@@ -138,6 +150,20 @@ private:
     static constexpr size_t BUF_SAMPLES = (FRAME_SYMBOLS / 2)
                                         * SAMPLES_PER_SYMBOL;
     static constexpr size_t SYNC_ERRORS = 3; ///< Accepted in a sync word.
+    static constexpr size_t UPSAMPLE_8K = RX_SAMPLE_RATE / 8000;
+
+    /*
+     * Baseband input stream. With CONFIG_YSF_CHIP it is the radio's own FM
+     * demodulator output at 8 kHz, in halves of CONFIG_BASEBAND_RX_HALF
+     * samples, the target's block size, each sample through sample8k().
+     */
+#ifdef CONFIG_YSF_CHIP
+    static constexpr size_t BASEBAND_RATE = 8000;
+    static constexpr size_t BASEBAND_SIZE = 2 * CONFIG_BASEBAND_RX_HALF;
+#else
+    static constexpr size_t BASEBAND_RATE = RX_SAMPLE_RATE;
+    static constexpr size_t BASEBAND_SIZE = 2 * BUF_SAMPLES;
+#endif
     static constexpr uint8_t VERIFIED_SYNCS = 5;
 
     /**
