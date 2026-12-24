@@ -35,6 +35,11 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   event 0x4D), `m12-log-shift-txstatus`, `m13-m17-extras`,
   `clean-room-review-m2-m11` (only M1 had its review). Merge each onto
   `mduv3x0p` when it builds and its tests pass; then `vpc_tool.py sync`.
+- **USB file access (user, 2026-12-24):** the PC must reach the whole
+  littlefs volume (codeplug, logs, everything), over **MTP**. The USB disk
+  mode (a separate FAT disk inside littlefs) was not what was meant: reverted
+  on `mduv3x0p` (`1f6d02ad`, code kept on `m11-littlefs`). Branch `mtp`
+  (worktree `.claude/worktrees/mtp`, base `1f6d02ad`) builds it.
 - **Rule change (user, 2026-12-24):** values may be looked up in the
   reference projects while implementing, never their code
   (`docs/references.md`).
