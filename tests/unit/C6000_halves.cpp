@@ -57,3 +57,18 @@ TEST_CASE("C6000 halves: stall after 200 ms without an event",
     REQUIRE_FALSE(halves.stalled(1034 + C6000Halves::STALL_MS));
     REQUIRE(halves.stalled(1034 + (2 * C6000Halves::STALL_MS)));
 }
+
+TEST_CASE("C6000 halves: stall time from the settings", "[c6000][fmrx]")
+{
+    C6000Halves halves;
+    halves.setStallTime(100);
+    halves.reset(1000, 0, 0);
+
+    REQUIRE_FALSE(halves.stalled(1100));
+    REQUIRE(halves.stalled(1101));
+
+    // Kept for the next session
+    halves.reset(2000, 0, 0);
+    REQUIRE_FALSE(halves.stalled(2100));
+    REQUIRE(halves.stalled(2101));
+}

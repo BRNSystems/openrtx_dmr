@@ -49,6 +49,21 @@ void C6000symtx_setPaControl(void (*paKey)(const bool on));
 void C6000symtx_stats(struct chipModemStats *stats);
 
 /**
+ * Set how symbols are written into the TX RAM, from the next slot.
+ *
+ * @param map: dibits of the symbols, enum chipDibits.
+ * @param idle: idle pattern, enum chipIdle.
+ */
+void C6000symtx_setFormat(const uint8_t map, const uint8_t idle);
+
+/**
+ * Set the time without a timeslot interrupt that ends a session.
+ *
+ * @param ms: timeout, in ms.
+ */
+void C6000symtx_setTimeout(const uint32_t ms);
+
+/**
  * Driver task: serves the timeslot interrupt. To be called every 1 ms from
  * the HR_C6000 audio thread.
  */

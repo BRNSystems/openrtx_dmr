@@ -37,6 +37,8 @@ static uint32_t sessions;        ///< Sessions ended.
 static uint32_t slotsSent;       ///< Data slots sent.
 static uint32_t underruns;       ///< Idle slots for lack of data.
 static uint32_t timeouts;        ///< Sessions ended by the timeout.
+static uint8_t dibitMap;         ///< enum chipDibits.
+static uint8_t idlePattern;      ///< enum chipIdle.
 static void (*paControl)(const bool on);
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t wakeup = PTHREAD_COND_INITIALIZER;
@@ -177,7 +179,7 @@ void C6000symtx_task()
     uint8_t symbols[HR_C6000::SYMBOL_HALF_BYTES];
     if (fill == C6000Slots::Fill::DATA) {
         C6000Slots::pack(&stream->buffer[readPos], C6000Slots::SLOT_SYMBOLS,
-                         symbols);
+                         symbols, dibitMap, idlePattern);
         slotsSent++;
         advance();
     }
@@ -188,7 +190,7 @@ void C6000symtx_task()
         endSession();
         break;
     case C6000Slots::Fill::IDLE:
-        C6000Slots::packIdle(symbols, sizeof(symbols));
+        C6000Slots::packIdle(symbols, sizeof(symbols), dibitMap, idlePattern);
         C6000.writeSymbols(slots.half(), symbols);
         break;
     case C6000Slots::Fill::DATA:
@@ -214,6 +216,21 @@ void C6000symtx_setPaControl(void (*paKey)(const bool on))
     paControl = paKey;
 }
 
+void C6000symtx_setFormat(const uint8_t map, const uint8_t idle)
+{
+    pthread_mutex_lock(&mutex);
+    dibitMap = map;
+    idlePattern = idle;
+    pthread_mutex_unlock(&mutex);
+}
+
+void C6000symtx_setTimeout(const uint32_t ms)
+{
+    pthread_mutex_lock(&mutex);
+    slots.setTimeout(ms);
+    pthread_mutex_unlock(&mutex);
+}
+
 static int symtx_start(struct streamCtx *ctx)
 {
     if ((ctx->running != 0) || active)
@@ -234,7 +251,7 @@ static int symtx_start(struct streamCtx *ctx)
         return -EBUSY;
 
     uint8_t idle[HR_C6000::SYMBOL_HALF_BYTES];
-    C6000Slots::packIdle(idle, sizeof(idle));
+    C6000Slots::packIdle(idle, sizeof(idle), dibitMap, idlePattern);
 
     C6000.startSymbolTx(idle);
 

@@ -13,6 +13,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include "interfaces/chip_modem.h"
 
 /**
  * Slot sequence of a symbol transmission through the HR_C6000 physical
@@ -59,8 +60,16 @@ public:
     Fill interrupt(const uint32_t now, const bool dataReady);
 
     /**
-     * Check the interrupt timeout: with no timeslot interrupt for
-     * IRQ_TIMEOUT_MS the session ends at once.
+     * Set the interrupt timeout, IRQ_TIMEOUT_MS until set. It is kept
+     * across sessions.
+     *
+     * @param ms: timeout, in ms.
+     */
+    void setTimeout(const uint32_t ms);
+
+    /**
+     * Check the interrupt timeout: with no timeslot interrupt for the
+     * timeout the session ends at once.
      *
      * @param now: current time, in ms.
      * @return true if the session ended now.
@@ -110,26 +119,34 @@ public:
     }
 
     /**
-     * Pack symbols into TX RAM bytes, four per byte, the first in bits 7:6.
-     * Symbols +3, +1, -1, -3 map to the dibits 01, 00, 10, 11 (ETSI TS 102
-     * 361-1, table 10.3, assumed for the chip, docs/hardware-facts.md 4a;
-     * the first symbol in bits 7:6 is RF 10.3). A symbol 0
-     * (idle) packs as +1 on even and -1 on odd positions.
+     * Pack symbols into TX RAM bytes, four per byte, the first in bits 7:6
+     * (RF 10.3). By default symbols +3, +1, -1, -3 map to the dibits 01,
+     * 00, 10, 11 (ETSI TS 102 361-1, table 10.3, assumed for the chip,
+     * docs/hardware-facts.md 4a), the other maps are there to test it. A
+     * symbol 0 packs as the idle pattern, by default +1 on even and -1 on
+     * odd positions.
      *
      * @param symbols: input symbols, a multiple of 4.
      * @param count: number of symbols.
      * @param out: count / 4 bytes.
+     * @param map: dibits of the symbols, enum chipDibits.
+     * @param idle: idle pattern, enum chipIdle.
      */
     static void pack(const int16_t *symbols, const size_t count,
-                     uint8_t *out);
+                     uint8_t *out, const uint8_t map = CHIP_DIBITS_ETSI,
+                     const uint8_t idle = CHIP_IDLE_ALTERNATE);
 
     /**
      * Fill a TX RAM half with idle symbols.
      *
      * @param out: bytes to fill.
      * @param len: number of bytes.
+     * @param map: dibits of the symbols, enum chipDibits.
+     * @param idle: idle pattern, enum chipIdle.
      */
-    static void packIdle(uint8_t *out, const size_t len);
+    static void packIdle(uint8_t *out, const size_t len,
+                         const uint8_t map = CHIP_DIBITS_ETSI,
+                         const uint8_t idle = CHIP_IDLE_ALTERNATE);
 
     /**
      * Scale a calibrated modulation value (Mod1, register 0x46, or Mod2,
@@ -149,6 +166,10 @@ public:
     static constexpr size_t SLOT_SYMBOLS = 144;
     /// No timeslot interrupt for this long ends the session (spec).
     static constexpr uint32_t IRQ_TIMEOUT_MS = 200;
+    /// Idle patterns the settings choose from.
+    static constexpr size_t IDLE_PATTERNS = 4;
+    /// Dibit maps the settings choose from.
+    static constexpr size_t DIBIT_MAPS = 4;
 
 private:
     enum class State : uint8_t {
@@ -163,8 +184,6 @@ private:
     static constexpr uint32_t DATA_IRQ = 2;
     /// Interrupts after the last data half: idle, idle, end.
     static constexpr uint32_t DRAIN_IRQS = 3;
-    /// +1, -1, +1, -1: dibits 00 10 00 10.
-    static constexpr uint8_t IDLE_BYTE = 0x22;
     /// Calibrated values give this deviation (RF 10.3), Hz.
     static constexpr uint32_t CAL_DEVIATION_HZ = 1944;
 
@@ -172,6 +191,7 @@ private:
     uint32_t lastIrq;       ///< Time of the last interrupt, ms.
     uint32_t drainCount;    ///< Interrupts since the last data half.
     uint32_t underrunCount; ///< Slots sent idle for lack of data.
+    uint32_t timeoutMs;     ///< Interrupt timeout, ms.
     State state;            ///< Session state.
     uint8_t writeHalf;      ///< TX RAM half for this interrupt.
     bool paOn;              ///< PA may be on.

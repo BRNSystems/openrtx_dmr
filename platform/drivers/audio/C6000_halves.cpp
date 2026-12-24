@@ -8,7 +8,7 @@
 
 constexpr uint32_t C6000Halves::STALL_MS;
 
-C6000Halves::C6000Halves()
+C6000Halves::C6000Halves() : stallMs(STALL_MS)
 {
     reset(0, 0, 0);
 }
@@ -48,9 +48,14 @@ uint8_t C6000Halves::update(const uint32_t now, const uint16_t last0,
     return half;
 }
 
+void C6000Halves::setStallTime(const uint32_t ms)
+{
+    stallMs = ms;
+}
+
 bool C6000Halves::stalled(const uint32_t now)
 {
-    if ((now - lastEvent) <= STALL_MS)
+    if ((now - lastEvent) <= stallMs)
         return false;
 
     lastEvent = now;

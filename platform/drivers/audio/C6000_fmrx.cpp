@@ -100,7 +100,8 @@ static void copyHalf(const uint8_t half)
 }
 
 /*
- * No event for 200 ms: restart the copy (RF 10.6).
+ * No event for the stall time, by default 200 ms: restart the copy (RF
+ * 10.6).
  */
 static void restart()
 {
@@ -108,6 +109,13 @@ static void restart()
     C6000.stopFmCopy();
     C6000.startFmCopy();
     resetHalves();
+}
+
+void C6000fmrx_setTimeout(const uint32_t ms)
+{
+    pthread_mutex_lock(&mutex);
+    halves.setStallTime(ms);
+    pthread_mutex_unlock(&mutex);
 }
 
 void C6000fmrx_task()
