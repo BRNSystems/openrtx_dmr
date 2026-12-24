@@ -117,6 +117,11 @@ typedef struct
     const char* m17CmdSend;
     const char* m17CmdLength;
     const char* m17BusyWait;
+    const char* sstvSave;
+    const char* sstvKeep;
+    const char* sstvPictures;
+    const char* sstvFull;
+    const char* sstvNoPictures;
 }
 stringsTable_t;
 

@@ -112,5 +112,10 @@ const stringsTable_t englishStrings =
     .m17CmdSend        = "Cmd Send",
     .m17CmdLength      = "Cmd Length",
     .m17BusyWait       = "Busy Wait",
+    .sstvSave          = "SSTV Save",
+    .sstvKeep          = "SSTV Keep",
+    .sstvPictures      = "SSTV Pictures",
+    .sstvFull          = "Full",
+    .sstvNoPictures    = "No pictures",
 };
 #endif  // ENGLISHSTRINGS_H
