@@ -26,6 +26,10 @@
 #ifdef CONFIG_USB_MTP
 #include "interfaces/usb_files.h"
 #endif
+#ifdef CONFIG_SSTV_SAVE
+#include "core/sstv_file.h"
+#include "core/sstv_save.h"
+#endif
 
 #ifdef PLATFORM_TTWRPLUS
 #include "drivers/baseband/SA8x8.h"
@@ -1083,6 +1087,11 @@ static const char *smsMenuItems[] = {
 #ifdef CONFIG_SSTV_RX
     "SSTV Speaker", // Drawn from currentLanguage->sstvSpeaker
 #endif
+#ifdef CONFIG_SSTV_SAVE
+    "SSTV Save",     // Drawn from currentLanguage->sstvSave
+    "SSTV Keep",     // Drawn from currentLanguage->sstvKeep
+    "SSTV Pictures", // Drawn from currentLanguage->sstvPictures
+#endif
 #if defined(CONFIG_DMR) && defined(CONFIG_GPS)
     "DMR: Send Position",
 #endif
@@ -1107,6 +1116,25 @@ static int _ui_getSmsMenuItem(char *buf, uint8_t max_len, uint8_t index)
         sniprintf(buf, max_len, "%s: %s", currentLanguage->sstvSpeaker,
                   state.settings.sstv_rx_speaker ? currentLanguage->on :
                                                    currentLanguage->off);
+        return 0;
+    }
+#endif
+#ifdef CONFIG_SSTV_SAVE
+    if (index == SMS_MENU_SSTV_SAVE) {
+        const char *modes[SSTV_SAVE_MODES] = { currentLanguage->off,
+                                               currentLanguage->on,
+                                               currentLanguage->sstvFull };
+        sniprintf(buf, max_len, "%s: %s", currentLanguage->sstvSave,
+                  modes[state.settings.sstv_save % SSTV_SAVE_MODES]);
+        return 0;
+    }
+    if (index == SMS_MENU_SSTV_KEEP) {
+        sniprintf(buf, max_len, "%s: %lu", currentLanguage->sstvKeep,
+                  (unsigned long)sstvSave_keepCount(state.settings.sstv_keep));
+        return 0;
+    }
+    if (index == SMS_MENU_SSTV_PICTURES) {
+        sniprintf(buf, max_len, "%s", currentLanguage->sstvPictures);
         return 0;
     }
 #endif
@@ -1290,6 +1318,80 @@ void _ui_drawSmsInbox(ui_state_t *ui_state)
         pos.y += layout.menu_h;
     }
 }
+
+#ifdef CONFIG_SSTV_SAVE
+static const ui_state_t *sstvListState;
+
+/*
+ * A saved picture as listed: its number without the leading zeros, then the
+ * rest of the name without the extension, "_" shown as a space.
+ */
+static int _ui_getSstvPictureItem(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index >= sstvListState->sstv_file_count)
+        return -1;
+
+    const char *name = sstvListState->sstv_files[index].name;
+    const char *rest = strchr(name, '_');
+    const size_t len = strlen(rest) - strlen(".bmp");
+    int n = sniprintf(buf, max_len, "%lu",
+                      (unsigned long)sstvListState->sstv_files[index].number);
+    for (size_t i = 0; (i < len) && ((size_t)n < (max_len - 1U)); i++)
+        buf[n++] = (rest[i] == '_') ? ' ' : rest[i];
+    buf[n] = '\0';
+
+    return 0;
+}
+
+void _ui_drawSstvPictures(ui_state_t *ui_state)
+{
+    gfx_clearScreen();
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              color_white, "%s", currentLanguage->sstvPictures);
+    if (ui_state->sstv_file_count == 0) {
+        gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
+                  color_white, "%s", currentLanguage->sstvNoPictures);
+        return;
+    }
+
+    sstvListState = ui_state;
+    _ui_drawMenuList(ui_state->menu_selected, _ui_getSstvPictureItem);
+}
+
+void _ui_drawSstvSaved(ui_state_t *ui_state)
+{
+    struct fsFile *file;
+
+    if (ui_state->sstv_view_drawn)
+        return;
+
+    ui_state->sstv_view_drawn = true;
+    gfx_clearScreen();
+    if (ui_state->menu_selected >= ui_state->sstv_file_count)
+        return;
+
+    // Off the UI stack: the file system path below is deep already
+    uint16_t *pixels = malloc(SSTV_FILE_ROW_BYTES);
+    if (pixels == NULL)
+        return;
+
+    const char *name = ui_state->sstv_files[ui_state->menu_selected].name;
+    if (sstvFile_open(&file, name) == 0) {
+        for (uint16_t y = 0; (y < SSTV_FILE_HEIGHT)
+                             && (y < CONFIG_SCREEN_HEIGHT); y++) {
+            if (sstvFile_readRow(file, y, pixels) < 0)
+                break;
+            _ui_drawSstvRow(y, pixels);
+        }
+        fs_close(file);
+    } else {
+        gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
+                  color_white, "%s", name);
+    }
+
+    free(pixels);
+}
+#endif
 
 void _ui_drawSmsRead(ui_state_t *ui_state)
 {

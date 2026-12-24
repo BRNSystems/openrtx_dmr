@@ -82,6 +82,10 @@
 #ifdef CONFIG_FLASH_FS
 #include "core/log.h"
 #endif
+#ifdef CONFIG_SSTV_SAVE
+#include "core/sstv_file.h"
+#include "core/sstv_save.h"
+#endif
 #ifdef CONFIG_BANDPLAN
 #include "core/bandplan.h"
 #endif
@@ -2527,6 +2531,38 @@ static void _ui_sms_inboxSelect(ui_state_t *ui_state, const uint16_t selected)
         _ui_sms_loadRows(ui_state, first);
 }
 
+#ifdef CONFIG_SSTV_SAVE
+// Most pictures listed: the largest count kept
+#define SSTV_LIST_MAX 100U
+
+/*
+ * List the saved SSTV pictures, newest first, and show the list. A list left
+ * by a screen that took over is freed first.
+ */
+static void _ui_sstv_loadPictures(ui_state_t *ui_state)
+{
+    free(ui_state->sstv_files);
+    ui_state->sstv_file_count = 0;
+    ui_state->sstv_files = malloc(SSTV_LIST_MAX * sizeof(struct sstvFileName));
+    if (ui_state->sstv_files != NULL) {
+        const int n = sstvFile_list(ui_state->sstv_files, SSTV_LIST_MAX);
+        ui_state->sstv_file_count = (n > 0) ? n : 0;
+    }
+
+    ui_state->menu_selected = 0;
+    state.ui_screen = SSTV_PICTURES;
+}
+
+static void _ui_sstv_closePictures(ui_state_t *ui_state)
+{
+    free(ui_state->sstv_files);
+    ui_state->sstv_files = NULL;
+    ui_state->sstv_file_count = 0;
+    state.ui_screen = SMS_MENU;
+    ui_state->menu_selected = SMS_MENU_SSTV_PICTURES;
+}
+#endif
+
 static void _ui_sms_loadInbox(ui_state_t *ui_state)
 {
     struct sms_history_span span;
@@ -3353,6 +3389,16 @@ void ui_updateFSM(bool *sync_rtx)
                         state.settings.sstv_rx_speaker =
                             !state.settings.sstv_rx_speaker;
 #endif
+#ifdef CONFIG_SSTV_SAVE
+                    else if (ui_state.menu_selected == SMS_MENU_SSTV_SAVE)
+                        state.settings.sstv_save =
+                            (state.settings.sstv_save + 1) % SSTV_SAVE_MODES;
+                    else if (ui_state.menu_selected == SMS_MENU_SSTV_KEEP)
+                        state.settings.sstv_keep =
+                            (state.settings.sstv_keep + 1) % SSTV_SAVE_KEEPS;
+                    else if (ui_state.menu_selected == SMS_MENU_SSTV_PICTURES)
+                        _ui_sstv_loadPictures(&ui_state);
+#endif
 #if defined(CONFIG_DMR) && defined(CONFIG_GPS)
                     else if (ui_state.menu_selected == SMS_MENU_DMR_POSITION)
                         _ui_sms_sendPosition(&ui_state, sync_rtx);
@@ -3468,6 +3514,35 @@ void ui_updateFSM(bool *sync_rtx)
                 }
                 break;
             }
+#ifdef CONFIG_SSTV_SAVE
+            case SSTV_PICTURES:
+                if ((msg.keys & KEY_UP || msg.keys & KNOB_LEFT)
+                    && (ui_state.sstv_file_count > 0)) {
+                    _ui_menuUp(ui_state.sstv_file_count);
+                } else if ((msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT)
+                           && (ui_state.sstv_file_count > 0)) {
+                    _ui_menuDown(ui_state.sstv_file_count);
+                } else if ((msg.keys & KEY_ENTER)
+                           && (ui_state.sstv_file_count > 0)) {
+                    ui_state.sstv_view_drawn = false;
+                    state.ui_screen = SSTV_PICTURE;
+                } else if (msg.keys & KEY_ESC) {
+                    _ui_sstv_closePictures(&ui_state);
+                }
+                break;
+            case SSTV_PICTURE:
+                // Up and down: the newer and the older picture
+                if (msg.keys & KEY_UP || msg.keys & KNOB_LEFT) {
+                    _ui_menuUp(ui_state.sstv_file_count);
+                    ui_state.sstv_view_drawn = false;
+                } else if (msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT) {
+                    _ui_menuDown(ui_state.sstv_file_count);
+                    ui_state.sstv_view_drawn = false;
+                } else if (msg.keys != 0) {
+                    state.ui_screen = SSTV_PICTURES;
+                }
+                break;
+#endif
             case SMS_READ:
                 if (msg.keys & KEY_ENTER) {
                     const struct sms_history_entry *entry =
@@ -5584,6 +5659,14 @@ bool ui_updateGUI()
         case SMS_READ:
             _ui_drawSmsRead(&ui_state);
             break;
+#ifdef CONFIG_SSTV_SAVE
+        case SSTV_PICTURES:
+            _ui_drawSstvPictures(&ui_state);
+            break;
+        case SSTV_PICTURE:
+            _ui_drawSstvSaved(&ui_state);
+            break;
+#endif
 #endif
 #ifdef CONFIG_GPS
         // GPS menu screen

@@ -16,6 +16,9 @@
 #include "core/event.h"
 #include "hwconfig.h"
 #include "core/ui.h"
+#ifdef CONFIG_SSTV_SAVE
+struct sstvFileName;
+#endif
 #ifdef CONFIG_SMS_HISTORY
 #include "protocols/data/sms_history.h"
 #endif
@@ -49,6 +52,10 @@ enum uiScreen
     SMS_TRANSPORT,
     SMS_INBOX,
     SMS_READ,
+#ifdef CONFIG_SSTV_SAVE
+    SSTV_PICTURES,
+    SSTV_PICTURE,
+#endif
 #endif
     MENU_GPS,
     MENU_SETTINGS,
@@ -122,6 +129,11 @@ enum smsMenuItem
 #endif
 #ifdef CONFIG_SSTV_RX
     SMS_MENU_SSTV_SPEAKER,
+#endif
+#ifdef CONFIG_SSTV_SAVE
+    SMS_MENU_SSTV_SAVE,
+    SMS_MENU_SSTV_KEEP,
+    SMS_MENU_SSTV_PICTURES,
 #endif
 #if defined(CONFIG_DMR) && defined(CONFIG_GPS)
     SMS_MENU_DMR_POSITION,
@@ -603,6 +615,11 @@ typedef struct ui_state_t
     uint16_t sstv_pictures; // SSTV pictures started, as last seen
     bool sstv_picture;      // Received SSTV picture on the main screen
 #endif
+#ifdef CONFIG_SSTV_SAVE
+    struct sstvFileName *sstv_files; // Saved SSTV pictures listed, heap
+    uint8_t sstv_file_count;         // Entries of sstv_files
+    bool sstv_view_drawn;            // The saved picture is on the screen
+#endif
 #ifdef CONFIG_BAND_SCOPE
     // Band scope screen, on the heap while it is open, ui_scope.c
     struct scopeView *scope;
@@ -785,6 +802,30 @@ void _ui_drawChannelEdit(ui_state_t *ui_state);
  * @return true while the picture is shown.
  */
 bool _ui_drawSstvPicture(ui_state_t *ui_state, bool *drawn);
+
+/**
+ * Draw one row of an SSTV picture into the framebuffer.
+ *
+ * @param row: row index, from the top of the screen.
+ * @param pixels: SSTV_RX_WIDTH pixels, RGB565.
+ */
+void _ui_drawSstvRow(uint16_t row, const uint16_t *pixels);
+#endif
+#ifdef CONFIG_SSTV_SAVE
+/**
+ * The saved SSTV pictures, newest first, from ui_state->sstv_files.
+ *
+ * @param ui_state: UI state.
+ */
+void _ui_drawSstvPictures(ui_state_t *ui_state);
+
+/**
+ * The selected saved SSTV picture, full screen. It is read from the file
+ * once; later redraws leave the framebuffer as it is.
+ *
+ * @param ui_state: UI state.
+ */
+void _ui_drawSstvSaved(ui_state_t *ui_state);
 #endif
 
 #ifdef CONFIG_BAND_SCOPE

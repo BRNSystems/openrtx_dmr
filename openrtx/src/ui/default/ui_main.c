@@ -801,7 +801,7 @@ void _ui_drawMainVFO(ui_state_t* ui_state)
 }
 
 #ifdef CONFIG_SSTV_RX
-static void _ui_drawSstvRow(uint16_t row, const uint16_t *pixels)
+void _ui_drawSstvRow(uint16_t row, const uint16_t *pixels)
 {
     for (uint16_t x = 0; x < SSTV_RX_WIDTH; x++) {
         const uint16_t px = pixels[x];
