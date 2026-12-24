@@ -83,7 +83,14 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   host link CONFIG 0x69, Save Settings); 14 targets, 72/72 tests. The
   binary stores of `hostlink-completion` (0x70-0x74) are dropped; its
   settings table and CPS writes went into `config`, the rest stays parked.
-  Next: `voice-recorder`. Nothing flashed.
+  `config` was flashed to the radio with the user's approval
+  (`openrtx_mduv3x0p_mod_wrap`): it boots and writes /config.
+- **ui-tweaks** (`52a684dd`): menu memory, Files text scroll page/line/
+  smooth, FM Auto sql (noise peak + margin) and Sql step, Files rows
+  `<new file>`/`<new folder>`. Radio RX noise read -92..-97 dBm UHF and
+  -78..-93 dBm VHF, so the -110 dBm squelch default never closes; Auto sql
+  is the fix until an AT1846S noise squelch. 14 targets, 72/72 tests.
+  Next: `voice-recorder` (WAV capture thread `rec_capture` written).
 - **USB file access (user, 2026-12-24):** the PC must reach the whole
   littlefs volume (codeplug, logs, everything), over **MTP**. The USB disk
   mode (a separate FAT disk inside littlefs) was not what was meant: reverted
