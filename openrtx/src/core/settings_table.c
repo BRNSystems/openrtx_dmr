@@ -268,6 +268,10 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_SSTV_KEEP] = NUM("sstv_keep", 0, SSTV_SAVE_KEEPS - 1),
     [SETTING_SCREENSHOT_KEY] = NUM("screenshot_key", 0, SCREENSHOT_KEYS - 1),
     [SETTING_CSV_MERGE] = FLAG("csv_merge"),
+    [SETTING_MENU_MEMORY] = FLAG("menu_memory"),
+    [SETTING_TEXT_SCROLL] = NUM("text_scroll", 0, TEXT_SCROLLS - 1),
+    [SETTING_SQL_STEP] = NUM("sql_step", 0, SQL_STEPS - 1),
+    [SETTING_SQL_AUTO_MARGIN] = NUM("sql_auto_margin", 0, SQL_MARGINS - 1),
 };
 // clang-format on
 
@@ -599,8 +603,16 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->sstv_keep;
         case SETTING_SCREENSHOT_KEY:
             return s->screenshotKey;
-        default:
+        case SETTING_CSV_MERGE:
             return s->csvMerge;
+        case SETTING_MENU_MEMORY:
+            return s->menuMemory;
+        case SETTING_TEXT_SCROLL:
+            return s->textScroll;
+        case SETTING_SQL_STEP:
+            return s->sqlStep;
+        default:
+            return s->sqlAutoMargin;
     }
 }
 
@@ -931,8 +943,20 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         case SETTING_SCREENSHOT_KEY:
             s->screenshotKey = v;
             break;
-        default:
+        case SETTING_CSV_MERGE:
             s->csvMerge = v;
+            break;
+        case SETTING_MENU_MEMORY:
+            s->menuMemory = v;
+            break;
+        case SETTING_TEXT_SCROLL:
+            s->textScroll = v;
+            break;
+        case SETTING_SQL_STEP:
+            s->sqlStep = v;
+            break;
+        default:
+            s->sqlAutoMargin = v;
             break;
     }
 }
@@ -1070,6 +1094,7 @@ static const struct {
     { "display_", SECTION_UI },    { "battery_", SECTION_UI },
     { "smeter_", SECTION_UI },     { "long_press", SECTION_UI },
     { "screenshot_", SECTION_UI }, { "macro_", SECTION_UI },
+    { "menu_", SECTION_UI },       { "text_scroll", SECTION_UI },
     { "vp_", SECTION_UI },         { "tone_tail", SECTION_FM },
     { "fm_", SECTION_FM },         { "dmr_", SECTION_DMR },
     { "m17_", SECTION_M17 },       { "ysf_", SECTION_YSF },

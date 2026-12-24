@@ -520,6 +520,27 @@ static const struct settingHelp help[SETTING_COUNT] = {
                             "events in /log/events.bin.",
                             OFF_ON),
 
+    [SETTING_MENU_MEMORY] = H(D "Menu memory",
+                              "Going back up a menu returns to the "
+                              "entry it was left from, instead of the "
+                              "top.",
+                              OFF_ON),
+    [SETTING_TEXT_SCROLL] = H(D "Text scroll",
+                              "How Up and Down move the text in Files > "
+                              "View: by page, by line, or smoothly (held, "
+                              "it keeps gliding).",
+                              "Page|Line|Smooth"),
+    [SETTING_SQL_STEP] = H(FM "Sql step",
+                           "How far one press of Moni+Up or Down moves "
+                           "the squelch.",
+                           "1 dB|3 dB|6 dB"),
+    [SETTING_SQL_AUTO_MARGIN] = H(FM "Auto margin",
+                                  "Settings > FM > Auto sql listens for "
+                                  "a second "
+                                  "and puts the squelch this far above "
+                                  "the loudest noise it heard.",
+                                  "3 dB|6 dB|10 dB"),
+
     // Storage
     [SETTING_CSV_MERGE] = H(NULL,
                             "What an import of channels.csv and "

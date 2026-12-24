@@ -285,6 +285,10 @@ enum displayItems
     D_TIMER,
     D_BATTERY,
     D_SMETER,
+    D_MENU_MEMORY,
+#ifdef CONFIG_FILE_BROWSER
+    D_TEXT_SCROLL,
+#endif
 };
 
 #ifdef CONFIG_GPS
@@ -478,6 +482,11 @@ enum settingsFMItems
     FM_TONE_TAIL_DCS,
 #endif
     FM_SQL_HYSTERESIS,
+#ifdef CONFIG_RSSI_CAL
+    FM_SQL_AUTO,
+    FM_SQL_AUTO_MARGIN,
+    FM_SQL_STEP,
+#endif
 #ifdef CONFIG_FM_MIC_GAIN
     FM_MIC_GAIN,
 #endif
@@ -498,6 +507,10 @@ enum tuningSetting
     TUNE_TONE_TAIL_DCS,
     TUNE_SMETER_SCALE,
     TUNE_LONG_PRESS,
+    TUNE_MENU_MEMORY,
+    TUNE_TEXT_SCROLL,
+    TUNE_SQL_STEP,
+    TUNE_SQL_AUTO_MARGIN,
 };
 
 /**
@@ -628,6 +641,10 @@ typedef struct ui_state_t
 #ifdef CONFIG_RSSI_CAL
     // Tick until which the mode line shows the squelch
     long long sql_shown_until;
+    // Auto squelch: end of the listening, 0 when not listening
+    long long sql_auto_until;
+    // Auto squelch: loudest noise heard, dBm
+    int16_t sql_auto_peak;
 #endif
 #if defined(CONFIG_UI_NO_KEYBOARD)
     uint8_t macro_menu_selected;
@@ -1088,6 +1105,11 @@ uint16_t txstatus_timerS(const uint8_t index);
  * Settings > Save Settings has nothing to do and is drawn grey.
  */
 bool _ui_settingsSaved(void);
+
+/**
+ * @return true while Settings > FM > Auto squelch listens to the noise.
+ */
+bool _ui_sqlAutoListening(void);
 #endif
 
 #ifdef CONFIG_FOX_HUNT
@@ -1183,6 +1205,14 @@ void _ui_filesExit(ui_state_t *ui_state);
  * @return false when the screen is to be left (Esc at the root).
  */
 bool _ui_filesKey(ui_state_t *ui_state, const kbd_msg_t msg);
+
+/**
+ * Move the smooth scroll of the text viewer on, called every UI cycle.
+ *
+ * @param ui_state: the UI state.
+ * @return true if the screen needs a redraw.
+ */
+bool _ui_filesTick(ui_state_t *ui_state);
 
 /**
  * @param ui_state: the UI state.

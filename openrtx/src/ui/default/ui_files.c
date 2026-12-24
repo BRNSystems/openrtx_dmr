@@ -78,6 +78,9 @@ struct fileBrowser {
     uint8_t nameFor;                     ///< enum filesAction of the name.
     uint8_t backHead;                    ///< Next slot of pageBack.
     uint8_t backCount;                   ///< Offsets in pageBack.
+    uint8_t pixelShift;                  ///< Smooth scroll: rows' offset.
+    int8_t glide;                        ///< Smooth scroll: direction.
+    bool glideHeld;                      ///< Glide until the key is up.
     bool hasError;                       ///< error is shown.
 };
 
@@ -89,6 +92,20 @@ struct textArea {
     uint16_t maxX;  ///< Right edge, for the wrap.
     int16_t top;    ///< First row.
     int16_t bottom; ///< Last row.
+};
+
+/**
+ * The rows above the entries of a directory.
+ */
+enum newRow {
+    NEW_ROW_FILE = 0, ///< Create a file and edit it.
+    NEW_ROW_DIR,      ///< Create a folder.
+    NEW_ROWS,
+};
+
+static const char *const newRowNames[NEW_ROWS] = {
+    [NEW_ROW_FILE] = "<new file>",
+    [NEW_ROW_DIR] = "<new folder>",
 };
 
 static const char *const actionNames[] = {
@@ -103,6 +120,41 @@ static void textArea(struct textArea *area)
     area->maxX = CONFIG_SCREEN_WIDTH - layout.horizontal_pad;
     area->top = (int16_t)(layout.top_h + 1);
     area->bottom = CONFIG_SCREEN_HEIGHT - 1;
+}
+
+#define GLIDE_PX 2 ///< Smooth scroll: pixels a UI cycle (25 ms).
+
+/*
+ * Height of a text row.
+ */
+static uint16_t rowHeight(const struct textArea *area)
+{
+    return gfx_measureText(layout.message_font, "x", (uint16_t)area->x,
+                           area->maxX, 1);
+}
+
+/*
+ * Characters of the first row of a text, its newline included.
+ */
+static size_t firstRow(const char *text, const size_t len,
+                       const struct textArea *area)
+{
+    const uint16_t one = rowHeight(area);
+    size_t count = 0;
+
+    if ((len > 0) && (text[0] == '\n'))
+        return 1;
+
+    while ((count < len)
+           && (gfx_measureText(layout.message_font, text, (uint16_t)area->x,
+                               area->maxX, count + 1)
+               <= one))
+        count++;
+
+    if ((count < len) && (text[count] == '\n'))
+        count++;
+
+    return count;
 }
 
 static bool textFits(const char *text, size_t count, void *arg)
@@ -135,29 +187,58 @@ static uint8_t pageRows(void)
     return rows;
 }
 
+/*
+ * The list shows NEW_ROWS rows to create a file or a folder, then the
+ * entries of the directory: fb->selected and fb->first count both, the
+ * entries in fb->rows start at the entry dirFirst().
+ */
+static uint16_t listCount(const struct fileBrowser *fb)
+{
+    return fb->total + NEW_ROWS;
+}
+
+static uint16_t dirFirst(const struct fileBrowser *fb)
+{
+    return (fb->first > NEW_ROWS) ? (fb->first - NEW_ROWS) : 0;
+}
+
+static const struct fsInfo *entryAt(const struct fileBrowser *fb,
+                                    const uint16_t index)
+{
+    if (index < NEW_ROWS)
+        return NULL;
+
+    const uint16_t row = index - NEW_ROWS - dirFirst(fb);
+    return (row < fb->rowCount) ? &fb->rows[row] : NULL;
+}
+
 static const struct fsInfo *selectedRow(const struct fileBrowser *fb)
 {
-    const uint16_t row = fb->selected - fb->first;
-
-    return (row < fb->rowCount) ? &fb->rows[row] : NULL;
+    return entryAt(fb, fb->selected);
 }
 
 static void announceSelected(const struct fileBrowser *fb)
 {
     const struct fsInfo *row = selectedRow(fb);
 
-    if ((state.settings.vpLevel < vpLow) || (row == NULL))
+    if ((state.settings.vpLevel < vpLow)
+        || ((row == NULL) && (fb->selected >= NEW_ROWS)))
         return;
 
     vp_flush();
-    vp_announceText(row->name, vpqDefault);
+    vp_announceText((row != NULL) ? row->name : newRowNames[fb->selected],
+                    vpqDefault);
     vp_play();
 }
 
 static void loadPage(struct fileBrowser *fb)
 {
-    const int ret = fbrowser_readPage(fb->path, fb->first, fb->rows,
-                                      pageRows());
+    const uint8_t shown = (fb->first < NEW_ROWS) ? (NEW_ROWS - fb->first) : 0;
+    const uint8_t rows = pageRows();
+    int ret = 0;
+
+    if (rows > shown)
+        ret = fbrowser_readPage(fb->path, dirFirst(fb), fb->rows, rows - shown);
 
     fb->rowCount = (ret > 0) ? (uint8_t)ret : 0;
     if (ret < 0)
@@ -179,8 +260,11 @@ static void loadDir(struct fileBrowser *fb)
         return;
     }
 
-    if (fb->selected >= fb->total)
-        fb->selected = (fb->total > 0) ? (fb->total - 1) : 0;
+    // An empty directory selects <new file>
+    if (fb->total == 0)
+        fb->selected = NEW_ROW_FILE;
+    if (fb->selected >= listCount(fb))
+        fb->selected = listCount(fb) - 1;
     fb->first = fbrowser_pageFirst(fb->selected, pageRows());
     loadPage(fb);
 
@@ -220,31 +304,30 @@ static void enterDir(struct fileBrowser *fb)
         return;
 
     memcpy(fb->path, fb->entry, sizeof(fb->path));
-    fb->selected = 0;
+    fb->selected = NEW_ROWS;
     loadDir(fb);
     announceSelected(fb);
 }
 
 /*
- * The actions of the selected entry, then the creation of new ones in the
- * directory: an empty directory offers only those.
+ * The actions of the selected entry. Files and folders are created from
+ * the rows at the top of the list.
  */
 static void openActions(struct fileBrowser *fb)
 {
     const struct fsInfo *row = selectedRow(fb);
 
+    if (row == NULL)
+        return;
+
     fb->actionCount = 0;
-    if ((row != NULL) && (row->type == FS_TYPE_FILE)) {
+    if (row->type == FS_TYPE_FILE) {
         fb->actions[fb->actionCount++] = FILES_ACTION_VIEW;
         if (!_ui_isImage(row->name))
             fb->actions[fb->actionCount++] = FILES_ACTION_EDIT;
     }
-    if (row != NULL) {
-        fb->actions[fb->actionCount++] = FILES_ACTION_RENAME;
-        fb->actions[fb->actionCount++] = FILES_ACTION_DELETE;
-    }
-    fb->actions[fb->actionCount++] = FILES_ACTION_NEW_FILE;
-    fb->actions[fb->actionCount++] = FILES_ACTION_NEW_DIR;
+    fb->actions[fb->actionCount++] = FILES_ACTION_RENAME;
+    fb->actions[fb->actionCount++] = FILES_ACTION_DELETE;
     fb->action = 0;
     fb->view = FILES_ACTIONS;
 }
@@ -277,6 +360,9 @@ static void loadText(struct fileBrowser *fb, const uint32_t offset)
 
     fbrowser_sanitize(fb->text, (size_t)len);
     textArea(&area);
+    // Gliding, a row more shows partly below
+    if (state.settings.textScroll == TEXT_SCROLL_SMOOTH)
+        area.bottom += (int16_t)rowHeight(&area);
     fb->textLen = (uint16_t)fbrowser_pageBreak(
         fb->text, (size_t)len, (offset + (uint32_t)len) < fb->textSize,
         textFits, &area);
@@ -341,6 +427,104 @@ static void lastPage(struct fileBrowser *fb)
     loadText(fb, offset);
     while (hasNextPage(fb))
         nextPage(fb);
+}
+
+/*
+ * Line scrolling: the start of the row after, or before, the first one
+ * shown. The row before is found by laying the text out again from a line
+ * start at most a chunk back.
+ */
+static void nextRow(struct fileBrowser *fb)
+{
+    struct textArea area;
+
+    if (!hasNextPage(fb))
+        return;
+
+    textArea(&area);
+    const size_t row = firstRow(fb->text, fb->textLen, &area);
+    if (row > 0)
+        loadText(fb, fb->textOffset + (uint32_t)row);
+}
+
+static void previousRow(struct fileBrowser *fb)
+{
+    struct textArea area;
+    const uint32_t target = fb->textOffset;
+    uint32_t base = 0;
+
+    if (target == 0)
+        return;
+
+    textArea(&area);
+    if (target > FILES_TEXT_CHUNK) {
+        base = target - FILES_TEXT_CHUNK;
+        loadText(fb, base);
+        base += (uint32_t)fbrowser_skipLine(fb->text, fb->textLen);
+    }
+
+    // Rows from the line start until the one that ends at the target
+    uint32_t row = base;
+    loadText(fb, base);
+    for (;;) {
+        const size_t len = firstRow(fb->text, fb->textLen, &area);
+        if ((len == 0) || ((row + len) >= target))
+            break;
+        row += (uint32_t)len;
+        loadText(fb, row);
+    }
+
+    loadText(fb, row);
+}
+
+/*
+ * Smooth scrolling: move the rows a few pixels; a whole row moves the text
+ * itself. The glide stops at either end of the file.
+ */
+static bool glideStep(struct fileBrowser *fb)
+{
+    struct textArea area;
+
+    textArea(&area);
+    const uint8_t height = (uint8_t)rowHeight(&area);
+
+    if (fb->glide > 0) {
+        if (!hasNextPage(fb) && (fb->pixelShift == 0))
+            return false;
+        fb->pixelShift += GLIDE_PX;
+        if (fb->pixelShift >= height) {
+            // Let go, the glide ends on the row
+            fb->pixelShift = fb->glideHeld ? fb->pixelShift - height : 0;
+            nextRow(fb);
+            return fb->glideHeld;
+        }
+        return true;
+    }
+
+    if ((fb->textOffset == 0) && (fb->pixelShift == 0))
+        return false;
+    if (fb->pixelShift >= GLIDE_PX) {
+        fb->pixelShift -= GLIDE_PX;
+        return (fb->pixelShift > 0) || fb->glideHeld;
+    }
+    previousRow(fb);
+    fb->pixelShift = (uint8_t)(fb->pixelShift + height - GLIDE_PX);
+    return true;
+}
+
+bool _ui_filesTick(ui_state_t *ui_state)
+{
+    struct fileBrowser *fb = ui_state->files;
+
+    if ((fb == NULL) || (fb->view != FILES_TEXT) || (fb->glide == 0))
+        return false;
+
+    if (!glideStep(fb)) {
+        fb->glide = 0;
+        fb->glideHeld = false;
+    }
+
+    return true;
 }
 
 static void openText(struct fileBrowser *fb)
@@ -438,10 +622,6 @@ static void doAction(ui_state_t *ui_state, struct fileBrowser *fb)
             if (selectedPath(fb) == 0)
                 openEditor(fb, fb->entry);
             break;
-        case FILES_ACTION_NEW_FILE:
-        case FILES_ACTION_NEW_DIR:
-            startNew(ui_state, fb, fb->actions[fb->action]);
-            break;
         case FILES_ACTION_RENAME:
             startRename(ui_state, fb);
             break;
@@ -463,19 +643,22 @@ static void deleteSelected(struct fileBrowser *fb)
         showError(fb, ret);
 }
 
-static bool listKey(struct fileBrowser *fb, const kbd_msg_t msg)
+static bool listKey(ui_state_t *ui_state, struct fileBrowser *fb,
+                    const kbd_msg_t msg)
 {
+    const uint16_t count = listCount(fb);
+
     if ((msg.keys & KEY_UP) || (msg.keys & KNOB_LEFT)) {
-        if (fb->total > 0)
-            selectEntry(fb, (fb->selected > 0) ? (fb->selected - 1) :
-                                                 (fb->total - 1));
+        selectEntry(fb, (fb->selected > 0) ? (fb->selected - 1) : (count - 1));
     } else if ((msg.keys & KEY_DOWN) || (msg.keys & KNOB_RIGHT)) {
-        if (fb->total > 0)
-            selectEntry(
-                fb, ((fb->selected + 1) < fb->total) ? (fb->selected + 1) : 0);
+        selectEntry(fb, ((fb->selected + 1) < count) ? (fb->selected + 1) : 0);
     } else if (msg.keys & KEY_ENTER) {
         const struct fsInfo *row = selectedRow(fb);
-        if ((row != NULL) && (row->type == FS_TYPE_DIR))
+        if (fb->selected == NEW_ROW_FILE)
+            startNew(ui_state, fb, FILES_ACTION_NEW_FILE);
+        else if (fb->selected == NEW_ROW_DIR)
+            startNew(ui_state, fb, FILES_ACTION_NEW_DIR);
+        else if ((row != NULL) && (row->type == FS_TYPE_DIR))
             enterDir(fb);
         else
             openActions(fb);
@@ -486,7 +669,7 @@ static bool listKey(struct fileBrowser *fb, const kbd_msg_t msg)
             return false;
 
         fspath_parent(fb->path);
-        fb->selected = 0;
+        fb->selected = NEW_ROWS;
         loadDir(fb);
         announceSelected(fb);
     }
@@ -507,14 +690,50 @@ static void actionsKey(ui_state_t *ui_state, struct fileBrowser *fb,
         fb->view = FILES_LIST;
 }
 
+/*
+ * Up or down in the mode of the text_scroll setting. Left and right always
+ * turn a page.
+ */
+static void scrollKey(struct fileBrowser *fb, const kbd_msg_t msg,
+                      const int8_t dir)
+{
+    const bool page = (msg.keys & (KEY_LEFT | KEY_RIGHT)) != 0;
+
+    switch (page ? TEXT_SCROLL_PAGE : state.settings.textScroll) {
+        case TEXT_SCROLL_LINE:
+            if (dir > 0)
+                nextRow(fb);
+            else
+                previousRow(fb);
+            break;
+        case TEXT_SCROLL_SMOOTH:
+            fb->glide = dir;
+            fb->glideHeld = msg.long_press;
+            break;
+        default:
+            fb->pixelShift = 0;
+            if (dir > 0)
+                nextPage(fb);
+            else
+                previousPage(fb);
+            break;
+    }
+}
+
 static void textKey(struct fileBrowser *fb, const kbd_msg_t msg)
 {
+    // A key let go ends a glide held down, at the next whole row
+    if (msg.keys == 0) {
+        fb->glideHeld = false;
+        return;
+    }
+
     if ((msg.keys & KEY_DOWN) || (msg.keys & KEY_RIGHT)
         || (msg.keys & KNOB_RIGHT))
-        nextPage(fb);
+        scrollKey(fb, msg, 1);
     else if ((msg.keys & KEY_UP) || (msg.keys & KEY_LEFT)
              || (msg.keys & KNOB_LEFT))
-        previousPage(fb);
+        scrollKey(fb, msg, -1);
     else if (msg.keys & KEY_1)
         firstPage(fb);
     else if (msg.keys & KEY_9)
@@ -531,6 +750,7 @@ int _ui_filesEnter(ui_state_t *ui_state)
         return -ENOMEM;
 
     strcpy(fb->path, "/");
+    fb->selected = NEW_ROWS;
     ui_state->files = fb;
     if (fs_isMounted())
         loadDir(fb);
@@ -560,7 +780,7 @@ bool _ui_filesKey(ui_state_t *ui_state, const kbd_msg_t msg)
 
     switch (fb->view) {
         case FILES_LIST:
-            return listKey(fb, msg);
+            return listKey(ui_state, fb, msg);
         case FILES_ACTIONS:
             actionsKey(ui_state, fb, msg);
             break;
@@ -683,6 +903,18 @@ static void drawRow(const struct fsInfo *row, const point_t pos,
     gfx_print(pos, layout.menu_font, TEXT_ALIGN_RIGHT, color, "%s", size);
 }
 
+static void drawNewRow(const char *name, const point_t pos, const bool selected)
+{
+    if (selected) {
+        const point_t rect = { 0, (int16_t)(pos.y - layout.menu_h + 3) };
+        gfx_drawRect(rect, CONFIG_SCREEN_WIDTH, layout.menu_h, color_white,
+                     true);
+    }
+
+    gfx_print(pos, layout.menu_font, TEXT_ALIGN_LEFT,
+              selected ? color_black : color_white, "%s", name);
+}
+
 static void drawBottom(const struct fileBrowser *fb)
 {
     char space[FBROWSER_SIZE_TEXT];
@@ -705,12 +937,16 @@ static void drawList(const struct fileBrowser *fb)
     _ui_printFittedTail(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
                         color_white, _ui_lineWidth(), fb->path);
 
-    if (fb->total == 0)
-        gfx_print(layout.line3_pos, layout.menu_font, TEXT_ALIGN_CENTER,
-                  color_white, "Empty");
+    for (uint16_t i = fb->first; i < listCount(fb); i++) {
+        const struct fsInfo *row = entryAt(fb, i);
+        const bool selected = (i == fb->selected);
 
-    for (uint8_t i = 0; i < fb->rowCount; i++) {
-        drawRow(&fb->rows[i], pos, (fb->first + i) == fb->selected);
+        if (i < NEW_ROWS)
+            drawNewRow(newRowNames[i], pos, selected);
+        else if (row != NULL)
+            drawRow(row, pos, selected);
+        else
+            break;
         pos.y += layout.menu_h;
     }
 
@@ -798,7 +1034,8 @@ static void drawText(const struct fileBrowser *fb)
     textArea(&area);
     const point_t start = {
         area.x,
-        (int16_t)(area.top + gfx_getFontHeight(layout.message_font)),
+        (int16_t)(area.top + gfx_getFontHeight(layout.message_font)
+                  - fb->pixelShift),
     };
     gfx_printBufferClipped(start, layout.message_font, TEXT_ALIGN_LEFT,
                            color_white, fb->text, area.maxX, area.top,

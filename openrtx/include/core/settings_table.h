@@ -238,6 +238,10 @@ enum settingId {
     SETTING_SSTV_KEEP,
     SETTING_SCREENSHOT_KEY,
     SETTING_CSV_MERGE,
+    SETTING_MENU_MEMORY,
+    SETTING_TEXT_SCROLL,
+    SETTING_SQL_STEP,
+    SETTING_SQL_AUTO_MARGIN,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

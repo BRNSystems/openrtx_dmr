@@ -256,6 +256,11 @@ typedef struct
     uint8_t screenshotKey  : 2,          // enum screenshotKey
             csvMerge       : 1,          // CSV import: 0 mirror, 1 merge
             _reservedFb1   : 5;
+    uint8_t menuMemory     : 1,          // Menus keep each level's entry
+            textScroll     : 2,          // enum textScroll, Files viewer
+            sqlStep        : 2,          // enum sqlStep, MONI+Up/Down
+            sqlAutoMargin  : 2,          // enum sqlAutoMargin
+            _reservedUt1   : 1;
 }
 __attribute__((packed)) settings_t;
 
@@ -276,6 +281,39 @@ enum deviationHz
 /**
  * How an M17 reflector command is sent, docs/specs/m17-extras.md.
  */
+/**
+ * How the Files text viewer moves on Up and Down.
+ */
+enum textScroll
+{
+    TEXT_SCROLL_PAGE = 0, // A page at a time
+    TEXT_SCROLL_LINE,     // A line at a time
+    TEXT_SCROLL_SMOOTH,   // Pixels, gliding while the key is held
+    TEXT_SCROLLS,
+};
+
+/**
+ * Step of the squelch with MONI and Up or Down.
+ */
+enum sqlStep
+{
+    SQL_STEP_1DB = 0,
+    SQL_STEP_3DB,
+    SQL_STEP_6DB,
+    SQL_STEPS,
+};
+
+/**
+ * How far above the measured noise Auto squelch puts the squelch.
+ */
+enum sqlAutoMargin
+{
+    SQL_MARGIN_3DB = 0,
+    SQL_MARGIN_6DB,
+    SQL_MARGIN_10DB,
+    SQL_MARGINS,
+};
+
 /**
  * The key that, with MONI, saves a screenshot.
  */
@@ -464,6 +502,11 @@ static const settings_t default_settings =
     0,                            // not used
     SCREENSHOT_KEY_F1,            // Screenshot with MONI and F1
     0,                            // CSV import mirrors the files
+    0,                            // not used
+    1,                            // Menus keep the entry of each level
+    TEXT_SCROLL_PAGE,             // Files viewer scrolls by page
+    SQL_STEP_1DB,                 // MONI+Up/Down moves the squelch 1 dB
+    SQL_MARGIN_6DB,               // Auto squelch 6 dB above the noise
     0,                            // not used
 };
 

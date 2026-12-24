@@ -176,6 +176,10 @@ static const char *const NAMES[] = {
     "sstv_keep",
     "screenshot_key",
     "csv_merge",
+    "menu_memory",
+    "text_scroll",
+    "sql_step",
+    "sql_auto_margin",
 };
 
 static bool isNumber(const struct settingInfo *info)
