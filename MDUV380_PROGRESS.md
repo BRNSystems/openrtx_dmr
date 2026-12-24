@@ -62,7 +62,43 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   feature: MDUV380_HOSTLINK.md 3.3a; the user wants every feature fully
   reachable over the host link. **Queued after the merges:** a host link
   completion branch for the existing stores (settings 0x70, channels 0x71,
-  contacts 0x72, zones 0x73, VFO 0x74).
+  contacts 0x72, zones 0x73, VFO 0x74). Also after round 1: one shared
+  squelch helper for `OpMode_FM` (M3's dBm rule) and the SSTV OpMode, which
+  carries its own copy.
+- **Merge round 1 done (2026-12-24):** `mduv3x0p` at `de719580` = features,
+  M2, M2b, M3 + renumber `f8b26004`, M7, M8, M10 (`fa671300`); every
+  target and test passes after each step. Known: the M3 merge `3292c579`
+  alone has two 0x0B case labels (fixed by the next commit; `git bisect
+  skip` it). `audio_MDx.cpp` SOURCE_RTX chain: FMCOPY, then I2S tap, then
+  ADC (M9 to check). Logs: scratchpad `integration/logs/`. M10's
+  squelch-speaker commits merged as `75c1c0f0` (all targets, 40/40 tests).
+- **To resume after a stop (usage limit, closed session), 2026-12-24:**
+  every branch is in its own worktree under `.claude/worktrees/`
+  (`git worktree list`), and each one's `docs/progress/<branch>.md` says
+  Done / In progress / Next step. For each unfinished branch: open its
+  worktree, look at `git status` (uncommitted work is the step in
+  progress), read its progress file, and continue from "Next step" under
+  the rules in "How to implement a milestone" below. When a branch is
+  done and its builds pass, merge it onto `mduv3x0p` in
+  `.claude/worktrees/integration` with
+  `scratchpad/integration/build.sh <step>` (all 13 targets, meson test,
+  rtxctl and size tests; logs in `scratchpad/integration/logs/<step>/`;
+  scratchpad = `/tmp/claude-1000/s/129408056033/scratchpad`, may be
+  cleared on reboot: the script is short, rewrite it from its log if
+  needed). Open at the last stop (11:00), work resumed 2026-12-24:
+
+  | Branch | Worktree | Was doing |
+  |---|---|---|
+  | `m4-scan` | `m4-scan` | user answers: skip marks, priority, PTT stay/jump, host link 0x60 done in `63bfe53e`; rtxctl side uncommitted |
+  | `m5-dual-watch` | `m5-dual-watch` | dual watch on the M4 engine, `683637c5`; merges `m4-scan` again when M4 lands |
+  | `m6-scope-foxhunt` | `m6-scope-foxhunt` | done `d95a4f6e`: scope + fox hunt, host link 0x62/0x63; in merge round 2; 3 questions, 6 radio checks |
+  | `m9-digital-on-stock` | `m9-digital-on-stock` | done `98781687`: M17/YSF via HR_C6000 (flags off), host link 0x65; in merge round 2 with the FM copy router fix (non-8 kHz to the I2S tap); 6 questions, 9 radio checks |
+  | `fix-squelch-helper` | `fix-squelch-helper` | done `effeb73a`: shared squelch rule; SSTV speaker used the stale 0-15 level (~-110 dBm) on CONFIG_RSSI_CAL targets; in merge round 2 |
+  | `m11-littlefs` | `agent-ad80d16250431b3e7` | stage 2: flush setting and thread, 16 MiB volume, FS codes 0x50, radio fs on (`a0cf3154`); codeplug-file backend next |
+
+  Queued, not started: host link
+  completion 0x70-0x74, SSTV picture save to fs (after M11), all storage
+  to the fs (after M11), APRS decoder state from CCM to the heap, M12, M13.
 - **Thread status (2026-12-23 23:55, session near its usage limit):** each
   branch has its own notes in `docs/progress/<branch>.md`; worktrees are in
   `.claude/worktrees/agent-*` (`git worktree list`).
@@ -76,7 +112,7 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   | `m7-stock-rx-tap` | `33f395c8` | done; stock image over budget (APRS decoder state in CCM: move to heap, own branch after M2b) |
   | `m8-hrc6000` | `33f395c8` | done to radio checks (tip `679dce02`): start/stop sequences from RF `docs/spec` 10.3/10.4/10.6, flags off; sessions end in our FM RX set-up; 11 radio checks |
 | `m9-digital-on-stock` | `m8-hrc6000` | started 2026-12-24 (worktree `.claude/worktrees/m9-digital-on-stock`) |
-  | `m10-sstv-rx` | `m7-stock-rx-tap` | follow-ups in progress (user 2026-12-24): stack measured in the emulator, speaker-during-decode setting, picture to PC read from the framebuffer; host decode done at `ee7d766f`. **Queued after M11:** save received pictures to the file system (own branch) |
+  | `m10-sstv-rx` | `m7-stock-rx-tap` | done on the host (tip `31124dcc`): decode, speaker setting (follows the squelch), host link 0x64/event 0x49, PNG save from rtxctl, saver hook `sstvRx_setSink()`; stack 1 KB (ARM ~250 B, emulator 487 B); in merge round 1. **Queued after M11:** save pictures to the fs (BMP, `/sstv/<date>_<time>_<mode>.bmp`) |
   | `m4-scan` | `m3-signal-dcs` | done on the host (tip `d4afc5b6`): scan engine (CONFIG_SCAN), VFO/MEM scan, nuisance delete, `rxActivity` flag; +2.9 KB flash, +360 B CCM; 7 questions, 5 radio checks |
 | `m5-dual-watch` | `m4-scan` | started 2026-12-24 (worktree `.claude/worktrees/m5-dual-watch`) |
 | `m6-scope-foxhunt` | `m3-signal-dcs` | started 2026-12-24 (worktree `.claude/worktrees/m6-scope-foxhunt`) |
