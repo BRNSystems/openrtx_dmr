@@ -23,14 +23,16 @@ enum hostlinkScopeOp {
     HOSTLINK_SCOPE_GET    = 0x00, ///< State and settings.
     HOSTLINK_SCOPE_START  = 0x01, ///< Open the scope, centre u32 (0: VFO).
     HOSTLINK_SCOPE_STOP   = 0x02, ///< Close the scope.
-    HOSTLINK_SCOPE_SET    = 0x03, ///< Step index, bins index, waterfall.
+    HOSTLINK_SCOPE_SET    = 0x03, ///< Step, bins, waterfall [, variants].
     HOSTLINK_SCOPE_LISTEN = 0x04, ///< Listen on frequency u32, 0: sweep.
     HOSTLINK_SCOPE_READ   = 0x05, ///< The last full sweep.
-    HOSTLINK_SCOPE_EVENTS = 0x06, ///< HOSTLINK_EVT_SCOPE on u8.
+    HOSTLINK_SCOPE_EVENTS = 0x06, ///< EVT_SCOPE on u8 [, period u16 ms].
 };
 // clang-format on
 
-#define HOSTLINK_SCOPE_EVENT_MS 200 ///< Shortest time between two events.
+#define HOSTLINK_SCOPE_EVENT_MS 200       ///< Default time between two events.
+#define HOSTLINK_SCOPE_EVENT_MIN_MS 50    ///< Shortest period a PC may ask.
+#define HOSTLINK_SCOPE_EVENT_MAX_MS 60000 ///< Longest period a PC may ask.
 
 /**
  * Run a HOSTLINK_CMD_SCOPE command (core/hostlink.h), from the host link
@@ -48,8 +50,8 @@ int hostlink_scopeCommand(const uint8_t *arg, const size_t len, uint8_t *resp,
 
 /**
  * Payload of a HOSTLINK_EVT_SCOPE event, if one is due: events are on, a
- * sweep newer than the last one sent exists and HOSTLINK_SCOPE_EVENT_MS
- * have passed.
+ * sweep newer than the last one sent exists and the event period, by
+ * default HOSTLINK_SCOPE_EVENT_MS, has passed.
  *
  * @param payload: destination, room for 160 bytes.
  * @param now: current tick, ms.

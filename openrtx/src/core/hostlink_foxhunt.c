@@ -15,14 +15,17 @@
 #include "core/utils.h"
 #include "rtx/rtx.h"
 
-#define GET_BYTES 30            ///< HOSTLINK_FOX_GET response.
+#define GET_BYTES 39            ///< HOSTLINK_FOX_GET response.
+#define SET_SHORT 2             ///< HOSTLINK_FOX_SET of beep and pitch.
+#define SET_BYTES 5             ///< HOSTLINK_FOX_SET of every setting.
 #define NO_DISTANCE 0xFFFFFFFFU ///< Distance without both positions.
 #define NO_BEARING 0xFFFFU      ///< Bearing without both positions.
 
 #ifdef CONFIG_FOX_HUNT
 
-static bool events;        ///< HOSTLINK_EVT_FOX_HUNT on.
-static long long lastSent; ///< Tick of the last event.
+static bool events;                             ///< HOSTLINK_EVT_FOX_HUNT on.
+static long long lastSent;                      ///< Tick of the last event.
+static uint16_t period = HOSTLINK_FOX_EVENT_MS; ///< Between events, ms.
 
 static rssi_t squelchDbm(void)
 {
@@ -87,6 +90,13 @@ static size_t putState(uint8_t *p)
     putLe32(p + 16, (uint32_t)fox->maxLat);
     putLe32(p + 20, (uint32_t)fox->maxLon);
     putWay(p + 24, fox);
+    p[30] = state.settings.foxVolume;
+    p[31] = foxhunt_volume(state.settings.foxVolume);
+    p[32] = state.settings.foxTop;
+    p[33] = (uint8_t)(int8_t)foxhunt_topDbm(state.settings.foxTop);
+    p[34] = state.settings.foxPeriod;
+    putLe16(p + 35, foxhunt_periodMs(state.settings.foxPeriod));
+    putLe16(p + 37, period);
 
     return GET_BYTES;
 }
@@ -134,14 +144,23 @@ static int resetMax(void)
 
 static int setSettings(const uint8_t *arg, const size_t len)
 {
-    if (len != 2)
+    if ((len != SET_SHORT) && (len != SET_BYTES))
         return -EINVAL;
     if ((arg[0] > 1) || (arg[1] >= foxhunt_pitchRangeCount()))
+        return -ERANGE;
+    if ((len == SET_BYTES)
+        && ((arg[2] >= foxhunt_volumeCount()) || (arg[3] >= foxhunt_topCount())
+            || (arg[4] >= foxhunt_periodCount())))
         return -ERANGE;
 
     pthread_mutex_lock(&state_mutex);
     state.settings.foxBeep = arg[0];
     state.settings.foxPitch = arg[1];
+    if (len == SET_BYTES) {
+        state.settings.foxVolume = arg[2];
+        state.settings.foxTop = arg[3];
+        state.settings.foxPeriod = arg[4];
+    }
     pthread_mutex_unlock(&state_mutex);
 
     return 0;
@@ -149,10 +168,17 @@ static int setSettings(const uint8_t *arg, const size_t len)
 
 static int setEvents(const uint8_t *arg, const size_t len)
 {
-    if ((len != 1) || (arg[0] > 1))
+    if (((len != 1) && (len != 3)) || (arg[0] > 1))
         return -EINVAL;
 
+    uint16_t ms = (len == 3) ? getLe16(arg + 1) : 0;
+    if (ms == 0)
+        ms = HOSTLINK_FOX_EVENT_MS;
+    if ((ms < HOSTLINK_FOX_EVENT_MIN_MS) || (ms > HOSTLINK_FOX_EVENT_MAX_MS))
+        return -ERANGE;
+
     events = (arg[0] != 0);
+    period = ms;
     return 0;
 }
 
@@ -191,7 +217,7 @@ int hostlink_foxCommand(const uint8_t *arg, const size_t len, uint8_t *resp,
 
 size_t hostlink_foxEvent(uint8_t *payload, const long long now)
 {
-    if (!events || ((now - lastSent) < HOSTLINK_FOX_EVENT_MS))
+    if (!events || ((now - lastSent) < period))
         return 0;
 
     pthread_mutex_lock(&state_mutex);
