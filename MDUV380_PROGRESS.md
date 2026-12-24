@@ -89,16 +89,26 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
   | Branch | Worktree | Was doing |
   |---|---|---|
-  | `m4-scan` | `m4-scan` | user answers: skip marks, priority, PTT stay/jump, host link 0x60 done in `63bfe53e`; rtxctl side uncommitted |
-  | `m5-dual-watch` | `m5-dual-watch` | dual watch on the M4 engine, `683637c5`; merges `m4-scan` again when M4 lands |
-  | `m6-scope-foxhunt` | `m6-scope-foxhunt` | done `d95a4f6e`: scope + fox hunt, host link 0x62/0x63; in merge round 2; 3 questions, 6 radio checks |
+  | `m4-scan` | `m4-scan` | done `8e430874`: skip (32 slots in settings, backend to fs later), priority channel, Scan PTT start/stay, guard and listen times as settings, host link 0x60/0x46 mask 0x20; commits after `d4afc5b6` rewritten |
+  | `m5-dual-watch` | `m5-dual-watch` | done `4c6c2589`: dual watch on the scan engine, host link 0x61/0x4B mask 0x40, 6 settings; merging `m4-scan` now (one emulator partition, fold `modeBuilt()`), then round 3; fixes the emulator settings partition (settings_t > 512 B) |
+  | `m6-scope-foxhunt` | `m6-scope-foxhunt` | round 2 done `f6fff4bb`: every scope/fox choice a setting (band wrap, settle 250-2000 us, first reading, peak decay, bar top, beep volume, top level, beep period), Settings > Scope & Fox, `CONFIG_BEEP_VOLUME`; merge round 3a; no open questions |
   | `m9-digital-on-stock` | `m9-digital-on-stock` | done `98781687`: M17/YSF via HR_C6000 (flags off), host link 0x65; in merge round 2 with the FM copy router fix (non-8 kHz to the I2S tap); 6 questions, 9 radio checks |
   | `fix-squelch-helper` | `fix-squelch-helper` | done `effeb73a`: shared squelch rule; SSTV speaker used the stale 0-15 level (~-110 dBm) on CONFIG_RSSI_CAL targets; in merge round 2 |
-  | `m11-littlefs` | `agent-ad80d16250431b3e7` | stage 2: flush setting and thread, 16 MiB volume, FS codes 0x50, radio fs on (`a0cf3154`); codeplug-file backend next |
+  | `m11-littlefs` | `agent-ad80d16250431b3e7` | stage 2 done `d01706aa`; waits for its merge |
+
+  | `settings-candidates` | `settings-candidates` | started 2026-12-24 from `mduv3x0p` `14eac7aa`: audit of hard-coded choices into settings (spec `docs/specs/settings-candidates.md`), then implement; user rule: undecided choices become settings, defaults = today |
 
   Queued, not started: host link
   completion 0x70-0x74, SSTV picture save to fs (after M11), all storage
   to the fs (after M11), APRS decoder state from CCM to the heap, M12, M13.
+- **Merge round 2 done (2026-12-24):** `mduv3x0p` at `8ecf8257` = round 1,
+  squelch fix, M6 (`d95a4f6e`), M9 (`98781687`), FM copy router fix
+  `8ecf8257` (non-8 kHz to the I2S tap). 13 targets, 44/44 tests, and the
+  stock image with the chip flags on (`CONFIG_M17_CHIP`, `CONFIG_YSF_CHIP`)
+  build. Logs: scratchpad `integration/logs/r2-*/`. M6 and M9 settings
+  follow-ups go into round 3. **Check at every merge:** `sizeof(settings_t)`
+  against each target's settings storage (M5 found the emulator's 512 B
+  partition overflowed; fixed on `m5-dual-watch` `7e2388fa`).
 - **Thread status (2026-12-23 23:55, session near its usage limit):** each
   branch has its own notes in `docs/progress/<branch>.md`; worktrees are in
   `.claude/worktrees/agent-*` (`git worktree list`).
@@ -116,7 +126,7 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   | `m4-scan` | `m3-signal-dcs` | done on the host (tip `d4afc5b6`): scan engine (CONFIG_SCAN), VFO/MEM scan, nuisance delete, `rxActivity` flag; +2.9 KB flash, +360 B CCM; 7 questions, 5 radio checks |
 | `m5-dual-watch` | `m4-scan` | started 2026-12-24 (worktree `.claude/worktrees/m5-dual-watch`) |
 | `m6-scope-foxhunt` | `m3-signal-dcs` | started 2026-12-24 (worktree `.claude/worktrees/m6-scope-foxhunt`) |
-| `m11-littlefs` | `89802ffc` | stage 2 in progress (user answers 2026-12-24: 19 KB ok; RX flush as a menu setting; flush thread; 16 MiB emulator volume; LFS_NAME_MAX 63; codeplug migration gated on a backup the user runs); stage 1 bisectable (every commit builds and passes alone, tip `0787b936`); Linux only, host link 0x40-0x48; waits on 6 questions for the user in its progress file |
+| `m11-littlefs` | `89802ffc` | stage 2 done `d01706aa`, all 31 commits bisectable: log thread (3 KB stack), log settings, 16 MiB emulator volume, codeplug in files (`/cps/`), `rtxctl migrate` gated on a fresh verified backup + `--yes`, FS_UNMOUNT before raw writes; never formats at boot (no volume = TYT codeplug as before); calibration is in the security registers. Merge after M4/M5: regenerate `voiceprompts.vpc`, add the log thread to `rtxctl stacks`. Next: mass storage. Inbox in RAM while mounted until storage-on-fs |
 
   **Queued after M11 (user, 2026-12-24):** move all storage to the file
   system: settings, the message inboxes (today at SPI flash 0xF00000),

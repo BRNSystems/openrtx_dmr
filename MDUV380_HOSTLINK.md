@@ -522,7 +522,7 @@ first, on `mduv3x0p-features`.
 | 0x20-0x2F | Remote control: keys, screen, PTT, audio (0x20-0x23 used) | existing | one code each |
 | 0x30-0x3F | Raw NVM (0x30-0x33 used) | existing | one code each |
 | 0x40-0x4F | **Events only** (radio to PC), no commands; 0x40-0x45 used, new events from 0x46 | all | |
-| 0x50-0x5F | File system (were 0x40-0x48 on `m11-littlefs`) | M11 | one code each |
+| 0x50-0x5F | File system (were 0x40-0x48 on `m11-littlefs`): 0x50-0x58 files, 0x59 CPS_READ, 0x5A FS_UNMOUNT | M11 | one code each |
 | 0x60 | SCAN | M4 | op u8 |
 | 0x61 | DUAL_WATCH | M5 | op u8 |
 | 0x62 | SCOPE | M6 | op u8 |
@@ -543,8 +543,8 @@ first, on `mduv3x0p-features`.
 
 Event codes for features: 0x46 SCAN, 0x47 SCOPE, 0x48 FOX_HUNT, 0x49
 SSTV, 0x4A LOG, 0x4B DUAL_WATCH, 0x4C C6000; 0x4D-0x4F free. The
-`SET_EVENTS` mask bits: 0x01-0x10 existing, **0x80 C6000 (M9)**; 0x20 and
-0x40 free. SSTV (0x49) is always sent; scope and fox hunt (0x47, 0x48) are
+`SET_EVENTS` mask bits: 0x01-0x10 existing, **0x20 SCAN (M4)**,
+**0x40 DUAL_WATCH (M5)**, **0x80 C6000 (M9)**: the u8 mask is full. SSTV (0x49) is always sent; scope and fox hunt (0x47, 0x48) are
 switched by their own EVENTS op. The first branch that needs more bits
 widens the mask to u32, keeping a one-byte payload valid.
 
