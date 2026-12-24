@@ -531,7 +531,7 @@ a fourth widens it to u32, keeping a one-byte payload valid.
 | 0x0B | STACKS | — | per thread: name (8, null padded), stack size u32, lowest free u32; empty where not profiled |
 | 0x10 | SEND_SMS | transport u8, destination u32, ASCII text | — |
 | 0x11 | SEND_DMR_DATA | destination u32, SAP u8, flags u8 (bit 0 group), data ≤ 500 | — then `DMR_TX_DONE` |
-| 0x12 | SEND_DMR_BURSTS | 2–42 × 12 B: data header, rate 1/2 blocks | — then `DMR_TX_DONE` |
+| 0x12 | SEND_DMR_BURSTS | 2–41 × 12 B: data header, rate 1/2 blocks | — then `DMR_TX_DONE` |
 | 0x20 | KEY | keys u32 (3.6), flags u8 (bit 0 long press) | — |
 | 0x21 | SCREEN | — | — (next screen events carry all rows) |
 | 0x22 | PTT | on u8 | — |

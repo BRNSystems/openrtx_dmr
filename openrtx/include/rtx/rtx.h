@@ -61,7 +61,7 @@ typedef struct
     bool     cwCarrierKeying;            /**< CW PA keyed by pulse timer  */
     bool     pulsePaHold;                /**< OOK/CW: PA on, key APC only */
 
-    uint8_t smsTxRequest;                /**< One-shot messenger TX request */
+    uint8_t smsTxRequest;                /**< rtx_requestSmsTx() request  */
     uint32_t smsTxGeneration;            /**< Increments when one-shot TX ends */
     uint32_t smsRxGeneration;            /**< Increments on each received SMS */
     uint32_t smsRxSource;                /**< Sender ID or RIC when known     */
@@ -177,6 +177,16 @@ void rtx_terminate();
  * @param cfg: pointer to a structure containing the new RTX configuration.
  */
 void rtx_configure(const rtxStatus_t *cfg);
+
+/**
+ * Post a one-shot messenger transmission. It is kept until the rtx thread
+ * has taken it, whatever configurations are posted meanwhile, and taken
+ * after any configuration posted before it. A request not yet taken is
+ * replaced by a newer one.
+ *
+ * @param request: enum sms_tx_request, not SMS_TX_REQUEST_NONE.
+ */
+void rtx_requestSmsTx(const uint8_t request);
 
 /**
  * Obtain a copy of the RTX driver's internal status data structure.

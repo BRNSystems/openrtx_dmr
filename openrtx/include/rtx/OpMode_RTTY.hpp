@@ -41,7 +41,14 @@ public:
     }
 
 private:
-    bool startTx();
+    /**
+     * Start sending the RTTY mode's message, as set up in the settings, or
+     * the messenger's text message.
+     *
+     * @param messenger: send the messenger's message, state.rttySmsText.
+     * @return true if the transmission started.
+     */
+    bool startTx(const bool messenger);
     void updateTx(rtxStatus_t *const status);
     void stopTx();
     void finishTx(rtxStatus_t *const status);

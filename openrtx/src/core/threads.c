@@ -178,7 +178,7 @@ void *ui_threadFunc(void *arg)
             rtx_cfg.cwCarrierKeying =
                 state.settings.cw_keying != CW_KEYING_AUDIO;
             rtx_cfg.pulsePaHold = state.settings.pulse_pa_hold;
-            rtx_cfg.smsTxRequest = state.smsTxRequest;
+            const uint8_t smsTxRequest = state.smsTxRequest;
             state.smsTxRequest = SMS_TX_REQUEST_NONE;
 
             // Enable Tx if channel allows it and we are in UI main screen
@@ -197,6 +197,8 @@ void *ui_threadFunc(void *arg)
             pthread_mutex_unlock(&rtx_mutex);
 
             rtx_configure(&rtx_cfg);
+            if (smsTxRequest != SMS_TX_REQUEST_NONE)
+                rtx_requestSmsTx(smsTxRequest);
             sync_rtx = false;
         }
 

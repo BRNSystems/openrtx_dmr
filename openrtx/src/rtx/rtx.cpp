@@ -29,6 +29,8 @@
 #include "rtx/OpMode_APRS.hpp"
 #endif
 #ifdef CONFIG_DMR
+#include "core/utils.h"
+#include "interfaces/dmr.h"
 #include "rtx/OpMode_DMR.hpp"
 #include "rtx/OpMode_DMR2.hpp"
 #endif
@@ -38,9 +40,13 @@
 
 static pthread_mutex_t   *cfgMutex;     // Mutex for incoming config messages
 static const rtxStatus_t *newCnf;       // Pointer for incoming config messages
+static uint8_t            newSmsTx;     // Messenger TX request not yet taken
 static rtxStatus_t        rtxStatus;    // RTX driver status
 static rssi_t             rssi;         // Current RSSI in dBm
 static bool               reinitFilter; // Flag for RSSI filter re-initialisation
+#ifdef CONFIG_DMR
+static uint32_t dmrRxGroup[DMR_RX_GROUP_SIZE]; // RX group, copied in rtx_task()
+#endif
 
 static OpMode  *currMode;               // Pointer to currently active opMode handler
 static OpMode     noMode;               // Empty opMode handler for opmode::NONE
@@ -75,11 +81,35 @@ static OpMode_YSF ysfMode;              // System Fusion mode handler
 #endif
 
 
+#ifdef CONFIG_DMR
+/*
+ * Take the RX group list by value while holding the configuration mutex: the
+ * UI thread rewrites the list it points to at the next configuration.
+ */
+static void copyDmrRxGroup()
+{
+    size_t size = 0;
+
+    if(rtxStatus.dmrRxGroup != NULL)
+    {
+        size = rtxStatus.dmrRxGroupSize;
+        if(size > ARRAY_SIZE(dmrRxGroup))
+            size = ARRAY_SIZE(dmrRxGroup);
+
+        memcpy(dmrRxGroup, rtxStatus.dmrRxGroup, size * sizeof(uint32_t));
+    }
+
+    rtxStatus.dmrRxGroup     = dmrRxGroup;
+    rtxStatus.dmrRxGroupSize = size;
+}
+#endif
+
 void rtx_init(pthread_mutex_t *m)
 {
     // Initialise mutex for configuration access
     cfgMutex = m;
     newCnf   = NULL;
+    newSmsTx = SMS_TX_REQUEST_NONE;
 
     /*
      * Default initialisation for rtx status
@@ -145,6 +175,13 @@ void rtx_configure(const rtxStatus_t *cfg)
     pthread_mutex_unlock(cfgMutex);
 }
 
+void rtx_requestSmsTx(const uint8_t request)
+{
+    pthread_mutex_lock(cfgMutex);
+    newSmsTx = request;
+    pthread_mutex_unlock(cfgMutex);
+}
+
 rtxStatus_t rtx_getCurrentStatus()
 {
     return rtxStatus;
@@ -165,9 +202,7 @@ void rtx_task()
         {
             // Copy new configuration and override opStatus flags
             uint8_t tmp = rtxStatus.opStatus;
-            const uint8_t pendingSmsRequest =
-                newCnf->smsTxRequest != SMS_TX_REQUEST_NONE
-                    ? newCnf->smsTxRequest : rtxStatus.smsTxRequest;
+            const uint8_t pendingSmsRequest = rtxStatus.smsTxRequest;
             const uint32_t smsTxGeneration = rtxStatus.smsTxGeneration;
             const uint32_t smsGeneration = rtxStatus.smsRxGeneration;
             const uint32_t smsSource = rtxStatus.smsRxSource;
@@ -194,9 +229,19 @@ void rtx_task()
                    sizeof(smsSourceCall));
             memcpy(rtxStatus.smsRxDestinationCall, smsDestinationCall,
                    sizeof(smsDestinationCall));
+#ifdef CONFIG_DMR
+            copyDmrRxGroup();
+#endif
 
             reconfigure = true;
             newCnf = NULL;
+        }
+
+        // After the configuration, which may change the mode to send it in
+        if(newSmsTx != SMS_TX_REQUEST_NONE)
+        {
+            rtxStatus.smsTxRequest = newSmsTx;
+            newSmsTx = SMS_TX_REQUEST_NONE;
         }
 
         pthread_mutex_unlock(cfgMutex);

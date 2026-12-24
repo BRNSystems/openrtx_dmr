@@ -42,11 +42,16 @@ extern "C" {
 #define HOSTLINK_VERSION 1         ///< Protocol version, in the ping response.
 #define HOSTLINK_FRAME_MAX 512     ///< Largest frame from the PC, decoded.
 #define HOSTLINK_RESPONSE 0x80     ///< Set in the type of responses.
-#define HOSTLINK_MAX_BURSTS 42     ///< Bursts of HOSTLINK_CMD_SEND_DMR_BURSTS.
 #define HOSTLINK_AUDIO_SAMPLES 160 ///< Samples of an audio frame, 20 ms.
 #define HOSTLINK_PTT_HOLD_MS 2000  ///< PC PTT without news before release.
 #define HOSTLINK_NVM_READ_MAX 512  ///< Bytes of HOSTLINK_CMD_NVM_READ.
 #define HOSTLINK_NVM_WRITE_MAX 256 ///< Bytes of HOSTLINK_CMD_NVM_WRITE.
+
+/**
+ * Bursts of HOSTLINK_CMD_SEND_DMR_BURSTS: as many as the packet buffer of
+ * the DMR transmission holds.
+ */
+#define HOSTLINK_MAX_BURSTS (DMR_DATA_MTU / DMR_DATA_BLOCK_BYTES)
 
 /**
  * Errors, in response and HOSTLINK_EVT_DMR_TX_DONE status bytes, negated:
