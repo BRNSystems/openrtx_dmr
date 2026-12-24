@@ -68,9 +68,131 @@ From `scripts/size_report.py` on the images and `linker_script_MDx.ld`
 | Write only the half the next slot reads; the modulator rests ≈ 3 kHz low outside a TX slot, so key the PA at the second interrupt and send data from the third | RF `modem-hrc6000.md` 10.3 | doc |
 | Deviation: Mod1 (0x46) ≈ 23.8 Hz per step; Mod2 (0x45) keeps ≈ 0.51 of Mod1; scale the calibrated pair by target / 1944 Hz; for C4FM the target is deviation / 0.946 | RF `modem-hrc6000.md` 10.3 | doc |
 | 2400 symbols/s: TX only (receive at half rate never synced) | RF `modem-hrc6000.md` 10.1 | doc |
-| Register set-up sequences for TX (10.3), RX (10.2) and the FM copy (10.6); close restores the DMR receive set-up | RF `modem-hrc6000.md` 10.2-10.6 | doc; values to be taken from there at implementation time |
+| Register set-up and close sequences for symbol TX and the FM copy | section 4a | doc |
 | A working implementation of both exists in the DB2OE fork (`C6000_symbols`, `C6000_fmcopy`), from upstream draft PR 596 | DB2OE `platform/drivers/audio/C6000_symbols.h`, `C6000_fmcopy.h`; commits `75f22bfa`, `c0e5f7f0` | code (behaviour only) |
 | M17 through the chip modem lowered symbol EVM from ≈ 6 % to ≈ 4 % on one RT3S; radios with a stored DMR calibration ≥ 204 get too little deviation | DB2OE `README.md` "Features", "Known limitations" | doc (one radio) |
+
+## 4a. HR_C6000 session sequences
+
+From RF `modem-hrc6000.md` at `4f755642`, read 2026-12-24, restated. All
+registers are page 4 unless noted. Bit names are those of RF section 2
+("Registers used"), which takes them from the chip manual.
+
+### Register bits used
+
+| Reg | Bits (RF 2) | Values used here |
+|---|---|---|
+| 0x10 | 7 FM (1) / DMR (0); 6 Tier II; 5 timeslot mode; 4-3 layer (00 physical, 01 layer 2); 2 relay; 1 aligned; 0 slot | 0x66 physical layer (RF 10.3); 0x80 FM (RF 2, 8, 10.6); 0x6E DMR (RF 2, 3.1) |
+| 0x20 | access policy, 2-bit fields: 00 impolite | 0x00 (RF 10.3) |
+| 0x21 | bits 7-4 access fields as 0x20; bit 1 clears the vocoder encode buffer (self-clearing); bit 0 the decode buffer | 0x02: impolite, clear the encode buffer (RF 2, 10.3) |
+| 0x22 | encode start / stop, decode start / stop, I2S mode; **bit positions not given** | 0x86 "start encode, I2S" (RF 2, 10.3); 0x06 after init (RF 3 step 3) |
+| 0x34 | FM receive audio filters | 0x00 every filter off (RF 10.6) |
+| 0x36 | FM audio feed-through: 0x02 on, 0x00 off | 0x00 for an FM copy session (RF 10.4 rule 1, 10.6) |
+| 0x40 | 7 TxEn; 6 RxEn; 5 master (1 = own timing); 4 layer 2 slot; 3 CRC by MCU; 1-0 decode mode (11 normal) | 0xE3 own timing (RF 10.3); 0xC3 passive timing (RF 10.6); 0x43 receive only, passive, the manual's receive default (RF 2) |
+| 0x41 | 7 send in the next slot; 6 receive in the next slot; 5 drop sync; 4 begin voice layer 2; 3 deframe without CC match | 0x00 neither; 0x80 send (RF 10.3); 0x40 receive (RF 2) |
+| 0x60 | 7 analog voice TX | 0x00 off (RF 10.6) |
+| 0x81 | interrupt mask for 0x82, 0 = masked | bit 1 set for the FM copy (RF 10.6) |
+| 0x83 | interrupt clear: write the 0x82 bits | 0xFF clears all (RF 2, 10.6) |
+| 0x45 / 0x46 | Mod2 / Mod1 amplitude | the calibrated pair the radio set for the channel; the DMR pair in DMR (RF 2, 10.3) |
+
+The timeslot, system and RF TX interrupt lines are edge triggered, falling
+edge (RF 1, 4.4). The timeslot interrupt stops only when TxEn and RxEn are
+both clear (RF 4.1).
+
+### Symbol transmit (RF 10.3)
+
+Set-up, in this order:
+
+| Step | Write | Meaning |
+|---|---|---|
+| 1 | 0x41 = 0x00 | nothing in the next slot |
+| 2 | 0x10 = 0x66 | physical layer mode (bits 4-3 = 00), Tier II, timeslot mode, relay, aligned |
+| 3 | 0x20 = 0x00, 0x21 = 0x02 | impolite access, encode buffer cleared |
+| 4 | 0x22 = 0x86 | encoder start, I2S |
+| 5 | page 2 0x00-0x23 and 0x24-0x47 | the idle pattern in both TX RAM halves |
+| 6 | 0x40 = 0xE3 | TX and RX on, own timing |
+
+- The first timeslot interrupt comes up to 30 ms after step 6, then one
+  every 30 ms.
+- Each half is 288 bits, sent from bit 7 of its first byte. The chip reads
+  a half while it sends it: a half written at the interrupt that starts
+  its own slot loses about its first 32 bits.
+- At each interrupt: write the half the **next** slot reads, then 0x41 =
+  0x80. Counting interrupts from step 6 (the first is 1), interrupt n sets
+  up slot n + 1, which reads 0x00-0x23 when n is odd. 0x42 does not tell
+  the halves apart.
+- Outside a transmit slot the modulator rests about 3 kHz below the
+  channel. So interrupt 1 writes idle (slot 2), the PA is keyed at
+  interrupt 2 as slot 2 starts, and interrupt 2 writes the first data,
+  which goes on air in slot 3. The PA stays on for the whole transmission.
+- The RF TX interrupt comes once per key-up in this mode, anywhere in the
+  slot; it keys nothing before slot 2.
+- End: the last data half padded with idle, one idle slot after it, the PA
+  off at the next interrupt (about 28 ms of idle after the last symbol).
+  Then the deviation pair back and the receive set-up. No timeslot
+  interrupt for 200 ms ends the transmission the same way.
+- The idle pattern is the profile's (RF 10.3 "the profile's idle"): a
+  software choice, not a chip value.
+- Which dibit is which symbol in the TX RAM is not stated. The chip sends
+  the DMR sync patterns of page 1 0x04-0x09 bit exact as ETSI's (RF 2), so
+  the ETSI TS 102 361-1 table 10.3 mapping is assumed: **verify on radio**.
+- Deviation: see section 4. Example (RF 10.3): calibrated Mod1 / Mod2
+  0x52 / 0x2A give 1800 Hz as 0x4C / 0x27 and 2400 Hz as 0x65 / 0x34;
+  Mod1 above 0x65 is not checked. 0x04 moves the carrier about +24 Hz a
+  step; 0x47 and 0x48 do nothing in this mode.
+- 2400 symbols/s has no set-up of its own: the profile runs at 4800/s with
+  each symbol sent twice (RF 10.1 "RATE_DOUBLED"; RF `air-interface.md` 4,
+  `AIR_FIT_RATE_DOUBLED`).
+- Close in RF: the DMR receive set-up (0x10 = 0x6E, the MS sync pattern in
+  the correlator at page 1 0x47-0x4C, 0x40 = 0xC3) and the receiver
+  restart of RF 5.1. The correlator pattern is written only by RF's
+  physical layer receive (10.2), which we do not use.
+
+### FM copy (RF 10.6)
+
+Set-up, in this order; read 0x34 and 0x81 first, to write them back at
+close:
+
+| Step | Write | Meaning |
+|---|---|---|
+| 1 | 0x41 = 0x00 | nothing in the next slot |
+| 2 | 0x40 = 0xC3 | passive timing |
+| 3 | 0x36 = 0x00 | no FM receive audio to the speaker (RF 10.4 rule 1: before 0x10) |
+| 4 | 0x60 = 0x00, 0x34 = 0x00 | no analog TX; every receive audio filter off |
+| 5 | 0x10 = 0x80 | FM |
+| 6 | 0x81: set bit 1 | unmask the FM copy interrupt |
+| 7 | 0x83 = 0xFF | clear all interrupt flags |
+
+- Page 2 from 0x030: two halves of 256 samples, 16-bit big endian, 8 kHz;
+  0x82 bit 1 each time a half is full, every 32 ms. The manual's TX and RX
+  RAM tables give the two FM buffers as 0x030-0x22F and 0x230-0x42F,
+  512 bytes each, on page 2 with 11-bit addresses (RF 8.1). Burst reads
+  auto-increment while CS stays low, for any address width (RF 1.1).
+- The interrupt does not say which half: the half whose last sample
+  changed is the full one; both or neither changed, the other half than
+  the last one.
+- With 0x10 back at its DMR value the RAM stops filling: the chip stays in
+  FM for the session.
+- After a transmission (set-up of 10.3), run the copy set-up again: left
+  at 0xE3, 0x40 garbled the samples (about a third of YSF frames with
+  errors, measured on a radio).
+- No half for 200 ms: run the set-up again (it clears 0x82); the next half
+  is a gap.
+- Band 0-2750 Hz flat (-3 dB edge through the RF chip); positive is above
+  the carrier; counts per kHz not known.
+- The codec's PCM stream to the MCU keeps running in this set-up.
+
+### Close on this radio (ours)
+
+RF closes into the DMR receive set-up because its sessions run under DMR.
+Ours run inside the FM-type OpModes (M17, YSF), where `fmMode()` leaves
+0x10 = 0x80. So both sessions close into our FM receive set-up, the
+values `dmr_UV3x0.cpp` writes when it leaves DMR ("Back to the OpenRTX FM
+defaults") and that `init()` and `fmMode()` leave: 0x41 = 0x00 first,
+then 0x40 = 0x43, 0x10 = 0x80, 0x41 = 0x40; symbol TX also 0x22 = 0x06,
+the FM copy also 0x36 = 0x02 and its saved 0x34 and 0x81. **Verify on
+radio**: FM and M17 receive after each session, and 0x22 = 0x06 stopping
+the encoder started by 0x86 (its bits are not documented to us).
 
 ## 5. AT1846S
 
@@ -126,3 +248,5 @@ From `scripts/size_report.py` on the images and `linker_script_MDx.ld`
 7. FM deviation at 25 kHz (3.5 kHz reported by DB2OE).
 8. ~~The MD-UV3x0 bootloader stays in DFU for a bad initial stack
    pointer~~: confirmed 2026-12-23 (section 5a).
+9. HR_C6000 TX RAM dibit mapping, and FM / M17 receive after a symbol TX
+   or FM copy session (section 4a).
