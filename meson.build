@@ -1511,6 +1511,10 @@ scope_test = executable('scope_test',
                        sources : unit_test_src + ['tests/unit/scope.cpp'],
                        kwargs  : unit_test_opts)
 
+gps_distance_test = executable('gps_distance_test',
+                              sources : unit_test_src + ['tests/unit/gps_distance.cpp'],
+                              kwargs  : unit_test_opts)
+
 tx_power_test = executable('tx_power_test',
                            sources : unit_test_src + ['tests/unit/tx_power.cpp'],
                            kwargs  : unit_test_opts)
@@ -1565,6 +1569,7 @@ test('TX power levels Test', tx_power_test)
 test('DCS Test', dcs_test)
 test('RSSI and Squelch Test', rssi_test)
 test('Band Scope Test', scope_test)
+test('GPS Distance Test', gps_distance_test)
 test('POCSAG codec Test', pocsag_test)
 test('RTTY encoder Test', rtty_test)
 test('RTTY SMS framing Test', rtty_sms_test)
