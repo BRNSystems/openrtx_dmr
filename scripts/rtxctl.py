@@ -117,6 +117,19 @@ SSTV_SUPPORTED = 0x04
 SSTV_START = 0x00
 SSTV_END = 0x01
 CMD_C6000 = 0x65
+CMD_LOG = 0x66
+LOG_OPS = {"info": 0, "read": 1, "heard": 2, "clear": 3, "enable": 4,
+           "events": 5}
+LOG_READ_MAX = 15
+# struct eventRecord, core/eventlog.h: 32 bytes
+LOG_RECORD = struct.Struct("<IIHBBbB9s9s")
+LOG_KINDS = {1: "TX", 2: "RX", 3: "MSG"}
+CMD_SHIFT = 0x67
+SHIFT_GET = 0x00
+SHIFT_SET = 0x01
+SHIFT_SETTINGS = 0x02
+SHIFT_TX_STATUS = 0x03
+SHIFT_DIRECTIONS = ("simplex", "plus", "minus")
 C6000_STATUS = 0x00
 C6000_GET_DEVIATION = 0x01
 C6000_SET_DEVIATION = 0x02
@@ -143,6 +156,7 @@ EVT_SCAN = 0x46
 EVT_SCOPE = 0x47
 EVT_FOX_HUNT = 0x48
 EVT_SSTV = 0x49
+EVT_LOG = 0x4A
 EVT_DUAL_WATCH = 0x4B
 EVT_C6000 = 0x4C
 
@@ -1776,6 +1790,131 @@ def cmd_fox(link: Link, args) -> None:
         print(fox_text(parse_fox_state(fox_command(link, "get"))))
 
 
+def log_time(t: int) -> str:
+    """The packed UTC time of an event record, eventlog_packTime()."""
+    if t == 0:
+        return "unknown time"
+    return (f"{2000 + (t >> 26):04d}-{(t >> 22) & 0xF:02d}-"
+            f"{(t >> 17) & 0x1F:02d} {(t >> 12) & 0x1F:02d}:"
+            f"{(t >> 6) & 0x3F:02d}:{t & 0x3F:02d}")
+
+
+def parse_log_record(data: bytes) -> dict:
+    (t, freq, length, kind, mode, rssi, extra, src,
+     dst) = LOG_RECORD.unpack(data)
+    return {"time": t, "freq": freq, "length": length, "kind": kind,
+            "mode": mode, "rssi": rssi, "extra": extra,
+            "src": src.rstrip(b"\0").decode("ascii", "replace"),
+            "dst": dst.rstrip(b"\0").decode("ascii", "replace")}
+
+
+def log_record_text(r: dict) -> str:
+    kind = LOG_KINDS.get(r["kind"], "?")
+    text = (f"{log_time(r['time'])} {kind:3s} "
+            f"{MODE_NAMES.get(r['mode'], '?'):6s} {r['freq'] / 1e6:10.5f} "
+            f"{r['length'] / 10:6.1f} s")
+    if r["kind"] == 1:
+        text += f" {r['extra'] * 50} mW"
+    elif r["kind"] == 2:
+        text += f" {r['rssi']} dBm"
+    if r["src"] or r["dst"]:
+        text += f" {r['src'] or '-'} > {r['dst'] or '-'}"
+    return text
+
+
+def parse_log_records(payload: bytes) -> list[dict]:
+    """Count u8, then the records, as LOG READ and HEARD answer."""
+    size = LOG_RECORD.size
+    return [parse_log_record(payload[1 + i * size:1 + (i + 1) * size])
+            for i in range(payload[0])]
+
+
+def log_command(link: Link, op: str, payload: bytes = b"") -> bytes:
+    return link.command(CMD_LOG, bytes([LOG_OPS[op]]) + payload)
+
+
+def cmd_events(link: Link, args) -> None:
+    if args.op == "info":
+        count, appended, dropped, on = struct.unpack(
+            "<IIIB", log_command(link, "info"))
+        print(f"records  {count}, {appended} since boot, {dropped} dropped")
+        print(f"log      {'on' if on else 'off'}")
+    elif args.op == "read":
+        first, left = args.first, args.count
+        while left > 0:
+            n = min(left, LOG_READ_MAX)
+            recs = parse_log_records(log_command(
+                link, "read", struct.pack("<IB", first, n)))
+            for r in recs:
+                print(log_record_text(r))
+            if len(recs) < n:
+                break
+            first += n
+            left -= n
+    elif args.op == "heard":
+        for r in parse_log_records(log_command(link, "heard")):
+            print(f"{r['src']:9s} {MODE_NAMES.get(r['mode'], '?'):6s} "
+                  f"{log_time(r['time'])}")
+    elif args.op == "clear":
+        log_command(link, "clear")
+    elif args.op in ("on", "off"):
+        log_command(link, "enable", bytes([args.op == "on"]))
+    else:
+        log_command(link, "events", b"\x01")
+        print("watching the event log, ctrl-C to stop", file=sys.stderr)
+        while True:
+            for event in next_events(link):
+                if event.type == EVT_LOG:
+                    print(log_record_text(parse_log_record(
+                        event.payload[4:4 + LOG_RECORD.size])))
+            sys.stdout.flush()
+
+
+def parse_shift(payload: bytes) -> dict:
+    (region, auto, direction, rx, tx, offset, band_shift,
+     usual) = struct.unpack("<BBBIIIiI", payload)
+    return {"region": region + 1, "auto": auto, "direction": direction,
+            "rx": rx, "tx": tx, "offset": offset, "band_shift": band_shift,
+            "usual": usual}
+
+
+def parse_tx_status(payload: bytes) -> dict:
+    tx, ms, mw, mv, mic, timer, on = struct.unpack("<BIIHBHB", payload)
+    return {"tx": tx, "ms": ms, "mw": mw, "mv": mv, "mic": mic,
+            "timer": timer, "on": on}
+
+
+def cmd_shift(link: Link, args) -> None:
+    if args.op == "set":
+        offset = round(args.offset * 1e6) if args.offset else 0
+        link.command(CMD_SHIFT, bytes([SHIFT_SET,
+                     SHIFT_DIRECTIONS.index(args.direction)])
+                     + struct.pack("<I", offset))
+    elif args.op == "settings":
+        st = parse_shift(link.command(CMD_SHIFT, bytes([SHIFT_GET])))
+        region = args.region if args.region else st["region"]
+        auto = st["auto"] if args.auto is None else (args.auto == "on")
+        link.command(CMD_SHIFT, bytes([SHIFT_SETTINGS, region - 1, auto]))
+    elif args.op == "tx":
+        st = parse_tx_status(link.command(CMD_SHIFT,
+                                          bytes([SHIFT_TX_STATUS])))
+        state = f"TX for {st['ms'] / 1000:.1f} s" if st["tx"] else "not in TX"
+        timer = f"{st['timer']} s" if st["timer"] else "off"
+        print(f"{state}, {st['mw']} mW, {st['mv'] / 1000:.2f} V, mic "
+              f"{st['mic']}, timer {timer}, status line "
+              f"{'on' if st['on'] else 'off'}")
+    else:
+        st = parse_shift(link.command(CMD_SHIFT, bytes([SHIFT_GET])))
+        print(f"rx       {st['rx'] / 1e6:.5f} MHz")
+        print(f"tx       {st['tx'] / 1e6:.5f} MHz, "
+              f"{SHIFT_DIRECTIONS[st['direction']]} "
+              f"{st['offset'] / 1e6:g} MHz")
+        print(f"band     shift {st['band_shift'] / 1e6:+g} MHz, usual offset "
+              f"{st['usual'] / 1e6:g} MHz")
+        print(f"settings region {st['region']}, auto shift "
+              f"{'on' if st['auto'] else 'off'}")
+
+
 def cmd_scan(link: Link, args) -> None:
     action = args.action
     if action == "status":
@@ -2794,6 +2933,31 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--period", type=int,
                    help="watch: ms between states sent (radio default 600)")
     p.set_defaults(func=cmd_fox)
+
+    p = sub.add_parser("events", help="event log: info, read, heard, clear, "
+                       "on, off, watch")
+    p.add_argument("op", nargs="?", default="read",
+                   choices=("info", "read", "heard", "clear", "on", "off",
+                            "watch"))
+    p.add_argument("--first", type=int, default=0,
+                   help="read: records to skip, 0 for the newest")
+    p.add_argument("--count", type=int, default=20,
+                   help="read: records wanted")
+    p.set_defaults(func=cmd_events)
+
+    p = sub.add_parser("shift", help="repeater shift and TX status: get, "
+                       "set, settings, tx")
+    p.add_argument("op", nargs="?", default="get",
+                   choices=("get", "set", "settings", "tx"))
+    p.add_argument("--direction", choices=SHIFT_DIRECTIONS, default="simplex",
+                   help="set")
+    p.add_argument("--offset", type=float,
+                   help="set: MHz, the band's usual offset if left out")
+    p.add_argument("--region", type=int, choices=(1, 2, 3),
+                   help="settings: IARU region")
+    p.add_argument("--auto", choices=("on", "off"),
+                   help="settings: TX shift from the band plan")
+    p.set_defaults(func=cmd_shift)
 
     p = sub.add_parser("scan", help="channel scan: status, start, stop, "
                        "delete, skip, settings, priority, watch")
