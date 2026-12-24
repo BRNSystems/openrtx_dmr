@@ -243,13 +243,23 @@ uint8_t _ui_menuRows(void)
          + 1;
 }
 
-void _ui_drawMenuList(uint8_t selected, int (*getCurrentEntry)(char *buf, uint8_t max_len, uint8_t index))
+/*
+ * A menu list. Optional: a value printed on the right of each entry, and
+ * entries drawn grey, as having nothing to do.
+ */
+static void drawMenuList(uint8_t selected,
+                         int (*getCurrentEntry)(char *buf, uint8_t max_len,
+                                                uint8_t index),
+                         int (*getValue)(char *buf, uint8_t max_len,
+                                         uint8_t index),
+                         bool (*isGrey)(uint8_t index))
 {
     point_t pos = layout.line1_pos;
     // Number of menu entries that fit in the screen height
     uint8_t entries_in_screen = (CONFIG_SCREEN_HEIGHT - 1 - pos.y) / layout.menu_h + 1;
     uint8_t scroll = 0;
     char entry_buf[MAX_ENTRY_LEN] = "";
+    char value_buf[MAX_ENTRY_LEN] = "";
     color_t text_color = color_white;
     for(int item=0, result=0; (result == 0) && (pos.y < CONFIG_SCREEN_HEIGHT); item++)
     {
@@ -260,20 +270,38 @@ void _ui_drawMenuList(uint8_t selected, int (*getCurrentEntry)(char *buf, uint8_
         result = (*getCurrentEntry)(entry_buf, sizeof(entry_buf), item+scroll);
         if(result != -1)
         {
-            text_color = color_white;
-            if(item + scroll == selected)
+            const uint8_t index = item + scroll;
+            const bool grey = (isGrey != NULL) && isGrey(index);
+            value_buf[0] = '\0';
+            if (getValue != NULL)
+                getValue(value_buf, sizeof(value_buf), index);
+
+            text_color = grey ? color_grey : color_white;
+            if(index == selected)
             {
                 text_color = color_black;
                 // Draw rectangle under selected item, compensating for text height
                 point_t rect_pos = {0, pos.y - layout.menu_h + 3};
-                gfx_drawRect(rect_pos, CONFIG_SCREEN_WIDTH, layout.menu_h, color_white, true);
-                announceMenuItemIfNeeded(entry_buf, NULL, false);
+                gfx_drawRect(rect_pos, CONFIG_SCREEN_WIDTH, layout.menu_h,
+                             grey ? color_grey : color_white, true);
+                announceMenuItemIfNeeded(entry_buf,
+                                         (value_buf[0] != '\0') ? value_buf
+                                                                : NULL,
+                                         false);
             }
             printMenuText(pos, TEXT_ALIGN_LEFT, text_color, _ui_lineWidth(),
                           entry_buf);
+            if (value_buf[0] != '\0')
+                printMenuText(pos, TEXT_ALIGN_RIGHT, text_color,
+                              _ui_lineWidth(), value_buf);
             pos.y += layout.menu_h;
         }
     }
+}
+
+void _ui_drawMenuList(uint8_t selected, int (*getCurrentEntry)(char *buf, uint8_t max_len, uint8_t index))
+{
+    drawMenuList(selected, getCurrentEntry, NULL, NULL);
 }
 
 void _ui_drawMenuListValue(ui_state_t* ui_state, uint8_t selected,
@@ -2054,6 +2082,21 @@ void _ui_drawMenuGPS()
 }
 #endif
 
+/*
+ * Settings: Save Settings is grey, with "Done", while everything is stored.
+ */
+static bool settingsGrey(uint8_t index)
+{
+    return (index == S_SAVE) && _ui_settingsSaved();
+}
+
+static int settingsValue(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index == S_SAVE)
+        sniprintf(buf, max_len, "%s", _ui_settingsSaved() ? "Done" : "Save");
+    return 0;
+}
+
 void _ui_drawMenuSettings(ui_state_t* ui_state)
 {
     gfx_clearScreen();
@@ -2061,7 +2104,8 @@ void _ui_drawMenuSettings(ui_state_t* ui_state)
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
               color_white, currentLanguage->settings);
     // Print menu entries
-    _ui_drawMenuList(ui_state->menu_selected, _ui_getSettingsEntryName);
+    drawMenuList(ui_state->menu_selected, _ui_getSettingsEntryName,
+                 settingsValue, settingsGrey);
 }
 
 void _ui_drawMenuBackupRestore(ui_state_t* ui_state)

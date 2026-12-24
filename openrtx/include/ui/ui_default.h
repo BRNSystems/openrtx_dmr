@@ -239,6 +239,7 @@ enum settingsItems
     S_SCOPE,
 #endif
     S_ACCESSIBILITY,
+    S_SAVE,
     S_RESET2DEFAULTS,
 };
 
@@ -1081,6 +1082,12 @@ void _ui_drawM17Bert(void);
  * @return the timer, in seconds; 0 for Off.
  */
 uint16_t txstatus_timerS(const uint8_t index);
+
+/**
+ * @return true when the settings and the VFO in memory are all stored, so
+ * Settings > Save Settings has nothing to do and is drawn grey.
+ */
+bool _ui_settingsSaved(void);
 #endif
 
 #ifdef CONFIG_FOX_HUNT
