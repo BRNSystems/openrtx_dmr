@@ -393,6 +393,8 @@ static void *log_threadFunc(void *arg)
 {
     (void) arg;
 
+    memprof_registerThread("log");
+
     while (log_waitLines()) {
         do {
             sleepFor(0u, log_periodMs(state.settings.log_period));
