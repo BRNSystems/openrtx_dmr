@@ -17,6 +17,9 @@
 
 #ifdef CONFIG_SMS_HISTORY
 #include "core/nvmem_access.h"
+#ifdef CONFIG_FLASH_FS
+#include "core/fs.h"
+#endif
 #endif
 #ifdef ENABLE_STDIO
 #include <stdio.h>
@@ -478,10 +481,25 @@ int sms_history_read_recent(struct sms_history_store *store,
 static struct sms_history_store defaultStore;
 static bool defaultStoreInitialized;
 
+/*
+ * A mounted file system covers the whole flash, this region included: the
+ * inbox stays in RAM until it moves into files.
+ */
+static bool flashTaken(void)
+{
+#ifdef CONFIG_FLASH_FS
+    return fs_isMounted();
+#else
+    return false;
+#endif
+}
+
 static int flash_read(void *context, const uint32_t offset, void *data,
                       const size_t length)
 {
     (void)context;
+    if (flashTaken())
+        return -EBUSY;
     return nvm_read(0U, 0U, SMS_HISTORY_FLASH_BASE + offset, data, length);
 }
 
@@ -489,6 +507,8 @@ static int flash_write(void *context, const uint32_t offset, const void *data,
                        const size_t length)
 {
     (void)context;
+    if (flashTaken())
+        return -EBUSY;
     return nvm_write(0U, 0U, SMS_HISTORY_FLASH_BASE + offset, data, length);
 }
 
@@ -496,6 +516,8 @@ static int flash_erase(void *context, const uint32_t offset,
                        const size_t length)
 {
     (void)context;
+    if (flashTaken())
+        return -EBUSY;
     return nvm_erase(0U, 0U, SMS_HISTORY_FLASH_BASE + offset, length);
 }
 

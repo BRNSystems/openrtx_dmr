@@ -101,6 +101,10 @@ typedef struct
     const char* canRxCheck;
     const char* metaText;
     const char* sstvSpeaker;
+    const char* logFlushRx;
+    const char* logPeriod;
+    const char* logLevel;
+    const char* logBuffer;
 }
 stringsTable_t;
 

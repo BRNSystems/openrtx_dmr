@@ -19,11 +19,14 @@
 #include "interfaces/nvmem.h"
 
 /*
- * The commands run on the NVM table of the Linux target: one 2 kB area in a
- * file, writable, with no erase. The file goes in a fresh directory, never in
- * the emulator's own state.
+ * The commands run on the NVM table of the Linux target: a 2 kB area in a
+ * file, writable, with no erase, and a 16 MiB file behaving as NOR flash. The
+ * files go in a fresh directory, never in the emulator's own state.
  */
 static constexpr size_t AREA_SIZE = 2048;
+static constexpr uint8_t FLASH_AREA = 1;
+static constexpr size_t FLASH_SIZE = 16 * 1024 * 1024;
+static constexpr size_t FLASH_SECTOR = 4096;
 
 static void openNvm()
 {
@@ -85,7 +88,13 @@ TEST_CASE("Host link NVM info lists the areas", "[hostlink][nvm]")
     REQUIRE(std::string(resp.begin() + 9, resp.end())
             == "Device state NVM area");
 
-    REQUIRE(run(HOSTLINK_CMD_NVM_INFO, { 1 }, resp) == -ENOENT);
+    REQUIRE(run(HOSTLINK_CMD_NVM_INFO, { FLASH_AREA }, resp) == 0);
+    REQUIRE(getLe32(resp.data()) == FLASH_SIZE);
+    REQUIRE(getLe32(resp.data() + 4) == FLASH_SECTOR);
+    REQUIRE(resp[8] == (HOSTLINK_NVM_WRITE | HOSTLINK_NVM_ERASE));
+    REQUIRE(std::string(resp.begin() + 9, resp.end()) == "External flash");
+
+    REQUIRE(run(HOSTLINK_CMD_NVM_INFO, { 2 }, resp) == -ENOENT);
     REQUIRE(run(HOSTLINK_CMD_NVM_INFO, {}, resp) == -EINVAL);
 }
 
@@ -139,7 +148,7 @@ TEST_CASE("Host link NVM refuses bad requests", "[hostlink][nvm]")
 
     SECTION("no such area")
     {
-        std::vector<uint8_t> arg = areaArg(1, 0);
+        std::vector<uint8_t> arg = areaArg(2, 0);
         REQUIRE(run(HOSTLINK_CMD_NVM_ERASE, arg, resp) == -ENOENT);
         arg.push_back(0);
         REQUIRE(run(HOSTLINK_CMD_NVM_WRITE, arg, resp) == -ENOENT);
@@ -149,4 +158,36 @@ TEST_CASE("Host link NVM refuses bad requests", "[hostlink][nvm]")
     {
         REQUIRE(run(HOSTLINK_CMD_NVM_ERASE, areaArg(0, 0), resp) == -ENOTSUP);
     }
+}
+
+TEST_CASE("Host link NVM on the emulated NOR flash", "[hostlink][nvm]")
+{
+    std::vector<uint8_t> resp;
+
+    openNvm();
+
+    std::vector<uint8_t> arg = areaArg(FLASH_AREA, FLASH_SECTOR);
+    REQUIRE(run(HOSTLINK_CMD_NVM_ERASE, arg, resp) == 0);
+    REQUIRE(run(HOSTLINK_CMD_NVM_ERASE, areaArg(FLASH_AREA, 1), resp)
+            == -EINVAL);
+
+    std::vector<uint8_t> rd = areaArg(FLASH_AREA, FLASH_SECTOR);
+    rd.push_back(4);
+    rd.push_back(0);
+    REQUIRE(run(HOSTLINK_CMD_NVM_READ, rd, resp) == 0);
+    REQUIRE(resp == std::vector<uint8_t>({ 0xFF, 0xFF, 0xFF, 0xFF }));
+
+    // A write only clears bits
+    arg.insert(arg.end(), { 0x0F, 0xF0, 0x55, 0xFF });
+    REQUIRE(run(HOSTLINK_CMD_NVM_WRITE, arg, resp) == 0);
+    arg = areaArg(FLASH_AREA, FLASH_SECTOR);
+    arg.insert(arg.end(), { 0xF0, 0xFF, 0xFF, 0xAA });
+    REQUIRE(run(HOSTLINK_CMD_NVM_WRITE, arg, resp) == 0);
+    REQUIRE(run(HOSTLINK_CMD_NVM_READ, rd, resp) == 0);
+    REQUIRE(resp == std::vector<uint8_t>({ 0x00, 0xF0, 0x55, 0xAA }));
+
+    REQUIRE(run(HOSTLINK_CMD_NVM_ERASE, areaArg(FLASH_AREA, FLASH_SECTOR), resp)
+            == 0);
+    REQUIRE(run(HOSTLINK_CMD_NVM_READ, rd, resp) == 0);
+    REQUIRE(resp == std::vector<uint8_t>({ 0xFF, 0xFF, 0xFF, 0xFF }));
 }

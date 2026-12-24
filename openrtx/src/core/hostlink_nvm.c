@@ -5,6 +5,10 @@
  */
 
 #include "core/hostlink_nvm.h"
+#include "hwconfig.h"
+#ifdef CONFIG_FLASH_FS
+#include "core/fs.h"
+#endif
 #include "core/hostlink.h"
 #include "core/nvmem_access.h"
 #include "core/utils.h"
@@ -65,8 +69,23 @@ static int cmdRead(const uint8_t *arg, const size_t len, uint8_t *resp,
 /*
  * Erase and write: the NVM layer refuses areas without those operations
  * (core/nvmem_device.h), the PC must not change the flash while the radio
- * transmits.
+ * transmits, nor the area under a mounted file system (FS_UNMOUNT first).
  */
+static int changeAllowed(const uint8_t area)
+{
+    if (rtx_getCurrentStatus().opStatus == TX)
+        return -EBUSY;
+
+#ifdef CONFIG_FLASH_FS
+    if ((area == CONFIG_FLASH_FS_AREA) && fs_isMounted())
+        return -EBUSY;
+#else
+    (void)area;
+#endif
+
+    return 0;
+}
+
 static int cmdErase(const uint8_t *arg, const size_t len)
 {
     if (len != AREA_ARG_BYTES)
@@ -76,8 +95,9 @@ static int cmdErase(const uint8_t *arg, const size_t len)
     if (desc == NULL)
         return -ENOENT;
 
-    if (rtx_getCurrentStatus().opStatus == TX)
-        return -EBUSY;
+    int ret = changeAllowed(arg[0]);
+    if (ret < 0)
+        return ret;
 
     return nvm_erase(arg[0], 0, getLe32(arg + 1), desc->dev->info->erase_size);
 }
@@ -91,8 +111,9 @@ static int cmdWrite(const uint8_t *arg, const size_t len)
     if (nvm_getDesc(arg[0]) == NULL)
         return -ENOENT;
 
-    if (rtx_getCurrentStatus().opStatus == TX)
-        return -EBUSY;
+    int ret = changeAllowed(arg[0]);
+    if (ret < 0)
+        return ret;
 
     return nvm_write(arg[0], 0, getLe32(arg + 1), arg + AREA_ARG_BYTES,
                      len - AREA_ARG_BYTES);

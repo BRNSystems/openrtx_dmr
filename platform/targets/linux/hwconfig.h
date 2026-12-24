@@ -51,6 +51,13 @@ enum Mod17Flags {
 /* A/B sides and dual watch, core/dualwatch.h */
 #define CONFIG_DUAL_WATCH
 
+/*
+ * Flash file system (core/fs.h) on NVM area 1, the emulated external flash
+ * of platform/drivers/NVM/nvmem_linux.c
+ */
+#define CONFIG_FLASH_FS
+#define CONFIG_FLASH_FS_AREA 1
+
 #ifdef __cplusplus
 }
 #endif

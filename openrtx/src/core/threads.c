@@ -48,6 +48,12 @@ static rtxStatus_t rtx_cfg;
 #define FORCE_POWER_OFF_HOLD_MS 3000
 #endif
 
+#ifdef CONFIG_FLASH_FS
+#include "core/log.h"
+
+static pthread_t log_thread;
+#endif
+
 #ifdef CONFIG_DMR
 /*
  * Talkgroup used when the channel has no valid contact: TG 9, the local
@@ -358,6 +364,65 @@ void *rtx_threadFunc(void *arg)
     return NULL;
 }
 
+#ifdef CONFIG_FLASH_FS
+/*
+ * Flash writes hold the SPI bus: never while transmitting, and while the
+ * squelch is open only as the user allows it (settings_t log_flush_rx).
+ * Otherwise a long busy channel holds the lines in RAM, and the ring drops
+ * them once full.
+ */
+static bool logFlushAllowed(void)
+{
+    if (rtx_isTransmitting())
+        return false;
+
+    if (!rtx_rxSquelchOpen())
+        return true;
+
+    return log_fill() >= log_rxFlushFill(state.settings.log_flush_rx);
+}
+
+/**
+ * \internal Thread writing the log to the file system. It sleeps until a
+ * line is written, then waits the flush period (settings_t log_period) so
+ * that the lines of that period go in one flush, and again for as long as
+ * the channel is busy.
+ * log_stop() ends it.
+ */
+static void *log_threadFunc(void *arg)
+{
+    (void) arg;
+
+    while (log_waitLines()) {
+        do {
+            sleepFor(0u, log_periodMs(state.settings.log_period));
+        } while (!logFlushAllowed());
+
+        log_flush();
+    }
+
+    return NULL;
+}
+
+static void createLogThread(void)
+{
+    pthread_attr_t log_attr;
+    pthread_attr_init(&log_attr);
+
+    // Not joined: log_stop() flushes and ends it at shutdown
+    pthread_attr_setdetachstate(&log_attr, PTHREAD_CREATE_DETACHED);
+
+    #ifndef __ZEPHYR__
+    pthread_attr_setstacksize(&log_attr, LOG_THREAD_STKSIZE);
+    #else
+    void *log_thread_stack = malloc(LOG_THREAD_STKSIZE * sizeof(uint8_t));
+    pthread_attr_setstack(&log_attr, log_thread_stack, LOG_THREAD_STKSIZE);
+    #endif
+
+    pthread_create(&log_thread, &log_attr, log_threadFunc, NULL);
+}
+#endif
+
 /**
  * \internal This function creates all the system tasks and mutexes.
  */
@@ -398,6 +463,10 @@ void create_threads()
     #endif
 
     pthread_create(&ui_thread, &ui_attr, ui_threadFunc, NULL);
+
+    #ifdef CONFIG_FLASH_FS
+    createLogThread();
+    #endif
 
     #ifdef CONFIG_HOSTLINK
     hostlink_init();

@@ -318,6 +318,12 @@ enum settingsRadioItems
     R_DUAL_ALERT,
     R_DUAL_PTT,
 #endif
+#ifdef CONFIG_FLASH_FS
+    R_LOG_FLUSH_RX,
+    R_LOG_PERIOD,
+    R_LOG_LEVEL,
+    R_LOG_RING,
+#endif
 };
 
 enum settingsM17Items

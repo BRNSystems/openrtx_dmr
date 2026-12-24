@@ -184,6 +184,10 @@ else
   catch2_dep = disabler()
 endif
 
+# littlefs, flash file system of core/fs.c (BSD-3-Clause), linked by the
+# targets that define CONFIG_FLASH_FS
+littlefs_dep = subproject('littlefs').get_variable('littlefs_dep')
+
 # XPowersLib, library for x-powers power management series
 xpowerslib_proj = subproject('XPowersLib')
 
@@ -411,7 +415,12 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/hostlink_scope.c',
              'openrtx/src/core/hostlink_foxhunt.c',
              'openrtx/src/core/hostlink_scan.c',
-             'openrtx/src/core/slip.c']
+             'openrtx/src/core/slip.c',
+             'openrtx/src/core/fs.c',
+             'openrtx/src/core/log.c',
+             'openrtx/src/core/hostlink_fs.c',
+             'openrtx/src/core/hostlink_cps.c',
+             'platform/drivers/CPS/cps_io_fs.c']
 
 linux_inc = ['platform/targets/linux',
              'platform/mcu/x86_64',
@@ -525,6 +534,11 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/hostlink_foxhunt.c',
                'openrtx/src/core/hostlink_scan.c',
                'openrtx/src/core/slip.c',
+               'openrtx/src/core/fs.c',
+               'openrtx/src/core/log.c',
+               'openrtx/src/core/hostlink_fs.c',
+               'openrtx/src/core/hostlink_cps.c',
+               'platform/drivers/CPS/cps_io_fs.c',
                'openrtx/src/rtx/OpMode_DMR.cpp',
                'openrtx/src/rtx/OpMode_DMR2.cpp',
                'openrtx/src/rtx/OpMode_YSF.cpp']
@@ -933,7 +947,7 @@ endforeach
 linux_opts = {
   'sources'            : linux_default_src,
   'include_directories': linux_inc,
-  'dependencies'       : [sdl_dep, threads_dep, codec2_dep],
+  'dependencies'       : [sdl_dep, threads_dep, codec2_dep, littlefs_dep],
   'c_args'             : linux_c_args,
   'cpp_args'           : linux_cpp_args,
   'link_args'          : linux_l_args
@@ -942,7 +956,7 @@ linux_opts = {
 linux_small_opts = {
     'sources'            : linux_default_src,
     'include_directories': linux_inc,
-    'dependencies'       : [sdl_dep, threads_dep, codec2_dep],
+    'dependencies'       : [sdl_dep, threads_dep, codec2_dep, littlefs_dep],
     'c_args'             : linux_small_c_args,
     'cpp_args'           : linux_small_cpp_args,
     'link_args'          : linux_l_args
@@ -951,7 +965,7 @@ linux_small_opts = {
 linux_mod17_opts = {
     'sources'            : linux_mod17_src,
     'include_directories': linux_inc,
-    'dependencies'       : [sdl_dep, threads_dep, codec2_dep],
+    'dependencies'       : [sdl_dep, threads_dep, codec2_dep, littlefs_dep],
     'c_args'             : linux_mod17_c_args,
     'cpp_args'           : linux_mod17_cpp_args,
     'link_args'          : linux_l_args
@@ -969,7 +983,7 @@ md3x0_opts = {
 mduv3x0_opts = {
   'sources'            : mduv3x0_src,
   'include_directories': mduv3x0_inc,
-  'dependencies'       : [codec2_dep, openambe_dep],
+  'dependencies'       : [codec2_dep, openambe_dep, littlefs_dep],
   'c_args'             : mduv3x0_args,
   'cpp_args'           : mduv3x0_args,
   'link_args'          : ['-Wl,-T../platform/mcu/STM32F4xx/linker_script_MDx.ld']
@@ -1380,7 +1394,7 @@ linux = alias_target('linux', linux_targets)
 unit_test_opts = {'c_args'             : linux_c_args,
                   'cpp_args'           : linux_cpp_args,
                   'include_directories': linux_inc,
-                  'dependencies'       : [sdl_dep, threads_dep, codec2_dep, catch2_dep],
+                  'dependencies'       : [sdl_dep, threads_dep, codec2_dep, littlefs_dep, catch2_dep],
                   'link_args'          : linux_l_args}
 
 unit_test_src = linux_src + ui_src_default
@@ -1498,6 +1512,26 @@ hostlink_nvm_test = executable('hostlink_nvm_test',
                                sources : unit_test_src + ['tests/unit/hostlink_nvm.cpp'],
                                kwargs  : unit_test_opts)
 
+fs_test = executable('fs_test',
+                     sources : unit_test_src + ['tests/unit/fs.cpp'],
+                     kwargs  : unit_test_opts)
+
+log_test = executable('log_test',
+                      sources : unit_test_src + ['tests/unit/log.cpp'],
+                      kwargs  : unit_test_opts)
+
+cps_fs_test = executable('cps_fs_test',
+                         sources : unit_test_src + ['tests/unit/cps_fs.cpp'],
+                         kwargs  : unit_test_opts)
+
+hostlink_cps_test = executable('hostlink_cps_test',
+                               sources : unit_test_src + ['tests/unit/hostlink_cps.cpp'],
+                               kwargs  : unit_test_opts)
+
+hostlink_fs_test = executable('hostlink_fs_test',
+                              sources : unit_test_src + ['tests/unit/hostlink_fs.cpp'],
+                              kwargs  : unit_test_opts)
+
 hostlink_frame_test = executable('hostlink_frame_test',
                                  sources : unit_test_src + ['tests/unit/hostlink_frame.cpp'],
                                  kwargs  : unit_test_opts)
@@ -1594,7 +1628,7 @@ m17_replay_tool = executable('m17_replay_tool',
                              c_args              : linux_c_args,
                              cpp_args            : linux_cpp_args,
                              include_directories : m17_replay_inc,
-                             dependencies        : [sdl_dep, threads_dep, codec2_dep],
+                             dependencies        : [sdl_dep, threads_dep, codec2_dep, littlefs_dep],
                              link_args           : linux_l_args)
 
 m17_replay_test_opts = unit_test_opts + {'include_directories' : m17_replay_inc,
@@ -1650,4 +1684,9 @@ test('Host Link NVM Test', hostlink_nvm_test)
 test('HR_C6000 Symbol Slots Test', c6000_slots_test)
 test('HR_C6000 FM Copy Halves Test', c6000_halves_test)
 test('Host Link Scope and Fox Hunt Test', hostlink_scope_test)
+test('File System Test', fs_test)
+test('Log Test', log_test)
+test('Host Link FS Test', hostlink_fs_test)
+test('Codeplug File Test', cps_fs_test)
+test('Host Link Codeplug Test', hostlink_cps_test)
 test('M17 Baseband Replay Test', m17_replay_test, timeout : 120) # ~40 s in CI with coverage

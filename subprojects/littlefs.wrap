@@ -1,0 +1,8 @@
+[wrap-git]
+url = https://github.com/littlefs-project/littlefs.git
+revision = v2.11.3
+depth = 1
+patch_directory = littlefs
+
+[provide]
+dependency_names = littlefs

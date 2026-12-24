@@ -41,6 +41,7 @@ alone.
 | [digital-on-stock.md](digital-on-stock.md) | M9 |
 | [sstv-rx.md](sstv-rx.md) | M10 |
 | [flash-files.md](flash-files.md) | M11 |
+| [log.md](log.md) | M11 |
 | [event-log.md](event-log.md) | M12 |
 | [repeater-shift.md](repeater-shift.md) | M12 |
 | [tx-status.md](tx-status.md) | M12 |

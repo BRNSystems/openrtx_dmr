@@ -22,6 +22,7 @@
 #include "core/memory_profiling.h"
 #include "ui/ui_strings.h"
 #include "core/voicePromptUtils.h"
+#include "core/log.h"
 
 #ifdef PLATFORM_TTWRPLUS
 #include "drivers/baseband/SA8x8.h"
@@ -540,6 +541,36 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
         case R_DUAL_PTT:
             ui_dualSettingValue(buf, max_len, index - R_DUAL_WATCH,
                                 &last_state.settings);
+            return 0;
+#endif
+#ifdef CONFIG_FLASH_FS
+        case R_LOG_FLUSH_RX: {
+            static const char *const choices[LOG_FLUSH_RX_COUNT] = {
+                "Off", "On", "At 50%", "At 75%", "At 90%",
+            };
+            sniprintf(buf, max_len, "%s",
+                      choices[last_state.settings.log_flush_rx
+                              % LOG_FLUSH_RX_COUNT]);
+            return 0;
+        }
+        case R_LOG_PERIOD:
+            sniprintf(buf, max_len, "%lu s",
+                      (unsigned long)(log_periodMs(
+                                          last_state.settings.log_period)
+                                      / 1000));
+            return 0;
+        case R_LOG_LEVEL: {
+            static const char *const levels[] = {
+                "Error", "Warning", "Info", "Debug",
+            };
+            sniprintf(buf, max_len, "%s",
+                      levels[last_state.settings.log_level]);
+            return 0;
+        }
+        case R_LOG_RING:
+            sniprintf(buf, max_len, "%u KB",
+                      (unsigned)(log_ringSize(last_state.settings.log_ring)
+                                 / 1024));
             return 0;
 #endif
     }

@@ -60,6 +60,15 @@ work branch `mduv3x0p-features`. It already contains, and may keep:
 | MMDVM_HS | `7ff74ed1ba663a282edcbbb5e0ec3d7132e6f2f5` | 2023-10-05 | github.com/g4klx/MMDVM_HS | GPL-2.0 | Protocol reference (D-STAR, YSF, P25, NXDN framing) |
 | MMDVM_CM | `5c0a387da2cedfa47fc171fc57c48fee252c91aa` | 2021-10-11 | github.com/ShaYmez/MMDVM_CM | GPL-2.0 | Cross-mode references |
 
+## Libraries imported
+
+Libraries built into the firmware, each approved by the user. Imported as
+meson subprojects pinned to a release, not copied into the tree.
+
+| Library | Version | Commit | Remote | Licence | Used for |
+|---|---|---|---|---|---|
+| littlefs | `v2.11.3` | `6cb4e86540eca0d9ba62500a298385c9d863c8be` | github.com/littlefs-project/littlefs | BSD-3-Clause | Flash file system, `core/fs.c` (M11; approved 2026-12-23). `subprojects/littlefs.wrap` |
+
 ## Not available
 
 Not cloned under `others_project/` or `others_project/uv390-refs/` (the

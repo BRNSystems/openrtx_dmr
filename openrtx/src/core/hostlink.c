@@ -4,8 +4,11 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "hwconfig.h"
 #include "core/hostlink.h"
 #include "core/hostlink_foxhunt.h"
+#include "core/hostlink_cps.h"
+#include "core/hostlink_fs.h"
 #include "core/hostlink_nvm.h"
 #include "core/hostlink_scope.h"
 #include "core/hostlink_scan.h"
@@ -37,7 +40,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifndef CONFIG_FLASH_FS
 #define THREAD_STKSIZE 3072
+#else
+// A file rename that compacts a directory reaches 3048 B (Cortex-M4)
+#define THREAD_STKSIZE 4096
+#endif
 #define READ_CHUNK 64  ///< Bytes read from the port at a time.
 #define POLL_BUSY_MS 1 ///< Sleep while bytes arrive.
 #define POLL_IDLE_MS 5
@@ -177,6 +185,35 @@ static uint8_t wireStatus(const int result)
         case ECANCELED:
             status = -HOSTLINK_ECANCELED;
             break;
+#ifdef CONFIG_FLASH_FS
+        case EBADF:
+            status = -HOSTLINK_EBADF;
+            break;
+        case EEXIST:
+            status = -HOSTLINK_EEXIST;
+            break;
+        case ENODEV:
+            status = -HOSTLINK_ENODEV;
+            break;
+        case ENOTDIR:
+            status = -HOSTLINK_ENOTDIR;
+            break;
+        case EISDIR:
+            status = -HOSTLINK_EISDIR;
+            break;
+        case EFBIG:
+            status = -HOSTLINK_EFBIG;
+            break;
+        case ENOSPC:
+            status = -HOSTLINK_ENOSPC;
+            break;
+        case ENAMETOOLONG:
+            status = -HOSTLINK_ENAMETOOLONG;
+            break;
+        case ENOTEMPTY:
+            status = -HOSTLINK_ENOTEMPTY;
+            break;
+#endif
         default:
             status = -HOSTLINK_EIO;
             break;
@@ -1302,6 +1339,21 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
             return hostlink_foxCommand(arg, len, resp, respLen);
         case HOSTLINK_CMD_C6000:
             return cmdC6000(arg, len, resp, respLen);
+#ifdef CONFIG_FLASH_FS
+        case HOSTLINK_CMD_FS_INFO:
+        case HOSTLINK_CMD_FS_LIST:
+        case HOSTLINK_CMD_FS_STAT:
+        case HOSTLINK_CMD_FS_READ:
+        case HOSTLINK_CMD_FS_WRITE:
+        case HOSTLINK_CMD_FS_REMOVE:
+        case HOSTLINK_CMD_FS_MKDIR:
+        case HOSTLINK_CMD_FS_RENAME:
+        case HOSTLINK_CMD_FS_FORMAT:
+        case HOSTLINK_CMD_FS_UNMOUNT:
+            return hostlink_fsCommand(cmd, arg, len, resp, respLen);
+        case HOSTLINK_CMD_CPS_READ:
+            return hostlink_cpsRead(arg, len, resp, respLen);
+#endif
 #ifdef CONFIG_DMR
         case HOSTLINK_CMD_SEND_DMR_DATA:
             return cmdSendDmrData(arg, len);

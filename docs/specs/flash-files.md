@@ -45,23 +45,164 @@ Ideas and decisions from the user, 2026-12-23.
 - **Logging** is the first user: a text log in files, with the crash report
   (`rtxctl.py crash`) appended at each boot after a crash.
 
+## Stage 1: file system, log, host link (Linux only)
+Stage 1 builds the layers that do not touch the radio's flash: littlefs on
+the NVM API, the log, and file access over the host link. It is enabled only
+on the Linux target (emulator and unit tests). **No ARM target defines
+`CONFIG_FLASH_FS`**: the MD-UV3x0 flash still holds the TYT codeplug and no
+verified backup exists, so the code is not linked there. The codeplug
+migration and mass storage are later stages, after the user's decisions.
+
+### Volume
+- `CONFIG_FLASH_FS` enables it; `CONFIG_FLASH_FS_AREA` is the index of the
+  NVM area the volume covers (whole area, offset 0). Both in the target's
+  `hwconfig.h`.
+- On Linux the volume is a new NVM area 1, "External flash": a 16 MiB file
+  `flash.bin` next to `state.bin`, behaving as NOR flash (4 KiB erase to
+  0xFF, writes only clear bits), so that littlefs runs against the same
+  rules as on a W25Q. A new file starts erased (all 0xFF).
+- littlefs geometry: block = the area device's erase unit (4 KiB), block
+  count = area size / block; read and program size 16 bytes, cache 256
+  bytes (one W25Q page), lookahead 16 bytes (128 blocks per scan), block
+  cycles 500, names up to 63 bytes (`LFS_NAME_MAX`, stored in the
+  superblock), paths up to 127 bytes.
+- RAM: nothing until mount. `fs_mount()` allocates the littlefs state, the
+  read and program caches and the lookahead buffer in one block (740 bytes
+  on Cortex-M4, 808 on x86-64); `fs_unmount()` frees it. Each open file is
+  one more allocation of 352 bytes (its state, configuration and 256-byte
+  cache), a directory 52, freed at close. littlefs is built with
+  `LFS_NO_MALLOC`: every buffer comes from `core/fs.c`.
+- Flash, measured as `-Os` Cortex-M4 objects (not linked into any radio
+  image yet): littlefs 15.4 KB, `fs.c` 1.8 KB, `log.c` 0.9 KB,
+  `hostlink_fs.c` 0.8 KB: 19 KB, over the 15 KB budget of the plan.
+- Stack (`-fstack-usage`, Cortex-M4 frames): `hostlink_fsCommand` 296 B
+  with its two path buffers, `log_flush` 184 B, `log_write` 136 B plus
+  `vsnprintf`, littlefs frames up to 224 B each (`lfs_rename`), nested a few
+  deep.
+- **Never formatted implicitly.** At boot the firmware mounts the volume;
+  if that fails (blank or corrupt) the file system stays unmounted, the log
+  keeps lines in RAM, and file commands answer ENODEV. Formatting happens
+  only on an explicit request: `fs_format()`, called by the host link
+  FS_FORMAT command, which needs a confirm argument.
+
+### `core/fs.h`
+All functions return 0 (or a byte count) on success and a negative errno
+value on failure; littlefs errors are mapped to errno names (a corrupt
+volume reads as EIO, an unmounted one as ENODEV). One mutex serialises all
+calls, so any thread may use them, but each call may wait for flash I/O:
+never from the rtx thread.
+
+- `fs_mount()`, `fs_unmount()`, `fs_format()` (formats and mounts; EBUSY
+  while files are open), `fs_isMounted()`.
+- Files: `fs_open(&file, path, flags)` with `FS_O_READ`, `FS_O_WRITE`,
+  `FS_O_CREATE`, `FS_O_TRUNC`, `FS_O_APPEND`, `FS_O_EXCL`; `fs_read`,
+  `fs_write` (return bytes), `fs_seek` (absolute), `fs_size`, `fs_close`. A
+  file's content is committed at close (littlefs: atomic per close).
+- Names: `fs_remove` (file or empty directory), `fs_rename` (replaces an
+  existing file), `fs_mkdir`, `fs_stat` (type and size).
+- Directories: `fs_dirOpen`, `fs_dirRead` (1 per entry, 0 at the end,
+  skips `.` and `..`), `fs_dirClose`.
+- `fs_usage()`: block size, block count, blocks in use.
+
+### Log
+See [log.md](log.md). A thread of its own flushes the log, by default 5 s
+after a line and never while transmitting or (by default) with the squelch
+open; the volume is mounted at boot after the NVM, and the log is flushed
+and the volume unmounted at shutdown.
+
+### Host link (commands 0x50 - 0x58)
+The file system commands take the range 0x50 - 0x5F, allocated to the
+module in MDUV380_HOSTLINK.md 3.3a (0x40 - 0x4F are events only). Paths are absolute, without a NUL, at the
+end of the payload unless said otherwise. Changes (write, remove, mkdir,
+rename, format) answer EBUSY while transmitting. Every command answers
+ENODEV while no volume is mounted (FORMAT excepted).
+
+| Code | Command | Payload | Response |
+|---|---|---|---|
+| 0x50 | FS_INFO | - | block size u32, block count u32, blocks used u32 |
+| 0x51 | FS_LIST | first entry u16, path | entries from that one, as many as fit: type u8 (1 file, 2 directory), size u32, name length u8, name; none past the end |
+| 0x52 | FS_STAT | path | type u8, size u32 |
+| 0x53 | FS_READ | offset u32, length u16 (1-512), path | the bytes; fewer at the end of the file |
+| 0x54 | FS_WRITE | offset u32, path length u8, path, bytes (0-256) | -; offset 0 creates or truncates the file, any other offset must be the file's size (append), else EINVAL |
+| 0x55 | FS_REMOVE | path | - |
+| 0x56 | FS_MKDIR | path | - |
+| 0x57 | FS_RENAME | old path, NUL, new path | - |
+| 0x58 | FS_FORMAT | `FORMAT` (6 bytes ASCII) | -, then the volume is formatted and mounted; EINVAL without the word, EBUSY with files open |
+| 0x59 | CPS_READ | kind u8 (1 contact, 2 channel, 3 zone, 4 RX group), first u16 | count u8, then per record present u8 and the record (contact 39 B, channel 94 B, zone 34 B header and 64 i32 channel indices, -1 past its count, RX group count u8 and 32 u32 IDs); answers whether or not a volume is mounted; RX groups ENOTSUP without `CONFIG_DMR` |
+| 0x5A | FS_UNMOUNT | - | -; flushes the log and unmounts, so that the PC may write the flash area; ENODEV when none is mounted |
+
+New status codes (Linux numbers): EBADF 9, EEXIST 17, ENODEV 19, ENOTDIR 20,
+EISDIR 21, EFBIG 27, ENOSPC 28, ENAMETOOLONG 36, ENOTEMPTY 39.
+
+Commands are stateless (each opens and closes the file), so a PC that goes
+away leaves no file open. A `put` from `rtxctl.py` writes `<path>~` and
+renames it over `<path>` at the end, so a cut transfer never replaces a
+good file.
+
+### `rtxctl.py`
+`ls [path]`, `get <remote> [local]`, `put <local> <remote>`, `rm <path>`,
+`mkdir <path>`, `log [--previous]`, `df`, `fs-format --yes` (refuses
+without `--yes`; while the radio has no volume, that is while it may still
+hold the TYT codeplug, it also needs `--backup DIR`, except on the
+emulator), `export-codeplug DIR`, `migrate --backup DIR [--yes]`.
+`restore` sends `FS_UNMOUNT` first. While a volume is mounted the radio
+answers EBUSY to NVM writes and erases on its area.
+
+### Tests (stage 1)
+- Catch2 `tests/unit/fs.cpp` on the Linux NVM backend in a fresh
+  `XDG_STATE_HOME`: format and mount, a blank volume does not mount, files
+  across a remount, append, seek, directory listing, rename and remove,
+  errors, usage, EBUSY on format with a file open, a file larger than the
+  caches. The NOR rules of the emulated flash (erase to 0xFF, writes only
+  clear bits) are in `tests/unit/hostlink_nvm.cpp`.
+- Catch2 `tests/unit/log.cpp`: line format, ring wrap, drops when full and
+  the drop line, flush to the file, rotation at the size limit, lines kept
+  while the volume is unmounted.
+- Catch2 `tests/unit/hostlink_fs.cpp`: every command, bounds and refusals.
+- `scripts/test_rtxctl.py`: the file commands against a fake radio.
+- Emulator end to end: `fs-format --yes`, `put`, `get`, `ls`, `mkdir`, `rm`,
+  `log`, and the files after a restart. The emulator's default RSSI
+  (-100 dBm) holds the squelch open, which holds the log flush: set
+  `rssi -140` in its shell first.
+- Not yet: power cuts injected at each write (needs a test NVM device that
+  fails mid-operation; next stage).
+
 ## Migration from the TYT layout
 The TYT codeplug cannot stay in place once the volume covers the flash, and
 RAM cannot hold it (up to 1.6 MB). The firmware already reads it
 (`cps_io_native_MDUV3x0.c`), so:
 
-1. `rtxctl.py backup --verify`: a full, verified backup on the PC is the
-   precondition; `migrate` refuses without a backup of this radio made in
-   the last hour (manifest radio name and time).
-2. The radio exports its codeplug over the host link in the OpenRTX file
-   format (the RTXC format `cps_io_libc.c` reads on Linux and
-   `scripts/rtxc_editor.py` edits), and the inbox as its records.
-3. The PC checks the export (it parses with `rtxc_editor.py`), then asks the
-   radio to format the volume over the whole flash.
-4. The PC writes the files back; the radio reboots and reads its codeplug
-   from the file from then on.
-5. Going back to the stock firmware: restore the backup (`rtxctl.py restore
-   ... "External flash"`), which puts the TYT layout back byte for byte.
+The backup is made only when the user says so; nothing below runs by
+itself.
+
+1. `rtxctl.py backup DIR --verify`. `migrate --backup DIR` refuses unless
+   the manifest says it was made with `--verify`, by this radio (name), in
+   the last hour, the files match their sha256, and the radio still holds
+   them: areas up to 4 KB compared whole, larger ones (the 16 MB flash) at
+   32 erase units spread over the area.
+2. The PC reads the codeplug with `CPS_READ` (0x59) and builds
+   `codeplug.rtxc` (the RTXC format of `cps_io_libc.c` and
+   `scripts/rtxc_editor.py`; unused TYT slots stay as empty records, so
+   channel and contact indices do not move; zone members past the channel
+   count are dropped) and `rxgroups.bin` (one 32 x u32 record per RX group,
+   0-terminated, list 1 first). It parses the export back and saves both
+   files in the backup directory. Without `--yes` it stops here, the radio
+   unchanged.
+3. With `--yes`: refuses if `/cps/codeplug.rtxc` exists, formats the
+   volume over the whole flash, writes `/cps/rxgroups.bin`, then
+   `/cps/codeplug.rtxc` (the file whose presence switches the radio over),
+   and reads both back.
+4. The user restarts the radio: `cps_open` sees the file and every
+   codeplug read and channel write goes to it (`cps_io_fs.c`). A volume
+   without the file reads nothing from the raw flash, and channel writes
+   answer EBUSY.
+5. Going back to the stock firmware: `rtxctl.py restore DIR "External
+   flash" --yes` unmounts the volume and puts the TYT layout back byte for
+   byte.
+
+Lost on the way: the TYT user database (DMR ID to name) and whatever else
+TYT keeps outside the codeplug; the inbox at 0xF00000 stays in RAM while a
+volume is mounted (`sms_history` keeps off the flash).
 
 After the migration the TYT CPS no longer reads the radio's codeplug while
 it runs OpenRTX; channels are edited on the radio (`CONFIG_CPS_EDIT`) or
@@ -69,7 +210,7 @@ with `rtxc_editor.py` and copied over the host link.
 
 ## Logging
 - `core/log.h`: `log_write(level, module, text)`; a RAM ring buffer (a few
-  KB) written by any thread without blocking it; the UI thread flushes it to
+  KB) written by any thread without blocking it; a log thread flushes it to
   `/log/current.txt` at most every few seconds and never while the squelch
   is open or the radio transmits (flash writes stall the SPI bus, not the
   CPU, but the rtx thread must not wait for them).
@@ -77,8 +218,9 @@ with `rtxc_editor.py` and copied over the host link.
 - `rtxctl.py log` reads it; the crash report of the boot is its first entry.
 
 ## Mass storage (asked by the user)
-littlefs is not a format a PC can mount, so a USB mass storage mode cannot
-show the littlefs volume directly. Options, to decide before M11:
+Not built in M11: it is the next stage. littlefs is not a format a PC can
+mount, so a USB mass storage mode cannot show the littlefs volume directly.
+Options:
 
 | Option | How | Cost |
 |---|---|---|

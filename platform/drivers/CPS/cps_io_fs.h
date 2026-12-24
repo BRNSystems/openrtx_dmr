@@ -1,0 +1,110 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#ifndef CPS_IO_FS_H
+#define CPS_IO_FS_H
+
+#include "core/cps.h"
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/**
+ * The codeplug as files on the flash file system (core/fs.h), for a radio
+ * whose codeplug was migrated there (docs/specs/flash-files.md): the RTXC
+ * format of cps_io_libc.c in CPS_FS_CODEPLUG, and the DMR RX group lists,
+ * which RTXC has no place for, in CPS_FS_RXGROUPS. A target's own cps_io
+ * driver calls these once cpsFs_check() succeeds.
+ *
+ * Every call opens and closes the file, so nothing stays open: the file
+ * may be replaced from the PC, and the volume may be unmounted, at any
+ * time. A record whose name is empty is an unused slot, reported as
+ * missing: the migration keeps the indices of the radio's own layout.
+ */
+
+#define CPS_FS_DIR "/cps"                    ///< Directory of the files.
+#define CPS_FS_CODEPLUG "/cps/codeplug.rtxc" ///< Channels, contacts, zones.
+#define CPS_FS_RXGROUPS "/cps/rxgroups.bin"  ///< DMR RX group lists.
+#define CPS_FS_RXGROUP_MAX 32                ///< DMR IDs in an RX group record.
+
+/**
+ * Check that CPS_FS_CODEPLUG exists and has a valid RTXC header.
+ *
+ * @return 0 if it does, -ENOENT without the file, -EINVAL with a bad
+ * header, or the error of the file system.
+ */
+int cpsFs_check(void);
+
+/**
+ * Read a contact.
+ *
+ * @param contact: filled with the contact.
+ * @param pos: index of the contact, from 0.
+ * @return 0 on success, -ENOENT past the end or for an unused slot, or the
+ * error of the file system.
+ */
+int cpsFs_readContact(contact_t *contact, const uint16_t pos);
+
+/**
+ * Read a channel.
+ *
+ * @param channel: filled with the channel.
+ * @param pos: index of the channel, from 0.
+ * @return 0 on success, -ENOENT past the end or for an unused slot, or the
+ * error of the file system.
+ */
+int cpsFs_readChannel(channel_t *channel, const uint16_t pos);
+
+/**
+ * Read the header of a bank (zone).
+ *
+ * @param bHeader: filled with the name and the channel count.
+ * @param pos: index of the bank, from 0.
+ * @return 0 on success, -ENOENT past the end or for an unused slot, or the
+ * error of the file system.
+ */
+int cpsFs_readBankHeader(bankHdr_t *bHeader, const uint16_t pos);
+
+/**
+ * Read a channel index of a bank.
+ *
+ * @param bankPos: index of the bank, from 0.
+ * @param pos: position in the bank, from 0.
+ * @return the channel index, -ENOENT past the end, or the error of the file
+ * system.
+ */
+int cpsFs_readBankData(const uint16_t bankPos, const uint16_t pos);
+
+/**
+ * Read the DMR IDs of an RX group list from CPS_FS_RXGROUPS: records of
+ * CPS_FS_RXGROUP_MAX little-endian 32-bit IDs, a 0 ending a shorter list.
+ *
+ * @param pos: index of the list, from 1 as in channel_t; 0 is no list.
+ * @param ids: filled with up to maxIds IDs.
+ * @param maxIds: room in ids.
+ * @return the number of IDs, -ENOENT for no list or past the end, or the
+ * error of the file system.
+ */
+int cpsFs_readRxGroup(const uint16_t pos, uint32_t *ids, const size_t maxIds);
+
+/**
+ * Overwrite a channel in place. The file keeps its size.
+ *
+ * @param channel: the new channel.
+ * @param pos: index of an existing channel, from 0.
+ * @return 0 on success, -ENOENT past the end, or the error of the file
+ * system.
+ */
+int cpsFs_writeChannel(const channel_t *channel, const uint16_t pos);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // CPS_IO_FS_H

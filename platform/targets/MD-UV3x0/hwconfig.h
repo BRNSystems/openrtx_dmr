@@ -140,6 +140,15 @@ extern const struct Adc adc1;
 #define CONFIG_MASTER_TX_POWER
 #define CONFIG_FORCE_POWER_OFF
 
+/*
+ * Flash file system (core/fs.h) over NVM area 0, the whole 16 MB W25Q128.
+ * Mounted at boot only if a volume is there: the TYT codeplug stays in
+ * place until the user migrates it (rtxctl.py migrate), and nothing formats
+ * the flash on its own.
+ */
+#define CONFIG_FLASH_FS
+#define CONFIG_FLASH_FS_AREA 0
+
 /* TX power levels, in mW: the Plus 10W offers 1W, 5W and 10W */
 #ifdef PLATFORM_MDUV3x0P
 #define CONFIG_TX_POWER_LOW 1000

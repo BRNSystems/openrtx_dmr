@@ -172,6 +172,11 @@ typedef struct
     uint8_t dualAlert       : 2,         // enum dualAlert, core/dualwatch.h
             dualPtt         : 1,         // enum dualPtt, core/dualwatch.h
             _reserved11     : 5;
+    uint8_t log_flush_rx;                // enum logFlushRx
+    uint8_t log_period     : 2,          // Log flush period, log_periodMs()
+            log_level      : 2,          // enum logLevel, the least kept
+            log_ring       : 2,          // Log ring, log_ringSize(), at boot
+            _reserved12    : 2;
 }
 __attribute__((packed)) settings_t;
 
@@ -308,6 +313,11 @@ static const settings_t default_settings =
     9,                            // Dual watch settling time 90 ms
     0,                            // Dual watch alerts once per signal
     0,                            // PTT while holding: TX on the side shown
+    0,                            // not used
+    0,                            // Log written only with the squelch closed
+    1,                            // Log flushed every 5 s
+    3,                            // Every log line kept (LOG_LEVEL_DEBUG)
+    1,                            // 2 KB log ring
     0,                            // not used
 };
 

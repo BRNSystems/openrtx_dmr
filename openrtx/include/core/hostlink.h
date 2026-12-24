@@ -46,6 +46,12 @@ extern "C" {
 #define HOSTLINK_PTT_HOLD_MS 2000  ///< PC PTT without news before release.
 #define HOSTLINK_NVM_READ_MAX 512  ///< Bytes of HOSTLINK_CMD_NVM_READ.
 #define HOSTLINK_NVM_WRITE_MAX 256 ///< Bytes of HOSTLINK_CMD_NVM_WRITE.
+#define HOSTLINK_FS_READ_MAX 512   ///< Bytes of HOSTLINK_CMD_FS_READ.
+#define HOSTLINK_FS_WRITE_MAX 256  ///< Bytes of HOSTLINK_CMD_FS_WRITE.
+#define HOSTLINK_FS_FORMAT_WORD "FORMAT" ///< Confirms HOSTLINK_CMD_FS_FORMAT.
+#define HOSTLINK_CPS_READ_MAX 512        ///< Bytes of HOSTLINK_CMD_CPS_READ.
+#define HOSTLINK_CPS_ZONE_MAX 64         ///< Channels of a zone in CPS_READ.
+#define HOSTLINK_CPS_RXGROUP_MAX 32      ///< IDs of an RX group in CPS_READ.
 
 /**
  * Bursts of HOSTLINK_CMD_SEND_DMR_BURSTS: as many as the packet buffer of
@@ -60,17 +66,26 @@ extern "C" {
  */
 enum hostlinkStatus {
     HOSTLINK_OK = 0,
-    HOSTLINK_EPERM = 1,       ///< Not in the right mode.
-    HOSTLINK_ENOENT = 2,      ///< No such NVM area.
-    HOSTLINK_EIO = 5,         ///< Any other error.
-    HOSTLINK_EAGAIN = 11,     ///< Try again.
-    HOSTLINK_ENOMEM = 12,     ///< Out of memory.
-    HOSTLINK_EBUSY = 16,      ///< Queue full, send again later.
-    HOSTLINK_EINVAL = 22,     ///< Bad payload.
-    HOSTLINK_ERANGE = 34,     ///< Frequency out of the radio's bands.
-    HOSTLINK_ENOTSUP = 95,    ///< Unknown command, or not on this radio.
-    HOSTLINK_ETIMEDOUT = 110, ///< The repeater did not answer.
-    HOSTLINK_ECANCELED = 125, ///< The mode was left before sending.
+    HOSTLINK_EPERM = 1,         ///< Not in the right mode.
+    HOSTLINK_ENOENT = 2,        ///< No such NVM area or file.
+    HOSTLINK_EIO = 5,           ///< Any other error.
+    HOSTLINK_EBADF = 9,         ///< File not open for that.
+    HOSTLINK_EAGAIN = 11,       ///< Try again.
+    HOSTLINK_ENOMEM = 12,       ///< Out of memory.
+    HOSTLINK_EBUSY = 16,        ///< Queue full, send again later.
+    HOSTLINK_EEXIST = 17,       ///< The file exists.
+    HOSTLINK_ENODEV = 19,       ///< No file system mounted.
+    HOSTLINK_ENOTDIR = 20,      ///< Not a directory.
+    HOSTLINK_EISDIR = 21,       ///< Is a directory.
+    HOSTLINK_EINVAL = 22,       ///< Bad payload.
+    HOSTLINK_EFBIG = 27,        ///< File too large.
+    HOSTLINK_ENOSPC = 28,       ///< File system full.
+    HOSTLINK_ERANGE = 34,       ///< Frequency out of the radio's bands.
+    HOSTLINK_ENAMETOOLONG = 36, ///< File name too long.
+    HOSTLINK_ENOTEMPTY = 39,    ///< Directory not empty.
+    HOSTLINK_ENOTSUP = 95,      ///< Unknown command, or not on this radio.
+    HOSTLINK_ETIMEDOUT = 110,   ///< The repeater did not answer.
+    HOSTLINK_ECANCELED = 125,   ///< The mode was left before sending.
 };
 
 /**
@@ -174,6 +189,63 @@ enum hostlinkCmd {
     /// Fusion through the HR_C6000's own modem, and the deviation settings.
     /// -ENOTSUP for an operation the radio does not have.
     HOSTLINK_CMD_C6000 = 0x65,
+
+    /*
+     * File system commands (core/hostlink_fs.h), 0x50 to 0x5F: the range of
+     * the module. Paths are absolute, without a NUL, last in the payload
+     * unless said otherwise. All answer -ENODEV while no volume is mounted;
+     * those that change the volume answer -EBUSY while transmitting.
+     */
+
+    /// -, then block size (4), block count (4), blocks in use (4).
+    HOSTLINK_CMD_FS_INFO = 0x50,
+    /// First entry (2), path of a directory, then its entries from that one,
+    /// as many as fit: type (1), enum fsType, size (4), name length (1),
+    /// name. None past the last.
+    HOSTLINK_CMD_FS_LIST = 0x51,
+    /// Path, then type (1), enum fsType, size (4).
+    HOSTLINK_CMD_FS_STAT = 0x52,
+    /// Offset (4), length (2, up to HOSTLINK_FS_READ_MAX), path, then the
+    /// bytes: fewer at the end of the file.
+    HOSTLINK_CMD_FS_READ = 0x53,
+    /// Offset (4), path length (1), path, bytes (up to
+    /// HOSTLINK_FS_WRITE_MAX). Offset 0 creates or truncates the file; any
+    /// other offset must be the file's size, else -EINVAL.
+    HOSTLINK_CMD_FS_WRITE = 0x54,
+    /// Path: remove a file or an empty directory.
+    HOSTLINK_CMD_FS_REMOVE = 0x55,
+    /// Path: create a directory.
+    HOSTLINK_CMD_FS_MKDIR = 0x56,
+    /// Old path, NUL, new path: rename, replacing a file at the new path.
+    HOSTLINK_CMD_FS_RENAME = 0x57,
+    /// HOSTLINK_FS_FORMAT_WORD, without a NUL: erase the volume, write an
+    /// empty one and mount it. -EINVAL without the word, -EBUSY with files
+    /// open or while transmitting.
+    HOSTLINK_CMD_FS_FORMAT = 0x58,
+    /// Kind (1), enum hostlinkCpsKind, first index (2), then a count (1)
+    /// and that many records from that index, as many as fit in
+    /// HOSTLINK_CPS_READ_MAX: present (1), 0 for an unused slot, and the
+    /// record, zeros when unused. Contact: contact_t; channel: channel_t;
+    /// zone: bankHdr_t and HOSTLINK_CPS_ZONE_MAX channel indices (4 each,
+    /// -1 past its count); RX group, from 1: an ID count (1) and
+    /// HOSTLINK_CPS_RXGROUP_MAX IDs (4 each). The packed structs of
+    /// core/cps.h, as the RTXC file stores them. Reads the radio's codeplug
+    /// for the migration into files; -ENOTSUP for a kind the radio lacks.
+    HOSTLINK_CMD_CPS_READ = 0x59,
+    /// -: flush the log and unmount the volume, so that the PC may write
+    /// the flash under it (an NVM restore); it is mounted again at the next
+    /// boot. -EBUSY with files open.
+    HOSTLINK_CMD_FS_UNMOUNT = 0x5A,
+};
+
+/**
+ * Record kinds of HOSTLINK_CMD_CPS_READ.
+ */
+enum hostlinkCpsKind {
+    HOSTLINK_CPS_CONTACT = 1, ///< contact_t, from 0.
+    HOSTLINK_CPS_CHANNEL = 2, ///< channel_t, from 0.
+    HOSTLINK_CPS_ZONE = 3,    ///< bankHdr_t and channel indices, from 0.
+    HOSTLINK_CPS_RXGROUP = 4, ///< DMR RX group list, from 1.
 };
 
 /**

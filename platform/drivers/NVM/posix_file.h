@@ -43,7 +43,30 @@ extern const struct nvmInfo posix_file_info;
     };
 
 /**
- * Initialize a POSIX file driver instance.
+ * A file behaving as NOR flash: erased in POSIX_FLASH_ERASE_SIZE units to
+ * 0xFF, and a write can only clear bits, as on a W25Q. For the flash file
+ * system of the emulator and the unit tests.
+ */
+extern const struct nvmOps posix_flash_ops;
+extern const struct nvmInfo posix_flash_info;
+
+#define POSIX_FLASH_ERASE_SIZE 4096 ///< Erase unit, as a W25Q sector.
+
+/**
+ * Instantiate a POSIX file storage NVM device behaving as NOR flash.
+ *
+ * @param name: device name.
+ */
+#define POSIX_FLASH_DEVICE_DEFINE(name)  \
+    static struct nvmFileDevice name = { \
+        .ops = &posix_flash_ops,         \
+        .info = &posix_flash_info,       \
+        .fd = -1,                        \
+    };
+
+/**
+ * Initialize a POSIX file driver instance. A flash device's file is
+ * extended with erased bytes (0xFF), any other with zeroes.
  * This function allows also to override the path of the file used for data
  * storage, where necessary.
  *

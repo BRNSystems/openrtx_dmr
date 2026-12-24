@@ -11,6 +11,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <string.h>
+#include <sys/stat.h>
 #include "posix_file.h"
 
 int posixFile_init(struct nvmFileDevice *dev, const char *fileName,
@@ -27,8 +28,32 @@ int posixFile_init(struct nvmFileDevice *dev, const char *fileName,
     if (fd < 0)
         return fd;
 
+    struct stat st;
+    if (fstat(fd, &st) < 0) {
+        close(fd);
+        return -errno;
+    }
+
     // Truncate to size, pad with zeroes if extending.
     ftruncate(fd, size);
+
+    // Flash starts erased
+    if ((dev->info->device_info & NVM_ERASE) && ((size_t)st.st_size < size)) {
+        uint8_t erased[POSIX_FLASH_ERASE_SIZE];
+
+        memset(erased, 0xFF, sizeof(erased));
+        lseek(fd, st.st_size, SEEK_SET);
+        for (size_t pos = st.st_size; pos < size;) {
+            size_t n = size - pos;
+            if (n > sizeof(erased))
+                n = sizeof(erased);
+            if (write(fd, erased, n) != (ssize_t)n) {
+                close(fd);
+                return -EIO;
+            }
+            pos += n;
+        }
+    }
 
     dev->fd = fd;
 
@@ -82,6 +107,59 @@ static int nvm_api_write(const struct nvmDevice *dev, uint32_t offset,
     return 0;
 }
 
+/*
+ * NOR flash: a write ANDs the data into what is there, an erase sets the
+ * unit to 0xFF.
+ */
+static int flash_api_write(const struct nvmDevice *dev, uint32_t offset,
+                           const void *data, size_t len)
+{
+    struct nvmFileDevice *pDev = (struct nvmFileDevice *)(dev);
+    const uint8_t *src = data;
+    uint8_t buf[256];
+
+    if (pDev->fd < 0)
+        return -EBADF;
+
+    while (len > 0) {
+        size_t n = (len > sizeof(buf)) ? sizeof(buf) : len;
+
+        if (pread(pDev->fd, buf, n, offset) != (ssize_t)n)
+            return -EIO;
+
+        for (size_t i = 0; i < n; i++)
+            buf[i] &= src[i];
+
+        if (pwrite(pDev->fd, buf, n, offset) != (ssize_t)n)
+            return -EIO;
+
+        offset += n;
+        src += n;
+        len -= n;
+    }
+
+    return 0;
+}
+
+static int flash_api_erase(const struct nvmDevice *dev, uint32_t offset,
+                           size_t size)
+{
+    struct nvmFileDevice *pDev = (struct nvmFileDevice *)(dev);
+    uint8_t erased[POSIX_FLASH_ERASE_SIZE];
+
+    if (pDev->fd < 0)
+        return -EBADF;
+
+    memset(erased, 0xFF, sizeof(erased));
+    for (size_t done = 0; done < size; done += sizeof(erased)) {
+        ssize_t ret = pwrite(pDev->fd, erased, sizeof(erased), offset + done);
+        if (ret != (ssize_t)sizeof(erased))
+            return -EIO;
+    }
+
+    return 0;
+}
+
 const struct nvmOps posix_file_ops = {
     .read = nvm_api_read,
     .write = nvm_api_write,
@@ -94,4 +172,18 @@ const struct nvmInfo posix_file_info = {
     .erase_size = 1,
     .erase_cycles = INT_MAX,
     .device_info = NVM_FILE | NVM_WRITE,
+};
+
+const struct nvmOps posix_flash_ops = {
+    .read = nvm_api_read,
+    .write = flash_api_write,
+    .erase = flash_api_erase,
+    .sync = NULL,
+};
+
+const struct nvmInfo posix_flash_info = {
+    .write_size = 1,
+    .erase_size = POSIX_FLASH_ERASE_SIZE,
+    .erase_cycles = 100000,
+    .device_info = NVM_FLASH | NVM_WRITE | NVM_ERASE,
 };

@@ -18,6 +18,9 @@
 #define STATE_SIZE (0x0200 + SETTINGS_PARTITION_SIZE)
 
 POSIX_FILE_DEVICE_DEFINE(stateDevice)
+POSIX_FLASH_DEVICE_DEFINE(flashDevice)
+
+#define FLASH_SIZE (16 * 1024 * 1024) ///< Emulated external flash, flash.bin
 
 const struct nvmPartition statePartitions[] =
 {
@@ -35,19 +38,31 @@ const struct nvmPartition statePartitions[] =
 typedef char settingsFitPartition[(sizeof(settings_t)
                                    <= SETTINGS_PARTITION_SIZE) ? 1 : -1];
 
-const struct nvmDescriptor stateNvm =
+// Area 0: radio state and settings. Area 1: the emulated external flash, a
+// NOR flash in a file, where the file system lives (CONFIG_FLASH_FS_AREA).
+static const struct nvmDescriptor linuxNvm[] =
 {
-    .name       = "Device state NVM area",
-    .dev        = (const struct nvmDevice *) &stateDevice,
-    .baseAddr   = 0x00000000,
-    .size       = STATE_SIZE,
-    .nbPart     = sizeof(statePartitions) / sizeof(struct nvmPartition),
-    .partitions = statePartitions
+    {
+        .name       = "Device state NVM area",
+        .dev        = (const struct nvmDevice *) &stateDevice,
+        .baseAddr   = 0x00000000,
+        .size       = STATE_SIZE,
+        .nbPart     = sizeof(statePartitions) / sizeof(struct nvmPartition),
+        .partitions = statePartitions
+    },
+    {
+        .name       = "External flash",
+        .dev        = (const struct nvmDevice *) &flashDevice,
+        .baseAddr   = 0x00000000,
+        .size       = FLASH_SIZE,
+        .nbPart     = 0,
+        .partitions = NULL
+    }
 };
 
 const struct nvmTable nvmTab = {
-    .areas = &stateNvm,
-    .nbAreas = 1,
+    .areas = linuxNvm,
+    .nbAreas = sizeof(linuxNvm) / sizeof(linuxNvm[0]),
 };
 
 /**
@@ -130,11 +145,20 @@ void nvm_init()
     if(create_dir(memory_path) != 0)
         exit(1);
 
+    size_t dirLen = strlen(memory_path);
+    if(dirLen + strlen("flash.bin") >= NVM_MAX_PATHLEN)
+        goto toolong;
+
     strcat(memory_path, "state.bin");
 
     int ret = posixFile_init(&stateDevice, memory_path, STATE_SIZE);
     if(ret < 0)
         printf("Opening of state file failed with status %d\n", ret);
+
+    strcpy(memory_path + dirLen, "flash.bin");
+    ret = posixFile_init(&flashDevice, memory_path, FLASH_SIZE);
+    if(ret < 0)
+        printf("Opening of flash file failed with status %d\n", ret);
 
     return;
 
@@ -146,6 +170,7 @@ toolong:
 void nvm_terminate()
 {
     posixFile_terminate(&stateDevice);
+    posixFile_terminate(&flashDevice);
 }
 
 void nvm_readHwInfo(hwInfo_t *info)

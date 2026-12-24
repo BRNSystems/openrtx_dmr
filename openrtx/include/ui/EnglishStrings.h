@@ -96,5 +96,9 @@ const stringsTable_t englishStrings =
     .canRxCheck        = "CAN RX Check",
     .metaText          = "Meta Txt",
     .sstvSpeaker       = "SSTV Speaker",
+    .logFlushRx        = "Log During RX",
+    .logPeriod         = "Log Period",
+    .logLevel          = "Log Level",
+    .logBuffer         = "Log Buffer",
 };
 #endif  // ENGLISHSTRINGS_H
