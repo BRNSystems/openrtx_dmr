@@ -88,22 +88,60 @@ int cps_readBankHeader(bankHdr_t *b_header, uint16_t pos);
 int cps_readBankData(uint16_t bank_pos, uint16_t pos);
 
 /**
- * Overwrite one contact to the codeplug stored in nonvolatile memory.
+ * Record slots of the codeplug, used or empty.
+ */
+struct cpsSlots {
+    uint16_t contacts; ///< Contact slots.
+    uint16_t channels; ///< Channel slots.
+    uint16_t banks;    ///< Bank (zone) slots.
+};
+
+/**
+ * Number of record slots of each kind: the capacity of a codeplug with
+ * fixed slots, the record counts of one stored packed. Implemented by the
+ * codeplug drivers of the targets with the host link.
+ *
+ * @param slots: filled with the counts.
+ * @return 0 on success, a negative errno value otherwise.
+ */
+int cps_slots(struct cpsSlots *slots);
+
+/**
+ * Overwrite one contact to the codeplug stored in nonvolatile memory. A
+ * contact whose name is empty empties the slot, and a codeplug with fixed
+ * slots keeps the indices of the others.
  *
  * @param contact: data structure to be written.
  * @param pos: position, inside the contact table, in which to insert data.
- * @return 0 on success, -1 on failure
+ * @return 0 on success, -1 or a negative errno value on failure
  */
 int cps_writeContact(contact_t contact, uint16_t pos);
 
 /**
- * Overwrite one channel to the codeplug stored in nonvolatile memory.
+ * Overwrite one channel to the codeplug stored in nonvolatile memory. A
+ * channel whose name is empty empties the slot, and a codeplug with fixed
+ * slots keeps the indices of the others.
  *
  * @param channel: data structure to be written.
  * @param pos: position, inside the channel table, in which to insert data.
- * @return 0 on success, -1 on failure
+ * @return 0 on success, -1 or a negative errno value on failure
  */
 int cps_writeChannel(channel_t channel, uint16_t pos);
+
+/**
+ * Overwrite one bank (zone): its name and its whole channel list. Banks
+ * stored packed can shrink but not grow past the channels they hold.
+ * Implemented by the codeplug drivers of the targets with the host link.
+ *
+ * @param header: name and number of channels.
+ * @param channels: header->ch_count channel indices, from 0.
+ * @param pos: position of the bank.
+ * @return 0 on success, -ENOENT past the slots, -ENOSPC for a bank that
+ * cannot grow, -EINVAL for a list the format cannot hold, or another
+ * negative errno value.
+ */
+int cps_writeBank(const bankHdr_t *header, const uint32_t *channels,
+                  uint16_t pos);
 
 /**
  * Overwrite one bank header to the codeplug stored in nonvolatile memory.

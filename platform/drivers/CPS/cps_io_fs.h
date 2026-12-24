@@ -8,6 +8,7 @@
 #define CPS_IO_FS_H
 
 #include "core/cps.h"
+#include "interfaces/cps_io.h"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -94,9 +95,41 @@ int cpsFs_readBankData(const uint16_t bankPos, const uint16_t pos);
 int cpsFs_readRxGroup(const uint16_t pos, uint32_t *ids, const size_t maxIds);
 
 /**
+ * Record counts of the file.
+ *
+ * @param slots: filled with the counts.
+ * @return 0 on success, or the error of the file system.
+ */
+int cpsFs_slots(struct cpsSlots *slots);
+
+/**
+ * Overwrite a contact in place. The file keeps its size.
+ *
+ * @param contact: the new contact, an empty name for an unused slot.
+ * @param pos: index of an existing contact, from 0.
+ * @return 0 on success, -ENOENT past the end, or the error of the file
+ * system.
+ */
+int cpsFs_writeContact(const contact_t *contact, const uint16_t pos);
+
+/**
+ * Overwrite a bank in place: name and channel list. The file keeps its
+ * size, so the bank grows only into the room up to the next bank (or the
+ * end of the file), as left by an earlier shrink.
+ *
+ * @param bHeader: name and channel count of the bank.
+ * @param channels: bHeader->ch_count channel indices.
+ * @param pos: index of an existing bank, from 0.
+ * @return 0 on success, -ENOENT past the end, -ENOSPC for more channels
+ * than the bank has room for, or the error of the file system.
+ */
+int cpsFs_writeBank(const bankHdr_t *bHeader, const uint32_t *channels,
+                    const uint16_t pos);
+
+/**
  * Overwrite a channel in place. The file keeps its size.
  *
- * @param channel: the new channel.
+ * @param channel: the new channel, an empty name for an unused slot.
  * @param pos: index of an existing channel, from 0.
  * @return 0 on success, -ENOENT past the end, or the error of the file
  * system.
