@@ -13,6 +13,7 @@ radio's side of the framing against them.
 import struct
 import sys
 import unittest
+import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -158,6 +159,76 @@ class Stacks(unittest.TestCase):
 
     def test_empty_where_not_profiled(self):
         self.assertEqual(rtxctl.thread_stacks(FakeStackRadio(b"")), [])
+
+
+class FakeSstvRadio:
+    """A 4 x 2 screen: pixel value y * 16 + x."""
+
+    def __init__(self) -> None:
+        self.settings = bytes([0, 1])
+
+    def command(self, cmd, payload=b"", timeout=0.5):
+        assert cmd == rtxctl.CMD_SSTV
+        status = rtxctl.SSTV_STATUS.pack(
+            rtxctl.SSTV_SHOWN | rtxctl.SSTV_SUPPORTED, 44, 3, 128, 127, b"M1")
+        op = payload[0]
+        if op == rtxctl.SSTV_OP_STATUS:
+            return status
+        if op == rtxctl.SSTV_OP_ROW:
+            y = payload[1]
+            return status + b"".join(struct.pack("<H", y * 16 + x)
+                                     for x in range(4))
+        if op == rtxctl.SSTV_OP_GET_SETTINGS:
+            return self.settings
+        if op == rtxctl.SSTV_OP_SET_SETTINGS:
+            self.settings = payload[1:3]
+            return b""
+        raise AssertionError(op)
+
+
+class Sstv(unittest.TestCase):
+    def test_status(self):
+        status = rtxctl.sstv_status(FakeSstvRadio())
+        self.assertEqual((status.vis, status.pictures, status.rows,
+                          status.last_row, status.mode),
+                         (44, 3, 128, 127, "M1"))
+        self.assertIn("M1 (VIS 44), ended, 128 rows", status.describe())
+
+    def test_rows(self):
+        _status, rows = rtxctl.sstv_picture(FakeSstvRadio(), 2)
+        self.assertEqual(rows, [[0, 1, 2, 3], [16, 17, 18, 19]])
+
+    def test_settings_round_trip(self):
+        radio = FakeSstvRadio()
+        self.assertEqual(rtxctl.sstv_settings(radio), (False, True))
+        rtxctl.set_sstv_settings(radio, True, False)
+        self.assertEqual(rtxctl.sstv_settings(radio), (True, False))
+
+    def test_event_status(self):
+        payload = bytes([rtxctl.SSTV_END]) + rtxctl.SSTV_STATUS.pack(
+            rtxctl.SSTV_SUPPORTED, 95, 1, 120, 119, b"PD120")
+        status = rtxctl.decode_sstv_status(payload[1:])
+        self.assertEqual((status.mode, status.rows), ("PD120", 120))
+
+    def test_unsupported_vis(self):
+        status = rtxctl.decode_sstv_status(
+            rtxctl.SSTV_STATUS.pack(0, 4, 1, 0, 0, b""))
+        self.assertEqual(status.describe(), "last VIS code 4: no such mode")
+
+    def test_rgb565_extremes(self):
+        self.assertEqual(rtxctl.rgb565_to_rgb(0xFFFF), b"\xff\xff\xff")
+        self.assertEqual(rtxctl.rgb565_to_rgb(0xF800), b"\xff\x00\x00")
+
+    def test_png_decodes(self):
+        png = rtxctl.png_bytes([[0xF800, 0x07E0], [0x001F, 0x0000]])
+        self.assertEqual(png[:8], b"\x89PNG\r\n\x1a\n")
+        width, height = struct.unpack(">II", png[16:24])
+        self.assertEqual((width, height), (2, 2))
+        idat = png.index(b"IDAT")
+        size = struct.unpack(">I", png[idat - 4:idat])[0]
+        raw = zlib.decompress(png[idat + 4:idat + 4 + size])
+        self.assertEqual(raw, b"\0\xff\x00\x00\x00\xff\x00"
+                              b"\0\x00\x00\xff\x00\x00\x00")
 
 
 def no_report(_name, _done, _total):
