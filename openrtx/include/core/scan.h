@@ -75,6 +75,50 @@ enum scanTime {
 };
 
 /**
+ * Requests of the host link to the scan of the UI (EVENT_HOST with
+ * HOST_EVENT_SCAN).
+ */
+enum scanRequest {
+    SCAN_REQUEST_START_MEM = 0, ///< Scan the bank or all channels.
+    SCAN_REQUEST_START_VFO = 1, ///< Scan the VFO edges.
+    SCAN_REQUEST_STOP = 2,      ///< As ESC.
+    SCAN_REQUEST_DELETE = 3,    ///< Nuisance delete, as '*'.
+};
+
+/**
+ * State of the scan in struct scanReport.
+ */
+enum scanReportState {
+    SCAN_REPORT_IDLE = 0, ///< No scan.
+    SCAN_REPORT_SEEK = 1, ///< Looking for a signal.
+    SCAN_REPORT_STOP = 2, ///< Stopped on a signal.
+};
+
+/**
+ * Flags of struct scanReport.
+ */
+enum scanReportFlag {
+    SCAN_REPORT_VFO = 0x01,      ///< A VFO scan, else a channel scan.
+    SCAN_REPORT_PRIORITY = 0x02, ///< The priority channel is tuned.
+    SCAN_REPORT_MEM_OK = 0x04,   ///< Idle: a channel scan can start.
+    SCAN_REPORT_VFO_OK = 0x08,   ///< Idle: a VFO scan can start.
+};
+
+/**
+ * What the UI publishes of its scan, in state.scanReport, for the host
+ * link. Written by the UI thread under the state mutex.
+ */
+struct scanReport {
+    uint32_t position;    ///< Entry tuned.
+    uint32_t rxFrequency; ///< RX frequency tuned, Hz.
+    uint16_t channel;     ///< Channel index, UINT16_MAX on a VFO scan.
+    uint8_t state;        ///< enum scanReportState.
+    uint8_t flags;        ///< enum scanReportFlag.
+    uint8_t deleted;      ///< Channels deleted in this scan.
+    uint8_t generation;   ///< Changes when the state changes.
+};
+
+/**
  * Most entries one scan can nuisance-delete.
  */
 #define SCAN_MAX_DELETED 16
@@ -248,6 +292,12 @@ uint32_t scan_position(const struct scan *s);
  * @return the entry that was tuned when the scan started.
  */
 uint32_t scan_home(const struct scan *s);
+
+/**
+ * @param s: scan state.
+ * @return the number of entries deleted in this scan.
+ */
+uint8_t scan_deletedCount(const struct scan *s);
 
 /**
  * Listening time of an operating mode, for scan_ops.listenTime.

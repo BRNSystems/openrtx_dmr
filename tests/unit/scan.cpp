@@ -267,6 +267,7 @@ TEST_CASE("Scan nuisance delete is bounded", "[scan]")
         REQUIRE(scan_next(&s, 0) == SCAN_TUNE);
     }
     REQUIRE(scan_delete(&s) == -ENOSPC);
+    REQUIRE(scan_deletedCount(&s) == SCAN_MAX_DELETED);
 }
 
 TEST_CASE("Scan with one entry stays on it", "[scan]")

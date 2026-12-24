@@ -274,6 +274,11 @@ uint32_t scan_home(const struct scan *s)
     return s->home;
 }
 
+uint8_t scan_deletedCount(const struct scan *s)
+{
+    return s->nDeleted;
+}
+
 uint16_t scan_listenTime(uint8_t mode)
 {
     switch (mode) {
