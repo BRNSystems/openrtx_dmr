@@ -12,6 +12,9 @@
 #include <stdint.h>
 #include "core/cps.h"
 #include <pthread.h>
+#ifdef CONFIG_BAND_SCOPE
+#include "core/scope.h"
+#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -124,6 +127,13 @@ typedef struct
 #ifdef CONFIG_CW
     char cwRxText[53];                /**< Decoded CW text               */
 #endif
+#ifdef CONFIG_BAND_SCOPE
+    const struct scopeSweep *scopeSweep; /**< Last full sweep, rtx owned  */
+    uint8_t  scopeStep   : 3,          /**< Bin step index, core/scope.h */
+             scopeBins   : 2,          /**< Bin count index              */
+             scopeListen : 1,          /**< Listen on rxFrequency        */
+             _scopeUnused: 2;
+#endif
 }
 rtxStatus_t;
 
@@ -153,6 +163,7 @@ enum opmode
     OPMODE_SSTV = 9,        /**< Martin M1 slow-scan television */
     OPMODE_DMR2 = 10,       /**< DMR with Codec2 3200 voice */
     OPMODE_YSF = 11,        /**< System Fusion V/D mode 2 (DN) */
+    OPMODE_SCOPE = 12,      /**< Band scope sweep, receive only */
 };
 
 /**
@@ -256,6 +267,20 @@ bool rtx_rxSquelchOpen();
  * @return true for OPMODE_DMR and OPMODE_DMR2.
  */
 bool rtx_isDmrMode(const uint8_t mode);
+
+#ifdef CONFIG_BAND_SCOPE
+/**
+ * Copy the last full sweep of the band scope, without copying the whole
+ * status. Safe from any thread: the scope does not free its buffers during
+ * the copy. The rtx thread fills the next sweep in a second buffer and swaps
+ * the two when it is complete, so a copy that took a whole sweep time could
+ * mix two sweeps; nothing worse.
+ *
+ * @param sweep: destination.
+ * @return 0, or -ENOENT before the first sweep and outside OPMODE_SCOPE.
+ */
+int rtx_getScopeSweep(struct scopeSweep *sweep);
+#endif
 
 #ifdef __cplusplus
 }

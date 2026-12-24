@@ -1,0 +1,108 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstdint>
+#include <cstring>
+
+#include "core/foxhunt.h"
+
+static constexpr rssi_t SQUELCH = -110;
+static constexpr int32_t MICRODEG = 1000000;
+
+static gps_t fixAt(const int32_t lat, const int32_t lon)
+{
+    gps_t gps;
+    memset(&gps, 0, sizeof(gps));
+    gps.fix_quality = FIX_QUALITY_GPS;
+    gps.latitude = lat;
+    gps.longitude = lon;
+    return gps;
+}
+
+TEST_CASE("Fox hunt pitch follows the level", "[foxhunt]")
+{
+    uint16_t low;
+    uint16_t high;
+    foxhunt_pitchRange(FOXHUNT_PITCH_DEFAULT, &low, &high);
+    REQUIRE(low == 400);
+    REQUIRE(high == 1600);
+
+    REQUIRE(foxhunt_pitch(SQUELCH - 1, SQUELCH, 0) == 0);
+    REQUIRE(foxhunt_pitch(SQUELCH, SQUELCH, 0) == 400);
+    REQUIRE(foxhunt_pitch(FOXHUNT_TOP_DBM, SQUELCH, 0) == 1600);
+    REQUIRE(foxhunt_pitch(-20, SQUELCH, 0) == 1600);
+    // Half way from -110 to -40 dBm
+    REQUIRE(foxhunt_pitch(-75, SQUELCH, 0) == 1000);
+
+    // Rising with the level, never falling
+    uint16_t last = 0;
+    for (rssi_t dbm = SQUELCH; dbm <= 0; dbm++) {
+        const uint16_t pitch = foxhunt_pitch(dbm, SQUELCH, 0);
+        REQUIRE(pitch >= last);
+        last = pitch;
+    }
+
+    // A squelch above the top of the scale: high pitch once open
+    REQUIRE(foxhunt_pitch(-30, -35, 0) == 1600);
+    REQUIRE(foxhunt_pitch(-36, -35, 0) == 0);
+}
+
+TEST_CASE("Fox hunt pitch ranges from settings indices", "[foxhunt]")
+{
+    REQUIRE(foxhunt_pitchRangeCount() == 3);
+    REQUIRE(foxhunt_pitch(SQUELCH, SQUELCH, 1) == 600);
+    REQUIRE(foxhunt_pitch(FOXHUNT_TOP_DBM, SQUELCH, 2) == 3000);
+    // An erased settings field: the default range
+    REQUIRE(foxhunt_pitch(SQUELCH, SQUELCH, 3) == 400);
+}
+
+TEST_CASE("Fox hunt maximum and its position", "[foxhunt]")
+{
+    struct foxhunt fox;
+    foxhunt_reset(&fox);
+    REQUIRE_FALSE(fox.hasMax);
+
+    const gps_t here = fixAt(45 * MICRODEG, 9 * MICRODEG);
+    gps_t noFix = here;
+    noFix.fix_quality = FIX_QUALITY_NO_FIX;
+
+    REQUIRE(foxhunt_update(&fox, -100, &here));
+    REQUIRE(fox.max == -100);
+    REQUIRE(fox.hasMaxPos);
+    REQUIRE(fox.maxLat == 45 * MICRODEG);
+
+    REQUIRE_FALSE(foxhunt_update(&fox, -100, &here));
+    REQUIRE_FALSE(foxhunt_update(&fox, -120, &here));
+
+    // A new maximum without a fix drops the old position
+    REQUIRE(foxhunt_update(&fox, -90, &noFix));
+    REQUIRE(fox.max == -90);
+    REQUIRE_FALSE(fox.hasMaxPos);
+
+    REQUIRE(foxhunt_update(&fox, -80, NULL));
+    REQUIRE_FALSE(fox.hasMaxPos);
+
+    foxhunt_reset(&fox);
+    REQUIRE(foxhunt_update(&fox, -127, NULL));
+    REQUIRE(fox.max == -127);
+}
+
+TEST_CASE("Fox hunt beeps every 0.6 s", "[foxhunt]")
+{
+    struct foxhunt fox;
+    foxhunt_reset(&fox);
+
+    REQUIRE(foxhunt_beepDue(&fox, 1000));
+    REQUIRE_FALSE(foxhunt_beepDue(&fox, 1100));
+    REQUIRE_FALSE(foxhunt_beepDue(&fox, 1599));
+    REQUIRE(foxhunt_beepDue(&fox, 1600));
+    // Late by a long time: one beep, then the period again
+    REQUIRE(foxhunt_beepDue(&fox, 9000));
+    REQUIRE_FALSE(foxhunt_beepDue(&fox, 9100));
+    REQUIRE(foxhunt_beepDue(&fox, 9600));
+}

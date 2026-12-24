@@ -11,8 +11,12 @@
 #include "core/state.h"
 #include <string.h>
 #include <stdbool.h>
+#include <math.h>
 
 #define KNOTS2KMH(x) ((((int) x) * 1852) / 1000)
+#define EARTH_RADIUS_M 6371000.0f  // Mean Earth radius
+#define MICRODEG_RAD (3.14159265f / 180000000.0f)
+#define RAD_DEG (180.0f / 3.14159265f)
 
 static bool gpsEnabled = false;
 
@@ -179,4 +183,47 @@ void gps_task(const struct gpsDevice *dev)
     pthread_mutex_lock(&state_mutex);
     state.gps_data = gps_data;
     pthread_mutex_unlock(&state_mutex);
+}
+
+bool gps_hasPosition(const gps_t *gps)
+{
+    return (gps->fix_quality != FIX_QUALITY_NO_FIX) &&
+           (gps->fix_quality != FIX_QUALITY_ESTIMATED);
+}
+
+uint32_t gps_distance(const int32_t lat1, const int32_t lon1,
+                      const int32_t lat2, const int32_t lon2)
+{
+    const float phi1 = lat1 * MICRODEG_RAD;
+    const float phi2 = lat2 * MICRODEG_RAD;
+    const float halfDphi = (lat2 - lat1) * MICRODEG_RAD / 2.0f;
+    const float halfDlambda = (lon2 - lon1) * MICRODEG_RAD / 2.0f;
+    const float sinPhi = sinf(halfDphi);
+    const float sinLambda = sinf(halfDlambda);
+    const float a = (sinPhi * sinPhi) +
+                    (cosf(phi1) * cosf(phi2) * sinLambda * sinLambda);
+    const float c = 2.0f * atan2f(sqrtf(a), sqrtf(1.0f - a));
+
+    return (uint32_t)(EARTH_RADIUS_M * c + 0.5f);
+}
+
+uint16_t gps_bearing(const int32_t lat1, const int32_t lon1,
+                     const int32_t lat2, const int32_t lon2)
+{
+    const float phi1 = lat1 * MICRODEG_RAD;
+    const float phi2 = lat2 * MICRODEG_RAD;
+    const float dLambda = (lon2 - lon1) * MICRODEG_RAD;
+    const float y = sinf(dLambda) * cosf(phi2);
+    const float x = (cosf(phi1) * sinf(phi2)) -
+                    (sinf(phi1) * cosf(phi2) * cosf(dLambda));
+    float deg = atan2f(y, x) * RAD_DEG;
+
+    if (deg < 0.0f)
+        deg += 360.0f;
+
+    uint16_t rounded = (uint16_t)(deg + 0.5f);
+    if (rounded >= 360)
+        rounded -= 360;
+
+    return rounded;
 }

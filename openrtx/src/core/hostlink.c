@@ -5,7 +5,9 @@
  */
 
 #include "core/hostlink.h"
+#include "core/hostlink_foxhunt.h"
 #include "core/hostlink_nvm.h"
+#include "core/hostlink_scope.h"
 #include "core/slip.h"
 #include "core/crc.h"
 #include "core/cps.h"
@@ -113,8 +115,11 @@ static bool writeFrame(size_t len)
 
     size_t encodedLen = slip_encode(hl->frame, len, hl->encoded);
     bool ok = vcom_writeBlock(hl->encoded, encodedLen) >= 0;
-    if (ok == false)
+    if (ok == false) {
         eventMask = 0;
+        hostlink_scopeEventsOff();
+        hostlink_foxEventsOff();
+    }
 
     return ok;
 }
@@ -188,6 +193,26 @@ static void channelChanged(void)
 {
     pthread_mutex_unlock(&state_mutex);
     ui_pushEvent(EVENT_HOST, 0);
+}
+
+int hostlink_uiRequest(const uint8_t request, const uint32_t freq)
+{
+#if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
+    if (state.hostRequest != HOST_REQUEST_NONE) {
+        pthread_mutex_unlock(&state_mutex);
+        return -EBUSY;
+    }
+
+    state.hostRequest = request;
+    state.hostRequestFreq = freq;
+    channelChanged();
+    return 0;
+#else
+    (void)request;
+    (void)freq;
+    pthread_mutex_unlock(&state_mutex);
+    return -ENOTSUP;
+#endif
 }
 
 static bool freqOk(const uint32_t freq)
@@ -584,6 +609,10 @@ static int cmdSetEvents(const uint8_t *arg, const size_t len)
     hl->screenAll = true;
     screenDirty = true;
     eventMask = arg[0];
+    if (eventMask == 0) {
+        hostlink_scopeEventsOff();
+        hostlink_foxEventsOff();
+    }
     return 0;
 }
 
@@ -863,6 +892,10 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
         case HOSTLINK_CMD_NVM_ERASE:
         case HOSTLINK_CMD_NVM_WRITE:
             return hostlink_nvmCommand(cmd, arg, len, resp, respLen);
+        case HOSTLINK_CMD_SCOPE:
+            return hostlink_scopeCommand(arg, len, resp, respLen);
+        case HOSTLINK_CMD_FOX_HUNT:
+            return hostlink_foxCommand(arg, len, resp, respLen);
 #ifdef CONFIG_DMR
         case HOSTLINK_CMD_SEND_DMR_DATA:
             return cmdSendDmrData(arg, len);
@@ -1182,6 +1215,21 @@ static void sendSstvEvents(void)
 #endif
 }
 
+/*
+ * Events of the feature commands, each switched on by its own command.
+ */
+static void sendFeatureEvents(void)
+{
+    const long long now = getTick();
+    size_t n = hostlink_scopeEvent(startEvent(HOSTLINK_EVT_SCOPE), now);
+    if (n > 0)
+        writeFrame(HEADER_BYTES + n);
+
+    n = hostlink_foxEvent(startEvent(HOSTLINK_EVT_FOX_HUNT), now);
+    if (n > 0)
+        writeFrame(HEADER_BYTES + n);
+}
+
 static void *hostlinkThread(void *arg)
 {
     memprof_registerThread("hostlink");
@@ -1211,6 +1259,7 @@ static void *hostlinkThread(void *arg)
             sendAudioEvents();
         if (eventMask & HOSTLINK_EVENTS_SCREEN)
             sendScreen();
+        sendFeatureEvents();
 
         sleepFor(0, (n > 0) ? POLL_BUSY_MS : POLL_IDLE_MS);
     }

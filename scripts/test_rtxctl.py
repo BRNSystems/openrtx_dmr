@@ -335,5 +335,74 @@ class Status(unittest.TestCase):
             rtxctl.measured_offsets(st, [], -100)
 
 
+# Byte for byte as core/hostlink_scope.c and core/hostlink_foxhunt.c write
+# them, little endian
+SCOPE_GET = bytes([1, 0]) + (145500000).to_bytes(4, "little") \
+    + (145500000).to_bytes(4, "little") + bytes([3, 1, 1]) \
+    + (12500).to_bytes(4, "little") + bytes([64])
+SWEEP = (7).to_bytes(4, "little") + (145100000).to_bytes(4, "little") \
+    + (12500).to_bytes(4, "little") + bytes([3]) + bytes([0x9C, 0x80, 0xC4])
+FOX_GET = bytes([1, 1, 2]) + (-90 & 0xFFFF).to_bytes(2, "little") \
+    + bytes([-120 & 0xFF]) + (1100).to_bytes(2, "little") \
+    + (300).to_bytes(2, "little") + (3000).to_bytes(2, "little") \
+    + bytes([1]) + (-70 & 0xFFFF).to_bytes(2, "little") + bytes([1]) \
+    + (48148600).to_bytes(4, "little") \
+    + (-17107000 & 0xFFFFFFFF).to_bytes(4, "little") \
+    + (250).to_bytes(4, "little") + (45).to_bytes(2, "little")
+
+
+class ScopeAndFoxHunt(unittest.TestCase):
+    def test_codes_as_allocated(self):
+        self.assertEqual((rtxctl.CMD_SCOPE, rtxctl.CMD_FOX_HUNT),
+                         (0x62, 0x63))
+        self.assertEqual((rtxctl.EVT_SCOPE, rtxctl.EVT_FOX_HUNT),
+                         (0x47, 0x48))
+
+    def test_scope_state(self):
+        st = rtxctl.parse_scope_state(SCOPE_GET)
+        self.assertEqual(len(SCOPE_GET),
+                         struct.calcsize(rtxctl.SCOPE_GET_FORMAT))
+        self.assertTrue(st["active"])
+        self.assertEqual(st["center"], 145500000)
+        self.assertEqual(rtxctl.SCOPE_STEPS_HZ[st["step_index"]],
+                         st["step_hz"])
+        self.assertEqual(rtxctl.SCOPE_BINS[st["bins_index"]], st["bins"])
+
+    def test_sweep(self):
+        sweep = rtxctl.parse_sweep(SWEEP)
+        self.assertEqual(sweep["seq"], 7)
+        self.assertEqual(sweep["levels"], [-100, None, -60])
+        text = rtxctl.sweep_text(sweep).splitlines()
+        self.assertEqual(len(text), 4)
+        self.assertIn("145.11250", text[2])
+        self.assertIn("---", text[2])
+
+    def test_fox_state(self):
+        self.assertEqual(len(FOX_GET),
+                         struct.calcsize(rtxctl.FOX_GET_FORMAT))
+        st = rtxctl.parse_fox_state(FOX_GET)
+        self.assertEqual((st["level"], st["squelch"], st["max"]),
+                         (-90, -120, -70))
+        self.assertEqual((st["low"], st["high"]), (300, 3000))
+        self.assertEqual(rtxctl.FOX_PITCHES[st["pitch_index"]], "300-3000")
+        self.assertEqual((st["max_lat"], st["max_lon"]),
+                         (48148600, -17107000))
+        self.assertEqual((st["distance"], st["bearing"]), (250, 45))
+        self.assertIn("250 m away", rtxctl.fox_text(st))
+
+    def test_fox_without_position(self):
+        payload = FOX_GET[:24] + bytes([0xFF] * 6)
+        st = rtxctl.parse_fox_state(payload)
+        self.assertIsNone(st["distance"])
+        self.assertIsNone(st["bearing"])
+
+    def test_parser(self):
+        args = rtxctl.build_parser().parse_args(
+            ["scope", "set", "--step", "25", "--bins", "128"])
+        self.assertEqual((args.op, args.step, args.bins), ("set", 25.0, 128))
+        args = rtxctl.build_parser().parse_args(["fox"])
+        self.assertEqual(args.op, "get")
+
+
 if __name__ == "__main__":
     unittest.main()

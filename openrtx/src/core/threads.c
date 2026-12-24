@@ -222,6 +222,19 @@ void *ui_threadFunc(void *arg)
             dmrConfigure(&rtx_cfg);
             #endif
 
+            #ifdef CONFIG_BAND_SCOPE
+            rtx_cfg.scopeStep   = state.settings.scopeStep;
+            rtx_cfg.scopeBins   = state.settings.scopeBins;
+            rtx_cfg.scopeListen = state.scopeListen;
+            if(state.scopeActive)
+            {
+                // Receive only, on the scope's frequency
+                rtx_cfg.opMode      = OPMODE_SCOPE;
+                rtx_cfg.rxFrequency = state.scopeFreq;
+                rtx_cfg.txDisable   = 1;
+            }
+            #endif
+
             pthread_mutex_unlock(&rtx_mutex);
 
             rtx_configure(&rtx_cfg);

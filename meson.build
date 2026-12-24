@@ -47,6 +47,8 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/crc.c',
                'openrtx/src/core/dcs.c',
                'openrtx/src/core/rssi.c',
+               'openrtx/src/core/scope.c',
+               'openrtx/src/core/foxhunt.c',
                'openrtx/src/core/datetime.c',
                'openrtx/src/core/openrtx.c',
                'openrtx/src/core/audio_codec.c',
@@ -86,6 +88,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/rtx/OpMode_OOK.cpp',
                'openrtx/src/rtx/OpMode_POCSAG.cpp',
                'openrtx/src/rtx/OpMode_RTTY.cpp',
+               'openrtx/src/rtx/OpMode_Scope.cpp',
                'openrtx/src/protocols/M17/DSP.cpp',
                'openrtx/src/protocols/M17/Golay.cpp',
                'openrtx/src/protocols/M17/MetaText.cpp',
@@ -112,6 +115,8 @@ openrtx_inc = ['openrtx/include', 'platform']
 ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_main.c',
                   'openrtx/src/ui/default/ui_menu.c',
+                  'openrtx/src/ui/default/ui_scope.c',
+                  'openrtx/src/ui/default/ui_foxhunt.c',
                   'openrtx/src/ui/default/ui_strings.c']
 
 ui_src_module17 = ['openrtx/src/ui/module17/ui.c',
@@ -396,6 +401,8 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'platform/mcu/x86_64/drivers/usb_vcom.c',
              'openrtx/src/core/hostlink.c',
              'openrtx/src/core/hostlink_nvm.c',
+             'openrtx/src/core/hostlink_scope.c',
+             'openrtx/src/core/hostlink_foxhunt.c',
              'openrtx/src/core/slip.c']
 
 linux_inc = ['platform/targets/linux',
@@ -506,6 +513,8 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/protocols/data/dmr_lrrp.c',
                'openrtx/src/core/hostlink.c',
                'openrtx/src/core/hostlink_nvm.c',
+               'openrtx/src/core/hostlink_scope.c',
+               'openrtx/src/core/hostlink_foxhunt.c',
                'openrtx/src/core/slip.c',
                'openrtx/src/rtx/OpMode_DMR.cpp',
                'openrtx/src/rtx/OpMode_DMR2.cpp',
@@ -1483,6 +1492,10 @@ hostlink_frame_test = executable('hostlink_frame_test',
                                  sources : unit_test_src + ['tests/unit/hostlink_frame.cpp'],
                                  kwargs  : unit_test_opts)
 
+hostlink_scope_test = executable('hostlink_scope_test',
+                                 sources : unit_test_src + ['tests/unit/hostlink_scope.cpp'],
+                                 kwargs  : unit_test_opts)
+
 ysf_frame_test = executable('ysf_frame_test',
                             sources : unit_test_src + ['tests/unit/ysf_frame.cpp'],
                             kwargs  : unit_test_opts)
@@ -1517,6 +1530,18 @@ dcs_test = executable('dcs_test',
 rssi_test = executable('rssi_test',
                       sources : unit_test_src + ['tests/unit/rssi.cpp'],
                       kwargs  : unit_test_opts)
+
+scope_test = executable('scope_test',
+                       sources : unit_test_src + ['tests/unit/scope.cpp'],
+                       kwargs  : unit_test_opts)
+
+gps_distance_test = executable('gps_distance_test',
+                              sources : unit_test_src + ['tests/unit/gps_distance.cpp'],
+                              kwargs  : unit_test_opts)
+
+foxhunt_test = executable('foxhunt_test',
+                         sources : unit_test_src + ['tests/unit/foxhunt.cpp'],
+                         kwargs  : unit_test_opts)
 
 tx_power_test = executable('tx_power_test',
                            sources : unit_test_src + ['tests/unit/tx_power.cpp'],
@@ -1582,6 +1607,9 @@ test('SMS history Test', sms_history_test)
 test('TX power levels Test', tx_power_test)
 test('DCS Test', dcs_test)
 test('RSSI and Squelch Test', rssi_test)
+test('Band Scope Test', scope_test)
+test('GPS Distance Test', gps_distance_test)
+test('Fox Hunt Test', foxhunt_test)
 test('POCSAG codec Test', pocsag_test)
 test('RTTY encoder Test', rtty_test)
 test('RTTY SMS framing Test', rtty_sms_test)
@@ -1601,4 +1629,5 @@ test('Host Link Frame Test', hostlink_frame_test)
 test('Host Link NVM Test', hostlink_nvm_test)
 test('HR_C6000 Symbol Slots Test', c6000_slots_test)
 test('HR_C6000 FM Copy Halves Test', c6000_halves_test)
+test('Host Link Scope and Fox Hunt Test', hostlink_scope_test)
 test('M17 Baseband Replay Test', m17_replay_test, timeout : 120) # ~40 s in CI with coverage

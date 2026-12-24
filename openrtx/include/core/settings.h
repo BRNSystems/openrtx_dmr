@@ -12,6 +12,8 @@
 #include "protocols/data/cw.h"
 #include "protocols/data/ook.h"
 #include "core/tx_power.h"
+#include "core/scope.h"
+#include "core/foxhunt.h"
 
 typedef enum
 {
@@ -103,6 +105,13 @@ typedef struct
             _reserved3      : 6;
     uint16_t toneTailMs;                 // Tail length, ms
     bool sstv_rx_speaker;                // SSTV: received audio on the speaker
+    uint8_t scopeStep       : 3,         // Band scope bin step, core/scope.h
+            scopeBins       : 2,         // Band scope bin count index
+            scopeWaterfall  : 1,         // Band scope waterfall rows shown
+            _reserved4      : 2;
+    uint8_t foxBeep         : 1,         // Fox hunt beep on
+            foxPitch        : 2,         // Fox hunt pitch range, foxhunt.h
+            _reserved5      : 5;
 }
 __attribute__((packed)) settings_t;
 
@@ -167,6 +176,13 @@ static const settings_t default_settings =
     0,                            // not used
     TONE_TAIL_DEFAULT_MS,         // Tone tail length
     false,                        // SSTV: decode without the speaker
+    SCOPE_STEP_DEFAULT,           // Band scope step 12.5 kHz
+    SCOPE_BINS_DEFAULT,           // Band scope 64 bins
+    1,                            // Band scope waterfall shown
+    0,                            // not used
+    1,                            // Fox hunt beep on
+    FOXHUNT_PITCH_DEFAULT,        // Fox hunt pitch 400-1600 Hz
+    0,                            // not used
 };
 
 #endif /* SETTINGS_H */

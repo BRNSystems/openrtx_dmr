@@ -591,6 +591,11 @@ void vp_beep(uint16_t freq, uint16_t duration)
     if (state.settings.vpLevel < vpBeep)
         return;
 
+    vp_tone(freq, duration);
+}
+
+void vp_tone(uint16_t freq, uint16_t duration)
+{
     // Do not play a new one if one is playing.
     if (currentBeepDuration != 0)
         return;

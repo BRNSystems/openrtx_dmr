@@ -315,6 +315,16 @@ bool vp_sequenceNotEmpty();
 void vp_beep(uint16_t freq, uint16_t duration);
 
 /**
+ * Play a beep that is a signal, not key feedback: like vp_beep(), but also
+ * when the voice prompt level turns beeps off. Nothing is played while
+ * another beep is playing.
+ *
+ * @param freq: pitch, Hz.
+ * @param duration: length, in vp_tick() calls (25 ms in the UI thread).
+ */
+void vp_tone(uint16_t freq, uint16_t duration);
+
+/**
  * Play a series of beeps at a given frequency for a given duration.
  * Array is freq, duration, ... 0, 0 to terminate series.
  */

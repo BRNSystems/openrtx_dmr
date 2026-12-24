@@ -11,6 +11,7 @@
 #include "core/state.h"
 #include "core/graphics.h"
 #include "interfaces/keyboard.h"
+#include "core/input.h"
 #include <stdint.h>
 #include "core/event.h"
 #include "hwconfig.h"
@@ -81,6 +82,12 @@ enum uiScreen
 #endif
     SETTINGS_ACCESSIBILITY,
     SETTINGS_RESET2DEFAULTS,
+#ifdef CONFIG_BAND_SCOPE
+    BAND_SCOPE,
+#endif
+#ifdef CONFIG_FOX_HUNT
+    FOX_HUNT,
+#endif
     LOW_BAT
 };
 
@@ -125,6 +132,12 @@ enum menuItems
     M_CONTACTS,
 #ifdef CONFIG_GPS
     M_GPS,
+#endif
+#ifdef CONFIG_BAND_SCOPE
+    M_SCOPE,
+#endif
+#ifdef CONFIG_FOX_HUNT
+    M_FOXHUNT,
 #endif
     M_SETTINGS,
     M_INFO,
@@ -434,6 +447,10 @@ typedef struct ui_state_t
     uint16_t sstv_pictures; // SSTV pictures started, as last seen
     bool sstv_picture;      // Received SSTV picture on the main screen
 #endif
+#ifdef CONFIG_BAND_SCOPE
+    // Band scope screen, on the heap while it is open, ui_scope.c
+    struct scopeView *scope;
+#endif
 }
 ui_state_t;
 
@@ -601,6 +618,103 @@ void _ui_drawChannelEdit(ui_state_t *ui_state);
  * @return true while the picture is shown.
  */
 bool _ui_drawSstvPicture(ui_state_t *ui_state, bool *drawn);
+#endif
+
+#ifdef CONFIG_BAND_SCOPE
+/**
+ * Open the band scope around the current channel: the rtx thread starts
+ * OPMODE_SCOPE at the next synchronisation.
+ *
+ * @param ui_state: the UI state, which keeps the scope's view.
+ * @param center: centre frequency, Hz.
+ * @param sync_rtx: set to reconfigure the rtx.
+ * @return 0, or -ENOMEM without memory for the view.
+ */
+int _ui_scopeEnter(ui_state_t *ui_state, const freq_t center, bool *sync_rtx);
+
+/**
+ * Carry out a scope request of the host link: open or re-centre, close,
+ * restart after a settings change, listen.
+ *
+ * @param ui_state: the UI state.
+ * @param request: enum hostRequest, one of HOST_REQUEST_SCOPE_*.
+ * @param freq: frequency of the request, Hz.
+ * @param sync_rtx: set to reconfigure the rtx.
+ */
+void _ui_scopeHost(ui_state_t *ui_state, const uint8_t request,
+                   const freq_t freq, bool *sync_rtx);
+
+/**
+ * Close the band scope: free its view and give the rtx back the channel.
+ *
+ * @param ui_state: the UI state.
+ * @param sync_rtx: set to reconfigure the rtx.
+ */
+void _ui_scopeExit(ui_state_t *ui_state, bool *sync_rtx);
+
+/**
+ * Handle a key on the band scope screen, ESC and PTT excepted: marker,
+ * re-centre, listen, step, bins and waterfall.
+ *
+ * @param ui_state: the UI state.
+ * @param msg: the key event.
+ * @param sync_rtx: set to reconfigure the rtx.
+ */
+void _ui_scopeKey(ui_state_t *ui_state, const kbd_msg_t msg, bool *sync_rtx);
+
+/**
+ * Periodic update of the band scope screen: take a new sweep, or leave the
+ * scope for the main screen on PTT.
+ *
+ * @param ui_state: the UI state.
+ * @param sync_rtx: set to reconfigure the rtx.
+ */
+void _ui_scopeStatus(ui_state_t *ui_state, bool *sync_rtx);
+
+/**
+ * Draw the band scope screen.
+ *
+ * @param ui_state: the UI state.
+ */
+void _ui_drawScope(const ui_state_t *ui_state);
+#endif
+
+#ifdef CONFIG_FOX_HUNT
+/**
+ * Open the fox hunt screen with no maximum recorded.
+ */
+void _ui_foxhuntEnter(void);
+
+/**
+ * Leave the fox hunt.
+ */
+void _ui_foxhuntExit(void);
+
+/**
+ * Carry out a fox hunt request of the host link: open or close the screen.
+ *
+ * @param ui_state: the UI state, for the screen to go back to.
+ * @param request: enum hostRequest, HOST_REQUEST_FOX_START or _STOP.
+ */
+void _ui_foxhuntHost(ui_state_t *ui_state, const uint8_t request);
+
+/**
+ * Handle a key on the fox hunt screen, ESC excepted: reset the maximum,
+ * beep on/off, pitch range.
+ *
+ * @param msg: the key event.
+ */
+void _ui_foxhuntKey(const kbd_msg_t msg);
+
+/**
+ * Periodic update of the fox hunt: record the level and beep when due.
+ */
+void _ui_foxhuntStatus(void);
+
+/**
+ * Draw the fox hunt screen.
+ */
+void _ui_drawFoxhunt(void);
 #endif
 
 #endif /* UI_DEFAULT_H */

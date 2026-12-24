@@ -157,6 +157,10 @@ enum hostlinkCmd {
     /// -ENOTSUP in an area without HOSTLINK_NVM_WRITE, -EBUSY while
     /// transmitting.
     HOSTLINK_CMD_NVM_WRITE = 0x33,
+    /// op u8 (core/hostlink_scope.h), then by operation. Band scope.
+    HOSTLINK_CMD_SCOPE = 0x62,
+    /// op u8 (core/hostlink_foxhunt.h), then by operation. Fox hunt.
+    HOSTLINK_CMD_FOX_HUNT = 0x63,
     /// Op (1), enum hostlinkSstvOp, then its arguments: SSTV receive, see
     /// the operations. -ENOTSUP without SSTV receive.
     HOSTLINK_CMD_SSTV = 0x64,
@@ -229,6 +233,10 @@ enum hostlinkEvent {
     /// HOSTLINK_AUDIO_SAMPLES samples, 16 bit signed, 8 kHz: received audio
     /// of the digital voice modes. HOSTLINK_EVENTS_AUDIO.
     HOSTLINK_EVT_AUDIO = 0x45,
+    /// A full band scope sweep, as HOSTLINK_SCOPE_READ. HOSTLINK_SCOPE_EVENTS.
+    HOSTLINK_EVT_SCOPE = 0x47,
+    /// The fox hunt state, as HOSTLINK_FOX_GET. HOSTLINK_FOX_EVENTS.
+    HOSTLINK_EVT_FOX_HUNT = 0x48,
     /// Kind (1), enum hostlinkSstvEvent, then the HOSTLINK_CMD_SSTV status:
     /// an SSTV picture started or ended. Sent whatever the event mask, as
     /// pictures are minutes apart.
@@ -360,6 +368,18 @@ void hostlink_audioRx(const int16_t *pcm);
  * sends the rows that changed.
  */
 void hostlink_screenUpdated(void);
+
+/**
+ * Hand a request to the UI (enum hostRequest in core/state.h), for the
+ * feature commands of the host link. Called with state_mutex held, which it
+ * releases.
+ *
+ * @param request: the request.
+ * @param freq: its frequency, Hz, if it has one.
+ * @return 0, -EBUSY while the UI has not taken the previous request, or
+ * -ENOTSUP on a radio without such requests.
+ */
+int hostlink_uiRequest(const uint8_t request, const uint32_t freq);
 
 #ifdef __cplusplus
 }

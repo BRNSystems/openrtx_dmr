@@ -265,6 +265,12 @@ const char *menu_items[] =
 #ifdef CONFIG_GPS
     "GPS",
 #endif
+#ifdef CONFIG_BAND_SCOPE
+    "Scope",
+#endif
+#ifdef CONFIG_FOX_HUNT
+    "Fox hunt",
+#endif
     "Settings",
     "Info",
     "About"
@@ -2397,6 +2403,48 @@ static bool _ui_textFieldEmpty(const char *text)
     return (text == NULL) || (text[0] == '\0') || (text[0] == '_');
 }
 
+#if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
+/*
+ * Carry out what the host link asked for in state.hostRequest. Opening one
+ * of the scope and the fox hunt closes the other.
+ */
+static void _ui_hostRequest(bool *sync_rtx)
+{
+    const uint8_t request = state.hostRequest;
+    state.hostRequest = HOST_REQUEST_NONE;
+
+    switch(request)
+    {
+#ifdef CONFIG_BAND_SCOPE
+        case HOST_REQUEST_SCOPE_START:
+#ifdef CONFIG_FOX_HUNT
+            if(state.foxActive)
+                _ui_foxhuntExit();
+#endif
+            // fall through
+        case HOST_REQUEST_SCOPE_STOP:
+        case HOST_REQUEST_SCOPE_CONFIG:
+        case HOST_REQUEST_SCOPE_LISTEN:
+            _ui_scopeHost(&ui_state, request, state.hostRequestFreq, sync_rtx);
+            break;
+#endif
+#ifdef CONFIG_FOX_HUNT
+        case HOST_REQUEST_FOX_START:
+#ifdef CONFIG_BAND_SCOPE
+            if(state.scopeActive)
+                _ui_scopeExit(&ui_state, sync_rtx);
+#endif
+            // fall through
+        case HOST_REQUEST_FOX_STOP:
+            _ui_foxhuntHost(&ui_state, request);
+            break;
+#endif
+        default:
+            break;
+    }
+}
+#endif
+
 void ui_updateFSM(bool *sync_rtx)
 {
 #ifdef CONFIG_SMS_HISTORY
@@ -2415,10 +2463,23 @@ void ui_updateFSM(bool *sync_rtx)
     redraw_needed = true;
     if(standby) redraw_needed = false;
 
+#ifdef CONFIG_BAND_SCOPE
+    // However the screen was left, the sweep stops with it
+    if(state.scopeActive && (state.ui_screen != BAND_SCOPE))
+        _ui_scopeExit(&ui_state, sync_rtx);
+#endif
+#ifdef CONFIG_FOX_HUNT
+    if(state.foxActive && (state.ui_screen != FOX_HUNT))
+        _ui_foxhuntExit();
+#endif
+
     // The host link changed the radio state: reconfigure the rtx
     if(event.type == EVENT_HOST)
     {
         *sync_rtx = true;
+#if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
+        _ui_hostRequest(sync_rtx);
+#endif
         return;
     }
 
@@ -3040,6 +3101,19 @@ void ui_updateFSM(bool *sync_rtx)
                             state.ui_screen = MENU_GPS;
                             break;
 #endif
+#ifdef CONFIG_BAND_SCOPE
+                        case M_SCOPE:
+                            if(_ui_scopeEnter(&ui_state, state.channel.rx_frequency,
+                                              sync_rtx) == 0)
+                                state.ui_screen = BAND_SCOPE;
+                            break;
+#endif
+#ifdef CONFIG_FOX_HUNT
+                        case M_FOXHUNT:
+                            _ui_foxhuntEnter();
+                            state.ui_screen = FOX_HUNT;
+                            break;
+#endif
                         case M_SETTINGS:
                             state.ui_screen = MENU_SETTINGS;
                             break;
@@ -3331,6 +3405,27 @@ void ui_updateFSM(bool *sync_rtx)
                 if(msg.keys & KEY_ESC)
                     _ui_menuBack(MENU_TOP);
                 break;
+#ifdef CONFIG_BAND_SCOPE
+            case BAND_SCOPE:
+                if(msg.keys & KEY_ESC)
+                {
+                    _ui_scopeExit(&ui_state, sync_rtx);
+                    _ui_menuBack(MENU_TOP);
+                }
+                else
+                {
+                    _ui_scopeKey(&ui_state, msg, sync_rtx);
+                }
+                break;
+#endif
+#ifdef CONFIG_FOX_HUNT
+            case FOX_HUNT:
+                if(msg.keys & KEY_ESC)
+                    _ui_menuBack(MENU_TOP);
+                else
+                    _ui_foxhuntKey(msg);
+                break;
+#endif
             // Info menu screen
             case MENU_INFO:
                 if(msg.keys & KEY_UP || msg.keys & KNOB_LEFT)
@@ -4525,6 +4620,15 @@ void ui_updateFSM(bool *sync_rtx)
         }
 #endif //            CONFIG_GPS
 
+#ifdef CONFIG_BAND_SCOPE
+        if(state.ui_screen == BAND_SCOPE)
+            _ui_scopeStatus(&ui_state, sync_rtx);
+#endif
+#ifdef CONFIG_FOX_HUNT
+        if(state.ui_screen == FOX_HUNT)
+            _ui_foxhuntStatus();
+#endif
+
         if (txOngoing || rtx_rxSquelchOpen() || (state.volume != last_state.volume))
         {
             _ui_exitStandby(now);
@@ -4761,6 +4865,16 @@ bool ui_updateGUI()
         case SETTINGS_RADIO:
             _ui_drawSettingsRadio(&ui_state);
             break;
+#ifdef CONFIG_BAND_SCOPE
+        case BAND_SCOPE:
+            _ui_drawScope(&ui_state);
+            break;
+#endif
+#ifdef CONFIG_FOX_HUNT
+        case FOX_HUNT:
+            _ui_drawFoxhunt();
+            break;
+#endif
         // Low battery screen
         case LOW_BAT:
             _ui_drawLowBatteryScreen();

@@ -8,8 +8,13 @@
 #define GPS_H
 
 #include "core/datetime.h"
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
  * Enumeration type for GPS fix quality, according to the quality
@@ -121,5 +126,41 @@ static inline int gps_getSentence(const struct gpsDevice *dev, char *buf, const 
  */
 void gps_task(const struct gpsDevice *dev);
 
+/**
+ * Check that a GPS state holds a position: a fix that is not estimated.
+ *
+ * @param gps: GPS state.
+ * @return true if latitude and longitude are a measured position.
+ */
+bool gps_hasPosition(const gps_t *gps);
+
+/**
+ * Distance along the Earth's surface between two positions, on a sphere of
+ * the mean Earth radius (haversine formula).
+ *
+ * @param lat1: latitude of the first position, millionths of a degree.
+ * @param lon1: longitude of the first position, millionths of a degree.
+ * @param lat2: latitude of the second position, millionths of a degree.
+ * @param lon2: longitude of the second position, millionths of a degree.
+ * @return distance in metres.
+ */
+uint32_t gps_distance(const int32_t lat1, const int32_t lon1,
+                      const int32_t lat2, const int32_t lon2);
+
+/**
+ * Initial bearing from one position to another, clockwise from true north.
+ *
+ * @param lat1: latitude of the start, millionths of a degree.
+ * @param lon1: longitude of the start, millionths of a degree.
+ * @param lat2: latitude of the destination, millionths of a degree.
+ * @param lon2: longitude of the destination, millionths of a degree.
+ * @return bearing in degrees, 0 to 359.
+ */
+uint16_t gps_bearing(const int32_t lat1, const int32_t lon1,
+                     const int32_t lat2, const int32_t lon2);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* GPS_H */

@@ -33,6 +33,12 @@ enum Mod17Flags {
 /* Squelch in dBm, per-band RSSI offsets, core/rssi.h */
 #define CONFIG_RSSI_CAL
 
+/* Band scope, rtx/OpMode_Scope.cpp */
+#define CONFIG_BAND_SCOPE
+
+/* Fox hunt screen, ui_foxhunt.c */
+#define CONFIG_FOX_HUNT
+
 #ifdef __cplusplus
 }
 #endif
