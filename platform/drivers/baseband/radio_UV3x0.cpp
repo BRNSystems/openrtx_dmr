@@ -399,6 +399,10 @@ void radio_setOpmode(const enum opmode mode)
     switch(mode)
     {
         case OPMODE_FM:
+#ifdef CONFIG_BAND_SCOPE
+        // The scope measures and listens in FM, also when entered from DMR
+        case OPMODE_SCOPE:
+#endif
             at1846s.setOpMode(AT1846S_OpMode::FM);  // AT1846S in FM mode
             C6000.fmMode();                         // HR_C6000 in FM mode
             C6000.setInputGain(-3);                 // Input gain in dB, as per TYT firmware
@@ -685,6 +689,13 @@ void radio_setToneTail(const bool enable)
         at1846s.enableTxDcsTurnOff();
 }
 
+#ifdef CONFIG_BAND_SCOPE
+void radio_setRxFrequency(const freq_t freq)
+{
+    at1846s.setFrequency(freq);
+}
+#endif
+
 void radio_disableRtx()
 {
 #if defined(CONFIG_OOK) || defined(CONFIG_CW)
@@ -835,8 +846,12 @@ void radio_updateConfiguration()
 
     C6000.setModAmplitude(I, Q);
 
-    // Set bandwidth, only for analog FM mode
-    if(config->opMode == OPMODE_FM)
+    // Set bandwidth, only for analog FM mode and the scope, which is FM too
+    bool fmBandwidth = (config->opMode == OPMODE_FM);
+#ifdef CONFIG_BAND_SCOPE
+    fmBandwidth = fmBandwidth || (config->opMode == OPMODE_SCOPE);
+#endif
+    if(fmBandwidth)
     {
         switch(config->bandwidth)
         {
