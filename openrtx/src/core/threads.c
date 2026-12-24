@@ -293,15 +293,16 @@ void *rtx_threadFunc(void *arg)
 
 #ifdef CONFIG_FLASH_FS
 /*
- * Flash writes hold the SPI bus: not while transmitting, nor while the
- * squelch is open.
+ * Flash writes hold the SPI bus: never while transmitting, and while the
+ * squelch is open only if the user allows it. Without that setting a long
+ * busy channel holds the lines in RAM, and the ring drops them once full.
  */
 static bool logFlushAllowed(void)
 {
     if (rtx_isTransmitting())
         return false;
 
-    return !rtx_rxSquelchOpen();
+    return state.settings.log_flush_rx || !rtx_rxSquelchOpen();
 }
 
 /**
