@@ -45,10 +45,11 @@ private:
      * Start sending the RTTY mode's message, as set up in the settings, or
      * the messenger's text message.
      *
-     * @param messenger: send the messenger's message, state.rttySmsText.
+     * @param status: rtx status, its rttySmsSent counting an SMS sent.
+     * @param messenger: send the messenger's message, state.messengerText.
      * @return true if the transmission started.
      */
-    bool startTx(const bool messenger);
+    bool startTx(rtxStatus_t *const status, const bool messenger);
     void updateTx(rtxStatus_t *const status);
     void stopTx();
     void finishTx(rtxStatus_t *const status);

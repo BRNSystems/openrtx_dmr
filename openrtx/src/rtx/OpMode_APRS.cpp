@@ -81,12 +81,19 @@ bool OpMode_APRS::startTx(const bool message)
     source.callsign[callLength] = '\0';
     source.ssid = 0U;
 
+    // Messages come from the messenger, the settings keep their defaults
+    const char *to = state.settings.aprs_message_to;
+    const char *text = state.settings.aprs_message_text;
+#ifdef CONFIG_APRS
+    to = state.messengerDestinationCall;
+    text = state.messengerText;
+#endif
+
     frame = std::make_unique<uint8_t[]>(AX25_FRAME_CAPACITY);
     memset(frame.get(), 0x7e, TX_PREAMBLE_FLAGS);
     const bool encoded =
         message ?
-            aprs_encode_message_frame(&source, state.settings.aprs_message_to,
-                                      state.settings.aprs_message_text,
+            aprs_encode_message_frame(&source, to, text,
                                       frame.get() + TX_PREAMBLE_FLAGS,
                                       AX25_FRAME_CAPACITY - TX_PREAMBLE_FLAGS,
                                       &frameBits) :

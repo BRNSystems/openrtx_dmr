@@ -140,6 +140,12 @@ void *ui_threadFunc(void *arg)
         pthread_mutex_lock(&state_mutex);   // Lock r/w access to radio state
         ui_updateFSM(&sync_rtx);            // Update UI FSM
         ui_saveState();                     // Save local state copy
+        // Messenger request, also posted by the host link under the mutex
+        uint8_t smsTxRequest = SMS_TX_REQUEST_NONE;
+        if (sync_rtx) {
+            smsTxRequest = state.smsTxRequest;
+            state.smsTxRequest = SMS_TX_REQUEST_NONE;
+        }
         pthread_mutex_unlock(&state_mutex); // Unlock r/w access to radio state
         ui_flushSettings();
     #ifdef CONFIG_SMS_HISTORY
@@ -175,11 +181,7 @@ void *ui_threadFunc(void *arg)
             rtx_cfg.txTone      = dcs_toneValue(state.channel.fm.txToneType,
                                                 state.channel.fm.txTone);
             rtx_cfg.toneEn      = state.tone_enabled;
-            rtx_cfg.cwCarrierKeying =
-                state.settings.cw_keying != CW_KEYING_AUDIO;
             rtx_cfg.pulsePaHold = state.settings.pulse_pa_hold;
-            const uint8_t smsTxRequest = state.smsTxRequest;
-            state.smsTxRequest = SMS_TX_REQUEST_NONE;
 
             // Enable Tx if channel allows it and we are in UI main screen
             rtx_cfg.txDisable = state.channel.rx_only || state.txDisable;

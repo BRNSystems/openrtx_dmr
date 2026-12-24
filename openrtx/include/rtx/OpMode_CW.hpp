@@ -47,7 +47,14 @@ private:
         DTMF,
     };
 
-    bool startTx(const TxJob txJob);
+    /**
+     * Start sending a text, as CW, Hellschreiber or DTMF.
+     *
+     * @param txJob: how to send it.
+     * @param text: the CW mode's message, or the messenger's.
+     * @return true if the transmission started.
+     */
+    bool startTx(const TxJob txJob, const char *text);
     bool startAudioTx();
 
     /**

@@ -38,7 +38,14 @@ public:
     }
 
 private:
-    bool startTx();
+    /**
+     * Start sending the POCSAG mode's page, as set up in the settings, or the
+     * messenger's.
+     *
+     * @param messenger: send the messenger's page, state.messengerText.
+     * @return true if the transmission started.
+     */
+    bool startTx(const bool messenger);
     void updateTx(rtxStatus_t *const status);
     void stopTx();
     void finishTx(rtxStatus_t *const status);
