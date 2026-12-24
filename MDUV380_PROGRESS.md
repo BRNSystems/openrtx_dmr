@@ -73,6 +73,13 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 | `m6-scope-foxhunt` | `m3-signal-dcs` | started 2026-12-24 (worktree `.claude/worktrees/m6-scope-foxhunt`) |
 | `m11-littlefs` | `89802ffc` | stage 2 in progress (user answers 2026-12-24: 19 KB ok; RX flush as a menu setting; flush thread; 16 MiB emulator volume; LFS_NAME_MAX 63; codeplug migration gated on a backup the user runs); stage 1 bisectable (every commit builds and passes alone, tip `0787b936`); Linux only, host link 0x40-0x48; waits on 6 questions for the user in its progress file |
 
+  **Queued after M11 (user, 2026-12-24):** move all storage to the file
+  system: settings, the message inboxes (today at SPI flash 0xF00000),
+  logs, contacts and every other store, so that nothing writes raw flash
+  outside littlefs. Own branch from `m11-littlefs`; needs its own spec
+  first (`docs/specs/storage-on-fs.md`), with the migration of existing
+  data and the backup gate M11 uses.
+
   Not started: M5 (after M4), M12 and M13 (after M11), the integration merge onto `mduv3x0p`.
   To resume a thread: check out its branch in its worktree, read its
   progress file, continue from "next step".
