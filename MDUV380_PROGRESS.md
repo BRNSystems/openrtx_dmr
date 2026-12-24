@@ -96,6 +96,8 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   | `fix-squelch-helper` | `fix-squelch-helper` | done `effeb73a`: shared squelch rule; SSTV speaker used the stale 0-15 level (~-110 dBm) on CONFIG_RSSI_CAL targets; in merge round 2 |
   | `m11-littlefs` | `agent-ad80d16250431b3e7` | stage 2: flush setting and thread, 16 MiB volume, FS codes 0x50, radio fs on (`a0cf3154`); codeplug-file backend next |
 
+  | `settings-candidates` | `settings-candidates` | started 2026-12-24 from `mduv3x0p` `14eac7aa`: audit of hard-coded choices into settings (spec `docs/specs/settings-candidates.md`), then implement; user rule: undecided choices become settings, defaults = today |
+
   Queued, not started: host link
   completion 0x70-0x74, SSTV picture save to fs (after M11), all storage
   to the fs (after M11), APRS decoder state from CCM to the heap, M12, M13.
