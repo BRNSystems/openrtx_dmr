@@ -99,7 +99,8 @@ public:
 
             for(uint8_t i = 0; i < 2; i++)
             {
-                if(punctureMatrix[punctIndex++])
+                // Past the end of the input (BERT frames): an erasure
+                if(punctureMatrix[punctIndex++] && (bitPos < IN*8))
                 {
                     sym[i] = getBit(in, bitPos) ? 2 : 0;
                     bitPos++;
@@ -301,7 +302,7 @@ public:
 
             for(uint8_t i = 0; i < 2; i++)
             {
-                if(punctureMatrix[punctIndex++])
+                if(punctureMatrix[punctIndex++] && (bitPos < IN))
                 {
                     sym[i] = in[bitPos];
                     bitPos++;
