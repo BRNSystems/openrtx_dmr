@@ -570,7 +570,7 @@ first, on `mduv3x0p-features`.
 | 0x20-0x2F | Remote control: keys, screen, PTT, audio (0x20-0x23 used) | existing | one code each |
 | 0x30-0x3F | Raw NVM (0x30-0x33 used) | existing | one code each |
 | 0x40-0x4F | **Events only** (radio to PC), no commands; 0x40-0x45 used, new events from 0x46 | all | |
-| 0x50-0x5F | File system (were 0x40-0x48 on `m11-littlefs`) | M11 | one code each |
+| 0x50-0x5F | File system (were 0x40-0x48 on `m11-littlefs`): 0x50-0x58 files, 0x59 CPS_READ, 0x5A FS_UNMOUNT | M11 | one code each |
 | 0x60 | SCAN | M4 | op u8 |
 | 0x61 | DUAL_WATCH | M5 | op u8 |
 | 0x62 | SCOPE | M6 | op u8 |
