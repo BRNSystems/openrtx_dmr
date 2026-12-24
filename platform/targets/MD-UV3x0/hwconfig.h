@@ -175,6 +175,7 @@ extern const struct Adc adc1;
  * then only read. Without a volume the sector, as before.
  */
 #define CONFIG_SETTINGS_FILE
+#define CONFIG_SETTINGS_INI
 
 /* The inbox in /sms/inbox/ while a volume is mounted, sms_history_file.h */
 #define CONFIG_SMS_FILE
