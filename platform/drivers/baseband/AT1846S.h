@@ -428,12 +428,13 @@ private:
      * Load a DCS word into the CDCSS registers, 0x4B and 0x4C, and set the
      * CDCSS bit clock in 0x4A.
      *
-     * The chip sends the register value from bit 22 and compares received
-     * bits in that order, while DCS sends bit 0 of the word first: the
-     * register takes the word bit-reversed. As RadioFoundry (MIT),
-     * drivers/rf/at1846s/at1846s.c, dcs_code_regs(),
-     * https://github.com/radiofoundry/radiofoundry, which notes that the
-     * datasheet example (023 as 0x0076 / 0x3813) goes out backwards.
+     * Bit order: on air a DCS word starts with its bit 0, but the chip
+     * shifts the 0x4B:0x4C pair out (and matches received bits) starting
+     * from bit 22, so the word is loaded mirrored end to end. Fact taken
+     * from RadioFoundry (MIT), drivers/rf/at1846s/at1846s.c,
+     * https://github.com/radiofoundry/radiofoundry, which also found that
+     * the datasheet's own example, 023 loaded as 0x0076 / 0x3813, is sent
+     * reversed. Verify on radio (docs/hardware-facts.md section 5).
      *
      * @param word: 23-bit DCS word.
      */
