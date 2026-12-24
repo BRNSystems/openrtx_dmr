@@ -1291,5 +1291,26 @@ class EventLog(unittest.TestCase):
         self.assertEqual((st["ms"], st["mw"], st["timer"]), (4200, 10000, 60))
 
 
+M17_STATUS = struct.pack("<BBIIII10s10sBBB", 1, 1, 12, 2364, 3, 40,
+                         b"OK1ABC", b"M17-USA A", 1, 2, 3)
+
+
+class M17Extras(unittest.TestCase):
+    def test_status(self):
+        st = rtxctl.parse_m17_status(M17_STATUS)
+        self.assertEqual((st["heard"], st["dest"]), ("OK1ABC", "M17-USA A"))
+        text = rtxctl.m17_status_text(st)
+        self.assertIn("rx, locked, 12 frames", text)
+        self.assertIn("now, 1000 ms; busy wait 10 s", text)
+
+    def test_link_payload(self):
+        self.assertEqual(rtxctl.m17_link_payload("link", "now", "m17-usa",
+                                                 "a"), b"\x00\x01AM17-USA")
+        self.assertEqual(rtxctl.m17_link_payload("echo", "ptt", None, None),
+                         b"\x03\x00")
+        with self.assertRaises(rtxctl.LinkError):
+            rtxctl.m17_link_payload("link", "now", None, "A")
+
+
 if __name__ == "__main__":
     unittest.main()

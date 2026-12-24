@@ -130,6 +130,15 @@ LOG_READ_MAX = 15
 LOG_RECORD = struct.Struct("<IIHBBbB9s9s")
 LOG_KINDS = {1: "TX", 2: "RX", 3: "MSG"}
 CMD_SHIFT = 0x67
+CMD_M17 = 0x68
+M17_OPS = {"status": 0, "bert": 1, "bert-clear": 2, "command": 3, "dest": 4,
+           "settings": 5}
+M17_STATUS = struct.Struct("<BBIIII10s10sBBB")
+M17_BERT_MODES = ("off", "rx", "tx")
+M17_COMMANDS = ("link", "unlink", "info", "echo")
+M17_WHEN = ("ptt", "now", "setting")
+M17_CMD_LENGTHS_MS = (240, 480, 1000)
+M17_BUSY_WAITS_S = (0, 2, 5, 10)
 SHIFT_GET = 0x00
 SHIFT_SET = 0x01
 SHIFT_SETTINGS = 0x02
@@ -1921,6 +1930,73 @@ def cmd_shift(link: Link, args) -> None:
               f"{'on' if st['auto'] else 'off'}")
 
 
+def parse_m17_status(payload: bytes) -> dict:
+    (mode, locked, frames, bits, errors, corrected, heard, dest, cmd_send,
+     cmd_length, busy) = M17_STATUS.unpack(payload)
+    return {"bert": mode, "locked": locked, "frames": frames, "bits": bits,
+            "errors": errors, "corrected": corrected,
+            "heard": heard.rstrip(b"\0").decode("ascii", "replace"),
+            "dest": dest.rstrip(b"\0").decode("ascii", "replace"),
+            "cmd_send": cmd_send, "cmd_length": cmd_length, "busy": busy}
+
+
+def m17_rate(num: int, den: int) -> str:
+    return f"{100 * num / den:.3f} %" if den else "-"
+
+
+def m17_status_text(st: dict) -> str:
+    busy = M17_BUSY_WAITS_S[st["busy"]]
+    return "\n".join([
+        f"dest     {st['dest'] or '-'}",
+        f"heard    {st['heard'] or '-'}",
+        f"bert     {M17_BERT_MODES[st['bert']]}, "
+        f"{'locked' if st['locked'] else 'no lock'}, {st['frames']} frames",
+        f"bits     {st['bits']}, errors {st['errors']} "
+        f"({m17_rate(st['errors'], st['bits'])}), channel "
+        f"{m17_rate(st['errors'] + st['corrected'], st['bits'])}",
+        f"commands {'now' if st['cmd_send'] else 'on PTT'}, "
+        f"{M17_CMD_LENGTHS_MS[st['cmd_length']]} ms; busy wait "
+        f"{f'{busy} s' if busy else 'off'}",
+    ])
+
+
+def m17_command(link: Link, op: str, payload: bytes = b"") -> bytes:
+    return link.command(CMD_M17, bytes([M17_OPS[op]]) + payload)
+
+
+def m17_link_payload(command: str, when: str, reflector: Optional[str],
+                     module: Optional[str]) -> bytes:
+    payload = bytes([M17_COMMANDS.index(command), M17_WHEN.index(when)])
+    if command == "link":
+        if not reflector or not module or len(module) != 1:
+            raise LinkError("link needs --reflector and --module")
+        payload += module.upper().encode() + reflector.upper().encode()
+    return payload
+
+
+def cmd_m17(link: Link, args) -> None:
+    if args.op == "bert":
+        m17_command(link, "bert", bytes([M17_BERT_MODES.index(args.mode)]))
+    elif args.op == "bert-clear":
+        m17_command(link, "bert-clear")
+    elif args.op in M17_COMMANDS:
+        m17_command(link, "command", m17_link_payload(
+            args.op, args.when, args.reflector, args.module))
+    elif args.op == "dest":
+        m17_command(link, "dest", (args.text or "").upper().encode())
+    elif args.op == "settings":
+        st = parse_m17_status(m17_command(link, "status"))
+        send = st["cmd_send"] if args.send is None \
+            else ("ptt", "now").index(args.send)
+        length = st["cmd_length"] if args.length is None \
+            else M17_CMD_LENGTHS_MS.index(args.length)
+        busy = st["busy"] if args.busy is None \
+            else M17_BUSY_WAITS_S.index(args.busy)
+        m17_command(link, "settings", bytes([send, length, busy]))
+    else:
+        print(m17_status_text(parse_m17_status(m17_command(link, "status"))))
+
+
 def cmd_scan(link: Link, args) -> None:
     action = args.action
     if action == "status":
@@ -3086,6 +3162,25 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--auto", choices=("on", "off"),
                    help="settings: TX shift from the band plan")
     p.set_defaults(func=cmd_shift)
+
+    p = sub.add_parser("m17x", help="M17 extras: status, bert, bert-clear, "
+                       "link, unlink, info, echo, dest, settings")
+    p.add_argument("op", nargs="?", default="status",
+                   choices=("status", "bert", "bert-clear") + M17_COMMANDS
+                   + ("dest", "settings"))
+    p.add_argument("text", nargs="?", help="dest: callsign, empty to clear")
+    p.add_argument("--mode", choices=M17_BERT_MODES, default="rx",
+                   help="bert")
+    p.add_argument("--when", choices=M17_WHEN, default="setting",
+                   help="commands: on the next PTT, now, or as the setting")
+    p.add_argument("--reflector", help="link: reflector name, e.g. M17-USA")
+    p.add_argument("--module", help="link: module letter")
+    p.add_argument("--send", choices=("ptt", "now"), help="settings")
+    p.add_argument("--length", type=int, choices=M17_CMD_LENGTHS_MS,
+                   help="settings: ms of a command sent at once")
+    p.add_argument("--busy", type=int, choices=M17_BUSY_WAITS_S,
+                   help="settings: longest wait for a free channel, s")
+    p.set_defaults(func=cmd_m17)
 
     p = sub.add_parser("scan", help="channel scan: status, start, stop, "
                        "delete, skip, settings, priority, watch")
