@@ -45,6 +45,23 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   `storage-to-fs` (16, 1 file), `m13-m17-extras` (8, 1), `sstv-save`
   (8, 1), `file-browser` (5, 4), `hostlink-completion` (3, 7),
   `voice-recorder` (2, 3).
+- **Single session from now on (user, 2026-12-24, night):** no agents; one
+  session finishes the paused branches itself, in the order above, rebasing
+  each onto `mduv3x0p` first. Build scripts: scratchpad
+  `integration/buildwt.sh` (any worktree, `W=<path>`). `mtp` merged
+  (`ebd90fa4`), then `m12-log-shift-txstatus` (`64da2b93`, host link 0x66
+  LOG, 0x67 SHIFT, event 0x4A; `rtxctl.py events`, `shift`); 14 targets,
+  58/58.
+- **New requests (user, 2026-12-24, night), queued after the paused
+  branches:**
+  - `file-browser`: also a text editor, an image viewer and screenshots.
+  - Recorder: record any audio (RX and mic), codec chosen (AMBE or
+    Codec2); play recordings back from the file browser.
+  - USB Files (MTP) easier to find than Settings > Radio.
+  - Menu reorganised so it makes sense.
+  - Modem modes to send files between radios.
+  - Channels and every setting stored as files; every codeplug field
+    settable on the radio.
 - **USB file access (user, 2026-12-24):** the PC must reach the whole
   littlefs volume (codeplug, logs, everything), over **MTP**. The USB disk
   mode (a separate FAT disk inside littlefs) was not what was meant: reverted
