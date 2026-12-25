@@ -176,11 +176,12 @@ static void capture_bit(struct pocsag_demodulator *demodulator,
 }
 
 /*
- * Low-pass one sample and slice it against the running mean.
+ * Low-pass one sample and take the mean off it.
  *
- * @return true for a level under the mean.
+ * @return the sample relative to the threshold, Q8: negative below it.
  */
-static bool slice(struct pocsag_demodulator *demodulator, const int16_t sample)
+static int32_t centre(struct pocsag_demodulator *demodulator,
+                      const int16_t sample)
 {
     const int32_t input = (int32_t)sample * 256;
 
@@ -197,25 +198,30 @@ static bool slice(struct pocsag_demodulator *demodulator, const int16_t sample)
                                                    demodulator->fast_shift;
     demodulator->mean += (demodulator->smooth - demodulator->mean) >> shift;
 
-    return demodulator->smooth < demodulator->mean;
+    return demodulator->smooth - demodulator->mean;
 }
 
 /*
- * Follow the bit clock: a transition belongs half way between two bit
- * decisions. The first one sets the clock, later ones pull it half way, so
+ * Follow the bit clock. The phase wraps at a bit boundary, where an edge
+ * belongs: the first edge sets the clock, later ones pull it half way, so
  * a noise spike moves it less than a real edge does.
  */
 static void track_edge(struct pocsag_demodulator *demodulator)
 {
-    const uint32_t middle = demodulator->sample_rate / 2U;
+    const uint32_t rate = demodulator->sample_rate;
 
     if (!demodulator->timing_locked) {
-        demodulator->bit_phase = middle;
+        demodulator->bit_phase = 0U;
+        demodulator->integral = 0;
         demodulator->timing_locked = 1;
         return;
     }
 
-    demodulator->bit_phase = (demodulator->bit_phase + middle) / 2U;
+    // How far the clock is from the edge, signed, half of it corrected
+    if (demodulator->bit_phase < (rate / 2U))
+        demodulator->bit_phase -= demodulator->bit_phase / 2U;
+    else
+        demodulator->bit_phase += (rate - demodulator->bit_phase) / 2U;
 }
 
 bool pocsag_demodulator_process(struct pocsag_demodulator *demodulator,
@@ -231,7 +237,8 @@ bool pocsag_demodulator_process(struct pocsag_demodulator *demodulator,
     const size_t frame_bits = sizeof(demodulator->frame) * 8U;
 
     for (size_t i = 0; i < sample_count; i++) {
-        const bool level = slice(demodulator, samples[i]);
+        const int32_t value = centre(demodulator, samples[i]);
+        const bool level = value < 0;
 
         if (level != demodulator->level)
             track_edge(demodulator);
@@ -240,12 +247,16 @@ bool pocsag_demodulator_process(struct pocsag_demodulator *demodulator,
         if (!demodulator->timing_locked)
             continue;
 
+        // Integrate over the bit, decide at its end
+        demodulator->integral += value >> 8;
         demodulator->bit_phase += demodulator->baud;
         if (demodulator->bit_phase < demodulator->sample_rate)
             continue;
 
         demodulator->bit_phase -= demodulator->sample_rate;
-        capture_bit(demodulator, level);
+        const bool bit = demodulator->integral < 0;
+        demodulator->integral = 0;
+        capture_bit(demodulator, bit);
         if (!demodulator->capturing || (demodulator->capture_bits < frame_bits))
             continue;
 

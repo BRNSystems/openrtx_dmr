@@ -43,10 +43,11 @@ struct pocsag_demodulator {
     size_t capture_bits;   ///< Bits of the frame captured so far.
     uint32_t sample_rate;  ///< Input sample rate, Hz.
     uint32_t baud;         ///< Bit rate.
-    uint32_t bit_phase;    ///< Clock phase, a bit is taken at sample_rate.
+    uint32_t bit_phase;    ///< Clock phase, a bit ends at sample_rate.
     uint32_t sync_shift;   ///< Last 32 bits, while waiting for a sync.
     int32_t smooth;        ///< Low-passed signal, Q8.
     int32_t mean;          ///< Mean of the smoothed signal (threshold), Q8.
+    int32_t integral;      ///< Sum of the signal over the current bit.
     uint8_t smooth_shift;  ///< Low-pass time constant, power of two.
     uint8_t fast_shift;    ///< Threshold time constant waiting for a sync.
     uint8_t slow_shift;    ///< Threshold time constant during a frame.

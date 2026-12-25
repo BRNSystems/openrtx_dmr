@@ -190,7 +190,9 @@ TEST_CASE("POCSAG discriminator decodes generated NRZ samples", "[pocsag]")
     size_t frameSize = 0U;
     struct pocsag_modulator modulator;
     struct pocsag_demodulator demodulator;
-    std::vector<int16_t> samples(POCSAG_MAX_FRAME_SIZE * 8U * 20U);
+    // A bit of silence after the frame, as on the air, ends its last bit
+    constexpr size_t tail = 40U;
+    std::vector<int16_t> samples(POCSAG_MAX_FRAME_SIZE * 8U * 20U + tail);
     char decoded[POCSAG_MAX_MESSAGE_LENGTH + 1U] = {};
     struct pocsag_address sender = {};
 
@@ -202,7 +204,7 @@ TEST_CASE("POCSAG discriminator decodes generated NRZ samples", "[pocsag]")
     REQUIRE(sampleCount == frameSize * 8U * 20U);
     REQUIRE(pocsag_demodulator_init(&demodulator, 24000U, 1200U));
     REQUIRE(pocsag_demodulator_process(&demodulator, samples.data(),
-                                       sampleCount, &sender, decoded,
+                                       sampleCount + tail, &sender, decoded,
                                        sizeof(decoded)));
     REQUIRE(sender.ric == capcode);
     REQUIRE(sender.function == 3U);
@@ -217,8 +219,8 @@ TEST_CASE("POCSAG discriminator decodes generated NRZ samples", "[pocsag]")
     decoded[0] = '\0';
     sender = {};
     REQUIRE(pocsag_demodulator_process(&demodulator, samples.data(),
-                                       invertedSampleCount, &sender, decoded,
-                                       sizeof(decoded)));
+                                       invertedSampleCount + tail, &sender,
+                                       decoded, sizeof(decoded)));
     REQUIRE(sender.ric == capcode);
     REQUIRE(sender.function == 3U);
     REQUIRE(std::strcmp(decoded, message) == 0);
@@ -244,7 +246,7 @@ TEST_CASE("POCSAG decodes raw ADC samples with offset, noise and high-pass",
     count += 3000U;
     count += modulate(frame, frameSize, samples, count);
     count += 2000U;
-    toAdc(samples, count, 300, 60);
+    toAdc(samples, count, 300, 600);
 
     REQUIRE(pocsag_demodulator_init(&demodulator, ADC_RATE, 1200U));
     size_t done = 0U;

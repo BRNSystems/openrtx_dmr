@@ -82,7 +82,10 @@ static bool is_valid_codeword(const uint32_t word)
     return make_codeword(word >> 11) == word;
 }
 
-// Accepts a codeword with at most one bit error.
+/*
+ * Correct a codeword with up to two bit errors, which BCH(31,21) with its
+ * parity bit allows: the 32 single and 496 double flips are tried in turn.
+ */
 static bool correct_codeword(uint32_t *word)
 {
     if (is_valid_codeword(*word))
@@ -93,6 +96,17 @@ static bool correct_codeword(uint32_t *word)
         if (is_valid_codeword(candidate)) {
             *word = candidate;
             return true;
+        }
+    }
+
+    for (unsigned first = 0; first < 31; first++) {
+        for (unsigned second = first + 1U; second < 32; second++) {
+            const uint32_t candidate = *word ^ (1UL << first)
+                                     ^ (1UL << second);
+            if (is_valid_codeword(candidate)) {
+                *word = candidate;
+                return true;
+            }
         }
     }
 
