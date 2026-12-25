@@ -618,6 +618,15 @@ static const struct settingHelp help[SETTING_COUNT] = {
                               "does on the main screens. Default speaks the "
                               "channel summary, or opens Messages.",
                               KEY_ACTION_NAMES),
+    [SETTING_GPS_FORMAT] = H(G "Format",
+                             "How the GPS screen shows the position; "
+                             "Up and Down there change it too.",
+                             "DD|DMS|UTM|MGRS"),
+    [SETTING_GPS_TRIP_TO] = H(G "Trip bearing",
+                              "Trip line of the GPS screen: bearing from "
+                              "the start point (set with Enter) to here, "
+                              "or from here back to it.",
+                              "From start|To start"),
 
     // Storage
     [SETTING_CSV_MERGE] = H(NULL,

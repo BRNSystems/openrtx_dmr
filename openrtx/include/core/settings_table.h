@@ -258,6 +258,8 @@ enum settingId {
     SETTING_TX_LOW_TRIM,
     SETTING_KEY_F1,
     SETTING_KEY_F1_LONG,
+    SETTING_GPS_FORMAT,
+    SETTING_GPS_TRIP_TO,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

@@ -278,6 +278,9 @@ typedef struct
     int8_t  txLowTrim;                   // APC units added below 50 mW
     uint8_t keyF1Short     : 4,          // enum keyAction, short F1
             keyF1Long      : 4;          // enum keyAction, long F1
+    uint8_t gpsFormat      : 2,          // enum gpsFormat, GPS screen
+            gpsTripTo      : 1,          // Trip bearing 0: from start, 1: to
+            _reservedGp1   : 5;
 }
 __attribute__((packed)) settings_t;
 
@@ -449,6 +452,18 @@ enum m17BusyWait
     M17_BUSY_WAIT_2S,      ///< Up to 2 s.
     M17_BUSY_WAIT_5S,      ///< Up to 5 s.
     M17_BUSY_WAIT_10S,     ///< Up to 10 s.
+};
+
+/**
+ * How the GPS screen shows the position.
+ */
+enum gpsFormat
+{
+    GPS_FORMAT_DD = 0, ///< Decimal degrees.
+    GPS_FORMAT_DMS,    ///< Degrees, minutes and seconds.
+    GPS_FORMAT_UTM,    ///< UTM zone, band, easting and northing.
+    GPS_FORMAT_MGRS,   ///< MGRS to the metre.
+    GPS_FORMATS,       ///< Number of formats.
 };
 
 /// Default gain of the radio modem's 8 kHz receive baseband.
@@ -625,6 +640,9 @@ static const settings_t default_settings =
     0,                            // Levels below 50 mW as estimated
     KEY_ACTION_DEFAULT,           // Short F1 as before
     KEY_ACTION_DEFAULT,           // Long F1 as before
+    GPS_FORMAT_DD,                // GPS position in decimal degrees
+    0,                            // Trip bearing from the start point
+    0,                            // not used
 };
 
 #endif /* SETTINGS_H */

@@ -287,6 +287,8 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_TX_LOW_TRIM] = NUM("tx_low_trim", TX_LOW_TRIM_MIN, TX_LOW_TRIM_MAX),
     [SETTING_KEY_F1] = NUM("key_f1", 0, KEY_ACTIONS - 1),
     [SETTING_KEY_F1_LONG] = NUM("key_f1_long", 0, KEY_ACTIONS - 1),
+    [SETTING_GPS_FORMAT] = NUM("gps_format", 0, GPS_FORMATS - 1),
+    [SETTING_GPS_TRIP_TO] = FLAG("gps_trip_to"),
 };
 // clang-format on
 
@@ -656,6 +658,10 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->keyF1Short;
         case SETTING_KEY_F1_LONG:
             return s->keyF1Long;
+        case SETTING_GPS_FORMAT:
+            return s->gpsFormat;
+        case SETTING_GPS_TRIP_TO:
+            return s->gpsTripTo;
         default:
             return s->recMinFree;
     }
@@ -1045,6 +1051,11 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_KEY_F1_LONG:
             s->keyF1Long = v;
+        case SETTING_GPS_FORMAT:
+            s->gpsFormat = v;
+            break;
+        case SETTING_GPS_TRIP_TO:
+            s->gpsTripTo = v;
             break;
         default:
             s->recMinFree = v;
