@@ -1175,6 +1175,30 @@ class Files(unittest.TestCase):
         self.assertIn("/b", radio.files)
         self.assertEqual(radio.removed, ["/a"])
 
+    def test_rm_recursive_rejects_ambiguous_paths(self):
+        radio = FakeFsRadio()
+        radio.files["/keep"] = bytearray(b"safe")
+        for path in ("/.", "/..", "/a/..", "/a//b"):
+            with self.subTest(path=path), self.assertRaises(rtxctl.LinkError):
+                rtxctl.fs_remove_tree(radio, path)
+        self.assertIn("/keep", radio.files)
+        self.assertEqual(radio.removed, [])
+
+    def test_rm_recursive_rejects_invalid_entries_before_removal(self):
+        radio = FakeFsRadio()
+        radio.files.update({"/dir": None, "/dir/file": bytearray(b"safe")})
+        original = rtxctl.fs_list
+        try:
+            rtxctl.fs_list = lambda link, path: [
+                rtxctl.FsEntry("file", rtxctl.FS_TYPE_FILE, 4),
+                rtxctl.FsEntry("../keep", rtxctl.FS_TYPE_FILE, 4)]
+            with self.assertRaises(rtxctl.LinkError):
+                rtxctl.fs_remove_tree(radio, "/dir")
+        finally:
+            rtxctl.fs_list = original
+        self.assertIn("/dir/file", radio.files)
+        self.assertEqual(radio.removed, [])
+
     def test_rm_without_r_keeps_a_full_directory(self):
         radio = FakeFsRadio()
         radio.files["/d"] = None

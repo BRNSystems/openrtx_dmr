@@ -2989,14 +2989,32 @@ def fs_remove_tree(link, path: str) -> int:
     """Remove a file, or a directory and everything in it, depth first: a
     directory's entries are listed in full before any is removed, and the
     directory goes last. Returns the number of entries removed."""
-    if not path.strip("/"):
-        raise LinkError("refusing to remove the root: use fs-format --yes")
-    removed = 0
-    if fs_stat(link, path).is_dir:
-        for entry in fs_list(link, path):
-            removed += fs_remove_tree(link, fs_join(path, entry.name))
-    fs_remove(link, path)
-    return removed + 1
+    fs_path(path)
+    path = path.rstrip("/")
+    if not path or any(part in ("", ".", "..")
+                       for part in path[1:].split("/")):
+        raise LinkError("recursive removal requires a non-root path without "
+                        "empty, . or .. components")
+
+    def remove_entry(current: str, entry_type: int) -> int:
+        removed = 0
+        if entry_type == FS_TYPE_DIR:
+            entries = fs_list(link, current)
+            for entry in entries:
+                if (entry.name in ("", ".", "..") or "/" in entry.name or
+                        "\ufffd" in entry.name or
+                        entry.type not in (FS_TYPE_DIR, FS_TYPE_FILE)):
+                    raise LinkError(f"{current}: invalid directory entry")
+            for entry in entries:
+                removed += remove_entry(fs_join(current, entry.name),
+                                        entry.type)
+        fs_remove(link, current)
+        return removed + 1
+
+    entry = fs_stat(link, path)
+    if entry.type not in (FS_TYPE_DIR, FS_TYPE_FILE):
+        raise LinkError(f"{path}: invalid file type")
+    return remove_entry(path, entry.type)
 
 
 def fs_mkdir(link, path: str) -> None:
