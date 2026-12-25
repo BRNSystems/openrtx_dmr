@@ -67,6 +67,7 @@
 #include "core/input.h"
 #include "core/gps.h"
 #include "core/utils.h"
+#include "core/mesh.h"
 #include "core/dcs.h"
 #include "core/tone_search.h"
 #include "core/rssi.h"
@@ -173,6 +174,7 @@ const uint8_t sms_transports[] = {
 #endif
 #ifdef CONFIG_M17
     SMS_TRANSPORT_M17,
+    SMS_TRANSPORT_MESH,
 #endif
 #ifdef CONFIG_DMR
     SMS_TRANSPORT_DMR,
@@ -2983,6 +2985,8 @@ static uint8_t _ui_sms_textMax(const uint8_t transport)
 #ifdef CONFIG_M17
         case SMS_TRANSPORT_M17:
             return M17_SMS_TEXT_MAX;
+        case SMS_TRANSPORT_MESH:
+            return MESH_WRAP_TEXT_MAX;
 #endif
 #ifdef CONFIG_CW
         case SMS_TRANSPORT_CW:
@@ -3061,6 +3065,9 @@ static void _ui_sms_setTransport(ui_state_t *ui_state, const uint8_t transport,
 #endif
         case SMS_TRANSPORT_RTTY:
             recipient = state.settings.rtty_sms_destination;
+            break;
+        case SMS_TRANSPORT_MESH:
+            recipient = MESH_BROADCAST;
             break;
         default:
             recipient = state.settings.pocsag_ric;
@@ -3300,6 +3307,17 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
         memcpy(state.m17SmsText, ui_state->new_sms_text, textLength);
         state.channel.mode = OPMODE_M17;
         state.smsTxRequest = SMS_TX_REQUEST_M17;
+    } else if (ui_state->sms_transport == SMS_TRANSPORT_MESH) {
+        // Over M17, to a station ID or to everybody (16777215)
+        if (!_ui_sms_recipientId(ui_state, MESH_BROADCAST, &recipient))
+            return false;
+        memset(state.m17SmsDestination, 0, sizeof(state.m17SmsDestination));
+        strncpy(state.m17SmsDestination, ui_state->new_sms_target,
+                sizeof(state.m17SmsDestination) - 1U);
+        memset(state.m17SmsText, 0, sizeof(state.m17SmsText));
+        memcpy(state.m17SmsText, ui_state->new_sms_text, textLength);
+        state.channel.mode = OPMODE_M17;
+        state.smsTxRequest = SMS_TX_REQUEST_M17_MESH;
 #endif
 #ifdef CONFIG_CW
     } else if (_ui_sms_keyed(ui_state->sms_transport)) {
@@ -4258,6 +4276,15 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             (state.settings.sstv_keep + 1) % SSTV_SAVE_KEEPS;
                     else if (ui_state.menu_selected == SMS_MENU_SSTV_PICTURES)
                         _ui_sstv_loadPictures(&ui_state);
+#endif
+#ifdef CONFIG_M17
+                    else if (ui_state.menu_selected == SMS_MENU_MESH_RELAY)
+                        state.settings.meshRelay = !state.settings.meshRelay;
+                    else if (ui_state.menu_selected == SMS_MENU_MESH_ACK)
+                        state.settings.meshAck = !state.settings.meshAck;
+                    else if (ui_state.menu_selected == SMS_MENU_MESH_TTL)
+                        state.settings.meshTtl =
+                            (state.settings.meshTtl % MESH_TTL_MAX) + 1U;
 #endif
 #if defined(CONFIG_DMR) && defined(CONFIG_GPS)
                     else if (ui_state.menu_selected == SMS_MENU_DMR_POSITION)

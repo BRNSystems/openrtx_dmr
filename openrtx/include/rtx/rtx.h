@@ -36,6 +36,7 @@ enum sms_tx_request
     SMS_TX_REQUEST_DMR_CALL_ALERT, ///< DMR call alert to the contact.
     SMS_TX_REQUEST_DMR_RADIO_CHECK, ///< DMR radio check of the contact.
     SMS_TX_REQUEST_DMR_EMERGENCY,  ///< DMR: send or end the emergency.
+    SMS_TX_REQUEST_M17_MESH,     ///< Mesh message over M17, core/mesh.h.
 };
 
 typedef struct

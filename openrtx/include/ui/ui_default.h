@@ -163,6 +163,11 @@ enum smsMenuItem
     SMS_MENU_SSTV_KEEP,
     SMS_MENU_SSTV_PICTURES,
 #endif
+#ifdef CONFIG_M17
+    SMS_MENU_MESH_RELAY,
+    SMS_MENU_MESH_ACK,
+    SMS_MENU_MESH_TTL,
+#endif
 #if defined(CONFIG_DMR) && defined(CONFIG_GPS)
     SMS_MENU_DMR_POSITION,
 #endif

@@ -736,6 +736,18 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                 "Receive any colour code and show the colour "
                                 "code of the signal heard.",
                                 OFF_ON),
+    [SETTING_MESH_RELAY] = H(SS "Mesh relay",
+                             "Rebroadcast mesh messages of other stations "
+                             "after a random delay. This transmits.",
+                             OFF_ON),
+    [SETTING_MESH_ACK] = H(SS "Mesh ACK",
+                           "Answer mesh messages addressed to this radio "
+                           "that ask an acknowledgement. This transmits.",
+                           OFF_ON),
+    [SETTING_MESH_TTL] = H(SS "Mesh hops",
+                           "How many relays may forward the mesh "
+                           "messages this radio sends, 1 to 7.",
+                           NULL),
     [SETTING_BATTERY_TRIM] = H(D "Battery trim",
                                "Added to the battery voltage read, in "
                                "10 mV steps, so the voltage and the charge "

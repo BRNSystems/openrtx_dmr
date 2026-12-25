@@ -14,6 +14,8 @@
 #include <errno.h>
 #include <new>
 #include <cstring>
+#include <cstdlib>
+#include <cstdio>
 #include "core/gps.h"
 #include "core/state.h"
 #include "core/utils.h"
@@ -116,7 +118,8 @@ OpMode_M17::OpMode_M17() : startRx(false), startTx(false), txFromFile(false),
                            locked(false),
                            dataValid(false), extendedCall(false),
                            invertTxPhase(false), invertRxPhase(false),
-                           smsFrameCount(0), smsFrameIndex(0), packetTx(false)
+                           smsFrameCount(0), smsFrameIndex(0), packetTx(false),
+                           meshStatus(nullptr), meshTxPending(false)
 {
     lastHeard[0] = '\0';
     #ifdef CONFIG_M17_BERT
@@ -164,6 +167,15 @@ void OpMode_M17::enable()
     packetTx     = false;
     sms.reset(new (std::nothrow) SmsPacket());
 
+    static const struct mesh_ops meshOps = {
+        meshOpSend, meshOpRandom, meshOpTxAllowed, meshOpDeliver,
+    };
+    const struct mesh_config meshConfig = { 0, false, false, MESH_TTL_DEFAULT };
+    mesh.reset(new (std::nothrow) struct mesh);
+    if(mesh)
+        mesh_init(mesh.get(), &meshOps, this, &meshConfig);
+    meshTxPending = false;
+
     #ifdef CONFIG_M17_BERT
     // Off until the first update says otherwise
     bertMode = M17_BERT_OFF;
@@ -188,6 +200,7 @@ void OpMode_M17::disable()
     startTx = false;
     packetTx = false;
     sms.reset();
+    mesh.reset();
     platform_ledOff(GREEN);
     platform_ledOff(RED);
     audioPath_release(rxAudioPath);
@@ -223,6 +236,7 @@ void OpMode_M17::chipSettings(const rtxStatus_t *const status)
 void OpMode_M17::update(rtxStatus_t *const status, const bool newCfg)
 {
     (void) newCfg;
+    meshUpdate(status);
     #if defined(PLATFORM_MD3x0) || defined(PLATFORM_MDUV3x0)
     //
     // Invert TX phase for all MDx models.
@@ -312,7 +326,20 @@ void OpMode_M17::offState(rtxStatus_t *const status)
     codec_stop(txAudioPath);
     audioPath_release(txAudioPath);
 
-    // The messenger's text message
+    // The messenger's text, as a mesh message
+    if(status->smsTxRequest == SMS_TX_REQUEST_M17_MESH)
+    {
+        status->smsTxRequest = SMS_TX_REQUEST_NONE;
+        if(meshSendMessage(status) && startSms(status))
+        {
+            status->opStatus = TX;
+            return;
+        }
+
+        status->smsTxGeneration++;
+    }
+
+    // The messenger's text message, or a mesh frame to send
     if(status->smsTxRequest == SMS_TX_REQUEST_M17)
     {
         status->smsTxRequest = SMS_TX_REQUEST_NONE;
@@ -468,7 +495,8 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
                 // Text messages, in Packet Mode
                 bool packet = (streamType.fields.dataMode == DATAMODE_PACKET);
                 if((type == FrameType::PACKET) && packet && canMatch && callMatch
-                   && sms && sms->addFrame(decoder.getPacketFrame()))
+                   && sms && sms->addFrame(decoder.getPacketFrame())
+                   && !meshReceive(sms->text()))
                     smsReceived(status, src, dst);
 
                 // Open audio path only for a voice stream to us, on our CAN
@@ -499,8 +527,13 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
     locked = lock;
     status->rxActivity = locked;
 
+    // A mesh frame whose time has come: through the request below
+    if(mesh && (mesh_poll(mesh.get(), getTick()) > 0))
+        status->smsTxRequest = SMS_TX_REQUEST_M17;
+
     // PTT, or a text message to send: through OFF to TX
-    bool smsRequest = (status->smsTxRequest == SMS_TX_REQUEST_M17);
+    bool smsRequest = (status->smsTxRequest == SMS_TX_REQUEST_M17)
+                   || (status->smsTxRequest == SMS_TX_REQUEST_M17_MESH);
     #ifdef CONFIG_M17_BUSY_WAIT
     if(smsRequest && waitForChannel(status, lock))
         smsRequest = false;
@@ -681,8 +714,18 @@ bool OpMode_M17::startSms(rtxStatus_t *const status)
         return false;
 
 #ifdef CONFIG_M17
-    smsFrameCount  = sms->encode(state.m17SmsText, smsFrames);
-    smsDestination = M17::Callsign(state.m17SmsDestination);
+    if(meshTxPending)
+    {
+        // A wrapped mesh frame, to everybody
+        smsFrameCount  = sms->encode(meshTxText, smsFrames);
+        smsDestination = M17::Callsign();
+        meshTxPending  = false;
+    }
+    else
+    {
+        smsFrameCount  = sms->encode(state.m17SmsText, smsFrames);
+        smsDestination = M17::Callsign(state.m17SmsDestination);
+    }
 #else
     // Built without the M17 mode: no message to send
     smsFrameCount = 0;
@@ -758,6 +801,128 @@ void OpMode_M17::packetTxState(rtxStatus_t *const status)
     startRx  = true;
     status->opStatus = OFF;
     status->smsTxGeneration++;
+}
+
+void OpMode_M17::meshUpdate(rtxStatus_t *const status)
+{
+    meshStatus = status;
+    if(!mesh)
+        return;
+
+    // The station ID is the own DMR ID; without one nothing is answered
+    const uint32_t id = state.settings.dmr_id & MESH_ID_MAX;
+    const struct mesh_config config = {
+        id,
+        (state.settings.meshRelay != 0) && (id != 0),
+        (state.settings.meshAck != 0) && (id != 0),
+        state.settings.meshTtl,
+    };
+    mesh_configure(mesh.get(), &config);
+}
+
+bool OpMode_M17::meshReceive(const char *text)
+{
+    uint8_t frame[MESH_WRAP_FRAME_MAX];
+
+    if(strncmp(text, MESH_WRAP_PREFIX, 2) != 0)
+        return false;
+
+    // Heard on the air: nothing is relayed or answered with TX disabled
+    const int length = mesh_unwrap(text, frame);
+    if(mesh && (length > 0))
+        mesh_receive(mesh.get(), frame, length, getTick());
+
+    return true;
+}
+
+bool OpMode_M17::meshSendMessage(rtxStatus_t *const status)
+{
+#ifdef CONFIG_M17
+    if(!mesh || (status->txDisable != 0))
+        return false;
+
+    // A recipient ID, or none for everybody
+    char *end = nullptr;
+    unsigned long id = strtoul(state.m17SmsDestination, &end, 10);
+    const bool unicast = (end != state.m17SmsDestination) && (*end == '\0')
+                      && (id > 0) && (id < MESH_BROADCAST);
+    if(!unicast)
+        id = MESH_BROADCAST;
+
+    const size_t length = strnlen(state.m17SmsText, MESH_WRAP_TEXT_MAX);
+    if(length == 0)
+        return false;
+
+    // Unicast asks an acknowledgement, which the other radio may refuse
+    return mesh_send(mesh.get(), id, state.m17SmsText, length, unicast) == 0;
+#else
+    (void) status;
+    return false;
+#endif
+}
+
+int OpMode_M17::meshOpSend(void *context, const uint8_t *data, size_t length)
+{
+    OpMode_M17 *self = static_cast<OpMode_M17 *>(context);
+
+    if(self->meshTxPending)
+        return -EBUSY;
+
+    if(mesh_wrap(data, length, self->meshTxText) < 0)
+        return -EINVAL;
+
+    self->meshTxPending = true;
+    return 0;
+}
+
+uint32_t OpMode_M17::meshOpRandom(void *context)
+{
+    (void) context;
+    return static_cast<uint32_t>(rand()) ^ static_cast<uint32_t>(getTick());
+}
+
+bool OpMode_M17::meshOpTxAllowed(void *context)
+{
+    OpMode_M17 *self = static_cast<OpMode_M17 *>(context);
+    const rtxStatus_t *status = self->meshStatus;
+
+    // Never with TX disabled, over another message, or with a signal heard
+    return (status != nullptr) && (status->txDisable == 0)
+        && !self->packetTx && !self->meshTxPending && !self->locked
+        && (status->smsTxRequest == SMS_TX_REQUEST_NONE);
+}
+
+void OpMode_M17::meshOpDeliver(void *context, const struct mesh_frame *frame)
+{
+    OpMode_M17 *self = static_cast<OpMode_M17 *>(context);
+    rtxStatus_t *status = self->meshStatus;
+    char *text = status->smsRxText;
+    const size_t size = sizeof(status->smsRxText);
+
+    status->smsRxSource      = frame->source;
+    status->smsRxDestination = frame->destination;
+    status->smsRxTransport   = SMS_TRANSPORT_MESH;
+    memset(status->smsRxSourceCall, 0, sizeof(status->smsRxSourceCall));
+    memset(status->smsRxDestinationCall, 0,
+           sizeof(status->smsRxDestinationCall));
+
+    if(frame->flags & MESH_FLAG_ACK)
+    {
+        const unsigned acked = (frame->text[0] << 8) | frame->text[1];
+        snprintf(text, size, "ACK of #%u (%uh)", acked, frame->hops);
+    }
+    else
+    {
+        // Hops made: "(2h)" after the text, nothing for a direct message
+        snprintf(text, size, "%.*s", frame->length, (const char *) frame->text);
+        if(frame->hops > 0)
+        {
+            const size_t used = strlen(text);
+            snprintf(text + used, size - used, " (%uh)", frame->hops);
+        }
+    }
+
+    status->smsRxGeneration++;
 }
 
 void OpMode_M17::smsReceived(rtxStatus_t *const status, const char *src,

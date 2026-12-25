@@ -61,6 +61,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/scan.c',
                'openrtx/src/core/scan_skip.c',
                'openrtx/src/core/dualwatch.c',
+               'openrtx/src/core/mesh.c',
                'openrtx/src/core/bandplan.c',
                'openrtx/src/core/datetime.c',
                'openrtx/src/core/openrtx.c',
@@ -1862,6 +1863,10 @@ dualwatch_test = executable('dualwatch_test',
                       sources : unit_test_src + ['tests/unit/dualwatch.cpp'],
                       kwargs  : unit_test_opts)
 
+mesh_test = executable('mesh_test',
+                       sources : unit_test_src + ['tests/unit/mesh.cpp'],
+                       kwargs  : unit_test_opts)
+
 tx_power_test = executable('tx_power_test',
                            sources : unit_test_src + ['tests/unit/tx_power.cpp'],
                            kwargs  : unit_test_opts)
@@ -1947,6 +1952,7 @@ test('GPS Grid Test', gps_grid_test)
 test('Fox Hunt Test', foxhunt_test)
 test('Scan Engine Test', scan_test)
 test('Dual Watch Test', dualwatch_test)
+test('Mesh messaging Test', mesh_test)
 test('POCSAG codec Test', pocsag_test)
 test('RTTY encoder Test', rtty_test)
 test('RTTY SMS framing Test', rtty_sms_test)

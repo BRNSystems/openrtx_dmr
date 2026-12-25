@@ -1331,6 +1331,9 @@ static const char *smsMenuItems[] = {
     "SSTV Keep",     // Drawn from currentLanguage->sstvKeep
     "SSTV Pictures", // Drawn from currentLanguage->sstvPictures
 #endif
+#ifdef CONFIG_M17
+    "Mesh relay", "Mesh ACK", "Mesh hops",
+#endif
 #if defined(CONFIG_DMR) && defined(CONFIG_GPS)
     "DMR: Send Position",
 #endif
@@ -1377,6 +1380,25 @@ static int _ui_getSmsMenuItem(char *buf, uint8_t max_len, uint8_t index)
         return 0;
     }
 #endif
+#ifdef CONFIG_M17
+    if (index == SMS_MENU_MESH_RELAY) {
+        sniprintf(buf, max_len, "%s: %s", smsMenuItems[index],
+                  state.settings.meshRelay ? currentLanguage->on :
+                                             currentLanguage->off);
+        return 0;
+    }
+    if (index == SMS_MENU_MESH_ACK) {
+        sniprintf(buf, max_len, "%s: %s", smsMenuItems[index],
+                  state.settings.meshAck ? currentLanguage->on :
+                                           currentLanguage->off);
+        return 0;
+    }
+    if (index == SMS_MENU_MESH_TTL) {
+        sniprintf(buf, max_len, "%s: %u", smsMenuItems[index],
+                  (unsigned)state.settings.meshTtl);
+        return 0;
+    }
+#endif
     sniprintf(buf, max_len, "%s", smsMenuItems[index]);
     return 0;
 }
@@ -1398,6 +1420,8 @@ static const char *_ui_smsTransportName(const uint8_t transport)
             return "APRS text";
         case SMS_TRANSPORT_M17:
             return "M17";
+        case SMS_TRANSPORT_MESH:
+            return "Mesh (M17)";
         case SMS_TRANSPORT_DMR:
             return "DMR";
         case SMS_TRANSPORT_DMR_STANDARD:
@@ -1512,6 +1536,8 @@ static void _ui_smsInboxItem(const struct sms_history_entry *entry, char *buf,
         sniprintf(buf, max_len, "APRS from %s", entry->source_call);
     else if (entry->transport == SMS_TRANSPORT_M17)
         sniprintf(buf, max_len, "M17 from %s", entry->source_call);
+    else if (entry->transport == SMS_TRANSPORT_MESH)
+        sniprintf(buf, max_len, "Mesh from %lu", (unsigned long)entry->source);
     else if (sms_history_dmrFormat(entry->transport) >= 0)
         sniprintf(buf, max_len, "DMR from %lu", (unsigned long)entry->source);
     else if ((entry->transport == SMS_TRANSPORT_RTTY) && (entry->source != 0U))
@@ -1646,6 +1672,7 @@ void _ui_drawSmsRead(ui_state_t *ui_state)
               entry->transport == SMS_TRANSPORT_APRS ? "APRS Message" :
               (sms_history_dmrFormat(entry->transport) >= 0) ? "DMR Message" :
               entry->transport == SMS_TRANSPORT_M17  ? "M17 Message" :
+              entry->transport == SMS_TRANSPORT_MESH ? "Mesh Message" :
                                                        "POCSAG Page");
     if ((entry->transport == SMS_TRANSPORT_APRS)
         || (entry->transport == SMS_TRANSPORT_M17))
@@ -1653,6 +1680,7 @@ void _ui_drawSmsRead(ui_state_t *ui_state)
                         theme_color(THEME_TEXT), _ui_lineWidth(), "%s > %s",
                         entry->source_call, entry->destination_call);
     else if (((entry->transport == SMS_TRANSPORT_RTTY)
+              || (entry->transport == SMS_TRANSPORT_MESH)
               || (sms_history_dmrFormat(entry->transport) >= 0))
              && (entry->source != 0U))
         gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_CENTER,

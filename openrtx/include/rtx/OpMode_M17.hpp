@@ -15,6 +15,7 @@
 #include "protocols/M17/SmsPacket.hpp"
 #include "protocols/M17/Bert.hpp"
 #include "core/audio_path.h"
+#include "core/mesh.h"
 #include "OpMode.hpp"
 #include <array>
 #include <memory>
@@ -129,6 +130,34 @@ private:
     void txState(rtxStatus_t *const status);
 
     /**
+     * Give the mesh layer the settings in force and the status to work on.
+     *
+     * @param status: current RTX status.
+     */
+    void meshUpdate(rtxStatus_t *const status);
+
+    /**
+     * Pass a received text to the mesh layer.
+     *
+     * @return true if the text was a wrapped mesh frame, handled here.
+     */
+    bool meshReceive(const char *text);
+
+    /**
+     * Send the messenger's text as a mesh message.
+     *
+     * @param status: current RTX status.
+     * @return true if the frame is ready to send.
+     */
+    bool meshSendMessage(rtxStatus_t *const status);
+
+    /// struct mesh_ops, context is the OpMode.
+    static int meshOpSend(void *context, const uint8_t *data, size_t length);
+    static uint32_t meshOpRandom(void *context);
+    static bool meshOpTxAllowed(void *context);
+    static void meshOpDeliver(void *context, const struct mesh_frame *frame);
+
+    /**
      * Prepare the transmission of the messenger's text message.
      *
      * @param status: current RTX status.
@@ -240,6 +269,10 @@ private:
     size_t smsFrameCount;              ///< Packet frames of the message sent
     size_t smsFrameIndex;              ///< Next packet frame to send
     bool packetTx;                     ///< Sending a text message
+    std::unique_ptr<struct mesh> mesh; ///< Mesh messages, while enabled
+    rtxStatus_t *meshStatus;           ///< Status the mesh callbacks work on
+    char meshTxText[MESH_WRAP_SIZE];   ///< Wrapped mesh frame to send
+    bool meshTxPending;                ///< meshTxText is the next message
     char lastHeard[10];                ///< Source of the last valid LSF
     #ifdef CONFIG_M17_BERT
     M17::Bert bert;                    ///< BERT pattern and counters
