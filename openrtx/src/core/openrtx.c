@@ -23,6 +23,7 @@
 #include "core/fs.h"
 #include "core/log.h"
 #include "core/gpx_log.h"
+#include "core/msg_contacts.h"
 #endif
 #ifdef CONFIG_EVENT_LOG
 #include "core/eventlog.h"
@@ -64,6 +65,11 @@ void openrtx_init()
     if ((fsRet == 0) && (ookPresets_migrate(&state.settings) == 0))
         log_write(LOG_LEVEL_INFO, "ook", "presets written to a file");
     ookPresets_activate(state.settings.ook_selected_profile);
+    #endif
+    #ifdef CONFIG_SMS_HISTORY
+    // The text modes' messages left the settings for the messenger
+    if ((fsRet == 0) && (msgQuick_import(&state.settings) == 0))
+        log_write(LOG_LEVEL_INFO, "msg", "texts added to the quick texts");
     #endif
     #if defined(CONFIG_POCSAG) && defined(CONFIG_DATA_RX)
     pocsagRx_init();
