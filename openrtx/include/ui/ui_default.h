@@ -273,6 +273,7 @@ enum scopeSettingsItems {
     SC_KEEP_FIRST,
     SC_DECAY,
     SC_RANGE,
+    SC_PEAKS_OFF,
 #endif
 #ifdef CONFIG_FOX_HUNT
     SC_FOX_BEEP,

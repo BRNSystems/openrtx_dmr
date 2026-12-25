@@ -264,3 +264,44 @@ TEST_CASE("Scope wraps between the bands", "[scope]")
         REQUIRE(sweep.wrapHz == 0);
     }
 }
+
+TEST_CASE("Scope span presets", "[scope]")
+{
+    uint8_t step = SCOPE_STEP_DEFAULT;
+    uint8_t bins = SCOPE_BINS_DEFAULT;
+
+    REQUIRE(scope_presetCount() == 4);
+
+    SECTION("the default geometry steps to the next preset")
+    {
+        REQUIRE(scope_presetNext(&step, &bins) == 2);
+        REQUIRE(scope_stepHz(step) == 25000);
+        REQUIRE(scope_binCount(bins) == 128);
+    }
+
+    SECTION("the presets go round")
+    {
+        for (uint8_t i = 0; i < scope_presetCount(); i++)
+            scope_presetNext(&step, &bins);
+        REQUIRE(step == SCOPE_STEP_DEFAULT);
+        REQUIRE(bins == SCOPE_BINS_DEFAULT);
+    }
+
+    SECTION("a geometry that is no preset goes to the first one")
+    {
+        step = 0;
+        bins = 2;
+        REQUIRE(scope_presetNext(&step, &bins) == 0);
+        REQUIRE(scope_stepHz(step) == 6250);
+        REQUIRE(scope_binCount(bins) == 32);
+    }
+
+    SECTION("every preset is a valid geometry")
+    {
+        for (uint8_t i = 0; i < scope_presetCount(); i++) {
+            scope_presetNext(&step, &bins);
+            REQUIRE(step < scope_stepCount());
+            REQUIRE(bins < scope_binCountCount());
+        }
+    }
+}

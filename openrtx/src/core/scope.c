@@ -45,6 +45,22 @@ static const int8_t topDbm[] = {
     -67,
 };
 
+/**
+ * A span preset: indices into stepsHz and binCounts.
+ */
+struct scopePreset {
+    uint8_t step; ///< Index into stepsHz.
+    uint8_t bins; ///< Index into binCounts.
+};
+
+// 200 kHz, 800 kHz (the default geometry), 3.2 MHz and 12.8 MHz wide
+static const struct scopePreset presets[] = {
+    { .step = 1, .bins = 0 },
+    { .step = SCOPE_STEP_DEFAULT, .bins = SCOPE_BINS_DEFAULT },
+    { .step = 4, .bins = 2 },
+    { .step = 6, .bins = 2 },
+};
+
 /*
  * A band of the radio, as scope_inBand() tests it: low included, high not.
  */
@@ -254,4 +270,25 @@ uint16_t scope_barHeight(const int8_t level, const int8_t top,
         above = span;
 
     return (uint16_t)((above * height + (span / 2)) / span);
+}
+
+uint8_t scope_presetCount(void)
+{
+    return ARRAY_SIZE(presets);
+}
+
+uint8_t scope_presetNext(uint8_t *step, uint8_t *bins)
+{
+    uint8_t next = 0;
+
+    for (size_t i = 0; i < ARRAY_SIZE(presets); i++) {
+        if ((presets[i].step == *step) && (presets[i].bins == *bins)) {
+            next = (uint8_t)((i + 1) % ARRAY_SIZE(presets));
+            break;
+        }
+    }
+
+    *step = presets[next].step;
+    *bins = presets[next].bins;
+    return next;
 }

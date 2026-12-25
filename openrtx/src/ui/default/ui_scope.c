@@ -116,6 +116,27 @@ static void toggleListen(const struct scopeView *view, bool *sync_rtx)
     retune(view, sync_rtx);
 }
 
+/*
+ * Put the marker on the strongest bin, of the peak hold when it is shown so
+ * a signal that comes and goes is found too, and re-centre on it.
+ */
+static void recenterStrongest(struct scopeView *view,
+                              const ui_state_t *ui_state, bool *sync_rtx)
+{
+    const int8_t *level = view->peak;
+
+    if (state.settings.scopePeaksOff)
+        level = view->sweep.level;
+
+    const int strongest = scope_strongest(level, view->sweep.bins);
+
+    if (strongest < 0)
+        return;
+
+    view->marker = (uint8_t)strongest;
+    recenter(view, ui_state, sync_rtx);
+}
+
 static void moveMarker(struct scopeView *view, const int8_t delta)
 {
     const int16_t next = (int16_t)view->marker + delta;
@@ -206,6 +227,16 @@ void _ui_scopeKey(ui_state_t *ui_state, const kbd_msg_t msg, bool *sync_rtx)
     } else if (msg.keys & KEY_ENTER) {
         if (view->hasSweep)
             recenter(view, ui_state, sync_rtx);
+    } else if (msg.keys & KEY_2) {
+        if (view->hasSweep)
+            recenterStrongest(view, ui_state, sync_rtx);
+    } else if (msg.keys & KEY_5) {
+        uint8_t step = state.settings.scopeStep;
+        uint8_t bins = state.settings.scopeBins;
+        scope_presetNext(&step, &bins);
+        state.settings.scopeStep = step;
+        state.settings.scopeBins = bins;
+        changeGeometry(view, sync_rtx);
     } else if (msg.keys & KEY_HASH) {
         if (view->hasSweep)
             toggleListen(view, sync_rtx);
@@ -381,6 +412,9 @@ static void drawBars(const struct scopeView *view, const int16_t top,
             point_t pos = { x, (int16_t)(bottom - bar) };
             gfx_drawRect(pos, px, bar, barColor, true);
         }
+
+        if (last_state.settings.scopePeaksOff)
+            continue;
 
         const uint16_t peak = scope_barHeight(view->peak[i], full, height);
         if (peak > 0) {
