@@ -72,7 +72,13 @@ int pthread_create(pthread_t *pthread, const pthread_attr_t *attr,
         // Swap unix-based priority back to the miosix one.
         priority=(PRIORITY_MAX-1)-prio;
     }
-    Thread *result=Thread::create(start,stacksize,priority,arg,opt);
+    Thread *result;
+    // OpenRTX: memory from pthread_attr_setstack(), kept by the caller
+    if((attr!=NULL) && (attr->stackaddr!=NULL))
+        result=Thread::createInMemory(start,attr->stackaddr,stacksize,
+                                      priority,arg,opt);
+    else
+        result=Thread::create(start,stacksize,priority,arg,opt);
     if(result==0) return EAGAIN;
     *pthread=reinterpret_cast<pthread_t>(result);
     return 0;
@@ -110,6 +116,7 @@ int pthread_attr_init(pthread_attr_t *attr)
     //We only use three fields of pthread_attr_t so initialize only these
     attr->detachstate=PTHREAD_CREATE_JOINABLE;
     attr->stacksize=STACK_DEFAULT_FOR_PTHREAD;
+    attr->stackaddr=NULL;
     //Default priority level is one above minimum.
     attr->schedparam.sched_priority=PRIORITY_MAX-1-MAIN_PRIORITY;
     return 0;
@@ -144,6 +151,21 @@ int pthread_attr_getstacksize(const pthread_attr_t *attr, size_t *stacksize)
 int pthread_attr_setstacksize(pthread_attr_t *attr, size_t stacksize)
 {
     if(stacksize<STACK_MIN) return EINVAL;
+    attr->stacksize=stacksize;
+    return 0;
+}
+
+/*
+ * OpenRTX: the thread runs in memory the caller keeps, of stacksize bytes:
+ * its stack, and the Thread and watermark too (Thread::createInMemory()),
+ * so the stack is a little smaller than stacksize.
+ */
+int pthread_attr_setstack(pthread_attr_t *attr, void *stackaddr,
+                          size_t stacksize)
+{
+    if(stackaddr==NULL) return EINVAL;
+    if(stacksize<Thread::threadMemorySize(STACK_MIN)) return EINVAL;
+    attr->stackaddr=stackaddr;
     attr->stacksize=stacksize;
     return 0;
 }

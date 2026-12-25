@@ -187,7 +187,13 @@ void startKernel()
 
     // Create the idle and main thread
     Thread *main;
-    main=Thread::doCreate(mainLoader,MAIN_STACK_SIZE,nullptr,Thread::DEFAULT,true);
+    // OpenRTX: static, so on STM32F4 in the core-coupled RAM, not the heap
+    alignas(8) static unsigned char mainMemory[
+        ((WATERMARK_LEN+CTXSAVE_ON_STACK+MAIN_STACK_SIZE
+          +CTXSAVE_STACK_ALIGNMENT-1)/CTXSAVE_STACK_ALIGNMENT)
+        *CTXSAVE_STACK_ALIGNMENT+sizeof(Thread)];
+    main=Thread::doCreate(mainLoader,MAIN_STACK_SIZE,nullptr,Thread::DEFAULT,
+                          true,mainMemory,sizeof(mainMemory));
     if(main==nullptr) errorHandler(OUT_OF_MEMORY);
     
     // Add them to the scheduler
@@ -297,15 +303,42 @@ Memory layout for a thread
 	|------------------------|<-- base, watermark
 */
 
+/*
+ * OpenRTX: the part of create() and createInMemory() after the Thread
+ * exists: add it to the scheduler.
+ */
+static Thread *addThread(Thread *thread, Priority priority);
+
 Thread *Thread::create(void *(*startfunc)(void *), unsigned int stacksize,
 					Priority priority, void *argv, unsigned short options)
 {
     //Check to see if input parameters are valid
     if(priority.validate()==false || stacksize<STACK_MIN) return NULL;
-    
+
     Thread *thread=doCreate(startfunc,stacksize,argv,options,false);
     if(thread==NULL) return NULL;
-    
+    return addThread(thread,priority);
+}
+
+Thread *Thread::createInMemory(void *(*startfunc)(void *), void *memory,
+                    unsigned int memorySize, Priority priority, void *argv,
+                    unsigned short options)
+{
+    if(priority.validate()==false) return NULL;
+    if(memorySize<threadMemorySize(STACK_MIN)) return NULL;
+
+    //The stack is what the watermark, the context and the Thread leave
+    unsigned int stacksize=memorySize-sizeof(Thread)-WATERMARK_LEN
+                          -CTXSAVE_ON_STACK;
+    stacksize-=stacksize%CTXSAVE_STACK_ALIGNMENT;
+    Thread *thread=doCreate(startfunc,stacksize,argv,options,false,memory,
+                            memorySize);
+    if(thread==NULL) return NULL;
+    return addThread(thread,priority);
+}
+
+static Thread *addThread(Thread *thread, Priority priority)
+{
     //Add thread to thread list
     {
         //Handling the list of threads, critical section is required
@@ -313,9 +346,7 @@ Thread *Thread::create(void *(*startfunc)(void *), unsigned int stacksize,
         if(Scheduler::PKaddThread(thread,priority)==false)
         {
             //Reached limit on number of threads
-            unsigned int *base=thread->watermark;
-            thread->~Thread();
-            free(base); //Delete ALL thread memory
+            Thread::destroy(thread); //Delete ALL thread memory
             return NULL;
         }
     }
@@ -590,29 +621,60 @@ int Thread::getStackSize()
     return getCurrentThread()->stacksize;
 }
 
-Thread *Thread::doCreate(void*(*startfunc)(void*) , unsigned int stacksize,
-                      void* argv, unsigned short options, bool defaultReent)
+/*
+ * OpenRTX: the watermark, the context saved on the stack and the stack,
+ * rounded up to the platform's stack alignment.
+ */
+static unsigned int fullStackSizeOf(unsigned int stacksize)
 {
     unsigned int fullStackSize=WATERMARK_LEN+CTXSAVE_ON_STACK+stacksize;
-    
+
     //Align fullStackSize to the platform required stack alignment
     fullStackSize+=CTXSAVE_STACK_ALIGNMENT-1;
     fullStackSize/=CTXSAVE_STACK_ALIGNMENT;
     fullStackSize*=CTXSAVE_STACK_ALIGNMENT;
-    
+    return fullStackSize;
+}
+
+unsigned int Thread::threadMemorySize(unsigned int stacksize)
+{
+    return fullStackSizeOf(stacksize)+sizeof(Thread);
+}
+
+void Thread::destroy(Thread *thread)
+{
+    //Call destructor manually because of placement new
+    unsigned int *base=thread->watermark;
+    bool userMemory=thread->userMemory;
+    thread->~Thread();
+    if(userMemory==false) free(base);
+}
+
+Thread *Thread::doCreate(void*(*startfunc)(void*) , unsigned int stacksize,
+                      void* argv, unsigned short options, bool defaultReent,
+                      void *memory, unsigned int memorySize)
+{
+    unsigned int fullStackSize=fullStackSizeOf(stacksize);
+
     //Allocate memory for the thread, return if fail
-    unsigned int *base=static_cast<unsigned int*>(malloc(sizeof(Thread)+
-            fullStackSize));
-    if(base==NULL) return NULL;
-    
+    unsigned int *base;
+    if(memory!=nullptr)
+    {
+        if(memorySize<threadMemorySize(stacksize)) return NULL;
+        base=static_cast<unsigned int*>(memory);
+    } else {
+        base=static_cast<unsigned int*>(malloc(sizeof(Thread)+fullStackSize));
+        if(base==NULL) return NULL;
+    }
+
     //At the top of thread memory allocate the Thread class with placement new
     void *threadClass=base+(fullStackSize/sizeof(unsigned int));
     Thread *thread=new (threadClass) Thread(base,stacksize,defaultReent);
-    
+    thread->userMemory=(memory!=nullptr);
+
     if(thread->cReentrancyData==nullptr)
     {
-         thread->~Thread();
-         free(base); //Delete ALL thread memory
+         Thread::destroy(thread); //Delete ALL thread memory
          return NULL;
     }
 
@@ -759,9 +821,7 @@ Thread *Thread::createUserspace(void *(*startfunc)(void *), void *argv,
         if(Scheduler::PKaddThread(thread,MAIN_PRIORITY)==false)
         {
             //Reached limit on number of threads
-            base=thread->watermark;
-            thread->~Thread();
-            free(base); //Delete ALL thread memory
+            Thread::destroy(thread); //Delete ALL thread memory
             return NULL;
         }
     }
