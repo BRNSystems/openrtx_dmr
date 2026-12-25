@@ -123,5 +123,8 @@ const stringsTable_t englishStrings =
     .bootloader        = "Bootloader",
     .bootloaderNote    = "Stays in DFU until flashed",
     .pressEnterAgain   = "Press Enter again",
+    .noHelp            = "No help",
+    .keyMap            = "Key map",
+    .choices           = "Choices",
 };
 #endif  // ENGLISHSTRINGS_H

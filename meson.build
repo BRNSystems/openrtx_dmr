@@ -136,6 +136,7 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_scope_settings.c',
                   'openrtx/src/ui/default/ui_recorder.c',
                   'openrtx/src/ui/default/ui_settings_list.c',
+                  'openrtx/src/ui/default/ui_help.c',
                   'openrtx/src/ui/default/ui_scan.c',
                   'openrtx/src/ui/default/ui_dual.c',
                   'openrtx/src/ui/default/ui_strings.c']

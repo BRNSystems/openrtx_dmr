@@ -345,7 +345,8 @@ const char *menu_items[] =
 #endif
     "Settings",
     "Info",
-    "About"
+    "About",
+    "Help",
 };
 
 const char *settings_items[] =
@@ -3713,6 +3714,15 @@ static void _ui_updateFSMStep(bool *sync_rtx)
             *sync_rtx = true;
         }
 
+        // A help page takes the keys until Esc; # held opens one
+        if (_ui_helpOpen()) {
+            _ui_helpKey(msg);
+            return;
+        }
+        if (msg.long_press && (msg.keys == KEY_HASH) && !ui_state.edit_mode
+            && (_ui_menuEntryHelp(&ui_state, state.ui_screen) == 0))
+            return;
+
         int priorUIScreen = state.ui_screen;
         switch(state.ui_screen)
         {
@@ -4285,6 +4295,9 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                     _ui_menuUp(menu_num);
                 else if(msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT)
                     _ui_menuDown(menu_num);
+                else if((msg.keys & KEY_ENTER)
+                        && (ui_state.menu_selected == M_HELP))
+                    _ui_helpShowKeys();
                 else if(msg.keys & KEY_ENTER)
                 {
                     switch(ui_state.menu_selected)
@@ -6657,8 +6670,10 @@ bool ui_updateGUI()
         _ui_calculateLayout(&layout);
         layout_ready = true;
     }
-    // Draw current GUI page
-    switch(last_state.ui_screen)
+    // Draw current GUI page, or the help page over it
+    if (_ui_helpOpen())
+        _ui_drawHelp();
+    else switch(last_state.ui_screen)
     {
         // VFO main screen
         case MAIN_VFO:

@@ -128,6 +128,9 @@ typedef struct
     const char* bootloader;
     const char* bootloaderNote;
     const char* pressEnterAgain;
+    const char* noHelp;
+    const char* keyMap;
+    const char* choices;
 }
 stringsTable_t;
 
