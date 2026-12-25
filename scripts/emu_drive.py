@@ -7,7 +7,8 @@
 # Drive the Linux emulator over the host link. Steps: KEY or KEY+KEY (a press),
 # long:KEY, hold:KEY:SECS, sleep:SECS, put:/path:text (backslash-n for a
 # newline), shot
-# (MONI+F1, the newest /screens picture as shotNN.png), cli:<rtxctl args>
+# (MONI+F1, the newest /screens picture as shotNN.png), emu:<console command>
+# (emu:ptt toggles PTT), cli:<rtxctl args>
 # (@last = the newest recording in /rec), recget (it, into out-dir).
 import struct, sys, time, os
 sys.path.insert(0, sys.argv[1] + "/scripts")
@@ -62,6 +63,11 @@ for step in steps:
         print("got", names[-1])
     elif step.startswith("long:"):
         keys(step[5:], True)
+    elif step.startswith("emu:"):
+        # A command of the emulator's console (emu:ptt toggles PTT)
+        with open("/tmp/emu_in", "w") as f:
+            f.write(step[4:] + "\n")
+        time.sleep(0.3)
     elif step.startswith("sleep:"):
         time.sleep(float(step[6:]))
     else:

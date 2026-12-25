@@ -14,10 +14,16 @@ W=$(cd "$1" && pwd); OUT=$(cd "$2" && pwd); shift 2
 python3 "$W/scripts/emu_tone.py" mic
 cd "$W/build_linux"
 export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
-(sleep 600 | ./openrtx_linux > "$OUT/emu.log" 2>&1) &
+# Its console reads /tmp/emu_in, written by the emu:CMD steps; the sleep
+# holds the FIFO open
+rm -f /tmp/emu_in; mkfifo /tmp/emu_in
+(sleep 600 > /tmp/emu_in &)
+(./openrtx_linux < /tmp/emu_in > "$OUT/emu.log" 2>&1) &
 for i in $(seq 1 50); do [ -e /tmp/openrtx_hostlink ] && break; sleep 0.2; done
 sleep 2
 cd "$W"
 python3 scripts/rtxctl.py fs-format --yes >> "$OUT/emu.log" 2>&1
 python3 scripts/emu_drive.py "$W" "$OUT" "$@"
 pkill openrtx_linux
+pkill -f "sleep 600"
+rm -f /tmp/emu_in
