@@ -192,7 +192,10 @@ Settings
 |   |-- Custom APC                  [CONFIG_MASTER_TX_POWER]
 |   |-- Low pwr trim                [CONFIG_MASTER_TX_POWER]
 |   |-- Pulse PA Hold               [CONFIG_OOK or CONFIG_CW]
-|   `-- Pulse PA Lead               [CONFIG_OOK or CONFIG_CW]
+|   |-- Pulse PA Lead               [CONFIG_OOK or CONFIG_CW]
+|   |-- Timer ends TX               [CONFIG_TX_STATUS] FM: Shown only / Ends TX
+|   |-- Timer alert                 [CONFIG_TX_STATUS] Off / 10 s / 30 s before
+|   `-- PTT toggle                  [CONFIG_TX_STATUS] FM: short press latches
 |-- RTTY                            [CONFIG_RTTY]
 |   |-- Message
 |   |-- SMS Mode
@@ -229,7 +232,9 @@ Settings
 |   `-- Any CC
 |-- FM
 |   |-- CTCSS Tone
-|   `-- CTCSS En.
+|   |-- CTCSS En.
+|   |-- Tone search                 [CONFIG_TONE_SEARCH] Enter: start / stop / use
+|   `-- Search sets                 [CONFIG_TONE_SEARCH] RX tone / RX and TX
 |-- Accessibility
 |   |-- Macro Latch
 |   |-- Voice
