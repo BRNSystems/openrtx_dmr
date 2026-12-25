@@ -75,6 +75,21 @@ void trace_alive(const enum traceThread thread);
 uint32_t trace_lastAlive(const enum traceThread thread);
 
 /**
+ * Mark the step of its loop a thread is in, so a stall says where the
+ * thread stopped. A store, like trace_alive().
+ *
+ * @param thread: the thread.
+ * @param step: a number the thread's code gives a meaning to.
+ */
+void trace_step(const enum traceThread thread, const uint8_t step);
+
+/**
+ * @param thread: the thread.
+ * @return the step it last marked in this boot, 0 if none.
+ */
+uint8_t trace_lastStep(const enum traceThread thread);
+
+/**
  * Text of the trace, one line per event, oldest first: the boot number, the
  * time since that boot and the text. Before the events, when first is 0, the
  * last heartbeat of the previous boot and of this one, and when each thread

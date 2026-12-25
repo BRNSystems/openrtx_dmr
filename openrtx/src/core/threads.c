@@ -71,6 +71,23 @@ THREAD_MEMORY(log_memory, LOG_THREAD_STKSIZE);
  */
 #define POWER_OFF_READINGS 20
 
+/*
+ * Steps of the UI thread's loop, marked with trace_step(), so a stall says
+ * where it stopped.
+ */
+enum uiStep
+{
+    UI_STEP_KEYS = 1,
+    UI_STEP_FSM,
+    UI_STEP_SETTINGS,
+    UI_STEP_FILES,
+    UI_STEP_SMS,
+    UI_STEP_PROMPTS,
+    UI_STEP_RTX,
+    UI_STEP_RENDER,
+    UI_STEP_SLEEP,
+};
+
 #ifdef CONFIG_WATCHDOG
 #include "peripherals/watchdog.h"
 
@@ -87,17 +104,37 @@ THREAD_MEMORY(log_memory, LOG_THREAD_STKSIZE);
  */
 #define THREAD_STALL_MS 10000
 
+static const char *const uiStepNames[] =
+{
+    "?", "keys", "fsm", "settings", "files", "sms", "prompts", "rtx",
+    "render", "sleep",
+};
+
 /*
- * Whether the UI or rtx thread has stopped: traced once, true from then on.
+ * Trace where a stalled thread stopped: the step of the UI loop.
+ */
+static void traceStallStep(const enum traceThread thread)
+{
+    const uint8_t step = trace_lastStep(thread);
+
+    if((thread == TRACE_UI) && (step < ARRAY_SIZE(uiStepNames)))
+        trace_event("ui was in %s", uiStepNames[step]);
+}
+
+/*
+ * Whether the UI or rtx thread has stopped, now. Each stall is traced with
+ * the step it stopped in, and so is its end: a thread that comes back
+ * before the watchdog fires (a long flash write) lets the kicks resume.
  */
 static bool threadStalled(const long long now)
 {
     static const enum traceThread watched[] = { TRACE_UI, TRACE_RTX, };
     static const char *const names[] = { "ui", "rtx", };
-    static bool stalled = false;
+    static bool stalledThread[ARRAY_SIZE(watched)];
+    bool stalled = false;
 
-    if(stalled || (now < THREAD_STALL_MS))
-        return stalled;
+    if(now < THREAD_STALL_MS)
+        return false;
 
     for(size_t i = 0; i < ARRAY_SIZE(watched); i++)
     {
@@ -107,12 +144,21 @@ static bool threadStalled(const long long now)
          */
         const uint32_t last = trace_lastAlive(watched[i]);
         const int32_t idle = (int32_t) ((uint32_t) now - last);
-        if(idle >= THREAD_STALL_MS)
+        const bool idleNow = (idle >= THREAD_STALL_MS);
+
+        if(idleNow && !stalledThread[i])
         {
             trace_event("%s stalled, last %lu ms", names[i],
                         (unsigned long) last);
-            stalled = true;
+            traceStallStep(watched[i]);
         }
+        else if(!idleNow && stalledThread[i])
+        {
+            trace_event("%s back at %lu ms", names[i], (unsigned long) last);
+        }
+
+        stalledThread[i] = idleNow;
+        stalled = stalled || idleNow;
     }
 
     return stalled;
@@ -219,6 +265,7 @@ void *ui_threadFunc(void *arg)
     {
         time = getTick();
         trace_alive(TRACE_UI);
+        trace_step(TRACE_UI, UI_STEP_KEYS);
 
         if(input_scanKeyboard(&kbd_msg))
         {
@@ -242,6 +289,7 @@ void *ui_threadFunc(void *arg)
             break;
         }
 #endif
+        trace_step(TRACE_UI, UI_STEP_FSM);
         pthread_mutex_lock(&state_mutex);   // Lock r/w access to radio state
         ui_updateFSM(&sync_rtx);            // Update UI FSM
         ui_saveState();                     // Save local state copy
@@ -252,7 +300,9 @@ void *ui_threadFunc(void *arg)
             state.smsTxRequest = SMS_TX_REQUEST_NONE;
         }
         pthread_mutex_unlock(&state_mutex); // Unlock r/w access to radio state
+        trace_step(TRACE_UI, UI_STEP_SETTINGS);
         ui_flushSettings();
+        trace_step(TRACE_UI, UI_STEP_FILES);
     #ifdef CONFIG_FILE_TRANSFER
         // The files are the PC's while USB Files is shown
         #ifdef CONFIG_USB_MTP
@@ -260,13 +310,16 @@ void *ui_threadFunc(void *arg)
         #endif
             xfer_poll((uint32_t)getTick(), state.settings.fileRx);
     #endif
+        trace_step(TRACE_UI, UI_STEP_SMS);
     #ifdef CONFIG_SMS_HISTORY
         ui_flushSmsHistory();
     #endif
 
+        trace_step(TRACE_UI, UI_STEP_PROMPTS);
         vp_tick();                           // continue playing voice prompts in progress if any.
 
         // If synchronization needed take mutex and update RTX configuration
+        trace_step(TRACE_UI, UI_STEP_RTX);
         if(sync_rtx)
         {
             // The channel to receive: dual watch may look at the other side
@@ -402,6 +455,7 @@ void *ui_threadFunc(void *arg)
         }
 
         // Update UI and render on screen, if necessary
+        trace_step(TRACE_UI, UI_STEP_RENDER);
         if(ui_updateGUI() == true)
         {
             gfx_render();
@@ -411,6 +465,7 @@ void *ui_threadFunc(void *arg)
         }
 
         // 40Hz update rate for keyboard and UI
+        trace_step(TRACE_UI, UI_STEP_SLEEP);
         time += 25;
         sleepUntil(time);
     }

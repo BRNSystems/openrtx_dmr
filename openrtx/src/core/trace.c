@@ -51,6 +51,7 @@ struct traceRing {
 };
 
 static struct traceRing ring TRACE_KEPT;
+static uint8_t steps[TRACE_THREADS];
 static struct traceBeat previousBeat;         ///< Last beat before this boot.
 static uint32_t previousAlive[TRACE_THREADS]; ///< ring.alive before it.
 static bool previousValid;                    ///< A boot came before.
@@ -74,6 +75,7 @@ void trace_init(void)
 
     memset(&ring.beat, 0, sizeof(ring.beat));
     memset(ring.alive, 0, sizeof(ring.alive));
+    memset(steps, 0, sizeof(steps));
     trace_event("boot %u", ring.boot);
 }
 
@@ -101,12 +103,23 @@ void trace_beat(const uint16_t vbat, const uint32_t heapFree)
 
 void trace_alive(const enum traceThread thread)
 {
-    ring.alive[thread] = (uint32_t)getTick();
+    __atomic_store_n(&ring.alive[thread], (uint32_t)getTick(),
+                     __ATOMIC_RELAXED);
 }
 
 uint32_t trace_lastAlive(const enum traceThread thread)
 {
-    return ring.alive[thread];
+    return __atomic_load_n(&ring.alive[thread], __ATOMIC_RELAXED);
+}
+
+void trace_step(const enum traceThread thread, const uint8_t step)
+{
+    __atomic_store_n(&steps[thread], step, __ATOMIC_RELAXED);
+}
+
+uint8_t trace_lastStep(const enum traceThread thread)
+{
+    return __atomic_load_n(&steps[thread], __ATOMIC_RELAXED);
 }
 
 /*
@@ -229,6 +242,18 @@ void trace_alive(const enum traceThread thread)
 }
 
 uint32_t trace_lastAlive(const enum traceThread thread)
+{
+    (void)thread;
+    return 0;
+}
+
+void trace_step(const enum traceThread thread, const uint8_t step)
+{
+    (void)thread;
+    (void)step;
+}
+
+uint8_t trace_lastStep(const enum traceThread thread)
 {
     (void)thread;
     return 0;

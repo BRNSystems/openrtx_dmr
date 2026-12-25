@@ -20,11 +20,14 @@
 
 /*
  * Geometry: read and program in 16-byte units, cache one W25Q page, scan
- * 128 blocks per lookahead pass, move metadata after 500 erases.
+ * 1024 blocks per lookahead pass, move metadata after 500 erases. Each
+ * pass walks the whole volume: with 128 blocks, a 45 KB test file on
+ * a fragmented 16 MB volume took up to 14500 reads, with 1024 up to 2700
+ * (docs/progress/rate16k-stall.md).
  */
 #define IO_SIZE 16
 #define CACHE_SIZE 256
-#define LOOKAHEAD_SIZE 16
+#define LOOKAHEAD_SIZE 128
 #define BLOCK_CYCLES 500
 
 /**

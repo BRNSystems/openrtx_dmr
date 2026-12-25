@@ -1532,6 +1532,12 @@ unit_test_opts = {'c_args'             : linux_c_args,
 
 unit_test_src = linux_src + ui_src_default
 
+thread_watch_test = executable('thread_watch_test',
+                               sources : ['tests/unit/thread_watch.c',
+                                          'tests/unit/thread_watch.cpp',
+                                          'openrtx/src/core/trace.c'],
+                               kwargs : unit_test_opts)
+
 noise_squelch_test = executable('noise_squelch_test',
                                 sources : unit_test_src + ['tests/unit/noise_squelch.cpp'],
                                 kwargs  : unit_test_opts)
@@ -2077,6 +2083,7 @@ test('HR_C6000 Audio Drivers Test', c6000_audio_test)
 test('HR_C6000 I2S Audio Drivers Test', c6000_i2s_audio_test)
 test('Host Link Scope and Fox Hunt Test', hostlink_scope_test)
 test('Host Link KISS Test', hostlink_kiss_test)
+test('Thread Watch Test', thread_watch_test)
 test('File System Test', fs_test)
 test('Settings File Test', settings_file_test)
 test('Config File Test', config_file_test)

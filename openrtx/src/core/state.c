@@ -17,6 +17,7 @@
 #include "interfaces/nvmem.h"
 #include "interfaces/delays.h"
 #include "core/crc.h"
+#include "core/trace.h"
 #include "core/cps.h"
 #include "core/rssi.h"
 #include "core/scan.h"
@@ -37,6 +38,7 @@
 // Settings and VFO are saved once a change has been stable this long
 #define SETTINGS_SAVE_DELAY_MS 2000
 #define SETTINGS_CHECK_PERIOD_MS 500
+#define SETTINGS_SLOW_SAVE_MS 1000 ///< A save this long goes in the trace.
 
 #ifdef ENABLE_STDIO
 #include <stdio.h>
@@ -264,8 +266,14 @@ static int saveNow(const channel_t *vfo, const uint16_t crc)
     const uint8_t brightness = state.settings.brightness;
     if (brightness == 0)
         state.settings.brightness = 5;
+    const long long start = getTick();
     const int ret = saveSettingsAndVfo(vfo);
+    const long long took = getTick() - start;
     state.settings.brightness = brightness;
+
+    // The UI thread saves: a long save shows up as a UI stall
+    if (took >= SETTINGS_SLOW_SAVE_MS)
+        trace_event("settings save %ld ms %d", (long)took, ret);
 
     // Also on failure: retrying every check would erase the sector each time
     savedCrc = crc;
