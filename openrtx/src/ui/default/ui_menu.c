@@ -1758,9 +1758,11 @@ void _ui_drawSmsRead(ui_state_t *ui_state)
     char when[20];
 
     gfx_clearScreen();
-    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-              theme_color(THEME_TEXT), "%s",
-              _ui_msgTransportName(entry->transport));
+    _ui_printFitted(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+                    theme_color(THEME_TEXT), _ui_lineWidth(), "%s %u/%u",
+                    _ui_msgTransportName(entry->transport),
+                    ui_state->sms_inbox_selected + 1U,
+                    ui_state->sms_inbox_total);
 
     // A received page carries no sender: the RIC it was paged on
     const char *who = (!sent && (entry->transport == SMS_TRANSPORT_POCSAG)) ?

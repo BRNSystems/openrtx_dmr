@@ -4591,7 +4591,18 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 break;
 #endif
             case SMS_READ:
-                if (msg.keys & KEY_ENTER) {
+                // Up and down: the newer and the older message
+                if ((msg.keys & (KEY_UP | KNOB_LEFT | KEY_DOWN | KNOB_RIGHT))
+                    && (ui_state.sms_inbox_total > 1U)) {
+                    const uint16_t total = ui_state.sms_inbox_total;
+                    const uint16_t selected = ui_state.sms_inbox_selected;
+                    const bool newer = (msg.keys & (KEY_UP | KNOB_LEFT)) != 0;
+                    _ui_sms_inboxSelect(&ui_state,
+                                        newer ? ((selected + total - 1U) % total)
+                                              : ((selected + 1U) % total));
+                    ui_state.sms_history_selected =
+                        ui_state.sms_inbox_selected - ui_state.sms_inbox_first;
+                } else if (msg.keys & KEY_ENTER) {
                     _ui_msgReadActions(&ui_state);
                 } else if (msg.keys & KEY_ESC) {
                     state.ui_screen = SMS_INBOX;
