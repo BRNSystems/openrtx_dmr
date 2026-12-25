@@ -6,6 +6,7 @@
 
 #include "hwconfig.h"
 #include "core/hostlink.h"
+#include "core/trace.h"
 #include "core/hostlink_foxhunt.h"
 #include "core/hostlink_cps.h"
 #include "core/hostlink_fs.h"
@@ -542,6 +543,18 @@ static int cmdSstv(const uint8_t *arg, const size_t len, uint8_t *resp,
     (void)respLen;
     return -ENOTSUP;
 #endif
+}
+
+static int cmdTrace(const uint8_t *arg, const size_t len, uint8_t *resp,
+                    size_t *respLen)
+{
+    size_t count;
+
+    if (len != 1)
+        return -EINVAL;
+
+    *respLen = trace_report((char *)resp, HOSTLINK_FRAME_MAX, arg[0], &count);
+    return 0;
 }
 
 static int cmdCrashReport(uint8_t *resp, size_t *respLen)
@@ -1386,6 +1399,8 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
             return cmdBootloader();
         case HOSTLINK_CMD_CRASH_REPORT:
             return cmdCrashReport(resp, respLen);
+        case HOSTLINK_CMD_TRACE:
+            return cmdTrace(arg, len, resp, respLen);
         case HOSTLINK_CMD_STACKS:
             return cmdStacks(resp, respLen);
         case HOSTLINK_CMD_SET_RSSI_CAL:
