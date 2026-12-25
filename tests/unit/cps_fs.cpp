@@ -157,7 +157,7 @@ TEST_CASE("Codeplug file: a channel written in place", "[cps][fs]")
     REQUIRE(cpsFs_readChannel(&channel, 2) == 0);
     channel.rx_frequency = 145500000;
     REQUIRE(cpsFs_writeChannel(&channel, 2) == 0);
-    REQUIRE(cpsFs_writeChannel(&channel, 3) == -ENOENT);
+    REQUIRE(cpsFs_writeChannel(&channel, 4) == -ENOENT);
 
     REQUIRE(cpsFs_readChannel(&channel, 2) == 0);
     REQUIRE(channel.rx_frequency == 145500000);
@@ -210,15 +210,15 @@ TEST_CASE("Codeplug file: slots, contacts and zones written in place",
     contact.mode = OPMODE_DMR;
     contact.info.dmr.id = 91;
     REQUIRE(cpsFs_writeContact(&contact, 1) == 0);
-    REQUIRE(cpsFs_writeContact(&contact, 2) == -ENOENT);
+    REQUIRE(cpsFs_writeContact(&contact, 3) == -ENOENT);
     contact_t empty = {};
     REQUIRE(cpsFs_writeContact(&empty, 0) == 0);
     REQUIRE(cpsFs_readContact(&contact, 0) == -ENOENT);
     REQUIRE(cpsFs_readContact(&contact, 1) == 0);
     REQUIRE(contact.info.dmr.id == 91);
 
-    // Zone A shrinks to one channel and is renamed; it cannot grow back
-    // past its two, and zone B is not moved
+    // Zone A shrinks to one channel and is renamed, grows back into its
+    // two, then past them, which moves zone B
     bankHdr_t bank = {};
     strcpy(bank.name, "Zone C");
     bank.ch_count = 1;
@@ -234,11 +234,15 @@ TEST_CASE("Codeplug file: slots, contacts and zones written in place",
     const uint32_t three[] = { 0, 1, 2 };
     bank.ch_count = 2;
     REQUIRE(cpsFs_writeBank(&bank, three, 0) == 0);
-    bank.ch_count = 3;
-    REQUIRE(cpsFs_writeBank(&bank, three, 0) == -ENOSPC);
-    REQUIRE(cpsFs_writeBank(&bank, three, 2) == -ENOENT);
-
     struct fsInfo info;
     REQUIRE(fs_stat(CPS_FS_CODEPLUG, &info) == 0);
     REQUIRE(info.size == data.size());
+
+    bank.ch_count = 3;
+    REQUIRE(cpsFs_writeBank(&bank, three, 0) == 0);
+    REQUIRE(cpsFs_readBankData(0, 2) == 2);
+    REQUIRE(cpsFs_readBankData(1, 0) == 2);
+    REQUIRE(cpsFs_writeBank(&bank, three, 3) == -ENOENT);
+    REQUIRE(fs_stat(CPS_FS_CODEPLUG, &info) == 0);
+    REQUIRE(info.size == data.size() + sizeof(uint32_t));
 }
