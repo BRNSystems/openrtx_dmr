@@ -1319,6 +1319,12 @@ void _ui_m17BertKey(const kbd_msg_t msg, bool *sync_rtx);
 void _ui_drawM17Bert(void);
 #endif
 
+/**
+ * @return true when the settings and the VFO in memory are all stored, so
+ * Settings > Save Settings has nothing to do and is drawn grey.
+ */
+bool _ui_settingsSaved(void);
+
 #ifdef CONFIG_TX_STATUS
 /**
  * Length of a TX timer choice.
@@ -1327,12 +1333,6 @@ void _ui_drawM17Bert(void);
  * @return the timer, in seconds; 0 for Off.
  */
 uint16_t txstatus_timerS(const uint8_t index);
-
-/**
- * @return true when the settings and the VFO in memory are all stored, so
- * Settings > Save Settings has nothing to do and is drawn grey.
- */
-bool _ui_settingsSaved(void);
 
 /**
  * @return true while Settings > FM > Auto squelch listens to the noise.
