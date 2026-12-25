@@ -1176,6 +1176,13 @@ void radio_updateConfiguration()
      * to do and avoids code duplication.
      */
     if(radioStatus == RX) radio_enableRx();
+#if defined(CONFIG_OOK) || defined(CONFIG_CW)
+    // Re-entering TX would drop the PA in the middle of a mark and tune the
+    // synthesizer again: during a pulse train, which is the whole TX, the
+    // new configuration applies from the next TX
+    if (ookRunning)
+        return;
+#endif
     if(radioStatus == TX) radio_enableTx();
 }
 
