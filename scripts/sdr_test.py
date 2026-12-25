@@ -12,6 +12,7 @@ Keep to an ISM band (433.05-434.79 MHz) and low power. Examples:
     sdr_test.py capture --freq 433.5 --seconds 5 rx.npy
     sdr_test.py pocsag-rx rx.npy
     sdr_test.py fsk-check rx.npy     # level and deviation of a capture
+    sdr_test.py keying rx.npy        # CW/OOK: drift of each key-down
     sdr_test.py sstv-rx rx.npy --out pic.png --ref sent.png
     sdr_test.py sstv-tx --freq 433.5 picture.png
     m17_signal_tool -s "TEXT" sms.raw; sdr_test.py m17-tx sms.raw
@@ -514,6 +515,63 @@ def cmd_carrier(args) -> None:
     print(f"use --offset {off:.0f}")
 
 
+def keydowns(iq: np.ndarray) -> list:
+    """Key-down stretches of a keyed carrier at 1 ms resolution: 10 dB under
+    the peak, at least 30 ms long, as (start, end) sample indices."""
+    step = RATE // 1000
+    p = np.add.reduceat(np.abs(iq) ** 2, np.arange(0, len(iq), step)) / step
+    on = p > 0.1 * p.max()
+    marks = []
+    start = None
+    for i, keyed in enumerate(on):
+        if keyed and start is None:
+            start = i
+        elif not keyed and start is not None:
+            if i - start >= 30:
+                marks.append((start * step, i * step))
+            start = None
+    if (start is not None) and (len(on) - start >= 30):
+        marks.append((start * step, len(on) * step))
+    return marks
+
+
+def cmd_keying(args) -> None:
+    iq = np.load(args.file)
+    step = RATE // 1000
+    p = np.add.reduceat(np.abs(iq) ** 2, np.arange(0, len(iq), step)) / step
+    marks = keydowns(iq)
+    if not marks:
+        print("no key-down found")
+        return
+    on = np.zeros(len(p), dtype=bool)
+    for a, b in marks:
+        on[a // step:b // step] = True
+    span = slice(marks[0][0] // step, marks[-1][1] // step)
+    gaps = p[span][~on[span]]
+    if len(gaps):
+        depth = 10 * np.log10(np.median(p[span][on[span]])
+                              / (np.median(gaps) + 1e-20))
+        print(f"{len(marks)} key-downs, keying depth {depth:.1f} dB")
+    else:
+        print(f"{len(marks)} key-down, no gap 10 dB down: the keying did "
+              "not reach the air")
+    print("  len ms   0-2 ms   2-10 ms  10-30 ms      end  (Hz)")
+    ends = []
+    for a, b in marks:
+        f = lowpass(discriminator(iq[a:b]), RATE // 2000)
+        ms = RATE // 1000
+
+        def med(x, y):
+            return np.median(f[x * ms:y * ms])
+
+        n = (b - a) // ms
+        ends.append(med(n - 20, n - 2))
+        print(f"  {n:6d} {med(0, 2):+8.0f} {med(2, 10):+9.0f} "
+              f"{med(10, 30):+9.0f} {ends[-1]:+8.0f}")
+    print(f"settled carrier {np.mean(ends):+.0f} Hz, "
+          f"spread {np.ptp(ends):.0f} Hz between key-downs")
+
+
 def cmd_fsk_check(args) -> None:
     iq = np.load(args.file)
     mag = np.abs(iq)
@@ -687,6 +745,11 @@ def main() -> int:
     p.add_argument("--rx-gain", type=float, default=40.0)
     p.add_argument("--file", default="")
     p.set_defaults(func=cmd_carrier)
+
+    p = sub.add_parser("keying", help="carrier frequency through each "
+                                      "key-down of a keyed capture")
+    p.add_argument("file")
+    p.set_defaults(func=cmd_keying)
 
     p = sub.add_parser("fsk-check", help="level and deviation of a capture")
     p.add_argument("file")
