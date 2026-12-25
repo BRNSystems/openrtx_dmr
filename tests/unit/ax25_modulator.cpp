@@ -109,6 +109,55 @@ TEST_CASE("AX.25 AFSK receiver finds arbitrary sample phase", "[ax25][afsk]")
                        decodedInformation));
 }
 
+TEST_CASE("AX.25 AFSK receiver decodes unsigned ADC samples", "[ax25][afsk]")
+{
+    const struct ax25_address destination = { { "APRS" }, 0U, false };
+    const struct ax25_address source = { { "N0CALL" }, 7U, false };
+    const uint8_t information[] = { '>', 'A', 'D', 'C' };
+    uint8_t frame[128] = {};
+    size_t frameBits = 0U;
+
+    REQUIRE(ax25_encode_ui(&destination, &source, nullptr, 0U, information,
+                           sizeof(information), frame, sizeof(frame),
+                           &frameBits));
+
+    // A 12-bit ADC without the DC removed: mid-scale 2048, +-300 of audio,
+    // the receiver open for 100 ms before the frame
+    const size_t lead = 2400U;
+    std::vector<int16_t> samples(lead + frameBits * 20U, 0);
+    struct ax25_modulator modulator;
+    REQUIRE(ax25_modulator_init(&modulator, frame, sizeof(frame), frameBits,
+                                24000U, 300U));
+    REQUIRE(ax25_modulator_generate(&modulator, samples.data() + lead,
+                                    frameBits * 20U)
+            == frameBits * 20U);
+    for (int16_t &sample : samples)
+        sample = (int16_t)(sample + 2048);
+
+    struct ax25_afsk_decoder decoder;
+    REQUIRE(ax25_afsk_decoder_init(&decoder, 24000U));
+    struct ax25_address decodedDestination = {};
+    struct ax25_address decodedSource = {};
+    uint8_t decodedInformation[16] = {};
+    size_t decodedLength = 0U;
+    bool found = false;
+    for (size_t offset = 0U; offset < samples.size(); offset += 480U) {
+        const size_t count = std::min((size_t)480U, samples.size() - offset);
+        if (ax25_afsk_decoder_process(
+                &decoder, samples.data() + offset, count, &decodedDestination,
+                &decodedSource, nullptr, decodedInformation,
+                sizeof(decodedInformation), &decodedLength)) {
+            found = true;
+            break;
+        }
+    }
+
+    REQUIRE(found);
+    REQUIRE(decodedLength == sizeof(information));
+    REQUIRE(std::equal(std::begin(information), std::end(information),
+                       decodedInformation));
+}
+
 TEST_CASE("AX.25 AFSK receiver decodes de-emphasised 8 kHz audio upsampled",
           "[ax25][afsk]")
 {
