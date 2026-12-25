@@ -480,6 +480,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/csv.c',
              'openrtx/src/core/ook_presets.c',
              'openrtx/src/core/pocsag_rx.c',
+             'openrtx/src/core/msg_contacts.c',
              'openrtx/src/core/codeplug_csv.c',
              'openrtx/src/core/cps_edit.c',
              'openrtx/src/core/settings_help.c',
@@ -644,6 +645,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/csv.c',
                'openrtx/src/core/ook_presets.c',
                'openrtx/src/core/pocsag_rx.c',
+               'openrtx/src/core/msg_contacts.c',
                'openrtx/src/core/codeplug_csv.c',
                'openrtx/src/core/cps_edit.c',
                'openrtx/src/core/settings_help.c',
@@ -1679,6 +1681,10 @@ ook_presets_test = executable('ook_presets_test',
                               sources : unit_test_src + ['tests/unit/ook_presets.cpp'],
                               kwargs  : unit_test_opts)
 
+msg_contacts_test = executable('msg_contacts_test',
+                               sources : unit_test_src + ['tests/unit/msg_contacts.cpp'],
+                               kwargs  : unit_test_opts)
+
 pocsag_rx_test = executable('pocsag_rx_test',
                             sources : unit_test_src + ['tests/unit/pocsag_rx.cpp'],
                             kwargs  : unit_test_opts)
@@ -2013,6 +2019,7 @@ test('File Transfer Test', filexfer_test)
 test('File Transfer Session Test', xfer_test)
 test('Zone Share Test', zone_share_test)
 test('OOK Presets Test', ook_presets_test)
+test('Messenger Contacts Test', msg_contacts_test)
 test('POCSAG RX Test', pocsag_rx_test)
 test('Codeplug Edit Test', cps_edit_test)
 test('SMS Inbox File Test', sms_file_test, timeout : 120) # ~25 s, a full ring
