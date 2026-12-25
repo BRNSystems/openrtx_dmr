@@ -136,3 +136,106 @@ budget by more than 25 % stops for review.
 | NXDN, P25 | FM copy | symbol TX | – |
 | D-STAR (GMSK) | FM copy band 0-2.75 kHz is enough for 4800 bit/s GMSK (unverified) | not by the chip (4FSK only): PWM line in | TX path today |
 | OOK, CW carrier | – | carrier keying | – |
+
+## 4. Survey of 2026-12-25: what we still lack
+
+Asked by the user on 2026-12-25: every reference project read again for
+features this firmware does not have yet. Read from the READMEs and
+feature lists (behaviour only, no code). Besides the repos above:
+**K5** the UV-K5 firmwares (`uv-k5-firmware-custom` F4HWN/egzumer,
+`uv-k5-firmware-aprs`, `uvk5cec`, `uv-k5-pocsag`), **MDC**
+`fsync-mdc1200-decode`, **INV** `deinvert`, **MC** MeshCore, **BR**
+Bruce, **PG** the user's own `pager` project (`docs/PROTOCOLS.md`,
+`SCRIPTING.md`). Features already built or already planned (items 4-8,
+themes, games) are left out. Fit: **yes** on this hardware, **mod**
+needs the M17 mod (audio through the MCU), **no** with the reason.
+
+### FM and signalling
+
+| Feature | Seen in | Fit | Notes, cost (est.) |
+|---|---|---|---|
+| CTCSS/DCS tone search: find the tone of a received signal | K5, RF (`SUBTONE` tone scan) | yes | AT1846S tone detect stepping through the table, or an MCU tone detector on mod builds; 2 KB |
+| Roger beep / end-of-transmission tone (FM, selectable) | RF, K5 (EOT alert) | yes | tone after PTT release, like the tone tail; 1 KB |
+| 5-tone selcall (ZVEI, CCIR, EEA) encode and decode | TA8, UV390 (already listed in section 1) | yes | decode needs the RX tap; 3 KB |
+| MDC1200 and FleetSync PTT ID: send our ID, show the caller's | MDC | yes (decode: RX tap) | 1200 bit/s MSK/FFSK; ANI on the screen and in Last heard; 4 KB |
+| Voice inversion scrambler/descrambler, simple and split band | INV | mod | audio through the MCU in FM; carrier presets; not encryption; 3 KB |
+| VOX delay, squelch tail tones and CTCSS reverse-phase tail | K5 | yes | settings on existing VOX and tone tail; 1 KB |
+| PTT one-push (toggle) | K5 | yes | setting; 0.5 KB |
+| TX time-out and end alerts (sound, screen) | K5 | yes | setting on TX status; 0.5 KB |
+| 6.25 kHz narrow FM | K5 | check | AT1846S bandwidth registers; verify on radio |
+| Receive-only band edges (TA8: 360-380 MHz RX) | TA8 | check | AT1846S range beyond the bands; RX only, verify on radio |
+
+### Digital and data
+
+| Feature | Seen in | Fit | Notes, cost (est.) |
+|---|---|---|---|
+| DMR talker alias (send ours, show theirs) | RF | yes | embedded LC; 2 KB |
+| DMR call alert, radio check, emergency alarm and call | RF | yes | CSBK/data on the HR_C6000; 4 KB |
+| DMR colour code scan and "finder" (any CC, both slots, private calls) | TA8 | yes | we have Any CC; add CC detection and a monitor screen; 2 KB |
+| DMR repeater roaming by position | RF | yes (GPS) | pick the nearest repeater of the zone; 2 KB |
+| Automatic "ALL" mode: hear any mode on one frequency, answer in it | TA8 (planned) | yes | mode detection by sync, cycling the OpModes; large, needs care with timing |
+| Mic gain per digital mode | TA8 | yes | settings; 0.5 KB |
+| APRS digipeater and iGate-less KISS TNC over USB | RF, MC (KISS modem) | yes | KISS on a second CDC port or the host link; makes the radio a TNC for Direwolf/APRSdroid; 4 KB |
+| APRS stations list with distance, radar view, messages auto-ack | RT3S | yes | we have APRS RX: add the station table and views; 4 KB |
+| Global APRS beacon on its own TX frequency | TA8, RT3S | yes | beacon QSY and return; 1 KB |
+| Multi-hop text messaging (mesh) over our data modes | K5-aprs (NUNU), MC | yes | store-and-forward with hop count on top of item 6; 5 KB |
+| Messenger encryption (ChaCha20) | K5-aprs | yes | needs your approval as a library import or own code; 3 KB |
+| MMDVM hotspot mode over USB (radio as a simplex hotspot) | RF | check | MMDVM serial protocol over CDC; DMR and M17 first; large |
+| Scripting: text files of host-link commands with DELAY/LOOP/IF | PG | yes | runs files from littlefs; a recorded key/command sequence; 4 KB |
+| Weather sensors and more fixed-code OOK protocols | PG | yes (UHF 433) | joins item 5; OOK by FM quieting, so only strong nearby signals |
+| OOK record and replay (raw pulse timings to a file) | PG, BR | yes | joins item 5; transmit only where licensed |
+
+### Field, GPS and scanning
+
+| Feature | Seen in | Fit | Notes, cost (est.) |
+|---|---|---|---|
+| GPX track log | RT3S (section 1) | yes | file in littlefs now, not a ring |
+| Waypoints: mark, name, navigate with arrow and distance | RT3S | yes (GPS) | file of waypoints; 3 KB |
+| MGRS/UTM position, trip computer (distance, speeds, climb) | RT3S | yes (GPS) | `core/gps.h`; 3 KB |
+| Coverage survey: signal level with GPS position, logged | RT3S | yes (GPS) | CSV in littlefs; 2 KB |
+| Radio check screen: each over's length, average and peak level | RT3S | yes | from the RSSI the scope already reads; 2 KB |
+| EMCOM tools: PACE channel plan, schedules, net control list | RT3S | yes | screens over channels and the RTC; 4 KB |
+| Satellites with Doppler | RT3S (section 1) | yes | TLE file in littlefs; large |
+| Scope: peak hold, strongest marker, re-centre the VFO on it, band presets | RT3S, K5 | yes | additions to the band scope; 2 KB |
+| Scope stops and plays the captured signal | PH | yes | scope plus a short listen; 1 KB |
+| Scan lists, temporary channel exclusion, squelch and step on keys | K5 | yes | additions to the scan; 2 KB |
+| Frequency offset for an up/down converter | K5-aprs | yes | display offset only; 0.5 KB |
+
+### Screen and use
+
+| Feature | Seen in | Fit | Notes, cost (est.) |
+|---|---|---|---|
+| High-contrast and monochrome screen styles (colour-blind, low vision) | RT3S | yes | part of themes |
+| Large home screen, signal history, Q %, TX screen with time-out bar and mic level | TW, PH | yes | layouts; part of themes |
+| Volume and squelch bar, volume lock | PH, RT3S | yes | 1 KB |
+| Key lock (keys, or keys and PTT), auto lock after a delay | K5 | yes | 1 KB |
+| Power-on PIN and safe power-on (hold a key) | K5, TA8 | yes | 1 KB |
+| Auto power-off after idle | K5 | check | needs a soft power latch on this radio; verify |
+| Blackout: screen and LEDs off, silent | RT3S | yes | 0.5 KB |
+| Canned messages | UV390 | yes | text file of messages; 1 KB |
+| Boot screen with callsign | TW | yes | part of themes |
+| QR code of our callsign/contact on the screen | BR | yes | QR encoder; 3 KB |
+| Audio spectrum (FFT) of RX or the mic | BR | yes | the scope's screen code on audio; 3 KB |
+| Battery voltage calibration from the menu | K5 | yes | 0.5 KB |
+| Crash log and watchdog | RF | yes | fault handler writes a file at next boot; 2 KB |
+| Remote control from a phone through a PC (screen, audio, PTT) | TA8 (Link) | yes (host side) | host link already carries keys and screens; needs USB audio (4b) |
+
+### Not possible on this hardware
+
+Broadcast FM and air-band AM receive, SSB (the AT1846S has no such
+demodulator or range); Wi-Fi, BLE, NFC and IR tools (no such chips);
+flashlight; P25 phase 2 (section 1). Jammers are illegal and not
+considered.
+
+### Proposed for the plan
+
+Grouped into branches, after items 4-8 and before themes and games:
+**13 fm-signalling** (tone search, roger beep, VOX delay, PTT toggle,
+TOT alerts, 5-tone, MDC1200/FleetSync), **14 dmr-extras** (talker alias,
+call alert, radio check, emergency, CC scan/finder, mic gain per mode),
+**15 aprs-tnc** (KISS TNC over USB, digipeater, station list, beacon
+QSY), **16 field-tools** (waypoints, MGRS, trip, coverage, radio check,
+GPX to a file), **17 scope-scan-extras**, **18 ui-safety** (key lock,
+PIN, blackout, volume lock, canned messages, battery calibration, crash
+log), **19 scripting**, **20 mesh-messaging**, later: ALL mode, MMDVM
+hotspot, scrambler, QR, audio FFT, satellites.
