@@ -10,6 +10,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "core/dsp.h"
 
 #include "protocols/data/ook.h"
 
@@ -26,6 +27,7 @@ enum cw_keying_mode {
 };
 
 struct cw_decoder {
+    struct dcBlock dc; ///< DC removal: an ADC may deliver unsigned samples.
     uint32_t sample_rate;
     uint32_t dot_samples;
     float tone_coefficient;
