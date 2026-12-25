@@ -162,8 +162,9 @@ void C6000Slots::packIdle(uint8_t *out, const size_t len, const uint8_t map,
 int C6000Slots::scaleModulation(const uint8_t cal, const uint32_t targetHz,
                                 uint8_t *out)
 {
-    uint32_t value = ((cal * targetHz) + (CAL_DEVIATION_HZ / 2))
-                   / CAL_DEVIATION_HZ;
+    uint64_t value =
+        ((static_cast<uint64_t>(cal) * targetHz) + (CAL_DEVIATION_HZ / 2))
+        / CAL_DEVIATION_HZ;
 
     if (value > UINT8_MAX) {
         *out = UINT8_MAX;

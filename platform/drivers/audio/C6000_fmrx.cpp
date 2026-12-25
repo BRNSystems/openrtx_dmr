@@ -36,6 +36,7 @@ static size_t writePos;          ///< Next sample to write.
 static bool active;              ///< Session running, task serving it.
 static bool stopReq;             ///< Stop at the next sync point.
 static bool syncPoint;
+static bool linearComplete;      ///< A complete linear buffer is ready.
 static uint32_t halvesRead;      ///< Chip halves copied.
 static uint32_t restarts;        ///< Restarts after a stall.
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
@@ -91,13 +92,16 @@ static void copyHalf(const uint8_t half)
     writePos += HR_C6000::FM_COPY_HALF_SAMPLES;
     halvesRead++;
 
-    bool isSyncPoint = (prev < mid) && (writePos >= mid);
+    bool isSyncPoint = (stream->bufMode == BUF_CIRC_DOUBLE) && (prev < mid)
+                    && (writePos >= mid);
     if (writePos >= stream->bufSize) {
         writePos = 0;
         isSyncPoint = true;
 
-        if (stream->bufMode == BUF_LINEAR)
+        if (stream->bufMode == BUF_LINEAR) {
+            linearComplete = true;
             stopReq = true;
+        }
     }
 
     if (isSyncPoint == false)
@@ -161,6 +165,8 @@ void C6000fmrx_task()
 
     // Other flags have no reader in this session: clear them too
     C6000.clearSysInterrupts(flags);
+    if (active && halves.stalled(now))
+        restart();
     pthread_mutex_unlock(&mutex);
 }
 
@@ -193,6 +199,7 @@ static int fmrx_start(struct streamCtx *ctx)
     writePos = 0;
     stopReq = false;
     syncPoint = false;
+    linearComplete = false;
     resetHalves();
     ctx->running = 1;
     active = true;
@@ -219,10 +226,18 @@ static int fmrx_sync(struct streamCtx *ctx, uint8_t dirty)
 {
     (void)dirty;
 
-    if (ctx->running == 0)
-        return -1;
-
     pthread_mutex_lock(&mutex);
+
+    if (linearComplete) {
+        linearComplete = false;
+        pthread_mutex_unlock(&mutex);
+        return 0;
+    }
+
+    if (ctx->running == 0) {
+        pthread_mutex_unlock(&mutex);
+        return -1;
+    }
 
     // Overrun: a sync point passed before the consumer came back
     if (syncPoint) {
@@ -235,10 +250,13 @@ static int fmrx_sync(struct streamCtx *ctx, uint8_t dirty)
         pthread_cond_wait(&wakeup, &mutex);
 
     syncPoint = false;
+    bool complete = linearComplete;
+    linearComplete = false;
+    bool running = (ctx->running != 0);
     pthread_mutex_unlock(&mutex);
 
     // Woken by the end of the session
-    if (ctx->running == 0)
+    if ((running == false) && (complete == false))
         return -1;
 
     return 0;
@@ -250,6 +268,7 @@ static void fmrx_stop(struct streamCtx *ctx)
 
     pthread_mutex_lock(&mutex);
     stopReq = true;
+    syncPoint = false;
     pthread_mutex_unlock(&mutex);
 }
 

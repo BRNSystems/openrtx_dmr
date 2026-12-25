@@ -1946,6 +1946,28 @@ c6000_halves_test = executable('c6000_halves_test',
                                                           'tests/unit/C6000_halves.cpp'],
                                kwargs  : unit_test_opts)
 
+c6000_audio_test = executable('c6000_audio_test',
+  sources : ['platform/drivers/audio/C6000_symtx.cpp',
+             'platform/drivers/audio/C6000_slots.cpp',
+             'platform/drivers/audio/C6000_fmrx.cpp',
+             'platform/drivers/audio/C6000_halves.cpp',
+             'tests/unit/C6000_audio.cpp'],
+  cpp_args : linux_cpp_args,
+  link_args : linux_l_args,
+  include_directories : ['tests/unit/c6000_mock', 'openrtx/include', 'platform'],
+  dependencies : [threads_dep, catch2_dep])
+
+c6000_i2s_audio_test = executable('c6000_i2s_audio_test',
+  sources : ['platform/drivers/audio/C6000_symtx.cpp',
+             'platform/drivers/audio/C6000_slots.cpp',
+             'platform/drivers/audio/C6000_fmrx.cpp',
+             'platform/drivers/audio/C6000_halves.cpp',
+             'tests/unit/C6000_audio.cpp'],
+  cpp_args : linux_cpp_args + ['-DCONFIG_RX_TAP_I2S'],
+  link_args : linux_l_args,
+  include_directories : ['tests/unit/c6000_mock', 'openrtx/include', 'platform'],
+  dependencies : [threads_dep, catch2_dep])
+
 # Baseband replay (tests/platform/M17Replay.hpp): a command line tool and a
 # unit test replaying a committed recording through the same class. The test
 # gets the asset directory as an absolute path so it does not depend on the
@@ -2042,6 +2064,8 @@ test('Host Link NVM Test', hostlink_nvm_test)
 test('W25Qx Security Register Test', w25qx_security_test)
 test('HR_C6000 Symbol Slots Test', c6000_slots_test)
 test('HR_C6000 FM Copy Halves Test', c6000_halves_test)
+test('HR_C6000 Audio Drivers Test', c6000_audio_test)
+test('HR_C6000 I2S Audio Drivers Test', c6000_i2s_audio_test)
 test('Host Link Scope and Fox Hunt Test', hostlink_scope_test)
 test('Host Link KISS Test', hostlink_kiss_test)
 test('File System Test', fs_test)

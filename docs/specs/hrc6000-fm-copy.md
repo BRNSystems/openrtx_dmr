@@ -39,10 +39,11 @@ second radio; DMR still works after a session.
 ## Design (implementation session, 2026-12-23)
 - Selection: on a stock build with the flag, the `SOURCE_RTX` device is a
   router in `C6000_fmrx.cpp`: an 8 kHz stream goes to the FM copy, any
-  other rate to the ADC driver as today. Mod builds are unchanged. 8 kHz
+  other rate to the I2S tap where available, otherwise the ADC. 8 kHz
   only: resampling, or 8 kHz demodulators, is M9's choice.
 - Stream: circular double or linear, its size a multiple of 512 samples,
-  so each 256-sample chip half lands inside one stream half.
+  so each 256-sample chip half lands inside one stream half. A linear
+  capture returns only after the whole buffer is filled.
 - Events: the audio thread (1 ms) reads the system interrupt line PC1. It
   stays low while any flag of 0x82 is set (our `dmr_UV3x0.cpp`,
   `handleEvents()`), so polling its level misses nothing. Low: read 0x82;

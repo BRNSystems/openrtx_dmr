@@ -27,9 +27,9 @@ radio with a stored DMR calibration ≥ 204 gets too little deviation (DB2OE
 README "Known limitations").
 
 ## Edge cases
-Underrun: idle symbols, one warning; no timeslot interrupt for 200 ms:
-stop; txDisable: stop at the next interrupt; leaving the mode restores the
-DMR receive set-up (RF 10.4 rule 4).
+Underrun: idle symbols and count the event; no timeslot interrupt for
+200 ms by default: stop; txDisable: stop at the next interrupt; leaving the
+mode restores our FM receive set-up (see `docs/hardware-facts.md` 4a).
 
 ## Tests
 Host: half selection and slot counting with a fake interrupt sequence.
@@ -45,9 +45,9 @@ docs.
 Written without the RF document at hand: what it still has to supply is
 under Open.
 - Selection: on a stock build with the flag, the `SINK_RTX` device is a
-  small router in `C6000_symtx.cpp`. A stream at a symbol rate (4800, 2400)
-  goes to the chip, any other rate to the PWM driver as today, so CW, APRS,
-  RTTY, POCSAG and SSTV keep their tone path. Mod builds are unchanged.
+  small router in `C6000_symtx.cpp`. A 4800 symbols/s stream goes to the
+  chip; 2400 is reserved but rejected until rate doubling is implemented.
+  Other rates go to the PWM driver, so tone modes keep their path.
 - Stream: circular double buffer, each half a whole number of slots (144
   symbols at 4800/s). Both halves count as filled at start; a half the
   producer did not refill since it was last sent is an underrun.

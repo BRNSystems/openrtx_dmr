@@ -169,10 +169,17 @@ void C6000symtx_task()
     EXTI->PR = EXTI_PR_PR0;
 
     pthread_mutex_lock(&mutex);
-    uint8_t current = (readPos < (stream->bufSize / 2)) ? 0 : 1;
-    bool ready = filled[current] && (dataEnd == false);
-    if (aborted)
+    bool ready = false;
+    if (aborted) {
         slots.abort();
+    } else {
+        uint8_t current = (readPos < (stream->bufSize / 2)) ? 0 : 1;
+        ready = filled[current] && (dataEnd == false);
+        if (stopReq && (ready == false) && (dataEnd == false)) {
+            dataEnd = true;
+            slots.stop();
+        }
+    }
     C6000Slots::Fill fill = slots.interrupt(now, ready);
     keyPa(slots.paAllowed() && (aborted == false));
 
@@ -239,8 +246,8 @@ static int symtx_start(struct streamCtx *ctx)
     if (ctx->bufMode != BUF_CIRC_DOUBLE)
         return -EINVAL;
 
-    size_t half = ctx->bufSize / 2;
-    if ((half == 0) || ((half % C6000Slots::SLOT_SYMBOLS) != 0))
+    if ((ctx->bufSize == 0)
+        || ((ctx->bufSize % (2 * C6000Slots::SLOT_SYMBOLS)) != 0))
         return -EINVAL;
 
     if (ctx->sampleRate != SYMBOL_RATE)

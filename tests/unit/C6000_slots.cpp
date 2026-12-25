@@ -187,4 +187,6 @@ TEST_CASE("C6000 slots: modulation scaling", "[c6000][symtx]")
     // A calibration of 204 or more clips at 2400 Hz
     REQUIRE(C6000Slots::scaleModulation(220, 2400, &out) == -ERANGE);
     REQUIRE(out == 255);
+    REQUIRE(C6000Slots::scaleModulation(255, UINT32_MAX, &out) == -ERANGE);
+    REQUIRE(out == 255);
 }
