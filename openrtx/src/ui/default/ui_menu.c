@@ -1010,18 +1010,6 @@ static int _ui_getRTTYValueName(char *buf, uint8_t max_len, uint8_t index)
         return -1;
 
     switch (index) {
-        case RTTY_TEXT: {
-            const size_t text_length = strlen(last_state.settings.rtty_text);
-            if (text_length > 7U) {
-                char text[8];
-                memcpy(text, last_state.settings.rtty_text, 7U);
-                text[7] = '\0';
-                sniprintf(buf, max_len, "%s*", text);
-            } else {
-                sniprintf(buf, max_len, "%s", last_state.settings.rtty_text);
-            }
-            break;
-        }
         case RTTY_SMS_MODE:
             sniprintf(buf, max_len, "%s", last_state.settings.rtty_sms_enabled
                                                 ? currentLanguage->on
@@ -1046,40 +1034,12 @@ void _ui_drawSettingsRTTY(ui_state_t *ui_state)
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
               theme_color(THEME_TEXT), "RTTY Settings");
 
-    if (ui_state->edit_rtty_text) {
-        const uint8_t box_pad = 2U;
-        uint16_t rect_width = CONFIG_SCREEN_WIDTH - (layout.horizontal_pad * 2U);
-        uint16_t rect_height = (CONFIG_SCREEN_HEIGHT -
-                                (layout.top_h + layout.bottom_h)) / 2U;
-        point_t rect_origin = {(CONFIG_SCREEN_WIDTH - rect_width) / 2,
-                               (CONFIG_SCREEN_HEIGHT - rect_height) / 2};
-
-        gfx_printLine(1, 4, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
-                      layout.horizontal_pad, layout.menu_font, TEXT_ALIGN_LEFT,
-                      theme_color(THEME_TEXT), "Message");
-        gfx_drawRect(rect_origin, rect_width, rect_height, theme_color(THEME_TEXT), false);
-
-        uint8_t font_height = gfx_getFontHeight(layout.message_font);
-        int16_t text_x = rect_origin.x + box_pad;
-        uint16_t max_x = rect_origin.x + rect_width - box_pad;
-        int16_t clip_top = rect_origin.y + 1;
-        int16_t clip_bottom = rect_origin.y + rect_height - 1;
-        int16_t scroll = gfx_scrollOffsetForCursor(
-            layout.message_font, ui_state->new_rtty_text,
-            ui_state->input_position, text_x, max_x, clip_bottom - clip_top);
-        point_t text_start = {text_x, clip_top + font_height - scroll};
-
-        gfx_printBufferClipped(text_start, layout.message_font, TEXT_ALIGN_LEFT,
-                               theme_color(THEME_TEXT), ui_state->new_rtty_text, max_x,
-                               clip_top, clip_bottom);
-    } else {
-        _ui_drawMenuListValue(ui_state, ui_state->menu_selected,
-                              _ui_getRTTYEntryName, _ui_getRTTYValueName);
-    }
+    _ui_drawMenuListValue(ui_state, ui_state->menu_selected,
+                          _ui_getRTTYEntryName, _ui_getRTTYValueName);
 }
 #endif
 
-#if defined(CONFIG_POCSAG) || defined(CONFIG_SMS_HISTORY)
+#ifdef CONFIG_SMS_HISTORY
 static void _ui_drawMessageEditor(const ui_state_t *ui_state, const char *text)
 {
     const int16_t max_x = CONFIG_SCREEN_WIDTH - layout.horizontal_pad;
@@ -1171,18 +1131,6 @@ static int _ui_getPOCSAGValueName(char *buf, uint8_t max_len, uint8_t index)
                       last_state.settings.pocsag_baud == 0U
                           ? 1200U : last_state.settings.pocsag_baud);
             break;
-        case POCSAG_TEXT: {
-            const size_t textLength = strlen(last_state.settings.pocsag_text);
-            if (textLength > 7U) {
-                char text[8];
-                memcpy(text, last_state.settings.pocsag_text, 7U);
-                text[7] = '\0';
-                sniprintf(buf, max_len, "%s*", text);
-            } else {
-                sniprintf(buf, max_len, "%s", last_state.settings.pocsag_text);
-            }
-            break;
-        }
         case POCSAG_OWN_RIC:
             sniprintf(buf, max_len, "%lu",
                       (unsigned long)last_state.settings.pocsag_own_ric);
@@ -1215,9 +1163,7 @@ void _ui_drawSettingsPOCSAG(ui_state_t *ui_state)
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
               theme_color(THEME_TEXT), "POCSAG Settings");
 
-    if (ui_state->edit_pocsag_text) {
-        _ui_drawMessageEditor(ui_state, ui_state->new_pocsag_text);
-    } else if (ui_state->edit_pocsag_ric) {
+    if (ui_state->edit_pocsag_ric) {
         gfx_printLine(1, 4, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
                       layout.horizontal_pad, layout.menu_font, TEXT_ALIGN_LEFT,
                       theme_color(THEME_TEXT), "Destination RIC");
@@ -1275,18 +1221,6 @@ static int _ui_getCWEntryName(char *buf, uint8_t max_len, uint8_t index)
 static int _ui_getCWValueName(char *buf, uint8_t max_len, uint8_t index)
 {
     switch (index) {
-        case CW_TEXT: {
-            const size_t textLength = strlen(last_state.settings.cw_text);
-            if (textLength > 7U) {
-                char text[8];
-                memcpy(text, last_state.settings.cw_text, 7U);
-                text[7] = '\0';
-                sniprintf(buf, max_len, "%s*", text);
-            } else {
-                sniprintf(buf, max_len, "%s", last_state.settings.cw_text);
-            }
-            break;
-        }
         case CW_WPM:
             sniprintf(buf, max_len, "%u",
                       last_state.settings.cw_wpm == 0U
@@ -1310,20 +1244,8 @@ void _ui_drawSettingsCW(ui_state_t *ui_state)
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
               theme_color(THEME_TEXT), "CW Settings");
 
-    if (ui_state->edit_cw_text) {
-        gfx_printLine(1, 4, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
-                      layout.horizontal_pad, layout.menu_font, TEXT_ALIGN_LEFT,
-                      theme_color(THEME_TEXT), "Message");
-        gfx_printBufferClipped(layout.line3_pos, layout.message_font,
-                               TEXT_ALIGN_LEFT, theme_color(THEME_TEXT),
-                               ui_state->new_cw_text,
-                               CONFIG_SCREEN_WIDTH - layout.horizontal_pad,
-                               layout.line2_pos.y,
-                               CONFIG_SCREEN_HEIGHT - layout.bottom_h);
-    } else {
-        _ui_drawMenuListValue(ui_state, ui_state->menu_selected,
-                              _ui_getCWEntryName, _ui_getCWValueName);
-    }
+    _ui_drawMenuListValue(ui_state, ui_state->menu_selected,
+                          _ui_getCWEntryName, _ui_getCWValueName);
 }
 #endif
 
@@ -1406,6 +1328,12 @@ static int _ui_getSmsMenuItem(char *buf, uint8_t max_len, uint8_t index)
                       currentLanguage->msgSendPosition);
             break;
 #endif
+        case SMS_MENU_PTT_TEXT:
+            sniprintf(buf, max_len, "%s: %s", currentLanguage->msgTextPtt,
+                      (state.settings.pttText == PTT_TEXT_SEND_LAST)
+                          ? currentLanguage->msgPttSendLast
+                          : currentLanguage->msgPttCompose);
+            break;
         default:
             return -1;
     }

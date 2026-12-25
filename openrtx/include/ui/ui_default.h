@@ -187,6 +187,7 @@ enum smsMenuItem
 #if defined(CONFIG_DMR) && defined(CONFIG_GPS)
     SMS_MENU_DMR_POSITION,
 #endif
+    SMS_MENU_PTT_TEXT,
     SMS_MENU_COUNT,
 };
 
@@ -486,8 +487,7 @@ enum settingsM17Items
 #ifdef CONFIG_RTTY
 enum settingsRTTYItems
 {
-    RTTY_TEXT = 0,
-    RTTY_SMS_MODE,
+    RTTY_SMS_MODE = 0,
     RTTY_SMS_SOURCE,
     RTTY_SMS_DESTINATION,
 };
@@ -498,7 +498,6 @@ enum settingsPOCSAGItems
 {
     POCSAG_RIC = 0,
     POCSAG_BAUD,
-    POCSAG_TEXT,
     POCSAG_OWN_RIC,
 #ifdef CONFIG_DATA_RX
     POCSAG_RIC_FILTER,
@@ -528,8 +527,7 @@ enum ookProfileEditItems
 #ifdef CONFIG_CW
 enum settingsCWItems
 {
-    CW_TEXT = 0,
-    CW_WPM,
+    CW_WPM = 0,
     CW_KEYING,
 };
 #endif
@@ -675,13 +673,9 @@ typedef struct ui_state_t
     char new_meta_text[53];
     bool edit_meta_text;
 #ifdef CONFIG_RTTY
-    char new_rtty_text[53];
-    bool edit_rtty_text;
     bool edit_rtty_sms_id;
 #endif
 #ifdef CONFIG_POCSAG
-    char new_pocsag_text[41];
-    bool edit_pocsag_text;
     bool edit_pocsag_ric;
 #endif
 #ifdef CONFIG_OOK
@@ -692,14 +686,11 @@ typedef struct ui_state_t
     bool edit_ook_name;
     bool edit_ook_number_active;
 #endif
-#ifdef CONFIG_CW
-    char new_cw_text[53];
-    bool edit_cw_text;
-#endif
 #ifdef CONFIG_SMS_HISTORY
     uint8_t sms_transport;
     char new_sms_target[10];
     char new_sms_text[SMS_HISTORY_TEXT_SIZE];
+    bool text_ptt_held;     // PTT seen held, in a text mode or not
     bool edit_sms_target;
     bool edit_sms_text;
     struct sms_history_entry sms_history[8]; // Inbox rows on screen
