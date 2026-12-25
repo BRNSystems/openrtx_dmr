@@ -22,6 +22,7 @@
 #ifdef CONFIG_FLASH_FS
 #include "core/fs.h"
 #include "core/log.h"
+#include "core/gpx_log.h"
 #endif
 #ifdef CONFIG_EVENT_LOG
 #include "core/eventlog.h"
@@ -121,6 +122,7 @@ void *openrtx_run(void *arg)
     eventlog_flush();
     #endif
     #ifdef CONFIG_FLASH_FS
+    gpxLog_flush();
     log_stop();
     fs_unmount();
     #endif

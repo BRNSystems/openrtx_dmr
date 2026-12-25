@@ -9,6 +9,7 @@
 #include <minmea.h>
 #include <stdio.h>
 #include "core/state.h"
+#include "core/gpx_log.h"
 #include <string.h>
 #include <stdbool.h>
 #include <math.h>
@@ -183,6 +184,10 @@ void gps_task(const struct gpsDevice *dev)
     pthread_mutex_lock(&state_mutex);
     state.gps_data = gps_data;
     pthread_mutex_unlock(&state_mutex);
+
+    #ifdef CONFIG_FLASH_FS
+    gpxLog_update(&gps_data, state.settings.gpxLog);
+    #endif
 }
 
 bool gps_hasPosition(const gps_t *gps)
