@@ -3408,7 +3408,7 @@ def build_parser() -> argparse.ArgumentParser:
     q = rsub.add_parser("play", help="play a recording to the speaker")
     q.add_argument("name", help="in /rec, or an absolute path")
     q = rsub.add_parser("send", help="TRANSMIT a recording as it is: .c2 in "
-                        "M17 and DMR2, .amb in DMR")
+                        "M17 and DMR2, .amb in DMR, .wav in FM")
     q.add_argument("name", help="in /rec, or an absolute path")
     rsub.add_parser("ls", help="list the recordings")
     q = rsub.add_parser("get", help="copy a recording to the PC")
