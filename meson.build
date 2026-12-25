@@ -595,6 +595,8 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/protocols/data/dmr_udp.c',
                'openrtx/src/protocols/data/dmr_lrrp.c',
                'openrtx/src/core/hostlink.c',
+               'openrtx/src/protocols/data/dmr_alias.c',
+               'openrtx/src/protocols/data/dmr_signal.c',
                'openrtx/src/core/hostlink_nvm.c',
                'openrtx/src/core/hostlink_scope.c',
                'openrtx/src/core/hostlink_foxhunt.c',
@@ -1804,6 +1806,16 @@ dmr_lrrp_test = executable('dmr_lrrp_test',
                            kwargs  : unit_test_opts)
 
 codec2_dmr_test = executable('codec2_dmr_test',
+dmr_alias_test = executable('dmr_alias_test',
+                            sources : unit_test_src + ['openrtx/src/protocols/data/dmr_alias.c',
+                                                       'tests/unit/dmr_alias.cpp'],
+                            kwargs  : unit_test_opts)
+
+dmr_signal_test = executable('dmr_signal_test',
+                             sources : unit_test_src + ['openrtx/src/protocols/data/dmr_signal.c',
+                                                        'tests/unit/dmr_signal.cpp'],
+                             kwargs  : unit_test_opts)
+
                              sources : unit_test_src + ['openrtx/src/core/codec2_dmr.c',
                                                         'tests/unit/codec2_dmr.cpp'],
                              kwargs  : unit_test_opts)
@@ -1951,6 +1963,8 @@ test('YSF Frame Test',       ysf_frame_test)
 test('YSF Modem Test',       ysf_modem_test)
 test('DMR LRRP Test',        dmr_lrrp_test)
 test('Host Link Frame Test', hostlink_frame_test)
+test('DMR Alias Test',       dmr_alias_test)
+test('DMR Signal Test',      dmr_signal_test)
 test('Host Link NVM Test', hostlink_nvm_test)
 test('HR_C6000 Symbol Slots Test', c6000_slots_test)
 test('HR_C6000 FM Copy Halves Test', c6000_halves_test)
