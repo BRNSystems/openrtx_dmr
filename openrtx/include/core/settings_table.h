@@ -256,6 +256,8 @@ enum settingId {
     SETTING_REC_HANG,
     SETTING_REC_MIN_FREE,
     SETTING_TX_LOW_TRIM,
+    SETTING_KEY_F1,
+    SETTING_KEY_F1_LONG,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

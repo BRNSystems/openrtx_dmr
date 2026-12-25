@@ -630,6 +630,8 @@ const char * settings_accessibility_items[] =
     "Voice",
     "Phonetic",
     "Long press",
+    "F1 short",
+    "F1 long",
 };
 
 const char *backup_restore_items[] =
@@ -1589,9 +1591,6 @@ static void _ui_changeBrightness(int variation)
 }
 #endif
 
-#if defined(CONFIG_FLASH_FS) || defined(CONFIG_BANDPLAN) \
-    || defined(CONFIG_TX_STATUS) || defined(CONFIG_M17_BUSY_WAIT) \
-    || defined(CONFIG_SCREENSHOT)
 /*
  * Step a menu choice forward (up, right) or back (down, left) among count
  * values, wrapping around, and announce the new value's position.
@@ -1607,7 +1606,6 @@ static uint8_t _ui_cycleChoice(kbd_msg_t msg, const char *const *name,
     vp_announceSettingsInt(name, vp_getVoiceLevelQueueFlags(), value);
     return value;
 }
-#endif
 
 #ifdef CONFIG_SCREEN_CONTRAST
 static void _ui_changeContrast(int variation)
@@ -2270,6 +2268,123 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
     {
         _ui_macroSquelch(+1, sync_rtx, queueFlags);
     }
+}
+
+/*
+ * Run an action of enum keyAction on a main screen. An action the target
+ * is built without does nothing.
+ */
+static void _ui_runKeyAction(const uint8_t action, bool *sync_rtx)
+{
+    static const uint32_t macroKeys[KEY_ACTIONS] = {
+        [KEY_ACTION_POWER] = KEY_6,
+        [KEY_ACTION_MODE] = KEY_5,
+        [KEY_ACTION_BANDWIDTH] = KEY_4,
+        [KEY_ACTION_LOCK] = KEY_9,
+    };
+    kbd_msg_t msg = { .value = 0 };
+
+    switch (action) {
+#ifdef CONFIG_SCAN
+        case KEY_ACTION_SCAN:
+            msg.keys = ui_scanRunning() ? KEY_ESC : KEY_STAR;
+            ui_scanKey(msg, false, sync_rtx);
+            break;
+#endif
+#ifdef CONFIG_DUAL_WATCH
+        case KEY_ACTION_AB:
+            msg.keys = KEY_STAR;
+            ui_dualMacroKey(msg, sync_rtx);
+            break;
+        case KEY_ACTION_DUAL:
+            msg.keys = KEY_HASH;
+            ui_dualMacroKey(msg, sync_rtx);
+            break;
+#endif
+#ifdef CONFIG_BAND_SCOPE
+        case KEY_ACTION_SCOPE:
+            ui_state.last_main_state = state.ui_screen;
+            if (_ui_scopeEnter(&ui_state, state.channel.rx_frequency, sync_rtx)
+                == 0)
+                state.ui_screen = BAND_SCOPE;
+            break;
+#endif
+#ifdef CONFIG_VOICE_RECORDER
+        case KEY_ACTION_RECORDER:
+            ui_state.last_main_state = state.ui_screen;
+            if (_ui_recorderEnter() == 0)
+                state.ui_screen = RECORDER;
+            break;
+#endif
+        case KEY_ACTION_POWER:
+        case KEY_ACTION_MODE:
+        case KEY_ACTION_BANDWIDTH:
+        case KEY_ACTION_LOCK:
+            msg.keys = macroKeys[action];
+            _ui_fsm_menuMacro(msg, sync_rtx);
+            break;
+        case KEY_ACTION_MACRO:
+            macro_menu = true;
+            macro_latched = true;
+            vp_beep(BEEP_FUNCTION_LATCH_ON, LONG_BEEP);
+            break;
+        case KEY_ACTION_VOICE:
+            vp_replayLastPrompt();
+            break;
+        default:
+            break;
+    }
+}
+
+/*
+ * Handle F1 on a main screen when an action is assigned to it. While F1
+ * long has an action, F1 short waits for the release, so that a long press
+ * does not run both.
+ *
+ * @return true if the key was used, false to leave it to the default F1.
+ */
+static bool _ui_keyAssigned(kbd_msg_t msg, bool *sync_rtx)
+{
+    static bool shortPending;
+    const uint8_t shortAction = state.settings.keyF1Short;
+    const uint8_t longAction = state.settings.keyF1Long;
+    const bool pending = shortPending;
+
+    shortPending = false;
+    if (msg.keys == 0) {
+        if (pending == false)
+            return false;
+        if (shortAction == KEY_ACTION_DEFAULT) {
+            if (state.settings.vpLevel > vpBeep)
+                vp_replayLastPrompt();
+        } else {
+            _ui_runKeyAction(shortAction, sync_rtx);
+        }
+        return true;
+    }
+
+    if ((msg.keys != KEY_F1) || ui_state.edit_mode)
+        return false;
+
+    if (msg.long_press) {
+        if (longAction == KEY_ACTION_DEFAULT)
+            return false;
+        if ((ui_state.input_locked == false) || (longAction == KEY_ACTION_LOCK))
+            _ui_runKeyAction(longAction, sync_rtx);
+        return true;
+    }
+
+    if (longAction != KEY_ACTION_DEFAULT) {
+        shortPending = (ui_state.input_locked == false)
+                    || (shortAction == KEY_ACTION_LOCK);
+        return true;
+    }
+
+    if (shortAction == KEY_ACTION_DEFAULT)
+        return false;
+    if ((ui_state.input_locked == false) || (shortAction == KEY_ACTION_LOCK))
+        _ui_runKeyAction(shortAction, sync_rtx);
+    return true;
 }
 
 static void _ui_menuUp(uint8_t menu_entries)
@@ -3513,19 +3628,18 @@ static void _ui_updateFSMStep(bool *sync_rtx)
         {
             macro_menu = true;
 
-            if(state.settings.macroMenuLatch == 1)
+            // Long press moni on its own latches function, with Macro
+            // Latch on; F1 can latch it too, so moni always unlatches.
+            if ((state.settings.macroMenuLatch == 1) && moniPressed
+                && msg.long_press && !macro_latched)
             {
-                // long press moni on its own latches function.
-                if (moniPressed && msg.long_press && !macro_latched)
-                {
-                    macro_latched = true;
-                    vp_beep(BEEP_FUNCTION_LATCH_ON, LONG_BEEP);
-                }
-                else if (moniPressed && macro_latched)
-                {
-                    macro_latched = false;
-                    vp_beep(BEEP_FUNCTION_LATCH_OFF, LONG_BEEP);
-                }
+                macro_latched = true;
+                vp_beep(BEEP_FUNCTION_LATCH_ON, LONG_BEEP);
+            }
+            else if (moniPressed && macro_latched)
+            {
+                macro_latched = false;
+                vp_beep(BEEP_FUNCTION_LATCH_OFF, LONG_BEEP);
             }
 
 #ifdef CONFIG_SCREENSHOT
@@ -3574,6 +3688,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #ifdef CONFIG_DUAL_WATCH
                 ui_dualKey(sync_rtx);
 #endif
+                if (_ui_keyAssigned(msg, sync_rtx)) {
+                    f1Handled = true;
+                    break;
+                }
 #ifdef CONFIG_SCAN
                 if (ui_scanKey(msg, ui_state.input_locked, sync_rtx))
                     break;
@@ -3794,6 +3912,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #ifdef CONFIG_DUAL_WATCH
                 ui_dualKey(sync_rtx);
 #endif
+                if (_ui_keyAssigned(msg, sync_rtx)) {
+                    f1Handled = true;
+                    break;
+                }
 #ifdef CONFIG_SCAN
                 if (ui_scanKey(msg, ui_state.input_locked, sync_rtx))
                     break;
@@ -6075,6 +6197,20 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         case A_LONG_PRESS:
                             _ui_stepTuning(TUNE_LONG_PRESS, -1);
                             break;
+                        case A_KEY_F1:
+                            state.settings.keyF1Short =
+                                _ui_cycleChoice(msg,
+                                                &currentLanguage->keyF1Short,
+                                                state.settings.keyF1Short,
+                                                KEY_ACTIONS);
+                            break;
+                        case A_KEY_F1_LONG:
+                            state.settings.keyF1Long =
+                                _ui_cycleChoice(msg,
+                                                &currentLanguage->keyF1Long,
+                                                state.settings.keyF1Long,
+                                                KEY_ACTIONS);
+                            break;
                         default:
                             state.ui_screen = SETTINGS_ACCESSIBILITY;
                     }
@@ -6095,6 +6231,20 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             break;
                         case A_LONG_PRESS:
                             _ui_stepTuning(TUNE_LONG_PRESS, 1);
+                            break;
+                        case A_KEY_F1:
+                            state.settings.keyF1Short =
+                                _ui_cycleChoice(msg,
+                                                &currentLanguage->keyF1Short,
+                                                state.settings.keyF1Short,
+                                                KEY_ACTIONS);
+                            break;
+                        case A_KEY_F1_LONG:
+                            state.settings.keyF1Long =
+                                _ui_cycleChoice(msg,
+                                                &currentLanguage->keyF1Long,
+                                                state.settings.keyF1Long,
+                                                KEY_ACTIONS);
                             break;
                         default:
                             state.ui_screen = SETTINGS_ACCESSIBILITY;

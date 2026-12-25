@@ -118,5 +118,7 @@ const stringsTable_t spanishStrings =
     .sstvFull          = "Completas",
     .sstvNoPictures    = "Sin imagenes",
     .screenshotKey     = "Captura",
+    .keyF1Short        = "F1 corto",
+    .keyF1Long         = "F1 largo",
 };
 #endif  // SPANISHSTRINGS_H

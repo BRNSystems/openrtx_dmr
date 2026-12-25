@@ -43,6 +43,9 @@
 #define SS "Messages > "
 #define SF "Settings > Scope & Fox > "
 #define AC "Settings > Accessibility > "
+#define KEY_ACTION_NAMES                                             \
+    "Default|None|Scan|A/B|Dual watch|Scope|Recorder|TX power|Mode|" \
+    "Bandwidth|Key lock|Macro menu|Voice"
 #define RC "Settings > Recorder > "
 
 #define OOK_HELP(p)                                                            \
@@ -604,6 +607,17 @@ static const struct settingHelp help[SETTING_COUNT] = {
                               "and 1 mW levels, which are estimates: raise "
                               "it if they measure low, lower it if high.",
                               NULL),
+    [SETTING_KEY_F1] = H(AC "F1 short",
+                         "What a short press of the side button F1 does on "
+                         "the main screens. Default replays the last "
+                         "voice prompt. When F1 long is not Default, the "
+                         "short action runs on release.",
+                         KEY_ACTION_NAMES),
+    [SETTING_KEY_F1_LONG] = H(AC "F1 long",
+                              "What a long press of the side button F1 "
+                              "does on the main screens. Default speaks the "
+                              "channel summary, or opens Messages.",
+                              KEY_ACTION_NAMES),
 
     // Storage
     [SETTING_CSV_MERGE] = H(NULL,

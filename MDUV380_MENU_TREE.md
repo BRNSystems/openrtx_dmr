@@ -218,7 +218,10 @@ Settings
 |-- Accessibility
 |   |-- Macro Latch
 |   |-- Voice
-|   `-- Phonetic
+|   |-- Phonetic
+|   |-- Long press
+|   |-- F1 short
+|   `-- F1 long
 `-- Default Settings
 ```
 
@@ -318,7 +321,14 @@ are in [MDUV380_DATA_MODES.md](MDUV380_DATA_MODES.md#ook-fixed-code-remotes).
   percentage.
 - **FM:** CTCSS Tone, a CTCSS tone or DCS code (`CONFIG_DCS`), and whether
   the tone is enabled.
-- **Accessibility:** Macro Latch, voice prompt level, phonetic spelling.
+- **Accessibility:** Macro Latch, voice prompt level, phonetic spelling,
+  long press time. F1 short and F1 long assign the side button F1 on the
+  main screens: Default (as before: replay the voice prompt; long, the
+  channel summary or Messages), None, Scan, A/B, Dual watch, Scope,
+  Recorder, TX power, Mode, Bandwidth, Key lock, Macro menu (latched; MONI
+  closes it) or Voice. While F1 long is not Default, F1 short runs on
+  release. With the keypad locked only Key lock works. Host link:
+  `config set ui.key_f1=N`, `ui.key_f1_long=N`.
 - **Default Settings** opens a confirmation screen; Enter twice resets
   settings and the VFO, Esc cancels.
 - **Recorder** (`CONFIG_VOICE_RECORDER`): Auto record (Off/RX/TX/Both),

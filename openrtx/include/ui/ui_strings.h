@@ -123,6 +123,8 @@ typedef struct
     const char* sstvFull;
     const char* sstvNoPictures;
     const char* screenshotKey;
+    const char* keyF1Short;
+    const char* keyF1Long;
 }
 stringsTable_t;
 

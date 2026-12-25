@@ -318,6 +318,8 @@ enum settingsAccessibilityItems
     A_LEVEL,
     A_PHONETIC,
     A_LONG_PRESS,
+    A_KEY_F1,
+    A_KEY_F1_LONG,
 };
 
 enum settingsRadioItems
