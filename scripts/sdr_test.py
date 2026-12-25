@@ -225,6 +225,7 @@ def usrp(args):
 
 
 LO_OFFSET = 150e3  # LO away from the signal: its leakage is out of band
+ANTENNA = "TX/RX"  # Channel A port the antenna is on, for TX and RX
 
 
 def transmit(args, iq: np.ndarray, repeat: int = 1) -> None:
@@ -234,7 +235,7 @@ def transmit(args, iq: np.ndarray, repeat: int = 1) -> None:
     dev.set_tx_rate(RATE)
     dev.set_tx_freq(uhd.types.TuneRequest(args.freq, LO_OFFSET))
     dev.set_tx_gain(args.gain)
-    dev.set_tx_antenna("TX/RX")
+    dev.set_tx_antenna(ANTENNA)
     streamer = dev.get_tx_stream(uhd.usrp.StreamArgs("fc32", "sc16"))
     gap = np.zeros(RATE // 5, dtype=np.complex64)
     burst = np.concatenate([gap, iq] * repeat + [gap])
@@ -255,6 +256,8 @@ def capture(args) -> np.ndarray:
     dev.set_rx_rate(RATE)
     dev.set_rx_freq(uhd.types.TuneRequest(args.freq, LO_OFFSET))
     dev.set_rx_gain(args.rx_gain)
+    # The one antenna is on channel A's TX/RX port, as for transmit
+    dev.set_rx_antenna(ANTENNA)
     n = int(args.seconds * RATE)
     streamer = dev.get_rx_stream(uhd.usrp.StreamArgs("fc32", "sc16"))
     buf = np.zeros((1, streamer.get_max_num_samps()), dtype=np.complex64)
