@@ -425,8 +425,8 @@ static const struct settingHelp help[SETTING_COUNT] = {
     // RTTY
     [SETTING_RTTY_TEXT] = H(RT "Message", "Text sent in RTTY.", NULL),
     [SETTING_RTTY_SMS] = H(RT "SMS Mode",
-                           "Wrap the text in an SMS "
-                           "envelope.",
+                           "Read the SMS envelopes of the RTTY received. "
+                           "Messages are always sent as SMS.",
                            OFF_ON),
     [SETTING_RTTY_SMS_SOURCE] = H(RT "SMS Source ID", "24-bit sender ID.",
                                   NULL),

@@ -21,7 +21,6 @@ OpMode_RTTY::OpMode_RTTY()
     , txRunning(false)
     , messengerTx(false)
     , encoderFinished(false)
-    , waitPttRelease(true)
 #ifdef CONFIG_DATA_RX
     , rxStream(-1)
     , rxPath(-1)
@@ -40,7 +39,6 @@ void OpMode_RTTY::enable()
     messengerTx = false;
     encoderFinished = false;
     flushBlocks = 0U;
-    waitPttRelease = !platform_getPttStatus();
 #ifdef CONFIG_DATA_RX
     rxStream = -1;
     rxPath = -1;
@@ -57,44 +55,32 @@ void OpMode_RTTY::disable()
     platform_ledOff(RED);
 }
 
-bool OpMode_RTTY::startTx(rtxStatus_t *const status, const bool messenger)
+bool OpMode_RTTY::startTx(rtxStatus_t *const status)
 {
 #ifdef CONFIG_DATA_RX
     stopRx();
 #endif
 
-    // The RTTY mode's own message, or the messenger's, always as an SMS
-    const char *text = state.settings.rtty_text;
-    size_t textLength = strnlen(text, sizeof(state.settings.rtty_text));
-    uint32_t destination = state.settings.rtty_sms_destination;
-    const bool sms = messenger || state.settings.rtty_sms_enabled;
+    // The messenger's message, always as an SMS
+    struct rtty_sms_packet packet = {};
 #ifdef CONFIG_RTTY
-    if (messenger) {
-        text = state.messengerText;
-        textLength = strnlen(text, sizeof(state.messengerText));
-        destination = state.messengerDestination;
-    }
+    const char *text = state.messengerText;
+    const size_t textLength = strnlen(text, sizeof(state.messengerText));
+    packet.destination = state.messengerDestination;
+#else
+    const char *text = "";
+    const size_t textLength = 0U;
 #endif
-
-    if (sms) {
-        struct rtty_sms_packet packet = {};
-        if ((textLength == 0U) || (textLength > RTTY_SMS_TEXT_MAX))
-            return false;
-        packet.source = state.settings.rtty_sms_source;
-        packet.destination = destination;
-        packet.sequence = state.settings.rtty_sms_sequence;
-        packet.text_length = (uint8_t)textLength;
-        memcpy(packet.text, text, textLength);
-        packet.text[textLength] = '\0';
-        if (!rtty_sms_encode(&packet, smsFrame, sizeof(smsFrame)))
-            return false;
-        text = smsFrame;
-        textLength = RTTY_SMS_FRAME_SIZE;
-    }
-
-    if ((textLength == 0U) || (textLength >= sizeof(state.settings.rtty_text))
-        || !rtty_encoder_init(&encoder, text, textLength, 48000U, 45450U, 2125U,
-                              2295U, 12000U))
+    if ((textLength == 0U) || (textLength > RTTY_SMS_TEXT_MAX))
+        return false;
+    memcpy(packet.text, text, textLength);
+    packet.source = state.settings.rtty_sms_source;
+    packet.sequence = state.settings.rtty_sms_sequence;
+    packet.text_length = (uint8_t)textLength;
+    packet.text[textLength] = '\0';
+    if (!rtty_sms_encode(&packet, smsFrame, sizeof(smsFrame))
+        || !rtty_encoder_init(&encoder, smsFrame, RTTY_SMS_FRAME_SIZE, 48000U,
+                              45450U, 2125U, 2295U, 12000U))
         return false;
 
     sampleBuffer = std::make_unique<stream_sample_t[]>(TX_BUFFER_SAMPLES);
@@ -120,8 +106,7 @@ bool OpMode_RTTY::startTx(rtxStatus_t *const status, const bool messenger)
     flushBlocks = 0U;
 #ifdef CONFIG_RTTY
     // The UI advances the sequence number when it sees this
-    if (sms)
-        status->rttySmsSent++;
+    status->rttySmsSent++;
 #else
     (void)status;
 #endif
@@ -316,18 +301,13 @@ void OpMode_RTTY::update(rtxStatus_t *const status, const bool newCfg)
     if (sendRequested)
         status->smsTxRequest = SMS_TX_REQUEST_NONE;
 
-    const bool ptt = platform_getPttStatus();
-    if (!ptt)
-        waitPttRelease = true;
-
-    if (!txRunning && (sendRequested || (ptt && waitPttRelease))
-        && (rtx_txDisabled(status) == false)) {
-        if (!sendRequested)
-            waitPttRelease = false;
-        if (startTx(status, sendRequested)) {
-            messengerTx = sendRequested;
+    // Only the messenger's messages are sent: PTT is the UI's, which
+    // opens the compose screen or sends the last message again
+    if (!txRunning && sendRequested && (rtx_txDisabled(status) == false)) {
+        if (startTx(status)) {
+            messengerTx = true;
             status->opStatus = TX;
-        } else if (sendRequested) {
+        } else {
             status->smsTxGeneration++;
         }
     } else if (!txRunning && sendRequested && rtx_txDisabled(status)) {

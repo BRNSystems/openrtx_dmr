@@ -38,7 +38,6 @@ OpMode_POCSAG::OpMode_POCSAG()
     , txRunning(false)
     , messengerTx(false)
     , encoderFinished(false)
-    , waitPttRelease(true)
 #ifdef CONFIG_DATA_RX
     , rxStream(-1)
     , rxPath(-1)
@@ -57,7 +56,6 @@ void OpMode_POCSAG::enable()
     messengerTx = false;
     encoderFinished = false;
     flushBlocks = 0U;
-    waitPttRelease = !platform_getPttStatus();
 #ifdef CONFIG_DATA_RX
     rxStream = -1;
     rxPath = -1;
@@ -74,7 +72,7 @@ void OpMode_POCSAG::disable()
     platform_ledOff(RED);
 }
 
-bool OpMode_POCSAG::startTx(const bool messenger)
+bool OpMode_POCSAG::startTx()
 {
 #ifdef CONFIG_DATA_RX
     stopRx();
@@ -85,17 +83,16 @@ bool OpMode_POCSAG::startTx(const bool messenger)
     if ((baud != 512U) && (baud != 1200U) && (baud != 2400U))
         baud = 1200U;
 
-    // The POCSAG mode's own page, or the messenger's
-    uint32_t ric = state.settings.pocsag_ric;
-    const char *text = state.settings.pocsag_text;
+    // The messenger's page
 #ifdef CONFIG_POCSAG
-    if (messenger) {
-        ric = state.messengerDestination;
-        text = state.messengerText;
-    }
+    const uint32_t ric = state.messengerDestination;
+    const char *text = state.messengerText;
 #else
-    (void)messenger;
+    const uint32_t ric = 0U;
+    const char *text = "";
 #endif
+    if (text[0] == '\0')
+        return false;
 
     frame = std::make_unique<uint8_t[]>(POCSAG_MAX_FRAME_SIZE);
     if (!pocsag_encode(ric, text, frame.get(), POCSAG_MAX_FRAME_SIZE,
@@ -327,18 +324,13 @@ void OpMode_POCSAG::update(rtxStatus_t *const status, const bool newCfg)
     if (sendRequested)
         status->smsTxRequest = SMS_TX_REQUEST_NONE;
 
-    const bool ptt = platform_getPttStatus();
-    if (!ptt)
-        waitPttRelease = true;
-
-    if (!txRunning && (sendRequested || (ptt && waitPttRelease))
-        && (rtx_txDisabled(status) == false)) {
-        if (!sendRequested)
-            waitPttRelease = false;
-        if (startTx(sendRequested)) {
-            messengerTx = sendRequested;
+    // Only the messenger's pages are sent: PTT is the UI's, which opens
+    // the compose screen or sends the last page again
+    if (!txRunning && sendRequested && (rtx_txDisabled(status) == false)) {
+        if (startTx()) {
+            messengerTx = true;
             status->opStatus = TX;
-        } else if (sendRequested) {
+        } else {
             status->smsTxGeneration++;
         }
     } else if (!txRunning && sendRequested && rtx_txDisabled(status)) {

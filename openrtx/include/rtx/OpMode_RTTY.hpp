@@ -42,14 +42,13 @@ public:
 
 private:
     /**
-     * Start sending the RTTY mode's message, as set up in the settings, or
-     * the messenger's text message.
+     * Start sending the messenger's message, state.messengerText, as an
+     * RTTY SMS.
      *
      * @param status: rtx status, its rttySmsSent counting an SMS sent.
-     * @param messenger: send the messenger's message, state.messengerText.
      * @return true if the transmission started.
      */
-    bool startTx(rtxStatus_t *const status, const bool messenger);
+    bool startTx(rtxStatus_t *const status);
     void updateTx(rtxStatus_t *const status);
     void stopTx();
     void finishTx(rtxStatus_t *const status);
@@ -71,7 +70,6 @@ private:
     bool txRunning;
     bool messengerTx;
     bool encoderFinished;
-    bool waitPttRelease;
 #ifdef CONFIG_DATA_RX
     std::unique_ptr<stream_sample_t[]> rxBuffer;
     struct rtty_decoder decoder;
