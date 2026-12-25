@@ -680,6 +680,17 @@ static int cmdSetPower(const uint8_t *arg, const size_t len)
     return 0;
 }
 
+static int cmdSetBandwidth(const uint8_t *arg, const size_t len)
+{
+    if ((len != 1) || ((arg[0] != BW_12_5) && (arg[0] != BW_25)))
+        return -EINVAL;
+
+    pthread_mutex_lock(&state_mutex);
+    state.channel.bandwidth = arg[0];
+    channelChanged();
+    return 0;
+}
+
 static int cmdSetRssiCal(const uint8_t *arg, const size_t len)
 {
 #ifdef CONFIG_RSSI_CAL
@@ -1401,6 +1412,8 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
             return cmdSetDmr(arg, len);
         case HOSTLINK_CMD_SET_POWER:
             return cmdSetPower(arg, len);
+        case HOSTLINK_CMD_SET_BANDWIDTH:
+            return cmdSetBandwidth(arg, len);
         case HOSTLINK_CMD_SET_EVENTS:
             return cmdSetEvents(arg, len);
         case HOSTLINK_CMD_MEMORY:
