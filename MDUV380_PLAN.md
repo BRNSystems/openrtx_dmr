@@ -10,15 +10,22 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- 4b USB sound card stage 1 (recording) merged (01476dd6): waiting for the
-  radio to answer again so it can be flashed, then `arecord` on the PC
-- agent: 8 on-radio help (help page per menu entry, key map)
-- waiting: radio checks (Telegram): USB plug during playback, F1 keys,
-  GPS formats and trip, battery trim, Bootloader entry, scope keys 2/5
+- 4b USB sound card: recording works on the radio (48 kHz card on the PC);
+  branch usb-reconnect (reconnect when the setting differs, endpoints
+  stopped on bus reset) under a 20-cycle stress test, then merge
+- agent: 15 aprs-tnc (station list, digipeater; KISS over USB later)
+- waiting: radio checks: USB plug during playback, F1 keys, GPS formats,
+  battery trim, Bootloader entry, scope keys 2/5, hold # for help,
+  tone search on a known CTCSS tone
+- waiting, needs TX approval: TOT pre-alert, timer ends TX, PTT toggle
 - waiting: measure the low power levels (dummy load + meter, your hands)
 - next: 4b stage 2 (playback: speaker in RX, TX with PTT), 5 pager-ook
 
 ## Done (merged onto mduv3x0p)
+- fm-signalling (67436960, 13): CTCSS tone search, TX timer pre-alert and
+  "timer ends TX", PTT toggle; open: DCS search, roger beep, 5-tone, MDC
+- radio-help (c6bb18bb, 8): hold # on a settings entry for its help,
+  Menu > Help key map; open: scope/recorder entries, read aloud
 - usb-sound stage 1 (01476dd6, 4b): composite serial port + UAC1 48 kHz
   mono recording of the radio or the mic, setting `storage.usb_sound`;
   settings test catches a setter falling into the next case
