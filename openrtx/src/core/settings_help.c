@@ -188,9 +188,27 @@ static const struct settingHelp help[SETTING_COUNT] = {
                            "Transmit time limit, shown as a "
                            "bar.",
                            "Off|0:30|1:00|2:00|3:00|5:00"),
+    [SETTING_TX_TIMER_END] = H(T "Timer ends TX",
+                               "The TX timer ends an FM transmission "
+                               "when it runs out, or is only shown. A TX "
+                               "latched by PTT toggle always ends, at "
+                               "3:00 with the timer Off.",
+                               "Shown only|Ends TX"),
+    [SETTING_TOT_ALERT] = H(T "Timer alert",
+                            "Beep before the TX timer runs out.",
+                            "Off|10 s before|30 s before"),
+    [SETTING_PTT_TOGGLE] = H(T "PTT toggle",
+                             "FM: a short PTT press keeps transmitting "
+                             "and the next press ends it; a long press "
+                             "transmits while held.",
+                             OFF_ON),
 
     // FM
     [SETTING_FM_MIC_GAIN] = H(FM "Mic gain", "FM microphone gain, dB.", NULL),
+    [SETTING_TONE_SEARCH_TX] = H(FM "Search sets",
+                                 "Tone search: the tone found becomes the "
+                                 "RX tone, or the RX and TX tones.",
+                                 "RX tone|RX and TX"),
     [SETTING_TONE_TAIL] = H(FM "Tone tail",
                             "At PTT release, keep the "
                             "carrier without CTCSS (or with the DCS "

@@ -293,6 +293,10 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_BATTERY_TRIM] = NUM("battery_trim", BATTERY_TRIM_MIN, BATTERY_TRIM_MAX),
     [SETTING_SCOPE_PEAKS_OFF] = FLAG("scope_peaks_off"),
     [SETTING_USB_SOUND] = NUM("usb_sound", 0, USB_SOUND_MODES - 1),
+    [SETTING_TOT_ALERT] = NUM("tot_alert", 0, TOT_ALERTS - 1),
+    [SETTING_TX_TIMER_END] = FLAG("tx_timer_end"),
+    [SETTING_PTT_TOGGLE] = FLAG("ptt_toggle"),
+    [SETTING_TONE_SEARCH_TX] = FLAG("tone_search_tx"),
 };
 // clang-format on
 
@@ -672,6 +676,14 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->scopePeaksOff;
         case SETTING_USB_SOUND:
             return s->usbSound;
+        case SETTING_TOT_ALERT:
+            return s->totAlert;
+        case SETTING_TX_TIMER_END:
+            return s->txTimerEnd;
+        case SETTING_PTT_TOGGLE:
+            return s->pttToggle;
+        case SETTING_TONE_SEARCH_TX:
+            return s->toneSearchTx;
         default:
             return s->recMinFree;
     }
@@ -1077,6 +1089,18 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_USB_SOUND:
             s->usbSound = v;
+            break;
+        case SETTING_TOT_ALERT:
+            s->totAlert = v;
+            break;
+        case SETTING_TX_TIMER_END:
+            s->txTimerEnd = v;
+            break;
+        case SETTING_PTT_TOGGLE:
+            s->pttToggle = v;
+            break;
+        case SETTING_TONE_SEARCH_TX:
+            s->toneSearchTx = v;
             break;
         default:
             s->recMinFree = v;
