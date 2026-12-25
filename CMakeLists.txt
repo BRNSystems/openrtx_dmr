@@ -90,6 +90,7 @@ target_sources(app
 
     openrtx/src/main.c
     openrtx/src/core/state.c
+    openrtx/src/core/settings_default.c
     openrtx/src/core/threads.c
     openrtx/src/core/battery.c
     openrtx/src/core/graphics.c
