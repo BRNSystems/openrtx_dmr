@@ -58,6 +58,16 @@ static rtxStatus_t rtx_cfg;
  */
 #define POWER_OFF_READINGS 20
 
+#ifdef CONFIG_WATCHDOG
+#include "peripherals/watchdog.h"
+
+/*
+ * Time the device thread may stop before the watchdog resets the radio:
+ * longer than the slowest flash work it does, writing the settings.
+ */
+#define WATCHDOG_TIMEOUT_MS 16000
+#endif
+
 #ifdef CONFIG_FLASH_FS
 #include "core/log.h"
 #ifdef CONFIG_EVENT_LOG
@@ -356,6 +366,10 @@ void *main_thread(void *arg)
     long long lastBeat = 0;
     uint8_t offReadings = 0;
 
+    #ifdef CONFIG_WATCHDOG
+    watchdog_start(WATCHDOG_TIMEOUT_MS);
+    #endif
+
     #if defined(CONFIG_GPS)
     const struct gpsDevice *gps = platform_initGps();
     if(gps != NULL)
@@ -371,6 +385,9 @@ void *main_thread(void *arg)
         #endif
 
         trace_alive(TRACE_MAIN);
+        #ifdef CONFIG_WATCHDOG
+        watchdog_kick();
+        #endif
 
         // Check if power off is requested: for POWER_OFF_READINGS in a
         // row, so that one bad reading does not turn the radio off
