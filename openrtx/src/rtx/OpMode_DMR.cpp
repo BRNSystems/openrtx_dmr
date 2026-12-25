@@ -14,7 +14,9 @@
 #include "core/rec_file.h"
 #include "core/state.h"
 #include "core/hostlink.h"
+#include "protocols/data/dmr_alias.h"
 #include "protocols/data/dmr_data.h"
+#include "protocols/data/dmr_signal.h"
 #include "protocols/data/dmr_lrrp.h"
 #include "protocols/data/dmr_sms.h"
 #include "protocols/data/dmr_udp.h"
@@ -114,7 +116,16 @@ enum dataTx {
     DATA_TX_MESSAGE,  ///< The messenger's text message.
     DATA_TX_HOST,     ///< A packet or bursts of the host link.
     DATA_TX_POSITION, ///< The GPS position, to the APRS gateway.
+    DATA_TX_SIGNAL,   ///< A signalling CSBK (docs/specs/dmr-extras.md).
 };
+
+/// Call alert and emergency alarm sends, and the time between them.
+static constexpr uint8_t ALERT_TRIES = 3;
+static constexpr uint8_t ALARM_TRIES = 3;
+static constexpr long long ALERT_RETRY_MS = 1500;
+static constexpr long long ALARM_GAP_MS = 1000;
+/// One caller or alarm is shown once within this time.
+static constexpr long long REPEAT_MS = 10000;
 
 /*
  * Data state, allocated while the mode is enabled: the reassembly buffer and
@@ -125,6 +136,15 @@ struct dmrDataBuffers {
     struct dmrDataPacket pkt; ///< Received packet, then the one to send.
     struct dmrSmsMessage msg; ///< Received message, then the one to send.
     uint8_t tx[DMR_DATA_MAX_BLOCKS][DMR_DATA_BLOCK_BYTES]; ///< Being sent.
+    struct dmrAliasRx alias;  ///< Talker alias of the call being received.
+    struct dmrSignal reply;   ///< Answer waiting for the link layer.
+    long long alertAt;        ///< When the call alert goes out again.
+    long long alarmAt;        ///< When the emergency alarm goes out again.
+    long long shownAt;        ///< When lastShown was shown.
+    uint32_t alertTarget;     ///< Radio our call alert goes to.
+    uint32_t checkTarget;     ///< Radio our radio check goes to.
+    uint32_t alarmTarget;     ///< Talkgroup or radio of the alarm.
+    uint32_t lastShown;       ///< Last call alert or alarm shown, by source.
     uint32_t lastSrc; ///< Last message received, to drop its repeats.
     uint32_t ackDst;  ///< Sender of the message to ack.
     uint16_t ipId;    ///< IPv4 identification of the next position report.
@@ -137,6 +157,19 @@ struct dmrDataBuffers {
     bool requestPending;  ///< A messenger request is waiting for it.
     bool positionPending; ///< A position request is waiting for it.
     bool failed;          ///< The repeater did not answer.
+    bool replyPending;    ///< An answer waits for the link layer.
+    bool checkPending;    ///< A radio check waits for the link layer.
+    bool alarmGroup;      ///< The alarm target is a talkgroup.
+    bool emergencyOn;     ///< Our emergency: the alarm sent, the call marked.
+    bool emergencyShown;  ///< The emergency of the call received was shown.
+    uint8_t alertTries;   ///< Call alert sends left.
+    uint8_t alarmTries;   ///< Emergency alarm sends left.
+    uint8_t aliasCount;   ///< LCs of the alias to send, 0 for none.
+    uint8_t aliasLc[DMR_LC_ALIAS_MAX][DMR_LC_ALIAS_BYTES]; ///< Alias to send.
+    char aliasCall[10];   ///< Callsign the alias LCs were built from.
+    bool extrasKnown;     ///< Extras were handed to the link layer once.
+    bool extrasEmergency; ///< ... with the emergency bit.
+    uint8_t csbk[DMR_CSBK_BYTES]; ///< Signalling block being sent.
 };
 
 /*
@@ -325,7 +358,7 @@ void OpMode_DMR::configure(const rtxStatus_t *const status)
     cfg.privateCall = status->dmrPrivate;
     cfg.repeater = (status->rxFrequency != status->txFrequency);
     cfg.tgFilter = status->dmrTgFilter;
-    cfg.ccAny = status->dmrCcAny;
+    cfg.ccAny = status->dmrCcAny || status->dmrCcFinder;
     cfg.micGain = status->dmrMicGain;
     cfg.rxGroupSize = 0;
     cfg.fid = fid;
@@ -375,6 +408,9 @@ void OpMode_DMR::rxState(rtxStatus_t *const status)
     callActive = info.active;
     rxSynced = info.synced;
     status->rxActivity = info.active;
+    status->dmrRxEmergency = info.active && info.emergency;
+    status->dmrSeenCc = info.seenColorCode;
+    status->dmrSeenCcValid = info.seenValid;
 
     /*
      * A new call: restart the decoder, which resets the vocoder state and
@@ -385,6 +421,17 @@ void OpMode_DMR::rxState(rtxStatus_t *const status)
         callSeq = info.callSeq;
         if (transmitting == false)
             dmrCodec_stop();
+        if (data != nullptr) {
+            dmrAlias_reset(&data->alias);
+            data->emergencyShown = false;
+        }
+        status->dmrRxAlias[0] = '\0';
+    }
+
+    if ((data != nullptr) && info.active && info.emergency
+        && (data->emergencyShown == false)) {
+        data->emergencyShown = true;
+        postEvent(status, info.srcId, "EMERGENCY call ");
     }
 
     // A call carrying another vocoder is shown, but not played
@@ -519,6 +566,8 @@ void OpMode_DMR::stopTxAudio()
 
 void OpMode_DMR::dataState(rtxStatus_t *const status)
 {
+    extrasState(status);
+
     bool requested = (status->smsTxRequest == SMS_TX_REQUEST_DMR);
     bool position = (status->smsTxRequest == SMS_TX_REQUEST_DMR_POSITION);
     if (requested || position)
@@ -539,7 +588,11 @@ void OpMode_DMR::dataState(rtxStatus_t *const status)
         if (dmr_popRxData(&block) < 0)
             break;
 
-        bool done = dmrData_rxBlock(&data->rx, &block, &data->pkt);
+        bool done = false;
+        if (block.type == DMR_DATA_CSBK)
+            csbkReceived(status, block.data);
+        else
+            done = dmrData_rxBlock(&data->rx, &block, &data->pkt);
 
         if (hostlink_spyEnabled()) {
             struct hostlinkSpy spied;
@@ -578,6 +631,9 @@ void OpMode_DMR::dataSend(rtxStatus_t *const status)
 
     // Wait for the end of a voice transmission
     if (transmitting || dmr_txActive())
+        return;
+
+    if (signalSend(status))
         return;
 
     int count = dataNext(status);
@@ -749,4 +805,283 @@ void OpMode_DMR::positionReceived(rtxStatus_t *const status)
     status->smsRxDestinationCall[0] = '\0';
     dmrLrrp_format(&pos, status->smsRxText, sizeof(status->smsRxText));
     status->smsRxGeneration++;
+}
+
+/*
+ * Write a number in decimal after the text, within size.
+ */
+static void appendNumber(char *text, const size_t size, uint32_t value)
+{
+    char digits[11];
+    size_t count = 0;
+    size_t len = strlen(text);
+
+    do {
+        digits[count++] = '0' + (value % 10);
+        value /= 10;
+    } while ((value != 0) && (count < sizeof(digits)));
+
+    while ((count != 0) && ((len + 1) < size))
+        text[len++] = digits[--count];
+    text[len] = '\0';
+}
+
+void OpMode_DMR::postEvent(rtxStatus_t *const status, const uint32_t src,
+                           const char *prefix)
+{
+    char *text = status->smsRxText;
+    const size_t size = sizeof(status->smsRxText);
+
+    strncpy(text, prefix, size - 1);
+    text[size - 1] = '\0';
+    appendNumber(text, size, src);
+
+    status->smsRxSource = src;
+    status->smsRxDestination = status->dmrOwnId;
+    status->smsRxTransport = SMS_TRANSPORT_DMR;
+    status->smsRxSourceCall[0] = '\0';
+    status->smsRxDestinationCall[0] = '\0';
+    status->smsRxGeneration++;
+}
+
+/*
+ * A call alert, an alarm or an emergency call heard shows once for a
+ * source within REPEAT_MS: a caller repeats until it hears the answer.
+ */
+static bool isRepeat(struct dmrDataBuffers *data, const uint32_t src)
+{
+    const long long now = getTick();
+    const bool repeat = (src == data->lastShown)
+                     && ((now - data->shownAt) < REPEAT_MS);
+
+    data->lastShown = src;
+    data->shownAt = now;
+    return repeat;
+}
+
+/*
+ * The target of a call alert or a radio check: the channel's contact if it
+ * is a private call, else the destination of the messenger.
+ */
+static uint32_t signalTarget(const rtxStatus_t *const status)
+{
+    return status->dmrPrivate ? status->dmrDstId : state.dmrSmsDestination;
+}
+
+static bool isOurAlarmTarget(const rtxStatus_t *const status,
+                             const struct dmrSignal *sig)
+{
+    if ((sig->dst == status->dmrOwnId) || (sig->dst == DMR_ALL_CALL)
+        || (sig->dst == status->dmrDstId))
+        return true;
+
+    for (size_t i = 0; i < status->dmrRxGroupSize; i++) {
+        if (status->dmrRxGroup[i] == sig->dst)
+            return true;
+    }
+
+    return false;
+}
+
+void OpMode_DMR::csbkReceived(rtxStatus_t *const status, const uint8_t *csbk)
+{
+    struct dmrSignal sig;
+
+    if (dmrSignal_decode(csbk, &sig) == false)
+        return;
+
+    // Ours repeated back by a repeater
+    if ((sig.src == status->dmrOwnId) && (sig.kind != DMR_SIGNAL_RADIO_CHECK_ACK))
+        return;
+
+    switch (sig.kind) {
+        case DMR_SIGNAL_CALL_ALERT:
+            if (sig.dst != status->dmrOwnId)
+                break;
+            if (isRepeat(data, sig.src) == false)
+                postEvent(status, sig.src, "Call alert from ");
+            if (status->dmrAlertAck && (data->replyPending == false)) {
+                data->reply = { sig.dst, sig.src, DMR_SIGNAL_CALL_ALERT_ACK,
+                                sig.fid, false };
+                data->replyPending = true;
+            }
+            break;
+
+        case DMR_SIGNAL_CALL_ALERT_ACK:
+            if ((sig.dst == status->dmrOwnId) && (data->alertTries != 0)
+                && (sig.src == data->alertTarget)) {
+                data->alertTries = 0;
+                postEvent(status, sig.src, "Call alert answered by ");
+            }
+            break;
+
+        case DMR_SIGNAL_RADIO_CHECK:
+            if (sig.dst != status->dmrOwnId)
+                break;
+            postEvent(status, sig.src, "Radio check from ");
+            if (status->dmrCheckReply && (data->replyPending == false)) {
+                // The answer keeps the request's order: checker, us
+                data->reply = { sig.src, sig.dst,
+                                DMR_SIGNAL_RADIO_CHECK_ACK, sig.fid, false };
+                data->replyPending = true;
+            }
+            break;
+
+        case DMR_SIGNAL_RADIO_CHECK_ACK:
+            // The answer: the checker (us) first, the checked radio second
+            if ((sig.src == status->dmrOwnId) && (data->checkTarget != 0)
+                && (sig.dst == data->checkTarget)) {
+                data->checkTarget = 0;
+                postEvent(status, sig.dst, "Radio check: on air ");
+            }
+            break;
+
+        case DMR_SIGNAL_EMERGENCY_ALARM:
+            if (isOurAlarmTarget(status, &sig) && (isRepeat(data, sig.src)
+                                                   == false))
+                postEvent(status, sig.src, "EMERGENCY alarm ");
+            break;
+
+        default:
+            break;
+    }
+}
+
+bool OpMode_DMR::signalSend(rtxStatus_t *const status)
+{
+    struct dmrSignal sig = {};
+    const long long now = getTick();
+
+    if ((status->txDisable != 0) || (status->dmrOwnId == 0))
+        return false;
+
+    if (data->replyPending) {
+        sig = data->reply;
+        data->replyPending = false;
+    } else if ((data->alarmTries != 0) && (now >= data->alarmAt)) {
+        sig = { status->dmrOwnId, data->alarmTarget,
+                DMR_SIGNAL_EMERGENCY_ALARM, 0x10, data->alarmGroup };
+        data->alarmTries--;
+        data->alarmAt = now + ALARM_GAP_MS;
+    } else if ((data->alertTries != 0) && (now >= data->alertAt)) {
+        sig = { status->dmrOwnId, data->alertTarget, DMR_SIGNAL_CALL_ALERT,
+                0, false };
+        data->alertTries--;
+        data->alertAt = now + ALERT_RETRY_MS;
+    } else if (data->checkPending) {
+        sig = { status->dmrOwnId, data->checkTarget, DMR_SIGNAL_RADIO_CHECK,
+                0, false };
+        data->checkPending = false;
+    } else {
+        return false;
+    }
+
+    if ((dmrSignal_encode(&sig, data->csbk) < 0)
+        || (dmr_sendCsbk(data->csbk) < 0))
+        return false;
+
+    data->sending = DATA_TX_SIGNAL;
+    data->failed = false;
+    return true;
+}
+
+/*
+ * The requests of the UI: a call alert, a radio check, the emergency key.
+ */
+static void takeRequests(struct dmrDataBuffers *data, rtxStatus_t *status)
+{
+    const uint8_t request = status->smsTxRequest;
+    const uint32_t target = signalTarget(status);
+
+    switch (request) {
+        case SMS_TX_REQUEST_DMR_CALL_ALERT:
+            if (target != 0) {
+                data->alertTarget = target;
+                data->alertTries = ALERT_TRIES;
+                data->alertAt = 0;
+            }
+            break;
+
+        case SMS_TX_REQUEST_DMR_RADIO_CHECK:
+            if (target != 0) {
+                data->checkTarget = target;
+                data->checkPending = true;
+            }
+            break;
+
+        case SMS_TX_REQUEST_DMR_EMERGENCY:
+            if (status->dmrEmergencyMode == DMR_EMERGENCY_OFF)
+                break;
+            // A second press ends it
+            data->emergencyOn = (data->emergencyOn == false);
+            if (data->emergencyOn) {
+                data->alarmTarget = status->dmrDstId;
+                data->alarmGroup = (status->dmrPrivate == 0);
+                data->alarmTries = ALARM_TRIES;
+                data->alarmAt = 0;
+            } else {
+                data->alarmTries = 0;
+            }
+            break;
+
+        default:
+            return;
+    }
+
+    status->smsTxRequest = SMS_TX_REQUEST_NONE;
+}
+
+/*
+ * The embedded signalling of the next calls: the alias of the callsign, and
+ * the emergency bit. Handed to the link layer between transmissions only,
+ * when it is not reading it.
+ */
+void OpMode_DMR::extrasState(rtxStatus_t *const status)
+{
+    if (data == nullptr)
+        return;
+
+    // The emergency of an alarm only mode is not carried by the calls
+    if (status->dmrEmergencyMode == DMR_EMERGENCY_OFF)
+        data->emergencyOn = false;
+    takeRequests(data, status);
+    status->dmrEmergencyOn = data->emergencyOn;
+
+    // Alias LCs heard
+    uint8_t lc[DMR_LC_ALIAS_BYTES];
+    while (dmr_popRxAlias(lc) == 0) {
+        if (dmrAlias_rxLc(&data->alias, lc)) {
+            strncpy(status->dmrRxAlias, data->alias.text,
+                    sizeof(status->dmrRxAlias) - 1);
+            status->dmrRxAlias[sizeof(status->dmrRxAlias) - 1] = '\0';
+        }
+    }
+
+    if (transmitting || dmr_txActive())
+        return;
+
+    const bool markCalls = data->emergencyOn
+                        && (status->dmrEmergencyMode
+                            == DMR_EMERGENCY_ALARM_CALL);
+    const char *call = state.settings.callsign;
+    const bool aliasWanted = status->dmrAliasTx && (call[0] != '\0');
+    const bool aliasStale = aliasWanted
+                         && (strncmp(call, data->aliasCall,
+                                     sizeof(data->aliasCall)) != 0);
+
+    if (data->extrasKnown && (aliasStale == false)
+        && ((aliasWanted != false) == (data->aliasCount != 0))
+        && (markCalls == data->extrasEmergency))
+        return;
+
+    data->aliasCount = 0;
+    if (aliasWanted) {
+        strncpy(data->aliasCall, call, sizeof(data->aliasCall) - 1);
+        data->aliasCall[sizeof(data->aliasCall) - 1] = '\0';
+        data->aliasCount = dmrAlias_encode(data->aliasCall, data->aliasLc);
+    }
+
+    dmr_setTxExtras(data->aliasLc, data->aliasCount, markCalls);
+    data->extrasKnown = true;
+    data->extrasEmergency = markCalls;
 }

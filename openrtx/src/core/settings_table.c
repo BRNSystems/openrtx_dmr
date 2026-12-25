@@ -318,6 +318,11 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_POCSAG_RIC_FILTER] = NUM("pocsag_ric_filter", 0,
                                       POCSAG_RIC_FILTERS - 1),
     [SETTING_KISS_TX] = FLAG("kiss_tx"),
+    [SETTING_DMR_ALIAS_TX] = FLAG("dmr_alias_tx"),
+    [SETTING_DMR_RADIO_CHECK_REPLY] = FLAG("dmr_radio_check_reply"),
+    [SETTING_DMR_CALL_ALERT_ACK] = FLAG("dmr_call_alert_ack"),
+    [SETTING_DMR_EMERGENCY] = NUM("dmr_emergency", 0, DMR_EMERGENCY_MODES - 1),
+    [SETTING_DMR_CC_FINDER] = FLAG("dmr_cc_finder"),
 };
 // clang-format on
 
@@ -723,6 +728,16 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->pocsagRicFilter;
         case SETTING_KISS_TX:
             return s->kissTx;
+        case SETTING_DMR_ALIAS_TX:
+            return s->dmrAliasTx;
+        case SETTING_DMR_RADIO_CHECK_REPLY:
+            return s->dmrRadioCheckReply;
+        case SETTING_DMR_CALL_ALERT_ACK:
+            return s->dmrCallAlertAck;
+        case SETTING_DMR_EMERGENCY:
+            return s->dmrEmergency;
+        case SETTING_DMR_CC_FINDER:
+            return s->dmrCcFinder;
         default:
             return s->recMinFree;
     }
@@ -1168,6 +1183,21 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_KISS_TX:
             s->kissTx = v;
+            break;
+        case SETTING_DMR_ALIAS_TX:
+            s->dmrAliasTx = v;
+            break;
+        case SETTING_DMR_RADIO_CHECK_REPLY:
+            s->dmrRadioCheckReply = v;
+            break;
+        case SETTING_DMR_CALL_ALERT_ACK:
+            s->dmrCallAlertAck = v;
+            break;
+        case SETTING_DMR_EMERGENCY:
+            s->dmrEmergency = v;
+            break;
+        case SETTING_DMR_CC_FINDER:
+            s->dmrCcFinder = v;
             break;
         default:
             s->recMinFree = v;

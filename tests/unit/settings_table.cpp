@@ -222,6 +222,11 @@ static const char *const NAMES[] = {
     "theme_grid",
     "pocsag_ric_filter",
     "kiss_tx",
+    "dmr_alias_tx",
+    "dmr_radio_check_reply",
+    "dmr_call_alert_ack",
+    "dmr_emergency",
+    "dmr_cc_finder",
 };
 
 static bool isNumber(const struct settingInfo *info)
