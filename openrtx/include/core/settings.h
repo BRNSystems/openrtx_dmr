@@ -17,6 +17,7 @@
 #include "interfaces/chip_modem.h"
 #include "core/cps.h"
 #include "core/rssi.h"
+#include "core/noise_squelch.h"
 
 typedef enum
 {
@@ -293,6 +294,9 @@ typedef struct
             _reservedFs1   : 3;
     uint8_t aprsDigi       : 2,          // enum aprsDigi, APRS digipeater
             _reservedAp1   : 6;
+    uint8_t sqlMode        : 2,          // enum sqlMode, what opens the squelch
+            noiseSql       : 5,          // Noise squelch level, 1 to 21
+            _reservedNs1   : 1;
 }
 __attribute__((packed)) settings_t;
 
@@ -700,6 +704,9 @@ static const settings_t default_settings =
     0,                            // Tone search sets the RX tone only
     0,                            // not used
     APRS_DIGI_OFF,                // APRS digipeater off
+    0,                            // not used
+    SQL_MODE_RSSI,                // Squelch on signal strength
+    NOISE_SQL_LEVEL_DEFAULT,      // Noise squelch level
     0,                            // not used
 };
 

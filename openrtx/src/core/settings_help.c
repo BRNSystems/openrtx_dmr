@@ -209,6 +209,14 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                  "Tone search: the tone found becomes the "
                                  "RX tone, or the RX and TX tones.",
                                  "RX tone|RX and TX"),
+    [SETTING_SQL_MODE] = H(FM "Sql type",
+                           "What opens the squelch: the signal strength, "
+                           "how quiet the received audio is, or both.",
+                           "RSSI|Noise|Both"),
+    [SETTING_NOISE_SQL] = H(FM "Noise sql",
+                            "Noise squelch level: 1 opens on almost "
+                            "anything, 21 only on a clean signal.",
+                            NULL),
     [SETTING_TONE_TAIL] = H(FM "Tone tail",
                             "At PTT release, keep the "
                             "carrier without CTCSS (or with the DCS "
