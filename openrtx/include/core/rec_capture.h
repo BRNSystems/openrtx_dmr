@@ -20,13 +20,13 @@ extern "C" {
  * Audio capture of the voice recorder for its WAV formats
  * (docs/specs/voice-recorder.md): a thread reads an input path in 20 ms
  * blocks, filtered as the Codec2 encoder filters them, and hands each as
- * a frame of 16-bit PCM or mu-law. It never touches the file system.
+ * frames of REC_FRAME_SAMPLES samples of 16-bit PCM or mu-law. It never touches the file system.
  */
 
 /**
  * Called from the capture thread with each frame.
  *
- * @param frame: the frame, REC_FRAME_SAMPLES samples.
+ * @param frame: the frame, REC_FRAME_SAMPLES samples at the rate asked.
  * @param len: its bytes.
  */
 typedef void (*recCaptureFn)(const uint8_t *frame, size_t len);
@@ -36,10 +36,14 @@ typedef void (*recCaptureFn)(const uint8_t *frame, size_t len);
  *
  * @param path: an open input path to the MCU.
  * @param format: REC_FORMAT_PCM or REC_FORMAT_ULAW.
+ * @param rate: sample rate, 8000 or 16000 Hz; a block of 20 ms gives
+ * 1 or 2 frames.
  * @param fn: called with each frame.
- * @return 0, -EINVAL for another format, -EBUSY if running, -ENOMEM.
+ * @return 0, -EINVAL for another format or rate, -EBUSY if running,
+ * -ENOMEM.
  */
-int recCapture_start(const pathId path, const uint8_t format, recCaptureFn fn);
+int recCapture_start(const pathId path, const uint8_t format,
+                     const uint32_t rate, recCaptureFn fn);
 
 /**
  * Stop capturing and wait for the thread.

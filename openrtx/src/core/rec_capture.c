@@ -13,17 +13,22 @@ static recCaptureFn captureFn;
 static uint8_t captureFormat;
 
 /*
- * Each block of the loop thread, as a frame of the WAV format.
+ * Each block of the loop thread, as frames of the WAV format: a block of
+ * 16 kHz makes two.
  */
 static void handOver(const int16_t *samples, const size_t count)
 {
     uint8_t frame[REC_FRAME_MAX];
 
-    const size_t len = recFile_packWav(captureFormat, samples, count, frame);
-    captureFn(frame, len);
+    for (size_t i = 0; (i + REC_FRAME_SAMPLES) <= count; i += REC_FRAME_SAMPLES) {
+        const size_t len = recFile_packWav(captureFormat, samples + i,
+                                           REC_FRAME_SAMPLES, frame);
+        captureFn(frame, len);
+    }
 }
 
-int recCapture_start(const pathId path, const uint8_t format, recCaptureFn fn)
+int recCapture_start(const pathId path, const uint8_t format,
+                     const uint32_t rate, recCaptureFn fn)
 {
     if (!recFile_isWav(format))
         return -EINVAL;
@@ -32,7 +37,7 @@ int recCapture_start(const pathId path, const uint8_t format, recCaptureFn fn)
 
     captureFn = fn;
     captureFormat = format;
-    return audioLoop_start(path, -1, handOver);
+    return audioLoop_start(path, -1, rate, handOver);
 }
 
 void recCapture_stop(void)

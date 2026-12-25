@@ -18,27 +18,27 @@ extern "C" {
 
 /**
  * Audio through the MCU: a thread reads an input path in 20 ms blocks of
- * 8 kHz samples, filtered as the Codec2 encoder filters them (DC block,
- * gain, decimation), hands each block to a tap and, with an output path,
- * writes it there at 48 kHz. The FM OpMode uses it for TX through the MCU,
+ * samples at 8 or 16 kHz (core/audio_rate.h), filtered as the Codec2
+ * encoder filters them (DC block, gain, decimation), hands each block to a
+ * tap and, with an output path, writes it there at 48 kHz. The FM OpMode uses it for TX through the MCU,
  * the voice recorder for its WAV capture (core/rec_capture.h). Without an
  * input, it writes the blocks of a source instead (a recording sent).
  */
 
-#define AUDIO_LOOP_SAMPLES 160 ///< Samples of a block, 20 ms at 8 kHz.
+#define AUDIO_LOOP_SAMPLES 160 ///< Samples of a block at 8 kHz, 20 ms.
 
 /**
  * Called from the loop thread with each block.
  *
- * @param samples: AUDIO_LOOP_SAMPLES samples at 8 kHz.
- * @param count: their number.
+ * @param samples: a block of samples at the rate of the loop.
+ * @param count: their number, audioRate_block() of the rate.
  */
 typedef void (*audioLoopTap)(const int16_t *samples, size_t count);
 
 /**
  * Called from the loop thread for each block to write out.
  *
- * @param samples: filled with AUDIO_LOOP_SAMPLES samples at 8 kHz.
+ * @param samples: filled with a block of samples at the rate of the loop.
  * @param count: their number.
  * @return false when there is no more: the loop ends.
  */
@@ -50,19 +50,24 @@ typedef bool (*audioLoopSource)(int16_t *samples, size_t count);
  * @param in: an open input path to the MCU.
  * @param out: an open output path from the MCU, or a negative value for
  * none.
+ * @param rate: loop rate, 8000 or 16000 Hz. Anything transmitted stays at
+ * 8000.
  * @param tap: called with each block, or NULL.
- * @return 0, -EBUSY if running, -ENOMEM.
+ * @return 0, -EBUSY if running, -EINVAL for another rate, -ENOMEM.
  */
-int audioLoop_start(const pathId in, const pathId out, audioLoopTap tap);
+int audioLoop_start(const pathId in, const pathId out, const uint32_t rate,
+                    audioLoopTap tap);
 
 /**
  * Start the loop without an input: the source's blocks to the output.
  *
  * @param out: an open output path from the MCU.
+ * @param rate: loop rate, 8000 or 16000 Hz.
  * @param source: gives each block.
- * @return 0, -EBUSY if running, -ENOMEM.
+ * @return 0, -EBUSY if running, -EINVAL for another rate, -ENOMEM.
  */
-int audioLoop_startSource(const pathId out, audioLoopSource source);
+int audioLoop_startSource(const pathId out, const uint32_t rate,
+                          audioLoopSource source);
 
 /**
  * Stop the loop and wait for its thread.

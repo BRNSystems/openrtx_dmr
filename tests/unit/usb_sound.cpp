@@ -73,6 +73,98 @@ TEST_CASE("USB sound interpolates a ramp without a step", "[usb_sound]")
     }
 }
 
+/*
+ * The capture ring at 16 kHz: the same times, twice the samples, each one
+ * repeated three times instead of six.
+ */
+static void pushRamp16(int16_t &next, size_t n)
+{
+    std::vector<int16_t> block(n);
+    for (auto &s : block) {
+        s = next;
+        next += 3;
+    }
+    usbSound_push(block.data(), block.size());
+}
+
+TEST_CASE("USB sound at 16 kHz fills to twice the samples", "[usb_sound]")
+{
+    int16_t out[USB_SOUND_PACKET_MAX];
+    int16_t next = 1000;
+
+    usbSound_setRate(16000);
+    freshRing();
+    pushRamp16(next, USB_SOUND_TARGET * 2 - 1);
+    REQUIRE(usbSound_packet(out) == 48);
+    for (size_t i = 0; i < 48; i++)
+        REQUIRE(out[i] == 0);
+
+    // The 8 kHz target is not enough
+    freshRing();
+    pushRamp16(next, USB_SOUND_TARGET);
+    usbSound_packet(out);
+    REQUIRE(out[0] == 0);
+
+    usbSound_setRate(8000);
+    freshRing();
+}
+
+TEST_CASE("USB sound at 16 kHz interpolates a ramp without a step",
+          "[usb_sound]")
+{
+    int16_t out[USB_SOUND_PACKET_MAX];
+    int16_t next = 0;
+
+    usbSound_setRate(16000);
+    freshRing();
+    pushRamp16(next, USB_SOUND_TARGET * 2);
+
+    int32_t expect = 0;
+    for (int p = 0; p < 200; p++) {
+        // 16 samples a millisecond
+        pushRamp16(next, 16);
+        const size_t n = usbSound_packet(out);
+        REQUIRE(n >= 47);
+        REQUIRE(n <= 49);
+        for (size_t i = 0; i < n; i++) {
+            INFO("packet " << p << " sample " << i);
+            REQUIRE(out[i] == expect);
+            expect++;
+        }
+    }
+
+    usbSound_setRate(8000);
+    freshRing();
+}
+
+TEST_CASE("USB sound at 16 kHz holds twice the ring", "[usb_sound]")
+{
+    int16_t out[USB_SOUND_PACKET_MAX];
+    int16_t next = 0;
+
+    usbSound_setRate(16000);
+    freshRing();
+    // More than the ring of 8 kHz: it all stays, and drains fast
+    pushRamp16(next, USB_SOUND_RING * 2);
+    REQUIRE(usbSound_packet(out) == 49);
+    for (size_t i = 0; i < 49; i++)
+        REQUIRE(out[i] == (int16_t)i);
+
+    // A steady 16 kHz stream settles at 48 samples a packet
+    freshRing();
+    pushRamp16(next, USB_SOUND_TARGET * 2);
+    size_t shorter = 0;
+    for (int p = 0; p < 300; p++) {
+        pushRamp16(next, 16);
+        if (usbSound_packet(out) != 48)
+            shorter++;
+    }
+    REQUIRE(shorter < 10);
+
+    usbSound_setRate(8000);
+    freshRing();
+}
+
 TEST_CASE("USB sound packet length steers the fill", "[usb_sound]")
 {
     int16_t out[USB_SOUND_PACKET_MAX];

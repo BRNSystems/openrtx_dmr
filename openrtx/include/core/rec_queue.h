@@ -24,7 +24,7 @@ extern "C" {
  * serialises the calls.
  */
 
-#define REC_START_BYTES 22     ///< Bytes of a start record in the ring.
+#define REC_START_BYTES 24     ///< Bytes of a start record in the ring.
 #define REC_FRAME_HEAD_BYTES 3 ///< Kind and length (2) before a frame.
 
 /**
@@ -37,6 +37,7 @@ struct recCall {
     uint8_t mode;                     ///< enum opmode, 0 for a memo.
     uint8_t flags;                    ///< enum recFlag.
     uint8_t format;                   ///< enum recFormat.
+    uint16_t rate;                    ///< Sample rate, 0 for 8000.
 };
 
 /**

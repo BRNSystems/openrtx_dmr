@@ -83,6 +83,7 @@ const uint16_t ui_recorderSettings[] = {
     SETTING_REC_COMMIT,
     SETTING_REC_HANG,
     SETTING_REC_MIN_FREE,
+    SETTING_AUDIO_RATE,
 };
 
 const uint8_t ui_recorderSettingsNum = ARRAY_SIZE(ui_recorderSettings);
@@ -170,6 +171,9 @@ void _ui_recorderErrorText(char *buf, const int err)
             break;
         case -ENOTSUP:
             snprintf(buf, FBROWSER_ERROR_TEXT, "Wrong mode");
+            break;
+        case -EPROTONOSUPPORT:
+            snprintf(buf, FBROWSER_ERROR_TEXT, "Only 8/16 kHz");
             break;
         default:
             fbrowser_errorText(buf, err);

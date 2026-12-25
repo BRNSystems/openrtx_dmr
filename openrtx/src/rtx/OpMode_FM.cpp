@@ -18,6 +18,7 @@
 #endif
 #ifdef CONFIG_FM_TX_MCU
 #include "core/audio_loop.h"
+#include "core/audio_rate.h"
 #endif
 #ifdef CONFIG_VOICE_RECORDER
 #include "core/recorder.h"
@@ -312,7 +313,8 @@ bool OpMode_FM::startTxAudio(rtxStatus_t *const status, const bool send)
     if (send) {
         txAudioPath = audioPath_request(SOURCE_MCU, SINK_RTX, PRIO_TX);
         if ((txAudioPath < 0)
-            || (audioLoop_startSource(txAudioPath, recorder_fmTxSamples) != 0)) {
+            || (audioLoop_startSource(txAudioPath, AUDIO_RATE_HZ_8K,
+                                 recorder_fmTxSamples) != 0)) {
             audioPath_release(txAudioPath);
             txAudioPath = -1;
             return false;
@@ -341,7 +343,7 @@ bool OpMode_FM::startTxAudio(rtxStatus_t *const status, const bool send)
         micPath = audioPath_request(SOURCE_MIC, SINK_MCU, PRIO_TX);
         txAudioPath = audioPath_request(SOURCE_MCU, SINK_RTX, PRIO_TX);
         if ((micPath >= 0) && (txAudioPath >= 0)
-            && (audioLoop_start(micPath, txAudioPath, tap) == 0)) {
+            && (audioLoop_start(micPath, txAudioPath, AUDIO_RATE_HZ_8K, tap) == 0)) {
             mcuTx = true;
             return true;
         }
@@ -367,7 +369,8 @@ bool OpMode_FM::startUsbTx(rtxStatus_t *const status)
 
     txAudioPath = audioPath_request(SOURCE_MCU, SINK_RTX, PRIO_TX);
     if ((txAudioPath < 0)
-        || (audioLoop_startSource(txAudioPath, usbSound_txSamples) != 0)) {
+        || (audioLoop_startSource(txAudioPath, AUDIO_RATE_HZ_8K,
+                                 usbSound_txSamples) != 0)) {
         audioPath_release(txAudioPath);
         txAudioPath = -1;
         usbSound_giveLoop();

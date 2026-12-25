@@ -244,6 +244,7 @@ TEST_CASE("Recording as WAV", "[recorder][file][wav]")
         REQUIRE(back.format == REC_FORMAT_PCM);
         REQUIRE(back.headerSize == sizeof(pc));
         REQUIRE(back.mode == 0);
+        REQUIRE(back.rate == 8000);
         // Data size 0, as a stream: up to the end of the file
         REQUIRE(recFile_frameCount(&back, sizeof(pc) + 640) == 2);
 
@@ -256,9 +257,86 @@ TEST_CASE("Recording as WAV", "[recorder][file][wav]")
         stereo[36] = 0x44; // 44100 Hz
         stereo[37] = 0xAC;
         REQUIRE(recFile_parseHeader(stereo, sizeof(stereo), &back)
-                == -EINVAL);
+                == -EPROTONOSUPPORT);
         // The data chunk past what was read
         REQUIRE(recFile_parseHeader(pc, 40, &back) == -EINVAL);
+    }
+}
+
+TEST_CASE("Recording as WAV at 16 kHz", "[recorder][file][wav]")
+{
+    uint8_t buf[REC_HEADER_MAX];
+    struct recHeader hdr = dmrHeader();
+    hdr.format = REC_FORMAT_PCM;
+    hdr.mode = OPMODE_FM;
+    hdr.dataBytes = 3200;
+
+    SECTION("The fmt chunk carries the rate and byte rate")
+    {
+        hdr.rate = REC_RATE_16K;
+        const size_t size = recFile_writeHeader(&hdr, buf);
+        REQUIRE(size == 100);
+        REQUIRE(u32At(buf + 24) == 16000);
+        REQUIRE(u32At(buf + 28) == 32000);
+        REQUIRE(buf[32] == 2); // Block align
+
+        struct recHeader back;
+        REQUIRE(recFile_parseHeader(buf, size, &back) == 0);
+        REQUIRE(back.rate == REC_RATE_16K);
+        REQUIRE(back.format == REC_FORMAT_PCM);
+        // A frame is 160 samples at either rate
+        REQUIRE(recFile_frameCount(&back, size + 3200) == 10);
+    }
+
+    SECTION("mu-law at 16 kHz")
+    {
+        hdr.format = REC_FORMAT_ULAW;
+        hdr.rate = REC_RATE_16K;
+        const size_t size = recFile_writeHeader(&hdr, buf);
+        REQUIRE(u32At(buf + 24) == 16000);
+        REQUIRE(u32At(buf + 28) == 16000);
+
+        struct recHeader back;
+        REQUIRE(recFile_parseHeader(buf, size, &back) == 0);
+        REQUIRE(back.rate == REC_RATE_16K);
+    }
+
+    SECTION("No rate in the header means 8 kHz")
+    {
+        hdr.rate = 0;
+        const size_t size = recFile_writeHeader(&hdr, buf);
+        REQUIRE(u32At(buf + 24) == 8000);
+
+        struct recHeader back;
+        REQUIRE(recFile_parseHeader(buf, size, &back) == 0);
+        REQUIRE(back.rate == REC_RATE_8K);
+    }
+
+    SECTION("Other rates are refused, as such")
+    {
+        hdr.rate = REC_RATE_16K;
+        const size_t size = recFile_writeHeader(&hdr, buf);
+        const uint32_t rates[] = { 11025, 22050, 32000, 44100, 48000, 12000 };
+        for (const uint32_t hz : rates) {
+            buf[24] = (uint8_t)hz;
+            buf[25] = (uint8_t)(hz >> 8);
+            buf[26] = (uint8_t)(hz >> 16);
+            buf[27] = (uint8_t)(hz >> 24);
+            struct recHeader back;
+            INFO("rate " << hz);
+            REQUIRE(recFile_parseHeader(buf, size, &back)
+                    == -EPROTONOSUPPORT);
+        }
+    }
+
+    SECTION("A recorder header file is 8 kHz")
+    {
+        hdr.format = REC_FORMAT_CODEC2;
+        recFile_writeHeader(&hdr, buf);
+        struct recHeader back;
+        back.rate = 1;
+        REQUIRE(recFile_parseHeader(buf, sizeof(buf), &back) == 0);
+        REQUIRE(back.rate == REC_RATE_8K);
     }
 }
 

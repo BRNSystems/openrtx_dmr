@@ -230,6 +230,7 @@ static const char *const NAMES[] = {
     "mesh_relay",
     "mesh_ack",
     "mesh_ttl",
+    "audio_rate",
 };
 
 static bool isNumber(const struct settingInfo *info)

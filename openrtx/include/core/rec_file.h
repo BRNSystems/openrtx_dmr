@@ -22,10 +22,12 @@ extern "C" {
 
 #define REC_FILE_VERSION 1     ///< Version written in the header.
 #define REC_HEADER_SIZE 48     ///< Bytes of a version 1 header.
-#define REC_FRAME_MS 20        ///< Speech in one frame.
+#define REC_FRAME_MS 20        ///< Speech in one frame, at 8 kHz.
 #define REC_CALLSIGN_SIZE 10   ///< Bytes of the callsign field.
 #define REC_FRAME_MAX 320      ///< Bytes of the largest frame, PCM.
-#define REC_FRAME_SAMPLES 160  ///< Samples of a PCM frame, 8 kHz.
+#define REC_FRAME_SAMPLES 160  ///< Samples of a PCM frame, at any rate.
+#define REC_RATE_8K 8000       ///< Rate of Codec2, AMBE+2 and WAV files.
+#define REC_RATE_16K 16000     ///< Rate of a wide band WAV file.
 #define REC_HEADER_MAX 256     ///< Bytes read to find the frames.
 #define REC_WAV_RIFF_OFS 4     ///< Offset of the RIFF size of a WAV.
 #define REC_DIR "/rec"         ///< Directory of the recordings.
@@ -77,6 +79,7 @@ struct recHeader {
     char callsign[REC_CALLSIGN_SIZE]; ///< M17 source, NUL padded.
     uint32_t dataBytes;               ///< WAV data size, 0: to the end.
     uint16_t headerSize;              ///< Bytes before the first frame.
+    uint16_t rate;                    ///< Sample rate of a WAV, else 8000.
     uint8_t format;                   ///< enum recFormat.
     uint8_t mode;                     ///< enum opmode, 0 for a memo.
     uint8_t flags;                    ///< enum recFlag.
@@ -118,15 +121,16 @@ void recFile_wavSizes(const struct recHeader *hdr, uint8_t *riff,
                       uint8_t *data);
 
 /**
- * Read a header: a recorder header, or a WAV file of 8 kHz mono 16-bit
- * PCM or mu-law (from the recorder, or from a PC: without "orvr" chunk its
- * fields are 0) whose samples start within REC_HEADER_MAX bytes.
+ * Read a header: a recorder header, or a WAV file of 8 or 16 kHz mono
+ * 16-bit PCM or mu-law, other rates refused (from the recorder, or from a
+ * PC: without "orvr" chunk its fields are 0) whose samples start within
+ * REC_HEADER_MAX bytes.
  *
  * @param buf: the start of the file.
  * @param len: bytes in buf.
  * @param hdr: the header read.
- * @return 0, or -EINVAL if buf does not start with a header this firmware
- * plays.
+ * @return 0, -EPROTONOSUPPORT for a WAV file of another sample rate, or
+ * -EINVAL if buf does not start with a header this firmware plays.
  */
 int recFile_parseHeader(const uint8_t *buf, const size_t len,
                         struct recHeader *hdr);

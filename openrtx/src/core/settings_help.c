@@ -748,6 +748,14 @@ static const struct settingHelp help[SETTING_COUNT] = {
                            "How many relays may forward the mesh "
                            "messages this radio sends, 1 to 7.",
                            NULL),
+    [SETTING_AUDIO_RATE] = H(RC "Audio rate",
+                             "Sample rate of WAV recordings and of the "
+                             "USB sound card's recording stream. Codec2 "
+                             "files and everything transmitted stay at "
+                             "8 kHz. WAV files of 8 and 16 kHz play at "
+                             "their own rate; other rates are refused. "
+                             "16 kHz doubles the size of WAV files.",
+                             "8 kHz|16 kHz"),
     [SETTING_BATTERY_TRIM] = H(D "Battery trim",
                                "Added to the battery voltage read, in "
                                "10 mV steps, so the voltage and the charge "

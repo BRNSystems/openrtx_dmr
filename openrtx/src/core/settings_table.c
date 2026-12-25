@@ -327,6 +327,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_MESH_RELAY] = FLAG("mesh_relay"),
     [SETTING_MESH_ACK] = FLAG("mesh_ack"),
     [SETTING_MESH_TTL] = NUM("mesh_ttl", 1, MESH_TTL_MAX),
+    [SETTING_AUDIO_RATE] = NUM("audio_rate", 0, AUDIO_RATES - 1),
 };
 // clang-format on
 
@@ -748,6 +749,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->meshAck;
         case SETTING_MESH_TTL:
             return s->meshTtl;
+        case SETTING_AUDIO_RATE:
+            return s->audioRate;
         default:
             return s->recMinFree;
     }
@@ -1218,6 +1221,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         case SETTING_MESH_TTL:
             s->meshTtl = v;
             break;
+        case SETTING_AUDIO_RATE:
+            s->audioRate = v;
+            break;
         default:
             s->recMinFree = v;
             break;
@@ -1380,7 +1386,7 @@ static const struct {
     { "sstv_", SECTION_SSTV },     { "scope_", SECTION_SCOPE },
     { "fox_", SECTION_FOX },       { "log_", SECTION_LOG },
     { "event_log", SECTION_LOG },  { "csv_", SECTION_STORAGE },
-    { "usb_", SECTION_STORAGE },   { "rec_", SECTION_RECORDER },
+    { "usb_", SECTION_STORAGE },   { "rec_", SECTION_RECORDER },  { "audio_", SECTION_RECORDER },
     { "key_", SECTION_UI },        { "theme", SECTION_UI },
 };
 
