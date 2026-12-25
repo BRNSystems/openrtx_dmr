@@ -77,7 +77,8 @@ void usbSound_reset(void);
 
 /**
  * Start or stop the audio loop to follow the stream; from the device
- * thread.
+ * thread. A recording, memo, playback or send the user started has the
+ * audio first: the stream is silent while it runs.
  */
 void usbSound_task(void);
 

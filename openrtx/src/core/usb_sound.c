@@ -9,6 +9,7 @@
 #include "core/audio_path.h"
 #include "core/state.h"
 #include "core/trace.h"
+#include "core/recorder.h"
 #include "interfaces/delays.h"
 
 #define UPSAMPLE (USB_SOUND_RATE / 8000) ///< USB samples per 8 kHz sample.
@@ -134,6 +135,22 @@ static void take(const int16_t *samples, size_t count)
     usbSound_push(samples, count);
 }
 
+/*
+ * A recording, a memo, a playback or a send the user started takes the
+ * audio paths first; the PC hears silence meanwhile. Auto recording does
+ * not: it would cut the stream at every signal.
+ */
+static bool recorderBusy(void)
+{
+    struct recorderStatus st;
+
+    recorder_getStatus(&st);
+    if ((st.state == RECORDER_PLAYING) || (st.state == RECORDER_SENDING))
+        return true;
+
+    return (st.flags & (RECORDER_FLAG_MANUAL | RECORDER_FLAG_MEMO)) != 0;
+}
+
 void usbSound_task(void)
 {
     static bool running = false;
@@ -141,7 +158,7 @@ void usbSound_task(void)
     static long long retryAt = 0;
 
     const long long now = getTick();
-    const bool want = streaming && usbSound_enabled();
+    const bool want = streaming && usbSound_enabled() && !recorderBusy();
 
     if (running) {
         if (want && audioLoop_running())
