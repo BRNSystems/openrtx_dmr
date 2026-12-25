@@ -328,6 +328,22 @@ uint8_t _ui_menuRows(void)
 }
 
 #define MORE_MARK_HALF 2 ///< Half the width of the more-entries marks.
+#define MORE_MARK_ROOM 4 ///< Pixels the marks take from the values.
+
+/*
+ * Whether a list drawn from entry first, rows long, has entries above or
+ * below its rows: its marks then take MORE_MARK_ROOM pixels on the right.
+ */
+static uint16_t moreMarksRoom(const uint8_t first, const uint8_t rows,
+                              int (*getEntry)(char *buf, uint8_t max_len,
+                                              uint8_t index))
+{
+    char buf[MAX_ENTRY_LEN];
+    const bool below = ((first + rows) <= UINT8_MAX)
+                    && (getEntry(buf, sizeof(buf), first + rows) != -1);
+
+    return ((first > 0) || below) ? MORE_MARK_ROOM : 0;
+}
 
 /*
  * A mark at the right end of a list row: a triangle pointing up or down,
@@ -392,11 +408,13 @@ static void drawMenuList(uint8_t selected,
     char entry_buf[MAX_ENTRY_LEN] = "";
     char value_buf[MAX_ENTRY_LEN] = "";
     color_t text_color = theme_color(THEME_TEXT);
+    // If selection is off the screen, scroll screen
+    if(selected >= entries_in_screen)
+        scroll = selected - entries_in_screen + 1;
+    const uint16_t room = moreMarksRoom(scroll, entries_in_screen,
+                                        getCurrentEntry);
     for(int item=0, result=0; (result == 0) && (pos.y < CONFIG_SCREEN_HEIGHT); item++)
     {
-        // If selection is off the screen, scroll screen
-        if(selected >= entries_in_screen)
-            scroll = selected - entries_in_screen + 1;
         // Call function pointer to get current menu entry string
         result = (*getCurrentEntry)(entry_buf, sizeof(entry_buf), item+scroll);
         if(result != -1)
@@ -420,11 +438,12 @@ static void drawMenuList(uint8_t selected,
                                                                 : NULL,
                                          false);
             }
-            printMenuText(pos, TEXT_ALIGN_LEFT, text_color, _ui_lineWidth(),
-                          entry_buf);
+            const point_t valuePos = { pos.x + room, pos.y };
+            printMenuText(pos, TEXT_ALIGN_LEFT, text_color,
+                          _ui_lineWidth() - room, entry_buf);
             if (value_buf[0] != '\0')
-                printMenuText(pos, TEXT_ALIGN_RIGHT, text_color,
-                              _ui_lineWidth(), value_buf);
+                printMenuText(valuePos, TEXT_ALIGN_RIGHT, text_color,
+                              _ui_lineWidth() - room, value_buf);
             pos.y += layout.menu_h;
         }
     }
@@ -449,11 +468,13 @@ void _ui_drawMenuListValue(ui_state_t* ui_state, uint8_t selected,
     char entry_buf[MAX_ENTRY_LEN] = "";
     char value_buf[MAX_ENTRY_LEN] = "";
     color_t text_color = theme_color(THEME_TEXT);
+    // If selection is off the screen, scroll screen
+    if(selected >= entries_in_screen)
+        scroll = selected - entries_in_screen + 1;
+    const uint16_t room = moreMarksRoom(scroll, entries_in_screen,
+                                        getCurrentEntry);
     for(int item=0, result=0; (result == 0) && (pos.y < CONFIG_SCREEN_HEIGHT); item++)
     {
-        // If selection is off the screen, scroll screen
-        if(selected >= entries_in_screen)
-            scroll = selected - entries_in_screen + 1;
         // Call function pointer to get current menu entry string
         result = (*getCurrentEntry)(entry_buf, sizeof(entry_buf), item+scroll);
         // Call function pointer to get current entry value string
@@ -488,7 +509,7 @@ void _ui_drawMenuListValue(ui_state_t* ui_state, uint8_t selected,
                 }
             }
             // The value whole, the name in what is left of the line
-            uint16_t line = _ui_lineWidth();
+            uint16_t line = _ui_lineWidth() - room;
             uint16_t gap = 2 * gfx_getTextWidth(layout.menu_font, " ");
             uint16_t valueWidth = gfx_getTextWidth(layout.menu_font,
                                                    value_buf);
@@ -502,7 +523,9 @@ void _ui_drawMenuListValue(ui_state_t* ui_state, uint8_t selected,
 
             printMenuText(pos, TEXT_ALIGN_LEFT, text_color, nameWidth,
                           entry_buf);
-            printMenuText(pos, TEXT_ALIGN_RIGHT, text_color, line, value_buf);
+            const point_t valuePos = { pos.x + room, pos.y };
+            printMenuText(valuePos, TEXT_ALIGN_RIGHT, text_color, line,
+                          value_buf);
             pos.y += layout.menu_h;
         }
     }
