@@ -183,5 +183,8 @@ const stringsTable_t englishStrings =
     .msgModeHell       = "Hell",
     .msgModeDtmf       = "DTMF",
     .msgPictureNone    = "No pictures in /sstv, /screens",
+    .msgTextPtt        = "Text PTT",
+    .msgPttCompose     = "Compose",
+    .msgPttSendLast    = "Send last",
 };
 #endif  // ENGLISHSTRINGS_H

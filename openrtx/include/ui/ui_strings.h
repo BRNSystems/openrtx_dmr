@@ -188,6 +188,9 @@ typedef struct
     const char* msgModeHell;
     const char* msgModeDtmf;
     const char* msgPictureNone;
+    const char* msgTextPtt;
+    const char* msgPttCompose;
+    const char* msgPttSendLast;
 }
 stringsTable_t;
 

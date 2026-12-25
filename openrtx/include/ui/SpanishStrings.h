@@ -183,5 +183,8 @@ const stringsTable_t spanishStrings =
     .msgModeHell       = "Hell",
     .msgModeDtmf       = "DTMF",
     .msgPictureNone    = "Sin imágenes en /sstv, /screens",
+    .msgTextPtt        = "PTT de texto",
+    .msgPttCompose     = "Redactar",
+    .msgPttSendLast    = "Enviar último",
 };
 #endif  // SPANISHSTRINGS_H
