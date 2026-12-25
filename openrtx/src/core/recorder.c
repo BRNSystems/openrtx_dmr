@@ -25,6 +25,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "core/trace.h"
 #ifdef CONFIG_DMR
 #include "core/ambe.h"
 #include "core/dmr_codec.h"
@@ -170,6 +171,7 @@ static void changed(void)
 static void setStatus(const uint8_t state, const char *name,
                       const uint32_t frames)
 {
+    trace_event("rec st%u %.18s", state, name);
     pthread_mutex_lock(&rec->mutex);
     rec->status.state = state;
     rec->status.frames = frames;
@@ -262,6 +264,7 @@ static int createFile(const struct recHeader *hdr)
  */
 static void fileClosed(void)
 {
+    trace_event("rec file closed");
     rec->file = NULL;
 
     pthread_mutex_lock(&rec->mutex);
@@ -360,6 +363,7 @@ static void openFile(const struct recCall *call, const long long now)
  */
 static void endSession(void)
 {
+    trace_event("rec session end");
     pthread_mutex_lock(&rec->mutex);
     recQueue_end(&rec->queue);
     rec->manual = false;
@@ -385,6 +389,7 @@ static void writeFrame(const struct recRecord *r)
         return;
 
     if (fs_write(rec->file, r->frame, r->len) != r->len) {
+        trace_event("rec write failed");
         writeFailed();
         return;
     }
@@ -641,6 +646,7 @@ static void stopEncoder(void)
             break;
     }
 
+    trace_event("rec enc stop");
     audioPath_release(rec->encPath);
     rec->encPath = -1;
     rec->encRunning = false;
@@ -681,6 +687,7 @@ static bool startEncoder(const uint8_t kind)
         return false;
 
     pathId path = audioPath_request(src, SINK_MCU, PRIO_RX);
+    trace_event("rec enc k%u f%u path %d", kind, format, (int)path);
     if (path < 0)
         return false;
 
@@ -694,6 +701,7 @@ static bool startEncoder(const uint8_t kind)
     }
 
     if (!runEncoder(format, path)) {
+        trace_event("rec enc start failed");
         audioPath_release(path);
         return false;
     }
@@ -791,6 +799,7 @@ static void stepEncoder(const long long now)
     pthread_mutex_unlock(&rec->mutex);
 
     if (memo && txWanted()) {
+        trace_event("rec memo: tx wanted");
         endSession();
         memo = false;
     }
@@ -1396,6 +1405,7 @@ static void *recorderThread(void *arg)
     while (!rec->quit) {
         const long long now = getTick();
 
+        trace_alive(TRACE_RECORDER);
         updateAutoFlag();
         stepEncoder(now);
         drainQueue(now);
@@ -1536,7 +1546,7 @@ static bool modeRecords(const uint8_t opMode, const bool mic)
     }
 }
 
-int recorder_record(const uint8_t source)
+static int requestRecord(const uint8_t source)
 {
     if (rec == NULL)
         return -ENODEV;
@@ -1578,11 +1588,20 @@ int recorder_record(const uint8_t source)
     return ret;
 }
 
+int recorder_record(const uint8_t source)
+{
+    const int ret = requestRecord(source);
+
+    trace_event("rec record src%u: %d", source, ret);
+    return ret;
+}
+
 void recorder_stop(void)
 {
     if (rec == NULL)
         return;
 
+    trace_event("rec stop");
     pthread_mutex_lock(&rec->mutex);
     recQueue_end(&rec->queue);
     rec->manual = false;
@@ -1616,7 +1635,7 @@ int recorder_pause(void)
     return ret;
 }
 
-int recorder_send(const char *path)
+static int requestSend(const char *path)
 {
     struct fsFile *file;
     struct recHeader hdr;
@@ -1647,6 +1666,14 @@ int recorder_send(const char *path)
     }
     pthread_mutex_unlock(&rec->mutex);
 
+    return ret;
+}
+
+int recorder_send(const char *path)
+{
+    const int ret = requestSend(path);
+
+    trace_event("rec send: %d", ret);
     return ret;
 }
 
@@ -1720,7 +1747,7 @@ void recorder_txDrop(void)
     pthread_mutex_unlock(&rec->mutex);
 }
 
-int recorder_play(const char *path)
+static int requestPlay(const char *path)
 {
     struct fsFile *file;
     struct recHeader hdr;
@@ -1752,6 +1779,14 @@ int recorder_play(const char *path)
     }
     pthread_mutex_unlock(&rec->mutex);
 
+    return ret;
+}
+
+int recorder_play(const char *path)
+{
+    const int ret = requestPlay(path);
+
+    trace_event("rec play: %d", ret);
     return ret;
 }
 
