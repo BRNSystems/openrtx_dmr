@@ -8,6 +8,8 @@
 #define OPMODE_FM_H
 
 #include "core/audio_path.h"
+#include "core/tone_search.h"
+#include "core/tx_timer.h"
 #include "OpMode.hpp"
 
 /**
@@ -75,6 +77,25 @@ public:
      */
     virtual bool rxSquelchOpen() override;
 
+#ifdef CONFIG_TONE_SEARCH
+    /**
+     * Ask for a CTCSS tone search to start or stop, from another thread:
+     * applied at the next update().
+     *
+     * @param run: true to start a search from the first tone, false to end
+     * one, found or not.
+     */
+    void requestToneSearch(const bool run);
+
+    /**
+     * State of the tone search.
+     *
+     * @param index: filled with the index in ctcss_tone[] probed or found.
+     * @return the enum toneSearchState.
+     */
+    uint8_t toneSearchState(uint8_t *index) const;
+#endif
+
 private:
 
     /**
@@ -110,6 +131,27 @@ private:
      */
     void stopTx(rtxStatus_t *const status);
 
+    /**
+     * End the transmission when the TX timer runs out, when it ends TX or
+     * when the PTT toggle latched it, or when TX gets disabled. A PTT still
+     * held does not key TX again until it is released.
+     *
+     * @param status: pointer to the RTX status.
+     */
+    void checkTxEnd(rtxStatus_t *const status);
+
+#ifdef CONFIG_TONE_SEARCH
+    /**
+     * Apply a tone search request and step the search, in RX.
+     */
+    void updateSearch();
+
+    /**
+     * End the tone search, the channel's detector armed again.
+     */
+    void endSearch();
+#endif
+
 #ifdef CONFIG_TONE_TAIL
     /**
      * Start the tone tail at PTT release, if the channel sends a tone and
@@ -132,6 +174,13 @@ private:
 #ifdef CONFIG_TONE_TAIL
     long long tailEnd;  ///< Tick at which the tone tail ends.
 #endif
+    struct pttLatch latch; ///< PTT toggle.
+#ifdef CONFIG_TONE_SEARCH
+    struct toneSearch search; ///< CTCSS tone search.
+    uint8_t searchReq;  ///< Request count << 1 | start, one byte written.
+    uint8_t searchSeen; ///< Last searchReq applied by updateSearch().
+#endif
+    bool   pttKeyed;    ///< The PTT, through the latch, keys TX.
     bool   rfSqlOpen;   ///< Flag for RF squelch status (analog squelch).
     bool   sqlOpen;     ///< Flag for squelch status.
     bool   enterRx;     ///< Flag for RX management.
