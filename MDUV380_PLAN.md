@@ -10,7 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 980faa37 (everything below); host link, USB sound card, WAV and
+- flashed 660326fc (everything below dmr-extras); host link, USB sound card, WAV and
   Codec2 memos checked on the radio
 - waiting: radio checks: noise squelch (Settings > FM > Sql type / Noise
   sql) on a weak and a noisy signal, APRS station list, GPX log outdoors,
@@ -18,13 +18,19 @@ games last.
 - waiting, needs TX approval: TOT pre-alert, timer ends TX, PTT toggle,
   APRS digipeater
 - waiting: measure the low power levels (dummy load + meter, your hands)
-- agents: 6 modem file transfer, 14 dmr-extras, 20 mesh, KISS over USB
-- needs TX approval: OOK preset send
+- agents: 6 modem file transfer, companion app (web + native), 16 kHz
+  audio rate
+- needs TX approval: OOK preset send, KISS TX, DMR alias/call alert/radio
+  check/emergency, mesh relay/ACK/send
 - open: speaker playback in RX (the loop is held by the recording stream),
   OOK preset frequency column, received pages to a file
 - next: 6 modem file transfer
 
 ## Done (merged onto mduv3x0p)
+- dmr-extras (8ec70a11, 14): talker alias RX/TX, call alert, radio check,
+  emergency, CC finder (layouts unverified on air)
+- kiss-tnc (660326fc): KISS over the host link, rtxctl kiss (pty, TCP 8001)
+- usb-names (b47744db): USB shows "OpenRTX MD-UV380 Plus"
 - remote-ptt (554a6534): FM takes the PC's PTT, rtxctl ptt/bandwidth;
   USB TX PTT and Auto tested on PMR1, 1 mW (2026-12-25)
 - codeplug-edit (980faa37, 7): channels, contacts, zones edited on the
