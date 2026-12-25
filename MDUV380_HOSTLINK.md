@@ -719,7 +719,9 @@ first, on `mduv3x0p-features`.
 | 0x68 | M17 extras | M13 | op u8 |
 | 0x69 | D-STAR | M14 | op u8 |
 | 0x6A | RECORDER: record, stop, play, list | voice recorder (M11) | op u8 |
-| 0x6B-0x6F | free (features) | | |
+| 0x6B | TRACE (kept trace) | crash diagnostics | index u8 |
+| 0x6C | KISS: AX.25 frames for a KISS TNC on the PC (docs/specs/kiss-tnc.md) | kiss-tnc | op u8 |
+| 0x6D-0x6F | free (features) | | |
 | 0x70 | SETTINGS: list, get, set by setting id | host link completion | op u8 |
 | 0x71 | CHANNEL: count, read, write, delete | host link completion | op u8 |
 | 0x72 | CONTACT: count, read, write, delete | host link completion | op u8 |
@@ -728,7 +730,7 @@ first, on `mduv3x0p-features`.
 | 0x75-0x7F | free | | |
 
 Event codes for features: 0x46 SCAN, 0x47 SCOPE, 0x48 FOX_HUNT, 0x49
-SSTV, 0x4A LOG, 0x4B DUAL_WATCH, 0x4C C6000, 0x4D RECORDER; 0x4E-0x4F
+SSTV, 0x4A LOG, 0x4B DUAL_WATCH, 0x4C C6000, 0x4D RECORDER, 0x4E KISS (a received AX.25 frame, sent whatever the mask); 0x4F
 free. The
 `SET_EVENTS` mask bits: 0x01-0x10 existing, **0x20 SCAN (M4)**,
 **0x40 DUAL_WATCH (M5)**, **0x80 C6000 (M9)**: the u8 mask is full. SSTV (0x49) is always sent; scope and fox hunt (0x47, 0x48) are
@@ -921,6 +923,7 @@ within 25 ms; read STATUS or wait for the SCAN event to see the result.
 | 0x4A | LOG | LOG op 5 | appended since boot u32, then the newest record (32 B); a burst sends only the newest, read the rest with LOG READ |
 | 0x4B | DUAL_WATCH | 0x40 | change u8 (0 side shown, 1 holding the other side, 2 back home, 3 signal heard on the other side, 4 on/off or settings), then the DUAL_WATCH STATUS layout |
 | 0x4C | C6000 | 0x80 | the C6000 STATUS payload, when a symbol TX or an FM copy starts or ends, or the copy restarts |
+| 0x4E | KISS | KISS START | a received AX.25 UI frame as KISS port 0 carries it (no flags, no FCS); 2 queued, then dropped and counted |
 
 - MESSAGE covers every messenger transport, not only DMR.
 - DMR_DATA forwards every packet received on the timeslot and colour code;

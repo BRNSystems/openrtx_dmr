@@ -221,6 +221,7 @@ static const char *const NAMES[] = {
     "theme_good",
     "theme_grid",
     "pocsag_ric_filter",
+    "kiss_tx",
 };
 
 static bool isNumber(const struct settingInfo *info)

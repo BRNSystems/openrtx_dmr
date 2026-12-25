@@ -250,7 +250,8 @@ Settings
 |   |-- Tone search                 [CONFIG_TONE_SEARCH] Enter: start / stop / use
 |   `-- Search sets                 [CONFIG_TONE_SEARCH] RX tone / RX and TX
 |-- APRS                            [CONFIG_APRS]
-|   `-- Digipeater                  Off / Fill-in / WIDE
+|   |-- Digipeater                  Off / Fill-in / WIDE
+|   `-- KISS TX                     Off / On: transmit the PC's KISS frames (rtxctl.py kiss)
 |-- Accessibility
 |   |-- Macro Latch
 |   |-- Voice

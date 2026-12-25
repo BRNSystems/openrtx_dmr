@@ -40,6 +40,7 @@ public:
 private:
     bool startTx(bool message);
     bool transmitFrame();
+    void sendKissFrame(rtxStatus_t *const status);
     void updateTx(rtxStatus_t *const status);
     void stopTx();
     void finishTx(rtxStatus_t *const status);

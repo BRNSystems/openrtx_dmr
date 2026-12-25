@@ -307,6 +307,8 @@ typedef struct
     uint8_t theme          : 3,          // enum themeId, UI colours
             _reservedTh1   : 5;
     uint8_t themeCustom[THEME_ROLES];    // enum themePalette, by role
+    uint8_t kissTx         : 1,          // APRS: transmit the PC's KISS frames
+            _reservedKs1   : 7;
 }
 __attribute__((packed)) settings_t;
 

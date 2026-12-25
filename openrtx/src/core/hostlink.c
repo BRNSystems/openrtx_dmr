@@ -17,6 +17,7 @@
 #include "core/hostlink_scan.h"
 #include "core/hostlink_shift.h"
 #include "core/hostlink_config.h"
+#include "core/hostlink_kiss.h"
 #ifdef CONFIG_VOICE_RECORDER
 #include "core/hostlink_recorder.h"
 #include "core/recorder.h"
@@ -164,6 +165,7 @@ static bool writeFrame(size_t len)
         hostlink_scopeEventsOff();
         hostlink_foxEventsOff();
         hostlink_logEventsOff();
+        hostlink_kissEventsOff();
     }
 
     return ok;
@@ -1463,6 +1465,8 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
             return hostlink_logCommand(arg, len, resp, respLen);
         case HOSTLINK_CMD_SHIFT:
             return hostlink_shiftCommand(arg, len, resp, respLen);
+        case HOSTLINK_CMD_KISS:
+            return hostlink_kissCommand(arg, len, resp, respLen);
 #ifdef CONFIG_SETTINGS_INI
         case HOSTLINK_CMD_CONFIG:
             return hostlink_configCommand(arg, len, resp, respLen);
@@ -1844,6 +1848,17 @@ static void sendSstvEvents(void)
 }
 
 /*
+ * Received AX.25 frames, from the bridge's START to its STOP, whatever the
+ * event mask.
+ */
+static void sendKissEvent(void)
+{
+    const size_t n = hostlink_kissEvent(startEvent(HOSTLINK_EVT_KISS));
+    if (n > 0)
+        writeFrame(HEADER_BYTES + n);
+}
+
+/*
  * Events of the feature commands, each switched on by its own command.
  */
 static void sendFeatureEvents(void)
@@ -1860,6 +1875,8 @@ static void sendFeatureEvents(void)
     n = hostlink_logEvent(startEvent(HOSTLINK_EVT_LOG));
     if (n > 0)
         writeFrame(HEADER_BYTES + n);
+
+    sendKissEvent();
 }
 
 static void *hostlinkThread(void *arg)

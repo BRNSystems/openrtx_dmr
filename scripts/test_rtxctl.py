@@ -1488,5 +1488,169 @@ class M17Extras(unittest.TestCase):
             rtxctl.m17_link_payload("link", "now", None, "A")
 
 
+class FakeKissRadio:
+    """CMD_KISS as the radio answers it: SEND needs START and kiss_tx."""
+
+    def __init__(self, tx_allowed: bool = True) -> None:
+        self.tx_allowed = tx_allowed
+        self.started = False
+        self.sent: list = []
+
+    def command(self, cmd, payload=b"", timeout=0.5):
+        assert cmd == rtxctl.CMD_KISS
+        op = payload[0]
+        if op == rtxctl.KISS_START:
+            self.started = True
+        elif op == rtxctl.KISS_STOP:
+            self.started = False
+        elif op == rtxctl.KISS_SEND:
+            if not (self.started and self.tx_allowed):
+                raise rtxctl.LinkError("not in the right mode", -1)
+            self.sent.append(payload[1:])
+        elif op == rtxctl.KISS_STATUS:
+            flags = rtxctl.KISS_STARTED * self.started
+            flags |= rtxctl.KISS_TX_ALLOWED * self.tx_allowed
+            return struct.pack("<BIII", flags, 0, 0, 0)
+        return b""
+
+
+# APRS > OM1ABC-7 via WIDE1-1*, UI, PID F0, no information
+AX25 = bytes.fromhex("82a0a4a6404060" "9e9a628284866e" "ae928 88a6240e3"
+                     .replace(" ", "") + "03f0")
+# The same with FEND, FESC, their transposed forms and a flag in it
+AX25_SPECIAL = AX25 + bytes([0x21, 0xC0, 0xDB, 0xDC, 0xDD, 0x7E])
+
+
+class Kiss(unittest.TestCase):
+    def test_escape(self):
+        self.assertEqual(rtxctl.kiss_escape(b"a\xc0b\xdbc"),
+                         b"a\xdb\xdcb\xdb\xddc")
+        self.assertEqual(rtxctl.kiss_frame(b"\xc0"),
+                         b"\xc0\x00\xdb\xdc\xc0")
+        self.assertEqual(rtxctl.kiss_frame(b"x", port=2), b"\xc0\x20x\xc0")
+
+    def test_round_trip(self):
+        dec = rtxctl.KissDecoder()
+        frames = dec.feed(rtxctl.kiss_frame(AX25_SPECIAL))
+        self.assertEqual(frames, [b"\x00" + AX25_SPECIAL])
+        self.assertEqual(rtxctl.kiss_data(frames[0]), AX25_SPECIAL)
+
+    def test_split_and_merged_frames(self):
+        dec = rtxctl.KissDecoder()
+        data = (rtxctl.kiss_frame(b"one") + rtxctl.kiss_frame(b"t\xc0o")
+                + b"\xc0\xc0")  # Empty frames are nothing
+        out = []
+        for i in range(len(data)):  # One byte at a time, even mid escape
+            out += dec.feed(data[i:i + 1])
+        self.assertEqual(out, [b"\x00one", b"\x00t\xc0o"])
+
+    def test_bad_escape_keeps_the_byte(self):
+        dec = rtxctl.KissDecoder()
+        self.assertEqual(dec.feed(b"\xc0\x00a\xdbb\xc0"), [b"\x00ab"])
+
+    def test_long_frame_dropped(self):
+        dec = rtxctl.KissDecoder()
+        junk = b"\xc0\x00" + bytes(rtxctl.KISS_FRAME_MAX + 10)
+        self.assertEqual(dec.feed(junk + b"\xc0" + rtxctl.kiss_frame(b"ok")),
+                         [b"\x00ok"])
+
+    def test_only_port0_data_frames(self):
+        self.assertIsNone(rtxctl.kiss_data(b"\x01\x28"))   # TXDELAY
+        self.assertIsNone(rtxctl.kiss_data(b"\x10abc"))     # Port 1 data
+        self.assertIsNone(rtxctl.kiss_data(b"\xff"))        # Return
+        self.assertIsNone(rtxctl.kiss_data(b"\x00"))        # Empty
+        self.assertEqual(rtxctl.kiss_data(b"\x00abc"), b"abc")
+
+
+class KissBridgeTest(unittest.TestCase):
+    def setUp(self):
+        self.radio = FakeKissRadio()
+        self.link = FakeLink(self.radio)
+        self.warnings: list = []
+        self.bridge = rtxctl.KissBridge(self.link, self.warnings.append)
+        self.link.command(rtxctl.CMD_KISS, bytes([rtxctl.KISS_START]))
+
+    def tearDown(self):
+        self.bridge.close()
+        self.link.close()
+
+    def test_tcp_both_ways(self):
+        import socket
+        port = self.bridge.open_tcp("127.0.0.1", 0)
+        client = socket.create_connection(("127.0.0.1", port))
+        client.settimeout(2)
+        for _ in range(3):
+            self.bridge.poll(0.05)
+        self.assertEqual(len(self.bridge.clients), 1)
+
+        # PC to radio: a data frame, then TXDELAY, which is ignored
+        client.sendall(rtxctl.kiss_frame(AX25_SPECIAL)
+                       + b"\xc0\x01\x28\xc0")
+        for _ in range(3):
+            self.bridge.poll(0.05)
+        self.assertEqual(self.radio.sent, [AX25_SPECIAL])
+
+        # Radio to PC
+        self.link.events.put(rtxctl.Event(rtxctl.EVT_KISS, AX25_SPECIAL))
+        self.bridge.poll(0.05)
+        dec = rtxctl.KissDecoder()
+        self.assertEqual(dec.feed(client.recv(4096)),
+                         [b"\x00" + AX25_SPECIAL])
+
+        # A closed client is forgotten
+        client.close()
+        for _ in range(3):
+            self.bridge.poll(0.05)
+        self.assertEqual(self.bridge.clients, [])
+
+    def test_pty_both_ways(self):
+        import os
+        import tty
+        path = self.bridge.open_pty()
+        fd = os.open(path, os.O_RDWR | os.O_NOCTTY)
+        tty.setraw(fd)
+        try:
+            os.write(fd, rtxctl.kiss_frame(AX25))
+            for _ in range(3):
+                self.bridge.poll(0.05)
+            self.assertEqual(self.radio.sent, [AX25])
+
+            self.link.events.put(rtxctl.Event(rtxctl.EVT_KISS, AX25))
+            self.bridge.poll(0.05)
+            dec = rtxctl.KissDecoder()
+            self.assertEqual(dec.feed(os.read(fd, 4096)),
+                             [b"\x00" + AX25])
+        finally:
+            os.close(fd)
+
+    def test_pty_link(self):
+        import os
+        with tempfile.TemporaryDirectory() as tmp:
+            target = os.path.join(tmp, "kiss")
+            self.assertEqual(self.bridge.open_pty(target), target)
+            self.assertTrue(os.path.islink(target))
+            self.bridge.close()
+            self.assertFalse(os.path.lexists(target))
+
+    def test_refused_frame_warns_once_a_second(self):
+        self.radio.tx_allowed = False
+        client = rtxctl.KissClient(-1)
+        data = rtxctl.kiss_frame(AX25)
+        self.bridge.from_client(client, data + data)
+        self.assertEqual(len(self.warnings), 1)
+        self.assertIn("kiss_tx", self.warnings[0])
+        self.assertEqual(self.bridge.sent, 0)
+
+    def test_other_events_ignored(self):
+        self.link.events.put(rtxctl.Event(rtxctl.EVT_MESSAGE, b"x"))
+        self.bridge.deliver_events()
+        self.assertEqual(self.bridge.received, 0)
+
+    def test_parse_tcp(self):
+        self.assertEqual(rtxctl.parse_tcp("8001"), ("127.0.0.1", 8001))
+        self.assertEqual(rtxctl.parse_tcp("0.0.0.0:9000"),
+                         ("0.0.0.0", 9000))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -47,6 +47,7 @@ The protocol is described in openrtx/include/core/hostlink.h. Examples:
     rtxctl.py backup backups/2026-12-24 --verify
     rtxctl.py migrate --backup backups/2026-12-24 --yes
     rtxctl.py run scripts/examples/rtxctl/memo_test.txt
+    rtxctl.py kiss --aprs        # KISS TNC: a pty and TCP port 8001
 
 A command file for `run` holds one rtxctl command a line, plus DELAY <s>,
 LOOP <n> ... END, IF <command> ... ELSE ... END, ECHO <text> and STOP; see
@@ -65,6 +66,7 @@ import os
 import queue
 import re
 import select
+import socket
 import struct
 import sys
 import threading
@@ -91,6 +93,13 @@ CMD_MEMORY = 0x08
 CMD_BOOTLOADER = 0x09
 CMD_CRASH_REPORT = 0x0A
 CMD_TRACE = 0x6B
+CMD_KISS = 0x6C
+KISS_START = 0x00
+KISS_STOP = 0x01
+KISS_SEND = 0x02
+KISS_STATUS = 0x03
+KISS_STARTED = 0x01
+KISS_TX_ALLOWED = 0x02
 CMD_STACKS = 0x0B
 STACK_ENTRY = struct.Struct("<8sII")
 CMD_SET_RSSI_CAL = 0x0C
@@ -207,6 +216,7 @@ EVT_LOG = 0x4A
 EVT_DUAL_WATCH = 0x4B
 EVT_C6000 = 0x4C
 EVT_RECORDER = 0x4D
+EVT_KISS = 0x4E
 
 EVENTS_MESSAGES = 0x01
 EVENTS_DMR_DATA = 0x02
@@ -380,6 +390,7 @@ EEXIST = 17
 ENODEV = 19
 EINVAL = 22
 ENOTSUP = 95
+EPERM = 1
 
 
 def status_text(status: int) -> str:
@@ -3345,6 +3356,272 @@ def cmd_run(link: Link, args) -> None:
         raise LinkError(f"{failures} command(s) failed in {path}")
 
 
+# -- KISS TNC ---------------------------------------------------------------------
+#
+# AX.25 frames of the APRS mode as a KISS TNC for Direwolf, Xastir, APRSdroid
+# and the like: docs/specs/kiss-tnc.md. Frames cross the host link as
+# CMD_KISS SEND and EVT_KISS events; here they get KISS framing and go to a
+# pseudo-terminal and TCP clients.
+
+KISS_FEND = 0xC0
+KISS_FESC = 0xDB
+KISS_TFEND = 0xDC
+KISS_TFESC = 0xDD
+KISS_DATA_PORT0 = 0x00      # Command 0 (data), port 0
+KISS_FRAME_MAX = 1024       # Longer: not KISS, dropped
+KISS_TCP_PORT = 8001
+KISS_WARN_S = 1.0
+
+
+def kiss_escape(data: bytes) -> bytes:
+    return data.replace(bytes([KISS_FESC]), bytes([KISS_FESC, KISS_TFESC])
+                        ).replace(bytes([KISS_FEND]),
+                                  bytes([KISS_FESC, KISS_TFEND]))
+
+
+def kiss_frame(ax25: bytes, port: int = 0) -> bytes:
+    """An AX.25 frame as a KISS data frame."""
+    return (bytes([KISS_FEND, (port << 4) & 0xF0]) + kiss_escape(ax25)
+            + bytes([KISS_FEND]))
+
+
+class KissDecoder:
+    """KISS frames from a byte stream: type byte first, unescaped, without
+    the FENDs. A FESC followed by another byte keeps that byte."""
+
+    def __init__(self) -> None:
+        self.buf = bytearray()
+        self.escaped = False
+        self.overflow = False
+
+    def feed(self, data: bytes) -> list[bytes]:
+        frames = []
+        for byte in data:
+            if byte == KISS_FEND:
+                if self.buf and not self.overflow:
+                    frames.append(bytes(self.buf))
+                self.buf.clear()
+                self.escaped = self.overflow = False
+            elif self.escaped:
+                self.escaped = False
+                self.buf.append({KISS_TFEND: KISS_FEND,
+                                 KISS_TFESC: KISS_FESC}.get(byte, byte))
+            elif byte == KISS_FESC:
+                self.escaped = True
+            else:
+                self.buf.append(byte)
+            if len(self.buf) > KISS_FRAME_MAX:
+                self.buf.clear()
+                self.overflow = True
+        return frames
+
+
+def kiss_data(frame: bytes) -> Optional[bytes]:
+    """The AX.25 frame of a KISS data frame on port 0; None for the other
+    commands (TXDELAY, P, SlotTime, TXtail, FullDuplex, SetHardware, Return,
+    which the radio has no use for) and ports."""
+    if len(frame) < 2 or frame[0] != KISS_DATA_PORT0:
+        return None
+    return frame[1:]
+
+
+class KissClient:
+    """A TCP client or the pseudo-terminal of the bridge."""
+
+    def __init__(self, fileno: int, sock=None) -> None:
+        self.fd = fileno
+        self.sock = sock
+        self.decoder = KissDecoder()
+
+    def read(self) -> bytes:
+        if self.sock is not None:
+            return self.sock.recv(4096)
+        return os.read(self.fd, 4096)
+
+    def write(self, data: bytes) -> None:
+        """Without waiting: a client that does not read loses frames."""
+        if self.sock is not None:
+            self.sock.send(data, socket.MSG_DONTWAIT)
+        else:
+            os.write(self.fd, data)
+
+    def close(self) -> None:
+        if self.sock is not None:
+            self.sock.close()
+
+
+class KissBridge:
+    """Translate between KISS clients and the radio's CMD_KISS."""
+
+    def __init__(self, link, warn: Callable[[str], None] = None) -> None:
+        self.link = link
+        self.warn = warn or (lambda text: print(text, file=sys.stderr))
+        self.clients: list[KissClient] = []
+        self.listener = None
+        self.pty: Optional[KissClient] = None
+        self.pty_slave = -1
+        self.pty_link: Optional[str] = None
+        self.last_warning = -KISS_WARN_S
+        self.sent = self.received = 0
+
+    def open_tcp(self, host: str = "127.0.0.1",
+                 port: int = KISS_TCP_PORT) -> int:
+        self.listener = socket.socket()
+        self.listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.listener.bind((host, port))
+        self.listener.listen(4)
+        self.listener.setblocking(False)
+        return self.listener.getsockname()[1]
+
+    def open_pty(self, link_path: Optional[str] = None) -> str:
+        import pty
+        import tty
+
+        master, self.pty_slave = pty.openpty()
+        tty.setraw(self.pty_slave)  # No echo, no line editing
+        os.set_blocking(master, False)
+        self.pty = KissClient(master)
+        name = os.ttyname(self.pty_slave)
+        if link_path:
+            if os.path.islink(link_path):
+                os.unlink(link_path)
+            os.symlink(name, link_path)
+            self.pty_link = link_path
+        return link_path or name
+
+    def close(self) -> None:
+        for client in self.clients:
+            client.close()
+        self.clients.clear()
+        if self.listener is not None:
+            self.listener.close()
+            self.listener = None
+        if self.pty is not None:
+            os.close(self.pty.fd)
+            os.close(self.pty_slave)
+            self.pty = None
+            if self.pty_link and os.path.islink(self.pty_link):
+                os.unlink(self.pty_link)
+
+    # From the clients
+
+    def from_client(self, client: KissClient, data: bytes) -> None:
+        for frame in client.decoder.feed(data):
+            ax25 = kiss_data(frame)
+            if ax25 is not None:
+                self.send(ax25)
+
+    def send(self, ax25: bytes) -> None:
+        try:
+            self.link.command(CMD_KISS, bytes([KISS_SEND]) + ax25)
+            self.sent += 1
+        except LinkError as err:
+            now = time.monotonic()
+            if now - self.last_warning >= KISS_WARN_S:
+                self.last_warning = now
+                hint = (" (kiss_tx off, not the APRS mode or TX disabled?)"
+                        if err.status == -EPERM else "")
+                self.warn(f"frame not sent: {err}{hint}")
+
+    # To the clients
+
+    def to_clients(self, ax25: bytes) -> None:
+        data = kiss_frame(ax25)
+        self.received += 1
+        for client in list(self.clients) + ([self.pty] if self.pty else []):
+            try:
+                client.write(data)
+            except BlockingIOError:
+                pass
+            except OSError:
+                self.drop(client)
+
+    def drop(self, client: KissClient) -> None:
+        if client is self.pty:
+            return
+        if client in self.clients:
+            self.clients.remove(client)
+        client.close()
+
+    def deliver_events(self) -> None:
+        for event in next_events(self.link, 0):
+            if event.type == EVT_KISS:
+                self.to_clients(event.payload)
+
+    def poll(self, timeout: float = 0.05) -> None:
+        """One round: client input, new clients, frames from the radio."""
+        readers = [c.fd for c in self.clients]
+        if self.pty is not None:
+            readers.append(self.pty.fd)
+        if self.listener is not None:
+            readers.append(self.listener.fileno())
+        ready, _, _ = select.select(readers, [], [], timeout)
+        for fd in ready:
+            if self.listener is not None and fd == self.listener.fileno():
+                sock, _ = self.listener.accept()
+                sock.setblocking(False)
+                self.clients.append(KissClient(sock.fileno(), sock))
+                continue
+            client = (self.pty if self.pty is not None and fd == self.pty.fd
+                      else next((c for c in self.clients if c.fd == fd),
+                                None))
+            if client is None:
+                continue
+            try:
+                data = client.read()
+            except (BlockingIOError, InterruptedError):
+                continue
+            except OSError:
+                data = b""
+            if data:
+                self.from_client(client, data)
+            elif client is not self.pty:
+                self.drop(client)
+        self.deliver_events()
+
+
+def parse_tcp(value: str) -> tuple[str, int]:
+    """[HOST:]PORT"""
+    host, _, port = value.rpartition(":")
+    return host or "127.0.0.1", int(port)
+
+
+def cmd_kiss(link: Link, args) -> None:
+    want_pty = args.pty or args.pty_link is not None
+    want_tcp = args.tcp
+    if not want_pty and want_tcp is None:
+        want_pty, want_tcp = True, str(KISS_TCP_PORT)
+    bridge = KissBridge(link)
+    try:
+        if want_pty:
+            print(f"KISS pty: {bridge.open_pty(args.pty_link)}")
+        if want_tcp is not None:
+            host, port = parse_tcp(want_tcp)
+            print(f"KISS TCP: {host}:{bridge.open_tcp(host, port)}")
+        sys.stdout.flush()
+        if args.aprs:
+            link.command(CMD_SET_MODE, bytes([MODES["aprs"]]))
+            time.sleep(0.5)  # The UI applies it
+        elif link.status()["mode"] != MODES["aprs"]:
+            print("the radio is not in the APRS mode: no frames "
+                  "(--aprs sets it)", file=sys.stderr)
+        link.command(CMD_KISS, bytes([KISS_START]))
+        flags = link.command(CMD_KISS, bytes([KISS_STATUS]))[0]
+        if not flags & KISS_TX_ALLOWED:
+            print("transmitting is off: needs the APRS mode, Settings > "
+                  "APRS > KISS TX on and TX enabled; frames from the PC "
+                  "are dropped", file=sys.stderr)
+        print("KISS bridge running, ctrl-C to stop", file=sys.stderr)
+        while True:
+            bridge.poll()
+    finally:
+        bridge.close()
+        try:
+            link.command(CMD_KISS, bytes([KISS_STOP]))
+        except (LinkError, OSError):
+            pass
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -3495,6 +3772,20 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("local", nargs="?", help="file on the PC (default: the "
                    "same name)")
     p.set_defaults(func=cmd_rec)
+
+    p = sub.add_parser("kiss", help="KISS TNC for APRS programs: a pty and/or "
+                       "a TCP port (default: both, port 8001)")
+    p.add_argument("--pty", action="store_true",
+                   help="open a pseudo-terminal, its path is printed")
+    p.add_argument("--pty-link", metavar="PATH", default=None,
+                   help="also make PATH a symlink to the pty (implies --pty)")
+    p.add_argument("--tcp", nargs="?", const=str(KISS_TCP_PORT), default=None,
+                   metavar="[HOST:]PORT",
+                   help=f"listen on a TCP port (default {KISS_TCP_PORT}, "
+                   "on 127.0.0.1)")
+    p.add_argument("--aprs", action="store_true",
+                   help="switch the radio to the APRS mode first")
+    p.set_defaults(func=cmd_kiss)
 
     p = sub.add_parser("fs-format", help="erase the file system and start "
                        "an empty one")

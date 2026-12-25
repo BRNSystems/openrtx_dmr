@@ -476,6 +476,13 @@ static const struct settingHelp help[SETTING_COUNT] = {
                             "also WIDE2-N. Transmits without PTT.",
                             "Off|Fill-in|WIDE"),
 
+    [SETTING_KISS_TX] = H("Settings > APRS > KISS TX",
+                          "Transmit the AX.25 frames a PC program (Direwolf, "
+                          "Xastir, APRSdroid) sends through "
+                          "rtxctl.py kiss. Received frames reach the PC "
+                          "whatever this says. Needs the APRS mode.",
+                          "Off|On"),
+
     // OOK
     OOK_HELP(1),
     OOK_HELP(2),
