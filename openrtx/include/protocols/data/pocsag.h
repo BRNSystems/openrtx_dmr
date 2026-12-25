@@ -35,6 +35,14 @@ extern "C" {
     (POCSAG_PREAMBLE_BYTES + POCSAG_BATCH_COUNT * POCSAG_BATCH_BYTES)
 
 /**
+ * Where a decoded page went.
+ */
+struct pocsag_address {
+    uint32_t ric;     ///< 21 bit capcode.
+    uint8_t function; ///< Function bits of the address codeword, 0 to 3.
+};
+
+/**
  * Encode an alphanumeric page.
  *
  * @param capcode: 21 bit destination RIC.
@@ -54,13 +62,14 @@ bool pocsag_encode(uint32_t capcode, const char *message, uint8_t *output,
  * @param input: bit stream, MSB of input[0] first.
  * @param size: size of input, in bytes.
  * @param capcode: RIC to accept, or POCSAG_ANY_RIC.
- * @param sender: RIC of the decoded page, may be NULL.
+ * @param sender: RIC and function of the decoded page, may be NULL.
  * @param message: decoded text.
  * @param capacity: size of message.
  * @return true if a page was decoded.
  */
 bool pocsag_decode(const uint8_t *input, size_t size, uint32_t capcode,
-                   uint32_t *sender, char *message, size_t capacity);
+                   struct pocsag_address *sender, char *message,
+                   size_t capacity);
 
 /**
  * Check a 32 bit word against the sync codeword, allowing a few bit errors.

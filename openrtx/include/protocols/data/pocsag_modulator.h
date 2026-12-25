@@ -102,7 +102,7 @@ bool pocsag_demodulator_init(struct pocsag_demodulator *demodulator,
  */
 bool pocsag_demodulator_process(struct pocsag_demodulator *demodulator,
                                 const int16_t *samples, size_t sample_count,
-                                uint32_t *sender, char *message,
+                                struct pocsag_address *sender, char *message,
                                 size_t message_capacity);
 
 #ifdef __cplusplus

@@ -260,13 +260,14 @@ void OpMode_POCSAG::updateRx(rtxStatus_t *const status)
     if ((block.data == nullptr) || (block.len == 0U))
         return;
 
-    uint32_t sender;
+    struct pocsag_address address;
     char message[POCSAG_MAX_MESSAGE_LENGTH + 1U];
-    if (pocsag_demodulator_process(&demodulator, block.data, block.len, &sender,
-                                   message, sizeof(message))
+    if (pocsag_demodulator_process(&demodulator, block.data, block.len,
+                                   &address, message, sizeof(message))
         && ((state.settings.pocsag_own_ric == POCSAG_ANY_RIC)
             || (state.settings.pocsag_own_ric == 0U)
-            || (state.settings.pocsag_own_ric == sender))) {
+            || (state.settings.pocsag_own_ric == address.ric))) {
+        const uint32_t sender = address.ric;
         strncpy(status->pocsagRxText, message,
                 sizeof(status->pocsagRxText) - 1U);
         status->pocsagRxText[sizeof(status->pocsagRxText) - 1U] = '\0';
