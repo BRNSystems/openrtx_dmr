@@ -421,6 +421,7 @@ const char *settings_radio_items[] =
 #ifdef CONFIG_MASTER_TX_POWER
     "TX Power Level",
     "Custom APC",
+    "Low pwr trim",
 #endif
 #if defined(CONFIG_OOK) || defined(CONFIG_CW)
     "Pulse PA Hold",
@@ -718,6 +719,7 @@ static const uint8_t radioTxItems[] = {
 #ifdef CONFIG_MASTER_TX_POWER
     R_TX_POWER,
     R_TX_POWER_CUSTOM,
+    R_TX_LOW_TRIM,
 #endif
 #if defined(CONFIG_OOK) || defined(CONFIG_CW)
     R_PULSE_PA_HOLD,
@@ -2167,10 +2169,9 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
         }
         case 6:
 #ifdef CONFIG_MASTER_TX_POWER
-            state.settings.masterTxPowerLevel++;
-            state.settings.masterTxPowerLevel %= TX_POWER_LEVEL_COUNT;
-            if (state.settings.masterTxPowerLevel == TX_POWER_CUSTOM)
-                state.settings.masterTxPowerLevel = TX_POWER_50_MW;
+            // The macro steps the levels without Custom APC
+            state.settings.masterTxPowerLevel = tx_power_level_next(
+                state.settings.masterTxPowerLevel, true, false);
             *sync_rtx = true;
             vp_announcePower(tx_power_level_mw(
                                  state.settings.masterTxPowerLevel),
@@ -4920,16 +4921,28 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             if (msg.keys & KEY_UP || msg.keys & KEY_RIGHT ||
                                 msg.keys & KNOB_RIGHT) {
                                 state.settings.masterTxPowerLevel =
-                                    (state.settings.masterTxPowerLevel + 1U) %
-                                    TX_POWER_LEVEL_COUNT;
+                                    tx_power_level_next(
+                                        state.settings.masterTxPowerLevel,
+                                        true, true);
                             } else if (msg.keys & KEY_DOWN ||
                                        msg.keys & KEY_LEFT ||
                                        msg.keys & KNOB_LEFT) {
                                 state.settings.masterTxPowerLevel =
-                                    (state.settings.masterTxPowerLevel +
-                                     TX_POWER_LEVEL_COUNT - 1U) %
-                                    TX_POWER_LEVEL_COUNT;
+                                    tx_power_level_next(
+                                        state.settings.masterTxPowerLevel,
+                                        false, true);
                             }
+                            break;
+                        case R_TX_LOW_TRIM:
+                            if ((msg.keys & (KEY_UP | KEY_RIGHT | KNOB_RIGHT))
+                                && (state.settings.txLowTrim
+                                    < TX_LOW_TRIM_MAX))
+                                state.settings.txLowTrim++;
+                            else if ((msg.keys
+                                      & (KEY_DOWN | KEY_LEFT | KNOB_LEFT))
+                                     && (state.settings.txLowTrim
+                                         > TX_LOW_TRIM_MIN))
+                                state.settings.txLowTrim--;
                             break;
                         case R_TX_POWER_CUSTOM: {
                             const uint16_t step = (msg.keys & KEY_HASH)

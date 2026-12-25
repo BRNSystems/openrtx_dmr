@@ -328,6 +328,7 @@ enum settingsRadioItems
 #ifdef CONFIG_MASTER_TX_POWER
     R_TX_POWER,
     R_TX_POWER_CUSTOM,
+    R_TX_LOW_TRIM,
 #endif
 #if defined(CONFIG_OOK) || defined(CONFIG_CW)
     R_PULSE_PA_HOLD,
