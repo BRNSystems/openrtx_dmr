@@ -663,12 +663,24 @@ static void stopEncoder(void)
     rec->encOwnDmr = false;
 }
 
+/*
+ * A frame of the Codec2 encoder, on its thread: straight to the queue, as
+ * the WAV capture does, since this thread may be writing flash for longer
+ * than the encoder's own queue holds.
+ */
+static void codecFrame(const uint8_t *frame)
+{
+    // encCall is set before the encoder starts, encKind after
+    if (((rec->encCall.flags & REC_FLAG_MIC) != 0) || rtx_rxSquelchOpen())
+        queueFrame(&rec->encCall, frame);
+}
+
 static bool runEncoder(const uint8_t format, const pathId path)
 {
     switch (format) {
         case REC_FORMAT_CODEC2:
             codec_init();
-            if (codec_startEncode(path))
+            if (codec_startEncodeTap(path, codecFrame))
                 return true;
             codec_terminate();
             return false;

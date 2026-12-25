@@ -327,10 +327,12 @@ Thread *Thread::createInMemory(void *(*startfunc)(void *), void *memory,
     if(priority.validate()==false) return NULL;
     if(memorySize<threadMemorySize(STACK_MIN)) return NULL;
 
-    //The stack is what the watermark, the context and the Thread leave
-    unsigned int stacksize=memorySize-sizeof(Thread)-WATERMARK_LEN
-                          -CTXSAVE_ON_STACK;
-    stacksize-=stacksize%CTXSAVE_STACK_ALIGNMENT;
+    //The stack is what the watermark, the context and the Thread leave.
+    //doCreate() rounds watermark, context and stack up to the alignment,
+    //so round their room down first: then it is exactly what fits
+    unsigned int fullStackSize=memorySize-sizeof(Thread);
+    fullStackSize-=fullStackSize%CTXSAVE_STACK_ALIGNMENT;
+    unsigned int stacksize=fullStackSize-WATERMARK_LEN-CTXSAVE_ON_STACK;
     Thread *thread=doCreate(startfunc,stacksize,argv,options,false,memory,
                             memorySize);
     if(thread==NULL) return NULL;

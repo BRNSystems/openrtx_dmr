@@ -74,6 +74,39 @@ THREAD_MEMORY(log_memory, LOG_THREAD_STKSIZE);
  * longer than the slowest flash work it does, writing the settings.
  */
 #define WATCHDOG_TIMEOUT_MS 16000
+
+/*
+ * Time the UI or rtx thread may go without running before the device
+ * thread stops kicking the watchdog, so that a hung radio restarts with its
+ * trace saying which thread stopped.
+ */
+#define THREAD_STALL_MS 10000
+
+/*
+ * Whether the UI or rtx thread has stopped: traced once, true from then on.
+ */
+static bool threadStalled(const long long now)
+{
+    static const enum traceThread watched[] = { TRACE_UI, TRACE_RTX, };
+    static const char *const names[] = { "ui", "rtx", };
+    static bool stalled = false;
+
+    if(stalled || (now < THREAD_STALL_MS))
+        return stalled;
+
+    for(size_t i = 0; i < ARRAY_SIZE(watched); i++)
+    {
+        const uint32_t last = trace_lastAlive(watched[i]);
+        if((uint32_t) now - last >= THREAD_STALL_MS)
+        {
+            trace_event("%s stalled, last %lu ms", names[i],
+                        (unsigned long) last);
+            stalled = true;
+        }
+    }
+
+    return stalled;
+}
 #endif
 
 #ifdef CONFIG_FLASH_FS
@@ -394,7 +427,8 @@ void *main_thread(void *arg)
 
         trace_alive(TRACE_MAIN);
         #ifdef CONFIG_WATCHDOG
-        watchdog_kick();
+        if(threadStalled(time) == false)
+            watchdog_kick();
         #endif
 
         // Check if power off is requested: for POWER_OFF_READINGS in a
@@ -526,7 +560,8 @@ static void createLogThread(void)
     pthread_attr_setstack(&log_attr, log_thread_stack, LOG_THREAD_STKSIZE);
     #endif
 
-    pthread_create(&log_thread, &log_attr, log_threadFunc, NULL);
+    if(pthread_create(&log_thread, &log_attr, log_threadFunc, NULL) != 0)
+        trace_event("log thread not started");
 }
 #endif
 
@@ -563,7 +598,8 @@ void create_threads()
     pthread_attr_setschedparam(&rtx_attr, &param);
     #endif
 
-    pthread_create(&rtx_thread, &rtx_attr, rtx_threadFunc, NULL);
+    if(pthread_create(&rtx_thread, &rtx_attr, rtx_threadFunc, NULL) != 0)
+        trace_event("rtx thread not started");
 
     // Create UI thread
     pthread_attr_t ui_attr;
@@ -578,7 +614,8 @@ void create_threads()
     pthread_attr_setstack(&ui_attr, ui_thread_stack, UI_THREAD_STKSIZE);
     #endif
 
-    pthread_create(&ui_thread, &ui_attr, ui_threadFunc, NULL);
+    if(pthread_create(&ui_thread, &ui_attr, ui_threadFunc, NULL) != 0)
+        trace_event("ui thread not started");
 
     #ifdef CONFIG_FLASH_FS
     createLogThread();
