@@ -48,6 +48,11 @@ typedef struct
     uint8_t sqlHyst    : 2, /**< Squelch hysteresis, dB - 1    */
             fmTxMcu    : 1, /**< FM TX audio through the MCU   */
             _padding2  : 5; /**< Padding to 8 bits             */
+#ifdef CONFIG_NOISE_SQUELCH
+    uint8_t sqlMode    : 2, /**< enum sqlMode                  */
+            noiseSql   : 5, /**< Noise squelch level           */
+            _padding3  : 1; /**< Padding to 8 bits             */
+#endif
 
     freq_t rxFrequency;     /**< RX frequency, in Hz           */
     freq_t txFrequency;     /**< TX frequency, in Hz           */

@@ -272,6 +272,10 @@ void *ui_threadFunc(void *arg)
 #endif
             rtx_cfg.sqlLevel    = state.settings.sqlLevel;
             rtx_cfg.sqlHyst     = state.settings.sqlHysteresis;
+#ifdef CONFIG_NOISE_SQUELCH
+            rtx_cfg.sqlMode     = state.settings.sqlMode;
+            rtx_cfg.noiseSql    = state.settings.noiseSql;
+#endif
 #ifdef CONFIG_RSSI_CAL
             rtx_cfg.sqlDbm        = state.settings.sqlDbm;
             rtx_cfg.rssiOffsetVhf = state.settings.rssiOffsetVhf;
