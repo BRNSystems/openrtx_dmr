@@ -166,6 +166,12 @@ extern const struct Adc adc1;
 /* Voice recorder, core/recorder.h; needs CONFIG_FLASH_FS */
 #define CONFIG_VOICE_RECORDER
 
+/*
+ * FM TX audio can go microphone to MCU to the HR_C6000 line input
+ * (rec_fmTx), so the recorder hears it: core/audio_loop.h
+ */
+#define CONFIG_FM_TX_MCU
+
 /* MONI + a key saves the screen to /screens, core/screenshot.h */
 #define CONFIG_SCREENSHOT
 

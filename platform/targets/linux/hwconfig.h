@@ -85,6 +85,9 @@ enum Mod17Flags {
 /* Voice recorder, core/recorder.h; needs CONFIG_FLASH_FS */
 #define CONFIG_VOICE_RECORDER
 
+/* FM TX through the MCU (rec_fmTx), to /tmp/tx.raw: core/audio_loop.h */
+#define CONFIG_FM_TX_MCU
+
 /* MONI + a key saves the screen to /screens, core/screenshot.h */
 #define CONFIG_SCREENSHOT
 
