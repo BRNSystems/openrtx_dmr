@@ -90,9 +90,7 @@ void PriorityScheduler::PKremoveDeadThreads()
             {
                 //Only one element in the list
                 //Call destructor manually because of placement new
-                void *base=thread_list[i]->watermark;
-                thread_list[i]->~Thread();
-                free(base); //Delete ALL thread memory
+                Thread::destroy(thread_list[i]); //Delete ALL thread memory
                 thread_list[i]=NULL;
                 break;
             }
@@ -110,9 +108,7 @@ void PriorityScheduler::PKremoveDeadThreads()
             //Fix the tail of the circular list
             tail->schedData.next=thread_list[i];
             //Call destructor manually because of placement new
-            void *base=d->watermark;
-            d->~Thread();
-            free(base);//Delete ALL thread memory
+            Thread::destroy(d); //Delete ALL thread memory
         }
         if(thread_list[i]==NULL) continue;
         //If it comes here, the first item is not NULL, and doesn't have
@@ -128,9 +124,7 @@ void PriorityScheduler::PKremoveDeadThreads()
                 //Remove from list
                 temp->schedData.next=temp->schedData.next->schedData.next;
                 //Call destructor manually because of placement new
-                void *base=d->watermark;
-                d->~Thread();
-                free(base);//Delete ALL thread memory
+                Thread::destroy(d); //Delete ALL thread memory
             } else temp=temp->schedData.next;
         }
     }

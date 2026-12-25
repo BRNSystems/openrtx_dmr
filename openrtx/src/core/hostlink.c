@@ -113,7 +113,17 @@ struct hostlinkBuffers {
 #ifdef CONFIG_VOICE_RECORDER
 static uint32_t recorderChanges; ///< recorder_changes() of the last event.
 #endif
-static struct hostlinkBuffers *hl;
+/*
+ * Static rather than on the heap: allocated for as long as the firmware
+ * runs anyway, and on STM32F4 .bss is the core-coupled RAM, which no DMA
+ * reads (USB FS and the NVM SPI are not DMA driven), leaving the heap to
+ * buffers that come and go, such as Codec2's.
+ */
+static struct hostlinkBuffers buffers;
+static struct hostlinkBuffers *hl; ///< &buffers once started, else NULL.
+#ifdef _MIOSIX
+THREAD_MEMORY(threadMemory, THREAD_STKSIZE);
+#endif
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_t thread;
 static volatile uint8_t eventMask;
@@ -1894,22 +1904,18 @@ int hostlink_init(void)
 {
     pthread_attr_t attr;
 
-    hl = calloc(1, sizeof(*hl));
-    if (hl == NULL)
-        return -ENOMEM;
-
+    hl = &buffers;
     slip_initDecoder(&hl->slip, hl->rxFrame, sizeof(hl->rxFrame));
 
     pthread_attr_init(&attr);
 #ifdef _MIOSIX
     struct sched_param param;
-    pthread_attr_setstacksize(&attr, THREAD_STKSIZE);
+    pthread_attr_setstack(&attr, threadMemory, sizeof(threadMemory));
     param.sched_priority = THREAD_PRIO_LOW;
     pthread_attr_setschedparam(&attr, &param);
 #endif
 
     if (pthread_create(&thread, &attr, hostlinkThread, NULL) != 0) {
-        free(hl);
         hl = NULL;
         return -ENOMEM;
     }

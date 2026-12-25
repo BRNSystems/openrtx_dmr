@@ -63,4 +63,25 @@ void create_threads();
 /** Wait for the UI and RTX threads to stop after SHUTDOWN is requested. */
 void join_threads();
 
+#ifdef _MIOSIX
+#include <stdint.h>
+
+/**
+ * Bytes a Miosix thread takes beyond its stack when it runs in memory of its
+ * own: the Thread, the stack watermark and the saved context (268 bytes on
+ * the Cortex-M4), rounded up.
+ */
+#define THREAD_MEMORY_EXTRA 288
+
+/**
+ * Declare static memory for a thread with a stack of the given size, for
+ * pthread_attr_setstack(). For threads that run as long as the firmware: on
+ * STM32F4 .bss is the core-coupled RAM, which leaves the heap, in the main
+ * RAM, to the buffers that come and go. The stack must not hold buffers a
+ * DMA reads or writes, which the core-coupled RAM does not allow.
+ */
+#define THREAD_MEMORY(name, stack) \
+    static uint64_t name[((stack) + THREAD_MEMORY_EXTRA) / sizeof(uint64_t)]
+#endif
+
 #endif /* THREADS_H */

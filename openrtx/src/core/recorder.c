@@ -136,10 +136,20 @@ struct recorder {
     bool stopPlay;                ///< Playback stop requested.
     bool full;                    ///< Below the space kept free.
     bool quit;                    ///< recorder_terminate() called.
-    uint8_t ring[];               ///< CONFIG_RECORDER_QUEUE bytes.
 };
 
 static struct recorder *rec;
+
+/*
+ * The frame queue, static: it lives as long as the recorder, which starts
+ * at boot, and on STM32F4 .bss is the core-coupled RAM, which only the CPU
+ * reads, leaving the heap to Codec2. The rest of struct recorder stays on
+ * the heap: its playback buffer is read by the audio DMA.
+ */
+static uint8_t queueRing[CONFIG_RECORDER_QUEUE];
+#ifdef _MIOSIX
+THREAD_MEMORY(threadMemory, RECORDER_THREAD_STKSIZE);
+#endif
 
 static const uint16_t commitS[REC_COMMITS] = { 0, 10, 30, 60 };
 static const uint16_t hangMs[REC_HANGS] = { 1000, 2000, 5000, 10000 };
@@ -1433,13 +1443,13 @@ int recorder_init(void)
 {
     pthread_attr_t attr;
 
-    rec = calloc(1, sizeof(*rec) + CONFIG_RECORDER_QUEUE);
+    rec = calloc(1, sizeof(*rec));
     if (rec == NULL)
         return -ENOMEM;
 
     pthread_mutex_init(&rec->mutex, NULL);
     pthread_mutex_init(&rec->vocMutex, NULL);
-    recQueue_init(&rec->queue, rec->ring, CONFIG_RECORDER_QUEUE);
+    recQueue_init(&rec->queue, queueRing, CONFIG_RECORDER_QUEUE);
     rec->encPath = -1;
     rec->play.path = -1;
     rec->play.stream = -1;
@@ -1448,7 +1458,7 @@ int recorder_init(void)
     pthread_attr_init(&attr);
 #ifdef _MIOSIX
     struct sched_param param;
-    pthread_attr_setstacksize(&attr, RECORDER_THREAD_STKSIZE);
+    pthread_attr_setstack(&attr, threadMemory, sizeof(threadMemory));
     param.sched_priority = THREAD_PRIO_LOW;
     pthread_attr_setschedparam(&attr, &param);
 #endif

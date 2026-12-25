@@ -446,6 +446,35 @@ public:
                             unsigned short options=DEFAULT);
 
     /**
+     * OpenRTX: same as create(), in memory the caller keeps, such as a static
+     * buffer: the stack, its watermark and the Thread itself, which take
+     * threadMemorySize(stacksize) bytes. The memory is not freed when the
+     * thread ends, and must stay valid until it was joined or, detached,
+     * has ended. It need not be DMA capable: on STM32F4 it may be the
+     * core-coupled RAM.
+     * \param memory the memory, aligned to 8 bytes
+     * \param memorySize its size: the stack is what remains
+     * \return the thread, or NULL in case of errors.
+     */
+    static Thread *createInMemory(void *(*startfunc)(void *), void *memory,
+                            unsigned int memorySize,
+                            Priority priority=Priority(), void *argv=NULL,
+                            unsigned short options=DEFAULT);
+
+    /**
+     * OpenRTX: memory createInMemory() takes for a stack of stacksize bytes.
+     */
+    static unsigned int threadMemorySize(unsigned int stacksize);
+
+    /**
+     * \internal
+     * OpenRTX: destroy a thread and free its memory, unless it was given to
+     * createInMemory().
+     * \param thread the thread
+     */
+    static void destroy(Thread *thread);
+
+    /**
      * Same as create(void (*startfunc)(void *), unsigned int stacksize,
      * Priority priority=1, void *argv=NULL)
      * but in this case the entry point of the thread returns a void*
@@ -926,11 +955,15 @@ private:
      * \param argv argument passed to the thread entry point
      * \param options thread options
      * \param defaultReent true if the default C reentrancy data should be used
+     * \param memory OpenRTX: memory for the stack and the Thread, of
+     * memorySize bytes, kept by the caller; nullptr to allocate it
+     * \param memorySize bytes at memory, at least threadMemorySize(stacksize)
      * \return a pointer to a thread, or NULL in case there are not enough
      * resources to create one.
      */
     static Thread *doCreate(void *(*startfunc)(void *), unsigned int stacksize,
-					void *argv, unsigned short options, bool defaultReent);
+					void *argv, unsigned short options, bool defaultReent,
+					void *memory=nullptr, unsigned int memorySize=0);
 
     /**
      * Thread launcher, all threads start from this member function, which calls
@@ -970,6 +1003,7 @@ private:
     ///If the thread is waiting on a Mutex, mutexWaiting points to that Mutex
     Mutex *mutexWaiting;
     unsigned int *watermark;///< pointer to watermark area
+    bool userMemory;///< OpenRTX: memory given to create(), not freed
     unsigned int ctxsave[CTXSAVE_SIZE];///< Holds cpu registers during ctxswitch
     unsigned int stacksize;///< Contains stack size
     ///This union is used to join threads. When the thread to join has not yet

@@ -48,6 +48,14 @@ static pthread_t ui_thread;
 // is large, and the stack also has to hold the deepest drawing path.
 static rtxStatus_t rtx_cfg;
 
+#ifdef _MIOSIX
+THREAD_MEMORY(rtx_memory, RTX_THREAD_STKSIZE);
+THREAD_MEMORY(ui_memory, UI_THREAD_STKSIZE);
+#ifdef CONFIG_FLASH_FS
+THREAD_MEMORY(log_memory, LOG_THREAD_STKSIZE);
+#endif
+#endif
+
 #ifdef CONFIG_FORCE_POWER_OFF
 #define FORCE_POWER_OFF_HOLD_MS 3000
 #endif
@@ -509,7 +517,9 @@ static void createLogThread(void)
     // Not joined: log_stop() flushes and ends it at shutdown
     pthread_attr_setdetachstate(&log_attr, PTHREAD_CREATE_DETACHED);
 
-    #ifndef __ZEPHYR__
+    #if defined(_MIOSIX)
+    pthread_attr_setstack(&log_attr, log_memory, sizeof(log_memory));
+    #elif !defined(__ZEPHYR__)
     pthread_attr_setstacksize(&log_attr, LOG_THREAD_STKSIZE);
     #else
     void *log_thread_stack = malloc(LOG_THREAD_STKSIZE * sizeof(uint8_t));
@@ -537,7 +547,9 @@ void create_threads()
     pthread_attr_t rtx_attr;
     pthread_attr_init(&rtx_attr);
 
-    #ifndef __ZEPHYR__
+    #if defined(_MIOSIX)
+    pthread_attr_setstack(&rtx_attr, rtx_memory, sizeof(rtx_memory));
+    #elif !defined(__ZEPHYR__)
     pthread_attr_setstacksize(&rtx_attr, RTX_THREAD_STKSIZE);
     #else
     void *rtx_thread_stack = malloc(RTX_THREAD_STKSIZE * sizeof(uint8_t));
@@ -557,7 +569,9 @@ void create_threads()
     pthread_attr_t ui_attr;
     pthread_attr_init(&ui_attr);
 
-    #ifndef __ZEPHYR__
+    #if defined(_MIOSIX)
+    pthread_attr_setstack(&ui_attr, ui_memory, sizeof(ui_memory));
+    #elif !defined(__ZEPHYR__)
     pthread_attr_setstacksize(&ui_attr, UI_THREAD_STKSIZE);
     #else
     void *ui_thread_stack = malloc(UI_THREAD_STKSIZE * sizeof(uint8_t));
