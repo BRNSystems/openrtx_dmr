@@ -25,7 +25,8 @@ static float goertzel_power(const float q1, const float q2,
 
 static bool decode_flag_frame(struct ax25_afsk_phase *phase,
                               struct ax25_address *destination,
-                              struct ax25_address *source, uint8_t *information,
+                              struct ax25_address *source,
+                              struct ax25_path *path, uint8_t *information,
                               const size_t information_capacity,
                               size_t *information_length)
 {
@@ -33,7 +34,7 @@ static bool decode_flag_frame(struct ax25_afsk_phase *phase,
     bool decoded = false;
 
     decoded = ax25_decode_ui(phase->bits, sizeof(phase->bits), phase->bit_count,
-                             destination, source, information,
+                             destination, source, path, information,
                              information_capacity, information_length);
 
     if (!decoded && phase->have_flag
@@ -46,8 +47,8 @@ static bool decode_flag_frame(struct ax25_afsk_phase *phase,
                 frame[bit >> 3] |= (uint8_t)(1U << (bit & 7U));
         }
         decoded = ax25_decode_ui(frame, sizeof(frame), frameBits, destination,
-                                 source, information, information_capacity,
-                                 information_length);
+                                 source, path, information,
+                                 information_capacity, information_length);
     }
 
     phase->previous_flag = flagStart;
@@ -57,8 +58,8 @@ static bool decode_flag_frame(struct ax25_afsk_phase *phase,
 
 static bool append_bit(struct ax25_afsk_phase *phase, const bool bit,
                        struct ax25_address *destination,
-                       struct ax25_address *source, uint8_t *information,
-                       const size_t information_capacity,
+                       struct ax25_address *source, struct ax25_path *path,
+                       uint8_t *information, const size_t information_capacity,
                        size_t *information_length)
 {
     if (phase->bit_count >= AX25_AFSK_MAX_FRAME_BITS) {
@@ -85,16 +86,15 @@ static bool append_bit(struct ax25_afsk_phase *phase, const bool bit,
     if (phase->rolling_bits != 0x7EU)
         return false;
 
-    return decode_flag_frame(phase, destination, source, information,
+    return decode_flag_frame(phase, destination, source, path, information,
                              information_capacity, information_length);
 }
 
-static bool process_window(struct ax25_afsk_decoder *decoder,
-                           struct ax25_afsk_phase *phase,
-                           struct ax25_address *destination,
-                           struct ax25_address *source, uint8_t *information,
-                           const size_t information_capacity,
-                           size_t *information_length)
+static bool
+process_window(struct ax25_afsk_decoder *decoder, struct ax25_afsk_phase *phase,
+               struct ax25_address *destination, struct ax25_address *source,
+               struct ax25_path *path, uint8_t *information,
+               const size_t information_capacity, size_t *information_length)
 {
     const float markPower = goertzel_power(phase->mark_q1, phase->mark_q2,
                                            decoder->mark_coefficient);
@@ -119,7 +119,7 @@ static bool process_window(struct ax25_afsk_decoder *decoder,
     const bool bit = mark == phase->previous_mark;
     phase->previous_mark = mark;
     phase->have_tone = true;
-    return append_bit(phase, bit, destination, source, information,
+    return append_bit(phase, bit, destination, source, path, information,
                       information_capacity, information_length);
 }
 
@@ -143,7 +143,7 @@ bool ax25_afsk_decoder_init(struct ax25_afsk_decoder *decoder,
 bool ax25_afsk_decoder_process(
     struct ax25_afsk_decoder *decoder, const int16_t *samples,
     const size_t sample_count, struct ax25_address *destination,
-    struct ax25_address *source, uint8_t *information,
+    struct ax25_address *source, struct ax25_path *path, uint8_t *information,
     const size_t information_capacity, size_t *information_length)
 {
     if ((information_length != NULL) && (information_capacity > 0U))
@@ -174,7 +174,7 @@ bool ax25_afsk_decoder_process(
             phase->space_q1 = spaceQ0;
             phase->energy += input * input;
             if (++phase->sample_count == AX25_SAMPLES_PER_BIT
-                && process_window(decoder, phase, destination, source,
+                && process_window(decoder, phase, destination, source, path,
                                   information, information_capacity,
                                   information_length))
                 return true;

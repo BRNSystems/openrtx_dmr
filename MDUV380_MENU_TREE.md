@@ -120,6 +120,8 @@ Menu
 |       7 waterfall, * clear peaks, # listen
 |-- Fox hunt                          [CONFIG_FOX_HUNT]
 |-- Last heard                        [CONFIG_EVENT_LOG]
+|-- APRS                              [CONFIG_APRS]
+|   `-- Stations heard, newest first; Enter: details
 |-- Recorder                          [CONFIG_VOICE_RECORDER]
 |-- Files                             [CONFIG_FILE_BROWSER]
 |-- USB Files                         [CONFIG_USB_MTP]
@@ -235,6 +237,8 @@ Settings
 |   |-- CTCSS En.
 |   |-- Tone search                 [CONFIG_TONE_SEARCH] Enter: start / stop / use
 |   `-- Search sets                 [CONFIG_TONE_SEARCH] RX tone / RX and TX
+|-- APRS                            [CONFIG_APRS]
+|   `-- Digipeater                  Off / Fill-in / WIDE
 |-- Accessibility
 |   |-- Macro Latch
 |   |-- Voice
@@ -364,6 +368,13 @@ are in [MDUV380_DATA_MODES.md](MDUV380_DATA_MODES.md#ook-fixed-code-remotes).
   FM overs through the MCU, recorded as WAV), RX stops play, Commit, Hang,
   Min free. Enter edits a line, Up/Down change it. The labels and values come
   from the settings file's help table (`ui_settings_list.c`).
+- **APRS** (`CONFIG_APRS`): Digipeater, Off (default) / Fill-in / WIDE. In
+  APRS mode, with receive (`CONFIG_DATA_RX`), Fill-in repeats frames whose
+  next unused hop is WIDE1-1 or the own callsign; WIDE also repeats WIDEn-N
+  up to WIDE2-2, decrementing N and inserting the own callsign while the
+  path has room. A frame repeated in the last 30 s is not repeated again.
+  It transmits without PTT, never while TX is disabled. Host link:
+  `config set aprs.aprs_digi=N`.
 
 ## Channel Editor
 
@@ -391,6 +402,15 @@ groups. The write path compiles but has not been tested on a radio; make a
 codeplug backup before hardware testing.
 
 ## Other Screens
+
+- **APRS** (`CONFIG_APRS`, receive needs `CONFIG_DATA_RX`): the last 12
+  stations decoded in APRS mode, newest first, with the time since each
+  was heard. Enter shows the details: time heard, distance and bearing from
+  the own GPS fix when both positions are known, the station's position in
+  decimal degrees and its last comment or status. Esc or Enter returns to
+  the list. Uncompressed and compressed positions are decoded; Mic-E is not
+  yet, so those stations show without a position. The list is kept until
+  power off.
 
 - **Recorder** (`CONFIG_VOICE_RECORDER`): the state (Stopped, Recording,
   Rec mic, Auto rec, Paused, Playing, Sending, Full), the source (Mic or

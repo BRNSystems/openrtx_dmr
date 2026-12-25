@@ -6,6 +6,7 @@
 
 #include "protocols/data/aprs.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -91,7 +92,7 @@ bool aprs_encode_position_frame(const struct ax25_address *source,
                                 const char *comment, uint8_t *output,
                                 const size_t capacity, size_t *output_bits)
 {
-    static const struct ax25_address destination = { { "APRS" }, 0U };
+    static const struct ax25_address destination = { { "APRS" }, 0U, false };
     char information[APRS_POSITION_MAX_LENGTH + 1U];
 
     if (!aprs_format_position(latitude_microdegrees, longitude_microdegrees,
@@ -164,7 +165,7 @@ bool aprs_encode_message_frame(const struct ax25_address *source,
                                uint8_t *output, const size_t capacity,
                                size_t *output_bits)
 {
-    static const struct ax25_address destination = { { "APRS" }, 0U };
+    static const struct ax25_address destination = { { "APRS" }, 0U, false };
     char information[12U + APRS_MESSAGE_MAX_LENGTH];
     if (!aprs_format_message(addressee, text, information, sizeof(information)))
         return false;
@@ -219,4 +220,184 @@ bool aprs_decode_message(const uint8_t *information,
     text[bodyLength] = '\0';
     *text_length = bodyLength;
     return true;
+}
+// Data type identifiers and field sizes, APRS Protocol Reference 1.0.1,
+// chapters 5, 8 and 9: http://www.aprs.org/doc/APRS101.PDF
+#define APRS_DTI_POSITION '!'
+#define APRS_DTI_POSITION_MSG '='
+#define APRS_DTI_POSITION_TIME '/'
+#define APRS_DTI_POSITION_TIME_MSG '@'
+#define APRS_DTI_STATUS '>'
+#define APRS_TIMESTAMP_LENGTH 7U
+#define APRS_UNCOMPRESSED_LENGTH 19U
+#define APRS_COMPRESSED_LENGTH 13U
+#define APRS_BASE91_OFFSET 33
+#define APRS_BASE91 91
+#define APRS_LAT_PER_DEGREE 380926LL ///< Compressed latitude units, chapter 9
+#define APRS_LON_PER_DEGREE 190463LL ///< Compressed longitude units
+#define APRS_MAX_LATITUDE 90LL
+#define APRS_MAX_LONGITUDE 180LL
+#define HUNDREDTHS_PER_DEGREE 6000LL ///< Hundredths of a minute
+
+/**
+ * Parse `digits` decimal digits followed by `.mm`, the degrees and minutes of
+ * an uncompressed coordinate. A space, position ambiguity, counts as zero.
+ */
+static int parse_dm(const uint8_t *field, const size_t digits,
+                    int64_t *microdegrees)
+{
+    int64_t degrees = 0;
+    int64_t hundredths = 0;
+
+    for (size_t i = 0U; i < digits + 5U; i++) {
+        const uint8_t character = field[i];
+        if (i == digits + 2U) {
+            if (character != '.')
+                return -EINVAL;
+            continue;
+        }
+
+        int64_t value = 0;
+        if ((character >= '0') && (character <= '9'))
+            value = character - '0';
+        else if (character != ' ')
+            return -EINVAL;
+
+        if (i < digits)
+            degrees = degrees * 10 + value;
+        else
+            hundredths = hundredths * 10 + value;
+    }
+
+    if (hundredths >= HUNDREDTHS_PER_DEGREE)
+        return -EINVAL;
+
+    *microdegrees = degrees * COORDINATE_SCALE
+                  + hundredths * COORDINATE_SCALE / HUNDREDTHS_PER_DEGREE;
+    return 0;
+}
+
+static int parse_uncompressed(const uint8_t *field, int32_t *latitude,
+                              int32_t *longitude)
+{
+    int64_t lat = 0;
+    int64_t lon = 0;
+
+    if ((parse_dm(field, 2U, &lat) != 0)
+        || (parse_dm(field + 9U, 3U, &lon) != 0))
+        return -EINVAL;
+
+    if (field[7] == 'S')
+        lat = -lat;
+    else if (field[7] != 'N')
+        return -EINVAL;
+
+    if (field[17] == 'W')
+        lon = -lon;
+    else if (field[17] != 'E')
+        return -EINVAL;
+
+    if ((lat > APRS_MAX_LATITUDE * COORDINATE_SCALE)
+        || (lat < -APRS_MAX_LATITUDE * COORDINATE_SCALE)
+        || (lon > APRS_MAX_LONGITUDE * COORDINATE_SCALE)
+        || (lon < -APRS_MAX_LONGITUDE * COORDINATE_SCALE))
+        return -EINVAL;
+
+    *latitude = (int32_t)lat;
+    *longitude = (int32_t)lon;
+    return 0;
+}
+
+static int parse_base91(const uint8_t *field, int64_t *value)
+{
+    *value = 0;
+    for (size_t i = 0U; i < 4U; i++) {
+        const int digit = (int)field[i] - APRS_BASE91_OFFSET;
+        if ((digit < 0) || (digit >= APRS_BASE91))
+            return -EINVAL;
+        *value = *value * APRS_BASE91 + digit;
+    }
+    return 0;
+}
+
+static int parse_compressed(const uint8_t *field, int32_t *latitude,
+                            int32_t *longitude)
+{
+    int64_t y = 0;
+    int64_t x = 0;
+
+    if ((parse_base91(field + 1U, &y) != 0)
+        || (parse_base91(field + 5U, &x) != 0))
+        return -EINVAL;
+
+    const int64_t lat = APRS_MAX_LATITUDE * COORDINATE_SCALE
+                      - y * COORDINATE_SCALE / APRS_LAT_PER_DEGREE;
+    const int64_t lon = x * COORDINATE_SCALE / APRS_LON_PER_DEGREE
+                      - APRS_MAX_LONGITUDE * COORDINATE_SCALE;
+    if ((lat < -APRS_MAX_LATITUDE * COORDINATE_SCALE)
+        || (lon > APRS_MAX_LONGITUDE * COORDINATE_SCALE))
+        return -EINVAL;
+
+    *latitude = (int32_t)lat;
+    *longitude = (int32_t)lon;
+    return 0;
+}
+
+int aprs_decode_position(const uint8_t *information,
+                         const size_t information_length, int32_t *latitude,
+                         int32_t *longitude, const uint8_t **comment,
+                         size_t *comment_length)
+{
+    if (information_length == 0U)
+        return -EINVAL;
+
+    size_t start = 1U;
+    switch (information[0]) {
+        case APRS_DTI_POSITION:
+        case APRS_DTI_POSITION_MSG:
+            break;
+        case APRS_DTI_POSITION_TIME:
+        case APRS_DTI_POSITION_TIME_MSG:
+            start += APRS_TIMESTAMP_LENGTH;
+            break;
+        default:
+            return -EINVAL;
+    }
+
+    if (information_length < start + APRS_COMPRESSED_LENGTH)
+        return -EINVAL;
+
+    // An uncompressed latitude starts with a digit, or a space when ambiguous
+    const uint8_t *field = information + start;
+    const bool uncompressed = ((field[0] >= '0') && (field[0] <= '9'))
+                           || (field[0] == ' ');
+    size_t length = APRS_COMPRESSED_LENGTH;
+    int ret;
+    if (uncompressed) {
+        length = APRS_UNCOMPRESSED_LENGTH;
+        if (information_length < start + length)
+            return -EINVAL;
+        ret = parse_uncompressed(field, latitude, longitude);
+    } else {
+        ret = parse_compressed(field, latitude, longitude);
+    }
+
+    if (ret != 0)
+        return ret;
+
+    *comment = field + length;
+    *comment_length = information_length - start - length;
+    return 0;
+}
+
+int aprs_decode_status(const uint8_t *information,
+                       const size_t information_length, const uint8_t **text,
+                       size_t *text_length)
+{
+    if ((information_length == 0U) || (information[0] != APRS_DTI_STATUS))
+        return -EINVAL;
+
+    *text = information + 1U;
+    *text_length = information_length - 1U;
+    return 0;
 }

@@ -297,6 +297,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_TX_TIMER_END] = FLAG("tx_timer_end"),
     [SETTING_PTT_TOGGLE] = FLAG("ptt_toggle"),
     [SETTING_TONE_SEARCH_TX] = FLAG("tone_search_tx"),
+    [SETTING_APRS_DIGI] = NUM("aprs_digi", 0, APRS_DIGI_MODES - 1),
 };
 // clang-format on
 
@@ -684,6 +685,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->pttToggle;
         case SETTING_TONE_SEARCH_TX:
             return s->toneSearchTx;
+        case SETTING_APRS_DIGI:
+            return s->aprsDigi;
         default:
             return s->recMinFree;
     }
@@ -1101,6 +1104,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_TONE_SEARCH_TX:
             s->toneSearchTx = v;
+            break;
+        case SETTING_APRS_DIGI:
+            s->aprsDigi = v;
             break;
         default:
             s->recMinFree = v;

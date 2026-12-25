@@ -22,6 +22,7 @@ struct sstvFileName;
 #endif
 #ifdef CONFIG_SMS_HISTORY
 #include "protocols/data/sms_history.h"
+#include "core/aprs_stations.h"
 #endif
 
 // Maximum menu entry length
@@ -101,6 +102,11 @@ enum uiScreen
 #endif
 #ifdef CONFIG_EVENT_LOG
     LAST_HEARD,
+#endif
+#ifdef CONFIG_APRS
+    APRS_STATIONS,
+    APRS_STATION,
+    SETTINGS_APRS,
 #endif
 #ifdef CONFIG_M17_DEST
     M17_DEST,
@@ -183,6 +189,9 @@ enum menuItems
 #ifdef CONFIG_EVENT_LOG
     M_LAST_HEARD,
 #endif
+#ifdef CONFIG_APRS
+    M_APRS,
+#endif
 #ifdef CONFIG_VOICE_RECORDER
     M_RECORDER,
 #endif
@@ -252,6 +261,9 @@ enum settingsItems
 #endif
 #ifdef CONFIG_VOICE_RECORDER
     S_RECORDER,
+#endif
+#ifdef CONFIG_APRS
+    S_APRS,
 #endif
     S_ACCESSIBILITY,
     S_SAVE,
@@ -1182,6 +1194,49 @@ size_t _ui_lastHeardCount(void);
 void _ui_drawLastHeard(ui_state_t *ui_state);
 #endif
 
+#ifdef CONFIG_APRS
+/**
+ * Settings > APRS, ui_aprs.c, drawn by ui_settings_list.c.
+ */
+extern const uint16_t ui_aprsSettings[];
+extern const uint8_t ui_aprsSettingsNum;
+
+/**
+ * Record an APRS station heard, ui_aprs.c: the list of the APRS screen
+ * keeps the last APRS_STATIONS_MAX ones, newest first.
+ *
+ * @param heard: the station, from the rtx status; its time is set here.
+ */
+void _ui_aprsHeard(const struct aprs_station *heard);
+
+/**
+ * @return the stations in the list of the APRS screen.
+ */
+size_t _ui_aprsCount(void);
+
+/**
+ * Pick the station the details screen shows. The details keep a copy, so a
+ * station heard meanwhile does not change them.
+ *
+ * @param index: entry of the list, newest first.
+ */
+void _ui_aprsSelect(size_t index);
+
+/**
+ * Draw the APRS screen: the stations heard, newest first, with the time
+ * since each one was heard.
+ *
+ * @param ui_state: the UI state, for the selected entry.
+ */
+void _ui_drawAprsStations(ui_state_t *ui_state);
+
+/**
+ * Draw the details of the station picked by _ui_aprsSelect(): time heard,
+ * distance and bearing from the own GPS position, position and comment.
+ */
+void _ui_drawAprsStation(void);
+#endif
+
 #ifdef CONFIG_M17_DEST
 /**
  * Open the M17 Destinations screen: reads the book from its file, on the
@@ -1279,6 +1334,20 @@ bool _ui_settingsSaved(void);
 bool _ui_sqlAutoListening(void);
 #endif
 
+/**
+ * Draw a menu of lines with a value each, ui_menu.c.
+ *
+ * @param ui_state: the UI state, for the edit mode.
+ * @param selected: line selected.
+ * @param getCurrentEntry: name of a line, -1 past the last.
+ * @param getCurrentValue: value of a line, -1 past the last.
+ */
+void _ui_drawMenuListValue(ui_state_t *ui_state, uint8_t selected,
+                           int (*getCurrentEntry)(char *buf, uint8_t max_len,
+                                                  uint8_t index),
+                           int (*getCurrentValue)(char *buf, uint8_t max_len,
+                                                  uint8_t index));
+
 #ifdef CONFIG_FOX_HUNT
 /**
  * Open the fox hunt screen with no maximum recorded.
@@ -1314,20 +1383,6 @@ void _ui_scopeSettingsChange(const uint8_t item, const bool up);
  */
 void _ui_drawSettingsScope(ui_state_t *ui_state);
 #endif
-
-/**
- * Draw a menu of lines with a value each, ui_menu.c.
- *
- * @param ui_state: the UI state, for the edit mode.
- * @param selected: line selected.
- * @param getCurrentEntry: name of a line, -1 past the last.
- * @param getCurrentValue: value of a line, -1 past the last.
- */
-void _ui_drawMenuListValue(ui_state_t *ui_state, uint8_t selected,
-                           int (*getCurrentEntry)(char *buf, uint8_t max_len,
-                                                  uint8_t index),
-                           int (*getCurrentValue)(char *buf, uint8_t max_len,
-                                                  uint8_t index));
 
 /**
  * Handle a key on the fox hunt screen, ESC excepted: reset the maximum,

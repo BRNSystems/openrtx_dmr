@@ -478,6 +478,11 @@ static const struct settingHelp help[SETTING_COUNT] = {
                             "Text of the APRS "
                             "message.",
                             NULL),
+    [SETTING_APRS_DIGI] = H("Settings > APRS > Digipeater",
+                            "APRS mode: repeat received frames whose path "
+                            "asks for it. Fill-in repeats WIDE1-1, WIDE "
+                            "also WIDE2-N. Transmits without PTT.",
+                            "Off|Fill-in|WIDE"),
 
     // OOK
     OOK_HELP(1),

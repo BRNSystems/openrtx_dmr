@@ -291,6 +291,8 @@ typedef struct
             pttToggle      : 1,          // FM: a short PTT press latches TX
             toneSearchTx   : 1,          // Tone search sets the TX tone too
             _reservedFs1   : 3;
+    uint8_t aprsDigi       : 2,          // enum aprsDigi, APRS digipeater
+            _reservedAp1   : 6;
 }
 __attribute__((packed)) settings_t;
 
@@ -490,6 +492,17 @@ enum totAlert
     TOT_ALERTS,        ///< Number of choices, not a choice.
 };
 
+/**
+ * APRS digipeater, settings_t.aprsDigi.
+ */
+enum aprsDigi
+{
+    APRS_DIGI_OFF = 0, ///< Received frames are not repeated.
+    APRS_DIGI_FILL_IN, ///< Repeat WIDE1-1 and the own call only.
+    APRS_DIGI_WIDE,    ///< Also repeat WIDEn-N, n up to APRS_DIGI_MAX_N.
+    APRS_DIGI_MODES,   ///< Number of choices, not a choice.
+};
+
 enum gpsFormat
 {
     GPS_FORMAT_DD = 0, ///< Decimal degrees.
@@ -685,6 +698,8 @@ static const settings_t default_settings =
     0,                            // TX timer only shown
     0,                            // PTT held to transmit
     0,                            // Tone search sets the RX tone only
+    0,                            // not used
+    APRS_DIGI_OFF,                // APRS digipeater off
     0,                            // not used
 };
 

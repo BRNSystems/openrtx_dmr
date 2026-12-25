@@ -32,6 +32,7 @@ OpMode_APRS::OpMode_APRS()
 #ifdef CONFIG_DATA_RX
     rxStream = -1;
     rxPath = -1;
+    aprsDigi_init(&digi);
 #endif
 }
 
@@ -64,6 +65,21 @@ void OpMode_APRS::disable()
     platform_ledOff(RED);
 }
 
+static void ownAddress(struct ax25_address *address)
+{
+    *address = {};
+    size_t callLength = 0U;
+    while ((callLength < sizeof(address->callsign) - 1U)
+           && (state.settings.callsign[callLength] != '\0')) {
+        char character = state.settings.callsign[callLength];
+        if ((character >= 'a') && (character <= 'z'))
+            character = (char)(character - 'a' + 'A');
+        address->callsign[callLength] = character;
+        callLength++;
+    }
+    address->callsign[callLength] = '\0';
+}
+
 bool OpMode_APRS::startTx(const bool message)
 {
     if (!message
@@ -71,22 +87,8 @@ bool OpMode_APRS::startTx(const bool message)
             || (state.gps_data.fix_type < FIX_TYPE_2D)))
         return false;
 
-#ifdef CONFIG_DATA_RX
-    stopRx();
-#endif
-
-    struct ax25_address source = {};
-    size_t callLength = 0U;
-    while ((callLength < sizeof(source.callsign) - 1U)
-           && (state.settings.callsign[callLength] != '\0')) {
-        char character = state.settings.callsign[callLength];
-        if ((character >= 'a') && (character <= 'z'))
-            character = (char)(character - 'a' + 'A');
-        source.callsign[callLength] = character;
-        callLength++;
-    }
-    source.callsign[callLength] = '\0';
-    source.ssid = 0U;
+    struct ax25_address source;
+    ownAddress(&source);
 
     // Messages come from the messenger, the settings keep their defaults
     const char *to = state.settings.aprs_message_to;
@@ -109,11 +111,23 @@ bool OpMode_APRS::startTx(const bool message)
                                        frame.get() + TX_PREAMBLE_FLAGS,
                                        AX25_FRAME_CAPACITY - TX_PREAMBLE_FLAGS,
                                        &frameBits);
-    if (encoded)
-        frameBits += TX_PREAMBLE_FLAGS * 8U;
-    if (!encoded
-        || !ax25_modulator_init(&modulator, frame.get(), AX25_FRAME_CAPACITY,
-                                frameBits, TX_SAMPLE_RATE, 10000U)) {
+    if (!encoded) {
+        frame.reset();
+        return false;
+    }
+
+    frameBits += TX_PREAMBLE_FLAGS * 8U;
+    return transmitFrame();
+}
+
+bool OpMode_APRS::transmitFrame()
+{
+#ifdef CONFIG_DATA_RX
+    stopRx();
+#endif
+
+    if (!ax25_modulator_init(&modulator, frame.get(), AX25_FRAME_CAPACITY,
+                             frameBits, TX_SAMPLE_RATE, 10000U)) {
         frame.reset();
         return false;
     }
@@ -274,36 +288,118 @@ void OpMode_APRS::updateRx(rtxStatus_t *const status)
 
     struct ax25_address destination = {};
     struct ax25_address source = {};
+    struct ax25_path path = {};
     uint8_t information[APRS_POSITION_MAX_LENGTH + 1U];
     size_t informationLength = 0U;
     if (!ax25_afsk_decoder_process(decoder.get(), block.data, block.len,
-                                   &destination, &source, information,
+                                   &destination, &source, &path, information,
                                    sizeof(information), &informationLength))
         return;
 
-    if (!callsign_matches(destination.callsign, "APRS"))
+    reportStation(status, &source, information, informationLength);
+    receiveMessage(status, &destination, &source, information,
+                   informationLength);
+    if ((status->txDisable == 0U) && (state.settings.aprsDigi != APRS_DIGI_OFF))
+        digipeat(status, &destination, &source, &path, information,
+                 informationLength);
+}
+
+/**
+ * Copy the printable characters of a comment, at most capacity - 1.
+ */
+static void copyComment(char *output, const size_t capacity,
+                        const uint8_t *text, const size_t length)
+{
+    size_t used = 0U;
+    for (size_t i = 0U; (i < length) && (used + 1U < capacity); i++) {
+        if ((text[i] >= ' ') && (text[i] <= '~'))
+            output[used++] = (char)text[i];
+    }
+    output[used] = '\0';
+}
+
+void OpMode_APRS::reportStation(rtxStatus_t *const status,
+                                const struct ax25_address *source,
+                                const uint8_t *information, const size_t length)
+{
+    struct aprs_station *heard = &status->aprsHeard;
+    memset(heard, 0, sizeof(*heard));
+    if (source->ssid != 0U)
+        sniprintf(heard->callsign, sizeof(heard->callsign), "%s-%u",
+                  source->callsign, source->ssid & AX25_SSID_MASK);
+    else
+        sniprintf(heard->callsign, sizeof(heard->callsign), "%s",
+                  source->callsign);
+
+    const uint8_t *text = nullptr;
+    size_t textLength = 0U;
+    if (aprs_decode_position(information, length, &heard->latitude,
+                             &heard->longitude, &text, &textLength)
+        == 0)
+        heard->hasPosition = true;
+    else if (aprs_decode_status(information, length, &text, &textLength) != 0)
+        textLength = 0U;
+
+    copyComment(heard->comment, sizeof(heard->comment), text, textLength);
+    status->aprsHeardGeneration++;
+}
+
+void OpMode_APRS::digipeat(rtxStatus_t *const status,
+                           const struct ax25_address *destination,
+                           const struct ax25_address *source,
+                           struct ax25_path *path, const uint8_t *information,
+                           const size_t length)
+{
+    struct ax25_address own;
+    ownAddress(&own);
+    const uint32_t now = (uint32_t)getTick();
+    const enum aprsDigi mode = (enum aprsDigi)state.settings.aprsDigi;
+    if (!aprsDigi_process(&digi, mode, &own, destination, source, path,
+                          information, length, now))
+        return;
+
+    frame = std::make_unique<uint8_t[]>(AX25_FRAME_CAPACITY);
+    memset(frame.get(), 0x7e, TX_PREAMBLE_FLAGS);
+    if (!ax25_encode_ui(destination, source, path->address, path->length,
+                        information, length, frame.get() + TX_PREAMBLE_FLAGS,
+                        AX25_FRAME_CAPACITY - TX_PREAMBLE_FLAGS, &frameBits)) {
+        frame.reset();
+        return;
+    }
+
+    frameBits += TX_PREAMBLE_FLAGS * 8U;
+    if (transmitFrame())
+        status->opStatus = TX;
+}
+
+void OpMode_APRS::receiveMessage(rtxStatus_t *const status,
+                                 const struct ax25_address *destination,
+                                 const struct ax25_address *source,
+                                 const uint8_t *information,
+                                 const size_t length)
+{
+    if (!callsign_matches(destination->callsign, "APRS"))
         return;
 
     char addressee[10];
     char text[APRS_MESSAGE_MAX_LENGTH + 1U];
     size_t textLength = 0U;
-    if (!aprs_decode_message(information, informationLength, addressee,
-                             sizeof(addressee), text, sizeof(text),
-                             &textLength))
+    if (!aprs_decode_message(information, length, addressee, sizeof(addressee),
+                             text, sizeof(text), &textLength))
         return;
 
     if (!callsign_matches(addressee, state.settings.callsign)
         && !callsign_matches(addressee, "ALL"))
         return;
 
-    strncpy(status->smsRxSourceCall, source.callsign,
+    strncpy(status->smsRxSourceCall, source->callsign,
             sizeof(status->smsRxSourceCall) - 1U);
-    if (source.ssid != 0U) {
+    if (source->ssid != 0U) {
         const size_t used = strlen(status->smsRxSourceCall);
         if (used + 2U < sizeof(status->smsRxSourceCall))
             sniprintf(status->smsRxSourceCall + used,
                       sizeof(status->smsRxSourceCall) - used, "-%u",
-                      source.ssid);
+                      source->ssid);
     }
     strncpy(status->smsRxDestinationCall, addressee,
             sizeof(status->smsRxDestinationCall) - 1U);

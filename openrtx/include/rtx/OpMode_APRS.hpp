@@ -14,6 +14,7 @@
 #include "OpMode.hpp"
 #include "core/audio_path.h"
 #include "core/audio_stream.h"
+#include "core/aprs_digi.h"
 #include "protocols/data/ax25.h"
 
 #include <cstddef>
@@ -38,12 +39,24 @@ public:
 
 private:
     bool startTx(bool message);
+    bool transmitFrame();
     void updateTx(rtxStatus_t *const status);
     void stopTx();
     void finishTx(rtxStatus_t *const status);
 #ifdef CONFIG_DATA_RX
     bool startRx();
     void updateRx(rtxStatus_t *const status);
+    void reportStation(rtxStatus_t *const status,
+                       const struct ax25_address *source,
+                       const uint8_t *information, size_t length);
+    void receiveMessage(rtxStatus_t *const status,
+                        const struct ax25_address *destination,
+                        const struct ax25_address *source,
+                        const uint8_t *information, size_t length);
+    void digipeat(rtxStatus_t *const status,
+                  const struct ax25_address *destination,
+                  const struct ax25_address *source, struct ax25_path *path,
+                  const uint8_t *information, size_t length);
     void stopRx();
 #endif
 
@@ -67,6 +80,7 @@ private:
 #ifdef CONFIG_DATA_RX
     /// AFSK decoder state, about 11 KB: on the heap while the mode is enabled
     std::unique_ptr<struct ax25_afsk_decoder> decoder;
+    struct aprs_digi digi; ///< Frames recently repeated.
     std::unique_ptr<stream_sample_t[]> rxBuffer;
     streamId rxStream;
     pathId rxPath;

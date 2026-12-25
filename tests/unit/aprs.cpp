@@ -6,6 +6,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstdlib>
 #include <cstring>
 #include <string>
 
@@ -35,7 +36,7 @@ TEST_CASE("APRS rounds minute rollover and rejects invalid positions", "[aprs]")
 
 TEST_CASE("APRS position report encodes as an AX.25 UI frame", "[aprs][ax25]")
 {
-    const struct ax25_address source = { { "N0CALL" }, 7U };
+    const struct ax25_address source = { { "N0CALL" }, 7U, false };
     uint8_t frame[128] = {};
     size_t bits = 0U;
 
@@ -47,7 +48,7 @@ TEST_CASE("APRS position report encodes as an AX.25 UI frame", "[aprs][ax25]")
 
 TEST_CASE("APRS directed messages format and round-trip in AX.25", "[aprs]")
 {
-    const struct ax25_address source = { { "N0CALL" }, 7U };
+    const struct ax25_address source = { { "N0CALL" }, 7U, false };
     uint8_t frame[256] = {};
     size_t frameBits = 0U;
 
@@ -62,8 +63,8 @@ TEST_CASE("APRS directed messages format and round-trip in AX.25", "[aprs]")
     uint8_t information[128] = {};
     size_t informationLength = 0U;
     REQUIRE(ax25_decode_ui(frame, sizeof(frame), frameBits, &destination,
-                           &decodedSource, information, sizeof(information),
-                           &informationLength));
+                           &decodedSource, nullptr, information,
+                           sizeof(information), &informationLength));
     REQUIRE(std::string(destination.callsign) == "APRS");
     REQUIRE(std::string(decodedSource.callsign) == "N0CALL");
 
@@ -76,4 +77,80 @@ TEST_CASE("APRS directed messages format and round-trip in AX.25", "[aprs]")
     REQUIRE(std::string(addressee) == "K1ABC");
     REQUIRE(std::string(text, textLength) == "Meet at the hill");
     REQUIRE_FALSE(aprs_format_message("K1/ABC", "hi", text, sizeof(text)));
+}
+static constexpr int32_t COMPRESSED_TOLERANCE = 10; ///< Microdegrees.
+
+static bool decodePosition(const char *information, int32_t *latitude,
+                           int32_t *longitude, std::string *comment)
+{
+    const uint8_t *text = nullptr;
+    size_t textLength = 0U;
+    if (aprs_decode_position((const uint8_t *)information,
+                             std::strlen(information), latitude, longitude,
+                             &text, &textLength)
+        != 0)
+        return false;
+
+    comment->assign((const char *)text, textLength);
+    return true;
+}
+
+TEST_CASE("APRS decodes uncompressed and timestamped positions", "[aprs]")
+{
+    char information[APRS_POSITION_MAX_LENGTH + 1U];
+    int32_t latitude = 0;
+    int32_t longitude = 0;
+    std::string comment;
+
+    REQUIRE(aprs_format_position(37774900, -122419400, '/', '>', "OPENRTX",
+                                 information, sizeof(information)));
+    REQUIRE(decodePosition(information, &latitude, &longitude, &comment));
+    REQUIRE(latitude == 37774833);
+    REQUIRE(longitude == -122419333);
+    REQUIRE(comment == "OPENRTX");
+
+    REQUIRE(decodePosition("@092345z4903.50S/07201.75E-Home", &latitude,
+                           &longitude, &comment));
+    REQUIRE(latitude == -49058333);
+    REQUIRE(longitude == 72029166);
+    REQUIRE(comment == "Home");
+
+    // Position ambiguity: the last digits are spaces
+    REQUIRE(decodePosition("!4903.  N/07201.  W-", &latitude, &longitude,
+                           &comment));
+    REQUIRE(latitude == 49050000);
+    REQUIRE(comment.empty());
+}
+
+TEST_CASE("APRS decodes compressed positions", "[aprs]")
+{
+    int32_t latitude = 0;
+    int32_t longitude = 0;
+    std::string comment;
+
+    // Example of chapter 9 of the APRS 1.0.1 reference: 49 30N, 72 45W
+    REQUIRE(decodePosition("=/5L!!<*e7>7P[x", &latitude, &longitude, &comment));
+    REQUIRE(latitude == 49500000);
+    REQUIRE(std::abs(longitude + 72750000) < COMPRESSED_TOLERANCE);
+    REQUIRE(comment == "x");
+}
+
+TEST_CASE("APRS rejects fields without a position", "[aprs]")
+{
+    int32_t latitude = 0;
+    int32_t longitude = 0;
+    std::string comment;
+
+    REQUIRE_FALSE(
+        decodePosition(":N0CALL   :hi", &latitude, &longitude, &comment));
+    REQUIRE_FALSE(decodePosition("!4903.50X/07201.75W-", &latitude, &longitude,
+                                 &comment));
+    REQUIRE_FALSE(decodePosition("!49", &latitude, &longitude, &comment));
+
+    const uint8_t status[] = { '>', 'O', 'K' };
+    const uint8_t *text = nullptr;
+    size_t textLength = 0U;
+    REQUIRE(aprs_decode_status(status, sizeof(status), &text, &textLength)
+            == 0);
+    REQUIRE(textLength == 2U);
 }
