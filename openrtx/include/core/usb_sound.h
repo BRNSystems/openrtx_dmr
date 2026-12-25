@@ -81,6 +81,15 @@ void usbSound_reset(void);
  */
 void usbSound_task(void);
 
+/**
+ * Make the PC enumerate the device again when what it was given no longer
+ * matches the usb_sound setting: USB starts before the settings are read,
+ * and the setting may change. Implemented by the USB driver of a target
+ * with CONFIG_USB_SOUND; from the device thread, it may wait a few
+ * milliseconds.
+ */
+void usbSound_refresh(void);
+
 #ifdef __cplusplus
 }
 #endif

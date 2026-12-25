@@ -475,6 +475,7 @@ void *main_thread(void *arg)
         state_task();
 
         #ifdef CONFIG_USB_SOUND
+        usbSound_refresh();
         usbSound_task();
         #endif
 

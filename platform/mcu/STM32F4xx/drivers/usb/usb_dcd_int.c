@@ -696,6 +696,49 @@ static uint32_t DCD_WriteEmptyTxFifo(USB_OTG_CORE_HANDLE *pdev, uint32_t epnum)
   return 1;
 }
 
+#define EP_DISABLE_WAIT 10000 /* Polls of DIEPCTL, well over 1 ms */
+
+/*
+ * OpenRTX: disable every enabled endpoint but EP0 and empty the TX FIFOs.
+ */
+static void disableEndpoints(USB_OTG_CORE_HANDLE *pdev)
+{
+  USB_OTG_DEPCTL_TypeDef depctl;
+  uint32_t i;
+  uint32_t wait;
+
+  for (i = 1; i < pdev->cfg.dev_endpoints; i++)
+  {
+    depctl.d32 = USB_OTG_READ_REG32(&pdev->regs.INEP_REGS[i]->DIEPCTL);
+    if (depctl.b.epena)
+    {
+      depctl.b.snak = 1;
+      depctl.b.epdis = 1;
+      USB_OTG_WRITE_REG32(&pdev->regs.INEP_REGS[i]->DIEPCTL, depctl.d32);
+      for (wait = 0; wait < EP_DISABLE_WAIT; wait++)
+      {
+        depctl.d32 = USB_OTG_READ_REG32(&pdev->regs.INEP_REGS[i]->DIEPCTL);
+        if (!depctl.b.epena)
+          break;
+      }
+    }
+
+    depctl.d32 = USB_OTG_READ_REG32(&pdev->regs.OUTEP_REGS[i]->DOEPCTL);
+    if (depctl.b.epena)
+    {
+      depctl.b.snak = 1;
+      depctl.b.epdis = 1;
+      USB_OTG_WRITE_REG32(&pdev->regs.OUTEP_REGS[i]->DOEPCTL, depctl.d32);
+    }
+
+    pdev->dev.in_ep[i].xfer_len = 0;
+    pdev->dev.in_ep[i].xfer_count = 0;
+  }
+
+  USB_OTG_WRITE_REG32(&pdev->regs.DREGS->DIEPEMPMSK, 0);
+  USB_OTG_FlushTxFifo(pdev, 0x10); /* TXFNUM 0x10: all of them */
+}
+
 /**
 * @brief  DCD_HandleUsbReset_ISR
 *         This interrupt occurs when a USB Reset is detected
@@ -725,6 +768,17 @@ static uint32_t DCD_HandleUsbReset_ISR(USB_OTG_CORE_HANDLE *pdev)
 
   /* Flush the Tx FIFO */
   USB_OTG_FlushTxFifo(pdev ,  0 );
+
+  /*
+   * OpenRTX: stop the transfers the reset cut short. ST's code left them
+   * enabled, so after a detach in the middle of a serial port packet the
+   * endpoint kept a stale packet count and never sent again. Disabling an
+   * enabled endpoint (EPDIS with SNAK) and flushing all the TX FIFOs
+   * follows the RM0090 OTG_FS device programming model, "IN endpoint
+   * disable" and "OUT endpoint disable":
+   * https://www.st.com/resource/en/reference_manual/rm0090.pdf
+   */
+  disableEndpoints(pdev);
 
   for (i = 0; i < pdev->cfg.dev_endpoints ; i++)
   {
