@@ -12,7 +12,10 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
-- **Next session (after 2026-12-25):** `mduv3x0p` at `45ccd435`:
+- **Next session (after 2026-12-25):** `mduv3x0p` at `1f71b729`
+  (`macro-squelch`: Sql-/Sql+ on macro keys 7/8). Flash and low-power
+  measurement approved by the user on 2026-12-25; the radio was not on
+  USB, image built (`v0.2-2159-g1f71b729`). Before that, at `45ccd435`:
   `recorder-ui` (`32b11f28`), `tx-power-low` (`960db7df`: Min, 1, 5, 10,
   25 mW, estimates with Low pwr trim, needs a power meter on the radio),
   `feature-survey` (`45ccd435`: `docs/feature-matrix.md` section 4).
