@@ -93,8 +93,8 @@ static const char readme[] =
     "the record holds. 'number' is the record's number on the radio, from\n"
     "1. With the setting csv_merge = 0 (the default), a channel or contact\n"
     "whose row is removed is deleted on the radio; with 1 rows only add or\n"
-    "change. A row the radio refuses is skipped and logged in\n"
-    "/log/current.txt; the others still apply.\n"
+    "change. If any row is refused, no missing rows are deleted. Refused\n"
+    "rows are logged in /log/current.txt; the others still apply.\n"
     "\n"
     "channels.csv\n"
     "  name, descr     text, up to 31 characters; a new channel needs a name\n"
@@ -121,9 +121,8 @@ static const char readme[] =
     "zones.csv\n"
     "  name            text, up to 31 characters\n"
     "  channels        channel numbers separated by spaces, e.g. 1 2 5 7\n"
-    "  A zone can be renamed, reordered or shortened here. Adding a zone,\n"
-    "  or channels past those it had, may need the CPS on codeplugs that\n"
-    "  store zones packed; the radio then skips the row.\n";
+    "  A packed codeplug can append the next channel, contact or zone.\n"
+    "  Zone channel numbers must refer to existing channel slots.\n";
 
 /*
  * Export
@@ -351,6 +350,7 @@ struct importer {
     uint32_t *zoneOld;         ///< Channels it had.
     char *fields[COLUMNS_MAX]; ///< Fields of the line.
     uint16_t slots;            ///< Slots of this kind.
+    uint16_t channelSlots;     ///< Channel slots available to zones.
     uint8_t kind;              ///< enum kind.
     uint8_t columns;           ///< Columns of the header, 0 before it.
     int8_t map[COLUMNS_MAX];   ///< Column to field, -1: number, -2: none.
@@ -480,6 +480,10 @@ static int contactField(contact_t *ct, const int col, const char *text)
     // M17 address: 12 hex digits
     if (strlen(text) != (2 * M17_ADDRESS_BYTES))
         return -EINVAL;
+    for (size_t i = 0; i < (2 * M17_ADDRESS_BYTES); i++) {
+        if (!isxdigit((unsigned char)text[i]))
+            return -EINVAL;
+    }
     for (size_t i = 0; i < M17_ADDRESS_BYTES; i++) {
         char byte[3] = { text[2 * i], text[(2 * i) + 1], '\0' };
         char *end;
@@ -588,7 +592,7 @@ static int parseZoneChannels(struct importer *im, const char *text,
             return -EINVAL;
         while (isdigit((unsigned char)*p) && (v <= UINT16_MAX))
             v = (v * 10U) + (uint32_t)(*p++ - '0');
-        if ((v == 0) || (v > UINT16_MAX) || ((*p != ' ') && (*p != '\0')))
+        if ((v == 0) || (v > im->channelSlots) || ((*p != ' ') && (*p != '\0')))
             return -EINVAL;
         if (n == CODEPLUG_CSV_ZONE_MAX)
             return -E2BIG;
@@ -629,7 +633,7 @@ static int importZone(struct importer *im, const int count, const uint16_t pos)
         if (im->map[i] == ZC_NAME) {
             ret = setName(hdr.name, text);
         } else {
-            uint16_t n;
+            uint16_t n = 0;
             ret = parseZoneChannels(im, text, &n);
             if ((ret == 0)
                 && ((n != hdr.ch_count)
@@ -670,10 +674,20 @@ static int importLine(struct importer *im, char *line)
                 return ret;
         }
     }
-    if ((number == 0) || (number > im->slots))
+    if ((number == 0) || (number > ((uint32_t)im->slots + 1U)))
         return -ERANGE;
 
     const uint16_t pos = (uint16_t)(number - 1U);
+    const bool append = (pos == im->slots);
+    if (append && ((im->slots % 8U) == 0)) {
+        const size_t bytes = ((size_t)im->slots / 8U) + 1U;
+        uint8_t *seen = realloc(im->seen, bytes);
+        if (seen == NULL)
+            return -ENOMEM;
+        im->seen = seen;
+        im->seen[bytes - 1] = 0;
+    }
+
     int ret;
     switch (im->kind) {
         case KIND_CONTACTS:
@@ -687,8 +701,11 @@ static int importLine(struct importer *im, char *line)
             break;
     }
 
-    if (ret == 0)
+    if (ret == 0) {
+        if (append)
+            im->slots++;
         im->seen[pos / 8] |= (uint8_t)(1U << (pos % 8));
+    }
 
     return ret;
 }
@@ -704,7 +721,7 @@ static void onLine(void *ctx, char *line, uint16_t lineNo)
 /*
  * The channels or contacts in the codeplug that the file left out.
  */
-static void deleteUnseen(struct importer *im)
+static int deleteUnseen(struct importer *im)
 {
     for (uint16_t pos = 0; pos < im->slots; pos++) {
         if ((im->seen[pos / 8] & (1U << (pos % 8))) != 0)
@@ -714,16 +731,21 @@ static void deleteUnseen(struct importer *im)
             channel_t ch;
             if ((cps_readChannel(&ch, pos) == 0) && (ch.name[0] != '\0')) {
                 ch.name[0] = '\0';
-                cps_writeChannel(ch, pos);
+                const int ret = cps_writeChannel(ch, pos);
+                if (ret < 0)
+                    return ret;
             }
         } else {
             contact_t ct;
             if ((cps_readContact(&ct, pos) == 0) && (ct.name[0] != '\0')) {
                 ct.name[0] = '\0';
-                cps_writeContact(ct, pos);
+                const int ret = cps_writeContact(ct, pos);
+                if (ret < 0)
+                    return ret;
             }
         }
     }
+    return 0;
 }
 
 static int importKind(struct importer *im, const enum kind kind,
@@ -734,7 +756,7 @@ static int importKind(struct importer *im, const enum kind kind,
     im->kind = (uint8_t)kind;
     im->slots = slots;
     im->columns = 0;
-    im->seen = calloc(((size_t)slots + 7U) / 8U, 1);
+    im->seen = calloc(((size_t)slots / 8U) + 1U, 1);
     if (im->seen == NULL)
         return -ENOMEM;
 
@@ -746,8 +768,8 @@ static int importKind(struct importer *im, const enum kind kind,
         // Without the header nothing was read: a broken file deletes nothing
         ret = -EINVAL;
     } else if ((ret == 0) && mirror && (kind != KIND_ZONES)
-               && (im->report.applied > 0)) {
-        deleteUnseen(im);
+               && (im->report.applied > 0) && (im->report.skipped == 0)) {
+        ret = deleteUnseen(im);
     }
 
     free(im->seen);
@@ -782,14 +804,21 @@ int codeplugCsv_import(const uint8_t files, const bool mirror,
     im->zone = zone;
     im->zoneOld = zone + CODEPLUG_CSV_ZONE_MAX;
 
-    const uint16_t counts[KIND_COUNT] = {
-        [KIND_CONTACTS] = slots.contacts,
-        [KIND_CHANNELS] = slots.channels,
-        [KIND_ZONES] = slots.banks,
-    };
     for (int kind = 0; kind < KIND_COUNT; kind++) {
         if ((files & (1U << kind)) == 0)
             continue;
+        const int slotsRet = cps_slots(&slots);
+        if (slotsRet < 0) {
+            if (ret == 0)
+                ret = slotsRet;
+            break;
+        }
+        const uint16_t counts[KIND_COUNT] = {
+            [KIND_CONTACTS] = slots.contacts,
+            [KIND_CHANNELS] = slots.channels,
+            [KIND_ZONES] = slots.banks,
+        };
+        im->channelSlots = slots.channels;
         const int r = importKind(im, (enum kind)kind, counts[kind], mirror,
                                  &total);
         if (ret == 0)

@@ -44,6 +44,8 @@ int textFile_read(const char *path, char *line, const size_t size,
     while ((got = fs_read(file, chunk, sizeof(chunk))) > 0) {
         for (int i = 0; i < got; i++) {
             if (chunk[i] != '\n') {
+                if (chunk[i] == '\0')
+                    tooLong = true;
                 if (used < (size - 1))
                     line[used++] = chunk[i];
                 else

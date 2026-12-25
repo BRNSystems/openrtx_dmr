@@ -8,8 +8,11 @@
 
 #include <cerrno>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits.h>
+#include <unistd.h>
 #include <vector>
 
 #include "core/fs.h"
@@ -29,7 +32,11 @@ static void freshVolume()
     static bool opened = false;
 
     if (!opened) {
-        char dir[] = "/tmp/cps_fs_test_XXXXXX";
+        char cwd[PATH_MAX];
+        REQUIRE(getcwd(cwd, sizeof(cwd)) != nullptr);
+        char dir[PATH_MAX];
+        REQUIRE(snprintf(dir, sizeof(dir), "%s/cps_fs_test_XXXXXX", cwd)
+                < static_cast<int>(sizeof(dir)));
         REQUIRE(mkdtemp(dir) != nullptr);
         setenv("XDG_STATE_HOME", dir, 1);
         nvm_init();
@@ -245,4 +252,36 @@ TEST_CASE("Codeplug file: slots, contacts and zones written in place",
     REQUIRE(cpsFs_writeBank(&bank, three, 3) == -ENOENT);
     REQUIRE(fs_stat(CPS_FS_CODEPLUG, &info) == 0);
     REQUIRE(info.size == data.size() + sizeof(uint32_t));
+}
+
+TEST_CASE("Codeplug file: append preserves existing records", "[cps][fs]")
+{
+    freshVolume();
+    writeFile(CPS_FS_CODEPLUG, codeplug());
+
+    contact_t contact = {};
+    strcpy(contact.name, "New contact");
+    contact.mode = OPMODE_DMR;
+    contact.info.dmr.id = 91;
+    REQUIRE(cpsFs_writeContact(&contact, 2) == 0);
+
+    channel_t channel = {};
+    strcpy(channel.name, "New channel");
+    REQUIRE(cpsFs_writeChannel(&channel, 3) == 0);
+
+    bankHdr_t bank = {};
+    strcpy(bank.name, "New zone");
+    bank.ch_count = 1;
+    const uint32_t list[] = { 3 };
+    REQUIRE(cpsFs_writeBank(&bank, list, 2) == 0);
+
+    REQUIRE(cpsFs_readContact(&contact, 0) == 0);
+    REQUIRE(strcmp(contact.name, "TG 9") == 0);
+    REQUIRE(cpsFs_readChannel(&channel, 2) == 0);
+    REQUIRE(strcmp(channel.name, "Repeater") == 0);
+    REQUIRE(cpsFs_readBankData(0, 1) == 2);
+    REQUIRE(cpsFs_readBankData(1, 0) == 2);
+    REQUIRE(cpsFs_readBankHeader(&bank, 2) == 0);
+    REQUIRE(strcmp(bank.name, "New zone") == 0);
+    REQUIRE(cpsFs_readBankData(2, 0) == 3);
 }

@@ -111,10 +111,15 @@ static int value(const char *p, const char *end, char *out, const size_t size)
 
     if ((p < end) && (*p == '"')) {
         for (p++; p < end; p++) {
-            if (*p == '"')
-                return (int)len;
-            if ((*p == '\\') && ((p + 1) < end))
+            if (*p == '"') {
+                p = skipSpaces(p + 1, end);
+                return ((p == end) || (*p == ';')) ? (int)len : -1;
+            }
+            if (*p == '\\') {
                 p++;
+                if ((p == end) || ((*p != '\\') && (*p != '"')))
+                    return -1;
+            }
             if (len == (size - 1))
                 return -1;
             out[len++] = *p;
@@ -202,6 +207,9 @@ static int sectionLine(struct parser *ps, const char *p, const char *end)
 {
     const char *close = memchr(p, ']', (size_t)(end - p));
     if (close == NULL)
+        return -EINVAL;
+    const char *rest = skipSpaces(close + 1, end);
+    if ((rest != end) && (*rest != ';'))
         return -EINVAL;
 
     const size_t len = (size_t)(close - p - 1);

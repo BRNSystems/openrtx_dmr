@@ -10,7 +10,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits.h>
 #include <string>
+#include <unistd.h>
 #include <vector>
 
 extern "C" {
@@ -53,7 +55,11 @@ static void freshCodeplug()
     static bool opened = false;
 
     if (!opened) {
-        char dir[] = "/tmp/codeplug_csv_test_XXXXXX";
+        char cwd[PATH_MAX];
+        REQUIRE(getcwd(cwd, sizeof(cwd)) != nullptr);
+        char dir[PATH_MAX];
+        REQUIRE(snprintf(dir, sizeof(dir), "%s/codeplug_csv_test_XXXXXX", cwd)
+                < static_cast<int>(sizeof(dir)));
         REQUIRE(mkdtemp(dir) != nullptr);
         setenv("XDG_STATE_HOME", dir, 1);
         nvm_init();
@@ -194,7 +200,7 @@ TEST_CASE("Codeplug import", "[csv][cps]")
                   "1,Home,145500000,88.5,,x\r\n"
                   "2,New,430100000,,fm,\n"
                   "3,,,,,\n"
-                  "4,Past the slots,430000000,,fm,\n"
+                  "5,Past the slots,430000000,,fm,\n"
                   "1,,12x,,,\n");
         struct textReport report;
         REQUIRE(codeplugCsv_import(CODEPLUG_CSV_FILE_CHANNELS, true, &report)
@@ -271,5 +277,111 @@ TEST_CASE("Codeplug import", "[csv][cps]")
         REQUIRE(cps_readBankHeader(&bank, 1) == 0);
         REQUIRE(std::string(bank.name) == "Zone C");
         REQUIRE(bank.ch_count == 1);
+    }
+
+    SECTION("Skipped rows never delete other records")
+    {
+        writeText(CODEPLUG_CSV_CHANNELS,
+                  "number,name,rx_hz\n1,Changed,433450000\n3,Bad,xyz\n");
+        struct textReport report;
+        REQUIRE(codeplugCsv_import(CODEPLUG_CSV_FILE_CHANNELS, true, &report)
+                == 0);
+        REQUIRE(report.skipped == 1);
+        channel_t ch;
+        REQUIRE(cps_readChannel(&ch, 2) == 0);
+        REQUIRE(std::string(ch.name) == "Repeater, DMR");
+    }
+
+    SECTION("Append packed records and reject invalid zone references")
+    {
+        writeText(CODEPLUG_CSV_CONTACTS,
+                  "number,name,mode,dmr_id\n3,New contact,dmr,91\n");
+        writeText(CODEPLUG_CSV_CHANNELS, "number,name\n4,Added\n5,Next\n");
+        writeText(CODEPLUG_CSV_ZONES,
+                  "number,name,channels\n3,New zone,1 5\n2,Bad,6\n");
+        struct textReport report;
+        REQUIRE(codeplugCsv_import(CODEPLUG_CSV_FILE_CONTACTS
+                                       | CODEPLUG_CSV_FILE_CHANNELS
+                                       | CODEPLUG_CSV_FILE_ZONES,
+                                   false, &report)
+                == 0);
+        REQUIRE(report.applied == 4);
+        REQUIRE(report.skipped == 1);
+        contact_t ct;
+        REQUIRE(cps_readContact(&ct, 2) == 0);
+        REQUIRE(ct.info.dmr.id == 91);
+        channel_t ch;
+        REQUIRE(cps_readChannel(&ch, 4) == 0);
+        REQUIRE(std::string(ch.name) == "Next");
+        bankHdr_t bank;
+        REQUIRE(cps_readBankHeader(&bank, 2) == 0);
+        REQUIRE(std::string(bank.name) == "New zone");
+        REQUIRE(cps_readBankData(2, 1) == 4);
+        REQUIRE(cps_readBankHeader(&bank, 1) == 0);
+        REQUIRE(std::string(bank.name) == "Zone B");
+    }
+
+    SECTION("Reject malformed M17 addresses")
+    {
+        writeText(CODEPLUG_CSV_CONTACTS, "number,name,mode,m17_address\n"
+                                         "1,Alice,m17,-10000000000\n");
+        struct textReport report;
+        REQUIRE(codeplugCsv_import(CODEPLUG_CSV_FILE_CONTACTS, true, &report)
+                == 0);
+        REQUIRE(report.skipped == 1);
+        contact_t ct;
+        REQUIRE(cps_readContact(&ct, 0) == 0);
+        REQUIRE(std::string(ct.name) == "TG 9");
+    }
+
+    SECTION("Append to an empty codeplug")
+    {
+        cps_close();
+        REQUIRE(cps_create(const_cast<char *>(cpsPath.c_str())) == 0);
+        REQUIRE(cps_open(const_cast<char *>(cpsPath.c_str())) == 0);
+        writeText(CODEPLUG_CSV_CONTACTS,
+                  "number,name,mode,dmr_id\n1,Contact,dmr,91\n");
+        writeText(CODEPLUG_CSV_CHANNELS, "number,name\n1,Channel\n");
+        writeText(CODEPLUG_CSV_ZONES, "number,name,channels\n1,Zone,1\n");
+        struct textReport report;
+        REQUIRE(codeplugCsv_import(CODEPLUG_CSV_FILE_ALL, false, &report)
+                == 0);
+        REQUIRE(report.skipped == 0);
+        REQUIRE(report.applied == 3);
+        bankHdr_t bank;
+        REQUIRE(cps_readBankHeader(&bank, 0) == 0);
+        REQUIRE(std::string(bank.name) == "Zone");
+        REQUIRE(cps_readBankData(0, 0) == 0);
+    }
+
+    SECTION("Append across the seen bitmap boundary")
+    {
+        writeText(CODEPLUG_CSV_CHANNELS,
+                  "number,name\n1,Local\n3,Repeater\n4,Four\n5,Five\n"
+                  "6,Six\n7,Seven\n8,Eight\n9,Nine\n");
+        struct textReport report;
+        REQUIRE(codeplugCsv_import(CODEPLUG_CSV_FILE_CHANNELS, true, &report)
+                == 0);
+        REQUIRE(report.skipped == 0);
+        channel_t ch;
+        REQUIRE(cps_readChannel(&ch, 8) == 0);
+        REQUIRE(std::string(ch.name) == "Nine");
+        REQUIRE(cps_readChannel(&ch, 0) == 0);
+        REQUIRE(std::string(ch.name) == "Local");
+    }
+
+    SECTION("Reject embedded NUL lines without deleting records")
+    {
+        std::string input = "number,name\n1,Changed\n3,Bad";
+        input.push_back('\0');
+        input += "garbage\n";
+        writeText(CODEPLUG_CSV_CHANNELS, input);
+        struct textReport report;
+        REQUIRE(codeplugCsv_import(CODEPLUG_CSV_FILE_CHANNELS, true, &report)
+                == 0);
+        REQUIRE(report.skipped == 1);
+        channel_t ch;
+        REQUIRE(cps_readChannel(&ch, 2) == 0);
+        REQUIRE(std::string(ch.name) == "Repeater, DMR");
     }
 }

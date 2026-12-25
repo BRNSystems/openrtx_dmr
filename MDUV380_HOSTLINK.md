@@ -717,17 +717,12 @@ first, on `mduv3x0p-features`.
 | 0x66 | LOG | M12 | op u8 |
 | 0x67 | REPEATER_SHIFT / TX_STATUS | M12 | op u8 |
 | 0x68 | M17 extras | M13 | op u8 |
-| 0x69 | D-STAR | M14 | op u8 |
+| 0x69 | CONFIG: reload settings, export or import CSV codeplug | file configuration | op u8 |
 | 0x6A | RECORDER: record, stop, play, list | voice recorder (M11) | op u8 |
 | 0x6B | TRACE (kept trace) | crash diagnostics | index u8 |
 | 0x6C | KISS: AX.25 frames for a KISS TNC on the PC (docs/specs/kiss-tnc.md) | kiss-tnc | op u8 |
-| 0x6D-0x6F | free (features) | | |
-| 0x70 | SETTINGS: list, get, set by setting id | host link completion | op u8 |
-| 0x71 | CHANNEL: count, read, write, delete | host link completion | op u8 |
-| 0x72 | CONTACT: count, read, write, delete | host link completion | op u8 |
-| 0x73 | ZONE / BANK: count, read, write | host link completion | op u8 |
-| 0x74 | VFO: read, write (A and B) | host link completion | op u8 |
-| 0x75-0x7F | free | | |
+| 0x6D | XFER: file transfer and zone share | file transfer | op u8 |
+| 0x6E-0x7F | free | | |
 
 Event codes for features: 0x46 SCAN, 0x47 SCOPE, 0x48 FOX_HUNT, 0x49
 SSTV, 0x4A LOG, 0x4B DUAL_WATCH, 0x4C C6000, 0x4D RECORDER, 0x4E KISS (a received AX.25 frame, sent whatever the mask); 0x4F
@@ -1120,9 +1115,13 @@ scripts/rtxctl.py power 2500
 scripts/rtxctl.py status
 ```
 
-Reading and writing codeplug records over USB is not implemented. It would
-be new host link commands over `cps_readChannel()`/`cps_writeChannel()`,
-with read-only contacts and zones (the MD-UV3x0 driver writes channels only).
+With a mounted volume, `rtxctl.py config export` exports the codeplug to
+CSV, and `rtxctl.py config import` imports edited files. Settings and VFOs
+are edited through `rtxctl.py config` and `/config/settings.ini`; see
+[configuration files](docs/specs/config-files.md). `CPS_READ` also reads
+codeplug records for export. The proposed binary store commands 0x70-0x74
+are not implemented. Back up before importing; the write path has not been
+tested on a radio.
 
 ---
 

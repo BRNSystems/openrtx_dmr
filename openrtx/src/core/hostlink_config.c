@@ -39,13 +39,13 @@ static int import(const uint8_t files, uint8_t *resp, size_t *respLen)
     const bool mirror = !state.settings.csvMerge;
     const int ret = codeplugCsv_import(files & CODEPLUG_CSV_FILE_ALL, mirror,
                                        &report);
+    const bool queued = ui_pushEvent(EVENT_HOST,
+                                     HOST_EVENT(HOST_EVENT_CODEPLUG, 0));
     if (ret < 0)
         return ret;
 
     putReport(&report, resp, respLen);
-    return ui_pushEvent(EVENT_HOST, HOST_EVENT(HOST_EVENT_CODEPLUG, 0)) ?
-               0 :
-               -EBUSY;
+    return queued ? 0 : -EBUSY;
 }
 
 static int reload(uint8_t *resp, size_t *respLen)

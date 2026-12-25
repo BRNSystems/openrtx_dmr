@@ -52,14 +52,16 @@ int codeplugCsv_export(void);
  * then channels, then zones. Only the records that differ are written. A
  * line that is not understood or that the codeplug refuses is skipped and
  * logged. With mirror set, a channel or contact present in the codeplug
- * but missing from a file that has at least one record is deleted; zones
- * are never deleted.
+ * but missing from a file that has at least one record and no skipped
+ * lines is deleted; zones are never deleted. An error can leave earlier
+ * records already written.
  *
  * @param files: enum codeplugCsvFile bits of the files to read; a missing
  * file is left out.
  * @param mirror: delete what a file leaves out.
  * @param report: filled with the lines of all files; may be NULL.
- * @return 0, -ENODEV, -ENOMEM, or -EINVAL for a file without its header.
+ * @return 0, -ENODEV, -ENOMEM, -EINVAL for a file without its header, or
+ * an error from the file or codeplug store.
  */
 int codeplugCsv_import(const uint8_t files, const bool mirror,
                        struct textReport *report);

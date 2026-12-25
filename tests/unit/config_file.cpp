@@ -10,7 +10,9 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <limits.h>
 #include <string>
+#include <unistd.h>
 
 extern "C" {
 #include "core/cps.h"
@@ -33,7 +35,11 @@ static void freshVolume()
     static bool opened = false;
 
     if (!opened) {
-        char dir[] = "/tmp/config_file_test_XXXXXX";
+        char cwd[PATH_MAX];
+        REQUIRE(getcwd(cwd, sizeof(cwd)) != nullptr);
+        char dir[PATH_MAX];
+        REQUIRE(snprintf(dir, sizeof(dir), "%s/config_file_test_XXXXXX", cwd)
+                < static_cast<int>(sizeof(dir)));
         REQUIRE(mkdtemp(dir) != nullptr);
         setenv("XDG_STATE_HOME", dir, 1);
         nvm_init();
@@ -240,6 +246,26 @@ TEST_CASE("Settings file with bad lines", "[config]")
     // contrast, unknown_key, no equals, rx_tone 78, long line, unterminated
     REQUIRE(report.skipped == 6);
     REQUIRE(report.firstBad == 4);
+}
+
+TEST_CASE("Settings file rejects malformed quoted values", "[config]")
+{
+    freshVolume();
+    REQUIRE(fs_mkdir(CONFIG_DIR) == 0);
+    std::string input = "[radio]\ncallsign = \"AB1CD\" garbage\n"
+                        "callsign = \"bad\\q\"\n";
+    input += "callsign = \"ignored\"";
+    input.push_back('\0');
+    input += "garbage\ncallsign = \"OK1AB\" ; valid\n";
+    writeText(CONFIG_SETTINGS_PATH, input);
+
+    settings_t s = default_settings;
+    channel_t vfo = cps_getDefaultChannel();
+    struct textReport report;
+    REQUIRE(configFile_load(&s, &vfo, &report) == 0);
+    REQUIRE(report.applied == 1);
+    REQUIRE(report.skipped == 3);
+    REQUIRE(std::string(s.callsign) == "OK1AB");
 }
 
 TEST_CASE("Config files changed while the PC had them", "[config]")

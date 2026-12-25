@@ -103,13 +103,17 @@ every column, so the files stay plain tables.
 - Import: contacts, then channels, then zones. Each row starts from the
   record in the codeplug, or from the default channel for a new one; an
   empty field keeps the value. Only a record that differs is written. A
-  row that does not parse, has no name, a number past the codeplug's
-  slots, or that the codeplug refuses is skipped and logged ("channels.csv
-  line N skipped"); the other rows still apply.
+  row may append the next slot on packed stores; fixed-slot stores refuse
+  numbers past their capacity. A row that does not parse, has no name, a
+  number past the next slot, or that the codeplug refuses is skipped and
+  logged ("channels.csv line N skipped"); the other rows still apply.
 - Setting `csv_merge` ([storage]): 0 (default) mirrors, so a channel or
   contact in the codeplug with no row is deleted; 1 merges, so rows only
-  add or change. Zones are never deleted. A file without its header, or
-  with no row applied, deletes nothing.
+  add or change. Zones are never deleted. A file without its header, with
+  no row applied, or with any skipped line deletes nothing. Valid rows
+  still apply even when another line is invalid.
+- Import updates the codeplug in place, not as a transaction. A write error
+  or power loss can leave partial changes. Back up the codeplug first.
 - USB Files exports before it shows the files and imports the CSV files
   whose stamp changed when it ends; the shown memory channel is loaded
   again (`HOST_EVENT_CODEPLUG`).
