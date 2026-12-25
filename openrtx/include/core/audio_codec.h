@@ -40,6 +40,24 @@ void codec_terminate();
 bool codec_startEncode(const pathId path);
 
 /**
+ * A frame of the encoder, on its thread.
+ *
+ * @param frame: the 8 bytes of a Codec2 3200 frame.
+ */
+typedef void (*codecFrameTap)(const uint8_t *frame);
+
+/**
+ * Same as codec_startEncode(), but each frame goes to tap instead of the
+ * queue of codec_popFrame(), which holds only a few frames: for a consumer
+ * that may stall longer than that, as one writing to flash.
+ *
+ * @param path: audio path for encoding source.
+ * @param tap: called with each frame.
+ * @return true on success, false on failure.
+ */
+bool codec_startEncodeTap(const pathId path, codecFrameTap tap);
+
+/**
  * Start dencoding of audio data sending the uncompressed samples to a given
  * audio destination.
  * Only an encoding or decoding operation at a time is possible: in case there

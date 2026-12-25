@@ -36,6 +36,7 @@
 #endif
 
 static pathId audioPath;
+static codecFrameTap encodeTap; ///< Frames of the encoder, else queued.
 
 static uint8_t initCnt = 0;
 static bool running;
@@ -54,7 +55,8 @@ static uint64_t dataBuffer[BUF_SIZE];
 
 static void *encodeFunc(void *arg);
 static void *decodeFunc(void *arg);
-static bool startThread(const pathId path, void *(*func)(void *));
+static bool startThread(const pathId path, void *(*func)(void *),
+                        codecFrameTap tap);
 static void stopThread();
 
 void codec_init()
@@ -87,12 +89,17 @@ void codec_terminate()
 
 bool codec_startEncode(const pathId path)
 {
-    return startThread(path, encodeFunc);
+    return startThread(path, encodeFunc, NULL);
+}
+
+bool codec_startEncodeTap(const pathId path, codecFrameTap tap)
+{
+    return startThread(path, encodeFunc, tap);
 }
 
 bool codec_startDecode(const pathId path)
 {
-    return startThread(path, decodeFunc);
+    return startThread(path, decodeFunc, NULL);
 }
 
 void codec_stop(const pathId path)
@@ -241,6 +248,11 @@ static void *encodeFunc(void *arg)
         uint64_t frame = 0;
         codec2_encode(codec2, ((uint8_t *)&frame), audio.data);
 
+        if (encodeTap != NULL) {
+            encodeTap((const uint8_t *)&frame);
+            continue;
+        }
+
         pthread_mutex_lock(&data_mutex);
 
         // If buffer is full erase the oldest frame
@@ -362,7 +374,8 @@ static void *decodeFunc(void *arg)
     return NULL;
 }
 
-static bool startThread(const pathId path, void *(*func)(void *))
+static bool startThread(const pathId path, void *(*func)(void *),
+                        codecFrameTap tap)
 {
     // Bad incoming path
     if (audioPath_getStatus(path) != PATH_OPEN)
@@ -392,6 +405,7 @@ static bool startThread(const pathId path, void *(*func)(void *))
 
     running = true;
     audioPath = path;
+    encodeTap = tap;
     pthread_mutex_unlock(&init_mutex);
 
     readPos = 0;
