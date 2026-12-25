@@ -172,6 +172,32 @@ private:
      */
     void positionReceived(rtxStatus_t *const status);
 
+    /**
+     * Talker alias, call alert, radio check and emergency
+     * (docs/specs/dmr-extras.md): take the alias LCs heard, the requests of
+     * the UI and the settings, and hand the embedded signalling to send to
+     * the link layer.
+     */
+    void extrasState(rtxStatus_t *const status);
+
+    /**
+     * Read a control signalling block just received.
+     */
+    void csbkReceived(rtxStatus_t *const status, const uint8_t *csbk);
+
+    /**
+     * Send the next signalling CSBK, once the link layer is free.
+     *
+     * @return true if one was handed to it.
+     */
+    bool signalSend(rtxStatus_t *const status);
+
+    /**
+     * Publish a line of text in the received messages, with the sender.
+     */
+    void postEvent(rtxStatus_t *const status, const uint32_t src,
+                   const char *prefix);
+
     struct dmrDataBuffers *data;       ///< Data state, while enabled.
     const struct vocoder_ops *vocoder; ///< Vocoder of this mode.
     const uint8_t fid;                 ///< Feature set ID sent in calls.

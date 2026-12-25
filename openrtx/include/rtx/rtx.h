@@ -33,6 +33,9 @@ enum sms_tx_request
     SMS_TX_REQUEST_DTMF,
     SMS_TX_REQUEST_M17,
     SMS_TX_REQUEST_DMR_POSITION, ///< GPS position, DMR LRRP report.
+    SMS_TX_REQUEST_DMR_CALL_ALERT, ///< DMR call alert to the contact.
+    SMS_TX_REQUEST_DMR_RADIO_CHECK, ///< DMR radio check of the contact.
+    SMS_TX_REQUEST_DMR_EMERGENCY,  ///< DMR: send or end the emergency.
 };
 
 typedef struct
@@ -134,6 +137,16 @@ typedef struct
              dmrTimeslot  : 2,         /**< DMR timeslot, 1 or 2       */
              dmrPrivate   : 1,         /**< DMR TX is a private call   */
              dmrRxActive  : 1;         /**< DMR call being received    */
+    uint8_t  dmrAliasTx   : 1,         /**< DMR send the talker alias  */
+             dmrCheckReply : 1,        /**< DMR answer a radio check   */
+             dmrAlertAck  : 1,         /**< DMR acknowledge a call alert */
+             dmrEmergencyMode : 2,     /**< enum dmrEmergency          */
+             dmrCcFinder  : 1,         /**< DMR colour code finder     */
+             dmrRxEmergency : 1,       /**< Received call is emergency */
+             dmrEmergencyOn : 1;       /**< Our emergency is on        */
+    uint8_t  dmrSeenCc    : 4,         /**< Colour code of the signal  */
+             dmrSeenCcValid : 1;       /**< ... heard just now         */
+    char     dmrRxAlias[32];           /**< Talker alias of the call   */
 #endif
 #ifdef CONFIG_YSF
     char     ysfRxSrc[11];             /**< YSF received source        */

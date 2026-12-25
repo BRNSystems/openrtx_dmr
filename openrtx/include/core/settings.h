@@ -309,6 +309,12 @@ typedef struct
     uint8_t themeCustom[THEME_ROLES];    // enum themePalette, by role
     uint8_t kissTx         : 1,          // APRS: transmit the PC's KISS frames
             _reservedKs1   : 7;
+    uint8_t dmrAliasTx       : 1,        // Send the callsign as talker alias
+            dmrRadioCheckReply : 1,      // Answer a radio check
+            dmrCallAlertAck  : 1,        // Acknowledge a call alert
+            dmrEmergency     : 2,        // enum dmrEmergency
+            dmrCcFinder      : 1,        // Find the colour code of a signal
+            _reservedDx1     : 2;
 }
 __attribute__((packed)) settings_t;
 
@@ -442,6 +448,9 @@ enum keyAction
     KEY_ACTION_LOCK,        ///< Keypad lock, as MONI+9.
     KEY_ACTION_MACRO,       ///< Open the Macro Menu latched.
     KEY_ACTION_VOICE,       ///< Replay the last voice prompt.
+    KEY_ACTION_DMR_ALERT,   ///< DMR: call alert to the channel's contact.
+    KEY_ACTION_DMR_CHECK,   ///< DMR: radio check of the channel's contact.
+    KEY_ACTION_DMR_EMERGENCY, ///< DMR: send or end the emergency.
     KEY_ACTIONS,            ///< Number of actions.
 };
 
@@ -529,6 +538,18 @@ enum aprsDigi
     APRS_DIGI_FILL_IN, ///< Repeat WIDE1-1 and the own call only.
     APRS_DIGI_WIDE,    ///< Also repeat WIDEn-N, n up to APRS_DIGI_MAX_N.
     APRS_DIGI_MODES,   ///< Number of choices, not a choice.
+};
+
+/**
+ * What the emergency key action sends, settings_t.dmrEmergency,
+ * docs/specs/dmr-extras.md 5.
+ */
+enum dmrEmergency
+{
+    DMR_EMERGENCY_OFF = 0,    ///< The key action does nothing.
+    DMR_EMERGENCY_ALARM,      ///< The alarm CSBK to the channel's target.
+    DMR_EMERGENCY_ALARM_CALL, ///< The alarm, then calls carry the emergency bit.
+    DMR_EMERGENCY_MODES,      ///< Number of choices, not a choice.
 };
 
 enum gpsFormat
@@ -755,6 +776,14 @@ static const settings_t default_settings =
         PALETTE_WHITE, PALETTE_RED, PALETTE_GREEN, PALETTE_LIME,
         PALETTE_CHARCOAL,
     },
+    0,                            // KISS frames from the PC not sent
+    0,                            // not used
+    0,                            // No talker alias sent
+    0,                            // A radio check is not answered
+    0,                            // A call alert is not acknowledged
+    DMR_EMERGENCY_OFF,            // The emergency key action does nothing
+    0,                            // No colour code finder
+    0,                            // not used
 };
 
 #endif /* SETTINGS_H */

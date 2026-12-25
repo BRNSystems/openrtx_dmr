@@ -45,6 +45,7 @@
 #define FM "Settings > FM > "
 #define DMR "Settings > DMR > "
 #define M17 "Settings > M17 > "
+#define DX "Settings > DMR Extras > "
 #define RT "Settings > RTTY > "
 #define PG "Settings > POCSAG > "
 #define CW "Settings > CW > "
@@ -53,7 +54,7 @@
 #define AC "Settings > Accessibility > "
 #define KEY_ACTION_NAMES                                             \
     "Default|None|Scan|A/B|Dual watch|Scope|Recorder|TX power|Mode|" \
-    "Bandwidth|Key lock|Macro menu|Voice"
+    "Bandwidth|Key lock|Macro menu|Voice|Call alert|Radio check|Emergency"
 #define RC "Settings > Recorder > "
 
 /*
@@ -710,6 +711,31 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                     "or every RIC without one; Listed "
                                     "also the RICs of " POCSAG_RICS_FILE ".",
                                     "All|Listed"),
+    [SETTING_DMR_ALIAS_TX] = H(DX "Alias TX",
+                               "Send the callsign as talker alias in the "
+                               "embedded signalling of the calls. Off by "
+                               "default.",
+                               OFF_ON),
+    [SETTING_DMR_RADIO_CHECK_REPLY] = H(DX "Radio check reply",
+                                        "Answer a radio check addressed to "
+                                        "this radio, which transmits. Off by "
+                                        "default.",
+                                        OFF_ON),
+    [SETTING_DMR_CALL_ALERT_ACK] = H(DX "Call alert ack",
+                                     "Acknowledge a call alert addressed to "
+                                     "this radio, which transmits. Off by "
+                                     "default.",
+                                     OFF_ON),
+    [SETTING_DMR_EMERGENCY] = H(DX "Emergency",
+                                "What the Emergency key action (Settings > "
+                                "Accessibility > F1) sends: the alarm, "
+                                "or also the emergency bit in the calls "
+                                "until it is pressed again. Off by default.",
+                                "Off|Alarm|Alarm+calls"),
+    [SETTING_DMR_CC_FINDER] = H(DX "CC finder",
+                                "Receive any colour code and show the colour "
+                                "code of the signal heard.",
+                                OFF_ON),
     [SETTING_BATTERY_TRIM] = H(D "Battery trim",
                                "Added to the battery voltage read, in "
                                "10 mV steps, so the voltage and the charge "

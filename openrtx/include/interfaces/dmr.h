@@ -29,12 +29,15 @@ extern "C" {
 #define DMR_ALL_CALL 0xFFFFFF   ///< Destination ID of an all call.
 #define DMR_RX_GROUP_SIZE 32    ///< Maximum talkgroups in an RX group.
 #define DMR_DATA_BLOCK_BYTES 12 ///< Payload of a data burst, before FEC.
+#define DMR_LC_ALIAS_BYTES 9    ///< An embedded link control: FLCO to data.
+#define DMR_LC_ALIAS_MAX 4      ///< Embedded LCs of one talker alias.
 
 /**
  * Data types of the data bursts carried by this interface, ETSI TS 102 361-1
  * 9.3.6.
  */
 enum dmrDataType {
+    DMR_DATA_CSBK = 3,   ///< Control signalling block.
     DMR_DATA_HEADER = 6, ///< Data header.
     DMR_DATA_RATE12 = 7, ///< Rate 1/2 data block.
 };
@@ -103,6 +106,9 @@ struct dmrCallInfo {
     uint32_t callSeq;  ///< Incremented at the start of every received call.
     uint8_t colorCode; ///< Colour code being received.
     uint8_t fid;       ///< Feature set ID of the call's link control.
+    uint8_t seenColorCode; ///< Colour code of the last signal heard.
+    bool seenValid;    ///< seenColorCode was heard since the start.
+    bool emergency;    ///< The call's service options carry the emergency bit.
     bool privateCall;  ///< Call is a private call.
     bool active;       ///< A voice call is being received.
     bool synced;       ///< Locked on a DMR signal, maybe no voice.
@@ -199,6 +205,40 @@ int dmr_sendData(const uint8_t (*blocks)[DMR_DATA_BLOCK_BYTES],
  * @return 0 on success, -EAGAIN if no burst is available.
  */
 int dmr_popRxData(struct dmrDataBlock *block);
+
+/**
+ * Transmit one control signalling block in the channel's timeslot, as a
+ * data transmission: in repeater mode the repeater is woken up first.
+ * dmr_txActive() is true until it is sent.
+ *
+ * @param csbk: the 12 octets of the block, CRC included (the layout is that
+ * of protocols/data/dmr_signal.h); copied.
+ * @return 0 on success, -EBUSY if a transmission is in progress.
+ */
+int dmr_sendCsbk(const uint8_t *csbk);
+
+/**
+ * Set the talker alias carried in the embedded signalling of the next voice
+ * transmissions, and whether they carry the emergency service option. With
+ * neither the embedded signalling is the call's own link control, as
+ * always.
+ *
+ * @param lc: the alias LCs, header first, DMR_LC_ALIAS_BYTES each; copied.
+ * @param count: number of LCs, 0 for no alias, at most DMR_LC_ALIAS_MAX.
+ * @param emergency: set the emergency bit in the service options of the
+ * call's link control.
+ */
+void dmr_setTxExtras(const uint8_t (*lc)[DMR_LC_ALIAS_BYTES],
+                     const size_t count, const bool emergency);
+
+/**
+ * Get the next talker alias LC heard, of any call on the channel's timeslot
+ * and colour code.
+ *
+ * @param lc: destination, DMR_LC_ALIAS_BYTES long.
+ * @return 0 on success, -EAGAIN if none is waiting.
+ */
+int dmr_popRxAlias(uint8_t *lc);
 
 /**
  * Get information about the call being received.

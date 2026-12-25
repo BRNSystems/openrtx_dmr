@@ -90,7 +90,7 @@ uint16_t _ui_lineWidthBeside(symbolSize_t size, symbol_t symbol)
  * Caller of a received DMR call, beside its symbol: callsign and name from
  * the user database when it holds the ID, else the ID.
  */
-static void _ui_printDmrCaller(const uint32_t id)
+static void _ui_printDmrCaller(const uint32_t id, const char *alias)
 {
     const uint16_t width = _ui_lineWidthBeside(layout.line1_symbol_size,
                                                SYMBOL_CALL_MADE);
@@ -103,6 +103,12 @@ static void _ui_printDmrCaller(const uint32_t id)
         return;
     }
 #endif
+    if (alias[0] != '\0') {
+        _ui_printFitted(layout.line1_pos, layout.line2_font, TEXT_ALIGN_CENTER,
+                        theme_color(THEME_TEXT), width, "%s %lu", alias,
+                        (unsigned long)id);
+        return;
+    }
     _ui_printFitted(layout.line1_pos, layout.line2_font, TEXT_ALIGN_CENTER,
                     theme_color(THEME_TEXT), width, "%lu", (unsigned long)id);
 }
@@ -281,16 +287,21 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                 // Caller and destination of the call being received
                 gfx_drawSymbol(layout.line1_pos, layout.line1_symbol_size,
                                TEXT_ALIGN_LEFT, theme_color(THEME_TEXT), SYMBOL_CALL_MADE);
-                _ui_printDmrCaller(rtxStatus.dmrRxSrc);
+                _ui_printDmrCaller(rtxStatus.dmrRxSrc, rtxStatus.dmrRxAlias);
                 gfx_drawSymbol(layout.line2_pos, layout.line2_symbol_size,
                                TEXT_ALIGN_LEFT, theme_color(THEME_TEXT),
                                SYMBOL_CALL_RECEIVED);
                 const char *destination_type = rtxStatus.dmrRxPrivate ? "ID" : "TG";
+                // An emergency call is shown in the warning colour
+                const bool emergency = rtxStatus.dmrRxEmergency;
                 _ui_printFitted(layout.line2_pos, layout.line2_font,
-                                TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
+                                TEXT_ALIGN_CENTER,
+                                theme_color(emergency ? THEME_WARNING :
+                                                        THEME_TEXT),
                                 _ui_lineWidthBeside(layout.line2_symbol_size,
                                                     SYMBOL_CALL_RECEIVED),
-                                "%s %lu CC%d", destination_type,
+                                "%s%s %lu CC%d", emergency ? "EMERGENCY " : "",
+                                destination_type,
                                 (unsigned long)rtxStatus.dmrRxDst,
                                 rtxStatus.dmrRxCc);
             }
@@ -299,6 +310,15 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                 gfx_print(layout.line2_pos, layout.line2_font,
                           TEXT_ALIGN_CENTER, theme_color(THEME_TEXT), "%s: set ID",
                           modeName);
+            }
+            else if(rtxStatus.dmrCcFinder && rtxStatus.dmrSeenCcValid)
+            {
+                // Colour code finder: the colour code of the signal heard
+                _ui_printFitted(layout.line2_pos, layout.line2_font,
+                                TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
+                                _ui_lineWidth(), "%s heard CC%d (set CC%d)",
+                                modeName, rtxStatus.dmrSeenCc,
+                                rtxStatus.dmrColorCode);
             }
             else
             {
