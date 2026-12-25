@@ -917,7 +917,8 @@ static void stopPlayback(void)
 static int openRecording(struct fsFile **file, const char *path,
                          struct recHeader *hdr)
 {
-    uint8_t buf[REC_HEADER_SIZE];
+    // A WAV header, with its "orvr" chunk, is longer than the recorder's
+    uint8_t buf[REC_HEADER_MAX];
 
     int ret = fs_open(file, path, FS_O_READ);
     if (ret < 0)
