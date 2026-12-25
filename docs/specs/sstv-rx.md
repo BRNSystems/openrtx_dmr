@@ -66,10 +66,10 @@ Appendix B forward conversion (p. 14):
 Y = 16 + 0.003906 (65.738 R + 129.057 G + 25.064 B),
 RY = 128 + 0.003906 (112.439 R − 94.154 G − 18.285 B),
 BY = 128 + 0.003906 (−37.945 R − 74.494 G + 112.439 B).
-Each scan is 320 pixels wide. The document averages Robot 36 chroma over
-two lines; the encoder sends each line's own R-Y or B-Y instead, because
-the picture reader keeps one source row and rows must be read in
-increasing order. Robot 72's second porch is 1500 Hz (p. 6), not 1900.
+Each scan is 320 pixels wide. Robot 36 caches the even row's R-Y and B-Y
+in 640 heap bytes; the following row supplies the other half of both
+averages. Rows are read in increasing order, including for file-backed
+pictures. Robot 72's second porch is 1500 Hz (p. 6), not 1900.
 
 The document gives no pixel count for Robot modes; the decoder does not need
 one, because it samples each scan by time into the output width.

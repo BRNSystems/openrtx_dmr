@@ -40,6 +40,7 @@ struct sstv_encoder {
     const struct sstv_timing *timing; ///< Mode being sent.
     sstv_pixel_fn read_pixel;
     void *ctx;
+    uint8_t *chroma; ///< Robot 36 even-line R-Y and B-Y, or NULL.
     uint32_t sample_rate;
     uint32_t phase;
     uint32_t phase_step;
@@ -50,6 +51,7 @@ struct sstv_encoder {
     uint16_t source_width;
     uint16_t source_height;
     uint16_t line;
+    uint16_t cached_pixel; ///< Last even-line pixel cached for Robot 36.
     uint8_t header_segment;
     uint8_t line_segment;
     bool active;
@@ -59,6 +61,9 @@ struct sstv_encoder {
  * Initialize a streaming encoder. The source image is scaled to 320 pixels
  * by the mode's lines by pixel repetition and read through read_pixel while
  * encoding, in increasing row order (a row may be read many times).
+ * Robot 36 allocates a 640-byte chroma cache. Call sstv_encoder_terminate()
+ * after every successful initialization, including when a send is cancelled,
+ * before initializing the encoder again.
  *
  * @param encoder: encoder to initialize.
  * @param mode: transmit mode.
@@ -67,7 +72,7 @@ struct sstv_encoder {
  * @param image_width: source width, at most SSTV_MAX_SOURCE_WIDTH.
  * @param image_height: source height, at most SSTV_MAX_SOURCE_HEIGHT.
  * @param sample_rate: output sample rate in Hz.
- * @return true on success, false on invalid parameters.
+ * @return true on success, false on invalid parameters or allocation failure.
  */
 bool sstv_encoder_init_mode(struct sstv_encoder *encoder, enum sstv_mode mode,
                             sstv_pixel_fn read_pixel, void *ctx,
@@ -88,6 +93,14 @@ bool sstv_encoder_init_mode(struct sstv_encoder *encoder, enum sstv_mode mode,
 bool sstv_encoder_init(struct sstv_encoder *encoder, sstv_pixel_fn read_pixel,
                        void *ctx, uint16_t image_width, uint16_t image_height,
                        uint32_t sample_rate);
+
+/**
+ * Release resources from a successfully initialized encoder and stop it.
+ * The encoder may also be zero-initialized before this call.
+ *
+ * @param encoder: encoder to terminate.
+ */
+void sstv_encoder_terminate(struct sstv_encoder *encoder);
 
 /** Generate up to sample_capacity mono PCM samples; returns samples written. */
 size_t sstv_encoder_generate(struct sstv_encoder *encoder, int16_t *samples,

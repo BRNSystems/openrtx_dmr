@@ -189,6 +189,7 @@ static std::vector<int16_t> encoderAudio(const enum sstv_mode mode,
            > 0)
         audio.insert(audio.end(), block.begin(), block.begin() + got);
 
+    sstv_encoder_terminate(&encoder);
     return audio;
 }
 
@@ -429,7 +430,6 @@ TEST_CASE("SSTV RX decodes our own Robot encoders", "[sstv][rx]")
             REQUIRE(std::strcmp(sstv_mode_name(mode.mode), mode.name) == 0);
             CAPTURE(mode.name, noisy);
             requireComplete(picture);
-            // Robot 36 sends each line's own chroma, the decoder shares it
             REQUIRE(meanError(picture, 240) < (noisy ? 20.0 : 6.0));
         }
     }

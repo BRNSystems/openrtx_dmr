@@ -8,6 +8,7 @@
 #include "core/utils.h"
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define SSTV_HEADER_SEGMENTS 13U
@@ -66,10 +67,8 @@ static const struct sstv_segment MARTIN_1[] = {
 /*
  * "ROBOT 36 COLOR", p. 5: 9.0 ms 1200 Hz sync, 3.0 ms 1500 Hz porch, 88 ms
  * Y, 4.5 ms separator (1500 Hz on even lines, 2300 Hz on odd), 1.5 ms
- * 1900 Hz porch, 44 ms R-Y (even lines) or B-Y (odd lines). The document
- * averages each chroma over two lines; we send the chroma of the line
- * itself, so that the picture is read in increasing row order, one row at
- * a time.
+ * 1900 Hz porch, 44 ms R-Y (even lines) or B-Y (odd lines), averaged over
+ * the two lines.
  */
 // clang-format off: one segment per line
 static const struct sstv_segment ROBOT_36_EVEN[] = {
@@ -225,13 +224,22 @@ bool sstv_encoder_init_mode(struct sstv_encoder *encoder,
         || (sample_rate > 96000U))
         return false;
 
+    uint8_t *chroma = NULL;
+    if (mode == SSTV_MODE_ROBOT_36) {
+        chroma = malloc(2U * SSTV_SCAN_PIXELS);
+        if (chroma == NULL)
+            return false;
+    }
+
     memset(encoder, 0, sizeof(*encoder));
     encoder->timing = &TIMINGS[mode];
     encoder->read_pixel = read_pixel;
     encoder->ctx = ctx;
+    encoder->chroma = chroma;
     encoder->sample_rate = sample_rate;
     encoder->source_width = image_width;
     encoder->source_height = image_height;
+    encoder->cached_pixel = SSTV_SCAN_PIXELS;
     encoder->active = true;
     set_header_segment(encoder);
     return true;
@@ -243,6 +251,13 @@ bool sstv_encoder_init(struct sstv_encoder *encoder, sstv_pixel_fn read_pixel,
 {
     return sstv_encoder_init_mode(encoder, SSTV_MODE_MARTIN_M1, read_pixel, ctx,
                                   image_width, image_height, sample_rate);
+}
+
+void sstv_encoder_terminate(struct sstv_encoder *encoder)
+{
+    free(encoder->chroma);
+    encoder->chroma = NULL;
+    encoder->active = false;
 }
 
 const char *sstv_mode_name(const enum sstv_mode mode)
@@ -288,17 +303,39 @@ static uint8_t component(const uint32_t rgb, const uint8_t scan)
     return (uint8_t)((sum + offset * 256000 + 128000) / 256000);
 }
 
-static uint16_t pixel_frequency(const struct sstv_encoder *encoder,
+static uint16_t pixel_frequency(struct sstv_encoder *encoder,
                                 const uint8_t scan)
 {
     const uint32_t pixel = (uint32_t)((uint64_t)encoder->segment_sample
                                       * SSTV_SCAN_PIXELS
                                       / encoder->segment_samples);
     const uint16_t source_x = pixel * encoder->source_width / SSTV_SCAN_PIXELS;
-    const uint16_t source_y = (uint32_t)encoder->line * encoder->source_height
+    uint16_t line = encoder->line;
+    const bool robot36 = encoder->chroma != NULL;
+    if (robot36 && (scan == SSTV_SCAN_RY))
+        line++;
+    const uint16_t source_y = (uint32_t)line * encoder->source_height
                             / encoder->timing->lines;
     const uint32_t rgb = encoder->read_pixel(encoder->ctx, source_x, source_y);
-    const uint8_t value = component(rgb, scan);
+    uint8_t value = component(rgb, scan);
+
+    /*
+     * Cache both chroma channels during even-line Y. Its 88 ms scan has
+     * more than 320 samples even at the minimum rate, so every pixel is
+     * cached. Read the odd row for R-Y and keep reading it for odd-line Y
+     * and B-Y; file-backed sources never need to seek back to the even row.
+     */
+    if (robot36 && (scan == SSTV_SCAN_Y) && !(line & 1U)
+        && (pixel != encoder->cached_pixel)) {
+        encoder->chroma[pixel] = component(rgb, SSTV_SCAN_RY);
+        encoder->chroma[SSTV_SCAN_PIXELS + pixel] = component(rgb,
+                                                              SSTV_SCAN_BY);
+        encoder->cached_pixel = pixel;
+    } else if (robot36 && (scan == SSTV_SCAN_RY)) {
+        value = (encoder->chroma[pixel] + value + 1U) / 2U;
+    } else if (robot36 && (scan == SSTV_SCAN_BY)) {
+        value = (encoder->chroma[SSTV_SCAN_PIXELS + pixel] + value + 1U) / 2U;
+    }
 
     return (uint16_t)(1500U + (uint32_t)value * 800U / 255U);
 }
@@ -325,6 +362,7 @@ static void advance_segment(struct sstv_encoder *encoder)
             encoder->active = false;
             return;
         }
+        encoder->cached_pixel = SSTV_SCAN_PIXELS;
     }
     set_line_segment(encoder);
 }

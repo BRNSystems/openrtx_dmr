@@ -48,7 +48,8 @@ static uint32_t screenPixel(void *ctx, uint16_t x, uint16_t y)
 }
 
 OpMode_SSTV::OpMode_SSTV()
-    : image({ nullptr })
+    : encoder({})
+    , image({ nullptr })
     , txStream(-1)
     , txPath(-1)
     , flushBlocks(0U)
@@ -129,6 +130,7 @@ bool OpMode_SSTV::startTx(const bool picture)
     sampleBuffer.reset(new (std::nothrow) stream_sample_t[TX_BUFFER_SAMPLES]);
     if (!sampleBuffer) {
         log_write(LOG_LEVEL_ERROR, "sstv", "no memory for the TX buffer");
+        sstv_encoder_terminate(&encoder);
         sstvImage_free(&image);
         return false;
     }
@@ -137,6 +139,7 @@ bool OpMode_SSTV::startTx(const bool picture)
     if (txPath < 0) {
         log_write(LOG_LEVEL_ERROR, "sstv", "TX audio path busy: %d", txPath);
         sampleBuffer.reset();
+        sstv_encoder_terminate(&encoder);
         sstvImage_free(&image);
         return false;
     }
@@ -152,6 +155,7 @@ bool OpMode_SSTV::startTx(const bool picture)
         audioPath_release(txPath);
         txPath = -1;
         sampleBuffer.reset();
+        sstv_encoder_terminate(&encoder);
         sstvImage_free(&image);
         return false;
     }
@@ -224,6 +228,7 @@ void OpMode_SSTV::stopTx()
         radio_disableRtx();
 
     sampleBuffer.reset();
+    sstv_encoder_terminate(&encoder);
     sstvImage_free(&image);
     txRunning = false;
 }
