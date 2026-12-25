@@ -21,7 +21,8 @@ extern "C" {
  * 8 kHz samples, filtered as the Codec2 encoder filters them (DC block,
  * gain, decimation), hands each block to a tap and, with an output path,
  * writes it there at 48 kHz. The FM OpMode uses it for TX through the MCU,
- * the voice recorder for its WAV capture (core/rec_capture.h).
+ * the voice recorder for its WAV capture (core/rec_capture.h). Without an
+ * input, it writes the blocks of a source instead (a recording sent).
  */
 
 #define AUDIO_LOOP_SAMPLES 160 ///< Samples of a block, 20 ms at 8 kHz.
@@ -35,6 +36,15 @@ extern "C" {
 typedef void (*audioLoopTap)(const int16_t *samples, size_t count);
 
 /**
+ * Called from the loop thread for each block to write out.
+ *
+ * @param samples: filled with AUDIO_LOOP_SAMPLES samples at 8 kHz.
+ * @param count: their number.
+ * @return false when there is no more: the loop ends.
+ */
+typedef bool (*audioLoopSource)(int16_t *samples, size_t count);
+
+/**
  * Start the loop.
  *
  * @param in: an open input path to the MCU.
@@ -44,6 +54,15 @@ typedef void (*audioLoopTap)(const int16_t *samples, size_t count);
  * @return 0, -EBUSY if running, -ENOMEM.
  */
 int audioLoop_start(const pathId in, const pathId out, audioLoopTap tap);
+
+/**
+ * Start the loop without an input: the source's blocks to the output.
+ *
+ * @param out: an open output path from the MCU.
+ * @param source: gives each block.
+ * @return 0, -EBUSY if running, -ENOMEM.
+ */
+int audioLoop_startSource(const pathId out, audioLoopSource source);
 
 /**
  * Stop the loop and wait for its thread.

@@ -35,11 +35,12 @@
 struct loop {
     pthread_t thread;               ///< The loop thread.
     audioLoopTap tap;               ///< Block consumer, or NULL.
+    audioLoopSource source;         ///< Block producer, without input.
     stream_sample_t in[IN_SAMPLES]; ///< Double-buffered input stream.
     stream_sample_t *out;           ///< Double-buffered output, or NULL.
     int16_t last;                   ///< Last sample written out.
     uint16_t peak;                  ///< Loudest sample of the last block.
-    pathId inPath;                  ///< Input path.
+    pathId inPath;                  ///< Input path, negative for none.
     pathId outPath;                 ///< Output path, negative for none.
     bool stop;                      ///< Stop asked.
     bool running;                   ///< Thread alive.
@@ -109,10 +110,43 @@ static void writeOut(const streamId id, const int16_t *samples,
 
 static bool pathsOpen(void)
 {
-    if (audioPath_getStatus(lp->inPath) != PATH_OPEN)
+    if ((lp->inPath >= 0) && (audioPath_getStatus(lp->inPath) != PATH_OPEN))
         return false;
 
     return (lp->outPath < 0) || (audioPath_getStatus(lp->outPath) == PATH_OPEN);
+}
+
+/*
+ * Without input: the source's blocks out, paced by the output stream.
+ */
+static void runSource(const streamId outId)
+{
+    while (!lp->stop && pathsOpen()) {
+        if (!lp->source(lp->in, AUDIO_LOOP_SAMPLES))
+            break;
+
+        lp->peak = peakOf(lp->in, AUDIO_LOOP_SAMPLES);
+        writeOut(outId, lp->in, AUDIO_LOOP_SAMPLES);
+    }
+}
+
+static void *sourceThread(void *arg)
+{
+    (void)arg;
+    memprof_registerThread("audio loop");
+
+    const streamId outId = audioStream_start(lp->outPath, lp->out, OUT_SAMPLES,
+                                             OUT_RATE,
+                                             STREAM_OUTPUT | BUF_CIRC_DOUBLE);
+    if (outId >= 0) {
+        outputStream_sync(outId, false);
+        runSource(outId);
+        // Let the last blocks play out
+        audioStream_stop(outId);
+    }
+
+    lp->running = false;
+    return NULL;
 }
 
 static void *loopThread(void *arg)
@@ -167,7 +201,11 @@ exit:
     return NULL;
 }
 
-int audioLoop_start(const pathId in, const pathId out, audioLoopTap tap)
+/*
+ * Allocate the loop and start its thread.
+ */
+static int startThread(const pathId in, const pathId out,
+                       const audioLoopTap tap, const audioLoopSource source)
 {
     pthread_attr_t attr;
 
@@ -188,6 +226,7 @@ int audioLoop_start(const pathId in, const pathId out, audioLoopTap tap)
     }
 
     lp->tap = tap;
+    lp->source = source;
     lp->inPath = in;
     lp->outPath = out;
     lp->running = true;
@@ -201,7 +240,8 @@ int audioLoop_start(const pathId in, const pathId out, audioLoopTap tap)
     pthread_attr_setschedparam(&attr, &param);
 #endif
 
-    if (pthread_create(&lp->thread, &attr, loopThread, NULL) != 0) {
+    void *(*fn)(void *) = (in >= 0) ? loopThread : sourceThread;
+    if (pthread_create(&lp->thread, &attr, fn, NULL) != 0) {
         free(lp->out);
         free(lp);
         lp = NULL;
@@ -209,6 +249,16 @@ int audioLoop_start(const pathId in, const pathId out, audioLoopTap tap)
     }
 
     return 0;
+}
+
+int audioLoop_start(const pathId in, const pathId out, audioLoopTap tap)
+{
+    return startThread(in, out, tap, NULL);
+}
+
+int audioLoop_startSource(const pathId out, audioLoopSource source)
+{
+    return startThread(-1, out, NULL, source);
 }
 
 void audioLoop_stop(void)
