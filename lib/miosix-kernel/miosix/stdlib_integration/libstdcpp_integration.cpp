@@ -56,9 +56,19 @@ using namespace std;
  * If not using exceptions, ovverride the default new, delete with
  * an implementation that does not throw, to minimze code size
  */
+/*
+ * OpenRTX: malloc() returns NULL when the heap is full, but the plain new must
+ * not: a failed new reboots, logging its caller.
+ */
 void *operator new(size_t size) noexcept
 {
-    return malloc(size);
+    void *p=malloc(size);
+    if(p==nullptr)
+    {
+        miosix::exitLog("operator new",__builtin_return_address(0));
+        _exit(1);
+    }
+    return p;
 }
 
 void *operator new(size_t size, const std::nothrow_t&) noexcept
@@ -68,7 +78,13 @@ void *operator new(size_t size, const std::nothrow_t&) noexcept
 
 void *operator new[](size_t size) noexcept
 {
-    return malloc(size);
+    void *p=malloc(size);
+    if(p==nullptr)
+    {
+        miosix::exitLog("operator new[]",__builtin_return_address(0));
+        _exit(1);
+    }
+    return p;
 }
 
 void *operator new[](size_t size, const std::nothrow_t&) noexcept

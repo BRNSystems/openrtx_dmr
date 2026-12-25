@@ -195,8 +195,6 @@ void _exit(int n)
  */
 void *_sbrk_r(struct _reent *ptr, ptrdiff_t incr)
 {
-    (void) ptr;
-
     //This is the absolute start of the heap
     extern char _end asm("_end"); //defined in the linker script
     //This is the absolute end of the heap
@@ -213,15 +211,11 @@ void *_sbrk_r(struct _reent *ptr, ptrdiff_t incr)
     if((curHeapEnd+incr)>&_heap_end)
     {
         //bad, heap overflow
-        #ifdef __NO_EXCEPTIONS
-        // When exceptions are disabled operator new would return 0, which would
-        // cause undefined behaviour. So when exceptions are disabled, a heap
-        // overflow causes a reboot.
-        errorLog("\n***Heap overflow\n");
-        _exit(1);
-        #else //__NO_EXCEPTIONS
+        // OpenRTX: malloc() returns NULL, for the caller to handle; without
+        // exceptions operator new reboots itself instead of returning 0
+        // (libstdcpp_integration.cpp)
+        ptr->_errno=ENOMEM;
         return reinterpret_cast<void*>(-1);
-        #endif //__NO_EXCEPTIONS
     }
     curHeapEnd+=incr;
 
