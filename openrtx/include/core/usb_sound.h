@@ -27,6 +27,8 @@ extern "C" {
 #define USB_SOUND_PACKET_MAX 49 ///< Samples in a packet, at most.
 #define USB_SOUND_RING 512      ///< 8 kHz samples held, a power of two.
 #define USB_SOUND_TARGET 256    ///< Ring fill aimed at, 32 ms.
+#define USB_SOUND_VOX_LEVEL 328 ///< Above it a sample keys the VOX, -40 dBFS.
+#define USB_SOUND_VOX_HANG 500  ///< ms of quiet before the VOX lets go.
 #define USB_SOUND_SLACK 64      ///< Fill around the target left alone.
 
 /**
@@ -119,6 +121,14 @@ void usbSound_received(const int16_t *samples, size_t n);
  * @return true while the PC plays.
  */
 bool usbSound_playing(void);
+
+/**
+ * VOX on the PC's audio: it plays and a sample was above
+ * USB_SOUND_VOX_LEVEL in the last USB_SOUND_VOX_HANG ms.
+ *
+ * @return true while the PC's audio should key the transmitter.
+ */
+bool usbSound_voxActive(void);
 
 /**
  * Source of the audio loop for TX: 8 kHz samples from the PC, silence

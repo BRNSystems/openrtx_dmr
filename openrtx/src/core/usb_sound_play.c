@@ -23,9 +23,12 @@ static volatile bool open;
 static volatile bool resetWanted;    ///< Taken by the reader.
 static volatile uint32_t frame;      ///< USB frames, 1 ms each.
 static volatile uint32_t lastPacket; ///< Frame of the last packet.
+static volatile uint32_t lastLoud;   ///< Frame of the last loud packet.
 
 void usbSound_setPlaying(const bool on)
 {
+    // Quiet until a loud packet comes
+    lastLoud = frame - USB_SOUND_VOX_HANG;
     sum = 0;
     count = 0;
     resetWanted = true;
@@ -42,12 +45,21 @@ bool usbSound_playing(void)
     return open && ((frame - lastPacket) < PLAY_TIMEOUT_FRAMES);
 }
 
+bool usbSound_voxActive(void)
+{
+    return usbSound_playing() && ((frame - lastLoud) < USB_SOUND_VOX_HANG);
+}
+
 void usbSound_received(const int16_t *samples, const size_t n)
 {
     uint32_t h = head;
 
     lastPacket = frame;
     for (size_t i = 0; i < n; i++) {
+        if ((samples[i] > USB_SOUND_VOX_LEVEL)
+            || (samples[i] < -USB_SOUND_VOX_LEVEL))
+            lastLoud = frame;
+
         // The average of six: a low-pass good enough for voice and modems
         sum += samples[i];
         count++;
