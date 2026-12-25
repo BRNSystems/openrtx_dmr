@@ -43,7 +43,7 @@ these settings are in [MDUV380_DATA_MODES.md](MDUV380_DATA_MODES.md).
 
 | Mode | Shows |
 |---|---|
-| DMR | `DMR TG<n> TS<n> CC<n>`; caller and talkgroup during a call; `DMR: set ID` without a DMR ID |
+| DMR | `DMR TG<n> TS<n> CC<n>`; caller and talkgroup during a call; `DMR: set ID` without a DMR ID |; `heard CC<n>` with the CC finder, alias after the caller, `EMERGENCY` in the warning colour
 | RTTY | Last received text on `_mod` builds, else `RTTY RX/TX`; `RTTY TX only` on stock builds |
 | POCSAG | Last received page on `_mod` builds, else `POCSAG RX/TX`; `POCSAG TX only` on stock builds |
 | OOK | `OOK <name>` of the preset PTT will send, `OOK no preset` without one |
@@ -505,3 +505,10 @@ use it pointing at the empty slot.
 - Main-screen mode line: [ui_main.c](openrtx/src/ui/default/ui_main.c)
 - Screen IDs and edit state: [ui_default.h](openrtx/include/ui/ui_default.h)
 - Feature conditions: [hwconfig.h](platform/targets/MD-UV3x0/hwconfig.h)
+
+## Settings > DMR Extras [CONFIG_DMR]
+
+Alias TX, Call alert ack, Radio check reply, Emergency (Off|Alarm|
+Alarm+calls), CC finder; all off by default. F1 short/long (Settings >
+Accessibility) can be Call alert, Radio check or Emergency
+(docs/specs/dmr-extras.md).

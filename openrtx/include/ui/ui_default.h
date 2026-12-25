@@ -95,6 +95,7 @@ enum uiScreen
     SETTINGS_FM,
 #ifdef CONFIG_DMR
     SETTINGS_DMR,
+    SETTINGS_DMR_EXTRAS,
 #endif
     SETTINGS_ACCESSIBILITY,
     SETTINGS_RESET2DEFAULTS,
@@ -230,6 +231,7 @@ enum settingsItems
     S_FM,
 #ifdef CONFIG_DMR
     S_DMR,
+    S_DMR_EXTRAS,
 #endif
 #ifdef CONFIG_M17
     S_M17,
@@ -1267,6 +1269,14 @@ size_t _ui_lastHeardCount(void);
  * @param ui_state: the UI state, for the selected entry.
  */
 void _ui_drawLastHeard(ui_state_t *ui_state);
+#endif
+
+#ifdef CONFIG_DMR
+/**
+ * Settings > DMR Extras, ui_dmr_extras.c, drawn by ui_settings_list.c.
+ */
+extern const uint16_t ui_dmrExtrasSettings[];
+extern const uint8_t ui_dmrExtrasSettingsNum;
 #endif
 
 #ifdef CONFIG_APRS

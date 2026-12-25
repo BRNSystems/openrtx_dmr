@@ -360,6 +360,7 @@ const char *settings_items[] =
     "FM",
 #ifdef CONFIG_DMR
     "DMR",
+    "DMR Extras",
 #endif
 #ifdef CONFIG_M17
     "M17",
@@ -2367,6 +2368,26 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
     }
 }
 
+#ifdef CONFIG_DMR
+/*
+ * Ask the rtx thread for a call alert, a radio check or the emergency, on
+ * the DMR channel in use (docs/specs/dmr-extras.md).
+ */
+static void _ui_dmrSignalRequest(const uint8_t action, bool *sync_rtx)
+{
+    if (state.channel.rx_only || !rtx_isDmrMode(state.channel.mode))
+        return;
+
+    if (action == KEY_ACTION_DMR_ALERT)
+        state.smsTxRequest = SMS_TX_REQUEST_DMR_CALL_ALERT;
+    else if (action == KEY_ACTION_DMR_CHECK)
+        state.smsTxRequest = SMS_TX_REQUEST_DMR_RADIO_CHECK;
+    else
+        state.smsTxRequest = SMS_TX_REQUEST_DMR_EMERGENCY;
+    *sync_rtx = true;
+}
+#endif
+
 /*
  * Run an action of enum keyAction on a main screen. An action the target
  * is built without does nothing.
@@ -2428,6 +2449,13 @@ static void _ui_runKeyAction(const uint8_t action, bool *sync_rtx)
         case KEY_ACTION_VOICE:
             vp_replayLastPrompt();
             break;
+#ifdef CONFIG_DMR
+        case KEY_ACTION_DMR_ALERT:
+        case KEY_ACTION_DMR_CHECK:
+        case KEY_ACTION_DMR_EMERGENCY:
+            _ui_dmrSignalRequest(action, sync_rtx);
+            break;
+#endif
         default:
             break;
     }
@@ -4671,6 +4699,9 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         case S_DMR:
                             state.ui_screen = SETTINGS_DMR;
                             break;
+                        case S_DMR_EXTRAS:
+                            state.ui_screen = SETTINGS_DMR_EXTRAS;
+                            break;
 #endif
                         case S_FM:
                             state.ui_screen = SETTINGS_FM;
@@ -6272,6 +6303,26 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 break;
 #endif
 #ifdef CONFIG_DMR
+            case SETTINGS_DMR_EXTRAS:
+                if (ui_state.edit_mode) {
+                    const uint16_t id =
+                        ui_dmrExtrasSettings[ui_state.menu_selected];
+                    if (msg.keys & (KEY_UP | KEY_RIGHT | KNOB_RIGHT))
+                        _ui_settingsListChange(id, true);
+                    else if (msg.keys & (KEY_DOWN | KEY_LEFT | KNOB_LEFT))
+                        _ui_settingsListChange(id, false);
+                    else if (msg.keys & (KEY_ENTER | KEY_ESC))
+                        ui_state.edit_mode = false;
+                } else if (msg.keys & KEY_ENTER) {
+                    ui_state.edit_mode = true;
+                } else if (msg.keys & (KEY_UP | KNOB_LEFT)) {
+                    _ui_menuUp(ui_dmrExtrasSettingsNum);
+                } else if (msg.keys & (KEY_DOWN | KNOB_RIGHT)) {
+                    _ui_menuDown(ui_dmrExtrasSettingsNum);
+                } else if (msg.keys & KEY_ESC) {
+                    _ui_menuBack(MENU_SETTINGS);
+                }
+                break;
             case SETTINGS_DMR:
                 if(ui_state.edit_mode && (ui_state.menu_selected == DMR_ID))
                 {
@@ -7041,6 +7092,10 @@ bool ui_updateGUI()
 #ifdef CONFIG_DMR
         case SETTINGS_DMR:
             _ui_drawSettingsDMR(&ui_state);
+            break;
+        case SETTINGS_DMR_EXTRAS:
+            _ui_drawSettingsList(&ui_state, "DMR Extras", ui_dmrExtrasSettings,
+                                 ui_dmrExtrasSettingsNum);
             break;
 #endif
         // FM settings screen

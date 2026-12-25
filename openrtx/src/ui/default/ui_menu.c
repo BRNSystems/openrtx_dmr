@@ -1945,6 +1945,9 @@ static const char *keyActionName(const uint8_t action)
         [KEY_ACTION_LOCK] = "Key lock",
         [KEY_ACTION_MACRO] = "Macro menu",
         [KEY_ACTION_VOICE] = "Voice",
+        [KEY_ACTION_DMR_ALERT] = "Call alert",
+        [KEY_ACTION_DMR_CHECK] = "Radio check",
+        [KEY_ACTION_DMR_EMERGENCY] = "Emergency",
     };
 
     return names[action % KEY_ACTIONS];
