@@ -158,6 +158,26 @@ static void _ui_getTuningValue(char *buf, const uint8_t max_len,
         case TUNE_NOISE_SQL:
             sniprintf(buf, max_len, "%u", s->noiseSql);
             return;
+        case TUNE_USB_SOUND: {
+            static const char *const modes[USB_SOUND_MODES] = {
+                "Off",
+                "Radio",
+                "Mic",
+            };
+            sniprintf(buf, max_len, "%s",
+                      modes[s->usbSound % USB_SOUND_MODES]);
+            return;
+        }
+        case TUNE_USB_TX: {
+            static const char *const modes[USB_TX_MODES] = {
+                "Off",
+                "PTT",
+                "Auto",
+            };
+            sniprintf(buf, max_len, "%s",
+                      modes[s->usbSoundTx % USB_TX_MODES]);
+            return;
+        }
     }
 
     // A TX shift, in 100 Hz units, as kHz with its sign
@@ -1800,6 +1820,16 @@ int _ui_getFMValueName(char* buf, uint8_t max_len, uint8_t index)
 
         case FM_NOISE_SQL:
             _ui_getTuningValue(buf, max_len, TUNE_NOISE_SQL);
+            break;
+#endif
+
+#ifdef CONFIG_USB_SOUND
+        case FM_USB_SOUND:
+            _ui_getTuningValue(buf, max_len, TUNE_USB_SOUND);
+            break;
+
+        case FM_USB_TX:
+            _ui_getTuningValue(buf, max_len, TUNE_USB_TX);
             break;
 #endif
 

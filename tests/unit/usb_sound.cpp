@@ -165,3 +165,31 @@ TEST_CASE("USB playback stops counting as playing", "[usb_sound]")
     sendPacket(1, 48);
     REQUIRE_FALSE(usbSound_playing());
 }
+
+TEST_CASE("USB VOX keys on loud audio and lets go after the hang",
+          "[usb_sound]")
+{
+    usbSound_setPlaying(true);
+
+    // Silence and low noise do not key it
+    for (int p = 0; p < 20; p++)
+        sendPacket(USB_SOUND_VOX_LEVEL / 2, 48);
+    REQUIRE(usbSound_playing());
+    REQUIRE_FALSE(usbSound_voxActive());
+
+    sendPacket(USB_SOUND_VOX_LEVEL * 4, 48);
+    REQUIRE(usbSound_voxActive());
+
+    // Quiet packets for less than the hang keep it on, then it lets go
+    for (int p = 0; p < USB_SOUND_VOX_HANG - 2; p++)
+        sendPacket(0, 48);
+    REQUIRE(usbSound_voxActive());
+    for (int p = 0; p < 4; p++)
+        sendPacket(0, 48);
+    REQUIRE_FALSE(usbSound_voxActive());
+
+    // A closed stream never keys
+    sendPacket(USB_SOUND_VOX_LEVEL * 4, 48);
+    usbSound_setPlaying(false);
+    REQUIRE_FALSE(usbSound_voxActive());
+}

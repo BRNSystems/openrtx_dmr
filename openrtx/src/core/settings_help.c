@@ -665,11 +665,17 @@ static const struct settingHelp help[SETTING_COUNT] = {
                           "While the GPS has a fix, write the position "
                           "every period to /gpx/YYYYMMDD.gpx (UTC day).",
                           "Off|10 s|30 s|60 s"),
-    [SETTING_USB_SOUND_TX] = H(ST "USB sound TX",
+    [SETTING_USB_SOUND_TX] = H(FM "USB TX",
                                "In FM, while the PC plays on the USB "
                                "sound card, PTT sends its audio instead "
-                               "of the microphone.",
-                               "Off|On"),
+                               "of the microphone. Auto also keys the "
+                               "transmitter while the PC's audio is "
+                               "above -40 dBFS, and lets go after half "
+                               "a second of quiet. An auto over ends at "
+                               "the TX timer, or after 3 minutes when "
+                               "the timer is off; it keys again only "
+                               "after the audio went quiet.",
+                               "Off|PTT|Auto"),
     [SETTING_BATTERY_TRIM] = H(D "Battery trim",
                                "Added to the battery voltage read, in "
                                "10 mV steps, so the voltage and the charge "
@@ -679,7 +685,7 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                   "Peak hold markers on the scope bars; "
                                   "Peak fall sets how they drop.",
                                   "Shown|Off"),
-    [SETTING_USB_SOUND] = H(ST "USB sound",
+    [SETTING_USB_SOUND] = H(FM "USB sound",
                             "A USB sound card next to the serial port, for "
                             "fldigi, WSJT-X or Direwolf: 48 kHz mono, it "
                             "records the received audio or the microphone. "

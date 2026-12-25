@@ -82,6 +82,8 @@ OpMode_FM::OpMode_FM() : rfSqlOpen(false), sqlOpen(false), enterRx(true)
 #endif
 #ifdef FM_USB_TX
     usbTx     = false;
+    voxTx     = false;
+    voxHold   = false;
 #endif
 }
 
@@ -151,6 +153,10 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
         pttLatch_cancel(&latch);
         pttKeyed = false;
     }
+#ifdef FM_USB_TX
+    voxTx = voxKeyed(status);
+    pttKeyed = pttKeyed || voxTx;
+#endif
 
     // RX logic
     if(status->opStatus == RX)
@@ -367,6 +373,19 @@ bool OpMode_FM::startUsbTx(rtxStatus_t *const status)
 }
 #endif
 
+#ifdef FM_USB_TX
+bool OpMode_FM::voxKeyed(const rtxStatus_t *const status)
+{
+    const bool loud = (state.settings.usbSoundTx == USB_TX_AUTO)
+                      && usbSound_voxActive();
+
+    if(!loud)
+        voxHold = false;
+
+    return loud && !voxHold && (status->txDisable == 0);
+}
+#endif
+
 void OpMode_FM::stopTxAudio()
 {
 #ifdef CONFIG_FM_TX_MCU
@@ -447,9 +466,14 @@ void OpMode_FM::checkTxEnd(rtxStatus_t *const status)
         return;
 
     const uint16_t limitS = txTimer_limitS(state.settings.tx_timer);
+    bool unattended = (latch.latched != 0);
+#ifdef FM_USB_TX
+    // Nobody holds the PTT of a VOX over either
+    unattended = unattended || voxTx;
+#endif
     const uint32_t endMs  = txTimer_endMs(limitS,
                                           state.settings.txTimerEnd != 0,
-                                          latch.latched != 0);
+                                          unattended);
     const bool timeUp = (endMs != 0) && (rtx_txTimeMs() >= endMs);
 
     if(timeUp || (status->txDisable != 0))
@@ -457,6 +481,10 @@ void OpMode_FM::checkTxEnd(rtxStatus_t *const status)
         stopTx(status);
         pttLatch_cancel(&latch);
         pttKeyed = false;
+#ifdef FM_USB_TX
+        voxHold = voxTx;
+        voxTx = false;
+#endif
     }
 }
 
