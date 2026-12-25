@@ -49,6 +49,7 @@ The protocol is described in openrtx/include/core/hostlink.h. Examples:
     rtxctl.py log
     rtxctl.py backup backups/2026-12-24 --verify
     rtxctl.py migrate --backup backups/2026-12-24 --yes
+    rtxctl.py serve --app
     rtxctl.py run scripts/examples/rtxctl/memo_test.txt
     rtxctl.py kiss --aprs        # KISS TNC: a pty and TCP port 8001
 
@@ -3776,6 +3777,11 @@ def cmd_kiss(link: Link, args) -> None:
             pass
 
 
+def cmd_serve(_link, args) -> None:
+    import rtxctl_serve
+    rtxctl_serve.serve(args)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -4289,6 +4295,18 @@ def build_parser() -> argparse.ArgumentParser:
                    "S16_LE 8 kHz").set_defaults(func=cmd_audio_rx)
     sub.add_parser("audio-tx", help="transmit stdin, S16_LE 8 kHz, in DMR "
                    "or DMR2").set_defaults(func=cmd_audio_tx)
+
+    p = sub.add_parser("serve", help="serve the companion app "
+                       "(scripts/companion/) and bridge it to the radio")
+    p.add_argument("--http-port", type=int, default=8080)
+    p.add_argument("--host", default="127.0.0.1",
+                   help="address to listen on (default: this PC only)")
+    p.add_argument("--app", action="store_true",
+                   help="open an app window (pywebview, or a Chromium "
+                   "browser in --app mode)")
+    p.add_argument("--open", action="store_true",
+                   help="open the default browser")
+    p.set_defaults(func=cmd_serve, offline=True)
 
     p = sub.add_parser("run", help="run a command file: rtxctl commands, "
                        "DELAY, LOOP, IF, ECHO, STOP")
