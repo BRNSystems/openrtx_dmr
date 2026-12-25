@@ -47,12 +47,14 @@ static uint32_t screenPixel(void *ctx, uint16_t x, uint16_t y)
 }
 
 OpMode_SSTV::OpMode_SSTV()
-    : txStream(-1)
+    : image({ nullptr })
+    , txStream(-1)
     , txPath(-1)
     , flushBlocks(0U)
     , txRunning(false)
     , encoderFinished(false)
     , waitPttRelease(true)
+    , messengerTx(false)
 #ifdef CONFIG_SSTV_RX
     , rxPath(-1)
     , speakerPath(-1)
@@ -89,13 +91,20 @@ void OpMode_SSTV::disable()
     platform_ledOff(RED);
 }
 
-bool OpMode_SSTV::startTx()
+bool OpMode_SSTV::startTx(const bool picture)
 {
 #ifdef CONFIG_SSTV_RX
     stopRx();
 #endif
     bool initialized;
-    if (state.sstvScreenshot)
+    if (picture) {
+        // Read from the file once, before the radio keys up
+        if (sstvImage_loadQueued(&image) < 0)
+            return false;
+        initialized = sstv_encoder_init(&encoder, sstvImage_pixel, &image,
+                                        SSTV_IMAGE_WIDTH, SSTV_IMAGE_HEIGHT,
+                                        TX_SAMPLE_RATE);
+    } else if (state.sstvScreenshot)
         initialized = sstv_encoder_init(&encoder, screenPixel, nullptr,
                                         CONFIG_SCREEN_WIDTH,
                                         CONFIG_SCREEN_HEIGHT, TX_SAMPLE_RATE);
@@ -103,16 +112,21 @@ bool OpMode_SSTV::startTx()
         initialized = sstv_encoder_init(&encoder, colorBarPixel, nullptr,
                                         ARRAY_SIZE(COLOR_BARS), 1U,
                                         TX_SAMPLE_RATE);
-    if (!initialized)
+    if (!initialized) {
+        sstvImage_free(&image);
         return false;
+    }
 
     sampleBuffer.reset(new (std::nothrow) stream_sample_t[TX_BUFFER_SAMPLES]);
-    if (!sampleBuffer)
+    if (!sampleBuffer) {
+        sstvImage_free(&image);
         return false;
+    }
     memset(sampleBuffer.get(), 0, TX_BUFFER_SAMPLES * sizeof(stream_sample_t));
     txPath = audioPath_request(SOURCE_MCU, SINK_RTX, PRIO_TX);
     if (txPath < 0) {
         sampleBuffer.reset();
+        sstvImage_free(&image);
         return false;
     }
 
@@ -125,6 +139,7 @@ bool OpMode_SSTV::startTx()
         audioPath_release(txPath);
         txPath = -1;
         sampleBuffer.reset();
+        sstvImage_free(&image);
         return false;
     }
 
@@ -138,7 +153,7 @@ void OpMode_SSTV::updateTx(rtxStatus_t *const status)
 {
     stream_sample_t *idleBuffer = outputStream_getIdleBuffer(txStream);
     if (idleBuffer == nullptr) {
-        stopTx();
+        finishTx(status);
         status->opStatus = OFF;
         return;
     }
@@ -146,12 +161,12 @@ void OpMode_SSTV::updateTx(rtxStatus_t *const status)
     if (encoderFinished) {
         memset(idleBuffer, 0, TX_BLOCK_SAMPLES * sizeof(stream_sample_t));
         if (!outputStream_sync(txStream, true)) {
-            stopTx();
+            finishTx(status);
             status->opStatus = OFF;
             return;
         }
         if (++flushBlocks >= 2U) {
-            stopTx();
+            finishTx(status);
             status->opStatus = OFF;
         }
         return;
@@ -167,9 +182,18 @@ void OpMode_SSTV::updateTx(rtxStatus_t *const status)
     }
 
     if (!outputStream_sync(txStream, true)) {
-        stopTx();
+        finishTx(status);
         status->opStatus = OFF;
     }
+}
+
+void OpMode_SSTV::finishTx(rtxStatus_t *const status)
+{
+    if (messengerTx) {
+        status->smsTxGeneration++;
+        messengerTx = false;
+    }
+    stopTx();
 }
 
 void OpMode_SSTV::stopTx()
@@ -186,6 +210,7 @@ void OpMode_SSTV::stopTx()
         radio_disableRtx();
 
     sampleBuffer.reset();
+    sstvImage_free(&image);
     txRunning = false;
 }
 
@@ -369,20 +394,31 @@ void OpMode_SSTV::update(rtxStatus_t *const status, const bool newCfg)
         status->opStatus = RX;
     }
 
+    const bool sendRequested = status->smsTxRequest == SMS_TX_REQUEST_SSTV;
+    if (sendRequested)
+        status->smsTxRequest = SMS_TX_REQUEST_NONE;
+
     const bool ptt = platform_getPttStatus();
     if (!ptt)
         waitPttRelease = true;
 
-    if (!txRunning && ptt && waitPttRelease
+    if (!txRunning && (sendRequested || (ptt && waitPttRelease))
         && (rtx_txDisabled(status) == false)) {
-        waitPttRelease = false;
-        if (startTx())
+        if (!sendRequested)
+            waitPttRelease = false;
+        if (startTx(sendRequested)) {
+            messengerTx = sendRequested;
             status->opStatus = TX;
+        } else if (sendRequested) {
+            status->smsTxGeneration++;
+        }
+    } else if (!txRunning && sendRequested) {
+        status->smsTxGeneration++;
     }
 
     // TX disabled during a transmission, e.g. by a menu: stop now
     if (txRunning && rtx_txDisabled(status)) {
-        stopTx();
+        finishTx(status);
         status->opStatus = OFF;
     }
 
