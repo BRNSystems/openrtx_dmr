@@ -11,6 +11,7 @@
 #include "protocols/data/sms_history.h"
 #include <stdint.h>
 #include "core/cps.h"
+#include "core/aprs_stations.h"
 #include <pthread.h>
 #ifdef CONFIG_BAND_SCOPE
 #include "core/scope.h"
@@ -94,6 +95,10 @@ typedef struct
     char smsRxText[SMS_HISTORY_TEXT_SIZE];/**< Most recently received SMS      */
     char smsRxSourceCall[10];            /**< APRS message source callsign     */
     char smsRxDestinationCall[10];       /**< APRS message addressee           */
+#ifdef CONFIG_APRS
+    struct aprs_station aprsHeard;       /**< Last APRS station heard          */
+    uint32_t aprsHeardGeneration;        /**< Increments on each station heard */
+#endif
 
     uint8_t  can      : 4,  /**< M17 Channel Access Number     */
              canRxEn  : 1,  /**< M17 Check CAN on RX           */
