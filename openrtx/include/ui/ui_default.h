@@ -7,6 +7,7 @@
 #ifndef UI_DEFAULT_H
 #define UI_DEFAULT_H
 
+#include "core/theme.h"
 #include "core/tx_timer.h"
 #include <stdbool.h>
 #include "core/state.h"
@@ -321,6 +322,11 @@ enum displayItems
     D_TEXT_SCROLL,
 #endif
     D_BATTERY_TRIM,
+#ifdef CONFIG_PIX_FMT_RGB565
+    D_THEME,
+    D_THEME_COLOR, ///< First of THEME_ROLES custom colours.
+    D_THEME_LAST = D_THEME_COLOR + THEME_ROLES - 1,
+#endif
 };
 
 #ifdef CONFIG_GPS
@@ -824,10 +830,6 @@ extern const uint8_t settings_accessibility_num;
 extern const uint8_t backup_restore_num;
 extern const uint8_t info_num;
 extern const uint8_t author_num;
-extern const color_t color_black;
-extern const color_t color_grey;
-extern const color_t color_white;
-extern const color_t yellow_fab413;
 
 #ifdef CONFIG_RTTY
 void _ui_drawSettingsRTTY(ui_state_t *ui_state);

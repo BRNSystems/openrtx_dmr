@@ -99,21 +99,21 @@ static void _ui_printDmrCaller(const uint32_t id)
 
     if (userdb_lookup(id, &user) == 0) {
         _ui_printFitted(layout.line1_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                        color_white, width, "%s %s", user.callsign, user.name);
+                        theme_color(THEME_TEXT), width, "%s %s", user.callsign, user.name);
         return;
     }
 #endif
     _ui_printFitted(layout.line1_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                    color_white, width, "%lu", (unsigned long)id);
+                    theme_color(THEME_TEXT), width, "%lu", (unsigned long)id);
 }
 #endif
 
 void _ui_drawMainBackground()
 {
     // Print top bar line of hline_h pixel height
-    gfx_drawHLine(layout.top_h, layout.hline_h, color_grey);
+    gfx_drawHLine(layout.top_h, layout.hline_h, theme_color(THEME_DIM));
     // Print bottom bar line of 1 pixel height
-    gfx_drawHLine(CONFIG_SCREEN_HEIGHT - layout.bottom_h - 1, layout.hline_h, color_grey);
+    gfx_drawHLine(CONFIG_SCREEN_HEIGHT - layout.bottom_h - 1, layout.hline_h, theme_color(THEME_DIM));
 }
 
 void _ui_drawMainTop(ui_state_t * ui_state)
@@ -129,14 +129,14 @@ void _ui_drawMainTop(ui_state_t * ui_state)
                                            last_state.settings.utc_timezone);
     if (middleUsed == false)
         gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-                  color_white, "%02d:%02d:%02d", local_time.hour,
+                  theme_color(THEME_TEXT), "%02d:%02d:%02d", local_time.hour,
                   local_time.minute, local_time.second);
 #endif
     (void)middleUsed;
     // If the radio has no built-in battery, print input voltage
 #ifdef CONFIG_BAT_NONE
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_RIGHT,
-              color_white,"%u.%uV", last_state.v_bat/1000, (last_state.v_bat % 1000) /100);
+              theme_color(THEME_TEXT),"%u.%uV", last_state.v_bat/1000, (last_state.v_bat % 1000) /100);
 #else
     if(last_state.settings.showBatteryIcon) {
         // print battery icon on top bar, use 4 px padding
@@ -149,18 +149,18 @@ void _ui_drawMainTop(ui_state_t * ui_state)
         // print the battery percentage
         point_t bat_pos = {layout.top_pos.x, layout.top_pos.y - 2};
         gfx_print(bat_pos , FONT_SIZE_6PT, TEXT_ALIGN_RIGHT,
-        color_white,"%d%%", last_state.charge);
+        theme_color(THEME_TEXT),"%d%%", last_state.charge);
     }
 #endif
     if (ui_state->input_locked == true)
       gfx_drawSymbol(layout.top_pos, layout.top_symbol_size, TEXT_ALIGN_LEFT,
-                     color_white, SYMBOL_LOCK);
+                     theme_color(THEME_TEXT), SYMBOL_LOCK);
 #ifdef CONFIG_SCAN
     if (ui_scanRunning()) {
         point_t scanPos = { layout.top_pos.x, layout.top_pos.y - 2 };
         if (ui_state->input_locked == true)
             scanPos.x += layout.top_h;
-        gfx_print(scanPos, FONT_SIZE_6PT, TEXT_ALIGN_LEFT, color_white,
+        gfx_print(scanPos, FONT_SIZE_6PT, TEXT_ALIGN_LEFT, theme_color(THEME_TEXT),
                   ui_scanOnPriority() ? "SCAN P" : "SCAN");
     }
 #endif
@@ -171,7 +171,7 @@ void _ui_drawBankChannel()
     // Print Bank number, channel number and Channel name
     uint16_t b = (last_state.bank_enabled) ? last_state.bank : 0;
     _ui_printFitted(layout.line1_pos, layout.line1_font, TEXT_ALIGN_CENTER,
-                    color_white, _ui_lineWidth(), "%01d-%03d: %.12s", b,
+                    theme_color(THEME_TEXT), _ui_lineWidth(), "%01d-%03d: %.12s", b,
                     last_state.channel_index + 1, last_state.channel.name);
 }
 
@@ -204,7 +204,7 @@ bool _ui_drawSquelch(const ui_state_t *ui_state, point_t pos,
                      fontSize_t font)
 {
     if (_ui_sqlAutoListening()) {
-        gfx_print(pos, font, TEXT_ALIGN_CENTER, color_white, "SQL auto...");
+        gfx_print(pos, font, TEXT_ALIGN_CENTER, theme_color(THEME_TEXT), "SQL auto...");
         return true;
     }
     if (getTick() >= ui_state->sql_shown_until)
@@ -214,7 +214,7 @@ bool _ui_drawSquelch(const ui_state_t *ui_state, point_t pos,
     char sunit[RSSI_SUNIT_NAME_SIZE];
     rssi_sUnitName(rssi_sMeterLevel(sql, last_state.settings.sMeterScale),
                    sunit);
-    gfx_print(pos, font, TEXT_ALIGN_CENTER, color_white, "SQL %ddBm %s", sql,
+    gfx_print(pos, font, TEXT_ALIGN_CENTER, theme_color(THEME_TEXT), "SQL %ddBm %s", sql,
               sunit);
     return true;
 }
@@ -255,7 +255,7 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                 dcs_toneName(last_state.channel.fm.txToneType,
                              last_state.channel.fm.txTone, tone);
                 _ui_printFitted(layout.line2_pos, layout.line2_font,
-                                TEXT_ALIGN_CENTER, color_white,
+                                TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
                                 _ui_lineWidth(), "%s %s %s%s", bw_str, tone,
                                 _ui_getToneEnabledString(tone_tx_enable,
                                                          tone_rx_enable,
@@ -264,7 +264,7 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
             else
             {
                 gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                          color_white, "%s%s", bw_str, level);
+                          theme_color(THEME_TEXT), "%s%s", bw_str, level);
             }
             break;
 
@@ -280,14 +280,14 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
             {
                 // Caller and destination of the call being received
                 gfx_drawSymbol(layout.line1_pos, layout.line1_symbol_size,
-                               TEXT_ALIGN_LEFT, color_white, SYMBOL_CALL_MADE);
+                               TEXT_ALIGN_LEFT, theme_color(THEME_TEXT), SYMBOL_CALL_MADE);
                 _ui_printDmrCaller(rtxStatus.dmrRxSrc);
                 gfx_drawSymbol(layout.line2_pos, layout.line2_symbol_size,
-                               TEXT_ALIGN_LEFT, color_white,
+                               TEXT_ALIGN_LEFT, theme_color(THEME_TEXT),
                                SYMBOL_CALL_RECEIVED);
                 const char *destination_type = rtxStatus.dmrRxPrivate ? "ID" : "TG";
                 _ui_printFitted(layout.line2_pos, layout.line2_font,
-                                TEXT_ALIGN_CENTER, color_white,
+                                TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
                                 _ui_lineWidthBeside(layout.line2_symbol_size,
                                                     SYMBOL_CALL_RECEIVED),
                                 "%s %lu CC%d", destination_type,
@@ -297,20 +297,20 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
             else if(rtxStatus.dmrOwnId == 0)
             {
                 gfx_print(layout.line2_pos, layout.line2_font,
-                          TEXT_ALIGN_CENTER, color_white, "%s: set ID",
+                          TEXT_ALIGN_CENTER, theme_color(THEME_TEXT), "%s: set ID",
                           modeName);
             }
             else
             {
                 _ui_printFitted(layout.line2_pos, layout.line2_font,
-                                TEXT_ALIGN_CENTER, color_white,
+                                TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
                                 _ui_lineWidth(), "%s TG%lu TS%d CC%d",
                                 modeName, (unsigned long)rtxStatus.dmrDstId,
                                 rtxStatus.dmrTimeslot, rtxStatus.dmrColorCode);
             }
             #else
             gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                    color_white, "DMR TG%s", "");
+                    theme_color(THEME_TEXT), "DMR TG%s", "");
             #endif
             break;
         }
@@ -321,14 +321,14 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
     #ifdef CONFIG_DATA_RX
             rtxStatus_t rtxStatus = rtx_getCurrentStatus();
             _ui_printFittedTail(layout.line2_pos, layout.line2_font,
-                                TEXT_ALIGN_CENTER, color_white,
+                                TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
                                 _ui_lineWidth(),
                                 rtxStatus.rttyRxText[0] != '\0'
                                     ? rtxStatus.rttyRxText
                                     : "RTTY RX/TX");
     #else
             gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                  color_white, "RTTY TX only");
+                  theme_color(THEME_TEXT), "RTTY TX only");
     #endif
             break;
         }
@@ -339,7 +339,7 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
             {
                 rtxStatus_t rtxStatus = rtx_getCurrentStatus();
                 _ui_printFitted(layout.line2_pos, layout.line2_font,
-                                TEXT_ALIGN_CENTER, color_white,
+                                TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
                                 _ui_lineWidth(), "%s",
                                 rtxStatus.pocsagRxText[0] != '\0'
                                     ? rtxStatus.pocsagRxText
@@ -348,7 +348,7 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
             }
     #else
             gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                      color_white, "POCSAG TX only");
+                      theme_color(THEME_TEXT), "POCSAG TX only");
             break;
     #endif
     #endif
@@ -358,7 +358,7 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
             if (profileIndex >= OOK_REMOTE_PROFILE_COUNT)
                 profileIndex = 0U;
             _ui_printFitted(layout.line2_pos, layout.line2_font,
-                            TEXT_ALIGN_CENTER, color_white, _ui_lineWidth(),
+                            TEXT_ALIGN_CENTER, theme_color(THEME_TEXT), _ui_lineWidth(),
                             "OOK %s",
                             state.settings.ook_profiles[profileIndex].name);
             break;
@@ -374,13 +374,13 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
             if ((state.settings.cw_keying == CW_KEYING_AUDIO) &&
                 (cwStatus.cwRxText[0] != '\0')) {
                 _ui_printFittedTail(layout.line2_pos, layout.line2_font,
-                                    TEXT_ALIGN_CENTER, color_white,
+                                    TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
                                     _ui_lineWidth(), cwStatus.cwRxText);
                 break;
             }
 #endif
             _ui_printFitted(layout.line2_pos, layout.line2_font,
-                            TEXT_ALIGN_CENTER, color_white, _ui_lineWidth(),
+                            TEXT_ALIGN_CENTER, theme_color(THEME_TEXT), _ui_lineWidth(),
                             "%s %u WPM", label, state.settings.cw_wpm);
             break;
         }
@@ -392,14 +392,14 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
             sstvRx_getStatus(&sstvStatus);
             if ((sstvStatus.headers > 0) && (sstvStatus.supported == 0)) {
                 _ui_printFitted(layout.line2_pos, layout.line2_font,
-                                TEXT_ALIGN_CENTER, color_white,
+                                TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
                                 _ui_lineWidth(), "SSTV VIS %u: no mode",
                                 sstvStatus.vis);
                 break;
             }
 #endif
             gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                      color_white, "SSTV M1 %s",
+                      theme_color(THEME_TEXT), "SSTV M1 %s",
                       state.sstvScreenshot ? "screen" : "test card");
             break;
         }
@@ -407,7 +407,7 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
     #ifdef CONFIG_APRS
         case OPMODE_APRS:
             gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                  color_white, "APRS 1200 AFSK");
+                  theme_color(THEME_TEXT), "APRS 1200 AFSK");
             break;
     #endif
 #ifdef CONFIG_YSF
@@ -416,23 +416,23 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
 
             if (rtxStatus.ysfRxActive == 0) {
                 gfx_print(layout.line2_pos, layout.line2_font,
-                          TEXT_ALIGN_CENTER, color_white, "YSF DN ALL");
+                          TEXT_ALIGN_CENTER, theme_color(THEME_TEXT), "YSF DN ALL");
                 break;
             }
 
             // Caller and destination of the call being received
             gfx_drawSymbol(layout.line1_pos, layout.line1_symbol_size,
-                           TEXT_ALIGN_LEFT, color_white, SYMBOL_CALL_MADE);
+                           TEXT_ALIGN_LEFT, theme_color(THEME_TEXT), SYMBOL_CALL_MADE);
             _ui_printFitted(layout.line1_pos, layout.line2_font,
-                            TEXT_ALIGN_CENTER, color_white,
+                            TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
                             _ui_lineWidthBeside(layout.line1_symbol_size,
                                                 SYMBOL_CALL_MADE),
                             "%s", rtxStatus.ysfRxSrc);
             gfx_drawSymbol(layout.line2_pos, layout.line2_symbol_size,
-                           TEXT_ALIGN_LEFT, color_white,
+                           TEXT_ALIGN_LEFT, theme_color(THEME_TEXT),
                            SYMBOL_CALL_RECEIVED);
             _ui_printFitted(layout.line2_pos, layout.line2_font,
-                            TEXT_ALIGN_CENTER, color_white,
+                            TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
                             _ui_lineWidthBeside(layout.line2_symbol_size,
                                                 SYMBOL_CALL_RECEIVED),
                             "%s DG-ID %u", rtxStatus.ysfRxDst,
@@ -451,20 +451,20 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
             {
                 // Destination address
                 gfx_drawSymbol(layout.line2_pos, layout.line2_symbol_size, TEXT_ALIGN_LEFT,
-                               color_white, SYMBOL_CALL_RECEIVED);
+                               theme_color(THEME_TEXT), SYMBOL_CALL_RECEIVED);
 
                 _ui_printFitted(layout.line2_pos, layout.line2_font,
-                                TEXT_ALIGN_CENTER, color_white,
+                                TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
                                 _ui_lineWidthBeside(layout.line2_symbol_size,
                                                     SYMBOL_CALL_RECEIVED),
                                 "%s", rtxStatus.M17_dst);
 
                 // Source address
                 gfx_drawSymbol(layout.line1_pos, layout.line1_symbol_size, TEXT_ALIGN_LEFT,
-                               color_white, SYMBOL_CALL_MADE);
+                               theme_color(THEME_TEXT), SYMBOL_CALL_MADE);
 
                 _ui_printFitted(layout.line1_pos, layout.line2_font,
-                                TEXT_ALIGN_CENTER, color_white,
+                                TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
                                 _ui_lineWidthBeside(layout.line1_symbol_size,
                                                     SYMBOL_CALL_MADE),
                                 "%s", rtxStatus.M17_src);
@@ -473,10 +473,10 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                 if(rtxStatus.M17_link[0] != '\0')
                 {
                     gfx_drawSymbol(layout.line4_pos, layout.line3_symbol_size, TEXT_ALIGN_LEFT,
-                                   color_white, SYMBOL_ACCESS_POINT);
+                                   theme_color(THEME_TEXT), SYMBOL_ACCESS_POINT);
 
                     _ui_printFitted(layout.line4_pos, layout.line2_font,
-                                    TEXT_ALIGN_CENTER, color_white,
+                                    TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
                                     _ui_lineWidthBeside(
                                         layout.line3_symbol_size,
                                         SYMBOL_ACCESS_POINT),
@@ -500,17 +500,17 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                         ui_state->m17_meta_text_last_scroll_tick = now;
                     }
                     _ui_printFitted(layout.line3_pos, layout.line2_font,
-                                    TEXT_ALIGN_CENTER, color_white,
+                                    TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
                                     _ui_lineWidth(), "%s", msg);
                 }
                 // Reflector (if present)
                 else if(rtxStatus.M17_refl[0] != '\0')
                 {                    
                     gfx_drawSymbol(layout.line3_pos, layout.line4_symbol_size, TEXT_ALIGN_LEFT,
-                                   color_white, SYMBOL_NETWORK);
+                                   theme_color(THEME_TEXT), SYMBOL_NETWORK);
 
                     _ui_printFitted(layout.line3_pos, layout.line2_font,
-                                    TEXT_ALIGN_CENTER, color_white,
+                                    TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
                                     _ui_lineWidthBeside(
                                         layout.line4_symbol_size,
                                         SYMBOL_NETWORK),
@@ -539,7 +539,7 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                 }
 
                 _ui_printFitted(layout.line2_pos, layout.line2_font,
-                                TEXT_ALIGN_CENTER, color_white,
+                                TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
                                 _ui_lineWidth(), "M17 #%s", dst);
             }
             break;
@@ -576,11 +576,11 @@ void _ui_drawFrequency()
 
     point_t main_pos = { (uint16_t)start_x, layout.line3_large_pos.y };
     gfx_print(main_pos, layout.line3_large_font, TEXT_ALIGN_LEFT,
-              color_white, "%s", main_str);
+              theme_color(THEME_TEXT), "%s", main_str);
 
     point_t small_pos = { (uint16_t)(start_x + main_width), layout.line3_large_pos.y };
     gfx_print(small_pos, small_font, TEXT_ALIGN_LEFT,
-              color_white, "%s", small_str);
+              theme_color(THEME_TEXT), "%s", small_str);
 }
 
 void _ui_drawVFOMiddleInput(ui_state_t* ui_state)
@@ -595,7 +595,7 @@ void _ui_drawVFOMiddleInput(ui_state_t* ui_state)
         if(ui_state->input_position == 0)
         {
             gfx_print(layout.line2_pos, layout.input_font, TEXT_ALIGN_CENTER,
-                      color_white, ">Rx:%03lu.%04lu",
+                      theme_color(THEME_TEXT), ">Rx:%03lu.%04lu",
                       (unsigned long)ui_state->new_rx_frequency/1000000,
                       (unsigned long)(ui_state->new_rx_frequency%1000000)/100);
         }
@@ -606,24 +606,24 @@ void _ui_drawVFOMiddleInput(ui_state_t* ui_state)
                 strcpy(ui_state->new_rx_freq_buf, ">Rx:___.____");
             ui_state->new_rx_freq_buf[insert_pos] = input_char;
             gfx_print(layout.line2_pos, layout.input_font, TEXT_ALIGN_CENTER,
-                      color_white, ui_state->new_rx_freq_buf);
+                      theme_color(THEME_TEXT), ui_state->new_rx_freq_buf);
         }
         gfx_print(layout.line3_large_pos, layout.input_font, TEXT_ALIGN_CENTER,
-                  color_white, " Tx:%03lu.%04lu",
+                  theme_color(THEME_TEXT), " Tx:%03lu.%04lu",
                   (unsigned long)last_state.channel.tx_frequency/1000000,
                   (unsigned long)(last_state.channel.tx_frequency%1000000)/100);
     }
     else if(ui_state->input_set == SET_TX)
     {
         gfx_print(layout.line2_pos, layout.input_font, TEXT_ALIGN_CENTER,
-                  color_white, " Rx:%03lu.%04lu",
+                  theme_color(THEME_TEXT), " Rx:%03lu.%04lu",
                   (unsigned long)ui_state->new_rx_frequency/1000000,
                   (unsigned long)(ui_state->new_rx_frequency%1000000)/100);
         // Replace Rx frequency with underscorses
         if(ui_state->input_position == 0)
         {
             gfx_print(layout.line3_large_pos, layout.input_font, TEXT_ALIGN_CENTER,
-                      color_white, ">Tx:%03lu.%04lu",
+                      theme_color(THEME_TEXT), ">Tx:%03lu.%04lu",
                       (unsigned long)ui_state->new_rx_frequency/1000000,
                       (unsigned long)(ui_state->new_rx_frequency%1000000)/100);
         }
@@ -633,7 +633,7 @@ void _ui_drawVFOMiddleInput(ui_state_t* ui_state)
                 strcpy(ui_state->new_tx_freq_buf, ">Tx:___.____");
             ui_state->new_tx_freq_buf[insert_pos] = input_char;
             gfx_print(layout.line3_large_pos, layout.input_font, TEXT_ALIGN_CENTER,
-                      color_white, ui_state->new_tx_freq_buf);
+                      theme_color(THEME_TEXT), ui_state->new_tx_freq_buf);
         }
     }
 }
@@ -654,7 +654,6 @@ uint16_t txstatus_timerS(const uint8_t index)
  */
 static void _ui_drawTxStatus(const point_t meterPos, const uint16_t meterWidth)
 {
-    static const color_t red = { 255, 0, 0, 255 };
     const uint32_t txMs = rtx_txTimeMs();
 
     if ((last_state.settings.tx_status == 0) || (txMs == 0))
@@ -683,7 +682,7 @@ static void _ui_drawTxStatus(const point_t meterPos, const uint16_t meterWidth)
                   (unsigned)(limit / 60), (unsigned)(limit % 60));
 
     const point_t textPos = { 0, (uint16_t)(meterPos.y - 1) };
-    gfx_print(textPos, FONT_SIZE_5PT, TEXT_ALIGN_CENTER, color_white,
+    gfx_print(textPos, FONT_SIZE_5PT, TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
               "%s %u.%02uV %s", pwr, (unsigned)(mv / 1000),
               (unsigned)((mv % 1000) / 10), tim);
 
@@ -694,7 +693,7 @@ static void _ui_drawTxStatus(const point_t meterPos, const uint16_t meterWidth)
     const uint32_t fill = over ? meterWidth
                                : (meterWidth * txMs) / (limit * 1000lu);
     gfx_drawRect(meterPos, (uint16_t)fill, TX_BAR_H,
-                 over ? red : yellow_fab413, true);
+                 theme_color(over ? THEME_WARNING : THEME_ACCENT), true);
 }
 #endif
 
@@ -734,7 +733,7 @@ void _ui_drawMainBottom()
                            squelch,
                            volume,
                            true,
-                           yellow_fab413);
+                           theme_color(THEME_ACCENT));
             break;
         case OPMODE_DMR:
         case OPMODE_DMR2:

@@ -339,7 +339,8 @@ bool ui_dualDrawTop(void)
     describeOther(other, sizeof(other));
     point_t pos = { layout.top_pos.x, layout.top_pos.y - 2 };
     gfx_print(pos, FONT_SIZE_6PT, TEXT_ALIGN_CENTER,
-              last_state.settings.dualWatch ? color_white : color_grey,
+              last_state.settings.dualWatch ? theme_color(THEME_TEXT) :
+                                              theme_color(THEME_DIM),
               "%c %c%c %s", sideB ? 'B' : 'A', mark, sideB ? 'A' : 'B', other);
     return true;
 }

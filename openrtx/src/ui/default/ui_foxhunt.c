@@ -28,9 +28,6 @@
 static uint8_t beepPercent = FOXHUNT_VOLUME_FOLLOW; ///< Beep volume set.
 #endif
 
-static const color_t meterColor = { 0, 200, 0, 255 };
-static const color_t maxColor = { 250, 180, 19, 255 };
-
 static rssi_t squelchDbm(const settings_t *settings)
 {
 #ifdef CONFIG_RSSI_CAL
@@ -172,17 +169,18 @@ static void drawMeter(const struct foxhunt *fox, const rssi_t level,
     const int16_t x0 = (int16_t)layout.horizontal_pad;
     const point_t frame = { x0, y };
 
-    gfx_drawRect(frame, width, METER_H, color_grey, false);
+    gfx_drawRect(frame, width, METER_H, theme_color(THEME_DIM), false);
 
     const int16_t fill = meterX(level, width);
     if (fill > 0)
-        gfx_drawRect(frame, (uint16_t)fill, METER_H, meterColor, true);
+        gfx_drawRect(frame, (uint16_t)fill, METER_H, theme_color(THEME_BAR),
+                     true);
 
     if (fox->hasMax) {
         const int16_t x = x0 + meterX(fox->max, width);
         const point_t top = { x, y };
         const point_t bottom = { x, (int16_t)(y + METER_H - 1) };
-        gfx_drawLine(top, bottom, maxColor);
+        gfx_drawLine(top, bottom, theme_color(THEME_ACCENT));
     }
 }
 
@@ -212,7 +210,8 @@ static void printMaxPosition(const struct foxhunt *fox, const point_t pos)
                      (unsigned long)((m % METRES_PER_KM) / 100), deg);
     }
 
-    gfx_print(pos, layout.line4_font, TEXT_ALIGN_CENTER, color_white, text);
+    gfx_print(pos, layout.line4_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), text);
 }
 #endif
 
@@ -224,12 +223,13 @@ void _ui_drawFoxhunt(void)
     uint16_t high;
 
     gfx_clearScreen();
-    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER, color_white,
-              "Fox hunt");
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), "Fox hunt");
 
-    printLevel(layout.line1_pos, "Now", level, color_white);
+    printLevel(layout.line1_pos, "Now", level, theme_color(THEME_TEXT));
     if (fox->hasMax)
-        printLevel(layout.line2_pos, "Max", fox->max, maxColor);
+        printLevel(layout.line2_pos, "Max", fox->max,
+                   theme_color(THEME_ACCENT));
 
     drawMeter(fox, level, (int16_t)(layout.line2_pos.y + METER_H));
 
@@ -240,10 +240,10 @@ void _ui_drawFoxhunt(void)
     foxhunt_pitchRange(last_state.settings.foxPitch, &low, &high);
     if (last_state.settings.foxBeep)
         gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
-                  color_white, "Beep %u-%uHz", low, high);
+                  theme_color(THEME_TEXT), "Beep %u-%uHz", low, high);
     else
         gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
-                  color_grey, "Beep off");
+                  theme_color(THEME_DIM), "Beep off");
 }
 
 #endif // CONFIG_FOX_HUNT

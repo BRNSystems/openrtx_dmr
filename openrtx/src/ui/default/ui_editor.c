@@ -273,9 +273,9 @@ static size_t fillWindow(void)
 static void drawConfirm(void)
 {
     gfx_print(layout.line2_pos, layout.menu_font, TEXT_ALIGN_CENTER,
-              color_white, "Save changes?");
+              theme_color(THEME_TEXT), "Save changes?");
     gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
-              color_white, "Ent yes # no Esc back");
+              theme_color(THEME_TEXT), "Ent yes # no Esc back");
 }
 
 void _ui_drawEditor(void)
@@ -285,8 +285,8 @@ void _ui_drawEditor(void)
         return;
 
     _ui_printFitted(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-                    color_white, _ui_lineWidth(), "%s%s", fspath_name(ed->path),
-                    ed->te.dirty ? "*" : "");
+                    theme_color(THEME_TEXT), _ui_lineWidth(), "%s%s",
+                    fspath_name(ed->path), ed->te.dirty ? "*" : "");
 
     if (ed->confirmExit) {
         drawConfirm();
@@ -306,9 +306,10 @@ void _ui_drawEditor(void)
     };
 
     gfx_printBufferClipped(start, layout.message_font, TEXT_ALIGN_LEFT,
-                           color_white, ed->window, maxX, top, bottom);
+                           theme_color(THEME_TEXT), ed->window, maxX, top,
+                           bottom);
     gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
-              color_white, "%s",
+              theme_color(THEME_TEXT), "%s",
               (ed->note != NULL) ? ed->note : "Ent save, Esc del/exit");
 }
 

@@ -290,8 +290,8 @@ static int itemValue(char *buf, uint8_t max_len, uint8_t index)
 void _ui_drawSettingsScope(ui_state_t *ui_state)
 {
     gfx_clearScreen();
-    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER, color_white,
-              "Scope & Fox");
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), "Scope & Fox");
     _ui_drawMenuListValue(ui_state, ui_state->menu_selected, itemName,
                           itemValue);
 }

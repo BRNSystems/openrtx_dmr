@@ -41,11 +41,6 @@ struct scopeView {
     bool hasSweep;                               ///< sweep is valid.
 };
 
-static const color_t barColor = { 0, 200, 0, 255 };
-static const color_t peakColor = { 250, 180, 19, 255 };
-static const color_t markerColor = { 255, 0, 0, 255 };
-static const color_t blankColor = { 40, 40, 40, 255 };
-
 /*
  * Forget what was measured with another step, bin count or centre.
  */
@@ -357,7 +352,7 @@ static color_t shade(const int8_t level)
     color_t color = { 0, 0, 0, 255 };
 
     if (level == SCOPE_NO_LEVEL)
-        return blankColor;
+        return theme_color(THEME_GRID);
 
     const uint16_t t = scope_barHeight(
         level, scope_topDbm(last_state.settings.scopeRange), SHADE_STEPS);
@@ -403,14 +398,14 @@ static void drawBars(const struct scopeView *view, const int16_t top,
 
         if (level == SCOPE_NO_LEVEL) {
             point_t pos = { x, top };
-            gfx_drawRect(pos, px, height, blankColor, true);
+            gfx_drawRect(pos, px, height, theme_color(THEME_GRID), true);
             continue;
         }
 
         const uint16_t bar = scope_barHeight(level, full, height);
         if (bar > 0) {
             point_t pos = { x, (int16_t)(bottom - bar) };
-            gfx_drawRect(pos, px, bar, barColor, true);
+            gfx_drawRect(pos, px, bar, theme_color(THEME_BAR), true);
         }
 
         if (last_state.settings.scopePeaksOff)
@@ -419,14 +414,14 @@ static void drawBars(const struct scopeView *view, const int16_t top,
         const uint16_t peak = scope_barHeight(view->peak[i], full, height);
         if (peak > 0) {
             point_t pos = { x, (int16_t)(bottom - peak) };
-            gfx_drawRect(pos, px, 1, peakColor, true);
+            gfx_drawRect(pos, px, 1, theme_color(THEME_ACCENT), true);
         }
     }
 
     const int16_t mx = x0 + (int16_t)(view->marker * px) + (int16_t)(px / 2);
     const point_t start = { mx, top };
     const point_t end = { mx, (int16_t)(bottom - 1) };
-    gfx_drawLine(start, end, markerColor);
+    gfx_drawLine(start, end, theme_color(THEME_WARNING));
 }
 
 static void drawWaterfall(const struct scopeView *view, const int16_t top)
@@ -464,8 +459,8 @@ static void drawTopBar(void)
                  (unsigned long)(span / HZ_PER_KHZ));
     }
 
-    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER, color_white,
-              text);
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), text);
 }
 
 static void drawMarkerLine(const struct scopeView *view)
@@ -485,7 +480,9 @@ static void drawMarkerLine(const struct scopeView *view)
     }
 
     gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
-              view->manualMarker ? color_white : peakColor, text);
+              view->manualMarker ? theme_color(THEME_TEXT) :
+                                   theme_color(THEME_ACCENT),
+              text);
 }
 
 void _ui_drawScope(const ui_state_t *ui_state)
@@ -497,7 +494,7 @@ void _ui_drawScope(const ui_state_t *ui_state)
 
     if (!view->hasSweep) {
         gfx_print(layout.line3_pos, layout.line3_font, TEXT_ALIGN_CENTER,
-                  color_white, "Sweeping...");
+                  theme_color(THEME_TEXT), "Sweeping...");
         return;
     }
 

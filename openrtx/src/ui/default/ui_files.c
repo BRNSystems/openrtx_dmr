@@ -944,7 +944,8 @@ void _ui_filesRenameEnd(ui_state_t *ui_state, const bool confirm)
 static void drawRow(const struct fsInfo *row, const point_t pos,
                     const bool selected)
 {
-    const color_t color = selected ? color_black : color_white;
+    const color_t color = selected ? theme_color(THEME_BACKGROUND) :
+                                     theme_color(THEME_TEXT);
     const uint16_t line = _ui_lineWidth();
     char size[FBROWSER_SIZE_TEXT] = "/";
     char name[FS_NAME_MAX + 1];
@@ -953,8 +954,8 @@ static void drawRow(const struct fsInfo *row, const point_t pos,
 
     if (selected) {
         const point_t rect = { 0, (int16_t)(pos.y - layout.menu_h + 3) };
-        gfx_drawRect(rect, CONFIG_SCREEN_WIDTH, layout.menu_h, color_white,
-                     true);
+        gfx_drawRect(rect, CONFIG_SCREEN_WIDTH, layout.menu_h,
+                     theme_color(THEME_HIGHLIGHT), true);
     }
 
     if (row->type == FS_TYPE_FILE)
@@ -974,12 +975,14 @@ static void drawNewRow(const char *name, const point_t pos, const bool selected)
 {
     if (selected) {
         const point_t rect = { 0, (int16_t)(pos.y - layout.menu_h + 3) };
-        gfx_drawRect(rect, CONFIG_SCREEN_WIDTH, layout.menu_h, color_white,
-                     true);
+        gfx_drawRect(rect, CONFIG_SCREEN_WIDTH, layout.menu_h,
+                     theme_color(THEME_HIGHLIGHT), true);
     }
 
     gfx_print(pos, layout.menu_font, TEXT_ALIGN_LEFT,
-              selected ? color_black : color_white, "%s", name);
+              selected ? theme_color(THEME_BACKGROUND) :
+                         theme_color(THEME_TEXT),
+              "%s", name);
 }
 
 static void drawBottom(const struct fileBrowser *fb)
@@ -988,21 +991,21 @@ static void drawBottom(const struct fileBrowser *fb)
 
     if (fb->hasError) {
         gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
-                  color_white, "%s", fb->error);
+                  theme_color(THEME_TEXT), "%s", fb->error);
         return;
     }
 
 #ifdef CONFIG_VOICE_RECORDER
     if (_ui_recorderPlaying()) {
         gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
-                  color_white, "Playing: # stop");
+                  theme_color(THEME_TEXT), "Playing: # stop");
         return;
     }
 #endif
 
     fbrowser_sizeText(space, fb->freeBytes);
     gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
-              color_white, "%s free", space);
+              theme_color(THEME_TEXT), "%s free", space);
 }
 
 static void drawList(const struct fileBrowser *fb)
@@ -1010,7 +1013,7 @@ static void drawList(const struct fileBrowser *fb)
     point_t pos = layout.line1_pos;
 
     _ui_printFittedTail(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-                        color_white, _ui_lineWidth(), fb->path);
+                        theme_color(THEME_TEXT), _ui_lineWidth(), fb->path);
 
     for (uint16_t i = fb->first; i < listCount(fb); i++) {
         const struct fsInfo *row = entryAt(fb, i);
@@ -1034,15 +1037,15 @@ static void drawActions(const struct fileBrowser *fb)
     point_t pos = layout.line1_pos;
 
     _ui_printFitted(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-                    color_white, _ui_lineWidth(), "%s", row->name);
+                    theme_color(THEME_TEXT), _ui_lineWidth(), "%s", row->name);
 
     for (uint8_t i = 0; i < fb->actionCount; i++) {
-        color_t color = color_white;
+        color_t color = theme_color(THEME_TEXT);
         if (i == fb->action) {
             const point_t rect = { 0, (int16_t)(pos.y - layout.menu_h + 3) };
-            gfx_drawRect(rect, CONFIG_SCREEN_WIDTH, layout.menu_h, color_white,
-                         true);
-            color = color_black;
+            gfx_drawRect(rect, CONFIG_SCREEN_WIDTH, layout.menu_h,
+                         theme_color(THEME_HIGHLIGHT), true);
+            color = theme_color(THEME_BACKGROUND);
         }
         gfx_print(pos, layout.menu_font, TEXT_ALIGN_LEFT, color, "%s",
                   actionNames[fb->actions[i]]);
@@ -1054,12 +1057,12 @@ static void drawConfirm(const struct fileBrowser *fb)
 {
     const struct fsInfo *row = selectedRow(fb);
 
-    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER, color_white,
-              "%s", actionNames[fb->confirmFor]);
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), "%s", actionNames[fb->confirmFor]);
     _ui_printFitted(layout.line2_pos, layout.menu_font, TEXT_ALIGN_CENTER,
-                    color_white, _ui_lineWidth(), "%s?", row->name);
+                    theme_color(THEME_TEXT), _ui_lineWidth(), "%s?", row->name);
     gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
-              color_white, "Enter: yes  Esc: no");
+              theme_color(THEME_TEXT), "Enter: yes  Esc: no");
 }
 
 static void drawRename(const ui_state_t *ui_state, const struct fileBrowser *fb)
@@ -1080,11 +1083,12 @@ static void drawRename(const ui_state_t *ui_state, const struct fileBrowser *fb)
                                                      x, maxX, bottom - top);
     const point_t start = { x, (int16_t)(top + fontHeight - scroll) };
 
-    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER, color_white,
-              "%s", actionNames[fb->nameFor]);
-    gfx_drawRect(origin, width, height, color_white, false);
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), "%s", actionNames[fb->nameFor]);
+    gfx_drawRect(origin, width, height, theme_color(THEME_TEXT), false);
     gfx_printBufferClipped(start, layout.message_font, TEXT_ALIGN_LEFT,
-                           color_white, fb->name, maxX, top, bottom);
+                           theme_color(THEME_TEXT), fb->name, maxX, top,
+                           bottom);
 }
 
 static void drawText(const struct fileBrowser *fb)
@@ -1097,12 +1101,12 @@ static void drawText(const struct fileBrowser *fb)
                                  PERCENT;
 
     _ui_printFitted(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-                    color_white, _ui_lineWidth(), "%s %lu%%",
+                    theme_color(THEME_TEXT), _ui_lineWidth(), "%s %lu%%",
                     (row != NULL) ? row->name : "", (unsigned long)percent);
 
     if (fb->hasError) {
         gfx_print(layout.line3_pos, layout.menu_font, TEXT_ALIGN_CENTER,
-                  color_white, "%s", fb->error);
+                  theme_color(THEME_TEXT), "%s", fb->error);
         return;
     }
 
@@ -1113,8 +1117,8 @@ static void drawText(const struct fileBrowser *fb)
                   - fb->pixelShift),
     };
     gfx_printBufferClipped(start, layout.message_font, TEXT_ALIGN_LEFT,
-                           color_white, fb->text, area.maxX, area.top,
-                           area.bottom);
+                           theme_color(THEME_TEXT), fb->text, area.maxX,
+                           area.top, area.bottom);
 }
 
 void _ui_drawFiles(const ui_state_t *ui_state)
@@ -1127,9 +1131,9 @@ void _ui_drawFiles(const ui_state_t *ui_state)
 
     if (!fs_isMounted()) {
         gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-                  color_white, "Files");
+                  theme_color(THEME_TEXT), "Files");
         gfx_print(layout.line3_pos, layout.menu_font, TEXT_ALIGN_CENTER,
-                  color_white, "No file system");
+                  theme_color(THEME_TEXT), "No file system");
         return;
     }
 
