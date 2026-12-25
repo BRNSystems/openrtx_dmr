@@ -301,6 +301,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_SQL_MODE] = NUM("sql_mode", 0, SQL_MODES - 1),
     [SETTING_NOISE_SQL] = NUM("noise_sql", NOISE_SQL_LEVEL_MIN,
                               NOISE_SQL_LEVEL_MAX),
+    [SETTING_GPX_LOG] = NUM("gpx_log", 0, GPX_LOG_MODES - 1),
 };
 // clang-format on
 
@@ -694,6 +695,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->sqlMode;
         case SETTING_NOISE_SQL:
             return s->noiseSql;
+        case SETTING_GPX_LOG:
+            return s->gpxLog;
         default:
             return s->recMinFree;
     }
@@ -1120,6 +1123,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_NOISE_SQL:
             s->noiseSql = v;
+            break;
+        case SETTING_GPX_LOG:
+            s->gpxLog = v;
             break;
         default:
             s->recMinFree = v;

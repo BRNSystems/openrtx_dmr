@@ -297,6 +297,8 @@ typedef struct
     uint8_t sqlMode        : 2,          // enum sqlMode, what opens the squelch
             noiseSql       : 5,          // Noise squelch level, 1 to 21
             _reservedNs1   : 1;
+    uint8_t gpxLog         : 2,          // enum gpxLog, GPX track log period
+            _reservedGx1   : 6;
 }
 __attribute__((packed)) settings_t;
 
@@ -516,6 +518,18 @@ enum gpsFormat
     GPS_FORMATS,       ///< Number of formats.
 };
 
+/**
+ * GPX track log period, core/gpx_log.h.
+ */
+enum gpxLog
+{
+    GPX_LOG_OFF = 0, ///< No track log.
+    GPX_LOG_10S,     ///< A point every 10 s.
+    GPX_LOG_30S,     ///< A point every 30 s.
+    GPX_LOG_60S,     ///< A point every 60 s.
+    GPX_LOG_MODES,   ///< Number of choices, not a choice.
+};
+
 /// Default gain of the radio modem's 8 kHz receive baseband.
 #define CHIP_RX_GAIN_DEFAULT 3
 
@@ -707,6 +721,8 @@ static const settings_t default_settings =
     0,                            // not used
     SQL_MODE_RSSI,                // Squelch on signal strength
     NOISE_SQL_LEVEL_DEFAULT,      // Noise squelch level
+    0,                            // not used
+    GPX_LOG_OFF,                  // No GPX track log
     0,                            // not used
 };
 

@@ -333,6 +333,9 @@ enum settingsGPSItems
 #endif
     G_FORMAT,
     G_TRIP_TO,
+#ifdef CONFIG_FLASH_FS
+    G_GPX_LOG,
+#endif
 };
 #endif
 

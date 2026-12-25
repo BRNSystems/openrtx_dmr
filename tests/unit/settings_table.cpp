@@ -208,6 +208,7 @@ static const char *const NAMES[] = {
     "aprs_digi",
     "sql_mode",
     "noise_sql",
+    "gpx_log",
 };
 
 static bool isNumber(const struct settingInfo *info)

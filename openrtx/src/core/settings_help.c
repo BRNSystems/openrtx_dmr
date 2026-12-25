@@ -661,6 +661,10 @@ static const struct settingHelp help[SETTING_COUNT] = {
                               "the start point (set with Enter) to here, "
                               "or from here back to it.",
                               "From start|To start"),
+    [SETTING_GPX_LOG] = H(G "Track log",
+                          "While the GPS has a fix, write the position "
+                          "every period to /gpx/YYYYMMDD.gpx (UTC day).",
+                          "Off|10 s|30 s|60 s"),
     [SETTING_BATTERY_TRIM] = H(D "Battery trim",
                                "Added to the battery voltage read, in "
                                "10 mV steps, so the voltage and the charge "

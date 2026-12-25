@@ -270,6 +270,7 @@ enum settingId {
     SETTING_APRS_DIGI,
     SETTING_SQL_MODE,
     SETTING_NOISE_SQL,
+    SETTING_GPX_LOG,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 
