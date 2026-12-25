@@ -35,6 +35,9 @@
  */
 
 #define PICTURES_MAX 32U ///< Pictures listed, at most.
+#define NOTICE_MARGIN 8  ///< Pixels from the sides to a notice.
+#define NOTICE_PAD 4     ///< Pixels around the text of a notice.
+#define NOTICE_GAP 2     ///< Pixels cleared around a notice.
 
 /**
  * Actions of the actions screen.
@@ -245,23 +248,30 @@ void _ui_msgDrawNotice(ui_state_t *ui_state)
     if ((v == NULL) || (v->notice == NULL))
         return;
 
-    const point_t pos = { 0, (int16_t)(CONFIG_SCREEN_HEIGHT - 2) };
-    gfx_drawRect((point_t){ 0, (int16_t)(pos.y - layout.menu_h + 2) },
-                 CONFIG_SCREEN_WIDTH, layout.menu_h,
-                 theme_color(THEME_HIGHLIGHT), true);
-    gfx_print(pos, layout.menu_font, TEXT_ALIGN_CENTER,
-              theme_color(THEME_BACKGROUND), "%s", v->notice);
+    // A box over the middle of the screen, a gap around it
+    const uint16_t width = CONFIG_SCREEN_WIDTH - (2 * NOTICE_MARGIN);
+    const uint16_t height = layout.menu_h + (2 * NOTICE_PAD);
+    const point_t box = { NOTICE_MARGIN,
+                          (int16_t)((CONFIG_SCREEN_HEIGHT - height) / 2) };
+    const point_t gap = { (int16_t)(box.x - NOTICE_GAP),
+                          (int16_t)(box.y - NOTICE_GAP) };
+    const point_t text = { 0,
+                           (int16_t)(box.y + NOTICE_PAD + layout.menu_h - 3) };
+
+    gfx_drawRect(gap, width + (2 * NOTICE_GAP), height + (2 * NOTICE_GAP),
+                 theme_color(THEME_BACKGROUND), true);
+    gfx_drawRect(box, width, height, theme_color(THEME_HIGHLIGHT), true);
+    _ui_printFitted(text, layout.menu_font, TEXT_ALIGN_CENTER,
+                    theme_color(THEME_BACKGROUND), width - (2 * NOTICE_PAD),
+                    "%s", v->notice);
 }
 
-bool _ui_msgNoticeKey(ui_state_t *ui_state, const kbd_msg_t msg)
+void _ui_msgNoticeKey(ui_state_t *ui_state, const kbd_msg_t msg)
 {
     struct msgView *v = ui_state->msg;
 
-    if ((v == NULL) || (v->notice == NULL) || (msg.keys == 0U))
-        return false;
-
-    v->notice = NULL;
-    return true;
+    if ((v != NULL) && (msg.keys != 0U))
+        v->notice = NULL;
 }
 
 /*
@@ -1009,9 +1019,8 @@ bool _ui_msgKey(ui_state_t *ui_state, const kbd_msg_t msg, bool *sync_rtx)
     if (v == NULL)
         return false;
 
-    // A key dismisses the notice first
-    if (_ui_msgNoticeKey(ui_state, msg))
-        return true;
+    // A key dismisses the notice, and does what it does
+    _ui_msgNoticeKey(ui_state, msg);
 
     switch (state.ui_screen) {
         case MSG_CONTACTS:

@@ -4357,8 +4357,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 break;
 #ifdef CONFIG_SMS_HISTORY
             case SMS_MENU:
-                if (_ui_msgNoticeKey(&ui_state, msg))
-                    break;
+                _ui_msgNoticeKey(&ui_state, msg);
                 if (msg.keys & KEY_UP || msg.keys & KNOB_LEFT)
                     _ui_menuUp(SMS_MENU_COUNT);
                 else if (msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT)
@@ -4424,8 +4423,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 _ui_msgKey(&ui_state, msg, sync_rtx);
                 break;
             case SMS_COMPOSE:
-                if (_ui_msgNoticeKey(&ui_state, msg))
-                    break;
+                _ui_msgNoticeKey(&ui_state, msg);
                 if (ui_state.edit_sms_target) {
                     if (msg.keys & KEY_ENTER) {
                         _ui_textInputConfirm(ui_state.new_sms_target);
