@@ -321,7 +321,8 @@ typedef struct
             meshTtl        : 3,          // Mesh: hop limit of own messages
             _reservedMe1   : 3;
     uint8_t audioRate      : 1,          // enum audioRate, WAV and USB sound
-            _reservedAu1   : 7;
+            pttText        : 1,          // enum pttText, text modes' PTT
+            _reservedAu1   : 6;
 }
 __attribute__((packed)) settings_t;
 
@@ -523,6 +524,17 @@ enum audioRate
     AUDIO_RATE_8K = 0, ///< 8 kHz.
     AUDIO_RATE_16K,    ///< 16 kHz.
     AUDIO_RATES,       ///< Number of choices, not a choice.
+};
+
+/**
+ * What PTT does in the text modes, RTTY, POCSAG and CW, whose messages
+ * come from the messenger, settings_t.pttText.
+ */
+enum pttText
+{
+    PTT_TEXT_COMPOSE = 0, ///< Open the messenger's compose screen.
+    PTT_TEXT_SEND_LAST,   ///< Send again the last message sent in the mode.
+    PTT_TEXT_MODES,       ///< Number of choices, not a choice.
 };
 
 /**

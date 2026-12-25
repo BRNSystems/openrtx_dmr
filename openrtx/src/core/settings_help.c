@@ -749,6 +749,12 @@ static const struct settingHelp help[SETTING_COUNT] = {
                            "How many relays may forward the mesh "
                            "messages this radio sends, 1 to 7.",
                            NULL),
+    [SETTING_PTT_TEXT] = H(SS "Text PTT",
+                           "PTT in RTTY, POCSAG and CW. Compose: opens a "
+                           "new message for the mode. Send last: sends "
+                           "again the last message sent in the mode, or "
+                           "opens a new one if there is none.",
+                           "Compose|Send last"),
     [SETTING_AUDIO_RATE] = H(RC "Audio rate",
                              "Sample rate of WAV recordings and of the "
                              "USB sound card's recording stream. Codec2 "

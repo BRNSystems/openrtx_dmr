@@ -329,6 +329,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_MESH_TTL] = NUM("mesh_ttl", 1, MESH_TTL_MAX),
     [SETTING_AUDIO_RATE] = NUM("audio_rate", 0, AUDIO_RATES - 1),
     [SETTING_FILE_RX] = FLAG("file_rx"),
+    [SETTING_PTT_TEXT] = NUM("ptt_text", 0, PTT_TEXT_MODES - 1),
 };
 // clang-format on
 
@@ -754,6 +755,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->audioRate;
         case SETTING_FILE_RX:
             return s->fileRx;
+        case SETTING_PTT_TEXT:
+            return s->pttText;
         default:
             return s->recMinFree;
     }
@@ -1229,6 +1232,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_FILE_RX:
             s->fileRx = v;
+            break;
+        case SETTING_PTT_TEXT:
+            s->pttText = v;
             break;
         default:
             s->recMinFree = v;

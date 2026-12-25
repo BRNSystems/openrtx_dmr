@@ -201,4 +201,5 @@ const settings_t default_settings =
     .meshTtl = 3,                       // Mesh: 3 hops, MESH_TTL_DEFAULT
     .audioRate = AUDIO_RATE_8K,         // WAV and USB sound at 8 kHz
     .fileRx = 0,                        // Files from other radios refused
+    .pttText = PTT_TEXT_COMPOSE,        // PTT in a text mode: compose
 };
