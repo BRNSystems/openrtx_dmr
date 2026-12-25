@@ -332,6 +332,9 @@ const char *menu_items[] =
 #ifdef CONFIG_EVENT_LOG
     "Last heard",
 #endif
+#ifdef CONFIG_APRS
+    "APRS",
+#endif
 #ifdef CONFIG_VOICE_RECORDER
     "Recorder",
 #endif
@@ -387,6 +390,9 @@ const char *settings_items[] =
 #endif
 #ifdef CONFIG_VOICE_RECORDER
     "Recorder",
+#endif
+#ifdef CONFIG_APRS
+    "APRS",
 #endif
     "Accessibility",
     "Save Settings",
@@ -974,6 +980,9 @@ static uint32_t lastSmsGeneration;
 #endif
 #ifdef CONFIG_RTTY
 static uint8_t lastRttySmsSent; // rtxStatus_t rttySmsSent seen last
+#endif
+#ifdef CONFIG_APRS
+static uint32_t lastAprsHeardGeneration; // rtxStatus_t aprsHeardGeneration
 #endif
 
 // UI event queue
@@ -4411,6 +4420,12 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             }
                             break;
 #endif
+#ifdef CONFIG_APRS
+                        case M_APRS:
+                            ui_state.menu_selected = 0;
+                            state.ui_screen = APRS_STATIONS;
+                            break;
+#endif
 #ifdef CONFIG_FILE_BROWSER
                         case M_FILES:
                             if(_ui_filesEnter(&ui_state) == 0)
@@ -4710,6 +4725,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             state.ui_screen = SETTINGS_RECORDER;
                             break;
 #endif
+#ifdef CONFIG_APRS
+                        case S_APRS:
+                            state.ui_screen = SETTINGS_APRS;
+                            break;
+#endif
                         case S_ACCESSIBILITY:
                             state.ui_screen = SETTINGS_ACCESSIBILITY;
                             break;
@@ -4791,6 +4811,46 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                     _ui_menuUp(_ui_lastHeardCount());
                 } else if ((msg.keys & KEY_DOWN) || (msg.keys & KNOB_RIGHT)) {
                     _ui_menuDown(_ui_lastHeardCount());
+                }
+                break;
+#endif
+#ifdef CONFIG_APRS
+            case APRS_STATIONS:
+                if (msg.keys & KEY_ESC) {
+                    _ui_menuBack(MENU_TOP);
+                } else if (_ui_aprsCount() == 0) {
+                    break;
+                } else if (msg.keys & (KEY_UP | KNOB_LEFT)) {
+                    _ui_menuUp(_ui_aprsCount());
+                } else if (msg.keys & (KEY_DOWN | KNOB_RIGHT)) {
+                    _ui_menuDown(_ui_aprsCount());
+                } else if (msg.keys & KEY_ENTER) {
+                    _ui_aprsSelect(ui_state.menu_selected);
+                    state.ui_screen = APRS_STATION;
+                }
+                break;
+            case APRS_STATION:
+                // Back to the list, on the same entry
+                if (msg.keys & (KEY_ESC | KEY_ENTER))
+                    state.ui_screen = APRS_STATIONS;
+                break;
+            case SETTINGS_APRS:
+                if (ui_state.edit_mode) {
+                    const uint16_t id = ui_aprsSettings[ui_state.menu_selected];
+                    if (msg.keys & (KEY_UP | KEY_RIGHT | KNOB_RIGHT))
+                        _ui_settingsListChange(id, true);
+                    else if (msg.keys & (KEY_DOWN | KEY_LEFT | KNOB_LEFT))
+                        _ui_settingsListChange(id, false);
+                    else if (msg.keys & (KEY_ENTER | KEY_ESC))
+                        ui_state.edit_mode = false;
+                } else if (msg.keys & KEY_ENTER) {
+                    ui_state.edit_mode = true;
+                } else if (msg.keys & (KEY_UP | KNOB_LEFT)) {
+                    _ui_menuUp(ui_aprsSettingsNum);
+                } else if (msg.keys & (KEY_DOWN | KNOB_RIGHT)) {
+                    _ui_menuDown(ui_aprsSettingsNum);
+                } else if (msg.keys & KEY_ESC) {
+                    _ui_menuBack(MENU_SETTINGS);
                 }
                 break;
 #endif
@@ -6549,8 +6609,14 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 _ui_usbFilesBack();
         }
 #endif
-#if defined(CONFIG_SMS_HISTORY) || defined(CONFIG_RTTY)
+#if defined(CONFIG_SMS_HISTORY) || defined(CONFIG_RTTY) || defined(CONFIG_APRS)
         const rtxStatus_t status = rtx_getCurrentStatus();
+#endif
+#ifdef CONFIG_APRS
+        if (status.aprsHeardGeneration != lastAprsHeardGeneration) {
+            lastAprsHeardGeneration = status.aprsHeardGeneration;
+            _ui_aprsHeard(&status.aprsHeard);
+        }
 #endif
 #ifdef CONFIG_RTTY
         // The UI owns the RTTY SMS sequence: advance it by the SMS sent
@@ -6972,6 +7038,18 @@ bool ui_updateGUI()
 #ifdef CONFIG_EVENT_LOG
         case LAST_HEARD:
             _ui_drawLastHeard(&ui_state);
+            break;
+#endif
+#ifdef CONFIG_APRS
+        case APRS_STATIONS:
+            _ui_drawAprsStations(&ui_state);
+            break;
+        case APRS_STATION:
+            _ui_drawAprsStation();
+            break;
+        case SETTINGS_APRS:
+            _ui_drawSettingsList(&ui_state, "APRS", ui_aprsSettings,
+                                 ui_aprsSettingsNum);
             break;
 #endif
 #ifdef CONFIG_M17_DEST

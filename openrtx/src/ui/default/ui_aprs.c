@@ -1,0 +1,164 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include <stdio.h>
+#include <string.h>
+#include "core/aprs_stations.h"
+#include "core/gps.h"
+#include "core/graphics.h"
+#include "core/settings_table.h"
+#include "core/utils.h"
+#include "interfaces/delays.h"
+#include "ui/ui_default.h"
+
+#define MS_PER_S 1000U
+#define S_PER_MIN 60U
+#define S_PER_HOUR 3600U
+#define METRES_PER_KM 1000U
+#define METRES_PER_100M 100U
+#define LINE_SIZE 40U
+#define MICRODEGREES 1000000L ///< Microdegrees in a degree.
+#define DECIMALS_DIVIDER 10L  ///< Microdegrees to the 5 decimals shown.
+
+static struct aprs_station_list stations; ///< Heard, newest first.
+static struct aprs_station shown;         ///< Station of the details screen.
+
+const uint16_t ui_aprsSettings[] = {
+    SETTING_APRS_DIGI,
+};
+
+const uint8_t ui_aprsSettingsNum = ARRAY_SIZE(ui_aprsSettings);
+
+void _ui_aprsHeard(const struct aprs_station *heard)
+{
+    struct aprs_station entry = *heard;
+    entry.heard = (uint32_t)getTick();
+    aprsStations_update(&stations, &entry);
+}
+
+size_t _ui_aprsCount(void)
+{
+    return stations.count;
+}
+
+void _ui_aprsSelect(const size_t index)
+{
+    shown = stations.stations[index];
+}
+
+static void printAge(char *buf, const size_t size, const uint32_t heard)
+{
+    const uint32_t s = ((uint32_t)getTick() - heard) / MS_PER_S;
+    if (s < S_PER_MIN)
+        snprintf(buf, size, "%lus", (unsigned long)s);
+    else if (s < S_PER_HOUR)
+        snprintf(buf, size, "%lum", (unsigned long)(s / S_PER_MIN));
+    else
+        snprintf(buf, size, "%luh", (unsigned long)(s / S_PER_HOUR));
+}
+
+static int getEntry(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index >= stations.count)
+        return -1;
+
+    sniprintf(buf, max_len, "%s", stations.stations[index].callsign);
+    return 0;
+}
+
+static int getValue(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index >= stations.count)
+        return -1;
+
+    printAge(buf, max_len, stations.stations[index].heard);
+    return 0;
+}
+
+void _ui_drawAprsStations(ui_state_t *ui_state)
+{
+    gfx_clearScreen();
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER, color_white,
+              "APRS stations");
+
+    if (stations.count == 0) {
+        gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
+                  color_white, "None heard yet");
+        return;
+    }
+
+    _ui_drawMenuListValue(ui_state, ui_state->menu_selected, getEntry,
+                          getValue);
+}
+
+static void printRange(char *buf, const size_t size)
+{
+    const gps_t *gps = &last_state.gps_data;
+
+    if (!shown.hasPosition) {
+        snprintf(buf, size, "No position");
+        return;
+    }
+
+    if (!gps_hasPosition(gps)) {
+        snprintf(buf, size, "No GPS fix");
+        return;
+    }
+
+    const uint32_t m = gps_distance(gps->latitude, gps->longitude,
+                                    shown.latitude, shown.longitude);
+    const uint16_t deg = gps_bearing(gps->latitude, gps->longitude,
+                                     shown.latitude, shown.longitude);
+    if (m < METRES_PER_KM)
+        snprintf(buf, size, "%lum %udeg", (unsigned long)m, deg);
+    else
+        snprintf(buf, size, "%lu.%lukm %udeg",
+                 (unsigned long)(m / METRES_PER_KM),
+                 (unsigned long)((m % METRES_PER_KM) / METRES_PER_100M), deg);
+}
+
+static void printCoordinate(char *buf, const size_t size,
+                            const int32_t microdegrees)
+{
+    const int32_t whole = microdegrees / (int32_t)MICRODEGREES;
+    int32_t fraction = microdegrees % (int32_t)MICRODEGREES;
+    if (fraction < 0)
+        fraction = -fraction;
+
+    const char *sign = ((microdegrees < 0) && (whole == 0)) ? "-" : "";
+    snprintf(buf, size, "%s%ld.%05ld", sign, (long)whole,
+             (long)(fraction / DECIMALS_DIVIDER));
+}
+
+void _ui_drawAprsStation(void)
+{
+    char line[LINE_SIZE];
+    char age[LINE_SIZE];
+
+    gfx_clearScreen();
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER, color_white,
+              "%s", shown.callsign);
+
+    printAge(age, sizeof(age), shown.heard);
+    gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_CENTER,
+              color_white, "Heard %s ago", age);
+
+    printRange(line, sizeof(line));
+    gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
+              color_white, "%s", line);
+
+    if (shown.hasPosition) {
+        char lat[LINE_SIZE / 2];
+        char lon[LINE_SIZE / 2];
+        printCoordinate(lat, sizeof(lat), shown.latitude);
+        printCoordinate(lon, sizeof(lon), shown.longitude);
+        gfx_print(layout.line3_pos, layout.line3_font, TEXT_ALIGN_CENTER,
+                  color_white, "%s %s", lat, lon);
+    }
+
+    gfx_print(layout.line4_pos, layout.line4_font, TEXT_ALIGN_CENTER,
+              color_white, "%s", shown.comment);
+}
