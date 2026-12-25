@@ -9,6 +9,10 @@
 #include "interfaces/radio.h"
 #include "rtx/OpMode_FM.hpp"
 #include "rtx/rtx.h"
+#include "core/state.h"
+#ifdef CONFIG_TONE_SEARCH
+#include "core/cps.h"
+#endif
 #ifdef CONFIG_FM_TX_MCU
 #include "core/audio_loop.h"
 #endif
@@ -56,6 +60,14 @@ OpMode_FM::OpMode_FM() : rfSqlOpen(false), sqlOpen(false), enterRx(true)
 #endif
     rxAudioPath = -1;
     txAudioPath = -1;
+    pttLatch_reset(&latch);
+    pttKeyed = false;
+#ifdef CONFIG_TONE_SEARCH
+    toneSearch_stop(&search);
+    search.index = 0;
+    searchReq  = 0;
+    searchSeen = 0;
+#endif
 #ifdef CONFIG_FM_TX_MCU
     micPath   = -1;
     mcuTx     = false;
@@ -77,6 +89,8 @@ void OpMode_FM::enable()
 #ifdef CONFIG_TONE_TAIL
     inTail    = false;
 #endif
+    pttLatch_reset(&latch);
+    pttKeyed  = false;
 }
 
 void OpMode_FM::disable()
@@ -96,7 +110,12 @@ void OpMode_FM::disable()
     sendTx = false;
 #endif
     audioPath_release(txAudioPath);
+#ifdef CONFIG_TONE_SEARCH
+    endSearch();
+#endif
     radio_disableRtx();
+    pttLatch_reset(&latch);
+    pttKeyed  = false;
     rfSqlOpen = false;
     sqlOpen   = false;
     enterRx   = false;
@@ -114,15 +133,35 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
     _setVolume();
     #endif
 
+    // The PTT through the toggle latch; TX disabled drops a latched TX
+    pttKeyed = pttLatch_update(&latch, platform_getPttStatus(),
+                               state.settings.pttToggle != 0,
+                               (uint32_t) getTick());
+    if((status->txDisable != 0) && (latch.latched != 0))
+    {
+        pttLatch_cancel(&latch);
+        pttKeyed = false;
+    }
+
     // RX logic
     if(status->opStatus == RX)
     {
         // RF squelch mechanism, with the hysteresis setting
         rfSqlOpen = rtx_squelchUpdate(status, rfSqlOpen);
 
+#ifdef CONFIG_TONE_SEARCH
+        // While searching the detector probes, the RF squelch alone opens
+        updateSearch();
+        const bool searching = (search.state != TONE_SEARCH_IDLE);
+#else
+        const bool searching = false;
+#endif
+
         // Local flags for current RF and tone squelch status
-        bool rfSql   = ((status->rxToneEn == 0) && (rfSqlOpen == true));
-        bool toneSql = ((status->rxToneEn == 1) && radio_checkRxDigitalSquelch());
+        bool rfSql   = (((status->rxToneEn == 0) || searching)
+                        && (rfSqlOpen == true));
+        bool toneSql = ((status->rxToneEn == 1) && (searching == false)
+                        && radio_checkRxDigitalSquelch());
         status->rxActivity = rfSql || toneSql;
 
         // Audio control
@@ -148,7 +187,7 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
     }
 
     // TX logic: the PTT, or a recording sent (the PTT wins and ends it)
-    const bool ptt = platform_getPttStatus();
+    const bool ptt = pttKeyed;
 #ifdef FM_SEND
     const bool send = !ptt && recorder_sending();
 #else
@@ -157,6 +196,9 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
     if((ptt || send) && (status->opStatus != TX) && (status->txDisable == 0))
     {
         audioPath_release(rxAudioPath);
+#ifdef CONFIG_TONE_SEARCH
+        endSearch();
+#endif
         radio_disableRtx();
 
 #ifdef CONFIG_FM_TX_MCU
@@ -185,6 +227,8 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
     if(!txKeyed() && (status->opStatus == TX))
         stopTx(status);
 #endif
+
+    checkTxEnd(status);
 
     // Led control logic
     switch(status->opStatus)
@@ -235,7 +279,7 @@ bool OpMode_FM::txKeyed()
     if (sendTx)
         return audioLoop_running();
 #endif
-    return platform_getPttStatus();
+    return pttKeyed;
 }
 
 bool OpMode_FM::startTxAudio(rtxStatus_t *const status, const bool send)
@@ -342,7 +386,7 @@ void OpMode_FM::updateTail(rtxStatus_t *const status)
     }
 
     // PTT again: tone and microphone back, the carrier never dropped
-    if(platform_getPttStatus())
+    if(pttKeyed)
     {
         radio_setToneTail(false);
         startTxAudio(status, false);
@@ -352,5 +396,74 @@ void OpMode_FM::updateTail(rtxStatus_t *const status)
 
     if(getTick() >= tailEnd)
         stopTx(status);
+}
+#endif
+
+void OpMode_FM::checkTxEnd(rtxStatus_t *const status)
+{
+    if(status->opStatus != TX)
+        return;
+
+    const uint16_t limitS = txTimer_limitS(state.settings.tx_timer);
+    const uint32_t endMs  = txTimer_endMs(limitS,
+                                          state.settings.txTimerEnd != 0,
+                                          latch.latched != 0);
+    const bool timeUp = (endMs != 0) && (rtx_txTimeMs() >= endMs);
+
+    if(timeUp || (status->txDisable != 0))
+    {
+        stopTx(status);
+        pttLatch_cancel(&latch);
+        pttKeyed = false;
+    }
+}
+
+#ifdef CONFIG_TONE_SEARCH
+void OpMode_FM::requestToneSearch(const bool run)
+{
+    const uint8_t count = (uint8_t) ((searchReq >> 1) + 1U);
+
+    searchReq = (uint8_t) ((count << 1) | (run ? 1U : 0U));
+}
+
+uint8_t OpMode_FM::toneSearchState(uint8_t *index) const
+{
+    *index = search.index;
+    return search.state;
+}
+
+void OpMode_FM::updateSearch()
+{
+    const uint8_t req = searchReq;
+
+    if(req != searchSeen)
+    {
+        searchSeen = req;
+        if((req & 1U) != 0)
+        {
+            toneSearch_start(&search, (uint32_t) getTick());
+            radio_probeRxCtcss(ctcss_tone[search.index]);
+        }
+        else
+        {
+            endSearch();
+        }
+    }
+
+    if(search.state == TONE_SEARCH_IDLE)
+        return;
+
+    const bool detected = radio_checkRxDigitalSquelch();
+    if(toneSearch_update(&search, rfSqlOpen, detected, (uint32_t) getTick()))
+        radio_probeRxCtcss(ctcss_tone[search.index]);
+}
+
+void OpMode_FM::endSearch()
+{
+    if(search.state == TONE_SEARCH_IDLE)
+        return;
+
+    toneSearch_stop(&search);
+    radio_probeRxCtcss(0);
 }
 #endif

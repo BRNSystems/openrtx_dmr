@@ -49,6 +49,8 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/cps.c',
                'openrtx/src/core/crc.c',
                'openrtx/src/core/dcs.c',
+               'openrtx/src/core/tone_search.c',
+               'openrtx/src/core/tx_timer.c',
                'openrtx/src/core/rssi.c',
                'openrtx/src/core/scope.c',
                'openrtx/src/core/foxhunt.c',
@@ -1753,6 +1755,15 @@ dcs_test = executable('dcs_test',
                      sources : unit_test_src + ['tests/unit/dcs.cpp'],
                      kwargs  : unit_test_opts)
 
+tx_timer_test = executable('tx_timer_test',
+                           sources : unit_test_src + ['tests/unit/tx_timer.cpp'],
+                           kwargs  : unit_test_opts)
+
+tone_search_test = executable('tone_search_test',
+                              sources : unit_test_src
+                                        + ['tests/unit/tone_search.cpp'],
+                              kwargs  : unit_test_opts)
+
 rssi_test = executable('rssi_test',
                       sources : unit_test_src + ['tests/unit/rssi.cpp'],
                       kwargs  : unit_test_opts)
@@ -1855,6 +1866,8 @@ test('SMS history Test', sms_history_test)
 test('OpMode heap Test', opmode_heap_test)
 test('TX power levels Test', tx_power_test)
 test('DCS Test', dcs_test)
+test('TX Timer and PTT Toggle Test', tx_timer_test)
+test('CTCSS Tone Search Test', tone_search_test)
 test('RSSI and Squelch Test', rssi_test)
 test('Band Scope Test', scope_test)
 test('GPS Distance Test', gps_distance_test)

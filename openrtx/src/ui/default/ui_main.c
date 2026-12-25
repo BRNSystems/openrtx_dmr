@@ -639,15 +639,12 @@ void _ui_drawVFOMiddleInput(ui_state_t* ui_state)
 }
 
 #ifdef CONFIG_TX_STATUS
-/* TX timer choices of settings_t.tx_timer, seconds; 0 is Off */
-static const uint16_t txTimerS[TX_TIMER_CHOICES] = { 0, 30, 60, 120, 180, 300 };
-
 /* Height of the TX timer bar along the top of the meter, pixels */
 #define TX_BAR_H 2
 
 uint16_t txstatus_timerS(const uint8_t index)
 {
-    return (index < TX_TIMER_CHOICES) ? txTimerS[index] : 0;
+    return txTimer_limitS(index);
 }
 
 /*

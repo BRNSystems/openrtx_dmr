@@ -286,6 +286,11 @@ typedef struct
             _reservedSc1   : 7;
     uint8_t usbSound       : 2,          // enum usbSound, USB sound card
             _reservedUs1   : 6;
+    uint8_t totAlert       : 2,          // enum totAlert, TX timer beep
+            txTimerEnd     : 1,          // The TX timer ends an FM over
+            pttToggle      : 1,          // FM: a short PTT press latches TX
+            toneSearchTx   : 1,          // Tone search sets the TX tone too
+            _reservedFs1   : 3;
 }
 __attribute__((packed)) settings_t;
 
@@ -472,6 +477,17 @@ enum usbSound
     USB_SOUND_RADIO,   ///< Records the received audio.
     USB_SOUND_MIC,     ///< Records the microphone.
     USB_SOUND_MODES,   ///< Number of choices, not a choice.
+};
+
+/**
+ * Beep before the TX timer runs out, settings_t.totAlert.
+ */
+enum totAlert
+{
+    TOT_ALERT_OFF = 0, ///< No beep.
+    TOT_ALERT_10S,     ///< 10 s before the end.
+    TOT_ALERT_30S,     ///< 30 s before the end.
+    TOT_ALERTS,        ///< Number of choices, not a choice.
 };
 
 enum gpsFormat
@@ -664,6 +680,11 @@ static const settings_t default_settings =
     0,                            // Band scope peak hold shown
     0,                            // not used
     USB_SOUND_RADIO,              // USB sound card records the radio
+    0,                            // not used
+    TOT_ALERT_OFF,                // No beep before the TX timer runs out
+    0,                            // TX timer only shown
+    0,                            // PTT held to transmit
+    0,                            // Tone search sets the RX tone only
     0,                            // not used
 };
 

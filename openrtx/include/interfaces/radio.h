@@ -100,6 +100,16 @@ bool radio_ookActive();
 void radio_setToneTail(const bool enable);
 
 /**
+ * Arm the RX CTCSS detector on a tone of a tone search, in place of the
+ * configured CTCSS tone or DCS code; radio_checkRxDigitalSquelch() then
+ * reports that tone. Only targets with CONFIG_TONE_SEARCH implement it.
+ *
+ * @param tone: CTCSS tone, 0.1 Hz, as in ctcss_tone[]; 0 ends the search
+ * and arms the configured detector again.
+ */
+void radio_probeRxCtcss(const uint16_t tone);
+
+/**
  * Retune the receiver to a frequency in the band it is in, and change
  * nothing else: the band scope calls it for each bin, where a full
  * radio_updateConfiguration() would cost too much time. Only targets with

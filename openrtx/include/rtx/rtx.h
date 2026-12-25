@@ -306,6 +306,23 @@ uint32_t rtx_txTimeMs();
 uint32_t rtx_txPower();
 
 /**
+ * Ask the FM mode to start a CTCSS tone search, or to end one, found or
+ * not. Applied by the rtx thread at its next FM update, in RX. Only on
+ * targets with CONFIG_TONE_SEARCH.
+ *
+ * @param run: true to start from the first tone, false to end it.
+ */
+void rtx_toneSearch(const bool run);
+
+/**
+ * State of the CTCSS tone search. Only on targets with CONFIG_TONE_SEARCH.
+ *
+ * @param index: filled with the index in ctcss_tone[] probed or found.
+ * @return the enum toneSearchState of core/tone_search.h.
+ */
+uint8_t rtx_toneSearchState(uint8_t *index);
+
+/**
  * Get what the M17 mode received: the BERT counters and the last station
  * heard. Read without a lock while the rtx thread may update them: a value
  * may be one frame old against another.

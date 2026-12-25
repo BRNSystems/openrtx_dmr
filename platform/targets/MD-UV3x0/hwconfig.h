@@ -135,6 +135,7 @@ extern const struct Adc adc1;
 #define CONFIG_DCS     /* DCS codes on FM, AT1846S CDCSS     */
 #define CONFIG_RSSI_CAL         /* Squelch in dBm, RSSI offsets     */
 #define CONFIG_TONE_TAIL        /* FM CTCSS/DCS tone tail         */
+#define CONFIG_TONE_SEARCH      /* FM CTCSS search, radio_probeRxCtcss() */
 #define CONFIG_BAND_SCOPE       /* Band scope, OpMode_Scope      */
 #define CONFIG_FOX_HUNT         /* Fox hunt screen, ui_foxhunt.c */
 #define CONFIG_BEEP_VOLUME      /* platform_setBeepVolume()      */

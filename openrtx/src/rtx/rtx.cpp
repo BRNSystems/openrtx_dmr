@@ -515,6 +515,18 @@ uint32_t rtx_txPower()
     return rtxStatus.txPower;
 }
 
+#ifdef CONFIG_TONE_SEARCH
+void rtx_toneSearch(const bool run)
+{
+    fmMode.requestToneSearch(run);
+}
+
+uint8_t rtx_toneSearchState(uint8_t *index)
+{
+    return fmMode.toneSearchState(index);
+}
+#endif
+
 rssi_t rtx_getRssi()
 {
     return rssi + rssiOffset;

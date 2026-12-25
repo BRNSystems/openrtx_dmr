@@ -46,6 +46,7 @@ static uint8_t txpwr_mid  = 0;                   // APC voltage for TX output po
 static uint8_t txpwr_hi   = 0;                   // APC voltage for TX output power control, high power
 static uint8_t rxModBias  = 0;                   // VCXO bias for RX
 static uint8_t txModBias  = 0;                   // VCXO bias for TX
+static uint16_t probeTone = 0;                   // Tone search CTCSS, 0 none
 
 static enum opstatus radioStatus;                // Current operating status
 
@@ -670,7 +671,7 @@ void radio_setOpmode(const enum opmode mode)
 
 bool radio_checkRxDigitalSquelch()
 {
-    if (config->rxToneType == TONE_CTCSS)
+    if ((probeTone != 0) || (config->rxToneType == TONE_CTCSS))
         return at1846s.rxCtcssDetected();
 
     return at1846s.rxCdcssDetected(config->rxToneType == TONE_DCS_INV);
@@ -688,6 +689,32 @@ void radio_disableAfOutput()
 {
     // Undocumented register, disable FM receive
     C6000.writeCfgRegister(0x26, 0xFE);
+}
+
+/*
+ * Arm the RX tone detector: on the tone of a tone search, else on the
+ * configured tone. Disarm it too, or a tone from the previous channel keeps
+ * reporting "tone squelch open" on a channel without one.
+ */
+static void armRxTone()
+{
+    // CTCSS detection alone: CDCSS detection is switched off with it
+    if (probeTone != 0)
+    {
+        at1846s.enableRxCtcss(probeTone);
+    }
+    else if(config->rxToneEn)
+    {
+        if (config->rxToneType == TONE_CTCSS)
+            at1846s.enableRxCtcss(config->rxTone);
+        else
+            at1846s.enableRxCdcss(dcs_word(config->rxTone),
+                                  config->rxToneType == TONE_DCS_INV);
+    }
+    else
+    {
+        at1846s.disableRxCtcss();
+    }
 }
 
 void radio_enableRx()
@@ -716,22 +743,14 @@ void radio_enableRx()
         gpio_setPin(UHF_LNA_EN);
     }
 
-    // Disarm the detector too, or a tone from the previous channel keeps
-    // reporting "tone squelch open" on a channel without one
-    if(config->rxToneEn)
-    {
-        if (config->rxToneType == TONE_CTCSS)
-            at1846s.enableRxCtcss(config->rxTone);
-        else
-            at1846s.enableRxCdcss(dcs_word(config->rxTone),
-                                  config->rxToneType == TONE_DCS_INV);
-    }
-    else
-    {
-        at1846s.disableRxCtcss();
-    }
-
+    armRxTone();
     radioStatus = RX;
+}
+
+void radio_probeRxCtcss(const uint16_t tone)
+{
+    probeTone = tone;
+    armRxTone();
 }
 
 void radio_enableTx()

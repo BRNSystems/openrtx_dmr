@@ -126,5 +126,8 @@ const stringsTable_t englishStrings =
     .noHelp            = "No help",
     .keyMap            = "Key map",
     .choices           = "Choices",
+    .txTimerEnd        = "Timer ends TX",
+    .totAlert          = "Timer alert",
+    .pttToggle         = "PTT toggle",
 };
 #endif  // ENGLISHSTRINGS_H

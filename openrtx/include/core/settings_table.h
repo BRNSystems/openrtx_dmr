@@ -263,6 +263,10 @@ enum settingId {
     SETTING_BATTERY_TRIM,
     SETTING_SCOPE_PEAKS_OFF,
     SETTING_USB_SOUND,
+    SETTING_TOT_ALERT,
+    SETTING_TX_TIMER_END,
+    SETTING_PTT_TOGGLE,
+    SETTING_TONE_SEARCH_TX,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 
