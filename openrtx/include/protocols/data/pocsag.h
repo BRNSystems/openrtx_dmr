@@ -57,7 +57,8 @@ bool pocsag_encode(uint32_t capcode, const char *message, uint8_t *output,
 
 /**
  * Find a sync codeword (either polarity) in a bit stream and decode the first
- * alphanumeric page addressed to the given RIC.
+ * page addressed to the given RIC: numeric (BCD digits) when the address
+ * function bits are 0, alphanumeric (7 bit ASCII) otherwise.
  *
  * @param input: bit stream, MSB of input[0] first.
  * @param size: size of input, in bytes.

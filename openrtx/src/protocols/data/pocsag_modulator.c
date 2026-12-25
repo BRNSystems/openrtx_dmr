@@ -98,6 +98,28 @@ size_t pocsag_modulator_generate(struct pocsag_modulator *modulator,
     return generated;
 }
 
+/// Bits the threshold averages over while waiting for a sync codeword.
+#define POCSAG_RX_FAST_BITS 8U
+/// Bits the threshold averages over during a frame (BCH words are balanced).
+#define POCSAG_RX_SLOW_BITS 64U
+/// The low-pass averages over this fraction of a bit (1/4).
+#define POCSAG_RX_SMOOTH_DIV 4U
+
+/*
+ * Largest n with 2^n <= value, at least 0.
+ */
+static uint8_t log2_floor(uint32_t value)
+{
+    uint8_t n = 0;
+
+    while (value > 1U) {
+        value >>= 1;
+        n++;
+    }
+
+    return n;
+}
+
 bool pocsag_demodulator_init(struct pocsag_demodulator *demodulator,
                              const uint32_t sample_rate, const uint16_t baud)
 {
@@ -106,10 +128,29 @@ bool pocsag_demodulator_init(struct pocsag_demodulator *demodulator,
         || ((uint32_t)baud >= sample_rate))
         return false;
 
+    const uint32_t samples_per_bit = sample_rate / baud;
+
     memset(demodulator, 0, sizeof(*demodulator));
     demodulator->sample_rate = sample_rate;
     demodulator->baud = baud;
+    demodulator->smooth_shift =
+        log2_floor(samples_per_bit / POCSAG_RX_SMOOTH_DIV);
+    demodulator->fast_shift = log2_floor(samples_per_bit * POCSAG_RX_FAST_BITS);
+    demodulator->slow_shift = log2_floor(samples_per_bit * POCSAG_RX_SLOW_BITS);
     return true;
+}
+
+static void start_capture(struct pocsag_demodulator *demodulator)
+{
+    const uint32_t word = demodulator->sync_shift;
+
+    memset(demodulator->frame, 0, sizeof(demodulator->frame));
+    demodulator->frame[0] = (uint8_t)(word >> 24);
+    demodulator->frame[1] = (uint8_t)(word >> 16);
+    demodulator->frame[2] = (uint8_t)(word >> 8);
+    demodulator->frame[3] = (uint8_t)word;
+    demodulator->capture_bits = 32U;
+    demodulator->capturing = true;
 }
 
 static void capture_bit(struct pocsag_demodulator *demodulator,
@@ -121,28 +162,66 @@ static void capture_bit(struct pocsag_demodulator *demodulator,
         if (demodulator->sync_bits < 32U)
             demodulator->sync_bits++;
 
-        if (demodulator->sync_bits == 32U) {
-            const int sync = pocsag_checkSync(demodulator->sync_shift);
-            if (sync != 0) {
-                demodulator->inverted = sync < 0;
-                demodulator->frame[0] = (uint8_t)(demodulator->sync_shift
-                                                  >> 24);
-                demodulator->frame[1] = (uint8_t)(demodulator->sync_shift
-                                                  >> 16);
-                demodulator->frame[2] = (uint8_t)(demodulator->sync_shift >> 8);
-                demodulator->frame[3] = (uint8_t)demodulator->sync_shift;
-                demodulator->capture_bits = 32U;
-                demodulator->capturing = true;
-            }
-        }
+        if ((demodulator->sync_bits == 32U)
+            && (pocsag_checkSync(demodulator->sync_shift) != 0))
+            start_capture(demodulator);
         return;
     }
 
     if (received_bit)
-        ((uint8_t *)demodulator->frame)[demodulator->capture_bits >> 3] |=
+        demodulator->frame[demodulator->capture_bits >> 3] |=
             (uint8_t)(1U << (7U - (demodulator->capture_bits & 7U)));
 
     demodulator->capture_bits++;
+}
+
+/*
+ * Low-pass one sample and take the mean off it.
+ *
+ * @return the sample relative to the threshold, Q8: negative below it.
+ */
+static int32_t centre(struct pocsag_demodulator *demodulator,
+                      const int16_t sample)
+{
+    const int32_t input = (int32_t)sample * 256;
+
+    if (!demodulator->primed) {
+        demodulator->smooth = input;
+        demodulator->mean = input;
+        demodulator->primed = 1;
+    }
+
+    demodulator->smooth += (input - demodulator->smooth)
+                        >> demodulator->smooth_shift;
+
+    const uint8_t shift = demodulator->capturing ? demodulator->slow_shift :
+                                                   demodulator->fast_shift;
+    demodulator->mean += (demodulator->smooth - demodulator->mean) >> shift;
+
+    return demodulator->smooth - demodulator->mean;
+}
+
+/*
+ * Follow the bit clock. The phase wraps at a bit boundary, where an edge
+ * belongs: the first edge sets the clock, later ones pull it half way, so
+ * a noise spike moves it less than a real edge does.
+ */
+static void track_edge(struct pocsag_demodulator *demodulator)
+{
+    const uint32_t rate = demodulator->sample_rate;
+
+    if (!demodulator->timing_locked) {
+        demodulator->bit_phase = 0U;
+        demodulator->integral = 0;
+        demodulator->timing_locked = 1;
+        return;
+    }
+
+    // How far the clock is from the edge, signed, half of it corrected
+    if (demodulator->bit_phase < (rate / 2U))
+        demodulator->bit_phase -= demodulator->bit_phase / 2U;
+    else
+        demodulator->bit_phase += (rate - demodulator->bit_phase) / 2U;
 }
 
 bool pocsag_demodulator_process(struct pocsag_demodulator *demodulator,
@@ -155,49 +234,41 @@ bool pocsag_demodulator_process(struct pocsag_demodulator *demodulator,
         || (message_capacity == 0U))
         return false;
 
-    const uint32_t frame_bits =
-        (uint32_t)(POCSAG_BATCH_COUNT * POCSAG_BATCH_BYTES * 8U);
+    const size_t frame_bits = sizeof(demodulator->frame) * 8U;
 
-    for (size_t sample = 0; sample < sample_count; sample++) {
-        const bool level = samples[sample] < 0;
+    for (size_t i = 0; i < sample_count; i++) {
+        const int32_t value = centre(demodulator, samples[i]);
+        const bool level = value < 0;
 
-        if (demodulator->timing_locked
-            && (level != demodulator->previous_level))
-            demodulator->bit_phase = demodulator->sample_rate / 2U;
-
-        demodulator->previous_level = level;
-        if (!demodulator->timing_locked) {
-            if (level != demodulator->level) {
-                demodulator->timing_locked = true;
-                demodulator->bit_phase = demodulator->sample_rate / 2U;
-                demodulator->previous_level = level;
-            }
-            demodulator->level = level;
-            continue;
-        }
-
-        demodulator->bit_phase += demodulator->baud;
-        if (demodulator->bit_phase >= demodulator->sample_rate) {
-            demodulator->bit_phase -= demodulator->sample_rate;
-            capture_bit(demodulator, level);
-
-            if (demodulator->capturing
-                && (demodulator->capture_bits >= frame_bits)) {
-                const bool decoded =
-                    pocsag_decode((const uint8_t *)demodulator->frame,
-                                  sizeof(demodulator->frame), POCSAG_ANY_RIC,
-                                  sender, message, message_capacity);
-                demodulator->capturing = false;
-                demodulator->capture_bits = 0U;
-                demodulator->sync_bits = 0U;
-                demodulator->sync_shift = 0U;
-                demodulator->timing_locked = false;
-                if (decoded)
-                    return true;
-            }
-        }
-
+        if (level != demodulator->level)
+            track_edge(demodulator);
         demodulator->level = level;
+
+        if (!demodulator->timing_locked)
+            continue;
+
+        // Integrate over the bit, decide at its end
+        demodulator->integral += value >> 8;
+        demodulator->bit_phase += demodulator->baud;
+        if (demodulator->bit_phase < demodulator->sample_rate)
+            continue;
+
+        demodulator->bit_phase -= demodulator->sample_rate;
+        const bool bit = demodulator->integral < 0;
+        demodulator->integral = 0;
+        capture_bit(demodulator, bit);
+        if (!demodulator->capturing || (demodulator->capture_bits < frame_bits))
+            continue;
+
+        const bool decoded =
+            pocsag_decode(demodulator->frame, sizeof(demodulator->frame),
+                          POCSAG_ANY_RIC, sender, message, message_capacity);
+        demodulator->capturing = 0;
+        demodulator->capture_bits = 0U;
+        demodulator->sync_bits = 0U;
+        demodulator->sync_shift = 0U;
+        if (decoded)
+            return true;
     }
 
     return false;

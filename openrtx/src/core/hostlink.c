@@ -39,6 +39,7 @@
 #include "core/ui.h"
 #include "core/utils.h"
 #include "protocols/data/cw.h"
+#include "protocols/data/pocsag.h"
 #include "protocols/data/dtmf.h"
 #include "rtx/rtx.h"
 #ifdef CONFIG_SSTV_RX
@@ -972,6 +973,30 @@ static int sendM17Sms(const uint8_t *text, const size_t len)
 }
 #endif
 
+#ifdef CONFIG_POCSAG
+/*
+ * A POCSAG page to a RIC: the POCSAG mode sends it at its baud rate, then
+ * the UI returns to the mode in use.
+ */
+static int sendPocsag(const uint32_t ric, const uint8_t *text,
+                      const size_t len)
+{
+    if ((ric > POCSAG_MAX_RIC) || (len > POCSAG_MAX_MESSAGE_LENGTH)
+        || (len >= sizeof(state.messengerText)))
+        return -EINVAL;
+
+    pthread_mutex_lock(&state_mutex);
+    memset(state.messengerText, 0x00, sizeof(state.messengerText));
+    memcpy(state.messengerText, text, len);
+    state.messengerDestination = ric;
+    state.smsReturnMode = state.channel.mode;
+    state.channel.mode = OPMODE_POCSAG;
+    state.smsTxRequest = SMS_TX_REQUEST_POCSAG;
+    channelChanged();
+    return 0;
+}
+#endif
+
 static int cmdSendSms(const uint8_t *arg, const size_t len)
 {
     if (len < 6)
@@ -996,6 +1021,10 @@ static int cmdSendSms(const uint8_t *arg, const size_t len)
 #ifdef CONFIG_M17
         case SMS_TRANSPORT_M17:
             return sendM17Sms(text, textLen);
+#endif
+#ifdef CONFIG_POCSAG
+        case SMS_TRANSPORT_POCSAG:
+            return sendPocsag(getLe32(arg + 1), text, textLen);
 #endif
         default:
             return -ENOTSUP;
