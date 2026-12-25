@@ -4466,10 +4466,12 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                                    ? input_isCharPressed(msg)
                                    : input_isNumberPressed(msg)) {
                         if (_ui_sms_callsignRecipient(ui_state.sms_transport))
-                            _ui_textInputKeypad(ui_state.new_sms_target, 9U,
+                            _ui_textInputKeypad(ui_state.new_sms_target,
+                                                SMS_TARGET_MAX,
                                                 msg, true);
                         else
-                            _ui_numInputKeypad(ui_state.new_sms_target, 9U,
+                            _ui_numInputKeypad(ui_state.new_sms_target,
+                                               SMS_TARGET_MAX,
                                                msg);
                     }
                 } else if (ui_state.edit_sms_text) {

@@ -313,6 +313,21 @@ static void drawLine(const point_t pos, const char *text)
                     theme_color(THEME_TEXT), _ui_lineWidth(), "%s", text);
 }
 
+void _ui_msgDrawField(const char *label, const char *text, const size_t max)
+{
+    char shown[MSG_LINE_SIZE];
+    const size_t len = strlen(text);
+
+    // A caret where the next character goes, while there is room for one
+    snprintf(shown, sizeof(shown), "%s%s", text, (len < max) ? "_" : "");
+    drawLine(layout.line2_pos, label);
+    _ui_printFittedTail(layout.line3_large_pos, layout.input_font,
+                        TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
+                        _ui_lineWidth(), shown);
+    gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), "%u/%u", (unsigned)len, (unsigned)max);
+}
+
 /* -- Contacts -------------------------------------------------------------- */
 
 void _ui_msgContacts(ui_state_t *ui_state)
@@ -1069,14 +1084,12 @@ bool _ui_msgDraw(ui_state_t *ui_state)
         case MSG_CONTACT_EDIT:
             drawTitle((v->editIndex >= 0) ? currentLanguage->msgEdit :
                                             currentLanguage->msgNewContact);
-            if (v->editField != EDIT_ROWS) {
-                const bool name = v->editField == EDIT_NAME;
-                drawLine(layout.line2_pos,
-                         name ? currentLanguage->msgName :
-                                _ui_msgAddressLabel(v->edit.transport));
-                gfx_print(layout.line3_large_pos, layout.input_font,
-                          TEXT_ALIGN_CENTER, theme_color(THEME_TEXT), "%s",
-                          name ? v->edit.name : v->edit.address);
+            if (v->editField == EDIT_NAME) {
+                _ui_msgDrawField(currentLanguage->msgName, v->edit.name,
+                                 MSG_NAME_SIZE - 1U);
+            } else if (v->editField == EDIT_ADDRESS) {
+                _ui_msgDrawField(_ui_msgAddressLabel(v->edit.transport),
+                                 v->edit.address, MSG_ADDRESS_SIZE - 1U);
             } else {
                 _ui_drawMenuListValue(ui_state, ui_state->menu_selected,
                                       editRow, editValue);
