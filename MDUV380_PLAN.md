@@ -10,13 +10,22 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- waiting: your OK to flash the field-tools merge, then retest a 5 s Codec2 memo with
-  no PC reading the port, radio recording, USB plug during playback, F1
+- 4b USB sound card stage 1 (recording) merged (01476dd6): waiting for the
+  radio to answer again so it can be flashed, then `arecord` on the PC
+- agent: 8 on-radio help (help page per menu entry, key map)
+- waiting: radio checks (Telegram): USB plug during playback, F1 keys,
+  GPS formats and trip, battery trim, Bootloader entry, scope keys 2/5
 - waiting: measure the low power levels (dummy load + meter, your hands)
-- field-tools (16) merged: check formats vs a phone GPS, trip start
-- next: 4b USB sound card, 5 pager-ook
+- next: 4b stage 2 (playback: speaker in RX, TX with PTT), 5 pager-ook
 
 ## Done (merged onto mduv3x0p)
+- usb-sound stage 1 (01476dd6, 4b): composite serial port + UAC1 48 kHz
+  mono recording of the radio or the mic, setting `storage.usb_sound`;
+  settings test catches a setter falling into the next case
+- scope-scan (2f4588ef, 17): span presets (key 5), re-centre on the
+  strongest (key 2), `scope_peaks_off`; open: listen on capture, scan lists
+- ui-safety (051947d9, 18): battery trim, build date on Info, Settings >
+  Bootloader; open: volume lock, PIN, blackout, canned messages
 - assert-log (953c035e): a failed assert() logs file:line in `rtxctl crash`
 - key-assign (27ef71d1, 12b): side button F1 short/long actions,
   Settings > Accessibility, `ui.key_f1`, `ui.key_f1_long`

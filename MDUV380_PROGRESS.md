@@ -16,6 +16,12 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   out of the hidden `~/.claude/plans/` draft on 2026-12-25); update it
   whenever a branch finishes.
 
+- **USB sound card (2026-12-25):** `mduv3x0p` at `01476dd6`: stage 1
+  (recording over UAC1) merged, not yet flashed: the radio stopped
+  answering the host link; a background watch flashes it when it is in
+  DFU. Test: `arecord -l`, `arecord -D hw:N -f S16_LE -r 48000 -c 1`.
+  Also merged: ui-safety (18), scope-scan (17). Agent on 8 (help).
+
 - **USB storm fixed (2026-12-25):** `mduv3x0p` at `a6c153b6`. Codec2
   memos lost seconds: the ST USB driver left the TX FIFO empty interrupt
   on while the PC did not read the port, starving all threads (also the
