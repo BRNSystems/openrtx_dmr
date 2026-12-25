@@ -63,8 +63,8 @@ TEST_CASE("AX.25 AFSK modulator rejects an undersized frame buffer",
 
 TEST_CASE("AX.25 AFSK receiver finds arbitrary sample phase", "[ax25][afsk]")
 {
-    const struct ax25_address destination = { { "APRS" }, 0U };
-    const struct ax25_address source = { { "N0CALL" }, 7U };
+    const struct ax25_address destination = { { "APRS" }, 0U, false };
+    const struct ax25_address source = { { "N0CALL" }, 7U, false };
     const uint8_t information[] = { '!', '>' };
     uint8_t frame[128] = {};
     size_t frameBits = 0U;
@@ -93,8 +93,8 @@ TEST_CASE("AX.25 AFSK receiver finds arbitrary sample phase", "[ax25][afsk]")
         const size_t count = std::min((size_t)480U, samples.size() - offset);
         if (ax25_afsk_decoder_process(
                 &decoder, samples.data() + offset, count, &decodedDestination,
-                &decodedSource, decodedInformation, sizeof(decodedInformation),
-                &decodedLength)) {
+                &decodedSource, nullptr, decodedInformation,
+                sizeof(decodedInformation), &decodedLength)) {
             found = true;
             break;
         }
@@ -112,8 +112,8 @@ TEST_CASE("AX.25 AFSK receiver finds arbitrary sample phase", "[ax25][afsk]")
 TEST_CASE("AX.25 AFSK receiver decodes de-emphasised 8 kHz audio upsampled",
           "[ax25][afsk]")
 {
-    const struct ax25_address destination = { { "APRS" }, 0U };
-    const struct ax25_address source = { { "N0CALL" }, 7U };
+    const struct ax25_address destination = { { "APRS" }, 0U, false };
+    const struct ax25_address source = { { "N0CALL" }, 7U, false };
     const uint8_t information[] = { '!', '>', 'T', 'A', 'P' };
     uint8_t frame[128] = {};
     size_t frameBits = 0U;
@@ -143,8 +143,8 @@ TEST_CASE("AX.25 AFSK receiver decodes de-emphasised 8 kHz audio upsampled",
         const size_t count = std::min((size_t)480U, samples.size() - offset);
         if (ax25_afsk_decoder_process(
                 &decoder, samples.data() + offset, count, &decodedDestination,
-                &decodedSource, decodedInformation, sizeof(decodedInformation),
-                &decodedLength)) {
+                &decodedSource, nullptr, decodedInformation,
+                sizeof(decodedInformation), &decodedLength)) {
             found = true;
             break;
         }

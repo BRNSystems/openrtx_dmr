@@ -16,21 +16,30 @@ extern "C" {
 #endif
 
 #define AX25_CALLSIGN_LENGTH 6U
-#define AX25_MAX_PATH 2U
+#define AX25_MAX_PATH 8U     ///< Digipeater addresses AX.25 allows.
+#define AX25_SSID_MASK 0x0FU ///< SSIDs are 0 to 15.
 #define AX25_AFSK_PHASE_COUNT 20U
 #define AX25_AFSK_MAX_FRAME_BITS 4096U
 
 struct ax25_address {
-    char callsign[AX25_CALLSIGN_LENGTH + 1U];
-    uint8_t ssid;
+    char callsign[AX25_CALLSIGN_LENGTH + 1U]; ///< Callsign, NUL terminated.
+    uint8_t ssid;                             ///< SSID, 0 to 15.
+    bool repeated; ///< H bit: a digipeater address already used.
+};
+
+/** Digipeater path of a frame. */
+struct ax25_path {
+    struct ax25_address address[AX25_MAX_PATH]; ///< Digipeaters, in order.
+    size_t length;                              ///< Addresses used.
 };
 
 /**
  * Encode an AX.25 UI frame with LSB-first HDLC bit packing.
  *
  * The output includes one opening and one closing 0x7E flag; bit stuffing is
- * applied to the address/control/PID/information/FCS body only. At most two
- * digipeater path addresses are supported.
+ * applied to the address/control/PID/information/FCS body only. At most
+ * AX25_MAX_PATH digipeater addresses are supported; their `repeated` flag
+ * sets the H bit.
  *
  * @return true on success.
  */
@@ -94,23 +103,28 @@ size_t ax25_modulator_generate(struct ax25_modulator *modulator,
 bool ax25_afsk_decoder_init(struct ax25_afsk_decoder *decoder,
                             uint32_t sample_rate);
 
-/** Decode one audio block, returning true when a valid UI frame is recovered. */
+/**
+ * Decode one audio block, returning true when a valid UI frame is recovered.
+ * `path`, when not NULL, receives the digipeater path of the frame.
+ */
 bool ax25_afsk_decoder_process(struct ax25_afsk_decoder *decoder,
                                const int16_t *samples, size_t sample_count,
                                struct ax25_address *destination,
                                struct ax25_address *source,
-                               uint8_t *information,
+                               struct ax25_path *path, uint8_t *information,
                                size_t information_capacity,
                                size_t *information_length);
 
 /**
  * Decode one packed LSB-first AX.25 UI frame, including its opening/closing
- * flags and bit-stuffed body. `information_length` receives the payload size.
+ * flags and bit-stuffed body. `information_length` receives the payload size
+ * and `path`, when not NULL, the digipeater path.
  */
 bool ax25_decode_ui(const uint8_t *frame, size_t frame_capacity,
                     size_t frame_bits, struct ax25_address *destination,
-                    struct ax25_address *source, uint8_t *information,
-                    size_t information_capacity, size_t *information_length);
+                    struct ax25_address *source, struct ax25_path *path,
+                    uint8_t *information, size_t information_capacity,
+                    size_t *information_length);
 
 #ifdef __cplusplus
 }

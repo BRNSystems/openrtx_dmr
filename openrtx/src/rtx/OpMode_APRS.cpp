@@ -277,7 +277,7 @@ void OpMode_APRS::updateRx(rtxStatus_t *const status)
     uint8_t information[APRS_POSITION_MAX_LENGTH + 1U];
     size_t informationLength = 0U;
     if (!ax25_afsk_decoder_process(decoder.get(), block.data, block.len,
-                                   &destination, &source, information,
+                                   &destination, &source, nullptr, information,
                                    sizeof(information), &informationLength))
         return;
 

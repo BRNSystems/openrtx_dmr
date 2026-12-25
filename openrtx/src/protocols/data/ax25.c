@@ -12,6 +12,7 @@
 #define AX25_PID_NO_LAYER3 0xF0U
 #define AX25_FLAG 0x7EU
 #define AX25_MAX_INFORMATION 256U
+#define AX25_SSID_REPEATED 0x80U ///< H bit of a digipeater address.
 
 static bool valid_address(const struct ax25_address *address)
 {
@@ -53,8 +54,10 @@ static void encode_address(uint8_t *frame, size_t *position,
         frame[(*position)++] = (uint8_t)character << 1;
     }
 
-    frame[(*position)++] = (uint8_t)(0x60U | (address->ssid << 1)
-                                     | (last ? 1U : 0U));
+    frame[(*position)++] =
+        (uint8_t)(0x60U | (address->ssid << 1)
+                  | (address->repeated ? AX25_SSID_REPEATED : 0U)
+                  | (last ? 1U : 0U));
 }
 
 static bool append_bit(uint8_t *output, const size_t capacity,
@@ -104,14 +107,15 @@ static bool decode_address(const uint8_t *frame, const size_t length,
 
     const uint8_t ssid = frame[(*position)++];
     address->ssid = (ssid >> 1) & 0x0FU;
+    address->repeated = (ssid & AX25_SSID_REPEATED) != 0U;
     *last = (ssid & 1U) != 0U;
     return true;
 }
 
 bool ax25_decode_ui(const uint8_t *frame, const size_t frame_capacity,
                     const size_t frame_bits, struct ax25_address *destination,
-                    struct ax25_address *source, uint8_t *information,
-                    const size_t information_capacity,
+                    struct ax25_address *source, struct ax25_path *path,
+                    uint8_t *information, const size_t information_capacity,
                     size_t *information_length)
 {
     if ((information_length != NULL) && (information_capacity > 0U))
@@ -167,14 +171,18 @@ bool ax25_decode_ui(const uint8_t *frame, const size_t frame_capacity,
         || !decode_address(decoded, decoded_length, &position, source, &last))
         return false;
 
-    uint8_t addressCount = 2U;
+    // On the destination and the source that bit is the C bit, not H
+    destination->repeated = false;
+    source->repeated = false;
+
+    struct ax25_path decodedPath;
+    decodedPath.length = 0U;
     while (!last) {
-        struct ax25_address path;
-        if (addressCount >= 2U + AX25_MAX_PATH
-            || !decode_address(decoded, decoded_length, &position, &path,
-                               &last))
+        if (decodedPath.length >= AX25_MAX_PATH
+            || !decode_address(decoded, decoded_length, &position,
+                               &decodedPath.address[decodedPath.length], &last))
             return false;
-        addressCount++;
+        decodedPath.length++;
     }
 
     if ((position + 4U) > decoded_length
@@ -193,6 +201,8 @@ bool ax25_decode_ui(const uint8_t *frame, const size_t frame_capacity,
 
     memcpy(information, decoded + position, payload_length);
     *information_length = payload_length;
+    if (path != NULL)
+        *path = decodedPath;
     return true;
 }
 
