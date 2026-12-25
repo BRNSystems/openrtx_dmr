@@ -126,6 +126,13 @@ extern const struct Adc adc1;
  * debug builds printf shares the port, its text between the link's frames.
  */
 #define CONFIG_HOSTLINK
+
+/* Name of the radio on USB (usbd_desc.c) */
+#ifdef PLATFORM_MDUV3x0P
+#define CONFIG_USB_PRODUCT "OpenRTX MD-UV380 Plus"
+#else
+#define CONFIG_USB_PRODUCT "OpenRTX MD-UV380"
+#endif
 #define CONFIG_CPS_EDIT
 #define CONFIG_BOOTLOADER_ENTRY /* Reboot into DFU, platform.c */
 #define CONFIG_CRASH_LOG        /* Last crash, crash_log.h        */
