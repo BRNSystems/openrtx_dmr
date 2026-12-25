@@ -34,6 +34,7 @@ The protocol is described in openrtx/include/core/hostlink.h. Examples:
     rtxctl.py sstv-status
     rtxctl.py sstv-save picture.png --wait
     rtxctl.py sstv-settings --speaker on
+    rtxctl.py sstv-send --file photo.png
     rtxctl.py sstv-settings --save on --keep 20
     rtxctl.py sstv-list
     rtxctl.py sstv-save picture.png --saved latest
@@ -143,6 +144,8 @@ SSTV_OP_ROW = 0x01
 SSTV_OP_GET_SETTINGS = 0x02
 SSTV_OP_SET_SETTINGS = 0x03
 SSTV_OP_SAVE_STATUS = 0x04
+SSTV_OP_SEND = 0x05
+SSTV_TX_PATH = "/msg/sstv_tx.bmp"
 SSTV_SAVE_MODES = ["off", "on", "full"]
 SSTV_KEEPS = [5, 10, 20, 50, 100]
 SSTV_DIR = "/sstv"
@@ -2612,6 +2615,38 @@ def cmd_sstv_save(link: Link, args) -> None:
     print(f"{args.file}: {status.describe()}")
 
 
+def bitmap_bytes(local: Path) -> bytes:
+    """A bitmap of a local picture: a .bmp as it is, any other format
+    converted with Pillow."""
+    if local.suffix.lower() == ".bmp":
+        return local.read_bytes()
+    try:
+        from PIL import Image
+    except ImportError as err:
+        raise LinkError("only .bmp files without Pillow (pip install pillow)"
+                        ) from err
+    import io as _io
+    out = _io.BytesIO()
+    image = Image.open(local).convert("RGB")
+    image.thumbnail((320, 256))
+    image.save(out, format="BMP")
+    return out.getvalue()
+
+
+def cmd_sstv_send(link: Link, args) -> None:
+    """Send a picture over SSTV (Martin M1), from the radio's files or a
+    local one uploaded first."""
+    path = args.path
+    if args.file:
+        path = path or SSTV_TX_PATH
+        fs_parent(link, path)
+        fs_put(link, path, bitmap_bytes(Path(args.file)))
+    if not path:
+        raise LinkError("give the radio's path, or --file")
+    link.command(CMD_SSTV, bytes([SSTV_OP_SEND]) + fs_path(path))
+    print(f"sending {path} over SSTV (about 2 minutes)")
+
+
 def cmd_sstv_settings(link: Link, args) -> None:
     speaker, screen = sstv_settings(link)
     saver = sstv_saver_settings(link)
@@ -2954,6 +2989,15 @@ def fs_mkdir(link, path: str) -> None:
     link.command(CMD_FS_MKDIR, fs_path(path), timeout=FS_TIMEOUT_S)
 
 
+def fs_parent(link, path: str) -> None:
+    """Create the directory a file goes in, if it is missing."""
+    try:
+        fs_mkdir(link, path.rsplit("/", 1)[0])
+    except LinkError as err:
+        if err.status != -EEXIST:
+            raise
+
+
 def fs_format(link) -> None:
     link.command(CMD_FS_FORMAT, FS_FORMAT_WORD, timeout=FS_TIMEOUT_S)
 
@@ -3052,11 +3096,7 @@ def cmd_userdb_build(link, args) -> None:
 
 def userdb_import(link, data: bytes) -> None:
     """Copy the database to the radio and read it back."""
-    try:
-        fs_mkdir(link, USERDB_PATH.rsplit("/", 1)[0])
-    except LinkError as err:
-        if err.status != -EEXIST:
-            raise
+    fs_parent(link, USERDB_PATH)
     fs_put(link, USERDB_PATH, data)
     if fs_read(link, USERDB_PATH) != data:
         raise LinkError(f"{USERDB_PATH} reads back different")
@@ -3842,6 +3882,12 @@ def build_parser() -> argparse.ArgumentParser:
                    help="save the screen even if the picture is not shown")
     p.add_argument("--height", type=int, default=128, help="screen height")
     p.set_defaults(func=cmd_sstv_save)
+    p = sub.add_parser("sstv-send", help="send a picture over SSTV")
+    p.add_argument("path", nargs="?", default="",
+                   help="bitmap on the radio, e.g. /sstv/00001_x.bmp")
+    p.add_argument("--file", help="local picture to upload and send")
+    p.set_defaults(func=cmd_sstv_send)
+
     p = sub.add_parser("sstv-settings", help="show or set the SSTV settings")
     p.add_argument("--speaker", choices=["on", "off"],
                    help="received audio on the speaker")
