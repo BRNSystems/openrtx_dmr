@@ -126,13 +126,14 @@ void W25Qx_sleep(const struct nvmDevice *dev)
     spi_release(cfg->spi);
 }
 
-static int nvm_api_readSecReg(const struct nvmDevice *dev, uint32_t address, void *data, size_t len)
+static int nvm_api_readSecReg(const struct nvmDevice *dev, uint32_t address,
+                              void *data, size_t len)
 {
     const struct W25QxCfg *cfg = (const struct W25QxCfg *) dev->priv;
-    const size_t offset = (address + len) & 0x0FFF;
+    const size_t offset = (address & 0xFF) + len;
 
     // Avoid wrap-around when reading
-    if(offset > 0xFF)
+    if (offset > 0x100)
         return -EINVAL;
 
     const uint8_t command[] =
