@@ -1944,6 +1944,14 @@ m17_replay_tool = executable('m17_replay_tool',
                              dependencies        : [sdl_dep, threads_dep, codec2_dep, littlefs_dep],
                              link_args           : linux_l_args)
 
+m17_signal_tool = executable('m17_signal_tool',
+                             sources             : unit_test_src + m17_signal_src + ['tests/platform/m17_signal_tool.cpp'],
+                             c_args              : linux_c_args,
+                             cpp_args            : linux_cpp_args,
+                             include_directories : m17_replay_inc,
+                             dependencies        : [sdl_dep, threads_dep, codec2_dep, littlefs_dep],
+                             link_args           : linux_l_args)
+
 m17_replay_test_opts = unit_test_opts + {'include_directories' : m17_replay_inc,
                                          'cpp_args' : linux_cpp_args +
       ['-DREPLAY_ASSET_DIR="' + meson.project_source_root() / 'tests/unit/assets' + '"']}

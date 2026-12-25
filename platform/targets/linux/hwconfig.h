@@ -109,6 +109,12 @@ enum Mod17Flags {
 #define CONFIG_SMS_HISTORY
 #define CONFIG_SMS_FILE
 
+/* Receive from the RX audio file, /tmp/baseband.raw: SSTV pictures, saved */
+#define CONFIG_DATA_RX
+#define CONFIG_RTTY
+#define CONFIG_SSTV_RX
+#define CONFIG_SSTV_SAVE
+
 #ifdef __cplusplus
 }
 #endif
