@@ -22,9 +22,16 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
     build_all unconfirmed, no clang-format. **Host-link command 0x6C
     clashes with KISS (merged): renumber before merging.** It also
     changed the `rtxctl file-send/file-recv` wire format: check both.
-  - `companion-app`: web app (Web Serial) + `rtxctl serve`, audio panel;
-    state as the agent left it (WIP commit).
-  - `audio-rate`: 8/16 kHz setting; state as the agent left it (WIP).
+  - `companion-app` (WIP f3e55126): web app (Web Serial) + `rtxctl serve
+    [--app]`, checked against the emulator in headless Chromium: status,
+    screen + keypad, settings, files, scope, PTT behind "Allow transmit",
+    Audio panel. Open: README, codeplug write-back (0 rows), recordings
+    playback and "Send file" untested, test_companion.py not in build_all.
+  - `audio-rate` (WIP 25de059e): audio_rate 8/16 kHz, core/audio_rate
+    (triangle FIR, x6/x3), WAV at its real rate, TX stays 8 kHz. build_all:
+    2 unit tests fail (see build_logs/check/test.log), no clang-format,
+    recorder time estimate not 16 kHz aware, recorder queue 2048 -> 4096 B
+    (check CCM). Then measure mic/RX/speaker bandwidth on the radio.
   Next steps: convert `default_settings` in settings.h to designated
   initializers (positional defaults shifted fields twice in merges), then
   merge the waiting branches one by one, flash, radio checks.
