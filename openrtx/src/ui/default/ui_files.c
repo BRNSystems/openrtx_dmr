@@ -16,6 +16,10 @@
 #include "core/fs_path.h"
 #include "core/graphics.h"
 #include "core/input.h"
+#ifdef CONFIG_VOICE_RECORDER
+#include "core/rec_file.h"
+#include "core/recorder.h"
+#endif
 #include "core/state.h"
 #include "core/voicePromptUtils.h"
 #include "ui/ui_default.h"
@@ -32,7 +36,7 @@
 enum filesView {
     FILES_LIST = 0, ///< The directory.
     FILES_ACTIONS,  ///< What to do with the selected entry.
-    FILES_CONFIRM,  ///< Delete the selected entry?
+    FILES_CONFIRM,  ///< Delete or send the selected entry?
     FILES_RENAME,   ///< Its new name, typed.
     FILES_TEXT,     ///< A page of the selected file.
     FILES_EDIT,     ///< The selected file in the editor, ui_editor.c.
@@ -49,6 +53,8 @@ enum filesAction {
     FILES_ACTION_EDIT,     ///< Change a text file.
     FILES_ACTION_NEW_FILE, ///< Create a file in the directory and edit it.
     FILES_ACTION_NEW_DIR,  ///< Create a directory in the directory.
+    FILES_ACTION_PLAY,     ///< Play a recording to the speaker.
+    FILES_ACTION_SEND,     ///< Send a recording over the air.
 };
 
 /**
@@ -76,6 +82,7 @@ struct fileBrowser {
     uint8_t actionCount;                 ///< Entries of actions.
     uint8_t action;                      ///< Action selected.
     uint8_t nameFor;                     ///< enum filesAction of the name.
+    uint8_t confirmFor;                  ///< enum filesAction confirmed.
     uint8_t backHead;                    ///< Next slot of pageBack.
     uint8_t backCount;                   ///< Offsets in pageBack.
     uint8_t pixelShift;                  ///< Smooth scroll: rows' offset.
@@ -112,6 +119,7 @@ static const char *const actionNames[] = {
     [FILES_ACTION_VIEW] = "View",         [FILES_ACTION_RENAME] = "Rename",
     [FILES_ACTION_DELETE] = "Delete",     [FILES_ACTION_EDIT] = "Edit",
     [FILES_ACTION_NEW_FILE] = "New file", [FILES_ACTION_NEW_DIR] = "New folder",
+    [FILES_ACTION_PLAY] = "Play",         [FILES_ACTION_SEND] = "Send (TX)",
 };
 
 static void textArea(struct textArea *area)
@@ -310,6 +318,19 @@ static void enterDir(struct fileBrowser *fb)
 }
 
 /*
+ * A file the recorder plays and sends.
+ */
+static bool isRecording(const struct fsInfo *row)
+{
+#ifdef CONFIG_VOICE_RECORDER
+    return (row->type == FS_TYPE_FILE) && recFile_isRecording(row->name);
+#else
+    (void)row;
+    return false;
+#endif
+}
+
+/*
  * The actions of the selected entry. Files and folders are created from
  * the rows at the top of the list.
  */
@@ -321,7 +342,10 @@ static void openActions(struct fileBrowser *fb)
         return;
 
     fb->actionCount = 0;
-    if (row->type == FS_TYPE_FILE) {
+    if (isRecording(row)) {
+        fb->actions[fb->actionCount++] = FILES_ACTION_PLAY;
+        fb->actions[fb->actionCount++] = FILES_ACTION_SEND;
+    } else if (row->type == FS_TYPE_FILE) {
         fb->actions[fb->actionCount++] = FILES_ACTION_VIEW;
         if (!_ui_isImage(row->name))
             fb->actions[fb->actionCount++] = FILES_ACTION_EDIT;
@@ -626,9 +650,44 @@ static void doAction(ui_state_t *ui_state, struct fileBrowser *fb)
             startRename(ui_state, fb);
             break;
         case FILES_ACTION_DELETE:
+        case FILES_ACTION_SEND:
+            fb->confirmFor = fb->actions[fb->action];
             fb->view = FILES_CONFIRM;
             break;
+#ifdef CONFIG_VOICE_RECORDER
+        case FILES_ACTION_PLAY: {
+            int ret = selectedPath(fb);
+            if (ret == 0)
+                ret = recorder_play(fb->entry);
+            fb->view = FILES_LIST;
+            if (ret < 0) {
+                _ui_recorderErrorText(fb->error, ret);
+                fb->hasError = true;
+            }
+            break;
+        }
+#endif
     }
+}
+
+/*
+ * Send the selected recording, once confirmed: the recorder asks the rtx
+ * thread for the transmission.
+ */
+static void sendSelected(struct fileBrowser *fb)
+{
+#ifdef CONFIG_VOICE_RECORDER
+    int ret = selectedPath(fb);
+
+    if (ret == 0)
+        ret = recorder_send(fb->entry);
+    if (ret < 0) {
+        _ui_recorderErrorText(fb->error, ret);
+        fb->hasError = true;
+    }
+#else
+    (void)fb;
+#endif
 }
 
 static void deleteSelected(struct fileBrowser *fb)
@@ -787,7 +846,10 @@ bool _ui_filesKey(ui_state_t *ui_state, const kbd_msg_t msg)
         case FILES_CONFIRM:
             if (msg.keys & KEY_ENTER) {
                 fb->view = FILES_LIST;
-                deleteSelected(fb);
+                if (fb->confirmFor == FILES_ACTION_SEND)
+                    sendSelected(fb);
+                else
+                    deleteSelected(fb);
             } else if (msg.keys & KEY_ESC) {
                 fb->view = FILES_LIST;
             }
@@ -980,7 +1042,7 @@ static void drawConfirm(const struct fileBrowser *fb)
     const struct fsInfo *row = selectedRow(fb);
 
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER, color_white,
-              "Delete");
+              "%s", actionNames[fb->confirmFor]);
     _ui_printFitted(layout.line2_pos, layout.menu_font, TEXT_ALIGN_CENTER,
                     color_white, _ui_lineWidth(), "%s?", row->name);
     gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
