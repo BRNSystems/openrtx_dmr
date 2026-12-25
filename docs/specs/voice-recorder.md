@@ -64,8 +64,9 @@ format, the buffer and the thread are our own design on top of `core/fs.h`,
   2) any recording is decoded to MCU to transmitter.
   - A playback path is SOURCE_MCU to SINK_SPK at PRIO_PROMPT: while it plays,
     received audio of the same speaker is held back by the audio path rules.
-  - **RX stops playback** (setting, on): a signal (`rtx_rxActivity()`) ends
-    the playback. In DMR a new call always ends it, as the DMR OpMode
+  - **RX stops playback** (setting, on): a signal (`rtx_rxActivity()`) that
+    starts during the playback ends it; one already there when the playback
+    began (an FM squelch left open) does not. In DMR a new call always ends it, as the DMR OpMode
     restarts its decoder for each call.
   - Transmitting, or a mode change, always ends playback first.
   - An AMBE+2 file does not play in DMR2 mode: there the DMR codec holds the
