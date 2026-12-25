@@ -286,9 +286,12 @@ static void announceMenuItemIfNeeded(char* name, char* value, bool editMode)
     vp_play();
 }
 
+#define ELLIPSIS "..." ///< Ends an entry cut to fit.
+
 /*
  * Print a menu entry cut to maxWidth pixels, in the menu font: entries of a
- * list keep one font, so they are cut rather than shrunk.
+ * list keep one font, so they are cut rather than shrunk, and a cut entry
+ * ends with an ellipsis.
  */
 static void printMenuText(const point_t pos, const textAlign_t align,
                           const color_t color, const uint16_t maxWidth,
@@ -296,11 +299,24 @@ static void printMenuText(const point_t pos, const textAlign_t align,
 {
     char buf[MAX_ENTRY_LEN];
     size_t len = gfx_fitText(layout.menu_font, text, maxWidth);
+    const bool cut = text[len] != '\0';
 
-    if (len >= sizeof(buf))
-        len = sizeof(buf) - 1;
+    if (cut) {
+        const uint16_t dots = gfx_getTextWidth(layout.menu_font, ELLIPSIS);
+        len = (maxWidth > dots) ?
+                  gfx_fitText(layout.menu_font, text, maxWidth - dots) :
+                  0;
+        // No space before the dots
+        while ((len > 0) && (text[len - 1] == ' '))
+            len--;
+    }
+
+    if (len > (sizeof(buf) - sizeof(ELLIPSIS)))
+        len = sizeof(buf) - sizeof(ELLIPSIS);
     memcpy(buf, text, len);
     buf[len] = '\0';
+    if (cut && (maxWidth > 0))
+        strcat(buf, ELLIPSIS);
     gfx_print(pos, layout.menu_font, align, color, "%s", buf);
 }
 
