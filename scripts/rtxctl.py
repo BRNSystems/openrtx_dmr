@@ -85,6 +85,7 @@ CMD_SET_EVENTS = 0x07
 CMD_MEMORY = 0x08
 CMD_BOOTLOADER = 0x09
 CMD_CRASH_REPORT = 0x0A
+CMD_TRACE = 0x6B
 CMD_STACKS = 0x0B
 STACK_ENTRY = struct.Struct("<8sII")
 CMD_SET_RSSI_CAL = 0x0C
@@ -2096,8 +2097,30 @@ def cmd_scan(link: Link, args) -> None:
             sys.stdout.flush()
 
 
+def read_trace(link: Link) -> str:
+    """The trace kept across a reset, fetched a frame at a time."""
+    text = ""
+    first = 0
+    while True:
+        part = link.command(CMD_TRACE, bytes([first])).decode(errors="replace")
+        events = sum(1 for line in part.splitlines() if line.startswith("b"))
+        text += part
+        if events == 0:
+            return text
+        first += events
+
+
 def cmd_crash(link: Link, args) -> None:
-    print(link.command(CMD_CRASH_REPORT).decode(errors="replace"))
+    try:
+        print(link.command(CMD_CRASH_REPORT).decode(errors="replace"))
+    except LinkError:
+        print("this platform keeps no crash log")
+    try:
+        trace = read_trace(link)
+    except LinkError:
+        return
+    print("trace (b = boot number, seconds since that boot):")
+    print(trace, end="")
 
 
 def cmd_memory(link: Link, args) -> None:
@@ -3282,7 +3305,7 @@ def build_parser() -> argparse.ArgumentParser:
                    ).set_defaults(func=cmd_stacks)
     sub.add_parser("dfu", help="restart into the bootloader, to flash"
                    ).set_defaults(func=cmd_dfu)
-    sub.add_parser("crash", help="why the radio last restarted"
+    sub.add_parser("crash", help="why the radio last restarted, and its trace"
                    ).set_defaults(func=cmd_crash)
     sub.add_parser("nvm", help="list the NVM areas").set_defaults(func=cmd_nvm)
 
