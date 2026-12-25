@@ -16,6 +16,13 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   out of the hidden `~/.claude/plans/` draft on 2026-12-25); update it
   whenever a branch finishes.
 
+- **Codec2 fits (2026-12-25):** `mduv3x0p` at `7a1f5f18`. `8d728cd5` hung
+  at boot (stack rounding in createInMemory, fixed). On the radio: heap
+  free 76.7 KB in FM, 66 KB in M17 RX, 16.4 KB lowest during a Codec2
+  encode; c2 enc stack peak 14668 of 16384. Codec2 recordings lost most
+  frames (4-frame codec queue vs flash writes): now through a tap. UI or
+  rtx silent 10 s -> traced, watchdog reset. Flash 7a1f5f18 awaits
+  approval (radio runs the stack-fit diagnostic image without the tap).
 - **Heap for Codec2 (2026-12-25):** `mduv3x0p` at `8d728cd5`. The resets
   were out-of-memory: Miosix rebooted on a full heap (`_sbrk_r`), then
   Codec2's assert; Codec2 encode needs ~51 KB (32 KB state, 16 KB stack,
