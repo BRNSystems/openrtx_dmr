@@ -268,6 +268,8 @@ enum settingId {
     SETTING_PTT_TOGGLE,
     SETTING_TONE_SEARCH_TX,
     SETTING_APRS_DIGI,
+    SETTING_SQL_MODE,
+    SETTING_NOISE_SQL,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

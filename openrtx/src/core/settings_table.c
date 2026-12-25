@@ -298,6 +298,9 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_PTT_TOGGLE] = FLAG("ptt_toggle"),
     [SETTING_TONE_SEARCH_TX] = FLAG("tone_search_tx"),
     [SETTING_APRS_DIGI] = NUM("aprs_digi", 0, APRS_DIGI_MODES - 1),
+    [SETTING_SQL_MODE] = NUM("sql_mode", 0, SQL_MODES - 1),
+    [SETTING_NOISE_SQL] = NUM("noise_sql", NOISE_SQL_LEVEL_MIN,
+                              NOISE_SQL_LEVEL_MAX),
 };
 // clang-format on
 
@@ -687,6 +690,10 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->toneSearchTx;
         case SETTING_APRS_DIGI:
             return s->aprsDigi;
+        case SETTING_SQL_MODE:
+            return s->sqlMode;
+        case SETTING_NOISE_SQL:
+            return s->noiseSql;
         default:
             return s->recMinFree;
     }
@@ -1107,6 +1114,12 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_APRS_DIGI:
             s->aprsDigi = v;
+            break;
+        case SETTING_SQL_MODE:
+            s->sqlMode = v;
+            break;
+        case SETTING_NOISE_SQL:
+            s->noiseSql = v;
             break;
         default:
             s->recMinFree = v;

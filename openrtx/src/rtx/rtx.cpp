@@ -10,6 +10,7 @@
 #include <errno.h>
 #include "rtx/rtx.h"
 #include "core/rssi.h"
+#include "core/noise_squelch.h"
 #include "rtx/OpMode_FM.hpp"
 #include "rtx/OpMode_M17.hpp"
 #ifdef CONFIG_RTTY
@@ -150,6 +151,10 @@ void rtx_init(pthread_mutex_t *m)
     rtxStatus.bandwidth     = BW_25;
     rtxStatus.txDisable     = 0;
     rtxStatus.sqlHyst       = 0;
+#ifdef CONFIG_NOISE_SQUELCH
+    rtxStatus.sqlMode       = SQL_MODE_RSSI;
+    rtxStatus.noiseSql      = NOISE_SQL_LEVEL_DEFAULT;
+#endif
     rtxStatus.opStatus      = OFF;
     rtxStatus.rxActivity    = 0;
     rtxStatus.rxFrequency   = 430000000;
@@ -548,8 +553,22 @@ rssi_t rtx_squelchDbm(const rtxStatus_t *status)
 
 bool rtx_squelchUpdate(const rtxStatus_t *status, const bool open)
 {
-    return rssi_sqlUpdate(open, rtx_getRssi(), rtx_squelchDbm(status),
-                          status->sqlHyst + 1);
+    const bool rssiOpen = rssi_sqlUpdate(open, rtx_getRssi(),
+                                         rtx_squelchDbm(status),
+                                         status->sqlHyst + 1);
+#ifdef CONFIG_NOISE_SQUELCH
+    if(status->sqlMode == SQL_MODE_RSSI)
+        return rssiOpen;
+
+    const uint8_t threshold = noiseSql_threshold(status->noiseSql);
+    const bool noiseOpen    = noiseSql_update(open, radio_getNoise(),
+                                              threshold);
+
+    return (status->sqlMode == SQL_MODE_NOISE) ? noiseOpen
+                                               : (rssiOpen && noiseOpen);
+#else
+    return rssiOpen;
+#endif
 }
 
 bool rtx_rxSquelchOpen()

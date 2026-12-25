@@ -142,6 +142,14 @@ void radio_updateConfiguration();
 rssi_t radio_getRssi();
 
 /**
+ * Get the noise level of the received audio, for the noise squelch
+ * (core/noise_squelch.h). Only on targets with CONFIG_NOISE_SQUELCH.
+ *
+ * @return noise level, lower is cleaner.
+ */
+uint8_t radio_getNoise();
+
+/**
  * Get the current operating status of the radio module.
  *
  * @return current operating status.

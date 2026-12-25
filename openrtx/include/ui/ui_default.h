@@ -526,6 +526,10 @@ enum settingsFMItems
     FM_TONE_TAIL_DCS,
 #endif
     FM_SQL_HYSTERESIS,
+#ifdef CONFIG_NOISE_SQUELCH
+    FM_SQL_MODE,
+    FM_NOISE_SQL,
+#endif
 #ifdef CONFIG_RSSI_CAL
     FM_SQL_AUTO,
     FM_SQL_AUTO_MARGIN,
@@ -555,6 +559,8 @@ enum tuningSetting
     TUNE_TEXT_SCROLL,
     TUNE_SQL_STEP,
     TUNE_SQL_AUTO_MARGIN,
+    TUNE_SQL_MODE,
+    TUNE_NOISE_SQL,
 };
 
 /**
@@ -1313,6 +1319,12 @@ void _ui_m17BertKey(const kbd_msg_t msg, bool *sync_rtx);
 void _ui_drawM17Bert(void);
 #endif
 
+/**
+ * @return true when the settings and the VFO in memory are all stored, so
+ * Settings > Save Settings has nothing to do and is drawn grey.
+ */
+bool _ui_settingsSaved(void);
+
 #ifdef CONFIG_TX_STATUS
 /**
  * Length of a TX timer choice.
@@ -1321,12 +1333,6 @@ void _ui_drawM17Bert(void);
  * @return the timer, in seconds; 0 for Off.
  */
 uint16_t txstatus_timerS(const uint8_t index);
-
-/**
- * @return true when the settings and the VFO in memory are all stored, so
- * Settings > Save Settings has nothing to do and is drawn grey.
- */
-bool _ui_settingsSaved(void);
 
 /**
  * @return true while Settings > FM > Auto squelch listens to the noise.

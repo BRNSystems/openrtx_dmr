@@ -1128,6 +1128,11 @@ rssi_t radio_getRssi()
     return static_cast< rssi_t >(at1846s.readRSSI());
 }
 
+uint8_t radio_getNoise()
+{
+    return at1846s.readNoise();
+}
+
 enum opstatus radio_getStatus()
 {
     return radioStatus;

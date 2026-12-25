@@ -473,6 +473,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/rec_queue.c',
              'openrtx/src/core/audio_loop.c',
              'openrtx/src/core/usb_sound.c',
+             'openrtx/src/core/noise_squelch.c',
              'openrtx/src/core/rec_capture.c',
              'openrtx/src/core/recorder.c',
              'openrtx/src/core/hostlink_recorder.c',
@@ -628,6 +629,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/rec_queue.c',
                'openrtx/src/core/audio_loop.c',
                'openrtx/src/core/usb_sound.c',
+               'openrtx/src/core/noise_squelch.c',
                'openrtx/src/core/rec_capture.c',
                'openrtx/src/core/recorder.c',
                'openrtx/src/core/hostlink_recorder.c',
@@ -1493,6 +1495,10 @@ unit_test_opts = {'c_args'             : linux_c_args,
 
 unit_test_src = linux_src + ui_src_default
 
+noise_squelch_test = executable('noise_squelch_test',
+                                sources : unit_test_src + ['tests/unit/noise_squelch.cpp'],
+                                kwargs  : unit_test_opts)
+
 usb_sound_test = executable('usb_sound_test',
                             sources : unit_test_src + ['tests/unit/usb_sound.cpp'],
                             kwargs  : unit_test_opts)
@@ -1931,6 +1937,7 @@ test('Host Link Codeplug Test', hostlink_cps_test)
 test('MTP Test', mtp_test)
 test('Settings Table Test', settings_table_test)
 test('USB Sound Test', usb_sound_test)
+test('Noise Squelch Test', noise_squelch_test)
 test('Help Test', help_test)
 test('M17 Baseband Replay Test', m17_replay_test, timeout : 120) # ~40 s in CI with coverage
 test('Settings Storage Test', settings_storage_test)
