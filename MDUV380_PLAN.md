@@ -10,7 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 9e1f4e3a (everything below); host link, USB sound card, WAV and
+- flashed 980faa37 (everything below); host link, USB sound card, WAV and
   Codec2 memos checked on the radio
 - waiting: radio checks: noise squelch (Settings > FM > Sql type / Noise
   sql) on a weak and a noisy signal, APRS station list, GPX log outdoors,
@@ -18,14 +18,17 @@ games last.
 - waiting, needs TX approval: TOT pre-alert, timer ends TX, PTT toggle,
   APRS digipeater
 - waiting: measure the low power levels (dummy load + meter, your hands)
-- agent: 7 codeplug editing
-- needs TX approval: USB TX PTT and Auto (VOX) on a dummy load, OOK preset
-  send
+- agents: 6 modem file transfer, 14 dmr-extras, 20 mesh, KISS over USB
+- needs TX approval: OOK preset send
 - open: speaker playback in RX (the loop is held by the recording stream),
   OOK preset frequency column, received pages to a file
 - next: 6 modem file transfer
 
 ## Done (merged onto mduv3x0p)
+- remote-ptt (554a6534): FM takes the PC's PTT, rtxctl ptt/bandwidth;
+  USB TX PTT and Auto tested on PMR1, 1 mW (2026-12-25)
+- codeplug-edit (980faa37, 7): channels, contacts, zones edited on the
+  radio; open: M17 fields, RX group/scan list contents, zone side B
 - pager-ook (9e1f4e3a, 5): OOK presets in /ook/presets.csv, POCSAG RIC
   filter and received pages list
 - themes (fec9623b, 11): Default, Dark, Light, Night, Mono, Custom
