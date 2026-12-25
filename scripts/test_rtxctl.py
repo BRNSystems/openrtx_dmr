@@ -159,6 +159,44 @@ class FakeNorRadio:
         raise AssertionError(cmd)
 
 
+class FakeSendRadio:
+    def __init__(self) -> None:
+        self.sent: list = []
+
+    def command(self, cmd, payload=b"", timeout=0.5):
+        assert cmd == rtxctl.CMD_SEND_SMS
+        self.sent.append(payload)
+        return b""
+
+
+class TextSends(unittest.TestCase):
+    def test_rtty_id_and_upper_case_text(self):
+        radio = FakeSendRadio()
+        rtxctl.cmd_rtty(radio, argparse.Namespace(id=1234, text="cq de om0"))
+        self.assertEqual(radio.sent, [struct.pack("<BI", 1, 1234)
+                                      + b"CQ DE OM0"])
+
+    def test_rtty_rejects_long_text_and_id(self):
+        radio = FakeSendRadio()
+        with self.assertRaises(rtxctl.LinkError):
+            rtxctl.cmd_rtty(radio, argparse.Namespace(id=1, text="X" * 21))
+        with self.assertRaises(rtxctl.LinkError):
+            rtxctl.cmd_rtty(radio, argparse.Namespace(id=1 << 24, text="X"))
+        self.assertEqual(radio.sent, [])
+
+    def test_aprs_addressee_nul_text(self):
+        radio = FakeSendRadio()
+        rtxctl.cmd_aprs(radio, argparse.Namespace(addressee="om0abc-7",
+                                                  text="Hi 73"))
+        self.assertEqual(radio.sent, [struct.pack("<BI", 3, 0)
+                                      + b"OM0ABC-7\0Hi 73"])
+
+    def test_aprs_rejects_empty_text(self):
+        with self.assertRaises(rtxctl.LinkError):
+            rtxctl.cmd_aprs(FakeSendRadio(),
+                            argparse.Namespace(addressee="OM0ABC", text=""))
+
+
 class FakeStackRadio:
     def __init__(self, data: bytes) -> None:
         self.data = data
