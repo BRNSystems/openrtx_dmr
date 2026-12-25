@@ -140,6 +140,7 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_m17extras.c',
                   'openrtx/src/ui/default/ui_cpsedit.c',
                   'openrtx/src/ui/default/ui_files.c',
+                  'openrtx/src/ui/default/ui_xfer.c',
                   'openrtx/src/ui/default/ui_editor.c',
                   'openrtx/src/ui/default/ui_imageview.c',
                   'openrtx/src/ui/default/ui_tools.c',
@@ -444,6 +445,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/hostlink_log.c',
              'openrtx/src/core/hostlink_shift.c',
              'openrtx/src/core/hostlink_kiss.c',
+             'openrtx/src/core/hostlink_xfer.c',
              'openrtx/src/core/hostlink_m17.c',
              'openrtx/src/core/slip.c',
              'openrtx/src/core/fs.c',
@@ -451,6 +453,9 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/sstv_file.c',
              'openrtx/src/core/sstv_save.c',
              'openrtx/src/core/file_browser.c',
+             'openrtx/src/core/xfer.c',
+             'openrtx/src/core/zone_share.c',
+             'openrtx/src/protocols/data/filexfer.c',
              'openrtx/src/core/bmp.c',
              'openrtx/src/core/text_edit.c',
              'openrtx/src/core/screenshot.c',
@@ -608,6 +613,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/hostlink_log.c',
                'openrtx/src/core/hostlink_shift.c',
                'openrtx/src/core/hostlink_kiss.c',
+               'openrtx/src/core/hostlink_xfer.c',
                'openrtx/src/core/hostlink_m17.c',
                'openrtx/src/core/slip.c',
                'openrtx/src/core/fs.c',
@@ -615,6 +621,9 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/sstv_file.c',
                'openrtx/src/core/sstv_save.c',
                'openrtx/src/core/file_browser.c',
+               'openrtx/src/core/xfer.c',
+               'openrtx/src/core/zone_share.c',
+               'openrtx/src/protocols/data/filexfer.c',
                'openrtx/src/core/bmp.c',
                'openrtx/src/core/text_edit.c',
                'openrtx/src/core/screenshot.c',
@@ -1807,6 +1816,18 @@ dmr_sms_test = executable('dmr_sms_test',
                                                      'tests/unit/dmr_sms.cpp'],
                           kwargs  : unit_test_opts)
 
+filexfer_test = executable('filexfer_test',
+                           sources : unit_test_src + ['tests/unit/filexfer.cpp'],
+                           kwargs  : unit_test_opts)
+
+xfer_test = executable('xfer_test',
+                       sources : unit_test_src + ['tests/unit/xfer.cpp'],
+                       kwargs  : unit_test_opts)
+
+zone_share_test = executable('zone_share_test',
+                             sources : unit_test_src + ['tests/unit/zone_share.cpp'],
+                             kwargs  : unit_test_opts)
+
 dmr_lrrp_test = executable('dmr_lrrp_test',
                            sources : unit_test_src + ['openrtx/src/protocols/data/dmr_data.c',
                                                       'openrtx/src/protocols/data/dmr_udp.c',
@@ -1988,6 +2009,9 @@ test('File System Test', fs_test)
 test('Settings File Test', settings_file_test)
 test('Config File Test', config_file_test)
 test('Codeplug CSV Test', codeplug_csv_test)
+test('File Transfer Test', filexfer_test)
+test('File Transfer Session Test', xfer_test)
+test('Zone Share Test', zone_share_test)
 test('OOK Presets Test', ook_presets_test)
 test('POCSAG RX Test', pocsag_rx_test)
 test('Codeplug Edit Test', cps_edit_test)

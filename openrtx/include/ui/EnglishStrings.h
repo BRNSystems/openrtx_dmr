@@ -129,5 +129,6 @@ const stringsTable_t englishStrings =
     .txTimerEnd        = "Timer ends TX",
     .totAlert          = "Timer alert",
     .pttToggle         = "PTT toggle",
+    .fileRx            = "File receive",
 };
 #endif  // ENGLISHSTRINGS_H

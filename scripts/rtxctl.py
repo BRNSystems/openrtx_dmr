@@ -19,6 +19,9 @@ The protocol is described in openrtx/include/core/hostlink.h. Examples:
     rtxctl.py spy
     rtxctl.py file-send 2308094 photo.jpg
     rtxctl.py file-recv
+    rtxctl.py xfer-send 2308094 /share/Zone.zone.csv --wait
+    rtxctl.py zone-export 1
+    rtxctl.py zone-import /inbox/Zone.zone.csv
     sudo rtxctl.py tun
     rtxctl.py emulate
     rtxctl.py audio-rx | aplay -f S16_LE -r 8000 -c 1
@@ -100,6 +103,7 @@ KISS_SEND = 0x02
 KISS_STATUS = 0x03
 KISS_STARTED = 0x01
 KISS_TX_ALLOWED = 0x02
+CMD_XFER = 0x6D
 CMD_STACKS = 0x0B
 STACK_ENTRY = struct.Struct("<8sII")
 CMD_SET_RSSI_CAL = 0x0C
@@ -1223,50 +1227,100 @@ def cmd_spy(link: Link, args) -> None:
 # -- File transfer ---------------------------------------------------------------
 #
 # Stop and wait, over proprietary-SAP DMR packets:
-#     | 'RF' | type (1) | transfer (2) | chunk (2) | chunks (2) | data |
-# chunk 0 carries the file name; the receiver acks each chunk, the sender
-# sends it again after ACK_TIMEOUT_S.
+#     | 'RF' | type (1) | transfer (2) | chunk (2) | chunks (2) | crc16 (2)
+#     | data |
+# docs/specs/file-transfer.md. The CRC-16 (crc16()) covers the header before
+# it and the data. Chunk 0 carries size (4), CRC-32 of the file (4) and the
+# name; the receiver acks each chunk, the sender sends it again after
+# ACK_TIMEOUT_S.
 
 FILE_MAGIC = b"RF"
 FILE_DATA = 0
 FILE_ACK = 1
-FILE_HEADER = struct.Struct("<2sBHHH")
-FILE_CHUNK = DMR_DATA_MTU - FILE_HEADER.size
-ACK_TIMEOUT_S = 15
+FILE_NAK = 2
+FILE_ABORT = 0xFFFF
+FILE_HEAD = struct.Struct("<2sBHHH")  # up to the CRC, which follows
+FILE_HEADER_BYTES = FILE_HEAD.size + 2
+FILE_CHUNK = 240
+FILE_NAME_MAX = 40
+FILE_SIZE_MAX = 65536
+ACK_TIMEOUT_S = 10
 FILE_RETRIES = 5
 
 
-def wait_file_ack(link: Link, peer: int, xfer: int, chunk: int) -> bool:
+def file_packet(ftype: int, xfer: int, chunk: int, count: int,
+                payload: bytes = b"") -> bytes:
+    """A transfer packet: header, CRC-16 over it and the payload, payload."""
+    head = FILE_HEAD.pack(FILE_MAGIC, ftype, xfer, chunk, count)
+    return head + struct.pack("<H", crc16(head + payload)) + payload
+
+
+def parse_file_packet(data: bytes):
+    """(type, transfer, chunk, count, payload), or None if it is not a
+    packet of a transfer or its CRC is wrong."""
+    if len(data) < FILE_HEADER_BYTES:
+        return None
+    magic, ftype, xfer, chunk, count = FILE_HEAD.unpack(
+        data[:FILE_HEAD.size])
+    (crc,) = struct.unpack("<H", data[FILE_HEAD.size:FILE_HEADER_BYTES])
+    payload = data[FILE_HEADER_BYTES:]
+    if magic != FILE_MAGIC or crc != crc16(data[:FILE_HEAD.size] + payload):
+        return None
+    return ftype, xfer, chunk, count, payload
+
+
+def clean_file_name(name: bytes) -> str:
+    """Letters, digits and ._- stay, other bytes become _, a leading . too."""
+    out = "".join(chr(b) if (chr(b).isascii() and (chr(b).isalnum()
+                                                    or chr(b) in "._-"))
+                  else "_" for b in name[:FILE_NAME_MAX])
+    return ("_" + out[1:]) if out.startswith(".") else out
+
+
+def file_chunk_count(size: int) -> int:
+    return 1 + (size + FILE_CHUNK - 1) // FILE_CHUNK
+
+
+def wait_file_answer(link: Link, peer: int, xfer: int, chunk: int):
+    """FILE_ACK or FILE_NAK for the chunk (or the abort NAK), or None."""
     deadline = time.monotonic() + ACK_TIMEOUT_S
     while time.monotonic() < deadline:
         for event in next_events(link):
             if event.type != EVT_DMR_DATA:
                 continue
             src, _dst, sap, _group, data = decode_data_event(event.payload)
-            if (src != peer) or (sap != SAP_PROPRIETARY) \
-                    or len(data) < FILE_HEADER.size:
+            if (src != peer) or (sap != SAP_PROPRIETARY):
                 continue
-            magic, ftype, fx, fc, _n = FILE_HEADER.unpack(
-                data[:FILE_HEADER.size])
-            if (magic, ftype, fx, fc) == (FILE_MAGIC, FILE_ACK, xfer, chunk):
-                return True
-    return False
+            pkt = parse_file_packet(data)
+            if pkt is None or pkt[1] != xfer:
+                continue
+            if pkt[0] == FILE_NAK and pkt[2] == FILE_ABORT:
+                raise LinkError("the receiver aborted the transfer")
+            if pkt[0] in (FILE_ACK, FILE_NAK) and pkt[2] == chunk:
+                return pkt[0]
+    return None
+
+
+def file_start_payload(name: str, body: bytes) -> bytes:
+    return (struct.pack("<II", len(body), zlib.crc32(body))
+            + name.encode("ascii", "replace")[:FILE_NAME_MAX])
 
 
 def cmd_file_send(link: Link, args) -> None:
     path = Path(args.file)
     body = path.read_bytes()
-    chunks = [path.name.encode()[:FILE_CHUNK]]
+    if len(body) > FILE_SIZE_MAX:
+        raise LinkError(f"files are up to {FILE_SIZE_MAX} bytes")
+    chunks = [file_start_payload(path.name, body)]
     chunks += [body[i:i + FILE_CHUNK] for i in range(0, len(body), FILE_CHUNK)]
     xfer = int(time.time()) & 0xFFFF
     link.set_events(EVENTS_DMR_DATA)
 
     for index, chunk in enumerate(chunks):
-        header = FILE_HEADER.pack(FILE_MAGIC, FILE_DATA, xfer, index,
-                                  len(chunks))
-        for attempt in range(FILE_RETRIES):
-            link.send_dmr_data(args.dst, header + chunk, SAP_PROPRIETARY)
-            if wait_file_ack(link, args.dst, xfer, index):
+        packet = file_packet(FILE_DATA, xfer, index, len(chunks), chunk)
+        for attempt in range(FILE_RETRIES + 1):
+            link.send_dmr_data(args.dst, packet, SAP_PROPRIETARY)
+            if wait_file_answer(link, args.dst, xfer, index) == FILE_ACK:
                 break
             print(f"chunk {index}: no ack, try {attempt + 2}",
                   file=sys.stderr)
@@ -1277,10 +1331,26 @@ def cmd_file_send(link: Link, args) -> None:
     print(f"sent {path.name}, {len(body)} bytes")
 
 
+class FileReceive:
+    """One transfer being received, as the radio does: written in order,
+    checked against the size and CRC-32 of the start."""
+
+    def __init__(self, src: int, xfer: int, count: int, start: bytes):
+        self.src, self.xfer, self.count = src, xfer, count
+        self.size, self.crc = struct.unpack("<II", start[:8])
+        self.name = clean_file_name(start[8:]) or "file"
+        self.data = bytearray()
+        self.next = 1
+
+    def valid_start(self) -> bool:
+        return (len(self.name) > 0 and self.size <= FILE_SIZE_MAX
+                and self.count == file_chunk_count(self.size))
+
+
 def cmd_file_recv(link: Link, args) -> None:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    transfers: dict[tuple[int, int], dict[int, bytes]] = {}
+    current: Optional[FileReceive] = None
     link.set_events(EVENTS_DMR_DATA)
     print("waiting for files, ctrl-C to stop", file=sys.stderr)
 
@@ -1289,24 +1359,108 @@ def cmd_file_recv(link: Link, args) -> None:
             if event.type != EVT_DMR_DATA:
                 continue
             src, _dst, sap, _group, data = decode_data_event(event.payload)
-            if sap != SAP_PROPRIETARY or len(data) < FILE_HEADER.size:
+            pkt = parse_file_packet(data) if sap == SAP_PROPRIETARY else None
+            if pkt is None or pkt[0] != FILE_DATA:
                 continue
-            magic, ftype, xfer, chunk, count = FILE_HEADER.unpack(
-                data[:FILE_HEADER.size])
-            if magic != FILE_MAGIC or ftype != FILE_DATA:
+            _t, xfer, chunk, count, payload = pkt
+
+            def reply(kind: int, number: int) -> None:
+                link.send_dmr_data(src, file_packet(kind, xfer, number,
+                                                    count), SAP_PROPRIETARY)
+
+            if current is None:
+                if chunk != 0 or len(payload) <= 8:
+                    continue
+                current = FileReceive(src, xfer, count, payload)
+                if not current.valid_start():
+                    reply(FILE_NAK, FILE_ABORT)
+                    current = None
+                    continue
+                reply(FILE_ACK, 0)
+            elif (src, xfer, count) != (current.src, current.xfer,
+                                        current.count):
                 continue
+            elif chunk < current.next:
+                reply(FILE_ACK, chunk)
+                continue
+            elif chunk > current.next:
+                continue
+            else:
+                current.data += payload
+                current.next += 1
+                if current.next < current.count:
+                    reply(FILE_ACK, chunk)
+                    continue
 
-            parts = transfers.setdefault((src, xfer), {})
-            parts[chunk] = data[FILE_HEADER.size:]
-            ack = FILE_HEADER.pack(FILE_MAGIC, FILE_ACK, xfer, chunk, count)
-            link.send_dmr_data(src, ack, SAP_PROPRIETARY)
+            if current.next >= current.count:
+                body = bytes(current.data)
+                if len(body) != current.size \
+                        or zlib.crc32(body) != current.crc:
+                    reply(FILE_NAK, FILE_ABORT)
+                    print("file check failed, dropped", file=sys.stderr)
+                else:
+                    (out / current.name).write_bytes(body)
+                    reply(FILE_ACK, chunk)
+                    print(f"received {current.name} from {src}, "
+                          f"{len(body)} bytes")
+                current = None
 
-            if len(parts) == count:
-                name = Path(parts[0].decode(errors="replace")).name or "file"
-                body = b"".join(parts[i] for i in range(1, count))
-                (out / name).write_bytes(body)
-                print(f"received {name} from {src}, {len(body)} bytes")
-                del transfers[(src, xfer)]
+
+# -- the radio's own transfer (it sends files from, and into, its file system)
+
+XFER_SEND, XFER_STATUS, XFER_CANCEL, XFER_ZONE_OUT, XFER_ZONE_IN = range(5)
+XFER_STATES = ["idle", "active", "done", "failed"]
+
+
+def cmd_xfer_send(link: Link, args) -> None:
+    link.command(CMD_XFER, bytes([XFER_SEND]) + struct.pack("<I", args.dst)
+                 + args.path.encode())
+    print(f"sending {args.path} to {args.dst}")
+    if not args.wait:
+        return
+    while True:
+        time.sleep(1)
+        st = parse_xfer_status(link.command(CMD_XFER, bytes([XFER_STATUS])))
+        print(f"{st['name']}: {st['chunk']}/{st['count']}", file=sys.stderr)
+        if st["state"] != "active":
+            print(st["state"])
+            if st["state"] == "failed":
+                raise LinkError(f"transfer failed, error {st['error']}")
+            return
+
+
+def parse_xfer_status(data: bytes) -> dict:
+    state, direction, chunk, count, retries, error, peer, generation = \
+        struct.unpack("<BBHHBhII", data[:17])
+    return {"state": XFER_STATES[state] if state < len(XFER_STATES) else state,
+            "direction": "send" if direction == 0 else "receive",
+            "chunk": chunk, "count": count, "retries": retries,
+            "error": error, "peer": peer, "generation": generation,
+            "name": data[17:].decode(errors="replace")}
+
+
+def cmd_xfer_status(link: Link, args) -> None:
+    st = parse_xfer_status(link.command(CMD_XFER, bytes([XFER_STATUS])))
+    print(f"{st['state']} {st['direction']} {st['name']} "
+          f"{st['chunk']}/{st['count']} peer {st['peer']} "
+          f"retries {st['retries']} error {st['error']}")
+
+
+def cmd_xfer_cancel(link: Link, args) -> None:
+    link.command(CMD_XFER, bytes([XFER_CANCEL]))
+
+
+def cmd_zone_export(link: Link, args) -> None:
+    path = link.command(CMD_XFER, bytes([XFER_ZONE_OUT])
+                        + struct.pack("<H", args.zone - 1))
+    print(path.decode())
+
+
+def cmd_zone_import(link: Link, args) -> None:
+    data = link.command(CMD_XFER, bytes([XFER_ZONE_IN]) + args.path.encode())
+    added, reused, skipped, zone = struct.unpack("<HHHH", data[:8])
+    print(f"zone {zone}: {added} channels added, {reused} already there, "
+          f"{skipped} lines skipped")
 
 
 # -- IP over DMR --------------------------------------------------------------------
@@ -4093,6 +4247,28 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("file-recv", help="receive files over DMR data")
     p.add_argument("--out", default=".")
     p.set_defaults(func=cmd_file_recv)
+
+    p = sub.add_parser("xfer-send", help="the radio sends a file of its own "
+                       "file system to another radio (it transmits)")
+    p.add_argument("dst", type=int, help="DMR ID of the receiving radio")
+    p.add_argument("path", help="file on the radio, e.g. /share/Zone.zone.csv")
+    p.add_argument("--wait", action="store_true", help="wait for the end")
+    p.set_defaults(func=cmd_xfer_send)
+
+    sub.add_parser("xfer-status", help="state of the radio's file transfer"
+                   ).set_defaults(func=cmd_xfer_status)
+    sub.add_parser("xfer-cancel", help="cancel the radio's file transfer"
+                   ).set_defaults(func=cmd_xfer_cancel)
+
+    p = sub.add_parser("zone-export", help="write a zone and its channels to "
+                       "a CSV file in /share on the radio")
+    p.add_argument("zone", type=int, help="zone number, from 1")
+    p.set_defaults(func=cmd_zone_export)
+
+    p = sub.add_parser("zone-import", help="import a zone CSV file of the "
+                       "radio into its codeplug")
+    p.add_argument("path", help="file on the radio, e.g. /inbox/A.zone.csv")
+    p.set_defaults(func=cmd_zone_import)
 
     p = sub.add_parser("tun", help="IP over DMR on a TUN interface (root)")
     p.add_argument("--name", default="dmr0")

@@ -865,6 +865,12 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
                       last_state.settings.usbFilesExit ? "PC Close" : "Back");
             return 0;
 #endif
+#ifdef CONFIG_FILE_TRANSFER
+        case R_FILE_RX:
+            sniprintf(buf, max_len, "%s",
+                      last_state.settings.fileRx ? "On (answers)" : "Off");
+            return 0;
+#endif
 #ifdef CONFIG_SCREENSHOT
         case R_SCREENSHOT_KEY: {
             static const char *const names[SCREENSHOT_KEYS] = {

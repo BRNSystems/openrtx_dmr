@@ -129,5 +129,6 @@ const stringsTable_t spanishStrings =
     .txTimerEnd        = "Temporiz. corta TX",
     .totAlert          = "Aviso temporiz.",
     .pttToggle         = "PTT alterno",
+    .fileRx            = "Recibir archivos",
 };
 #endif  // SPANISHSTRINGS_H

@@ -131,6 +131,9 @@ enum uiScreen
 #ifdef CONFIG_FILE_BROWSER
     FILE_BROWSER,
 #endif
+#ifdef CONFIG_FILE_TRANSFER
+    XFER_PROGRESS,
+#endif
 #ifdef CONFIG_TOOLS
     TOOLS,
 #endif
@@ -441,6 +444,9 @@ enum settingsRadioItems
 #endif
 #ifdef CONFIG_SCREENSHOT
     R_SCREENSHOT_KEY,
+#endif
+#ifdef CONFIG_FILE_TRANSFER
+    R_FILE_RX,
 #endif
 };
 
@@ -1541,6 +1547,43 @@ bool _ui_filesTick(ui_state_t *ui_state);
  * NULL otherwise.
  */
 char *_ui_filesRenameBuffer(ui_state_t *ui_state);
+
+#ifdef CONFIG_FILE_TRANSFER
+/**
+ * @param ui_state: the UI state.
+ * @return true while the name being typed is a DMR ID, typed with digits
+ * only.
+ */
+bool _ui_filesRenameNumeric(ui_state_t *ui_state);
+
+/**
+ * Called every UI cycle: shows the transfer screen when a transfer starts
+ * or ends on a main screen.
+ *
+ * @return true when the screen changed or its content did.
+ */
+bool _ui_xferTick(void);
+
+/**
+ * Show the transfer screen.
+ *
+ * @param back: the screen to return to; one that is not a main screen goes
+ * back to the VFO.
+ */
+void _ui_xferShow(const uint8_t back);
+
+/**
+ * Handle a key on the transfer screen.
+ *
+ * @param msg: the key event.
+ */
+void _ui_xferKey(const kbd_msg_t msg);
+
+/**
+ * Draw the transfer screen.
+ */
+void _ui_drawXfer(void);
+#endif
 
 /**
  * End the typing of a new name.

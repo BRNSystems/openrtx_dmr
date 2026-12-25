@@ -85,6 +85,9 @@ enum Mod17Flags {
 /* Main menu > Files, ui_files.c; needs CONFIG_FLASH_FS */
 #define CONFIG_FILE_BROWSER
 
+/* File transfer between radios, core/xfer.h; needs CONFIG_FILE_BROWSER */
+#define CONFIG_FILE_TRANSFER
+
 /* Voice recorder, core/recorder.h; needs CONFIG_FLASH_FS */
 #define CONFIG_VOICE_RECORDER
 

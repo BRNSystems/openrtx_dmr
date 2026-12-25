@@ -50,3 +50,4 @@ alone.
 | [m17-extras.md](m17-extras.md) | M13 |
 | [dstar.md](dstar.md) | M14 |
 | [aes256.md](aes256.md) | experimental |
+| [file-transfer.md](file-transfer.md) | plan 6 |

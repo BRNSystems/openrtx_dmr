@@ -1,0 +1,128 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#ifndef XFER_H
+#define XFER_H
+
+#include <stdbool.h>
+#include <stdint.h>
+#include "protocols/data/dmr_data.h"
+#include "protocols/data/filexfer.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/**
+ * File transfer between radios, docs/specs/file-transfer.md: the session
+ * that joins the chunk engines (protocols/data/filexfer.h), the file
+ * system and the DMR data packets. Files are read and written by
+ * xfer_poll(), called from the UI thread; the rtx thread only exchanges
+ * packets through xfer_rxPacket() and xfer_takeTx().
+ */
+
+#define XFER_INBOX "/inbox"      ///< Received files.
+#define XFER_SHARE "/share"      ///< Zone files to send.
+#define XFER_FREE_MARGIN 16384U  ///< Bytes left free by a received file.
+#define XFER_UNIQUE_MAX 99       ///< Highest "-N" given to a name.
+
+/**
+ * Directions of a transfer.
+ */
+enum xferDirection {
+    XFER_SEND = 0, ///< This radio sends.
+    XFER_RECEIVE,  ///< This radio receives.
+};
+
+/**
+ * Where the transfer is, for the screen and the host link.
+ */
+struct xferStatus {
+    uint32_t peer;                    ///< DMR ID of the other radio.
+    uint32_t generation;              ///< Increments when a transfer ends.
+    uint16_t chunk;                   ///< Chunks done.
+    uint16_t count;                   ///< Chunks of the file.
+    int16_t error;                    ///< Negative errno of a failure.
+    uint8_t state;                    ///< enum filexferState.
+    uint8_t direction;                ///< enum xferDirection.
+    uint8_t retries;                  ///< Times the chunk was sent again.
+    char name[FILEXFER_NAME_MAX + 1]; ///< File sent, or received as.
+};
+
+/**
+ * Start sending a file. Only the caller's decision starts a transmission:
+ * check the channel, the TX permission and the own ID before.
+ *
+ * @param path: file to send, absolute.
+ * @param dst: DMR ID of the receiving radio.
+ * @param now: time in ms.
+ * @return 0, -EBUSY while a transfer runs, -ENOENT, -EFBIG for a file above
+ * FILEXFER_SIZE_MAX, -EINVAL, -ENOMEM or another file system error.
+ */
+int xfer_send(const char *path, const uint32_t dst, const uint32_t now);
+
+/**
+ * Whether this radio may start a send now: on a DMR channel, TX not
+ * disabled, an own DMR ID set. The caller holds the state mutex.
+ *
+ * @return 0, -ENOTSUP off a DMR channel, -EPERM for TX off or no own ID.
+ */
+int xfer_canSend(void);
+
+/**
+ * Cancel the transfer running.
+ */
+void xfer_cancel(void);
+
+/**
+ * Work of the session: the packets received, the packet to send, the file
+ * system, timeouts. Calls the file system: never from the rtx thread.
+ *
+ * @param now: time in ms.
+ * @param rxEnabled: accept files from other radios (setting file_rx). The
+ * buffers exist while this is set or a transfer runs.
+ */
+void xfer_poll(const uint32_t now, const bool rxEnabled);
+
+/**
+ * @param status: filled with the state of the last or current transfer.
+ */
+void xfer_status(struct xferStatus *status);
+
+/**
+ * The result of a transfer was shown: the state goes back to idle.
+ */
+void xfer_dismiss(void);
+
+/**
+ * A data packet of the channel, from the rtx thread; those of a transfer
+ * addressed to this radio are kept for xfer_poll().
+ *
+ * @param pkt: the packet.
+ * @param ownId: this radio's DMR ID.
+ */
+void xfer_rxPacket(const struct dmrDataPacket *pkt, const uint32_t ownId);
+
+/**
+ * Take the packet the session wants sent, from the rtx thread.
+ *
+ * @param pkt: filled when one is waiting.
+ * @return true when pkt holds a packet.
+ */
+bool xfer_takeTx(struct dmrDataPacket *pkt);
+
+/**
+ * The packet taken could not be sent; the rtx thread's answer.
+ *
+ * @param err: negative errno value.
+ */
+void xfer_txFailed(const int err);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // XFER_H

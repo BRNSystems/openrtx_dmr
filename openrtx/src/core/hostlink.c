@@ -18,6 +18,9 @@
 #include "core/hostlink_shift.h"
 #include "core/hostlink_config.h"
 #include "core/hostlink_kiss.h"
+#ifdef CONFIG_FILE_TRANSFER
+#include "core/hostlink_xfer.h"
+#endif
 #ifdef CONFIG_VOICE_RECORDER
 #include "core/hostlink_recorder.h"
 #include "core/recorder.h"
@@ -1467,6 +1470,10 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
             return hostlink_shiftCommand(arg, len, resp, respLen);
         case HOSTLINK_CMD_KISS:
             return hostlink_kissCommand(arg, len, resp, respLen);
+#ifdef CONFIG_FILE_TRANSFER
+        case HOSTLINK_CMD_XFER:
+            return hostlink_xferCommand(arg, len, resp, respLen);
+#endif
 #ifdef CONFIG_SETTINGS_INI
         case HOSTLINK_CMD_CONFIG:
             return hostlink_configCommand(arg, len, resp, respLen);
