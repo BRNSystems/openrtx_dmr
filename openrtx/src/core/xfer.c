@@ -259,7 +259,7 @@ int xfer_send(const char *path, const uint32_t dst, const uint32_t now)
 void xfer_cancel(void)
 {
     pthread_mutex_lock(&mutex);
-    cancelAsked = true;
+    cancelAsked = busy();
     pthread_mutex_unlock(&mutex);
 }
 
@@ -329,8 +329,12 @@ static void pollSend(struct xferSession *s, const uint32_t now)
     fs_close(s->file);
     s->file = NULL;
     setStatus(s, s->tx.state, s->tx.error);
+    pthread_mutex_lock(&mutex);
     s->sending = false;
     s->txFailed = false;
+    // A chunk not yet sent is of no use now
+    s->txOut.full = false;
+    pthread_mutex_unlock(&mutex);
 }
 
 static void pollReceive(struct xferSession *s, const uint32_t now,

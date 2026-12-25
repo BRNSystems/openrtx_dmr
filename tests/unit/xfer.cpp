@@ -23,8 +23,25 @@ extern "C" {
 static constexpr uint32_t OWN = 2308094;
 static constexpr uint32_t PEER = 2308001;
 
+/*
+ * What the radio does between tests: the last packets go out, the session
+ * ends, the buffers are freed.
+ */
+static void settle()
+{
+    xfer_cancel();
+    for (int i = 0; i < 3; i++) {
+        dmrDataPacket out;
+        while (xfer_takeTx(&out)) {
+        }
+        xfer_poll(0, false);
+    }
+    xfer_dismiss();
+}
+
 static void freshVolume()
 {
+    settle();
     static bool opened = false;
 
     if (!opened) {
