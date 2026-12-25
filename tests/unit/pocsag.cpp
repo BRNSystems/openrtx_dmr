@@ -18,14 +18,15 @@ TEST_CASE("POCSAG encodes and decodes an alphanumeric page", "[pocsag]")
     const char message[] = "OPENRTX TEST";
     uint8_t frame[POCSAG_MAX_FRAME_SIZE];
     size_t frameSize = 0;
-    uint32_t sender = 0;
+    struct pocsag_address sender = {};
     char decoded[POCSAG_MAX_MESSAGE_LENGTH + 1U];
 
     REQUIRE(pocsag_encode(capcode, message, frame, sizeof(frame), &frameSize));
     REQUIRE(frameSize == sizeof(frame));
     REQUIRE(pocsag_decode(frame, frameSize, capcode, &sender, decoded,
                           sizeof(decoded)));
-    REQUIRE(sender == capcode);
+    REQUIRE(sender.ric == capcode);
+    REQUIRE(sender.function == 3U);
     REQUIRE(std::strcmp(decoded, message) == 0);
 }
 
@@ -125,7 +126,7 @@ TEST_CASE("POCSAG discriminator decodes generated NRZ samples", "[pocsag]")
     struct pocsag_demodulator demodulator;
     std::vector<int16_t> samples(POCSAG_MAX_FRAME_SIZE * 8U * 20U);
     char decoded[POCSAG_MAX_MESSAGE_LENGTH + 1U] = {};
-    uint32_t sender = 0U;
+    struct pocsag_address sender = {};
 
     REQUIRE(pocsag_encode(capcode, message, frame, sizeof(frame), &frameSize));
     REQUIRE(pocsag_modulator_init(&modulator, frame, frameSize, 24000U, 1200U,
@@ -137,7 +138,8 @@ TEST_CASE("POCSAG discriminator decodes generated NRZ samples", "[pocsag]")
     REQUIRE(pocsag_demodulator_process(&demodulator, samples.data(),
                                        sampleCount, &sender, decoded,
                                        sizeof(decoded)));
-    REQUIRE(sender == capcode);
+    REQUIRE(sender.ric == capcode);
+    REQUIRE(sender.function == 3U);
     REQUIRE(std::strcmp(decoded, message) == 0);
 
     REQUIRE(pocsag_modulator_init(&modulator, frame, frameSize, 24000U, 1200U,
@@ -147,10 +149,11 @@ TEST_CASE("POCSAG discriminator decodes generated NRZ samples", "[pocsag]")
     REQUIRE(invertedSampleCount == sampleCount);
     REQUIRE(pocsag_demodulator_init(&demodulator, 24000U, 1200U));
     decoded[0] = '\0';
-    sender = 0U;
+    sender = {};
     REQUIRE(pocsag_demodulator_process(&demodulator, samples.data(),
                                        invertedSampleCount, &sender, decoded,
                                        sizeof(decoded)));
-    REQUIRE(sender == capcode);
+    REQUIRE(sender.ric == capcode);
+    REQUIRE(sender.function == 3U);
     REQUIRE(std::strcmp(decoded, message) == 0);
 }

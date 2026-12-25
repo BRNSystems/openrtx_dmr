@@ -1,0 +1,143 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cerrno>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+
+extern "C" {
+#include "interfaces/nvmem.h"
+}
+#include "core/fs.h"
+#include "core/pocsag_rx.h"
+
+static constexpr uint32_t OWN = 1234567U;
+static constexpr struct pocsagRic LIST[] = {
+    { 8U, "Test" },
+    { 2000U, "" },
+};
+
+static void freshVolume()
+{
+    static bool opened = false;
+
+    if (!opened) {
+        char dir[] = "/tmp/pocsag_rx_test_XXXXXX";
+        REQUIRE(mkdtemp(dir) != nullptr);
+        setenv("XDG_STATE_HOME", dir, 1);
+        nvm_init();
+        opened = true;
+    }
+    if (fs_isMounted())
+        REQUIRE(fs_unmount() == 0);
+    REQUIRE(fs_format() == 0);
+}
+
+static void writeText(const char *path, const std::string &text)
+{
+    struct fsFile *f;
+
+    fs_mkdir("/pocsag");
+    REQUIRE(fs_open(&f, path, FS_O_WRITE | FS_O_CREATE | FS_O_TRUNC) == 0);
+    REQUIRE(fs_write(f, text.data(), text.size()) == (int)text.size());
+    REQUIRE(fs_close(f) == 0);
+}
+
+static int parse(const char *text, struct pocsagRic *ric)
+{
+    char line[64];
+
+    strncpy(line, text, sizeof(line) - 1);
+    line[sizeof(line) - 1] = '\0';
+    return pocsagRx_parseRicLine(line, ric);
+}
+
+TEST_CASE("POCSAG All filter keeps the own RIC, or every RIC",
+          "[pocsag][filter]")
+{
+    REQUIRE(pocsagRx_accept(POCSAG_RIC_FILTER_ALL, 0U, LIST, 2, 99U));
+    REQUIRE(
+        pocsagRx_accept(POCSAG_RIC_FILTER_ALL, POCSAG_ANY_RIC, LIST, 2, 99U));
+    REQUIRE(pocsagRx_accept(POCSAG_RIC_FILTER_ALL, OWN, LIST, 2, OWN));
+    REQUIRE(!pocsagRx_accept(POCSAG_RIC_FILTER_ALL, OWN, LIST, 2, 8U));
+}
+
+TEST_CASE("POCSAG Listed filter keeps the own and the listed RICs",
+          "[pocsag][filter]")
+{
+    REQUIRE(pocsagRx_accept(POCSAG_RIC_FILTER_LISTED, OWN, LIST, 2, OWN));
+    REQUIRE(pocsagRx_accept(POCSAG_RIC_FILTER_LISTED, OWN, LIST, 2, 8U));
+    REQUIRE(pocsagRx_accept(POCSAG_RIC_FILTER_LISTED, 0U, LIST, 2, 2000U));
+    REQUIRE(!pocsagRx_accept(POCSAG_RIC_FILTER_LISTED, 0U, LIST, 2, 9U));
+    REQUIRE(!pocsagRx_accept(POCSAG_RIC_FILTER_LISTED, OWN, LIST, 2, 9U));
+
+    // Nothing listed: as All
+    REQUIRE(pocsagRx_accept(POCSAG_RIC_FILTER_LISTED, 0U, nullptr, 0, 9U));
+    REQUIRE(!pocsagRx_accept(POCSAG_RIC_FILTER_LISTED, OWN, nullptr, 0, 9U));
+}
+
+TEST_CASE("POCSAG RIC lines parse", "[pocsag][filter]")
+{
+    struct pocsagRic ric;
+
+    REQUIRE(parse("1234567,Club", &ric) == 0);
+    REQUIRE(ric.ric == 1234567U);
+    REQUIRE(strcmp(ric.name, "Club") == 0);
+    REQUIRE(parse("8", &ric) == 0);
+    REQUIRE(ric.name[0] == '\0');
+    REQUIRE(parse("ric,name", &ric) == 1);
+    REQUIRE(parse("# comment", &ric) == 1);
+    REQUIRE(parse("", &ric) == 1);
+    REQUIRE(parse("2097152,Too big", &ric) == -EINVAL);
+    REQUIRE(parse("12x", &ric) == -EINVAL);
+    REQUIRE(parse("Club,12", &ric) == -EINVAL);
+    REQUIRE(parse("12,A name too long", &ric) == -EINVAL);
+}
+
+TEST_CASE("POCSAG RIC file drives the filter", "[pocsag][filter]")
+{
+    struct textReport report;
+    char name[POCSAG_RIC_NAME_SIZE];
+
+    freshVolume();
+    REQUIRE(pocsagRx_loadRics(&report) == -ENOENT);
+    REQUIRE(pocsagRx_filter(POCSAG_RIC_FILTER_LISTED, 0U, 5U));
+
+    writeText(POCSAG_RICS_FILE, "ric,name\n8,Test\nbad\n2000\n");
+    REQUIRE(pocsagRx_loadRics(&report) == 0);
+    REQUIRE(report.applied == 2);
+    REQUIRE(report.skipped == 1);
+    REQUIRE(report.firstBad == 3);
+    REQUIRE(pocsagRx_filter(POCSAG_RIC_FILTER_LISTED, 0U, 2000U));
+    REQUIRE(!pocsagRx_filter(POCSAG_RIC_FILTER_LISTED, 0U, 5U));
+    REQUIRE(pocsagRx_filter(POCSAG_RIC_FILTER_ALL, 0U, 5U));
+    pocsagRx_ricName(8U, name, sizeof(name));
+    REQUIRE(strcmp(name, "Test") == 0);
+    pocsagRx_ricName(2000U, name, sizeof(name));
+    REQUIRE(name[0] == '\0');
+}
+
+TEST_CASE("POCSAG page log keeps the newest pages", "[pocsag]")
+{
+    struct pocsagPage page = {};
+
+    REQUIRE(pocsagRx_init() == 0);
+    REQUIRE(pocsagRx_pageCount() == 0);
+    for (uint32_t i = 0; i < POCSAG_RX_LOG_SIZE + 3U; i++) {
+        page.ric = i;
+        page.function = (uint8_t)(i % 4U);
+        pocsagRx_logPage(&page);
+    }
+    REQUIRE(pocsagRx_pageCount() == POCSAG_RX_LOG_SIZE);
+    REQUIRE(pocsagRx_getPage(0, &page));
+    REQUIRE(page.ric == POCSAG_RX_LOG_SIZE + 2U);
+    REQUIRE(pocsagRx_getPage(POCSAG_RX_LOG_SIZE - 1U, &page));
+    REQUIRE(page.ric == 3U);
+    REQUIRE(!pocsagRx_getPage(POCSAG_RX_LOG_SIZE, &page));
+}

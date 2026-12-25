@@ -12,6 +12,8 @@
 
 #define POCSAG_BCH_POLYNOMIAL 0x769U // x^10 + x^9 + x^8 + x^6 + x^5 + x^3 + 1
 #define POCSAG_FUNCTION_ALPHA 3U
+#define POCSAG_FUNCTION_SHIFT 11U    ///< Function bits of an address codeword.
+#define POCSAG_FUNCTION_MASK 3U
 #define POCSAG_MESSAGE_WORDS ((POCSAG_MAX_MESSAGE_LENGTH * 7U + 19U) / 20U)
 #define POCSAG_TOTAL_SLOTS (POCSAG_BATCH_COUNT * POCSAG_BATCH_WORDS)
 
@@ -105,7 +107,7 @@ static void terminate(char *message, const size_t message_capacity,
 static bool decode_after_address(const uint8_t *input, const size_t input_bits,
                                  const size_t address_bit, const bool invert,
                                  const uint32_t capcode, const unsigned frame,
-                                 uint32_t *sender, char *message,
+                                 struct pocsag_address *sender, char *message,
                                  const size_t message_capacity)
 {
     uint32_t address = read_word(input, address_bit, invert);
@@ -118,8 +120,11 @@ static bool decode_after_address(const uint8_t *input, const size_t input_bits,
     if (capcode != POCSAG_ANY_RIC && found_capcode != capcode)
         return false;
 
-    if (sender != NULL)
-        *sender = found_capcode;
+    if (sender != NULL) {
+        sender->ric = found_capcode;
+        sender->function = (uint8_t)((address >> POCSAG_FUNCTION_SHIFT)
+                                     & POCSAG_FUNCTION_MASK);
+    }
 
     size_t length = 0;
     uint32_t payload = 0;
@@ -227,8 +232,8 @@ bool pocsag_encode(const uint32_t capcode, const char *message, uint8_t *output,
 }
 
 bool pocsag_decode(const uint8_t *input, const size_t input_size,
-                   const uint32_t capcode, uint32_t *sender, char *message,
-                   const size_t message_capacity)
+                   const uint32_t capcode, struct pocsag_address *sender,
+                   char *message, const size_t message_capacity)
 {
     const size_t input_bits = input_size * 8U;
 

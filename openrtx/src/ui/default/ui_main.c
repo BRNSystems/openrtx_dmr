@@ -354,13 +354,11 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
     #endif
 #ifdef CONFIG_OOK
         case OPMODE_OOK: {
-            uint8_t profileIndex = state.settings.ook_selected_profile;
-            if (profileIndex >= OOK_REMOTE_PROFILE_COUNT)
-                profileIndex = 0U;
+            struct ook_remote_profile preset;
+            const bool set = ookPresets_getActive(&preset);
             _ui_printFitted(layout.line2_pos, layout.line2_font,
                             TEXT_ALIGN_CENTER, theme_color(THEME_TEXT), _ui_lineWidth(),
-                            "OOK %s",
-                            state.settings.ook_profiles[profileIndex].name);
+                            "OOK %s", set ? preset.name : "no preset");
             break;
         }
 #endif

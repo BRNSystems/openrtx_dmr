@@ -468,6 +468,8 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/text_file.c',
              'openrtx/src/core/config_sync.c',
              'openrtx/src/core/csv.c',
+             'openrtx/src/core/ook_presets.c',
+             'openrtx/src/core/pocsag_rx.c',
              'openrtx/src/core/codeplug_csv.c',
              'openrtx/src/core/settings_help.c',
              'openrtx/src/core/channel_text.c',
@@ -621,6 +623,8 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/text_file.c',
                'openrtx/src/core/config_sync.c',
                'openrtx/src/core/csv.c',
+               'openrtx/src/core/ook_presets.c',
+               'openrtx/src/core/pocsag_rx.c',
                'openrtx/src/core/codeplug_csv.c',
                'openrtx/src/core/settings_help.c',
                'openrtx/src/core/channel_text.c',
@@ -1646,6 +1650,14 @@ hostlink_nvm_test = executable('hostlink_nvm_test',
                                sources : unit_test_src + ['tests/unit/hostlink_nvm.cpp'],
                                kwargs  : unit_test_opts)
 
+ook_presets_test = executable('ook_presets_test',
+                              sources : unit_test_src + ['tests/unit/ook_presets.cpp'],
+                              kwargs  : unit_test_opts)
+
+pocsag_rx_test = executable('pocsag_rx_test',
+                            sources : unit_test_src + ['tests/unit/pocsag_rx.cpp'],
+                            kwargs  : unit_test_opts)
+
 codeplug_csv_test = executable('codeplug_csv_test',
                                sources : unit_test_src + ['tests/unit/codeplug_csv.cpp'],
                                kwargs  : unit_test_opts)
@@ -1934,6 +1946,8 @@ test('File System Test', fs_test)
 test('Settings File Test', settings_file_test)
 test('Config File Test', config_file_test)
 test('Codeplug CSV Test', codeplug_csv_test)
+test('OOK Presets Test', ook_presets_test)
+test('POCSAG RX Test', pocsag_rx_test)
 test('SMS Inbox File Test', sms_file_test, timeout : 120) # ~25 s, a full ring
 test('User Database Test', userdb_test)
 test('M17 Destinations Test', m17_dest_test)

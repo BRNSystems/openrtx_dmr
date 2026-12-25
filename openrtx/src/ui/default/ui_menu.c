@@ -28,6 +28,10 @@
 #include "ui/ui_strings.h"
 #include "core/voicePromptUtils.h"
 #include "core/log.h"
+#if defined(CONFIG_POCSAG) && defined(CONFIG_DATA_RX)
+#include "core/datetime.h"
+#include "core/pocsag_rx.h"
+#endif
 #ifdef CONFIG_USB_MTP
 #include "interfaces/usb_files.h"
 #endif
@@ -1172,6 +1176,16 @@ static int _ui_getPOCSAGValueName(char *buf, uint8_t max_len, uint8_t index)
             sniprintf(buf, max_len, "%lu",
                       (unsigned long)last_state.settings.pocsag_own_ric);
             break;
+#ifdef CONFIG_DATA_RX
+        case POCSAG_RIC_FILTER:
+            sniprintf(buf, max_len, "%s",
+                      (last_state.settings.pocsagRicFilter ==
+                       POCSAG_RIC_FILTER_LISTED) ? "Listed" : "All");
+            break;
+        case POCSAG_RECEIVED:
+            sniprintf(buf, max_len, "%u", (unsigned)pocsagRx_pageCount());
+            break;
+#endif
 #ifdef CONFIG_TX_FREQ_SHIFT
         case POCSAG_TX_SHIFT:
             _ui_getTuningValue(buf, max_len, TUNE_POCSAG_TX_SHIFT);
@@ -1203,6 +1217,38 @@ void _ui_drawSettingsPOCSAG(ui_state_t *ui_state)
                               _ui_getPOCSAGEntryName, _ui_getPOCSAGValueName);
     }
 }
+
+#ifdef CONFIG_DATA_RX
+void _ui_drawPOCSAGLog(ui_state_t *ui_state)
+{
+    const size_t count = pocsagRx_pageCount();
+    char name[POCSAG_RIC_NAME_SIZE];
+    struct pocsagPage page;
+
+    gfx_clearScreen();
+    if (!pocsagRx_getPage(ui_state->menu_selected, &page)) {
+        gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+                  theme_color(THEME_TEXT), "POCSAG RX");
+        gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
+                  theme_color(THEME_TEXT), "No pages");
+        return;
+    }
+
+    const datetime_t local = utcToLocalTime(page.time,
+                                            state.settings.utc_timezone);
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), "POCSAG RX %u/%u",
+              ui_state->menu_selected + 1U, (unsigned)count);
+    pocsagRx_ricName(page.ric, name, sizeof(name));
+    gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_LEFT,
+              theme_color(THEME_TEXT), "%lu %s", (unsigned long)page.ric, name);
+    gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_LEFT,
+              theme_color(THEME_TEXT), "F%u %02d:%02d %02d/%02d", page.function,
+              local.hour, local.minute, local.date, local.month);
+    gfx_printBuffer(layout.line3_pos, layout.line3_font, TEXT_ALIGN_LEFT,
+                    theme_color(THEME_TEXT), page.text);
+}
+#endif
 #endif
 
 #ifdef CONFIG_CW
@@ -1623,10 +1669,8 @@ void _ui_drawSmsRead(ui_state_t *ui_state)
 #endif
 
 #ifdef CONFIG_OOK
-static const char *ookProtocolNames[OOK_PROTOCOL_COUNT] = {
-    "PT2262", "EV1527", "rc-switch", "Intertechno", "Manchester",
-};
 static const struct ook_remote_profile *ookEditProfile;
+static const struct ookPresets *ookList;
 
 // What code, argument and extra mean for each protocol, see ook_validate()
 static const char *ookFieldNames[OOK_PROTOCOL_COUNT][3] = {
@@ -1637,36 +1681,33 @@ static const char *ookFieldNames[OOK_PROTOCOL_COUNT][3] = {
     [OOK_PROTOCOL_MANCHESTER]  = {"Code", "Bit Count", "Unused"},
 };
 
+// The presets of the file, then New preset
 static int _ui_getOOKProfileEntry(char *buf, uint8_t max_len, uint8_t index)
 {
-    if (index >= settings_ook_num)
+    if (index > ookList->count)
         return -1;
 
     sniprintf(buf, max_len, "%s",
-              state.settings.ook_profiles[index].name[0] != '\0'
-                  ? state.settings.ook_profiles[index].name
-                  : settings_ook_items[index]);
+              (index < ookList->count) ? ookList->preset[index].name
+                                       : "New preset");
     return 0;
 }
 
 static int _ui_getOOKProfileValue(char *buf, uint8_t max_len, uint8_t index)
 {
-    if (index >= settings_ook_num)
+    if (index > ookList->count)
         return -1;
 
-    struct ook_remote_profile profile;
-    const size_t profileOffset = offsetof(settings_t, ook_profiles) +
-                                 index * sizeof(profile);
-    memcpy(&profile, (const uint8_t *)&state.settings + profileOffset,
-           sizeof(profile));
-    if (!profile.configured) {
-        sniprintf(buf, max_len, "%s", "Not set");
+    if (index == ookList->count) {
+        buf[0] = '\0';
         return 0;
     }
-    sniprintf(buf, max_len, "%s / %lu",
-              (profile.protocol < OOK_PROTOCOL_COUNT)
-                  ? ookProtocolNames[profile.protocol] : "Invalid",
-              (unsigned long)profile.code);
+
+    const struct ook_remote_profile *profile = &ookList->preset[index];
+    sniprintf(buf, max_len, "%s%s / %lu",
+              (index == state.settings.ook_selected_profile) ? "*" : "",
+              ookPresets_protocolName(profile->protocol),
+              (unsigned long)profile->code);
     return 0;
 }
 
@@ -1695,8 +1736,7 @@ static int _ui_getOOKEditValue(char *buf, uint8_t max_len, uint8_t index)
             break;
         case OOK_PROFILE_PROTOCOL:
             sniprintf(buf, max_len, "%s",
-                      profile->protocol < OOK_PROTOCOL_COUNT
-                          ? ookProtocolNames[profile->protocol] : "Invalid");
+                      ookPresets_protocolName(profile->protocol));
             break;
         case OOK_PROFILE_CODE:
             if (profile->protocol == OOK_PROTOCOL_PT2262)
@@ -1720,6 +1760,9 @@ static int _ui_getOOKEditValue(char *buf, uint8_t max_len, uint8_t index)
         case OOK_PROFILE_SAVE:
             sniprintf(buf, max_len, "Save");
             break;
+        case OOK_PROFILE_DELETE:
+            buf[0] = '\0';
+            break;
         default:
             return -1;
     }
@@ -1732,6 +1775,7 @@ void _ui_drawSettingsOOK(ui_state_t *ui_state)
     gfx_clearScreen();
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
               theme_color(THEME_TEXT), "OOK Remotes");
+    ookList = &ui_state->ook_presets;
 
     if (state.ui_screen == SETTINGS_OOK_PROFILE) {
         ookEditProfile = &ui_state->edit_ook_profile;

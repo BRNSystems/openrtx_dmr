@@ -7,6 +7,8 @@
 #include <errno.h>
 #include <stdbool.h>
 #include <string.h>
+#include "core/ook_presets.h"
+#include "core/pocsag_rx.h"
 #include "core/settings_help.h"
 #include "core/settings_table.h"
 
@@ -54,42 +56,21 @@
     "Bandwidth|Key lock|Macro menu|Voice"
 #define RC "Settings > Recorder > "
 
-#define OOK_HELP(p)                                                            \
-    [SETTING_OOK##p##_NAME] = H("Settings > OOK Remotes > Remote " #p          \
-                                " > Name",                                     \
-                                "Name shown in the list.", NULL),              \
-    [SETTING_OOK##p##_CODE] = H("Settings > OOK Remotes > Remote " #p          \
-                                " > Code",                                     \
-                                "Code sent: trits (PT2262), "                  \
-                                "address (EV1527, Intertechno) or code.",      \
-                                NULL),                                         \
-    [SETTING_OOK##p##_PULSE_US] = H("Settings > OOK Remotes > Remote " #p      \
-                                    " > Pulse us",                             \
-                                    "Base pulse length, "                      \
-                                    "microseconds.",                           \
-                                    NULL),                                     \
-    [SETTING_OOK##p##_REPEATS] = H("Settings > OOK Remotes > Remote " #p       \
-                                   " > Repeats",                               \
-                                   "Times the code is sent.", NULL),           \
-    [SETTING_OOK##p##_PROTOCOL] =                                              \
-        H("Settings > OOK Remotes > Remote " #p " > Protocol", "Code format.", \
-          "PT2262|EV1527|rc-switch|Intertechno|"                               \
-          "Manchester"),                                                       \
-    [SETTING_OOK##p##_ARGUMENT] = H("Settings > OOK Remotes > Remote " #p      \
-                                    " > Argument",                             \
-                                    "Trit count (PT2262), "                    \
-                                    "key (EV1527), bit count (rc-switch, "     \
-                                    "Manchester) or unit (Intertechno).",      \
-                                    NULL),                                     \
-    [SETTING_OOK##p##_EXTRA] = H("Settings > OOK Remotes > Remote " #p         \
-                                 " > Extra",                                   \
-                                 "rc-switch protocol number, or "              \
-                                 "on/off for Intertechno; else unused.",       \
-                                 NULL),                                        \
-    [SETTING_OOK##p##_CONFIGURED] = H(NULL,                                    \
-                                      "Set once the profile has been "         \
-                                      "saved; 0 shows the default.",           \
-                                      OFF_ON)
+/*
+ * The OOK profiles of settings_t, unused since 2026-12-25: the presets are
+ * in /ook/presets.csv, which is made from these once.
+ */
+#define OOK_OLD \
+    "Unused: OOK presets are in " OOK_PRESETS_FILE ", made from this once."
+#define OOK_HELP(p)                                       \
+    [SETTING_OOK##p##_NAME] = H(NULL, OOK_OLD, NULL),     \
+    [SETTING_OOK##p##_CODE] = H(NULL, OOK_OLD, NULL),     \
+    [SETTING_OOK##p##_PULSE_US] = H(NULL, OOK_OLD, NULL), \
+    [SETTING_OOK##p##_REPEATS] = H(NULL, OOK_OLD, NULL),  \
+    [SETTING_OOK##p##_PROTOCOL] = H(NULL, OOK_OLD, NULL), \
+    [SETTING_OOK##p##_ARGUMENT] = H(NULL, OOK_OLD, NULL), \
+    [SETTING_OOK##p##_EXTRA] = H(NULL, OOK_OLD, NULL),    \
+    [SETTING_OOK##p##_CONFIGURED] = H(NULL, OOK_OLD, NULL)
 
 static const struct settingHelp help[SETTING_COUNT] = {
     // Display and keys
@@ -501,8 +482,8 @@ static const struct settingHelp help[SETTING_COUNT] = {
     OOK_HELP(3),
     OOK_HELP(4),
     [SETTING_OOK_PROFILE] = H("OOK screen",
-                              "Remote selected, 0 is Remote "
-                              "1.",
+                              "Preset PTT sends: line of " OOK_PRESETS_FILE
+                              ", 0 is the first.",
                               NULL),
 
     // SSTV
@@ -717,6 +698,11 @@ static const struct settingHelp help[SETTING_COUNT] = {
         H(D "Grid colour",
           "Custom theme: colour of empty cells of the band scope.",
           PALETTE_NAMES),
+    [SETTING_POCSAG_RIC_FILTER] = H(PG "RIC filter",
+                                    "Pages kept: All takes the own RIC, "
+                                    "or every RIC without one; Listed "
+                                    "also the RICs of " POCSAG_RICS_FILE ".",
+                                    "All|Listed"),
     [SETTING_BATTERY_TRIM] = H(D "Battery trim",
                                "Added to the battery voltage read, in "
                                "10 mV steps, so the voltage and the charge "

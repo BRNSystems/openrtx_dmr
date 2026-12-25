@@ -147,8 +147,9 @@ static void capture_bit(struct pocsag_demodulator *demodulator,
 
 bool pocsag_demodulator_process(struct pocsag_demodulator *demodulator,
                                 const int16_t *samples,
-                                const size_t sample_count, uint32_t *sender,
-                                char *message, const size_t message_capacity)
+                                const size_t sample_count,
+                                struct pocsag_address *sender, char *message,
+                                const size_t message_capacity)
 {
     if ((demodulator == NULL) || (samples == NULL) || (message == NULL)
         || (message_capacity == 0U))

@@ -8,6 +8,8 @@
 #include "core/battery.h"
 #include "core/dualwatch.h"
 #include "core/log.h"
+#include "core/ook_presets.h"
+#include "core/pocsag_rx.h"
 #include "core/bandplan.h"
 #include "core/rssi.h"
 #include "core/scan.h"
@@ -48,7 +50,7 @@ enum settingLimit {
     CHIP_RX_GAIN_MIN = 1,
     CHIP_RX_GAIN_MAX = 7,
     SQL_HYSTERESIS_MAX = 3,
-    OOK_PROFILE_MAX = OOK_REMOTE_PROFILE_COUNT - 1,
+    OOK_PROFILE_MAX = OOK_PRESETS_MAX - 1,
     SCOPE_STEPS = 7,
     SCOPE_BIN_COUNTS = 3,
     SCOPE_SETTLES = 4,
@@ -313,6 +315,8 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_THEME_BAR] = NUM("theme_bar", 0, PALETTE_COLORS - 1),
     [SETTING_THEME_GOOD] = NUM("theme_good", 0, PALETTE_COLORS - 1),
     [SETTING_THEME_GRID] = NUM("theme_grid", 0, PALETTE_COLORS - 1),
+    [SETTING_POCSAG_RIC_FILTER] = NUM("pocsag_ric_filter", 0,
+                                      POCSAG_RIC_FILTERS - 1),
 };
 // clang-format on
 
@@ -714,6 +718,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->usbSoundTx;
         case SETTING_THEME:
             return s->theme;
+        case SETTING_POCSAG_RIC_FILTER:
+            return s->pocsagRicFilter;
         default:
             return s->recMinFree;
     }
@@ -1153,6 +1159,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_THEME:
             s->theme = v;
+            break;
+        case SETTING_POCSAG_RIC_FILTER:
+            s->pocsagRicFilter = v;
             break;
         default:
             s->recMinFree = v;

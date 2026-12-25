@@ -25,6 +25,9 @@ struct sstvFileName;
 #include "protocols/data/sms_history.h"
 #include "core/aprs_stations.h"
 #endif
+#ifdef CONFIG_OOK
+#include "core/ook_presets.h"
+#endif
 
 // Maximum menu entry length
 #define MAX_ENTRY_LEN 21
@@ -77,6 +80,9 @@ enum uiScreen
 #endif
 #ifdef CONFIG_POCSAG
     SETTINGS_POCSAG,
+#ifdef CONFIG_DATA_RX
+    SETTINGS_POCSAG_LOG,
+#endif
 #endif
 #ifdef CONFIG_OOK
     SETTINGS_OOK,
@@ -481,6 +487,10 @@ enum settingsPOCSAGItems
     POCSAG_BAUD,
     POCSAG_TEXT,
     POCSAG_OWN_RIC,
+#ifdef CONFIG_DATA_RX
+    POCSAG_RIC_FILTER,
+    POCSAG_RECEIVED,
+#endif
 #ifdef CONFIG_TX_FREQ_SHIFT
     POCSAG_TX_SHIFT,
 #endif
@@ -498,6 +508,7 @@ enum ookProfileEditItems
     OOK_PROFILE_PULSE,
     OOK_PROFILE_REPEATS,
     OOK_PROFILE_SAVE,
+    OOK_PROFILE_DELETE,
 };
 #endif
 
@@ -661,6 +672,7 @@ typedef struct ui_state_t
     bool edit_pocsag_ric;
 #endif
 #ifdef CONFIG_OOK
+    struct ookPresets ook_presets;          ///< Presets of the OOK list.
     struct ook_remote_profile edit_ook_profile;
     uint8_t edit_ook_profile_index;
     char new_ook_number[OOK_PT2262_MAX_TRITS + 1];
@@ -757,7 +769,6 @@ extern const char *settings_rtty_items[];
 extern const char *settings_pocsag_items[];
 #endif
 #ifdef CONFIG_OOK
-extern const char *settings_ook_items[];
 extern const char *ook_profile_edit_items[];
 #endif
 #ifdef CONFIG_CW
@@ -813,7 +824,6 @@ extern const uint8_t settings_rtty_num;
 extern const uint8_t settings_pocsag_num;
 #endif
 #ifdef CONFIG_OOK
-extern const uint8_t settings_ook_num;
 extern const uint8_t ook_profile_edit_num;
 #endif
 extern const uint8_t settings_m17_num;
@@ -836,6 +846,9 @@ void _ui_drawSettingsRTTY(ui_state_t *ui_state);
 #endif
 #ifdef CONFIG_POCSAG
 void _ui_drawSettingsPOCSAG(ui_state_t *ui_state);
+#ifdef CONFIG_DATA_RX
+void _ui_drawPOCSAGLog(ui_state_t *ui_state);
+#endif
 #endif
 #ifdef CONFIG_OOK
 void _ui_drawSettingsOOK(ui_state_t *ui_state);

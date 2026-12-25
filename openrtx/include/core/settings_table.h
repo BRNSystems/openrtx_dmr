@@ -282,6 +282,7 @@ enum settingId {
     SETTING_THEME_BAR,
     SETTING_THEME_GOOD,
     SETTING_THEME_GRID,
+    SETTING_POCSAG_RIC_FILTER,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 
