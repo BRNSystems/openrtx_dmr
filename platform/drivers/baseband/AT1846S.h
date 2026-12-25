@@ -291,6 +291,19 @@ public:
     }
 
     /**
+     * Get the noise level of the received audio, lower is cleaner.
+     * The lower 8 bits of register 0x1B, as Phantom-OpenGD77 reads them
+     * (MDUV380_firmware, radioHardwareInterface.c); verify on radio, see
+     * docs/specs/noise-squelch.md.
+     *
+     * @return noise level.
+     */
+    inline uint8_t readNoise()
+    {
+        return static_cast< uint8_t >(i2c_readReg16(0x1B) & 0xFF);
+    }
+
+    /**
      * Set the gain of internal programmable gain amplifier.
      *
      * @param gain: PGA gain.
