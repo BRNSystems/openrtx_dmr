@@ -541,6 +541,10 @@ enum settingsFMItems
 #ifdef CONFIG_FM_MIC_GAIN
     FM_MIC_GAIN,
 #endif
+#ifdef CONFIG_USB_SOUND
+    FM_USB_SOUND,
+    FM_USB_TX,
+#endif
 };
 
 /**
@@ -564,6 +568,8 @@ enum tuningSetting
     TUNE_SQL_AUTO_MARGIN,
     TUNE_SQL_MODE,
     TUNE_NOISE_SQL,
+    TUNE_USB_SOUND,
+    TUNE_USB_TX,
 };
 
 /**

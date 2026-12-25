@@ -652,6 +652,10 @@ const char* settings_fm_items[] =
 #ifdef CONFIG_FM_MIC_GAIN
     "Mic gain",
 #endif
+#ifdef CONFIG_USB_SOUND
+    "USB sound",
+    "USB TX",
+#endif
 };
 
 const char * settings_accessibility_items[] =
@@ -2089,6 +2093,14 @@ static void _ui_stepTuning(const enum tuningSetting id, const int8_t dir)
         case TUNE_NOISE_SQL:
             s->noiseSql = _ui_stepClamp(s->noiseSql, dir, NOISE_SQL_LEVEL_MIN,
                                         NOISE_SQL_LEVEL_MAX);
+            break;
+        case TUNE_USB_SOUND:
+            s->usbSound = _ui_stepClamp(s->usbSound, dir, 0,
+                                        USB_SOUND_MODES - 1);
+            break;
+        case TUNE_USB_TX:
+            s->usbSoundTx = _ui_stepClamp(s->usbSoundTx, dir, 0,
+                                          USB_TX_MODES - 1);
             break;
     }
 }
@@ -6423,6 +6435,14 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             break;
                         case FM_NOISE_SQL:
                             _ui_editTuning(TUNE_NOISE_SQL, msg, sync_rtx);
+                            break;
+#endif
+#ifdef CONFIG_USB_SOUND
+                        case FM_USB_SOUND:
+                            _ui_editTuning(TUNE_USB_SOUND, msg, sync_rtx);
+                            break;
+                        case FM_USB_TX:
+                            _ui_editTuning(TUNE_USB_TX, msg, sync_rtx);
                             break;
 #endif
 #ifdef CONFIG_RSSI_CAL
