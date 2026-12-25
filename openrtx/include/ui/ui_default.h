@@ -199,6 +199,8 @@ enum smsComposeItem
     SMS_COMPOSE_SEND,
     SMS_COMPOSE_COUNT,
 };
+
+#define SMS_TARGET_MAX 9U ///< Characters of the recipient typed, at most.
 #endif
 
 // This enum is needed to have item numbers that match
@@ -1708,18 +1710,26 @@ const char *_ui_msgPeerName(ui_state_t *ui_state,
 void _ui_msgTime(const struct sms_history_entry *entry, char *buf,
                  size_t size);
 
-/** Show a line over the screen until the next key. */
+/**
+ * Draw a field being typed: its label, the text with a caret, and how many
+ * characters of max it holds.
+ *
+ * @param label: what the field is.
+ * @param text: what is typed.
+ * @param max: characters it holds at most.
+ */
+void _ui_msgDrawField(const char *label, const char *text, size_t max);
+
+/** Show a line in a box over the screen, until the next key. */
 void _ui_msgNotice(ui_state_t *ui_state, const char *text);
 
 /** Draw the notice, if one is shown. */
 void _ui_msgDrawNotice(ui_state_t *ui_state);
 
 /**
- * Dismiss the notice on a key.
- *
- * @return true if one was shown: the key is taken.
+ * Dismiss the notice on a key, which then does what it does on the screen.
  */
-bool _ui_msgNoticeKey(ui_state_t *ui_state, kbd_msg_t msg);
+void _ui_msgNoticeKey(ui_state_t *ui_state, kbd_msg_t msg);
 
 /** Open the contacts list. */
 void _ui_msgContacts(ui_state_t *ui_state);

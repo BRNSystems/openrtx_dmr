@@ -191,6 +191,17 @@ typedef struct
     const char* msgTextPtt;
     const char* msgPttCompose;
     const char* msgPttSendLast;
+    const char* msgEmpty;
+    const char* msgCheckRecipient;
+    const char* msgRxOnly;
+    const char* msgNeedsDmr;
+    const char* msgBadDtmf;
+    const char* msgNameNeeded;
+    const char* msgCheckAddress;
+    const char* msgDeleted;
+    const char* listNoChannels;
+    const char* listNoContacts;
+    const char* listPressOneToAdd;
 }
 stringsTable_t;
 

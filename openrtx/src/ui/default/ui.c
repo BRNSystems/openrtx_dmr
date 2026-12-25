@@ -2551,6 +2551,106 @@ static void _ui_menuDown(uint8_t menu_entries)
     vp_playMenuBeepIfNeeded(ui_state.menu_selected==0);
 }
 
+/*
+ * The row of a menu that opens a screen, for going back to it.
+ */
+struct menuRow {
+    uint8_t menu;   ///< enum uiScreen of the menu.
+    uint8_t screen; ///< enum uiScreen the row opens.
+    uint8_t row;    ///< The row.
+};
+
+static const struct menuRow menuRows[] = {
+    { MENU_TOP, MENU_BANK, M_BANK },
+    { MENU_TOP, MENU_CHANNEL, M_CHANNEL },
+    { MENU_TOP, MENU_CONTACTS, M_CONTACTS },
+#ifdef CONFIG_GPS
+    { MENU_TOP, MENU_GPS, M_GPS },
+#endif
+#ifdef CONFIG_BAND_SCOPE
+    { MENU_TOP, BAND_SCOPE, M_SCOPE },
+#endif
+#ifdef CONFIG_FOX_HUNT
+    { MENU_TOP, FOX_HUNT, M_FOXHUNT },
+#endif
+#ifdef CONFIG_EVENT_LOG
+    { MENU_TOP, LAST_HEARD, M_LAST_HEARD },
+#endif
+#ifdef CONFIG_APRS
+    { MENU_TOP, APRS_STATIONS, M_APRS },
+#endif
+#ifdef CONFIG_VOICE_RECORDER
+    { MENU_TOP, RECORDER, M_RECORDER },
+#endif
+#ifdef CONFIG_FILE_BROWSER
+    { MENU_TOP, FILE_BROWSER, M_FILES },
+#endif
+#ifdef CONFIG_USB_MTP
+    { MENU_TOP, SETTINGS_USB_FILES, M_USB_FILES },
+#endif
+#ifdef CONFIG_TOOLS
+    { MENU_TOP, TOOLS, M_TOOLS },
+#endif
+    { MENU_TOP, MENU_SETTINGS, M_SETTINGS },
+    { MENU_TOP, MENU_INFO, M_INFO },
+    { MENU_TOP, MENU_ABOUT, M_ABOUT },
+    { MENU_SETTINGS, SETTINGS_DISPLAY, S_DISPLAY },
+#ifdef CONFIG_RTC
+    { MENU_SETTINGS, SETTINGS_TIMEDATE, S_TIMEDATE },
+#endif
+#ifdef CONFIG_GPS
+    { MENU_SETTINGS, SETTINGS_GPS, S_GPS },
+#endif
+    { MENU_SETTINGS, SETTINGS_RADIO, S_RADIO },
+    { MENU_SETTINGS, SETTINGS_FM, S_FM },
+#ifdef CONFIG_DMR
+    { MENU_SETTINGS, SETTINGS_DMR, S_DMR },
+    { MENU_SETTINGS, SETTINGS_DMR_EXTRAS, S_DMR_EXTRAS },
+#endif
+#ifdef CONFIG_M17
+    { MENU_SETTINGS, SETTINGS_M17, S_M17 },
+#endif
+#ifdef CONFIG_RTTY
+    { MENU_SETTINGS, SETTINGS_RTTY, S_RTTY },
+#endif
+#ifdef CONFIG_POCSAG
+    { MENU_SETTINGS, SETTINGS_POCSAG, S_POCSAG },
+#endif
+#ifdef CONFIG_CW
+    { MENU_SETTINGS, SETTINGS_CW, S_CW },
+#endif
+#ifdef CONFIG_OOK
+    { MENU_SETTINGS, SETTINGS_OOK, S_OOK },
+#endif
+#if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
+    { MENU_SETTINGS, SETTINGS_SCOPE, S_SCOPE },
+#endif
+#ifdef CONFIG_VOICE_RECORDER
+    { MENU_SETTINGS, SETTINGS_RECORDER, S_RECORDER },
+#endif
+#ifdef CONFIG_APRS
+    { MENU_SETTINGS, SETTINGS_APRS, S_APRS },
+#endif
+    { MENU_SETTINGS, SETTINGS_ACCESSIBILITY, S_ACCESSIBILITY },
+    { MENU_SETTINGS, SETTINGS_RESET2DEFAULTS, S_RESET2DEFAULTS },
+#ifdef CONFIG_BOOTLOADER_ENTRY
+    { MENU_SETTINGS, SETTINGS_BOOTLOADER, S_BOOTLOADER },
+#endif
+};
+
+/*
+ * The row of menu that opens screen, 0 if none does.
+ */
+static uint8_t _ui_menuRowOf(const uint8_t menu, const uint8_t screen)
+{
+    for (size_t i = 0; i < ARRAY_SIZE(menuRows); i++) {
+        if ((menuRows[i].menu == menu) && (menuRows[i].screen == screen))
+            return menuRows[i].row;
+    }
+
+    return 0;
+}
+
 static void _ui_menuBack(uint8_t prev_state)
 {
     if(ui_state.edit_mode)
@@ -2559,10 +2659,9 @@ static void _ui_menuBack(uint8_t prev_state)
     }
     else
     {
-        // Return to previous menu
+        // Back on the row of the previous menu that opened this screen
+        ui_state.menu_selected = _ui_menuRowOf(prev_state, state.ui_screen);
         state.ui_screen = prev_state;
-        // Reset menu selection
-        ui_state.menu_selected = 0;
         vp_playMenuBeepIfNeeded(true);
     }
 }
@@ -3322,21 +3421,49 @@ static void _ui_sms_recordSent(const ui_state_t *ui_state)
     _ui_sms_queue(&sent);
 }
 
+/*
+ * Tell why the message is not sent, on the compose screen.
+ *
+ * @return false, for the caller to return.
+ */
+static bool _ui_sms_notSent(ui_state_t *ui_state, const char *why)
+{
+    _ui_msgNotice(ui_state, why);
+    return false;
+}
+
+/*
+ * The recipient is missing or out of range: select it, to correct it.
+ */
+static bool _ui_sms_badRecipient(ui_state_t *ui_state)
+{
+    ui_state->menu_selected = SMS_COMPOSE_RECIPIENT;
+    return _ui_sms_notSent(ui_state, currentLanguage->msgCheckRecipient);
+}
+
+/*
+ * Send the message composed, or tell on the screen why it cannot be.
+ *
+ * @return true if it is handed to its mode.
+ */
 static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
 {
     if (state.channel.rx_only)
-        return false;
+        return _ui_sms_notSent(ui_state, currentLanguage->msgRxOnly);
 
     const size_t textLength = strlen(ui_state->new_sms_text);
-    if ((textLength == 0U) ||
-        (textLength > _ui_sms_textMax(ui_state->sms_transport)))
-        return false;
+    if (textLength == 0U) {
+        ui_state->menu_selected = SMS_COMPOSE_MESSAGE;
+        return _ui_sms_notSent(ui_state, currentLanguage->msgEmpty);
+    }
+    if (textLength > _ui_sms_textMax(ui_state->sms_transport))
+        return _ui_sms_notSent(ui_state, currentLanguage->msgNotSent);
     state.smsReturnMode = state.channel.mode;
 
     uint32_t recipient = 0U;
     if (ui_state->sms_transport == SMS_TRANSPORT_POCSAG) {
         if (!_ui_sms_recipientId(ui_state, POCSAG_MAX_RIC, &recipient))
-            return false;
+            return _ui_sms_badRecipient(ui_state);
         state.messengerDestination = recipient;
         _ui_sms_setMessengerText(ui_state->new_sms_text, textLength);
         state.channel.mode = OPMODE_POCSAG;
@@ -3345,7 +3472,7 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
     } else if (ui_state->sms_transport == SMS_TRANSPORT_RTTY) {
         // Always as an RTTY SMS, whatever the RTTY mode's SMS setting
         if (!_ui_sms_recipientId(ui_state, 0xFFFFFFUL, &recipient))
-            return false;
+            return _ui_sms_badRecipient(ui_state);
         state.messengerDestination = recipient;
         _ui_sms_setMessengerText(ui_state->new_sms_text, textLength);
         state.channel.mode = OPMODE_RTTY;
@@ -3354,9 +3481,10 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
 #ifdef CONFIG_DMR
     } else if (sms_history_dmrFormat(ui_state->sms_transport) >= 0) {
         // On the DMR channel in use: others have no timeslot or colour code
-        if (!rtx_isDmrMode(state.channel.mode) ||
-            !_ui_sms_recipientId(ui_state, 0xFFFFFFUL, &recipient))
-            return false;
+        if (!rtx_isDmrMode(state.channel.mode))
+            return _ui_sms_notSent(ui_state, currentLanguage->msgNeedsDmr);
+        if (!_ui_sms_recipientId(ui_state, 0xFFFFFFUL, &recipient))
+            return _ui_sms_badRecipient(ui_state);
         state.dmrSmsDestination = recipient;
         state.dmrSmsFormat = sms_history_dmrFormat(ui_state->sms_transport);
         memset(state.dmrSmsText, 0, sizeof(state.dmrSmsText));
@@ -3376,7 +3504,7 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
     } else if (ui_state->sms_transport == SMS_TRANSPORT_MESH) {
         // Over M17, to a station ID or to everybody (16777215)
         if (!_ui_sms_recipientId(ui_state, MESH_BROADCAST, &recipient))
-            return false;
+            return _ui_sms_badRecipient(ui_state);
         memset(state.m17SmsDestination, 0, sizeof(state.m17SmsDestination));
         strncpy(state.m17SmsDestination, ui_state->new_sms_target,
                 sizeof(state.m17SmsDestination) - 1U);
@@ -3390,7 +3518,7 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
         // Sent by the CW mode
         if ((ui_state->sms_transport == SMS_TRANSPORT_DTMF)
             && !dtmf_valid(ui_state->new_sms_text, textLength))
-            return false;
+            return _ui_sms_notSent(ui_state, currentLanguage->msgBadDtmf);
         _ui_sms_setMessengerText(ui_state->new_sms_text, textLength);
         state.channel.mode = OPMODE_CW;
         state.smsTxRequest = _ui_sms_keyedRequest(ui_state->sms_transport);
@@ -3401,7 +3529,7 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
          if (!aprs_format_message(ui_state->new_sms_target,
                          ui_state->new_sms_text, information,
                          sizeof(information)))
-             return false;
+             return _ui_sms_badRecipient(ui_state);
          memset(state.messengerDestinationCall, 0,
              sizeof(state.messengerDestinationCall));
          strncpy(state.messengerDestinationCall, ui_state->new_sms_target,
@@ -3411,7 +3539,7 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
          state.smsTxRequest = SMS_TX_REQUEST_APRS;
     #endif
     } else {
-        return false;
+        return _ui_sms_notSent(ui_state, currentLanguage->msgNotSent);
     }
 
     _ui_sms_recordSent(ui_state);
@@ -4451,8 +4579,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 break;
 #ifdef CONFIG_SMS_HISTORY
             case SMS_MENU:
-                if (_ui_msgNoticeKey(&ui_state, msg))
-                    break;
+                _ui_msgNoticeKey(&ui_state, msg);
                 if (msg.keys & KEY_UP || msg.keys & KNOB_LEFT)
                     _ui_menuUp(SMS_MENU_COUNT);
                 else if (msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT)
@@ -4508,6 +4635,8 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             (state.settings.pttText + 1U) % PTT_TEXT_MODES;
                 } else if (msg.keys & KEY_ESC) {
                     _ui_msgClose(&ui_state);
+                    // The menu opened next starts at its top
+                    ui_state.menu_selected = 0U;
                     state.ui_screen = ui_state.last_main_state;
                 }
                 break;
@@ -4521,8 +4650,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 _ui_msgKey(&ui_state, msg, sync_rtx);
                 break;
             case SMS_COMPOSE:
-                if (_ui_msgNoticeKey(&ui_state, msg))
-                    break;
+                _ui_msgNoticeKey(&ui_state, msg);
                 if (ui_state.edit_sms_target) {
                     if (msg.keys & KEY_ENTER) {
                         _ui_textInputConfirm(ui_state.new_sms_target);
@@ -4536,10 +4664,12 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                                    ? input_isCharPressed(msg)
                                    : input_isNumberPressed(msg)) {
                         if (_ui_sms_callsignRecipient(ui_state.sms_transport))
-                            _ui_textInputKeypad(ui_state.new_sms_target, 9U,
+                            _ui_textInputKeypad(ui_state.new_sms_target,
+                                                SMS_TARGET_MAX,
                                                 msg, true);
                         else
-                            _ui_numInputKeypad(ui_state.new_sms_target, 9U,
+                            _ui_numInputKeypad(ui_state.new_sms_target,
+                                               SMS_TARGET_MAX,
                                                msg);
                     }
                 } else if (ui_state.edit_sms_text) {
@@ -4582,9 +4712,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             ui_state.input_set = 0;
                             break;
                         case SMS_COMPOSE_SEND:
-                            if (!_ui_sms_send(&ui_state, sync_rtx))
-                                _ui_msgNotice(&ui_state,
-                                              currentLanguage->msgNotSent);
+                            _ui_sms_send(&ui_state, sync_rtx);
                             break;
                     }
                 } else if (msg.keys & KEY_ESC) {
@@ -4661,7 +4789,18 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 break;
 #endif
             case SMS_READ:
-                if (msg.keys & KEY_ENTER) {
+                // Up and down: the newer and the older message
+                if ((msg.keys & (KEY_UP | KNOB_LEFT | KEY_DOWN | KNOB_RIGHT))
+                    && (ui_state.sms_inbox_total > 1U)) {
+                    const uint16_t total = ui_state.sms_inbox_total;
+                    const uint16_t selected = ui_state.sms_inbox_selected;
+                    const bool newer = (msg.keys & (KEY_UP | KNOB_LEFT)) != 0;
+                    _ui_sms_inboxSelect(&ui_state,
+                                        newer ? ((selected + total - 1U) % total)
+                                              : ((selected + 1U) % total));
+                    ui_state.sms_history_selected =
+                        ui_state.sms_inbox_selected - ui_state.sms_inbox_first;
+                } else if (msg.keys & KEY_ENTER) {
                     _ui_msgReadActions(&ui_state);
                 } else if (msg.keys & KEY_ESC) {
                     state.ui_screen = SMS_INBOX;

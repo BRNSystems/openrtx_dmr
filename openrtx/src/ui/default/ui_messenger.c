@@ -35,6 +35,9 @@
  */
 
 #define PICTURES_MAX 32U ///< Pictures listed, at most.
+#define NOTICE_MARGIN 8  ///< Pixels from the sides to a notice.
+#define NOTICE_PAD 4     ///< Pixels around the text of a notice.
+#define NOTICE_GAP 2     ///< Pixels cleared around a notice.
 
 /**
  * Actions of the actions screen.
@@ -245,23 +248,30 @@ void _ui_msgDrawNotice(ui_state_t *ui_state)
     if ((v == NULL) || (v->notice == NULL))
         return;
 
-    const point_t pos = { 0, (int16_t)(CONFIG_SCREEN_HEIGHT - 2) };
-    gfx_drawRect((point_t){ 0, (int16_t)(pos.y - layout.menu_h + 2) },
-                 CONFIG_SCREEN_WIDTH, layout.menu_h,
-                 theme_color(THEME_HIGHLIGHT), true);
-    gfx_print(pos, layout.menu_font, TEXT_ALIGN_CENTER,
-              theme_color(THEME_BACKGROUND), "%s", v->notice);
+    // A box over the middle of the screen, a gap around it
+    const uint16_t width = CONFIG_SCREEN_WIDTH - (2 * NOTICE_MARGIN);
+    const uint16_t height = layout.menu_h + (2 * NOTICE_PAD);
+    const point_t box = { NOTICE_MARGIN,
+                          (int16_t)((CONFIG_SCREEN_HEIGHT - height) / 2) };
+    const point_t gap = { (int16_t)(box.x - NOTICE_GAP),
+                          (int16_t)(box.y - NOTICE_GAP) };
+    const point_t text = { 0,
+                           (int16_t)(box.y + NOTICE_PAD + layout.menu_h - 3) };
+
+    gfx_drawRect(gap, width + (2 * NOTICE_GAP), height + (2 * NOTICE_GAP),
+                 theme_color(THEME_BACKGROUND), true);
+    gfx_drawRect(box, width, height, theme_color(THEME_HIGHLIGHT), true);
+    _ui_printFitted(text, layout.menu_font, TEXT_ALIGN_CENTER,
+                    theme_color(THEME_BACKGROUND), width - (2 * NOTICE_PAD),
+                    "%s", v->notice);
 }
 
-bool _ui_msgNoticeKey(ui_state_t *ui_state, const kbd_msg_t msg)
+void _ui_msgNoticeKey(ui_state_t *ui_state, const kbd_msg_t msg)
 {
     struct msgView *v = ui_state->msg;
 
-    if ((v == NULL) || (v->notice == NULL) || (msg.keys == 0U))
-        return false;
-
-    v->notice = NULL;
-    return true;
+    if ((v != NULL) && (msg.keys != 0U))
+        v->notice = NULL;
 }
 
 /*
@@ -301,6 +311,37 @@ static void drawLine(const point_t pos, const char *text)
 {
     _ui_printFitted(pos, layout.menu_font, TEXT_ALIGN_CENTER,
                     theme_color(THEME_TEXT), _ui_lineWidth(), "%s", text);
+}
+
+void _ui_msgDrawField(const char *label, const char *text, const size_t max)
+{
+    char shown[MSG_LINE_SIZE];
+    const size_t len = strlen(text);
+
+    // A caret where the next character goes, while there is room for one
+    snprintf(shown, sizeof(shown), "%s%s", text, (len < max) ? "_" : "");
+    drawLine(layout.line2_pos, label);
+    _ui_printFittedTail(layout.line3_large_pos, layout.input_font,
+                        TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
+                        _ui_lineWidth(), shown);
+    gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), "%u/%u", (unsigned)len, (unsigned)max);
+}
+
+/*
+ * A text that may not fit a line, as the empty state of a screen: centred,
+ * broken between words.
+ */
+static void drawWrapped(const point_t pos, const char *text)
+{
+    char wrapped[MSG_LINE_SIZE];
+    const uint16_t right = CONFIG_SCREEN_WIDTH - layout.horizontal_pad;
+
+    gfx_wrapWords(layout.menu_font, text, wrapped, sizeof(wrapped),
+                  right - layout.horizontal_pad);
+    gfx_printBufferClipped(pos, layout.menu_font, TEXT_ALIGN_CENTER,
+                           theme_color(THEME_TEXT), wrapped, right, 0,
+                           CONFIG_SCREEN_HEIGHT - 1);
 }
 
 /* -- Contacts -------------------------------------------------------------- */
@@ -475,6 +516,39 @@ static int saveContact(struct msgView *v)
     return ret;
 }
 
+/*
+ * Save the contact edited and go back to the contacts, or tell what to
+ * correct and select its row.
+ */
+static void saveKey(ui_state_t *ui_state)
+{
+    struct msgView *v = ui_state->msg;
+
+    if (v->edit.name[0] == '\0') {
+        v->notice = currentLanguage->msgNameNeeded;
+        ui_state->menu_selected = EDIT_NAME;
+        return;
+    }
+
+    const int ret = saveContact(v);
+    if (ret == -EINVAL) {
+        v->notice = currentLanguage->msgCheckAddress;
+        ui_state->menu_selected = EDIT_ADDRESS;
+        return;
+    }
+    if (ret < 0) {
+        v->notice = currentLanguage->error;
+        return;
+    }
+
+    // On the contact saved: a new one is the last
+    v->notice = currentLanguage->msgSaved;
+    ui_state->menu_selected = (v->editIndex >= 0) ?
+                                  (uint8_t)v->editIndex :
+                                  (uint8_t)(v->contacts.count - 1U);
+    state.ui_screen = MSG_CONTACTS;
+}
+
 static void typeField(ui_state_t *ui_state, const uint8_t field)
 {
     struct msgView *v = ui_state->msg;
@@ -537,13 +611,7 @@ static void editKey(ui_state_t *ui_state, const kbd_msg_t msg)
                 stepMode(&v->edit, true);
                 break;
             default:
-                if (saveContact(v) < 0) {
-                    v->notice = currentLanguage->error;
-                    return;
-                }
-                v->notice = currentLanguage->msgSaved;
-                ui_state->menu_selected = 0U;
-                state.ui_screen = MSG_CONTACTS;
+                saveKey(ui_state);
                 break;
         }
     } else if (msg.keys & KEY_ESC) {
@@ -954,9 +1022,11 @@ static void confirmed(ui_state_t *ui_state, bool *sync_rtx)
             break;
         case CONFIRM_DELETE:
             msgContacts_remove(&v->contacts, v->contact);
-            if (msgContacts_save(&v->contacts) < 0)
-                v->notice = currentLanguage->error;
-            ui_state->menu_selected = 0U;
+            v->notice = (msgContacts_save(&v->contacts) == 0) ?
+                            currentLanguage->msgDeleted :
+                            currentLanguage->error;
+            // On the contact that took its row
+            ui_state->menu_selected = v->contact;
             state.ui_screen = MSG_CONTACTS;
             break;
 #ifdef CONFIG_SSTV
@@ -1000,6 +1070,23 @@ static void drawConfirm(const struct msgView *v, const ui_state_t *ui_state)
     drawLine(layout.line3_pos, currentLanguage->pressEnterAgain);
 }
 
+/*
+ * The actions screen is titled with whom its contact or its message is.
+ */
+static void drawActionsTitle(ui_state_t *ui_state)
+{
+    const struct msgView *v = ui_state->msg;
+    char peer[MSG_ADDRESS_SIZE];
+
+    if (v->actionsBack == MSG_CONTACTS) {
+        drawTitle(v->contacts.contact[v->contact].name);
+        return;
+    }
+
+    const char *name = _ui_msgPeerName(ui_state, messageRead(ui_state), peer);
+    drawTitle((name[0] != '\0') ? name : currentLanguage->msgMessage);
+}
+
 /* -- Entry points ---------------------------------------------------------- */
 
 bool _ui_msgKey(ui_state_t *ui_state, const kbd_msg_t msg, bool *sync_rtx)
@@ -1009,9 +1096,8 @@ bool _ui_msgKey(ui_state_t *ui_state, const kbd_msg_t msg, bool *sync_rtx)
     if (v == NULL)
         return false;
 
-    // A key dismisses the notice first
-    if (_ui_msgNoticeKey(ui_state, msg))
-        return true;
+    // A key dismisses the notice, and does what it does
+    _ui_msgNoticeKey(ui_state, msg);
 
     switch (state.ui_screen) {
         case MSG_CONTACTS:
@@ -1060,23 +1146,19 @@ bool _ui_msgDraw(ui_state_t *ui_state)
         case MSG_CONTACT_EDIT:
             drawTitle((v->editIndex >= 0) ? currentLanguage->msgEdit :
                                             currentLanguage->msgNewContact);
-            if (v->editField != EDIT_ROWS) {
-                const bool name = v->editField == EDIT_NAME;
-                drawLine(layout.line2_pos,
-                         name ? currentLanguage->msgName :
-                                _ui_msgAddressLabel(v->edit.transport));
-                gfx_print(layout.line3_large_pos, layout.input_font,
-                          TEXT_ALIGN_CENTER, theme_color(THEME_TEXT), "%s",
-                          name ? v->edit.name : v->edit.address);
+            if (v->editField == EDIT_NAME) {
+                _ui_msgDrawField(currentLanguage->msgName, v->edit.name,
+                                 MSG_NAME_SIZE - 1U);
+            } else if (v->editField == EDIT_ADDRESS) {
+                _ui_msgDrawField(_ui_msgAddressLabel(v->edit.transport),
+                                 v->edit.address, MSG_ADDRESS_SIZE - 1U);
             } else {
                 _ui_drawMenuListValue(ui_state, ui_state->menu_selected,
                                       editRow, editValue);
             }
             break;
         case MSG_ACTIONS:
-            drawTitle((v->actionsBack == MSG_CONTACTS) ?
-                          v->contacts.contact[v->contact].name :
-                          currentLanguage->msgMessage);
+            drawActionsTitle(ui_state);
             _ui_drawMenuList(ui_state->menu_selected, actionRow);
             break;
         case MSG_PICK:
@@ -1092,7 +1174,7 @@ bool _ui_msgDraw(ui_state_t *ui_state)
         case MSG_PICTURES:
             drawTitle(currentLanguage->msgPicture);
             if (v->pictureCount == 0U)
-                drawLine(layout.line2_pos, currentLanguage->msgPictureNone);
+                drawWrapped(layout.line2_pos, currentLanguage->msgPictureNone);
             else
                 _ui_drawMenuList(ui_state->menu_selected, pictureRow);
             break;

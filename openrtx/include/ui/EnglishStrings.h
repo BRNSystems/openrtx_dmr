@@ -186,5 +186,16 @@ const stringsTable_t englishStrings =
     .msgTextPtt        = "Text PTT",
     .msgPttCompose     = "Compose",
     .msgPttSendLast    = "Send last",
+    .msgEmpty          = "Message is empty",
+    .msgCheckRecipient = "Check the recipient",
+    .msgRxOnly         = "Channel is RX only",
+    .msgNeedsDmr       = "Tune a DMR channel",
+    .msgBadDtmf        = "Only 0-9 * # A-D",
+    .msgNameNeeded     = "Enter a name",
+    .msgCheckAddress   = "Check the address",
+    .msgDeleted        = "Deleted",
+    .listNoChannels    = "No channels",
+    .listNoContacts    = "No contacts",
+    .listPressOneToAdd = "Press 1 to add one",
 };
 #endif  // ENGLISHSTRINGS_H

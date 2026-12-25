@@ -9,6 +9,7 @@
 #include "core/gps.h"
 #include "rtx/rtx.h"
 #include "core/tone_search.h"
+#include "core/mesh.h"
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
@@ -286,9 +287,12 @@ static void announceMenuItemIfNeeded(char* name, char* value, bool editMode)
     vp_play();
 }
 
+#define ELLIPSIS "..." ///< Ends an entry cut to fit.
+
 /*
  * Print a menu entry cut to maxWidth pixels, in the menu font: entries of a
- * list keep one font, so they are cut rather than shrunk.
+ * list keep one font, so they are cut rather than shrunk, and a cut entry
+ * ends with an ellipsis.
  */
 static void printMenuText(const point_t pos, const textAlign_t align,
                           const color_t color, const uint16_t maxWidth,
@@ -296,11 +300,24 @@ static void printMenuText(const point_t pos, const textAlign_t align,
 {
     char buf[MAX_ENTRY_LEN];
     size_t len = gfx_fitText(layout.menu_font, text, maxWidth);
+    const bool cut = text[len] != '\0';
 
-    if (len >= sizeof(buf))
-        len = sizeof(buf) - 1;
+    if (cut) {
+        const uint16_t dots = gfx_getTextWidth(layout.menu_font, ELLIPSIS);
+        len = (maxWidth > dots) ?
+                  gfx_fitText(layout.menu_font, text, maxWidth - dots) :
+                  0;
+        // No space before the dots
+        while ((len > 0) && (text[len - 1] == ' '))
+            len--;
+    }
+
+    if (len > (sizeof(buf) - sizeof(ELLIPSIS)))
+        len = sizeof(buf) - sizeof(ELLIPSIS);
     memcpy(buf, text, len);
     buf[len] = '\0';
+    if (cut && (maxWidth > 0))
+        strcat(buf, ELLIPSIS);
     gfx_print(pos, layout.menu_font, align, color, "%s", buf);
 }
 
@@ -308,6 +325,69 @@ uint8_t _ui_menuRows(void)
 {
     return ((CONFIG_SCREEN_HEIGHT - 1 - layout.line1_pos.y) / layout.menu_h)
          + 1;
+}
+
+#define MORE_MARK_HALF 2 ///< Half the width of the more-entries marks.
+#define MORE_MARK_ROOM 4 ///< Pixels the marks take from the values.
+
+/*
+ * Whether a list drawn from entry first, rows long, has entries above or
+ * below its rows: its marks then take MORE_MARK_ROOM pixels on the right.
+ */
+static uint16_t moreMarksRoom(const uint8_t first, const uint8_t rows,
+                              int (*getEntry)(char *buf, uint8_t max_len,
+                                              uint8_t index))
+{
+    char buf[MAX_ENTRY_LEN];
+    const bool below = ((first + rows) <= UINT8_MAX)
+                    && (getEntry(buf, sizeof(buf), first + rows) != -1);
+
+    return ((first > 0) || below) ? MORE_MARK_ROOM : 0;
+}
+
+/*
+ * A mark at the right end of a list row: a triangle pointing up or down,
+ * telling that more entries are that way.
+ */
+static void drawMoreMark(const int16_t rowTop, const bool up,
+                         const color_t color)
+{
+    const int16_t cx = CONFIG_SCREEN_WIDTH - 1 - MORE_MARK_HALF;
+    const int16_t cy = rowTop + (layout.menu_h / 2) - 1;
+
+    for (int16_t k = 0; k <= MORE_MARK_HALF; k++) {
+        const int16_t y = up ? (cy - 1 + k) : (cy + 1 - k);
+        gfx_drawLine((point_t){ cx - k, y }, (point_t){ cx + k, y }, color);
+    }
+}
+
+/*
+ * Marks on the first and last rows of a list drawn from entry first, shown
+ * rows long, when it has entries above or below them.
+ */
+static void drawMoreMarks(const uint8_t first, const uint8_t shown,
+                          const uint8_t selected,
+                          int (*getEntry)(char *buf, uint8_t max_len,
+                                          uint8_t index))
+{
+    char buf[MAX_ENTRY_LEN];
+    const int16_t top = layout.line1_pos.y - layout.menu_h + 3;
+
+    if (shown == 0)
+        return;
+
+    if (first > 0) {
+        const bool sel = selected == first;
+        drawMoreMark(top, true, theme_color(sel ? THEME_BACKGROUND :
+                                                  THEME_TEXT));
+    }
+
+    const uint8_t last = first + shown - 1;
+    if ((last < UINT8_MAX) && (getEntry(buf, sizeof(buf), last + 1) != -1)) {
+        const bool sel = selected == last;
+        drawMoreMark(top + ((shown - 1) * layout.menu_h), false,
+                     theme_color(sel ? THEME_BACKGROUND : THEME_TEXT));
+    }
 }
 
 /*
@@ -328,11 +408,13 @@ static void drawMenuList(uint8_t selected,
     char entry_buf[MAX_ENTRY_LEN] = "";
     char value_buf[MAX_ENTRY_LEN] = "";
     color_t text_color = theme_color(THEME_TEXT);
+    // If selection is off the screen, scroll screen
+    if(selected >= entries_in_screen)
+        scroll = selected - entries_in_screen + 1;
+    const uint16_t room = moreMarksRoom(scroll, entries_in_screen,
+                                        getCurrentEntry);
     for(int item=0, result=0; (result == 0) && (pos.y < CONFIG_SCREEN_HEIGHT); item++)
     {
-        // If selection is off the screen, scroll screen
-        if(selected >= entries_in_screen)
-            scroll = selected - entries_in_screen + 1;
         // Call function pointer to get current menu entry string
         result = (*getCurrentEntry)(entry_buf, sizeof(entry_buf), item+scroll);
         if(result != -1)
@@ -356,14 +438,18 @@ static void drawMenuList(uint8_t selected,
                                                                 : NULL,
                                          false);
             }
-            printMenuText(pos, TEXT_ALIGN_LEFT, text_color, _ui_lineWidth(),
-                          entry_buf);
+            const point_t valuePos = { pos.x + room, pos.y };
+            printMenuText(pos, TEXT_ALIGN_LEFT, text_color,
+                          _ui_lineWidth() - room, entry_buf);
             if (value_buf[0] != '\0')
-                printMenuText(pos, TEXT_ALIGN_RIGHT, text_color,
-                              _ui_lineWidth(), value_buf);
+                printMenuText(valuePos, TEXT_ALIGN_RIGHT, text_color,
+                              _ui_lineWidth() - room, value_buf);
             pos.y += layout.menu_h;
         }
     }
+
+    drawMoreMarks(scroll, (pos.y - layout.line1_pos.y) / layout.menu_h,
+                  selected, getCurrentEntry);
 }
 
 void _ui_drawMenuList(uint8_t selected, int (*getCurrentEntry)(char *buf, uint8_t max_len, uint8_t index))
@@ -382,11 +468,13 @@ void _ui_drawMenuListValue(ui_state_t* ui_state, uint8_t selected,
     char entry_buf[MAX_ENTRY_LEN] = "";
     char value_buf[MAX_ENTRY_LEN] = "";
     color_t text_color = theme_color(THEME_TEXT);
+    // If selection is off the screen, scroll screen
+    if(selected >= entries_in_screen)
+        scroll = selected - entries_in_screen + 1;
+    const uint16_t room = moreMarksRoom(scroll, entries_in_screen,
+                                        getCurrentEntry);
     for(int item=0, result=0; (result == 0) && (pos.y < CONFIG_SCREEN_HEIGHT); item++)
     {
-        // If selection is off the screen, scroll screen
-        if(selected >= entries_in_screen)
-            scroll = selected - entries_in_screen + 1;
         // Call function pointer to get current menu entry string
         result = (*getCurrentEntry)(entry_buf, sizeof(entry_buf), item+scroll);
         // Call function pointer to get current entry value string
@@ -421,7 +509,7 @@ void _ui_drawMenuListValue(ui_state_t* ui_state, uint8_t selected,
                 }
             }
             // The value whole, the name in what is left of the line
-            uint16_t line = _ui_lineWidth();
+            uint16_t line = _ui_lineWidth() - room;
             uint16_t gap = 2 * gfx_getTextWidth(layout.menu_font, " ");
             uint16_t valueWidth = gfx_getTextWidth(layout.menu_font,
                                                    value_buf);
@@ -435,10 +523,17 @@ void _ui_drawMenuListValue(ui_state_t* ui_state, uint8_t selected,
 
             printMenuText(pos, TEXT_ALIGN_LEFT, text_color, nameWidth,
                           entry_buf);
-            printMenuText(pos, TEXT_ALIGN_RIGHT, text_color, line, value_buf);
+            const point_t valuePos = { pos.x + room, pos.y };
+            printMenuText(valuePos, TEXT_ALIGN_RIGHT, text_color, line,
+                          value_buf);
             pos.y += layout.menu_h;
         }
     }
+
+    // Editing draws the selected entry hollow, in the text colour
+    drawMoreMarks(scroll, (pos.y - layout.line1_pos.y) / layout.menu_h,
+                  ui_state->edit_mode ? UINT8_MAX : selected,
+                  getCurrentEntry);
 }
 
 int _ui_getMenuTopEntryName(char *buf, uint8_t max_len, uint8_t index)
@@ -1250,6 +1345,8 @@ void _ui_drawSettingsCW(ui_state_t *ui_state)
 #endif
 
 #ifdef CONFIG_SMS_HISTORY
+#define SMS_PREVIEW_LEN 7U ///< Characters of the message the compose list shows.
+
 static const ui_state_t *smsDisplayState;
 
 static const char *_ui_onOff(const bool on)
@@ -1259,34 +1356,89 @@ static const char *_ui_onOff(const bool on)
 
 static int _ui_getSmsMenuItem(char *buf, uint8_t max_len, uint8_t index)
 {
+    const char *name;
+
     switch (index) {
         case SMS_MENU_NEW:
-            sniprintf(buf, max_len, "%s", currentLanguage->msgNew);
+            name = currentLanguage->msgNew;
             break;
         case SMS_MENU_INBOX:
-            sniprintf(buf, max_len, "%s", currentLanguage->msgInbox);
+            name = currentLanguage->msgInbox;
             break;
         case SMS_MENU_CONTACTS:
-            sniprintf(buf, max_len, "%s", currentLanguage->contacts);
+            name = currentLanguage->contacts;
             break;
 #ifdef CONFIG_SSTV
         case SMS_MENU_PICTURE:
-            sniprintf(buf, max_len, "%s", currentLanguage->msgPicture);
+            name = currentLanguage->msgPicture;
             break;
 #endif
         case SMS_MENU_CLEAR:
-            sniprintf(buf, max_len, "%s", currentLanguage->msgClearInbox);
+            name = currentLanguage->msgClearInbox;
             break;
 #ifdef CONFIG_SSTV
         case SMS_MENU_SSTV:
-            sniprintf(buf, max_len, "SSTV: %s",
+            name = "SSTV";
+            break;
+#endif
+#ifdef CONFIG_SSTV_RX
+        case SMS_MENU_SSTV_SPEAKER:
+            name = currentLanguage->sstvSpeaker;
+            break;
+#endif
+#ifdef CONFIG_SSTV_SAVE
+        case SMS_MENU_SSTV_SAVE:
+            name = currentLanguage->sstvSave;
+            break;
+        case SMS_MENU_SSTV_KEEP:
+            name = currentLanguage->sstvKeep;
+            break;
+        case SMS_MENU_SSTV_PICTURES:
+            name = currentLanguage->sstvPictures;
+            break;
+#endif
+#ifdef CONFIG_M17
+        case SMS_MENU_MESH_RELAY:
+            name = currentLanguage->msgMeshRelay;
+            break;
+        case SMS_MENU_MESH_ACK:
+            name = currentLanguage->msgMeshAck;
+            break;
+        case SMS_MENU_MESH_TTL:
+            name = currentLanguage->msgMeshHops;
+            break;
+#endif
+#if defined(CONFIG_DMR) && defined(CONFIG_GPS)
+        case SMS_MENU_DMR_POSITION:
+            name = currentLanguage->msgSendPosition;
+            break;
+#endif
+        default:
+            return -1;
+    }
+
+    sniprintf(buf, max_len, "%s", name);
+    return 0;
+}
+
+/*
+ * The value of a setting of the Messages menu; empty for an action.
+ */
+static int _ui_getSmsMenuValue(char *buf, uint8_t max_len, uint8_t index)
+{
+    buf[0] = '\0';
+
+    switch (index) {
+#ifdef CONFIG_SSTV
+        case SMS_MENU_SSTV:
+            sniprintf(buf, max_len, "%s",
                       state.sstvScreenshot ? currentLanguage->msgScreen :
                                              currentLanguage->msgTestCard);
             break;
 #endif
 #ifdef CONFIG_SSTV_RX
         case SMS_MENU_SSTV_SPEAKER:
-            sniprintf(buf, max_len, "%s: %s", currentLanguage->sstvSpeaker,
+            sniprintf(buf, max_len, "%s",
                       _ui_onOff(state.settings.sstv_rx_speaker));
             break;
 #endif
@@ -1295,37 +1447,30 @@ static int _ui_getSmsMenuItem(char *buf, uint8_t max_len, uint8_t index)
             const char *modes[SSTV_SAVE_MODES] = { currentLanguage->off,
                                                    currentLanguage->on,
                                                    currentLanguage->sstvFull };
-            sniprintf(buf, max_len, "%s: %s", currentLanguage->sstvSave,
+            sniprintf(buf, max_len, "%s",
                       modes[state.settings.sstv_save % SSTV_SAVE_MODES]);
             break;
         }
         case SMS_MENU_SSTV_KEEP:
-            sniprintf(buf, max_len, "%s: %lu", currentLanguage->sstvKeep,
+            sniprintf(buf, max_len, "%lu",
                       (unsigned long)sstvSave_keepCount(
                           state.settings.sstv_keep));
-            break;
-        case SMS_MENU_SSTV_PICTURES:
-            sniprintf(buf, max_len, "%s", currentLanguage->sstvPictures);
             break;
 #endif
 #ifdef CONFIG_M17
         case SMS_MENU_MESH_RELAY:
-            sniprintf(buf, max_len, "%s: %s", currentLanguage->msgMeshRelay,
-                      _ui_onOff(state.settings.meshRelay));
+            sniprintf(buf, max_len, "%s", _ui_onOff(state.settings.meshRelay));
             break;
         case SMS_MENU_MESH_ACK:
-            sniprintf(buf, max_len, "%s: %s", currentLanguage->msgMeshAck,
-                      _ui_onOff(state.settings.meshAck));
+            sniprintf(buf, max_len, "%s", _ui_onOff(state.settings.meshAck));
             break;
         case SMS_MENU_MESH_TTL:
-            sniprintf(buf, max_len, "%s: %u", currentLanguage->msgMeshHops,
-                      (unsigned)state.settings.meshTtl);
+            sniprintf(buf, max_len, "%u", (unsigned)state.settings.meshTtl);
             break;
 #endif
 #if defined(CONFIG_DMR) && defined(CONFIG_GPS)
         case SMS_MENU_DMR_POSITION:
-            sniprintf(buf, max_len, "%s: %s", currentLanguage->dmr,
-                      currentLanguage->msgSendPosition);
+            sniprintf(buf, max_len, "%s", currentLanguage->dmr);
             break;
 #endif
         case SMS_MENU_PTT_TEXT:
@@ -1335,10 +1480,10 @@ static int _ui_getSmsMenuItem(char *buf, uint8_t max_len, uint8_t index)
                           : currentLanguage->msgPttCompose);
             break;
         default:
-            return -1;
+            break;
     }
 
-    return 0;
+    return (index < SMS_MENU_COUNT) ? 0 : -1;
 }
 
 void _ui_drawSmsMenu(ui_state_t *ui_state)
@@ -1346,7 +1491,8 @@ void _ui_drawSmsMenu(ui_state_t *ui_state)
     gfx_clearScreen();
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
               theme_color(THEME_TEXT), "%s", currentLanguage->msgMessages);
-    _ui_drawMenuList(ui_state->menu_selected, _ui_getSmsMenuItem);
+    _ui_drawMenuListValue(ui_state, ui_state->menu_selected,
+                          _ui_getSmsMenuItem, _ui_getSmsMenuValue);
     _ui_msgDrawNotice(ui_state);
 }
 
@@ -1400,6 +1546,14 @@ static void _ui_smsRecipient(char *buf, const uint8_t max_len)
         sniprintf(buf, max_len, "%s", currentLanguage->None);
         return;
     }
+    // M17 sends to an empty callsign, and Mesh to its broadcast ID, to all
+    const bool m17 = ui->sms_transport == SMS_TRANSPORT_M17;
+    const bool mesh = ui->sms_transport == SMS_TRANSPORT_MESH;
+    if ((m17 && (ui->new_sms_target[0] == '\0'))
+        || (mesh && (strtoul(ui->new_sms_target, NULL, 10) == MESH_BROADCAST))) {
+        sniprintf(buf, max_len, "%s", currentLanguage->broadcast);
+        return;
+    }
     if (ui->new_sms_target[0] == '\0') {
         sniprintf(buf, max_len, "%s", currentLanguage->msgNotSet);
         return;
@@ -1423,22 +1577,19 @@ static int _ui_getSmsComposeValue(char *buf, uint8_t max_len, uint8_t index)
             _ui_smsRecipient(buf, max_len);
             break;
         case SMS_COMPOSE_MESSAGE: {
+            // Its start, the value leaving the name its room
             const char *text = smsDisplayState->new_sms_text;
-            if (strlen(text) > 7U) {
-                char preview[8];
-                memcpy(preview, text, 7U);
-                preview[7] = '\0';
-                sniprintf(buf, max_len, "%s*", preview);
-            } else {
+            if (text[0] == '\0')
+                sniprintf(buf, max_len, "%s", currentLanguage->msgNotSet);
+            else if (strlen(text) > SMS_PREVIEW_LEN)
+                sniprintf(buf, max_len, "%.*s...", (int)SMS_PREVIEW_LEN, text);
+            else
                 sniprintf(buf, max_len, "%s", text);
-            }
             break;
         }
         case SMS_COMPOSE_QUICK:
-            buf[0] = '\0';
-            break;
         case SMS_COMPOSE_SEND:
-            sniprintf(buf, max_len, "%s", currentLanguage->msgSend);
+            buf[0] = '\0';
             break;
         default:
             return -1;
@@ -1454,11 +1605,8 @@ void _ui_drawSmsCompose(ui_state_t *ui_state)
                     _ui_msgTransportName(ui_state->sms_transport),
                     currentLanguage->msgMessage);
     if (ui_state->edit_sms_target) {
-        gfx_print(layout.line2_pos, layout.menu_font, TEXT_ALIGN_CENTER,
-                  theme_color(THEME_TEXT), "%s",
-                  _ui_msgAddressLabel(ui_state->sms_transport));
-        gfx_print(layout.line3_large_pos, layout.input_font, TEXT_ALIGN_CENTER,
-                  theme_color(THEME_TEXT), "%s", ui_state->new_sms_target);
+        _ui_msgDrawField(_ui_msgAddressLabel(ui_state->sms_transport),
+                         ui_state->new_sms_target, SMS_TARGET_MAX);
     } else if (ui_state->edit_sms_text) {
         _ui_drawMessageEditor(ui_state, ui_state->new_sms_text);
     } else {
@@ -1610,9 +1758,11 @@ void _ui_drawSmsRead(ui_state_t *ui_state)
     char when[20];
 
     gfx_clearScreen();
-    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-              theme_color(THEME_TEXT), "%s",
-              _ui_msgTransportName(entry->transport));
+    _ui_printFitted(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+                    theme_color(THEME_TEXT), _ui_lineWidth(), "%s %u/%u",
+                    _ui_msgTransportName(entry->transport),
+                    ui_state->sms_inbox_selected + 1U,
+                    ui_state->sms_inbox_total);
 
     // A received page carries no sender: the RIC it was paged on
     const char *who = (!sent && (entry->transport == SMS_TRANSPORT_POCSAG)) ?
@@ -1624,9 +1774,13 @@ void _ui_drawSmsRead(ui_state_t *ui_state)
                     _ui_msgPeerName(ui_state, entry, address));
 
     // The text from below the sender line: its first line rises above line 2
+    const uint16_t right = CONFIG_SCREEN_WIDTH - layout.horizontal_pad;
+    char text[SMS_HISTORY_TEXT_SIZE];
+    gfx_wrapWords(layout.message_font, entry->text, text, sizeof(text),
+                  right - layout.line2_pos.x);
     gfx_printBufferClipped(layout.line2_pos, layout.message_font,
-                           TEXT_ALIGN_LEFT, theme_color(THEME_TEXT), entry->text,
-                           CONFIG_SCREEN_WIDTH - layout.horizontal_pad,
+                           TEXT_ALIGN_LEFT, theme_color(THEME_TEXT), text,
+                           right,
                            layout.line1_pos.y + 1,
                            CONFIG_SCREEN_HEIGHT - layout.bottom_h);
 
@@ -2131,6 +2285,29 @@ void _ui_drawMenuBank(ui_state_t* ui_state)
     _ui_drawMenuList(ui_state->menu_selected, _ui_getBankName);
 }
 
+/*
+ * What an empty list shows in place of its rows: that it is empty, and how
+ * to add to it where the radio can.
+ */
+static void drawEmptyList(const char *what)
+{
+    char text[2 * MAX_ENTRY_LEN + 4];
+    char wrapped[sizeof(text)];
+    const uint16_t right = CONFIG_SCREEN_WIDTH - layout.horizontal_pad;
+
+#ifdef CONFIG_CPS_EDIT
+    sniprintf(text, sizeof(text), "%s\n%s", what,
+              currentLanguage->listPressOneToAdd);
+#else
+    sniprintf(text, sizeof(text), "%s", what);
+#endif
+    gfx_wrapWords(layout.menu_font, text, wrapped, sizeof(wrapped),
+                  right - layout.horizontal_pad);
+    gfx_printBufferClipped(layout.line2_pos, layout.menu_font,
+                           TEXT_ALIGN_CENTER, theme_color(THEME_TEXT), wrapped,
+                           right, 0, CONFIG_SCREEN_HEIGHT - 1);
+}
+
 void _ui_drawMenuChannel(ui_state_t* ui_state)
 {
     gfx_clearScreen();
@@ -2138,7 +2315,11 @@ void _ui_drawMenuChannel(ui_state_t* ui_state)
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
               theme_color(THEME_TEXT), currentLanguage->channels);
     // Print channel entries
-    _ui_drawMenuList(ui_state->menu_selected, _ui_getChannelName);
+    char first[MAX_ENTRY_LEN];
+    if (_ui_getChannelName(first, sizeof(first), 0) == -1)
+        drawEmptyList(currentLanguage->listNoChannels);
+    else
+        _ui_drawMenuList(ui_state->menu_selected, _ui_getChannelName);
 }
 
 void _ui_drawMenuContacts(ui_state_t* ui_state)
@@ -2148,7 +2329,11 @@ void _ui_drawMenuContacts(ui_state_t* ui_state)
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
               theme_color(THEME_TEXT), currentLanguage->contacts);
     // Print contact entries
-    _ui_drawMenuList(ui_state->menu_selected, _ui_getContactName);
+    char first[MAX_ENTRY_LEN];
+    if (_ui_getContactName(first, sizeof(first), 0) == -1)
+        drawEmptyList(currentLanguage->listNoContacts);
+    else
+        _ui_drawMenuList(ui_state->menu_selected, _ui_getContactName);
 }
 
 #ifdef CONFIG_GPS

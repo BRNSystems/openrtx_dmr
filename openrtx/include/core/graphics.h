@@ -296,6 +296,20 @@ uint16_t gfx_getTextWidth(fontSize_t size, const char *buf);
 size_t gfx_fitText(fontSize_t size, const char *buf, uint16_t maxWidth);
 
 /**
+ * Copy a text with line breaks in place of the spaces where its lines must
+ * wrap, so that gfx_printBufferClipped() breaks it between words. A word
+ * longer than a line is left for it to break.
+ *
+ * @param size: text font size.
+ * @param src: NUL-terminated text.
+ * @param dst: the copy, NUL-terminated, cut to dstSize.
+ * @param dstSize: bytes of dst.
+ * @param maxWidth: width of a line, in pixels.
+ */
+void gfx_wrapWords(fontSize_t size, const char *src, char *dst, size_t dstSize,
+                   uint16_t maxWidth);
+
+/**
  * Width of a symbol, as gfx_drawSymbol() draws it.
  *
  * @param size: symbol size.

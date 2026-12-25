@@ -487,6 +487,50 @@ size_t gfx_fitText(fontSize_t size, const char *buf, uint16_t maxWidth)
     return i;
 }
 
+static uint16_t glyphAdvance(const GFXfont *f, const char c)
+{
+    if ((c < f->first) || (c > f->last))
+        return 0;
+
+    return f->glyph[c - f->first].xAdvance;
+}
+
+void gfx_wrapWords(fontSize_t size, const char *src, char *dst, size_t dstSize,
+                   uint16_t maxWidth)
+{
+    const GFXfont *f = &fonts[size];
+    size_t space = SIZE_MAX; // Last space of the line, in dst
+    uint16_t width = 0;
+    size_t n;
+
+    for (n = 0; (src[n] != '\0') && ((n + 1) < dstSize); n++) {
+        const char c = src[n];
+
+        dst[n] = c;
+        if (c == '\n') {
+            width = 0;
+            space = SIZE_MAX;
+            continue;
+        }
+
+        if (c == ' ')
+            space = n;
+
+        width += glyphAdvance(f, c);
+        if ((width <= maxWidth) || (space == SIZE_MAX))
+            continue;
+
+        // Break at the space: the line goes on with the word after it
+        dst[space] = '\n';
+        width = 0;
+        for (size_t i = space + 1; i <= n; i++)
+            width += glyphAdvance(f, dst[i]);
+        space = SIZE_MAX;
+    }
+
+    dst[n] = '\0';
+}
+
 point_t gfx_printBuffer(point_t start, fontSize_t size, textAlign_t alignment,
                         color_t color, const char *buf)
 {
