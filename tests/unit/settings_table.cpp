@@ -339,6 +339,44 @@ TEST_CASE("Settings table numbers hold their whole range", "[settings]")
     }
 }
 
+TEST_CASE("Settings table sets one field at a time", "[settings]")
+{
+    // Each number on its own, from the defaults: every other number keeps
+    // its value, so a setter that falls through to the next case shows up
+    for (uint16_t id = 0; id < SETTING_COUNT; id++) {
+        const struct settingInfo *info = settings_info(id);
+        if ((isNumber(info) == false) || special(id))
+            continue;
+
+        // Several values, as a stray write may truncate to the default
+        const int64_t tries[] = {
+            minOf(info),
+            minOf(info) + info->step,
+            maxOf(info),
+        };
+        for (int64_t value : tries) {
+            if (value > maxOf(info))
+                continue;
+            value -= (value - minOf(info)) % info->step;
+            settings_t s = default_settings;
+            INFO(info->name << " = " << value);
+            REQUIRE(settings_setNumber(&s, id, value) == 0);
+
+            for (uint16_t other = 0; other < SETTING_COUNT; other++) {
+                const struct settingInfo *o = settings_info(other);
+                if ((other == id) || (isNumber(o) == false) || special(other))
+                    continue;
+                int64_t want, got;
+                settings_t d = default_settings;
+                INFO("then " << o->name);
+                REQUIRE(settings_getNumber(&d, other, &want) == 0);
+                REQUIRE(settings_getNumber(&s, other, &got) == 0);
+                REQUIRE(got == want);
+            }
+        }
+    }
+}
+
 TEST_CASE("Settings table refuses values out of range", "[settings]")
 {
     settings_t s = default_settings;
