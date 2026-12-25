@@ -304,6 +304,8 @@ TRANSPORT_HELL = 6
 TRANSPORT_DTMF = 7
 TRANSPORT_M17 = 8
 TRANSPORT_POCSAG = 2
+TRANSPORT_RTTY = 1
+TRANSPORT_APRS = 3
 
 # DMR message formats, as transports: enum sms_transport
 DMR_FORMATS = {"tms": TRANSPORT_DMR, "standard": 9, "etsi": 10, "hytera": 11,
@@ -1031,6 +1033,29 @@ def cmd_keyed(link: Link, args) -> None:
         raise LinkError("DTMF digits are 0-9, *, # and A-D")
     text = args.text.encode("ascii", errors="replace")
     link.command(CMD_SEND_SMS, struct.pack("<BI", transport, 0) + text)
+
+
+def cmd_rtty(link: Link, args) -> None:
+    """RTTY SMS to a 24-bit station ID, sent by the radio's RTTY mode."""
+    if not 0 <= args.id <= 0xFFFFFF:
+        raise LinkError("an RTTY station ID is 0 to 16777215")
+    text = args.text.upper().encode("ascii", errors="replace")
+    if len(text) > 20:
+        raise LinkError("an RTTY message is up to 20 characters")
+    link.command(CMD_SEND_SMS, struct.pack("<BI", TRANSPORT_RTTY, args.id)
+                 + text)
+
+
+def cmd_aprs(link: Link, args) -> None:
+    """APRS message to an addressee, sent by the radio's APRS mode."""
+    call = args.addressee.upper().encode("ascii")
+    if not 1 <= len(call) <= 9:
+        raise LinkError("an APRS addressee is 1 to 9 characters")
+    text = args.text.encode("ascii", errors="replace")
+    if not 1 <= len(text) <= 67:
+        raise LinkError("an APRS message is 1 to 67 characters")
+    link.command(CMD_SEND_SMS, struct.pack("<BI", TRANSPORT_APRS, 0) + call
+                 + b"\0" + text)
 
 
 def cmd_pocsag(link: Link, args) -> None:
@@ -4264,6 +4289,16 @@ def build_parser() -> argparse.ArgumentParser:
                    help="message format: tms (Motorola, default), standard "
                    "(AnyTone DMR Standard), etsi, hytera, defined")
     p.set_defaults(func=cmd_sms)
+
+    p = sub.add_parser("rtty", help="send an RTTY text message")
+    p.add_argument("id", type=int, help="station ID, 0 for everybody")
+    p.add_argument("text")
+    p.set_defaults(func=cmd_rtty)
+
+    p = sub.add_parser("aprs", help="send an APRS message")
+    p.add_argument("addressee", help="callsign, with -SSID if any")
+    p.add_argument("text")
+    p.set_defaults(func=cmd_aprs)
 
     p = sub.add_parser("pocsag", help="send a POCSAG page")
     p.add_argument("ric", type=int)
