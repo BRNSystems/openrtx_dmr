@@ -314,9 +314,20 @@ private:
     /**
      * Clear the IRQ flags of a DMA stream according to a given mask.
      */
+    /**
+     * Position of the stream's flags in the LISR/HISR and LIFCR/HIFCR
+     * registers: streams 0 to 3 (or 4 to 7) at bits 0, 6, 16 and 22, as in
+     * the DMA_LISR register description of the reference manual (RM0090
+     * for STM32F4, RM0433 for STM32H7).
+     */
+    static inline constexpr uint32_t flagShift()
+    {
+        return ((STN % 4) * 6) + (((STN % 4) >= 2) ? 4 : 0);
+    }
+
     static inline constexpr void clearIrqFlags(const uint32_t mask)
     {
-        uint32_t shift  = (STN % 4) * 8;
+        uint32_t shift  = flagShift();
 
         if(STN < 4)
             reinterpret_cast< DMA_TypeDef *>(DMA)->LIFCR = (mask << shift);
@@ -329,7 +340,7 @@ private:
      */
     static inline constexpr uint32_t readIrqFlags()
     {
-        uint32_t shift  = (STN % 4) * 8;
+        uint32_t shift  = flagShift();
         uint32_t flags  = 0;
 
         if(STN < 4)
