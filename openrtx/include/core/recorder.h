@@ -93,6 +93,18 @@ void recorder_terminate(void);
 void recorder_frame(const struct recCall *call, const uint8_t *frame);
 
 /**
+ * Hand over a block of the own FM transmission, sent through the MCU
+ * (rec_fmTx), from the audio loop thread (core/audio_loop.h). It is
+ * recorded as recorder_frame() records, in the FM format when that is a
+ * WAV format, else as WAV mu-law: a vocoder cannot share the microphone
+ * with the transmitter.
+ *
+ * @param samples: 8 kHz samples.
+ * @param count: their number, REC_FRAME_SAMPLES.
+ */
+void recorder_fmTxBlock(const int16_t *samples, size_t count);
+
+/**
  * The rtx thread changes the operating mode: end the file in progress and
  * stop every use of a vocoder by the recorder, waiting for it, before the
  * new mode's OpMode takes the vocoders.
