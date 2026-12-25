@@ -101,6 +101,7 @@ CMD_SEND_DMR_BURSTS = 0x12
 CMD_KEY = 0x20
 CMD_SCREEN = 0x21
 CMD_PTT = 0x22
+CMD_SET_BANDWIDTH = 0x5B
 CMD_AUDIO = 0x23
 CMD_NVM_INFO = 0x30
 CMD_NVM_READ = 0x31
@@ -951,6 +952,24 @@ def cmd_status(link: Link, args) -> None:
 def cmd_freq(link: Link, args) -> None:
     tx = mhz(args.tx) if args.tx else 0
     link.command(CMD_SET_FREQ, struct.pack("<II", mhz(args.rx), tx))
+
+
+def cmd_bandwidth(link: Link, args) -> None:
+    link.command(CMD_SET_BANDWIDTH, bytes([0 if args.khz == "12.5" else 1]))
+
+
+def cmd_ptt(link: Link, args) -> None:
+    """Hold the PC's PTT for some seconds, kept alive, released at the end
+    or on Ctrl-C; the radio lets go by itself if the link stops."""
+    end = time.monotonic() + args.seconds
+    link.command(CMD_PTT, b"\x01")
+    try:
+        while time.monotonic() < end:
+            time.sleep(min(PTT_KEEPALIVE_S, max(end - time.monotonic(), 0)))
+            if time.monotonic() < end:
+                link.command(CMD_PTT, b"\x01")
+    finally:
+        link.command(CMD_PTT, b"\x00")
 
 
 def cmd_mode(link: Link, args) -> None:
@@ -3706,6 +3725,16 @@ def build_parser() -> argparse.ArgumentParser:
                    help="set: PTT while holding the other side transmits on "
                    "the side shown, or on the side heard")
     p.set_defaults(func=cmd_dual)
+
+    p = sub.add_parser("bandwidth", help="set the channel bandwidth")
+    p.add_argument("khz", choices=("12.5", "25"))
+    p.set_defaults(func=cmd_bandwidth)
+
+    p = sub.add_parser("ptt", help="transmit for some seconds, FM or DMR: "
+                       "the PC holds the PTT, the radio releases it 2 s "
+                       "after the link stops")
+    p.add_argument("seconds", type=float)
+    p.set_defaults(func=cmd_ptt)
 
     p = sub.add_parser("power", help="set the TX power, in mW")
     p.add_argument("mw", type=int)
