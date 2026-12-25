@@ -326,6 +326,53 @@ uint8_t _ui_menuRows(void)
          + 1;
 }
 
+#define MORE_MARK_HALF 2 ///< Half the width of the more-entries marks.
+
+/*
+ * A mark at the right end of a list row: a triangle pointing up or down,
+ * telling that more entries are that way.
+ */
+static void drawMoreMark(const int16_t rowTop, const bool up,
+                         const color_t color)
+{
+    const int16_t cx = CONFIG_SCREEN_WIDTH - 1 - MORE_MARK_HALF;
+    const int16_t cy = rowTop + (layout.menu_h / 2) - 1;
+
+    for (int16_t k = 0; k <= MORE_MARK_HALF; k++) {
+        const int16_t y = up ? (cy - 1 + k) : (cy + 1 - k);
+        gfx_drawLine((point_t){ cx - k, y }, (point_t){ cx + k, y }, color);
+    }
+}
+
+/*
+ * Marks on the first and last rows of a list drawn from entry first, shown
+ * rows long, when it has entries above or below them.
+ */
+static void drawMoreMarks(const uint8_t first, const uint8_t shown,
+                          const uint8_t selected,
+                          int (*getEntry)(char *buf, uint8_t max_len,
+                                          uint8_t index))
+{
+    char buf[MAX_ENTRY_LEN];
+    const int16_t top = layout.line1_pos.y - layout.menu_h + 3;
+
+    if (shown == 0)
+        return;
+
+    if (first > 0) {
+        const bool sel = selected == first;
+        drawMoreMark(top, true, theme_color(sel ? THEME_BACKGROUND :
+                                                  THEME_TEXT));
+    }
+
+    const uint8_t last = first + shown - 1;
+    if ((last < UINT8_MAX) && (getEntry(buf, sizeof(buf), last + 1) != -1)) {
+        const bool sel = selected == last;
+        drawMoreMark(top + ((shown - 1) * layout.menu_h), false,
+                     theme_color(sel ? THEME_BACKGROUND : THEME_TEXT));
+    }
+}
+
 /*
  * A menu list. Optional: a value printed on the right of each entry, and
  * entries drawn grey, as having nothing to do.
@@ -380,6 +427,9 @@ static void drawMenuList(uint8_t selected,
             pos.y += layout.menu_h;
         }
     }
+
+    drawMoreMarks(scroll, (pos.y - layout.line1_pos.y) / layout.menu_h,
+                  selected, getCurrentEntry);
 }
 
 void _ui_drawMenuList(uint8_t selected, int (*getCurrentEntry)(char *buf, uint8_t max_len, uint8_t index))
@@ -455,6 +505,11 @@ void _ui_drawMenuListValue(ui_state_t* ui_state, uint8_t selected,
             pos.y += layout.menu_h;
         }
     }
+
+    // Editing draws the selected entry hollow, in the text colour
+    drawMoreMarks(scroll, (pos.y - layout.line1_pos.y) / layout.menu_h,
+                  ui_state->edit_mode ? UINT8_MAX : selected,
+                  getCurrentEntry);
 }
 
 int _ui_getMenuTopEntryName(char *buf, uint8_t max_len, uint8_t index)
