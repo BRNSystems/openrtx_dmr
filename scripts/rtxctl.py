@@ -2208,17 +2208,6 @@ def m17_link_payload(command: str, when: str, reflector: Optional[str],
     return payload
 
 
-def cmd_pocsag(link: Link, args) -> None:
-    """POCSAG page, sent by the radio's POCSAG mode at its baud rate."""
-    if not 0 <= args.ric <= 0x1FFFFF:
-        raise LinkError("a RIC is 0 to 2097151")
-    text = args.text.encode("ascii", errors="replace")
-    if len(text) > 40:
-        raise LinkError("a page is up to 40 characters")
-    link.command(CMD_SEND_SMS, struct.pack("<BI", TRANSPORT_POCSAG, args.ric)
-                 + text)
-
-
 def cmd_m17(link: Link, args) -> None:
     if args.op == "bert":
         m17_command(link, "bert", bytes([M17_BERT_MODES.index(args.mode)]))
