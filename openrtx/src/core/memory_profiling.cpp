@@ -127,8 +127,8 @@ size_t memprof_threadStacks(struct threadStack *out, size_t max)
     for (; (n < stackCount) && (n < max); n++) {
         out[n].name = stacks[n].name;
         out[n].size = stacks[n].size;
-        out[n].minFree = stacks[n].bottom ? untouched(&stacks[n])
-                                          : stacks[n].minFree;
+        out[n].minFree = stacks[n].bottom ? untouched(&stacks[n]) :
+                                            stacks[n].minFree;
     }
 
     pthread_mutex_unlock(&stacksMutex);
