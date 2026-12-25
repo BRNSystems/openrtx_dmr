@@ -1,0 +1,1147 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include "hwconfig.h"
+
+#ifdef CONFIG_CPS_EDIT
+
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "core/cps_edit.h"
+#include "core/graphics.h"
+#include "core/input.h"
+#include "core/state.h"
+#include "core/theme.h"
+#include "core/utils.h"
+#include "interfaces/cps_io.h"
+#include "interfaces/platform.h"
+#include "rtx/rtx.h"
+#include "ui/ui_default.h"
+
+#define HZ_PER_MHZ 1000000U  ///< Hz in a MHz.
+#define BANDS_MAX 2          ///< VHF and UHF.
+#define LIST_LIMIT 256       ///< Rows a list shows: menu_selected is 8 bits.
+#define ROW_SAVE 0xFF        ///< Row id of the Save entry.
+#define ROWS_MAX 20          ///< Rows of the longest form, Save included.
+#define DMR_ID_MAX 0xFFFFFFU ///< Highest DMR ID.
+#define VALUE_MAX 40         ///< Characters of a value shown.
+
+/**
+ * What the editor shows.
+ */
+enum editView {
+    VIEW_FIELDS = 0, ///< The fields of the record and Save.
+    VIEW_VALUE,      ///< A value being stepped or typed.
+    VIEW_TEXT,       ///< A name being typed.
+    VIEW_MEMBERS,    ///< The channels of a zone.
+    VIEW_PICK,       ///< A channel to add to the zone.
+    VIEW_DELETE,     ///< The record about to be deleted.
+};
+
+/**
+ * Fields of a channel, in the order shown.
+ */
+enum channelField {
+    CH_NAME = 0,
+    CH_MODE,
+    CH_RX,
+    CH_TX,
+    CH_BW,
+    CH_POWER,
+    CH_RX_ONLY,
+    CH_RX_TONE,
+    CH_TX_TONE,
+    CH_RX_CC,
+    CH_TX_CC,
+    CH_SLOT,
+    CH_CONTACT,
+    CH_GROUP_LIST,
+    CH_RX_CAN,
+    CH_TX_CAN,
+    CH_SCAN_LIST,
+    CH_FIELDS,
+};
+
+/**
+ * Fields of a contact.
+ */
+enum contactField {
+    CT_NAME = 0,
+    CT_ID,
+    CT_TYPE,
+    CT_RX_TONE,
+    CT_FIELDS,
+};
+
+/**
+ * Fields of a zone.
+ */
+enum zoneField {
+    ZN_NAME = 0,
+    ZN_CHANNELS,
+    ZN_FIELDS,
+};
+
+static const uint8_t editModes[] = {
+    OPMODE_FM,
+#ifdef CONFIG_DMR
+    OPMODE_DMR,
+    OPMODE_DMR2,
+#endif
+#ifdef CONFIG_M17
+    OPMODE_M17,
+#endif
+};
+
+static const char *const modeNames[] = {
+    "FM",
+#ifdef CONFIG_DMR
+    "DMR",
+    "DMR2",
+#endif
+#ifdef CONFIG_M17
+    "M17",
+#endif
+};
+
+static const uint32_t powerLevels[] = {
+    CONFIG_TX_POWER_LOW,
+    CONFIG_TX_POWER_MID,
+    CONFIG_TX_POWER_HIGH,
+};
+
+static const char *const powerNames[] = { "Low", "Mid", "High" };
+static const char *const bwNames[] = { "12.5 kHz", "25 kHz" };
+static const char *const offOn[] = { "Off", "On" };
+static const char *const callTypes[] = { "Group", "Private", "All" };
+
+static const struct cpsField channelFields[CH_FIELDS] = {
+    [CH_NAME] = { .label = "Name", .type = CPS_FIELD_TEXT },
+    [CH_MODE] = { .label = "Mode",
+                  .choices = modeNames,
+                  .max = ARRAY_SIZE(modeNames) - 1,
+                  .type = CPS_FIELD_ENUM },
+    [CH_RX] = { .label = "RX freq", .type = CPS_FIELD_FREQ },
+    [CH_TX] = { .label = "TX freq", .type = CPS_FIELD_FREQ },
+    [CH_BW] = { .label = "Bandwidth",
+                .choices = bwNames,
+                .max = BW_25,
+                .type = CPS_FIELD_ENUM },
+    [CH_POWER] = { .label = "Power",
+                   .choices = powerNames,
+                   .max = ARRAY_SIZE(powerNames) - 1,
+                   .type = CPS_FIELD_ENUM },
+    [CH_RX_ONLY] = { .label = "RX only",
+                     .choices = offOn,
+                     .max = 1,
+                     .type = CPS_FIELD_ENUM },
+    [CH_RX_TONE] = { .label = "RX tone", .type = CPS_FIELD_TONE },
+    [CH_TX_TONE] = { .label = "TX tone", .type = CPS_FIELD_TONE },
+    [CH_RX_CC] = { .label = "RX colour code",
+                   .max = 15,
+                   .type = CPS_FIELD_NUMBER },
+    [CH_TX_CC] = { .label = "TX colour code",
+                   .max = 15,
+                   .type = CPS_FIELD_NUMBER },
+    [CH_SLOT] = { .label = "Timeslot",
+                  .min = 1,
+                  .max = 2,
+                  .type = CPS_FIELD_NUMBER },
+    [CH_CONTACT] = { .label = "Contact",
+                     .max = UINT16_MAX,
+                     .type = CPS_FIELD_NUMBER },
+    [CH_GROUP_LIST] = { .label = "RX group list",
+                        .max = UINT8_MAX,
+                        .type = CPS_FIELD_NUMBER },
+    [CH_RX_CAN] = { .label = "RX CAN", .max = 15, .type = CPS_FIELD_NUMBER },
+    [CH_TX_CAN] = { .label = "TX CAN", .max = 15, .type = CPS_FIELD_NUMBER },
+    [CH_SCAN_LIST] = { .label = "Scan list",
+                       .max = UINT8_MAX,
+                       .type = CPS_FIELD_NUMBER },
+};
+
+static const struct cpsField contactFields[CT_FIELDS] = {
+    [CT_NAME] = { .label = "Name", .type = CPS_FIELD_TEXT },
+    [CT_ID] = { .label = "ID",
+                .min = 1,
+                .max = DMR_ID_MAX,
+                .type = CPS_FIELD_NUMBER },
+    [CT_TYPE] = { .label = "Call type",
+                  .choices = callTypes,
+                  .max = ALL,
+                  .type = CPS_FIELD_ENUM },
+    [CT_RX_TONE] = { .label = "RX tone",
+                     .choices = offOn,
+                     .max = 1,
+                     .type = CPS_FIELD_ENUM },
+};
+
+static const struct cpsField zoneFields[ZN_FIELDS] = {
+    [ZN_NAME] = { .label = "Name", .type = CPS_FIELD_TEXT },
+    [ZN_CHANNELS] = { .label = "Channels", .type = CPS_FIELD_NUMBER },
+};
+
+static const char *const recordNames[] = { "Channel", "Contact", "Zone" };
+
+/**
+ * The record being edited and where the editor is.
+ */
+static struct {
+    uint32_t *members;   ///< Channels of a zone, CPS_EDIT_ZONE_MAX.
+    const char *message; ///< Refusal shown until the next key.
+    union {
+        channel_t ch;
+        contact_t ct;
+        bankHdr_t zone;
+    } rec;                          ///< The record.
+    uint32_t before;                ///< Value before the edit, for Esc.
+    uint16_t pos;                   ///< Its slot.
+    uint16_t member;                ///< Selected zone channel.
+    uint16_t pick;                  ///< Channel offered to add.
+    uint16_t channelEnd;            ///< End of the used channels.
+    uint16_t listEnd[3];            ///< End of each list, enum cpsKind.
+    uint8_t kind;                   ///< enum cpsKind.
+    uint8_t view;                   ///< enum editView.
+    uint8_t row;                    ///< Selected row.
+    uint8_t rowCount;               ///< Rows shown.
+    uint8_t rows[ROWS_MAX];         ///< Field ids of the rows.
+    char input[CPS_EDIT_INPUT_MAX]; ///< Digits typed.
+    bool created;                   ///< A new record.
+} ed;
+
+static size_t radioBands(struct cpsBand *bands)
+{
+    const hwInfo_t *hw = platform_getHwInfo();
+    size_t count = 0;
+
+    if (hw->vhf_band) {
+        bands[count].min = hw->vhf_minFreq * HZ_PER_MHZ;
+        bands[count].max = hw->vhf_maxFreq * HZ_PER_MHZ;
+        count++;
+    }
+    if (hw->uhf_band) {
+        bands[count].min = hw->uhf_minFreq * HZ_PER_MHZ;
+        bands[count].max = hw->uhf_maxFreq * HZ_PER_MHZ;
+        count++;
+    }
+
+    return count;
+}
+
+static const struct cpsField *fieldOf(const uint8_t id)
+{
+    switch (ed.kind) {
+        case CPS_KIND_CHANNEL:
+            return &channelFields[id];
+        case CPS_KIND_CONTACT:
+            return &contactFields[id];
+        default:
+            return &zoneFields[id];
+    }
+}
+
+static char *nameOf(void)
+{
+    switch (ed.kind) {
+        case CPS_KIND_CHANNEL:
+            return ed.rec.ch.name;
+        case CPS_KIND_CONTACT:
+            return ed.rec.ct.name;
+        default:
+            return ed.rec.zone.name;
+    }
+}
+
+static void addRow(const uint8_t id)
+{
+    if (ed.rowCount < ROWS_MAX)
+        ed.rows[ed.rowCount++] = id;
+}
+
+/*
+ * The rows of the record: the fields its mode uses, then Save.
+ */
+static void buildRows(void)
+{
+    const uint8_t mode = ed.rec.ch.mode;
+
+    ed.rowCount = 0;
+    switch (ed.kind) {
+        case CPS_KIND_CHANNEL:
+            for (uint8_t id = CH_NAME; id <= CH_RX_ONLY; id++)
+                addRow(id);
+            if (mode == OPMODE_FM) {
+                addRow(CH_RX_TONE);
+                addRow(CH_TX_TONE);
+            } else if (rtx_isDmrMode(mode)) {
+                for (uint8_t id = CH_RX_CC; id <= CH_GROUP_LIST; id++)
+                    addRow(id);
+            } else if (mode == OPMODE_M17) {
+                addRow(CH_RX_CAN);
+                addRow(CH_TX_CAN);
+            }
+            addRow(CH_SCAN_LIST);
+            break;
+
+        case CPS_KIND_CONTACT:
+            for (uint8_t id = 0; id < CT_FIELDS; id++)
+                addRow(id);
+            break;
+
+        default:
+            addRow(ZN_NAME);
+            addRow(ZN_CHANNELS);
+            break;
+    }
+    addRow(ROW_SAVE);
+
+    if (ed.row >= ed.rowCount)
+        ed.row = ed.rowCount - 1;
+}
+
+static uint8_t modeIndex(const uint8_t mode)
+{
+    for (uint8_t i = 0; i < ARRAY_SIZE(editModes); i++) {
+        if (editModes[i] == mode)
+            return i;
+    }
+
+    return 0;
+}
+
+static uint8_t powerIndex(const uint32_t power)
+{
+    if (power >= CONFIG_TX_POWER_HIGH)
+        return 2;
+
+    return (power >= CONFIG_TX_POWER_MID) ? 1 : 0;
+}
+
+static uint32_t channelValue(const uint8_t id)
+{
+    const channel_t *ch = &ed.rec.ch;
+
+    switch (id) {
+        case CH_MODE:
+            return modeIndex(ch->mode);
+        case CH_RX:
+            return ch->rx_frequency;
+        case CH_TX:
+            return ch->tx_frequency;
+        case CH_BW:
+            return ch->bandwidth;
+        case CH_POWER:
+            return powerIndex(ch->power);
+        case CH_RX_ONLY:
+            return ch->rx_only;
+        case CH_RX_TONE:
+            return cpsEdit_toneValue(ch->fm.rxToneEn, ch->fm.rxToneType,
+                                     ch->fm.rxTone);
+        case CH_TX_TONE:
+            return cpsEdit_toneValue(ch->fm.txToneEn, ch->fm.txToneType,
+                                     ch->fm.txTone);
+        case CH_RX_CC:
+            return ch->dmr.rxColorCode;
+        case CH_TX_CC:
+            return ch->dmr.txColorCode;
+        case CH_SLOT:
+            return ch->dmr.dmr_timeslot;
+        case CH_CONTACT:
+            return ch->dmr.contact_index;
+        case CH_GROUP_LIST:
+            return ch->groupList_index;
+        case CH_RX_CAN:
+            return ch->m17.rxCan;
+        case CH_TX_CAN:
+            return ch->m17.txCan;
+        case CH_SCAN_LIST:
+            return ch->scanList_index;
+        default:
+            return 0;
+    }
+}
+
+/*
+ * A new mode gets the defaults of its own block: the block is a union.
+ */
+static void setMode(channel_t *ch, const uint8_t mode)
+{
+    const bool wasDmr = rtx_isDmrMode(ch->mode);
+
+    ch->mode = mode;
+    if (mode == OPMODE_FM) {
+        memset(&ch->fm, 0, sizeof(ch->fm));
+    } else if (mode == OPMODE_M17) {
+        memset(&ch->m17, 0, sizeof(ch->m17));
+        ch->m17.mode = DIGITAL_VOICE;
+    } else if (!wasDmr) {
+        cps_setDmrDefaults(ch);
+    }
+}
+
+static void setTone(const bool rx, const uint32_t value)
+{
+    fmInfo_t *fm = &ed.rec.ch.fm;
+    bool enabled;
+    uint8_t type;
+    uint8_t index;
+
+    cpsEdit_toneSet(value, &enabled, &type, &index);
+    if (rx) {
+        fm->rxToneEn = enabled;
+        fm->rxToneType = type;
+        fm->rxTone = index;
+    } else {
+        fm->txToneEn = enabled;
+        fm->txToneType = type;
+        fm->txTone = index;
+    }
+}
+
+static void setChannelValue(const uint8_t id, const uint32_t value)
+{
+    channel_t *ch = &ed.rec.ch;
+
+    switch (id) {
+        case CH_MODE:
+            setMode(ch, editModes[value]);
+            buildRows();
+            break;
+        case CH_RX:
+            ch->rx_frequency = value;
+            break;
+        case CH_TX:
+            ch->tx_frequency = value;
+            break;
+        case CH_BW:
+            ch->bandwidth = value;
+            break;
+        case CH_POWER:
+            ch->power = powerLevels[value];
+            break;
+        case CH_RX_ONLY:
+            ch->rx_only = value;
+            break;
+        case CH_RX_TONE:
+        case CH_TX_TONE:
+            setTone(id == CH_RX_TONE, value);
+            break;
+        case CH_RX_CC:
+            ch->dmr.rxColorCode = value;
+            break;
+        case CH_TX_CC:
+            ch->dmr.txColorCode = value;
+            break;
+        case CH_SLOT:
+            ch->dmr.dmr_timeslot = value;
+            break;
+        case CH_CONTACT:
+            ch->dmr.contact_index = value;
+            break;
+        case CH_GROUP_LIST:
+            ch->groupList_index = value;
+            break;
+        case CH_RX_CAN:
+            ch->m17.rxCan = value;
+            break;
+        case CH_TX_CAN:
+            ch->m17.txCan = value;
+            break;
+        case CH_SCAN_LIST:
+            ch->scanList_index = value;
+            break;
+        default:
+            break;
+    }
+}
+
+static uint32_t getValue(const uint8_t id)
+{
+    switch (ed.kind) {
+        case CPS_KIND_CHANNEL:
+            return channelValue(id);
+
+        case CPS_KIND_CONTACT:
+            if (id == CT_ID)
+                return ed.rec.ct.info.dmr.id;
+            if (id == CT_TYPE)
+                return ed.rec.ct.info.dmr.contactType;
+            return ed.rec.ct.info.dmr.rx_tone;
+
+        default:
+            return ed.rec.zone.ch_count;
+    }
+}
+
+static void setValue(const uint8_t id, const uint32_t value)
+{
+    switch (ed.kind) {
+        case CPS_KIND_CHANNEL:
+            setChannelValue(id, value);
+            break;
+
+        case CPS_KIND_CONTACT:
+            if (id == CT_ID)
+                ed.rec.ct.info.dmr.id = value;
+            else if (id == CT_TYPE)
+                ed.rec.ct.info.dmr.contactType = value;
+            else
+                ed.rec.ct.info.dmr.rx_tone = value;
+            break;
+
+        default:
+            break;
+    }
+}
+
+static uint8_t listScreen(const uint8_t kind)
+{
+    switch (kind) {
+        case CPS_KIND_CHANNEL:
+            return MENU_CHANNEL;
+        case CPS_KIND_CONTACT:
+            return MENU_CONTACTS;
+        default:
+            return MENU_BANK;
+    }
+}
+
+/*
+ * List row of a slot: the zone list starts with All channels.
+ */
+static uint8_t listRow(const uint8_t kind, const uint16_t pos)
+{
+    return (uint8_t)((kind == CPS_KIND_ZONE) ? (pos + 1U) : pos);
+}
+
+void _ui_cpsListOpen(const uint8_t kind)
+{
+    ed.listEnd[kind] = cpsEdit_end(kind, LIST_LIMIT);
+}
+
+uint16_t _ui_cpsListEnd(const uint8_t kind)
+{
+    return ed.listEnd[kind];
+}
+
+static void closeEditor(ui_state_t *ui_state)
+{
+    free(ed.members);
+    ed.members = NULL;
+    _ui_cpsListOpen(ed.kind);
+    ui_state->edit_mode = false;
+    ui_state->edit_channel_name = false;
+    ui_state->menu_selected = listRow(ed.kind, ed.pos);
+    state.ui_screen = listScreen(ed.kind);
+}
+
+static void newRecord(const uint16_t pos)
+{
+    memset(&ed.rec, 0, sizeof(ed.rec));
+    switch (ed.kind) {
+        case CPS_KIND_CHANNEL:
+            ed.rec.ch = cps_getDefaultChannel();
+            ed.rec.ch.power = CONFIG_TX_POWER_LOW;
+            snprintf(ed.rec.ch.name, sizeof(ed.rec.ch.name), "Channel %u",
+                     pos + 1U);
+            break;
+
+        case CPS_KIND_CONTACT:
+            ed.rec.ct.mode = OPMODE_DMR;
+            ed.rec.ct.info.dmr.id = 1;
+            ed.rec.ct.info.dmr.contactType = GROUP;
+            snprintf(ed.rec.ct.name, sizeof(ed.rec.ct.name), "Contact %u",
+                     pos + 1U);
+            break;
+
+        default:
+            snprintf(ed.rec.zone.name, sizeof(ed.rec.zone.name), "Zone %u",
+                     pos + 1U);
+            break;
+    }
+}
+
+static int readRecord(const uint16_t pos)
+{
+    switch (ed.kind) {
+        case CPS_KIND_CHANNEL: {
+            int ret = cps_readChannel(&ed.rec.ch, pos);
+            cps_checkTones(&ed.rec.ch);
+            return ret;
+        }
+        case CPS_KIND_CONTACT:
+            return cps_readContact(&ed.rec.ct, pos);
+        default:
+            return cpsEdit_readZone(pos, &ed.rec.zone, ed.members,
+                                    CPS_EDIT_ZONE_MAX);
+    }
+}
+
+/*
+ * Open the editor on a slot: the record there, or a new one.
+ */
+static void openEditor(ui_state_t *ui_state, const uint8_t kind,
+                       const uint16_t pos, const uint8_t view)
+{
+    // Only a zone has a channel list
+    ed.members = NULL;
+    if (kind == CPS_KIND_ZONE) {
+        ed.members = malloc(CPS_EDIT_ZONE_MAX * sizeof(*ed.members));
+        if (ed.members == NULL)
+            return;
+    }
+
+    ed.kind = kind;
+    ed.pos = pos;
+    ed.row = 0;
+    ed.member = 0;
+    ed.message = NULL;
+    ed.input[0] = '\0';
+    ed.created = !cpsEdit_used(kind, pos);
+
+    if (ed.created || (readRecord(pos) < 0)) {
+        ed.created = true;
+        newRecord(pos);
+    }
+
+    ed.view = view;
+    buildRows();
+    ui_state->edit_mode = false;
+    ui_state->edit_channel_name = false;
+    state.ui_screen = CPS_EDIT;
+}
+
+bool _ui_cpsListKey(ui_state_t *ui_state, const kbd_msg_t msg,
+                    const uint8_t kind)
+{
+    if (msg.long_press)
+        return false;
+
+    // The zone list starts with All channels, which is not a zone
+    uint16_t pos = ui_state->menu_selected;
+    if (kind == CPS_KIND_ZONE) {
+        if ((pos == 0) && ((msg.keys & (KEY_F1 | KEY_9)) != 0))
+            return true;
+        pos -= (pos > 0) ? 1 : 0;
+    }
+
+    if (msg.keys & KEY_F1) {
+        if (cpsEdit_used(kind, pos))
+            openEditor(ui_state, kind, pos, VIEW_FIELDS);
+        return true;
+    }
+
+    if (msg.keys & KEY_1) {
+        const int slot = cpsEdit_freeSlot(kind);
+        if (slot >= 0)
+            openEditor(ui_state, kind, (uint16_t)slot, VIEW_FIELDS);
+        return true;
+    }
+
+    if (msg.keys & KEY_9) {
+        if (cpsEdit_used(kind, pos))
+            openEditor(ui_state, kind, pos, VIEW_DELETE);
+        return true;
+    }
+
+    return false;
+}
+
+static void activeChannelSaved(bool *sync_rtx)
+{
+    int active = state.channel_index;
+    if (state.bank_enabled)
+        active = cps_readBankData(state.bank, state.channel_index);
+
+    if ((active >= 0) && (active == ed.pos)) {
+        state.channel = ed.rec.ch;
+        *sync_rtx = true;
+    }
+}
+
+/*
+ * Check the record and write it: 0, or the error that refused it.
+ */
+static int saveRecord(bool *sync_rtx)
+{
+    struct cpsBand bands[BANDS_MAX];
+    const size_t count = radioBands(bands);
+
+    int ret = cpsEdit_checkName(nameOf());
+    if (ret < 0)
+        return ret;
+
+    switch (ed.kind) {
+        case CPS_KIND_CHANNEL:
+            if (!cpsEdit_inBands(ed.rec.ch.rx_frequency, bands, count)
+                || !cpsEdit_inBands(ed.rec.ch.tx_frequency, bands, count))
+                return -ERANGE;
+            ret = cps_writeChannel(ed.rec.ch, ed.pos);
+            if (ret == 0)
+                activeChannelSaved(sync_rtx);
+            break;
+
+        case CPS_KIND_CONTACT:
+            ret = cps_writeContact(ed.rec.ct, ed.pos);
+            break;
+
+        default:
+            ret = cps_writeBank(&ed.rec.zone, ed.members, ed.pos);
+            break;
+    }
+
+    return ret;
+}
+
+static void startValue(ui_state_t *ui_state, const uint8_t id)
+{
+    const struct cpsField *field = fieldOf(id);
+
+    if (field->type == CPS_FIELD_TEXT) {
+        memset(ui_state->new_channel_name, 0,
+               sizeof(ui_state->new_channel_name));
+        strncpy(ui_state->new_channel_name, nameOf(), CPS_EDIT_NAME_MAX);
+        ui_state->input_position = strlen(ui_state->new_channel_name);
+        ui_state->input_set = 0;
+        ui_state->last_keypress = 0;
+        ui_state->edit_channel_name = true;
+        ed.view = VIEW_TEXT;
+    } else if ((ed.kind == CPS_KIND_ZONE) && (id == ZN_CHANNELS)) {
+        ed.member = 0;
+        ed.view = VIEW_MEMBERS;
+        return;
+    } else {
+        ed.before = getValue(id);
+        ed.input[0] = '\0';
+        ed.view = VIEW_VALUE;
+    }
+
+    ui_state->edit_mode = true;
+}
+
+static void fieldsKey(ui_state_t *ui_state, const kbd_msg_t msg, bool *sync_rtx)
+{
+    if (msg.keys & (KEY_UP | KNOB_LEFT)) {
+        ed.row = (ed.row == 0) ? (ed.rowCount - 1) : (ed.row - 1);
+    } else if (msg.keys & (KEY_DOWN | KNOB_RIGHT)) {
+        ed.row = ((ed.row + 1) >= ed.rowCount) ? 0 : (ed.row + 1);
+    } else if (msg.keys & KEY_ESC) {
+        closeEditor(ui_state);
+    } else if (msg.keys & KEY_ENTER) {
+        const uint8_t id = ed.rows[ed.row];
+        if (id != ROW_SAVE) {
+            startValue(ui_state, id);
+            return;
+        }
+
+        const int ret = saveRecord(sync_rtx);
+        if (ret == 0)
+            closeEditor(ui_state);
+        else
+            ed.message = cpsEdit_errorText(ret);
+    }
+}
+
+static void endValue(ui_state_t *ui_state)
+{
+    ed.view = VIEW_FIELDS;
+    ed.input[0] = '\0';
+    ui_state->edit_mode = false;
+    ui_state->edit_channel_name = false;
+}
+
+static void typeChar(const char c)
+{
+    const size_t len = strlen(ed.input);
+
+    if (len < (sizeof(ed.input) - 1)) {
+        ed.input[len] = c;
+        ed.input[len + 1] = '\0';
+    }
+}
+
+/*
+ * Up and Down step the value, digits type one; * types the decimal point
+ * of a frequency and # deletes the last character typed.
+ */
+static void valueKey(ui_state_t *ui_state, const kbd_msg_t msg)
+{
+    const uint8_t id = ed.rows[ed.row];
+    const struct cpsField *field = fieldOf(id);
+    const bool typed = (field->type == CPS_FIELD_NUMBER)
+                    || (field->type == CPS_FIELD_FREQ);
+    struct cpsBand bands[BANDS_MAX];
+    const size_t count = radioBands(bands);
+    const bool up = (msg.keys & (KEY_UP | KNOB_RIGHT)) != 0;
+    const bool down = (msg.keys & (KEY_DOWN | KNOB_LEFT)) != 0;
+    const size_t len = strlen(ed.input);
+
+    if ((up || down) && (len == 0)) {
+        if (field->type != CPS_FIELD_FREQ) {
+            setValue(id, cpsEdit_step(field, getValue(id), up));
+            return;
+        }
+
+        freq_t freq = getValue(id);
+        const uint32_t step = freq_steps[state.step_index];
+        const int ret = cpsEdit_stepFreq(&freq, step, up, bands, count);
+        if (ret < 0)
+            ed.message = cpsEdit_errorText(ret);
+        else
+            setValue(id, freq);
+    } else if (typed && (msg.keys & KEY_HASH)) {
+        if (len > 0)
+            ed.input[len - 1] = '\0';
+    } else if ((field->type == CPS_FIELD_FREQ) && (msg.keys & KEY_STAR)) {
+        typeChar('.');
+    } else if (typed && input_isCharPressed(msg)) {
+        const uint8_t key = input_getPressedChar(msg);
+        if (key <= 9)
+            typeChar('0' + key);
+    } else if (msg.keys & KEY_ESC) {
+        if (len > 0) {
+            ed.input[0] = '\0';
+            return;
+        }
+        setValue(id, ed.before);
+        endValue(ui_state);
+    } else if (msg.keys & KEY_ENTER) {
+        uint32_t value;
+        if (len > 0) {
+            const int ret = cpsEdit_parse(field, ed.input, bands, count,
+                                          &value);
+            if (ret < 0) {
+                ed.message = cpsEdit_errorText(ret);
+                return;
+            }
+            setValue(id, value);
+        }
+        endValue(ui_state);
+    }
+}
+
+static void textKey(ui_state_t *ui_state, const kbd_msg_t msg)
+{
+    char *buf = ui_state->new_channel_name;
+
+    if (msg.keys & KEY_ENTER) {
+        _ui_textInputConfirm(buf);
+        const int ret = cpsEdit_checkName(buf);
+        if (ret < 0) {
+            ed.message = cpsEdit_errorText(ret);
+            return;
+        }
+        memset(nameOf(), 0, CPS_STR_SIZE);
+        strncpy(nameOf(), buf, CPS_EDIT_NAME_MAX);
+        endValue(ui_state);
+    } else if (msg.keys & KEY_ESC) {
+        endValue(ui_state);
+    } else if (msg.keys & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)) {
+        _ui_textInputDel(buf);
+    } else if (input_isCharPressed(msg)) {
+        _ui_textInputKeypad(buf, CPS_EDIT_NAME_MAX, msg, false);
+    }
+}
+
+/*
+ * Next used channel after the one offered, or before it, wrapping.
+ */
+static void stepPick(const bool up)
+{
+    uint16_t pos = ed.pick;
+
+    for (uint16_t i = 0; i < ed.channelEnd; i++) {
+        if (up)
+            pos = ((pos + 1U) >= ed.channelEnd) ? 0 : (pos + 1U);
+        else
+            pos = (pos == 0) ? (ed.channelEnd - 1U) : (pos - 1U);
+
+        if (cpsEdit_used(CPS_KIND_CHANNEL, pos)) {
+            ed.pick = pos;
+            return;
+        }
+    }
+}
+
+static void startPick(void)
+{
+    struct cpsSlots slots;
+
+    ed.channelEnd = 0;
+    if (cps_slots(&slots) == 0)
+        ed.channelEnd = cpsEdit_end(CPS_KIND_CHANNEL, slots.channels);
+    if (ed.channelEnd == 0) {
+        ed.message = "No channels";
+        return;
+    }
+
+    ed.pick = ed.channelEnd - 1U;
+    stepPick(true);
+    ed.view = VIEW_PICK;
+}
+
+/*
+ * 1 adds a channel after the selected one, 9 removes it, * and # move it.
+ */
+static void membersKey(const kbd_msg_t msg)
+{
+    uint16_t channels = ed.rec.zone.ch_count;
+    uint16_t *count = &channels;
+
+    if ((msg.keys & (KEY_UP | KNOB_LEFT)) && (ed.member > 0)) {
+        ed.member--;
+    } else if ((msg.keys & (KEY_DOWN | KNOB_RIGHT))
+               && ((ed.member + 1U) < *count)) {
+        ed.member++;
+    } else if (msg.keys & KEY_1) {
+        if (*count >= CPS_EDIT_ZONE_MAX)
+            ed.message = cpsEdit_errorText(-ENOSPC);
+        else
+            startPick();
+    } else if ((msg.keys & KEY_9) && (*count > 0)) {
+        cpsEdit_listRemove(ed.members, count, ed.member);
+        if ((ed.member > 0) && (ed.member >= *count))
+            ed.member--;
+    } else if ((msg.keys & (KEY_STAR | KEY_HASH)) && (*count > 0)) {
+        ed.member = cpsEdit_listMove(ed.members, *count, ed.member,
+                                     (msg.keys & KEY_STAR) != 0);
+    } else if (msg.keys & (KEY_ESC | KEY_ENTER)) {
+        ed.view = VIEW_FIELDS;
+    }
+    ed.rec.zone.ch_count = channels;
+}
+
+static void pickKey(const kbd_msg_t msg)
+{
+    uint16_t channels = ed.rec.zone.ch_count;
+    uint16_t *count = &channels;
+
+    if (msg.keys & (KEY_UP | KNOB_RIGHT)) {
+        stepPick(true);
+    } else if (msg.keys & (KEY_DOWN | KNOB_LEFT)) {
+        stepPick(false);
+    } else if (msg.keys & KEY_ENTER) {
+        const size_t at = (*count == 0) ? 0 : (ed.member + 1U);
+        const int ret = cpsEdit_listInsert(ed.members, count, CPS_EDIT_ZONE_MAX,
+                                           at, ed.pick);
+        if (ret == 0)
+            ed.member = at;
+        ed.view = VIEW_MEMBERS;
+    } else if (msg.keys & KEY_ESC) {
+        ed.view = VIEW_MEMBERS;
+    }
+    ed.rec.zone.ch_count = channels;
+}
+
+static void deleteKey(ui_state_t *ui_state, const kbd_msg_t msg)
+{
+    if (msg.keys & KEY_ENTER) {
+        const int ret = cpsEdit_delete(ed.kind, ed.pos);
+        if (ret < 0) {
+            ed.message = cpsEdit_errorText(ret);
+            return;
+        }
+        closeEditor(ui_state);
+    } else if (msg.keys & KEY_ESC) {
+        closeEditor(ui_state);
+    }
+}
+
+void _ui_cpsEditKey(ui_state_t *ui_state, const kbd_msg_t msg, bool *sync_rtx)
+{
+    // A refusal stays on screen until the next key press
+    if (msg.keys == 0)
+        return;
+    ed.message = NULL;
+
+    switch (ed.view) {
+        case VIEW_VALUE:
+            valueKey(ui_state, msg);
+            break;
+        case VIEW_TEXT:
+            textKey(ui_state, msg);
+            break;
+        case VIEW_MEMBERS:
+            membersKey(msg);
+            break;
+        case VIEW_PICK:
+            pickKey(msg);
+            break;
+        case VIEW_DELETE:
+            deleteKey(ui_state, msg);
+            break;
+        default:
+            fieldsKey(ui_state, msg, sync_rtx);
+            break;
+    }
+}
+
+static int rowName(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index >= ed.rowCount)
+        return -1;
+
+    const uint8_t id = ed.rows[index];
+    snprintf(buf, max_len, "%s",
+             (id == ROW_SAVE) ? "Save" : fieldOf(id)->label);
+    return 0;
+}
+
+static void channelName(const uint32_t pos, char *buf, const size_t size)
+{
+    channel_t ch;
+
+    if ((cps_readChannel(&ch, pos) == 0) && (ch.name[0] != '\0'))
+        snprintf(buf, size, "%s", ch.name);
+    else
+        snprintf(buf, size, "%lu ?", (unsigned long)(pos + 1U));
+}
+
+static int rowValue(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index >= ed.rowCount)
+        return -1;
+
+    const uint8_t id = ed.rows[index];
+    const struct cpsField *field = (id == ROW_SAVE) ? NULL : fieldOf(id);
+    buf[0] = '\0';
+
+    if (field == NULL)
+        return 0;
+    if (field->type == CPS_FIELD_TEXT) {
+        snprintf(buf, max_len, "%s", nameOf());
+        return 0;
+    }
+    if ((index == ed.row) && (ed.view == VIEW_VALUE) && (ed.input[0] != '\0')) {
+        snprintf(buf, max_len, "%s_", ed.input);
+        return 0;
+    }
+
+    cpsEdit_format(field, getValue(id), buf, max_len);
+
+    contact_t ct;
+    const size_t len = strlen(buf);
+    if ((ed.kind == CPS_KIND_CHANNEL) && (id == CH_CONTACT)
+        && (cps_readContact(&ct, getValue(id)) == 0) && (len < max_len))
+        snprintf(buf + len, max_len - len, " %s", ct.name);
+
+    return 0;
+}
+
+static int memberName(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index >= ed.rec.zone.ch_count)
+        return -1;
+
+    channelName(ed.members[index], buf, max_len);
+    return 0;
+}
+
+static void drawTitle(const char *title)
+{
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), "%s", title);
+}
+
+static void drawMessage(void)
+{
+    if (ed.message == NULL)
+        return;
+
+    const point_t origin = { 0, CONFIG_SCREEN_HEIGHT - layout.bottom_h };
+    gfx_drawRect(origin, CONFIG_SCREEN_WIDTH, layout.bottom_h,
+                 theme_color(THEME_WARNING), true);
+    gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_BACKGROUND), "%s", ed.message);
+}
+
+static void drawNameInput(const ui_state_t *ui_state)
+{
+    const uint16_t width = CONFIG_SCREEN_WIDTH - (layout.horizontal_pad * 2U);
+    const uint16_t height =
+        (CONFIG_SCREEN_HEIGHT - (layout.top_h + layout.bottom_h)) / 2U;
+    const point_t origin = { (CONFIG_SCREEN_WIDTH - width) / 2,
+                             (CONFIG_SCREEN_HEIGHT - height) / 2 };
+    const uint8_t fontHeight = gfx_getFontHeight(layout.message_font);
+    const int16_t textX = origin.x + 2;
+    const uint16_t maxX = origin.x + width - 2U;
+    const int16_t clipTop = origin.y + 1;
+    const int16_t clipBottom = origin.y + height - 1;
+
+    gfx_printLine(1, 4, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
+                  layout.horizontal_pad, layout.menu_font, TEXT_ALIGN_LEFT,
+                  theme_color(THEME_TEXT), "Name");
+    gfx_drawRect(origin, width, height, theme_color(THEME_TEXT), false);
+
+    const int16_t scroll = gfx_scrollOffsetForCursor(
+        layout.message_font, ui_state->new_channel_name,
+        ui_state->input_position, textX, maxX, clipBottom - clipTop);
+    const point_t start = { textX, clipTop + fontHeight - scroll };
+
+    gfx_printBufferClipped(start, layout.message_font, TEXT_ALIGN_LEFT,
+                           theme_color(THEME_TEXT), ui_state->new_channel_name,
+                           maxX, clipTop, clipBottom);
+}
+
+static void drawCentred(const char *top, const char *middle, const char *bottom)
+{
+    gfx_print(layout.line1_pos, layout.menu_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), "%s", top);
+    gfx_print(layout.line2_pos, layout.menu_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), "%s", middle);
+    gfx_print(layout.line3_pos, layout.menu_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), "%s", bottom);
+}
+
+void _ui_drawCpsEdit(ui_state_t *ui_state)
+{
+    char title[VALUE_MAX];
+    char text[VALUE_MAX];
+
+    gfx_clearScreen();
+    snprintf(title, sizeof(title), "%s %s", ed.created ? "New" : "Edit",
+             recordNames[ed.kind]);
+
+    switch (ed.view) {
+        case VIEW_TEXT:
+            drawTitle(title);
+            drawNameInput(ui_state);
+            break;
+
+        case VIEW_MEMBERS:
+            snprintf(title, sizeof(title), "Channels %u", ed.rec.zone.ch_count);
+            drawTitle(title);
+            if (ed.rec.zone.ch_count == 0)
+                drawCentred("No channels", "1 adds one", "");
+            else
+                _ui_drawMenuList(ed.member, memberName);
+            break;
+
+        case VIEW_PICK:
+            drawTitle("Add channel");
+            channelName(ed.pick, text, sizeof(text));
+            snprintf(title, sizeof(title), "Slot %u", ed.pick + 1U);
+            drawCentred(title, text, "Enter adds");
+            break;
+
+        case VIEW_DELETE:
+            snprintf(title, sizeof(title), "Delete %s?", recordNames[ed.kind]);
+            drawTitle(title);
+            drawCentred(nameOf(), "Enter deletes", "Esc keeps");
+            break;
+
+        default:
+            drawTitle(title);
+            _ui_drawMenuListValue(ui_state, ed.row, rowName, rowValue);
+            break;
+    }
+
+    drawMessage();
+}
+
+#endif // CONFIG_CPS_EDIT

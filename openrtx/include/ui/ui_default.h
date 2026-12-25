@@ -49,7 +49,7 @@ enum uiScreen
     MENU_BANK,
     MENU_CHANNEL,
 #ifdef CONFIG_CPS_EDIT
-    CHANNEL_EDIT,
+    CPS_EDIT,
 #endif
     MENU_CONTACTS,
 #ifdef CONFIG_SMS_HISTORY
@@ -216,20 +216,6 @@ enum menuItems
     M_ABOUT,
     M_HELP,
 };
-
-#ifdef CONFIG_CPS_EDIT
-enum channelEditItems
-{
-    CH_EDIT_NAME = 0,
-    CH_EDIT_MODE,
-    CH_EDIT_RX_FREQ,
-    CH_EDIT_TX_FREQ,
-    CH_EDIT_POWER,
-    CH_EDIT_BANDWIDTH,
-    CH_EDIT_RX_ONLY,
-    CH_EDIT_SAVE,
-};
-#endif
 
 enum settingsItems
 {
@@ -706,11 +692,8 @@ typedef struct ui_state_t
 #endif
     char new_callsign[10];
 #ifdef CONFIG_CPS_EDIT
-    channel_t edit_channel;
-    uint16_t edit_channel_position;
     char new_channel_name[CPS_STR_SIZE + 1U];
     bool edit_channel_name;
-    bool edit_channel_value;
 #endif
     freq_t new_offset;
     // Which state to return to when we exit menu
@@ -759,9 +742,6 @@ extern const char *settings_items[];
 extern const char *display_items[];
 extern const char *settings_gps_items[];
 extern const char *settings_radio_items[];
-#ifdef CONFIG_CPS_EDIT
-extern const char *channel_edit_items[];
-#endif
 #ifdef CONFIG_RTTY
 extern const char *settings_rtty_items[];
 #endif
@@ -814,9 +794,6 @@ uint8_t _ui_radioItem(const ui_state_t *ui_state, const uint8_t index);
  * @return its name, NULL past the last.
  */
 const char *_ui_radioSectionName(const uint8_t index);
-#ifdef CONFIG_CPS_EDIT
-extern const uint8_t channel_edit_num;
-#endif
 #ifdef CONFIG_RTTY
 extern const uint8_t settings_rtty_num;
 #endif
@@ -1099,8 +1076,76 @@ void _ui_drawSmsInbox(ui_state_t *ui_state);
 void _ui_drawSmsRead(ui_state_t *ui_state);
 #endif
 #ifdef CONFIG_CPS_EDIT
-void _ui_drawChannelEdit(ui_state_t *ui_state);
+/**
+ * Find the end of a codeplug list, Channels, Contacts or Banks, as it is
+ * opened: the list shows the empty slots before the last used one.
+ *
+ * @param kind: enum cpsKind.
+ */
+void _ui_cpsListOpen(const uint8_t kind);
+
+/**
+ * End of a codeplug list, from the last _ui_cpsListOpen().
+ *
+ * @param kind: enum cpsKind.
+ * @return one past the last used slot shown.
+ */
+uint16_t _ui_cpsListEnd(const uint8_t kind);
+
+/**
+ * Keys of a codeplug list: F1 edits the selected record, 1 creates one in
+ * the first free slot, 9 deletes the selected one, after a confirmation.
+ *
+ * @param ui_state: the UI state.
+ * @param msg: the key event.
+ * @param kind: enum cpsKind of the list.
+ * @return true if the key was taken.
+ */
+bool _ui_cpsListKey(ui_state_t *ui_state, const kbd_msg_t msg,
+                    const uint8_t kind);
+
+/**
+ * Keys of the codeplug record editor, ui_cpsedit.c.
+ *
+ * @param ui_state: the UI state.
+ * @param msg: the key event.
+ * @param sync_rtx: set when the active channel was saved.
+ */
+void _ui_cpsEditKey(ui_state_t *ui_state, const kbd_msg_t msg,
+                    bool *sync_rtx);
+
+/**
+ * Draw the codeplug record editor.
+ *
+ * @param ui_state: the UI state.
+ */
+void _ui_drawCpsEdit(ui_state_t *ui_state);
 #endif
+
+/**
+ * Type a character into a text buffer with the multi-tap keypad.
+ *
+ * @param buf: the text.
+ * @param max_len: characters it holds.
+ * @param msg: the key event.
+ * @param callsign: callsign characters only.
+ */
+void _ui_textInputKeypad(char *buf, uint8_t max_len, kbd_msg_t msg,
+                         bool callsign);
+
+/**
+ * End the text typed at the cursor.
+ *
+ * @param buf: the text.
+ */
+void _ui_textInputConfirm(char *buf);
+
+/**
+ * Delete the character at the cursor.
+ *
+ * @param buf: the text.
+ */
+void _ui_textInputDel(char *buf);
 #ifdef CONFIG_SSTV_RX
 /**
  * Show a received SSTV picture on the main screen in SSTV mode: a new picture
@@ -1372,6 +1417,15 @@ bool _ui_sqlAutoListening(void);
  * @param getCurrentEntry: name of a line, -1 past the last.
  * @param getCurrentValue: value of a line, -1 past the last.
  */
+/**
+ * Draw a menu list.
+ *
+ * @param selected: the selected entry.
+ * @param getCurrentEntry: fills buf with entry index, -1 past the last.
+ */
+void _ui_drawMenuList(uint8_t selected,
+                      int (*getCurrentEntry)(char *buf, uint8_t max_len,
+                                             uint8_t index));
 void _ui_drawMenuListValue(ui_state_t *ui_state, uint8_t selected,
                            int (*getCurrentEntry)(char *buf, uint8_t max_len,
                                                   uint8_t index),

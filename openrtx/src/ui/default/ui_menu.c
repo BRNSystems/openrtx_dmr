@@ -22,6 +22,7 @@
 #include "ui/ui_dual.h"
 #include "interfaces/nvmem.h"
 #include "interfaces/cps_io.h"
+#include "core/cps_edit.h"
 #include "interfaces/platform.h"
 #include "interfaces/delays.h"
 #include "core/memory_profiling.h"
@@ -2068,6 +2069,23 @@ int _ui_getInfoValueName(char *buf, uint8_t max_len, uint8_t index)
     return 0;
 }
 
+#ifdef CONFIG_CPS_EDIT
+/*
+ * A list row of a codeplug record: an empty slot before the last used one
+ * is shown as a dash, so the records after it stay in the list.
+ */
+static int emptySlot(const int result, char *buf, const uint8_t max_len,
+                     const uint16_t pos, const uint16_t end)
+{
+    if (pos >= end)
+        return -1;
+    if ((result < 0) || (buf[0] == '\0'))
+        sniprintf(buf, max_len, "-");
+
+    return 0;
+}
+#endif
+
 int _ui_getBankName(char *buf, uint8_t max_len, uint8_t index)
 {
     int result = 0;
@@ -2082,6 +2100,10 @@ int _ui_getBankName(char *buf, uint8_t max_len, uint8_t index)
         result = cps_readBankHeader(&bank, index - 1);
         if(result != -1)
             sniprintf(buf, max_len, "%s", bank.name);
+#ifdef CONFIG_CPS_EDIT
+        result = emptySlot(result, buf, max_len, index - 1,
+                           _ui_cpsListEnd(CPS_KIND_ZONE));
+#endif
     }
     return result;
 }
@@ -2098,6 +2120,10 @@ int _ui_getChannelName(char *buf, uint8_t max_len, uint8_t index)
     if(result != -1)
         sniprintf(buf, max_len, "%s", channel.name);
 #endif
+#ifdef CONFIG_CPS_EDIT
+    result = emptySlot(result, buf, max_len, index,
+                       _ui_cpsListEnd(CPS_KIND_CHANNEL));
+#endif
     return result;
 }
 
@@ -2107,6 +2133,10 @@ int _ui_getContactName(char *buf, uint8_t max_len, uint8_t index)
     int result = cps_readContact(&contact, index);
     if(result != -1)
         sniprintf(buf, max_len, "%s", contact.name);
+#ifdef CONFIG_CPS_EDIT
+    result = emptySlot(result, buf, max_len, index,
+                       _ui_cpsListEnd(CPS_KIND_CONTACT));
+#endif
     return result;
 }
 
@@ -2139,107 +2169,6 @@ void _ui_drawMenuChannel(ui_state_t* ui_state)
     // Print channel entries
     _ui_drawMenuList(ui_state->menu_selected, _ui_getChannelName);
 }
-
-#ifdef CONFIG_CPS_EDIT
-static channel_t channelEditDisplay;
-
-static int _ui_getChannelEditEntryName(char *buf, uint8_t max_len,
-                                       uint8_t index)
-{
-    if (index >= channel_edit_num)
-        return -1;
-
-    sniprintf(buf, max_len, "%s", channel_edit_items[index]);
-    return 0;
-}
-
-static int _ui_getChannelEditValueName(char *buf, uint8_t max_len,
-                                       uint8_t index)
-{
-    switch (index) {
-        case CH_EDIT_NAME:
-            sniprintf(buf, max_len, "%s", channelEditDisplay.name);
-            break;
-        case CH_EDIT_MODE: {
-            const char *mode = "FM";
-
-            if (channelEditDisplay.mode == OPMODE_DMR)
-                mode = "DMR";
-            else if (channelEditDisplay.mode == OPMODE_DMR2)
-                mode = "DMR2";
-
-            sniprintf(buf, max_len, "%s", mode);
-        } break;
-        case CH_EDIT_RX_FREQ:
-            sniprintf(buf, max_len, "%u.%06u",
-                      (unsigned int)(channelEditDisplay.rx_frequency / 1000000U),
-                      (unsigned int)(channelEditDisplay.rx_frequency % 1000000U));
-            break;
-        case CH_EDIT_TX_FREQ:
-            sniprintf(buf, max_len, "%u.%06u",
-                      (unsigned int)(channelEditDisplay.tx_frequency / 1000000U),
-                      (unsigned int)(channelEditDisplay.tx_frequency % 1000000U));
-            break;
-        case CH_EDIT_POWER:
-            sniprintf(buf, max_len, "%lu mW",
-                      (unsigned long)channelEditDisplay.power);
-            break;
-        case CH_EDIT_BANDWIDTH:
-            sniprintf(buf, max_len, "%s",
-                      channelEditDisplay.bandwidth == BW_12_5 ? "12.5 kHz" : "25 kHz");
-            break;
-        case CH_EDIT_RX_ONLY:
-            sniprintf(buf, max_len, "%s",
-                      channelEditDisplay.rx_only ? currentLanguage->on
-                                                 : currentLanguage->off);
-            break;
-        case CH_EDIT_SAVE:
-            sniprintf(buf, max_len, "%s", "Write flash");
-            break;
-    }
-
-    return 0;
-}
-
-void _ui_drawChannelEdit(ui_state_t *ui_state)
-{
-    channelEditDisplay = ui_state->edit_channel;
-    gfx_clearScreen();
-    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-              theme_color(THEME_TEXT), "Edit Channel");
-
-    if (ui_state->edit_channel_name) {
-        uint16_t rect_width = CONFIG_SCREEN_WIDTH - (layout.horizontal_pad * 2U);
-        uint16_t rect_height = (CONFIG_SCREEN_HEIGHT -
-                                (layout.top_h + layout.bottom_h)) / 2U;
-        point_t rect_origin = {(CONFIG_SCREEN_WIDTH - rect_width) / 2,
-                               (CONFIG_SCREEN_HEIGHT - rect_height) / 2};
-
-        gfx_printLine(1, 4, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
-                      layout.horizontal_pad, layout.menu_font, TEXT_ALIGN_LEFT,
-                      theme_color(THEME_TEXT), "Name");
-        gfx_drawRect(rect_origin, rect_width, rect_height, theme_color(THEME_TEXT), false);
-
-        uint8_t font_height = gfx_getFontHeight(layout.message_font);
-        int16_t text_x = rect_origin.x + 2;
-        uint16_t max_x = rect_origin.x + rect_width - 2U;
-        int16_t clip_top = rect_origin.y + 1;
-        int16_t clip_bottom = rect_origin.y + rect_height - 1;
-        int16_t scroll = gfx_scrollOffsetForCursor(
-            layout.message_font, ui_state->new_channel_name,
-            ui_state->input_position, text_x, max_x, clip_bottom - clip_top);
-        point_t text_start = {text_x, clip_top + font_height - scroll};
-
-        gfx_printBufferClipped(text_start, layout.message_font, TEXT_ALIGN_LEFT,
-                               theme_color(THEME_TEXT), ui_state->new_channel_name, max_x,
-                               clip_top, clip_bottom);
-    } else {
-        _ui_drawMenuListValue(ui_state, ui_state->menu_selected,
-                              _ui_getChannelEditEntryName,
-                              _ui_getChannelEditValueName);
-    }
-}
-#endif
 
 void _ui_drawMenuContacts(ui_state_t* ui_state)
 {
