@@ -106,12 +106,14 @@ Enter opens an item; Esc returns to the previous main screen.
 Menu
 |-- Banks
 |   |-- All Channels
-|   `-- Available banks/zones
+|   |-- Available banks/zones
+|   `-- F1 edit, 1 new, 9 delete     [CONFIG_CPS_EDIT]
 |-- Channels
 |   |-- Saved channel list
-|   `-- F1: Edit Channel              [CONFIG_CPS_EDIT]
+|   `-- F1 edit, 1 new, 9 delete     [CONFIG_CPS_EDIT]
 |-- Contacts
-|   `-- Contact list (read-only; Enter has no selection action currently)
+|   |-- Contact list (Enter has no selection action currently)
+|   `-- F1 edit, 1 new, 9 delete     [CONFIG_CPS_EDIT]
 |-- GPS                               [CONFIG_GPS]
 |-- Scope                             [CONFIG_BAND_SCOPE]
 |   `-- Keys: Up/Down marker, 0 auto marker, Enter re-centre on it,
@@ -416,30 +418,49 @@ are in [MDUV380_DATA_MODES.md](MDUV380_DATA_MODES.md#ook-fixed-code-remotes).
   It transmits without PTT, never while TX is disabled. Host link:
   `config set aprs.aprs_digi=N`.
 
-## Channel Editor
+## Codeplug Editor
 
-When `CONFIG_CPS_EDIT` is enabled, F1 from the saved Channels list opens the
-selected existing channel in a temporary editor:
+When `CONFIG_CPS_EDIT` is enabled, the Channels, Contacts and Banks lists
+edit the codeplug: F1 edits the selected record, 1 creates one in the first
+free slot (a codeplug file grows; a volume without one gets
+`/cps/codeplug.rtxc`), 9 deletes the selected record after Enter confirms
+(Esc keeps it). A deleted channel also leaves every zone. Empty slots before
+the last record show as `-`.
 
 ```text
-Edit Channel
+New/Edit Channel
+|-- Name, Mode (FM / DMR / DMR2 / M17), RX freq, TX freq,
+|   Bandwidth, Power (Low / Mid / High), RX only
+|-- FM: RX tone, TX tone (Off, CTCSS, DCS normal, DCS inverted)
+|-- DMR: RX colour code, TX colour code, Timeslot, Contact, RX group list
+|-- M17: RX CAN, TX CAN
+|-- Scan list
+`-- Save
+New/Edit Contact
+|-- Name, ID (1-16777215), Call type (Group / Private / All), RX tone
+`-- Save
+New/Edit Zone
 |-- Name
-|-- Mode (FM / DMR / DMR2)
-|-- RX Frequency
-|-- TX Frequency
-|-- TX Power
-|-- Bandwidth
-|-- RX Only
-`-- Save Channel (Write flash)
+|-- Channels: the zone's list
+|   `-- 1 add after the selected one (Up/Down choose, Enter adds),
+|       9 remove, * move up, # move down, Esc back
+`-- Save
 ```
 
-Up/Down selects fields. Enter begins editing the selected value; Up/Down
-adjusts numeric/toggle values. Name opens the keypad editor. Enter on **Save
-Channel** writes the existing record; Esc abandons the edit. The writer
-preserves unknown record fields and neighboring records in the same flash
-sector. It does not create/delete channels or edit zones, contacts, or RX
-groups. The write path compiles but has not been tested on a radio; make a
-codeplug backup before hardware testing.
+Up/Down select a field, Enter edits it. Up/Down step the value
+(frequencies by the VFO step); digits type a number or a frequency in MHz,
+`*` is the decimal point, `#` deletes a digit, Esc clears what was typed or
+leaves the field unchanged, Enter accepts. A name is typed with the keypad,
+16 characters at most. A value outside its range, a frequency outside the
+radio's bands or an empty name is refused with a message on the bottom
+line; Save writes the record, Esc leaves without writing. The fields only
+the mode uses are shown; switching mode resets that mode's settings.
+
+Not editable yet: channel description and location, M17 mode, encryption,
+GPS and contact; M17 contacts (the TYT codeplug stores DMR contacts only and
+no M17 channels); RX group lists and scan lists themselves; zone side B
+channels; the codeplug header. Deleting a contact leaves the channels that
+use it pointing at the empty slot.
 
 ## Other Screens
 
