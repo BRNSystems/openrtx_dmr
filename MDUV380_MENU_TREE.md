@@ -46,7 +46,7 @@ these settings are in [MDUV380_DATA_MODES.md](MDUV380_DATA_MODES.md).
 | DMR | `DMR TG<n> TS<n> CC<n>`; caller and talkgroup during a call; `DMR: set ID` without a DMR ID |
 | RTTY | Last received text on `_mod` builds, else `RTTY RX/TX`; `RTTY TX only` on stock builds |
 | POCSAG | Last received page on `_mod` builds, else `POCSAG RX/TX`; `POCSAG TX only` on stock builds |
-| OOK | `OOK <name>` of the profile PTT will send |
+| OOK | `OOK <name>` of the preset PTT will send, `OOK no preset` without one |
 | CW | `CW carrier <n> WPM` or `CW audio <n> WPM`; received text in audio keying on `_mod` builds |
 | SSTV | `SSTV M1 screen` or `SSTV M1 test card` |
 | APRS | `APRS 1200 AFSK` |
@@ -213,9 +213,12 @@ Settings
 |   |-- Destination RIC
 |   |-- Baud Rate
 |   |-- Message
-|   `-- Own RIC
+|   |-- Own RIC
+|   |-- RIC filter                  [CONFIG_DATA_RX]
+|   `-- Received                    [CONFIG_DATA_RX]
 |-- OOK Remotes                     [CONFIG_OOK]
-|   `-- Remote 1..4
+|   |-- <preset>..   (from /ook/presets.csv)
+|   `-- New preset
 |       |-- Name
 |       |-- Protocol
 |       |-- Code       (label depends on protocol)
@@ -223,7 +226,8 @@ Settings
 |       |-- Extra      (label depends on protocol)
 |       |-- Pulse us
 |       |-- Repeats
-|       `-- Save Profile
+|       |-- Save Profile
+|       `-- Delete
 |-- CW                  [CONFIG_CW]
 |   |-- Message
 |   |-- Speed WPM
@@ -297,15 +301,40 @@ ends the edit.
 | Baud Rate | 512 / 1200 / 2400 | Up/Down cycle it |
 | Message | Up to 40 printable characters | Alphanumeric page |
 | Own RIC | 0–2097151 | Receive filter on `_mod` builds; 0 accepts every RIC |
+| RIC filter | All / Listed | Enter toggles. All: Own RIC, or every RIC when it is 0. Listed: Own RIC and the RICs of `/pocsag/rics.csv`; with neither, every RIC |
+| Received | Pages kept | Enter shows the last 10 pages received since boot, newest first: RIC (and its name from the file), function bits, local time, text; Up/Down step, Esc back |
 
 The Messages composer remembers its POCSAG recipient separately from Own RIC.
 
+`/pocsag/rics.csv` holds one RIC per line with an optional name of up to 11
+characters (`ric,name`, then `1234567,Club`); `#` starts a comment. It is
+read at boot, on entering Received and on toggling RIC filter. A bad line is
+skipped and logged with its number.
+
 ### OOK Remotes
 
-The list shows each remote as `<protocol> / <code>`, or `Not set`. Enter
-opens a temporary copy of the profile; **Save Profile** stores it and makes
-it the remote PTT sends, Esc discards the edit. Save is refused (error
-prompt) until the profile is valid for its protocol and has a name.
+The presets are in `/ook/presets.csv`, read again each time the list is
+opened, so they can be edited on a computer (`rtxctl.py get/put`, MTP). The
+list shows each preset as `<protocol> / <code>`, the one PTT sends marked
+`*`, then **New preset**. Enter opens a temporary copy; **Save Profile**
+writes the file and makes it the preset PTT sends, **Delete** removes it,
+Esc discards the edit. Save is refused (error prompt) until the preset is
+valid for its protocol and has a name; at most 64 presets.
+
+The file has one preset per line, after a header line:
+
+```
+name,protocol,code,argument,extra,pulse_us,repeats
+Gate,EV1527,0x12345,3,0,350,5
+Shed,PT2262,0F0F11FF0F01,12,0,300,8
+```
+
+The protocol is its name (any case) or number 0–4; the code is decimal or
+`0x` hex, for PT2262 the trits (0, 1, F) and the trit count follows from
+them. Empty argument and extra are 0; `#` starts a comment. A bad line is
+skipped and logged with its number. On the first boot without the file it is
+written from the four remotes the settings held before (those saved once),
+which are unused from then on.
 
 | Item | Values | Notes |
 |---|---|---|
