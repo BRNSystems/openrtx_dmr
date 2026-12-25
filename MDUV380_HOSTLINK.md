@@ -600,6 +600,24 @@ for event in r.next_events(link, timeout=10):
 link.close()                       # also turns events off
 ```
 
+Or write a command file and run it on one open link with
+`rtxctl.py run FILE [--keep-going]`. Each line is an rtxctl command as typed
+on the command line (`mode fm`, `rec start --mic`); `#` starts a comment.
+Upper-case keywords add control:
+
+| Line | Does |
+|------|------|
+| `DELAY <s>` | sleeps, seconds as a decimal |
+| `LOOP <n>` ... `END` | repeats the block n times; blocks nest |
+| `IF <command>` ... `ELSE` ... `END` | runs the command, then the first block if it succeeded, else the `ELSE` block |
+| `ECHO <text>` | prints the text |
+| `STOP` | ends the script |
+
+The whole file is checked before anything runs. A failed command stops the
+script with `file:line` and exit status 1; `--keep-going` reports it and
+goes on. `scripts/examples/rtxctl/memo_test.txt` records a 5 s microphone
+memo and lists the recordings.
+
 ---
 
 ## 3. Host link reference

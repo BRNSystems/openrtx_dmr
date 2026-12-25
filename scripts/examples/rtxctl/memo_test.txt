@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Record a 5 s microphone memo, then list the recordings.
+# Run: scripts/rtxctl.py run scripts/examples/rtxctl/memo_test.txt
+
+IF ping
+    ECHO recording a 5 s memo, speak now
+    rec start --mic
+    DELAY 5
+    rec stop
+    DELAY 1
+    rec ls
+ELSE
+    ECHO no radio on the link
+END
