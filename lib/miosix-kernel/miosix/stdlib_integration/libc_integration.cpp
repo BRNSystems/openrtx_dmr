@@ -191,6 +191,42 @@ void _exit(int n)
 
 /**
  * \internal
+ * __assert_func, called by a failed assert(): OpenRTX logs the file, line
+ * and expression in the error log before exiting, where newlib would print
+ * them on stderr and the reboot would lose them.
+ */
+void __assert_func(const char *file, int line, const char *func,
+                   const char *expr)
+{
+    (void) func;
+    #ifdef WITH_ERRLOG
+    char num[12];
+    int n=sizeof(num)-1;
+    unsigned int x=line<0 ? 0 : line;
+    num[n]='\0';
+    do {
+        num[--n]='0'+(x % 10);
+        x/=10;
+    } while(x!=0 && n>0);
+    {
+        miosix::FastInterruptDisableLock dLock;
+        IRQerrorLog("\r\n***assert ");
+        IRQerrorLog(file!=NULL ? file : "?");
+        IRQerrorLog(":");
+        IRQerrorLog(&num[n]);
+        IRQerrorLog(" ");
+        IRQerrorLog(expr!=NULL ? expr : "?");
+    }
+    #else //WITH_ERRLOG
+    (void) file;
+    (void) line;
+    (void) expr;
+    #endif //WITH_ERRLOG
+    _exit(1);
+}
+
+/**
+ * \internal
  * _sbrk_r, allocates memory dynamically
  */
 void *_sbrk_r(struct _reent *ptr, ptrdiff_t incr)
