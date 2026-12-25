@@ -104,6 +104,11 @@ void trace_alive(const enum traceThread thread)
     ring.alive[thread] = (uint32_t)getTick();
 }
 
+uint32_t trace_lastAlive(const enum traceThread thread)
+{
+    return ring.alive[thread];
+}
+
 /*
  * When each thread last ran before this boot, in s: 0 if never.
  */
@@ -221,6 +226,12 @@ void trace_beat(const uint16_t vbat, const uint32_t heapFree)
 void trace_alive(const enum traceThread thread)
 {
     (void)thread;
+}
+
+uint32_t trace_lastAlive(const enum traceThread thread)
+{
+    (void)thread;
+    return 0;
 }
 
 size_t trace_report(char *buf, const size_t len, const size_t first,

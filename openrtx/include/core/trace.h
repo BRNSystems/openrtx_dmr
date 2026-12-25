@@ -69,6 +69,12 @@ void trace_beat(const uint16_t vbat, const uint32_t heapFree);
 void trace_alive(const enum traceThread thread);
 
 /**
+ * @param thread: the thread.
+ * @return when it last called trace_alive() in this boot, ms; 0 if never.
+ */
+uint32_t trace_lastAlive(const enum traceThread thread);
+
+/**
  * Text of the trace, one line per event, oldest first: the boot number, the
  * time since that boot and the text. Before the events, when first is 0, the
  * last heartbeat of the previous boot and of this one, and when each thread
