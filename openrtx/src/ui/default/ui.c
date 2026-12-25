@@ -325,6 +325,9 @@ const char *menu_items[] =
 #ifdef CONFIG_EVENT_LOG
     "Last heard",
 #endif
+#ifdef CONFIG_VOICE_RECORDER
+    "Recorder",
+#endif
 #ifdef CONFIG_FILE_BROWSER
     "Files",
 #endif
@@ -373,6 +376,9 @@ const char *settings_items[] =
 #endif
 #if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
     "Scope & Fox",
+#endif
+#ifdef CONFIG_VOICE_RECORDER
+    "Recorder",
 #endif
     "Accessibility",
     "Save Settings",
@@ -3415,6 +3421,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
     if(_ui_toolsOpen() && (state.ui_screen != TOOLS))
         _ui_toolsExit();
 #endif
+#ifdef CONFIG_VOICE_RECORDER
+    if(_ui_recorderOpen() && (state.ui_screen != RECORDER))
+        _ui_recorderExit();
+#endif
 
     // The host link changed the radio state: reconfigure the rtx
     if(event.type == EVENT_HOST)
@@ -4155,6 +4165,12 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                                 state.ui_screen = TOOLS;
                             break;
 #endif
+#ifdef CONFIG_VOICE_RECORDER
+                        case M_RECORDER:
+                            if(_ui_recorderEnter() == 0)
+                                state.ui_screen = RECORDER;
+                            break;
+#endif
                         case M_SETTINGS:
                             state.ui_screen = MENU_SETTINGS;
                             break;
@@ -4417,6 +4433,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             state.ui_screen = SETTINGS_SCOPE;
                             break;
 #endif
+#ifdef CONFIG_VOICE_RECORDER
+                        case S_RECORDER:
+                            state.ui_screen = SETTINGS_RECORDER;
+                            break;
+#endif
                         case S_ACCESSIBILITY:
                             state.ui_screen = SETTINGS_ACCESSIBILITY;
                             break;
@@ -4566,6 +4587,35 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 {
                     _ui_toolsExit();
                     _ui_menuBack(MENU_TOP);
+                }
+                break;
+#endif
+#ifdef CONFIG_VOICE_RECORDER
+            case RECORDER:
+                if(!_ui_recorderKey(msg))
+                {
+                    _ui_recorderExit();
+                    _ui_menuBack(MENU_TOP);
+                }
+                break;
+            case SETTINGS_RECORDER:
+                if (ui_state.edit_mode) {
+                    const uint16_t id =
+                        ui_recorderSettings[ui_state.menu_selected];
+                    if (msg.keys & (KEY_UP | KEY_RIGHT | KNOB_RIGHT))
+                        _ui_settingsListChange(id, true);
+                    else if (msg.keys & (KEY_DOWN | KEY_LEFT | KNOB_LEFT))
+                        _ui_settingsListChange(id, false);
+                    else if (msg.keys & (KEY_ENTER | KEY_ESC))
+                        ui_state.edit_mode = false;
+                } else if (msg.keys & KEY_ENTER) {
+                    ui_state.edit_mode = true;
+                } else if (msg.keys & (KEY_UP | KNOB_LEFT)) {
+                    _ui_menuUp(ui_recorderSettingsNum);
+                } else if (msg.keys & (KEY_DOWN | KNOB_RIGHT)) {
+                    _ui_menuDown(ui_recorderSettingsNum);
+                } else if (msg.keys & KEY_ESC) {
+                    _ui_menuBack(MENU_SETTINGS);
                 }
                 break;
 #endif
@@ -6532,6 +6582,15 @@ bool ui_updateGUI()
 #ifdef CONFIG_TOOLS
         case TOOLS:
             _ui_drawTools();
+            break;
+#endif
+#ifdef CONFIG_VOICE_RECORDER
+        case RECORDER:
+            _ui_drawRecorder();
+            break;
+        case SETTINGS_RECORDER:
+            _ui_drawSettingsList(&ui_state, "Recorder", ui_recorderSettings,
+                                 ui_recorderSettingsNum);
             break;
 #endif
         // Low battery screen

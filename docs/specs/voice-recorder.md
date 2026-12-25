@@ -198,6 +198,9 @@ the DMR codec); the recorder borrows them:
   previous or next recording, `#` play or stop, `0` source Mic or Radio,
   `5` send the selected recording in the current mode (asks first, as a
   TX), Esc back. The recordings are also played from Files.
+  Built (`recorder-ui`): everything above but the level bar, which needs a
+  level in `struct recorderStatus`. Settings > Recorder is drawn from the
+  setting ids (`ui_settings_list.c`); FM TX rec is left out until stage 2.
   Settings > Recorder: the settings below. Text is not in the string
   table, as the neighbouring scope and fox hunt screens.
 

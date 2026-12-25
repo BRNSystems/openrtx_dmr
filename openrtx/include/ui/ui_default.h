@@ -116,6 +116,10 @@ enum uiScreen
 #ifdef CONFIG_TOOLS
     TOOLS,
 #endif
+#ifdef CONFIG_VOICE_RECORDER
+    RECORDER,
+    SETTINGS_RECORDER,
+#endif
     LOW_BAT
 };
 
@@ -174,6 +178,9 @@ enum menuItems
 #endif
 #ifdef CONFIG_EVENT_LOG
     M_LAST_HEARD,
+#endif
+#ifdef CONFIG_VOICE_RECORDER
+    M_RECORDER,
 #endif
 #ifdef CONFIG_FILE_BROWSER
     M_FILES,
@@ -237,6 +244,9 @@ enum settingsItems
 #endif
 #if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
     S_SCOPE,
+#endif
+#ifdef CONFIG_VOICE_RECORDER
+    S_RECORDER,
 #endif
     S_ACCESSIBILITY,
     S_SAVE,
@@ -751,6 +761,10 @@ extern const uint8_t settings_dmr_num;
 extern const uint8_t settings_fm_num;
 #if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
 extern const uint8_t settings_scope_num;
+#ifdef CONFIG_VOICE_RECORDER
+extern const uint16_t ui_recorderSettings[];
+extern const uint8_t ui_recorderSettingsNum;
+#endif
 #endif
 extern const uint8_t settings_accessibility_num;
 extern const uint8_t backup_restore_num;
@@ -900,6 +914,50 @@ void _ui_settingsListChange(const uint16_t id, const bool up);
  */
 void _ui_drawSettingsList(ui_state_t *ui_state, const char *title,
                           const uint16_t *ids, const uint8_t count);
+#endif
+
+#ifdef CONFIG_VOICE_RECORDER
+/**
+ * Open the Recorder screen, ui_recorder.c: the recorder's state and the
+ * recordings of /rec. Its state is on the heap, about 2.1 KB, until
+ * _ui_recorderExit(). A recording or playback goes on when it closes.
+ *
+ * @return 0, or -ENOMEM.
+ */
+int _ui_recorderEnter(void);
+
+/**
+ * Close the Recorder screen. Safe when it is closed.
+ */
+void _ui_recorderExit(void);
+
+/**
+ * @return true while the Recorder screen is open.
+ */
+bool _ui_recorderOpen(void);
+
+/**
+ * A key on the Recorder screen: Enter record or stop, * pause, # play or
+ * stop, 0 source Mic or Radio, 5 send (asks first), Up and Down the
+ * recording.
+ *
+ * @return false when the screen is to be left.
+ */
+bool _ui_recorderKey(const kbd_msg_t msg);
+
+/**
+ * Draw the Recorder screen.
+ */
+void _ui_drawRecorder(void);
+
+/**
+ * Text of an error of recorder_play(), _record() or _send(), for the
+ * screen.
+ *
+ * @param buf: FBROWSER_ERROR_TEXT bytes.
+ * @param err: the negative errno value.
+ */
+void _ui_recorderErrorText(char *buf, const int err);
 #endif
 
 #ifdef CONFIG_SMS_HISTORY
