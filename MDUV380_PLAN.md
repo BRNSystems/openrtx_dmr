@@ -10,12 +10,25 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- waiting: your OK to flash ec2a2303 (crash diagnostics), then repeat the
-  UI recording / USB plug tests and read `rtxctl crash`
+- waiting: your OK to flash 953c035e, then retest a 5 s Codec2 memo with
+  no PC reading the port, radio recording, USB plug during playback, F1
 - waiting: measure the low power levels (dummy load + meter, your hands)
-- next: 4b USB sound card
+- agent: field-tools (16) first slice: UTM/MGRS, trip computer
+- next: 4b USB sound card, 5 pager-ook
 
 ## Done (merged onto mduv3x0p)
+- assert-log (953c035e): a failed assert() logs file:line in `rtxctl crash`
+- key-assign (27ef71d1, 12b): side button F1 short/long actions,
+  Settings > Accessibility, `ui.key_f1`, `ui.key_f1_long`
+- usb-txfe (b77b8c75): USB TX FIFO empty interrupt storm on an unread
+  port fixed: it froze all threads (Codec2 memos lost seconds)
+- flash-leave: build_flash_mduv3x0.sh leaves DFU itself after flashing
+- rtxctl-script (39ee61d8, 19): `rtxctl.py run FILE`, DELAY/LOOP/IF
+- dma-flags (5d20aa73): DMA interrupt flags of streams 1, 3, 5, 7
+- stack-fit (7a1f5f18): boot hang after ccm-buffers fixed; Codec2 frames
+  through a tap; UI/rtx stall -> traced watchdog reset
+- ccm-buffers (8d728cd5): permanent stacks and buffers in CCM, +31 KB heap
+- oom-null, exit-log: heap exhaustion returns NULL; exits logged
 - crash-diag (ec2a2303): trace kept across resets (`rtxctl crash`), lock
   on the audio path table, power off needs 100 ms of off readings,
   16 s watchdog
