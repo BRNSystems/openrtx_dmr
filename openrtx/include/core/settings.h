@@ -150,8 +150,10 @@ typedef struct
     uint32_t pocsag_ric;          // POCSAG destination capcode
     uint16_t pocsag_baud;             // POCSAG baud rate
     char pocsag_text[41];             // POCSAG text, 40 chars plus NUL
+    // Unused since 2026-12-25: the presets are in /ook/presets.csv, made
+    // from these once (core/ook_presets.h)
     struct ook_remote_profile ook_profiles[OOK_REMOTE_PROFILE_COUNT];
-    uint8_t ook_selected_profile;     // Selected OOK remote profile
+    uint8_t ook_selected_profile;     // OOK preset PTT sends, file line order
     bool rtty_sms_enabled;            // Wrap RTTY text in SMS envelope
     uint32_t rtty_sms_source;         // 24-bit sender ID
     uint32_t rtty_sms_destination;    // 24-bit destination ID
@@ -300,7 +302,8 @@ typedef struct
             noiseSql       : 5,          // Noise squelch level, 1 to 21
             _reservedNs1   : 1;
     uint8_t gpxLog         : 2,          // enum gpxLog, GPX track log period
-            _reservedGx1   : 6;
+            pocsagRicFilter : 1,         // enum pocsagRicFilter, POCSAG RX
+            _reservedGx1   : 5;
     uint8_t theme          : 3,          // enum themeId, UI colours
             _reservedTh1   : 5;
     uint8_t themeCustom[THEME_ROLES];    // enum themePalette, by role
@@ -741,6 +744,7 @@ static const settings_t default_settings =
     NOISE_SQL_LEVEL_DEFAULT,      // Noise squelch level
     0,                            // not used
     GPX_LOG_OFF,                  // No GPX track log
+    0,                            // POCSAG RX: own RIC, else every RIC
     0,                            // not used
     THEME_DEFAULT,                // Original colours
     0,                            // not used

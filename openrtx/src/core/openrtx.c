@@ -26,6 +26,8 @@
 #endif
 #ifdef CONFIG_EVENT_LOG
 #include "core/eventlog.h"
+#include "core/ook_presets.h"
+#include "core/pocsag_rx.h"
 #endif
 #ifdef PLATFORM_LINUX
 #include <stdlib.h>
@@ -57,6 +59,16 @@ void openrtx_init()
         log_write(LOG_LEVEL_INFO, "fs", "mounted");
     else
         log_write(LOG_LEVEL_WARN, "fs", "not mounted: %d", fsRet);
+    #ifdef CONFIG_OOK
+    // The OOK presets left settings_t for a file: make it once
+    if ((fsRet == 0) && (ookPresets_migrate(&state.settings) == 0))
+        log_write(LOG_LEVEL_INFO, "ook", "presets written to a file");
+    ookPresets_activate(state.settings.ook_selected_profile);
+    #endif
+    #if defined(CONFIG_POCSAG) && defined(CONFIG_DATA_RX)
+    pocsagRx_init();
+    pocsagRx_loadRics(NULL);
+    #endif
     #endif
     #ifdef CONFIG_EVENT_LOG
     eventlog_init();

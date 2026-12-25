@@ -1,0 +1,150 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#ifndef POCSAG_RX_H
+#define POCSAG_RX_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "core/datetime.h"
+#include "core/text_file.h"
+#include "protocols/data/pocsag.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/**
+ * What POCSAG receive keeps: the RICs to accept, from a CSV file on the
+ * flash file system, and the last pages received, in RAM.
+ *
+ * The RIC file holds one RIC per line, decimal, and an optional name shown
+ * instead of the number:
+ *
+ *     ric,name
+ *     1234567,Club
+ *     8,Test
+ *
+ * A line starting with # and the header line are skipped; a line that is
+ * not a RIC is skipped and logged with its number.
+ */
+
+#define POCSAG_RICS_FILE "/pocsag/rics.csv" ///< RICs of the Listed filter.
+#define POCSAG_RICS_MAX 32U                 ///< RICs read, at most.
+#define POCSAG_RIC_NAME_SIZE 12U            ///< Name of a RIC, with NUL.
+#define POCSAG_RX_LOG_SIZE 10U              ///< Pages kept.
+
+/**
+ * Pages that receive accepts, setting pocsagRicFilter.
+ */
+enum pocsagRicFilter {
+    POCSAG_RIC_FILTER_ALL = 0, ///< Own RIC only if set, else every RIC.
+    POCSAG_RIC_FILTER_LISTED,  ///< Own RIC and the RICs of the file.
+    POCSAG_RIC_FILTERS,        ///< Number of choices, not a choice.
+};
+
+/**
+ * A RIC of the file.
+ */
+struct pocsagRic {
+    uint32_t ric;                    ///< 21 bit capcode.
+    char name[POCSAG_RIC_NAME_SIZE]; ///< Name, empty for none.
+};
+
+/**
+ * A received page.
+ */
+struct pocsagPage {
+    uint32_t ric;                              ///< Capcode it went to.
+    datetime_t time;                           ///< When, UTC.
+    uint8_t function;                          ///< Function bits, 0 to 3.
+    char text[POCSAG_MAX_MESSAGE_LENGTH + 1U]; ///< Text, NUL terminated.
+};
+
+/**
+ * Parse one line of the RIC file.
+ *
+ * @param line: NUL terminated line, changed in place.
+ * @param ric: filled with the RIC and its name.
+ * @return 0 for a RIC, 1 for a comment, an empty or the header line,
+ * -EINVAL for a line that is not a RIC.
+ */
+int pocsagRx_parseRicLine(char *line, struct pocsagRic *ric);
+
+/**
+ * Decide whether a page is kept.
+ *
+ * @param filter: an enum pocsagRicFilter value.
+ * @param ownRic: setting pocsag_own_ric, 0 for none.
+ * @param list: RICs of the file.
+ * @param count: number of them.
+ * @param ric: RIC of the page.
+ * @return true to keep the page. With the Listed filter and neither an own
+ * RIC nor a listed one, every page is kept, as with All.
+ */
+bool pocsagRx_accept(const uint8_t filter, const uint32_t ownRic,
+                     const struct pocsagRic *list, const size_t count,
+                     const uint32_t ric);
+
+/**
+ * Allocate the page log. Called once at boot.
+ *
+ * @return 0, -ENOMEM (no page is then kept).
+ */
+int pocsagRx_init(void);
+
+/**
+ * Read the RIC file, replacing the RICs held.
+ *
+ * @param report: lines taken and skipped, may be NULL.
+ * @return 0, -ENOENT without the file (no RIC is then held), or the file
+ * system's error.
+ */
+int pocsagRx_loadRics(struct textReport *report);
+
+/**
+ * pocsagRx_accept() with the RICs of the file, from any thread.
+ */
+bool pocsagRx_filter(const uint8_t filter, const uint32_t ownRic,
+                     const uint32_t ric);
+
+/**
+ * Name of a RIC from the file.
+ *
+ * @param ric: the RIC.
+ * @param name: receives its name, empty if it has none.
+ * @param size: bytes of name.
+ */
+void pocsagRx_ricName(const uint32_t ric, char *name, const size_t size);
+
+/**
+ * Keep a received page, the oldest dropped when the log is full.
+ *
+ * @param page: copied.
+ */
+void pocsagRx_logPage(const struct pocsagPage *page);
+
+/**
+ * @return number of pages kept.
+ */
+size_t pocsagRx_pageCount(void);
+
+/**
+ * Get a kept page.
+ *
+ * @param index: 0 for the newest.
+ * @param page: filled with a copy.
+ * @return true if there is a page at index.
+ */
+bool pocsagRx_getPage(const size_t index, struct pocsagPage *page);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // POCSAG_RX_H
