@@ -65,7 +65,7 @@ private:
     static constexpr uint32_t TX_SAMPLE_RATE = 48000U;
 #ifdef CONFIG_SSTV_RX
     static constexpr size_t RX_BLOCK_SAMPLES = 480U;
-    static constexpr size_t RX_STACK_SIZE = 1024U;
+    static constexpr size_t RX_STACK_SIZE = 2048U; ///< 1024 was all used.
 #endif
 
     struct sstv_encoder encoder;
