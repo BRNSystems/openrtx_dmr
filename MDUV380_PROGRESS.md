@@ -12,6 +12,17 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Next session (after 2026-12-25):** `mduv3x0p` at `32b11f28`
+  (`recorder-ui` merged: Recorder screen, Settings > Recorder from setting
+  ids via `ui_settings_list.c`, Files Play/Send; WAV playback and RX-stops-
+  play fixes; emulator microphone `/tmp/mic.raw`). Order set by the user
+  on 2026-12-25: `tx-power-low` (power levels below 50 mW), a survey of
+  every reference project for features we lack (into
+  `docs/feature-matrix.md` and the plan), then 4b USB sound card, 4c noise
+  squelch, 5 pager-ook, 6 modem file transfer, 7 codeplug on the radio,
+  8 on-radio help; themes and games (breakout, pong, pong between two
+  radios over a modem mode) last.
+
 - **Next session (after 2026-12-24):** `mduv3x0p` at `0e89c04d`
   (voice-recorder core merged and flashed; then `882dd258` dev-scripts). Plan with the
   task list: `~/.claude/plans/b4b524e9-798c-4bfb-ab4d-cb35b1a27ae8-drafts/plan-for-review.md`.
@@ -101,13 +112,21 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   host link CONFIG 0x69, Save Settings); 14 targets, 72/72 tests. The
   binary stores of `hostlink-completion` (0x70-0x74) are dropped; its
   settings table and CPS writes went into `config`, the rest stays parked.
+  The file browser supports directory listings and sizes, file/folder
+  creation (`<new file>` / `<new folder>`), rename/delete, text editing,
+  and uncompressed BMP viewing (RGB555/RGB565, 24- or 32-bit; up to
+  1024 px wide). Screenshots save to `/screens/scrNNNN.bmp`; MONI + F1
+  (the side-function key) is the default shortcut. The image viewer scales
+  to the display while preserving aspect ratio; 160 × 128 is native size.
   `config` was flashed to the radio with the user's approval
   (`openrtx_mduv3x0p_mod_wrap`): it boots and writes /config.
 - **ui-tweaks** (`52a684dd`): menu memory, Files text scroll page/line/
   smooth, FM Auto sql (noise peak + margin) and Sql step, Files rows
   `<new file>`/`<new folder>`. Radio RX noise read -92..-97 dBm UHF and
   -78..-93 dBm VHF, so the -110 dBm squelch default never closes; Auto sql
-  is the fix until an AT1846S noise squelch. 14 targets, 72/72 tests.
+  is available pending radio verification; the user still reports the
+  squelch remains open. An AT1846S signal-quality squelch is future work.
+  14 targets, 72/72 tests.
 - **voice-recorder** (core, no screen yet): /rec recordings; M17, DMR
   and DMR2 frames stored as received, never re-encoded; FM and mic in
   their own format (rec_fm_format, rec_memo_format: Codec2, AMBE+2, WAV

@@ -6,7 +6,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # MD-UV390 Plus 10 W: Work Plan
 
-Revised 2026-12-23 after a survey of the reference projects. Inventory:
+Revised 2026-12-24 after a survey of the reference projects and the latest
+session log. Inventory:
 [docs/feature-matrix.md](docs/feature-matrix.md); hardware facts:
 [docs/hardware-facts.md](docs/hardware-facts.md); feature specs:
 [docs/specs/](docs/specs/README.md); references and clean-room rules:
@@ -25,40 +26,80 @@ Revised 2026-12-23 after a survey of the reference projects. Inventory:
   has the M17 mod: build `openrtx_mduv3x0p_mod`. The stock build
   `openrtx_mduv3x0p` is for unmodified Plus 10 W radios. Never use a 5 W
   build (`openrtx_mduv3x0`): the swapped pins leave the display dark.
-- **Done before this plan:** Plus 10 W target, DMR (HR_C6000 driver derived
-  from GPL OpenGD77, free AMBE+2 in `lib/openambe`), DMR2, System Fusion DN
-  (mod), RTTY, POCSAG, OOK, APRS, CW/Hell/DTMF, SSTV TX, messenger with
-  inbox, host link; see `MDUV380_DATA_MODES.md`.
-- **Done in this session** (`mduv3x0p-features`, 13 commits on `3482f4d8`, not pushed):
-  plan and progress files; removed the committed bisect worktree; mode cycle
-  from a table; AT1846S FM gains restored after digital modes; two warnings;
-  DCS end to end (untested on air); Plus power interpolation above 5 W;
-  custom APC scaling. A code review found 12 bugs; 3 are fixed, 9 are M2.
-- **Reported by the user:** only FM and M17 in the mode cycle, squelch always
-  open. The flashed image was not built from this branch (the Info screen did
-  not show `v0.2-1626-g3482f4d8`); a fresh `_mod` build has every mode. The
-  squelch path is master's; M3 (RSSI and squelch in dBm, with a signal
-  generator) settles it.
+- **Current implementation (2026-12-24):** the local `mduv3x0p` branch is
+  at `0e89c04d`. The planned M1-M13 work is implemented, including the
+  littlefs storage and MTP access, settings and codeplug files, file browser,
+  M12 event/shift/TX-status work, and M13 M17 extras. The menu was
+  reorganized, USB Files made easier to reach, and the Tools menu added
+  (calculator, simple ciphers, common utilities, unit conversion, and RF
+  calculations). Firmware has a DFU-entry request; on-radio verification
+  is still pending.
+- **Files and configuration:** Files supports directory listings and sizes,
+  `<new file>` / `<new folder>`, rename/delete, text editing, BMP viewing,
+  and screenshots. USB Files (MTP) exposes the radio's real file volume, not
+  a separate FAT disk. Copy BMPs to `/`; the viewer supports uncompressed
+  RGB555/RGB565, 24-bit, and 32-bit BMPs up to 1024 pixels wide. Native
+  screen-size artwork is 160 × 128; the viewer scales other sizes while
+  preserving aspect ratio. Screenshots save as `/screens/scrNNNN.bmp`; the
+  default shortcut is MONI + F1 (the radio's side-function key). Settings
+  and channels/contacts/zones are editable files; settings include menu-path,
+  description, range, and choice comments. USB Files imports changed files
+  on exit, and Save Settings greys out with “Done” when nothing is pending.
+- **UI refinements:** menu positions are remembered, text scrolling offers
+  page/line/smooth modes, and Files has the two creation rows above. FM has
+  Auto sql and adjustable squelch steps; the user still reports that FM
+  squelch remains open. Auto sql has not been confirmed as a radio-side fix.
+- **Voice recorder:** the core is merged and flashed. It records received
+  M17/DMR/DMR2 frames without re-encoding, supports manual and automatic
+  recording by RX/TX direction and mode, selectable Codec2/AMBE+2/WAV
+  PCM/WAV µ-law formats for FM and microphone audio, playback, and direct
+  transmission of matching encoded recordings without re-encoding (`.c2`
+  in M17/DMR2, `.amb` in DMR). The
+  portable-recorder screen, Settings > Recorder menu, and playback/send
+  actions from Files are still to do.
+- **Validation:** the latest merged tree built for all 14 targets and passed
+  74 tests; it was flashed with approval and booted. Microphone recording,
+  DMR runtime operation, and over-the-air send timing have not been verified.
+- **Open radio issue:** the user still reports that FM squelch remains open.
+  The Auto sql feature was tested in the emulator, but the latest session
+  did not confirm that running it on the radio resolves the issue. The
+  AT1846S signal-quality squelch remains future work pending register values.
 
-Everything the user specified is kept: scan, dual watch, DCS and D-STAR
-(phase 5-8 of the first plan), the bug sweep, plan and progress files, docs
-kept current. One change is proposed: **D-STAR moves after M17 and YSF on
-stock radios**, because those reuse the HR_C6000 symbol path and reach more
-users, while D-STAR needs a vocoder import that needs your approval
-(GPL-2.0 mbelib-neo, [docs/specs/dstar.md](docs/specs/dstar.md)).
+### Remaining roadmap
+
+In the current planned order:
+
+1. Recorder screen, Settings > Recorder, and play/send recordings from Files;
+   then stage 2, recording the radio's own FM transmissions.
+2. USB sound-card mode for microphone/speaker and radio audio paths.
+3. AT1846S signal-quality noise squelch, after verifying the required
+   register values.
+4. POCSAG receive/transmit (512/1200/2400 baud) and expanded fixed-code
+   OOK pager/remote support.
+5. Modem modes for transferring files between radios.
+6. Make the full codeplug editable on-radio; settings and CSV import/export
+   already exist, but this broader editing request is not complete.
+7. Comprehensive on-radio help: key help on every screen and menu entry, a
+   Help menu with key map/how-tos/mode guides, and spoken help.
+
+D-STAR remains a separate later milestone and requires approval for its
+vocoder dependency ([docs/specs/dstar.md](docs/specs/dstar.md)).
 
 ## 2. Rules for every milestone
 
 - One `CONFIG_` flag per feature, its own module, one commit per layer;
   module prefix in each commit message; Co-Authored-By line; no sign-off
   (the user signs off); PRs from agents stay draft.
-- Implementation from `docs/specs/` and the chip documents in a session that
-  does not open the reference repos; a separate review session compares the
-  result with them and rewrites what is too close ([docs/references.md](docs/references.md)).
+- Implement from `docs/specs/` and chip documents. Reference projects may be
+  consulted for values and behavior, never for their code; a separate review
+  compares the result with them and rewrites anything too close
+  ([docs/references.md](docs/references.md)).
 - Each commit builds `openrtx_mduv3x0p`, `openrtx_mduv3x0p_mod` and
   `openrtx_linux`, and passes `meson test`; size report against the budget
   (M1).
 - Flashing and transmitting only with the user's explicit approval.
+- Implement sequentially in one session, not with parallel agents. Keep
+  helper scripts in the repository rather than scratch space.
 - Docs and `MDUV380_PROGRESS.md` updated in the same commit as the code.
 - `settings_t` and `stringsTable_t` only grow at the end.
 
@@ -186,7 +227,7 @@ shared files) or by leaving its flag undefined.
 - Depends on: M7 (stock) or the mod. Budget: 6 KB flash, framebuffer as the
   picture. Rollback: `CONFIG_SSTV_RX`.
 
-### M11. littlefs over the whole SPI flash, logs, voice recorder
+### M11. littlefs over the whole SPI flash, logs, voice recorder — implemented
 - Scope (decided 2026-12-23): littlefs (subproject) over the whole 16 MB;
   the TYT codeplug and the inbox migrated into files, PC-assisted, after a
   verified backup; logging to files first; then text files, the voice
@@ -200,11 +241,14 @@ shared files) or by leaving its flag undefined.
 - Host tests: the file system on a RAM device with power cuts injected.
   Radio: record and play an M17 and a DMR call.
 - Rollback: `CONFIG_FLASH_FS`, `CONFIG_VOICE_RECORDER`.
+- Status: filesystem, MTP access, configuration/codeplug file exchange,
+  file browser, and recorder core are merged. The recorder UI and FM TX
+  recording are tracked in the remaining roadmap above.
 
-### M12. Event log, repeater shift, TX status
+### M12. Event log, repeater shift, TX status — implemented
 - Depends on: M11 (the log is a file). Budget: 5 KB.
 
-### M13. M17 extras
+### M13. M17 extras — implemented
 - Depends on: M9 for stock radios; destinations stored as a file (M11). Budget: 5 KB.
 
 ### M14. D-STAR
