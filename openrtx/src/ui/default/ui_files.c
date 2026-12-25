@@ -9,6 +9,8 @@
 #ifdef CONFIG_FILE_BROWSER
 
 #include <errno.h>
+#include <stdarg.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "core/file_browser.h"
@@ -21,13 +23,18 @@
 #include "core/recorder.h"
 #endif
 #include "core/state.h"
+#ifdef CONFIG_FILE_TRANSFER
+#include "core/xfer.h"
+#include "core/zone_share.h"
+#include "interfaces/delays.h"
+#endif
 #include "core/voicePromptUtils.h"
 #include "ui/ui_default.h"
 
 #define FILES_ROWS_MAX 8     ///< Rows of a directory page, at most.
 #define FILES_TEXT_CHUNK 320 ///< Bytes of a file read for one page.
 #define FILES_PAGES_BACK 32  ///< Page offsets kept for going back.
-#define FILES_ACTIONS_MAX 6  ///< Actions of an entry, at most.
+#define FILES_ACTIONS_MAX 7  ///< Actions of an entry, at most.
 #define PERCENT 100U
 
 /**
@@ -55,6 +62,9 @@ enum filesAction {
     FILES_ACTION_NEW_DIR,  ///< Create a directory in the directory.
     FILES_ACTION_PLAY,     ///< Play a recording to the speaker.
     FILES_ACTION_SEND,     ///< Send a recording over the air.
+    FILES_ACTION_XFER,     ///< Send a file to another radio.
+    FILES_ACTION_ZONE_IN,  ///< Import a zone file into the codeplug.
+    FILES_ACTION_ZONE_OUT, ///< Write the current zone to /share.
 };
 
 /**
@@ -72,6 +82,7 @@ struct fileBrowser {
     char name[FS_NAME_MAX + 1];          ///< Name being typed.
     char text[FILES_TEXT_CHUNK + 1];     ///< The page's text.
     char error[FBROWSER_ERROR_TEXT];     ///< Last error, shown.
+    uint32_t xferDst;                    ///< DMR ID a file goes to.
     uint8_t actions[FILES_ACTIONS_MAX];  ///< enum filesAction offered.
     uint16_t total;                      ///< Entries of the directory.
     uint16_t selected;                   ///< Entry selected.
@@ -120,6 +131,9 @@ static const char *const actionNames[] = {
     [FILES_ACTION_DELETE] = "Delete",     [FILES_ACTION_EDIT] = "Edit",
     [FILES_ACTION_NEW_FILE] = "New file", [FILES_ACTION_NEW_DIR] = "New folder",
     [FILES_ACTION_PLAY] = "Play",         [FILES_ACTION_SEND] = "Send (TX)",
+    [FILES_ACTION_XFER] = "Send file (TX)",
+    [FILES_ACTION_ZONE_IN] = "Import zone",
+    [FILES_ACTION_ZONE_OUT] = "Zone to file",
 };
 
 static void textArea(struct textArea *area)
@@ -349,6 +363,15 @@ static void openActions(struct fileBrowser *fb)
         fb->actions[fb->actionCount++] = FILES_ACTION_VIEW;
         if (!_ui_isImage(row->name))
             fb->actions[fb->actionCount++] = FILES_ACTION_EDIT;
+#ifdef CONFIG_FILE_TRANSFER
+        fb->actions[fb->actionCount++] = FILES_ACTION_XFER;
+        if (zoneShare_isZoneFile(row->name))
+            fb->actions[fb->actionCount++] = FILES_ACTION_ZONE_IN;
+#endif
+    } else {
+#ifdef CONFIG_FILE_TRANSFER
+        fb->actions[fb->actionCount++] = FILES_ACTION_ZONE_OUT;
+#endif
     }
     fb->actions[fb->actionCount++] = FILES_ACTION_RENAME;
     fb->actions[fb->actionCount++] = FILES_ACTION_DELETE;
@@ -636,6 +659,92 @@ static void openView(struct fileBrowser *fb)
     fb->view = FILES_IMAGE;
 }
 
+#ifdef CONFIG_FILE_TRANSFER
+static uint32_t lastDestination; ///< DMR ID the last file went to.
+
+/*
+ * The DMR ID of the radio a file goes to, typed with the number keys; the
+ * last destination is the start.
+ */
+static void startDestination(ui_state_t *ui_state, struct fileBrowser *fb)
+{
+    memset(fb->name, 0, sizeof(fb->name));
+    if (lastDestination != 0)
+        snprintf(fb->name, sizeof(fb->name), "%lu",
+                 (unsigned long)lastDestination);
+
+    const size_t len = strlen(fb->name);
+    ui_state->input_position = (len > 0) ? (uint8_t)(len - 1) : 0;
+    ui_state->input_set = 0;
+    ui_state->input_number = UINT8_MAX;
+    ui_state->last_keypress = (len > 0) ? 1 : 0;
+    fb->nameFor = FILES_ACTION_XFER;
+    fb->view = FILES_RENAME;
+}
+
+static void showMessage(struct fileBrowser *fb, const char *fmt, ...)
+{
+    va_list args;
+
+    va_start(args, fmt);
+    vsnprintf(fb->error, sizeof(fb->error), fmt, args);
+    va_end(args);
+    fb->hasError = true;
+}
+
+static void zoneImport(struct fileBrowser *fb)
+{
+    struct zoneShareReport report;
+    int ret = selectedPath(fb);
+
+    fb->view = FILES_LIST;
+    if (ret == 0)
+        ret = zoneShare_import(fb->entry, &report);
+    if (ret < 0)
+        showError(fb, ret);
+    else
+        showMessage(fb, "Zone %u: +%u, %u had", (unsigned)report.zone,
+                    (unsigned)report.added, (unsigned)report.reused);
+}
+
+static void zoneExport(struct fileBrowser *fb)
+{
+    char path[FS_PATH_MAX + 1];
+    int ret = state.bank_enabled ? 0 : -ENOENT;
+
+    fb->view = FILES_LIST;
+    if (ret == 0)
+        ret = zoneShare_export(state.bank, path, sizeof(path));
+    loadDir(fb);
+    if (ret < 0)
+        showError(fb, ret);
+    else
+        showMessage(fb, "Saved %s", fspath_name(path));
+}
+
+static void startTransfer(struct fileBrowser *fb)
+{
+    int ret = selectedPath(fb);
+
+    if (ret == 0)
+        ret = xfer_canSend();
+    if (ret == 0)
+        ret = xfer_send(fb->entry, fb->xferDst, (uint32_t)getTick());
+    if (ret < 0) {
+        if (ret == -ENOTSUP)
+            showMessage(fb, "Not a DMR channel");
+        else if (ret == -EPERM)
+            showMessage(fb, "TX off or no DMR ID");
+        else
+            showError(fb, ret);
+        return;
+    }
+
+    lastDestination = fb->xferDst;
+    _ui_xferShow(FILE_BROWSER);
+}
+#endif
+
 static void doAction(ui_state_t *ui_state, struct fileBrowser *fb)
 {
     switch (fb->actions[fb->action]) {
@@ -654,6 +763,17 @@ static void doAction(ui_state_t *ui_state, struct fileBrowser *fb)
             fb->confirmFor = fb->actions[fb->action];
             fb->view = FILES_CONFIRM;
             break;
+#ifdef CONFIG_FILE_TRANSFER
+        case FILES_ACTION_XFER:
+            startDestination(ui_state, fb);
+            break;
+        case FILES_ACTION_ZONE_IN:
+            zoneImport(fb);
+            break;
+        case FILES_ACTION_ZONE_OUT:
+            zoneExport(fb);
+            break;
+#endif
 #ifdef CONFIG_VOICE_RECORDER
         case FILES_ACTION_PLAY: {
             int ret = selectedPath(fb);
@@ -853,6 +973,10 @@ bool _ui_filesKey(ui_state_t *ui_state, const kbd_msg_t msg)
                 fb->view = FILES_LIST;
                 if (fb->confirmFor == FILES_ACTION_SEND)
                     sendSelected(fb);
+#ifdef CONFIG_FILE_TRANSFER
+                else if (fb->confirmFor == FILES_ACTION_XFER)
+                    startTransfer(fb);
+#endif
                 else
                     deleteSelected(fb);
             } else if (msg.keys & KEY_ESC) {
@@ -880,6 +1004,13 @@ bool _ui_filesKey(ui_state_t *ui_state, const kbd_msg_t msg)
     }
 
     return true;
+}
+
+bool _ui_filesRenameNumeric(ui_state_t *ui_state)
+{
+    const struct fileBrowser *fb = ui_state->files;
+
+    return (fb->view == FILES_RENAME) && (fb->nameFor == FILES_ACTION_XFER);
 }
 
 char *_ui_filesRenameBuffer(ui_state_t *ui_state)
@@ -922,6 +1053,21 @@ void _ui_filesRenameEnd(ui_state_t *ui_state, const bool confirm)
     if (!confirm)
         return;
 
+#ifdef CONFIG_FILE_TRANSFER
+    if (fb->nameFor == FILES_ACTION_XFER) {
+        // The DMR ID, then a confirmation: it transmits
+        const unsigned long id = strtoul(fb->name, NULL, 10);
+
+        if ((id == 0) || (id > 0xFFFFFF)) {
+            showMessage(fb, "Not a DMR ID");
+            return;
+        }
+        fb->xferDst = (uint32_t)id;
+        fb->confirmFor = FILES_ACTION_XFER;
+        fb->view = FILES_CONFIRM;
+        return;
+    }
+#endif
     ret = fspath_checkName(fb->name);
     if (ret == 0)
         ret = fspath_join(fb->target, sizeof(fb->target), fb->path, fb->name);
@@ -1061,6 +1207,12 @@ static void drawConfirm(const struct fileBrowser *fb)
               theme_color(THEME_TEXT), "%s", actionNames[fb->confirmFor]);
     _ui_printFitted(layout.line2_pos, layout.menu_font, TEXT_ALIGN_CENTER,
                     theme_color(THEME_TEXT), _ui_lineWidth(), "%s?", row->name);
+#ifdef CONFIG_FILE_TRANSFER
+    if (fb->confirmFor == FILES_ACTION_XFER)
+        gfx_print(layout.line3_pos, layout.menu_font, TEXT_ALIGN_CENTER,
+                  theme_color(THEME_TEXT), "to %lu (TX)",
+                  (unsigned long)fb->xferDst);
+#endif
     gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
               theme_color(THEME_TEXT), "Enter: yes  Esc: no");
 }

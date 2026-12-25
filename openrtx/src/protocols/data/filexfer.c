@@ -116,7 +116,9 @@ size_t filexfer_cleanName(char *out, const char *name, const size_t len)
             break;
         const bool plain = isalnum(c) || (c == '.') || (c == '_')
                         || (c == '-');
-        out[n++] = (plain && ((n > 0) || (c != '.'))) ? (char)c : '_';
+        const bool keep = plain && ((n > 0) || (c != '.'));
+        out[n] = keep ? (char)c : '_';
+        n++;
     }
     out[n] = '\0';
 

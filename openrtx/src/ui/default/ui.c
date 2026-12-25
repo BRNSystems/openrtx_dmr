@@ -3692,6 +3692,10 @@ void ui_updateFSM(bool *sync_rtx)
     if (_ui_filesTick(&ui_state))
         redraw_needed = true;
 #endif
+#ifdef CONFIG_FILE_TRANSFER
+    if (_ui_xferTick())
+        redraw_needed = true;
+#endif
     _ui_updateFSMStep(sync_rtx);
 
     if (state.ui_screen != screen)
@@ -4941,12 +4945,22 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 {
                     _ui_textInputDel(name);
                 }
+                else if(_ui_filesRenameNumeric(&ui_state))
+                {
+                    if(input_isNumberPressed(msg))
+                        _ui_numInputKeypad(name, 9U, msg);
+                }
                 else if(input_isCharPressed(msg))
                 {
                     _ui_textInputKeypad(name, FS_NAME_MAX, msg, false);
                 }
                 break;
             }
+#endif
+#ifdef CONFIG_FILE_TRANSFER
+            case XFER_PROGRESS:
+                _ui_xferKey(msg);
+                break;
 #endif
 #ifdef CONFIG_TOOLS
             case TOOLS:
@@ -7216,6 +7230,11 @@ bool ui_updateGUI()
 #ifdef CONFIG_FILE_BROWSER
         case FILE_BROWSER:
             _ui_drawFiles(&ui_state);
+            break;
+#endif
+#ifdef CONFIG_FILE_TRANSFER
+        case XFER_PROGRESS:
+            _ui_drawXfer();
             break;
 #endif
 #ifdef CONFIG_TOOLS
