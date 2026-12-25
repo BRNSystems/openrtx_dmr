@@ -46,6 +46,11 @@ The protocol is described in openrtx/include/core/hostlink.h. Examples:
     rtxctl.py log
     rtxctl.py backup backups/2026-12-24 --verify
     rtxctl.py migrate --backup backups/2026-12-24 --yes
+    rtxctl.py run scripts/examples/rtxctl/memo_test.txt
+
+A command file for `run` holds one rtxctl command a line, plus DELAY <s>,
+LOOP <n> ... END, IF <command> ... ELSE ... END, ECHO <text> and STOP; see
+scripts/rtxctl_script.py.
 """
 
 from __future__ import annotations
@@ -3289,6 +3294,38 @@ def cmd_migrate(link: Link, args) -> None:
           "its codeplug from the files from now on")
 
 
+def cmd_run(link: Link, args) -> None:
+    import rtxctl_script
+
+    path = args.file
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+        statements = rtxctl_script.parse(text, path)
+    except OSError as err:
+        raise LinkError(str(err)) from None
+    except rtxctl_script.ScriptError as err:
+        raise LinkError(str(err)) from None
+    parser = build_parser()
+
+    def run_one(argv: list[str]) -> None:
+        try:
+            sub = parser.parse_args(argv)
+        except SystemExit:
+            raise rtxctl_script.CommandFailed(
+                "bad command: " + " ".join(argv)) from None
+        if sub.func is cmd_run:
+            raise rtxctl_script.CommandFailed("run inside a script")
+        sub.func(None if getattr(sub, "offline", False) else link, sub)
+
+    try:
+        failures = rtxctl_script.execute(statements, run_one, path,
+                                         args.keep_going)
+    except rtxctl_script.ScriptError as err:
+        raise LinkError(str(err)) from None
+    if failures:
+        raise LinkError(f"{failures} command(s) failed in {path}")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -3756,6 +3793,13 @@ def build_parser() -> argparse.ArgumentParser:
                    "S16_LE 8 kHz").set_defaults(func=cmd_audio_rx)
     sub.add_parser("audio-tx", help="transmit stdin, S16_LE 8 kHz, in DMR "
                    "or DMR2").set_defaults(func=cmd_audio_tx)
+
+    p = sub.add_parser("run", help="run a command file: rtxctl commands, "
+                       "DELAY, LOOP, IF, ECHO, STOP")
+    p.add_argument("file")
+    p.add_argument("--keep-going", action="store_true",
+                   help="report a failed command and go on")
+    p.set_defaults(func=cmd_run)
     return parser
 
 
