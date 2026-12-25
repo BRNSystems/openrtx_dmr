@@ -120,6 +120,39 @@ TEST_CASE("RTTY decoder recovers text from generated AFSK samples", "[rtty]")
     REQUIRE(decoded[0] == 'E');
     REQUIRE(decoded[1] == '3');
 }
+TEST_CASE("RTTY decoder takes unsigned ADC samples", "[rtty]")
+{
+    struct rtty_encoder encoder;
+    struct rtty_decoder decoder;
+    const char message[] = "E3";
+    char decoded[8] = {};
+
+    // A 12-bit ADC without the DC removed, at the radio's 24 kHz: mid-scale
+    // 2048, +-300 of audio, the receiver open for 100 ms first
+    const size_t lead = 2400U;
+    std::vector<int16_t> samples(lead + 20000U, 0);
+    size_t sample_count = lead;
+    REQUIRE(rtty_encoder_init(&encoder, message, sizeof(message) - 1U, 24000U,
+                              45450U, 2125U, 2295U, 300U));
+    while (sample_count < samples.size()) {
+        const size_t generated =
+            rtty_generate_samples(&encoder, samples.data() + sample_count,
+                                  samples.size() - sample_count);
+        if (generated == 0U)
+            break;
+        sample_count += generated;
+    }
+    for (int16_t &sample : samples)
+        sample = (int16_t)(sample + 2048);
+
+    REQUIRE(rtty_decoder_init(&decoder, 24000U, 45450U, 2125U, 2295U));
+    const size_t decoded_count = rtty_decode_samples(
+        &decoder, samples.data(), sample_count, decoded, sizeof(decoded));
+    REQUIRE(decoded_count == 2U);
+    REQUIRE(decoded[0] == 'E');
+    REQUIRE(decoded[1] == '3');
+}
+
 TEST_CASE("RTTY decoder recovers text from de-emphasised 8 kHz audio upsampled",
           "[rtty]")
 {

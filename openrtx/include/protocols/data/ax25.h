@@ -10,6 +10,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "core/dsp.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -84,6 +85,7 @@ struct ax25_afsk_phase {
 
 struct ax25_afsk_decoder {
     struct ax25_afsk_phase phases[AX25_AFSK_PHASE_COUNT];
+    struct dcBlock dc; ///< DC removal: an ADC may deliver unsigned samples.
     uint32_t sample_rate;
     float mark_coefficient;
     float space_coefficient;

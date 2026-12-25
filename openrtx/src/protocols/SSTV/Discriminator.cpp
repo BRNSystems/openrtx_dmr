@@ -74,6 +74,7 @@ Discriminator::~Discriminator()
 
 void Discriminator::reset()
 {
+    dsp_resetState(dc);
     decimator.reset();
     channelI.reset();
     channelQ.reset();
@@ -87,7 +88,8 @@ void Discriminator::reset()
 
 bool Discriminator::sample(const int16_t input, int16_t &frequency)
 {
-    const float filtered = decimator(static_cast<float>(input));
+    const int16_t centred = dsp_dcBlockFilter(&dc, input);
+    const float filtered = decimator(static_cast<float>(centred));
 
     decimPhase++;
     if (decimPhase < DECIMATION)

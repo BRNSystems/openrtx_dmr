@@ -11,6 +11,7 @@
 #error This header is C++ only!
 #endif
 
+#include "core/dsp.h"
 #include "core/fir.hpp"
 
 #include <array>
@@ -22,7 +23,8 @@ namespace SSTV
 
 /**
  * Frequency discriminator for SSTV audio: 24 kHz audio in, one estimate of
- * the instantaneous tone frequency per 8 kHz output sample. The audio is
+ * the instantaneous tone frequency per 8 kHz output sample. The audio's DC
+ * level is removed first (an ADC may deliver unsigned samples), then it is
  * low-passed and decimated by three, mixed down by 1700 Hz (the centre of the
  * 1100-2300 Hz SSTV band), low-passed again, and the frequency is the phase
  * step between consecutive complex samples.
@@ -66,6 +68,7 @@ private:
     static const std::array<float, 24> DECIMATOR_TAPS;
     static const std::array<float, 16> CHANNEL_TAPS;
 
+    struct dcBlock dc;  ///< DC removal of the input.
     Fir<24> decimator;  ///< Anti-alias filter before decimation.
     Fir<16> channelI;   ///< Channel filter, in-phase.
     Fir<16> channelQ;   ///< Channel filter, quadrature.

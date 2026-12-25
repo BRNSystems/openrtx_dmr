@@ -155,7 +155,8 @@ bool ax25_afsk_decoder_process(
 
     for (size_t sample = 0U; sample < sample_count; sample++) {
         const uint32_t position = decoder->sample_position++;
-        const float input = (float)samples[sample];
+        const float input = (float)dsp_dcBlockFilter(&decoder->dc,
+                                                      samples[sample]);
         for (size_t phaseIndex = 0U; phaseIndex < AX25_AFSK_PHASE_COUNT;
              phaseIndex++) {
             if (position < phaseIndex)

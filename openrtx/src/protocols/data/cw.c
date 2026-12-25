@@ -207,7 +207,8 @@ size_t cw_decoder_process(struct cw_decoder *decoder, const int16_t *samples,
 
     size_t produced = 0U;
     for (size_t i = 0U; i < sample_count; i++) {
-        const float sample = (float)samples[i];
+        const float sample = (float)dsp_dcBlockFilter(&decoder->dc,
+                                                       samples[i]);
         const float q0 = sample
                        + decoder->tone_coefficient * decoder->goertzel_q1
                        - decoder->goertzel_q2;
