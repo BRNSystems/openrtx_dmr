@@ -292,7 +292,8 @@ TEST_CASE("Mesh frame wrapped as text", "[mesh]")
             in[i] = (uint8_t)(i * 37 + n);
 
         char text[MESH_WRAP_SIZE];
-        REQUIRE(mesh_wrap(in, n, text) == (int)strlen(text));
+        const int wrapped = mesh_wrap(in, n, text);
+        REQUIRE(wrapped == (int)strlen(text));
         REQUIRE(strlen(text) < MESH_WRAP_SIZE);
 
         uint8_t out[MESH_WRAP_FRAME_MAX];

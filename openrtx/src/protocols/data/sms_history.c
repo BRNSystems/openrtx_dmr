@@ -66,6 +66,7 @@ static bool transportValid(const uint8_t transport)
     return ((transport >= SMS_TRANSPORT_RTTY)
             && (transport <= SMS_TRANSPORT_CW))
         || (transport == SMS_TRANSPORT_M17)
+        || (transport == SMS_TRANSPORT_MESH)
         || (sms_history_dmrFormat(transport) >= 0);
 }
 

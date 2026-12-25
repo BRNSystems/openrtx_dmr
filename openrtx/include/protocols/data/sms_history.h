@@ -37,6 +37,7 @@ enum sms_transport {
     SMS_TRANSPORT_DMR_ETSI = 10,    ///< DMR, ETSI IP text.
     SMS_TRANSPORT_DMR_HYTERA = 11,  ///< DMR, Hytera format.
     SMS_TRANSPORT_DMR_DEFINED = 12, ///< DMR, ETSI defined short data.
+    SMS_TRANSPORT_MESH = 13,        ///< Mesh message, core/mesh.h.
 };
 
 struct sms_history_entry {
