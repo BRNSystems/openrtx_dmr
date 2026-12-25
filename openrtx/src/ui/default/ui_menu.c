@@ -7,6 +7,8 @@
 #include "core/battery.h"
 #include "core/dcs.h"
 #include "core/gps.h"
+#include "rtx/rtx.h"
+#include "core/tone_search.h"
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
@@ -763,6 +765,24 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
                           (unsigned)(s % 60));
             return 0;
         }
+        case R_TX_TIMER_END:
+            sniprintf(buf, max_len, "%s",
+                      last_state.settings.txTimerEnd ? "Ends TX"
+                                                     : "Shown only");
+            return 0;
+        case R_TOT_ALERT: {
+            const uint16_t s = txTimer_alertS(last_state.settings.totAlert);
+
+            if (s == 0)
+                sniprintf(buf, max_len, "Off");
+            else
+                sniprintf(buf, max_len, "%u s before", (unsigned)s);
+            return 0;
+        }
+        case R_PTT_TOGGLE:
+            sniprintf(buf, max_len, "%s",
+                      last_state.settings.pttToggle ? "On" : "Off");
+            return 0;
 #endif
 #ifdef CONFIG_EVENT_LOG
         case R_EVENT_LOG:
@@ -1701,6 +1721,29 @@ int _ui_getFMValueName(char* buf, uint8_t max_len, uint8_t index)
                                              last_state.channel.fm.rxToneEn,
                                              false));
             break;
+
+#ifdef CONFIG_TONE_SEARCH
+        case FM_TONE_SEARCH: {
+            uint8_t tone;
+            const uint8_t searchState = rtx_toneSearchState(&tone);
+            char name[DCS_TONE_NAME_SIZE];
+
+            dcs_toneName(TONE_CTCSS, tone, name);
+            if (searchState == TONE_SEARCH_RUNNING)
+                sniprintf(buf, max_len, "%s?", name);
+            else if (searchState == TONE_SEARCH_FOUND)
+                sniprintf(buf, max_len, "%s Enter", name);
+            else
+                sniprintf(buf, max_len, "Start");
+            break;
+        }
+
+        case FM_TONE_SEARCH_TX:
+            sniprintf(buf, max_len, "%s",
+                      last_state.settings.toneSearchTx ? "RX and TX"
+                                                       : "RX tone");
+            break;
+#endif
 
 #ifdef CONFIG_TONE_TAIL
         case FM_TONE_TAIL:

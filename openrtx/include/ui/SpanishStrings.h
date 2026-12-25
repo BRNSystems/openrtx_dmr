@@ -126,5 +126,8 @@ const stringsTable_t spanishStrings =
     .noHelp            = "Sin ayuda",
     .keyMap            = "Teclas",
     .choices           = "Opciones",
+    .txTimerEnd        = "Temporiz. corta TX",
+    .totAlert          = "Aviso temporiz.",
+    .pttToggle         = "PTT alterno",
 };
 #endif  // SPANISHSTRINGS_H

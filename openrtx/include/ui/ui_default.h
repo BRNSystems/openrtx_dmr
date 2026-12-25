@@ -7,6 +7,7 @@
 #ifndef UI_DEFAULT_H
 #define UI_DEFAULT_H
 
+#include "core/tx_timer.h"
 #include <stdbool.h>
 #include "core/state.h"
 #include "core/graphics.h"
@@ -411,6 +412,9 @@ enum settingsRadioItems
 #ifdef CONFIG_TX_STATUS
     R_TX_STATUS,
     R_TX_TIMER,
+    R_TX_TIMER_END,
+    R_TOT_ALERT,
+    R_PTT_TOGGLE,
 #endif
 #ifdef CONFIG_EVENT_LOG
     R_EVENT_LOG,
@@ -500,6 +504,10 @@ enum settingsFMItems
 {
     CTCSS_Tone,
     CTCSS_Enabled,
+#ifdef CONFIG_TONE_SEARCH
+    FM_TONE_SEARCH,
+    FM_TONE_SEARCH_TX,
+#endif
 #ifdef CONFIG_TONE_TAIL
     FM_TONE_TAIL,
     FM_TONE_TAIL_TIME,
@@ -1251,9 +1259,6 @@ void _ui_drawM17Bert(void);
 #endif
 
 #ifdef CONFIG_TX_STATUS
-/** Number of TX timer choices, the values of settings_t.tx_timer. */
-#define TX_TIMER_CHOICES 6
-
 /**
  * Length of a TX timer choice.
  *

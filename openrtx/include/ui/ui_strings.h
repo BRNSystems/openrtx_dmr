@@ -131,6 +131,9 @@ typedef struct
     const char* noHelp;
     const char* keyMap;
     const char* choices;
+    const char* txTimerEnd;
+    const char* totAlert;
+    const char* pttToggle;
 }
 stringsTable_t;
 

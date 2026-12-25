@@ -67,6 +67,7 @@
 #include "core/gps.h"
 #include "core/utils.h"
 #include "core/dcs.h"
+#include "core/tone_search.h"
 #include "core/rssi.h"
 #include "hwconfig.h"
 #include "core/voicePromptUtils.h"
@@ -504,6 +505,9 @@ const char *settings_radio_items[] =
 #ifdef CONFIG_TX_STATUS
     "TX Status",
     "TX Timer",
+    "Timer ends TX",
+    "Timer alert",
+    "PTT toggle",
 #endif
 #ifdef CONFIG_EVENT_LOG
     "Event Log",
@@ -617,6 +621,10 @@ const char* settings_fm_items[] =
 {
     "CTCSS Tone",
     "CTCSS En.",
+#ifdef CONFIG_TONE_SEARCH
+    "Tone search",
+    "Search sets",
+#endif
 #ifdef CONFIG_TONE_TAIL
     "Tone tail",
     "Tail time",
@@ -744,6 +752,9 @@ static const uint8_t radioTxItems[] = {
 #ifdef CONFIG_TX_STATUS
     R_TX_STATUS,
     R_TX_TIMER,
+    R_TX_TIMER_END,
+    R_TOT_ALERT,
+    R_PTT_TOGGLE,
 #endif
 };
 
@@ -1847,6 +1858,40 @@ static void _ui_stepSquelch(const int8_t delta, bool *sync_rtx,
     *sync_rtx = true;
     vp_announceSquelch(sql, queueFlags);
 }
+
+#ifdef CONFIG_TONE_SEARCH
+/*
+ * Enter on Tone search: start a search, end the one running, or take the
+ * tone found as the RX tone, and the TX tone with Search sets, of the
+ * channel or VFO.
+ */
+static void _ui_toneSearchEnter(bool *sync_rtx)
+{
+    uint8_t index;
+    const uint8_t searchState = rtx_toneSearchState(&index);
+
+    if (searchState == TONE_SEARCH_IDLE) {
+        rtx_toneSearch(true);
+        return;
+    }
+
+    rtx_toneSearch(false);
+    if (searchState != TONE_SEARCH_FOUND)
+        return;
+
+    fmInfo_t *fm = &state.channel.fm;
+    fm->rxToneType = TONE_CTCSS;
+    fm->rxTone = index;
+    fm->rxToneEn = 1;
+    if (state.settings.toneSearchTx) {
+        fm->txToneType = TONE_CTCSS;
+        fm->txTone = index;
+        fm->txToneEn = 1;
+    }
+
+    *sync_rtx = true;
+}
+#endif
 
 #define SQL_AUTO_LISTEN_MS 1000 ///< Auto squelch listens this long.
 
@@ -3526,6 +3571,27 @@ static void _ui_menuMemory(const uint8_t prev, const uint8_t sel)
 
 static void _ui_updateFSMStep(bool *sync_rtx);
 
+#ifdef CONFIG_TX_STATUS
+#define TOT_ALERT_HZ    880 ///< Pitch of the TX timer pre-alert.
+#define TOT_ALERT_TICKS 12  ///< Its length, in vp_tick() calls (300 ms).
+
+/*
+ * Beep once per over when the TX timer is about to run out.
+ */
+static void _ui_totAlertUpdate(void)
+{
+    static uint32_t prevMs;
+    const uint32_t txMs = rtx_txTimeMs();
+    const uint16_t limitS = txTimer_limitS(state.settings.tx_timer);
+    const uint16_t alertS = txTimer_alertS(state.settings.totAlert);
+
+    if (txTimer_alertDue(limitS, alertS, prevMs, txMs))
+        vp_tone(TOT_ALERT_HZ, TOT_ALERT_TICKS);
+
+    prevMs = txMs;
+}
+#endif
+
 void ui_updateFSM(bool *sync_rtx)
 {
     const uint8_t screen = state.ui_screen;
@@ -3533,6 +3599,14 @@ void ui_updateFSM(bool *sync_rtx)
 
 #ifdef CONFIG_RSSI_CAL
     _ui_sqlAutoUpdate(sync_rtx);
+#endif
+#ifdef CONFIG_TX_STATUS
+    _ui_totAlertUpdate();
+#endif
+#ifdef CONFIG_TONE_SEARCH
+    // The search value changes on its own
+    if (state.ui_screen == SETTINGS_FM)
+        redraw_needed = true;
 #endif
 #ifdef CONFIG_FILE_BROWSER
     if (_ui_filesTick(&ui_state))
@@ -5400,6 +5474,24 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                                     state.settings.tx_timer,
                                     TX_TIMER_CHOICES);
                             break;
+                        case R_TX_TIMER_END:
+                            state.settings.txTimerEnd =
+                                _ui_cycleChoice(
+                                    msg, &currentLanguage->txTimerEnd,
+                                    state.settings.txTimerEnd, 2);
+                            break;
+                        case R_TOT_ALERT:
+                            state.settings.totAlert =
+                                _ui_cycleChoice(
+                                    msg, &currentLanguage->totAlert,
+                                    state.settings.totAlert, TOT_ALERTS);
+                            break;
+                        case R_PTT_TOGGLE:
+                            state.settings.pttToggle =
+                                _ui_cycleChoice(
+                                    msg, &currentLanguage->pttToggle,
+                                    state.settings.pttToggle, 2);
+                            break;
 #endif
 #ifdef CONFIG_EVENT_LOG
                         case R_EVENT_LOG:
@@ -6214,6 +6306,18 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 
                             *sync_rtx = true;
                             break;
+#ifdef CONFIG_TONE_SEARCH
+                        case FM_TONE_SEARCH:
+                            ui_state.edit_mode = false;
+                            break;
+                        case FM_TONE_SEARCH_TX:
+                            if (msg.keys & KEY_ENTER)
+                                ui_state.edit_mode = false;
+                            else if (msg.keys & (KEY_UP | KEY_DOWN
+                                                 | KNOB_LEFT | KNOB_RIGHT))
+                                state.settings.toneSearchTx ^= 1;
+                            break;
+#endif
 #ifdef CONFIG_TONE_TAIL
                         case FM_TONE_TAIL:
                         case FM_TONE_TAIL_TIME:
@@ -6255,10 +6359,19 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                          && (ui_state.menu_selected == FM_SQL_AUTO))
                     _ui_sqlAutoStart();
 #endif
+#ifdef CONFIG_TONE_SEARCH
+                else if ((msg.keys & KEY_ENTER)
+                         && (ui_state.menu_selected == FM_TONE_SEARCH))
+                    _ui_toneSearchEnter(sync_rtx);
+#endif
                 else if (msg.keys & KEY_ENTER)
                     ui_state.edit_mode = !ui_state.edit_mode;
-                else if (msg.keys & KEY_ESC)
+                else if (msg.keys & KEY_ESC) {
+#ifdef CONFIG_TONE_SEARCH
+                    rtx_toneSearch(false);
+#endif
                     _ui_menuBack(MENU_SETTINGS);
+                }
                 break;
 
             case SETTINGS_ACCESSIBILITY:
