@@ -147,6 +147,9 @@ static struct recorder *rec;
  * the heap: its playback buffer is read by the audio DMA.
  */
 static uint8_t queueRing[CONFIG_RECORDER_QUEUE];
+#ifdef _MIOSIX
+THREAD_MEMORY(threadMemory, RECORDER_THREAD_STKSIZE);
+#endif
 
 static const uint16_t commitS[REC_COMMITS] = { 0, 10, 30, 60 };
 static const uint16_t hangMs[REC_HANGS] = { 1000, 2000, 5000, 10000 };
@@ -1455,7 +1458,7 @@ int recorder_init(void)
     pthread_attr_init(&attr);
 #ifdef _MIOSIX
     struct sched_param param;
-    pthread_attr_setstacksize(&attr, RECORDER_THREAD_STKSIZE);
+    pthread_attr_setstack(&attr, threadMemory, sizeof(threadMemory));
     param.sched_priority = THREAD_PRIO_LOW;
     pthread_attr_setschedparam(&attr, &param);
 #endif

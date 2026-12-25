@@ -121,6 +121,9 @@ static uint32_t recorderChanges; ///< recorder_changes() of the last event.
  */
 static struct hostlinkBuffers buffers;
 static struct hostlinkBuffers *hl; ///< &buffers once started, else NULL.
+#ifdef _MIOSIX
+THREAD_MEMORY(threadMemory, THREAD_STKSIZE);
+#endif
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_t thread;
 static volatile uint8_t eventMask;
@@ -1907,7 +1910,7 @@ int hostlink_init(void)
     pthread_attr_init(&attr);
 #ifdef _MIOSIX
     struct sched_param param;
-    pthread_attr_setstacksize(&attr, THREAD_STKSIZE);
+    pthread_attr_setstack(&attr, threadMemory, sizeof(threadMemory));
     param.sched_priority = THREAD_PRIO_LOW;
     pthread_attr_setschedparam(&attr, &param);
 #endif
