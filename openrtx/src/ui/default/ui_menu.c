@@ -1434,34 +1434,89 @@ static const char *_ui_onOff(const bool on)
 
 static int _ui_getSmsMenuItem(char *buf, uint8_t max_len, uint8_t index)
 {
+    const char *name;
+
     switch (index) {
         case SMS_MENU_NEW:
-            sniprintf(buf, max_len, "%s", currentLanguage->msgNew);
+            name = currentLanguage->msgNew;
             break;
         case SMS_MENU_INBOX:
-            sniprintf(buf, max_len, "%s", currentLanguage->msgInbox);
+            name = currentLanguage->msgInbox;
             break;
         case SMS_MENU_CONTACTS:
-            sniprintf(buf, max_len, "%s", currentLanguage->contacts);
+            name = currentLanguage->contacts;
             break;
 #ifdef CONFIG_SSTV
         case SMS_MENU_PICTURE:
-            sniprintf(buf, max_len, "%s", currentLanguage->msgPicture);
+            name = currentLanguage->msgPicture;
             break;
 #endif
         case SMS_MENU_CLEAR:
-            sniprintf(buf, max_len, "%s", currentLanguage->msgClearInbox);
+            name = currentLanguage->msgClearInbox;
             break;
 #ifdef CONFIG_SSTV
         case SMS_MENU_SSTV:
-            sniprintf(buf, max_len, "SSTV: %s",
+            name = "SSTV";
+            break;
+#endif
+#ifdef CONFIG_SSTV_RX
+        case SMS_MENU_SSTV_SPEAKER:
+            name = currentLanguage->sstvSpeaker;
+            break;
+#endif
+#ifdef CONFIG_SSTV_SAVE
+        case SMS_MENU_SSTV_SAVE:
+            name = currentLanguage->sstvSave;
+            break;
+        case SMS_MENU_SSTV_KEEP:
+            name = currentLanguage->sstvKeep;
+            break;
+        case SMS_MENU_SSTV_PICTURES:
+            name = currentLanguage->sstvPictures;
+            break;
+#endif
+#ifdef CONFIG_M17
+        case SMS_MENU_MESH_RELAY:
+            name = currentLanguage->msgMeshRelay;
+            break;
+        case SMS_MENU_MESH_ACK:
+            name = currentLanguage->msgMeshAck;
+            break;
+        case SMS_MENU_MESH_TTL:
+            name = currentLanguage->msgMeshHops;
+            break;
+#endif
+#if defined(CONFIG_DMR) && defined(CONFIG_GPS)
+        case SMS_MENU_DMR_POSITION:
+            name = currentLanguage->msgSendPosition;
+            break;
+#endif
+        default:
+            return -1;
+    }
+
+    sniprintf(buf, max_len, "%s", name);
+    return 0;
+}
+
+/*
+ * The value of a setting of the Messages menu; empty for an action.
+ */
+static int _ui_getSmsMenuValue(char *buf, uint8_t max_len, uint8_t index)
+{
+    buf[0] = '\0';
+
+    switch (index) {
+#ifdef CONFIG_SSTV
+        case SMS_MENU_SSTV:
+            sniprintf(buf, max_len, "%s",
                       state.sstvScreenshot ? currentLanguage->msgScreen :
                                              currentLanguage->msgTestCard);
             break;
 #endif
 #ifdef CONFIG_SSTV_RX
         case SMS_MENU_SSTV_SPEAKER:
-            sniprintf(buf, max_len, "%s: %s", currentLanguage->sstvSpeaker,
+            sniprintf(buf, max_len, "%s",
                       _ui_onOff(state.settings.sstv_rx_speaker));
             break;
 #endif
@@ -1470,44 +1525,37 @@ static int _ui_getSmsMenuItem(char *buf, uint8_t max_len, uint8_t index)
             const char *modes[SSTV_SAVE_MODES] = { currentLanguage->off,
                                                    currentLanguage->on,
                                                    currentLanguage->sstvFull };
-            sniprintf(buf, max_len, "%s: %s", currentLanguage->sstvSave,
+            sniprintf(buf, max_len, "%s",
                       modes[state.settings.sstv_save % SSTV_SAVE_MODES]);
             break;
         }
         case SMS_MENU_SSTV_KEEP:
-            sniprintf(buf, max_len, "%s: %lu", currentLanguage->sstvKeep,
+            sniprintf(buf, max_len, "%lu",
                       (unsigned long)sstvSave_keepCount(
                           state.settings.sstv_keep));
-            break;
-        case SMS_MENU_SSTV_PICTURES:
-            sniprintf(buf, max_len, "%s", currentLanguage->sstvPictures);
             break;
 #endif
 #ifdef CONFIG_M17
         case SMS_MENU_MESH_RELAY:
-            sniprintf(buf, max_len, "%s: %s", currentLanguage->msgMeshRelay,
-                      _ui_onOff(state.settings.meshRelay));
+            sniprintf(buf, max_len, "%s", _ui_onOff(state.settings.meshRelay));
             break;
         case SMS_MENU_MESH_ACK:
-            sniprintf(buf, max_len, "%s: %s", currentLanguage->msgMeshAck,
-                      _ui_onOff(state.settings.meshAck));
+            sniprintf(buf, max_len, "%s", _ui_onOff(state.settings.meshAck));
             break;
         case SMS_MENU_MESH_TTL:
-            sniprintf(buf, max_len, "%s: %u", currentLanguage->msgMeshHops,
-                      (unsigned)state.settings.meshTtl);
+            sniprintf(buf, max_len, "%u", (unsigned)state.settings.meshTtl);
             break;
 #endif
 #if defined(CONFIG_DMR) && defined(CONFIG_GPS)
         case SMS_MENU_DMR_POSITION:
-            sniprintf(buf, max_len, "%s: %s", currentLanguage->dmr,
-                      currentLanguage->msgSendPosition);
+            sniprintf(buf, max_len, "%s", currentLanguage->dmr);
             break;
 #endif
         default:
-            return -1;
+            break;
     }
 
-    return 0;
+    return (index < SMS_MENU_COUNT) ? 0 : -1;
 }
 
 void _ui_drawSmsMenu(ui_state_t *ui_state)
@@ -1515,7 +1563,8 @@ void _ui_drawSmsMenu(ui_state_t *ui_state)
     gfx_clearScreen();
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
               theme_color(THEME_TEXT), "%s", currentLanguage->msgMessages);
-    _ui_drawMenuList(ui_state->menu_selected, _ui_getSmsMenuItem);
+    _ui_drawMenuListValue(ui_state, ui_state->menu_selected,
+                          _ui_getSmsMenuItem, _ui_getSmsMenuValue);
     _ui_msgDrawNotice(ui_state);
 }
 
