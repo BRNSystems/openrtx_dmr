@@ -451,6 +451,8 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/sstv_file.c',
              'openrtx/src/core/sstv_save.c',
              'openrtx/src/core/file_browser.c',
+             'openrtx/src/core/xfer.c',
+             'openrtx/src/protocols/data/filexfer.c',
              'openrtx/src/core/bmp.c',
              'openrtx/src/core/text_edit.c',
              'openrtx/src/core/screenshot.c',
@@ -615,6 +617,8 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/sstv_file.c',
                'openrtx/src/core/sstv_save.c',
                'openrtx/src/core/file_browser.c',
+               'openrtx/src/core/xfer.c',
+               'openrtx/src/protocols/data/filexfer.c',
                'openrtx/src/core/bmp.c',
                'openrtx/src/core/text_edit.c',
                'openrtx/src/core/screenshot.c',
@@ -1808,9 +1812,12 @@ dmr_sms_test = executable('dmr_sms_test',
                           kwargs  : unit_test_opts)
 
 filexfer_test = executable('filexfer_test',
-                           sources : unit_test_src + ['openrtx/src/protocols/data/filexfer.c',
-                                                      'tests/unit/filexfer.cpp'],
+                           sources : unit_test_src + ['tests/unit/filexfer.cpp'],
                            kwargs  : unit_test_opts)
+
+xfer_test = executable('xfer_test',
+                       sources : unit_test_src + ['tests/unit/xfer.cpp'],
+                       kwargs  : unit_test_opts)
 
 dmr_lrrp_test = executable('dmr_lrrp_test',
                            sources : unit_test_src + ['openrtx/src/protocols/data/dmr_data.c',
@@ -1994,6 +2001,7 @@ test('Settings File Test', settings_file_test)
 test('Config File Test', config_file_test)
 test('Codeplug CSV Test', codeplug_csv_test)
 test('File Transfer Test', filexfer_test)
+test('File Transfer Session Test', xfer_test)
 test('OOK Presets Test', ook_presets_test)
 test('POCSAG RX Test', pocsag_rx_test)
 test('Codeplug Edit Test', cps_edit_test)
