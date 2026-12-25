@@ -62,7 +62,7 @@ hardware mod.
 | Languages | TA8, PH | README | works | both | EN/ES only | – | Not planned | – | – | – |
 | Web flasher, phone link | TA8 | README "Link" | works | both | no | – | Out of scope (host tools) | – | – | – |
 | True dual receive | – | UV390 README:23-24 | impossible | – | – | Single AT1846S | Rejected | – | – | – |
-| P25 phase 2 | – | RF modem 10.1 ("TDMA … none") | impossible | – | – | – | Rejected | – | – | – |
+| P25 phase 2 | RF | RF feature list `P25_PHASE2` (2026-12-25): soft modem RX of a two-slot carrier, voice through the DMR vocoder; older RF modem 10.1 said "TDMA … none" | claim | both | no | RX from the FM copy path, AMBE+2 half rate | RX only, after P25 trunking; low priority (section 5) | large | no | high |
 
 ## 2. Comparisons and choices
 
@@ -224,7 +224,7 @@ needs the M17 mod (audio through the MCU), **no** with the reason.
 
 Broadcast FM and air-band AM receive, SSB (the AT1846S has no such
 demodulator or range); Wi-Fi, BLE, NFC and IR tools (no such chips);
-flashlight; P25 phase 2 (section 1). Jammers are illegal and not
+flashlight. Jammers are illegal and not
 considered.
 
 ### Proposed for the plan
@@ -239,3 +239,81 @@ GPX to a file), **17 scope-scan-extras**, **18 ui-safety** (key lock,
 PIN, blackout, volume lock, canned messages, battery calibration, crash
 log), **19 scripting**, **20 mesh-messaging**, later: ALL mode, MMDVM
 hotspot, scrambler, QR, audio FFT, satellites.
+
+## 5. RadioFoundry feature list for this radio (2026-12-25)
+
+The user pasted RadioFoundry's build options for the MD-UV380/390
+(feature names and one-line descriptions only, no code read). Checked
+against `mduv3x0p`. Already built: FM, CTCSS/DCS, DMR voice, VFO A/B,
+scan, dual watch, beeps, DTMF TX, VOX, 1750 Hz, GPS, YSF, DMR SMS/LRRP,
+APRS, DMR ID database (`userdb.h`), task stacks, USB and host link.
+Already planned: tone chains and roger beep (13), emergency, roaming,
+GPS in the embedded LC (14), KISS TNC (15), sky plot (16), nuisance
+delete (17), crash log and screen (18), channel/zone/contact editors
+(7), colour themes (11), MMDVM hotspot and satellites (later), RX past
+the bands (section 4, "check").
+
+### New candidates
+
+| Feature (RF name) | Fit | Notes, cost (est.) | Plan |
+|---|---|---|---|
+| Frequency trim in Settings > Advanced (`REF_TRIM`) | yes | TCXO offset next to the calibration; DMR and 4FSK modes are sensitive to it; 0.5 KB | 18 |
+| Key assignment (`KEY_ASSIGN`) | yes | answers the open key question (section 3, Keys) for scan, A/B, scope; 2 KB | before 13 |
+| Single frequency (parrot) repeater (`SFR`) | yes | on top of the voice recorder: record an over, send it back; unattended TX: your approval and local rules; 2 KB | after 4 |
+| NXDN and its 15-bit scrambler (`NXDN`, `NXDN_SCRAMBLER`) | yes | section 1 row; AMBE+2 is here; scrambler is small | later |
+| CTCSS notch, DCS remover, equalizer for soft-modem RX (`AIR_RX_ADAPT`) | yes | makes the FM copy path usable for M17, YSF, NXDN on stock radios; 2 KB | with the FM copy driver |
+| Build hash and chips on About and the host link (`SUPPORT_INFO`) | yes | matches a radio to an image; < 0.5 KB | 18 |
+| Reboot into the bootloader from the host link (`STUB_ENTRY`) | check | our own command code (theirs is RF-specific); verify how the TYT bootloader is entered; 0.3 KB | 18 |
+| Diagnostics page (`DIAG`) | yes | values the host link already has, on a screen; 1 KB | 18 |
+| qdmr open-firmware CPS protocol (`CPS_OPENFW`) | yes | from the protocol description; only if qdmr is wanted next to CSV/MTP; 4 KB | later |
+| Send a zone or channel over the air (`ZONE_SHARE`) | yes | as a file of our CSV rows over item 6, not RF's format; small | with 6 |
+| IP over DMR (`DMR_IP_GATEWAY`, `USB_NETWORK`, `DMR_UDP_COMPRESS`) | yes | see below | after 6 |
+
+### IP over DMR
+
+The air side exists: `dmr_data` (TS 102 361-1 9.2.6, 500 B packets,
+SAP 4 IP), `dmr_udp`, and host link commands to send and report raw
+packets (`hostlink.h:142`, `:385`). Throughput in direct mode is one
+burst per 60 ms: about 200 B/s at rate 1/2, 300 at 3/4, 400 at rate 1
+(computed, not measured); UDP and ping are fine, TCP crawls (each ACK
+turns the radio round). Whether BrandMeister routes arbitrary IP data
+is unverified: count on radio to radio, simplex or through a repeater.
+
+1. PC script (`scripts/`): a TUN interface, MTU 500, packets over the
+   existing host link commands; IP address to DMR ID mapping as a
+   setting (Motorola's convention to be checked). No firmware.
+2. Confirmed data (block acknowledgements and resends) and rate 3/4
+   and rate 1 blocks in `dmr_data`; 3-4 KB.
+3. USB network card as a third USB mode next to the serial port and
+   MTP, on the same endpoints (`usb_mtp.cpp:42-44`): CDC-NCM (drivers
+   built into Windows 10+, Linux, macOS), ARP for the gateway, a small
+   DHCP server, Ethernet to DMR bridge; NCM caps datagrams at 500 B.
+   About 7 KB flash, 2-3 KB heap allocated only in network mode. The
+   serial host link is gone in that mode, so add a small UDP responder
+   (ping, host link over UDP, about 2 KB). No TCP on the radio.
+4. Compressed UDP/IP headers (SAP 3) for Motorola interop and about
+   25 B saved per packet.
+
+Transmits need a TX enable switch and a wait for a free channel.
+
+### Only if wanted
+
+DMR basic privacy (8/16-bit keys) and AES-256 (section 1), NXDN
+scrambler: encryption is not allowed on amateur bands in most
+countries, so off by default behind a flag. DMR Tier III trunking
+(control channel, calls, supplementary data, gateways) and P25 trunked:
+large, mostly for listening to commercial systems. P25 phase 1 still
+needs IMBE (mbelib licence question). P25 phase 2: RX only, after P25
+trunking. More languages and CJK glyphs: RF leaves them out on this
+radio; each would need every string table.
+
+### Rejected
+
+Web page, HTTP/JSON, web control, minimal TCP, KISS over TCP, mDNS,
+APRS-IS, USRP audio linking, TFTP codeplug and ID database (MTP and the
+CSV config cover them): the user decided "no web" on 2026-12-25, and a
+TCP stack costs tens of KB plus RAM per socket. rigctld: a PC script
+turning rigctld commands into `rtxctl` calls instead, if wanted.
+SNMP, PPP, split-duplex repeater, control station: niche, RF leaves
+most out too. FOTA: RF has not written it for this radio either, and a
+second-stage bootloader can brick it. Anti-aliased fonts: flash size.
