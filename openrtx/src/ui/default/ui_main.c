@@ -202,6 +202,10 @@ const char* _ui_getToneEnabledString(bool tone_tx_enable, bool tone_rx_enable,
 bool _ui_drawSquelch(const ui_state_t *ui_state, point_t pos,
                      fontSize_t font)
 {
+    if (_ui_sqlAutoListening()) {
+        gfx_print(pos, font, TEXT_ALIGN_CENTER, color_white, "SQL auto...");
+        return true;
+    }
     if (getTick() >= ui_state->sql_shown_until)
         return false;
 
