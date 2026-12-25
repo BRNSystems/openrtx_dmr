@@ -132,6 +132,16 @@ private:
      * @return true if the TX audio comes from the PC.
      */
     bool startUsbTx(rtxStatus_t *const status);
+
+    /**
+     * The VOX on the PC's audio, usb_sound_tx Auto: whether it keys the
+     * transmitter now. After an over the TX timer ended it keys again
+     * only once the audio went quiet.
+     *
+     * @param status: pointer to the RTX status.
+     * @return true while the PC's audio keys the transmitter.
+     */
+    bool voxKeyed(const rtxStatus_t *const status);
 #endif
 
     /**
@@ -208,6 +218,8 @@ private:
 #endif
 #if defined(CONFIG_FM_TX_MCU) && defined(CONFIG_USB_SOUND)
     bool   usbTx;       ///< The over sends the PC's audio.
+    bool   voxTx;       ///< The VOX keys the transmitter.
+    bool   voxHold;     ///< The VOX waits for quiet before keying.
 #endif
 };
 
