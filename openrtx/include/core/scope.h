@@ -205,6 +205,22 @@ int scope_strongest(const int8_t *level, const size_t bins);
 freq_t scope_roundToStep(const freq_t freq, const uint32_t step);
 
 /**
+ * Number of span presets scope_presetNext() steps through.
+ * @return number of presets.
+ */
+uint8_t scope_presetCount(void);
+
+/**
+ * Step to the next span preset: a step and a bin count chosen together,
+ * from one channel and its neighbours to most of a band. A geometry that
+ * is no preset goes to the first one; the last preset goes back to it.
+ * @param step: step index as the settings store it, updated.
+ * @param bins: bins index as the settings store it, updated.
+ * @return index of the preset now set.
+ */
+uint8_t scope_presetNext(uint8_t *step, uint8_t *bins);
+
+/**
  * Height of the bar of a level, SCOPE_FLOOR_DBM to top mapped onto 0 to a
  * full height.
  *
