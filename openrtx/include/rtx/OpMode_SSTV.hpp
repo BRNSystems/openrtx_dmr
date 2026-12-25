@@ -21,6 +21,7 @@
 #include "protocols/SSTV/Decoder.hpp"
 #include "protocols/SSTV/Discriminator.hpp"
 
+#include <atomic>
 #include <pthread.h>
 #endif
 
@@ -84,13 +85,13 @@ private:
     std::unique_ptr<stream_sample_t[]> rxBuffer;
     pthread_t rxThread;
     pathId rxPath;
-    pathId speakerPath; ///< RX audio to the speaker, -1 when closed.
-    uint16_t visSeen;   ///< VIS headers already reported.
-    bool rxRunning;     ///< Decoder thread started, not joined.
-    bool rxStop;        ///< Decoder thread asked to end.
-    bool rxEnded;       ///< Decoder thread ended by itself.
-    bool rxPicture;     ///< A picture is being received.
-    bool rfSqlOpen;     ///< RF squelch of the speaker, with hysteresis.
+    pathId speakerPath;       ///< RX audio to the speaker, -1 when closed.
+    uint16_t visSeen;         ///< VIS headers already reported.
+    bool rxRunning;           ///< Decoder thread started, not joined.
+    std::atomic_bool rxStop;  ///< Decoder thread asked to end.
+    std::atomic_bool rxEnded; ///< Decoder thread ended by itself.
+    bool rxPicture;           ///< A picture is being received.
+    bool rfSqlOpen;           ///< RF squelch of the speaker, with hysteresis.
 #endif
 };
 

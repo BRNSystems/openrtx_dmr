@@ -249,8 +249,8 @@ bool OpMode_SSTV::startRx()
     memset(rxBuffer.get(), 0, 2U * RX_BLOCK_SAMPLES * sizeof(stream_sample_t));
     visSeen = 0U;
     rxPicture = false;
-    rxStop = false;
-    rxEnded = false;
+    rxStop.store(false);
+    rxEnded.store(false);
 
     pthread_attr_t attr;
     pthread_attr_init(&attr);
@@ -260,7 +260,10 @@ bool OpMode_SSTV::startRx()
     param.sched_priority = THREAD_PRIO_HIGH;
     pthread_attr_setschedparam(&attr, &param);
 #endif
-    if (pthread_create(&rxThread, &attr, rxThreadFunc, this) != 0) {
+    const int createResult = pthread_create(&rxThread, &attr, rxThreadFunc,
+                                            this);
+    pthread_attr_destroy(&attr);
+    if (createResult != 0) {
         releaseRx();
         return false;
     }
@@ -274,7 +277,7 @@ void OpMode_SSTV::stopRx()
     if (!rxRunning)
         return;
 
-    rxStop = true;
+    rxStop.store(true);
     pthread_join(rxThread, nullptr);
     rxRunning = false;
     updateSpeaker(false);
@@ -338,11 +341,11 @@ void OpMode_SSTV::receive()
                                               SSTV::Discriminator::INPUT_RATE,
                                               STREAM_INPUT | BUF_CIRC_DOUBLE);
     if (stream < 0) {
-        rxEnded = true;
+        rxEnded.store(true);
         return;
     }
 
-    while (!rxStop) {
+    while (!rxStop.load()) {
         if (audioPath_getStatus(rxPath) != PATH_OPEN)
             break;
 
@@ -359,7 +362,7 @@ void OpMode_SSTV::receive()
 
     sstvRx_end();
     audioStream_terminate(stream);
-    rxEnded = true;
+    rxEnded.store(true);
 }
 
 void OpMode_SSTV::decode(const int16_t frequency)
@@ -441,7 +444,7 @@ void OpMode_SSTV::update(rtxStatus_t *const status, const bool newCfg)
         platform_ledOff(RED);
 #ifdef CONFIG_SSTV_RX
         // A thread that ended by itself (path lost) is restarted
-        if (rxEnded)
+        if (rxEnded.load())
             stopRx();
         if (status->opStatus == RX)
             startRx();

@@ -45,6 +45,8 @@ nothing run on the radio.
   branch): approved by the user on 2026-12-24
 - [x] rtx: the speaker follows the squelch (user, 2026-12-24): open only
   while the RF or tone squelch is open, decoding unaffected (`59ee9519`)
+- [x] rtx: synchronize decoder-thread stop/end flags and release the thread
+  attributes after creation
 - [x] every commit builds `openrtx_linux`, `openrtx_mduv3x0p`,
   `openrtx_mduv3x0p_mod`; `meson test` 38/38; `test_rtxctl.py` OK
 
