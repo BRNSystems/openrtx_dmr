@@ -313,7 +313,9 @@ int cps_writeContact(contact_t contact, uint16_t pos)
     cps_header_t header = { 0 };
     if (_readHeader(&header))
         return -1;
-    if (pos >= header.ct_count)
+    if (pos == header.ct_count)
+        return cps_insertContact(contact, pos);
+    if (pos > header.ct_count)
         return -1;
     fseek(cps_file, pos * sizeof(contact_t), SEEK_CUR);
     fwrite(&contact, sizeof(contact_t), 1, cps_file);
@@ -325,7 +327,9 @@ int cps_writeChannel(channel_t channel, uint16_t pos)
     cps_header_t header = { 0 };
     if (_readHeader(&header))
         return -1;
-    if (pos >= header.ch_count)
+    if (pos == header.ch_count)
+        return cps_insertChannel(channel, pos);
+    if (pos > header.ch_count)
         return -1;
     fseek(cps_file,
           header.ct_count * sizeof(contact_t) +
@@ -504,6 +508,12 @@ int cps_writeBank(const bankHdr_t *header, const uint32_t *channels,
                   uint16_t pos)
 {
     bankHdr_t old = { 0 };
+    struct cpsSlots slots;
+
+    // A bank at the end of the list is appended, empty, then filled
+    if ((cps_slots(&slots) == 0) && (pos == slots.banks) &&
+        (cps_insertBankHeader(old, pos) < 0))
+        return -EIO;
     if (cps_readBankHeader(&old, pos) < 0)
         return -ENOENT;
 

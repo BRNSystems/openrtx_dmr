@@ -109,7 +109,8 @@ int cps_slots(struct cpsSlots *slots);
 /**
  * Overwrite one contact to the codeplug stored in nonvolatile memory. A
  * contact whose name is empty empties the slot, and a codeplug with fixed
- * slots keeps the indices of the others.
+ * slots keeps the indices of the others. On a codeplug stored packed, pos
+ * equal to the slot count of cps_slots() appends a contact.
  *
  * @param contact: data structure to be written.
  * @param pos: position, inside the contact table, in which to insert data.
@@ -120,7 +121,8 @@ int cps_writeContact(contact_t contact, uint16_t pos);
 /**
  * Overwrite one channel to the codeplug stored in nonvolatile memory. A
  * channel whose name is empty empties the slot, and a codeplug with fixed
- * slots keeps the indices of the others.
+ * slots keeps the indices of the others. On a codeplug stored packed, pos
+ * equal to the slot count of cps_slots() appends a channel.
  *
  * @param channel: data structure to be written.
  * @param pos: position, inside the channel table, in which to insert data.
@@ -129,16 +131,16 @@ int cps_writeContact(contact_t contact, uint16_t pos);
 int cps_writeChannel(channel_t channel, uint16_t pos);
 
 /**
- * Overwrite one bank (zone): its name and its whole channel list. Banks
- * stored packed can shrink but not grow past the channels they hold.
- * Implemented by the codeplug drivers of the targets with the host link.
+ * Overwrite one bank (zone): its name and its whole channel list. A bank
+ * whose name is empty empties the slot. On a codeplug stored packed, pos
+ * equal to the slot count of cps_slots() appends a bank. Implemented by the
+ * codeplug drivers of the targets with the host link.
  *
  * @param header: name and number of channels.
  * @param channels: header->ch_count channel indices, from 0.
  * @param pos: position of the bank.
- * @return 0 on success, -ENOENT past the slots, -ENOSPC for a bank that
- * cannot grow, -EINVAL for a list the format cannot hold, or another
- * negative errno value.
+ * @return 0 on success, -ENOENT past the slots, -EINVAL for a list the
+ * format cannot hold, or another negative errno value.
  */
 int cps_writeBank(const bankHdr_t *header, const uint32_t *channels,
                   uint16_t pos);

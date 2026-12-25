@@ -58,6 +58,7 @@
 #include "interfaces/platform.h"
 #include "interfaces/display.h"
 #include "interfaces/cps_io.h"
+#include "core/cps_edit.h"
 #include "interfaces/nvmem.h"
 #include "interfaces/delays.h"
 #include <string.h>
@@ -190,17 +191,6 @@ const uint8_t sms_transports[] = {
 const uint8_t sms_transports_num = ARRAY_SIZE(sms_transports);
 #endif
 
-#if defined(CONFIG_DMR) && defined(CONFIG_CPS_EDIT)
-/*
- * Modes offered by the channel editor, in the order it cycles through them.
- */
-static const uint8_t channelEditModes[] = {
-    OPMODE_FM,
-    OPMODE_DMR,
-    OPMODE_DMR2,
-};
-#endif
-
 /*
  * Modes the macro menu key 5 cycles through, in order, then back to the
  * first.
@@ -284,9 +274,6 @@ extern void _ui_drawMainMEM(ui_state_t* ui_state);
 extern void _ui_drawMenuTop(ui_state_t* ui_state);
 extern void _ui_drawMenuBank(ui_state_t* ui_state);
 extern void _ui_drawMenuChannel(ui_state_t* ui_state);
-#ifdef CONFIG_CPS_EDIT
-extern void _ui_drawChannelEdit(ui_state_t* ui_state);
-#endif
 extern void _ui_drawMenuContacts(ui_state_t* ui_state);
 #ifdef CONFIG_GPS
 extern void _ui_drawMenuGPS(ui_state_t* ui_state);
@@ -544,20 +531,6 @@ const char *settings_radio_items[] =
     "Screenshot",
 #endif
 };
-
-#ifdef CONFIG_CPS_EDIT
-const char *channel_edit_items[] =
-{
-    "Name",
-    "Mode",
-    "RX Frequency",
-    "TX Frequency",
-    "TX Power",
-    "Bandwidth",
-    "RX Only",
-    "Save Channel",
-};
-#endif
 
 #ifdef CONFIG_RTTY
 const char *settings_rtty_items[] =
@@ -918,10 +891,6 @@ const char *_ui_radioSectionName(const uint8_t index)
     return (index < ARRAY_SIZE(radioSections)) ? radioSections[index].name
                                                : NULL;
 }
-#ifdef CONFIG_CPS_EDIT
-const uint8_t channel_edit_num = sizeof(channel_edit_items) /
-                                 sizeof(channel_edit_items[0]);
-#endif
 #ifdef CONFIG_RTTY
 const uint8_t settings_rtty_num = sizeof(settings_rtty_items)/sizeof(settings_rtty_items[0]);
 #endif
@@ -1374,116 +1343,6 @@ static void _ui_stepShift(bool *sync_rtx, const enum vpQueueFlags flags)
 }
 #endif
 
-#ifdef CONFIG_CPS_EDIT
-static void _ui_channelEditAdjust(const int direction)
-{
-    channel_t *channel = &ui_state.edit_channel;
-
-    switch (ui_state.menu_selected) {
-        case CH_EDIT_MODE:
-#ifdef CONFIG_DMR
-        {
-            const bool wasDmr = rtx_isDmrMode(channel->mode);
-            size_t pos = 0;
-
-            for (size_t i = 0; i < ARRAY_SIZE(channelEditModes); i++) {
-                if (channelEditModes[i] == channel->mode)
-                    pos = i;
-            }
-
-            pos = (pos + ARRAY_SIZE(channelEditModes) + direction)
-                % ARRAY_SIZE(channelEditModes);
-            channel->mode = channelEditModes[pos];
-
-            // DMR and DMR2 share the DMR settings, FM has its own
-            if (rtx_isDmrMode(channel->mode) == false)
-                memset(&channel->fm, 0, sizeof(channel->fm));
-            else if (wasDmr == false)
-                cps_setDmrDefaults(channel);
-        }
-#endif
-            break;
-
-        case CH_EDIT_RX_FREQ:
-        case CH_EDIT_TX_FREQ: {
-            const bool editRx = ui_state.menu_selected == CH_EDIT_RX_FREQ;
-            const freq_t frequency = editRx ? channel->rx_frequency
-                                            : channel->tx_frequency;
-            const freq_t step = freq_steps[state.step_index];
-            freq_t next = frequency;
-
-            if ((direction > 0) && (next <= UINT32_MAX - step))
-                next += step;
-            else if ((direction < 0) && (next >= step))
-                next -= step;
-
-            if (_ui_freq_check_limits(next))
-            {
-                if (editRx)
-                    channel->rx_frequency = next;
-                else
-                    channel->tx_frequency = next;
-            }
-            break;
-        }
-
-        case CH_EDIT_POWER:
-            if (direction > 0) {
-                if (channel->power == CONFIG_TX_POWER_LOW)
-                    channel->power = CONFIG_TX_POWER_MID;
-                else if (channel->power == CONFIG_TX_POWER_MID)
-                    channel->power = CONFIG_TX_POWER_HIGH;
-                else
-                    channel->power = CONFIG_TX_POWER_LOW;
-            } else {
-                if (channel->power == CONFIG_TX_POWER_HIGH)
-                    channel->power = CONFIG_TX_POWER_MID;
-                else if (channel->power == CONFIG_TX_POWER_MID)
-                    channel->power = CONFIG_TX_POWER_LOW;
-                else
-                    channel->power = CONFIG_TX_POWER_HIGH;
-            }
-            break;
-
-        case CH_EDIT_BANDWIDTH:
-            channel->bandwidth = channel->bandwidth == BW_12_5 ? BW_25 : BW_12_5;
-            break;
-
-        case CH_EDIT_RX_ONLY:
-            channel->rx_only = !channel->rx_only;
-            break;
-
-        default:
-            break;
-    }
-}
-
-static void _ui_channelEditSave(bool *sync_rtx)
-{
-    if (cps_writeChannel(ui_state.edit_channel,
-                         ui_state.edit_channel_position) < 0) {
-        vp_announceError(vpqInit);
-        return;
-    }
-
-    int activePosition = state.channel_index;
-    if (state.bank_enabled)
-        activePosition = cps_readBankData(state.bank, state.channel_index);
-
-    if ((activePosition >= 0) &&
-        (activePosition == ui_state.edit_channel_position)) {
-        state.channel = ui_state.edit_channel;
-        *sync_rtx = true;
-    }
-
-    state.ui_screen = MENU_CHANNEL;
-    ui_state.menu_selected = ui_state.edit_channel_position;
-    ui_state.edit_mode = false;
-    ui_state.edit_channel_value = false;
-    ui_state.edit_channel_name = false;
-}
-#endif
-
 #ifdef CONFIG_OOK
 static const struct ook_remote_profile ookNewPreset = {
     .name = "",
@@ -1582,6 +1441,44 @@ static bool _ui_drawDarkOverlay()
     gfx_drawRect(origin, CONFIG_SCREEN_WIDTH, CONFIG_SCREEN_HEIGHT, theme_color(THEME_BACKGROUND), true);
     return true;
 }
+
+#ifdef CONFIG_CPS_EDIT
+/*
+ * enum cpsKind of the codeplug list on screen.
+ */
+static uint8_t _ui_listKind(void)
+{
+    if (state.ui_screen == MENU_CHANNEL)
+        return CPS_KIND_CHANNEL;
+    if (state.ui_screen == MENU_CONTACTS)
+        return CPS_KIND_CONTACT;
+
+    return CPS_KIND_ZONE;
+}
+
+/*
+ * Down and Enter of a codeplug list with empty slots: Down stops at the
+ * last used slot, Enter on an empty channel slot does nothing.
+ */
+static bool _ui_cpsListOther(const kbd_msg_t msg)
+{
+    const uint8_t kind = _ui_listKind();
+    uint16_t rows = _ui_cpsListEnd(kind);
+
+    if (kind == CPS_KIND_ZONE)
+        rows += 1;
+
+    if (msg.keys & (KEY_DOWN | KNOB_RIGHT)) {
+        if (((ui_state.menu_selected + 1U) < rows)
+            && (ui_state.menu_selected < UINT8_MAX))
+            ui_state.menu_selected += 1;
+        return true;
+    }
+
+    return (msg.keys & KEY_ENTER) && (kind == CPS_KIND_CHANNEL)
+        && !cpsEdit_used(kind, ui_state.menu_selected);
+}
+#endif
 
 static int _ui_fsm_loadChannel(int16_t channel_index, bool *sync_rtx)
 {
@@ -2697,7 +2594,7 @@ static void _ui_textInputReset(char *buf, size_t bufSize)
     buf[0] = '_';
 }
 
-static void _ui_textInputKeypad(char *buf, uint8_t max_len, kbd_msg_t msg,
+void _ui_textInputKeypad(char *buf, uint8_t max_len, kbd_msg_t msg,
                          bool callsign)
 {
     long long now = getTick();
@@ -2771,12 +2668,12 @@ static void _ui_numInputKeypad(char *buf, uint8_t max_len, kbd_msg_t msg)
     ui_state.last_keypress = getTick();
 }
 
-static void _ui_textInputConfirm(char *buf)
+void _ui_textInputConfirm(char *buf)
 {
     buf[ui_state.input_position + 1] = '\0';
 }
 
-static void _ui_textInputDel(char *buf)
+void _ui_textInputDel(char *buf)
 {
     // announce the char about to be backspaced.
     // Note this assumes editing callsign.
@@ -3463,7 +3360,7 @@ static char *_ui_activeTextField(void)
         return ui_state.new_cw_text;
 #endif
 #ifdef CONFIG_CPS_EDIT
-    if ((state.ui_screen == CHANNEL_EDIT) && ui_state.edit_channel_name)
+    if ((state.ui_screen == CPS_EDIT) && ui_state.edit_channel_name)
         return ui_state.new_channel_name;
 #endif
     return NULL;
@@ -4503,12 +4400,21 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                     {
                         case M_BANK:
                             state.ui_screen = MENU_BANK;
+#ifdef CONFIG_CPS_EDIT
+                            _ui_cpsListOpen(CPS_KIND_ZONE);
+#endif
                             break;
                         case M_CHANNEL:
                             state.ui_screen = MENU_CHANNEL;
+#ifdef CONFIG_CPS_EDIT
+                            _ui_cpsListOpen(CPS_KIND_CHANNEL);
+#endif
                             break;
                         case M_CONTACTS:
                             state.ui_screen = MENU_CONTACTS;
+#ifdef CONFIG_CPS_EDIT
+                            _ui_cpsListOpen(CPS_KIND_CONTACT);
+#endif
                             break;
 #ifdef CONFIG_GPS
                         case M_GPS:
@@ -4593,6 +4499,12 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                     && ui_scanChannelKey(msg, ui_state.menu_selected))
                     break;
 #endif
+#ifdef CONFIG_CPS_EDIT
+                if (_ui_cpsListKey(&ui_state, msg, _ui_listKind()))
+                    break;
+                if (_ui_cpsListOther(msg))
+                    break;
+#endif
                 if(msg.keys & KEY_UP || msg.keys & KNOB_LEFT)
                     // Using 1 as parameter disables menu wrap around
                     _ui_menuUp(1);
@@ -4620,22 +4532,6 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             ui_state.menu_selected += 1;
                     }
                 }
-#ifdef CONFIG_CPS_EDIT
-                else if ((state.ui_screen == MENU_CHANNEL) &&
-                         (msg.keys & KEY_F1))
-                {
-                    if ((cps_readChannel(&ui_state.edit_channel,
-                                         ui_state.menu_selected) == 0) &&
-                        _ui_channel_valid(&ui_state.edit_channel)) {
-                        ui_state.edit_channel_position = ui_state.menu_selected;
-                        ui_state.menu_selected = 0U;
-                        ui_state.edit_channel_value = false;
-                        ui_state.edit_channel_name = false;
-                        ui_state.edit_mode = false;
-                        state.ui_screen = CHANNEL_EDIT;
-                    }
-                }
-#endif
                 else if(msg.keys & KEY_ENTER)
                 {
                     if(state.ui_screen == MENU_BANK)
@@ -4676,64 +4572,8 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                     _ui_menuBack(MENU_TOP);
                 break;
 #ifdef CONFIG_CPS_EDIT
-            case CHANNEL_EDIT:
-                if (ui_state.edit_channel_name) {
-                    if (msg.keys & KEY_ENTER) {
-                        _ui_textInputConfirm(ui_state.new_channel_name);
-                        memset(ui_state.edit_channel.name, 0,
-                               sizeof(ui_state.edit_channel.name));
-                        strncpy(ui_state.edit_channel.name,
-                                ui_state.new_channel_name,
-                                sizeof(ui_state.edit_channel.name) - 1U);
-                        ui_state.edit_channel_name = false;
-                        ui_state.edit_channel_value = false;
-                        ui_state.edit_mode = false;
-                    } else if (msg.keys & KEY_ESC) {
-                        ui_state.edit_channel_name = false;
-                        ui_state.edit_channel_value = false;
-                        ui_state.edit_mode = false;
-                    } else if (msg.keys & KEY_UP || msg.keys & KEY_DOWN ||
-                               msg.keys & KEY_LEFT || msg.keys & KEY_RIGHT) {
-                        _ui_textInputDel(ui_state.new_channel_name);
-                    } else if (input_isCharPressed(msg)) {
-                        _ui_textInputKeypad(ui_state.new_channel_name,
-                                            CPS_STR_SIZE - 1U, msg, false);
-                    }
-                } else if (ui_state.edit_channel_value) {
-                    if (msg.keys & KEY_UP || msg.keys & KNOB_RIGHT)
-                        _ui_channelEditAdjust(1);
-                    else if (msg.keys & KEY_DOWN || msg.keys & KNOB_LEFT)
-                        _ui_channelEditAdjust(-1);
-                    else if (msg.keys & KEY_ENTER || msg.keys & KEY_ESC) {
-                        ui_state.edit_channel_value = false;
-                        ui_state.edit_mode = false;
-                    }
-                } else if (msg.keys & KEY_UP || msg.keys & KNOB_LEFT) {
-                    _ui_menuUp(channel_edit_num);
-                } else if (msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT) {
-                    _ui_menuDown(channel_edit_num);
-                } else if (msg.keys & KEY_ENTER) {
-                    if (ui_state.menu_selected == CH_EDIT_SAVE) {
-                        _ui_channelEditSave(sync_rtx);
-                    } else if (ui_state.menu_selected == CH_EDIT_NAME) {
-                        memset(ui_state.new_channel_name, 0,
-                               sizeof(ui_state.new_channel_name));
-                        strncpy(ui_state.new_channel_name,
-                                ui_state.edit_channel.name,
-                                sizeof(ui_state.new_channel_name) - 1U);
-                        ui_state.input_position = strlen(ui_state.new_channel_name);
-                        ui_state.edit_channel_name = true;
-                        ui_state.edit_channel_value = true;
-                        ui_state.edit_mode = true;
-                    } else {
-                        ui_state.edit_channel_value = true;
-                        ui_state.edit_mode = true;
-                    }
-                } else if (msg.keys & KEY_ESC) {
-                    state.ui_screen = MENU_CHANNEL;
-                    ui_state.menu_selected = ui_state.edit_channel_position;
-                    ui_state.edit_mode = false;
-                }
+            case CPS_EDIT:
+                _ui_cpsEditKey(&ui_state, msg, sync_rtx);
                 break;
 #endif
 #ifdef CONFIG_GPS
@@ -7083,8 +6923,8 @@ bool ui_updateGUI()
             _ui_drawMenuChannel(&ui_state);
             break;
 #ifdef CONFIG_CPS_EDIT
-        case CHANNEL_EDIT:
-            _ui_drawChannelEdit(&ui_state);
+        case CPS_EDIT:
+            _ui_drawCpsEdit(&ui_state);
             break;
 #endif
         // Contacts menu screen

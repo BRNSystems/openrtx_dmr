@@ -79,6 +79,9 @@ enum Mod17Flags {
 /* DMR user database in /db/users.bin, core/userdb.h */
 #define CONFIG_USER_DB
 
+/* Codeplug editing on the radio, ui_cpsedit.c */
+#define CONFIG_CPS_EDIT
+
 /* Main menu > Files, ui_files.c; needs CONFIG_FLASH_FS */
 #define CONFIG_FILE_BROWSER
 

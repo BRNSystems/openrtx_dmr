@@ -135,6 +135,7 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_lastheard.c',
                   'openrtx/src/ui/default/ui_aprs.c',
                   'openrtx/src/ui/default/ui_m17extras.c',
+                  'openrtx/src/ui/default/ui_cpsedit.c',
                   'openrtx/src/ui/default/ui_files.c',
                   'openrtx/src/ui/default/ui_editor.c',
                   'openrtx/src/ui/default/ui_imageview.c',
@@ -471,6 +472,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/ook_presets.c',
              'openrtx/src/core/pocsag_rx.c',
              'openrtx/src/core/codeplug_csv.c',
+             'openrtx/src/core/cps_edit.c',
              'openrtx/src/core/settings_help.c',
              'openrtx/src/core/channel_text.c',
              'openrtx/src/core/hostlink_config.c',
@@ -626,6 +628,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/ook_presets.c',
                'openrtx/src/core/pocsag_rx.c',
                'openrtx/src/core/codeplug_csv.c',
+               'openrtx/src/core/cps_edit.c',
                'openrtx/src/core/settings_help.c',
                'openrtx/src/core/channel_text.c',
                'openrtx/src/core/hostlink_config.c',
@@ -1662,6 +1665,10 @@ codeplug_csv_test = executable('codeplug_csv_test',
                                sources : unit_test_src + ['tests/unit/codeplug_csv.cpp'],
                                kwargs  : unit_test_opts)
 
+cps_edit_test = executable('cps_edit_test',
+                           sources : unit_test_src + ['tests/unit/cps_edit.cpp'],
+                           kwargs  : unit_test_opts)
+
 config_file_test = executable('config_file_test',
                               sources : unit_test_src + ['tests/unit/config_file.cpp'],
                               kwargs  : unit_test_opts)
@@ -1948,6 +1955,7 @@ test('Config File Test', config_file_test)
 test('Codeplug CSV Test', codeplug_csv_test)
 test('OOK Presets Test', ook_presets_test)
 test('POCSAG RX Test', pocsag_rx_test)
+test('Codeplug Edit Test', cps_edit_test)
 test('SMS Inbox File Test', sms_file_test, timeout : 120) # ~25 s, a full ring
 test('User Database Test', userdb_test)
 test('M17 Destinations Test', m17_dest_test)

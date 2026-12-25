@@ -451,9 +451,39 @@ static bool _nameUsed(const uint16_t first)
     return (first != 0U) && (first != 0xFFFFU);
 }
 
+/*
+ * Record for a channel written to an empty slot: the first used channel's,
+ * so the vendor fields the encoder leaves alone keep values the radio uses,
+ * or zeros on a codeplug without channels.
+ */
+static void _channelTemplate(mduv3x0Channel_t *channelData)
+{
+    for (uint32_t pos = 0; pos < maxNumChannels; pos++) {
+        W25Qx_readData(chDataBaseAddr + pos * sizeof(mduv3x0Channel_t),
+                       channelData, sizeof(*channelData));
+        if (_nameUsed(channelData->name[0]))
+            return;
+    }
+
+    memset(channelData, 0, sizeof(*channelData));
+}
+
+#ifdef CONFIG_FLASH_FS
+/*
+ * A write to the codeplug on a mounted volume without a codeplug file
+ * creates an empty one, which the write then grows.
+ */
+static void _createFile(void)
+{
+    if ((source == CPS_SOURCE_NONE) && (cpsFs_create() == 0))
+        source = CPS_SOURCE_FILE;
+}
+#endif
+
 int cps_writeChannel(const channel_t channel, const uint16_t pos)
 {
 #ifdef CONFIG_FLASH_FS
+    _createFile();
     if (source == CPS_SOURCE_FILE)
         return cpsFs_writeChannel(&channel, pos);
     if ((source == CPS_SOURCE_NONE) || fs_isMounted())
@@ -468,8 +498,12 @@ int cps_writeChannel(const channel_t channel, const uint16_t pos)
     int ret = nvm_devRead(&eflash, address, &channelData, sizeof(channelData));
     if (ret < 0)
         return ret;
-    if (!_nameUsed(channelData.name[0]))
-        return -ENOENT;
+    // An empty slot takes a used channel's record for the bits not encoded
+    if (!_nameUsed(channelData.name[0])) {
+        if (channel.name[0] == '\0')
+            return -ENOENT;
+        _channelTemplate(&channelData);
+    }
 
     // An empty name empties the slot
     if (channel.name[0] == '\0') {
@@ -486,6 +520,7 @@ int cps_writeChannel(const channel_t channel, const uint16_t pos)
 int cps_writeContact(const contact_t contact, const uint16_t pos)
 {
 #ifdef CONFIG_FLASH_FS
+    _createFile();
     if (source == CPS_SOURCE_FILE)
         return cpsFs_writeContact(&contact, pos);
     if ((source == CPS_SOURCE_NONE) || fs_isMounted())
@@ -530,6 +565,7 @@ int cps_writeBank(const bankHdr_t *header, const uint32_t *channels,
                   const uint16_t pos)
 {
 #ifdef CONFIG_FLASH_FS
+    _createFile();
     if (source == CPS_SOURCE_FILE)
         return cpsFs_writeBank(header, channels, pos);
     if ((source == CPS_SOURCE_NONE) || fs_isMounted())
@@ -542,7 +578,7 @@ int cps_writeBank(const bankHdr_t *header, const uint32_t *channels,
 
     if (pos >= maxNumZones)
         return -ENOENT;
-    if ((header->name[0] == '\0') || (header->ch_count > members))
+    if (header->ch_count > members)
         return -EINVAL;
 
     const uint32_t zoneAddr = zoneBaseAddr + pos * sizeof(mduv3x0Zone_t);
@@ -555,12 +591,17 @@ int cps_writeBank(const bankHdr_t *header, const uint32_t *channels,
     if (ret < 0)
         return ret;
 
-    _encodeName(header->name, zoneData.name, ARRAY_SIZE(zoneData.name));
+    // An empty name empties the slot: no name, no members
+    const bool used = header->name[0] != '\0';
+    if (used)
+        _encodeName(header->name, zoneData.name, ARRAY_SIZE(zoneData.name));
+    else
+        memset(zoneData.name, 0, sizeof(zoneData.name));
 
     // Members are 1-based, 0 ends the list; side B is left as it is
     for (size_t i = 0; i < members; i++) {
         uint16_t member = 0U;
-        if (i < header->ch_count) {
+        if (used && (i < header->ch_count)) {
             if (channels[i] >= maxNumChannels)
                 return -EINVAL;
             member = (uint16_t)(channels[i] + 1U);

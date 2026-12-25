@@ -7,6 +7,18 @@
 #include "drivers/CPS/cps_io_fs.h"
 #include "core/fs.h"
 #include <errno.h>
+#include <stdint.h>
+
+#define CPS_FS_MOVE_CHUNK 128 ///< Bytes moved at a time to open a gap.
+
+/**
+ * Record tables of the file.
+ */
+enum recordTable {
+    TABLE_CONTACTS = 0, ///< contact_t records.
+    TABLE_CHANNELS,     ///< channel_t records.
+    TABLE_BANKS,        ///< Bank offsets.
+};
 
 /*
  * RTXC layout, as cps_io_libc.c reads and writes it: the header, the
@@ -265,6 +277,89 @@ int cpsFs_slots(struct cpsSlots *slots)
     return fs_close(cp.file);
 }
 
+/*
+ * Move the bytes from offset to the end of the file len bytes further, the
+ * last ones first, leaving a gap of len bytes at offset.
+ */
+static int openGap(struct fsFile *file, const uint32_t offset,
+                   const uint32_t len)
+{
+    uint8_t buf[CPS_FS_MOVE_CHUNK];
+
+    int ret = fs_size(file);
+    if (ret < 0)
+        return ret;
+
+    uint32_t end = (uint32_t)ret;
+    ret = 0;
+    while ((ret == 0) && (end > offset)) {
+        uint32_t count = end - offset;
+        if (count > sizeof(buf))
+            count = sizeof(buf);
+
+        end -= count;
+        ret = readAt(file, end, buf, count);
+        if (ret == 0)
+            ret = writeAt(file, end + len, buf, count);
+    }
+
+    return ret;
+}
+
+/*
+ * Insert a record at offset and count it in the header.
+ */
+static int insertRecord(struct codeplug *cp, const uint32_t offset,
+                        const void *record, const size_t len,
+                        const enum recordTable table)
+{
+    int ret = openGap(cp->file, offset, len);
+    if (ret < 0)
+        return ret;
+
+    ret = writeAt(cp->file, offset, record, len);
+    if (ret < 0)
+        return ret;
+
+    switch (table) {
+        case TABLE_CONTACTS:
+            cp->header.ct_count++;
+            break;
+        case TABLE_CHANNELS:
+            cp->header.ch_count++;
+            break;
+        default:
+            cp->header.b_count++;
+            break;
+    }
+
+    return writeAt(cp->file, 0, &cp->header, sizeof(cp->header));
+}
+
+int cpsFs_create(void)
+{
+    struct fsFile *file;
+    const cps_header_t header = {
+        .magic = CPS_MAGIC,
+        .version_number = CPS_VERSION_NUMBER,
+    };
+
+    int ret = fs_mkdir(CPS_FS_DIR);
+    if ((ret < 0) && (ret != -EEXIST))
+        return ret;
+
+    ret = fs_open(&file, CPS_FS_CODEPLUG, FS_O_WRITE | FS_O_CREATE | FS_O_EXCL);
+    if (ret < 0)
+        return ret;
+
+    ret = fs_write(file, &header, sizeof(header));
+    if ((ret >= 0) && ((size_t)ret != sizeof(header)))
+        ret = -EIO;
+
+    int closed = fs_close(file);
+    return (ret < 0) ? ret : closed;
+}
+
 int cpsFs_writeContact(const contact_t *contact, const uint16_t pos)
 {
     struct codeplug cp;
@@ -273,11 +368,14 @@ int cpsFs_writeContact(const contact_t *contact, const uint16_t pos)
     if (ret < 0)
         return ret;
 
-    if (pos >= cp.header.ct_count)
+    const uint32_t offset = sizeof(cps_header_t) + (pos * sizeof(*contact));
+    if (pos > cp.header.ct_count)
         ret = -ENOENT;
+    else if (pos == cp.header.ct_count)
+        ret = insertRecord(&cp, offset, contact, sizeof(*contact),
+                           TABLE_CONTACTS);
     else
-        ret = writeAt(cp.file, sizeof(cps_header_t) + (pos * sizeof(*contact)),
-                      contact, sizeof(*contact));
+        ret = writeAt(cp.file, offset, contact, sizeof(*contact));
 
     return closeWritten(&cp, ret);
 }
@@ -290,38 +388,84 @@ int cpsFs_writeChannel(const channel_t *channel, const uint16_t pos)
     if (ret < 0)
         return ret;
 
-    if (pos >= cp.header.ch_count)
+    const uint32_t offset = channelsStart(&cp.header)
+                          + (pos * sizeof(*channel));
+    if (pos > cp.header.ch_count)
         ret = -ENOENT;
+    else if (pos == cp.header.ch_count)
+        ret = insertRecord(&cp, offset, channel, sizeof(*channel),
+                           TABLE_CHANNELS);
     else
-        ret = writeAt(cp.file,
-                      channelsStart(&cp.header) + (pos * sizeof(*channel)),
-                      channel, sizeof(*channel));
+        ret = writeAt(cp.file, offset, channel, sizeof(*channel));
 
     return closeWritten(&cp, ret);
 }
 
 /*
- * Channels the bank at offset has room for: up to the next bank, or to the
- * end of the file for the last one, so a bank shrunk before can grow back.
+ * Channels the bank at offset has room for: up to the next bank. The last
+ * one grows into the end of the file, so it has room for any count.
  */
 static int bankCapacity(struct codeplug *cp, const uint16_t pos,
                         const uint32_t offset, uint32_t *capacity)
 {
     uint32_t end;
-    int ret;
 
-    if ((pos + 1) < cp->header.b_count) {
-        ret = bankOffset(cp, pos + 1, &end);
-    } else {
-        ret = fs_size(cp->file);
-        end = (uint32_t)ret;
+    if ((pos + 1) >= cp->header.b_count) {
+        *capacity = UINT32_MAX;
+        return 0;
     }
+
+    int ret = bankOffset(cp, pos + 1, &end);
     if (ret < 0)
         return ret;
 
     const uint32_t start = offset + sizeof(bankHdr_t);
     *capacity = (end > start) ? (end - start) / sizeof(uint32_t) : 0;
     return 0;
+}
+
+/*
+ * Make room for extra more channels after the room of bank pos, moving
+ * the banks after it.
+ */
+static int growBank(struct codeplug *cp, const uint16_t pos,
+                    const uint32_t offset, const uint32_t capacity,
+                    const uint32_t extra)
+{
+    const uint32_t table = banksStart(&cp->header);
+    const uint32_t len = extra * sizeof(uint32_t);
+    const uint32_t gap = offset + sizeof(bankHdr_t)
+                       + (capacity * sizeof(uint32_t));
+
+    int ret = openGap(cp->file, gap, len);
+    for (uint16_t i = pos + 1; (ret == 0) && (i < cp->header.b_count); i++) {
+        uint32_t rel;
+        const uint32_t entry = table + (i * sizeof(uint32_t));
+
+        ret = readAt(cp->file, entry, &rel, sizeof(rel));
+        rel += len;
+        if (ret == 0)
+            ret = writeAt(cp->file, entry, &rel, sizeof(rel));
+    }
+
+    return ret;
+}
+
+/*
+ * Append an empty bank: an offset at the end of the table, pointing at the
+ * end of the file, where the bank is then written.
+ */
+static int appendBank(struct codeplug *cp)
+{
+    const uint32_t table = banksStart(&cp->header);
+    const uint32_t tableEnd = table + (cp->header.b_count * sizeof(uint32_t));
+
+    int ret = fs_size(cp->file);
+    if (ret < 0)
+        return ret;
+
+    const uint32_t rel = (uint32_t)ret - tableEnd;
+    return insertRecord(cp, tableEnd, &rel, sizeof(rel), TABLE_BANKS);
 }
 
 int cpsFs_writeBank(const bankHdr_t *bHeader, const uint32_t *channels,
@@ -335,12 +479,15 @@ int cpsFs_writeBank(const bankHdr_t *bHeader, const uint32_t *channels,
     if (ret < 0)
         return ret;
 
-    ret = bankOffset(&cp, pos, &offset);
+    if (pos == cp.header.b_count)
+        ret = appendBank(&cp);
+    if (ret == 0)
+        ret = bankOffset(&cp, pos, &offset);
     if (ret == 0)
         ret = bankCapacity(&cp, pos, offset, &capacity);
-    // Banks are packed: one grows only into the room it has
     if ((ret == 0) && (bHeader->ch_count > capacity))
-        ret = -ENOSPC;
+        ret = growBank(&cp, pos, offset, capacity,
+                       bHeader->ch_count - capacity);
     if (ret == 0)
         ret = writeAt(cp.file, offset, bHeader, sizeof(*bHeader));
     if (ret == 0)

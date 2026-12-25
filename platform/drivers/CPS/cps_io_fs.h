@@ -103,34 +103,42 @@ int cpsFs_readRxGroup(const uint16_t pos, uint32_t *ids, const size_t maxIds);
 int cpsFs_slots(struct cpsSlots *slots);
 
 /**
- * Overwrite a contact in place. The file keeps its size.
+ * Create CPS_FS_CODEPLUG empty, with no records, and CPS_FS_DIR if missing.
+ * An existing file is left as it is.
+ *
+ * @return 0 on success, -EEXIST for an existing file, or the error of the
+ * file system.
+ */
+int cpsFs_create(void);
+
+/**
+ * Overwrite a contact, or append one at pos equal to the contact count.
  *
  * @param contact: the new contact, an empty name for an unused slot.
- * @param pos: index of an existing contact, from 0.
+ * @param pos: index of a contact, from 0, or the contact count.
  * @return 0 on success, -ENOENT past the end, or the error of the file
  * system.
  */
 int cpsFs_writeContact(const contact_t *contact, const uint16_t pos);
 
 /**
- * Overwrite a bank in place: name and channel list. The file keeps its
- * size, so the bank grows only into the room up to the next bank (or the
- * end of the file), as left by an earlier shrink.
+ * Overwrite a bank: name and channel list, or append one at pos equal to
+ * the bank count. A bank that grows past its room moves the banks after it.
  *
  * @param bHeader: name and channel count of the bank.
  * @param channels: bHeader->ch_count channel indices.
- * @param pos: index of an existing bank, from 0.
- * @return 0 on success, -ENOENT past the end, -ENOSPC for more channels
- * than the bank has room for, or the error of the file system.
+ * @param pos: index of a bank, from 0, or the bank count.
+ * @return 0 on success, -ENOENT past the end, or the error of the file
+ * system.
  */
 int cpsFs_writeBank(const bankHdr_t *bHeader, const uint32_t *channels,
                     const uint16_t pos);
 
 /**
- * Overwrite a channel in place. The file keeps its size.
+ * Overwrite a channel, or append one at pos equal to the channel count.
  *
  * @param channel: the new channel, an empty name for an unused slot.
- * @param pos: index of an existing channel, from 0.
+ * @param pos: index of a channel, from 0, or the channel count.
  * @return 0 on success, -ENOENT past the end, or the error of the file
  * system.
  */

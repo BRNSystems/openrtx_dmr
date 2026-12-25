@@ -238,7 +238,7 @@ TEST_CASE("CPS slots and whole bank writes", "[cps]")
     REQUIRE(cps_readBankData(0, 0) == 2);
     REQUIRE(cps_readBankData(0, 1) == -1);
     REQUIRE(cps_readBankData(1, 0) == 5);
-    REQUIRE(cps_writeBank(&shrunk, list, 2) == -ENOENT);
+    REQUIRE(cps_writeBank(&shrunk, list, 3) == -ENOENT);
 
     cps_close();
 }
