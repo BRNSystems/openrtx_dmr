@@ -14,6 +14,10 @@ Keep to an ISM band (433.05-434.79 MHz) and low power. Examples:
     sdr_test.py fsk-check rx.npy     # level and deviation of a capture
     sdr_test.py sstv-rx rx.npy --out pic.png --ref sent.png
     sdr_test.py sstv-tx --freq 433.5 picture.png
+    m17_signal_tool -s "TEXT" sms.raw; sdr_test.py m17-tx sms.raw
+    sdr_test.py m17-rx rx.npy audio.raw; m17_replay_tool -r 24000 audio.raw
+    sdr_test.py fm-tx --freq 433.5 audio.wav     # e.g. gen_packets AFSK
+    sdr_test.py fm-rx rx.npy audio.wav --rate 22050   # for multimon-ng
 
 Transmit: 2-FSK straight from the IQ, logical 1 below the carrier (the
 POCSAG convention). Receive: FM discriminator, then a slicer and a decoder
@@ -521,10 +525,20 @@ def cmd_fsk_check(args) -> None:
           f"{np.percentile(f, 95):+.0f} Hz")
 
 
+def carrier_on(iq: np.ndarray) -> np.ndarray:
+    """From the first to the last 10 ms with the carrier 10 dB over the
+    quietest 10 ms: a long transmission, through its fades."""
+    step = RATE // 100
+    power = np.array([np.mean(np.abs(iq[i:i + step]) ** 2)
+                      for i in range(0, len(iq) - step, step)])
+    on = np.nonzero(power > 10 * power.min())[0]
+    if len(on) == 0:
+        return iq
+    return iq[on[0] * step:(on[-1] + 1) * step]
+
+
 def cmd_sstv_rx(args) -> None:
-    iq = np.load(args.file)
-    parts = bursts(iq)
-    audio = fm_audio(parts[0] if parts else iq)
+    audio = fm_audio(carrier_on(np.load(args.file)))
     result = m1_decode(tone_track(audio))
     if result is None:
         print("no VIS header found")
@@ -549,6 +563,71 @@ def cmd_sstv_tx(args) -> None:
     transmit(args, (0.7 * np.exp(1j * phase)).astype(np.complex64))
     print(f"sent {args.picture} as Martin M1, {len(audio) / AUDIO:.1f} s, "
           f"gain {args.gain} dB")
+
+
+def cmd_fm_tx(args) -> None:
+    """A mono WAV file as FM, its full scale at --deviation."""
+    import wave
+    with wave.open(args.wav) as w:
+        rate = w.getframerate()
+        width = w.getsampwidth()
+        raw = w.readframes(w.getnframes())
+        channels = w.getnchannels()
+    if width != 2:
+        raise SystemExit("Error: 16-bit WAV files only")
+    audio = np.frombuffer(raw, dtype="<i2")[::channels] / 32768.0
+    t = np.arange(int(len(audio) * RATE / rate)) / RATE
+    up = np.interp(t, np.arange(len(audio)) / rate, audio)
+    phase = 2 * np.pi * np.cumsum(up * args.deviation) / RATE
+    transmit(args, (0.7 * np.exp(1j * phase)).astype(np.complex64))
+    print(f"sent {args.wav}, {len(audio) / rate:.1f} s at "
+          f"{args.deviation:.0f} Hz peak deviation, gain {args.gain} dB")
+
+
+def cmd_fm_rx(args) -> None:
+    """The audio of a capture as a WAV file, 1 kHz deviation at -12 dBFS."""
+    import wave
+    f = discriminator(carrier_on(np.load(args.file)))
+    f = lowpass(f, RATE // 10000)
+    t = np.arange(int(len(f) * args.rate / RATE)) * (RATE / args.rate)
+    audio = np.interp(t, np.arange(len(f)), f)
+    audio -= lowpass(audio, args.rate // 50)
+    pcm = np.clip(audio * 8.0, -32767, 32767).astype("<i2")
+    with wave.open(args.out, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(args.rate)
+        w.writeframes(pcm.tobytes())
+    print(f"{len(pcm) / args.rate:.1f} s of audio to {args.out}")
+
+
+# M17: 4FSK at 4800 symbols/s, symbol +-3 at +-2.4 kHz (M17 specification).
+# tests/platform/m17_signal_tool writes 24 kHz baseband with a unit symbol
+# at 1000.
+M17_RATE = 24000
+M17_HZ_PER_UNIT = 800.0 / 1000.0
+
+
+def cmd_m17_tx(args) -> None:
+    base = np.fromfile(args.baseband, dtype="<i2").astype(float)
+    t = np.arange(len(base) * (RATE // M17_RATE)) / RATE
+    up = np.interp(t, np.arange(len(base)) / M17_RATE, base)
+    phase = 2 * np.pi * np.cumsum(up * M17_HZ_PER_UNIT) / RATE
+    iq = (0.7 * np.exp(1j * phase)).astype(np.complex64)
+    transmit(args, iq, args.repeat)
+    print(f"sent {args.baseband}, {len(base) / M17_RATE:.2f} s, "
+          f"{args.repeat} times, gain {args.gain} dB")
+
+
+def cmd_m17_rx(args) -> None:
+    """Discriminator output at 24 kHz, a unit symbol near 1000, as the
+    m17_replay_tool reads it."""
+    f = discriminator(carrier_on(np.load(args.file)))
+    f = lowpass(f, RATE // M17_RATE)[::RATE // M17_RATE]
+    f -= np.median(f)
+    out = np.clip(f / M17_HZ_PER_UNIT, -32767, 32767).astype("<i2")
+    out.tofile(args.out)
+    print(f"{len(out) / M17_RATE:.1f} s of baseband to {args.out}")
 
 
 def main() -> int:
@@ -626,6 +705,32 @@ def main() -> int:
     p.add_argument("--gain", type=float, default=40.0)
     p.add_argument("picture")
     p.set_defaults(func=cmd_sstv_tx)
+
+    p = sub.add_parser("fm-tx", help="send a mono 16-bit WAV file as FM")
+    radio(p)
+    p.add_argument("--deviation", type=float, default=3000.0,
+                   help="Hz at full scale")
+    p.add_argument("--gain", type=float, default=40.0)
+    p.add_argument("wav")
+    p.set_defaults(func=cmd_fm_tx)
+
+    p = sub.add_parser("fm-rx", help="audio of a capture as a WAV file")
+    p.add_argument("--rate", type=int, default=48000)
+    p.add_argument("file")
+    p.add_argument("out")
+    p.set_defaults(func=cmd_fm_rx)
+
+    p = sub.add_parser("m17-tx", help="send M17 baseband (24 kHz s16le)")
+    radio(p)
+    p.add_argument("--gain", type=float, default=40.0)
+    p.add_argument("--repeat", type=int, default=1)
+    p.add_argument("baseband")
+    p.set_defaults(func=cmd_m17_tx)
+
+    p = sub.add_parser("m17-rx", help="M17 baseband of a capture")
+    p.add_argument("file")
+    p.add_argument("out")
+    p.set_defaults(func=cmd_m17_rx)
 
     args = ap.parse_args()
     if hasattr(args, "freq"):
