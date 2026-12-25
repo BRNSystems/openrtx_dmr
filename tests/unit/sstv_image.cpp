@@ -91,11 +91,43 @@ TEST_CASE("SSTV image: files that are no bitmaps", "[sstv]")
     freshVolume();
     struct sstvImage image;
     REQUIRE(sstvImage_load(&image, "/missing.bmp") == -ENOENT);
-    REQUIRE(image.pixels == nullptr);
+    REQUIRE(image.reader == nullptr);
 
     struct fsFile *f;
     REQUIRE(fs_open(&f, "/t.bmp", FS_O_WRITE | FS_O_CREATE) == 0);
     REQUIRE(fs_write(f, "hello", 5) == 5);
     REQUIRE(fs_close(f) == 0);
     REQUIRE(sstvImage_load(&image, "/t.bmp") == -EINVAL);
+}
+
+TEST_CASE("SSTV image: a bitmap cut short is refused when opened", "[sstv]")
+{
+    freshVolume();
+    std::vector<uint8_t> data(BMP_HEADER_565);
+    bmp_header565(data.data(), SSTV_IMAGE_WIDTH, SSTV_IMAGE_HEIGHT);
+    data.resize(data.size() + 10U * SSTV_IMAGE_WIDTH * 2U, 0x00);
+
+    struct fsFile *f;
+    REQUIRE(fs_open(&f, "/short.bmp", FS_O_WRITE | FS_O_CREATE) == 0);
+    REQUIRE(fs_write(f, data.data(), data.size()) == (int)data.size());
+    REQUIRE(fs_close(f) == 0);
+
+    struct sstvImage image;
+    REQUIRE(sstvImage_load(&image, "/short.bmp") == -EINVAL);
+    REQUIRE(image.reader == nullptr);
+}
+
+TEST_CASE("SSTV image: rows read in the encoder's order", "[sstv]")
+{
+    freshVolume();
+    writeBitmap("/seq.bmp", SSTV_IMAGE_WIDTH, SSTV_IMAGE_HEIGHT);
+
+    struct sstvImage image;
+    REQUIRE(sstvImage_load(&image, "/seq.bmp") == 0);
+    for (uint16_t y = 0; y < SSTV_IMAGE_HEIGHT; y++) {
+        REQUIRE(sstvImage_pixel(&image, 0, y) == 0xFF0000U);
+        REQUIRE(sstvImage_pixel(&image, SSTV_IMAGE_WIDTH - 1U, y)
+                == 0x0000FFU);
+    }
+    sstvImage_free(&image);
 }
