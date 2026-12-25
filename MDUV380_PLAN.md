@@ -10,7 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 4f922e71 (everything below); host link, USB sound card, WAV and
+- flashed 9e1f4e3a (everything below); host link, USB sound card, WAV and
   Codec2 memos checked on the radio
 - waiting: radio checks: noise squelch (Settings > FM > Sql type / Noise
   sql) on a weak and a noisy signal, APRS station list, GPX log outdoors,
@@ -18,14 +18,18 @@ games last.
 - waiting, needs TX approval: TOT pre-alert, timer ends TX, PTT toggle,
   APRS digipeater
 - waiting: measure the low power levels (dummy load + meter, your hands)
-- agents: 7 codeplug editing, 11 themes, 5 pager-ook (OOK presets to files)
-- needs TX approval: USB sound TX (usb_sound_tx=1, play on the PC, hold
-  PTT in FM on a dummy load: the PC's audio goes out instead of the mic)
-- open: USB sound settings in the radio menu (host link only for now),
-  speaker playback in RX (the loop is held by the recording stream)
+- agent: 7 codeplug editing
+- needs TX approval: USB TX PTT and Auto (VOX) on a dummy load, OOK preset
+  send
+- open: speaker playback in RX (the loop is held by the recording stream),
+  OOK preset frequency column, received pages to a file
 - next: 6 modem file transfer
 
 ## Done (merged onto mduv3x0p)
+- pager-ook (9e1f4e3a, 5): OOK presets in /ook/presets.csv, POCSAG RIC
+  filter and received pages list
+- themes (fec9623b, 11): Default, Dark, Light, Night, Mono, Custom
+- usb-vox (fe9ae9cd): Settings > FM > USB sound and USB TX Off/PTT/Auto
 - usb-playback (4f922e71, 4b stage 2): PC to radio stream (UAC1 OUT,
   "Radio Transmitter" terminal), FM TX sends it when usb_sound_tx is on
 - usb-yield (7c4de371): the USB sound card gives the audio path to a
