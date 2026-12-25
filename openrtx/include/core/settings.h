@@ -286,8 +286,8 @@ typedef struct
     uint8_t scopePeaksOff  : 1,          // Band scope peak hold not shown
             _reservedSc1   : 7;
     uint8_t usbSound       : 2,          // enum usbSound, USB sound card
-            usbSoundTx     : 1,          // PTT sends the PC's audio
-            _reservedUs1   : 5;
+            usbSoundTx     : 2,          // enum usbSoundTx, PC's audio TX
+            _reservedUs1   : 4;
     uint8_t totAlert       : 2,          // enum totAlert, TX timer beep
             txTimerEnd     : 1,          // The TX timer ends an FM over
             pttToggle      : 1,          // FM: a short PTT press latches TX
@@ -486,6 +486,18 @@ enum usbSound
     USB_SOUND_RADIO,   ///< Records the received audio.
     USB_SOUND_MIC,     ///< Records the microphone.
     USB_SOUND_MODES,   ///< Number of choices, not a choice.
+};
+
+/**
+ * TX of the audio the PC plays on the USB sound card, in FM,
+ * settings_t.usbSoundTx.
+ */
+enum usbSoundTx
+{
+    USB_TX_OFF = 0, ///< The PTT sends the microphone.
+    USB_TX_PTT,     ///< The PTT sends the PC's audio while it plays.
+    USB_TX_AUTO,    ///< And the PC's audio keys the transmitter, VOX.
+    USB_TX_MODES,   ///< Number of choices, not a choice.
 };
 
 /**

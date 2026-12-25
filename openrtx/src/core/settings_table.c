@@ -302,7 +302,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_NOISE_SQL] = NUM("noise_sql", NOISE_SQL_LEVEL_MIN,
                               NOISE_SQL_LEVEL_MAX),
     [SETTING_GPX_LOG] = NUM("gpx_log", 0, GPX_LOG_MODES - 1),
-    [SETTING_USB_SOUND_TX] = FLAG("usb_sound_tx"),
+    [SETTING_USB_SOUND_TX] = NUM("usb_sound_tx", 0, USB_TX_MODES - 1),
 };
 // clang-format on
 
