@@ -500,11 +500,15 @@ Most important first; the same list closes the plan review.
 - [x] radio: flashed `v0.2-1649-g314d6a3e` with `radio_tool` (approved);
   `ping`, `nvm` (5 areas as expected), `memory`: peak heap 23 040 B in FM,
   64 000 B after DMR (DMR ≈ 41 KB)
-- [ ] radio: `backup --verify` fails after 20-50 s: the radio restarts
-  about once a minute, also idle (see Resume here)
+- [ ] radio: the original restart and backup timeout are still pending
+  verification; the fast-backup fix now removes the PC-side 50 ms timeout
 - [x] host link reads about 10 kB/s: a 16 MB backup takes about 27 min.
   The PC side (pyserial read timeout of 50 ms per read) is the first
   suspect
+- [x] scripts: pipelined NVM reads and writes, streaming CRC and SLIP
+  decoding, faster USB writes (`6f60ac54`)
+- [ ] radio: run `backup --verify` with the fast-backup script and then
+  with the flashed firmware; restore only with explicit approval
 - [x] drivers: the 5 W `openrtx_mduv3x0` did not build since `4a02ac7c`
   (APC constants inside the Plus `#ifdef`): `fixup!` commit `a4d78276`,
   to squash
