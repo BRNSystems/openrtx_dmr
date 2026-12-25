@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "core/battery.h"
 #include "core/dcs.h"
 #include "core/rssi.h"
 #include "interfaces/platform.h"
@@ -663,7 +664,8 @@ static void _ui_drawTxStatus(const point_t meterPos, const uint16_t meterWidth)
         return;
 
     const uint32_t mw = rtx_txPower();
-    const uint16_t mv = platform_getVbat();
+    const uint16_t mv = battery_trim(platform_getVbat(),
+                                     last_state.settings.vbatTrim);
     const uint32_t s = txMs / 1000;
     const uint16_t limit = txstatus_timerS(last_state.settings.tx_timer);
     char pwr[12];

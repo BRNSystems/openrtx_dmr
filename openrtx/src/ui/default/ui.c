@@ -306,6 +306,7 @@ extern void _ui_drawSettingsDMR(ui_state_t* ui_state);
 #endif
 extern void _ui_drawSettingsVoicePrompts(ui_state_t* ui_state);
 extern void _ui_drawSettingsReset2Defaults(ui_state_t* ui_state);
+extern void _ui_drawSettingsBootloader(const ui_state_t *ui_state);
 #ifdef CONFIG_USB_MTP
 extern void _ui_drawSettingsUsbFiles(void);
 #endif
@@ -387,7 +388,10 @@ const char *settings_items[] =
 #endif
     "Accessibility",
     "Save Settings",
-    "Default Settings"
+    "Default Settings",
+#ifdef CONFIG_BOOTLOADER_ENTRY
+    "Bootloader",
+#endif
 };
 
 const char *display_items[] =
@@ -405,6 +409,7 @@ const char *display_items[] =
 #ifdef CONFIG_FILE_BROWSER
     "Text scroll",
 #endif
+    "Battery trim",
 };
 
 #ifdef CONFIG_GPS
@@ -646,6 +651,7 @@ const char *backup_restore_items[] =
 const char *info_items[] =
 {
     "",
+    "Built",
     "Bat. Voltage",
     "Bat. Charge",
     "RSSI",
@@ -2447,6 +2453,10 @@ static void _ui_menuBack(uint8_t prev_state)
 
 // Settings > Save Settings was pressed: saved by ui_flushSettings()
 static bool saveAsked;
+#ifdef CONFIG_BOOTLOADER_ENTRY
+// Settings > Bootloader was confirmed: done by ui_flushSettings()
+static bool bootloaderAsked;
+#endif
 
 #ifdef CONFIG_USB_MTP
 /*
@@ -4619,6 +4629,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         case S_RESET2DEFAULTS:
                             state.ui_screen = SETTINGS_RESET2DEFAULTS;
                             break;
+#ifdef CONFIG_BOOTLOADER_ENTRY
+                        case S_BOOTLOADER:
+                            state.ui_screen = SETTINGS_BOOTLOADER;
+                            break;
+#endif
                         default:
                             state.ui_screen = MENU_SETTINGS;
                     }
@@ -4902,6 +4917,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             _ui_stepTuning(TUNE_TEXT_SCROLL, -1);
                             break;
 #endif
+                        case D_BATTERY_TRIM:
+                            if (state.settings.vbatTrim > BATTERY_TRIM_MIN)
+                                state.settings.vbatTrim--;
+                            break;
                         default:
                             state.ui_screen = SETTINGS_DISPLAY;
                     }
@@ -4940,6 +4959,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             _ui_stepTuning(TUNE_TEXT_SCROLL, 1);
                             break;
 #endif
+                        case D_BATTERY_TRIM:
+                            if (state.settings.vbatTrim < BATTERY_TRIM_MAX)
+                                state.settings.vbatTrim++;
+                            break;
                         default:
                             state.ui_screen = SETTINGS_DISPLAY;
                     }
@@ -6339,6 +6362,20 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                     }
                 }
                 break;
+#ifdef CONFIG_BOOTLOADER_ENTRY
+            // Two Enters, as for the defaults; ui_flushSettings() restarts
+            case SETTINGS_BOOTLOADER:
+                if (msg.keys & KEY_ESC) {
+                    ui_state.edit_mode = false;
+                    _ui_menuBack(MENU_SETTINGS);
+                } else if ((msg.keys & KEY_ENTER) && !ui_state.edit_mode) {
+                    ui_state.edit_mode = true;
+                } else if (msg.keys & KEY_ENTER) {
+                    ui_state.edit_mode = false;
+                    bootloaderAsked = true;
+                }
+                break;
+#endif
         }
 
         // Enable Tx only if in MAIN_VFO or MAIN_MEM states
@@ -6545,6 +6582,14 @@ void ui_flushSettings(void)
         saveAsked = false;
         state_saveSettingsNow(vfo);
     }
+#ifdef CONFIG_BOOTLOADER_ENTRY
+    // Settings kept, then the restart; it returns only if that failed
+    if (bootloaderAsked && !platform_getPttStatus() && !rtx_isTransmitting()) {
+        bootloaderAsked = false;
+        state_saveSettingsNow(vfo);
+        platform_rebootToBootloader();
+    }
+#endif
 #ifdef CONFIG_USB_MTP
     if (usbFilesSync != USB_SYNC_NONE) {
         _ui_usbFilesSync(vfo);
@@ -6771,6 +6816,11 @@ bool ui_updateGUI()
         case SETTINGS_RESET2DEFAULTS:
             _ui_drawSettingsReset2Defaults(&ui_state);
             break;
+#ifdef CONFIG_BOOTLOADER_ENTRY
+        case SETTINGS_BOOTLOADER:
+            _ui_drawSettingsBootloader(&ui_state);
+            break;
+#endif
 #ifdef CONFIG_USB_MTP
         // Files shown to the PC
         case SETTINGS_USB_FILES:

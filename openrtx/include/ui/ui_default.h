@@ -89,6 +89,9 @@ enum uiScreen
 #endif
     SETTINGS_ACCESSIBILITY,
     SETTINGS_RESET2DEFAULTS,
+#ifdef CONFIG_BOOTLOADER_ENTRY
+    SETTINGS_BOOTLOADER,
+#endif
 #ifdef CONFIG_BAND_SCOPE
     BAND_SCOPE,
 #endif
@@ -251,6 +254,9 @@ enum settingsItems
     S_ACCESSIBILITY,
     S_SAVE,
     S_RESET2DEFAULTS,
+#ifdef CONFIG_BOOTLOADER_ENTRY
+    S_BOOTLOADER,
+#endif
 };
 
 #if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
@@ -299,6 +305,7 @@ enum displayItems
 #ifdef CONFIG_FILE_BROWSER
     D_TEXT_SCROLL,
 #endif
+    D_BATTERY_TRIM,
 };
 
 #ifdef CONFIG_GPS
