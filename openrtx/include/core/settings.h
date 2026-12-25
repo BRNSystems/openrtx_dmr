@@ -323,7 +323,8 @@ typedef struct
     uint8_t audioRate      : 1,          // enum audioRate, WAV and USB sound
             pttText        : 1,          // enum pttText, text modes' PTT
             sstvTxMode     : 2,          // enum sstv_mode, protocols/data/sstv.h
-            _reservedAu1   : 4;
+            recWavFormat   : 2,          // enum recWavFormat, WAV encoding
+            _reservedAu1   : 2;
 }
 __attribute__((packed)) settings_t;
 
@@ -390,16 +391,29 @@ enum recDir
 };
 
 /**
- * Format of a raw source of the voice recorder (FM, microphone): the
- * REC_FORMAT_ of core/rec_file.h less one.
+ * Format of a raw source of the voice recorder (FM, microphone). A WAV is
+ * stored in the encoding of settings_t.recWavFormat. The old mu-law choice
+ * remains available to preserve saved settings.
  */
 enum recFormatChoice
 {
     REC_CHOICE_CODEC2 = 0, // Codec2 3200
     REC_CHOICE_AMBE,       // AMBE+2
-    REC_CHOICE_PCM,        // WAV, 16-bit PCM
-    REC_CHOICE_ULAW,       // WAV, mu-law
+    REC_CHOICE_WAV,        // WAV, settings_t.recWavFormat
+    REC_CHOICE_ULAW,       // Legacy WAV mu-law
     REC_CHOICES,
+};
+
+/**
+ * Sample encoding of WAV recordings, settings_t.recWavFormat,
+ * docs/specs/audio-formats.md.
+ */
+enum recWavFormat
+{
+    REC_WAV_PCM = 0, ///< 16-bit PCM.
+    REC_WAV_ADPCM,   ///< 4-bit IMA ADPCM.
+    REC_WAV_ULAW,    ///< 8-bit G.711 mu-law.
+    REC_WAV_FORMATS, ///< Number of choices, not a choice.
 };
 
 /**

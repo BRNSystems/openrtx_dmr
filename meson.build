@@ -489,6 +489,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/channel_text.c',
              'openrtx/src/core/hostlink_config.c',
              'openrtx/src/core/rec_file.c',
+             'openrtx/src/core/ima_adpcm.c',
              'openrtx/src/core/rec_queue.c',
              'openrtx/src/core/audio_loop.c',
              'openrtx/src/core/audio_rate.cpp',
@@ -661,6 +662,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/protocols/data/sms_history_file.c',
                'openrtx/src/core/userdb.c',
                'openrtx/src/core/rec_file.c',
+               'openrtx/src/core/ima_adpcm.c',
                'openrtx/src/core/rec_queue.c',
                'openrtx/src/core/audio_loop.c',
                'openrtx/src/core/audio_rate.cpp',
@@ -1799,6 +1801,10 @@ rec_file_test = executable('rec_file_test',
                            sources : unit_test_src + ['tests/unit/rec_file.cpp'],
                            kwargs  : unit_test_opts)
 
+ima_adpcm_test = executable('ima_adpcm_test',
+                            sources : unit_test_src + ['tests/unit/ima_adpcm.cpp'],
+                            kwargs  : unit_test_opts)
+
 rec_queue_test = executable('rec_queue_test',
                             sources : unit_test_src + ['tests/unit/rec_queue.cpp'],
                             kwargs  : unit_test_opts)
@@ -2137,6 +2143,7 @@ test('Text Edit Test', text_edit_test)
 test('File Browser Test', file_browser_test)
 test('Log Test', log_test)
 test('Recording File Test', rec_file_test)
+test('IMA ADPCM Test', ima_adpcm_test)
 test('Recorder Queue Test', rec_queue_test)
 test('Host Link FS Test', hostlink_fs_test)
 test('Codeplug File Test', cps_fs_test)

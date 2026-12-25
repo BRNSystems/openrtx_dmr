@@ -604,17 +604,18 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                 "Format of FM recordings. M17 and DMR are "
                                 "always stored as received, never "
                                 "re-encoded. Codec2 can be sent in M17, "
-                                "AMBE+2 in DMR; WAV plays on a PC.",
+                                "AMBE+2 in DMR; WAV plays on a PC, in the "
+                                "WAV format setting.",
                                 "Codec2|AMBE+2|WAV|WAV ulaw"),
     [SETTING_REC_MEMO_FORMAT] = H(RC "Mic format",
                                   "Format of microphone memos. Codec2 can "
                                   "be sent in M17, AMBE+2 in DMR; WAV plays "
-                                  "on a PC.",
+                                  "on a PC, in the WAV format setting.",
                                   "Codec2|AMBE+2|WAV|WAV ulaw"),
     [SETTING_REC_FM_TX] = H(RC "FM TX rec",
                             "Sends FM transmit audio through the "
                             "processor so own FM overs can be recorded, "
-                            "as WAV (WAV ulaw if FM format is a codec). "
+                            "as WAV, also when FM format is a codec. "
                             "FM mic gain still sets the level.",
                             "Off|On"),
     [SETTING_REC_RX_STOPS_PLAY] =
@@ -772,6 +773,14 @@ static const struct settingHelp help[SETTING_COUNT] = {
                              "their own rate; other rates are refused. "
                              "16 kHz doubles the size of WAV files.",
                              "8 kHz|16 kHz"),
+    [SETTING_REC_WAV_FORMAT] = H(RC "WAV format",
+                                 "How WAV recordings store the sound. "
+                                 "16-bit is full quality; ADPCM is a "
+                                 "quarter of the size, mu-law half, both "
+                                 "close to it for speech. Playback reads "
+                                 "all three; the USB sound card stays "
+                                 "16-bit.",
+                                 "16-bit|ADPCM|mu-law"),
     [SETTING_FILE_RX] = H(XF "File receive",
                           "On: files sent to this radio's DMR ID are saved "
                           "in /inbox, and the radio answers each chunk, "

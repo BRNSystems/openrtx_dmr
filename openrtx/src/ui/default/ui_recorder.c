@@ -84,6 +84,7 @@ const uint16_t ui_recorderSettings[] = {
     SETTING_REC_HANG,
     SETTING_REC_MIN_FREE,
     SETTING_AUDIO_RATE,
+    SETTING_REC_WAV_FORMAT,
 };
 
 const uint8_t ui_recorderSettingsNum = ARRAY_SIZE(ui_recorderSettings);
@@ -355,7 +356,7 @@ static const char *stateName(const struct recorderStatus *st)
 static uint8_t nextFormat(void)
 {
     if (rs->source == RECORDER_SOURCE_MIC)
-        return state.settings.recMemoFormat + 1;
+        return recorder_rawFormat(true);
 
     switch (last_state.channel.mode) {
         case OPMODE_M17:
@@ -364,7 +365,7 @@ static uint8_t nextFormat(void)
         case OPMODE_DMR:
             return REC_FORMAT_AMBE;
         default:
-            return state.settings.recFmFormat + 1;
+            return recorder_rawFormat(false);
     }
 }
 

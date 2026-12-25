@@ -30,6 +30,7 @@ extern "C" {
 #define REC_RATE_16K 16000     ///< Rate of a wide band WAV file.
 #define REC_HEADER_MAX 256     ///< Bytes read to find the frames.
 #define REC_WAV_RIFF_OFS 4     ///< Offset of the RIFF size of a WAV.
+#define REC_WAV_FACT_OFS 48    ///< Offset of the sample count, IMA ADPCM.
 #define REC_DIR "/rec"         ///< Directory of the recordings.
 #define REC_NAME_SIZE 32       ///< Bytes of a file name, NUL included.
 #define REC_PATH_SIZE 40       ///< Bytes of a path in REC_DIR, NUL included.
@@ -44,6 +45,7 @@ enum recFormat {
     REC_FORMAT_AMBE = 2,   ///< AMBE+2 DMR voice frame, 9 bytes.
     REC_FORMAT_PCM = 3,    ///< WAV, 16-bit PCM, 320 bytes.
     REC_FORMAT_ULAW = 4,   ///< WAV, G.711 mu-law, 160 bytes.
+    REC_FORMAT_ADPCM = 5,  ///< WAV, IMA ADPCM, a block of 84 bytes.
 };
 
 /**
@@ -121,15 +123,26 @@ void recFile_wavSizes(const struct recHeader *hdr, uint8_t *riff,
                       uint8_t *data);
 
 /**
+ * The sample count of the fact chunk of a compressed WAV format, at
+ * REC_WAV_FACT_OFS, for dataBytes of frames.
+ *
+ * @param hdr: the header, its format and dataBytes set.
+ * @param fact: the count, 4 bytes little-endian.
+ * @return false for a format without a fact chunk, fact untouched.
+ */
+bool recFile_wavFact(const struct recHeader *hdr, uint8_t *fact);
+
+/**
  * Read a header: a recorder header, or a WAV file of 8 or 16 kHz mono
- * 16-bit PCM or mu-law, other rates refused (from the recorder, or from a
- * PC: without "orvr" chunk its fields are 0) whose samples start within
- * REC_HEADER_MAX bytes.
+ * 16-bit PCM, mu-law or IMA ADPCM in blocks of 84 bytes, other rates and
+ * block sizes refused (from the recorder, or from a PC: without "orvr"
+ * chunk its fields are 0) whose samples start within REC_HEADER_MAX bytes.
  *
  * @param buf: the start of the file.
  * @param len: bytes in buf.
  * @param hdr: the header read.
- * @return 0, -EPROTONOSUPPORT for a WAV file of another sample rate, or
+ * @return 0, -EPROTONOSUPPORT for a WAV file of another sample rate or
+ * ADPCM block size, or
  * -EINVAL if buf does not start with a header this firmware plays.
  */
 int recFile_parseHeader(const uint8_t *buf, const size_t len,
@@ -175,7 +188,8 @@ uint8_t recFile_ulawEncode(int16_t sample);
 int16_t recFile_ulawDecode(uint8_t code);
 
 /**
- * Pack 16-bit samples as a frame of a WAV format.
+ * Pack 16-bit samples as a frame of a WAV format of one sample a byte or
+ * two; IMA ADPCM frames come from core/ima_adpcm.h.
  *
  * @param format: REC_FORMAT_PCM (little-endian) or REC_FORMAT_ULAW.
  * @param samples: the samples.
@@ -187,7 +201,7 @@ size_t recFile_packWav(const uint8_t format, const int16_t *samples,
                        const size_t count, uint8_t *frame);
 
 /**
- * Unpack a frame of a WAV format into 16-bit samples.
+ * Unpack a frame of PCM or mu-law into 16-bit samples.
  *
  * @param format: REC_FORMAT_PCM (little-endian) or REC_FORMAT_ULAW.
  * @param frame: the frame.

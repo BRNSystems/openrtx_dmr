@@ -11,6 +11,8 @@
 #include <cstring>
 
 #include "core/rec_file.h"
+#include "core/recorder.h"
+#include "core/state.h"
 #include "rtx/rtx.h"
 
 static struct recHeader dmrHeader()
@@ -362,4 +364,114 @@ TEST_CASE("G.711 mu-law", "[recorder][file][wav]")
         const int err = (back > v) ? back - v : v - back;
         REQUIRE(err <= ((v < 0 ? -v : v) / 16) + 8);
     }
+}
+
+TEST_CASE("Recording as IMA ADPCM WAV", "[recorder][file][wav]")
+{
+    uint8_t buf[REC_HEADER_MAX];
+    struct recHeader hdr = dmrHeader();
+    hdr.format = REC_FORMAT_ADPCM;
+    hdr.mode = OPMODE_FM;
+    hdr.dataBytes = 10 * 84;
+
+    REQUIRE(recFile_isWav(REC_FORMAT_ADPCM));
+    REQUIRE(recFile_frameSize(REC_FORMAT_ADPCM) == 84);
+
+    SECTION("fmt and fact chunks")
+    {
+        hdr.rate = REC_RATE_8K;
+        const size_t size = recFile_writeHeader(&hdr, buf);
+        REQUIRE(size == 116);
+        REQUIRE(memcmp(buf + 12, "fmt ", 4) == 0);
+        REQUIRE(u32At(buf + 16) == 20);
+        REQUIRE(buf[20] == 0x11); // Format tag
+        REQUIRE(buf[22] == 1);    // Mono
+        REQUIRE(u32At(buf + 24) == 8000);
+        REQUIRE(u32At(buf + 28) == 8000 * 84 / 161);
+        REQUIRE(buf[32] == 84);  // Block align
+        REQUIRE(buf[34] == 4);   // Bits a sample
+        REQUIRE(buf[36] == 2);   // cbSize
+        REQUIRE(buf[38] == 161); // Samples a block
+        REQUIRE(memcmp(buf + 40, "fact", 4) == 0);
+        REQUIRE(u32At(buf + 44) == 4);
+        REQUIRE(u32At(buf + REC_WAV_FACT_OFS) == 10 * 161);
+        REQUIRE(memcmp(buf + 108, "data", 4) == 0);
+        REQUIRE(u32At(buf + 112) == 840);
+        REQUIRE(u32At(buf + REC_WAV_RIFF_OFS) == 116 - 8 + 840);
+
+        struct recHeader back;
+        REQUIRE(recFile_parseHeader(buf, size, &back) == 0);
+        REQUIRE(back.format == REC_FORMAT_ADPCM);
+        REQUIRE(back.rate == REC_RATE_8K);
+        REQUIRE(back.headerSize == 116);
+        REQUIRE(back.frequency == hdr.frequency);
+        REQUIRE(recFile_frameCount(&back, size + 840) == 10);
+    }
+
+    SECTION("The sizes patched at the end")
+    {
+        hdr.rate = REC_RATE_16K;
+        const size_t size = recFile_writeHeader(&hdr, buf);
+        hdr.headerSize = (uint16_t)size;
+        hdr.dataBytes = 84 * 1000 + 50;
+        uint8_t riff[4];
+        uint8_t data[4];
+        uint8_t fact[4];
+        recFile_wavSizes(&hdr, riff, data);
+        REQUIRE(recFile_wavFact(&hdr, fact));
+        REQUIRE(u32At(fact) == 1000 * 161);
+        REQUIRE(u32At(data) == 84 * 1000 + 50);
+        REQUIRE(u32At(buf + 28) == 16000 * 84 / 161);
+
+        hdr.format = REC_FORMAT_PCM;
+        REQUIRE_FALSE(recFile_wavFact(&hdr, fact));
+    }
+
+    SECTION("Other block sizes are refused, as such")
+    {
+        const size_t size = recFile_writeHeader(&hdr, buf);
+        struct recHeader back;
+
+        buf[32] = 0; // Block align 256, as sox writes
+        buf[33] = 1;
+        REQUIRE(recFile_parseHeader(buf, size, &back) == -EPROTONOSUPPORT);
+        buf[32] = 84;
+        buf[33] = 0;
+        buf[38] = 0xF9; // 505 samples a block
+        buf[39] = 0x01;
+        REQUIRE(recFile_parseHeader(buf, size, &back) == -EPROTONOSUPPORT);
+        buf[38] = 161;
+        buf[39] = 0;
+        buf[34] = 3; // 3-bit ADPCM
+        REQUIRE(recFile_parseHeader(buf, size, &back) == -EINVAL);
+    }
+
+    SECTION("Incomplete ADPCM format extension is refused")
+    {
+        const size_t size = recFile_writeHeader(&hdr, buf);
+        struct recHeader back;
+
+        buf[36] = 0;
+        REQUIRE(recFile_parseHeader(buf, size, &back) == -EINVAL);
+    }
+
+    SECTION("Named .wav")
+    {
+        char name[REC_NAME_SIZE];
+        recFile_name(&hdr, 0, name);
+        REQUIRE(strcmp(name + strlen(name) - 4, ".wav") == 0);
+    }
+}
+
+TEST_CASE("Recording format preserves legacy mu-law settings", "[recorder]")
+{
+    state.settings.recMemoFormat = REC_CHOICE_ULAW;
+    state.settings.recFmFormat = REC_CHOICE_WAV;
+    state.settings.recWavFormat = REC_WAV_ADPCM;
+    REQUIRE(recorder_rawFormat(true) == REC_FORMAT_ULAW);
+    REQUIRE(recorder_rawFormat(false) == REC_FORMAT_ADPCM);
+
+    state.settings.recWavFormat = REC_WAV_PCM;
+    REQUIRE(recorder_rawFormat(true) == REC_FORMAT_ULAW);
+    REQUIRE(recorder_rawFormat(false) == REC_FORMAT_PCM);
 }

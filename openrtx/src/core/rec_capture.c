@@ -5,12 +5,30 @@
  */
 
 #include <errno.h>
+#include <stdlib.h>
 #include "core/audio_loop.h"
+#include "core/ima_adpcm.h"
 #include "core/rec_capture.h"
 #include "core/rec_file.h"
 
 static recCaptureFn captureFn;
+static struct imaAdpcm *adpcm;
 static uint8_t captureFormat;
+
+/*
+ * ADPCM blocks hold 161 samples: each block of the loop completes at most
+ * one, sometimes none.
+ */
+static void handOverAdpcm(const int16_t *samples, const size_t count)
+{
+    size_t done = 0;
+
+    while (done < count) {
+        done += imaAdpcm_encode(adpcm, samples + done, count - done);
+        if (imaAdpcm_blockEnd(adpcm))
+            captureFn(adpcm->block, IMA_ADPCM_BLOCK_BYTES);
+    }
+}
 
 /*
  * Each block of the loop thread, as frames of the WAV format: a block of
@@ -35,14 +53,32 @@ int recCapture_start(const pathId path, const uint8_t format,
     if (audioLoop_running())
         return -EBUSY;
 
+    // A capture whose path closed stopped without recCapture_stop()
+    free(adpcm);
+    adpcm = NULL;
+    if (format == REC_FORMAT_ADPCM) {
+        adpcm = malloc(sizeof(*adpcm));
+        if (adpcm == NULL)
+            return -ENOMEM;
+        imaAdpcm_encodeReset(adpcm);
+    }
+
     captureFn = fn;
     captureFormat = format;
-    return audioLoop_start(path, -1, rate, handOver);
+    const int ret = audioLoop_start(path, -1, rate,
+                                    (adpcm != NULL) ? handOverAdpcm : handOver);
+    if (ret < 0) {
+        free(adpcm);
+        adpcm = NULL;
+    }
+    return ret;
 }
 
 void recCapture_stop(void)
 {
     audioLoop_stop();
+    free(adpcm);
+    adpcm = NULL;
 }
 
 bool recCapture_running(void)

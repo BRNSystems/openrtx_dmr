@@ -210,6 +210,15 @@ int recorder_txPeek(uint8_t *frame, const size_t len);
 bool recorder_fmTxSamples(int16_t *samples, size_t count);
 
 /**
+ * Format a recording of a raw source takes now: the source's format
+ * setting, a WAV in the encoding of the WAV format setting.
+ *
+ * @param mic: true for a microphone memo, false for FM received audio.
+ * @return the enum recFormat.
+ */
+uint8_t recorder_rawFormat(const bool mic);
+
+/**
  * Drop the frame recorder_txPeek() gave, once transmitted. rtx thread.
  */
 void recorder_txDrop(void);

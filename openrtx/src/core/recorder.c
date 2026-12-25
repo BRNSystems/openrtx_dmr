@@ -10,6 +10,7 @@
 #include "core/datetime.h"
 #include "core/audio_stream.h"
 #include "core/fs.h"
+#include "core/ima_adpcm.h"
 #include "core/memory_profiling.h"
 #include "core/rec_capture.h"
 #include "core/audio_rate.h"
@@ -47,6 +48,8 @@
 #define SEND_WAV_FRAMES 12  ///< WAV frames read ahead, 240 ms, FM.
 #define SEND_FRAME_MAX 9    ///< Largest codec frame sent: AMBE+2.
 #define SEND_STALL_MS 1500  ///< A send no OpMode takes from is stopped.
+#define TX_GAP_MS 100       ///< FM TX audio pause that starts a new over.
+#define PLAY_STAGE_BLOCKS 2 ///< ADPCM blocks a 20 ms stream block needs.
 
 /**
  * The vocoder a playback or an encoder uses.
@@ -74,6 +77,8 @@ struct playback {
     struct recHeader hdr;                           ///< Its header.
     uint8_t buf[PLAY_CHUNK_FRAMES * REC_FRAME_MAX]; ///< Frames read.
     stream_sample_t wav[REC_FRAME_SAMPLES * 4];     ///< WAV output.
+    struct imaAdpcm adpcm;                          ///< ADPCM decoder.
+    uint8_t stage[PLAY_STAGE_BLOCKS][IMA_ADPCM_BLOCK_BYTES]; ///< Its blocks.
     size_t bufFrames;                               ///< Frames in buf.
     size_t bufNext;                                 ///< Next frame of buf.
     streamId stream;                                ///< WAV output.
@@ -94,6 +99,10 @@ struct send {
     long long lastTake;  ///< Frame last taken, ms.
     uint8_t *ring;       ///< Frames read ahead, on the heap while sending.
     struct audioDecimator *dec; ///< 16 kHz file to 8 kHz, or NULL.
+    struct imaAdpcm adpcm;      ///< ADPCM decoder, audio loop thread.
+    uint8_t frame[REC_FRAME_MAX]; ///< File frame scratch.
+    int16_t wide[REC_FRAME_SAMPLES]; ///< Wideband sample scratch.
+    bool adpcmLoaded;           ///< Current block remains in the ring.
     uint16_t frameSize;  ///< Bytes of a frame.
     uint16_t rate;       ///< Sample rate of the file, Hz.
     uint8_t slots;       ///< Frames the ring holds.
@@ -117,8 +126,10 @@ struct recorder {
     struct recorderStatus status; ///< Status, under mutex.
     struct recHeader hdr;         ///< Header of the file written.
     struct recCall encCall;       ///< Call of the encoder's frames.
+    struct imaAdpcm txAdpcm;      ///< ADPCM encoder of own FM overs.
+    long long txBlockAt;          ///< Last own FM TX block, ms.
     long long lastCommit;         ///< File last committed, ms.
-    uint32_t frameAcc;            ///< Status frames, remainder of 8 kHz.
+    uint32_t frameAcc;            ///< Fractional status frame numerator.
     long long lastSpaceCheck;     ///< Free space last checked, ms.
     long long encRetryAt;         ///< Encoder start retry time, ms.
     long long sqlClosedAt;        ///< FM squelch closed since, ms.
@@ -175,18 +186,23 @@ uint32_t recorder_minFree(const uint8_t index)
 }
 
 /*
- * Count a frame of 160 samples at a rate in the status, whose frames are
- * those of 8 kHz, 20 ms: two of 16 kHz make one. Under mutex.
+ * Count samples in the status, whose frames are 20 ms at 8 kHz. Under mutex.
  */
-static void countFrame(const uint16_t rate)
+static void countSamples(const uint16_t rate, const size_t samples)
 {
     const uint32_t hz = (rate != 0) ? rate : REC_RATE_8K;
+    const uint32_t frame = hz * REC_FRAME_SAMPLES;
 
-    rec->frameAcc += REC_RATE_8K;
-    if (rec->frameAcc >= hz) {
-        rec->frameAcc -= hz;
+    rec->frameAcc += samples * REC_RATE_8K;
+    while (rec->frameAcc >= frame) {
+        rec->frameAcc -= frame;
         rec->status.frames++;
     }
+}
+
+static void countFrame(const uint16_t rate)
+{
+    countSamples(rate, REC_FRAME_SAMPLES);
 }
 
 /*
@@ -314,6 +330,7 @@ static int patchWavSizes(void)
 {
     uint8_t riff[4];
     uint8_t data[4];
+    uint8_t fact[4];
     int ret = 0;
 
     if (!recFile_isWav(rec->hdr.format))
@@ -331,6 +348,13 @@ static int patchWavSizes(void)
     if (ret == 0)
         ret = (fs_write(rec->file, data, sizeof(data)) == sizeof(data)) ? 0 :
                                                                           -EIO;
+    if ((ret == 0) && recFile_wavFact(&rec->hdr, fact)) {
+        ret = fs_seek(rec->file, REC_WAV_FACT_OFS);
+        if (ret == 0)
+            ret = (fs_write(rec->file, fact, sizeof(fact)) == sizeof(fact)) ?
+                      0 :
+                      -EIO;
+    }
     if (ret == 0)
         ret = fs_seek(rec->file, rec->hdr.headerSize + rec->dataBytes);
 
@@ -427,7 +451,9 @@ static void writeFrame(const struct recRecord *r)
 
     rec->dataBytes += r->len;
     pthread_mutex_lock(&rec->mutex);
-    countFrame(rec->hdr.rate);
+    countSamples(rec->hdr.rate, rec->hdr.format == REC_FORMAT_ADPCM ?
+                                    IMA_ADPCM_BLOCK_SAMPLES :
+                                    REC_FRAME_SAMPLES);
     pthread_mutex_unlock(&rec->mutex);
 }
 
@@ -594,13 +620,53 @@ static bool txWanted(void)
  * format of the source's setting: Codec2 (codec_*), AMBE+2 (dmrCodec_*
  * with ambe_ops) or WAV (rec_capture). Started and stopped under vocMutex.
  */
-static uint8_t encoderFormat(const uint8_t kind)
+static uint8_t wavFormat(void)
+{
+    switch (state.settings.recWavFormat) {
+        case REC_WAV_ADPCM:
+            return REC_FORMAT_ADPCM;
+        case REC_WAV_ULAW:
+            return REC_FORMAT_ULAW;
+        default:
+            return REC_FORMAT_PCM;
+    }
+}
+
+uint8_t recorder_rawFormat(const bool mic)
 {
     const settings_t *s = &state.settings;
-    const uint8_t choice = (kind == ENC_MIC) ? s->recMemoFormat :
-                                               s->recFmFormat;
+    const uint8_t choice = mic ? s->recMemoFormat : s->recFmFormat;
 
-    return choice + REC_FORMAT_CODEC2;
+    switch (choice) {
+        case REC_CHOICE_CODEC2:
+            return REC_FORMAT_CODEC2;
+        case REC_CHOICE_AMBE:
+            return REC_FORMAT_AMBE;
+        case REC_CHOICE_ULAW:
+            return REC_FORMAT_ULAW;
+        default:
+            return wavFormat();
+    }
+}
+
+static uint8_t encoderFormat(const uint8_t kind)
+{
+    return recorder_rawFormat(kind == ENC_MIC);
+}
+
+/*
+ * Samples to ADPCM blocks, each queued once full.
+ */
+static void queueAdpcm(struct imaAdpcm *enc, const struct recCall *call,
+                       const int16_t *samples, const size_t count)
+{
+    size_t done = 0;
+
+    while (done < count) {
+        done += imaAdpcm_encode(enc, samples + done, count - done);
+        if (imaAdpcm_blockEnd(enc))
+            queueFrame(call, enc->block);
+    }
 }
 
 void recorder_fmTxBlock(const int16_t *samples, size_t count)
@@ -616,10 +682,20 @@ void recorder_fmTxBlock(const int16_t *samples, size_t count)
     call.flags = REC_FLAG_TX;
     call.format = encoderFormat(ENC_FM);
     if (!recFile_isWav(call.format))
-        call.format = REC_FORMAT_ULAW;
+        call.format = wavFormat();
 
-    recFile_packWav(call.format, samples, count, frame);
-    queueFrame(&call, frame);
+    if (call.format != REC_FORMAT_ADPCM) {
+        recFile_packWav(call.format, samples, count, frame);
+        queueFrame(&call, frame);
+        return;
+    }
+
+    // A new over starts with a new block, not with the end of the last
+    const long long now = getTick();
+    if ((now - rec->txBlockAt) > TX_GAP_MS)
+        imaAdpcm_encodeReset(&rec->txAdpcm);
+    rec->txBlockAt = now;
+    queueAdpcm(&rec->txAdpcm, &call, samples, count);
 }
 
 /*
@@ -638,6 +714,7 @@ static bool encoderFree(const uint8_t format, const uint8_t opMode)
 #endif
         case REC_FORMAT_PCM:
         case REC_FORMAT_ULAW:
+        case REC_FORMAT_ADPCM:
             return true;
         default:
             return false;
@@ -919,6 +996,7 @@ static bool startWav(struct playback *p)
     const uint32_t rate = (p->hdr.rate != 0) ? p->hdr.rate : REC_RATE_8K;
 
     p->blockFrames = (uint8_t)(rate / REC_RATE_8K);
+    imaAdpcm_decodeReset(&p->adpcm);
     memset(p->wav, 0, sizeof(p->wav));
     p->stream = audioStream_start(p->path, p->wav,
                                   p->blockFrames * REC_FRAME_SAMPLES * 2, rate,
@@ -1133,6 +1211,79 @@ static const uint8_t *nextWavFrame(struct playback *p)
 }
 
 /*
+ * Copy, outside vocMutex, the ADPCM blocks the next count samples need
+ * beyond what is left of the loaded one: at most PLAY_STAGE_BLOCKS, as a
+ * block holds more than a frame. Returns the samples there will be.
+ */
+static size_t stageAdpcm(struct playback *p, uint8_t *staged,
+                         const size_t count)
+{
+    size_t have = IMA_ADPCM_BLOCK_SAMPLES - p->adpcm.next;
+
+    *staged = 0;
+    while ((have < count) && (*staged < PLAY_STAGE_BLOCKS)) {
+        const uint8_t *block = nextWavFrame(p);
+        if (block == NULL)
+            break;
+        memcpy(p->stage[(*staged)++], block, IMA_ADPCM_BLOCK_BYTES);
+        have += IMA_ADPCM_BLOCK_SAMPLES;
+    }
+
+    return (have < count) ? have : count;
+}
+
+static void decodeAdpcm(struct playback *p, stream_sample_t *out,
+                        const size_t count)
+{
+    size_t done = 0;
+    uint8_t next = 0;
+
+    while (done < count) {
+        if (imaAdpcm_blockEnd(&p->adpcm))
+            imaAdpcm_load(&p->adpcm, p->stage[next++]);
+        done += imaAdpcm_decode(&p->adpcm, out + done, count - done);
+    }
+}
+
+/*
+ * One 20 ms block of an ADPCM WAV: whole blocks of the file are no frames
+ * of 160 samples, so it is decoded as a stream.
+ */
+static bool feedAdpcm(struct playback *p, const bool paused)
+{
+    const size_t want = p->blockFrames * REC_FRAME_SAMPLES;
+    uint8_t staged = 0;
+    size_t count = 0;
+
+    if (!paused) {
+        count = stageAdpcm(p, &staged, want);
+        if (count == 0)
+            return false;
+    }
+
+    pthread_mutex_lock(&rec->vocMutex);
+    const streamId id = p->stream;
+    stream_sample_t *out = NULL;
+    if (p->vocoder == VOC_WAV)
+        out = outputStream_getIdleBuffer(id);
+    if (out == NULL) {
+        pthread_mutex_unlock(&rec->vocMutex);
+        return false;
+    }
+    decodeAdpcm(p, out, count);
+    memset(out + count, 0, (want - count) * sizeof(stream_sample_t));
+    pthread_mutex_unlock(&rec->vocMutex);
+
+    if (count > 0) {
+        pthread_mutex_lock(&rec->mutex);
+        countSamples(p->hdr.rate, count);
+        pthread_mutex_unlock(&rec->mutex);
+    }
+
+    return outputStream_sync(id, true);
+}
+
+/*
  * One 20 ms block of a WAV, one frame at 8 kHz and two at 16 kHz, to the
  * idle half of the stream, silence while paused or where the file ends;
  * blocks until the stream wants the next. Returns false when the playback
@@ -1142,6 +1293,9 @@ static bool feedWav(struct playback *p, const bool paused)
 {
     const uint8_t *frames[2] = { NULL, NULL };
     uint8_t played = 0;
+
+    if (p->hdr.format == REC_FORMAT_ADPCM)
+        return feedAdpcm(p, paused);
 
     if (!paused) {
         for (uint8_t i = 0; i < p->blockFrames; i++) {
@@ -1411,6 +1565,8 @@ static void startSend(const char *path)
     }
 
     sd->format = hdr.format;
+    imaAdpcm_decodeReset(&sd->adpcm);
+    sd->adpcmLoaded = false;
     sd->head = 0;
     sd->count = 0;
     sd->eof = false;
@@ -1810,15 +1966,10 @@ int recorder_txPeek(uint8_t *frame, const size_t len)
 }
 
 /*
- * A frame of a 16 kHz file, to half as many samples at 8 kHz.
+ * 160 samples of a 16 kHz file, to half as many at 8 kHz.
  */
-static void decimateFrame(const uint8_t format, const uint8_t *frame,
-                          int16_t *out)
+static void decimateFrame(int16_t *wide, int16_t *out)
 {
-    int16_t wide[REC_FRAME_SAMPLES];
-
-    recFile_unpackWav(format, frame, REC_FRAME_SAMPLES, wide);
-
     // The send may end under the audio loop: its decimator goes under mutex
     pthread_mutex_lock(&rec->mutex);
     struct audioDecimator *dec = rec->send.dec;
@@ -1829,34 +1980,84 @@ static void decimateFrame(const uint8_t format, const uint8_t *frame,
     pthread_mutex_unlock(&rec->mutex);
 }
 
+/*
+ * The next file frame of a send, taken from the ring.
+ */
+static int takeSendFrame(uint8_t *frame, const size_t len)
+{
+    const int ret = recorder_txPeek(frame, len);
+
+    if (ret == 0)
+        recorder_txDrop();
+    return ret;
+}
+
+/*
+ * The next 160 samples of the WAV sent, as recorder_txPeek() returns. An
+ * ADPCM block is no frame of 160 samples: it is decoded as a stream.
+ */
+static int sendSamples(const uint8_t format, int16_t *out)
+{
+    uint8_t *frame = rec->send.frame;
+    const size_t len = recFile_frameSize(format);
+
+    if (format != REC_FORMAT_ADPCM) {
+        const int ret = takeSendFrame(frame, len);
+        if (ret == 0)
+            recFile_unpackWav(format, frame, REC_FRAME_SAMPLES, out);
+        return ret;
+    }
+
+    struct imaAdpcm *dec = &rec->send.adpcm;
+    size_t done = 0;
+    while (done < REC_FRAME_SAMPLES) {
+        if (imaAdpcm_blockEnd(dec)) {
+            if (rec->send.adpcmLoaded) {
+                recorder_txDrop();
+                rec->send.adpcmLoaded = false;
+            }
+            const int ret = recorder_txPeek(frame, len);
+            if ((ret < 0) && (done == 0))
+                return ret;
+            if (ret < 0) {
+                memset(out + done, 0,
+                       (REC_FRAME_SAMPLES - done) * sizeof(*out));
+                return 0;
+            }
+            imaAdpcm_load(dec, frame);
+            rec->send.adpcmLoaded = true;
+        }
+        done += imaAdpcm_decode(dec, out + done, REC_FRAME_SAMPLES - done);
+    }
+
+    return 0;
+}
+
 bool recorder_fmTxSamples(int16_t *samples, size_t count)
 {
-    uint8_t frame[REC_FRAME_MAX];
-
     if ((rec == NULL) || (count != REC_FRAME_SAMPLES))
         return false;
 
+    int16_t *wide = rec->send.wide;
     // Set before sending is, and kept while it is. A block of 160 samples
     // at 8 kHz is one frame, or two of a 16 kHz file.
     const uint8_t format = rec->send.format;
-    const bool wide = (rec->send.rate == REC_RATE_16K);
-    const size_t parts = wide ? 2 : 1;
+    const bool isWide = (rec->send.rate == REC_RATE_16K);
+    const size_t parts = isWide ? 2 : 1;
 
     for (size_t k = 0; k < parts; k++) {
-        const int ret = recorder_txPeek(frame, recFile_frameSize(format));
+        int16_t *dst = samples + (k * (REC_FRAME_SAMPLES / 2));
+        const int ret = sendSamples(format, isWide ? wide : samples);
         if ((ret == -EAGAIN) || ((ret < 0) && (k > 0))) {
-            memset(samples + (k * (REC_FRAME_SAMPLES / 2)), 0,
+            memset(dst, 0,
                    (count - (k * (REC_FRAME_SAMPLES / 2))) * sizeof(int16_t));
             return true;
         }
         if (ret < 0)
             return false;
 
-        recorder_txDrop();
-        if (wide)
-            decimateFrame(format, frame, samples + (k * (REC_FRAME_SAMPLES / 2)));
-        else
-            recFile_unpackWav(format, frame, count, samples);
+        if (isWide)
+            decimateFrame(wide, dst);
     }
 
     return true;
@@ -1872,7 +2073,9 @@ void recorder_txDrop(void)
     if (sd->count > 0) {
         sd->head = (sd->head + 1) % sd->slots;
         sd->count--;
-        countFrame(sd->rate);
+        countSamples(sd->rate, sd->format == REC_FORMAT_ADPCM ?
+                                   IMA_ADPCM_BLOCK_SAMPLES :
+                                   REC_FRAME_SAMPLES);
     }
     pthread_mutex_unlock(&rec->mutex);
 }

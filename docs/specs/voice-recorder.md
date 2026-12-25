@@ -27,8 +27,9 @@ format, the buffer and the thread are our own design on top of `core/fs.h`,
     `rec_memoFormat`, while the radio does not transmit.
 - **Formats** of the raw sources, chosen for each (`rec_fmFormat`,
   `rec_memoFormat`): Codec2 3200 (`.c2`, 400 B/s), AMBE+2 (`.amb`, 450 B/s,
-  where the DMR codec is free), WAV 16-bit PCM (`.wav`, 16 KB/s) or WAV
-  µ-law (`.wav`, 8 KB/s). The WAV files play on any PC. Picking the codec
+  where the DMR codec is free) or WAV (`.wav`) in the encoding of
+  `rec_wav_format`: 16-bit PCM (16 KB/s at 8 kHz), IMA ADPCM (4.2 KB/s)
+  or µ-law (8 KB/s). The WAV files play on any PC. Picking the codec
   of the digital mode you will send in (Codec2 for M17, AMBE+2 for DMR)
   makes a recording that can be sent as it is.
 - **Direction** (`rec_auto` for auto record, `rec_manualDir` for a manual
@@ -44,7 +45,8 @@ format, the buffer and the thread are our own design on top of `core/fs.h`,
   the samples) to the PWM, which feeds the HR_C6000 line input; the chip
   still pre-emphasises it, and Settings > FM > Mic gain still sets its
   level. A vocoder cannot share the microphone with the loop, so with a
-  Codec2 or AMBE+2 FM format the own overs are recorded as WAV µ-law. If
+  Codec2 or AMBE+2 FM format the own overs are recorded as WAV in the
+  `rec_wav_format` encoding. If
   the loop cannot start, the over goes microphone to transmitter as before
   and is not recorded. `CONFIG_FM_TX_MCU`: MD-UV3x0 and Linux (where the
   transmitter is the file `/tmp/tx.raw`). The deviation is to be checked
@@ -103,8 +105,8 @@ commit.
 | 0 | 4 | magic `ORVR` |
 | 4 | 1 | version, 1 |
 | 5 | 1 | header size, 48 (a reader skips what it does not know) |
-| 6 | 1 | format: 1 Codec2 3200, 2 AMBE+2 DMR voice frame, 3 PCM 16-bit, 4 µ-law |
-| 7 | 1 | frame size in bytes: 8 (Codec2), 9 (AMBE+2), 320 (PCM), 160 (µ-law); 0 for PCM, as it does not fit (read the format) |
+| 6 | 1 | format: 1 Codec2 3200, 2 AMBE+2 DMR voice frame, 3 PCM 16-bit, 4 µ-law, 5 IMA ADPCM |
+| 7 | 1 | frame size in bytes: 8 (Codec2), 9 (AMBE+2), 320 (PCM), 160 (µ-law), 84 (IMA ADPCM block, 161 samples); 0 for PCM, as it does not fit (read the format) |
 | 8 | 1 | frame length in ms, 20 |
 | 9 | 1 | mode, `enum opmode` (FM 1, DMR 2, M17 3, DMR2 10), 0 for a memo |
 | 10 | 1 | flags: bit 0 received, bit 1 own TX, bit 2 microphone memo, bit 3 manual |
@@ -117,10 +119,11 @@ commit.
 | 32 | 10 | M17 source callsign, NUL padded |
 | 42 | 6 | reserved, 0 |
 
-**WAV files** (formats 3 and 4) start with a RIFF header instead: `RIFF`
-size `WAVE`, a `fmt ` chunk (format 1 PCM or 7 µ-law, 1 channel, 8000 Hz,
-16 or 8 bits), an `orvr` chunk of 48 bytes holding the header above, then
-the `data` chunk; the frames are its samples, 20 ms each. A reader that
+**WAV files** (formats 3, 4 and 5; `docs/specs/audio-formats.md`) start
+with a RIFF header: `RIFF`, size, `WAVE`, a `fmt ` chunk (PCM, µ-law or
+IMA ADPCM, mono at 8 or 16 kHz), an optional `fact` chunk, an `orvr`
+chunk of 48 bytes holding the header above, then the `data` chunk. ADPCM
+blocks hold 161 samples; PCM and µ-law frames hold 160. A reader that
 does not know `orvr` skips it. The RIFF and `data` sizes are written again
 at each commit, so a file cut by a power loss still plays to its last
 commit.

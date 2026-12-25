@@ -234,6 +234,7 @@ static const char *const NAMES[] = {
     "file_rx",
     "ptt_text",
     "sstv_tx_mode",
+    "rec_wav_format",
 };
 
 static bool isNumber(const struct settingInfo *info)
@@ -499,4 +500,22 @@ TEST_CASE("Settings table strings and bytes", "[settings]")
     REQUIRE(settings_getData(&s, SETTING_BRIGHTNESS) == nullptr);
     REQUIRE(settings_setData(&s, SETTING_BRIGHTNESS, call, 1) == -EINVAL);
     REQUIRE(settings_setData(&s, SETTING_COUNT, call, 1) == -ENOENT);
+}
+
+TEST_CASE("WAV format uses reserved settings bits", "[settings][recorder]")
+{
+    settings_t s = {};
+    s.audioRate = 1;
+    s.pttText = 1;
+    s.sstvTxMode = 2;
+    const settings_t before = s;
+
+    s.recWavFormat = REC_WAV_ULAW;
+    const auto *oldBytes = reinterpret_cast<const uint8_t *>(&before);
+    const auto *newBytes = reinterpret_cast<const uint8_t *>(&s);
+    REQUIRE(memcmp(oldBytes, newBytes, sizeof(s) - 1) == 0);
+    REQUIRE((oldBytes[sizeof(s) - 1] ^ newBytes[sizeof(s) - 1]) == 0x20);
+    REQUIRE(s.audioRate == 1);
+    REQUIRE(s.pttText == 1);
+    REQUIRE(s.sstvTxMode == 2);
 }

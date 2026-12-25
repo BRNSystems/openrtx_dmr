@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "core/ima_adpcm.h"
 #include "core/rec_file.h"
 #include "rtx/rtx.h"
 #include <errno.h>
@@ -17,8 +18,13 @@ static const uint8_t magic[] = { 'O', 'R', 'V', 'R' };
 #define RIFF_HEAD 12      ///< "RIFF", size, "WAVE".
 #define FMT_PCM_BYTES 16  ///< fmt chunk of PCM.
 #define FMT_ULAW_BYTES 18 ///< fmt chunk of mu-law, with cbSize.
+#define FMT_IMA_BYTES 20  ///< fmt chunk of IMA ADPCM, samples a block.
+#define FACT_BYTES 4      ///< fact chunk: the sample count.
 #define WAVE_PCM 1        ///< fmt format tag, PCM.
 #define WAVE_ULAW 7       ///< fmt format tag, mu-law.
+#define WAVE_ADPCM 0x11   ///< fmt format tag, IMA ADPCM.
+#define ADPCM_BITS 4      ///< Bits of an IMA ADPCM sample.
+#define ADPCM_EXTRA 2     ///< cbSize of IMA ADPCM: samples a block.
 #define ULAW_BIAS 0x84    ///< G.711 bias.
 #define ULAW_CLIP 32635   ///< Largest magnitude before the bias.
 
@@ -66,7 +72,8 @@ static uint16_t getU16(const uint8_t *p)
 
 bool recFile_isWav(const uint8_t format)
 {
-    return (format == REC_FORMAT_PCM) || (format == REC_FORMAT_ULAW);
+    return (format == REC_FORMAT_PCM) || (format == REC_FORMAT_ULAW)
+        || (format == REC_FORMAT_ADPCM);
 }
 
 size_t recFile_frameSize(const uint8_t format)
@@ -80,6 +87,8 @@ size_t recFile_frameSize(const uint8_t format)
             return 2 * REC_FRAME_SAMPLES;
         case REC_FORMAT_ULAW:
             return REC_FRAME_SAMPLES;
+        case REC_FORMAT_ADPCM:
+            return IMA_ADPCM_BLOCK_BYTES;
         default:
             return 0;
     }
@@ -115,7 +124,58 @@ static void writeOwnHeader(const struct recHeader *hdr, uint8_t *buf)
 
 static size_t fmtBytes(const uint8_t format)
 {
-    return (format == REC_FORMAT_ULAW) ? FMT_ULAW_BYTES : FMT_PCM_BYTES;
+    switch (format) {
+        case REC_FORMAT_ULAW:
+            return FMT_ULAW_BYTES;
+        case REC_FORMAT_ADPCM:
+            return FMT_IMA_BYTES;
+        default:
+            return FMT_PCM_BYTES;
+    }
+}
+
+/*
+ * A compressed format carries a fact chunk, the number of samples, after
+ * the fmt chunk.
+ */
+static size_t factBytes(const uint8_t format)
+{
+    return (format == REC_FORMAT_ADPCM) ? (CHUNK_HEAD + FACT_BYTES) : 0;
+}
+
+/*
+ * fmt chunk body: tag, channels, rate, byte rate, block align, bits, and
+ * for formats other than PCM the size of the extra fields that follow.
+ */
+static void putFmt(uint8_t *p, const uint8_t format, const uint32_t rate)
+{
+    uint16_t tag = WAVE_PCM;
+    uint16_t align = 2;
+    uint16_t bits = 16;
+    uint32_t byteRate = rate * 2U;
+
+    if (format == REC_FORMAT_ULAW) {
+        tag = WAVE_ULAW;
+        align = 1;
+        bits = 8;
+        byteRate = rate;
+    } else if (format == REC_FORMAT_ADPCM) {
+        tag = WAVE_ADPCM;
+        align = IMA_ADPCM_BLOCK_BYTES;
+        bits = ADPCM_BITS;
+        byteRate = (rate * IMA_ADPCM_BLOCK_BYTES) / IMA_ADPCM_BLOCK_SAMPLES;
+    }
+
+    putU16(p, tag);
+    putU16(p + 2, 1);
+    putU32(p + 4, rate);
+    putU32(p + 8, byteRate);
+    putU16(p + 12, align);
+    putU16(p + 14, bits);
+    if (format == REC_FORMAT_ADPCM) {
+        putU16(p + 16, ADPCM_EXTRA);
+        putU16(p + 18, IMA_ADPCM_BLOCK_SAMPLES);
+    }
 }
 
 static uint8_t *putChunk(uint8_t *p, const char *id, const uint32_t size)
@@ -131,6 +191,16 @@ void recFile_wavSizes(const struct recHeader *hdr, uint8_t *riff, uint8_t *data)
     putU32(data, hdr->dataBytes);
 }
 
+bool recFile_wavFact(const struct recHeader *hdr, uint8_t *fact)
+{
+    if (factBytes(hdr->format) == 0)
+        return false;
+
+    const uint32_t blocks = hdr->dataBytes / IMA_ADPCM_BLOCK_BYTES;
+    putU32(fact, blocks * IMA_ADPCM_BLOCK_SAMPLES);
+    return true;
+}
+
 size_t recFile_writeHeader(const struct recHeader *hdr, uint8_t *buf)
 {
     if (!recFile_isWav(hdr->format)) {
@@ -138,11 +208,10 @@ size_t recFile_writeHeader(const struct recHeader *hdr, uint8_t *buf)
         return REC_HEADER_SIZE;
     }
 
-    const bool ulaw = (hdr->format == REC_FORMAT_ULAW);
     const uint32_t rate = (hdr->rate != 0) ? hdr->rate : WAV_RATE;
-    const uint16_t bytes = ulaw ? 1 : 2;
     const size_t fmt = fmtBytes(hdr->format);
-    const size_t size = RIFF_HEAD + CHUNK_HEAD + fmt + CHUNK_HEAD
+    const size_t fact = factBytes(hdr->format);
+    const size_t size = RIFF_HEAD + CHUNK_HEAD + fmt + fact + CHUNK_HEAD
                       + REC_HEADER_SIZE + CHUNK_HEAD;
     uint8_t *p = buf;
 
@@ -152,13 +221,14 @@ size_t recFile_writeHeader(const struct recHeader *hdr, uint8_t *buf)
     p += 4;
 
     p = putChunk(p, "fmt ", (uint32_t)fmt);
-    putU16(p, ulaw ? WAVE_ULAW : WAVE_PCM);
-    putU16(p + 2, 1);
-    putU32(p + 4, rate);
-    putU32(p + 8, rate * bytes);
-    putU16(p + 12, bytes);
-    putU16(p + 14, bytes * 8U);
+    putFmt(p, hdr->format, rate);
     p += fmt;
+
+    if (fact != 0) {
+        p = putChunk(p, "fact", FACT_BYTES);
+        recFile_wavFact(hdr, p);
+        p += FACT_BYTES;
+    }
 
     p = putChunk(p, "orvr", REC_HEADER_SIZE);
     writeOwnHeader(hdr, p);
@@ -170,8 +240,26 @@ size_t recFile_writeHeader(const struct recHeader *hdr, uint8_t *buf)
 }
 
 /*
- * The fmt chunk: 8 or 16 kHz mono, 16-bit PCM or 8-bit mu-law; any other
- * rate is refused, so the recorder never plays a file at the wrong speed.
+ * IMA ADPCM plays in the block size the recorder writes only.
+ */
+static int parseAdpcmFmt(const uint8_t *p, const uint32_t size)
+{
+    if ((size < FMT_IMA_BYTES) || (getU16(p + 16) < ADPCM_EXTRA))
+        return -EINVAL;
+    if (getU16(p + 14) != ADPCM_BITS)
+        return -EINVAL;
+    if (getU16(p + 12) != IMA_ADPCM_BLOCK_BYTES)
+        return -EPROTONOSUPPORT;
+    if (getU16(p + 18) != IMA_ADPCM_BLOCK_SAMPLES)
+        return -EPROTONOSUPPORT;
+
+    return 0;
+}
+
+/*
+ * The fmt chunk: 8 or 16 kHz mono, 16-bit PCM, 8-bit mu-law or 4-bit IMA
+ * ADPCM; any other rate is refused, so the recorder never plays a file at
+ * the wrong speed.
  */
 static int parseFmt(const uint8_t *p, const uint32_t size, uint8_t *format,
                     uint16_t *rate)
@@ -192,8 +280,13 @@ static int parseFmt(const uint8_t *p, const uint32_t size, uint8_t *format,
         *format = REC_FORMAT_PCM;
     else if ((tag == WAVE_ULAW) && (bits == 8))
         *format = REC_FORMAT_ULAW;
+    else if (tag == WAVE_ADPCM)
+        *format = REC_FORMAT_ADPCM;
     else
         return -EINVAL;
+
+    if (*format == REC_FORMAT_ADPCM)
+        return parseAdpcmFmt(p, size);
 
     return 0;
 }
