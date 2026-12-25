@@ -637,6 +637,10 @@ const char* settings_fm_items[] =
     "DCS tail",
 #endif
     "Sql hyst.",
+#ifdef CONFIG_NOISE_SQUELCH
+    "Sql type",
+    "Noise sql",
+#endif
 #ifdef CONFIG_RSSI_CAL
     "Auto sql",
     "Auto margin",
@@ -2075,6 +2079,13 @@ static void _ui_stepTuning(const enum tuningSetting id, const int8_t dir)
         case TUNE_SQL_AUTO_MARGIN:
             s->sqlAutoMargin = _ui_stepClamp(s->sqlAutoMargin, dir, 0,
                                              SQL_MARGINS - 1);
+            break;
+        case TUNE_SQL_MODE:
+            s->sqlMode = _ui_stepClamp(s->sqlMode, dir, 0, SQL_MODES - 1);
+            break;
+        case TUNE_NOISE_SQL:
+            s->noiseSql = _ui_stepClamp(s->noiseSql, dir, NOISE_SQL_LEVEL_MIN,
+                                        NOISE_SQL_LEVEL_MAX);
             break;
     }
 }
@@ -6391,6 +6402,14 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             _ui_editTuning(TUNE_SQL_HYSTERESIS, msg,
                                            sync_rtx);
                             break;
+#ifdef CONFIG_NOISE_SQUELCH
+                        case FM_SQL_MODE:
+                            _ui_editTuning(TUNE_SQL_MODE, msg, sync_rtx);
+                            break;
+                        case FM_NOISE_SQL:
+                            _ui_editTuning(TUNE_NOISE_SQL, msg, sync_rtx);
+                            break;
+#endif
 #ifdef CONFIG_RSSI_CAL
                         case FM_SQL_AUTO:
                             ui_state.edit_mode = false;

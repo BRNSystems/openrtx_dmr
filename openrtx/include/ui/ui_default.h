@@ -526,6 +526,10 @@ enum settingsFMItems
     FM_TONE_TAIL_DCS,
 #endif
     FM_SQL_HYSTERESIS,
+#ifdef CONFIG_NOISE_SQUELCH
+    FM_SQL_MODE,
+    FM_NOISE_SQL,
+#endif
 #ifdef CONFIG_RSSI_CAL
     FM_SQL_AUTO,
     FM_SQL_AUTO_MARGIN,
@@ -555,6 +559,8 @@ enum tuningSetting
     TUNE_TEXT_SCROLL,
     TUNE_SQL_STEP,
     TUNE_SQL_AUTO_MARGIN,
+    TUNE_SQL_MODE,
+    TUNE_NOISE_SQL,
 };
 
 /**

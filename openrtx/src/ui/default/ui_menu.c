@@ -146,6 +146,18 @@ static void _ui_getTuningValue(char *buf, const uint8_t max_len,
                       marginDb[s->sqlAutoMargin % SQL_MARGINS]);
             return;
         }
+        case TUNE_SQL_MODE: {
+            static const char *const modes[SQL_MODES] = {
+                "RSSI",
+                "Noise",
+                "Both",
+            };
+            sniprintf(buf, max_len, "%s", modes[s->sqlMode % SQL_MODES]);
+            return;
+        }
+        case TUNE_NOISE_SQL:
+            sniprintf(buf, max_len, "%u", s->noiseSql);
+            return;
     }
 
     // A TX shift, in 100 Hz units, as kHz with its sign
@@ -1765,6 +1777,16 @@ int _ui_getFMValueName(char* buf, uint8_t max_len, uint8_t index)
         case FM_SQL_HYSTERESIS:
             _ui_getTuningValue(buf, max_len, TUNE_SQL_HYSTERESIS);
             break;
+
+#ifdef CONFIG_NOISE_SQUELCH
+        case FM_SQL_MODE:
+            _ui_getTuningValue(buf, max_len, TUNE_SQL_MODE);
+            break;
+
+        case FM_NOISE_SQL:
+            _ui_getTuningValue(buf, max_len, TUNE_NOISE_SQL);
+            break;
+#endif
 
 #ifdef CONFIG_RSSI_CAL
         case FM_SQL_AUTO:
