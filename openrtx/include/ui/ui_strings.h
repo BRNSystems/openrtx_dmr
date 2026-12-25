@@ -125,6 +125,9 @@ typedef struct
     const char* screenshotKey;
     const char* keyF1Short;
     const char* keyF1Long;
+    const char* bootloader;
+    const char* bootloaderNote;
+    const char* pressEnterAgain;
 }
 stringsTable_t;
 

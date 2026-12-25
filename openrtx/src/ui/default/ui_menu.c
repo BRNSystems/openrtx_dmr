@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "core/battery.h"
 #include "core/dcs.h"
 #include "core/gps.h"
 #include <stdio.h>
@@ -462,6 +463,10 @@ int _ui_getDisplayValueName(char *buf, uint8_t max_len, uint8_t index)
             _ui_getTuningValue(buf, max_len, TUNE_TEXT_SCROLL);
             return 0;
 #endif
+        case D_BATTERY_TRIM:
+            sniprintf(buf, max_len, "%+d mV",
+                      last_state.settings.vbatTrim * BATTERY_TRIM_STEP_MV);
+            return 0;
     }
     sniprintf(buf, max_len, "%d", value);
     return 0;
@@ -1842,7 +1847,10 @@ int _ui_getInfoValueName(char *buf, uint8_t max_len, uint8_t index)
         case 0: // Git Version
             sniprintf(buf, max_len, "%s", GIT_VERSION);
             break;
-        case 1: // Battery voltage
+        case 1: // Build date
+            sniprintf(buf, max_len, "%s", __DATE__);
+            break;
+        case 2: // Battery voltage
         {
             // Compute integer part and mantissa of voltage value, adding 50mV
             // to mantissa for rounding to nearest integer
@@ -1851,32 +1859,32 @@ int _ui_getInfoValueName(char *buf, uint8_t max_len, uint8_t index)
             sniprintf(buf, max_len, "%d.%dV", volt, mvolt);
         }
             break;
-        case 2: // Battery charge
+        case 3: // Battery charge
             sniprintf(buf, max_len, "%d%%", last_state.charge);
             break;
-        case 3: // RSSI
+        case 4: // RSSI
             sniprintf(buf, max_len, "%"PRIi32"dBm", last_state.rssi);
             break;
-        case 4: // Heap usage
+        case 5: // Heap usage
             sniprintf(buf, max_len, "%dB", getHeapSize() - getCurrentFreeHeap());
             break;
-        case 5: // Band
+        case 6: // Band
             sniprintf(buf, max_len, "%s %s", hwinfo->vhf_band ? currentLanguage->VHF : "", hwinfo->uhf_band ? currentLanguage->UHF : "");
             break;
-        case 6: // VHF
+        case 7: // VHF
             sniprintf(buf, max_len, "%d - %d", hwinfo->vhf_minFreq, hwinfo->vhf_maxFreq);
             break;
-        case 7: // UHF
+        case 8: // UHF
             sniprintf(buf, max_len, "%d - %d", hwinfo->uhf_minFreq, hwinfo->uhf_maxFreq);
             break;
-        case 8: // LCD Type
+        case 9: // LCD Type
             sniprintf(buf, max_len, "%d", hwinfo->hw_version);
             break;
         #ifdef PLATFORM_TTWRPLUS
-        case 9: // Radio model
+        case 10: // Radio model
             strncpy(buf, sa8x8_getModel(), max_len);
             break;
-        case 10: // Radio firmware version
+        case 11: // Radio firmware version
         {
             // Get FW version string, skip the first nine chars ("sa8x8-fw/")
             uint8_t major, minor, patch, release;
@@ -2680,6 +2688,24 @@ void _ui_drawSettingsReset2Defaults(ui_state_t* ui_state)
 
     drawcnt++;
 }
+
+#ifdef CONFIG_BOOTLOADER_ENTRY
+void _ui_drawSettingsBootloader(const ui_state_t *ui_state)
+{
+    const char *prompt = ui_state->edit_mode ? currentLanguage->pressEnterAgain
+                                             : currentLanguage->pressEnterTwice;
+
+    gfx_clearScreen();
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              color_white, currentLanguage->bootloader);
+    gfx_printLine(1, 4, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
+                  layout.horizontal_pad, layout.top_font, TEXT_ALIGN_CENTER,
+                  color_white, currentLanguage->bootloaderNote);
+    gfx_printLine(2, 4, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
+                  layout.horizontal_pad, layout.top_font, TEXT_ALIGN_CENTER,
+                  yellow_fab413, prompt);
+}
+#endif
 
 #ifdef CONFIG_USB_MTP
 void _ui_drawSettingsUsbFiles(void)

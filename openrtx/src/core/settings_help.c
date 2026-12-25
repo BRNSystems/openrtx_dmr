@@ -627,6 +627,11 @@ static const struct settingHelp help[SETTING_COUNT] = {
                               "the start point (set with Enter) to here, "
                               "or from here back to it.",
                               "From start|To start"),
+    [SETTING_BATTERY_TRIM] = H(D "Battery trim",
+                               "Added to the battery voltage read, in "
+                               "10 mV steps, so the voltage and the charge "
+                               "match a meter at the battery terminals.",
+                               NULL),
 
     // Storage
     [SETTING_CSV_MERGE] = H(NULL,

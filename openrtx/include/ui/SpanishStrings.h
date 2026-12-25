@@ -120,5 +120,8 @@ const stringsTable_t spanishStrings =
     .screenshotKey     = "Captura",
     .keyF1Short        = "F1 corto",
     .keyF1Long         = "F1 largo",
+    .bootloader        = "Bootloader",
+    .bootloaderNote    = "Queda en DFU hasta grabar",
+    .pressEnterAgain   = "Pulse Enter otra vez",
 };
 #endif  // SPANISHSTRINGS_H

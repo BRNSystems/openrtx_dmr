@@ -260,6 +260,7 @@ enum settingId {
     SETTING_KEY_F1_LONG,
     SETTING_GPS_FORMAT,
     SETTING_GPS_TRIP_TO,
+    SETTING_BATTERY_TRIM,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

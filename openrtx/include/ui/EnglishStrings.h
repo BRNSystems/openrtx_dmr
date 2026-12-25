@@ -120,5 +120,8 @@ const stringsTable_t englishStrings =
     .screenshotKey     = "Screenshot",
     .keyF1Short        = "F1 short",
     .keyF1Long         = "F1 long",
+    .bootloader        = "Bootloader",
+    .bootloaderNote    = "Stays in DFU until flashed",
+    .pressEnterAgain   = "Press Enter again",
 };
 #endif  // ENGLISHSTRINGS_H
