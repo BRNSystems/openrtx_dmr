@@ -76,6 +76,18 @@ uint8_t crc_itu8(const void *data, const size_t len);
  */
 uint32_t crc_dmr32(const void *data, const size_t len);
 
+/**
+ * Continue the CRC-32 of IEEE 802.3 (zlib, PNG): polynomial 0x04C11DB7
+ * reflected, initial value and final XOR 0xFFFFFFFF.
+ *
+ * @param crc: CRC of the blocks before, 0 for the first one.
+ * @param data: input data.
+ * @param len: data length, in bytes.
+ * @return CRC-32 of the blocks so far, 0xCBF43926 for the ASCII string
+ * "123456789".
+ */
+uint32_t crc_ieee32Update(uint32_t crc, const void *data, const size_t len);
+
 #ifdef __cplusplus
 }
 #endif

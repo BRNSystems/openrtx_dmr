@@ -86,3 +86,18 @@ uint32_t crc_dmr32(const void *data, const size_t len)
 
     return crc;
 }
+
+uint32_t crc_ieee32Update(uint32_t crc, const void *data, const size_t len)
+{
+    static const uint32_t POLY_REFLECTED = 0xEDB88320;
+    const uint8_t *buf = ((const uint8_t *)data);
+
+    crc = ~crc;
+    for (size_t i = 0; i < len; i++) {
+        crc ^= buf[i];
+        for (uint8_t bit = 0; bit < 8; bit++)
+            crc = (crc >> 1) ^ ((crc & 1U) ? POLY_REFLECTED : 0U);
+    }
+
+    return ~crc;
+}

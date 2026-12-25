@@ -1807,6 +1807,11 @@ dmr_sms_test = executable('dmr_sms_test',
                                                      'tests/unit/dmr_sms.cpp'],
                           kwargs  : unit_test_opts)
 
+filexfer_test = executable('filexfer_test',
+                           sources : unit_test_src + ['openrtx/src/protocols/data/filexfer.c',
+                                                      'tests/unit/filexfer.cpp'],
+                           kwargs  : unit_test_opts)
+
 dmr_lrrp_test = executable('dmr_lrrp_test',
                            sources : unit_test_src + ['openrtx/src/protocols/data/dmr_data.c',
                                                       'openrtx/src/protocols/data/dmr_udp.c',
@@ -1988,6 +1993,7 @@ test('File System Test', fs_test)
 test('Settings File Test', settings_file_test)
 test('Config File Test', config_file_test)
 test('Codeplug CSV Test', codeplug_csv_test)
+test('File Transfer Test', filexfer_test)
 test('OOK Presets Test', ook_presets_test)
 test('POCSAG RX Test', pocsag_rx_test)
 test('Codeplug Edit Test', cps_edit_test)
