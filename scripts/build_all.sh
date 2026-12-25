@@ -22,7 +22,7 @@ for t in md3x0 mduv3x0 mduv3x0p mduv3x0_mod mduv3x0p_mod gd77 dm1801 dm1701 md96
 done
 meson compile -C build_cm7 openrtx_cs7000p > "$L"/cs7000p.log 2>&1 || { echo "FAIL cs7000p"; fail=1; }
 meson test -C build_linux > "$L"/test.log 2>&1 || { echo "FAIL tests"; fail=1; }
-for t in test_rtxctl test_rtxctl_script test_rtxc_editor test_size_report test_vpc_tool; do python3 scripts/$t.py > "$L"/$t.log 2>&1 || { echo "FAIL $t"; fail=1; }; done
+for t in test_rtxctl test_rtxctl_script test_rtxc_editor test_size_report test_vpc_tool test_companion; do python3 scripts/$t.py > "$L"/$t.log 2>&1 || { echo "FAIL $t"; fail=1; }; done
 grep -E "^Ok:|^Fail:" "$L"/test.log
 grep -h "warning:" "$L"/*.log | sort -u | head -20 > "$L"/warnings.txt
 echo "warnings: $(wc -l < "$L"/warnings.txt)"
