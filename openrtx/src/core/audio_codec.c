@@ -7,6 +7,8 @@
 #include "core/audio_stream.h"
 #include "core/memory_profiling.h"
 #include "core/audio_codec.h"
+#include "core/trace.h"
+#include "interfaces/delays.h"
 #include <pthread.h>
 #include "core/threads.h"
 // codec2 system library has a weird include prefix
@@ -30,6 +32,12 @@
 #ifndef CONFIG_MIC_GAIN
 #define CONFIG_MIC_GAIN 1
 #endif
+
+/*
+ * A wait for input above this is traced: a frame is 20 ms of audio, so the
+ * input stream stalled.
+ */
+#define INPUT_GAP_TRACE_MS 100
 
 #ifndef CONFIG_MIC_OVERSAMPLE
 #define CONFIG_MIC_OVERSAMPLE 1
@@ -211,18 +219,33 @@ static void *encodeFunc(void *arg)
     dsp_resetState(decimator);
     codec2 = codec2_create(CODEC2_MODE_3200);
     if (codec2 == NULL) {
+        trace_event("c2 enc: no memory");
         audioStream_terminate(iStream);
         goto exit;
     }
 
+    trace_event("c2 enc in path %d stream %d", (int)iPath, (int)iStream);
+    uint32_t frames = 0;
+
     while (reqStop == false) {
         // Invalid audio path, quit
-        if (audioPath_getStatus(iPath) != PATH_OPEN)
+        if (audioPath_getStatus(iPath) != PATH_OPEN) {
+            trace_event("c2 enc: path %d closed", (int)iPath);
             break;
+        }
 
+        const long long waitFrom = getTick();
         dataBlock_t audio = inputStream_getData(iStream);
-        if (audio.data == NULL || audio.len == 0)
+        if (audio.data == NULL || audio.len == 0) {
+            trace_event("c2 enc: no input");
             break;
+        }
+
+        const long long waited = getTick() - waitFrom;
+        if (waited > INPUT_GAP_TRACE_MS)
+            trace_event("c2 enc: waited %lu ms f%lu", (unsigned long)waited,
+                        (unsigned long)frames);
+        frames++;
 
         // Each inputStream_getData call returns exactly
         // CODEC2_FRAME_SAMPLES * CONFIG_MIC_OVERSAMPLE raw samples
@@ -272,6 +295,7 @@ static void *encodeFunc(void *arg)
         pthread_mutex_unlock(&data_mutex);
     }
 
+    trace_event("c2 enc out, %lu frames", (unsigned long)frames);
     audioStream_terminate(iStream);
     codec2_destroy(codec2);
 
