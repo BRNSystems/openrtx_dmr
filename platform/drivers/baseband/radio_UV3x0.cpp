@@ -821,15 +821,24 @@ void radio_enableTx()
             break;
 #endif
 
+        /*
+         * Carrier keying selects no audio input and keeps the calibrated
+         * modulation magnitudes: the idle line input pulled the carrier
+         * through the modulator's DC-coupled point, and zero magnitudes moved
+         * it 4 to 12 kHz on each TX start, settling over 0.7 s (measured with
+         * an SDR at 433.5 MHz).
+         */
 #ifdef CONFIG_OOK
         case OPMODE_OOK:
-            C6000.startAnalogTx(TxAudioSource::LINE_IN, FmConfig::BW_25kHz);
+            C6000.startAnalogTx(TxAudioSource::NONE, FmConfig::BW_25kHz);
             break;
 #endif
 
 #ifdef CONFIG_CW
         case OPMODE_CW:
-            C6000.startAnalogTx(TxAudioSource::LINE_IN, FmConfig::BW_25kHz);
+            C6000.startAnalogTx(pulseKeying ? TxAudioSource::NONE
+                                            : TxAudioSource::LINE_IN,
+                                FmConfig::BW_25kHz);
             break;
 #endif
 
@@ -1059,13 +1068,6 @@ void radio_updateConfiguration()
         I = interpCalParameter(config->txFrequency, txCalPoints, iRangeCal,
                                                                  calPoints);
 
-    /*
-     * Carrier keying (OOK, CW with carrier keying) sends a plain carrier and
-     * opens no audio path: with the modulator on, the idle line input reached
-     * the carrier through the slow low-frequency modulation path and the
-     * carrier drifted after each TX start. The offset registers set by
-     * setModOffset() keep it on frequency.
-     */
 #ifdef CONFIG_DEVIATION_SETTINGS
     // The calibration gives 1944 Hz (docs/hardware-facts.md section 4)
     if (rtx_isDmrMode(config->opMode)) {
@@ -1080,14 +1082,6 @@ void radio_updateConfiguration()
         chipOptions();
     }
 #endif
-
-    const bool carrierKeying =
-        (config->opMode == OPMODE_OOK) ||
-        ((config->opMode == OPMODE_CW) && config->cwCarrierKeying);
-    if (carrierKeying) {
-        I = 0;
-        Q = 0;
-    }
 
     C6000.setModAmplitude(I, Q);
 
