@@ -1,0 +1,110 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstdint>
+#include <vector>
+
+#include "core/usb_sound.h"
+
+static constexpr size_t UPSAMPLE = USB_SOUND_RATE / 8000;
+
+/*
+ * Push n samples of a ramp rising by UPSAMPLE per sample: its 48 kHz
+ * interpolation rises by one per sample.
+ */
+static void pushRamp(int16_t &next, size_t n)
+{
+    std::vector<int16_t> block(n);
+    for (auto &s : block) {
+        s = next;
+        next += UPSAMPLE;
+    }
+    usbSound_push(block.data(), block.size());
+}
+
+/*
+ * Drop what earlier tests left: the reset takes effect at the next packet.
+ */
+static void freshRing()
+{
+    int16_t out[USB_SOUND_PACKET_MAX];
+    usbSound_reset();
+    usbSound_packet(out);
+}
+
+TEST_CASE("USB sound is silent until the ring fills", "[usb_sound]")
+{
+    int16_t out[USB_SOUND_PACKET_MAX];
+    int16_t next = 1000;
+
+    freshRing();
+    pushRamp(next, USB_SOUND_TARGET - 1);
+    REQUIRE(usbSound_packet(out) == 48);
+    for (size_t i = 0; i < 48; i++)
+        REQUIRE(out[i] == 0);
+}
+
+TEST_CASE("USB sound interpolates a ramp without a step", "[usb_sound]")
+{
+    int16_t out[USB_SOUND_PACKET_MAX];
+    int16_t next = 0;
+
+    freshRing();
+    pushRamp(next, USB_SOUND_TARGET);
+
+    int32_t expect = 0;
+    for (int p = 0; p < 200; p++) {
+        // 8 samples a millisecond, as the audio loop delivers on average
+        pushRamp(next, 8);
+        const size_t n = usbSound_packet(out);
+        REQUIRE(n >= 47);
+        REQUIRE(n <= 49);
+        for (size_t i = 0; i < n; i++) {
+            INFO("packet " << p << " sample " << i);
+            REQUIRE(out[i] == expect);
+            expect++;
+        }
+    }
+}
+
+TEST_CASE("USB sound packet length steers the fill", "[usb_sound]")
+{
+    int16_t out[USB_SOUND_PACKET_MAX];
+    int16_t next = 0;
+
+    // A full ring drains with long packets
+    freshRing();
+    pushRamp(next, USB_SOUND_RING);
+    REQUIRE(usbSound_packet(out) == 49);
+
+    // A ring just past the start fills with short packets
+    freshRing();
+    pushRamp(next, USB_SOUND_TARGET);
+    REQUIRE(usbSound_packet(out) == 48);
+    for (int i = 0; i < 20; i++)
+        usbSound_packet(out);
+    REQUIRE(usbSound_packet(out) == 47);
+}
+
+TEST_CASE("USB sound goes silent on underrun", "[usb_sound]")
+{
+    int16_t out[USB_SOUND_PACKET_MAX];
+    int16_t next = 100;
+
+    freshRing();
+    pushRamp(next, USB_SOUND_TARGET);
+    size_t total = 0;
+    for (int p = 0; p < 100; p++)
+        total += usbSound_packet(out);
+
+    // The ring gave what it had, then silence until it fills again
+    REQUIRE(total > (USB_SOUND_TARGET - 2) * UPSAMPLE);
+    REQUIRE(usbSound_packet(out) == 48);
+    for (size_t i = 0; i < 48; i++)
+        REQUIRE(out[i] == 0);
+}

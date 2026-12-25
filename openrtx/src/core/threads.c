@@ -27,6 +27,7 @@
 #include "core/gps.h"
 #include "core/voicePrompts.h"
 #include "core/trace.h"
+#include "core/usb_sound.h"
 #ifdef CONFIG_VOICE_RECORDER
 #include "core/recorder.h"
 #endif
@@ -468,6 +469,10 @@ void *main_thread(void *arg)
 
         // Run state update task
         state_task();
+
+        #ifdef CONFIG_USB_SOUND
+        usbSound_task();
+        #endif
 
         // Run this loop once every 5ms
         time += 5;

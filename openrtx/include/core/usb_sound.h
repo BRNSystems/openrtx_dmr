@@ -1,0 +1,88 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#ifndef USB_SOUND_H
+#define USB_SOUND_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/*
+ * USB sound card, the device independent half: the received audio or the
+ * microphone, taken at 8 kHz through the audio loop, and handed to the USB
+ * driver one 1 ms packet at a time at 48 kHz. The packets are 47, 48 or 49
+ * samples long, as the ring fills or drains, which follows the clock of the
+ * PC without a feedback endpoint.
+ */
+
+#define USB_SOUND_RATE 48000    ///< Samples per second on USB.
+#define USB_SOUND_PACKET_MAX 49 ///< Samples in a packet, at most.
+#define USB_SOUND_RING 512      ///< 8 kHz samples held, a power of two.
+#define USB_SOUND_TARGET 256    ///< Ring fill aimed at, 32 ms.
+#define USB_SOUND_SLACK 64      ///< Fill around the target left alone.
+
+/**
+ * Whether the USB device shows the sound card, from the usb_sound setting:
+ * the driver asks when the PC reads the descriptors.
+ *
+ * @return true when it does.
+ */
+bool usbSound_enabled(void);
+
+/**
+ * Whether the sound card records the microphone rather than the radio,
+ * from the usb_sound setting.
+ *
+ * @return true for the microphone.
+ */
+bool usbSound_mic(void);
+
+/**
+ * The PC opened or closed the recording stream; from the USB interrupt.
+ *
+ * @param on: true when the stream is open.
+ */
+void usbSound_setStreaming(const bool on);
+
+/**
+ * Next 1 ms packet of the recording stream; from the USB interrupt.
+ * Silence until the ring has filled up to the target, and on underrun.
+ *
+ * @param out: USB_SOUND_PACKET_MAX samples.
+ * @return the number of samples written, 47 to 49.
+ */
+size_t usbSound_packet(int16_t *out);
+
+/**
+ * Append 8 kHz samples to the ring; what does not fit is dropped. Called by
+ * the audio loop's thread.
+ *
+ * @param samples: the samples.
+ * @param count: how many.
+ */
+void usbSound_push(const int16_t *samples, size_t count);
+
+/**
+ * Empty the ring and restart the interpolation, at the next packet.
+ */
+void usbSound_reset(void);
+
+/**
+ * Start or stop the audio loop to follow the stream; from the device
+ * thread.
+ */
+void usbSound_task(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // USB_SOUND_H

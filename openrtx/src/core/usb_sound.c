@@ -1,0 +1,177 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include "core/usb_sound.h"
+#include "core/audio_loop.h"
+#include "core/audio_path.h"
+#include "core/state.h"
+#include "core/trace.h"
+#include "interfaces/delays.h"
+
+#define UPSAMPLE (USB_SOUND_RATE / 8000) ///< USB samples per 8 kHz sample.
+#define PACKET (USB_SOUND_RATE / 1000)   ///< Samples of a 1 ms packet.
+#define RETRY_MS 500 ///< Wait before trying to open the audio loop again.
+
+/*
+ * Ring of 8 kHz samples. head is written by the audio loop's thread only,
+ * tail and frac by the USB interrupt only: free running counters, so their
+ * difference is the fill.
+ */
+static int16_t ring[USB_SOUND_RING];
+static volatile uint32_t head;
+static volatile uint32_t tail;
+static uint8_t frac; ///< Position between ring[tail] and the next.
+static bool filled;  ///< Up to the target once since the last reset.
+static volatile bool resetWanted; ///< Taken by the reader, which owns tail.
+static volatile bool streaming;
+
+bool usbSound_enabled(void)
+{
+    return state.settings.usbSound != USB_SOUND_OFF;
+}
+
+bool usbSound_mic(void)
+{
+    return state.settings.usbSound == USB_SOUND_MIC;
+}
+
+void usbSound_setStreaming(const bool on)
+{
+    if (on)
+        resetWanted = true;
+    streaming = on;
+}
+
+void usbSound_reset(void)
+{
+    resetWanted = true;
+}
+
+void usbSound_push(const int16_t *samples, size_t count)
+{
+    uint32_t h = head;
+
+    for (size_t i = 0; i < count; i++) {
+        if ((h - tail) >= USB_SOUND_RING)
+            break;
+        ring[h % USB_SOUND_RING] = samples[i];
+        h++;
+    }
+
+    // The samples first, then the index the reader goes by
+    __sync_synchronize();
+    head = h;
+}
+
+/*
+ * Packet length that steers the fill towards the target: one sample more
+ * drains the ring a little faster, one less lets it fill.
+ */
+static size_t packetLength(const uint32_t fill)
+{
+    if (fill > (USB_SOUND_TARGET + USB_SOUND_SLACK))
+        return PACKET + 1;
+    if (fill < (USB_SOUND_TARGET - USB_SOUND_SLACK))
+        return PACKET - 1;
+    return PACKET;
+}
+
+static size_t silence(int16_t *out)
+{
+    for (size_t i = 0; i < PACKET; i++)
+        out[i] = 0;
+    return PACKET;
+}
+
+size_t usbSound_packet(int16_t *out)
+{
+    if (resetWanted) {
+        resetWanted = false;
+        tail = head;
+        frac = 0;
+        filled = false;
+    }
+
+    const uint32_t fill = head - tail;
+
+    if ((filled == false) && (fill >= USB_SOUND_TARGET))
+        filled = true;
+
+    // The last sample of the packet sits between two ring samples
+    const size_t len = packetLength(fill);
+    const uint32_t need = ((frac + len - 1) / UPSAMPLE) + 2;
+    if ((filled == false) || (fill < need)) {
+        filled = false;
+        return silence(out);
+    }
+
+    __sync_synchronize();
+    uint32_t t = tail;
+    for (size_t i = 0; i < len; i++) {
+        const int32_t a = ring[t % USB_SOUND_RING];
+        const int32_t b = ring[(t + 1) % USB_SOUND_RING];
+        out[i] = (int16_t)(a + (((b - a) * frac) / UPSAMPLE));
+
+        frac++;
+        if (frac == UPSAMPLE) {
+            frac = 0;
+            t++;
+        }
+    }
+    tail = t;
+
+    return len;
+}
+
+/*
+ * Tap of the audio loop: 20 ms blocks at 8 kHz.
+ */
+static void take(const int16_t *samples, size_t count)
+{
+    usbSound_push(samples, count);
+}
+
+void usbSound_task(void)
+{
+    static bool running = false;
+    static pathId path = -1;
+    static long long retryAt = 0;
+
+    const long long now = getTick();
+    const bool want = streaming && usbSound_enabled();
+
+    if (running) {
+        if (want && audioLoop_running())
+            return;
+
+        // Closed by the PC, or the loop ended as its path was taken
+        audioLoop_stop();
+        audioPath_release(path);
+        running = false;
+        retryAt = now + RETRY_MS;
+        trace_event("usb sound off");
+        return;
+    }
+
+    // The loop serves one user: the recorder may hold it
+    if ((want == false) || (now < retryAt) || audioLoop_running())
+        return;
+
+    retryAt = now + RETRY_MS;
+    const enum AudioSource src = usbSound_mic() ? SOURCE_MIC : SOURCE_RTX;
+    path = audioPath_request(src, SINK_MCU, PRIO_RX);
+    if (path < 0)
+        return;
+
+    usbSound_reset();
+    if (audioLoop_start(path, -1, take) != 0) {
+        audioPath_release(path);
+        return;
+    }
+
+    running = true;
+    trace_event("usb sound on, src %u", (unsigned)src);
+}
