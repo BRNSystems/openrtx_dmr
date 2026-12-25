@@ -79,7 +79,7 @@ uint8_t usbd_cdc_CfgDesc[USB_CDC_CONFIG_DESC_SIZ] =
     0x02,   /* bInterfaceClass: Communication Interface Class */
     0x02,   /* bInterfaceSubClass: Abstract Control Model */
     0x01,   /* bInterfaceProtocol: Common AT commands */
-    0x00,   /* iInterface: */
+    USBD_IDX_INTERFACE_STR,   /* iInterface: the host link */
 
     /*Header Functional Descriptor*/
     0x05,   /* bLength: Endpoint Descriptor size */

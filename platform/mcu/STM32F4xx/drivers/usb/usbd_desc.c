@@ -32,6 +32,12 @@
 #include "usbd_conf.h"
 #include "usb_regs.h"
 #include "usb_vcom.h"
+#include "hwconfig.h"
+
+/* The radio as the PC shows it: serial port, sound card, MTP device */
+#ifndef CONFIG_USB_PRODUCT
+#define CONFIG_USB_PRODUCT "OpenRTX"
+#endif
 
 #define USBD_VID                        0x0483
 #define USBD_PID                        0x5740
@@ -40,19 +46,19 @@
   * @{
   */ 
 #define USBD_LANGID_STRING              0x409
-#define USBD_MANUFACTURER_STRING        "STMicroelectronics"
+#define USBD_MANUFACTURER_STRING        "OpenRTX"
 
-#define USBD_PRODUCT_HS_STRING          "STM32 Virtual ComPort in HS mode"
+#define USBD_PRODUCT_HS_STRING          CONFIG_USB_PRODUCT
 #define USBD_SERIALNUMBER_HS_STRING     "00000000050B"
 
-#define USBD_PRODUCT_FS_STRING          "STM32 Virtual ComPort in FS Mode"
+#define USBD_PRODUCT_FS_STRING          CONFIG_USB_PRODUCT
 #define USBD_SERIALNUMBER_FS_STRING     "00000000050C"
 
-#define USBD_CONFIGURATION_HS_STRING    "VCP Config"
-#define USBD_INTERFACE_HS_STRING        "VCP Interface"
+#define USBD_CONFIGURATION_HS_STRING    CONFIG_USB_PRODUCT
+#define USBD_INTERFACE_HS_STRING        CONFIG_USB_PRODUCT " host link"
 
-#define USBD_CONFIGURATION_FS_STRING    "VCP Config"
-#define USBD_INTERFACE_FS_STRING        "VCP Interface"
+#define USBD_CONFIGURATION_FS_STRING    CONFIG_USB_PRODUCT
+#define USBD_INTERFACE_FS_STRING        CONFIG_USB_PRODUCT " host link"
 
 
 USBD_DEVICE USR_desc =
