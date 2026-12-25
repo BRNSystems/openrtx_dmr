@@ -103,6 +103,12 @@ enum Mod17Flags {
 /* Tools menu: calculator, ciphers, RF calculations, unit conversions */
 #define CONFIG_TOOLS
 
+/* Messenger (ui_messenger.c) and its modes, inbox in /sms/inbox/ */
+#define CONFIG_POCSAG
+#define CONFIG_SSTV
+#define CONFIG_SMS_HISTORY
+#define CONFIG_SMS_FILE
+
 #ifdef __cplusplus
 }
 #endif
