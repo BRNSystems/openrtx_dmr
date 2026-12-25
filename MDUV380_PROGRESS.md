@@ -12,6 +12,31 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Wind-down (2026-12-25, budget at 90%):** single-threaded from here,
+  no agents. `mduv3x0p` (integration worktree) holds everything up to
+  dmr-extras (8ec70a11); the radio runs 660326fc (USB names + KISS).
+  Branches waiting, each in `.claude/worktrees/<branch>`:
+  - `mesh-msg`: rebased on 8ec70a11, done (M17 text glue, Messages UI);
+    merge once build_all says ALL OK.
+  - `modem-files` (item 6): engine, DMR hook, zone share, UI, rtxctl;
+    build_all unconfirmed, no clang-format. **Host-link command 0x6C
+    clashes with KISS (merged): renumber before merging.** It also
+    changed the `rtxctl file-send/file-recv` wire format: check both.
+  - `companion-app`: web app (Web Serial) + `rtxctl serve`, audio panel;
+    state as the agent left it (WIP commit).
+  - `audio-rate`: 8/16 kHz setting; state as the agent left it (WIP).
+  Next steps: convert `default_settings` in settings.h to designated
+  initializers (positional defaults shifted fields twice in merges), then
+  merge the waiting branches one by one, flash, radio checks.
+  Radio checks queued: noise squelch, themes, OOK presets list, POCSAG
+  list, codeplug editing, DMR CC finder/alias RX, KISS RX with Direwolf.
+  Needs TX approval: OOK send, KISS TX, DMR alias/alert/check/emergency,
+  mesh relay/ACK/send, file transfer send. Done on air: USB TX PTT and
+  Auto on PMR1 at 1 mW (passed).
+  Lessons: always `rm -rf build_cm4 build_cm7` (via docker) before
+  build_all or the flash script, whoever owns them; a failed flash
+  build leaves the radio in DFU: run build_flash_mduv3x0.sh again.
+
 - **Plan:** the task list is `MDUV380_PLAN.md` in this checkout (moved
   out of the hidden `~/.claude/plans/` draft on 2026-12-25); update it
   whenever a branch finishes.
