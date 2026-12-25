@@ -208,6 +208,9 @@ enum hostlinkCmd {
     /// Index of the first event (1). The trace kept across a reset
     /// (core/trace.h) from that event, text; an empty reply after the last.
     HOSTLINK_CMD_TRACE = 0x6B,
+    /// Operation (1), enum hostlinkKissOp in core/hostlink_kiss.h: AX.25
+    /// frames for a KISS TNC on the PC. SEND needs the setting kiss_tx.
+    HOSTLINK_CMD_KISS = 0x6C,
 
     /*
      * File system commands (core/hostlink_fs.h), 0x50 to 0x5F: the range of
@@ -428,6 +431,10 @@ enum hostlinkEvent {
     /// hostlink_recorderStatus(), whenever the recorder's state, flags or
     /// file change: a few per over, sent whatever the event mask.
     HOSTLINK_EVT_RECORDER = 0x4D,
+    /// A received AX.25 UI frame: addresses, control, PID, information, as
+    /// KISS carries it. Sent whatever the event mask, from HOSTLINK_KISS_START
+    /// to HOSTLINK_KISS_STOP.
+    HOSTLINK_EVT_KISS = 0x4E,
 };
 
 /**

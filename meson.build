@@ -440,6 +440,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/hostlink_scan.c',
              'openrtx/src/core/hostlink_log.c',
              'openrtx/src/core/hostlink_shift.c',
+             'openrtx/src/core/hostlink_kiss.c',
              'openrtx/src/core/hostlink_m17.c',
              'openrtx/src/core/slip.c',
              'openrtx/src/core/fs.c',
@@ -600,6 +601,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/hostlink_scan.c',
                'openrtx/src/core/hostlink_log.c',
                'openrtx/src/core/hostlink_shift.c',
+               'openrtx/src/core/hostlink_kiss.c',
                'openrtx/src/core/hostlink_m17.c',
                'openrtx/src/core/slip.c',
                'openrtx/src/core/fs.c',
@@ -1771,6 +1773,10 @@ help_test = executable('help_test',
                        sources : unit_test_src + ['tests/unit/help.cpp'],
                        kwargs  : unit_test_opts)
 
+hostlink_kiss_test = executable('hostlink_kiss_test',
+                                sources : unit_test_src + ['tests/unit/hostlink_kiss.cpp'],
+                                kwargs  : unit_test_opts)
+
 hostlink_scope_test = executable('hostlink_scope_test',
                                  sources : unit_test_src + ['tests/unit/hostlink_scope.cpp'],
                                  kwargs  : unit_test_opts)
@@ -1949,6 +1955,7 @@ test('Host Link NVM Test', hostlink_nvm_test)
 test('HR_C6000 Symbol Slots Test', c6000_slots_test)
 test('HR_C6000 FM Copy Halves Test', c6000_halves_test)
 test('Host Link Scope and Fox Hunt Test', hostlink_scope_test)
+test('Host Link KISS Test', hostlink_kiss_test)
 test('File System Test', fs_test)
 test('Settings File Test', settings_file_test)
 test('Config File Test', config_file_test)

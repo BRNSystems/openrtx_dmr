@@ -317,6 +317,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_THEME_GRID] = NUM("theme_grid", 0, PALETTE_COLORS - 1),
     [SETTING_POCSAG_RIC_FILTER] = NUM("pocsag_ric_filter", 0,
                                       POCSAG_RIC_FILTERS - 1),
+    [SETTING_KISS_TX] = FLAG("kiss_tx"),
 };
 // clang-format on
 
@@ -720,6 +721,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->theme;
         case SETTING_POCSAG_RIC_FILTER:
             return s->pocsagRicFilter;
+        case SETTING_KISS_TX:
+            return s->kissTx;
         default:
             return s->recMinFree;
     }
@@ -1162,6 +1165,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_POCSAG_RIC_FILTER:
             s->pocsagRicFilter = v;
+            break;
+        case SETTING_KISS_TX:
+            s->kissTx = v;
             break;
         default:
             s->recMinFree = v;
