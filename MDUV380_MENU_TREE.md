@@ -366,7 +366,9 @@ codeplug backup before hardware testing.
   first: a transmission; `.c2` in M17/DMR2, `.amb` in DMR, `.wav` in FM),
   Esc back; a recording goes on after Esc.
 - **Files**: Enter on a `.c2`, `.amb` or `.wav` offers Play, Send (TX, asks
-  first), Rename and Delete.
+  first), Rename and Delete. While a recording plays or is sent, `#` in the list stops
+  it ("Playing: # stop" at the bottom); the Recorder screen says "# stop" or
+  "Enter stop" at the bottom while it plays or records.
 
 - **GPS** shows current GPS status and position when the target has GPS support.
 - **Info** is a read-only list: Git version, battery voltage/charge, RSSI, used
