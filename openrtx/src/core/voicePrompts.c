@@ -25,6 +25,7 @@ static const uint32_t VOICE_PROMPTS_DATA_MAGIC = 0x5056;   //'VP'
 static const uint32_t VOICE_PROMPTS_DATA_VERSION = 0x1000; // v1000 OpenRTX
 
 #define VOICE_PROMPTS_TOC_SIZE 350
+#define VOICE_PROMPTS_TOC_BYTES (VOICE_PROMPTS_TOC_SIZE * sizeof(uint32_t))
 #define CODEC2_HEADER_SIZE 7
 #define VP_SEQUENCE_BUF_SIZE 128
 #define BEEP_SEQ_BUF_SIZE 256
@@ -75,7 +76,9 @@ static vpSequence_t vpCurrentSequence = {
     .c2DataLength = 0,
 };
 
+#ifdef VP_USE_FILESYSTEM
 static uint32_t tableOfContents[VOICE_PROMPTS_TOC_SIZE];
+#endif
 static bool vpDataLoaded = false;
 static bool voicePromptActive = false;
 
@@ -113,20 +116,36 @@ static void loadVpHeader(vpHeader_t *header)
 
 /**
  * \internal
- * Load voice prompts' table of contents.
+ * Load or locate voice prompts' table of contents.
  */
 static void loadVpToC()
 {
 #ifdef VP_USE_FILESYSTEM
-    fread(&tableOfContents, sizeof(tableOfContents), 1, vpFile);
+    fread(tableOfContents, VOICE_PROMPTS_TOC_BYTES, 1, vpFile);
     size_t vpDataOffset = ftell(vpFile);
 
-    if (vpDataOffset == (sizeof(vpHeader_t) + sizeof(tableOfContents)))
+    if (vpDataOffset == (sizeof(vpHeader_t) + VOICE_PROMPTS_TOC_BYTES))
         vpDataLoaded = true;
 #else
-    uint8_t *tocPtr = vpData + sizeof(vpHeader_t);
-    memcpy(&tableOfContents, tocPtr, sizeof(tableOfContents));
-    vpDataLoaded = true;
+    // The linked image lives in flash for the lifetime of the firmware.
+    const uintptr_t start = (uintptr_t)vpData;
+    const uintptr_t end = (uintptr_t)&_vpdata_end;
+    const size_t minSize = sizeof(vpHeader_t) + VOICE_PROMPTS_TOC_BYTES
+                         + CODEC2_HEADER_SIZE;
+    vpDataLoaded = (start <= end) && ((end - start) >= minSize);
+#endif
+}
+
+static uint32_t promptOffset(const size_t index)
+{
+#ifdef VP_USE_FILESYSTEM
+    return tableOfContents[index];
+#else
+    uint32_t offset;
+    // The incbin image is not guaranteed to be word-aligned.
+    memcpy(&offset, vpData + sizeof(vpHeader_t) + index * sizeof(offset),
+           sizeof(offset));
+    return offset;
 #endif
 }
 
@@ -146,16 +165,17 @@ static void fetchCodec2Data(uint8_t *data, const size_t offset)
     if (vpFile == NULL)
         return;
 
-    size_t start = sizeof(vpHeader_t) + sizeof(tableOfContents)
+    size_t start = sizeof(vpHeader_t) + VOICE_PROMPTS_TOC_BYTES
                  + CODEC2_HEADER_SIZE;
 
     fseek(vpFile, start + offset, SEEK_SET);
     fread(data, 8, 1, vpFile);
 #else
-    uint8_t *dataPtr = vpData + sizeof(vpHeader_t) + sizeof(tableOfContents)
+    uint8_t *dataPtr = vpData + sizeof(vpHeader_t) + VOICE_PROMPTS_TOC_BYTES
                      + CODEC2_HEADER_SIZE;
 
-    if ((dataPtr + 8) >= &_vpdata_end) {
+    const size_t available = (uintptr_t)&_vpdata_end - (uintptr_t)dataPtr;
+    if ((offset > available) || ((available - offset) < 8)) {
         memset(data, 0x00, 8);
         return;
     }
@@ -321,12 +341,14 @@ void vp_init()
     if (vpFile == NULL)
         return;
 #else
-    if (&_vpdata_start == &_vpdata_end)
+    const uintptr_t start = (uintptr_t)vpData;
+    const uintptr_t end = (uintptr_t)&_vpdata_end;
+    if ((start > end) || ((end - start) < sizeof(vpHeader_t)))
         return;
 #endif
 
     // Read header
-    vpHeader_t header;
+    vpHeader_t header = { 0 };
     loadVpHeader(&header);
 
     if (checkVpHeader(&header) == true) {
@@ -353,11 +375,16 @@ void vp_terminate()
     if (voicePromptActive)
         vp_flush();
 
+    vpStartTime = 0;
+    vpCurrentSequence.length = 0;
     codec_terminate();
 
 #ifdef VP_USE_FILESYSTEM
-    fclose(vpFile);
+    if (vpFile != NULL)
+        fclose(vpFile);
+    vpFile = NULL;
 #endif
+    vpDataLoaded = false;
 }
 
 void vp_stop()
@@ -488,7 +515,7 @@ void vp_queueStringTableEntry(const char *const *stringTableStringPtr)
 
 void vp_play()
 {
-    if (state.settings.vpLevel < vpLow)
+    if ((state.settings.vpLevel < vpLow) || !vpDataLoaded)
         return;
 
     if (voicePromptActive)
@@ -537,10 +564,13 @@ void vp_tick()
             int promptNumber = vpCurrentSequence.buffer[vpCurrentSequence.pos];
 
             vpCurrentSequence.c2DataIndex = 0;
-            vpCurrentSequence.c2DataStart = tableOfContents[promptNumber];
-            vpCurrentSequence.c2DataLength = ((tableOfContents[promptNumber + 1]
-                                               - tableOfContents[promptNumber])
-                                              / 8 * 8);
+            if (vpDataLoaded && (promptNumber < VOICE_PROMPTS_TOC_SIZE - 1)) {
+                const uint32_t start = promptOffset(promptNumber);
+                const uint32_t end = promptOffset(promptNumber + 1);
+                vpCurrentSequence.c2DataStart = start;
+                if (end >= start)
+                    vpCurrentSequence.c2DataLength = (end - start) / 8 * 8;
+            }
         }
 
         while (vpCurrentSequence.c2DataIndex < vpCurrentSequence.c2DataLength) {

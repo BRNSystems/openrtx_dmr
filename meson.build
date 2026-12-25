@@ -1532,6 +1532,27 @@ unit_test_opts = {'c_args'             : linux_c_args,
 
 unit_test_src = linux_src + ui_src_default
 
+voice_prompts_embedded_test = executable('voice_prompts_embedded_test',
+  sources : ['openrtx/src/core/voicePrompts.c',
+             'tests/unit/voice_prompts.cpp'],
+  c_args : ['-ffunction-sections', '-fdata-sections', '-std=gnu17',
+            '-Dsniprintf=snprintf'],
+  cpp_args : ['-ffunction-sections', '-fdata-sections', '-std=c++14'],
+  include_directories : linux_inc,
+  dependencies : [catch2_dep, threads_dep],
+  link_args : ['-Wl,--gc-sections'])
+
+voice_prompts_filesystem_test = executable('voice_prompts_filesystem_test',
+  sources : ['openrtx/src/core/voicePrompts.c',
+             'tests/unit/voice_prompts.cpp'],
+  c_args : ['-ffunction-sections', '-fdata-sections', '-std=gnu17',
+            '-Dsniprintf=snprintf', '-DVP_USE_FILESYSTEM'],
+  cpp_args : ['-ffunction-sections', '-fdata-sections', '-std=c++14',
+              '-DVP_USE_FILESYSTEM'],
+  include_directories : linux_inc,
+  dependencies : [catch2_dep, threads_dep],
+  link_args : ['-Wl,--gc-sections'])
+
 thread_watch_test = executable('thread_watch_test',
                                sources : ['tests/unit/thread_watch.c',
                                           'tests/unit/thread_watch.cpp',
@@ -2132,4 +2153,7 @@ test('Settings Storage Test', settings_storage_test)
 test('Band Plan Test', bandplan_test)
 test('Event Log Test', eventlog_test)
 test('GPX Test', gpx_test)
+test('Embedded Voice Prompts Test', voice_prompts_embedded_test)
+test('Filesystem Voice Prompts Test', voice_prompts_filesystem_test,
+     workdir : meson.project_source_root())
 test('Over Log Test', overlog_test)
