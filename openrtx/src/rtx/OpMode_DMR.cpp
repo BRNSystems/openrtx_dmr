@@ -15,6 +15,7 @@
 #include "core/state.h"
 #include "core/hostlink.h"
 #include "protocols/data/dmr_alias.h"
+#include "core/xfer.h"
 #include "protocols/data/dmr_data.h"
 #include "protocols/data/dmr_signal.h"
 #include "protocols/data/dmr_lrrp.h"
@@ -117,6 +118,7 @@ enum dataTx {
     DATA_TX_HOST,     ///< A packet or bursts of the host link.
     DATA_TX_POSITION, ///< The GPS position, to the APRS gateway.
     DATA_TX_SIGNAL,   ///< A signalling CSBK (docs/specs/dmr-extras.md).
+    DATA_TX_XFER,     ///< A chunk or answer of a file transfer.
 };
 
 /// Call alert and emergency alarm sends, and the time between them.
@@ -664,6 +666,8 @@ void OpMode_DMR::dataSend(rtxStatus_t *const status)
         status->smsTxGeneration++;
     if (data->next == DATA_TX_HOST)
         hostlink_dmrTxDone((count < 0) ? count : -EIO);
+    if (data->next == DATA_TX_XFER)
+        xfer_txFailed((count < 0) ? count : -EIO);
 }
 
 int OpMode_DMR::dataNext(const rtxStatus_t *const status)
@@ -699,6 +703,9 @@ int OpMode_DMR::dataNext(const rtxStatus_t *const status)
     } else if (hostlink_takeDmrTx(pkt, &raw)) {
         data->next = DATA_TX_HOST;
         pkt->src = status->dmrOwnId;
+    } else if (xfer_takeTx(pkt)) {
+        data->next = DATA_TX_XFER;
+        pkt->src = status->dmrOwnId;
     } else {
         return 0;
     }
@@ -720,6 +727,7 @@ void OpMode_DMR::packetReceived(rtxStatus_t *const status)
 {
     // The PC gets every packet of the channel, and filters them itself
     hostlink_dmrRx(&data->pkt);
+    xfer_rxPacket(&data->pkt, status->dmrOwnId);
 
     if (dmrSms_decode(&data->pkt, &data->msg))
         smsReceived(status);

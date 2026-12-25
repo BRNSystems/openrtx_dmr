@@ -30,6 +30,10 @@
 #include "core/usb_sound.h"
 #ifdef CONFIG_VOICE_RECORDER
 #include "core/recorder.h"
+#ifdef CONFIG_FILE_TRANSFER
+#include "core/xfer.h"
+#include "interfaces/usb_files.h"
+#endif
 #endif
 
 #if defined(PLATFORM_TTWRPLUS)
@@ -244,6 +248,13 @@ void *ui_threadFunc(void *arg)
         }
         pthread_mutex_unlock(&state_mutex); // Unlock r/w access to radio state
         ui_flushSettings();
+    #ifdef CONFIG_FILE_TRANSFER
+        // The files are the PC's while USB Files is shown
+        #ifdef CONFIG_USB_MTP
+        if (!usbFiles_active())
+        #endif
+            xfer_poll((uint32_t)getTick(), state.settings.fileRx);
+    #endif
     #ifdef CONFIG_SMS_HISTORY
         ui_flushSmsHistory();
     #endif
