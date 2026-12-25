@@ -770,7 +770,11 @@ void radio_enableTx()
         {
             FmConfig cfg = (config->bandwidth == BW_12_5) ? FmConfig::BW_12p5kHz
                                                           : FmConfig::BW_25kHz;
-            C6000.startAnalogTx(TxAudioSource::MIC, cfg | FmConfig::PREEMPH_EN);
+            // Through the MCU (core/audio_loop.h) the voice comes from the
+            // line input, still pre-emphasised by the HR_C6000
+            const TxAudioSource src = config->fmTxMcu ? TxAudioSource::LINE_IN
+                                                      : TxAudioSource::MIC;
+            C6000.startAnalogTx(src, cfg | FmConfig::PREEMPH_EN);
         }
             break;
 

@@ -45,7 +45,8 @@ typedef struct
             rxActivity : 1, /**< The OpMode hears its mode     */
             _padding   : 1; /**< Padding to 8 bits             */
     uint8_t sqlHyst    : 2, /**< Squelch hysteresis, dB - 1    */
-            _padding2  : 6; /**< Padding to 8 bits             */
+            fmTxMcu    : 1, /**< FM TX audio through the MCU   */
+            _padding2  : 5; /**< Padding to 8 bits             */
 
     freq_t rxFrequency;     /**< RX frequency, in Hz           */
     freq_t txFrequency;     /**< TX frequency, in Hz           */
