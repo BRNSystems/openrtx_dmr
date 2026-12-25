@@ -2551,6 +2551,106 @@ static void _ui_menuDown(uint8_t menu_entries)
     vp_playMenuBeepIfNeeded(ui_state.menu_selected==0);
 }
 
+/*
+ * The row of a menu that opens a screen, for going back to it.
+ */
+struct menuRow {
+    uint8_t menu;   ///< enum uiScreen of the menu.
+    uint8_t screen; ///< enum uiScreen the row opens.
+    uint8_t row;    ///< The row.
+};
+
+static const struct menuRow menuRows[] = {
+    { MENU_TOP, MENU_BANK, M_BANK },
+    { MENU_TOP, MENU_CHANNEL, M_CHANNEL },
+    { MENU_TOP, MENU_CONTACTS, M_CONTACTS },
+#ifdef CONFIG_GPS
+    { MENU_TOP, MENU_GPS, M_GPS },
+#endif
+#ifdef CONFIG_BAND_SCOPE
+    { MENU_TOP, BAND_SCOPE, M_SCOPE },
+#endif
+#ifdef CONFIG_FOX_HUNT
+    { MENU_TOP, FOX_HUNT, M_FOXHUNT },
+#endif
+#ifdef CONFIG_EVENT_LOG
+    { MENU_TOP, LAST_HEARD, M_LAST_HEARD },
+#endif
+#ifdef CONFIG_APRS
+    { MENU_TOP, APRS_STATIONS, M_APRS },
+#endif
+#ifdef CONFIG_VOICE_RECORDER
+    { MENU_TOP, RECORDER, M_RECORDER },
+#endif
+#ifdef CONFIG_FILE_BROWSER
+    { MENU_TOP, FILE_BROWSER, M_FILES },
+#endif
+#ifdef CONFIG_USB_MTP
+    { MENU_TOP, SETTINGS_USB_FILES, M_USB_FILES },
+#endif
+#ifdef CONFIG_TOOLS
+    { MENU_TOP, TOOLS, M_TOOLS },
+#endif
+    { MENU_TOP, MENU_SETTINGS, M_SETTINGS },
+    { MENU_TOP, MENU_INFO, M_INFO },
+    { MENU_TOP, MENU_ABOUT, M_ABOUT },
+    { MENU_SETTINGS, SETTINGS_DISPLAY, S_DISPLAY },
+#ifdef CONFIG_RTC
+    { MENU_SETTINGS, SETTINGS_TIMEDATE, S_TIMEDATE },
+#endif
+#ifdef CONFIG_GPS
+    { MENU_SETTINGS, SETTINGS_GPS, S_GPS },
+#endif
+    { MENU_SETTINGS, SETTINGS_RADIO, S_RADIO },
+    { MENU_SETTINGS, SETTINGS_FM, S_FM },
+#ifdef CONFIG_DMR
+    { MENU_SETTINGS, SETTINGS_DMR, S_DMR },
+    { MENU_SETTINGS, SETTINGS_DMR_EXTRAS, S_DMR_EXTRAS },
+#endif
+#ifdef CONFIG_M17
+    { MENU_SETTINGS, SETTINGS_M17, S_M17 },
+#endif
+#ifdef CONFIG_RTTY
+    { MENU_SETTINGS, SETTINGS_RTTY, S_RTTY },
+#endif
+#ifdef CONFIG_POCSAG
+    { MENU_SETTINGS, SETTINGS_POCSAG, S_POCSAG },
+#endif
+#ifdef CONFIG_CW
+    { MENU_SETTINGS, SETTINGS_CW, S_CW },
+#endif
+#ifdef CONFIG_OOK
+    { MENU_SETTINGS, SETTINGS_OOK, S_OOK },
+#endif
+#if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
+    { MENU_SETTINGS, SETTINGS_SCOPE, S_SCOPE },
+#endif
+#ifdef CONFIG_VOICE_RECORDER
+    { MENU_SETTINGS, SETTINGS_RECORDER, S_RECORDER },
+#endif
+#ifdef CONFIG_APRS
+    { MENU_SETTINGS, SETTINGS_APRS, S_APRS },
+#endif
+    { MENU_SETTINGS, SETTINGS_ACCESSIBILITY, S_ACCESSIBILITY },
+    { MENU_SETTINGS, SETTINGS_RESET2DEFAULTS, S_RESET2DEFAULTS },
+#ifdef CONFIG_BOOTLOADER_ENTRY
+    { MENU_SETTINGS, SETTINGS_BOOTLOADER, S_BOOTLOADER },
+#endif
+};
+
+/*
+ * The row of menu that opens screen, 0 if none does.
+ */
+static uint8_t _ui_menuRowOf(const uint8_t menu, const uint8_t screen)
+{
+    for (size_t i = 0; i < ARRAY_SIZE(menuRows); i++) {
+        if ((menuRows[i].menu == menu) && (menuRows[i].screen == screen))
+            return menuRows[i].row;
+    }
+
+    return 0;
+}
+
 static void _ui_menuBack(uint8_t prev_state)
 {
     if(ui_state.edit_mode)
@@ -2559,10 +2659,9 @@ static void _ui_menuBack(uint8_t prev_state)
     }
     else
     {
-        // Return to previous menu
+        // Back on the row of the previous menu that opened this screen
+        ui_state.menu_selected = _ui_menuRowOf(prev_state, state.ui_screen);
         state.ui_screen = prev_state;
-        // Reset menu selection
-        ui_state.menu_selected = 0;
         vp_playMenuBeepIfNeeded(true);
     }
 }
