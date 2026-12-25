@@ -129,10 +129,10 @@ void W25Qx_sleep(const struct nvmDevice *dev)
 static int nvm_api_readSecReg(const struct nvmDevice *dev, uint32_t address, void *data, size_t len)
 {
     const struct W25QxCfg *cfg = (const struct W25QxCfg *) dev->priv;
-    const size_t offset = (address + len) & 0x0FFF;
+    const size_t offset = address & 0x0FFF;
 
     // Avoid wrap-around when reading
-    if(offset > 0xFF)
+    if((offset > 0x100) || (len > (0x100 - offset)))
         return -EINVAL;
 
     const uint8_t command[] =

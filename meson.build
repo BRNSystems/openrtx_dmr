@@ -1680,6 +1680,11 @@ hostlink_nvm_test = executable('hostlink_nvm_test',
                                sources : unit_test_src + ['tests/unit/hostlink_nvm.cpp'],
                                kwargs  : unit_test_opts)
 
+w25qx_security_test = executable('w25qx_security_test',
+                                 sources : unit_test_src + ['tests/unit/w25qx_security.cpp',
+                                                            'platform/drivers/NVM/W25Qx.c'],
+                                 kwargs  : unit_test_opts)
+
 ook_presets_test = executable('ook_presets_test',
                               sources : unit_test_src + ['tests/unit/ook_presets.cpp'],
                               kwargs  : unit_test_opts)
@@ -2022,6 +2027,7 @@ test('DMR Alias Test',       dmr_alias_test)
 test('DMR Signal Test',      dmr_signal_test)
 test('Host Link Frame Test', hostlink_frame_test)
 test('Host Link NVM Test', hostlink_nvm_test)
+test('W25Qx Security Register Test', w25qx_security_test)
 test('HR_C6000 Symbol Slots Test', c6000_slots_test)
 test('HR_C6000 FM Copy Halves Test', c6000_halves_test)
 test('Host Link Scope and Fox Hunt Test', hostlink_scope_test)
