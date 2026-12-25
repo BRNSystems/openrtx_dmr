@@ -204,6 +204,9 @@ enum hostlinkCmd {
     /// Operation (1), enum hostlinkRecorderOp in core/hostlink_recorder.h:
     /// the voice recorder. -ENOTSUP without it.
     HOSTLINK_CMD_RECORDER = 0x6A,
+    /// Index of the first event (1). The trace kept across a reset
+    /// (core/trace.h) from that event, text; an empty reply after the last.
+    HOSTLINK_CMD_TRACE = 0x6B,
 
     /*
      * File system commands (core/hostlink_fs.h), 0x50 to 0x5F: the range of

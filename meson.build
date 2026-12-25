@@ -36,6 +36,7 @@ openrtx_def += {'FONT_UBUNTU_REGULAR': ''}
 openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/threads.c',
                'openrtx/src/core/battery.c',
+               'openrtx/src/core/trace.c',
                'openrtx/src/core/graphics.c',
                'openrtx/src/core/input.c',
                'openrtx/src/core/utils.c',
@@ -671,7 +672,8 @@ openambe_lib = static_library('openambe', openambe_src,
 openambe_dep = declare_dependency(link_with           : openambe_lib,
                                   include_directories : openambe_inc)
 mduv3x0_src += ['platform/drivers/audio/ambe_open.cpp',
-                'platform/mcu/STM32F4xx/drivers/crash_log.c']
+                'platform/mcu/STM32F4xx/drivers/crash_log.c',
+                'platform/mcu/STM32F4xx/drivers/watchdog_stm32f4.c']
 
 mduv3x0_inc = ['platform/targets/MD-UV3x0']
 # The kernel's error text goes to the crash log (crash_log.h)

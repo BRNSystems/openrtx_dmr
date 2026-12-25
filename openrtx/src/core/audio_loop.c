@@ -8,6 +8,7 @@
 #include <pthread.h>
 #include <stdlib.h>
 #include "core/audio_loop.h"
+#include "core/trace.h"
 #include "core/audio_stream.h"
 #include "core/dsp.h"
 #include "core/memory_profiling.h"
@@ -122,6 +123,7 @@ static bool pathsOpen(void)
 static void runSource(const streamId outId)
 {
     while (!lp->stop && pathsOpen()) {
+        trace_alive(TRACE_AUDIO);
         if (!lp->source(lp->in, AUDIO_LOOP_SAMPLES))
             break;
 
@@ -138,6 +140,7 @@ static void *sourceThread(void *arg)
     const streamId outId = audioStream_start(lp->outPath, lp->out, OUT_SAMPLES,
                                              OUT_RATE,
                                              STREAM_OUTPUT | BUF_CIRC_DOUBLE);
+    trace_event("loop src out %d", (int)outId);
     if (outId >= 0) {
         outputStream_sync(outId, false);
         runSource(outId);
@@ -161,12 +164,14 @@ static void *loopThread(void *arg)
     const streamId inId = audioStream_start(lp->inPath, lp->in, IN_SAMPLES,
                                             LOOP_RATE * CONFIG_MIC_OVERSAMPLE,
                                             STREAM_INPUT | BUF_CIRC_DOUBLE);
+    trace_event("loop in p%d s%d", (int)lp->inPath, (int)inId);
     if (inId < 0)
         goto exit;
 
     if (lp->out != NULL) {
         outId = audioStream_start(lp->outPath, lp->out, OUT_SAMPLES, OUT_RATE,
                                   STREAM_OUTPUT | BUF_CIRC_DOUBLE);
+        trace_event("loop out p%d s%d", (int)lp->outPath, (int)outId);
         if (outId < 0)
             goto stopInput;
         // Fill the idle half from the start, as the Codec2 decoder does
@@ -177,9 +182,12 @@ static void *loopThread(void *arg)
     dsp_resetState(dec);
 
     while (!lp->stop && pathsOpen()) {
+        trace_alive(TRACE_AUDIO);
         dataBlock_t audio = inputStream_getData(inId);
-        if ((audio.data == NULL) || (audio.len == 0))
+        if ((audio.data == NULL) || (audio.len == 0)) {
+            trace_event("loop: no input data");
             break;
+        }
 
         const size_t count = filter(&audio, &dc, &dec);
         if (count != AUDIO_LOOP_SAMPLES)
@@ -192,6 +200,7 @@ static void *loopThread(void *arg)
             writeOut(outId, audio.data, count);
     }
 
+    trace_event("loop end stop%u open%u", lp->stop, pathsOpen());
     if (outId >= 0)
         audioStream_terminate(outId);
 stopInput:

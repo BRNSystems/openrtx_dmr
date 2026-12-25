@@ -52,6 +52,7 @@
 #include "core/hostlink.h"
 #include "interfaces/platform.h"
 #endif
+#include "core/trace.h"
 
 static pthread_mutex_t   *cfgMutex;     // Mutex for incoming config messages
 static const rtxStatus_t *newCnf;       // Pointer for incoming config messages
@@ -347,6 +348,7 @@ void rtx_task()
         if(currMode->getID() != rtxStatus.opMode)
         {
             // Forward opMode change also to radio driver
+            trace_event("opmode %u", rtxStatus.opMode);
             radio_setOpmode(static_cast< enum opmode >(rtxStatus.opMode));
 
 #ifdef CONFIG_BAND_SCOPE

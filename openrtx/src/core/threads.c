@@ -26,6 +26,7 @@
 #include "core/backup.h"
 #include "core/gps.h"
 #include "core/voicePrompts.h"
+#include "core/trace.h"
 #ifdef CONFIG_VOICE_RECORDER
 #include "core/recorder.h"
 #endif
@@ -49,6 +50,22 @@ static rtxStatus_t rtx_cfg;
 
 #ifdef CONFIG_FORCE_POWER_OFF
 #define FORCE_POWER_OFF_HOLD_MS 3000
+#endif
+
+/*
+ * Readings of the power switch, 5 ms apart, that must say off before the
+ * radio turns off: 100 ms.
+ */
+#define POWER_OFF_READINGS 20
+
+#ifdef CONFIG_WATCHDOG
+#include "peripherals/watchdog.h"
+
+/*
+ * Time the device thread may stop before the watchdog resets the radio:
+ * longer than the slowest flash work it does, writing the settings.
+ */
+#define WATCHDOG_TIMEOUT_MS 16000
 #endif
 
 #ifdef CONFIG_FLASH_FS
@@ -145,6 +162,7 @@ void *ui_threadFunc(void *arg)
     while(state.devStatus != SHUTDOWN)
     {
         time = getTick();
+        trace_alive(TRACE_UI);
 
         if(input_scanKeyboard(&kbd_msg))
         {
@@ -345,6 +363,12 @@ void *main_thread(void *arg)
     (void) arg;
 
     long long time = 0;
+    long long lastBeat = 0;
+    uint8_t offReadings = 0;
+
+    #ifdef CONFIG_WATCHDOG
+    watchdog_start(WATCHDOG_TIMEOUT_MS);
+    #endif
 
     #if defined(CONFIG_GPS)
     const struct gpsDevice *gps = platform_initGps();
@@ -360,11 +384,40 @@ void *main_thread(void *arg)
         pmu_handleIRQ();
         #endif
 
-        // Check if power off is requested
-        pthread_mutex_lock(&state_mutex);
+        trace_alive(TRACE_MAIN);
+        #ifdef CONFIG_WATCHDOG
+        watchdog_kick();
+        #endif
+
+        // Check if power off is requested: for POWER_OFF_READINGS in a
+        // row, so that one bad reading does not turn the radio off
         if(platform_pwrButtonStatus() == false)
+        {
+            offReadings++;
+            if(offReadings == 1)
+                trace_event("power off? vbat %u mV", platform_getVbat());
+        }
+        else
+        {
+            if(offReadings > 0)
+                trace_event("power on again, %u off", offReadings);
+            offReadings = 0;
+        }
+
+        if(offReadings >= POWER_OFF_READINGS)
+        {
+            trace_event("power off, vbat %u mV", platform_getVbat());
+            pthread_mutex_lock(&state_mutex);
             state.devStatus = SHUTDOWN;
-        pthread_mutex_unlock(&state_mutex);
+            pthread_mutex_unlock(&state_mutex);
+        }
+
+        // Heartbeat of the trace, once a second
+        if((time - lastBeat) >= 1000)
+        {
+            lastBeat = time;
+            trace_beat(platform_getVbat(), (uint32_t) getCurrentFreeHeap());
+        }
 
         // Run GPS task
         #if defined(CONFIG_GPS)
@@ -394,6 +447,7 @@ void *rtx_threadFunc(void *arg)
 
     while(state.devStatus == RUNNING)
     {
+        trace_alive(TRACE_RTX);
         rtx_task();
     }
 
