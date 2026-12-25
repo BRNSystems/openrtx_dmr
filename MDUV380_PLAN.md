@@ -30,7 +30,8 @@ games last.
   (G.711, WAV format 7: half the size, ~voice quality of 13-bit), 4-bit
   IMA ADPCM (WAV format 0x11: a quarter of the size, blocks of 256/512
   bytes); playback reads all three. 16 kHz + 8-bit or ADPCM costs no more
-  flash than 8 kHz 16-bit. Unit tests: encode/decode round trip, WAV
+  flash than 8 kHz 16-bit. Files only: the USB sound card stays 16-bit
+  PCM at 48 kHz (bandwidth is no issue there). Unit tests: encode/decode round trip, WAV
   headers; check that PC players (aplay, Audacity) open the files.
 
 ## Done (merged onto mduv3x0p)
