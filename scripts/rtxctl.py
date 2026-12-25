@@ -13,6 +13,7 @@ The protocol is described in openrtx/include/core/hostlink.h. Examples:
     rtxctl.py mode dmr
     rtxctl.py sms 2308094 "hello"
     rtxctl.py m17 OM1ABC "hello"
+    rtxctl.py pocsag 1234 "hello"
     rtxctl.py hell "CQ DE OM1ABC"
     rtxctl.py dtmf "*12345#"
     rtxctl.py monitor
@@ -299,6 +300,7 @@ TRANSPORT_CW = 5
 TRANSPORT_HELL = 6
 TRANSPORT_DTMF = 7
 TRANSPORT_M17 = 8
+TRANSPORT_POCSAG = 2
 
 # DMR message formats, as transports: enum sms_transport
 DMR_FORMATS = {"tms": TRANSPORT_DMR, "standard": 9, "etsi": 10, "hytera": 11,
@@ -1026,6 +1028,17 @@ def cmd_keyed(link: Link, args) -> None:
         raise LinkError("DTMF digits are 0-9, *, # and A-D")
     text = args.text.encode("ascii", errors="replace")
     link.command(CMD_SEND_SMS, struct.pack("<BI", transport, 0) + text)
+
+
+def cmd_pocsag(link: Link, args) -> None:
+    """POCSAG page, sent by the radio's POCSAG mode at its baud rate."""
+    if not 0 <= args.ric <= 0x1FFFFF:
+        raise LinkError("a RIC is 0 to 2097151")
+    text = args.text.encode("ascii", errors="replace")
+    if len(text) > 40:
+        raise LinkError("a page is up to 40 characters")
+    link.command(CMD_SEND_SMS, struct.pack("<BI", TRANSPORT_POCSAG, args.ric)
+                 + text)
 
 
 def cmd_m17(link: Link, args) -> None:
@@ -2190,6 +2203,17 @@ def m17_link_payload(command: str, when: str, reflector: Optional[str],
             raise LinkError("link needs --reflector and --module")
         payload += module.upper().encode() + reflector.upper().encode()
     return payload
+
+
+def cmd_pocsag(link: Link, args) -> None:
+    """POCSAG page, sent by the radio's POCSAG mode at its baud rate."""
+    if not 0 <= args.ric <= 0x1FFFFF:
+        raise LinkError("a RIC is 0 to 2097151")
+    text = args.text.encode("ascii", errors="replace")
+    if len(text) > 40:
+        raise LinkError("a page is up to 40 characters")
+    link.command(CMD_SEND_SMS, struct.pack("<BI", TRANSPORT_POCSAG, args.ric)
+                 + text)
 
 
 def cmd_m17(link: Link, args) -> None:
@@ -4204,6 +4228,11 @@ def build_parser() -> argparse.ArgumentParser:
                    help="message format: tms (Motorola, default), standard "
                    "(AnyTone DMR Standard), etsi, hytera, defined")
     p.set_defaults(func=cmd_sms)
+
+    p = sub.add_parser("pocsag", help="send a POCSAG page")
+    p.add_argument("ric", type=int)
+    p.add_argument("text")
+    p.set_defaults(func=cmd_pocsag)
 
     p = sub.add_parser("m17", help="send an M17 text message")
     p.add_argument("callsign", help="destination; ALL for a broadcast")
