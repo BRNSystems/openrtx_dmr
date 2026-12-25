@@ -4,12 +4,14 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Run the Linux emulator headless, format its file system and drive it:
+# Run the Linux emulator headless with a test tone on its microphone
+# (emu_tone.py mic; RX has one only after emu_tone.py rx), format its file system and drive it:
 #   scripts/emu_run.sh <worktree> <out-dir> <steps...>   (steps: emu_drive.py)
 # out-dir inside the repository (e.g. <worktree>/build_logs/emu): the
 # devcontainer mounts only the repository.
 # Inside the devcontainer, after build_linux is built.
 W=$(cd "$1" && pwd); OUT=$(cd "$2" && pwd); shift 2
+python3 "$W/scripts/emu_tone.py" mic
 cd "$W/build_linux"
 export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
 (sleep 600 | ./openrtx_linux > "$OUT/emu.log" 2>&1) &

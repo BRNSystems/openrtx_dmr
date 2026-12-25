@@ -113,6 +113,13 @@ Menu
 |-- Contacts
 |   `-- Contact list (read-only; Enter has no selection action currently)
 |-- GPS                               [CONFIG_GPS]
+|-- Scope                             [CONFIG_BAND_SCOPE]
+|-- Fox hunt                          [CONFIG_FOX_HUNT]
+|-- Last heard                        [CONFIG_EVENT_LOG]
+|-- Recorder                          [CONFIG_VOICE_RECORDER]
+|-- Files                             [CONFIG_FILE_BROWSER]
+|-- USB Files                         [CONFIG_USB_MTP]
+|-- Tools                             [CONFIG_TOOLS]
 |-- Settings
 |-- Info
 `-- About
@@ -308,6 +315,11 @@ are in [MDUV380_DATA_MODES.md](MDUV380_DATA_MODES.md#ook-fixed-code-remotes).
 - **Accessibility:** Macro Latch, voice prompt level, phonetic spelling.
 - **Default Settings** opens a confirmation screen; Enter twice resets
   settings and the VFO, Esc cancels.
+- **Recorder** (`CONFIG_VOICE_RECORDER`): Auto record (Off/RX/TX/Both),
+  Auto FM, Auto M17, Auto DMR, Manual (RX/TX/Both), FM format and Mic
+  format (Codec2/AMBE+2/WAV/WAV ulaw), RX stops play, Commit, Hang, Min
+  free. Enter edits a line, Up/Down change it. The labels and values come
+  from the settings file's help table (`ui_settings_list.c`).
 
 ## Channel Editor
 
@@ -335,6 +347,18 @@ groups. The write path compiles but has not been tested on a radio; make a
 codeplug backup before hardware testing.
 
 ## Other Screens
+
+- **Recorder** (`CONFIG_VOICE_RECORDER`): the state (Stopped, Recording,
+  Rec mic, Auto rec, Paused, Playing, Sending, Full), the source (Mic or
+  Radio), the file being written or played, else the selected recording of
+  `/rec` and its place in the list; the time of the file; the recording
+  time left at the bottom (for the format the next recording takes), or the
+  last error. Keys: Enter record or stop, `*` pause or resume, `#` play or
+  stop the selected recording, `0` source Mic or Radio, Up/Down the
+  recording (newest first selected), `5` send it in the current mode (asks
+  first: a transmission), Esc back; a recording goes on after Esc.
+- **Files**: Enter on a `.c2`, `.amb` or `.wav` offers Play, Send (TX, asks
+  first), Rename and Delete.
 
 - **GPS** shows current GPS status and position when the target has GPS support.
 - **Info** is a read-only list: Git version, battery voltage/charge, RSSI, used

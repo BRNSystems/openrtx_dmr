@@ -572,7 +572,10 @@ static const struct settingHelp help[SETTING_COUNT] = {
                             "processor so own FM overs can be recorded.",
                             "Off|On"),
     [SETTING_REC_RX_STOPS_PLAY] =
-        H(RC "RX stops play", "A received signal ends playback.", "Off|On"),
+        H(RC "RX stops play",
+          "A signal that starts during playback ends it; one already "
+          "there when it began does not.",
+          "Off|On"),
     [SETTING_REC_COMMIT] = H(RC "Commit",
                              "How often a recording is made safe on "
                              "flash while it runs.",

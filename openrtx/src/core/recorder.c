@@ -79,6 +79,7 @@ struct playback {
     uint8_t vocoder;                                ///< enum vocoder.
     bool ownDmrInit;                                ///< DMR codec ours.
     bool eof;                                       ///< All frames read.
+    bool rxBusy;                                    ///< RX heard, not new.
 };
 
 /**
@@ -917,7 +918,8 @@ static void stopPlayback(void)
 static int openRecording(struct fsFile **file, const char *path,
                          struct recHeader *hdr)
 {
-    uint8_t buf[REC_HEADER_SIZE];
+    // A WAV header, with its "orvr" chunk, is longer than the recorder's
+    uint8_t buf[REC_HEADER_MAX];
 
     int ret = fs_open(file, path, FS_O_READ);
     if (ret < 0)
@@ -948,6 +950,7 @@ static void startPlayback(const char *path)
     p->bufFrames = 0;
     p->bufNext = 0;
     p->eof = false;
+    p->rxBusy = rtx_rxActivity();
 
     pthread_mutex_lock(&rec->vocMutex);
     p->vocoder = vocoderFor(p->hdr.format, rec->opMode);
@@ -1119,12 +1122,20 @@ static bool feedDecoder(struct playback *p)
     return !drained;
 }
 
-static bool playbackInterrupted(void)
+/*
+ * A transmission, or a signal that starts during the playback: one already
+ * there when it began (a squelch left open) does not end it.
+ */
+static bool playbackInterrupted(struct playback *p)
 {
     if (txWanted())
         return true;
 
-    return state.settings.recRxStopsPlay && rtx_rxActivity();
+    const bool active = rtx_rxActivity();
+    const bool started = active && !p->rxBusy;
+    p->rxBusy = active;
+
+    return state.settings.recRxStopsPlay && started;
 }
 
 static void stepPlayback(void)
@@ -1152,7 +1163,7 @@ static void stepPlayback(void)
     pthread_mutex_unlock(&rec->mutex);
 
     bool more = true;
-    if (playbackInterrupted())
+    if (playbackInterrupted(p))
         more = false;
     else if (p->vocoder == VOC_WAV)
         more = feedWav(p, paused);
