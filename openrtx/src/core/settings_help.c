@@ -636,6 +636,13 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                   "Peak hold markers on the scope bars; "
                                   "Peak fall sets how they drop.",
                                   "Shown|Off"),
+    [SETTING_USB_SOUND] = H(ST "USB sound",
+                            "A USB sound card next to the serial port, for "
+                            "fldigi, WSJT-X or Direwolf: 48 kHz mono, it "
+                            "records the received audio or the microphone. "
+                            "The PC sees a change when USB is plugged in "
+                            "again.",
+                            "Off|Radio|Mic"),
 
     // Storage
     [SETTING_CSV_MERGE] = H(NULL,
