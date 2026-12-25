@@ -12,7 +12,17 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
-- **Next session (after 2026-12-25):** `mduv3x0p` at `f7538b13`
+- **Radio crashes (2026-12-25):** `mduv3x0p` at `ec2a2303`. On the radio a
+  UI recording (Enter, radio source) and `rtxctl rec start` reset it
+  ("pin software", nothing logged); playback plus plugging USB froze it
+  (battery pull). Found: the audio path table had no lock (`5f75b126`);
+  a battery reading under 1 V counts as power off, and main() returning
+  resets with no log (`572e4cef` needs 100 ms of off readings). Added a
+  trace kept in .noinit (`rtxctl crash` prints it: events, heartbeat,
+  when each thread last ran) and a 16 s IWDG watchdog. Stop hint and #
+  stop in Files: `e8d0bbe0`. Image built, **flash awaits approval**; then
+  repeat the UI recording and USB-plug tests and read `rtxctl crash`.
+- **Before (2026-12-25):** `mduv3x0p` at `f7538b13`
   (`recorder-fm-send`: WAV recordings sent in FM; next 4b USB sound
   card). Another session merged `matrix-rf` (docs) at `0c28e792`. Before:
   `5b239cd7` (`recorder-fm-tx`: FM TX rec, own FM overs through the MCU,
