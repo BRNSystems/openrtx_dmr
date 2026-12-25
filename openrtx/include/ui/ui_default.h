@@ -879,6 +879,29 @@ bool _ui_toolsKey(const kbd_msg_t msg);
 void _ui_drawTools(void);
 #endif
 
+#ifdef CONFIG_SETTINGS_FILE
+/**
+ * Step a number setting to its next or previous value, wrapping round, on
+ * a screen of _ui_drawSettingsList().
+ *
+ * @param id: enum settingId.
+ * @param up: to the next value, else the previous one.
+ */
+void _ui_settingsListChange(const uint16_t id, const bool up);
+
+/**
+ * Draw a settings screen made from setting ids, ui_settings_list.c: the
+ * labels and value names come from core/settings_help.c.
+ *
+ * @param ui_state: the UI state, its menu_selected and edit_mode.
+ * @param title: the top line.
+ * @param ids: enum settingId of each line.
+ * @param count: lines.
+ */
+void _ui_drawSettingsList(ui_state_t *ui_state, const char *title,
+                          const uint16_t *ids, const uint8_t count);
+#endif
+
 #ifdef CONFIG_SMS_HISTORY
 void _ui_drawSmsMenu(ui_state_t *ui_state);
 void _ui_drawSmsCompose(ui_state_t *ui_state);

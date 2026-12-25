@@ -1,0 +1,143 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include "hwconfig.h"
+
+#ifdef CONFIG_SETTINGS_FILE
+
+#include <stdio.h>
+#include <string.h>
+#include "core/graphics.h"
+#include "core/settings_help.h"
+#include "core/settings_table.h"
+#include "core/state.h"
+#include "ui/ui_default.h"
+
+/*
+ * A settings screen made from setting ids alone: the label is the end of
+ * the setting's menu path in core/settings_help.c, the value its choice
+ * name there or its number, and a change steps it within the range of
+ * core/settings_table.c. The same texts as the settings file, so the two
+ * cannot disagree.
+ */
+
+#define PATH_SEPARATOR "> "
+
+static const uint16_t *listIds;
+static uint8_t listCount;
+
+/*
+ * The label of a setting: the last part of its menu path, else its name.
+ */
+static const char *label(const uint16_t id)
+{
+    const struct settingHelp *help = settings_help(id);
+
+    if ((help == NULL) || (help->where == NULL))
+        return settings_info(id)->name;
+
+    const char *last = help->where;
+    const char *next = strstr(last, PATH_SEPARATOR);
+    while (next != NULL) {
+        last = next + strlen(PATH_SEPARATOR);
+        next = strstr(last, PATH_SEPARATOR);
+    }
+
+    return last;
+}
+
+/*
+ * Copy the choice number index of a '|' separated list, or return false
+ * if the list is shorter.
+ */
+static bool choiceName(char *buf, const uint8_t max_len, const char *choices,
+                       int64_t index)
+{
+    while (index > 0) {
+        choices = strchr(choices, '|');
+        if (choices == NULL)
+            return false;
+        choices++;
+        index--;
+    }
+
+    const char *end = strchr(choices, '|');
+    const size_t len = (end != NULL) ? (size_t)(end - choices) :
+                                       strlen(choices);
+    snprintf(buf, max_len, "%.*s", (int)len, choices);
+    return true;
+}
+
+static int itemName(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index >= listCount)
+        return -1;
+
+    snprintf(buf, max_len, "%s", label(listIds[index]));
+    return 0;
+}
+
+static int itemValue(char *buf, uint8_t max_len, uint8_t index)
+{
+    int64_t value;
+
+    if (index >= listCount)
+        return -1;
+
+    const uint16_t id = listIds[index];
+    if (settings_getNumber(&last_state.settings, id, &value) < 0) {
+        buf[0] = '\0';
+        return 0;
+    }
+
+    const struct settingHelp *help = settings_help(id);
+    const struct settingInfo *info = settings_info(id);
+    const int64_t step = (info->step > 0) ? info->step : 1;
+    if ((help != NULL) && (help->choices != NULL)
+        && choiceName(buf, max_len, help->choices, (value - info->min) / step))
+        return 0;
+
+    snprintf(buf, max_len, "%ld", (long)value);
+    return 0;
+}
+
+void _ui_settingsListChange(const uint16_t id, const bool up)
+{
+    int64_t value;
+
+    if (settings_getNumber(&state.settings, id, &value) < 0)
+        return;
+
+    const struct settingInfo *info = settings_info(id);
+    const int64_t step = (info->step > 0) ? info->step : 1;
+
+    // Wrap at both ends; an erased field outside the range starts again
+    if (up)
+        value += step;
+    else
+        value -= step;
+    if (value > info->max)
+        value = info->min;
+    else if (value < info->min)
+        value = info->max - ((info->max - info->min) % step);
+
+    settings_setNumber(&state.settings, id, value);
+}
+
+void _ui_drawSettingsList(ui_state_t *ui_state, const char *title,
+                          const uint16_t *ids, const uint8_t count)
+{
+    listIds = ids;
+    listCount = count;
+
+    gfx_clearScreen();
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER, color_white,
+              "%s", title);
+    _ui_drawMenuListValue(ui_state, ui_state->menu_selected, itemName,
+                          itemValue);
+}
+
+#endif // CONFIG_SETTINGS_FILE
