@@ -16,6 +16,15 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   out of the hidden `~/.claude/plans/` draft on 2026-12-25); update it
   whenever a branch finishes.
 
+- **Heap for Codec2 (2026-12-25):** `mduv3x0p` at `8d728cd5`. The resets
+  were out-of-memory: Miosix rebooted on a full heap (`_sbrk_r`), then
+  Codec2's assert; Codec2 encode needs ~51 KB (32 KB state, 16 KB stack,
+  5 KB ADC) with 45 KB free in FM, 34 KB in M17 RX (M17 TX likely broke
+  too). `b70d41d6` logs _exit callers, `ebb17b86` malloc returns NULL,
+  `8d728cd5` moves permanent stacks and buffers to CCM (~31 KB; CCM 58.2
+  of 64 KB). Image built, flash awaits approval; then check `rtxctl
+  memory` in FM and M17 and a Codec2 memo. Later: 8-bit framebuffer with
+  images streamed to the display (saves 20 KB), assert file:line log.
 - **Radio crashes (2026-12-25):** `mduv3x0p` at `ec2a2303`. On the radio a
   UI recording (Enter, radio source) and `rtxctl rec start` reset it
   ("pin software", nothing logged); playback plus plugging USB froze it
