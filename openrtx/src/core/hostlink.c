@@ -42,6 +42,8 @@
 #include "core/utils.h"
 #include "protocols/data/cw.h"
 #include "protocols/data/pocsag.h"
+#include "protocols/data/aprs.h"
+#include "protocols/data/rtty_sms.h"
 #include "protocols/data/dtmf.h"
 #include "rtx/rtx.h"
 #ifdef CONFIG_SSTV_RX
@@ -1033,6 +1035,68 @@ static int sendPocsag(const uint32_t ric, const uint8_t *text,
 }
 #endif
 
+#ifdef CONFIG_RTTY
+/*
+ * An RTTY SMS to a 24-bit station ID: the RTTY mode sends it, then the UI
+ * returns to the mode in use.
+ */
+static int sendRtty(const uint32_t id, const uint8_t *text, const size_t len)
+{
+    if ((id > 0xFFFFFFUL) || (len > RTTY_SMS_TEXT_MAX)
+        || (len >= sizeof(state.messengerText)))
+        return -EINVAL;
+
+    pthread_mutex_lock(&state_mutex);
+    memset(state.messengerText, 0x00, sizeof(state.messengerText));
+    memcpy(state.messengerText, text, len);
+    state.messengerDestination = id;
+    state.smsReturnMode = state.channel.mode;
+    state.channel.mode = OPMODE_RTTY;
+    state.smsTxRequest = SMS_TX_REQUEST_RTTY;
+    channelChanged();
+    return 0;
+}
+#endif
+
+#ifdef CONFIG_APRS
+/*
+ * An APRS message: the addressee, a NUL, then the text. The APRS mode sends
+ * it, then the UI returns to the mode in use.
+ */
+static int sendAprs(const uint8_t *text, const size_t len)
+{
+    const uint8_t *nul = memchr(text, '\0', len);
+    if (nul == NULL)
+        return -EINVAL;
+
+    const size_t callLen = nul - text;
+    const size_t msgLen = len - callLen - 1;
+    if ((callLen == 0) || (callLen >= sizeof(state.messengerDestinationCall))
+        || (msgLen == 0) || (msgLen > APRS_MESSAGE_MAX_LENGTH)
+        || (msgLen >= sizeof(state.messengerText)))
+        return -EINVAL;
+
+    char call[sizeof(state.messengerDestinationCall)] = { 0 };
+    char message[APRS_MESSAGE_MAX_LENGTH + 1] = { 0 };
+    char information[12U + APRS_MESSAGE_MAX_LENGTH];
+    memcpy(call, text, callLen);
+    memcpy(message, nul + 1, msgLen);
+    if (!aprs_format_message(call, message, information,
+                             sizeof(information)))
+        return -EINVAL;
+
+    pthread_mutex_lock(&state_mutex);
+    memcpy(state.messengerDestinationCall, call, sizeof(call));
+    memset(state.messengerText, 0x00, sizeof(state.messengerText));
+    memcpy(state.messengerText, message, msgLen);
+    state.smsReturnMode = state.channel.mode;
+    state.channel.mode = OPMODE_APRS;
+    state.smsTxRequest = SMS_TX_REQUEST_APRS;
+    channelChanged();
+    return 0;
+}
+#endif
+
 static int cmdSendSms(const uint8_t *arg, const size_t len)
 {
     if (len < 6)
@@ -1061,6 +1125,14 @@ static int cmdSendSms(const uint8_t *arg, const size_t len)
 #ifdef CONFIG_POCSAG
         case SMS_TRANSPORT_POCSAG:
             return sendPocsag(getLe32(arg + 1), text, textLen);
+#endif
+#ifdef CONFIG_RTTY
+        case SMS_TRANSPORT_RTTY:
+            return sendRtty(getLe32(arg + 1), text, textLen);
+#endif
+#ifdef CONFIG_APRS
+        case SMS_TRANSPORT_APRS:
+            return sendAprs(text, textLen);
 #endif
         default:
             return -ENOTSUP;
