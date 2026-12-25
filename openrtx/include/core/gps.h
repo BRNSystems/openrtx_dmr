@@ -159,6 +159,56 @@ uint32_t gps_distance(const int32_t lat1, const int32_t lon1,
 uint16_t gps_bearing(const int32_t lat1, const int32_t lon1,
                      const int32_t lat2, const int32_t lon2);
 
+/**
+ * Position on the Universal Transverse Mercator grid.
+ */
+struct utmCoord {
+    uint32_t easting;  ///< Metres, false easting 500 km included.
+    uint32_t northing; ///< Metres, false northing 10000 km in the south.
+    uint8_t zone;      ///< Zone, 1 to 60.
+    char band;         ///< Latitude band letter, C to X.
+};
+
+/**
+ * Position in degrees, minutes and seconds.
+ */
+struct dmsCoord {
+    uint16_t degrees; ///< Whole degrees.
+    uint16_t tenths;  ///< Seconds in tenths, 0 to 599.
+    uint8_t minutes;  ///< Whole minutes, 0 to 59.
+    bool negative;    ///< South or west.
+};
+
+/**
+ * Convert an angle to degrees, minutes and seconds, the seconds truncated
+ * to a tenth.
+ *
+ * @param microdeg: angle, millionths of a degree.
+ * @param dms: the result.
+ */
+void gps_toDms(const int32_t microdeg, struct dmsCoord *dms);
+
+/**
+ * Convert a WGS84 position to UTM, including the zone exceptions of
+ * southern Norway and Svalbard. Easting and northing are truncated to the
+ * metre, as MGRS requires.
+ *
+ * @param lat: latitude, millionths of a degree.
+ * @param lon: longitude, millionths of a degree.
+ * @param utm: the result.
+ * @return 0 on success, -ERANGE north of 84N or south of 80S (polar UPS).
+ */
+int gps_toUtm(const int32_t lat, const int32_t lon, struct utmCoord *utm);
+
+/**
+ * Letters of the MGRS 100 km square holding a UTM position (lettering
+ * scheme AA, used with WGS84).
+ *
+ * @param utm: UTM position, from gps_toUtm().
+ * @param letters: column and row letters, written with the terminator.
+ */
+void gps_mgrsSquare(const struct utmCoord *utm, char letters[3]);
+
 #ifdef __cplusplus
 }
 #endif
