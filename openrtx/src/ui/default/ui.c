@@ -430,6 +430,9 @@ const char *settings_gps_items[] =
 #endif
     "Format",
     "Trip bearing",
+#ifdef CONFIG_FLASH_FS
+    "Track log",
+#endif
 };
 #endif
 
@@ -5183,6 +5186,18 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             state.settings.gpsTripTo =
                                 !state.settings.gpsTripTo;
                             break;
+#ifdef CONFIG_FLASH_FS
+                        case G_GPX_LOG:
+                            if (msg.keys & (KEY_LEFT | KEY_DOWN | KNOB_LEFT))
+                                state.settings.gpxLog =
+                                    (state.settings.gpxLog + GPX_LOG_MODES - 1)
+                                    % GPX_LOG_MODES;
+                            else
+                                state.settings.gpxLog =
+                                    (state.settings.gpxLog + 1)
+                                    % GPX_LOG_MODES;
+                            break;
+#endif
                         default:
                             state.ui_screen = SETTINGS_GPS;
                     }

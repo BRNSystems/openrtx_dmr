@@ -495,6 +495,15 @@ static const char *const gpsFormatNames[GPS_FORMATS] = {
     "MGRS",
 };
 
+#ifdef CONFIG_FLASH_FS
+static const char *const gpxLogNames[GPX_LOG_MODES] = {
+    "Off",
+    "10 s",
+    "30 s",
+    "60 s",
+};
+#endif
+
 int _ui_getSettingsGPSEntryName(char *buf, uint8_t max_len, uint8_t index)
 {
     if(index >= settings_gps_num) return -1;
@@ -548,6 +557,12 @@ int _ui_getSettingsGPSValueName(char *buf, uint8_t max_len, uint8_t index)
                       last_state.settings.gpsTripTo ? "To start" :
                                                       "From start");
             break;
+#ifdef CONFIG_FLASH_FS
+        case G_GPX_LOG:
+            sniprintf(buf, max_len, "%s",
+                      gpxLogNames[last_state.settings.gpxLog]);
+            break;
+#endif
     }
     return 0;
 }
