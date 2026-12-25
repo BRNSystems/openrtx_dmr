@@ -82,6 +82,9 @@
 #ifdef CONFIG_FLASH_FS
 #include "core/log.h"
 #endif
+#ifdef CONFIG_VOICE_RECORDER
+#include "core/settings_table.h"
+#endif
 #ifdef CONFIG_SSTV_SAVE
 #include "core/sstv_file.h"
 #include "core/sstv_save.h"
@@ -4622,6 +4625,9 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         _ui_settingsListChange(id, false);
                     else if (msg.keys & (KEY_ENTER | KEY_ESC))
                         ui_state.edit_mode = false;
+                    // FM TX rec changes how the radio transmits
+                    if (id == SETTING_REC_FM_TX)
+                        *sync_rtx = true;
                 } else if (msg.keys & KEY_ENTER) {
                     ui_state.edit_mode = true;
                 } else if (msg.keys & (KEY_UP | KNOB_LEFT)) {

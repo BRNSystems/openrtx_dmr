@@ -381,6 +381,24 @@ uint8_t recFile_ulawEncode(int16_t sample)
     return (uint8_t)~(sign | (segment << 4) | step);
 }
 
+size_t recFile_packWav(const uint8_t format, const int16_t *samples,
+                       const size_t count, uint8_t *frame)
+{
+    size_t len = 0;
+
+    for (size_t i = 0; i < count; i++) {
+        const int16_t s = samples[i];
+        if (format == REC_FORMAT_ULAW) {
+            frame[len++] = recFile_ulawEncode(s);
+        } else {
+            frame[len++] = (uint8_t)s;
+            frame[len++] = (uint8_t)((uint16_t)s >> 8);
+        }
+    }
+
+    return len;
+}
+
 int16_t recFile_ulawDecode(uint8_t code)
 {
     code = (uint8_t)~code;

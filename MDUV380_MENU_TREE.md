@@ -323,8 +323,9 @@ are in [MDUV380_DATA_MODES.md](MDUV380_DATA_MODES.md#ook-fixed-code-remotes).
   settings and the VFO, Esc cancels.
 - **Recorder** (`CONFIG_VOICE_RECORDER`): Auto record (Off/RX/TX/Both),
   Auto FM, Auto M17, Auto DMR, Manual (RX/TX/Both), FM format and Mic
-  format (Codec2/AMBE+2/WAV/WAV ulaw), RX stops play, Commit, Hang, Min
-  free. Enter edits a line, Up/Down change it. The labels and values come
+  format (Codec2/AMBE+2/WAV/WAV ulaw), FM TX rec (`CONFIG_FM_TX_MCU`: own
+  FM overs through the MCU, recorded as WAV), RX stops play, Commit, Hang,
+  Min free. Enter edits a line, Up/Down change it. The labels and values come
   from the settings file's help table (`ui_settings_list.c`).
 
 ## Channel Editor

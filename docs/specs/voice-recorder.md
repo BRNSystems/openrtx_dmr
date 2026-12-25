@@ -37,7 +37,18 @@ format, the buffer and the thread are our own design on top of `core/fs.h`,
 - **Own FM TX** is recorded only with `rec_fmTx` (off): the FM transmit
   audio then goes microphone to MCU to transmitter, because on MD-UV3x0
   the microphone cannot feed the transmitter and the MCU at once
-  (`audio_MDx.cpp` path matrix). Stage 2.
+  (`audio_MDx.cpp` path matrix). Built (`recorder-fm-tx`): the audio loop
+  (`core/audio_loop.h`) reads the microphone at 8 kHz, filtered as the
+  Codec2 encoder filters it, hands each 20 ms block to the recorder
+  (`recorder_fmTxBlock()`) and writes it at 48 kHz (straight lines between
+  the samples) to the PWM, which feeds the HR_C6000 line input; the chip
+  still pre-emphasises it, and Settings > FM > Mic gain still sets its
+  level. A vocoder cannot share the microphone with the loop, so with a
+  Codec2 or AMBE+2 FM format the own overs are recorded as WAV µ-law. If
+  the loop cannot start, the over goes microphone to transmitter as before
+  and is not recorded. `CONFIG_FM_TX_MCU`: MD-UV3x0 and Linux (where the
+  transmitter is the file `/tmp/tx.raw`). The deviation is to be checked
+  on the radio.
 - **Auto record** (setting, off by default): every over of an enabled
   mode (FM, M17, DMR/DMR2, one setting each) in the chosen direction
   becomes one file. A file ends when the over ends: no frame for the hang
@@ -71,9 +82,8 @@ format, the buffer and the thread are our own design on top of `core/fs.h`,
   - Transmitting, or a mode change, always ends playback first.
   - An AMBE+2 file does not play in DMR2 mode: there the DMR codec holds the
     Codec2 vocoder (ENOTSUP).
-- Not recorded: own FM TX (the microphone cannot feed the transmitter and the
-  MCU at once on MD-UV3x0, `audio_MDx.cpp` path matrix), YSF (open), data
-  and SMS frames.
+- Not recorded: own FM TX without `rec_fmTx`, YSF (open), data and SMS
+  frames.
 
 ## File format (version 1)
 A header, then the frames back to back, all little-endian. The frame count is
@@ -200,7 +210,8 @@ the DMR codec); the recorder borrows them:
   TX), Esc back. The recordings are also played from Files.
   Built (`recorder-ui`): everything above but the level bar, which needs a
   level in `struct recorderStatus`. Settings > Recorder is drawn from the
-  setting ids (`ui_settings_list.c`); FM TX rec is left out until stage 2.
+  setting ids (`ui_settings_list.c`); FM TX rec is listed where
+  `CONFIG_FM_TX_MCU` is set.
   Settings > Recorder: the settings below. Text is not in the string
   table, as the neighbouring scope and fox hunt screens.
 
@@ -273,7 +284,7 @@ sent whatever the event mask (a few per over).
 
 ## Open
 - YSF voice (AMBE+2 half rate frames) is not recorded.
-- Stage 2: own FM TX (`rec_fmTx`), sending a file over the air in FM.
+- Stage 2: sending a file over the air in FM (own FM TX is built).
 - Sending a WAV in M17 or DMR would encode it from the MCU: open.
 - Digital modes are not transcoded to WAV: their recordings stay `.c2` or
   `.amb`; set the FM and memo formats to WAV for files a PC plays.

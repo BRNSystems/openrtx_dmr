@@ -564,6 +564,25 @@ static uint8_t encoderFormat(const uint8_t kind)
     return choice + REC_FORMAT_CODEC2;
 }
 
+void recorder_fmTxBlock(const int16_t *samples, size_t count)
+{
+    struct recCall call;
+    uint8_t frame[REC_FRAME_MAX];
+
+    if ((rec == NULL) || (count != REC_FRAME_SAMPLES))
+        return;
+
+    memset(&call, 0, sizeof(call));
+    call.mode = OPMODE_FM;
+    call.flags = REC_FLAG_TX;
+    call.format = encoderFormat(ENC_FM);
+    if (!recFile_isWav(call.format))
+        call.format = REC_FORMAT_ULAW;
+
+    recFile_packWav(call.format, samples, count, frame);
+    queueFrame(&call, frame);
+}
+
 /*
  * Can the vocoder of a raw source format run in this mode: the Codec2
  * codec belongs to M17, the DMR codec to DMR, DMR2 and YSF.

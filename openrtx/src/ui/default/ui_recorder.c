@@ -68,11 +68,20 @@ static struct recScreen *rs;
  * until own FM overs can be recorded (stage 2).
  */
 const uint16_t ui_recorderSettings[] = {
-    SETTING_REC_AUTO,        SETTING_REC_FM,
-    SETTING_REC_M17,         SETTING_REC_DMR,
-    SETTING_REC_MANUAL_DIR,  SETTING_REC_FM_FORMAT,
-    SETTING_REC_MEMO_FORMAT, SETTING_REC_RX_STOPS_PLAY,
-    SETTING_REC_COMMIT,      SETTING_REC_HANG,
+    SETTING_REC_AUTO,
+    SETTING_REC_FM,
+    SETTING_REC_M17,
+    SETTING_REC_DMR,
+    SETTING_REC_MANUAL_DIR,
+    SETTING_REC_FM_FORMAT,
+    SETTING_REC_MEMO_FORMAT,
+#ifdef CONFIG_FM_TX_MCU
+    // Only where the radio can take FM audio from the MCU
+    SETTING_REC_FM_TX,
+#endif
+    SETTING_REC_RX_STOPS_PLAY,
+    SETTING_REC_COMMIT,
+    SETTING_REC_HANG,
     SETTING_REC_MIN_FREE,
 };
 

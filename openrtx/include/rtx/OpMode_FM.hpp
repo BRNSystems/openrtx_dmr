@@ -78,6 +78,22 @@ public:
 private:
 
     /**
+     * Open the TX audio: microphone to transmitter, or with fmTxMcu
+     * microphone to MCU to transmitter through the audio loop, which the
+     * voice recorder taps. If the loop cannot start the over goes the
+     * usual way, and fmTxMcu is cleared until the over ends (stopTx()):
+     * the radio was set up for one input when the over began.
+     *
+     * @param status: pointer to the RTX status.
+     */
+    void startTxAudio(rtxStatus_t *const status);
+
+    /**
+     * Close the TX audio opened by startTxAudio().
+     */
+    void stopTxAudio();
+
+    /**
      * End the transmission: release the microphone, turn the radio off and
      * go back to receive.
      *
@@ -115,6 +131,11 @@ private:
 #endif
     pathId rxAudioPath; ///< Audio path ID for RX
     pathId txAudioPath; ///< Audio path ID for TX
+#ifdef CONFIG_FM_TX_MCU
+    pathId micPath;     ///< Microphone to MCU, TX through the MCU.
+    bool   mcuTx;       ///< TX audio runs through the audio loop.
+    bool   mcuFailed;   ///< The loop failed, fmTxMcu cleared for this over.
+#endif
 };
 
 #endif /* OPMODE_FM_H */

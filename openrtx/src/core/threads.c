@@ -226,6 +226,9 @@ void *ui_threadFunc(void *arg)
             rtx_cfg.txTone      = dcs_toneValue(ch->fm.txToneType,
                                                 ch->fm.txTone);
             rtx_cfg.toneEn      = state.tone_enabled;
+#ifdef CONFIG_FM_TX_MCU
+            rtx_cfg.fmTxMcu     = state.settings.recFmTx;
+#endif
 #ifdef CONFIG_TONE_TAIL
             rtx_cfg.toneTailMs     = toneTailMs(&state.settings);
             rtx_cfg.toneTailNoCode = (state.settings.toneTailDcs
