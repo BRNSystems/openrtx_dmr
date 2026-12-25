@@ -680,6 +680,17 @@ static uint32_t DCD_WriteEmptyTxFifo(USB_OTG_CORE_HANDLE *pdev, uint32_t epnum)
     txstatus.d32 = USB_OTG_READ_REG32(&pdev->regs.INEP_REGS[epnum]->DTXFSTS);
   }
 
+  /*
+   * OpenRTX: the whole transfer is in the FIFO, stop the FIFO empty
+   * interrupt now rather than at transfer complete. The FIFO keeps free
+   * space while the host does not collect the packet, and the interrupt
+   * fired back to back until it did, starving every thread.
+   */
+  if (ep->xfer_count >= ep->xfer_len)
+  {
+    USB_OTG_MODIFY_REG32(&pdev->regs.DREGS->DIEPEMPMSK, 0x1 << epnum, 0);
+  }
+
   return 1;
 }
 
