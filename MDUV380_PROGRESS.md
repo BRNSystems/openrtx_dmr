@@ -16,6 +16,13 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   out of the hidden `~/.claude/plans/` draft on 2026-12-25); update it
   whenever a branch finishes.
 
+- **USB storm fixed (2026-12-25):** `mduv3x0p` at `a6c153b6`. Codec2
+  memos lost seconds: the ST USB driver left the TX FIFO empty interrupt
+  on while the PC did not read the port, starving all threads (also the
+  likely "froze on USB plug" cause). Fixed in usb_dcd_int.c. The flash
+  script now leaves DFU itself (DfuSe leave). Also merged: dma-flags,
+  rtxctl-script (item 19). key-assign (12b) runs as the one agent.
+  Flash a6c153b6 awaits approval.
 - **Codec2 fits (2026-12-25):** `mduv3x0p` at `7a1f5f18`. `8d728cd5` hung
   at boot (stack rounding in createInMemory, fixed). On the radio: heap
   free 76.7 KB in FM, 66 KB in M17 RX, 16.4 KB lowest during a Codec2
