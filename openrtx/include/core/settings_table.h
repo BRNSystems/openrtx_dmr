@@ -272,6 +272,16 @@ enum settingId {
     SETTING_NOISE_SQL,
     SETTING_GPX_LOG,
     SETTING_USB_SOUND_TX,
+    SETTING_THEME,
+    SETTING_THEME_BACKGROUND, ///< First of the custom colours, by role.
+    SETTING_THEME_TEXT,
+    SETTING_THEME_DIM,
+    SETTING_THEME_ACCENT,
+    SETTING_THEME_HIGHLIGHT,
+    SETTING_THEME_WARNING,
+    SETTING_THEME_BAR,
+    SETTING_THEME_GOOD,
+    SETTING_THEME_GRID,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

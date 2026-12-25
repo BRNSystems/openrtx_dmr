@@ -577,13 +577,14 @@ bool _ui_toolsKey(const kbd_msg_t msg)
 static void drawTitle(const char *title)
 {
     _ui_printFitted(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-                    color_white, _ui_lineWidth(), "%s", title);
+                    theme_color(THEME_TEXT), _ui_lineWidth(), "%s", title);
 }
 
 static void drawBottom(const char *hint)
 {
     gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
-              color_white, "%s", (tl->note != NULL) ? tl->note : hint);
+              theme_color(THEME_TEXT), "%s",
+              (tl->note != NULL) ? tl->note : hint);
 }
 
 /*
@@ -592,15 +593,16 @@ static void drawBottom(const char *hint)
 static void drawRow(const point_t pos, const bool selected, const char *left,
                     const char *right)
 {
-    const color_t color = selected ? color_black : color_white;
+    const color_t color = selected ? theme_color(THEME_BACKGROUND) :
+                                     theme_color(THEME_TEXT);
     const uint16_t width = _ui_lineWidth();
     const uint16_t rightWidth = gfx_getTextWidth(layout.menu_font, right);
     char text[ROW_MAX];
 
     if (selected) {
         const point_t rect = { 0, (int16_t)(pos.y - layout.menu_h + 3) };
-        gfx_drawRect(rect, CONFIG_SCREEN_WIDTH, layout.menu_h, color_white,
-                     true);
+        gfx_drawRect(rect, CONFIG_SCREEN_WIDTH, layout.menu_h,
+                     theme_color(THEME_HIGHLIGHT), true);
     }
 
     uint16_t leftWidth = width;
@@ -675,8 +677,9 @@ static void drawText(const struct textEdit *te, const fontSize_t font,
         (int16_t)(top + gfx_getFontHeight(font) - scroll),
     };
 
-    gfx_printBufferClipped(start, font, TEXT_ALIGN_LEFT, color_white,
-                           tl->window, maxX, top, bottom);
+    gfx_printBufferClipped(start, font, TEXT_ALIGN_LEFT,
+                           theme_color(THEME_TEXT), tl->window, maxX, top,
+                           bottom);
 }
 
 static void drawCalc(void)
@@ -689,7 +692,8 @@ static void drawCalc(void)
     drawText(&tl->text, layout.menu_font, top, bottom);
     if (tl->calcResult[0] != '\0')
         _ui_printFitted(layout.line3_pos, layout.menu_font, TEXT_ALIGN_RIGHT,
-                        color_white, _ui_lineWidth(), "= %s", tl->calcResult);
+                        theme_color(THEME_TEXT), _ui_lineWidth(), "= %s",
+                        tl->calcResult);
     drawBottom("Ent = * op # fn");
 }
 
@@ -707,12 +711,13 @@ static void drawCipher(void)
     }
 
     // The tail of the text, so the last typed is shown
-    const color_t color = (tl->selected == ROW_TEXT) ? color_black :
-                                                       color_white;
+    const color_t color = (tl->selected == ROW_TEXT) ?
+                              theme_color(THEME_BACKGROUND) :
+                              theme_color(THEME_TEXT);
     if (tl->selected == ROW_TEXT) {
         const point_t rect = { 0, (int16_t)(pos.y - layout.menu_h + 3) };
-        gfx_drawRect(rect, CONFIG_SCREEN_WIDTH, layout.menu_h, color_white,
-                     true);
+        gfx_drawRect(rect, CONFIG_SCREEN_WIDTH, layout.menu_h,
+                     theme_color(THEME_HIGHLIGHT), true);
     }
     if (tl->textBuf[0] == '\0')
         gfx_print(pos, layout.menu_font, TEXT_ALIGN_LEFT, color, "Text");
@@ -728,7 +733,7 @@ static void drawCipher(void)
         (int16_t)(top + gfx_getFontHeight(layout.message_font)),
     };
     gfx_printBufferClipped(start, layout.message_font, TEXT_ALIGN_LEFT,
-                           color_white, tl->result,
+                           theme_color(THEME_TEXT), tl->result,
                            CONFIG_SCREEN_WIDTH - layout.horizontal_pad, top,
                            bottom);
     drawBottom((tl->selected == ROW_KIND) ? "Ent cipher # mode" :

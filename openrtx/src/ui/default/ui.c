@@ -418,6 +418,18 @@ const char *display_items[] =
     "Text scroll",
 #endif
     "Battery trim",
+#ifdef CONFIG_PIX_FMT_RGB565
+    "Theme",
+    "Bg colour",
+    "Text colour",
+    "Dim colour",
+    "Accent colour",
+    "Select colour",
+    "Warn colour",
+    "Bar colour",
+    "Good colour",
+    "Grid colour",
+#endif
 };
 
 #ifdef CONFIG_GPS
@@ -935,11 +947,6 @@ const uint8_t backup_restore_num = sizeof(backup_restore_items)/sizeof(backup_re
 const uint8_t info_num = sizeof(info_items)/sizeof(info_items[0]);
 const uint8_t author_num = sizeof(authors)/sizeof(authors[0]);
 
-const color_t color_black = {0, 0, 0, 255};
-const color_t color_grey = {60, 60, 60, 255};
-const color_t color_white = {255, 255, 255, 255};
-const color_t yellow_fab413 = {250, 180, 19, 255};
-
 layout_t layout;
 state_t last_state;
 bool macro_latched;
@@ -1198,12 +1205,12 @@ static void _ui_drawLowBatteryScreen()
     gfx_print(text_pos_1,
               FONT_SIZE_6PT,
               TEXT_ALIGN_CENTER,
-              color_white,
+              theme_color(THEME_TEXT),
               currentLanguage->forEmergencyUse);
     gfx_print(text_pos_2,
               FONT_SIZE_6PT,
               TEXT_ALIGN_CENTER,
-              color_white,
+              theme_color(THEME_TEXT),
               currentLanguage->pressAnyButton);
 }
 
@@ -1486,11 +1493,32 @@ static bool _ui_ookProfileValid(const struct ook_remote_profile *profile)
 }
 #endif
 
+#ifdef CONFIG_PIX_FMT_RGB565
+/*
+ * Step the theme or a custom colour of Settings > Display, wrapping around.
+ * Returns false when the entry is neither.
+ */
+static bool _ui_stepTheme(const uint8_t item, const int8_t dir)
+{
+    if (item == D_THEME) {
+        state.settings.theme = (state.settings.theme + THEME_COUNT + dir)
+                               % THEME_COUNT;
+        return true;
+    }
+
+    if ((item < D_THEME_COLOR) || (item > D_THEME_LAST))
+        return false;
+
+    uint8_t *pick = &state.settings.themeCustom[item - D_THEME_COLOR];
+    *pick = (*pick + PALETTE_COLORS + dir) % PALETTE_COLORS;
+    return true;
+}
+#endif
+
 static bool _ui_drawDarkOverlay()
 {
-    color_t alpha_grey = {0, 0, 0, 255};
     point_t origin = {0, 0};
-    gfx_drawRect(origin, CONFIG_SCREEN_WIDTH, CONFIG_SCREEN_HEIGHT, alpha_grey, true);
+    gfx_drawRect(origin, CONFIG_SCREEN_WIDTH, CONFIG_SCREEN_HEIGHT, theme_color(THEME_BACKGROUND), true);
     return true;
 }
 
@@ -2797,6 +2825,7 @@ void ui_init()
 
 void ui_drawSplashScreen()
 {
+    theme_apply(state.settings.theme, state.settings.themeCustom);
     gfx_clearScreen();
 
     #if CONFIG_SCREEN_HEIGHT > 64
@@ -2811,8 +2840,8 @@ void ui_drawSplashScreen()
     static const fontSize_t call_font = FONT_SIZE_6PT;
     #endif
 
-    gfx_print(logo_orig, logo_font, TEXT_ALIGN_CENTER, yellow_fab413, "O P N\nR T X");
-    gfx_print(call_orig, call_font, TEXT_ALIGN_CENTER, color_white, state.settings.callsign);
+    gfx_print(logo_orig, logo_font, TEXT_ALIGN_CENTER, theme_color(THEME_ACCENT), "O P N\nR T X");
+    gfx_print(call_orig, call_font, TEXT_ALIGN_CENTER, theme_color(THEME_TEXT), state.settings.callsign);
 
     vp_announceSplashScreen();
 }
@@ -5095,6 +5124,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                                 state.settings.vbatTrim--;
                             break;
                         default:
+#ifdef CONFIG_PIX_FMT_RGB565
+                            if (_ui_stepTheme(ui_state.menu_selected, -1))
+                                break;
+#endif
                             state.ui_screen = SETTINGS_DISPLAY;
                     }
                 }
@@ -5137,6 +5170,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                                 state.settings.vbatTrim++;
                             break;
                         default:
+#ifdef CONFIG_PIX_FMT_RGB565
+                            if (_ui_stepTheme(ui_state.menu_selected, 1))
+                                break;
+#endif
                             state.ui_screen = SETTINGS_DISPLAY;
                     }
                 }
@@ -6861,6 +6898,7 @@ void ui_flushSmsHistory(void)
 
 bool ui_updateGUI()
 {
+    theme_apply(last_state.settings.theme, last_state.settings.themeCustom);
 #ifdef CONFIG_SCREENSHOT
     _ui_screenshotTask();
 #endif

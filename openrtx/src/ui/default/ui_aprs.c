@@ -81,12 +81,12 @@ static int getValue(char *buf, uint8_t max_len, uint8_t index)
 void _ui_drawAprsStations(ui_state_t *ui_state)
 {
     gfx_clearScreen();
-    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER, color_white,
-              "APRS stations");
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), "APRS stations");
 
     if (stations.count == 0) {
         gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                  color_white, "None heard yet");
+                  theme_color(THEME_TEXT), "None heard yet");
         return;
     }
 
@@ -139,16 +139,16 @@ void _ui_drawAprsStation(void)
     char age[LINE_SIZE];
 
     gfx_clearScreen();
-    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER, color_white,
-              "%s", shown.callsign);
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), "%s", shown.callsign);
 
     printAge(age, sizeof(age), shown.heard);
     gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_CENTER,
-              color_white, "Heard %s ago", age);
+              theme_color(THEME_TEXT), "Heard %s ago", age);
 
     printRange(line, sizeof(line));
     gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-              color_white, "%s", line);
+              theme_color(THEME_TEXT), "%s", line);
 
     if (shown.hasPosition) {
         char lat[LINE_SIZE / 2];
@@ -156,9 +156,9 @@ void _ui_drawAprsStation(void)
         printCoordinate(lat, sizeof(lat), shown.latitude);
         printCoordinate(lon, sizeof(lon), shown.longitude);
         gfx_print(layout.line3_pos, layout.line3_font, TEXT_ALIGN_CENTER,
-                  color_white, "%s %s", lat, lon);
+                  theme_color(THEME_TEXT), "%s %s", lat, lon);
     }
 
     gfx_print(layout.line4_pos, layout.line4_font, TEXT_ALIGN_CENTER,
-              color_white, "%s", shown.comment);
+              theme_color(THEME_TEXT), "%s", shown.comment);
 }

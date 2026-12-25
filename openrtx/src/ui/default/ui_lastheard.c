@@ -87,12 +87,12 @@ static int getValue(char *buf, uint8_t max_len, uint8_t index)
 void _ui_drawLastHeard(ui_state_t *ui_state)
 {
     gfx_clearScreen();
-    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER, color_white,
-              "Last heard");
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), "Last heard");
 
     if (heardCount == 0) {
         gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                  color_white, "Nobody yet");
+                  theme_color(THEME_TEXT), "Nobody yet");
         return;
     }
 

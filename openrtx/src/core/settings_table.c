@@ -303,6 +303,16 @@ static const struct settingInfo table[SETTING_COUNT] = {
                               NOISE_SQL_LEVEL_MAX),
     [SETTING_GPX_LOG] = NUM("gpx_log", 0, GPX_LOG_MODES - 1),
     [SETTING_USB_SOUND_TX] = NUM("usb_sound_tx", 0, USB_TX_MODES - 1),
+    [SETTING_THEME] = NUM("theme", 0, THEME_COUNT - 1),
+    [SETTING_THEME_BACKGROUND] = NUM("theme_background", 0, PALETTE_COLORS - 1),
+    [SETTING_THEME_TEXT] = NUM("theme_text", 0, PALETTE_COLORS - 1),
+    [SETTING_THEME_DIM] = NUM("theme_dim", 0, PALETTE_COLORS - 1),
+    [SETTING_THEME_ACCENT] = NUM("theme_accent", 0, PALETTE_COLORS - 1),
+    [SETTING_THEME_HIGHLIGHT] = NUM("theme_highlight", 0, PALETTE_COLORS - 1),
+    [SETTING_THEME_WARNING] = NUM("theme_warning", 0, PALETTE_COLORS - 1),
+    [SETTING_THEME_BAR] = NUM("theme_bar", 0, PALETTE_COLORS - 1),
+    [SETTING_THEME_GOOD] = NUM("theme_good", 0, PALETTE_COLORS - 1),
+    [SETTING_THEME_GRID] = NUM("theme_grid", 0, PALETTE_COLORS - 1),
 };
 // clang-format on
 
@@ -428,6 +438,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
         return ookGet(s, id);
     if ((id >= SETTING_SCAN_LISTEN_FM) && (id <= SETTING_SCAN_LISTEN_YSF))
         return s->scanListen[id - SETTING_SCAN_LISTEN_FM];
+    if ((id >= SETTING_THEME_BACKGROUND) && (id <= SETTING_THEME_GRID))
+        return s->themeCustom[id - SETTING_THEME_BACKGROUND];
 
     switch (id) {
         case SETTING_BRIGHTNESS:
@@ -700,6 +712,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->gpxLog;
         case SETTING_USB_SOUND_TX:
             return s->usbSoundTx;
+        case SETTING_THEME:
+            return s->theme;
         default:
             return s->recMinFree;
     }
@@ -724,6 +738,10 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
     }
     if ((id >= SETTING_SCAN_LISTEN_FM) && (id <= SETTING_SCAN_LISTEN_YSF)) {
         s->scanListen[id - SETTING_SCAN_LISTEN_FM] = (uint8_t)v;
+        return;
+    }
+    if ((id >= SETTING_THEME_BACKGROUND) && (id <= SETTING_THEME_GRID)) {
+        s->themeCustom[id - SETTING_THEME_BACKGROUND] = (uint8_t)v;
         return;
     }
 
@@ -1133,6 +1151,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         case SETTING_USB_SOUND_TX:
             s->usbSoundTx = v;
             break;
+        case SETTING_THEME:
+            s->theme = v;
+            break;
         default:
             s->recMinFree = v;
             break;
@@ -1296,7 +1317,7 @@ static const struct {
     { "fox_", SECTION_FOX },       { "log_", SECTION_LOG },
     { "event_log", SECTION_LOG },  { "csv_", SECTION_STORAGE },
     { "usb_", SECTION_STORAGE },   { "rec_", SECTION_RECORDER },
-    { "key_", SECTION_UI },
+    { "key_", SECTION_UI },        { "theme", SECTION_UI },
 };
 
 uint8_t settings_section(const uint16_t id)

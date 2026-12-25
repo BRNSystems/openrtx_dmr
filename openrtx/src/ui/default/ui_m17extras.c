@@ -215,8 +215,9 @@ static int getValue(char *buf, uint8_t max_len, uint8_t index)
 void _ui_drawM17Dest(ui_state_t *ui_state)
 {
     gfx_clearScreen();
-    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER, color_white,
-              "%s", (note != NULL) ? note : "Destinations");
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), "%s",
+              (note != NULL) ? note : "Destinations");
     _ui_drawMenuListValue(ui_state, ui_state->menu_selected, getEntry,
                           getValue);
 }
@@ -276,17 +277,19 @@ void _ui_drawM17Bert(void)
               st.bertBits);
 
     gfx_clearScreen();
-    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER, color_white,
-              "BERT %s", (last_state.m17BertMode == M17_BERT_TX) ? "TX" : "RX");
-    gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_LEFT, color_white,
-              "%s %lu fr", st.bertLocked ? "Locked" : "No lock",
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), "BERT %s",
+              (last_state.m17BertMode == M17_BERT_TX) ? "TX" : "RX");
+    gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_LEFT,
+              theme_color(THEME_TEXT), "%s %lu fr",
+              st.bertLocked ? "Locked" : "No lock",
               (unsigned long)st.bertFrames);
-    gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_LEFT, color_white,
-              "Bits %lu Err %lu", (unsigned long)st.bertBits,
-              (unsigned long)st.bertErrors);
-    gfx_print(layout.line3_pos, layout.line3_font, TEXT_ALIGN_LEFT, color_white,
-              "BER %s Ch %s", ber, chBer);
+    gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_LEFT,
+              theme_color(THEME_TEXT), "Bits %lu Err %lu",
+              (unsigned long)st.bertBits, (unsigned long)st.bertErrors);
+    gfx_print(layout.line3_pos, layout.line3_font, TEXT_ALIGN_LEFT,
+              theme_color(THEME_TEXT), "BER %s Ch %s", ber, chBer);
     gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
-              color_white, "Enter clear, # TX/RX");
+              theme_color(THEME_TEXT), "Enter clear, # TX/RX");
 }
 #endif // CONFIG_M17_BERT

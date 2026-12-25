@@ -395,21 +395,22 @@ static void drawMain(void)
     printTime(left, sizeof(left),
               (bytesPerSecond > 0) ? (rs->freeBytes / bytesPerSecond) : 0);
 
-    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER, color_white,
-              "Recorder");
-    gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_LEFT, color_white,
-              "%s", stateName(&st));
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), "Recorder");
+    gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_LEFT,
+              theme_color(THEME_TEXT), "%s", stateName(&st));
     gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_RIGHT,
-              color_white, "%s",
+              theme_color(THEME_TEXT), "%s",
               (rs->source == RECORDER_SOURCE_MIC) ? "Mic" : "Radio");
     _ui_printFitted(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                    color_white, _ui_lineWidth(), "%s", name);
+                    theme_color(THEME_TEXT), _ui_lineWidth(), "%s", name);
     if (!busy && (rs->count > 0))
         gfx_print(layout.line3_pos, layout.line3_font, TEXT_ALIGN_CENTER,
-                  color_white, "%u/%u", rs->selected + 1, rs->count);
+                  theme_color(THEME_TEXT), "%u/%u", rs->selected + 1,
+                  rs->count);
     else
         gfx_print(layout.line3_pos, layout.line3_font, TEXT_ALIGN_CENTER,
-                  color_white, "%s", elapsed);
+                  theme_color(THEME_TEXT), "%s", elapsed);
     // What stops it, while busy; else the time left
     const bool playing = (st.state == RECORDER_PLAYING)
                       || (st.state == RECORDER_SENDING);
@@ -417,27 +418,27 @@ static void drawMain(void)
         (st.flags & (RECORDER_FLAG_MANUAL | RECORDER_FLAG_MEMO)) != 0;
     if (rs->hasError)
         gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
-                  color_white, "%s", rs->error);
+                  theme_color(THEME_TEXT), "%s", rs->error);
     else if (playing)
         gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
-                  color_white, "# stop");
+                  theme_color(THEME_TEXT), "# stop");
     else if (recording)
         gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
-                  color_white, "Enter stop");
+                  theme_color(THEME_TEXT), "Enter stop");
     else
         gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
-                  color_white, "%s left", left);
+                  theme_color(THEME_TEXT), "%s left", left);
 }
 
 static void drawSend(void)
 {
-    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER, color_white,
-              "Send (TX)");
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), "Send (TX)");
     _ui_printFitted(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                    color_white, _ui_lineWidth(), "%s?",
+                    theme_color(THEME_TEXT), _ui_lineWidth(), "%s?",
                     rs->names[rs->selected]);
     gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
-              color_white, "Enter: yes  Esc: no");
+              theme_color(THEME_TEXT), "Enter: yes  Esc: no");
 }
 
 void _ui_drawRecorder(void)

@@ -193,14 +193,14 @@ void _ui_drawHelp(void)
     point_t pos = layout.line1_pos;
 
     gfx_clearScreen();
-    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER, color_white,
-              "%s", page->title);
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), "%s", page->title);
 
     for (size_t i = page->top; (i < page->count) && (i < (page->top + shown));
          i++) {
         const struct textLine *line = &page->lines[i];
-        gfx_print(pos, layout.menu_font, TEXT_ALIGN_LEFT, color_white, "%.*s",
-                  (int)line->len, line->start);
+        gfx_print(pos, layout.menu_font, TEXT_ALIGN_LEFT,
+                  theme_color(THEME_TEXT), "%.*s", (int)line->len, line->start);
         pos.y += layout.menu_h;
     }
 }

@@ -134,8 +134,8 @@ void _ui_drawSettingsList(ui_state_t *ui_state, const char *title,
     listCount = count;
 
     gfx_clearScreen();
-    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER, color_white,
-              "%s", title);
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), "%s", title);
     _ui_drawMenuListValue(ui_state, ui_state->menu_selected, itemName,
                           itemValue);
 }

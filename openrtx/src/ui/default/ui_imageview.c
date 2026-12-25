@@ -183,7 +183,7 @@ void _ui_drawImage(void)
 
     if (drawPicture() < 0)
         gfx_print(layout.line3_pos, layout.menu_font, TEXT_ALIGN_CENTER,
-                  color_white, "Cannot read");
+                  theme_color(THEME_TEXT), "Cannot read");
 }
 
 #endif // CONFIG_FILE_BROWSER

@@ -143,7 +143,7 @@ void gfx_clearRows(uint8_t startRow, uint8_t endRow);
 
 /**
  * Clears the content of the screen
- * This results in a black screen on color displays
+ * This fills colour displays with the theme background (core/theme.h)
  * And a white screen on B/W displays
  */
 void gfx_clearScreen();
