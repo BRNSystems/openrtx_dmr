@@ -7,17 +7,21 @@
 # Build an MD-UV3x0 firmware in the devcontainer and flash it with radio_tool.
 # --debug builds with ENABLE_STDIO, in build_cm4_debug: diagnostics on the USB
 # serial port (/dev/ttyACM0).
+# After flashing the bootloader is asked to leave DFU (a DfuSe leave request
+# after a 4-byte read), so the radio starts the new image without a power
+# cycle; --stay-in-dfu skips that.
 
 set -euo pipefail
 
 usage()
 {
-    printf 'Usage: %s [--build-only] [--debug] [mduv3x0|mduv3x0_mod|mduv3x0p|mduv3x0p_mod]\n' "$0"
+    printf 'Usage: %s [--build-only] [--debug] [--stay-in-dfu] [mduv3x0|mduv3x0_mod|mduv3x0p|mduv3x0p_mod]\n' "$0"
 }
 
 target=mduv3x0p
 build_only=false
 debug=false
+stay=false
 target_set=false
 
 for arg in "$@"; do
@@ -28,6 +32,9 @@ for arg in "$@"; do
             ;;
         --build-only)
             build_only=true
+            ;;
+        --stay-in-dfu)
+            stay=true
             ;;
         --debug)
             debug=true
@@ -97,7 +104,14 @@ docker run --rm -v "$root:/src" -w /src "$image" \
 if ! "$build_only"; then
     docker run --rm --privileged -v /dev/bus/usb:/dev/bus/usb \
         -v "$root:/src" -w /src "$image" \
-        radio_tool -d 0 -f -i "$build_dir/$firmware"
+        sh -c 'radio_tool -d 0 -f -i "$1" || exit 1
+               "$2" && exit 0
+               sleep 2
+               # The read only gives dfu-util something to do before leaving
+               dfu-util -d 0483:df11 -a 0 -s 0x0800C000:4:leave \
+                   -U /tmp/leave.bin >/dev/null 2>&1
+               echo "Left DFU: the radio starts the new firmware"' \
+        -- "$build_dir/$firmware" "$stay"
 
     if "$debug"; then
         printf 'Diagnostics: scripts/rtxctl.py console, once the radio has booted\n'
