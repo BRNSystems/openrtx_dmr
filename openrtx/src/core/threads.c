@@ -26,6 +26,7 @@
 #include "core/backup.h"
 #include "core/gps.h"
 #include "core/voicePrompts.h"
+#include "core/trace.h"
 #ifdef CONFIG_VOICE_RECORDER
 #include "core/recorder.h"
 #endif
@@ -145,6 +146,7 @@ void *ui_threadFunc(void *arg)
     while(state.devStatus != SHUTDOWN)
     {
         time = getTick();
+        trace_alive(TRACE_UI);
 
         if(input_scanKeyboard(&kbd_msg))
         {
@@ -345,6 +347,7 @@ void *main_thread(void *arg)
     (void) arg;
 
     long long time = 0;
+    long long lastBeat = 0;
 
     #if defined(CONFIG_GPS)
     const struct gpsDevice *gps = platform_initGps();
@@ -360,11 +363,23 @@ void *main_thread(void *arg)
         pmu_handleIRQ();
         #endif
 
+        trace_alive(TRACE_MAIN);
+
         // Check if power off is requested
         pthread_mutex_lock(&state_mutex);
         if(platform_pwrButtonStatus() == false)
+        {
             state.devStatus = SHUTDOWN;
+            trace_event("power off, vbat %u mV", platform_getVbat());
+        }
         pthread_mutex_unlock(&state_mutex);
+
+        // Heartbeat of the trace, once a second
+        if((time - lastBeat) >= 1000)
+        {
+            lastBeat = time;
+            trace_beat(platform_getVbat(), (uint32_t) getCurrentFreeHeap());
+        }
 
         // Run GPS task
         #if defined(CONFIG_GPS)
@@ -394,6 +409,7 @@ void *rtx_threadFunc(void *arg)
 
     while(state.devStatus == RUNNING)
     {
+        trace_alive(TRACE_RTX);
         rtx_task();
     }
 

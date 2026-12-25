@@ -12,6 +12,7 @@
 #include "core/voicePrompts.h"
 #include "core/graphics.h"
 #include "core/openrtx.h"
+#include "core/trace.h"
 #include "core/threads.h"
 #include "core/state.h"
 #include "core/ui.h"
@@ -36,6 +37,7 @@ void openrtx_init()
     state.devStatus = STARTUP;
 
     platform_init();    // Initialize low-level platform drivers
+    trace_init();       // After the platform: the crash log reads the reset
 
     #ifdef CONFIG_FLASH_FS
     // Before the state: the settings may be in a file. A volume is only

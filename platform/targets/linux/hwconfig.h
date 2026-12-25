@@ -91,6 +91,9 @@ enum Mod17Flags {
 /* MONI + a key saves the screen to /screens, core/screenshot.h */
 #define CONFIG_SCREENSHOT
 
+/* Trace of the last events, core/trace.h */
+#define CONFIG_TRACE
+
 /* Tools menu: calculator, ciphers, RF calculations, unit conversions */
 #define CONFIG_TOOLS
 

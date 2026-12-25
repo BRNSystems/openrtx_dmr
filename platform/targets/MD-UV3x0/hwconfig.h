@@ -129,6 +129,7 @@ extern const struct Adc adc1;
 #define CONFIG_CPS_EDIT
 #define CONFIG_BOOTLOADER_ENTRY /* Reboot into DFU, platform.c */
 #define CONFIG_CRASH_LOG        /* Last crash, crash_log.h        */
+#define CONFIG_TRACE            /* Events kept across a reset     */
 #define CONFIG_DCS     /* DCS codes on FM, AT1846S CDCSS     */
 #define CONFIG_RSSI_CAL         /* Squelch in dBm, RSSI offsets     */
 #define CONFIG_TONE_TAIL        /* FM CTCSS/DCS tone tail         */
