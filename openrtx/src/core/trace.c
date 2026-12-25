@@ -25,7 +25,7 @@
 #endif
 
 #define TRACE_MAGIC 0x54524345U ///< "TRCE"
-#define LINE_MAX 48             ///< Bytes of a line of the report.
+#define LINE_MAX 96             ///< Bytes of a line of the report.
 
 struct traceBeat {
     uint32_t time;     ///< ms since its boot.
@@ -140,11 +140,13 @@ static size_t printBeat(char *line, const char *what,
 }
 
 /*
- * Append line, of length n, to buf if it fits whole.
+ * Append line to buf if it fits whole. n is what snprintf() returned, more
+ * than the line holds when it was cut: the length is taken from the line.
  */
 static bool append(char *buf, const size_t len, size_t *used, const char *line,
-                   const size_t n)
+                   size_t n)
 {
+    n = strnlen(line, n);
     if ((*used + n + 1) > len)
         return false;
 

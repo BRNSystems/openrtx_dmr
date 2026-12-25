@@ -26,6 +26,7 @@
  ***************************************************************************/
 
 #include "libstdcpp_integration.h"
+#include "libc_integration.h"
 #include <cstdlib>
 #include <unistd.h>
 #include <cxxabi.h>
@@ -122,8 +123,8 @@ extern "C" void __cxxabiv1::__cxa_deleted_virtual(void)
 
 #if _MIOSIX_GCC_PATCH_MAJOR > 2
 namespace std {
-void terminate()  noexcept { _exit(1); } //Since GCC 9.2.0
-void unexpected() noexcept { _exit(1); } //Since GCC 9.2.0
+void terminate()  noexcept { miosix::exitLog("terminate",__builtin_return_address(0)); _exit(1); } //Since GCC 9.2.0
+void unexpected() noexcept { miosix::exitLog("unexpected",__builtin_return_address(0)); _exit(1); } //Since GCC 9.2.0
 /*
  * This one comes from thread.cc, the need to call the class destructor makes it
  * call __cxa_end_cleanup which pulls in exception code.
@@ -142,33 +143,33 @@ extern "C" void* execute_native_thread_routine(void* __p)
  * an implementation that does not throw, to minimze code size
  */
 namespace std {
-void __throw_bad_exception() { _exit(1); }
-void __throw_bad_alloc()  { _exit(1); }
-void __throw_bad_cast() { _exit(1); }
-void __throw_bad_typeid()  { _exit(1); }
-void __throw_logic_error(const char*) { _exit(1); }
-void __throw_domain_error(const char*) { _exit(1); }
-void __throw_invalid_argument(const char*) { _exit(1); }
-void __throw_length_error(const char*) { _exit(1); }
-void __throw_out_of_range(const char*) { _exit(1); }
-void __throw_out_of_range_fmt(const char*, ...) { exit(1); } //Since GCC 9.2.0
-void __throw_runtime_error(const char*) { _exit(1); }
-void __throw_range_error(const char*) { _exit(1); }
-void __throw_overflow_error(const char*) { _exit(1); }
-void __throw_underflow_error(const char*) { _exit(1); }
+void __throw_bad_exception() { miosix::exitLog("__throw_bad_exception",__builtin_return_address(0)); _exit(1); }
+void __throw_bad_alloc()  { miosix::exitLog("__throw_bad_alloc",__builtin_return_address(0)); _exit(1); }
+void __throw_bad_cast() { miosix::exitLog("__throw_bad_cast",__builtin_return_address(0)); _exit(1); }
+void __throw_bad_typeid()  { miosix::exitLog("__throw_bad_typeid",__builtin_return_address(0)); _exit(1); }
+void __throw_logic_error(const char*) { miosix::exitLog("__throw_logic_error",__builtin_return_address(0)); _exit(1); }
+void __throw_domain_error(const char*) { miosix::exitLog("__throw_domain_error",__builtin_return_address(0)); _exit(1); }
+void __throw_invalid_argument(const char*) { miosix::exitLog("__throw_invalid_argument",__builtin_return_address(0)); _exit(1); }
+void __throw_length_error(const char*) { miosix::exitLog("__throw_length_error",__builtin_return_address(0)); _exit(1); }
+void __throw_out_of_range(const char*) { miosix::exitLog("__throw_out_of_range",__builtin_return_address(0)); _exit(1); }
+void __throw_out_of_range_fmt(const char*, ...) { miosix::exitLog("__throw_out_of_range_fmt",__builtin_return_address(0)); exit(1); } //Since GCC 9.2.0
+void __throw_runtime_error(const char*) { miosix::exitLog("__throw_runtime_error",__builtin_return_address(0)); _exit(1); }
+void __throw_range_error(const char*) { miosix::exitLog("__throw_range_error",__builtin_return_address(0)); _exit(1); }
+void __throw_overflow_error(const char*) { miosix::exitLog("__throw_overflow_error",__builtin_return_address(0)); _exit(1); }
+void __throw_underflow_error(const char*) { miosix::exitLog("__throw_underflow_error",__builtin_return_address(0)); _exit(1); }
 #if !defined(_MIOSIX_GCC_PATCH_MAJOR) || _MIOSIX_GCC_PATCH_MAJOR <= 2
-void __throw_ios_failure(const char*) { _exit(1); } //Unused since GCC 9.2.0
+void __throw_ios_failure(const char*) { miosix::exitLog("__throw_ios_failure",__builtin_return_address(0)); _exit(1); } //Unused since GCC 9.2.0
 #endif
-void __throw_system_error(int) { _exit(1); }
-void __throw_future_error(int) { _exit(1); }
-void __throw_bad_function_call() { _exit(1); }
+void __throw_system_error(int) { miosix::exitLog("__throw_system_error",__builtin_return_address(0)); _exit(1); }
+void __throw_future_error(int) { miosix::exitLog("__throw_future_error",__builtin_return_address(0)); _exit(1); }
+void __throw_bad_function_call() { miosix::exitLog("__throw_bad_function_call",__builtin_return_address(0)); _exit(1); }
 } //namespace std
 
 namespace __cxxabiv1 {
-extern "C" void __cxa_throw_bad_array_length() { exit(1); } //Since GCC 9.2.0
-extern "C" void __cxa_bad_cast() { exit(1); } //Since GCC 9.2.0
-extern "C" void __cxa_bad_typeid() { exit(1); } //Since GCC 9.2.0
-extern "C" void __cxa_throw_bad_array_new_length() { exit(1); } //Since GCC 9.2.0
+extern "C" void __cxa_throw_bad_array_length() { miosix::exitLog("__cxa_throw_bad_array_length",__builtin_return_address(0)); exit(1); } //Since GCC 9.2.0
+extern "C" void __cxa_bad_cast() { miosix::exitLog("__cxa_bad_cast",__builtin_return_address(0)); exit(1); } //Since GCC 9.2.0
+extern "C" void __cxa_bad_typeid() { miosix::exitLog("__cxa_bad_typeid",__builtin_return_address(0)); exit(1); } //Since GCC 9.2.0
+extern "C" void __cxa_throw_bad_array_new_length() { miosix::exitLog("__cxa_throw_bad_array_new_length",__builtin_return_address(0)); exit(1); } //Since GCC 9.2.0
 } //namespace __cxxabiv1
 
 #endif //__NO_EXCEPTIONS
