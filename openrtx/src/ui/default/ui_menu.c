@@ -9,6 +9,7 @@
 #include "core/gps.h"
 #include "rtx/rtx.h"
 #include "core/tone_search.h"
+#include "core/mesh.h"
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
@@ -1399,6 +1400,8 @@ void _ui_drawSettingsCW(ui_state_t *ui_state)
 #endif
 
 #ifdef CONFIG_SMS_HISTORY
+#define SMS_PREVIEW_LEN 7U ///< Characters of the message the compose list shows.
+
 static const ui_state_t *smsDisplayState;
 
 static const char *_ui_onOff(const bool on)
@@ -1543,6 +1546,14 @@ static void _ui_smsRecipient(char *buf, const uint8_t max_len)
         sniprintf(buf, max_len, "%s", currentLanguage->None);
         return;
     }
+    // M17 sends to an empty callsign, and Mesh to its broadcast ID, to all
+    const bool m17 = ui->sms_transport == SMS_TRANSPORT_M17;
+    const bool mesh = ui->sms_transport == SMS_TRANSPORT_MESH;
+    if ((m17 && (ui->new_sms_target[0] == '\0'))
+        || (mesh && (strtoul(ui->new_sms_target, NULL, 10) == MESH_BROADCAST))) {
+        sniprintf(buf, max_len, "%s", currentLanguage->broadcast);
+        return;
+    }
     if (ui->new_sms_target[0] == '\0') {
         sniprintf(buf, max_len, "%s", currentLanguage->msgNotSet);
         return;
@@ -1566,22 +1577,19 @@ static int _ui_getSmsComposeValue(char *buf, uint8_t max_len, uint8_t index)
             _ui_smsRecipient(buf, max_len);
             break;
         case SMS_COMPOSE_MESSAGE: {
+            // Its start, the value leaving the name its room
             const char *text = smsDisplayState->new_sms_text;
-            if (strlen(text) > 7U) {
-                char preview[8];
-                memcpy(preview, text, 7U);
-                preview[7] = '\0';
-                sniprintf(buf, max_len, "%s*", preview);
-            } else {
+            if (text[0] == '\0')
+                sniprintf(buf, max_len, "%s", currentLanguage->msgNotSet);
+            else if (strlen(text) > SMS_PREVIEW_LEN)
+                sniprintf(buf, max_len, "%.*s...", (int)SMS_PREVIEW_LEN, text);
+            else
                 sniprintf(buf, max_len, "%s", text);
-            }
             break;
         }
         case SMS_COMPOSE_QUICK:
-            buf[0] = '\0';
-            break;
         case SMS_COMPOSE_SEND:
-            sniprintf(buf, max_len, "%s", currentLanguage->msgSend);
+            buf[0] = '\0';
             break;
         default:
             return -1;
