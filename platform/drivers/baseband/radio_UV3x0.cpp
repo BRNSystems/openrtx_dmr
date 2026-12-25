@@ -208,6 +208,38 @@ static void enableTxTone()
                               config->txToneType == TONE_DCS_INV);
 }
 
+#ifdef CONFIG_ANALOG_TX_SHIFT_HZ
+/*
+ * Modes sent through the HR_C6000 analog TX path other than FM: on the Plus
+ * UHF band their carrier is 6.2 to 6.3 kHz below the FM one, measured with
+ * an SDR at 433.5 MHz for CW (audio and carrier keying), DTMF and SSTV, with
+ * any audio input, either Q calibration table, the AT1846S in FM or DMR mode
+ * and with pre-emphasis. POCSAG has its own setting, pocsag_tx_shift.
+ */
+static bool analogTxShifted(const uint8_t mode)
+{
+    switch (mode) {
+        case OPMODE_RTTY:
+#ifdef CONFIG_APRS
+        case OPMODE_APRS:
+#endif
+#ifdef CONFIG_OOK
+        case OPMODE_OOK:
+#endif
+#ifdef CONFIG_CW
+        case OPMODE_CW:
+#endif
+#ifdef CONFIG_SSTV
+        case OPMODE_SSTV:
+#endif
+            return true;
+
+        default:
+            return false;
+    }
+}
+#endif
+
 static uint8_t clampApc(const float value)
 {
     return static_cast<uint8_t>(std::max(0.0f, std::min(value, 255.0f)));
@@ -777,6 +809,13 @@ void radio_enableTx()
     }
     if (rtx_isDmrMode(config->opMode))
         txFrequency += config->dmrTxShift;
+#endif
+#ifdef CONFIG_ANALOG_TX_SHIFT_HZ
+    if (analogTxShifted(config->opMode) && (currTxBand == BND_UHF)) {
+        const freq_t shifted = txFrequency + CONFIG_ANALOG_TX_SHIFT_HZ;
+        if (getBandFromFrequency(shifted) == currTxBand)
+            txFrequency = shifted;
+    }
 #endif
 
     at1846s.setFrequency(txFrequency);
