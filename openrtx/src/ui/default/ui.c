@@ -4439,6 +4439,8 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #endif
                 } else if (msg.keys & KEY_ESC) {
                     _ui_msgClose(&ui_state);
+                    // The menu opened next starts at its top
+                    ui_state.menu_selected = 0U;
                     state.ui_screen = ui_state.last_main_state;
                 }
                 break;
