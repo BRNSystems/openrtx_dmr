@@ -37,8 +37,8 @@
   */ 
 #define USBD_CFG_MAX_NUM                1
 /* OpenRTX: highest interface number, the USB sound card's streaming one
-   (usb_vcom.c); the serial port alone has 0 and 1 */
-#define USBD_ITF_MAX_NUM                3
+   (usb_vcom.c), the playback one; the serial port alone has 0 and 1 */
+#define USBD_ITF_MAX_NUM                4
 
 #define USBD_SELF_POWERED               
 

@@ -12,6 +12,7 @@
 #include "core/usb_sound.h"
 
 static constexpr size_t UPSAMPLE = USB_SOUND_RATE / 8000;
+static constexpr size_t AUDIO_BLOCK = 160; // 20 ms at 8 kHz, a loop block
 
 /*
  * Push n samples of a ramp rising by UPSAMPLE per sample: its 48 kHz
@@ -107,4 +108,60 @@ TEST_CASE("USB sound goes silent on underrun", "[usb_sound]")
     REQUIRE(usbSound_packet(out) == 48);
     for (size_t i = 0; i < 48; i++)
         REQUIRE(out[i] == 0);
+}
+
+/*
+ * Send a 1 ms packet of n samples at 48 kHz, all of the same value.
+ */
+static void sendPacket(int16_t value, size_t n)
+{
+    std::vector<int16_t> pkt(n, value);
+    usbSound_frame();
+    usbSound_received(pkt.data(), pkt.size());
+}
+
+TEST_CASE("USB playback averages six samples into one", "[usb_sound]")
+{
+    int16_t out[AUDIO_BLOCK];
+
+    usbSound_setPlaying(true);
+    usbSound_txSamples(out, AUDIO_BLOCK); // Takes the reset
+
+    // Packets of odd lengths: the groups of six span them
+    for (int p = 0; p < 200; p++)
+        sendPacket(1200, (p % 2) ? 47 : 49);
+    REQUIRE(usbSound_playing());
+
+    REQUIRE(usbSound_txSamples(out, AUDIO_BLOCK));
+    for (size_t i = 0; i < AUDIO_BLOCK; i++)
+        REQUIRE(out[i] == 1200);
+}
+
+TEST_CASE("USB playback is silent until queued", "[usb_sound]")
+{
+    int16_t out[AUDIO_BLOCK];
+
+    usbSound_setPlaying(true);
+    usbSound_txSamples(out, AUDIO_BLOCK);
+    for (int p = 0; p < 10; p++)
+        sendPacket(900, 48);
+
+    REQUIRE(usbSound_txSamples(out, AUDIO_BLOCK));
+    for (size_t i = 0; i < AUDIO_BLOCK; i++)
+        REQUIRE(out[i] == 0);
+}
+
+TEST_CASE("USB playback stops counting as playing", "[usb_sound]")
+{
+    usbSound_setPlaying(true);
+    sendPacket(1, 48);
+    REQUIRE(usbSound_playing());
+
+    for (int f = 0; f < 60; f++)
+        usbSound_frame();
+    REQUIRE_FALSE(usbSound_playing());
+
+    usbSound_setPlaying(false);
+    sendPacket(1, 48);
+    REQUIRE_FALSE(usbSound_playing());
 }

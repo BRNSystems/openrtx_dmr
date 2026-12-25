@@ -302,6 +302,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_NOISE_SQL] = NUM("noise_sql", NOISE_SQL_LEVEL_MIN,
                               NOISE_SQL_LEVEL_MAX),
     [SETTING_GPX_LOG] = NUM("gpx_log", 0, GPX_LOG_MODES - 1),
+    [SETTING_USB_SOUND_TX] = FLAG("usb_sound_tx"),
 };
 // clang-format on
 
@@ -697,6 +698,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->noiseSql;
         case SETTING_GPX_LOG:
             return s->gpxLog;
+        case SETTING_USB_SOUND_TX:
+            return s->usbSoundTx;
         default:
             return s->recMinFree;
     }
@@ -1126,6 +1129,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_GPX_LOG:
             s->gpxLog = v;
+            break;
+        case SETTING_USB_SOUND_TX:
+            s->usbSoundTx = v;
             break;
         default:
             s->recMinFree = v;

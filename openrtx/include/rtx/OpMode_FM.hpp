@@ -123,6 +123,17 @@ private:
      */
     void stopTxAudio();
 
+#if defined(CONFIG_FM_TX_MCU) && defined(CONFIG_USB_SOUND)
+    /**
+     * Send the audio the PC plays on the USB sound card instead of the
+     * microphone, when usb_sound_tx is on and the PC plays.
+     *
+     * @param status: pointer to the RTX status.
+     * @return true if the TX audio comes from the PC.
+     */
+    bool startUsbTx(rtxStatus_t *const status);
+#endif
+
     /**
      * End the transmission: release the microphone, turn the radio off and
      * go back to receive.
@@ -194,6 +205,9 @@ private:
     bool   mcuTx;       ///< TX audio runs through the audio loop.
     bool   sendTx;      ///< The over sends a recording.
     uint8_t fmTxMcu;    ///< fmTxMcu configured when the over began.
+#endif
+#if defined(CONFIG_FM_TX_MCU) && defined(CONFIG_USB_SOUND)
+    bool   usbTx;       ///< The over sends the PC's audio.
 #endif
 };
 
