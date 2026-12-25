@@ -196,6 +196,9 @@ typedef struct
     const char* msgNameNeeded;
     const char* msgCheckAddress;
     const char* msgDeleted;
+    const char* listNoChannels;
+    const char* listNoContacts;
+    const char* listPressOneToAdd;
 }
 stringsTable_t;
 

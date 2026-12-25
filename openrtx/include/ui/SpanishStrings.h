@@ -191,5 +191,8 @@ const stringsTable_t spanishStrings =
     .msgNameNeeded     = "Escriba un nombre",
     .msgCheckAddress   = "Revise la dirección",
     .msgDeleted        = "Borrado",
+    .listNoChannels    = "Sin canales",
+    .listNoContacts    = "Sin contactos",
+    .listPressOneToAdd = "Pulse 1 para crear uno",
 };
 #endif  // SPANISHSTRINGS_H

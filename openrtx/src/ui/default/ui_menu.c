@@ -2357,6 +2357,29 @@ void _ui_drawMenuBank(ui_state_t* ui_state)
     _ui_drawMenuList(ui_state->menu_selected, _ui_getBankName);
 }
 
+/*
+ * What an empty list shows in place of its rows: that it is empty, and how
+ * to add to it where the radio can.
+ */
+static void drawEmptyList(const char *what)
+{
+    char text[2 * MAX_ENTRY_LEN + 4];
+    char wrapped[sizeof(text)];
+    const uint16_t right = CONFIG_SCREEN_WIDTH - layout.horizontal_pad;
+
+#ifdef CONFIG_CPS_EDIT
+    sniprintf(text, sizeof(text), "%s\n%s", what,
+              currentLanguage->listPressOneToAdd);
+#else
+    sniprintf(text, sizeof(text), "%s", what);
+#endif
+    gfx_wrapWords(layout.menu_font, text, wrapped, sizeof(wrapped),
+                  right - layout.horizontal_pad);
+    gfx_printBufferClipped(layout.line2_pos, layout.menu_font,
+                           TEXT_ALIGN_CENTER, theme_color(THEME_TEXT), wrapped,
+                           right, 0, CONFIG_SCREEN_HEIGHT - 1);
+}
+
 void _ui_drawMenuChannel(ui_state_t* ui_state)
 {
     gfx_clearScreen();
@@ -2364,7 +2387,11 @@ void _ui_drawMenuChannel(ui_state_t* ui_state)
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
               theme_color(THEME_TEXT), currentLanguage->channels);
     // Print channel entries
-    _ui_drawMenuList(ui_state->menu_selected, _ui_getChannelName);
+    char first[MAX_ENTRY_LEN];
+    if (_ui_getChannelName(first, sizeof(first), 0) == -1)
+        drawEmptyList(currentLanguage->listNoChannels);
+    else
+        _ui_drawMenuList(ui_state->menu_selected, _ui_getChannelName);
 }
 
 void _ui_drawMenuContacts(ui_state_t* ui_state)
@@ -2374,7 +2401,11 @@ void _ui_drawMenuContacts(ui_state_t* ui_state)
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
               theme_color(THEME_TEXT), currentLanguage->contacts);
     // Print contact entries
-    _ui_drawMenuList(ui_state->menu_selected, _ui_getContactName);
+    char first[MAX_ENTRY_LEN];
+    if (_ui_getContactName(first, sizeof(first), 0) == -1)
+        drawEmptyList(currentLanguage->listNoContacts);
+    else
+        _ui_drawMenuList(ui_state->menu_selected, _ui_getContactName);
 }
 
 #ifdef CONFIG_GPS
