@@ -17,8 +17,10 @@ extern "C" {
 
 /*
  * USB sound card, the device independent half: the received audio or the
- * microphone, taken at 8 kHz through the audio loop, and handed to the USB
- * driver one 1 ms packet at a time at 48 kHz. The packets are 47, 48 or 49
+ * microphone, taken at 8 or 16 kHz (the audio_rate setting) through the
+ * audio loop, and handed to the USB driver one 1 ms packet at a time at
+ * 48 kHz, each sample repeated 6 or 3 times by straight lines. The audio
+ * of the PC, which can be transmitted, is always taken down to 8 kHz. The packets are 47, 48 or 49
  * samples long, as the ring fills or drains, which follows the clock of the
  * PC without a feedback endpoint.
  */
@@ -26,6 +28,7 @@ extern "C" {
 #define USB_SOUND_RATE 48000    ///< Samples per second on USB.
 #define USB_SOUND_PACKET_MAX 49 ///< Samples in a packet, at most.
 #define USB_SOUND_RING 512      ///< 8 kHz samples held, a power of two.
+#define USB_SOUND_RING_MULT_MAX 2 ///< Capture ring factor at 16 kHz.
 #define USB_SOUND_TARGET 256    ///< Ring fill aimed at, 32 ms.
 #define USB_SOUND_VOX_LEVEL 328 ///< Above it a sample keys the VOX, -40 dBFS.
 #define USB_SOUND_VOX_HANG 500  ///< ms of quiet before the VOX lets go.
@@ -64,8 +67,18 @@ void usbSound_setStreaming(const bool on);
 size_t usbSound_packet(int16_t *out);
 
 /**
- * Append 8 kHz samples to the ring; what does not fit is dropped. Called by
- * the audio loop's thread.
+ * Set the rate of the samples that usbSound_push() gives, and empty the
+ * ring: the ring, its target and its slack grow with it so they keep the
+ * same time. At the next packet; call before starting the audio loop.
+ *
+ * @param hz: 8000 or 16000.
+ */
+void usbSound_setRate(uint32_t hz);
+
+/**
+ * Append samples at the rate usbSound_setRate() set (8 kHz at first) to
+ * the ring; what does not fit is dropped. Called by the audio loop's
+ * thread.
  *
  * @param samples: the samples.
  * @param count: how many.

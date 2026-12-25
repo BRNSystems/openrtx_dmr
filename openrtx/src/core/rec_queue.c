@@ -60,7 +60,9 @@ static uint32_t getU32(struct recQueue *q)
 static void putStart(struct recQueue *q, const struct recCall *call)
 {
     const uint8_t kind = REC_RECORD_START;
-    const uint8_t tail[3] = { call->mode, call->flags, call->format };
+    const uint8_t tail[5] = { call->mode, call->flags, call->format,
+                              (uint8_t)call->rate,
+                              (uint8_t)(call->rate >> 8) };
 
     put(q, &kind, 1);
     putU32(q, call->srcId);
@@ -71,7 +73,7 @@ static void putStart(struct recQueue *q, const struct recCall *call)
 
 static void getStart(struct recQueue *q, struct recCall *call)
 {
-    uint8_t tail[3];
+    uint8_t tail[5];
 
     call->srcId = getU32(q);
     call->dstId = getU32(q);
@@ -80,13 +82,14 @@ static void getStart(struct recQueue *q, struct recCall *call)
     call->mode = tail[0];
     call->flags = tail[1];
     call->format = tail[2];
+    call->rate = (uint16_t)(tail[3] | (tail[4] << 8));
 }
 
 bool recQueue_sameCall(const struct recCall *a, const struct recCall *b)
 {
     return (a->srcId == b->srcId) && (a->dstId == b->dstId)
         && (a->mode == b->mode) && (a->flags == b->flags)
-        && (a->format == b->format)
+        && (a->format == b->format) && (a->rate == b->rate)
         && (memcmp(a->callsign, b->callsign, REC_CALLSIGN_SIZE) == 0);
 }
 
@@ -96,7 +99,7 @@ static bool needsStart(const struct recQueue *q, const struct recCall *call,
     if (q->open == false)
         return true;
 
-    if (call->format != q->current.format)
+    if ((call->format != q->current.format) || (call->rate != q->current.rate))
         return true;
 
     // A manual recording carries every call of its mode in one file

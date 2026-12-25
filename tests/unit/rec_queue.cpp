@@ -248,6 +248,42 @@ TEST_CASE("Recorder queue: full and wrap round", "[recorder][queue]")
     REQUIRE(recQueue_frame(&q, &bad, frame, 120, HANG_MS) == -EINVAL);
 }
 
+TEST_CASE("Recorder queue: the sample rate is part of the call",
+          "[recorder][queue]")
+{
+    uint8_t buf[2048];
+    struct recQueue q;
+    struct recCall call;
+    struct recRecord rec;
+    uint8_t frame[REC_FRAME_MAX] = { 0 };
+
+    memset(&call, 0, sizeof(call));
+    call.mode = OPMODE_FM;
+    call.flags = REC_FLAG_RX;
+    call.format = REC_FORMAT_PCM;
+    call.rate = REC_RATE_16K;
+
+    recQueue_init(&q, buf, sizeof(buf));
+    REQUIRE(recQueue_frame(&q, &call, frame, 0, 0) == 0);
+    REQUIRE(recQueue_frame(&q, &call, frame, 20, 0) == 0);
+
+    // A frame of another rate starts a file, even of a manual recording
+    call.rate = 0;
+    REQUIRE(recQueue_frame(&q, &call, frame, 40, 0) == 0);
+
+    REQUIRE(recQueue_pop(&q, &rec));
+    REQUIRE(rec.kind == REC_RECORD_START);
+    REQUIRE(rec.call.rate == REC_RATE_16K);
+    // The two 16 kHz frames, then the new file
+    REQUIRE(recQueue_pop(&q, &rec));
+    REQUIRE(rec.kind != REC_RECORD_START);
+    REQUIRE(recQueue_pop(&q, &rec));
+    REQUIRE(rec.kind != REC_RECORD_START);
+    REQUIRE(recQueue_pop(&q, &rec));
+    REQUIRE(rec.kind == REC_RECORD_START);
+    REQUIRE(rec.call.rate == 0);
+}
+
 TEST_CASE("Recorder queue: start record keeps the call", "[recorder][queue]")
 {
     uint8_t buf[128];

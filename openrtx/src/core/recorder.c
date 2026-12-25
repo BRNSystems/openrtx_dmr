@@ -12,6 +12,7 @@
 #include "core/fs.h"
 #include "core/memory_profiling.h"
 #include "core/rec_capture.h"
+#include "core/audio_rate.h"
 #include "core/settings.h"
 #include "core/state.h"
 #include "core/threads.h"
@@ -32,7 +33,7 @@
 #endif
 
 #ifndef CONFIG_RECORDER_QUEUE
-#define CONFIG_RECORDER_QUEUE 2048
+#define CONFIG_RECORDER_QUEUE 4096
 #endif
 
 #define BUSY_PERIOD_MS 20   ///< Thread period while working.
@@ -46,7 +47,6 @@
 #define SEND_WAV_FRAMES 12  ///< WAV frames read ahead, 240 ms, FM.
 #define SEND_FRAME_MAX 9    ///< Largest codec frame sent: AMBE+2.
 #define SEND_STALL_MS 1500  ///< A send no OpMode takes from is stopped.
-#define WAV_RATE 8000       ///< WAV playback sample rate.
 
 /**
  * The vocoder a playback or an encoder uses.
@@ -73,10 +73,11 @@ struct playback {
     struct fsFile *file;                            ///< Being played.
     struct recHeader hdr;                           ///< Its header.
     uint8_t buf[PLAY_CHUNK_FRAMES * REC_FRAME_MAX]; ///< Frames read.
-    stream_sample_t wav[REC_FRAME_SAMPLES * 2];     ///< WAV output.
+    stream_sample_t wav[REC_FRAME_SAMPLES * 4];     ///< WAV output.
     size_t bufFrames;                               ///< Frames in buf.
     size_t bufNext;                                 ///< Next frame of buf.
     streamId stream;                                ///< WAV output.
+    uint8_t blockFrames;                            ///< Frames of a block.
     pathId path;                                    ///< Speaker path.
     uint8_t vocoder;                                ///< enum vocoder.
     bool ownDmrInit;                                ///< DMR codec ours.
@@ -92,7 +93,9 @@ struct send {
     struct fsFile *file; ///< Being sent.
     long long lastTake;  ///< Frame last taken, ms.
     uint8_t *ring;       ///< Frames read ahead, on the heap while sending.
+    struct audioDecimator *dec; ///< 16 kHz file to 8 kHz, or NULL.
     uint16_t frameSize;  ///< Bytes of a frame.
+    uint16_t rate;       ///< Sample rate of the file, Hz.
     uint8_t slots;       ///< Frames the ring holds.
     uint8_t head;        ///< Next frame taken.
     uint8_t count;       ///< Frames in the ring.
@@ -115,6 +118,7 @@ struct recorder {
     struct recHeader hdr;         ///< Header of the file written.
     struct recCall encCall;       ///< Call of the encoder's frames.
     long long lastCommit;         ///< File last committed, ms.
+    uint32_t frameAcc;            ///< Status frames, remainder of 8 kHz.
     long long lastSpaceCheck;     ///< Free space last checked, ms.
     long long encRetryAt;         ///< Encoder start retry time, ms.
     long long sqlClosedAt;        ///< FM squelch closed since, ms.
@@ -171,6 +175,21 @@ uint32_t recorder_minFree(const uint8_t index)
 }
 
 /*
+ * Count a frame of 160 samples at a rate in the status, whose frames are
+ * those of 8 kHz, 20 ms: two of 16 kHz make one. Under mutex.
+ */
+static void countFrame(const uint16_t rate)
+{
+    const uint32_t hz = (rate != 0) ? rate : REC_RATE_8K;
+
+    rec->frameAcc += REC_RATE_8K;
+    if (rec->frameAcc >= hz) {
+        rec->frameAcc -= hz;
+        rec->status.frames++;
+    }
+}
+
+/*
  * Status, under mutex.
  */
 static void changed(void)
@@ -185,6 +204,7 @@ static void setStatus(const uint8_t state, const char *name,
     pthread_mutex_lock(&rec->mutex);
     rec->status.state = state;
     rec->status.frames = frames;
+    rec->frameAcc = 0;
     snprintf(rec->status.name, sizeof(rec->status.name), "%s", name);
     changed();
     pthread_mutex_unlock(&rec->mutex);
@@ -236,6 +256,7 @@ static void fillHeader(struct recHeader *hdr, const struct recCall *call)
     hdr->dstId = call->dstId;
     memcpy(hdr->callsign, call->callsign, REC_CALLSIGN_SIZE);
     hdr->format = call->format;
+    hdr->rate = call->rate;
     hdr->mode = call->mode;
     hdr->flags = call->flags;
     hdr->start.year = t.year;
@@ -406,7 +427,7 @@ static void writeFrame(const struct recRecord *r)
 
     rec->dataBytes += r->len;
     pthread_mutex_lock(&rec->mutex);
-    rec->status.frames++;
+    countFrame(rec->hdr.rate);
     pthread_mutex_unlock(&rec->mutex);
 }
 
@@ -675,6 +696,15 @@ static void codecFrame(const uint8_t *frame)
         queueFrame(&rec->encCall, frame);
 }
 
+/*
+ * Sample rate of the WAV recordings, from the audio_rate setting.
+ */
+static uint16_t wavRate(void)
+{
+    return (state.settings.audioRate == AUDIO_RATE_16K) ? REC_RATE_16K :
+                                                          REC_RATE_8K;
+}
+
 static bool runEncoder(const uint8_t format, const pathId path)
 {
     switch (format) {
@@ -696,7 +726,8 @@ static bool runEncoder(const uint8_t format, const pathId path)
             return false;
 #endif
         default:
-            return recCapture_start(path, format, captureFrame) == 0;
+            return recCapture_start(path, format, rec->encCall.rate,
+                                  captureFrame) == 0;
     }
 }
 
@@ -715,6 +746,8 @@ static bool startEncoder(const uint8_t kind)
 
     memset(&rec->encCall, 0, sizeof(rec->encCall));
     rec->encCall.format = format;
+    if (recFile_isWav(format))
+        rec->encCall.rate = wavRate();
     if (kind == ENC_MIC) {
         rec->encCall.flags = REC_FLAG_MIC;
     } else {
@@ -877,10 +910,18 @@ static uint8_t vocoderFor(const uint8_t format, const uint8_t opMode)
     return VOC_NONE;
 }
 
+/*
+ * A WAV plays at its own rate, 8 or 16 kHz, in blocks of 20 ms: one or two
+ * frames, both halves of the stream.
+ */
 static bool startWav(struct playback *p)
 {
+    const uint32_t rate = (p->hdr.rate != 0) ? p->hdr.rate : REC_RATE_8K;
+
+    p->blockFrames = (uint8_t)(rate / REC_RATE_8K);
     memset(p->wav, 0, sizeof(p->wav));
-    p->stream = audioStream_start(p->path, p->wav, ARRAY_SIZE(p->wav), WAV_RATE,
+    p->stream = audioStream_start(p->path, p->wav,
+                                  p->blockFrames * REC_FRAME_SAMPLES * 2, rate,
                                   STREAM_OUTPUT | BUF_CIRC_DOUBLE);
 
     return p->stream >= 0;
@@ -1077,22 +1118,39 @@ static bool decoderDrained(const struct playback *p)
 }
 
 /*
- * One 20 ms block of a WAV to the idle half of the stream, silence while
- * paused; blocks until the stream wants the next. Returns false when the
- * playback is over.
+ * The next frame of a WAV from the chunk read, NULL when there is none. A
+ * chunk is 8 frames, so the two frames of a block of 16 kHz never straddle
+ * two reads: the first stays valid.
  */
+static const uint8_t *nextWavFrame(struct playback *p)
+{
+    if ((p->bufNext >= p->bufFrames) && !p->eof)
+        readFrames(p);
+    if (p->bufNext >= p->bufFrames)
+        return NULL;
 
+    return p->buf + (p->bufNext++ * recFile_frameSize(p->hdr.format));
+}
+
+/*
+ * One 20 ms block of a WAV, one frame at 8 kHz and two at 16 kHz, to the
+ * idle half of the stream, silence while paused or where the file ends;
+ * blocks until the stream wants the next. Returns false when the playback
+ * is over.
+ */
 static bool feedWav(struct playback *p, const bool paused)
 {
-    const size_t size = recFile_frameSize(p->hdr.format);
-    const uint8_t *frame = NULL;
+    const uint8_t *frames[2] = { NULL, NULL };
+    uint8_t played = 0;
 
     if (!paused) {
-        if ((p->bufNext >= p->bufFrames) && !p->eof)
-            readFrames(p);
-        if (p->bufNext >= p->bufFrames)
+        for (uint8_t i = 0; i < p->blockFrames; i++) {
+            frames[i] = nextWavFrame(p);
+            if (frames[i] != NULL)
+                played++;
+        }
+        if (played == 0)
             return false;
-        frame = p->buf + (p->bufNext * size);
     }
 
     // The rtx thread may stop the stream (recorder_releaseVocoders())
@@ -1105,16 +1163,19 @@ static bool feedWav(struct playback *p, const bool paused)
         pthread_mutex_unlock(&rec->vocMutex);
         return false;
     }
-    if (frame == NULL)
-        memset(out, 0, REC_FRAME_SAMPLES * sizeof(stream_sample_t));
-    else
-        recFile_unpackWav(p->hdr.format, frame, REC_FRAME_SAMPLES, out);
+    for (uint8_t i = 0; i < p->blockFrames; i++) {
+        stream_sample_t *dst = out + (i * REC_FRAME_SAMPLES);
+        if (frames[i] == NULL)
+            memset(dst, 0, REC_FRAME_SAMPLES * sizeof(stream_sample_t));
+        else
+            recFile_unpackWav(p->hdr.format, frames[i], REC_FRAME_SAMPLES, dst);
+    }
     pthread_mutex_unlock(&rec->vocMutex);
 
-    if (frame != NULL) {
-        p->bufNext++;
+    if (played > 0) {
         pthread_mutex_lock(&rec->mutex);
-        rec->status.frames++;
+        for (uint8_t i = 0; i < played; i++)
+            countFrame(p->hdr.rate);
         pthread_mutex_unlock(&rec->mutex);
     }
 
@@ -1264,9 +1325,12 @@ static void endSend(void)
     rec->sending = false;
     sd->count = 0;
     uint8_t *ring = sd->ring;
+    struct audioDecimator *dec = sd->dec;
     sd->ring = NULL;
+    sd->dec = NULL;
     pthread_mutex_unlock(&rec->mutex);
     free(ring);
+    audioDecimator_destroy(dec);
 
     if (sd->file == NULL)
         return;
@@ -1326,10 +1390,20 @@ static void startSend(const char *path)
         return;
 
     sd->frameSize = (uint16_t)recFile_frameSize(hdr.format);
+    sd->rate = hdr.rate;
+    sd->dec = NULL;
     sd->slots = recFile_isWav(hdr.format) ? SEND_WAV_FRAMES : SEND_RING_FRAMES;
     sd->ring = NULL;
     if (sendAccepts(hdr.format, rec->opMode))
         sd->ring = malloc((size_t)sd->slots * sd->frameSize);
+    // What is transmitted stays at 8 kHz: a wide band file is decimated
+    if ((sd->ring != NULL) && (hdr.rate == REC_RATE_16K)) {
+        sd->dec = audioDecimator_createRatio(2, true);
+        if (sd->dec == NULL) {
+            free(sd->ring);
+            sd->ring = NULL;
+        }
+    }
     if (sd->ring == NULL) {
         fs_close(sd->file);
         sd->file = NULL;
@@ -1732,6 +1806,26 @@ int recorder_txPeek(uint8_t *frame, const size_t len)
     return ret;
 }
 
+/*
+ * A frame of a 16 kHz file, to half as many samples at 8 kHz.
+ */
+static void decimateFrame(const uint8_t format, const uint8_t *frame,
+                          int16_t *out)
+{
+    int16_t wide[REC_FRAME_SAMPLES];
+
+    recFile_unpackWav(format, frame, REC_FRAME_SAMPLES, wide);
+
+    // The send may end under the audio loop: its decimator goes under mutex
+    pthread_mutex_lock(&rec->mutex);
+    struct audioDecimator *dec = rec->send.dec;
+    for (size_t i = 0; (dec != NULL) && (i < REC_FRAME_SAMPLES); i++) {
+        if (audioDecimator_step(dec, &wide[i]))
+            *out++ = wide[i];
+    }
+    pthread_mutex_unlock(&rec->mutex);
+}
+
 bool recorder_fmTxSamples(int16_t *samples, size_t count)
 {
     uint8_t frame[REC_FRAME_MAX];
@@ -1739,18 +1833,29 @@ bool recorder_fmTxSamples(int16_t *samples, size_t count)
     if ((rec == NULL) || (count != REC_FRAME_SAMPLES))
         return false;
 
-    // Set before sending is, and kept while it is
+    // Set before sending is, and kept while it is. A block of 160 samples
+    // at 8 kHz is one frame, or two of a 16 kHz file.
     const uint8_t format = rec->send.format;
-    const int ret = recorder_txPeek(frame, recFile_frameSize(format));
-    if (ret == -EAGAIN) {
-        memset(samples, 0, count * sizeof(int16_t));
-        return true;
-    }
-    if (ret < 0)
-        return false;
+    const bool wide = (rec->send.rate == REC_RATE_16K);
+    const size_t parts = wide ? 2 : 1;
 
-    recorder_txDrop();
-    recFile_unpackWav(format, frame, count, samples);
+    for (size_t k = 0; k < parts; k++) {
+        const int ret = recorder_txPeek(frame, recFile_frameSize(format));
+        if ((ret == -EAGAIN) || ((ret < 0) && (k > 0))) {
+            memset(samples + (k * (REC_FRAME_SAMPLES / 2)), 0,
+                   (count - (k * (REC_FRAME_SAMPLES / 2))) * sizeof(int16_t));
+            return true;
+        }
+        if (ret < 0)
+            return false;
+
+        recorder_txDrop();
+        if (wide)
+            decimateFrame(format, frame, samples + (k * (REC_FRAME_SAMPLES / 2)));
+        else
+            recFile_unpackWav(format, frame, count, samples);
+    }
+
     return true;
 }
 
@@ -1764,7 +1869,7 @@ void recorder_txDrop(void)
     if (sd->count > 0) {
         sd->head = (sd->head + 1) % sd->slots;
         sd->count--;
-        rec->status.frames++;
+        countFrame(sd->rate);
     }
     pthread_mutex_unlock(&rec->mutex);
 }

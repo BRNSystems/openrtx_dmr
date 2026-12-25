@@ -6,6 +6,7 @@
 
 #include "core/usb_sound.h"
 #include "core/audio_loop.h"
+#include "core/audio_rate.h"
 #include "core/audio_path.h"
 #include "core/state.h"
 #include "core/trace.h"
@@ -13,18 +14,21 @@
 #include "interfaces/delays.h"
 #include <pthread.h>
 
-#define UPSAMPLE (USB_SOUND_RATE / 8000) ///< USB samples per 8 kHz sample.
 #define PACKET (USB_SOUND_RATE / 1000)   ///< Samples of a 1 ms packet.
 #define RETRY_MS 500 ///< Wait before trying to open the audio loop again.
 
 /*
- * Ring of 8 kHz samples. head is written by the audio loop's thread only,
- * tail and frac by the USB interrupt only: free running counters, so their
- * difference is the fill.
+ * Ring of samples at the capture rate, 8 or 16 kHz: the ring, its target
+ * and slack hold the same time, so at 16 kHz they are twice as many
+ * samples. head is written by the audio loop's thread only, tail and frac
+ * by the USB interrupt only: free running counters, so their difference is
+ * the fill.
  */
-static int16_t ring[USB_SOUND_RING];
+static int16_t ring[USB_SOUND_RING * USB_SOUND_RING_MULT_MAX];
 static volatile uint32_t head;
 static volatile uint32_t tail;
+static volatile uint8_t wantMult = 1; ///< Capture rate / 8 kHz, set by the task.
+static uint8_t mult = 1; ///< wantMult as the reader has it, from a reset.
 static uint8_t frac; ///< Position between ring[tail] and the next.
 static bool filled;  ///< Up to the target once since the last reset.
 static volatile bool resetWanted; ///< Taken by the reader, which owns tail.
@@ -62,14 +66,21 @@ void usbSound_reset(void)
     resetWanted = true;
 }
 
+void usbSound_setRate(const uint32_t hz)
+{
+    wantMult = (hz == AUDIO_RATE_HZ_16K) ? 2 : 1;
+    resetWanted = true;
+}
+
 void usbSound_push(const int16_t *samples, size_t count)
 {
     uint32_t h = head;
+    const uint32_t size = USB_SOUND_RING * wantMult;
 
     for (size_t i = 0; i < count; i++) {
-        if ((h - tail) >= USB_SOUND_RING)
+        if ((h - tail) >= size)
             break;
-        ring[h % USB_SOUND_RING] = samples[i];
+        ring[h % size] = samples[i];
         h++;
     }
 
@@ -84,9 +95,12 @@ void usbSound_push(const int16_t *samples, size_t count)
  */
 static size_t packetLength(const uint32_t fill)
 {
-    if (fill > (USB_SOUND_TARGET + USB_SOUND_SLACK))
+    const uint32_t target = USB_SOUND_TARGET * mult;
+    const uint32_t slack = USB_SOUND_SLACK * mult;
+
+    if (fill > (target + slack))
         return PACKET + 1;
-    if (fill < (USB_SOUND_TARGET - USB_SOUND_SLACK))
+    if (fill < (target - slack))
         return PACKET - 1;
     return PACKET;
 }
@@ -102,19 +116,22 @@ size_t usbSound_packet(int16_t *out)
 {
     if (resetWanted) {
         resetWanted = false;
+        mult = wantMult;
         tail = head;
         frac = 0;
         filled = false;
     }
 
+    const uint32_t size = USB_SOUND_RING * mult;
+    const uint32_t upsample = USB_SOUND_RATE / (AUDIO_RATE_HZ_8K * mult);
     const uint32_t fill = head - tail;
 
-    if ((filled == false) && (fill >= USB_SOUND_TARGET))
+    if ((filled == false) && (fill >= (USB_SOUND_TARGET * mult)))
         filled = true;
 
     // The last sample of the packet sits between two ring samples
     const size_t len = packetLength(fill);
-    const uint32_t need = ((frac + len - 1) / UPSAMPLE) + 2;
+    const uint32_t need = ((frac + len - 1) / upsample) + 2;
     if ((filled == false) || (fill < need)) {
         filled = false;
         return silence(out);
@@ -123,12 +140,12 @@ size_t usbSound_packet(int16_t *out)
     __sync_synchronize();
     uint32_t t = tail;
     for (size_t i = 0; i < len; i++) {
-        const int32_t a = ring[t % USB_SOUND_RING];
-        const int32_t b = ring[(t + 1) % USB_SOUND_RING];
-        out[i] = (int16_t)(a + (((b - a) * frac) / UPSAMPLE));
+        const int32_t a = ring[t % size];
+        const int32_t b = ring[(t + 1) % size];
+        out[i] = (int16_t)(a + (((b - a) * frac) / upsample));
 
         frac++;
-        if (frac == UPSAMPLE) {
+        if (frac == upsample) {
             frac = 0;
             t++;
         }
@@ -139,7 +156,7 @@ size_t usbSound_packet(int16_t *out)
 }
 
 /*
- * Tap of the audio loop: 20 ms blocks at 8 kHz.
+ * Tap of the audio loop: 20 ms blocks at the capture rate.
  */
 static void take(const int16_t *samples, size_t count)
 {
@@ -180,8 +197,12 @@ static void startCapture(const long long now)
     if (path < 0)
         return;
 
-    usbSound_reset();
-    if (audioLoop_start(path, -1, take) != 0) {
+    // The ring and the loop follow the audio_rate setting as the stream starts
+    const uint32_t rate = (state.settings.audioRate == AUDIO_RATE_16K) ?
+                              AUDIO_RATE_HZ_16K :
+                              AUDIO_RATE_HZ_8K;
+    usbSound_setRate(rate);
+    if (audioLoop_start(path, -1, rate, take) != 0) {
         audioPath_release(path);
         path = -1;
         return;

@@ -139,6 +139,7 @@ size_t recFile_writeHeader(const struct recHeader *hdr, uint8_t *buf)
     }
 
     const bool ulaw = (hdr->format == REC_FORMAT_ULAW);
+    const uint32_t rate = (hdr->rate != 0) ? hdr->rate : WAV_RATE;
     const uint16_t bytes = ulaw ? 1 : 2;
     const size_t fmt = fmtBytes(hdr->format);
     const size_t size = RIFF_HEAD + CHUNK_HEAD + fmt + CHUNK_HEAD
@@ -153,8 +154,8 @@ size_t recFile_writeHeader(const struct recHeader *hdr, uint8_t *buf)
     p = putChunk(p, "fmt ", (uint32_t)fmt);
     putU16(p, ulaw ? WAVE_ULAW : WAVE_PCM);
     putU16(p + 2, 1);
-    putU32(p + 4, WAV_RATE);
-    putU32(p + 8, WAV_RATE * bytes);
+    putU32(p + 4, rate);
+    putU32(p + 8, rate * bytes);
     putU16(p + 12, bytes);
     putU16(p + 14, bytes * 8U);
     p += fmt;
@@ -169,17 +170,23 @@ size_t recFile_writeHeader(const struct recHeader *hdr, uint8_t *buf)
 }
 
 /*
- * The fmt chunk: 8 kHz mono, 16-bit PCM or 8-bit mu-law.
+ * The fmt chunk: 8 or 16 kHz mono, 16-bit PCM or 8-bit mu-law; any other
+ * rate is refused, so the recorder never plays a file at the wrong speed.
  */
-static int parseFmt(const uint8_t *p, const uint32_t size, uint8_t *format)
+static int parseFmt(const uint8_t *p, const uint32_t size, uint8_t *format,
+                    uint16_t *rate)
 {
     if (size < FMT_PCM_BYTES)
         return -EINVAL;
 
     const uint16_t tag = getU16(p);
     const uint16_t bits = getU16(p + 14);
-    if ((getU16(p + 2) != 1) || (getU32(p + 4) != WAV_RATE))
+    const uint32_t hz = getU32(p + 4);
+    if (getU16(p + 2) != 1)
         return -EINVAL;
+    if ((hz != WAV_RATE) && (hz != REC_RATE_16K))
+        return -EPROTONOSUPPORT;
+    *rate = (uint16_t)hz;
 
     if ((tag == WAVE_PCM) && (bits == 16))
         *format = REC_FORMAT_PCM;
@@ -197,6 +204,7 @@ static int parseOwn(const uint8_t *buf, const size_t len,
 static int parseWav(const uint8_t *buf, const size_t len, struct recHeader *hdr)
 {
     uint8_t format = REC_FORMAT_NONE;
+    uint16_t rate = WAV_RATE;
     size_t pos = RIFF_HEAD;
 
     memset(hdr, 0, sizeof(*hdr));
@@ -210,6 +218,7 @@ static int parseWav(const uint8_t *buf, const size_t len, struct recHeader *hdr)
             if (format == REC_FORMAT_NONE)
                 return -EINVAL;
             hdr->format = format;
+            hdr->rate = rate;
             hdr->headerSize = (uint16_t)body;
             hdr->dataBytes = size;
             return 0;
@@ -220,8 +229,9 @@ static int parseWav(const uint8_t *buf, const size_t len, struct recHeader *hdr)
             return -EINVAL;
 
         if (memcmp(id, "fmt ", 4) == 0) {
-            if (parseFmt(buf + body, size, &format) < 0)
-                return -EINVAL;
+            const int ret = parseFmt(buf + body, size, &format, &rate);
+            if (ret < 0)
+                return ret;
         } else if (memcmp(id, "orvr", 4) == 0) {
             hdr->format = format;
             if (parseOwn(buf + body, size, hdr) < 0)
@@ -243,7 +253,9 @@ int recFile_parseHeader(const uint8_t *buf, const size_t len,
         return parseWav(buf, len, hdr);
 
     hdr->format = REC_FORMAT_NONE;
-    return parseOwn(buf, len, hdr);
+    const int ret = parseOwn(buf, len, hdr);
+    hdr->rate = WAV_RATE;
+    return ret;
 }
 
 /*

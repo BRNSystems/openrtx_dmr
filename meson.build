@@ -483,6 +483,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/rec_file.c',
              'openrtx/src/core/rec_queue.c',
              'openrtx/src/core/audio_loop.c',
+             'openrtx/src/core/audio_rate.cpp',
              'openrtx/src/core/usb_sound.c',
              'openrtx/src/core/usb_sound_play.c',
              'openrtx/src/core/noise_squelch.c',
@@ -648,6 +649,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/rec_file.c',
                'openrtx/src/core/rec_queue.c',
                'openrtx/src/core/audio_loop.c',
+               'openrtx/src/core/audio_rate.cpp',
                'openrtx/src/core/usb_sound.c',
                'openrtx/src/core/usb_sound_play.c',
                'openrtx/src/core/noise_squelch.c',
@@ -1520,6 +1522,10 @@ noise_squelch_test = executable('noise_squelch_test',
                                 sources : unit_test_src + ['tests/unit/noise_squelch.cpp'],
                                 kwargs  : unit_test_opts)
 
+audio_rate_test = executable('audio_rate_test',
+                             sources : unit_test_src + ['tests/unit/audio_rate.cpp'],
+                             kwargs  : unit_test_opts)
+
 usb_sound_test = executable('usb_sound_test',
                             sources : unit_test_src + ['tests/unit/usb_sound.cpp'],
                             kwargs  : unit_test_opts)
@@ -2003,6 +2009,7 @@ test('Host Link Codeplug Test', hostlink_cps_test)
 test('MTP Test', mtp_test)
 test('Settings Table Test', settings_table_test)
 test('Theme Test', theme_test)
+test('Audio Rate Test', audio_rate_test)
 test('USB Sound Test', usb_sound_test)
 test('Noise Squelch Test', noise_squelch_test)
 test('Help Test', help_test)

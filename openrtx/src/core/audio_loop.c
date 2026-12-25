@@ -8,6 +8,7 @@
 #include <pthread.h>
 #include <stdlib.h>
 #include "core/audio_loop.h"
+#include "core/audio_rate.h"
 #include "core/trace.h"
 #include "core/audio_stream.h"
 #include "core/dsp.h"
@@ -24,11 +25,8 @@
 #define CONFIG_MIC_OVERSAMPLE 1
 #endif
 
-#define LOOP_RATE 8000 ///< Samples per second, after decimation.
-#define OUT_RATE 48000 ///< Output samples per second.
-#define OUT_STEPS (OUT_RATE / LOOP_RATE)
-#define IN_SAMPLES (AUDIO_LOOP_SAMPLES * 2 * CONFIG_MIC_OVERSAMPLE)
-#define OUT_SAMPLES (AUDIO_LOOP_SAMPLES * OUT_STEPS * 2)
+/// Output samples of both halves: 20 ms at 48 kHz, whatever the loop rate.
+#define OUT_SAMPLES ((AUDIO_OUT_HZ / 1000) * AUDIO_BLOCK_MS * 2)
 
 /**
  * The loop, on the heap while it runs.
@@ -37,14 +35,20 @@ struct loop {
     pthread_t thread;               ///< The loop thread.
     audioLoopTap tap;               ///< Block consumer, or NULL.
     audioLoopSource source;         ///< Block producer, without input.
-    stream_sample_t in[IN_SAMPLES]; ///< Double-buffered input stream.
     stream_sample_t *out;           ///< Double-buffered output, or NULL.
-    int16_t last;                   ///< Last sample written out.
+    struct audioDecimator *dec;     ///< Input stream to loop rate.
+    size_t block;                   ///< Samples of a block.
+    size_t inSamples;               ///< Samples of both input halves.
+    uint32_t rate;                  ///< Loop rate, Hz.
+    uint32_t inRate;                ///< Input stream rate, Hz.
     uint16_t peak;                  ///< Loudest sample of the last block.
     pathId inPath;                  ///< Input path, negative for none.
     pathId outPath;                 ///< Output path, negative for none.
+    int16_t last;                   ///< Last sample written out.
+    uint8_t steps;                  ///< Output samples per loop sample.
     bool stop;                      ///< Stop asked.
     bool running;                   ///< Thread alive.
+    stream_sample_t in[];           ///< Double-buffered input stream.
 };
 
 static struct loop *lp;
@@ -53,18 +57,14 @@ static struct loop *lp;
  * Filter a block in place as the Codec2 encoder does; returns the samples
  * kept after decimation.
  */
-static size_t filter(dataBlock_t *audio, struct dcBlock *dc,
-                     struct decimatorState *dec)
+static size_t filter(dataBlock_t *audio, struct dcBlock *dc)
 {
     size_t out = 0;
 
-    (void)dec;
     for (size_t i = 0; i < audio->len; i++) {
         int16_t sample = audio->data[i];
-#if CONFIG_MIC_OVERSAMPLE > 1
-        if (!dsp_decimator(dec, &sample, CONFIG_MIC_OVERSAMPLE))
+        if (!audioDecimator_step(lp->dec, &sample))
             continue;
-#endif
         sample = dsp_dcBlockFilter(dc, sample);
         audio->data[out++] = s16_mulSat(sample, CONFIG_MIC_GAIN);
     }
@@ -87,8 +87,8 @@ static uint16_t peakOf(const int16_t *samples, const size_t count)
 }
 
 /*
- * A block to the output, raised from 8 to 48 kHz by straight lines between
- * the samples, so the PWM carries no images of the voice band.
+ * A block to the output, raised to 48 kHz by straight lines between the
+ * samples, so the PWM carries no images of the voice band.
  */
 static void writeOut(const streamId id, const int16_t *samples,
                      const size_t count)
@@ -97,15 +97,7 @@ static void writeOut(const streamId id, const int16_t *samples,
     if (buf == NULL)
         return;
 
-    int32_t prev = lp->last;
-    for (size_t i = 0; i < count; i++) {
-        const int32_t step = samples[i] - prev;
-        for (int32_t k = 1; k <= OUT_STEPS; k++)
-            *buf++ = (stream_sample_t)(prev + ((step * k) / OUT_STEPS));
-        prev = samples[i];
-    }
-
-    lp->last = (int16_t)prev;
+    lp->last = audioRate_interpolate(lp->last, samples, count, lp->steps, buf);
     outputStream_sync(id, true);
 }
 
@@ -124,11 +116,11 @@ static void runSource(const streamId outId)
 {
     while (!lp->stop && pathsOpen()) {
         trace_alive(TRACE_AUDIO);
-        if (!lp->source(lp->in, AUDIO_LOOP_SAMPLES))
+        if (!lp->source(lp->in, lp->block))
             break;
 
-        lp->peak = peakOf(lp->in, AUDIO_LOOP_SAMPLES);
-        writeOut(outId, lp->in, AUDIO_LOOP_SAMPLES);
+        lp->peak = peakOf(lp->in, lp->block);
+        writeOut(outId, lp->in, lp->block);
     }
 }
 
@@ -138,7 +130,7 @@ static void *sourceThread(void *arg)
     memprof_registerThread("audio loop");
 
     const streamId outId = audioStream_start(lp->outPath, lp->out, OUT_SAMPLES,
-                                             OUT_RATE,
+                                             AUDIO_OUT_HZ,
                                              STREAM_OUTPUT | BUF_CIRC_DOUBLE);
     trace_event("loop src out %d", (int)outId);
     if (outId >= 0) {
@@ -155,21 +147,20 @@ static void *sourceThread(void *arg)
 static void *loopThread(void *arg)
 {
     struct dcBlock dc;
-    struct decimatorState dec;
     streamId outId = -1;
 
     (void)arg;
     memprof_registerThread("audio loop");
 
-    const streamId inId = audioStream_start(lp->inPath, lp->in, IN_SAMPLES,
-                                            LOOP_RATE * CONFIG_MIC_OVERSAMPLE,
+    const streamId inId = audioStream_start(lp->inPath, lp->in, lp->inSamples,
+                                            lp->inRate,
                                             STREAM_INPUT | BUF_CIRC_DOUBLE);
     trace_event("loop in p%d s%d", (int)lp->inPath, (int)inId);
     if (inId < 0)
         goto exit;
 
     if (lp->out != NULL) {
-        outId = audioStream_start(lp->outPath, lp->out, OUT_SAMPLES, OUT_RATE,
+        outId = audioStream_start(lp->outPath, lp->out, OUT_SAMPLES, AUDIO_OUT_HZ,
                                   STREAM_OUTPUT | BUF_CIRC_DOUBLE);
         trace_event("loop out p%d s%d", (int)lp->outPath, (int)outId);
         if (outId < 0)
@@ -179,7 +170,6 @@ static void *loopThread(void *arg)
     }
 
     dsp_resetState(dc);
-    dsp_resetState(dec);
 
     while (!lp->stop && pathsOpen()) {
         trace_alive(TRACE_AUDIO);
@@ -189,8 +179,8 @@ static void *loopThread(void *arg)
             break;
         }
 
-        const size_t count = filter(&audio, &dc, &dec);
-        if (count != AUDIO_LOOP_SAMPLES)
+        const size_t count = filter(&audio, &dc);
+        if (count != lp->block)
             continue;
 
         lp->peak = peakOf(audio.data, count);
@@ -211,25 +201,56 @@ exit:
 }
 
 /*
+ * Free the loop: its buffers and the decimator.
+ */
+static void release(void)
+{
+    audioDecimator_destroy(lp->dec);
+    free(lp->out);
+    free(lp);
+    lp = NULL;
+}
+
+/*
  * Allocate the loop and start its thread.
  */
-static int startThread(const pathId in, const pathId out,
+static int startThread(const pathId in, const pathId out, const uint32_t rate,
                        const audioLoopTap tap, const audioLoopSource source)
 {
     pthread_attr_t attr;
 
     if (lp != NULL)
         return -EBUSY;
+    if (!audioRate_supported(rate))
+        return -EINVAL;
 
-    lp = calloc(1, sizeof(*lp));
+    const size_t block = audioRate_block(rate);
+    const uint32_t inRate = audioRate_inputHz(rate, CONFIG_MIC_OVERSAMPLE);
+    // Both halves of the input stream; the source's block is one half
+    size_t inSamples = (in >= 0) ? ((inRate / 1000) * AUDIO_BLOCK_MS * 2)
+                                 : block;
+
+    lp = calloc(1, sizeof(*lp) + (inSamples * sizeof(stream_sample_t)));
     if (lp == NULL)
         return -ENOMEM;
+
+    lp->block = block;
+    lp->inSamples = inSamples;
+    lp->rate = rate;
+    lp->inRate = inRate;
+    lp->steps = (uint8_t)(AUDIO_OUT_HZ / rate);
+    if (in >= 0) {
+        lp->dec = audioDecimator_create(rate, CONFIG_MIC_OVERSAMPLE);
+        if (lp->dec == NULL) {
+            release();
+            return -ENOMEM;
+        }
+    }
 
     if (out >= 0) {
         lp->out = calloc(OUT_SAMPLES, sizeof(stream_sample_t));
         if (lp->out == NULL) {
-            free(lp);
-            lp = NULL;
+            release();
             return -ENOMEM;
         }
     }
@@ -251,23 +272,23 @@ static int startThread(const pathId in, const pathId out,
 
     void *(*fn)(void *) = (in >= 0) ? loopThread : sourceThread;
     if (pthread_create(&lp->thread, &attr, fn, NULL) != 0) {
-        free(lp->out);
-        free(lp);
-        lp = NULL;
+        release();
         return -ENOMEM;
     }
 
     return 0;
 }
 
-int audioLoop_start(const pathId in, const pathId out, audioLoopTap tap)
+int audioLoop_start(const pathId in, const pathId out, const uint32_t rate,
+                    audioLoopTap tap)
 {
-    return startThread(in, out, tap, NULL);
+    return startThread(in, out, rate, tap, NULL);
 }
 
-int audioLoop_startSource(const pathId out, audioLoopSource source)
+int audioLoop_startSource(const pathId out, const uint32_t rate,
+                          audioLoopSource source)
 {
-    return startThread(-1, out, NULL, source);
+    return startThread(-1, out, rate, NULL, source);
 }
 
 void audioLoop_stop(void)
@@ -277,9 +298,7 @@ void audioLoop_stop(void)
 
     lp->stop = true;
     pthread_join(lp->thread, NULL);
-    free(lp->out);
-    free(lp);
-    lp = NULL;
+    release();
 }
 
 bool audioLoop_running(void)

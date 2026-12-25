@@ -319,6 +319,8 @@ typedef struct
             meshAck        : 1,          // Mesh: answer ACK requests
             meshTtl        : 3,          // Mesh: hop limit of own messages
             _reservedMe1   : 3;
+    uint8_t audioRate      : 1,          // enum audioRate, WAV and USB sound
+            _reservedAu1   : 7;
 }
 __attribute__((packed)) settings_t;
 
@@ -508,6 +510,18 @@ enum usbSound
     USB_SOUND_RADIO,   ///< Records the received audio.
     USB_SOUND_MIC,     ///< Records the microphone.
     USB_SOUND_MODES,   ///< Number of choices, not a choice.
+};
+
+/**
+ * Sample rate of the WAV recordings and of the USB sound card's recording
+ * stream, settings_t.audioRate. Codec2 and everything transmitted stay at
+ * 8 kHz.
+ */
+enum audioRate
+{
+    AUDIO_RATE_8K = 0, ///< 8 kHz.
+    AUDIO_RATE_16K,    ///< 16 kHz.
+    AUDIO_RATES,       ///< Number of choices, not a choice.
 };
 
 /**
