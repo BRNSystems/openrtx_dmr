@@ -1070,6 +1070,23 @@ static void drawConfirm(const struct msgView *v, const ui_state_t *ui_state)
     drawLine(layout.line3_pos, currentLanguage->pressEnterAgain);
 }
 
+/*
+ * The actions screen is titled with whom its contact or its message is.
+ */
+static void drawActionsTitle(ui_state_t *ui_state)
+{
+    const struct msgView *v = ui_state->msg;
+    char peer[MSG_ADDRESS_SIZE];
+
+    if (v->actionsBack == MSG_CONTACTS) {
+        drawTitle(v->contacts.contact[v->contact].name);
+        return;
+    }
+
+    const char *name = _ui_msgPeerName(ui_state, messageRead(ui_state), peer);
+    drawTitle((name[0] != '\0') ? name : currentLanguage->msgMessage);
+}
+
 /* -- Entry points ---------------------------------------------------------- */
 
 bool _ui_msgKey(ui_state_t *ui_state, const kbd_msg_t msg, bool *sync_rtx)
@@ -1141,9 +1158,7 @@ bool _ui_msgDraw(ui_state_t *ui_state)
             }
             break;
         case MSG_ACTIONS:
-            drawTitle((v->actionsBack == MSG_CONTACTS) ?
-                          v->contacts.contact[v->contact].name :
-                          currentLanguage->msgMessage);
+            drawActionsTitle(ui_state);
             _ui_drawMenuList(ui_state->menu_selected, actionRow);
             break;
         case MSG_PICK:
