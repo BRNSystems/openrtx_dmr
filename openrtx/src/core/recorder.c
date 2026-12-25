@@ -1522,6 +1522,7 @@ static void *recorderThread(void *arg)
     drainQueue(getTick());
     closeFile();
 
+    memprof_finishThread();
     return NULL;
 }
 

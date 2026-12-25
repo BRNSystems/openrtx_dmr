@@ -308,6 +308,7 @@ exit:
         pthread_detach(pthread_self());
 
     running = false;
+    memprof_finishThread();
     return NULL;
 }
 
@@ -326,6 +327,7 @@ static void *decodeFunc(void *arg)
     if (oStream < 0) {
         pthread_detach(pthread_self());
         running = false;
+        memprof_finishThread();
         return NULL;
     }
 
@@ -334,6 +336,7 @@ static void *decodeFunc(void *arg)
         audioStream_terminate(oStream);
         pthread_detach(pthread_self());
         running = false;
+        memprof_finishThread();
         return NULL;
     }
 
@@ -395,6 +398,7 @@ static void *decodeFunc(void *arg)
         pthread_detach(pthread_self());
 
     running = false;
+    memprof_finishThread();
     return NULL;
 }
 

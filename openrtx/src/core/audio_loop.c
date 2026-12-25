@@ -141,6 +141,7 @@ static void *sourceThread(void *arg)
     }
 
     lp->running = false;
+    memprof_finishThread();
     return NULL;
 }
 
@@ -197,6 +198,7 @@ stopInput:
     audioStream_terminate(inId);
 exit:
     lp->running = false;
+    memprof_finishThread();
     return NULL;
 }
 

@@ -287,6 +287,7 @@ static void *saverThread(void *arg)
                 break;
             case ACTION_EXIT:
                 free(own);
+                memprof_finishThread();
                 return NULL;
         }
     }

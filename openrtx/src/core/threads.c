@@ -473,6 +473,7 @@ void *ui_threadFunc(void *arg)
     ui_terminate();
     gfx_terminate();
 
+    memprof_finishThread();
     return NULL;
 }
 
@@ -581,6 +582,7 @@ void *rtx_threadFunc(void *arg)
 
     rtx_terminate();
 
+    memprof_finishThread();
     return NULL;
 }
 
@@ -626,6 +628,7 @@ static void *log_threadFunc(void *arg)
 #endif
     }
 
+    memprof_finishThread();
     return NULL;
 }
 

@@ -12,6 +12,7 @@
 #include "core/voicePrompts.h"
 #include "core/graphics.h"
 #include "core/openrtx.h"
+#include "core/memory_profiling.h"
 #include "core/trace.h"
 #include "core/threads.h"
 #include "core/state.h"
@@ -147,5 +148,6 @@ void *openrtx_run(void *arg)
 
     platform_terminate();
 
+    memprof_finishThread();
     return NULL;
 }

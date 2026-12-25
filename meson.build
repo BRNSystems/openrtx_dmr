@@ -1619,9 +1619,18 @@ gfx_text_test = executable('gfx_text_test',
                             sources : unit_test_src + ['tests/unit/gfx_text.cpp'],
                             kwargs  : unit_test_opts)
 
+audio_codec_test_src = []
+foreach src : unit_test_src
+  if src != 'openrtx/src/core/memory_profiling.cpp'
+    audio_codec_test_src += src
+  endif
+endforeach
+# The DMR worker's embedded priority is not defined by the Linux target.
 audio_codec_test = executable('audio_codec_test',
-                              sources : unit_test_src + ['tests/unit/audio_codec.cpp'],
-                              kwargs  : unit_test_opts)
+                              sources : audio_codec_test_src + ['tests/unit/audio_codec.cpp',
+                                                               'openrtx/src/core/dmr_codec.c'],
+                              kwargs  : unit_test_opts + {
+                                'c_args' : linux_c_args + ['-DTHREAD_PRIO_HIGH=1']})
 
 pocsag_test = executable('pocsag_test',
                          sources : unit_test_src + ['tests/unit/pocsag.cpp'],

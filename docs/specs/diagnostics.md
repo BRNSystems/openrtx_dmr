@@ -67,11 +67,12 @@ final return.
   longer holds it.
 - Each thread calls `memprof_registerThread(name)` once when it starts
   (`core/memory_profiling.h`), which records its stack bottom and size in a
-  table of 16. A thread started again under the same name replaces its entry.
-- SSTV RX calls `memprof_finishThread()` just before returning, preserving
-  the last-run measurement without retaining its stack pointer. Other
-  terminating registered threads do not yet do this and can leave stale
-  pointers in the table.
+  table of 16. A thread started again under the same name replaces its entry;
+  a new name is omitted when the table is full.
+- Registered threads call `memprof_finishThread()` before returning,
+  preserving their last-run measurement without retaining a stack pointer.
+  The main thread does so after the shutdown sequence. Abnormal termination
+  that bypasses this call cannot preserve the snapshot.
 - The host link thread scans each live stack from its bottom for the fill word
   on request, and subtracts the context the kernel can save on a stack
   (`CTXSAVE_ON_STACK`), as Miosix's own `getAbsoluteFreeStack()` does.
@@ -88,4 +89,4 @@ and virtual methods are not seen.
 ## Isolation
 Kernel hook and crash log: `WITH_ERRLOG_HOOK`, `CONFIG_CRASH_LOG`, MD-UV3x0
 only. Stack report: no flag, a 16-entry table (256 B on 32-bit targets),
-plus registration and, for SSTV RX, a final snapshot.
+plus registration and a final snapshot per thread.

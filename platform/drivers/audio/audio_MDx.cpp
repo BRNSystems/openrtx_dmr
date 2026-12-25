@@ -118,6 +118,7 @@ static void *audio_thread(void *arg)
 
     Cx000dac_terminate();
 
+    memprof_finishThread();
     return NULL;
 }
 #endif

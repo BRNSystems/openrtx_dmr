@@ -451,6 +451,7 @@ static void *mtpThreadFunc(void *arg)
     // Its stack is freed at the join: the log keeps the measurement
     log_write(LOG_LEVEL_INFO, "mtp", "lowest free stack %u of %u B",
               getAbsoluteFreeStack(), getStackSize());
+    memprof_finishThread();
     return nullptr;
 }
 

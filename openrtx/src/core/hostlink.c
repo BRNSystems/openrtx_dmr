@@ -2076,6 +2076,7 @@ static void *hostlinkThread(void *arg)
             sleepFor(0, (n > 0) ? POLL_BUSY_MS : POLL_IDLE_MS);
     }
 
+    memprof_finishThread();
     return NULL;
 }
 

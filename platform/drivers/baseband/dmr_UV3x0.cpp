@@ -1626,6 +1626,7 @@ static void *tickerThread(void *arg)
         wakeDriver();
     }
 
+    memprof_finishThread();
     return NULL;
 }
 
@@ -1709,6 +1710,7 @@ static void *dmrThread(void *arg)
         driverThread = NULL;
     }
 
+    memprof_finishThread();
     return NULL;
 }
 

@@ -175,6 +175,7 @@ static void *encodeFunc(void *arg)
 exit:
     free(adcBuf);
     running = false;
+    memprof_finishThread();
     return NULL;
 }
 
@@ -193,6 +194,7 @@ static void *decodeFunc(void *arg)
                                 STREAM_OUTPUT | BUF_CIRC_DOUBLE);
     if (oStream < 0) {
         running = false;
+        memprof_finishThread();
         return NULL;
     }
 
@@ -257,6 +259,7 @@ static void *decodeFunc(void *arg)
 #endif
 
     running = false;
+    memprof_finishThread();
     return NULL;
 }
 
