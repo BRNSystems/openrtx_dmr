@@ -1051,6 +1051,7 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_KEY_F1_LONG:
             s->keyF1Long = v;
+            break;
         case SETTING_GPS_FORMAT:
             s->gpsFormat = v;
             break;
