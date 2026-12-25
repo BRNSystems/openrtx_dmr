@@ -282,6 +282,8 @@ typedef struct
             gpsTripTo      : 1,          // Trip bearing 0: from start, 1: to
             _reservedGp1   : 5;
     int8_t  vbatTrim;                    // Battery reading trim, 10 mV steps
+    uint8_t scopePeaksOff  : 1,          // Band scope peak hold not shown
+            _reservedSc1   : 7;
 }
 __attribute__((packed)) settings_t;
 
@@ -645,6 +647,8 @@ static const settings_t default_settings =
     0,                            // Trip bearing from the start point
     0,                            // not used
     0,                            // Battery reading not trimmed
+    0,                            // Band scope peak hold shown
+    0,                            // not used
 };
 
 #endif /* SETTINGS_H */

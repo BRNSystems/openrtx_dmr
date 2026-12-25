@@ -632,6 +632,10 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                "10 mV steps, so the voltage and the charge "
                                "match a meter at the battery terminals.",
                                NULL),
+    [SETTING_SCOPE_PEAKS_OFF] = H(SF "Peaks",
+                                  "Peak hold markers on the scope bars; "
+                                  "Peak fall sets how they drop.",
+                                  "Shown|Off"),
 
     // Storage
     [SETTING_CSV_MERGE] = H(NULL,
