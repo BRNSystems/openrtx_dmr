@@ -161,6 +161,12 @@ extern const struct Adc adc1;
 #define CONFIG_DMR_TX_SHIFT_HZ 3000
 #ifdef PLATFORM_MDUV3x0P
 #define CONFIG_POCSAG_TX_SHIFT_HZ 6000
+/*
+ * Carrier below the FM one in the other modes sent through the HR_C6000
+ * analog path, on the Plus UHF band: 6.2 to 6.3 kHz, measured with an SDR
+ * at 433.5 MHz (radio_UV3x0.cpp, analogTxShifted()).
+ */
+#define CONFIG_ANALOG_TX_SHIFT_HZ 6300
 #endif
 
 /*

@@ -32,7 +32,8 @@ enum class FmConfig : uint8_t
 enum class TxAudioSource
 {
     MIC,        ///< Audio source is microphone.
-    LINE_IN     ///< Audio source is "line in", e.g. tone generator.
+    LINE_IN,    ///< Audio source is "line in", e.g. tone generator.
+    NONE,       ///< No audio input: an unmodulated carrier.
 };
 
 class ScopedChipSelect;

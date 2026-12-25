@@ -65,6 +65,16 @@ static volatile bool ookRunning;
  */
 static volatile bool ookHoldPa;
 
+/*
+ * After the AT1846S enters TX the carrier starts up to 4 kHz high and
+ * settles in about 60 ms (measured with an SDR at 433.5 MHz on the Plus);
+ * later key-downs stay within 50 Hz. The first pulse waits until this long
+ * after radio_enableTx(), the carrier kept off meanwhile.
+ */
+static constexpr long long OOK_SETTLE_MS = 100;
+static long long ookTxStart;            ///< Tick of the last radio_enableTx().
+static volatile bool ookLeadIn;         ///< Timer runs the settle, not pulse 0.
+
 static void ookSetCarrier(const bool on)
 {
     if (on) {
@@ -93,7 +103,10 @@ void TIM5_IRQHandler()
         return;
 
     TIM5->SR = 0U;
-    ookPulseIndex++;
+    if (ookLeadIn)
+        ookLeadIn = false;
+    else
+        ookPulseIndex++;
     if (ookPulseIndex >= ookPulseCount) {
         ookStopTimer();
         return;
@@ -122,10 +135,17 @@ int radio_ookTransmit(const struct ook_pulse *pulses, const size_t count)
     ookPulseCount = count;
     ookPulseIndex = 0U;
 
+    const long long settled = ookTxStart + OOK_SETTLE_MS;
+    const long long now = getTick();
+    ookLeadIn = now < settled;
+    const uint32_t firstUs = ookLeadIn
+                           ? static_cast<uint32_t>(settled - now) * 1000U
+                           : pulses[0].duration_us;
+
     RCC->APB1ENR |= RCC_APB1ENR_TIM5EN;
     TIM5->CR1 = 0U;
     TIM5->PSC = 83U;
-    TIM5->ARR = pulses[0].duration_us - 1U;
+    TIM5->ARR = firstUs - 1U;
     TIM5->CNT = 0U;
     TIM5->DIER = TIM_DIER_UIE;
     TIM5->EGR = TIM_EGR_UG;
@@ -134,7 +154,7 @@ int radio_ookTransmit(const struct ook_pulse *pulses, const size_t count)
     NVIC_ClearPendingIRQ(TIM5_IRQn);
     NVIC_EnableIRQ(TIM5_IRQn);
 
-    if (pulses[0].carrier_on)
+    if (!ookLeadIn && pulses[0].carrier_on)
         ookSetCarrier(true);
 
     ookRunning = true;
@@ -207,6 +227,38 @@ static void enableTxTone()
         at1846s.enableTxCdcss(dcs_word(config->txTone),
                               config->txToneType == TONE_DCS_INV);
 }
+
+#ifdef CONFIG_ANALOG_TX_SHIFT_HZ
+/*
+ * Modes sent through the HR_C6000 analog TX path other than FM: on the Plus
+ * UHF band their carrier is 6.2 to 6.3 kHz below the FM one, measured with
+ * an SDR at 433.5 MHz for CW (audio and carrier keying), DTMF and SSTV, with
+ * any audio input, either Q calibration table, the AT1846S in FM or DMR mode
+ * and with pre-emphasis. POCSAG has its own setting, pocsag_tx_shift.
+ */
+static bool analogTxShifted(const uint8_t mode)
+{
+    switch (mode) {
+        case OPMODE_RTTY:
+#ifdef CONFIG_APRS
+        case OPMODE_APRS:
+#endif
+#ifdef CONFIG_OOK
+        case OPMODE_OOK:
+#endif
+#ifdef CONFIG_CW
+        case OPMODE_CW:
+#endif
+#ifdef CONFIG_SSTV
+        case OPMODE_SSTV:
+#endif
+            return true;
+
+        default:
+            return false;
+    }
+}
+#endif
 
 static uint8_t clampApc(const float value)
 {
@@ -778,6 +830,13 @@ void radio_enableTx()
     if (rtx_isDmrMode(config->opMode))
         txFrequency += config->dmrTxShift;
 #endif
+#ifdef CONFIG_ANALOG_TX_SHIFT_HZ
+    if (analogTxShifted(config->opMode) && (currTxBand == BND_UHF)) {
+        const freq_t shifted = txFrequency + CONFIG_ANALOG_TX_SHIFT_HZ;
+        if (getBandFromFrequency(shifted) == currTxBand)
+            txFrequency = shifted;
+    }
+#endif
 
     at1846s.setFrequency(txFrequency);
 
@@ -821,15 +880,24 @@ void radio_enableTx()
             break;
 #endif
 
+        /*
+         * Carrier keying selects no audio input and keeps the calibrated
+         * modulation magnitudes: the idle line input pulled the carrier
+         * through the modulator's DC-coupled point, and zero magnitudes moved
+         * it 4 to 12 kHz on each TX start, settling over 0.7 s (measured with
+         * an SDR at 433.5 MHz).
+         */
 #ifdef CONFIG_OOK
         case OPMODE_OOK:
-            C6000.startAnalogTx(TxAudioSource::LINE_IN, FmConfig::BW_25kHz);
+            C6000.startAnalogTx(TxAudioSource::NONE, FmConfig::BW_25kHz);
             break;
 #endif
 
 #ifdef CONFIG_CW
         case OPMODE_CW:
-            C6000.startAnalogTx(TxAudioSource::LINE_IN, FmConfig::BW_25kHz);
+            C6000.startAnalogTx(pulseKeying ? TxAudioSource::NONE
+                                            : TxAudioSource::LINE_IN,
+                                FmConfig::BW_25kHz);
             break;
 #endif
 
@@ -852,6 +920,9 @@ void radio_enableTx()
         sleepFor(0, 50);
 
     at1846s.setFuncMode(AT1846S_FuncMode::TX);
+#if defined(CONFIG_OOK) || defined(CONFIG_CW)
+    ookTxStart = getTick();
+#endif
 
 
     if(currTxBand == BND_VHF)
@@ -1059,13 +1130,6 @@ void radio_updateConfiguration()
         I = interpCalParameter(config->txFrequency, txCalPoints, iRangeCal,
                                                                  calPoints);
 
-    /*
-     * Carrier keying (OOK, CW with carrier keying) sends a plain carrier and
-     * opens no audio path: with the modulator on, the idle line input reached
-     * the carrier through the slow low-frequency modulation path and the
-     * carrier drifted after each TX start. The offset registers set by
-     * setModOffset() keep it on frequency.
-     */
 #ifdef CONFIG_DEVIATION_SETTINGS
     // The calibration gives 1944 Hz (docs/hardware-facts.md section 4)
     if (rtx_isDmrMode(config->opMode)) {
@@ -1080,14 +1144,6 @@ void radio_updateConfiguration()
         chipOptions();
     }
 #endif
-
-    const bool carrierKeying =
-        (config->opMode == OPMODE_OOK) ||
-        ((config->opMode == OPMODE_CW) && config->cwCarrierKeying);
-    if (carrierKeying) {
-        I = 0;
-        Q = 0;
-    }
 
     C6000.setModAmplitude(I, Q);
 
@@ -1120,6 +1176,13 @@ void radio_updateConfiguration()
      * to do and avoids code duplication.
      */
     if(radioStatus == RX) radio_enableRx();
+#if defined(CONFIG_OOK) || defined(CONFIG_CW)
+    // Re-entering TX would drop the PA in the middle of a mark and tune the
+    // synthesizer again: during a pulse train, which is the whole TX, the
+    // new configuration applies from the next TX
+    if (ookRunning)
+        return;
+#endif
     if(radioStatus == TX) radio_enableTx();
 }
 
