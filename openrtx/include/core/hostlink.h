@@ -150,8 +150,9 @@ enum hostlinkCmd {
     HOSTLINK_CMD_KEY = 0x20,
     /// -: the next HOSTLINK_EVT_SCREEN events carry the whole screen.
     HOSTLINK_CMD_SCREEN = 0x21,
-    /// On (1): DMR and DMR2 transmit, with the PC's audio. Released after
-    /// HOSTLINK_PTT_HOLD_MS without HOSTLINK_CMD_PTT or audio.
+    /// On (1): DMR and DMR2 transmit, with the PC's audio; FM transmits as
+    /// with the PTT held. Released after HOSTLINK_PTT_HOLD_MS without
+    /// HOSTLINK_CMD_PTT or audio.
     HOSTLINK_CMD_PTT = 0x22,
     /// HOSTLINK_AUDIO_SAMPLES samples, 16 bit signed, 8 kHz: transmitted in
     /// place of the microphone while the PC holds the PTT. -EBUSY when the
@@ -254,6 +255,8 @@ enum hostlinkCmd {
     /// the flash under it (an NVM restore); it is mounted again at the next
     /// boot. -EBUSY with files open.
     HOSTLINK_CMD_FS_UNMOUNT = 0x5A,
+    /// Bandwidth (1), enum bandwidth: of the current channel or VFO.
+    HOSTLINK_CMD_SET_BANDWIDTH = 0x5B,
 };
 
 /**

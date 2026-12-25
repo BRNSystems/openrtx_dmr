@@ -10,6 +10,9 @@
 #include "rtx/OpMode_FM.hpp"
 #include "rtx/rtx.h"
 #include "core/state.h"
+#ifdef CONFIG_HOSTLINK
+#include "core/hostlink.h"
+#endif
 #ifdef CONFIG_TONE_SEARCH
 #include "core/cps.h"
 #endif
@@ -144,8 +147,14 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
     _setVolume();
     #endif
 
-    // The PTT through the toggle latch; TX disabled drops a latched TX
-    pttKeyed = pttLatch_update(&latch, platform_getPttStatus(),
+    // The PTT, or the PC's, through the toggle latch; TX disabled drops a
+    // latched TX
+#ifdef CONFIG_HOSTLINK
+    const bool pttIn = platform_getPttStatus() || hostlink_ptt();
+#else
+    const bool pttIn = platform_getPttStatus();
+#endif
+    pttKeyed = pttLatch_update(&latch, pttIn,
                                state.settings.pttToggle != 0,
                                (uint32_t) getTick());
     if((status->txDisable != 0) && (latch.latched != 0))
