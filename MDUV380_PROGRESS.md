@@ -12,8 +12,10 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
-- **Next session (after 2026-12-25):** `mduv3x0p` at `1f71b729`
-  (`macro-squelch`: Sql-/Sql+ on macro keys 7/8). Flash and low-power
+- **Next session (after 2026-12-25):** `mduv3x0p` at `5b239cd7`
+  (`recorder-fm-tx`: FM TX rec, own FM overs through the MCU, off by
+  default, deviation unchecked; next: send a recording in FM). Before
+  it `1f71b729` (`macro-squelch`: Sql-/Sql+ on macro keys 7/8). Flash and low-power
   measurement approved by the user on 2026-12-25; the radio was not on
   USB, image built (`v0.2-2159-g1f71b729`). Before that, at `45ccd435`:
   `recorder-ui` (`32b11f28`), `tx-power-low` (`960db7df`: Min, 1, 5, 10,
