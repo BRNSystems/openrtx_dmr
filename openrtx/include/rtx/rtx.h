@@ -53,6 +53,7 @@ typedef struct
     uint32_t txPower;       /**< TX power, in mW               */
     uint8_t txPowerLevel;   /**< Master RF power level         */
     uint16_t txPowerCustom; /**< Custom 12-bit APC DAC setting  */
+    int8_t   txLowTrim;     /**< APC added below 50 mW         */
     uint8_t  sqlLevel;      /**< Squelch opening level         */
 #ifdef CONFIG_RSSI_CAL
     int8_t   sqlDbm;        /**< Squelch opening level, dBm    */

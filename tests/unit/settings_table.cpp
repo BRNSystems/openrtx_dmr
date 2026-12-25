@@ -193,6 +193,7 @@ static const char *const NAMES[] = {
     "rec_commit",
     "rec_hang",
     "rec_min_free",
+    "tx_low_trim",
 };
 
 static bool isNumber(const struct settingInfo *info)

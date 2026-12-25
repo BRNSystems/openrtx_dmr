@@ -275,6 +275,7 @@ typedef struct
     uint8_t recHang        : 2,          // enum recHang
             recMinFree     : 2,          // enum recMinFree
             _reservedRc3   : 4;
+    int8_t  txLowTrim;                   // APC units added below 50 mW
 }
 __attribute__((packed)) settings_t;
 
@@ -597,6 +598,7 @@ static const settings_t default_settings =
     REC_HANG_2S,                  // An over ends after 2 s of silence
     REC_MIN_FREE_256K,            // Recording stops below 256 KB free
     0,                            // not used
+    0,                            // Levels below 50 mW as estimated
 };
 
 #endif /* SETTINGS_H */

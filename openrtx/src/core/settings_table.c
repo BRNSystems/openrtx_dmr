@@ -284,6 +284,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_REC_COMMIT] = NUM("rec_commit", 0, REC_COMMITS - 1),
     [SETTING_REC_HANG] = NUM("rec_hang", 0, REC_HANGS - 1),
     [SETTING_REC_MIN_FREE] = NUM("rec_min_free", 0, REC_MIN_FREES - 1),
+    [SETTING_TX_LOW_TRIM] = NUM("tx_low_trim", TX_LOW_TRIM_MIN, TX_LOW_TRIM_MAX),
 };
 // clang-format on
 
@@ -401,6 +402,8 @@ static void ookSet(settings_t *s, const uint16_t id, const int64_t value)
 
 static int64_t getField(const settings_t *s, const uint16_t id)
 {
+    if (id == SETTING_TX_LOW_TRIM)
+        return s->txLowTrim;
     if ((id >= SETTING_OOK1_NAME) && (id <= SETTING_OOK4_CONFIGURED))
         return ookGet(s, id);
     if ((id >= SETTING_SCAN_LISTEN_FM) && (id <= SETTING_SCAN_LISTEN_YSF))
@@ -657,6 +660,10 @@ static int64_t getField(const settings_t *s, const uint16_t id)
  */
 static void setField(settings_t *s, const uint16_t id, const int64_t v)
 {
+    if (id == SETTING_TX_LOW_TRIM) {
+        s->txLowTrim = v;
+        return;
+    }
     if ((id >= SETTING_OOK1_NAME) && (id <= SETTING_OOK4_CONFIGURED)) {
         ookSet(s, id, v);
         return;
