@@ -3028,7 +3028,17 @@ def cmd_config(link: Link, args) -> None:
         print(fs_read(link, CONFIG_SETTINGS_PATH).decode(errors="replace"),
               end="")
     else:
-        text = fs_read(link, CONFIG_SETTINGS_PATH).decode()
+        try:
+            text = fs_read(link, CONFIG_SETTINGS_PATH).decode()
+        except LinkError as err:
+            # A new file system has no settings.ini until the first save
+            if err.status != -ENOENT:
+                raise
+            text = ""
+            try:
+                fs_mkdir(link, os.path.dirname(CONFIG_SETTINGS_PATH))
+            except LinkError:
+                pass  # the folder is there, only the file is missing
         for pair in args.pairs:
             name, eq, value = pair.partition("=")
             if not eq:
