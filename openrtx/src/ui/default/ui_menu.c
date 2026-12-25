@@ -40,6 +40,9 @@
 #ifdef CONFIG_USB_MTP
 #include "interfaces/usb_files.h"
 #endif
+#ifdef CONFIG_SSTV
+#include "protocols/data/sstv.h"
+#endif
 #ifdef CONFIG_SSTV_SAVE
 #include "core/sstv_file.h"
 #include "core/sstv_save.h"
@@ -1380,6 +1383,9 @@ static int _ui_getSmsMenuItem(char *buf, uint8_t max_len, uint8_t index)
         case SMS_MENU_SSTV:
             name = "SSTV";
             break;
+        case SMS_MENU_SSTV_TX_MODE:
+            name = currentLanguage->sstvTxMode;
+            break;
 #endif
 #ifdef CONFIG_SSTV_RX
         case SMS_MENU_SSTV_SPEAKER:
@@ -1435,6 +1441,16 @@ static int _ui_getSmsMenuValue(char *buf, uint8_t max_len, uint8_t index)
                       state.sstvScreenshot ? currentLanguage->msgScreen :
                                              currentLanguage->msgTestCard);
             break;
+        case SMS_MENU_SSTV_TX_MODE: {
+            const char *modes[SSTV_MODES] = {
+                [SSTV_MODE_MARTIN_M1] = currentLanguage->sstvMartinM1,
+                [SSTV_MODE_ROBOT_36] = currentLanguage->sstvRobot36,
+                [SSTV_MODE_ROBOT_72] = currentLanguage->sstvRobot72,
+            };
+            sniprintf(buf, max_len, "%s",
+                      modes[state.settings.sstvTxMode % SSTV_MODES]);
+            break;
+        }
 #endif
 #ifdef CONFIG_SSTV_RX
         case SMS_MENU_SSTV_SPEAKER:

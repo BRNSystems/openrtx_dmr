@@ -176,11 +176,12 @@ static double meanError(const Picture &picture, const uint16_t lines)
     return sum / (WIDTH * HEIGHT * 3.0);
 }
 
-static std::vector<int16_t> martinM1Audio(const uint32_t rate)
+static std::vector<int16_t> encoderAudio(const enum sstv_mode mode,
+                                         const uint32_t rate)
 {
     struct sstv_encoder encoder;
-    REQUIRE(sstv_encoder_init(&encoder, encoderPixel, nullptr, SSTV_WIDTH,
-                              SSTV_HEIGHT, rate));
+    REQUIRE(sstv_encoder_init_mode(&encoder, mode, encoderPixel, nullptr,
+                                   SSTV_WIDTH, SSTV_HEIGHT, rate));
     std::vector<int16_t> audio;
     std::array<int16_t, 4096> block;
     size_t got;
@@ -189,6 +190,23 @@ static std::vector<int16_t> martinM1Audio(const uint32_t rate)
         audio.insert(audio.end(), block.begin(), block.begin() + got);
 
     return audio;
+}
+
+static std::vector<int16_t> martinM1Audio(const uint32_t rate)
+{
+    return encoderAudio(SSTV_MODE_MARTIN_M1, rate);
+}
+
+// Uniform noise of the given peak, 6000 is 6 dB below the tone
+static void addNoise(std::vector<int16_t> &audio, const int32_t peak = 6000)
+{
+    uint32_t seed = 1;
+    for (int16_t &sample : audio) {
+        seed = seed * 1103515245U + 12345U;
+        const int32_t noise =
+            static_cast<int32_t>((seed >> 16) % (2 * peak + 1)) - peak;
+        sample = static_cast<int16_t>(sample + noise);
+    }
 }
 
 static std::vector<int16_t> robot36Audio()
@@ -316,13 +334,7 @@ TEST_CASE("SSTV RX re-times Martin M1 lines with a 0.1% clock offset",
 TEST_CASE("SSTV RX decodes Martin M1 in noise", "[sstv][rx]")
 {
     std::vector<int16_t> audio = martinM1Audio(RATE);
-    uint32_t seed = 1;
-    for (int16_t &sample : audio) {
-        // Uniform noise, 6 dB below the tone
-        seed = seed * 1103515245U + 12345U;
-        const int32_t noise = static_cast<int32_t>((seed >> 16) % 12001) - 6000;
-        sample = static_cast<int16_t>(sample + noise);
-    }
+    addNoise(audio);
 
     Picture picture;
     Decoder decoder(WIDTH, HEIGHT, storeRow, &picture);
@@ -380,6 +392,47 @@ TEST_CASE("SSTV RX decodes Robot 36", "[sstv][rx]")
     REQUIRE(decoder.lastVis() == 8);
     requireComplete(picture);
     REQUIRE(meanError(picture, 240) < 5.0);
+}
+
+TEST_CASE("SSTV RX decodes our own Robot encoders", "[sstv][rx]")
+{
+    struct robotCase {
+        enum sstv_mode mode;
+        uint8_t vis;
+        const char *name;
+    };
+    static constexpr robotCase CASES[] = {
+        { SSTV_MODE_ROBOT_36, 8, "R36" },
+        { SSTV_MODE_ROBOT_72, 12, "R72" },
+    };
+
+    /*
+     * 12 dB below the tone: the 44 ms chroma scans of Robot 36 give two to
+     * three discriminator samples per output pixel, and 6 dB of noise (the
+     * Martin M1 test) makes them a mean error near 28. Measured at 12 dB:
+     * 14.9 (Robot 36), 11.1 (Robot 72).
+     */
+    static constexpr int32_t NOISE = 3000;
+
+    for (const robotCase &mode : CASES) {
+        for (const bool noisy : { false, true }) {
+            std::vector<int16_t> audio = encoderAudio(mode.mode, RATE);
+            if (noisy)
+                addNoise(audio, NOISE);
+
+            Picture picture;
+            Decoder decoder(WIDTH, HEIGHT, storeRow, &picture);
+            decodeAudio(audio, decoder);
+
+            REQUIRE(decoder.visCount() == 1);
+            REQUIRE(decoder.lastVis() == mode.vis);
+            REQUIRE(std::strcmp(sstv_mode_name(mode.mode), mode.name) == 0);
+            CAPTURE(mode.name, noisy);
+            requireComplete(picture);
+            // Robot 36 sends each line's own chroma, the decoder shares it
+            REQUIRE(meanError(picture, 240) < (noisy ? 20.0 : 6.0));
+        }
+    }
 }
 
 TEST_CASE("SSTV RX decodes PD 120", "[sstv][rx]")

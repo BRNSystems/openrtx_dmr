@@ -15,10 +15,20 @@
 extern "C" {
 #endif
 
-#define SSTV_WIDTH 320U
-#define SSTV_HEIGHT 256U
+#define SSTV_WIDTH 320U  ///< Martin M1 picture width.
+#define SSTV_HEIGHT 256U ///< Martin M1 picture lines.
 #define SSTV_MAX_SOURCE_WIDTH 320U
 #define SSTV_MAX_SOURCE_HEIGHT 256U
+
+/** Transmit modes. */
+enum sstv_mode {
+    SSTV_MODE_MARTIN_M1 = 0, ///< Martin M1, RGB, 256 lines, 114 s.
+    SSTV_MODE_ROBOT_36,      ///< Robot 36 colour, 240 lines, 36 s.
+    SSTV_MODE_ROBOT_72,      ///< Robot 72 colour, 240 lines, 72 s.
+    SSTV_MODES,              ///< Number of modes, not a mode.
+};
+
+struct sstv_timing;
 
 /**
  * Source image reader: return the colour of pixel (x, y) as 0xRRGGBB.
@@ -27,6 +37,7 @@ extern "C" {
 typedef uint32_t (*sstv_pixel_fn)(void *ctx, uint16_t x, uint16_t y);
 
 struct sstv_encoder {
+    const struct sstv_timing *timing; ///< Mode being sent.
     sstv_pixel_fn read_pixel;
     void *ctx;
     uint32_t sample_rate;
@@ -45,8 +56,26 @@ struct sstv_encoder {
 };
 
 /**
- * Initialize a streaming Martin M1 encoder. The source image is scaled to
- * 320x256 by pixel repetition and read through read_pixel while encoding.
+ * Initialize a streaming encoder. The source image is scaled to 320 pixels
+ * by the mode's lines by pixel repetition and read through read_pixel while
+ * encoding, in increasing row order (a row may be read many times).
+ *
+ * @param encoder: encoder to initialize.
+ * @param mode: transmit mode.
+ * @param read_pixel: source image reader.
+ * @param ctx: opaque pointer passed to read_pixel.
+ * @param image_width: source width, at most SSTV_MAX_SOURCE_WIDTH.
+ * @param image_height: source height, at most SSTV_MAX_SOURCE_HEIGHT.
+ * @param sample_rate: output sample rate in Hz.
+ * @return true on success, false on invalid parameters.
+ */
+bool sstv_encoder_init_mode(struct sstv_encoder *encoder, enum sstv_mode mode,
+                            sstv_pixel_fn read_pixel, void *ctx,
+                            uint16_t image_width, uint16_t image_height,
+                            uint32_t sample_rate);
+
+/**
+ * Initialize a streaming Martin M1 encoder, as sstv_encoder_init_mode().
  *
  * @param encoder: encoder to initialize.
  * @param read_pixel: source image reader.
@@ -64,8 +93,14 @@ bool sstv_encoder_init(struct sstv_encoder *encoder, sstv_pixel_fn read_pixel,
 size_t sstv_encoder_generate(struct sstv_encoder *encoder, int16_t *samples,
                              size_t sample_capacity);
 
-/** Return true until all 256 Martin M1 image lines have been emitted. */
+/** Return true until all image lines of the mode have been emitted. */
 bool sstv_encoder_active(const struct sstv_encoder *encoder);
+
+/**
+ * @param mode: a transmit mode, below SSTV_MODES.
+ * @return its short name, as the receiver shows it ("M1", "R36", "R72").
+ */
+const char *sstv_mode_name(enum sstv_mode mode);
 
 #ifdef __cplusplus
 }

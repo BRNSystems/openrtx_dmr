@@ -6,6 +6,7 @@
 
 #include "core/settings.h"
 #include "hwconfig.h"
+#include "protocols/data/sstv.h"
 
 const settings_t default_settings =
 {
@@ -202,4 +203,5 @@ const settings_t default_settings =
     .audioRate = AUDIO_RATE_8K,         // WAV and USB sound at 8 kHz
     .fileRx = 0,                        // Files from other radios refused
     .pttText = PTT_TEXT_COMPOSE,        // PTT in a text mode: compose
+    .sstvTxMode = SSTV_MODE_MARTIN_M1,  // SSTV pictures sent in Martin M1
 };

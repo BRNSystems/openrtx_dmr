@@ -19,6 +19,7 @@
 #include "core/voicePrompts.h"
 #include "interfaces/dmr.h"
 #include "interfaces/platform.h"
+#include "protocols/data/sstv.h"
 #include <errno.h>
 #include <stdbool.h>
 #include <string.h>
@@ -330,6 +331,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_AUDIO_RATE] = NUM("audio_rate", 0, AUDIO_RATES - 1),
     [SETTING_FILE_RX] = FLAG("file_rx"),
     [SETTING_PTT_TEXT] = NUM("ptt_text", 0, PTT_TEXT_MODES - 1),
+    [SETTING_SSTV_TX_MODE] = NUM("sstv_tx_mode", 0, SSTV_MODES - 1),
 };
 // clang-format on
 
@@ -757,6 +759,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->fileRx;
         case SETTING_PTT_TEXT:
             return s->pttText;
+        case SETTING_SSTV_TX_MODE:
+            return s->sstvTxMode;
         default:
             return s->recMinFree;
     }
@@ -1235,6 +1239,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_PTT_TEXT:
             s->pttText = v;
+            break;
+        case SETTING_SSTV_TX_MODE:
+            s->sstvTxMode = v;
             break;
         default:
             s->recMinFree = v;

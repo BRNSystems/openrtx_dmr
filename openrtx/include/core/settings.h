@@ -322,7 +322,8 @@ typedef struct
             _reservedMe1   : 3;
     uint8_t audioRate      : 1,          // enum audioRate, WAV and USB sound
             pttText        : 1,          // enum pttText, text modes' PTT
-            _reservedAu1   : 6;
+            sstvTxMode     : 2,          // enum sstv_mode, protocols/data/sstv.h
+            _reservedAu1   : 4;
 }
 __attribute__((packed)) settings_t;
 

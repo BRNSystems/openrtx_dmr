@@ -9,7 +9,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 ## Behaviour
 In SSTV mode the radio listens for a VIS header, detects the mode, then draws
 the picture line by line on the screen, scaled to 160 × 128, re-timing each
-line on its sync pulse. First Martin M1 (our TX mode) and Robot 36, then
+line on its sync pulse. First Martin M1 and Robot 36, then
 Scottie S1 and PD 120 (the ISS). The last picture can be sent to the PC over
 the host link (later step, not in the first commits).
 
@@ -55,6 +55,21 @@ The pages carry no printed number; "p." is the PDF page.
   R = 0.003906 × (298.082 (Y − 16) + 408.583 (RY − 128)),
   G = 0.003906 × (298.082 (Y − 16) − 100.291 (BY − 128) − 208.12 (RY − 128)),
   B = 0.003906 × (298.082 (Y − 16) + 516.411 (BY − 128)).
+
+Transmit (`protocols/data/sstv`) uses the same document for Martin M1,
+Robot 36 and Robot 72 (Messages > SSTV TX, or setting `sstv_tx_mode`;
+default M1). The selection applies to test cards, screenshots and queued
+pictures. Each mode is a table of line segments (fixed tone, or a scan of
+R, G, B, Y, R-Y or B-Y),
+with separate even and odd lines for Robot 36; RGB to Y, R-Y, B-Y is the
+Appendix B forward conversion (p. 14):
+Y = 16 + 0.003906 (65.738 R + 129.057 G + 25.064 B),
+RY = 128 + 0.003906 (112.439 R − 94.154 G − 18.285 B),
+BY = 128 + 0.003906 (−37.945 R − 74.494 G + 112.439 B).
+Each scan is 320 pixels wide. The document averages Robot 36 chroma over
+two lines; the encoder sends each line's own R-Y or B-Y instead, because
+the picture reader keeps one source row and rows must be read in
+increasing order. Robot 72's second porch is 1500 Hz (p. 6), not 1900.
 
 The document gives no pixel count for Robot modes; the decoder does not need
 one, because it samples each scan by time into the output width.
@@ -170,11 +185,11 @@ not supported: show its VIS code; signal lost: picture ends after 10 missed
 syncs, what was drawn stays.
 
 ## Tests
-Host (`tests/unit/sstv_rx.cpp`): our Martin M1 encoder (`sstv.c`) at
-24 kHz, with an image, into Discriminator + Decoder; compare rows with the
-image downscaled (mean error bound). Also with a 0.1 % clock offset (slant)
-and added noise. Other modes from a test-side generator built from the
-segment lists of this spec. Radio: our TX into our RX.
+Host (`tests/unit/sstv.cpp` and `sstv_rx.cpp`): check TX timing, VIS and
+Robot line tone frequencies; decode our Martin M1 and Robot encoders at
+24 kHz and compare rows with the downscaled image. Also test clock offset
+and noise. Other modes use a test-side generator built from this spec.
+Radio: our TX into our RX.
 
 ## Isolation
 `CONFIG_SSTV_RX`; `protocols/SSTV/` new files.

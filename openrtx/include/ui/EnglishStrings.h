@@ -197,5 +197,9 @@ const stringsTable_t englishStrings =
     .listNoChannels    = "No channels",
     .listNoContacts    = "No contacts",
     .listPressOneToAdd = "Press 1 to add one",
+    .sstvTxMode        = "SSTV TX",
+    .sstvMartinM1      = "Martin M1",
+    .sstvRobot36       = "Robot 36",
+    .sstvRobot72       = "Robot 72",
 };
 #endif  // ENGLISHSTRINGS_H

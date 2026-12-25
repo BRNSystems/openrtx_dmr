@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-#include <array>
 #include <algorithm>
+#include <array>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -134,4 +134,179 @@ TEST_CASE("Compact color bars match full source image", "[sstv]")
                            fullSamples.begin()));
     }
     REQUIRE_FALSE(sstv_encoder_active(&full));
+}
+
+TEST_CASE("Robot transmissions have the nominal length", "[sstv]")
+{
+    // 910 ms header, then 240 lines of 150 ms (Robot 36) or 300 ms (72)
+    struct lengthCase {
+        enum sstv_mode mode;
+        uint64_t lineUs;
+    };
+    static constexpr lengthCase CASES[] = {
+        { SSTV_MODE_ROBOT_36, 9000U + 3000U + 88000U + 4500U + 1500U + 44000U },
+        { SSTV_MODE_ROBOT_72,
+          9000U + 3000U + 138000U + 2U * 6000U + 2U * 69000U },
+    };
+    const uint32_t pixel[] = { 0U };
+    struct testImage image = { pixel, 1U };
+    std::array<int16_t, 4096U> samples;
+    struct sstv_encoder encoder;
+
+    for (const lengthCase &mode : CASES) {
+        const uint64_t totalUs = 910000U + 240U * mode.lineUs;
+        for (const uint32_t rate : { 8000U, 44100U, 48000U }) {
+            REQUIRE(sstv_encoder_init_mode(&encoder, mode.mode, readPixel,
+                                           &image, 1U, 1U, rate));
+            uint64_t total = 0U;
+            while (sstv_encoder_active(&encoder))
+                total += sstv_encoder_generate(&encoder, samples.data(),
+                                               samples.size());
+            REQUIRE(total == (totalUs * rate + 500000U) / 1000000U);
+        }
+    }
+}
+
+// Rising zero crossings of the 30 ms VIS slot that starts at the given time
+static size_t visSlotCrossings(const std::array<int16_t, 48000U> &samples,
+                               const size_t slot)
+{
+    // 610 ms of leaders and break, then 30 ms slots, at 48 kHz
+    const size_t start = (610U + 30U * slot) * 48U;
+    size_t crossings = 0U;
+    for (size_t i = start + 1U; i < start + 30U * 48U; i++)
+        if ((samples[i - 1U] <= 0) && (samples[i] > 0))
+            crossings++;
+
+    return crossings;
+}
+
+TEST_CASE("SSTV encoder sends each mode's VIS code", "[sstv]")
+{
+    struct visCase {
+        enum sstv_mode mode;
+        uint8_t vis;
+    };
+    static constexpr visCase CASES[] = {
+        { SSTV_MODE_MARTIN_M1, 44U },
+        { SSTV_MODE_ROBOT_36, 8U },
+        { SSTV_MODE_ROBOT_72, 12U },
+    };
+    const uint32_t pixel[] = { 0U };
+    struct testImage image = { pixel, 1U };
+    static std::array<int16_t, 48000U> samples;
+    struct sstv_encoder encoder;
+
+    for (const visCase &mode : CASES) {
+        REQUIRE(sstv_encoder_init_mode(&encoder, mode.mode, readPixel, &image,
+                                       1U, 1U, 48000U));
+        REQUIRE(sstv_encoder_generate(&encoder, samples.data(), samples.size())
+                == samples.size());
+
+        // Start bit 1200 Hz, seven bits and even parity: 1100 Hz is a one
+        REQUIRE(visSlotCrossings(samples, 0U) == 36U);
+        uint8_t code = 0U;
+        uint8_t ones = 0U;
+        for (size_t bit = 0U; bit < 8U; bit++) {
+            const size_t crossings = visSlotCrossings(samples, bit + 1U);
+            REQUIRE(((crossings == 33U) || (crossings == 39U)));
+            if (crossings == 33U) {
+                ones++;
+                if (bit < 7U)
+                    code |= 1U << bit;
+            }
+        }
+        REQUIRE(code == mode.vis);
+        REQUIRE((ones % 2U) == 0U);
+    }
+}
+
+static void requireTone(const int16_t *samples, const size_t startUs,
+                        const size_t durationUs, const size_t frequency)
+{
+    constexpr size_t RATE = 48000U;
+    const size_t start = startUs * RATE / 1000000U;
+    const size_t end = (startUs + durationUs) * RATE / 1000000U;
+    size_t crossings = 0U;
+    for (size_t i = start + 1U; i < end; i++)
+        if ((samples[i - 1U] <= 0) && (samples[i] > 0))
+            crossings++;
+
+    const size_t expected = frequency * durationUs / 1000000U;
+    REQUIRE(crossings + 1U >= expected);
+    REQUIRE(crossings <= expected + 1U);
+}
+
+TEST_CASE("Robot line tones and color channels match the specification",
+          "[sstv]")
+{
+    constexpr size_t HEADER_US = 910000U;
+    static std::array<int16_t, 65000U> samples;
+    std::array<uint32_t, 240U> pixels;
+    pixels.fill(0xFF0000U);
+    pixels[1] = 0x0000FFU;
+    struct testImage image = { pixels.data(), 1U };
+    struct sstv_encoder encoder;
+
+    REQUIRE(sstv_encoder_init_mode(&encoder, SSTV_MODE_ROBOT_36, readPixel,
+                                   &image, 1U, 240U, 48000U));
+    REQUIRE(sstv_encoder_generate(&encoder, samples.data(), samples.size())
+            == samples.size());
+    // Red line: Y=81, R-Y=240. Blue line: Y=41, B-Y=240.
+    requireTone(samples.data(), HEADER_US + 12000U, 88000U, 1754U);
+    requireTone(samples.data(), HEADER_US + 100000U, 4500U, 1500U);
+    requireTone(samples.data(), HEADER_US + 106000U, 44000U, 2252U);
+    requireTone(samples.data(), HEADER_US + 150000U + 12000U, 88000U, 1628U);
+    requireTone(samples.data(), HEADER_US + 150000U + 100000U, 4500U, 2300U);
+    requireTone(samples.data(), HEADER_US + 150000U + 106000U, 44000U, 2252U);
+
+    REQUIRE(sstv_encoder_init_mode(&encoder, SSTV_MODE_ROBOT_72, readPixel,
+                                   &image, 1U, 240U, 48000U));
+    REQUIRE(sstv_encoder_generate(&encoder, samples.data(), samples.size())
+            == samples.size());
+    // Red line: Y=81, R-Y=240, B-Y=90.
+    requireTone(samples.data(), HEADER_US + 12000U, 138000U, 1754U);
+    requireTone(samples.data(), HEADER_US + 150000U, 4500U, 1500U);
+    requireTone(samples.data(), HEADER_US + 156000U, 69000U, 2252U);
+    requireTone(samples.data(), HEADER_US + 225000U, 4500U, 2300U);
+    requireTone(samples.data(), HEADER_US + 231000U, 69000U, 1782U);
+}
+
+// Records the rows read, to check that they never go back
+struct rowOrder {
+    uint16_t last;
+    bool backwards;
+};
+
+static uint32_t recordRow(void *ctx, uint16_t x, uint16_t y)
+{
+    struct rowOrder *order = static_cast<struct rowOrder *>(ctx);
+    (void)x;
+    if (y < order->last)
+        order->backwards = true;
+    order->last = y;
+    return 0x808080U;
+}
+
+TEST_CASE("SSTV encoder reads rows in increasing order", "[sstv]")
+{
+    std::array<int16_t, 4096U> samples;
+    struct sstv_encoder encoder;
+
+    for (size_t mode = 0U; mode < SSTV_MODES; mode++) {
+        struct rowOrder order = { 0U, false };
+        REQUIRE(sstv_encoder_init_mode(&encoder,
+                                       static_cast<enum sstv_mode>(mode),
+                                       recordRow, &order, 160U, 128U, 8000U));
+        while (sstv_encoder_active(&encoder))
+            sstv_encoder_generate(&encoder, samples.data(), samples.size());
+        REQUIRE_FALSE(order.backwards);
+        REQUIRE(order.last == 127U);
+    }
+
+    REQUIRE_FALSE(sstv_encoder_init_mode(&encoder, SSTV_MODES, recordRow,
+                                         nullptr, 1U, 1U, 8000U));
+    REQUIRE_FALSE(sstv_encoder_init_mode(&encoder,
+                                         static_cast<enum sstv_mode>(-1),
+                                         recordRow, nullptr, 1U, 1U, 8000U));
 }

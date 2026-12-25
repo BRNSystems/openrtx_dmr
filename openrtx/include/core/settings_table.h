@@ -295,6 +295,7 @@ enum settingId {
     SETTING_AUDIO_RATE,
     SETTING_FILE_RX,
     SETTING_PTT_TEXT,
+    SETTING_SSTV_TX_MODE,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

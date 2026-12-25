@@ -97,6 +97,9 @@ bool OpMode_SSTV::startTx(const bool picture)
 #ifdef CONFIG_SSTV_RX
     stopRx();
 #endif
+    // The RTX thread must not take the state mutex.
+    const enum sstv_mode mode =
+        static_cast<enum sstv_mode>(state.settings.sstvTxMode % SSTV_MODES);
     bool initialized;
     if (picture) {
         // Open the file and check it before the radio keys up
@@ -105,17 +108,18 @@ bool OpMode_SSTV::startTx(const bool picture)
             log_write(LOG_LEVEL_ERROR, "sstv", "picture not loaded: %d", ret);
             return false;
         }
-        initialized = sstv_encoder_init(&encoder, sstvImage_pixel, &image,
-                                        SSTV_IMAGE_WIDTH, SSTV_IMAGE_HEIGHT,
-                                        TX_SAMPLE_RATE);
+        initialized = sstv_encoder_init_mode(&encoder, mode, sstvImage_pixel,
+                                             &image, SSTV_IMAGE_WIDTH,
+                                             SSTV_IMAGE_HEIGHT, TX_SAMPLE_RATE);
     } else if (state.sstvScreenshot)
-        initialized = sstv_encoder_init(&encoder, screenPixel, nullptr,
-                                        CONFIG_SCREEN_WIDTH,
-                                        CONFIG_SCREEN_HEIGHT, TX_SAMPLE_RATE);
+        initialized = sstv_encoder_init_mode(&encoder, mode, screenPixel,
+                                             nullptr, CONFIG_SCREEN_WIDTH,
+                                             CONFIG_SCREEN_HEIGHT,
+                                             TX_SAMPLE_RATE);
     else
-        initialized = sstv_encoder_init(&encoder, colorBarPixel, nullptr,
-                                        ARRAY_SIZE(COLOR_BARS), 1U,
-                                        TX_SAMPLE_RATE);
+        initialized = sstv_encoder_init_mode(&encoder, mode, colorBarPixel,
+                                             nullptr, ARRAY_SIZE(COLOR_BARS),
+                                             1U, TX_SAMPLE_RATE);
     if (!initialized) {
         log_write(LOG_LEVEL_ERROR, "sstv", "encoder not started");
         sstvImage_free(&image);
@@ -152,6 +156,7 @@ bool OpMode_SSTV::startTx(const bool picture)
         return false;
     }
 
+    log_write(LOG_LEVEL_INFO, "sstv", "sending %s", sstv_mode_name(mode));
     txRunning = true;
     encoderFinished = false;
     flushBlocks = 0U;

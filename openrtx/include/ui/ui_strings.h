@@ -202,6 +202,10 @@ typedef struct
     const char* listNoChannels;
     const char* listNoContacts;
     const char* listPressOneToAdd;
+    const char* sstvTxMode;
+    const char* sstvMartinM1;
+    const char* sstvRobot36;
+    const char* sstvRobot72;
 }
 stringsTable_t;
 

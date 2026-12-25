@@ -170,6 +170,7 @@ enum smsMenuItem
     SMS_MENU_CLEAR,
 #ifdef CONFIG_SSTV
     SMS_MENU_SSTV,
+    SMS_MENU_SSTV_TX_MODE,
 #endif
 #ifdef CONFIG_SSTV_RX
     SMS_MENU_SSTV_SPEAKER,

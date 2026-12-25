@@ -197,5 +197,9 @@ const stringsTable_t spanishStrings =
     .listNoChannels    = "Sin canales",
     .listNoContacts    = "Sin contactos",
     .listPressOneToAdd = "Pulse 1 para crear uno",
+    .sstvTxMode        = "TX SSTV",
+    .sstvMartinM1      = "Martin M1",
+    .sstvRobot36       = "Robot 36",
+    .sstvRobot72       = "Robot 72",
 };
 #endif  // SPANISHSTRINGS_H

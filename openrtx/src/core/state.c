@@ -23,6 +23,7 @@
 #include "core/scan.h"
 #include "core/dualwatch.h"
 #include "core/sstv_save.h"
+#include "protocols/data/sstv.h"
 #include "rtx/rtx.h"
 #include <errno.h>
 #ifdef CONFIG_SETTINGS_FILE
@@ -99,7 +100,7 @@ static void checkTuningSettings(settings_t *s)
 }
 
 /*
- * Replace SSTV saver settings out of range, as an erased field, by their
+ * Replace SSTV settings out of range, as an erased field, by their
  * defaults.
  */
 static void checkSstvSettings(settings_t *s)
@@ -108,6 +109,8 @@ static void checkSstvSettings(settings_t *s)
         s->sstv_save = default_settings.sstv_save;
     if (s->sstv_keep >= SSTV_SAVE_KEEPS)
         s->sstv_keep = default_settings.sstv_keep;
+    if (s->sstvTxMode >= SSTV_MODES)
+        s->sstvTxMode = default_settings.sstvTxMode;
 }
 
 void state_init()

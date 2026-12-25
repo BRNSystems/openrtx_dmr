@@ -5,27 +5,141 @@
  */
 
 #include "protocols/data/sstv.h"
+#include "core/utils.h"
 
 #include <math.h>
 #include <string.h>
 
-#define SSTV_VIS_CODE 44U
 #define SSTV_HEADER_SEGMENTS 13U
-#define SSTV_SYNC_US 4862U
-#define SSTV_PORCH_US 572U
-#define SSTV_COLOR_US 146432U
+#define SSTV_SCAN_PIXELS 320U
 #define SSTV_AMPLITUDE 12000.0f
 
-enum sstv_line_segment {
-    SSTV_LINE_SYNC = 0,
-    SSTV_LINE_PORCH_1,
-    SSTV_LINE_GREEN,
-    SSTV_LINE_PORCH_2,
-    SSTV_LINE_BLUE,
-    SSTV_LINE_PORCH_3,
-    SSTV_LINE_RED,
-    SSTV_LINE_PORCH_4,
+/** What a line segment sends: a fixed tone or a scan of one component. */
+enum sstv_scan {
+    SSTV_SCAN_TONE = 0,
+    SSTV_SCAN_RED,
+    SSTV_SCAN_GREEN,
+    SSTV_SCAN_BLUE,
+    SSTV_SCAN_Y,
+    SSTV_SCAN_RY,
+    SSTV_SCAN_BY,
 };
+
+struct sstv_segment {
+    uint32_t duration_us; ///< Length of the segment.
+    uint16_t frequency;   ///< Tone of a SSTV_SCAN_TONE segment, Hz.
+    uint8_t scan;         ///< An enum sstv_scan.
+};
+
+/** Timing of a mode: even and odd lines may differ (Robot 36). */
+struct sstv_timing {
+    const struct sstv_segment *line[2]; ///< Segments of even, odd lines.
+    const char *name;                   ///< Short name.
+    uint16_t lines;                     ///< Picture lines.
+    uint8_t segments;                   ///< Segments per line.
+    uint8_t vis;                        ///< VIS code.
+};
+
+#define TONE(us, hz) { (us), (hz), SSTV_SCAN_TONE }
+#define SCAN(us, scan) { (us), 1500U, (scan) }
+
+/*
+ * All timings from JL Barber (N7CXI), "Proposal for SSTV Mode
+ * Specifications", Dayton SSTV forum, 20 May 2000; "p." is the PDF page
+ * (see docs/specs/sstv-rx.md for the link).
+ *
+ * "MARTIN MODES", p. 4: 4.862 ms sync, then green, blue and red scans of
+ * 146.432 ms, each after a 0.572 ms 1500 Hz porch, and a last porch.
+ */
+#define M1_PORCH TONE(572U, 1500U)
+static const struct sstv_segment MARTIN_1[] = {
+    TONE(4862U, 1200U),
+    M1_PORCH,
+    SCAN(146432U, SSTV_SCAN_GREEN),
+    M1_PORCH,
+    SCAN(146432U, SSTV_SCAN_BLUE),
+    M1_PORCH,
+    SCAN(146432U, SSTV_SCAN_RED),
+    M1_PORCH,
+};
+
+/*
+ * "ROBOT 36 COLOR", p. 5: 9.0 ms 1200 Hz sync, 3.0 ms 1500 Hz porch, 88 ms
+ * Y, 4.5 ms separator (1500 Hz on even lines, 2300 Hz on odd), 1.5 ms
+ * 1900 Hz porch, 44 ms R-Y (even lines) or B-Y (odd lines). The document
+ * averages each chroma over two lines; we send the chroma of the line
+ * itself, so that the picture is read in increasing row order, one row at
+ * a time.
+ */
+// clang-format off: one segment per line
+static const struct sstv_segment ROBOT_36_EVEN[] = {
+    TONE(9000U, 1200U),
+    TONE(3000U, 1500U),
+    SCAN(88000U, SSTV_SCAN_Y),
+    TONE(4500U, 1500U),
+    TONE(1500U, 1900U),
+    SCAN(44000U, SSTV_SCAN_RY),
+};
+
+static const struct sstv_segment ROBOT_36_ODD[] = {
+    TONE(9000U, 1200U),
+    TONE(3000U, 1500U),
+    SCAN(88000U, SSTV_SCAN_Y),
+    TONE(4500U, 2300U),
+    TONE(1500U, 1900U),
+    SCAN(44000U, SSTV_SCAN_BY),
+};
+
+/*
+ * "ROBOT 72 COLOR", p. 6: 9.0 ms 1200 Hz sync, 3.0 ms 1500 Hz porch, 138 ms
+ * Y, 4.5 ms 1500 Hz separator, 1.5 ms 1900 Hz porch, 69 ms R-Y, 4.5 ms
+ * 2300 Hz separator, 1.5 ms 1500 Hz porch, 69 ms B-Y.
+ */
+static const struct sstv_segment ROBOT_72[] = {
+    TONE(9000U, 1200U),
+    TONE(3000U, 1500U),
+    SCAN(138000U, SSTV_SCAN_Y),
+    TONE(4500U, 1500U),
+    TONE(1500U, 1900U),
+    SCAN(69000U, SSTV_SCAN_RY),
+    TONE(4500U, 2300U),
+    TONE(1500U, 1500U),
+    SCAN(69000U, SSTV_SCAN_BY),
+};
+
+// clang-format on
+
+static const struct sstv_timing TIMINGS[SSTV_MODES] = {
+    [SSTV_MODE_MARTIN_M1] = {
+        .line = { MARTIN_1, MARTIN_1 },
+        .name = "M1",
+        .lines = 256U,
+        .segments = ARRAY_SIZE(MARTIN_1),
+        .vis = 44U,
+    },
+    [SSTV_MODE_ROBOT_36] = {
+        .line = { ROBOT_36_EVEN, ROBOT_36_ODD },
+        .name = "R36",
+        .lines = 240U,
+        .segments = ARRAY_SIZE(ROBOT_36_EVEN),
+        .vis = 8U,
+    },
+    [SSTV_MODE_ROBOT_72] = {
+        .line = { ROBOT_72, ROBOT_72 },
+        .name = "R72",
+        .lines = 240U,
+        .segments = ARRAY_SIZE(ROBOT_72),
+        .vis = 12U,
+    },
+};
+
+static const struct sstv_segment *
+line_segment(const struct sstv_encoder *encoder)
+{
+    const struct sstv_timing *timing = encoder->timing;
+
+    return &timing->line[encoder->line & 1U][encoder->line_segment];
+}
 
 static uint32_t samples_for_us(const uint32_t duration_us,
                                const uint32_t sample_rate)
@@ -72,14 +186,15 @@ static void set_header_segment(struct sstv_encoder *encoder)
             frequency = 1200U;
             break;
         default: {
+            const uint8_t vis = encoder->timing->vis;
             const uint8_t bit = encoder->header_segment - 4U;
             bool visBit = false;
             if (bit < 7U) {
-                visBit = (SSTV_VIS_CODE & (1U << bit)) != 0U;
+                visBit = (vis & (1U << bit)) != 0U;
             } else {
                 uint8_t oneCount = 0U;
                 for (uint8_t i = 0U; i < 7U; i++)
-                    oneCount += (SSTV_VIS_CODE >> i) & 1U;
+                    oneCount += (vis >> i) & 1U;
                 visBit = (oneCount & 1U) != 0U;
             }
             frequency = visBit ? 1100U : 1300U;
@@ -92,38 +207,26 @@ static void set_header_segment(struct sstv_encoder *encoder)
 
 static void set_line_segment(struct sstv_encoder *encoder)
 {
-    switch (encoder->line_segment) {
-        case SSTV_LINE_SYNC:
-            set_tone(encoder, 1200U, SSTV_SYNC_US);
-            break;
-        case SSTV_LINE_PORCH_1:
-        case SSTV_LINE_PORCH_2:
-        case SSTV_LINE_PORCH_3:
-        case SSTV_LINE_PORCH_4:
-            set_tone(encoder, 1500U, SSTV_PORCH_US);
-            break;
-        case SSTV_LINE_GREEN:
-        case SSTV_LINE_BLUE:
-        case SSTV_LINE_RED:
-            set_tone(encoder, 1500U, SSTV_COLOR_US);
-            break;
-        default:
-            encoder->active = false;
-            break;
-    }
+    const struct sstv_segment *segment = line_segment(encoder);
+
+    set_tone(encoder, segment->frequency, segment->duration_us);
 }
 
-bool sstv_encoder_init(struct sstv_encoder *encoder, sstv_pixel_fn read_pixel,
-                       void *ctx, const uint16_t image_width,
-                       const uint16_t image_height, const uint32_t sample_rate)
+bool sstv_encoder_init_mode(struct sstv_encoder *encoder,
+                            const enum sstv_mode mode, sstv_pixel_fn read_pixel,
+                            void *ctx, const uint16_t image_width,
+                            const uint16_t image_height,
+                            const uint32_t sample_rate)
 {
-    if ((encoder == NULL) || (read_pixel == NULL) || (image_width == 0U)
+    if ((encoder == NULL) || ((unsigned int)mode >= SSTV_MODES)
+        || (read_pixel == NULL) || (image_width == 0U)
         || (image_width > SSTV_MAX_SOURCE_WIDTH) || (image_height == 0U)
         || (image_height > SSTV_MAX_SOURCE_HEIGHT) || (sample_rate < 8000U)
         || (sample_rate > 96000U))
         return false;
 
     memset(encoder, 0, sizeof(*encoder));
+    encoder->timing = &TIMINGS[mode];
     encoder->read_pixel = read_pixel;
     encoder->ctx = ctx;
     encoder->sample_rate = sample_rate;
@@ -134,18 +237,68 @@ bool sstv_encoder_init(struct sstv_encoder *encoder, sstv_pixel_fn read_pixel,
     return true;
 }
 
-static uint16_t pixel_frequency(const struct sstv_encoder *encoder)
+bool sstv_encoder_init(struct sstv_encoder *encoder, sstv_pixel_fn read_pixel,
+                       void *ctx, const uint16_t image_width,
+                       const uint16_t image_height, const uint32_t sample_rate)
 {
-    // Martin M1 scans green, blue, red; shifts select them from 0xRRGGBB
-    static const uint8_t COMPONENT_SHIFT[] = { 8U, 0U, 16U };
+    return sstv_encoder_init_mode(encoder, SSTV_MODE_MARTIN_M1, read_pixel, ctx,
+                                  image_width, image_height, sample_rate);
+}
+
+const char *sstv_mode_name(const enum sstv_mode mode)
+{
+    return TIMINGS[mode].name;
+}
+
+/*
+ * Barber, Appendix B, p. 14, RGB to Y, R-Y, B-Y (ITU BT.601, 0.003906 is
+ * 1/256), in integers: coefficients in thousandths, rounded to nearest.
+ *   Y  =  16 + (65.738 R + 129.057 G + 25.064 B) / 256
+ *   RY = 128 + (112.439 R - 94.154 G - 18.285 B) / 256
+ *   BY = 128 + (-37.945 R - 74.494 G + 112.439 B) / 256
+ */
+static uint8_t component(const uint32_t rgb, const uint8_t scan)
+{
+    const int32_t r = (int32_t)((rgb >> 16) & 0xFFU);
+    const int32_t g = (int32_t)((rgb >> 8) & 0xFFU);
+    const int32_t b = (int32_t)(rgb & 0xFFU);
+    int32_t sum = 0;
+    int32_t offset = 128;
+
+    switch (scan) {
+        case SSTV_SCAN_RED:
+            return (uint8_t)r;
+        case SSTV_SCAN_GREEN:
+            return (uint8_t)g;
+        case SSTV_SCAN_BLUE:
+            return (uint8_t)b;
+        case SSTV_SCAN_Y:
+            sum = 65738 * r + 129057 * g + 25064 * b;
+            offset = 16;
+            break;
+        case SSTV_SCAN_RY:
+            sum = 112439 * r - 94154 * g - 18285 * b;
+            break;
+        default:
+            sum = -37945 * r - 74494 * g + 112439 * b;
+            break;
+    }
+
+    // Every result is 16 to 240, so the rounded sum is never negative
+    return (uint8_t)((sum + offset * 256000 + 128000) / 256000);
+}
+
+static uint16_t pixel_frequency(const struct sstv_encoder *encoder,
+                                const uint8_t scan)
+{
     const uint32_t pixel = (uint32_t)((uint64_t)encoder->segment_sample
-                                      * SSTV_WIDTH / encoder->segment_samples);
-    const uint16_t source_x = pixel * encoder->source_width / SSTV_WIDTH;
+                                      * SSTV_SCAN_PIXELS
+                                      / encoder->segment_samples);
+    const uint16_t source_x = pixel * encoder->source_width / SSTV_SCAN_PIXELS;
     const uint16_t source_y = (uint32_t)encoder->line * encoder->source_height
-                            / SSTV_HEIGHT;
-    const uint8_t shift = COMPONENT_SHIFT[(encoder->line_segment - 2U) / 2U];
+                            / encoder->timing->lines;
     const uint32_t rgb = encoder->read_pixel(encoder->ctx, source_x, source_y);
-    const uint8_t value = (uint8_t)(rgb >> shift);
+    const uint8_t value = component(rgb, scan);
 
     return (uint16_t)(1500U + (uint32_t)value * 800U / 255U);
 }
@@ -159,16 +312,16 @@ static void advance_segment(struct sstv_encoder *encoder)
             return;
         }
         encoder->line = 0U;
-        encoder->line_segment = SSTV_LINE_SYNC;
+        encoder->line_segment = 0U;
         set_line_segment(encoder);
         return;
     }
 
     encoder->line_segment++;
-    if (encoder->line_segment > SSTV_LINE_PORCH_4) {
-        encoder->line_segment = SSTV_LINE_SYNC;
+    if (encoder->line_segment >= encoder->timing->segments) {
+        encoder->line_segment = 0U;
         encoder->line++;
-        if (encoder->line >= SSTV_HEIGHT) {
+        if (encoder->line >= encoder->timing->lines) {
             encoder->active = false;
             return;
         }
@@ -184,13 +337,13 @@ size_t sstv_encoder_generate(struct sstv_encoder *encoder, int16_t *samples,
 
     size_t produced = 0U;
     while ((produced < sample_capacity) && encoder->active) {
-        if ((encoder->header_segment >= SSTV_HEADER_SEGMENTS)
-            && ((encoder->line_segment == SSTV_LINE_GREEN)
-                || (encoder->line_segment == SSTV_LINE_BLUE)
-                || (encoder->line_segment == SSTV_LINE_RED))) {
-            const uint16_t frequency = pixel_frequency(encoder);
-            encoder->phase_step =
-                (uint32_t)(4294967296.0 * frequency / encoder->sample_rate);
+        if (encoder->header_segment >= SSTV_HEADER_SEGMENTS) {
+            const uint8_t scan = line_segment(encoder)->scan;
+            if (scan != SSTV_SCAN_TONE) {
+                const uint16_t frequency = pixel_frequency(encoder, scan);
+                encoder->phase_step =
+                    (uint32_t)(4294967296.0 * frequency / encoder->sample_rate);
+            }
         }
 
         const float phase =

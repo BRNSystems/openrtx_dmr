@@ -93,6 +93,9 @@
 #ifdef CONFIG_VOICE_RECORDER
 #include "core/settings_table.h"
 #endif
+#ifdef CONFIG_SSTV
+#include "protocols/data/sstv.h"
+#endif
 #ifdef CONFIG_SSTV_SAVE
 #include "core/sstv_file.h"
 #include "core/sstv_save.h"
@@ -4601,6 +4604,9 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #ifdef CONFIG_SSTV
                     else if (ui_state.menu_selected == SMS_MENU_SSTV)
                         state.sstvScreenshot = !state.sstvScreenshot;
+                    else if (ui_state.menu_selected == SMS_MENU_SSTV_TX_MODE)
+                        state.settings.sstvTxMode =
+                            (state.settings.sstvTxMode + 1) % SSTV_MODES;
 #endif
 #ifdef CONFIG_SSTV_RX
                     else if (ui_state.menu_selected == SMS_MENU_SSTV_SPEAKER)
