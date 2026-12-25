@@ -579,7 +579,9 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                   "Codec2|AMBE+2|WAV|WAV ulaw"),
     [SETTING_REC_FM_TX] = H(RC "FM TX rec",
                             "Sends FM transmit audio through the "
-                            "processor so own FM overs can be recorded.",
+                            "processor so own FM overs can be recorded, "
+                            "as WAV (WAV ulaw if FM format is a codec). "
+                            "FM mic gain still sets the level.",
                             "Off|On"),
     [SETTING_REC_RX_STOPS_PLAY] =
         H(RC "RX stops play",
