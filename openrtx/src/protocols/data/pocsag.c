@@ -11,6 +11,7 @@
 #include <string.h>
 
 #define POCSAG_BCH_POLYNOMIAL 0x769U // x^10 + x^9 + x^8 + x^6 + x^5 + x^3 + 1
+#define POCSAG_FUNCTION_NUMERIC 0U
 #define POCSAG_FUNCTION_ALPHA 3U
 #define POCSAG_FUNCTION_SHIFT 11U    ///< Function bits of an address codeword.
 #define POCSAG_FUNCTION_MASK 3U
@@ -98,6 +99,45 @@ static bool correct_codeword(uint32_t *word)
     return false;
 }
 
+/// Characters of a numeric page, by BCD digit value.
+static const char numericChars[16] = "0123456789*U -)(";
+
+/*
+ * Append the five digits of a numeric message codeword's 20 data bits; each
+ * digit is sent LSB first.
+ */
+static size_t append_digits(const uint32_t data, char *message,
+                            const size_t capacity, size_t length)
+{
+    for (unsigned digit = 0; digit < 5U; digit++) {
+        const uint8_t bits = (uint8_t)((data >> (16U - 4U * digit)) & 0xFU);
+        uint8_t value = 0;
+
+        for (unsigned i = 0; i < 4U; i++)
+            value |= ((bits >> (3U - i)) & 1U) << i;
+
+        if (length + 1U < capacity)
+            message[length] = numericChars[value];
+        length++;
+    }
+
+    return length;
+}
+
+/*
+ * Drop the trailing spaces a numeric page is padded with.
+ */
+static size_t trim_spaces(const char *message, const size_t capacity,
+                          size_t length)
+{
+    if (length >= capacity)
+        length = capacity - 1U;
+    while ((length > 0U) && (message[length - 1U] == ' '))
+        length--;
+
+    return length;
+}
+
 static void terminate(char *message, const size_t message_capacity,
                       const size_t length)
 {
@@ -120,10 +160,12 @@ static bool decode_after_address(const uint8_t *input, const size_t input_bits,
     if (capcode != POCSAG_ANY_RIC && found_capcode != capcode)
         return false;
 
+    const uint8_t function = (uint8_t)((address >> POCSAG_FUNCTION_SHIFT)
+                                       & POCSAG_FUNCTION_MASK);
+    const bool numeric = function == POCSAG_FUNCTION_NUMERIC;
     if (sender != NULL) {
         sender->ric = found_capcode;
-        sender->function = (uint8_t)((address >> POCSAG_FUNCTION_SHIFT)
-                                     & POCSAG_FUNCTION_MASK);
+        sender->function = function;
     }
 
     size_t length = 0;
@@ -144,6 +186,12 @@ static bool decode_after_address(const uint8_t *input, const size_t input_bits,
             break;
 
         found_message = true;
+        if (numeric) {
+            length = append_digits((codeword >> 11) & 0xFFFFFUL, message,
+                                   message_capacity, length);
+            continue;
+        }
+
         payload = (payload << 20) | ((codeword >> 11) & 0xFFFFFUL);
         payload_bits += 20U;
 
@@ -168,6 +216,8 @@ static bool decode_after_address(const uint8_t *input, const size_t input_bits,
         }
     }
 
+    if (numeric)
+        length = trim_spaces(message, message_capacity, length);
     terminate(message, message_capacity, length);
     return found_message;
 }

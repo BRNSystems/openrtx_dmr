@@ -32,20 +32,31 @@ struct pocsag_modulator {
     bool inverted;
 };
 
-/** State for streaming POCSAG NRZ discriminator samples into the decoder. */
+/**
+ * State for streaming POCSAG NRZ discriminator samples into the decoder.
+ *
+ * The slicer works on any DC level, so raw unsigned ADC samples and signed
+ * audio both work: the decision threshold follows the mean of the smoothed
+ * signal, fast while it waits for a sync codeword, slow during a frame.
+ */
 struct pocsag_demodulator {
-    uint8_t frame[POCSAG_BATCH_COUNT * POCSAG_BATCH_BYTES];
-    uint32_t sample_rate;
-    uint32_t baud;
-    uint32_t bit_phase;
-    uint32_t sync_shift;
-    size_t capture_bits;
-    uint8_t sync_bits;
-    bool level;
-    bool previous_level;
-    bool timing_locked;
-    bool capturing;
-    bool inverted;
+    size_t capture_bits;   ///< Bits of the frame captured so far.
+    uint32_t sample_rate;  ///< Input sample rate, Hz.
+    uint32_t baud;         ///< Bit rate.
+    uint32_t bit_phase;    ///< Clock phase, a bit is taken at sample_rate.
+    uint32_t sync_shift;   ///< Last 32 bits, while waiting for a sync.
+    int32_t smooth;        ///< Low-passed signal, Q8.
+    int32_t mean;          ///< Mean of the smoothed signal (threshold), Q8.
+    uint8_t smooth_shift;  ///< Low-pass time constant, power of two.
+    uint8_t fast_shift;    ///< Threshold time constant waiting for a sync.
+    uint8_t slow_shift;    ///< Threshold time constant during a frame.
+    uint8_t sync_bits;     ///< Valid bits in sync_shift, up to 32.
+    uint8_t primed : 1,    ///< Filters started from the first sample.
+        level : 1,         ///< Last sliced level.
+        timing_locked : 1, ///< A transition has set the bit clock.
+        capturing : 1,     ///< Capturing a frame after a sync.
+        _reserved : 4;
+    uint8_t frame[POCSAG_BATCH_COUNT * POCSAG_BATCH_BYTES]; ///< Captured bits.
 };
 
 /**
