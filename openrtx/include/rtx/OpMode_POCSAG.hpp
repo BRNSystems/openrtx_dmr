@@ -39,13 +39,11 @@ public:
 
 private:
     /**
-     * Start sending the POCSAG mode's page, as set up in the settings, or the
-     * messenger's.
+     * Start sending the messenger's page, state.messengerText.
      *
-     * @param messenger: send the messenger's page, state.messengerText.
      * @return true if the transmission started.
      */
-    bool startTx(const bool messenger);
+    bool startTx();
     void updateTx(rtxStatus_t *const status);
     void stopTx();
     void finishTx(rtxStatus_t *const status);
@@ -68,7 +66,6 @@ private:
     bool txRunning;
     bool messengerTx;
     bool encoderFinished;
-    bool waitPttRelease;
 #ifdef CONFIG_DATA_RX
     struct pocsag_demodulator demodulator;
     std::unique_ptr<stream_sample_t[]> rxBuffer;

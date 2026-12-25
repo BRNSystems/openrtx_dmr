@@ -51,7 +51,7 @@ private:
      * Start sending a text, as CW, Hellschreiber or DTMF.
      *
      * @param txJob: how to send it.
-     * @param text: the CW mode's message, or the messenger's.
+     * @param text: the messenger's message.
      * @return true if the transmission started.
      */
     bool startTx(const TxJob txJob, const char *text);
@@ -97,7 +97,6 @@ private:
     bool carrierPending;
     bool messengerTx;
     bool encoderFinished;
-    bool waitPttRelease;
 #ifdef CONFIG_DATA_RX
     struct cw_decoder decoder;
     std::unique_ptr<stream_sample_t[]> rxBuffer;

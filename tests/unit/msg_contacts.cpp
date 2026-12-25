@@ -174,3 +174,48 @@ TEST_CASE("Messenger quick texts", "[msg][fs]")
     REQUIRE(std::string(quick.text[1]) == "On my way");
     msgQuick_free(&quick);
 }
+
+TEST_CASE("Messenger quick texts: the settings' texts imported", "[msg][fs]")
+{
+    freshVolume();
+
+    settings_t s = {};
+    strcpy(s.rtty_text, "CQ RTTY");
+    strcpy(s.pocsag_text, "QSL 73");
+    strcpy(s.cw_text, "CQ RTTY");
+
+    SECTION("added once, after a last line without its newline")
+    {
+        writeText(MSG_QUICK_FILE, "# my texts\nQSL 73");
+        REQUIRE(msgQuick_import(&s) == 0);
+        REQUIRE(s.rtty_text[0] == '\0');
+        REQUIRE(s.pocsag_text[0] == '\0');
+        REQUIRE(s.cw_text[0] == '\0');
+
+        struct msgQuick quick;
+        REQUIRE(msgQuick_load(&quick) == 0);
+        REQUIRE(quick.count == 2U);
+        REQUIRE(std::string(quick.text[0]) == "QSL 73");
+        REQUIRE(std::string(quick.text[1]) == "CQ RTTY");
+        msgQuick_free(&quick);
+
+        REQUIRE(msgQuick_import(&s) == 1);
+    }
+
+    SECTION("without a file, and not the old CW default")
+    {
+        memset(s.pocsag_text, 0, sizeof(s.pocsag_text));
+        memset(s.rtty_text, 0, sizeof(s.rtty_text));
+        strcpy(s.cw_text, "TEST");
+        REQUIRE(msgQuick_import(&s) == 1);
+        REQUIRE(s.cw_text[0] == '\0');
+
+        strcpy(s.cw_text, "DE OM1ABC");
+        REQUIRE(msgQuick_import(&s) == 0);
+        struct msgQuick quick;
+        REQUIRE(msgQuick_load(&quick) == 0);
+        REQUIRE(quick.count == 1U);
+        REQUIRE(std::string(quick.text[0]) == "DE OM1ABC");
+        msgQuick_free(&quick);
+    }
+}

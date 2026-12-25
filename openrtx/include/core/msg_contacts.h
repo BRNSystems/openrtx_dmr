@@ -11,6 +11,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "core/settings.h"
 #include "core/text_file.h"
 #include "protocols/data/sms_history.h"
 
@@ -180,6 +181,19 @@ int msgQuick_load(struct msgQuick *list);
  * Free a list read by msgQuick_load().
  */
 void msgQuick_free(struct msgQuick *list);
+
+/**
+ * Move the message texts settings_t held for RTTY, POCSAG and CW, before
+ * the messenger sent the text modes' messages, to the end of the quick
+ * texts file. A text the file has already is not added again, nor the old
+ * CW default "TEST". The texts moved are cleared in the settings, so it is
+ * done once.
+ *
+ * @param settings: the settings, the texts moved cleared.
+ * @return 0 when texts were added, 1 when there was nothing to add,
+ * -ENOMEM, or the file system's error.
+ */
+int msgQuick_import(settings_t *settings);
 
 #ifdef __cplusplus
 }

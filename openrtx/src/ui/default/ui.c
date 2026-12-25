@@ -319,6 +319,9 @@ const char *menu_items[] =
     "Banks",
     "Channels",
     "Contacts",
+#ifdef CONFIG_SMS_HISTORY
+    "Messages",
+#endif
 #ifdef CONFIG_GPS
     "GPS",
 #endif
@@ -544,7 +547,6 @@ const char *settings_radio_items[] =
 #ifdef CONFIG_RTTY
 const char *settings_rtty_items[] =
 {
-    "Message",
     "SMS Mode",
     "SMS Source ID",
     "SMS Destination ID",
@@ -556,7 +558,6 @@ const char *settings_pocsag_items[] =
 {
     "Destination RIC",
     "Baud Rate",
-    "Message",
     "Own RIC",
 #ifdef CONFIG_DATA_RX
     "RIC filter",
@@ -586,7 +587,6 @@ const char *ook_profile_edit_items[] =
 #ifdef CONFIG_CW
 const char *settings_cw_items[] =
 {
-    "Message",
     "Speed WPM",
     "Keying Mode",
 };
@@ -3491,24 +3491,12 @@ static char *_ui_activeTextField(void)
     }
 #endif
 #ifdef CONFIG_RTTY
-    if (state.ui_screen == SETTINGS_RTTY) {
-        if (ui_state.edit_rtty_text)
-            return ui_state.new_rtty_text;
-        if (ui_state.edit_rtty_sms_id)
-            return ui_state.new_callsign;
-    }
+    if ((state.ui_screen == SETTINGS_RTTY) && ui_state.edit_rtty_sms_id)
+        return ui_state.new_callsign;
 #endif
 #ifdef CONFIG_POCSAG
-    if (state.ui_screen == SETTINGS_POCSAG) {
-        if (ui_state.edit_pocsag_text)
-            return ui_state.new_pocsag_text;
-        if (ui_state.edit_pocsag_ric)
-            return ui_state.new_callsign;
-    }
-#endif
-#ifdef CONFIG_CW
-    if ((state.ui_screen == SETTINGS_CW) && ui_state.edit_cw_text)
-        return ui_state.new_cw_text;
+    if ((state.ui_screen == SETTINGS_POCSAG) && ui_state.edit_pocsag_ric)
+        return ui_state.new_callsign;
 #endif
 #ifdef CONFIG_CPS_EDIT
     if ((state.ui_screen == CPS_EDIT) && ui_state.edit_channel_name)
@@ -3744,6 +3732,109 @@ static void _ui_menuMemory(const uint8_t prev, const uint8_t sel)
 
 static void _ui_updateFSMStep(bool *sync_rtx);
 
+#ifdef CONFIG_SMS_HISTORY
+#define LAST_SENT_ROWS 16U ///< Newest messages searched for the last sent.
+
+/*
+ * The mode that sends a transport's messages and has no message of its own:
+ * PTT in it is the messenger's.
+ */
+static uint8_t _ui_sms_textMode(const uint8_t transport)
+{
+    switch (transport) {
+#ifdef CONFIG_RTTY
+        case SMS_TRANSPORT_RTTY:
+            return OPMODE_RTTY;
+#endif
+#ifdef CONFIG_POCSAG
+        case SMS_TRANSPORT_POCSAG:
+            return OPMODE_POCSAG;
+#endif
+#ifdef CONFIG_CW
+        case SMS_TRANSPORT_CW:
+        case SMS_TRANSPORT_HELL:
+        case SMS_TRANSPORT_DTMF:
+            return OPMODE_CW;
+#endif
+        default:
+            return OPMODE_NONE;
+    }
+}
+
+/*
+ * Send again the newest message sent in the current mode. A message that
+ * cannot be sent stays on the compose screen, with a notice.
+ *
+ * @return false when the newest messages hold none sent in the mode.
+ */
+static bool _ui_sms_sendLast(ui_state_t *ui_state, bool *sync_rtx)
+{
+    struct sms_history_entry *rows;
+    struct sms_history_span span;
+    size_t count = 0U;
+    size_t i;
+
+    if ((sms_history_default_span(&span) < 0) || (span.count == 0U))
+        return false;
+
+    rows = malloc(LAST_SENT_ROWS * sizeof(*rows));
+    if (rows == NULL)
+        return false;
+    if (sms_history_default_read_from(span.newest, true, rows,
+                                      LAST_SENT_ROWS, &count) < 0)
+        count = 0U;
+
+    for (i = 0; i < count; i++) {
+        if ((rows[i].flags & SMS_HISTORY_SENT)
+            && (_ui_sms_textMode(rows[i].transport) == state.channel.mode))
+            break;
+    }
+
+    const bool found = i < count;
+    if (found) {
+        char peer[MSG_ADDRESS_SIZE];
+        msgContacts_peer(&rows[i], peer);
+        _ui_msgComposeTo(ui_state, rows[i].transport, peer);
+        strncpy(ui_state->new_sms_text, rows[i].text,
+                sizeof(ui_state->new_sms_text) - 1U);
+        ui_state->menu_selected = SMS_COMPOSE_SEND;
+        if (!_ui_sms_send(ui_state, sync_rtx))
+            _ui_msgNotice(ui_state, currentLanguage->msgNotSent);
+    }
+
+    free(rows);
+    return found;
+}
+
+/*
+ * PTT pressed on a main screen in a text mode, whose messages come from the
+ * messenger: compose one for the mode or send the last one again, as the
+ * ptt_text setting says.
+ */
+static void _ui_textPtt(bool *sync_rtx)
+{
+    const bool ptt = platform_getPttStatus();
+    const bool pressed = ptt && !ui_state.text_ptt_held;
+    const uint8_t transport = _ui_sms_defaultTransport();
+
+    ui_state.text_ptt_held = ptt;
+    if (!pressed || macro_menu
+        || (_ui_sms_textMode(transport) != state.channel.mode)
+        || ((state.ui_screen != MAIN_VFO) && (state.ui_screen != MAIN_MEM)))
+        return;
+
+    _ui_exitStandby(getTick());
+    redraw_needed = true;
+    ui_state.last_main_state = state.ui_screen;
+    if ((state.settings.pttText == PTT_TEXT_SEND_LAST)
+        && _ui_sms_sendLast(&ui_state, sync_rtx))
+        return;
+
+    _ui_sms_beginCompose(&ui_state, transport, NULL);
+    ui_state.menu_selected = SMS_COMPOSE_MESSAGE;
+}
+#endif
+
 #ifdef CONFIG_TX_STATUS
 #define TOT_ALERT_HZ    880 ///< Pitch of the TX timer pre-alert.
 #define TOT_ALERT_TICKS 12  ///< Its length, in vp_tick() calls (300 ms).
@@ -3775,6 +3866,9 @@ void ui_updateFSM(bool *sync_rtx)
 #endif
 #ifdef CONFIG_TX_STATUS
     _ui_totAlertUpdate();
+#endif
+#ifdef CONFIG_SMS_HISTORY
+    _ui_textPtt(sync_rtx);
 #endif
 #ifdef CONFIG_TONE_SEARCH
     // The search value changes on its own
@@ -4409,6 +4503,9 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                     else if (ui_state.menu_selected == SMS_MENU_DMR_POSITION)
                         _ui_sms_sendPosition(&ui_state, sync_rtx);
 #endif
+                    else if (ui_state.menu_selected == SMS_MENU_PTT_TEXT)
+                        state.settings.pttText =
+                            (state.settings.pttText + 1U) % PTT_TEXT_MODES;
                 } else if (msg.keys & KEY_ESC) {
                     _ui_msgClose(&ui_state);
                     state.ui_screen = ui_state.last_main_state;
@@ -4602,6 +4699,12 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             _ui_cpsListOpen(CPS_KIND_CONTACT);
 #endif
                             break;
+#ifdef CONFIG_SMS_HISTORY
+                        case M_MESSAGES:
+                            // Also F1 held on a main screen
+                            state.ui_screen = SMS_MENU;
+                            break;
+#endif
 #ifdef CONFIG_GPS
                         case M_GPS:
                             state.ui_screen = MENU_GPS;
@@ -5802,28 +5905,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
             }
 #ifdef CONFIG_RTTY
             case SETTINGS_RTTY:
-                if (ui_state.edit_rtty_text) {
-                    if (msg.keys & KEY_ENTER) {
-                        _ui_textInputConfirm(ui_state.new_rtty_text);
-                        memset(state.settings.rtty_text, 0,
-                               sizeof(state.settings.rtty_text));
-                        strncpy(state.settings.rtty_text, ui_state.new_rtty_text,
-                                sizeof(state.settings.rtty_text) - 1U);
-                        ui_state.edit_rtty_text = false;
-                        ui_state.edit_mode = false;
-                    } else if (msg.keys & KEY_ESC) {
-                        ui_state.edit_rtty_text = false;
-                        ui_state.edit_mode = false;
-                    } else if (msg.keys & KEY_UP || msg.keys & KEY_DOWN ||
-                               msg.keys & KEY_LEFT || msg.keys & KEY_RIGHT) {
-                        _ui_textInputDel(ui_state.new_rtty_text);
-                    } else if (input_isCharPressed(msg)) {
-                        const uint8_t maxLength = state.settings.rtty_sms_enabled
-                                                      ? RTTY_SMS_TEXT_MAX : 52U;
-                        _ui_textInputKeypad(ui_state.new_rtty_text, maxLength,
-                                            msg, false);
-                    }
-                } else if (ui_state.edit_rtty_sms_id) {
+                if (ui_state.edit_rtty_sms_id) {
                     if (msg.keys & KEY_ENTER) {
                         _ui_textInputConfirm(ui_state.new_callsign);
                         char *end = NULL;
@@ -5860,15 +5942,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         ui_state.edit_mode = false;
                     }
                 } else if (msg.keys & KEY_ENTER) {
-                    if (ui_state.menu_selected == RTTY_TEXT) {
-                        ui_state.edit_rtty_text = true;
-                        _ui_textInputReset(ui_state.new_rtty_text,
-                                           sizeof(ui_state.new_rtty_text));
-                        strncpy(ui_state.new_rtty_text,
-                                state.settings.rtty_text,
-                                sizeof(ui_state.new_rtty_text) - 1U);
-                        ui_state.input_position = strlen(ui_state.new_rtty_text);
-                    } else if (ui_state.menu_selected == RTTY_SMS_MODE) {
+                    if (ui_state.menu_selected == RTTY_SMS_MODE) {
                         ui_state.edit_mode = true;
                     } else {
                         ui_state.edit_rtty_sms_id = true;
@@ -5900,28 +5974,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #endif
 #ifdef CONFIG_POCSAG
             case SETTINGS_POCSAG:
-                if (ui_state.edit_pocsag_text) {
-                    if (msg.keys & KEY_ENTER) {
-                        if (ui_state.input_position < POCSAG_MAX_MESSAGE_LENGTH)
-                            _ui_textInputConfirm(ui_state.new_pocsag_text);
-                        memset(state.settings.pocsag_text, 0,
-                               sizeof(state.settings.pocsag_text));
-                        strncpy(state.settings.pocsag_text,
-                                ui_state.new_pocsag_text,
-                                sizeof(state.settings.pocsag_text) - 1U);
-                        ui_state.edit_pocsag_text = false;
-                        ui_state.edit_mode = false;
-                    } else if (msg.keys & KEY_ESC) {
-                        ui_state.edit_pocsag_text = false;
-                        ui_state.edit_mode = false;
-                    } else if (msg.keys & KEY_UP || msg.keys & KEY_DOWN ||
-                               msg.keys & KEY_LEFT || msg.keys & KEY_RIGHT) {
-                        _ui_textInputDel(ui_state.new_pocsag_text);
-                    } else if (input_isCharPressed(msg)) {
-                        _ui_textInputKeypad(ui_state.new_pocsag_text,
-                                            POCSAG_MAX_MESSAGE_LENGTH, msg, false);
-                    }
-                } else if (ui_state.edit_pocsag_ric) {
+                if (ui_state.edit_pocsag_ric) {
                     if (msg.keys & KEY_ENTER) {
                         _ui_textInputConfirm(ui_state.new_callsign);
                         char *end = NULL;
@@ -5985,15 +6038,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #endif
                 else if (msg.keys & KEY_ENTER) {
                     ui_state.edit_mode = true;
-                    if (ui_state.menu_selected == POCSAG_TEXT) {
-                        ui_state.edit_pocsag_text = true;
-                        _ui_textInputReset(ui_state.new_pocsag_text,
-                                           sizeof(ui_state.new_pocsag_text));
-                        strncpy(ui_state.new_pocsag_text,
-                                state.settings.pocsag_text,
-                                sizeof(ui_state.new_pocsag_text) - 1U);
-                        ui_state.input_position = strlen(ui_state.new_pocsag_text);
-                    } else if ((ui_state.menu_selected == POCSAG_RIC) ||
+                    if ((ui_state.menu_selected == POCSAG_RIC) ||
                                (ui_state.menu_selected == POCSAG_OWN_RIC)) {
                         ui_state.edit_pocsag_ric = true;
                         sniprintf(ui_state.new_callsign,
@@ -6033,26 +6078,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #endif
 #ifdef CONFIG_CW
             case SETTINGS_CW:
-                if (ui_state.edit_cw_text) {
-                    if (msg.keys & KEY_ENTER) {
-                        _ui_textInputConfirm(ui_state.new_cw_text);
-                        memset(state.settings.cw_text, 0,
-                               sizeof(state.settings.cw_text));
-                        strncpy(state.settings.cw_text, ui_state.new_cw_text,
-                                sizeof(state.settings.cw_text) - 1U);
-                        ui_state.edit_cw_text = false;
-                        ui_state.edit_mode = false;
-                    } else if (msg.keys & KEY_ESC) {
-                        ui_state.edit_cw_text = false;
-                        ui_state.edit_mode = false;
-                    } else if (msg.keys & KEY_UP || msg.keys & KEY_DOWN ||
-                               msg.keys & KEY_LEFT || msg.keys & KEY_RIGHT) {
-                        _ui_textInputDel(ui_state.new_cw_text);
-                    } else if (input_isCharPressed(msg)) {
-                        _ui_textInputKeypad(ui_state.new_cw_text,
-                                            CW_MAX_TEXT_LENGTH, msg, false);
-                    }
-                } else if (ui_state.edit_mode) {
+                if (ui_state.edit_mode) {
                     if (ui_state.menu_selected == CW_KEYING) {
                         if (msg.keys & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT |
                                         KNOB_LEFT | KNOB_RIGHT | KEY_ENTER))
@@ -6071,16 +6097,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                     if (msg.keys & KEY_ENTER || msg.keys & KEY_ESC)
                         ui_state.edit_mode = false;
                 } else if (msg.keys & KEY_ENTER) {
-                    if (ui_state.menu_selected == CW_TEXT) {
-                        ui_state.edit_cw_text = true;
-                        _ui_textInputReset(ui_state.new_cw_text,
-                                           sizeof(ui_state.new_cw_text));
-                        strncpy(ui_state.new_cw_text, state.settings.cw_text,
-                                sizeof(ui_state.new_cw_text) - 1U);
-                        ui_state.input_position = strlen(ui_state.new_cw_text);
-                    } else {
-                        ui_state.edit_mode = true;
-                    }
+                    ui_state.edit_mode = true;
                 } else if (msg.keys & KEY_UP || msg.keys & KNOB_LEFT) {
                     _ui_menuUp(settings_cw_num);
                 } else if (msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT) {
@@ -7087,18 +7104,11 @@ bool ui_updateGUI()
 #ifdef CONFIG_SCREENSHOT
     _ui_screenshotTask();
 #endif
-#if defined(CONFIG_POCSAG) || defined(CONFIG_SMS_HISTORY)
+#ifdef CONFIG_SMS_HISTORY
     static uint8_t previous_progress = 0;
     uint8_t progress = 0;
-    bool message_editing = false;
-#ifdef CONFIG_POCSAG
-    message_editing |= (last_state.ui_screen == SETTINGS_POCSAG) &&
-                       ui_state.edit_pocsag_text;
-#endif
-#ifdef CONFIG_SMS_HISTORY
-    message_editing |= (last_state.ui_screen == SMS_COMPOSE) &&
-                       ui_state.edit_sms_text;
-#endif
+    const bool message_editing = (last_state.ui_screen == SMS_COMPOSE) &&
+                                 ui_state.edit_sms_text;
     if (message_editing && !standby && !macro_menu &&
         (ui_state.last_keypress != 0)) {
         const long long elapsed = getTick() - ui_state.last_keypress;

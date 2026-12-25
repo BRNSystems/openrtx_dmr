@@ -19,8 +19,7 @@
 #include "interfaces/radio.h"
 #include "protocols/data/cw.h"
 
-OpMode_CW::OpMode_CW()
-    : pulseCount(0U), transmitting(false), carrierTx(true), waitPttRelease(true)
+OpMode_CW::OpMode_CW() : pulseCount(0U), transmitting(false), carrierTx(true)
 {
     txStream = -1;
     txPath = -1;
@@ -49,7 +48,6 @@ OpMode_CW::~OpMode_CW()
 void OpMode_CW::enable()
 {
     transmitting = false;
-    waitPttRelease = !platform_getPttStatus();
     encoderFinished = false;
     flushBlocks = 0U;
 }
@@ -326,7 +324,6 @@ void OpMode_CW::update(rtxStatus_t *const status, const bool newCfg)
         status->opStatus = RX;
     }
 
-    const bool ptt = platform_getPttStatus();
     // The messenger sends the message as CW, Hellschreiber or DTMF
     TxJob requestedJob = TxJob::CW;
     if (status->smsTxRequest == SMS_TX_REQUEST_HELL)
@@ -339,27 +336,22 @@ void OpMode_CW::update(rtxStatus_t *const status, const bool newCfg)
                             || (status->smsTxRequest == SMS_TX_REQUEST_DTMF);
     if (sendRequested)
         status->smsTxRequest = SMS_TX_REQUEST_NONE;
-    if (!ptt)
-        waitPttRelease = true;
 
-    if (!transmitting && (sendRequested || (ptt && waitPttRelease))
-        && (rtx_txDisabled(status) == false)) {
-        if (!sendRequested)
-            waitPttRelease = false;
-        const TxJob txJob = sendRequested ? requestedJob : TxJob::CW;
+    // Only the messenger's messages are sent: PTT is the UI's, which opens
+    // the compose screen or sends the last message again
+    if (!transmitting && sendRequested && (rtx_txDisabled(status) == false)) {
         // Hellschreiber and DTMF are audio, whatever the CW keying setting
         const bool keyed = state.settings.cw_keying != CW_KEYING_AUDIO;
-        setCarrierKeying(status, (txJob == TxJob::CW) && keyed);
-        // The messenger's text, apart from the CW mode's own message
-        const char *text = state.settings.cw_text;
+        setCarrierKeying(status, (requestedJob == TxJob::CW) && keyed);
 #ifdef CONFIG_CW
-        if (sendRequested)
-            text = state.messengerText;
+        const char *text = state.messengerText;
+#else
+        const char *text = "";
 #endif
-        if (startTx(txJob, text)) {
-            messengerTx = sendRequested;
+        if (startTx(requestedJob, text)) {
+            messengerTx = true;
             status->opStatus = TX;
-        } else if (sendRequested) {
+        } else {
             status->smsTxGeneration++;
         }
     } else if (!transmitting && sendRequested) {
@@ -385,7 +377,7 @@ void OpMode_CW::update(rtxStatus_t *const status, const bool newCfg)
         }
     } else if (transmitting) {
         updateTx(status);
-    } else if (!ptt && (state.settings.cw_keying == CW_KEYING_AUDIO)) {
+    } else if (state.settings.cw_keying == CW_KEYING_AUDIO) {
 #ifdef CONFIG_DATA_RX
         updateRx(status);
 #endif

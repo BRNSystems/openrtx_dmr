@@ -6,6 +6,7 @@
 
 #include "core/msg_contacts.h"
 #include "core/csv.h"
+#include "core/fs.h"
 #include "core/utils.h"
 #include <ctype.h>
 #include <errno.h>
@@ -16,6 +17,7 @@
 
 #define TMP_PATH MSG_CONTACTS_FILE ".tmp"
 #define HEADER "name,mode,address"
+#define OLD_CW_DEFAULT "TEST" ///< cw_text of the defaults, never typed.
 
 /**
  * Columns of the contacts file.
@@ -311,4 +313,106 @@ void msgQuick_free(struct msgQuick *list)
     free(list->text);
     list->text = NULL;
     list->count = 0U;
+}
+
+/*
+ * Whether a text is in a list of quick texts.
+ */
+static bool quickHas(const struct msgQuick *list, const char *text)
+{
+    for (size_t i = 0; i < list->count; i++) {
+        if (strcmp(list->text[i], text) == 0)
+            return true;
+    }
+
+    return false;
+}
+
+/*
+ * Add texts at the end of the quick texts file, on lines of their own.
+ */
+static int quickAppend(const char *const *text, const size_t count)
+{
+    struct fsFile *file;
+    char last = '\n';
+
+    int ret = fs_mkdir(MSG_DIR);
+    if ((ret < 0) && (ret != -EEXIST))
+        return ret;
+
+    ret = fs_open(&file, MSG_QUICK_FILE,
+                  FS_O_READ | FS_O_WRITE | FS_O_CREATE | FS_O_APPEND);
+    if (ret < 0)
+        return ret;
+
+    // A last line without its newline gets one first
+    const int size = fs_size(file);
+    ret = (size < 0) ? size : 0;
+    if (size > 0) {
+        ret = fs_seek(file, (uint32_t)size - 1U);
+        if (ret == 0)
+            ret = fs_read(file, &last, 1U);
+        ret = (ret < 0) ? ret : 0;
+    }
+    if ((ret == 0) && (last != '\n'))
+        ret = textFile_put(file, "\n");
+
+    for (size_t i = 0; (i < count) && (ret == 0); i++) {
+        ret = textFile_put(file, text[i]);
+        if (ret == 0)
+            ret = textFile_put(file, "\n");
+    }
+
+    const int closed = fs_close(file);
+    return (ret < 0) ? ret : closed;
+}
+
+int msgQuick_import(settings_t *settings)
+{
+    // settings_t is packed: the texts are char arrays, read in place
+    char *const fields[] = {
+        settings->rtty_text,
+        settings->pocsag_text,
+        settings->cw_text,
+    };
+    const size_t sizes[] = {
+        sizeof(settings->rtty_text),
+        sizeof(settings->pocsag_text),
+        sizeof(settings->cw_text),
+    };
+    const char *add[ARRAY_SIZE(fields)];
+    struct msgQuick list;
+    size_t count = 0;
+
+    int ret = msgQuick_load(&list);
+    if (ret < 0) {
+        msgQuick_free(&list);
+        return ret;
+    }
+
+    for (size_t i = 0; i < ARRAY_SIZE(fields); i++) {
+        char *text = fields[i];
+        text[sizes[i] - 1U] = '\0';
+        if ((text[0] == '\0') || quickHas(&list, text))
+            continue;
+        if ((text == settings->cw_text) && (strcmp(text, OLD_CW_DEFAULT) == 0))
+            continue;
+
+        // Two modes may have held the same text
+        bool twice = false;
+        for (size_t j = 0; j < count; j++)
+            twice |= (strcmp(add[j], text) == 0);
+        if (!twice)
+            add[count++] = text;
+    }
+    msgQuick_free(&list);
+
+    ret = (count > 0U) ? quickAppend(add, count) : 1;
+    if (ret < 0)
+        return ret;
+
+    for (size_t i = 0; i < ARRAY_SIZE(fields); i++)
+        memset(fields[i], 0, sizes[i]);
+
+    return ret;
 }

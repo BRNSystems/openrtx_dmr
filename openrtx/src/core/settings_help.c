@@ -21,6 +21,10 @@
 #define H(w, t, c) { .where = (w), .text = (t), .choices = (c) }
 
 #define OFF_ON "Off|On"
+// The message texts the text modes had before the messenger sent them
+#define UNUSED_TEXT                                                    \
+    "Unused: messages are written in the messenger. A text left here " \
+    "is added to its quick texts at boot."
 #define PALETTE_NAMES                                               \
     "Black|White|Grey|Charcoal|Light grey|Red|Dark red|Green|Lime|" \
     "Dark green|Blue|Navy|Yellow|Amber|Orange|Cyan|Magenta|Pink"
@@ -423,10 +427,10 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                NULL),
 
     // RTTY
-    [SETTING_RTTY_TEXT] = H(RT "Message", "Text sent in RTTY.", NULL),
+    [SETTING_RTTY_TEXT] = H(NULL, UNUSED_TEXT, NULL),
     [SETTING_RTTY_SMS] = H(RT "SMS Mode",
-                           "Wrap the text in an SMS "
-                           "envelope.",
+                           "Read the SMS envelopes of the RTTY received. "
+                           "Messages are always sent as SMS.",
                            OFF_ON),
     [SETTING_RTTY_SMS_SOURCE] = H(RT "SMS Source ID", "24-bit sender ID.",
                                   NULL),
@@ -445,7 +449,7 @@ static const struct settingHelp help[SETTING_COUNT] = {
                              "to.",
                              NULL),
     [SETTING_POCSAG_BAUD] = H(PG "Baud Rate", "512, 1200 or 2400.", NULL),
-    [SETTING_POCSAG_TEXT] = H(PG "Message", "Text sent.", NULL),
+    [SETTING_POCSAG_TEXT] = H(NULL, UNUSED_TEXT, NULL),
     [SETTING_POCSAG_OWN_RIC] = H(PG "Own RIC",
                                  "Address received; 0 "
                                  "accepts all.",
@@ -456,7 +460,7 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                   NULL),
 
     // CW
-    [SETTING_CW_TEXT] = H(CW "Message", "Text sent in Morse.", NULL),
+    [SETTING_CW_TEXT] = H(NULL, UNUSED_TEXT, NULL),
     [SETTING_CW_WPM] = H(CW "Speed WPM", "Words per minute.", NULL),
     [SETTING_CW_KEYING] = H(CW "Keying Mode",
                             "Key the carrier, or a tone "
@@ -749,6 +753,12 @@ static const struct settingHelp help[SETTING_COUNT] = {
                            "How many relays may forward the mesh "
                            "messages this radio sends, 1 to 7.",
                            NULL),
+    [SETTING_PTT_TEXT] = H(SS "Text PTT",
+                           "PTT in RTTY, POCSAG and CW. Compose: opens a "
+                           "new message for the mode. Send last: sends "
+                           "again the last message sent in the mode, or "
+                           "opens a new one if there is none.",
+                           "Compose|Send last"),
     [SETTING_AUDIO_RATE] = H(RC "Audio rate",
                              "Sample rate of WAV recordings and of the "
                              "USB sound card's recording stream. Codec2 "
