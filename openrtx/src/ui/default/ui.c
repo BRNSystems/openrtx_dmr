@@ -2059,6 +2059,30 @@ static void _ui_screenshotTask(void)
 }
 #endif
 
+/*
+ * One squelch step down or up from the macro menu.
+ */
+static void _ui_macroSquelch(const int8_t dir, bool *sync_rtx,
+                             const enum vpQueueFlags queueFlags)
+{
+#ifdef CONFIG_RSSI_CAL
+    _ui_stepSquelch(dir, sync_rtx, queueFlags);
+#else
+#ifdef CONFIG_KNOB_ABSOLUTE // If the radio has an absolute position knob
+    state.settings.sqlLevel = platform_getChSelector() - 1;
+#endif // CONFIG_KNOB_ABSOLUTE
+    if ((dir < 0) && (state.settings.sqlLevel > 0))
+        state.settings.sqlLevel -= 1;
+    else if ((dir > 0) && (state.settings.sqlLevel < 15))
+        state.settings.sqlLevel += 1;
+    else
+        return;
+
+    *sync_rtx = true;
+    vp_announceSquelch(state.settings.sqlLevel, queueFlags);
+#endif // CONFIG_RSSI_CAL
+}
+
 static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
 {
     // If there is no keyboard left and right select the menu entry to edit
@@ -2203,6 +2227,19 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
             vp_announceSettingsInt(&currentLanguage->brightness, queueFlags,
                                    state.settings.brightness);
             break;
+#else
+        // Without brightness keys 7 and 8 step the squelch; held, Auto sql
+        case 7:
+        case 8:
+#ifdef CONFIG_RSSI_CAL
+            if (msg.long_press) {
+                _ui_sqlAutoStart();
+                break;
+            }
+#endif
+            _ui_macroSquelch((ui_state.input_number == 7) ? -1 : 1, sync_rtx,
+                             queueFlags);
+            break;
 #endif
         case 9:
             if (!ui_state.input_locked)
@@ -2218,19 +2255,7 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
     if(msg.keys & KEY_LEFT || msg.keys & KEY_DOWN || msg.keys & KNOB_LEFT)
 #endif // PLATFORM_TTWRPLUS
     {
-#ifdef CONFIG_RSSI_CAL
-        _ui_stepSquelch(-1, sync_rtx, queueFlags);
-#else
-#ifdef CONFIG_KNOB_ABSOLUTE // If the radio has an absolute position knob
-        state.settings.sqlLevel = platform_getChSelector() - 1;
-#endif // CONFIG_KNOB_ABSOLUTE
-        if(state.settings.sqlLevel > 0)
-        {
-            state.settings.sqlLevel -= 1;
-            *sync_rtx = true;
-            vp_announceSquelch(state.settings.sqlLevel, queueFlags);
-        }
-#endif // CONFIG_RSSI_CAL
+        _ui_macroSquelch(-1, sync_rtx, queueFlags);
     }
 
 #if defined(PLATFORM_TTWRPLUS)
@@ -2239,19 +2264,7 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
     else if(msg.keys & KEY_RIGHT || msg.keys & KEY_UP || msg.keys & KNOB_RIGHT)
 #endif // PLATFORM_TTWRPLUS
     {
-#ifdef CONFIG_RSSI_CAL
-        _ui_stepSquelch(+1, sync_rtx, queueFlags);
-#else
-#ifdef CONFIG_KNOB_ABSOLUTE
-        state.settings.sqlLevel = platform_getChSelector() - 1;
-#endif
-        if(state.settings.sqlLevel < 15)
-        {
-            state.settings.sqlLevel += 1;
-            *sync_rtx = true;
-            vp_announceSquelch(state.settings.sqlLevel, queueFlags);
-        }
-#endif // CONFIG_RSSI_CAL
+        _ui_macroSquelch(+1, sync_rtx, queueFlags);
     }
 }
 

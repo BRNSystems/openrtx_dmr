@@ -2897,7 +2897,8 @@ static void drawMacroRow2(const ui_state_t *ui_state, const uint16_t y)
 }
 
 /*
- * Third row, keys 7 to 9: brightness down and up, keypad lock.
+ * Third row, keys 7 to 9: brightness down and up, or squelch down and up
+ * without brightness control; keypad lock.
  */
 static void drawMacroRow3(const ui_state_t *ui_state, const uint16_t y)
 {
@@ -2910,6 +2911,9 @@ static void drawMacroRow3(const ui_state_t *ui_state, const uint16_t y)
               state.settings.brightness);
     values[0] = brightness;
     values[1] = "B+";
+#else
+    values[0] = "Sql-";
+    values[1] = "Sql+";
 #endif
 
     drawMacroRow(ui_state, y, 6, values);
