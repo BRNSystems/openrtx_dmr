@@ -163,7 +163,11 @@ Settings
 |   |-- Brightness                  [CONFIG_SCREEN_BRIGHTNESS]
 |   |-- Contrast                    [CONFIG_SCREEN_CONTRAST]
 |   |-- Timer
-|   `-- Battery Icon
+|   |-- Battery Icon
+|   |-- S-meter S9
+|   |-- Menu memory
+|   |-- Text scroll                 [CONFIG_FILE_BROWSER]
+|   `-- Battery trim
 |-- Time & Date                     [CONFIG_RTC]
 |-- GPS                             [CONFIG_GPS]
 |   |-- GPS Enabled
@@ -222,7 +226,8 @@ Settings
 |   |-- Long press
 |   |-- F1 short
 |   `-- F1 long
-`-- Default Settings
+|-- Default Settings
+`-- Bootloader                      [CONFIG_BOOTLOADER_ENTRY]
 ```
 
 On MD-UV3x0 (`CONFIG_SMS_HISTORY` on), the SSTV source is chosen from the
@@ -318,7 +323,9 @@ are in [MDUV380_DATA_MODES.md](MDUV380_DATA_MODES.md#ook-fixed-code-remotes).
 ### Other Settings
 
 - **Display:** Timer is the backlight timeout; Battery Icon toggles icon or
-  percentage.
+  percentage. Battery trim (-300 to +300 mV, 10 mV steps) is added to
+  the battery reading, so voltage and charge match a meter. Host link:
+  `ui.battery_trim` in 10 mV steps.
 - **FM:** CTCSS Tone, a CTCSS tone or DCS code (`CONFIG_DCS`), and whether
   the tone is enabled.
 - **Accessibility:** Macro Latch, voice prompt level, phonetic spelling,
@@ -331,6 +338,10 @@ are in [MDUV380_DATA_MODES.md](MDUV380_DATA_MODES.md#ook-fixed-code-remotes).
   `config set ui.key_f1=N`, `ui.key_f1_long=N`.
 - **Default Settings** opens a confirmation screen; Enter twice resets
   settings and the VFO, Esc cancels.
+- **Bootloader** (`CONFIG_BOOTLOADER_ENTRY`) saves the settings and restarts
+  into the TYT USB firmware update mode after Enter twice; Esc cancels. The
+  radio stays in that mode, at every power on, until a firmware is written.
+  Not while transmitting.
 - **Recorder** (`CONFIG_VOICE_RECORDER`): Auto record (Off/RX/TX/Both),
   Auto FM, Auto M17, Auto DMR, Manual (RX/TX/Both), FM format and Mic
   format (Codec2/AMBE+2/WAV/WAV ulaw), FM TX rec (`CONFIG_FM_TX_MCU`: own
@@ -381,7 +392,7 @@ codeplug backup before hardware testing.
   "Enter stop" at the bottom while it plays or records.
 
 - **GPS** shows current GPS status and position when the target has GPS support.
-- **Info** is a read-only list: Git version, battery voltage/charge, RSSI, used
+- **Info** is a read-only list: Git version, build date, battery voltage/charge, RSSI, used
   heap, band, VHF/UHF limits, and hardware version. T-TWR Plus adds radio model
   and firmware version.
 - **About** scrolls through contributor names.
