@@ -1471,6 +1471,42 @@ M17_STATUS = struct.pack("<BBIIII10s10sBBB", 1, 1, 12, 2364, 3, 40,
                          b"OK1ABC", b"M17-USA A", 1, 2, 3)
 
 
+class FileTransfer(unittest.TestCase):
+    def test_packet_roundtrip(self):
+        pkt = rtxctl.file_packet(rtxctl.FILE_DATA, 0xBEEF, 7, 9, b"abc")
+        self.assertEqual(len(pkt), 11 + 3)
+        self.assertEqual(rtxctl.parse_file_packet(pkt),
+                         (rtxctl.FILE_DATA, 0xBEEF, 7, 9, b"abc"))
+        bad = bytearray(pkt)
+        bad[-1] ^= 1
+        self.assertIsNone(rtxctl.parse_file_packet(bytes(bad)))
+        self.assertIsNone(rtxctl.parse_file_packet(b"XF" + pkt[2:]))
+
+    def test_names_and_counts(self):
+        self.assertEqual(rtxctl.clean_file_name(b"a b/../c.txt"),
+                         "a_b_.._c.txt")
+        self.assertEqual(rtxctl.clean_file_name(b".hidden"), "_hidden")
+        self.assertEqual(rtxctl.file_chunk_count(0), 1)
+        self.assertEqual(rtxctl.file_chunk_count(240), 2)
+        self.assertEqual(rtxctl.file_chunk_count(241), 3)
+
+    def test_receive_start(self):
+        body = b"x" * 500
+        start = rtxctl.file_start_payload("My File.txt", body)
+        rx = rtxctl.FileReceive(5, 1, 4, start)
+        self.assertEqual(rx.name, "My_File.txt")
+        self.assertEqual((rx.size, rx.crc), (500, zlib.crc32(body)))
+        self.assertTrue(rx.valid_start())
+        self.assertFalse(rtxctl.FileReceive(5, 1, 3, start).valid_start())
+
+    def test_xfer_status(self):
+        data = struct.pack("<BBHHBhII", 1, 0, 3, 8, 2, 0, 2308001, 6) + b"a.csv"
+        st = rtxctl.parse_xfer_status(data)
+        self.assertEqual((st["state"], st["direction"], st["chunk"],
+                          st["count"], st["peer"], st["name"]),
+                         ("active", "send", 3, 8, 2308001, "a.csv"))
+
+
 class M17Extras(unittest.TestCase):
     def test_status(self):
         st = rtxctl.parse_m17_status(M17_STATUS)
