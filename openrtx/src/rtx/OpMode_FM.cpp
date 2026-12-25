@@ -25,6 +25,12 @@
 #define FM_SEND
 #endif
 
+// The PC's audio from the USB sound card sent in FM, through the MCU
+#if defined(CONFIG_FM_TX_MCU) && defined(CONFIG_USB_SOUND)
+#define FM_USB_TX
+#include "core/usb_sound.h"
+#endif
+
 #if defined(PLATFORM_TTWRPLUS)
 #include "drivers/baseband/AT1846S.h"
 #endif
@@ -73,6 +79,9 @@ OpMode_FM::OpMode_FM() : rfSqlOpen(false), sqlOpen(false), enterRx(true)
     mcuTx     = false;
     sendTx    = false;
     fmTxMcu   = 0;
+#endif
+#ifdef FM_USB_TX
+    usbTx     = false;
 #endif
 }
 
@@ -303,6 +312,10 @@ bool OpMode_FM::startTxAudio(rtxStatus_t *const status, const bool send)
 #else
     (void) send;
 #endif
+#ifdef FM_USB_TX
+    if (startUsbTx(status))
+        return true;
+#endif
 #ifdef CONFIG_FM_TX_MCU
     if (status->fmTxMcu) {
 #ifdef CONFIG_VOICE_RECORDER
@@ -331,6 +344,29 @@ bool OpMode_FM::startTxAudio(rtxStatus_t *const status, const bool send)
     return true;
 }
 
+#ifdef FM_USB_TX
+bool OpMode_FM::startUsbTx(rtxStatus_t *const status)
+{
+    if ((state.settings.usbSoundTx == 0) || !usbSound_takeLoop())
+        return false;
+
+    txAudioPath = audioPath_request(SOURCE_MCU, SINK_RTX, PRIO_TX);
+    if ((txAudioPath < 0)
+        || (audioLoop_startSource(txAudioPath, usbSound_txSamples) != 0)) {
+        audioPath_release(txAudioPath);
+        txAudioPath = -1;
+        usbSound_giveLoop();
+        return false;
+    }
+
+    // The radio takes the line input for this over
+    status->fmTxMcu = 1;
+    mcuTx = true;
+    usbTx = true;
+    return true;
+}
+#endif
+
 void OpMode_FM::stopTxAudio()
 {
 #ifdef CONFIG_FM_TX_MCU
@@ -340,6 +376,12 @@ void OpMode_FM::stopTxAudio()
         micPath = -1;
         mcuTx = false;
     }
+#ifdef FM_USB_TX
+    if (usbTx) {
+        usbSound_giveLoop();
+        usbTx = false;
+    }
+#endif
     sendTx = false;
 #endif
     audioPath_release(txAudioPath);
