@@ -19,6 +19,9 @@
 #include "interfaces/delays.h"
 #include "usb_vcom.h"
 
+#define TX_POLL_US      50      ///< Check for the end of a transfer this often
+#define TX_TIMEOUT_POLL 10000   ///< Polls before giving up: 500 ms
+
 /* Common USB OTG handle, also defined as 'extern' in other modules */
 USB_OTG_CORE_HANDLE USB_OTG_dev;
 
@@ -217,13 +220,15 @@ ssize_t vcom_writeBlock(const void* buf, size_t len)
     txDone = false;
     DCD_EP_Tx (&USB_OTG_dev, CDC_IN_EP, (uint8_t*) buf, len);
 
+    // A host link response of 512 bytes takes about 0.5 ms on a full speed
+    // bus: polling every millisecond would halve the backup speed
     uint16_t timeout = 0;
 
     while(!txDone)
     {
-        delayMs(1);
+        delayUs(TX_POLL_US);
         timeout++;
-        if(timeout > 500)
+        if(timeout > TX_TIMEOUT_POLL)
         {
             DCD_EP_Flush(&USB_OTG_dev, CDC_IN_EP);
             ret = -1;
