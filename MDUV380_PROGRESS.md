@@ -12,45 +12,13 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
-- **Wind-down (2026-12-25, budget at 90%):** single-threaded from here,
-  no agents. `mduv3x0p` (integration worktree) holds everything up to
-  dmr-extras (8ec70a11); the radio runs 660326fc (USB names + KISS).
-  Branches waiting, each in `.claude/worktrees/<branch>`:
-  - `mesh-msg`: rebased on 8ec70a11, done (M17 text glue, Messages UI);
-    merge once build_all says ALL OK.
-  - `modem-files` (item 6): engine, DMR hook, zone share, UI, rtxctl;
-    build_all unconfirmed, no clang-format. **Host-link command 0x6C
-    clashes with KISS (merged): renumber before merging.** It also
-    changed the `rtxctl file-send/file-recv` wire format: check both.
-  - `companion-app` (WIP f3e55126): web app (Web Serial) + `rtxctl serve
-    [--app]`, checked against the emulator in headless Chromium: status,
-    screen + keypad, settings, files, scope, PTT behind "Allow transmit",
-    Audio panel. Open: README, codeplug write-back (0 rows), recordings
-    playback and "Send file" untested, test_companion.py not in build_all.
-  - `audio-rate`: MERGED (d8157770) after fixing an out-of-range filter
-    table index at 8 kHz and two tests. **On the radio, 16 kHz mic capture
-    over USB stalled the UI 0.3 s after it started (trace "ui stalled",
-    41.4 s) and the watchdog reset the radio 18 s later during a settings
-    write.** The radio is set back to audio_rate=0. To do: find what the
-    16 kHz loop starves (CPU of the triangle FIR on 64 kHz input? a block
-    size mismatch making the loop spin? the USB x3 path?), with
-    `rtxctl stacks`/trace, before using 16 kHz. The 16 kHz capture showed
-    energy to ~16 kHz, flat above 6 kHz: probably ADC noise and images,
-    so the mic's real bandwidth is still unmeasured.
-  - `settings-defaults`: MERGED (4a8dab42): defaults by field name in
-    core/settings_default.c, same bytes.
-  - Use `/dev/serial/by-id/usb-OpenRTX_*` with rtxctl, not /dev/ttyACM0:
-    the radio re-enumerates as ttyACM1 when the old port is still open.
-  Next steps: the 16 kHz stall, then modem-files (renumber 0x6C), then
-  the companion app, then audio formats (ADPCM first, then mu-law).
-  Radio checks queued: noise squelch, themes, OOK presets list, POCSAG
-  list, codeplug editing, DMR CC finder/alias RX, KISS RX with Direwolf.
-  Needs TX approval: OOK send, KISS TX, DMR alias/alert/check/emergency,
-  mesh relay/ACK/send, file transfer send. Done on air: USB TX PTT and
-  Auto on PMR1 at 1 mW (passed).
-  Lessons: always `rm -rf build_cm4 build_cm7` (via docker) before
-  build_all or the flash script, whoever owns them; a failed flash
-  build leaves the radio in DFU: run build_flash_mduv3x0.sh again.
+- **All merged (2026-12-25):** `mduv3x0p` at 55077073, flashed; no
+  branch waiting, no agents. Next and checks: MDUV380_PLAN.md "Now".
+  rtxctl: use `-p /dev/serial/by-id/usb-OpenRTX_*` (the radio may come
+  back as ttyACM1). Before build_all or the flash script, remove
+  build_cm4/build_cm7 via docker, whoever owns them. A new UI string needs
+  `python3 scripts/vpc_tool.py sync voiceprompts.vpc` on the host
+  (espeak-ng is not in the devcontainer), or test_vpc_tool fails.
 
 - **Plan:** the task list is `MDUV380_PLAN.md` in this checkout (moved
   out of the hidden `~/.claude/plans/` draft on 2026-12-25); update it

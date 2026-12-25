@@ -10,31 +10,46 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 660326fc (everything below dmr-extras); host link, USB sound card, WAV and
-  Codec2 memos checked on the radio
-- waiting: radio checks: noise squelch (Settings > FM > Sql type / Noise
-  sql) on a weak and a noisy signal, APRS station list, GPX log outdoors,
-  tone search, hold # for help, scope keys 2/5, F1, GPS formats
-- waiting, needs TX approval: TOT pre-alert, timer ends TX, PTT toggle,
-  APRS digipeater
-- waiting: measure the low power levels (dummy load + meter, your hands)
-- agents: 6 modem file transfer, companion app (web + native), 16 kHz
-  audio rate
+- flashed 55077073: everything under Done is on the radio. No branch is
+  waiting; single-threaded, no agents (budget).
+- priority: keep mduv3x0p mergeable: finish branches before new ones
+- next, in order:
+  1. 16 kHz stall: with audio_rate=16 kHz the USB capture stalled the UI
+     and the watchdog reset the radio (audio_rate is back to 8 kHz)
+  2. RX/TX audio bandwidth: open-squelch noise spectrum at 16 kHz on
+     12.5 and 25 kHz channels shows the AT1846S audio filter; if it passes
+     clearly over 4 kHz: 16 kHz for RX over USB, and wider TX audio only
+     on 25 kHz channels with a low-pass at the channel limit
+  3. audio-formats: a recording format setting for files, independent of
+     the rate: 16-bit PCM (now), 4-bit IMA ADPCM (WAV 0x11, a quarter of
+     the size: 16 MB holds ~35 min at 16 kHz), 8-bit mu-law (WAV 7, half);
+     playback reads all three. The USB sound card stays 16-bit PCM 48 kHz
+  4. PC audio to the speaker in RX (the loop serves one user now)
+  5. companion app: codeplug write-back (import read 0 rows)
+- radio checks (no TX): noise squelch on weak/noisy signals, themes, OOK
+  preset list, POCSAG list, codeplug editing, DMR alias RX and CC finder,
+  KISS RX with Direwolf, APRS station list, GPX log, tone search, help (#),
+  scope keys 2/5, F1, GPS formats, low power levels on a dummy load
 - needs TX approval: OOK preset send, KISS TX, DMR alias/call alert/radio
-  check/emergency, mesh relay/ACK/send
-- open: speaker playback in RX (the loop is held by the recording stream),
-  OOK preset frequency column, received pages to a file
-- next: 6 modem file transfer
-- audio-formats (after audio-rate): a WAV sample format setting for
-  recordings, independent of the rate: 16-bit PCM (now), 8-bit mu-law
-  (G.711, WAV format 7: half the size, ~voice quality of 13-bit), 4-bit
-  IMA ADPCM (WAV format 0x11: a quarter of the size, blocks of 256/512
-  bytes); playback reads all three. 16 kHz + 8-bit or ADPCM costs no more
-  flash than 8 kHz 16-bit. Files only: the USB sound card stays 16-bit
-  PCM at 48 kHz (bandwidth is no issue there). Unit tests: encode/decode round trip, WAV
-  headers; check that PC players (aplay, Audacity) open the files.
+  check/emergency, mesh relay/ACK/send, file transfer send, TOT pre-alert,
+  timer ends TX, PTT toggle, APRS digipeater
+- open: OOK preset frequency column, received POCSAG pages to a file, DMR
+  layouts unverified against ETSI, mesh by callsign, zone side B editing
+- later: games (12), MMDVM hotspot, scrambler, QR code, satellites
 
 ## Done (merged onto mduv3x0p)
+- companion-app (55077073): web app (Web Serial) + `rtxctl serve [--app]`:
+  status, screen + keypad, settings, files, scope, audio panel, PTT behind
+  "Allow transmit"; scripts/companion/README.md
+- modem-files (5db3b5ac, 6): file transfer between radios over DMR data
+  (CRC per chunk and file, ACK/NAK), zone share as CSV, Files menu
+  actions, rtxctl xfer-*/zone-*; file_rx off by default
+- audio-rate (d8157770): audio_rate 8/16 kHz for WAV and USB capture, TX
+  stays 8 kHz; 16 kHz stalls on the radio (see Now)
+- settings-defaults (4a8dab42): default settings by field name in
+  core/settings_default.c
+- mesh-msg (6105869b, 20): mesh messages over M17 text, relay/ACK off by
+  default
 - dmr-extras (8ec70a11, 14): talker alias RX/TX, call alert, radio check,
   emergency, CC finder (layouts unverified on air)
 - kiss-tnc (660326fc): KISS over the host link, rtxctl kiss (pty, TCP 8001)
