@@ -363,7 +363,8 @@ codeplug backup before hardware testing.
   last error. Keys: Enter record or stop, `*` pause or resume, `#` play or
   stop the selected recording, `0` source Mic or Radio, Up/Down the
   recording (newest first selected), `5` send it in the current mode (asks
-  first: a transmission), Esc back; a recording goes on after Esc.
+  first: a transmission; `.c2` in M17/DMR2, `.amb` in DMR, `.wav` in FM),
+  Esc back; a recording goes on after Esc.
 - **Files**: Enter on a `.c2`, `.amb` or `.wav` offers Play, Send (TX, asks
   first), Rename and Delete.
 

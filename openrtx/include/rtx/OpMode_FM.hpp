@@ -80,13 +80,22 @@ private:
     /**
      * Open the TX audio: microphone to transmitter, or with fmTxMcu
      * microphone to MCU to transmitter through the audio loop, which the
-     * voice recorder taps. If the loop cannot start the over goes the
-     * usual way, and fmTxMcu is cleared until the over ends (stopTx()):
-     * the radio was set up for one input when the over began.
+     * voice recorder taps; or a WAV recording sent (FM_SEND), through the
+     * loop from recorder_fmTxSamples(). If the loop cannot start the over
+     * goes the usual way. fmTxMcu is set to the input the radio takes and
+     * put back when the over ends (stopTx()).
      *
      * @param status: pointer to the RTX status.
+     * @param send: send the recording of recorder_sending().
+     * @return false if a send could not start.
      */
-    void startTxAudio(rtxStatus_t *const status);
+    bool startTxAudio(rtxStatus_t *const status, const bool send);
+
+    /**
+     * @return true while the over goes on: the PTT is held, or the
+     * recording sent has samples left.
+     */
+    bool txKeyed();
 
     /**
      * Close the TX audio opened by startTxAudio().
@@ -134,7 +143,8 @@ private:
 #ifdef CONFIG_FM_TX_MCU
     pathId micPath;     ///< Microphone to MCU, TX through the MCU.
     bool   mcuTx;       ///< TX audio runs through the audio loop.
-    bool   mcuFailed;   ///< The loop failed, fmTxMcu cleared for this over.
+    bool   sendTx;      ///< The over sends a recording.
+    uint8_t fmTxMcu;    ///< fmTxMcu configured when the over began.
 #endif
 };
 

@@ -16,6 +16,11 @@
 #include "core/recorder.h"
 #endif
 
+// A WAV recording sent in FM, through the MCU
+#if defined(CONFIG_FM_TX_MCU) && defined(CONFIG_VOICE_RECORDER)
+#define FM_SEND
+#endif
+
 #if defined(PLATFORM_TTWRPLUS)
 #include "drivers/baseband/AT1846S.h"
 #endif
@@ -54,7 +59,8 @@ OpMode_FM::OpMode_FM() : rfSqlOpen(false), sqlOpen(false), enterRx(true)
 #ifdef CONFIG_FM_TX_MCU
     micPath   = -1;
     mcuTx     = false;
-    mcuFailed = false;
+    sendTx    = false;
+    fmTxMcu   = 0;
 #endif
 }
 
@@ -87,7 +93,7 @@ void OpMode_FM::disable()
         audioPath_release(micPath);
         mcuTx = false;
     }
-    mcuFailed = false;
+    sendTx = false;
 #endif
     audioPath_release(txAudioPath);
     radio_disableRtx();
@@ -141,29 +147,42 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
         enterRx = false;
     }
 
-    // TX logic
-    if(platform_getPttStatus() && (status->opStatus != TX) &&
-                                  (status->txDisable == 0))
+    // TX logic: the PTT, or a recording sent (the PTT wins and ends it)
+    const bool ptt = platform_getPttStatus();
+#ifdef FM_SEND
+    const bool send = !ptt && recorder_sending();
+#else
+    const bool send = false;
+#endif
+    if((ptt || send) && (status->opStatus != TX) && (status->txDisable == 0))
     {
         audioPath_release(rxAudioPath);
         radio_disableRtx();
 
-        startTxAudio(status);
-        radio_enableTx();
-
-        status->opStatus = TX;
+#ifdef CONFIG_FM_TX_MCU
+        fmTxMcu = status->fmTxMcu;
+#endif
+        if(startTxAudio(status, send))
+        {
+            radio_enableTx();
+            status->opStatus = TX;
+        }
+        else
+        {
+            stopTx(status);
+        }
     }
 
 #ifdef CONFIG_TONE_TAIL
     if(inTail)
         updateTail(status);
-    else if(!platform_getPttStatus() && (status->opStatus == TX))
+    else if(!txKeyed() && (status->opStatus == TX))
     {
         if(startTail(status) == false)
             stopTx(status);
     }
 #else
-    if(!platform_getPttStatus() && (status->opStatus == TX))
+    if(!txKeyed() && (status->opStatus == TX))
         stopTx(status);
 #endif
 
@@ -210,8 +229,36 @@ bool OpMode_FM::rxSquelchOpen()
     return sqlOpen;
 }
 
-void OpMode_FM::startTxAudio(rtxStatus_t *const status)
+bool OpMode_FM::txKeyed()
 {
+#ifdef FM_SEND
+    if (sendTx)
+        return audioLoop_running();
+#endif
+    return platform_getPttStatus();
+}
+
+bool OpMode_FM::startTxAudio(rtxStatus_t *const status, const bool send)
+{
+#ifdef FM_SEND
+    if (send) {
+        txAudioPath = audioPath_request(SOURCE_MCU, SINK_RTX, PRIO_TX);
+        if ((txAudioPath < 0)
+            || (audioLoop_startSource(txAudioPath, recorder_fmTxSamples) != 0)) {
+            audioPath_release(txAudioPath);
+            txAudioPath = -1;
+            return false;
+        }
+
+        // The radio takes the line input for this over
+        status->fmTxMcu = 1;
+        mcuTx = true;
+        sendTx = true;
+        return true;
+    }
+#else
+    (void) send;
+#endif
 #ifdef CONFIG_FM_TX_MCU
     if (status->fmTxMcu) {
 #ifdef CONFIG_VOICE_RECORDER
@@ -224,7 +271,7 @@ void OpMode_FM::startTxAudio(rtxStatus_t *const status)
         if ((micPath >= 0) && (txAudioPath >= 0)
             && (audioLoop_start(micPath, txAudioPath, tap) == 0)) {
             mcuTx = true;
-            return;
+            return true;
         }
 
         audioPath_release(micPath);
@@ -232,12 +279,12 @@ void OpMode_FM::startTxAudio(rtxStatus_t *const status)
         micPath = -1;
         // The radio takes the microphone input for this over
         status->fmTxMcu = 0;
-        mcuFailed = true;
     }
 #else
     (void) status;
 #endif
     txAudioPath = audioPath_request(SOURCE_MIC, SINK_RTX, PRIO_TX);
+    return true;
 }
 
 void OpMode_FM::stopTxAudio()
@@ -249,6 +296,7 @@ void OpMode_FM::stopTxAudio()
         micPath = -1;
         mcuTx = false;
     }
+    sendTx = false;
 #endif
     audioPath_release(txAudioPath);
     txAudioPath = -1;
@@ -258,11 +306,8 @@ void OpMode_FM::stopTx(rtxStatus_t *const status)
 {
     stopTxAudio();
 #ifdef CONFIG_FM_TX_MCU
-    // The next over tries the MCU again
-    if (mcuFailed) {
-        status->fmTxMcu = 1;
-        mcuFailed = false;
-    }
+    // The over may have changed it: back to the configured route
+    status->fmTxMcu = fmTxMcu;
 #endif
     radio_disableRtx();
 
@@ -300,7 +345,7 @@ void OpMode_FM::updateTail(rtxStatus_t *const status)
     if(platform_getPttStatus())
     {
         radio_setToneTail(false);
-        startTxAudio(status);
+        startTxAudio(status, false);
         inTail = false;
         return;
     }

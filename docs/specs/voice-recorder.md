@@ -71,8 +71,15 @@ format, the buffer and the thread are our own design on top of `core/fs.h`,
   instead of its encoder and the microphone; the call (destination, talk
   group, colour code, timeslot) is the channel's. TX is held for the file
   and ends at its end, at PTT, or at the TX timeout. A file of another
-  codec than the mode's is refused (-ENOTSUP): no transcoding. In FM (stage
-  2) any recording is decoded to MCU to transmitter.
+  codec than the mode's is refused (-ENOTSUP): no transcoding. In FM
+  (`CONFIG_FM_TX_MCU`, built in `recorder-fm-send`) a WAV recording goes
+  through the audio loop to the HR_C6000 line input
+  (`recorder_fmTxSamples()`, the loop without an input): the FM OpMode keys
+  up while `recorder_sending()`, with the line input whatever `rec_fmTx`
+  says, and the tone tail follows as after a PTT release. The read-ahead
+  ring is allocated for each send: 64 codec frames, or 12 WAV frames
+  (240 ms, up to 3840 bytes). Codec2 and AMBE+2 files are refused in FM
+  for now: they would need their decoder writing to the transmitter.
   - A playback path is SOURCE_MCU to SINK_SPK at PRIO_PROMPT: while it plays,
     received audio of the same speaker is held back by the audio path rules.
   - **RX stops playback** (setting, on): a signal (`rtx_rxActivity()`) that
@@ -284,7 +291,8 @@ sent whatever the event mask (a few per over).
 
 ## Open
 - YSF voice (AMBE+2 half rate frames) is not recorded.
-- Stage 2: sending a file over the air in FM (own FM TX is built).
+- Sending a Codec2 or AMBE+2 recording in FM (decoded to the
+  transmitter); WAV files are sent.
 - Sending a WAV in M17 or DMR would encode it from the MCU: open.
 - Digital modes are not transcoded to WAV: their recordings stay `.c2` or
   `.amb`; set the FM and memo formats to WAV for files a PC plays.

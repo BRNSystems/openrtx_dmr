@@ -168,8 +168,10 @@ int recorder_pause(void);
 
 /**
  * Send a recording over the air, as it is: a Codec2 file in M17 and DMR2,
- * an AMBE+2 file in DMR. The OpMode transmits while recorder_sending(),
- * taking the frames with recorder_txPeek() and recorder_txDrop(). The send
+ * an AMBE+2 file in DMR, a WAV file in FM where CONFIG_FM_TX_MCU is set.
+ * The OpMode transmits while recorder_sending(), taking the frames with
+ * recorder_txPeek() and recorder_txDrop(), or in FM the samples with
+ * recorder_fmTxSamples(). The send
  * ends at the end of the file, at recorder_stop(), when the PTT is pressed,
  * on a mode change, or when no frame is taken for a while.
  *
@@ -195,6 +197,17 @@ bool recorder_sending(void);
  * end or when no send runs.
  */
 int recorder_txPeek(uint8_t *frame, const size_t len);
+
+/**
+ * The next 20 ms of a WAV recording sent in FM (CONFIG_FM_TX_MCU), from
+ * the audio loop thread (core/audio_loop.h, audioLoopSource): silence
+ * while the file is read ahead.
+ *
+ * @param samples: filled with 8 kHz samples.
+ * @param count: their number, REC_FRAME_SAMPLES.
+ * @return false when the send is over.
+ */
+bool recorder_fmTxSamples(int16_t *samples, size_t count);
 
 /**
  * Drop the frame recorder_txPeek() gave, once transmitted. rtx thread.
