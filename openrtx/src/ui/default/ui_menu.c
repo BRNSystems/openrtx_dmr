@@ -33,6 +33,9 @@
 #include "core/datetime.h"
 #include "core/pocsag_rx.h"
 #endif
+#ifdef CONFIG_SMS_HISTORY
+#include "core/msg_contacts.h"
+#endif
 #ifdef CONFIG_USB_MTP
 #include "interfaces/usb_files.h"
 #endif
@@ -451,7 +454,8 @@ int _ui_getSettingsEntryName(char *buf, uint8_t max_len, uint8_t index)
 #if defined(CONFIG_SSTV) && !defined(CONFIG_SMS_HISTORY)
     if (index == S_SSTV) {
         sniprintf(buf, max_len, "SSTV: %s",
-                  state.sstvScreenshot ? "Screen" : "Test Card");
+                  state.sstvScreenshot ? currentLanguage->msgScreen :
+                                         currentLanguage->msgTestCard);
         return 0;
     }
 #endif
@@ -1324,88 +1328,88 @@ void _ui_drawSettingsCW(ui_state_t *ui_state)
 #endif
 
 #ifdef CONFIG_SMS_HISTORY
-static const char *smsMenuItems[] = {
-    "New Message", "Inbox",
-#ifdef CONFIG_SSTV
-    "SSTV: Test Card",
-#endif
-#ifdef CONFIG_SSTV_RX
-    "SSTV Speaker", // Drawn from currentLanguage->sstvSpeaker
-#endif
-#ifdef CONFIG_SSTV_SAVE
-    "SSTV Save",     // Drawn from currentLanguage->sstvSave
-    "SSTV Keep",     // Drawn from currentLanguage->sstvKeep
-    "SSTV Pictures", // Drawn from currentLanguage->sstvPictures
-#endif
-#ifdef CONFIG_M17
-    "Mesh relay", "Mesh ACK", "Mesh hops",
-#endif
-#if defined(CONFIG_DMR) && defined(CONFIG_GPS)
-    "DMR: Send Position",
-#endif
-};
-static const char *smsComposeItems[] = {
-    "Recipient", "Message", "Send Now"};
 static const ui_state_t *smsDisplayState;
+
+static const char *_ui_onOff(const bool on)
+{
+    return on ? currentLanguage->on : currentLanguage->off;
+}
 
 static int _ui_getSmsMenuItem(char *buf, uint8_t max_len, uint8_t index)
 {
-    if (index >= sizeof(smsMenuItems) / sizeof(smsMenuItems[0]))
-        return -1;
+    switch (index) {
+        case SMS_MENU_NEW:
+            sniprintf(buf, max_len, "%s", currentLanguage->msgNew);
+            break;
+        case SMS_MENU_INBOX:
+            sniprintf(buf, max_len, "%s", currentLanguage->msgInbox);
+            break;
+        case SMS_MENU_CONTACTS:
+            sniprintf(buf, max_len, "%s", currentLanguage->contacts);
+            break;
 #ifdef CONFIG_SSTV
-    if (index == SMS_MENU_SSTV) {
-        sniprintf(buf, max_len, "SSTV: %s",
-                  state.sstvScreenshot ? "Screen" : "Test Card");
-        return 0;
-    }
+        case SMS_MENU_PICTURE:
+            sniprintf(buf, max_len, "%s", currentLanguage->msgPicture);
+            break;
+#endif
+        case SMS_MENU_CLEAR:
+            sniprintf(buf, max_len, "%s", currentLanguage->msgClearInbox);
+            break;
+#ifdef CONFIG_SSTV
+        case SMS_MENU_SSTV:
+            sniprintf(buf, max_len, "SSTV: %s",
+                      state.sstvScreenshot ? currentLanguage->msgScreen :
+                                             currentLanguage->msgTestCard);
+            break;
 #endif
 #ifdef CONFIG_SSTV_RX
-    if (index == SMS_MENU_SSTV_SPEAKER) {
-        sniprintf(buf, max_len, "%s: %s", currentLanguage->sstvSpeaker,
-                  state.settings.sstv_rx_speaker ? currentLanguage->on :
-                                                   currentLanguage->off);
-        return 0;
-    }
+        case SMS_MENU_SSTV_SPEAKER:
+            sniprintf(buf, max_len, "%s: %s", currentLanguage->sstvSpeaker,
+                      _ui_onOff(state.settings.sstv_rx_speaker));
+            break;
 #endif
 #ifdef CONFIG_SSTV_SAVE
-    if (index == SMS_MENU_SSTV_SAVE) {
-        const char *modes[SSTV_SAVE_MODES] = { currentLanguage->off,
-                                               currentLanguage->on,
-                                               currentLanguage->sstvFull };
-        sniprintf(buf, max_len, "%s: %s", currentLanguage->sstvSave,
-                  modes[state.settings.sstv_save % SSTV_SAVE_MODES]);
-        return 0;
-    }
-    if (index == SMS_MENU_SSTV_KEEP) {
-        sniprintf(buf, max_len, "%s: %lu", currentLanguage->sstvKeep,
-                  (unsigned long)sstvSave_keepCount(state.settings.sstv_keep));
-        return 0;
-    }
-    if (index == SMS_MENU_SSTV_PICTURES) {
-        sniprintf(buf, max_len, "%s", currentLanguage->sstvPictures);
-        return 0;
-    }
+        case SMS_MENU_SSTV_SAVE: {
+            const char *modes[SSTV_SAVE_MODES] = { currentLanguage->off,
+                                                   currentLanguage->on,
+                                                   currentLanguage->sstvFull };
+            sniprintf(buf, max_len, "%s: %s", currentLanguage->sstvSave,
+                      modes[state.settings.sstv_save % SSTV_SAVE_MODES]);
+            break;
+        }
+        case SMS_MENU_SSTV_KEEP:
+            sniprintf(buf, max_len, "%s: %lu", currentLanguage->sstvKeep,
+                      (unsigned long)sstvSave_keepCount(
+                          state.settings.sstv_keep));
+            break;
+        case SMS_MENU_SSTV_PICTURES:
+            sniprintf(buf, max_len, "%s", currentLanguage->sstvPictures);
+            break;
 #endif
 #ifdef CONFIG_M17
-    if (index == SMS_MENU_MESH_RELAY) {
-        sniprintf(buf, max_len, "%s: %s", smsMenuItems[index],
-                  state.settings.meshRelay ? currentLanguage->on :
-                                             currentLanguage->off);
-        return 0;
-    }
-    if (index == SMS_MENU_MESH_ACK) {
-        sniprintf(buf, max_len, "%s: %s", smsMenuItems[index],
-                  state.settings.meshAck ? currentLanguage->on :
-                                           currentLanguage->off);
-        return 0;
-    }
-    if (index == SMS_MENU_MESH_TTL) {
-        sniprintf(buf, max_len, "%s: %u", smsMenuItems[index],
-                  (unsigned)state.settings.meshTtl);
-        return 0;
-    }
+        case SMS_MENU_MESH_RELAY:
+            sniprintf(buf, max_len, "%s: %s", currentLanguage->msgMeshRelay,
+                      _ui_onOff(state.settings.meshRelay));
+            break;
+        case SMS_MENU_MESH_ACK:
+            sniprintf(buf, max_len, "%s: %s", currentLanguage->msgMeshAck,
+                      _ui_onOff(state.settings.meshAck));
+            break;
+        case SMS_MENU_MESH_TTL:
+            sniprintf(buf, max_len, "%s: %u", currentLanguage->msgMeshHops,
+                      (unsigned)state.settings.meshTtl);
+            break;
 #endif
-    sniprintf(buf, max_len, "%s", smsMenuItems[index]);
+#if defined(CONFIG_DMR) && defined(CONFIG_GPS)
+        case SMS_MENU_DMR_POSITION:
+            sniprintf(buf, max_len, "%s: %s", currentLanguage->dmr,
+                      currentLanguage->msgSendPosition);
+            break;
+#endif
+        default:
+            return -1;
+    }
+
     return 0;
 }
 
@@ -1413,40 +1417,9 @@ void _ui_drawSmsMenu(ui_state_t *ui_state)
 {
     gfx_clearScreen();
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-              theme_color(THEME_TEXT), "Messages");
+              theme_color(THEME_TEXT), "%s", currentLanguage->msgMessages);
     _ui_drawMenuList(ui_state->menu_selected, _ui_getSmsMenuItem);
-}
-
-static const char *_ui_smsTransportName(const uint8_t transport)
-{
-    switch (transport) {
-        case SMS_TRANSPORT_RTTY:
-            return "RTTY";
-        case SMS_TRANSPORT_APRS:
-            return "APRS text";
-        case SMS_TRANSPORT_M17:
-            return "M17";
-        case SMS_TRANSPORT_MESH:
-            return "Mesh (M17)";
-        case SMS_TRANSPORT_DMR:
-            return "DMR";
-        case SMS_TRANSPORT_DMR_STANDARD:
-            return "DMR Standard";
-        case SMS_TRANSPORT_DMR_ETSI:
-            return "DMR ETSI";
-        case SMS_TRANSPORT_DMR_HYTERA:
-            return "DMR Hytera";
-        case SMS_TRANSPORT_DMR_DEFINED:
-            return "DMR Defined";
-        case SMS_TRANSPORT_CW:
-            return "CW";
-        case SMS_TRANSPORT_HELL:
-            return "Hell";
-        case SMS_TRANSPORT_DTMF:
-            return "DTMF";
-        default:
-            return "POCSAG";
-    }
+    _ui_msgDrawNotice(ui_state);
 }
 
 static int _ui_getSmsTransportItem(char *buf, uint8_t max_len, uint8_t index)
@@ -1454,7 +1427,7 @@ static int _ui_getSmsTransportItem(char *buf, uint8_t max_len, uint8_t index)
     if (index >= sms_transports_num)
         return -1;
 
-    sniprintf(buf, max_len, "%s", _ui_smsTransportName(sms_transports[index]));
+    sniprintf(buf, max_len, "%s", _ui_msgTransportName(sms_transports[index]));
     return 0;
 }
 
@@ -1462,30 +1435,64 @@ void _ui_drawSmsTransport(ui_state_t *ui_state)
 {
     gfx_clearScreen();
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-              theme_color(THEME_TEXT), "New Message");
+              theme_color(THEME_TEXT), "%s", currentLanguage->msgNew);
     _ui_drawMenuList(ui_state->menu_selected, _ui_getSmsTransportItem);
+}
+
+static bool _ui_smsKeyed(const uint8_t transport)
+{
+    return (transport == SMS_TRANSPORT_CW) || (transport == SMS_TRANSPORT_HELL)
+        || (transport == SMS_TRANSPORT_DTMF);
 }
 
 static int _ui_getSmsComposeItem(char *buf, uint8_t max_len, uint8_t index)
 {
-    if (index >= sizeof(smsComposeItems) / sizeof(smsComposeItems[0]))
+    const char *names[SMS_COMPOSE_COUNT] = {
+        [SMS_COMPOSE_RECIPIENT] = currentLanguage->msgRecipient,
+        [SMS_COMPOSE_MESSAGE] = currentLanguage->msgMessage,
+        [SMS_COMPOSE_QUICK] = currentLanguage->msgQuickText,
+        [SMS_COMPOSE_SEND] = currentLanguage->msgSendNow,
+    };
+
+    if (index >= SMS_COMPOSE_COUNT)
         return -1;
-    sniprintf(buf, max_len, "%s", smsComposeItems[index]);
+    sniprintf(buf, max_len, "%s", names[index]);
     return 0;
+}
+
+/*
+ * The recipient as the compose list shows it: its contact's name if it has
+ * one.
+ */
+static void _ui_smsRecipient(char *buf, const uint8_t max_len)
+{
+    const ui_state_t *ui = smsDisplayState;
+
+    if (_ui_smsKeyed(ui->sms_transport)) {
+        sniprintf(buf, max_len, "%s", currentLanguage->None);
+        return;
+    }
+    if (ui->new_sms_target[0] == '\0') {
+        sniprintf(buf, max_len, "%s", currentLanguage->msgNotSet);
+        return;
+    }
+
+    struct sms_history_entry e = { 0 };
+    char address[MSG_ADDRESS_SIZE];
+    e.transport = ui->sms_transport;
+    e.flags = SMS_HISTORY_SENT;
+    strncpy(e.destination_call, ui->new_sms_target,
+            sizeof(e.destination_call) - 1U);
+    e.destination = (uint32_t)strtoul(ui->new_sms_target, NULL, 10);
+    sniprintf(buf, max_len, "%s",
+              _ui_msgPeerName((ui_state_t *)ui, &e, address));
 }
 
 static int _ui_getSmsComposeValue(char *buf, uint8_t max_len, uint8_t index)
 {
     switch (index) {
         case SMS_COMPOSE_RECIPIENT:
-            if ((smsDisplayState->sms_transport == SMS_TRANSPORT_CW)
-                || (smsDisplayState->sms_transport == SMS_TRANSPORT_HELL)
-                || (smsDisplayState->sms_transport == SMS_TRANSPORT_DTMF))
-                sniprintf(buf, max_len, "%s", "None");
-            else
-                sniprintf(buf, max_len, "%s",
-                          smsDisplayState->new_sms_target[0] == '\0'
-                              ? "Not set" : smsDisplayState->new_sms_target);
+            _ui_smsRecipient(buf, max_len);
             break;
         case SMS_COMPOSE_MESSAGE: {
             const char *text = smsDisplayState->new_sms_text;
@@ -1499,8 +1506,11 @@ static int _ui_getSmsComposeValue(char *buf, uint8_t max_len, uint8_t index)
             }
             break;
         }
+        case SMS_COMPOSE_QUICK:
+            buf[0] = '\0';
+            break;
         case SMS_COMPOSE_SEND:
-            sniprintf(buf, max_len, "%s", "Send");
+            sniprintf(buf, max_len, "%s", currentLanguage->msgSend);
             break;
         default:
             return -1;
@@ -1512,17 +1522,13 @@ void _ui_drawSmsCompose(ui_state_t *ui_state)
 {
     gfx_clearScreen();
     _ui_printFitted(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-                    theme_color(THEME_TEXT), _ui_lineWidth(), "%s Message",
-                    _ui_smsTransportName(ui_state->sms_transport));
+                    theme_color(THEME_TEXT), _ui_lineWidth(), "%s: %s",
+                    _ui_msgTransportName(ui_state->sms_transport),
+                    currentLanguage->msgMessage);
     if (ui_state->edit_sms_target) {
         gfx_print(layout.line2_pos, layout.menu_font, TEXT_ALIGN_CENTER,
                   theme_color(THEME_TEXT), "%s",
-                  ui_state->sms_transport == SMS_TRANSPORT_APRS
-                      ? "APRS Addressee"
-                  : ui_state->sms_transport == SMS_TRANSPORT_M17
-                      ? "M17 Callsign"
-                  : (sms_history_dmrFormat(ui_state->sms_transport) >= 0)
-                      ? "DMR ID" : "Recipient ID");
+                  _ui_msgAddressLabel(ui_state->sms_transport));
         gfx_print(layout.line3_large_pos, layout.input_font, TEXT_ALIGN_CENTER,
                   theme_color(THEME_TEXT), "%s", ui_state->new_sms_target);
     } else if (ui_state->edit_sms_text) {
@@ -1533,25 +1539,22 @@ void _ui_drawSmsCompose(ui_state_t *ui_state)
                               _ui_getSmsComposeItem,
                               _ui_getSmsComposeValue);
     }
+    _ui_msgDrawNotice(ui_state);
 }
 
-static void _ui_smsInboxItem(const struct sms_history_entry *entry, char *buf,
+/*
+ * An inbox row: its other end, by name if it is a contact, and the start of
+ * the text; '>' marks a message sent.
+ */
+static void _ui_smsInboxItem(ui_state_t *ui_state,
+                             const struct sms_history_entry *entry, char *buf,
                              const size_t max_len)
 {
-    if (entry->transport == SMS_TRANSPORT_APRS)
-        sniprintf(buf, max_len, "APRS from %s", entry->source_call);
-    else if (entry->transport == SMS_TRANSPORT_M17)
-        sniprintf(buf, max_len, "M17 from %s", entry->source_call);
-    else if (entry->transport == SMS_TRANSPORT_MESH)
-        sniprintf(buf, max_len, "Mesh from %lu", (unsigned long)entry->source);
-    else if (sms_history_dmrFormat(entry->transport) >= 0)
-        sniprintf(buf, max_len, "DMR from %lu", (unsigned long)entry->source);
-    else if ((entry->transport == SMS_TRANSPORT_RTTY) && (entry->source != 0U))
-        sniprintf(buf, max_len, "RTTY from %lu",
-                  (unsigned long)entry->source);
-    else
-        sniprintf(buf, max_len, "POCSAG RIC %lu",
-                  (unsigned long)entry->destination);
+    char address[MSG_ADDRESS_SIZE];
+    const bool sent = (entry->flags & SMS_HISTORY_SENT) != 0U;
+
+    sniprintf(buf, max_len, "%s%s: %s", sent ? ">" : "",
+              _ui_msgPeerName(ui_state, entry, address), entry->text);
 }
 
 void _ui_drawSmsInbox(ui_state_t *ui_state)
@@ -1559,24 +1562,27 @@ void _ui_drawSmsInbox(ui_state_t *ui_state)
     gfx_clearScreen();
     if (ui_state->sms_inbox_total == 0U) {
         gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-                  theme_color(THEME_TEXT), "Inbox");
+                  theme_color(THEME_TEXT), "%s", currentLanguage->msgInbox);
         gfx_print(layout.line3_pos, layout.menu_font, TEXT_ALIGN_CENTER,
-                  theme_color(THEME_TEXT), "No received messages");
+                  theme_color(THEME_TEXT), "%s",
+                  currentLanguage->msgNoMessages);
         return;
     }
 
     _ui_printFitted(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-                    theme_color(THEME_TEXT), _ui_lineWidth(), "Inbox %u/%u",
+                    theme_color(THEME_TEXT), _ui_lineWidth(), "%s %u/%u",
+                    currentLanguage->msgInbox,
                     ui_state->sms_inbox_selected + 1U,
                     ui_state->sms_inbox_total);
 
     // The rows loaded, as _ui_drawMenuList() draws them
     point_t pos = layout.line1_pos;
     for (uint8_t i = 0; i < ui_state->sms_history_count; i++) {
-        char buf[MAX_ENTRY_LEN];
+        char buf[MAX_ENTRY_LEN + SMS_HISTORY_TEXT_SIZE];
         color_t color = theme_color(THEME_TEXT);
 
-        _ui_smsInboxItem(&ui_state->sms_history[i], buf, sizeof(buf));
+        _ui_smsInboxItem(ui_state, &ui_state->sms_history[i], buf,
+                         sizeof(buf));
         if ((ui_state->sms_inbox_first + i) == ui_state->sms_inbox_selected) {
             point_t rect = { 0, pos.y - layout.menu_h + 3 };
             gfx_drawRect(rect, CONFIG_SCREEN_WIDTH, layout.menu_h,
@@ -1671,35 +1677,35 @@ void _ui_drawSmsRead(ui_state_t *ui_state)
 
     const struct sms_history_entry *entry =
         &ui_state->sms_history[ui_state->sms_history_selected];
+    const bool sent = (entry->flags & SMS_HISTORY_SENT) != 0U;
+    char address[MSG_ADDRESS_SIZE];
+    char when[20];
+
     gfx_clearScreen();
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
               theme_color(THEME_TEXT), "%s",
-              entry->transport == SMS_TRANSPORT_RTTY ? "RTTY Message" :
-              entry->transport == SMS_TRANSPORT_APRS ? "APRS Message" :
-              (sms_history_dmrFormat(entry->transport) >= 0) ? "DMR Message" :
-              entry->transport == SMS_TRANSPORT_M17  ? "M17 Message" :
-              entry->transport == SMS_TRANSPORT_MESH ? "Mesh Message" :
-                                                       "POCSAG Page");
-    if ((entry->transport == SMS_TRANSPORT_APRS)
-        || (entry->transport == SMS_TRANSPORT_M17))
-        _ui_printFitted(layout.line1_pos, layout.line1_font, TEXT_ALIGN_CENTER,
-                        theme_color(THEME_TEXT), _ui_lineWidth(), "%s > %s",
-                        entry->source_call, entry->destination_call);
-    else if (((entry->transport == SMS_TRANSPORT_RTTY)
-              || (entry->transport == SMS_TRANSPORT_MESH)
-              || (sms_history_dmrFormat(entry->transport) >= 0))
-             && (entry->source != 0U))
-        gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_CENTER,
-                  theme_color(THEME_TEXT), "From %lu", (unsigned long)entry->source);
-    else
-        gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_CENTER,
-                  theme_color(THEME_TEXT), "RIC %lu", (unsigned long)entry->destination);
+              _ui_msgTransportName(entry->transport));
+
+    // A received page carries no sender: the RIC it was paged on
+    const char *who = (!sent && (entry->transport == SMS_TRANSPORT_POCSAG)) ?
+                          currentLanguage->msgRic :
+                      sent ? currentLanguage->msgTo :
+                             currentLanguage->msgFrom;
+    _ui_printFitted(layout.line1_pos, layout.line1_font, TEXT_ALIGN_CENTER,
+                    theme_color(THEME_TEXT), _ui_lineWidth(), "%s: %s", who,
+                    _ui_msgPeerName(ui_state, entry, address));
+
     // The text from below the sender line: its first line rises above line 2
     gfx_printBufferClipped(layout.line2_pos, layout.message_font,
                            TEXT_ALIGN_LEFT, theme_color(THEME_TEXT), entry->text,
                            CONFIG_SCREEN_WIDTH - layout.horizontal_pad,
                            layout.line1_pos.y + 1,
                            CONFIG_SCREEN_HEIGHT - layout.bottom_h);
+
+    _ui_msgTime(entry, when, sizeof(when));
+    if (when[0] != '\0')
+        gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
+                  theme_color(THEME_TEXT), "%s", when);
 }
 #endif
 
