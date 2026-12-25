@@ -2980,8 +2980,10 @@ static bool _ui_sms_callsignRecipient(const uint8_t transport)
 static uint8_t _ui_sms_textMax(const uint8_t transport)
 {
     switch (transport) {
+#ifdef CONFIG_RTTY
         case SMS_TRANSPORT_RTTY:
             return RTTY_SMS_TEXT_MAX;
+#endif
 #ifdef CONFIG_APRS
         case SMS_TRANSPORT_APRS:
             return APRS_MESSAGE_MAX_LENGTH;
