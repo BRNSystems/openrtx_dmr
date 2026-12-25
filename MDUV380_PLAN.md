@@ -10,18 +10,27 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- 4b USB sound card: recording works on the radio (48 kHz card on the PC);
-  branch usb-reconnect (reconnect when the setting differs, endpoints
-  stopped on bus reset) under a 20-cycle stress test, then merge
-- agent: 15 aprs-tnc (station list, digipeater; KISS over USB later)
-- waiting: radio checks: USB plug during playback, F1 keys, GPS formats,
-  battery trim, Bootloader entry, scope keys 2/5, hold # for help,
-  tone search on a known CTCSS tone
-- waiting, needs TX approval: TOT pre-alert, timer ends TX, PTT toggle
+- flashed 7c4de371 (everything below); host link, USB sound card, WAV and
+  Codec2 memos checked on the radio
+- waiting: radio checks: noise squelch (Settings > FM > Sql type / Noise
+  sql) on a weak and a noisy signal, APRS station list, GPX log outdoors,
+  tone search, hold # for help, scope keys 2/5, F1, GPS formats
+- waiting, needs TX approval: TOT pre-alert, timer ends TX, PTT toggle,
+  APRS digipeater
 - waiting: measure the low power levels (dummy load + meter, your hands)
-- next: 4b stage 2 (playback: speaker in RX, TX with PTT), 5 pager-ook
+- next: 4b stage 2 (USB playback), 5 pager-ook, 6 modem file transfer
 
 ## Done (merged onto mduv3x0p)
+- usb-yield (7c4de371): the USB sound card gives the audio path to a
+  recording, memo, playback or send; the PC hears silence meanwhile
+- usb-reconnect (3da0b941, 4b): the sound card shows after boot (USB
+  starts before the settings), changes reconnect live; a bus reset no
+  longer leaves the serial endpoint jammed (20/20 cycles)
+- gpx-bert (7dfe3940): GPX track log, /gpx/YYYYMMDD.gpx (M17 BERT existed)
+- noise-squelch (0dfe279c, 4c): squelch on AT1846S noise, RSSI or both;
+  values from Phantom-OpenGD77, verify on radio
+- aprs-tnc (a66dd831, 15): station list with distance/bearing, digipeater
+  (off by default); open: KISS over USB, Mic-E
 - fm-signalling (67436960, 13): CTCSS tone search, TX timer pre-alert and
   "timer ends TX", PTT toggle; open: DCS search, roger beep, 5-tone, MDC
 - radio-help (c6bb18bb, 8): hold # on a settings entry for its help,
