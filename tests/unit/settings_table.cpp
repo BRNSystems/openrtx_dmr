@@ -210,6 +210,16 @@ static const char *const NAMES[] = {
     "noise_sql",
     "gpx_log",
     "usb_sound_tx",
+    "theme",
+    "theme_background",
+    "theme_text",
+    "theme_dim",
+    "theme_accent",
+    "theme_highlight",
+    "theme_warning",
+    "theme_bar",
+    "theme_good",
+    "theme_grid",
 };
 
 static bool isNumber(const struct settingInfo *info)

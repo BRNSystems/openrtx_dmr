@@ -19,6 +19,9 @@
 #define H(w, t, c) { .where = (w), .text = (t), .choices = (c) }
 
 #define OFF_ON "Off|On"
+#define PALETTE_NAMES                                               \
+    "Black|White|Grey|Charcoal|Light grey|Red|Dark red|Green|Lime|" \
+    "Dark green|Blue|Navy|Yellow|Amber|Orange|Cyan|Magenta|Pink"
 #define D "Settings > Display > "
 #define G "Settings > GPS > "
 #define T "Settings > Radio > TX & shift > "
@@ -676,6 +679,44 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                "the timer is off; it keys again only "
                                "after the audio went quiet.",
                                "Off|PTT|Auto"),
+    [SETTING_THEME] = H(D "Theme",
+                        "UI colours. Custom uses the colours below; it "
+                        "falls back to Default while its text is too "
+                        "close to its background. Colour screens only.",
+                        "Default|Dark|Light|Night|Mono|Custom"),
+    [SETTING_THEME_BACKGROUND] =
+        H(D "Bg colour",
+          "Custom theme: colour of the screen background, and of "
+          "the text on the selection bar.",
+          PALETTE_NAMES),
+    [SETTING_THEME_TEXT] = H(D "Text colour",
+                             "Custom theme: colour of normal text and lines.",
+                             PALETTE_NAMES),
+    [SETTING_THEME_DIM] =
+        H(D "Dim colour",
+          "Custom theme: colour of greyed-out entries and separators.",
+          PALETTE_NAMES),
+    [SETTING_THEME_ACCENT] = H(
+        D "Accent colour",
+        "Custom theme: colour of titles, logo and key labels.", PALETTE_NAMES),
+    [SETTING_THEME_HIGHLIGHT] =
+        H(D "Select colour",
+          "Custom theme: colour of the bar under the selected entry.",
+          PALETTE_NAMES),
+    [SETTING_THEME_WARNING] = H(
+        D "Warn colour",
+        "Custom theme: colour of warnings, errors and markers.", PALETTE_NAMES),
+    [SETTING_THEME_BAR] = H(
+        D "Bar colour", "Custom theme: colour of band scope and fox hunt bars.",
+        PALETTE_NAMES),
+    [SETTING_THEME_GOOD] =
+        H(D "Good colour",
+          "Custom theme: colour of full battery and the signal level.",
+          PALETTE_NAMES),
+    [SETTING_THEME_GRID] =
+        H(D "Grid colour",
+          "Custom theme: colour of empty cells of the band scope.",
+          PALETTE_NAMES),
     [SETTING_BATTERY_TRIM] = H(D "Battery trim",
                                "Added to the battery voltage read, in "
                                "10 mV steps, so the voltage and the charge "

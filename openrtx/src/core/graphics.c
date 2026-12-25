@@ -12,6 +12,7 @@
 #include "interfaces/display.h"
 #include "hwconfig.h"
 #include "core/graphics.h"
+#include "core/theme.h"
 #include <string.h>
 #include <stdlib.h>
 #include <stdarg.h>
@@ -183,8 +184,15 @@ void gfx_clearRows(uint8_t startRow, uint8_t endRow)
 
 void gfx_clearScreen()
 {
+#ifdef CONFIG_PIX_FMT_RGB565
+    const rgb565_t bg = _true2highColor(theme_color(THEME_BACKGROUND));
+
+    for (size_t i = 0; i < FB_SIZE; i++)
+        framebuffer[i] = bg;
+#else
     // Set the whole framebuffer to 0x00 = make the screen black
     memset(framebuffer, 0x00, FB_SIZE * sizeof(PIXEL_T));
+#endif
 }
 
 void gfx_fillScreen(color_t color)
@@ -682,19 +690,19 @@ void gfx_printError(const char *text, fontSize_t size)
 {
     // 3 px box padding
     uint16_t box_padding = 16;
-    color_t white = { 255, 255, 255, 255 };
-    color_t red = { 255, 0, 0, 255 };
+    const color_t fg = theme_color(THEME_TEXT);
+    const color_t warn = theme_color(THEME_WARNING);
     point_t start = { 0, CONFIG_SCREEN_HEIGHT / 2 + 5 };
 
     // Print the error message
-    point_t text_size = gfx_print(start, size, TEXT_ALIGN_CENTER, white, text);
+    point_t text_size = gfx_print(start, size, TEXT_ALIGN_CENTER, fg, text);
     text_size.x += box_padding;
     text_size.y += box_padding;
     point_t box_start = { 0, 0 };
     box_start.x = (CONFIG_SCREEN_WIDTH / 2) - (text_size.x / 2);
     box_start.y = (CONFIG_SCREEN_HEIGHT / 2) - (text_size.y / 2);
     // Draw the error box
-    gfx_drawRect(box_start, text_size.x, text_size.y, red, false);
+    gfx_drawRect(box_start, text_size.x, text_size.y, warn, false);
 }
 
 uint16_t gfx_getSymbolWidth(symbolSize_t size, symbol_t symbol)
@@ -749,29 +757,29 @@ point_t gfx_drawSymbol(point_t start, symbolSize_t size, textAlign_t alignment,
 void gfx_drawBattery(point_t start, uint16_t width, uint16_t height,
                      uint8_t percentage)
 {
-    color_t white = { 255, 255, 255, 255 };
-    color_t black = { 0, 0, 0, 255 };
+    const color_t fg = theme_color(THEME_TEXT);
+    const color_t bg = theme_color(THEME_BACKGROUND);
 
     // Cap percentage to 1
     percentage = (percentage > 100) ? 100 : percentage;
 
 #ifdef CONFIG_PIX_FMT_RGB565
-    color_t green = { 0, 255, 0, 255 };
-    color_t yellow = { 250, 180, 19, 255 };
-    color_t red = { 255, 0, 0, 255 };
+    const color_t good = theme_color(THEME_GOOD);
+    const color_t accent = theme_color(THEME_ACCENT);
+    const color_t warn = theme_color(THEME_WARNING);
 
     // Select color according to percentage
-    color_t bat_color = yellow;
+    color_t bat_color = accent;
     if (percentage < 30)
-        bat_color = red;
+        bat_color = warn;
     else if (percentage > 60)
-        bat_color = green;
+        bat_color = good;
 #elif defined CONFIG_PIX_FMT_BW
-    color_t bat_color = white;
+    color_t bat_color = fg;
 #endif
 
     // Draw the battery outline
-    gfx_drawRect(start, width, height, white, false);
+    gfx_drawRect(start, width, height, fg, false);
 
     // Draw the battery fill
     point_t fill_start;
@@ -791,10 +799,10 @@ void gfx_drawBattery(point_t start, uint16_t width, uint16_t height,
     bottom_right.x += width - 1;
     bottom_right.y += height - 1;
 
-    gfx_setPixel(top_left, black);
-    gfx_setPixel(top_right, black);
-    gfx_setPixel(bottom_left, black);
-    gfx_setPixel(bottom_right, black);
+    gfx_setPixel(top_left, bg);
+    gfx_setPixel(top_right, bg);
+    gfx_setPixel(bottom_left, bg);
+    gfx_setPixel(bottom_right, bg);
 
     // Draw the button
     point_t button_start;
@@ -804,7 +812,7 @@ void gfx_drawBattery(point_t start, uint16_t width, uint16_t height,
     button_start.y = start.y + height / 2 - (height / 8) - 1 + (height % 2);
     button_end.x = start.x + width;
     button_end.y = start.y + height / 2 + (height / 8);
-    gfx_drawLine(button_start, button_end, white);
+    gfx_drawLine(button_start, button_end, fg);
 }
 
 /*
@@ -832,9 +840,9 @@ void gfx_drawSmeter(point_t start, uint16_t width, uint16_t height, rssi_t rssi,
                     uint8_t squelch, uint8_t volume, bool drawVolume,
                     color_t color)
 {
-    color_t white = { 255, 255, 255, 255 };
-    color_t yellow = { 250, 180, 19, 255 };
-    color_t red = { 255, 0, 0, 255 };
+    const color_t fg = theme_color(THEME_TEXT);
+    const color_t accent = theme_color(THEME_ACCENT);
+    const color_t warn = theme_color(THEME_WARNING);
 
     fontSize_t font = FONT_SIZE_5PT;
     uint8_t font_height = gfx_getFontHeight(font);
@@ -844,8 +852,8 @@ void gfx_drawSmeter(point_t start, uint16_t width, uint16_t height, rssi_t rssi,
 
     // S-level marks and numbers
     for (int i = 0; i < 12; i++) {
-        color_t color = (i % 3 == 0) ? yellow : white;
-        color = (i > 9) ? red : color;
+        color_t color = (i % 3 == 0) ? accent : fg;
+        color = (i > 9) ? warn : color;
         point_t pixel_pos = start;
         pixel_pos.x += i * (width - 1) / 11;
         gfx_setPixel(pixel_pos, color);
@@ -855,7 +863,7 @@ void gfx_drawSmeter(point_t start, uint16_t width, uint16_t height, rssi_t rssi,
             gfx_print(pixel_pos, font, TEXT_ALIGN_LEFT, color, "+%d", i);
         } else if (i == 11) {
             pixel_pos.x -= 10;
-            gfx_print(pixel_pos, font, TEXT_ALIGN_LEFT, red, "+20");
+            gfx_print(pixel_pos, font, TEXT_ALIGN_LEFT, warn, "+20");
         } else
             gfx_print(pixel_pos, font, TEXT_ALIGN_LEFT, color, "%d", i);
         if (i == 10) {
@@ -868,7 +876,7 @@ void gfx_drawSmeter(point_t start, uint16_t width, uint16_t height, rssi_t rssi,
         // Speaker Volume Bar
         uint16_t volume_width = (width * volume) / 255;
         point_t volume_pos = { start.x, (uint8_t)(start.y + 2) };
-        gfx_drawRect(volume_pos, volume_width, volume_height, white, true);
+        gfx_drawRect(volume_pos, volume_width, volume_height, fg, true);
     }
 
     // Squelch bar
@@ -882,7 +890,7 @@ void gfx_drawSmeter(point_t start, uint16_t width, uint16_t height, rssi_t rssi,
     uint16_t rssi_width = (rssiToSlevel(rssi) * (width - 1) / 11);
     point_t rssi_pos = { start.x, (uint8_t)(start.y + 2 + squelch_height
                                             + volume_height) };
-    gfx_drawRect(rssi_pos, rssi_width, rssi_height, white, true);
+    gfx_drawRect(rssi_pos, rssi_width, rssi_height, fg, true);
 }
 
 /*
@@ -914,10 +922,10 @@ void gfx_drawSmeterLevel(point_t start, uint16_t width, uint16_t height,
                          rssi_t rssi, uint8_t level, uint8_t volume,
                          bool drawVolume)
 {
-    color_t red = { 255, 0, 0, 255 };
-    color_t green = { 0, 255, 0, 255 };
-    color_t white = { 255, 255, 255, 255 };
-    color_t yellow = { 250, 180, 19, 255 };
+    const color_t warn = theme_color(THEME_WARNING);
+    const color_t good = theme_color(THEME_GOOD);
+    const color_t fg = theme_color(THEME_TEXT);
+    const color_t accent = theme_color(THEME_ACCENT);
 
     fontSize_t font = FONT_SIZE_5PT;
     uint8_t font_height = gfx_getFontHeight(font);
@@ -929,33 +937,33 @@ void gfx_drawSmeterLevel(point_t start, uint16_t width, uint16_t height,
         // Speaker Volume Bar
         uint16_t volume_width = (width * volume) / 255;
         point_t volume_pos = start;
-        gfx_drawRect(volume_pos, volume_width, volume_height, white, true);
+        gfx_drawRect(volume_pos, volume_width, volume_height, fg, true);
     }
 
     // Level meter marks
     for (int i = 0; i <= 4; i++) {
         point_t pixel_pos = { start.x, (uint8_t)(start.y + volume_height) };
         pixel_pos.x += i * (width - 1) / 4;
-        gfx_setPixel(pixel_pos, white);
+        gfx_setPixel(pixel_pos, fg);
         pixel_pos.y += ((bar_height / bar_height_divider * 3) + 3);
-        gfx_setPixel(pixel_pos, white);
+        gfx_setPixel(pixel_pos, fg);
     }
     // Level bar
     uint16_t level_height = bar_height * 3 / bar_height_divider;
     uint16_t level_width = (width * level) / 255;
     point_t level_pos = { start.x, (uint8_t)(start.y + 2 + volume_height) };
-    gfx_drawRect(level_pos, level_width, level_height, green, true);
+    gfx_drawRect(level_pos, level_width, level_height, good, true);
 
     // RSSI bar
     uint16_t rssi_height = bar_height * 3 / bar_height_divider;
     uint16_t rssi_width = (rssiToSlevel(rssi) * (width - 1) / 11);
     point_t rssi_pos = { start.x, (uint8_t)(start.y + 5 + level_height
                                             + volume_height) };
-    gfx_drawRect(rssi_pos, rssi_width, rssi_height, white, true);
+    gfx_drawRect(rssi_pos, rssi_width, rssi_height, fg, true);
     // S-level marks and numbers
     for (int i = 0; i < 12; i++) {
-        color_t color = (i % 3 == 0) ? yellow : white;
-        color = (i > 9) ? red : color;
+        color_t color = (i % 3 == 0) ? accent : fg;
+        color = (i > 9) ? warn : color;
         point_t pixel_pos = start;
         pixel_pos.x += i * (width - 1) / 11;
         pixel_pos.y += height;
@@ -965,7 +973,7 @@ void gfx_drawSmeterLevel(point_t start, uint16_t width, uint16_t height,
             gfx_print(pixel_pos, font, TEXT_ALIGN_LEFT, color, "+%d", i);
         } else if (i == 11) {
             pixel_pos.x -= 10;
-            gfx_print(pixel_pos, font, TEXT_ALIGN_LEFT, red, "+20");
+            gfx_print(pixel_pos, font, TEXT_ALIGN_LEFT, warn, "+20");
         } else
             gfx_print(pixel_pos, font, TEXT_ALIGN_LEFT, color, "%d", i);
         if (i == 10) {
@@ -997,8 +1005,8 @@ void gfx_drawSmeterLevel(point_t start, uint16_t width, uint16_t height,
 void gfx_drawGPSgraph(point_t start, uint16_t width, uint16_t height,
                       gpssat_t *sats, uint32_t active_sats)
 {
-    color_t white = { 255, 255, 255, 255 };
-    color_t yellow = { 250, 180, 19, 255 };
+    const color_t fg = theme_color(THEME_TEXT);
+    const color_t accent = theme_color(THEME_ACCENT);
 
     // SNR Bars and satellite identifiers
     uint8_t bar_width = (width - 26) / 12;
@@ -1008,8 +1016,7 @@ void gfx_drawGPSgraph(point_t start, uint16_t width, uint16_t height,
         point_t bar_pos = start;
         bar_pos.x += 2 + i * (bar_width + 2);
         bar_pos.y += (height - 8) - bar_height;
-        color_t bar_color = (active_sats & 1 << (sats[i].id - 1)) ? yellow :
-                                                                    white;
+        color_t bar_color = (active_sats & 1 << (sats[i].id - 1)) ? accent : fg;
         gfx_drawRect(bar_pos, bar_width, bar_height, bar_color, true);
         point_t id_pos = { bar_pos.x, (uint8_t)(start.y + height) };
         gfx_print(id_pos, FONT_SIZE_5PT, TEXT_ALIGN_LEFT, bar_color, "%2d ",
@@ -1025,23 +1032,23 @@ void gfx_drawGPSgraph(point_t start, uint16_t width, uint16_t height,
     right_line_end.x += bars_width;
     right_line_end.y += height - 9;
 
-    gfx_drawLine(start, left_line_end, white);
-    gfx_drawLine(right_line_start, right_line_end, white);
+    gfx_drawLine(start, left_line_end, fg);
+    gfx_drawLine(right_line_start, right_line_end, fg);
 }
 
 void gfx_drawGPScompass(point_t start, uint16_t radius, float deg, bool active)
 {
-    color_t white = { 255, 255, 255, 255 };
-    color_t black = { 0, 0, 0, 255 };
-    color_t yellow = { 250, 180, 19, 255 };
+    const color_t fg = theme_color(THEME_TEXT);
+    const color_t bg = theme_color(THEME_BACKGROUND);
+    const color_t accent = theme_color(THEME_ACCENT);
 
     // Compass circle
     point_t circle_pos = start;
     circle_pos.x += radius + 1;
     circle_pos.y += radius + 3;
-    gfx_drawCircle(circle_pos, radius, white);
+    gfx_drawCircle(circle_pos, radius, fg);
     point_t n_box = { (uint8_t)(start.x + radius - 5), start.y };
-    gfx_drawRect(n_box, 13, 13, black, true);
+    gfx_drawRect(n_box, 13, 13, bg, true);
     float needle_radius = radius - 4;
     if (active) {
         // Needle
@@ -1060,21 +1067,21 @@ void gfx_drawGPScompass(point_t start, uint16_t radius, float deg, bool active)
             (uint8_t)(circle_pos.x + needle_radius * COS(deg - 145.0f)),
             (uint8_t)(circle_pos.y + needle_radius * SIN(deg - 145.0f))
         };
-        gfx_drawLine(p1, p2, yellow);
-        gfx_drawLine(p2, p3, yellow);
-        gfx_drawLine(p3, p4, yellow);
-        gfx_drawLine(p4, p1, yellow);
+        gfx_drawLine(p1, p2, accent);
+        gfx_drawLine(p2, p3, accent);
+        gfx_drawLine(p3, p4, accent);
+        gfx_drawLine(p4, p1, accent);
     }
     // North indicator
     point_t n_pos = { (uint8_t)(start.x + radius - 3), (uint8_t)(start.y + 7) };
-    gfx_print(n_pos, FONT_SIZE_6PT, TEXT_ALIGN_LEFT, white, "N");
+    gfx_print(n_pos, FONT_SIZE_6PT, TEXT_ALIGN_LEFT, fg, "N");
 }
 
 void gfx_plotData(point_t start, uint16_t width, uint16_t height,
                   const int16_t *data, size_t len)
 {
     uint16_t horizontal_pos = start.x;
-    color_t white = { 255, 255, 255, 255 };
+    const color_t fg = theme_color(THEME_TEXT);
     point_t prev_pos = { 0, 0 };
     point_t pos = { 0, 0 };
     bool first_iteration = true;
@@ -1088,7 +1095,7 @@ void gfx_plotData(point_t start, uint16_t width, uint16_t height,
         if (pos.y > CONFIG_SCREEN_HEIGHT)
             pos.y = CONFIG_SCREEN_HEIGHT;
         if (!first_iteration)
-            gfx_drawLine(prev_pos, pos, white);
+            gfx_drawLine(prev_pos, pos, fg);
         prev_pos = pos;
         if (first_iteration)
             first_iteration = false;

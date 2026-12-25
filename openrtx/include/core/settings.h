@@ -18,6 +18,7 @@
 #include "core/cps.h"
 #include "core/rssi.h"
 #include "core/noise_squelch.h"
+#include "core/theme.h"
 
 typedef enum
 {
@@ -300,6 +301,9 @@ typedef struct
             _reservedNs1   : 1;
     uint8_t gpxLog         : 2,          // enum gpxLog, GPX track log period
             _reservedGx1   : 6;
+    uint8_t theme          : 3,          // enum themeId, UI colours
+            _reservedTh1   : 5;
+    uint8_t themeCustom[THEME_ROLES];    // enum themePalette, by role
 }
 __attribute__((packed)) settings_t;
 
@@ -738,6 +742,13 @@ static const settings_t default_settings =
     0,                            // not used
     GPX_LOG_OFF,                  // No GPX track log
     0,                            // not used
+    THEME_DEFAULT,                // Original colours
+    0,                            // not used
+    {                             // Custom theme starts as the default one
+        PALETTE_BLACK, PALETTE_WHITE, PALETTE_GREY, PALETTE_AMBER,
+        PALETTE_WHITE, PALETTE_RED, PALETTE_GREEN, PALETTE_LIME,
+        PALETTE_CHARCOAL,
+    },
 };
 
 #endif /* SETTINGS_H */

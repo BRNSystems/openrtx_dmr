@@ -38,6 +38,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/battery.c',
                'openrtx/src/core/trace.c',
                'openrtx/src/core/graphics.c',
+               'openrtx/src/core/theme.c',
                'openrtx/src/core/input.c',
                'openrtx/src/core/utils.c',
                'openrtx/src/core/text_wrap.c',
@@ -1739,6 +1740,10 @@ hostlink_frame_test = executable('hostlink_frame_test',
                                  sources : unit_test_src + ['tests/unit/hostlink_frame.cpp'],
                                  kwargs  : unit_test_opts)
 
+theme_test = executable('theme_test',
+                        sources : unit_test_src + ['tests/unit/theme.cpp'],
+                        kwargs  : unit_test_opts)
+
 settings_table_test = executable('settings_table_test',
                                  sources : unit_test_src + ['tests/unit/settings_table.cpp'],
                                  kwargs  : unit_test_opts)
@@ -1946,6 +1951,7 @@ test('Codeplug File Test', cps_fs_test)
 test('Host Link Codeplug Test', hostlink_cps_test)
 test('MTP Test', mtp_test)
 test('Settings Table Test', settings_table_test)
+test('Theme Test', theme_test)
 test('USB Sound Test', usb_sound_test)
 test('Noise Squelch Test', noise_squelch_test)
 test('Help Test', help_test)

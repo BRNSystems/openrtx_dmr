@@ -93,6 +93,7 @@ target_sources(app
     openrtx/src/core/threads.c
     openrtx/src/core/battery.c
     openrtx/src/core/graphics.c
+    openrtx/src/core/theme.c
     openrtx/src/core/input.c
     openrtx/src/core/utils.c
     openrtx/src/core/text_wrap.c
