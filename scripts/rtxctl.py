@@ -2233,7 +2233,7 @@ def m17_link_payload(command: str, when: str, reflector: Optional[str],
     return payload
 
 
-def cmd_m17(link: Link, args) -> None:
+def cmd_m17x(link: Link, args) -> None:
     if args.op == "bert":
         m17_command(link, "bert", bytes([M17_BERT_MODES.index(args.mode)]))
     elif args.op == "bert-clear":
@@ -4195,7 +4195,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="settings: ms of a command sent at once")
     p.add_argument("--busy", type=int, choices=M17_BUSY_WAITS_S,
                    help="settings: longest wait for a free channel, s")
-    p.set_defaults(func=cmd_m17)
+    p.set_defaults(func=cmd_m17x)
 
     p = sub.add_parser("scan", help="channel scan: status, start, stop, "
                        "delete, skip, settings, priority, watch")
