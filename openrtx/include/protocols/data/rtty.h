@@ -10,6 +10,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "core/dsp.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -45,6 +46,7 @@ struct rtty_encoder {
 
 /** State for streaming ITA2 RTTY AFSK demodulation. */
 struct rtty_decoder {
+    struct dcBlock dc; ///< DC removal: an ADC may deliver unsigned samples.
     uint32_t sample_rate;
     uint32_t baud_millihz;
     float oscillator_sin;

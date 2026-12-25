@@ -154,7 +154,7 @@ static bool decode_ita2(struct rtty_decoder *decoder, char *character)
 static bool decode_sample(struct rtty_decoder *decoder, const int16_t sample,
                           char *character)
 {
-    const float input = (float)sample;
+    const float input = (float)dsp_dcBlockFilter(&decoder->dc, sample);
     const float mixed_i = input * decoder->oscillator_cos;
     const float mixed_q = 0.0f - input * decoder->oscillator_sin;
     const float alpha = 0.02f;
