@@ -10,10 +10,10 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- waiting: your OK to flash 953c035e, then retest a 5 s Codec2 memo with
+- waiting: your OK to flash the field-tools merge, then retest a 5 s Codec2 memo with
   no PC reading the port, radio recording, USB plug during playback, F1
 - waiting: measure the low power levels (dummy load + meter, your hands)
-- agent: field-tools (16) first slice: UTM/MGRS, trip computer
+- field-tools (16) merged: check formats vs a phone GPS, trip start
 - next: 4b USB sound card, 5 pager-ook
 
 ## Done (merged onto mduv3x0p)
