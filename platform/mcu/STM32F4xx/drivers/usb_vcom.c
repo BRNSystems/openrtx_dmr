@@ -18,6 +18,11 @@
 
 #include "interfaces/delays.h"
 #include "usb_vcom.h"
+#include "hwconfig.h"
+
+#ifdef CONFIG_USB_SOUND
+#include "core/usb_sound.h"
+#endif
 
 #define TX_POLL_US      50      ///< Check for the end of a transfer this often
 #define TX_TIMEOUT_POLL 10000   ///< Polls before giving up: 500 ms
@@ -165,6 +170,86 @@ LINE_CODING linecoding =
     1       /* Changed flag */
 };
 
+/* Interfaces of the serial port: control 0, data 1 */
+#define CDC_ITF_COUNT 1     /* Alternate settings of the data interface */
+
+#ifdef CONFIG_USB_SOUND
+/*
+ * USB sound card next to the serial port: USB Audio Class 1.0, one mono
+ * 48 kHz recording stream (core/usb_sound.h). Interface 2 is the audio
+ * control, interface 3 the stream, alternate setting 1 when the PC records.
+ * Descriptor layout from the USB Device Class Definition for Audio Devices
+ * 1.0 (audio10.pdf, sections 4.3 to 4.6) and for Audio Data Formats 1.0
+ * (frmts10.pdf, section 2.2.5): https://www.usb.org/document-library/
+ * audio-device-class-spec-basic-audio-devices-v10-and-adopters-agreement
+ */
+#define AUDIO_IN_EP          0x83
+#define AUDIO_ITF_CONTROL    2
+#define AUDIO_ITF_STREAM     3
+#define AUDIO_PACKET_BYTES   (USB_SOUND_PACKET_MAX * 2)
+#define AUDIO_TERMINAL_RADIO 0x0710 /* Radio receiver, termt10.pdf 2.4 */
+#define AUDIO_TERMINAL_MIC   0x0201 /* Microphone, termt10.pdf 2.2 */
+#define AUDIO_AC_LENGTH      (9 + 12 + 9) /* Header and the two terminals */
+
+/* Interface association of the serial port, for Windows (IAD ECN) */
+static const uint8_t cdcAssociation[] =
+{
+    0x08, 0x0B, 0x00, 0x02, /* Interfaces 0 and 1 */
+    0x02, 0x02, 0x01, 0x00, /* CDC, ACM, AT commands */
+};
+
+/* Everything of the sound card, after the serial port's interfaces */
+static uint8_t audioDesc[] =
+{
+    /* Interface association: interfaces 2 and 3, audio */
+    0x08, 0x0B, AUDIO_ITF_CONTROL, 0x02, 0x01, 0x00, 0x00, 0x00,
+
+    /* Audio control interface, no endpoints */
+    0x09, USB_INTERFACE_DESCRIPTOR_TYPE, AUDIO_ITF_CONTROL, 0x00, 0x00,
+    0x01, 0x01, 0x00, 0x00,
+    /* Class header: ADC 1.00, one streaming interface */
+    0x09, 0x24, 0x01, 0x00, 0x01, LOBYTE(AUDIO_AC_LENGTH),
+    HIBYTE(AUDIO_AC_LENGTH), 0x01, AUDIO_ITF_STREAM,
+    /* Input terminal 1, mono; its type is filled in at enumeration */
+    0x0C, 0x24, 0x02, 0x01, LOBYTE(AUDIO_TERMINAL_RADIO),
+    HIBYTE(AUDIO_TERMINAL_RADIO), 0x00, 0x01, 0x00, 0x00, 0x00, 0x00,
+    /* Output terminal 2: USB streaming, from terminal 1 */
+    0x09, 0x24, 0x03, 0x02, 0x01, 0x01, 0x00, 0x01, 0x00,
+
+    /* Streaming interface, alternate 0: no bandwidth */
+    0x09, USB_INTERFACE_DESCRIPTOR_TYPE, AUDIO_ITF_STREAM, 0x00, 0x00,
+    0x01, 0x02, 0x00, 0x00,
+    /* Alternate 1: one isochronous endpoint */
+    0x09, USB_INTERFACE_DESCRIPTOR_TYPE, AUDIO_ITF_STREAM, 0x01, 0x01,
+    0x01, 0x02, 0x00, 0x00,
+    /* General: linked to terminal 2, 1 frame of delay, PCM */
+    0x07, 0x24, 0x01, 0x02, 0x01, 0x01, 0x00,
+    /* Type I format: mono, 2 bytes, 16 bits, one rate: 48000 */
+    0x0B, 0x24, 0x02, 0x01, 0x01, 0x02, 0x10, 0x01,
+    (uint8_t)(USB_SOUND_RATE), (uint8_t)(USB_SOUND_RATE >> 8),
+    (uint8_t)(USB_SOUND_RATE >> 16),
+    /* Isochronous IN endpoint, asynchronous, every frame */
+    0x09, USB_ENDPOINT_DESCRIPTOR_TYPE, AUDIO_IN_EP, 0x05,
+    LOBYTE(AUDIO_PACKET_BYTES), HIBYTE(AUDIO_PACKET_BYTES), 0x01, 0x00, 0x00,
+    /* Class endpoint: no controls */
+    0x07, 0x25, 0x01, 0x00, 0x00, 0x00, 0x00,
+};
+
+#define AUDIO_TERMINAL_TYPE_OFS (8 + 9 + 9 + 4)
+#define COMPOSITE_CFG_SIZE (USB_CDC_CONFIG_DESC_SIZ + sizeof(cdcAssociation) \
+                            + sizeof(audioDesc))
+
+static uint8_t compositeCfgDesc[COMPOSITE_CFG_SIZE];
+static int16_t audioPacket[USB_SOUND_PACKET_MAX];
+static uint8_t audioAlt;        /* Alternate setting of the stream */
+static uint8_t audioCtl[4];     /* Data of audio class requests */
+static bool audioArmed;         /* A packet waits for its frame */
+static bool composite;          /* The sound card is in the configuration */
+
+static bool audioRequest(void *pdev, USB_SETUP_REQ *req);
+static void audioSend(void *pdev);
+#endif
+
 /* USB CDC callbacks */
 static uint8_t  usbd_cdc_Init        (void  *pdev, uint8_t cfgidx);
 static uint8_t  usbd_cdc_DeInit      (void  *pdev, uint8_t cfgidx);
@@ -173,6 +258,8 @@ static uint8_t  usbd_cdc_EP0_RxReady (void *pdev);
 static uint8_t  usbd_cdc_DataIn      (void *pdev, uint8_t epnum);
 static uint8_t  usbd_cdc_DataOut     (void *pdev, uint8_t epnum);
 static uint8_t  usbd_cdc_SOF         (void *pdev);
+static uint8_t  usbd_cdc_IsoINIncomplete  (void *pdev);
+static uint8_t  usbd_cdc_IsoOUTIncomplete (void *pdev);
 static uint8_t  *USBD_cdc_GetCfgDesc (uint8_t speed, uint16_t *length);
 
 USBD_Class_cb_TypeDef USBD_CDC_cb =
@@ -185,8 +272,8 @@ USBD_Class_cb_TypeDef USBD_CDC_cb =
   usbd_cdc_DataIn,
   usbd_cdc_DataOut,
   usbd_cdc_SOF,
-  NULL,
-  NULL,
+  usbd_cdc_IsoINIncomplete,
+  usbd_cdc_IsoOUTIncomplete,
   USBD_cdc_GetCfgDesc
 };
 
@@ -279,9 +366,16 @@ static uint8_t  usbd_cdc_Init (void  *pdev, uint8_t cfgidx)
     /* Open Command IN EP */
     DCD_EP_Open(pdev, CDC_CMD_EP, CDC_CMD_PACKET_SZE, USB_OTG_EP_INT);
 
+    #ifdef CONFIG_USB_SOUND
+    audioAlt = 0;
+    audioArmed = false;
+    usbSound_setStreaming(false);
+    if (composite)
+        DCD_EP_Open(pdev, AUDIO_IN_EP, AUDIO_PACKET_BYTES, USB_OTG_EP_ISOC);
+    #endif
+
     pbuf = (uint8_t *)USBD_DeviceDesc;
-    pbuf[4] = DEVICE_CLASS_CDC;
-    pbuf[5] = DEVICE_SUBCLASS_CDC;
+    vcom_deviceClass(pbuf);
 
     /* Prepare Out endpoint to receive next packet */
     DCD_EP_PrepareRx(pdev, CDC_OUT_EP, outEnpBuffer, CDC_DATA_OUT_PACKET_SIZE);
@@ -302,6 +396,13 @@ static uint8_t  usbd_cdc_DeInit (void  *pdev, uint8_t cfgidx)
     /* Open Command IN EP */
     DCD_EP_Close(pdev,CDC_CMD_EP);
 
+    #ifdef CONFIG_USB_SOUND
+    usbSound_setStreaming(false);
+    audioAlt = 0;
+    if (composite)
+        DCD_EP_Close(pdev, AUDIO_IN_EP);
+    #endif
+
     return USBD_OK;
 }
 
@@ -309,6 +410,11 @@ static uint8_t  usbd_cdc_Setup (void  *pdev, USB_SETUP_REQ *req)
 {
   uint16_t len=USB_CDC_DESC_SIZ;
   uint8_t  *pbuf=usbd_cdc_CfgDesc + 9;
+
+    #ifdef CONFIG_USB_SOUND
+    if (audioRequest(pdev, req))
+        return USBD_OK;
+    #endif
 
     switch (req->bmRequest & USB_REQ_TYPE_MASK)
     {
@@ -357,7 +463,7 @@ static uint8_t  usbd_cdc_Setup (void  *pdev, USB_SETUP_REQ *req)
                 case USB_REQ_GET_DESCRIPTOR:
                     if( (req->wValue >> 8) == CDC_DESCRIPTOR_TYPE)
                     {
-                        pbuf = usbd_cdc_CfgDesc + 9 + (9 * USBD_ITF_MAX_NUM);
+                        pbuf = usbd_cdc_CfgDesc + 9 + (9 * CDC_ITF_COUNT);
                         len = MIN(USB_CDC_DESC_SIZ , req->wLength);
                     }
 
@@ -369,7 +475,7 @@ static uint8_t  usbd_cdc_Setup (void  *pdev, USB_SETUP_REQ *req)
                     break;
 
                 case USB_REQ_SET_INTERFACE :
-                    if ((uint8_t)(req->wValue) < USBD_ITF_MAX_NUM)
+                    if ((uint8_t)(req->wValue) < CDC_ITF_COUNT)
                     {
                         usbd_cdc_AltSet = (uint8_t)(req->wValue);
                     }
@@ -402,7 +508,18 @@ static uint8_t  usbd_cdc_EP0_RxReady (void  *pdev)
 static uint8_t  usbd_cdc_DataIn (void *pdev, uint8_t epnum)
 {
     (void) pdev;
+
+    #ifdef CONFIG_USB_SOUND
+    if (epnum == (AUDIO_IN_EP & 0x7F))
+    {
+        // Sent in its frame: queue the next one for the next frame
+        audioArmed = false;
+        audioSend(pdev);
+        return USBD_OK;
+    }
+    #else
     (void) epnum;
+    #endif
 
     txDone = true;
 
@@ -434,6 +551,31 @@ static uint8_t  usbd_cdc_DataOut (void *pdev, uint8_t epnum)
 
 static uint8_t  usbd_cdc_SOF (void *pdev)
 {
+    #ifdef CONFIG_USB_SOUND
+    // Starts the stream, and restarts it after a missed frame
+    if (!audioArmed)
+        audioSend(pdev);
+    #else
+    (void) pdev;
+    #endif
+    return USBD_OK;
+}
+
+static uint8_t  usbd_cdc_IsoINIncomplete (void *pdev)
+{
+    #ifdef CONFIG_USB_SOUND
+    // The packet missed its frame: drop it, the next SOF sends a new one
+    if (composite)
+        DCD_EP_Flush(pdev, AUDIO_IN_EP);
+    audioArmed = false;
+    #else
+    (void) pdev;
+    #endif
+    return USBD_OK;
+}
+
+static uint8_t  usbd_cdc_IsoOUTIncomplete (void *pdev)
+{
     (void) pdev;
     return USBD_OK;
 }
@@ -441,11 +583,141 @@ static uint8_t  usbd_cdc_SOF (void *pdev)
 static uint8_t  *USBD_cdc_GetCfgDesc (uint8_t speed, uint16_t *length)
 {
     (void) speed;
-    (void) length;
+
+    #ifdef CONFIG_USB_SOUND
+    // Read at enumeration: the setting decides, the next plug-in shows it
+    composite = usbSound_enabled();
+    if (composite)
+    {
+        const uint16_t type = usbSound_mic() ? AUDIO_TERMINAL_MIC :
+                                               AUDIO_TERMINAL_RADIO;
+        uint8_t *p = compositeCfgDesc;
+
+        audioDesc[AUDIO_TERMINAL_TYPE_OFS] = LOBYTE(type);
+        audioDesc[AUDIO_TERMINAL_TYPE_OFS + 1] = HIBYTE(type);
+
+        memcpy(p, usbd_cdc_CfgDesc, 9);
+        p[2] = LOBYTE(COMPOSITE_CFG_SIZE);
+        p[3] = HIBYTE(COMPOSITE_CFG_SIZE);
+        p[4] = 4;   /* Interfaces: serial 0 and 1, sound 2 and 3 */
+        p += 9;
+        memcpy(p, cdcAssociation, sizeof(cdcAssociation));
+        p += sizeof(cdcAssociation);
+        memcpy(p, usbd_cdc_CfgDesc + 9, USB_CDC_CONFIG_DESC_SIZ - 9);
+        p += USB_CDC_CONFIG_DESC_SIZ - 9;
+        memcpy(p, audioDesc, sizeof(audioDesc));
+
+        *length = COMPOSITE_CFG_SIZE;
+        return compositeCfgDesc;
+    }
+    #endif
 
     *length = sizeof (usbd_cdc_CfgDesc);
     return usbd_cdc_CfgDesc;
 }
+
+void vcom_deviceClass(uint8_t *desc)
+{
+    if (USB_OTG_dev.dev.class_cb != &USBD_CDC_cb)
+        return;
+
+    #ifdef CONFIG_USB_SOUND
+    if (usbSound_enabled())
+    {
+        desc[4] = 0xEF; /* Miscellaneous: interface associations */
+        desc[5] = 0x02;
+        desc[6] = 0x01;
+        return;
+    }
+    #endif
+
+    desc[4] = DEVICE_CLASS_CDC;
+    desc[5] = DEVICE_SUBCLASS_CDC;
+    desc[6] = 0x00;
+}
+
+#ifdef CONFIG_USB_SOUND
+/*
+ * Requests to the sound card's interfaces or its endpoint. Returns false
+ * for the serial port's.
+ */
+static bool audioRequest(void *pdev, USB_SETUP_REQ *req)
+{
+    const uint8_t recipient = req->bmRequest & 0x1F;
+    const uint8_t index = LOBYTE(req->wIndex);
+    const bool toInterface = (recipient == USB_REQ_RECIPIENT_INTERFACE)
+                          && (index >= AUDIO_ITF_CONTROL);
+    const bool toEndpoint = (recipient == USB_REQ_RECIPIENT_ENDPOINT)
+                         && (index == AUDIO_IN_EP);
+
+    if (!composite || (!toInterface && !toEndpoint))
+        return false;
+
+    if ((req->bmRequest & USB_REQ_TYPE_MASK) == USB_REQ_TYPE_CLASS)
+    {
+        // No controls: SET_CUR of the rate is taken and ignored, a GET
+        // reads the one rate
+        const uint16_t len = MIN(req->wLength, sizeof(audioCtl));
+        if (req->wLength == 0)
+            return true;
+        if (req->bmRequest & 0x80)
+        {
+            audioCtl[0] = (uint8_t)(USB_SOUND_RATE);
+            audioCtl[1] = (uint8_t)(USB_SOUND_RATE >> 8);
+            audioCtl[2] = (uint8_t)(USB_SOUND_RATE >> 16);
+            audioCtl[3] = 0;
+            USBD_CtlSendData(pdev, audioCtl, len);
+        }
+        else
+        {
+            USBD_CtlPrepareRx(pdev, audioCtl, len);
+        }
+        return true;
+    }
+
+    switch (req->bRequest)
+    {
+        case USB_REQ_GET_INTERFACE:
+            USBD_CtlSendData(pdev, &audioAlt, 1);
+            break;
+
+        case USB_REQ_SET_INTERFACE:
+            if ((index == AUDIO_ITF_STREAM) && (req->wValue <= 1))
+            {
+                audioAlt = (uint8_t) req->wValue;
+                usbSound_setStreaming(audioAlt == 1);
+                if (audioAlt == 0)
+                {
+                    DCD_EP_Flush(pdev, AUDIO_IN_EP);
+                    audioArmed = false;
+                }
+            }
+            else if ((index != AUDIO_ITF_CONTROL) || (req->wValue != 0))
+            {
+                USBD_CtlError(pdev, req);
+            }
+            break;
+
+        default:
+            break;
+    }
+
+    return true;
+}
+
+/*
+ * Queue the next packet of the stream, for the next frame.
+ */
+static void audioSend(void *pdev)
+{
+    if (!composite || (audioAlt != 1))
+        return;
+
+    const size_t n = usbSound_packet(audioPacket);
+    DCD_EP_Tx(pdev, AUDIO_IN_EP, (uint8_t *) audioPacket, n * 2);
+    audioArmed = true;
+}
+#endif
 
 static uint16_t VCP_Ctrl (uint32_t Cmd, uint8_t* Buf, uint32_t Len)
 {

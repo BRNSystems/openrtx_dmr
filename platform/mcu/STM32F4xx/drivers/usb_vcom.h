@@ -28,6 +28,15 @@ extern "C" {
 int vcom_init();
 
 /**
+ * Fill in the class bytes of the device descriptor for the serial port's
+ * configuration: a composite device when the USB sound card is shown, so
+ * that the interface associations are read. Leaves another class's alone.
+ *
+ * @param desc: the device descriptor.
+ */
+void vcom_deviceClass(uint8_t *desc);
+
+/**
 * Write a block of data. This function blocks until all data have been sent.
 * Thread safe: a block is never mixed with another thread's.
 * \param buffer buffer where take data to write.

@@ -31,6 +31,7 @@
 #include "usbd_req.h"
 #include "usbd_conf.h"
 #include "usb_regs.h"
+#include "usb_vcom.h"
 
 #define USBD_VID                        0x0483
 #define USBD_PID                        0x5740
@@ -123,6 +124,7 @@ __ALIGN_BEGIN uint8_t USBD_LangIDDesc[USB_SIZ_STRING_LANGID] __ALIGN_END =
 uint8_t *  USBD_USR_DeviceDescriptor( uint8_t speed , uint16_t *length)
 {
   (void) speed;
+  vcom_deviceClass(USBD_DeviceDesc);
   *length = sizeof(USBD_DeviceDesc);
   return USBD_DeviceDesc;
 }

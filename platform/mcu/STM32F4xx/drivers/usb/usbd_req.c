@@ -240,6 +240,24 @@ USBD_Status  USBD_StdEPReq (USB_OTG_CORE_HANDLE  *pdev, USB_SETUP_REQ  *req)
   USBD_Status ret = USBD_OK; 
   
   ep_addr  = LOBYTE(req->wIndex);   
+
+  /* OpenRTX: a class request to an endpoint (the USB sound card's
+     sampling rate) is the class's: its bRequest values overlap the
+     standard ones, SET_CUR is CLEAR_FEATURE's 0x01 */
+  if ((req->bmRequest & USB_REQ_TYPE_MASK) == USB_REQ_TYPE_CLASS)
+  {
+    if (pdev->dev.device_status != USB_OTG_CONFIGURED)
+    {
+      USBD_CtlError(pdev , req);
+      return ret;
+    }
+    pdev->dev.class_cb->Setup (pdev, req);
+    if (req->wLength == 0)
+    {
+      USBD_CtlSendStatus(pdev);
+    }
+    return ret;
+  }
   
   switch (req->bRequest) 
   {
