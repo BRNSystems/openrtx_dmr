@@ -108,6 +108,13 @@
 #ifdef CONFIG_FILE_BROWSER
 #include "core/fs.h"
 #endif
+#ifdef CONFIG_OOK
+#include <errno.h>
+#include "core/ook_presets.h"
+#endif
+#if defined(CONFIG_POCSAG) && defined(CONFIG_DATA_RX)
+#include "core/pocsag_rx.h"
+#endif
 #ifdef CONFIG_SCREENSHOT
 #include "core/screenshot.h"
 #endif
@@ -569,6 +576,10 @@ const char *settings_pocsag_items[] =
     "Baud Rate",
     "Message",
     "Own RIC",
+#ifdef CONFIG_DATA_RX
+    "RIC filter",
+    "Received",
+#endif
 #ifdef CONFIG_TX_FREQ_SHIFT
     "TX shift",
 #endif
@@ -576,14 +587,6 @@ const char *settings_pocsag_items[] =
 #endif
 
 #ifdef CONFIG_OOK
-const char *settings_ook_items[] =
-{
-    "Remote 1",
-    "Remote 2",
-    "Remote 3",
-    "Remote 4",
-};
-
 const char *ook_profile_edit_items[] =
 {
     "Name",
@@ -594,6 +597,7 @@ const char *ook_profile_edit_items[] =
     "Pulse us",
     "Repeats",
     "Save Profile",
+    "Delete",
 };
 #endif
 
@@ -926,8 +930,6 @@ const uint8_t settings_pocsag_num = sizeof(settings_pocsag_items) /
                                     sizeof(settings_pocsag_items[0]);
 #endif
 #ifdef CONFIG_OOK
-const uint8_t settings_ook_num = sizeof(settings_ook_items) /
-                                 sizeof(settings_ook_items[0]);
 const uint8_t ook_profile_edit_num = sizeof(ook_profile_edit_items) /
                                      sizeof(ook_profile_edit_items[0]);
 #endif
@@ -1483,13 +1485,72 @@ static void _ui_channelEditSave(bool *sync_rtx)
 #endif
 
 #ifdef CONFIG_OOK
-static bool _ui_ookProfileValid(const struct ook_remote_profile *profile)
+static const struct ook_remote_profile ookNewPreset = {
+    .name = "",
+    .code = 0U,
+    .pulse_us = 350U,
+    .repeats = 5U,
+    .protocol = OOK_PROTOCOL_EV1527,
+    .argument = 0U,
+    .extra = 0U,
+    .configured = true,
+};
+
+/*
+ * Make the selected preset of the list the one PTT sends.
+ */
+static void _ui_ookActivate(void)
 {
-    // OpMode_OOK allocates OOK_MAX_PULSES_PER_FRAME pulses per repeat
-    return (profile->repeats <= OOK_MAX_REPEATS) &&
-           ook_validate((enum ook_protocol)profile->protocol, profile->code,
-                        profile->argument, profile->extra, profile->pulse_us,
-                        profile->repeats);
+    const struct ookPresets *list = &ui_state.ook_presets;
+    const uint8_t selected = state.settings.ook_selected_profile;
+
+    ookPresets_setActive((selected < list->count) ? &list->preset[selected]
+                                                  : NULL);
+}
+
+/*
+ * Store the preset being edited in the list and the file, and select it.
+ */
+static int _ui_ookSave(void)
+{
+    struct ookPresets *list = &ui_state.ook_presets;
+    const uint8_t index = ui_state.edit_ook_profile_index;
+
+    if (!ookPresets_valid(&ui_state.edit_ook_profile))
+        return -EINVAL;
+
+    ui_state.edit_ook_profile.configured = true;
+    if (index < list->count) {
+        list->preset[index] = ui_state.edit_ook_profile;
+    } else {
+        const int ret = ookPresets_append(list, &ui_state.edit_ook_profile);
+        if (ret < 0)
+            return ret;
+    }
+
+    state.settings.ook_selected_profile = index;
+    _ui_ookActivate();
+    return ookPresets_save(list);
+}
+
+/*
+ * Remove the preset being edited from the list and the file.
+ */
+static int _ui_ookDelete(void)
+{
+    struct ookPresets *list = &ui_state.ook_presets;
+    const uint8_t index = ui_state.edit_ook_profile_index;
+
+    if (index >= list->count)
+        return -ENOENT;
+
+    ookPresets_remove(list, index);
+    if (state.settings.ook_selected_profile > index)
+        state.settings.ook_selected_profile--;
+    else if (state.settings.ook_selected_profile == index)
+        state.settings.ook_selected_profile = 0U;
+    _ui_ookActivate();
+    return ookPresets_save(list);
 }
 #endif
 
@@ -4744,6 +4805,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #endif
 #ifdef CONFIG_OOK
                         case S_OOK:
+                            // The presets are read again: the file may
+                            // have changed on the computer
+                            ookPresets_load(&ui_state.ook_presets, NULL);
+                            _ui_ookActivate();
                             state.ui_screen = SETTINGS_OOK;
                             break;
 #endif
@@ -5855,7 +5920,23 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                                            sync_rtx);
                     }
 #endif
-                } else if (msg.keys & KEY_ENTER) {
+                }
+#ifdef CONFIG_DATA_RX
+                else if ((msg.keys & KEY_ENTER) &&
+                         (ui_state.menu_selected == POCSAG_RIC_FILTER)) {
+                    state.settings.pocsagRicFilter =
+                        (state.settings.pocsagRicFilter + 1U) %
+                        POCSAG_RIC_FILTERS;
+                    // The file may have changed on the computer
+                    pocsagRx_loadRics(NULL);
+                } else if ((msg.keys & KEY_ENTER) &&
+                           (ui_state.menu_selected == POCSAG_RECEIVED)) {
+                    pocsagRx_loadRics(NULL);
+                    ui_state.menu_selected = 0U;
+                    state.ui_screen = SETTINGS_POCSAG_LOG;
+                }
+#endif
+                else if (msg.keys & KEY_ENTER) {
                     ui_state.edit_mode = true;
                     if (ui_state.menu_selected == POCSAG_TEXT) {
                         ui_state.edit_pocsag_text = true;
@@ -5885,6 +5966,23 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                     _ui_menuBack(MENU_SETTINGS);
                 }
                 break;
+#endif
+#if defined(CONFIG_POCSAG) && defined(CONFIG_DATA_RX)
+            case SETTINGS_POCSAG_LOG: {
+                // Newest page first
+                const uint8_t pages = (uint8_t)pocsagRx_pageCount();
+                if ((msg.keys & KEY_UP || msg.keys & KNOB_LEFT) &&
+                    (pages > 0U))
+                    _ui_menuUp(pages);
+                else if ((msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT) &&
+                         (pages > 0U))
+                    _ui_menuDown(pages);
+                else if (msg.keys & KEY_ESC) {
+                    state.ui_screen = SETTINGS_POCSAG;
+                    ui_state.menu_selected = POCSAG_RECEIVED;
+                }
+                break;
+            }
 #endif
 #ifdef CONFIG_CW
             case SETTINGS_CW:
@@ -5946,24 +6044,37 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 break;
 #endif
 #ifdef CONFIG_OOK
-            case SETTINGS_OOK:
+            case SETTINGS_OOK: {
+                // The presets, then New preset
+                const uint8_t ookEntries =
+                    (uint8_t)(ui_state.ook_presets.count + 1U);
                 if (msg.keys & KEY_UP || msg.keys & KNOB_LEFT)
-                    _ui_menuUp(settings_ook_num);
+                    _ui_menuUp(ookEntries);
                 else if (msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT)
-                    _ui_menuDown(settings_ook_num);
+                    _ui_menuDown(ookEntries);
                 else if (msg.keys & KEY_ENTER) {
-                    ui_state.edit_ook_profile_index = ui_state.menu_selected;
+                    const uint8_t index = ui_state.menu_selected;
+                    if ((index >= ui_state.ook_presets.count) &&
+                        (index >= OOK_PRESETS_MAX)) {
+                        vp_announceError(vpqInit);
+                        break;
+                    }
+                    ui_state.edit_ook_profile_index = index;
                     ui_state.edit_ook_profile =
-                        state.settings.ook_profiles[ui_state.menu_selected];
+                        (index < ui_state.ook_presets.count)
+                            ? ui_state.ook_presets.preset[index]
+                            : ookNewPreset;
                     ui_state.menu_selected = 0U;
                     ui_state.edit_mode = false;
                     ui_state.edit_ook_name = false;
                     ui_state.edit_ook_number_active = false;
                     state.ui_screen = SETTINGS_OOK_PROFILE;
                 } else if (msg.keys & KEY_ESC) {
+                    ookPresets_free(&ui_state.ook_presets);
                     _ui_menuBack(MENU_SETTINGS);
                 }
                 break;
+            }
 
             case SETTINGS_OOK_PROFILE:
                 if (ui_state.edit_ook_name) {
@@ -6081,22 +6192,23 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 } else if (msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT) {
                     _ui_menuDown(ook_profile_edit_num);
                 } else if (msg.keys & KEY_ENTER) {
-                    if (ui_state.menu_selected == OOK_PROFILE_SAVE) {
-                        if (!_ui_ookProfileValid(&ui_state.edit_ook_profile) ||
-                            (ui_state.edit_ook_profile.name[0] == '\0')) {
+                    if ((ui_state.menu_selected == OOK_PROFILE_SAVE) ||
+                        (ui_state.menu_selected == OOK_PROFILE_DELETE)) {
+                        const int ret =
+                            (ui_state.menu_selected == OOK_PROFILE_SAVE)
+                                ? _ui_ookSave()
+                                : _ui_ookDelete();
+                        if (ret < 0) {
                             vp_announceError(vpqInit);
                             break;
                         }
-                        state.settings.ook_profiles[
-                            ui_state.edit_ook_profile_index] =
-                                ui_state.edit_ook_profile;
-                        state.settings.ook_profiles[
-                            ui_state.edit_ook_profile_index].configured = true;
-                        state.settings.ook_selected_profile =
-                            ui_state.edit_ook_profile_index;
                         state.ui_screen = SETTINGS_OOK;
                         ui_state.menu_selected =
                             ui_state.edit_ook_profile_index;
+                        if (ui_state.menu_selected >
+                            ui_state.ook_presets.count)
+                            ui_state.menu_selected =
+                                (uint8_t)ui_state.ook_presets.count;
                     } else if (ui_state.menu_selected == OOK_PROFILE_NAME) {
                         memset(ui_state.new_channel_name, 0,
                                sizeof(ui_state.new_channel_name));
@@ -7063,6 +7175,11 @@ bool ui_updateGUI()
         case SETTINGS_POCSAG:
             _ui_drawSettingsPOCSAG(&ui_state);
             break;
+#ifdef CONFIG_DATA_RX
+        case SETTINGS_POCSAG_LOG:
+            _ui_drawPOCSAGLog(&ui_state);
+            break;
+#endif
 #endif
 #ifdef CONFIG_OOK
         case SETTINGS_OOK:
