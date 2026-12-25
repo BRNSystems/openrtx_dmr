@@ -285,6 +285,8 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_REC_HANG] = NUM("rec_hang", 0, REC_HANGS - 1),
     [SETTING_REC_MIN_FREE] = NUM("rec_min_free", 0, REC_MIN_FREES - 1),
     [SETTING_TX_LOW_TRIM] = NUM("tx_low_trim", TX_LOW_TRIM_MIN, TX_LOW_TRIM_MAX),
+    [SETTING_KEY_F1] = NUM("key_f1", 0, KEY_ACTIONS - 1),
+    [SETTING_KEY_F1_LONG] = NUM("key_f1_long", 0, KEY_ACTIONS - 1),
 };
 // clang-format on
 
@@ -650,6 +652,10 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->recCommit;
         case SETTING_REC_HANG:
             return s->recHang;
+        case SETTING_KEY_F1:
+            return s->keyF1Short;
+        case SETTING_KEY_F1_LONG:
+            return s->keyF1Long;
         default:
             return s->recMinFree;
     }
@@ -1034,6 +1040,12 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         case SETTING_REC_HANG:
             s->recHang = v;
             break;
+        case SETTING_KEY_F1:
+            s->keyF1Short = v;
+            break;
+        case SETTING_KEY_F1_LONG:
+            s->keyF1Long = v;
+            break;
         default:
             s->recMinFree = v;
             break;
@@ -1197,6 +1209,7 @@ static const struct {
     { "fox_", SECTION_FOX },       { "log_", SECTION_LOG },
     { "event_log", SECTION_LOG },  { "csv_", SECTION_STORAGE },
     { "usb_", SECTION_STORAGE },   { "rec_", SECTION_RECORDER },
+    { "key_", SECTION_UI },
 };
 
 uint8_t settings_section(const uint16_t id)

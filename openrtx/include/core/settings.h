@@ -276,6 +276,8 @@ typedef struct
             recMinFree     : 2,          // enum recMinFree
             _reservedRc3   : 4;
     int8_t  txLowTrim;                   // APC units added below 50 mW
+    uint8_t keyF1Short     : 4,          // enum keyAction, short F1
+            keyF1Long      : 4;          // enum keyAction, long F1
 }
 __attribute__((packed)) settings_t;
 
@@ -388,6 +390,28 @@ enum recMinFree
     REC_MIN_FREE_1M,
     REC_MIN_FREE_4M,
     REC_MIN_FREES,
+};
+
+/**
+ * Action of the side button F1 on the main screens, short or long press.
+ * An action the target is built without does nothing.
+ */
+enum keyAction
+{
+    KEY_ACTION_DEFAULT = 0, ///< Voice prompt replay, summary or messages.
+    KEY_ACTION_NONE,        ///< Nothing.
+    KEY_ACTION_SCAN,        ///< Start or stop a scan, as '*'.
+    KEY_ACTION_AB,          ///< Swap the A and B sides, as MONI+'*'.
+    KEY_ACTION_DUAL,        ///< Dual watch on or off, as MONI+'#'.
+    KEY_ACTION_SCOPE,       ///< Open the band scope.
+    KEY_ACTION_RECORDER,    ///< Open the voice recorder.
+    KEY_ACTION_POWER,       ///< Next TX power, as MONI+6.
+    KEY_ACTION_MODE,        ///< Next radio mode, as MONI+5.
+    KEY_ACTION_BANDWIDTH,   ///< FM bandwidth, as MONI+4.
+    KEY_ACTION_LOCK,        ///< Keypad lock, as MONI+9.
+    KEY_ACTION_MACRO,       ///< Open the Macro Menu latched.
+    KEY_ACTION_VOICE,       ///< Replay the last voice prompt.
+    KEY_ACTIONS,            ///< Number of actions.
 };
 
 /**
@@ -599,6 +623,8 @@ static const settings_t default_settings =
     REC_MIN_FREE_256K,            // Recording stops below 256 KB free
     0,                            // not used
     0,                            // Levels below 50 mW as estimated
+    KEY_ACTION_DEFAULT,           // Short F1 as before
+    KEY_ACTION_DEFAULT,           // Long F1 as before
 };
 
 #endif /* SETTINGS_H */

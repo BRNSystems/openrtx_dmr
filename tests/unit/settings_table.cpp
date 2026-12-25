@@ -194,6 +194,8 @@ static const char *const NAMES[] = {
     "rec_hang",
     "rec_min_free",
     "tx_low_trim",
+    "key_f1",
+    "key_f1_long",
 };
 
 static bool isNumber(const struct settingInfo *info)
