@@ -500,6 +500,39 @@ static int saveContact(struct msgView *v)
     return ret;
 }
 
+/*
+ * Save the contact edited and go back to the contacts, or tell what to
+ * correct and select its row.
+ */
+static void saveKey(ui_state_t *ui_state)
+{
+    struct msgView *v = ui_state->msg;
+
+    if (v->edit.name[0] == '\0') {
+        v->notice = currentLanguage->msgNameNeeded;
+        ui_state->menu_selected = EDIT_NAME;
+        return;
+    }
+
+    const int ret = saveContact(v);
+    if (ret == -EINVAL) {
+        v->notice = currentLanguage->msgCheckAddress;
+        ui_state->menu_selected = EDIT_ADDRESS;
+        return;
+    }
+    if (ret < 0) {
+        v->notice = currentLanguage->error;
+        return;
+    }
+
+    // On the contact saved: a new one is the last
+    v->notice = currentLanguage->msgSaved;
+    ui_state->menu_selected = (v->editIndex >= 0) ?
+                                  (uint8_t)v->editIndex :
+                                  (uint8_t)(v->contacts.count - 1U);
+    state.ui_screen = MSG_CONTACTS;
+}
+
 static void typeField(ui_state_t *ui_state, const uint8_t field)
 {
     struct msgView *v = ui_state->msg;
@@ -562,13 +595,7 @@ static void editKey(ui_state_t *ui_state, const kbd_msg_t msg)
                 stepMode(&v->edit, true);
                 break;
             default:
-                if (saveContact(v) < 0) {
-                    v->notice = currentLanguage->error;
-                    return;
-                }
-                v->notice = currentLanguage->msgSaved;
-                ui_state->menu_selected = 0U;
-                state.ui_screen = MSG_CONTACTS;
+                saveKey(ui_state);
                 break;
         }
     } else if (msg.keys & KEY_ESC) {
@@ -979,9 +1006,11 @@ static void confirmed(ui_state_t *ui_state, bool *sync_rtx)
             break;
         case CONFIRM_DELETE:
             msgContacts_remove(&v->contacts, v->contact);
-            if (msgContacts_save(&v->contacts) < 0)
-                v->notice = currentLanguage->error;
-            ui_state->menu_selected = 0U;
+            v->notice = (msgContacts_save(&v->contacts) == 0) ?
+                            currentLanguage->msgDeleted :
+                            currentLanguage->error;
+            // On the contact that took its row
+            ui_state->menu_selected = v->contact;
             state.ui_screen = MSG_CONTACTS;
             break;
 #ifdef CONFIG_SSTV

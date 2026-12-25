@@ -193,6 +193,9 @@ typedef struct
     const char* msgRxOnly;
     const char* msgNeedsDmr;
     const char* msgBadDtmf;
+    const char* msgNameNeeded;
+    const char* msgCheckAddress;
+    const char* msgDeleted;
 }
 stringsTable_t;
 

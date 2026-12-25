@@ -188,5 +188,8 @@ const stringsTable_t spanishStrings =
     .msgRxOnly         = "Canal solo RX",
     .msgNeedsDmr       = "Sintonice un canal DMR",
     .msgBadDtmf        = "Solo 0-9 * # A-D",
+    .msgNameNeeded     = "Escriba un nombre",
+    .msgCheckAddress   = "Revise la dirección",
+    .msgDeleted        = "Borrado",
 };
 #endif  // SPANISHSTRINGS_H

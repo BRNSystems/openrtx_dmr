@@ -188,5 +188,8 @@ const stringsTable_t englishStrings =
     .msgRxOnly         = "Channel is RX only",
     .msgNeedsDmr       = "Tune a DMR channel",
     .msgBadDtmf        = "Only 0-9 * # A-D",
+    .msgNameNeeded     = "Enter a name",
+    .msgCheckAddress   = "Check the address",
+    .msgDeleted        = "Deleted",
 };
 #endif  // ENGLISHSTRINGS_H
