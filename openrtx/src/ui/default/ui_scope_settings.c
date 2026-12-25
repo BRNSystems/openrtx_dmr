@@ -24,7 +24,7 @@
 static const char *items[] = {
 #ifdef CONFIG_BAND_SCOPE
     "Scope step", "Scope bins", "Waterfall",  "Band edge", "Settle",
-    "1st RSSI",   "Peak fall",  "Bar top",
+    "1st RSSI",   "Peak fall",  "Bar top",    "Peaks",
 #endif
 #ifdef CONFIG_FOX_HUNT
     "Fox beep",   "Fox pitch",  "Fox volume", "Fox top",   "Fox period",
@@ -89,6 +89,8 @@ static uint8_t valueOf(const settings_t *s, const uint8_t item)
             return s->scopeDecay;
         case SC_RANGE:
             return s->scopeRange;
+        case SC_PEAKS_OFF:
+            return s->scopePeaksOff;
 #endif
 #ifdef CONFIG_FOX_HUNT
         case SC_FOX_BEEP:
@@ -134,6 +136,9 @@ static void setValue(settings_t *s, const uint8_t item, const uint8_t value)
             break;
         case SC_RANGE:
             s->scopeRange = value;
+            break;
+        case SC_PEAKS_OFF:
+            s->scopePeaksOff = value;
             break;
 #endif
 #ifdef CONFIG_FOX_HUNT
@@ -215,6 +220,9 @@ static void printScope(char *buf, const uint8_t max_len, const uint8_t item,
             break;
         case SC_KEEP_FIRST:
             printOnOff(buf, max_len, value, "Drop", "Keep");
+            break;
+        case SC_PEAKS_OFF:
+            printOnOff(buf, max_len, value, "Shown", "Off");
             break;
         case SC_DECAY:
             if (scope_decayDb(value) == 0)
