@@ -5,7 +5,9 @@
  */
 
 #include "core/audio_path.h"
+#include "core/trace.h"
 #include <map>
+#include <pthread.h>
 #include <set>
 
 /**
@@ -99,9 +101,32 @@ static std::set< int >        activePaths;      // IDs of currently active paths
 static std::map< int, Route > routes;           // Route data of currently active paths.
 static int                    pathCounter = 1;  // Counter for path ID generation.
 
+/*
+ * The tables are shared by every thread that requests a path (rtx, UI,
+ * recorder) and by the audio threads that check one: one at a time.
+ */
+static pthread_mutex_t pathMutex = PTHREAD_MUTEX_INITIALIZER;
 
-pathId audioPath_request(enum AudioSource source, enum AudioSink sink,
-                         enum AudioPriority prio)
+/*
+ * Holds pathMutex for the scope it is declared in.
+ */
+class PathLock
+{
+public:
+    PathLock()
+    {
+        pthread_mutex_lock(&pathMutex);
+    }
+
+    ~PathLock()
+    {
+        pthread_mutex_unlock(&pathMutex);
+    }
+};
+
+
+static pathId requestPath(enum AudioSource source, enum AudioSink sink,
+                          enum AudioPriority prio)
 {
     const Path path(source, sink, prio);
     if (!path.isValid())
@@ -146,8 +171,19 @@ pathId audioPath_request(enum AudioSource source, enum AudioSink sink,
     return newPathId;
 }
 
+pathId audioPath_request(enum AudioSource source, enum AudioSink sink,
+                         enum AudioPriority prio)
+{
+    PathLock lock;
+    const pathId id = requestPath(source, sink, prio);
+
+    trace_event("path %d: %u>%u p%u", (int) id, source, sink, prio);
+    return id;
+}
+
 pathInfo_t audioPath_getInfo(const pathId id)
 {
+    PathLock lock;
     pathInfo_t info = {0, 0, 0, 0};
 
     const auto it = routes.find(id);
@@ -170,6 +206,7 @@ pathInfo_t audioPath_getInfo(const pathId id)
 
 enum PathStatus audioPath_getStatus(const pathId id)
 {
+    PathLock lock;
     const auto it = routes.find(id);
 
     if(it == routes.end())
@@ -183,9 +220,12 @@ enum PathStatus audioPath_getStatus(const pathId id)
 
 void audioPath_release(const pathId id)
 {
+    PathLock lock;
     auto it = routes.find(id);
     if(it == routes.end())  // Does not exists
         return;
+
+    trace_event("path %d released", (int) id);
 
     Route routeToRemove = it->second;
     routes.erase(it);
