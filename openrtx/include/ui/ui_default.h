@@ -208,6 +208,9 @@ enum menuItems
     M_BANK = 0,
     M_CHANNEL,
     M_CONTACTS,
+#ifdef CONFIG_SMS_HISTORY
+    M_MESSAGES,
+#endif
 #ifdef CONFIG_GPS
     M_GPS,
 #endif

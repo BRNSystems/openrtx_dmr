@@ -319,6 +319,9 @@ const char *menu_items[] =
     "Banks",
     "Channels",
     "Contacts",
+#ifdef CONFIG_SMS_HISTORY
+    "Messages",
+#endif
 #ifdef CONFIG_GPS
     "GPS",
 #endif
@@ -4696,6 +4699,12 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             _ui_cpsListOpen(CPS_KIND_CONTACT);
 #endif
                             break;
+#ifdef CONFIG_SMS_HISTORY
+                        case M_MESSAGES:
+                            // Also F1 held on a main screen
+                            state.ui_screen = SMS_MENU;
+                            break;
+#endif
 #ifdef CONFIG_GPS
                         case M_GPS:
                             state.ui_screen = MENU_GPS;
