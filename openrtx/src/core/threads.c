@@ -52,6 +52,12 @@ static rtxStatus_t rtx_cfg;
 #define FORCE_POWER_OFF_HOLD_MS 3000
 #endif
 
+/*
+ * Readings of the power switch, 5 ms apart, that must say off before the
+ * radio turns off: 100 ms.
+ */
+#define POWER_OFF_READINGS 20
+
 #ifdef CONFIG_FLASH_FS
 #include "core/log.h"
 #ifdef CONFIG_EVENT_LOG
@@ -348,6 +354,7 @@ void *main_thread(void *arg)
 
     long long time = 0;
     long long lastBeat = 0;
+    uint8_t offReadings = 0;
 
     #if defined(CONFIG_GPS)
     const struct gpsDevice *gps = platform_initGps();
@@ -365,14 +372,28 @@ void *main_thread(void *arg)
 
         trace_alive(TRACE_MAIN);
 
-        // Check if power off is requested
-        pthread_mutex_lock(&state_mutex);
+        // Check if power off is requested: for POWER_OFF_READINGS in a
+        // row, so that one bad reading does not turn the radio off
         if(platform_pwrButtonStatus() == false)
         {
-            state.devStatus = SHUTDOWN;
-            trace_event("power off, vbat %u mV", platform_getVbat());
+            offReadings++;
+            if(offReadings == 1)
+                trace_event("power off? vbat %u mV", platform_getVbat());
         }
-        pthread_mutex_unlock(&state_mutex);
+        else
+        {
+            if(offReadings > 0)
+                trace_event("power on again, %u off", offReadings);
+            offReadings = 0;
+        }
+
+        if(offReadings >= POWER_OFF_READINGS)
+        {
+            trace_event("power off, vbat %u mV", platform_getVbat());
+            pthread_mutex_lock(&state_mutex);
+            state.devStatus = SHUTDOWN;
+            pthread_mutex_unlock(&state_mutex);
+        }
 
         // Heartbeat of the trace, once a second
         if((time - lastBeat) >= 1000)
