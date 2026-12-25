@@ -3161,9 +3161,10 @@ def current_seen(lines: list[str], section: str) -> bool:
 def config_set_line(text: str, name: str, value: str) -> str:
     """Set 'key' (any section) or 'section.key' in the INI text, adding the
     key at the end of its section, or the section, when missing. Values
-    with spaces, quotes or ';' are quoted."""
+    with spaces, quotes or ';' are quoted, unless already in quotes."""
     section, _, key = name.rpartition(".")
-    if any(c in value for c in ' ;"\\') or value == "":
+    quoted = len(value) >= 2 and value[0] == '"' and value[-1] == '"'
+    if not quoted and (any(c in value for c in ' ;"\\') or value == ""):
         value = '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
     lines = text.split("\n")
     current = None

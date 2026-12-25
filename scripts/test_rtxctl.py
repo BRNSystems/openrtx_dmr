@@ -1688,5 +1688,17 @@ class KissBridgeTest(unittest.TestCase):
                          ("0.0.0.0", 9000))
 
 
+
+class ConfigSet(unittest.TestCase):
+    TEXT = '[pocsag]\npocsag_text = "test" ; text\n'
+
+    def test_quotes_a_value_with_spaces(self):
+        out = rtxctl.config_set_line(self.TEXT, "pocsag_text", "A B")
+        self.assertIn('pocsag_text = "A B" ; text', out)
+
+    def test_keeps_a_quoted_value(self):
+        out = rtxctl.config_set_line(self.TEXT, "pocsag_text", '"A B"')
+        self.assertIn('pocsag_text = "A B" ; text', out)
+
 if __name__ == "__main__":
     unittest.main()
