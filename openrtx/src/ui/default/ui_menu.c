@@ -1772,9 +1772,13 @@ void _ui_drawSmsRead(ui_state_t *ui_state)
                     _ui_msgPeerName(ui_state, entry, address));
 
     // The text from below the sender line: its first line rises above line 2
+    const uint16_t right = CONFIG_SCREEN_WIDTH - layout.horizontal_pad;
+    char text[SMS_HISTORY_TEXT_SIZE];
+    gfx_wrapWords(layout.message_font, entry->text, text, sizeof(text),
+                  right - layout.line2_pos.x);
     gfx_printBufferClipped(layout.line2_pos, layout.message_font,
-                           TEXT_ALIGN_LEFT, theme_color(THEME_TEXT), entry->text,
-                           CONFIG_SCREEN_WIDTH - layout.horizontal_pad,
+                           TEXT_ALIGN_LEFT, theme_color(THEME_TEXT), text,
+                           right,
                            layout.line1_pos.y + 1,
                            CONFIG_SCREEN_HEIGHT - layout.bottom_h);
 
