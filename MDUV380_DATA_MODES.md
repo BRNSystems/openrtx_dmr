@@ -401,6 +401,11 @@ points come from this radio's factory low-power calibration with GDCKO's
 VHF/UHF fractions; they are nominal until checked with a dummy load and power
 meter.
 
+Below 50 mW (2026-12-25): Min, 1, 5, 10 and 25 mW come first in the
+cycle. They are estimates (fractions of the 50 mW power control, plus
+Settings → Radio → Low pwr trim); Min sets the power control to zero. See
+[docs/specs/tx-power-low.md](docs/specs/tx-power-low.md).
+
 ## PC Codeplug Editor
 
 `scripts/rtxc_editor.py` is a standalone Tk editor for OpenRTX `.rtxc` files:
