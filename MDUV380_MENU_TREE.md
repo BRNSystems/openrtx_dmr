@@ -171,6 +171,7 @@ Settings
 |   |-- Step
 |   |-- TX Power Level              [CONFIG_MASTER_TX_POWER]
 |   |-- Custom APC                  [CONFIG_MASTER_TX_POWER]
+|   |-- Low pwr trim                [CONFIG_MASTER_TX_POWER]
 |   |-- Pulse PA Hold               [CONFIG_OOK or CONFIG_CW]
 |   `-- Pulse PA Lead               [CONFIG_OOK or CONFIG_CW]
 |-- RTTY                            [CONFIG_RTTY]
@@ -232,8 +233,9 @@ never during TX, and again at power-off; see
 | Offset | Frequency | TX offset from RX; Enter applies it if TX stays in band |
 | Direction | + / − | Swaps the offset sign |
 | Step | Frequency steps | VFO tuning step |
-| TX Power Level | 50 mW … 5 W (10 W on the Plus), `+W-` | Master level, caps every channel's power |
+| TX Power Level | Min, 1, 5, 10, 25, 50 mW … 5 W (10 W on the Plus), `+W-` | Master level, caps every channel's power. Below 50 mW the levels are estimates ([tx-power-low.md](docs/specs/tx-power-low.md)); Min is the PA unbiased |
 | Custom APC | 0–4095 | APC DAC value used by the `+W-` level; # changes it in steps of 100 instead of 10 |
+| Low pwr trim | -8 … +8 | Power-control steps added to the 25, 10, 5 and 1 mW levels once measured |
 | Pulse PA Hold | Off / On | Off: PA and APC switch together per pulse. On: PA stays on for the whole TX, only APC is keyed |
 | Pulse PA Lead | 0–5000 ms, steps of 100 | Delay between TX start and the first OOK or CW carrier pulse |
 

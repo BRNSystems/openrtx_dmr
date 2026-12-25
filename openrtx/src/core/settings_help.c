@@ -19,6 +19,16 @@
 #define D "Settings > Display > "
 #define G "Settings > GPS > "
 #define T "Settings > Radio > TX & shift > "
+
+// Names of the enum tx_power_level values, in their order
+#ifdef PLATFORM_MDUV3x0P
+#define POWER_HIGH "5W|10W"
+#else
+#define POWER_HIGH "4W|5W"
+#endif
+#define POWER_CHOICES                                     \
+    "50mW|250mW|500mW|750mW|1W|2W|3W|" POWER_HIGH "|+W-|" \
+    "25mW|10mW|5mW|1mW|Min"
 #define SC "Settings > Radio > Scan > "
 #define DW "Settings > Radio > Dual watch > "
 #define LG "Settings > Radio > Logging > "
@@ -137,11 +147,11 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                   "to the RSSI from 300 MHz, dB.",
                                   NULL),
     [SETTING_TX_POWER_LEVEL] = H(T "TX Power Level",
-                                 "Power of every "
-                                 "transmission, as the list on the radio "
-                                 "(50 mW up; the last is Custom APC). "
-                                 "0 is the first entry.",
-                                 NULL),
+                                 "Power of every transmission. The radio "
+                                 "lists them from Min up, Custom APC last; "
+                                 "the levels below 50 mW are estimates "
+                                 "(see tx_low_trim).",
+                                 POWER_CHOICES),
     [SETTING_TX_POWER_CUSTOM] = H(T "Custom APC",
                                   "Power-control DAC value "
                                   "used by the last power level (+W-).",
@@ -587,6 +597,11 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                "Recording stops when less space than "
                                "this is left.",
                                "64 KB|256 KB|1 MB|4 MB"),
+    [SETTING_TX_LOW_TRIM] = H(T "Low pwr trim",
+                              "Power-control steps added to the 25, 10, 5 "
+                              "and 1 mW levels, which are estimates: raise "
+                              "it if they measure low, lower it if high.",
+                              NULL),
 
     // Storage
     [SETTING_CSV_MERGE] = H(NULL,

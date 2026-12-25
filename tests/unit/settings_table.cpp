@@ -15,6 +15,7 @@
 #include "core/foxhunt.h"
 #include "core/scan.h"
 #include "core/scope.h"
+#include "core/settings_help.h"
 #include "core/settings_table.h"
 #include "core/utils.h"
 #include "ui/ui_default.h"
@@ -192,6 +193,7 @@ static const char *const NAMES[] = {
     "rec_commit",
     "rec_hang",
     "rec_min_free",
+    "tx_low_trim",
 };
 
 static bool isNumber(const struct settingInfo *info)
@@ -282,6 +284,22 @@ TEST_CASE("Settings table defaults are in range", "[settings]")
         if (id == SETTING_TX_POWER_CUSTOM)
             continue;
         REQUIRE(settings_setNumber(&s, id, value) == 0);
+    }
+}
+
+TEST_CASE("Settings help names every value of a choice", "[settings]")
+{
+    // The settings screens and settings.ini show these names by value
+    for (uint16_t id = 0; id < SETTING_COUNT; id++) {
+        const struct settingInfo *info = settings_info(id);
+        const struct settingHelp *help = settings_help(id);
+        if ((help->choices == NULL) || (isNumber(info) == false))
+            continue;
+        INFO(info->name);
+        int64_t names = 1;
+        for (const char *c = help->choices; *c != '\0'; c++)
+            names += (*c == '|') ? 1 : 0;
+        REQUIRE(names == ((maxOf(info) - minOf(info)) / info->step) + 1);
     }
 }
 

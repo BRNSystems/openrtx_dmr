@@ -584,6 +584,9 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
             sniprintf(buf, max_len, "%u",
                       last_state.settings.masterTxPowerCustom);
             return 0;
+        case R_TX_LOW_TRIM:
+            sniprintf(buf, max_len, "%+d", last_state.settings.txLowTrim);
+            return 0;
 #endif
 #if defined(CONFIG_OOK) || defined(CONFIG_CW)
         case R_PULSE_PA_HOLD:

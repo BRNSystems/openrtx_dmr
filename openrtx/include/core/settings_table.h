@@ -255,6 +255,7 @@ enum settingId {
     SETTING_REC_COMMIT,
     SETTING_REC_HANG,
     SETTING_REC_MIN_FREE,
+    SETTING_TX_LOW_TRIM,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

@@ -204,6 +204,7 @@ void *ui_threadFunc(void *arg)
 #ifdef CONFIG_MASTER_TX_POWER
             rtx_cfg.txPowerLevel = state.settings.masterTxPowerLevel;
             rtx_cfg.txPowerCustom = state.settings.masterTxPowerCustom;
+            rtx_cfg.txLowTrim = state.settings.txLowTrim;
             const uint32_t masterPower =
                 tx_power_level_mw(state.settings.masterTxPowerLevel);
             if ((masterPower != 0U) && (masterPower < rtx_cfg.txPower))
