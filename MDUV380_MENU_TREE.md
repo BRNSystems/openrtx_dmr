@@ -185,7 +185,11 @@ Settings
 |-- GPS                             [CONFIG_GPS]
 |   |-- GPS Enabled
 |   |-- GPS Set Time                [CONFIG_RTC]
-|   `-- UTC Timezone                [CONFIG_RTC]
+|   |-- UTC Timezone                [CONFIG_RTC]
+|   |-- Format                      DD, DMS, UTM, MGRS
+|   |-- Trip bearing                From start, To start
+|   `-- Track log                   Off, 10 s, 30 s, 60 s: GPX of the fix
+|                                   to /gpx/YYYYMMDD.gpx [CONFIG_FLASH_FS]
 |-- Radio
 |   |-- Offset
 |   |-- Direction
