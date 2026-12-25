@@ -196,7 +196,8 @@ enum menuItems
 #endif
     M_SETTINGS,
     M_INFO,
-    M_ABOUT
+    M_ABOUT,
+    M_HELP,
 };
 
 #ifdef CONFIG_CPS_EDIT
@@ -910,6 +911,55 @@ bool _ui_toolsKey(const kbd_msg_t msg);
  */
 void _ui_drawTools(void);
 #endif
+
+/**
+ * @return true while a help page, ui_help.c, is shown over the screen.
+ */
+bool _ui_helpOpen(void);
+
+/**
+ * Close the help page. Safe when it is closed.
+ */
+void _ui_helpClose(void);
+
+/**
+ * Open the help page of a menu entry: its label, the help text of its
+ * setting and the setting's choices, or a "No help" line.
+ *
+ * @param menu: the menu the entry is in, a part of the setting's menu
+ * path in core/settings_help.c; NULL: any.
+ * @param label: the entry, as the menu shows it.
+ * @return 0, or -ENOMEM.
+ */
+int _ui_helpShowSetting(const char *menu, const char *label);
+
+/**
+ * Open the help page with the key map of the radio.
+ *
+ * @return 0, or -ENOMEM.
+ */
+int _ui_helpShowKeys(void);
+
+/**
+ * A key on the help page: Up and Down scroll, Esc closes it.
+ *
+ * @param msg: the key event.
+ */
+void _ui_helpKey(const kbd_msg_t msg);
+
+/**
+ * Draw the help page.
+ */
+void _ui_drawHelp(void);
+
+/**
+ * Open the help page of the selected entry of a settings menu.
+ *
+ * @param ui: the UI state, its menu_selected and radio_section.
+ * @param screen: enum uiScreen shown.
+ * @return 0, -ENOENT when the screen is no settings menu, or -ENOMEM.
+ */
+int _ui_menuEntryHelp(const ui_state_t *ui, const uint8_t screen);
 
 #ifdef CONFIG_SETTINGS_FILE
 /**

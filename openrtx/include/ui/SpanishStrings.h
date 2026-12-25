@@ -123,5 +123,8 @@ const stringsTable_t spanishStrings =
     .bootloader        = "Bootloader",
     .bootloaderNote    = "Queda en DFU hasta grabar",
     .pressEnterAgain   = "Pulse Enter otra vez",
+    .noHelp            = "Sin ayuda",
+    .keyMap            = "Teclas",
+    .choices           = "Opciones",
 };
 #endif  // SPANISHSTRINGS_H

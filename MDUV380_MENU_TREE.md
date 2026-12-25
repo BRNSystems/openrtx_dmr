@@ -126,8 +126,15 @@ Menu
 |-- Tools                             [CONFIG_TOOLS]
 |-- Settings
 |-- Info
-`-- About
+|-- About
+`-- Help
+    `-- Key map of the main screens, the Macro Menu and the menus
 ```
+
+In Display, GPS, Radio, M17, RTTY, POCSAG, CW, DMR, FM and Accessibility,
+holding # opens the help of the selected entry: its help text and choices
+from the settings file comments, or "No help". Up/Down scroll a help page,
+Esc closes it.
 
 Selecting **All Channels** or a bank loads its first channel and enters Memory
 mode. Selecting a channel loads that channel and enters Memory mode.

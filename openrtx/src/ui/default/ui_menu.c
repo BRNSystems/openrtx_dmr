@@ -7,6 +7,7 @@
 #include "core/battery.h"
 #include "core/dcs.h"
 #include "core/gps.h"
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -3093,4 +3094,65 @@ bool _ui_drawMacroMenu(ui_state_t *ui_state)
     // Draw S-meter bar
     _ui_drawMainBottom();
     return true;
+}
+
+/*
+ * A settings menu: the part of the menu paths of its settings in
+ * core/settings_help.c, and the names of its entries.
+ */
+struct menuHelp {
+    const char *menu;
+    int (*entryName)(char *buf, uint8_t max_len, uint8_t index);
+    uint8_t screen;
+};
+
+static const struct menuHelp menuHelps[] = {
+    { "Display", _ui_getDisplayEntryName, SETTINGS_DISPLAY },
+#ifdef CONFIG_GPS
+    { "GPS", _ui_getSettingsGPSEntryName, SETTINGS_GPS },
+#endif
+    { "Radio", _ui_getRadioEntryName, SETTINGS_RADIO },
+#ifdef CONFIG_M17
+    { "M17", _ui_getM17EntryName, SETTINGS_M17 },
+#endif
+#ifdef CONFIG_RTTY
+    { "RTTY", _ui_getRTTYEntryName, SETTINGS_RTTY },
+#endif
+#ifdef CONFIG_POCSAG
+    { "POCSAG", _ui_getPOCSAGEntryName, SETTINGS_POCSAG },
+#endif
+#ifdef CONFIG_CW
+    { "CW", _ui_getCWEntryName, SETTINGS_CW },
+#endif
+#ifdef CONFIG_DMR
+    { "DMR", _ui_getDMREntryName, SETTINGS_DMR },
+#endif
+    { "FM", _ui_getFMEntryName, SETTINGS_FM },
+    { "Accessibility", _ui_getAccessibilityEntryName, SETTINGS_ACCESSIBILITY },
+};
+
+int _ui_menuEntryHelp(const ui_state_t *ui, const uint8_t screen)
+{
+    char label[MAX_ENTRY_LEN];
+
+    for (size_t i = 0; i < ARRAY_SIZE(menuHelps); i++) {
+        const struct menuHelp *entry = &menuHelps[i];
+        if (entry->screen != screen)
+            continue;
+
+        // The sections of Settings > Radio are parts of the paths
+        const char *menu = entry->menu;
+        if (screen == SETTINGS_RADIO) {
+            radioUi = ui;
+            if (ui->radio_section != RADIO_SECTION_LIST)
+                menu = _ui_radioSectionName(ui->radio_section);
+        }
+
+        if (entry->entryName(label, sizeof(label), ui->menu_selected) < 0)
+            return -ENOENT;
+
+        return _ui_helpShowSetting(menu, label);
+    }
+
+    return -ENOENT;
 }

@@ -13,6 +13,9 @@
 extern "C" {
 #endif
 
+/// Between the parts of a menu path, as "Settings > Display > Timer".
+#define HELP_PATH_SEPARATOR " > "
+
 /**
  * What the settings file says about a setting in its comments, so that
  * the file can be edited in a plain text editor: where the setting is on
@@ -36,6 +39,16 @@ const struct settingHelp *settings_help(const uint16_t id);
  * @return one line on what the section holds.
  */
 const char *settings_sectionHelp(const uint8_t section);
+
+/**
+ * Find the setting of a menu entry: the first whose menu path ends with
+ * the label and holds the menu, both ignoring case.
+ *
+ * @param menu: a part of the path, as "Display" or "Scan"; NULL: any.
+ * @param label: the entry, as the menu shows it.
+ * @return the enum settingId, or -ENOENT.
+ */
+int settings_helpFind(const char *menu, const char *label);
 
 #ifdef __cplusplus
 }

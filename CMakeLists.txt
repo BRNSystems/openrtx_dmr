@@ -95,6 +95,7 @@ target_sources(app
     openrtx/src/core/graphics.c
     openrtx/src/core/input.c
     openrtx/src/core/utils.c
+    openrtx/src/core/text_wrap.c
     openrtx/src/core/queue.c
     openrtx/src/core/chan.c
     openrtx/src/core/gps.c
@@ -128,6 +129,7 @@ target_sources(app
     openrtx/src/ui/default/ui.c
     openrtx/src/ui/default/ui_main.c
     openrtx/src/ui/default/ui_menu.c
+    openrtx/src/ui/default/ui_help.c
     openrtx/src/ui/default/ui_strings.c
 
     subprojects/codec2/src/dump.c

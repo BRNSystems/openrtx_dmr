@@ -4,6 +4,9 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include <errno.h>
+#include <stdbool.h>
+#include <string.h>
 #include "core/settings_help.h"
 #include "core/settings_table.h"
 
@@ -690,4 +693,58 @@ const struct settingHelp *settings_help(const uint16_t id)
 const char *settings_sectionHelp(const uint8_t section)
 {
     return sectionHelp[section];
+}
+
+/*
+ * Whether a part of a menu path, len characters, is the name, ignoring
+ * the case of ASCII letters.
+ */
+static bool samePart(const char *part, const size_t len, const char *name)
+{
+    if (strlen(name) != len)
+        return false;
+
+    for (size_t i = 0; i < len; i++) {
+        char a = part[i];
+        char b = name[i];
+        if ((a >= 'A') && (a <= 'Z'))
+            a += 'a' - 'A';
+        if ((b >= 'A') && (b <= 'Z'))
+            b += 'a' - 'A';
+        if (a != b)
+            return false;
+    }
+
+    return true;
+}
+
+/*
+ * Whether a menu path holds the menu and ends with the label.
+ */
+static bool pathMatches(const char *where, const char *menu, const char *label)
+{
+    const size_t sepLen = strlen(HELP_PATH_SEPARATOR);
+    bool inMenu = (menu == NULL);
+    const char *part = where;
+    const char *sep = strstr(part, HELP_PATH_SEPARATOR);
+
+    while (sep != NULL) {
+        if ((menu != NULL) && samePart(part, (size_t)(sep - part), menu))
+            inMenu = true;
+        part = sep + sepLen;
+        sep = strstr(part, HELP_PATH_SEPARATOR);
+    }
+
+    return inMenu && samePart(part, strlen(part), label);
+}
+
+int settings_helpFind(const char *menu, const char *label)
+{
+    for (uint16_t id = 0; id < SETTING_COUNT; id++) {
+        const char *where = help[id].where;
+        if ((where != NULL) && pathMatches(where, menu, label))
+            return id;
+    }
+
+    return -ENOENT;
 }

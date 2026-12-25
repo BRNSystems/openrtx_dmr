@@ -40,6 +40,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/graphics.c',
                'openrtx/src/core/input.c',
                'openrtx/src/core/utils.c',
+               'openrtx/src/core/text_wrap.c',
                'openrtx/src/core/queue.c',
                'openrtx/src/core/chan.c',
                'openrtx/src/core/gps.c',
@@ -135,6 +136,7 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_scope_settings.c',
                   'openrtx/src/ui/default/ui_recorder.c',
                   'openrtx/src/ui/default/ui_settings_list.c',
+                  'openrtx/src/ui/default/ui_help.c',
                   'openrtx/src/ui/default/ui_scan.c',
                   'openrtx/src/ui/default/ui_dual.c',
                   'openrtx/src/ui/default/ui_strings.c']
@@ -1712,6 +1714,10 @@ settings_table_test = executable('settings_table_test',
                                  sources : unit_test_src + ['tests/unit/settings_table.cpp'],
                                  kwargs  : unit_test_opts)
 
+help_test = executable('help_test',
+                       sources : unit_test_src + ['tests/unit/help.cpp'],
+                       kwargs  : unit_test_opts)
+
 hostlink_scope_test = executable('hostlink_scope_test',
                                  sources : unit_test_src + ['tests/unit/hostlink_scope.cpp'],
                                  kwargs  : unit_test_opts)
@@ -1899,6 +1905,7 @@ test('Host Link Codeplug Test', hostlink_cps_test)
 test('MTP Test', mtp_test)
 test('Settings Table Test', settings_table_test)
 test('USB Sound Test', usb_sound_test)
+test('Help Test', help_test)
 test('M17 Baseband Replay Test', m17_replay_test, timeout : 120) # ~40 s in CI with coverage
 test('Settings Storage Test', settings_storage_test)
 test('Band Plan Test', bandplan_test)
