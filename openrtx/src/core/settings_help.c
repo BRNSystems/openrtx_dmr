@@ -48,6 +48,7 @@
 #define DX "Settings > DMR Extras > "
 #define RT "Settings > RTTY > "
 #define PG "Settings > POCSAG > "
+#define XF "Settings > Radio > File transfer > "
 #define CW "Settings > CW > "
 #define SS "Messages > "
 #define SF "Settings > Scope & Fox > "
@@ -756,6 +757,11 @@ static const struct settingHelp help[SETTING_COUNT] = {
                              "their own rate; other rates are refused. "
                              "16 kHz doubles the size of WAV files.",
                              "8 kHz|16 kHz"),
+    [SETTING_FILE_RX] = H(XF "File receive",
+                          "On: files sent to this radio's DMR ID are saved "
+                          "in /inbox, and the radio answers each chunk, "
+                          "which transmits. Off: it never answers.",
+                          "Off|On"),
     [SETTING_BATTERY_TRIM] = H(D "Battery trim",
                                "Added to the battery voltage read, in "
                                "10 mV steps, so the voltage and the charge "

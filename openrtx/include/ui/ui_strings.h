@@ -134,6 +134,7 @@ typedef struct
     const char* txTimerEnd;
     const char* totAlert;
     const char* pttToggle;
+    const char* fileRx;
 }
 stringsTable_t;
 

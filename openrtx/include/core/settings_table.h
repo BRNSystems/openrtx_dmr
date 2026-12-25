@@ -293,6 +293,7 @@ enum settingId {
     SETTING_MESH_ACK,
     SETTING_MESH_TTL,
     SETTING_AUDIO_RATE,
+    SETTING_FILE_RX,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 
