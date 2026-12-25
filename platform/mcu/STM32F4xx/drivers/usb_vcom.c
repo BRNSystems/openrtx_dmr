@@ -239,12 +239,15 @@ static uint8_t audioDesc[] =
 #define COMPOSITE_CFG_SIZE (USB_CDC_CONFIG_DESC_SIZ + sizeof(cdcAssociation) \
                             + sizeof(audioDesc))
 
+#define RECONNECT_MS 100   /* Detach seen by the PC, USB 2.0 7.1.7.3 */
+
 static uint8_t compositeCfgDesc[COMPOSITE_CFG_SIZE];
 static int16_t audioPacket[USB_SOUND_PACKET_MAX];
 static uint8_t audioAlt;        /* Alternate setting of the stream */
 static uint8_t audioCtl[4];     /* Data of audio class requests */
 static bool audioArmed;         /* A packet waits for its frame */
 static bool composite;          /* The sound card is in the configuration */
+static bool shownMic;           /* Its terminal is the microphone */
 
 static bool audioRequest(void *pdev, USB_SETUP_REQ *req);
 static void audioSend(void *pdev);
@@ -587,10 +590,11 @@ static uint8_t  *USBD_cdc_GetCfgDesc (uint8_t speed, uint16_t *length)
     #ifdef CONFIG_USB_SOUND
     // Read at enumeration: the setting decides, the next plug-in shows it
     composite = usbSound_enabled();
+    shownMic = usbSound_mic();
     if (composite)
     {
-        const uint16_t type = usbSound_mic() ? AUDIO_TERMINAL_MIC :
-                                               AUDIO_TERMINAL_RADIO;
+        const uint16_t type = shownMic ? AUDIO_TERMINAL_MIC :
+                                         AUDIO_TERMINAL_RADIO;
         uint8_t *p = compositeCfgDesc;
 
         audioDesc[AUDIO_TERMINAL_TYPE_OFS] = LOBYTE(type);
@@ -703,6 +707,30 @@ static bool audioRequest(void *pdev, USB_SETUP_REQ *req)
     }
 
     return true;
+}
+
+void usbSound_refresh(void)
+{
+    USB_OTG_CORE_HANDLE *dev = &USB_OTG_dev;
+
+    // Only the serial port's configuration has the sound card; one the PC
+    // has not taken yet is read with the current setting anyway
+    if ((dev->dev.class_cb != &USBD_CDC_cb) ||
+        (dev->dev.device_status != USB_OTG_CONFIGURED))
+        return;
+
+    const bool enabled = usbSound_enabled();
+    if ((enabled == composite) && ((!enabled) || (usbSound_mic() == shownMic)))
+        return;
+
+    // Not in the middle of a serial port packet, and long enough for the
+    // PC to see the device go
+    pthread_mutex_lock(&writeMutex);
+    DCD_DevDisconnect(dev);
+    delayMs(RECONNECT_MS);
+    dev->dev.device_status = USB_OTG_DEFAULT;
+    DCD_DevConnect(dev);
+    pthread_mutex_unlock(&writeMutex);
 }
 
 /*

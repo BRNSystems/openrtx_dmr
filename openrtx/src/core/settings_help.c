@@ -674,8 +674,8 @@ static const struct settingHelp help[SETTING_COUNT] = {
                             "A USB sound card next to the serial port, for "
                             "fldigi, WSJT-X or Direwolf: 48 kHz mono, it "
                             "records the received audio or the microphone. "
-                            "The PC sees a change when USB is plugged in "
-                            "again.",
+                            "On a change the USB port reconnects, so the "
+                            "serial port closes for a moment.",
                             "Off|Radio|Mic"),
 
     // Storage
