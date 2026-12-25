@@ -203,6 +203,10 @@ static void *encodeFunc(void *arg)
     dsp_resetState(dcBlock);
     dsp_resetState(decimator);
     codec2 = codec2_create(CODEC2_MODE_3200);
+    if (codec2 == NULL) {
+        audioStream_terminate(iStream);
+        goto exit;
+    }
 
     while (reqStop == false) {
         // Invalid audio path, quit
@@ -290,6 +294,12 @@ static void *decodeFunc(void *arg)
     }
 
     codec2 = codec2_create(CODEC2_MODE_3200);
+    if (codec2 == NULL) {
+        audioStream_terminate(oStream);
+        pthread_detach(pthread_self());
+        running = false;
+        return NULL;
+    }
 
     // Ensure that thread start is correctly synchronized with the output
     // stream to avoid having the decode function writing in a memory area
@@ -407,8 +417,9 @@ static bool startThread(const pathId path, void *(*func)(void *))
 #endif
 
     // Start thread
+    // pthread_create() returns an errno value, ENOMEM without a stack
     int ret = pthread_create(&codecThread, &codecAttr, func, &audioPath);
-    if (ret < 0)
+    if (ret != 0)
         running = false;
 
     return running;
