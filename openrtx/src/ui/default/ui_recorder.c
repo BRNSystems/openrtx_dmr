@@ -207,12 +207,28 @@ static void toggleRecord(const struct recorderStatus *st)
     showError(recorder_record(rs->source));
 }
 
-static void togglePlay(const struct recorderStatus *st)
+bool _ui_recorderPlaying(void)
+{
+    struct recorderStatus st;
+
+    recorder_getStatus(&st);
+    return (st.state == RECORDER_PLAYING) || (st.state == RECORDER_SENDING);
+}
+
+bool _ui_recorderStopPlaying(void)
+{
+    if (!_ui_recorderPlaying())
+        return false;
+
+    recorder_stop();
+    return true;
+}
+
+static void togglePlay(void)
 {
     char path[REC_PATH_SIZE];
 
-    if (st->state == RECORDER_PLAYING) {
-        recorder_stop();
+    if (_ui_recorderStopPlaying()) {
         showError(0);
         return;
     }
@@ -273,7 +289,7 @@ static void mainKey(const kbd_msg_t msg)
     } else if (msg.keys & KEY_STAR) {
         showError(recorder_pause());
     } else if (msg.keys & KEY_HASH) {
-        togglePlay(&st);
+        togglePlay();
     } else if (msg.keys & KEY_0) {
         rs->source = (rs->source == RECORDER_SOURCE_MIC) ?
                          RECORDER_SOURCE_RADIO :
@@ -394,9 +410,23 @@ static void drawMain(void)
     else
         gfx_print(layout.line3_pos, layout.line3_font, TEXT_ALIGN_CENTER,
                   color_white, "%s", elapsed);
-    gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
-              color_white, "%s%s", rs->hasError ? rs->error : left,
-              rs->hasError ? "" : " left");
+    // What stops it, while busy; else the time left
+    const bool playing = (st.state == RECORDER_PLAYING)
+                      || (st.state == RECORDER_SENDING);
+    const bool recording =
+        (st.flags & (RECORDER_FLAG_MANUAL | RECORDER_FLAG_MEMO)) != 0;
+    if (rs->hasError)
+        gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
+                  color_white, "%s", rs->error);
+    else if (playing)
+        gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
+                  color_white, "# stop");
+    else if (recording)
+        gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
+                  color_white, "Enter stop");
+    else
+        gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
+                  color_white, "%s left", left);
 }
 
 static void drawSend(void)

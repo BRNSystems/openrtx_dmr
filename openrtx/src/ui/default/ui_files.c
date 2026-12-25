@@ -722,6 +722,11 @@ static bool listKey(ui_state_t *ui_state, struct fileBrowser *fb,
         else
             openActions(fb);
     } else if (msg.keys & KEY_HASH) {
+#ifdef CONFIG_VOICE_RECORDER
+        // While a recording plays or is sent, # stops it
+        if (_ui_recorderStopPlaying())
+            return true;
+#endif
         openActions(fb);
     } else if (msg.keys & KEY_ESC) {
         if (strcmp(fb->path, "/") == 0)
@@ -986,6 +991,14 @@ static void drawBottom(const struct fileBrowser *fb)
                   color_white, "%s", fb->error);
         return;
     }
+
+#ifdef CONFIG_VOICE_RECORDER
+    if (_ui_recorderPlaying()) {
+        gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
+                  color_white, "Playing: # stop");
+        return;
+    }
+#endif
 
     fbrowser_sizeText(space, fb->freeBytes);
     gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,

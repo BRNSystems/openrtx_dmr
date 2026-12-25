@@ -959,6 +959,19 @@ void _ui_drawRecorder(void);
  * @param err: the negative errno value.
  */
 void _ui_recorderErrorText(char *buf, const int err);
+
+/**
+ * @return true while the recorder plays or sends a file, which `#` stops
+ * on the Recorder and Files screens.
+ */
+bool _ui_recorderPlaying(void);
+
+/**
+ * Stop a playback or a send.
+ *
+ * @return true if one was stopped.
+ */
+bool _ui_recorderStopPlaying(void);
 #endif
 
 #ifdef CONFIG_SMS_HISTORY
