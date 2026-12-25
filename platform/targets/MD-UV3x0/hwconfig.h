@@ -131,6 +131,7 @@ extern const struct Adc adc1;
 #define CONFIG_CRASH_LOG        /* Last crash, crash_log.h        */
 #define CONFIG_TRACE            /* Events kept across a reset     */
 #define CONFIG_WATCHDOG         /* Reset when frozen, watchdog.h  */
+#define CONFIG_USB_SOUND        /* USB sound card, core/usb_sound.h */
 #define CONFIG_DCS     /* DCS codes on FM, AT1846S CDCSS     */
 #define CONFIG_RSSI_CAL         /* Squelch in dBm, RSSI offsets     */
 #define CONFIG_TONE_TAIL        /* FM CTCSS/DCS tone tail         */

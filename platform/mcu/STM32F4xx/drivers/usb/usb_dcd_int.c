@@ -688,7 +688,9 @@ static uint32_t DCD_WriteEmptyTxFifo(USB_OTG_CORE_HANDLE *pdev, uint32_t epnum)
    */
   if (ep->xfer_count >= ep->xfer_len)
   {
-    USB_OTG_MODIFY_REG32(&pdev->regs.DREGS->DIEPEMPMSK, 0x1 << epnum, 0);
+    /* A variable: the macro does not parenthesize its mask */
+    const uint32_t fifoemptymsk = 0x1 << epnum;
+    USB_OTG_MODIFY_REG32(&pdev->regs.DREGS->DIEPEMPMSK, fifoemptymsk, 0);
   }
 
   return 1;

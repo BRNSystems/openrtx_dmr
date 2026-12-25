@@ -292,6 +292,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_GPS_TRIP_TO] = FLAG("gps_trip_to"),
     [SETTING_BATTERY_TRIM] = NUM("battery_trim", BATTERY_TRIM_MIN, BATTERY_TRIM_MAX),
     [SETTING_SCOPE_PEAKS_OFF] = FLAG("scope_peaks_off"),
+    [SETTING_USB_SOUND] = NUM("usb_sound", 0, USB_SOUND_MODES - 1),
 };
 // clang-format on
 
@@ -669,6 +670,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->gpsTripTo;
         case SETTING_SCOPE_PEAKS_OFF:
             return s->scopePeaksOff;
+        case SETTING_USB_SOUND:
+            return s->usbSound;
         default:
             return s->recMinFree;
     }
@@ -1071,6 +1074,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_SCOPE_PEAKS_OFF:
             s->scopePeaksOff = v;
+            break;
+        case SETTING_USB_SOUND:
+            s->usbSound = v;
             break;
         default:
             s->recMinFree = v;

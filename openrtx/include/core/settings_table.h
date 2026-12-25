@@ -262,6 +262,7 @@ enum settingId {
     SETTING_GPS_TRIP_TO,
     SETTING_BATTERY_TRIM,
     SETTING_SCOPE_PEAKS_OFF,
+    SETTING_USB_SOUND,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

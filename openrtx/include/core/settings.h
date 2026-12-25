@@ -284,6 +284,8 @@ typedef struct
     int8_t  vbatTrim;                    // Battery reading trim, 10 mV steps
     uint8_t scopePeaksOff  : 1,          // Band scope peak hold not shown
             _reservedSc1   : 7;
+    uint8_t usbSound       : 2,          // enum usbSound, USB sound card
+            _reservedUs1   : 6;
 }
 __attribute__((packed)) settings_t;
 
@@ -460,6 +462,18 @@ enum m17BusyWait
 /**
  * How the GPS screen shows the position.
  */
+/**
+ * USB sound card next to the serial port, and what it records. The PC sees
+ * a change at the next USB connection.
+ */
+enum usbSound
+{
+    USB_SOUND_OFF = 0, ///< Serial port only.
+    USB_SOUND_RADIO,   ///< Records the received audio.
+    USB_SOUND_MIC,     ///< Records the microphone.
+    USB_SOUND_MODES,   ///< Number of choices, not a choice.
+};
+
 enum gpsFormat
 {
     GPS_FORMAT_DD = 0, ///< Decimal degrees.
@@ -648,6 +662,8 @@ static const settings_t default_settings =
     0,                            // not used
     0,                            // Battery reading not trimmed
     0,                            // Band scope peak hold shown
+    0,                            // not used
+    USB_SOUND_RADIO,              // USB sound card records the radio
     0,                            // not used
 };
 
