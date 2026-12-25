@@ -328,6 +328,22 @@ void _ui_msgDrawField(const char *label, const char *text, const size_t max)
               theme_color(THEME_TEXT), "%u/%u", (unsigned)len, (unsigned)max);
 }
 
+/*
+ * A text that may not fit a line, as the empty state of a screen: centred,
+ * broken between words.
+ */
+static void drawWrapped(const point_t pos, const char *text)
+{
+    char wrapped[MSG_LINE_SIZE];
+    const uint16_t right = CONFIG_SCREEN_WIDTH - layout.horizontal_pad;
+
+    gfx_wrapWords(layout.menu_font, text, wrapped, sizeof(wrapped),
+                  right - layout.horizontal_pad);
+    gfx_printBufferClipped(pos, layout.menu_font, TEXT_ALIGN_CENTER,
+                           theme_color(THEME_TEXT), wrapped, right, 0,
+                           CONFIG_SCREEN_HEIGHT - 1);
+}
+
 /* -- Contacts -------------------------------------------------------------- */
 
 void _ui_msgContacts(ui_state_t *ui_state)
@@ -1143,7 +1159,7 @@ bool _ui_msgDraw(ui_state_t *ui_state)
         case MSG_PICTURES:
             drawTitle(currentLanguage->msgPicture);
             if (v->pictureCount == 0U)
-                drawLine(layout.line2_pos, currentLanguage->msgPictureNone);
+                drawWrapped(layout.line2_pos, currentLanguage->msgPictureNone);
             else
                 _ui_drawMenuList(ui_state->menu_selected, pictureRow);
             break;
