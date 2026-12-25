@@ -1734,6 +1734,30 @@ int _ui_getAccessibilityEntryName(char *buf, uint8_t max_len, uint8_t index)
     return 0;
 }
 
+/*
+ * Name of an action of enum keyAction, as settings_help.c lists them.
+ */
+static const char *keyActionName(const uint8_t action)
+{
+    static const char *const names[KEY_ACTIONS] = {
+        [KEY_ACTION_DEFAULT] = "Default",
+        [KEY_ACTION_NONE] = "None",
+        [KEY_ACTION_SCAN] = "Scan",
+        [KEY_ACTION_AB] = "A/B",
+        [KEY_ACTION_DUAL] = "Dual watch",
+        [KEY_ACTION_SCOPE] = "Scope",
+        [KEY_ACTION_RECORDER] = "Recorder",
+        [KEY_ACTION_POWER] = "TX power",
+        [KEY_ACTION_MODE] = "Mode",
+        [KEY_ACTION_BANDWIDTH] = "Bandwidth",
+        [KEY_ACTION_LOCK] = "Key lock",
+        [KEY_ACTION_MACRO] = "Macro menu",
+        [KEY_ACTION_VOICE] = "Voice",
+    };
+
+    return names[action % KEY_ACTIONS];
+}
+
 int _ui_getAccessibilityValueName(char *buf, uint8_t max_len, uint8_t index)
 {
     if(index >= settings_accessibility_num) return -1;
@@ -1765,6 +1789,14 @@ int _ui_getAccessibilityValueName(char *buf, uint8_t max_len, uint8_t index)
             break;
         case A_LONG_PRESS:
             _ui_getTuningValue(buf, max_len, TUNE_LONG_PRESS);
+            break;
+        case A_KEY_F1:
+            sniprintf(buf, max_len, "%s",
+                      keyActionName(last_state.settings.keyF1Short));
+            break;
+        case A_KEY_F1_LONG:
+            sniprintf(buf, max_len, "%s",
+                      keyActionName(last_state.settings.keyF1Long));
             break;
     }
     return 0;
