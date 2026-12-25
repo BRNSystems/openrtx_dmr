@@ -17,6 +17,9 @@
 #include "core/threads.h"
 #include "core/state.h"
 #include "core/ui.h"
+#ifdef CONFIG_VOICE_RECORDER
+#include "core/recorder.h"
+#endif
 #ifdef CONFIG_SSTV_SAVE
 #include "core/sstv_save.h"
 #endif
@@ -132,6 +135,10 @@ void *openrtx_run(void *arg)
 
     // Let UI and RTX release their devices before the platform is terminated.
     join_threads();
+
+    #ifdef CONFIG_VOICE_RECORDER
+    recorder_terminate();
+    #endif
 
     // Device thread terminated, complete shutdown sequence. The settings
     // may go to a file: saved before the volume is unmounted

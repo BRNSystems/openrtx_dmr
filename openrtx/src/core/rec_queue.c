@@ -5,6 +5,7 @@
  */
 
 #include "core/rec_queue.h"
+#include "core/ima_adpcm.h"
 #include <errno.h>
 #include <string.h>
 
@@ -112,16 +113,16 @@ static bool needsStart(const struct recQueue *q, const struct recCall *call,
     return recQueue_sameCall(call, &q->current) == false;
 }
 
-int recQueue_frame(struct recQueue *q, const struct recCall *call,
-                   const uint8_t *frame, const long long now,
-                   const uint32_t hangMs)
+static int queueFrame(struct recQueue *q, const struct recCall *call,
+                      const uint8_t *frame, const uint8_t samples,
+                      const long long now, const uint32_t hangMs)
 {
     const size_t len = recFile_frameSize(call->format);
     if (len == 0)
         return -EINVAL;
 
     const bool start = needsStart(q, call, now, hangMs);
-    const size_t need = len + REC_FRAME_HEAD_BYTES
+    const size_t need = len + REC_FRAME_HEAD_BYTES + (samples != 0)
                       + (start ? REC_START_BYTES : 0);
 
     if ((q->size - q->count) < need) {
@@ -135,13 +136,39 @@ int recQueue_frame(struct recQueue *q, const struct recCall *call,
         q->open = true;
     }
 
-    const uint8_t head[REC_FRAME_HEAD_BYTES] = { REC_RECORD_FRAME, (uint8_t)len,
-                                                 (uint8_t)(len >> 8) };
+    const uint8_t head[REC_FRAME_HEAD_BYTES] = {
+        samples ? REC_RECORD_ADPCM : REC_RECORD_FRAME,
+        (uint8_t)len, (uint8_t)(len >> 8),
+    };
     put(q, head, sizeof(head));
+    if (samples != 0)
+        put(q, &samples, 1);
     put(q, frame, len);
     q->lastPush = now;
+    if ((samples != 0) && (samples < IMA_ADPCM_BLOCK_SAMPLES))
+        q->open = false;
 
     return 0;
+}
+
+int recQueue_frame(struct recQueue *q, const struct recCall *call,
+                   const uint8_t *frame, const long long now,
+                   const uint32_t hangMs)
+{
+    const uint8_t samples = (call->format == REC_FORMAT_ADPCM) ?
+                                IMA_ADPCM_BLOCK_SAMPLES :
+                                0;
+    return queueFrame(q, call, frame, samples, now, hangMs);
+}
+
+int recQueue_adpcm(struct recQueue *q, const struct recCall *call,
+                   const uint8_t *frame, const uint8_t samples,
+                   const long long now, const uint32_t hangMs)
+{
+    if ((call->format != REC_FORMAT_ADPCM) || (samples == 0)
+        || (samples > IMA_ADPCM_BLOCK_SAMPLES))
+        return -EINVAL;
+    return queueFrame(q, call, frame, samples, now, hangMs);
 }
 
 bool recQueue_expire(struct recQueue *q, const long long now,
@@ -175,6 +202,9 @@ bool recQueue_pop(struct recQueue *q, struct recRecord *rec)
         uint8_t len[2];
         get(q, len, sizeof(len));
         rec->len = (uint16_t)(len[0] | (len[1] << 8));
+        rec->samples = 0;
+        if (rec->kind == REC_RECORD_ADPCM)
+            get(q, &rec->samples, 1);
         get(q, rec->frame, rec->len);
     }
 

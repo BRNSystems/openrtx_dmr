@@ -80,11 +80,13 @@ struct recHeader {
     struct recTime start;             ///< Start, local time.
     char callsign[REC_CALLSIGN_SIZE]; ///< M17 source, NUL padded.
     uint32_t dataBytes;               ///< WAV data size, 0: to the end.
+    uint32_t samples;                 ///< Valid ADPCM samples from fact.
     uint16_t headerSize;              ///< Bytes before the first frame.
     uint16_t rate;                    ///< Sample rate of a WAV, else 8000.
     uint8_t format;                   ///< enum recFormat.
     uint8_t mode;                     ///< enum opmode, 0 for a memo.
     uint8_t flags;                    ///< enum recFlag.
+    bool hasSamples;                  ///< A fact sample count was present.
 };
 
 /**
@@ -124,13 +126,21 @@ void recFile_wavSizes(const struct recHeader *hdr, uint8_t *riff,
 
 /**
  * The sample count of the fact chunk of a compressed WAV format, at
- * REC_WAV_FACT_OFS, for dataBytes of frames.
+ * REC_WAV_FACT_OFS, for the number of valid samples.
  *
- * @param hdr: the header, its format and dataBytes set.
+ * @param hdr: the header, its format and samples set.
  * @param fact: the count, 4 bytes little-endian.
  * @return false for a format without a fact chunk, fact untouched.
  */
 bool recFile_wavFact(const struct recHeader *hdr, uint8_t *fact);
+
+/**
+ * Number of playable ADPCM samples, using fact when present.
+ *
+ * @param hdr: parsed ADPCM WAV header.
+ * @return valid samples, or the full-block capacity when fact is absent.
+ */
+uint32_t recFile_adpcmSamples(const struct recHeader *hdr);
 
 /**
  * Read a header: a recorder header, or a WAV file of 8 or 16 kHz mono

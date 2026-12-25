@@ -48,8 +48,8 @@
 #define SEND_WAV_FRAMES 12  ///< WAV frames read ahead, 240 ms, FM.
 #define SEND_FRAME_MAX 9    ///< Largest codec frame sent: AMBE+2.
 #define SEND_STALL_MS 1500  ///< A send no OpMode takes from is stopped.
-#define TX_GAP_MS 100       ///< FM TX audio pause that starts a new over.
 #define PLAY_STAGE_BLOCKS 2 ///< ADPCM blocks a 20 ms stream block needs.
+#define PLAY_DRAIN_BLOCKS 3 ///< Silence blocks to drain double-buffered output.
 
 /**
  * The vocoder a playback or an encoder uses.
@@ -81,8 +81,10 @@ struct playback {
     uint8_t stage[PLAY_STAGE_BLOCKS][IMA_ADPCM_BLOCK_BYTES]; ///< Its blocks.
     size_t bufFrames;                               ///< Frames in buf.
     size_t bufNext;                                 ///< Next frame of buf.
+    uint32_t samplesLeft;                           ///< ADPCM samples left.
     streamId stream;                                ///< WAV output.
     uint8_t blockFrames;                            ///< Frames of a block.
+    uint8_t drainBlocks;                            ///< Silence after EOF.
     pathId path;                                    ///< Speaker path.
     uint8_t vocoder;                                ///< enum vocoder.
     bool ownDmrInit;                                ///< DMR codec ours.
@@ -100,6 +102,7 @@ struct send {
     uint8_t *ring;       ///< Frames read ahead, on the heap while sending.
     struct audioDecimator *dec; ///< 16 kHz file to 8 kHz, or NULL.
     struct imaAdpcm adpcm;      ///< ADPCM decoder, audio loop thread.
+    uint32_t samplesLeft;       ///< ADPCM samples left.
     uint8_t frame[REC_FRAME_MAX]; ///< File frame scratch.
     int16_t wide[REC_FRAME_SAMPLES]; ///< Wideband sample scratch.
     bool adpcmLoaded;           ///< Current block remains in the ring.
@@ -110,6 +113,13 @@ struct send {
     uint8_t count;       ///< Frames in the ring.
     uint8_t format;      ///< enum recFormat of the file.
     bool eof;            ///< All frames read.
+};
+
+struct adpcmCapture {
+    struct imaAdpcm encoder;
+    struct recCall call;
+    uint32_t hang;
+    bool active;
 };
 
 /**
@@ -126,8 +136,8 @@ struct recorder {
     struct recorderStatus status; ///< Status, under mutex.
     struct recHeader hdr;         ///< Header of the file written.
     struct recCall encCall;       ///< Call of the encoder's frames.
-    struct imaAdpcm txAdpcm;      ///< ADPCM encoder of own FM overs.
-    long long txBlockAt;          ///< Last own FM TX block, ms.
+    struct adpcmCapture rxAdpcm;  ///< RX or memo encoder, under mutex.
+    struct adpcmCapture txAdpcm;  ///< FM TX encoder, under mutex.
     long long lastCommit;         ///< File last committed, ms.
     uint32_t frameAcc;            ///< Fractional status frame numerator.
     long long lastSpaceCheck;     ///< Free space last checked, ms.
@@ -169,6 +179,8 @@ THREAD_MEMORY(threadMemory, RECORDER_THREAD_STKSIZE);
 static const uint16_t commitS[REC_COMMITS] = { 0, 10, 30, 60 };
 static const uint16_t hangMs[REC_HANGS] = { 1000, 2000, 5000, 10000 };
 static const uint16_t minFreeKb[REC_MIN_FREES] = { 64, 256, 1024, 4096 };
+
+static void finishAdpcm(struct adpcmCapture *capture);
 
 uint32_t recorder_commitMs(const uint8_t index)
 {
@@ -420,6 +432,8 @@ static void endSession(void)
 {
     trace_event("rec session end");
     pthread_mutex_lock(&rec->mutex);
+    finishAdpcm(&rec->rxAdpcm);
+    finishAdpcm(&rec->txAdpcm);
     recQueue_end(&rec->queue);
     rec->manual = false;
     rec->memo = false;
@@ -450,10 +464,11 @@ static void writeFrame(const struct recRecord *r)
     }
 
     rec->dataBytes += r->len;
+    if (r->kind == REC_RECORD_ADPCM)
+        rec->hdr.samples += r->samples;
     pthread_mutex_lock(&rec->mutex);
-    countSamples(rec->hdr.rate, rec->hdr.format == REC_FORMAT_ADPCM ?
-                                    IMA_ADPCM_BLOCK_SAMPLES :
-                                    REC_FRAME_SAMPLES);
+    countSamples(rec->hdr.rate, r->kind == REC_RECORD_ADPCM ? r->samples :
+                                                              REC_FRAME_SAMPLES);
     pthread_mutex_unlock(&rec->mutex);
 }
 
@@ -503,7 +518,10 @@ static void drainQueue(const long long now)
 
     pthread_mutex_lock(&rec->mutex);
     bool manual = rec->manual || rec->memo;
-    recQueue_expire(&rec->queue, now, manual ? 0 : hang);
+    const bool pending = rec->rxAdpcm.active
+                         && !imaAdpcm_blockEnd(&rec->rxAdpcm.encoder);
+    if (!pending)
+        recQueue_expire(&rec->queue, now, manual ? 0 : hang);
     pthread_mutex_unlock(&rec->mutex);
 
     for (;;) {
@@ -560,12 +578,11 @@ static bool autoRecords(const struct recCall *call)
 /*
  * Queue a frame of the radio or of the encoder, under mutex.
  */
-static void queueFrame(const struct recCall *call, const uint8_t *frame)
+static bool prepareCall(const struct recCall *call, struct recCall *c,
+                        uint32_t *hang)
 {
-    struct recCall c = *call;
-    uint32_t hang = 0;
-
-    pthread_mutex_lock(&rec->mutex);
+    *c = *call;
+    *hang = 0;
 
     bool take = false;
     if (rec->memo)
@@ -580,11 +597,20 @@ static void queueFrame(const struct recCall *call, const uint8_t *frame)
         take = false;
 
     if (rec->manual || rec->memo)
-        c.flags |= REC_FLAG_MANUAL;
+        c->flags |= REC_FLAG_MANUAL;
     else
-        hang = recorder_hangMs(state.settings.recHang);
+        *hang = recorder_hangMs(state.settings.recHang);
 
-    if (take) {
+    return take;
+}
+
+static void queueFrame(const struct recCall *call, const uint8_t *frame)
+{
+    struct recCall c;
+    uint32_t hang;
+
+    pthread_mutex_lock(&rec->mutex);
+    if (prepareCall(call, &c, &hang)) {
         recQueue_frame(&rec->queue, &c, frame, getTick(), hang);
         rec->status.dropped = rec->queue.dropped;
     }
@@ -657,16 +683,62 @@ static uint8_t encoderFormat(const uint8_t kind)
 /*
  * Samples to ADPCM blocks, each queued once full.
  */
-static void queueAdpcm(struct imaAdpcm *enc, const struct recCall *call,
-                       const int16_t *samples, const size_t count)
+static void pushAdpcm(struct adpcmCapture *capture, const uint8_t samples)
 {
+    recQueue_adpcm(&rec->queue, &capture->call, capture->encoder.block,
+                   samples, getTick(), capture->hang);
+    rec->status.dropped = rec->queue.dropped;
+}
+
+/* The recorder mutex orders a partial block before a session boundary. */
+static void finishAdpcm(struct adpcmCapture *capture)
+{
+    if (!capture->active)
+        return;
+
+    const size_t samples = imaAdpcm_finish(&capture->encoder);
+    if (samples != 0)
+        pushAdpcm(capture, (uint8_t)samples);
+    capture->active = false;
+}
+
+static void queueAdpcm(struct adpcmCapture *capture, const struct recCall *call,
+                       const int16_t *samples, const size_t count,
+                       const bool allowed)
+{
+    struct recCall c;
+    uint32_t hang = 0;
     size_t done = 0;
 
-    while (done < count) {
-        done += imaAdpcm_encode(enc, samples + done, count - done);
-        if (imaAdpcm_blockEnd(enc))
-            queueFrame(call, enc->block);
+    pthread_mutex_lock(&rec->mutex);
+    if (!allowed) {
+        pthread_mutex_unlock(&rec->mutex);
+        return;
     }
+    const bool take = prepareCall(call, &c, &hang);
+    if (capture->active
+        && (!take || (hang != capture->hang)
+            || !recQueue_sameCall(&capture->call, &c)))
+        finishAdpcm(capture);
+    if (!take) {
+        pthread_mutex_unlock(&rec->mutex);
+        return;
+    }
+
+    if (!capture->active) {
+        imaAdpcm_encodeReset(&capture->encoder);
+        capture->call = c;
+        capture->hang = hang;
+        capture->active = true;
+    }
+
+    while (done < count) {
+        done += imaAdpcm_encode(&capture->encoder, samples + done,
+                                count - done);
+        if (imaAdpcm_blockEnd(&capture->encoder))
+            pushAdpcm(capture, IMA_ADPCM_BLOCK_SAMPLES);
+    }
+    pthread_mutex_unlock(&rec->mutex);
 }
 
 void recorder_fmTxBlock(const int16_t *samples, size_t count)
@@ -685,17 +757,25 @@ void recorder_fmTxBlock(const int16_t *samples, size_t count)
         call.format = wavFormat();
 
     if (call.format != REC_FORMAT_ADPCM) {
+        pthread_mutex_lock(&rec->mutex);
+        finishAdpcm(&rec->txAdpcm);
+        pthread_mutex_unlock(&rec->mutex);
         recFile_packWav(call.format, samples, count, frame);
         queueFrame(&call, frame);
         return;
     }
 
-    // A new over starts with a new block, not with the end of the last
-    const long long now = getTick();
-    if ((now - rec->txBlockAt) > TX_GAP_MS)
-        imaAdpcm_encodeReset(&rec->txAdpcm);
-    rec->txBlockAt = now;
-    queueAdpcm(&rec->txAdpcm, &call, samples, count);
+    queueAdpcm(&rec->txAdpcm, &call, samples, count, true);
+}
+
+void recorder_fmTxEnd(void)
+{
+    if (rec == NULL)
+        return;
+
+    pthread_mutex_lock(&rec->mutex);
+    finishAdpcm(&rec->txAdpcm);
+    pthread_mutex_unlock(&rec->mutex);
 }
 
 /*
@@ -726,9 +806,13 @@ static bool encoderFree(const uint8_t format, const uint8_t opMode)
  */
 static void captureFrame(const uint8_t *frame, size_t len)
 {
-    (void)len;
+    const bool take = (rec->encCall.flags & REC_FLAG_MIC)
+                      || rtx_rxSquelchOpen();
 
-    if ((rec->encCall.flags & REC_FLAG_MIC) || rtx_rxSquelchOpen())
+    if (rec->encCall.format == REC_FORMAT_ADPCM)
+        queueAdpcm(&rec->rxAdpcm, &rec->encCall, (const int16_t *)frame,
+                   len / sizeof(int16_t), take);
+    else if (take)
         queueFrame(&rec->encCall, frame);
 }
 
@@ -751,6 +835,9 @@ static void stopEncoder(void)
 #endif
         default:
             recCapture_stop();
+            pthread_mutex_lock(&rec->mutex);
+            finishAdpcm(&rec->rxAdpcm);
+            pthread_mutex_unlock(&rec->mutex);
             break;
     }
 
@@ -1122,6 +1209,8 @@ static void startPlayback(const char *path)
     p->bufFrames = 0;
     p->bufNext = 0;
     p->eof = false;
+    p->drainBlocks = 0;
+    p->samplesLeft = recFile_adpcmSamples(&p->hdr);
     p->rxBusy = rtx_rxActivity();
 
     pthread_mutex_lock(&rec->vocMutex);
@@ -1252,13 +1341,19 @@ static void decodeAdpcm(struct playback *p, stream_sample_t *out,
 static bool feedAdpcm(struct playback *p, const bool paused)
 {
     const size_t want = p->blockFrames * REC_FRAME_SAMPLES;
+    size_t requested = want;
     uint8_t staged = 0;
     size_t count = 0;
 
     if (!paused) {
-        count = stageAdpcm(p, &staged, want);
-        if (count == 0)
-            return false;
+        if (requested > p->samplesLeft)
+            requested = p->samplesLeft;
+        count = stageAdpcm(p, &staged, requested);
+        if (count == 0) {
+            if (p->drainBlocks == PLAY_DRAIN_BLOCKS)
+                return false;
+            p->drainBlocks++;
+        }
     }
 
     pthread_mutex_lock(&rec->vocMutex);
@@ -1271,6 +1366,7 @@ static bool feedAdpcm(struct playback *p, const bool paused)
         return false;
     }
     decodeAdpcm(p, out, count);
+    p->samplesLeft -= count;
     memset(out + count, 0, (want - count) * sizeof(stream_sample_t));
     pthread_mutex_unlock(&rec->vocMutex);
 
@@ -1565,6 +1661,7 @@ static void startSend(const char *path)
     }
 
     sd->format = hdr.format;
+    sd->samplesLeft = recFile_adpcmSamples(&hdr);
     imaAdpcm_decodeReset(&sd->adpcm);
     sd->adpcmLoaded = false;
     sd->head = 0;
@@ -1675,6 +1772,10 @@ static void *recorderThread(void *arg)
     pthread_mutex_lock(&rec->vocMutex);
     stopEncoder();
     pthread_mutex_unlock(&rec->vocMutex);
+    pthread_mutex_lock(&rec->mutex);
+    finishAdpcm(&rec->txAdpcm);
+    recQueue_end(&rec->queue);
+    pthread_mutex_unlock(&rec->mutex);
     drainQueue(getTick());
     closeFile();
 
@@ -1823,6 +1924,8 @@ static int requestRecord(const uint8_t source)
         || (!mic && rec->memo)) {
         ret = -EBUSY;
     } else {
+        finishAdpcm(&rec->rxAdpcm);
+        finishAdpcm(&rec->txAdpcm);
         recQueue_end(&rec->queue);
         rec->paused = false;
         if (mic)
@@ -1856,6 +1959,8 @@ void recorder_stop(void)
 
     trace_event("rec stop");
     pthread_mutex_lock(&rec->mutex);
+    finishAdpcm(&rec->rxAdpcm);
+    finishAdpcm(&rec->txAdpcm);
     recQueue_end(&rec->queue);
     rec->manual = false;
     rec->memo = false;
@@ -1878,6 +1983,10 @@ int recorder_pause(void)
 
     pthread_mutex_lock(&rec->mutex);
     if (rec->manual || rec->memo || (rec->status.state == RECORDER_PLAYING)) {
+        if (!rec->paused) {
+            finishAdpcm(&rec->rxAdpcm);
+            finishAdpcm(&rec->txAdpcm);
+        }
         rec->paused = !rec->paused;
         changed();
     } else {
@@ -2009,6 +2118,17 @@ static int sendSamples(const uint8_t format, int16_t *out)
     }
 
     struct imaAdpcm *dec = &rec->send.adpcm;
+    if (rec->send.samplesLeft == 0) {
+        if (rec->send.adpcmLoaded) {
+            recorder_txDrop();
+            rec->send.adpcmLoaded = false;
+        }
+        pthread_mutex_lock(&rec->mutex);
+        rec->sending = false;
+        pthread_mutex_unlock(&rec->mutex);
+        return -ENODATA;
+    }
+
     size_t done = 0;
     while (done < REC_FRAME_SAMPLES) {
         if (imaAdpcm_blockEnd(dec)) {
@@ -2022,14 +2142,27 @@ static int sendSamples(const uint8_t format, int16_t *out)
             if (ret < 0) {
                 memset(out + done, 0,
                        (REC_FRAME_SAMPLES - done) * sizeof(*out));
-                return 0;
+                break;
             }
             imaAdpcm_load(dec, frame);
             rec->send.adpcmLoaded = true;
         }
-        done += imaAdpcm_decode(dec, out + done, REC_FRAME_SAMPLES - done);
+        size_t want = REC_FRAME_SAMPLES - done;
+        if (want > rec->send.samplesLeft)
+            want = rec->send.samplesLeft;
+        const size_t decoded = imaAdpcm_decode(dec, out + done, want);
+        done += decoded;
+        rec->send.samplesLeft -= decoded;
+        if (rec->send.samplesLeft == 0) {
+            memset(out + done, 0,
+                   (REC_FRAME_SAMPLES - done) * sizeof(*out));
+            break;
+        }
     }
 
+    pthread_mutex_lock(&rec->mutex);
+    countSamples(rec->send.rate, done);
+    pthread_mutex_unlock(&rec->mutex);
     return 0;
 }
 
@@ -2073,9 +2206,8 @@ void recorder_txDrop(void)
     if (sd->count > 0) {
         sd->head = (sd->head + 1) % sd->slots;
         sd->count--;
-        countSamples(sd->rate, sd->format == REC_FORMAT_ADPCM ?
-                                   IMA_ADPCM_BLOCK_SAMPLES :
-                                   REC_FRAME_SAMPLES);
+        if (sd->format != REC_FORMAT_ADPCM)
+            countFrame(sd->rate);
     }
     pthread_mutex_unlock(&rec->mutex);
 }

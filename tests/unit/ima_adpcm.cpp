@@ -5,6 +5,7 @@
  */
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -88,6 +89,33 @@ static double snrDb(const std::vector<int16_t> &ref,
         err += d * d;
     }
     return 10.0 * log10(sig / err);
+}
+
+TEST_CASE("IMA ADPCM finish preserves partial blocks", "[adpcm]")
+{
+    const size_t count = GENERATE(0, 1, 2, 80, 160, 161);
+    int16_t input[IMA_ADPCM_BLOCK_SAMPLES];
+    int16_t before[IMA_ADPCM_BLOCK_SAMPLES];
+    int16_t after[IMA_ADPCM_BLOCK_SAMPLES];
+    struct imaAdpcm enc;
+    struct imaAdpcm dec;
+
+    for (size_t i = 0; i < IMA_ADPCM_BLOCK_SAMPLES; i++)
+        input[i] = (int16_t)(i * 193 - 15000);
+    imaAdpcm_encodeReset(&enc);
+    REQUIRE(imaAdpcm_encode(&enc, input, count) == count);
+    imaAdpcm_decodeReset(&dec);
+    imaAdpcm_load(&dec, enc.block);
+    REQUIRE(imaAdpcm_decode(&dec, before, count) == count);
+
+    const size_t finished = imaAdpcm_finish(&enc);
+    REQUIRE(finished == ((count == IMA_ADPCM_BLOCK_SAMPLES) ? 0 : count));
+    REQUIRE(imaAdpcm_finish(&enc) == 0);
+    if (count != 0) {
+        imaAdpcm_load(&dec, enc.block);
+        REQUIRE(imaAdpcm_decode(&dec, after, count) == count);
+        REQUIRE(memcmp(before, after, count * sizeof(*after)) == 0);
+    }
 }
 
 TEST_CASE("IMA ADPCM silence encodes to zero codes", "[adpcm]")

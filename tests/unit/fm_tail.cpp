@@ -21,6 +21,8 @@ static bool ptt, hostPtt, tail, sending, loopRunning, vox, usbOwned;
 static long long tick;
 static uint32_t txTime;
 static int tailCalls, radioOffCalls, micRequests;
+static int recorderEndCalls;
+static bool recorderEndWhileRunning;
 
 bool platform_getPttStatus()
 {
@@ -87,6 +89,11 @@ bool recorder_sending()
 void recorder_fmTxBlock(const int16_t *, size_t)
 {
 }
+void recorder_fmTxEnd()
+{
+    recorderEndCalls++;
+    recorderEndWhileRunning = loopRunning;
+}
 bool recorder_fmTxSamples(int16_t *, size_t)
 {
     return sending;
@@ -133,6 +140,33 @@ static void resetFakes()
     ptt = hostPtt = tail = sending = loopRunning = vox = usbOwned = false;
     tick = txTime = 0;
     tailCalls = radioOffCalls = micRequests = 0;
+    recorderEndCalls = 0;
+    recorderEndWhileRunning = false;
+}
+
+TEST_CASE("FM capture ends after its audio loop stops", "[fm][recorder]")
+{
+    resetFakes();
+    ptt = true;
+    rtxStatus_t status = {};
+    status.fmTxMcu = 1;
+    OpMode_FM fm;
+    fm.enable();
+    fm.update(&status, false);
+    REQUIRE(status.opStatus == TX);
+    REQUIRE(loopRunning);
+
+    SECTION("PTT released")
+    {
+        ptt = false;
+        fm.update(&status, false);
+    }
+    SECTION("Mode disabled")
+    {
+        fm.disable();
+    }
+    REQUIRE(recorderEndCalls == 1);
+    REQUIRE_FALSE(recorderEndWhileRunning);
 }
 
 TEST_CASE("FM VOX keeps its tail and timer behavior", "[fm]")

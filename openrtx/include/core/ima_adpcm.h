@@ -56,6 +56,14 @@ void imaAdpcm_encodeReset(struct imaAdpcm *s);
 size_t imaAdpcm_encode(struct imaAdpcm *s, const int16_t *in, size_t count);
 
 /**
+ * Finish a partially encoded block, padding it to the WAV block size.
+ *
+ * @param s: encoder state.
+ * @return the number of real samples, or zero if no partial block exists.
+ */
+size_t imaAdpcm_finish(struct imaAdpcm *s);
+
+/**
  * Start a decoder: no block loaded.
  *
  * @param s: the state.

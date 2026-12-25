@@ -373,6 +373,7 @@ TEST_CASE("Recording as IMA ADPCM WAV", "[recorder][file][wav]")
     hdr.format = REC_FORMAT_ADPCM;
     hdr.mode = OPMODE_FM;
     hdr.dataBytes = 10 * 84;
+    hdr.samples = 10 * 161;
 
     REQUIRE(recFile_isWav(REC_FORMAT_ADPCM));
     REQUIRE(recFile_frameSize(REC_FORMAT_ADPCM) == 84);
@@ -414,6 +415,7 @@ TEST_CASE("Recording as IMA ADPCM WAV", "[recorder][file][wav]")
         const size_t size = recFile_writeHeader(&hdr, buf);
         hdr.headerSize = (uint16_t)size;
         hdr.dataBytes = 84 * 1000 + 50;
+        hdr.samples = 1000 * 161;
         uint8_t riff[4];
         uint8_t data[4];
         uint8_t fact[4];
@@ -452,6 +454,38 @@ TEST_CASE("Recording as IMA ADPCM WAV", "[recorder][file][wav]")
         struct recHeader back;
 
         buf[36] = 0;
+        REQUIRE(recFile_parseHeader(buf, size, &back) == -EINVAL);
+    }
+
+    SECTION("Fact carries the exact sample count")
+    {
+        hdr.dataBytes = 2 * 84;
+        hdr.samples = 161 + 23;
+        const size_t size = recFile_writeHeader(&hdr, buf);
+        struct recHeader back;
+
+        REQUIRE(u32At(buf + REC_WAV_FACT_OFS) == hdr.samples);
+        REQUIRE(recFile_parseHeader(buf, size, &back) == 0);
+        REQUIRE(back.hasSamples);
+        REQUIRE(recFile_adpcmSamples(&back) == hdr.samples);
+
+        memcpy(buf + 40, "JUNK", 4);
+        REQUIRE(recFile_parseHeader(buf, size, &back) == 0);
+        REQUIRE_FALSE(back.hasSamples);
+        REQUIRE(recFile_adpcmSamples(&back) == 2 * 161);
+    }
+
+    SECTION("Empty and invalid fact counts")
+    {
+        hdr.dataBytes = 0;
+        hdr.samples = 0;
+        const size_t size = recFile_writeHeader(&hdr, buf);
+        struct recHeader back;
+
+        REQUIRE(recFile_parseHeader(buf, size, &back) == 0);
+        REQUIRE(back.hasSamples);
+        REQUIRE(recFile_adpcmSamples(&back) == 0);
+        buf[REC_WAV_FACT_OFS] = 1;
         REQUIRE(recFile_parseHeader(buf, size, &back) == -EINVAL);
     }
 

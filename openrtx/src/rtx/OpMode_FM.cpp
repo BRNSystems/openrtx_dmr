@@ -119,6 +119,9 @@ void OpMode_FM::disable()
     // the next configuration
     if (mcuTx) {
         audioLoop_stop();
+#ifdef CONFIG_VOICE_RECORDER
+        recorder_fmTxEnd();
+#endif
         audioPath_release(micPath);
         mcuTx = false;
     }
@@ -403,6 +406,9 @@ void OpMode_FM::stopTxAudio()
 #ifdef CONFIG_FM_TX_MCU
     if (mcuTx) {
         audioLoop_stop();
+#ifdef CONFIG_VOICE_RECORDER
+        recorder_fmTxEnd();
+#endif
         audioPath_release(micPath);
         micPath = -1;
         mcuTx = false;

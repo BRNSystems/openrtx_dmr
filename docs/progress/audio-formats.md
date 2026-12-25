@@ -16,6 +16,8 @@ Spec: `docs/specs/audio-formats.md`.
 - Setting `rec_wav_format` (16-bit, ADPCM, mu-law), in the last settings
   byte's reserved bits; the legacy WAV mu-law choice is retained.
 - Recorder: capture, own FM TX, playback and FM send of ADPCM.
+- Partial blocks are padded at an ordered session boundary and their valid
+  sample count travels through the queue and WAV `fact` into playback.
 - The original branch reports checks with ffmpeg and sox (decoded tone at
   30 dB SNR, in time) and in the emulator (8 and 16 kHz memo recorded,
   played to the end); these need repeating on the integrated build.

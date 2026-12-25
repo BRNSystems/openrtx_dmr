@@ -77,7 +77,8 @@ int recorder_init(void);
 
 /**
  * Stop the recorder thread, close the file in progress and free the queue.
- * Called once at shutdown, before the file system is unmounted.
+ * Called once at shutdown, after the rtx thread stops and before the file
+ * system is unmounted.
  */
 void recorder_terminate(void);
 
@@ -103,6 +104,11 @@ void recorder_frame(const struct recCall *call, const uint8_t *frame);
  * @param count: their number, REC_FRAME_SAMPLES.
  */
 void recorder_fmTxBlock(const int16_t *samples, size_t count);
+
+/**
+ * Finish the FM transmit capture after its audio loop has stopped.
+ */
+void recorder_fmTxEnd(void);
 
 /**
  * The rtx thread changes the operating mode: end the file in progress and

@@ -46,6 +46,7 @@ struct recCall {
 enum recRecordKind {
     REC_RECORD_START = 1, ///< A new file: the call.
     REC_RECORD_FRAME = 2, ///< A frame of the file.
+    REC_RECORD_ADPCM = 3, ///< An ADPCM block with its valid sample count.
 };
 
 /**
@@ -55,6 +56,7 @@ struct recRecord {
     struct recCall call;          ///< The call, of a start record.
     uint8_t frame[REC_FRAME_MAX]; ///< The frame, of a frame record.
     uint16_t len;                 ///< Bytes of the frame.
+    uint8_t samples;              ///< Valid samples in an ADPCM block.
     uint8_t kind;                 ///< enum recRecordKind.
 };
 
@@ -98,6 +100,22 @@ void recQueue_init(struct recQueue *q, uint8_t *buf, const size_t size);
 int recQueue_frame(struct recQueue *q, const struct recCall *call,
                    const uint8_t *frame, const long long now,
                    const uint32_t hangMs);
+
+/**
+ * Queue an ADPCM block. A partial block ends the current WAV file, since
+ * the WAV fact count can trim padding only at the end of the data.
+ *
+ * @param q: the queue.
+ * @param call: the call owning the block.
+ * @param frame: the complete, padded ADPCM block.
+ * @param samples: valid samples in the block, from 1 to 161.
+ * @param now: the time, ms.
+ * @param hangMs: longest gap within a file.
+ * @return 0, -EINVAL or -ENOSPC.
+ */
+int recQueue_adpcm(struct recQueue *q, const struct recCall *call,
+                   const uint8_t *frame, const uint8_t samples,
+                   const long long now, const uint32_t hangMs);
 
 /**
  * End the file in progress once the hang time has passed without a frame.

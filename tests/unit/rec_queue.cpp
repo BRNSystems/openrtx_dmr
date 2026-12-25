@@ -11,6 +11,7 @@
 #include <cstring>
 
 #include "core/rec_queue.h"
+#include "core/ima_adpcm.h"
 #include "rtx/rtx.h"
 
 static constexpr uint32_t HANG_MS = 2000;
@@ -306,4 +307,36 @@ TEST_CASE("Recorder queue: start record keeps the call", "[recorder][queue]")
     REQUIRE(rec.kind == REC_RECORD_START);
     REQUIRE(recQueue_sameCall(&rec.call, &m17));
     REQUIRE(strcmp(rec.call.callsign, "OM0ABC") == 0);
+}
+
+TEST_CASE("Recorder queue: interrupted ADPCM ends before the next block",
+          "[recorder][queue][adpcm]")
+{
+    uint8_t buf[512];
+    uint8_t frame[IMA_ADPCM_BLOCK_BYTES] = {};
+    struct recQueue q;
+    struct recCall call = {};
+    struct recRecord rec;
+    call.format = REC_FORMAT_ADPCM;
+    call.flags = REC_FLAG_TX | REC_FLAG_MANUAL;
+    recQueue_init(&q, buf, sizeof(buf));
+
+    REQUIRE(recQueue_adpcm(&q, &call, frame, 0, 0, 0) == -EINVAL);
+    REQUIRE(recQueue_adpcm(&q, &call, frame, 161, 0, 0) == 0);
+    REQUIRE(recQueue_adpcm(&q, &call, frame, 42, 20, 0) == 0);
+    REQUIRE(recQueue_adpcm(&q, &call, frame, 161, 40, 0) == 0);
+    REQUIRE(recQueue_pop(&q, &rec));
+    REQUIRE(rec.kind == REC_RECORD_START);
+    REQUIRE(recQueue_pop(&q, &rec));
+    REQUIRE(rec.kind == REC_RECORD_ADPCM);
+    REQUIRE(rec.samples == 161);
+    REQUIRE(recQueue_pop(&q, &rec));
+    REQUIRE(rec.kind == REC_RECORD_ADPCM);
+    REQUIRE(rec.samples == 42);
+    REQUIRE(recQueue_pop(&q, &rec));
+    REQUIRE(rec.kind == REC_RECORD_START);
+    REQUIRE(recQueue_pop(&q, &rec));
+    REQUIRE(rec.kind == REC_RECORD_ADPCM);
+    REQUIRE(rec.samples == 161);
+    REQUIRE_FALSE(recQueue_pop(&q, &rec));
 }

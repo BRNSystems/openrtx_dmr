@@ -143,6 +143,21 @@ size_t imaAdpcm_encode(struct imaAdpcm *s, const int16_t *in, size_t count)
     return taken;
 }
 
+size_t imaAdpcm_finish(struct imaAdpcm *s)
+{
+    const size_t samples = s->next;
+
+    if ((samples == 0) || imaAdpcm_blockEnd(s))
+        return 0;
+
+    while (!imaAdpcm_blockEnd(s)) {
+        const int16_t sample = s->predictor;
+        imaAdpcm_encode(s, &sample, 1);
+    }
+
+    return samples;
+}
+
 void imaAdpcm_decodeReset(struct imaAdpcm *s)
 {
     memset(s, 0, sizeof(*s));

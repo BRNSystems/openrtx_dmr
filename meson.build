@@ -1798,7 +1798,8 @@ file_browser_test = executable('file_browser_test',
                                sources : unit_test_src + ['tests/unit/file_browser.cpp'],
                                kwargs  : unit_test_opts)
 rec_file_test = executable('rec_file_test',
-                           sources : unit_test_src + ['tests/unit/rec_file.cpp'],
+                           sources : unit_test_src + ['tests/unit/rec_file.cpp',
+                                                      'tests/unit/recorder_adpcm.cpp'],
                            kwargs  : unit_test_opts)
 
 ima_adpcm_test = executable('ima_adpcm_test',
@@ -1808,6 +1809,15 @@ ima_adpcm_test = executable('ima_adpcm_test',
 rec_queue_test = executable('rec_queue_test',
                             sources : unit_test_src + ['tests/unit/rec_queue.cpp'],
                             kwargs  : unit_test_opts)
+
+rec_capture_test = executable('rec_capture_test',
+                              sources : ['openrtx/src/core/rec_capture.c',
+                                         'openrtx/src/core/rec_file.c',
+                                         'tests/unit/rec_capture.cpp'],
+                              c_args : linux_c_args,
+                              cpp_args : linux_cpp_args,
+                              include_directories : linux_inc,
+                              dependencies : catch2_dep)
 
 log_test = executable('log_test',
                       sources : unit_test_src + ['tests/unit/log.cpp'],
@@ -2145,6 +2155,7 @@ test('Log Test', log_test)
 test('Recording File Test', rec_file_test)
 test('IMA ADPCM Test', ima_adpcm_test)
 test('Recorder Queue Test', rec_queue_test)
+test('Recorder Capture Test', rec_capture_test)
 test('Host Link FS Test', hostlink_fs_test)
 test('Codeplug File Test', cps_fs_test)
 test('Host Link Codeplug Test', hostlink_cps_test)

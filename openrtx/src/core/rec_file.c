@@ -196,9 +196,18 @@ bool recFile_wavFact(const struct recHeader *hdr, uint8_t *fact)
     if (factBytes(hdr->format) == 0)
         return false;
 
-    const uint32_t blocks = hdr->dataBytes / IMA_ADPCM_BLOCK_BYTES;
-    putU32(fact, blocks * IMA_ADPCM_BLOCK_SAMPLES);
+    putU32(fact, hdr->samples);
     return true;
+}
+
+uint32_t recFile_adpcmSamples(const struct recHeader *hdr)
+{
+    if (hdr->hasSamples)
+        return hdr->samples;
+
+    const uint64_t samples = (uint64_t)(hdr->dataBytes /
+        IMA_ADPCM_BLOCK_BYTES) * IMA_ADPCM_BLOCK_SAMPLES;
+    return (samples > UINT32_MAX) ? UINT32_MAX : (uint32_t)samples;
 }
 
 size_t recFile_writeHeader(const struct recHeader *hdr, uint8_t *buf)
@@ -298,6 +307,8 @@ static int parseWav(const uint8_t *buf, const size_t len, struct recHeader *hdr)
 {
     uint8_t format = REC_FORMAT_NONE;
     uint16_t rate = WAV_RATE;
+    uint32_t samples = 0;
+    bool hasSamples = false;
     size_t pos = RIFF_HEAD;
 
     memset(hdr, 0, sizeof(*hdr));
@@ -314,6 +325,14 @@ static int parseWav(const uint8_t *buf, const size_t len, struct recHeader *hdr)
             hdr->rate = rate;
             hdr->headerSize = (uint16_t)body;
             hdr->dataBytes = size;
+            if (format == REC_FORMAT_ADPCM) {
+                const uint64_t capacity = (uint64_t)(size /
+                    IMA_ADPCM_BLOCK_BYTES) * IMA_ADPCM_BLOCK_SAMPLES;
+                if (hasSamples && (samples > capacity))
+                    return -EINVAL;
+                hdr->samples = samples;
+                hdr->hasSamples = hasSamples;
+            }
             return 0;
         }
 
@@ -325,6 +344,11 @@ static int parseWav(const uint8_t *buf, const size_t len, struct recHeader *hdr)
             const int ret = parseFmt(buf + body, size, &format, &rate);
             if (ret < 0)
                 return ret;
+        } else if (memcmp(id, "fact", 4) == 0) {
+            if (size < FACT_BYTES)
+                return -EINVAL;
+            samples = getU32(buf + body);
+            hasSamples = true;
         } else if (memcmp(id, "orvr", 4) == 0) {
             hdr->format = format;
             if (parseOwn(buf + body, size, hdr) < 0)
@@ -346,6 +370,8 @@ int recFile_parseHeader(const uint8_t *buf, const size_t len,
         return parseWav(buf, len, hdr);
 
     hdr->format = REC_FORMAT_NONE;
+    hdr->samples = 0;
+    hdr->hasSamples = false;
     const int ret = parseOwn(buf, len, hdr);
     hdr->rate = WAV_RATE;
     return ret;

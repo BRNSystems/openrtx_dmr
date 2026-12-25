@@ -59,12 +59,14 @@ format, the buffer and the thread are our own design on top of `core/fs.h`,
 - **Manual record** (UI, host link): one file for everything the current
   mode carries in the direction of `rec_manualDir`, until stopped. Calls
   do not split it; gaps between overs are not stored. **Pause** holds the
-  file open and takes no frames until resumed.
+  file open and takes no frames until resumed, except that an unfinished
+  ADPCM block ends its file and the next segment starts another.
 - **Playback** of a file to the speaker, from the Recorder screen or from
   Files (Enter on a `.c2`, `.amb` or `.wav`): Codec2 files through
   `codec_*` (the Codec2 codec thread), AMBE+2 files through `dmrCodec_*`
-  with `ambe_ops`, WAV files (8 kHz mono, 16-bit or µ-law) straight to an
-  output stream. Pause and resume; next and previous recording.
+  with `ambe_ops`, WAV files (8 or 16 kHz mono, PCM, µ-law or ADPCM)
+  straight to an output stream. Pause and resume; next and previous
+  recording.
 - **Send** an encoded file over the air, as it is (stage 1, behind the TX
   lock, tested only with the user's approval): in M17 the Codec2 frames
   of a `.c2` file as the stream's payload (two frames per M17 frame), in
@@ -123,10 +125,11 @@ commit.
 with a RIFF header: `RIFF`, size, `WAVE`, a `fmt ` chunk (PCM, µ-law or
 IMA ADPCM, mono at 8 or 16 kHz), an optional `fact` chunk, an `orvr`
 chunk of 48 bytes holding the header above, then the `data` chunk. ADPCM
-blocks hold 161 samples; PCM and µ-law frames hold 160. A reader that
-does not know `orvr` skips it. The RIFF and `data` sizes are written again
-at each commit, so a file cut by a power loss still plays to its last
-commit.
+blocks hold 161 samples; PCM and µ-law frames hold 160. For ADPCM, `fact`
+gives the valid sample count, excluding padding. A reader that does not
+know `orvr` skips it. The RIFF and `data` sizes and `fact` sample count
+are written again at each commit, so a file cut by a power loss still plays
+to its last commit.
 
 Names: `/rec/YYYY-MM-DD_HHMM_<mode>.<ext>`, mode `fm`, `m17`, `dmr`,
 `dmr2` or `mic`, extension `c2` (Codec2), `amb` (AMBE+2) or `wav`, as
@@ -186,7 +189,7 @@ the DMR codec); the recorder borrows them:
 - Playback uses the Codec2 codec, or the DMR codec: in DMR and YSF as the
   OpMode initialised it, in other modes (not DMR2) initialised by the
   recorder with `ambe_ops` and terminated after.
-- `recorder_modeChange()` from `rtx.cpp`, before the old OpMode is disabled,
+- `recorder_modeChange()` from `rtx.cpp`, after the old OpMode is disabled,
   and `recorder_releaseVocoders()` from the OpModes before they start a
   transmission, stop all of the recorder's vocoder use and wait for it (a
   codec thread join, tens of ms, at a mode change or a TX start only).

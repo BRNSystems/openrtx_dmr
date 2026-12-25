@@ -44,24 +44,31 @@ Microsoft "Multimedia Standards Update" of 1994 for the WAV layout of format
   block; the predictor restarts from the exact sample in each header.
 - The recorder frame of ADPCM is one block (84 bytes): the queue and the
   file code stay frame-based. The encoder emits 160 blocks for every 161
-  frames of 160 samples; samples of a block not completed when a recording
-  ends (under 20 ms) are dropped.
-- `fmt ` chunk of 20 bytes, then a `fact` chunk with the sample count
-  (blocks x 161), patched with the RIFF and data sizes.
+  frames of 160 samples. At an interruption or stop, an unfinished block
+  is padded and queued with its actual sample count; empty input adds no
+  block. Graceful shutdown drains the recorder before unmounting storage;
+  sudden power loss can still lose uncommitted samples, and a full queue
+  can drop a block.
+- A partial block ends its WAV file; a later segment starts another file,
+  even during a manual recording. This keeps padding at the end of the WAV.
+- `fmt ` chunk of 20 bytes, then a `fact` chunk with the exact valid sample
+  count, patched with the RIFF and data sizes. Older files without `fact`
+  are treated as full blocks.
 - Playback and FM send decode block by block into 160-sample frames. Only
   84-byte blocks are played: an IMA file of another block size is refused
   with `-EPROTONOSUPPORT` (ffmpeg 4.4 and later: `-c:a adpcm_ima_wav -block_size 84`).
+  They stop at `fact`; a final output frame is padded with silence. Some
+  external decoders ignore `fact` and output the padded samples.
 - Encoder and decoder share the same update of predictor and index, so the
   decoder reproduces the encoder's predictor exactly.
 
 ## Memory
 
-Each stream state is 90 bytes: one block plus the predictor, index and
-position. One sits in the recorder (own FM TX), one in each of playback and
-send (all on the recorder's heap allocation), one is allocated by
-`rec_capture` while an ADPCM capture runs. The recorder also holds 640 bytes
-of send scratch on its heap to keep the audio loop's stack small. Nothing
-is added to .bss.
+Each stream state is 88 bytes: one block plus the predictor, index and
+position. The recorder's heap allocation holds one for capture, one for
+own FM TX, and one each for playback and send, with capture call metadata.
+It also holds 640 bytes of send scratch to keep the audio loop's stack
+small. Nothing is added to .bss.
 
 ## To check on the radio
 
