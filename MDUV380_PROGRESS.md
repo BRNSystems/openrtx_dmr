@@ -12,16 +12,16 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
-- **Next session (after 2026-12-25):** `mduv3x0p` at `32b11f28`
-  (`recorder-ui` merged: Recorder screen, Settings > Recorder from setting
-  ids via `ui_settings_list.c`, Files Play/Send; WAV playback and RX-stops-
-  play fixes; emulator microphone `/tmp/mic.raw`). Order set by the user
-  on 2026-12-25: `tx-power-low` (power levels below 50 mW), a survey of
-  every reference project for features we lack (into
-  `docs/feature-matrix.md` and the plan), then 4b USB sound card, 4c noise
-  squelch, 5 pager-ook, 6 modem file transfer, 7 codeplug on the radio,
-  8 on-radio help; themes and games (breakout, pong, pong between two
-  radios over a modem mode) last.
+- **Next session (after 2026-12-25):** `mduv3x0p` at `45ccd435`:
+  `recorder-ui` (`32b11f28`), `tx-power-low` (`960db7df`: Min, 1, 5, 10,
+  25 mW, estimates with Low pwr trim, needs a power meter on the radio),
+  `feature-survey` (`45ccd435`: `docs/feature-matrix.md` section 4).
+  Next: 4 voice-recorder stage 2, 4b USB sound card, 4c noise squelch,
+  5 pager-ook, 6 modem file transfer, 7 codeplug on the radio, 8
+  on-radio help; then 13-20 from the survey (fm-signalling, dmr-extras,
+  aprs-tnc, field-tools, scope-scan-extras, ui-safety, scripting,
+  mesh-messaging); themes and games (breakout, pong, two-radio pong over
+  a modem) last, as the user asked on 2026-12-25.
 
 - **Next session (after 2026-12-24):** `mduv3x0p` at `0e89c04d`
   (voice-recorder core merged and flashed; then `882dd258` dev-scripts). Plan with the
