@@ -197,7 +197,7 @@ void state_init()
 #ifdef CONFIG_RTC
     state.time = platform_getCurrentTime();
 #endif
-    state.v_bat = platform_getVbat();
+    state.v_bat = battery_trim(platform_getVbat(), state.settings.vbatTrim);
     state.charge = battery_getCharge(state.v_bat);
     state.rssi = -127.0f;
     state.volume = platform_getVolumeLevel();
@@ -366,7 +366,7 @@ void state_task()
      * vbat pin. Adding also the digital one seems to cause more troubles than
      * benefits.
      */
-    uint16_t vbat = platform_getVbat();
+    uint16_t vbat = battery_trim(platform_getVbat(), state.settings.vbatTrim);
 #if defined(PLATFORM_GD77) || defined(PLATFORM_DM1801)
     state.v_bat = vbat;
 #else

@@ -24,6 +24,13 @@ static const uint16_t vcell_min = 0x0333;   // 3.2V
 #error Please define a battery type into platform/targets/.../hwconfig.h
 #endif
 
+uint16_t battery_trim(const uint16_t vbat, const int8_t trim)
+{
+    const int32_t mv = (int32_t)vbat + (int32_t)trim * BATTERY_TRIM_STEP_MV;
+
+    return (mv < 0) ? 0 : (uint16_t)mv;
+}
+
 uint8_t battery_getCharge(uint16_t vbat)
 {
     #ifdef CONFIG_BAT_NONE

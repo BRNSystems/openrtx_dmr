@@ -281,6 +281,7 @@ typedef struct
     uint8_t gpsFormat      : 2,          // enum gpsFormat, GPS screen
             gpsTripTo      : 1,          // Trip bearing 0: from start, 1: to
             _reservedGp1   : 5;
+    int8_t  vbatTrim;                    // Battery reading trim, 10 mV steps
 }
 __attribute__((packed)) settings_t;
 
@@ -643,6 +644,7 @@ static const settings_t default_settings =
     GPS_FORMAT_DD,                // GPS position in decimal degrees
     0,                            // Trip bearing from the start point
     0,                            // not used
+    0,                            // Battery reading not trimmed
 };
 
 #endif /* SETTINGS_H */

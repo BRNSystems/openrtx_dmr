@@ -5,6 +5,7 @@
  */
 
 #include "core/settings_table.h"
+#include "core/battery.h"
 #include "core/dualwatch.h"
 #include "core/log.h"
 #include "core/bandplan.h"
@@ -289,6 +290,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_KEY_F1_LONG] = NUM("key_f1_long", 0, KEY_ACTIONS - 1),
     [SETTING_GPS_FORMAT] = NUM("gps_format", 0, GPS_FORMATS - 1),
     [SETTING_GPS_TRIP_TO] = FLAG("gps_trip_to"),
+    [SETTING_BATTERY_TRIM] = NUM("battery_trim", BATTERY_TRIM_MIN, BATTERY_TRIM_MAX),
 };
 // clang-format on
 
@@ -408,6 +410,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
 {
     if (id == SETTING_TX_LOW_TRIM)
         return s->txLowTrim;
+    if (id == SETTING_BATTERY_TRIM)
+        return s->vbatTrim;
     if ((id >= SETTING_OOK1_NAME) && (id <= SETTING_OOK4_CONFIGURED))
         return ookGet(s, id);
     if ((id >= SETTING_SCAN_LISTEN_FM) && (id <= SETTING_SCAN_LISTEN_YSF))
@@ -674,6 +678,10 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
 {
     if (id == SETTING_TX_LOW_TRIM) {
         s->txLowTrim = v;
+        return;
+    }
+    if (id == SETTING_BATTERY_TRIM) {
+        s->vbatTrim = v;
         return;
     }
     if ((id >= SETTING_OOK1_NAME) && (id <= SETTING_OOK4_CONFIGURED)) {

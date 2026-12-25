@@ -198,6 +198,7 @@ static const char *const NAMES[] = {
     "key_f1_long",
     "gps_format",
     "gps_trip_to",
+    "battery_trim",
 };
 
 static bool isNumber(const struct settingInfo *info)
