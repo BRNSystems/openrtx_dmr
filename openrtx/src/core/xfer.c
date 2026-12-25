@@ -13,6 +13,8 @@
 #include "core/file_browser.h"
 #include "core/fs.h"
 #include "core/fs_path.h"
+#include "core/state.h"
+#include "rtx/rtx.h"
 
 #define PART_SUFFIX ".part"
 
@@ -40,10 +42,11 @@ struct xferSession {
     bool txFailed;                       ///< The radio could not send.
     int16_t txError;                     ///< Why.
     char final[FS_PATH_MAX + 1];         ///< Path of the received file.
-    char part[FS_PATH_MAX + 1];          ///< Path while it arrives.
+    char part[FS_PATH_MAX + 1 + sizeof(PART_SUFFIX)]; ///< While it arrives.
 };
 
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t work = PTHREAD_MUTEX_INITIALIZER; ///< One at a time.
 static struct xferSession *xs; ///< Under mutex, freed only by xfer_poll().
 static struct xferStatus last; ///< Under mutex.
 static bool cancelAsked;       ///< Under mutex, done by xfer_poll().
@@ -110,9 +113,6 @@ static int sinkOpen(void *ctx, const char *name, uint32_t size)
     }
     if (ret == 0)
         ret = uniquePath(s->final, sizeof(s->final), name);
-    if ((ret == 0)
-        && ((strlen(s->final) + sizeof(PART_SUFFIX)) > sizeof(s->part)))
-        ret = -ENAMETOOLONG;
     if (ret < 0)
         return ret;
 
@@ -199,7 +199,18 @@ void xfer_dismiss(void)
  * Start and end
  */
 
+static int sendLocked(const char *path, const uint32_t dst, const uint32_t now);
+
 int xfer_send(const char *path, const uint32_t dst, const uint32_t now)
+{
+    pthread_mutex_lock(&work);
+    const int ret = sendLocked(path, dst, now);
+    pthread_mutex_unlock(&work);
+
+    return ret;
+}
+
+static int sendLocked(const char *path, const uint32_t dst, const uint32_t now)
 {
     struct fsInfo info;
     struct xferSession *s;
@@ -368,7 +379,16 @@ static void pollReceive(struct xferSession *s, const uint32_t now,
     }
 }
 
+static void pollLocked(const uint32_t now, const bool rxEnabled);
+
 void xfer_poll(const uint32_t now, const bool rxEnabled)
+{
+    pthread_mutex_lock(&work);
+    pollLocked(now, rxEnabled);
+    pthread_mutex_unlock(&work);
+}
+
+static void pollLocked(const uint32_t now, const bool rxEnabled)
 {
     struct xferSession *s = xs;
 
@@ -458,4 +478,17 @@ void xfer_txFailed(const int err)
         xs->txError = (int16_t)err;
     }
     pthread_mutex_unlock(&mutex);
+}
+
+int xfer_canSend(void)
+{
+    const rtxStatus_t status = rtx_getCurrentStatus();
+
+    if ((state.channel.mode != OPMODE_DMR) || (status.opMode != OPMODE_DMR))
+        return -ENOTSUP;
+    if (state.txDisable || (state.settings.dmr_id == 0)
+        || (state.settings.dmr_id > 0xFFFFFF))
+        return -EPERM;
+
+    return 0;
 }

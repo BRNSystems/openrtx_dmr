@@ -211,6 +211,9 @@ enum hostlinkCmd {
     /// Operation (1), enum hostlinkKissOp in core/hostlink_kiss.h: AX.25
     /// frames for a KISS TNC on the PC. SEND needs the setting kiss_tx.
     HOSTLINK_CMD_KISS = 0x6C,
+    /// Operation (1), enum hostlinkXferOp in core/hostlink_xfer.h: file
+    /// transfer to another radio and zone share. -ENOTSUP without them.
+    HOSTLINK_CMD_XFER = 0x6D,
 
     /*
      * File system commands (core/hostlink_fs.h), 0x50 to 0x5F: the range of
