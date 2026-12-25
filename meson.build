@@ -45,6 +45,8 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/chan.c',
                'openrtx/src/core/gps.c',
                'openrtx/src/core/gps_grid.c',
+               'openrtx/src/core/aprs_stations.c',
+               'openrtx/src/core/aprs_digi.c',
                'openrtx/src/core/dsp.cpp',
                'openrtx/src/core/cps.c',
                'openrtx/src/core/crc.c',
@@ -1583,6 +1585,14 @@ aprs_test = executable('aprs_test',
                        sources : unit_test_src + ['tests/unit/aprs.cpp'],
                        kwargs  : unit_test_opts)
 
+aprs_stations_test = executable('aprs_stations_test',
+                                sources : unit_test_src + ['tests/unit/aprs_stations.cpp'],
+                                kwargs  : unit_test_opts)
+
+aprs_digi_test = executable('aprs_digi_test',
+                            sources : unit_test_src + ['tests/unit/aprs_digi.cpp'],
+                            kwargs  : unit_test_opts)
+
 ax25_modulator_test = executable('ax25_modulator_test',
                                  sources : unit_test_src + ['tests/unit/ax25_modulator.cpp'],
                                  kwargs  : unit_test_opts)
@@ -1857,6 +1867,8 @@ test('minmea conversion Test', minmea_conversion_test)
 test('OOK waveform Test', ook_test)
 test('AX.25 frame Test', ax25_test)
 test('APRS position Test', aprs_test)
+test('APRS station list Test', aprs_stations_test)
+test('APRS digipeater Test', aprs_digi_test)
 test('AX.25 AFSK modulator Test', ax25_modulator_test)
 test('CW keyer Test', cw_test)
 test('Hellschreiber and DTMF Test', hell_dtmf_test)

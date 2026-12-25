@@ -267,6 +267,7 @@ enum settingId {
     SETTING_TX_TIMER_END,
     SETTING_PTT_TOGGLE,
     SETTING_TONE_SEARCH_TX,
+    SETTING_APRS_DIGI,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 
