@@ -289,6 +289,9 @@ enum settingId {
     SETTING_DMR_CALL_ALERT_ACK,
     SETTING_DMR_EMERGENCY,
     SETTING_DMR_CC_FINDER,
+    SETTING_MESH_RELAY,
+    SETTING_MESH_ACK,
+    SETTING_MESH_TTL,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

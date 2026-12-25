@@ -8,6 +8,7 @@
 #include "core/battery.h"
 #include "core/dualwatch.h"
 #include "core/log.h"
+#include "core/mesh.h"
 #include "core/ook_presets.h"
 #include "core/pocsag_rx.h"
 #include "core/bandplan.h"
@@ -323,6 +324,9 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_DMR_CALL_ALERT_ACK] = FLAG("dmr_call_alert_ack"),
     [SETTING_DMR_EMERGENCY] = NUM("dmr_emergency", 0, DMR_EMERGENCY_MODES - 1),
     [SETTING_DMR_CC_FINDER] = FLAG("dmr_cc_finder"),
+    [SETTING_MESH_RELAY] = FLAG("mesh_relay"),
+    [SETTING_MESH_ACK] = FLAG("mesh_ack"),
+    [SETTING_MESH_TTL] = NUM("mesh_ttl", 1, MESH_TTL_MAX),
 };
 // clang-format on
 
@@ -738,6 +742,12 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->dmrEmergency;
         case SETTING_DMR_CC_FINDER:
             return s->dmrCcFinder;
+        case SETTING_MESH_RELAY:
+            return s->meshRelay;
+        case SETTING_MESH_ACK:
+            return s->meshAck;
+        case SETTING_MESH_TTL:
+            return s->meshTtl;
         default:
             return s->recMinFree;
     }
@@ -1198,6 +1208,15 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_DMR_CC_FINDER:
             s->dmrCcFinder = v;
+            break;
+        case SETTING_MESH_RELAY:
+            s->meshRelay = v;
+            break;
+        case SETTING_MESH_ACK:
+            s->meshAck = v;
+            break;
+        case SETTING_MESH_TTL:
+            s->meshTtl = v;
             break;
         default:
             s->recMinFree = v;

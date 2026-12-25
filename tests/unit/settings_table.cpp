@@ -227,6 +227,9 @@ static const char *const NAMES[] = {
     "dmr_call_alert_ack",
     "dmr_emergency",
     "dmr_cc_finder",
+    "mesh_relay",
+    "mesh_ack",
+    "mesh_ttl",
 };
 
 static bool isNumber(const struct settingInfo *info)

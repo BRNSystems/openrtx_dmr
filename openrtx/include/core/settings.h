@@ -315,6 +315,10 @@ typedef struct
             dmrEmergency     : 2,        // enum dmrEmergency
             dmrCcFinder      : 1,        // Find the colour code of a signal
             _reservedDx1     : 2;
+    uint8_t meshRelay      : 1,          // Mesh: relay frames of others
+            meshAck        : 1,          // Mesh: answer ACK requests
+            meshTtl        : 3,          // Mesh: hop limit of own messages
+            _reservedMe1   : 3;
 }
 __attribute__((packed)) settings_t;
 
@@ -783,6 +787,10 @@ static const settings_t default_settings =
     0,                            // A call alert is not acknowledged
     DMR_EMERGENCY_OFF,            // The emergency key action does nothing
     0,                            // No colour code finder
+    0,                            // not used
+    0,                            // Mesh: no relay
+    0,                            // Mesh: no ACK
+    3,                            // Mesh: 3 hops, MESH_TTL_DEFAULT
     0,                            // not used
 };
 
