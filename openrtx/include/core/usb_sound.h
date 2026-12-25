@@ -91,6 +91,58 @@ void usbSound_task(void);
  */
 void usbSound_refresh(void);
 
+/**
+ * The PC opened or closed the playback stream; from the USB interrupt.
+ *
+ * @param on: true when open.
+ */
+void usbSound_setPlaying(bool on);
+
+/**
+ * Count a USB frame, at every start of frame; from the USB interrupt.
+ */
+void usbSound_frame(void);
+
+/**
+ * A playback packet from the PC, 48 kHz samples taken six at a time to
+ * 8 kHz; from the USB interrupt.
+ *
+ * @param samples: the samples.
+ * @param n: how many.
+ */
+void usbSound_received(const int16_t *samples, size_t n);
+
+/**
+ * Whether the PC plays: the stream is open and a packet came in the last
+ * 50 ms.
+ *
+ * @return true while the PC plays.
+ */
+bool usbSound_playing(void);
+
+/**
+ * Source of the audio loop for TX: 8 kHz samples from the PC, silence
+ * until enough are queued or when they run out. An audioLoopSource.
+ *
+ * @param out: filled with n samples.
+ * @param n: how many.
+ * @return true, always: the PTT ends the TX, not the PC.
+ */
+bool usbSound_txSamples(int16_t *out, size_t n);
+
+/**
+ * Take the audio loop for a TX of the PC's audio: the recording stream
+ * stops until usbSound_giveLoop(). From the rtx thread.
+ *
+ * @return true when the PC plays and the loop is free for the caller.
+ */
+bool usbSound_takeLoop(void);
+
+/**
+ * Give the audio loop back after the TX; from the rtx thread.
+ */
+void usbSound_giveLoop(void);
+
 #ifdef __cplusplus
 }
 #endif

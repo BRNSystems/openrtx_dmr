@@ -1,0 +1,103 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include "core/usb_sound.h"
+
+#define DOWNSAMPLE (USB_SOUND_RATE / 8000) ///< USB samples per 8 kHz one.
+#define PLAY_TIMEOUT_FRAMES 50 ///< Frames without a packet: not playing.
+
+/*
+ * Ring of 8 kHz samples from the PC. head, sum and count are written by
+ * the USB interrupt only, tail by the audio loop's thread only.
+ */
+static int16_t ring[USB_SOUND_RING];
+static volatile uint32_t head;
+static volatile uint32_t tail;
+static int32_t sum;   ///< Sum of the USB samples of the 8 kHz one.
+static uint8_t count; ///< How many are in sum.
+static bool filled;   ///< Up to the target once since the stream opened.
+static volatile bool open;
+static volatile bool resetWanted;    ///< Taken by the reader.
+static volatile uint32_t frame;      ///< USB frames, 1 ms each.
+static volatile uint32_t lastPacket; ///< Frame of the last packet.
+
+void usbSound_setPlaying(const bool on)
+{
+    sum = 0;
+    count = 0;
+    resetWanted = true;
+    open = on;
+}
+
+void usbSound_frame(void)
+{
+    frame++;
+}
+
+bool usbSound_playing(void)
+{
+    return open && ((frame - lastPacket) < PLAY_TIMEOUT_FRAMES);
+}
+
+void usbSound_received(const int16_t *samples, const size_t n)
+{
+    uint32_t h = head;
+
+    lastPacket = frame;
+    for (size_t i = 0; i < n; i++) {
+        // The average of six: a low-pass good enough for voice and modems
+        sum += samples[i];
+        count++;
+        if (count < DOWNSAMPLE)
+            continue;
+
+        if ((h - tail) < USB_SOUND_RING) {
+            ring[h % USB_SOUND_RING] = (int16_t)(sum / DOWNSAMPLE);
+            h++;
+        }
+        sum = 0;
+        count = 0;
+    }
+
+    __sync_synchronize();
+    head = h;
+}
+
+bool usbSound_txSamples(int16_t *out, const size_t n)
+{
+    if (resetWanted) {
+        resetWanted = false;
+        tail = head;
+        filled = false;
+    }
+
+    uint32_t fill = head - tail;
+    if ((filled == false) && (fill >= USB_SOUND_TARGET))
+        filled = true;
+
+    if ((filled == false) || (fill < n)) {
+        filled = false;
+        for (size_t i = 0; i < n; i++)
+            out[i] = 0;
+        return true;
+    }
+
+    // The PC's clock and ours differ a little: drop or repeat one sample
+    // when the fill strays from the target
+    __sync_synchronize();
+    uint32_t t = tail;
+    if (fill > (USB_SOUND_TARGET + USB_SOUND_SLACK))
+        t++;
+
+    for (size_t i = 0; i < n; i++) {
+        out[i] = ring[t % USB_SOUND_RING];
+        if ((i != 0) || (fill >= (USB_SOUND_TARGET - USB_SOUND_SLACK)))
+            t++;
+    }
+    tail = t;
+
+    return true;
+}
