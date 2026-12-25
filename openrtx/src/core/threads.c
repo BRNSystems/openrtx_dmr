@@ -101,8 +101,13 @@ static bool threadStalled(const long long now)
 
     for(size_t i = 0; i < ARRAY_SIZE(watched); i++)
     {
+        /*
+         * Signed: a thread may report itself alive after now was read,
+         * and its newer time must not wrap into a huge idle time
+         */
         const uint32_t last = trace_lastAlive(watched[i]);
-        if((uint32_t) now - last >= THREAD_STALL_MS)
+        const int32_t idle = (int32_t) ((uint32_t) now - last);
+        if(idle >= THREAD_STALL_MS)
         {
             trace_event("%s stalled, last %lu ms", names[i],
                         (unsigned long) last);
