@@ -12,6 +12,10 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Plan:** the task list is `MDUV380_PLAN.md` in this checkout (moved
+  out of the hidden `~/.claude/plans/` draft on 2026-12-25); update it
+  whenever a branch finishes.
+
 - **Radio crashes (2026-12-25):** `mduv3x0p` at `ec2a2303`. On the radio a
   UI recording (Enter, radio source) and `rtxctl rec start` reset it
   ("pin software", nothing logged); playback plus plugging USB froze it
