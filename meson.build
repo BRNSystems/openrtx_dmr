@@ -43,6 +43,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/queue.c',
                'openrtx/src/core/chan.c',
                'openrtx/src/core/gps.c',
+               'openrtx/src/core/gps_grid.c',
                'openrtx/src/core/dsp.cpp',
                'openrtx/src/core/cps.c',
                'openrtx/src/core/crc.c',
@@ -1752,6 +1753,10 @@ gps_distance_test = executable('gps_distance_test',
                               sources : unit_test_src + ['tests/unit/gps_distance.cpp'],
                               kwargs  : unit_test_opts)
 
+gps_grid_test = executable('gps_grid_test',
+                          sources : unit_test_src + ['tests/unit/gps_grid.cpp'],
+                          kwargs  : unit_test_opts)
+
 foxhunt_test = executable('foxhunt_test',
                          sources : unit_test_src + ['tests/unit/foxhunt.cpp'],
                          kwargs  : unit_test_opts)
@@ -1841,6 +1846,7 @@ test('DCS Test', dcs_test)
 test('RSSI and Squelch Test', rssi_test)
 test('Band Scope Test', scope_test)
 test('GPS Distance Test', gps_distance_test)
+test('GPS Grid Test', gps_grid_test)
 test('Fox Hunt Test', foxhunt_test)
 test('Scan Engine Test', scan_test)
 test('Dual Watch Test', dualwatch_test)

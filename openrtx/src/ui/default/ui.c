@@ -64,6 +64,7 @@
 #include "core/trace.h"
 #include "core/battery.h"
 #include "core/input.h"
+#include "core/gps.h"
 #include "core/utils.h"
 #include "core/dcs.h"
 #include "core/rssi.h"
@@ -280,7 +281,7 @@ extern void _ui_drawChannelEdit(ui_state_t* ui_state);
 #endif
 extern void _ui_drawMenuContacts(ui_state_t* ui_state);
 #ifdef CONFIG_GPS
-extern void _ui_drawMenuGPS();
+extern void _ui_drawMenuGPS(ui_state_t* ui_state);
 extern void _ui_drawSettingsGPS(ui_state_t* ui_state);
 #endif
 extern void _ui_drawSettingsAccessibility(ui_state_t* ui_state);
@@ -412,8 +413,10 @@ const char *settings_gps_items[] =
     "GPS Enabled",
 #ifdef CONFIG_RTC
     "GPS Set Time",
-    "UTC Timezone"
+    "UTC Timezone",
 #endif
+    "Format",
+    "Trip bearing",
 };
 #endif
 
@@ -909,6 +912,27 @@ static ui_state_t ui_state;
 static bool macro_menu = false;
 static bool layout_ready = false;
 static bool redraw_needed = true;
+
+#ifdef CONFIG_GPS
+/*
+ * Enter on the GPS screen: a short press puts the trip start at the
+ * position, a long press clears it.
+ */
+static void _ui_gpsTripKey(const bool longPress)
+{
+    if (longPress) {
+        ui_state.tripSet = false;
+        return;
+    }
+
+    if (gps_hasPosition(&state.gps_data) == false)
+        return;
+
+    ui_state.tripLat = state.gps_data.latitude;
+    ui_state.tripLon = state.gps_data.longitude;
+    ui_state.tripSet = true;
+}
+#endif
 
 #define MENU_MEMORY_DEPTH 8 ///< Menu levels remembered on the way down.
 
@@ -4495,6 +4519,14 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         vp_replayLastPrompt();
                     f1Handled = true;
                 }
+                else if (msg.keys & KEY_ENTER)
+                    _ui_gpsTripKey(msg.long_press);
+                else if (msg.keys & (KEY_UP | KNOB_LEFT))
+                    state.settings.gpsFormat = (state.settings.gpsFormat +
+                                                GPS_FORMATS - 1) % GPS_FORMATS;
+                else if (msg.keys & (KEY_DOWN | KNOB_RIGHT))
+                    state.settings.gpsFormat = (state.settings.gpsFormat + 1)
+                                               % GPS_FORMATS;
                 else if(msg.keys & KEY_ESC)
                     _ui_menuBack(MENU_TOP);
                 break;
@@ -4956,6 +4988,20 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             vp_announceTimeZone(state.settings.utc_timezone, queueFlags);
                             break;
 #endif
+                        case G_FORMAT:
+                            if (msg.keys & (KEY_LEFT | KEY_DOWN | KNOB_LEFT))
+                                state.settings.gpsFormat =
+                                    (state.settings.gpsFormat + GPS_FORMATS - 1)
+                                    % GPS_FORMATS;
+                            else
+                                state.settings.gpsFormat =
+                                    (state.settings.gpsFormat + 1)
+                                    % GPS_FORMATS;
+                            break;
+                        case G_TRIP_TO:
+                            state.settings.gpsTripTo =
+                                !state.settings.gpsTripTo;
+                            break;
                         default:
                             state.ui_screen = SETTINGS_GPS;
                     }
@@ -6630,7 +6676,7 @@ bool ui_updateGUI()
 #ifdef CONFIG_GPS
         // GPS menu screen
         case MENU_GPS:
-            _ui_drawMenuGPS();
+            _ui_drawMenuGPS(&ui_state);
             break;
 #endif
         // Settings menu screen

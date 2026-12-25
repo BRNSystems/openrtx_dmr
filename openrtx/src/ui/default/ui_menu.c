@@ -5,6 +5,7 @@
  */
 
 #include "core/dcs.h"
+#include "core/gps.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -467,6 +468,13 @@ int _ui_getDisplayValueName(char *buf, uint8_t max_len, uint8_t index)
 }
 
 #ifdef CONFIG_GPS
+static const char *const gpsFormatNames[GPS_FORMATS] = {
+    "DD",
+    "DMS",
+    "UTM",
+    "MGRS",
+};
+
 int _ui_getSettingsGPSEntryName(char *buf, uint8_t max_len, uint8_t index)
 {
     if(index >= settings_gps_num) return -1;
@@ -511,6 +519,15 @@ int _ui_getSettingsGPSValueName(char *buf, uint8_t max_len, uint8_t index)
         }
             break;
 #endif
+        case G_FORMAT:
+            sniprintf(buf, max_len, "%s",
+                      gpsFormatNames[last_state.settings.gpsFormat]);
+            break;
+        case G_TRIP_TO:
+            sniprintf(buf, max_len, "%s",
+                      last_state.settings.gpsTripTo ? "To start" :
+                                                      "From start");
+            break;
     }
     return 0;
 }
@@ -2058,7 +2075,107 @@ void _ui_drawMenuContacts(ui_state_t* ui_state)
 }
 
 #ifdef CONFIG_GPS
-void _ui_drawMenuGPS()
+#define TRIP_KM_FROM_M 10000 ///< Trip distances from 10 km shown in km.
+
+/*
+ * Latitude on the first line and longitude on the second, as decimal
+ * degrees or degrees, minutes and seconds.
+ */
+static void _ui_drawGPSAngles(const uint8_t format, const int32_t lat,
+                              const int32_t lon)
+{
+    const point_t pos[2] = { layout.line1_pos, layout.line2_pos };
+    const int32_t value[2] = { lat, lon };
+    const char *const hemisphere[2][2] = {
+        { "N     ", "S     " },
+        { "E     ", "W     " },
+    };
+
+    for (size_t i = 0; i < ARRAY_SIZE(pos); i++) {
+        const bool negative = value[i] < 0;
+
+        gfx_print(pos[i], layout.top_font, TEXT_ALIGN_CENTER, color_white,
+                  hemisphere[i][negative]);
+
+        if (format == GPS_FORMAT_DMS) {
+            struct dmsCoord dms;
+
+            gps_toDms(value[i], &dms);
+            gfx_print(pos[i], layout.top_font, TEXT_ALIGN_RIGHT, color_white,
+                      "%u %02u'%02u.%u\"", dms.degrees, dms.minutes,
+                      dms.tenths / 10, dms.tenths % 10);
+        } else {
+            const uint32_t size = negative ? -(uint32_t)value[i] :
+                                             (uint32_t)value[i];
+
+            gfx_print(pos[i], layout.top_font, TEXT_ALIGN_RIGHT, color_white,
+                      "%lu.%06lu", (unsigned long)(size / 1000000),
+                      (unsigned long)(size % 1000000));
+        }
+    }
+}
+
+/*
+ * Position of the GPS screen in the format of the settings. UTM and MGRS
+ * end at 84N and 80S; the polar caps (UPS) are shown in degrees.
+ */
+static void _ui_drawGPSPosition(const uint8_t format, const int32_t lat,
+                                const int32_t lon)
+{
+    struct utmCoord utm;
+    char square[3];
+
+    if ((format == GPS_FORMAT_DD) || (format == GPS_FORMAT_DMS) ||
+        (gps_toUtm(lat, lon, &utm) != 0)) {
+        _ui_drawGPSAngles(format, lat, lon);
+        return;
+    }
+
+    if (format == GPS_FORMAT_UTM) {
+        gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_RIGHT,
+                  color_white, "%u%c %06luE", utm.zone, utm.band,
+                  (unsigned long)utm.easting);
+        gfx_print(layout.line2_pos, layout.top_font, TEXT_ALIGN_RIGHT,
+                  color_white, "%07luN", (unsigned long)utm.northing);
+        return;
+    }
+
+    gps_mgrsSquare(&utm, square);
+    gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_RIGHT,
+              color_white, "%u%c %s", utm.zone, utm.band, square);
+    gfx_print(layout.line2_pos, layout.top_font, TEXT_ALIGN_RIGHT,
+              color_white, "%05lu %05lu",
+              (unsigned long)(utm.easting % 100000),
+              (unsigned long)(utm.northing % 100000));
+}
+
+/*
+ * Trip line: distance and bearing between the trip start and the position.
+ */
+static void _ui_drawGPSTrip(const ui_state_t *ui_state)
+{
+    const int32_t lat = last_state.gps_data.latitude;
+    const int32_t lon = last_state.gps_data.longitude;
+    const uint32_t m = gps_distance(ui_state->tripLat, ui_state->tripLon,
+                                    lat, lon);
+    uint16_t deg;
+
+    if (last_state.settings.gpsTripTo)
+        deg = gps_bearing(lat, lon, ui_state->tripLat, ui_state->tripLon);
+    else
+        deg = gps_bearing(ui_state->tripLat, ui_state->tripLon, lat, lon);
+
+    if (m < TRIP_KM_FROM_M)
+        gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
+                  color_white, "T %lum  %03u", (unsigned long)m, deg);
+    else
+        gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
+                  color_white, "T %lu.%lukm  %03u",
+                  (unsigned long)(m / 1000),
+                  (unsigned long)((m % 1000) / 100), deg);
+}
+
+void _ui_drawMenuGPS(ui_state_t *ui_state)
 {
     char *fix_buf, *type_buf;
     gfx_clearScreen();
@@ -2118,34 +2235,19 @@ void _ui_drawMenuGPS()
         }
         gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_LEFT,
                   color_white, fix_buf);
-
-        // Convert from signed longitude, to unsigned + direction
-        int32_t latitude     = abs(last_state.gps_data.latitude);
-        uint8_t latitude_int = latitude / 1000000;
-        int32_t latitude_dec = latitude % 1000000;
-        char *direction_lat  = (last_state.gps_data.latitude < 0) ? "S     " : "N     ";
-
-        gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_CENTER,
-                  color_white, direction_lat);
-        gfx_print(layout.line1_pos, layout.top_font, TEXT_ALIGN_RIGHT,
-                  color_white, "%d.%.6d", latitude_int, latitude_dec);
         gfx_print(layout.line2_pos, layout.top_font, TEXT_ALIGN_LEFT,
                   color_white, type_buf);
+        _ui_drawGPSPosition(last_state.settings.gpsFormat,
+                            last_state.gps_data.latitude,
+                            last_state.gps_data.longitude);
 
-        // Convert from signed longitude, to unsigned + direction
-        int32_t longitude     = abs(last_state.gps_data.longitude);
-        uint8_t longitude_int = longitude / 1000000;
-        int32_t longitude_dec = longitude % 1000000;
-        char *direction_lon   = (last_state.gps_data.longitude < 0) ? "W     " : "E     ";
-
-        gfx_print(layout.line2_pos, layout.top_font, TEXT_ALIGN_CENTER,
-                  color_white, direction_lon);
-        gfx_print(layout.line2_pos, layout.top_font, TEXT_ALIGN_RIGHT,
-                  color_white, "%d.%.6d", longitude_int, longitude_dec);
-        gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
-                  color_white, "S %dkm/h  A %dm",
-                  last_state.gps_data.speed,
-                  last_state.gps_data.altitude);
+        if (ui_state->tripSet)
+            _ui_drawGPSTrip(ui_state);
+        else
+            gfx_print(layout.bottom_pos, layout.bottom_font,
+                      TEXT_ALIGN_CENTER, color_white, "S %dkm/h  A %dm",
+                      last_state.gps_data.speed,
+                      last_state.gps_data.altitude);
     }
     // Draw compass
     point_t compass_pos = {layout.horizontal_pad * 2, CONFIG_SCREEN_HEIGHT / 2};
