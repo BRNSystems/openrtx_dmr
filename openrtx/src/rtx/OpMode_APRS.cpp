@@ -13,6 +13,7 @@
 #include <cstring>
 #include <new>
 
+#include "core/hostlink_kiss.h"
 #include "core/state.h"
 #include "interfaces/delays.h"
 #include "interfaces/platform.h"
@@ -198,6 +199,43 @@ void OpMode_APRS::updateTx(rtxStatus_t *const status)
     }
 }
 
+/**
+ * Send the frame the PC gave to the KISS bridge, if the setting, the mode
+ * and txDisable still allow it; else the frame is dropped.
+ */
+void OpMode_APRS::sendKissFrame(rtxStatus_t *const status)
+{
+    constexpr size_t INFORMATION_CAPACITY = HOSTLINK_KISS_INFO_MAX;
+    struct ax25_address destination;
+    struct ax25_address source;
+    struct ax25_path path;
+    size_t informationLength;
+
+    // On the heap: the rtx thread's stack is small
+    auto information = std::make_unique<uint8_t[]>(INFORMATION_CAPACITY);
+    if (!hostlink_kissTakeTx(&destination, &source, &path, information.get(),
+                             INFORMATION_CAPACITY, &informationLength))
+        return;
+
+    if (!hostlink_kissTxAllowed(state.settings.kissTx != 0, true,
+                                status->txDisable != 0U))
+        return;
+
+    frame = std::make_unique<uint8_t[]>(AX25_FRAME_CAPACITY);
+    memset(frame.get(), 0x7e, TX_PREAMBLE_FLAGS);
+    if (!ax25_encode_ui(&destination, &source, path.address, path.length,
+                        information.get(), informationLength,
+                        frame.get() + TX_PREAMBLE_FLAGS,
+                        AX25_FRAME_CAPACITY - TX_PREAMBLE_FLAGS, &frameBits)) {
+        frame.reset();
+        return;
+    }
+
+    frameBits += TX_PREAMBLE_FLAGS * 8U;
+    if (transmitFrame())
+        status->opStatus = TX;
+}
+
 void OpMode_APRS::finishTx(rtxStatus_t *const status)
 {
     if (messengerTx) {
@@ -296,6 +334,8 @@ void OpMode_APRS::updateRx(rtxStatus_t *const status)
                                    sizeof(information), &informationLength))
         return;
 
+    hostlink_kissRx(&destination, &source, &path, information,
+                    informationLength);
     reportStation(status, &source, information, informationLength);
     receiveMessage(status, &destination, &source, information,
                    informationLength);
@@ -453,6 +493,9 @@ void OpMode_APRS::update(rtxStatus_t *const status, const bool newCfg)
     } else if (!txRunning && sendRequested && (status->txDisable != 0U)) {
         status->smsTxGeneration++;
     }
+
+    if (!txRunning && !ptt && hostlink_kissTxPending())
+        sendKissFrame(status);
 
     // TX disabled during a transmission, e.g. by a menu: stop now
     if (txRunning && (status->txDisable != 0U)) {
