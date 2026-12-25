@@ -343,7 +343,7 @@ void OpMode_CW::update(rtxStatus_t *const status, const bool newCfg)
         waitPttRelease = true;
 
     if (!transmitting && (sendRequested || (ptt && waitPttRelease))
-        && (status->txDisable == 0U)) {
+        && (rtx_txDisabled(status) == false)) {
         if (!sendRequested)
             waitPttRelease = false;
         const TxJob txJob = sendRequested ? requestedJob : TxJob::CW;
@@ -367,7 +367,7 @@ void OpMode_CW::update(rtxStatus_t *const status, const bool newCfg)
     }
 
     // TX disabled during a transmission, e.g. by a menu: stop now
-    if (transmitting && (status->txDisable != 0U)) {
+    if (transmitting && rtx_txDisabled(status)) {
         stopTx();
         status->opStatus = OFF;
     }

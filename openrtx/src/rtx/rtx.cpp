@@ -150,6 +150,7 @@ void rtx_init(pthread_mutex_t *m)
     rtxStatus.opMode        = OPMODE_NONE;
     rtxStatus.bandwidth     = BW_25;
     rtxStatus.txDisable     = 0;
+    rtxStatus.uiTxDisable   = 0;
     rtxStatus.sqlHyst       = 0;
 #ifdef CONFIG_NOISE_SQUELCH
     rtxStatus.sqlMode       = SQL_MODE_RSSI;

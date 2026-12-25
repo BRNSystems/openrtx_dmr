@@ -6726,9 +6726,9 @@ static void _ui_updateFSMStep(bool *sync_rtx)
         if (state.channel.mode == OPMODE_SSTV)
             inhibitMenuTx = false;
     #endif
-        if ((macro_menu == true) || (inhibitMenuTx && !state.txDisable))
-        {
-            state.txDisable = true;
+        bool uiTxDisable = (macro_menu == true) || inhibitMenuTx;
+        if (state.uiTxDisable != uiTxDisable) {
+            state.uiTxDisable = uiTxDisable;
             *sync_rtx = true;
         }
         if (!f1Handled && (msg.keys & KEY_F1) && (state.settings.vpLevel > vpBeep))

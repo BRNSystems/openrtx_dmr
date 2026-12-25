@@ -344,8 +344,8 @@ void *ui_threadFunc(void *arg)
             rtx_cfg.chipTimeout = state.settings.chip_timeout;
 #endif
 
-            // Enable Tx if channel allows it and we are in UI main screen
             rtx_cfg.txDisable = ch->rx_only || state.txDisable;
+            rtx_cfg.uiTxDisable = state.uiTxDisable;
 
             // Copy new M17 CAN, source and destination addresses
             rtx_cfg.can = state.settings.m17_can;

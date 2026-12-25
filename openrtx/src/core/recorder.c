@@ -1740,7 +1740,9 @@ static int requestSend(const char *path)
         return -ENODEV;
     if (strlen(path) >= REC_PATH_SIZE)
         return -ENAMETOOLONG;
-    if (rtx_getCurrentStatus().txDisable != 0)
+    const rtxStatus_t status = rtx_getCurrentStatus();
+    if ((status.txDisable != 0) || state.txDisable
+        || state.channel.rx_only)
         return -EPERM;
     if (txWanted())
         return -EBUSY;

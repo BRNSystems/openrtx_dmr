@@ -95,14 +95,15 @@ void OpMode_OOK::update(rtxStatus_t *const status, const bool newCfg)
     if (!ptt)
         waitPttRelease = true;
 
-    if (!transmitting && ptt && waitPttRelease && (status->txDisable == 0U)) {
+    if (!transmitting && ptt && waitPttRelease
+        && (rtx_txDisabled(status) == false)) {
         waitPttRelease = false;
         if (startTx())
             status->opStatus = TX;
     }
 
     if (transmitting) {
-        if (status->txDisable != 0U) {
+        if (rtx_txDisabled(status)) {
             stopTx();
             status->opStatus = OFF;
         } else if (carrierPending && (getTick() >= carrierReadyAt)) {

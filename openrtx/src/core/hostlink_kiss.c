@@ -206,7 +206,7 @@ static bool txAllowedNow(void)
     const rtxStatus_t status = rtx_getCurrentStatus();
     return hostlink_kissTxAllowed(state.settings.kissTx != 0,
                                   status.opMode == OPMODE_APRS,
-                                  status.txDisable != 0);
+                                  rtx_txDisabled(&status));
 }
 
 static int startBridge(void)

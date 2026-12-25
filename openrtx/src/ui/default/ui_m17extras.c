@@ -90,8 +90,8 @@ size_t _ui_m17DestCount(void)
 
 static bool commandAllowed(void)
 {
-    return (state.channel.mode == OPMODE_M17) && (state.txDisable == false)
-        && (state.channel.rx_only == false);
+    return (state.channel.mode == OPMODE_M17) && !state.txDisable
+        && !state.uiTxDisable && (state.channel.rx_only == false);
 }
 
 static void sendCommand(const uint8_t command, const struct m17Dest *refl,

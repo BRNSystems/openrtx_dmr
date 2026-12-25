@@ -48,7 +48,7 @@ typedef struct
             scan       : 1, /**< Scan enabled                  */
             opStatus   : 2, /**< Operating status (OFF, ...)   */
             rxActivity : 1, /**< The OpMode hears its mode     */
-            _padding   : 1; /**< Padding to 8 bits             */
+            uiTxDisable : 1; /**< Block user TX outside main screens */
     uint8_t sqlHyst    : 2, /**< Squelch hysteresis, dB - 1    */
             fmTxMcu    : 1, /**< FM TX audio through the MCU   */
             _padding2  : 5; /**< Padding to 8 bits             */
@@ -208,6 +208,31 @@ typedef struct
 #endif
 }
 rtxStatus_t;
+
+/**
+ * Whether any TX inhibit is active.
+ *
+ * @param status: current RTX status.
+ * @return true when normal TX is disabled.
+ */
+static inline bool rtx_txDisabled(const rtxStatus_t *status)
+{
+    return (status->txDisable != 0) || (status->uiTxDisable != 0);
+}
+
+/**
+ * Whether a TX inhibit blocks a confirmed recording send.
+ *
+ * @param status: current RTX status.
+ * @param fileSend: true while an accepted recording is being sent.
+ * @return true when a hard inhibit is active or a UI inhibit blocks TX.
+ */
+static inline bool rtx_txDisabledForFileSend(const rtxStatus_t *status,
+                                             const bool fileSend)
+{
+    return (status->txDisable != 0)
+        || ((status->uiTxDisable != 0) && (fileSend == false));
+}
 
 /**
  * M17 bit error rate test, the rtxStatus m17BertMode.

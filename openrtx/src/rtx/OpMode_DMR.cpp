@@ -48,6 +48,15 @@ static bool voicePtt()
     return ptt;
 }
 
+static bool recordingSendActive()
+{
+#ifdef CONFIG_VOICE_RECORDER
+    return recorder_sending();
+#else
+    return false;
+#endif
+}
+
 /*
  * Hand a voice frame to the voice recorder: an AMBE+2 frame whole, of a
  * DMR2 frame the Codec2 bytes without their CRC.
@@ -383,7 +392,8 @@ void OpMode_DMR::followRadioState(rtxStatus_t *const status)
     if (wanted == radioState)
         return;
 
-    if ((wanted == DMR_RADIO_TX) && (status->txDisable == 0)) {
+    if ((wanted == DMR_RADIO_TX)
+        && (rtx_txDisabledForFileSend(status, recordingSendActive()) == false)) {
         radio_enableTx();
         dmr_armPa(true);
         status->opStatus = TX;
@@ -480,7 +490,9 @@ void OpMode_DMR::txState(rtxStatus_t *const status)
 {
     uint8_t frame[DMR_VOICE_FRAME_BYTES];
     bool ptt = voicePtt();
-    bool canTx = codecOk && (status->txDisable == 0) && (status->dmrOwnId != 0);
+    bool canTx = codecOk
+              && (rtx_txDisabledForFileSend(status, recordingSendActive()) == false)
+              && (status->dmrOwnId != 0);
 
     if (ptt && canTx && (transmitting == false) && (dmr_txActive() == false)) {
         stopRxAudio();
@@ -498,7 +510,7 @@ void OpMode_DMR::txState(rtxStatus_t *const status)
 
     if (txFromFile) {
         if ((sendRecording(getID()) == false) || dmr_txFailed()
-            || (status->txDisable != 0)) {
+            || rtx_txDisabledForFileSend(status, recordingSendActive())) {
             dmr_stopTx();
             transmitting = false;
             txFromFile = false;
@@ -539,7 +551,7 @@ void OpMode_DMR::txState(rtxStatus_t *const status)
                     REC_FLAG_TX);
     }
 
-    if ((ptt == false) || dmr_txFailed() || (status->txDisable != 0)) {
+    if ((ptt == false) || dmr_txFailed() || rtx_txDisabled(status)) {
         dmr_stopTx();
         stopTxAudio();
         transmitting = false;
@@ -710,7 +722,7 @@ int OpMode_DMR::dataNext(const rtxStatus_t *const status)
         return 0;
     }
 
-    if ((status->txDisable != 0) || (status->dmrOwnId == 0))
+    if (rtx_txDisabled(status) || (status->dmrOwnId == 0))
         return -EPERM;
     if (ret < 0)
         return ret;
@@ -960,7 +972,7 @@ bool OpMode_DMR::signalSend(rtxStatus_t *const status)
     struct dmrSignal sig = {};
     const long long now = getTick();
 
-    if ((status->txDisable != 0) || (status->dmrOwnId == 0))
+    if (rtx_txDisabled(status) || (status->dmrOwnId == 0))
         return false;
 
     if (data->replyPending) {

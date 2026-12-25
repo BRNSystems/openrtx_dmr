@@ -63,6 +63,15 @@ static bool voicePtt()
 #endif
 }
 
+static bool recordingSendActive()
+{
+#ifdef CONFIG_VOICE_RECORDER
+    return recorder_sending();
+#else
+    return false;
+#endif
+}
+
 /*
  * Two Codec2 frames of the recording sent. A frame not read yet is sent as
  * silence. Returns false at the end of the recording.
@@ -357,7 +366,7 @@ void OpMode_M17::offState(rtxStatus_t *const status)
     if(commandPending)
     {
         commandPending = false;
-        if(status->txDisable == 0)
+        if(rtx_txDisabled(status) == false)
         {
             commandTx = true;
             startTx   = true;
@@ -373,7 +382,8 @@ void OpMode_M17::offState(rtxStatus_t *const status)
         return;
     }
 
-    if(voicePtt() && (status->txDisable == 0))
+    if(voicePtt()
+       && (rtx_txDisabledForFileSend(status, recordingSendActive()) == false))
     {
         startTx = true;
         #ifdef CONFIG_M17_BERT
@@ -571,6 +581,14 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
 
 void OpMode_M17::txState(rtxStatus_t *const status)
 {
+    if(txFromFile && (status->txDisable != 0))
+    {
+        txFromFile = false;
+        startRx = true;
+        status->opStatus = OFF;
+        return;
+    }
+
     frame_t m17Frame;
 
     if(packetTx)
@@ -710,7 +728,7 @@ void OpMode_M17::txState(rtxStatus_t *const status)
 
 bool OpMode_M17::startSms(rtxStatus_t *const status)
 {
-    if((status->txDisable != 0) || (sms == nullptr))
+    if(rtx_txDisabled(status) || (sms == nullptr))
         return false;
 
 #ifdef CONFIG_M17
@@ -744,7 +762,7 @@ void OpMode_M17::packetTxState(rtxStatus_t *const status)
     frame_t m17Frame;
 
     // TX disabled during the message, e.g. by a menu: stop now
-    if(status->txDisable != 0)
+    if(rtx_txDisabled(status))
     {
         modulator.stop();
         radio_disableRtx();
@@ -838,7 +856,7 @@ bool OpMode_M17::meshReceive(const char *text)
 bool OpMode_M17::meshSendMessage(rtxStatus_t *const status)
 {
 #ifdef CONFIG_M17
-    if(!mesh || (status->txDisable != 0))
+    if(!mesh || rtx_txDisabled(status))
         return false;
 
     // A recipient ID, or none for everybody
@@ -887,7 +905,7 @@ bool OpMode_M17::meshOpTxAllowed(void *context)
     const rtxStatus_t *status = self->meshStatus;
 
     // Never with TX disabled, over another message, or with a signal heard
-    return (status != nullptr) && (status->txDisable == 0)
+    return (status != nullptr) && (rtx_txDisabled(status) == false)
         && !self->packetTx && !self->meshTxPending && !self->locked
         && (status->smsTxRequest == SMS_TX_REQUEST_NONE);
 }
@@ -993,7 +1011,7 @@ void OpMode_M17::bertTxState(rtxStatus_t *const status)
     encoder.encodeBertFrame(bits, m17Frame);
     modulator.sendFrame(m17Frame);
 
-    if(platform_getPttStatus() && (status->txDisable == 0))
+    if(platform_getPttStatus() && (rtx_txDisabled(status) == false))
         return;
 
     encoder.encodeEotFrame(m17Frame);
@@ -1063,7 +1081,7 @@ void OpMode_M17::commandTxState(rtxStatus_t *const status)
     payload_t silence;
     silence.fill(0);
     commandFrames--;
-    const bool last = (commandFrames == 0) || (status->txDisable != 0);
+    const bool last = (commandFrames == 0) || rtx_txDisabled(status);
     encoder.encodeStreamFrame(silence, m17Frame, last);
     modulator.sendFrame(m17Frame);
 

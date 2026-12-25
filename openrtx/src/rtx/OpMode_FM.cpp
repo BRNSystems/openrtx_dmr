@@ -158,7 +158,7 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
     pttKeyed = pttLatch_update(&latch, pttIn,
                                state.settings.pttToggle != 0,
                                (uint32_t) getTick());
-    if((status->txDisable != 0) && (latch.latched != 0))
+    if(rtx_txDisabled(status) && (latch.latched != 0))
     {
         pttLatch_cancel(&latch);
         pttKeyed = false;
@@ -218,7 +218,8 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
 #else
     const bool send = false;
 #endif
-    if((ptt || send) && (status->opStatus != TX) && (status->txDisable == 0))
+    if((ptt || send) && (status->opStatus != TX)
+       && (rtx_txDisabledForFileSend(status, send) == false))
     {
         audioPath_release(rxAudioPath);
 #ifdef CONFIG_TONE_SEARCH
@@ -394,7 +395,7 @@ bool OpMode_FM::voxKeyed(const rtxStatus_t *const status)
     if(!loud)
         voxHold = false;
 
-    return loud && !voxHold && (status->txDisable == 0);
+    return loud && !voxHold && (rtx_txDisabled(status) == false);
 }
 #endif
 
@@ -452,7 +453,12 @@ bool OpMode_FM::startTail(rtxStatus_t *const status)
 
 void OpMode_FM::updateTail(rtxStatus_t *const status)
 {
-    if(status->txDisable == 1)
+#ifdef FM_SEND
+    const bool fileSend = recorder_sending() && !pttKeyed;
+#else
+    const bool fileSend = false;
+#endif
+    if(rtx_txDisabledForFileSend(status, fileSend))
     {
         stopTx(status);
         return;
@@ -488,7 +494,12 @@ void OpMode_FM::checkTxEnd(rtxStatus_t *const status)
                                           unattended);
     const bool timeUp = (endMs != 0) && (rtx_txTimeMs() >= endMs);
 
-    if(timeUp || (status->txDisable != 0))
+#ifdef FM_SEND
+    const bool fileSend = recorder_sending() && !pttKeyed;
+#else
+    const bool fileSend = false;
+#endif
+    if(timeUp || rtx_txDisabledForFileSend(status, fileSend))
     {
         stopTx(status);
         pttLatch_cancel(&latch);

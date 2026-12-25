@@ -218,7 +218,7 @@ void OpMode_APRS::sendKissFrame(rtxStatus_t *const status)
         return;
 
     if (!hostlink_kissTxAllowed(state.settings.kissTx != 0, true,
-                                status->txDisable != 0U))
+                                rtx_txDisabled(status)))
         return;
 
     frame = std::make_unique<uint8_t[]>(AX25_FRAME_CAPACITY);
@@ -339,7 +339,8 @@ void OpMode_APRS::updateRx(rtxStatus_t *const status)
     reportStation(status, &source, information, informationLength);
     receiveMessage(status, &destination, &source, information,
                    informationLength);
-    if ((status->txDisable == 0U) && (state.settings.aprsDigi != APRS_DIGI_OFF))
+    if ((rtx_txDisabled(status) == false)
+        && (state.settings.aprsDigi != APRS_DIGI_OFF))
         digipeat(status, &destination, &source, &path, information,
                  informationLength);
 }
@@ -481,7 +482,7 @@ void OpMode_APRS::update(rtxStatus_t *const status, const bool newCfg)
         waitPttRelease = true;
 
     if (!txRunning && (sendRequested || (ptt && waitPttRelease))
-        && (status->txDisable == 0U)) {
+        && (rtx_txDisabled(status) == false)) {
         if (!sendRequested)
             waitPttRelease = false;
         if (startTx(sendRequested)) {
@@ -490,7 +491,7 @@ void OpMode_APRS::update(rtxStatus_t *const status, const bool newCfg)
         } else if (sendRequested) {
             status->smsTxGeneration++;
         }
-    } else if (!txRunning && sendRequested && (status->txDisable != 0U)) {
+    } else if (!txRunning && sendRequested && rtx_txDisabled(status)) {
         status->smsTxGeneration++;
     }
 
@@ -498,7 +499,7 @@ void OpMode_APRS::update(rtxStatus_t *const status, const bool newCfg)
         sendKissFrame(status);
 
     // TX disabled during a transmission, e.g. by a menu: stop now
-    if (txRunning && (status->txDisable != 0U)) {
+    if (txRunning && rtx_txDisabled(status)) {
         finishTx(status);
         status->opStatus = OFF;
     }

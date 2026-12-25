@@ -373,14 +373,15 @@ void OpMode_SSTV::update(rtxStatus_t *const status, const bool newCfg)
     if (!ptt)
         waitPttRelease = true;
 
-    if (!txRunning && ptt && waitPttRelease && (status->txDisable == 0U)) {
+    if (!txRunning && ptt && waitPttRelease
+        && (rtx_txDisabled(status) == false)) {
         waitPttRelease = false;
         if (startTx())
             status->opStatus = TX;
     }
 
     // TX disabled during a transmission, e.g. by a menu: stop now
-    if (txRunning && (status->txDisable != 0U)) {
+    if (txRunning && rtx_txDisabled(status)) {
         stopTx();
         status->opStatus = OFF;
     }

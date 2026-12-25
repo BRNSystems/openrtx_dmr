@@ -65,10 +65,11 @@ struct xferStatus {
 int xfer_send(const char *path, const uint32_t dst, const uint32_t now);
 
 /**
- * Whether this radio may start a send now: on a DMR channel, TX not
- * disabled, an own DMR ID set. The caller holds the state mutex.
+ * Whether this radio may start a send now: on a TX-enabled DMR channel, no
+ * other TX inhibit, and an own DMR ID set. The caller holds the state mutex.
  *
- * @return 0, -ENOTSUP off a DMR channel, -EPERM for TX off or no own ID.
+ * @return 0, -ENOTSUP off a DMR channel, -EPERM for TX off or no own ID,
+ * -EBUSY while already transmitting.
  */
 int xfer_canSend(void);
 

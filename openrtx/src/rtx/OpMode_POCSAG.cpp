@@ -332,7 +332,7 @@ void OpMode_POCSAG::update(rtxStatus_t *const status, const bool newCfg)
         waitPttRelease = true;
 
     if (!txRunning && (sendRequested || (ptt && waitPttRelease))
-        && (status->txDisable == 0U)) {
+        && (rtx_txDisabled(status) == false)) {
         if (!sendRequested)
             waitPttRelease = false;
         if (startTx(sendRequested)) {
@@ -341,12 +341,12 @@ void OpMode_POCSAG::update(rtxStatus_t *const status, const bool newCfg)
         } else if (sendRequested) {
             status->smsTxGeneration++;
         }
-    } else if (!txRunning && sendRequested && (status->txDisable != 0U)) {
+    } else if (!txRunning && sendRequested && rtx_txDisabled(status)) {
         status->smsTxGeneration++;
     }
 
     // TX disabled during a transmission, e.g. by a menu: stop now
-    if (txRunning && (status->txDisable != 0U)) {
+    if (txRunning && rtx_txDisabled(status)) {
         finishTx(status);
         status->opStatus = OFF;
     }

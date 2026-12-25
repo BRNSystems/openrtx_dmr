@@ -102,6 +102,7 @@ static int m17SendCommand(const uint8_t *arg, const size_t len)
 
     pthread_mutex_lock(&state_mutex);
     if ((state.channel.mode != OPMODE_M17) || state.txDisable
+        || state.uiTxDisable
         || state.channel.rx_only) {
         pthread_mutex_unlock(&state_mutex);
         return -EPERM;

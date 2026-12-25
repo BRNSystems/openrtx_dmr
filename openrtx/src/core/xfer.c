@@ -486,7 +486,10 @@ int xfer_canSend(void)
 
     if ((state.channel.mode != OPMODE_DMR) || (status.opMode != OPMODE_DMR))
         return -ENOTSUP;
-    if (state.txDisable || (state.settings.dmr_id == 0)
+    if (status.opStatus == TX)
+        return -EBUSY;
+    if (rtx_txDisabled(&status) || state.channel.rx_only || state.txDisable
+        || (state.settings.dmr_id == 0)
         || (state.settings.dmr_id > 0xFFFFFF))
         return -EPERM;
 

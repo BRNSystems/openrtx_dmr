@@ -67,6 +67,7 @@ typedef struct {
     bool backup_eflash;
     bool restore_eflash;
     bool txDisable;
+    bool uiTxDisable;
 #ifdef CONFIG_SSTV
     bool sstvScreenshot;
 #endif

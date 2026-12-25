@@ -182,7 +182,8 @@ void OpMode_YSF::offState(rtxStatus_t *const status)
         return;
     }
 
-    if (platform_getPttStatus() && (status->txDisable == 0) && codecOk) {
+    if (platform_getPttStatus() && (rtx_txDisabled(status) == false)
+        && codecOk) {
         startTx = true;
         status->opStatus = TX;
         return;
@@ -231,7 +232,7 @@ void OpMode_YSF::rxState(rtxStatus_t *const status)
         && (dmrCodec_queued() == 0))
         endCall(status);
 
-    if (platform_getPttStatus() && (status->txDisable == 0)) {
+    if (platform_getPttStatus() && (rtx_txDisabled(status) == false)) {
         chain->demodulator.stopBasebandSampling();
         endCall(status);
         status->opStatus = OFF;
