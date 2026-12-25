@@ -40,13 +40,24 @@ enum sms_transport {
     SMS_TRANSPORT_MESH = 13,        ///< Mesh message, core/mesh.h.
 };
 
+/**
+ * Flags of a stored message.
+ */
+enum sms_history_flag {
+    SMS_HISTORY_SENT = 0x01, ///< Sent by this radio, not received.
+};
+
+#define SMS_HISTORY_EPOCH_YEAR 2020U ///< Year of minute 0 of a message time.
+
 struct sms_history_entry {
     uint32_t sequence;
     uint16_t slot; ///< Where the entry is stored, for sms_history_read_from().
     uint32_t source;
     uint32_t destination;
+    uint32_t minutes; ///< UTC minutes since SMS_HISTORY_EPOCH_YEAR, 0 unknown.
     uint8_t transport;
     uint8_t text_length;
+    uint8_t flags; ///< enum sms_history_flag.
     char text[SMS_HISTORY_TEXT_SIZE];
     char source_call[10];
     char destination_call[10];
@@ -140,6 +151,38 @@ uint8_t sms_history_dmrTransport(const uint8_t format);
  */
 int sms_history_dmrFormat(const uint8_t transport);
 
+/**
+ * Remove every message.
+ *
+ * @param store: history store.
+ * @return 0, or a negative errno value of the storage.
+ */
+int sms_history_clear(struct sms_history_store *store);
+
+/**
+ * Minutes since the start of SMS_HISTORY_EPOCH_YEAR of a UTC date and time,
+ * the time of a stored message.
+ *
+ * @param year: full year, e.g. 2026.
+ * @param month: 1 to 12.
+ * @param day: 1 to 31.
+ * @param hour: 0 to 23.
+ * @param minute: 0 to 59.
+ * @return the minutes, 0 for a date before the epoch or past the 24 bits
+ * a record holds.
+ */
+uint32_t sms_history_minutes(uint16_t year, uint8_t month, uint8_t day,
+                             uint8_t hour, uint8_t minute);
+
+/**
+ * The UTC date and time of a message time.
+ *
+ * @param minutes: as sms_history_minutes() gives, not 0.
+ * @param year, month, day, hour, minute: filled.
+ */
+void sms_history_date(uint32_t minutes, uint16_t *year, uint8_t *month,
+                      uint8_t *day, uint8_t *hour, uint8_t *minute);
+
 /** Initialize the target's reserved external-flash history ring. */
 int sms_history_default_init(void);
 
@@ -156,6 +199,9 @@ int sms_history_default_span(struct sms_history_span *span);
 int sms_history_default_read_from(uint16_t slot, bool older,
                                   struct sms_history_entry *entries,
                                   size_t capacity, size_t *count);
+
+/** sms_history_clear() on the target's external-flash ring. */
+int sms_history_default_clear(void);
 
 /** Read recent entries from the target's initialized external-flash ring. */
 int sms_history_default_read_recent(struct sms_history_entry *entries,

@@ -26,6 +26,8 @@
 #include "core/recorder.h"
 #endif
 #include "core/slip.h"
+#include "core/fs.h"
+#include "core/sstv_image.h"
 #include "core/crc.h"
 #include "core/dualwatch.h"
 #include "core/cps.h"
@@ -529,9 +531,43 @@ static int sstvSetSettings(const uint8_t *arg, const size_t len)
 }
 #endif
 
+#ifdef CONFIG_SSTV
+/*
+ * Send a bitmap over SSTV, as the messenger does.
+ */
+static int sstvSend(const uint8_t *arg, const size_t len)
+{
+    char path[FS_PATH_MAX + 1];
+    struct fsInfo info;
+
+    if ((len == 0U) || (len > FS_PATH_MAX))
+        return -EINVAL;
+
+    memcpy(path, arg, len);
+    path[len] = '\0';
+    const int ret = fs_stat(path, &info);
+    if (ret < 0)
+        return ret;
+
+    if (sstvImage_queue(NULL, path) < 0)
+        return -ENOMEM;
+
+    pthread_mutex_lock(&state_mutex);
+    state.smsReturnMode = state.channel.mode;
+    state.channel.mode = OPMODE_SSTV;
+    state.smsTxRequest = SMS_TX_REQUEST_SSTV;
+    channelChanged();
+    return 0;
+}
+#endif
+
 static int cmdSstv(const uint8_t *arg, const size_t len, uint8_t *resp,
                    size_t *respLen)
 {
+#ifdef CONFIG_SSTV
+    if ((len >= 1) && (arg[0] == HOSTLINK_SSTV_SEND))
+        return sstvSend(arg + 1, len - 1);
+#endif
 #if defined(CONFIG_SSTV_RX) && defined(CONFIG_PIX_FMT_RGB565)
     if (len < 1)
         return -EINVAL;

@@ -12,6 +12,8 @@ Keep to an ISM band (433.05-434.79 MHz) and low power. Examples:
     sdr_test.py capture --freq 433.5 --seconds 5 rx.npy
     sdr_test.py pocsag-rx rx.npy
     sdr_test.py fsk-check rx.npy     # level and deviation of a capture
+    sdr_test.py sstv-rx rx.npy --out pic.png --ref sent.png
+    sdr_test.py sstv-tx --freq 433.5 picture.png
 
 Transmit: 2-FSK straight from the IQ, logical 1 below the carrier (the
 POCSAG convention). Receive: FM discriminator, then a slicer and a decoder
@@ -272,6 +274,133 @@ def capture(args) -> np.ndarray:
     return out
 
 
+# -- SSTV, Martin M1 ---------------------------------------------------------
+#
+# Timing from the published mode definition: VIS header 1900 Hz 300 ms,
+# 1200 Hz 10 ms, 1900 Hz 300 ms, then 30 ms bits: start (1200 Hz), seven data
+# bits LSB first (1100 Hz one, 1300 Hz zero), even parity, stop (1200 Hz).
+# Each of the 256 lines: sync 1200 Hz, porch 1500 Hz, then green, blue and
+# red scans of 320 pixels, each followed by a 1500 Hz separator. Black is
+# 1500 Hz, white 2300 Hz.
+
+AUDIO = 48000  # Audio rate inside this tool, Hz
+M1_VIS = 44
+M1_SYNC = 4.862e-3
+M1_PORCH = 0.572e-3
+M1_SCAN = 146.432e-3
+M1_LINE = M1_SYNC + M1_PORCH + 3 * (M1_SCAN + M1_PORCH)
+M1_WIDTH = 320
+M1_HEIGHT = 256
+VIS_BIT = 30e-3
+
+
+def m1_tones(rgb: np.ndarray) -> list:
+    """(frequency, seconds) of a 256 x 320 x 3 picture, VIS included."""
+    out = [(1900, 0.3), (1200, 0.01), (1900, 0.3), (1200, VIS_BIT)]
+    bits = [(M1_VIS >> i) & 1 for i in range(7)]
+    bits.append(sum(bits) & 1)
+    out += [(1100 if b else 1300, VIS_BIT) for b in bits]
+    out.append((1200, VIS_BIT))
+    px = M1_SCAN / M1_WIDTH
+    for row in rgb:
+        out += [(1200, M1_SYNC), (1500, M1_PORCH)]
+        for channel in (1, 2, 0):
+            out += [(1500 + 800 * v / 255, px) for v in row[:, channel]]
+            out.append((1500, M1_PORCH))
+    return out
+
+
+def tone_audio(tones: list) -> np.ndarray:
+    """Phase-continuous audio of a tone list, at AUDIO, exact in time."""
+    edges = np.cumsum([0.0] + [d for _, d in tones])
+    n = int(edges[-1] * AUDIO)
+    t = np.arange(n) / AUDIO
+    idx = np.searchsorted(edges, t, side="right") - 1
+    freq = np.array([f for f, _ in tones])[np.minimum(idx, len(tones) - 1)]
+    return np.sin(2 * np.pi * np.cumsum(freq) / AUDIO)
+
+
+def fm_audio(iq: np.ndarray) -> np.ndarray:
+    """Demodulated audio of a capture, at AUDIO, its carrier offset removed."""
+    f = discriminator(iq)
+    f = lowpass(f, RATE // 8000)[::RATE // AUDIO]
+    return f - lowpass(f, AUDIO // 50)
+
+
+def tone_track(audio: np.ndarray) -> np.ndarray:
+    """Instantaneous frequency of the audio tone, Hz, at AUDIO."""
+    spec = np.fft.fft(audio)
+    h = np.zeros(len(audio))
+    h[0] = 1
+    h[1:(len(audio) + 1) // 2] = 2
+    if len(audio) % 2 == 0:
+        h[len(audio) // 2] = 1
+    analytic = np.fft.ifft(spec * h)
+    d = np.angle(analytic[1:] * np.conj(analytic[:-1])) * AUDIO / (2 * np.pi)
+    return lowpass(np.concatenate([d, d[-1:]]), 8)
+
+
+def find_vis(track: np.ndarray) -> int:
+    """Sample where the VIS start bit begins, or -1."""
+    bit = int(VIS_BIT * AUDIO)
+    lead = int(0.25 * AUDIO)
+    m_bit = lowpass(track, bit)
+    m_lead = lowpass(track, lead)
+    for s in range(lead + bit, len(track) - 10 * bit, AUDIO // 1000):
+        if (abs(m_bit[s + bit // 2] - 1200) < 60
+                and abs(m_lead[s - lead // 2 - AUDIO // 200] - 1900) < 60):
+            # Slide to the 1900/1200 edge
+            while s > 0 and track[s - 1] < 1550:
+                s -= 1
+            return s
+    return -1
+
+
+def m1_decode(track: np.ndarray):
+    """(VIS code, 256 x 320 x 3 picture) of a tone track, or None."""
+    s = find_vis(track)
+    if s < 0:
+        return None
+    bit = VIS_BIT * AUDIO
+    code = 0
+    for i in range(7):
+        c = int(s + (i + 1.5) * bit)
+        f = np.mean(track[c - int(bit / 4):c + int(bit / 4)])
+        code |= (1 if f < 1200 else 0) << i
+    start = s + 10 * bit
+    img = np.zeros((M1_HEIGHT, M1_WIDTH, 3), dtype=np.uint8)
+    sync = int(M1_SYNC * AUDIO)
+    px = M1_SCAN / M1_WIDTH * AUDIO
+    for y in range(M1_HEIGHT):
+        line = start + y * M1_LINE * AUDIO
+        # Follow the sync pulse: the two clocks differ by some ppm
+        lo, hi = int(line) - 48, int(line) + 48
+        if lo >= 0 and hi + sync < len(track):
+            cost = [np.mean(np.abs(track[k:k + sync] - 1200))
+                    for k in range(lo, hi)]
+            best = lo + int(np.argmin(cost))
+            if min(cost) < 150:
+                start += (best - line) / 4
+                line = start + y * M1_LINE * AUDIO
+        scan = line + (M1_SYNC + M1_PORCH) * AUDIO
+        for channel in (1, 2, 0):
+            for x in range(M1_WIDTH):
+                a = int(scan + x * px)
+                b = int(scan + (x + 1) * px)
+                if b >= len(track):
+                    return code, img
+                f = np.median(track[a:b])
+                img[y, x, channel] = np.clip((f - 1500) / 800 * 255, 0, 255)
+            scan += (M1_SCAN + M1_PORCH) * AUDIO
+    return code, img
+
+
+def load_picture(path: str) -> np.ndarray:
+    from PIL import Image
+    im = Image.open(path).convert("RGB").resize((M1_WIDTH, M1_HEIGHT))
+    return np.asarray(im).astype(int)
+
+
 # -- Commands ---------------------------------------------------------------
 
 def cmd_pocsag_tx(args) -> None:
@@ -389,6 +518,36 @@ def cmd_fsk_check(args) -> None:
           f"{np.percentile(f, 95):+.0f} Hz")
 
 
+def cmd_sstv_rx(args) -> None:
+    iq = np.load(args.file)
+    parts = bursts(iq)
+    audio = fm_audio(parts[0] if parts else iq)
+    result = m1_decode(tone_track(audio))
+    if result is None:
+        print("no VIS header found")
+        return
+    code, img = result
+    print(f"VIS {code} ({'Martin M1' if code == M1_VIS else 'not Martin M1'})")
+    from PIL import Image
+    Image.fromarray(img).save(args.out)
+    print(f"picture to {args.out}")
+    if args.ref:
+        ref = load_picture(args.ref).astype(float)
+        err = np.mean((ref - img.astype(float)) ** 2)
+        psnr = 10 * np.log10(255 ** 2 / max(err, 1e-9))
+        print(f"PSNR against {args.ref}: {psnr:.1f} dB")
+
+
+def cmd_sstv_tx(args) -> None:
+    audio = tone_audio(m1_tones(load_picture(args.picture)))
+    # FM at the SDR rate: the audio held between its samples
+    up = np.repeat(audio, RATE // AUDIO) * args.deviation
+    phase = 2 * np.pi * np.cumsum(up) / RATE
+    transmit(args, (0.7 * np.exp(1j * phase)).astype(np.complex64))
+    print(f"sent {args.picture} as Martin M1, {len(audio) / AUDIO:.1f} s, "
+          f"gain {args.gain} dB")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawTextHelpFormatter)
@@ -450,6 +609,20 @@ def main() -> int:
     p = sub.add_parser("fsk-check", help="level and deviation of a capture")
     p.add_argument("file")
     p.set_defaults(func=cmd_fsk_check)
+
+    p = sub.add_parser("sstv-rx", help="decode a Martin M1 picture "
+                                       "in a capture")
+    p.add_argument("--out", default="sstv.png")
+    p.add_argument("--ref", default="", help="picture sent, for a PSNR")
+    p.add_argument("file")
+    p.set_defaults(func=cmd_sstv_rx)
+
+    p = sub.add_parser("sstv-tx", help="send a picture as Martin M1")
+    radio(p)
+    p.add_argument("--deviation", type=float, default=3000.0)
+    p.add_argument("--gain", type=float, default=40.0)
+    p.add_argument("picture")
+    p.set_defaults(func=cmd_sstv_tx)
 
     args = ap.parse_args()
     if hasattr(args, "freq"):

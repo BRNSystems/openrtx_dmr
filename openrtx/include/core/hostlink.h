@@ -322,6 +322,10 @@ enum hostlinkSstvOp {
     /// saved (2), discarded for too few rows (2), failed (2) and rows
     /// dropped (2) since boot. ENOTSUP without CONFIG_SSTV_SAVE.
     HOSTLINK_SSTV_SAVE_STATUS = 0x04,
+    /// Path of a bitmap on the file system: send it, fitted into 160x128,
+    /// as a Martin M1 picture; the UI then returns to the mode in use.
+    /// ENOENT without the file. Needs CONFIG_SSTV only.
+    HOSTLINK_SSTV_SEND = 0x05,
 };
 
 #define HOSTLINK_SSTV_SAVE_STATUS_BYTES 9 ///< Of HOSTLINK_SSTV_SAVE_STATUS.

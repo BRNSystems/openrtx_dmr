@@ -1,0 +1,1111 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include "hwconfig.h"
+
+#ifdef CONFIG_SMS_HISTORY
+
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "core/datetime.h"
+#include "core/fs.h"
+#include "core/graphics.h"
+#include "core/input.h"
+#include "core/msg_contacts.h"
+#include "core/state.h"
+#include "core/utils.h"
+#include "rtx/rtx.h"
+#include "ui/ui_default.h"
+#include "ui/ui_strings.h"
+#ifdef CONFIG_SSTV
+#include "core/screenshot.h"
+#include "core/sstv_image.h"
+#include "core/sstv_file.h"
+#endif
+
+/*
+ * The messenger's screens around the compose, inbox and read screens of
+ * ui.c: contacts, picking a recipient or a quick text, actions on a message,
+ * pictures to send over SSTV, and confirmations.
+ */
+
+#define PICTURES_MAX 32U ///< Pictures listed, at most.
+
+/**
+ * Actions of the actions screen.
+ */
+enum msgAction {
+    ACT_REPLY = 0,   ///< Answer the message read.
+    ACT_ADD_CONTACT, ///< Make its other end a contact.
+    ACT_MESSAGE,     ///< Write to the contact.
+    ACT_EDIT,        ///< Edit the contact.
+    ACT_DELETE,      ///< Delete the contact, after a confirmation.
+};
+
+/**
+ * What the confirmation screen confirms.
+ */
+enum msgConfirm {
+    CONFIRM_CLEAR = 0, ///< Remove every message.
+    CONFIRM_DELETE,    ///< Delete the contact selected.
+    CONFIRM_PICTURE,   ///< Send the picture selected.
+};
+
+/**
+ * Rows of the contact editor.
+ */
+enum msgEditRow {
+    EDIT_NAME = 0,
+    EDIT_MODE,
+    EDIT_ADDRESS,
+    EDIT_SAVE,
+    EDIT_ROWS,
+};
+
+/**
+ * A picture that can be sent.
+ */
+struct msgPicture {
+    char name[FS_NAME_MAX + 1]; ///< File name.
+    uint8_t dir;                ///< Index in pictureDirs.
+};
+
+/**
+ * State of the messenger screens, on the heap while Messages is open.
+ */
+struct msgView {
+    struct msgContacts contacts;    ///< The contacts file.
+    struct msgQuick quick;          ///< The quick texts, while picked.
+    struct msgPicture *pictures;    ///< Pictures listed, while picked.
+    const char *notice;             ///< Shown until the next key, or NULL.
+    struct msgContact edit;         ///< Contact being edited.
+    int16_t editIndex;              ///< Its index, -1 for a new one.
+    uint8_t pictureCount;           ///< Entries of pictures.
+    uint8_t actions[4];             ///< Rows of the actions screen.
+    uint8_t actionCount;            ///< Entries of actions.
+    uint8_t actionsBack;            ///< Screen the actions return to.
+    uint8_t contact;                ///< Contact the actions are about.
+    uint8_t confirm;                ///< enum msgConfirm.
+    uint8_t confirmBack;            ///< Screen the confirmation returns to.
+    uint8_t pick[MSG_CONTACTS_MAX]; ///< Contacts offered as recipients.
+    uint8_t pickCount;              ///< Entries of pick.
+    uint8_t editField;              ///< Row being typed, EDIT_ROWS if none.
+};
+
+/// Contact modes, in the order the editor steps through them.
+static const uint8_t editModes[] = {
+    SMS_TRANSPORT_POCSAG,       SMS_TRANSPORT_RTTY,
+    SMS_TRANSPORT_APRS,         SMS_TRANSPORT_M17,
+    SMS_TRANSPORT_MESH,         SMS_TRANSPORT_DMR,
+    SMS_TRANSPORT_DMR_STANDARD, SMS_TRANSPORT_DMR_ETSI,
+    SMS_TRANSPORT_DMR_HYTERA,   SMS_TRANSPORT_DMR_DEFINED,
+};
+
+#ifdef CONFIG_SSTV
+/// Directories searched for pictures.
+static const char *const pictureDirs[] = { SSTV_FILE_DIR, SCREENSHOT_DIR };
+#endif
+
+/// The view the list callbacks read: they have no context argument.
+static const struct msgView *drawView;
+
+/*
+ * The view, allocated with the contacts on first use. NULL when memory is
+ * short: the messenger then works without contacts.
+ */
+static struct msgView *view(ui_state_t *ui_state)
+{
+    if (ui_state->msg != NULL)
+        return ui_state->msg;
+
+    struct msgView *v = calloc(1, sizeof(*v));
+    if (v == NULL)
+        return NULL;
+
+    if (msgContacts_load(&v->contacts, NULL) < 0)
+        msgContacts_free(&v->contacts);
+    v->editField = EDIT_ROWS;
+    ui_state->msg = v;
+    return v;
+}
+
+void _ui_msgClose(ui_state_t *ui_state)
+{
+    struct msgView *v = ui_state->msg;
+
+    if (v == NULL)
+        return;
+
+    msgContacts_free(&v->contacts);
+    msgQuick_free(&v->quick);
+    free(v->pictures);
+    free(v);
+    ui_state->msg = NULL;
+}
+
+const char *_ui_msgTransportName(const uint8_t transport)
+{
+    switch (transport) {
+        case SMS_TRANSPORT_RTTY:
+            return currentLanguage->msgModeRtty;
+        case SMS_TRANSPORT_APRS:
+            return currentLanguage->msgModeAprs;
+        case SMS_TRANSPORT_M17:
+            return currentLanguage->m17;
+        case SMS_TRANSPORT_MESH:
+            return currentLanguage->msgModeMesh;
+        case SMS_TRANSPORT_DMR:
+            return currentLanguage->dmr;
+        case SMS_TRANSPORT_DMR_STANDARD:
+            return currentLanguage->msgModeDmrStandard;
+        case SMS_TRANSPORT_DMR_ETSI:
+            return currentLanguage->msgModeDmrEtsi;
+        case SMS_TRANSPORT_DMR_HYTERA:
+            return currentLanguage->msgModeDmrHytera;
+        case SMS_TRANSPORT_DMR_DEFINED:
+            return currentLanguage->msgModeDmrDefined;
+        case SMS_TRANSPORT_CW:
+            return currentLanguage->msgModeCw;
+        case SMS_TRANSPORT_HELL:
+            return currentLanguage->msgModeHell;
+        case SMS_TRANSPORT_DTMF:
+            return currentLanguage->msgModeDtmf;
+        default:
+            return currentLanguage->msgModePocsag;
+    }
+}
+
+const char *_ui_msgAddressLabel(const uint8_t transport)
+{
+    if (transport == SMS_TRANSPORT_APRS)
+        return currentLanguage->msgAprsAddressee;
+    if (transport == SMS_TRANSPORT_M17)
+        return currentLanguage->msgM17Callsign;
+    if (sms_history_dmrFormat(transport) >= 0)
+        return currentLanguage->msgDmrId;
+    if (transport == SMS_TRANSPORT_POCSAG)
+        return currentLanguage->msgRic;
+    if (transport == SMS_TRANSPORT_MESH)
+        return currentLanguage->msgStationId;
+    return currentLanguage->msgRecipientId;
+}
+
+const char *_ui_msgPeerName(ui_state_t *ui_state,
+                            const struct sms_history_entry *entry, char *buf)
+{
+    msgContacts_peer(entry, buf);
+
+    const struct msgView *v = view(ui_state);
+    if (v == NULL)
+        return buf;
+
+    const int i = msgContacts_find(&v->contacts, entry->transport, buf);
+    return (i >= 0) ? v->contacts.contact[i].name : buf;
+}
+
+void _ui_msgTime(const struct sms_history_entry *entry, char *buf,
+                 const size_t size)
+{
+    datetime_t t = { 0 };
+    uint16_t year;
+    uint8_t month, day, hour, minute;
+
+    buf[0] = '\0';
+    if (entry->minutes == 0U)
+        return;
+
+    sms_history_date(entry->minutes, &year, &month, &day, &hour, &minute);
+    t.year = (uint8_t)(year % 100U);
+    t.month = (int8_t)month;
+    t.date = (int8_t)day;
+    t.hour = (int8_t)hour;
+    t.minute = (int8_t)minute;
+    t = utcToLocalTime(t, state.settings.utc_timezone);
+    snprintf(buf, size, "%02d.%02d.%02d %02d:%02d", t.date, t.month, t.year,
+             t.hour, t.minute);
+}
+
+void _ui_msgNotice(ui_state_t *ui_state, const char *text)
+{
+    struct msgView *v = view(ui_state);
+
+    if (v != NULL)
+        v->notice = text;
+}
+
+void _ui_msgDrawNotice(ui_state_t *ui_state)
+{
+    const struct msgView *v = ui_state->msg;
+
+    if ((v == NULL) || (v->notice == NULL))
+        return;
+
+    const point_t pos = { 0, (int16_t)(CONFIG_SCREEN_HEIGHT - 2) };
+    gfx_drawRect((point_t){ 0, (int16_t)(pos.y - layout.menu_h + 2) },
+                 CONFIG_SCREEN_WIDTH, layout.menu_h,
+                 theme_color(THEME_HIGHLIGHT), true);
+    gfx_print(pos, layout.menu_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_BACKGROUND), "%s", v->notice);
+}
+
+bool _ui_msgNoticeKey(ui_state_t *ui_state, const kbd_msg_t msg)
+{
+    struct msgView *v = ui_state->msg;
+
+    if ((v == NULL) || (v->notice == NULL) || (msg.keys == 0U))
+        return false;
+
+    v->notice = NULL;
+    return true;
+}
+
+/*
+ * Step a list selection, wrapping around.
+ */
+static bool listKey(ui_state_t *ui_state, const kbd_msg_t msg,
+                    const uint8_t count)
+{
+    if (count == 0U)
+        return false;
+
+    if (msg.keys & (KEY_UP | KNOB_LEFT)) {
+        ui_state->menu_selected = (ui_state->menu_selected == 0U) ?
+                                      (count - 1U) :
+                                      (ui_state->menu_selected - 1U);
+        return true;
+    }
+
+    if (msg.keys & (KEY_DOWN | KNOB_RIGHT)) {
+        ui_state->menu_selected = ((ui_state->menu_selected + 1U) < count) ?
+                                      (ui_state->menu_selected + 1U) :
+                                      0U;
+        return true;
+    }
+
+    return false;
+}
+
+static void drawTitle(const char *title)
+{
+    gfx_clearScreen();
+    _ui_printFitted(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+                    theme_color(THEME_TEXT), _ui_lineWidth(), "%s", title);
+}
+
+static void drawLine(const point_t pos, const char *text)
+{
+    _ui_printFitted(pos, layout.menu_font, TEXT_ALIGN_CENTER,
+                    theme_color(THEME_TEXT), _ui_lineWidth(), "%s", text);
+}
+
+/* -- Contacts -------------------------------------------------------------- */
+
+void _ui_msgContacts(ui_state_t *ui_state)
+{
+    if (view(ui_state) == NULL)
+        return;
+
+    ui_state->menu_selected = 0U;
+    state.ui_screen = MSG_CONTACTS;
+}
+
+static int contactRow(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index > drawView->contacts.count)
+        return -1;
+
+    if (index == drawView->contacts.count) {
+        snprintf(buf, max_len, "<%s>", currentLanguage->msgNewContact);
+        return 0;
+    }
+
+    snprintf(buf, max_len, "%s", drawView->contacts.contact[index].name);
+    return 0;
+}
+
+static int contactMode(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index > drawView->contacts.count)
+        return -1;
+
+    if (index == drawView->contacts.count) {
+        buf[0] = '\0';
+        return 0;
+    }
+
+    const struct msgContact *c = &drawView->contacts.contact[index];
+    snprintf(buf, max_len, "%s", _ui_msgTransportName(c->transport));
+    return 0;
+}
+
+static void openEditor(ui_state_t *ui_state, const int16_t index,
+                       const struct msgContact *from)
+{
+    struct msgView *v = ui_state->msg;
+
+    memset(&v->edit, 0, sizeof(v->edit));
+    v->edit.transport = SMS_TRANSPORT_M17;
+    if (from != NULL)
+        v->edit = *from;
+    v->editIndex = index;
+    v->editField = EDIT_ROWS;
+    ui_state->menu_selected = (from != NULL) ? EDIT_SAVE : EDIT_NAME;
+    state.ui_screen = MSG_CONTACT_EDIT;
+}
+
+static void openActions(ui_state_t *ui_state, const uint8_t back,
+                        const uint8_t *actions, const uint8_t count)
+{
+    struct msgView *v = ui_state->msg;
+
+    memcpy(v->actions, actions, count);
+    v->actionCount = count;
+    v->actionsBack = back;
+    ui_state->menu_selected = 0U;
+    state.ui_screen = MSG_ACTIONS;
+}
+
+static void contactsKey(ui_state_t *ui_state, const kbd_msg_t msg)
+{
+    struct msgView *v = ui_state->msg;
+    const uint8_t rows = (uint8_t)(v->contacts.count + 1U);
+
+    if (listKey(ui_state, msg, rows))
+        return;
+
+    if (msg.keys & KEY_ENTER) {
+        if (ui_state->menu_selected >= v->contacts.count) {
+            if (v->contacts.count >= MSG_CONTACTS_MAX)
+                v->notice = currentLanguage->msgListFull;
+            else
+                openEditor(ui_state, -1, NULL);
+            return;
+        }
+
+        static const uint8_t actions[] = { ACT_MESSAGE, ACT_EDIT, ACT_DELETE };
+        v->contact = ui_state->menu_selected;
+        openActions(ui_state, MSG_CONTACTS, actions, ARRAY_SIZE(actions));
+    } else if (msg.keys & KEY_ESC) {
+        state.ui_screen = SMS_MENU;
+        ui_state->menu_selected = SMS_MENU_CONTACTS;
+    }
+}
+
+static int editRow(char *buf, uint8_t max_len, uint8_t index)
+{
+    const char *names[EDIT_ROWS] = {
+        currentLanguage->msgName,
+        currentLanguage->msgMode,
+        currentLanguage->msgAddress,
+        currentLanguage->msgSave,
+    };
+
+    if (index >= EDIT_ROWS)
+        return -1;
+
+    snprintf(buf, max_len, "%s", names[index]);
+    return 0;
+}
+
+static int editValue(char *buf, uint8_t max_len, uint8_t index)
+{
+    const struct msgContact *c = &drawView->edit;
+
+    if (index >= EDIT_ROWS)
+        return -1;
+
+    switch (index) {
+        case EDIT_NAME:
+            snprintf(buf, max_len, "%s",
+                     (c->name[0] != '\0') ? c->name :
+                                            currentLanguage->msgNotSet);
+            break;
+        case EDIT_MODE:
+            snprintf(buf, max_len, "%s", _ui_msgTransportName(c->transport));
+            break;
+        case EDIT_ADDRESS:
+            snprintf(buf, max_len, "%s",
+                     (c->address[0] != '\0') ? c->address :
+                                               currentLanguage->msgNotSet);
+            break;
+        default:
+            buf[0] = '\0';
+            break;
+    }
+
+    return 0;
+}
+
+static void stepMode(struct msgContact *c, const bool up)
+{
+    size_t i = 0;
+
+    while ((i < ARRAY_SIZE(editModes)) && (editModes[i] != c->transport))
+        i++;
+
+    if (up)
+        i = (i + 1U) % ARRAY_SIZE(editModes);
+    else
+        i = (i + ARRAY_SIZE(editModes) - 1U) % ARRAY_SIZE(editModes);
+
+    // An address of the other kind does not carry over
+    const bool wasCall = msgContacts_callsignAddress(c->transport);
+    c->transport = editModes[i];
+    if (wasCall != msgContacts_callsignAddress(c->transport))
+        c->address[0] = '\0';
+}
+
+static int saveContact(struct msgView *v)
+{
+    int ret;
+
+    if (v->editIndex >= 0)
+        ret = msgContacts_set(&v->contacts, (size_t)v->editIndex, &v->edit);
+    else
+        ret = msgContacts_add(&v->contacts, &v->edit);
+
+    if (ret == 0)
+        ret = msgContacts_save(&v->contacts);
+
+    return ret;
+}
+
+static void typeField(ui_state_t *ui_state, const uint8_t field)
+{
+    struct msgView *v = ui_state->msg;
+    char *buf = (field == EDIT_NAME) ? v->edit.name : v->edit.address;
+
+    v->editField = field;
+    ui_state->input_position = (uint8_t)strlen(buf);
+    ui_state->last_keypress = 0;
+    ui_state->input_set = 0;
+}
+
+static void editTypeKey(ui_state_t *ui_state, const kbd_msg_t msg)
+{
+    struct msgView *v = ui_state->msg;
+    const bool name = v->editField == EDIT_NAME;
+    char *buf = name ? v->edit.name : v->edit.address;
+    const bool call = name || msgContacts_callsignAddress(v->edit.transport);
+    const uint8_t max = name ? (MSG_NAME_SIZE - 1U) : (MSG_ADDRESS_SIZE - 1U);
+
+    if (msg.keys & KEY_ENTER) {
+        _ui_textInputConfirm(buf);
+        v->editField = EDIT_ROWS;
+    } else if (msg.keys & KEY_ESC) {
+        v->editField = EDIT_ROWS;
+    } else if (msg.keys & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)) {
+        _ui_textInputDel(buf);
+    } else if (call ? input_isCharPressed(msg) : input_isNumberPressed(msg)) {
+        if (call)
+            _ui_textInputKeypad(buf, max, msg, !name);
+        else
+            _ui_numInputKeypad(buf, max, msg);
+    }
+}
+
+static void editKey(ui_state_t *ui_state, const kbd_msg_t msg)
+{
+    struct msgView *v = ui_state->msg;
+
+    if (v->editField != EDIT_ROWS) {
+        editTypeKey(ui_state, msg);
+        return;
+    }
+
+    const bool onMode = ui_state->menu_selected == EDIT_MODE;
+    if (onMode && (msg.keys & (KEY_LEFT | KEY_RIGHT))) {
+        stepMode(&v->edit, (msg.keys & KEY_RIGHT) != 0);
+        return;
+    }
+
+    if (listKey(ui_state, msg, EDIT_ROWS))
+        return;
+
+    if (msg.keys & KEY_ENTER) {
+        switch (ui_state->menu_selected) {
+            case EDIT_NAME:
+            case EDIT_ADDRESS:
+                typeField(ui_state, ui_state->menu_selected);
+                break;
+            case EDIT_MODE:
+                stepMode(&v->edit, true);
+                break;
+            default:
+                if (saveContact(v) < 0) {
+                    v->notice = currentLanguage->error;
+                    return;
+                }
+                v->notice = currentLanguage->msgSaved;
+                ui_state->menu_selected = 0U;
+                state.ui_screen = MSG_CONTACTS;
+                break;
+        }
+    } else if (msg.keys & KEY_ESC) {
+        ui_state->menu_selected = 0U;
+        state.ui_screen = MSG_CONTACTS;
+    }
+}
+
+/* -- Actions --------------------------------------------------------------- */
+
+static const char *actionName(const uint8_t action)
+{
+    switch (action) {
+        case ACT_REPLY:
+            return currentLanguage->msgReply;
+        case ACT_ADD_CONTACT:
+            return currentLanguage->msgAddContact;
+        case ACT_MESSAGE:
+            return currentLanguage->msgMessage;
+        case ACT_EDIT:
+            return currentLanguage->msgEdit;
+        default:
+            return currentLanguage->msgDelete;
+    }
+}
+
+static int actionRow(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index >= drawView->actionCount)
+        return -1;
+
+    snprintf(buf, max_len, "%s", actionName(drawView->actions[index]));
+    return 0;
+}
+
+static void openConfirm(ui_state_t *ui_state, const uint8_t what,
+                        const uint8_t back)
+{
+    struct msgView *v = ui_state->msg;
+
+    v->confirm = what;
+    v->confirmBack = back;
+    state.ui_screen = MSG_CONFIRM;
+}
+
+/*
+ * The message read, as the inbox loaded it.
+ */
+static const struct sms_history_entry *messageRead(const ui_state_t *ui_state)
+{
+    return &ui_state->sms_history[ui_state->sms_history_selected];
+}
+
+void _ui_msgReadActions(ui_state_t *ui_state)
+{
+    struct msgView *v = view(ui_state);
+    const struct sms_history_entry *e = messageRead(ui_state);
+    uint8_t actions[2];
+    uint8_t count = 0;
+    char peer[MSG_ADDRESS_SIZE];
+
+    // Without the view, Enter replies at once, as before
+    if (v == NULL) {
+        _ui_msgReply(ui_state, e);
+        return;
+    }
+
+    actions[count++] = ACT_REPLY;
+    msgContacts_peer(e, peer);
+    if ((msgContacts_modeName(e->transport) != NULL) && (peer[0] != '\0')
+        && (msgContacts_find(&v->contacts, e->transport, peer) < 0))
+        actions[count++] = ACT_ADD_CONTACT;
+
+    openActions(ui_state, SMS_READ, actions, count);
+}
+
+static void runAction(ui_state_t *ui_state, const uint8_t action)
+{
+    struct msgView *v = ui_state->msg;
+    const struct msgContact *c = &v->contacts.contact[v->contact];
+
+    switch (action) {
+        case ACT_REPLY:
+            _ui_msgReply(ui_state, messageRead(ui_state));
+            break;
+        case ACT_ADD_CONTACT: {
+            struct msgContact n = { 0 };
+            msgContacts_peer(messageRead(ui_state), n.address);
+            n.transport = messageRead(ui_state)->transport;
+            openEditor(ui_state, -1, &n);
+            ui_state->menu_selected = EDIT_NAME;
+            break;
+        }
+        case ACT_MESSAGE:
+            _ui_msgComposeTo(ui_state, c->transport, c->address);
+            break;
+        case ACT_EDIT:
+            openEditor(ui_state, (int16_t)v->contact, c);
+            break;
+        default:
+            openConfirm(ui_state, CONFIRM_DELETE, MSG_CONTACTS);
+            break;
+    }
+}
+
+static void actionsKey(ui_state_t *ui_state, const kbd_msg_t msg)
+{
+    struct msgView *v = ui_state->msg;
+
+    if (listKey(ui_state, msg, v->actionCount))
+        return;
+
+    if (msg.keys & KEY_ENTER) {
+        runAction(ui_state, v->actions[ui_state->menu_selected]);
+    } else if (msg.keys & KEY_ESC) {
+        state.ui_screen = v->actionsBack;
+        ui_state->menu_selected = (v->actionsBack == MSG_CONTACTS) ?
+                                      v->contact :
+                                      0U;
+    }
+}
+
+/* -- Picking a recipient or a text ----------------------------------------- */
+
+void _ui_msgPickRecipient(ui_state_t *ui_state)
+{
+    struct msgView *v = view(ui_state);
+
+    if (v != NULL) {
+        v->pickCount = 0;
+        for (size_t i = 0; i < v->contacts.count; i++) {
+            const uint8_t t = v->contacts.contact[i].transport;
+            if (msgContacts_sameNetwork(t, ui_state->sms_transport))
+                v->pick[v->pickCount++] = (uint8_t)i;
+        }
+    }
+
+    // No contact of this mode: type the address
+    if ((v == NULL) || (v->pickCount == 0U)) {
+        _ui_msgTypeRecipient(ui_state);
+        return;
+    }
+
+    ui_state->menu_selected = 0U;
+    state.ui_screen = MSG_PICK;
+}
+
+static int pickRow(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index > drawView->pickCount)
+        return -1;
+
+    if (index == 0U) {
+        snprintf(buf, max_len, "<%s>", currentLanguage->msgTypeAddress);
+        return 0;
+    }
+
+    const struct msgContact *c =
+        &drawView->contacts.contact[drawView->pick[index - 1U]];
+    snprintf(buf, max_len, "%s", c->name);
+    return 0;
+}
+
+static int pickValue(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index > drawView->pickCount)
+        return -1;
+
+    buf[0] = '\0';
+    if (index == 0U)
+        return 0;
+
+    const struct msgContact *c =
+        &drawView->contacts.contact[drawView->pick[index - 1U]];
+    snprintf(buf, max_len, "%s", c->address);
+    return 0;
+}
+
+static void backToCompose(ui_state_t *ui_state, const uint8_t row)
+{
+    ui_state->menu_selected = row;
+    state.ui_screen = SMS_COMPOSE;
+}
+
+static void pickKey(ui_state_t *ui_state, const kbd_msg_t msg)
+{
+    struct msgView *v = ui_state->msg;
+
+    if (listKey(ui_state, msg, (uint8_t)(v->pickCount + 1U)))
+        return;
+
+    if (msg.keys & KEY_ENTER) {
+        if (ui_state->menu_selected == 0U) {
+            backToCompose(ui_state, SMS_COMPOSE_RECIPIENT);
+            _ui_msgTypeRecipient(ui_state);
+            return;
+        }
+
+        const struct msgContact *c =
+            &v->contacts.contact[v->pick[ui_state->menu_selected - 1U]];
+        memset(ui_state->new_sms_target, 0, sizeof(ui_state->new_sms_target));
+        strncpy(ui_state->new_sms_target, c->address,
+                sizeof(ui_state->new_sms_target) - 1U);
+        backToCompose(ui_state, SMS_COMPOSE_MESSAGE);
+    } else if (msg.keys & KEY_ESC) {
+        backToCompose(ui_state, SMS_COMPOSE_RECIPIENT);
+    }
+}
+
+void _ui_msgPickQuick(ui_state_t *ui_state)
+{
+    struct msgView *v = view(ui_state);
+
+    if (v == NULL)
+        return;
+
+    msgQuick_free(&v->quick);
+    if ((msgQuick_load(&v->quick) < 0) || (v->quick.count == 0U)) {
+        msgQuick_free(&v->quick);
+        v->notice = currentLanguage->msgNoQuickTexts;
+        return;
+    }
+
+    ui_state->menu_selected = 0U;
+    state.ui_screen = MSG_QUICK;
+}
+
+static int quickRow(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index >= drawView->quick.count)
+        return -1;
+
+    snprintf(buf, max_len, "%s", drawView->quick.text[index]);
+    return 0;
+}
+
+static void quickKey(ui_state_t *ui_state, const kbd_msg_t msg)
+{
+    struct msgView *v = ui_state->msg;
+
+    if (listKey(ui_state, msg, (uint8_t)v->quick.count))
+        return;
+
+    if (msg.keys & KEY_ENTER) {
+        const size_t max = _ui_msgTextMax(ui_state->sms_transport);
+        memset(ui_state->new_sms_text, 0, sizeof(ui_state->new_sms_text));
+        strncpy(ui_state->new_sms_text, v->quick.text[ui_state->menu_selected],
+                (max < sizeof(ui_state->new_sms_text)) ?
+                    max :
+                    (sizeof(ui_state->new_sms_text) - 1U));
+    }
+
+    if (msg.keys & (KEY_ENTER | KEY_ESC)) {
+        msgQuick_free(&v->quick);
+        backToCompose(ui_state, (msg.keys & KEY_ENTER) ? SMS_COMPOSE_SEND :
+                                                         SMS_COMPOSE_QUICK);
+    }
+}
+
+/* -- Pictures -------------------------------------------------------------- */
+
+#ifdef CONFIG_SSTV
+static bool isBitmap(const char *name)
+{
+    const size_t len = strlen(name);
+
+    return (len > 4U) && (strcasecmp(name + len - 4U, ".bmp") == 0);
+}
+
+static void listPictures(struct msgView *v)
+{
+    for (uint8_t d = 0; d < ARRAY_SIZE(pictureDirs); d++) {
+        struct fsDir *dir;
+        struct fsInfo info;
+
+        if (fs_dirOpen(&dir, pictureDirs[d]) < 0)
+            continue;
+
+        while ((v->pictureCount < PICTURES_MAX)
+               && (fs_dirRead(dir, &info) > 0)) {
+            if ((info.type != FS_TYPE_FILE) || !isBitmap(info.name))
+                continue;
+            struct msgPicture *p = &v->pictures[v->pictureCount++];
+            strcpy(p->name, info.name);
+            p->dir = d;
+        }
+
+        fs_dirClose(dir);
+    }
+}
+
+void _ui_msgPictures(ui_state_t *ui_state)
+{
+    struct msgView *v = view(ui_state);
+
+    if (v == NULL)
+        return;
+
+    free(v->pictures);
+    v->pictureCount = 0;
+    v->pictures = malloc(PICTURES_MAX * sizeof(struct msgPicture));
+    if (v->pictures != NULL)
+        listPictures(v);
+
+    ui_state->menu_selected = 0U;
+    state.ui_screen = MSG_PICTURES;
+}
+
+static int pictureRow(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index >= drawView->pictureCount)
+        return -1;
+
+    snprintf(buf, max_len, "%s", drawView->pictures[index].name);
+    return 0;
+}
+
+static void closePictures(ui_state_t *ui_state)
+{
+    struct msgView *v = ui_state->msg;
+
+    free(v->pictures);
+    v->pictures = NULL;
+    v->pictureCount = 0;
+    state.ui_screen = SMS_MENU;
+    ui_state->menu_selected = SMS_MENU_PICTURE;
+}
+
+static void picturesKey(ui_state_t *ui_state, const kbd_msg_t msg)
+{
+    struct msgView *v = ui_state->msg;
+
+    if (listKey(ui_state, msg, v->pictureCount))
+        return;
+
+    if ((msg.keys & KEY_ENTER) && (v->pictureCount > 0U))
+        openConfirm(ui_state, CONFIRM_PICTURE, MSG_PICTURES);
+    else if (msg.keys & KEY_ESC)
+        closePictures(ui_state);
+}
+
+/*
+ * Send the picture selected: the SSTV mode loads and sends it, then the UI
+ * returns to the mode in use, as for a message.
+ */
+static void sendPicture(ui_state_t *ui_state, bool *sync_rtx)
+{
+    struct msgView *v = ui_state->msg;
+    const struct msgPicture *p = &v->pictures[ui_state->menu_selected];
+
+    if (state.channel.rx_only) {
+        v->notice = currentLanguage->msgNotSent;
+        state.ui_screen = MSG_PICTURES;
+        return;
+    }
+
+    if (sstvImage_queue(pictureDirs[p->dir], p->name) < 0) {
+        v->notice = currentLanguage->msgNotSent;
+        state.ui_screen = MSG_PICTURES;
+        return;
+    }
+
+    state.smsReturnMode = state.channel.mode;
+    state.channel.mode = OPMODE_SSTV;
+    state.smsTxRequest = SMS_TX_REQUEST_SSTV;
+    state.txDisable = false;
+    *sync_rtx = true;
+
+    _ui_msgClose(ui_state);
+    ui_state->menu_selected = 0U;
+    state.ui_screen = ui_state->last_main_state;
+}
+#endif
+
+/* -- Confirmations --------------------------------------------------------- */
+
+void _ui_msgClearInbox(ui_state_t *ui_state)
+{
+    if (view(ui_state) == NULL)
+        return;
+
+    openConfirm(ui_state, CONFIRM_CLEAR, SMS_MENU);
+}
+
+static const char *confirmTitle(const struct msgView *v)
+{
+    switch (v->confirm) {
+        case CONFIRM_CLEAR:
+            return currentLanguage->msgClearInbox;
+        case CONFIRM_DELETE:
+            return currentLanguage->msgDelete;
+        default:
+            return currentLanguage->msgPicture;
+    }
+}
+
+static void confirmed(ui_state_t *ui_state, bool *sync_rtx)
+{
+    struct msgView *v = ui_state->msg;
+
+    switch (v->confirm) {
+        case CONFIRM_CLEAR:
+            v->notice = (sms_history_default_clear() == 0) ?
+                            currentLanguage->msgCleared :
+                            currentLanguage->error;
+            state.ui_screen = SMS_MENU;
+            ui_state->menu_selected = SMS_MENU_CLEAR;
+            break;
+        case CONFIRM_DELETE:
+            msgContacts_remove(&v->contacts, v->contact);
+            if (msgContacts_save(&v->contacts) < 0)
+                v->notice = currentLanguage->error;
+            ui_state->menu_selected = 0U;
+            state.ui_screen = MSG_CONTACTS;
+            break;
+#ifdef CONFIG_SSTV
+        case CONFIRM_PICTURE:
+            sendPicture(ui_state, sync_rtx);
+            break;
+#endif
+        default:
+            break;
+    }
+
+    (void)sync_rtx;
+}
+
+static void confirmKey(ui_state_t *ui_state, const kbd_msg_t msg,
+                       bool *sync_rtx)
+{
+    struct msgView *v = ui_state->msg;
+
+    if (msg.keys & KEY_ENTER) {
+        confirmed(ui_state, sync_rtx);
+    } else if (msg.keys & KEY_ESC) {
+        state.ui_screen = v->confirmBack;
+        if (v->confirmBack == SMS_MENU)
+            ui_state->menu_selected = SMS_MENU_CLEAR;
+    }
+}
+
+static void drawConfirm(const struct msgView *v, const ui_state_t *ui_state)
+{
+    drawTitle(confirmTitle(v));
+
+#ifdef CONFIG_SSTV
+    if (v->confirm == CONFIRM_PICTURE)
+        drawLine(layout.line2_pos, v->pictures[ui_state->menu_selected].name);
+#endif
+    if (v->confirm == CONFIRM_DELETE)
+        drawLine(layout.line2_pos, v->contacts.contact[v->contact].name);
+    (void)ui_state;
+
+    drawLine(layout.line3_pos, currentLanguage->pressEnterAgain);
+}
+
+/* -- Entry points ---------------------------------------------------------- */
+
+bool _ui_msgKey(ui_state_t *ui_state, const kbd_msg_t msg, bool *sync_rtx)
+{
+    struct msgView *v = ui_state->msg;
+
+    if (v == NULL)
+        return false;
+
+    // A key dismisses the notice first
+    if (_ui_msgNoticeKey(ui_state, msg))
+        return true;
+
+    switch (state.ui_screen) {
+        case MSG_CONTACTS:
+            contactsKey(ui_state, msg);
+            return true;
+        case MSG_CONTACT_EDIT:
+            editKey(ui_state, msg);
+            return true;
+        case MSG_ACTIONS:
+            actionsKey(ui_state, msg);
+            return true;
+        case MSG_PICK:
+            pickKey(ui_state, msg);
+            return true;
+        case MSG_QUICK:
+            quickKey(ui_state, msg);
+            return true;
+#ifdef CONFIG_SSTV
+        case MSG_PICTURES:
+            picturesKey(ui_state, msg);
+            return true;
+#endif
+        case MSG_CONFIRM:
+            confirmKey(ui_state, msg, sync_rtx);
+            return true;
+        default:
+            return false;
+    }
+}
+
+bool _ui_msgDraw(ui_state_t *ui_state)
+{
+    struct msgView *v = ui_state->msg;
+
+    if ((v == NULL) || (state.ui_screen < MSG_CONTACTS)
+        || (state.ui_screen > MSG_CONFIRM))
+        return false;
+
+    drawView = v;
+    switch (state.ui_screen) {
+        case MSG_CONTACTS:
+            drawTitle(currentLanguage->contacts);
+            _ui_drawMenuListValue(ui_state, ui_state->menu_selected, contactRow,
+                                  contactMode);
+            break;
+        case MSG_CONTACT_EDIT:
+            drawTitle((v->editIndex >= 0) ? currentLanguage->msgEdit :
+                                            currentLanguage->msgNewContact);
+            if (v->editField != EDIT_ROWS) {
+                const bool name = v->editField == EDIT_NAME;
+                drawLine(layout.line2_pos,
+                         name ? currentLanguage->msgName :
+                                _ui_msgAddressLabel(v->edit.transport));
+                gfx_print(layout.line3_large_pos, layout.input_font,
+                          TEXT_ALIGN_CENTER, theme_color(THEME_TEXT), "%s",
+                          name ? v->edit.name : v->edit.address);
+            } else {
+                _ui_drawMenuListValue(ui_state, ui_state->menu_selected,
+                                      editRow, editValue);
+            }
+            break;
+        case MSG_ACTIONS:
+            drawTitle((v->actionsBack == MSG_CONTACTS) ?
+                          v->contacts.contact[v->contact].name :
+                          currentLanguage->msgMessage);
+            _ui_drawMenuList(ui_state->menu_selected, actionRow);
+            break;
+        case MSG_PICK:
+            drawTitle(currentLanguage->msgRecipient);
+            _ui_drawMenuListValue(ui_state, ui_state->menu_selected, pickRow,
+                                  pickValue);
+            break;
+        case MSG_QUICK:
+            drawTitle(currentLanguage->msgQuickText);
+            _ui_drawMenuList(ui_state->menu_selected, quickRow);
+            break;
+#ifdef CONFIG_SSTV
+        case MSG_PICTURES:
+            drawTitle(currentLanguage->msgPicture);
+            if (v->pictureCount == 0U)
+                drawLine(layout.line2_pos, currentLanguage->msgPictureNone);
+            else
+                _ui_drawMenuList(ui_state->menu_selected, pictureRow);
+            break;
+#endif
+        case MSG_CONFIRM:
+            drawConfirm(v, ui_state);
+            break;
+        default:
+            break;
+    }
+
+    _ui_msgDrawNotice(ui_state);
+    return true;
+}
+
+#endif // CONFIG_SMS_HISTORY

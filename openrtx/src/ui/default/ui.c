@@ -80,6 +80,9 @@
 #ifdef CONFIG_RTTY
 #include "protocols/data/rtty_sms.h"
 #endif
+#ifdef CONFIG_SMS_HISTORY
+#include "core/msg_contacts.h"
+#endif
 #ifdef CONFIG_CW
 #include "protocols/data/cw.h"
 #include "protocols/data/dtmf.h"
@@ -978,8 +981,12 @@ static uint8_t menuDepth;
 static bool standby = false;
 static long long last_event_tick = 0;
 #ifdef CONFIG_SMS_HISTORY
-static struct sms_history_entry pendingSmsHistory;
-static bool pendingSmsHistoryAvailable;
+/*
+ * Messages received or sent, on the heap until the UI thread stores them
+ * after the FSM ran. One FSM run handles one event: a send or a receive.
+ */
+#define SMS_PENDING 2U
+static struct sms_history_entry *pendingSms[SMS_PENDING];
 static uint32_t lastSmsGeneration;
 #endif
 #ifdef CONFIG_RTTY
@@ -2690,7 +2697,7 @@ void _ui_textInputKeypad(char *buf, uint8_t max_len, kbd_msg_t msg,
 }
 
 /* Digits-only input, one key press per digit, used for numeric IDs. */
-static void _ui_numInputKeypad(char *buf, uint8_t max_len, kbd_msg_t msg)
+void _ui_numInputKeypad(char *buf, uint8_t max_len, kbd_msg_t msg)
 {
     uint8_t num_key = input_getPressedChar(msg);
     if(num_key > 9)
@@ -2916,6 +2923,27 @@ static enum vpGPSInfoFlags GetGPSDirectionOrSpeedChanged()
 
 #ifdef CONFIG_SMS_HISTORY
 /*
+ * Keep a message for the history, stamped with the time; stored after the
+ * FSM runs (ui_flushSmsHistory()). Dropped when memory is short.
+ */
+static void _ui_sms_queue(struct sms_history_entry *entry)
+{
+    const datetime_t t = state.time;
+
+    entry->minutes = sms_history_minutes(2000U + t.year, (uint8_t)t.month,
+                                         (uint8_t)t.date, (uint8_t)t.hour,
+                                         (uint8_t)t.minute);
+    for (size_t i = 0; i < SMS_PENDING; i++) {
+        if (pendingSms[i] != NULL)
+            continue;
+        pendingSms[i] = malloc(sizeof(*entry));
+        if (pendingSms[i] != NULL)
+            *pendingSms[i] = *entry;
+        return;
+    }
+}
+
+/*
  * Messenger transport matching the mode of the current channel or VFO, RTTY
  * when that mode carries no messages.
  */
@@ -2980,8 +3008,10 @@ static bool _ui_sms_callsignRecipient(const uint8_t transport)
 static uint8_t _ui_sms_textMax(const uint8_t transport)
 {
     switch (transport) {
+#ifdef CONFIG_RTTY
         case SMS_TRANSPORT_RTTY:
             return RTTY_SMS_TEXT_MAX;
+#endif
 #ifdef CONFIG_APRS
         case SMS_TRANSPORT_APRS:
             return APRS_MESSAGE_MAX_LENGTH;
@@ -3268,6 +3298,30 @@ static void _ui_sms_setMessengerText(const char *text, const size_t length)
     memcpy(state.messengerText, text, length);
 }
 
+/*
+ * Keep the message being sent in the history, flagged as sent.
+ */
+static void _ui_sms_recordSent(const ui_state_t *ui_state)
+{
+    struct sms_history_entry sent;
+
+    memset(&sent, 0, sizeof(sent));
+    sent.transport = ui_state->sms_transport;
+    sent.flags = SMS_HISTORY_SENT;
+    sent.text_length = (uint8_t)strlen(ui_state->new_sms_text);
+    memcpy(sent.text, ui_state->new_sms_text, sent.text_length);
+    strncpy(sent.source_call, state.settings.callsign,
+            sizeof(sent.source_call) - 1U);
+    if (_ui_sms_callsignRecipient(sent.transport))
+        strncpy(sent.destination_call, ui_state->new_sms_target,
+                sizeof(sent.destination_call) - 1U);
+    else
+        sent.destination = (uint32_t)strtoul(ui_state->new_sms_target, NULL,
+                                             10);
+
+    _ui_sms_queue(&sent);
+}
+
 static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
 {
     if (state.channel.rx_only)
@@ -3360,11 +3414,50 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
         return false;
     }
 
+    _ui_sms_recordSent(ui_state);
+    _ui_msgClose(ui_state);
     state.txDisable = false;
     state.ui_screen = ui_state->last_main_state;
     ui_state->menu_selected = 0U;
     *sync_rtx = true;
     return true;
+}
+
+void _ui_msgReply(ui_state_t *ui_state, const struct sms_history_entry *entry)
+{
+    char peer[MSG_ADDRESS_SIZE];
+
+    // To the other end of a message sent; to the sender of one received
+    if (entry->flags & SMS_HISTORY_SENT) {
+        msgContacts_peer(entry, peer);
+        _ui_msgComposeTo(ui_state, entry->transport, peer);
+        return;
+    }
+
+    _ui_sms_beginCompose(ui_state, entry->transport, entry);
+}
+
+void _ui_msgComposeTo(ui_state_t *ui_state, const uint8_t transport,
+                      const char *address)
+{
+    _ui_sms_beginCompose(ui_state, transport, NULL);
+    memset(ui_state->new_sms_target, 0, sizeof(ui_state->new_sms_target));
+    strncpy(ui_state->new_sms_target, address,
+            sizeof(ui_state->new_sms_target) - 1U);
+    ui_state->menu_selected = SMS_COMPOSE_MESSAGE;
+}
+
+void _ui_msgTypeRecipient(ui_state_t *ui_state)
+{
+    ui_state->edit_sms_target = true;
+    ui_state->input_position = strlen(ui_state->new_sms_target);
+    ui_state->last_keypress = 0;
+    state.ui_screen = SMS_COMPOSE;
+}
+
+uint8_t _ui_msgTextMax(const uint8_t transport)
+{
+    return _ui_sms_textMax(transport);
 }
 
 #if defined(CONFIG_DMR) && defined(CONFIG_GPS)
@@ -4264,6 +4357,8 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 break;
 #ifdef CONFIG_SMS_HISTORY
             case SMS_MENU:
+                if (_ui_msgNoticeKey(&ui_state, msg))
+                    break;
                 if (msg.keys & KEY_UP || msg.keys & KNOB_LEFT)
                     _ui_menuUp(SMS_MENU_COUNT);
                 else if (msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT)
@@ -4274,6 +4369,14 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                                               _ui_sms_defaultTransport());
                     else if (ui_state.menu_selected == SMS_MENU_INBOX)
                         _ui_sms_loadInbox(&ui_state);
+                    else if (ui_state.menu_selected == SMS_MENU_CONTACTS)
+                        _ui_msgContacts(&ui_state);
+#ifdef CONFIG_SSTV
+                    else if (ui_state.menu_selected == SMS_MENU_PICTURE)
+                        _ui_msgPictures(&ui_state);
+#endif
+                    else if (ui_state.menu_selected == SMS_MENU_CLEAR)
+                        _ui_msgClearInbox(&ui_state);
 #ifdef CONFIG_SSTV
                     else if (ui_state.menu_selected == SMS_MENU_SSTV)
                         state.sstvScreenshot = !state.sstvScreenshot;
@@ -4307,10 +4410,22 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         _ui_sms_sendPosition(&ui_state, sync_rtx);
 #endif
                 } else if (msg.keys & KEY_ESC) {
+                    _ui_msgClose(&ui_state);
                     state.ui_screen = ui_state.last_main_state;
                 }
                 break;
+            case MSG_CONTACTS:
+            case MSG_CONTACT_EDIT:
+            case MSG_ACTIONS:
+            case MSG_PICK:
+            case MSG_QUICK:
+            case MSG_PICTURES:
+            case MSG_CONFIRM:
+                _ui_msgKey(&ui_state, msg, sync_rtx);
+                break;
             case SMS_COMPOSE:
+                if (_ui_msgNoticeKey(&ui_state, msg))
+                    break;
                 if (ui_state.edit_sms_target) {
                     if (msg.keys & KEY_ENTER) {
                         _ui_textInputConfirm(ui_state.new_sms_target);
@@ -4357,10 +4472,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             if (_ui_sms_keyed(ui_state.sms_transport))
                                 break;
 #endif
-                            ui_state.edit_sms_target = true;
-                            ui_state.input_position =
-                                strlen(ui_state.new_sms_target);
-                            ui_state.last_keypress = 0;
+                            _ui_msgPickRecipient(&ui_state);
+                            break;
+                        case SMS_COMPOSE_QUICK:
+                            _ui_msgPickQuick(&ui_state);
                             break;
                         case SMS_COMPOSE_MESSAGE:
                             ui_state.edit_sms_text = true;
@@ -4370,7 +4485,9 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             ui_state.input_set = 0;
                             break;
                         case SMS_COMPOSE_SEND:
-                            _ui_sms_send(&ui_state, sync_rtx);
+                            if (!_ui_sms_send(&ui_state, sync_rtx))
+                                _ui_msgNotice(&ui_state,
+                                              currentLanguage->msgNotSent);
                             break;
                     }
                 } else if (msg.keys & KEY_ESC) {
@@ -4448,9 +4565,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #endif
             case SMS_READ:
                 if (msg.keys & KEY_ENTER) {
-                    const struct sms_history_entry *entry =
-                        &ui_state.sms_history[ui_state.sms_history_selected];
-                    _ui_sms_beginCompose(&ui_state, entry->transport, entry);
+                    _ui_msgReadActions(&ui_state);
                 } else if (msg.keys & KEY_ESC) {
                     state.ui_screen = SMS_INBOX;
                 }
@@ -6782,19 +6897,20 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #ifdef CONFIG_SMS_HISTORY
         if ((status.smsRxGeneration != lastSmsGeneration) &&
             (status.smsRxText[0] != '\0')) {
-            memset(&pendingSmsHistory, 0, sizeof(pendingSmsHistory));
-            pendingSmsHistory.source = status.smsRxSource;
-            pendingSmsHistory.destination = status.smsRxDestination;
-            pendingSmsHistory.transport = status.smsRxTransport;
-            pendingSmsHistory.text_length = (uint8_t)strlen(status.smsRxText);
-            strncpy(pendingSmsHistory.text, status.smsRxText,
-                sizeof(pendingSmsHistory.text) - 1U);
-            strncpy(pendingSmsHistory.source_call, status.smsRxSourceCall,
-                sizeof(pendingSmsHistory.source_call) - 1U);
-            strncpy(pendingSmsHistory.destination_call,
+            struct sms_history_entry received;
+            memset(&received, 0, sizeof(received));
+            received.source = status.smsRxSource;
+            received.destination = status.smsRxDestination;
+            received.transport = status.smsRxTransport;
+            received.text_length = (uint8_t)strlen(status.smsRxText);
+            strncpy(received.text, status.smsRxText,
+                sizeof(received.text) - 1U);
+            strncpy(received.source_call, status.smsRxSourceCall,
+                sizeof(received.source_call) - 1U);
+            strncpy(received.destination_call,
                 status.smsRxDestinationCall,
-                sizeof(pendingSmsHistory.destination_call) - 1U);
-            pendingSmsHistoryAvailable = true;
+                sizeof(received.destination_call) - 1U);
+            _ui_sms_queue(&received);
             lastSmsGeneration = status.smsRxGeneration;
         }
         if (status.smsTxGeneration != lastSmsTxGeneration) {
@@ -6804,6 +6920,9 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 (status.opMode == OPMODE_POCSAG) ||
                 (status.opMode == OPMODE_APRS) ||
                 (status.opMode == OPMODE_M17) ||
+#ifdef CONFIG_SSTV
+                (status.opMode == OPMODE_SSTV) ||
+#endif
                 (status.opMode == OPMODE_CW);
             const bool mainScreen = (state.ui_screen == MAIN_VFO) ||
                                     (state.ui_screen == MAIN_MEM);
@@ -6952,11 +7071,13 @@ void ui_flushSettings(void)
 #ifdef CONFIG_SMS_HISTORY
 void ui_flushSmsHistory(void)
 {
-    if (!pendingSmsHistoryAvailable)
-        return;
-
-    pendingSmsHistoryAvailable = false;
-    sms_history_default_append(&pendingSmsHistory);
+    for (size_t i = 0; i < SMS_PENDING; i++) {
+        if (pendingSms[i] == NULL)
+            continue;
+        sms_history_default_append(pendingSms[i]);
+        free(pendingSms[i]);
+        pendingSms[i] = NULL;
+    }
 }
 #endif
 
@@ -7058,6 +7179,15 @@ bool ui_updateGUI()
             break;
         case SMS_READ:
             _ui_drawSmsRead(&ui_state);
+            break;
+        case MSG_CONTACTS:
+        case MSG_CONTACT_EDIT:
+        case MSG_ACTIONS:
+        case MSG_PICK:
+        case MSG_QUICK:
+        case MSG_PICTURES:
+        case MSG_CONFIRM:
+            _ui_msgDraw(&ui_state);
             break;
 #ifdef CONFIG_SSTV_SAVE
         case SSTV_PICTURES:

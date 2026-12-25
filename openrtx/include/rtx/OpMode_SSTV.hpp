@@ -14,6 +14,7 @@
 #include "OpMode.hpp"
 #include "core/audio_path.h"
 #include "core/audio_stream.h"
+#include "core/sstv_image.h"
 #include "protocols/data/sstv.h"
 
 #ifdef CONFIG_SSTV_RX
@@ -41,9 +42,10 @@ public:
     }
 
 private:
-    bool startTx();
+    bool startTx(const bool picture);
     void updateTx(rtxStatus_t *const status);
     void stopTx();
+    void finishTx(rtxStatus_t *const status);
 #ifdef CONFIG_SSTV_RX
     bool startRx();
     void stopRx();
@@ -67,6 +69,7 @@ private:
 #endif
 
     struct sstv_encoder encoder;
+    struct sstvImage image; ///< Picture sent for the messenger, or none.
     std::unique_ptr<stream_sample_t[]> sampleBuffer;
     streamId txStream;
     pathId txPath;
@@ -74,6 +77,7 @@ private:
     bool txRunning;
     bool encoderFinished;
     bool waitPttRelease;
+    bool messengerTx; ///< The send was requested: report its end.
 #ifdef CONFIG_SSTV_RX
     std::unique_ptr<SSTV::Discriminator> discriminator;
     std::unique_ptr<SSTV::Decoder> decoder;

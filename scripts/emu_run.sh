@@ -14,6 +14,9 @@ W=$(cd "$1" && pwd); OUT=$(cd "$2" && pwd); shift 2
 python3 "$W/scripts/emu_tone.py" mic
 cd "$W/build_linux"
 export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+# Flash and state in the build directory: the container's home is not kept
+export XDG_STATE_HOME="$W/build_linux/emu_state"
+mkdir -p "$XDG_STATE_HOME"
 # Its console reads /tmp/emu_in, written by the emu:CMD steps; the sleep
 # holds the FIFO open
 rm -f /tmp/emu_in; mkfifo /tmp/emu_in
@@ -22,7 +25,9 @@ rm -f /tmp/emu_in; mkfifo /tmp/emu_in
 for i in $(seq 1 50); do [ -e /tmp/openrtx_hostlink ] && break; sleep 0.2; done
 sleep 2
 cd "$W"
-python3 scripts/rtxctl.py fs-format --yes >> "$OUT/emu.log" 2>&1
+# EMU_KEEP_FS=1 keeps the volume of the last run: mounted from boot, as on a
+# radio, which what is chosen at boot (the message history) needs
+[ "$EMU_KEEP_FS" = 1 ] || python3 scripts/rtxctl.py fs-format --yes >> "$OUT/emu.log" 2>&1
 python3 scripts/emu_drive.py "$W" "$OUT" "$@"
 pkill openrtx_linux
 pkill -f "sleep 600"

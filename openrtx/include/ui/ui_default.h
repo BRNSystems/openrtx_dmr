@@ -22,6 +22,7 @@
 struct sstvFileName;
 #endif
 #ifdef CONFIG_SMS_HISTORY
+struct msgView;
 #include "protocols/data/sms_history.h"
 #include "core/aprs_stations.h"
 #endif
@@ -58,6 +59,13 @@ enum uiScreen
     SMS_TRANSPORT,
     SMS_INBOX,
     SMS_READ,
+    MSG_CONTACTS,     ///< Messenger contacts, ui_messenger.c.
+    MSG_CONTACT_EDIT, ///< A contact's name, mode and address.
+    MSG_ACTIONS,      ///< What to do with a message or a contact.
+    MSG_PICK,         ///< A contact as the recipient.
+    MSG_QUICK,        ///< A quick text as the message.
+    MSG_PICTURES,     ///< A picture to send over SSTV.
+    MSG_CONFIRM,      ///< Enter again to confirm.
 #ifdef CONFIG_SSTV_SAVE
     SSTV_PICTURES,
     SSTV_PICTURE,
@@ -155,6 +163,11 @@ enum smsMenuItem
 {
     SMS_MENU_NEW = 0,
     SMS_MENU_INBOX,
+    SMS_MENU_CONTACTS,
+#ifdef CONFIG_SSTV
+    SMS_MENU_PICTURE,
+#endif
+    SMS_MENU_CLEAR,
 #ifdef CONFIG_SSTV
     SMS_MENU_SSTV,
 #endif
@@ -181,6 +194,7 @@ enum smsComposeItem
 {
     SMS_COMPOSE_RECIPIENT = 0,
     SMS_COMPOSE_MESSAGE,
+    SMS_COMPOSE_QUICK,
     SMS_COMPOSE_SEND,
     SMS_COMPOSE_COUNT,
 };
@@ -696,6 +710,7 @@ typedef struct ui_state_t
     uint16_t sms_inbox_first;    // Message of the first row loaded
     uint16_t sms_inbox_newest;   // Slot of the newest message
     uint16_t sms_inbox_oldest;   // Slot of the oldest message
+    struct msgView *msg;         // Messenger screens, heap, ui_messenger.c
 #endif
 #ifdef CONFIG_RTC
     // Variables used for Time & Date input
@@ -1667,6 +1682,92 @@ bool _ui_isImage(const char *name);
  * Draw the picture, scaled to fit the screen, read row by row.
  */
 void _ui_drawImage(void);
+#endif
+
+
+#ifdef CONFIG_SMS_HISTORY
+/*
+ * Messenger screens, ui_messenger.c, around the compose, inbox and read
+ * screens of ui.c. The contacts are read on first use and kept until
+ * _ui_msgClose().
+ */
+
+/** Free the messenger screens' memory when Messages closes. */
+void _ui_msgClose(ui_state_t *ui_state);
+
+/** Name of a transport, from the string table. */
+const char *_ui_msgTransportName(uint8_t transport);
+
+/** What a transport's address is: RIC, DMR ID, callsign... */
+const char *_ui_msgAddressLabel(uint8_t transport);
+
+/**
+ * The other end of a message: its contact's name, else its address.
+ *
+ * @param buf: MSG_ADDRESS_SIZE bytes, filled with the address.
+ * @return the name or buf.
+ */
+const char *_ui_msgPeerName(ui_state_t *ui_state,
+                            const struct sms_history_entry *entry, char *buf);
+
+/** Local date and time of a message, empty when unknown. */
+void _ui_msgTime(const struct sms_history_entry *entry, char *buf,
+                 size_t size);
+
+/** Show a line over the screen until the next key. */
+void _ui_msgNotice(ui_state_t *ui_state, const char *text);
+
+/** Draw the notice, if one is shown. */
+void _ui_msgDrawNotice(ui_state_t *ui_state);
+
+/**
+ * Dismiss the notice on a key.
+ *
+ * @return true if one was shown: the key is taken.
+ */
+bool _ui_msgNoticeKey(ui_state_t *ui_state, kbd_msg_t msg);
+
+/** Open the contacts list. */
+void _ui_msgContacts(ui_state_t *ui_state);
+
+/** Actions on the message read: reply, add its sender as a contact. */
+void _ui_msgReadActions(ui_state_t *ui_state);
+
+/** Pick the recipient among the contacts of the compose transport. */
+void _ui_msgPickRecipient(ui_state_t *ui_state);
+
+/** Pick the message among the quick texts. */
+void _ui_msgPickQuick(ui_state_t *ui_state);
+
+/** List the pictures to send over SSTV. */
+void _ui_msgPictures(ui_state_t *ui_state);
+
+/** Ask to remove every message. */
+void _ui_msgClearInbox(ui_state_t *ui_state);
+
+/** A key on a messenger screen of ui_messenger.c; false if not one. */
+bool _ui_msgKey(ui_state_t *ui_state, kbd_msg_t msg, bool *sync_rtx);
+
+/** Draw a messenger screen of ui_messenger.c; false if not one. */
+bool _ui_msgDraw(ui_state_t *ui_state);
+
+/* Provided by ui.c for ui_messenger.c */
+
+/** Compose an answer to a message. */
+void _ui_msgReply(ui_state_t *ui_state, const struct sms_history_entry *entry);
+
+/** Compose a message to an address on a transport. */
+void _ui_msgComposeTo(ui_state_t *ui_state, uint8_t transport,
+                      const char *address);
+
+/** Type the recipient of the message being composed. */
+void _ui_msgTypeRecipient(ui_state_t *ui_state);
+
+/** Longest message a transport carries. */
+uint8_t _ui_msgTextMax(uint8_t transport);
+
+/** Digits-only input, one key press per digit. */
+void _ui_numInputKeypad(char *buf, uint8_t max_len, kbd_msg_t msg);
 #endif
 
 #endif /* UI_DEFAULT_H */
