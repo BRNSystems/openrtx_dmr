@@ -61,6 +61,7 @@
 #include "interfaces/nvmem.h"
 #include "interfaces/delays.h"
 #include <string.h>
+#include "core/trace.h"
 #include "core/battery.h"
 #include "core/input.h"
 #include "core/utils.h"
@@ -3490,6 +3491,9 @@ static void _ui_updateFSMStep(bool *sync_rtx)
         kbd_msg_t msg;
         msg.value = event.payload;
         bool f1Handled = false;
+        if(msg.keys != 0)
+            trace_event("key %lx%s scr%u", (unsigned long) msg.keys,
+                        msg.long_press ? " long" : "", state.ui_screen);
         enum vpQueueFlags queueFlags = vp_getVoiceLevelQueueFlags();
         // If we get out of standby, we ignore the kdb event
         // unless is the MONI key for the MACRO functions
