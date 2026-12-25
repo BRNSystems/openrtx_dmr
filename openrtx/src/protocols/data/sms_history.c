@@ -41,8 +41,11 @@ struct sms_history_record {
     char text[SMS_HISTORY_TEXT_SIZE];
     char source_call[10];
     char destination_call[10];
-    uint8_t reserved[4];
+    uint8_t flags;      ///< enum sms_history_flag; 0 in older records.
+    uint8_t minutes[3]; ///< Message time, little endian; 0 unknown.
 } __attribute__((packed));
+
+#define SMS_HISTORY_MINUTES_MAX 0xFFFFFFU ///< Largest time a record holds.
 
 static uint32_t record_offset(const uint32_t index)
 {
@@ -307,6 +310,12 @@ int sms_history_append(struct sms_history_store *store,
     memcpy(record.source_call, entry->source_call, sizeof(record.source_call));
     memcpy(record.destination_call, entry->destination_call,
            sizeof(record.destination_call));
+    record.flags = entry->flags;
+    if (entry->minutes <= SMS_HISTORY_MINUTES_MAX) {
+        record.minutes[0] = (uint8_t)entry->minutes;
+        record.minutes[1] = (uint8_t)(entry->minutes >> 8);
+        record.minutes[2] = (uint8_t)(entry->minutes >> 16);
+    }
     record.crc = record_crc(&record);
     return store->storage.write(store->context, record_offset(targetIndex),
                                 &record, sizeof(record));
@@ -322,6 +331,10 @@ static void entry_from_record(struct sms_history_entry *entry,
     entry->destination = record->destination;
     entry->transport = record->transport;
     entry->text_length = record->text_length;
+    entry->flags = record->flags;
+    entry->minutes = (uint32_t)record->minutes[0]
+                   | ((uint32_t)record->minutes[1] << 8)
+                   | ((uint32_t)record->minutes[2] << 16);
     memcpy(entry->text, record->text, record->text_length);
     entry->text[record->text_length] = '\0';
     memcpy(entry->source_call, record->source_call, sizeof(entry->source_call));
@@ -479,6 +492,85 @@ int sms_history_read_recent(struct sms_history_store *store,
     return 0;
 }
 
+int sms_history_clear(struct sms_history_store *store)
+{
+    for (uint32_t sector = 0U; sector < SMS_HISTORY_SECTOR_COUNT; sector++) {
+        const int own = sector_own(store, sector);
+        if (own < 0)
+            return own;
+        if (own == 0)
+            continue;
+
+        const int ret = store->storage.erase(store->context,
+                                             sector * SMS_HISTORY_SECTOR_SIZE,
+                                             SMS_HISTORY_SECTOR_SIZE);
+        if (ret < 0)
+            return ret;
+    }
+
+    return 0;
+}
+
+static bool leap_year(const uint16_t year)
+{
+    return ((year % 4U) == 0U)
+        && (((year % 100U) != 0U) || ((year % 400U) == 0U));
+}
+
+static uint8_t month_days(const uint16_t year, const uint8_t month)
+{
+    static const uint8_t days[12] = { 31, 28, 31, 30, 31, 30,
+                                      31, 31, 30, 31, 30, 31 };
+
+    if ((month == 2U) && leap_year(year))
+        return 29U;
+    return days[month - 1U];
+}
+
+uint32_t sms_history_minutes(const uint16_t year, const uint8_t month,
+                             const uint8_t day, const uint8_t hour,
+                             const uint8_t minute)
+{
+    if ((year < SMS_HISTORY_EPOCH_YEAR) || (month < 1U) || (month > 12U)
+        || (day < 1U))
+        return 0U;
+
+    uint32_t days = 0U;
+    for (uint16_t y = SMS_HISTORY_EPOCH_YEAR; y < year; y++)
+        days += leap_year(y) ? 366U : 365U;
+    for (uint8_t m = 1U; m < month; m++)
+        days += month_days(year, m);
+    days += day - 1U;
+
+    const uint32_t minutes = (days * 24U + hour) * 60U + minute;
+    return (minutes <= SMS_HISTORY_MINUTES_MAX) ? minutes : 0U;
+}
+
+void sms_history_date(uint32_t minutes, uint16_t *year, uint8_t *month,
+                      uint8_t *day, uint8_t *hour, uint8_t *minute)
+{
+    *minute = (uint8_t)(minutes % 60U);
+    minutes /= 60U;
+    *hour = (uint8_t)(minutes % 24U);
+    uint32_t days = minutes / 24U;
+
+    uint16_t y = SMS_HISTORY_EPOCH_YEAR;
+    while (days >= (leap_year(y) ? 366U : 365U)) {
+        days -= leap_year(y) ? 366U : 365U;
+        y++;
+    }
+
+    uint8_t m = 1U;
+    while (days >= month_days(y, m)) {
+        days -= month_days(y, m);
+        m++;
+    }
+
+    *year = y;
+    *month = m;
+    *day = (uint8_t)(days + 1U);
+}
+
 #ifdef CONFIG_SMS_HISTORY
 #define SMS_HISTORY_FLASH_BASE 0x00F00000U
 
@@ -577,6 +669,13 @@ int sms_history_default_read_from(const uint16_t slot, const bool older,
         return -ENODEV;
     return sms_history_read_from(&defaultStore, slot, older, entries, capacity,
                                  count);
+}
+
+int sms_history_default_clear(void)
+{
+    if (!defaultStoreInitialized)
+        return -ENODEV;
+    return sms_history_clear(&defaultStore);
 }
 
 int sms_history_default_read_recent(struct sms_history_entry *entries,

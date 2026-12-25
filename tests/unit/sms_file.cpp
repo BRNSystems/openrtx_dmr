@@ -215,3 +215,51 @@ TEST_CASE("SMS inbox file: an append survives power cuts", "[sms][fs]")
     }
     sms_history_file_terminate(&store);
 }
+
+TEST_CASE("SMS inbox file: sent flag and time kept, clear empties it",
+          "[sms][fs]")
+{
+    freshVolume();
+
+    struct sms_history_store store;
+    REQUIRE(sms_history_file_init(&store) == 0);
+    struct sms_history_entry entry = makeEntry(7);
+    entry.flags = SMS_HISTORY_SENT;
+    entry.minutes = sms_history_minutes(2026, 12, 25, 19, 45);
+    REQUIRE(sms_history_append(&store, &entry) == 0);
+    append(&store, 1, 8);
+
+    struct sms_history_entry recent[2];
+    size_t count = 0;
+    REQUIRE(sms_history_read_recent(&store, recent, 2, &count) == 0);
+    REQUIRE(count == 2);
+    REQUIRE(recent[0].flags == 0U);
+    REQUIRE(recent[0].minutes == 0U);
+    REQUIRE(recent[1].flags == SMS_HISTORY_SENT);
+    REQUIRE(recent[1].minutes == entry.minutes);
+
+    REQUIRE(sms_history_clear(&store) == 0);
+    REQUIRE(stored(&store) == 0);
+    append(&store, 2);
+    REQUIRE(stored(&store) == 2);
+    sms_history_file_terminate(&store);
+}
+
+TEST_CASE("SMS message time: minutes and back", "[sms]")
+{
+    REQUIRE(sms_history_minutes(2020, 1, 1, 0, 0) == 0U);
+    REQUIRE(sms_history_minutes(2020, 1, 1, 0, 1) == 1U);
+    REQUIRE(sms_history_minutes(2020, 3, 1, 0, 0) == (31U + 29U) * 1440U);
+    REQUIRE(sms_history_minutes(2019, 12, 31, 23, 59) == 0U);
+    REQUIRE(sms_history_minutes(2060, 1, 1, 0, 0) == 0U);
+
+    const uint32_t minutes = sms_history_minutes(2028, 2, 29, 23, 58);
+    uint16_t year;
+    uint8_t month, day, hour, minute;
+    sms_history_date(minutes, &year, &month, &day, &hour, &minute);
+    REQUIRE(year == 2028);
+    REQUIRE(month == 2);
+    REQUIRE(day == 29);
+    REQUIRE(hour == 23);
+    REQUIRE(minute == 58);
+}
