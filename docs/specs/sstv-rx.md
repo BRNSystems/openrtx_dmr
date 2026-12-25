@@ -73,7 +73,8 @@ one, because it samples each scan by time into the output width.
   opens the input stream and decodes each block itself, as the codec2
   encoder thread does; the rtx thread (512 B) only starts and joins it, so
   it does no per-block work at all. TX stops the receiver; it restarts when
-  TX ends.
+  TX ends. Its stack high-water mark is snapshotted immediately before it
+  returns and remains in the report until the next run registers.
 - `rtx/sstv_rx` (C): the row queue (4 rows of 160 RGB565 pixels, allocated
   while RX runs) and the receiver status (last VIS code, mode, pictures
   started), behind one mutex.

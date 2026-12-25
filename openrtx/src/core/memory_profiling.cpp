@@ -23,6 +23,7 @@ struct registeredStack {
     const char *name;
     const unsigned int *bottom;
     uint32_t size;
+    uint32_t minFree;
 };
 
 static struct registeredStack stacks[MAX_THREADS];
@@ -102,6 +103,22 @@ static uint32_t untouched(const struct registeredStack *stack)
     return count - miosix::CTXSAVE_ON_STACK;
 }
 
+void memprof_finishThread()
+{
+    const unsigned int *bottom = miosix::Thread::getStackBottom();
+    pthread_mutex_lock(&stacksMutex);
+
+    for (size_t i = 0; i < stackCount; i++) {
+        if (stacks[i].bottom == bottom) {
+            stacks[i].minFree = untouched(&stacks[i]);
+            stacks[i].bottom = nullptr;
+            break;
+        }
+    }
+
+    pthread_mutex_unlock(&stacksMutex);
+}
+
 size_t memprof_threadStacks(struct threadStack *out, size_t max)
 {
     pthread_mutex_lock(&stacksMutex);
@@ -110,7 +127,8 @@ size_t memprof_threadStacks(struct threadStack *out, size_t max)
     for (; (n < stackCount) && (n < max); n++) {
         out[n].name = stacks[n].name;
         out[n].size = stacks[n].size;
-        out[n].minFree = untouched(&stacks[n]);
+        out[n].minFree = stacks[n].bottom ? untouched(&stacks[n])
+                                          : stacks[n].minFree;
     }
 
     pthread_mutex_unlock(&stacksMutex);
@@ -157,6 +175,10 @@ unsigned int getCurrentFreeHeap()
 void memprof_registerThread(const char *name)
 {
     (void) name;
+}
+
+void memprof_finishThread()
+{
 }
 
 size_t memprof_threadStacks(struct threadStack *out, size_t max)

@@ -58,21 +58,23 @@ host link `CRASH_REPORT` 0x0A; `rtxctl.py crash`.
 
 ### Behaviour
 `rtxctl.py stacks` lists each thread the radio has started, with its stack
-size, the most it has used since it started, and what is left. Worst case:
-it never reports more free stack than there was.
+size, the most it has used since it started, and what is left. A finished
+thread that snapshots its stack reports use up to the snapshot, not its
+final return.
 
 ### Design
 - Miosix fills a new stack with a known word (`STACK_FILL`); used stack no
   longer holds it.
 - Each thread calls `memprof_registerThread(name)` once when it starts
   (`core/memory_profiling.h`), which records its stack bottom and size in a
-  table of 10. A thread started again under the same name (codec, DMR)
-  replaces its entry; the entry of a thread that has ended reports its last
-  run.
-- The host link thread scans each stack from its bottom for the fill word
+  table of 16. A thread started again under the same name replaces its entry.
+- SSTV RX calls `memprof_finishThread()` just before returning, preserving
+  the last-run measurement without retaining its stack pointer. Other
+  terminating registered threads do not yet do this and can leave stale
+  pointers in the table.
+- The host link thread scans each live stack from its bottom for the fill word
   on request, and subtracts the context the kernel can save on a stack
-  (`CTXSAVE_ON_STACK`), as Miosix's own `getAbsoluteFreeStack()` does. No
-  work in the threads themselves after registration.
+  (`CTXSAVE_ON_STACK`), as Miosix's own `getAbsoluteFreeStack()` does.
 
 ### Interfaces
 Host link `STACKS` 0x0B: per thread name (8 bytes, null padded), size u32,
@@ -85,5 +87,5 @@ and virtual methods are not seen.
 
 ## Isolation
 Kernel hook and crash log: `WITH_ERRLOG_HOOK`, `CONFIG_CRASH_LOG`, MD-UV3x0
-only. Stack report: no flag, a 10-entry table (about 120 B) and one call
-per thread.
+only. Stack report: no flag, a 16-entry table (256 B on 32-bit targets),
+plus registration and, for SSTV RX, a final snapshot.

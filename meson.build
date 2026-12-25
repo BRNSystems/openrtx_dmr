@@ -1661,6 +1661,14 @@ sstv_rx_test = executable('sstv_rx_test',
                           sources : unit_test_src + ['tests/unit/sstv_rx.cpp'],
                           kwargs  : unit_test_opts)
 
+memprof_test = executable('memprof_test',
+                          sources : ['openrtx/src/core/memory_profiling.cpp',
+                                     'tests/unit/memory_profiling.cpp'],
+                          cpp_args : ['-D_MIOSIX'],
+                          include_directories : include_directories(
+                            'tests/unit/memprof_mock', 'openrtx/include'),
+                          dependencies : [catch2_dep, threads_dep])
+
 # Data modes are off on Linux: this test builds the tree with APRS RX on
 opmode_heap_def = ['-DCONFIG_APRS', '-DCONFIG_DATA_RX', '-DCONFIG_RTTY',
                    '-DCONFIG_POCSAG']
@@ -2026,6 +2034,7 @@ test('CW keyer Test', cw_test)
 test('Hellschreiber and DTMF Test', hell_dtmf_test)
 test('SSTV Martin M1 Test', sstv_test)
 test('SSTV RX Test', sstv_rx_test)
+test('Memory profiling Test', memprof_test)
 test('SMS history Test', sms_history_test)
 test('OpMode heap Test', opmode_heap_test)
 test('TX power levels Test', tx_power_test)

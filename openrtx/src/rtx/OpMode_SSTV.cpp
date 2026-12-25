@@ -331,6 +331,7 @@ void *OpMode_SSTV::rxThreadFunc(void *arg)
 {
     memprof_registerThread("sstv rx");
     static_cast<OpMode_SSTV *>(arg)->receive();
+    memprof_finishThread();
     return nullptr;
 }
 

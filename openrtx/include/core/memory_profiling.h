@@ -77,9 +77,19 @@ struct threadStack {
 void memprof_registerThread(const char *name);
 
 /**
+ * Snapshot the calling thread's registered stack and stop scanning it. Call
+ * immediately before the thread returns, while its stack is still valid.
+ * The snapshot excludes stack use after this call. Does nothing if this
+ * thread is not registered, or where stacks cannot be profiled.
+ */
+void memprof_finishThread(void);
+
+/**
  * Stack use of the registered threads, worst case since each started: the
  * stack is scanned for the fill pattern the kernel writes at thread creation.
- * The entry of a thread that has ended reports its last run.
+ * A thread calling memprof_finishThread() retains its last snapshot until
+ * registration under the same name replaces it. Threads must call it before
+ * exiting to avoid leaving an invalid stack pointer in the table.
  *
  * @param out: destination.
  * @param max: entries out can hold.
