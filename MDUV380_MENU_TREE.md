@@ -180,7 +180,9 @@ Settings
 |   |-- S-meter S9
 |   |-- Menu memory
 |   |-- Text scroll                 [CONFIG_FILE_BROWSER]
-|   `-- Battery trim
+|   |-- Battery trim
+|   |-- Theme                       [colour screens]
+|   `-- Bg/Text/Dim/Accent/Select/Warn/Bar/Good/Grid colour
 |-- Time & Date                     [CONFIG_RTC]
 |-- GPS                             [CONFIG_GPS]
 |   |-- GPS Enabled
@@ -349,7 +351,12 @@ are in [MDUV380_DATA_MODES.md](MDUV380_DATA_MODES.md#ook-fixed-code-remotes).
 - **Display:** Timer is the backlight timeout; Battery Icon toggles icon or
   percentage. Battery trim (-300 to +300 mV, 10 mV steps) is added to
   the battery reading, so voltage and charge match a meter. Host link:
-  `ui.battery_trim` in 10 mV steps.
+  `ui.battery_trim` in 10 mV steps. Theme: Default, Dark (high contrast),
+  Light, Night (red on black), Mono (white on black) or Custom, whose nine
+  colours come from an 18-colour palette in the entries below it; Custom
+  falls back to Default while its text and background are too alike.
+  Settings file: `theme` and `theme_background` ... `theme_grid`, palette
+  indices. 1-bit screens keep the default look and have no theme entries.
 - **FM:** CTCSS Tone, a CTCSS tone or DCS code (`CONFIG_DCS`), and whether
   the tone is enabled.
 - **Accessibility:** Macro Latch, voice prompt level, phonetic spelling,
