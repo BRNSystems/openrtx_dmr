@@ -271,15 +271,17 @@ static void requireComplete(const Picture &picture)
 TEST_CASE("SSTV discriminator measures pure tones", "[sstv][rx]")
 {
     for (const double hz : { 1100.0, 1200.0, 1500.0, 1900.0, 2300.0 }) {
+        // Measured once the DC tracking has settled, within the 300 ms VIS
+        // leader of a real picture
         ToneWriter writer;
-        writer.tone(50, hz);
+        writer.tone(150, hz);
         Discriminator discriminator;
         int16_t frequency = 0;
         size_t outputs = 0;
         for (const int16_t sample : writer.audio) {
             if (discriminator.sample(sample, frequency)) {
                 outputs++;
-                if (outputs > 40)
+                if (outputs > 480)
                     REQUIRE(std::abs(frequency - hz) <= 8.0);
             }
         }
@@ -321,6 +323,21 @@ TEST_CASE("SSTV RX decodes Martin M1 in noise", "[sstv][rx]")
         const int32_t noise = static_cast<int32_t>((seed >> 16) % 12001) - 6000;
         sample = static_cast<int16_t>(sample + noise);
     }
+
+    Picture picture;
+    Decoder decoder(WIDTH, HEIGHT, storeRow, &picture);
+    decodeAudio(audio, decoder);
+
+    requireComplete(picture);
+    REQUIRE(meanError(picture, 256) < 10.0);
+}
+
+TEST_CASE("SSTV RX decodes Martin M1 from unsigned ADC samples", "[sstv][rx]")
+{
+    // A 12-bit ADC without the DC removed: mid-scale 2048, +-300 of audio
+    std::vector<int16_t> audio = martinM1Audio(RATE);
+    for (int16_t &sample : audio)
+        sample = static_cast<int16_t>(2048 + (sample / 40));
 
     Picture picture;
     Decoder decoder(WIDTH, HEIGHT, storeRow, &picture);
