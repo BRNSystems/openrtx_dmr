@@ -183,5 +183,10 @@ const stringsTable_t englishStrings =
     .msgModeHell       = "Hell",
     .msgModeDtmf       = "DTMF",
     .msgPictureNone    = "No pictures in /sstv, /screens",
+    .msgEmpty          = "Message is empty",
+    .msgCheckRecipient = "Check the recipient",
+    .msgRxOnly         = "Channel is RX only",
+    .msgNeedsDmr       = "Tune a DMR channel",
+    .msgBadDtmf        = "Only 0-9 * # A-D",
 };
 #endif  // ENGLISHSTRINGS_H

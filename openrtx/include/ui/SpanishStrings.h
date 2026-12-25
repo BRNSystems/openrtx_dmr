@@ -183,5 +183,10 @@ const stringsTable_t spanishStrings =
     .msgModeHell       = "Hell",
     .msgModeDtmf       = "DTMF",
     .msgPictureNone    = "Sin imágenes en /sstv, /screens",
+    .msgEmpty          = "Mensaje vacío",
+    .msgCheckRecipient = "Revise el destinatario",
+    .msgRxOnly         = "Canal solo RX",
+    .msgNeedsDmr       = "Sintonice un canal DMR",
+    .msgBadDtmf        = "Solo 0-9 * # A-D",
 };
 #endif  // SPANISHSTRINGS_H

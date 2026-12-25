@@ -3322,21 +3322,49 @@ static void _ui_sms_recordSent(const ui_state_t *ui_state)
     _ui_sms_queue(&sent);
 }
 
+/*
+ * Tell why the message is not sent, on the compose screen.
+ *
+ * @return false, for the caller to return.
+ */
+static bool _ui_sms_notSent(ui_state_t *ui_state, const char *why)
+{
+    _ui_msgNotice(ui_state, why);
+    return false;
+}
+
+/*
+ * The recipient is missing or out of range: select it, to correct it.
+ */
+static bool _ui_sms_badRecipient(ui_state_t *ui_state)
+{
+    ui_state->menu_selected = SMS_COMPOSE_RECIPIENT;
+    return _ui_sms_notSent(ui_state, currentLanguage->msgCheckRecipient);
+}
+
+/*
+ * Send the message composed, or tell on the screen why it cannot be.
+ *
+ * @return true if it is handed to its mode.
+ */
 static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
 {
     if (state.channel.rx_only)
-        return false;
+        return _ui_sms_notSent(ui_state, currentLanguage->msgRxOnly);
 
     const size_t textLength = strlen(ui_state->new_sms_text);
-    if ((textLength == 0U) ||
-        (textLength > _ui_sms_textMax(ui_state->sms_transport)))
-        return false;
+    if (textLength == 0U) {
+        ui_state->menu_selected = SMS_COMPOSE_MESSAGE;
+        return _ui_sms_notSent(ui_state, currentLanguage->msgEmpty);
+    }
+    if (textLength > _ui_sms_textMax(ui_state->sms_transport))
+        return _ui_sms_notSent(ui_state, currentLanguage->msgNotSent);
     state.smsReturnMode = state.channel.mode;
 
     uint32_t recipient = 0U;
     if (ui_state->sms_transport == SMS_TRANSPORT_POCSAG) {
         if (!_ui_sms_recipientId(ui_state, POCSAG_MAX_RIC, &recipient))
-            return false;
+            return _ui_sms_badRecipient(ui_state);
         state.messengerDestination = recipient;
         _ui_sms_setMessengerText(ui_state->new_sms_text, textLength);
         state.channel.mode = OPMODE_POCSAG;
@@ -3345,7 +3373,7 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
     } else if (ui_state->sms_transport == SMS_TRANSPORT_RTTY) {
         // Always as an RTTY SMS, whatever the RTTY mode's SMS setting
         if (!_ui_sms_recipientId(ui_state, 0xFFFFFFUL, &recipient))
-            return false;
+            return _ui_sms_badRecipient(ui_state);
         state.messengerDestination = recipient;
         _ui_sms_setMessengerText(ui_state->new_sms_text, textLength);
         state.channel.mode = OPMODE_RTTY;
@@ -3354,9 +3382,10 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
 #ifdef CONFIG_DMR
     } else if (sms_history_dmrFormat(ui_state->sms_transport) >= 0) {
         // On the DMR channel in use: others have no timeslot or colour code
-        if (!rtx_isDmrMode(state.channel.mode) ||
-            !_ui_sms_recipientId(ui_state, 0xFFFFFFUL, &recipient))
-            return false;
+        if (!rtx_isDmrMode(state.channel.mode))
+            return _ui_sms_notSent(ui_state, currentLanguage->msgNeedsDmr);
+        if (!_ui_sms_recipientId(ui_state, 0xFFFFFFUL, &recipient))
+            return _ui_sms_badRecipient(ui_state);
         state.dmrSmsDestination = recipient;
         state.dmrSmsFormat = sms_history_dmrFormat(ui_state->sms_transport);
         memset(state.dmrSmsText, 0, sizeof(state.dmrSmsText));
@@ -3376,7 +3405,7 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
     } else if (ui_state->sms_transport == SMS_TRANSPORT_MESH) {
         // Over M17, to a station ID or to everybody (16777215)
         if (!_ui_sms_recipientId(ui_state, MESH_BROADCAST, &recipient))
-            return false;
+            return _ui_sms_badRecipient(ui_state);
         memset(state.m17SmsDestination, 0, sizeof(state.m17SmsDestination));
         strncpy(state.m17SmsDestination, ui_state->new_sms_target,
                 sizeof(state.m17SmsDestination) - 1U);
@@ -3390,7 +3419,7 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
         // Sent by the CW mode
         if ((ui_state->sms_transport == SMS_TRANSPORT_DTMF)
             && !dtmf_valid(ui_state->new_sms_text, textLength))
-            return false;
+            return _ui_sms_notSent(ui_state, currentLanguage->msgBadDtmf);
         _ui_sms_setMessengerText(ui_state->new_sms_text, textLength);
         state.channel.mode = OPMODE_CW;
         state.smsTxRequest = _ui_sms_keyedRequest(ui_state->sms_transport);
@@ -3401,7 +3430,7 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
          if (!aprs_format_message(ui_state->new_sms_target,
                          ui_state->new_sms_text, information,
                          sizeof(information)))
-             return false;
+             return _ui_sms_badRecipient(ui_state);
          memset(state.messengerDestinationCall, 0,
              sizeof(state.messengerDestinationCall));
          strncpy(state.messengerDestinationCall, ui_state->new_sms_target,
@@ -3411,7 +3440,7 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
          state.smsTxRequest = SMS_TX_REQUEST_APRS;
     #endif
     } else {
-        return false;
+        return _ui_sms_notSent(ui_state, currentLanguage->msgNotSent);
     }
 
     _ui_sms_recordSent(ui_state);
@@ -4483,9 +4512,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             ui_state.input_set = 0;
                             break;
                         case SMS_COMPOSE_SEND:
-                            if (!_ui_sms_send(&ui_state, sync_rtx))
-                                _ui_msgNotice(&ui_state,
-                                              currentLanguage->msgNotSent);
+                            _ui_sms_send(&ui_state, sync_rtx);
                             break;
                     }
                 } else if (msg.keys & KEY_ESC) {
