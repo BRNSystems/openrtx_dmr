@@ -22,15 +22,20 @@ extern "C" {
 #define SSTV_IMAGE_WIDTH 160U  ///< Pixels of a row, half of Martin M1's.
 #define SSTV_IMAGE_HEIGHT 128U ///< Rows, half of Martin M1's.
 
+struct sstvImageReader;
+
 /**
- * A loaded picture.
+ * A loaded picture: the bitmap file stays open and one picture row is held
+ * at a time, read when a pixel of another row is asked for. The encoder
+ * reads the rows in order, so a picture costs one row in RAM, not all of
+ * them.
  */
 struct sstvImage {
-    uint16_t *pixels; ///< RGB565, row by row from the top; heap.
+    struct sstvImageReader *reader; ///< File and current row; heap.
 };
 
 /**
- * Load a bitmap file.
+ * Open a bitmap file and check that the rows the picture shows are in it.
  *
  * @param image: filled; free it with sstvImage_free().
  * @param path: the file.
@@ -63,7 +68,9 @@ int sstvImage_loadQueued(struct sstvImage *image);
 void sstvImage_free(struct sstvImage *image);
 
 /**
- * A pixel of the picture, as sstv_encoder_init() reads them.
+ * A pixel of the picture, as sstv_encoder_init() reads them. A pixel of a
+ * row other than the last one asked for reads that row from the file; a
+ * row the file fails to give is black.
  *
  * @param ctx: the struct sstvImage.
  * @param x: column, below SSTV_IMAGE_WIDTH.

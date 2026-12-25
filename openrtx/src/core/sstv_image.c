@@ -83,49 +83,76 @@ static int fillRow(struct fsFile *file, const struct bmpInfo *info,
     return 0;
 }
 
-static int readPicture(struct fsFile *file, uint16_t *pixels)
+/**
+ * An open bitmap and the picture row read last.
+ */
+struct sstvImageReader {
+    struct fsFile *file;            ///< The bitmap, open for reading.
+    uint8_t *fileRow;               ///< A row as stored in the file.
+    struct bmpInfo info;            ///< The bitmap's headers.
+    struct fit fit;                 ///< Where the bitmap lands.
+    int32_t y;                      ///< Picture row in row, -1 for none.
+    uint16_t row[SSTV_IMAGE_WIDTH]; ///< RGB565 of picture row y.
+};
+
+/*
+ * Picture row y in r->row: black outside the bitmap and when the file fails.
+ */
+static int readRow(struct sstvImageReader *r, const uint16_t y)
+{
+    const struct fit *f = &r->fit;
+    int ret = 0;
+
+    memset(r->row, 0, sizeof(r->row));
+    if ((y >= f->y) && (y < (f->y + f->height)))
+        ret = fillRow(r->file, &r->info, f, r->fileRow, r->row, y);
+
+    r->y = y;
+    return ret;
+}
+
+static int openPicture(struct sstvImageReader *r)
 {
     uint8_t header[BMP_HEADER_READ];
-    struct bmpInfo info;
 
-    int ret = fs_read(file, header, sizeof(header));
+    int ret = fs_read(r->file, header, sizeof(header));
     if (ret < 0)
         return ret;
 
-    ret = bmp_parse(header, (size_t)ret, &info);
+    ret = bmp_parse(header, (size_t)ret, &r->info);
     if (ret < 0)
         return ret;
-    if ((info.width == 0U) || (info.height == 0U))
+    if ((r->info.width == 0U) || (r->info.height == 0U))
         return -EINVAL;
 
-    uint8_t *row = malloc(info.rowBytes);
-    if (row == NULL)
+    r->fileRow = malloc(r->info.rowBytes);
+    if (r->fileRow == NULL)
         return -ENOMEM;
 
-    const struct fit f = fitInto(&info);
-    for (uint16_t y = f.y; (y < (f.y + f.height)) && (ret == 0); y++)
-        ret = fillRow(file, &info, &f, row, &pixels[y * SSTV_IMAGE_WIDTH], y);
-
-    free(row);
+    // The rows are read while sending: a short file is refused now
+    r->fit = fitInto(&r->info);
+    ret = readRow(r, r->fit.y + r->fit.height - 1U);
+    if (ret == 0)
+        ret = readRow(r, r->fit.y);
     return ret;
 }
 
 int sstvImage_load(struct sstvImage *image, const char *path)
 {
-    const size_t bytes = SSTV_IMAGE_WIDTH * SSTV_IMAGE_HEIGHT
-                       * sizeof(uint16_t);
-    struct fsFile *file;
+    struct sstvImageReader *r = calloc(1, sizeof(*r));
 
-    image->pixels = calloc(1, bytes);
-    if (image->pixels == NULL)
+    image->reader = NULL;
+    if (r == NULL)
         return -ENOMEM;
 
-    int ret = fs_open(&file, path, FS_O_READ);
-    if (ret == 0) {
-        ret = readPicture(file, image->pixels);
-        fs_close(file);
+    int ret = fs_open(&r->file, path, FS_O_READ);
+    if (ret < 0) {
+        free(r);
+        return ret;
     }
 
+    ret = openPicture(r);
+    image->reader = r;
     if (ret < 0)
         sstvImage_free(image);
 
@@ -168,14 +195,25 @@ int sstvImage_loadQueued(struct sstvImage *image)
 
 void sstvImage_free(struct sstvImage *image)
 {
-    free(image->pixels);
-    image->pixels = NULL;
+    struct sstvImageReader *r = image->reader;
+
+    if (r == NULL)
+        return;
+
+    fs_close(r->file);
+    free(r->fileRow);
+    free(r);
+    image->reader = NULL;
 }
 
 uint32_t sstvImage_pixel(void *ctx, const uint16_t x, const uint16_t y)
 {
-    const struct sstvImage *image = ctx;
-    const uint16_t p = image->pixels[y * SSTV_IMAGE_WIDTH + x];
+    struct sstvImageReader *reader = ((struct sstvImage *)ctx)->reader;
+
+    if (reader->y != y)
+        readRow(reader, y);
+
+    const uint16_t p = reader->row[x];
 
     // RGB565 scaled to 8 bits a channel
     const uint32_t r = ((p >> 11) & 0x1FU) * 255U / 31U;

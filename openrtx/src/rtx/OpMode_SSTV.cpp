@@ -13,6 +13,7 @@
 #include <cstring>
 #include <new>
 
+#include "core/log.h"
 #include "core/state.h"
 #include "core/graphics.h"
 #include "core/utils.h"
@@ -98,9 +99,12 @@ bool OpMode_SSTV::startTx(const bool picture)
 #endif
     bool initialized;
     if (picture) {
-        // Read from the file once, before the radio keys up
-        if (sstvImage_loadQueued(&image) < 0)
+        // Open the file and check it before the radio keys up
+        const int ret = sstvImage_loadQueued(&image);
+        if (ret < 0) {
+            log_write(LOG_LEVEL_ERROR, "sstv", "picture not loaded: %d", ret);
             return false;
+        }
         initialized = sstv_encoder_init(&encoder, sstvImage_pixel, &image,
                                         SSTV_IMAGE_WIDTH, SSTV_IMAGE_HEIGHT,
                                         TX_SAMPLE_RATE);
@@ -113,18 +117,21 @@ bool OpMode_SSTV::startTx(const bool picture)
                                         ARRAY_SIZE(COLOR_BARS), 1U,
                                         TX_SAMPLE_RATE);
     if (!initialized) {
+        log_write(LOG_LEVEL_ERROR, "sstv", "encoder not started");
         sstvImage_free(&image);
         return false;
     }
 
     sampleBuffer.reset(new (std::nothrow) stream_sample_t[TX_BUFFER_SAMPLES]);
     if (!sampleBuffer) {
+        log_write(LOG_LEVEL_ERROR, "sstv", "no memory for the TX buffer");
         sstvImage_free(&image);
         return false;
     }
     memset(sampleBuffer.get(), 0, TX_BUFFER_SAMPLES * sizeof(stream_sample_t));
     txPath = audioPath_request(SOURCE_MCU, SINK_RTX, PRIO_TX);
     if (txPath < 0) {
+        log_write(LOG_LEVEL_ERROR, "sstv", "TX audio path busy: %d", txPath);
         sampleBuffer.reset();
         sstvImage_free(&image);
         return false;
@@ -135,6 +142,8 @@ bool OpMode_SSTV::startTx(const bool picture)
                                  TX_SAMPLE_RATE,
                                  STREAM_OUTPUT | BUF_CIRC_DOUBLE);
     if (txStream < 0) {
+        log_write(LOG_LEVEL_ERROR, "sstv", "TX stream not started: %d",
+                  txStream);
         radio_disableRtx();
         audioPath_release(txPath);
         txPath = -1;
@@ -412,8 +421,11 @@ void OpMode_SSTV::update(rtxStatus_t *const status, const bool newCfg)
         } else if (sendRequested) {
             status->smsTxGeneration++;
         }
-    } else if (!txRunning && sendRequested) {
-        status->smsTxGeneration++;
+    } else if (sendRequested) {
+        log_write(LOG_LEVEL_WARN, "sstv", "picture not sent: %s",
+                  txRunning ? "a picture is on the air" : "TX disabled");
+        if (!txRunning)
+            status->smsTxGeneration++;
     }
 
     // TX disabled during a transmission, e.g. by a menu: stop now
