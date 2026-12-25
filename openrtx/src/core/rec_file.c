@@ -399,6 +399,17 @@ size_t recFile_packWav(const uint8_t format, const int16_t *samples,
     return len;
 }
 
+void recFile_unpackWav(const uint8_t format, const uint8_t *frame,
+                       const size_t count, int16_t *samples)
+{
+    for (size_t i = 0; i < count; i++) {
+        if (format == REC_FORMAT_ULAW)
+            samples[i] = recFile_ulawDecode(frame[i]);
+        else
+            samples[i] = (int16_t)(frame[2 * i] | (frame[(2 * i) + 1] << 8));
+    }
+}
+
 int16_t recFile_ulawDecode(uint8_t code)
 {
     code = (uint8_t)~code;

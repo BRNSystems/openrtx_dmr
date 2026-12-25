@@ -41,8 +41,9 @@
 #define PLAY_CHUNK_FRAMES 8 ///< Frames read from a file at a time.
 #define DMR_QUEUE_AHEAD 3   ///< DMR codec frames queued ahead.
 #define C2_HALF_BYTES 8     ///< Codec2 3200 frame, 20 ms.
-#define SEND_RING_FRAMES 64 ///< Frames of a file read ahead to send.
-#define SEND_FRAME_MAX 9    ///< Largest frame sent: AMBE+2.
+#define SEND_RING_FRAMES 64 ///< Codec frames of a file read ahead to send.
+#define SEND_WAV_FRAMES 12  ///< WAV frames read ahead, 240 ms, FM.
+#define SEND_FRAME_MAX 9    ///< Largest codec frame sent: AMBE+2.
 #define SEND_STALL_MS 1500  ///< A send no OpMode takes from is stopped.
 #define WAV_RATE 8000       ///< WAV playback sample rate.
 
@@ -87,13 +88,15 @@ struct playback {
  * into the ring, the rtx thread takes the frames: ring under mutex.
  */
 struct send {
-    struct fsFile *file;                             ///< Being sent.
-    long long lastTake;                              ///< Frame last taken, ms.
-    uint8_t ring[SEND_RING_FRAMES * SEND_FRAME_MAX]; ///< Frames read ahead.
-    uint16_t frameSize;                              ///< Bytes of a frame.
-    uint8_t head;                                    ///< Next frame taken.
-    uint8_t count;                                   ///< Frames in the ring.
-    bool eof;                                        ///< All frames read.
+    struct fsFile *file; ///< Being sent.
+    long long lastTake;  ///< Frame last taken, ms.
+    uint8_t *ring;       ///< Frames read ahead, on the heap while sending.
+    uint16_t frameSize;  ///< Bytes of a frame.
+    uint8_t slots;       ///< Frames the ring holds.
+    uint8_t head;        ///< Next frame taken.
+    uint8_t count;       ///< Frames in the ring.
+    uint8_t format;      ///< enum recFormat of the file.
+    bool eof;            ///< All frames read.
 };
 
 /**
@@ -1047,16 +1050,6 @@ static bool decoderDrained(const struct playback *p)
  * paused; blocks until the stream wants the next. Returns false when the
  * playback is over.
  */
-static void wavSamples(const struct playback *p, const uint8_t *frame,
-                       stream_sample_t *out)
-{
-    for (size_t i = 0; i < REC_FRAME_SAMPLES; i++) {
-        if (p->hdr.format == REC_FORMAT_ULAW)
-            out[i] = recFile_ulawDecode(frame[i]);
-        else
-            out[i] = (int16_t)(frame[2 * i] | (frame[(2 * i) + 1] << 8));
-    }
-}
 
 static bool feedWav(struct playback *p, const bool paused)
 {
@@ -1084,7 +1077,7 @@ static bool feedWav(struct playback *p, const bool paused)
     if (frame == NULL)
         memset(out, 0, REC_FRAME_SAMPLES * sizeof(stream_sample_t));
     else
-        wavSamples(p, frame, out);
+        recFile_unpackWav(p->hdr.format, frame, REC_FRAME_SAMPLES, out);
     pthread_mutex_unlock(&rec->vocMutex);
 
     if (frame != NULL) {
@@ -1210,6 +1203,28 @@ static uint8_t sendFormat(const uint8_t opMode)
     }
 }
 
+/*
+ * Can a recording of this format be sent in this mode: as it is in M17 and
+ * DMR, a WAV file through the MCU in FM.
+ */
+static bool sendAccepts(const uint8_t format, const uint8_t opMode)
+{
+#ifdef CONFIG_FM_TX_MCU
+    if (opMode == OPMODE_FM)
+        return recFile_isWav(format);
+#endif
+    return (format != REC_FORMAT_NONE) && (format == sendFormat(opMode));
+}
+
+static bool modeSends(const uint8_t opMode)
+{
+#ifdef CONFIG_FM_TX_MCU
+    if (opMode == OPMODE_FM)
+        return true;
+#endif
+    return sendFormat(opMode) != REC_FORMAT_NONE;
+}
+
 static void endSend(void)
 {
     struct send *sd = &rec->send;
@@ -1217,7 +1232,10 @@ static void endSend(void)
     pthread_mutex_lock(&rec->mutex);
     rec->sending = false;
     sd->count = 0;
+    uint8_t *ring = sd->ring;
+    sd->ring = NULL;
     pthread_mutex_unlock(&rec->mutex);
+    free(ring);
 
     if (sd->file == NULL)
         return;
@@ -1231,32 +1249,40 @@ static void endSend(void)
  * Read frames into the free part of the ring. File reads outside the
  * mutex, the copy in it.
  */
-static void fillSendRing(struct send *sd)
+static void fillChunk(struct send *sd, const size_t room)
 {
-    uint8_t buf[PLAY_CHUNK_FRAMES * SEND_FRAME_MAX];
+    uint8_t buf[REC_FRAME_MAX];
+    size_t want = sizeof(buf) / sd->frameSize;
 
-    pthread_mutex_lock(&rec->mutex);
-    size_t room = SEND_RING_FRAMES - sd->count;
-    pthread_mutex_unlock(&rec->mutex);
+    if (want > room)
+        want = room;
 
-    if (sd->eof || (room == 0))
-        return;
-    if (room > PLAY_CHUNK_FRAMES)
-        room = PLAY_CHUNK_FRAMES;
-
-    const int ret = fs_read(sd->file, buf, room * sd->frameSize);
+    const int ret = fs_read(sd->file, buf, want * sd->frameSize);
     const size_t frames = (ret > 0) ? ((size_t)ret / sd->frameSize) : 0;
-    if (frames < room)
+    if (frames < want)
         sd->eof = true;
 
     pthread_mutex_lock(&rec->mutex);
     for (size_t i = 0; i < frames; i++) {
-        const size_t slot = (sd->head + sd->count) % SEND_RING_FRAMES;
-        memcpy(sd->ring + (slot * SEND_FRAME_MAX), buf + (i * sd->frameSize),
+        const size_t slot = (sd->head + sd->count) % sd->slots;
+        memcpy(sd->ring + (slot * sd->frameSize), buf + (i * sd->frameSize),
                sd->frameSize);
         sd->count++;
     }
     pthread_mutex_unlock(&rec->mutex);
+}
+
+static void fillSendRing(struct send *sd)
+{
+    while (!sd->eof) {
+        pthread_mutex_lock(&rec->mutex);
+        const size_t room = sd->slots - sd->count;
+        pthread_mutex_unlock(&rec->mutex);
+
+        if (room == 0)
+            break;
+        fillChunk(sd, room);
+    }
 }
 
 static void startSend(const char *path)
@@ -1268,13 +1294,18 @@ static void startSend(const char *path)
     if (openRecording(&sd->file, path, &hdr) < 0)
         return;
 
-    if (hdr.format != sendFormat(rec->opMode)) {
+    sd->frameSize = (uint16_t)recFile_frameSize(hdr.format);
+    sd->slots = recFile_isWav(hdr.format) ? SEND_WAV_FRAMES : SEND_RING_FRAMES;
+    sd->ring = NULL;
+    if (sendAccepts(hdr.format, rec->opMode))
+        sd->ring = malloc((size_t)sd->slots * sd->frameSize);
+    if (sd->ring == NULL) {
         fs_close(sd->file);
         sd->file = NULL;
         return;
     }
 
-    sd->frameSize = (uint16_t)recFile_frameSize(hdr.format);
+    sd->format = hdr.format;
     sd->head = 0;
     sd->count = 0;
     sd->eof = false;
@@ -1318,7 +1349,7 @@ static void stepSend(const long long now)
 
     const bool over = sd->eof && (queued == 0);
     const bool stall = (now - lastTake) > SEND_STALL_MS;
-    const bool wrongMode = sendFormat(rec->opMode) == REC_FORMAT_NONE;
+    const bool wrongMode = !modeSends(rec->opMode);
     if (over || stall || wrongMode || platform_getPttStatus()) {
         endSend();
         return;
@@ -1604,8 +1635,7 @@ int recorder_send(const char *path)
         return ret;
     fs_close(file);
 
-    if ((hdr.format == REC_FORMAT_NONE)
-        || (hdr.format != sendFormat(rec->opMode)))
+    if (!sendAccepts(hdr.format, rec->opMode))
         return -ENOTSUP;
 
     pthread_mutex_lock(&rec->mutex);
@@ -1645,12 +1675,34 @@ int recorder_txPeek(uint8_t *frame, const size_t len)
     } else if (sd->count == 0) {
         ret = -EAGAIN;
     } else {
-        memcpy(frame, sd->ring + (sd->head * SEND_FRAME_MAX), len);
+        memcpy(frame, sd->ring + (sd->head * sd->frameSize), len);
         sd->lastTake = getTick();
     }
     pthread_mutex_unlock(&rec->mutex);
 
     return ret;
+}
+
+bool recorder_fmTxSamples(int16_t *samples, size_t count)
+{
+    uint8_t frame[REC_FRAME_MAX];
+
+    if ((rec == NULL) || (count != REC_FRAME_SAMPLES))
+        return false;
+
+    // Set before sending is, and kept while it is
+    const uint8_t format = rec->send.format;
+    const int ret = recorder_txPeek(frame, recFile_frameSize(format));
+    if (ret == -EAGAIN) {
+        memset(samples, 0, count * sizeof(int16_t));
+        return true;
+    }
+    if (ret < 0)
+        return false;
+
+    recorder_txDrop();
+    recFile_unpackWav(format, frame, count, samples);
+    return true;
 }
 
 void recorder_txDrop(void)
@@ -1661,7 +1713,7 @@ void recorder_txDrop(void)
     pthread_mutex_lock(&rec->mutex);
     struct send *sd = &rec->send;
     if (sd->count > 0) {
-        sd->head = (sd->head + 1) % SEND_RING_FRAMES;
+        sd->head = (sd->head + 1) % sd->slots;
         sd->count--;
         rec->status.frames++;
     }
