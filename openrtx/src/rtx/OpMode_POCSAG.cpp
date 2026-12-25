@@ -8,6 +8,7 @@
 
 #include <cstring>
 
+#include "core/pocsag_rx.h"
 #include "core/state.h"
 #include "interfaces/delays.h"
 #include "interfaces/platform.h"
@@ -251,6 +252,21 @@ bool OpMode_POCSAG::startRx()
     return true;
 }
 
+/*
+ * Keep a received page in the log of core/pocsag_rx.h, with the time.
+ */
+static void logPage(const struct pocsag_address &address, const char *message)
+{
+    struct pocsagPage page;
+
+    memset(&page, 0, sizeof(page));
+    page.ric = address.ric;
+    page.function = address.function;
+    page.time = state.time;
+    strncpy(page.text, message, sizeof(page.text) - 1U);
+    pocsagRx_logPage(&page);
+}
+
 void OpMode_POCSAG::updateRx(rtxStatus_t *const status)
 {
     if ((rxStream < 0) && !startRx())
@@ -264,10 +280,10 @@ void OpMode_POCSAG::updateRx(rtxStatus_t *const status)
     char message[POCSAG_MAX_MESSAGE_LENGTH + 1U];
     if (pocsag_demodulator_process(&demodulator, block.data, block.len,
                                    &address, message, sizeof(message))
-        && ((state.settings.pocsag_own_ric == POCSAG_ANY_RIC)
-            || (state.settings.pocsag_own_ric == 0U)
-            || (state.settings.pocsag_own_ric == address.ric))) {
+        && pocsagRx_filter(state.settings.pocsagRicFilter,
+                           state.settings.pocsag_own_ric, address.ric)) {
         const uint32_t sender = address.ric;
+        logPage(address, message);
         strncpy(status->pocsagRxText, message,
                 sizeof(status->pocsagRxText) - 1U);
         status->pocsagRxText[sizeof(status->pocsagRxText) - 1U] = '\0';

@@ -11,8 +11,8 @@
 #include "rtx/OpMode_OOK.hpp"
 
 #include <cstddef>
-#include <cstring>
 
+#include "core/ook_presets.h"
 #include "core/state.h"
 #include "interfaces/delays.h"
 #include "interfaces/platform.h"
@@ -47,18 +47,12 @@ void OpMode_OOK::disable()
 
 bool OpMode_OOK::startTx()
 {
-    if (state.settings.ook_selected_profile >= OOK_REMOTE_PROFILE_COUNT)
+    struct ook_remote_profile profile;
+    if (!ookPresets_getActive(&profile))
         return false;
 
-    struct ook_remote_profile profile;
-    const size_t profileOffset = offsetof(settings_t, ook_profiles)
-                               + state.settings.ook_selected_profile
-                                     * sizeof(profile);
-    memcpy(&profile, (const uint8_t *)&state.settings + profileOffset,
-           sizeof(profile));
-
-    // Settings come from NVM: bound repeats before sizing the buffer on it,
-    // ook_encode() validates the rest
+    // The preset comes from a file: bound repeats before sizing the buffer
+    // on it, ook_encode() validates the rest
     if (!profile.configured || (profile.repeats > OOK_MAX_REPEATS))
         return false;
 
