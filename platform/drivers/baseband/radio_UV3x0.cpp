@@ -65,6 +65,16 @@ static volatile bool ookRunning;
  */
 static volatile bool ookHoldPa;
 
+/*
+ * After the AT1846S enters TX the carrier starts up to 4 kHz high and
+ * settles in about 60 ms (measured with an SDR at 433.5 MHz on the Plus);
+ * later key-downs stay within 50 Hz. The first pulse waits until this long
+ * after radio_enableTx(), the carrier kept off meanwhile.
+ */
+static constexpr long long OOK_SETTLE_MS = 100;
+static long long ookTxStart;            ///< Tick of the last radio_enableTx().
+static volatile bool ookLeadIn;         ///< Timer runs the settle, not pulse 0.
+
 static void ookSetCarrier(const bool on)
 {
     if (on) {
@@ -93,7 +103,10 @@ void TIM5_IRQHandler()
         return;
 
     TIM5->SR = 0U;
-    ookPulseIndex++;
+    if (ookLeadIn)
+        ookLeadIn = false;
+    else
+        ookPulseIndex++;
     if (ookPulseIndex >= ookPulseCount) {
         ookStopTimer();
         return;
@@ -122,10 +135,17 @@ int radio_ookTransmit(const struct ook_pulse *pulses, const size_t count)
     ookPulseCount = count;
     ookPulseIndex = 0U;
 
+    const long long settled = ookTxStart + OOK_SETTLE_MS;
+    const long long now = getTick();
+    ookLeadIn = now < settled;
+    const uint32_t firstUs = ookLeadIn
+                           ? static_cast<uint32_t>(settled - now) * 1000U
+                           : pulses[0].duration_us;
+
     RCC->APB1ENR |= RCC_APB1ENR_TIM5EN;
     TIM5->CR1 = 0U;
     TIM5->PSC = 83U;
-    TIM5->ARR = pulses[0].duration_us - 1U;
+    TIM5->ARR = firstUs - 1U;
     TIM5->CNT = 0U;
     TIM5->DIER = TIM_DIER_UIE;
     TIM5->EGR = TIM_EGR_UG;
@@ -134,7 +154,7 @@ int radio_ookTransmit(const struct ook_pulse *pulses, const size_t count)
     NVIC_ClearPendingIRQ(TIM5_IRQn);
     NVIC_EnableIRQ(TIM5_IRQn);
 
-    if (pulses[0].carrier_on)
+    if (!ookLeadIn && pulses[0].carrier_on)
         ookSetCarrier(true);
 
     ookRunning = true;
@@ -900,6 +920,9 @@ void radio_enableTx()
         sleepFor(0, 50);
 
     at1846s.setFuncMode(AT1846S_FuncMode::TX);
+#if defined(CONFIG_OOK) || defined(CONFIG_CW)
+    ookTxStart = getTick();
+#endif
 
 
     if(currTxBand == BND_VHF)
