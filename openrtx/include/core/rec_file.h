@@ -170,6 +170,18 @@ uint8_t recFile_ulawEncode(int16_t sample);
  */
 int16_t recFile_ulawDecode(uint8_t code);
 
+/**
+ * Pack 16-bit samples as a frame of a WAV format.
+ *
+ * @param format: REC_FORMAT_PCM (little-endian) or REC_FORMAT_ULAW.
+ * @param samples: the samples.
+ * @param count: their number.
+ * @param frame: the frame, 2 * count bytes for PCM, count for mu-law.
+ * @return the bytes written.
+ */
+size_t recFile_packWav(const uint8_t format, const int16_t *samples,
+                       const size_t count, uint8_t *frame);
+
 #ifdef __cplusplus
 }
 #endif

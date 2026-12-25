@@ -39,11 +39,11 @@
 
 /*
  * Voice recorder (core/recorder.h): its file writes take the log thread's
- * littlefs path, and the same stack. The WAV capture thread only converts
- * samples.
+ * littlefs path, and the same stack. The audio loop (core/audio_loop.h)
+ * filters samples and hands a frame of them to its tap.
  */
-#define RECORDER_THREAD_STKSIZE    3072
-#define REC_CAPTURE_THREAD_STKSIZE 1024
+#define RECORDER_THREAD_STKSIZE   3072
+#define AUDIO_LOOP_THREAD_STKSIZE 1536
 
 /**
  * Thread priority levels, UNIX-like: lower level, higher thread priority
