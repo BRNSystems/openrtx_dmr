@@ -307,8 +307,10 @@ enum settingsGPSItems
     G_ENABLED = 0,
 #ifdef CONFIG_RTC
     G_SET_TIME,
-    G_TIMEZONE
+    G_TIMEZONE,
 #endif
+    G_FORMAT,
+    G_TRIP_TO,
 };
 #endif
 
@@ -678,6 +680,11 @@ typedef struct ui_state_t
 #ifdef CONFIG_FILE_BROWSER
     // File browser screen, on the heap while it is open, ui_files.c
     struct fileBrowser *files;
+#endif
+#ifdef CONFIG_GPS
+    int32_t tripLat; // GPS screen trip start, millionths of a degree
+    int32_t tripLon;
+    bool tripSet;    // The trip start is set
 #endif
 }
 ui_state_t;
