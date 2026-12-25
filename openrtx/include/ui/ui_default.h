@@ -442,6 +442,9 @@ enum settingsRadioItems
 #ifdef CONFIG_SCREENSHOT
     R_SCREENSHOT_KEY,
 #endif
+#ifdef CONFIG_FILE_TRANSFER
+    R_FILE_RX,
+#endif
 };
 
 enum settingsM17Items

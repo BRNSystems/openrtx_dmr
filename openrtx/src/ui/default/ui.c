@@ -533,6 +533,9 @@ const char *settings_radio_items[] =
 #ifdef CONFIG_SCREENSHOT
     "Screenshot",
 #endif
+#ifdef CONFIG_FILE_TRANSFER
+    "File receive",
+#endif
 };
 
 #ifdef CONFIG_RTTY
@@ -826,6 +829,12 @@ static const uint8_t radioStorageItems[] = {
 };
 #endif
 
+#ifdef CONFIG_FILE_TRANSFER
+static const uint8_t radioTransferItems[] = {
+    R_FILE_RX,
+};
+#endif
+
 #if defined(CONFIG_DEVIATION_SETTINGS) || defined(CONFIG_CHIP_MODEM) \
     || defined(CONFIG_YSF)
 static const uint8_t radioModemItems[] = {
@@ -869,6 +878,9 @@ static const struct {
 #endif
 #if defined(CONFIG_USB_MTP) || defined(CONFIG_SCREENSHOT)
     { "USB & screen", radioStorageItems, ARRAY_SIZE(radioStorageItems) },
+#endif
+#ifdef CONFIG_FILE_TRANSFER
+    { "File transfer", radioTransferItems, ARRAY_SIZE(radioTransferItems) },
 #endif
 #if defined(CONFIG_DEVIATION_SETTINGS) || defined(CONFIG_CHIP_MODEM) \
     || defined(CONFIG_YSF)
@@ -5607,6 +5619,14 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                                     msg, &currentLanguage->screenshotKey,
                                     state.settings.screenshotKey,
                                     SCREENSHOT_KEYS);
+                            break;
+#endif
+#ifdef CONFIG_FILE_TRANSFER
+                        case R_FILE_RX:
+                            state.settings.fileRx =
+                                _ui_cycleChoice(
+                                    msg, &currentLanguage->fileRx,
+                                    state.settings.fileRx, 2);
                             break;
 #endif
 #ifdef CONFIG_USB_MTP
