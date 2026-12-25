@@ -170,6 +170,7 @@ enum SyncClass {
 enum DataType {
     DATA_TYPE_VOICE_LC_HEADER = 1,
     DATA_TYPE_TERMINATOR_LC = 2,
+    DATA_TYPE_IDLE = 9, ///< ETSI TS 102 361-1 9.3.6.
 };
 
 /* Sync type field of register 0x5F */
@@ -752,20 +753,6 @@ static void selectEmbeddedLc()
     aliasTxPos = (aliasTxPos + 1) % aliasTxCount;
 }
 
-static void applyConfig()
-{
-    pthread_mutex_lock(&ringMutex);
-    cfg = newCfg;
-    cfgPending = false;
-    pthread_mutex_unlock(&ringMutex);
-
-    setChipColorCode(cfg.colorCode);
-    writeCfg(0xE4, MIC_GAIN_FIRST_STAGE_M12DB | cfg.micGain);
-    writeCfg(0x14, cfg.ownId & 0xFF); // Local address
-    writeCfg(0x15, (cfg.ownId >> 8) & 0xFF);
-    writeCfg(0x16, (cfg.ownId >> 16) & 0xFF);
-}
-
 /*
  * A new call: drop the frames of the previous one and have the codec start
  * from a fresh state (see dmrCallInfo.callSeq).
@@ -797,6 +784,46 @@ static void endRx()
     tickCount = 0;
 }
 
+/*
+ * Whether the parameters of the link itself differ, rather than only the
+ * call filter or the destination.
+ */
+static bool linkChanged(const struct dmrConfig *a, const struct dmrConfig *b)
+{
+    return (a->ownId != b->ownId) || (a->colorCode != b->colorCode)
+        || (a->timeslot != b->timeslot) || (a->repeater != b->repeater);
+}
+
+/*
+ * Take the new channel parameters, outside a transmission. New link
+ * parameters are written to the chip, and end a reception in progress; a new
+ * destination or filter applies at once.
+ *
+ * @param force: write the link parameters even if unchanged.
+ */
+static void applyConfig(const bool force)
+{
+    pthread_mutex_lock(&ringMutex);
+    bool link = force || linkChanged(&cfg, &newCfg);
+    cfg = newCfg;
+    cfgPending = false;
+    pthread_mutex_unlock(&ringMutex);
+
+    // The microphone gain is no link parameter: it applies at once
+    writeCfg(0xE4, MIC_GAIN_FIRST_STAGE_M12DB | cfg.micGain);
+
+    if (link == false)
+        return;
+
+    setChipColorCode(cfg.colorCode);
+    writeCfg(0x14, cfg.ownId & 0xFF); // Local address
+    writeCfg(0x15, (cfg.ownId >> 8) & 0xFF);
+    writeCfg(0x16, (cfg.ownId >> 16) & 0xFF);
+
+    if (slotState != IDLE)
+        endRx();
+}
+
 static void startEncoder()
 {
     writeCfg(0x21, 0xA2); // Polite to colour code, reset encode buffer
@@ -824,6 +851,7 @@ static void transitionToTx()
         startEncoder();
     slotState = firstTxState();
     setCallActive(false);
+    clearReceivedIds(); // The repeater's echo of our call is read afresh
     setRadioState(DMR_RADIO_TX);
 }
 
@@ -839,6 +867,7 @@ static void startTxSequence(const enum SlotState first)
     writeCfg(0x40, 0xE3); // TX and RX enabled, active timing
     if (dataTxPending == false)
         startEncoder();
+    clearReceivedIds(); // The repeater's echo of our call is read afresh
     slotState = first;
     wakeDeadline = getTick() + WAKEUP_RETRY_MS;
     setRadioState(DMR_RADIO_TX);
@@ -881,8 +910,10 @@ static void handleLinkControl(const uint8_t *lc, const bool crcOk)
         || (memcmp(previousLc, lc, LC_LENGTH) == 0))
         return;
 
-    memcpy(previousLc, lc, LC_LENGTH);
-
+    /*
+     * Not remembered when dropped here: the same link control must be read
+     * again once the timeslot or the colour code is right.
+     */
     if (((rxRepeater && (timeslotOk() == false)) || (colorCodeOk() == false)))
         return;
 
@@ -901,6 +932,7 @@ static void handleLinkControl(const uint8_t *lc, const bool crcOk)
         return;
     }
 
+    memcpy(previousLc, lc, LC_LENGTH);
     STAT_INC(lcAccepted);
     pthread_mutex_lock(&ringMutex);
     callInfo.srcId = receivedSrc;
@@ -1027,7 +1059,14 @@ static void handleReceivedData()
     if (inRx && (privacy || (rxCrcOk == false) || (colorCodeOk() == false)))
         return;
 
-    tickCount = 0;
+    /*
+     * Only traffic in our timeslot keeps a reception going: on a repeater the
+     * other slot, and idle bursts in the hang time, do not.
+     */
+    bool ourSlot = (rxRepeater == false) || timeslotOk();
+    bool idle = (syncClass == SYNC_CLASS_DATA) && (dataType == DATA_TYPE_IDLE);
+    if (ourSlot && (idle == false))
+        tickCount = 0;
 
     if (slotState == WAKE_3) {
         if (lastTimeCode != timeCode)
@@ -1037,12 +1076,15 @@ static void handleReceivedData()
     }
 
     /*
-     * Terminator: end of the call, on simplex only (on a repeater our own
-     * terminator is echoed back).
+     * Terminator: end of the call. On a repeater, only of a call received in
+     * our timeslot, and not our own terminator echoed back.
      */
     bool terminator = (syncClass == SYNC_CLASS_DATA)
                    && (dataType == DATA_TYPE_TERMINATOR_LC);
-    if (terminator && (rxRepeater == false) && callAcceptFilter()) {
+    bool ownEcho = (receivedSrc == cfg.ownId);
+    bool endsCall = (rxRepeater == false)
+                 || (inRx && timeslotOk() && (ownEcho == false));
+    if (terminator && endsCall && callAcceptFilter()) {
         STAT_INC(endTerm);
         slotState = RX_END;
         return;
@@ -1539,8 +1581,9 @@ static void tick()
         rfSwitch(true);
     }
 
-    if (cfgPending && (slotState == IDLE))
-        applyConfig();
+    // Not mid-transmission: the link control being sent stays as it is
+    if (cfgPending && (slotState < TX_START_1))
+        applyConfig(false);
 
     txTick(now);
     ccHoldTick(now);
@@ -1731,7 +1774,7 @@ static void initChip()
     writeCfg(0x81, 0x19); // Interrupt mask
     writeCfg(0x87, 0x00); // Send end sub-interrupts disabled
     writeCfg(0x83, 0xFF); // Clear all interrupt flags
-    applyConfig();
+    applyConfig(true);
     initDigitalRx();
 }
 
