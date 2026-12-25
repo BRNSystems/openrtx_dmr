@@ -283,3 +283,55 @@ TEST_CASE("Mesh send", "[mesh]")
     char big[MESH_TEXT_MAX + 1] = {};
     REQUIRE(mesh_send(&m, PEER, big, sizeof(big), false) == -EINVAL);
 }
+
+TEST_CASE("Mesh frame wrapped as text", "[mesh]")
+{
+    for (size_t n = 0; n <= MESH_WRAP_FRAME_MAX; n++) {
+        uint8_t in[MESH_WRAP_FRAME_MAX];
+        for (size_t i = 0; i < n; i++)
+            in[i] = (uint8_t)(i * 37 + n);
+
+        char text[MESH_WRAP_SIZE];
+        REQUIRE(mesh_wrap(in, n, text) == (int)strlen(text));
+        REQUIRE(strlen(text) < MESH_WRAP_SIZE);
+
+        uint8_t out[MESH_WRAP_FRAME_MAX];
+        REQUIRE(mesh_unwrap(text, out) == (int)n);
+        REQUIRE(memcmp(in, out, n) == 0);
+    }
+
+    uint8_t big[MESH_WRAP_FRAME_MAX + 1] = {};
+    char text[MESH_WRAP_SIZE + 8];
+    REQUIRE(mesh_wrap(big, sizeof(big), text) == -EINVAL);
+
+    uint8_t out[MESH_WRAP_FRAME_MAX];
+    REQUIRE(mesh_unwrap("hello", out) == -EINVAL);
+    REQUIRE(mesh_unwrap("~MAB!", out) == -EINVAL);
+}
+
+TEST_CASE("Mesh text of the longest wrapped message fits an M17 text", "[mesh]")
+{
+    Harness h;
+    struct mesh m;
+    auto c = cfg(false, false);
+    mesh_init(&m, &OPS, &h, &c);
+
+    char text[MESH_WRAP_TEXT_MAX];
+    memset(text, 'x', sizeof(text));
+    REQUIRE(mesh_send(&m, PEER, text, sizeof(text), true) == 0);
+    char wrapped[MESH_WRAP_SIZE];
+    REQUIRE(mesh_wrap(h.sent[0].data(), h.sent[0].size(), wrapped) <= 63);
+}
+
+TEST_CASE("Mesh reconfigured with relay and ACK off drops the queue", "[mesh]")
+{
+    Harness h;
+    struct mesh m;
+    auto c = cfg(true, false);
+    mesh_init(&m, &OPS, &h, &c);
+    auto b = frameBytes(PEER, 3000, 1, 3);
+    REQUIRE(mesh_receive(&m, b.data(), b.size(), 0) == 0);
+    c = cfg(false, false);
+    mesh_configure(&m, &c);
+    REQUIRE(mesh_poll(&m, 100000) == 0);
+}

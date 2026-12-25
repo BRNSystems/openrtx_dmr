@@ -81,6 +81,67 @@ int mesh_decode(const uint8_t *data, size_t length, struct mesh_frame *frame)
     return 0;
 }
 
+static const char B64[] =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+int mesh_wrap(const uint8_t *data, size_t length, char *out)
+{
+    if (length > MESH_WRAP_FRAME_MAX)
+        return -EINVAL;
+
+    size_t n = 0;
+    memcpy(out, MESH_WRAP_PREFIX, 2);
+    n = 2;
+
+    for (size_t i = 0; i < length; i += 3) {
+        const size_t left = length - i;
+        uint32_t v = (uint32_t)data[i] << 16;
+        if (left > 1)
+            v |= (uint32_t)data[i + 1] << 8;
+        if (left > 2)
+            v |= data[i + 2];
+
+        out[n++] = B64[(v >> 18) & 0x3F];
+        out[n++] = B64[(v >> 12) & 0x3F];
+        if (left > 1)
+            out[n++] = B64[(v >> 6) & 0x3F];
+        if (left > 2)
+            out[n++] = B64[v & 0x3F];
+    }
+
+    out[n] = '\0';
+    return n;
+}
+
+int mesh_unwrap(const char *text, uint8_t *out)
+{
+    if (strncmp(text, MESH_WRAP_PREFIX, 2) != 0)
+        return -EINVAL;
+
+    uint32_t v = 0;
+    size_t bits = 0;
+    size_t n = 0;
+
+    for (const char *c = text + 2; *c != '\0'; c++) {
+        const char *p = memchr(B64, *c, sizeof(B64) - 1U);
+        if (p == NULL)
+            return -EINVAL;
+
+        v = (v << 6) | (uint32_t)(p - B64);
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            if (n >= MESH_WRAP_FRAME_MAX)
+                return -EINVAL;
+            out[n++] = v >> bits;
+            v &= (1U << bits) - 1U;
+        }
+    }
+
+    // Leftover bits of a valid text are zero and under one symbol
+    return ((bits < 6) && (v == 0U)) ? (int)n : -EINVAL;
+}
+
 static bool seen_find(const struct mesh *mesh, uint32_t source,
                       uint16_t sequence)
 {
@@ -154,6 +215,11 @@ void mesh_configure(struct mesh *mesh, const struct mesh_config *config)
     mesh->config = *config;
     if ((mesh->config.ttl < 1U) || (mesh->config.ttl > MESH_TTL_MAX))
         mesh->config.ttl = MESH_TTL_DEFAULT;
+
+    if (!mesh->config.relay && !mesh->config.ack) {
+        for (size_t i = 0; i < MESH_PENDING_SIZE; i++)
+            mesh->pending[i].length = 0;
+    }
 }
 
 int mesh_send(struct mesh *mesh, uint32_t destination, const char *text,

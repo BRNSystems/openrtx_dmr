@@ -33,6 +33,17 @@ extern "C" {
 #define MESH_BACKOFF_WINDOW_MS 2000U
 #define MESH_RELAY_TRIES 3U
 
+/*
+ * Wrapping of a frame as printable text, for a mode that carries text only
+ * (the M17 text message holds 64 characters): "~M" and the frame in base64
+ * without padding. A wrapped frame is at most MESH_WRAP_FRAME_MAX bytes, so
+ * a text of at most MESH_WRAP_TEXT_MAX bytes.
+ */
+#define MESH_WRAP_PREFIX "~M"
+#define MESH_WRAP_FRAME_MAX 45U
+#define MESH_WRAP_TEXT_MAX (MESH_WRAP_FRAME_MAX - MESH_HEADER_SIZE - 2U)
+#define MESH_WRAP_SIZE 64U ///< Characters of a wrapped frame, with the NUL.
+
 enum mesh_flags {
     MESH_FLAG_ACK_REQ = 1U << 0, ///< The destination should acknowledge.
     MESH_FLAG_ACK = 1U << 1,     ///< This frame is an acknowledgement.
@@ -112,11 +123,33 @@ int mesh_encode(const struct mesh_frame *frame, uint8_t *out);
  */
 int mesh_decode(const uint8_t *data, size_t length, struct mesh_frame *frame);
 
+/**
+ * Wrap an encoded frame as printable text.
+ *
+ * @param data: encoded frame.
+ * @param length: its size, at most MESH_WRAP_FRAME_MAX.
+ * @param out: destination, MESH_WRAP_SIZE bytes, NUL terminated.
+ * @return characters written, or -EINVAL for a frame too long.
+ */
+int mesh_wrap(const uint8_t *data, size_t length, char *out);
+
+/**
+ * Unwrap a text made by mesh_wrap().
+ *
+ * @param text: NUL terminated text.
+ * @param out: destination, MESH_WRAP_FRAME_MAX bytes.
+ * @return bytes written, or -EINVAL when the text is no wrapped frame.
+ */
+int mesh_unwrap(const char *text, uint8_t *out);
+
 /** Initialize a mesh instance, the configuration is copied. */
 void mesh_init(struct mesh *mesh, const struct mesh_ops *ops, void *context,
                const struct mesh_config *config);
 
-/** Change the configuration, e.g. after a settings change. */
+/**
+ * Change the configuration, e.g. after a settings change. Switching relay
+ * and ACK both off drops the frames queued.
+ */
 void mesh_configure(struct mesh *mesh, const struct mesh_config *config);
 
 /**
