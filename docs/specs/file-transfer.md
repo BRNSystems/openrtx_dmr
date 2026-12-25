@@ -18,7 +18,7 @@ know the transport.
 
 ### Sending
 
-- Files > a file > **Send (TX)**: type the destination DMR ID (the
+- Files > a file > **Send file (TX)**: type the destination DMR ID (the
   messenger's last destination is the default), confirm with Enter. The
   radio must be on a DMR channel; otherwise the answer is "not a DMR
   channel" and nothing is sent. Nothing transmits before that confirmation,
@@ -26,17 +26,19 @@ know the transport.
 - A progress screen shows the file, the peer, chunks done of the total, a
   bar and the retries. Esc cancels (the receiver drops the part file after
   its timeout).
-- Files > a folder > **Add zone** writes the current zone (the bank
-  selected on the main screens) as `<zone>.zone.csv` in that folder, so it
-  can be sent like any file (see Zone share). `/share/` is the usual
-  place; it is created if missing.
-- Host link: `rtxctl.py file-send` over the radio's own transfer: command
-  `HOSTLINK_CMD_XFER` (start a send of a file path to a DMR ID, status,
-  cancel).
+- Files > a folder (hold `#` or Enter on files) > **Zone to file** writes
+  the current zone (the bank selected on the main screens) as
+  `/share/<zone>.zone.csv`, created if missing, so it can be sent like any
+  file (see Zone share).
+- Host link, `HOSTLINK_CMD_XFER` (0x6D): `rtxctl.py xfer-send DST PATH`
+  (the radio sends a file of its file system, it transmits),
+  `xfer-status`, `xfer-cancel`, `zone-export N`, `zone-import PATH`. The
+  older `file-send` / `file-recv` drive the radio's modem from the PC with
+  the same wire format.
 
 ### Receiving
 
-- Setting `file_rx` (Settings > Radio, default **Off**) lets the radio
+- Setting `file_rx` (Settings > Radio > File transfer > File receive, default **Off**) lets the radio
   accept files and answer with ACKs. Answers are transmissions: off means
   the radio never answers a data packet.
 - Only on a DMR channel, only private calls to the radio's own ID, one
@@ -92,7 +94,9 @@ confirmed data (ETSI 102 361-1 selective retransmission) is not used.
 
 - Export: `<zone>.zone.csv`: a first line `#zone,<name>`, then the
   channels.csv header and one line per channel of the zone, numbered 1..n
-  in zone order. The columns are those of `/config/channels.csv`.
+  in zone order. The columns are those of `/config/channels.csv`; `contact`, `scan_list` and
+  `group_list` are written empty and ignored on import (their indices mean
+  something only in the sender's codeplug).
 - Import (`zoneShare_import`): each line becomes a channel: an identical
   channel already in the codeplug is reused, otherwise the first free
   channel slot takes it. Then a zone of the file's name is made from those
