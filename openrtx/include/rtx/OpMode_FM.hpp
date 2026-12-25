@@ -184,12 +184,13 @@ private:
     bool startTail(rtxStatus_t *const status);
 
     /**
-     * Run the tone tail: end it when its time is up or TX is disabled, or
-     * resume the transmission if PTT is pressed again.
+     * Run the tone tail, restoring it after reconfiguration, ending it when
+     * disabled or expired, or resuming transmission if PTT is pressed again.
      *
      * @param status: pointer to the RTX status.
+     * @param newCfg: a new radio configuration has been applied.
      */
-    void updateTail(rtxStatus_t *const status);
+    void updateTail(rtxStatus_t *const status, const bool newCfg);
 #endif
 
 #ifdef CONFIG_TONE_TAIL

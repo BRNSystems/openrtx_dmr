@@ -58,11 +58,16 @@ tone: the carrier drops at PTT release as before.
 
 ## Edge cases
 PTT pressed again during the tail: the tone comes back and the microphone
-reconnects, without a gap in the carrier. txDisable during the tail:
-carrier off at once. A mode change during the tail: OpMode_FM's `disable()`
-turns the radio off.
+reconnects, without a gap in the carrier. A TX inhibit during TX or the tail
+stops transmission at once. A confirmed recording send may bypass the UI
+inhibit, but never a hard inhibit. Reconfiguration during the tail reapplies
+the tail signal; disabling the tone or tail ends TX. A mode change during the
+tail: OpMode_FM's `disable()` turns the radio off.
 
 ## Tests
+Host: `FM Tone Tail Test` covers inhibit, reconfiguration, PTT and expiry
+transitions with simulated radio and audio interfaces.
+
 Radio: a second radio with tone squelch shows no squelch tail noise, on a
 CTCSS and on a DCS channel; PTT pressed again in the tail; TX LED and the
 TX state on screen last the tail time.

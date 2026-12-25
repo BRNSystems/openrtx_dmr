@@ -1885,6 +1885,17 @@ rssi_test = executable('rssi_test',
                       sources : unit_test_src + ['tests/unit/rssi.cpp'],
                       kwargs  : unit_test_opts)
 
+fm_tail_test = executable('fm_tail_test',
+                         sources : ['openrtx/src/rtx/OpMode_FM.cpp',
+                                    'openrtx/src/core/tx_timer.c',
+                                    'tests/unit/fm_tail.cpp'],
+                         c_args : linux_c_args + ['-DCONFIG_TONE_TAIL',
+                                                  '-DCONFIG_USB_SOUND'],
+                         cpp_args : linux_cpp_args + ['-DCONFIG_TONE_TAIL',
+                                                      '-DCONFIG_USB_SOUND'],
+                         include_directories : linux_inc,
+                         dependencies : catch2_dep)
+
 scope_test = executable('scope_test',
                        sources : unit_test_src + ['tests/unit/scope.cpp'],
                        kwargs  : unit_test_opts)
@@ -2000,6 +2011,7 @@ test('DCS Test', dcs_test)
 test('TX Timer and PTT Toggle Test', tx_timer_test)
 test('CTCSS Tone Search Test', tone_search_test)
 test('RSSI and Squelch Test', rssi_test)
+test('FM Tone Tail Test', fm_tail_test)
 test('Band Scope Test', scope_test)
 test('GPS Distance Test', gps_distance_test)
 test('GPS Grid Test', gps_grid_test)

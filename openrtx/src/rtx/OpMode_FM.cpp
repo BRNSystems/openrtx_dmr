@@ -141,8 +141,6 @@ void OpMode_FM::disable()
 
 void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
 {
-    (void) newCfg;
-
     #if defined(PLATFORM_TTWRPLUS)
     // Set output volume by changing the HR_C6000 DAC gain
     _setVolume();
@@ -241,20 +239,21 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
         }
     }
 
+    checkTxEnd(status);
+
 #ifdef CONFIG_TONE_TAIL
     if(inTail)
-        updateTail(status);
+        updateTail(status, newCfg);
     else if(!txKeyed() && (status->opStatus == TX))
     {
         if(startTail(status) == false)
             stopTx(status);
     }
 #else
+    (void) newCfg;
     if(!txKeyed() && (status->opStatus == TX))
         stopTx(status);
 #endif
-
-    checkTxEnd(status);
 
     // Led control logic
     switch(status->opStatus)
@@ -451,14 +450,9 @@ bool OpMode_FM::startTail(rtxStatus_t *const status)
     return true;
 }
 
-void OpMode_FM::updateTail(rtxStatus_t *const status)
+void OpMode_FM::updateTail(rtxStatus_t *const status, const bool newCfg)
 {
-#ifdef FM_SEND
-    const bool fileSend = recorder_sending() && !pttKeyed;
-#else
-    const bool fileSend = false;
-#endif
-    if(rtx_txDisabledForFileSend(status, fileSend))
+    if((status->txToneEn == 0) || (status->toneTailMs == 0))
     {
         stopTx(status);
         return;
@@ -475,6 +469,8 @@ void OpMode_FM::updateTail(rtxStatus_t *const status)
 
     if(getTick() >= tailEnd)
         stopTx(status);
+    else if(newCfg)
+        radio_setToneTail(true);
 }
 #endif
 
