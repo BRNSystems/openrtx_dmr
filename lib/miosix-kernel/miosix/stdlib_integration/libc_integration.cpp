@@ -85,6 +85,28 @@ static struct _reent *kernelNotStartedGetReent() { return _GLOBAL_REENT; }
  */
 static struct _reent *(*getReent)()=kernelNotStartedGetReent;
 
+void exitLog(const char *why, const void *caller)
+{
+    #ifdef WITH_ERRLOG
+    static const char digits[]="0123456789abcdef";
+    char hex[]="0x00000000\r\n";
+    unsigned int x=reinterpret_cast<unsigned int>(caller);
+    for(int i=9;i>=2;i--)
+    {
+        hex[i]=digits[x & 0xf];
+        x>>=4;
+    }
+    FastInterruptDisableLock dLock;
+    IRQerrorLog("\r\n***");
+    IRQerrorLog(why);
+    IRQerrorLog(" from ");
+    IRQerrorLog(hex);
+    #else //WITH_ERRLOG
+    (void) why;
+    (void) caller;
+    #endif //WITH_ERRLOG
+}
+
 void setCReentrancyCallback(struct _reent *(*callback)()) { getReent=callback; }
 
 } //namespace miosix
@@ -161,6 +183,7 @@ void _exit(int n)
 {
     (void) n;
 
+    miosix::exitLog("_exit",__builtin_return_address(0));
     miosix::reboot();
     //Never reach here
     for(;;) ; //Required to avoid a warning about noreturn functions

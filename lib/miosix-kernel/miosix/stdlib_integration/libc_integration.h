@@ -56,6 +56,16 @@ unsigned int getMaxHeap();
  */
 void setCReentrancyCallback(struct _reent *(*callback)());
 
+/**
+ * \internal
+ * OpenRTX: log why the system is about to restart through _exit() and the
+ * address it was called from, so the crash log names it. A no-op without
+ * WITH_ERRLOG.
+ * \param why name of the function that gives up
+ * \param caller return address of that function
+ */
+void exitLog(const char *why, const void *caller);
+
 } //namespace miosix
 
 #endif //LIBC_INTEGRATION_H
