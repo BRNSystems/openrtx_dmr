@@ -25,6 +25,13 @@ games last.
 - open: speaker playback in RX (the loop is held by the recording stream),
   OOK preset frequency column, received pages to a file
 - next: 6 modem file transfer
+- audio-formats (after audio-rate): a WAV sample format setting for
+  recordings, independent of the rate: 16-bit PCM (now), 8-bit mu-law
+  (G.711, WAV format 7: half the size, ~voice quality of 13-bit), 4-bit
+  IMA ADPCM (WAV format 0x11: a quarter of the size, blocks of 256/512
+  bytes); playback reads all three. 16 kHz + 8-bit or ADPCM costs no more
+  flash than 8 kHz 16-bit. Unit tests: encode/decode round trip, WAV
+  headers; check that PC players (aplay, Audacity) open the files.
 
 ## Done (merged onto mduv3x0p)
 - dmr-extras (8ec70a11, 14): talker alias RX/TX, call alert, radio check,
