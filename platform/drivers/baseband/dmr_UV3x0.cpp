@@ -72,6 +72,7 @@
 #define WAKEUP_RETRY_MS 600    ///< As the TYT firmware.
 #define WAKEUP_ATTEMPTS 3
 #define CC_HOLD_MS 1000        ///< Any colour code: hold after a call.
+#define SEEN_CC_MS 3000        ///< A colour code heard stays shown this long.
 #define INTERRUPT_TIMEOUT_MS 200
 #define RF_TX_LEAD_MS 25       ///< AT1846S back to TX, from the slot start.
 #define LATE_ENTRY_SKIP 2      ///< Voice superframes skipped at late entry.
@@ -108,6 +109,22 @@
 #define PC_CALL_FLAG 0x03
 #define WAKE_LC_FLAG 0xB8 ///< BS activation, repeater wake-up burst.
 
+/*
+ * Service options, octet 2 of the voice LC: bit 7 is the emergency indicator
+ * (ETSI TS 102 361-2 7.2.1 service options).
+ */
+#define SERVICE_EMERGENCY 0x80
+
+/*
+ * Talker alias LCs, FLCO 4 to 7 of the standard feature set (ETSI TS 102
+ * 361-2 7.1.1.1), as the layout in protocols/data/dmr_alias.h.
+ */
+#define FLCO_MASK 0x3F
+#define FLCO_ALIAS_FIRST 4
+#define FLCO_ALIAS_LAST 7
+#define ALIAS_RING_LCS 4 ///< Received alias LCs queued for the protocol layer.
+#define ALIAS_LEAD_SUPERFRAMES 3 ///< Voice LC alone, then the alias between.
+
 #define IRQ_TS 0x01
 #define IRQ_SYS 0x02
 #define IRQ_TX 0x04
@@ -135,6 +152,7 @@
  * verified on the chip.
  */
 #define BURST_DATA(type) ((type) << 4)
+// The control signalling block is data type 3, as BURST_BS_ACTIVATION
 
 /* Register 0x41, next timeslot */
 #define NEXT_NOTHING 0x00
@@ -309,6 +327,17 @@ static const uint8_t (*dataTx)[DMR_DATA_BLOCK_BYTES]; ///< Data to send.
 static size_t dataTxCount;
 static size_t dataTxPos;
 static bool dataTxPending; ///< The transmission is data, not voice.
+static bool dataTxCsbk;    ///< ... a control signalling block.
+static uint8_t csbkTx[1][DMR_DATA_BLOCK_BYTES]; ///< Under ringMutex.
+static uint8_t aliasTx[DMR_LC_ALIAS_MAX][DMR_LC_ALIAS_BYTES]; ///< As above.
+static size_t aliasTxCount;
+static bool emergencyTx;  ///< The calls carry the emergency service option.
+static uint8_t aliasRing[ALIAS_RING_LCS][DMR_LC_ALIAS_BYTES]; ///< As above.
+static uint8_t aliasRd;
+static uint8_t aliasCount;
+static uint8_t lastAliasLc[DMR_LC_ALIAS_BYTES];
+static uint8_t seenColorCode; ///< Last colour code heard in two good bursts.
+static uint32_t seenTick;     ///< getTick() of that, 0 if none yet.
 
 /* Flags written by the rtx thread, read by the driver thread */
 static volatile bool txEnabled;
@@ -331,6 +360,8 @@ static int wakeTries;
 static int tickCount;
 static int skipCount;
 static int txSequence;
+static uint8_t txSuperframe; ///< Voice superframes sent in this call.
+static size_t aliasTxPos;    ///< Next alias LC of the rotation.
 static bool rxCrcOk;
 static bool rxRepeater;
 static uint8_t rxColorCode;
@@ -554,6 +585,7 @@ static void setCallActive(const bool active)
     if (active == false) {
         callInfo.srcId = 0;
         callInfo.dstId = 0;
+        callInfo.emergency = false;
         callInfo.fid = DMR_FID_ETSI;
     }
     pthread_mutex_unlock(&ringMutex);
@@ -682,6 +714,8 @@ static void sendLcHeader()
     memset(lc, 0x00, sizeof(lc));
     lc[0] = cfg.privateCall ? PC_CALL_FLAG : TG_CALL_FLAG;
     lc[1] = cfg.fid;
+    if (emergencyTx)
+        lc[2] = SERVICE_EMERGENCY;
     lc[3] = (cfg.dstId >> 16) & 0xFF;
     lc[4] = (cfg.dstId >> 8) & 0xFF;
     lc[5] = cfg.dstId & 0xFF;
@@ -690,6 +724,32 @@ static void sendLcHeader()
     lc[8] = cfg.ownId & 0xFF;
 
     writeLc(lc);
+}
+
+/*
+ * Embedded signalling of a voice transmission with extras: the chip takes
+ * the LC registers for the embedded LC at the start of each voice
+ * superframe (verify on radio), so the registers get either the call's LC or,
+ * every other superframe after the first three, the next alias LC. Nothing is
+ * written without extras, so the call is as it always was.
+ */
+static void selectEmbeddedLc()
+{
+    if ((aliasTxCount == 0) && (emergencyTx == false))
+        return;
+
+    uint8_t superframe = txSuperframe++;
+    if ((aliasTxCount == 0) || (superframe < ALIAS_LEAD_SUPERFRAMES)
+        || ((superframe & 1) == 0)) {
+        sendLcHeader();
+        return;
+    }
+
+    uint8_t lc[LC_LENGTH];
+    memset(lc, 0x00, sizeof(lc));
+    memcpy(lc, aliasTx[aliasTxPos], DMR_LC_ALIAS_BYTES);
+    writeLc(lc);
+    aliasTxPos = (aliasTxPos + 1) % aliasTxCount;
 }
 
 static void applyConfig()
@@ -787,8 +847,34 @@ static void startTxSequence(const enum SlotState first)
 /*
  * Link control of the call, read on every system interrupt while receiving.
  */
+static void handleAliasLc(const uint8_t *lc)
+{
+    uint8_t flco = lc[0] & FLCO_MASK;
+
+    if ((lc[1] != DMR_FID_ETSI) || (flco < FLCO_ALIAS_FIRST)
+        || (flco > FLCO_ALIAS_LAST)
+        || (memcmp(lastAliasLc, lc, DMR_LC_ALIAS_BYTES) == 0))
+        return;
+
+    memcpy(lastAliasLc, lc, DMR_LC_ALIAS_BYTES);
+
+    if (((rxRepeater && (timeslotOk() == false)) || (colorCodeOk() == false)))
+        return;
+
+    pthread_mutex_lock(&ringMutex);
+    if (aliasCount < ALIAS_RING_LCS) {
+        memcpy(aliasRing[(aliasRd + aliasCount) % ALIAS_RING_LCS], lc,
+               DMR_LC_ALIAS_BYTES);
+        aliasCount++;
+    }
+    pthread_mutex_unlock(&ringMutex);
+}
+
 static void handleLinkControl(const uint8_t *lc, const bool crcOk)
 {
+    if (crcOk)
+        handleAliasLc(lc);
+
     bool voiceLc = (lc[0] == TG_CALL_FLAG) || (lc[0] == PC_CALL_FLAG);
 
     if ((crcOk == false) || (voiceLc == false)
@@ -822,6 +908,7 @@ static void handleLinkControl(const uint8_t *lc, const bool crcOk)
     callInfo.privateCall = receivedPrivate;
     callInfo.colorCode = rxColorCode;
     callInfo.fid = lc[1];
+    callInfo.emergency = (lc[2] & SERVICE_EMERGENCY) != 0;
     pthread_mutex_unlock(&ringMutex);
 }
 
@@ -888,6 +975,22 @@ static void handleDataBurst(const int dataType)
     pthread_mutex_unlock(&ringMutex);
 }
 
+/*
+ * The colour code of the signals heard, for the colour code finder: one
+ * seen in two good bursts in a row, whatever the channel's.
+ */
+static void noteSeenColorCode(const uint8_t cc)
+{
+    static uint8_t previous = 0xFF;
+
+    if (cc == previous) {
+        seenColorCode = cc;
+        seenTick = getTick() | 1; // Never 0, which is "none yet"
+    }
+
+    previous = cc;
+}
+
 static void handleReceivedData()
 {
     uint8_t reg51 = readCfg(0x51);
@@ -898,6 +1001,9 @@ static void handleReceivedData()
 
     uint8_t reg5F = readCfg(0x5F);
     rxRepeater = ((reg5F & 0x03) == BS_SYNC);
+
+    if (rxCrcOk && (privacy == false))
+        noteSeenColorCode(rxColorCode);
 
     STAT_INC(rxData);
     STAT_SET(lastReg51, reg51);
@@ -912,7 +1018,8 @@ static void handleReceivedData()
     // Before the CRC check: rate 1/2 blocks carry no CRC of their own
     bool dataBurst = (syncClass == SYNC_CLASS_DATA)
                   && ((dataType == DMR_DATA_HEADER)
-                      || (dataType == DMR_DATA_RATE12));
+                      || (dataType == DMR_DATA_RATE12)
+                      || (dataType == DMR_DATA_CSBK));
     if (dataBurst && (privacy == false) && (slotState < TX_START_1))
         handleDataBurst(dataType);
 
@@ -1056,6 +1163,9 @@ static void slotTx2()
     uint8_t burst[BURST_BYTES];
     const uint8_t *data = SILENCE;
 
+    if (txSequence == 0)
+        selectEmbeddedLc();
+
     if (txEnabled) {
         if (popTxBurst(burst)) {
             data = burst;
@@ -1114,6 +1224,8 @@ static void slotTxEnd2()
 static void slotData2()
 {
     uint8_t type = (dataTxPos == 0) ? DMR_DATA_HEADER : DMR_DATA_RATE12;
+    if (dataTxCsbk)
+        type = DMR_DATA_CSBK;
 
     writeLc(dataTx[dataTxPos]);
     transmitNextSlot();
@@ -1209,8 +1321,11 @@ static void handleTimeslot()
         case TX_START_3:
         case TX_START_5:
             slotTxStart(true);
-            if (slotState == TX_1)
+            if (slotState == TX_1) {
                 txSequence = 0;
+                txSuperframe = 0;
+                aliasTxPos = 0;
+            }
             break;
 
         case TX_START_2:
@@ -1239,6 +1354,9 @@ static void handleTimeslot()
             break;
 
         case TX_END_1:
+            // The terminator carries the call's LC, not an alias block
+            if (aliasTxCount != 0)
+                sendLcHeader();
             vspiWriteBurst(SILENCE);
             transmitNextSlot();
             writeCfg(0x50, BURST_TERMINATOR_LC);
@@ -1678,8 +1796,13 @@ static void resetState()
     txOverPending = false;
     encoderOn = false;
     dataTxPending = false;
+    dataTxCsbk = false;
     dataRd = 0;
     dataCount = 0;
+    aliasRd = 0;
+    aliasCount = 0;
+    memset(lastAliasLc, 0x00, sizeof(lastAliasLc));
+    seenTick = 0;
     ccHold = true;
     ccIdleSince = getTick();
     lastRxColorCode = 0xFF;
@@ -1866,12 +1989,60 @@ int dmr_sendData(const uint8_t (*blocks)[DMR_DATA_BLOCK_BYTES],
     dataTxCount = count;
     dataTxPos = 0;
     dataTxPending = true;
+    dataTxCsbk = false;
     pthread_mutex_unlock(&ringMutex);
 
     wakeState = WAKE_NONE;
     txActive = true;
     txEnabled = true;
     return 0;
+}
+
+int dmr_sendCsbk(const uint8_t *csbk)
+{
+    if (txActive)
+        return -EBUSY;
+
+    pthread_mutex_lock(&ringMutex);
+    memcpy(csbkTx[0], csbk, DMR_DATA_BLOCK_BYTES);
+    dataTx = csbkTx;
+    dataTxCount = 1;
+    dataTxPos = 0;
+    dataTxPending = true;
+    dataTxCsbk = true;
+    pthread_mutex_unlock(&ringMutex);
+
+    wakeState = WAKE_NONE;
+    txActive = true;
+    txEnabled = true;
+    return 0;
+}
+
+void dmr_setTxExtras(const uint8_t (*lc)[DMR_LC_ALIAS_BYTES],
+                     const size_t count, const bool emergency)
+{
+    pthread_mutex_lock(&ringMutex);
+    aliasTxCount = (count > DMR_LC_ALIAS_MAX) ? DMR_LC_ALIAS_MAX : count;
+    if (aliasTxCount != 0)
+        memcpy(aliasTx, lc, aliasTxCount * DMR_LC_ALIAS_BYTES);
+    emergencyTx = emergency;
+    pthread_mutex_unlock(&ringMutex);
+}
+
+int dmr_popRxAlias(uint8_t *lc)
+{
+    int ret = -EAGAIN;
+
+    pthread_mutex_lock(&ringMutex);
+    if (aliasCount > 0) {
+        memcpy(lc, aliasRing[aliasRd], DMR_LC_ALIAS_BYTES);
+        aliasRd = (aliasRd + 1) % ALIAS_RING_LCS;
+        aliasCount--;
+        ret = 0;
+    }
+    pthread_mutex_unlock(&ringMutex);
+
+    return ret;
 }
 
 int dmr_popRxData(struct dmrDataBlock *block)
@@ -1894,6 +2065,9 @@ void dmr_getCallInfo(struct dmrCallInfo *info)
 {
     pthread_mutex_lock(&ringMutex);
     *info = callInfo;
+    info->seenColorCode = seenColorCode;
+    info->seenValid = (seenTick != 0)
+                   && ((uint32_t)(getTick() - seenTick) < SEEN_CC_MS);
     pthread_mutex_unlock(&ringMutex);
 
     // Read without the lock: a stale value only delays the LED by one update
