@@ -27,14 +27,22 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
     screen + keypad, settings, files, scope, PTT behind "Allow transmit",
     Audio panel. Open: README, codeplug write-back (0 rows), recordings
     playback and "Send file" untested, test_companion.py not in build_all.
-  - `audio-rate` (WIP 25de059e): audio_rate 8/16 kHz, core/audio_rate
-    (triangle FIR, x6/x3), WAV at its real rate, TX stays 8 kHz. build_all:
-    2 unit tests fail (see build_logs/check/test.log), no clang-format,
-    recorder time estimate not 16 kHz aware, recorder queue 2048 -> 4096 B
-    (check CCM). Then measure mic/RX/speaker bandwidth on the radio.
-  Next steps: convert `default_settings` in settings.h to designated
-  initializers (positional defaults shifted fields twice in merges), then
-  merge the waiting branches one by one, flash, radio checks.
+  - `audio-rate`: MERGED (d8157770) after fixing an out-of-range filter
+    table index at 8 kHz and two tests. **On the radio, 16 kHz mic capture
+    over USB stalled the UI 0.3 s after it started (trace "ui stalled",
+    41.4 s) and the watchdog reset the radio 18 s later during a settings
+    write.** The radio is set back to audio_rate=0. To do: find what the
+    16 kHz loop starves (CPU of the triangle FIR on 64 kHz input? a block
+    size mismatch making the loop spin? the USB x3 path?), with
+    `rtxctl stacks`/trace, before using 16 kHz. The 16 kHz capture showed
+    energy to ~16 kHz, flat above 6 kHz: probably ADC noise and images,
+    so the mic's real bandwidth is still unmeasured.
+  - `settings-defaults`: MERGED (4a8dab42): defaults by field name in
+    core/settings_default.c, same bytes.
+  - Use `/dev/serial/by-id/usb-OpenRTX_*` with rtxctl, not /dev/ttyACM0:
+    the radio re-enumerates as ttyACM1 when the old port is still open.
+  Next steps: the 16 kHz stall, then modem-files (renumber 0x6C), then
+  the companion app, then audio formats (ADPCM first, then mu-law).
   Radio checks queued: noise squelch, themes, OOK presets list, POCSAG
   list, codeplug editing, DMR CC finder/alias RX, KISS RX with Direwolf.
   Needs TX approval: OOK send, KISS TX, DMR alias/alert/check/emergency,
