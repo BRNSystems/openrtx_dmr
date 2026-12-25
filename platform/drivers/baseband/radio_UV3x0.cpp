@@ -237,9 +237,22 @@ static float apcForLevel(const uint8_t level)
     const float mid = txpwr_mid;
     const float high = txpwr_hi;
 
+    // The 50 mW step sits this far below the 250 mW calibration point
+    const float apc50 = std::max(veryLow - 10.0f, 0.0f);
+
     switch (level) {
+        case TX_POWER_MIN:
+            return 0.0f;
+        case TX_POWER_25_MW:
+        case TX_POWER_10_MW:
+        case TX_POWER_5_MW:
+        case TX_POWER_1_MW: {
+            // Estimates below the calibrated range, trimmed once measured
+            const float fraction = tx_power_low_fraction(level) / 1000.0f;
+            return std::max(apc50 * fraction + config->txLowTrim, 0.0f);
+        }
         case TX_POWER_50_MW:
-            return std::max(veryLow - 10.0f, 0.0f);
+            return apc50;
         case TX_POWER_250_MW:
             return veryLow;
         case TX_POWER_500_MW:
