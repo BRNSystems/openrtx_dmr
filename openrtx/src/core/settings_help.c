@@ -665,6 +665,11 @@ static const struct settingHelp help[SETTING_COUNT] = {
                           "While the GPS has a fix, write the position "
                           "every period to /gpx/YYYYMMDD.gpx (UTC day).",
                           "Off|10 s|30 s|60 s"),
+    [SETTING_USB_SOUND_TX] = H(ST "USB sound TX",
+                               "In FM, while the PC plays on the USB "
+                               "sound card, PTT sends its audio instead "
+                               "of the microphone.",
+                               "Off|On"),
     [SETTING_BATTERY_TRIM] = H(D "Battery trim",
                                "Added to the battery voltage read, in "
                                "10 mV steps, so the voltage and the charge "
