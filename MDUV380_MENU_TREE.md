@@ -141,10 +141,14 @@ Latch is enabled. On T-TWR Plus, long VOLDOWN is used instead.
 | 3 | FM: step the TX tone forward, as key 2. DMR: colour code up |
 | 4 | Toggle FM bandwidth between 12.5 and 25 kHz |
 | 5 | Cycle enabled radio modes |
-| 6 | Cycle master TX power 50mW → 250mW → 500mW → 750mW → 1W → 2W → 3W → 4W/5W → 5W/10W |
-| 7 | Decrease display brightness (`CONFIG_SCREEN_BRIGHTNESS`) |
-| 8 | Increase display brightness (`CONFIG_SCREEN_BRIGHTNESS`) |
+| 6 | Cycle master TX power Min → 1mW → 5mW → 10mW → 25mW → 50mW → 250mW → 500mW → 750mW → 1W → 2W → 3W → 4W/5W → 5W/10W |
+| 7 | Decrease display brightness (`CONFIG_SCREEN_BRIGHTNESS`); without it (MD-UV3x0) "Sql-": squelch one step down; held, Auto squelch |
+| 8 | Increase display brightness; without it "Sql+": squelch one step up; held, Auto squelch |
 | 9 | Toggle keypad lock |
+| Up/Down, Left/Right | Squelch one step up/down (every target) |
+
+The squelch step is Settings > FM > Sql step (1, 3 or 6 dB). The new level,
+or "SQL auto..." while Auto squelch listens, replaces the menu title.
 
 On MD-UV3x0, the mode cycle is FM → CW → SSTV → RTTY → POCSAG → OOK → APRS →
 M17 → DMR → DMR2 → YSF → FM on `_mod` builds, and the same without M17 and
