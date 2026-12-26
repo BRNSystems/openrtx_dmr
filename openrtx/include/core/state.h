@@ -230,6 +230,16 @@ int state_reloadSettings(struct textReport *report);
 void state_task();
 
 /**
+ * The volume to use: settings.volumeLock while it is not 0, else the knob
+ * smoothed against the previous volume.
+ *
+ * @param knob: knob position, 0 - 255.
+ * @param previous: the volume until now.
+ * @return the new volume, 0 - 255.
+ */
+uint8_t state_volume(const uint8_t knob, const uint8_t previous);
+
+/**
  * Reset the fields of radio state containing user settings and VFO channel.
  */
 void state_resetSettingsAndVfo();
