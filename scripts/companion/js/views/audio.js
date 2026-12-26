@@ -315,6 +315,9 @@ export function init(root, app) {
       modeState.append(
         group('USB sound', snd, SOUND_MODES, 'usb_sound'),
         group('USB TX', tx, TX_MODES, 'usb_sound_tx'));
+      // Firmware before 2026-12-26 has no speaker setting
+      const spk = find('usb_sound_spk');
+      if (spk) modeState.append(group('USB to speaker', spk, ['Off', 'On'], 'usb_sound_spk'));
     });
   }
 

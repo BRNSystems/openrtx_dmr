@@ -20,9 +20,13 @@ extern "C" {
  * Audio through the MCU: a thread reads an input path in 20 ms blocks of
  * samples at 8 or 16 kHz (core/audio_rate.h), filtered as the Codec2
  * encoder filters them (DC block, gain, decimation), hands each block to a
- * tap and, with an output path, writes it there at 48 kHz. The FM OpMode uses it for TX through the MCU,
- * the voice recorder for its WAV capture (core/rec_capture.h). Without an
- * input, it writes the blocks of a source instead (a recording sent).
+ * tap and, with an output path, writes it there: at AUDIO_OUT_HZ to the
+ * transmitter, at AUDIO_SPK_HZ to the speaker, as every decoder feeds it.
+ * The FM OpMode uses it for TX through the MCU, the voice recorder for its
+ * WAV capture (core/rec_capture.h). Without an input, it writes the blocks
+ * of a source instead (a recording sent). Duplex, the input goes to the
+ * tap and a source's 8 kHz blocks to an output that may come and go (the
+ * USB sound card: recording stream and the PC's audio on the speaker).
  */
 
 #define AUDIO_LOOP_SAMPLES 160 ///< Samples of a block at 8 kHz, 20 ms.
@@ -80,6 +84,33 @@ int audioLoop_start(const enum audioLoopUser user, const pathId in,
  */
 int audioLoop_startSource(const enum audioLoopUser user, const pathId out,
                           const uint32_t rate, audioLoopSource source);
+
+/**
+ * Start the loop on an input, with an output given later: the input's
+ * blocks to the tap and, while an output is set and its path open, the
+ * source's blocks to it. A suspended output path stops the output stream
+ * and the input goes on; it starts again when the path is resumed.
+ *
+ * @param user: who starts it.
+ * @param in: an open input path to the MCU.
+ * @param rate: loop rate, 8000 or 16000 Hz.
+ * @param tap: called with each input block.
+ * @param source: gives each output block, AUDIO_LOOP_SAMPLES at 8 kHz.
+ * @return 0, -EBUSY if running, -EINVAL for another rate, -ENOMEM.
+ */
+int audioLoop_startDuplex(const enum audioLoopUser user, const pathId in,
+                          const uint32_t rate, audioLoopTap tap,
+                          audioLoopSource source);
+
+/**
+ * Set the output of this user's duplex loop; any thread. The loop thread
+ * takes it at its next block. Nothing for another user's loop.
+ *
+ * @param user: whose loop.
+ * @param out: an open output path from the MCU, or a negative value for
+ * none.
+ */
+void audioLoop_setOutput(const enum audioLoopUser user, const pathId out);
 
 /**
  * Stop the loop and wait for its thread, if this user started it: a loop

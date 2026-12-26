@@ -773,6 +773,14 @@ static const struct settingHelp help[SETTING_COUNT] = {
                              "their own rate; other rates are refused. "
                              "16 kHz doubles the size of WAV files.",
                              "8 kHz|16 kHz"),
+    [SETTING_USB_SOUND_SPK] = H(FM "USB spk",
+                                "While the PC plays on the USB sound "
+                                "card and the radio receives, its audio "
+                                "comes out of the speaker. A received "
+                                "signal, a voice prompt or a playback "
+                                "takes the speaker over; nothing plays "
+                                "during TX.",
+                                "Off|On"),
     [SETTING_REC_WAV_FORMAT] = H(RC "WAV format",
                                  "How WAV recordings store the sound. "
                                  "16-bit is full quality; ADPCM is a "
