@@ -47,6 +47,8 @@ static uint8_t txpwr_hi   = 0;                   // APC voltage for TX output po
 static uint8_t rxModBias  = 0;                   // VCXO bias for RX
 static uint8_t txModBias  = 0;                   // VCXO bias for TX
 static uint16_t probeTone = 0;                   // Tone search CTCSS, 0 none
+static uint16_t probeDcs = 0;                    // Tone search DCS code, 0 none
+static bool     probeDcsInv = false;             // Its polarity is inverted
 
 static enum opstatus radioStatus;                // Current operating status
 
@@ -723,7 +725,11 @@ void radio_setOpmode(const enum opmode mode)
 
 bool radio_checkRxDigitalSquelch()
 {
-    if ((probeTone != 0) || (config->rxToneType == TONE_CTCSS))
+    if (probeTone != 0)
+        return at1846s.rxCtcssDetected();
+    if (probeDcs != 0)
+        return at1846s.rxCdcssDetected(probeDcsInv);
+    if (config->rxToneType == TONE_CTCSS)
         return at1846s.rxCtcssDetected();
 
     return at1846s.rxCdcssDetected(config->rxToneType == TONE_DCS_INV);
@@ -754,6 +760,10 @@ static void armRxTone()
     if (probeTone != 0)
     {
         at1846s.enableRxCtcss(probeTone);
+    }
+    else if (probeDcs != 0)
+    {
+        at1846s.enableRxCdcss(dcs_word(probeDcs), probeDcsInv);
     }
     else if(config->rxToneEn)
     {
@@ -802,6 +812,15 @@ void radio_enableRx()
 void radio_probeRxCtcss(const uint16_t tone)
 {
     probeTone = tone;
+    probeDcs  = 0;
+    armRxTone();
+}
+
+void radio_probeRxDcs(const uint16_t code, const bool inverted)
+{
+    probeTone   = 0;
+    probeDcs    = code;
+    probeDcsInv = inverted;
     armRxTone();
 }
 
