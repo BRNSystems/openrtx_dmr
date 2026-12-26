@@ -241,6 +241,9 @@ static const char *const NAMES[] = {
     "pocsag_save",
     "volume_lock",
     "roger_beep",
+    "selcall_std",
+    "selcall_when",
+    "selcall_id",
 };
 
 static bool isNumber(const struct settingInfo *info)
@@ -486,6 +489,16 @@ TEST_CASE("Settings table strings and bytes", "[settings]")
     REQUIRE(settings_setData(&s, SETTING_CALLSIGN, control, 2) == -EINVAL);
     REQUIRE(settings_setData(&s, SETTING_CALLSIGN, call, 0) == 0);
     REQUIRE(s.callsign[0] == '\0');
+
+    // A digits-only string takes digits and nothing else
+    REQUIRE(strcmp(s.selcallId, "00000") == 0);
+    const uint8_t id[] = "12345";
+    REQUIRE(settings_setData(&s, SETTING_SELCALL_ID, id, 5) == 0);
+    REQUIRE(strcmp(s.selcallId, "12345") == 0);
+    const uint8_t badId[] = "12a45";
+    REQUIRE(settings_setData(&s, SETTING_SELCALL_ID, badId, 5) == -EINVAL);
+    REQUIRE(settings_setData(&s, SETTING_SELCALL_ID, id, 6) == -EINVAL);
+    REQUIRE(strcmp(s.selcallId, "12345") == 0);
 
     const uint8_t name[] = "Gate";
     REQUIRE(settings_setData(&s, SETTING_OOK2_NAME, name, 4) == 0);

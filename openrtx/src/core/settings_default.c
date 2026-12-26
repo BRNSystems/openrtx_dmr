@@ -210,4 +210,7 @@ const settings_t default_settings =
     .pttText = PTT_TEXT_COMPOSE,        // PTT in a text mode: compose
     .sstvTxMode = SSTV_MODE_MARTIN_M1,  // SSTV pictures sent in Martin M1
     .volumeLock = 0,                    // The knob sets the volume
+    .selcallId = "00000",               // 5-tone ID
+    .selcallStd = 0,                    // No 5-tone ID (SELCALL_OFF)
+    .selcallWhen = 0,                   // 5-tone ID at PTT press
 };

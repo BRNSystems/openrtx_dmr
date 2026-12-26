@@ -14,6 +14,7 @@
 #include "core/bandplan.h"
 #include "core/rssi.h"
 #include "core/roger_beep.h"
+#include "core/selcall.h"
 #include "core/scan.h"
 #include "core/sstv_save.h"
 #include "core/utils.h"
@@ -339,6 +340,13 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_POCSAG_SAVE] = FLAG("pocsag_save"),
     [SETTING_VOLUME_LOCK] = NUM("volume_lock", 0, UINT8_MAX),
     [SETTING_ROGER_BEEP] = NUM("roger_beep", 0, ROGER_BEEP_COUNT - 1),
+    [SETTING_SELCALL_STD] = NUM("selcall_std", 0, SELCALL_COUNT - 1),
+    [SETTING_SELCALL_WHEN] = NUM("selcall_when", SELCALL_AT_PRESS,
+                                 SELCALL_AT_BOTH),
+    [SETTING_SELCALL_ID] = { .name = "selcall_id",
+                             .max = FIELD_SIZE(selcallId),
+                             .type = SETTING_STRING,
+                             .flags = SETTING_DIGITS },
 };
 // clang-format on
 
@@ -780,6 +788,10 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->volumeLock;
         case SETTING_ROGER_BEEP:
             return s->rogerBeep;
+        case SETTING_SELCALL_STD:
+            return s->selcallStd;
+        case SETTING_SELCALL_WHEN:
+            return s->selcallWhen;
         default:
             return s->recMinFree;
     }
@@ -1280,6 +1292,12 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         case SETTING_ROGER_BEEP:
             s->rogerBeep = v;
             break;
+        case SETTING_SELCALL_STD:
+            s->selcallStd = v;
+            break;
+        case SETTING_SELCALL_WHEN:
+            s->selcallWhen = v;
+            break;
         default:
             s->recMinFree = v;
             break;
@@ -1310,6 +1328,8 @@ static const uint8_t *fieldData(const settings_t *s, const uint16_t id)
             return (const uint8_t *)s->aprs_message_text;
         case SETTING_SCAN_SKIP:
             return (const uint8_t *)s->scanSkip;
+        case SETTING_SELCALL_ID:
+            return (const uint8_t *)s->selcallId;
         default:
             return (const uint8_t *)&s->dualVfoB;
     }
@@ -1447,7 +1467,7 @@ static const struct {
     { "event_log", SECTION_LOG },  { "csv_", SECTION_STORAGE },
     { "usb_", SECTION_STORAGE },   { "rec_", SECTION_RECORDER },  { "audio_", SECTION_RECORDER },
     { "key_", SECTION_UI },        { "theme", SECTION_UI },
-    { "roger_", SECTION_FM },
+    { "roger_", SECTION_FM },      { "selcall_", SECTION_FM },
 };
 
 uint8_t settings_section(const uint16_t id)

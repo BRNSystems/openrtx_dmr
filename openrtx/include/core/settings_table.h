@@ -303,6 +303,9 @@ enum settingId {
     SETTING_POCSAG_SAVE,
     SETTING_VOLUME_LOCK,
     SETTING_ROGER_BEEP,
+    SETTING_SELCALL_STD,
+    SETTING_SELCALL_WHEN,
+    SETTING_SELCALL_ID,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

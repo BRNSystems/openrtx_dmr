@@ -329,6 +329,10 @@ typedef struct
             recWavFormat   : 2,          // enum recWavFormat, WAV encoding
             _reservedAu1   : 2;
     uint8_t volumeLock;                  // 0 the knob, else a fixed volume
+    char    selcallId[6];                // 5-tone ID, SELCALL_DIGITS + NUL
+    uint8_t selcallStd     : 2,          // enum selcallStd, core/selcall.h
+            selcallWhen    : 2,          // enum selcallWhen
+            _reservedSe1   : 4;
 }
 __attribute__((packed)) settings_t;
 
