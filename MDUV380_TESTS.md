@@ -1,0 +1,79 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
+# MD-UV390 Plus: tests waiting on the radio
+
+Compiled 2026-12-26 from `MDUV380_PLAN.md`, `MDUV380_PROGRESS.md` and the
+specs. The radio runs `mduv3x0p` 454606ff. Tick an item off (or move it to
+the plan's Done entry) when it has been run; note the result next to it.
+
+Done today without TX: the Messages menu pages, Settings > FM > Roger beep
+present (shows OFF), flash and boot of 454606ff.
+
+## A. With the USRP (B210), ISM 433.05-434.79 MHz, lowest power
+
+Allowed without asking (433.5 MHz, Min or 1 mW, short overs). B210:
+antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
+`--offset 803`; `scripts/sdr_test.py`.
+
+1. Roger beep, each pattern (Beep, High-low, Rising, K, Chirp): hear it,
+   note lengths (180/90 ms etc., 30 ms steps), the tone deviation (wanted
+   about 2.5 kHz on 12.5 kHz), no microphone audio during the beep.
+2. Roger beep + tone tail on a CTCSS and a DCS channel: beep first, then
+   the tail, then the carrier drops; PTT again during the beep brings the
+   mic back without a carrier gap.
+3. Roger beep and the TX timer: a timed-out over ends with no beep.
+4. FM TX through the MCU (Settings > Recorder > FM TX rec): deviation
+   against the normal mic path.
+5. Recording sent in FM (Recorder 5, Files > Send): level, deviation.
+6. TX timer pre-alert and "timer ends TX".
+7. PTT toggle: a short press latches TX, the second ends it.
+8. Low power levels Min/1/5/10/25 mW: relative level on the B210 (absolute
+   values need item C1).
+9. OOK preset send; POCSAG TX; DTMF/CW/Hell from the messenger.
+10. KISS TX (APRS from the PC), APRS digipeater relaying a B210 packet.
+11. M17 and DMR on ISM: mesh relay/ACK/send, file transfer send, DMR
+    talker alias TX, call alert, radio check reply, emergency (to the B210
+    as receiver or a second radio).
+
+## B. Radio only, no TX
+
+1. Volume knob: does the volume jump loud after silence and get quieter
+   when turning up from the minimum? If yes, `HR_Cx000::setDacGain`
+   encodes negative gains wrongly (fix waiting on the answer).
+2. Other message screens cluttered? The 13-mode list after New Message,
+   inbox rows.
+3. Tone search on a received CTCSS signal (needs any FM signal with a
+   tone).
+4. Noise squelch on weak and noisy signals (values from a reference, to
+   confirm).
+5. RX audio bandwidth: open-squelch noise spectrum through the USB sound
+   card (`arecord`, 8 kHz).
+6. MTP: in-place edit with gvfs, safe removal with `usb_files_exit=1`.
+7. Themes, OOK preset list, POCSAG list and Save pages, codeplug editing.
+8. DMR talker alias RX and colour-code finder (needs a DMR signal).
+9. KISS RX with Direwolf; APRS station list; GPX log while walking with
+   GPS.
+10. Help (# held on a settings entry), scope keys 2/5, F1 actions, GPS
+    formats.
+11. USB sound card: `arecord -l`, record at 48 kHz, PC audio to the
+    speaker in RX.
+12. `rtxctl crash` after the earlier freezes (UI recording, playback plus
+    USB plug): nothing recorded since 454606ff is the goal.
+
+## C. Needs your hands or other equipment
+
+1. Dummy load and power meter: the low power levels in mW, the Low pwr
+   trim.
+2. TX outside ISM (repeaters, ham channels, PMR): only with your
+   approval, per overs.
+3. Remove the test data: OOK preset "ae", channels TEST ISM / TEST2.
+
+## D. Host side (no radio)
+
+- `settings.ini` on the radio is the last saved file: `rtxctl config get`
+  lacks settings added since (roger_beep, volume_lock) until the next
+  save. Not a fault; noted so a missing key is not taken for one.
