@@ -23,6 +23,9 @@
 #ifdef CONFIG_VOICE_RECORDER
 #include "core/recorder.h"
 #endif
+#ifdef CONFIG_ROGER_BEEP
+#include "core/roger_beep.h"
+#endif
 
 // A WAV recording sent in FM, through the MCU
 #if defined(CONFIG_FM_TX_MCU) && defined(CONFIG_VOICE_RECORDER)
@@ -68,6 +71,11 @@ OpMode_FM::OpMode_FM() : rfSqlOpen(false), sqlOpen(false), enterRx(true)
     tailEnd = 0;
     inTail  = false;
 #endif
+#ifdef CONFIG_ROGER_BEEP
+    beepEnd  = 0;
+    beepStep = 0;
+    inBeep   = false;
+#endif
     rxAudioPath = -1;
     txAudioPath = -1;
     pttLatch_reset(&latch);
@@ -104,6 +112,9 @@ void OpMode_FM::enable()
 #ifdef CONFIG_TONE_TAIL
     inTail    = false;
 #endif
+#ifdef CONFIG_ROGER_BEEP
+    inBeep    = false;
+#endif
     pttLatch_reset(&latch);
     pttKeyed  = false;
 }
@@ -139,6 +150,9 @@ void OpMode_FM::disable()
     enterRx   = false;
 #ifdef CONFIG_TONE_TAIL
     inTail    = false;
+#endif
+#ifdef CONFIG_ROGER_BEEP
+    inBeep    = false;
 #endif
 }
 
@@ -244,18 +258,21 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
 
     checkTxEnd(status);
 
+    // After the PTT: the roger beep, then the tone tail, then unkey
+#ifdef CONFIG_ROGER_BEEP
+    if(inBeep)
+        updateBeep(status, newCfg);
+    else
+#endif
 #ifdef CONFIG_TONE_TAIL
     if(inTail)
         updateTail(status, newCfg);
-    else if(!txKeyed() && (status->opStatus == TX))
-    {
-        if(startTail(status) == false)
-            stopTx(status);
-    }
-#else
-    (void) newCfg;
+    else
+#endif
     if(!txKeyed() && (status->opStatus == TX))
-        stopTx(status);
+        releaseTx(status);
+#if !defined(CONFIG_TONE_TAIL) && !defined(CONFIG_ROGER_BEEP)
+    (void) newCfg;
 #endif
 
     // Led control logic
@@ -444,7 +461,78 @@ void OpMode_FM::stopTx(rtxStatus_t *const status)
 #ifdef CONFIG_TONE_TAIL
     inTail  = false;
 #endif
+#ifdef CONFIG_ROGER_BEEP
+    inBeep  = false;  // radio_disableRtx() gave the microphone back
+#endif
 }
+
+void OpMode_FM::releaseTx(rtxStatus_t *const status)
+{
+#ifdef CONFIG_ROGER_BEEP
+    if(startBeep(status))
+        return;
+#endif
+    endOver(status);
+}
+
+void OpMode_FM::endOver(rtxStatus_t *const status)
+{
+#ifdef CONFIG_TONE_TAIL
+    if(startTail(status))
+        return;
+#endif
+    stopTx(status);
+}
+
+#ifdef CONFIG_ROGER_BEEP
+bool OpMode_FM::startBeep(rtxStatus_t *const status)
+{
+    struct rogerNote note;
+    if(rogerBeep_note(status->rogerBeep, 0, &note) == false)
+        return false;
+
+    // The microphone goes, the carrier stays
+    stopTxAudio();
+    radio_setTxBeep(note.freqHz);
+    beepStep = 0;
+    beepEnd  = getTick() + note.ms;
+    inBeep   = true;
+    return true;
+}
+
+void OpMode_FM::updateBeep(rtxStatus_t *const status, const bool newCfg)
+{
+    // PTT again: microphone back, the carrier never dropped
+    if(pttKeyed)
+    {
+        radio_endTxBeep();
+        inBeep = false;
+        startTxAudio(status, false);
+        return;
+    }
+
+    struct rogerNote note;
+    if(getTick() < beepEnd)
+    {
+        // A new configuration may have put the microphone back
+        if(newCfg && rogerBeep_note(status->rogerBeep, beepStep, &note))
+            radio_setTxBeep(note.freqHz);
+        return;
+    }
+
+    if(rogerBeep_note(status->rogerBeep, beepStep + 1, &note))
+    {
+        beepStep++;
+        radio_setTxBeep(note.freqHz);
+        beepEnd += note.ms;
+        return;
+    }
+
+    radio_endTxBeep();
+    inBeep = false;
+    endOver(status);
+}
+#endif
 
 #ifdef CONFIG_TONE_TAIL
 bool OpMode_FM::startTail(rtxStatus_t *const status)

@@ -10,6 +10,7 @@
 #include "core/audio_loop.h"
 #include "core/hostlink.h"
 #include "core/recorder.h"
+#include "core/roger_beep.h"
 #include "core/state.h"
 #include "core/usb_sound.h"
 #include "interfaces/platform.h"
@@ -22,6 +23,8 @@ static long long tick;
 static uint32_t txTime;
 static int tailCalls, radioOffCalls, micRequests;
 static int recorderEndCalls;
+static int beepFreq; // Tone generator on the TX audio, -1: microphone
+static int beepCalls;
 static bool recorderEndWhileRunning;
 
 bool platform_getPttStatus()
@@ -58,6 +61,15 @@ void radio_enableTx()
 void radio_disableRtx()
 {
     radioOffCalls++;
+}
+void radio_setTxBeep(const uint16_t freqHz)
+{
+    beepFreq = freqHz;
+    beepCalls++;
+}
+void radio_endTxBeep()
+{
+    beepFreq = -1;
 }
 void radio_setToneTail(bool enable)
 {
@@ -142,6 +154,8 @@ static void resetFakes()
     tailCalls = radioOffCalls = micRequests = 0;
     recorderEndCalls = 0;
     recorderEndWhileRunning = false;
+    beepFreq = -1;
+    beepCalls = 0;
 }
 
 TEST_CASE("FM capture ends after its audio loop stops", "[fm][recorder]")
@@ -399,4 +413,125 @@ TEST_CASE("FM recording send respects inhibit policy", "[fm]")
         REQUIRE(status.opStatus == TX);
         REQUIRE(tail);
     }
+}
+
+TEST_CASE("Roger beep patterns", "[fm][roger]")
+{
+    struct rogerNote note;
+
+    REQUIRE_FALSE(rogerBeep_note(ROGER_BEEP_OFF, 0, &note));
+    REQUIRE_FALSE(rogerBeep_note(ROGER_BEEP_COUNT, 0, &note));
+    REQUIRE_FALSE(rogerBeep_note(7, 0, &note));
+    REQUIRE(rogerBeep_name(7) == rogerBeep_name(ROGER_BEEP_OFF));
+
+    REQUIRE(rogerBeep_note(ROGER_BEEP_SINGLE, 0, &note));
+    REQUIRE(note.freqHz == 1000);
+    REQUIRE(note.ms == 150);
+    REQUIRE_FALSE(rogerBeep_note(ROGER_BEEP_SINGLE, 1, &note));
+
+    // K: dah, gap, dit, gap, dah
+    REQUIRE(rogerBeep_note(ROGER_BEEP_K, 1, &note));
+    REQUIRE(note.freqHz == 0);
+    REQUIRE(rogerBeep_note(ROGER_BEEP_K, 4, &note));
+    REQUIRE(note.ms == 180);
+    REQUIRE_FALSE(rogerBeep_note(ROGER_BEEP_K, 5, &note));
+
+    // Notes change only on the 30 ms FM loop
+    for (uint8_t p = 1; p < ROGER_BEEP_COUNT; p++) {
+        for (size_t i = 0; rogerBeep_note(p, i, &note); i++)
+            REQUIRE((note.ms % 30) == 0);
+    }
+}
+
+TEST_CASE("FM roger beep at PTT release", "[fm][roger]")
+{
+    resetFakes();
+    ptt = true;
+    rtxStatus_t status = {};
+    status.rogerBeep = ROGER_BEEP_HIGH_LOW;
+    OpMode_FM fm;
+    fm.enable();
+    fm.update(&status, false);
+    REQUIRE(status.opStatus == TX);
+    REQUIRE(beepCalls == 0);
+
+    ptt = false;
+    fm.update(&status, false);
+    REQUIRE(status.opStatus == TX);
+    REQUIRE(beepFreq == 1200);
+
+    SECTION("Notes in turn, then unkey")
+    {
+        tick = 89;
+        fm.update(&status, false);
+        REQUIRE(beepFreq == 1200);
+        tick = 90;
+        fm.update(&status, false);
+        REQUIRE(beepFreq == 800);
+        tick = 180;
+        fm.update(&status, false);
+        REQUIRE(beepFreq == -1);
+        REQUIRE(status.opStatus == OFF);
+    }
+
+    SECTION("Then the tone tail")
+    {
+        status.txToneEn = 1;
+        status.toneTailMs = 200;
+        tick = 90;
+        fm.update(&status, false);
+        tick = 180;
+        fm.update(&status, false);
+        REQUIRE(beepFreq == -1);
+        REQUIRE(tail);
+        REQUIRE(status.opStatus == TX);
+        tick = 380;
+        fm.update(&status, false);
+        REQUIRE(status.opStatus == OFF);
+    }
+
+    SECTION("PTT again cuts the beep, carrier kept")
+    {
+        const int offBefore = radioOffCalls;
+        ptt = true;
+        fm.update(&status, false);
+        REQUIRE(beepFreq == -1);
+        REQUIRE(status.opStatus == TX);
+        REQUIRE(micRequests == 2);
+        REQUIRE(radioOffCalls == offBefore);
+    }
+
+    SECTION("Reconfiguration puts the note back")
+    {
+        beepFreq = -1;
+        fm.update(&status, true);
+        REQUIRE(beepFreq == 1200);
+    }
+
+    SECTION("TX inhibit ends it at once")
+    {
+        status.txDisable = 1;
+        fm.update(&status, false);
+        REQUIRE(status.opStatus == OFF);
+    }
+}
+
+TEST_CASE("FM timer end sends no roger beep", "[fm][roger]")
+{
+    resetFakes();
+    state.settings.pttToggle = 1;
+    rtxStatus_t status = {};
+    status.rogerBeep = ROGER_BEEP_SINGLE;
+    OpMode_FM fm;
+    fm.enable();
+    ptt = true;
+    fm.update(&status, false);
+    ptt = false;
+    tick = 100;
+    fm.update(&status, false);
+    REQUIRE(status.opStatus == TX);
+    txTime = TX_LATCH_MAX_S * 1000U;
+    fm.update(&status, false);
+    REQUIRE(status.opStatus == OFF);
+    REQUIRE(beepCalls == 0);
 }
