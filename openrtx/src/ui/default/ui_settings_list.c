@@ -15,6 +15,7 @@
 #include "core/settings_table.h"
 #include "core/state.h"
 #include "ui/ui_default.h"
+#include "ui/ui_strings.h"
 
 /*
  * A settings screen made from setting ids alone: the label is the end of
@@ -81,6 +82,23 @@ int _ui_settingsListEntryName(char *buf, uint8_t max_len, uint8_t index)
     return 0;
 }
 
+/*
+ * A secret string as asterisks, the typing cursor kept, OFF when empty.
+ */
+static void secretValue(char *buf, const uint8_t max_len, const char *text)
+{
+    size_t used = 0;
+
+    if (text[0] == '\0') {
+        snprintf(buf, max_len, "%s", currentLanguage->off);
+        return;
+    }
+
+    for (; (text[used] != '\0') && (used + 1U < max_len); used++)
+        buf[used] = (text[used] == '_') ? '_' : '*';
+    buf[used] = '\0';
+}
+
 static int itemValue(char *buf, uint8_t max_len, uint8_t index)
 {
     int64_t value;
@@ -98,7 +116,10 @@ static int itemValue(char *buf, uint8_t max_len, uint8_t index)
             text = listState->new_callsign;
         if ((text == NULL) || (str->type != SETTING_STRING))
             text = "";
-        snprintf(buf, max_len, "%.*s", (int)str->max, text);
+        if (str->flags & SETTING_SECRET)
+            secretValue(buf, max_len, text);
+        else
+            snprintf(buf, max_len, "%.*s", (int)str->max, text);
         return 0;
     }
 

@@ -127,6 +127,9 @@ enum uiScreen
     APRS_STATION,
     SETTINGS_APRS,
 #endif
+#ifdef CONFIG_PIN_LOCK
+    SETTINGS_SECURITY,
+#endif
 #ifdef CONFIG_M17_DEST
     M17_DEST,
 #endif
@@ -309,6 +312,9 @@ enum settingsItems
 #endif
 #ifdef CONFIG_APRS
     S_APRS,
+#endif
+#ifdef CONFIG_PIN_LOCK
+    S_SECURITY,
 #endif
     S_ACCESSIBILITY,
     S_SAVE,
@@ -698,6 +704,11 @@ typedef struct ui_state_t
     // If true we can change a menu entry value with UP/DOWN
     bool edit_mode;
     bool input_locked;
+#ifdef CONFIG_PIN_LOCK
+    bool pin_locked;                     // Power-on PIN not entered yet
+    bool pin_wrong;                      // The last PIN entered was wrong
+    char pin_entry[SETTINGS_PIN_MAX + 1]; // Digits typed on the lock screen
+#endif
     // Variables used for VFO input
     uint8_t input_number;
     uint8_t input_position;
@@ -1351,6 +1362,22 @@ extern const uint8_t ui_dmrExtrasSettingsNum;
  */
 extern const uint16_t ui_selcallSettings[];
 extern const uint8_t ui_selcallSettingsNum;
+#endif
+
+#ifdef CONFIG_PIN_LOCK
+/**
+ * Settings > Security, ui_security.c, drawn by ui_settings_list.c.
+ */
+extern const uint16_t ui_securitySettings[];
+extern const uint8_t ui_securitySettingsNum;
+
+/**
+ * Draw the power-on lock screen: one asterisk per digit typed, and a
+ * notice after a wrong PIN.
+ *
+ * @param ui_state: UI state.
+ */
+void _ui_drawPinLock(const ui_state_t *ui_state);
 #endif
 
 #ifdef CONFIG_APRS
