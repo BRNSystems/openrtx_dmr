@@ -7,11 +7,11 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # MD-UV390 Plus: tests waiting on the radio
 
 Compiled 2026-12-26 from `MDUV380_PLAN.md`, `MDUV380_PROGRESS.md` and the
-specs. The radio runs `mduv3x0p` 454606ff. Tick an item off (or move it to
+specs. The radio runs `mduv3x0p` 2cf6fc91. Tick an item off (or move it to
 the plan's Done entry) when it has been run; note the result next to it.
 
 Done today without TX: the Messages menu pages, Settings > FM > Roger beep
-present (shows OFF), flash and boot of 454606ff.
+present (shows OFF), Settings > Selcall and its keypad ID entry.
 
 ## A. With the USRP (B210), ISM 433.05-434.79 MHz, lowest power
 
@@ -26,6 +26,10 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
    the tail, then the carrier drops; PTT again during the beep brings the
    mic back without a carrier gap.
 3. Roger beep and the TX timer: a timed-out over ends with no beep.
+3b. 5-tone ID (Settings > Selcall, ID 12234 is set, standard Off): each
+   standard at press, release and both; decode the B210 recording (tone
+   frequencies, 70/100/40 ms lengths, the repeat tone in 12234), mic
+   joins after the ID at press, ID then roger beep at release.
 4. FM TX through the MCU (Settings > Recorder > FM TX rec): deviation
    against the normal mic path.
 5. Recording sent in FM (Recorder 5, Files > Send): level, deviation.
