@@ -333,6 +333,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_PTT_TEXT] = NUM("ptt_text", 0, PTT_TEXT_MODES - 1),
     [SETTING_SSTV_TX_MODE] = NUM("sstv_tx_mode", 0, SSTV_MODES - 1),
     [SETTING_REC_WAV_FORMAT] = NUM("rec_wav_format", 0, REC_WAV_FORMATS - 1),
+    [SETTING_USB_SOUND_SPK] = FLAG("usb_sound_spk"),
 };
 // clang-format on
 
@@ -764,6 +765,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->sstvTxMode;
         case SETTING_REC_WAV_FORMAT:
             return s->recWavFormat;
+        case SETTING_USB_SOUND_SPK:
+            return s->usbSoundSpk;
         default:
             return s->recMinFree;
     }
@@ -1248,6 +1251,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_REC_WAV_FORMAT:
             s->recWavFormat = v;
+            break;
+        case SETTING_USB_SOUND_SPK:
+            s->usbSoundSpk = v;
             break;
         default:
             s->recMinFree = v;

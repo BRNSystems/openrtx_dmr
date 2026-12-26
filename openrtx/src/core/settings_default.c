@@ -175,6 +175,7 @@ const settings_t default_settings =
     .scopePeaksOff = 0,                 // Band scope peak hold shown
     .usbSound = USB_SOUND_RADIO,        // USB sound card records the radio
     .usbSoundTx = 0,                    // PTT sends the microphone
+    .usbSoundSpk = 0,                   // The PC's audio is not heard
     .totAlert = TOT_ALERT_OFF,          // No beep before the TX timer runs out
     .txTimerEnd = 0,                    // TX timer only shown
     .pttToggle = 0,                     // PTT held to transmit

@@ -235,6 +235,7 @@ static const char *const NAMES[] = {
     "ptt_text",
     "sstv_tx_mode",
     "rec_wav_format",
+    "usb_sound_spk",
 };
 
 static bool isNumber(const struct settingInfo *info)
