@@ -213,4 +213,5 @@ const settings_t default_settings =
     .selcallId = "00000",               // 5-tone ID
     .selcallStd = 0,                    // No 5-tone ID (SELCALL_OFF)
     .selcallWhen = 0,                   // 5-tone ID at PTT press
+    .toneSearchKind = 0,                // Tone search: CTCSS, then DCS
 };

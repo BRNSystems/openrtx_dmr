@@ -332,7 +332,8 @@ typedef struct
     char    selcallId[6];                // 5-tone ID, SELCALL_DIGITS + NUL
     uint8_t selcallStd     : 2,          // enum selcallStd, core/selcall.h
             selcallWhen    : 2,          // enum selcallWhen
-            _reservedSe1   : 4;
+            toneSearchKind : 2,          // enum toneSearchKind, tone_search.h
+            _reservedSe1   : 2;
 }
 __attribute__((packed)) settings_t;
 

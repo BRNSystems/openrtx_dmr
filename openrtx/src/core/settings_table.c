@@ -15,6 +15,7 @@
 #include "core/rssi.h"
 #include "core/roger_beep.h"
 #include "core/selcall.h"
+#include "core/tone_search.h"
 #include "core/scan.h"
 #include "core/sstv_save.h"
 #include "core/utils.h"
@@ -347,6 +348,8 @@ static const struct settingInfo table[SETTING_COUNT] = {
                              .max = FIELD_SIZE(selcallId),
                              .type = SETTING_STRING,
                              .flags = SETTING_DIGITS },
+    [SETTING_TONE_SEARCH_KIND] = NUM("tone_search_kind", TONE_SEARCH_ALL,
+                                     TONE_SEARCH_DCS),
 };
 // clang-format on
 
@@ -792,6 +795,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->selcallStd;
         case SETTING_SELCALL_WHEN:
             return s->selcallWhen;
+        case SETTING_TONE_SEARCH_KIND:
+            return s->toneSearchKind;
         default:
             return s->recMinFree;
     }
@@ -1297,6 +1302,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_SELCALL_WHEN:
             s->selcallWhen = v;
+            break;
+        case SETTING_TONE_SEARCH_KIND:
+            s->toneSearchKind = v;
             break;
         default:
             s->recMinFree = v;

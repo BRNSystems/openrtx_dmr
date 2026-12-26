@@ -376,6 +376,9 @@ void *ui_threadFunc(void *arg)
 #ifdef CONFIG_ROGER_BEEP
             rtx_cfg.rogerBeep      = state.settings.rogerBeep;
 #endif
+#ifdef CONFIG_TONE_SEARCH
+            rtx_cfg.toneSearchKind = state.settings.toneSearchKind;
+#endif
 #ifdef CONFIG_SELCALL
             memcpy(rtx_cfg.selcallId, state.settings.selcallId,
                    sizeof(rtx_cfg.selcallId));
