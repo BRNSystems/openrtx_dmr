@@ -15,8 +15,14 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 - **Saved 2026-12-26 (night):** `mduv3x0p` at 03ce64f9, flashed and
   running. Merged since 454606ff: selcall, dcs-search, mic-e, pin-lock.
   The radio has no PIN set (pin = "" in settings.ini). Next from plan
-  item 6: blackout, then read aloud, codeplug fields, OOK frequency
-  column, SSTV notice; 5-tone decode and MDC1200 need the RX tap.
+  Future list in MDUV380_PLAN.md (2026-12-26), top to bottom. Item 1,
+  blackout, was designed but has no code and no branch: a setting
+  `blackout` (Off/LEDs/LEDs+screen, 2 bits in a new byte after `pin`)
+  on Settings > Security; an rtx wrapper (rtx_ledOn/Off, honouring a
+  flag from rtx config, LEDs off once when it turns on) replacing the 51
+  platform_ledOn/Off calls in 10 OpModes; "screen" skips the RX/TX
+  backlight wake in ui.c (`txOngoing || rtx_rxSquelchOpen()`). Radio:
+  FM 433.475, no PIN. Telegram reconnected.
   Questions to ask: memory pending-questions.md.
 
 - **Saved 2026-12-26 (evening):** `mduv3x0p` at 454606ff, flashed
