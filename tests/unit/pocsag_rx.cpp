@@ -150,7 +150,7 @@ TEST_CASE("POCSAG pages go to their file once", "[pocsag]")
     REQUIRE(pocsagRx_init() == 0);
     REQUIRE(pocsagRx_savePages() == 0); // What earlier tests logged
 
-    page.ric = 8U;
+    page.ric = 4242U; // Named in no RIC list of the other tests
     page.function = 3U;
     page.time.year = 26;
     page.time.month = 12;
@@ -175,6 +175,6 @@ TEST_CASE("POCSAG pages go to their file once", "[pocsag]")
     REQUIRE(fs_close(file) == 0);
     REQUIRE(std::string(buf)
             == "date,time,ric,name,function,text\n"
-               "2026-12-26,09:05:07,8,,3,\"Call, \"\"now\"\"\"\n"
+               "2026-12-26,09:05:07,4242,,3,\"Call, \"\"now\"\"\"\n"
                "2026-12-26,09:05:07,2000,,3,Two\n");
 }
