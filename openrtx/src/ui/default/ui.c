@@ -70,6 +70,7 @@
 #include "core/mesh.h"
 #include "core/dcs.h"
 #include "core/tone_search.h"
+#include "core/roger_beep.h"
 #include "core/rssi.h"
 #include "hwconfig.h"
 #include "core/voicePromptUtils.h"
@@ -640,6 +641,9 @@ const char* settings_fm_items[] =
     "Tone tail",
     "Tail time",
     "DCS tail",
+#endif
+#ifdef CONFIG_ROGER_BEEP
+    "Roger beep",
 #endif
     "Sql hyst.",
 #ifdef CONFIG_NOISE_SQUELCH
@@ -2090,6 +2094,10 @@ static void _ui_stepTuning(const enum tuningSetting id, const int8_t dir)
             break;
         case TUNE_TONE_TAIL_DCS:
             s->toneTailDcs = !s->toneTailDcs;
+            break;
+        case TUNE_ROGER_BEEP:
+            s->rogerBeep = _ui_stepClamp(s->rogerBeep, dir, ROGER_BEEP_OFF,
+                                         ROGER_BEEP_COUNT - 1);
             break;
         case TUNE_SMETER_SCALE:
             s->sMeterScale = !s->sMeterScale;
@@ -6835,6 +6843,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             break;
                         case FM_TONE_TAIL_DCS:
                             _ui_editTuning(TUNE_TONE_TAIL_DCS, msg, sync_rtx);
+                            break;
+#endif
+#ifdef CONFIG_ROGER_BEEP
+                        case FM_ROGER_BEEP:
+                            _ui_editTuning(TUNE_ROGER_BEEP, msg, sync_rtx);
                             break;
 #endif
                         case FM_SQL_HYSTERESIS:
