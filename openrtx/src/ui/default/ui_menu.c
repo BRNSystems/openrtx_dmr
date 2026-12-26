@@ -131,7 +131,7 @@ static void _ui_getTuningValue(char *buf, const uint8_t max_len,
             return;
         case TUNE_TONE_SEARCH_KIND: {
             static const char *const kinds[TONE_SEARCH_KINDS] = {
-                "CTCSS+DCS",
+                "All",
                 "CTCSS",
                 "DCS",
             };
