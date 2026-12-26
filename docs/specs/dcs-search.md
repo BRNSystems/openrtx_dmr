@@ -11,7 +11,7 @@ Settings > FM > Tone search finds the sub-audio of a received FM signal.
 It searched CTCSS tones only; it now also finds DCS codes, normal and
 inverted. A new entry, "Search for", chooses what it looks for:
 
-- **CTCSS+DCS** (default): the 50 CTCSS tones, then the 104 DCS codes
+- **All** (default): the 50 CTCSS tones, then the 104 DCS codes
   normal, then inverted, round again until one is found.
 - **CTCSS** or **DCS**: one kind only, a shorter sweep.
 
@@ -41,5 +41,5 @@ covers both polarities; to check on the radio.
 - `interfaces/radio.h`: `radio_probeRxDcs(code, inverted)` arms the CDCSS
   detector on a DCS code; `radio_probeRxCtcss(0)` ends either probe.
 - `rtx_toneSearchState(&index)`: index is a probe index (`uint16_t`).
-- `rtxStatus_t.toneSearchKind`, setting `tone_search_kind` (0 CTCSS+DCS,
+- `rtxStatus_t.toneSearchKind`, setting `tone_search_kind` (0 all,
   1 CTCSS, 2 DCS) in two reserved bits after the selcall fields.
