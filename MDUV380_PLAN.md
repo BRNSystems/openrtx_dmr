@@ -10,34 +10,58 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 55077073: everything under Done is on the radio. No branch is
-  waiting; single-threaded, no agents (budget).
-- priority: keep mduv3x0p mergeable: finish branches before new ones
+- flashed e211c26b (2026-12-26): everything under Done is on the radio.
+  No branch waiting; single-threaded, no agents.
 - next, in order:
-  1. 16 kHz stall: with audio_rate=16 kHz the USB capture stalled the UI
-     and the watchdog reset the radio (audio_rate is back to 8 kHz)
-  2. RX/TX audio bandwidth: open-squelch noise spectrum at 16 kHz on
-     12.5 and 25 kHz channels shows the AT1846S audio filter; if it passes
-     clearly over 4 kHz: 16 kHz for RX over USB, and wider TX audio only
-     on 25 kHz channels with a low-pass at the channel limit
-  3. audio-formats: a recording format setting for files, independent of
-     the rate: 16-bit PCM (now), 4-bit IMA ADPCM (WAV 0x11, a quarter of
-     the size: 16 MB holds ~35 min at 16 kHz), 8-bit mu-law (WAV 7, half);
-     playback reads all three. The USB sound card stays 16-bit PCM 48 kHz
-  4. PC audio to the speaker in RX (the loop serves one user now)
-  5. companion app: codeplug write-back (import read 0 rows)
-- radio checks (no TX): noise squelch on weak/noisy signals, themes, OOK
+  1. RX audio bandwidth: open-squelch noise spectrum (needs the radio)
+  2. PC audio to the speaker in RX (the loop has one owner at a time)
+  3. field-tools (16): waypoints, MGRS/UTM, trip computer, coverage
+     survey (GPX log exists)
+  4. voice-recorder stage 2 rest: send a WAV in M17/DMR (encode on the
+     fly), .c2/.amb in FM; sfr parrot repeater (4a)
+  5. ip-over-dmr (6b), stages 1-4
+  6. open pieces: DCS search, roger beep, 5-tone, MDC1200; KISS over USB,
+     Mic-E; scope listen on capture, scan lists; volume lock, PIN,
+     blackout, canned messages; help for scope/recorder, read aloud;
+     codeplug M17 fields, RX group/scan list contents, zone side B; OOK
+     preset frequency column, POCSAG pages to a file; config export at
+     first start; recorder level bar; SSTV mode cuts PC audio with a
+     notice
+  7. games (12), then a bug hunt over the whole tree
+- 16 kHz: settled (2026-12-26, user): the MD-UV3x0, DM-1701 and CS7000s
+  play the speaker through the HR_C6000 DAC at 8 kHz, so they record and
+  stream 8 kHz only (CONFIG_SPEAKER_RATE_MAX); 16 kHz files are
+  downsampled on playback
+- radio checks (no TX): MTP in-place edit with gvfs, safe removal with
+  usb_files_exit=1, noise squelch on weak/noisy signals, themes, OOK
   preset list, POCSAG list, codeplug editing, DMR alias RX and CC finder,
   KISS RX with Direwolf, APRS station list, GPX log, tone search, help (#),
   scope keys 2/5, F1, GPS formats, low power levels on a dummy load
 - needs TX approval: OOK preset send, KISS TX, DMR alias/call alert/radio
   check/emergency, mesh relay/ACK/send, file transfer send, TOT pre-alert,
   timer ends TX, PTT toggle, APRS digipeater
-- open: OOK preset frequency column, received POCSAG pages to a file, DMR
-  layouts unverified against ETSI, mesh by callsign, zone side B editing
-- later: games (12), MMDVM hotspot, scrambler, QR code, satellites
+- radio test data to remove: OOK preset "ae", channels TEST ISM/TEST2
+- the volume was full (16.5 of 16.8 MB) after test recordings; deleted,
+  now 79 %
+- later: MMDVM hotspot, scrambler, QR code, satellites
 
 ## Done (merged onto mduv3x0p)
+- vcom-dtr (e211c26b): the USB serial port writes only while a PC
+  program has it open (DTR); a write sleeps after 2 ms. Fixed the host
+  link dying during recordings (each write spun 500 ms when nothing read)
+- audio-loop-owner (1095dfe6): FM TX, recorder and USB sound card each
+  own the audio loop; start/stop under a lock. Fixed the lockup (battery
+  pull) when a recording took the input from the PC stream
+- adc-halt-wait (c2be7a4a): DMA halt waits until the stream stopped
+- wav16-play (e483d149): 16 kHz WAV plays at its speed on 8 kHz speakers
+- mtp-edit (57193139): MTP in-place writes (Android edit extension) for
+  gvfs/kio "Operation not supported"; fs_truncate
+- ook-name-input (48a55b81): OOK preset name takes the first key
+- csv-import-case (6c1d3527): CSV keywords in any case, refusals logged
+  with the column and shown in the companion
+- Copilot integration (8d5d1e97): Robot 36/72 SSTV TX, ADPCM WAV, stall
+  recovery, codeplug import append, voice prompt index from flash; its
+  binary host-link config writes stay out (TX race)
 - companion-app (55077073): web app (Web Serial) + `rtxctl serve [--app]`:
   status, screen + keypad, settings, files, scope, audio panel, PTT behind
   "Allow transmit"; scripts/companion/README.md
