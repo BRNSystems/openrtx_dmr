@@ -71,9 +71,20 @@ export function init(root, app) {
         if (d?.dirty) await app.link.fsPut(t.path, bytesOf(toCsv([d.header, ...d.rows])));
       }
       const r = await app.link.configImport(mask);
-      app.toast(`${r.applied} rows imported` + (r.skipped ? `, ${r.skipped} skipped (first: line ${r.first}, see the log)` : ''), r.skipped > 0);
+      app.toast(`${r.applied} rows imported` + (r.skipped ? `, ${r.skipped} skipped (first: line ${r.first}${await refusal()})` : ''), r.skipped > 0);
       await load();
     });
+  }
+
+  /** The radio's reason for the last refused field, from its log file. */
+  async function refusal() {
+    try {
+      const lines = textOf(await app.link.fsRead('/log/current.txt')).split('\n');
+      const last = lines.reverse().find((l) => l.includes(' refused'));
+      return last ? `: ${last.replace(/^.*config: /, '')}` : ', see the log';
+    } catch (e) {
+      return ', see the log';
+    }
   }
 
   function renderTabs() {

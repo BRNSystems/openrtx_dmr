@@ -37,8 +37,9 @@ dependencies, works offline.
 
 ## Open
 
-- Codeplug tables: export and editing work, writing back to the radio
-  does not yet (the import read 0 rows).
+- Codeplug tables: a refused row is skipped and the toast shows the
+  radio's reason (the column and its value). Tested on the radio with
+  rtxctl; not yet through the page itself.
 - Recordings playback and "Send file" are not tested on a radio.
 
 ## Tests
