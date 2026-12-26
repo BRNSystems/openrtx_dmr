@@ -981,6 +981,25 @@ void radio_setToneTail(const bool enable)
         at1846s.enableTxDcsTurnOff();
 }
 
+#ifdef CONFIG_ROGER_BEEP
+void radio_setTxBeep(const uint16_t freqHz)
+{
+    if (radioStatus != TX)
+        return;
+
+    // Tone 1 register in 0.1 Hz, docs/specs/roger-beep.md
+    at1846s.enableTone(freqHz * 10);
+}
+
+void radio_endTxBeep()
+{
+    if (radioStatus != TX)
+        return;
+
+    at1846s.disableTone();
+}
+#endif
+
 #ifdef CONFIG_BAND_SCOPE
 void radio_setRxFrequency(const freq_t freq)
 {
