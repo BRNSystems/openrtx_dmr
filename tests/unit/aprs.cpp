@@ -6,6 +6,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cerrno>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -153,4 +154,79 @@ TEST_CASE("APRS rejects fields without a position", "[aprs]")
     REQUIRE(aprs_decode_status(status, sizeof(status), &text, &textLength)
             == 0);
     REQUIRE(textLength == 2U);
+}
+
+/*
+ * Mic-E vectors built by hand from APRS 1.0.1 chapter 10.
+ * 49 03.50 N, 072 12.75 W, 20 kn, course 251, En Route (bits 110),
+ * Kenwood type byte, altitude 120 m, text "hi".
+ */
+// clang-format off: the fixed fields, then the status text
+static const uint8_t MICE_NW[] = {
+    '`', 'd', '(', 'g', 0x1e, 0x1e, 'O', '>', '/',
+    ']', '"', '5', '4', '}', 'h', 'i',
+};
+
+/* 33 25.64 S, 005 30.10 E (longitude offset on, 190-199 range), Emergency */
+static const uint8_t MICE_SE[] = {
+    '`', '{', ':', '&', 0x1c, 0x1c, 0x1c, '[', '/',
+};
+// clang-format on
+
+TEST_CASE("APRS Mic-E decodes position, speed, course and altitude",
+          "[aprs][mice]")
+{
+    struct aprs_mice r;
+
+    REQUIRE(aprs_decode_mice("TY0S5P", MICE_NW, sizeof(MICE_NW), &r) == 0);
+    REQUIRE(r.latitude == 49058333);
+    REQUIRE(r.longitude == -72212500);
+    REQUIRE(r.speed == 20);
+    REQUIRE(r.course == 251);
+    REQUIRE(r.symbol == '>');
+    REQUIRE(r.symbol_table == '/');
+    REQUIRE(r.has_altitude);
+    REQUIRE(r.altitude == 120);
+    REQUIRE(r.comment_length == 2);
+    REQUIRE(memcmp(r.comment, "hi", 2) == 0);
+    REQUIRE(r.message == APRS_MICE_STANDARD);
+    REQUIRE(std::string(aprs_mice_message_name(&r)) == "En Route");
+
+    REQUIRE(aprs_decode_mice("3325V4", MICE_SE, sizeof(MICE_SE), &r) == 0);
+    REQUIRE(r.latitude == -33427333);
+    REQUIRE(r.longitude == 5501666);
+    REQUIRE(r.speed == 0);
+    REQUIRE(r.course == 0);
+    REQUIRE_FALSE(r.has_altitude);
+    REQUIRE(r.comment_length == 0);
+    REQUIRE(std::string(aprs_mice_message_name(&r)) == "Emergency");
+}
+
+TEST_CASE("APRS Mic-E message bits and invalid frames", "[aprs][mice]")
+{
+    struct aprs_mice r;
+
+    // Custom bits: A-K in the first three characters, 'A' + digit
+    REQUIRE(aprs_decode_mice("EJ0S5P", MICE_NW, sizeof(MICE_NW), &r) == 0);
+    REQUIRE(r.message == APRS_MICE_CUSTOM);
+    REQUIRE(std::string(aprs_mice_message_name(&r)) == "Custom-1");
+
+    // Standard and custom bits mixed
+    REQUIRE(aprs_decode_mice("TJ0S5P", MICE_NW, sizeof(MICE_NW), &r) == 0);
+    REQUIRE(std::string(aprs_mice_message_name(&r)) == "Unknown");
+
+    // Short destination, bad characters, wrong data type, short field
+    REQUIRE(aprs_decode_mice("TY0S5", MICE_NW, sizeof(MICE_NW), &r) == -EINVAL);
+    REQUIRE(aprs_decode_mice("TY0M5P", MICE_NW, sizeof(MICE_NW), &r)
+            == -EINVAL);
+    const uint8_t notMice[] = { '!', 'd', '(', 'g', 0x1e, 0x1e, 'O', '>', '/' };
+    REQUIRE(aprs_decode_mice("TY0S5P", notMice, sizeof(notMice), &r)
+            == -EINVAL);
+    REQUIRE(aprs_decode_mice("TY0S5P", MICE_NW, 8, &r) == -EINVAL);
+
+    // Speed and course past their wrap points
+    const uint8_t wrap[] = { '`', 'd', '(', 'g', 108, 30, 28, '>', '/' };
+    REQUIRE(aprs_decode_mice("TY0S5P", wrap, sizeof(wrap), &r) == 0);
+    REQUIRE(r.speed == 0);    // 80 * 10 + 0 - 800
+    REQUIRE(r.course == 200); // 2 * 100 + 0
 }
