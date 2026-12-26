@@ -10,7 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 020b1ddd (2026-12-26): everything under Done is on the radio.
+- flashed 03ce64f9 (2026-12-26): everything under Done is on the radio.
   Tests waiting on the radio, USRP and equipment: MDUV380_TESTS.md.
   No branch waiting; single-threaded, no agents.
 - next, in order:
@@ -21,7 +21,7 @@ games last.
      fly), .c2/.amb in FM; sfr parrot repeater (4a)
   5. ip-over-dmr (6b), stages 1-4
   6. open pieces: 5-tone decode, MDC1200; KISS straight on the USB
-     serial port (takes the host link's port: opt-in); scope listen on capture, scan lists; PIN, blackout (no free
+     serial port (takes the host link's port: opt-in); scope listen on capture, scan lists; blackout (no free
      F1 action value: keyF1 fields are 4 bits, all 16 used); read aloud;
      codeplug M17 fields, RX group/scan list contents, zone side B; OOK
      preset frequency column; SSTV mode cuts PC audio with a notice
@@ -48,6 +48,11 @@ games last.
 - later: MMDVM hotspot, scrambler, QR code, satellites
 
 ## Done (merged onto mduv3x0p)
+- pin-lock (03ce64f9): power-on PIN, Settings > Security > PIN (4-8
+  digits, empty = off). Locked: TX inhibited from boot, every key but the
+  screenshot combo on the lock screen; host link `config set
+  'ui.pin=""'` clears it. Checked on the radio: wrong PIN, right PIN,
+  asterisks in the list, clearing, # help
 - mic-e (020b1ddd): APRS Mic-E decoding (position, message, speed,
   course, altitude, status text) into the station list; hand-built
   vectors from APRS 1.0.1 ch. 10. 4 min on 144.800 indoors heard no
