@@ -405,6 +405,9 @@ const char *settings_items[] =
 #ifdef CONFIG_APRS
     "APRS",
 #endif
+#ifdef CONFIG_PIN_LOCK
+    "Security",
+#endif
     "Accessibility",
     "Save Settings",
     "Default Settings",
@@ -2678,6 +2681,9 @@ static const struct menuRow menuRows[] = {
 #ifdef CONFIG_APRS
     { MENU_SETTINGS, SETTINGS_APRS, S_APRS },
 #endif
+#ifdef CONFIG_PIN_LOCK
+    { MENU_SETTINGS, SETTINGS_SECURITY, S_SECURITY },
+#endif
     { MENU_SETTINGS, SETTINGS_ACCESSIBILITY, S_ACCESSIBILITY },
     { MENU_SETTINGS, SETTINGS_RESET2DEFAULTS, S_RESET2DEFAULTS },
 #ifdef CONFIG_BOOTLOADER_ENTRY
@@ -2888,15 +2894,19 @@ void _ui_textInputDel(char *buf)
     ui_state.input_set = 0;
 }
 
-#ifdef CONFIG_SELCALL
+#if defined(CONFIG_SELCALL) || defined(CONFIG_PIN_LOCK)
 /*
- * Settings > Selcall: the standard and when to send step as on any settings
- * list; the ID is typed on the keypad and kept only with all its digits.
+ * A settings list of numbers and digit strings: numbers step as on any
+ * settings list, strings are typed on the keypad and kept when they have
+ * at least minDigits digits and the setting takes them.
  */
-static void _ui_selcallKey(const kbd_msg_t msg, bool *sync_rtx)
+static void _ui_digitsListKey(const kbd_msg_t msg, bool *sync_rtx,
+                              const uint16_t *ids, const uint8_t count,
+                              const size_t minDigits)
 {
-    const uint16_t id = ui_selcallSettings[ui_state.menu_selected];
-    const bool text = (settings_info(id)->type == SETTING_STRING);
+    const uint16_t id = ids[ui_state.menu_selected];
+    const struct settingInfo *info = settings_info(id);
+    const bool text = (info->type == SETTING_STRING);
     char *buf = ui_state.new_callsign;
 
     if (!ui_state.edit_mode) {
@@ -2905,9 +2915,9 @@ static void _ui_selcallKey(const kbd_msg_t msg, bool *sync_rtx)
             if (text)
                 _ui_textInputReset(buf, sizeof(ui_state.new_callsign));
         } else if (msg.keys & (KEY_UP | KNOB_LEFT)) {
-            _ui_menuUp(ui_selcallSettingsNum);
+            _ui_menuUp(count);
         } else if (msg.keys & (KEY_DOWN | KNOB_RIGHT)) {
-            _ui_menuDown(ui_selcallSettingsNum);
+            _ui_menuDown(count);
         } else if (msg.keys & KEY_ESC) {
             _ui_menuBack(MENU_SETTINGS);
         }
@@ -2926,15 +2936,52 @@ static void _ui_selcallKey(const kbd_msg_t msg, bool *sync_rtx)
         *sync_rtx = true;
     } else if (msg.keys & KEY_ENTER) {
         _ui_textInputConfirm(buf);
-        const size_t len = strlen(buf);
-        if (len == SELCALL_DIGITS)
+        // The cursor alone is nothing typed
+        const size_t len = (strcmp(buf, "_") == 0) ? 0 : strlen(buf);
+        if (len >= minDigits)
             settings_setData(&state.settings, id, (const uint8_t *)buf, len);
         ui_state.edit_mode = false;
         *sync_rtx = true;
     } else if (msg.keys & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)) {
         _ui_textInputDel(buf);
     } else if (input_isNumberPressed(msg)) {
-        _ui_numInputKeypad(buf, SELCALL_DIGITS, msg);
+        _ui_numInputKeypad(buf, (uint8_t)(info->max - 1), msg);
+    }
+}
+#endif
+
+#ifdef CONFIG_PIN_LOCK
+/*
+ * The power-on lock screen: digits typed, the arrows or Esc delete one,
+ * Enter checks them. Digits are not read aloud. The right PIN gives back
+ * the screen below and the TX it allows.
+ */
+static void _ui_pinLockKey(const kbd_msg_t msg, bool *sync_rtx)
+{
+    char *entry = ui_state.pin_entry;
+    const size_t len = strlen(entry);
+
+    if (msg.long_press)
+        return;
+
+    if (input_isNumberPressed(msg)) {
+        if (len < SETTINGS_PIN_MAX)
+            entry[len] = (char)('0' + input_getPressedChar(msg));
+        ui_state.pin_wrong = false;
+    } else if ((msg.keys & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT
+                            | KEY_ESC))
+               && (len > 0)) {
+        entry[len - 1] = '\0';
+    } else if (msg.keys & KEY_ENTER) {
+        const bool right = (strcmp(entry, state.settings.pin) == 0);
+        memset(entry, 0, sizeof(ui_state.pin_entry));
+        ui_state.pin_wrong = !right;
+        if (right) {
+            ui_state.pin_locked = false;
+            state.uiTxDisable = (state.ui_screen != MAIN_VFO)
+                             && (state.ui_screen != MAIN_MEM);
+            *sync_rtx = true;
+        }
     }
 }
 #endif
@@ -3025,6 +3072,13 @@ void ui_init()
     // This syntax is called compound literal
     // https://stackoverflow.com/questions/6891720/initialize-reset-struct-to-zero-null
     ui_state = (const struct ui_state_t){ 0 };
+#ifdef CONFIG_PIN_LOCK
+    // Locked with TX off before the rtx thread is first configured
+    if (state.settings.pin[0] != '\0') {
+        ui_state.pin_locked = true;
+        state.uiTxDisable = true;
+    }
+#endif
 }
 
 void ui_drawSplashScreen()
@@ -4093,7 +4147,10 @@ void ui_updateFSM(bool *sync_rtx)
     _ui_totAlertUpdate();
 #endif
 #ifdef CONFIG_SMS_HISTORY
-    _ui_textPtt(sync_rtx);
+#ifdef CONFIG_PIN_LOCK
+    if (!ui_state.pin_locked)
+#endif
+        _ui_textPtt(sync_rtx);
 #endif
 #ifdef CONFIG_TONE_SEARCH
     // The search value changes on its own
@@ -4178,6 +4235,18 @@ static void _ui_updateFSMStep(bool *sync_rtx)
         _ui_hostSettings(event.payload, sync_rtx);
         return;
     }
+
+#ifdef CONFIG_PIN_LOCK
+    // Locked: the keys go to the lock screen and nowhere else
+    if (ui_state.pin_locked) {
+        if ((event.type == EVENT_KBD) && !_ui_exitStandby(getTick())) {
+            kbd_msg_t msg;
+            msg.value = event.payload;
+            _ui_pinLockKey(msg, sync_rtx);
+        }
+        return;
+    }
+#endif
 
     // Check if battery has enough charge to operate.
     // Check is skipped if there is an ongoing transmission, since the voltage
@@ -5233,6 +5302,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #ifdef CONFIG_APRS
                         case S_APRS:
                             state.ui_screen = SETTINGS_APRS;
+                            break;
+#endif
+#ifdef CONFIG_PIN_LOCK
+                        case S_SECURITY:
+                            state.ui_screen = SETTINGS_SECURITY;
                             break;
 #endif
                         case S_ACCESSIBILITY:
@@ -6754,12 +6828,19 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 }
                 break;
 #endif
-#ifdef CONFIG_DMR
 #ifdef CONFIG_SELCALL
             case SETTINGS_SELCALL:
-                _ui_selcallKey(msg, sync_rtx);
+                _ui_digitsListKey(msg, sync_rtx, ui_selcallSettings,
+                                  ui_selcallSettingsNum, SELCALL_DIGITS);
                 break;
 #endif
+#ifdef CONFIG_PIN_LOCK
+            case SETTINGS_SECURITY:
+                _ui_digitsListKey(msg, sync_rtx, ui_securitySettings,
+                                  ui_securitySettingsNum, 0);
+                break;
+#endif
+#ifdef CONFIG_DMR
             case SETTINGS_DMR_EXTRAS:
                 if (ui_state.edit_mode) {
                     const uint16_t id =
@@ -7421,7 +7502,12 @@ bool ui_updateGUI()
         _ui_calculateLayout(&layout);
         layout_ready = true;
     }
-    // Draw current GUI page, or the help page over it
+    // Draw current GUI page, or the lock or help page over it
+#ifdef CONFIG_PIN_LOCK
+    if (ui_state.pin_locked)
+        _ui_drawPinLock(&ui_state);
+    else
+#endif
     if (_ui_helpOpen())
         _ui_drawHelp();
     else switch(last_state.ui_screen)
@@ -7588,6 +7674,12 @@ bool ui_updateGUI()
         case SETTINGS_SELCALL:
             _ui_drawSettingsList(&ui_state, "Selcall", ui_selcallSettings,
                                  ui_selcallSettingsNum);
+            break;
+#endif
+#ifdef CONFIG_PIN_LOCK
+        case SETTINGS_SECURITY:
+            _ui_drawSettingsList(&ui_state, "Security", ui_securitySettings,
+                                 ui_securitySettingsNum);
             break;
 #endif
         // FM settings screen

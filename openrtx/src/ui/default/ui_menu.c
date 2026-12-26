@@ -3487,6 +3487,9 @@ static const struct menuHelp menuHelps[] = {
 #ifdef CONFIG_SELCALL
     { "Selcall", _ui_settingsListEntryName, SETTINGS_SELCALL },
 #endif
+#ifdef CONFIG_PIN_LOCK
+    { "Security", _ui_settingsListEntryName, SETTINGS_SECURITY },
+#endif
 #endif
 };
 

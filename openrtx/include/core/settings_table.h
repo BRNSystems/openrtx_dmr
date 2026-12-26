@@ -40,6 +40,7 @@ enum settingFlag {
     SETTING_READ_ONLY = 0x01, ///< Set by another command.
     SETTING_BOOT = 0x02,      ///< Used at start-up only.
     SETTING_DIGITS = 0x04,    ///< A string of decimal digits only.
+    SETTING_SECRET = 0x08,    ///< Shown as asterisks on the radio.
 };
 
 /**
@@ -307,6 +308,7 @@ enum settingId {
     SETTING_SELCALL_WHEN,
     SETTING_SELCALL_ID,
     SETTING_TONE_SEARCH_KIND,
+    SETTING_PIN,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

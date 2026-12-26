@@ -244,6 +244,11 @@ static const struct settingHelp help[SETTING_COUNT] = {
                              "equal to the one before is sent as the "
                              "repeat tone.",
                              NULL),
+    [SETTING_PIN] = H("Settings > Security > PIN",
+                      "Asked at power-on, 4 to 8 digits; empty for "
+                      "none. Not security: settings.ini holds it, and "
+                      "the host link clears it.",
+                      NULL),
 
     // DMR
     [SETTING_DMR_ID] = H(DMR "DMR ID", "Your DMR ID, 0 when not set.", NULL),
