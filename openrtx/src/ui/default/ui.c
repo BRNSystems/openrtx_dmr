@@ -6424,8 +6424,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         strncpy(ui_state.new_channel_name,
                                 ui_state.edit_ook_profile.name,
                                 sizeof(ui_state.new_channel_name) - 1U);
+                        // Fresh multi-tap state: the first key appends
                         ui_state.input_position =
                             strlen(ui_state.new_channel_name);
+                        ui_state.input_set = 0;
+                        ui_state.last_keypress = 0;
                         ui_state.edit_ook_name = true;
                         ui_state.edit_mode = true;
                     } else if (ui_state.menu_selected != OOK_PROFILE_PROTOCOL) {
