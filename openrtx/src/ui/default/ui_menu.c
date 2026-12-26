@@ -1248,6 +1248,10 @@ static int _ui_getPOCSAGValueName(char *buf, uint8_t max_len, uint8_t index)
         case POCSAG_RECEIVED:
             sniprintf(buf, max_len, "%u", (unsigned)pocsagRx_pageCount());
             break;
+        case POCSAG_SAVE:
+            sniprintf(buf, max_len, "%s",
+                      last_state.settings.pocsagSave ? "On" : "Off");
+            break;
 #endif
 #ifdef CONFIG_TX_FREQ_SHIFT
         case POCSAG_TX_SHIFT:

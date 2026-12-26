@@ -306,7 +306,8 @@ typedef struct
     uint8_t gpxLog         : 2,          // enum gpxLog, GPX track log period
             pocsagRicFilter : 1,         // enum pocsagRicFilter, POCSAG RX
             fileRx         : 1,          // Accept files from other radios
-            _reservedGx1   : 4;
+            pocsagSave     : 1,          // Received pages to a file
+            _reservedGx1   : 3;
     uint8_t theme          : 3,          // enum themeId, UI colours
             _reservedTh1   : 5;
     uint8_t themeCustom[THEME_ROLES];    // enum themePalette, by role

@@ -717,6 +717,12 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                     "or every RIC without one; Listed "
                                     "also the RICs of " POCSAG_RICS_FILE ".",
                                     "All|Listed"),
+    [SETTING_POCSAG_SAVE] = H(PG "Save pages",
+                              "Each page kept is also added to "
+                              POCSAG_PAGES_FILE " (date, time UTC, RIC, "
+                              "name, function, text), so pages stay "
+                              "after the list's 10 and after power off.",
+                              "Off|On"),
     [SETTING_DMR_ALIAS_TX] = H(DX "Alias TX",
                                "Send the callsign as talker alias in the "
                                "embedded signalling of the calls. Off by "

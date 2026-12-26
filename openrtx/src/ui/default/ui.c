@@ -565,6 +565,7 @@ const char *settings_pocsag_items[] =
 #ifdef CONFIG_DATA_RX
     "RIC filter",
     "Received",
+    "Save pages",
 #endif
 #ifdef CONFIG_TX_FREQ_SHIFT
     "TX shift",
@@ -6182,6 +6183,9 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         POCSAG_RIC_FILTERS;
                     // The file may have changed on the computer
                     pocsagRx_loadRics(NULL);
+                } else if ((msg.keys & KEY_ENTER) &&
+                           (ui_state.menu_selected == POCSAG_SAVE)) {
+                    state.settings.pocsagSave = !state.settings.pocsagSave;
                 } else if ((msg.keys & KEY_ENTER) &&
                            (ui_state.menu_selected == POCSAG_RECEIVED)) {
                     pocsagRx_loadRics(NULL);

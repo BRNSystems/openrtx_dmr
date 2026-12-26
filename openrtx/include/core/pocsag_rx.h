@@ -38,6 +38,8 @@ extern "C" {
 #define POCSAG_RICS_MAX 32U                 ///< RICs read, at most.
 #define POCSAG_RIC_NAME_SIZE 12U            ///< Name of a RIC, with NUL.
 #define POCSAG_RX_LOG_SIZE 10U              ///< Pages kept.
+#define POCSAG_PAGES_DIR "/pocsag"          ///< Directory of the files.
+#define POCSAG_PAGES_FILE "/pocsag/pages.csv" ///< Received pages, appended.
 
 /**
  * Pages that receive accepts, setting pocsagRicFilter.
@@ -142,6 +144,17 @@ size_t pocsagRx_pageCount(void);
  * @return true if there is a page at index.
  */
 bool pocsagRx_getPage(const size_t index, struct pocsagPage *page);
+
+/**
+ * Append the pages received since the last call to POCSAG_PAGES_FILE, a
+ * header first in a new file: date,time,ric,name,function,text, UTC. A
+ * page that left the log before it was saved is lost. Quick when there is
+ * nothing to save; not from the rtx thread, it writes flash.
+ *
+ * @return 0, -ENODEV without a volume, or the file system's error (the
+ * pages are then dropped, not tried again).
+ */
+int pocsagRx_savePages(void);
 
 #ifdef __cplusplus
 }

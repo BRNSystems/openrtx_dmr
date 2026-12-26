@@ -6,14 +6,18 @@
 
 #include "core/pocsag_rx.h"
 #include "core/csv.h"
+#include "core/fs.h"
 #include "core/utils.h"
 #include <ctype.h>
+#include <stdio.h>
 #include <errno.h>
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
 
 #define LINE_SIZE 64U ///< Longest line of the RIC file, with NUL.
+#define PAGE_LINE_SIZE 160U ///< A line of the pages file, quoted text.
+#define PAGES_HEADER "date,time,ric,name,function,text\n"
 
 /**
  * Columns of the RIC file.
@@ -39,6 +43,8 @@ static size_t ricCount;
 static struct pocsagPage *pages;
 static size_t pageCount;
 static size_t pageNext;
+static uint32_t pageTotal; ///< Pages logged since boot.
+static uint32_t pageSaved; ///< Of them, those saved or dropped.
 
 int pocsagRx_parseRicLine(char *line, struct pocsagRic *ric)
 {
@@ -94,7 +100,13 @@ bool pocsagRx_accept(const uint8_t filter, const uint32_t ownRic,
 
 int pocsagRx_init(void)
 {
-    pages = malloc(POCSAG_RX_LOG_SIZE * sizeof(*pages));
+    // Empty: no page from before is listed or saved
+    free(pages);
+    pages = calloc(POCSAG_RX_LOG_SIZE, sizeof(*pages));
+    pageCount = 0;
+    pageNext = 0;
+    pageTotal = 0;
+    pageSaved = 0;
     return (pages != NULL) ? 0 : -ENOMEM;
 }
 
@@ -180,6 +192,7 @@ void pocsagRx_logPage(const struct pocsagPage *page)
     pageNext = (pageNext + 1U) % POCSAG_RX_LOG_SIZE;
     if (pageCount < POCSAG_RX_LOG_SIZE)
         pageCount++;
+    pageTotal++;
     pthread_mutex_unlock(&mutex);
 }
 
@@ -202,4 +215,89 @@ bool pocsagRx_getPage(const size_t index, struct pocsagPage *page)
     pthread_mutex_unlock(&mutex);
 
     return found;
+}
+
+/*
+ * The page logged as number seq since boot, if the log still has it.
+ */
+static bool pageBySeq(const uint32_t seq, struct pocsagPage *page)
+{
+    bool kept;
+
+    pthread_mutex_lock(&mutex);
+    const uint32_t age = pageTotal - seq;
+    kept = (age >= 1U) && (age <= pageCount);
+    if (kept)
+        *page = pages[(pageNext + POCSAG_RX_LOG_SIZE - age)
+                      % POCSAG_RX_LOG_SIZE];
+    pthread_mutex_unlock(&mutex);
+
+    return kept;
+}
+
+/*
+ * One line of the pages file.
+ */
+static void pageLine(const struct pocsagPage *page, char *line)
+{
+    char name[POCSAG_RIC_NAME_SIZE];
+    const datetime_t *t = &page->time;
+
+    pocsagRx_ricName(page->ric, name, sizeof(name));
+    snprintf(line, PAGE_LINE_SIZE, "20%02u-%02u-%02u,%02u:%02u:%02u,%lu",
+             (unsigned)t->year, (unsigned)t->month, (unsigned)t->date,
+             (unsigned)t->hour, (unsigned)t->minute, (unsigned)t->second,
+             (unsigned long)page->ric);
+    csv_append(line, PAGE_LINE_SIZE, name);
+    char function[2] = { (char)('0' + (page->function & 3U)), '\0' };
+    csv_append(line, PAGE_LINE_SIZE, function);
+    csv_append(line, PAGE_LINE_SIZE, page->text);
+    strncat(line, "\n", PAGE_LINE_SIZE - strlen(line) - 1U);
+}
+
+static int writeAll(struct fsFile *file, const char *text)
+{
+    const size_t len = strlen(text);
+    const int ret = fs_write(file, text, len);
+
+    if (ret < 0)
+        return ret;
+    return ((size_t)ret == len) ? 0 : -ENOSPC;
+}
+
+int pocsagRx_savePages(void)
+{
+    // Read without the lock: a page logged meanwhile waits for next time
+    const uint32_t total = pageTotal;
+    if (pageSaved == total)
+        return 0;
+    if (!fs_isMounted())
+        return -ENODEV;
+
+    struct fsFile *file;
+    const int dir = fs_mkdir(POCSAG_PAGES_DIR);
+    int ret = ((dir == 0) || (dir == -EEXIST)) ?
+                  fs_open(&file, POCSAG_PAGES_FILE,
+                          FS_O_WRITE | FS_O_CREATE | FS_O_APPEND) :
+                  dir;
+    if (ret < 0) {
+        pageSaved = total;
+        return ret;
+    }
+
+    if (fs_size(file) == 0)
+        ret = writeAll(file, PAGES_HEADER);
+
+    char line[PAGE_LINE_SIZE];
+    struct pocsagPage page;
+    for (uint32_t seq = pageSaved; (ret == 0) && (seq != total); seq++) {
+        if (!pageBySeq(seq, &page))
+            continue;
+        pageLine(&page, line);
+        ret = writeAll(file, line);
+    }
+    pageSaved = total;
+
+    const int closed = fs_close(file);
+    return (ret < 0) ? ret : closed;
 }

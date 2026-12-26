@@ -28,6 +28,7 @@
 #include "core/voicePrompts.h"
 #include "core/trace.h"
 #include "core/usb_sound.h"
+#include "core/pocsag_rx.h"
 #ifdef CONFIG_VOICE_RECORDER
 #include "core/recorder.h"
 #ifdef CONFIG_FILE_TRANSFER
@@ -550,6 +551,15 @@ void *main_thread(void *arg)
 
         // Run state update task
         state_task();
+
+        #if defined(CONFIG_POCSAG) && defined(CONFIG_DATA_RX) \
+            && defined(CONFIG_FLASH_FS)
+        // Received pages to their file, not while a flash erase would
+        // stall the CPU under a signal
+        if(state.settings.pocsagSave && !rtx_rxSquelchOpen()
+           && !rtx_isTransmitting())
+            pocsagRx_savePages();
+        #endif
 
         #ifdef CONFIG_USB_SOUND
         usbSound_refresh();
