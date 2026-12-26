@@ -19,6 +19,7 @@
 #include "core/file_browser.h"
 #include "core/fs.h"
 #include "core/graphics.h"
+#include "core/rec_capture.h"
 #include "core/rec_file.h"
 #include "core/recorder.h"
 #include "core/settings_table.h"
@@ -36,6 +37,8 @@
 #define LIST_MAX 64          ///< Recordings listed, the newest kept.
 #define FRAMES_PER_SECOND 50 ///< REC_FRAME_MS frames in a second.
 #define SECONDS_PER_MINUTE 60
+#define LEVEL_BAR_H 4        ///< Height of the level bar, pixels.
+#define LEVEL_BITS 15        ///< Bits of a full scale sample, 6 dB each.
 
 /**
  * Parts of the screen.
@@ -378,6 +381,34 @@ static void printTime(char *buf, const size_t size, const uint32_t seconds)
              (unsigned long)(seconds % SECONDS_PER_MINUTE));
 }
 
+/*
+ * Level of the WAV capture while recording, in 6 dB steps: the bits of
+ * the loudest sample of the last block, 15 for full scale. Drawn under
+ * the time where the screen leaves room for it.
+ */
+static void drawLevel(void)
+{
+    const uint16_t peak = recCapture_peak();
+    const int16_t top = layout.line3_pos.y + 2;
+    const int16_t bottomTop = layout.bottom_pos.y - layout.bottom_h;
+    if (bottomTop < (top + LEVEL_BAR_H + 1))
+        return;
+
+    uint8_t bits = 0;
+    for (uint16_t p = peak; p != 0; p >>= 1)
+        bits++;
+
+    const uint16_t width = CONFIG_SCREEN_WIDTH - (2 * layout.horizontal_pad);
+    const uint16_t fill = (uint16_t)((width * bits) / LEVEL_BITS);
+    const point_t start = { (int16_t)layout.horizontal_pad, top };
+    gfx_drawRect(start, width, LEVEL_BAR_H, theme_color(THEME_DIM), false);
+    if (fill > 0) {
+        const bool loud = (bits >= LEVEL_BITS);
+        gfx_drawRect(start, fill, LEVEL_BAR_H,
+                     theme_color(loud ? THEME_WARNING : THEME_ACCENT), true);
+    }
+}
+
 static void drawMain(void)
 {
     struct recorderStatus st;
@@ -432,6 +463,8 @@ static void drawMain(void)
     else if (recording)
         gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
                   theme_color(THEME_TEXT), "Enter stop");
+    if (recording && recCapture_running())
+        drawLevel();
     else
         gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
                   theme_color(THEME_TEXT), "%s left", left);
