@@ -297,7 +297,7 @@ typedef struct
             txTimerEnd     : 1,          // The TX timer ends an FM over
             pttToggle      : 1,          // FM: a short PTT press latches TX
             toneSearchTx   : 1,          // Tone search sets the TX tone too
-            _reservedFs1   : 3;
+            rogerBeep      : 3;          // enum rogerBeep, core/roger_beep.h
     uint8_t aprsDigi       : 2,          // enum aprsDigi, APRS digipeater
             _reservedAp1   : 6;
     uint8_t sqlMode        : 2,          // enum sqlMode, what opens the squelch

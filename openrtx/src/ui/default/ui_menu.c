@@ -9,6 +9,7 @@
 #include "core/gps.h"
 #include "rtx/rtx.h"
 #include "core/tone_search.h"
+#include "core/roger_beep.h"
 #include "core/mesh.h"
 #include <errno.h>
 #include <stdio.h>
@@ -127,6 +128,9 @@ static void _ui_getTuningValue(char *buf, const uint8_t max_len,
             sniprintf(buf, max_len, "%s",
                       (s->toneTailDcs == TONE_TAIL_DCS_NO_CODE) ? "No code"
                                                                 : "Turn-off");
+            return;
+        case TUNE_ROGER_BEEP:
+            sniprintf(buf, max_len, "%s", rogerBeep_name(s->rogerBeep));
             return;
         case TUNE_SMETER_SCALE:
             sniprintf(buf, max_len, "%s",
@@ -2032,6 +2036,12 @@ int _ui_getFMValueName(char* buf, uint8_t max_len, uint8_t index)
 
         case FM_TONE_TAIL_DCS:
             _ui_getTuningValue(buf, max_len, TUNE_TONE_TAIL_DCS);
+            break;
+#endif
+
+#ifdef CONFIG_ROGER_BEEP
+        case FM_ROGER_BEEP:
+            _ui_getTuningValue(buf, max_len, TUNE_ROGER_BEEP);
             break;
 #endif
 

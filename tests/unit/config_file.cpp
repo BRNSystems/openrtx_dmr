@@ -104,6 +104,7 @@ TEST_CASE("Settings sections and names", "[config]")
     REQUIRE(settings_section(SETTING_BRIGHTNESS) == SECTION_UI);
     REQUIRE(settings_section(SETTING_SCAN_RESUME) == SECTION_SCAN);
     REQUIRE(settings_section(SETTING_DMR_ID) == SECTION_DMR);
+    REQUIRE(settings_section(SETTING_ROGER_BEEP) == SECTION_FM);
     REQUIRE(settings_section(SETTING_CALLSIGN) == SECTION_RADIO);
     REQUIRE(std::string(settings_sectionName(SECTION_DUAL)) == "dual");
     REQUIRE(settings_sectionName(SECTION_COUNT) == nullptr);

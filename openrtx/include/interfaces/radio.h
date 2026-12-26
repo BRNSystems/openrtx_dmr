@@ -100,6 +100,22 @@ bool radio_ookActive();
 void radio_setToneTail(const bool enable);
 
 /**
+ * While transmitting, put the radio's tone generator on the TX audio in
+ * place of the microphone, at a frequency, for a roger beep; 0 Hz keeps the
+ * microphone out and sends silence. Only targets with CONFIG_ROGER_BEEP
+ * implement it.
+ *
+ * @param freqHz: tone frequency in Hz, 0 for silence.
+ */
+void radio_setTxBeep(const uint16_t freqHz);
+
+/**
+ * End a roger beep: the microphone back on the TX audio. Only targets with
+ * CONFIG_ROGER_BEEP implement it.
+ */
+void radio_endTxBeep();
+
+/**
  * Arm the RX CTCSS detector on a tone of a tone search, in place of the
  * configured CTCSS tone or DCS code; radio_checkRxDigitalSquelch() then
  * reports that tone. Only targets with CONFIG_TONE_SEARCH implement it.

@@ -579,6 +579,9 @@ enum settingsFMItems
     FM_TONE_TAIL_TIME,
     FM_TONE_TAIL_DCS,
 #endif
+#ifdef CONFIG_ROGER_BEEP
+    FM_ROGER_BEEP,
+#endif
     FM_SQL_HYSTERESIS,
 #ifdef CONFIG_NOISE_SQUELCH
     FM_SQL_MODE,
@@ -625,6 +628,7 @@ enum tuningSetting
     TUNE_USB_TX,
     TUNE_USB_SPK,
     TUNE_USB_48K,
+    TUNE_ROGER_BEEP,
 };
 
 /**

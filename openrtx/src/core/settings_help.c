@@ -221,6 +221,11 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                 "What the tail sends on a "
                                 "DCS channel.",
                                 "Turn-off (134.4 Hz)|No code"),
+    [SETTING_ROGER_BEEP] = H(FM "Roger beep",
+                             "Tone pattern sent at PTT release, "
+                             "before the tone tail; PTT again cuts "
+                             "it.",
+                             "Off|Beep|High-low|Rising|K|Chirp"),
 
     // DMR
     [SETTING_DMR_ID] = H(DMR "DMR ID", "Your DMR ID, 0 when not set.", NULL),

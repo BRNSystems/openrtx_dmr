@@ -173,6 +173,43 @@ private:
     void endSearch();
 #endif
 
+    /**
+     * End an over at PTT release: the roger beep if it is on, else what
+     * endOver() does.
+     *
+     * @param status: pointer to the RTX status.
+     */
+    void releaseTx(rtxStatus_t *const status);
+
+    /**
+     * End an over after the roger beep: the tone tail if it is on, else
+     * the carrier drops now.
+     *
+     * @param status: pointer to the RTX status.
+     */
+    void endOver(rtxStatus_t *const status);
+
+#ifdef CONFIG_ROGER_BEEP
+    /**
+     * Start the roger beep at PTT release, if a pattern is set: microphone
+     * off, first note on, carrier kept.
+     *
+     * @param status: pointer to the RTX status.
+     * @return true if the beep started.
+     */
+    bool startBeep(rtxStatus_t *const status);
+
+    /**
+     * Step the roger beep: next note when one ends, then the tail or the
+     * end of TX; the PTT pressed again cuts it and brings the microphone
+     * back.
+     *
+     * @param status: pointer to the RTX status.
+     * @param newCfg: a new radio configuration has been applied.
+     */
+    void updateBeep(rtxStatus_t *const status, const bool newCfg);
+#endif
+
 #ifdef CONFIG_TONE_TAIL
     /**
      * Start the tone tail at PTT release, if the channel sends a tone and
@@ -196,6 +233,9 @@ private:
 #ifdef CONFIG_TONE_TAIL
     long long tailEnd;  ///< Tick at which the tone tail ends.
 #endif
+#ifdef CONFIG_ROGER_BEEP
+    long long beepEnd;  ///< Tick at which the roger beep note ends.
+#endif
     struct pttLatch latch; ///< PTT toggle.
 #ifdef CONFIG_TONE_SEARCH
     struct toneSearch search; ///< CTCSS tone search.
@@ -208,6 +248,10 @@ private:
     bool   enterRx;     ///< Flag for RX management.
 #ifdef CONFIG_TONE_TAIL
     bool   inTail;      ///< Transmitting the tone tail.
+#endif
+#ifdef CONFIG_ROGER_BEEP
+    bool   inBeep;      ///< Transmitting the roger beep.
+    uint8_t beepStep;   ///< Note of the roger beep playing.
 #endif
     pathId rxAudioPath; ///< Audio path ID for RX
     pathId txAudioPath; ///< Audio path ID for TX

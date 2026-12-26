@@ -13,6 +13,7 @@
 #include "core/pocsag_rx.h"
 #include "core/bandplan.h"
 #include "core/rssi.h"
+#include "core/roger_beep.h"
 #include "core/scan.h"
 #include "core/sstv_save.h"
 #include "core/utils.h"
@@ -337,6 +338,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_USB_SOUND_48K] = FLAG("usb_sound_48k"),
     [SETTING_POCSAG_SAVE] = FLAG("pocsag_save"),
     [SETTING_VOLUME_LOCK] = NUM("volume_lock", 0, UINT8_MAX),
+    [SETTING_ROGER_BEEP] = NUM("roger_beep", 0, ROGER_BEEP_COUNT - 1),
 };
 // clang-format on
 
@@ -776,6 +778,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->pocsagSave;
         case SETTING_VOLUME_LOCK:
             return s->volumeLock;
+        case SETTING_ROGER_BEEP:
+            return s->rogerBeep;
         default:
             return s->recMinFree;
     }
@@ -1273,6 +1277,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         case SETTING_VOLUME_LOCK:
             s->volumeLock = v;
             break;
+        case SETTING_ROGER_BEEP:
+            s->rogerBeep = v;
+            break;
         default:
             s->recMinFree = v;
             break;
@@ -1437,6 +1444,7 @@ static const struct {
     { "event_log", SECTION_LOG },  { "csv_", SECTION_STORAGE },
     { "usb_", SECTION_STORAGE },   { "rec_", SECTION_RECORDER },  { "audio_", SECTION_RECORDER },
     { "key_", SECTION_UI },        { "theme", SECTION_UI },
+    { "roger_", SECTION_FM },
 };
 
 uint8_t settings_section(const uint16_t id)

@@ -373,6 +373,9 @@ void *ui_threadFunc(void *arg)
             rtx_cfg.toneTailNoCode = (state.settings.toneTailDcs
                                       == TONE_TAIL_DCS_NO_CODE);
 #endif
+#ifdef CONFIG_ROGER_BEEP
+            rtx_cfg.rogerBeep      = state.settings.rogerBeep;
+#endif
 #ifdef CONFIG_FM_MIC_GAIN
             rtx_cfg.fmMicGain     = state.settings.fmMicGain;
 #endif

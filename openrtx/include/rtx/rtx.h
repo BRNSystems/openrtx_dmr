@@ -86,6 +86,9 @@ typedef struct
     uint16_t toneTailMs     : 15, /**< FM TX tone tail in ms, 0: none  */
              toneTailNoCode : 1;  /**< DCS tail without turn-off code */
 #endif
+#ifdef CONFIG_ROGER_BEEP
+    uint8_t  rogerBeep;     /**< FM roger beep, enum rogerBeep  */
+#endif
 #ifdef CONFIG_FM_MIC_GAIN
     int8_t   fmMicGain;     /**< FM microphone gain, dB        */
 #endif
