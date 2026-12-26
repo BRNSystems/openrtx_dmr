@@ -189,7 +189,22 @@ enum smsMenuItem
     SMS_MENU_DMR_POSITION,
 #endif
     SMS_MENU_PTT_TEXT,
+#ifdef CONFIG_SSTV
+    SMS_MENU_SSTV_PAGE, ///< Opens the SSTV page.
+#endif
+    SMS_MENU_OPTIONS,   ///< Opens the options page.
     SMS_MENU_COUNT,
+};
+
+/**
+ * Pages of the Messages menu, each a list of enum smsMenuItem.
+ */
+enum msgMenuPage
+{
+    MSG_PAGE_MAIN = 0, ///< Messages, inbox, contacts and the pages.
+    MSG_PAGE_SSTV,     ///< Pictures and the SSTV settings.
+    MSG_PAGE_OPTIONS,  ///< Settings of the messages, clearing the inbox.
+    MSG_PAGES,
 };
 
 enum smsComposeItem
@@ -714,6 +729,7 @@ typedef struct ui_state_t
     uint16_t sms_inbox_newest;   // Slot of the newest message
     uint16_t sms_inbox_oldest;   // Slot of the oldest message
     struct msgView *msg;         // Messenger screens, heap, ui_messenger.c
+    uint8_t msg_page;            // enum msgMenuPage shown
 #endif
 #ifdef CONFIG_RTC
     // Variables used for Time & Date input
@@ -1755,6 +1771,36 @@ void _ui_msgPictures(ui_state_t *ui_state);
 
 /** Ask to remove every message. */
 void _ui_msgClearInbox(ui_state_t *ui_state);
+
+/**
+ * Show the Messages menu on the page of an entry, the entry selected.
+ *
+ * @param item: an enum smsMenuItem.
+ */
+void _ui_msgMenuShow(ui_state_t *ui_state, const uint8_t item);
+
+/**
+ * @return the rows of the Messages menu page shown.
+ */
+uint8_t _ui_msgMenuCount(const ui_state_t *ui_state);
+
+/**
+ * @param row: row of the page shown.
+ * @return its enum smsMenuItem, SMS_MENU_COUNT past the last row.
+ */
+uint8_t _ui_msgMenuItem(const ui_state_t *ui_state, const uint8_t row);
+
+/**
+ * @return the title of the Messages menu page shown.
+ */
+const char *_ui_msgMenuTitle(const ui_state_t *ui_state);
+
+/**
+ * Esc on the Messages menu: from a page back to the first one.
+ *
+ * @return false on the first page, where Esc leaves the menu.
+ */
+bool _ui_msgMenuBack(ui_state_t *ui_state);
 
 /** A key on a messenger screen of ui_messenger.c; false if not one. */
 bool _ui_msgKey(ui_state_t *ui_state, kbd_msg_t msg, bool *sync_rtx);

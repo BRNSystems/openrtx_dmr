@@ -1367,11 +1367,14 @@ static const char *_ui_onOff(const bool on)
     return on ? currentLanguage->on : currentLanguage->off;
 }
 
-static int _ui_getSmsMenuItem(char *buf, uint8_t max_len, uint8_t index)
+// The Messages menu drawn: its rows are entries of the page shown
+static const ui_state_t *smsMenuState;
+
+static int _ui_getSmsMenuItem(char *buf, uint8_t max_len, uint8_t row)
 {
     const char *name;
 
-    switch (index) {
+    switch (_ui_msgMenuItem(smsMenuState, row)) {
         case SMS_MENU_NEW:
             name = currentLanguage->msgNew;
             break;
@@ -1391,7 +1394,7 @@ static int _ui_getSmsMenuItem(char *buf, uint8_t max_len, uint8_t index)
             break;
 #ifdef CONFIG_SSTV
         case SMS_MENU_SSTV:
-            name = "SSTV";
+            name = "Source"; // On the SSTV page
             break;
         case SMS_MENU_SSTV_TX_MODE:
             name = currentLanguage->sstvTxMode;
@@ -1429,6 +1432,17 @@ static int _ui_getSmsMenuItem(char *buf, uint8_t max_len, uint8_t index)
             name = currentLanguage->msgSendPosition;
             break;
 #endif
+        case SMS_MENU_PTT_TEXT:
+            name = currentLanguage->msgTextPtt;
+            break;
+#ifdef CONFIG_SSTV
+        case SMS_MENU_SSTV_PAGE:
+            name = "SSTV";
+            break;
+#endif
+        case SMS_MENU_OPTIONS:
+            name = currentLanguage->settings;
+            break;
         default:
             return -1;
     }
@@ -1440,8 +1454,10 @@ static int _ui_getSmsMenuItem(char *buf, uint8_t max_len, uint8_t index)
 /*
  * The value of a setting of the Messages menu; empty for an action.
  */
-static int _ui_getSmsMenuValue(char *buf, uint8_t max_len, uint8_t index)
+static int _ui_getSmsMenuValue(char *buf, uint8_t max_len, uint8_t row)
 {
+    const uint8_t index = _ui_msgMenuItem(smsMenuState, row);
+
     buf[0] = '\0';
 
     switch (index) {
@@ -1500,7 +1516,7 @@ static int _ui_getSmsMenuValue(char *buf, uint8_t max_len, uint8_t index)
             break;
 #endif
         case SMS_MENU_PTT_TEXT:
-            sniprintf(buf, max_len, "%s: %s", currentLanguage->msgTextPtt,
+            sniprintf(buf, max_len, "%s",
                       (state.settings.pttText == PTT_TEXT_SEND_LAST)
                           ? currentLanguage->msgPttSendLast
                           : currentLanguage->msgPttCompose);
@@ -1516,7 +1532,8 @@ void _ui_drawSmsMenu(ui_state_t *ui_state)
 {
     gfx_clearScreen();
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-              theme_color(THEME_TEXT), "%s", currentLanguage->msgMessages);
+              theme_color(THEME_TEXT), "%s", _ui_msgMenuTitle(ui_state));
+    smsMenuState = ui_state;
     _ui_drawMenuListValue(ui_state, ui_state->menu_selected,
                           _ui_getSmsMenuItem, _ui_getSmsMenuValue);
     _ui_msgDrawNotice(ui_state);

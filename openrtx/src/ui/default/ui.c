@@ -3370,8 +3370,7 @@ static void _ui_sstv_closePictures(ui_state_t *ui_state)
     free(ui_state->sstv_files);
     ui_state->sstv_files = NULL;
     ui_state->sstv_file_count = 0;
-    state.ui_screen = SMS_MENU;
-    ui_state->menu_selected = SMS_MENU_SSTV_PICTURES;
+    _ui_msgMenuShow(ui_state, SMS_MENU_SSTV_PICTURES);
 }
 #endif
 
@@ -4292,8 +4291,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #ifdef CONFIG_SMS_HISTORY
                     if ((msg.keys & KEY_F1) && msg.long_press) {
                         ui_state.last_main_state = state.ui_screen;
-                        ui_state.menu_selected = 0U;
-                        state.ui_screen = SMS_MENU;
+                        _ui_msgMenuShow(&ui_state, SMS_MENU_NEW);
                         f1Handled = true;
                     }
                     else
@@ -4524,8 +4522,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #ifdef CONFIG_SMS_HISTORY
                     if ((msg.keys & KEY_F1) && msg.long_press) {
                         ui_state.last_main_state = state.ui_screen;
-                        ui_state.menu_selected = 0U;
-                        state.ui_screen = SMS_MENU;
+                        _ui_msgMenuShow(&ui_state, SMS_MENU_NEW);
                         f1Handled = true;
                     }
                     else
@@ -4604,62 +4601,75 @@ static void _ui_updateFSMStep(bool *sync_rtx)
             case SMS_MENU:
                 _ui_msgNoticeKey(&ui_state, msg);
                 if (msg.keys & KEY_UP || msg.keys & KNOB_LEFT)
-                    _ui_menuUp(SMS_MENU_COUNT);
+                    _ui_menuUp(_ui_msgMenuCount(&ui_state));
                 else if (msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT)
-                    _ui_menuDown(SMS_MENU_COUNT);
+                    _ui_menuDown(_ui_msgMenuCount(&ui_state));
                 else if (msg.keys & KEY_ENTER) {
-                    if (ui_state.menu_selected == SMS_MENU_NEW)
+                    const uint8_t item =
+                        _ui_msgMenuItem(&ui_state, ui_state.menu_selected);
+                    if (item == SMS_MENU_NEW)
                         _ui_sms_pickTransport(&ui_state,
                                               _ui_sms_defaultTransport());
-                    else if (ui_state.menu_selected == SMS_MENU_INBOX)
+                    else if (item == SMS_MENU_INBOX)
                         _ui_sms_loadInbox(&ui_state);
-                    else if (ui_state.menu_selected == SMS_MENU_CONTACTS)
+                    else if (item == SMS_MENU_CONTACTS)
                         _ui_msgContacts(&ui_state);
 #ifdef CONFIG_SSTV
-                    else if (ui_state.menu_selected == SMS_MENU_PICTURE)
+                    else if (item == SMS_MENU_PICTURE)
                         _ui_msgPictures(&ui_state);
 #endif
-                    else if (ui_state.menu_selected == SMS_MENU_CLEAR)
+                    else if (item == SMS_MENU_CLEAR)
                         _ui_msgClearInbox(&ui_state);
 #ifdef CONFIG_SSTV
-                    else if (ui_state.menu_selected == SMS_MENU_SSTV)
+                    else if (item == SMS_MENU_SSTV)
                         state.sstvScreenshot = !state.sstvScreenshot;
-                    else if (ui_state.menu_selected == SMS_MENU_SSTV_TX_MODE)
+                    else if (item == SMS_MENU_SSTV_TX_MODE)
                         state.settings.sstvTxMode =
                             (state.settings.sstvTxMode + 1) % SSTV_MODES;
 #endif
 #ifdef CONFIG_SSTV_RX
-                    else if (ui_state.menu_selected == SMS_MENU_SSTV_SPEAKER)
+                    else if (item == SMS_MENU_SSTV_SPEAKER)
                         state.settings.sstv_rx_speaker =
                             !state.settings.sstv_rx_speaker;
 #endif
 #ifdef CONFIG_SSTV_SAVE
-                    else if (ui_state.menu_selected == SMS_MENU_SSTV_SAVE)
+                    else if (item == SMS_MENU_SSTV_SAVE)
                         state.settings.sstv_save =
                             (state.settings.sstv_save + 1) % SSTV_SAVE_MODES;
-                    else if (ui_state.menu_selected == SMS_MENU_SSTV_KEEP)
+                    else if (item == SMS_MENU_SSTV_KEEP)
                         state.settings.sstv_keep =
                             (state.settings.sstv_keep + 1) % SSTV_SAVE_KEEPS;
-                    else if (ui_state.menu_selected == SMS_MENU_SSTV_PICTURES)
+                    else if (item == SMS_MENU_SSTV_PICTURES)
                         _ui_sstv_loadPictures(&ui_state);
 #endif
 #ifdef CONFIG_M17
-                    else if (ui_state.menu_selected == SMS_MENU_MESH_RELAY)
+                    else if (item == SMS_MENU_MESH_RELAY)
                         state.settings.meshRelay = !state.settings.meshRelay;
-                    else if (ui_state.menu_selected == SMS_MENU_MESH_ACK)
+                    else if (item == SMS_MENU_MESH_ACK)
                         state.settings.meshAck = !state.settings.meshAck;
-                    else if (ui_state.menu_selected == SMS_MENU_MESH_TTL)
+                    else if (item == SMS_MENU_MESH_TTL)
                         state.settings.meshTtl =
                             (state.settings.meshTtl % MESH_TTL_MAX) + 1U;
 #endif
 #if defined(CONFIG_DMR) && defined(CONFIG_GPS)
-                    else if (ui_state.menu_selected == SMS_MENU_DMR_POSITION)
+                    else if (item == SMS_MENU_DMR_POSITION)
                         _ui_sms_sendPosition(&ui_state, sync_rtx);
 #endif
-                    else if (ui_state.menu_selected == SMS_MENU_PTT_TEXT)
+                    else if (item == SMS_MENU_PTT_TEXT)
                         state.settings.pttText =
                             (state.settings.pttText + 1U) % PTT_TEXT_MODES;
-                } else if (msg.keys & KEY_ESC) {
+#ifdef CONFIG_SSTV
+                    else if (item == SMS_MENU_SSTV_PAGE) {
+                        ui_state.msg_page = MSG_PAGE_SSTV;
+                        ui_state.menu_selected = 0;
+                    }
+#endif
+                    else if (item == SMS_MENU_OPTIONS) {
+                        ui_state.msg_page = MSG_PAGE_OPTIONS;
+                        ui_state.menu_selected = 0;
+                    }
+                } else if ((msg.keys & KEY_ESC)
+                           && !_ui_msgMenuBack(&ui_state)) {
                     _ui_msgClose(&ui_state);
                     // The menu opened next starts at its top
                     ui_state.menu_selected = 0U;
@@ -4756,8 +4766,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         &ui_state, sms_transports[ui_state.menu_selected],
                         NULL);
                 } else if (msg.keys & KEY_ESC) {
-                    state.ui_screen = SMS_MENU;
-                    ui_state.menu_selected = SMS_MENU_NEW;
+                    _ui_msgMenuShow(&ui_state, SMS_MENU_NEW);
                 }
                 break;
             case SMS_INBOX: {
@@ -4780,8 +4789,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         selected - ui_state.sms_inbox_first;
                     state.ui_screen = SMS_READ;
                 } else if (msg.keys & KEY_ESC) {
-                    state.ui_screen = SMS_MENU;
-                    ui_state.menu_selected = SMS_MENU_INBOX;
+                    _ui_msgMenuShow(&ui_state, SMS_MENU_INBOX);
                 }
                 break;
             }
@@ -4867,7 +4875,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #ifdef CONFIG_SMS_HISTORY
                         case M_MESSAGES:
                             // Also F1 held on a main screen
-                            state.ui_screen = SMS_MENU;
+                            _ui_msgMenuShow(&ui_state, SMS_MENU_NEW);
                             break;
 #endif
 #ifdef CONFIG_GPS

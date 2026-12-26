@@ -432,8 +432,7 @@ static void contactsKey(ui_state_t *ui_state, const kbd_msg_t msg)
         v->contact = ui_state->menu_selected;
         openActions(ui_state, MSG_CONTACTS, actions, ARRAY_SIZE(actions));
     } else if (msg.keys & KEY_ESC) {
-        state.ui_screen = SMS_MENU;
-        ui_state->menu_selected = SMS_MENU_CONTACTS;
+        _ui_msgMenuShow(ui_state, SMS_MENU_CONTACTS);
     }
 }
 
@@ -936,8 +935,7 @@ static void closePictures(ui_state_t *ui_state)
     free(v->pictures);
     v->pictures = NULL;
     v->pictureCount = 0;
-    state.ui_screen = SMS_MENU;
-    ui_state->menu_selected = SMS_MENU_PICTURE;
+    _ui_msgMenuShow(ui_state, SMS_MENU_PICTURE);
 }
 
 static void picturesKey(ui_state_t *ui_state, const kbd_msg_t msg)
@@ -1017,8 +1015,7 @@ static void confirmed(ui_state_t *ui_state, bool *sync_rtx)
             v->notice = (sms_history_default_clear() == 0) ?
                             currentLanguage->msgCleared :
                             currentLanguage->error;
-            state.ui_screen = SMS_MENU;
-            ui_state->menu_selected = SMS_MENU_CLEAR;
+            _ui_msgMenuShow(ui_state, SMS_MENU_CLEAR);
             break;
         case CONFIRM_DELETE:
             msgContacts_remove(&v->contacts, v->contact);
@@ -1051,7 +1048,7 @@ static void confirmKey(ui_state_t *ui_state, const kbd_msg_t msg,
     } else if (msg.keys & KEY_ESC) {
         state.ui_screen = v->confirmBack;
         if (v->confirmBack == SMS_MENU)
-            ui_state->menu_selected = SMS_MENU_CLEAR;
+            _ui_msgMenuShow(ui_state, SMS_MENU_CLEAR);
     }
 }
 
@@ -1187,6 +1184,122 @@ bool _ui_msgDraw(ui_state_t *ui_state)
     }
 
     _ui_msgDrawNotice(ui_state);
+    return true;
+}
+
+/*
+ * The entries of each page of the Messages menu.
+ */
+static const uint8_t pageMain[] = {
+    SMS_MENU_NEW,
+    SMS_MENU_INBOX,
+    SMS_MENU_CONTACTS,
+#ifdef CONFIG_SSTV
+    SMS_MENU_SSTV_PAGE,
+#endif
+    SMS_MENU_OPTIONS,
+};
+
+static const uint8_t pageSstv[] = {
+#ifdef CONFIG_SSTV
+    SMS_MENU_PICTURE,
+    SMS_MENU_SSTV,
+    SMS_MENU_SSTV_TX_MODE,
+#endif
+#ifdef CONFIG_SSTV_RX
+    SMS_MENU_SSTV_SPEAKER,
+#endif
+#ifdef CONFIG_SSTV_SAVE
+    SMS_MENU_SSTV_SAVE,
+    SMS_MENU_SSTV_KEEP,
+    SMS_MENU_SSTV_PICTURES,
+#endif
+    SMS_MENU_COUNT, // Never shown: keeps the page a valid array
+};
+
+static const uint8_t pageOptions[] = {
+    SMS_MENU_PTT_TEXT,
+#ifdef CONFIG_M17
+    SMS_MENU_MESH_RELAY,
+    SMS_MENU_MESH_ACK,
+    SMS_MENU_MESH_TTL,
+#endif
+#if defined(CONFIG_DMR) && defined(CONFIG_GPS)
+    SMS_MENU_DMR_POSITION,
+#endif
+    SMS_MENU_CLEAR,
+};
+
+struct msgPage {
+    const uint8_t *items;
+    uint8_t count;
+};
+
+static const struct msgPage pages[MSG_PAGES] = {
+    [MSG_PAGE_MAIN] = { pageMain, ARRAY_SIZE(pageMain) },
+    [MSG_PAGE_SSTV] = { pageSstv, ARRAY_SIZE(pageSstv) - 1 },
+    [MSG_PAGE_OPTIONS] = { pageOptions, ARRAY_SIZE(pageOptions) },
+};
+
+/*
+ * The entry of the first page that opens a page.
+ */
+static uint8_t pageEntry(const uint8_t page)
+{
+#ifdef CONFIG_SSTV
+    if (page == MSG_PAGE_SSTV)
+        return SMS_MENU_SSTV_PAGE;
+#endif
+    return SMS_MENU_OPTIONS;
+}
+
+void _ui_msgMenuShow(ui_state_t *ui_state, const uint8_t item)
+{
+    state.ui_screen = SMS_MENU;
+    for (uint8_t p = 0; p < MSG_PAGES; p++) {
+        for (uint8_t row = 0; row < pages[p].count; row++) {
+            if (pages[p].items[row] == item) {
+                ui_state->msg_page = p;
+                ui_state->menu_selected = row;
+                return;
+            }
+        }
+    }
+
+    ui_state->msg_page = MSG_PAGE_MAIN;
+    ui_state->menu_selected = 0;
+}
+
+uint8_t _ui_msgMenuCount(const ui_state_t *ui_state)
+{
+    return pages[ui_state->msg_page].count;
+}
+
+uint8_t _ui_msgMenuItem(const ui_state_t *ui_state, const uint8_t row)
+{
+    const struct msgPage *page = &pages[ui_state->msg_page];
+
+    return (row < page->count) ? page->items[row] : SMS_MENU_COUNT;
+}
+
+const char *_ui_msgMenuTitle(const ui_state_t *ui_state)
+{
+    switch (ui_state->msg_page) {
+        case MSG_PAGE_SSTV:
+            return "SSTV";
+        case MSG_PAGE_OPTIONS:
+            return currentLanguage->settings;
+        default:
+            return currentLanguage->msgMessages;
+    }
+}
+
+bool _ui_msgMenuBack(ui_state_t *ui_state)
+{
+    if (ui_state->msg_page == MSG_PAGE_MAIN)
+        return false;
+
+    _ui_msgMenuShow(ui_state, pageEntry(ui_state->msg_page));
     return true;
 }
 
