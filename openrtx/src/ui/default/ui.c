@@ -670,6 +670,7 @@ const char * settings_accessibility_items[] =
     "Long press",
     "F1 short",
     "F1 long",
+    "Volume lock",
 };
 
 const char *backup_restore_items[] =
@@ -1370,6 +1371,16 @@ static void _ui_stepShift(bool *sync_rtx, const enum vpQueueFlags flags)
         vp_announceFrequencies(rx, state.channel.tx_frequency, flags);
 }
 #endif
+
+/*
+ * Lock the volume where the knob is now, or give it back to the knob.
+ */
+static void _ui_toggleVolumeLock(void)
+{
+    const uint8_t volume = (state.volume != 0) ? state.volume : 1;
+
+    state.settings.volumeLock = (state.settings.volumeLock != 0) ? 0 : volume;
+}
 
 #ifdef CONFIG_OOK
 static const struct ook_remote_profile ookNewPreset = {
@@ -6919,6 +6930,9 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                                                 state.settings.keyF1Long,
                                                 KEY_ACTIONS);
                             break;
+                        case A_VOLUME_LOCK:
+                            _ui_toggleVolumeLock();
+                            break;
                         default:
                             state.ui_screen = SETTINGS_ACCESSIBILITY;
                     }
@@ -6953,6 +6967,9 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                                                 &currentLanguage->keyF1Long,
                                                 state.settings.keyF1Long,
                                                 KEY_ACTIONS);
+                            break;
+                        case A_VOLUME_LOCK:
+                            _ui_toggleVolumeLock();
                             break;
                         default:
                             state.ui_screen = SETTINGS_ACCESSIBILITY;
