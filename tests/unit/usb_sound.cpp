@@ -11,7 +11,7 @@
 
 #include "core/usb_sound.h"
 
-static constexpr size_t UPSAMPLE = USB_SOUND_RATE / 8000;
+static constexpr size_t UPSAMPLE = USB_SOUND_RATE_48K / 8000;
 static constexpr size_t AUDIO_BLOCK = 160; // 20 ms at 8 kHz, a loop block
 
 /*
@@ -284,4 +284,53 @@ TEST_CASE("USB VOX keys on loud audio and lets go after the hang",
     sendPacket(USB_SOUND_VOX_LEVEL * 4, 48);
     usbSound_setPlaying(false);
     REQUIRE_FALSE(usbSound_voxActive());
+}
+
+TEST_CASE("USB sound at 8 kHz sends the ring as it is", "[usb_sound]")
+{
+    int16_t out[USB_SOUND_PACKET_MAX];
+    int16_t next = 100;
+
+    usbSound_setUsbRates(8000, 8000);
+    freshRing();
+    std::vector<int16_t> block(USB_SOUND_TARGET);
+    for (auto &s : block)
+        s = next++;
+    usbSound_push(block.data(), block.size());
+
+    // 8 samples a packet, each one a ring sample: nothing interpolated
+    REQUIRE(usbSound_packet(out) == 8);
+    for (size_t i = 0; i < 8; i++)
+        REQUIRE(out[i] == (int16_t)(100 + i));
+    REQUIRE(usbSound_packet(out) == 8);
+    REQUIRE(out[0] == 108);
+
+    usbSound_setUsbRates(USB_SOUND_RATE_48K, USB_SOUND_RATE_48K);
+    freshRing();
+}
+
+TEST_CASE("USB playback at 8 kHz takes each sample", "[usb_sound]")
+{
+    int16_t out[AUDIO_BLOCK];
+
+    usbSound_setUsbRates(8000, 8000);
+    usbSound_setPlaying(true);
+    usbSound_txSamples(out, AUDIO_BLOCK); // Takes the reset
+
+    int16_t value = 0;
+    for (int p = 0; p < 60; p++) {
+        int16_t pkt[8];
+        for (auto &s : pkt)
+            s = value++;
+        usbSound_frame();
+        usbSound_received(pkt, 8);
+    }
+
+    // A block of consecutive samples: none averaged or dropped
+    REQUIRE(usbSound_txSamples(out, AUDIO_BLOCK));
+    for (size_t i = 1; i < AUDIO_BLOCK; i++)
+        REQUIRE(out[i] == (int16_t)(out[0] + i));
+
+    usbSound_setPlaying(false);
+    usbSound_setUsbRates(USB_SOUND_RATE_48K, USB_SOUND_RATE_48K);
 }
