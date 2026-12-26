@@ -144,8 +144,9 @@ bool usbSound_playing(void);
 bool usbSound_voxActive(void);
 
 /**
- * Source of the audio loop for TX: 8 kHz samples from the PC, silence
- * until enough are queued or when they run out. An audioLoopSource.
+ * Source of the audio loop for TX and for the speaker: 8 kHz samples from
+ * the PC, silence until enough are queued or when they run out. An
+ * audioLoopSource.
  *
  * @param out: filled with n samples.
  * @param n: how many.

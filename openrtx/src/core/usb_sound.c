@@ -12,10 +12,12 @@
 #include "core/trace.h"
 #include "core/recorder.h"
 #include "interfaces/delays.h"
+#include "rtx/rtx.h"
 #include <pthread.h>
 
 #define PACKET (USB_SOUND_RATE / 1000)   ///< Samples of a 1 ms packet.
 #define RETRY_MS 500 ///< Wait before trying to open the audio loop again.
+#define SPK_RETRY_MS 2000 ///< Wait before asking for the speaker again.
 
 /*
  * Ring of samples at the capture rate, 8 or 16 kHz: the ring, its target
@@ -39,10 +41,13 @@ static volatile bool streaming;
  * thread (usbSound_task()) and the rtx thread (a TX of the PC's audio).
  */
 static pthread_mutex_t loopMutex = PTHREAD_MUTEX_INITIALIZER;
-static bool running;      ///< The recording stream has the loop.
-static bool txOwned;      ///< A TX of the PC's audio has it.
-static pathId path = -1;  ///< Path of the recording stream.
-static long long retryAt; ///< Next try at opening the loop.
+static bool running;         ///< The loop is ours: recording, speaker or both.
+static bool capturing;       ///< The loop has the recording stream's input.
+static bool txOwned;         ///< A TX of the PC's audio has it.
+static pathId path = -1;     ///< Path of the recording stream.
+static pathId spkPath = -1;  ///< Path of the PC's audio to the speaker.
+static long long retryAt;    ///< Next try at opening the loop.
+static long long spkRetryAt; ///< Next try at opening the speaker path.
 
 bool usbSound_enabled(void)
 {
@@ -179,11 +184,45 @@ static bool recorderBusy(void)
     return (st.flags & (RECORDER_FLAG_MANUAL | RECORDER_FLAG_MEMO)) != 0;
 }
 
+/*
+ * The PC's audio goes to the speaker while it plays, the radio receives
+ * and usb_sound_spk is on. Its path has the lowest priority: received
+ * audio, voice prompts and a playback take the speaker from it.
+ */
+static bool speakerWanted(void)
+{
+    return state.settings.usbSoundSpk && usbSound_enabled()
+           && usbSound_playing() && !rtx_isTransmitting() && !recorderBusy();
+}
+
+static void releaseSpeaker(void)
+{
+    audioLoop_setOutput(AUDIO_LOOP_USB_SOUND, -1);
+    audioPath_release(spkPath);
+    spkPath = -1;
+}
+
+/*
+ * The speaker path, its request repeated only every SPK_RETRY_MS while
+ * the speaker is busy: each request is traced.
+ */
+static bool requestSpeaker(const long long now)
+{
+    if (now < spkRetryAt)
+        return false;
+
+    spkRetryAt = now + SPK_RETRY_MS;
+    spkPath = audioPath_request(SOURCE_MCU, SINK_SPK, PRIO_BEEP);
+    return spkPath >= 0;
+}
+
 static void stopCapture(const long long now)
 {
     audioLoop_stop(AUDIO_LOOP_USB_SOUND);
     audioPath_release(path);
     path = -1;
+    audioPath_release(spkPath);
+    spkPath = -1;
     running = false;
     retryAt = now + RETRY_MS;
     trace_event("usb sound off");
@@ -200,31 +239,75 @@ static void startCapture(const long long now)
     // The ring and the loop follow the audio_rate setting as the stream starts
     const uint32_t rate = audioRate_hzOf(state.settings.audioRate);
     usbSound_setRate(rate);
-    if (audioLoop_start(AUDIO_LOOP_USB_SOUND, path, -1, rate, take) != 0) {
+    if (audioLoop_startDuplex(AUDIO_LOOP_USB_SOUND, path, rate, take,
+                              usbSound_txSamples)
+        != 0) {
         audioPath_release(path);
         path = -1;
         return;
     }
 
     running = true;
+    capturing = true;
     trace_event("usb sound on, src %u", (unsigned)src);
+}
+
+/*
+ * Without the recording stream, a loop of the PC's audio to the speaker
+ * alone; it ends when its path is taken, and is tried again later.
+ */
+static void startSpeaker(const long long now)
+{
+    if (!requestSpeaker(now))
+        return;
+
+    if (audioLoop_startSource(AUDIO_LOOP_USB_SOUND, spkPath, AUDIO_RATE_HZ_8K,
+                              usbSound_txSamples)
+        != 0) {
+        audioPath_release(spkPath);
+        spkPath = -1;
+        return;
+    }
+
+    running = true;
+    capturing = false;
+    trace_event("usb sound to speaker");
+}
+
+/*
+ * The recording stream runs: add or remove its speaker output.
+ */
+static void followSpeaker(const bool spk, const long long now)
+{
+    if (!spk && (spkPath >= 0))
+        releaseSpeaker();
+    else if (spk && (spkPath < 0) && requestSpeaker(now))
+        audioLoop_setOutput(AUDIO_LOOP_USB_SOUND, spkPath);
 }
 
 void usbSound_task(void)
 {
     const long long now = getTick();
     const bool want = streaming && usbSound_enabled() && !recorderBusy();
+    const bool spk = speakerWanted();
 
     pthread_mutex_lock(&loopMutex);
     if (txOwned) {
         // The TX has the loop
     } else if (running) {
-        // Closed by the PC, or the loop ended as its path was taken
-        if (!want || !audioLoop_running(AUDIO_LOOP_USB_SOUND))
+        // Closed by the PC, the loop ended as its path was taken, or the
+        // recording stream came or went under the speaker's loop
+        if (!audioLoop_running(AUDIO_LOOP_USB_SOUND) || (want != capturing)
+            || (!want && !spk))
             stopCapture(now);
-    } else if (want && (now >= retryAt) && !audioLoop_busy()) {
+        else if (capturing)
+            followSpeaker(spk, now);
+    } else if ((now >= retryAt) && !audioLoop_busy()) {
         // The loop serves one user: the recorder may hold it
-        startCapture(now);
+        if (want)
+            startCapture(now);
+        else if (spk)
+            startSpeaker(now);
     }
     pthread_mutex_unlock(&loopMutex);
 }
