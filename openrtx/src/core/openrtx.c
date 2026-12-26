@@ -37,6 +37,10 @@
 #ifdef PLATFORM_LINUX
 #include <stdlib.h>
 #endif
+#ifdef CONFIG_SETTINGS_INI
+#include "core/codeplug_csv.h"
+#endif
+#include <errno.h>
 
 extern void *main_thread(void *arg);
 
@@ -112,6 +116,16 @@ void openrtx_init()
             #endif
         }
     }
+
+    #if defined(CONFIG_FLASH_FS) && defined(CONFIG_SETTINGS_INI)
+    // The codeplug as CSV files from the first start on, not only once USB
+    // Files has been opened: README.txt is written last
+    struct fsInfo info;
+    if ((fsRet == 0) && (fs_stat(CODEPLUG_CSV_README, &info) == -ENOENT)) {
+        const int ret = codeplugCsv_export();
+        log_write(LOG_LEVEL_INFO, "config", "codeplug exported: %d", ret);
+    }
+    #endif
 
     // Display splash screen, turn on backlight after a suitable time to
     // hide random pixels during render process
