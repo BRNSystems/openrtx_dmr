@@ -118,7 +118,7 @@ void OpMode_FM::disable()
     // The rtx status passed to update() is not at hand here: restored at
     // the next configuration
     if (mcuTx) {
-        audioLoop_stop();
+        audioLoop_stop(AUDIO_LOOP_FM_TX);
 #ifdef CONFIG_VOICE_RECORDER
         recorder_fmTxEnd();
 #endif
@@ -305,7 +305,7 @@ bool OpMode_FM::txKeyed()
 {
 #ifdef FM_SEND
     if (sendTx)
-        return audioLoop_running();
+        return audioLoop_running(AUDIO_LOOP_FM_TX);
 #endif
     return pttKeyed;
 }
@@ -316,8 +316,9 @@ bool OpMode_FM::startTxAudio(rtxStatus_t *const status, const bool send)
     if (send) {
         txAudioPath = audioPath_request(SOURCE_MCU, SINK_RTX, PRIO_TX);
         if ((txAudioPath < 0)
-            || (audioLoop_startSource(txAudioPath, AUDIO_RATE_HZ_8K,
-                                 recorder_fmTxSamples) != 0)) {
+            || (audioLoop_startSource(AUDIO_LOOP_FM_TX, txAudioPath,
+                                      AUDIO_RATE_HZ_8K, recorder_fmTxSamples)
+                != 0)) {
             audioPath_release(txAudioPath);
             txAudioPath = -1;
             return false;
@@ -346,7 +347,9 @@ bool OpMode_FM::startTxAudio(rtxStatus_t *const status, const bool send)
         micPath = audioPath_request(SOURCE_MIC, SINK_MCU, PRIO_TX);
         txAudioPath = audioPath_request(SOURCE_MCU, SINK_RTX, PRIO_TX);
         if ((micPath >= 0) && (txAudioPath >= 0)
-            && (audioLoop_start(micPath, txAudioPath, AUDIO_RATE_HZ_8K, tap) == 0)) {
+            && (audioLoop_start(AUDIO_LOOP_FM_TX, micPath, txAudioPath,
+                                AUDIO_RATE_HZ_8K, tap)
+                == 0)) {
             mcuTx = true;
             return true;
         }
@@ -372,8 +375,9 @@ bool OpMode_FM::startUsbTx(rtxStatus_t *const status)
 
     txAudioPath = audioPath_request(SOURCE_MCU, SINK_RTX, PRIO_TX);
     if ((txAudioPath < 0)
-        || (audioLoop_startSource(txAudioPath, AUDIO_RATE_HZ_8K,
-                                 usbSound_txSamples) != 0)) {
+        || (audioLoop_startSource(AUDIO_LOOP_FM_TX, txAudioPath,
+                                  AUDIO_RATE_HZ_8K, usbSound_txSamples)
+            != 0)) {
         audioPath_release(txAudioPath);
         txAudioPath = -1;
         usbSound_giveLoop();
@@ -405,7 +409,7 @@ void OpMode_FM::stopTxAudio()
 {
 #ifdef CONFIG_FM_TX_MCU
     if (mcuTx) {
-        audioLoop_stop();
+        audioLoop_stop(AUDIO_LOOP_FM_TX);
 #ifdef CONFIG_VOICE_RECORDER
         recorder_fmTxEnd();
 #endif

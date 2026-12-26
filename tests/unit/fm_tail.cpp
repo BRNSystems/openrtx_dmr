@@ -98,21 +98,21 @@ bool recorder_fmTxSamples(int16_t *, size_t)
 {
     return sending;
 }
-int audioLoop_start(pathId, pathId, uint32_t, audioLoopTap)
+int audioLoop_start(enum audioLoopUser, pathId, pathId, uint32_t, audioLoopTap)
 {
     loopRunning = true;
     return 0;
 }
-int audioLoop_startSource(pathId, uint32_t, audioLoopSource)
+int audioLoop_startSource(enum audioLoopUser, pathId, uint32_t, audioLoopSource)
 {
     loopRunning = true;
     return 0;
 }
-void audioLoop_stop()
+void audioLoop_stop(enum audioLoopUser)
 {
     loopRunning = false;
 }
-bool audioLoop_running()
+bool audioLoop_running(enum audioLoopUser)
 {
     return loopRunning;
 }

@@ -18,21 +18,27 @@ static std::vector<int16_t> finalSamples;
 static std::vector<int16_t> received;
 static bool running;
 
-int audioLoop_start(pathId, pathId, uint32_t, audioLoopTap callback)
+int audioLoop_start(enum audioLoopUser, pathId, pathId, uint32_t,
+                    audioLoopTap callback)
 {
     tap = callback;
     running = true;
     return 0;
 }
 
-void audioLoop_stop()
+void audioLoop_stop(enum audioLoopUser)
 {
     if (running && !finalSamples.empty())
         tap(finalSamples.data(), finalSamples.size());
     running = false;
 }
 
-bool audioLoop_running()
+bool audioLoop_running(enum audioLoopUser)
+{
+    return running;
+}
+
+bool audioLoop_busy()
 {
     return running;
 }
