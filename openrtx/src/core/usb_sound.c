@@ -198,9 +198,7 @@ static void startCapture(const long long now)
         return;
 
     // The ring and the loop follow the audio_rate setting as the stream starts
-    const uint32_t rate = (state.settings.audioRate == AUDIO_RATE_16K) ?
-                              AUDIO_RATE_HZ_16K :
-                              AUDIO_RATE_HZ_8K;
+    const uint32_t rate = audioRate_hzOf(state.settings.audioRate);
     usbSound_setRate(rate);
     if (audioLoop_start(path, -1, rate, take) != 0) {
         audioPath_release(path);

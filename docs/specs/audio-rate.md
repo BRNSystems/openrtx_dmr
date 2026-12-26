@@ -1,5 +1,11 @@
 # Audio rate
 
+Targets whose speaker is the HR_C6000 DAC (MD-UV3x0, DM-1701, CS7000,
+CS7000 Plus) play 8 kHz whatever the stream asks: they set
+`CONFIG_SPEAKER_RATE_MAX` to 8000, offer `audio_rate` 8 kHz only (also over
+a 16 kHz value saved before, `audioRate_hzOf()`), and hide it from the
+Recorder menu, so their files match what they play (user, 2026-12-26).
+
 Setting `audio_rate` (`[recorder]`): 8 kHz (default) or 16 kHz, for the WAV
 recordings and the USB sound card's recording stream.
 
@@ -24,7 +30,7 @@ the triangle 10 %. Limits in `tests/unit/audio_rate.cpp`.
 |---|---|
 | WAV recording (FM RX, mic memo) | `audio_rate` |
 | USB sound card, recording stream | `audio_rate`; 48 kHz on USB, each sample repeated 6 or 3 times by straight lines; ring, target and slack twice as large at 16 kHz |
-| WAV playback | the rate of the file's `fmt` chunk, 8 or 16 kHz; the stream runs at that rate |
+| WAV playback | the rate of the file's `fmt` chunk, 8 or 16 kHz; the stream runs at that rate, or at `CONFIG_SPEAKER_RATE_MAX` with each block decimated (low-pass) when the speaker is slower |
 | WAV file of another rate | refused: `-EPROTONOSUPPORT`, "Only 8/16 kHz" on the Recorder screen |
 | Codec2, AMBE+2 | 8 kHz |
 | FM TX (mic through the MCU, recording sent, PC audio) | 8 kHz, always |

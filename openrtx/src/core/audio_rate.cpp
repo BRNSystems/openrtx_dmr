@@ -10,6 +10,7 @@
 #include "core/audio_rate.h"
 #include "core/dsp.h"
 #include "core/fir.hpp"
+#include "core/settings.h"
 
 static constexpr size_t TAPS = 7;       ///< Taps of the widest window.
 static constexpr uint8_t RATIO_MAX = 4; ///< Widest window: 4 averaged twice.
@@ -44,6 +45,14 @@ struct audioDecimator {
     struct decimatorState boxcar; ///< State of the average.
     Fir<TAPS> fir;                ///< The triangular window.
 };
+
+uint32_t audioRate_hzOf(const uint8_t setting)
+{
+    const bool wide = (setting == AUDIO_RATE_16K)
+                   && (CONFIG_SPEAKER_RATE_MAX >= AUDIO_RATE_HZ_16K);
+
+    return wide ? AUDIO_RATE_HZ_16K : AUDIO_RATE_HZ_8K;
+}
 
 bool audioRate_supported(const uint32_t hz)
 {

@@ -83,7 +83,9 @@ const uint16_t ui_recorderSettings[] = {
     SETTING_REC_COMMIT,
     SETTING_REC_HANG,
     SETTING_REC_MIN_FREE,
+#if CONFIG_SPEAKER_RATE_MAX >= 16000
     SETTING_AUDIO_RATE,
+#endif
     SETTING_REC_WAV_FORMAT,
 };
 
