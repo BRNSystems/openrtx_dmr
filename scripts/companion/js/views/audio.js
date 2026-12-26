@@ -318,6 +318,8 @@ export function init(root, app) {
       // Firmware before 2026-12-26 has no speaker setting
       const spk = find('usb_sound_spk');
       if (spk) modeState.append(group('USB to speaker', spk, ['Off', 'On'], 'usb_sound_spk'));
+      const at48 = find('usb_sound_48k');
+      if (at48) modeState.append(group('USB at 48 kHz', at48, ['Off', 'On'], 'usb_sound_48k'));
     });
   }
 
