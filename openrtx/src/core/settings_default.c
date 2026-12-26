@@ -181,6 +181,7 @@ const settings_t default_settings =
     .txTimerEnd = 0,                    // TX timer only shown
     .pttToggle = 0,                     // PTT held to transmit
     .toneSearchTx = 0,                  // Tone search sets the RX tone only
+    .rogerBeep = 0,                     // No roger beep (ROGER_BEEP_OFF)
     .aprsDigi = APRS_DIGI_OFF,          // APRS digipeater off
     .sqlMode = SQL_MODE_RSSI,           // Squelch on signal strength
     .noiseSql = NOISE_SQL_LEVEL_DEFAULT, // Noise squelch level
