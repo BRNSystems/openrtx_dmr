@@ -373,9 +373,15 @@ static void formatRange(const struct settingInfo *info, char *out,
                      (uint32_t)info->max);
             break;
         case SETTING_STRING:
-            snprintf(out, size, "%s, up to %" PRId32 " characters",
-                     (info->flags & SETTING_DIGITS) ? "digits" : "text",
-                     info->max - 1);
+            if (info->min > 0)
+                snprintf(out, size,
+                         "%s, empty or %" PRId32 " to %" PRId32 " characters",
+                         (info->flags & SETTING_DIGITS) ? "digits" : "text",
+                         info->min, info->max - 1);
+            else
+                snprintf(out, size, "%s, up to %" PRId32 " characters",
+                         (info->flags & SETTING_DIGITS) ? "digits" : "text",
+                         info->max - 1);
             return;
         default:
             snprintf(out, size, "hex, %" PRId32 " bytes", info->max);

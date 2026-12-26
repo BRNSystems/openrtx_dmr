@@ -350,6 +350,11 @@ static const struct settingInfo table[SETTING_COUNT] = {
                              .flags = SETTING_DIGITS },
     [SETTING_TONE_SEARCH_KIND] = NUM("tone_search_kind", TONE_SEARCH_ALL,
                                      TONE_SEARCH_DCS),
+    [SETTING_PIN] = { .name = "pin",
+                      .min = SETTINGS_PIN_MIN,
+                      .max = FIELD_SIZE(pin),
+                      .type = SETTING_STRING,
+                      .flags = SETTING_DIGITS | SETTING_SECRET },
 };
 // clang-format on
 
@@ -1338,6 +1343,8 @@ static const uint8_t *fieldData(const settings_t *s, const uint16_t id)
             return (const uint8_t *)s->scanSkip;
         case SETTING_SELCALL_ID:
             return (const uint8_t *)s->selcallId;
+        case SETTING_PIN:
+            return (const uint8_t *)s->pin;
         default:
             return (const uint8_t *)&s->dualVfoB;
     }
@@ -1408,7 +1415,8 @@ int settings_setData(settings_t *s, const uint16_t id, const uint8_t *data,
         if (len != size)
             return -EINVAL;
     } else {
-        if (len >= size)
+        // A string with a minimum length may still be empty
+        if ((len >= size) || ((len > 0) && (len < (size_t)info->min)))
             return -EINVAL;
         const bool digits = (info->flags & SETTING_DIGITS) != 0;
         for (size_t i = 0; i < len; i++) {
@@ -1476,6 +1484,7 @@ static const struct {
     { "usb_", SECTION_STORAGE },   { "rec_", SECTION_RECORDER },  { "audio_", SECTION_RECORDER },
     { "key_", SECTION_UI },        { "theme", SECTION_UI },
     { "roger_", SECTION_FM },      { "selcall_", SECTION_FM },
+    { "pin", SECTION_UI },
 };
 
 uint8_t settings_section(const uint16_t id)

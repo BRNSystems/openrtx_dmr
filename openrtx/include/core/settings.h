@@ -72,6 +72,12 @@ enum toneTailTime {
 #define SCAN_LISTEN_SLOTS 5
 
 /**
+ * Digits of a power-on PIN (docs/specs/pin-lock.md); none is no PIN.
+ */
+#define SETTINGS_PIN_MIN 4
+#define SETTINGS_PIN_MAX 8
+
+/**
  * Tuning settings: limits, and defaults that keep today's behaviour
  * (docs/specs/settings-candidates.md). The microphone gains are those of the
  * MD-UV3x0 driver.
@@ -334,6 +340,7 @@ typedef struct
             selcallWhen    : 2,          // enum selcallWhen
             toneSearchKind : 2,          // enum toneSearchKind, tone_search.h
             _reservedSe1   : 2;
+    char    pin[SETTINGS_PIN_MAX + 1];   // Power-on PIN, empty when off
 }
 __attribute__((packed)) settings_t;
 

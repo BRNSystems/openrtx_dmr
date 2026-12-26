@@ -245,6 +245,7 @@ static const char *const NAMES[] = {
     "selcall_when",
     "selcall_id",
     "tone_search_kind",
+    "pin",
 };
 
 static bool isNumber(const struct settingInfo *info)
@@ -500,6 +501,17 @@ TEST_CASE("Settings table strings and bytes", "[settings]")
     REQUIRE(settings_setData(&s, SETTING_SELCALL_ID, badId, 5) == -EINVAL);
     REQUIRE(settings_setData(&s, SETTING_SELCALL_ID, id, 6) == -EINVAL);
     REQUIRE(strcmp(s.selcallId, "12345") == 0);
+
+    // A PIN is empty, or 4 to 8 digits
+    REQUIRE(s.pin[0] == '\0');
+    const uint8_t pin[] = "123456789";
+    REQUIRE(settings_setData(&s, SETTING_PIN, pin, 3) == -EINVAL);
+    REQUIRE(settings_setData(&s, SETTING_PIN, pin, 4) == 0);
+    REQUIRE(strcmp(s.pin, "1234") == 0);
+    REQUIRE(settings_setData(&s, SETTING_PIN, pin, 8) == 0);
+    REQUIRE(settings_setData(&s, SETTING_PIN, pin, 9) == -EINVAL);
+    REQUIRE(settings_setData(&s, SETTING_PIN, pin, 0) == 0);
+    REQUIRE(s.pin[0] == '\0');
 
     const uint8_t name[] = "Gate";
     REQUIRE(settings_setData(&s, SETTING_OOK2_NAME, name, 4) == 0);
