@@ -4242,6 +4242,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
         if ((event.type == EVENT_KBD) && !_ui_exitStandby(getTick())) {
             kbd_msg_t msg;
             msg.value = event.payload;
+#ifdef CONFIG_SCREENSHOT
+            // A screenshot shows nothing more than the screen does
+            if ((msg.keys & KEY_MONI) && _ui_screenshotKey(msg))
+                return;
+#endif
             _ui_pinLockKey(msg, sync_rtx);
         }
         return;
