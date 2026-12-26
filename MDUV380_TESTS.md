@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # MD-UV390 Plus: tests waiting on the radio
 
 Compiled 2026-12-26 from `MDUV380_PLAN.md`, `MDUV380_PROGRESS.md` and the
-specs. The radio runs `mduv3x0p` 5d97d203. Tick an item off (or move it to
+specs. The radio runs `mduv3x0p` 020b1ddd. Tick an item off (or move it to
 the plan's Done entry) when it has been run; note the result next to it.
 
 Done today without TX: the Messages menu pages, Settings > FM > Roger beep
@@ -63,6 +63,11 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
 8. DMR talker alias RX and colour-code finder (needs a DMR signal).
 9. KISS RX with Direwolf; APRS station list; GPX log while walking with
    GPS.
+9b. APRS on 144.800 with an outdoor antenna (RX only, no TX in APRS mode
+   unless a message is sent): Mic-E stations (Kenwood/Yaesu handhelds,
+   cars) show a position and "En Route 20kn 251 ..."; compare with
+   aprs.fi. Indoors on 2026-12-26 nothing was heard in 4 minutes, not
+   even plain positions: check the AFSK RX too.
 10. Help (# held on a settings entry), scope keys 2/5, F1 actions, GPS
     formats.
 11. USB sound card: `arecord -l`, record at 48 kHz, PC audio to the
