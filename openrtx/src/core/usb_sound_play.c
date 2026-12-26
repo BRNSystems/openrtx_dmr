@@ -6,7 +6,6 @@
 
 #include "core/usb_sound.h"
 
-#define DOWNSAMPLE (USB_SOUND_RATE / 8000) ///< USB samples per 8 kHz one.
 #define PLAY_TIMEOUT_FRAMES 50 ///< Frames without a packet: not playing.
 
 /*
@@ -24,6 +23,15 @@ static volatile bool resetWanted;    ///< Taken by the reader.
 static volatile uint32_t frame;      ///< USB frames, 1 ms each.
 static volatile uint32_t lastPacket; ///< Frame of the last packet.
 static volatile uint32_t lastLoud;   ///< Frame of the last loud packet.
+static uint8_t downsample = USB_SOUND_RATE_48K / 8000; ///< USB per 8 kHz.
+
+void usbSound_setPlayRate(const uint32_t hz)
+{
+    downsample = (uint8_t)(hz / 8000);
+    sum = 0;
+    count = 0;
+    resetWanted = true;
+}
 
 void usbSound_setPlaying(const bool on)
 {
@@ -60,14 +68,15 @@ void usbSound_received(const int16_t *samples, const size_t n)
             || (samples[i] < -USB_SOUND_VOX_LEVEL))
             lastLoud = frame;
 
-        // The average of six: a low-pass good enough for voice and modems
+        // At 48 kHz the average of six: a low-pass good enough for voice
+        // and modems
         sum += samples[i];
         count++;
-        if (count < DOWNSAMPLE)
+        if (count < downsample)
             continue;
 
         if ((h - tail) < USB_SOUND_RING) {
-            ring[h % USB_SOUND_RING] = (int16_t)(sum / DOWNSAMPLE);
+            ring[h % USB_SOUND_RING] = (int16_t)(sum / downsample);
             h++;
         }
         sum = 0;

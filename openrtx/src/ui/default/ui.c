@@ -657,6 +657,7 @@ const char* settings_fm_items[] =
     "USB sound",
     "USB TX",
     "USB spk",
+    "USB 48k",
 #endif
 };
 
@@ -2116,6 +2117,9 @@ static void _ui_stepTuning(const enum tuningSetting id, const int8_t dir)
             break;
         case TUNE_USB_SPK:
             s->usbSoundSpk = _ui_stepClamp(s->usbSoundSpk, dir, 0, 1);
+            break;
+        case TUNE_USB_48K:
+            s->usbSound48k = _ui_stepClamp(s->usbSound48k, dir, 0, 1);
             break;
     }
 }
@@ -6831,6 +6835,9 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             break;
                         case FM_USB_SPK:
                             _ui_editTuning(TUNE_USB_SPK, msg, sync_rtx);
+                            break;
+                        case FM_USB_48K:
+                            _ui_editTuning(TUNE_USB_48K, msg, sync_rtx);
                             break;
 #endif
 #ifdef CONFIG_RSSI_CAL

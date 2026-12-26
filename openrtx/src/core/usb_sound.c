@@ -15,7 +15,6 @@
 #include "rtx/rtx.h"
 #include <pthread.h>
 
-#define PACKET (USB_SOUND_RATE / 1000)   ///< Samples of a 1 ms packet.
 #define RETRY_MS 500 ///< Wait before trying to open the audio loop again.
 #define SPK_RETRY_MS 2000 ///< Wait before asking for the speaker again.
 
@@ -35,6 +34,8 @@ static uint8_t frac; ///< Position between ring[tail] and the next.
 static bool filled;  ///< Up to the target once since the last reset.
 static volatile bool resetWanted; ///< Taken by the reader, which owns tail.
 static volatile bool streaming;
+static volatile uint32_t usbHz = USB_SOUND_RATE_48K; ///< Shown rate, IN.
+static size_t packet = USB_SOUND_RATE_48K / 1000;    ///< Samples of 1 ms.
 
 /*
  * The recording stream's hold on the audio loop, shared by the device
@@ -104,17 +105,37 @@ static size_t packetLength(const uint32_t fill)
     const uint32_t slack = USB_SOUND_SLACK * mult;
 
     if (fill > (target + slack))
-        return PACKET + 1;
+        return packet + 1;
     if (fill < (target - slack))
-        return PACKET - 1;
-    return PACKET;
+        return packet - 1;
+    return packet;
 }
 
 static size_t silence(int16_t *out)
 {
-    for (size_t i = 0; i < PACKET; i++)
+    for (size_t i = 0; i < packet; i++)
         out[i] = 0;
-    return PACKET;
+    return packet;
+}
+
+uint32_t usbSound_inHz(void)
+{
+    if (state.settings.usbSound48k)
+        return USB_SOUND_RATE_48K;
+
+    return audioRate_hzOf(state.settings.audioRate);
+}
+
+uint32_t usbSound_outHz(void)
+{
+    return state.settings.usbSound48k ? USB_SOUND_RATE_48K : AUDIO_RATE_HZ_8K;
+}
+
+void usbSound_setUsbRates(const uint32_t inHz, const uint32_t outHz)
+{
+    usbHz = inHz;
+    resetWanted = true;
+    usbSound_setPlayRate(outHz);
 }
 
 size_t usbSound_packet(int16_t *out)
@@ -122,13 +143,17 @@ size_t usbSound_packet(int16_t *out)
     if (resetWanted) {
         resetWanted = false;
         mult = wantMult;
+        packet = usbHz / 1000;
         tail = head;
         frac = 0;
         filled = false;
     }
 
     const uint32_t size = USB_SOUND_RING * mult;
-    const uint32_t upsample = USB_SOUND_RATE / (AUDIO_RATE_HZ_8K * mult);
+    // Samples per ring sample: 1 at the capture rate; never 0, should the
+    // capture rate outrun the shown one until the card is shown again
+    const uint32_t ratio = usbHz / (AUDIO_RATE_HZ_8K * mult);
+    const uint32_t upsample = (ratio != 0) ? ratio : 1;
     const uint32_t fill = head - tail;
 
     if ((filled == false) && (fill >= (USB_SOUND_TARGET * mult)))

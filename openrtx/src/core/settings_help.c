@@ -781,6 +781,15 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                 "takes the speaker over; nothing plays "
                                 "during TX.",
                                 "Off|On"),
+    [SETTING_USB_SOUND_48K] = H(FM "USB 48k",
+                                "The USB sound card runs at the rate "
+                                "the audio runs at, 8 kHz here (or the "
+                                "recorder's rate), so the radio "
+                                "resamples nothing. 48k shows 48 kHz "
+                                "both ways, for PC software that will "
+                                "not take another rate. A change "
+                                "reconnects the USB port.",
+                                "Off|On"),
     [SETTING_REC_WAV_FORMAT] = H(RC "WAV format",
                                  "How WAV recordings store the sound. "
                                  "16-bit is full quality; ADPCM is a "

@@ -205,6 +205,16 @@ LINE_CODING linecoding =
 /* Header with two streaming interfaces, and two pairs of terminals */
 #define AUDIO_AC_LENGTH      (10 + 12 + 9 + 12 + 9)
 
+/*
+ * A sample rate as USB audio writes it, three bytes little-endian.
+ */
+static void putRate(uint8_t *p, const uint32_t hz)
+{
+    p[0] = (uint8_t)(hz);
+    p[1] = (uint8_t)(hz >> 8);
+    p[2] = (uint8_t)(hz >> 16);
+}
+
 /* Interface association of the serial port, for Windows (IAD ECN) */
 static const uint8_t cdcAssociation[] =
 {
@@ -243,10 +253,9 @@ static uint8_t audioDesc[] =
     0x01, 0x02, 0x00, 0x00,
     /* General: linked to terminal 2, 1 frame of delay, PCM */
     0x07, 0x24, 0x01, 0x02, 0x01, 0x01, 0x00,
-    /* Type I format: mono, 2 bytes, 16 bits, one rate: 48000 */
-    0x0B, 0x24, 0x02, 0x01, 0x01, 0x02, 0x10, 0x01,
-    (uint8_t)(USB_SOUND_RATE), (uint8_t)(USB_SOUND_RATE >> 8),
-    (uint8_t)(USB_SOUND_RATE >> 16),
+    /* Type I format: mono, 2 bytes, 16 bits, one rate, filled in at
+       enumeration */
+    0x0B, 0x24, 0x02, 0x01, 0x01, 0x02, 0x10, 0x01, 0x00, 0x00, 0x00,
     /* Isochronous IN endpoint, asynchronous, every frame */
     0x09, USB_ENDPOINT_DESCRIPTOR_TYPE, AUDIO_IN_EP, 0x05,
     LOBYTE(AUDIO_PACKET_BYTES), HIBYTE(AUDIO_PACKET_BYTES), 0x01, 0x00, 0x00,
@@ -261,10 +270,9 @@ static uint8_t audioDesc[] =
     0x01, 0x02, 0x00, 0x00,
     /* General: linked to terminal 3, 1 frame of delay, PCM */
     0x07, 0x24, 0x01, 0x03, 0x01, 0x01, 0x00,
-    /* Type I format: mono, 2 bytes, 16 bits, one rate: 48000 */
-    0x0B, 0x24, 0x02, 0x01, 0x01, 0x02, 0x10, 0x01,
-    (uint8_t)(USB_SOUND_RATE), (uint8_t)(USB_SOUND_RATE >> 8),
-    (uint8_t)(USB_SOUND_RATE >> 16),
+    /* Type I format: mono, 2 bytes, 16 bits, one rate, filled in at
+       enumeration */
+    0x0B, 0x24, 0x02, 0x01, 0x01, 0x02, 0x10, 0x01, 0x00, 0x00, 0x00,
     /* Isochronous OUT endpoint, adaptive: the ring takes up the drift */
     0x09, USB_ENDPOINT_DESCRIPTOR_TYPE, AUDIO_OUT_EP, 0x09,
     LOBYTE(AUDIO_PACKET_BYTES), HIBYTE(AUDIO_PACKET_BYTES), 0x01, 0x00, 0x00,
@@ -273,6 +281,13 @@ static uint8_t audioDesc[] =
 };
 
 #define AUDIO_TERMINAL_TYPE_OFS (8 + 9 + 10 + 4)
+/* tSamFreq of the recording stream: the control interface, the streaming
+   interface's two alternates and general descriptor, then 8 bytes into
+   the format (USB Audio Formats 1.0, 2.2.5) */
+#define AUDIO_IN_RATE_OFS (8 + 9 + AUDIO_AC_LENGTH + 9 + 9 + 7 + 8)
+/* tSamFreq of the playback stream: past the recording stream's rate, its
+   endpoints, then the playback interface the same way */
+#define AUDIO_OUT_RATE_OFS (AUDIO_IN_RATE_OFS + 3 + 9 + 7 + 9 + 9 + 7 + 8)
 #define COMPOSITE_CFG_SIZE (USB_CDC_CONFIG_DESC_SIZ + sizeof(cdcAssociation) \
                             + sizeof(audioDesc))
 
@@ -287,6 +302,8 @@ static uint8_t audioCtl[4];     /* Data of audio class requests */
 static bool audioArmed;         /* A packet waits for its frame */
 static bool composite;          /* The sound card is in the configuration */
 static bool shownMic;           /* Its terminal is the microphone */
+static uint32_t shownInHz;      /* Rate of its recording stream */
+static uint32_t shownOutHz;     /* Rate of its playback stream */
 
 static bool audioRequest(void *pdev, USB_SETUP_REQ *req);
 static void audioSend(void *pdev);
@@ -688,6 +705,13 @@ static uint8_t  *USBD_cdc_GetCfgDesc (uint8_t speed, uint16_t *length)
         audioDesc[AUDIO_TERMINAL_TYPE_OFS] = LOBYTE(type);
         audioDesc[AUDIO_TERMINAL_TYPE_OFS + 1] = HIBYTE(type);
 
+        // The rates the audio runs at, so neither side resamples
+        shownInHz = usbSound_inHz();
+        shownOutHz = usbSound_outHz();
+        putRate(&audioDesc[AUDIO_IN_RATE_OFS], shownInHz);
+        putRate(&audioDesc[AUDIO_OUT_RATE_OFS], shownOutHz);
+        usbSound_setUsbRates(shownInHz, shownOutHz);
+
         memcpy(p, usbd_cdc_CfgDesc, 9);
         p[2] = LOBYTE(COMPOSITE_CFG_SIZE);
         p[3] = HIBYTE(COMPOSITE_CFG_SIZE);
@@ -754,9 +778,9 @@ static bool audioRequest(void *pdev, USB_SETUP_REQ *req)
             return true;
         if (req->bmRequest & 0x80)
         {
-            audioCtl[0] = (uint8_t)(USB_SOUND_RATE);
-            audioCtl[1] = (uint8_t)(USB_SOUND_RATE >> 8);
-            audioCtl[2] = (uint8_t)(USB_SOUND_RATE >> 16);
+            const bool play = (index == AUDIO_OUT_EP)
+                           || (toInterface && (index == AUDIO_ITF_PLAY));
+            putRate(audioCtl, play ? shownOutHz : shownInHz);
             audioCtl[3] = 0;
             USBD_CtlSendData(pdev, audioCtl, len);
         }
@@ -816,7 +840,10 @@ void usbSound_refresh(void)
         return;
 
     const bool enabled = usbSound_enabled();
-    if ((enabled == composite) && ((!enabled) || (usbSound_mic() == shownMic)))
+    const bool same = (usbSound_mic() == shownMic)
+                   && (usbSound_inHz() == shownInHz)
+                   && (usbSound_outHz() == shownOutHz);
+    if ((enabled == composite) && ((!enabled) || same))
         return;
 
     // Not in the middle of a serial port packet, and long enough for the

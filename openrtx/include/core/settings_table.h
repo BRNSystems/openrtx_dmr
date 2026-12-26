@@ -298,6 +298,7 @@ enum settingId {
     SETTING_SSTV_TX_MODE,
     SETTING_REC_WAV_FORMAT,
     SETTING_USB_SOUND_SPK,
+    SETTING_USB_SOUND_48K,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

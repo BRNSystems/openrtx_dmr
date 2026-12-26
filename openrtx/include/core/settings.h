@@ -291,7 +291,8 @@ typedef struct
     uint8_t usbSound       : 2,          // enum usbSound, USB sound card
             usbSoundTx     : 2,          // enum usbSoundTx, PC's audio TX
             usbSoundSpk    : 1,          // PC's audio to the speaker in RX
-            _reservedUs1   : 3;
+            usbSound48k    : 1,          // Card at 48 kHz, not the audio's
+            _reservedUs1   : 2;
     uint8_t totAlert       : 2,          // enum totAlert, TX timer beep
             txTimerEnd     : 1,          // The TX timer ends an FM over
             pttToggle      : 1,          // FM: a short PTT press latches TX
