@@ -27,6 +27,7 @@ extern "C" {
 #define AUDIO_BLOCK_MS 20           ///< Length of a loop block.
 #define AUDIO_BLOCK_SAMPLES_MAX 320 ///< Samples of a block at 16 kHz.
 #define AUDIO_OUT_HZ 48000          ///< Rate of the output stream.
+#define AUDIO_SPK_HZ 8000           ///< Rate of a speaker output stream.
 
 /**
  * @param hz: a sample rate.

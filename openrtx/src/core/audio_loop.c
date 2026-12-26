@@ -25,8 +25,6 @@
 #define CONFIG_MIC_OVERSAMPLE 1
 #endif
 
-/// Output samples of both halves: 20 ms at 48 kHz, whatever the loop rate.
-#define OUT_SAMPLES ((AUDIO_OUT_HZ / 1000) * AUDIO_BLOCK_MS * 2)
 
 /**
  * The loop, on the heap while it runs.
@@ -37,14 +35,18 @@ struct loop {
     audioLoopSource source;         ///< Block producer, without input.
     stream_sample_t *out;           ///< Double-buffered output, or NULL.
     struct audioDecimator *dec;     ///< Input stream to loop rate.
+    int16_t *src;                   ///< Block of the source, duplex.
     size_t block;                   ///< Samples of a block.
     size_t inSamples;               ///< Samples of both input halves.
+    size_t outSamples;              ///< Samples of both output halves.
     uint32_t rate;                  ///< Loop rate, Hz.
     uint32_t inRate;                ///< Input stream rate, Hz.
     pathId inPath;                  ///< Input path, negative for none.
     pathId outPath;                 ///< Output path, negative for none.
+    pathId wantOut;                 ///< Output asked for, duplex.
     int16_t last;                   ///< Last sample written out.
     uint8_t steps;                  ///< Output samples per loop sample.
+    bool duplex;                    ///< The output comes and goes.
     bool stop;                      ///< Stop asked.
     stream_sample_t in[];           ///< Double-buffered input stream.
 };
@@ -109,10 +111,95 @@ static void writeOut(const streamId id, const int16_t *samples,
     outputStream_sync(id, true);
 }
 
+/*
+ * The speaker takes the rate every decoder feeds it, the transmitter the
+ * rate of the PWM.
+ */
+static uint32_t outputHz(const pathId out)
+{
+    return (audioPath_getInfo(out).sink == SINK_SPK) ? AUDIO_SPK_HZ :
+                                                       AUDIO_OUT_HZ;
+}
+
+/*
+ * Both halves of the output stream of a rate: 20 ms each.
+ */
+static size_t outputSamples(const uint32_t hz)
+{
+    return (hz / 1000) * AUDIO_BLOCK_MS * 2;
+}
+
+/*
+ * Start the output stream on lp->outPath, its buffer allocated if it is
+ * not yet; blocks of blockHz samples are raised to the output rate.
+ */
+static streamId openOutput(const uint32_t blockHz)
+{
+    const uint32_t hz = outputHz(lp->outPath);
+    const size_t samples = outputSamples(hz);
+
+    // A duplex output of another rate than the last one
+    if ((lp->out != NULL) && (samples != lp->outSamples)) {
+        free(lp->out);
+        lp->out = NULL;
+    }
+
+    lp->outSamples = samples;
+    lp->steps = (uint8_t)(hz / blockHz);
+    if (lp->out == NULL)
+        lp->out = calloc(samples, sizeof(stream_sample_t));
+    if (lp->out == NULL)
+        return -1;
+
+    const streamId id = audioStream_start(lp->outPath, lp->out, samples, hz,
+                                          STREAM_OUTPUT | BUF_CIRC_DOUBLE);
+    trace_event("loop out p%d s%d", (int)lp->outPath, (int)id);
+    // Fill the idle half from the start, as the Codec2 decoder does
+    if (id >= 0)
+        outputStream_sync(id, false);
+
+    return id;
+}
+
+/*
+ * Duplex: follow the output asked for and the state of its path, and
+ * write the source's block to it. Returns the output stream, negative
+ * while there is none.
+ */
+static streamId duplexOut(streamId id)
+{
+    const pathId want = __atomic_load_n(&lp->wantOut, __ATOMIC_ACQUIRE);
+    const bool open = (want >= 0) && (audioPath_getStatus(want) == PATH_OPEN);
+
+    if ((id >= 0) && (!open || (want != lp->outPath))) {
+        audioStream_terminate(id);
+        id = -1;
+    }
+    if (!open)
+        return -1;
+
+    if (id < 0) {
+        lp->outPath = want;
+        id = openOutput(AUDIO_RATE_HZ_8K);
+        if (id < 0)
+            return -1;
+    }
+
+    lp->source(lp->src, AUDIO_LOOP_SAMPLES);
+    writeOut(id, lp->src, AUDIO_LOOP_SAMPLES);
+    return id;
+}
+
+/*
+ * The loop goes on while its paths are open; a duplex loop's output may
+ * close and open again.
+ */
 static bool pathsOpen(void)
 {
     if ((lp->inPath >= 0) && (audioPath_getStatus(lp->inPath) != PATH_OPEN))
         return false;
+    if (lp->duplex)
+        return true;
 
     return (lp->outPath < 0) || (audioPath_getStatus(lp->outPath) == PATH_OPEN);
 }
@@ -137,12 +224,8 @@ static void *sourceThread(void *arg)
     (void)arg;
     memprof_registerThread("audio loop");
 
-    const streamId outId = audioStream_start(lp->outPath, lp->out, OUT_SAMPLES,
-                                             AUDIO_OUT_HZ,
-                                             STREAM_OUTPUT | BUF_CIRC_DOUBLE);
-    trace_event("loop src out %d", (int)outId);
+    const streamId outId = openOutput(lp->rate);
     if (outId >= 0) {
-        outputStream_sync(outId, false);
         runSource(outId);
         // Let the last blocks play out
         audioStream_stop(outId);
@@ -168,14 +251,10 @@ static void *loopThread(void *arg)
     if (inId < 0)
         goto exit;
 
-    if (lp->out != NULL) {
-        outId = audioStream_start(lp->outPath, lp->out, OUT_SAMPLES, AUDIO_OUT_HZ,
-                                  STREAM_OUTPUT | BUF_CIRC_DOUBLE);
-        trace_event("loop out p%d s%d", (int)lp->outPath, (int)outId);
+    if (!lp->duplex && (lp->outPath >= 0)) {
+        outId = openOutput(lp->rate);
         if (outId < 0)
             goto stopInput;
-        // Fill the idle half from the start, as the Codec2 decoder does
-        outputStream_sync(outId, false);
     }
 
     dsp_resetState(dc);
@@ -195,7 +274,9 @@ static void *loopThread(void *arg)
         peak = peakOf(audio.data, count);
         if (lp->tap != NULL)
             lp->tap(audio.data, count);
-        if (outId >= 0)
+        if (lp->duplex)
+            outId = duplexOut(outId);
+        else if (outId >= 0)
             writeOut(outId, audio.data, count);
     }
 
@@ -225,7 +306,8 @@ static void release(void)
  * Allocate the loop and start its thread.
  */
 static int startThread(const pathId in, const pathId out, const uint32_t rate,
-                       const audioLoopTap tap, const audioLoopSource source)
+                       const audioLoopTap tap, const audioLoopSource source,
+                       const bool duplex)
 {
     pthread_attr_t attr;
 
@@ -239,16 +321,24 @@ static int startThread(const pathId in, const pathId out, const uint32_t rate,
     // Both halves of the input stream; the source's block is one half
     size_t inSamples = (in >= 0) ? ((inRate / 1000) * AUDIO_BLOCK_MS * 2)
                                  : block;
+    // The output is raised by a whole factor: never below the block rate
+    const uint32_t blockHz = duplex ? AUDIO_RATE_HZ_8K : rate;
+    if ((out >= 0) && ((outputHz(out) % blockHz) != 0))
+        return -EINVAL;
+    const size_t srcSamples = duplex ? AUDIO_LOOP_SAMPLES : 0;
 
-    lp = calloc(1, sizeof(*lp) + (inSamples * sizeof(stream_sample_t)));
+    lp = calloc(1, sizeof(*lp)
+                       + ((inSamples + srcSamples) * sizeof(stream_sample_t)));
     if (lp == NULL)
         return -ENOMEM;
 
+    lp->src = duplex ? (lp->in + inSamples) : NULL;
+    lp->duplex = duplex;
+    lp->wantOut = -1;
     lp->block = block;
     lp->inSamples = inSamples;
     lp->rate = rate;
     lp->inRate = inRate;
-    lp->steps = (uint8_t)(AUDIO_OUT_HZ / rate);
     if (in >= 0) {
         lp->dec = audioDecimator_create(rate, CONFIG_MIC_OVERSAMPLE);
         if (lp->dec == NULL) {
@@ -258,7 +348,8 @@ static int startThread(const pathId in, const pathId out, const uint32_t rate,
     }
 
     if (out >= 0) {
-        lp->out = calloc(OUT_SAMPLES, sizeof(stream_sample_t));
+        lp->outSamples = outputSamples(outputHz(out));
+        lp->out = calloc(lp->outSamples, sizeof(stream_sample_t));
         if (lp->out == NULL) {
             release();
             return -ENOMEM;
@@ -296,7 +387,7 @@ int audioLoop_start(const enum audioLoopUser who, const pathId in,
                     const pathId out, const uint32_t rate, audioLoopTap tap)
 {
     pthread_mutex_lock(&lock);
-    const int ret = startThread(in, out, rate, tap, NULL);
+    const int ret = startThread(in, out, rate, tap, NULL, false);
     if (ret == 0)
         user = who;
     pthread_mutex_unlock(&lock);
@@ -308,12 +399,33 @@ int audioLoop_startSource(const enum audioLoopUser who, const pathId out,
                           const uint32_t rate, audioLoopSource source)
 {
     pthread_mutex_lock(&lock);
-    const int ret = startThread(-1, out, rate, NULL, source);
+    const int ret = startThread(-1, out, rate, NULL, source, false);
     if (ret == 0)
         user = who;
     pthread_mutex_unlock(&lock);
 
     return ret;
+}
+
+int audioLoop_startDuplex(const enum audioLoopUser who, const pathId in,
+                          const uint32_t rate, audioLoopTap tap,
+                          audioLoopSource source)
+{
+    pthread_mutex_lock(&lock);
+    const int ret = startThread(in, -1, rate, tap, source, true);
+    if (ret == 0)
+        user = who;
+    pthread_mutex_unlock(&lock);
+
+    return ret;
+}
+
+void audioLoop_setOutput(const enum audioLoopUser who, const pathId out)
+{
+    pthread_mutex_lock(&lock);
+    if (held && (user == who) && lp->duplex)
+        __atomic_store_n(&lp->wantOut, out, __ATOMIC_RELEASE);
+    pthread_mutex_unlock(&lock);
 }
 
 void audioLoop_stop(const enum audioLoopUser who)
