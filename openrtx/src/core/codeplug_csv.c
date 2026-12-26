@@ -9,11 +9,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include "core/channel_text.h"
 #include "core/codeplug_csv.h"
 #include "core/config_file.h"
 #include "core/crc.h"
 #include "core/csv.h"
+#include "core/log.h"
 #include "core/utils.h"
 #include "interfaces/cps_io.h"
 #include "rtx/rtx.h"
@@ -381,19 +383,27 @@ static const char *columnName(const uint8_t kind, const size_t col)
     }
 }
 
+/*
+ * Keywords and column names in any case.
+ */
+static bool equals(const char *text, const char *word)
+{
+    return strcasecmp(text, word) == 0;
+}
+
 static int parseHeader(struct importer *im, const int count)
 {
     bool number = false;
 
     for (int i = 0; i < count; i++) {
         im->map[i] = -2;
-        if (strcmp(im->fields[i], "number") == 0) {
+        if (equals(im->fields[i], "number")) {
             im->map[i] = -1;
             number = true;
             continue;
         }
         for (size_t c = 0; c < columnCount(im->kind); c++) {
-            if (strcmp(im->fields[i], columnName(im->kind, c)) == 0)
+            if (equals(im->fields[i], columnName(im->kind, c)))
                 im->map[i] = (int8_t)c;
         }
     }
@@ -403,11 +413,6 @@ static int parseHeader(struct importer *im, const int count)
 
     im->columns = (uint8_t)count;
     return 1;
-}
-
-static bool equals(const char *text, const char *word)
-{
-    return strcmp(text, word) == 0;
 }
 
 static int parseUnsigned(const char *text, const uint32_t max, uint32_t *out)
@@ -524,8 +529,12 @@ static int applyFields(struct importer *im, const int count, void *record)
                     continue;
                 ret = contactField(ct, col, text);
             }
-            if (ret < 0)
+            if (ret < 0) {
+                log_write(LOG_LEVEL_WARN, "config", "%s: %s '%s' refused",
+                          names[im->kind], columnName(im->kind, (size_t)col),
+                          text);
                 return ret;
+            }
         }
     }
 

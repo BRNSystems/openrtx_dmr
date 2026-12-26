@@ -9,6 +9,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include "core/channel_text.h"
 #include "core/dcs.h"
 #include "core/utils.h"
@@ -253,9 +254,12 @@ static int parseText(char *field, const char *value, const size_t len)
     return 0;
 }
 
+/*
+ * Keywords in any case: "FM" is "fm", "Off" is "off".
+ */
 static bool equals(const char *value, const size_t len, const char *word)
 {
-    return (strlen(word) == len) && (strncmp(value, word, len) == 0);
+    return (strlen(word) == len) && (strncasecmp(value, word, len) == 0);
 }
 
 /*

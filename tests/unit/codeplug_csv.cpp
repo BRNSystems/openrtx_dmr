@@ -23,6 +23,7 @@ extern "C" {
 }
 #include "core/codeplug_csv.h"
 #include "core/csv.h"
+#include "core/dcs.h"
 #include "core/fs.h"
 
 /*
@@ -221,6 +222,38 @@ TEST_CASE("Codeplug import", "[csv][cps]")
         REQUIRE(cps_readChannel(&ch, 2) == 0);
         REQUIRE(std::string(ch.name) == "Repeater, DMR");
         REQUIRE(ch.dmr.dmr_timeslot == 2);
+    }
+
+    SECTION("Keywords in any case")
+    {
+        writeText(CODEPLUG_CSV_CHANNELS,
+                  "Number,Name,Mode,RX_hz,rx_tone,bandwidth_khz\r\n"
+                  "1,Home,FM,145500000,Off,25\r\n"
+                  "2,Tone,Fm,145600000,d023n,12.5\r\n");
+        writeText(CODEPLUG_CSV_CONTACTS, "number,name,mode,dmr_id,call_type\n"
+                                         "1,TG 91,DMR,91,Group\n");
+        struct textReport report;
+        REQUIRE(codeplugCsv_import(CODEPLUG_CSV_FILE_CHANNELS
+                                       | CODEPLUG_CSV_FILE_CONTACTS,
+                                   false, &report)
+                == 0);
+        REQUIRE(report.skipped == 0);
+        REQUIRE(report.applied == 3);
+
+        channel_t ch;
+        REQUIRE(cps_readChannel(&ch, 0) == 0);
+        REQUIRE(ch.mode == OPMODE_FM);
+        REQUIRE(ch.rx_frequency == 145500000);
+        REQUIRE(ch.fm.rxToneEn == 0);
+        REQUIRE(cps_readChannel(&ch, 1) == 0);
+        REQUIRE(ch.mode == OPMODE_FM);
+        REQUIRE(ch.fm.rxToneEn == 1);
+        REQUIRE(ch.fm.rxToneType == TONE_DCS);
+
+        contact_t ct;
+        REQUIRE(cps_readContact(&ct, 0) == 0);
+        REQUIRE(ct.mode == OPMODE_DMR);
+        REQUIRE(ct.info.dmr.contactType == 0);
     }
 
     SECTION("Mirror and merge")
