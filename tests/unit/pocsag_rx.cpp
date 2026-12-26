@@ -141,3 +141,40 @@ TEST_CASE("POCSAG page log keeps the newest pages", "[pocsag]")
     REQUIRE(page.ric == 3U);
     REQUIRE(!pocsagRx_getPage(POCSAG_RX_LOG_SIZE, &page));
 }
+
+TEST_CASE("POCSAG pages go to their file once", "[pocsag]")
+{
+    struct pocsagPage page = {};
+
+    freshVolume();
+    REQUIRE(pocsagRx_init() == 0);
+    REQUIRE(pocsagRx_savePages() == 0); // What earlier tests logged
+
+    page.ric = 8U;
+    page.function = 3U;
+    page.time.year = 26;
+    page.time.month = 12;
+    page.time.date = 26;
+    page.time.hour = 9;
+    page.time.minute = 5;
+    page.time.second = 7;
+    strcpy(page.text, "Call, \"now\"");
+    pocsagRx_logPage(&page);
+    REQUIRE(pocsagRx_savePages() == 0);
+    REQUIRE(pocsagRx_savePages() == 0); // Nothing new: nothing written
+
+    page.ric = 2000U;
+    strcpy(page.text, "Two");
+    pocsagRx_logPage(&page);
+    REQUIRE(pocsagRx_savePages() == 0);
+
+    struct fsFile *file;
+    char buf[256] = {};
+    REQUIRE(fs_open(&file, POCSAG_PAGES_FILE, FS_O_READ) == 0);
+    REQUIRE(fs_read(file, buf, sizeof(buf) - 1) > 0);
+    REQUIRE(fs_close(file) == 0);
+    REQUIRE(std::string(buf)
+            == "date,time,ric,name,function,text\n"
+               "2026-12-26,09:05:07,8,,3,\"Call, \"\"now\"\"\"\n"
+               "2026-12-26,09:05:07,2000,,3,Two\n");
+}
