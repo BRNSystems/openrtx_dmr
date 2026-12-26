@@ -20,12 +20,14 @@ games last.
      fly), .c2/.amb in FM; sfr parrot repeater (4a)
   5. ip-over-dmr (6b), stages 1-4
   6. open pieces: DCS search, roger beep, 5-tone, MDC1200; KISS over USB,
-     Mic-E; scope listen on capture, scan lists; volume lock, PIN,
-     blackout, canned messages; help for scope/recorder, read aloud;
+     Mic-E; scope listen on capture, scan lists; PIN, blackout (no free
+     F1 action value: keyF1 fields are 4 bits, all 16 used); read aloud;
      codeplug M17 fields, RX group/scan list contents, zone side B; OOK
-     preset frequency column, POCSAG pages to a file; config export at
-     first start; recorder level bar; SSTV mode cuts PC audio with a
-     notice
+     preset frequency column; SSTV mode cuts PC audio with a notice
+  - volume: asked the user (2026-12-26) whether the low half of the
+    knob is reversed: setDacGain writes negative gains as two's
+    complement low bits beside a sign bit; the translated datasheet
+    omits the codec registers
   7. games (12), then a bug hunt over the whole tree
 - 16 kHz: settled (2026-12-26, user): the MD-UV3x0, DM-1701 and CS7000s
   play the speaker through the HR_C6000 DAC at 8 kHz, so they record and
@@ -45,6 +47,17 @@ games last.
 - later: MMDVM hotspot, scrambler, QR code, satellites
 
 ## Done (merged onto mduv3x0p)
+- msg-menu-pages: Messages menu is New Message, Inbox, Contacts, SSTV,
+  Settings; SSTV rows and the message settings (with Clear Inbox) on
+  their own pages, Esc back a page (user: "message ui is too cluttered")
+- volume-lock (fb733a44): Accessibility > Volume lock keeps the knob's
+  volume (volume_lock 0 knob, 1-255 level; new settings byte at the end)
+- help-scope-rec: scope and recorder keys in Menu > Help
+- rec-level: level bar on the recorder screen while recording a WAV
+- pocsag-save: pages appended to /pocsag/pages.csv (POCSAG > Save
+  pages, on by default), from the device thread outside RX/TX
+- config-first: /config CSVs exported at the first boot with a volume
+- canned messages: already there as quick texts (/msg/quick.txt)
 - usb-rate (8f1e7781): the USB sound card shows the rate the audio runs
   at, 8 kHz both ways here, so the radio resamples nothing; FM > USB 48k
   (usb_sound_48k) brings back 48 kHz. Radio: 5 s capture = 80000 bytes,
