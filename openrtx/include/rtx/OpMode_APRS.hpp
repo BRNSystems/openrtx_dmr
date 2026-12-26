@@ -48,6 +48,7 @@ private:
     bool startRx();
     void updateRx(rtxStatus_t *const status);
     void reportStation(rtxStatus_t *const status,
+                       const struct ax25_address *destination,
                        const struct ax25_address *source,
                        const uint8_t *information, size_t length);
     void receiveMessage(rtxStatus_t *const status,
