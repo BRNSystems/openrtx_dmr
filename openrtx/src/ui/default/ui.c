@@ -639,6 +639,7 @@ const char* settings_fm_items[] =
     "CTCSS En.",
 #ifdef CONFIG_TONE_SEARCH
     "Tone search",
+    "Search for",
     "Search sets",
 #endif
 #ifdef CONFIG_TONE_TAIL
@@ -2101,6 +2102,11 @@ static void _ui_stepTuning(const enum tuningSetting id, const int8_t dir)
             break;
         case TUNE_TONE_TAIL_DCS:
             s->toneTailDcs = !s->toneTailDcs;
+            break;
+        case TUNE_TONE_SEARCH_KIND:
+            s->toneSearchKind = _ui_stepClamp(s->toneSearchKind, dir,
+                                              TONE_SEARCH_ALL,
+                                              TONE_SEARCH_DCS);
             break;
         case TUNE_ROGER_BEEP:
             s->rogerBeep = _ui_stepClamp(s->rogerBeep, dir, ROGER_BEEP_OFF,
@@ -6898,6 +6904,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #ifdef CONFIG_TONE_SEARCH
                         case FM_TONE_SEARCH:
                             ui_state.edit_mode = false;
+                            break;
+                        case FM_TONE_SEARCH_KIND:
+                            _ui_editTuning(TUNE_TONE_SEARCH_KIND, msg,
+                                           sync_rtx);
                             break;
                         case FM_TONE_SEARCH_TX:
                             if (msg.keys & KEY_ENTER)

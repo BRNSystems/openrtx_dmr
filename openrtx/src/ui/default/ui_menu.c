@@ -129,6 +129,18 @@ static void _ui_getTuningValue(char *buf, const uint8_t max_len,
                       (s->toneTailDcs == TONE_TAIL_DCS_NO_CODE) ? "No code"
                                                                 : "Turn-off");
             return;
+        case TUNE_TONE_SEARCH_KIND: {
+            static const char *const kinds[TONE_SEARCH_KINDS] = {
+                "CTCSS+DCS",
+                "CTCSS",
+                "DCS",
+            };
+            sniprintf(buf, max_len, "%s",
+                      kinds[(s->toneSearchKind < TONE_SEARCH_KINDS)
+                                ? s->toneSearchKind
+                                : TONE_SEARCH_ALL]);
+            return;
+        }
         case TUNE_ROGER_BEEP:
             // Off as the other On/Off entries show it
             sniprintf(buf, max_len, "%s",
@@ -2021,6 +2033,10 @@ int _ui_getFMValueName(char* buf, uint8_t max_len, uint8_t index)
                 sniprintf(buf, max_len, "Start");
             break;
         }
+
+        case FM_TONE_SEARCH_KIND:
+            _ui_getTuningValue(buf, max_len, TUNE_TONE_SEARCH_KIND);
+            break;
 
         case FM_TONE_SEARCH_TX:
             sniprintf(buf, max_len, "%s",
