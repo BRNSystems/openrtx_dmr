@@ -578,6 +578,7 @@ enum settingsFMItems
 #ifdef CONFIG_USB_SOUND
     FM_USB_SOUND,
     FM_USB_TX,
+    FM_USB_SPK,
 #endif
 };
 
@@ -604,6 +605,7 @@ enum tuningSetting
     TUNE_NOISE_SQL,
     TUNE_USB_SOUND,
     TUNE_USB_TX,
+    TUNE_USB_SPK,
 };
 
 /**
