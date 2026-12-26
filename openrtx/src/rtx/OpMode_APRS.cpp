@@ -336,7 +336,8 @@ void OpMode_APRS::updateRx(rtxStatus_t *const status)
 
     hostlink_kissRx(&destination, &source, &path, information,
                     informationLength);
-    reportStation(status, &source, information, informationLength);
+    reportStation(status, &destination, &source, information,
+                  informationLength);
     receiveMessage(status, &destination, &source, information,
                    informationLength);
     if ((rtx_txDisabled(status) == false)
@@ -359,7 +360,30 @@ static void copyComment(char *output, const size_t capacity,
     output[used] = '\0';
 }
 
+/**
+ * Comment of a Mic-E report: its message, the speed and course when moving,
+ * then its status text.
+ */
+static void miceComment(char *output, const size_t capacity,
+                        const struct aprs_mice *report)
+{
+    int used;
+    if (report->speed > 0U)
+        used = sniprintf(output, capacity, "%s %ukn %u ",
+                         aprs_mice_message_name(report), report->speed,
+                         report->course);
+    else
+        used = sniprintf(output, capacity, "%s ",
+                         aprs_mice_message_name(report));
+
+    if ((used < 0) || ((size_t)used >= capacity))
+        return;
+    copyComment(output + used, capacity - (size_t)used, report->comment,
+                report->comment_length);
+}
+
 void OpMode_APRS::reportStation(rtxStatus_t *const status,
+                                const struct ax25_address *destination,
                                 const struct ax25_address *source,
                                 const uint8_t *information, const size_t length)
 {
@@ -374,6 +398,17 @@ void OpMode_APRS::reportStation(rtxStatus_t *const status,
 
     const uint8_t *text = nullptr;
     size_t textLength = 0U;
+    struct aprs_mice mice;
+    if (aprs_decode_mice(destination->callsign, information, length, &mice)
+        == 0) {
+        heard->latitude = mice.latitude;
+        heard->longitude = mice.longitude;
+        heard->hasPosition = true;
+        miceComment(heard->comment, sizeof(heard->comment), &mice);
+        status->aprsHeardGeneration++;
+        return;
+    }
+
     if (aprs_decode_position(information, length, &heard->latitude,
                              &heard->longitude, &text, &textLength)
         == 0)

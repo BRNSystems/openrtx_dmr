@@ -57,7 +57,7 @@ bool aprs_decode_message(const uint8_t *information, size_t information_length,
 
 /**
  * Parse the position of an APRS position report: data types `!`, `=`, `/`
- * and `@`, uncompressed or compressed. Mic-E is not decoded.
+ * and `@`, uncompressed or compressed. Mic-E is aprs_decode_mice().
  *
  * @param information: AX.25 information field.
  * @param information_length: its length.
@@ -70,6 +70,55 @@ bool aprs_decode_message(const uint8_t *information, size_t information_length,
 int aprs_decode_position(const uint8_t *information, size_t information_length,
                          int32_t *latitude, int32_t *longitude,
                          const uint8_t **comment, size_t *comment_length);
+
+/**
+ * Mic-E message codes, from the three message bits of the destination
+ * address (APRS 1.0.1, chapter 10).
+ */
+enum aprs_mice_message {
+    APRS_MICE_EMERGENCY = 0, ///< All three bits clear.
+    APRS_MICE_STANDARD,      ///< M0-M6: Off Duty ... Priority.
+    APRS_MICE_CUSTOM,        ///< C0-C6, meaning agreed by the users.
+    APRS_MICE_UNKNOWN,       ///< Standard and custom bits mixed.
+};
+
+/**
+ * Position report in Mic-E format.
+ */
+struct aprs_mice {
+    const uint8_t *comment; ///< Status text, inside the information field.
+    size_t comment_length;  ///< Its length.
+    int32_t latitude;       ///< Microdegrees, north positive.
+    int32_t longitude;      ///< Microdegrees, east positive.
+    int32_t altitude;       ///< Metres, valid with has_altitude.
+    uint16_t speed;         ///< Knots.
+    uint16_t course;        ///< Degrees, 0 when unknown.
+    uint8_t message;        ///< enum aprs_mice_message.
+    uint8_t message_index;  ///< 0-6: M0/C0 to M6/C6.
+    char symbol_table;      ///< Symbol table identifier.
+    char symbol;            ///< Symbol code.
+    bool has_altitude;      ///< The status text started with an altitude.
+};
+
+/**
+ * Parse a Mic-E position report, data types ` and ' (APRS 1.0.1, chapter
+ * 10): latitude and message bits from the destination callsign, the rest
+ * from the information field.
+ * @param destination: AX.25 destination callsign, NUL terminated.
+ * @param information: AX.25 information field.
+ * @param information_length: its length.
+ * @param report: filled with the report.
+ * @return 0 on success, -EINVAL when the frame is not a valid Mic-E report.
+ */
+int aprs_decode_mice(const char *destination, const uint8_t *information,
+                     size_t information_length, struct aprs_mice *report);
+
+/**
+ * Name of a Mic-E message, as the APRS specification gives it.
+ * @param report: a decoded report.
+ * @return "Off Duty", "En Route", ..., "Custom-3", "Emergency" or "Unknown".
+ */
+const char *aprs_mice_message_name(const struct aprs_mice *report);
 
 /**
  * Parse an APRS status report, data type `>`.
