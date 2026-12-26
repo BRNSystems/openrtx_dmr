@@ -186,6 +186,7 @@ const settings_t default_settings =
     .noiseSql = NOISE_SQL_LEVEL_DEFAULT, // Noise squelch level
     .gpxLog = GPX_LOG_OFF,              // No GPX track log
     .pocsagRicFilter = 0,               // POCSAG RX: own RIC, else every RIC
+    .pocsagSave = 1,                    // Received pages to a file
     .theme = THEME_DEFAULT,             // Original colours
     // Custom theme starts as the default one
     .themeCustom = {
