@@ -8,12 +8,15 @@
 
 #include <chrono>
 #include <cstdint>
+#include <cstdlib>
+#include <string>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <vector>
 
 #include <SDL2/SDL.h>
 
+#include "core/audio_rate.h"
 #include "core/fs.h"
 #include "core/rec_file.h"
 #include "core/recorder.h"
@@ -47,11 +50,23 @@ static void writeWav16k(const char *path)
     REQUIRE(fs_close(file) == 0);
 }
 
+TEST_CASE("Recordings stay at 8 kHz where the speaker plays 8 kHz",
+          "[recorder][wav]")
+{
+    REQUIRE(AUDIO_RATES_OFFERED == 1);
+    REQUIRE(audioRate_hzOf(AUDIO_RATE_8K) == AUDIO_RATE_HZ_8K);
+    REQUIRE(audioRate_hzOf(AUDIO_RATE_16K) == AUDIO_RATE_HZ_8K);
+}
+
 TEST_CASE("A 16 kHz WAV plays in its own time on an 8 kHz speaker",
           "[recorder][wav]")
 {
-    REQUIRE(mkdir("OpenRTX", 0700) == 0);
-    REQUIRE(setenv("XDG_STATE_HOME", ".", 1) == 0);
+    // Its own state directory: the other recorder tests run alongside
+    char dir[] = "/tmp/rec_speaker_XXXXXX";
+    REQUIRE(mkdtemp(dir) != nullptr);
+    const std::string home = std::string(dir) + "/OpenRTX";
+    REQUIRE(mkdir(home.c_str(), 0700) == 0);
+    REQUIRE(setenv("XDG_STATE_HOME", dir, 1) == 0);
     REQUIRE(setenv("SDL_AUDIODRIVER", "dummy", 1) == 0);
     REQUIRE(SDL_Init(SDL_INIT_AUDIO | SDL_INIT_EVENTS) == 0);
     nvm_init();
@@ -87,9 +102,10 @@ TEST_CASE("A 16 kHz WAV plays in its own time on an 8 kHz speaker",
     fs_unmount();
     nvm_terminate();
     SDL_Quit();
-    unlink("OpenRTX/state.bin");
-    unlink("OpenRTX/flash.bin");
-    rmdir("OpenRTX");
+    unlink((home + "/state.bin").c_str());
+    unlink((home + "/flash.bin").c_str());
+    rmdir(home.c_str());
+    rmdir(dir);
 
     REQUIRE(playing);
     REQUIRE(finished);

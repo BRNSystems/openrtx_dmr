@@ -77,6 +77,8 @@ struct playback {
     struct recHeader hdr;                           ///< Its header.
     uint8_t buf[PLAY_CHUNK_FRAMES * REC_FRAME_MAX]; ///< Frames read.
     stream_sample_t wav[REC_FRAME_SAMPLES * 4];     ///< WAV output.
+    int16_t wide[REC_FRAME_SAMPLES * 2];            ///< Block to decimate.
+    struct audioDecimator *dec;                     ///< Or NULL.
     struct imaAdpcm adpcm;                          ///< ADPCM decoder.
     uint8_t stage[PLAY_STAGE_BLOCKS][IMA_ADPCM_BLOCK_BYTES]; ///< Its blocks.
     size_t bufFrames;                               ///< Frames in buf.
@@ -865,8 +867,7 @@ static void codecFrame(const uint8_t *frame)
  */
 static uint16_t wavRate(void)
 {
-    return (state.settings.audioRate == AUDIO_RATE_16K) ? REC_RATE_16K :
-                                                          REC_RATE_8K;
+    return (uint16_t)audioRate_hzOf(state.settings.audioRate);
 }
 
 static bool runEncoder(const uint8_t format, const pathId path)
@@ -1081,15 +1082,52 @@ static uint8_t vocoderFor(const uint8_t format, const uint8_t opMode)
 static bool startWav(struct playback *p)
 {
     const uint32_t rate = (p->hdr.rate != 0) ? p->hdr.rate : REC_RATE_8K;
+    uint32_t outRate = rate;
 
     p->blockFrames = (uint8_t)(rate / REC_RATE_8K);
+    p->dec = NULL;
+    // A speaker slower than the file: each block decimated, low-pass first
+    if (outRate > CONFIG_SPEAKER_RATE_MAX) {
+        outRate = CONFIG_SPEAKER_RATE_MAX;
+        p->dec = audioDecimator_createRatio((uint8_t)(rate / outRate), true);
+        if (p->dec == NULL)
+            return false;
+    }
+
+    const size_t outFrames = outRate / REC_RATE_8K;
     imaAdpcm_decodeReset(&p->adpcm);
     memset(p->wav, 0, sizeof(p->wav));
     p->stream = audioStream_start(p->path, p->wav,
-                                  p->blockFrames * REC_FRAME_SAMPLES * 2, rate,
+                                  outFrames * REC_FRAME_SAMPLES * 2, outRate,
                                   STREAM_OUTPUT | BUF_CIRC_DOUBLE);
+    if (p->stream < 0) {
+        audioDecimator_destroy(p->dec);
+        p->dec = NULL;
+    }
 
     return p->stream >= 0;
+}
+
+/*
+ * Where a block of the file is written: the stream's idle half, or the
+ * buffer it is decimated from.
+ */
+static int16_t *blockBuffer(struct playback *p, stream_sample_t *out)
+{
+    return (p->dec != NULL) ? p->wide : out;
+}
+
+/*
+ * With a decimator, the block into the stream's idle half.
+ */
+static void finishBlock(struct playback *p, stream_sample_t *out)
+{
+    const size_t count = p->blockFrames * REC_FRAME_SAMPLES;
+
+    for (size_t i = 0; (p->dec != NULL) && (i < count); i++) {
+        if (audioDecimator_step(p->dec, &p->wide[i]))
+            *out++ = p->wide[i];
+    }
 }
 
 static bool startVocoder(struct playback *p)
@@ -1135,6 +1173,8 @@ static void stopVocoder(struct playback *p)
     if (p->vocoder == VOC_WAV) {
         audioStream_terminate(p->stream);
         p->stream = -1;
+        audioDecimator_destroy(p->dec);
+        p->dec = NULL;
     } else if (p->vocoder == VOC_CODEC2) {
         codec_stop(p->path);
         codec_terminate();
@@ -1365,9 +1405,11 @@ static bool feedAdpcm(struct playback *p, const bool paused)
         pthread_mutex_unlock(&rec->vocMutex);
         return false;
     }
-    decodeAdpcm(p, out, count);
+    int16_t *block = blockBuffer(p, out);
+    decodeAdpcm(p, block, count);
     p->samplesLeft -= count;
-    memset(out + count, 0, (want - count) * sizeof(stream_sample_t));
+    memset(block + count, 0, (want - count) * sizeof(stream_sample_t));
+    finishBlock(p, out);
     pthread_mutex_unlock(&rec->vocMutex);
 
     if (count > 0) {
@@ -1413,13 +1455,15 @@ static bool feedWav(struct playback *p, const bool paused)
         pthread_mutex_unlock(&rec->vocMutex);
         return false;
     }
+    int16_t *block = blockBuffer(p, out);
     for (uint8_t i = 0; i < p->blockFrames; i++) {
-        stream_sample_t *dst = out + (i * REC_FRAME_SAMPLES);
+        stream_sample_t *dst = block + (i * REC_FRAME_SAMPLES);
         if (frames[i] == NULL)
             memset(dst, 0, REC_FRAME_SAMPLES * sizeof(stream_sample_t));
         else
             recFile_unpackWav(p->hdr.format, frames[i], REC_FRAME_SAMPLES, dst);
     }
+    finishBlock(p, out);
     pthread_mutex_unlock(&rec->vocMutex);
 
     if (played > 0) {

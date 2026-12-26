@@ -541,6 +541,19 @@ enum audioRate
     AUDIO_RATES,       ///< Number of choices, not a choice.
 };
 
+/*
+ * Highest rate the speaker plays: the HR_C6000 DAC of some targets plays
+ * 8 kHz whatever the stream asks. Those record and capture at 8 kHz only,
+ * files that match what the radio plays.
+ */
+#ifndef CONFIG_SPEAKER_RATE_MAX
+#define CONFIG_SPEAKER_RATE_MAX 16000
+#endif
+
+/// Choices of settings_t.audioRate this target offers.
+#define AUDIO_RATES_OFFERED \
+    ((CONFIG_SPEAKER_RATE_MAX >= 16000) ? AUDIO_RATES : 1)
+
 /**
  * What PTT does in the text modes, RTTY, POCSAG and CW, whose messages
  * come from the messenger, settings_t.pttText.

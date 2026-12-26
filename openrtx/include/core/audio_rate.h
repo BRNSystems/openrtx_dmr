@@ -35,6 +35,15 @@ extern "C" {
 bool audioRate_supported(uint32_t hz);
 
 /**
+ * The rate of an audio_rate setting: 16 kHz only where the speaker plays
+ * it (CONFIG_SPEAKER_RATE_MAX), so a value saved elsewhere gives 8 kHz.
+ *
+ * @param setting: enum audioRate.
+ * @return the rate in Hz.
+ */
+uint32_t audioRate_hzOf(uint8_t setting);
+
+/**
  * @param hz: a loop rate, 8 or 16 kHz.
  * @return the samples of a 20 ms block at that rate.
  */
