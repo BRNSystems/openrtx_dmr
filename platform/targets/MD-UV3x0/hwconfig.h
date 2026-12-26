@@ -35,6 +35,10 @@ extern const struct Adc adc1;
 /* Device has a working real time clock */
 #define CONFIG_RTC
 
+/* Speaker through the HR_C6000 DAC, which plays at 8 kHz whatever the
+ * stream's rate */
+#define CONFIG_SPEAKER_RATE_MAX 8000
+
 /* Device supports an optional GPS chip */
 #define CONFIG_GPS
 #define CONFIG_APRS

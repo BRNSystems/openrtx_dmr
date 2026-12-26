@@ -41,6 +41,10 @@ extern const struct sky73210 pll;
 extern const struct gpsDevice gps;
 
 /* Screen dimensions */
+/* Speaker through the HR_C6000 DAC, which plays at 8 kHz whatever the
+ * stream's rate */
+#define CONFIG_SPEAKER_RATE_MAX 8000
+
 #define CONFIG_SCREEN_WIDTH 160
 #define CONFIG_SCREEN_HEIGHT 128
 
