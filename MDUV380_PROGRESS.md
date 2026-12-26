@@ -12,6 +12,13 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-26 (night):** `mduv3x0p` at 03ce64f9, flashed and
+  running. Merged since 454606ff: selcall, dcs-search, mic-e, pin-lock.
+  The radio has no PIN set (pin = "" in settings.ini). Next from plan
+  item 6: blackout, then read aloud, codeplug fields, OOK frequency
+  column, SSTV notice; 5-tone decode and MDC1200 need the RX tap.
+  Questions to ask: memory pending-questions.md.
+
 - **Saved 2026-12-26 (evening):** `mduv3x0p` at 454606ff, flashed
   (after a cable replug; earlier flashes dropped off USB mid-erase).
   roger-beep merged and its menu checked on the radio; the Messages
