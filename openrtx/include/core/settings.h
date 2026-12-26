@@ -328,6 +328,7 @@ typedef struct
             sstvTxMode     : 2,          // enum sstv_mode, protocols/data/sstv.h
             recWavFormat   : 2,          // enum recWavFormat, WAV encoding
             _reservedAu1   : 2;
+    uint8_t volumeLock;                  // 0 the knob, else a fixed volume
 }
 __attribute__((packed)) settings_t;
 

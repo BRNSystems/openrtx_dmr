@@ -300,6 +300,7 @@ enum settingId {
     SETTING_USB_SOUND_SPK,
     SETTING_USB_SOUND_48K,
     SETTING_POCSAG_SAVE,
+    SETTING_VOLUME_LOCK,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

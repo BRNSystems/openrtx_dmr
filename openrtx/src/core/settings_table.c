@@ -336,6 +336,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_USB_SOUND_SPK] = FLAG("usb_sound_spk"),
     [SETTING_USB_SOUND_48K] = FLAG("usb_sound_48k"),
     [SETTING_POCSAG_SAVE] = FLAG("pocsag_save"),
+    [SETTING_VOLUME_LOCK] = NUM("volume_lock", 0, UINT8_MAX),
 };
 // clang-format on
 
@@ -773,6 +774,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->usbSound48k;
         case SETTING_POCSAG_SAVE:
             return s->pocsagSave;
+        case SETTING_VOLUME_LOCK:
+            return s->volumeLock;
         default:
             return s->recMinFree;
     }
@@ -1266,6 +1269,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_POCSAG_SAVE:
             s->pocsagSave = v;
+            break;
+        case SETTING_VOLUME_LOCK:
+            s->volumeLock = v;
             break;
         default:
             s->recMinFree = v;
