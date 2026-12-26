@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # MD-UV390 Plus: tests waiting on the radio
 
 Compiled 2026-12-26 from `MDUV380_PLAN.md`, `MDUV380_PROGRESS.md` and the
-specs. The radio runs `mduv3x0p` 020b1ddd. Tick an item off (or move it to
+specs. The radio runs `mduv3x0p` 03ce64f9. Tick an item off (or move it to
 the plan's Done entry) when it has been run; note the result next to it.
 
 Done today without TX: the Messages menu pages, Settings > FM > Roger beep
@@ -74,6 +74,9 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
     speaker in RX.
 12. `rtxctl crash` after the earlier freezes (UI recording, playback plus
     USB plug): nothing recorded since 454606ff is the goal.
+13. Power-on PIN with a real power cycle: set one in Settings > Security,
+    Save Settings, switch off and on; the lock screen comes up and PTT
+    does nothing until the PIN is right (with the USRP: no carrier).
 
 ## C. Needs your hands or other equipment
 
