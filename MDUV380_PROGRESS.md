@@ -12,6 +12,27 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-26 (late):** `mduv3x0p` at fb733a44 (integration
+  worktree), NOT flashed since 8f1e7781. Merged today: config-first,
+  pocsag-save (+ test fix e4dbf147), rec-level, help-scope-rec,
+  volume-lock. Waiting: branch `msg-menu-pages` (e7137323, worktree
+  .claude/worktrees/msg-menu-pages), Messages menu split into pages
+  (user: "message ui is too cluttered"); its build_all was running when
+  the session stopped: re-run `scripts/devcontainer.sh $W/scripts/
+  build_all.sh $W msgp`, merge on ALL OK, then build integration and
+  flash openrtx_mduv3x0p_mod, check the pages on the radio with
+  `scripts/radio_shots.py OUT esc,esc,esc enter,down,down,down,enter
+  shot:menu` and ask the user if other message screens are cluttered
+  (13-mode list after New Message, inbox rows).
+  Open question to the user: does the volume get loud right after
+  silence and then quieter when turning up from the minimum? If yes,
+  HR_Cx000::setDacGain encodes negative gains wrongly (low 5 bits of
+  two's complement beside sign bit 0x40) - fix the mapping.
+  Next after that (plan "Now" item 6): roger beep (OpMode_FM TX end),
+  blackout (needs a wider F1 action field or a MONI combo), PIN, DCS
+  search, 5-tone, MDC1200, ... Radio settings now: squelch -70,
+  usb_sound=1, usb_sound_spk=1.
+
 - **All merged (2026-12-25):** `mduv3x0p` at 55077073, flashed; no
   branch waiting, no agents. Next and checks: MDUV380_PLAN.md "Now".
   rtxctl: use `-p /dev/serial/by-id/usb-OpenRTX_*` (the radio may come
