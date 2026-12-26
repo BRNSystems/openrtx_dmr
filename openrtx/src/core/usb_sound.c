@@ -181,7 +181,7 @@ static bool recorderBusy(void)
 
 static void stopCapture(const long long now)
 {
-    audioLoop_stop();
+    audioLoop_stop(AUDIO_LOOP_USB_SOUND);
     audioPath_release(path);
     path = -1;
     running = false;
@@ -200,7 +200,7 @@ static void startCapture(const long long now)
     // The ring and the loop follow the audio_rate setting as the stream starts
     const uint32_t rate = audioRate_hzOf(state.settings.audioRate);
     usbSound_setRate(rate);
-    if (audioLoop_start(path, -1, rate, take) != 0) {
+    if (audioLoop_start(AUDIO_LOOP_USB_SOUND, path, -1, rate, take) != 0) {
         audioPath_release(path);
         path = -1;
         return;
@@ -220,9 +220,9 @@ void usbSound_task(void)
         // The TX has the loop
     } else if (running) {
         // Closed by the PC, or the loop ended as its path was taken
-        if (!want || !audioLoop_running())
+        if (!want || !audioLoop_running(AUDIO_LOOP_USB_SOUND))
             stopCapture(now);
-    } else if (want && (now >= retryAt) && !audioLoop_running()) {
+    } else if (want && (now >= retryAt) && !audioLoop_busy()) {
         // The loop serves one user: the recorder may hold it
         startCapture(now);
     }

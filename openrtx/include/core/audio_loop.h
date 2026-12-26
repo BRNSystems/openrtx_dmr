@@ -28,6 +28,16 @@ extern "C" {
 #define AUDIO_LOOP_SAMPLES 160 ///< Samples of a block at 8 kHz, 20 ms.
 
 /**
+ * Who started the loop. One user holds it at a time, from different
+ * threads, so each stops and asks after its own loop only.
+ */
+enum audioLoopUser {
+    AUDIO_LOOP_FM_TX,     ///< FM OpMode: TX through the MCU, a send.
+    AUDIO_LOOP_RECORDER,  ///< Voice recorder: WAV capture.
+    AUDIO_LOOP_USB_SOUND, ///< USB sound card: the recording stream.
+};
+
+/**
  * Called from the loop thread with each block.
  *
  * @param samples: a block of samples at the rate of the loop.
@@ -47,6 +57,7 @@ typedef bool (*audioLoopSource)(int16_t *samples, size_t count);
 /**
  * Start the loop.
  *
+ * @param user: who starts it.
  * @param in: an open input path to the MCU.
  * @param out: an open output path from the MCU, or a negative value for
  * none.
@@ -55,30 +66,41 @@ typedef bool (*audioLoopSource)(int16_t *samples, size_t count);
  * @param tap: called with each block, or NULL.
  * @return 0, -EBUSY if running, -EINVAL for another rate, -ENOMEM.
  */
-int audioLoop_start(const pathId in, const pathId out, const uint32_t rate,
-                    audioLoopTap tap);
+int audioLoop_start(const enum audioLoopUser user, const pathId in,
+                    const pathId out, const uint32_t rate, audioLoopTap tap);
 
 /**
  * Start the loop without an input: the source's blocks to the output.
  *
+ * @param user: who starts it.
  * @param out: an open output path from the MCU.
  * @param rate: loop rate, 8000 or 16000 Hz.
  * @param source: gives each block.
  * @return 0, -EBUSY if running, -EINVAL for another rate, -ENOMEM.
  */
-int audioLoop_startSource(const pathId out, const uint32_t rate,
-                          audioLoopSource source);
+int audioLoop_startSource(const enum audioLoopUser user, const pathId out,
+                          const uint32_t rate, audioLoopSource source);
 
 /**
- * Stop the loop and wait for its thread.
+ * Stop the loop and wait for its thread, if this user started it: a loop
+ * another user holds stays.
+ *
+ * @param user: who stops it.
  */
-void audioLoop_stop(void);
+void audioLoop_stop(const enum audioLoopUser user);
 
 /**
- * @return true while the thread runs; it ends by itself when a path
- * closes.
+ * @param user: whose loop.
+ * @return true while the thread of this user's loop runs; it ends by
+ * itself when a path closes.
  */
-bool audioLoop_running(void);
+bool audioLoop_running(const enum audioLoopUser user);
+
+/**
+ * @return true while any user holds the loop, even after its thread ended,
+ * until that user stops it: audioLoop_start() returns -EBUSY meanwhile.
+ */
+bool audioLoop_busy(void);
 
 /**
  * @return the loudest sample of the last block, 0 - 32767, for a level

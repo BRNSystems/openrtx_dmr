@@ -41,17 +41,25 @@ struct loop {
     size_t inSamples;               ///< Samples of both input halves.
     uint32_t rate;                  ///< Loop rate, Hz.
     uint32_t inRate;                ///< Input stream rate, Hz.
-    uint16_t peak;                  ///< Loudest sample of the last block.
     pathId inPath;                  ///< Input path, negative for none.
     pathId outPath;                 ///< Output path, negative for none.
     int16_t last;                   ///< Last sample written out.
     uint8_t steps;                  ///< Output samples per loop sample.
     bool stop;                      ///< Stop asked.
-    bool running;                   ///< Thread alive.
     stream_sample_t in[];           ///< Double-buffered input stream.
 };
 
+/*
+ * lp, user and held change under lock, in start and stop, which several
+ * threads call. The loop thread does not take it, so a stop may wait for
+ * the thread while holding it. running and peak are read without it.
+ */
+static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static struct loop *lp;
+static enum audioLoopUser user; ///< Holder of lp, when held.
+static bool held;               ///< lp is allocated.
+static bool running;           ///< The loop thread is alive.
+static uint16_t peak;          ///< Loudest sample of the last block.
 
 /*
  * Filter a block in place as the Codec2 encoder does; returns the samples
@@ -119,7 +127,7 @@ static void runSource(const streamId outId)
         if (!lp->source(lp->in, lp->block))
             break;
 
-        lp->peak = peakOf(lp->in, lp->block);
+        peak = peakOf(lp->in, lp->block);
         writeOut(outId, lp->in, lp->block);
     }
 }
@@ -140,7 +148,7 @@ static void *sourceThread(void *arg)
         audioStream_stop(outId);
     }
 
-    lp->running = false;
+    running = false;
     memprof_finishThread();
     return NULL;
 }
@@ -184,7 +192,7 @@ static void *loopThread(void *arg)
         if (count != lp->block)
             continue;
 
-        lp->peak = peakOf(audio.data, count);
+        peak = peakOf(audio.data, count);
         if (lp->tap != NULL)
             lp->tap(audio.data, count);
         if (outId >= 0)
@@ -197,7 +205,7 @@ static void *loopThread(void *arg)
 stopInput:
     audioStream_terminate(inId);
 exit:
-    lp->running = false;
+    running = false;
     memprof_finishThread();
     return NULL;
 }
@@ -221,7 +229,7 @@ static int startThread(const pathId in, const pathId out, const uint32_t rate,
 {
     pthread_attr_t attr;
 
-    if (lp != NULL)
+    if (held)
         return -EBUSY;
     if (!audioRate_supported(rate))
         return -EINVAL;
@@ -261,7 +269,8 @@ static int startThread(const pathId in, const pathId out, const uint32_t rate,
     lp->source = source;
     lp->inPath = in;
     lp->outPath = out;
-    lp->running = true;
+    peak = 0;
+    running = true;
 
     pthread_attr_init(&attr);
 #ifdef _MIOSIX
@@ -274,41 +283,62 @@ static int startThread(const pathId in, const pathId out, const uint32_t rate,
 
     void *(*fn)(void *) = (in >= 0) ? loopThread : sourceThread;
     if (pthread_create(&lp->thread, &attr, fn, NULL) != 0) {
+        running = false;
         release();
         return -ENOMEM;
     }
 
+    held = true;
     return 0;
 }
 
-int audioLoop_start(const pathId in, const pathId out, const uint32_t rate,
-                    audioLoopTap tap)
+int audioLoop_start(const enum audioLoopUser who, const pathId in,
+                    const pathId out, const uint32_t rate, audioLoopTap tap)
 {
-    return startThread(in, out, rate, tap, NULL);
+    pthread_mutex_lock(&lock);
+    const int ret = startThread(in, out, rate, tap, NULL);
+    if (ret == 0)
+        user = who;
+    pthread_mutex_unlock(&lock);
+
+    return ret;
 }
 
-int audioLoop_startSource(const pathId out, const uint32_t rate,
-                          audioLoopSource source)
+int audioLoop_startSource(const enum audioLoopUser who, const pathId out,
+                          const uint32_t rate, audioLoopSource source)
 {
-    return startThread(-1, out, rate, NULL, source);
+    pthread_mutex_lock(&lock);
+    const int ret = startThread(-1, out, rate, NULL, source);
+    if (ret == 0)
+        user = who;
+    pthread_mutex_unlock(&lock);
+
+    return ret;
 }
 
-void audioLoop_stop(void)
+void audioLoop_stop(const enum audioLoopUser who)
 {
-    if (lp == NULL)
-        return;
-
-    lp->stop = true;
-    pthread_join(lp->thread, NULL);
-    release();
+    pthread_mutex_lock(&lock);
+    if (held && (user == who)) {
+        lp->stop = true;
+        pthread_join(lp->thread, NULL);
+        release();
+        held = false;
+    }
+    pthread_mutex_unlock(&lock);
 }
 
-bool audioLoop_running(void)
+bool audioLoop_running(const enum audioLoopUser who)
 {
-    return (lp != NULL) && lp->running;
+    return held && (user == who) && running;
+}
+
+bool audioLoop_busy(void)
+{
+    return held;
 }
 
 uint16_t audioLoop_peak(void)
 {
-    return (lp != NULL) ? lp->peak : 0;
+    return running ? peak : 0;
 }

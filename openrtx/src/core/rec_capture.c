@@ -37,24 +37,24 @@ int recCapture_start(const pathId path, const uint8_t format,
 {
     if (!recFile_isWav(format))
         return -EINVAL;
-    if (audioLoop_running())
+    if (audioLoop_busy())
         return -EBUSY;
 
     captureFn = fn;
     captureFormat = format;
-    return audioLoop_start(path, -1, rate,
+    return audioLoop_start(AUDIO_LOOP_RECORDER, path, -1, rate,
                            (format == REC_FORMAT_ADPCM) ? handOverAdpcm :
-                                                         handOver);
+                                                          handOver);
 }
 
 void recCapture_stop(void)
 {
-    audioLoop_stop();
+    audioLoop_stop(AUDIO_LOOP_RECORDER);
 }
 
 bool recCapture_running(void)
 {
-    return audioLoop_running();
+    return audioLoop_running(AUDIO_LOOP_RECORDER);
 }
 
 uint16_t recCapture_peak(void)

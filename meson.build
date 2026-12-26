@@ -1802,6 +1802,14 @@ rec_file_test = executable('rec_file_test',
                                                       'tests/unit/recorder_adpcm.cpp'],
                            kwargs  : unit_test_opts)
 
+audio_loop_owner_test = executable('audio_loop_owner_test',
+  sources : unit_test_src + ['tests/unit/audio_loop_owner.cpp'],
+  c_args : linux_c_args,
+  cpp_args : linux_cpp_args,
+  include_directories : linux_inc,
+  dependencies : [sdl_dep, threads_dep, codec2_dep, littlefs_dep, catch2_dep],
+  link_args : linux_l_args)
+
 recorder_speaker_test = executable('recorder_speaker_test',
   sources : unit_test_src + ['tests/unit/recorder_speaker.cpp'],
   c_args : linux_c_args + ['-DCONFIG_SPEAKER_RATE_MAX=8000'],
@@ -2134,6 +2142,7 @@ test('W25Qx Security Register Test', w25qx_security_test)
 test('HR_C6000 Symbol Slots Test', c6000_slots_test)
 test('HR_C6000 FM Copy Halves Test', c6000_halves_test)
 test('Recorder 8 kHz Speaker Test', recorder_speaker_test)
+test('Audio Loop Owner Test', audio_loop_owner_test)
 test('HR_C6000 Audio Drivers Test', c6000_audio_test)
 test('HR_C6000 I2S Audio Drivers Test', c6000_i2s_audio_test)
 test('Host Link Scope and Fox Hunt Test', hostlink_scope_test)
