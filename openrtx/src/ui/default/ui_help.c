@@ -24,8 +24,8 @@
  * the heap while it is open.
  */
 
-#define HELP_TEXT_SIZE 1024
-#define HELP_LINES_MAX 72
+#define HELP_TEXT_SIZE 2048
+#define HELP_LINES_MAX 128
 #define HELP_TITLE_SIZE 32
 #define CHOICE_SEPARATOR '|'
 
@@ -68,7 +68,34 @@ static const char keyMap[] = "Main screens\n"
                              "Up/Down: move\n"
                              "Enter: open or edit\n"
                              "Esc: back\n"
-                             "# held: help on the entry";
+                             "# held: help on the entry"
+#ifdef CONFIG_BAND_SCOPE
+                             "\n\n"
+                             "Scope\n"
+                             "Up/Down: move the marker\n"
+                             "0: marker follows the strongest\n"
+                             "Enter: centre on the marker\n"
+                             "2: centre on the strongest\n"
+                             "#: listen on the marker\n"
+                             "*: clear the peaks\n"
+                             "1/3: step down/up\n"
+                             "4/6: fewer/more bins\n"
+                             "5: next step and bins preset\n"
+                             "7: waterfall on/off\n"
+                             "Esc: back"
+#endif
+#ifdef CONFIG_VOICE_RECORDER
+                             "\n\n"
+                             "Recorder\n"
+                             "Enter: record or stop\n"
+                             "*: pause\n"
+                             "#: play or stop\n"
+                             "0: mic or radio source\n"
+                             "5: send the recording (TX)\n"
+                             "Up/Down: select a recording\n"
+                             "Esc: back"
+#endif
+                             ;
 
 static uint16_t charWidth(const char c)
 {
