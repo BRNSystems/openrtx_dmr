@@ -25,7 +25,9 @@
 #endif
 
 #define TX_POLL_US      50      ///< Check for the end of a transfer this often
-#define TX_TIMEOUT_POLL 10000   ///< Polls before giving up: 500 ms
+#define TX_SPIN_POLL    40      ///< Polls spent spinning: 2 ms, a response
+#define TX_TIMEOUT_MS   500     ///< Then 1 ms sleeps before giving up
+#define CDC_DTR         0x0001  ///< SET_CONTROL_LINE_STATE wValue: DTR
 
 /* Common USB OTG handle, also defined as 'extern' in other modules */
 USB_OTG_CORE_HANDLE USB_OTG_dev;
@@ -53,6 +55,14 @@ struct rb
 rxRingBuf;
 
 bool txDone;    /* Flag for end of data transmission. */
+
+/*
+ * A program on the PC has the port open: it sets DTR as it opens the port
+ * and clears it as it closes it (USB CDC PSTN 1.2, 6.3.12
+ * SetControlLineState). Without one, nothing reads the IN endpoint and a
+ * write would only wait for its timeout. Set from the USB interrupt.
+ */
+static volatile bool hostOpen;
 static pthread_mutex_t writeMutex = PTHREAD_MUTEX_INITIALIZER;
 
 /* USB CDC device Configuration Descriptor */
@@ -338,6 +348,10 @@ ssize_t vcom_writeBlock(const void* buf, size_t len)
     if (USB_OTG_dev.dev.class_cb != &USBD_CDC_cb)
         return ret;
 
+    // Nobody to read it: dropped, as a serial line drops it
+    if (!hostOpen)
+        return ret;
+
     // One transfer at a time: printf and the host link share the port
     pthread_mutex_lock(&writeMutex);
 
@@ -345,14 +359,25 @@ ssize_t vcom_writeBlock(const void* buf, size_t len)
     DCD_EP_Tx (&USB_OTG_dev, CDC_IN_EP, (uint8_t*) buf, len);
 
     // A host link response of 512 bytes takes about 0.5 ms on a full speed
-    // bus: polling every millisecond would halve the backup speed
-    uint16_t timeout = 0;
+    // bus: polling every millisecond would halve the backup speed. So spin
+    // a little, then sleep, so a PC that does not read leaves the CPU to
+    // the other threads
+    uint16_t polls = 0;
+    uint16_t slept = 0;
 
     while(!txDone)
     {
-        delayUs(TX_POLL_US);
-        timeout++;
-        if(timeout > TX_TIMEOUT_POLL)
+        if(polls < TX_SPIN_POLL)
+        {
+            delayUs(TX_POLL_US);
+            polls++;
+        }
+        else if(slept < TX_TIMEOUT_MS)
+        {
+            sleepFor(0, 1);
+            slept++;
+        }
+        else
         {
             DCD_EP_Flush(&USB_OTG_dev, CDC_IN_EP);
             ret = -1;
@@ -398,6 +423,9 @@ static uint8_t  usbd_cdc_Init (void  *pdev, uint8_t cfgidx)
 
     /* Open Command IN EP */
     DCD_EP_Open(pdev, CDC_CMD_EP, CDC_CMD_PACKET_SZE, USB_OTG_EP_INT);
+
+    // A new configuration: the PC opens the port again before it reads
+    hostOpen = false;
 
     #ifdef CONFIG_USB_SOUND
     audioAlt = 0;
@@ -490,6 +518,9 @@ static uint8_t  usbd_cdc_Setup (void  *pdev, USB_SETUP_REQ *req)
             }
             else /* No Data request */
             {
+                if (req->bRequest == SET_CONTROL_LINE_STATE)
+                    hostOpen = (req->wValue & CDC_DTR) != 0;
+
                 /* Transfer the command to the interface layer */
                 VCP_Ctrl(req->bRequest, NULL, 0);
             }
