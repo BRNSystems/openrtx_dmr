@@ -1915,12 +1915,14 @@ static void _ui_stepSquelch(const int8_t delta, bool *sync_rtx,
 #ifdef CONFIG_TONE_SEARCH
 /*
  * Enter on Tone search: start a search, end the one running, or take the
- * tone found as the RX tone, and the TX tone with Search sets, of the
- * channel or VFO.
+ * CTCSS tone or DCS code found as the RX tone, and the TX tone with Search
+ * sets, of the channel or VFO.
  */
 static void _ui_toneSearchEnter(bool *sync_rtx)
 {
-    uint8_t index;
+    uint16_t index;
+    uint8_t type;
+    uint8_t tone;
     const uint8_t searchState = rtx_toneSearchState(&index);
 
     if (searchState == TONE_SEARCH_IDLE) {
@@ -1932,13 +1934,14 @@ static void _ui_toneSearchEnter(bool *sync_rtx)
     if (searchState != TONE_SEARCH_FOUND)
         return;
 
+    toneSearch_probe(index, &type, &tone);
     fmInfo_t *fm = &state.channel.fm;
-    fm->rxToneType = TONE_CTCSS;
-    fm->rxTone = index;
+    fm->rxToneType = type;
+    fm->rxTone = tone;
     fm->rxToneEn = 1;
     if (state.settings.toneSearchTx) {
-        fm->txToneType = TONE_CTCSS;
-        fm->txTone = index;
+        fm->txToneType = type;
+        fm->txTone = tone;
         fm->txToneEn = 1;
     }
 

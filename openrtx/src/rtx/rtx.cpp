@@ -527,7 +527,7 @@ void rtx_toneSearch(const bool run)
     fmMode.requestToneSearch(run);
 }
 
-uint8_t rtx_toneSearchState(uint8_t *index)
+uint8_t rtx_toneSearchState(uint16_t *index)
 {
     return fmMode.toneSearchState(index);
 }

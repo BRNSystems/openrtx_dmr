@@ -2005,11 +2005,14 @@ int _ui_getFMValueName(char* buf, uint8_t max_len, uint8_t index)
 
 #ifdef CONFIG_TONE_SEARCH
         case FM_TONE_SEARCH: {
+            uint16_t index;
+            uint8_t type;
             uint8_t tone;
-            const uint8_t searchState = rtx_toneSearchState(&tone);
+            const uint8_t searchState = rtx_toneSearchState(&index);
             char name[DCS_TONE_NAME_SIZE];
 
-            dcs_toneName(TONE_CTCSS, tone, name);
+            toneSearch_probe(index, &type, &tone);
+            dcs_toneName(type, tone, name);
             if (searchState == TONE_SEARCH_RUNNING)
                 sniprintf(buf, max_len, "%s?", name);
             else if (searchState == TONE_SEARCH_FOUND)
