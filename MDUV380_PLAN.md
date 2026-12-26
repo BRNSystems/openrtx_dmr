@@ -13,23 +13,11 @@ games last.
 - flashed 03ce64f9 (2026-12-26): everything under Done is on the radio.
   Tests waiting on the radio, USRP and equipment: MDUV380_TESTS.md.
   No branch waiting; single-threaded, no agents.
-- next, in order:
-  1. RX audio bandwidth: open-squelch noise spectrum (needs the radio)
-  3. field-tools (16): waypoints, MGRS/UTM, trip computer, coverage
-     survey (GPX log exists)
-  4. voice-recorder stage 2 rest: send a WAV in M17/DMR (encode on the
-     fly), .c2/.amb in FM; sfr parrot repeater (4a)
-  5. ip-over-dmr (6b), stages 1-4
-  6. open pieces: 5-tone decode, MDC1200; KISS straight on the USB
-     serial port (takes the host link's port: opt-in); scope listen on capture, scan lists; blackout (no free
-     F1 action value: keyF1 fields are 4 bits, all 16 used); read aloud;
-     codeplug M17 fields, RX group/scan list contents, zone side B; OOK
-     preset frequency column; SSTV mode cuts PC audio with a notice
-  - volume: asked the user (2026-12-26) whether the low half of the
-    knob is reversed: setDacGain writes negative gains as two's
-    complement low bits beside a sign bit; the translated datasheet
-    omits the codec registers
-  7. games (12), then a bug hunt over the whole tree
+- next: the Future list below, top to bottom
+- volume: asked the user (2026-12-26) whether the low half of the knob
+  is reversed: setDacGain writes negative gains as two's complement low
+  bits beside a sign bit; the translated datasheet omits the codec
+  registers
 - 16 kHz: settled (2026-12-26, user): the MD-UV3x0, DM-1701 and CS7000s
   play the speaker through the HR_C6000 DAC at 8 kHz, so they record and
   stream 8 kHz only (CONFIG_SPEAKER_RATE_MAX); 16 kHz files are
@@ -46,6 +34,55 @@ games last.
 - the volume was full (16.5 of 16.8 MB) after test recordings; deleted,
   now 79 %
 - later: MMDVM hotspot, scrambler, QR code, satellites
+
+## Future: everything not built yet (updated 2026-12-26)
+In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
+
+1. blackout (in design): Settings > Security > Blackout, Off / LEDs /
+   LEDs and screen: the TX/RX LEDs stay dark, and with "screen" RX and
+   TX no longer wake the backlight (keys still do). The LEDs go through
+   one rtx wrapper instead of 51 platform_ledOn calls in 10 OpModes. No
+   key: every MONI digit and all 16 F1 action values are taken
+2. small open pieces
+   - read aloud: voice prompts read the help pages (8)
+   - help entries for the scope and recorder screens (8)
+   - codeplug on the radio (7): M17 fields, RX group list and scan list
+     contents, zone side B
+   - OOK presets: a frequency column in /ook/presets.csv
+   - SSTV mode takes the PC's USB audio away: show a notice
+   - recorder: level bar while recording
+   - Mic-E: telemetry in the status text is not decoded
+   - VOX delay (hang time) for FM (13)
+3. scope-scan-extras rest (17): listen on capture; scan lists; temporary
+   exclusion of a channel from the scan
+4. field-tools (16): waypoints, MGRS/UTM, trip computer, coverage survey
+   (the GPX log exists)
+5. voice-recorder stage 2 (4): send a WAV in M17/DMR (encode on the
+   fly), .c2/.amb files in FM; sfr parrot repeater (4a: unattended TX
+   needs your approval)
+6. ip-over-dmr (6b): (1) PC TUN over the host link (`rtxctl tun` is
+   there: check what stage 1 still lacks), (2) confirmed data and rate
+   3/4 and 1, (3) USB network card (NCM, ARP, DHCP, UDP host link; no
+   TCP, no web), (4) compressed UDP/IP headers
+7. needs the RX audio tap (MCU samples of the received FM audio)
+   - 5-tone selcall decode (encode is done)
+   - MDC1200 / FleetSync ID, encode and decode: 1200 baud cannot be
+     made by stepping the AT1846S tone, it needs the MCU audio path;
+     spec from public descriptions first
+   - RX audio bandwidth: open-squelch noise spectrum through USB sound
+8. opt-in: raw KISS on the USB serial port (it takes the host link's
+   port; KISS already works through `rtxctl kiss`)
+9. themes (11) rest: large home screen, boot screen with callsign
+10. games (12): breakout, pong; pong between two radios over a modem
+    mode
+11. bug hunt over the whole tree
+12. later, no order: ALL mode, MMDVM hotspot, scrambler, QR code, audio
+    FFT, satellites, NXDN, P25 (needs an IMBE decoder: ask first),
+    D-STAR (analog path only), DMRA AES-256 (legal question), soft-modem
+    RX filters (with FM copy), qdmr CPS support
+13. questions waiting on you: the volume knob's low half; whether other
+    message screens are cluttered (13-mode list after New Message,
+    inbox rows)
 
 ## Done (merged onto mduv3x0p)
 - pin-lock (03ce64f9): power-on PIN, Settings > Security > PIN (4-8
@@ -224,7 +261,7 @@ games last.
   tests. Radio noise -92..-97 dBm UHF, -78..-93 VHF: the -110 default
   never closes, Auto sql fixes it (needs a flash, only if you ask)
 
-## Next
+## Next (the original order, kept for its numbers; Future above is current)
 4. voice-recorder stage 2: own FM TX through the MCU (FM TX rec),
    sending a recording in FM; sending a WAV in M17/DMR (encode on the fly)
 4a. sfr: parrot repeater on the recorder (record an over, send it
