@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # MD-UV390 Plus: tests waiting on the radio
 
 Compiled 2026-12-26 from `MDUV380_PLAN.md`, `MDUV380_PROGRESS.md` and the
-specs. The radio runs `mduv3x0p` 2cf6fc91. Tick an item off (or move it to
+specs. The radio runs `mduv3x0p` 5d97d203. Tick an item off (or move it to
 the plan's Done entry) when it has been run; note the result next to it.
 
 Done today without TX: the Messages menu pages, Settings > FM > Roger beep
@@ -50,8 +50,10 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
    encodes negative gains wrongly (fix waiting on the answer).
 2. Other message screens cluttered? The 13-mode list after New Message,
    inbox rows.
-3. Tone search on a received CTCSS signal (needs any FM signal with a
-   tone).
+3. Tone search on received signals (needs FM signals with a tone): a
+   CTCSS tone, a DCS code normal and one inverted; Search for All, CTCSS
+   and DCS; time to find (DCS dwell 450 ms is a guess; check whether the
+   CDCSS flags also report the other polarity, which would halve it).
 4. Noise squelch on weak and noisy signals (values from a reference, to
    confirm).
 5. RX audio bandwidth: open-squelch noise spectrum through the USB sound
