@@ -10,7 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 454606ff (2026-12-26): everything under Done is on the radio.
+- flashed 2cf6fc91 (2026-12-26): everything under Done is on the radio.
   Tests waiting on the radio, USRP and equipment: MDUV380_TESTS.md.
   No branch waiting; single-threaded, no agents.
 - next, in order:
@@ -20,7 +20,7 @@ games last.
   4. voice-recorder stage 2 rest: send a WAV in M17/DMR (encode on the
      fly), .c2/.amb in FM; sfr parrot repeater (4a)
   5. ip-over-dmr (6b), stages 1-4
-  6. open pieces: DCS search, 5-tone, MDC1200; KISS over USB,
+  6. open pieces: DCS search, 5-tone decode, MDC1200; KISS over USB,
      Mic-E; scope listen on capture, scan lists; PIN, blackout (no free
      F1 action value: keyF1 fields are 4 bits, all 16 used); read aloud;
      codeplug M17 fields, RX group/scan list contents, zone side B; OOK
@@ -48,6 +48,12 @@ games last.
 - later: MMDVM hotspot, scrambler, QR code, satellites
 
 ## Done (merged onto mduv3x0p)
+- selcall (2cf6fc91): Settings > Selcall: own 5-tone ID (ZVEI1, CCIR,
+  EEA) at PTT press and/or release, before the roger beep; tone
+  sequences now wake at each note end (exact EEA 40 ms). Settings lists
+  show strings and have # help (DMR Extras, Recorder too); digits-only
+  string settings. Page and ID entry checked on the radio; TX in
+  MDUV380_TESTS.md A3b. Decode is stage 2 (RX tap)
 - roger-beep (9c16bdc1): Settings > FM > Roger beep (Off, Beep,
   High-low, Rising, K, Chirp), AT1846S tone 1 at PTT release before the
   tone tail; PTT again cuts it, timer/inhibit end without it. Menu
