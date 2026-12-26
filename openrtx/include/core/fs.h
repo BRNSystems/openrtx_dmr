@@ -169,6 +169,16 @@ int fs_seek(struct fsFile *file, const uint32_t offset);
 int fs_size(struct fsFile *file);
 
 /**
+ * Cut the file to size bytes, or extend it with zeros. The position does
+ * not move.
+ *
+ * @param file: file open with FS_O_WRITE.
+ * @param size: new size in bytes.
+ * @return 0 on success, a negative errno value otherwise.
+ */
+int fs_truncate(struct fsFile *file, const uint32_t size);
+
+/**
  * Remove a file or an empty directory.
  *
  * @param path: absolute path.

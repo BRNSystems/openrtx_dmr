@@ -379,6 +379,15 @@ int fs_size(struct fsFile *file)
     return ret;
 }
 
+int fs_truncate(struct fsFile *file, const uint32_t size)
+{
+    pthread_mutex_lock(&mutex);
+    int ret = errnoOf(lfs_file_truncate(&volume->lfs, &file->file, size));
+    pthread_mutex_unlock(&mutex);
+
+    return ret;
+}
+
 int fs_remove(const char *path)
 {
     pthread_mutex_lock(&mutex);
