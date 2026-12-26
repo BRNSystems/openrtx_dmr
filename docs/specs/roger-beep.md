@@ -33,8 +33,8 @@ patterns are our own choice; every note is a pure tone from the radio chip:
 | 4     | K       | Morse K at 20 WPM, 1000 Hz: 180, gap 60, 60, gap 60, 180 | 540 ms |
 | 5     | Chirp   | 600/30, 900/30, 1200/30, 1500/30                 | 120 ms |
 
-Every length is a multiple of 30 ms: OpMode_FM runs every 30 ms, so a note
-changes only then; other lengths would come out uneven.
+OpMode_FM wakes when a note ends (selcall.md, Timing), so lengths are exact;
+they are multiples of 30 ms from the first version, when it could not.
 
 Values 6 and 7 are kept; read from saved settings they mean Off.
 

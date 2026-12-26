@@ -7,10 +7,13 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <cstring>
+
 #include "core/audio_loop.h"
 #include "core/hostlink.h"
 #include "core/recorder.h"
 #include "core/roger_beep.h"
+#include "core/selcall.h"
 #include "core/state.h"
 #include "core/usb_sound.h"
 #include "interfaces/platform.h"
@@ -435,12 +438,6 @@ TEST_CASE("Roger beep patterns", "[fm][roger]")
     REQUIRE(rogerBeep_note(ROGER_BEEP_K, 4, &note));
     REQUIRE(note.ms == 180);
     REQUIRE_FALSE(rogerBeep_note(ROGER_BEEP_K, 5, &note));
-
-    // Notes change only on the 30 ms FM loop
-    for (uint8_t p = 1; p < ROGER_BEEP_COUNT; p++) {
-        for (size_t i = 0; rogerBeep_note(p, i, &note); i++)
-            REQUIRE((note.ms % 30) == 0);
-    }
 }
 
 TEST_CASE("FM roger beep at PTT release", "[fm][roger]")
@@ -534,4 +531,130 @@ TEST_CASE("FM timer end sends no roger beep", "[fm][roger]")
     fm.update(&status, false);
     REQUIRE(status.opStatus == OFF);
     REQUIRE(beepCalls == 0);
+}
+
+TEST_CASE("5-tone IDs with the repeat tone", "[fm][selcall]")
+{
+    struct rogerNote note;
+
+    REQUIRE_FALSE(selcall_note(SELCALL_OFF, "12345", 0, &note));
+    REQUIRE_FALSE(selcall_note(SELCALL_COUNT, "12345", 0, &note));
+    REQUIRE_FALSE(selcall_note(SELCALL_CCIR, "12345", 5, &note));
+    REQUIRE_FALSE(selcall_note(SELCALL_CCIR, "12a45", 2, &note));
+    REQUIRE_FALSE(selcall_note(SELCALL_CCIR, "12a45", 0, &note));
+    REQUIRE_FALSE(selcall_note(SELCALL_CCIR, "123\0\0", 0, &note));
+
+    REQUIRE(selcall_note(SELCALL_ZVEI1, "01234", 0, &note));
+    REQUIRE(note.freqHz == 2400);
+    REQUIRE(note.ms == 70);
+    REQUIRE(selcall_note(SELCALL_EEA, "01234", 4, &note));
+    REQUIRE(note.freqHz == 1358);
+    REQUIRE(note.ms == 40);
+
+    // "11123": 1, repeat, 1, 2, 3
+    const uint16_t sent[] = { 1124, 2110, 1124, 1197, 1275 };
+    for (size_t i = 0; i < 5; i++) {
+        REQUIRE(selcall_note(SELCALL_CCIR, "11123", i, &note));
+        REQUIRE(note.freqHz == sent[i]);
+        REQUIRE(note.ms == 100);
+    }
+
+    REQUIRE(selcall_sendsAt(SELCALL_AT_PRESS, false));
+    REQUIRE_FALSE(selcall_sendsAt(SELCALL_AT_PRESS, true));
+    REQUIRE(selcall_sendsAt(SELCALL_AT_RELEASE, true));
+    REQUIRE(selcall_sendsAt(SELCALL_AT_BOTH, false));
+    REQUIRE(selcall_sendsAt(SELCALL_AT_BOTH, true));
+}
+
+static void setId(rtxStatus_t *status, const char *id, const uint8_t when)
+{
+    memcpy(status->selcallId, id, sizeof(status->selcallId));
+    status->selcallStd = SELCALL_CCIR;
+    status->selcallWhen = when;
+}
+
+TEST_CASE("FM 5-tone ID at PTT press", "[fm][selcall]")
+{
+    resetFakes();
+    rtxStatus_t status = {};
+    setId(&status, "12234", SELCALL_AT_PRESS);
+    OpMode_FM fm;
+    fm.enable();
+    ptt = true;
+    fm.update(&status, false);
+    REQUIRE(status.opStatus == TX);
+    REQUIRE(beepFreq == 1124);
+    REQUIRE(micRequests == 1);
+
+    // Letting go does not cut the ID
+    ptt = false;
+    tick = 100;
+    fm.update(&status, false);
+    REQUIRE(beepFreq == 1197);
+    tick = 200;
+    fm.update(&status, false);
+    REQUIRE(beepFreq == 2110);
+    REQUIRE(status.opStatus == TX);
+
+    SECTION("Microphone back after the ID")
+    {
+        ptt = true;
+        // One tone per update: 3, 4, then the microphone
+        for (tick = 300; tick <= 500; tick += 100)
+            fm.update(&status, false);
+        REQUIRE(beepFreq == -1);
+        REQUIRE(status.opStatus == TX);
+    }
+
+    SECTION("Released during the ID: the over ends after it")
+    {
+        // One tone per update: 3, 4, then the microphone
+        for (tick = 300; tick <= 500; tick += 100)
+            fm.update(&status, false);
+        REQUIRE(beepFreq == -1);
+        fm.update(&status, false);
+        REQUIRE(status.opStatus == OFF);
+    }
+}
+
+TEST_CASE("FM 5-tone ID at release, then the roger beep", "[fm][selcall]")
+{
+    resetFakes();
+    rtxStatus_t status = {};
+    setId(&status, "55555", SELCALL_AT_RELEASE);
+    status.rogerBeep = ROGER_BEEP_SINGLE;
+    OpMode_FM fm;
+    fm.enable();
+    ptt = true;
+    fm.update(&status, false);
+    REQUIRE(beepCalls == 0);
+    ptt = false;
+    fm.update(&status, false);
+    REQUIRE(beepFreq == 1446);
+
+    SECTION("ID, roger beep, unkey")
+    {
+        const uint16_t sent[] = { 2110, 1446, 2110, 1446 };
+        for (size_t i = 0; i < 4; i++) {
+            tick += 100;
+            fm.update(&status, false);
+            REQUIRE(beepFreq == sent[i]);
+        }
+        tick += 100;
+        fm.update(&status, false);
+        REQUIRE(beepFreq == 1000);
+        tick += 150;
+        fm.update(&status, false);
+        REQUIRE(beepFreq == -1);
+        REQUIRE(status.opStatus == OFF);
+    }
+
+    SECTION("PTT again cuts the ID")
+    {
+        ptt = true;
+        fm.update(&status, false);
+        REQUIRE(beepFreq == -1);
+        REQUIRE(status.opStatus == TX);
+        REQUIRE(micRequests == 2);
+    }
 }

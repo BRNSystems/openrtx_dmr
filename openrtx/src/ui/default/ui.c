@@ -71,6 +71,7 @@
 #include "core/dcs.h"
 #include "core/tone_search.h"
 #include "core/roger_beep.h"
+#include "core/selcall.h"
 #include "core/rssi.h"
 #include "hwconfig.h"
 #include "core/voicePromptUtils.h"
@@ -370,6 +371,9 @@ const char *settings_items[] =
 #endif
     "Radio",
     "FM",
+#ifdef CONFIG_SELCALL
+    "Selcall",
+#endif
 #ifdef CONFIG_DMR
     "DMR",
     "DMR Extras",
@@ -2634,6 +2638,9 @@ static const struct menuRow menuRows[] = {
 #endif
     { MENU_SETTINGS, SETTINGS_RADIO, S_RADIO },
     { MENU_SETTINGS, SETTINGS_FM, S_FM },
+#ifdef CONFIG_SELCALL
+    { MENU_SETTINGS, SETTINGS_SELCALL, S_SELCALL },
+#endif
 #ifdef CONFIG_DMR
     { MENU_SETTINGS, SETTINGS_DMR, S_DMR },
     { MENU_SETTINGS, SETTINGS_DMR_EXTRAS, S_DMR_EXTRAS },
@@ -2871,6 +2878,57 @@ void _ui_textInputDel(char *buf)
     ui_state.last_keypress = 0;
     ui_state.input_set = 0;
 }
+
+#ifdef CONFIG_SELCALL
+/*
+ * Settings > Selcall: the standard and when to send step as on any settings
+ * list; the ID is typed on the keypad and kept only with all its digits.
+ */
+static void _ui_selcallKey(const kbd_msg_t msg, bool *sync_rtx)
+{
+    const uint16_t id = ui_selcallSettings[ui_state.menu_selected];
+    const bool text = (settings_info(id)->type == SETTING_STRING);
+    char *buf = ui_state.new_callsign;
+
+    if (!ui_state.edit_mode) {
+        if (msg.keys & KEY_ENTER) {
+            ui_state.edit_mode = true;
+            if (text)
+                _ui_textInputReset(buf, sizeof(ui_state.new_callsign));
+        } else if (msg.keys & (KEY_UP | KNOB_LEFT)) {
+            _ui_menuUp(ui_selcallSettingsNum);
+        } else if (msg.keys & (KEY_DOWN | KNOB_RIGHT)) {
+            _ui_menuDown(ui_selcallSettingsNum);
+        } else if (msg.keys & KEY_ESC) {
+            _ui_menuBack(MENU_SETTINGS);
+        }
+        return;
+    }
+
+    if (msg.keys & KEY_ESC) {
+        ui_state.edit_mode = false;
+    } else if (!text) {
+        if (msg.keys & (KEY_UP | KEY_RIGHT | KNOB_RIGHT))
+            _ui_settingsListChange(id, true);
+        else if (msg.keys & (KEY_DOWN | KEY_LEFT | KNOB_LEFT))
+            _ui_settingsListChange(id, false);
+        else if (msg.keys & KEY_ENTER)
+            ui_state.edit_mode = false;
+        *sync_rtx = true;
+    } else if (msg.keys & KEY_ENTER) {
+        _ui_textInputConfirm(buf);
+        const size_t len = strlen(buf);
+        if (len == SELCALL_DIGITS)
+            settings_setData(&state.settings, id, (const uint8_t *)buf, len);
+        ui_state.edit_mode = false;
+        *sync_rtx = true;
+    } else if (msg.keys & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)) {
+        _ui_textInputDel(buf);
+    } else if (input_isNumberPressed(msg)) {
+        _ui_numInputKeypad(buf, SELCALL_DIGITS, msg);
+    }
+}
+#endif
 
 static void _ui_numberInputKeypad(uint32_t *num, kbd_msg_t msg)
 {
@@ -5148,6 +5206,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         case S_FM:
                             state.ui_screen = SETTINGS_FM;
                             break;
+#ifdef CONFIG_SELCALL
+                        case S_SELCALL:
+                            state.ui_screen = SETTINGS_SELCALL;
+                            break;
+#endif
 #if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
                         case S_SCOPE:
                             state.ui_screen = SETTINGS_SCOPE;
@@ -6683,6 +6746,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 break;
 #endif
 #ifdef CONFIG_DMR
+#ifdef CONFIG_SELCALL
+            case SETTINGS_SELCALL:
+                _ui_selcallKey(msg, sync_rtx);
+                break;
+#endif
             case SETTINGS_DMR_EXTRAS:
                 if (ui_state.edit_mode) {
                     const uint16_t id =
@@ -7501,6 +7569,12 @@ bool ui_updateGUI()
         case SETTINGS_DMR_EXTRAS:
             _ui_drawSettingsList(&ui_state, "DMR Extras", ui_dmrExtrasSettings,
                                  ui_dmrExtrasSettingsNum);
+            break;
+#endif
+#ifdef CONFIG_SELCALL
+        case SETTINGS_SELCALL:
+            _ui_drawSettingsList(&ui_state, "Selcall", ui_selcallSettings,
+                                 ui_selcallSettingsNum);
             break;
 #endif
         // FM settings screen

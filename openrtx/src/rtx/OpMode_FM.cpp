@@ -26,6 +26,15 @@
 #ifdef CONFIG_ROGER_BEEP
 #include "core/roger_beep.h"
 #endif
+#ifdef CONFIG_SELCALL
+#include "core/selcall.h"
+#if !defined(CONFIG_ROGER_BEEP)
+#error "CONFIG_SELCALL sends through the CONFIG_ROGER_BEEP radio calls"
+#endif
+#endif
+
+/** Period of the FM update loop, ms. */
+#define FM_UPDATE_MS 30
 
 // A WAV recording sent in FM, through the MCU
 #if defined(CONFIG_FM_TX_MCU) && defined(CONFIG_VOICE_RECORDER)
@@ -74,6 +83,7 @@ OpMode_FM::OpMode_FM() : rfSqlOpen(false), sqlOpen(false), enterRx(true)
 #ifdef CONFIG_ROGER_BEEP
     beepEnd  = 0;
     beepStep = 0;
+    beepSeq  = TONE_SEQ_ROGER;
     inBeep   = false;
 #endif
     rxAudioPath = -1;
@@ -249,6 +259,11 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
         {
             radio_enableTx();
             status->opStatus = TX;
+#ifdef CONFIG_SELCALL
+            // The own ID first, at a PTT press
+            if(ptt && selcall_sendsAt(status->selcallWhen, false))
+                startSeq(status, TONE_SEQ_ID_PRESS);
+#endif
         }
         else
         {
@@ -261,7 +276,7 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
     // After the PTT: the roger beep, then the tone tail, then unkey
 #ifdef CONFIG_ROGER_BEEP
     if(inBeep)
-        updateBeep(status, newCfg);
+        updateSeq(status, newCfg);
     else
 #endif
 #ifdef CONFIG_TONE_TAIL
@@ -309,8 +324,18 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
             break;
     }
 
-    // Sleep thread for 30ms for 33Hz update rate
-    sleepFor(0u, 30u);
+    // Sleep thread for 30ms for 33Hz update rate; a tone sequence changes
+    // note on time instead
+    long long sleepMs = FM_UPDATE_MS;
+#ifdef CONFIG_ROGER_BEEP
+    if(inBeep)
+    {
+        const long long left = beepEnd - getTick();
+        if(left < sleepMs)
+            sleepMs = (left > 0) ? left : 1;
+    }
+#endif
+    sleepFor(0u, (unsigned int) sleepMs);
 }
 
 bool OpMode_FM::rxSquelchOpen()
@@ -468,8 +493,13 @@ void OpMode_FM::stopTx(rtxStatus_t *const status)
 
 void OpMode_FM::releaseTx(rtxStatus_t *const status)
 {
+#ifdef CONFIG_SELCALL
+    if(selcall_sendsAt(status->selcallWhen, true)
+       && startSeq(status, TONE_SEQ_ID_RELEASE))
+        return;
+#endif
 #ifdef CONFIG_ROGER_BEEP
-    if(startBeep(status))
+    if(startSeq(status, TONE_SEQ_ROGER))
         return;
 #endif
     endOver(status);
@@ -485,14 +515,28 @@ void OpMode_FM::endOver(rtxStatus_t *const status)
 }
 
 #ifdef CONFIG_ROGER_BEEP
-bool OpMode_FM::startBeep(rtxStatus_t *const status)
+bool OpMode_FM::seqNote(const rtxStatus_t *const status, const uint8_t step,
+                        struct rogerNote *note)
+{
+#ifdef CONFIG_SELCALL
+    if(beepSeq != TONE_SEQ_ROGER)
+        return selcall_note(status->selcallStd, status->selcallId, step,
+                            note);
+#endif
+    return rogerBeep_note(status->rogerBeep, step, note);
+}
+
+bool OpMode_FM::startSeq(rtxStatus_t *const status, const uint8_t seq)
 {
     struct rogerNote note;
-    if(rogerBeep_note(status->rogerBeep, 0, &note) == false)
+    beepSeq = seq;
+    if(seqNote(status, 0, &note) == false)
         return false;
 
-    // The microphone goes, the carrier stays
-    stopTxAudio();
+    // At release the microphone goes, the carrier stays; at PTT press the
+    // tone generator takes the TX audio over the microphone
+    if(seq != TONE_SEQ_ID_PRESS)
+        stopTxAudio();
     radio_setTxBeep(note.freqHz);
     beepStep = 0;
     beepEnd  = getTick() + note.ms;
@@ -500,10 +544,10 @@ bool OpMode_FM::startBeep(rtxStatus_t *const status)
     return true;
 }
 
-void OpMode_FM::updateBeep(rtxStatus_t *const status, const bool newCfg)
+void OpMode_FM::updateSeq(rtxStatus_t *const status, const bool newCfg)
 {
-    // PTT again: microphone back, the carrier never dropped
-    if(pttKeyed)
+    // PTT again after the over: microphone back, the carrier never dropped
+    if(pttKeyed && (beepSeq != TONE_SEQ_ID_PRESS))
     {
         radio_endTxBeep();
         inBeep = false;
@@ -515,12 +559,12 @@ void OpMode_FM::updateBeep(rtxStatus_t *const status, const bool newCfg)
     if(getTick() < beepEnd)
     {
         // A new configuration may have put the microphone back
-        if(newCfg && rogerBeep_note(status->rogerBeep, beepStep, &note))
+        if(newCfg && seqNote(status, beepStep, &note))
             radio_setTxBeep(note.freqHz);
         return;
     }
 
-    if(rogerBeep_note(status->rogerBeep, beepStep + 1, &note))
+    if(seqNote(status, beepStep + 1, &note))
     {
         beepStep++;
         radio_setTxBeep(note.freqHz);
@@ -530,6 +574,12 @@ void OpMode_FM::updateBeep(rtxStatus_t *const status, const bool newCfg)
 
     radio_endTxBeep();
     inBeep = false;
+    if(beepSeq == TONE_SEQ_ID_PRESS)
+        return;     // The microphone has the TX audio again
+
+    if((beepSeq == TONE_SEQ_ID_RELEASE) && startSeq(status, TONE_SEQ_ROGER))
+        return;
+
     endOver(status);
 }
 #endif

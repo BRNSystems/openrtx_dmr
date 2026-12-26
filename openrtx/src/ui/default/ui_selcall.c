@@ -1,0 +1,26 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include "hwconfig.h"
+
+#ifdef CONFIG_SELCALL
+
+#include "core/settings_table.h"
+#include "core/utils.h"
+#include "ui/ui_default.h"
+
+/*
+ * Settings > Selcall: the 5-tone ID sent in FM (docs/specs/selcall.md).
+ */
+const uint16_t ui_selcallSettings[] = {
+    SETTING_SELCALL_STD,
+    SETTING_SELCALL_WHEN,
+    SETTING_SELCALL_ID,
+};
+
+const uint8_t ui_selcallSettingsNum = ARRAY_SIZE(ui_selcallSettings);
+
+#endif

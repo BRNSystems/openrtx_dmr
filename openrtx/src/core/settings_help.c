@@ -57,6 +57,7 @@
 #define SS "Messages > "
 #define SF "Settings > Scope & Fox > "
 #define AC "Settings > Accessibility > "
+#define SE "Settings > Selcall > "
 #define KEY_ACTION_NAMES                                             \
     "Default|None|Scan|A/B|Dual watch|Scope|Recorder|TX power|Mode|" \
     "Bandwidth|Key lock|Macro menu|Voice|Call alert|Radio check|Emergency"
@@ -226,6 +227,19 @@ static const struct settingHelp help[SETTING_COUNT] = {
                              "before the tone tail; PTT again cuts "
                              "it.",
                              "Off|Beep|High-low|Rising|K|Chirp"),
+    [SETTING_SELCALL_STD] = H(SE "Standard",
+                              "5-tone standard of the ID sent in FM.",
+                              "Off|ZVEI1|CCIR|EEA"),
+    [SETTING_SELCALL_WHEN] = H(SE "Send at",
+                               "When the ID goes out: before the "
+                               "microphone at PTT press, or at release "
+                               "before the roger beep.",
+                               "PTT press|PTT release|Both"),
+    [SETTING_SELCALL_ID] = H(SE "ID",
+                             "Own 5-tone ID, five digits; a digit "
+                             "equal to the one before is sent as the "
+                             "repeat tone.",
+                             NULL),
 
     // DMR
     [SETTING_DMR_ID] = H(DMR "DMR ID", "Your DMR ID, 0 when not set.", NULL),

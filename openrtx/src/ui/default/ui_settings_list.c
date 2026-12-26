@@ -28,6 +28,7 @@
 
 static const uint16_t *listIds;
 static uint8_t listCount;
+static const ui_state_t *listState;
 
 /*
  * The label of a setting: the last part of its menu path, else its name.
@@ -71,7 +72,7 @@ static bool choiceName(char *buf, const uint8_t max_len, const char *choices,
     return true;
 }
 
-static int itemName(char *buf, uint8_t max_len, uint8_t index)
+int _ui_settingsListEntryName(char *buf, uint8_t max_len, uint8_t index)
 {
     if (index >= listCount)
         return -1;
@@ -89,7 +90,15 @@ static int itemValue(char *buf, uint8_t max_len, uint8_t index)
 
     const uint16_t id = listIds[index];
     if (settings_getNumber(&last_state.settings, id, &value) < 0) {
-        buf[0] = '\0';
+        // A string: the text being typed while it is edited
+        const char *text = (const char *)settings_getData(&last_state.settings,
+                                                          id);
+        const struct settingInfo *str = settings_info(id);
+        if (listState->edit_mode && (index == listState->menu_selected))
+            text = listState->new_callsign;
+        if ((text == NULL) || (str->type != SETTING_STRING))
+            text = "";
+        snprintf(buf, max_len, "%.*s", (int)str->max, text);
         return 0;
     }
 
@@ -132,12 +141,13 @@ void _ui_drawSettingsList(ui_state_t *ui_state, const char *title,
 {
     listIds = ids;
     listCount = count;
+    listState = ui_state;
 
     gfx_clearScreen();
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
               theme_color(THEME_TEXT), "%s", title);
-    _ui_drawMenuListValue(ui_state, ui_state->menu_selected, itemName,
-                          itemValue);
+    _ui_drawMenuListValue(ui_state, ui_state->menu_selected,
+                          _ui_settingsListEntryName, itemValue);
 }
 
 #endif // CONFIG_SETTINGS_FILE

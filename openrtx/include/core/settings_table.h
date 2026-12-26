@@ -39,6 +39,7 @@ enum settingType {
 enum settingFlag {
     SETTING_READ_ONLY = 0x01, ///< Set by another command.
     SETTING_BOOT = 0x02,      ///< Used at start-up only.
+    SETTING_DIGITS = 0x04,    ///< A string of decimal digits only.
 };
 
 /**
@@ -302,6 +303,9 @@ enum settingId {
     SETTING_POCSAG_SAVE,
     SETTING_VOLUME_LOCK,
     SETTING_ROGER_BEEP,
+    SETTING_SELCALL_STD,
+    SETTING_SELCALL_WHEN,
+    SETTING_SELCALL_ID,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 
@@ -375,7 +379,8 @@ const uint8_t *settings_getData(const settings_t *s, const uint16_t id);
  * @param data: new value.
  * @param len: bytes in data.
  * @return 0, -ENOENT for an unknown id, -EPERM for a read-only setting,
- * -EINVAL for a number, a wrong length or a byte outside printable ASCII.
+ * -EINVAL for a number, a wrong length, a byte outside printable ASCII or,
+ * for a SETTING_DIGITS string, a byte that is not a digit.
  */
 int settings_setData(settings_t *s, const uint16_t id, const uint8_t *data,
                      const size_t len);

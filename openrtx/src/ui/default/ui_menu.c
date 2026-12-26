@@ -3457,6 +3457,18 @@ static const struct menuHelp menuHelps[] = {
 #endif
     { "FM", _ui_getFMEntryName, SETTINGS_FM },
     { "Accessibility", _ui_getAccessibilityEntryName, SETTINGS_ACCESSIBILITY },
+#ifdef CONFIG_SETTINGS_FILE
+    // Screens of _ui_drawSettingsList()
+#ifdef CONFIG_DMR
+    { "DMR Extras", _ui_settingsListEntryName, SETTINGS_DMR_EXTRAS },
+#endif
+#ifdef CONFIG_VOICE_RECORDER
+    { "Recorder", _ui_settingsListEntryName, SETTINGS_RECORDER },
+#endif
+#ifdef CONFIG_SELCALL
+    { "Selcall", _ui_settingsListEntryName, SETTINGS_SELCALL },
+#endif
+#endif
 };
 
 int _ui_menuEntryHelp(const ui_state_t *ui, const uint8_t screen)

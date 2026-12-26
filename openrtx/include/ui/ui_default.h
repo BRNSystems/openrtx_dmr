@@ -101,6 +101,9 @@ enum uiScreen
 #endif
     SETTINGS_M17,
     SETTINGS_FM,
+#ifdef CONFIG_SELCALL
+    SETTINGS_SELCALL,
+#endif
 #ifdef CONFIG_DMR
     SETTINGS_DMR,
     SETTINGS_DMR_EXTRAS,
@@ -273,6 +276,9 @@ enum settingsItems
 #endif
     S_RADIO,
     S_FM,
+#ifdef CONFIG_SELCALL
+    S_SELCALL,
+#endif
 #ifdef CONFIG_DMR
     S_DMR,
     S_DMR_EXTRAS,
@@ -1060,6 +1066,17 @@ void _ui_settingsListChange(const uint16_t id, const bool up);
  */
 void _ui_drawSettingsList(ui_state_t *ui_state, const char *title,
                           const uint16_t *ids, const uint8_t count);
+
+/**
+ * Label of an entry of the settings list drawn last, for the help of the
+ * screen showing it.
+ *
+ * @param buf: filled with the label.
+ * @param max_len: size of buf.
+ * @param index: the entry.
+ * @return 0, -1 past the last entry.
+ */
+int _ui_settingsListEntryName(char *buf, uint8_t max_len, uint8_t index);
 #endif
 
 #ifdef CONFIG_VOICE_RECORDER
@@ -1326,6 +1343,12 @@ void _ui_drawLastHeard(ui_state_t *ui_state);
  */
 extern const uint16_t ui_dmrExtrasSettings[];
 extern const uint8_t ui_dmrExtrasSettingsNum;
+
+/**
+ * Settings > Selcall, ui_selcall.c, drawn by ui_settings_list.c.
+ */
+extern const uint16_t ui_selcallSettings[];
+extern const uint8_t ui_selcallSettingsNum;
 #endif
 
 #ifdef CONFIG_APRS

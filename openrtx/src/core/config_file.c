@@ -373,7 +373,8 @@ static void formatRange(const struct settingInfo *info, char *out,
                      (uint32_t)info->max);
             break;
         case SETTING_STRING:
-            snprintf(out, size, "text, up to %" PRId32 " characters",
+            snprintf(out, size, "%s, up to %" PRId32 " characters",
+                     (info->flags & SETTING_DIGITS) ? "digits" : "text",
                      info->max - 1);
             return;
         default:

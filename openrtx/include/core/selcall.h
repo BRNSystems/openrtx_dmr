@@ -1,0 +1,82 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#ifndef SELCALL_H
+#define SELCALL_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include "core/roger_beep.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** Digits of a 5-tone ID. */
+#define SELCALL_DIGITS 5
+
+/**
+ * 5-tone standards, the values of settings_t.selcallStd
+ * (docs/specs/selcall.md). Values past the last mean Off.
+ */
+// clang-format off
+enum selcallStd {
+    SELCALL_OFF   = 0, ///< No 5-tone ID.
+    SELCALL_ZVEI1 = 1, ///< ZVEI1, 70 ms tones.
+    SELCALL_CCIR  = 2, ///< CCIR, 100 ms tones.
+    SELCALL_EEA   = 3, ///< EEA, 40 ms tones.
+    SELCALL_COUNT,     ///< Number of choices, not a standard.
+};
+// clang-format on
+
+/**
+ * When the 5-tone ID is sent, the values of settings_t.selcallWhen.
+ */
+// clang-format off
+enum selcallWhen {
+    SELCALL_AT_PRESS   = 0, ///< At PTT press, before the microphone.
+    SELCALL_AT_RELEASE = 1, ///< At PTT release, before the roger beep.
+    SELCALL_AT_BOTH    = 2, ///< At press and at release.
+};
+// clang-format on
+
+/**
+ * Tone of a 5-tone ID, the repeat tone in place of a digit equal to the
+ * tone sent before it: "111" goes out as 1, repeat, 1.
+ *
+ * @param standard: the standard, enum selcallStd.
+ * @param id: the ID, SELCALL_DIGITS characters, not NUL terminated.
+ * @param step: the tone index, from 0.
+ * @param note: filled with the tone.
+ * @return true if there is a tone at step; false past the last digit, for
+ * an ID that is not all digits, and for Off or an unknown standard.
+ */
+bool selcall_note(const uint8_t standard, const char *id, const size_t step,
+                  struct rogerNote *note);
+
+/**
+ * Name of a 5-tone standard, for the menu.
+ *
+ * @param standard: the standard, enum selcallStd.
+ * @return the name; "Off" for an unknown standard.
+ */
+const char *selcall_name(const uint8_t standard);
+
+/**
+ * Check whether the ID is sent at PTT press or at release.
+ *
+ * @param when: enum selcallWhen.
+ * @param release: true for PTT release, false for PTT press.
+ * @return true if the ID is sent then.
+ */
+bool selcall_sendsAt(const uint8_t when, const bool release);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // SELCALL_H
