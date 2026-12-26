@@ -1922,8 +1922,10 @@ void _ui_drawSettingsOOK(ui_state_t *ui_state)
             const char *text = ui_state->edit_ook_name
                                    ? ui_state->new_channel_name
                                    : ui_state->new_ook_number;
+            // An empty name shows the cursor, as an empty number does
             gfx_print(layout.line2_pos, layout.menu_font, TEXT_ALIGN_CENTER,
-                      theme_color(THEME_TEXT), "%s", text);
+                      theme_color(THEME_TEXT), "%s",
+                      (text[0] != '\0') ? text : "_");
         } else {
             _ui_drawMenuListValue(ui_state, ui_state->menu_selected,
                                   _ui_getOOKEditEntry,
