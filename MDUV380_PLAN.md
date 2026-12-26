@@ -10,7 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 5d97d203 (2026-12-26): everything under Done is on the radio.
+- flashed 020b1ddd (2026-12-26): everything under Done is on the radio.
   Tests waiting on the radio, USRP and equipment: MDUV380_TESTS.md.
   No branch waiting; single-threaded, no agents.
 - next, in order:
@@ -20,8 +20,8 @@ games last.
   4. voice-recorder stage 2 rest: send a WAV in M17/DMR (encode on the
      fly), .c2/.amb in FM; sfr parrot repeater (4a)
   5. ip-over-dmr (6b), stages 1-4
-  6. open pieces: 5-tone decode, MDC1200; KISS over USB,
-     Mic-E; scope listen on capture, scan lists; PIN, blackout (no free
+  6. open pieces: 5-tone decode, MDC1200; KISS straight on the USB
+     serial port (takes the host link's port: opt-in); scope listen on capture, scan lists; PIN, blackout (no free
      F1 action value: keyF1 fields are 4 bits, all 16 used); read aloud;
      codeplug M17 fields, RX group/scan list contents, zone side B; OOK
      preset frequency column; SSTV mode cuts PC audio with a notice
@@ -48,6 +48,10 @@ games last.
 - later: MMDVM hotspot, scrambler, QR code, satellites
 
 ## Done (merged onto mduv3x0p)
+- mic-e (020b1ddd): APRS Mic-E decoding (position, message, speed,
+  course, altitude, status text) into the station list; hand-built
+  vectors from APRS 1.0.1 ch. 10. 4 min on 144.800 indoors heard no
+  station at all: MDUV380_TESTS.md B9b
 - dcs-search (5d97d203): Tone search finds DCS codes too, both
   polarities (CDCSS detector stepped, 450 ms a code, ~94 s sweep);
   Settings > FM > Search for All/CTCSS/DCS. Menu checked on the radio;
