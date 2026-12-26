@@ -177,12 +177,27 @@ another project was used.
 | 0x9802 | GetObjectPropDesc | |
 | 0x9803 | GetObjectPropValue | |
 | 0x9804 | SetObjectPropValue | ObjectFileName (0xDC07): rename in place |
+| 0x95C4 / 0x95C5 | BeginEditObject / EndEditObject | Android extension: opens the file for in-place writes, then closes it; one file at a time (another gives DeviceBusy), End on another handle gives GeneralError |
+| 0x95C1 | SendPartialObject | handle, 64-bit offset, length: the data written at the offset, past the end too; needs Begin |
+| 0x95C3 | TruncateObject | handle, 64-bit size: cut or extended with zeros; needs Begin |
+| 0x95C2 | GetPartialObject64 | GetPartialObject with a 64-bit offset |
+
+The Android operations, and "android.com: 1.0;" in the vendor extension
+string, are what Linux file managers (gvfs, kio) need to write into a
+file: copying with `cp` into the mount or saving from an editor. Without
+them those writes fail with "Operation not supported", while a drag and
+drop copy (SendObject) works. littlefs keeps an open file's changes out of
+the volume until it is closed, so a file looks unchanged to others during
+the edit; EndEditObject, CloseSession, unplugging and Back all close it
+and keep what was written. DeleteObject, MoveObject and SetObjectPropValue
+end an edit first, since they can change its path.
 
 Object properties: StorageID 0xDC01, ObjectFormat 0xDC02, ProtectionStatus
 0xDC03, ObjectSize 0xDC04 (64-bit), ObjectFileName 0xDC07 (settable),
 ParentObject 0xDC0B, PersistentUniqueObjectIdentifier 0xDC41 (128-bit),
 Name 0xDC44. Not offered: GetObjectPropList / SendObjectPropList (the PC
 falls back to the per-object operations), thumbnails, CopyObject, events.
+DeviceBusy (a second edit) is among the responses.
 
 Responses: OK, SessionNotOpen, InvalidTransactionID (a data container
 whose ID or code does not match), OperationNotSupported,

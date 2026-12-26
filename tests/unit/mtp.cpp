@@ -47,14 +47,21 @@ enum Code : uint16_t {
     GET_OBJECT_PROP_DESC = 0x9802,
     GET_OBJECT_PROP_VALUE = 0x9803,
     SET_OBJECT_PROP_VALUE = 0x9804,
+    SEND_PARTIAL_OBJECT = 0x95C1,
+    GET_PARTIAL_OBJECT_64 = 0x95C2,
+    TRUNCATE_OBJECT = 0x95C3,
+    BEGIN_EDIT_OBJECT = 0x95C4,
+    END_EDIT_OBJECT = 0x95C5,
 
     OK = 0x2001,
+    GENERAL_ERROR = 0x2002,
     SESSION_NOT_OPEN = 0x2003,
     INVALID_TRANSACTION_ID = 0x2004,
     OPERATION_NOT_SUPPORTED = 0x2005,
     INCOMPLETE_TRANSFER = 0x2007,
     INVALID_STORAGE_ID = 0x2008,
     INVALID_OBJECT_HANDLE = 0x2009,
+    DEVICE_BUSY = 0x2019,
     STORE_FULL = 0x200C,
     ACCESS_DENIED = 0x200F,
     NO_VALID_OBJECT_INFO = 0x2015,
@@ -397,10 +404,11 @@ TEST_CASE("MTP device info and sessions", "[mtp]")
     REQUIRE(r.code == OK);
     REQUIRE(le16(&r.data[0]) == 100);
     REQUIRE(le32(&r.data[2]) == 6);
-    REQUIRE(readString(r.data, 8) == ascii("microsoft.com: 1.0; "));
-    size_t pos = 8 + 1 + 21 * 2 + 2;
+    static constexpr char VENDOR[] = "microsoft.com: 1.0; android.com: 1.0; ";
+    REQUIRE(readString(r.data, 8) == ascii(VENDOR));
+    size_t pos = 8 + 1 + sizeof(VENDOR) * 2 + 2;
     uint32_t ops = le32(&r.data[pos]);
-    REQUIRE(ops == 20);
+    REQUIRE(ops == 25);
     pos += 4 + ops * 2;
     REQUIRE(le32(&r.data[pos]) == 0); // Events
     pos += 4;
@@ -719,6 +727,77 @@ TEST_CASE("MTP refuses uploads it cannot take", "[mtp]")
     // The data container of another transaction
     Result r = run(SEND_OBJECT_INFO, { STORAGE, ROOT }, &info, 64, 12345);
     REQUIRE(r.code == INVALID_TRANSACTION_ID);
+}
+
+TEST_CASE("MTP edits a file in place (Android extension)", "[mtp]")
+{
+    Session s;
+    const Bytes old = pattern(1000);
+    writeFile("/edit.txt", old);
+    writeFile("/other.txt", pattern(10));
+    uint32_t h = find(ROOT, "edit.txt");
+    uint32_t other = find(ROOT, "other.txt");
+
+    // Not without BeginEditObject
+    const Bytes patch = { 'a', 'b', 'c' };
+    REQUIRE(run(SEND_PARTIAL_OBJECT, { h, 10, 0, 3 }, &patch).code
+            == GENERAL_ERROR);
+    REQUIRE(run(TRUNCATE_OBJECT, { h, 5, 0 }).code == GENERAL_ERROR);
+    REQUIRE(run(END_EDIT_OBJECT, { h }).code == GENERAL_ERROR);
+    REQUIRE(readFile("/edit.txt") == old);
+
+    // Write in the middle and past the end, in pieces
+    REQUIRE(run(BEGIN_EDIT_OBJECT, { h }).code == OK);
+    REQUIRE(run(BEGIN_EDIT_OBJECT, { other }).code == DEVICE_BUSY);
+    REQUIRE(run(SEND_PARTIAL_OBJECT, { h, 10, 0, 3 }, &patch, 5).code == OK);
+    const Bytes tail = pattern(600);
+    REQUIRE(run(SEND_PARTIAL_OBJECT, { h, 900, 0, 600 }, &tail, 64).code
+            == OK);
+    REQUIRE(run(SEND_PARTIAL_OBJECT, { h, 0, 1, 3 }, &patch).code
+            == INVALID_PARAMETER);
+    REQUIRE(run(END_EDIT_OBJECT, { h }).code == OK);
+
+    Bytes want = old;
+    std::copy(patch.begin(), patch.end(), want.begin() + 10);
+    want.resize(900);
+    want.insert(want.end(), tail.begin(), tail.end());
+    REQUIRE(readFile("/edit.txt") == want);
+    REQUIRE(objectInfo(h).size == 1500);
+
+    // Truncate, the way a replace starts
+    REQUIRE(run(BEGIN_EDIT_OBJECT, { h }).code == OK);
+    REQUIRE(run(TRUNCATE_OBJECT, { h, 0, 1 }).code == INVALID_PARAMETER);
+    REQUIRE(run(TRUNCATE_OBJECT, { h, 0, 0 }).code == OK);
+    REQUIRE(run(SEND_PARTIAL_OBJECT, { h, 0, 0, 3 }, &patch).code == OK);
+    REQUIRE(run(END_EDIT_OBJECT, { h }).code == OK);
+    REQUIRE(readFile("/edit.txt") == patch);
+
+    // GetPartialObject64
+    Result r = run(GET_PARTIAL_OBJECT_64, { h, 1, 0, 10 });
+    REQUIRE(r.code == OK);
+    REQUIRE(r.params == std::vector<uint32_t>{ 2 });
+    REQUIRE(r.data == Bytes(patch.begin() + 1, patch.end()));
+    r = run(GET_PARTIAL_OBJECT_64, { h, 1, 1, 10 });
+    REQUIRE(r.code == OK);
+    REQUIRE(r.data.empty());
+
+    // A folder cannot be edited; a delete ends the edit
+    REQUIRE(fs_mkdir("/d") == 0);
+    REQUIRE(run(BEGIN_EDIT_OBJECT, { find(ROOT, "d") }).code
+            == INVALID_OBJECT_HANDLE);
+    REQUIRE(run(BEGIN_EDIT_OBJECT, { h }).code == OK);
+    REQUIRE(run(DELETE_OBJECT, { h }).code == OK);
+    REQUIRE(!exists("/edit.txt"));
+    REQUIRE(run(BEGIN_EDIT_OBJECT, { other }).code == OK);
+
+    // Unplug during an edit keeps what was written
+    REQUIRE(run(SEND_PARTIAL_OBJECT, { other, 0, 0, 3 }, &patch).code == OK);
+    mtp_close();
+    Bytes want2 = pattern(10);
+    std::copy(patch.begin(), patch.end(), want2.begin());
+    REQUIRE(readFile("/other.txt") == want2);
+    REQUIRE(mtp_open("1") == 0);
+    REQUIRE(run(OPEN_SESSION, { 1 }).code == OK);
 }
 
 TEST_CASE("MTP makes and deletes folders", "[mtp]")

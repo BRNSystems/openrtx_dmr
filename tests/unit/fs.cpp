@@ -163,6 +163,16 @@ TEST_CASE("File system: append, seek and size", "[fs]")
     // Truncate on open
     writeFile("/log", "new");
     REQUIRE(readFile("/log") == "new");
+
+    // Truncate an open file, shorter then longer, and write in place
+    REQUIRE(fs_open(&f, "/log", FS_O_READ | FS_O_WRITE) == 0);
+    REQUIRE(fs_truncate(f, 2) == 0);
+    REQUIRE(fs_size(f) == 2);
+    REQUIRE(fs_truncate(f, 4) == 0);
+    REQUIRE(fs_seek(f, 3) == 0);
+    REQUIRE(fs_write(f, "x", 1) == 1);
+    REQUIRE(fs_close(f) == 0);
+    REQUIRE(readFile("/log") == std::string("ne\0x", 4));
 }
 
 TEST_CASE("File system: directories, rename and remove", "[fs]")

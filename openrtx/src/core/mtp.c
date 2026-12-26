@@ -31,7 +31,7 @@
 #define TABLE_FIRST 32            ///< Entries of the first object table.
 #define UPLOAD_NAME ".mtp-upload" ///< An upload in progress, at the root.
 #define UPLOAD_PATH "/" UPLOAD_NAME
-#define VENDOR_EXTENSION "microsoft.com: 1.0; "
+#define VENDOR_EXTENSION "microsoft.com: 1.0; android.com: 1.0; "
 
 enum containerType {
     CONTAINER_COMMAND = 1,
@@ -60,6 +60,12 @@ enum operation {
     OP_GET_OBJECT_PROP_DESC = 0x9802,
     OP_GET_OBJECT_PROP_VALUE = 0x9803,
     OP_SET_OBJECT_PROP_VALUE = 0x9804,
+    // Android extension: edit a file in place
+    OP_SEND_PARTIAL_OBJECT = 0x95C1,
+    OP_GET_PARTIAL_OBJECT_64 = 0x95C2,
+    OP_TRUNCATE_OBJECT = 0x95C3,
+    OP_BEGIN_EDIT_OBJECT = 0x95C4,
+    OP_END_EDIT_OBJECT = 0x95C5,
 };
 
 enum response {
@@ -76,6 +82,7 @@ enum response {
     RC_STORE_FULL = 0x200C,
     RC_ACCESS_DENIED = 0x200F,
     RC_STORE_NOT_AVAILABLE = 0x2013,
+    RC_DEVICE_BUSY = 0x2019,
     RC_NO_VALID_OBJECT_INFO = 0x2015,
     RC_INVALID_PARENT_OBJECT = 0x201A,
     RC_INVALID_PARAMETER = 0x201D,
@@ -148,6 +155,7 @@ enum outSink {
     OUT_DISCARD, ///< Nowhere: the operation failed already.
     OUT_DATASET, ///< data[].
     OUT_UPLOAD,  ///< The upload file.
+    OUT_EDIT,    ///< The file being edited, at its position.
 };
 
 /**
@@ -165,6 +173,7 @@ struct object {
 struct mtp {
     struct object **objects;     ///< The table, count entries in use.
     struct fsFile *file;         ///< Open for GetObject or an upload.
+    struct fsFile *edit;         ///< Open between Begin- and EndEditObject.
     uint32_t count;              ///< Handles given in the session.
     uint32_t capacity;           ///< Entries of objects.
     uint32_t session;            ///< Session ID, 0 while closed.
@@ -181,6 +190,7 @@ struct mtp {
     uint32_t outTotal;           ///< Data out: bytes of the container.
     uint32_t outDone;            ///< Data out: bytes received.
     uint32_t pending;            ///< Handle of SendObjectInfo, or 0.
+    uint32_t editing;            ///< Handle of the edit, or 0.
     size_t dataLen;              ///< Bytes in data[].
     uint16_t code;               ///< Operation of the transaction.
     uint16_t respCode;           ///< Response code.
@@ -222,6 +232,11 @@ static const uint16_t operations[] = {
     OP_GET_OBJECT_PROP_DESC,
     OP_GET_OBJECT_PROP_VALUE,
     OP_SET_OBJECT_PROP_VALUE,
+    OP_SEND_PARTIAL_OBJECT,
+    OP_GET_PARTIAL_OBJECT_64,
+    OP_TRUNCATE_OBJECT,
+    OP_BEGIN_EDIT_OBJECT,
+    OP_END_EDIT_OBJECT,
 };
 
 static const uint16_t objectProps[] = {
@@ -810,6 +825,23 @@ static void closeFile(void)
 }
 
 /*
+ * Close the file being edited, which makes its changes permanent: littlefs
+ * cannot drop the changes of an open file.
+ */
+static int endEdit(void)
+{
+    int ret = 0;
+
+    if (mtp->edit != NULL) {
+        ret = fs_close(mtp->edit);
+        mtp->edit = NULL;
+    }
+    mtp->editing = 0;
+
+    return ret;
+}
+
+/*
  * Abandon the data phase: close the file, remove an unfinished upload with
  * its object.
  */
@@ -890,6 +922,7 @@ static void openSession(void)
 static void closeSession(void)
 {
     closeFile();
+    endEdit();
     freeTable();
     mtp->session = 0;
     respond(RC_OK);
@@ -1063,7 +1096,7 @@ static void getObjectInfo(void)
  * GetObject and GetPartialObject: the header, then length bytes of the
  * file from offset.
  */
-static void getObject(const bool partial)
+static void getObject(const bool partial, const bool wide)
 {
     struct fsInfo info;
     const struct object *obj = statObject(mtp->params[0], &info);
@@ -1075,12 +1108,16 @@ static void getObject(const bool partial)
         return;
     }
 
+    // GetPartialObject64: offset in two parameters, then the length
+    const uint32_t max = mtp->params[wide ? 3 : 2];
     uint32_t offset = partial ? mtp->params[1] : 0;
+    if (wide && (mtp->params[2] != 0))
+        offset = info.size; // Past any file of the volume
     uint32_t length = info.size;
     if (partial) {
         length = (offset < info.size) ? (info.size - offset) : 0;
-        if (mtp->params[2] < length)
-            length = mtp->params[2];
+        if (max < length)
+            length = max;
     }
 
     int ret = fs_open(&mtp->file, mtp->path, FS_O_READ);
@@ -1156,6 +1193,8 @@ static void deleteObject(void)
 {
     const uint32_t handle = mtp->params[0];
     struct fsInfo info;
+
+    endEdit(); // A path under the edited file may change
 
     if (handle == ALL) {
         respond(RC_PARAMETER_NOT_SUPPORTED);
@@ -1236,6 +1275,8 @@ static void moveObject(void)
     const uint32_t handle = mtp->params[0];
     uint32_t folder = mtp->params[2];
     struct fsInfo info;
+
+    endEdit();
 
     if ((mtp->params[1] != STORAGE_ID) && (mtp->params[1] != ALL)) {
         respond(RC_INVALID_STORAGE_ID);
@@ -1600,6 +1641,8 @@ static void setObjectPropValue(void)
     const uint16_t prop = mtp->params[1];
     uint16_t rc = RC_OK;
 
+    endEdit(); // A rename changes the path
+
     if (lookup(handle) == NULL)
         rc = RC_INVALID_OBJECT_HANDLE;
     else if (propType(prop) == 0)
@@ -1635,6 +1678,83 @@ static void finishSetObjectPropValue(void)
     }
 
     respond(responseOf(moveTo(handle, obj->parent, mtp->name)));
+}
+
+/*
+ * Android edit extension. BeginEditObject opens the file, SendPartialObject
+ * writes at an offset, TruncateObject sets the size, EndEditObject closes
+ * it. One file at a time.
+ */
+
+static void beginEditObject(void)
+{
+    const uint32_t handle = mtp->params[0];
+    struct fsInfo info;
+
+    if (mtp->editing != 0) {
+        respond((handle == mtp->editing) ? RC_OK : RC_DEVICE_BUSY);
+        return;
+    }
+
+    const struct object *obj = statObject(handle, &info);
+    if (obj == NULL)
+        return;
+    if (obj->type != FS_TYPE_FILE) {
+        respond(RC_INVALID_OBJECT_HANDLE);
+        return;
+    }
+
+    int ret = fs_open(&mtp->edit, mtp->path, FS_O_READ | FS_O_WRITE);
+    if (ret < 0) {
+        mtp->edit = NULL;
+        respond(responseOf(ret));
+        return;
+    }
+
+    mtp->editing = handle;
+    respond(RC_OK);
+}
+
+/*
+ * The edit's handle is params[0] and a 64-bit size or offset follows it;
+ * the volume's files stay below 4 GiB.
+ */
+static uint16_t editTarget(uint32_t *value)
+{
+    if ((mtp->editing == 0) || (mtp->params[0] != mtp->editing))
+        return RC_GENERAL_ERROR;
+    if (mtp->params[2] != 0)
+        return RC_INVALID_PARAMETER;
+
+    *value = mtp->params[1];
+    return RC_OK;
+}
+
+static void sendPartialObject(void)
+{
+    uint32_t offset;
+    uint16_t rc = editTarget(&offset);
+
+    const uint32_t size = mtp->params[3];
+    if ((rc == RC_OK) && (size > UINT32_MAX - offset))
+        rc = RC_INVALID_PARAMETER;
+    if (rc == RC_OK)
+        rc = roomFor(size);
+    if (rc == RC_OK)
+        rc = responseOf(fs_seek(mtp->edit, offset));
+
+    receiveData((rc == RC_OK) ? OUT_EDIT : OUT_DISCARD, rc);
+}
+
+static void truncateObject(void)
+{
+    uint32_t size;
+    uint16_t rc = editTarget(&size);
+
+    if (rc == RC_OK)
+        rc = responseOf(fs_truncate(mtp->edit, size));
+
+    respond(rc);
 }
 
 static void finishDataOut(void)
@@ -1680,10 +1800,27 @@ static void runOperation(void)
             getObjectInfo();
             break;
         case OP_GET_OBJECT:
-            getObject(false);
+            getObject(false, false);
             break;
         case OP_GET_PARTIAL_OBJECT:
-            getObject(true);
+            getObject(true, false);
+            break;
+        case OP_GET_PARTIAL_OBJECT_64:
+            getObject(true, true);
+            break;
+        case OP_SEND_PARTIAL_OBJECT:
+            sendPartialObject();
+            break;
+        case OP_TRUNCATE_OBJECT:
+            truncateObject();
+            break;
+        case OP_BEGIN_EDIT_OBJECT:
+            beginEditObject();
+            break;
+        case OP_END_EDIT_OBJECT:
+            respond(((mtp->editing != 0) && (mtp->params[0] == mtp->editing)) ?
+                        responseOf(endEdit()) :
+                        RC_GENERAL_ERROR);
             break;
         case OP_DELETE_OBJECT:
             deleteObject();
@@ -1744,6 +1881,7 @@ void mtp_close(void)
         return;
 
     abandon();
+    endEdit();
     freeTable();
     free(mtp);
     mtp = NULL;
@@ -1884,8 +2022,9 @@ static void payload(const uint8_t *buf, const size_t len)
     if (mtp->respCode != RC_OK)
         return;
 
-    if (mtp->sink == OUT_UPLOAD) {
-        int ret = fs_write(mtp->file, buf, len);
+    if ((mtp->sink == OUT_UPLOAD) || (mtp->sink == OUT_EDIT)) {
+        struct fsFile *file = (mtp->sink == OUT_EDIT) ? mtp->edit : mtp->file;
+        int ret = fs_write(file, buf, len);
         if (ret < 0)
             mtp->respCode = responseOf(ret);
         return;
@@ -1957,6 +2096,7 @@ void mtp_cancel(void)
 void mtp_reset(void)
 {
     abandon();
+    endEdit();
     freeTable();
     mtp->session = 0;
 }
