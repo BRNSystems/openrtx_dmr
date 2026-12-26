@@ -1382,8 +1382,11 @@ int settings_setData(settings_t *s, const uint16_t id, const uint8_t *data,
     } else {
         if (len >= size)
             return -EINVAL;
+        const bool digits = (info->flags & SETTING_DIGITS) != 0;
         for (size_t i = 0; i < len; i++) {
             if ((data[i] < ' ') || (data[i] > '~'))
+                return -EINVAL;
+            if (digits && ((data[i] < '0') || (data[i] > '9')))
                 return -EINVAL;
         }
     }
