@@ -89,6 +89,9 @@ typedef struct
 #ifdef CONFIG_ROGER_BEEP
     uint8_t  rogerBeep;     /**< FM roger beep, enum rogerBeep  */
 #endif
+#ifdef CONFIG_TONE_SEARCH
+    uint8_t  toneSearchKind; /**< enum toneSearchKind            */
+#endif
 #ifdef CONFIG_SELCALL
     char     selcallId[5];  /**< FM 5-tone ID, digits, no NUL   */
     uint8_t  selcallStd  : 2, /**< enum selcallStd              */
@@ -365,8 +368,8 @@ uint32_t rtx_txTimeMs();
 uint32_t rtx_txPower();
 
 /**
- * Ask the FM mode to start a CTCSS tone search, or to end one, found or
- * not. Applied by the rtx thread at its next FM update, in RX. Only on
+ * Ask the FM mode to start a CTCSS and DCS tone search, or to end one,
+ * found or not. Applied by the rtx thread at its next FM update, in RX. Only on
  * targets with CONFIG_TONE_SEARCH.
  *
  * @param run: true to start from the first tone, false to end it.
@@ -374,12 +377,13 @@ uint32_t rtx_txPower();
 void rtx_toneSearch(const bool run);
 
 /**
- * State of the CTCSS tone search. Only on targets with CONFIG_TONE_SEARCH.
+ * State of the tone search. Only on targets with CONFIG_TONE_SEARCH.
  *
- * @param index: filled with the index in ctcss_tone[] probed or found.
+ * @param index: filled with the probe index, probed or found; read it with
+ * toneSearch_probe() of core/tone_search.h.
  * @return the enum toneSearchState of core/tone_search.h.
  */
-uint8_t rtx_toneSearchState(uint8_t *index);
+uint8_t rtx_toneSearchState(uint16_t *index);
 
 /**
  * Get what the M17 mode received: the BERT counters and the last station

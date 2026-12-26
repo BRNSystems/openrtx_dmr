@@ -15,6 +15,7 @@
 #endif
 #ifdef CONFIG_TONE_SEARCH
 #include "core/cps.h"
+#include "core/dcs.h"
 #endif
 #ifdef CONFIG_FM_TX_MCU
 #include "core/audio_loop.h"
@@ -201,7 +202,7 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
 
 #ifdef CONFIG_TONE_SEARCH
         // While searching the detector probes, the RF squelch alone opens
-        updateSearch();
+        updateSearch(status);
         const bool searching = (search.state != TONE_SEARCH_IDLE);
 #else
         const bool searching = false;
@@ -663,13 +664,13 @@ void OpMode_FM::requestToneSearch(const bool run)
     searchReq = (uint8_t) ((count << 1) | (run ? 1U : 0U));
 }
 
-uint8_t OpMode_FM::toneSearchState(uint8_t *index) const
+uint8_t OpMode_FM::toneSearchState(uint16_t *index) const
 {
     *index = search.index;
     return search.state;
 }
 
-void OpMode_FM::updateSearch()
+void OpMode_FM::updateSearch(const rtxStatus_t *const status)
 {
     const uint8_t req = searchReq;
 
@@ -678,8 +679,9 @@ void OpMode_FM::updateSearch()
         searchSeen = req;
         if((req & 1U) != 0)
         {
-            toneSearch_start(&search, (uint32_t) getTick());
-            radio_probeRxCtcss(ctcss_tone[search.index]);
+            toneSearch_start(&search, (uint32_t) getTick(),
+                             status->toneSearchKind);
+            armProbe();
         }
         else
         {
@@ -692,7 +694,19 @@ void OpMode_FM::updateSearch()
 
     const bool detected = radio_checkRxDigitalSquelch();
     if(toneSearch_update(&search, rfSqlOpen, detected, (uint32_t) getTick()))
-        radio_probeRxCtcss(ctcss_tone[search.index]);
+        armProbe();
+}
+
+void OpMode_FM::armProbe()
+{
+    uint8_t type;
+    uint8_t tone;
+
+    toneSearch_probe(search.index, &type, &tone);
+    if(type == TONE_CTCSS)
+        radio_probeRxCtcss(ctcss_tone[tone]);
+    else
+        radio_probeRxDcs(dcs_codes[tone], type == TONE_DCS_INV);
 }
 
 void OpMode_FM::endSearch()

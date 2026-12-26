@@ -91,10 +91,10 @@ public:
     /**
      * State of the tone search.
      *
-     * @param index: filled with the index in ctcss_tone[] probed or found.
+     * @param index: filled with the probe index, see toneSearch_probe().
      * @return the enum toneSearchState.
      */
-    uint8_t toneSearchState(uint8_t *index) const;
+    uint8_t toneSearchState(uint16_t *index) const;
 #endif
 
 private:
@@ -165,8 +165,16 @@ private:
 #ifdef CONFIG_TONE_SEARCH
     /**
      * Apply a tone search request and step the search, in RX.
+     *
+     * @param status: pointer to the RTX status, for the search kind.
      */
-    void updateSearch();
+    void updateSearch(const rtxStatus_t *const status);
+
+    /**
+     * Arm the RX detector on the CTCSS tone or DCS code of the search's
+     * probe.
+     */
+    void armProbe();
 
     /**
      * End the tone search, the channel's detector armed again.

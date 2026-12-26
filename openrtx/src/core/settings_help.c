@@ -227,6 +227,10 @@ static const struct settingHelp help[SETTING_COUNT] = {
                              "before the tone tail; PTT again cuts "
                              "it.",
                              "Off|Beep|High-low|Rising|K|Chirp"),
+    [SETTING_TONE_SEARCH_KIND] = H(FM "Search for",
+                                   "What Tone search looks for. A DCS "
+                                   "sweep is slow, about 1.5 minutes.",
+                                   "CTCSS+DCS|CTCSS|DCS"),
     [SETTING_SELCALL_STD] = H(SE "Standard",
                               "5-tone standard of the ID sent in FM.",
                               "Off|ZVEI1|CCIR|EEA"),

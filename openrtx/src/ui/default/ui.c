@@ -639,6 +639,7 @@ const char* settings_fm_items[] =
     "CTCSS En.",
 #ifdef CONFIG_TONE_SEARCH
     "Tone search",
+    "Search for",
     "Search sets",
 #endif
 #ifdef CONFIG_TONE_TAIL
@@ -1915,12 +1916,14 @@ static void _ui_stepSquelch(const int8_t delta, bool *sync_rtx,
 #ifdef CONFIG_TONE_SEARCH
 /*
  * Enter on Tone search: start a search, end the one running, or take the
- * tone found as the RX tone, and the TX tone with Search sets, of the
- * channel or VFO.
+ * CTCSS tone or DCS code found as the RX tone, and the TX tone with Search
+ * sets, of the channel or VFO.
  */
 static void _ui_toneSearchEnter(bool *sync_rtx)
 {
-    uint8_t index;
+    uint16_t index;
+    uint8_t type;
+    uint8_t tone;
     const uint8_t searchState = rtx_toneSearchState(&index);
 
     if (searchState == TONE_SEARCH_IDLE) {
@@ -1932,13 +1935,14 @@ static void _ui_toneSearchEnter(bool *sync_rtx)
     if (searchState != TONE_SEARCH_FOUND)
         return;
 
+    toneSearch_probe(index, &type, &tone);
     fmInfo_t *fm = &state.channel.fm;
-    fm->rxToneType = TONE_CTCSS;
-    fm->rxTone = index;
+    fm->rxToneType = type;
+    fm->rxTone = tone;
     fm->rxToneEn = 1;
     if (state.settings.toneSearchTx) {
-        fm->txToneType = TONE_CTCSS;
-        fm->txTone = index;
+        fm->txToneType = type;
+        fm->txTone = tone;
         fm->txToneEn = 1;
     }
 
@@ -2098,6 +2102,11 @@ static void _ui_stepTuning(const enum tuningSetting id, const int8_t dir)
             break;
         case TUNE_TONE_TAIL_DCS:
             s->toneTailDcs = !s->toneTailDcs;
+            break;
+        case TUNE_TONE_SEARCH_KIND:
+            s->toneSearchKind = _ui_stepClamp(s->toneSearchKind, dir,
+                                              TONE_SEARCH_ALL,
+                                              TONE_SEARCH_DCS);
             break;
         case TUNE_ROGER_BEEP:
             s->rogerBeep = _ui_stepClamp(s->rogerBeep, dir, ROGER_BEEP_OFF,
@@ -6895,6 +6904,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #ifdef CONFIG_TONE_SEARCH
                         case FM_TONE_SEARCH:
                             ui_state.edit_mode = false;
+                            break;
+                        case FM_TONE_SEARCH_KIND:
+                            _ui_editTuning(TUNE_TONE_SEARCH_KIND, msg,
+                                           sync_rtx);
                             break;
                         case FM_TONE_SEARCH_TX:
                             if (msg.keys & KEY_ENTER)

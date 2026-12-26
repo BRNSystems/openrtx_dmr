@@ -9,6 +9,7 @@
 #include <cstdint>
 
 #include "core/cps.h"
+#include "core/dcs.h"
 #include "core/tone_search.h"
 
 static constexpr uint32_t TICK_MS = 30;
@@ -33,7 +34,7 @@ static uint32_t run(struct toneSearch *ts, const int tone, uint32_t now,
 TEST_CASE("CTCSS tone search", "[tone_search]")
 {
     struct toneSearch ts;
-    toneSearch_start(&ts, 0);
+    toneSearch_start(&ts, 0, TONE_SEARCH_CTCSS);
 
     SECTION("Steps through the table and stops on the tone")
     {
@@ -81,5 +82,68 @@ TEST_CASE("CTCSS tone search", "[tone_search]")
         toneSearch_stop(&ts);
         REQUIRE_FALSE(toneSearch_update(&ts, true, false, 100000));
         REQUIRE(ts.state == TONE_SEARCH_IDLE);
+    }
+}
+
+TEST_CASE("DCS code search", "[tone_search]")
+{
+    struct toneSearch ts;
+    uint8_t type, tone;
+
+    SECTION("Probe index: CTCSS tones, then each code normal and inverted")
+    {
+        toneSearch_probe(CTCSS_123_0, &type, &tone);
+        REQUIRE(type == TONE_CTCSS);
+        REQUIRE(tone == CTCSS_123_0);
+        toneSearch_probe(CTCSS_FREQ_NUM, &type, &tone);
+        REQUIRE(type == TONE_DCS);
+        REQUIRE(tone == 0);
+        toneSearch_probe(CTCSS_FREQ_NUM + 2 * 5 + 1, &type, &tone);
+        REQUIRE(type == TONE_DCS_INV);
+        REQUIRE(tone == 5);
+    }
+
+    SECTION("DCS only starts at the first code and finds an inverted one")
+    {
+        toneSearch_start(&ts, 0, TONE_SEARCH_DCS);
+        REQUIRE(ts.index == CTCSS_FREQ_NUM);
+        const int probe = CTCSS_FREQ_NUM + 2 * 7 + 1;
+        const uint32_t sweep = 2 * DCS_CODE_NUM
+                             * (TONE_SEARCH_DCS_DWELL_MS + TICK_MS);
+        run(&ts, probe, 0, sweep);
+        REQUIRE(ts.state == TONE_SEARCH_FOUND);
+        REQUIRE(ts.index == probe);
+    }
+
+    SECTION("A DCS code gets the longer dwell")
+    {
+        toneSearch_start(&ts, 0, TONE_SEARCH_DCS);
+        REQUIRE_FALSE(
+            toneSearch_update(&ts, true, false, TONE_SEARCH_DWELL_MS));
+        REQUIRE(toneSearch_update(&ts, true, false, TONE_SEARCH_DCS_DWELL_MS));
+    }
+
+    SECTION("Everything: CTCSS first, then DCS, then round again")
+    {
+        toneSearch_start(&ts, 0, TONE_SEARCH_ALL);
+        REQUIRE(ts.index == 0);
+        const uint32_t ctcss = CTCSS_FREQ_NUM
+                             * (TONE_SEARCH_DWELL_MS + TICK_MS);
+        const uint32_t dcs = 2 * DCS_CODE_NUM
+                           * (TONE_SEARCH_DCS_DWELL_MS + TICK_MS);
+        const uint32_t sweep = ctcss + dcs;
+        uint32_t now = run(&ts, -1, 0, sweep);
+        REQUIRE(ts.state == TONE_SEARCH_RUNNING);
+        run(&ts, 3, now, 2 * sweep);
+        REQUIRE(ts.state == TONE_SEARCH_FOUND);
+        REQUIRE(ts.index == 3);
+    }
+
+    SECTION("CTCSS only wraps before the codes")
+    {
+        toneSearch_start(&ts, 0, TONE_SEARCH_CTCSS);
+        ts.index = CTCSS_FREQ_NUM - 1;
+        REQUIRE(toneSearch_update(&ts, true, false, TONE_SEARCH_DWELL_MS));
+        REQUIRE(ts.index == 0);
     }
 }

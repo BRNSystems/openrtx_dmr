@@ -578,6 +578,7 @@ enum settingsFMItems
     CTCSS_Enabled,
 #ifdef CONFIG_TONE_SEARCH
     FM_TONE_SEARCH,
+    FM_TONE_SEARCH_KIND,
     FM_TONE_SEARCH_TX,
 #endif
 #ifdef CONFIG_TONE_TAIL
@@ -635,6 +636,7 @@ enum tuningSetting
     TUNE_USB_SPK,
     TUNE_USB_48K,
     TUNE_ROGER_BEEP,
+    TUNE_TONE_SEARCH_KIND,
 };
 
 /**

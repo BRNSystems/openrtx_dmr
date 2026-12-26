@@ -244,6 +244,7 @@ static const char *const NAMES[] = {
     "selcall_std",
     "selcall_when",
     "selcall_id",
+    "tone_search_kind",
 };
 
 static bool isNumber(const struct settingInfo *info)
