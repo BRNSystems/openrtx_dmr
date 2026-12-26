@@ -130,7 +130,11 @@ static void _ui_getTuningValue(char *buf, const uint8_t max_len,
                                                                 : "Turn-off");
             return;
         case TUNE_ROGER_BEEP:
-            sniprintf(buf, max_len, "%s", rogerBeep_name(s->rogerBeep));
+            // Off as the other On/Off entries show it
+            sniprintf(buf, max_len, "%s",
+                      (s->rogerBeep == ROGER_BEEP_OFF)
+                          ? currentLanguage->off
+                          : rogerBeep_name(s->rogerBeep));
             return;
         case TUNE_SMETER_SCALE:
             sniprintf(buf, max_len, "%s",
