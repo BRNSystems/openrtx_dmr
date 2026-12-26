@@ -10,7 +10,10 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 8f1e7781 (2026-12-26): everything under Done is on the radio.
+- flashed 8f1e7781 (2026-12-26). mduv3x0p is at 9c16bdc1 (msg-menu-pages,
+  roger-beep and the items after 8f1e7781 not flashed): the flash fails
+  mid-erase, the radio drops off USB ("disabled by hub (EMI?)", then
+  disconnects); it waits in DFU. Needs the user: cable or port, battery.
   No branch waiting; single-threaded, no agents.
 - next, in order:
   1. RX audio bandwidth: open-squelch noise spectrum (needs the radio)
@@ -19,7 +22,7 @@ games last.
   4. voice-recorder stage 2 rest: send a WAV in M17/DMR (encode on the
      fly), .c2/.amb in FM; sfr parrot repeater (4a)
   5. ip-over-dmr (6b), stages 1-4
-  6. open pieces: DCS search, roger beep, 5-tone, MDC1200; KISS over USB,
+  6. open pieces: DCS search, 5-tone, MDC1200; KISS over USB,
      Mic-E; scope listen on capture, scan lists; PIN, blackout (no free
      F1 action value: keyF1 fields are 4 bits, all 16 used); read aloud;
      codeplug M17 fields, RX group/scan list contents, zone side B; OOK
@@ -47,6 +50,10 @@ games last.
 - later: MMDVM hotspot, scrambler, QR code, satellites
 
 ## Done (merged onto mduv3x0p)
+- roger-beep (9c16bdc1): Settings > FM > Roger beep (Off, Beep,
+  High-low, Rising, K, Chirp), AT1846S tone 1 at PTT release before the
+  tone tail; PTT again cuts it, timer/inhibit end without it. Check on
+  the radio: ISM TX to the B210, deviation of the tone (spec says ~2.5 kHz)
 - msg-menu-pages: Messages menu is New Message, Inbox, Contacts, SSTV,
   Settings; SSTV rows and the message settings (with Clear Inbox) on
   their own pages, Esc back a page (user: "message ui is too cluttered")
