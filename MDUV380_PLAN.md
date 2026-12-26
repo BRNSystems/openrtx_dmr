@@ -10,11 +10,10 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed e211c26b (2026-12-26): everything under Done is on the radio.
+- flashed 8f1e7781 (2026-12-26): everything under Done is on the radio.
   No branch waiting; single-threaded, no agents.
 - next, in order:
   1. RX audio bandwidth: open-squelch noise spectrum (needs the radio)
-  2. PC audio to the speaker in RX (the loop has one owner at a time)
   3. field-tools (16): waypoints, MGRS/UTM, trip computer, coverage
      survey (GPX log exists)
   4. voice-recorder stage 2 rest: send a WAV in M17/DMR (encode on the
@@ -46,6 +45,14 @@ games last.
 - later: MMDVM hotspot, scrambler, QR code, satellites
 
 ## Done (merged onto mduv3x0p)
+- usb-rate (8f1e7781): the USB sound card shows the rate the audio runs
+  at, 8 kHz both ways here, so the radio resamples nothing; FM > USB 48k
+  (usb_sound_48k) brings back 48 kHz. Radio: 5 s capture = 80000 bytes,
+  playback in real time
+- usb-spk (894af476): FM > USB spk (usb_sound_spk, off by default): the
+  PC's audio to the speaker in RX, duplex with the recording stream;
+  received audio, prompts and playback take the speaker. Radio: tone on
+  the speaker path, refused while the squelch is open
 - vcom-dtr (e211c26b): the USB serial port writes only while a PC
   program has it open (DTR); a write sleeps after 2 ms. Fixed the host
   link dying during recordings (each write spun 500 ms when nothing read)
