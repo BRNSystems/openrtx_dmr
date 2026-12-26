@@ -89,6 +89,12 @@ typedef struct
 #ifdef CONFIG_ROGER_BEEP
     uint8_t  rogerBeep;     /**< FM roger beep, enum rogerBeep  */
 #endif
+#ifdef CONFIG_SELCALL
+    char     selcallId[5];  /**< FM 5-tone ID, digits, no NUL   */
+    uint8_t  selcallStd  : 2, /**< enum selcallStd              */
+             selcallWhen : 2, /**< enum selcallWhen             */
+             _reservedSc : 4;
+#endif
 #ifdef CONFIG_FM_MIC_GAIN
     int8_t   fmMicGain;     /**< FM microphone gain, dB        */
 #endif

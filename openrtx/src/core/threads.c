@@ -376,6 +376,12 @@ void *ui_threadFunc(void *arg)
 #ifdef CONFIG_ROGER_BEEP
             rtx_cfg.rogerBeep      = state.settings.rogerBeep;
 #endif
+#ifdef CONFIG_SELCALL
+            memcpy(rtx_cfg.selcallId, state.settings.selcallId,
+                   sizeof(rtx_cfg.selcallId));
+            rtx_cfg.selcallStd     = state.settings.selcallStd;
+            rtx_cfg.selcallWhen    = state.settings.selcallWhen;
+#endif
 #ifdef CONFIG_FM_MIC_GAIN
             rtx_cfg.fmMicGain     = state.settings.fmMicGain;
 #endif

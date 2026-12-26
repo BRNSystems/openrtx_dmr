@@ -10,6 +10,7 @@
 #include "core/audio_path.h"
 #include "core/tone_search.h"
 #include "core/tx_timer.h"
+#include "core/roger_beep.h"
 #include "OpMode.hpp"
 
 /**
@@ -174,8 +175,8 @@ private:
 #endif
 
     /**
-     * End an over at PTT release: the roger beep if it is on, else what
-     * endOver() does.
+     * End an over at PTT release: the 5-tone ID and the roger beep if they
+     * are on, else what endOver() does.
      *
      * @param status: pointer to the RTX status.
      */
@@ -191,23 +192,36 @@ private:
 
 #ifdef CONFIG_ROGER_BEEP
     /**
-     * Start the roger beep at PTT release, if a pattern is set: microphone
-     * off, first note on, carrier kept.
+     * Note of the tone sequence playing.
      *
      * @param status: pointer to the RTX status.
-     * @return true if the beep started.
+     * @param step: the note index, from 0.
+     * @param note: filled with the note.
+     * @return true if the sequence has a note at step.
      */
-    bool startBeep(rtxStatus_t *const status);
+    bool seqNote(const rtxStatus_t *const status, const uint8_t step,
+                 struct rogerNote *note);
 
     /**
-     * Step the roger beep: next note when one ends, then the tail or the
-     * end of TX; the PTT pressed again cuts it and brings the microphone
-     * back.
+     * Start a tone sequence: the 5-tone ID at PTT press, over the
+     * microphone, or the ID or roger beep at release, microphone off; the
+     * carrier stays either way.
+     *
+     * @param status: pointer to the RTX status.
+     * @param seq: the sequence, TONE_SEQ_*.
+     * @return true if the sequence started, false if it is off.
+     */
+    bool startSeq(rtxStatus_t *const status, const uint8_t seq);
+
+    /**
+     * Step the tone sequence: next note when one ends, then what follows
+     * it (microphone, roger beep, tail or end of TX). The PTT pressed
+     * again cuts a sequence at release and brings the microphone back.
      *
      * @param status: pointer to the RTX status.
      * @param newCfg: a new radio configuration has been applied.
      */
-    void updateBeep(rtxStatus_t *const status, const bool newCfg);
+    void updateSeq(rtxStatus_t *const status, const bool newCfg);
 #endif
 
 #ifdef CONFIG_TONE_TAIL
@@ -234,7 +248,14 @@ private:
     long long tailEnd;  ///< Tick at which the tone tail ends.
 #endif
 #ifdef CONFIG_ROGER_BEEP
-    long long beepEnd;  ///< Tick at which the roger beep note ends.
+    /// Tone sequences, played one at a time.
+    enum : uint8_t {
+        TONE_SEQ_ID_PRESS   = 0, ///< 5-tone ID at PTT press.
+        TONE_SEQ_ID_RELEASE = 1, ///< 5-tone ID at PTT release.
+        TONE_SEQ_ROGER      = 2, ///< Roger beep.
+    };
+
+    long long beepEnd;  ///< Tick at which the sequence's note ends.
 #endif
     struct pttLatch latch; ///< PTT toggle.
 #ifdef CONFIG_TONE_SEARCH
@@ -250,8 +271,9 @@ private:
     bool   inTail;      ///< Transmitting the tone tail.
 #endif
 #ifdef CONFIG_ROGER_BEEP
-    bool   inBeep;      ///< Transmitting the roger beep.
-    uint8_t beepStep;   ///< Note of the roger beep playing.
+    bool   inBeep;      ///< Transmitting a tone sequence.
+    uint8_t beepStep;   ///< Note of the sequence playing.
+    uint8_t beepSeq;    ///< The sequence playing, TONE_SEQ_*.
 #endif
     pathId rxAudioPath; ///< Audio path ID for RX
     pathId txAudioPath; ///< Audio path ID for TX
