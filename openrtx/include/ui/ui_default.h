@@ -376,6 +376,7 @@ enum settingsAccessibilityItems
     A_LONG_PRESS,
     A_KEY_F1,
     A_KEY_F1_LONG,
+    A_VOLUME_LOCK,
 };
 
 enum settingsRadioItems

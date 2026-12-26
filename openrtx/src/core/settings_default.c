@@ -208,4 +208,5 @@ const settings_t default_settings =
     .fileRx = 0,                        // Files from other radios refused
     .pttText = PTT_TEXT_COMPOSE,        // PTT in a text mode: compose
     .sstvTxMode = SSTV_MODE_MARTIN_M1,  // SSTV pictures sent in Martin M1
+    .volumeLock = 0,                    // The knob sets the volume
 };

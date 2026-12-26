@@ -2151,6 +2151,14 @@ int _ui_getAccessibilityValueName(char *buf, uint8_t max_len, uint8_t index)
             sniprintf(buf, max_len, "%s",
                       keyActionName(last_state.settings.keyF1Long));
             break;
+        case A_VOLUME_LOCK:
+            if (last_state.settings.volumeLock == 0)
+                sniprintf(buf, max_len, "%s", currentLanguage->off);
+            else
+                sniprintf(buf, max_len, "%u%%",
+                          (unsigned)((last_state.settings.volumeLock * 100U
+                                      + 127U) / 255U));
+            break;
     }
     return 0;
 }

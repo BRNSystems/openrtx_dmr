@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cerrno>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <set>
@@ -238,6 +239,7 @@ static const char *const NAMES[] = {
     "usb_sound_spk",
     "usb_sound_48k",
     "pocsag_save",
+    "volume_lock",
 };
 
 static bool isNumber(const struct settingInfo *info)
@@ -516,8 +518,12 @@ TEST_CASE("WAV format uses reserved settings bits", "[settings][recorder]")
     s.recWavFormat = REC_WAV_ULAW;
     const auto *oldBytes = reinterpret_cast<const uint8_t *>(&before);
     const auto *newBytes = reinterpret_cast<const uint8_t *>(&s);
-    REQUIRE(memcmp(oldBytes, newBytes, sizeof(s) - 1) == 0);
-    REQUIRE((oldBytes[sizeof(s) - 1] ^ newBytes[sizeof(s) - 1]) == 0x20);
+    // The audio byte is the one before volumeLock
+    const size_t audio = offsetof(settings_t, volumeLock) - 1;
+    REQUIRE(memcmp(oldBytes, newBytes, audio) == 0);
+    REQUIRE(memcmp(oldBytes + audio + 1, newBytes + audio + 1,
+                   sizeof(s) - audio - 1) == 0);
+    REQUIRE((oldBytes[audio] ^ newBytes[audio]) == 0x20);
     REQUIRE(s.audioRate == 1);
     REQUIRE(s.pttText == 1);
     REQUIRE(s.sstvTxMode == 2);

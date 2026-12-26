@@ -205,7 +205,8 @@ void state_init()
     state.v_bat = battery_trim(platform_getVbat(), state.settings.vbatTrim);
     state.charge = battery_getCharge(state.v_bat);
     state.rssi = -127.0f;
-    state.volume = platform_getVolumeLevel();
+    const uint8_t knob = platform_getVolumeLevel();
+    state.volume = state_volume(knob, knob);
 
     state.channel_index = 0; // Set default channel index (it is 0-based)
     state.bank_enabled = false;
@@ -386,13 +387,7 @@ void state_task()
     state.v_bat += (vbat * 2) / 100;
 #endif
 
-    /*
-     * Update volume level, as a 50% average between previous value and a new
-     * read of the knob position. This gives a good reactivity while preventing
-     * the volume level to jitter when the knob is not being moved.
-     */
-    uint16_t vol = platform_getVolumeLevel() + state.volume;
-    state.volume = vol / 2;
+    state.volume = state_volume(platform_getVolumeLevel(), state.volume);
 
     state.charge = battery_getCharge(state.v_bat);
     state.rssi = rtx_getRssi();
@@ -453,3 +448,15 @@ int state_reloadSettings(struct textReport *report)
 }
 
 #endif
+
+uint8_t state_volume(const uint8_t knob, const uint8_t previous)
+{
+    if (state.settings.volumeLock != 0)
+        return state.settings.volumeLock;
+
+    /*
+     * A 50% average between the previous value and the knob: quick to
+     * follow, without the jitter of the knob when it is not moved.
+     */
+    return (uint8_t)(((uint16_t)knob + previous) / 2U);
+}

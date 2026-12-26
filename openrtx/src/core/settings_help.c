@@ -645,6 +645,12 @@ static const struct settingHelp help[SETTING_COUNT] = {
                          "voice prompt. When F1 long is not Default, the "
                          "short action runs on release.",
                          KEY_ACTION_NAMES),
+    [SETTING_VOLUME_LOCK] = H(AC "Volume lock",
+                              "On keeps the volume the knob had then; "
+                              "turning the knob changes nothing until "
+                              "it is Off again. volume_lock is the "
+                              "level, 1-255, 0 for the knob.",
+                              NULL),
     [SETTING_KEY_F1_LONG] = H(AC "F1 long",
                               "What a long press of the side button F1 "
                               "does on the main screens. Default speaks the "
