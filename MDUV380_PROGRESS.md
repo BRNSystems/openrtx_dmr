@@ -12,6 +12,16 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-26 (evening):** `mduv3x0p` at 9c16bdc1 (integration):
+  roger-beep merged (build_all ALL OK, 109 tests). Flash of
+  openrtx_mduv3x0p_mod failed 4 times: the radio drops off USB during the
+  erase (kernel: "disabled by hub (EMI?)", disconnect); it is in DFU with
+  the app partly erased, bootloader fine. Waits on the user (cable, port,
+  battery). After flashing: the checks of the entry below, then a roger
+  beep TX on 433.5 MHz at lowest power to the B210 (scripts/sdr_test.py,
+  antenna TX/RX, --offset 803): hear each pattern, measure deviation.
+  Next item: plan "Now" 6 (DCS search, 5-tone, MDC1200, ...).
+
 - **Saved 2026-12-26 (late):** `mduv3x0p` at daa23760 (integration
   worktree), NOT flashed since 8f1e7781. Merged today: config-first,
   pocsag-save (+ test fix e4dbf147), rec-level, help-scope-rec,
