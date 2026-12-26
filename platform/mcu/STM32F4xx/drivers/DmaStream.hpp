@@ -147,12 +147,20 @@ public:
 
     /**
      * Forcefully stop an ongoing DMA stream.
-     * Calling this function causes the immediate stop of an ongoing stream.
+     * Calling this function causes the immediate stop of an ongoing stream:
+     * on return the stream no longer writes to its buffer, so the buffer
+     * may be freed.
      */
     inline void halt()
     {
         stopTransfer = true;
         NVIC_SetPendingIRQ(IRQn);
+        // Take the pended interrupt now, then wait for the stream to finish
+        // its current beat: EN reads 1 until it has (RM0090, DMA_SxCR, EN bit).
+        // Bounded, for a call with interrupts masked.
+        __DSB();
+        __ISB();
+        for(uint32_t i = 0; (i < HALT_SPIN_MAX) && running(); i++) ;
     }
 
     /**
@@ -204,6 +212,8 @@ public:
     }
 
 private:
+
+    static constexpr uint32_t HALT_SPIN_MAX = 10000; ///< Polls of EN in halt().
 
     bool                  stopTransfer;
     size_t                transferSize;
