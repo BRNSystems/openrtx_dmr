@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "core/usb_sound.h"
 #include "core/battery.h"
 #include "core/dcs.h"
 #include "core/rssi.h"
@@ -726,6 +727,22 @@ static void _ui_drawTxStatus(const point_t meterPos, const uint16_t meterWidth)
 }
 #endif
 
+#ifdef CONFIG_USB_SOUND
+/*
+ * On the line of the TX status, in RX: the PC records silence, as the mode
+ * or a recording uses the audio.
+ */
+static void _ui_drawUsbNotice(const point_t meterPos)
+{
+    if (!usbSound_blocked() || (rtx_txTimeMs() != 0))
+        return;
+
+    const point_t textPos = { 0, (uint16_t)(meterPos.y - 1) };
+    gfx_print(textPos, FONT_SIZE_5PT, TEXT_ALIGN_CENTER,
+              theme_color(THEME_WARNING), "USB audio off: in use");
+}
+#endif
+
 void _ui_drawMainBottom()
 {
     // Squelch bar
@@ -792,6 +809,9 @@ void _ui_drawMainBottom()
 
 #ifdef CONFIG_TX_STATUS
     _ui_drawTxStatus(meter_pos, meter_width);
+#endif
+#ifdef CONFIG_USB_SOUND
+    _ui_drawUsbNotice(meter_pos);
 #endif
 }
 

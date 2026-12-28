@@ -202,6 +202,22 @@ bool usbSound_txSamples(int16_t *out, size_t n);
 bool usbSound_takeLoop(void);
 
 /**
+ * Whether the recording stream has the audio of the radio or the microphone.
+ *
+ * @return true while the PC gets it.
+ */
+bool usbSound_capturing(void);
+
+/**
+ * Whether the PC records silence because the radio uses the audio itself: a
+ * mode that decodes it (SSTV, RTTY, M17, ...) or a recording. False in the
+ * first second, for the short changes of a mode or a TX not to show.
+ *
+ * @return true while the recording stream is held off.
+ */
+bool usbSound_blocked(void);
+
+/**
  * Give the audio loop back after the TX; from the rtx thread.
  */
 void usbSound_giveLoop(void);
