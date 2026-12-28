@@ -29,6 +29,8 @@
 #include "core/trace.h"
 #include "core/usb_sound.h"
 #include "core/pocsag_rx.h"
+#include "core/m17_address.h"
+#include "interfaces/cps_io.h"
 #ifdef CONFIG_VOICE_RECORDER
 #include "core/recorder.h"
 #ifdef CONFIG_FILE_TRANSFER
@@ -41,7 +43,6 @@
 #include "pmu.h"
 #endif
 #ifdef CONFIG_DMR
-#include "interfaces/cps_io.h"
 #include "interfaces/dmr.h"
 #endif
 
@@ -217,7 +218,9 @@ static void dmrConfigure(rtxStatus_t *cfg, const channel_t *ch)
     cfg->dmrDstId     = DMR_DEFAULT_TG;
     cfg->dmrPrivate   = 0;
 
-    if(cps_readContact(&contact, ch->dmr.contact_index) == 0)
+    // The address of an M17 contact is no DMR ID
+    if((cps_readContact(&contact, ch->dmr.contact_index) == 0) &&
+       (contact.mode != OPMODE_M17))
     {
         cfg->dmrDstId   = contact.info.dmr.id;
         cfg->dmrPrivate = (contact.info.dmr.contactType == PRIVATE);
@@ -235,6 +238,27 @@ static void dmrConfigure(rtxStatus_t *cfg, const channel_t *ch)
     cfg->dmrAlertAck    = state.settings.dmrCallAlertAck;
     cfg->dmrEmergencyMode = state.settings.dmrEmergency;
     cfg->dmrCcFinder    = state.settings.dmrCcFinder;
+}
+#endif
+
+#ifdef CONFIG_M17
+/*
+ * The M17 destination: the one set by the user, else the channel's contact,
+ * else broadcast, an empty string. Contact 0 is no contact.
+ */
+static void m17Destination(const channel_t *ch, char *dst)
+{
+    contact_t contact;
+
+    memset(dst, 0, M17_ADDRESS_CALL_MAX + 1);
+    strncpy(dst, state.settings.m17_dest, M17_ADDRESS_CALL_MAX);
+    if ((dst[0] != '\0') || (ch->mode != OPMODE_M17)
+        || (ch->m17.contact_index == 0))
+        return;
+
+    if ((cps_readContact(&contact, ch->m17.contact_index) == 0)
+        && (contact.mode == OPMODE_M17))
+        m17addr_decode(contact.info.m17.address, dst);
 }
 #endif
 
@@ -424,7 +448,9 @@ void *ui_threadFunc(void *arg)
             rtx_cfg.can = state.settings.m17_can;
             rtx_cfg.canRxEn = state.settings.m17_can_rx;
             strncpy(rtx_cfg.source_address,      state.settings.callsign, 10);
-            strncpy(rtx_cfg.destination_address, state.settings.m17_dest, 10);
+            #ifdef CONFIG_M17
+            m17Destination(ch, rtx_cfg.destination_address);
+            #endif
 
             #ifdef CONFIG_DMR
             dmrConfigure(&rtx_cfg, ch);

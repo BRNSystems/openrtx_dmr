@@ -109,7 +109,7 @@ static const char readme[] =
     "                  (D023N, D023I inverted)\n"
     "  rx_cc, tx_cc    (DMR) colour code 0-15; timeslot 1 or 2\n"
     "  rx_can, tx_can  (M17) channel access number 0-15\n"
-    "  contact         (DMR, M17) contact number, from 0\n"
+    "  contact         (DMR, M17) contact number, from 0; M17: 0 is none\n"
     "  scan_list, group_list  scan list and RX group numbers, 0 none\n"
     "\n"
     "contacts.csv\n"
