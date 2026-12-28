@@ -7552,6 +7552,13 @@ bool ui_updateGUI()
         return sstvDrawn;
     }
 #endif
+#ifdef CONFIG_USB_SOUND
+    static bool usbNotice = false;
+    if (usbNotice != usbSound_blocked()) {
+        usbNotice = !usbNotice;
+        redraw_needed = redraw_needed || !standby;
+    }
+#endif
     if(redraw_needed == false)
         return false;
 
