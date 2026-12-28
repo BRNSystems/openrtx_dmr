@@ -217,6 +217,9 @@ extern const struct Adc adc1;
 /* The inbox in /sms/inbox/ while a volume is mounted, sms_history_file.h */
 #define CONFIG_SMS_FILE
 
+/* Voice prompts from /voice/prompts.vpc first, core/voice_data.h */
+#define CONFIG_VP_VOLUME
+
 /*
  * Text read aloud with the words of /voice/words.vpw, core/voice_words.h;
  * needs CONFIG_FLASH_FS

@@ -112,6 +112,7 @@ target_sources(app
     openrtx/src/core/data_conversion.c
     openrtx/src/core/memory_profiling.cpp
     openrtx/src/core/voicePrompts.c
+    openrtx/src/core/voice_data.c
     openrtx/src/core/voicePromptUtils.c
     openrtx/src/core/voicePromptData.S
     openrtx/src/core/nvmem_access.c

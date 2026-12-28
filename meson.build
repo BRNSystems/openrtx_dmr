@@ -76,6 +76,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/tx_power.c',
                'openrtx/src/core/memory_profiling.cpp',
                'openrtx/src/core/voicePrompts.c',
+               'openrtx/src/core/voice_data.c',
                'openrtx/src/core/voicePromptUtils.c',
                'openrtx/src/core/voicePromptData.S',
                'openrtx/src/core/nvmem_access.c',
@@ -1542,6 +1543,7 @@ unit_test_src = linux_src + ui_src_default
 
 voice_prompts_embedded_test = executable('voice_prompts_embedded_test',
   sources : ['openrtx/src/core/voicePrompts.c',
+             'openrtx/src/core/voice_data.c',
              'tests/unit/voice_prompts.cpp'],
   c_args : ['-ffunction-sections', '-fdata-sections', '-std=gnu17',
             '-Dsniprintf=snprintf'],
@@ -1552,6 +1554,7 @@ voice_prompts_embedded_test = executable('voice_prompts_embedded_test',
 
 voice_prompts_filesystem_test = executable('voice_prompts_filesystem_test',
   sources : ['openrtx/src/core/voicePrompts.c',
+             'openrtx/src/core/voice_data.c',
              'tests/unit/voice_prompts.cpp'],
   c_args : ['-ffunction-sections', '-fdata-sections', '-std=gnu17',
             '-Dsniprintf=snprintf', '-DVP_USE_FILESYSTEM'],
@@ -1772,6 +1775,14 @@ settings_file_test = executable('settings_file_test',
 sms_file_test = executable('sms_file_test',
                            sources : unit_test_src + ['tests/unit/sms_file.cpp'],
                            kwargs  : unit_test_opts)
+
+voice_data_test = executable('voice_data_test',
+                              sources : unit_test_src + ['tests/unit/voice_data.cpp'],
+                              cpp_args : linux_cpp_args + ['-DVOICE_FILES_DIR="@0@"'.format(meson.project_source_root())],
+                              include_directories : linux_inc,
+                              c_args : linux_c_args,
+                              dependencies : unit_test_opts['dependencies'],
+                              link_args : unit_test_opts['link_args'])
 
 voice_words_test = executable('voice_words_test',
                               sources : unit_test_src + ['tests/unit/voice_words.cpp'],
@@ -2183,6 +2194,7 @@ test('Codeplug Edit Test', cps_edit_test)
 test('SMS Inbox File Test', sms_file_test, timeout : 120) # ~25 s, a full ring
 test('User Database Test', userdb_test)
 test('Voice Words Test', voice_words_test)
+test('Voice Data Test', voice_data_test)
 test('M17 Destinations Test', m17_dest_test)
 test('SSTV Save Test', sstv_save_test)
 test('File Path Test', fs_path_test)

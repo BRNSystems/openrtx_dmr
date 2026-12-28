@@ -21,6 +21,7 @@ extern "C" {
 
 #include "core/audio_codec.h"
 #include "core/audio_path.h"
+#include "core/fs.h"
 #include "core/state.h"
 #include "core/voicePrompts.h"
 #include "core/voice_words.h"
@@ -128,6 +129,29 @@ static void setup()
 #endif
 
 /*
+ * No volume: the prompts come from the image or the working directory.
+ */
+int fs_open(struct fsFile **, const char *, const uint8_t)
+{
+    return -ENODEV;
+}
+
+int fs_close(struct fsFile *)
+{
+    return 0;
+}
+
+int fs_read(struct fsFile *, void *, const size_t)
+{
+    return -EIO;
+}
+
+int fs_seek(struct fsFile *, const uint32_t)
+{
+    return -EIO;
+}
+
+/*
  * A word file with "tx" and "it's": their clips are at 1000 and 2000, one
  * frame each, whose first byte is the high byte of its offset.
  */
@@ -148,8 +172,7 @@ void voiceWords_close(void)
     wordsOpen = false;
 }
 
-int voiceWords_find(const char *word, const size_t len,
-                    struct voiceWordClip *clip)
+int voiceWords_find(const char *word, const size_t len, struct voiceClip *clip)
 {
     if ((len == 2) && (memcmp(word, "TX", len) == 0))
         clip->offset = 1000;
@@ -378,6 +401,8 @@ TEST_CASE("Filesystem voice prompts survive missing file and reinitialization",
     play(0);
     REQUIRE(frames == 0);
     vp_terminate();
+    REQUIRE(state.settings.vpLevel == vpBeep);
+    state.settings.vpLevel = vpHigh;
     REQUIRE(chdir("..") == 0);
     vp_flush();
 

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-#ifndef VP_USE_FILESYSTEM
+#if !defined(VP_USE_FILESYSTEM) && !defined(CONFIG_VP_NO_IMAGE)
 .section .note.GNU-stack,""
 .section .rodata
 

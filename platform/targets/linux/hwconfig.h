@@ -76,6 +76,9 @@ enum Mod17Flags {
 #define CONFIG_SETTINGS_FILE
 #define CONFIG_SETTINGS_INI
 
+/* Voice prompts from /voice/prompts.vpc first, core/voice_data.h */
+#define CONFIG_VP_VOLUME
+
 /*
  * Text read aloud with the words of /voice/words.vpw, core/voice_words.h;
  * needs CONFIG_FLASH_FS
