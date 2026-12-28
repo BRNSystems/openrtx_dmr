@@ -83,6 +83,12 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
     LEDs and screen: let the backlight time out, open the squelch, it
     stays dark; a key still wakes it. TX side (no red LED, no backlight
     wake on PTT) with the USRP, needs TX approval.
+15. Voice (848abd5f), by ear: Voice level High, Menu > Help reads the
+    key map; are the words clear, the gaps between them short enough, the
+    pauses at line ends right? # held on a setting reads its help. F1
+    stops and starts it, Esc and PTT end it. The ordinary prompts
+    (channel, frequency, menus) come from /voice/prompts.vpc now: any
+    delay before they start?
 
 ## C. Needs your hands or other equipment
 

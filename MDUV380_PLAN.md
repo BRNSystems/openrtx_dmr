@@ -10,7 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed f28cbae2 (2026-12-28): everything under Done is on the radio.
+- flashed 848abd5f (2026-12-28): everything under Done is on the radio.
   Tests waiting on the radio, USRP and equipment: MDUV380_TESTS.md.
   No branch waiting; single-threaded, no agents.
 - next: the Future list below, top to bottom
@@ -40,13 +40,11 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
 
 1. (blackout: done, see Done)
 2. small open pieces (next: start here)
-   - read aloud: voice prompts read the help pages (8)
-   - help entries for the scope and recorder screens (8)
+   - (read aloud, scope/recorder help, recorder level bar: done)
    - codeplug on the radio (7): M17 fields, RX group list and scan list
      contents, zone side B
    - OOK presets: a frequency column in /ook/presets.csv
    - SSTV mode takes the PC's USB audio away: show a notice
-   - recorder: level bar while recording
    - Mic-E: telemetry in the status text is not decoded
    - VOX delay (hang time) for FM (13)
 3. scope-scan-extras rest (17): listen on capture; scan lists; temporary
@@ -81,6 +79,18 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     inbox rows)
 
 ## Done (merged onto mduv3x0p)
+- prompts-on-volume (848abd5f; user: "make large parts of flash optional if
+  data"): the MD-UV3x0 firmware has no voice prompt clips any more, 118 KB
+  of flash freed (754 -> 636 KB). They are optional files in /voice:
+  `rtxctl voice` or USB Files copies voiceprompts.vpc and voicewords.vpw.
+  -Dvoice_prompts_in_flash=true links them in (docs/specs/voice-data.md).
+  Next largest data: two 16 KB AMBE Golay tables (needed in real time),
+  help texts and fonts (each under 25 KB): left in flash
+- read-aloud (59eaa5d4): help pages are read aloud word by word from
+  /voice/words.vpw, 976 words, 242 KB (docs/specs/read-aloud.md); at voice
+  level Medium/High on opening, F1 stops/starts. Fixed: clips added by
+  vpc_tool ended in a frame of the next clip. build_all.sh builds its
+  directories in parallel
 - blackout (f28cbae2): Settings > Security > Blackout, Off / LEDs / LEDs
   and screen (docs/specs/blackout.md). OpModes light LEDs through
   rtx_ledOn/Off, which honour rtxStatus ledsOff; with "screen" RX/TX do

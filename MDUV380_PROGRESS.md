@@ -12,6 +12,16 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-28 (evening):** `mduv3x0p` at 848abd5f (read-aloud and
+  prompts-on-volume merged), build_all: all 14 targets OK, 111 tests OK;
+  flashed openrtx_mduv3x0p_mod, booted, both voice files are on the radio
+  in /voice. Checked over the host link: the help page is read (decoder
+  running), F1 stops and restarts it, lowest free heap 19 KB, UI stack
+  1728 of 3596. Not judged by ear: MDUV380_TESTS.md B15. Voice level is
+  back at Off. Next: plan Future item 2, codeplug on the radio (M17
+  fields, RX group and scan list contents, zone side B).
+  Notes: the branch prompts-on-volume lives in the worktree read-aloud.
+
 - **Saved 2026-12-28:** `mduv3x0p` at f28cbae2 (blackout merged: 4
   commits on branch `blackout`), build_all: all 14 targets OK, 109 tests
   OK; flashed openrtx_mduv3x0p_mod and booted. Not yet checked on the
