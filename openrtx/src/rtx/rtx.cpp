@@ -247,6 +247,16 @@ bool rtx_isTransmitting()
     return rtxStatus.opStatus == TX;
 }
 
+freq_t rtx_getRxFrequency()
+{
+    return rtxStatus.rxFrequency;
+}
+
+uint8_t rtx_getOpmode()
+{
+    return rtxStatus.opMode;
+}
+
 void rtx_getM17Status(struct rtxM17Status *status)
 {
     #ifdef CONFIG_M17
