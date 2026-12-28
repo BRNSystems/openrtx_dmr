@@ -342,7 +342,8 @@ export class Link {
   // -- File system ------------------------------------------------------------
 
   async fsInfo() {
-    const [block, count, used] = unpack('III', await this.command(CMD.FS_INFO));
+    const [block, count, used] = unpack('III', await this.command(
+      CMD.FS_INFO, new Uint8Array(0), 3000));
     return { block, count, used };
   }
 
@@ -350,7 +351,7 @@ export class Link {
     const raw = fsPath(path), entries = [];
     for (;;) {
       const r = await this.command(CMD.FS_LIST,
-        concat(pack('H', entries.length), raw));
+        concat(pack('H', entries.length), raw), 3000);
       if (!r.length) return entries;
       for (let i = 0; i < r.length;) {
         const [type, size, n] = unpack('BIB', r, i);
