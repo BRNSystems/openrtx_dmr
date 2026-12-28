@@ -7,6 +7,7 @@
 #include "drivers/CPS/cps_io_fs.h"
 #include "core/fs.h"
 #include <errno.h>
+#include <string.h>
 #include <stdint.h>
 
 #define CPS_FS_MOVE_CHUNK 128 ///< Bytes moved at a time to open a gap.
@@ -240,8 +241,8 @@ int cpsFs_readRxGroup(const uint16_t pos, uint32_t *ids, const size_t maxIds)
 /*
  * Write len bytes at offset of a file opened for writing.
  */
-static int writeAt(struct fsFile *file, const uint32_t offset,
-                   const void *buf, const size_t len)
+static int writeAt(struct fsFile *file, const uint32_t offset, const void *buf,
+                   const size_t len)
 {
     int ret = fs_seek(file, offset);
     if (ret < 0)
@@ -260,6 +261,30 @@ static int writeAt(struct fsFile *file, const uint32_t offset,
 static int closeWritten(struct codeplug *cp, const int ret)
 {
     int closed = fs_close(cp->file);
+    return (ret < 0) ? ret : closed;
+}
+
+int cpsFs_writeRxGroup(const uint16_t pos, const uint32_t *ids,
+                       const size_t count)
+{
+    struct fsFile *file;
+    uint32_t record[CPS_FS_RXGROUP_MAX] = { 0 };
+
+    if (pos == 0)
+        return -EINVAL;
+    if (count > CPS_FS_RXGROUP_MAX)
+        return -ENOSPC;
+
+    memcpy(record, ids, count * sizeof(*ids));
+
+    int ret = fs_open(&file, CPS_FS_RXGROUPS, FS_O_WRITE | FS_O_CREATE);
+    if (ret < 0)
+        return ret;
+
+    // Past the end the file system fills the gap with zeros: empty lists
+    ret = writeAt(file, (pos - 1) * sizeof(record), record, sizeof(record));
+    const int closed = fs_close(file);
+
     return (ret < 0) ? ret : closed;
 }
 

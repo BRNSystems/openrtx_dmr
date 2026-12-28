@@ -112,6 +112,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/M17/Golay.cpp',
                'openrtx/src/protocols/M17/MetaText.cpp',
                'openrtx/src/protocols/M17/Callsign.cpp',
+               'openrtx/src/core/m17_address.cpp',
                'openrtx/src/protocols/M17/Modulator.cpp',
                'openrtx/src/protocols/M17/Demodulator.cpp',
                'openrtx/src/protocols/M17/FrameEncoder.cpp',
@@ -1796,6 +1797,10 @@ voice_words_test = executable('voice_words_test',
                               dependencies : unit_test_opts['dependencies'],
                               link_args : unit_test_opts['link_args'])
 
+m17_address_test = executable('m17_address_test',
+                              sources : unit_test_src + ['tests/unit/m17_address.cpp'],
+                              kwargs  : unit_test_opts)
+
 userdb_test = executable('userdb_test',
                          sources : unit_test_src + ['tests/unit/userdb.cpp'],
                          kwargs  : unit_test_opts)
@@ -2197,6 +2202,7 @@ test('POCSAG RX Test', pocsag_rx_test)
 test('Codeplug Edit Test', cps_edit_test)
 test('SMS Inbox File Test', sms_file_test, timeout : 120) # ~25 s, a full ring
 test('User Database Test', userdb_test)
+test('M17 Address Test', m17_address_test)
 test('Voice Words Test', voice_words_test)
 test('Voice Data Test', voice_data_test)
 test('M17 Destinations Test', m17_dest_test)

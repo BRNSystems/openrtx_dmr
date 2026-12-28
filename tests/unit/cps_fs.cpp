@@ -198,6 +198,38 @@ TEST_CASE("Codeplug file: RX group lists", "[cps][fs]")
     REQUIRE(cpsFs_readRxGroup(3, ids, CPS_FS_RXGROUP_MAX) == -ENOENT);
 }
 
+TEST_CASE("Codeplug file: RX group lists written", "[cps][fs]")
+{
+    freshVolume();
+    uint32_t ids[CPS_FS_RXGROUP_MAX + 1];
+    const uint32_t three[] = { 91, 2300, 16777215 };
+    const uint32_t one[] = { 9 };
+
+    // The file is made, with the lists before the written one empty
+    REQUIRE(cpsFs_writeRxGroup(3, three, 3) == 0);
+    REQUIRE(cpsFs_readRxGroup(1, ids, CPS_FS_RXGROUP_MAX) == 0);
+    REQUIRE(cpsFs_readRxGroup(2, ids, CPS_FS_RXGROUP_MAX) == 0);
+    REQUIRE(cpsFs_readRxGroup(3, ids, CPS_FS_RXGROUP_MAX) == 3);
+    REQUIRE(memcmp(ids, three, sizeof(three)) == 0);
+
+    // A shorter list leaves nothing behind, the others stay
+    REQUIRE(cpsFs_writeRxGroup(1, three, 3) == 0);
+    REQUIRE(cpsFs_writeRxGroup(1, one, 1) == 0);
+    REQUIRE(cpsFs_readRxGroup(1, ids, CPS_FS_RXGROUP_MAX) == 1);
+    REQUIRE(ids[0] == 9);
+    REQUIRE(cpsFs_readRxGroup(3, ids, CPS_FS_RXGROUP_MAX) == 3);
+    REQUIRE(cpsFs_writeRxGroup(3, ids, 0) == 0);
+    REQUIRE(cpsFs_readRxGroup(3, ids, CPS_FS_RXGROUP_MAX) == 0);
+
+    for (auto &id : ids)
+        id = 1;
+    REQUIRE(cpsFs_writeRxGroup(2, ids, CPS_FS_RXGROUP_MAX) == 0);
+    REQUIRE(cpsFs_readRxGroup(2, ids, CPS_FS_RXGROUP_MAX)
+            == CPS_FS_RXGROUP_MAX);
+    REQUIRE(cpsFs_writeRxGroup(2, ids, CPS_FS_RXGROUP_MAX + 1) == -ENOSPC);
+    REQUIRE(cpsFs_writeRxGroup(0, ids, 1) == -EINVAL);
+}
+
 TEST_CASE("Codeplug file: slots, contacts and zones written in place",
           "[cps][fs]")
 {

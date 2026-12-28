@@ -15,6 +15,7 @@
 #include "core/cps_edit.h"
 #include "core/graphics.h"
 #include "core/input.h"
+#include "core/m17_address.h"
 #include "core/state.h"
 #include "core/theme.h"
 #include "core/utils.h"
@@ -30,6 +31,7 @@
 #define ROWS_MAX 20          ///< Rows of the longest form, Save included.
 #define DMR_ID_MAX 0xFFFFFFU ///< Highest DMR ID.
 #define VALUE_MAX 40         ///< Characters of a value shown.
+#define GROUP_MAX 32         ///< IDs of an RX group list.
 
 /**
  * What the editor shows.
@@ -38,8 +40,8 @@ enum editView {
     VIEW_FIELDS = 0, ///< The fields of the record and Save.
     VIEW_VALUE,      ///< A value being stepped or typed.
     VIEW_TEXT,       ///< A name being typed.
-    VIEW_MEMBERS,    ///< The channels of a zone.
-    VIEW_PICK,       ///< A channel to add to the zone.
+    VIEW_MEMBERS,    ///< The channels of a zone or IDs of an RX group list.
+    VIEW_PICK,       ///< A channel to add to the zone, an ID to the list.
     VIEW_DELETE,     ///< The record about to be deleted.
 };
 
@@ -61,8 +63,10 @@ enum channelField {
     CH_SLOT,
     CH_CONTACT,
     CH_GROUP_LIST,
+    CH_GROUP_IDS,
     CH_RX_CAN,
     CH_TX_CAN,
+    CH_M17_CONTACT,
     CH_SCAN_LIST,
     CH_FIELDS,
 };
@@ -72,6 +76,8 @@ enum channelField {
  */
 enum contactField {
     CT_NAME = 0,
+    CT_MODE,
+    CT_CALL,
     CT_ID,
     CT_TYPE,
     CT_RX_TONE,
@@ -104,6 +110,20 @@ static const char *const modeNames[] = {
     "DMR",
     "DMR2",
 #endif
+#ifdef CONFIG_M17
+    "M17",
+#endif
+};
+
+static const uint8_t contactModes[] = {
+    OPMODE_DMR,
+#ifdef CONFIG_M17
+    OPMODE_M17,
+#endif
+};
+
+static const char *const contactModeNames[] = {
+    "DMR",
 #ifdef CONFIG_M17
     "M17",
 #endif
@@ -158,8 +178,13 @@ static const struct cpsField channelFields[CH_FIELDS] = {
     [CH_GROUP_LIST] = { .label = "RX group list",
                         .max = UINT8_MAX,
                         .type = CPS_FIELD_NUMBER },
+    [CH_GROUP_IDS] = { .label = "Group IDs", .type = CPS_FIELD_NUMBER },
     [CH_RX_CAN] = { .label = "RX CAN", .max = 15, .type = CPS_FIELD_NUMBER },
     [CH_TX_CAN] = { .label = "TX CAN", .max = 15, .type = CPS_FIELD_NUMBER },
+    // Contact 0 is none: the destination set for all channels, or broadcast
+    [CH_M17_CONTACT] = { .label = "Contact",
+                         .max = UINT16_MAX,
+                         .type = CPS_FIELD_NUMBER },
     [CH_SCAN_LIST] = { .label = "Scan list",
                        .max = UINT8_MAX,
                        .type = CPS_FIELD_NUMBER },
@@ -167,6 +192,11 @@ static const struct cpsField channelFields[CH_FIELDS] = {
 
 static const struct cpsField contactFields[CT_FIELDS] = {
     [CT_NAME] = { .label = "Name", .type = CPS_FIELD_TEXT },
+    [CT_MODE] = { .label = "Mode",
+                  .choices = contactModeNames,
+                  .max = ARRAY_SIZE(contactModeNames) - 1,
+                  .type = CPS_FIELD_ENUM },
+    [CT_CALL] = { .label = "Callsign", .type = CPS_FIELD_TEXT },
     [CT_ID] = { .label = "ID",
                 .min = 1,
                 .max = DMR_ID_MAX,
@@ -192,7 +222,7 @@ static const char *const recordNames[] = { "Channel", "Contact", "Zone" };
  * The record being edited and where the editor is.
  */
 static struct {
-    uint32_t *members;   ///< Channels of a zone, CPS_EDIT_ZONE_MAX.
+    uint32_t *members;   ///< Channels of a zone or IDs of an RX group.
     const char *message; ///< Refusal shown until the next key.
     union {
         channel_t ch;
@@ -201,9 +231,10 @@ static struct {
     } rec;                          ///< The record.
     uint32_t before;                ///< Value before the edit, for Esc.
     uint16_t pos;                   ///< Its slot.
-    uint16_t member;                ///< Selected zone channel.
-    uint16_t pick;                  ///< Channel offered to add.
-    uint16_t channelEnd;            ///< End of the used channels.
+    uint16_t memberCount;           ///< Used members.
+    uint16_t member;                ///< Selected member.
+    uint16_t pick;                  ///< Channel or contact offered to add.
+    uint16_t pickEnd;               ///< End of those to choose from, 0: none.
     uint16_t listEnd[3];            ///< End of each list, enum cpsKind.
     uint8_t kind;                   ///< enum cpsKind.
     uint8_t view;                   ///< enum editView.
@@ -211,7 +242,8 @@ static struct {
     uint8_t rowCount;               ///< Rows shown.
     uint8_t rows[ROWS_MAX];         ///< Field ids of the rows.
     char input[CPS_EDIT_INPUT_MAX]; ///< Digits typed.
-    bool created;                   ///< A new record.
+    char call[M17_ADDRESS_CALL_MAX + 1]; ///< Callsign of an M17 contact.
+    bool created;                        ///< A new record.
 } ed;
 
 static size_t radioBands(struct cpsBand *bands)
@@ -257,6 +289,44 @@ static char *nameOf(void)
     }
 }
 
+/*
+ * Text of a CPS_FIELD_TEXT, the longest it can be in max.
+ */
+static char *textOf(const uint8_t id, size_t *max)
+{
+    if ((ed.kind == CPS_KIND_CONTACT) && (id == CT_CALL)) {
+        *max = M17_ADDRESS_CALL_MAX;
+        return ed.call;
+    }
+
+    *max = CPS_EDIT_NAME_MAX;
+    return nameOf();
+}
+
+static int checkText(const uint8_t id, const char *text)
+{
+    uint8_t address[M17_ADDRESS_SIZE];
+
+    if ((ed.kind == CPS_KIND_CONTACT) && (id == CT_CALL))
+        return m17addr_encode(text, address);
+
+    return cpsEdit_checkName(text);
+}
+
+/*
+ * The members are the IDs of the channel's RX group list, not the channels
+ * of a zone.
+ */
+static bool membersAreIds(void)
+{
+    return ed.kind == CPS_KIND_CHANNEL;
+}
+
+static uint16_t memberMax(void)
+{
+    return membersAreIds() ? GROUP_MAX : CPS_EDIT_ZONE_MAX;
+}
+
 static void addRow(const uint8_t id)
 {
     if (ed.rowCount < ROWS_MAX)
@@ -281,16 +351,25 @@ static void buildRows(void)
             } else if (rtx_isDmrMode(mode)) {
                 for (uint8_t id = CH_RX_CC; id <= CH_GROUP_LIST; id++)
                     addRow(id);
+                if (ed.rec.ch.groupList_index != 0)
+                    addRow(CH_GROUP_IDS);
             } else if (mode == OPMODE_M17) {
                 addRow(CH_RX_CAN);
                 addRow(CH_TX_CAN);
+                addRow(CH_M17_CONTACT);
             }
             addRow(CH_SCAN_LIST);
             break;
 
         case CPS_KIND_CONTACT:
-            for (uint8_t id = 0; id < CT_FIELDS; id++)
-                addRow(id);
+            addRow(CT_NAME);
+            addRow(CT_MODE);
+            if (ed.rec.ct.mode == OPMODE_M17) {
+                addRow(CT_CALL);
+            } else {
+                for (uint8_t id = CT_ID; id < CT_FIELDS; id++)
+                    addRow(id);
+            }
             break;
 
         default:
@@ -320,6 +399,22 @@ static uint8_t powerIndex(const uint32_t power)
         return 2;
 
     return (power >= CONFIG_TX_POWER_MID) ? 1 : 0;
+}
+
+/*
+ * Length of the channel's RX group list, 0 for one that is not stored.
+ */
+static uint32_t groupSize(const channel_t *ch)
+{
+#ifdef CONFIG_DMR
+    uint32_t ids[GROUP_MAX];
+    const int count = cps_readRxGroup(ch->groupList_index, ids, GROUP_MAX);
+
+    return (count > 0) ? (uint32_t)count : 0U;
+#else
+    (void)ch;
+    return 0;
+#endif
 }
 
 static uint32_t channelValue(const uint8_t id)
@@ -355,10 +450,14 @@ static uint32_t channelValue(const uint8_t id)
             return ch->dmr.contact_index;
         case CH_GROUP_LIST:
             return ch->groupList_index;
+        case CH_GROUP_IDS:
+            return groupSize(ch);
         case CH_RX_CAN:
             return ch->m17.rxCan;
         case CH_TX_CAN:
             return ch->m17.txCan;
+        case CH_M17_CONTACT:
+            return ch->m17.contact_index;
         case CH_SCAN_LIST:
             return ch->scanList_index;
         default:
@@ -445,12 +544,16 @@ static void setChannelValue(const uint8_t id, const uint32_t value)
             break;
         case CH_GROUP_LIST:
             ch->groupList_index = value;
+            buildRows();
             break;
         case CH_RX_CAN:
             ch->m17.rxCan = value;
             break;
         case CH_TX_CAN:
             ch->m17.txCan = value;
+            break;
+        case CH_M17_CONTACT:
+            ch->m17.contact_index = value;
             break;
         case CH_SCAN_LIST:
             ch->scanList_index = value;
@@ -460,6 +563,20 @@ static void setChannelValue(const uint8_t id, const uint32_t value)
     }
 }
 
+/*
+ * The ID and the M17 address share their place: a new mode starts anew.
+ */
+static void setContactMode(contact_t *ct, const uint8_t mode)
+{
+    if (ct->mode == mode)
+        return;
+
+    memset(&ct->info, 0, sizeof(ct->info));
+    ct->mode = mode;
+    if (mode != OPMODE_M17)
+        ct->info.dmr.id = 1;
+}
+
 static uint32_t getValue(const uint8_t id)
 {
     switch (ed.kind) {
@@ -467,6 +584,8 @@ static uint32_t getValue(const uint8_t id)
             return channelValue(id);
 
         case CPS_KIND_CONTACT:
+            if (id == CT_MODE)
+                return (ed.rec.ct.mode == OPMODE_M17) ? 1 : 0;
             if (id == CT_ID)
                 return ed.rec.ct.info.dmr.id;
             if (id == CT_TYPE)
@@ -474,7 +593,7 @@ static uint32_t getValue(const uint8_t id)
             return ed.rec.ct.info.dmr.rx_tone;
 
         default:
-            return ed.rec.zone.ch_count;
+            return ed.memberCount;
     }
 }
 
@@ -486,12 +605,16 @@ static void setValue(const uint8_t id, const uint32_t value)
             break;
 
         case CPS_KIND_CONTACT:
-            if (id == CT_ID)
+            if (id == CT_MODE) {
+                setContactMode(&ed.rec.ct, contactModes[value]);
+                buildRows();
+            } else if (id == CT_ID) {
                 ed.rec.ct.info.dmr.id = value;
-            else if (id == CT_TYPE)
+            } else if (id == CT_TYPE) {
                 ed.rec.ct.info.dmr.contactType = value;
-            else
+            } else {
                 ed.rec.ct.info.dmr.rx_tone = value;
+            }
             break;
 
         default:
@@ -574,11 +697,18 @@ static int readRecord(const uint16_t pos)
             cps_checkTones(&ed.rec.ch);
             return ret;
         }
-        case CPS_KIND_CONTACT:
-            return cps_readContact(&ed.rec.ct, pos);
-        default:
-            return cpsEdit_readZone(pos, &ed.rec.zone, ed.members,
-                                    CPS_EDIT_ZONE_MAX);
+        case CPS_KIND_CONTACT: {
+            const int ret = cps_readContact(&ed.rec.ct, pos);
+            if ((ret == 0) && (ed.rec.ct.mode == OPMODE_M17))
+                m17addr_decode(ed.rec.ct.info.m17.address, ed.call);
+            return ret;
+        }
+        default: {
+            const int ret = cpsEdit_readZone(pos, &ed.rec.zone, ed.members,
+                                             CPS_EDIT_ZONE_MAX);
+            ed.memberCount = (ret == 0) ? ed.rec.zone.ch_count : 0;
+            return ret;
+        }
     }
 }
 
@@ -600,8 +730,10 @@ static void openEditor(ui_state_t *ui_state, const uint8_t kind,
     ed.pos = pos;
     ed.row = 0;
     ed.member = 0;
+    ed.memberCount = 0;
     ed.message = NULL;
     ed.input[0] = '\0';
+    ed.call[0] = '\0';
     ed.created = !cpsEdit_used(kind, pos);
 
     if (ed.created || (readRecord(pos) < 0)) {
@@ -687,15 +819,66 @@ static int saveRecord(bool *sync_rtx)
             break;
 
         case CPS_KIND_CONTACT:
-            ret = cps_writeContact(ed.rec.ct, ed.pos);
+            if (ed.rec.ct.mode == OPMODE_M17)
+                ret = m17addr_encode(ed.call, ed.rec.ct.info.m17.address);
+            if (ret == 0)
+                ret = cps_writeContact(ed.rec.ct, ed.pos);
+            // The channel in use may call this contact
+            if (ret == 0)
+                *sync_rtx = true;
             break;
 
         default:
+            ed.rec.zone.ch_count = ed.memberCount;
             ret = cps_writeBank(&ed.rec.zone, ed.members, ed.pos);
             break;
     }
 
     return ret;
+}
+
+/*
+ * Edit the RX group list of the channel: other channels may use it too.
+ */
+static void startGroup(void)
+{
+#ifdef CONFIG_DMR
+    if (ed.members == NULL)
+        ed.members = malloc(GROUP_MAX * sizeof(*ed.members));
+    if (ed.members == NULL) {
+        ed.message = cpsEdit_errorText(-ENOMEM);
+        return;
+    }
+
+    ed.memberCount = 0;
+    const int count = cps_readRxGroup(ed.rec.ch.groupList_index, ed.members,
+                                      GROUP_MAX);
+    if (count > 0)
+        ed.memberCount = (uint16_t)count;
+
+    ed.member = 0;
+    ed.view = VIEW_MEMBERS;
+#endif
+}
+
+/*
+ * Write the RX group list, apart from the channel.
+ */
+static void saveGroup(bool *sync_rtx)
+{
+#ifdef CONFIG_DMR
+    const int ret = cps_writeRxGroup(ed.rec.ch.groupList_index, ed.members,
+                                     ed.memberCount);
+    if (ret < 0) {
+        ed.message = cpsEdit_errorText(ret);
+        return;
+    }
+
+    *sync_rtx = true;
+#else
+    (void)sync_rtx;
+#endif
+    ed.view = VIEW_FIELDS;
 }
 
 static void startValue(ui_state_t *ui_state, const uint8_t id)
@@ -705,7 +888,9 @@ static void startValue(ui_state_t *ui_state, const uint8_t id)
     if (field->type == CPS_FIELD_TEXT) {
         memset(ui_state->new_channel_name, 0,
                sizeof(ui_state->new_channel_name));
-        strncpy(ui_state->new_channel_name, nameOf(), CPS_EDIT_NAME_MAX);
+        size_t max;
+        const char *text = textOf(id, &max);
+        strncpy(ui_state->new_channel_name, text, max);
         ui_state->input_position = strlen(ui_state->new_channel_name);
         ui_state->input_set = 0;
         ui_state->last_keypress = 0;
@@ -714,6 +899,9 @@ static void startValue(ui_state_t *ui_state, const uint8_t id)
     } else if ((ed.kind == CPS_KIND_ZONE) && (id == ZN_CHANNELS)) {
         ed.member = 0;
         ed.view = VIEW_MEMBERS;
+        return;
+    } else if ((ed.kind == CPS_KIND_CHANNEL) && (id == CH_GROUP_IDS)) {
+        startGroup();
         return;
     } else {
         ed.before = getValue(id);
@@ -827,115 +1015,176 @@ static void valueKey(ui_state_t *ui_state, const kbd_msg_t msg)
 
 static void textKey(ui_state_t *ui_state, const kbd_msg_t msg)
 {
+    const uint8_t id = ed.rows[ed.row];
     char *buf = ui_state->new_channel_name;
+    size_t max;
+    char *text = textOf(id, &max);
 
     if (msg.keys & KEY_ENTER) {
         _ui_textInputConfirm(buf);
-        const int ret = cpsEdit_checkName(buf);
+        const int ret = checkText(id, buf);
         if (ret < 0) {
             ed.message = cpsEdit_errorText(ret);
             return;
         }
-        memset(nameOf(), 0, CPS_STR_SIZE);
-        strncpy(nameOf(), buf, CPS_EDIT_NAME_MAX);
+        memset(text, 0, max + 1U);
+        strncpy(text, buf, max);
         endValue(ui_state);
     } else if (msg.keys & KEY_ESC) {
         endValue(ui_state);
     } else if (msg.keys & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)) {
         _ui_textInputDel(buf);
     } else if (input_isCharPressed(msg)) {
-        _ui_textInputKeypad(buf, CPS_EDIT_NAME_MAX, msg, false);
+        _ui_textInputKeypad(buf, max, msg, text == ed.call);
     }
 }
 
 /*
- * Next used channel after the one offered, or before it, wrapping.
+ * A record that can be added to the members.
+ */
+static bool pickable(const uint16_t pos)
+{
+    contact_t ct;
+
+    if (!membersAreIds())
+        return cpsEdit_used(CPS_KIND_CHANNEL, pos);
+
+    return (cps_readContact(&ct, pos) == 0) && (ct.name[0] != '\0')
+        && (ct.mode != OPMODE_M17);
+}
+
+/*
+ * Next pickable record after the one offered, or before it, wrapping.
  */
 static void stepPick(const bool up)
 {
     uint16_t pos = ed.pick;
 
-    for (uint16_t i = 0; i < ed.channelEnd; i++) {
+    for (uint16_t i = 0; i < ed.pickEnd; i++) {
         if (up)
-            pos = ((pos + 1U) >= ed.channelEnd) ? 0 : (pos + 1U);
+            pos = ((pos + 1U) >= ed.pickEnd) ? 0 : (pos + 1U);
         else
-            pos = (pos == 0) ? (ed.channelEnd - 1U) : (pos - 1U);
+            pos = (pos == 0) ? (ed.pickEnd - 1U) : (pos - 1U);
 
-        if (cpsEdit_used(CPS_KIND_CHANNEL, pos)) {
+        if (pickable(pos)) {
             ed.pick = pos;
             return;
         }
     }
+
+    ed.pickEnd = 0;
 }
 
+/*
+ * Offer the first record. An ID can be typed too, without any contact.
+ */
 static void startPick(void)
 {
-    struct cpsSlots slots;
+    const uint8_t kind = membersAreIds() ? CPS_KIND_CONTACT : CPS_KIND_CHANNEL;
 
-    ed.channelEnd = 0;
-    if (cps_slots(&slots) == 0)
-        ed.channelEnd = cpsEdit_end(CPS_KIND_CHANNEL, slots.channels);
-    if (ed.channelEnd == 0) {
+    ed.pickEnd = cpsEdit_end(kind, UINT16_MAX);
+    ed.pick = (ed.pickEnd > 0) ? (ed.pickEnd - 1U) : 0;
+    stepPick(true);
+    if ((ed.pickEnd == 0) && !membersAreIds()) {
         ed.message = "No channels";
         return;
     }
 
-    ed.pick = ed.channelEnd - 1U;
-    stepPick(true);
+    ed.input[0] = '\0';
     ed.view = VIEW_PICK;
 }
 
 /*
- * 1 adds a channel after the selected one, 9 removes it, * and # move it.
+ * 1 adds a member after the selected one, 9 removes it, * and # move it.
+ * The changed RX group list is written by Enter and dropped by Esc; the
+ * channels of a zone are written with the zone.
  */
-static void membersKey(const kbd_msg_t msg)
+static void membersKey(const kbd_msg_t msg, bool *sync_rtx)
 {
-    uint16_t channels = ed.rec.zone.ch_count;
-    uint16_t *count = &channels;
-
     if ((msg.keys & (KEY_UP | KNOB_LEFT)) && (ed.member > 0)) {
         ed.member--;
     } else if ((msg.keys & (KEY_DOWN | KNOB_RIGHT))
-               && ((ed.member + 1U) < *count)) {
+               && ((ed.member + 1U) < ed.memberCount)) {
         ed.member++;
     } else if (msg.keys & KEY_1) {
-        if (*count >= CPS_EDIT_ZONE_MAX)
-            ed.message = cpsEdit_errorText(-ENOSPC);
+        if (ed.memberCount >= memberMax())
+            ed.message = "List full";
         else
             startPick();
-    } else if ((msg.keys & KEY_9) && (*count > 0)) {
-        cpsEdit_listRemove(ed.members, count, ed.member);
-        if ((ed.member > 0) && (ed.member >= *count))
+    } else if ((msg.keys & KEY_9) && (ed.memberCount > 0)) {
+        cpsEdit_listRemove(ed.members, &ed.memberCount, ed.member);
+        if ((ed.member > 0) && (ed.member >= ed.memberCount))
             ed.member--;
-    } else if ((msg.keys & (KEY_STAR | KEY_HASH)) && (*count > 0)) {
-        ed.member = cpsEdit_listMove(ed.members, *count, ed.member,
+    } else if ((msg.keys & (KEY_STAR | KEY_HASH)) && (ed.memberCount > 0)) {
+        ed.member = cpsEdit_listMove(ed.members, ed.memberCount, ed.member,
                                      (msg.keys & KEY_STAR) != 0);
+    } else if ((msg.keys & KEY_ENTER) && membersAreIds()) {
+        saveGroup(sync_rtx);
     } else if (msg.keys & (KEY_ESC | KEY_ENTER)) {
         ed.view = VIEW_FIELDS;
     }
-    ed.rec.zone.ch_count = channels;
+}
+
+/*
+ * The value to add: the channel offered, or the ID typed or of the contact
+ * offered.
+ */
+static int pickedValue(uint32_t *value)
+{
+    contact_t ct;
+
+    if (!membersAreIds()) {
+        *value = ed.pick;
+        return 0;
+    }
+
+    if (ed.input[0] != '\0')
+        return cpsEdit_parse(&contactFields[CT_ID], ed.input, NULL, 0, value);
+    if ((ed.pickEnd == 0) || (cps_readContact(&ct, ed.pick) != 0))
+        return -EINVAL;
+
+    // An ID of 0 would end the stored list
+    *value = ct.info.dmr.id;
+    return (*value == 0) ? -EINVAL : 0;
+}
+
+static void addPicked(void)
+{
+    const size_t at = (ed.memberCount == 0) ? 0 : (ed.member + 1U);
+    uint32_t value;
+
+    int ret = pickedValue(&value);
+    if (ret == 0)
+        ret = cpsEdit_listInsert(ed.members, &ed.memberCount, memberMax(), at,
+                                 value);
+    if (ret < 0) {
+        ed.message = cpsEdit_errorText(ret);
+        return;
+    }
+
+    ed.member = at;
+    ed.view = VIEW_MEMBERS;
 }
 
 static void pickKey(const kbd_msg_t msg)
 {
-    uint16_t channels = ed.rec.zone.ch_count;
-    uint16_t *count = &channels;
+    const size_t len = strlen(ed.input);
 
-    if (msg.keys & (KEY_UP | KNOB_RIGHT)) {
-        stepPick(true);
-    } else if (msg.keys & (KEY_DOWN | KNOB_LEFT)) {
-        stepPick(false);
-    } else if (msg.keys & KEY_ENTER) {
-        const size_t at = (*count == 0) ? 0 : (ed.member + 1U);
-        const int ret = cpsEdit_listInsert(ed.members, count, CPS_EDIT_ZONE_MAX,
-                                           at, ed.pick);
-        if (ret == 0)
-            ed.member = at;
-        ed.view = VIEW_MEMBERS;
+    if (msg.keys & KEY_ENTER) {
+        addPicked();
     } else if (msg.keys & KEY_ESC) {
         ed.view = VIEW_MEMBERS;
+    } else if (msg.keys & (KEY_UP | KNOB_RIGHT | KEY_DOWN | KNOB_LEFT)) {
+        ed.input[0] = '\0';
+        stepPick((msg.keys & (KEY_UP | KNOB_RIGHT)) != 0);
+    } else if (membersAreIds() && (msg.keys & KEY_HASH)) {
+        if (len > 0)
+            ed.input[len - 1] = '\0';
+    } else if (membersAreIds() && input_isCharPressed(msg)) {
+        const uint8_t key = input_getPressedChar(msg);
+        if (key <= 9)
+            typeChar('0' + key);
     }
-    ed.rec.zone.ch_count = channels;
 }
 
 static void deleteKey(ui_state_t *ui_state, const kbd_msg_t msg)
@@ -967,7 +1216,7 @@ void _ui_cpsEditKey(ui_state_t *ui_state, const kbd_msg_t msg, bool *sync_rtx)
             textKey(ui_state, msg);
             break;
         case VIEW_MEMBERS:
-            membersKey(msg);
+            membersKey(msg, sync_rtx);
             break;
         case VIEW_PICK:
             pickKey(msg);
@@ -1002,6 +1251,21 @@ static void channelName(const uint32_t pos, char *buf, const size_t size)
         snprintf(buf, size, "%lu ?", (unsigned long)(pos + 1U));
 }
 
+/*
+ * The contact's name after its number; contact 0 of an M17 channel is none.
+ */
+static void addContactName(const uint8_t id, char *buf, const size_t size)
+{
+    const uint16_t pos = getValue(id);
+    const size_t len = strlen(buf);
+    contact_t ct;
+
+    if ((id == CH_M17_CONTACT) && (pos == 0))
+        snprintf(buf, size, "None");
+    else if ((cps_readContact(&ct, pos) == 0) && (len < size))
+        snprintf(buf + len, size - len, " %s", ct.name);
+}
+
 static int rowValue(char *buf, uint8_t max_len, uint8_t index)
 {
     if (index >= ed.rowCount)
@@ -1014,7 +1278,8 @@ static int rowValue(char *buf, uint8_t max_len, uint8_t index)
     if (field == NULL)
         return 0;
     if (field->type == CPS_FIELD_TEXT) {
-        snprintf(buf, max_len, "%s", nameOf());
+        size_t max;
+        snprintf(buf, max_len, "%s", textOf(id, &max));
         return 0;
     }
     if ((index == ed.row) && (ed.view == VIEW_VALUE) && (ed.input[0] != '\0')) {
@@ -1024,21 +1289,22 @@ static int rowValue(char *buf, uint8_t max_len, uint8_t index)
 
     cpsEdit_format(field, getValue(id), buf, max_len);
 
-    contact_t ct;
-    const size_t len = strlen(buf);
-    if ((ed.kind == CPS_KIND_CHANNEL) && (id == CH_CONTACT)
-        && (cps_readContact(&ct, getValue(id)) == 0) && (len < max_len))
-        snprintf(buf + len, max_len - len, " %s", ct.name);
+    if ((ed.kind == CPS_KIND_CHANNEL)
+        && ((id == CH_CONTACT) || (id == CH_M17_CONTACT)))
+        addContactName(id, buf, max_len);
 
     return 0;
 }
 
 static int memberName(char *buf, uint8_t max_len, uint8_t index)
 {
-    if (index >= ed.rec.zone.ch_count)
+    if (index >= ed.memberCount)
         return -1;
 
-    channelName(ed.members[index], buf, max_len);
+    if (membersAreIds())
+        snprintf(buf, max_len, "%lu", (unsigned long)ed.members[index]);
+    else
+        channelName(ed.members[index], buf, max_len);
     return 0;
 }
 
@@ -1075,7 +1341,8 @@ static void drawNameInput(const ui_state_t *ui_state)
 
     gfx_printLine(1, 4, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
                   layout.horizontal_pad, layout.menu_font, TEXT_ALIGN_LEFT,
-                  theme_color(THEME_TEXT), "Name");
+                  theme_color(THEME_TEXT), "%s",
+                  fieldOf(ed.rows[ed.row])->label);
     gfx_drawRect(origin, width, height, theme_color(THEME_TEXT), false);
 
     const int16_t scroll = gfx_scrollOffsetForCursor(
@@ -1098,10 +1365,55 @@ static void drawCentred(const char *top, const char *middle, const char *bottom)
               theme_color(THEME_TEXT), "%s", bottom);
 }
 
+static void drawMembers(void)
+{
+    const bool ids = membersAreIds();
+    char title[VALUE_MAX];
+
+    if (ids)
+        snprintf(title, sizeof(title), "RX group %u: %u",
+                 ed.rec.ch.groupList_index, ed.memberCount);
+    else
+        snprintf(title, sizeof(title), "Channels %u", ed.memberCount);
+    drawTitle(title);
+
+    if (ed.memberCount == 0)
+        drawCentred(ids ? "No IDs" : "No channels", "1 adds one",
+                    ids ? "Enter saves" : "");
+    else
+        _ui_drawMenuList(ed.member, memberName);
+}
+
+static void drawPick(void)
+{
+    char slot[VALUE_MAX];
+    char text[VALUE_MAX] = "";
+    contact_t ct;
+
+    if (!membersAreIds()) {
+        drawTitle("Add channel");
+        channelName(ed.pick, text, sizeof(text));
+        snprintf(slot, sizeof(slot), "Slot %u", ed.pick + 1U);
+        drawCentred(slot, text, "Enter adds");
+        return;
+    }
+
+    drawTitle("Add ID");
+    if (ed.input[0] != '\0') {
+        snprintf(text, sizeof(text), "%s_", ed.input);
+        drawCentred("ID", text, "Enter adds");
+    } else if ((ed.pickEnd > 0) && (cps_readContact(&ct, ed.pick) == 0)) {
+        snprintf(slot, sizeof(slot), "%s", ct.name);
+        snprintf(text, sizeof(text), "%lu", (unsigned long)ct.info.dmr.id);
+        drawCentred(slot, text, "Enter adds");
+    } else {
+        drawCentred("Type an ID", "", "Enter adds");
+    }
+}
+
 void _ui_drawCpsEdit(ui_state_t *ui_state)
 {
     char title[VALUE_MAX];
-    char text[VALUE_MAX];
 
     gfx_clearScreen();
     snprintf(title, sizeof(title), "%s %s", ed.created ? "New" : "Edit",
@@ -1114,19 +1426,11 @@ void _ui_drawCpsEdit(ui_state_t *ui_state)
             break;
 
         case VIEW_MEMBERS:
-            snprintf(title, sizeof(title), "Channels %u", ed.rec.zone.ch_count);
-            drawTitle(title);
-            if (ed.rec.zone.ch_count == 0)
-                drawCentred("No channels", "1 adds one", "");
-            else
-                _ui_drawMenuList(ed.member, memberName);
+            drawMembers();
             break;
 
         case VIEW_PICK:
-            drawTitle("Add channel");
-            channelName(ed.pick, text, sizeof(text));
-            snprintf(title, sizeof(title), "Slot %u", ed.pick + 1U);
-            drawCentred(title, text, "Enter adds");
+            drawPick();
             break;
 
         case VIEW_DELETE:

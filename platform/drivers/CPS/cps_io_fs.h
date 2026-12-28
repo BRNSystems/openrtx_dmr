@@ -95,6 +95,19 @@ int cpsFs_readBankData(const uint16_t bankPos, const uint16_t pos);
 int cpsFs_readRxGroup(const uint16_t pos, uint32_t *ids, const size_t maxIds);
 
 /**
+ * Write the DMR IDs of an RX group list into CPS_FS_RXGROUPS, which is
+ * created or extended with empty lists as needed.
+ *
+ * @param pos: index of the list, from 1 as in channel_t.
+ * @param ids: the IDs, none of them 0.
+ * @param count: number of IDs, 0 empties the list.
+ * @return 0 on success, -EINVAL for list 0, -ENOSPC for more than
+ * CPS_FS_RXGROUP_MAX IDs, or the error of the file system.
+ */
+int cpsFs_writeRxGroup(const uint16_t pos, const uint32_t *ids,
+                       const size_t count);
+
+/**
  * Record counts of the file.
  *
  * @param slots: filled with the counts.
