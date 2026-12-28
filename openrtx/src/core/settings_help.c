@@ -362,6 +362,10 @@ static const struct settingHelp help[SETTING_COUNT] = {
                            "on the start channel or stays where it "
                            "stopped.",
                            "Start|Stay"),
+    [SETTING_SCAN_DELETE] = H(SC "Scan delete",
+                              "How long a channel deleted during a scan is "
+                              "left out.",
+                              "This scan|Power off"),
     [SETTING_SCAN_PRIORITY_ON_STOP] = H(SC "Prio. on stop",
                                         "Also look at "
                                         "the priority channel while "

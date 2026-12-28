@@ -562,6 +562,32 @@ TEST_CASE("Scan skip marks", "[scan]")
     REQUIRE(scanSkip_count() == 0);
 }
 
+TEST_CASE("Scan channels left out until power-off", "[scan]")
+{
+    scanSkip_clear();
+    REQUIRE(scanSkip_excluded(7) == false);
+
+    // Apart from the saved marks
+    REQUIRE(scanSkip_exclude(7, true) == 0);
+    REQUIRE(scanSkip_exclude(7, true) == 0);
+    REQUIRE(scanSkip_excluded(7));
+    REQUIRE(scanSkip_get(7) == false);
+    REQUIRE(scanSkip_count() == 0);
+
+    REQUIRE(scanSkip_exclude(7, false) == 0);
+    REQUIRE(scanSkip_excluded(7) == false);
+
+    REQUIRE(scanSkip_exclude(UINT16_MAX, true) == -EINVAL);
+    REQUIRE(scanSkip_excluded(UINT16_MAX) == false);
+
+    for (uint16_t i = 0; i < SCAN_SKIP_SLOTS; i++)
+        REQUIRE(scanSkip_exclude(i, true) == 0);
+    REQUIRE(scanSkip_exclude(SCAN_SKIP_SLOTS, true) == -ENOSPC);
+
+    scanSkip_clear();
+    REQUIRE(scanSkip_excluded(0) == false);
+}
+
 TEST_CASE("Scan priority, PTT and skip settings", "[scan]")
 {
     settings_t settings = default_settings;
@@ -579,12 +605,14 @@ TEST_CASE("Scan priority, PTT and skip settings", "[scan]")
     {
         settings.scanResume = 3;
         settings.scanPtt = 1;
+        settings.scanDelete = 1;
         settings.scanPriority = 0xFFFF;
         settings.scanPriorityTime = 0xFF;
         for (size_t i = 0; i < SCAN_SKIP_SLOTS; i++)
             settings.scanSkip[i] = 0xFFFF;
         scan_checkSettings(&settings);
         REQUIRE(settings.scanPtt == SCAN_PTT_JUMP);
+        REQUIRE(settings.scanDelete == SCAN_DELETE_SCAN);
         REQUIRE(settings.scanPriority == 0);
         REQUIRE(settings.scanPriorityTime == SCAN_PRIORITY_DEFAULT_S);
         for (size_t i = 0; i < SCAN_SKIP_SLOTS; i++)

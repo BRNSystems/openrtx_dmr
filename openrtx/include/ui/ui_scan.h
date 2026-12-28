@@ -43,11 +43,13 @@ enum uiScanSetting {
     UI_SCAN_LISTEN_DMR,
     UI_SCAN_LISTEN_M17,
     UI_SCAN_LISTEN_YSF,
+    UI_SCAN_DELETE,           ///< How long a delete lasts, enum scanDelete.
 };
 
 /**
  * Handle a key on the main VFO or MEM screen. '*' starts a scan; while it
- * runs, '*' deletes the channel for this scan and moves on, ESC ends it,
+ * runs, '*' deletes the channel, for this scan or until power-off, and
+ * moves on, ESC ends it,
  * and any other key ends it, then works as usual.
  *
  * @param msg: the key event.
@@ -86,8 +88,8 @@ bool ui_scanRunning(void);
 bool ui_scanOnPriority(void);
 
 /**
- * Handle a key on the channel list: '*' marks or unmarks the channel to
- * skip, '#' makes it the priority channel, or no longer.
+ * Handle a key on the channel list: '*' puts a channel left out until
+ * power-off back, else marks or unmarks the channel to skip, '#' makes it the priority channel, or no longer.
  *
  * @param msg: the key event.
  * @param channel: channel index of the selected entry.
@@ -99,8 +101,8 @@ bool ui_scanChannelKey(kbd_msg_t msg, uint16_t channel);
  * Marks of a channel in the channel list.
  *
  * @param channel: channel index.
- * @return "P " for the priority channel, "x " for a skipped one, "Px "
- * for both, else "".
+ * @return "P" for the priority channel, then "x" for a skipped one or "-"
+ * for one left out until power-off, then a space; "" without a mark.
  */
 const char *ui_scanChannelMark(uint16_t channel);
 

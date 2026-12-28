@@ -43,6 +43,10 @@ the frequency or channel name.
 - Skip: no TYT channel field; `core/scan_skip.h` holds up to 32 marked
   channels in the settings until the file system replaces the backend.
   `*` in the channel list toggles it.
+- "Scan delete: Power off" makes `*` in a channel scan leave the channel out
+  of every scan until the radio is turned off: up to 32 in RAM, marked `-`
+  in the channel list, where `*` puts one back. When they are full, and for
+  the priority channel and a VFO frequency, the delete lasts for the scan.
 - Priority: one channel (`#` in the channel list, or the menu), looked at
   every 1-30 s (default 2) while seeking and while stopped elsewhere;
   activity there stops the scan on it. It is entry `count` of the engine.

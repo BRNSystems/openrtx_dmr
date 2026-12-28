@@ -150,7 +150,7 @@ static bool memSkip(void *ctx, uint32_t pos)
 
     loadVisit(pos);
     return (visitValid == false) || (scannable(&visit) == false)
-        || scanSkip_get(visitIndex);
+        || scanSkip_get(visitIndex) || scanSkip_excluded(visitIndex);
 }
 
 static uint16_t memListen(void *ctx, uint32_t pos)
@@ -439,6 +439,12 @@ static int start(bool *sync_rtx)
 
 static void deleteChannel(bool *sync_rtx)
 {
+    // The priority channel and a VFO frequency are left out of this scan
+    // only
+    if ((state.settings.scanDelete == SCAN_DELETE_POWER)
+        && (tunedIndex != UINT16_MAX) && !scan_onPriority(&scan))
+        scanSkip_exclude(tunedIndex, true);
+
     scan_delete(&scan);
     apply(scan_next(&scan, getTick()), sync_rtx);
 }
@@ -538,7 +544,10 @@ bool ui_scanChannelKey(kbd_msg_t msg, uint16_t channel)
         return false;
 
     if (msg.keys & KEY_STAR) {
-        scanSkip_set(channel, !scanSkip_get(channel));
+        if (scanSkip_excluded(channel))
+            scanSkip_exclude(channel, false);
+        else
+            scanSkip_set(channel, !scanSkip_get(channel));
         return true;
     }
 
@@ -555,11 +564,16 @@ bool ui_scanChannelKey(kbd_msg_t msg, uint16_t channel)
 
 const char *ui_scanChannelMark(uint16_t channel)
 {
-    static const char *marks[] = { "", "x ", "P ", "Px " };
+    static const char *marks[] = { "", "x ", "- ", "P ", "Px ", "P- " };
     const bool priority = (state.settings.scanPriority == channel + 1);
-    const bool skip = scanSkip_get(channel);
+    size_t mark = priority ? 3 : 0;
 
-    return marks[(priority ? 2 : 0) + (skip ? 1 : 0)];
+    if (scanSkip_excluded(channel))
+        mark += 2;
+    else if (scanSkip_get(channel))
+        mark += 1;
+
+    return marks[mark];
 }
 
 static uint8_t stepTime(const uint8_t value, const int dir,
@@ -658,6 +672,10 @@ void ui_scanEditSetting(uint8_t item, kbd_msg_t msg, uint32_t vfoFrequency)
                 s->scanPtt = (s->scanPtt == SCAN_PTT_JUMP) ? SCAN_PTT_STAY :
                                                              SCAN_PTT_JUMP;
             break;
+        case UI_SCAN_DELETE:
+            if (dir != 0)
+                s->scanDelete = !s->scanDelete;
+            break;
         case UI_SCAN_PRIORITY:
             if (msg.keys & KEY_0)
                 s->scanPriority = 0;
@@ -699,6 +717,7 @@ void ui_scanSettingValue(char *buf, uint8_t maxLen, uint8_t item,
 {
     static const char *resumeNames[] = { "Carrier", "Time", "Never" };
     static const char *pttNames[] = { "Start", "Stay" };
+    static const char *deleteNames[] = { "This scan", "Power off" };
     uint32_t edge = 0;
 
     switch (item) {
@@ -718,6 +737,9 @@ void ui_scanSettingValue(char *buf, uint8_t maxLen, uint8_t item,
         case UI_SCAN_PTT:
             snprintf(buf, maxLen, "%s",
                      pttNames[settings->scanPtt % ARRAY_SIZE(pttNames)]);
+            return;
+        case UI_SCAN_DELETE:
+            snprintf(buf, maxLen, "%s", deleteNames[settings->scanDelete]);
             return;
         case UI_SCAN_PRIORITY:
             if (settings->scanPriority == 0)
