@@ -63,7 +63,7 @@ static void put(const std::vector<char> &data)
     REQUIRE(fs_close(file) == 0);
 }
 
-static int find(const char *word, struct voiceWordClip *clip)
+static int find(const char *word, struct voiceClip *clip)
 {
     return voiceWords_find(word, strlen(word), clip);
 }
@@ -71,7 +71,7 @@ static int find(const char *word, struct voiceWordClip *clip)
 TEST_CASE("Word file finds its words", "[voice]")
 {
     const std::vector<char> data = readWordFile();
-    struct voiceWordClip clip;
+    struct voiceClip clip;
 
     setup();
     put(data);

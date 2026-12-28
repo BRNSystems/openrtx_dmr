@@ -7,6 +7,7 @@
 #ifndef VOICE_WORDS_H
 #define VOICE_WORDS_H
 
+#include "core/voice_data.h"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -24,14 +25,6 @@ extern "C" {
 
 #define VOICE_WORDS_PATH "/voice/words.vpw" ///< The word file.
 #define VOICE_WORDS_WORD_SIZE 20            ///< Most bytes of a word.
-
-/**
- * Where the clip of a word is in the file.
- */
-struct voiceWordClip {
-    uint32_t offset; ///< From the start of the file, bytes.
-    uint32_t length; ///< Whole 8-byte Codec2 frames, bytes.
-};
 
 /**
  * Open the word file and check its header. It stays open, which keeps the
@@ -56,8 +49,7 @@ void voiceWords_close(void);
  * @return 0 on success, -ENOENT if the file does not have the word, -ENODEV
  * if it is not open, -EIO for a read error.
  */
-int voiceWords_find(const char *word, const size_t len,
-                    struct voiceWordClip *clip);
+int voiceWords_find(const char *word, const size_t len, struct voiceClip *clip);
 
 /**
  * Read clip data.

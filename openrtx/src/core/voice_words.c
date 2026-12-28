@@ -101,7 +101,7 @@ int voiceWords_read(const uint32_t offset, void *buf, const size_t len)
 }
 
 int voiceWords_find(const char *word, const size_t len,
-                    struct voiceWordClip *clip)
+                    struct voiceClip *clip)
 {
     char key[VOICE_WORDS_WORD_SIZE] = { 0 };
     uint32_t low = 0;

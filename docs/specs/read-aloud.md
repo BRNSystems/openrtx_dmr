@@ -25,7 +25,7 @@ The clips are in `/voice/words.vpw` on the radio's volume, about 240 KB,
 because the firmware's flash does not have the room. The file is
 `voicewords.vpw` in the repository. Copy it with USB Files, or:
 
-    scripts/rtxctl.py put voicewords.vpw /voice/words.vpw
+    scripts/rtxctl.py voice
 
 Without it the help pages are silent and everything else works as before.
 

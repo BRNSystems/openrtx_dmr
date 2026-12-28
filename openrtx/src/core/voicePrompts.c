@@ -12,6 +12,7 @@
 #include "core/voicePrompts.h"
 #include "core/audio_codec.h"
 #include "core/audio_path.h"
+#include "core/voice_data.h"
 #ifdef CONFIG_VOICE_WORDS
 #include "core/voice_words.h"
 #endif
@@ -24,12 +25,6 @@
 #include "core/beeps.h"
 #include <errno.h>
 
-static const uint32_t VOICE_PROMPTS_DATA_MAGIC = 0x5056;   //'VP'
-static const uint32_t VOICE_PROMPTS_DATA_VERSION = 0x1000; // v1000 OpenRTX
-
-#define VOICE_PROMPTS_TOC_SIZE 350
-#define VOICE_PROMPTS_TOC_BYTES (VOICE_PROMPTS_TOC_SIZE * sizeof(uint32_t))
-#define CODEC2_HEADER_SIZE 7
 #define VP_SEQUENCE_BUF_SIZE 128
 #define BEEP_SEQ_BUF_SIZE 256
 
@@ -37,11 +32,6 @@ static const uint32_t VOICE_PROMPTS_DATA_VERSION = 0x1000; // v1000 OpenRTX
 #define PROMPT_WORD 0xFFFFU
 #define SENTENCE_PAUSE 6 ///< PROMPT_SILENCE clips (40 ms) after a sentence.
 #define PHRASE_PAUSE 3   ///< The same between the parts of one.
-
-typedef struct {
-    uint32_t magic;
-    uint32_t version;
-} vpHeader_t;
 
 typedef struct {
     const char *userWord;
@@ -84,10 +74,7 @@ static vpSequence_t vpCurrentSequence = {
     .c2DataLength = 0,
 };
 
-#ifdef VP_USE_FILESYSTEM
-static uint32_t tableOfContents[VOICE_PROMPTS_TOC_SIZE];
-#endif
-static bool vpDataLoaded = false;
+static bool initialized = false;
 static bool voicePromptActive = false;
 
 static beepData_t beepSeriesBuffer[BEEP_SEQ_BUF_SIZE];
@@ -97,121 +84,14 @@ static bool delayBeepUntilTick = false;
 
 #ifdef CONFIG_VOICE_WORDS
 static struct {
-    const char *start;         ///< Text being read, NULL: none.
-    const char *next;          ///< What was not read yet.
-    struct voiceWordClip clip; ///< Clip of PROMPT_WORD.
+    const char *start;     ///< Text being read, NULL: none.
+    const char *next;      ///< What was not read yet.
+    struct voiceClip clip; ///< Clip of PROMPT_WORD.
 } reader;
 #endif
 
 static pathId vpAudioPath;
 static long long vpStartTime;
-
-#ifdef VP_USE_FILESYSTEM
-static FILE *vpFile = NULL;
-#else
-extern unsigned char _vpdata_start;
-extern unsigned char _vpdata_end;
-unsigned char *vpData = &_vpdata_start;
-#endif
-
-/**
- * \internal
- * Load voice prompts header.
- *
- * @param header: pointer toa vpHeader_t data structure.
- */
-static void loadVpHeader(vpHeader_t *header)
-{
-#ifdef VP_USE_FILESYSTEM
-    fseek(vpFile, 0L, SEEK_SET);
-    fread(header, sizeof(vpHeader_t), 1, vpFile);
-#else
-    memcpy(header, vpData, sizeof(vpHeader_t));
-#endif
-}
-
-/**
- * \internal
- * Load or locate voice prompts' table of contents.
- */
-static void loadVpToC()
-{
-#ifdef VP_USE_FILESYSTEM
-    fread(tableOfContents, VOICE_PROMPTS_TOC_BYTES, 1, vpFile);
-    size_t vpDataOffset = ftell(vpFile);
-
-    if (vpDataOffset == (sizeof(vpHeader_t) + VOICE_PROMPTS_TOC_BYTES))
-        vpDataLoaded = true;
-#else
-    // The linked image lives in flash for the lifetime of the firmware.
-    const uintptr_t start = (uintptr_t)vpData;
-    const uintptr_t end = (uintptr_t)&_vpdata_end;
-    const size_t minSize = sizeof(vpHeader_t) + VOICE_PROMPTS_TOC_BYTES
-                         + CODEC2_HEADER_SIZE;
-    vpDataLoaded = (start <= end) && ((end - start) >= minSize);
-#endif
-}
-
-static uint32_t promptOffset(const size_t index)
-{
-#ifdef VP_USE_FILESYSTEM
-    return tableOfContents[index];
-#else
-    uint32_t offset;
-    // The incbin image is not guaranteed to be word-aligned.
-    memcpy(&offset, vpData + sizeof(vpHeader_t) + index * sizeof(offset),
-           sizeof(offset));
-    return offset;
-#endif
-}
-
-/**
- * \internal
- * Load Codec2 data for a voice prompt.
- *
- * @param offset: offset relative to the start of the voice prompt data.
- * @param length: data length in bytes.
- */
-static void fetchCodec2Data(uint8_t *data, const size_t offset)
-{
-    if (vpDataLoaded == false)
-        return;
-
-#ifdef VP_USE_FILESYSTEM
-    if (vpFile == NULL)
-        return;
-
-    size_t start = sizeof(vpHeader_t) + VOICE_PROMPTS_TOC_BYTES
-                 + CODEC2_HEADER_SIZE;
-
-    fseek(vpFile, start + offset, SEEK_SET);
-    fread(data, 8, 1, vpFile);
-#else
-    uint8_t *dataPtr = vpData + sizeof(vpHeader_t) + VOICE_PROMPTS_TOC_BYTES
-                     + CODEC2_HEADER_SIZE;
-
-    const size_t available = (uintptr_t)&_vpdata_end - (uintptr_t)dataPtr;
-    if ((offset > available) || ((available - offset) < 8)) {
-        memset(data, 0x00, 8);
-        return;
-    }
-
-    memcpy(data, dataPtr + offset, 8);
-#endif
-}
-
-/**
- * \internal
- * Check validity of voice prompt header.
- *
- * @param header: voice prompt header to be checked.
- * @return true if header is valid
- */
-static inline bool checkVpHeader(const vpHeader_t *header)
-{
-    return ((header->magic == VOICE_PROMPTS_DATA_MAGIC)
-            && (header->version == VOICE_PROMPTS_DATA_VERSION));
-}
 
 /**
  * \internal
@@ -498,7 +378,7 @@ static bool readerFill(void)
 
 int vp_readText(const char *text)
 {
-    if ((state.settings.vpLevel < vpLow) || !vpDataLoaded)
+    if ((state.settings.vpLevel < vpLow) || !initialized)
         return -EPERM;
 
     if (voicePromptActive)
@@ -533,29 +413,28 @@ static void loadClip(const uint16_t prompt)
     }
 #endif
 
-    if (vpDataLoaded && (prompt < (VOICE_PROMPTS_TOC_SIZE - 1))) {
-        const uint32_t start = promptOffset(prompt);
-        const uint32_t end = promptOffset(prompt + 1);
-        vpCurrentSequence.c2DataStart = start;
-        if (end >= start)
-            vpCurrentSequence.c2DataLength = (end - start) / 8 * 8;
+    struct voiceClip clip;
+    if (voiceData_find(prompt, &clip) == 0) {
+        vpCurrentSequence.c2DataStart = clip.offset;
+        vpCurrentSequence.c2DataLength = clip.length;
     }
 }
 
 static void loadFrame(uint8_t *frame)
 {
-    const size_t offset = vpCurrentSequence.c2DataStart
-                        + vpCurrentSequence.c2DataIndex;
+    const uint32_t offset = vpCurrentSequence.c2DataStart
+                          + vpCurrentSequence.c2DataIndex;
+    int ret;
 
 #ifdef CONFIG_VOICE_WORDS
-    if (vpCurrentSequence.buffer[vpCurrentSequence.pos] == PROMPT_WORD) {
-        if (voiceWords_read(offset, frame, 8) < 0)
-            memset(frame, 0x00, 8);
-        return;
-    }
+    if (vpCurrentSequence.buffer[vpCurrentSequence.pos] == PROMPT_WORD)
+        ret = voiceWords_read(offset, frame, 8);
+    else
 #endif
+        ret = voiceData_read(offset, frame, 8);
 
-    fetchCodec2Data(frame, offset);
+    if (ret < 0)
+        memset(frame, 0x00, 8);
 }
 
 /*
@@ -575,28 +454,12 @@ static bool nextInQueue(void)
 
 void vp_init()
 {
-#ifdef VP_USE_FILESYSTEM
-    if (vpFile == NULL)
-        vpFile = fopen("voiceprompts.vpc", "r");
+    initialized = true;
 
-    if (vpFile == NULL)
-        return;
-#else
-    const uintptr_t start = (uintptr_t)vpData;
-    const uintptr_t end = (uintptr_t)&_vpdata_end;
-    if ((start > end) || ((end - start) < sizeof(vpHeader_t)))
-        return;
-#endif
+    const bool hasData = voiceData_open() == 0;
+    voiceData_close();
 
-    // Read header
-    vpHeader_t header = { 0 };
-    loadVpHeader(&header);
-
-    if (checkVpHeader(&header) == true) {
-        loadVpToC();
-    }
-
-    if (vpDataLoaded) {
+    if (hasData) {
         // If the hash key is down, set vpLevel to high, if beep or less.
         if ((kbd_getKeys() & KEY_HASH) && (state.settings.vpLevel <= vpBeep))
             state.settings.vpLevel = vpHigh;
@@ -619,12 +482,7 @@ void vp_terminate()
     vpCurrentSequence.length = 0;
     codec_terminate();
 
-#ifdef VP_USE_FILESYSTEM
-    if (vpFile != NULL)
-        fclose(vpFile);
-    vpFile = NULL;
-#endif
-    vpDataLoaded = false;
+    initialized = false;
 }
 
 void vp_stop()
@@ -632,6 +490,7 @@ void vp_stop()
     voicePromptActive = false;
     codec_stop(vpAudioPath);
     disableSpkOutput();
+    voiceData_close();
 
     // Clear voice prompt sequence data
     vpCurrentSequence.pos = 0;
@@ -763,7 +622,7 @@ void vp_queueStringTableEntry(const char *const *stringTableStringPtr)
 
 void vp_play()
 {
-    if ((state.settings.vpLevel < vpLow) || !vpDataLoaded)
+    if ((state.settings.vpLevel < vpLow) || !initialized)
         return;
 
     if (voicePromptActive)
@@ -797,6 +656,11 @@ void vp_tick()
     // management.
     if ((vpStartTime > 0) && ((getTick() - vpStartTime) > 50)) {
         vpStartTime = 0;
+        if (voiceData_open() < 0) {
+            vp_flush();
+            return;
+        }
+
         voicePromptActive = true;
         enableSpkOutput();
         codec_startDecode(vpAudioPath);
@@ -841,6 +705,7 @@ void vp_tick()
         vpCurrentSequence.c2DataLength = 0;
         codec_stop(vpAudioPath);
         disableSpkOutput();
+        voiceData_close();
     }
 }
 
