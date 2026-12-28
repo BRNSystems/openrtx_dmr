@@ -57,7 +57,8 @@ typedef void (*codecPipeFn)(void *codec, void *in, void *out);
 
 /**
  * Run a pipe until it is stopped. At the end of the input it waits for the
- * stop: the thread belongs to who started it.
+ * stop: the thread belongs to who started it. Without memory for its buffer
+ * it returns, and the user gets no output.
  *
  * @param pipe: the pipe.
  * @param convert: converts a frame.
