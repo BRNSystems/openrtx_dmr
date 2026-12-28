@@ -544,7 +544,9 @@ int cps_writeContact(const contact_t contact, const uint16_t pos)
         return _writeFlash(address, &contactData, sizeof(contactData));
     }
 
-    if ((contact.mode != OPMODE_DMR) || (contact.info.dmr.id == 0U) ||
+    if (contact.mode != OPMODE_DMR)
+        return -ENOTSUP;
+    if ((contact.info.dmr.id == 0U) ||
         (contact.info.dmr.id > 0xFFFFFFU))
         return -EINVAL;
 
@@ -735,6 +737,21 @@ int cps_readContact(contact_t *contact, uint16_t pos)
     contact->info.dmr.rx_tone     = contactData.receive_tone ? true : false;
 
     return 0;
+}
+
+int cps_writeRxGroup(uint16_t pos, const uint32_t *ids, size_t count)
+{
+#ifdef CONFIG_FLASH_FS
+    _createFile();
+    if (source == CPS_SOURCE_FILE)
+        return cpsFs_writeRxGroup(pos, ids, count);
+#else
+    (void) pos;
+    (void) ids;
+    (void) count;
+#endif
+    // The TYT lists hold contact numbers, not IDs
+    return -ENOTSUP;
 }
 
 int cps_readRxGroup(uint16_t pos, uint32_t *ids, size_t maxIds)

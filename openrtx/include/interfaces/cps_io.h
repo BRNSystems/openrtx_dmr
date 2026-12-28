@@ -61,6 +61,18 @@ int cps_readContact(contact_t *contact, uint16_t pos);
 int cps_readRxGroup(uint16_t pos, uint32_t *ids, size_t maxIds);
 
 /**
+ * Overwrite the destination IDs of an RX group list. Implemented by the same
+ * codeplug formats as cps_readRxGroup().
+ *
+ * @param pos: group list index, as stored in the channel (1-based).
+ * @param ids: the IDs, none of them 0.
+ * @param count: number of IDs, 0 empties the list.
+ * @return 0 on success, -ENOTSUP for a codeplug whose lists are read only,
+ * or another negative errno value.
+ */
+int cps_writeRxGroup(uint16_t pos, const uint32_t *ids, size_t count);
+
+/**
  * Read one channel entry from table stored in nonvolatile memory.
  *
  * @param channel: pointer to the channel_t data structure to be populated.
