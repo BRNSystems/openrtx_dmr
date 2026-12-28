@@ -12,6 +12,21 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-28 (signal log):** `mduv3x0p` at 2a56ccde (merged:
+  gps-survey), build_all: 14 targets OK, 115 tests OK; flashed. Future item
+  4 is done; next is item 5, voice-recorder stage 2 (its parrot repeater
+  transmits: ask first), then item 6.
+  - The log was checked in the emulator with a moving GPS and a changing
+    level. On the radio the GPS was switched on for some minutes indoors:
+    no satellites, so no file was written there yet (TESTS 21).
+  - A scan or dual watch leaves no lines: every change of frequency starts
+    the mean again.
+  - `rtxctl.py stacks` prints size, peak, free: the main thread uses 1100
+    of 4096 bytes. Earlier notes read the peak as what was left.
+  - `scan skip-clear` also clears the skip marks the user set (channel 1);
+    put `scan_skip` back from a settings backup instead. Keys sent on the
+    main screen move the VFO: take a screenshot first.
+
 - **Saved 2026-12-28 (trip computer):** `mduv3x0p` at 7d7bf8f3 (merged:
   gps-trip), build_all: 14 targets OK, 114 tests OK; flashed. Figures
   checked in the emulator with a temporary moving GPS (10 m/s north, not

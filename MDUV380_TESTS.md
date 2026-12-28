@@ -106,6 +106,8 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
     and Enter lead back to it; walking above 3 km/h the L/R turn matches.
 20. Trip outdoors, GPS on: 3 on the GPS screen; distance and average agree
     with a phone over a kilometre or more, standing still adds nothing.
+21. Signal log outdoors, GPS on, Settings > GPS > Signal log 5 s: walk or
+    drive on one channel, then read `/signal/YYYYMMDD.csv` on the PC.
 
 ## C. Needs your hands or other equipment
 
