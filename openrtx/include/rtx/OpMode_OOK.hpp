@@ -34,7 +34,7 @@ public:
     }
 
 private:
-    bool startTx();
+    bool startTx(const freq_t txFrequency);
     void stopTx();
 
     std::unique_ptr<struct ook_pulse[]> pulses;

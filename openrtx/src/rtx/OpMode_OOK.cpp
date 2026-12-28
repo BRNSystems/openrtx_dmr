@@ -45,11 +45,17 @@ void OpMode_OOK::disable()
     rtx_ledOff(RED);
 }
 
-bool OpMode_OOK::startTx()
+bool OpMode_OOK::startTx(const freq_t txFrequency)
 {
-    struct ook_remote_profile profile;
-    if (!ookPresets_getActive(&profile))
+    struct ookPreset preset;
+    if (!ookPresets_getActive(&preset))
         return false;
+
+    // The preset changes before the configuration tunes the radio to it
+    if ((preset.frequency != 0) && (preset.frequency != txFrequency))
+        return false;
+
+    const struct ook_remote_profile &profile = preset.remote;
 
     // The preset comes from a file: bound repeats before sizing the buffer
     // on it, ook_encode() validates the rest
@@ -98,7 +104,7 @@ void OpMode_OOK::update(rtxStatus_t *const status, const bool newCfg)
     if (!transmitting && ptt && waitPttRelease
         && (rtx_txDisabled(status) == false)) {
         waitPttRelease = false;
-        if (startTx())
+        if (startTx(status->txFrequency))
             status->opStatus = TX;
     }
 

@@ -228,6 +228,7 @@ Settings
 |       |-- Extra      (label depends on protocol)
 |       |-- Pulse us
 |       |-- Repeats
+|       |-- TX freq    (Channel, or MHz)
 |       |-- Save Profile
 |       `-- Delete
 |-- CW                  [CONFIG_CW]
@@ -324,11 +325,18 @@ writes the file and makes it the preset PTT sends, **Delete** removes it,
 Esc discards the edit. Save is refused (error prompt) until the preset is
 valid for its protocol and has a name; at most 64 presets.
 
+**TX freq** is the frequency the preset is sent on, typed in MHz with `*` as
+the decimal point; 0 is Channel, the frequency of the VFO or channel. While
+a preset with a frequency is selected, OOK mode listens and transmits there
+and the main screen shows it after the preset's name; the channel does not
+change, and its RX only still blocks sending. A frequency outside the
+radio's bands is refused.
+
 The file has one preset per line, after a header line:
 
 ```
-name,protocol,code,argument,extra,pulse_us,repeats
-Gate,EV1527,0x12345,3,0,350,5
+name,protocol,code,argument,extra,pulse_us,repeats,freq_hz
+Gate,EV1527,0x12345,3,0,350,5,433920000
 Shed,PT2262,0F0F11FF0F01,12,0,300,8
 ```
 
@@ -346,6 +354,7 @@ which are unused from then on.
 | Code, Argument, Extra | Depend on the protocol | Labelled per protocol, see below |
 | Pulse us | 50–5000 | Base timing unit in microseconds |
 | Repeats | 1–10 | Frames sent per PTT |
+| TX freq | 0 (Channel) or a frequency in the bands | MHz, `*` types the point |
 
 | Protocol | Code label | Argument label | Extra label |
 |---|---|---|---|

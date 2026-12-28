@@ -1855,7 +1855,7 @@ void _ui_drawSmsRead(ui_state_t *ui_state)
 #endif
 
 #ifdef CONFIG_OOK
-static const struct ook_remote_profile *ookEditProfile;
+static const struct ookPreset *ookEditPreset;
 static const struct ookPresets *ookList;
 
 // What code, argument and extra mean for each protocol, see ook_validate()
@@ -1874,7 +1874,7 @@ static int _ui_getOOKProfileEntry(char *buf, uint8_t max_len, uint8_t index)
         return -1;
 
     sniprintf(buf, max_len, "%s",
-              (index < ookList->count) ? ookList->preset[index].name
+              (index < ookList->count) ? ookList->preset[index].remote.name
                                        : "New preset");
     return 0;
 }
@@ -1889,7 +1889,7 @@ static int _ui_getOOKProfileValue(char *buf, uint8_t max_len, uint8_t index)
         return 0;
     }
 
-    const struct ook_remote_profile *profile = &ookList->preset[index];
+    const struct ook_remote_profile *profile = &ookList->preset[index].remote;
     sniprintf(buf, max_len, "%s%s / %lu",
               (index == state.settings.ook_selected_profile) ? "*" : "",
               ookPresets_protocolName(profile->protocol),
@@ -1903,7 +1903,7 @@ static int _ui_getOOKEditEntry(char *buf, uint8_t max_len, uint8_t index)
         return -1;
 
     const char *name = ook_profile_edit_items[index];
-    const uint8_t protocol = ookEditProfile->protocol;
+    const uint8_t protocol = ookEditPreset->remote.protocol;
     if ((index >= OOK_PROFILE_CODE) && (index <= OOK_PROFILE_EXTRA) &&
         (protocol < OOK_PROTOCOL_COUNT))
         name = ookFieldNames[protocol][index - OOK_PROFILE_CODE];
@@ -1912,9 +1912,21 @@ static int _ui_getOOKEditEntry(char *buf, uint8_t max_len, uint8_t index)
     return 0;
 }
 
+static void _ui_ookFrequency(char *buf, const size_t size, const freq_t freq)
+{
+    if (freq == 0) {
+        sniprintf(buf, size, "Channel");
+        return;
+    }
+
+    sniprintf(buf, size, "%lu.%06lu", (unsigned long)(freq / 1000000),
+              (unsigned long)(freq % 1000000));
+    stripTrailingZeroes(buf);
+}
+
 static int _ui_getOOKEditValue(char *buf, uint8_t max_len, uint8_t index)
 {
-    const struct ook_remote_profile *profile = ookEditProfile;
+    const struct ook_remote_profile *profile = &ookEditPreset->remote;
 
     switch (index) {
         case OOK_PROFILE_NAME:
@@ -1943,6 +1955,9 @@ static int _ui_getOOKEditValue(char *buf, uint8_t max_len, uint8_t index)
         case OOK_PROFILE_REPEATS:
             sniprintf(buf, max_len, "%u", profile->repeats);
             break;
+        case OOK_PROFILE_FREQ:
+            _ui_ookFrequency(buf, max_len, ookEditPreset->frequency);
+            break;
         case OOK_PROFILE_SAVE:
             sniprintf(buf, max_len, "Save");
             break;
@@ -1964,7 +1979,7 @@ void _ui_drawSettingsOOK(ui_state_t *ui_state)
     ookList = &ui_state->ook_presets;
 
     if (state.ui_screen == SETTINGS_OOK_PROFILE) {
-        ookEditProfile = &ui_state->edit_ook_profile;
+        ookEditPreset = &ui_state->edit_ook_preset;
         if (ui_state->edit_ook_name || ui_state->edit_ook_number_active) {
             const char *text = ui_state->edit_ook_name
                                    ? ui_state->new_channel_name

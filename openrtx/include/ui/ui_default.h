@@ -554,6 +554,7 @@ enum ookProfileEditItems
     OOK_PROFILE_EXTRA,
     OOK_PROFILE_PULSE,
     OOK_PROFILE_REPEATS,
+    OOK_PROFILE_FREQ,
     OOK_PROFILE_SAVE,
     OOK_PROFILE_DELETE,
 };
@@ -730,7 +731,7 @@ typedef struct ui_state_t
 #endif
 #ifdef CONFIG_OOK
     struct ookPresets ook_presets;          ///< Presets of the OOK list.
-    struct ook_remote_profile edit_ook_profile;
+    struct ookPreset edit_ook_preset;
     uint8_t edit_ook_profile_index;
     char new_ook_number[OOK_PT2262_MAX_TRITS + 1];
     bool edit_ook_name;
