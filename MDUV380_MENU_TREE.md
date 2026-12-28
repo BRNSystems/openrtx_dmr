@@ -434,11 +434,17 @@ New/Edit Channel
 |   Bandwidth, Power (Low / Mid / High), RX only
 |-- FM: RX tone, TX tone (Off, CTCSS, DCS normal, DCS inverted)
 |-- DMR: RX colour code, TX colour code, Timeslot, Contact, RX group list
-|-- M17: RX CAN, TX CAN
+|   `-- Group IDs: the IDs of that list (32 at most)
+|       `-- 1 add after the selected one (Up/Down a DMR contact, or type an
+|           ID, # deletes a digit; Enter adds), 9 remove, * move up,
+|           # move down, Enter save the list, Esc leave it as it was
+|-- M17: RX CAN, TX CAN, Contact (0 = None)
 |-- Scan list
 `-- Save
 New/Edit Contact
-|-- Name, ID (1-16777215), Call type (Group / Private / All), RX tone
+|-- Name, Mode (DMR / M17)
+|-- DMR: ID (1-16777215), Call type (Group / Private / All), RX tone
+|-- M17: Callsign (9 characters; ALL is broadcast)
 `-- Save
 New/Edit Zone
 |-- Name
@@ -457,11 +463,17 @@ radio's bands or an empty name is refused with a message on the bottom
 line; Save writes the record, Esc leaves without writing. The fields only
 the mode uses are shown; switching mode resets that mode's settings.
 
-Not editable yet: channel description and location, M17 mode, encryption,
-GPS and contact; M17 contacts (the TYT codeplug stores DMR contacts only and
-no M17 channels); RX group lists and scan lists themselves; zone side B
-channels; the codeplug header. Deleting a contact leaves the channels that
-use it pointing at the empty slot.
+An M17 channel calls the destination set with `#`; when none is set, its
+contact; without one, broadcast. The first contact, number 0, stands for None
+there, so an M17 channel cannot use it. An RX group list belongs to every
+channel with its number and is written apart from the channel; lists of the
+TYT codeplug in the flash (no volume) are read only.
+
+Not editable yet: channel description and location; M17 mode, encryption and
+GPS (stored, but nothing uses them); scan lists themselves (the scan does not
+use them); the codeplug header. A zone has one channel list: side B selects
+its own zone. The TYT codeplug stores DMR contacts only and no M17 channels.
+Deleting a contact leaves the channels that use it pointing at the empty slot.
 
 ## Other Screens
 
