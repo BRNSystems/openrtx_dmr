@@ -16,6 +16,7 @@
 #include "core/graphics.h"
 #include "core/input.h"
 #include "core/m17_address.h"
+#include "core/scan_list.h"
 #include "core/state.h"
 #include "core/theme.h"
 #include "core/utils.h"
@@ -33,6 +34,10 @@
 #define VALUE_MAX 40         ///< Characters of a value shown.
 #define GROUP_MAX 32         ///< IDs of an RX group list.
 
+#if GROUP_MAX != SCAN_LIST_MAX
+#error The lists of a channel share a buffer
+#endif
+
 /**
  * What the editor shows.
  */
@@ -40,9 +45,18 @@ enum editView {
     VIEW_FIELDS = 0, ///< The fields of the record and Save.
     VIEW_VALUE,      ///< A value being stepped or typed.
     VIEW_TEXT,       ///< A name being typed.
-    VIEW_MEMBERS,    ///< The channels of a zone or IDs of an RX group list.
-    VIEW_PICK,       ///< A channel to add to the zone, an ID to the list.
+    VIEW_MEMBERS,    ///< The channels or IDs of a list.
+    VIEW_PICK,       ///< A channel or an ID to add to the list.
     VIEW_DELETE,     ///< The record about to be deleted.
+};
+
+/**
+ * What the members are.
+ */
+enum memberList {
+    MEMBERS_ZONE = 0, ///< Channels of the zone, written with it.
+    MEMBERS_GROUP,    ///< IDs of the channel's RX group list.
+    MEMBERS_SCAN,     ///< Channels of the channel's scan list.
 };
 
 /**
@@ -68,6 +82,7 @@ enum channelField {
     CH_TX_CAN,
     CH_M17_CONTACT,
     CH_SCAN_LIST,
+    CH_SCAN_CHANNELS,
     CH_FIELDS,
 };
 
@@ -188,6 +203,7 @@ static const struct cpsField channelFields[CH_FIELDS] = {
     [CH_SCAN_LIST] = { .label = "Scan list",
                        .max = UINT8_MAX,
                        .type = CPS_FIELD_NUMBER },
+    [CH_SCAN_CHANNELS] = { .label = "Scan channels", .type = CPS_FIELD_NUMBER },
 };
 
 static const struct cpsField contactFields[CT_FIELDS] = {
@@ -222,7 +238,7 @@ static const char *const recordNames[] = { "Channel", "Contact", "Zone" };
  * The record being edited and where the editor is.
  */
 static struct {
-    uint32_t *members;   ///< Channels of a zone or IDs of an RX group.
+    uint32_t *members;   ///< Channels or IDs, enum memberList.
     const char *message; ///< Refusal shown until the next key.
     union {
         channel_t ch;
@@ -238,6 +254,7 @@ static struct {
     uint16_t listEnd[3];            ///< End of each list, enum cpsKind.
     uint8_t kind;                   ///< enum cpsKind.
     uint8_t view;                   ///< enum editView.
+    uint8_t list;                   ///< enum memberList.
     uint8_t row;                    ///< Selected row.
     uint8_t rowCount;               ///< Rows shown.
     uint8_t rows[ROWS_MAX];         ///< Field ids of the rows.
@@ -314,17 +331,23 @@ static int checkText(const uint8_t id, const char *text)
 }
 
 /*
- * The members are the IDs of the channel's RX group list, not the channels
- * of a zone.
+ * The members are the IDs of the channel's RX group list, not channels.
  */
 static bool membersAreIds(void)
 {
-    return ed.kind == CPS_KIND_CHANNEL;
+    return ed.list == MEMBERS_GROUP;
 }
 
 static uint16_t memberMax(void)
 {
-    return membersAreIds() ? GROUP_MAX : CPS_EDIT_ZONE_MAX;
+    switch (ed.list) {
+        case MEMBERS_GROUP:
+            return GROUP_MAX;
+        case MEMBERS_SCAN:
+            return SCAN_LIST_MAX;
+        default:
+            return CPS_EDIT_ZONE_MAX;
+    }
 }
 
 static void addRow(const uint8_t id)
@@ -359,6 +382,8 @@ static void buildRows(void)
                 addRow(CH_M17_CONTACT);
             }
             addRow(CH_SCAN_LIST);
+            if (ed.rec.ch.scanList_index != 0)
+                addRow(CH_SCAN_CHANNELS);
             break;
 
         case CPS_KIND_CONTACT:
@@ -417,6 +442,18 @@ static uint32_t groupSize(const channel_t *ch)
 #endif
 }
 
+/*
+ * Length of the channel's scan list, 0 for one that is not stored.
+ */
+static uint32_t scanListSize(const channel_t *ch)
+{
+    uint32_t channels[SCAN_LIST_MAX];
+    const int count = scanList_read(ch->scanList_index, channels,
+                                    SCAN_LIST_MAX);
+
+    return (count > 0) ? (uint32_t)count : 0U;
+}
+
 static uint32_t channelValue(const uint8_t id)
 {
     const channel_t *ch = &ed.rec.ch;
@@ -460,6 +497,8 @@ static uint32_t channelValue(const uint8_t id)
             return ch->m17.contact_index;
         case CH_SCAN_LIST:
             return ch->scanList_index;
+        case CH_SCAN_CHANNELS:
+            return scanListSize(ch);
         default:
             return 0;
     }
@@ -718,8 +757,9 @@ static int readRecord(const uint16_t pos)
 static void openEditor(ui_state_t *ui_state, const uint8_t kind,
                        const uint16_t pos, const uint8_t view)
 {
-    // Only a zone has a channel list
+    // The lists of a channel are read when they are opened
     ed.members = NULL;
+    ed.list = MEMBERS_ZONE;
     if (kind == CPS_KIND_ZONE) {
         ed.members = malloc(CPS_EDIT_ZONE_MAX * sizeof(*ed.members));
         if (ed.members == NULL)
@@ -856,9 +896,48 @@ static void startGroup(void)
     if (count > 0)
         ed.memberCount = (uint16_t)count;
 
+    ed.list = MEMBERS_GROUP;
     ed.member = 0;
     ed.view = VIEW_MEMBERS;
 #endif
+}
+
+/*
+ * Edit the scan list of the channel: other channels may use it too.
+ */
+static void startScanList(void)
+{
+    if (ed.members == NULL)
+        ed.members = malloc(SCAN_LIST_MAX * sizeof(*ed.members));
+    if (ed.members == NULL) {
+        ed.message = cpsEdit_errorText(-ENOMEM);
+        return;
+    }
+
+    ed.memberCount = 0;
+    const int count = scanList_read(ed.rec.ch.scanList_index, ed.members,
+                                    SCAN_LIST_MAX);
+    if (count > 0)
+        ed.memberCount = (uint16_t)count;
+
+    ed.list = MEMBERS_SCAN;
+    ed.member = 0;
+    ed.view = VIEW_MEMBERS;
+}
+
+/*
+ * Write the scan list, apart from the channel.
+ */
+static void saveScanList(void)
+{
+    const int ret = scanList_write(ed.rec.ch.scanList_index, ed.members,
+                                   ed.memberCount);
+    if (ret < 0) {
+        ed.message = cpsEdit_errorText(ret);
+        return;
+    }
+
+    ed.view = VIEW_FIELDS;
 }
 
 /*
@@ -902,6 +981,9 @@ static void startValue(ui_state_t *ui_state, const uint8_t id)
         return;
     } else if ((ed.kind == CPS_KIND_CHANNEL) && (id == CH_GROUP_IDS)) {
         startGroup();
+        return;
+    } else if ((ed.kind == CPS_KIND_CHANNEL) && (id == CH_SCAN_CHANNELS)) {
+        startScanList();
         return;
     } else {
         ed.before = getValue(id);
@@ -1096,7 +1178,7 @@ static void startPick(void)
 
 /*
  * 1 adds a member after the selected one, 9 removes it, * and # move it.
- * The changed RX group list is written by Enter and dropped by Esc; the
+ * A changed RX group or scan list is written by Enter and dropped by Esc; the
  * channels of a zone are written with the zone.
  */
 static void membersKey(const kbd_msg_t msg, bool *sync_rtx)
@@ -1120,6 +1202,8 @@ static void membersKey(const kbd_msg_t msg, bool *sync_rtx)
                                      (msg.keys & KEY_STAR) != 0);
     } else if ((msg.keys & KEY_ENTER) && membersAreIds()) {
         saveGroup(sync_rtx);
+    } else if ((msg.keys & KEY_ENTER) && (ed.list == MEMBERS_SCAN)) {
+        saveScanList();
     } else if (msg.keys & (KEY_ESC | KEY_ENTER)) {
         ed.view = VIEW_FIELDS;
     }
@@ -1373,13 +1457,16 @@ static void drawMembers(void)
     if (ids)
         snprintf(title, sizeof(title), "RX group %u: %u",
                  ed.rec.ch.groupList_index, ed.memberCount);
+    else if (ed.list == MEMBERS_SCAN)
+        snprintf(title, sizeof(title), "Scan list %u: %u",
+                 ed.rec.ch.scanList_index, ed.memberCount);
     else
         snprintf(title, sizeof(title), "Channels %u", ed.memberCount);
     drawTitle(title);
 
     if (ed.memberCount == 0)
         drawCentred(ids ? "No IDs" : "No channels", "1 adds one",
-                    ids ? "Enter saves" : "");
+                    (ed.list != MEMBERS_ZONE) ? "Enter saves" : "");
     else
         _ui_drawMenuList(ed.member, memberName);
 }

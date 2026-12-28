@@ -47,6 +47,13 @@ the frequency or channel name.
   of every scan until the radio is turned off: up to 32 in RAM, marked `-`
   in the channel list, where `*` puts one back. When they are full, and for
   the priority channel and a VFO frequency, the delete lasts for the scan.
+- Scan lists: a channel with a "Scan list" number is scanned through that
+  list instead of the bank, when the list has channels that can be scanned
+  (setting "Scan list: Use / Off"). The TYT and RTXC codeplugs hold only the
+  number: the lists are in `/cps/scanlists.bin` (`core/scan_list.h`), 32
+  channels each, edited in the channel editor ("Scan channels") or with
+  `rtxctl.py scan list`. Staying on a channel outside the current bank
+  leaves the bank. The lists of the factory codeplug are not imported.
 - Priority: one channel (`#` in the channel list, or the menu), looked at
   every 1-30 s (default 2) while seeking and while stopped elsewhere;
   activity there stops the scan on it. It is entry `count` of the engine.

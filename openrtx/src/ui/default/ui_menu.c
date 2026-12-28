@@ -887,6 +887,7 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
         case R_SCAN_LISTEN_M17:
         case R_SCAN_LISTEN_YSF:
         case R_SCAN_DELETE:
+        case R_SCAN_LIST:
             ui_scanSettingValue(buf, max_len, index - R_SCAN_RESUME,
                                 &last_state.settings);
             return 0;

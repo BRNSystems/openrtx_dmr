@@ -8,6 +8,7 @@
 #include "ui/ui_default.h"
 #include "core/event.h"
 #include "core/scan.h"
+#include "core/scan_list.h"
 #include "core/scan_skip.h"
 #include "core/state.h"
 #include "interfaces/cps_io.h"
@@ -24,6 +25,7 @@
  */
 enum scanList {
     LIST_MEM = 0, ///< Members of the bank, or all channels.
+    LIST_SCAN,    ///< Channels of the scan list of the channel.
     LIST_VFO,     ///< VFO frequencies from the lower edge, one step apart.
 };
 
@@ -47,6 +49,7 @@ static uint32_t visitPos;      // Entry held in visit
 static uint32_t listCount;     // Entries in the list
 static freq_t lower;           // VFO: frequency of entry 0
 static uint32_t step;          // VFO: step between entries
+static uint32_t members[SCAN_LIST_MAX]; // Channels of the scan list
 static uint16_t homeIndex;     // channel_index when the scan started
 static uint16_t visitIndex;    // Channel index of visit
 static uint16_t tunedIndex;    // Channel index tuned, UINT16_MAX on a VFO
@@ -111,7 +114,9 @@ static int readEntry(const uint32_t pos, channel_t *channel, uint16_t *index)
 {
     int ch = pos;
 
-    if (state.bank_enabled)
+    if (list == LIST_SCAN)
+        ch = members[pos];
+    else if (state.bank_enabled)
         ch = cps_readBankData(state.bank, pos);
 
     if ((ch < 0) || (ch >= UINT16_MAX))
@@ -267,11 +272,11 @@ static void tune(const uint32_t pos)
     state.channel = visit;
     tunedIndex = visitIndex;
 
-    // The bank position of the priority channel is not known
-    if (pos != listCount)
+    // The bank position of a channel outside the bank scan is not known
+    if ((list == LIST_MEM) && (pos != listCount))
         state.channel_index = pos;
-    else if ((list == LIST_MEM) && (state.bank_enabled == false))
-        state.channel_index = priorityIndex;
+    else if ((list != LIST_VFO) && (state.bank_enabled == false))
+        state.channel_index = visitIndex;
 }
 
 /*
@@ -329,6 +334,28 @@ static void updateTxInhibit(bool *sync_rtx)
 }
 
 /*
+ * Stay on a channel of the scan list in the bank it is in, else in the list
+ * of all channels.
+ */
+static void enterListChannel(void)
+{
+    if ((tunedIndex == UINT16_MAX) || (state.bank_enabled == false))
+        return;
+
+    int channel = 0;
+    for (uint16_t pos = 0; channel >= 0; pos++) {
+        channel = cps_readBankData(state.bank, pos);
+        if (channel == tunedIndex) {
+            state.channel_index = pos;
+            return;
+        }
+    }
+
+    state.bank_enabled = false;
+    state.channel_index = tunedIndex;
+}
+
+/*
  * End the scan: on the channel tuned if stay, else back home. Off the main
  * screen TX stays disabled, as the UI wants it there.
  */
@@ -338,6 +365,8 @@ static void finish(const bool mainScreen, const bool stay, bool *sync_rtx)
     if (stay == false) {
         state.channel = home;
         state.channel_index = homeIndex;
+    } else if (list == LIST_SCAN) {
+        enterListChannel();
     }
 
     if (mainScreen)
@@ -360,10 +389,47 @@ static void apply(const enum scanAction action, bool *sync_rtx)
     publish();
 }
 
+/*
+ * Scan the list of the channel, unless it has none or an empty one. The
+ * channel itself need not be in it.
+ */
+static int startList(const uint32_t now, const struct scan_config *cfg)
+{
+#ifdef CONFIG_FLASH_FS
+    if (state.settings.scanListOff)
+        return -ENOENT;
+
+    const int count = scanList_read(state.channel.scanList_index, members,
+                                    SCAN_LIST_MAX);
+    if (count <= 0)
+        return -ENOENT;
+
+    int current = state.channel_index;
+    if (state.bank_enabled)
+        current = cps_readBankData(state.bank, state.channel_index);
+
+    // The entry of the start is visited last
+    uint32_t start = count - 1;
+    for (int i = 0; i < count; i++) {
+        if ((int)members[i] == current)
+            start = i;
+    }
+
+    listCount = count;
+    list = LIST_SCAN;
+    visitValid = false;
+    return scan_start(&scan, &memOps, NULL, cfg, listCount, start, now);
+#else
+    (void)now;
+    (void)cfg;
+    return -ENOENT;
+#endif
+}
+
 static int startMem(const uint32_t now, const struct scan_config *cfg)
 {
-    listCount = memCount();
     list = LIST_MEM;
+    listCount = memCount();
     visitValid = false;
     if (state.channel_index >= listCount)
         return -ENOENT;
@@ -425,9 +491,13 @@ static int start(bool *sync_rtx)
     scan_configFromSettings(&state.settings, &cfg);
 
     if (state.ui_screen == MAIN_MEM)
-        ret = startMem(now, &cfg);
+        ret = startList(now, &cfg);
     else
         ret = startVfo(now, &cfg);
+
+    // None of a list can be scanned: the zone
+    if ((ret < 0) && (state.ui_screen == MAIN_MEM))
+        ret = startMem(now, &cfg);
 
     if (ret < 0)
         return ret;
@@ -676,6 +746,10 @@ void ui_scanEditSetting(uint8_t item, kbd_msg_t msg, uint32_t vfoFrequency)
             if (dir != 0)
                 s->scanDelete = !s->scanDelete;
             break;
+        case UI_SCAN_LIST:
+            if (dir != 0)
+                s->scanListOff = !s->scanListOff;
+            break;
         case UI_SCAN_PRIORITY:
             if (msg.keys & KEY_0)
                 s->scanPriority = 0;
@@ -740,6 +814,9 @@ void ui_scanSettingValue(char *buf, uint8_t maxLen, uint8_t item,
             return;
         case UI_SCAN_DELETE:
             snprintf(buf, maxLen, "%s", deleteNames[settings->scanDelete]);
+            return;
+        case UI_SCAN_LIST:
+            snprintf(buf, maxLen, "%s", settings->scanListOff ? "Off" : "Use");
             return;
         case UI_SCAN_PRIORITY:
             if (settings->scanPriority == 0)
