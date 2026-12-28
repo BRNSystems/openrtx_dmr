@@ -459,6 +459,7 @@ const char *settings_gps_items[] =
     "Trip bearing",
 #ifdef CONFIG_FLASH_FS
     "Track log",
+    "Signal log",
 #endif
 };
 #endif
@@ -5861,6 +5862,17 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                                 state.settings.gpxLog =
                                     (state.settings.gpxLog + 1)
                                     % GPX_LOG_MODES;
+                            break;
+                        case G_SURVEY:
+                            if (msg.keys & (KEY_LEFT | KEY_DOWN | KNOB_LEFT))
+                                state.settings.gpsSurvey =
+                                    (state.settings.gpsSurvey
+                                     + GPS_SURVEY_MODES - 1)
+                                    % GPS_SURVEY_MODES;
+                            else
+                                state.settings.gpsSurvey =
+                                    (state.settings.gpsSurvey + 1)
+                                    % GPS_SURVEY_MODES;
                             break;
 #endif
                         default:
