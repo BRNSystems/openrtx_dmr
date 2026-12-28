@@ -26,7 +26,7 @@ name. Examples:
 radio reads help texts aloud with (docs/specs/read-aloud.md), one clip each:
 
     vpc_tool.py words words.vpw
-    rtxctl.py put words.vpw /voice/words.vpw
+    rtxctl.py put words.vpw /voice/words.vpw (or rtxctl.py voice)
 """
 
 import argparse

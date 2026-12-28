@@ -1126,6 +1126,15 @@ class Files(unittest.TestCase):
         rtxctl.fs_put(radio, "/empty", b"")
         self.assertEqual(radio.files["/empty"], bytearray())
 
+    def test_voice_installs_both_files(self):
+        radio = FakeFsRadio()
+        args = rtxctl.build_parser().parse_args(["voice"])
+        with contextlib.redirect_stdout(io.StringIO()):
+            args.func(radio, args)
+        for local, remote in rtxctl.VOICE_FILES:
+            data = (args.dir / local).read_bytes()
+            self.assertEqual(bytes(radio.files[remote]), data)
+
     def test_put_survives_a_lost_response(self):
         radio = RetryingFsRadio()
         radio.lose_response = {256}

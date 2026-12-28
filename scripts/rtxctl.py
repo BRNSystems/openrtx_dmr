@@ -3039,6 +3039,10 @@ def fs_join(directory: str, name: str) -> str:
 
 
 # DMR user database, /db/users.bin (docs/specs/storage-on-fs.md, core/userdb.h)
+# core/voice_data.h, core/voice_words.h
+VOICE_FILES = (("voiceprompts.vpc", "/voice/prompts.vpc"),
+               ("voicewords.vpw", "/voice/words.vpw"))
+
 USERDB_PATH = "/db/users.bin"
 USERDB_MAGIC = 0x4244554F  # "OUDB"
 USERDB_VERSION = 1
@@ -3169,6 +3173,15 @@ def cmd_put(link: Link, args) -> None:
     data = local.read_bytes()
     fs_put(link, remote, data)
     print(f"{local}: {len(data)} bytes to {remote}")
+
+
+def cmd_voice(link: Link, args) -> None:
+    files = [(Path(args.dir) / local, remote) for local, remote in VOICE_FILES]
+    for local, remote in files:
+        data = local.read_bytes()
+        fs_parent(link, remote)
+        fs_put(link, remote, data)
+        print(f"{local.name}: {len(data)} bytes to {remote}")
 
 
 def cmd_rm(link: Link, args) -> None:
@@ -3975,6 +3988,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("remote", help="destination path; ending in / keeps the "
                    "file name")
     p.set_defaults(func=cmd_put)
+
+    p = sub.add_parser("voice", help="copy the voice prompts and the words "
+                       "that read the help aloud to the radio")
+    p.add_argument("--dir", default=Path(__file__).resolve().parent.parent,
+                   help="directory of the files (default: the repository)")
+    p.set_defaults(func=cmd_voice)
 
     p = sub.add_parser("rm", help="remove a file or an empty directory")
     p.add_argument("-r", "--recursive", action="store_true",
