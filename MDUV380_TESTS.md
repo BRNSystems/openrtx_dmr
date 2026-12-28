@@ -102,6 +102,8 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
 18. Scope with Auto listen 10 dB: a carrier on 433 MHz ISM is found and
     heard, the sweep goes on 2 s after it stops, `#` leaves it alone while
     it lasts. Needs the USRP or a second radio.
+19. Waypoints outdoors, GPS on: 1 on the GPS screen stores the position, 2
+    and Enter lead back to it; walking above 3 km/h the L/R turn matches.
 
 ## C. Needs your hands or other equipment
 

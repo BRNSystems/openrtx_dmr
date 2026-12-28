@@ -10,7 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 2026-12-28: everything under Done is on the radio (2c92bd1d).
+- flashed 2026-12-28: everything under Done is on the radio (f6261d72).
   Tests waiting on the radio, USRP and equipment: MDUV380_TESTS.md.
   No branch waiting; single-threaded, no agents.
 - next: the Future list below, top to bottom
@@ -49,8 +49,9 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
 3. scope-scan-extras rest (17): done (listen on capture, scan lists,
    temporary exclusion of a channel); open: importing the scan lists of
    the factory codeplug
-4. field-tools (16): waypoints, MGRS/UTM, trip computer, coverage survey
-   (the GPX log exists)
+4. field-tools (16): trip computer (distance travelled, average and top
+   speed, climb), coverage survey (signal level with position in a CSV)
+   (waypoints, MGRS/UTM, GPX log: done)
 5. voice-recorder stage 2 (4): send a WAV in M17/DMR (encode on the
    fly), .c2/.amb files in FM; sfr parrot repeater (4a: unattended TX
    needs your approval)
@@ -79,6 +80,8 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     inbox rows)
 
 ## Done (merged onto mduv3x0p)
+- gps-waypoints: `/gps/waypoints.csv`; GPS screen 1 marks, 2 lists, Enter
+  leads to one (distance, bearing or turn), 9 deletes
 - scan-lists: contents of the scan lists in `/cps/scanlists.bin` (32
   channels each), edited in the channel editor or with `rtxctl.py scan
   list`; a channel scan goes through the channel's list (setting)

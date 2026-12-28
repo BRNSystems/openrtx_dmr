@@ -12,6 +12,12 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-28 (night, last):** `mduv3x0p` at f6261d72 (merged:
+  gps-waypoints), build_all: 14 targets OK, 113 tests OK; flashed. The flow
+  (mark, list, navigate, delete) was checked in the emulator, which has a
+  fixed position; on the radio only the screens (its GPS is off). Next in
+  Future item 4: trip computer, then coverage survey.
+
 - **Saved 2026-12-28 (end of day):** `mduv3x0p` at 2c92bd1d (merged:
   scan-lists), build_all: 14 targets OK, 112 tests OK; flashed and checked
   on the radio: list made in the editor, scanned, stay on a channel inside
