@@ -8,6 +8,7 @@
 #include <SDL2/SDL.h>
 #include <atomic>
 #include <chrono>
+#include <cerrno>
 #include <cstring>
 #include <thread>
 #include "core/audio_codec.h"
@@ -73,12 +74,15 @@ static void vocoderTerminate()
 {
 }
 
-static void vocoderEncode(int16_t *, uint8_t *)
+static void vocoderEncode(int16_t *pcm, uint8_t *frame)
 {
+    std::memset(frame, pcm[0], DMR_VOICE_FRAME_BYTES);
 }
 
-static void vocoderDecode(const uint8_t *, int16_t *)
+static void vocoderDecode(const uint8_t *frame, int16_t *pcm)
 {
+    for (int i = 0; i < VOCODER_FRAME_SAMPLES; i++)
+        pcm[i] = frame[0];
 }
 
 static const struct vocoder_ops vocoder = {
@@ -182,4 +186,127 @@ TEST_CASE("DMR codec snapshots its stack if stream startup fails", "[codec]")
 
     audioPath_release(path);
     dmrCodec_terminate();
+}
+
+static std::atomic<int> pipeIn;
+static std::atomic<int> pipeOut;
+static std::atomic<bool> pipeRoom;
+static std::atomic<bool> pipeOrdered;
+static constexpr int PIPE_FRAMES = 20;
+
+static int pipeReadPcm(void *in)
+{
+    if (pipeIn == PIPE_FRAMES)
+        return -ENODATA;
+    // Now and then nothing is ready
+    static bool again;
+    again = !again;
+    if (again)
+        return -EAGAIN;
+    static_cast<int16_t *>(in)[0] = ++pipeIn;
+    return 0;
+}
+
+static int pipeReadFrame(void *in)
+{
+    if (pipeIn == PIPE_FRAMES)
+        return -ENODATA;
+    static_cast<uint8_t *>(in)[0] = ++pipeIn;
+    return 0;
+}
+
+static bool pipeWriteFrame(const void *out)
+{
+    if (!pipeRoom)
+        return false;
+    const auto *frame = static_cast<const uint8_t *>(out);
+    if (frame[DMR_VOICE_FRAME_BYTES - 1] != ++pipeOut)
+        pipeOrdered = false;
+    return true;
+}
+
+static bool pipeWritePcm(const void *out)
+{
+    const auto *pcm = static_cast<const int16_t *>(out);
+    if (pcm[VOCODER_FRAME_SAMPLES - 1] != ++pipeOut)
+        pipeOrdered = false;
+    return true;
+}
+
+static void pipeReset(const bool room)
+{
+    pipeIn = 0;
+    pipeOut = 0;
+    pipeRoom = room;
+    pipeOrdered = true;
+}
+
+static bool pipeEnds()
+{
+    for (int i = 0; (i < 2000) && (pipeOut < PIPE_FRAMES); i++)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    return pipeOut == PIPE_FRAMES;
+}
+
+TEST_CASE("DMR codec pipes frames in order", "[codec][pipe]")
+{
+    const struct codecPipe enc = { pipeReadPcm, pipeWriteFrame, false };
+    const struct codecPipe dec = { pipeReadFrame, pipeWritePcm, true };
+
+    REQUIRE(dmrCodec_startPipe(&enc) == -EPERM);
+    REQUIRE(dmrCodec_init(&vocoder) == 0);
+
+    pipeReset(true);
+    REQUIRE(dmrCodec_startPipe(&enc) == 0);
+    REQUIRE(pipeEnds());
+    REQUIRE(pipeOrdered);
+    dmrCodec_stopPipe();
+    REQUIRE_FALSE(dmrCodec_running());
+
+    pipeReset(true);
+    REQUIRE(dmrCodec_startPipe(&dec) == 0);
+    REQUIRE(pipeEnds());
+    REQUIRE(pipeOrdered);
+
+    // Stopped with no room for its output
+    pipeReset(false);
+    REQUIRE(dmrCodec_startPipe(&enc) == 0);
+    std::this_thread::sleep_for(std::chrono::milliseconds(30));
+    REQUIRE(pipeOut == 0);
+    dmrCodec_terminate();
+    REQUIRE_FALSE(dmrCodec_running());
+}
+
+TEST_CASE("Codec2 pipe keeps the codec until stopped", "[codec][pipe]")
+{
+    const struct codecPipe enc = { pipeReadPcm, pipeWriteFrame, false };
+    uint8_t frame[8] = { 0 };
+
+    SDL_setenv("SDL_AUDIODRIVER", "dummy", 1);
+    REQUIRE(SDL_InitSubSystem(SDL_INIT_AUDIO) == 0);
+    codec_init();
+    const pathId path = audioPath_request(SOURCE_MCU, SINK_SPK, PRIO_RX);
+    REQUIRE(path > 0);
+
+    // Takes over from a decoder, then nobody takes over from it
+    pipeReset(false);
+    REQUIRE(codec_startDecode(path));
+    REQUIRE(codec_startPipe(&enc));
+    REQUIRE_FALSE(codec_startDecode(path));
+    REQUIRE(codec_popFrame(frame, true) == -EPERM);
+    REQUIRE(codec_pushFrame(frame, true) == -EPERM);
+    codec_stop(path);
+    REQUIRE(codec_running());
+    codec_stopPipe();
+    REQUIRE_FALSE(codec_running());
+
+    // Then the path has it again, and stopPipe() leaves that alone
+    REQUIRE(codec_startDecode(path));
+    codec_stopPipe();
+    REQUIRE(codec_running());
+    codec_stop(path);
+
+    audioPath_release(path);
+    codec_terminate();
+    SDL_QuitSubSystem(SDL_INIT_AUDIO);
 }

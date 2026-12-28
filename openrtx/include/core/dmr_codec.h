@@ -8,6 +8,7 @@
 #define DMR_CODEC_H
 
 #include "core/audio_path.h"
+#include "core/codec_pipe.h"
 #include "core/vocoder.h"
 #include <stdbool.h>
 #include <stddef.h>
@@ -53,6 +54,20 @@ int dmrCodec_startEncode(const pathId path);
  * @return 0 on success, a negative errno value otherwise.
  */
 int dmrCodec_startDecode(const pathId path);
+
+/**
+ * Convert frames from memory to memory, core/codec_pipe.h, in place of what
+ * the thread did.
+ *
+ * @param pipe: the pipe, which must stay valid until it is stopped.
+ * @return 0 on success, -EPERM without a vocoder, -ENOMEM.
+ */
+int dmrCodec_startPipe(const struct codecPipe *pipe);
+
+/**
+ * Stop the pipe and wait for its thread; nothing if another operation runs.
+ */
+void dmrCodec_stopPipe(void);
 
 /**
  * Stop the codec thread, if running, and wait for it to terminate.
