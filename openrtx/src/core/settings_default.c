@@ -175,6 +175,7 @@ const settings_t default_settings =
     .gpsTripTo = 0,                     // Trip bearing from the start point
     .vbatTrim = 0,                      // Battery reading not trimmed
     .scopePeaksOff = 0,                 // Band scope peak hold shown
+    .scopeCapture = 0,                  // Band scope listens on a key only
     .usbSound = USB_SOUND_RADIO,        // USB sound card records the radio
     .usbSoundTx = 0,                    // PTT sends the microphone
     .usbSoundSpk = 0,                   // The PC's audio is not heard

@@ -867,6 +867,11 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                   "Peak hold markers on the scope bars; "
                                   "Peak fall sets how they drop.",
                                   "Shown|Off"),
+    [SETTING_SCOPE_CAPTURE] = H(SF "Auto listen",
+                                "The scope stops and listens on a signal "
+                                "this far above the noise, and moves on "
+                                "after the scan hang time.",
+                                "Off|10 dB|15 dB|20 dB"),
     [SETTING_USB_SOUND] = H(FM "USB sound",
                             "A USB sound card next to the serial port, for "
                             "fldigi, WSJT-X or Direwolf: 48 kHz mono, it "

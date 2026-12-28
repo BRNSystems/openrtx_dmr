@@ -294,7 +294,8 @@ typedef struct
             _reservedGp1   : 5;
     int8_t  vbatTrim;                    // Battery reading trim, 10 mV steps
     uint8_t scopePeaksOff  : 1,          // Band scope peak hold not shown
-            _reservedSc1   : 7;
+            scopeCapture   : 2,          // Auto listen margin index, scope.h
+            _reservedSc1   : 5;
     uint8_t usbSound       : 2,          // enum usbSound, USB sound card
             usbSoundTx     : 2,          // enum usbSoundTx, PC's audio TX
             usbSoundSpk    : 1,          // PC's audio to the speaker in RX

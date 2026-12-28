@@ -265,6 +265,50 @@ TEST_CASE("Scope wraps between the bands", "[scope]")
     }
 }
 
+TEST_CASE("Scope noise level", "[scope]")
+{
+    const int8_t level[] = { -110, -50, -112, SCOPE_NO_LEVEL, -111, -109 };
+    REQUIRE(scope_noise(level, 6) == -110);
+
+    const int8_t none[] = { SCOPE_NO_LEVEL, SCOPE_NO_LEVEL };
+    REQUIRE(scope_noise(none, 2) == SCOPE_NO_LEVEL);
+}
+
+TEST_CASE("Scope capture", "[scope]")
+{
+    struct scopeIgnore ignore;
+    memset(&ignore, 0, sizeof(ignore));
+    // Two signals, the second one two bins wide, and a bin off band
+    int8_t level[] = { -110, -80, -110, -110, -70, -75, SCOPE_NO_LEVEL };
+    static constexpr size_t BINS = 7;
+    static constexpr int16_t THRESHOLD = -95;
+
+    REQUIRE(scope_captureDb(0) == 0);
+    REQUIRE(scope_captureDb(1) == 10);
+    REQUIRE(scope_captureDb(SCOPE_CAPTURE_MAX) == 20);
+    REQUIRE(scope_captureDb(SCOPE_CAPTURE_MAX + 1) == 0);
+
+    REQUIRE(scope_capture(&ignore, level, BINS, THRESHOLD) == 4);
+
+    // An ignored signal is ignored in all its bins
+    scope_ignore(&ignore, 4);
+    REQUIRE(scope_capture(&ignore, level, BINS, THRESHOLD) == 1);
+    scope_ignore(&ignore, 1);
+    REQUIRE(scope_capture(&ignore, level, BINS, THRESHOLD) == -ENOENT);
+
+    // Still there after a fade above the hysteresis
+    level[1] = -98;
+    REQUIRE(scope_capture(&ignore, level, BINS, THRESHOLD) == -ENOENT);
+    level[1] = -80;
+    REQUIRE(scope_capture(&ignore, level, BINS, THRESHOLD) == -ENOENT);
+
+    // Gone, then back: a new signal
+    level[1] = -110;
+    REQUIRE(scope_capture(&ignore, level, BINS, THRESHOLD) == -ENOENT);
+    level[1] = -80;
+    REQUIRE(scope_capture(&ignore, level, BINS, THRESHOLD) == 1);
+}
+
 TEST_CASE("Scope span presets", "[scope]")
 {
     uint8_t step = SCOPE_STEP_DEFAULT;
