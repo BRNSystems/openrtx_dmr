@@ -10,7 +10,8 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 848abd5f (2026-12-28): everything under Done is on the radio.
+- flashed 2026-12-28: everything under Done is on the radio (mduv3x0p is at
+  f36667f5, which adds only a PC tool fix to the flashed firmware).
   Tests waiting on the radio, USRP and equipment: MDUV380_TESTS.md.
   No branch waiting; single-threaded, no agents.
 - next: the Future list below, top to bottom
@@ -41,13 +42,14 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
 1. (blackout: done, see Done)
 2. small open pieces (next: start here)
    - (read aloud, scope/recorder help, recorder level bar: done)
-   - codeplug on the radio (7): M17 fields, RX group list and scan list
-     contents, zone side B
-   - OOK presets: a frequency column in /ook/presets.csv
+   - (codeplug M17 contacts and RX group lists, OOK preset frequency, USB
+     VOX hang time: done. Zone side B dropped: a zone of the codeplug file
+     has one list and side B selects its own zone)
    - SSTV mode takes the PC's USB audio away: show a notice
    - Mic-E: telemetry in the status text is not decoded
-   - VOX delay (hang time) for FM (13)
-3. scope-scan-extras rest (17): listen on capture; scan lists; temporary
+   - microphone VOX: not built, only the PC's audio has a VOX
+3. scope-scan-extras rest (17): listen on capture; scan lists (only an
+   index is stored today, so their contents need a file first); temporary
    exclusion of a channel from the scan
 4. field-tools (16): waypoints, MGRS/UTM, trip computer, coverage survey
    (the GPX log exists)
@@ -79,6 +81,12 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     inbox rows)
 
 ## Done (merged onto mduv3x0p)
+- codeplug-rxgroup-m17: M17 contacts (mode, callsign) and RX group lists
+  edited on the radio; an M17 channel calls its contact when no
+  destination is set
+- ook-preset-frequency: optional freq_hz column and TX freq in the editor
+- usb-vox-hang: FM > USB VOX, 0.1 to 3 s
+- fs-list-timeout: rtxctl and the companion app list long directories
 - prompts-on-volume (848abd5f; user: "make large parts of flash optional if
   data"): the MD-UV3x0 firmware has no voice prompt clips any more, 118 KB
   of flash freed (754 -> 636 KB). They are optional files in /voice:

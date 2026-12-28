@@ -89,6 +89,13 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
     stops and starts it, Esc and PTT end it. The ordinary prompts
     (channel, frequency, menus) come from /voice/prompts.vpc now: any
     delay before they start?
+16. Codeplug editor: a new M17 contact with a callsign, reopened after
+    Save; an M17 channel with that contact and no destination set; adding
+    an ID to an RX group list from a contact (typed IDs are checked).
+    With the USRP (A): the M17 channel's over carries the contact's
+    callsign as destination; an OOK preset with a TX freq in the ISM band
+    is sent there and not on the VFO; USB TX Auto lets go after the USB
+    VOX time (0.1, 0.5 and 3 s).
 
 ## C. Needs your hands or other equipment
 

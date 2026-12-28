@@ -12,6 +12,19 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-28 (night):** `mduv3x0p` at f36667f5 (merged:
+  codeplug-rxgroup-m17, ook-preset-frequency, usb-vox-hang,
+  fs-list-timeout), build_all: 14 targets OK, 112 tests OK; flashed
+  openrtx_mduv3x0p_mod before the last merge, which changes PC scripts
+  only. Checked on the radio, receive only: an RX group list written from
+  the editor, OOK mode tuned to a preset's 433.920 MHz and back, the USB
+  VOX row. Not checked: MDUV380_TESTS.md B16. Next: plan Future item 2,
+  the notice when SSTV mode takes the PC's USB audio, then Mic-E
+  telemetry.
+  Notes: `rtxctl config export` overwrites /config/*.csv on the radio.
+  /screens holds 57 screenshots (2.3 MB, volume 94 % full): ask the user
+  before deleting any. The branches live in the worktree read-aloud.
+
 - **Saved 2026-12-28 (evening):** `mduv3x0p` at 848abd5f (read-aloud and
   prompts-on-volume merged), build_all: all 14 targets OK, 111 tests OK;
   flashed openrtx_mduv3x0p_mod, booted, both voice files are on the radio
