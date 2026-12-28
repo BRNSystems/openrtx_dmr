@@ -2888,7 +2888,9 @@ def cmd_restore(link: Link, args) -> None:
 
 # -- Files on the radio's flash file system ----------------------------------
 
-FS_TIMEOUT_S = 5.0  # A change may erase blocks, up to 0.4 s each on a W25Q
+# A change may erase blocks, up to 0.4 s each on a W25Q; a long directory or
+# the usage of a full volume also takes its time
+FS_TIMEOUT_S = 5.0
 
 
 @dataclass
@@ -2912,14 +2914,18 @@ def fs_path(path: str) -> bytes:
 
 def fs_usage(link) -> tuple[int, int, int]:
     """Block size, block count and blocks in use of the volume."""
-    return struct.unpack("<III", link.command(CMD_FS_INFO))
+    return struct.unpack("<III", link.command(CMD_FS_INFO,
+                                                  timeout=FS_TIMEOUT_S))
 
 
 def fs_list(link, path: str = "/") -> list[FsEntry]:
     raw = fs_path(path)
     entries = []
     while True:
-        resp = link.command(CMD_FS_LIST, struct.pack("<H", len(entries)) + raw)
+        # The radio reads the directory from its start for every page: half a
+        # second for 60 files
+        resp = link.command(CMD_FS_LIST, struct.pack("<H", len(entries)) + raw,
+                            timeout=FS_TIMEOUT_S)
         if not resp:
             return entries
         i = 0
