@@ -12,6 +12,32 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Notes of 2026-12-28, all open points in one place** (`mduv3x0p` at
+  f6261d72, flashed, nothing pushed):
+  - Needs the user: USRP back on USB (scope Auto listen, TESTS 18);
+    waypoints outdoors with GPS on (19); APRS telemetry and M17/SSTV receive
+    while a PC records (17); ear check B15 and on-air checks B16; the volume
+    knob and cluttered message screens questions; sign-off of the commits
+    before any pull request.
+  - Not done: scan lists of the factory TYT codeplug are not imported;
+    waypoints cannot be renamed on the radio, only in the CSV file. Deleting
+    one on the radio rewrites the file: comments and bad lines are lost.
+  - Scan: with every channel of a list skipped or left out, the zone is
+    scanned instead. After a scan ends the radio needs up to 0.5 s to tune
+    back, so a script must wait before it reads the frequency.
+  - Radio: codeplug and settings restored after the tests; settings.ini
+    gained only new keys at their defaults (scan_delete, scope_capture,
+    scan_list_off). Its GPS is off; channel 1 is marked skip and priority.
+  - The first USB audio fix made the radio reboot once (RTTY while
+    recording); the crash log head was not read. The replacement passed the
+    same runs and 45 mode changes.
+  - Emulator: `emu_run.sh` needs absolute paths in the devcontainer, a fresh
+    volume needs `config set section.key=value`, its GPS is a fixed position
+    and is off until gps_enabled=1; it simulates one carrier (`emu:rssi N`).
+  - Disk: 99 % full, 31 GB free after removing the Meson directories of
+    usb-rate, usb-spk, msg-menu-pages and volume-lock (merged). Docker shows
+    about 27 GB reclaimable, not touched: it may belong to other projects.
+
 - **Saved 2026-12-28 (night, last):** `mduv3x0p` at f6261d72 (merged:
   gps-waypoints), build_all: 14 targets OK, 113 tests OK; flashed. The flow
   (mark, list, navigate, delete) was checked in the emulator, which has a
