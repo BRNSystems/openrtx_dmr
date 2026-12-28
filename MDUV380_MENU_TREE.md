@@ -528,7 +528,9 @@ Deleting a contact leaves the channels that use it pointing at the empty slot.
   one (name, distance and bearing on the bottom line; above 3 km/h the turn
   left or right, L or R, in place of the bearing), 9 deletes one after Enter confirms. They are in
   `/gps/waypoints.csv` (name,latitude,longitude in degrees), to rename or
-  add them on a computer.
+  add them on a computer. `3` shows the trip since power-on: distance, time
+  on the move, average and top speed, climb and descent; 9 resets it after
+  Enter confirms. Only the way made with a GPS position counts.
 - **Info** is a read-only list: Git version, build date, battery voltage/charge, RSSI, used
   heap, band, VHF/UHF limits, and hardware version. T-TWR Plus adds radio model
   and firmware version.

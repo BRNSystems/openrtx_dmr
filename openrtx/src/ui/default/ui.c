@@ -5243,7 +5243,18 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 _ui_waypointsKey(&ui_state, msg);
                 break;
 #endif
+#ifdef CONFIG_GPS_TRIP
+            case GPS_TRIP:
+                _ui_tripKey(&ui_state, msg);
+                break;
+#endif
             case MENU_GPS:
+#ifdef CONFIG_GPS_TRIP
+                if (msg.keys & KEY_3) {
+                    _ui_tripEnter(&ui_state);
+                    break;
+                }
+#endif
 #ifdef CONFIG_WAYPOINTS
                 if (msg.keys != 0)
                     ui_state.tripNote[0] = '\0';
@@ -7678,6 +7689,11 @@ bool ui_updateGUI()
 #ifdef CONFIG_WAYPOINTS
         case GPS_WAYPOINTS:
             _ui_drawWaypoints(&ui_state);
+            break;
+#endif
+#ifdef CONFIG_GPS_TRIP
+        case GPS_TRIP:
+            _ui_drawTrip(&ui_state);
             break;
 #endif
 #endif
