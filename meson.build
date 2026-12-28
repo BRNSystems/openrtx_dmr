@@ -140,6 +140,7 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_foxhunt.c',
                   'openrtx/src/ui/default/ui_lastheard.c',
                   'openrtx/src/ui/default/ui_waypoints.c',
+                  'openrtx/src/ui/default/ui_trip.c',
                   'openrtx/src/ui/default/ui_aprs.c',
                   'openrtx/src/ui/default/ui_dmr_extras.c',
                   'openrtx/src/ui/default/ui_selcall.c',
@@ -475,6 +476,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/eventlog.c',
              'openrtx/src/core/gpx.c',
              'openrtx/src/core/gpx_log.c',
+             'openrtx/src/core/gps_trip.c',
              'openrtx/src/rtx/overlog.c',
              'openrtx/src/core/hostlink_fs.c',
              'openrtx/src/core/hostlink_cps.c',
@@ -649,6 +651,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/eventlog.c',
                'openrtx/src/core/gpx.c',
                'openrtx/src/core/gpx_log.c',
+               'openrtx/src/core/gps_trip.c',
                'openrtx/src/rtx/overlog.c',
                'openrtx/src/core/hostlink_fs.c',
                'openrtx/src/core/hostlink_cps.c',
@@ -1886,6 +1889,10 @@ bandplan_test = executable('bandplan_test',
                            sources : unit_test_src + ['tests/unit/bandplan.cpp'],
                            kwargs  : unit_test_opts)
 
+gps_trip_test = executable('gps_trip_test',
+                           sources : unit_test_src + ['tests/unit/gps_trip.cpp'],
+                           kwargs  : unit_test_opts)
+
 gpx_test = executable('gpx_test',
                       sources : unit_test_src + ['tests/unit/gpx.cpp'],
                       kwargs  : unit_test_opts)
@@ -2242,6 +2249,7 @@ test('Settings Storage Test', settings_storage_test)
 test('Band Plan Test', bandplan_test)
 test('Event Log Test', eventlog_test)
 test('GPX Test', gpx_test)
+test('GPS Trip Test', gps_trip_test)
 test('Embedded Voice Prompts Test', voice_prompts_embedded_test)
 test('Filesystem Voice Prompts Test', voice_prompts_filesystem_test,
      workdir : meson.project_source_root())

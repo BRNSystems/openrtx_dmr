@@ -94,6 +94,9 @@ enum Mod17Flags {
 /* Waypoints of the GPS screen, core/waypoints.h; needs CONFIG_FLASH_FS */
 #define CONFIG_WAYPOINTS
 
+/* Trip computer of the GPS screen, core/gps_trip.h */
+#define CONFIG_GPS_TRIP
+
 /* Main menu > Files, ui_files.c; needs CONFIG_FLASH_FS */
 #define CONFIG_FILE_BROWSER
 

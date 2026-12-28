@@ -76,6 +76,9 @@ enum uiScreen
 #ifdef CONFIG_WAYPOINTS
     GPS_WAYPOINTS,
 #endif
+#ifdef CONFIG_GPS_TRIP
+    GPS_TRIP,
+#endif
     MENU_SETTINGS,
     MENU_BACKUP_RESTORE,
     MENU_BACKUP,
@@ -1385,6 +1388,29 @@ void _ui_waypointsDistance(char *buf, const size_t size, const uint32_t metres);
  * @param ui_state: the UI state, for the selected entry.
  */
 void _ui_drawWaypoints(ui_state_t *ui_state);
+
+/**
+ * Open the Trip screen, the figures of core/gps_trip.h.
+ *
+ * @param ui_state: the UI state.
+ */
+void _ui_tripEnter(ui_state_t *ui_state);
+
+/**
+ * Handle a key of the Trip screen: 9 resets the trip after Enter confirms,
+ * Esc goes back to the GPS screen.
+ *
+ * @param ui_state: the UI state.
+ * @param msg: the key event.
+ */
+void _ui_tripKey(ui_state_t *ui_state, const kbd_msg_t msg);
+
+/**
+ * Draw the Trip screen.
+ *
+ * @param ui_state: the UI state, for the selected row.
+ */
+void _ui_drawTrip(ui_state_t *ui_state);
 
 /**
  * Leave the Last Heard screen, freeing the list.
