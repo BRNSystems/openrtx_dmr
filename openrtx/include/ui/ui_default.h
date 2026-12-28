@@ -399,6 +399,7 @@ enum settingsGPSItems
     G_TRIP_TO,
 #ifdef CONFIG_FLASH_FS
     G_GPX_LOG,
+    G_SURVEY,
 #endif
 };
 #endif

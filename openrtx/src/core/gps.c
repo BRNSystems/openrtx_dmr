@@ -11,6 +11,8 @@
 #include "core/state.h"
 #include "core/gpx_log.h"
 #include "core/gps_trip.h"
+#include "core/gps_survey.h"
+#include "rtx/rtx.h"
 #include <string.h>
 #include <stdbool.h>
 #include <math.h>
@@ -36,6 +38,23 @@ static void syncRtc(datetime_t timestamp)
 
     platform_setTime(timestamp);
     rtcSyncDone = true;
+}
+#endif
+
+#ifdef CONFIG_FLASH_FS
+static void updateSurvey(const gps_t *gps)
+{
+    const uint8_t opMode = rtx_getOpmode();
+    const struct surveyReading reading = {
+        .frequency = rtx_getRxFrequency(),
+        .rssi = (int16_t) rtx_getRssi(),
+        .mode = opMode,
+        .open = rtx_rxSquelchOpen(),
+        .receiving = (opMode != OPMODE_NONE) && (opMode != OPMODE_SCOPE)
+                     && !rtx_isTransmitting(),
+    };
+
+    gpsSurvey_update(gps, &reading, state.settings.gpsSurvey);
 }
 #endif
 
@@ -188,6 +207,7 @@ void gps_task(const struct gpsDevice *dev)
 
     #ifdef CONFIG_FLASH_FS
     gpxLog_update(&gps_data, state.settings.gpxLog);
+    updateSurvey(&gps_data);
     #endif
     #ifdef CONFIG_GPS_TRIP
     gpsTrip_update(&gps_data);

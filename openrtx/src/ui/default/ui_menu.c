@@ -673,6 +673,13 @@ static const char *const gpxLogNames[GPX_LOG_MODES] = {
     "30 s",
     "60 s",
 };
+
+static const char *const gpsSurveyNames[GPS_SURVEY_MODES] = {
+    "Off",
+    "2 s",
+    "5 s",
+    "15 s",
+};
 #endif
 
 int _ui_getSettingsGPSEntryName(char *buf, uint8_t max_len, uint8_t index)
@@ -732,6 +739,10 @@ int _ui_getSettingsGPSValueName(char *buf, uint8_t max_len, uint8_t index)
         case G_GPX_LOG:
             sniprintf(buf, max_len, "%s",
                       gpxLogNames[last_state.settings.gpxLog]);
+            break;
+        case G_SURVEY:
+            sniprintf(buf, max_len, "%s",
+                      gpsSurveyNames[last_state.settings.gpsSurvey]);
             break;
 #endif
     }

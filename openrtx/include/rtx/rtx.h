@@ -357,6 +357,17 @@ rtxStatus_t rtx_getCurrentStatus();
 bool rtx_isTransmitting();
 
 /**
+ * @return the RX frequency in use, in Hz, without copying the whole status.
+ */
+freq_t rtx_getRxFrequency();
+
+/**
+ * @return the operating mode in use, enum opmode, without copying the whole
+ * status.
+ */
+uint8_t rtx_getOpmode();
+
+/**
  * Time since the radio entered TX, without copying the whole status.
  * Thread-safe in the same way as rtx_isTransmitting().
  * @return ms since the TX began, 0 when not transmitting.

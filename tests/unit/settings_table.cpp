@@ -251,6 +251,7 @@ static const char *const NAMES[] = {
     "scan_delete",
     "scope_capture",
     "scan_list_off",
+    "gps_survey",
 };
 
 static bool isNumber(const struct settingInfo *info)

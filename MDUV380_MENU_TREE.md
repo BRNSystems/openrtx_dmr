@@ -199,8 +199,11 @@ Settings
 |   |-- UTC Timezone                [CONFIG_RTC]
 |   |-- Format                      DD, DMS, UTM, MGRS
 |   |-- Trip bearing                From start, To start
-|   `-- Track log                   Off, 10 s, 30 s, 60 s: GPX of the fix
-|                                   to /gpx/YYYYMMDD.gpx [CONFIG_FLASH_FS]
+|   |-- Track log                   Off, 10 s, 30 s, 60 s: GPX of the fix
+|   |                               to /gpx/YYYYMMDD.gpx [CONFIG_FLASH_FS]
+|   `-- Signal log                  Off, 2 s, 5 s, 15 s: position and mean
+|                                   signal level of the channel to
+|                                   /signal/YYYYMMDD.csv [CONFIG_FLASH_FS]
 |-- Radio
 |   |-- Offset
 |   |-- Direction
