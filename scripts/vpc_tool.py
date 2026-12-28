@@ -36,6 +36,7 @@ VERSION = 0x1000
 TOC_SIZE = 350
 HEADER_SIZE = 8 + 4 * TOC_SIZE
 FRAME_BYTES = 8  # Codec2 3200: 64 bits per 20 ms frame
+C2_HEADER_SIZE = 7  # of a .c2 file; each clip of the .vpc keeps its own
 
 ROOT = Path(__file__).resolve().parent.parent
 VP_HEADER = ROOT / "openrtx/include/core/voicePrompts.h"
@@ -123,8 +124,10 @@ def speak(text: str, voice: str) -> bytes:
                         "gain", "-n", "-6", "pad", "0", "0.05"], check=True)
         subprocess.run(["c2enc", "3200", str(raw), str(c2)], check=True)
         data = c2.read_bytes()
-    # c2enc drops a partial last frame; keep whole frames only
-    return data[:len(data) - (len(data) % FRAME_BYTES)]
+    # c2enc drops a partial last frame: the header, then whole frames
+    if (len(data) - C2_HEADER_SIZE) % FRAME_BYTES != 0:
+        raise ValueError(f"c2enc wrote {len(data)} bytes for \"{text}\"")
+    return data
 
 
 def cmd_info(args) -> int:

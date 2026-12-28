@@ -49,6 +49,12 @@ class VpcTest(unittest.TestCase):
         self.assertEqual(len(vpc_tool.read_vpc(data)),
                          prompts + len(fields) + 1)
 
+    def test_committed_clips_are_whole_frames(self):
+        data = (vpc_tool.ROOT / "voiceprompts.vpc").read_bytes()
+        for clip in vpc_tool.read_vpc(data):
+            self.assertEqual((len(clip) - vpc_tool.C2_HEADER_SIZE)
+                             % vpc_tool.FRAME_BYTES, 0)
+
     def test_bad_magic(self):
         data = bytearray(vpc_tool.write_vpc([b"\x00" * 8]))
         data[0] = 0
