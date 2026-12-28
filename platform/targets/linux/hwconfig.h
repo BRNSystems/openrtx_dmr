@@ -76,6 +76,12 @@ enum Mod17Flags {
 #define CONFIG_SETTINGS_FILE
 #define CONFIG_SETTINGS_INI
 
+/*
+ * Text read aloud with the words of /voice/words.vpw, core/voice_words.h;
+ * needs CONFIG_FLASH_FS
+ */
+#define CONFIG_VOICE_WORDS
+
 /* DMR user database in /db/users.bin, core/userdb.h */
 #define CONFIG_USER_DB
 

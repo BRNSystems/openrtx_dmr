@@ -217,6 +217,12 @@ extern const struct Adc adc1;
 /* The inbox in /sms/inbox/ while a volume is mounted, sms_history_file.h */
 #define CONFIG_SMS_FILE
 
+/*
+ * Text read aloud with the words of /voice/words.vpw, core/voice_words.h;
+ * needs CONFIG_FLASH_FS
+ */
+#define CONFIG_VOICE_WORDS
+
 /* DMR user database in /db/users.bin, core/userdb.h */
 #define CONFIG_USER_DB
 

@@ -25,6 +25,7 @@ path = [
     "meta/**/*",
     ".vscode/**/*",
     "voiceprompts.vpc",
+    "voicewords.vpw",
     "osx.txt",
     "tests/unit/assets/**/*",
     "README.md",

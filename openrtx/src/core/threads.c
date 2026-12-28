@@ -488,6 +488,8 @@ void *ui_threadFunc(void *arg)
     ui_terminate();
     gfx_terminate();
 
+    // Closes the word file, for the volume to be unmounted
+    vp_stop();
     memprof_finishThread();
     return NULL;
 }

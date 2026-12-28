@@ -12,6 +12,9 @@
 #include "core/voicePrompts.h"
 #include "core/audio_codec.h"
 #include "core/audio_path.h"
+#ifdef CONFIG_VOICE_WORDS
+#include "core/voice_words.h"
+#endif
 #include <strings.h> // For strncasecmp
 #include <ctype.h>
 #include "core/state.h"
@@ -29,6 +32,11 @@ static const uint32_t VOICE_PROMPTS_DATA_VERSION = 0x1000; // v1000 OpenRTX
 #define CODEC2_HEADER_SIZE 7
 #define VP_SEQUENCE_BUF_SIZE 128
 #define BEEP_SEQ_BUF_SIZE 256
+
+// Queue entry that is no prompt: the clip of the word being read aloud
+#define PROMPT_WORD 0xFFFFU
+#define SENTENCE_PAUSE 6 ///< PROMPT_SILENCE clips (40 ms) after a sentence.
+#define PHRASE_PAUSE 3   ///< The same between the parts of one.
 
 typedef struct {
     uint32_t magic;
@@ -86,6 +94,14 @@ static beepData_t beepSeriesBuffer[BEEP_SEQ_BUF_SIZE];
 static uint16_t currentBeepDuration = 0;
 static uint8_t beepSeriesIndex = 0;
 static bool delayBeepUntilTick = false;
+
+#ifdef CONFIG_VOICE_WORDS
+static struct {
+    const char *start;         ///< Text being read, NULL: none.
+    const char *next;          ///< What was not read yet.
+    struct voiceWordClip clip; ///< Clip of PROMPT_WORD.
+} reader;
+#endif
 
 static pathId vpAudioPath;
 static long long vpStartTime;
@@ -332,6 +348,231 @@ static bool beep_tick()
     return false;
 }
 
+#ifdef CONFIG_VOICE_WORDS
+static void readerStop(void)
+{
+    if (reader.start == NULL)
+        return;
+
+    reader.start = NULL;
+    voiceWords_close();
+}
+
+/*
+ * ASCII only, whatever the locale.
+ */
+static bool isLetter(const char c)
+{
+    return ((c >= 'a') && (c <= 'z')) || ((c >= 'A') && (c <= 'Z'));
+}
+
+static bool isDigit(const char c)
+{
+    return (c >= '0') && (c <= '9');
+}
+
+static bool isWordChar(const char c)
+{
+    return isLetter(c) || isDigit(c);
+}
+
+/*
+ * Letters and digits, and an apostrophe between two of them.
+ */
+static size_t wordLength(const char *text)
+{
+    size_t len = 0;
+
+    while (isWordChar(text[len])
+           || ((len > 0) && (text[len] == '\'') && isWordChar(text[len + 1])))
+        len++;
+
+    return len;
+}
+
+/*
+ * Unlike vp_queuePrompt() this does not stop the playback in progress.
+ */
+static void appendPrompt(const uint16_t prompt)
+{
+    if (vpCurrentSequence.length < VP_SEQUENCE_BUF_SIZE)
+        vpCurrentSequence.buffer[vpCurrentSequence.length++] = prompt;
+}
+
+static void appendWord(const char *word, const size_t len)
+{
+    if (voiceWords_find(word, len, &reader.clip) == 0) {
+        appendPrompt(PROMPT_WORD);
+        return;
+    }
+
+    for (size_t i = 0; i < len; i++) {
+        if (isDigit(word[i]))
+            appendPrompt(PROMPT_0 + (word[i] - '0'));
+        else if (isLetter(word[i]))
+            appendPrompt(PROMPT_A + ((word[i] | 0x20) - 'a'));
+    }
+}
+
+/*
+ * What stands between the words: a symbol that is a key or belongs to a
+ * number is spoken, punctuation is a pause.
+ */
+static void appendSymbol(const char *symbol)
+{
+    const char before = (symbol > reader.start) ? symbol[-1] : ' ';
+    const bool number = isDigit(symbol[1]);
+    size_t pause = 0;
+
+    switch (*symbol) {
+        case '*':
+            appendPrompt(PROMPT_STAR);
+            break;
+        case '#':
+            appendPrompt(PROMPT_HASH);
+            break;
+        case '%':
+            appendPrompt(PROMPT_PERCENT);
+            break;
+        case '+':
+            appendPrompt(PROMPT_PLUS);
+            break;
+        case '-':
+            if (number && !isWordChar(before))
+                appendPrompt(PROMPT_MINUS);
+            else
+                pause = PHRASE_PAUSE;
+            break;
+        case '.':
+            if (number && isDigit(before))
+                appendPrompt(PROMPT_POINT);
+            else
+                pause = SENTENCE_PAUSE;
+            break;
+        case ':':
+        case '\n':
+            pause = SENTENCE_PAUSE;
+            break;
+        case ' ':
+            break;
+        default:
+            pause = PHRASE_PAUSE;
+            break;
+    }
+
+    for (size_t i = 0; i < pause; i++)
+        appendPrompt(PROMPT_SILENCE);
+}
+
+/*
+ * Put the next word or symbol of the text being read in the empty queue.
+ *
+ * @return false when nothing is being read, or its end is reached.
+ */
+static bool readerFill(void)
+{
+    if (reader.start == NULL)
+        return false;
+
+    vpCurrentSequence.pos = 0;
+    vpCurrentSequence.length = 0;
+
+    while ((vpCurrentSequence.length == 0) && (*reader.next != '\0')) {
+        const size_t len = wordLength(reader.next);
+
+        if (len > 0) {
+            appendWord(reader.next, len);
+            reader.next += len;
+        } else {
+            appendSymbol(reader.next);
+            reader.next++;
+        }
+    }
+
+    if (vpCurrentSequence.length > 0)
+        return true;
+
+    readerStop();
+    return false;
+}
+
+int vp_readText(const char *text)
+{
+    if ((state.settings.vpLevel < vpLow) || !vpDataLoaded)
+        return -EPERM;
+
+    if (voicePromptActive)
+        vp_flush();
+
+    readerStop();
+    const int ret = voiceWords_open();
+    if (ret == 0) {
+        reader.start = text;
+        reader.next = text;
+        if (vpCurrentSequence.length == 0)
+            appendPrompt(PROMPT_SILENCE);
+    }
+
+    vp_play();
+    return ret;
+}
+#endif
+
+/*
+ * Locate the data of a queue entry; its length stays 0 if there is none.
+ */
+static void loadClip(const uint16_t prompt)
+{
+    vpCurrentSequence.c2DataIndex = 0;
+
+#ifdef CONFIG_VOICE_WORDS
+    if (prompt == PROMPT_WORD) {
+        vpCurrentSequence.c2DataStart = reader.clip.offset;
+        vpCurrentSequence.c2DataLength = reader.clip.length;
+        return;
+    }
+#endif
+
+    if (vpDataLoaded && (prompt < (VOICE_PROMPTS_TOC_SIZE - 1))) {
+        const uint32_t start = promptOffset(prompt);
+        const uint32_t end = promptOffset(prompt + 1);
+        vpCurrentSequence.c2DataStart = start;
+        if (end >= start)
+            vpCurrentSequence.c2DataLength = (end - start) / 8 * 8;
+    }
+}
+
+static void loadFrame(uint8_t *frame)
+{
+    const size_t offset = vpCurrentSequence.c2DataStart
+                        + vpCurrentSequence.c2DataIndex;
+
+#ifdef CONFIG_VOICE_WORDS
+    if (vpCurrentSequence.buffer[vpCurrentSequence.pos] == PROMPT_WORD) {
+        if (voiceWords_read(offset, frame, 8) < 0)
+            memset(frame, 0x00, 8);
+        return;
+    }
+#endif
+
+    fetchCodec2Data(frame, offset);
+}
+
+/*
+ * Go on with the text being read when the queue is played.
+ */
+static bool nextInQueue(void)
+{
+    if (vpCurrentSequence.pos < vpCurrentSequence.length)
+        return true;
+
+#ifdef CONFIG_VOICE_WORDS
+    return readerFill();
+#else
+    return false;
+#endif
+}
+
 void vp_init()
 {
 #ifdef VP_USE_FILESYSTEM
@@ -372,8 +613,7 @@ void vp_init()
 
 void vp_terminate()
 {
-    if (voicePromptActive)
-        vp_flush();
+    vp_flush();
 
     vpStartTime = 0;
     vpCurrentSequence.length = 0;
@@ -397,6 +637,14 @@ void vp_stop()
     vpCurrentSequence.pos = 0;
     vpCurrentSequence.c2DataIndex = 0;
     vpCurrentSequence.c2DataLength = 0;
+
+#ifdef CONFIG_VOICE_WORDS
+    // The queue holds a word of the text at most: nothing to replay
+    if (reader.start != NULL) {
+        readerStop();
+        vpCurrentSequence.length = 0;
+    }
+#endif
 
     // If any beep is playing, immediately stop it.
     beep_flush();
@@ -557,28 +805,18 @@ void vp_tick()
     if (voicePromptActive == false)
         return;
 
-    while (vpCurrentSequence.pos < vpCurrentSequence.length) {
+    while (nextInQueue()) {
         // get the codec2 data for the current prompt if needed.
         if (vpCurrentSequence.c2DataLength == 0) {
             // obtain the data for the prompt.
-            int promptNumber = vpCurrentSequence.buffer[vpCurrentSequence.pos];
-
-            vpCurrentSequence.c2DataIndex = 0;
-            if (vpDataLoaded && (promptNumber < VOICE_PROMPTS_TOC_SIZE - 1)) {
-                const uint32_t start = promptOffset(promptNumber);
-                const uint32_t end = promptOffset(promptNumber + 1);
-                vpCurrentSequence.c2DataStart = start;
-                if (end >= start)
-                    vpCurrentSequence.c2DataLength = (end - start) / 8 * 8;
-            }
+            loadClip(vpCurrentSequence.buffer[vpCurrentSequence.pos]);
         }
 
         while (vpCurrentSequence.c2DataIndex < vpCurrentSequence.c2DataLength) {
             // push the codec2 data in lots of 8 byte frames.
             uint8_t c2Frame[8] = { 0 };
 
-            fetchCodec2Data(c2Frame, vpCurrentSequence.c2DataStart
-                                         + vpCurrentSequence.c2DataIndex);
+            loadFrame(c2Frame);
 
             // Do not push codec2 data if audio path is closed or suspended
             if (audioPath_getStatus(vpAudioPath) != PATH_OPEN)

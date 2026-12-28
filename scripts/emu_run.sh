@@ -13,7 +13,10 @@
 W=$(cd "$1" && pwd); OUT=$(cd "$2" && pwd); shift 2
 python3 "$W/scripts/emu_tone.py" mic
 cd "$W/build_linux"
-export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+# The voice prompts are read from the working directory
+ln -sf "$W/voiceprompts.vpc" voiceprompts.vpc
+# SDL_AUDIODRIVER=disk writes the speaker to SDL_DISKAUDIOFILE
+export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER="${SDL_AUDIODRIVER:-dummy}"
 # Flash and state in the build directory: the container's home is not kept
 export XDG_STATE_HOME="$W/build_linux/emu_state"
 mkdir -p "$XDG_STATE_HOME"
