@@ -25,6 +25,7 @@ static const char *items[] = {
 #ifdef CONFIG_BAND_SCOPE
     "Scope step", "Scope bins", "Waterfall",  "Band edge", "Settle",
     "1st RSSI",   "Peak fall",  "Bar top",    "Peaks",
+    "Auto listen",
 #endif
 #ifdef CONFIG_FOX_HUNT
     "Fox beep",   "Fox pitch",  "Fox volume", "Fox top",   "Fox period",
@@ -50,6 +51,8 @@ static uint8_t valueCount(const uint8_t item)
             return scope_decayCount();
         case SC_RANGE:
             return scope_rangeCount();
+        case SC_CAPTURE:
+            return SCOPE_CAPTURE_MAX + 1;
 #endif
 #ifdef CONFIG_FOX_HUNT
         case SC_FOX_PITCH:
@@ -91,6 +94,8 @@ static uint8_t valueOf(const settings_t *s, const uint8_t item)
             return s->scopeRange;
         case SC_PEAKS_OFF:
             return s->scopePeaksOff;
+        case SC_CAPTURE:
+            return s->scopeCapture;
 #endif
 #ifdef CONFIG_FOX_HUNT
         case SC_FOX_BEEP:
@@ -139,6 +144,9 @@ static void setValue(settings_t *s, const uint8_t item, const uint8_t value)
             break;
         case SC_PEAKS_OFF:
             s->scopePeaksOff = value;
+            break;
+        case SC_CAPTURE:
+            s->scopeCapture = value;
             break;
 #endif
 #ifdef CONFIG_FOX_HUNT
@@ -214,6 +222,12 @@ static void printScope(char *buf, const uint8_t max_len, const uint8_t item,
             break;
         case SC_WRAP:
             printOnOff(buf, max_len, value, "Stop", "Wrap");
+            break;
+        case SC_CAPTURE:
+            if (value == 0)
+                sniprintf(buf, max_len, "Off");
+            else
+                sniprintf(buf, max_len, "%u dB", scope_captureDb(value));
             break;
         case SC_SETTLE:
             sniprintf(buf, max_len, "%uus", scope_settleUs(value));

@@ -125,7 +125,8 @@ Menu
 |   `-- Keys: Up/Down marker, 0 auto marker, Enter re-centre on it,
 |       2 re-centre on the strongest peak, 5 next span preset
 |       (200 kHz, 800 kHz, 3.2 MHz, 12.8 MHz), 1/3 step, 4/6 bins,
-|       7 waterfall, * clear peaks, # listen
+|       7 waterfall, * clear peaks, # listen. With Auto listen on it
+|       listens on signals by itself: # leaves one, * allows it again
 |-- Fox hunt                          [CONFIG_FOX_HUNT]
 |-- Last heard                        [CONFIG_EVENT_LOG]
 |-- APRS                              [CONFIG_APRS]

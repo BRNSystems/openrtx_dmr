@@ -12,8 +12,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "core/scan.h"
 #include "core/scope.h"
 #include "core/state.h"
+#include "interfaces/delays.h"
 #include "interfaces/platform.h"
 #include "rtx/rtx.h"
 #include "ui/ui_default.h"
@@ -24,6 +26,7 @@
 #define SHADE_STEPS 765   ///< Waterfall colour steps, 3 x 255.
 #define HZ_PER_KHZ 1000U
 #define HZ_PER_MHZ 1000000U
+#define CAPTURE_OPEN_MS 500 ///< For the squelch to open on a signal.
 #define TEXT_SIZE 24 ///< Longest line of text, terminated.
 
 /**
@@ -39,6 +42,12 @@ struct scopeView {
     uint8_t marker;                              ///< Bin of the marker.
     bool manualMarker;                           ///< Marker moved by key.
     bool hasSweep;                               ///< sweep is valid.
+    bool captured;                               ///< Listens by itself.
+    bool heard;                                  ///< Squelch was open.
+    uint8_t captureBin;                          ///< Bin listened on.
+    int16_t captureLevel;                        ///< Level of a signal, dBm.
+    long long heardAt;                           ///< Last heard, ms.
+    struct scopeIgnore ignore;                   ///< Signals left alone.
 };
 
 /*
@@ -51,6 +60,8 @@ static void resetView(struct scopeView *view)
     view->rowCount = 0;
     view->manualMarker = false;
     view->hasSweep = false;
+    view->captured = false;
+    memset(&view->ignore, 0, sizeof(view->ignore));
 }
 
 static bool sameGeometry(const struct scopeSweep *sweep)
@@ -101,13 +112,73 @@ static void recenter(struct scopeView *view, const ui_state_t *ui_state,
     retune(view, sync_rtx);
 }
 
-static void toggleListen(const struct scopeView *view, bool *sync_rtx)
+static void toggleListen(struct scopeView *view, bool *sync_rtx)
 {
+    // Not this signal: sweep on, and leave it alone until it is gone
+    if (view->captured)
+        scope_ignore(&view->ignore, view->captureBin);
+    view->captured = false;
+
     if (!state.scopeListen
         && !scope_inBand(markerFreq(view), platform_getHwInfo()))
         return;
 
     state.scopeListen = !state.scopeListen;
+    retune(view, sync_rtx);
+}
+
+/*
+ * Listen on a signal of the last sweep, if there is one.
+ */
+static void captureSignal(struct scopeView *view, bool *sync_rtx)
+{
+    const uint8_t margin = scope_captureDb(state.settings.scopeCapture);
+    const struct scopeSweep *sweep = &view->sweep;
+
+    if (margin == 0)
+        return;
+
+    view->captureLevel = scope_noise(sweep->level, sweep->bins) + margin;
+    const int bin = scope_capture(&view->ignore, sweep->level, sweep->bins,
+                                  view->captureLevel);
+    if (bin < 0)
+        return;
+
+    view->captured = true;
+    view->heard = false;
+    view->heardAt = getTick();
+    view->captureBin = (uint8_t)bin;
+    view->marker = (uint8_t)bin;
+    view->manualMarker = false;
+    state.scopeListen = true;
+    retune(view, sync_rtx);
+}
+
+/*
+ * Sweep on when the signal is gone for the scan hang time, or when it does
+ * not open the squelch at all.
+ */
+static void followCapture(struct scopeView *view, bool *sync_rtx)
+{
+    const long long now = getTick();
+    const long long hang = view->heard ? (state.settings.scanHang
+                                          * SCAN_SETTING_STEP_MS) :
+                                         CAPTURE_OPEN_MS;
+
+    if (rtx_rxSquelchOpen()
+        && (rtx_getRssi() >= (view->captureLevel - SCOPE_CAPTURE_HYST))) {
+        view->heard = true;
+        view->heardAt = now;
+        return;
+    }
+
+    if ((now - view->heardAt) < hang)
+        return;
+
+    if (!view->heard)
+        scope_ignore(&view->ignore, view->captureBin);
+    view->captured = false;
+    state.scopeListen = false;
     retune(view, sync_rtx);
 }
 
@@ -237,6 +308,7 @@ void _ui_scopeKey(ui_state_t *ui_state, const kbd_msg_t msg, bool *sync_rtx)
             toggleListen(view, sync_rtx);
     } else if (msg.keys & KEY_STAR) {
         memset(view->peak, SCOPE_NO_LEVEL, sizeof(view->peak));
+        memset(&view->ignore, 0, sizeof(view->ignore));
     } else if (msg.keys & (KEY_1 | KEY_3)) {
         uint8_t step = state.settings.scopeStep;
         changeSetting(view, &step, scope_stepCount(),
@@ -290,6 +362,7 @@ void _ui_scopeHost(ui_state_t *ui_state, const uint8_t request,
             changeGeometry(ui_state->scope, sync_rtx);
             break;
         case HOST_REQUEST_SCOPE_LISTEN:
+            ui_state->scope->captured = false;
             state.scopeListen = (freq != 0);
             state.scopeFreq = state.scopeListen ? freq : state.scopeCenter;
             *sync_rtx = true;
@@ -311,8 +384,11 @@ void _ui_scopeStatus(ui_state_t *ui_state, bool *sync_rtx)
         return;
     }
 
-    if (state.scopeListen)
+    if (state.scopeListen) {
+        if (view->captured)
+            followCapture(view, sync_rtx);
         return;
+    }
 
     const uint32_t lastSeq = view->sweep.seq;
     if (rtx_getScopeSweep(&view->sweep) != 0) {
@@ -336,12 +412,13 @@ void _ui_scopeStatus(ui_state_t *ui_state, bool *sync_rtx)
     if (view->rowCount < WATERFALL_ROWS)
         view->rowCount++;
 
-    if (view->manualMarker && (view->marker < bins))
-        return;
+    if (!view->manualMarker || (view->marker >= bins)) {
+        const int strongest = scope_strongest(view->sweep.level, bins);
+        view->manualMarker = false;
+        view->marker = (strongest < 0) ? (bins / 2) : (uint8_t)strongest;
+    }
 
-    const int strongest = scope_strongest(view->sweep.level, bins);
-    view->manualMarker = false;
-    view->marker = (strongest < 0) ? (bins / 2) : (uint8_t)strongest;
+    captureSignal(view, sync_rtx);
 }
 
 /*
