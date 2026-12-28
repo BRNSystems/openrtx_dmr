@@ -21,14 +21,22 @@ name. Examples:
     vpc_tool.py info voiceprompts.vpc
     vpc_tool.py sync voiceprompts.vpc
     vpc_tool.py sync voiceprompts.vpc --dry-run
+
+`words` makes /voice/words.vpw of the radio's file system, the words the
+radio reads help texts aloud with (docs/specs/read-aloud.md), one clip each:
+
+    vpc_tool.py words words.vpw
+    rtxctl.py put words.vpw /voice/words.vpw
 """
 
 import argparse
+import binascii
 import re
 import struct
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 MAGIC = 0x5056
@@ -38,10 +46,60 @@ HEADER_SIZE = 8 + 4 * TOC_SIZE
 FRAME_BYTES = 8  # Codec2 3200: 64 bits per 20 ms frame
 C2_HEADER_SIZE = 7  # of a .c2 file; each clip of the .vpc keeps its own
 
+# Word file, openrtx/src/core/voice_words.c
+WORDS_MAGIC = 0x4457564F
+WORDS_VERSION = 1
+WORD_SIZE = 20
+WORDS_HEADER = "<IHHI"  # then its CRC and a reserved 16-bit 0
+WORDS_RECORD = f"<II{WORD_SIZE}s"
+NUMBER_MAX = 100
+
 ROOT = Path(__file__).resolve().parent.parent
 VP_HEADER = ROOT / "openrtx/include/core/voicePrompts.h"
 STRINGS_HEADER = ROOT / "openrtx/include/ui/ui_strings.h"
 ENGLISH_HEADER = ROOT / "openrtx/include/ui/EnglishStrings.h"
+
+# Where the texts of the help pages are
+TEXT_SOURCES = (
+    ROOT / "openrtx/src/core/settings_help.c",
+    ROOT / "openrtx/src/ui/default/ui_help.c",
+    ENGLISH_HEADER,
+)
+
+# Said otherwise than written; a word with no vowel is said letter by letter
+SPOKEN = {
+    "aprs": "A P R S",
+    "ae": "A E",
+    "apc": "A P C",
+    "backlight": "back light",
+    "db": "decibels",
+    "dbfs": "decibels full scale",
+    "dbm": "D B M",
+    "eea": "E E A",
+    "esc": "escape",
+    "hz": "hertz",
+    "iaru": "I A R U",
+    "id": "I D",
+    "ids": "I Ds",
+    "khz": "kilohertz",
+    "lsb": "L S B",
+    "m17": "M seventeen",
+    "mhz": "megahertz",
+    "mic": "mike",
+    "moni": "monny",
+    "ms": "milliseconds",
+    "mw": "milliwatts",
+    "ook": "O O K",
+    "pocsag": "pock sag",
+    "ric": "R I C",
+    "rics": "R I Cs",
+    "rtty": "R T T Y",
+    "uhf": "U H F",
+    "usb": "U S B",
+    "utm": "U T M",
+    "vs": "versus",
+    "w": "watts",
+}
 
 
 def read_vpc(data: bytes) -> list:
@@ -109,8 +167,10 @@ def string_values(text: str) -> dict:
     return dict(re.findall(r'\.(\w+)\s*=\s*"((?:[^"\\]|\\.)*)"', text))
 
 
-def speak(text: str, voice: str) -> bytes:
-    """Codec2 3200 frames of text spoken by espeak-ng."""
+def speak(text: str, voice: str, trim: bool = False) -> bytes:
+    """A .c2 file, Codec2 3200, of text spoken by espeak-ng; trim: without
+    the silence around it."""
+    silence = ["silence", "1", "0.01", "0.5%", "reverse"] * 2 if trim else []
     with tempfile.TemporaryDirectory() as tmp:
         wav = Path(tmp) / "speech.wav"
         raw = Path(tmp) / "speech.raw"
@@ -121,13 +181,65 @@ def speak(text: str, voice: str) -> bytes:
         # existing clips), 50 ms of silence at the end
         subprocess.run(["sox", str(wav), "-r", "8000", "-c", "1", "-b", "16",
                         "-e", "signed-integer", "-t", "raw", str(raw),
-                        "gain", "-n", "-6", "pad", "0", "0.05"], check=True)
+                        "gain", "-n", "-6", *silence, "pad", "0", "0.05"],
+                       check=True)
         subprocess.run(["c2enc", "3200", str(raw), str(c2)], check=True)
         data = c2.read_bytes()
     # c2enc drops a partial last frame: the header, then whole frames
     if (len(data) - C2_HEADER_SIZE) % FRAME_BYTES != 0:
         raise ValueError(f"c2enc wrote {len(data)} bytes for \"{text}\"")
     return data
+
+
+def read_text(source: str) -> str:
+    """The texts of a C source: its string literals, adjacent ones joined."""
+    source = re.sub(r'"\s*\n\s*"', "", source.replace("\\\n", "\n"))
+    literals = re.findall(r'"((?:[^"\\\n]|\\.)*)"', source)
+    return "\n".join(re.sub(r"\\.", " ", text) for text in literals)
+
+
+def words_of(text: str) -> set:
+    """Words of a text as wordLength() of voicePrompts.c splits it."""
+    found = re.findall(r"[A-Za-z0-9]+(?:'[A-Za-z0-9]+)*", text)
+    return {word.lower() for word in found}
+
+
+def vocabulary() -> list:
+    """Every word of the help texts and the menus, and small numbers."""
+    words = {str(n) for n in range(NUMBER_MAX + 1)}
+    for path in TEXT_SOURCES:
+        words |= words_of(read_text(path.read_text()))
+    # The rest is spelled by the radio
+    return sorted(word for word in words if len(word) <= WORD_SIZE)
+
+
+def spoken(word: str) -> str:
+    """What the speech synthesizer is given for a word."""
+    if word in SPOKEN:
+        return SPOKEN[word]
+    value = re.fullmatch(r"([0-9]+)([a-z]+)", word)
+    if value and (value[2] in SPOKEN):
+        return f"{value[1]} {SPOKEN[value[2]]}"
+    if word.isalpha() and not re.search("[aeiouy]", word):
+        return " ".join(word.upper())
+    return word
+
+
+def write_words(clips: dict) -> bytes:
+    """Build a word file from clips by word, without .c2 headers."""
+    # strcmp order: the radio compares bytes
+    names = sorted(clips, key=lambda word: word.encode("ascii"))
+    head = struct.pack(WORDS_HEADER, WORDS_MAGIC, WORDS_VERSION,
+                       struct.calcsize(WORDS_RECORD), len(names))
+    out = bytearray(head + struct.pack("<HH", binascii.crc_hqx(head, 0), 0))
+    offset = len(out) + (len(names) * struct.calcsize(WORDS_RECORD))
+    for name in names:
+        if len(name) > WORD_SIZE:
+            raise ValueError(f"word too long: {name}")
+        out += struct.pack(WORDS_RECORD, offset, len(clips[name]),
+                           name.encode("ascii"))
+        offset += len(clips[name])
+    return bytes(out) + b"".join(clips[name] for name in names)
 
 
 def cmd_info(args) -> int:
@@ -186,6 +298,22 @@ def cmd_sync(args) -> int:
     return 0
 
 
+def cmd_words(args) -> int:
+    words = vocabulary()
+    if args.dry_run:
+        print("\n".join(words))
+        return 0
+
+    with ThreadPoolExecutor() as pool:
+        clips = pool.map(lambda word: speak(spoken(word), args.voice, True),
+                         words)
+        data = write_words({word: clip[C2_HEADER_SIZE:]
+                            for word, clip in zip(words, clips)})
+    Path(args.file).write_bytes(data)
+    print(f"{len(words)} words, {len(data)} bytes to {args.file}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -204,6 +332,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--dry-run", action="store_true",
                    help="list the strings to add, change nothing")
     p.set_defaults(func=cmd_sync)
+
+    p = sub.add_parser("words", help="make the word file the radio reads "
+                       "texts aloud with")
+    p.add_argument("file")
+    p.add_argument("--voice", default="en-us", help="espeak-ng voice")
+    p.add_argument("--dry-run", action="store_true",
+                   help="list the words, write nothing")
+    p.set_defaults(func=cmd_words)
     return parser
 
 

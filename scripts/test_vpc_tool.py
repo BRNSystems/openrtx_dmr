@@ -73,5 +73,32 @@ class VpcTest(unittest.TestCase):
                          {"on": "On", "x": 'a\\"b'})
 
 
+
+class WordsTest(unittest.TestCase):
+    def test_read_text(self):
+        source = '"One\\n"\n   "two|3 dB" X "recorder\'s"'
+        self.assertEqual(vpc_tool.words_of(vpc_tool.read_text(source)),
+                         {"one", "two", "3", "db", "recorder's"})
+
+    def test_spoken(self):
+        self.assertEqual(vpc_tool.spoken("dmr"), "D M R")
+        self.assertEqual(vpc_tool.spoken("250mw"), "250 milliwatts")
+        self.assertEqual(vpc_tool.spoken("squelch"), "squelch")
+
+    def test_file_layout(self):
+        data = vpc_tool.write_words({"b": b"\x02" * 16, "a": b"\x01" * 8})
+        self.assertEqual(len(data), 16 + (2 * 28) + 24)
+        offset, length, word = vpc_tool.struct.unpack_from("<II20s", data, 44)
+        self.assertEqual(word.rstrip(b"\0"), b"b")
+        self.assertEqual(data[offset:offset + length], b"\x02" * 16)
+
+    def test_committed_file_has_every_word(self):
+        data = (vpc_tool.ROOT / "voicewords.vpw").read_bytes()
+        count = vpc_tool.struct.unpack_from("<I", data, 8)[0]
+        have = {data[24 + 28 * i:44 + 28 * i].rstrip(b"\0").decode()
+                for i in range(count)}
+        self.assertEqual(set(vpc_tool.vocabulary()) - have, set())
+
+
 if __name__ == "__main__":
     unittest.main()
