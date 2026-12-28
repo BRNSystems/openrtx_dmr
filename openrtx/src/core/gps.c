@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include "core/state.h"
 #include "core/gpx_log.h"
+#include "core/gps_trip.h"
 #include <string.h>
 #include <stdbool.h>
 #include <math.h>
@@ -187,6 +188,9 @@ void gps_task(const struct gpsDevice *dev)
 
     #ifdef CONFIG_FLASH_FS
     gpxLog_update(&gps_data, state.settings.gpxLog);
+    #endif
+    #ifdef CONFIG_GPS_TRIP
+    gpsTrip_update(&gps_data);
     #endif
 }
 
