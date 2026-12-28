@@ -67,6 +67,7 @@
 #include "core/input.h"
 #include "core/gps.h"
 #include "core/utils.h"
+#include "core/usb_sound.h"
 #include "core/mesh.h"
 #include "core/dcs.h"
 #include "core/tone_search.h"
@@ -670,6 +671,7 @@ const char* settings_fm_items[] =
 #ifdef CONFIG_USB_SOUND
     "USB sound",
     "USB TX",
+    "USB VOX",
     "USB spk",
     "USB 48k",
 #endif
@@ -2186,6 +2188,10 @@ static void _ui_stepTuning(const enum tuningSetting id, const int8_t dir)
         case TUNE_USB_TX:
             s->usbSoundTx = _ui_stepClamp(s->usbSoundTx, dir, 0,
                                           USB_TX_MODES - 1);
+            break;
+        case TUNE_USB_VOX:
+            s->usbVoxHang = _ui_stepClamp(s->usbVoxHang, dir, 1,
+                                          USB_SOUND_VOX_HANG_MAX);
             break;
         case TUNE_USB_SPK:
             s->usbSoundSpk = _ui_stepClamp(s->usbSoundSpk, dir, 0, 1);
@@ -7076,6 +7082,9 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             break;
                         case FM_USB_TX:
                             _ui_editTuning(TUNE_USB_TX, msg, sync_rtx);
+                            break;
+                        case FM_USB_VOX:
+                            _ui_editTuning(TUNE_USB_VOX, msg, sync_rtx);
                             break;
                         case FM_USB_SPK:
                             _ui_editTuning(TUNE_USB_SPK, msg, sync_rtx);

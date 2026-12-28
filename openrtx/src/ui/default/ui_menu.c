@@ -210,6 +210,10 @@ static void _ui_getTuningValue(char *buf, const uint8_t max_len,
                       modes[s->usbSoundTx % USB_TX_MODES]);
             return;
         }
+        case TUNE_USB_VOX:
+            sniprintf(buf, max_len, "%u.%u s", s->usbVoxHang / 10,
+                      s->usbVoxHang % 10);
+            return;
         case TUNE_USB_SPK:
             sniprintf(buf, max_len, "%s", s->usbSoundSpk ? "On" : "Off");
             return;
@@ -2104,6 +2108,10 @@ int _ui_getFMValueName(char* buf, uint8_t max_len, uint8_t index)
 
         case FM_USB_TX:
             _ui_getTuningValue(buf, max_len, TUNE_USB_TX);
+            break;
+
+        case FM_USB_VOX:
+            _ui_getTuningValue(buf, max_len, TUNE_USB_VOX);
             break;
 
         case FM_USB_SPK:

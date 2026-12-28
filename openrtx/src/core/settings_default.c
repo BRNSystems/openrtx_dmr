@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "core/usb_sound.h"
 #include "core/settings.h"
 #include "hwconfig.h"
 #include "protocols/data/sstv.h"
@@ -216,4 +217,5 @@ const settings_t default_settings =
     .toneSearchKind = 0,                // Tone search: CTCSS, then DCS
     .pin = "",                          // No power-on PIN
     .blackout = 0,                      // LEDs as usual (BLACKOUT_OFF)
+    .usbVoxHang = USB_SOUND_VOX_HANG_DEFAULT, // USB TX Auto: 0.5 s
 };

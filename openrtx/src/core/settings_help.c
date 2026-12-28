@@ -707,12 +707,18 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                "sound card, PTT sends its audio instead "
                                "of the microphone. Auto also keys the "
                                "transmitter while the PC's audio is "
-                               "above -40 dBFS, and lets go after half "
-                               "a second of quiet. An auto over ends at "
+                               "above -40 dBFS, and lets go after the "
+                               "quiet of USB VOX. An auto over ends at "
                                "the TX timer, or after 3 minutes when "
                                "the timer is off; it keys again only "
                                "after the audio went quiet.",
                                "Off|PTT|Auto"),
+    [SETTING_USB_VOX_HANG] = H(FM "USB VOX",
+                               "How long the PC's audio is quiet before "
+                               "USB TX Auto stops transmitting, in steps "
+                               "of 0.1 s. Short for packet modes, long for "
+                               "voice.",
+                               NULL),
     [SETTING_THEME] = H(D "Theme",
                         "UI colours. Custom uses the colours below; it "
                         "falls back to Default while its text is too "
