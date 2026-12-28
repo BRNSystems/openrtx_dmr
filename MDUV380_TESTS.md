@@ -99,6 +99,9 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
 17. APRS telemetry: a real or USRP frame with `|ss11|` in its comment and
     a Yaesu Mic-E one with an altitude, in the station list. M17 and SSTV
     receive a signal while a PC program records from the sound card.
+18. Scope with Auto listen 10 dB: a carrier on 433 MHz ISM is found and
+    heard, the sweep goes on 2 s after it stops, `#` leaves it alone while
+    it lasts. Needs the USRP or a second radio.
 
 ## C. Needs your hands or other equipment
 

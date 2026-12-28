@@ -10,7 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 2026-12-28: everything under Done is on the radio (826b0c5f).
+- flashed 2026-12-28: everything under Done is on the radio (7ef27af1).
   Tests waiting on the radio, USRP and equipment: MDUV380_TESTS.md.
   No branch waiting; single-threaded, no agents.
 - next: the Future list below, top to bottom
@@ -46,9 +46,9 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
      has one list and side B selects its own zone)
    - (USB audio notice and handover, APRS telemetry: done)
    - microphone VOX: not built, only the PC's audio has a VOX
-3. scope-scan-extras rest (17): listen on capture; scan lists (only an
+3. scope-scan-extras rest (17): scan lists (only an
    index is stored today, so their contents need a file first)
-   (temporary exclusion of a channel: done)
+   (listen on capture, temporary exclusion of a channel: done)
 4. field-tools (16): waypoints, MGRS/UTM, trip computer, coverage survey
    (the GPX log exists)
 5. voice-recorder stage 2 (4): send a WAV in M17/DMR (encode on the
@@ -79,6 +79,9 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     inbox rows)
 
 ## Done (merged onto mduv3x0p)
+- scope-listen: setting "Auto listen" (10/15/20 dB over the noise): the
+  scope stops on a signal, listens, sweeps on after the scan hang time; `#`
+  leaves a signal alone until it is gone
 - scan-exclude: setting "Scan delete" (This scan / Power off): `*` during a
   channel scan leaves the channel out until power-off, `-` in the list
 - usb-audio-priority: with the PC recording, SSTV, M17 and the data modes

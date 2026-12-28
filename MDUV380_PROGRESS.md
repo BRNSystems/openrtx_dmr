@@ -12,6 +12,12 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-28 (late night):** `mduv3x0p` at 7ef27af1 (merged:
+  scope-listen), build_all: 14 targets OK, 112 tests OK; flashed. The
+  capture was checked in the emulator (its one simulated carrier); on the
+  radio only that noise does not trigger it: the USRP was not on USB and no
+  signal was on the air. Next in Future item 3: scan lists.
+
 - **Saved 2026-12-28 (night):** `mduv3x0p` at 826b0c5f (merged: scan-exclude),
   build_all: 14 targets OK, 112 tests OK; flashed and checked over the host
   link and on the screen: a channel left out stays out of the next scan, `*`
