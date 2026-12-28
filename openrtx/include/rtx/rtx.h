@@ -11,6 +11,7 @@
 #include "protocols/data/sms_history.h"
 #include <stdint.h>
 #include "core/cps.h"
+#include "interfaces/platform.h"
 #include "core/aprs_stations.h"
 #include <pthread.h>
 #ifdef CONFIG_BAND_SCOPE
@@ -52,7 +53,8 @@ typedef struct
             uiTxDisable : 1; /**< Block user TX outside main screens */
     uint8_t sqlHyst    : 2, /**< Squelch hysteresis, dB - 1    */
             fmTxMcu    : 1, /**< FM TX audio through the MCU   */
-            _padding2  : 5; /**< Padding to 8 bits             */
+            ledsOff    : 1, /**< Blackout: keep the LEDs dark  */
+            _padding2  : 4; /**< Padding to 8 bits             */
 #ifdef CONFIG_NOISE_SQUELCH
     uint8_t sqlMode    : 2, /**< enum sqlMode                  */
             noiseSql   : 5, /**< Noise squelch level           */
@@ -451,6 +453,22 @@ bool rtx_rxSquelchOpen();
  * @return true while the OpMode hears its mode.
  */
 bool rtx_rxActivity();
+
+/**
+ * Turn an LED on, unless the blackout setting keeps the LEDs dark
+ * (rtxStatus_t ledsOff). OpModes call this instead of platform_ledOn(), so
+ * the setting is honoured in one place.
+ *
+ * @param led: the LED to turn on.
+ */
+void rtx_ledOn(const led_t led);
+
+/**
+ * Turn an LED off. The counterpart of rtx_ledOn().
+ *
+ * @param led: the LED to turn off.
+ */
+void rtx_ledOff(const led_t led);
 
 /**
  * Check whether an operating mode runs on the DMR air interface: DMR, and

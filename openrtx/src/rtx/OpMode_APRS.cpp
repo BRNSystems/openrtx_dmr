@@ -63,7 +63,7 @@ void OpMode_APRS::disable()
     decoder.reset();
 #endif
     radio_disableRtx();
-    platform_ledOff(RED);
+    rtx_ledOff(RED);
 }
 
 static void ownAddress(struct ax25_address *address)
@@ -540,10 +540,10 @@ void OpMode_APRS::update(rtxStatus_t *const status, const bool newCfg)
     }
 
     if (txRunning) {
-        platform_ledOn(RED);
+        rtx_ledOn(RED);
         updateTx(status);
     } else {
-        platform_ledOff(RED);
+        rtx_ledOff(RED);
 #ifdef CONFIG_DATA_RX
         if (!ptt)
             updateRx(status);

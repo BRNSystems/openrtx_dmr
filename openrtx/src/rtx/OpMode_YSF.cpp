@@ -97,8 +97,8 @@ void OpMode_YSF::disable()
     radio_disableRtx();
     // The destructors terminate the modulator and the demodulator
     chain.reset();
-    platform_ledOff(GREEN);
-    platform_ledOff(RED);
+    rtx_ledOff(GREEN);
+    rtx_ledOff(RED);
 }
 
 #ifdef CONFIG_YSF_CHIP
@@ -162,14 +162,14 @@ void OpMode_YSF::update(rtxStatus_t *const status, const bool newCfg)
     }
 
     if (status->opStatus == TX) {
-        platform_ledOff(GREEN);
-        platform_ledOn(RED);
+        rtx_ledOff(GREEN);
+        rtx_ledOn(RED);
     } else {
-        platform_ledOff(RED);
+        rtx_ledOff(RED);
         if (callActive)
-            platform_ledOn(GREEN);
+            rtx_ledOn(GREEN);
         else
-            platform_ledOff(GREEN);
+            rtx_ledOff(GREEN);
     }
 }
 

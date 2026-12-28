@@ -59,7 +59,7 @@ void OpMode_CW::disable()
     stopRx();
 #endif
     radio_disableRtx();
-    platform_ledOff(RED);
+    rtx_ledOff(RED);
 }
 
 bool OpMode_CW::startTx(const TxJob txJob, const char *text)
@@ -392,9 +392,9 @@ void OpMode_CW::update(rtxStatus_t *const status, const bool newCfg)
     }
 
     if (transmitting)
-        platform_ledOn(RED);
+        rtx_ledOn(RED);
     else
-        platform_ledOff(RED);
+        rtx_ledOff(RED);
 
     if (!transmitting || carrierTx)
         sleepFor(0u, 5u);

@@ -373,6 +373,8 @@ void *ui_threadFunc(void *arg)
             rtx_cfg.toneTailNoCode = (state.settings.toneTailDcs
                                       == TONE_TAIL_DCS_NO_CODE);
 #endif
+            rtx_cfg.ledsOff        = (state.settings.blackout
+                                      != BLACKOUT_OFF);
 #ifdef CONFIG_ROGER_BEEP
             rtx_cfg.rogerBeep      = state.settings.rogerBeep;
 #endif

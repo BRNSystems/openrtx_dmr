@@ -52,7 +52,7 @@ void OpMode_RTTY::disable()
     stopRx();
 #endif
     radio_disableRtx();
-    platform_ledOff(RED);
+    rtx_ledOff(RED);
 }
 
 bool OpMode_RTTY::startTx(rtxStatus_t *const status)
@@ -321,10 +321,10 @@ void OpMode_RTTY::update(rtxStatus_t *const status, const bool newCfg)
     }
 
     if (txRunning) {
-        platform_ledOn(RED);
+        rtx_ledOn(RED);
         updateTx(status);
     } else {
-        platform_ledOff(RED);
+        rtx_ledOff(RED);
 #ifdef CONFIG_DATA_RX
         if (status->opStatus == RX)
             updateRx(status);

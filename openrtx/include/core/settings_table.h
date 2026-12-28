@@ -309,6 +309,7 @@ enum settingId {
     SETTING_SELCALL_ID,
     SETTING_TONE_SEARCH_KIND,
     SETTING_PIN,
+    SETTING_BLACKOUT,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

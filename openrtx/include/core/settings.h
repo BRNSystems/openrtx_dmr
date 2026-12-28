@@ -341,6 +341,8 @@ typedef struct
             toneSearchKind : 2,          // enum toneSearchKind, tone_search.h
             _reservedSe1   : 2;
     char    pin[SETTINGS_PIN_MAX + 1];   // Power-on PIN, empty when off
+    uint8_t blackout       : 2,          // enum blackout
+            _reservedBo1   : 6;
 }
 __attribute__((packed)) settings_t;
 
@@ -646,6 +648,17 @@ enum gpxLog
     GPX_LOG_30S,     ///< A point every 30 s.
     GPX_LOG_60S,     ///< A point every 60 s.
     GPX_LOG_MODES,   ///< Number of choices, not a choice.
+};
+
+/**
+ * Blackout: what stays dark while the radio receives or transmits.
+ */
+enum blackout
+{
+    BLACKOUT_OFF = 0,  ///< LEDs and backlight as usual.
+    BLACKOUT_LEDS,     ///< The TX/RX LEDs stay dark.
+    BLACKOUT_SCREEN,   ///< Dark LEDs, and RX/TX do not wake the backlight.
+    BLACKOUT_MODES,    ///< Number of choices, not a choice.
 };
 
 /// Default gain of the radio modem's 8 kHz receive baseband.

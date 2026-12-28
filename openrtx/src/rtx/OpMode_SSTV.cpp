@@ -90,7 +90,7 @@ void OpMode_SSTV::disable()
     stopRx();
 #endif
     radio_disableRtx();
-    platform_ledOff(RED);
+    rtx_ledOff(RED);
 }
 
 bool OpMode_SSTV::startTx(const bool picture)
@@ -449,10 +449,10 @@ void OpMode_SSTV::update(rtxStatus_t *const status, const bool newCfg)
     }
 
     if (txRunning) {
-        platform_ledOn(RED);
+        rtx_ledOn(RED);
         updateTx(status);
     } else {
-        platform_ledOff(RED);
+        rtx_ledOff(RED);
 #ifdef CONFIG_SSTV_RX
         // A thread that ended by itself (path lost) is restarted
         if (rxEnded.load())

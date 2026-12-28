@@ -249,6 +249,11 @@ static const struct settingHelp help[SETTING_COUNT] = {
                       "none. Not security: settings.ini holds it, and "
                       "the host link clears it.",
                       NULL),
+    [SETTING_BLACKOUT] = H("Settings > Security > Blackout",
+                           "Keeps the TX and RX LEDs dark; with Screen, "
+                           "receiving and transmitting no longer light "
+                           "the backlight either. Keys still do.",
+                           "Off|LEDs|LEDs and screen"),
 
     // DMR
     [SETTING_DMR_ID] = H(DMR "DMR ID", "Your DMR ID, 0 when not set.", NULL),
