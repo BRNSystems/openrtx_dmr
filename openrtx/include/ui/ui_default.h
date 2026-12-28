@@ -453,6 +453,7 @@ enum settingsRadioItems
     R_SCAN_LISTEN_DMR,
     R_SCAN_LISTEN_M17,
     R_SCAN_LISTEN_YSF,
+    R_SCAN_DELETE,
 #endif
 #ifdef CONFIG_DUAL_WATCH
     R_DUAL_WATCH, // The dual watch entries, in enum uiDualSetting order
