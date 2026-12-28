@@ -133,8 +133,8 @@ void OpMode_FM::enable()
 void OpMode_FM::disable()
 {
     // Clean shutdown.
-    platform_ledOff(GREEN);
-    platform_ledOff(RED);
+    rtx_ledOff(GREEN);
+    rtx_ledOff(RED);
     audioPath_release(rxAudioPath);
 #ifdef CONFIG_FM_TX_MCU
     // The rtx status passed to update() is not at hand here: restored at
@@ -298,30 +298,30 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
             // The detector flags of a tone type not armed mean nothing
             if((status->rxToneEn == 1) && radio_checkRxDigitalSquelch())
             {
-                platform_ledOn(GREEN);  // Red + green LEDs ("orange"): tone squelch open
-                platform_ledOn(RED);
+                rtx_ledOn(GREEN);  // Red + green LEDs ("orange"): tone squelch open
+                rtx_ledOn(RED);
             }
             else if(rfSqlOpen)
             {
-                platform_ledOn(GREEN);  // Green LED only: RF squelch open
-                platform_ledOff(RED);
+                rtx_ledOn(GREEN);  // Green LED only: RF squelch open
+                rtx_ledOff(RED);
             }
             else
             {
-                platform_ledOff(GREEN);
-                platform_ledOff(RED);
+                rtx_ledOff(GREEN);
+                rtx_ledOff(RED);
             }
 
             break;
 
         case TX:
-            platform_ledOff(GREEN);
-            platform_ledOn(RED);
+            rtx_ledOff(GREEN);
+            rtx_ledOn(RED);
             break;
 
         default:
-            platform_ledOff(GREEN);
-            platform_ledOff(RED);
+            rtx_ledOff(GREEN);
+            rtx_ledOff(RED);
             break;
     }
 

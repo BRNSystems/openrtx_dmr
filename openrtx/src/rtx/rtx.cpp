@@ -337,6 +337,12 @@ void rtx_task()
         // What the OpMode heard was on the old configuration
         rtxStatus.rxActivity = 0;
 
+        // Blackout turned on: dark at once, not at the next LED change
+        if (rtxStatus.ledsOff != 0) {
+            platform_ledOff(GREEN);
+            platform_ledOff(RED);
+        }
+
         // Force TX and RX tone squelch to off for OpModes different from FM.
         if(rtxStatus.opMode != OPMODE_FM)
         {
@@ -580,6 +586,17 @@ bool rtx_rxSquelchOpen()
 bool rtx_rxActivity()
 {
     return rtxStatus.rxActivity;
+}
+
+void rtx_ledOn(const led_t led)
+{
+    if (rtxStatus.ledsOff == 0)
+        platform_ledOn(led);
+}
+
+void rtx_ledOff(const led_t led)
+{
+    platform_ledOff(led);
 }
 
 bool rtx_isDmrMode(const uint8_t mode)

@@ -309,8 +309,8 @@ void OpMode_DMR::disable()
     codecOk = false;
     transmitting = false;
     callActive = false;
-    platform_ledOff(GREEN);
-    platform_ledOff(RED);
+    rtx_ledOff(GREEN);
+    rtx_ledOff(RED);
 }
 
 void OpMode_DMR::update(rtxStatus_t *const status, const bool newCfg)
@@ -334,16 +334,16 @@ void OpMode_DMR::update(rtxStatus_t *const status, const bool newCfg)
     dataState(status);
 
     if (radioState == DMR_RADIO_TX)
-        platform_ledOn(RED);
+        rtx_ledOn(RED);
     else
-        platform_ledOff(RED);
+        rtx_ledOff(RED);
 
     // Green as in OpenGD77: on while locked on a DMR signal, off in TX
     bool receiving = (radioState != DMR_RADIO_TX) && (callActive || rxSynced);
     if (receiving)
-        platform_ledOn(GREEN);
+        rtx_ledOn(GREEN);
     else
-        platform_ledOff(GREEN);
+        rtx_ledOff(GREEN);
 
     sleepFor(0, 5);
 }

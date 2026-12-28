@@ -38,10 +38,10 @@ bool hostlink_ptt()
 {
     return hostPtt;
 }
-void platform_ledOn(led_t)
+void rtx_ledOn(const led_t)
 {
 }
-void platform_ledOff(led_t)
+void rtx_ledOff(const led_t)
 {
 }
 void sleepFor(unsigned int, unsigned int)

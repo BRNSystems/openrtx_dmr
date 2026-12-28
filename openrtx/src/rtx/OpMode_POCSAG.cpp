@@ -69,7 +69,7 @@ void OpMode_POCSAG::disable()
     stopRx();
 #endif
     radio_disableRtx();
-    platform_ledOff(RED);
+    rtx_ledOff(RED);
 }
 
 bool OpMode_POCSAG::startTx()
@@ -344,10 +344,10 @@ void OpMode_POCSAG::update(rtxStatus_t *const status, const bool newCfg)
     }
 
     if (txRunning) {
-        platform_ledOn(RED);
+        rtx_ledOn(RED);
         updateTx(status);
     } else {
-        platform_ledOff(RED);
+        rtx_ledOff(RED);
 #ifdef CONFIG_DATA_RX
         if (status->opStatus == RX)
             updateRx(status);
