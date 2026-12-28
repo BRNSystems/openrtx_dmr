@@ -213,7 +213,8 @@ typedef struct
     uint8_t scanResume      : 2,         // enum scanResume, core/scan.h
             scanPtt         : 1,         // enum scanPtt, core/scan.h
             scanPriorityOnStop : 1,      // Priority looks on a stop too
-            _reserved9      : 4;
+            scanDelete      : 1,         // enum scanDelete, core/scan.h
+            _reserved9      : 3;
     uint8_t scanHang;                    // Scan hang time, 100 ms units
     uint8_t scanDwell;                   // Scan dwell time, 100 ms units
     uint32_t scanLower;                  // VFO scan lower edge, Hz

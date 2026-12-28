@@ -358,6 +358,8 @@ static const struct settingInfo table[SETTING_COUNT] = {
                       .flags = SETTING_DIGITS | SETTING_SECRET },
     [SETTING_BLACKOUT] = NUM("blackout", BLACKOUT_OFF, BLACKOUT_SCREEN),
     [SETTING_USB_VOX_HANG] = NUM("usb_vox_hang", 1, USB_SOUND_VOX_HANG_MAX),
+    [SETTING_SCAN_DELETE] = NUM("scan_delete", SCAN_DELETE_SCAN,
+                                SCAN_DELETE_POWER),
 };
 // clang-format on
 
@@ -809,6 +811,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->blackout;
         case SETTING_USB_VOX_HANG:
             return s->usbVoxHang;
+        case SETTING_SCAN_DELETE:
+            return s->scanDelete;
         default:
             return s->recMinFree;
     }
@@ -1323,6 +1327,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_USB_VOX_HANG:
             s->usbVoxHang = v;
+            break;
+        case SETTING_SCAN_DELETE:
+            s->scanDelete = v;
             break;
         default:
             s->recMinFree = v;

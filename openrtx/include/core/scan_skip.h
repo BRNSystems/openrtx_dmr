@@ -39,7 +39,24 @@ bool scanSkip_get(uint16_t channel);
 int scanSkip_set(uint16_t channel, bool skip);
 
 /**
- * Unmark every channel.
+ * Leave a channel out of every scan until the radio is turned off, or put it
+ * back. Kept in RAM only, apart from the marks above.
+ *
+ * @param channel: channel index, below UINT16_MAX.
+ * @param exclude: true to leave it out.
+ * @return 0 on success, -ENOSPC when no more channels can be left out,
+ * -EINVAL for an index out of range.
+ */
+int scanSkip_exclude(uint16_t channel, bool exclude);
+
+/**
+ * @param channel: channel index, as for cps_readChannel().
+ * @return true if the channel is left out until power-off.
+ */
+bool scanSkip_excluded(uint16_t channel);
+
+/**
+ * Unmark every channel, and put back those left out until power-off.
  */
 void scanSkip_clear(void);
 

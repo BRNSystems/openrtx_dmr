@@ -42,6 +42,14 @@ enum scanPtt {
 };
 
 /**
+ * How long a channel deleted during a scan is left out.
+ */
+enum scanDelete {
+    SCAN_DELETE_SCAN = 0,  ///< Until the scan ends.
+    SCAN_DELETE_POWER = 1, ///< Until the radio is turned off.
+};
+
+/**
  * What the caller does after a call to the engine.
  */
 enum scanAction {

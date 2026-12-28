@@ -94,6 +94,7 @@ const settings_t default_settings =
     .scanResume = 0,                    // Scan resumes when the carrier drops
     .scanPtt = 0,                       // PTT while seeking: back to the start
     .scanPriorityOnStop = 1,            // Priority looks on a stop too
+    .scanDelete = 0,                    // Deleted for this scan only
     .scanHang = 20,                     // Scan hang time 2 s
     .scanDwell = 50,                    // Scan dwell time 5 s
     // VFO scan edges not set: the VFO's band
