@@ -173,8 +173,9 @@ uint32_t recorder_changes(void);
 int recorder_pause(void);
 
 /**
- * Send a recording over the air, as it is: a Codec2 file in M17 and DMR2,
- * an AMBE+2 file in DMR, a WAV file in FM where CONFIG_FM_TX_MCU is set.
+ * Send a recording over the air: a Codec2 file in M17 and DMR2 and an
+ * AMBE+2 file in DMR as they are, a WAV file in any of them, encoded on the
+ * way, and every file in FM where CONFIG_FM_TX_MCU is set.
  * The OpMode transmits while recorder_sending(), taking the frames with
  * recorder_txPeek() and recorder_txDrop(), or in FM the samples with
  * recorder_fmTxSamples(). The send

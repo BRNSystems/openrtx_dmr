@@ -1851,6 +1851,10 @@ rec_file_test = executable('rec_file_test',
                                                       'tests/unit/recorder_adpcm.cpp'],
                            kwargs  : unit_test_opts)
 
+recorder_send_test = executable('recorder_send_test',
+                                sources : unit_test_src + ['tests/unit/recorder_send.cpp'],
+                                kwargs  : unit_test_opts)
+
 audio_loop_owner_test = executable('audio_loop_owner_test',
   sources : unit_test_src + ['tests/unit/audio_loop_owner.cpp'],
   c_args : linux_c_args,
@@ -2205,6 +2209,7 @@ test('W25Qx Security Register Test', w25qx_security_test)
 test('HR_C6000 Symbol Slots Test', c6000_slots_test)
 test('HR_C6000 FM Copy Halves Test', c6000_halves_test)
 test('Recorder 8 kHz Speaker Test', recorder_speaker_test)
+test('Recorder Send Test', recorder_send_test)
 test('Audio Loop Owner Test', audio_loop_owner_test)
 test('HR_C6000 Audio Drivers Test', c6000_audio_test)
 test('HR_C6000 I2S Audio Drivers Test', c6000_i2s_audio_test)
