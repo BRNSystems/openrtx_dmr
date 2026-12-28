@@ -42,6 +42,7 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
 11. M17 and DMR on ISM: mesh relay/ACK/send, file transfer send, DMR
     talker alias TX, call alert, radio check reply, emergency (to the B210
     as receiver or a second radio).
+12. Blackout in TX: PTT with Blackout = LEDs, no red LED.
 
 ## B. Radio only, no TX
 
@@ -77,6 +78,11 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
 13. Power-on PIN with a real power cycle: set one in Settings > Security,
     Save Settings, switch off and on; the lock screen comes up and PTT
     does nothing until the PIN is right (with the USRP: no carrier).
+14. Blackout (f28cbae2): Settings > Security > Blackout. LEDs: FM with
+    the squelch open, no green LED; a lit LED goes dark on choosing it.
+    LEDs and screen: let the backlight time out, open the squelch, it
+    stays dark; a key still wakes it. TX side (no red LED, no backlight
+    wake on PTT) with the USRP, needs TX approval.
 
 ## C. Needs your hands or other equipment
 

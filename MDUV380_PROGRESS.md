@@ -12,6 +12,22 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-28:** `mduv3x0p` at f28cbae2 (blackout merged: 4
+  commits on branch `blackout`), build_all: all 14 targets OK, 109 tests
+  OK; flashed openrtx_mduv3x0p_mod and booted. Not yet checked on the
+  radio: MDUV380_TESTS.md B14 (Security page is the last Settings entry).
+  Next: plan Future item 2 (small open pieces), top to bottom, starting
+  with "read aloud" (voice prompts read the help pages).
+  Notes: scripts/devcontainer.sh needs absolute paths (`sh
+  $PWD/scripts/build_all.sh $PWD step`); radio_shots.py lives only in
+  this checkout and imports the old rtxctl here: run a copy pointing at
+  the integration worktree's scripts/. The integration build_cm4 is made
+  by the flash script as root (remove via docker before build_all).
+  Telegram plugin disconnected this session (ask for /mcp). The main
+  checkout has uncommitted clang-format column collapses (dcs.h, dcs.c,
+  dmr_UV3x0.cpp, ...) from an earlier session: not committed, they undo
+  intended alignment.
+
 - **Saved 2026-12-26 (night):** `mduv3x0p` at 03ce64f9, flashed and
   running. Merged since 454606ff: selcall, dcs-search, mic-e, pin-lock.
   The radio has no PIN set (pin = "" in settings.ini). Next from plan

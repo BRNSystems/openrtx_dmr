@@ -10,7 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 03ce64f9 (2026-12-26): everything under Done is on the radio.
+- flashed f28cbae2 (2026-12-28): everything under Done is on the radio.
   Tests waiting on the radio, USRP and equipment: MDUV380_TESTS.md.
   No branch waiting; single-threaded, no agents.
 - next: the Future list below, top to bottom
@@ -38,12 +38,8 @@ games last.
 ## Future: everything not built yet (updated 2026-12-26)
 In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
 
-1. blackout (in design): Settings > Security > Blackout, Off / LEDs /
-   LEDs and screen: the TX/RX LEDs stay dark, and with "screen" RX and
-   TX no longer wake the backlight (keys still do). The LEDs go through
-   one rtx wrapper instead of 51 platform_ledOn calls in 10 OpModes. No
-   key: every MONI digit and all 16 F1 action values are taken
-2. small open pieces
+1. (blackout: done, see Done)
+2. small open pieces (next: start here)
    - read aloud: voice prompts read the help pages (8)
    - help entries for the scope and recorder screens (8)
    - codeplug on the radio (7): M17 fields, RX group list and scan list
@@ -85,6 +81,10 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     inbox rows)
 
 ## Done (merged onto mduv3x0p)
+- blackout (f28cbae2): Settings > Security > Blackout, Off / LEDs / LEDs
+  and screen (docs/specs/blackout.md). OpModes light LEDs through
+  rtx_ledOn/Off, which honour rtxStatus ledsOff; with "screen" RX/TX do
+  not wake the backlight. Flashed; radio checks in MDUV380_TESTS.md B14
 - pin-lock (03ce64f9): power-on PIN, Settings > Security > PIN (4-8
   digits, empty = off). Locked: TX inhibited from boot, every key but the
   screenshot combo on the lock screen; host link `config set
