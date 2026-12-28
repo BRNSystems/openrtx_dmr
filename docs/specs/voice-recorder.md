@@ -67,7 +67,7 @@ format, the buffer and the thread are our own design on top of `core/fs.h`,
   with `ambe_ops`, WAV files (8 or 16 kHz mono, PCM, µ-law or ADPCM)
   straight to an output stream. Pause and resume; next and previous
   recording.
-- **Send** an encoded file over the air, as it is (stage 1, behind the TX
+- **Send** an encoded file over the air, as it is (a WAV and FM: below; behind the TX
   lock, tested only with the user's approval): in M17 the Codec2 frames
   of a `.c2` file as the stream's payload (two frames per M17 frame), in
   DMR the AMBE+2 frames of an `.amb` as the voice frames of the burst, in
@@ -75,15 +75,27 @@ format, the buffer and the thread are our own design on top of `core/fs.h`,
   instead of its encoder and the microphone; the call (destination, talk
   group, colour code, timeslot) is the channel's. TX is held for the file
   and ends at its end, at PTT, or at the TX timeout. A file of another
-  codec than the mode's is refused (-ENOTSUP): no transcoding. In FM
+  codec than the mode's is refused (-ENOTSUP): frames of one codec are
+  not turned into another's. In FM
   (`CONFIG_FM_TX_MCU`, built in `recorder-fm-send`) a WAV recording goes
   through the audio loop to the HR_C6000 line input
   (`recorder_fmTxSamples()`, the loop without an input): the FM OpMode keys
   up while `recorder_sending()`, with the line input whatever `rec_fmTx`
   says, and the tone tail follows as after a PTT release. The read-ahead
   ring is allocated for each send: 64 codec frames, or 12 WAV frames
-  (240 ms, up to 3840 bytes). Codec2 and AMBE+2 files are refused in FM
-  for now: they would need their decoder writing to the transmitter.
+  (240 ms, up to 3840 bytes).- **Converted sends** (`recorder-stage2`): a WAV in M17, DMR and DMR2 is
+  encoded while it is sent, a `.c2` or `.amb` in FM is decoded while it is
+  sent. The codec thread of the mode does it, from memory to memory
+  (`core/codec_pipe.h`, `codec_startPipe()`, `dmrCodec_startPipe()`): it
+  reads the ring of the file and writes a second ring (16 frames, or 6
+  blocks of samples) that `recorder_txPeek()` and `recorder_fmTxSamples()`
+  take from. It starts at the first of these calls, when the OpMode
+  transmits and has left its receive decoder; until the first frame is
+  ready, some tens of ms, silence is sent. While a pipe runs the codec
+  serves no audio path. The PTT, a mode change, `recorder_stop()` or
+  1.5 s in which nobody takes a frame end it. The encoder takes the
+  samples of the file as they are, without the microphone's gain. A 16 kHz
+  file is decimated first.
   - A playback path is SOURCE_MCU to SINK_SPK at PRIO_PROMPT: while it plays,
     received audio of the same speaker is held back by the audio path rules.
   - **RX stops playback** (setting, on): a signal (`rtx_rxActivity()`) that
@@ -252,7 +264,7 @@ Op byte first. ENOTSUP without `CONFIG_VOICE_RECORDER`.
 | 0x02 | STOP | - | -; ends a manual recording, a memo, a playback and a send |
 | 0x03 | PLAY | path | -; ENOENT, EINVAL (not a recording), ENOTSUP (vocoder not free in this mode), EBUSY (recording manually, sending or transmitting) |
 | 0x04 | PAUSE | - | -; pauses or resumes a recording or a playback, EINVAL if neither runs |
-| 0x05 | SEND | path | -; ENOENT, EINVAL (not a recording), ENOTSUP (codec not the mode's, or FM), EPERM (TX locked), EBUSY (transmitting, recording manually or playing) |
+| 0x05 | SEND | path | -; ENOENT, EINVAL (not a recording), ENOTSUP (codec not the mode's), EPERM (TX locked), EBUSY (transmitting, recording manually or playing) |
 
 The recordings are listed and fetched with the file commands (`/rec`).
 
@@ -285,6 +297,8 @@ sent whatever the event mask (a few per over).
 - Catch2 `tests/unit/rec_queue.cpp`: start and frame records, a new start for
   another call or after the hang, wrap round, full queue drops and the start
   kept with its frame, manual sessions not split.
+- Catch2 `tests/unit/recorder_send.cpp`: a WAV sent in M17 gives the bytes
+  of a direct encoding, a `.c2` in FM its speech; sends cut short.
 - `scripts/test_rtxctl.py`: the `rec` commands against the fake radio, the
   `.c2` to raw stream conversion and the WAV header.
 - Radio: record and play an M17 and a DMR call; auto record of FM.
@@ -297,8 +311,5 @@ sent whatever the event mask (a few per over).
 
 ## Open
 - YSF voice (AMBE+2 half rate frames) is not recorded.
-- Sending a Codec2 or AMBE+2 recording in FM (decoded to the
-  transmitter); WAV files are sent.
-- Sending a WAV in M17 or DMR would encode it from the MCU: open.
 - Digital modes are not transcoded to WAV: their recordings stay `.c2` or
   `.amb`; set the FM and memo formats to WAV for files a PC plays.

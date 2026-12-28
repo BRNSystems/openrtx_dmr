@@ -8,6 +8,7 @@
 #define AUDIO_CODEC_H
 
 #include "core/audio_path.h"
+#include "core/codec_pipe.h"
 #include <stdint.h>
 #include <stdbool.h>
 
@@ -67,6 +68,21 @@ bool codec_startEncodeTap(const pathId path, codecFrameTap tap);
  * @return true on success, false on failure.
  */
 bool codec_startDecode(const pathId path);
+
+/**
+ * Convert frames of 8 bytes from memory to memory, core/codec_pipe.h. Takes
+ * the codec over from any audio path; until codec_stopPipe() no other
+ * operation starts.
+ *
+ * @param pipe: the pipe, which must stay valid until it is stopped.
+ * @return true on success, false on failure.
+ */
+bool codec_startPipe(const struct codecPipe *pipe);
+
+/**
+ * Stop the pipe and wait for its thread; nothing if none runs.
+ */
+void codec_stopPipe();
 
 /**
  * Stop an ongoing encoding or decoding operation.

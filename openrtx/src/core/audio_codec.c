@@ -45,6 +45,7 @@
 
 static pathId audioPath;
 static codecFrameTap encodeTap; ///< Frames of the encoder, else queued.
+static const struct codecPipe *codecPipe; ///< Pipe running, or NULL.
 
 static uint8_t initCnt = 0;
 static bool running;
@@ -63,6 +64,8 @@ static uint64_t dataBuffer[BUF_SIZE];
 
 static void *encodeFunc(void *arg);
 static void *decodeFunc(void *arg);
+static void *pipeFunc(void *arg);
+static bool createThread(void *(*func)(void *));
 static bool startThread(const pathId path, void *(*func)(void *),
                         codecFrameTap tap);
 static void stopThread();
@@ -86,13 +89,9 @@ void codec_terminate()
 {
     pthread_mutex_lock(&init_mutex);
     initCnt -= 1;
-    pthread_mutex_unlock(&init_mutex);
-
-    if (initCnt > 0)
-        return;
-
-    if (running)
+    if ((initCnt == 0) && running)
         stopThread();
+    pthread_mutex_unlock(&init_mutex);
 }
 
 bool codec_startEncode(const pathId path)
@@ -110,15 +109,39 @@ bool codec_startDecode(const pathId path)
     return startThread(path, decodeFunc, NULL);
 }
 
+bool codec_startPipe(const struct codecPipe *pipe)
+{
+    pthread_mutex_lock(&init_mutex);
+    if (running)
+        stopThread();
+
+    running = true;
+    codecPipe = pipe;
+    audioPath = -1;
+    pthread_mutex_unlock(&init_mutex);
+
+    if (createThread(pipeFunc))
+        return true;
+
+    codecPipe = NULL;
+    return false;
+}
+
+void codec_stopPipe()
+{
+    pthread_mutex_lock(&init_mutex);
+    if (codecPipe != NULL)
+        stopThread();
+    pthread_mutex_unlock(&init_mutex);
+}
+
 void codec_stop(const pathId path)
 {
-    if (running == false)
-        return;
-
-    if (audioPath != path)
-        return;
-
-    stopThread();
+    // Not twice from two threads: it joins the codec's
+    pthread_mutex_lock(&init_mutex);
+    if (running && (codecPipe == NULL) && (audioPath == path))
+        stopThread();
+    pthread_mutex_unlock(&init_mutex);
 }
 
 bool codec_running()
@@ -136,7 +159,8 @@ bool codec_queueEmpty(const pathId path)
 
 int codec_popFrame(uint8_t *frame, const bool blocking)
 {
-    if (running == false)
+    // A pipe queues nothing: a blocking call would never return
+    if ((running == false) || (codecPipe != NULL))
         return -EPERM;
 
     uint64_t element;
@@ -165,7 +189,7 @@ int codec_popFrame(uint8_t *frame, const bool blocking)
 
 int codec_pushFrame(const uint8_t *frame, const bool blocking)
 {
-    if (running == false)
+    if ((running == false) || (codecPipe != NULL))
         return -EPERM;
 
     // Copy data to a temporary variable before mutex lock to reduce execution
@@ -402,6 +426,32 @@ static void *decodeFunc(void *arg)
     return NULL;
 }
 
+static void convertFrame(void *codec, void *in, void *out)
+{
+    if (codecPipe->decode)
+        codec2_decode(codec, out, in);
+    else
+        codec2_encode(codec, out, in);
+}
+
+static void *pipeFunc(void *arg)
+{
+    (void)arg;
+    memprof_registerThread("c2 pipe");
+
+    // Without memory for it the user gets no frame, and gives up in time
+    struct CODEC2 *codec2 = codec2_create(CODEC2_MODE_3200);
+    if (codec2 != NULL) {
+        codecPipe_run(codecPipe, convertFrame, codec2, &reqStop);
+        codec2_destroy(codec2);
+    } else {
+        trace_event("c2 pipe: no memory");
+    }
+
+    memprof_finishThread();
+    return NULL;
+}
+
 static bool startThread(const pathId path, void *(*func)(void *),
                         codecFrameTap tap)
 {
@@ -412,6 +462,10 @@ static bool startThread(const pathId path, void *(*func)(void *),
     // Handle access contention when starting the codec thread to ensure that
     // only one call at a time can effectively start the thread.
     pthread_mutex_lock(&init_mutex);
+    if (codecPipe != NULL) {
+        pthread_mutex_unlock(&init_mutex);
+        return false;
+    }
     if (running) {
         // Same path as before, path open, codec already running: all good.
         if (path == audioPath) {
@@ -436,6 +490,11 @@ static bool startThread(const pathId path, void *(*func)(void *),
     encodeTap = tap;
     pthread_mutex_unlock(&init_mutex);
 
+    return createThread(func);
+}
+
+static bool createThread(void *(*func)(void *))
+{
     readPos = 0;
     writePos = 0;
     numElements = 0;
@@ -472,6 +531,7 @@ static void stopThread()
     reqStop = true;
     pthread_join(codecThread, NULL);
     running = false;
+    codecPipe = NULL;
 
 #ifdef __ZEPHYR__
     void *addr;

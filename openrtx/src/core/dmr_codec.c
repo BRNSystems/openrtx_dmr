@@ -43,8 +43,10 @@ static pathId audioPath;
 static bool running;
 static bool started; // Thread created and not yet joined
 static bool reqStop;
+static const struct codecPipe *codecPipe; // Pipe running, or NULL
 static pthread_t codecThread;
 static pthread_mutex_t queueMutex = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t controlMutex = PTHREAD_MUTEX_INITIALIZER;
 
 static uint8_t queue[QUEUE_FRAMES][DMR_VOICE_FRAME_BYTES];
 static size_t readPos;
@@ -263,18 +265,51 @@ static void *decodeFunc(void *arg)
     return NULL;
 }
 
-static int startThread(const pathId path, void *(*func)(void *))
+static void convertFrame(void *codec, void *in, void *out)
+{
+    const struct vocoder_ops *ops = codec;
+
+    if (codecPipe->decode)
+        ops->decode(in, out);
+    else
+        ops->encode(in, out);
+}
+
+static void *pipeFunc(void *arg)
+{
+    (void)arg;
+    memprof_registerThread("ambe pipe");
+
+    vocoder->reset(); // On this thread, as in encodeFunc()
+    codecPipe_run(codecPipe, convertFrame, (void *)vocoder, &reqStop);
+
+    memprof_finishThread();
+    return NULL;
+}
+
+/*
+ * With controlMutex held: only one thread may join the codec's.
+ */
+static void stopLocked(void)
+{
+    if (started == false)
+        return;
+
+    reqStop = true;
+    pthread_join(codecThread, NULL);
+    started = false;
+    running = false;
+    codecPipe = NULL;
+}
+
+/*
+ * With controlMutex held.
+ */
+static int createThread(void *(*func)(void *))
 {
     pthread_attr_t attr;
     struct sched_param param;
 
-    if (audioPath_getStatus(path) != PATH_OPEN)
-        return -EINVAL;
-
-    if (started)
-        dmrCodec_stop();
-
-    audioPath = path;
     readPos = 0;
     writePos = 0;
     numFrames = 0;
@@ -293,6 +328,20 @@ static int startThread(const pathId path, void *(*func)(void *))
 
     started = true;
     return 0;
+}
+
+static int startThread(const pathId path, void *(*func)(void *))
+{
+    if (audioPath_getStatus(path) != PATH_OPEN)
+        return -EINVAL;
+
+    pthread_mutex_lock(&controlMutex);
+    stopLocked();
+    audioPath = path;
+    const int ret = createThread(func);
+    pthread_mutex_unlock(&controlMutex);
+
+    return ret;
 }
 
 int dmrCodec_init(const struct vocoder_ops *ops)
@@ -324,15 +373,35 @@ int dmrCodec_startDecode(const pathId path)
     return startThread(path, decodeFunc);
 }
 
+int dmrCodec_startPipe(const struct codecPipe *pipe)
+{
+    if (vocoder == NULL)
+        return -EPERM;
+
+    pthread_mutex_lock(&controlMutex);
+    stopLocked();
+    codecPipe = pipe;
+    const int ret = createThread(pipeFunc);
+    if (ret < 0)
+        codecPipe = NULL;
+    pthread_mutex_unlock(&controlMutex);
+
+    return ret;
+}
+
+void dmrCodec_stopPipe(void)
+{
+    pthread_mutex_lock(&controlMutex);
+    if (codecPipe != NULL)
+        stopLocked();
+    pthread_mutex_unlock(&controlMutex);
+}
+
 void dmrCodec_stop(void)
 {
-    if (started == false)
-        return;
-
-    reqStop = true;
-    pthread_join(codecThread, NULL);
-    started = false;
-    running = false;
+    pthread_mutex_lock(&controlMutex);
+    stopLocked();
+    pthread_mutex_unlock(&controlMutex);
 }
 
 bool dmrCodec_running(void)

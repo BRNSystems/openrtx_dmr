@@ -6,6 +6,7 @@
 
 #include "core/recorder.h"
 #include "core/audio_codec.h"
+#include "core/codec_pipe.h"
 #include "core/audio_path.h"
 #include "core/datetime.h"
 #include "core/audio_stream.h"
@@ -47,6 +48,9 @@
 #define SEND_RING_FRAMES 64 ///< Codec frames of a file read ahead to send.
 #define SEND_WAV_FRAMES 12  ///< WAV frames read ahead, 240 ms, FM.
 #define SEND_FRAME_MAX 9    ///< Largest codec frame sent: AMBE+2.
+#define SEND_OUT_FRAMES 16  ///< Encoded frames converted ahead, 320 ms.
+#define SEND_OUT_BLOCKS 6   ///< Decoded blocks converted ahead, 120 ms.
+#define SEND_PIPE_AHEAD 4   ///< File frames 20 ms of any WAV needs, at most.
 #define SEND_STALL_MS 1500  ///< A send no OpMode takes from is stopped.
 #define PLAY_STAGE_BLOCKS 2 ///< ADPCM blocks a 20 ms stream block needs.
 #define PLAY_DRAIN_BLOCKS 3 ///< Silence blocks to drain double-buffered output.
@@ -117,6 +121,24 @@ struct send {
     bool eof;            ///< All frames read.
 };
 
+/**
+ * A send whose file is not what the mode transmits: a codec converts it
+ * (core/codec_pipe.h), a WAV to the frames of a digital mode, or frames to
+ * samples for FM. The codec thread reads the ring of struct send and writes
+ * this one, which the rtx or the audio loop thread takes. Under mutex.
+ */
+struct sendPipe {
+    uint8_t *ring;   ///< Converted, on the heap while sending, or NULL.
+    size_t unitSize; ///< Bytes of a frame or block of samples.
+    uint8_t slots;   ///< What the ring holds.
+    uint8_t head;    ///< Next one taken.
+    uint8_t count;   ///< In the ring.
+    uint8_t vocoder; ///< enum vocoder started, VOC_NONE before.
+    bool ownDmrInit; ///< The DMR codec is ours.
+    bool wanted;     ///< The OpMode transmits: the codec may start.
+    bool eof;        ///< Everything converted.
+};
+
 struct adpcmCapture {
     struct imaAdpcm encoder;
     struct recCall call;
@@ -134,6 +156,7 @@ struct recorder {
     struct fsFile *file;          ///< File being written.
     struct playback play;         ///< Playback.
     struct send send;             ///< Sending, send.file not NULL.
+    struct sendPipe pipe;         ///< Its conversion, pipe.ring not NULL.
     struct recQueue queue;        ///< Frames to write.
     struct recorderStatus status; ///< Status, under mutex.
     struct recHeader hdr;         ///< Header of the file written.
@@ -183,6 +206,9 @@ static const uint16_t hangMs[REC_HANGS] = { 1000, 2000, 5000, 10000 };
 static const uint16_t minFreeKb[REC_MIN_FREES] = { 64, 256, 1024, 4096 };
 
 static void finishAdpcm(struct adpcmCapture *capture);
+static bool sendOver(const struct send *sd);
+static void startPipe(struct send *sd);
+static void stopPipe(void);
 
 uint32_t recorder_commitMs(const uint8_t index)
 {
@@ -1590,16 +1616,26 @@ static uint8_t sendFormat(const uint8_t opMode)
 }
 
 /*
- * Can a recording of this format be sent in this mode: as it is in M17 and
- * DMR, a WAV file through the MCU in FM.
+ * Can a recording of this format be sent in this mode: a WAV file in all of
+ * them, an encoded one in the mode of its codec or, through the MCU, in FM.
  */
 static bool sendAccepts(const uint8_t format, const uint8_t opMode)
 {
 #ifdef CONFIG_FM_TX_MCU
     if (opMode == OPMODE_FM)
-        return recFile_isWav(format);
+        return vocoderFor(format, opMode) != VOC_NONE;
 #endif
-    return (format != REC_FORMAT_NONE) && (format == sendFormat(opMode));
+    const uint8_t sent = sendFormat(opMode);
+    return (sent != REC_FORMAT_NONE)
+        && ((format == sent) || recFile_isWav(format));
+}
+
+/*
+ * Whether a codec converts a file of this format to send it in this mode.
+ */
+static bool sendConverts(const uint8_t format, const uint8_t opMode)
+{
+    return (opMode == OPMODE_FM) != recFile_isWav(format);
 }
 
 static bool modeSends(const uint8_t opMode)
@@ -1615,8 +1651,15 @@ static void endSend(void)
 {
     struct send *sd = &rec->send;
 
+    // Its codec thread reads what is freed below
+    pthread_mutex_lock(&rec->vocMutex);
+    stopPipe();
+    pthread_mutex_unlock(&rec->vocMutex);
+
     pthread_mutex_lock(&rec->mutex);
     rec->sending = false;
+    uint8_t *converted = rec->pipe.ring;
+    memset(&rec->pipe, 0, sizeof(rec->pipe));
     sd->count = 0;
     uint8_t *ring = sd->ring;
     struct audioDecimator *dec = sd->dec;
@@ -1624,6 +1667,7 @@ static void endSend(void)
     sd->dec = NULL;
     pthread_mutex_unlock(&rec->mutex);
     free(ring);
+    free(converted);
     audioDecimator_destroy(dec);
 
     if (sd->file == NULL)
@@ -1674,6 +1718,29 @@ static void fillSendRing(struct send *sd)
     }
 }
 
+/*
+ * The ring of what a codec makes of the file, if one is needed.
+ */
+static bool preparePipe(const uint8_t format)
+{
+    struct sendPipe *pp = &rec->pipe;
+    const uint8_t opMode = rec->opMode;
+
+    if (!sendConverts(format, opMode))
+        return true;
+
+    if (opMode == OPMODE_FM) {
+        pp->unitSize = REC_FRAME_SAMPLES * sizeof(int16_t);
+        pp->slots = SEND_OUT_BLOCKS;
+    } else {
+        pp->unitSize = recFile_frameSize(sendFormat(opMode));
+        pp->slots = SEND_OUT_FRAMES;
+    }
+
+    pp->ring = malloc(pp->slots * pp->unitSize);
+    return pp->ring != NULL;
+}
+
 static void startSend(const char *path)
 {
     struct send *sd = &rec->send;
@@ -1698,9 +1765,8 @@ static void startSend(const char *path)
             sd->ring = NULL;
         }
     }
-    if (sd->ring == NULL) {
-        fs_close(sd->file);
-        sd->file = NULL;
+    if ((sd->ring == NULL) || !preparePipe(hdr.format)) {
+        endSend();
         return;
     }
 
@@ -1735,7 +1801,8 @@ static void stepSend(const long long now)
     rec->sendReq[0] = '\0';
     const bool stopped = (sd->file != NULL) && !rec->sending;
     const long long lastTake = sd->lastTake;
-    const size_t queued = sd->count;
+    const bool over = sendOver(sd);
+    const bool convert = rec->pipe.wanted;
     pthread_mutex_unlock(&rec->mutex);
 
     if (stopped)
@@ -1749,7 +1816,6 @@ static void stepSend(const long long now)
     if (sd->file == NULL)
         return;
 
-    const bool over = sd->eof && (queued == 0);
     const bool stall = (now - lastTake) > SEND_STALL_MS;
     const bool wrongMode = !modeSends(rec->opMode);
     if (over || stall || wrongMode || platform_getPttStatus()) {
@@ -1758,6 +1824,8 @@ static void stepSend(const long long now)
     }
 
     fillSendRing(sd);
+    if (convert)
+        startPipe(sd);
 }
 
 /*
@@ -1885,6 +1953,7 @@ static void releaseVocoders(void)
     stopEncoder();
     if (p->vocoder != VOC_NONE)
         stopVocoder(p);
+    stopPipe();
     pthread_mutex_unlock(&rec->vocMutex);
 }
 
@@ -1916,9 +1985,10 @@ void recorder_modeChange(const uint8_t opMode)
 
     recorder_releaseVocoders();
 
-    // A file holds one mode
+    // A file holds one mode, and a send is of one
     pthread_mutex_lock(&rec->mutex);
     recQueue_end(&rec->queue);
+    rec->sending = false;
     pthread_mutex_unlock(&rec->mutex);
 }
 
@@ -2091,24 +2161,31 @@ bool recorder_sending(void)
     return (rec != NULL) && rec->sending;
 }
 
-int recorder_txPeek(uint8_t *frame, const size_t len)
+/*
+ * With mutex held: all of the file was taken, or converted and taken.
+ */
+static bool sendOver(const struct send *sd)
 {
+    if (rec->pipe.ring != NULL)
+        return rec->pipe.eof && (rec->pipe.count == 0);
+
+    return sd->eof && (sd->count == 0);
+}
+
+/*
+ * The next frame of the file, left in the ring: 0, -EAGAIN if the file is
+ * not read that far yet, -ENODATA at its end.
+ */
+static int peekFile(uint8_t *frame, const size_t len)
+{
+    struct send *sd = &rec->send;
     int ret = 0;
 
-    if (rec == NULL)
-        return -ENODATA;
-
     pthread_mutex_lock(&rec->mutex);
-    struct send *sd = &rec->send;
     if (!rec->sending || (len != sd->frameSize)) {
         ret = -ENODATA;
-    } else if ((sd->count == 0) && sd->eof) {
-        // Over now, so the OpMode does not key up again before the
-        // recorder thread closes the file
-        rec->sending = false;
-        ret = -ENODATA;
     } else if (sd->count == 0) {
-        ret = -EAGAIN;
+        ret = sd->eof ? -ENODATA : -EAGAIN;
     } else {
         memcpy(frame, sd->ring + (sd->head * sd->frameSize), len);
         sd->lastTake = getTick();
@@ -2116,6 +2193,81 @@ int recorder_txPeek(uint8_t *frame, const size_t len)
     pthread_mutex_unlock(&rec->mutex);
 
     return ret;
+}
+
+static void dropFile(void)
+{
+    struct send *sd = &rec->send;
+
+    pthread_mutex_lock(&rec->mutex);
+    if (sd->count > 0) {
+        sd->head = (sd->head + 1) % sd->slots;
+        sd->count--;
+        if (sd->format != REC_FORMAT_ADPCM)
+            countFrame(sd->rate);
+    }
+    pthread_mutex_unlock(&rec->mutex);
+}
+
+/*
+ * The next converted frame or block, left in the ring, as peekFile(). The
+ * codec starts at the first call: only now is the vocoder the OpMode's TX's.
+ */
+static int peekConverted(void *out, const size_t len)
+{
+    struct sendPipe *pp = &rec->pipe;
+    int ret = 0;
+
+    pthread_mutex_lock(&rec->mutex);
+    pp->wanted = true;
+    if (!rec->sending || (pp->ring == NULL) || (len != pp->unitSize)) {
+        ret = -ENODATA;
+    } else if (pp->count == 0) {
+        ret = pp->eof ? -ENODATA : -EAGAIN;
+    } else {
+        memcpy(out, pp->ring + (pp->head * pp->unitSize), len);
+        rec->send.lastTake = getTick();
+    }
+    pthread_mutex_unlock(&rec->mutex);
+
+    return ret;
+}
+
+static void dropConverted(void)
+{
+    struct sendPipe *pp = &rec->pipe;
+
+    pthread_mutex_lock(&rec->mutex);
+    if (pp->count > 0) {
+        pp->head = (pp->head + 1) % pp->slots;
+        pp->count--;
+    }
+    pthread_mutex_unlock(&rec->mutex);
+}
+
+/*
+ * Over now, so the OpMode does not key up again before the recorder thread
+ * closes the file.
+ */
+static int sendResult(const int ret)
+{
+    if (ret == -ENODATA) {
+        pthread_mutex_lock(&rec->mutex);
+        rec->sending = false;
+        pthread_mutex_unlock(&rec->mutex);
+    }
+
+    return ret;
+}
+
+int recorder_txPeek(uint8_t *frame, const size_t len)
+{
+    if (rec == NULL)
+        return -ENODATA;
+
+    // Set before sending is, and kept while it is
+    return sendResult((rec->pipe.ring != NULL) ? peekConverted(frame, len) :
+                                                 peekFile(frame, len));
 }
 
 /*
@@ -2138,15 +2290,15 @@ static void decimateFrame(int16_t *wide, int16_t *out)
  */
 static int takeSendFrame(uint8_t *frame, const size_t len)
 {
-    const int ret = recorder_txPeek(frame, len);
+    const int ret = peekFile(frame, len);
 
     if (ret == 0)
-        recorder_txDrop();
+        dropFile();
     return ret;
 }
 
 /*
- * The next 160 samples of the WAV sent, as recorder_txPeek() returns. An
+ * The next 160 samples of the WAV sent, as peekFile() returns. An
  * ADPCM block is no frame of 160 samples: it is decoded as a stream.
  */
 static int sendSamples(const uint8_t format, int16_t *out)
@@ -2164,12 +2316,9 @@ static int sendSamples(const uint8_t format, int16_t *out)
     struct imaAdpcm *dec = &rec->send.adpcm;
     if (rec->send.samplesLeft == 0) {
         if (rec->send.adpcmLoaded) {
-            recorder_txDrop();
+            dropFile();
             rec->send.adpcmLoaded = false;
         }
-        pthread_mutex_lock(&rec->mutex);
-        rec->sending = false;
-        pthread_mutex_unlock(&rec->mutex);
         return -ENODATA;
     }
 
@@ -2177,10 +2326,10 @@ static int sendSamples(const uint8_t format, int16_t *out)
     while (done < REC_FRAME_SAMPLES) {
         if (imaAdpcm_blockEnd(dec)) {
             if (rec->send.adpcmLoaded) {
-                recorder_txDrop();
+                dropFile();
                 rec->send.adpcmLoaded = false;
             }
-            const int ret = recorder_txPeek(frame, len);
+            const int ret = peekFile(frame, len);
             if ((ret < 0) && (done == 0))
                 return ret;
             if (ret < 0) {
@@ -2210,34 +2359,54 @@ static int sendSamples(const uint8_t format, int16_t *out)
     return 0;
 }
 
-bool recorder_fmTxSamples(int16_t *samples, size_t count)
+/*
+ * The next block at 8 kHz of the WAV sent: 0, or -ENODATA at its end. What
+ * is not read yet is silence.
+ */
+static int fileBlock(int16_t *samples)
 {
-    if ((rec == NULL) || (count != REC_FRAME_SAMPLES))
-        return false;
-
     int16_t *wide = rec->send.wide;
     // Set before sending is, and kept while it is. A block of 160 samples
     // at 8 kHz is one frame, or two of a 16 kHz file.
     const uint8_t format = rec->send.format;
     const bool isWide = (rec->send.rate == REC_RATE_16K);
+    const size_t half = REC_FRAME_SAMPLES / 2;
     const size_t parts = isWide ? 2 : 1;
 
     for (size_t k = 0; k < parts; k++) {
-        int16_t *dst = samples + (k * (REC_FRAME_SAMPLES / 2));
+        int16_t *dst = samples + (k * half);
         const int ret = sendSamples(format, isWide ? wide : samples);
         if ((ret == -EAGAIN) || ((ret < 0) && (k > 0))) {
             memset(dst, 0,
-                   (count - (k * (REC_FRAME_SAMPLES / 2))) * sizeof(int16_t));
-            return true;
+                   (REC_FRAME_SAMPLES - (k * half)) * sizeof(int16_t));
+            return 0;
         }
         if (ret < 0)
-            return false;
+            return ret;
 
         if (isWide)
             decimateFrame(wide, dst);
     }
 
-    return true;
+    return 0;
+}
+
+bool recorder_fmTxSamples(int16_t *samples, size_t count)
+{
+    if ((rec == NULL) || (count != REC_FRAME_SAMPLES))
+        return false;
+
+    if (rec->pipe.ring == NULL)
+        return sendResult(fileBlock(samples)) == 0;
+
+    const size_t bytes = count * sizeof(*samples);
+    const int ret = sendResult(peekConverted(samples, bytes));
+    if (ret == 0)
+        dropConverted();
+    else
+        memset(samples, 0, bytes);
+
+    return ret != -ENODATA;
 }
 
 void recorder_txDrop(void)
@@ -2245,15 +2414,148 @@ void recorder_txDrop(void)
     if (rec == NULL)
         return;
 
-    pthread_mutex_lock(&rec->mutex);
+    if (rec->pipe.ring != NULL)
+        dropConverted();
+    else
+        dropFile();
+}
+
+/*
+ * The input of the codec, on its thread: a block of the WAV, once there is
+ * enough of it for a whole one, or a frame of an encoded file.
+ */
+static int readPipe(void *in)
+{
     struct send *sd = &rec->send;
-    if (sd->count > 0) {
-        sd->head = (sd->head + 1) % sd->slots;
-        sd->count--;
-        if (sd->format != REC_FORMAT_ADPCM)
-            countFrame(sd->rate);
+    int ret = 0;
+
+    if (recFile_isWav(sd->format)) {
+        pthread_mutex_lock(&rec->mutex);
+        const bool ready = sd->eof || (sd->count >= SEND_PIPE_AHEAD);
+        pthread_mutex_unlock(&rec->mutex);
+        ret = ready ? fileBlock(in) : -EAGAIN;
+    } else {
+        ret = takeSendFrame(in, sd->frameSize);
+    }
+
+    if (ret == -ENODATA) {
+        pthread_mutex_lock(&rec->mutex);
+        rec->pipe.eof = true;
+        pthread_mutex_unlock(&rec->mutex);
+    }
+
+    return ret;
+}
+
+/*
+ * The output of the codec, on its thread.
+ */
+static bool writePipe(const void *out)
+{
+    struct sendPipe *pp = &rec->pipe;
+
+    pthread_mutex_lock(&rec->mutex);
+    const bool room = pp->count < pp->slots;
+    if (room) {
+        const size_t slot = (pp->head + pp->count) % pp->slots;
+        memcpy(pp->ring + (slot * pp->unitSize), out, pp->unitSize);
+        pp->count++;
     }
     pthread_mutex_unlock(&rec->mutex);
+
+    return room;
+}
+
+static const struct codecPipe encodePipe = {
+    .read = readPipe,
+    .write = writePipe,
+    .decode = false,
+};
+
+static const struct codecPipe decodePipe = {
+    .read = readPipe,
+    .write = writePipe,
+    .decode = true,
+};
+
+/*
+ * With vocMutex held: the codec of the pipe, M17's or the DMR OpMode's, or
+ * in FM one of our own.
+ */
+static bool startPipeCodec(const struct send *sd)
+{
+    struct sendPipe *pp = &rec->pipe;
+    const bool fm = (rec->opMode == OPMODE_FM);
+    const struct codecPipe *pipe = fm ? &decodePipe : &encodePipe;
+    const uint8_t format = fm ? sd->format : REC_FORMAT_NONE;
+
+    if ((rec->opMode == OPMODE_M17) || (format == REC_FORMAT_CODEC2)) {
+        codec_init();
+        if (codec_startPipe(pipe)) {
+            pp->vocoder = VOC_CODEC2;
+            return true;
+        }
+        codec_terminate();
+        return false;
+    }
+
+#ifdef CONFIG_DMR
+    if (fm && (dmrCodec_init(&ambe_ops) < 0))
+        return false;
+    pp->ownDmrInit = fm;
+    if (dmrCodec_startPipe(pipe) == 0) {
+        pp->vocoder = VOC_DMR;
+        return true;
+    }
+    if (fm)
+        dmrCodec_terminate();
+    pp->ownDmrInit = false;
+#endif
+
+    return false;
+}
+
+/*
+ * Start converting, once: a codec that does not start ends the send.
+ */
+static void startPipe(struct send *sd)
+{
+    bool ok = true;
+
+    pthread_mutex_lock(&rec->vocMutex);
+    if ((rec->pipe.vocoder == VOC_NONE) && !platform_getPttStatus()) {
+        // What it recorded ended with the reception
+        stopEncoder();
+        ok = startPipeCodec(sd);
+        trace_event("rec pipe: %d", (int)ok);
+    }
+    pthread_mutex_unlock(&rec->vocMutex);
+
+    if (!ok)
+        endSend();
+}
+
+/*
+ * With vocMutex held.
+ */
+static void stopPipe(void)
+{
+    struct sendPipe *pp = &rec->pipe;
+
+    if (pp->vocoder == VOC_CODEC2) {
+        codec_stopPipe();
+        codec_terminate();
+    }
+#ifdef CONFIG_DMR
+    if (pp->vocoder == VOC_DMR) {
+        dmrCodec_stopPipe();
+        if (pp->ownDmrInit)
+            dmrCodec_terminate();
+    }
+#endif
+
+    pp->vocoder = VOC_NONE;
+    pp->ownDmrInit = false;
 }
 
 static int requestPlay(const char *path)
