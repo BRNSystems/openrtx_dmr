@@ -455,7 +455,11 @@ New/Edit Channel
 |           ID, # deletes a digit; Enter adds), 9 remove, * move up,
 |           # move down, Enter save the list, Esc leave it as it was
 |-- M17: RX CAN, TX CAN, Contact (0 = None)
-|-- Scan list
+|-- Scan list (0 = none)
+|   `-- Scan channels: the channels of that list (32 at most)
+|       `-- 1 add after the selected one (Up/Down choose, Enter adds),
+|           9 remove, * move up, # move down, Enter save the list,
+|           Esc leave it as it was
 `-- Save
 New/Edit Contact
 |-- Name, Mode (DMR / M17)
@@ -486,8 +490,8 @@ channel with its number and is written apart from the channel; lists of the
 TYT codeplug in the flash (no volume) are read only.
 
 Not editable yet: channel description and location; M17 mode, encryption and
-GPS (stored, but nothing uses them); scan lists themselves (the scan does not
-use them); the codeplug header. A zone has one channel list: side B selects
+GPS (stored, but nothing uses them); the codeplug header. A scan list, like an RX
+group list, belongs to every channel with its number. A zone has one channel list: side B selects
 its own zone. The TYT codeplug stores DMR contacts only and no M17 channels.
 Deleting a contact leaves the channels that use it pointing at the empty slot.
 

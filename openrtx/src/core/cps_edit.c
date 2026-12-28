@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "core/cps_edit.h"
+#include "core/scan_list.h"
 #include "interfaces/cps_io.h"
 
 #define HZ_PER_MHZ 1000000U ///< Hz in a MHz.
@@ -431,6 +432,8 @@ int cpsEdit_delete(const uint8_t kind, const uint16_t pos)
             ret = cps_writeChannel(ch, pos);
             if (ret == 0)
                 ret = dropFromZones(pos);
+            if (ret == 0)
+                ret = scanList_dropChannel(pos);
             break;
         }
 

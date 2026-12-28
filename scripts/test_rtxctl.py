@@ -745,6 +745,27 @@ class Scan(unittest.TestCase):
     def test_mhz_to_hz(self):
         self.assertEqual(rtxctl.mhz_to_hz(433.0125), 433012500)
 
+    def test_scan_lists_round_trip(self):
+        lists = [[], [5, 1, 65535], list(range(1, 33))]
+        data = rtxctl.build_scan_lists(lists)
+        self.assertEqual(len(data), 3 * 64)
+        self.assertEqual(data[64:72], struct.pack("<4H", 5, 1, 65535, 0))
+        self.assertEqual(rtxctl.parse_scan_lists(data), lists)
+        for bad in ([0], [65536], list(range(1, 34))):
+            with self.assertRaises(rtxctl.LinkError):
+                rtxctl.build_scan_lists([bad])
+
+    def test_scan_list_written(self):
+        radio = FakeFsRadio()
+        args = rtxctl.build_parser().parse_args(
+            ["scan", "list", "2", "3", "1"])
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            args.func(radio, args)
+        self.assertEqual(out.getvalue(), "scan list 2: 3 1\n")
+        self.assertEqual(
+            rtxctl.parse_scan_lists(bytes(radio.files[rtxctl.SCAN_LISTS])),
+            [[], [3, 1]])
+
 
 class Status(unittest.TestCase):
     def test_old_firmware_has_no_rssi_fields(self):

@@ -511,6 +511,7 @@ const char *settings_radio_items[] =
     "Listen M17",
     "Listen YSF",
     "Scan delete",
+    "Scan list",
 #endif
 #ifdef CONFIG_DUAL_WATCH
     "Dual watch",
@@ -814,6 +815,7 @@ static const uint8_t radioScanItems[] = {
     R_SCAN_LISTEN_M17,
     R_SCAN_LISTEN_YSF,
     R_SCAN_DELETE,
+    R_SCAN_LIST,
 };
 #endif
 
@@ -6105,7 +6107,8 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         case R_SCAN_LISTEN_DMR:
                         case R_SCAN_LISTEN_M17:
                         case R_SCAN_LISTEN_YSF:
-                        case R_SCAN_DELETE: {
+                        case R_SCAN_DELETE:
+                        case R_SCAN_LIST: {
                             const freq_t vfo =
                                 (ui_state.last_main_state == MAIN_MEM)
                                     ? state.vfo_channel.rx_frequency

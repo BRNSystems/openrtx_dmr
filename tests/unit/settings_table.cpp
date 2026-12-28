@@ -250,6 +250,7 @@ static const char *const NAMES[] = {
     "usb_vox_hang",
     "scan_delete",
     "scope_capture",
+    "scan_list_off",
 };
 
 static bool isNumber(const struct settingInfo *info)

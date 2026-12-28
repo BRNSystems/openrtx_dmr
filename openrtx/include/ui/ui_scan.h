@@ -19,7 +19,7 @@ extern "C" {
 /**
  * Channel scan of the default UI (docs/specs/scan.md), on top of
  * core/scan.h. On the VFO screen it scans the VFO edges, on the MEM screen
- * the current bank or all channels. The UI applies each channel to
+ * the scan list of the channel, else the current bank or all channels. The UI applies each channel to
  * state.channel and asks for an rtx sync; it never calls the radio. All
  * functions run in the UI thread with the state mutex held.
  */
@@ -43,7 +43,8 @@ enum uiScanSetting {
     UI_SCAN_LISTEN_DMR,
     UI_SCAN_LISTEN_M17,
     UI_SCAN_LISTEN_YSF,
-    UI_SCAN_DELETE,           ///< How long a delete lasts, enum scanDelete.
+    UI_SCAN_DELETE, ///< How long a delete lasts, enum scanDelete.
+    UI_SCAN_LIST,   ///< Use the scan list of the channel.
 };
 
 /**

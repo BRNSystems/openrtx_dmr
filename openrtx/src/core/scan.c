@@ -361,6 +361,7 @@ void scan_checkSettings(settings_t *settings)
         settings->scanPtt = SCAN_PTT_JUMP;
         settings->scanPriorityOnStop = 1;
         settings->scanDelete = SCAN_DELETE_SCAN;
+        settings->scanListOff = 0;
     }
 
     if ((settings->scanGuard < SCAN_GUARD_MIN_MS / SCAN_TIME_UNIT_MS)
