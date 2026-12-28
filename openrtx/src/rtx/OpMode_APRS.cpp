@@ -347,22 +347,8 @@ void OpMode_APRS::updateRx(rtxStatus_t *const status)
 }
 
 /**
- * Copy the printable characters of a comment, at most capacity - 1.
- */
-static void copyComment(char *output, const size_t capacity,
-                        const uint8_t *text, const size_t length)
-{
-    size_t used = 0U;
-    for (size_t i = 0U; (i < length) && (used + 1U < capacity); i++) {
-        if ((text[i] >= ' ') && (text[i] <= '~'))
-            output[used++] = (char)text[i];
-    }
-    output[used] = '\0';
-}
-
-/**
  * Comment of a Mic-E report: its message, the speed and course when moving,
- * then its status text.
+ * then its telemetry or its status text.
  */
 static void miceComment(char *output, const size_t capacity,
                         const struct aprs_mice *report)
@@ -378,8 +364,14 @@ static void miceComment(char *output, const size_t capacity,
 
     if ((used < 0) || ((size_t)used >= capacity))
         return;
-    copyComment(output + used, capacity - (size_t)used, report->comment,
-                report->comment_length);
+
+    char *rest = output + used;
+    const size_t left = capacity - (size_t)used;
+    if (report->telemetry.channels != 0U)
+        aprs_format_telemetry(&report->telemetry, rest, left);
+    else
+        aprs_format_comment(report->comment, report->comment_length, rest,
+                            left);
 }
 
 void OpMode_APRS::reportStation(rtxStatus_t *const status,
@@ -416,7 +408,8 @@ void OpMode_APRS::reportStation(rtxStatus_t *const status,
     else if (aprs_decode_status(information, length, &text, &textLength) != 0)
         textLength = 0U;
 
-    copyComment(heard->comment, sizeof(heard->comment), text, textLength);
+    aprs_format_comment(text, textLength, heard->comment,
+                        sizeof(heard->comment));
     status->aprsHeardGeneration++;
 }
 
