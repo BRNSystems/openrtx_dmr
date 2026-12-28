@@ -63,7 +63,7 @@ static void writeText(const char *path, const std::string &text)
     REQUIRE(fs_close(f) == 0);
 }
 
-static int parse(const char *text, struct ook_remote_profile *preset)
+static int parse(const char *text, struct ookPreset *preset)
 {
     char line[OOK_PRESETS_LINE_SIZE];
 
@@ -74,27 +74,34 @@ static int parse(const char *text, struct ook_remote_profile *preset)
 
 TEST_CASE("OOK preset lines parse", "[ook][presets]")
 {
-    struct ook_remote_profile p;
+    struct ookPreset p;
 
     REQUIRE(parse("Gate,EV1527,0x12345,3,0,350,5", &p) == 0);
-    REQUIRE(strcmp(p.name, "Gate") == 0);
-    REQUIRE(p.protocol == OOK_PROTOCOL_EV1527);
-    REQUIRE(p.code == 0x12345U);
-    REQUIRE(p.argument == 3U);
-    REQUIRE(p.pulse_us == 350U);
-    REQUIRE(p.repeats == 5U);
-    REQUIRE(p.configured);
+    REQUIRE(strcmp(p.remote.name, "Gate") == 0);
+    REQUIRE(p.remote.protocol == OOK_PROTOCOL_EV1527);
+    REQUIRE(p.remote.code == 0x12345U);
+    REQUIRE(p.remote.argument == 3U);
+    REQUIRE(p.remote.pulse_us == 350U);
+    REQUIRE(p.remote.repeats == 5U);
+    REQUIRE(p.remote.configured);
 
     REQUIRE(parse("Shed,pt2262,0F1F,,,300,8", &p) == 0);
-    REQUIRE(p.protocol == OOK_PROTOCOL_PT2262);
-    REQUIRE(p.argument == 4U);
+    REQUIRE(p.remote.protocol == OOK_PROTOCOL_PT2262);
+    REQUIRE(p.remote.argument == 4U);
     char trits[16];
-    ook_tritsToString(trits, sizeof(trits), p.code, p.argument);
+    ook_tritsToString(trits, sizeof(trits), p.remote.code, p.remote.argument);
     REQUIRE(strcmp(trits, "0F1F") == 0);
 
     REQUIRE(parse("\"Door, back\",2,1234,24,1,400,3", &p) == 0);
-    REQUIRE(strcmp(p.name, "Door, back") == 0);
-    REQUIRE(p.protocol == OOK_PROTOCOL_RCSWITCH);
+    REQUIRE(strcmp(p.remote.name, "Door, back") == 0);
+    REQUIRE(p.remote.protocol == OOK_PROTOCOL_RCSWITCH);
+
+    // The frequency is optional
+    REQUIRE(p.frequency == 0);
+    REQUIRE(parse("Gate,EV1527,1,3,0,350,5,", &p) == 0);
+    REQUIRE(p.frequency == 0);
+    REQUIRE(parse("Gate,EV1527,1,3,0,350,5,433920000", &p) == 0);
+    REQUIRE(p.frequency == 433920000);
 
     REQUIRE(parse("", &p) == 1);
     REQUIRE(parse("# a comment", &p) == 1);
@@ -104,7 +111,7 @@ TEST_CASE("OOK preset lines parse", "[ook][presets]")
 
 TEST_CASE("Bad OOK preset lines are refused", "[ook][presets]")
 {
-    struct ook_remote_profile p;
+    struct ookPreset p;
 
     REQUIRE(parse("Gate,Foo,1,3,0,350,5", &p) == -EINVAL);
     REQUIRE(parse(",EV1527,1,3,0,350,5", &p) == -EINVAL);
@@ -115,6 +122,9 @@ TEST_CASE("Bad OOK preset lines are refused", "[ook][presets]")
     REQUIRE(parse("Gate,EV1527,0x200000,3,0,350,5", &p) == -EINVAL);
     REQUIRE(parse("Gate,EV1527,12a,3,0,350,5", &p) == -EINVAL);
     REQUIRE(parse("Shed,PT2262,0F3,,,300,8", &p) == -EINVAL);
+    // Outside the bands of the radio, or not Hz
+    REQUIRE(parse("Gate,EV1527,1,3,0,350,5,315000000", &p) == -EINVAL);
+    REQUIRE(parse("Gate,EV1527,1,3,0,350,5,433.92", &p) == -EINVAL);
     REQUIRE(parse("Gate,\"EV1527,1,3,0,350,5", &p) == -EINVAL);
 }
 
@@ -124,10 +134,11 @@ TEST_CASE("OOK presets format back to the same preset", "[ook][presets]")
         "Gate,EV1527,74565,3,0,350,5",
         "Shed,PT2262,0F1F01,6,0,300,8",
         "\"Door, back\",rc-switch,1234,24,1,400,3",
+        "Gate,EV1527,74565,3,0,350,5,433920000",
     };
 
     for (const char *text : lines) {
-        struct ook_remote_profile p, q;
+        struct ookPreset p, q;
         char line[OOK_PRESETS_LINE_SIZE];
 
         REQUIRE(parse(text, &p) == 0);
@@ -156,18 +167,18 @@ TEST_CASE("OOK presets load, skipping bad lines", "[ook][presets]")
               "Bad,Foo,1,1,1,1,1\n");
     REQUIRE(ookPresets_load(&list, &report) == 0);
     REQUIRE(list.count == 2);
-    REQUIRE(strcmp(list.preset[1].name, "Shed") == 0);
+    REQUIRE(strcmp(list.preset[1].remote.name, "Shed") == 0);
     REQUIRE(report.applied == 2);
     REQUIRE(report.skipped == 2);
     REQUIRE(report.firstBad == 3);
 
-    struct ook_remote_profile extra = list.preset[0];
-    strcpy(extra.name, "Third");
+    struct ookPreset extra = list.preset[0];
+    strcpy(extra.remote.name, "Third");
     REQUIRE(ookPresets_append(&list, &extra) == 0);
     ookPresets_remove(&list, 0);
     REQUIRE(ookPresets_save(&list) == 0);
     REQUIRE(readText(OOK_PRESETS_FILE)
-            == "name,protocol,code,argument,extra,pulse_us,repeats\n"
+            == "name,protocol,code,argument,extra,pulse_us,repeats,freq_hz\n"
                "Shed,PT2262,0F1F,4,0,300,8\n"
                "Third,EV1527,1,3,0,350,5\n");
 
@@ -180,7 +191,7 @@ TEST_CASE("OOK presets load, skipping bad lines", "[ook][presets]")
 TEST_CASE("OOK presets stop at the maximum", "[ook][presets]")
 {
     struct ookPresets list = {};
-    struct ook_remote_profile p;
+    struct ookPreset p;
 
     REQUIRE(parse("Gate,EV1527,1,3,0,350,5", &p) == 0);
     for (size_t i = 0; i < OOK_PRESETS_MAX; i++)
@@ -205,15 +216,15 @@ TEST_CASE("OOK profiles of the settings move to the file once",
     REQUIRE(!s.ook_profiles[1].configured);
     REQUIRE(ookPresets_load(&list, nullptr) == 0);
     REQUIRE(list.count == 1);
-    REQUIRE(strcmp(list.preset[0].name, "Gate") == 0);
-    REQUIRE(list.preset[0].code == 5U);
+    REQUIRE(strcmp(list.preset[0].remote.name, "Gate") == 0);
+    REQUIRE(list.preset[0].remote.code == 5U);
 
     REQUIRE(ookPresets_migrate(&s) == 1);
 
     REQUIRE(ookPresets_activate(0) == 0);
-    struct ook_remote_profile active;
+    struct ookPreset active;
     REQUIRE(ookPresets_getActive(&active));
-    REQUIRE(strcmp(active.name, "Gate") == 0);
+    REQUIRE(strcmp(active.remote.name, "Gate") == 0);
     REQUIRE(ookPresets_activate(1) == 0);
     REQUIRE(!ookPresets_getActive(&active));
     ookPresets_free(&list);

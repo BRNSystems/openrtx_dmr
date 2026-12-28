@@ -591,6 +591,7 @@ const char *ook_profile_edit_items[] =
     "Extra",
     "Pulse us",
     "Repeats",
+    "TX freq",
     "Save Profile",
     "Delete",
 };
@@ -1395,58 +1396,93 @@ static void _ui_toggleVolumeLock(void)
 }
 
 #ifdef CONFIG_OOK
-static const struct ook_remote_profile ookNewPreset = {
-    .name = "",
-    .code = 0U,
-    .pulse_us = 350U,
-    .repeats = 5U,
-    .protocol = OOK_PROTOCOL_EV1527,
-    .argument = 0U,
-    .extra = 0U,
-    .configured = true,
+static const struct ookPreset ookNewPreset = {
+    .remote = {
+        .name = "",
+        .code = 0U,
+        .pulse_us = 350U,
+        .repeats = 5U,
+        .protocol = OOK_PROTOCOL_EV1527,
+        .argument = 0U,
+        .extra = 0U,
+        .configured = true,
+    },
 };
 
 /*
  * Make the selected preset of the list the one PTT sends.
  */
-static void _ui_ookActivate(void)
+static void _ui_ookActivate(bool *sync_rtx)
 {
     const struct ookPresets *list = &ui_state.ook_presets;
     const uint8_t selected = state.settings.ook_selected_profile;
 
     ookPresets_setActive((selected < list->count) ? &list->preset[selected]
                                                   : NULL);
+    // It may have a frequency of its own
+    *sync_rtx = true;
+}
+
+/*
+ * Take the typed frequency, MHz with an optional point; 0 for the channel's.
+ */
+static bool _ui_ookSetFrequency(void)
+{
+    static const struct cpsField field = { .type = CPS_FIELD_FREQ };
+    static const struct cpsBand all = { .min = 0, .max = UINT32_MAX };
+    uint32_t hz;
+
+    if ((cpsEdit_parse(&field, ui_state.new_ook_number, &all, 1, &hz) < 0)
+        || !ookPresets_frequencyValid(hz))
+        return false;
+
+    ui_state.edit_ook_preset.frequency = hz;
+    return true;
+}
+
+/*
+ * Append the decimal point of a frequency being typed, after a digit.
+ */
+static void _ui_ookTypePoint(void)
+{
+    if ((ui_state.last_keypress == 0)
+        || ((ui_state.input_position + 2U) >= sizeof(ui_state.new_ook_number)))
+        return;
+
+    ui_state.input_position++;
+    ui_state.new_ook_number[ui_state.input_position] = '.';
+    vp_announceInputChar('.');
 }
 
 /*
  * Store the preset being edited in the list and the file, and select it.
  */
-static int _ui_ookSave(void)
+static int _ui_ookSave(bool *sync_rtx)
 {
     struct ookPresets *list = &ui_state.ook_presets;
     const uint8_t index = ui_state.edit_ook_profile_index;
 
-    if (!ookPresets_valid(&ui_state.edit_ook_profile))
+    if (!ookPresets_valid(&ui_state.edit_ook_preset))
         return -EINVAL;
 
-    ui_state.edit_ook_profile.configured = true;
+    ui_state.edit_ook_preset.remote.configured = true;
     if (index < list->count) {
-        list->preset[index] = ui_state.edit_ook_profile;
+        list->preset[index] = ui_state.edit_ook_preset;
     } else {
-        const int ret = ookPresets_append(list, &ui_state.edit_ook_profile);
+        const int ret = ookPresets_append(list, &ui_state.edit_ook_preset);
         if (ret < 0)
             return ret;
     }
 
     state.settings.ook_selected_profile = index;
-    _ui_ookActivate();
+    _ui_ookActivate(sync_rtx);
     return ookPresets_save(list);
 }
 
 /*
  * Remove the preset being edited from the list and the file.
  */
-static int _ui_ookDelete(void)
+static int _ui_ookDelete(bool *sync_rtx)
 {
     struct ookPresets *list = &ui_state.ook_presets;
     const uint8_t index = ui_state.edit_ook_profile_index;
@@ -1459,7 +1495,7 @@ static int _ui_ookDelete(void)
         state.settings.ook_selected_profile--;
     else if (state.settings.ook_selected_profile == index)
         state.settings.ook_selected_profile = 0U;
-    _ui_ookActivate();
+    _ui_ookActivate(sync_rtx);
     return ookPresets_save(list);
 }
 #endif
@@ -5259,7 +5295,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             // The presets are read again: the file may
                             // have changed on the computer
                             ookPresets_load(&ui_state.ook_presets, NULL);
-                            _ui_ookActivate();
+                            _ui_ookActivate(sync_rtx);
                             state.ui_screen = SETTINGS_OOK;
                             break;
 #endif
@@ -6459,7 +6495,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         break;
                     }
                     ui_state.edit_ook_profile_index = index;
-                    ui_state.edit_ook_profile =
+                    ui_state.edit_ook_preset =
                         (index < ui_state.ook_presets.count)
                             ? ui_state.ook_presets.preset[index]
                             : ookNewPreset;
@@ -6479,11 +6515,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 if (ui_state.edit_ook_name) {
                     if (msg.keys & KEY_ENTER) {
                         _ui_textInputConfirm(ui_state.new_channel_name);
-                        memset(ui_state.edit_ook_profile.name, 0,
-                               sizeof(ui_state.edit_ook_profile.name));
-                        strncpy(ui_state.edit_ook_profile.name,
+                        memset(ui_state.edit_ook_preset.remote.name, 0,
+                               sizeof(ui_state.edit_ook_preset.remote.name));
+                        strncpy(ui_state.edit_ook_preset.remote.name,
                                 ui_state.new_channel_name,
-                                sizeof(ui_state.edit_ook_profile.name) - 1U);
+                                sizeof(ui_state.edit_ook_preset.remote.name) - 1U);
                         ui_state.edit_ook_name = false;
                         ui_state.edit_mode = false;
                     } else if (msg.keys & KEY_ESC) {
@@ -6502,7 +6538,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         _ui_textInputConfirm(ui_state.new_ook_number);
                         const bool trits =
                             (ui_state.menu_selected == OOK_PROFILE_CODE) &&
-                            (ui_state.edit_ook_profile.protocol ==
+                            (ui_state.edit_ook_preset.remote.protocol ==
                              OOK_PROTOCOL_PT2262);
                         char *end = NULL;
                         const unsigned long long value =
@@ -6518,40 +6554,42 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                                 ui_state.new_ook_number, &code);
                             accepted = count != 0U;
                             if (accepted) {
-                                ui_state.edit_ook_profile.code = code;
-                                ui_state.edit_ook_profile.argument = count;
+                                ui_state.edit_ook_preset.remote.code = code;
+                                ui_state.edit_ook_preset.remote.argument = count;
                             }
+                        } else if (ui_state.menu_selected == OOK_PROFILE_FREQ) {
+                            accepted = _ui_ookSetFrequency();
                         } else if (valid) {
                             accepted = true;
                             switch (ui_state.menu_selected) {
                                 case OOK_PROFILE_CODE:
-                                    ui_state.edit_ook_profile.code =
+                                    ui_state.edit_ook_preset.remote.code =
                                         (uint32_t)value;
                                     break;
                                 case OOK_PROFILE_ARGUMENT:
                                     accepted = value <= UINT8_MAX;
                                     if (accepted)
-                                        ui_state.edit_ook_profile.argument =
+                                        ui_state.edit_ook_preset.remote.argument =
                                             (uint8_t)value;
                                     break;
                                 case OOK_PROFILE_EXTRA:
                                     accepted = value <= UINT8_MAX;
                                     if (accepted)
-                                        ui_state.edit_ook_profile.extra =
+                                        ui_state.edit_ook_preset.remote.extra =
                                             (uint8_t)value;
                                     break;
                                 case OOK_PROFILE_PULSE:
                                     accepted = (value >= OOK_PULSE_MIN_US) &&
                                                (value <= OOK_PULSE_MAX_US);
                                     if (accepted)
-                                        ui_state.edit_ook_profile.pulse_us =
+                                        ui_state.edit_ook_preset.remote.pulse_us =
                                             (uint32_t)value;
                                     break;
                                 case OOK_PROFILE_REPEATS:
                                     accepted = (value > 0U) &&
                                                (value <= OOK_MAX_REPEATS);
                                     if (accepted)
-                                        ui_state.edit_ook_profile.repeats =
+                                        ui_state.edit_ook_preset.remote.repeats =
                                             (uint16_t)value;
                                     break;
                             }
@@ -6566,6 +6604,9 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                     } else if (msg.keys & KEY_UP || msg.keys & KEY_DOWN ||
                                msg.keys & KEY_LEFT || msg.keys & KEY_RIGHT) {
                         _ui_textInputDel(ui_state.new_ook_number);
+                    } else if ((ui_state.menu_selected == OOK_PROFILE_FREQ) &&
+                               (msg.keys & KEY_STAR)) {
+                        _ui_ookTypePoint();
                     } else if (input_isNumberPressed(msg)) {
                         _ui_numInputKeypad(ui_state.new_ook_number,
                                            sizeof(ui_state.new_ook_number) - 1U,
@@ -6574,12 +6615,12 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 } else if (ui_state.edit_mode) {
                     if (ui_state.menu_selected == OOK_PROFILE_PROTOCOL) {
                         if (msg.keys & KEY_UP || msg.keys & KNOB_RIGHT) {
-                            ui_state.edit_ook_profile.protocol =
-                                (uint8_t)((ui_state.edit_ook_profile.protocol + 1U) %
+                            ui_state.edit_ook_preset.remote.protocol =
+                                (uint8_t)((ui_state.edit_ook_preset.remote.protocol + 1U) %
                                           OOK_PROTOCOL_COUNT);
                         } else if (msg.keys & KEY_DOWN || msg.keys & KNOB_LEFT) {
-                            ui_state.edit_ook_profile.protocol =
-                                (uint8_t)((ui_state.edit_ook_profile.protocol +
+                            ui_state.edit_ook_preset.remote.protocol =
+                                (uint8_t)((ui_state.edit_ook_preset.remote.protocol +
                                            OOK_PROTOCOL_COUNT - 1U) %
                                           OOK_PROTOCOL_COUNT);
                         } else if (msg.keys & KEY_ENTER || msg.keys & KEY_ESC) {
@@ -6595,8 +6636,8 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         (ui_state.menu_selected == OOK_PROFILE_DELETE)) {
                         const int ret =
                             (ui_state.menu_selected == OOK_PROFILE_SAVE)
-                                ? _ui_ookSave()
-                                : _ui_ookDelete();
+                                ? _ui_ookSave(sync_rtx)
+                                : _ui_ookDelete(sync_rtx);
                         if (ret < 0) {
                             vp_announceError(vpqInit);
                             break;
@@ -6612,7 +6653,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         memset(ui_state.new_channel_name, 0,
                                sizeof(ui_state.new_channel_name));
                         strncpy(ui_state.new_channel_name,
-                                ui_state.edit_ook_profile.name,
+                                ui_state.edit_ook_preset.remote.name,
                                 sizeof(ui_state.new_channel_name) - 1U);
                         // Fresh multi-tap state: the first key appends
                         ui_state.input_position =

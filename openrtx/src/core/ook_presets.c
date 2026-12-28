@@ -7,7 +7,9 @@
 #include "core/ook_presets.h"
 #include "core/csv.h"
 #include "core/fs.h"
+#include "core/scope.h"
 #include "core/utils.h"
+#include "interfaces/platform.h"
 #include <ctype.h>
 #include <errno.h>
 #include <stddef.h>
@@ -19,7 +21,7 @@
 #define TMP_PATH OOK_PRESETS_FILE ".tmp"
 #define GROW_STEP 8U    ///< Presets added to the array at a time.
 #define NUMBER_SIZE 16U ///< Longest number or trit string, with NUL.
-#define HEADER "name,protocol,code,argument,extra,pulse_us,repeats"
+#define HEADER "name,protocol,code,argument,extra,pulse_us,repeats,freq_hz"
 
 /**
  * Columns of a line.
@@ -32,6 +34,7 @@ enum column {
     COL_EXTRA,
     COL_PULSE,
     COL_REPEATS,
+    COL_FREQ,
     COL_COUNT,
 };
 
@@ -53,7 +56,7 @@ static const char *protocolNames[OOK_PROTOCOL_COUNT] = {
 };
 
 static pthread_mutex_t activeMutex = PTHREAD_MUTEX_INITIALIZER;
-static struct ook_remote_profile active;
+static struct ookPreset active;
 static bool activeSet;
 
 const char *ookPresets_protocolName(const uint8_t protocol)
@@ -64,13 +67,20 @@ const char *ookPresets_protocolName(const uint8_t protocol)
     return protocolNames[protocol];
 }
 
-bool ookPresets_valid(const struct ook_remote_profile *preset)
+bool ookPresets_frequencyValid(const freq_t frequency)
 {
+    return (frequency == 0) || scope_inBand(frequency, platform_getHwInfo());
+}
+
+bool ookPresets_valid(const struct ookPreset *preset)
+{
+    const struct ook_remote_profile *r = &preset->remote;
+
     // OpMode_OOK allocates OOK_MAX_PULSES_PER_FRAME pulses per repeat
-    return (preset->name[0] != '\0') && (preset->repeats <= OOK_MAX_REPEATS)
-        && ook_validate((enum ook_protocol)preset->protocol, preset->code,
-                        preset->argument, preset->extra, preset->pulse_us,
-                        preset->repeats);
+    return (r->name[0] != '\0') && (r->repeats <= OOK_MAX_REPEATS)
+        && ookPresets_frequencyValid(preset->frequency)
+        && ook_validate((enum ook_protocol)r->protocol, r->code, r->argument,
+                        r->extra, r->pulse_us, r->repeats);
 }
 
 static bool sameText(const char *a, const char *b)
@@ -181,7 +191,7 @@ static int parseFields(char **field, struct ook_remote_profile *preset)
     return 0;
 }
 
-int ookPresets_parseLine(char *line, struct ook_remote_profile *preset)
+int ookPresets_parseLine(char *line, struct ookPreset *preset)
 {
     char *field[COL_COUNT];
 
@@ -195,13 +205,17 @@ int ookPresets_parseLine(char *line, struct ook_remote_profile *preset)
         return -EINVAL;
     if (sameText(field[COL_NAME], "name"))
         return 1;
-    if (count < COL_COUNT)
+    if (count < COL_FREQ)
         return -EINVAL;
 
     memset(preset, 0, sizeof(*preset));
-    if (parseFields(field, preset) < 0)
+    if (parseFields(field, &preset->remote) < 0)
         return -EINVAL;
-    preset->configured = true;
+    // Files from before the column have no field here
+    if ((count > COL_FREQ)
+        && (parseNumber(field[COL_FREQ], UINT32_MAX, &preset->frequency) < 0))
+        return -EINVAL;
+    preset->remote.configured = true;
 
     return ookPresets_valid(preset) ? 0 : -EINVAL;
 }
@@ -214,26 +228,29 @@ static int appendNumber(char *line, const size_t size, const unsigned long n)
     return csv_append(line, size, text);
 }
 
-int ookPresets_formatLine(const struct ook_remote_profile *preset, char *line,
+int ookPresets_formatLine(const struct ookPreset *preset, char *line,
                           const size_t size)
 {
-    const bool pt2262 = (preset->protocol == OOK_PROTOCOL_PT2262);
+    const struct ook_remote_profile *r = &preset->remote;
+    const bool pt2262 = (r->protocol == OOK_PROTOCOL_PT2262);
     char text[NUMBER_SIZE];
     int ret = 0;
 
     line[0] = '\0';
-    ret |= csv_append(line, size, preset->name);
-    ret |= csv_append(line, size, ookPresets_protocolName(preset->protocol));
+    ret |= csv_append(line, size, r->name);
+    ret |= csv_append(line, size, ookPresets_protocolName(r->protocol));
     if (pt2262) {
-        ook_tritsToString(text, sizeof(text), preset->code, preset->argument);
+        ook_tritsToString(text, sizeof(text), r->code, r->argument);
         ret |= csv_append(line, size, text);
     } else {
-        ret |= appendNumber(line, size, preset->code);
+        ret |= appendNumber(line, size, r->code);
     }
-    ret |= appendNumber(line, size, preset->argument);
-    ret |= appendNumber(line, size, preset->extra);
-    ret |= appendNumber(line, size, preset->pulse_us);
-    ret |= appendNumber(line, size, preset->repeats);
+    ret |= appendNumber(line, size, r->argument);
+    ret |= appendNumber(line, size, r->extra);
+    ret |= appendNumber(line, size, r->pulse_us);
+    ret |= appendNumber(line, size, r->repeats);
+    if (preset->frequency != 0)
+        ret |= appendNumber(line, size, preset->frequency);
 
     return (ret != 0) ? -ENOSPC : 0;
 }
@@ -245,8 +262,7 @@ void ookPresets_free(struct ookPresets *list)
     list->count = 0U;
 }
 
-int ookPresets_append(struct ookPresets *list,
-                      const struct ook_remote_profile *preset)
+int ookPresets_append(struct ookPresets *list, const struct ookPreset *preset)
 {
     if (list->count >= OOK_PRESETS_MAX)
         return -ENOSPC;
@@ -274,7 +290,7 @@ void ookPresets_remove(struct ookPresets *list, const size_t index)
 static void onLine(void *ctx, char *line, uint16_t lineNo)
 {
     struct loader *ld = ctx;
-    struct ook_remote_profile preset;
+    struct ookPreset preset;
 
     int ret = (line != NULL) ? ookPresets_parseLine(line, &preset) : -E2BIG;
     if (ret == 0) {
@@ -307,8 +323,8 @@ int ookPresets_load(struct ookPresets *list, struct textReport *report)
     return ret;
 }
 
-static int writeAll(struct fsFile *file,
-                    const struct ook_remote_profile *preset, const size_t count)
+static int writeAll(struct fsFile *file, const struct ookPreset *preset,
+                    const size_t count)
 {
     char line[OOK_PRESETS_LINE_SIZE];
 
@@ -323,8 +339,7 @@ static int writeAll(struct fsFile *file,
     return ret;
 }
 
-static int writeFile(const struct ook_remote_profile *preset,
-                     const size_t count)
+static int writeFile(const struct ookPreset *preset, const size_t count)
 {
     struct fsFile *file;
 
@@ -343,7 +358,8 @@ int ookPresets_save(const struct ookPresets *list)
 
 int ookPresets_migrate(settings_t *settings)
 {
-    struct ook_remote_profile old[OOK_REMOTE_PROFILE_COUNT];
+    struct ook_remote_profile remote;
+    struct ookPreset old[OOK_REMOTE_PROFILE_COUNT] = { 0 };
     struct fsInfo info;
     size_t count = 0;
 
@@ -353,10 +369,10 @@ int ookPresets_migrate(settings_t *settings)
     // settings_t is packed: copy the profiles out before reading them
     for (size_t i = 0; i < OOK_REMOTE_PROFILE_COUNT; i++) {
         const size_t offset = offsetof(settings_t, ook_profiles)
-                            + (i * sizeof(old[count]));
-        memcpy(&old[count], (const uint8_t *)settings + offset,
-               sizeof(old[count]));
-        if (old[count].configured && ookPresets_valid(&old[count]))
+                            + (i * sizeof(remote));
+        memcpy(&remote, (const uint8_t *)settings + offset, sizeof(remote));
+        old[count].remote = remote;
+        if (remote.configured && ookPresets_valid(&old[count]))
             count++;
     }
 
@@ -370,7 +386,7 @@ int ookPresets_migrate(settings_t *settings)
     return 0;
 }
 
-void ookPresets_setActive(const struct ook_remote_profile *preset)
+void ookPresets_setActive(const struct ookPreset *preset)
 {
     pthread_mutex_lock(&activeMutex);
     activeSet = (preset != NULL);
@@ -379,7 +395,7 @@ void ookPresets_setActive(const struct ook_remote_profile *preset)
     pthread_mutex_unlock(&activeMutex);
 }
 
-bool ookPresets_getActive(struct ook_remote_profile *preset)
+bool ookPresets_getActive(struct ookPreset *preset)
 {
     pthread_mutex_lock(&activeMutex);
     const bool set = activeSet;

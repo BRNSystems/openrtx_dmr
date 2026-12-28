@@ -30,6 +30,7 @@
 #include "core/usb_sound.h"
 #include "core/pocsag_rx.h"
 #include "core/m17_address.h"
+#include "core/ook_presets.h"
 #include "interfaces/cps_io.h"
 #ifdef CONFIG_VOICE_RECORDER
 #include "core/recorder.h"
@@ -484,6 +485,15 @@ void *ui_threadFunc(void *arg)
                 rtx_cfg.opMode      = OPMODE_SCOPE;
                 rtx_cfg.rxFrequency = state.scopeFreq;
                 rtx_cfg.txDisable   = 1;
+            }
+            #endif
+
+            #ifdef CONFIG_OOK
+            struct ookPreset ook;
+            if ((rtx_cfg.opMode == OPMODE_OOK) && ookPresets_getActive(&ook)
+                && (ook.frequency != 0)) {
+                rtx_cfg.rxFrequency = ook.frequency;
+                rtx_cfg.txFrequency = ook.frequency;
             }
             #endif
 

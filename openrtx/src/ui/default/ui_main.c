@@ -374,11 +374,22 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
     #endif
 #ifdef CONFIG_OOK
         case OPMODE_OOK: {
-            struct ook_remote_profile preset;
+            struct ookPreset preset;
             const bool set = ookPresets_getActive(&preset);
+            if (set && (preset.frequency != 0)) {
+                // Sent there, not on the frequency shown for the channel
+                _ui_printFitted(layout.line2_pos, layout.line2_font,
+                                TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
+                                _ui_lineWidth(), "%s %lu.%03lu",
+                                preset.remote.name,
+                                (unsigned long)(preset.frequency / 1000000),
+                                (unsigned long)((preset.frequency % 1000000)
+                                                / 1000));
+                break;
+            }
             _ui_printFitted(layout.line2_pos, layout.line2_font,
                             TEXT_ALIGN_CENTER, theme_color(THEME_TEXT), _ui_lineWidth(),
-                            "OOK %s", set ? preset.name : "no preset");
+                            "OOK %s", set ? preset.remote.name : "no preset");
             break;
         }
 #endif
