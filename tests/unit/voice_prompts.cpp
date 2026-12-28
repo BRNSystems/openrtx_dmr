@@ -6,8 +6,10 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cerrno>
 #include <cstdint>
 #include <cstring>
+#include <vector>
 #ifdef VP_USE_FILESYSTEM
 #include <cstdio>
 #include <unistd.h>
@@ -21,6 +23,7 @@ extern "C" {
 #include "core/audio_path.h"
 #include "core/state.h"
 #include "core/voicePrompts.h"
+#include "core/voice_words.h"
 
 #ifndef VP_USE_FILESYSTEM
 static constexpr size_t TOC_SIZE = 350;
@@ -47,6 +50,7 @@ static long long tick;
 static bool pathOpen;
 static unsigned int frames;
 static uint8_t lastFrame[8];
+static std::vector<uint8_t> played; ///< First byte of each frame.
 
 extern "C" keyboard_t kbd_getKeys()
 {
@@ -83,6 +87,7 @@ extern "C" int codec_pushFrame(const uint8_t *frame, bool)
 {
     memcpy(lastFrame, frame, sizeof(lastFrame));
     frames++;
+    played.push_back(frame[0]);
     return 0;
 }
 extern "C" pathId audioPath_request(AudioSource, AudioSink, AudioPriority)
@@ -121,6 +126,48 @@ static void setup()
     vp_flush();
 }
 #endif
+
+/*
+ * A word file with "tx" and "it's": their clips are at 1000 and 2000, one
+ * frame each, whose first byte is the high byte of its offset.
+ */
+static bool wordsOpen;
+static bool wordsMissing;
+
+int voiceWords_open(void)
+{
+    if (wordsMissing)
+        return -ENODEV;
+
+    wordsOpen = true;
+    return 0;
+}
+
+void voiceWords_close(void)
+{
+    wordsOpen = false;
+}
+
+int voiceWords_find(const char *word, const size_t len,
+                    struct voiceWordClip *clip)
+{
+    if ((len == 2) && (memcmp(word, "TX", len) == 0))
+        clip->offset = 1000;
+    else if ((len == 4) && (memcmp(word, "it's", len) == 0))
+        clip->offset = 2000;
+    else
+        return -ENOENT;
+
+    clip->length = 8;
+    return 0;
+}
+
+int voiceWords_read(const uint32_t offset, void *buf, const size_t len)
+{
+    memset(buf, 0, len);
+    *static_cast<uint8_t *>(buf) = offset >> 8;
+    return 0;
+}
 
 static void play(const uint16_t prompt)
 {
@@ -232,6 +279,90 @@ TEST_CASE("Embedded voice prompt failure and lifetime paths", "[voice][memory]")
         vp_terminate();
     }
 }
+
+/*
+ * Make a prompt last one frame, whose first byte is 1; setup() leaves only
+ * PROMPT_SILENCE with one.
+ */
+static void setPrompt(const size_t prompt)
+{
+    put32(8 + (prompt * sizeof(uint32_t)), 0);
+    put32(8 + ((prompt + 1) * sizeof(uint32_t)), 8);
+}
+
+static std::vector<uint8_t> readAloud(const char *text)
+{
+    played.clear();
+    REQUIRE(vp_readText(text) == 0);
+    tick += 51;
+    vp_tick();
+    return played;
+}
+
+using Frames = std::vector<uint8_t>;
+static constexpr uint8_t CLIP_TX = 3;  ///< 1000 / 256.
+static constexpr uint8_t CLIP_ITS = 7; ///< 2000 / 256.
+
+TEST_CASE("Text is read aloud word by word", "[voice]")
+{
+    setup();
+    wordsMissing = false;
+    vp_flush();
+    vp_init();
+
+    SECTION("Words, after a silence that starts the queue")
+    {
+        REQUIRE(readAloud("TX it's") == Frames{ 1, CLIP_TX, CLIP_ITS });
+        REQUIRE_FALSE(wordsOpen);
+        REQUIRE_FALSE(vp_isPlaying());
+    }
+    SECTION("Punctuation is a pause")
+    {
+        REQUIRE(readAloud("TX\nTX")
+                == Frames{ 1, CLIP_TX, 1, 1, 1, 1, 1, 1, CLIP_TX });
+        REQUIRE(readAloud("TX/TX") == Frames{ 1, CLIP_TX, 1, 1, 1, CLIP_TX });
+    }
+    SECTION("Keys and signs of numbers are spoken")
+    {
+        setPrompt(PROMPT_STAR);
+        REQUIRE(readAloud("* TX") == Frames{ 1, 1, CLIP_TX });
+        setPrompt(PROMPT_MINUS);
+        REQUIRE(readAloud("-5 TX") == Frames{ 1, 1, CLIP_TX });
+        setPrompt(PROMPT_POINT);
+        REQUIRE(readAloud("2.5 TX") == Frames{ 1, 1, CLIP_TX });
+    }
+    SECTION("A word without a clip is spelled")
+    {
+        setPrompt(PROMPT_B);
+        REQUIRE(readAloud("abBa TX") == Frames{ 1, 1, 1, CLIP_TX });
+    }
+    SECTION("Queued prompts come first")
+    {
+        vp_queuePrompt(PROMPT_SILENCE);
+        vp_queuePrompt(PROMPT_SILENCE);
+        REQUIRE(readAloud("TX") == Frames{ 1, 1, CLIP_TX });
+    }
+    SECTION("Stopping closes the word file and forgets the text")
+    {
+        REQUIRE(vp_readText("TX") == 0);
+        REQUIRE(wordsOpen);
+        vp_stop();
+        REQUIRE_FALSE(wordsOpen);
+        REQUIRE_FALSE(vp_sequenceNotEmpty());
+    }
+    SECTION("No word file, or no speech")
+    {
+        wordsMissing = true;
+        REQUIRE(vp_readText("TX") == -ENODEV);
+        wordsMissing = false;
+        state.settings.vpLevel = vpBeep;
+        REQUIRE(vp_readText("TX") == -EPERM);
+        REQUIRE_FALSE(wordsOpen);
+    }
+
+    vp_terminate();
+}
+
 #else
 TEST_CASE("Filesystem voice prompts survive missing file and reinitialization",
           "[voice][memory]")

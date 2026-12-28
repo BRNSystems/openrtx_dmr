@@ -7,6 +7,7 @@
 #ifndef VOICEPROMPTS_H
 #define VOICEPROMPTS_H
 
+#include "hwconfig.h"
 #include "core/datatypes.h"
 #include <stdbool.h>
 
@@ -289,6 +290,18 @@ void vp_queueStringTableEntry(const char *const *stringTableStringPtr);
  * Start prompt playback.
  */
 void vp_play();
+
+/**
+ * Read a text aloud after what is queued, word by word from the word file
+ * (core/voice_words.h); a word the file does not have is spelled. Starts the
+ * playback. vp_stop() and vp_flush() end the reading, and so does a prompt
+ * queued while it plays.
+ *
+ * @param text: the text; it must stay valid until the reading ends.
+ * @return 0 on success, -EPERM when the voice level has no speech, or the
+ * errors of voiceWords_open(): the queued prompts are played all the same.
+ */
+int vp_readText(const char *text);
 
 /**
  * Function handling vp data decoding, to be called periodically.
