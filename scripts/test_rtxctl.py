@@ -21,6 +21,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 import zlib
 from pathlib import Path
 
@@ -115,6 +116,85 @@ class IpOverDmr(unittest.TestCase):
         self.assertEqual(rtxctl.ip_to_dmr_id(bytes(header)), 2308092)
         header[16] = 10
         self.assertIsNone(rtxctl.ip_to_dmr_id(bytes(header)))
+
+    OWN = 2308092
+
+    @staticmethod
+    def packet(dst, size=20):
+        header = bytearray(size)
+        header[0] = 0x45
+        header[16:20] = bytes([12]) + dst.to_bytes(3, "big")
+        return bytes(header)
+
+    @staticmethod
+    def bridge(link=None, **options):
+        return rtxctl.TunBridge(link, IpOverDmr.OWN, **options)
+
+    def test_only_radios_and_named_groups_are_sent_to(self):
+        bridge = self.bridge(groups=[91])
+        self.assertEqual(bridge.destination(self.packet(1234)), (1234, False))
+        self.assertEqual(bridge.destination(self.packet(91)), (91, True))
+        for dst in (0, self.OWN, 0xFFFFFF, 0xFFFFFE):
+            self.assertIsNone(bridge.destination(self.packet(dst)))
+        multicast = bytearray(self.packet(1))
+        multicast[16:20] = bytes([224, 0, 0, 251])
+        self.assertIsNone(bridge.destination(bytes(multicast)))
+        self.assertIsNone(bridge.destination(self.packet(1, 501)))
+        self.assertIsNone(bridge.destination(b"\x60" + bytes(39)))
+        self.assertIsNone(self.bridge(rx_only=True).destination(
+            self.packet(1234)))
+
+    def test_full_queue_drops(self):
+        bridge = self.bridge(size=2)
+        for _ in range(3):
+            bridge.queue_packet(self.packet(1234))
+        self.assertEqual((bridge.outgoing.qsize(), bridge.dropped), (2, 1))
+
+    def test_waits_for_a_quiet_channel(self):
+        link = FakeTunRadio([-60, -120, -60, -120, -120])
+        bridge = self.bridge(link)
+        bridge.queue_packet(self.packet(1234))
+        with unittest.mock.patch("rtxctl.time.sleep"):
+            bridge.send_next()
+        self.assertEqual(link.levels, [])
+        self.assertEqual(link.sent, [(1234, self.packet(1234), False)])
+
+    def test_busy_channel_drops_the_packet(self):
+        link = FakeTunRadio([-60])
+        bridge = self.bridge(link, wait=0.001)
+        bridge.queue_packet(self.packet(1234))
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            bridge.send_next()
+        self.assertEqual((link.sent, bridge.dropped), ([], 1))
+        self.assertIn("channel busy", err.getvalue())
+
+    def test_received_packets(self):
+        def event(src, dst, sap=rtxctl.SAP_IP, group=0):
+            return struct.pack("<IIBB", src, dst, sap, group) + b"ip"
+
+        bridge = self.bridge()
+        self.assertEqual(bridge.packet_of(event(5, self.OWN)), b"ip")
+        self.assertEqual(bridge.packet_of(event(5, 91, group=1)), b"ip")
+        self.assertIsNone(bridge.packet_of(event(5, 6)))
+        self.assertIsNone(bridge.packet_of(event(self.OWN, 91, group=1)))
+        self.assertIsNone(bridge.packet_of(event(5, self.OWN, sap=10)))
+
+
+class FakeTunRadio:
+    """Signal levels heard one after another, the last one staying."""
+
+    def __init__(self, levels):
+        self.levels = levels
+        self.level = 0
+        self.sent = []
+
+    def status(self):
+        if self.levels:
+            self.level = self.levels.pop(0)
+        return {"rssi": self.level, "squelch": -100}
+
+    def send_dmr_data(self, dst, data, sap, group):
+        self.sent.append((dst, data, group))
 
 
 class FakeNorRadio:

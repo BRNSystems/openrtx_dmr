@@ -64,6 +64,7 @@ from __future__ import annotations
 
 import argparse
 import binascii
+import contextlib
 import csv
 import io
 import hashlib
@@ -1515,6 +1516,11 @@ IFF_NO_PI = 0x1000
 MOTOROLA_NET = 12
 
 
+DMR_ID_MAX = 16776415  # Above: gateways, all calls (TS 102 361-1 annex A)
+TUN_CLEAR_POLL_S = 0.2  # Between two looks at the channel
+TUN_CLEAR_LOOKS = 2     # Quiet looks in a row before a transmission
+
+
 def ip_to_dmr_id(packet: bytes) -> Optional[int]:
     """DMR ID of the destination of an IPv4 packet: 12.N is radio N."""
     if len(packet) < 20 or packet[0] >> 4 != 4 or packet[16] != MOTOROLA_NET:
@@ -1522,57 +1528,137 @@ def ip_to_dmr_id(packet: bytes) -> Optional[int]:
     return int.from_bytes(packet[17:20], "big")
 
 
-def cmd_tun(link: Link, args) -> None:
+class TunBridge:
+    """Packets between a TUN interface and the radio.
+
+    Whatever is written to the interface would be transmitted, so only a
+    packet to one radio, or to a talkgroup the user named, goes out: a PC
+    also sends broadcasts (12.255.255.255, all call) by itself.
+    """
+
+    def __init__(self, link, own: int, groups=(), rx_only: bool = False,
+                 wait: float = 10, size: int = 8) -> None:
+        self.link = link
+        self.own = own
+        self.groups = frozenset(groups)
+        self.rx_only = rx_only
+        self.wait = wait
+        self.outgoing: queue.Queue[bytes] = queue.Queue(maxsize=size)
+        self.sent = self.received = self.dropped = 0
+
+    def destination(self, packet: bytes) -> Optional[tuple[int, bool]]:
+        """(DMR ID, group call) to send a packet to, None to drop it."""
+        dst = ip_to_dmr_id(packet)
+        if self.rx_only or dst is None or len(packet) > DMR_DATA_MTU:
+            return None
+        if dst in self.groups:
+            return dst, True
+        if not 0 < dst <= DMR_ID_MAX or dst == self.own:
+            return None
+        return dst, False
+
+    def queue_packet(self, packet: bytes) -> None:
+        """Take a packet of the PC; drop it like a router when it may not
+        be sent, or the air is slower than the PC."""
+        if self.destination(packet) is None:
+            self.dropped += 1
+            return
+        try:
+            self.outgoing.put_nowait(packet)
+        except queue.Full:
+            self.dropped += 1
+
+    def channel_clear(self) -> bool:
+        """Wait until nobody is heard on the channel; False if that takes
+        longer than the longest wait."""
+        end = time.monotonic() + self.wait
+        quiet = 0
+        while True:
+            st = self.link.status()
+            quiet = quiet + 1 if st["rssi"] < st["squelch"] else 0
+            if quiet >= TUN_CLEAR_LOOKS:
+                return True
+            if time.monotonic() >= end:
+                return False
+            time.sleep(TUN_CLEAR_POLL_S)
+
+    def send_next(self) -> None:
+        """Transmit the oldest packet waiting."""
+        packet = self.outgoing.get()
+        dst, group = self.destination(packet)
+        try:
+            if self.wait > 0 and not self.channel_clear():
+                raise LinkError("channel busy, packet dropped")
+            self.link.send_dmr_data(dst, packet, SAP_IP, group)
+            self.sent += 1
+        except LinkError as err:
+            self.dropped += 1
+            print(f"TX: {err}", file=sys.stderr)
+
+    def packet_of(self, payload: bytes) -> Optional[bytes]:
+        """The IP packet of a data event, None if it is not for the PC."""
+        src, dst, sap, group, data = decode_data_event(payload)
+        if sap != SAP_IP or src == self.own:
+            return None
+        if not group and dst != self.own:
+            return None
+        self.received += 1
+        return data
+
+
+def open_tun(name: str, own: int) -> int:
+    """Create a TUN interface with the address of radio `own` (root)."""
     import fcntl
     import subprocess
 
+    fd = os.open("/dev/net/tun", os.O_RDWR)
+    fcntl.ioctl(fd, TUNSETIFF, struct.pack("16sH", name.encode(),
+                                           IFF_TUN | IFF_NO_PI))
+    # The kernel's own IPv6 packets have nowhere to go
+    with contextlib.suppress(OSError):
+        Path(f"/proc/sys/net/ipv6/conf/{name}/disable_ipv6").write_text("1")
+    address = f"{MOTOROLA_NET}.{own >> 16}.{(own >> 8) & 0xFF}.{own & 0xFF}"
+    for cmd in (["ip", "addr", "add", f"{address}/8", "dev", name],
+                ["ip", "link", "set", name, "mtu", str(DMR_DATA_MTU), "up"]):
+        subprocess.run(cmd, check=True)
+    print(f"{name}: {address}/8, radio N is {MOTOROLA_NET}.N",
+          file=sys.stderr)
+    return fd
+
+
+def cmd_tun(link: Link, args) -> None:
     own = link.status()["dmr_id"]
     if own == 0:
         raise LinkError("set the radio's DMR ID first")
 
-    fd = os.open("/dev/net/tun", os.O_RDWR)
-    fcntl.ioctl(fd, TUNSETIFF, struct.pack("16sH", args.name.encode(),
-                                           IFF_TUN | IFF_NO_PI))
-    address = f"{MOTOROLA_NET}.{own >> 16}.{(own >> 8) & 0xFF}.{own & 0xFF}"
-    for cmd in (["ip", "addr", "add", f"{address}/8", "dev", args.name],
-                ["ip", "link", "set", args.name, "mtu", str(DMR_DATA_MTU),
-                 "up"]):
-        subprocess.run(cmd, check=True)
-    print(f"{args.name}: {address}/8, radio N is {MOTOROLA_NET}.N",
-          file=sys.stderr)
-
+    bridge = TunBridge(link, own, args.group, args.rx_only, args.wait,
+                       args.queue)
+    fd = open_tun(args.name, own)
     link.set_events(EVENTS_DMR_DATA)
-    outgoing: queue.Queue[bytes] = queue.Queue(maxsize=args.queue)
 
     def sender() -> None:
         while True:
-            packet = outgoing.get()
-            dst = ip_to_dmr_id(packet)
-            if dst is None:
-                continue
-            try:
-                link.send_dmr_data(dst, packet, SAP_IP)
-            except LinkError as err:
-                print(f"TX: {err}", file=sys.stderr)
+            bridge.send_next()
 
     threading.Thread(target=sender, daemon=True).start()
 
-    while True:
-        ready, _, _ = select.select([fd], [], [], 0.05)
-        if ready:
-            packet = os.read(fd, 2048)
-            if len(packet) <= DMR_DATA_MTU:
-                try:
-                    outgoing.put_nowait(packet)
-                except queue.Full:
-                    pass  # Like a router: drop, TCP backs off
+    try:
+        while True:
+            ready, _, _ = select.select([fd], [], [], 0.05)
+            if ready:
+                bridge.queue_packet(os.read(fd, 2048))
 
-        for event in next_events(link, 0):
-            if event.type != EVT_DMR_DATA:
-                continue
-            src, dst, sap, group, data = decode_data_event(event.payload)
-            if sap == SAP_IP and src != own and (dst == own or group):
-                os.write(fd, data)
+            for event in next_events(link, 0):
+                if event.type != EVT_DMR_DATA:
+                    continue
+                packet = bridge.packet_of(event.payload)
+                if packet is not None:
+                    # Refused if it is no IP packet: noise of the air
+                    with contextlib.suppress(OSError):
+                        os.write(fd, packet)
+    finally:
+        print(f"{bridge.sent} sent, {bridge.received} received, "
+              f"{bridge.dropped} dropped", file=sys.stderr)
 
 
 # -- Audio -------------------------------------------------------------------------
@@ -4475,10 +4561,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("path", help="file on the radio, e.g. /inbox/A.zone.csv")
     p.set_defaults(func=cmd_zone_import)
 
-    p = sub.add_parser("tun", help="IP over DMR on a TUN interface (root)")
+    p = sub.add_parser("tun", help="IP over DMR on a TUN interface (root): transmits "
+                       "the PC's packets to 12.x addresses")
     p.add_argument("--name", default="dmr0")
     p.add_argument("--queue", type=int, default=8,
                    help="packets queued for the air before dropping")
+    p.add_argument("--group", type=int, action="append", default=[],
+                   metavar="ID", help="send packets for 12.ID to talkgroup "
+                   "ID (repeatable); others go to single radios")
+    p.add_argument("--rx-only", action="store_true",
+                   help="never transmit")
+    p.add_argument("--wait", type=float, default=10, metavar="S",
+                   help="longest wait for a quiet channel, then the packet "
+                   "is dropped; 0 sends at once")
     p.set_defaults(func=cmd_tun)
 
     p = sub.add_parser("emulate", help="screen, keys and audio in a window")
