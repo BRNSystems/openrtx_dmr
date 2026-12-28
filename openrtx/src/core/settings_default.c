@@ -190,6 +190,7 @@ const settings_t default_settings =
     .sqlMode = SQL_MODE_RSSI,           // Squelch on signal strength
     .noiseSql = NOISE_SQL_LEVEL_DEFAULT, // Noise squelch level
     .gpxLog = GPX_LOG_OFF,              // No GPX track log
+    .gpsSurvey = GPS_SURVEY_OFF,        // No coverage survey
     .pocsagRicFilter = 0,               // POCSAG RX: own RIC, else every RIC
     .pocsagSave = 1,                    // Received pages to a file
     .theme = THEME_DEFAULT,             // Original colours

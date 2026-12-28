@@ -477,6 +477,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/gpx.c',
              'openrtx/src/core/gpx_log.c',
              'openrtx/src/core/gps_trip.c',
+             'openrtx/src/core/gps_survey.c',
              'openrtx/src/rtx/overlog.c',
              'openrtx/src/core/hostlink_fs.c',
              'openrtx/src/core/hostlink_cps.c',
@@ -652,6 +653,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/gpx.c',
                'openrtx/src/core/gpx_log.c',
                'openrtx/src/core/gps_trip.c',
+               'openrtx/src/core/gps_survey.c',
                'openrtx/src/rtx/overlog.c',
                'openrtx/src/core/hostlink_fs.c',
                'openrtx/src/core/hostlink_cps.c',
@@ -1889,6 +1891,10 @@ bandplan_test = executable('bandplan_test',
                            sources : unit_test_src + ['tests/unit/bandplan.cpp'],
                            kwargs  : unit_test_opts)
 
+gps_survey_test = executable('gps_survey_test',
+                             sources : unit_test_src + ['tests/unit/gps_survey.cpp'],
+                             kwargs  : unit_test_opts)
+
 gps_trip_test = executable('gps_trip_test',
                            sources : unit_test_src + ['tests/unit/gps_trip.cpp'],
                            kwargs  : unit_test_opts)
@@ -2250,6 +2256,7 @@ test('Band Plan Test', bandplan_test)
 test('Event Log Test', eventlog_test)
 test('GPX Test', gpx_test)
 test('GPS Trip Test', gps_trip_test)
+test('GPS Survey Test', gps_survey_test)
 test('Embedded Voice Prompts Test', voice_prompts_embedded_test)
 test('Filesystem Voice Prompts Test', voice_prompts_filesystem_test,
      workdir : meson.project_source_root())

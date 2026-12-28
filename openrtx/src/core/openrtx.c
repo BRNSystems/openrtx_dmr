@@ -27,6 +27,7 @@
 #include "core/fs.h"
 #include "core/log.h"
 #include "core/gpx_log.h"
+#include "core/gps_survey.h"
 #include "core/msg_contacts.h"
 #endif
 #ifdef CONFIG_EVENT_LOG
@@ -163,6 +164,7 @@ void *openrtx_run(void *arg)
     #endif
     #ifdef CONFIG_FLASH_FS
     gpxLog_flush();
+    gpsSurvey_flush();
     log_stop();
     fs_unmount();
     #endif

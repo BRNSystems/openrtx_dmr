@@ -362,6 +362,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
                                 SCAN_DELETE_POWER),
     [SETTING_SCOPE_CAPTURE] = NUM("scope_capture", 0, SCOPE_CAPTURE_MAX),
     [SETTING_SCAN_LIST_OFF] = FLAG("scan_list_off"),
+    [SETTING_GPS_SURVEY] = NUM("gps_survey", 0, GPS_SURVEY_MODES - 1),
 };
 // clang-format on
 
@@ -759,6 +760,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->noiseSql;
         case SETTING_GPX_LOG:
             return s->gpxLog;
+        case SETTING_GPS_SURVEY:
+            return s->gpsSurvey;
         case SETTING_USB_SOUND_TX:
             return s->usbSoundTx;
         case SETTING_THEME:
@@ -1252,6 +1255,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_GPX_LOG:
             s->gpxLog = v;
+            break;
+        case SETTING_GPS_SURVEY:
+            s->gpsSurvey = v;
             break;
         case SETTING_USB_SOUND_TX:
             s->usbSoundTx = v;

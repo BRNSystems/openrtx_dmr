@@ -316,7 +316,8 @@ typedef struct
             pocsagRicFilter : 1,         // enum pocsagRicFilter, POCSAG RX
             fileRx         : 1,          // Accept files from other radios
             pocsagSave     : 1,          // Received pages to a file
-            _reservedGx1   : 3;
+            gpsSurvey      : 2,          // enum gpsSurvey, coverage survey period
+            _reservedGx1   : 1;
     uint8_t theme          : 3,          // enum themeId, UI colours
             _reservedTh1   : 5;
     uint8_t themeCustom[THEME_ROLES];    // enum themePalette, by role
@@ -652,6 +653,18 @@ enum gpxLog
     GPX_LOG_30S,     ///< A point every 30 s.
     GPX_LOG_60S,     ///< A point every 60 s.
     GPX_LOG_MODES,   ///< Number of choices, not a choice.
+};
+
+/**
+ * Coverage survey period, core/gps_survey.h.
+ */
+enum gpsSurvey
+{
+    GPS_SURVEY_OFF = 0, ///< No survey.
+    GPS_SURVEY_2S,      ///< A line every 2 s.
+    GPS_SURVEY_5S,      ///< A line every 5 s.
+    GPS_SURVEY_15S,     ///< A line every 15 s.
+    GPS_SURVEY_MODES,   ///< Number of choices, not a choice.
 };
 
 /**
