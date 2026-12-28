@@ -122,6 +122,7 @@ target_sources(app
     openrtx/src/protocols/M17/DSP.cpp
     openrtx/src/protocols/M17/Golay.cpp
     openrtx/src/protocols/M17/Callsign.cpp
+    openrtx/src/core/m17_address.cpp
     openrtx/src/protocols/M17/MetaText.cpp
     openrtx/src/protocols/M17/Modulator.cpp
     openrtx/src/protocols/M17/Demodulator.cpp
