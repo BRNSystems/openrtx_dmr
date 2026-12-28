@@ -202,11 +202,14 @@ bool usbSound_txSamples(int16_t *out, size_t n);
 bool usbSound_takeLoop(void);
 
 /**
- * Whether the recording stream has the audio of the radio or the microphone.
+ * The operating mode changes. Before a mode that decodes the received audio
+ * itself, the recording stream is stopped, and waited for: the mode may ask
+ * for the audio only once, as it starts. From the rtx thread, before the new
+ * mode is enabled.
  *
- * @return true while the PC gets it.
+ * @param mode: enum opmode value of the new mode.
  */
-bool usbSound_capturing(void);
+void usbSound_setMode(const uint8_t mode);
 
 /**
  * Whether the PC records silence because the radio uses the audio itself: a

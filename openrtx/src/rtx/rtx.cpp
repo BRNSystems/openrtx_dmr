@@ -54,6 +54,7 @@
 #include "interfaces/platform.h"
 #endif
 #include "core/trace.h"
+#include "core/usb_sound.h"
 
 static pthread_mutex_t   *cfgMutex;     // Mutex for incoming config messages
 static const rtxStatus_t *newCnf;       // Pointer for incoming config messages
@@ -359,6 +360,10 @@ void rtx_task()
          */
         if(currMode->getID() != rtxStatus.opMode)
         {
+#ifdef CONFIG_USB_SOUND
+            // The PC's recording stream ends before the radio changes
+            usbSound_setMode(rtxStatus.opMode);
+#endif
             // Forward opMode change also to radio driver
             trace_event("opmode %u", rtxStatus.opMode);
             radio_setOpmode(static_cast< enum opmode >(rtxStatus.opMode));
