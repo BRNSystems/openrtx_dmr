@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "core/usb_sound.h"
 #include "core/settings_table.h"
 #include "core/battery.h"
 #include "core/dualwatch.h"
@@ -356,6 +357,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
                       .type = SETTING_STRING,
                       .flags = SETTING_DIGITS | SETTING_SECRET },
     [SETTING_BLACKOUT] = NUM("blackout", BLACKOUT_OFF, BLACKOUT_SCREEN),
+    [SETTING_USB_VOX_HANG] = NUM("usb_vox_hang", 1, USB_SOUND_VOX_HANG_MAX),
 };
 // clang-format on
 
@@ -805,6 +807,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->toneSearchKind;
         case SETTING_BLACKOUT:
             return s->blackout;
+        case SETTING_USB_VOX_HANG:
+            return s->usbVoxHang;
         default:
             return s->recMinFree;
     }
@@ -1316,6 +1320,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_BLACKOUT:
             s->blackout = v;
+            break;
+        case SETTING_USB_VOX_HANG:
+            s->usbVoxHang = v;
             break;
         default:
             s->recMinFree = v;

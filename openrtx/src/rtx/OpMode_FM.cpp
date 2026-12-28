@@ -439,7 +439,8 @@ bool OpMode_FM::startUsbTx(rtxStatus_t *const status)
 bool OpMode_FM::voxKeyed(const rtxStatus_t *const status)
 {
     const bool loud = (state.settings.usbSoundTx == USB_TX_AUTO)
-                      && usbSound_voxActive();
+                      && usbSound_voxActive(state.settings.usbVoxHang
+                                             * USB_SOUND_VOX_HANG_UNIT);
 
     if(!loud)
         voxHold = false;

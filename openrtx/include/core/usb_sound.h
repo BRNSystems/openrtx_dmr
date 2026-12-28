@@ -34,7 +34,9 @@ extern "C" {
 #define USB_SOUND_RING_MULT_MAX 2 ///< Capture ring factor at 16 kHz.
 #define USB_SOUND_TARGET 256    ///< Ring fill aimed at, 32 ms.
 #define USB_SOUND_VOX_LEVEL 328 ///< Above it a sample keys the VOX, -40 dBFS.
-#define USB_SOUND_VOX_HANG 500  ///< ms of quiet before the VOX lets go.
+#define USB_SOUND_VOX_HANG_UNIT 100   ///< ms of a step of usb_vox_hang.
+#define USB_SOUND_VOX_HANG_DEFAULT 5  ///< usb_vox_hang by default, 0.5 s.
+#define USB_SOUND_VOX_HANG_MAX 30     ///< usb_vox_hang at most, 3 s.
 #define USB_SOUND_SLACK 64      ///< Fill around the target left alone.
 
 /**
@@ -173,11 +175,12 @@ bool usbSound_playing(void);
 
 /**
  * VOX on the PC's audio: it plays and a sample was above
- * USB_SOUND_VOX_LEVEL in the last USB_SOUND_VOX_HANG ms.
+ * USB_SOUND_VOX_LEVEL in the last hangMs.
  *
+ * @param hangMs: ms of quiet before the VOX lets go.
  * @return true while the PC's audio should key the transmitter.
  */
-bool usbSound_voxActive(void);
+bool usbSound_voxActive(const uint32_t hangMs);
 
 /**
  * Source of the audio loop for TX and for the speaker: 8 kHz samples from

@@ -36,7 +36,7 @@ void usbSound_setPlayRate(const uint32_t hz)
 void usbSound_setPlaying(const bool on)
 {
     // Quiet until a loud packet comes
-    lastLoud = frame - USB_SOUND_VOX_HANG;
+    lastLoud = frame - (USB_SOUND_VOX_HANG_MAX * USB_SOUND_VOX_HANG_UNIT);
     sum = 0;
     count = 0;
     resetWanted = true;
@@ -53,9 +53,9 @@ bool usbSound_playing(void)
     return open && ((frame - lastPacket) < PLAY_TIMEOUT_FRAMES);
 }
 
-bool usbSound_voxActive(void)
+bool usbSound_voxActive(const uint32_t hangMs)
 {
-    return usbSound_playing() && ((frame - lastLoud) < USB_SOUND_VOX_HANG);
+    return usbSound_playing() && ((frame - lastLoud) < hangMs);
 }
 
 void usbSound_received(const int16_t *samples, const size_t n)

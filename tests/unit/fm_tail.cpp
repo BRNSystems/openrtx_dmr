@@ -131,7 +131,7 @@ bool audioLoop_running(enum audioLoopUser)
 {
     return loopRunning;
 }
-bool usbSound_voxActive()
+bool usbSound_voxActive(const uint32_t)
 {
     return vox;
 }

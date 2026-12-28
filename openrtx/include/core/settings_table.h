@@ -310,6 +310,7 @@ enum settingId {
     SETTING_TONE_SEARCH_KIND,
     SETTING_PIN,
     SETTING_BLACKOUT,
+    SETTING_USB_VOX_HANG,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 
