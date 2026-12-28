@@ -12,6 +12,25 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Stopped 2026-12-28 for a reboot, in the middle of item 6** (ip-over-dmr).
+  The radio runs `mduv3x0p` at 02dcbe82; nothing is pushed.
+  - Branch `ip-over-dmr` (worktree `read-aloud`), one commit, NOT merged:
+    `rtxctl.py tun` sends only to single radios and to talkgroups named with
+    `--group ID`, never broadcasts or all calls (a PC sends those by itself,
+    and the old version transmitted them), waits for a quiet channel
+    (`--wait S`), and has `--rx-only`. `scripts/test_rtxctl.py` passes.
+  - Left to do on it: `status()` of firmware before the dBm squelch has no
+    "squelch" field, so `channel_clear()` must cope; run it against the real
+    TUN driver without root and without the radio (`unshare -rn`, a fake
+    link, `ping`); describe `tun` in docs; build_all; merge.
+  - Then stages 2 to 4 of item 6 (docs/feature-matrix.md section 5):
+    confirmed data and rate 3/4 and 1, USB network card, compressed headers.
+    The air side needs a second radio or the USRP to verify.
+  - Kept out of /tmp, in `.claude/tools/saved-2026-12-28/`: `drive.py` (keys
+    and screenshots over the host link; its output folder must exist),
+    `usbmode.py`, the emulator step files (`emu/`), and the backups of the
+    radio's codeplug and settings.
+
 - **Saved 2026-12-28 (recorder sends):** `mduv3x0p` at 02dcbe82 (merged:
   recorder-stage2), build_all: 14 targets OK, 116 tests OK, the new tests
   also with the address sanitizer; flashed. Next: item 6, ip-over-dmr. The
