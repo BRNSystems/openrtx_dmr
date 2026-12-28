@@ -729,17 +729,21 @@ static void _ui_drawTxStatus(const point_t meterPos, const uint16_t meterWidth)
 
 #ifdef CONFIG_USB_SOUND
 /*
- * On the line of the TX status, in RX: the PC records silence, as the mode
- * or a recording uses the audio.
+ * The PC records silence, as the mode or a recording uses the audio: in place
+ * of the meter or, where the mode has one, on the line of the TX status.
  */
-static void _ui_drawUsbNotice(const point_t meterPos)
+static void _ui_drawUsbNotice(const point_t meterPos, const uint16_t height)
 {
     if (!usbSound_blocked() || (rtx_txTimeMs() != 0))
         return;
 
-    const point_t textPos = { 0, (uint16_t)(meterPos.y - 1) };
-    gfx_print(textPos, FONT_SIZE_5PT, TEXT_ALIGN_CENTER,
-              theme_color(THEME_WARNING), "USB audio off: in use");
+    const uint8_t mode = last_state.channel.mode;
+    const bool meter = (mode == OPMODE_FM) || (mode == OPMODE_M17)
+                    || (mode == OPMODE_YSF) || rtx_isDmrMode(mode);
+    const int16_t below = meter ? -1 : (height / 2);
+    const point_t textPos = { 0, (uint16_t)(meterPos.y + below) };
+    gfx_print(textPos, meter ? FONT_SIZE_5PT : FONT_SIZE_8PT,
+              TEXT_ALIGN_CENTER, theme_color(THEME_WARNING), "USB audio off: in use");
 }
 #endif
 
@@ -811,7 +815,7 @@ void _ui_drawMainBottom()
     _ui_drawTxStatus(meter_pos, meter_width);
 #endif
 #ifdef CONFIG_USB_SOUND
-    _ui_drawUsbNotice(meter_pos);
+    _ui_drawUsbNotice(meter_pos, meter_height);
 #endif
 }
 

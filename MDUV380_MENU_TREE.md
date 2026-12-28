@@ -55,7 +55,7 @@ these settings are in [MDUV380_DATA_MODES.md](MDUV380_DATA_MODES.md).
 While the PC records from the USB sound card, a mode that decodes the
 received audio itself (SSTV, RTTY, POCSAG, APRS, CW audio, M17, YSF) takes it
 over: the PC records silence, the main screen shows `USB audio off: in
-use` above the meter, and the stream goes on in a mode that leaves it, such
+use` at the meter, and the stream goes on in a mode that leaves it, such
 as FM.
 
 PTT transmits in the active mode. RTTY, POCSAG, OOK, CW, SSTV and APRS send
