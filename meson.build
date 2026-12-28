@@ -479,6 +479,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/settings_file.c',
              'openrtx/src/protocols/data/sms_history_file.c',
              'openrtx/src/core/userdb.c',
+             'openrtx/src/core/voice_words.c',
              'openrtx/src/core/settings_table.c',
              'openrtx/src/core/config_file.c',
              'openrtx/src/core/text_file.c',
@@ -665,6 +666,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/settings_file.c',
                'openrtx/src/protocols/data/sms_history_file.c',
                'openrtx/src/core/userdb.c',
+               'openrtx/src/core/voice_words.c',
                'openrtx/src/core/rec_file.c',
                'openrtx/src/core/ima_adpcm.c',
                'openrtx/src/core/rec_queue.c',
@@ -1771,6 +1773,14 @@ sms_file_test = executable('sms_file_test',
                            sources : unit_test_src + ['tests/unit/sms_file.cpp'],
                            kwargs  : unit_test_opts)
 
+voice_words_test = executable('voice_words_test',
+                              sources : unit_test_src + ['tests/unit/voice_words.cpp'],
+                              cpp_args : linux_cpp_args + ['-DVOICE_FILES_DIR="@0@"'.format(meson.project_source_root())],
+                              include_directories : linux_inc,
+                              c_args : linux_c_args,
+                              dependencies : unit_test_opts['dependencies'],
+                              link_args : unit_test_opts['link_args'])
+
 userdb_test = executable('userdb_test',
                          sources : unit_test_src + ['tests/unit/userdb.cpp'],
                          kwargs  : unit_test_opts)
@@ -2172,6 +2182,7 @@ test('POCSAG RX Test', pocsag_rx_test)
 test('Codeplug Edit Test', cps_edit_test)
 test('SMS Inbox File Test', sms_file_test, timeout : 120) # ~25 s, a full ring
 test('User Database Test', userdb_test)
+test('Voice Words Test', voice_words_test)
 test('M17 Destinations Test', m17_dest_test)
 test('SSTV Save Test', sstv_save_test)
 test('File Path Test', fs_path_test)
