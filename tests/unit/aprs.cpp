@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "protocols/data/aprs.h"
 
@@ -229,4 +230,85 @@ TEST_CASE("APRS Mic-E message bits and invalid frames", "[aprs][mice]")
     REQUIRE(aprs_decode_mice("TY0S5P", wrap, sizeof(wrap), &r) == 0);
     REQUIRE(r.speed == 0);    // 80 * 10 + 0 - 800
     REQUIRE(r.course == 200); // 2 * 100 + 0
+}
+
+static std::string commentText(const char *text, const size_t capacity = 64)
+{
+    std::string out(capacity, 'x');
+
+    aprs_format_comment(reinterpret_cast<const uint8_t *>(text), strlen(text),
+                        &out[0], capacity);
+    return std::string(out.c_str());
+}
+
+/*
+ * The text of a Mic-E report with this status field.
+ */
+static std::string miceTelemetry(const std::string &field,
+                                 struct aprs_mice *report)
+{
+    std::vector<uint8_t> info(MICE_NW, MICE_NW + 9);
+    char out[64];
+
+    info.insert(info.end(), field.begin(), field.end());
+    REQUIRE(aprs_decode_mice("TY0S5P", info.data(), info.size(), report) == 0);
+    // The comment points into info: keep only what does not
+    report->comment = nullptr;
+    aprs_format_telemetry(&report->telemetry, out, sizeof(out));
+    return out;
+}
+
+TEST_CASE("APRS Mic-E telemetry", "[aprs][mice][telemetry]")
+{
+    struct aprs_mice r;
+
+    // The example of APRS 1.0.1 chapter 10
+    REQUIRE(miceTelemetry("'7200007100", &r) == "T 114,0,0,113,0");
+    REQUIRE(r.comment_length == 0);
+    REQUIRE(miceTelemetry("`FE0a", &r) == "T 254,-,10");
+    REQUIRE(miceTelemetry(std::string("\x1d\x01\x00\xff\x10\x02", 6), &r)
+            == "T 1,0,255,16,2");
+
+    // The same bytes as the type of a radio, before its status text
+    REQUIRE(miceTelemetry("`hello_\"", &r) == "");
+    REQUIRE(r.comment_length == 7);
+    REQUIRE(miceTelemetry("`\"54}hi", &r) == "");
+    REQUIRE(r.has_altitude);
+    REQUIRE(r.altitude == 120);
+    REQUIRE(r.comment_length == 2);
+    REQUIRE(miceTelemetry("'720000710", &r) == "");
+    REQUIRE(miceTelemetry("`", &r) == "");
+    REQUIRE(r.comment_length == 0);
+}
+
+TEST_CASE("APRS base-91 telemetry in a comment", "[aprs][telemetry]")
+{
+    // The examples of the specification
+    REQUIRE(commentText("|ss11|") == "T 1472");
+    REQUIRE(commentText("|ss112233|") == "T 1472,1564,1656");
+    REQUIRE(commentText("|ss1122334455!\"|")
+            == "T 1472,1564,1656,1748,1840 B01");
+    REQUIRE(commentText("|!!!!|") == "T 0");
+
+    // Among the text, a type code after it
+    REQUIRE(commentText("Balloon|ss11|_b") == "T 1472 Balloon_b");
+    REQUIRE(commentText("a|b|ss11|") == "T 1472 a|b");
+}
+
+TEST_CASE("APRS comments without telemetry stay as they are",
+          "[aprs][telemetry]")
+{
+    REQUIRE(commentText("") == "");
+    REQUIRE(commentText("Hello\r\n") == "Hello");
+    REQUIRE(commentText("a|b") == "a|b");
+    REQUIRE(commentText("|ss|") == "|ss|");
+    REQUIRE(commentText("|ss1|") == "|ss1|");
+    REQUIRE(commentText("|s s1|") == "|s s1|");
+    REQUIRE(commentText("|ss11") == "|ss11");
+    REQUIRE(commentText("|ss1122334455!\"66|") == "|ss1122334455!\"66|");
+
+    // Cut, always terminated
+    REQUIRE(commentText("Hello", 4) == "Hel");
+    REQUIRE(commentText("|ss1122|x", 6) == "T 147");
+    REQUIRE(commentText("Hello", 1) == "");
 }

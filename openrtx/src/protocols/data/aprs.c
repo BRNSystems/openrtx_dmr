@@ -233,6 +233,7 @@ bool aprs_decode_message(const uint8_t *information,
 #define APRS_COMPRESSED_LENGTH 13U
 #define APRS_BASE91_OFFSET 33
 #define APRS_BASE91 91
+#define TELEMETRY_PAIRS_MAX 7U       ///< Sequence, 5 channels, digital ones.
 #define APRS_LAT_PER_DEGREE 380926LL ///< Compressed latitude units, chapter 9
 #define APRS_LON_PER_DEGREE 190463LL ///< Compressed longitude units
 #define APRS_MAX_LATITUDE 90LL
@@ -405,6 +406,11 @@ int aprs_decode_status(const uint8_t *information,
 // Mic-E, APRS 1.0.1 chapter 10
 #define APRS_DTI_MICE '`'            ///< Current Mic-E data type.
 #define APRS_DTI_MICE_OLD '\''       ///< Older Mic-E data type.
+#define MICE_TELEMETRY_2 '`'         ///< Channels 1 and 3 in hex follow.
+#define MICE_TELEMETRY_5 '\''        ///< Channels 1 to 5 in hex follow.
+#define MICE_TELEMETRY_BINARY 0x1dU  ///< Channels 1 to 5, a byte each.
+#define MICE_CHANNELS_1_3 0x05U      ///< aprs_telemetry channels.
+#define MICE_CHANNELS_ALL 0x1fU      ///< aprs_telemetry channels.
 #define MICE_DEST_LENGTH 6U          ///< Destination characters used.
 #define MICE_INFO_LENGTH 9U          ///< Type, 6 bytes, symbol, table.
 #define MICE_OFFSET 28               ///< Added to each information byte.
@@ -547,18 +553,95 @@ static void mice_speedCourse(const uint8_t *field, struct aprs_mice *report)
 }
 
 /*
- * The status text, after an optional Kenwood type byte and an optional
+ * Value of a hex digit, or -1.
+ */
+static int hexDigit(const uint8_t c)
+{
+    if ((c >= '0') && (c <= '9'))
+        return c - '0';
+    if ((c >= 'A') && (c <= 'F'))
+        return c - 'A' + 10;
+    if ((c >= 'a') && (c <= 'f'))
+        return c - 'a' + 10;
+
+    return -1;
+}
+
+/*
+ * The telemetry of the first Mic-E encoders, obsolete: a flag, then the
+ * values up to the end of the field. Today the same flags start the status
+ * text of other radios, so it counts only when everything fits.
+ */
+static bool mice_telemetry(const uint8_t *text, const size_t length,
+                           struct aprs_telemetry *telemetry)
+{
+    memset(telemetry, 0, sizeof(*telemetry));
+    if (length == 0U)
+        return false;
+
+    const uint8_t *data = text + 1U;
+    if ((text[0] == MICE_TELEMETRY_BINARY)
+        && (length == (1U + APRS_TELEMETRY_CHANNELS))) {
+        for (size_t i = 0U; i < APRS_TELEMETRY_CHANNELS; i++)
+            telemetry->value[i] = data[i];
+        telemetry->channels = MICE_CHANNELS_ALL;
+        return true;
+    }
+
+    uint8_t channels;
+    if ((text[0] == MICE_TELEMETRY_2) && (length == (1U + 2U * 2U)))
+        channels = MICE_CHANNELS_1_3;
+    else if ((text[0] == MICE_TELEMETRY_5)
+             && (length == (1U + 2U * APRS_TELEMETRY_CHANNELS)))
+        channels = MICE_CHANNELS_ALL;
+    else
+        return false;
+
+    for (size_t i = 0U; i < APRS_TELEMETRY_CHANNELS; i++) {
+        if ((channels & (1U << i)) == 0U)
+            continue;
+
+        const int high = hexDigit(data[0]);
+        const int low = hexDigit(data[1]);
+        if ((high < 0) || (low < 0))
+            return false;
+        telemetry->value[i] = (uint16_t)(high * 16 + low);
+        data += 2U;
+    }
+
+    telemetry->channels = channels;
+    return true;
+}
+
+/*
+ * The type byte some radios put before the status text: Kenwood's '>' and
+ * ']', '`' and '\'' of the others.
+ */
+static bool mice_isType(const uint8_t c)
+{
+    return (c == '>') || (c == ']') || (c == APRS_DTI_MICE)
+        || (c == APRS_DTI_MICE_OLD);
+}
+
+/*
+ * Telemetry, or the status text after an optional type byte and an optional
  * altitude, three base-91 digits and '}'.
  */
 static void mice_status(const uint8_t *text, size_t length,
                         struct aprs_mice *report)
 {
-    if ((length > 0U) && ((text[0] == '>') || (text[0] == ']'))) {
+    report->has_altitude = false;
+    if (mice_telemetry(text, length, &report->telemetry)) {
+        report->comment = text + length;
+        report->comment_length = 0U;
+        return;
+    }
+
+    if ((length > 0U) && mice_isType(text[0])) {
         text++;
         length--;
     }
 
-    report->has_altitude = false;
     if ((length >= MICE_ALTITUDE_LENGTH) && (text[3] == '}')) {
         int32_t value = 0;
         bool valid = true;
@@ -607,6 +690,117 @@ int aprs_decode_mice(const char *destination, const uint8_t *information,
     mice_status(information + MICE_INFO_LENGTH,
                 information_length - MICE_INFO_LENGTH, report);
     return 0;
+}
+
+/*
+ * Base-91 telemetry at text[0], '|' to '|': pairs of digits, a sequence
+ * number, 1 to 5 channels and, after all five, the digital ones. Returns its
+ * length, 0 when it is not telemetry.
+ */
+static size_t base91_telemetry(const uint8_t *text, const size_t length,
+                               struct aprs_telemetry *telemetry)
+{
+    uint16_t pair[TELEMETRY_PAIRS_MAX];
+    size_t digits = 0U;
+
+    memset(telemetry, 0, sizeof(*telemetry));
+    if ((length == 0U) || (text[0] != '|'))
+        return 0U;
+
+    while (((digits + 1U) < length) && (text[digits + 1U] != '|')) {
+        const int digit = (int)text[digits + 1U] - APRS_BASE91_OFFSET;
+        if ((digit < 0) || (digit >= APRS_BASE91)
+            || (digits >= (2U * TELEMETRY_PAIRS_MAX)))
+            return 0U;
+
+        uint16_t *value = &pair[digits / 2U];
+        *value = (uint16_t)(((digits % 2U) == 0U) ?
+                                digit :
+                                (*value * APRS_BASE91 + digit));
+        digits++;
+    }
+
+    const size_t pairs = digits / 2U;
+    if (((digits + 1U) >= length) || ((digits % 2U) != 0U) || (pairs < 2U))
+        return 0U;
+
+    // pair[0] is the sequence number
+    for (size_t i = 0U; (i < APRS_TELEMETRY_CHANNELS) && ((i + 1U) < pairs);
+         i++) {
+        telemetry->value[i] = pair[i + 1U];
+        telemetry->channels |= (uint8_t)(1U << i);
+    }
+    if (pairs == TELEMETRY_PAIRS_MAX) {
+        telemetry->bits = (uint8_t)pair[TELEMETRY_PAIRS_MAX - 1U];
+        telemetry->has_bits = true;
+    }
+
+    return digits + 2U;
+}
+
+/*
+ * Append text to a string of capacity bytes, cutting what does not fit.
+ */
+static void append(char *output, const size_t capacity, const char *text)
+{
+    const size_t used = strlen(output);
+
+    snprintf(output + used, capacity - used, "%s", text);
+}
+
+void aprs_format_telemetry(const struct aprs_telemetry *telemetry, char *output,
+                           const size_t capacity)
+{
+    char number[8];
+
+    output[0] = '\0';
+    if (telemetry->channels == 0U)
+        return;
+
+    append(output, capacity, "T ");
+    for (uint8_t i = 0U; (telemetry->channels >> i) != 0U; i++) {
+        if (i > 0U)
+            append(output, capacity, ",");
+        if ((telemetry->channels & (1U << i)) != 0U)
+            snprintf(number, sizeof(number), "%u", telemetry->value[i]);
+        else
+            strcpy(number, "-");
+        append(output, capacity, number);
+    }
+
+    if (telemetry->has_bits) {
+        snprintf(number, sizeof(number), " B%02X", telemetry->bits);
+        append(output, capacity, number);
+    }
+}
+
+void aprs_format_comment(const uint8_t *comment, const size_t length,
+                         char *output, const size_t capacity)
+{
+    struct aprs_telemetry telemetry;
+    size_t start = 0U;
+    size_t skip = 0U;
+
+    while ((start < length) && (skip == 0U)) {
+        skip = base91_telemetry(comment + start, length - start, &telemetry);
+        if (skip == 0U)
+            start++;
+    }
+
+    output[0] = '\0';
+    if (skip != 0U) {
+        aprs_format_telemetry(&telemetry, output, capacity);
+        if (length > skip)
+            append(output, capacity, " ");
+    }
+
+    size_t used = strlen(output);
+    for (size_t i = 0U; (i < length) && ((used + 1U) < capacity); i++) {
+        const bool inside = (i >= start) && (i < (start + skip));
+        if (!inside && (comment[i] >= ' ') && (comment[i] <= '~'))
+            output[used++] = (char)comment[i];
+    }
+    output[used] = '\0';
 }
 
 const char *aprs_mice_message_name(const struct aprs_mice *report)

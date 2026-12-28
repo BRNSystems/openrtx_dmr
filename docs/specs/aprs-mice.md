@@ -31,8 +31,27 @@ status text: `En Route 20kn 251 hi`.
   Service, Returning, Committed, Special, Priority) or C0-C6 when custom;
   000 is Emergency; standard and custom bits mixed are Unknown.
 
+- **Telemetry**, obsolete, in place of the status text: `` ` `` and two
+  values (channels 1 and 3), or `'` and five, two hex digits each, or 0x1d
+  and five bytes. Later radios start their status text with the same two
+  characters, so the field is telemetry only when the values fill it exactly;
+  otherwise the character is dropped as a type byte. A four character text
+  of hex digits after `` ` `` is therefore read as telemetry.
+- **Base-91 telemetry** in the comment of any position or status report:
+  `|`, a sequence number, 1 to 5 channels and, after five, the eight digital
+  channels, two base-91 digits each (0 to 8280), `|`.
+
+Telemetry is shown before the comment, as raw values: the scaling is sent in
+other messages, which are not decoded. `T 114,-,113` has no channel 2; ` B01`
+is the digital channels in hex, B1 the lowest bit.
+
+Sources: APRS Protocol Reference 1.0.1, chapter 10
+(https://hamwaves.com/prs/doc/2000.aprs.1.01.pdf, page 54); base-91 comment
+telemetry, https://aprs-protocol-specification.pages.dev/markitdown/18-telemetry-data/;
+type bytes, http://www.aprs.org/aprs12/mic-e-types.txt.
+
 ## Interfaces
 `protocols/data/aprs.h`: `aprs_decode_mice(destination, information,
 length, &report)` and `aprs_mice_message_name()`; `OpMode_APRS::
-reportStation()` takes the destination address too. Telemetry in the
-status text is not decoded.
+reportStation()` takes the destination address too.
+`aprs_format_telemetry()` and `aprs_format_comment()` make the text shown.

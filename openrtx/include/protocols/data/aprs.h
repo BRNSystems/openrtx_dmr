@@ -82,12 +82,26 @@ enum aprs_mice_message {
     APRS_MICE_UNKNOWN,       ///< Standard and custom bits mixed.
 };
 
+#define APRS_TELEMETRY_CHANNELS 5 ///< Analog channels, at most.
+
+/**
+ * Telemetry carried by a position report: raw values, their meaning is known
+ * to the sender only.
+ */
+struct aprs_telemetry {
+    uint16_t value[APRS_TELEMETRY_CHANNELS]; ///< Channels 1 to 5.
+    uint8_t channels; ///< Bit n set: channel n + 1 was sent. 0: none.
+    uint8_t bits;     ///< Digital channels, B1 is bit 0.
+    bool has_bits;    ///< The digital channels were sent.
+};
+
 /**
  * Position report in Mic-E format.
  */
 struct aprs_mice {
     const uint8_t *comment; ///< Status text, inside the information field.
     size_t comment_length;  ///< Its length.
+    struct aprs_telemetry telemetry; ///< In place of a status text.
     int32_t latitude;       ///< Microdegrees, north positive.
     int32_t longitude;      ///< Microdegrees, east positive.
     int32_t altitude;       ///< Metres, valid with has_altitude.
@@ -112,6 +126,30 @@ struct aprs_mice {
  */
 int aprs_decode_mice(const char *destination, const uint8_t *information,
                      size_t information_length, struct aprs_mice *report);
+
+/**
+ * Text of a comment for the display: its telemetry, when it carries some
+ * between two '|' in base 91, then the rest of it. Only printable characters
+ * are kept, and what does not fit is cut.
+ *
+ * @param comment: comment or status text.
+ * @param length: its length.
+ * @param output: filled with the text, NUL terminated.
+ * @param capacity: bytes of output, at least 1.
+ */
+void aprs_format_comment(const uint8_t *comment, size_t length, char *output,
+                         size_t capacity);
+
+/**
+ * Text of telemetry: "T 114,-,113", a '-' for a channel not sent between
+ * others, then the digital channels as " B" and two hex digits.
+ *
+ * @param telemetry: the telemetry.
+ * @param output: filled with the text, empty without telemetry.
+ * @param capacity: bytes of output, at least 1.
+ */
+void aprs_format_telemetry(const struct aprs_telemetry *telemetry,
+                           char *output, size_t capacity);
 
 /**
  * Name of a Mic-E message, as the APRS specification gives it.
