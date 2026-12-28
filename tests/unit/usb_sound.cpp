@@ -13,6 +13,7 @@
 #include "core/state.h"
 #include "core/usb_sound.h"
 #include "interfaces/delays.h"
+#include "rtx/rtx.h"
 
 static constexpr size_t UPSAMPLE = USB_SOUND_RATE_48K / 8000;
 static constexpr size_t AUDIO_BLOCK = 160; // 20 ms at 8 kHz, a loop block
@@ -52,34 +53,28 @@ static void runTask(const int ms)
     }
 }
 
-TEST_CASE("A mode that decodes the audio takes it from the PC", "[usb_sound]")
+TEST_CASE("A mode that decodes the audio keeps it from the PC", "[usb_sound]")
 {
     state.settings.usbSound = USB_SOUND_RADIO;
+    usbSound_setMode(OPMODE_M17);
 
-    // The mode has the audio first: the PC waits, and it shows after 1 s
-    pathId mode = audioPath_request(SOURCE_RTX, SINK_MCU, PRIO_RX);
-    REQUIRE(mode >= 0);
+    // The PC asks and waits: it shows after a second
     usbSound_setStreaming(true);
     runTask(300);
-    REQUIRE_FALSE(usbSound_capturing());
     REQUIRE_FALSE(usbSound_blocked());
     runTask(1200);
     REQUIRE(usbSound_blocked());
+
+    // The mode gets the audio at its first request
+    const pathId mode = audioPath_request(SOURCE_RTX, SINK_MCU, PRIO_RX);
+    REQUIRE(mode >= 0);
+    audioPath_release(mode);
 
     // The PC no longer records: nothing to show
     usbSound_setStreaming(false);
     usbSound_task();
     REQUIRE_FALSE(usbSound_blocked());
-    audioPath_release(mode);
-
-    // The PC has the audio first: a mode gets it at its first request
-    const pathId pc = audioPath_request(SOURCE_RTX, SINK_MCU, PRIO_BEEP);
-    REQUIRE(pc >= 0);
-    mode = audioPath_request(SOURCE_RTX, SINK_MCU, PRIO_RX);
-    REQUIRE(mode >= 0);
-    REQUIRE(audioPath_getStatus(pc) == PATH_SUSPENDED);
-    audioPath_release(mode);
-    audioPath_release(pc);
+    usbSound_setMode(OPMODE_FM);
 }
 
 TEST_CASE("USB sound is silent until the ring fills", "[usb_sound]")

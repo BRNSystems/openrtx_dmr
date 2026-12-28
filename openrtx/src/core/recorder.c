@@ -4,7 +4,6 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-#include "core/usb_sound.h"
 #include "core/recorder.h"
 #include "core/audio_codec.h"
 #include "core/audio_path.h"
@@ -904,13 +903,6 @@ static bool startEncoder(const uint8_t kind)
 
     if (txWanted() || !encoderFree(format, rec->opMode))
         return false;
-
-#ifdef CONFIG_USB_SOUND
-    // An automatic recording leaves the PC its audio; for one the user
-    // started the PC's stream ends by itself
-    if (usbSound_capturing())
-        return false;
-#endif
 
     pathId path = audioPath_request(src, SINK_MCU, PRIO_RX);
     trace_event("rec enc k%u f%u path %d", kind, format, (int)path);

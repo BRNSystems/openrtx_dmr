@@ -52,6 +52,7 @@ static pathId spkPath = -1;   ///< Path of the PC's audio to the speaker.
 static long long retryAt;     ///< Next try at opening the loop.
 static long long spkRetryAt;  ///< Next try at opening the speaker path.
 static long long heldOffAt;   ///< Since when the stream is held off, 0: not.
+static uint8_t opMode;        ///< enum opmode, from the rtx thread.
 static volatile bool blocked; ///< Held off for BLOCKED_MS.
 
 bool usbSound_enabled(void)
@@ -261,9 +262,7 @@ static void startCapture(const long long now)
 {
     retryAt = now + RETRY_MS;
     const enum AudioSource src = usbSound_mic() ? SOURCE_MIC : SOURCE_RTX;
-    // The lowest priority: a mode that decodes the audio takes it from the
-    // PC, some ask for it only once, as they start
-    path = audioPath_request(src, SINK_MCU, PRIO_BEEP);
+    path = audioPath_request(src, SINK_MCU, PRIO_RX);
     if (path < 0) {
         // Each request is traced
         retryAt = now + SPK_RETRY_MS;
@@ -320,6 +319,32 @@ static void followSpeaker(const bool spk, const long long now)
 }
 
 /*
+ * The mode decodes the received audio itself.
+ */
+static bool modeTakesAudio(void)
+{
+    switch (opMode) {
+        case OPMODE_M17:
+        case OPMODE_YSF:
+            return true;
+#ifdef CONFIG_SSTV_RX
+        case OPMODE_SSTV:
+            return true;
+#endif
+#ifdef CONFIG_DATA_RX
+        case OPMODE_RTTY:
+        case OPMODE_POCSAG:
+        case OPMODE_APRS:
+            return true;
+        case OPMODE_CW:
+            return state.settings.cw_keying == CW_KEYING_AUDIO;
+#endif
+        default:
+            return false;
+    }
+}
+
+/*
  * Note since when the PC wants the audio and does not get it.
  */
 static void followBlocked(const bool heldOff, const long long now)
@@ -335,11 +360,6 @@ static void followBlocked(const bool heldOff, const long long now)
     blocked = (now - heldOffAt) >= BLOCKED_MS;
 }
 
-bool usbSound_capturing(void)
-{
-    return running && capturing;
-}
-
 bool usbSound_blocked(void)
 {
     return blocked;
@@ -348,7 +368,8 @@ bool usbSound_blocked(void)
 void usbSound_task(void)
 {
     const long long now = getTick();
-    const bool want = streaming && usbSound_enabled() && !recorderBusy();
+    const bool asked = streaming && usbSound_enabled() && !recorderBusy();
+    const bool want = asked && !modeTakesAudio();
     const bool spk = speakerWanted();
 
     pthread_mutex_lock(&loopMutex);
@@ -369,7 +390,16 @@ void usbSound_task(void)
         else if (spk)
             startSpeaker(now);
     }
-    followBlocked(want && !txOwned && !usbSound_capturing(), now);
+    followBlocked(asked && !txOwned && !(running && capturing), now);
+    pthread_mutex_unlock(&loopMutex);
+}
+
+void usbSound_setMode(const uint8_t mode)
+{
+    pthread_mutex_lock(&loopMutex);
+    opMode = mode;
+    if (running && capturing && modeTakesAudio())
+        stopCapture(getTick());
     pthread_mutex_unlock(&loopMutex);
 }
 
