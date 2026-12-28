@@ -7342,7 +7342,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
             _ui_foxhuntStatus();
 #endif
 
-        if (txOngoing || rtx_rxSquelchOpen() || (state.volume != last_state.volume))
+        // Blackout with the screen: RX and TX leave the backlight alone
+        const bool radioWakes = (state.settings.blackout != BLACKOUT_SCREEN)
+                                && (txOngoing || rtx_rxSquelchOpen());
+        if (radioWakes || (state.volume != last_state.volume))
         {
             _ui_exitStandby(now);
             return;

@@ -20,6 +20,7 @@
  */
 const uint16_t ui_securitySettings[] = {
     SETTING_PIN,
+    SETTING_BLACKOUT,
 };
 
 const uint8_t ui_securitySettingsNum = ARRAY_SIZE(ui_securitySettings);
