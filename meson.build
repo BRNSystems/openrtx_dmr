@@ -741,6 +741,10 @@ mduv3x0_def =  {'PLATFORM_MDUV3x0': '', 'timegm': 'mktime',
 mduv3x0_src += openrtx_src + stm32f405_src + ui_src_default + mdx_src
 mduv3x0_inc += openrtx_inc + stm32f405_inc
 mduv3x0_def += openrtx_def + stm32f405_def
+# The voice prompts are a file on the radio's volume, 118 KB
+if not get_option('voice_prompts_in_flash')
+  mduv3x0_def += {'CONFIG_VP_NO_IMAGE': ''}
+endif
 
 ##
 ## TYT MD-UV380 Plus 10W, same as MD-UV380 with swapped pins and a 10W PA
