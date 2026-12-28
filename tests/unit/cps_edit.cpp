@@ -20,6 +20,7 @@ extern "C" {
 }
 #include "core/cps_edit.h"
 #include "core/fs.h"
+#include "core/scan_list.h"
 
 static constexpr struct cpsBand BANDS[] = {
     { 136000000, 174000000 },
@@ -251,6 +252,44 @@ TEST_CASE("Codeplug file grows on the radio", "[cps][edit]")
     REQUIRE(std::string(hdr.name) == "Zone B");
     REQUIRE(hdr.ch_count == 1);
     REQUIRE(cpsFs_readBankData(1, 0) == 1);
+}
+
+TEST_CASE("Scan lists are stored apart from the codeplug", "[cps][scan]")
+{
+    setup();
+    uint32_t got[SCAN_LIST_MAX + 1];
+    const uint32_t list[] = { 4, 0, 65534 };
+
+    // No file yet
+    REQUIRE(scanList_read(1, got, SCAN_LIST_MAX) == -ENOENT);
+    REQUIRE(scanList_dropChannel(0) == 0);
+
+    // List 2 leaves an empty list 1
+    REQUIRE(scanList_write(2, list, 3) == 0);
+    REQUIRE(scanList_read(0, got, SCAN_LIST_MAX) == -ENOENT);
+    REQUIRE(scanList_read(1, got, SCAN_LIST_MAX) == 0);
+    REQUIRE(scanList_read(2, got, SCAN_LIST_MAX) == 3);
+    REQUIRE(memcmp(got, list, sizeof(list)) == 0);
+    REQUIRE(scanList_read(2, got, 1) == 1);
+    REQUIRE(scanList_read(3, got, SCAN_LIST_MAX) == -ENOENT);
+
+    // A deleted channel leaves every list
+    REQUIRE(scanList_write(3, list, 1) == 0);
+    REQUIRE(scanList_dropChannel(4) == 0);
+    REQUIRE(scanList_read(2, got, SCAN_LIST_MAX) == 2);
+    REQUIRE(got[0] == 0);
+    REQUIRE(got[1] == 65534);
+    REQUIRE(scanList_read(3, got, SCAN_LIST_MAX) == 0);
+
+    // A full list, and what is refused
+    for (uint32_t i = 0; i <= SCAN_LIST_MAX; i++)
+        got[i] = i;
+    REQUIRE(scanList_write(1, got, SCAN_LIST_MAX) == 0);
+    REQUIRE(scanList_read(1, got, SCAN_LIST_MAX) == SCAN_LIST_MAX);
+    REQUIRE(scanList_write(1, got, SCAN_LIST_MAX + 1) == -ENOSPC);
+    REQUIRE(scanList_write(0, got, 1) == -EINVAL);
+    got[0] = 65535;
+    REQUIRE(scanList_write(1, got, 1) == -EINVAL);
 }
 
 TEST_CASE("Codeplug edit creates and deletes records", "[cps][edit]")

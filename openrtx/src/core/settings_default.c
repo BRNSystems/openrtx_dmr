@@ -95,6 +95,7 @@ const settings_t default_settings =
     .scanPtt = 0,                       // PTT while seeking: back to the start
     .scanPriorityOnStop = 1,            // Priority looks on a stop too
     .scanDelete = 0,                    // Deleted for this scan only
+    .scanListOff = 0,                   // Scan the channel's scan list
     .scanHang = 20,                     // Scan hang time 2 s
     .scanDwell = 50,                    // Scan dwell time 5 s
     // VFO scan edges not set: the VFO's band

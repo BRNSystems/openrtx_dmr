@@ -361,6 +361,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_SCAN_DELETE] = NUM("scan_delete", SCAN_DELETE_SCAN,
                                 SCAN_DELETE_POWER),
     [SETTING_SCOPE_CAPTURE] = NUM("scope_capture", 0, SCOPE_CAPTURE_MAX),
+    [SETTING_SCAN_LIST_OFF] = FLAG("scan_list_off"),
 };
 // clang-format on
 
@@ -816,6 +817,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->scanDelete;
         case SETTING_SCOPE_CAPTURE:
             return s->scopeCapture;
+        case SETTING_SCAN_LIST_OFF:
+            return s->scanListOff;
         default:
             return s->recMinFree;
     }
@@ -1336,6 +1339,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_SCOPE_CAPTURE:
             s->scopeCapture = v;
+            break;
+        case SETTING_SCAN_LIST_OFF:
+            s->scanListOff = v;
             break;
         default:
             s->recMinFree = v;

@@ -362,6 +362,11 @@ static const struct settingHelp help[SETTING_COUNT] = {
                            "on the start channel or stays where it "
                            "stopped.",
                            "Start|Stay"),
+    [SETTING_SCAN_LIST_OFF] = H(SC "Scan list",
+                                "A channel scan goes through the scan list "
+                                "of the channel, if it has one with "
+                                "channels, or always through the zone.",
+                                "Use|Off"),
     [SETTING_SCAN_DELETE] = H(SC "Scan delete",
                               "How long a channel deleted during a scan is "
                               "left out.",
