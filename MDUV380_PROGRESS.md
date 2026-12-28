@@ -12,6 +12,14 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-28 (trip computer):** `mduv3x0p` at 7d7bf8f3 (merged:
+  gps-trip), build_all: 14 targets OK, 114 tests OK; flashed. Figures
+  checked in the emulator with a temporary moving GPS (10 m/s north, not
+  committed); on the radio only the screen (its GPS is off). Speeds are cut
+  to whole knots by core/gps.c, so the top speed reads up to 1.9 km/h low.
+  The trip is kept in RAM only: gone at power-off. Next in Future item 4:
+  coverage survey. The notes below still hold, except the commit.
+
 - **Notes of 2026-12-28, all open points in one place** (`mduv3x0p` at
   f6261d72, flashed, nothing pushed):
   - Needs the user: USRP back on USB (scope Auto listen, TESTS 18);
