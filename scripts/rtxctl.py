@@ -273,6 +273,8 @@ CPS_RXGROUP_MAX = 32
 CPS_DIR = "/cps"          # platform/drivers/CPS/cps_io_fs.h
 CPS_CODEPLUG = "/cps/codeplug.rtxc"
 CPS_RXGROUPS = "/cps/rxgroups.bin"
+SCAN_LISTS = "/cps/scanlists.bin"  # core/scan_list.h
+SCAN_LIST_MAX = 32
 
 # enum hostlinkScanOp, openrtx/include/core/hostlink_scan.h
 SCAN_STATUS = 0x00
@@ -2256,6 +2258,53 @@ def cmd_m17x(link: Link, args) -> None:
         print(m17_status_text(parse_m17_status(m17_command(link, "status"))))
 
 
+def parse_scan_lists(data: bytes) -> list:
+    """Channel numbers, from 1, of each list; list 1 first."""
+    size = 2 * SCAN_LIST_MAX
+    lists = []
+    for at in range(0, len(data) - size + 1, size):
+        record = struct.unpack_from(f"<{SCAN_LIST_MAX}H", data, at)
+        end = record.index(0) if 0 in record else SCAN_LIST_MAX
+        lists.append(list(record[:end]))
+    return lists
+
+
+def build_scan_lists(lists) -> bytes:
+    out = bytearray()
+    for channels in lists:
+        if len(channels) > SCAN_LIST_MAX:
+            raise LinkError(f"a scan list has {SCAN_LIST_MAX} channels at "
+                            "most")
+        if not all(1 <= c <= 65535 for c in channels):
+            raise LinkError("channel numbers go from 1 to 65535")
+        out += struct.pack(f"<{SCAN_LIST_MAX}H", *channels,
+                           *[0] * (SCAN_LIST_MAX - len(channels)))
+    return bytes(out)
+
+
+def cmd_scan_list(link, args) -> None:
+    if (args.number is not None) and not 1 <= args.number <= 255:
+        raise LinkError("scan lists go from 1 to 255")
+    try:
+        lists = parse_scan_lists(fs_read(link, SCAN_LISTS))
+    except LinkError as e:
+        if e.status != -ENOENT:
+            raise
+        lists = []
+    if args.channels:
+        while len(lists) < args.number:
+            lists.append([])
+        lists[args.number - 1] = ([] if args.channels == ["none"]
+                                  else [int(c) for c in args.channels])
+        data = build_scan_lists(lists)
+        fs_parent(link, SCAN_LISTS)
+        fs_put(link, SCAN_LISTS, data)
+    for number, channels in enumerate(lists, 1):
+        if (args.number is None and channels) or (args.number == number):
+            print(f"scan list {number}: "
+                  + (" ".join(map(str, channels)) or "empty"))
+
+
 def cmd_scan(link: Link, args) -> None:
     action = args.action
     if action == "status":
@@ -2280,6 +2329,8 @@ def cmd_scan(link: Link, args) -> None:
                          + bytes([args.value == "on"]))
         skip = link.command(CMD_SCAN, bytes([SCAN_SKIP_GET]) + ch)[0]
         print(f"channel {args.channel} {'skipped' if skip else 'scanned'}")
+    elif action == "list":
+        cmd_scan_list(link, args)
     elif action == "skip-clear":
         link.command(CMD_SCAN, bytes([SCAN_SKIP_CLEAR]))
     elif action == "settings":
@@ -4255,6 +4306,11 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("channel", type=int, help="channel number, from 1")
     q.add_argument("value", nargs="?", choices=("on", "off"))
     scan.add_parser("skip-clear", help="unmark every channel")
+    q = scan.add_parser("list", help="show or write the scan lists, which a "
+                        "channel names by number")
+    q.add_argument("number", nargs="?", type=int, help="list, from 1")
+    q.add_argument("channels", nargs="*",
+                   help="its channel numbers, from 1, or none")
     q = scan.add_parser("settings", help="show or change the scan settings")
     q.add_argument("--resume", choices=SCAN_RESUMES)
     q.add_argument("--ptt", choices=SCAN_PTTS,
