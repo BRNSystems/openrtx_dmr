@@ -596,6 +596,7 @@ static void setChannelValue(const uint8_t id, const uint32_t value)
             break;
         case CH_SCAN_LIST:
             ch->scanList_index = value;
+            buildRows();
             break;
         default:
             break;
