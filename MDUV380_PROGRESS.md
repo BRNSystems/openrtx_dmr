@@ -12,6 +12,12 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-28 (night):** `mduv3x0p` at 826b0c5f (merged: scan-exclude),
+  build_all: 14 targets OK, 112 tests OK; flashed and checked over the host
+  link and on the screen: a channel left out stays out of the next scan, `*`
+  in the channel list puts it back. Next in Future item 3: listen on
+  capture, then scan lists.
+
 - **Saved 2026-12-28 (late):** `mduv3x0p` at d3f87727 (merged:
   usb-audio-priority, aprs-telemetry), build_all: 14 targets OK, 112 tests
   OK; flashed and checked while recording from the sound card: SSTV, M17
