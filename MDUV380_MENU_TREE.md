@@ -522,6 +522,13 @@ Deleting a contact leaves the channels that use it pointing at the empty slot.
   "Enter stop" at the bottom while it plays or records.
 
 - **GPS** shows current GPS status and position when the target has GPS support.
+  Up/Down change the format, Enter starts a trip line (distance and bearing),
+  holding it clears the line. `1` stores the position as a waypoint
+  ("WP 1"...), `2` lists the waypoints with their distance: Enter leads to
+  one (name, distance and bearing on the bottom line; above 3 km/h the turn
+  left or right, L or R, in place of the bearing), 9 deletes one after Enter confirms. They are in
+  `/gps/waypoints.csv` (name,latitude,longitude in degrees), to rename or
+  add them on a computer.
 - **Info** is a read-only list: Git version, build date, battery voltage/charge, RSSI, used
   heap, band, VHF/UHF limits, and hardware version. T-TWR Plus adds radio model
   and firmware version.

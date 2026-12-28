@@ -2457,6 +2457,8 @@ void _ui_drawMenuContacts(ui_state_t* ui_state)
 
 #ifdef CONFIG_GPS
 #define TRIP_KM_FROM_M 10000 ///< Trip distances from 10 km shown in km.
+#define WAYPOINT_COURSE_KMH 3 ///< Slower, the course is not known.
+#define WAYPOINT_LINE_CHARS 20 ///< Characters of the bottom line.
 
 /*
  * Latitude on the first line and longitude on the second, as decimal
@@ -2529,6 +2531,37 @@ static void _ui_drawGPSPosition(const uint8_t format, const int32_t lat,
               (unsigned long)(utm.easting % 100000),
               (unsigned long)(utm.northing % 100000));
 }
+
+#ifdef CONFIG_WAYPOINTS
+/*
+ * Line of the waypoint led to: name, as much as fits, distance and bearing
+ * or, on the move, how far to turn left or right.
+ */
+static void _ui_drawGPSWaypoint(const ui_state_t *ui_state)
+{
+    const gps_t *gps = &last_state.gps_data;
+    const uint16_t deg = gps_bearing(gps->latitude, gps->longitude,
+                                     ui_state->tripLat, ui_state->tripLon);
+    char distance[12];
+    char way[6];
+
+    _ui_waypointsDistance(distance, sizeof(distance),
+                          gps_distance(gps->latitude, gps->longitude,
+                                       ui_state->tripLat, ui_state->tripLon));
+    if (gps->speed >= WAYPOINT_COURSE_KMH) {
+        const int right = (deg + 720 - gps->tmg_true) % 360;
+        sniprintf(way, sizeof(way), "%c%d", (right <= 180) ? 'R' : 'L',
+                  (right <= 180) ? right : (360 - right));
+    } else {
+        sniprintf(way, sizeof(way), "%03u", deg);
+    }
+
+    const int name = WAYPOINT_LINE_CHARS - strlen(distance) - strlen(way) - 2;
+    gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), "%.*s %s %s", name,
+              ui_state->tripName, distance, way);
+}
+#endif
 
 /*
  * Trip line: distance and bearing between the trip start and the position.
@@ -2622,6 +2655,14 @@ void _ui_drawMenuGPS(ui_state_t *ui_state)
                             last_state.gps_data.latitude,
                             last_state.gps_data.longitude);
 
+#ifdef CONFIG_WAYPOINTS
+        if (ui_state->tripNote[0] != '\0')
+            gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
+                      theme_color(THEME_ACCENT), "%s", ui_state->tripNote);
+        else if (ui_state->tripSet && (ui_state->tripName[0] != '\0'))
+            _ui_drawGPSWaypoint(ui_state);
+        else
+#endif
         if (ui_state->tripSet)
             _ui_drawGPSTrip(ui_state);
         else

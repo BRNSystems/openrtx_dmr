@@ -7,6 +7,7 @@
 #ifndef UI_DEFAULT_H
 #define UI_DEFAULT_H
 
+#include "core/waypoints.h"
 #include "core/theme.h"
 #include "core/tx_timer.h"
 #include <stdbool.h>
@@ -72,6 +73,9 @@ enum uiScreen
 #endif
 #endif
     MENU_GPS,
+#ifdef CONFIG_WAYPOINTS
+    GPS_WAYPOINTS,
+#endif
     MENU_SETTINGS,
     MENU_BACKUP_RESTORE,
     MENU_BACKUP,
@@ -806,6 +810,10 @@ typedef struct ui_state_t
     int32_t tripLat; // GPS screen trip start, millionths of a degree
     int32_t tripLon;
     bool tripSet;    // The trip start is set
+#ifdef CONFIG_WAYPOINTS
+    char tripName[WAYPOINT_NAME_SIZE]; // Waypoint led to, empty for none
+    char tripNote[24];                 // Shown until the next key
+#endif
 #endif
 }
 ui_state_t;
@@ -1337,6 +1345,46 @@ void _ui_drawScope(const ui_state_t *ui_state);
  * @return 0, or -ENOMEM.
  */
 int _ui_lastHeardEnter(void);
+
+/**
+ * Store the position as a waypoint, core/waypoints.h, and note the outcome
+ * on the GPS screen. Nothing is done without a position.
+ *
+ * @param ui_state: the UI state.
+ */
+void _ui_waypointsMark(ui_state_t *ui_state);
+
+/**
+ * Open the Waypoints screen.
+ *
+ * @param ui_state: the UI state.
+ */
+void _ui_waypointsEnter(ui_state_t *ui_state);
+
+/**
+ * Handle a key of the Waypoints screen: Enter leads to the selected one, 9
+ * deletes it after Enter confirms, Esc goes back to the GPS screen.
+ *
+ * @param ui_state: the UI state.
+ * @param msg: the key event.
+ */
+void _ui_waypointsKey(ui_state_t *ui_state, const kbd_msg_t msg);
+
+/**
+ * Format a distance: metres, or km with a decimal from 10 km.
+ *
+ * @param buf: output buffer.
+ * @param size: its bytes.
+ * @param metres: the distance.
+ */
+void _ui_waypointsDistance(char *buf, const size_t size, const uint32_t metres);
+
+/**
+ * Draw the Waypoints screen: names and distances.
+ *
+ * @param ui_state: the UI state, for the selected entry.
+ */
+void _ui_drawWaypoints(ui_state_t *ui_state);
 
 /**
  * Leave the Last Heard screen, freeing the list.
