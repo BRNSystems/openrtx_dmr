@@ -12,6 +12,22 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-28 (recorder sends):** `mduv3x0p` at 02dcbe82 (merged:
+  recorder-stage2), build_all: 14 targets OK, 116 tests OK, the new tests
+  also with the address sanitizer; flashed. Next: item 6, ip-over-dmr. The
+  parrot repeater of item 5 waits for approval.
+  - Checked in the emulator: a `.c2` in FM transmits for its length; a WAV
+    in M17 comes out of the baseband with the frames of a direct encoding.
+  - NOT checked: anything on the air, and DMR sends at all (the emulator
+    has no DMR; only its codec thread is tested, with a fake vocoder).
+    The radio played a `.c2` after the change, no crash.
+  - Codec2 decoder thread: 15596 of 16384 bytes of stack used. Keep
+    buffers off that stack. The AMBE encoder was never measured.
+  - The emulator's M17 modulator does not run in real time: a converted
+    send has long runs of silent frames there, not on a radio.
+  - The M17 replay tool missed 3 of 640 noise-free frames of that file,
+    each at the edge of silent frames: not looked into.
+
 - **Saved 2026-12-28 (signal log):** `mduv3x0p` at 2a56ccde (merged:
   gps-survey), build_all: 14 targets OK, 115 tests OK; flashed. Future item
   4 is done; next is item 5, voice-recorder stage 2 (its parrot repeater

@@ -108,6 +108,10 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
     with a phone over a kilometre or more, standing still adds nothing.
 21. Signal log outdoors, GPS on, Settings > GPS > Signal log 5 s: walk or
     drive on one channel, then read `/signal/YYYYMMDD.csv` on the PC.
+22. Send a recording, lowest power on 433 MHz ISM with the USRP or a second
+    radio: a WAV in M17, DMR and DMR2, a `.c2` and an `.amb` in FM. The
+    speech is whole, the deviation in FM as with a WAV, PTT cuts it short.
+    Then `rtxctl.py stacks`: "c2 pipe" and "ambe pipe" keep some free.
 
 ## C. Needs your hands or other equipment
 
