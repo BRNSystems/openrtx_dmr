@@ -12,6 +12,14 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-28 (end of day):** `mduv3x0p` at 2c92bd1d (merged:
+  scan-lists), build_all: 14 targets OK, 112 tests OK; flashed and checked
+  on the radio: list made in the editor, scanned, stay on a channel inside
+  and outside the zone; the radio's codeplug and settings restored after.
+  Plan Future item 3 is done; next is item 4, field-tools.
+  Note: the main menu remembers its last entry, so scripted keys need a
+  screenshot before they rely on the cursor.
+
 - **Saved 2026-12-28 (late night):** `mduv3x0p` at 7ef27af1 (merged:
   scope-listen), build_all: 14 targets OK, 112 tests OK; flashed. The
   capture was checked in the emulator (its one simulated carrier); on the
