@@ -355,6 +355,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
                       .max = FIELD_SIZE(pin),
                       .type = SETTING_STRING,
                       .flags = SETTING_DIGITS | SETTING_SECRET },
+    [SETTING_BLACKOUT] = NUM("blackout", BLACKOUT_OFF, BLACKOUT_SCREEN),
 };
 // clang-format on
 
@@ -802,6 +803,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->selcallWhen;
         case SETTING_TONE_SEARCH_KIND:
             return s->toneSearchKind;
+        case SETTING_BLACKOUT:
+            return s->blackout;
         default:
             return s->recMinFree;
     }
@@ -1311,6 +1314,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         case SETTING_TONE_SEARCH_KIND:
             s->toneSearchKind = v;
             break;
+        case SETTING_BLACKOUT:
+            s->blackout = v;
+            break;
         default:
             s->recMinFree = v;
             break;
@@ -1484,7 +1490,7 @@ static const struct {
     { "usb_", SECTION_STORAGE },   { "rec_", SECTION_RECORDER },  { "audio_", SECTION_RECORDER },
     { "key_", SECTION_UI },        { "theme", SECTION_UI },
     { "roger_", SECTION_FM },      { "selcall_", SECTION_FM },
-    { "pin", SECTION_UI },
+    { "pin", SECTION_UI },         { "blackout", SECTION_UI },
 };
 
 uint8_t settings_section(const uint16_t id)

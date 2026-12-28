@@ -215,4 +215,5 @@ const settings_t default_settings =
     .selcallWhen = 0,                   // 5-tone ID at PTT press
     .toneSearchKind = 0,                // Tone search: CTCSS, then DCS
     .pin = "",                          // No power-on PIN
+    .blackout = 0,                      // LEDs as usual (BLACKOUT_OFF)
 };
