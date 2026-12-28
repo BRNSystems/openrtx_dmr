@@ -977,6 +977,9 @@ static bool redraw_needed = true;
  */
 static void _ui_gpsTripKey(const bool longPress)
 {
+#ifdef CONFIG_WAYPOINTS
+    ui_state.tripName[0] = '\0';
+#endif
     if (longPress) {
         ui_state.tripSet = false;
         return;
@@ -5235,7 +5238,24 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #endif
 #ifdef CONFIG_GPS
             // GPS menu screen
+#ifdef CONFIG_WAYPOINTS
+            case GPS_WAYPOINTS:
+                _ui_waypointsKey(&ui_state, msg);
+                break;
+#endif
             case MENU_GPS:
+#ifdef CONFIG_WAYPOINTS
+                if (msg.keys != 0)
+                    ui_state.tripNote[0] = '\0';
+                if ((msg.keys & KEY_1) && !msg.long_press) {
+                    _ui_waypointsMark(&ui_state);
+                    break;
+                }
+                if (msg.keys & KEY_2) {
+                    _ui_waypointsEnter(&ui_state);
+                    break;
+                }
+#endif
                 if ((msg.keys & KEY_F1) && (state.settings.vpLevel > vpBeep))
                 {// quick press repeat vp, long press summary.
                     if (msg.long_press)
@@ -7655,6 +7675,11 @@ bool ui_updateGUI()
         case MENU_GPS:
             _ui_drawMenuGPS(&ui_state);
             break;
+#ifdef CONFIG_WAYPOINTS
+        case GPS_WAYPOINTS:
+            _ui_drawWaypoints(&ui_state);
+            break;
+#endif
 #endif
         // Settings menu screen
         case MENU_SETTINGS:

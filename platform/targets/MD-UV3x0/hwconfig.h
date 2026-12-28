@@ -185,6 +185,9 @@ extern const struct Adc adc1;
 #define CONFIG_FLASH_FS
 #define CONFIG_FLASH_FS_AREA 0
 
+/* Waypoints of the GPS screen, core/waypoints.h; needs CONFIG_FLASH_FS */
+#define CONFIG_WAYPOINTS
+
 /* Main menu > Files, ui_files.c; needs CONFIG_FLASH_FS */
 #define CONFIG_FILE_BROWSER
 

@@ -91,6 +91,9 @@ enum Mod17Flags {
 /* Codeplug editing on the radio, ui_cpsedit.c */
 #define CONFIG_CPS_EDIT
 
+/* Waypoints of the GPS screen, core/waypoints.h; needs CONFIG_FLASH_FS */
+#define CONFIG_WAYPOINTS
+
 /* Main menu > Files, ui_files.c; needs CONFIG_FLASH_FS */
 #define CONFIG_FILE_BROWSER
 
