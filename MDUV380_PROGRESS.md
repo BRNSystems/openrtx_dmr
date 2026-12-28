@@ -12,6 +12,18 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-28 (late):** `mduv3x0p` at d3f87727 (merged:
+  usb-audio-priority, aprs-telemetry), build_all: 14 targets OK, 112 tests
+  OK; flashed and checked while recording from the sound card: SSTV, M17
+  and RTTY take the audio and give it back, DMR leaves it, 45 fast mode
+  changes without a crash. Plan Future item 2 is done; next is item 3,
+  scope-scan-extras.
+  Notes: do not take a running stream's path by priority with another
+  stream of the same input: audio_stream.c reuses the slot at once and the
+  old thread hangs (watchdog reset, seen on the radio). Stop the owner and
+  wait for it, as usbSound_takeLoop() and usbSound_setMode() do.
+  The 57 screenshots in /screens were deleted with the user's approval.
+
 - **Saved 2026-12-28 (night):** `mduv3x0p` at f36667f5 (merged:
   codeplug-rxgroup-m17, ook-preset-frequency, usb-vox-hang,
   fs-list-timeout), build_all: 14 targets OK, 112 tests OK; flashed

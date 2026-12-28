@@ -10,8 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 2026-12-28: everything under Done is on the radio (mduv3x0p is at
-  f36667f5, which adds only a PC tool fix to the flashed firmware).
+- flashed 2026-12-28: everything under Done is on the radio (d3f87727).
   Tests waiting on the radio, USRP and equipment: MDUV380_TESTS.md.
   No branch waiting; single-threaded, no agents.
 - next: the Future list below, top to bottom
@@ -45,8 +44,7 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
    - (codeplug M17 contacts and RX group lists, OOK preset frequency, USB
      VOX hang time: done. Zone side B dropped: a zone of the codeplug file
      has one list and side B selects its own zone)
-   - SSTV mode takes the PC's USB audio away: show a notice
-   - Mic-E: telemetry in the status text is not decoded
+   - (USB audio notice and handover, APRS telemetry: done)
    - microphone VOX: not built, only the PC's audio has a VOX
 3. scope-scan-extras rest (17): listen on capture; scan lists (only an
    index is stored today, so their contents need a file first); temporary
@@ -81,6 +79,11 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     inbox rows)
 
 ## Done (merged onto mduv3x0p)
+- usb-audio-priority: with the PC recording, SSTV, M17 and the data modes
+  got no audio at all; the PC's stream now stops before such a mode starts
+  and returns after it, with a notice on the main screen
+- aprs-telemetry: base-91 and old Mic-E telemetry as values; type byte of
+  Yaesu and others dropped, so their altitude is read
 - codeplug-rxgroup-m17: M17 contacts (mode, callsign) and RX group lists
   edited on the radio; an M17 channel calls its contact when no
   destination is set

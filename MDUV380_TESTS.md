@@ -96,6 +96,9 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
     callsign as destination; an OOK preset with a TX freq in the ISM band
     is sent there and not on the VFO; USB TX Auto lets go after the USB
     VOX time (0.1, 0.5 and 3 s).
+17. APRS telemetry: a real or USRP frame with `|ss11|` in its comment and
+    a Yaesu Mic-E one with an altitude, in the station list. M17 and SSTV
+    receive a signal while a PC program records from the sound card.
 
 ## C. Needs your hands or other equipment
 
