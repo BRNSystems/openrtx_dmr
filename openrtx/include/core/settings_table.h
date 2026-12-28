@@ -312,6 +312,7 @@ enum settingId {
     SETTING_BLACKOUT,
     SETTING_USB_VOX_HANG,
     SETTING_SCAN_DELETE,
+    SETTING_SCOPE_CAPTURE,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

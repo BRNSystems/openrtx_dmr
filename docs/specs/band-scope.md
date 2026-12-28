@@ -14,6 +14,13 @@ VFO on it (rounded to the step); optional waterfall rows under the bars. A
 key stops the sweep and listens on the marker (FM audio). No TX while the
 scope runs; PTT leaves the scope.
 
+"Auto listen" (10, 15 or 20 dB, off by default): after a sweep with a bin
+that far above the median of the bins, the scope listens there by itself,
+the strongest first. It sweeps on when the signal is gone for the scan hang
+time, or when the squelch does not open within 0.5 s. `#` sweeps on at once.
+A signal left that way is ignored, with its neighbour bins, until it falls
+6 dB under the level; `*` forgets the ignored ones.
+
 ## Interfaces
 - An OpMode `OPMODE_SCOPE` in the rtx thread owns the sweep: retune, wait,
   read RSSI, next bin; results in a heap buffer read by the UI through

@@ -33,8 +33,17 @@ enum scopeLimits {
     SCOPE_SETTLE_DEFAULT = 0,  ///< Settle index of 500 us.
     SCOPE_DECAY_DEFAULT  = 0,  ///< Peak decay index of 1 dB a sweep.
     SCOPE_RANGE_DEFAULT  = 0,  ///< Bar top index of -47 dBm.
+    SCOPE_CAPTURE_MAX    = 3,  ///< Highest capture margin index.
+    SCOPE_CAPTURE_HYST   = 6,  ///< A signal is gone this far below, dB.
 };
 // clang-format on
+
+/**
+ * Bins the capture leaves alone, one bit per bin.
+ */
+struct scopeIgnore {
+    uint8_t bits[SCOPE_BINS_MAX / 8];
+};
 
 /**
  * One sweep, as the rtx thread publishes it: the level of each bin.
@@ -193,6 +202,46 @@ void scope_updatePeaks(int8_t *peak, const int8_t *level, const size_t bins,
  * @return index of the bin, or -ENOENT if every bin is outside the bands.
  */
 int scope_strongest(const int8_t *level, const size_t bins);
+
+/**
+ * Margin of the capture for a capture index, as the settings store it.
+ *
+ * @param index: capture index.
+ * @return level above the noise of a signal to listen on, dB: 10, 15 or 20;
+ * 0, no capture, for index 0 and an unknown one.
+ */
+uint8_t scope_captureDb(const uint8_t index);
+
+/**
+ * Noise level of a sweep: the median of the bins inside the bands.
+ *
+ * @param level: level of each bin.
+ * @param bins: number of bins, at most SCOPE_BINS_MAX.
+ * @return level, dBm; SCOPE_NO_LEVEL if every bin is outside the bands.
+ */
+int8_t scope_noise(const int8_t *level, const size_t bins);
+
+/**
+ * Find the signal to listen on: the strongest bin at or above a level that
+ * is not ignored. An ignored signal keeps its neighbours that reach the
+ * level ignored too, and is free again once SCOPE_CAPTURE_HYST below it.
+ *
+ * @param ignore: ignored bins, updated.
+ * @param level: level of each bin.
+ * @param bins: number of bins, at most SCOPE_BINS_MAX.
+ * @param threshold: level of a signal, dBm.
+ * @return index of the bin, or -ENOENT without a signal.
+ */
+int scope_capture(struct scopeIgnore *ignore, const int8_t *level,
+                  const size_t bins, const int16_t threshold);
+
+/**
+ * Leave a signal alone until it is gone.
+ *
+ * @param ignore: ignored bins, updated.
+ * @param bin: bin of the signal, below SCOPE_BINS_MAX.
+ */
+void scope_ignore(struct scopeIgnore *ignore, const uint8_t bin);
 
 /**
  * Round a frequency to the nearest multiple of a step, for re-centring the

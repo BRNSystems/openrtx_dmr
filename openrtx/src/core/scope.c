@@ -45,6 +45,13 @@ static const int8_t topDbm[] = {
     -67,
 };
 
+static const uint8_t captureDb[SCOPE_CAPTURE_MAX + 1] = {
+    0,
+    10,
+    15,
+    20,
+};
+
 /**
  * A span preset: indices into stepsHz and binCounts.
  */
@@ -245,6 +252,82 @@ int scope_strongest(const int8_t *level, const size_t bins)
 
     for (size_t i = 0; i < bins; i++) {
         if (level[i] == SCOPE_NO_LEVEL)
+            continue;
+        if ((best < 0) || (level[i] > level[best]))
+            best = (int)i;
+    }
+
+    return best;
+}
+
+uint8_t scope_captureDb(const uint8_t index)
+{
+    if (index >= ARRAY_SIZE(captureDb))
+        return 0;
+
+    return captureDb[index];
+}
+
+int8_t scope_noise(const int8_t *level, const size_t bins)
+{
+    uint8_t count[UINT8_MAX + 1] = { 0 };
+    size_t valid = 0;
+
+    for (size_t i = 0; i < bins; i++) {
+        if (level[i] == SCOPE_NO_LEVEL)
+            continue;
+        count[level[i] - INT8_MIN]++;
+        valid++;
+    }
+
+    if (valid == 0)
+        return SCOPE_NO_LEVEL;
+
+    size_t below = 0;
+    size_t value = 0;
+    while (true) {
+        below += count[value];
+        if ((below * 2) >= valid)
+            break;
+        value++;
+    }
+
+    return (int8_t)((int)value + INT8_MIN);
+}
+
+static bool isIgnored(const struct scopeIgnore *ignore, const size_t bin)
+{
+    return (ignore->bits[bin / 8] & (1U << (bin % 8))) != 0;
+}
+
+void scope_ignore(struct scopeIgnore *ignore, const uint8_t bin)
+{
+    ignore->bits[bin / 8] |= (uint8_t)(1U << (bin % 8));
+}
+
+int scope_capture(struct scopeIgnore *ignore, const int8_t *level,
+                  const size_t bins, const int16_t threshold)
+{
+    int best = -ENOENT;
+
+    for (size_t i = 0; i < bins; i++) {
+        if (level[i] < (threshold - SCOPE_CAPTURE_HYST))
+            ignore->bits[i / 8] &= (uint8_t)~(1U << (i % 8));
+    }
+
+    // The rest of an ignored signal, up and down from its bins
+    for (size_t i = 1; i < bins; i++) {
+        if ((level[i] >= threshold) && isIgnored(ignore, i - 1))
+            scope_ignore(ignore, (uint8_t)i);
+    }
+    for (size_t i = bins; i > 1; i--) {
+        if ((level[i - 2] >= threshold) && isIgnored(ignore, i - 1))
+            scope_ignore(ignore, (uint8_t)(i - 2));
+    }
+
+    for (size_t i = 0; i < bins; i++) {
+        if ((level[i] == SCOPE_NO_LEVEL) || (level[i] < threshold)
+            || isIgnored(ignore, i))
             continue;
         if ((best < 0) || (level[i] > level[best]))
             best = (int)i;
