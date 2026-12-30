@@ -3928,6 +3928,9 @@ static void _ui_hostSettings(const uint32_t payload, bool *sync_rtx)
             eventlog_setEnabled(state.settings.event_log);
 #endif
             break;
+        case HOST_EVENT_SAVE:
+            saveAsked = true;
+            break;
         case HOST_EVENT_CODEPLUG:
             if (state.ui_screen == MAIN_MEM)
                 _ui_fsm_loadChannel(state.channel_index, sync_rtx);
