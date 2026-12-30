@@ -31,7 +31,7 @@ working on the radio, without a signal on the air unless it says so.
 
 | What | Where | Checked |
 |---|---|---|
-| Ping another station by DMR data, and a list of the data packets heard | Menu > Tools |
+| Ping another station by DMR data, and a list of the data packets heard | Menu > Tools | PC: tests with lost and late answers; emulator screens; not on the air |
 | Eight games: Breakout, Pong, Blocks (falling pieces), Snake, 2048, Mines, Chess, Four in a row. All also against another radio over APRS, M17 or DMR (off by default); Snake then has both snakes on one field, Blocks sends cleared rows to the other | Menu > Games | PC: whole games between two simulated radios; radio: chess against the computer |
 | Main screen with a large frequency or channel name; callsign at power-on (both off by default) | Settings > Display | Emulator; radio: large frequency |
 | APRS programs (KISS) open the radio's serial port directly, `rtxctl` still works | Settings > APRS > KISS serial | PC: sent and received in the emulator; radio: runs, nothing sent |
@@ -121,14 +121,14 @@ Small pieces left out so far:
 
 ### Waiting on you
 
-4. The USRP or a second radio connected, for the tests on the air. A DMR ID
+1. The USRP or a second radio connected, for the tests on the air. A DMR ID
    must be set too; the radio has none.
-5. Volume knob: is it loud right after silence, then quieter as you turn up?
+2. Volume knob: is it loud right after silence, then quieter as you turn up?
    If so, the gain is encoded wrongly and I fix it.
-6. Are other message screens still cluttered, such as the list of 13 modes
+3. Are other message screens still cluttered, such as the list of 13 modes
    after New Message?
-7. The parrot repeater transmits by itself: may it be built?
-8. Push of the 310 commits, when you want it. Before any pull request you have
+4. The parrot repeater transmits by itself: may it be built?
+5. Push of the 323 commits, when you want it. Before any pull request you have
    to sign off the commits yourself.
 
 ### Tidying up
