@@ -157,7 +157,7 @@ needs the M17 mod (audio through the MCU), **no** with the reason.
 | CTCSS/DCS tone search: find the tone of a received signal | K5, RF (`SUBTONE` tone scan) | yes | built: CTCSS (`fm-signalling`) and DCS both polarities (`dcs-search`, docs/specs/dcs-search.md), AT1846S detector stepping; 2 KB |
 | Roger beep / end-of-transmission tone (FM, selectable) | RF, K5 (EOT alert) | yes | built (`roger-beep`, docs/specs/roger-beep.md): 5 patterns, AT1846S tone generator; 0.5 KB |
 | 5-tone selcall (ZVEI, CCIR, EEA) encode and decode | TA8, UV390 (already listed in section 1) | yes | send built (`selcall`, docs/specs/selcall.md): ZVEI1/CCIR/EEA ID at PTT press or release; decode shows callers; 3 KB |
-| MDC1200 and FleetSync PTT ID: send our ID, show the caller's | MDC | yes (decode: RX tap) | receiving built (docs/specs/msk-id.md): ID on the screen and in Last heard; sending is open |
+| MDC1200 and FleetSync PTT ID: send our ID, show the caller's | MDC | yes (decode: RX tap) | receiving built (docs/specs/msk-id.md): ID on the screen and in Last heard; sending MDC1200 built, FleetSync not |
 | Voice inversion scrambler/descrambler, simple and split band | INV | mod | audio through the MCU in FM; carrier presets; not encryption; 3 KB |
 | VOX delay, squelch tail tones and CTCSS reverse-phase tail | K5 | yes | settings on existing VOX and tone tail; 1 KB |
 | PTT one-push (toggle) | K5 | yes | setting; 0.5 KB |
