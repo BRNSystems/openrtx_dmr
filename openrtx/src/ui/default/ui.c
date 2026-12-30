@@ -571,6 +571,7 @@ const char *settings_radio_items[] =
 #endif
 #ifdef CONFIG_FILE_TRANSFER
     "File receive",
+    "Group spare",
 #endif
 };
 
@@ -881,6 +882,7 @@ static const uint8_t radioStorageItems[] = {
 #ifdef CONFIG_FILE_TRANSFER
 static const uint8_t radioTransferItems[] = {
     R_FILE_RX,
+    R_SHARE_SPARE,
 };
 #endif
 
@@ -6410,6 +6412,14 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                                 _ui_cycleChoice(
                                     msg, &currentLanguage->fileRx,
                                     state.settings.fileRx, 2);
+                            break;
+                        case R_SHARE_SPARE:
+                            if(msg.keys & (KEY_UP | KNOB_RIGHT))
+                                _ui_settingsListChange(SETTING_SHARE_SPARE,
+                                                       true);
+                            else if(msg.keys & (KEY_DOWN | KNOB_LEFT))
+                                _ui_settingsListChange(SETTING_SHARE_SPARE,
+                                                       false);
                             break;
 #endif
 #ifdef CONFIG_USB_MTP

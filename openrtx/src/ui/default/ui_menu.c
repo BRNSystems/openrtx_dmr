@@ -1037,6 +1037,8 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
             sniprintf(buf, max_len, "%s",
                       last_state.settings.fileRx ? "On (answers)" : "Off");
             return 0;
+        case R_SHARE_SPARE:
+            return _ui_settingsListValue(buf, max_len, SETTING_SHARE_SPARE);
 #endif
 #ifdef CONFIG_SCREENSHOT
         case R_SCREENSHOT_KEY: {

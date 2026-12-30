@@ -527,6 +527,7 @@ enum settingsRadioItems
 #endif
 #ifdef CONFIG_FILE_TRANSFER
     R_FILE_RX,
+    R_SHARE_SPARE,
 #endif
 };
 

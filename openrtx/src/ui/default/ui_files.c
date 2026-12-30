@@ -63,6 +63,7 @@ enum filesAction {
     FILES_ACTION_PLAY,     ///< Play a recording to the speaker.
     FILES_ACTION_SEND,     ///< Send a recording over the air.
     FILES_ACTION_XFER,     ///< Send a file to another radio.
+    FILES_ACTION_SHARE,    ///< Send a file to a talkgroup.
     FILES_ACTION_ZONE_IN,  ///< Import a zone file into the codeplug.
     FILES_ACTION_ZONE_OUT, ///< Write the current zone to /share.
 };
@@ -82,7 +83,7 @@ struct fileBrowser {
     char name[FS_NAME_MAX + 1];          ///< Name being typed.
     char text[FILES_TEXT_CHUNK + 1];     ///< The page's text.
     char error[FBROWSER_ERROR_TEXT];     ///< Last error, shown.
-    uint32_t xferDst;                    ///< DMR ID a file goes to.
+    uint32_t xferDst;                    ///< DMR ID or talkgroup of a file.
     uint8_t actions[FILES_ACTIONS_MAX];  ///< enum filesAction offered.
     uint16_t total;                      ///< Entries of the directory.
     uint16_t selected;                   ///< Entry selected.
@@ -132,6 +133,7 @@ static const char *const actionNames[] = {
     [FILES_ACTION_NEW_FILE] = "New file", [FILES_ACTION_NEW_DIR] = "New folder",
     [FILES_ACTION_PLAY] = "Play",         [FILES_ACTION_SEND] = "Send (TX)",
     [FILES_ACTION_XFER] = "Send file (TX)",
+    [FILES_ACTION_SHARE] = "Send to group (TX)",
     [FILES_ACTION_ZONE_IN] = "Import zone",
     [FILES_ACTION_ZONE_OUT] = "Zone to file",
 };
@@ -365,6 +367,7 @@ static void openActions(struct fileBrowser *fb)
             fb->actions[fb->actionCount++] = FILES_ACTION_EDIT;
 #ifdef CONFIG_FILE_TRANSFER
         fb->actions[fb->actionCount++] = FILES_ACTION_XFER;
+        fb->actions[fb->actionCount++] = FILES_ACTION_SHARE;
         if (zoneShare_isZoneFile(row->name))
             fb->actions[fb->actionCount++] = FILES_ACTION_ZONE_IN;
 #endif
@@ -661,24 +664,33 @@ static void openView(struct fileBrowser *fb)
 
 #ifdef CONFIG_FILE_TRANSFER
 static uint32_t lastDestination; ///< DMR ID the last file went to.
+static uint32_t lastGroup;       ///< Talkgroup the last one for many went to.
+
+static bool isTransfer(const uint8_t action)
+{
+    return (action == FILES_ACTION_XFER) || (action == FILES_ACTION_SHARE);
+}
 
 /*
- * The DMR ID of the radio a file goes to, typed with the number keys; the
- * last destination is the start.
+ * The DMR ID or the talkgroup a file goes to, typed with the number keys; the
+ * last one is the start.
  */
-static void startDestination(ui_state_t *ui_state, struct fileBrowser *fb)
+static void startDestination(ui_state_t *ui_state, struct fileBrowser *fb,
+                             const uint8_t action)
 {
+    const uint32_t before = (action == FILES_ACTION_SHARE) ? lastGroup :
+                                                             lastDestination;
+
     memset(fb->name, 0, sizeof(fb->name));
-    if (lastDestination != 0)
-        snprintf(fb->name, sizeof(fb->name), "%lu",
-                 (unsigned long)lastDestination);
+    if (before != 0)
+        snprintf(fb->name, sizeof(fb->name), "%lu", (unsigned long)before);
 
     const size_t len = strlen(fb->name);
     ui_state->input_position = (len > 0) ? (uint8_t)(len - 1) : 0;
     ui_state->input_set = 0;
     ui_state->input_number = UINT8_MAX;
     ui_state->last_keypress = (len > 0) ? 1 : 0;
-    fb->nameFor = FILES_ACTION_XFER;
+    fb->nameFor = action;
     fb->view = FILES_RENAME;
 }
 
@@ -722,13 +734,33 @@ static void zoneExport(struct fileBrowser *fb)
         showMessage(fb, "Saved %s", fspath_name(path));
 }
 
+/*
+ * Send the selected file to a talkgroup.
+ */
+static int startShare(struct fileBrowser *fb)
+{
+    static const uint8_t percent[SHARE_SPARE_NUM] = {
+        [SHARE_SPARE_25] = 25,
+        [SHARE_SPARE_50] = 50,
+        [SHARE_SPARE_100] = 100,
+    };
+    const uint8_t spare = state.settings.shareSpare;
+
+    return xfer_share(fb->entry, fb->xferDst,
+                      percent[(spare < SHARE_SPARE_NUM) ? spare : 0],
+                      (uint32_t)getTick());
+}
+
 static void startTransfer(struct fileBrowser *fb)
 {
+    const bool share = (fb->confirmFor == FILES_ACTION_SHARE);
     int ret = selectedPath(fb);
 
     if (ret == 0)
         ret = xfer_canSend();
-    if (ret == 0)
+    if ((ret == 0) && share)
+        ret = startShare(fb);
+    else if (ret == 0)
         ret = xfer_send(fb->entry, fb->xferDst, (uint32_t)getTick());
     if (ret < 0) {
         if (ret == -ENOTSUP)
@@ -740,7 +772,10 @@ static void startTransfer(struct fileBrowser *fb)
         return;
     }
 
-    lastDestination = fb->xferDst;
+    if (share)
+        lastGroup = fb->xferDst;
+    else
+        lastDestination = fb->xferDst;
     _ui_xferShow(FILE_BROWSER);
 }
 #endif
@@ -765,7 +800,8 @@ static void doAction(ui_state_t *ui_state, struct fileBrowser *fb)
             break;
 #ifdef CONFIG_FILE_TRANSFER
         case FILES_ACTION_XFER:
-            startDestination(ui_state, fb);
+        case FILES_ACTION_SHARE:
+            startDestination(ui_state, fb, fb->actions[fb->action]);
             break;
         case FILES_ACTION_ZONE_IN:
             zoneImport(fb);
@@ -974,7 +1010,7 @@ bool _ui_filesKey(ui_state_t *ui_state, const kbd_msg_t msg)
                 if (fb->confirmFor == FILES_ACTION_SEND)
                     sendSelected(fb);
 #ifdef CONFIG_FILE_TRANSFER
-                else if (fb->confirmFor == FILES_ACTION_XFER)
+                else if (isTransfer(fb->confirmFor))
                     startTransfer(fb);
 #endif
                 else
@@ -1010,7 +1046,9 @@ bool _ui_filesRenameNumeric(ui_state_t *ui_state)
 {
     const struct fileBrowser *fb = ui_state->files;
 
-    return (fb->view == FILES_RENAME) && (fb->nameFor == FILES_ACTION_XFER);
+    return (fb->view == FILES_RENAME)
+        && ((fb->nameFor == FILES_ACTION_XFER)
+            || (fb->nameFor == FILES_ACTION_SHARE));
 }
 
 char *_ui_filesRenameBuffer(ui_state_t *ui_state)
@@ -1054,7 +1092,7 @@ void _ui_filesRenameEnd(ui_state_t *ui_state, const bool confirm)
         return;
 
 #ifdef CONFIG_FILE_TRANSFER
-    if (fb->nameFor == FILES_ACTION_XFER) {
+    if (isTransfer(fb->nameFor)) {
         // The DMR ID, then a confirmation: it transmits
         const unsigned long id = strtoul(fb->name, NULL, 10);
 
@@ -1063,7 +1101,7 @@ void _ui_filesRenameEnd(ui_state_t *ui_state, const bool confirm)
             return;
         }
         fb->xferDst = (uint32_t)id;
-        fb->confirmFor = FILES_ACTION_XFER;
+        fb->confirmFor = fb->nameFor;
         fb->view = FILES_CONFIRM;
         return;
     }
@@ -1208,9 +1246,10 @@ static void drawConfirm(const struct fileBrowser *fb)
     _ui_printFitted(layout.line2_pos, layout.menu_font, TEXT_ALIGN_CENTER,
                     theme_color(THEME_TEXT), _ui_lineWidth(), "%s?", row->name);
 #ifdef CONFIG_FILE_TRANSFER
-    if (fb->confirmFor == FILES_ACTION_XFER)
+    if (isTransfer(fb->confirmFor))
         gfx_print(layout.line3_pos, layout.menu_font, TEXT_ALIGN_CENTER,
-                  theme_color(THEME_TEXT), "to %lu (TX)",
+                  theme_color(THEME_TEXT), "to %s%lu (TX)",
+                  (fb->confirmFor == FILES_ACTION_SHARE) ? "TG " : "",
                   (unsigned long)fb->xferDst);
 #endif
     gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
