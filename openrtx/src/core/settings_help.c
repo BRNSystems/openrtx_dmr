@@ -953,8 +953,16 @@ static const struct settingHelp help[SETTING_COUNT] = {
     [SETTING_FILE_RX] = H(XF "File receive",
                           "On: files sent to this radio's DMR ID are saved "
                           "in /inbox, and the radio answers each chunk, "
-                          "which transmits. Off: it never answers.",
+                          "which transmits. Files sent to a talkgroup "
+                          "are saved too, without an answer. Off: it never "
+                          "answers.",
                           "Off|On"),
+    [SETTING_SHARE_SPARE] = H(XF "Group spare",
+                              "How much more is sent with a file for a "
+                              "talkgroup, for the radios to replace what they "
+                              "miss, as none can ask for it again. More takes "
+                              "longer.",
+                              "25 %|50 %|100 %"),
     [SETTING_BATTERY_TRIM] = H(D "Battery trim",
                                "Added to the battery voltage read, in "
                                "10 mV steps, so the voltage and the charge "

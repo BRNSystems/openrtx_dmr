@@ -267,6 +267,7 @@ static const char *const NAMES[] = {
     "dmr_ping_reply",
     "m17_speed",
     "m17_preamble",
+    "share_spare",
 };
 
 static bool isNumber(const struct settingInfo *info)

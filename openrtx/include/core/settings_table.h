@@ -330,6 +330,7 @@ enum settingId {
     SETTING_DMR_PING_REPLY,
     SETTING_M17_SPEED,
     SETTING_M17_PREAMBLE,
+    SETTING_SHARE_SPARE,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 
