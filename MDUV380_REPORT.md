@@ -81,7 +81,12 @@ watchdog.
    keypad and display.
 2. Bug hunt over the whole code. Known already: `rtxctl config set` right
    after a mode change undoes the change.
-3. Later, no order: MMDVM hotspot, scrambler, QR code, audio spectrum,
+3. Items of the feature survey that were left out of the plan until now (item
+   11b there): squelch and step on the F1 key, automatic key lock, APRS message
+   acknowledgements and a beacon frequency, microphone VOX, frequency trim, a
+   diagnostics page, average level per over, APRS radar and satellite sky plot,
+   nearest DMR repeater by GPS, OOK recording, and others.
+4. Later, no order: MMDVM hotspot, scrambler, QR code, audio spectrum,
    satellites, ALL mode, NXDN, P25, D-STAR, soft-modem RX filters, qdmr support.
 
 Small pieces left out so far:

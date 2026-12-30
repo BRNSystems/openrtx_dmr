@@ -74,6 +74,29 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     - `rtxctl config set` (or a reload of settings.ini) right after a mode or
       frequency change undoes it: the file also holds the VFO, as it was at
       the last save. Reproduced on the radio 2026-12-30
+11b. forgotten items of the survey (`docs/feature-matrix.md` on `mduv3x0p`,
+    sections 4 and 5), compared with the code on 2026-12-30 (user: "look
+    again at the possible feature list"). Small and useful first:
+    - squelch and tuning step as actions of the F1 key
+    - automatic key lock after a delay; lock of the PTT too
+    - APRS: acknowledge messages to us (transmits: off by default); beacon
+      on a frequency of its own
+    - microphone VOX (`vox_level` exists and does nothing)
+    - frequency trim (reference oscillator offset)
+    - diagnostics page on the screen (free heap low mark, stacks, last reset)
+    - average level of an over in the event log (it has the strongest)
+    - display offset for an up/down converter
+    - TX screen: microphone level
+    - APRS radar view, satellite sky plot
+    - DMR: nearest repeater of the zone by GPS position
+    - OOK: record and replay raw timings, more protocols, weather sensors
+    - equalizer and tone notch for the soft-modem receive path (FM copy)
+    - EMCOM tools: PACE channel plan, schedules, net control list
+    - rigctld as a PC script over the host link
+    - to check on the radio first: 6.25 kHz FM, receiving past the band
+      edges, power-off after idle, power-on only with a key held
+    - ask first: message encryption (library or own code; not allowed on
+      amateur bands in most countries)
 12. later, no order: ALL mode, MMDVM hotspot, scrambler, QR code, audio
     FFT, satellites, NXDN, P25 (needs an IMBE decoder: ask first),
     D-STAR (analog path only), DMRA AES-256 (legal question), soft-modem
