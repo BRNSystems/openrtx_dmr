@@ -315,6 +315,8 @@ static const struct settingInfo table[SETTING_COUNT] = {
                               NOISE_SQL_LEVEL_MAX),
     [SETTING_GPX_LOG] = NUM("gpx_log", 0, GPX_LOG_MODES - 1),
     [SETTING_USB_SOUND_TX] = NUM("usb_sound_tx", 0, USB_TX_MODES - 1),
+    [SETTING_HOME_SCREEN] = NUM("home_screen", 0, HOME_SCREENS - 1),
+    [SETTING_BOOT_SCREEN] = NUM("boot_screen", 0, BOOT_SCREENS - 1),
     [SETTING_THEME] = NUM("theme", 0, THEME_COUNT - 1),
     [SETTING_THEME_BACKGROUND] = NUM("theme_background", 0, PALETTE_COLORS - 1),
     [SETTING_THEME_TEXT] = NUM("theme_text", 0, PALETTE_COLORS - 1),
@@ -783,6 +785,10 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->gpsSurvey;
         case SETTING_USB_SOUND_TX:
             return s->usbSoundTx;
+        case SETTING_HOME_SCREEN:
+            return s->homeScreen;
+        case SETTING_BOOT_SCREEN:
+            return s->bootScreen;
         case SETTING_THEME:
             return s->theme;
         case SETTING_POCSAG_RIC_FILTER:
@@ -1297,6 +1303,12 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         case SETTING_USB_SOUND_TX:
             s->usbSoundTx = v;
             break;
+        case SETTING_HOME_SCREEN:
+            s->homeScreen = v;
+            break;
+        case SETTING_BOOT_SCREEN:
+            s->bootScreen = v;
+            break;
         case SETTING_THEME:
             s->theme = v;
             break;
@@ -1584,6 +1596,7 @@ static const struct {
     { "key_", SECTION_UI },        { "theme", SECTION_UI },
     { "roger_", SECTION_FM },      { "selcall_", SECTION_FM },
     { "mdc_", SECTION_FM },
+    { "home_", SECTION_UI },       { "boot_", SECTION_UI },
     { "pin", SECTION_UI },         { "blackout", SECTION_UI },
 };
 

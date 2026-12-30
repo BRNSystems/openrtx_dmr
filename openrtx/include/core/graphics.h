@@ -277,7 +277,8 @@ int16_t gfx_scrollOffsetForCursor(fontSize_t size, const char *buf,
                                   uint16_t max_x, int16_t visible_h);
 
 /**
- * Measures the pixel width of a single line of text.
+ * Measures the pixel width of a single line of text, which may be wider than
+ * the screen.
  *
  * @param size: text font size.
  * @param buf: NUL-terminated string.

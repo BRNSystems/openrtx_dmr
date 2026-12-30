@@ -520,3 +520,15 @@ TEST_CASE("gfx_getSymbolWidth matches what gfx_drawSymbol draws", "[gfx]")
     REQUIRE(width > 0);
     REQUIRE(width == end.x);
 }
+
+TEST_CASE("Text wider than the screen has its whole width", "[graphics]")
+{
+    static const char text[] = "Bratislava R1 Bratislava R1";
+    const uint16_t half = gfx_getTextWidth(FONT_SIZE_16PT, "Bratislava R1");
+    const uint16_t space = gfx_getTextWidth(FONT_SIZE_16PT, " ");
+
+    REQUIRE(half > CONFIG_SCREEN_WIDTH);
+    REQUIRE(gfx_getTextWidth(FONT_SIZE_16PT, text) == (2 * half) + space);
+    REQUIRE(gfx_getTextWidth(FONT_SIZE_16PT, "R1\nmore")
+            == gfx_getTextWidth(FONT_SIZE_16PT, "R1"));
+}

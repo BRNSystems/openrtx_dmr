@@ -433,6 +433,10 @@ const char *display_items[] =
     "Timer",
     "Battery Icon",
     "S-meter S9",
+#ifdef UI_LARGE_HOME
+    "Home screen",
+#endif
+    "Boot screen",
     "Menu memory",
 #ifdef CONFIG_FILE_BROWSER
     "Text scroll",
@@ -2180,6 +2184,14 @@ static void _ui_stepTuning(const enum tuningSetting id, const int8_t dir)
             s->textScroll = _ui_stepClamp(s->textScroll, dir, 0,
                                           TEXT_SCROLLS - 1);
             break;
+        case TUNE_HOME_SCREEN:
+            s->homeScreen = _ui_stepClamp(s->homeScreen, dir, 0,
+                                          HOME_SCREENS - 1);
+            break;
+        case TUNE_BOOT_SCREEN:
+            s->bootScreen = _ui_stepClamp(s->bootScreen, dir, 0,
+                                          BOOT_SCREENS - 1);
+            break;
         case TUNE_SQL_STEP:
             s->sqlStep = _ui_stepClamp(s->sqlStep, dir, 0, SQL_STEPS - 1);
             break;
@@ -3139,10 +3151,49 @@ void ui_init()
 #endif
 }
 
+/*
+ * The power-on screen with the callsign instead of the logo.
+ */
+static void _ui_drawBootCallsign(void)
+{
+    static const int16_t center = CONFIG_SCREEN_HEIGHT / 2;
+    static const point_t name_pos = { 0, center / 2 };
+    static const point_t call_pos = { 0, center + (center / 8) };
+    static const point_t id_pos = { 0, center + (center / 2) };
+#if CONFIG_SCREEN_HEIGHT > 64
+    static const fontSize_t call_font = FONT_SIZE_16PT;
+    static const fontSize_t small_font = FONT_SIZE_8PT;
+#else
+    static const fontSize_t call_font = FONT_SIZE_12PT;
+    static const fontSize_t small_font = FONT_SIZE_6PT;
+#endif
+
+    gfx_print(name_pos, small_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_ACCENT), "OpenRTX");
+    _ui_printFitted(call_pos, call_font, TEXT_ALIGN_CENTER,
+                    theme_color(THEME_TEXT), _ui_lineWidth(), "%s",
+                    state.settings.callsign);
+#ifdef CONFIG_DMR
+    if (state.settings.dmr_id != 0)
+        gfx_print(id_pos, small_font, TEXT_ALIGN_CENTER,
+                  theme_color(THEME_TEXT), "DMR %lu",
+                  (unsigned long)state.settings.dmr_id);
+#else
+    (void)id_pos;
+#endif
+}
+
 void ui_drawSplashScreen()
 {
     theme_apply(state.settings.theme, state.settings.themeCustom);
     gfx_clearScreen();
+
+    if ((state.settings.bootScreen == BOOT_SCREEN_CALLSIGN)
+        && (state.settings.callsign[0] != '\0')) {
+        _ui_drawBootCallsign();
+        vp_announceSplashScreen();
+        return;
+    }
 
     #if CONFIG_SCREEN_HEIGHT > 64
     static const point_t    logo_orig = {0, (CONFIG_SCREEN_HEIGHT / 2) - 6};
@@ -5743,6 +5794,14 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         case D_SMETER:
                             _ui_stepTuning(TUNE_SMETER_SCALE, -1);
                             break;
+#ifdef UI_LARGE_HOME
+                        case D_HOME_SCREEN:
+                            _ui_stepTuning(TUNE_HOME_SCREEN, -1);
+                            break;
+#endif
+                        case D_BOOT_SCREEN:
+                            _ui_stepTuning(TUNE_BOOT_SCREEN, -1);
+                            break;
                         case D_MENU_MEMORY:
                             _ui_stepTuning(TUNE_MENU_MEMORY, -1);
                             break;
@@ -5788,6 +5847,14 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             break;
                         case D_SMETER:
                             _ui_stepTuning(TUNE_SMETER_SCALE, 1);
+                            break;
+#ifdef UI_LARGE_HOME
+                        case D_HOME_SCREEN:
+                            _ui_stepTuning(TUNE_HOME_SCREEN, 1);
+                            break;
+#endif
+                        case D_BOOT_SCREEN:
+                            _ui_stepTuning(TUNE_BOOT_SCREEN, 1);
                             break;
                         case D_MENU_MEMORY:
                             _ui_stepTuning(TUNE_MENU_MEMORY, 1);

@@ -766,6 +766,17 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                "of 0.1 s. Short for packet modes, long for "
                                "voice.",
                                NULL),
+    [SETTING_HOME_SCREEN] = H(D "Home screen",
+                              "What the main screen shows large. Channel "
+                              "is the name of the channel, on a VFO the "
+                              "frequency. During a call both show the "
+                              "caller larger.",
+                              "Normal|Frequency|Channel"),
+    [SETTING_BOOT_SCREEN] = H(D "Boot screen",
+                              "What shows at power-on. Callsign shows it "
+                              "large with the DMR ID, or the logo while no "
+                              "callsign is set.",
+                              "Logo|Callsign"),
     [SETTING_THEME] = H(D "Theme",
                         "UI colours. Custom uses the colours below; it "
                         "falls back to Default while its text is too "
