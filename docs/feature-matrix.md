@@ -206,14 +206,14 @@ needs the M17 mod (audio through the MCU), **no** with the reason.
 | Feature | Seen in | Fit | Notes, cost (est.) |
 |---|---|---|---|
 | High-contrast and monochrome screen styles (colour-blind, low vision) | RT3S | yes | part of themes |
-| Large home screen, signal history, Q %, TX screen with time-out bar and mic level | TW, PH | yes | layouts; part of themes |
+| Large home screen, signal history, Q %, TX screen with time-out bar and mic level | TW, PH | yes | large home screen built ([spec](specs/home-screen.md)) |
 | Volume and squelch bar, volume lock | PH, RT3S | yes | 1 KB |
 | Key lock (keys, or keys and PTT), auto lock after a delay | K5 | yes | 1 KB |
 | Power-on PIN and safe power-on (hold a key) | K5, TA8 | yes | 1 KB |
 | Auto power-off after idle | K5 | check | needs a soft power latch on this radio; verify |
 | Blackout: screen and LEDs off, silent | RT3S | yes | 0.5 KB |
 | Canned messages | UV390 | yes | text file of messages; 1 KB |
-| Boot screen with callsign | TW | yes | part of themes |
+| Boot screen with callsign | TW | yes | built ([spec](specs/home-screen.md)) |
 | QR code of our callsign/contact on the screen | BR | yes | QR encoder; 3 KB |
 | Audio spectrum (FFT) of RX or the mic | BR | yes | the scope's screen code on audio; 3 KB |
 | Battery voltage calibration from the menu | K5 | yes | 0.5 KB |
