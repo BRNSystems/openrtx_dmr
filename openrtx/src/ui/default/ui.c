@@ -1606,6 +1606,20 @@ static bool _ui_cpsListOther(const kbd_msg_t msg)
 }
 #endif
 
+bool _ui_tuneVfo(const channel_t *channel, bool *sync_rtx)
+{
+    channel_t ch = *channel;
+
+    if (!_ui_channel_valid(&ch))
+        return false;
+
+    state.channel = ch;
+    state.vfo_channel = ch;
+    ui_state.last_main_state = MAIN_VFO;
+    *sync_rtx = true;
+    return true;
+}
+
 static int _ui_fsm_loadChannel(int16_t channel_index, bool *sync_rtx)
 {
     channel_t channel;
@@ -5413,6 +5427,9 @@ static void _ui_updateFSMStep(bool *sync_rtx)
             case GPS_WAYPOINTS:
                 _ui_waypointsKey(&ui_state, msg);
                 break;
+            case GPS_REPEATERS:
+                _ui_repeatersKey(&ui_state, msg, sync_rtx);
+                break;
 #endif
 #ifdef CONFIG_GPS_TRIP
             case GPS_TRIP:
@@ -5435,6 +5452,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 }
                 if (msg.keys & KEY_2) {
                     _ui_waypointsEnter(&ui_state);
+                    break;
+                }
+                if (msg.keys & KEY_4) {
+                    _ui_repeatersEnter(&ui_state);
                     break;
                 }
 #endif
@@ -7933,6 +7954,9 @@ bool ui_updateGUI()
 #ifdef CONFIG_WAYPOINTS
         case GPS_WAYPOINTS:
             _ui_drawWaypoints(&ui_state);
+            break;
+        case GPS_REPEATERS:
+            _ui_drawRepeaters(&ui_state);
             break;
 #endif
 #ifdef CONFIG_GPS_TRIP

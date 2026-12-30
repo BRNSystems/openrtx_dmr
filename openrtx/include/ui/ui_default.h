@@ -75,6 +75,7 @@ enum uiScreen
     MENU_GPS,
 #ifdef CONFIG_WAYPOINTS
     GPS_WAYPOINTS,
+    GPS_REPEATERS,
 #endif
 #ifdef CONFIG_GPS_TRIP
     GPS_TRIP,
@@ -1529,6 +1530,42 @@ void _ui_waypointsDistance(char *buf, const size_t size, const uint32_t metres);
  * @param ui_state: the UI state, for the selected entry.
  */
 void _ui_drawWaypoints(ui_state_t *ui_state);
+
+/**
+ * Put a channel on the VFO.
+ *
+ * @param channel: the channel.
+ * @param sync_rtx: set to have the radio follow.
+ * @return false, with nothing changed, if a frequency is outside the bands of
+ * the radio.
+ */
+bool _ui_tuneVfo(const channel_t *channel, bool *sync_rtx);
+
+/**
+ * Look up the repeaters nearest to the position, core/repeaters.h, and open
+ * their screen.
+ *
+ * @param ui_state: the UI state.
+ */
+void _ui_repeatersEnter(ui_state_t *ui_state);
+
+/**
+ * Handle a key of the Nearest screen: Enter tunes the VFO to the selected one,
+ * 1 leads to it, 4 looks again, Esc goes back to the GPS screen.
+ *
+ * @param ui_state: the UI state.
+ * @param msg: the key event.
+ * @param sync_rtx: set to have the radio follow.
+ */
+void _ui_repeatersKey(ui_state_t *ui_state, const kbd_msg_t msg,
+                      bool *sync_rtx);
+
+/**
+ * Draw the Nearest screen: names and distances.
+ *
+ * @param ui_state: the UI state, for the selected entry.
+ */
+void _ui_drawRepeaters(ui_state_t *ui_state);
 
 /**
  * Open the Trip screen, the figures of core/gps_trip.h.

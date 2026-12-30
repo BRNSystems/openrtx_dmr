@@ -88,6 +88,16 @@ static int parseDegrees(const char *text, const int32_t max, int32_t *value)
     return 0;
 }
 
+int waypoints_parseLatitude(const char *text, int32_t *value)
+{
+    return parseDegrees(text, LATITUDE_MAX, value);
+}
+
+int waypoints_parseLongitude(const char *text, int32_t *value)
+{
+    return parseDegrees(text, LONGITUDE_MAX, value);
+}
+
 int waypoints_parseLine(char *line, struct waypoint *point)
 {
     char *field[COL_COUNT];
