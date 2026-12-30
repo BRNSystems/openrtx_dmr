@@ -368,6 +368,8 @@ static const struct settingInfo table[SETTING_COUNT] = {
                       .type = SETTING_STRING,
                       .flags = SETTING_DIGITS | SETTING_SECRET },
     [SETTING_BLACKOUT] = NUM("blackout", BLACKOUT_OFF, BLACKOUT_SCREEN),
+    [SETTING_AUTO_LOCK] = NUM("auto_lock", 0, AUTO_LOCK_NUM - 1),
+    [SETTING_LOCK_PTT] = FLAG("lock_ptt"),
     [SETTING_USB_VOX_HANG] = NUM("usb_vox_hang", 1, USB_SOUND_VOX_HANG_MAX),
     [SETTING_SCAN_DELETE] = NUM("scan_delete", SCAN_DELETE_SCAN,
                                 SCAN_DELETE_POWER),
@@ -871,6 +873,10 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->toneSearchKind;
         case SETTING_BLACKOUT:
             return s->blackout;
+        case SETTING_AUTO_LOCK:
+            return s->autoLock;
+        case SETTING_LOCK_PTT:
+            return s->lockPtt;
         case SETTING_USB_VOX_HANG:
             return s->usbVoxHang;
         case SETTING_SCAN_DELETE:
@@ -1439,6 +1445,12 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         case SETTING_BLACKOUT:
             s->blackout = v;
             break;
+        case SETTING_AUTO_LOCK:
+            s->autoLock = v;
+            break;
+        case SETTING_LOCK_PTT:
+            s->lockPtt = v;
+            break;
         case SETTING_USB_VOX_HANG:
             s->usbVoxHang = v;
             break;
@@ -1629,6 +1641,7 @@ static const struct {
     { "mdc_", SECTION_FM },
     { "games_", SECTION_UI },      { "home_", SECTION_UI },       { "boot_", SECTION_UI },
     { "pin", SECTION_UI },         { "blackout", SECTION_UI },
+    { "auto_lock", SECTION_UI },   { "lock_ptt", SECTION_UI },
 };
 
 uint8_t settings_section(const uint16_t id)

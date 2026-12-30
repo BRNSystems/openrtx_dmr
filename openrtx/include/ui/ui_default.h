@@ -1587,6 +1587,14 @@ extern const uint16_t ui_securitySettings[];
 extern const uint8_t ui_securitySettingsNum;
 
 /**
+ * Whether the keys are to lock by themselves, setting auto_lock.
+ *
+ * @param idleMs: time since the last key or PTT.
+ * @return true if it is time.
+ */
+bool _ui_autoLockDue(const long long idleMs);
+
+/**
  * Draw the power-on lock screen: one asterisk per digit typed, and a
  * notice after a wrong PIN.
  *

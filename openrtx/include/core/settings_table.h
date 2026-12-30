@@ -331,6 +331,8 @@ enum settingId {
     SETTING_M17_SPEED,
     SETTING_M17_PREAMBLE,
     SETTING_SHARE_SPARE,
+    SETTING_AUTO_LOCK,
+    SETTING_LOCK_PTT,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

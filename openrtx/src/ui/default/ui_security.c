@@ -12,6 +12,7 @@
 
 #include "core/graphics.h"
 #include "core/settings_table.h"
+#include "core/state.h"
 #include "core/utils.h"
 #include "ui/ui_default.h"
 
@@ -21,9 +22,27 @@
 const uint16_t ui_securitySettings[] = {
     SETTING_PIN,
     SETTING_BLACKOUT,
+    SETTING_AUTO_LOCK,
+    SETTING_LOCK_PTT,
 };
 
 const uint8_t ui_securitySettingsNum = ARRAY_SIZE(ui_securitySettings);
+
+bool _ui_autoLockDue(const long long idleMs)
+{
+    static const uint16_t seconds[AUTO_LOCK_NUM] = {
+        [AUTO_LOCK_10S] = 10,
+        [AUTO_LOCK_30S] = 30,
+        [AUTO_LOCK_1M] = 60,
+        [AUTO_LOCK_5M] = 300,
+    };
+    const uint8_t choice = state.settings.autoLock;
+
+    if ((choice == AUTO_LOCK_OFF) || (choice >= AUTO_LOCK_NUM))
+        return false;
+
+    return idleMs >= (seconds[choice] * 1000LL);
+}
 
 void _ui_drawPinLock(const ui_state_t *ui_state)
 {
