@@ -6,23 +6,24 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # Memory Use
 
-What is left for new features. Image sizes are of the branch `m17-arq`,
-2026-12-30; heap values were read from an MD-UV390 Plus with
-`rtxctl.py memory`, running `mduv3x0p` at cf751480.
+What is left for new features. Image sizes are of `mduv3x0p` at 85b37035,
+2026-12-30; heap values were read with it from an MD-UV390 Plus, by
+`rtxctl.py memory`, receiving in each mode.
 
 ## MD-UV3x0 Plus, modified (`openrtx_mduv3x0p_mod`)
 
 | Memory | Used | Size | Free | Remark |
 |---|---|---|---|---|
-| Flash | 709472 B | 848 KB | 158880 B (155 KB) | was 434060 B in the first baseline |
+| Flash | 709440 B | 848 KB | 158912 B (155 KB) | was 434060 B in the first baseline |
 | Fast RAM (`smallram`, CCM) | 62784 B | 64 KB | **2752 B** | static variables and thread stacks; DMA cannot use it |
 | Main RAM (`largeram`) | 41216 B | 128 KB | 89856 B | 40 KB of it is the screen; the rest is the heap |
 | Heap, FM mode | - | 89600 B | 70408 B | |
-| Heap, M17 mode | - | 89600 B | 42200 B | confirmed packets take about 2 KB more, calculated |
+| Heap, M17 mode | - | 89600 B | 40216 B | 2 KB of it for confirmed packets |
+| Heap, DMR mode | - | 89600 B | **27592 B** | the least of the three |
 | Files (littlefs) | 13135872 B | 16 MB | 3641344 B (3.5 MB) | voice prompts are here, not in the flash |
 
-The lowest free heap seen since a start was 40960 B, after a change to M17
-mode. DMR, USB sound and recording at the same time were not measured then.
+The lowest free heap since the start was 25600 B, on changing to DMR. Calls,
+transmitting, USB sound and recording on top of a mode were not measured.
 
 ## Other targets
 
@@ -45,5 +46,5 @@ eight branches.
 - Room in the fast RAM can be won: the buffers of the host link
   (`hostlink.c`, 8144 B) are static. On the heap they would cost it 8 KB all
   the time, as the host link always runs.
-- The M17 mode has the least heap of those measured. What works beside it has
-  about 40 KB, in one piece less.
+- DMR has the least heap of the modes measured: what works beside every mode
+  has about 25 KB, in one piece less.
