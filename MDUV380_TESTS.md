@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # MD-UV390 Plus: tests waiting on the radio
 
 Compiled 2026-12-26 from `MDUV380_PLAN.md`, `MDUV380_PROGRESS.md` and the
-specs. The radio runs `mduv3x0p` 03ce64f9. Tick an item off (or move it to
+specs. The radio runs `mduv3x0p` 7aabb2bc. Tick an item off (or move it to
 the plan's Done entry) when it has been run; note the result next to it.
 
 Done today without TX: the Messages menu pages, Settings > FM > Roger beep
@@ -53,6 +53,13 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
     with `rtxctl.py tun`; Packets heard on a third radio.
 14. M17 mesh message: received by a second radio (it went to INVALID before
     ab24e97b). A file sent from the Files screen in DMR.
+15. IP over M17, DMR ID set, lowest power on 433 MHz ISM: Tools > Ping to a
+    second radio with Answer pings on. With the USRP alone: the ping decodes
+    with `m17_replay_tool`, and a recorded one is answered.
+16. M17 > IP Speed, from 1.3x up: which speeds arrive, first at a strong
+    signal. Look at the eye of 9600 and 12000 symbols/s on the B210: do
+    transmitter and discriminator pass them. Occupied width against 25 kHz.
+    Then Preamble 80 and 40 ms at normal speed.
 
 ## B. Radio only, no TX
 

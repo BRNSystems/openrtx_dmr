@@ -12,6 +12,15 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-30 (IP over M17, fast frames):** `mduv3x0p` at 7aabb2bc
+  (merged: m17-ip, m17-fast), build_all: 14 targets OK, 138 tests OK, the new
+  ones also with the address sanitizer; flashed, voice words uploaded, nothing
+  pushed, nothing transmitted. A ping and its answer pass between two emulators
+  in M17, at normal speed and in fast frames (2.6x, 5x). On the radio: heap
+  42 KB free in M17, steps of the fast reception timed (22 ms of 40 for the
+  first frame at 5x). Not tested: anything on the air; whether the radio passes
+  9600 and 12000 symbols/s. Next: the bug hunt (item 11), then 11b.
+
 - **Saved 2026-12-30 (network tools, Snake and Blocks by radio):**
   `mduv3x0p` at 96953e6e (merged: net-tools, games-versus,
   bug-hunt: config set after a mode change), build_all: 14

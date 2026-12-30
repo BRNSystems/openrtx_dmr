@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # MD-UV390 Plus 10 W: what is done and what remains
 
-State of 2026-12-30, `mduv3x0p` at 2982de0a, which the radio
+State of 2026-12-30, `mduv3x0p` at 7aabb2bc, which the radio
 runs. Details of each item are in
 `MDUV380_PLAN.md`, the checks to run in `MDUV380_TESTS.md`.
 
@@ -15,12 +15,12 @@ runs. Details of each item are in
 - The planned features are built up to item 10 of 12 in the plan's "Future"
   list, except the parrot repeater (needs your approval), a microphone VOX,
   FleetSync sending and importing the factory codeplug's scan lists.
-- The software builds for all 14 targets and its 136 tests pass. This firmware
+- The software builds for all 14 targets and its 138 tests pass. This firmware
   is on the radio and runs without a recorded crash.
 - **Most of what transmits, and most of what decodes a signal, has not been
   tried on the air.** Tests on the PC cannot replace that. It needs the USRP
   or a second radio.
-- Nothing has been pushed since 2026-12-25: 310 commits exist only on this PC.
+- Nothing has been pushed since 2026-12-25: 346 commits exist only on this PC.
 
 ## Done
 
@@ -31,6 +31,8 @@ working on the radio, without a signal on the air unless it says so.
 
 | What | Where | Checked |
 |---|---|---|
+| Packets with 1.3 to 5 times the data in M17, of our own and experimental; shorter preamble (both off by default) | Settings > M17 > IP Speed, Preamble | PC: simulated FM channel, ping between two emulators; radio: decoding time measured; not on the air |
+| Network, ping and file transfer between radios also in M17 | main menu > USB Network, Tools > Ping | PC: ping and answer between two emulators; not on the air |
 | Ping another station by DMR data, and a list of the data packets heard | Menu > Tools | PC: tests with lost and late answers; emulator screens; not on the air |
 | Eight games: Breakout, Pong, Blocks (falling pieces), Snake, 2048, Mines, Chess, Four in a row. All also against another radio over APRS, M17 or DMR (off by default); Snake then has both snakes on one field, Blocks sends cleared rows to the other | Menu > Games | PC: whole games between two simulated radios; radio: chess against the computer |
 | Main screen with a large frequency or channel name; callsign at power-on (both off by default) | Settings > Display | Emulator; radio: large frequency |
@@ -106,6 +108,7 @@ Small pieces left out so far:
   check, emergency. Unknown until then: whether the chip handles the longer
   data blocks as its documents say.
 - M17: mesh messages, file transfer, a channel's contact as destination.
+- IP over M17, and which of the fast speeds the radio passes at all.
 - Games between two radios, over APRS, M17 and DMR.
 - Data modes: OOK, POCSAG, KISS, APRS digipeater, recordings in another mode.
 - Receiving: tone search, noise squelch on weak signals, scope listen, FleetSync

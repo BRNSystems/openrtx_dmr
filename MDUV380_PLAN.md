@@ -10,7 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 2026-12-30: everything under Done is on the radio (96953e6e).
+- flashed 2026-12-30: everything under Done is on the radio (7aabb2bc).
   Tests waiting on the radio, USRP and equipment: MDUV380_TESTS.md.
   No branch waiting; single-threaded, no agents.
 - next: the Future list below, top to bottom
@@ -69,6 +69,12 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     M17 or DMR; on-air test open (TESTS A13, B31)
     - done 2026-12-30: network tools (net-tools), Snake and Blocks as real
       games between two radios (games-versus), on the user's word
+10b. IP over M17 and faster frames (user, 2026-12-30: "do ip over m17 and also
+    turbo modes", "experiment with wider channels ... everything that might
+    make it go faster"): built, see Done; on-air tests open (TESTS A15, A16)
+    - left: more deviation for the wide ones, set in the radio chip (needs a
+      measurement first); less than 0.4 s of listening before a transmission;
+      soft decisions for normal M17 packets
 11. bug hunt over the whole tree; known:
     - fixed 2026-12-30: `rtxctl config set` right after a mode, frequency or
       menu change undid it (settings.ini was behind; saved first now)
@@ -105,6 +111,12 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     inbox rows)
 
 ## Done (merged onto mduv3x0p)
+- m17-fast: Settings > M17 > IP Speed, 1.3 to 5 times the data in a packet
+  frame, experimental and of our own; Preamble 160, 80 or 40 ms; packets of
+  the PC that wait share one transmission. Spec docs/specs/m17-fast.md
+- m17-ip: USB Network, tun, ping and file transfer between radios also in
+  M17, as IPv4 packets. Fixed: pings were not answered while the top bit of
+  the millisecond clock was set. Spec docs/specs/ip-over-m17.md
 - net-tools: Tools > Ping (DMR) and Packets heard (DMR); DMR Extras > Answer
   pings (dmr_ping_reply, off by default). Spec docs/specs/net-tools.md
 - games-versus: by radio, Snake is two snakes on one field after the same
