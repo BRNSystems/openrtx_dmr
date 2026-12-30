@@ -509,6 +509,15 @@ void rtx_ledOff(const led_t led);
  */
 bool rtx_isDmrMode(const uint8_t mode);
 
+/**
+ * Whether a mode carries IP packets between radios: DMR data, and M17
+ * packets with CONFIG_M17_IP.
+ *
+ * @param mode: mode to check, enum opmode.
+ * @return true if it does.
+ */
+bool rtx_carriesIp(const uint8_t mode);
+
 #ifdef CONFIG_BAND_SCOPE
 /**
  * Copy the last full sweep of the band scope, without copying the whole

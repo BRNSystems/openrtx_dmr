@@ -66,6 +66,19 @@ bool dmrUdp_unwrap(const struct dmrDataPacket *pkt, uint16_t *port,
                    const uint8_t **payload, size_t *len);
 
 /**
+ * Fill a packet from an IPv4 packet received without a DMR data header, as
+ * over M17: the IDs come from its addresses, 12.N of radios and 225.N of
+ * talkgroups.
+ *
+ * @param pkt: filled.
+ * @param ip: the IPv4 packet.
+ * @param len: its length.
+ * @return false if it is not whole, too long, or not between radios.
+ */
+bool dmrUdp_readIp(struct dmrDataPacket *pkt, const uint8_t *ip,
+                   const size_t len);
+
+/**
  * Which datagrams of the PC go with a compressed header, setting
  * dmr_udp_compress.
  */

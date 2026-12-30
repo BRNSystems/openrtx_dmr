@@ -34,7 +34,7 @@ bool rtx_rxSquelchOpen()
 {
     return false;
 }
-bool rtx_isDmrMode(const uint8_t)
+bool rtx_carriesIp(const uint8_t)
 {
     return dmrMode;
 }

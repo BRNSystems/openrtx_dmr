@@ -11,8 +11,8 @@ the DMR data packets that already exist (protocols/data/dmr_data.h), is
 saved there under `/inbox/`, and a zone with its channels travels the same
 way as a CSV file the receiver imports. Our own protocol, written from the
 need: stop and wait with a CRC per chunk and one over the whole file.
-M17 packet data can carry the same chunks later; the chunk engine does not
-know the transport.
+In an M17 channel the same packets travel by [IP over M17](ip-over-m17.md); the
+chunk engine does not know the transport.
 
 ## Behaviour
 
@@ -20,8 +20,8 @@ know the transport.
 
 - Files > a file > **Send file (TX)**: type the destination DMR ID (the
   messenger's last destination is the default), confirm with Enter. The
-  radio must be on a DMR channel; otherwise the answer is "not a DMR
-  channel" and nothing is sent. Nothing transmits before that confirmation,
+  radio must be on a DMR or M17 channel; otherwise the answer is "Needs DMR or
+  M17" and nothing is sent. Nothing transmits before that confirmation,
   and `txDisable` and a missing own DMR ID refuse the transfer.
 - A progress screen shows the file, the peer, chunks done of the total, a
   bar and the retries. Esc cancels (the receiver drops the part file after
@@ -148,7 +148,6 @@ share, setting, rtx, ui, host link, docs.
 
 ## Open
 
-- M17 packet data as a second transport.
 - Resume of an interrupted transfer; several files at once; compression.
 - Radio check: chunk size and timeout on the air; TX approval needed for
   any send and for ACKs.

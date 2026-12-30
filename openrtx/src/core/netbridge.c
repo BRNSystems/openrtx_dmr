@@ -65,12 +65,13 @@ static struct bridge *br;
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 
 /*
- * True if a packet may be sent now: the user allows it, in a DMR channel.
+ * True if a packet may be sent now: the user allows it, in a mode
+ * that carries IP.
  */
 static bool mayTransmit(void)
 {
     return (state.settings.usbNetTx != NETBRIDGE_TX_OFF)
-        && rtx_isDmrMode(state.channel.mode);
+        && rtx_carriesIp(state.channel.mode);
 }
 
 static bool channelQuiet(void)

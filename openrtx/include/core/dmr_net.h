@@ -17,10 +17,10 @@ extern "C" {
 #endif
 
 /**
- * Network tools of the radio itself over DMR data, docs/specs/net-tools.md:
- * ping another station, list the packets heard, and answer pings (setting
- * dmr_ping_reply). The UI thread opens and polls, the rtx thread takes the
- * packets to send and hands over those received.
+ * Network tools of the radio itself over DMR data and M17 packets,
+ * docs/specs/net-tools.md: ping another station, list the packets heard, and
+ * answer pings (setting dmr_ping_reply). The UI thread opens and polls, the rtx
+ * thread takes the packets to send and hands over those received.
  */
 
 #define DMR_NET_HEARD 4          ///< Packets kept.
@@ -92,7 +92,7 @@ void dmrNet_close(void);
 /**
  * Whether this radio can ping now.
  *
- * @return 0, -ENOTSUP outside a DMR channel, -EADDRNOTAVAIL without an own
+ * @return 0, -ENOTSUP in a mode without IP, -EADDRNOTAVAIL without an own
  * DMR ID, or -EPERM if it may not transmit.
  */
 int dmrNet_check(void);

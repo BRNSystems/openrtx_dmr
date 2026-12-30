@@ -629,6 +629,16 @@ bool rtx_isDmrMode(const uint8_t mode)
     return (mode == OPMODE_DMR) || (mode == OPMODE_DMR2);
 }
 
+bool rtx_carriesIp(const uint8_t mode)
+{
+    #ifdef CONFIG_M17_IP
+    if (mode == OPMODE_M17)
+        return true;
+    #endif
+
+    return rtx_isDmrMode(mode);
+}
+
 #ifdef CONFIG_BAND_SCOPE
 int rtx_getScopeSweep(struct scopeSweep *sweep)
 {

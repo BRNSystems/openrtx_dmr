@@ -55,7 +55,7 @@ static const char *const calcTokens[] = {
 static const char *const menuNames[] = { "Calculator", "Ciphers",
                                          "RF calculations", "Unit conversion",
 #ifdef CONFIG_NET_TOOLS
-                                         "Ping (DMR)", "Packets heard (DMR)",
+                                         "Ping", "Packets heard",
 #endif
 };
 

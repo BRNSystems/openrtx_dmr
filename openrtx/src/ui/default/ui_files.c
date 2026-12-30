@@ -732,7 +732,7 @@ static void startTransfer(struct fileBrowser *fb)
         ret = xfer_send(fb->entry, fb->xferDst, (uint32_t)getTick());
     if (ret < 0) {
         if (ret == -ENOTSUP)
-            showMessage(fb, "Not a DMR channel");
+            showMessage(fb, "Needs DMR or M17");
         else if (ret == -EPERM)
             showMessage(fb, "TX off or no DMR ID");
         else

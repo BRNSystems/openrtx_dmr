@@ -17,6 +17,11 @@
 #include <cstdlib>
 #include <cstdio>
 #include "core/game_link.h"
+#include "core/dmr_net.h"
+#include "core/hostlink.h"
+#include "core/netbridge.h"
+#include "core/xfer.h"
+#include "protocols/data/dmr_udp.h"
 #include "core/gps.h"
 #include "core/state.h"
 #include "core/utils.h"
@@ -50,6 +55,17 @@ static constexpr uint16_t busyWaitMs[] = { 0, 2000, 5000, 10000 };
 #endif
 
 static constexpr size_t C2_FRAME_BYTES = 8;  // Codec2 3200, 20 ms
+
+#ifdef CONFIG_M17_IP
+/*
+ * Number of this radio in its address, 12.N: the DMR ID, 0 for none.
+ */
+static uint32_t netOwnId()
+{
+    const uint32_t id = state.settings.dmr_id;
+    return (id <= 0xFFFFFF) ? id : 0;
+}
+#endif
 
 /*
  * The PTT of a voice stream: the key, or a recording sent
@@ -128,8 +144,8 @@ OpMode_M17::OpMode_M17() : startRx(false), startTx(false), txFromFile(false),
                            locked(false),
                            dataValid(false), extendedCall(false),
                            invertTxPhase(false), invertRxPhase(false),
-                           smsFrameCount(0), smsFrameIndex(0), packetTx(false),
-                           gameTx(false),
+                           packetFrame(0), packetTx(false),
+                           ownScreenTx(false),
                            meshStatus(nullptr), meshTxPending(false)
 {
     lastHeard[0] = '\0';
@@ -176,8 +192,13 @@ void OpMode_M17::enable()
     startRx      = true;
     startTx      = false;
     packetTx     = false;
-    gameTx       = false;
-    sms.reset(new (std::nothrow) SmsPacket());
+    ownScreenTx  = false;
+    packet.reset(new (std::nothrow) Packet());
+    #ifdef CONFIG_M17_IP
+    net.reset(new (std::nothrow) struct dmrDataPacket);
+    netReady  = false;
+    netSource = NetSource::NONE;
+    #endif
 
     static const struct mesh_ops meshOps = {
         meshOpSend, meshOpRandom, meshOpTxAllowed, meshOpDeliver,
@@ -211,8 +232,14 @@ void OpMode_M17::disable()
     startRx = false;
     startTx = false;
     packetTx = false;
-    gameTx   = false;
-    sms.reset();
+    ownScreenTx = false;
+    #ifdef CONFIG_M17_IP
+    // Whoever waits for a packet taken learns it
+    netDone(-ECANCELED);
+    netReady = false;
+    net.reset();
+    #endif
+    packet.reset();
     mesh.reset();
     rtx_ledOff(GREEN);
     rtx_ledOff(RED);
@@ -339,6 +366,17 @@ void OpMode_M17::offState(rtxStatus_t *const status)
     codec_stop(txAudioPath);
     audioPath_release(txAudioPath);
 
+    #ifdef CONFIG_M17_IP
+    // An IP packet, already in place: before anything that builds another
+    if(netReady)
+    {
+        netReady = false;
+        startPacket("ALL");
+        status->opStatus = TX;
+        return;
+    }
+    #endif
+
     // The messenger's text, as a mesh message
     if(status->smsTxRequest == SMS_TX_REQUEST_M17_MESH)
     {
@@ -430,8 +468,8 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
         audioPath_release(rxAudioPath);
 
         decoder.reset();
-        if(sms)
-            sms->reset();
+        if(packet)
+            packet->reset();
         locked = lock;
     }
 
@@ -512,18 +550,16 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
                 bool callMatch = (Callsign(status->source_address) == dst)
                                || dst.isSpecial();
 
-                // Text messages, in Packet Mode
-                bool packet = (streamType.fields.dataMode == DATAMODE_PACKET);
-                if((type == FrameType::PACKET) && packet && canMatch && callMatch
-                   && sms && sms->addFrame(decoder.getPacketFrame())
-                   && !meshReceive(sms->text())
-                   && !gameLink_rxText(src, sms->text()))
-                    smsReceived(status, src, dst);
+                // Text messages and IP packets, in Packet Mode
+                bool packetMode = (streamType.fields.dataMode == DATAMODE_PACKET);
+                if((type == FrameType::PACKET) && packetMode && canMatch && callMatch
+                   && packet && packet->addFrame(decoder.getPacketFrame()))
+                    packetReceived(status, src, dst);
 
                 // Open audio path only for a voice stream to us, on our CAN
                 uint8_t pthSts = audioPath_getStatus(rxAudioPath);
                 if((pthSts == PATH_CLOSED) && (canMatch == true) && (callMatch == true)
-                   && (packet == false))
+                   && (packetMode == false))
                 {
                     rxAudioPath = audioPath_request(SOURCE_MCU, SINK_SPK, PRIO_RX);
                     pthSts = audioPath_getStatus(rxAudioPath);
@@ -564,6 +600,10 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
     #endif
     if(gameLink_textPending() && (status->txDisable == 0) && (lock == false))
         smsRequest = true;
+    #ifdef CONFIG_M17_IP
+    if(!smsRequest && !voicePtt() && (lock == false) && takeNet(status))
+        smsRequest = netReady = true;
+    #endif
     if(voicePtt() || smsRequest)
     {
         demodulator.stopBasebandSampling();
@@ -741,33 +781,36 @@ void OpMode_M17::txState(rtxStatus_t *const status)
 
 bool OpMode_M17::startSms(rtxStatus_t *const status)
 {
-    if(rtx_txDisabled(status) || (sms == nullptr))
+    if(rtx_txDisabled(status) || !packet)
         return false;
 
+    bool built = false;
 #ifdef CONFIG_M17
     if(meshTxPending)
     {
         // A wrapped mesh frame, to everybody
-        smsFrameCount  = sms->encode(meshTxText, smsFrames);
-        smsDestination = M17::Callsign("ALL");
-        meshTxPending  = false;
+        meshTxPending = false;
+        built = SmsPacket::encode(meshTxText, *packet);
+        if(built)
+            startPacket("ALL");
     }
     else
     {
-        smsFrameCount  = sms->encode(state.m17SmsText, smsFrames);
-        smsDestination = M17::Callsign(state.m17SmsDestination);
+        built = SmsPacket::encode(state.m17SmsText, *packet);
+        if(built)
+            startPacket(state.m17SmsDestination);
     }
-#else
-    // Built without the M17 mode: no message to send
-    smsFrameCount = 0;
 #endif
-    if(smsFrameCount == 0)
-        return false;
+    // Built without the M17 mode there is no message to send
+    return built;
+}
 
-    smsFrameIndex = 0;
-    packetTx      = true;
-    startTx       = true;
-    return true;
+void OpMode_M17::startPacket(const char *destination)
+{
+    packetDest  = M17::Callsign(destination);
+    packetFrame = 0;
+    packetTx    = true;
+    startTx     = true;
 }
 
 bool OpMode_M17::startGame(rtxStatus_t *const status)
@@ -776,17 +819,13 @@ bool OpMode_M17::startGame(rtxStatus_t *const status)
     char text[GAME_LINK_TEXT_SIZE];
 
     // The screen of the game blocks the PTT, not the game
-    if((status->txDisable != 0) || (sms == nullptr)
-       || !gameLink_takeText(destination, text))
+    if((status->txDisable != 0) || !packet
+       || !gameLink_takeText(destination, text)
+       || !SmsPacket::encode(text, *packet))
         return false;
 
-    smsFrameCount  = sms->encode(text, smsFrames);
-    smsDestination = (destination[0] == '\0') ? M17::Callsign("ALL")
-                                              : M17::Callsign(destination);
-    smsFrameIndex  = 0;
-    packetTx       = true;
-    gameTx         = true;
-    startTx        = true;
+    startPacket((destination[0] == '\0') ? "ALL" : destination);
+    ownScreenTx = true;
     return true;
 }
 
@@ -795,16 +834,12 @@ void OpMode_M17::packetTxState(rtxStatus_t *const status)
     frame_t m17Frame;
 
     // TX disabled during the message, e.g. by a menu: stop now
-    if(rtx_txDisabledForFileSend(status, gameTx))
+    if(rtx_txDisabledForFileSend(status, ownScreenTx))
     {
         modulator.stop();
         radio_disableRtx();
-        packetTx = false;
-        gameTx   = false;
-        startTx  = false;
-        startRx  = true;
-        status->opStatus = OFF;
-        status->smsTxGeneration++;
+        startTx = false;
+        endPacket(status, -EPERM);
         return;
     }
 
@@ -816,8 +851,8 @@ void OpMode_M17::packetTxState(rtxStatus_t *const status)
         lsf.clear();
         lsf.setSource(status->source_address);
 
-        if(!smsDestination.isEmpty())
-            lsf.setDestination(smsDestination);
+        if(!packetDest.isEmpty())
+            lsf.setDestination(packetDest);
 
         // Packet Mode: the other TYPE bits are reserved
         streamType_t type;
@@ -837,11 +872,13 @@ void OpMode_M17::packetTxState(rtxStatus_t *const status)
         return;
     }
 
-    if(smsFrameIndex < smsFrameCount)
+    if(packetFrame < packet->frames())
     {
-        encoder.encodePacketFrame(smsFrames[smsFrameIndex], m17Frame);
+        PacketFrame data;
+        packet->getFrame(packetFrame, data);
+        encoder.encodePacketFrame(data, m17Frame);
         modulator.sendFrame(m17Frame);
-        smsFrameIndex++;
+        packetFrame++;
         return;
     }
 
@@ -849,12 +886,119 @@ void OpMode_M17::packetTxState(rtxStatus_t *const status)
     modulator.sendFrame(m17Frame);
     modulator.stop();
 
-    packetTx = false;
-    gameTx   = false;
-    startRx  = true;
+    endPacket(status, 0);
+}
+
+void OpMode_M17::endPacket(rtxStatus_t *const status, const int result)
+{
+    packetTx    = false;
+    ownScreenTx = false;
+    startRx     = true;
     status->opStatus = OFF;
+
+    #ifdef CONFIG_M17_IP
+    if(netSource != NetSource::NONE)
+    {
+        netDone(result);
+        return;
+    }
+    #endif
+    (void) result;
     status->smsTxGeneration++;
 }
+
+void OpMode_M17::packetReceived(rtxStatus_t *const status, const char *src,
+                                const char *dst)
+{
+    if(sms.decode(*packet))
+    {
+        if(!meshReceive(sms.text()) && !gameLink_rxText(src, sms.text()))
+            smsReceived(status, src, dst);
+        return;
+    }
+
+    #ifdef CONFIG_M17_IP
+    if(!net || !packet->is(PacketProtocol::IPV4)
+       || !dmrUdp_readIp(net.get(), packet->data(), packet->size()))
+        return;
+
+    const uint32_t ownId = netOwnId();
+    // The PC gets every packet of the channel, and filters them itself
+    hostlink_dmrRx(net.get());
+    netbridge_rx(net.get(), ownId);
+    xfer_rxPacket(net.get(), ownId);
+    dmrNet_rx(net.get(), ownId, getTick());
+    #endif
+}
+
+#ifdef CONFIG_M17_IP
+bool OpMode_M17::takeNet(const rtxStatus_t *const status)
+{
+    const uint32_t ownId = netOwnId();
+    bool raw = false;
+
+    if(!net || !packet)
+        return false;
+
+    if(hostlink_takeDmrTx(net.get(), &raw))
+        netSource = NetSource::HOST;
+    else if(netbridge_takeTx(net.get()))
+        netSource = NetSource::BRIDGE;
+    else if(xfer_takeTx(net.get()))
+        netSource = NetSource::FILE;
+    else if(dmrNet_takeTx(net.get(), ownId, getTick()))
+        netSource = NetSource::TOOLS;
+    else
+        return false;
+
+    // Not an IP packet by itself
+    if(netSource == NetSource::FILE)
+        xfer_toUdp(net.get(), ownId);
+
+    // Their screens block the PTT, not what they send
+    ownScreenTx = (netSource == NetSource::FILE)
+               || (netSource == NetSource::TOOLS);
+    int ret = 0;
+    if(rtx_txDisabledForFileSend(status, ownScreenTx)
+       || (ownId == 0))
+        ret = -EPERM;
+    else if(raw || (net->sap != DMR_SAP_IP)
+            || !packet->build(PacketProtocol::IPV4, net->data, net->len))
+        ret = -EINVAL;
+
+    if(ret == 0)
+        return true;
+
+    ownScreenTx = false;
+    netDone(ret);
+    return false;
+}
+
+void OpMode_M17::netDone(const int result)
+{
+    const NetSource source = netSource;
+    netSource = NetSource::NONE;
+
+    switch(source)
+    {
+        case NetSource::HOST:
+            hostlink_dmrTxDone(result);
+            break;
+
+        case NetSource::BRIDGE:
+            netbridge_txDone(result);
+            break;
+
+        case NetSource::FILE:
+            if(result != 0)
+                xfer_txFailed(result);
+            break;
+
+        default:
+            break;
+    }
+}
+#endif
 
 void OpMode_M17::meshUpdate(rtxStatus_t *const status)
 {
@@ -989,7 +1133,7 @@ void OpMode_M17::smsReceived(rtxStatus_t *const status, const char *src,
     strncpy(status->smsRxDestinationCall, dst,
             sizeof(status->smsRxDestinationCall) - 1);
     status->smsRxDestinationCall[sizeof(status->smsRxDestinationCall) - 1] = '\0';
-    strncpy(status->smsRxText, sms->text(), sizeof(status->smsRxText) - 1);
+    strncpy(status->smsRxText, sms.text(), sizeof(status->smsRxText) - 1);
     status->smsRxText[sizeof(status->smsRxText) - 1] = '\0';
     status->smsRxGeneration++;
 }

@@ -52,5 +52,6 @@ alone.
 | [aes256.md](aes256.md) | experimental |
 | [file-transfer.md](file-transfer.md) | plan 6 |
 | [ip-over-dmr.md](ip-over-dmr.md) | plan 6b |
+| [ip-over-m17.md](ip-over-m17.md) | after 6b |
 | [net-tools.md](net-tools.md) | ping and packets heard, plan |
 | [games.md](games.md) | plan 10 |

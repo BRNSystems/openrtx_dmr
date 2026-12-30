@@ -300,3 +300,19 @@ TEST_CASE("The packets heard are listed, newest first", "[dmr][net]")
     REQUIRE(heard[0].protocol == 0);
     REQUIRE(heard[0].port == 0);
 }
+
+TEST_CASE("A ping is answered whatever the clock says", "[dmr][net]")
+{
+    // Half of the range of the clock away from the last look, 25 days
+    Bench::now += 0x80000000U;
+    Bench b;
+    state.settings.dmrPingReply = 1;
+
+    struct dmrDataPacket request;
+    const struct dmrEcho echo = { DMR_ICMP_ECHO, 0x1234, 1 };
+    dmrIcmp_request(&request, OTHER, OWN, &echo, 32);
+    dmrNet_rx(&request, OWN, Bench::now);
+
+    REQUIRE(b.run(1000));
+    REQUIRE(b.pkt.dst == OTHER);
+}
