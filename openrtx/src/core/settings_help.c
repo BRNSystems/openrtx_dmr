@@ -240,6 +240,12 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                "microphone at PTT press, or at release "
                                "before the roger beep.",
                                "PTT press|PTT release|Both|Never"),
+    [SETTING_FM_DATA_ID] = H(SE "Data IDs",
+                             "Show the ID a station sends in FM as a short "
+                             "burst of data, on the main screen and in the "
+                             "log: MDC1200 of Motorola, FleetSync of "
+                             "Kenwood. Takes memory while in FM.",
+                             "Off|MDC1200|FleetSync|Both"),
     [SETTING_SELCALL_RX] = H(SE "Show callers",
                              "Show the 5-tone ID a station sends in FM on "
                              "the main screen and in the log. Takes about "

@@ -350,7 +350,8 @@ typedef struct
             _reservedSe1   : 1;
     char    pin[SETTINGS_PIN_MAX + 1];   // Power-on PIN, empty when off
     uint8_t blackout       : 2,          // enum blackout
-            _reservedBo1   : 6;
+            fmDataId       : 2,          // enum fmDataId, core/fm_rxid.h
+            _reservedBo1   : 4;
     uint8_t usbVoxHang;                  // USB TX Auto lets go after, 0.1 s
 }
 __attribute__((packed)) settings_t;

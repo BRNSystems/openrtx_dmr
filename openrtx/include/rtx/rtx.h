@@ -99,8 +99,9 @@ typedef struct
     uint8_t  selcallStd  : 2, /**< enum selcallStd              */
              selcallWhen : 2, /**< enum selcallWhen             */
              selcallRx   : 1, /**< Show the ID of callers       */
-             _reservedSc : 3;
-    char     selcallRxId[6]; /**< ID of the caller, "" for none */
+             fmDataId    : 2, /**< enum fmDataId                */
+             _reservedSc : 1;
+    char     fmRxId[12];      /**< ID of the caller, "" for none */
 #endif
 #ifdef CONFIG_FM_MIC_GAIN
     int8_t   fmMicGain;     /**< FM microphone gain, dB        */

@@ -1,0 +1,82 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
+# MDC1200 and FleetSync Caller ID
+
+Analog Motorola and Kenwood radios can send the ID of the radio as a short
+burst of data at PTT press or release. In FM the radio shows it.
+
+## Behaviour
+Setting `fm_data_id` (Settings > Selcall > Data IDs): Off (default), MDC1200,
+FleetSync, Both. The ID is shown and logged as the 5-tone one
+([selcall.md](selcall.md)), and works beside it:
+
+- MDC1200: the unit ID, four hexadecimal digits, of a PTT ID or an emergency.
+  Other operations (radio check, call alert, ...) are ignored: their ID may be
+  that of the radio called.
+- FleetSync: fleet and unit, `100-1234`, of any packet with a sender.
+
+Not built: sending an ID, showing that it is an emergency, FleetSync II, 2400
+baud, messages.
+
+## Sources
+Facts only, no code taken:
+
+- GopherTrunk `docs/mdc1200.md` and `docs/fleetsync.md` (Apache-2.0, prose;
+  its authors verified both against radios on the air).
+- `fsync-mdc1200-decode` (GPL-2.0-or-later, Matthew Kaufman) for the
+  positions of the parity bits, the interleaver's direction and the FleetSync
+  fields.
+- The check bits of FleetSync are those of a codeword of MPT 1327.
+
+## Signal
+1200 baud MSK, one cycle of 1200 Hz or one and a half of 1800 Hz a bit, the
+phase going on.
+
+| | MDC1200 | FleetSync |
+|---|---|---|
+| 1800 Hz | this bit differs from the last | 0 |
+| Before the sync word | 0x55 bytes | 0xAA bytes |
+| Sync word | 07 09 2A 44 6F | 23 EB |
+| After it | 112 bits | blocks of 64 bits |
+
+**MDC1200 packet.** 7 bytes, lowest bit first: operation, argument, unit ID
+(high byte first), CRC (low byte first), zero. The CRC is the CCITT one,
+reflected, initial value 0, inverted, over the first four. 7 bytes of parity
+follow: bit n is the XOR of the data bits n, n-2, n-5 and n-6. Bit n of the
+112 is sent at place `(n mod 7) * 16 + n / 7`. PTT ID is operation 0x01, with
+argument 0x80 at press and 0 at release; emergency is 0x00.
+
+**FleetSync block.** Highest bit first: command, sub-command, fleet less 99,
+unit less 999 (12 bits), unit called less 999 (12 bits), 15 bits of CRC
+(polynomial 0x6815, last bit inverted), even parity. Sub-command 0x42 is a
+text message, which has more blocks.
+
+## Receiver
+- `MskDemodulator`: matched filter (half a cosine over two bits, 13 taps)
+  and a shift by 1200 Hz. At the end of a bit the phase is then either that
+  of the bit before (1200 Hz) or the opposite (1800 Hz).
+- `MskFrameSync`: correlates the last 40 or 32 bits with the sync word. A
+  match over 0.4 of the possible one gives the bit clock and the phase; the
+  bits after it are read against that phase. An error so stays one error, and
+  the majority of its four parity bits corrects it (MDC1200).
+- `MskIdDecoder`: both formats, to text. `core/fm_rxid` feeds it.
+
+## Tests
+`tests/unit/msk_id.cpp`: with noise as strong as the signal in 4 kHz, at
+least 95 of 100 MDC1200 packets are read, with 4 dB less noise 90 of 100
+FleetSync ones; the clock up to 0.08 % off; nothing found in a minute of
+noise. The hidden test `[.write]` writes audio for another decoder:
+`fsync-mdc1200-decode` reads the packets of both formats made here.
+
+On the radio: both decoders and the 5-tone one run beside a USB sound
+recording without a gap. **Verify on radio:** an ID from a real Motorola or
+Kenwood radio.
+
+## Cost
+2.6 KB of heap more than the 5-tone IDs alone (measured, 10.4 KB for all
+with the audio loop) while on in FM; 32 bytes of static RAM, 2.7 KB of
+flash.

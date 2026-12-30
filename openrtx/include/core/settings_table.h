@@ -319,6 +319,7 @@ enum settingId {
     SETTING_USB_NET_TX,
     SETTING_DMR_UDP_COMPRESS,
     SETTING_SELCALL_RX,
+    SETTING_FM_DATA_ID,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

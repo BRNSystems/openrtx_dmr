@@ -16,12 +16,26 @@ extern "C" {
 #endif
 
 /**
- * The 5-tone ID of the station heard in FM (docs/specs/selcall.md). While on
+ * The ID that the station heard in FM sends of itself: 5 tones
+ * (docs/specs/selcall.md), MDC1200 or FleetSync (docs/specs/msk-id.md). While on
  * it keeps an audio loop on the received audio, squelch open or not, since
  * the ID starts with the carrier. When the recorder or the USB sound card
  * takes the loop it listens to theirs. For the FM OpMode, all from the rtx
  * thread.
  */
+
+#define FM_RXID_BYTES 12 ///< Longest ID and a NUL.
+
+/**
+ * IDs sent as data to look for, the values of settings_t.fmDataId.
+ */
+enum fmDataId {
+    FM_DATA_ID_OFF = 0,   ///< None.
+    FM_DATA_ID_MDC1200,   ///< MDC1200 only.
+    FM_DATA_ID_FLEETSYNC, ///< FleetSync only.
+    FM_DATA_ID_BOTH,      ///< Both.
+    FM_DATA_ID_NUM,
+};
 
 /// Time an ID stays after the signal, in ms.
 #define FM_RXID_SHOW_MS 10000
@@ -32,12 +46,14 @@ extern "C" {
 /**
  * Start, keep running or stop. Call at every step while receiving.
  *
- * @param standard: enum selcallStd, SELCALL_OFF to stop.
+ * @param standard: 5-tone IDs to look for, enum selcallStd.
+ * @param dataId: IDs sent as data to look for, enum fmDataId. It stops when
+ * both are off.
  * @param signal: a signal is received.
  * @param now: ms, any epoch.
  */
-void fmRxId_update(const uint8_t standard, const bool signal,
-                   const uint32_t now);
+void fmRxId_update(const uint8_t standard, const uint8_t dataId,
+                   const bool signal, const uint32_t now);
 
 /**
  * Stop, before a transmission or at the end of the mode; the ID is
@@ -49,7 +65,7 @@ void fmRxId_stop(void);
  * @param id: filled with the ID of the station heard, NUL terminated, empty
  * if there is none.
  */
-void fmRxId_get(char id[SELCALL_DIGITS + 1]);
+void fmRxId_get(char id[FM_RXID_BYTES]);
 
 #ifdef __cplusplus
 }

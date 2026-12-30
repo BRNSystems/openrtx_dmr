@@ -41,16 +41,16 @@ TEST_CASE("Over log: the 5-tone ID of the caller", "[overlog][selcall]")
 
     SECTION("during the signal")
     {
-        memcpy(status.selcallRxId, "12345", 6);
+        memcpy(status.fmRxId, "12345", 6);
         run(100);
-        status.selcallRxId[0] = '\0';
+        status.fmRxId[0] = '\0';
         status.rxActivity = 0;
     }
     SECTION("just after it, sent at PTT release")
     {
         status.rxActivity = 0;
         run(50);
-        memcpy(status.selcallRxId, "12345", 6);
+        memcpy(status.fmRxId, "12345", 6);
     }
 
     run(OVERLOG_HOLD_MS + 100);
@@ -58,7 +58,7 @@ TEST_CASE("Over log: the 5-tone ID of the caller", "[overlog][selcall]")
     REQUIRE(strcmp(done.src, "12345") == 0);
 
     // The next over is by somebody else
-    status.selcallRxId[0] = '\0';
+    status.fmRxId[0] = '\0';
     status.rxActivity = 1;
     run(2000);
     status.rxActivity = 0;

@@ -57,6 +57,11 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/tx_timer.c',
                'openrtx/src/core/roger_beep.c',
                'openrtx/src/core/SelcallDecoder.cpp',
+               'openrtx/src/protocols/data/MskDemodulator.cpp',
+               'openrtx/src/protocols/data/MskFrameSync.cpp',
+               'openrtx/src/protocols/data/MskIdDecoder.cpp',
+               'openrtx/src/protocols/data/mdc1200.c',
+               'openrtx/src/protocols/data/fleetsync.c',
                'openrtx/src/core/fm_rxid.cpp',
                'openrtx/src/core/selcall.c',
                'openrtx/src/core/rssi.c',
@@ -1946,6 +1951,16 @@ selcall_decoder_test = executable('selcall_decoder_test',
                                              'tests/unit/SelcallDecoder.cpp'],
                                   kwargs  : unit_test_opts)
 
+msk_id_test = executable('msk_id_test',
+                         sources : ['openrtx/src/core/crc.c',
+                                    'openrtx/src/protocols/data/MskDemodulator.cpp',
+                                    'openrtx/src/protocols/data/MskFrameSync.cpp',
+                                    'openrtx/src/protocols/data/MskIdDecoder.cpp',
+                                    'openrtx/src/protocols/data/mdc1200.c',
+                                    'openrtx/src/protocols/data/fleetsync.c',
+                                    'tests/unit/msk_id.cpp'],
+                         kwargs  : unit_test_opts)
+
 overlog_selcall_test = executable('overlog_selcall_test',
   sources : ['openrtx/src/rtx/overlog.c', 'tests/unit/overlog_selcall.cpp'],
   c_args : linux_c_args + ['-DCONFIG_SELCALL'],
@@ -1962,6 +1977,12 @@ fm_rxid_test = executable('fm_rxid_test',
                           sources : ['openrtx/src/core/selcall.c',
                                      'openrtx/src/core/SelcallDecoder.cpp',
                                      'openrtx/src/core/fm_rxid.cpp',
+                                     'openrtx/src/core/crc.c',
+                                     'openrtx/src/protocols/data/MskDemodulator.cpp',
+                                     'openrtx/src/protocols/data/MskFrameSync.cpp',
+                                     'openrtx/src/protocols/data/MskIdDecoder.cpp',
+                                     'openrtx/src/protocols/data/mdc1200.c',
+                                     'openrtx/src/protocols/data/fleetsync.c',
                                      'tests/unit/fm_rxid.cpp'],
                           kwargs  : unit_test_opts)
 
@@ -2334,6 +2355,7 @@ test('Network Bridge Test', netbridge_test)
 test('DMR UDP headers', dmr_udp_test)
 test('Selcall Decoder', selcall_decoder_test)
 test('FM Caller ID', fm_rxid_test)
+test('MDC1200 and FleetSync', msk_id_test)
 test('USB Sound Without Memory', usb_sound_no_memory_test)
 test('Settings Table Test', settings_table_test)
 test('Theme Test', theme_test)

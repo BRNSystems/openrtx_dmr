@@ -16,6 +16,7 @@
 #include "core/bandplan.h"
 #include "core/rssi.h"
 #include "core/roger_beep.h"
+#include "core/fm_rxid.h"
 #include "core/selcall.h"
 #include "core/tone_search.h"
 #include "core/scan.h"
@@ -370,6 +371,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_DMR_UDP_COMPRESS] =
         NUM("dmr_udp_compress", 0, DMR_UDP_COMPRESS_NUM - 1),
     [SETTING_SELCALL_RX] = FLAG("selcall_rx"),
+    [SETTING_FM_DATA_ID] = NUM("fm_data_id", 0, FM_DATA_ID_NUM - 1),
 };
 // clang-format on
 
@@ -825,6 +827,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->selcallWhen;
         case SETTING_SELCALL_RX:
             return s->selcallRx;
+        case SETTING_FM_DATA_ID:
+            return s->fmDataId;
         case SETTING_TONE_SEARCH_KIND:
             return s->toneSearchKind;
         case SETTING_BLACKOUT:
@@ -1357,6 +1361,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_SELCALL_RX:
             s->selcallRx = v;
+            break;
+        case SETTING_FM_DATA_ID:
+            s->fmDataId = v;
             break;
         case SETTING_TONE_SEARCH_KIND:
             s->toneSearchKind = v;
