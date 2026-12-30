@@ -55,6 +55,7 @@ struct bridge {
     uint8_t rxRd;
     uint8_t rxCount;
     uint8_t quiet; ///< Quiet looks in a row.
+    uint8_t taken; ///< Packets on air together, from the head.
     enum txStage stage;
     int txResult;
     uint8_t in[HOSTLINK_IN];
@@ -192,6 +193,13 @@ static size_t endTx(const int result, uint8_t *out)
 
     br->txRd = (br->txRd + 1) % TX_PACKETS;
     br->txCount--;
+    // Those sent with it end the same way
+    if (br->taken > 1) {
+        br->taken--;
+        return len;
+    }
+
+    br->taken = 0;
     br->stage = TX_WAITING;
     br->waitSince = 0;
     br->quiet = 0;
@@ -274,11 +282,13 @@ size_t netbridge_poll(uint8_t *out, const long long now)
 }
 
 /*
- * The packet at the head of the TX queue, for the rtx thread.
+ * A packet of the TX queue, for the rtx thread.
+ *
+ * @param index: its place, 0 at the head.
  */
-static void fillTx(struct dmrDataPacket *pkt)
+static void fillTx(struct dmrDataPacket *pkt, const uint8_t index)
 {
-    const struct packet *p = &br->tx[br->txRd];
+    const struct packet *p = &br->tx[(br->txRd + index) % TX_PACKETS];
     const bool confirmed = state.settings.usbNetTx == NETBRIDGE_TX_CONFIRMED;
 
     memcpy(pkt->data, p->data, p->len);
@@ -299,7 +309,8 @@ bool netbridge_takeTx(struct dmrDataPacket *pkt)
 
     pthread_mutex_lock(&mutex);
     if ((br != NULL) && (br->txCount > 0) && (br->stage == TX_READY)) {
-        fillTx(pkt);
+        fillTx(pkt, 0);
+        br->taken = 1;
         br->stage = TX_TAKEN;
         taken = true;
     }
@@ -318,12 +329,41 @@ bool netbridge_takeNext(struct dmrDataPacket *pkt)
         // The one before is sent: nothing to tell the PC
         br->txRd = (br->txRd + 1) % TX_PACKETS;
         br->txCount--;
-        fillTx(pkt);
+        fillTx(pkt, 0);
         taken = true;
     }
     pthread_mutex_unlock(&mutex);
 
     return taken;
+}
+
+bool netbridge_takeMore(struct dmrDataPacket *pkt)
+{
+    bool taken = false;
+
+    pthread_mutex_lock(&mutex);
+    if ((br != NULL) && (br->stage == TX_TAKEN) && (br->txCount > br->taken)
+        && mayTransmit()) {
+        const struct packet *next =
+            &br->tx[(br->txRd + br->taken) % TX_PACKETS];
+        if (next->dst == br->tx[br->txRd].dst) {
+            fillTx(pkt, br->taken);
+            br->taken++;
+            taken = true;
+        }
+    }
+    pthread_mutex_unlock(&mutex);
+
+    return taken;
+}
+
+void netbridge_keep(const size_t count)
+{
+    pthread_mutex_lock(&mutex);
+    if ((br != NULL) && (br->stage == TX_TAKEN) && (count >= 1)
+        && (count < br->taken))
+        br->taken = count;
+    pthread_mutex_unlock(&mutex);
 }
 
 void netbridge_txDone(const int result)

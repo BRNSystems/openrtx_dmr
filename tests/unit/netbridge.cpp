@@ -419,3 +419,51 @@ TEST_CASE("Network bridge gives packets for one transmission", "[netbridge]")
     b.poll(1000);
     REQUIRE(netbridge_takeTx(&b.pkt) == false);
 }
+
+TEST_CASE("Network bridge gives packets to confirm together", "[netbridge]")
+{
+    Bridge b;
+    state.settings.usbNetTx = NETBRIDGE_TX_CONFIRMED;
+
+    REQUIRE(netbridge_takeMore(&b.pkt) == false);
+    for (uint8_t i = 1; i <= 3; i++)
+        b.send(PEER_ID, 7, 10, i);
+    b.send(PEER_ID + 1, 7, 10, 4);
+    b.poll(1000);
+    REQUIRE(netbridge_takeMore(&b.pkt) == false); // None on the air
+    REQUIRE(netbridge_takeTx(&b.pkt));
+    REQUIRE(netbridge_takeMore(&b.pkt));
+    REQUIRE(b.pkt.data[30] == 2);
+    REQUIRE(netbridge_takeMore(&b.pkt));
+    REQUIRE(b.pkt.data[30] == 3);
+    REQUIRE(netbridge_takeMore(&b.pkt) == false); // For another radio
+
+    uint8_t next = 4;
+    SECTION("all arrived")
+    {
+        netbridge_txDone(0);
+    }
+    SECTION("some given back")
+    {
+        netbridge_keep(2);
+        netbridge_txDone(0);
+        next = 3;
+    }
+    SECTION("the PC is told of each that failed")
+    {
+        netbridge_txDone(-ETIMEDOUT);
+        for (int i = 0; i < 3; i++) {
+            REQUIRE(b.poll(10) != 0);
+            REQUIRE(b.refused(NETCARD_HOST_UNREACHABLE));
+        }
+    }
+
+    for (; next <= 4; next++) {
+        REQUIRE(b.poll(1000) == 0);
+        REQUIRE(netbridge_takeTx(&b.pkt));
+        REQUIRE(b.pkt.data[30] == next);
+        netbridge_txDone(0);
+    }
+    b.poll(1000);
+    REQUIRE(netbridge_takeTx(&b.pkt) == false);
+}
