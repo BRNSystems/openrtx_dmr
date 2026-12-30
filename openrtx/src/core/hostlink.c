@@ -1702,11 +1702,33 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
 }
 
 /*
- * A frame from the PC: run its command, answer it.
+ * A KISS data frame, on the port with the setting kiss_serial: nothing tells
+ * its sender whether it was taken.
+ */
+static void handleKissFrame(const size_t len)
+{
+    uint8_t resp[HOSTLINK_KISS_STATUS_BYTES];
+    size_t respLen = 0;
+
+    if (state.settings.kissSerial == 0)
+        return;
+
+    hl->rxFrame[0] = HOSTLINK_KISS_SEND;
+    hostlink_kissCommand(hl->rxFrame, len, resp, &respLen);
+}
+
+/*
+ * A frame from the PC: run its command, answer it. KISS parameters are too
+ * short for a frame of the host link, or fail the CRC.
  */
 static void handleFrame(const size_t len)
 {
     const uint8_t *f = hl->rxFrame;
+
+    if (f[0] == HOSTLINK_KISS_DATA) {
+        handleKissFrame(len);
+        return;
+    }
 
     if (len < (HEADER_BYTES + CRC_BYTES))
         return;
@@ -2065,11 +2087,21 @@ static void sendSstvEvents(void)
 }
 
 /*
- * Received AX.25 frames, from the bridge's START to its STOP, whatever the
- * event mask.
+ * Received AX.25 frames, whatever the event mask: as events from the
+ * bridge's START to its STOP, else as KISS frames if the setting is on.
  */
 static void sendKissEvent(void)
 {
+    hostlink_kissPoll(state.settings.kissSerial != 0);
+    if (hostlink_kissRaw()) {
+        const size_t len = hostlink_kissEvent(hl->frame + 1);
+        hl->frame[0] = HOSTLINK_KISS_DATA;
+        if (len > 0)
+            portWrite(hl->encoded, slip_encode(hl->frame, len + 1,
+                                               hl->encoded));
+        return;
+    }
+
     const size_t n = hostlink_kissEvent(startEvent(HOSTLINK_EVT_KISS));
     if (n > 0)
         writeFrame(HEADER_BYTES + n);
