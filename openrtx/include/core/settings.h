@@ -328,7 +328,8 @@ typedef struct
             dmrCallAlertAck  : 1,        // Acknowledge a call alert
             dmrEmergency     : 2,        // enum dmrEmergency
             dmrCcFinder      : 1,        // Find the colour code of a signal
-            _reservedDx1     : 2;
+            dmrDataAck       : 1,        // Answer confirmed data
+            _reservedDx1     : 1;
     uint8_t meshRelay      : 1,          // Mesh: relay frames of others
             meshAck        : 1,          // Mesh: answer ACK requests
             meshTtl        : 3,          // Mesh: hop limit of own messages

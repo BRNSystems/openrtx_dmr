@@ -141,7 +141,8 @@ Setting `dmr_emergency`: Off (default) | Alarm | Alarm+calls. The key action
 ## 6. Settings (appended)
 
 `dmr_alias_tx`, `dmr_radio_check_reply`, `dmr_call_alert_ack`,
-`dmr_emergency`, `dmr_cc_finder`, in `settings_t` after `themeCustom`, in
+`dmr_emergency`, `dmr_cc_finder` (and `dmr_data_ack`, see
+[ip-over-dmr.md](ip-over-dmr.md)), in `settings_t` after `themeCustom`, in
 Settings > DMR Extras. New key actions Call alert, Radio check, Emergency are
 appended to `enum keyAction`.
 

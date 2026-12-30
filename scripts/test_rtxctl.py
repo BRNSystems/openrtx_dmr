@@ -171,6 +171,13 @@ class IpOverDmr(unittest.TestCase):
         self.assertEqual((link.sent, bridge.dropped), ([], 1))
         self.assertIn("channel busy", err.getvalue())
 
+    def test_flags(self):
+        self.assertEqual(rtxctl.data_flags(True, False, None), 0x01)
+        self.assertEqual(rtxctl.data_flags(False, True, None), 0x06)
+        self.assertEqual(rtxctl.data_flags(False, True, "1"), 0x0A)
+        self.assertEqual(rtxctl.data_flags_text(0x06), "rate 3/4, confirmed")
+        self.assertEqual(rtxctl.data_flags_text(0x01), "rate 1/2")
+
     def test_received_packets(self):
         def event(src, dst, sap=rtxctl.SAP_IP, group=0):
             return struct.pack("<IIBB", src, dst, sap, group) + b"ip"
@@ -196,7 +203,7 @@ class FakeTunRadio:
             self.level = self.levels.pop(0)
         return {"rssi": self.level, "squelch": -100}
 
-    def send_dmr_data(self, dst, data, sap, group):
+    def send_dmr_data(self, dst, data, sap, group, **options):
         self.sent.append((dst, data, group))
 
 
@@ -213,7 +220,7 @@ class FakePeerLink:
     def set_events(self, mask):
         pass
 
-    def send_dmr_data(self, dst, data, sap, group):
+    def send_dmr_data(self, dst, data, sap, group, **options):
         self.sent.append((dst, len(data), group))
         header = (data[0] & 0x0F) * 4
         if data[9] != 1 or data[header] != 8:
@@ -234,7 +241,7 @@ def tun_ping_child():
     and prints the outcome as JSON."""
     link = FakePeerLink()
     args = argparse.Namespace(name="dmr0", queue=8, group=[], rx_only=False,
-                              wait=5)
+                              wait=5, confirmed=False, rate=None)
     threading.Thread(target=rtxctl.cmd_tun, args=(link, args),
                      daemon=True).start()
     state = Path("/sys/class/net/dmr0/operstate")

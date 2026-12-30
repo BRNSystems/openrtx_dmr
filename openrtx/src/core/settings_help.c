@@ -797,6 +797,12 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                      "this radio, which transmits. Off by "
                                      "default.",
                                      OFF_ON),
+    [SETTING_DMR_DATA_ACK] = H(DX "Data ack",
+                               "Answer confirmed data packets addressed to "
+                               "this radio, which transmits: received, or "
+                               "which parts to send again. Without it the "
+                               "sender repeats them. Off by default.",
+                               OFF_ON),
     [SETTING_DMR_EMERGENCY] = H(DX "Emergency",
                                 "What the Emergency key action (Settings > "
                                 "Accessibility > F1) sends: the alarm, "

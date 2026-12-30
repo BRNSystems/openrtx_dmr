@@ -77,6 +77,19 @@ uint8_t crc_itu8(const void *data, const size_t len);
 uint32_t crc_dmr32(const void *data, const size_t len);
 
 /**
+ * Compute the 9-bit CRC of a block of DMR confirmed data, ETSI TS 102 361-1
+ * B.3.10: polynomial x^9 + x^6 + x^4 + x^3 + 1, initial value 0, not
+ * reflected, inverted, over the data octets, then the 7 bits of the serial
+ * number. The mask of the block's rate is left to the caller.
+ *
+ * @param data: input data.
+ * @param len: data length, in bytes.
+ * @param serial: serial number of the block, 0 - 127.
+ * @return the CRC.
+ */
+uint16_t crc_dmr9(const void *data, const size_t len, const uint8_t serial);
+
+/**
  * Continue the CRC-32 of IEEE 802.3 (zlib, PNG): polynomial 0x04C11DB7
  * reflected, initial value and final XOR 0xFFFFFFFF.
  *

@@ -173,6 +173,7 @@ static void wrapDefined(const struct dmrSmsMessage *msg,
     pkt->group = false;
     pkt->format = DMR_DATA_DEFINED;
     pkt->dd = dd;
+    pkt->rate = DMR_DATA_RATE12;
     pkt->len = len;
 }
 

@@ -5,6 +5,7 @@
  */
 
 #include "core/crc.h"
+#include <stdbool.h>
 
 uint16_t crc_m17(const void *data, const size_t len)
 {
@@ -85,6 +86,35 @@ uint32_t crc_dmr32(const void *data, const size_t len)
     }
 
     return crc;
+}
+
+/*
+ * Add the upper bits of an octet to a CRC-9.
+ */
+static uint16_t crc9Bits(uint16_t crc, uint8_t octet, const uint8_t bits)
+{
+    static const uint16_t POLY = 0x059;
+
+    for (uint8_t i = 0; i < bits; i++) {
+        bool feedback = ((crc >> 8) ^ (octet >> 7)) & 0x01;
+        crc = (crc << 1) & 0x1FF;
+        if (feedback)
+            crc ^= POLY;
+        octet <<= 1;
+    }
+
+    return crc;
+}
+
+uint16_t crc_dmr9(const void *data, const size_t len, const uint8_t serial)
+{
+    const uint8_t *buf = ((const uint8_t *)data);
+    uint16_t crc = 0;
+
+    for (size_t i = 0; i < len; i++)
+        crc = crc9Bits(crc, buf[i], 8);
+
+    return ~crc9Bits(crc, serial << 1, 7) & 0x1FF;
 }
 
 uint32_t crc_ieee32Update(uint32_t crc, const void *data, const size_t len)

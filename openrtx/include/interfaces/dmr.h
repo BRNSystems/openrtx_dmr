@@ -19,8 +19,8 @@ extern "C" {
  * DMR link layer interface, for radios whose baseband chip implements the
  * DMR air interface (4FSK modem, TDMA timing, framing and FEC). The vocoder
  * is not part of it: voice crosses this interface as AMBE+2 frames. Packet
- * data crosses it as the 12-byte payloads of data bursts, framed above it
- * (protocols/data/dmr_sms.h).
+ * data crosses it as the payloads of data bursts, framed above it
+ * (protocols/data/dmr_data.h).
  *
  * All functions are called from the rtx thread.
  */
@@ -29,6 +29,7 @@ extern "C" {
 #define DMR_ALL_CALL 0xFFFFFF   ///< Destination ID of an all call.
 #define DMR_RX_GROUP_SIZE 32    ///< Maximum talkgroups in an RX group.
 #define DMR_DATA_BLOCK_BYTES 12 ///< Payload of a data burst, before FEC.
+#define DMR_DATA_BLOCK_MAX 24   ///< ... of the largest one, rate 1.
 #define DMR_LC_ALIAS_BYTES 9    ///< An embedded link control: FLCO to data.
 #define DMR_LC_ALIAS_MAX 4      ///< Embedded LCs of one talker alias.
 
@@ -37,18 +38,50 @@ extern "C" {
  * 9.3.6.
  */
 enum dmrDataType {
-    DMR_DATA_CSBK = 3,   ///< Control signalling block.
-    DMR_DATA_HEADER = 6, ///< Data header.
-    DMR_DATA_RATE12 = 7, ///< Rate 1/2 data block.
+    DMR_DATA_TERMINATOR = 2, ///< Terminator with link control.
+    DMR_DATA_CSBK = 3,       ///< Control signalling block.
+    DMR_DATA_HEADER = 6,     ///< Data header.
+    DMR_DATA_RATE12 = 7,     ///< Rate 1/2 data block, 12 bytes.
+    DMR_DATA_RATE34 = 8,     ///< Rate 3/4 data block, 18 bytes.
+    DMR_DATA_RATE1 = 10,     ///< Rate 1 data block, 24 bytes, no FEC.
 };
+
+/**
+ * Payload of a data burst, ETSI TS 102 361-1 7.2 and B.2.
+ *
+ * @param type: enum dmrDataType.
+ * @return payload length, in bytes.
+ */
+static inline size_t dmr_blockBytes(const uint8_t type)
+{
+    switch (type) {
+        case DMR_DATA_RATE34:
+            return 18;
+        case DMR_DATA_RATE1:
+            return DMR_DATA_BLOCK_MAX;
+        default:
+            return DMR_DATA_BLOCK_BYTES;
+    }
+}
 
 /**
  * A received data burst.
  */
 struct dmrDataBlock {
-    uint8_t data[DMR_DATA_BLOCK_BYTES]; ///< Payload, FEC removed.
-    uint8_t type;                       ///< enum dmrDataType.
-    bool crcOk;                         ///< The chip found its CRC valid.
+    uint8_t data[DMR_DATA_BLOCK_MAX]; ///< Payload, FEC removed.
+    uint8_t type;                     ///< enum dmrDataType.
+    bool crcOk;                       ///< The chip found its CRC valid.
+};
+
+/**
+ * Bursts of a data transmission: a data header, then data blocks of one
+ * rate, then a terminator if there is one.
+ */
+struct dmrDataBursts {
+    const uint8_t *bytes; ///< Payloads, one right after the other.
+    uint8_t blocks;       ///< Data blocks, 0 for a header alone.
+    uint8_t rate;         ///< enum dmrDataType of the data blocks.
+    bool terminator;      ///< A terminator's link control ends the bytes.
 };
 
 /**
@@ -185,17 +218,14 @@ int dmr_popRxFrame(uint8_t *frame);
 int dmr_pushTxFrame(const uint8_t *frame);
 
 /**
- * Transmit a data packet: a data header, then rate 1/2 data blocks, in
- * consecutive bursts of the channel timeslot. In repeater mode the repeater
+ * Transmit a data packet, in consecutive bursts of the channel timeslot. In repeater mode the repeater
  * is woken up first. dmr_txActive() is true until the last burst is sent.
  *
- * @param blocks: payloads, the data header first; not copied, they must stay
+ * @param bursts: the bursts. The payloads are not copied, they must stay
  * valid until dmr_txActive() returns false.
- * @param count: number of blocks, data header included.
  * @return 0 on success, -EBUSY if a transmission is in progress.
  */
-int dmr_sendData(const uint8_t (*blocks)[DMR_DATA_BLOCK_BYTES],
-                 const size_t count);
+int dmr_sendData(const struct dmrDataBursts *bursts);
 
 /**
  * Get the next received data burst, of any packet on the channel's timeslot

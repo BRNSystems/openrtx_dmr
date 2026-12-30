@@ -553,6 +553,6 @@ Deleting a contact leaves the channels that use it pointing at the empty slot.
 ## Settings > DMR Extras [CONFIG_DMR]
 
 Alias TX, Call alert ack, Radio check reply, Emergency (Off|Alarm|
-Alarm+calls), CC finder; all off by default. F1 short/long (Settings >
+Alarm+calls), CC finder, Data ack; all off by default. F1 short/long (Settings >
 Accessibility) can be Call alert, Radio check or Emergency
 (docs/specs/dmr-extras.md).
