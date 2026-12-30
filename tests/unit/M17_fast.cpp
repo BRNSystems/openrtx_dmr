@@ -272,6 +272,18 @@ static size_t receive(const std::vector<float> &baseband,
 }
 
 /**
+ * Decode the frame just received; without its symbol levels if HARD is set in
+ * the environment, to compare the sweeps below.
+ */
+static FrameType decodeLast(FrameDecoder &decoder, Demodulator &demodulator)
+{
+    static const bool hard = (getenv("HARD") != nullptr);
+    const frame_t &frame = demodulator.getFrame();
+    return hard ? decoder.decodeFrame(frame) :
+                  decoder.decodeFrame(frame, demodulator.getSymbols());
+}
+
+/**
  * As receive(), of normalTransmission().
  */
 static bool receiveNormal(const std::vector<float> &baseband, Packet &packet)
@@ -286,8 +298,7 @@ static bool receiveNormal(const std::vector<float> &baseband, Packet &packet)
     for (size_t i = 0; i < all.size(); i += 2) {
         const float value = std::min(std::max(all[i], -32767.0f), 32767.0f);
         if (demodulator->sample(static_cast<int16_t>(value))
-            && (decoder->decodeFrame(demodulator->getFrame())
-                == FrameType::PACKET)
+            && (decodeLast(*decoder, *demodulator) == FrameType::PACKET)
             && packet.addFrame(decoder->getPacketFrame()))
             return true;
     }
@@ -419,6 +430,45 @@ TEST_CASE("A lost frame costs only its own packet", "[m17][fast]")
     }
 }
 
+TEST_CASE("Unsure symbols are corrected by the sure ones", "[m17]")
+{
+    static constexpr int8_t SURE_UNIT = SYMBOL_UNIT;
+
+    const std::vector<frame_t> frames = M17Signal::voiceFrames(1);
+    FrameDecoder clean;
+    clean.reset();
+    REQUIRE(clean.decodeFrame(frames[1]) == FrameType::STREAM);
+
+    // Every other inner symbol after the sync word has the wrong sign, but
+    // barely
+    std::vector<int8_t> sent;
+    M17Signal::appendFrame(sent, frames[1]);
+    frame_t frame = frames[1];
+    symbols_t levels;
+    size_t inner = 0;
+    for (size_t i = 0; i < FRAME_SYMBOLS; i++) {
+        levels[i] = sent[i] * SURE_UNIT;
+        if ((i >= SYNCWORD_SYMBOLS) && (std::abs(sent[i]) == 1)
+            && ((inner++ % 2) == 0)) {
+            levels[i] = (sent[i] > 0) ? -1 : 1;
+            setSymbol(frame, i, static_cast<int8_t>(levels[i]));
+        }
+    }
+
+    FrameDecoder hard;
+    hard.reset();
+    REQUIRE(hard.decodeFrame(frame) == FrameType::STREAM);
+    StreamFrame got = hard.getStreamFrame();
+    StreamFrame expected = clean.getStreamFrame();
+    REQUIRE(memcmp(got.data(), expected.data(), sizeof(payload_t)) != 0);
+
+    FrameDecoder soft;
+    soft.reset();
+    REQUIRE(soft.decodeFrame(frame, levels) == FrameType::STREAM);
+    got = soft.getStreamFrame();
+    REQUIRE(memcmp(got.data(), expected.data(), sizeof(payload_t)) == 0);
+}
+
 /**
  * Share of packets of 200 bytes received at a signal strength.
  *
@@ -462,8 +512,95 @@ TEST_CASE("Sweep of the signal strength", "[.sweep]")
                                           transmission(formatOf(speed), sent);
 
         printf("%d:", speed);
-        for (int cn0 = 45; cn0 <= 67; cn0++)
+        const char *strength = getenv("CN0");
+        const int first = (strength != nullptr) ? atoi(strength) : 45;
+        const int last = (strength != nullptr) ? first : 67;
+        for (int cn0 = first; cn0 <= last; cn0++)
             printf(" %d=%d%%", cn0, share(speed, baseband, cn0));
         printf("\n");
+    }
+}
+
+/*
+ * Not a test: prints for each signal strength what becomes of the frames of
+ * voice transmissions: heard right, dropped, heard wrong, and link setups
+ * received, in percent. CN0=n m17_fast_test "[.voicesweep]"
+ */
+TEST_CASE("Sweep of voice", "[.voicesweep]")
+{
+    static constexpr size_t FRAMES = 50;
+    static constexpr uint32_t TRIES = 12;
+    const char *only = getenv("CN0");
+
+    const std::vector<frame_t> frames = M17Signal::voiceFrames(FRAMES);
+    std::vector<int8_t> symbols = M17Signal::m17Symbols(frames);
+    symbols.insert(symbols.end(), FRAME_SYMBOLS, 0);
+
+    std::vector<StreamFrame> sent;
+    for (size_t i = 1; i <= FRAMES; i++) {
+        FrameDecoder decoder;
+        decoder.reset();
+        REQUIRE(decoder.decodeFrame(frames[i]) == FrameType::STREAM);
+        sent.push_back(decoder.getStreamFrame());
+    }
+
+    Fir<std::tuple_size<decltype(rrc_taps_48k)>::value> rrc(rrc_taps_48k);
+    std::vector<float> baseband;
+    for (int8_t symbol : symbols) {
+        for (size_t s = 0; s < 10; s++)
+            baseband.push_back(rrc((s == 0) ? (symbol * GAIN) : 0.0f));
+    }
+
+    for (int cn0 = 42; cn0 <= 52; cn0++) {
+        if ((only != nullptr) && (atoi(only) != cn0))
+            continue;
+
+        size_t right = 0;
+        size_t dropped = 0;
+        size_t wrong = 0;
+        size_t setups = 0;
+        for (uint32_t seed = 0; seed < TRIES; seed++) {
+            const std::vector<float> received = overFm(baseband, cn0, seed);
+            auto demodulator = std::make_unique<Demodulator>();
+            auto decoder = std::make_unique<FrameDecoder>();
+            demodulator->init();
+            decoder->reset();
+
+            StreamFrame last;
+            bool setup = false;
+            for (size_t i = 0; i < received.size(); i += 2) {
+                const float value = std::min(std::max(received[i], -32767.0f),
+                                             32767.0f);
+                if (!demodulator->sample(static_cast<int16_t>(value)))
+                    continue;
+
+                const FrameType type = decodeLast(*decoder, *demodulator);
+                if (type == FrameType::LINK_SETUP) {
+                    LinkSetupFrame lsf = decoder->getLsf();
+                    setup |= lsf.valid();
+                }
+                if (type != FrameType::STREAM)
+                    continue;
+
+                const StreamFrame now = decoder->getStreamFrame();
+                bool known = false;
+                for (const StreamFrame &frame : sent)
+                    known |= memcmp(&frame, &now, sizeof(now)) == 0;
+
+                if (memcmp(&last, &now, sizeof(now)) == 0)
+                    dropped++;
+                else if (known)
+                    right++;
+                else
+                    wrong++;
+                last = now;
+            }
+            setups += setup ? 1 : 0;
+        }
+
+        const size_t all = FRAMES * TRIES;
+        printf("%d: right %zu dropped %zu wrong %zu setup %zu\n", cn0,
+               (right * 1000) / all, (dropped * 1000) / all,
+               (wrong * 1000) / all, (setups * 100) / TRIES);
     }
 }

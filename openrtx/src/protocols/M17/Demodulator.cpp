@@ -165,6 +165,8 @@ void Demodulator::init()
     history         = std::make_unique< int16_t[] >(HISTORY_SIZE);
     demodFrame      = std::make_unique< frame_t >();
     readyFrame      = std::make_unique< frame_t >();
+    demodSymbols    = std::make_unique< symbols_t >();
+    readySymbols    = std::make_unique< symbols_t >();
 
     reset();
 
@@ -188,6 +190,8 @@ void Demodulator::terminate()
     history.reset();
     demodFrame.reset();
     readyFrame.reset();
+    demodSymbols.reset();
+    readySymbols.reset();
 
     #ifdef ENABLE_DEMOD_LOG
     logRunning = false;
@@ -404,6 +408,15 @@ void Demodulator::quantize(stream_sample_t sample)
         symbol = -1;
     }
 
+    // The level relative to the outer symbols, +3 and -3
+    int32_t outer = (sample > 0) ? outerDeviation.first
+                                 : -outerDeviation.second;
+    int32_t level = (static_cast< int32_t >(sample) * 3 * SYMBOL_UNIT)
+                  / std::max< int32_t >(outer, 1);
+    level = std::min< int32_t >(std::max< int32_t >(level, -INT8_MAX),
+                                INT8_MAX);
+
+    (*demodSymbols)[frameIndex] = static_cast< int8_t >(level);
     setSymbol(*demodFrame, frameIndex, symbol);
     frameIndex += 1;
 }
@@ -549,6 +562,7 @@ void Demodulator::lockedState(int16_t sample)
 
     if(frameIndex == FRAME_SYMBOLS) {
         std::swap(readyFrame, demodFrame);
+        std::swap(readySymbols, demodSymbols);
 
         // The filter delays the symbols: the first one is that much earlier
         static constexpr size_t BACK = ((FRAME_SYMBOLS - 1) * SAMPLES_PER_SYMBOL)

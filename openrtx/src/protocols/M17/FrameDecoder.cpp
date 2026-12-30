@@ -6,14 +6,24 @@
 
 #include "protocols/M17/Golay.hpp"
 #include "protocols/M17/FrameDecoder.hpp"
-#include "protocols/M17/Interleaver.hpp"
-#include "protocols/M17/Decorrelator.hpp"
 #include "protocols/M17/CodePuncturing.hpp"
 #include "protocols/M17/Constants.hpp"
 #include "protocols/M17/Utils.hpp"
 #include <algorithm>
 
 using namespace M17;
+
+/**
+ * Bits into the convolutional encoder in each frame, with the tail.
+ */
+enum codedSteps {
+    LSF_STEPS = 244,
+    STREAM_STEPS = 148,
+    PACKET_STEPS = 210,
+    BERT_STEPS = 201,
+};
+
+static constexpr uint32_t SURE = 0xFFFF; // A sure bit corrected
 
 FrameDecoder::FrameDecoder() : bertCorrected(0), bertEnabled(false)
 {
@@ -35,33 +45,44 @@ void FrameDecoder::reset()
 
 FrameType FrameDecoder::decodeFrame(const frame_t &frame)
 {
-    std::array<uint8_t, 2> syncWord;
-    std::array<uint8_t, 46> data;
+    return decode(frame, nullptr);
+}
 
-    std::copy_n(frame.begin(), 2, syncWord.begin());
-    std::copy(frame.begin() + 2, frame.end(), data.begin());
+FrameType FrameDecoder::decodeFrame(const frame_t &frame,
+                                    const symbols_t &symbols)
+{
+    return decode(frame, &symbols);
+}
 
-    // Re-correlating data is the same operation as decorrelating
-    decorrelate(data);
-    deinterleave(data);
+FrameType FrameDecoder::decode(const frame_t &frame, const symbols_t *symbols)
+{
+    static constexpr size_t LICH_BITS = std::tuple_size<lich_t>::value * 8;
+
+    const std::array<uint8_t, 2> syncWord = { frame[0], frame[1] };
+    const FrameBits hardBits(frame, nullptr);
+    const FrameBits bits(frame, symbols);
 
     auto type = getFrameType(syncWord);
 
     switch (type) {
         case FrameType::LINK_SETUP:
-            decodeLSF(data);
+            decodeLSF(bits);
             break;
 
-        case FrameType::STREAM:
-            decodeStream(data);
-            break;
+        case FrameType::STREAM: {
+            lich_t lich;
+            for (size_t i = 0; i < LICH_BITS; i++)
+                setBit(lich, i, hardBits[i] != 0);
+
+            decodeStream(lich, FrameBits(frame, symbols, LICH_BITS));
+        } break;
 
         case FrameType::PACKET:
-            decodePacket(data);
+            decodePacket(bits);
             break;
 
         case FrameType::BERT:
-            decodeBert(data);
+            decodeBert(bits, hardBits);
             break;
 
         case FrameType::EOT:
@@ -137,22 +158,23 @@ FrameType FrameDecoder::getFrameType(const std::array<uint8_t, 2> &syncWord)
     return type;
 }
 
-void FrameDecoder::decodeLSF(const std::array<uint8_t, 46> &data)
+void FrameDecoder::decodeLSF(const FrameBits &bits)
 {
     std::array<uint8_t, sizeof(LinkSetupFrame)> tmp;
 
-    viterbi.decodePunctured(data, tmp, LSF_PUNCTURE);
+    viterbi.decodeRun(bits, LSF_STEPS, tmp.data(), tmp.size(), LSF_PUNCTURE);
     memcpy(&lsf.data, tmp.data(), tmp.size());
 }
 
-void FrameDecoder::decodePacket(const std::array<uint8_t, 46> &data)
+void FrameDecoder::decodePacket(const FrameBits &bits)
 {
     packetFrame.clear();
 
     // Extract and decode packet data
     std::array<uint8_t, PacketFrame::FRAME_SIZE> tmp;
 
-    uint16_t bitErrs = viterbi.decodePunctured(data, tmp, PACKET_PUNCTURE);
+    uint32_t corrected = viterbi.decodeRun(bits, PACKET_STEPS, tmp.data(),
+                                           tmp.size(), PACKET_PUNCTURE);
 
     // Viterbi decoding of P3-punctured packets produces a 2-bit right shift:
     // encoding 26 bytes (208 bits) with flush gives 210 Viterbi steps → 420
@@ -166,16 +188,22 @@ void FrameDecoder::decodePacket(const std::array<uint8_t, 46> &data)
         tmp[i] = (currentByte << 2) | (nextByte >> 6);
     }
 
-    if (bitErrs < MAX_VITERBI_ERRORS)
+    if (corrected < MAX_PACKET_CORRECTED)
         memcpy(&packetFrame.frameData, tmp.data(), tmp.size());
 }
 
-void FrameDecoder::decodeBert(const std::array<uint8_t, 46> &data)
+void FrameDecoder::decodeBert(const FrameBits &bits, const FrameBits &hardBits)
 {
     // 201 Viterbi steps, the 197 bits and the flush. Each decision is about
     // the bit four steps back, so the 200 bits out start three bits before
     // the pattern: realign left, as for packets
-    bertCorrected = viterbi.decodePunctured(data, bertFrame, DATA_PUNCTURE);
+    uint32_t corrected = viterbi.decodeRun(hardBits, BERT_STEPS,
+                                           bertFrame.data(), bertFrame.size(),
+                                           DATA_PUNCTURE);
+    bertCorrected = (corrected + (SURE / 2)) / SURE;
+
+    viterbi.decodeRun(bits, BERT_STEPS, bertFrame.data(), bertFrame.size(),
+                      DATA_PUNCTURE);
 
     for (size_t i = 0; i < bertFrame.size(); i++) {
         uint8_t next = (i < bertFrame.size() - 1) ? bertFrame[i + 1] : 0;
@@ -183,13 +211,10 @@ void FrameDecoder::decodeBert(const std::array<uint8_t, 46> &data)
     }
 }
 
-void FrameDecoder::decodeStream(const std::array<uint8_t, 46> &data)
+void FrameDecoder::decodeStream(const lich_t &lich, const FrameBits &bits)
 {
     // Extract and unpack the LICH segment contained at beginning of frame
-    lich_t lich;
     std::array<uint8_t, 6> lsfSegment;
-
-    std::copy_n(data.begin(), lich.size(), lich.begin());
     bool decodeOk = decodeLich(lsfSegment, lich);
 
     if (decodeOk) {
@@ -213,16 +238,12 @@ void FrameDecoder::decodeStream(const std::array<uint8_t, 46> &data)
     }
 
     // Extract and decode stream data
-    std::array<uint8_t, 34> punctured;
     std::array<uint8_t, sizeof(StreamFrame)> tmp;
 
-    auto begin = data.begin();
-    begin += lich.size();
-    std::copy(begin, data.end(), punctured.begin());
-
     // Skip payload copy if BER is too high to avoid audio artifacts
-    uint16_t bitErrs = viterbi.decodePunctured(punctured, tmp, DATA_PUNCTURE);
-    if (bitErrs < MAX_VITERBI_ERRORS)
+    uint32_t corrected = viterbi.decodeRun(bits, STREAM_STEPS, tmp.data(),
+                                           tmp.size(), DATA_PUNCTURE);
+    if (corrected < MAX_CORRECTED)
         memcpy(&streamFrame.frameData, tmp.data(), tmp.size());
 }
 

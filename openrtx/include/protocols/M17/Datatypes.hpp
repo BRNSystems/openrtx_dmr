@@ -23,6 +23,7 @@ using lich_t    = std::array< uint8_t, 12 >;   // Data type for Golay(24,12) enc
 using frame_t   = std::array< uint8_t, 48 >;   // Data type for a full M17 data frame, including sync word
 using syncw_t   = std::array< uint8_t, 2  >;   // Data type for a sync word
 using bert_t    = std::array< uint8_t, 25 >;   // Data type for the 197 bits of a BERT frame
+using symbols_t = std::array< int8_t, 192 >;   // Data type for the levels received of a frame's symbols, SYMBOL_UNIT each
 
 enum DataMode
 {

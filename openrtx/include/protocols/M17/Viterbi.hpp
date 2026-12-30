@@ -12,6 +12,7 @@
 #endif
 
 #include <cstdint>
+#include <algorithm>
 #include <cstddef>
 #include <array>
 #include <bitset>
@@ -328,36 +329,41 @@ public:
     /**
      * Decode punctured convolutionally encoded data of any length.
      *
-     * @param in: input data, enough for the steps.
+     * @param in: input data, enough for the steps: a pointer, or an object
+     * with operator[].
      * @param steps: bits that went into the encoder, up to HISTORY, the four
      * of the tail included.
      * @param out: decoded bytes, (steps - 4) / 8 of them.
      * @param size: their number.
      * @param punctureMatrix: puncturing matrix.
+     * @return bits corrected, 0xFFFF for each sure one and less for others.
      */
-    template < size_t P >
-    void decodeRun(const uint16_t *in, const size_t steps, uint8_t *out,
+    template < typename SRC, size_t P >
+    uint32_t decodeRun(const SRC &in, const size_t steps, uint8_t *out,
                    const size_t size,
                    const std::array< uint8_t, P > &punctureMatrix)
     {
         currMetricsData.fill(0);
         prevMetricsData.fill(0);
 
-        size_t punctIndex = 0;
+        size_t   punctIndex = 0;
+        size_t   bitPos     = 0;
+        uint32_t least      = 0; // Cost without any bit corrected
         for(size_t step = 0; step < steps; step++)
         {
             uint16_t sym[2];
             for(size_t i = 0; i < 2; i++)
             {
                 // Half range for a punctured out bit
-                sym[i] = punctureMatrix[punctIndex++] ? *in++ : 0x7FFF;
+                sym[i] = punctureMatrix[punctIndex++] ? in[bitPos++] : 0x7FFF;
+                least += std::min< uint16_t >(sym[i], 0xFFFF - sym[i]);
                 if(punctIndex >= P) punctIndex = 0;
             }
 
             decodeBit(sym[0], sym[1], step);
         }
 
-        chainback(out, size, steps);
+        return chainback(out, size, steps) - least;
     }
 
 private:
