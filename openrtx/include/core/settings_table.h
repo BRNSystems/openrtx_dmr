@@ -326,6 +326,7 @@ enum settingId {
     SETTING_KISS_SERIAL,
     SETTING_HOME_SCREEN,
     SETTING_BOOT_SCREEN,
+    SETTING_GAMES_RADIO,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

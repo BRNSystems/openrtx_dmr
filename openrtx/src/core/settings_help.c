@@ -564,6 +564,12 @@ static const struct settingHelp help[SETTING_COUNT] = {
                               "rtxctl.py works as before.",
                               "Off|On"),
 
+    [SETTING_GAMES_RADIO] = H("Games > Radio games",
+                              "Games between two radios on this channel, in "
+                              "the APRS, M17 or DMR mode. Invitations, moves "
+                              "and answers transmit without PTT.",
+                              "Off|On"),
+
     // OOK
     OOK_HELP(1),
     OOK_HELP(2),
