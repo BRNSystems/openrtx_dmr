@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "protocols/M17/PacketArq.hpp"
 #include "core/crc.h"
 #include "protocols/M17/LinkSetupFrame.hpp"
 #include "protocols/M17/StreamFrame.hpp"
@@ -153,6 +154,16 @@ void M17Replay::handleLinkSetup(const double time)
         std::printf("%8.3f  lsf %s -> %s\n", time,
                     static_cast<const char *>(src),
                     static_cast<const char *>(dst));
+
+        ArqInfo info;
+        if ((lsf.getType().fields.speed >= SPEED_BASE)
+            && info.load(lsf.metadata()))
+            std::printf("          confirmed: %s %06x -> %06x seq %u "
+                        "frames %010llx of %u\n",
+                        (info.kind == ArqKind::DATA) ? "data" : "answer",
+                        info.src, info.dst, info.seq,
+                        static_cast<unsigned long long>(info.frames),
+                        info.total);
     }
 }
 

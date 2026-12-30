@@ -56,8 +56,9 @@ public:
      * @param format: how the frame is sent.
      * @param symbols: the symbols received, 1 being the lowest positive level.
      * @param chunk: filled with the piece of a packet.
+     * @return coded bits corrected, in thousandths of all.
      */
-    void decode(const FastFormat &format, const float *symbols,
+    uint32_t decode(const FastFormat &format, const float *symbols,
                 PacketChunk &chunk);
 
 private:

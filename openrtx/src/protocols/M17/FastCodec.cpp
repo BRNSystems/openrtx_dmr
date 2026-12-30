@@ -124,16 +124,19 @@ void FastCodec::demap(const FastFormat &format, const float *symbols)
     }
 }
 
-void FastCodec::decode(const FastFormat &format, const float *symbols,
-                       PacketChunk &chunk)
+uint32_t FastCodec::decode(const FastFormat &format, const float *symbols,
+                           PacketChunk &chunk)
 {
     demap(format, symbols);
 
     const size_t size = format.data + 1;
-    viterbi.decodeRun(soft.data(), (size * 8) + TAIL_BITS, bytes.data(), size,
-                      FAST_PUNCTURE);
+    const uint32_t corrected = viterbi.decodeRun(
+        soft.data(), (size * 8) + TAIL_BITS, bytes.data(), size, FAST_PUNCTURE);
 
     memcpy(chunk.data.data(), bytes.data(), format.data);
     chunk.last = (bytes[format.data] & EOF_BIT) != 0;
     chunk.counter = bytes[format.data] & COUNTER_MASK;
+
+    return ((corrected / 0xFF) * 1000)
+         / (format.symbols * format.symbolBits * 0x101);
 }

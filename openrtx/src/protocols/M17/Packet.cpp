@@ -75,12 +75,17 @@ void Packet::getFrame(const size_t index, PacketFrame &frame) const
     frame.setCounter(chunk.counter);
 }
 
-bool Packet::addFrame(const PacketFrame &frame)
+void Packet::toChunk(const PacketFrame &frame, PacketChunk &chunk)
 {
-    PacketChunk chunk;
     memcpy(chunk.data.data(), frame.data(), PacketFrame::DATA_SIZE);
     chunk.last = frame.isEof();
     chunk.counter = frame.getCounter();
+}
+
+bool Packet::addFrame(const PacketFrame &frame)
+{
+    PacketChunk chunk;
+    toChunk(frame, chunk);
 
     return addChunk(chunk, PacketFrame::DATA_SIZE);
 }
@@ -120,6 +125,28 @@ bool Packet::addChunk(const PacketChunk &chunk, const size_t size)
     if (!complete)
         reset();
 
+    return complete;
+}
+
+bool Packet::place(const size_t index, const PacketChunk &chunk,
+                   const size_t size)
+{
+    const size_t used = chunk.last ? chunk.counter : size;
+    const size_t start = index * size;
+    if ((used < 1) || (used > size) || ((start + used) > bytes.size()))
+        return false;
+
+    memcpy(&bytes[start], chunk.data.data(), used);
+    complete = false;
+    if (chunk.last)
+        length = start + used;
+
+    return true;
+}
+
+bool Packet::check()
+{
+    complete = checkCrc();
     return complete;
 }
 

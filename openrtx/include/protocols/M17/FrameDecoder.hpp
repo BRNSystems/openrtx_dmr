@@ -105,6 +105,15 @@ public:
     }
 
     /**
+     * @return coded bits corrected in the latest packet frame, in thousandths
+     * of all. A frame with too many is left empty.
+     */
+    uint32_t getPacketCorrected() const
+    {
+        return packetCorrected;
+    }
+
+    /**
      * Recognise BERT frames, which are not part of a normal transmission:
      * their sync word is two bits from the stream one.
      *
@@ -203,6 +212,7 @@ private:
     LinkSetupFrame lsfFromLich; ///< LSF assembled from LICH segments.
     StreamFrame streamFrame;    ///< Latest stream dat frame received.
     PacketFrame packetFrame;    ///< Latest packet data frame received.
+    uint32_t packetCorrected;   ///< Bits corrected in it, in thousandths.
     bert_t bertFrame;           ///< Latest BERT frame received.
     uint16_t bertCorrected;     ///< Bits corrected in it.
     bool bertEnabled;           ///< BERT frames are recognised.
