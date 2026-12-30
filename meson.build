@@ -499,6 +499,8 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/protocols/data/dmr_icmp.c',
              'openrtx/src/core/zone_share.c',
              'openrtx/src/protocols/data/filexfer.c',
+             'openrtx/src/protocols/data/fileshare.c',
+             'openrtx/src/core/erasure.c',
              'openrtx/src/core/bmp.c',
              'openrtx/src/core/sstv_image.c',
              'openrtx/src/core/text_edit.c',
@@ -690,6 +692,8 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/xfer.c',
                'openrtx/src/core/zone_share.c',
                'openrtx/src/protocols/data/filexfer.c',
+               'openrtx/src/protocols/data/fileshare.c',
+               'openrtx/src/core/erasure.c',
                'openrtx/src/core/bmp.c',
                'openrtx/src/core/sstv_image.c',
                'openrtx/src/core/text_edit.c',
@@ -2164,6 +2168,15 @@ dmr_opmode_test = executable('dmr_opmode_test',
                              link_args : linux_l_args,
                              dependencies : catch2_dep)
 
+erasure_test = executable('erasure_test',
+                          sources : unit_test_src + ['tests/unit/erasure.cpp'],
+                          kwargs  : unit_test_opts)
+
+fileshare_test = executable('fileshare_test',
+                            sources : unit_test_src
+                                      + ['tests/unit/fileshare.cpp'],
+                            kwargs  : unit_test_opts)
+
 filexfer_test = executable('filexfer_test',
                            sources : unit_test_src + ['tests/unit/filexfer.cpp'],
                            kwargs  : unit_test_opts)
@@ -2430,6 +2443,8 @@ test('Settings File Test', settings_file_test)
 test('Config File Test', config_file_test)
 test('Codeplug CSV Test', codeplug_csv_test)
 test('File Transfer Test', filexfer_test)
+test('Spare pieces', erasure_test)
+test('Files for many radios', fileshare_test)
 test('File Transfer Session Test', xfer_test)
 test('Zone Share Test', zone_share_test)
 test('OOK Presets Test', ook_presets_test)
