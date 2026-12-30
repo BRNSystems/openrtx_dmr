@@ -88,6 +88,30 @@ modulator.
 - The longest wait is a setting (`m17BusyWait`): off, 2 s, 5 s (default),
   10 s. After it the message is sent anyway.
 
+### Weak signals
+
+The demodulator hands the level of each symbol to the frame decoder with the
+frame (`Demodulator::getSymbols()`), and the Viterbi decoder weighs each bit by
+it. Link setup, voice, packets and BERT use it; the sync word and the LICH do
+not. Nothing changes on the air.
+
+- A bit is fully sure one unit (a third of the outer symbols' level) away from
+  its threshold. Less clipping was worse: FM noise comes in clicks.
+- A voice frame with more than 10 sure bits corrected is dropped, and the one
+  before it repeated; it was 15 bits when all of them counted alike.
+
+Simulated with an ideal FM transmitter and a receiver 22 kHz wide, 600 voice
+frames a step (`m17_fast_test "[.voicesweep]"`, `HARD=1` for the old way):
+
+| Signal | Heard right, before | now | Heard wrong, before | now |
+|---|---|---|---|---|
+| 48 dBHz | 0.5 % | 9 % | 0.3 % | 5 % |
+| 49 dBHz | 28 % | 70 % | 8 % | 8.5 % |
+| 50 dBHz | 83 % | 97 % | 9 % | 1.5 % |
+| 51 dBHz | 98 % | 99 % | 1 % | - |
+
+That is about 1 dB. Not measured on the air.
+
 ## Interfaces
 
 - `protocols/M17`: `Bert` (pattern generator and checker), BERT frame
