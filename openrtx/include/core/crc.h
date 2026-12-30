@@ -54,6 +54,28 @@ uint16_t crc_ccitt(const void *data, const size_t len);
 uint16_t crc_ccittUpdate(uint16_t crc, const void *data, const size_t len);
 
 /**
+ * Compute the 16-bit CRC of an MDC1200 packet (docs/specs/msk-id.md): the
+ * CCITT polynomial 0x1021, initial value 0, reflected, final XOR 0xFFFF.
+ *
+ * @param data: input data.
+ * @param len: data length, in bytes.
+ * @return the CRC, sent low byte first.
+ */
+uint16_t crc_mdc1200(const void *data, const size_t len);
+
+/**
+ * Compute the check bits of an MPT 1327 codeword, which FleetSync uses too
+ * (docs/specs/msk-id.md): a 15-bit CRC with the polynomial 0x6815, initial
+ * value 0, its last bit inverted, then a bit that makes the number of ones
+ * even.
+ *
+ * @param data: input data, 6 bytes for a codeword.
+ * @param len: data length, in bytes.
+ * @return the 16 check bits, sent high byte first.
+ */
+uint16_t crc_mpt1327(const void *data, const size_t len);
+
+/**
  * Compute the CRC-8/I-432-1 (CRC-8/ITU, the ATM header CRC) over a given block
  * of data: polynomial 0x07, initial value 0x00, not reflected, final XOR 0x55.
  * The final XOR keeps an all-zero block from checking as valid.

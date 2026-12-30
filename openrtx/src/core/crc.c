@@ -131,3 +131,38 @@ uint32_t crc_ieee32Update(uint32_t crc, const void *data, const size_t len)
 
     return ~crc;
 }
+
+uint16_t crc_mdc1200(const void *data, const size_t len)
+{
+    const uint8_t *bytes = (const uint8_t *)data;
+    uint16_t crc = 0;
+
+    for (size_t i = 0; i < len; i++) {
+        crc ^= bytes[i];
+        for (int bit = 0; bit < 8; bit++)
+            crc = (crc >> 1) ^ (((crc & 1) != 0) ? 0x8408 : 0);
+    }
+
+    return crc ^ 0xFFFF;
+}
+
+uint16_t crc_mpt1327(const void *data, const size_t len)
+{
+    const uint8_t *bytes = (const uint8_t *)data;
+    uint16_t crc = 0; // The CRC in the upper 15 bits
+    uint16_t ones = 0;
+
+    for (size_t i = 0; i < len; i++) {
+        crc ^= bytes[i] << 8;
+        ones ^= bytes[i];
+        for (int bit = 0; bit < 8; bit++)
+            crc = (crc << 1) ^ (((crc & 0x8000) != 0) ? (0x6815 << 1) : 0);
+    }
+
+    crc ^= 1 << 1;
+    ones ^= crc ^ (crc >> 8);
+    ones ^= ones >> 4;
+    ones ^= ones >> 2;
+    ones ^= ones >> 1;
+    return crc | (ones & 1);
+}
