@@ -12,6 +12,14 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-30 (MDC1200, FleetSync):** `mduv3x0p` at 01af488e (merged:
+  msk-id, receiving only), build_all: 14 targets OK, 127 tests OK; flashed,
+  nothing pushed. The packets made by our encoder are read by the
+  independent `fsync-mdc1200-decode`; on the radio all decoders run beside a
+  USB sound recording without a gap, no ID received from a radio yet. Next
+  in item 7: sending MDC1200/FleetSync IDs (setting, off by default) through
+  the MCU audio path, then the RX audio bandwidth.
+
 - **Saved 2026-12-30 (5-tone callers):** `mduv3x0p` at 661bfb95 (merged:
   selcall-rx), build_all: 14 targets OK, 126 tests OK, the new ones also with
   the address sanitizer; flashed, nothing pushed. On the radio the decoder

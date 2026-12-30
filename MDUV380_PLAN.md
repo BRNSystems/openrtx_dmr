@@ -10,7 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 2026-12-30: everything under Done is on the radio (661bfb95).
+- flashed 2026-12-30: everything under Done is on the radio (01af488e).
   Tests waiting on the radio, USRP and equipment: MDUV380_TESTS.md.
   No branch waiting; single-threaded, no agents.
 - next: the Future list below, top to bottom
@@ -57,9 +57,9 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
 7. (next) needs the RX audio tap (MCU samples of the received FM audio)
    - 5-tone selcall decode: done, on-air test open (TESTS 26); a "call"
      action and opening the squelch on the own ID are not built
-   - MDC1200 / FleetSync ID, encode and decode: 1200 baud cannot be
-     made by stepping the AT1846S tone, it needs the MCU audio path;
-     spec from public descriptions first
+   - MDC1200 / FleetSync ID: decode done (docs/specs/msk-id.md), on-air test
+     open (TESTS 27); next: encode, through the MCU audio path (rec_fmTx),
+     since 1200 baud cannot be made by stepping the AT1846S tone
    - RX audio bandwidth: open-squelch noise spectrum through USB sound
 8. opt-in: raw KISS on the USB serial port (it takes the host link's
    port; KISS already works through `rtxctl kiss`)
@@ -76,6 +76,7 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     inbox rows)
 
 ## Done (merged onto mduv3x0p)
+- msk-id: MDC1200 and FleetSync ID of the caller in FM, beside the 5-tone one
 - selcall-rx: 5-tone ID of the caller in FM on the main screen, in the log
   and Last heard; "Never" for sending; USB sound rings moved to the heap (the
   static RAM was full: 3 KB free now)

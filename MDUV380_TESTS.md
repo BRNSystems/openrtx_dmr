@@ -129,6 +129,9 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
 26. Selcall > Show callers with ZVEI1, CCIR and EEA: a second radio (or the
     USRP on 433 MHz ISM) sends an ID at PTT press and at release; it shows
     on the main screen and in Last heard, also with automatic recording on.
+27. Selcall > Data IDs: a real Motorola (MDC1200 PTT ID) or Kenwood
+    (FleetSync) radio, or the USRP on 433 MHz ISM with audio written by
+    `msk_id_test "[.write]"`: the ID shows on the main screen.
 
 ## C. Needs your hands or other equipment
 
