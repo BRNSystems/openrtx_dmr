@@ -34,6 +34,7 @@ table 3.5: packet mode, protocol identifier 0x04 for IPv4.
 
 ## Speed
 
+As the M17 specification has it; [faster frames](m17-fast.md) are a setting.
 Calculated, not measured on the air. 25 bytes in 40 ms, after 50 ms of
 switching on, 160 ms of preamble and 40 ms of link setup, then 40 ms of end.
 
@@ -66,6 +67,6 @@ The queues and the packet format towards them are those of the DMR data mode.
 
 ## Open
 
-- Preamble of 160 ms instead of the 40 ms of the specification: shorter would
-  gain 0.12 s a packet. To be tried between two radios.
-- Faster modes of our own (plan: turbo modes).
+- Preamble of 160 ms instead of the 40 ms of the specification: a setting now
+  ([m17-fast.md](m17-fast.md)). Whether 40 ms are enough is to be tried between
+  two radios.
