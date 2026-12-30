@@ -126,6 +126,9 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
 25. UDP compress All: a UDP packet through USB Network reaches a second
     radio of ours, and one of another make if there is one (no capture of a
     real compressed header was at hand to check against).
+26. Selcall > Show callers with ZVEI1, CCIR and EEA: a second radio (or the
+    USRP on 433 MHz ISM) sends an ID at PTT press and at release; it shows
+    on the main screen and in Last heard, also with automatic recording on.
 
 ## C. Needs your hands or other equipment
 

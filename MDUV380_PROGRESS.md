@@ -12,6 +12,13 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-30 (5-tone callers):** `mduv3x0p` at 661bfb95 (merged:
+  selcall-rx), build_all: 14 targets OK, 126 tests OK, the new ones also with
+  the address sanitizer; flashed, nothing pushed. On the radio the decoder
+  runs (7.8 KB of heap in FM, freed in DMR, no crash), but no ID was received
+  yet. Next in item 7: MDC1200 / FleetSync, spec first; it can listen where
+  `core/fm_rxid` does.
+
 - **Saved 2026-12-30 (compressed UDP headers):** `mduv3x0p` at 3c0c617d
   (merged: dmr-udp-compress), build_all: 14 targets OK, 122 tests OK, the
   new tests also with the address sanitizer; flashed, nothing pushed. Item 6
