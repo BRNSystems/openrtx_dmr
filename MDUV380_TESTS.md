@@ -112,6 +112,12 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
     radio: a WAV in M17, DMR and DMR2, a `.c2` and an `.amb` in FM. The
     speech is whole, the deviation in FM as with a WAV, PTT cuts it short.
     Then `rtxctl.py stacks`: "c2 pipe" and "ambe pipe" keep some free.
+23. Confirmed DMR data, lowest power on 433 MHz ISM, with the USRP or a
+    second radio (Data ack on there): `rtxctl.py send-data --confirmed` at
+    `--rate 1/2`, `3/4` and `1` says "delivered". Unknown until then: does
+    the HR_C6000 send and receive 18 and 24 byte blocks as documented, and
+    does the sender hear the answer right after its own TX? Then
+    `rtxctl.py tun --confirmed` and ping. Look at the rtx stack after it.
 
 ## C. Needs your hands or other equipment
 
