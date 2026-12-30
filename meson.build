@@ -75,6 +75,9 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/dualwatch.c',
                'openrtx/src/core/mesh.c',
                'openrtx/src/core/base64.c',
+               'openrtx/src/core/game_random.c',
+               'openrtx/src/core/game_session.c',
+               'openrtx/src/core/game_link.c',
                'openrtx/src/protocols/data/dmr_udp.c',
                'openrtx/src/core/bandplan.c',
                'openrtx/src/core/datetime.c',
@@ -484,7 +487,6 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/screenshot.c',
              'openrtx/src/core/calc.c',
              'openrtx/src/core/chess.c',
-             'openrtx/src/core/game_random.c',
              'openrtx/src/core/game_breakout.c',
              'openrtx/src/core/game_pong.c',
              'openrtx/src/core/game_blocks.c',
@@ -671,7 +673,6 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/screenshot.c',
                'openrtx/src/core/calc.c',
                'openrtx/src/core/chess.c',
-               'openrtx/src/core/game_random.c',
                'openrtx/src/core/game_breakout.c',
                'openrtx/src/core/game_pong.c',
                'openrtx/src/core/game_blocks.c',
@@ -2039,6 +2040,10 @@ games_test = executable('games_test',
                         sources : unit_test_src + ['tests/unit/games.cpp'],
                         kwargs  : unit_test_opts)
 
+game_link_test = executable('game_link_test',
+                            sources : unit_test_src + ['tests/unit/game_link.cpp'],
+                            kwargs  : unit_test_opts)
+
 theme_test = executable('theme_test',
                         sources : unit_test_src + ['tests/unit/theme.cpp'],
                         kwargs  : unit_test_opts)
@@ -2346,6 +2351,7 @@ test('Host Link Scope and Fox Hunt Test', hostlink_scope_test)
 test('Host Link KISS Test', hostlink_kiss_test)
 test('Chess Test', chess_test)
 test('Games Test', games_test)
+test('Game Link Test', game_link_test)
 test('Thread Watch Test', thread_watch_test)
 test('File System Test', fs_test)
 test('Settings File Test', settings_file_test)
