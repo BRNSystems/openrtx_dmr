@@ -22,6 +22,28 @@ firmware reads them. Not tried on the air.**
 - Needs the hardware modification: not through the radio's own modem, which has
   one symbol rate. There packets go out as M17 has them.
 
+### Auto
+
+The setting IP Speed has a last choice, Auto (`m17_speed` 7). It needs answers,
+so it works with [confirmed packets](ip-over-m17.md) to one radio. Up to four
+radios are remembered, each for two minutes after its last answer.
+
+- The first packet goes at the speed of M17. After two packets in a row without
+  a lost frame the next speed is tried.
+- If more than a quarter of the frames of a trial are lost, the old speed comes
+  back, and twice as many packets go before the next trial, up to 64. That one
+  passes over a speed: a radio may fail at eight levels and still pass more
+  symbols of four.
+- At a speed in use, more than a quarter lost means one speed down; nothing
+  received, back to that of M17.
+- A packet at a fast speed gets two transmissions, then it starts anew at the
+  slower one. If only the answers were lost, the other side gets it twice.
+- Packets without an answer go at the speed that last worked with that radio,
+  those to talkgroups at that of M17.
+
+Code: `protocols/M17/SpeedControl.hpp`; test `M17_speed.cpp`, with channels that
+pass only some speeds. Not tested on the air.
+
 ## Speeds
 
 Frames stay 40 ms long and begin with the packet sync word.
