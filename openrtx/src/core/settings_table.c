@@ -346,7 +346,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_ROGER_BEEP] = NUM("roger_beep", 0, ROGER_BEEP_COUNT - 1),
     [SETTING_SELCALL_STD] = NUM("selcall_std", 0, SELCALL_COUNT - 1),
     [SETTING_SELCALL_WHEN] = NUM("selcall_when", SELCALL_AT_PRESS,
-                                 SELCALL_AT_BOTH),
+                                 SELCALL_AT_NEVER),
     [SETTING_SELCALL_ID] = { .name = "selcall_id",
                              .max = FIELD_SIZE(selcallId),
                              .type = SETTING_STRING,
@@ -369,6 +369,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_USB_NET_TX] = NUM("usb_net_tx", 0, NETBRIDGE_TX_NUM - 1),
     [SETTING_DMR_UDP_COMPRESS] =
         NUM("dmr_udp_compress", 0, DMR_UDP_COMPRESS_NUM - 1),
+    [SETTING_SELCALL_RX] = FLAG("selcall_rx"),
 };
 // clang-format on
 
@@ -822,6 +823,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->selcallStd;
         case SETTING_SELCALL_WHEN:
             return s->selcallWhen;
+        case SETTING_SELCALL_RX:
+            return s->selcallRx;
         case SETTING_TONE_SEARCH_KIND:
             return s->toneSearchKind;
         case SETTING_BLACKOUT:
@@ -1351,6 +1354,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_SELCALL_WHEN:
             s->selcallWhen = v;
+            break;
+        case SETTING_SELCALL_RX:
+            s->selcallRx = v;
             break;
         case SETTING_TONE_SEARCH_KIND:
             s->toneSearchKind = v;

@@ -318,6 +318,7 @@ enum settingId {
     SETTING_DMR_DATA_ACK,
     SETTING_USB_NET_TX,
     SETTING_DMR_UDP_COMPRESS,
+    SETTING_SELCALL_RX,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

@@ -346,7 +346,8 @@ typedef struct
     uint8_t selcallStd     : 2,          // enum selcallStd, core/selcall.h
             selcallWhen    : 2,          // enum selcallWhen
             toneSearchKind : 2,          // enum toneSearchKind, tone_search.h
-            _reservedSe1   : 2;
+            selcallRx      : 1,          // Show the 5-tone ID of callers
+            _reservedSe1   : 1;
     char    pin[SETTINGS_PIN_MAX + 1];   // Power-on PIN, empty when off
     uint8_t blackout       : 2,          // enum blackout
             _reservedBo1   : 6;
