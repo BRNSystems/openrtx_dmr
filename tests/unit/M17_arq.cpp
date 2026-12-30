@@ -66,7 +66,7 @@ TEST_CASE("Only lost M17 frames are sent again", "[m17][arq]")
     ArqReceiver receiver;
     int result = 1;
 
-    sender.start(A, B, FRAMES, 1000);
+    sender.start(A, B, FRAMES, ArqSender::TRIES, 1000);
     REQUIRE(sender.ready());
     REQUIRE(transmit(sender, receiver, { 3, 20 }).size() == FRAMES);
     REQUIRE_FALSE(receiver.full());
@@ -82,6 +82,7 @@ TEST_CASE("Only lost M17 frames are sent again", "[m17][arq]")
     REQUIRE(sender.poll(1, result));
     REQUIRE(result == 0);
     REQUIRE_FALSE(sender.busy());
+    REQUIRE(sender.firstLost() == 2);
 }
 
 TEST_CASE("A packet is not taken twice when its answer is lost", "[m17][arq]")
@@ -90,7 +91,7 @@ TEST_CASE("A packet is not taken twice when its answer is lost", "[m17][arq]")
     ArqReceiver receiver;
     int result = 1;
 
-    sender.start(A, B, FRAMES, 1000);
+    sender.start(A, B, FRAMES, ArqSender::TRIES, 1000);
     transmit(sender, receiver, {});
     REQUIRE(receiver.full());
     receiver.checked(true);
@@ -105,7 +106,7 @@ TEST_CASE("A packet is not taken twice when its answer is lost", "[m17][arq]")
     REQUIRE(result == 0);
 
     // The next packet is a new one
-    sender.start(A, B, FRAMES, 1000);
+    sender.start(A, B, FRAMES, ArqSender::TRIES, 1000);
     transmit(sender, receiver, {});
     REQUIRE(receiver.full());
 }
@@ -116,7 +117,7 @@ TEST_CASE("A silent radio ends the tries", "[m17][arq]")
     int result = 0;
     int tries = 0;
 
-    sender.start(A, B, FRAMES, 1000);
+    sender.start(A, B, FRAMES, ArqSender::TRIES, 1000);
     while (!sender.poll(ArqSender::ANSWER_MS, result)) {
         REQUIRE(sender.ready());
         sender.begin();
@@ -126,6 +127,7 @@ TEST_CASE("A silent radio ends the tries", "[m17][arq]")
 
     REQUIRE(tries == ArqSender::TRIES);
     REQUIRE(result == -ETIMEDOUT);
+    REQUIRE(sender.firstLost() == FRAMES);
 }
 
 TEST_CASE("After a wrong CRC all frames are asked for", "[m17][arq]")
@@ -133,7 +135,7 @@ TEST_CASE("After a wrong CRC all frames are asked for", "[m17][arq]")
     ArqSender sender;
     ArqReceiver receiver;
 
-    sender.start(A, B, FRAMES, 1000);
+    sender.start(A, B, FRAMES, ArqSender::TRIES, 1000);
     transmit(sender, receiver, {});
     receiver.checked(false);
     answer(sender, receiver);
@@ -146,7 +148,7 @@ TEST_CASE("After a wrong CRC the worst frames are asked for", "[m17][arq]")
     ArqSender sender;
     ArqReceiver receiver;
 
-    sender.start(A, B, FRAMES, 1000);
+    sender.start(A, B, FRAMES, ArqSender::TRIES, 1000);
     transmit(sender, receiver, {});
     receiver.add(4, 20);
     receiver.add(5, 9);
@@ -165,7 +167,7 @@ TEST_CASE("Blocks and answers for others are ignored", "[m17][arq]")
     meta_t meta = {};
 
     REQUIRE_FALSE(info.load(meta));
-    sender.start(A, B, FRAMES, 1000);
+    sender.start(A, B, FRAMES, ArqSender::TRIES, 1000);
     transmit(sender, receiver, { 1 });
     REQUIRE_FALSE(receiver.takeAnswer(A, info));
     REQUIRE(receiver.takeAnswer(B, info));

@@ -93,6 +93,8 @@ ArqSender::ArqSender()
     , result(0)
     , position(0)
     , triesLeft(0)
+    , lost(0)
+    , first(false)
     , seq(0)
     , numbered(false)
     , state(State::IDLE)
@@ -104,7 +106,8 @@ ArqSender::~ArqSender()
 }
 
 void ArqSender::start(const uint32_t src, const uint32_t dst,
-                      const size_t total, const long long now)
+                      const size_t total, const uint8_t tries,
+                      const long long now)
 {
     seq = numbered ? (seq + 1) : static_cast<uint8_t>(now);
     numbered = true;
@@ -112,7 +115,9 @@ void ArqSender::start(const uint32_t src, const uint32_t dst,
     info = {
         missing, src, dst, ArqKind::DATA, seq, static_cast<uint8_t>(total)
     };
-    triesLeft = TRIES;
+    triesLeft = tries;
+    lost = total;
+    first = true;
     state = State::READY;
 }
 
@@ -163,6 +168,11 @@ void ArqSender::answer(const ArqInfo &received)
         return;
 
     missing = allFrames(info.total) & ~received.frames;
+    if (first) {
+        lost = __builtin_popcountll(missing);
+        first = false;
+    }
+
     if (missing == 0) {
         result = 0;
         state = State::ENDED;
@@ -185,6 +195,11 @@ bool ArqSender::poll(const long long now, int &ended)
     return true;
 }
 
+size_t ArqSender::firstLost() const
+{
+    return lost;
+}
+
 void ArqSender::abort()
 {
     state = State::IDLE;
@@ -192,6 +207,7 @@ void ArqSender::abort()
 
 void ArqSender::retry(const int error)
 {
+    first = false;
     result = error;
     state = (triesLeft > 0) ? State::READY : State::ENDED;
 }
