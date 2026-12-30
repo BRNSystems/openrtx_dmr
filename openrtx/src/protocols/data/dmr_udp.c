@@ -191,7 +191,7 @@ bool dmrUdp_readIp(struct dmrDataPacket *pkt, const uint8_t *ip,
     pkt->format = DMR_DATA_UNCONFIRMED;
     pkt->rate = DMR_DATA_RATE12;
     pkt->len = total;
-    memcpy(pkt->data, ip, total);
+    memmove(pkt->data, ip, total);
     return true;
 }
 

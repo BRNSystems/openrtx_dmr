@@ -62,6 +62,35 @@ radios ignore them, or read them as a normal packet with a wrong CRC.
 - Each packet waits for its answer, so with fast frames confirmed packets carry
   less than unconfirmed ones, of which many go in one transmission.
 
+## Shorter packets
+
+With the setting UDP compress (DMR Extras, `dmr_udp_compress`, off by default)
+IP packets are made shorter, if that saves anything. Of our own: other radios
+ignore them. Every radio with this firmware reads them, whatever its setting.
+
+An M17 packet with the identifier RAW (0x00):
+
+| Byte | Content |
+|---|---|
+| 0-1 | 0x4F 0xC5 |
+| 2 | bit 0: contents compressed, bit 1: short UDP headers |
+| 3-5 | DMR ID of the sender |
+| 6-8 | DMR ID of the receiver |
+| 9- | the packet |
+
+- Short UDP headers are those of DMR ([ip-over-dmr.md](ip-over-dmr.md)): 5 to 9
+  bytes instead of 28. With the 9 above, 10 to 14 bytes are saved.
+- Compressed contents: a byte of flags before each eight items, highest bit
+  first. 0: a byte as it is. 1: two bytes, big endian, 9 bits how far back less
+  one, 7 bits how many bytes less 3. A copy may reach into itself. It works
+  within one packet: text gets 8 to 10 % shorter, measured on files of this
+  repository in pieces of 240 bytes. Compressed files such as pictures stay as
+  they are.
+- Text messages are not compressed: other M17 radios have to read them.
+
+Code: `core/pack.h`, `protocols/data/net_pack.h`; test `net_pack.cpp`, with
+damaged data under the address sanitizer. Not tested on the air.
+
 ## Speed
 
 As the M17 specification has it; [faster frames](m17-fast.md) are a setting.

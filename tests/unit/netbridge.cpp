@@ -156,6 +156,34 @@ TEST_CASE("Network bridge sends a packet once the channel is quiet",
     REQUIRE(netbridge_takeTx(&b.pkt) == false);
 }
 
+TEST_CASE("Network bridge sends at once on a channel quiet for long",
+          "[netbridge]")
+{
+    Bridge b;
+
+    REQUIRE(b.poll(1000) == 0);
+    REQUIRE(b.send(PEER_ID, 7, 10) == 0);
+
+    SECTION("still quiet")
+    {
+        b.poll(5);
+        REQUIRE(netbridge_takeTx(&b.pkt));
+    }
+    SECTION("someone has just started")
+    {
+        level = -60;
+        b.poll(5);
+        REQUIRE(netbridge_takeTx(&b.pkt) == false);
+
+        // All the looks again
+        level = -120;
+        b.poll(195);
+        REQUIRE(netbridge_takeTx(&b.pkt) == false);
+        b.poll(400);
+        REQUIRE(netbridge_takeTx(&b.pkt));
+    }
+}
+
 TEST_CASE("Network bridge sends packets one after the other", "[netbridge]")
 {
     Bridge b;

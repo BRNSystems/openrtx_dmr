@@ -22,6 +22,7 @@
 #include "core/mesh.h"
 #include "OpMode.hpp"
 #include "protocols/data/dmr_data.h"
+#include "protocols/data/net_pack.h"
 #include <array>
 #include <memory>
 
@@ -382,6 +383,7 @@ private:
         M17::Packet sent;       ///< Packet of the sender
         M17::Packet received;   ///< Packet of the receiver
         M17::PacketChunk chunk; ///< Frame received
+        std::array<uint8_t, NET_PACK_MAX> packed; ///< Shorter IP packet
         M17::ArqInfo answer;    ///< Answer to send
         long long answerAt;     ///< When it goes out
         M17::SpeedControl control; ///< Speeds of the setting Auto
@@ -415,6 +417,14 @@ private:
      * @return true if there is something to send now.
      */
     bool arqPoll(const rtxStatus_t *const status, const bool lock);
+
+    /**
+     * Build the M17 packet of the IP packet in net, a shorter one if the
+     * setting UDP compress allows.
+     *
+     * @return false if it is too long.
+     */
+    bool buildNet();
 
     /**
      * Choose the speed of the packet about to be sent.

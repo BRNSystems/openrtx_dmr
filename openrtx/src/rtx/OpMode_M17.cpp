@@ -1051,8 +1051,15 @@ void OpMode_M17::packetReceived(rtxStatus_t *const status, const char *src,
     }
 
     #ifdef CONFIG_M17_IP
-    if(!net || !packet->is(PacketProtocol::IPV4)
-       || !dmrUdp_readIp(net.get(), packet->data(), packet->size()))
+    if(!net)
+        return;
+
+    bool good = false;
+    if(packet->is(PacketProtocol::IPV4))
+        good = dmrUdp_readIp(net.get(), packet->data(), packet->size());
+    else if(packet->is(PacketProtocol::RAW))
+        good = netPack_read(net.get(), packet->data(), packet->size());
+    if(!good)
         return;
 
     const uint32_t ownId = netOwnId();
@@ -1097,7 +1104,7 @@ bool OpMode_M17::takeNet(const rtxStatus_t *const status)
        || (ownId == 0))
         ret = -EPERM;
     else if(raw || (net->sap != DMR_SAP_IP)
-            || !packet->build(PacketProtocol::IPV4, net->data, net->len))
+            || !buildNet())
         ret = -EINVAL;
 
     if(ret == 0)
@@ -1114,6 +1121,20 @@ bool OpMode_M17::takeNet(const rtxStatus_t *const status)
     ownScreenTx = false;
     netDone(ret);
     return false;
+}
+
+bool OpMode_M17::buildNet()
+{
+    size_t len = 0;
+
+    net->src = netOwnId();
+    if(arq)
+        len = netPack_make(net.get(), state.settings.dmrUdpCompress,
+                           arq->packed.data());
+    if(len > 0)
+        return packet->build(PacketProtocol::RAW, arq->packed.data(), len);
+
+    return packet->build(PacketProtocol::IPV4, net->data, net->len);
 }
 
 uint8_t OpMode_M17::netSpeed(const uint8_t setting)
@@ -1323,7 +1344,7 @@ bool OpMode_M17::nextNet()
         return false;
 
     packetFrame = 0;
-    return packet->build(PacketProtocol::IPV4, net->data, net->len);
+    return buildNet();
 }
 
 bool OpMode_M17::fastFrame(const FastFormat &format, PacketChunk &chunk,
