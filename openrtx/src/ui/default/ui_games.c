@@ -29,6 +29,8 @@
 #define REPEAT_AFTER 8   ///< Steps a key is held before it repeats.
 #define REPEAT_EVERY 3
 #define RESULT_BYTES 4   ///< Of a race between radios: the score.
+#define LOST_BYTES 5     ///< Blocks: BLOCKS_LOST and the score.
+#define ROWS_BYTES 3     ///< Blocks: BLOCKS_CLEARED, rows, free column.
 #define WON_POINTS 10000 ///< Mines, less a second each.
 #define STEPS_SECOND 40
 #define BOX_HEIGHT 44
@@ -46,6 +48,14 @@
 static const char *const gameNames[GAME_KINDS] = {
     "Breakout", "Pong",  "Blocks", "Snake",
     "2048",     "Mines", "Chess",  "Four in a row",
+};
+
+/**
+ * First byte of the messages of Blocks between radios.
+ */
+enum blocksMessage {
+    BLOCKS_CLEARED = 0, ///< Rows cleared, they go to the other field.
+    BLOCKS_LOST,        ///< The sender's field is full.
 };
 
 enum gamesView {
@@ -116,6 +126,22 @@ static bool isMoving(const uint8_t kind)
 {
     return (kind == GAME_BREAKOUT) || (kind == GAME_PONG)
         || (kind == GAME_BLOCKS) || (kind == GAME_SNAKE);
+}
+
+/*
+ * Blocks and Snake with another radio act on each other. The rest, but Pong
+ * and the board games, are races for the higher score.
+ */
+static bool isVersus(const struct gamePlay *play, const uint8_t kind)
+{
+    return (play->opponent == GAME_BY_RADIO) && (play->kind == kind);
+}
+
+static bool isRace(const struct gamePlay *play)
+{
+    return (play->opponent == GAME_BY_RADIO) && !isBoard(play->kind)
+        && (play->kind != GAME_PONG) && (play->kind != GAME_BLOCKS)
+        && (play->kind != GAME_SNAKE);
 }
 
 int _ui_gamesEnter(void)
@@ -237,6 +263,18 @@ static void checkBoardOver(void)
         finish((winner > 0) ? "Yellow wins" : "Red wins");
 }
 
+static void duelOver(void)
+{
+    const struct duel *duel = &gm->play.u.duel;
+
+    if (duel->over == false)
+        return;
+    if (duel->winner == DUEL_DRAW)
+        finish("A draw");
+    else
+        finish((duel->winner == duel->own) ? "You win" : "You lose");
+}
+
 /*
  * The end of a game with a score.
  */
@@ -260,6 +298,10 @@ static void checkScoreOver(void)
             over = play->u.blocks.over;
             break;
         case GAME_SNAKE:
+            if (play->opponent == GAME_BY_RADIO) {
+                duelOver();
+                return;
+            }
             over = play->u.snake.over;
             break;
         case GAME_2048:
@@ -278,7 +320,7 @@ static void checkScoreOver(void)
     if ((play->kind == GAME_MINES) && play->u.mines.won)
         gm->result = "Field cleared";
     if (play->opponent == GAME_BY_RADIO) {
-        gm->result = "Wait for the other";
+        gm->result = isRace(play) ? "Wait for the other" : "You lose";
         gm->scoreDue = true;
         compareScores();
     }
@@ -333,7 +375,10 @@ static void startGame(const uint8_t kind, const uint8_t level,
             blocks_init(&play->u.blocks, level, seed);
             break;
         case GAME_SNAKE:
-            snake_init(&play->u.snake, level, seed);
+            if (opponent == GAME_BY_RADIO)
+                duel_init(&play->u.duel, play->second ? 1 : 0, seed);
+            else
+                snake_init(&play->u.snake, level, seed);
             break;
         case GAME_2048:
             game2048_init(&play->u.g2048, seed);
@@ -507,7 +552,11 @@ static void playKeys(const uint32_t keys)
                 blocks_drop(&play->u.blocks);
             break;
         case GAME_SNAKE:
-            if ((dx != 0) != (dy != 0))
+            if ((dx != 0) == (dy != 0))
+                break;
+            if (play->opponent == GAME_BY_RADIO)
+                duel_turn(&play->u.duel, dx, dy);
+            else
                 snake_turn(&play->u.snake, dx, dy);
             break;
         case GAME_2048:
@@ -724,7 +773,10 @@ static void step(void)
             blocks_step(&play->u.blocks, (keys & KEYS_DOWN) != 0);
             break;
         case GAME_SNAKE:
-            snake_step(&play->u.snake);
+            if (play->opponent == GAME_BY_RADIO)
+                duel_step(&play->u.duel);
+            else
+                snake_step(&play->u.snake);
             break;
         default:
             break;
@@ -736,7 +788,10 @@ static void stepGame(const bool hidden)
 {
     const long long now = getTick();
 
-    if (hidden || gm->paused || gm->play.over) {
+    // The other player's field does not wait for this one
+    const bool waits = hidden
+                    || (gm->paused && !isVersus(&gm->play, GAME_BLOCKS));
+    if (waits || gm->play.over) {
         gm->stepAt = now;
         return;
     }
@@ -785,6 +840,33 @@ static void computerMove(void)
 }
 
 /*
+ * Rows from the other field, or its end.
+ */
+static bool blocksMessage(const uint8_t *data, const size_t len)
+{
+    struct gamePlay *play = &gm->play;
+
+    if ((len >= ROWS_BYTES) && (data[0] == BLOCKS_CLEARED)) {
+        if ((data[1] > BLOCKS_ROWS) || (data[2] >= BLOCKS_COLUMNS))
+            return false;
+        blocks_raise(&play->u.blocks, data[1], data[2]);
+        return true;
+    }
+
+    if ((len < LOST_BYTES) || (data[0] != BLOCKS_LOST))
+        return false;
+    play->theirs = getLe32(data + 1);
+    play->haveTheirs = true;
+    if (play->over) {
+        compareScores(); // Both were full before they knew
+        return true;
+    }
+    play->score = play->u.blocks.score;
+    finish("You win");
+    return true;
+}
+
+/*
  * A message of the other radio's game; false if it makes no sense.
  */
 static bool theirMessage(const uint8_t *data, const size_t len)
@@ -793,6 +875,10 @@ static bool theirMessage(const uint8_t *data, const size_t len)
 
     if (play->kind == GAME_PONG)
         return pong_receive(&play->u.pong, data, len);
+    if (play->kind == GAME_SNAKE)
+        return duel_receive(&play->u.duel, data, len);
+    if (play->kind == GAME_BLOCKS)
+        return blocksMessage(data, len);
 
     if (play->kind == GAME_CHESS) {
         if ((len < 4) || _ui_gameOwnTurn(play)
@@ -816,6 +902,38 @@ static bool theirMessage(const uint8_t *data, const size_t len)
     return true;
 }
 
+static void sendBlocks(const uint32_t now)
+{
+    struct gamePlay *play = &gm->play;
+    struct blocks *blocks = &play->u.blocks;
+    uint8_t data[LOST_BYTES];
+
+    if (gm->scoreDue) {
+        data[0] = BLOCKS_LOST;
+        putLe32(data + 1, play->score);
+        if (gameLink_send(data, LOST_BYTES, now) == 0)
+            gm->scoreDue = false;
+        return;
+    }
+    if (play->over || (blocks->cleared == 0))
+        return;
+
+    // All cleared since the last message, more at once on a slow channel
+    data[0] = BLOCKS_CLEARED;
+    data[1] = (blocks->cleared > BLOCKS_ROWS) ? BLOCKS_ROWS : blocks->cleared;
+    data[2] = play->steps % BLOCKS_COLUMNS;
+    if (gameLink_send(data, ROWS_BYTES, now) == 0)
+        blocks->cleared -= data[1];
+}
+
+static void sendDuel(const uint32_t now)
+{
+    struct duel *duel = &gm->play.u.duel;
+
+    if (duel->send && (gameLink_send(duel->message, DUEL_MESSAGE, now) == 0))
+        duel->send = false;
+}
+
 /*
  * What a game still has to say.
  */
@@ -827,6 +945,15 @@ static void sendDue(const uint32_t now)
     if ((gm->play.kind == GAME_PONG) && pong->send
         && (gameLink_send(pong->message, PONG_MESSAGE, now) == 0))
         pong->send = false;
+
+    if (gm->play.kind == GAME_SNAKE) {
+        sendDuel(now);
+        return;
+    }
+    if (gm->play.kind == GAME_BLOCKS) {
+        sendBlocks(now);
+        return;
+    }
 
     if (gm->scoreDue == false)
         return;
@@ -845,7 +972,8 @@ static bool radioGame(const struct gameLinkStatus *link)
     bool wake = false;
 
     if (gameLink_take(data, &len)) {
-        wake = (gm->play.kind != GAME_PONG);
+        // Not at each turn of the ball or round of the snakes
+        wake = (gm->play.kind != GAME_PONG) && (gm->play.kind != GAME_SNAKE);
         if (!theirMessage(data, len) && !gm->play.over) {
             gameLink_leave();
             finish("Not understood");
@@ -858,9 +986,7 @@ static bool radioGame(const struct gameLinkStatus *link)
     sendDue((uint32_t)getTick());
 
     const bool complete = gm->play.over
-                       && (isBoard(gm->play.kind)
-                           || (gm->play.kind == GAME_PONG)
-                           || gm->play.haveTheirs);
+                       && (!isRace(&gm->play) || gm->play.haveTheirs);
     if ((link->state == GAME_SESSION_ENDED) && !complete) {
         gm->play.haveTheirs = true; // Said once
         finish((link->error == 0) ? "The other left" : "No answer");
@@ -1020,14 +1146,17 @@ static void drawBox(void)
     const point_t start = { 10, top };
     const uint16_t width = CONFIG_SCREEN_WIDTH - 20;
     const color_t color = theme_color(THEME_TEXT);
-    const bool race = play->over && play->haveTheirs && !isBoard(play->kind)
-                   && (play->kind != GAME_PONG);
+    const bool race = play->over && play->haveTheirs
+                   && (isRace(play) || isVersus(play, GAME_BLOCKS));
     point_t pos = { 0, top + 13 };
 
     gfx_drawRect(start, width, BOX_HEIGHT, theme_color(THEME_BACKGROUND), true);
     gfx_drawRect(start, width, BOX_HEIGHT, color, false);
     gfx_print(pos, FONT_SIZE_8PT, TEXT_ALIGN_CENTER, theme_color(THEME_ACCENT),
-              "%s", play->over ? gm->result : "Paused");
+              "%s",
+              play->over                  ? gm->result :
+              isVersus(play, GAME_BLOCKS) ? "The game goes on" :
+                                            "Paused");
     pos.y += 13;
     if (race)
         gfx_print(pos, FONT_SIZE_6PT, TEXT_ALIGN_CENTER, color,

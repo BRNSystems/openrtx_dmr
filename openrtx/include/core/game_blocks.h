@@ -22,6 +22,7 @@ extern "C" {
 #define BLOCKS_COLUMNS 10
 #define BLOCKS_ROWS 18
 #define BLOCKS_PIECES 7
+#define BLOCKS_RAISED (BLOCKS_PIECES + 1) ///< Cell of a row pushed in.
 #define BLOCKS_BOX 4 ///< A piece lies in a square of this many cells.
 
 /**
@@ -39,14 +40,19 @@ struct blocksPiece {
  */
 struct blocks {
     uint32_t random;
-    uint8_t cells[BLOCKS_ROWS][BLOCKS_COLUMNS]; ///< 0, or kind + 1.
+    uint8_t cells[BLOCKS_ROWS][BLOCKS_COLUMNS]; ///< 0, kind + 1, or
+                                                ///< BLOCKS_RAISED.
     struct blocksPiece piece;
     uint16_t score;
     uint16_t lines;
-    uint8_t next;  ///< Kind of the piece after this one.
-    uint8_t level; ///< Rises every ten lines.
-    uint8_t start; ///< Level at the start.
-    uint8_t wait;  ///< Steps until the piece falls a row.
+    uint8_t cleared; ///< Rows cleared that the other player did not get
+                     ///< yet; the caller takes them.
+    uint8_t coming;  ///< Rows that come in from below with the next piece.
+    uint8_t hole;    ///< Column left free in them.
+    uint8_t next;    ///< Kind of the piece after this one.
+    uint8_t level;   ///< Rises every ten lines.
+    uint8_t start;   ///< Level at the start.
+    uint8_t wait;    ///< Steps until the piece falls a row.
     bool over;
 };
 
@@ -92,6 +98,16 @@ void blocks_turn(struct blocks *game);
  * @param game: the game.
  */
 void blocks_drop(struct blocks *game);
+
+/**
+ * Rows of the other player come in from below, once the piece that falls has
+ * landed.
+ *
+ * @param game: the game.
+ * @param rows: how many.
+ * @param hole: column that stays free in them.
+ */
+void blocks_raise(struct blocks *game, const uint8_t rows, const uint8_t hole);
 
 /**
  * One step.
