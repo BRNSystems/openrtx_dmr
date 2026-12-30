@@ -634,6 +634,7 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
     if(gameLink_textPending() && (status->txDisable == 0) && (lock == false))
         smsRequest = true;
     #ifdef CONFIG_M17_IP
+    arqUnpack();
     if(!smsRequest && !voicePtt()
        && (arqPoll(status, lock) || ((lock == false) && takeNet(status))))
         smsRequest = netReady = true;
@@ -928,19 +929,18 @@ void OpMode_M17::packetTxState(rtxStatus_t *const status)
         return;
     }
 
-    const Packet *sending = packet.get();
-    #ifdef CONFIG_M17_IP
-    if(arqTx != ArqTx::NONE)
-        sending = &arq->sent;
-    #endif
-
     size_t index;
     #ifdef CONFIG_M17_FAST
     if(fastTx != nullptr)
     {
         if(nextFrame(index, fastTx->data))
         {
-            sending->getChunk(index, fastTx->data, fast->chunk);
+            #ifdef CONFIG_M17_IP
+            if(arqTx != ArqTx::NONE)
+                arq->sent.getChunk(index, fastTx->data, fast->chunk);
+            else
+            #endif
+                packet->getChunk(index, fastTx->data, fast->chunk);
             fast->codec.encode(*fastTx, fast->chunk, fast->levels.data());
             fast->shaper.load(fast->levels.data());
             modulator.sendFastFrame();
@@ -955,7 +955,12 @@ void OpMode_M17::packetTxState(rtxStatus_t *const status)
     if(nextFrame(index, PacketFrame::DATA_SIZE))
     {
         PacketFrame data;
-        sending->getFrame(index, data);
+        #ifdef CONFIG_M17_IP
+        if(arqTx != ArqTx::NONE)
+            arq->sent.getFrame(index, data);
+        else
+        #endif
+            packet->getFrame(index, data);
         encoder.encodePacketFrame(data, m17Frame);
         modulator.sendFrame(m17Frame);
         return;
@@ -1051,14 +1056,22 @@ void OpMode_M17::packetReceived(rtxStatus_t *const status, const char *src,
     }
 
     #ifdef CONFIG_M17_IP
+    netReceived(packet->protocol(), packet->data(), packet->size());
+    #endif
+}
+
+#ifdef CONFIG_M17_IP
+void OpMode_M17::netReceived(const PacketProtocol protocol, const uint8_t *data,
+                             const size_t len)
+{
     if(!net)
         return;
 
     bool good = false;
-    if(packet->is(PacketProtocol::IPV4))
-        good = dmrUdp_readIp(net.get(), packet->data(), packet->size());
-    else if(packet->is(PacketProtocol::RAW))
-        good = netPack_read(net.get(), packet->data(), packet->size());
+    if(protocol == PacketProtocol::IPV4)
+        good = dmrUdp_readIp(net.get(), data, len);
+    else if(protocol == PacketProtocol::RAW)
+        good = netPack_read(net.get(), data, len);
     if(!good)
         return;
 
@@ -1068,10 +1081,8 @@ void OpMode_M17::packetReceived(rtxStatus_t *const status, const char *src,
     netbridge_rx(net.get(), ownId);
     xfer_rxPacket(net.get(), ownId);
     dmrNet_rx(net.get(), ownId, getTick());
-    #endif
 }
 
-#ifdef CONFIG_M17_IP
 bool OpMode_M17::takeNet(const rtxStatus_t *const status)
 {
     const uint32_t ownId = netOwnId();
@@ -1111,9 +1122,9 @@ bool OpMode_M17::takeNet(const rtxStatus_t *const status)
     {
         if(arq && (net->format == DMR_DATA_CONFIRMED) && !net->group)
         {
-            arq->sent = *packet;
-            arq->dst  = net->dst;
+            arq->dst = net->dst;
             arqTx = ArqTx::DATA;
+            arqFill();
         }
         return true;
     }
@@ -1135,6 +1146,45 @@ bool OpMode_M17::buildNet()
         return packet->build(PacketProtocol::RAW, arq->packed.data(), len);
 
     return packet->build(PacketProtocol::IPV4, net->data, net->len);
+}
+
+void OpMode_M17::arqFill()
+{
+    LongPacket &sent = arq->sent;
+
+    if((netSource != NetSource::BRIDGE) || !netbridge_takeMore(net.get()))
+    {
+        sent.build(packet->protocol(), packet->data(), packet->size());
+        return;
+    }
+
+    // Taken before it is known to fit: at most as many as do
+    size_t count = 1;
+    Bundle::start(sent);
+    Bundle::add(sent, *packet);
+    while(buildNet() && Bundle::add(sent, *packet))
+    {
+        count++;
+        if(!netbridge_takeMore(net.get()))
+            return;
+    }
+
+    netbridge_keep(count);
+}
+
+void OpMode_M17::arqUnpack()
+{
+    // One at a time: the USB network has little room for them
+    static constexpr long long INTERVAL_MS = 20;
+
+    if(!arq || !arq->unpacking || (getTick() < arq->unpackAt))
+        return;
+
+    Bundle::Item item;
+    arq->unpackAt  = getTick() + INTERVAL_MS;
+    arq->unpacking = Bundle::next(arq->received, arq->unpackPos, item);
+    if(arq->unpacking)
+        netReceived(item.protocol, item.data, item.len);
 }
 
 uint8_t OpMode_M17::netSpeed(const uint8_t setting)
@@ -1189,6 +1239,14 @@ const ArqInfo &OpMode_M17::arqStart(const uint8_t speed, const bool automatic)
         // A fast one that does not arrive soon goes slower instead
         const uint8_t tries = (automatic && (speed != M17_SPEED_NORMAL)) ?
                                   ArqSender::TRIES / 2 : ArqSender::TRIES;
+        // What does not fit at this speed goes with the next one
+        if(Bundle::is(arq->sent))
+        {
+            const size_t frames = (size == PacketFrame::DATA_SIZE) ?
+                                      MAX_PACKET_FRAMES : ArqSender::MAX_FRAMES;
+            netbridge_keep(Bundle::trim(arq->sent, frames * size));
+        }
+
         arq->speed = speed;
         arq->total = arq->sent.frames(size);
         arq->sender.start(netOwnId(), arq->dst, arq->total, tries, getTick());
@@ -1214,7 +1272,8 @@ void OpMode_M17::arqSetup(LinkSetupFrame &lsf)
     }
 
     arq->receiving = true;
-    arq->receiver.begin(info);
+    if(arq->receiver.begin(info))
+        arq->unpacking = false;
 }
 
 bool OpMode_M17::arqFrame(const streamType_t type)
@@ -1251,10 +1310,19 @@ bool OpMode_M17::arqFrame(const streamType_t type)
 
     const bool good = arq->received.check();
     arq->receiver.checked(good);
-    if(good)
-        *packet = arq->received;
+    if(!good)
+        return false;
 
-    return good;
+    if(Bundle::is(arq->received))
+    {
+        arq->unpackPos = 0;
+        arq->unpackAt  = 0;
+        arq->unpacking = true;
+        return false;
+    }
+
+    return packet->build(arq->received.protocol(), arq->received.data(),
+                         arq->received.size());
 }
 
 bool OpMode_M17::arqPoll(const rtxStatus_t *const status, const bool lock)
