@@ -19,6 +19,10 @@ extern "C" {
 /** Digits of a 5-tone ID. */
 #define SELCALL_DIGITS 5
 
+/** Tones of a standard: the ten digits, then the repeat tone. */
+#define SELCALL_TONES 11
+#define SELCALL_REPEAT_TONE 10
+
 /**
  * 5-tone standards, the values of settings_t.selcallStd
  * (docs/specs/selcall.md). Values past the last mean Off.
@@ -41,6 +45,7 @@ enum selcallWhen {
     SELCALL_AT_PRESS   = 0, ///< At PTT press, before the microphone.
     SELCALL_AT_RELEASE = 1, ///< At PTT release, before the roger beep.
     SELCALL_AT_BOTH    = 2, ///< At press and at release.
+    SELCALL_AT_NEVER   = 3, ///< Not sent: the standard is for receiving.
 };
 // clang-format on
 
@@ -57,6 +62,23 @@ enum selcallWhen {
  */
 bool selcall_note(const uint8_t standard, const char *id, const size_t step,
                   struct rogerNote *note);
+
+/**
+ * Frequency of a tone.
+ *
+ * @param standard: the standard, enum selcallStd.
+ * @param tone: a digit or SELCALL_REPEAT_TONE.
+ * @return the frequency in Hz, 0 for Off or an unknown standard or tone.
+ */
+uint16_t selcall_toneHz(const uint8_t standard, const size_t tone);
+
+/**
+ * Length of the tones of a standard.
+ *
+ * @param standard: the standard, enum selcallStd.
+ * @return the length in ms, 0 for Off or an unknown standard.
+ */
+uint16_t selcall_toneMs(const uint8_t standard);
 
 /**
  * Name of a 5-tone standard, for the menu.

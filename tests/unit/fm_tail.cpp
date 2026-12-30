@@ -10,6 +10,7 @@
 #include <cstring>
 
 #include "core/audio_loop.h"
+#include "core/fm_rxid.h"
 #include "core/hostlink.h"
 #include "core/recorder.h"
 #include "core/roger_beep.h"
@@ -147,6 +148,17 @@ bool usbSound_takeLoop()
 void usbSound_giveLoop()
 {
     usbOwned = false;
+}
+
+void fmRxId_update(const uint8_t, const bool, const uint32_t)
+{
+}
+void fmRxId_stop(void)
+{
+}
+void fmRxId_get(char id[SELCALL_DIGITS + 1])
+{
+    id[0] = '\0';
 }
 
 static void resetFakes()
@@ -564,6 +576,8 @@ TEST_CASE("5-tone IDs with the repeat tone", "[fm][selcall]")
     REQUIRE(selcall_sendsAt(SELCALL_AT_RELEASE, true));
     REQUIRE(selcall_sendsAt(SELCALL_AT_BOTH, false));
     REQUIRE(selcall_sendsAt(SELCALL_AT_BOTH, true));
+    REQUIRE_FALSE(selcall_sendsAt(SELCALL_AT_NEVER, false));
+    REQUIRE_FALSE(selcall_sendsAt(SELCALL_AT_NEVER, true));
 }
 
 static void setId(rtxStatus_t *status, const char *id, const uint8_t when)

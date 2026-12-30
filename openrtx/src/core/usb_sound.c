@@ -13,7 +13,9 @@
 #include "core/recorder.h"
 #include "interfaces/delays.h"
 #include "rtx/rtx.h"
+#include <errno.h>
 #include <pthread.h>
+#include <stdlib.h>
 
 #define RETRY_MS 500      ///< Wait before trying to open the audio loop again.
 #define SPK_RETRY_MS 2000 ///< Wait before asking for the speaker again.
@@ -24,9 +26,10 @@
  * and slack hold the same time, so at 16 kHz they are twice as many
  * samples. head is written by the audio loop's thread only, tail and frac
  * by the USB interrupt only: free running counters, so their difference is
- * the fill.
+ * the fill. The ring is on the heap once the card was on, and stays there:
+ * the interrupt may use it at any time.
  */
-static int16_t ring[USB_SOUND_RING * USB_SOUND_RING_MULT_MAX];
+static int16_t *ring;
 static volatile uint32_t head;
 static volatile uint32_t tail;
 static volatile uint8_t wantMult =
@@ -54,6 +57,18 @@ static long long spkRetryAt;  ///< Next try at opening the speaker path.
 static long long heldOffAt;   ///< Since when the stream is held off, 0: not.
 static uint8_t opMode;        ///< enum opmode, from the rtx thread.
 static volatile bool blocked; ///< Held off for BLOCKED_MS.
+
+int usbSound_allocate(void)
+{
+    if (ring == NULL) {
+        int16_t *mem = calloc(USB_SOUND_RING * USB_SOUND_RING_MULT_MAX,
+                              sizeof(int16_t));
+        __atomic_store_n(&ring, mem, __ATOMIC_RELEASE);
+    }
+
+    const int ret = usbSound_allocatePlay();
+    return (ring == NULL) ? -ENOMEM : ret;
+}
 
 bool usbSound_enabled(void)
 {
@@ -87,6 +102,9 @@ void usbSound_push(const int16_t *samples, size_t count)
 {
     uint32_t h = head;
     const uint32_t size = USB_SOUND_RING * wantMult;
+
+    if (ring == NULL)
+        return;
 
     for (size_t i = 0; i < count; i++) {
         if ((h - tail) >= size)
@@ -371,6 +389,9 @@ void usbSound_task(void)
     const bool asked = streaming && usbSound_enabled() && !recorderBusy();
     const bool want = asked && !modeTakesAudio();
     const bool spk = speakerWanted();
+
+    if (usbSound_enabled())
+        usbSound_allocate();
 
     pthread_mutex_lock(&loopMutex);
     if (txOwned) {

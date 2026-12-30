@@ -13,12 +13,13 @@
 #include "ui/ui_default.h"
 
 /*
- * Settings > Selcall: the 5-tone ID sent in FM (docs/specs/selcall.md).
+ * Settings > Selcall: the 5-tone IDs of FM (docs/specs/selcall.md).
  */
 const uint16_t ui_selcallSettings[] = {
     SETTING_SELCALL_STD,
     SETTING_SELCALL_WHEN,
     SETTING_SELCALL_ID,
+    SETTING_SELCALL_RX,
 };
 
 const uint8_t ui_selcallSettingsNum = ARRAY_SIZE(ui_selcallSettings);

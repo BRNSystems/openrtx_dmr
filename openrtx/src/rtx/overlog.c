@@ -197,6 +197,12 @@ bool overlog_update(struct overLog *ol, const rtxStatus_t *status,
             if (tx || (heard && retuned))
                 return finish(ol, ol->heard, done);
 
+#ifdef CONFIG_SELCALL
+            // An ID sent at PTT release is known only after the signal
+            if (status->opMode == OPMODE_FM)
+                setParty(ol->rec.src, status->selcallRxId,
+                         sizeof(status->selcallRxId));
+#endif
             if (heard) {
                 ol->heard = now;
                 followRx(ol, status, rssi);

@@ -40,6 +40,21 @@ extern "C" {
 #define USB_SOUND_SLACK 64      ///< Fill around the target left alone.
 
 /**
+ * Allocate the rings of both directions, once: they stay for good. Without
+ * them the recording stream is silent and the PC's audio is dropped.
+ *
+ * @return 0, or -ENOMEM.
+ */
+int usbSound_allocate(void);
+
+/**
+ * The PC's direction of usbSound_allocate(), which calls it.
+ *
+ * @return 0, or -ENOMEM.
+ */
+int usbSound_allocatePlay(void);
+
+/**
  * Whether the USB device shows the sound card, from the usb_sound setting:
  * the driver asks when the PC reads the descriptors.
  *

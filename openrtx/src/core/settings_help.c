@@ -232,13 +232,19 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                    "sweep is slow, about 1.5 minutes.",
                                    "All|CTCSS|DCS"),
     [SETTING_SELCALL_STD] = H(SE "Standard",
-                              "5-tone standard of the ID sent in FM.",
+                              "5-tone standard of the IDs sent and shown "
+                              "in FM.",
                               "Off|ZVEI1|CCIR|EEA"),
     [SETTING_SELCALL_WHEN] = H(SE "Send at",
                                "When the ID goes out: before the "
                                "microphone at PTT press, or at release "
                                "before the roger beep.",
-                               "PTT press|PTT release|Both"),
+                               "PTT press|PTT release|Both|Never"),
+    [SETTING_SELCALL_RX] = H(SE "Show callers",
+                             "Show the 5-tone ID a station sends in FM on "
+                             "the main screen and in the log. Takes about "
+                             "8 KB of memory while in FM.",
+                             OFF_ON),
     [SETTING_SELCALL_ID] = H(SE "ID",
                              "Own 5-tone ID, five digits; a digit "
                              "equal to the one before is sent as the "

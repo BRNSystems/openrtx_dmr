@@ -5,14 +5,17 @@
  */
 
 #include "core/usb_sound.h"
+#include <errno.h>
+#include <stdlib.h>
 
 #define PLAY_TIMEOUT_FRAMES 50 ///< Frames without a packet: not playing.
 
 /*
  * Ring of 8 kHz samples from the PC. head, sum and count are written by
- * the USB interrupt only, tail by the audio loop's thread only.
+ * the USB interrupt only, tail by the audio loop's thread only. On the heap
+ * once the card was on, usbSound_allocate().
  */
-static int16_t ring[USB_SOUND_RING];
+static int16_t *ring;
 static volatile uint32_t head;
 static volatile uint32_t tail;
 static int32_t sum;   ///< Sum of the USB samples of the 8 kHz one.
@@ -24,6 +27,16 @@ static volatile uint32_t frame;      ///< USB frames, 1 ms each.
 static volatile uint32_t lastPacket; ///< Frame of the last packet.
 static volatile uint32_t lastLoud;   ///< Frame of the last loud packet.
 static uint8_t downsample = USB_SOUND_RATE_48K / 8000; ///< USB per 8 kHz.
+
+int usbSound_allocatePlay(void)
+{
+    if (ring == NULL) {
+        int16_t *mem = calloc(USB_SOUND_RING, sizeof(int16_t));
+        __atomic_store_n(&ring, mem, __ATOMIC_RELEASE);
+    }
+
+    return (ring == NULL) ? -ENOMEM : 0;
+}
 
 void usbSound_setPlayRate(const uint32_t hz)
 {
@@ -61,6 +74,9 @@ bool usbSound_voxActive(const uint32_t hangMs)
 void usbSound_received(const int16_t *samples, const size_t n)
 {
     uint32_t h = head;
+
+    if (ring == NULL)
+        return;
 
     lastPacket = frame;
     for (size_t i = 0; i < n; i++) {

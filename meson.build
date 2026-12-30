@@ -56,6 +56,8 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/tone_search.c',
                'openrtx/src/core/tx_timer.c',
                'openrtx/src/core/roger_beep.c',
+               'openrtx/src/core/SelcallDecoder.cpp',
+               'openrtx/src/core/fm_rxid.cpp',
                'openrtx/src/core/selcall.c',
                'openrtx/src/core/rssi.c',
                'openrtx/src/core/scope.c',
@@ -1938,6 +1940,31 @@ netcard_test = executable('netcard_test',
                                      'tests/unit/netcard.cpp'],
                           kwargs  : unit_test_opts)
 
+selcall_decoder_test = executable('selcall_decoder_test',
+                                  sources : ['openrtx/src/core/selcall.c',
+                                             'openrtx/src/core/SelcallDecoder.cpp',
+                                             'tests/unit/SelcallDecoder.cpp'],
+                                  kwargs  : unit_test_opts)
+
+overlog_selcall_test = executable('overlog_selcall_test',
+  sources : ['openrtx/src/rtx/overlog.c', 'tests/unit/overlog_selcall.cpp'],
+  c_args : linux_c_args + ['-DCONFIG_SELCALL'],
+  cpp_args : linux_cpp_args + ['-DCONFIG_SELCALL'],
+  link_args : linux_l_args,
+  include_directories : linux_inc,
+  dependencies : catch2_dep)
+
+usb_sound_no_memory_test = executable('usb_sound_no_memory_test',
+  sources : unit_test_src + ['tests/unit/usb_sound_no_memory.cpp'],
+  kwargs  : unit_test_opts)
+
+fm_rxid_test = executable('fm_rxid_test',
+                          sources : ['openrtx/src/core/selcall.c',
+                                     'openrtx/src/core/SelcallDecoder.cpp',
+                                     'openrtx/src/core/fm_rxid.cpp',
+                                     'tests/unit/fm_rxid.cpp'],
+                          kwargs  : unit_test_opts)
+
 dmr_udp_test = executable('dmr_udp_test',
                           sources : ['openrtx/src/protocols/data/dmr_udp.c',
                                      'tests/unit/dmr_udp.cpp'],
@@ -2084,6 +2111,7 @@ fm_tail_test = executable('fm_tail_test',
                                                       '-DCONFIG_ROGER_BEEP',
                                                       '-DCONFIG_SELCALL',
                                                       '-DCONFIG_USB_SOUND'],
+                         link_args : linux_l_args,
                          include_directories : linux_inc,
                          dependencies : catch2_dep)
 
@@ -2304,6 +2332,9 @@ test('NCM Test', ncm_test)
 test('Network Card Test', netcard_test)
 test('Network Bridge Test', netbridge_test)
 test('DMR UDP headers', dmr_udp_test)
+test('Selcall Decoder', selcall_decoder_test)
+test('FM Caller ID', fm_rxid_test)
+test('USB Sound Without Memory', usb_sound_no_memory_test)
 test('Settings Table Test', settings_table_test)
 test('Theme Test', theme_test)
 test('Audio Rate Test', audio_rate_test)
@@ -2321,3 +2352,4 @@ test('Embedded Voice Prompts Test', voice_prompts_embedded_test)
 test('Filesystem Voice Prompts Test', voice_prompts_filesystem_test,
      workdir : meson.project_source_root())
 test('Over Log Test', overlog_test)
+test('Over Log Selcall Test', overlog_selcall_test)

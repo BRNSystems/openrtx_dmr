@@ -7,18 +7,15 @@
 #include "core/selcall.h"
 #include "core/utils.h"
 
-/** Index of the repeat tone in a standard's tone table. */
-#define SELCALL_REPEAT 10
-
 /*
  * Standard tone tables, digits 0-9 then the repeat tone, Hz: the published
  * ZVEI1, CCIR and EEA tables (docs/specs/selcall.md), verify on the radio.
  */
-static const uint16_t zvei1Tones[SELCALL_REPEAT + 1] = {
+static const uint16_t zvei1Tones[SELCALL_TONES] = {
     2400, 1060, 1160, 1270, 1400, 1530, 1670, 1830, 2000, 2200, 2600,
 };
 
-static const uint16_t ccirTones[SELCALL_REPEAT + 1] = {
+static const uint16_t ccirTones[SELCALL_TONES] = {
     1981, 1124, 1197, 1275, 1358, 1446, 1540, 1640, 1747, 1860, 2110,
 };
 
@@ -46,15 +43,15 @@ static bool isDigit(const char c)
  */
 static size_t toneIndex(const char *id, const size_t step)
 {
-    size_t prev = SELCALL_REPEAT;
+    size_t prev = SELCALL_REPEAT_TONE;
 
     for (size_t i = 0; i < step; i++) {
         const size_t digit = (size_t)(id[i] - '0');
-        prev = (digit == prev) ? SELCALL_REPEAT : digit;
+        prev = (digit == prev) ? SELCALL_REPEAT_TONE : digit;
     }
 
     const size_t digit = (size_t)(id[step] - '0');
-    return (digit == prev) ? SELCALL_REPEAT : digit;
+    return (digit == prev) ? SELCALL_REPEAT_TONE : digit;
 }
 
 bool selcall_note(const uint8_t standard, const char *id, const size_t step,
@@ -74,6 +71,20 @@ bool selcall_note(const uint8_t standard, const char *id, const size_t step,
     note->freqHz = std->tones[toneIndex(id, step)];
     note->ms = std->toneMs;
     return true;
+}
+
+uint16_t selcall_toneHz(const uint8_t standard, const size_t tone)
+{
+    if ((standard >= SELCALL_COUNT) || (standard == SELCALL_OFF)
+        || (tone >= SELCALL_TONES))
+        return 0;
+
+    return standards[standard].tones[tone];
+}
+
+uint16_t selcall_toneMs(const uint8_t standard)
+{
+    return (standard < SELCALL_COUNT) ? standards[standard].toneMs : 0;
 }
 
 const char *selcall_name(const uint8_t standard)

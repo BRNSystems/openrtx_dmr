@@ -28,6 +28,7 @@
 #include "core/roger_beep.h"
 #endif
 #ifdef CONFIG_SELCALL
+#include "core/fm_rxid.h"
 #include "core/selcall.h"
 #if !defined(CONFIG_ROGER_BEEP)
 #error "CONFIG_SELCALL sends through the CONFIG_ROGER_BEEP radio calls"
@@ -136,6 +137,9 @@ void OpMode_FM::disable()
     rtx_ledOff(GREEN);
     rtx_ledOff(RED);
     audioPath_release(rxAudioPath);
+#ifdef CONFIG_SELCALL
+    fmRxId_stop();
+#endif
 #ifdef CONFIG_FM_TX_MCU
     // The rtx status passed to update() is not at hand here: restored at
     // the next configuration
@@ -227,6 +231,12 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
             audioPath_release(rxAudioPath);
             sqlOpen = false;
         }
+
+#ifdef CONFIG_SELCALL
+        fmRxId_update(status->selcallRx ? status->selcallStd : SELCALL_OFF,
+                      rfSqlOpen, (uint32_t) getTick());
+        fmRxId_get(status->selcallRxId);
+#endif
     }
     else if((status->opStatus == OFF) && enterRx)
     {
@@ -248,6 +258,9 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
        && (rtx_txDisabledForFileSend(status, send) == false))
     {
         audioPath_release(rxAudioPath);
+#ifdef CONFIG_SELCALL
+        fmRxId_stop();
+#endif
 #ifdef CONFIG_TONE_SEARCH
         endSearch();
 #endif

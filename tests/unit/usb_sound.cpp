@@ -29,6 +29,7 @@ static void pushRamp(int16_t &next, size_t n)
         s = next;
         next += UPSAMPLE;
     }
+    REQUIRE(usbSound_allocate() == 0);
     usbSound_push(block.data(), block.size());
 }
 
@@ -123,6 +124,7 @@ static void pushRamp16(int16_t &next, size_t n)
         s = next;
         next += 3;
     }
+    REQUIRE(usbSound_allocate() == 0);
     usbSound_push(block.data(), block.size());
 }
 
@@ -248,6 +250,7 @@ static void sendPacket(int16_t value, size_t n)
 {
     std::vector<int16_t> pkt(n, value);
     usbSound_frame();
+    REQUIRE(usbSound_allocate() == 0);
     usbSound_received(pkt.data(), pkt.size());
 }
 
@@ -341,6 +344,7 @@ TEST_CASE("USB sound at 8 kHz sends the ring as it is", "[usb_sound]")
     std::vector<int16_t> block(USB_SOUND_TARGET);
     for (auto &s : block)
         s = next++;
+    REQUIRE(usbSound_allocate() == 0);
     usbSound_push(block.data(), block.size());
 
     // 8 samples a packet, each one a ring sample: nothing interpolated
@@ -368,6 +372,7 @@ TEST_CASE("USB playback at 8 kHz takes each sample", "[usb_sound]")
         for (auto &s : pkt)
             s = value++;
         usbSound_frame();
+        REQUIRE(usbSound_allocate() == 0);
         usbSound_received(pkt, 8);
     }
 
