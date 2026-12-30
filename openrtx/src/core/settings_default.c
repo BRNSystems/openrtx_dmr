@@ -210,6 +210,7 @@ const settings_t default_settings =
     .dmrUdpCompress = 0,                // Full UDP headers
     .usbNetTx = 0,                      // USB Network only receives
     .dmrDataAck = 0,                    // Confirmed data is not answered
+    .dmrPingReply = 0,                  // Pings are not answered
     .dmrCallAlertAck = 0,               // A call alert is not acknowledged
     .dmrEmergency = DMR_EMERGENCY_OFF,  // The emergency key action does nothing
     .dmrCcFinder = 0,                   // No colour code finder

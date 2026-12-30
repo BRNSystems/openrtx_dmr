@@ -22,6 +22,7 @@ const uint16_t ui_dmrExtrasSettings[] = {
     SETTING_DMR_RADIO_CHECK_REPLY, SETTING_DMR_EMERGENCY,
     SETTING_DMR_CC_FINDER,         SETTING_DMR_DATA_ACK,
     SETTING_USB_NET_TX,            SETTING_DMR_UDP_COMPRESS,
+    SETTING_DMR_PING_REPLY,
 };
 
 const uint8_t ui_dmrExtrasSettingsNum = ARRAY_SIZE(ui_dmrExtrasSettings);
