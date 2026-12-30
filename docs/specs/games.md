@@ -34,6 +34,42 @@ passant, stalemate and the draws; a pawn always becomes a queen. The computer
 thinks in a thread of its own at a low priority (`game_player.h`), so the
 radio goes on receiving. Games that move wait in standby and under the help.
 
+## Gameplay
+
+Easy, Normal and Hard change only what each game says below. There are no
+saved high scores.
+
+- **Breakout**: the paddle sends the ball into a wall of 5 rows of 10 bricks.
+  5 serves. A brick gives 5 points in the top row down to 1 in the bottom
+  one. The further from the middle of the paddle the ball lands, the flatter
+  it leaves. Three balls; a cleared wall is replaced by a new one, a little
+  faster. Level: speed of the ball.
+- **Pong**: the player is on the left. The ball gets faster with each hit, and
+  the place on the paddle sets its angle. Who misses gives a point; 9 points
+  win. Level: how fast the computer's paddle follows.
+- **Blocks**: pieces of four cells fall into a field of 10 by 18. A full row
+  vanishes. Points: 1 a piece, and 10, 40, 90 or 160 for one to four rows at
+  once. Faster after every 10 rows; the next piece is shown at the side. Ends
+  when a new piece has no room. Level: Normal starts 3, Hard 6 speeds up.
+- **Snake**: each red cell eaten is a point and makes the snake longer; faster
+  every 10 points. The edge or the own body ends it. Level: speed.
+- **2048**: all numbers slide one way; two equal ones become their sum, which
+  is added to the score, and a new 2 (one time in ten a 4) appears. Ends when
+  nothing can slide. It has no levels: the three are the same.
+- **Mines**: 12 by 8 cells. An open cell shows how many of its neighbours are
+  mines; cells without any open their surroundings. The first cell and those
+  around it are always free. Won when all cells but the mines are open. Level:
+  10, 15 or 20 mines.
+- **Chess**: the usual rules. 5 picks a piece (cyan), 5 on another square
+  moves it; a move that is not allowed does nothing and drops the piece. The
+  last move is green and written at the top. A draw is also given for the
+  same position three times, 50 moves each without a capture or a pawn move,
+  and too few pieces. Level: the computer looks 1, 2 or 3 half-moves ahead,
+  and on through captures.
+- **Four in a row**: stones fall to the bottom of 7 columns of 6; four in a
+  line, also a slanted one, win. Yellow begins. Level: how far the computer
+  looks ahead.
+
 ## Between two radios
 
 Both radios are on the same channel, in APRS, M17 or DMR mode, with a callsign
@@ -52,6 +88,30 @@ Leaving the screen tells the other radio and ends all transmissions.
 - The others are races: both get the same seed at the level Normal, and the
   scores are compared at the end. Mines cleared count 10000 less a second
   each, otherwise the open cells.
+
+### An example
+
+Radio A and radio B are on the same channel, both with Radio games on.
+
+1. A: Games > Chess > With a radio. A sends "chess, seed 0x5A17.." to all
+   and shows "Calling others here, 1 of 12".
+2. B: Games > Join a radio game. B only listens, then shows "Chess from A".
+3. B: Enter. B answers "I join game n" to A alone. A acknowledges it; from now
+   on both ignore other stations, and a third radio is not let in.
+4. Both start from the same seed, which also says who is white. White moves;
+   the radio sends "move 1, e2 to e4". B checks it by the rules, plays it,
+   beeps and shows "You".
+5. If B did not hear it, A sends it again until B's answer or
+   acknowledgement arrives. A repeated move has the same number and is
+   played once.
+
+The radios never send their whole board: both compute it from the moves. A
+move that does not fit ends the game with "Not understood". In Pong the
+flight of the ball is computed on both sides, and the ball rests at the far
+edge while the other radio's packet is awaited, so the pace of the channel
+costs time but no points. In a race each plays alone, sees nothing of the
+other until both have finished, then both scores. In Mines the field depends
+a little on the first cell opened.
 
 ### Packets (`core/game_session.h`)
 
