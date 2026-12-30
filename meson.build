@@ -75,6 +75,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/dualwatch.c',
                'openrtx/src/core/mesh.c',
                'openrtx/src/core/base64.c',
+               'openrtx/src/core/inet.c',
                'openrtx/src/core/game_random.c',
                'openrtx/src/core/game_session.c',
                'openrtx/src/core/game_link.c',
@@ -1968,7 +1969,8 @@ ncm_test = executable('ncm_test',
                       kwargs  : unit_test_opts)
 
 netcard_test = executable('netcard_test',
-                          sources : ['openrtx/src/core/netcard.c',
+                          sources : ['openrtx/src/core/inet.c',
+                                     'openrtx/src/core/netcard.c',
                                      'tests/unit/netcard.cpp'],
                           kwargs  : unit_test_opts)
 
@@ -2016,12 +2018,14 @@ fm_rxid_test = executable('fm_rxid_test',
                           kwargs  : unit_test_opts)
 
 dmr_udp_test = executable('dmr_udp_test',
-                          sources : ['openrtx/src/protocols/data/dmr_udp.c',
+                          sources : ['openrtx/src/core/inet.c',
+                                     'openrtx/src/protocols/data/dmr_udp.c',
                                      'tests/unit/dmr_udp.cpp'],
                           kwargs  : unit_test_opts)
 
 netbridge_test = executable('netbridge_test',
-                            sources : ['openrtx/src/core/netcard.c',
+                            sources : ['openrtx/src/core/inet.c',
+                                       'openrtx/src/core/netcard.c',
                                        'openrtx/src/core/netbridge.c',
                                        'tests/unit/netbridge.cpp'],
                             kwargs  : unit_test_opts)
@@ -2103,7 +2107,8 @@ dmr_opmode_test = executable('dmr_opmode_test',
                                         'openrtx/src/protocols/data/dmr_lrrp.c',
                                         'openrtx/src/protocols/data/dmr_alias.c',
                                         'openrtx/src/protocols/data/dmr_signal.c',
-                                        'openrtx/src/core/crc.c',
+                                        'openrtx/src/core/inet.c',
+                                       'openrtx/src/core/crc.c',
                                         'tests/unit/dmr_opmode.cpp'],
                              c_args : linux_c_args + ['-DCONFIG_DMR'],
                              cpp_args : linux_cpp_args + ['-DCONFIG_DMR'],
