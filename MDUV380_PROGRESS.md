@@ -29,7 +29,10 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   OK, 140 tests OK. Then m17-compress, merged and
   flashed, f3fb78e0, 141 tests OK, 39608 B heap free in M17. The user:
   "do them all", "autonomously": items 10c and 10d without asking.
-  Next: several confirmed packets in one transmission (m17-bundle).
+  Then m17-bundle, merged and
+  flashed, 42da2d61, 142 tests OK, 35200 B heap free in M17. Branch
+  file-share (a file to a talkgroup) is built as step `share`.
+  Next: merge file-share, then item 3 of 10c: automatic key lock.
 
 - **Saved 2026-12-30 (IP over M17, fast frames):** `mduv3x0p` at 7aabb2bc
   (merged: m17-ip, m17-fast), build_all: 14 targets OK, 138 tests OK, the new

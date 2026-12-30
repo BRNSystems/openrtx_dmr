@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # MD-UV390 Plus 10 W: what is done and what remains
 
-State of 2026-12-30, `mduv3x0p` at f3fb78e0, which the radio
+State of 2026-12-30, `mduv3x0p` at 42da2d61, which the radio
 runs. Details of each item are in
 `MDUV380_PLAN.md`, the checks to run in `MDUV380_TESTS.md`.
 
@@ -15,12 +15,12 @@ runs. Details of each item are in
 - The planned features are built up to item 10 of 12 in the plan's "Future"
   list, except the parrot repeater, a microphone VOX,
   FleetSync sending and importing the factory codeplug's scan lists.
-- The software builds for all 14 targets and its 141 tests pass. This firmware
+- The software builds for all 14 targets and its 142 tests pass. This firmware
   is on the radio and runs without a recorded crash.
 - **Most of what transmits, and most of what decodes a signal, has not been
   tried on the air.** Tests on the PC cannot replace that. It needs the USRP
   or a second radio.
-- Nothing has been pushed since 2026-12-25: 374 commits exist only on this PC.
+- Nothing has been pushed since 2026-12-25: 379 commits exist only on this PC.
 
 ## Memory left on the radio
 
@@ -46,6 +46,7 @@ working on the radio, without a signal on the air unless it says so.
 
 | What | Where | Checked |
 |---|---|---|
+| Up to six confirmed M17 packets in one transmission with one answer | USB net TX: Confirmed | PC: unit tests, two emulators; radio: memory only; not on the air |
 | Shorter IP packets in M17, no needless wait before USB network packets | DMR Extras > UDP compress (off by default); the wait needs no setting | PC: unit tests, damaged data; radio: the setting, memory; not on the air |
 | Automatic speed for confirmed M17 packets | Settings > M17 > IP Speed: Auto | PC: simulated channels; radio: the setting; not on the air |
 | Confirmed M17 packets: only the lost frames are sent again (sending and answering off by default) | USB net TX: Confirmed; DMR Extras > Answer confirmed data | PC: answers of the emulator name the damaged frames, the whole exchange in a unit test; radio: runs; not on the air |
@@ -157,7 +158,7 @@ Small pieces left out so far:
    If so, the gain is encoded wrongly and I fix it.
 3. Are other message screens still cluttered, such as the list of 13 modes
    after New Message?
-4. Push of the 374 commits, when you want it. Before any pull request you have
+4. Push of the 379 commits, when you want it. Before any pull request you have
    to sign off the commits yourself.
 
 ### Tidying up
