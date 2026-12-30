@@ -25,6 +25,8 @@ enum hostlinkXferOp {
     HOSTLINK_XFER_CANCEL = 0x02, ///< Cancel the transfer running.
     HOSTLINK_XFER_ZONE_OUT = 0x03, ///< Zone u16: write it to /share; path back.
     HOSTLINK_XFER_ZONE_IN  = 0x04, ///< Path: import a zone file; report back.
+    HOSTLINK_XFER_SHARE = 0x05, ///< Talkgroup u32, spare percent u8, path. It
+                                ///< transmits.
 };
 // clang-format on
 

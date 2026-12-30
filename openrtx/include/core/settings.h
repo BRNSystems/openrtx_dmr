@@ -340,7 +340,8 @@ typedef struct
     uint8_t meshRelay      : 1,          // Mesh: relay frames of others
             meshAck        : 1,          // Mesh: answer ACK requests
             meshTtl        : 3,          // Mesh: hop limit of own messages
-            _reservedMe1   : 3;
+            shareSpare     : 2,          // enum shareSpare, files for many
+            _reservedMe1   : 1;
     uint8_t audioRate      : 1,          // enum audioRate, WAV and USB sound
             pttText        : 1,          // enum pttText, text modes' PTT
             sstvTxMode     : 2,          // enum sstv_mode, protocols/data/sstv.h
@@ -723,6 +724,16 @@ enum m17Preamble
     M17_PREAMBLE_80,      ///< 80 ms.
     M17_PREAMBLE_40,      ///< 40 ms, the least the specification allows.
     M17_PREAMBLE_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * Spare pieces of a file sent to many radios.
+ */
+enum shareSpare {
+    SHARE_SPARE_25 = 0, ///< A quarter more to send.
+    SHARE_SPARE_50,     ///< Half more.
+    SHARE_SPARE_100,    ///< Twice as much, half of it may be lost.
+    SHARE_SPARE_NUM,    ///< Number of choices, not a choice.
 };
 
 /// Default gain of the radio modem's 8 kHz receive baseband.

@@ -17,21 +17,31 @@
 
 #define DST_BYTES 4
 
-static int send(const uint8_t *arg, const size_t len)
+static int send(const uint8_t *arg, const size_t len, const bool share)
 {
+    const size_t head = DST_BYTES + (share ? 1U : 0U);
     char path[FS_PATH_MAX + 1];
 
-    if ((len <= DST_BYTES) || ((len - DST_BYTES) > FS_PATH_MAX))
+    if ((len <= head) || ((len - head) > FS_PATH_MAX))
         return -EINVAL;
 
-    memcpy(path, arg + DST_BYTES, len - DST_BYTES);
-    path[len - DST_BYTES] = '\0';
+    const uint8_t percent = arg[DST_BYTES];
+    if (share && ((percent == 0) || (percent > 100)))
+        return -EINVAL;
+
+    memcpy(path, arg + head, len - head);
+    path[len - head] = '\0';
 
     pthread_mutex_lock(&state_mutex);
     const int ret = xfer_canSend();
     pthread_mutex_unlock(&state_mutex);
 
-    return (ret < 0) ? ret : xfer_send(path, getLe32(arg), (uint32_t)getTick());
+    if (ret < 0)
+        return ret;
+
+    const uint32_t now = (uint32_t)getTick();
+    return share ? xfer_share(path, getLe32(arg), percent, now) :
+                   xfer_send(path, getLe32(arg), now);
 }
 
 static void status(uint8_t *resp, size_t *respLen)
@@ -101,7 +111,9 @@ int hostlink_xferCommand(const uint8_t *arg, const size_t len, uint8_t *resp,
     *respLen = 0;
     switch (arg[0]) {
         case HOSTLINK_XFER_SEND:
-            return send(arg + 1, len - 1);
+            return send(arg + 1, len - 1, false);
+        case HOSTLINK_XFER_SHARE:
+            return send(arg + 1, len - 1, true);
         case HOSTLINK_XFER_STATUS:
             status(resp, respLen);
             return 0;

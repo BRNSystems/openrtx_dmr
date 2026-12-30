@@ -399,3 +399,90 @@ TEST_CASE("Transfer: a receive that stalls is dropped", "[xfer]")
     xfer_dismiss();
     xfer_poll(20 + FILEXFER_IDLE_TIMEOUT_MS, false);
 }
+
+/// The packets of a file sent to a talkgroup by the session.
+static std::vector<dmrDataPacket> shared(const char *path, uint32_t &now)
+{
+    std::vector<dmrDataPacket> all;
+    REQUIRE(xfer_share(path, 91, 50, now) == 0);
+    REQUIRE(xfer_share(path, 91, 50, now) == -EBUSY);
+    xferStatus st;
+    do {
+        now += 100;
+        xfer_poll(now, false);
+        dmrDataPacket pkt = {};
+        if (xfer_takeTx(&pkt)) {
+            REQUIRE(pkt.dst == 91);
+            REQUIRE(pkt.group);
+            pkt.src = PEER;
+            all.push_back(pkt);
+        }
+        xfer_status(&st);
+    } while (st.state == FILEXFER_ACTIVE);
+    REQUIRE(st.state == FILEXFER_DONE);
+    REQUIRE(st.group);
+    REQUIRE(st.chunk == st.count);
+    REQUIRE(st.count == all.size());
+    xfer_dismiss();
+    return all;
+}
+
+TEST_CASE("Transfer: a file for a talkgroup, some packets lost", "[xfer]")
+{
+    freshVolume();
+    const std::vector<uint8_t> body = pattern(6000);
+    writeFile("/photo.bin", body);
+    uint32_t now = 1000;
+    const std::vector<dmrDataPacket> packets = shared("/photo.bin", now);
+
+    // As a radio of its own, on the same volume
+    dmrDataPacket none;
+    xferStatus st;
+    SECTION("received without an answer")
+    {
+        xfer_poll(now, true);
+        for (size_t i = 0; i < packets.size(); i++) {
+            if ((i % 4) == 1)
+                continue;
+            xfer_rxPacket(&packets[i], OWN);
+            xfer_poll(++now, true);
+            REQUIRE_FALSE(xfer_takeTx(&none));
+        }
+        xfer_status(&st);
+        REQUIRE(st.state == FILEXFER_DONE);
+        REQUIRE(st.direction == XFER_RECEIVE);
+        REQUIRE(st.group);
+        REQUIRE(st.peer == PEER);
+        REQUIRE(std::string(st.name) == "photo.bin");
+        REQUIRE(st.generation > 0);
+        REQUIRE(readFile("/inbox/photo.bin") == body);
+        REQUIRE_FALSE(exists("/inbox/photo-1.bin"));
+    }
+    SECTION("cancelled")
+    {
+        xfer_poll(now, true);
+        for (size_t i = 0; i < 26; i++) {
+            xfer_rxPacket(&packets[i], OWN);
+            xfer_poll(++now, true);
+        }
+        xfer_status(&st);
+        REQUIRE(st.state == FILEXFER_ACTIVE);
+        REQUIRE(exists("/inbox/photo.bin.part"));
+        REQUIRE(xfer_send("/photo.bin", PEER, now) == -EBUSY);
+        xfer_cancel();
+        xfer_poll(++now, true);
+        xfer_status(&st);
+        REQUIRE(st.error == -ECANCELED);
+        REQUIRE_FALSE(exists("/inbox/photo.bin.part"));
+    }
+    SECTION("ignored while receiving is off")
+    {
+        for (const dmrDataPacket &pkt : packets) {
+            xfer_rxPacket(&pkt, OWN);
+            xfer_poll(++now, false);
+        }
+        REQUIRE_FALSE(exists("/inbox"));
+    }
+    xfer_dismiss();
+    xfer_poll(++now, false);
+}

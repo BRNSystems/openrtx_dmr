@@ -50,6 +50,8 @@ struct xferStatus {
     uint8_t state;                    ///< enum filexferState.
     uint8_t direction;                ///< enum xferDirection.
     uint8_t retries;                  ///< Times the chunk was sent again.
+    bool group;                       ///< For many radios; sent: peer is a
+                                      ///< talkgroup.
     char name[FILEXFER_NAME_MAX + 1]; ///< File sent, or received as.
 };
 
@@ -64,6 +66,19 @@ struct xferStatus {
  * FILEXFER_SIZE_MAX, -EINVAL, -ENOMEM or another file system error.
  */
 int xfer_send(const char *path, const uint32_t dst, const uint32_t now);
+
+/**
+ * As xfer_send(), to all radios of a talkgroup, which do not answer: spare
+ * pieces replace what they miss.
+ *
+ * @param path: file to send, absolute.
+ * @param group: talkgroup.
+ * @param percent: spare pieces for each 100, 1 to 100.
+ * @param now: time in ms.
+ * @return as xfer_send().
+ */
+int xfer_share(const char *path, const uint32_t group, const uint8_t percent,
+               const uint32_t now);
 
 /**
  * Whether this radio may start a send now: on a TX-enabled DMR or M17

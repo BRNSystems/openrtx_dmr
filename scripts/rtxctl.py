@@ -1528,14 +1528,18 @@ def cmd_file_recv(link: Link, args) -> None:
 
 # -- the radio's own transfer (it sends files from, and into, its file system)
 
-XFER_SEND, XFER_STATUS, XFER_CANCEL, XFER_ZONE_OUT, XFER_ZONE_IN = range(5)
+XFER_SEND, XFER_STATUS, XFER_CANCEL, XFER_ZONE_OUT, XFER_ZONE_IN, \
+    XFER_SHARE = range(6)
 XFER_STATES = ["idle", "active", "done", "failed"]
 
 
 def cmd_xfer_send(link: Link, args) -> None:
-    link.command(CMD_XFER, bytes([XFER_SEND]) + struct.pack("<I", args.dst)
-                 + args.path.encode())
-    print(f"sending {args.path} to {args.dst}")
+    if args.group:
+        head = struct.pack("<BIB", XFER_SHARE, args.dst, args.spare)
+    else:
+        head = struct.pack("<BI", XFER_SEND, args.dst)
+    link.command(CMD_XFER, head + args.path.encode())
+    print(f"sending {args.path} to {'TG ' if args.group else ''}{args.dst}")
     if not args.wait:
         return
     while True:
@@ -4651,6 +4655,10 @@ def build_parser() -> argparse.ArgumentParser:
                        "file system to another radio (it transmits)")
     p.add_argument("dst", type=int, help="DMR ID of the receiving radio")
     p.add_argument("path", help="file on the radio, e.g. /share/Zone.zone.csv")
+    p.add_argument("--group", action="store_true",
+                   help="dst is a talkgroup: to all its radios, none answers")
+    p.add_argument("--spare", type=int, default=50, metavar="PERCENT",
+                   help="with --group: how much more to send, 1 to 100")
     p.add_argument("--wait", action="store_true", help="wait for the end")
     p.set_defaults(func=cmd_xfer_send)
 

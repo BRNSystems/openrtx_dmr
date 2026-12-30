@@ -90,6 +90,33 @@ Not decided, so settings or notes: the chunk size and timeout are constants
 (verify on the radio: a 240 byte chunk is about 23 bursts, 1.4 s on air);
 confirmed data (ETSI 102 361-1 selective retransmission) is not used.
 
+### Files for many radios
+
+- Files > a file > **Send to group (TX)**: type the talkgroup, confirm. All
+  radios in reach with `file_rx` on save the file, on a DMR or M17 channel.
+  None of them transmits, so none can ask for a lost packet: the sender adds
+  spare pieces. Setting `share_spare` (Settings > Radio > File transfer > Group
+  spare): 25, 50 (default) or 100 % more, at least two for each block.
+- Host link: operation 5 of `HOSTLINK_CMD_XFER`: talkgroup (4), percent (1),
+  path; `rtxctl.py xfer-send 91 PATH --group --spare 50`.
+- What is sent: size (4), CRC-32 of the file (4), length of the name (1), the
+  name, then the file, all cut in pieces of 240 bytes, zeros after the end. 16
+  pieces are a block, the last block has the rest. The name is protected as the
+  file is; there is no start packet to miss.
+- Packets are those above with type 3 to a talkgroup. The count is that of the
+  pieces without spare ones; the chunk field is block * 32 + piece, spare
+  pieces from 16 on.
+- Spare piece S is the sum over the pieces I of the block of piece I times
+  1 / ((16 + S) xor I), in GF(256) with the polynomial 0x11D: a Cauchy matrix.
+  Any pieces, as many as the block has, give the block back.
+- The receiver holds one block, 3840 bytes on the heap from the first packet
+  until `file_rx` is off. It gives up when a packet of a later block comes
+  before the block is whole, and after 60 s without a packet. A radio switched
+  on after the first block gets nothing of that transmission.
+- A long fade can take more than the spare pieces of a block: blocks are sent
+  one after the other, not mixed.
+- With the fast formats of M17 several pieces go in one transmission.
+
 ### Zone share
 
 - Export: `<zone>.zone.csv`: a first line `#zone,<name>`, then the
@@ -109,6 +136,8 @@ confirmed data (ETSI 102 361-1 selective retransmission) is not used.
 - `protocols/data/filexfer.h`: `struct filexferTx`, `struct filexferRx`,
   the chunk codec, the I/O table (`struct filexferIo`: read for the
   sender; open, write, close for the receiver).
+- `protocols/data/fileshare.h`: both sides of a file for many;
+  `core/erasure.h`: the spare pieces.
 - `core/xfer.h`: the session between the UI thread and the rtx thread:
   `xfer_send`, `xfer_cancel`, `xfer_poll`, `xfer_status`, and for the rtx
   thread `xfer_rxPacket`, `xfer_takeTx`, `xfer_txFailed`. Heap buffers are
@@ -139,6 +168,11 @@ Catch2: chunk codec and CRC, a loopback of a sender and a receiver engine
 with a lossy link (dropped, corrupted, duplicated packets) over memory
 files; the session loopback over the real emulated file system; zone share
 export and import; the CRC-32 vector.
+
+Files for many: any mix of pieces and spare ones, random and damaged packets
+with the address sanitizer, the session with a quarter of the packets lost. Two
+emulators, M17 5x, 6000 bytes, 50 %: 9.4 s of signal, whole with 17 of its
+40 ms slots damaged. Not tested on the air.
 
 ## Isolation
 

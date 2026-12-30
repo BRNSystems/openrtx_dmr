@@ -111,7 +111,9 @@ void _ui_drawXfer(void)
                     theme_color(THEME_TEXT), _ui_lineWidth(), "%s", st.name);
     gfx_print(layout.line2_pos, layout.menu_font, TEXT_ALIGN_CENTER,
               theme_color(THEME_TEXT), "%s %lu",
-              (st.direction == XFER_SEND) ? "to" : "from",
+              (st.direction == XFER_RECEIVE) ? "from" :
+              st.group                       ? "to TG" :
+                                               "to",
               (unsigned long)st.peer);
 
     if (st.state == FILEXFER_FAILED) {
@@ -131,9 +133,15 @@ void _ui_drawXfer(void)
         if (fill > 0)
             gfx_drawRect(bar, (uint16_t)fill, BAR_HEIGHT,
                          theme_color(THEME_GOOD), true);
-        gfx_print(layout.line4_pos, layout.menu_font, TEXT_ALIGN_CENTER,
-                  theme_color(THEME_TEXT), "%u/%u  retries %u",
-                  (unsigned)done, (unsigned)st.count, (unsigned)st.retries);
+        if (st.group)
+            gfx_print(layout.line4_pos, layout.menu_font, TEXT_ALIGN_CENTER,
+                      theme_color(THEME_TEXT), "%u/%u", (unsigned)done,
+                      (unsigned)st.count);
+        else
+            gfx_print(layout.line4_pos, layout.menu_font, TEXT_ALIGN_CENTER,
+                      theme_color(THEME_TEXT), "%u/%u  retries %u",
+                      (unsigned)done, (unsigned)st.count,
+                      (unsigned)st.retries);
     }
 
     gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,

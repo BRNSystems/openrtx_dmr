@@ -343,6 +343,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_MESH_TTL] = NUM("mesh_ttl", 1, MESH_TTL_MAX),
     [SETTING_AUDIO_RATE] = NUM("audio_rate", 0, AUDIO_RATES_OFFERED - 1),
     [SETTING_FILE_RX] = FLAG("file_rx"),
+    [SETTING_SHARE_SPARE] = NUM("share_spare", 0, SHARE_SPARE_NUM - 1),
     [SETTING_PTT_TEXT] = NUM("ptt_text", 0, PTT_TEXT_MODES - 1),
     [SETTING_SSTV_TX_MODE] = NUM("sstv_tx_mode", 0, SSTV_MODES - 1),
     [SETTING_REC_WAV_FORMAT] = NUM("rec_wav_format", 0, REC_WAV_FORMATS - 1),
@@ -836,6 +837,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->audioRate;
         case SETTING_FILE_RX:
             return s->fileRx;
+        case SETTING_SHARE_SPARE:
+            return s->shareSpare;
         case SETTING_PTT_TEXT:
             return s->pttText;
         case SETTING_SSTV_TX_MODE:
@@ -1384,6 +1387,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_FILE_RX:
             s->fileRx = v;
+            break;
+        case SETTING_SHARE_SPARE:
+            s->shareSpare = v;
             break;
         case SETTING_PTT_TEXT:
             s->pttText = v;
