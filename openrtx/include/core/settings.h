@@ -324,7 +324,8 @@ typedef struct
             _reservedTh1   : 5;
     uint8_t themeCustom[THEME_ROLES];    // enum themePalette, by role
     uint8_t kissTx         : 1,          // APRS: transmit the PC's KISS frames
-            _reservedKs1   : 7;
+            kissSerial     : 1,          // KISS on the USB serial port itself
+            _reservedKs1   : 6;
     uint8_t dmrAliasTx       : 1,        // Send the callsign as talker alias
             dmrRadioCheckReply : 1,      // Answer a radio check
             dmrCallAlertAck  : 1,        // Acknowledge a call alert
