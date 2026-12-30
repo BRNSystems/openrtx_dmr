@@ -45,6 +45,7 @@ enum selcallWhen {
     SELCALL_AT_PRESS   = 0, ///< At PTT press, before the microphone.
     SELCALL_AT_RELEASE = 1, ///< At PTT release, before the roger beep.
     SELCALL_AT_BOTH    = 2, ///< At press and at release.
+    SELCALL_AT_NEVER   = 3, ///< Not sent: the standard is for receiving.
 };
 // clang-format on
 

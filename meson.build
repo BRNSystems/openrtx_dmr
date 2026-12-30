@@ -56,6 +56,8 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/tone_search.c',
                'openrtx/src/core/tx_timer.c',
                'openrtx/src/core/roger_beep.c',
+               'openrtx/src/core/SelcallDecoder.cpp',
+               'openrtx/src/core/fm_rxid.cpp',
                'openrtx/src/core/selcall.c',
                'openrtx/src/core/rssi.c',
                'openrtx/src/core/scope.c',
@@ -1948,6 +1950,13 @@ usb_sound_no_memory_test = executable('usb_sound_no_memory_test',
   sources : unit_test_src + ['tests/unit/usb_sound_no_memory.cpp'],
   kwargs  : unit_test_opts)
 
+fm_rxid_test = executable('fm_rxid_test',
+                          sources : ['openrtx/src/core/selcall.c',
+                                     'openrtx/src/core/SelcallDecoder.cpp',
+                                     'openrtx/src/core/fm_rxid.cpp',
+                                     'tests/unit/fm_rxid.cpp'],
+                          kwargs  : unit_test_opts)
+
 dmr_udp_test = executable('dmr_udp_test',
                           sources : ['openrtx/src/protocols/data/dmr_udp.c',
                                      'tests/unit/dmr_udp.cpp'],
@@ -2316,6 +2325,7 @@ test('Network Card Test', netcard_test)
 test('Network Bridge Test', netbridge_test)
 test('DMR UDP headers', dmr_udp_test)
 test('Selcall Decoder', selcall_decoder_test)
+test('FM Caller ID', fm_rxid_test)
 test('USB Sound Without Memory', usb_sound_no_memory_test)
 test('Settings Table Test', settings_table_test)
 test('Theme Test', theme_test)
