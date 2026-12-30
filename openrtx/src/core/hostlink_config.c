@@ -65,6 +65,23 @@ static int reload(uint8_t *resp, size_t *respLen)
     return 0;
 }
 
+static int save(uint8_t *resp, size_t *respLen)
+{
+    channel_t vfo;
+
+    pthread_mutex_lock(&state_mutex);
+    ui_hostVfoGet(false, &vfo);
+    const bool pending = state_settingsPending(&vfo);
+    pthread_mutex_unlock(&state_mutex);
+
+    resp[0] = pending;
+    *respLen = 1;
+    if (pending && !ui_pushEvent(EVENT_HOST, HOST_EVENT(HOST_EVENT_SAVE, 0)))
+        return -EBUSY;
+
+    return 0;
+}
+
 int hostlink_configCommand(const uint8_t *arg, const size_t len, uint8_t *resp,
                            size_t *respLen)
 {
@@ -79,6 +96,8 @@ int hostlink_configCommand(const uint8_t *arg, const size_t len, uint8_t *resp,
             return (len == 1) ? codeplugCsv_export() : -EINVAL;
         case HOSTLINK_CONFIG_IMPORT:
             return (len == 2) ? import(arg[1], resp, respLen) : -EINVAL;
+        case HOSTLINK_CONFIG_SAVE:
+            return (len == 1) ? save(resp, respLen) : -EINVAL;
         default:
             return -ENOTSUP;
     }

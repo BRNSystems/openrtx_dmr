@@ -24,6 +24,7 @@ enum hostlinkConfigOp {
     HOSTLINK_CONFIG_RELOAD = 0x00, ///< Read settings.ini again.
     HOSTLINK_CONFIG_EXPORT = 0x01, ///< Write the codeplug CSV files.
     HOSTLINK_CONFIG_IMPORT = 0x02, ///< Files (1), then read them back.
+    HOSTLINK_CONFIG_SAVE = 0x03,   ///< Write what changed to settings.ini.
 };
 // clang-format on
 
@@ -33,6 +34,9 @@ enum hostlinkConfigOp {
  * (2), lines skipped (2) and the number of the first skipped line (2), 0
  * for none. IMPORT takes the enum codeplugCsvFile bits of the files to
  * read and follows the csv_merge setting; EXPORT answers nothing.
+ * HOSTLINK_CONFIG_SAVE answers 1 while something is not saved yet, and has
+ * the UI thread save it: ask again until it answers 0. Without it a reload
+ * undoes what was changed in the seconds before.
  *
  * @param arg: command payload, the operation first.
  * @param len: bytes in arg.

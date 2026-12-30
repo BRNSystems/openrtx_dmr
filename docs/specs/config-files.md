@@ -124,6 +124,13 @@ Host link ops, added to the table above:
 |----|--------|----------|--------|
 | 1  | EXPORT | -        | - |
 | 2  | IMPORT | files: bit 0 contacts, 1 channels, 2 zones | applied u16, skipped u16, first skipped line u16 |
+| 3  | SAVE   | -        | u8: 1 while something is not saved yet |
 
 IMPORT is refused (-EBUSY) while transmitting. `rtxctl.py config export`
 and `config import [channels|contacts|zones ...]`.
+
+SAVE has the UI thread write the settings and the VFO at once; the PC asks
+until it answers 0. `config set`, `get` and `pull` do so before they read the
+file: it is otherwise some seconds behind, and `config set` then undid a
+change of the frequency, the mode or a menu made just before (found
+2026-12-30).
