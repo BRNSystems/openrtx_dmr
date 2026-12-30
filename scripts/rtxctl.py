@@ -254,6 +254,11 @@ AUDIO_SAMPLES = 160
 AUDIO_BYTES = 2 * AUDIO_SAMPLES
 PTT_KEEPALIVE_S = 1.0
 DMR_DATA_MTU = 500
+# enum hostlinkDataFlag
+DATA_GROUP = 0x01
+DATA_CONFIRMED = 0x02
+DATA_RATES = {"1/2": 0x00, "3/4": 0x04, "1": 0x08}
+DATA_RATE_MASK = 0x0C
 DMR_BLOCK_BYTES = 12
 MAX_BURSTS = 41
 NVM_READ_MAX = 512
@@ -384,6 +389,7 @@ STATUS_NAMES = {
     9: "file not open for that (EBADF)",
     11: "try again (EAGAIN)",
     12: "out of memory (ENOMEM)",
+    13: "refused by the other radio (EACCES)",
     16: "busy (EBUSY)",
     17: "file exists (EEXIST)",
     19: "no file system on the radio: rtxctl.py fs-format (ENODEV)",
@@ -396,7 +402,7 @@ STATUS_NAMES = {
     36: "name too long (ENAMETOOLONG)",
     39: "directory not empty (ENOTEMPTY)",
     95: "not supported (ENOTSUP)",
-    110: "repeater did not answer (ETIMEDOUT)",
+    110: "repeater or radio did not answer (ETIMEDOUT)",
     125: "canceled (ECANCELED)",
 }
 ENOENT = 2
@@ -700,11 +706,15 @@ class Link:
         return parse_status(self.command(CMD_STATUS))
 
     def send_dmr_data(self, dst: int, data: bytes, sap: int = SAP_IP,
-                      group: bool = False, timeout: float = 60) -> None:
-        """Send a DMR data packet and wait until it is on air."""
+                      group: bool = False, timeout: float = 60,
+                      confirmed: bool = False,
+                      rate: Optional[str] = None) -> None:
+        """Send a DMR data packet and wait until it is on air, or a confirmed
+        one until the other radio has it."""
         self.drain_tx_done()
+        flags = data_flags(group, confirmed, rate)
         self.command(CMD_SEND_DMR_DATA,
-                     struct.pack("<IBB", dst, sap, 1 if group else 0) + data)
+                     struct.pack("<IBB", dst, sap, flags) + data)
         self.wait_tx_done(timeout)
 
     def drain_tx_done(self) -> None:
@@ -781,6 +791,21 @@ def encode_scan_settings(s: dict) -> bytes:
 
 def mhz_to_hz(mhz: float) -> int:
     return round(mhz * 1e6)
+
+
+def data_flags(group: bool, confirmed: bool, rate: Optional[str]) -> int:
+    """Flags of a data packet to send. Without a rate, the one commercial
+    radios use: 3/4 for confirmed data, 1/2 for the rest."""
+    if rate is None:
+        rate = "3/4" if confirmed else "1/2"
+    return (DATA_GROUP if group else 0) \
+        | (DATA_CONFIRMED if confirmed else 0) | DATA_RATES[rate]
+
+
+def data_flags_text(flags: int) -> str:
+    rates = {value: name for name, value in DATA_RATES.items()}
+    text = f"rate {rates.get(flags & DATA_RATE_MASK, '?')}"
+    return text + (", confirmed" if flags & DATA_CONFIRMED else "")
 
 
 def decode_data_event(payload: bytes) -> tuple[int, int, int, bool, bytes]:
@@ -1090,12 +1115,24 @@ def read_payload(args) -> bytes:
     return sys.stdin.buffer.read()
 
 
+def add_data_options(p) -> None:
+    p.add_argument("--confirmed", action="store_true",
+                   help="the other radio answers, and the packet is sent "
+                   "again until it has it (its setting dmr_data_ack)")
+    p.add_argument("--rate", choices=list(DATA_RATES),
+                   help="rate of the blocks: 3/4 for confirmed data, else "
+                   "1/2; 1 has no error correction")
+
+
 def cmd_send_data(link: Link, args) -> None:
     data = read_payload(args)
     if not 0 < len(data) <= DMR_DATA_MTU:
         raise LinkError(f"packets are 1 to {DMR_DATA_MTU} bytes")
-    link.send_dmr_data(args.dst, data, args.sap, args.group)
-    print(f"sent {len(data)} bytes")
+    if args.group and args.confirmed:
+        raise LinkError("a talkgroup cannot confirm a packet")
+    link.send_dmr_data(args.dst, data, args.sap, args.group,
+                       confirmed=args.confirmed, rate=args.rate)
+    print(f"{'delivered' if args.confirmed else 'sent'} {len(data)} bytes")
 
 
 def cmd_send_bursts(link: Link, args) -> None:
@@ -1210,6 +1247,7 @@ def print_event(event: Event, show_spy: bool) -> None:
         src, dst, sap, group, data = decode_data_event(event.payload)
         kind = "TG" if group else "ID"
         print(f"{now} DMR data {src} > {kind} {dst}, SAP {sap}, "
+              f"{data_flags_text(event.payload[9])}, "
               f"{len(data)} bytes: {data[:32].hex()}"
               f"{'...' if len(data) > 32 else ''}")
     elif event.type == EVT_SSTV:
@@ -1537,12 +1575,15 @@ class TunBridge:
     """
 
     def __init__(self, link, own: int, groups=(), rx_only: bool = False,
-                 wait: float = 10, size: int = 8) -> None:
+                 wait: float = 10, size: int = 8, confirmed: bool = False,
+                 rate: Optional[str] = None) -> None:
         self.link = link
         self.own = own
         self.groups = frozenset(groups)
         self.rx_only = rx_only
         self.wait = wait
+        self.confirmed = confirmed
+        self.rate = rate
         self.outgoing: queue.Queue[bytes] = queue.Queue(maxsize=size)
         self.sent = self.received = self.dropped = 0
 
@@ -1589,7 +1630,9 @@ class TunBridge:
         try:
             if self.wait > 0 and not self.channel_clear():
                 raise LinkError("channel busy, packet dropped")
-            self.link.send_dmr_data(dst, packet, SAP_IP, group)
+            self.link.send_dmr_data(dst, packet, SAP_IP, group,
+                                    confirmed=self.confirmed and not group,
+                                    rate=self.rate)
             self.sent += 1
         except LinkError as err:
             self.dropped += 1
@@ -1637,7 +1680,7 @@ def cmd_tun(link: Link, args) -> None:
                         "--rx-only or --wait 0")
 
     bridge = TunBridge(link, own, args.group, args.rx_only, args.wait,
-                       args.queue)
+                       args.queue, args.confirmed, args.rate)
     fd = open_tun(args.name, own)
     link.set_events(EVENTS_DMR_DATA)
 
@@ -4517,6 +4560,7 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("dst", type=int)
             p.add_argument("--sap", type=int, default=SAP_IP)
             p.add_argument("--group", action="store_true")
+            add_data_options(p)
         source = p.add_mutually_exclusive_group()
         source.add_argument("--hex")
         source.add_argument("--file")
@@ -4579,6 +4623,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--wait", type=float, default=10, metavar="S",
                    help="longest wait for a quiet channel, then the packet "
                    "is dropped; 0 sends at once")
+    add_data_options(p)
     p.set_defaults(func=cmd_tun)
 
     p = sub.add_parser("emulate", help="screen, keys and audio in a window")
