@@ -121,6 +121,26 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
       in the files
     - text gateway: a text received in one mode sent on in another
       (transmits by itself: off by default)
+10f. decoders for the devices heard on 136-174 and 400-480 MHz (user,
+    2026-12-31: "add as many protocols as you can not only for 433 but for all
+    devices that appear in the radio's freq band"). OOK mode only sends today.
+    Receive only, no reference code copied, formats from published
+    descriptions with the source named, one decoder per file with test
+    vectors; not in the RT-4D image:
+    - first measure on the radio: is on-off keying readable from the FM
+      discriminator (24 kHz samples: noise without a carrier, quiet with
+      one), from which pulse length on; how high the receive path reaches
+    - pulse reader (on-off times) and a list of what was heard: time, kind,
+      id, values, raw times of unknown ones
+    - fixed-code remotes, sockets, bells, door and motion contacts (the
+      kinds OOK mode sends today)
+    - weather and temperature sensors on 433.92 MHz
+    - FSK sensors and tyre sensors, as far as rate and bandwidth allow
+    - radiosondes 400-406 MHz (RS41, then others), pagers (POCSAG there;
+      FLEX), AIS, wireless M-Bus and others in the band, if the
+      receive path carries their rate
+    - rolling-code remotes and alarms: shown as heard with their kind only,
+      no replay
 10e. memory (docs/memory-use.md): 155 KB flash free, but 2.7 KB of the fast
     RAM; heap free 27 KB in DMR, 40 KB in M17, 70 KB in FM. New buffers on the heap only. RT-4D: 40
     bytes of flash free, shared code must not grow there.
