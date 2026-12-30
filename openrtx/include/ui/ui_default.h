@@ -1073,6 +1073,31 @@ void _ui_drawHeard(void);
  */
 void _ui_toolsRow(const point_t pos, const bool selected, const char *left,
                   const char *right);
+
+/**
+ * Open the diagnostics page of the Tools menu, ui_diag.c: memory, the last
+ * reset and crash, and the stacks (docs/specs/diagnostics.md).
+ *
+ * @return 0, or -ENOMEM.
+ */
+int _ui_diagEnter(void);
+
+/**
+ * Close it. Safe when closed.
+ */
+void _ui_diagExit(void);
+
+/**
+ * A key on the page: up and down scroll, Enter reads the values again.
+ *
+ * @return false when it is to be left.
+ */
+bool _ui_diagKey(const kbd_msg_t msg);
+
+/**
+ * Draw the page on a cleared screen.
+ */
+void _ui_drawDiag(void);
 #endif
 
 #ifdef CONFIG_GAMES
