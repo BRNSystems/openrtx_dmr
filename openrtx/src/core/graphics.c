@@ -466,7 +466,7 @@ uint8_t gfx_getFontHeight(fontSize_t size)
 uint16_t gfx_getTextWidth(fontSize_t size, const char *buf)
 {
     GFXfont f = fonts[size];
-    return get_line_size(f, buf, strlen(buf), CONFIG_SCREEN_WIDTH);
+    return get_line_size(f, buf, strlen(buf), UINT16_MAX);
 }
 
 size_t gfx_fitText(fontSize_t size, const char *buf, uint16_t maxWidth)
