@@ -72,6 +72,7 @@ enum hostlinkStatus {
     HOSTLINK_EBADF = 9,         ///< File not open for that.
     HOSTLINK_EAGAIN = 11,       ///< Try again.
     HOSTLINK_ENOMEM = 12,       ///< Out of memory.
+    HOSTLINK_EACCES = 13,       ///< Refused by the other radio.
     HOSTLINK_EBUSY = 16,        ///< Queue full, send again later.
     HOSTLINK_EEXIST = 17,       ///< The file exists.
     HOSTLINK_ENODEV = 19,       ///< No file system mounted.
@@ -84,7 +85,7 @@ enum hostlinkStatus {
     HOSTLINK_ENAMETOOLONG = 36, ///< File name too long.
     HOSTLINK_ENOTEMPTY = 39,    ///< Directory not empty.
     HOSTLINK_ENOTSUP = 95,      ///< Unknown command, or not on this radio.
-    HOSTLINK_ETIMEDOUT = 110,   ///< The repeater did not answer.
+    HOSTLINK_ETIMEDOUT = 110,   ///< The repeater or radio did not answer.
     HOSTLINK_ECANCELED = 125,   ///< The mode was left before sending.
 };
 
@@ -139,8 +140,9 @@ enum hostlinkCmd {
     /// M17 (destination ignored, text: callsign, null byte, message) in the
     /// M17 mode, then back.
     HOSTLINK_CMD_SEND_SMS = 0x10,
-    /// Destination (4), SAP (1), flags (1, bit 0: group), packet: sent as an
-    /// unconfirmed DMR data packet. Completion in HOSTLINK_EVT_DMR_TX_DONE.
+    /// Destination (4), SAP (1), flags (1, enum hostlinkDataFlag), packet:
+    /// sent as a DMR data packet. Completion in HOSTLINK_EVT_DMR_TX_DONE, for
+    /// a confirmed one when the other radio answered, or never did.
     HOSTLINK_CMD_SEND_DMR_DATA = 0x11,
     /// Burst payloads, 12 bytes each: a data header, then rate 1/2 blocks,
     /// sent as they are. Completion in HOSTLINK_EVT_DMR_TX_DONE.
@@ -392,14 +394,26 @@ enum hostlinkNvmFlag {
 };
 
 /**
+ * Flags of a DMR data packet, sent or received.
+ */
+enum hostlinkDataFlag {
+    HOSTLINK_DATA_GROUP = 0x01,     ///< The destination is a talkgroup.
+    HOSTLINK_DATA_CONFIRMED = 0x02, ///< Confirmed data, answered.
+    HOSTLINK_DATA_RATE_MASK = 0x0C, ///< Rate of the blocks: 0 is rate 1/2.
+    HOSTLINK_DATA_RATE34 = 0x04,    ///< Rate 3/4.
+    HOSTLINK_DATA_RATE1 = 0x08,     ///< Rate 1, without error correction.
+};
+
+/**
  * Events, from the radio.
  */
 enum hostlinkEvent {
     /// Transport (1), source (4), destination (4), text: any messenger
     /// transport. HOSTLINK_EVENTS_MESSAGES.
     HOSTLINK_EVT_MESSAGE = 0x40,
-    /// Source (4), destination (4), SAP (1), flags (1, bit 0: group), packet:
-    /// a DMR data packet received. HOSTLINK_EVENTS_DMR_DATA.
+    /// Source (4), destination (4), SAP (1), flags (1, enum
+    /// hostlinkDataFlag), packet: a DMR data packet received.
+    /// HOSTLINK_EVENTS_DMR_DATA.
     HOSTLINK_EVT_DMR_DATA = 0x41,
     /// Status (1): the data or bursts of the PC were sent (0), or not.
     HOSTLINK_EVT_DMR_TX_DONE = 0x42,
@@ -490,7 +504,7 @@ struct hostlinkSpy {
     uint8_t fid;                        ///< Feature set ID of the call.
     uint8_t info;                       ///< See enum hostlinkSpyField.
     uint8_t len;                        ///< Bytes in data.
-    uint8_t data[DMR_DATA_BLOCK_BYTES]; ///< Frame.
+    uint8_t data[DMR_DATA_BLOCK_MAX];   ///< Frame.
 };
 
 /**

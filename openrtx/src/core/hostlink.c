@@ -209,6 +209,9 @@ static uint8_t wireStatus(const int result)
         case ENOMEM:
             status = -HOSTLINK_ENOMEM;
             break;
+        case EACCES:
+            status = -HOSTLINK_EACCES;
+            break;
         case EBUSY:
             status = -HOSTLINK_EBUSY;
             break;
@@ -841,10 +844,27 @@ static int sendDmrSms(const uint8_t format, const uint32_t dst,
 }
 
 /*
+ * Rate of the data blocks in the flags of a packet, 0 if it is unknown.
+ */
+static uint8_t rateOfFlags(const uint8_t flags)
+{
+    switch (flags & HOSTLINK_DATA_RATE_MASK) {
+        case 0:
+            return DMR_DATA_RATE12;
+        case HOSTLINK_DATA_RATE34:
+            return DMR_DATA_RATE34;
+        case HOSTLINK_DATA_RATE1:
+            return DMR_DATA_RATE1;
+        default:
+            return 0;
+    }
+}
+
+/*
  * Queue a packet for the rtx thread, once the channel is in DMR or DMR2.
  */
 static int queueDmrTx(const uint8_t *data, const size_t len, const uint32_t dst,
-                      const uint8_t sap, const bool group, const bool raw)
+                      const uint8_t sap, const uint8_t flags, const bool raw)
 {
     if (rtx_isDmrMode(state.channel.mode) == false)
         return -EPERM;
@@ -858,7 +878,11 @@ static int queueDmrTx(const uint8_t *data, const size_t len, const uint32_t dst,
         hl->txPkt.len = len;
         hl->txPkt.dst = dst;
         hl->txPkt.sap = sap;
-        hl->txPkt.group = group;
+        hl->txPkt.group = (flags & HOSTLINK_DATA_GROUP) != 0;
+        hl->txPkt.format = (flags & HOSTLINK_DATA_CONFIRMED) ?
+                               DMR_DATA_CONFIRMED :
+                               DMR_DATA_UNCONFIRMED;
+        hl->txPkt.rate = rateOfFlags(flags);
         hl->txRaw = raw;
         hl->txPending = true;
     }
@@ -874,8 +898,13 @@ static int cmdSendDmrData(const uint8_t *arg, const size_t len)
     if ((dataLen == 0) || (dataLen > DMR_DATA_MTU))
         return -EINVAL;
 
-    return queueDmrTx(arg + 6, dataLen, getLe32(arg), arg[4],
-                      (arg[5] & 0x01) != 0, false);
+    // Nobody answers for a talkgroup
+    const uint8_t flags = arg[5];
+    const uint8_t both = HOSTLINK_DATA_GROUP | HOSTLINK_DATA_CONFIRMED;
+    if ((rateOfFlags(flags) == 0) || ((flags & both) == both))
+        return -EINVAL;
+
+    return queueDmrTx(arg + 6, dataLen, getLe32(arg), arg[4], flags, false);
 }
 
 static int cmdSendDmrBursts(const uint8_t *arg, const size_t len)
@@ -886,7 +915,7 @@ static int cmdSendDmrBursts(const uint8_t *arg, const size_t len)
         || (count > HOSTLINK_MAX_BURSTS))
         return -EINVAL;
 
-    return queueDmrTx(arg, len, 0, 0, false, true);
+    return queueDmrTx(arg, len, 0, 0, 0, true);
 }
 #endif
 
@@ -1710,6 +1739,23 @@ static void sendScanEvent(void)
         writeFrame(HEADER_BYTES + HOSTLINK_SCAN_STATUS_BYTES);
 }
 
+/*
+ * Flags of a received packet, enum hostlinkDataFlag.
+ */
+static uint8_t flagsOfPacket(const struct dmrDataPacket *pkt)
+{
+    uint8_t flags = pkt->group ? HOSTLINK_DATA_GROUP : 0;
+
+    if (pkt->format == DMR_DATA_CONFIRMED)
+        flags |= HOSTLINK_DATA_CONFIRMED;
+    if (pkt->rate == DMR_DATA_RATE34)
+        flags |= HOSTLINK_DATA_RATE34;
+    else if (pkt->rate == DMR_DATA_RATE1)
+        flags |= HOSTLINK_DATA_RATE1;
+
+    return flags;
+}
+
 static void sendDataEvents(void)
 {
     // Each event is built in hl->frame, out of the lock
@@ -1723,7 +1769,7 @@ static void sendDataEvents(void)
             putLe32(p, pkt->src);
             putLe32(p + 4, pkt->dst);
             p[8] = pkt->sap;
-            p[9] = pkt->group ? 0x01 : 0x00;
+            p[9] = flagsOfPacket(pkt);
             memcpy(p + 10, pkt->data, pkt->len);
             len = 10 + pkt->len;
             hl->rxPktRd = (hl->rxPktRd + 1) % RX_PACKETS;
