@@ -137,6 +137,10 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
     the microphone follows it with no gap or click, PTT again during the ID
     at release keeps the carrier. Measure the deviation of the ID (amplitude
     8000 is a guess) and of the voice after it.
+29. KISS serial On, APRS mode, Direwolf's `kissutil` or Xastir on
+    /dev/ttyACM0: stations heard on 144.800 MHz appear (no TX, KISS TX Off).
+    Then KISS TX On at lowest power on 433 MHz ISM with the USRP: a frame of
+    the program is decoded.
 
 ## C. Needs your hands or other equipment
 

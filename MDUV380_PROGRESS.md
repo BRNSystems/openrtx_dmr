@@ -12,6 +12,13 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-30 (KISS on the serial port):** `mduv3x0p` at 3e1043e5
+  (merged: kiss-serial), build_all: 14 targets OK, 127 tests OK; flashed,
+  nothing pushed. Sent and received in the emulator byte for byte; on the
+  radio frames are taken but not sent with KISS TX off, no crash. Not tried:
+  a real KISS program, the air. Next: item 9, large home screen and boot
+  screen with the callsign.
+
 - **Saved 2026-12-30 (RX audio bandwidth):** `mduv3x0p` at 7476240e (merged:
   rx-bandwidth, a script and docs only, so the radio keeps 1ccc8fd9).
   Item 7 is done. Next: item 8, raw KISS on the USB serial port.

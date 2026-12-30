@@ -6,13 +6,13 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # MD-UV390 Plus 10 W: what is done and what remains
 
-State of 2026-12-30, `mduv3x0p` at 7476240e (the radio runs
-1ccc8fd9; only a script and documents came after). Details of each item are in
+State of 2026-12-30, `mduv3x0p` at 3e1043e5, which the radio
+runs. Details of each item are in
 `MDUV380_PLAN.md`, the checks to run in `MDUV380_TESTS.md`.
 
 ## In short
 
-- The planned features are built up to item 7 of 12 in the plan's "Future"
+- The planned features are built up to item 8 of 12 in the plan's "Future"
   list, except the parrot repeater (needs your approval), a microphone VOX,
   FleetSync sending and importing the factory codeplug's scan lists.
 - The software builds for all 14 targets and its 127 tests pass. This firmware
@@ -20,7 +20,7 @@ State of 2026-12-30, `mduv3x0p` at 7476240e (the radio runs
 - **Most of what transmits, and most of what decodes a signal, has not been
   tried on the air.** Tests on the PC cannot replace that. It needs the USRP
   or a second radio.
-- Nothing has been pushed since 2026-12-25: 286 commits exist only on this PC.
+- Nothing has been pushed since 2026-12-25: 293 commits exist only on this PC.
 
 ## Done
 
@@ -31,6 +31,7 @@ working on the radio, without a signal on the air unless it says so.
 
 | What | Where | Checked |
 |---|---|---|
+| APRS programs (KISS) open the radio's serial port directly, `rtxctl` still works | Settings > APRS > KISS serial | PC: sent and received in the emulator; radio: runs, nothing sent |
 | Received audio measured: 300 to 3000 Hz, enough for 1200 baud data and voice | `docs/hardware-facts.md` | Radio, noise without a signal |
 | Send the own MDC1200 ID at PTT press, release or both (off by default) | Settings > Selcall | PC; an independent decoder reads it |
 | Show the MDC1200 or FleetSync ID of a caller | Selcall > Data IDs | PC; on the radio it runs without audio gaps |
@@ -72,11 +73,10 @@ watchdog.
 
 ### To build, in this order
 
-1. Raw KISS on the USB serial port, as an option (next).
-2. Themes: a large home screen, a boot screen with the callsign.
-3. Games: breakout, pong, pong between two radios.
-4. Bug hunt over the whole code.
-5. Later, no order: MMDVM hotspot, scrambler, QR code, audio spectrum,
+1. Themes (next): a large home screen, a boot screen with the callsign.
+2. Games: breakout, pong, pong between two radios.
+3. Bug hunt over the whole code.
+4. Later, no order: MMDVM hotspot, scrambler, QR code, audio spectrum,
    satellites, ALL mode, NXDN, P25, D-STAR, soft-modem RX filters, qdmr support.
 
 Small pieces left out so far:
@@ -118,7 +118,7 @@ Small pieces left out so far:
 3. Are other message screens still cluttered, such as the list of 13 modes
    after New Message?
 4. The parrot repeater transmits by itself: may it be built?
-5. Push of the 286 commits, when you want it. Before any pull request you have
+5. Push of the 293 commits, when you want it. Before any pull request you have
    to sign off the commits yourself.
 
 ### Tidying up

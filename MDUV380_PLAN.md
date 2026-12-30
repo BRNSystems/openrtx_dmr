@@ -10,7 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 2026-12-30: everything under Done is on the radio (1ccc8fd9).
+- flashed 2026-12-30: everything under Done is on the radio (3e1043e5).
   Tests waiting on the radio, USRP and equipment: MDUV380_TESTS.md.
   No branch waiting; single-threaded, no agents.
 - next: the Future list below, top to bottom
@@ -62,9 +62,9 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
      on-air test open (TESTS 28); sending FleetSync not built (no source
      for the command of a PTT ID)
    - RX audio bandwidth: done, 300 to 3000 Hz (docs/hardware-facts.md 3)
-8. (next) opt-in: raw KISS on the USB serial port (it takes the host link's
-   port; KISS already works through `rtxctl kiss`)
-9. themes (11) rest: large home screen, boot screen with callsign
+8. raw KISS on the USB serial port: done, beside the host link on the same
+   port; on-air test open (TESTS 29)
+9. (next) themes (11) rest: large home screen, boot screen with callsign
 10. games (12): breakout, pong; pong between two radios over a modem
     mode
 11. bug hunt over the whole tree
@@ -77,6 +77,9 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     inbox rows)
 
 ## Done (merged onto mduv3x0p)
+- kiss-serial: Settings > APRS > KISS serial, off by default: a KISS program
+  opens the radio's serial port itself, rtxctl still works on it
+- rx-bandwidth: received FM audio measured, 300 to 3000 Hz
 - msk-id-tx: the own MDC1200 ID at PTT press, release or both, off by default
 - msk-id: MDC1200 and FleetSync ID of the caller in FM, beside the 5-tone one
 - selcall-rx: 5-tone ID of the caller in FM on the main screen, in the log
