@@ -212,3 +212,35 @@ and 472 bytes, a file of 118 KB read over UDP in 4 s, Esc brings the serial
 port back and frees the memory; thread stack 268 bytes at most.
 
 **Not tested**: Windows and macOS; anything on the air.
+
+## Stage 4: compressed UDP/IP headers
+
+Source: ETSI TS 102 361-3 5.6 and 7.2, read through RadioFoundry
+`docs/spec/dmr-data.md` 11.1 (MIT, prose). SAP 3 instead of 4; the packet
+starts with this header in place of the 28 bytes of IPv4 and UDP:
+
+| Octets | Field |
+|---|---|
+| 0-1 | IPv4 identification |
+| 2 | networks of source (bits 7-4) and destination (3-0): 0 radio 12.N, 1 computer at a radio 13.N, 2 talkgroup 225.N |
+| 3 | source port identifier, bit 7 zero: 1 = 5016, 2 = 5017, 98 = 4007, 0 = in an own field |
+| 4 | the same for the destination port |
+| 5-8 | the ports that have no identifier, source first |
+
+The receiver rebuilds the rest: lengths, both checksums, TTL 64, no flags.
+Saves 19 to 23 bytes: one or two bursts of a rate 1/2 packet.
+
+* Reception: always, for the PC, messages and positions alike. An unknown
+  network, port identifier or opcode leaves the packet as it is.
+* Sending: only packets of the PC (`rtxctl.py tun`, `send-data` with SAP 4,
+  USB Network), by the setting `dmr_udp_compress` (Settings > DMR Extras >
+  UDP compress): Off (default), Auto (not the ports 4000-4099 of presence,
+  text and location servers, whose receivers may not know it), All.
+* A packet goes with full headers when they could not be rebuilt: IP options,
+  fragments, addresses other than 12.N of its two IDs, talkgroups, a UDP
+  length that differs. The don't-fragment flag, TTL and type of service are
+  lost in the others.
+
+`tests/unit/dmr_udp.cpp`: the header against the table, every length there
+and back, what must not be compressed, noise. **Not checked** against a
+packet of another make: no capture with such a header was at hand.
