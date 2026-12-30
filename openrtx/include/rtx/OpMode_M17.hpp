@@ -15,6 +15,7 @@
 #include "protocols/M17/FastCodec.hpp"
 #include "protocols/M17/FastShaper.hpp"
 #include "protocols/M17/PacketArq.hpp"
+#include "protocols/M17/SpeedControl.hpp"
 #include "protocols/M17/SmsPacket.hpp"
 #include "protocols/M17/Bert.hpp"
 #include "core/audio_path.h"
@@ -383,7 +384,10 @@ private:
         M17::PacketChunk chunk; ///< Frame received
         M17::ArqInfo answer;    ///< Answer to send
         long long answerAt;     ///< When it goes out
+        M17::SpeedControl control; ///< Speeds of the setting Auto
+        uint32_t dst;           ///< DMR ID the packet sent is for
         uint8_t speed;          ///< enum m17Speed of the packet sent
+        uint8_t total;          ///< Its frames
         bool receiving;         ///< The transmission heard is confirmed
     };
 
@@ -413,15 +417,35 @@ private:
     bool arqPoll(const rtxStatus_t *const status, const bool lock);
 
     /**
+     * Choose the speed of the packet about to be sent.
+     *
+     * @param setting: enum m17Speed.
+     * @return the speed.
+     */
+    uint8_t netSpeed(const uint8_t setting);
+
+    /**
+     * Handle the end of a confirmed packet. With the setting Auto one that
+     * failed is sent again at a slower speed.
+     *
+     * @param setting: enum m17Speed.
+     * @param result: 0 or a negative errno value.
+     */
+    void arqEnded(const uint8_t setting, const int result);
+
+    /**
      * Begin a transmission of the kind in arqTx.
      *
      * @param speed: enum m17Speed of its frames.
+     * @param automatic: chosen by netSpeed(), with the setting Auto.
      * @return the block for its link setup frame.
      */
-    const M17::ArqInfo &arqStart(const uint8_t speed);
+    const M17::ArqInfo &arqStart(const uint8_t speed,
+                                 const bool automatic);
 
     std::unique_ptr<ArqLink> arq;      ///< While enabled
     ArqTx arqTx;                       ///< Kind of the transmission
+    bool arqAgain;                     ///< A failed packet is sent slower
     #endif
     #ifdef CONFIG_M17_FAST
     /**
