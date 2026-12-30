@@ -26,6 +26,7 @@
 #include "interfaces/platform.h"
 #include "interfaces/radio.h"
 #include "protocols/data/dmr_arq.h"
+#include "protocols/data/dmr_udp.h"
 #include "protocols/data/sms_history.h"
 #include "rtx/OpMode_DMR.hpp"
 
@@ -652,4 +653,37 @@ TEST_CASE("DMR mode sends packets of the host link and the network card",
     }
 
     REQUIRE(hostResults.size() == 1);
+}
+
+TEST_CASE("DMR mode compresses UDP headers and expands them", "[dmr][opmode]")
+{
+    Radio radio;
+    struct dmrDataRx rx = {};
+    struct dmrDataPacket got;
+    struct dmrDataPacket full = {};
+    dmrUdp_wrap(&full, 40, OWN_ID, PEER_ID, 1000, 7);
+
+    // Off by default
+    for (uint8_t mode : { DMR_UDP_COMPRESS_OFF, DMR_UDP_COMPRESS_AUTO }) {
+        radio.status.dmrUdpCompress = mode;
+        hostPacket = full;
+        hostPacket.src = 0;
+        hostPending = true;
+        radio.run(2000);
+        REQUIRE(peerReceives(sent.back(), &rx, &got));
+        REQUIRE(got.sap == (mode ? DMR_SAP_UDP_IP_HC : DMR_SAP_IP));
+    }
+    REQUIRE(sent[1].blocks < sent[0].blocks);
+
+    // Received, the PC gets the full headers
+    dmrUdp_wrap(&full, 40, PEER_ID, OWN_ID, 1000, 7);
+    struct dmrDataPacket pkt = full;
+    REQUIRE(dmrUdp_compress(&pkt, DMR_UDP_COMPRESS_ALL));
+    uint8_t bursts[DMR_DATA_TX_BYTES];
+    const int blocks = dmrData_encode(&pkt, bursts);
+    radio.hear(bursts, blocks, pkt.rate);
+    REQUIRE(hostReceived.size() == 1);
+    REQUIRE(hostReceived[0].sap == DMR_SAP_IP);
+    REQUIRE(hostReceived[0].len == full.len);
+    REQUIRE(memcmp(hostReceived[0].data, full.data, full.len) == 0);
 }
