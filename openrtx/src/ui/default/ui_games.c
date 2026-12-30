@@ -971,7 +971,9 @@ static bool radioGame(const struct gameLinkStatus *link)
     size_t len;
     bool wake = false;
 
-    if (gameLink_take(data, &len)) {
+    const bool ready = (gm->play.kind != GAME_SNAKE)
+                    || duel_ready(&gm->play.u.duel);
+    if (ready && gameLink_take(data, &len)) {
         // Not at each turn of the ball or round of the snakes
         wake = (gm->play.kind != GAME_PONG) && (gm->play.kind != GAME_SNAKE);
         if (!theirMessage(data, len) && !gm->play.over) {
