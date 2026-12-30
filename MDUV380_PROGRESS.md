@@ -20,8 +20,12 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   1 dB for voice and packets; not measured on the air. The user approved the
   whole list of plan item 10c, parrot repeater and encryption included;
   encryption with a switch in the settings that turns it off at runtime.
-  Next: branch m17-arq (`protocols/M17/PacketArq`, its tests pass, not yet in
-  the operating mode), then automatic speed.
+  Then m17-arq: confirmed M17 packets, merged and flashed, `mduv3x0p` at
+  85b37035; build_all 14 targets OK, 139 tests OK; heap free 27 KB in DMR,
+  40 KB in M17 (docs/memory-use.md). Between two emulators, at normal speed, 2.6x and 5x, the answer
+  names exactly the damaged frames; the whole exchange with the frames sent
+  again ran only in the unit test. Helper: `build_logs/iparq.sh` (SP, LOSE).
+  Next: automatic speed.
 
 - **Saved 2026-12-30 (IP over M17, fast frames):** `mduv3x0p` at 7aabb2bc
   (merged: m17-ip, m17-fast), build_all: 14 targets OK, 138 tests OK, the new

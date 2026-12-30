@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # MD-UV390 Plus: tests waiting on the radio
 
 Compiled 2026-12-26 from `MDUV380_PLAN.md`, `MDUV380_PROGRESS.md` and the
-specs. The radio runs `mduv3x0p` cf751480. Tick an item off (or move it to
+specs. The radio runs `mduv3x0p` 85b37035. Tick an item off (or move it to
 the plan's Done entry) when it has been run; note the result next to it.
 
 Done today without TX: the Messages menu pages, Settings > FM > Roger beep
@@ -60,6 +60,13 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
     signal. Look at the eye of 9600 and 12000 symbols/s on the B210: do
     transmitter and discriminator pass them. Occupied width against 25 kHz.
     Then Preamble 80 and 40 ms at normal speed.
+17. Confirmed packets in M17: USB net TX
+    Confirmed on one radio, DMR Extras > Answer confirmed data on the other,
+    `rtxctl.py send-data --confirmed`. Is the answer heard, or does it come
+    before the sender listens again (100 ms)? At a weak signal: only the lost
+    frames are repeated (`m17_replay_tool -v` on a B210 recording).
+18. Weak M17 signals: lower the USRP's level step by step, count the voice
+    frames received; the simulation says about 1 dB better than 7aabb2bc.
 
 ## B. Radio only, no TX
 

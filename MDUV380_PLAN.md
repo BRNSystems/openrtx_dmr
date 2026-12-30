@@ -10,7 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 2026-12-30: everything under Done is on the radio (cf751480).
+- flashed 2026-12-30: everything under Done is on the radio (85b37035).
   Tests waiting on the radio, USRP and equipment: MDUV380_TESTS.md.
   No branch waiting; single-threaded, no agents.
 - next: the Future list below, top to bottom
@@ -80,10 +80,14 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     by default; TX rules unchanged. After the bug hunt, in this order:
     1. done 2026-12-30: each bit weighed by how sure it is, in M17 voice,
        link setup, packets and BERT: about 1 dB, simulated
-    2. M17 data: resend only lost frames (begun, branch m17-arq); automatic speed; smaller IP
-       headers and compressed texts and files; less listening before TX;
-       one file to many radios with spare data; more deviation (measure
-       first)
+    2. M17 data:
+       - done 2026-12-30 (m17-arq): confirmed packets,
+         only lost frames are sent again (docs/specs/ip-over-m17.md)
+       - next: automatic speed from the answers; several confirmed packets
+         in one transmission (now each waits for its answer)
+       - then smaller IP headers, compressed texts and files, less listening
+         before TX, one file to many radios with spare data, more deviation
+         (measure first)
     3. everyday: automatic key lock, microphone VOX, nearest repeater by
        GPS, diagnostics page, satellite passes
     4. radar view of APRS positions, voice mail for missed calls, remote
@@ -94,6 +98,24 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
        countries forbid it on amateur bands
        With a switch in the radio's settings that turns all of it off at
        runtime (user, 2026-12-30); off is the default
+10d. new ideas of 2026-12-30, offered to the user, NOT decided. None is in
+    the tree or in the survey. Sizes are guesses:
+    - weather balloons (radiosonde RS41, 400-406 MHz): position, height and
+      the way there by GPS; 4800 baud like M17, receive only
+    - APRS with error correction (FX.25, then IL2P): weak packets decode, old
+      receivers still read FX.25
+    - weather alerts of the US and Canada (SAME, 162 MHz), receive only
+    - ships (AIS, 162 MHz, 9600 baud): needs the receive path above 3 kHz,
+      not measured; so does 9600 baud packet (G3RUH)
+    - time server (NTP) on USB Network, from the GPS clock
+    - Morse trainer: hear and type letters
+    - one-time codes (TOTP) by the GPS clock; the keys would lie unprotected
+      in the files
+    - text gateway: a text received in one mode sent on in another
+      (transmits by itself: off by default)
+10e. memory (docs/memory-use.md): 155 KB flash free, but 2.7 KB of the fast
+    RAM; heap free 27 KB in DMR, 40 KB in M17, 70 KB in FM. New buffers on the heap only. RT-4D: 40
+    bytes of flash free, shared code must not grow there.
 11. bug hunt over the whole tree; known:
     - fixed 2026-12-30: `rtxctl config set` right after a mode, frequency or
       menu change undid it (settings.ini was behind; saved first now)
@@ -125,8 +147,7 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     - rigctld as a PC script over the host link
     - to check on the radio first: 6.25 kHz FM, receiving past the band
       edges, power-off after idle, power-on only with a key held
-    - ask first: message encryption (library or own code; not allowed on
-      amateur bands in most countries)
+    - message encryption: approved, see 10c
 12. later, no order: ALL mode, MMDVM hotspot, scrambler, QR code, audio
     FFT, satellites, NXDN, P25 (needs an IMBE decoder: ask first),
     D-STAR (analog path only), DMRA AES-256 (legal question), soft-modem
