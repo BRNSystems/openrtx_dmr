@@ -1925,6 +1925,15 @@ hostlink_cps_test = executable('hostlink_cps_test',
                                sources : unit_test_src + ['tests/unit/hostlink_cps.cpp'],
                                kwargs  : unit_test_opts)
 
+ncm_test = executable('ncm_test',
+                      sources : ['openrtx/src/core/ncm.c', 'tests/unit/ncm.cpp'],
+                      kwargs  : unit_test_opts)
+
+netcard_test = executable('netcard_test',
+                          sources : ['openrtx/src/core/netcard.c',
+                                     'tests/unit/netcard.cpp'],
+                          kwargs  : unit_test_opts)
+
 mtp_test = executable('mtp_test',
                       sources : unit_test_src + ['tests/unit/mtp.cpp'],
                       kwargs  : unit_test_opts)
@@ -2276,6 +2285,8 @@ test('Host Link FS Test', hostlink_fs_test)
 test('Codeplug File Test', cps_fs_test)
 test('Host Link Codeplug Test', hostlink_cps_test)
 test('MTP Test', mtp_test)
+test('NCM Test', ncm_test)
+test('Network Card Test', netcard_test)
 test('Settings Table Test', settings_table_test)
 test('Theme Test', theme_test)
 test('Audio Rate Test', audio_rate_test)
