@@ -12,6 +12,15 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-30 (network tools, Snake and Blocks by radio):**
+  `mduv3x0p` at 42e81772 (merged: net-tools, games-versus), build_all: 14
+  targets OK, 137 tests OK, the new ones also with the address sanitizer;
+  flashed, voice words uploaded, no crash, nothing pushed. Tested between
+  processes, with lost packets for Snake; seen in emulator screenshots. Not
+  tested: anything between two radios on the air, Ping and the new game
+  screens on the radio itself. `rtxctl.py dfu` before
+  `build_flash_mduv3x0.sh`, else it finds no radio. Next: bug hunt (item 11).
+
 - **Saved 2026-12-30 (games):** `mduv3x0p` at ab24e97b (merged: games),
   build_all: 14 targets OK, 136 tests OK, the new ones also with the address
   sanitizer; flashed, new voice words uploaded, nothing pushed. Between two

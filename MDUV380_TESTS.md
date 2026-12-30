@@ -47,6 +47,10 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
     433 MHz ISM channel, lowest power: chess and pong in APRS, M17 and DMR
     (needs a DMR ID). With the USRP alone: the invitation decodes in APRS and
     M17. Leaving a game ends the transmissions of both.
+    Also: Snake (do both radios show the same after each round, how long is
+    "Wait") and Blocks (rows arrive, the winner is told).
+    Tools > Ping (DMR) to a radio with DMR Extras > Answer pings, or to a PC
+    with `rtxctl.py tun`; Packets heard on a third radio.
 14. M17 mesh message: received by a second radio (it went to INVALID before
     ab24e97b). A file sent from the Files screen in DMR.
 

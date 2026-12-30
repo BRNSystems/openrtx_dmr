@@ -31,7 +31,8 @@ working on the radio, without a signal on the air unless it says so.
 
 | What | Where | Checked |
 |---|---|---|
-| Eight games: Breakout, Pong, Blocks (falling pieces), Snake, 2048, Mines, Chess, Four in a row. All also against another radio over APRS, M17 or DMR (off by default) | Menu > Games | PC: whole games between two simulated radios; radio: chess against the computer |
+| Ping another station by DMR data, and a list of the data packets heard | Menu > Tools |
+| Eight games: Breakout, Pong, Blocks (falling pieces), Snake, 2048, Mines, Chess, Four in a row. All also against another radio over APRS, M17 or DMR (off by default); Snake then has both snakes on one field, Blocks sends cleared rows to the other | Menu > Games | PC: whole games between two simulated radios; radio: chess against the computer |
 | Main screen with a large frequency or channel name; callsign at power-on (both off by default) | Settings > Display | Emulator; radio: large frequency |
 | APRS programs (KISS) open the radio's serial port directly, `rtxctl` still works | Settings > APRS > KISS serial | PC: sent and received in the emulator; radio: runs, nothing sent |
 | Received audio measured: 300 to 3000 Hz, enough for 1200 baud data and voice | `docs/hardware-facts.md` | Radio, noise without a signal |
@@ -77,16 +78,14 @@ watchdog.
 
 ### To build, in this order
 
-1. Network tools on the radio (next): ping another station over DMR data, with
-   keypad and display.
-2. Bug hunt over the whole code. Known already: `rtxctl config set` right
+1. Bug hunt over the whole code. Known already: `rtxctl config set` right
    after a mode change undoes the change.
-3. Items of the feature survey that were left out of the plan until now (item
+2. Items of the feature survey that were left out of the plan until now (item
    11b there): squelch and step on the F1 key, automatic key lock, APRS message
    acknowledgements and a beacon frequency, microphone VOX, frequency trim, a
    diagnostics page, average level per over, APRS radar and satellite sky plot,
    nearest DMR repeater by GPS, OOK recording, and others.
-4. Later, no order: MMDVM hotspot, scrambler, QR code, audio spectrum,
+3. Later, no order: MMDVM hotspot, scrambler, QR code, audio spectrum,
    satellites, ALL mode, NXDN, P25, D-STAR, soft-modem RX filters, qdmr support.
 
 Small pieces left out so far:
@@ -122,14 +121,14 @@ Small pieces left out so far:
 
 ### Waiting on you
 
-1. The USRP or a second radio connected, for the tests on the air. A DMR ID
+4. The USRP or a second radio connected, for the tests on the air. A DMR ID
    must be set too; the radio has none.
-2. Volume knob: is it loud right after silence, then quieter as you turn up?
+5. Volume knob: is it loud right after silence, then quieter as you turn up?
    If so, the gain is encoded wrongly and I fix it.
-3. Are other message screens still cluttered, such as the list of 13 modes
+6. Are other message screens still cluttered, such as the list of 13 modes
    after New Message?
-4. The parrot repeater transmits by itself: may it be built?
-5. Push of the 310 commits, when you want it. Before any pull request you have
+7. The parrot repeater transmits by itself: may it be built?
+8. Push of the 310 commits, when you want it. Before any pull request you have
    to sign off the commits yourself.
 
 ### Tidying up

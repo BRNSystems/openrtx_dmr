@@ -10,7 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 2026-12-30: everything under Done is on the radio (ab24e97b).
+- flashed 2026-12-30: everything under Done is on the radio (42e81772).
   Tests waiting on the radio, USRP and equipment: MDUV380_TESTS.md.
   No branch waiting; single-threaded, no agents.
 - next: the Future list below, top to bottom
@@ -67,9 +67,8 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
 9. themes (11) rest: done, large home screen and boot screen
 10. games (12): done, eight of them, all also between two radios over APRS,
     M17 or DMR; on-air test open (TESTS A13, B31)
-    - (next) network tools on the radio, by keypad and display (user,
-      2026-12-30): ICMP echo over IP over DMR, in the Tools menu; answering
-      pings transmits unattended, so a setting, off by default
+    - done 2026-12-30: network tools (net-tools), Snake and Blocks as real
+      games between two radios (games-versus), on the user's word
 11. bug hunt over the whole tree; known:
     - `rtxctl config set` (or a reload of settings.ini) right after a mode or
       frequency change undoes it: the file also holds the VFO, as it was at
@@ -106,6 +105,11 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     inbox rows)
 
 ## Done (merged onto mduv3x0p)
+- net-tools: Tools > Ping (DMR) and Packets heard (DMR); DMR Extras > Answer
+  pings (dmr_ping_reply, off by default). Spec docs/specs/net-tools.md
+- games-versus: by radio, Snake is two snakes on one field after the same
+  food (rounds of 8 cells), in Blocks cleared rows come up on the other's
+  field. Gameplay and the course between radios in docs/specs/games.md
 - games: Menu > Games: Breakout, Pong, Blocks, Snake, 2048, Mines, Chess,
   Four in a row; alone, two players here (board games) or with another radio
   (setting games_radio, off by default). Fixed on the way: M17 mesh frames
