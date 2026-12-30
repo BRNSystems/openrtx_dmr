@@ -873,14 +873,15 @@ static const struct settingHelp help[SETTING_COUNT] = {
                              "What USB Network sends from the PC to other "
                              "radios, in a DMR or M17 channel: nothing, "
                              "packets sent once, or confirmed ones, which "
-                             "are repeated until the other radio answers; "
-                             "M17 sends once. Off by default.",
+                             "are repeated until the other radio answers. "
+                             "Off by default.",
                              "Off|On|Confirmed"),
     [SETTING_DMR_UDP_COMPRESS] = H(DX "UDP compress",
                                    "Shorter headers for the UDP packets a PC "
                                    "sends to other radios, one or two bursts "
                                    "less each. Auto leaves the ports of text "
-                                   "and location services alone. The other "
+                                   "and location services alone. In M17 the "
+                                   "contents get shorter too. The other "
                                    "radio has to know them. Off by default.",
                                    "Off|Auto|All"),
     [SETTING_DMR_EMERGENCY] = H(DX "Emergency",
