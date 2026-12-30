@@ -148,8 +148,10 @@
 /*
  * The upper nibble is the ETSI data type of the burst, as in the three values
  * above (1, 2 and 3): data header (6) and rate 1/2 data (7) bursts are sent
- * the same way, with their 12-byte payload in the data registers. Not yet
- * verified on the chip.
+ * the same way, with their 12-byte payload in the data registers. Rate 3/4
+ * (8) has 18 bytes and rate 1 (10) has 24, both ways, from RadioFoundry
+ * docs/spec/modem-hrc6000.md, "Payloads"
+ * (https://github.com/RadioFoundry/RadioFoundry): verify on radio.
  */
 #define BURST_DATA(type) ((type) << 4)
 // The control signalling block is data type 3, as BURST_BS_ACTIVATION
@@ -324,12 +326,13 @@ static struct dmrCallInfo callInfo;
 static struct dmrDataBlock dataRing[DATA_RING_BLOCKS]; ///< Under ringMutex.
 static uint8_t dataRd;
 static uint8_t dataCount;
-static const uint8_t (*dataTx)[DMR_DATA_BLOCK_BYTES]; ///< Data to send.
-static size_t dataTxCount;
+static struct dmrDataBursts dataTx; ///< Data to send, under ringMutex.
+static const uint8_t *dataTxNext;   ///< Payload of the next burst.
+static size_t dataTxCount;          ///< Bursts, header and terminator too.
 static size_t dataTxPos;
 static bool dataTxPending; ///< The transmission is data, not voice.
 static bool dataTxCsbk;    ///< ... a control signalling block.
-static uint8_t csbkTx[1][DMR_DATA_BLOCK_BYTES]; ///< Under ringMutex.
+static uint8_t csbkTx[DMR_DATA_BLOCK_BYTES]; ///< Under ringMutex.
 static uint8_t aliasTx[DMR_LC_ALIAS_MAX][DMR_LC_ALIAS_BYTES]; ///< As above.
 static size_t aliasTxCount;
 static bool emergencyTx;  ///< The calls carry the emergency service option.
@@ -995,7 +998,7 @@ static void handleDataBurst(const int dataType)
 
     struct dmrDataBlock block;
     C6000.readRegs(C6000_SpiOpModes::DATA, 0x00, block.data,
-                   sizeof(block.data));
+                   dmr_blockBytes(dataType));
     block.type = dataType;
     block.crcOk = rxCrcOk;
 
@@ -1047,11 +1050,12 @@ static void handleReceivedData()
     if (privacy)
         STAT_INC(rxPrivacy);
 
-    // Before the CRC check: rate 1/2 blocks carry no CRC of their own
-    bool dataBurst = (syncClass == SYNC_CLASS_DATA)
-                  && ((dataType == DMR_DATA_HEADER)
-                      || (dataType == DMR_DATA_RATE12)
-                      || (dataType == DMR_DATA_CSBK));
+    // Before the CRC check: data blocks carry no CRC the chip checks
+    bool dataBurst =
+        (syncClass == SYNC_CLASS_DATA)
+        && ((dataType == DMR_DATA_HEADER) || (dataType == DMR_DATA_RATE12)
+            || (dataType == DMR_DATA_RATE34) || (dataType == DMR_DATA_RATE1)
+            || (dataType == DMR_DATA_CSBK));
     if (dataBurst && (privacy == false) && (slotState < TX_START_1))
         handleDataBurst(dataType);
 
@@ -1261,17 +1265,32 @@ static void slotTxEnd2()
 }
 
 /*
+ * Data type of the next burst of the packet.
+ */
+static uint8_t dataTxType()
+{
+    if (dataTxCsbk)
+        return DMR_DATA_CSBK;
+    if (dataTxPos == 0)
+        return DMR_DATA_HEADER;
+    if (dataTxPos > dataTx.blocks)
+        return DMR_DATA_TERMINATOR;
+
+    return dataTx.rate;
+}
+
+/*
  * Data: the next burst of the packet goes out in the next slot.
  */
 static void slotData2()
 {
-    uint8_t type = (dataTxPos == 0) ? DMR_DATA_HEADER : DMR_DATA_RATE12;
-    if (dataTxCsbk)
-        type = DMR_DATA_CSBK;
+    const uint8_t type = dataTxType();
+    const size_t len = dmr_blockBytes(type);
 
-    writeLc(dataTx[dataTxPos]);
+    C6000.writeRegs(C6000_SpiOpModes::DATA, 0x00, dataTxNext, len);
     transmitNextSlot();
     writeCfg(0x50, BURST_DATA(type));
+    dataTxNext += len;
     dataTxPos++;
     slotState = DATA_1;
 }
@@ -2022,16 +2041,16 @@ int dmr_pushTxFrame(const uint8_t *frame)
     return full ? -EAGAIN : 0;
 }
 
-int dmr_sendData(const uint8_t (*blocks)[DMR_DATA_BLOCK_BYTES],
-                 const size_t count)
+int dmr_sendData(const struct dmrDataBursts *bursts)
 {
     if (txActive)
         return -EBUSY;
 
     // The unlock orders these writes before the flags below
     pthread_mutex_lock(&ringMutex);
-    dataTx = blocks;
-    dataTxCount = count;
+    dataTx = *bursts;
+    dataTxNext = bursts->bytes;
+    dataTxCount = 1 + bursts->blocks + (bursts->terminator ? 1 : 0);
     dataTxPos = 0;
     dataTxPending = true;
     dataTxCsbk = false;
@@ -2049,8 +2068,8 @@ int dmr_sendCsbk(const uint8_t *csbk)
         return -EBUSY;
 
     pthread_mutex_lock(&ringMutex);
-    memcpy(csbkTx[0], csbk, DMR_DATA_BLOCK_BYTES);
-    dataTx = csbkTx;
+    memcpy(csbkTx, csbk, DMR_DATA_BLOCK_BYTES);
+    dataTxNext = csbkTx;
     dataTxCount = 1;
     dataTxPos = 0;
     dataTxPending = true;
