@@ -134,6 +134,7 @@ target_sources(app
     openrtx/src/protocols/M17/FastFormat.cpp
     openrtx/src/protocols/M17/FastCodec.cpp
     openrtx/src/protocols/M17/PacketArq.cpp
+    openrtx/src/protocols/M17/SpeedControl.cpp
     openrtx/src/protocols/M17/FastShaper.cpp
     openrtx/src/protocols/M17/SmsPacket.cpp
 

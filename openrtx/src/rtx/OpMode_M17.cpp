@@ -204,6 +204,7 @@ void OpMode_M17::enable()
     netSource = NetSource::NONE;
     arq.reset(new (std::nothrow) ArqLink());
     arqTx     = ArqTx::NONE;
+    arqAgain  = false;
     #endif
 
     static const struct mesh_ops meshOps = {
@@ -899,11 +900,7 @@ void OpMode_M17::packetTxState(rtxStatus_t *const status)
         preamble >>= status->m17Preamble;
         uint8_t speed = status->m17Speed;
         #ifdef CONFIG_M17_IP
-        // Lost frames go as the packet did: it is split for that speed
-        if(arqTx == ArqTx::ANSWER)
-            speed = M17_SPEED_NORMAL;
-        else if((arqTx == ArqTx::DATA) && arq->sender.busy())
-            speed = arq->speed;
+        speed = netSpeed(speed);
         #endif
         startFast(speed);
         if(fastTx != nullptr)
@@ -914,7 +911,8 @@ void OpMode_M17::packetTxState(rtxStatus_t *const status)
         {
             if(type.fields.speed == 0)
                 type.fields.speed = SPEED_BASE;
-            arqStart(type.fields.speed - SPEED_BASE).store(lsf.metadata());
+            arqStart(type.fields.speed - SPEED_BASE,
+                     status->m17Speed == M17_SPEED_AUTO).store(lsf.metadata());
         }
         #endif
         lsf.setType(type);
@@ -1073,7 +1071,7 @@ bool OpMode_M17::takeNet(const rtxStatus_t *const status)
     bool raw = false;
 
     // A confirmed packet goes first until its end
-    if(!net || !packet || (arq && arq->sender.busy()))
+    if(!net || !packet || (arq && (arq->sender.busy() || arqAgain)))
         return false;
 
     if(hostlink_takeDmrTx(net.get(), &raw))
@@ -1107,6 +1105,7 @@ bool OpMode_M17::takeNet(const rtxStatus_t *const status)
         if(arq && (net->format == DMR_DATA_CONFIRMED) && !net->group)
         {
             arq->sent = *packet;
+            arq->dst  = net->dst;
             arqTx = ArqTx::DATA;
         }
         return true;
@@ -1117,7 +1116,44 @@ bool OpMode_M17::takeNet(const rtxStatus_t *const status)
     return false;
 }
 
-const ArqInfo &OpMode_M17::arqStart(const uint8_t speed)
+uint8_t OpMode_M17::netSpeed(const uint8_t setting)
+{
+    if(arqTx == ArqTx::ANSWER)
+        return M17_SPEED_NORMAL;
+
+    // Lost frames go as the packet did: it is split for that speed
+    if((arqTx == ArqTx::DATA) && arq->sender.busy())
+        return arq->speed;
+
+    if(setting != M17_SPEED_AUTO)
+        return setting;
+    if(!arq || (netSource == NetSource::NONE))
+        return M17_SPEED_NORMAL;
+    if(arqTx == ArqTx::DATA)
+        return arq->control.pick(arq->dst, getTick());
+
+    return net->group ? M17_SPEED_NORMAL
+                      : arq->control.settled(net->dst, getTick());
+}
+
+void OpMode_M17::arqEnded(const uint8_t setting, const int result)
+{
+    if(setting == M17_SPEED_AUTO)
+    {
+        arq->control.report(arq->dst, static_cast< enum m17Speed >(arq->speed),
+                            arq->total, arq->sender.firstLost(), getTick());
+
+        if((result != 0) && (arq->speed != M17_SPEED_NORMAL))
+        {
+            arqAgain = true;
+            return;
+        }
+    }
+
+    netDone(result);
+}
+
+const ArqInfo &OpMode_M17::arqStart(const uint8_t speed, const bool automatic)
 {
     if(arqTx == ArqTx::ANSWER)
         return arq->answer;
@@ -1129,9 +1165,12 @@ const ArqInfo &OpMode_M17::arqStart(const uint8_t speed)
         if(fastTx != nullptr)
             size = fastTx->data;
         #endif
+        // A fast one that does not arrive soon goes slower instead
+        const uint8_t tries = (automatic && (speed != M17_SPEED_NORMAL)) ?
+                                  ArqSender::TRIES / 2 : ArqSender::TRIES;
         arq->speed = speed;
-        arq->sender.start(netOwnId(), net->dst, arq->sent.frames(size),
-                          getTick());
+        arq->total = arq->sent.frames(size);
+        arq->sender.start(netOwnId(), arq->dst, arq->total, tries, getTick());
     }
 
     return arq->sender.begin();
@@ -1208,7 +1247,7 @@ bool OpMode_M17::arqPoll(const rtxStatus_t *const status, const bool lock)
     const long long now = getTick();
     int result;
     if(arq->sender.poll(now, result))
-        netDone(result);
+        arqEnded(status->m17Speed, result);
 
     if(lock)
     {
@@ -1224,7 +1263,7 @@ bool OpMode_M17::arqPoll(const rtxStatus_t *const status, const bool lock)
         return true;
     }
 
-    if(arq->sender.ready() == false)
+    if(!arq->sender.ready() && !arqAgain)
         return false;
 
     ownScreenTx = (netSource == NetSource::FILE)
@@ -1232,11 +1271,13 @@ bool OpMode_M17::arqPoll(const rtxStatus_t *const status, const bool lock)
     if(rtx_txDisabledForFileSend(status, ownScreenTx))
     {
         ownScreenTx = false;
+        arqAgain = false;
         arq->sender.abort();
         netDone(-EPERM);
         return false;
     }
 
+    arqAgain = false;
     arqTx = ArqTx::DATA;
     return true;
 }

@@ -80,11 +80,12 @@ public:
      * @param src: own station number.
      * @param dst: station number of the receiver.
      * @param total: frames of the packet, 1 to MAX_FRAMES.
+     * @param tries: transmissions at most, 1 to TRIES.
      * @param now: current time. It gives the first number after a restart, for
      * the receiver not to take the packet for one it has.
      */
     void start(const uint32_t src, const uint32_t dst, const size_t total,
-               const long long now);
+               const uint8_t tries, const long long now);
 
     /**
      * @return true from start() until the packet has ended.
@@ -137,6 +138,12 @@ public:
     bool poll(const long long now, int &result);
 
     /**
+     * @return frames of the packet the first transmission lost, all of them if
+     * it was not answered. Stays until the next start().
+     */
+    size_t firstLost() const;
+
+    /**
      * Give up the packet, without a result.
      */
     void abort();
@@ -165,6 +172,8 @@ private:
     int result;         ///< Of the packet that ended.
     uint8_t position;   ///< Next frame to look at in next().
     uint8_t triesLeft;  ///< Transmissions left.
+    uint8_t lost;       ///< See firstLost().
+    bool first;         ///< Nothing was answered or missed yet.
     uint8_t seq;        ///< Number of the last packet.
     bool numbered;      ///< seq is set.
     State state;        ///< State.

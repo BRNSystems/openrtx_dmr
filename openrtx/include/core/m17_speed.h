@@ -20,7 +20,8 @@ enum m17Speed {
     M17_SPEED_12000_4,    ///< 12000 symbols/s, 4 levels: 83.
     M17_SPEED_9600_8,     ///< 9600 symbols/s, 8 levels: 100.
     M17_SPEED_12000_8,    ///< 12000 symbols/s, 8 levels: 126.
-    M17_SPEED_NUM,
+    M17_SPEED_NUM,        ///< Number of speeds, not a speed.
+    M17_SPEED_AUTO = M17_SPEED_NUM, ///< Setting: by what arrives.
 };
 
 #endif // M17_SPEED_H
