@@ -71,7 +71,7 @@ bool dmrUdp_unwrap(const struct dmrDataPacket *pkt, uint16_t *port,
  * talkgroups.
  *
  * @param pkt: filled.
- * @param ip: the IPv4 packet.
+ * @param ip: the IPv4 packet; it may be pkt->data.
  * @param len: its length.
  * @return false if it is not whole, too long, or not between radios.
  */

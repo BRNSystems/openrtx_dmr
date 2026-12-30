@@ -80,6 +80,8 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/game_session.c',
                'openrtx/src/core/game_link.c',
                'openrtx/src/protocols/data/dmr_udp.c',
+               'openrtx/src/protocols/data/net_pack.c',
+               'openrtx/src/core/pack.c',
                'openrtx/src/core/bandplan.c',
                'openrtx/src/core/datetime.c',
                'openrtx/src/core/openrtx.c',
@@ -2051,6 +2053,14 @@ dmr_udp_test = executable('dmr_udp_test',
                                      'tests/unit/dmr_udp.cpp'],
                           kwargs  : unit_test_opts)
 
+net_pack_test = executable('net_pack_test',
+                           sources : ['openrtx/src/core/inet.c',
+                                      'openrtx/src/core/pack.c',
+                                      'openrtx/src/protocols/data/dmr_udp.c',
+                                      'openrtx/src/protocols/data/net_pack.c',
+                                      'tests/unit/net_pack.cpp'],
+                           kwargs  : unit_test_opts)
+
 netbridge_test = executable('netbridge_test',
                             sources : ['openrtx/src/core/inet.c',
                                        'openrtx/src/core/netcard.c',
@@ -2450,6 +2460,7 @@ test('M17 fast packet frames', m17_fast_test)
 test('M17 confirmed packets', m17_arq_test)
 test('M17 automatic speed', m17_speed_test)
 test('DMR UDP headers', dmr_udp_test)
+test('Compressed IP packets', net_pack_test)
 test('Selcall Decoder', selcall_decoder_test)
 test('FM Caller ID', fm_rxid_test)
 test('MDC1200 and FleetSync', msk_id_test)
