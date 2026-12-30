@@ -200,7 +200,7 @@ to 400 bytes each from the PC, one frame each from the radio.
 | `core/netbridge.h` | queues between PC, DMR mode and host link |
 | `interfaces/usb_net.h`, `usb_net.cpp` | USB endpoints and thread |
 
-About 6 KB of flash. 15 KB of heap and a 2 KB stack while in use, none
+About 6 KB of flash. 11 KB of heap and a 2 KB stack while in use, none
 otherwise.
 
 ### Tests
