@@ -129,6 +129,8 @@ target_sources(app
     openrtx/src/protocols/M17/FrameEncoder.cpp
     openrtx/src/protocols/M17/FrameDecoder.cpp
     openrtx/src/protocols/M17/LinkSetupFrame.cpp
+    openrtx/src/protocols/M17/Packet.cpp
+    openrtx/src/protocols/M17/SmsPacket.cpp
 
     openrtx/src/ui/default/ui.c
     openrtx/src/ui/default/ui_main.c

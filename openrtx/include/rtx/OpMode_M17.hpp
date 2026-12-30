@@ -17,6 +17,7 @@
 #include "core/audio_path.h"
 #include "core/mesh.h"
 #include "OpMode.hpp"
+#include "protocols/data/dmr_data.h"
 #include <array>
 #include <memory>
 
@@ -182,6 +183,47 @@ private:
     void packetTxState(rtxStatus_t *const status);
 
     /**
+     * Get ready to send the packet built, as startSms() did it.
+     *
+     * @param destination: callsign.
+     */
+    void startPacket(const char *destination);
+
+    /**
+     * End the transmission of a packet, and tell whose it was.
+     *
+     * @param status: current RTX status.
+     * @param result: 0 or a negative errno value.
+     */
+    void endPacket(rtxStatus_t *const status, const int result);
+
+    /**
+     * A whole packet was received: a text message, or an IP packet.
+     *
+     * @param status: current RTX status.
+     * @param src: callsign of the sender.
+     * @param dst: callsign it was sent to.
+     */
+    void packetReceived(rtxStatus_t *const status, const char *src,
+                        const char *dst);
+
+    /**
+     * Take the next IP packet to send, docs/specs/ip-over-m17.md, and build
+     * its M17 packet. One that may not be sent is refused.
+     *
+     * @param status: current RTX status.
+     * @return true if there is one.
+     */
+    bool takeNet(const rtxStatus_t *const status);
+
+    /**
+     * Tell the one who gave the IP packet what became of it, if there is one.
+     *
+     * @param result: 0 or a negative errno value.
+     */
+    void netDone(const int result);
+
+    /**
      * Publish a text message just received.
      *
      * @param status: current RTX status.
@@ -248,6 +290,17 @@ private:
      */
     bool compareCallsigns(const std::string& localCs, const std::string& incomingCs);
 
+    /**
+     * Who gave the IP packet being sent.
+     */
+    enum class NetSource : uint8_t {
+        NONE,   ///< Nobody: none is sent
+        HOST,   ///< A PC, through the host link
+        BRIDGE, ///< A PC, through USB Network
+        FILE,   ///< The file transfer
+        TOOLS,  ///< The network tools
+    };
+
     // GPS update interval in superframes. Each superframe is 6 LICH frames
     // (~240 ms), so 25 superframes ≈ 6 seconds.
     static constexpr uint16_t GPS_UPDATE_TICKS = 25;
@@ -271,13 +324,17 @@ private:
     M17::FrameEncoder encoder;      ///< M17 frame encoder
     uint16_t gpsTimer;                 ///< GPS data transmission interval timer
     M17::MetaText metaText;            ///< M17 metatext accumulator
-    std::unique_ptr<M17::SmsPacket> sms; ///< Text messages, while enabled
-    std::array<M17::PacketFrame, M17::SmsPacket::MAX_FRAMES> smsFrames;
-    M17::Callsign smsDestination;      ///< Of the message sent; empty: all
-    size_t smsFrameCount;              ///< Packet frames of the message sent
-    size_t smsFrameIndex;              ///< Next packet frame to send
-    bool packetTx;                     ///< Sending a text message
-    bool gameTx;                       ///< ... that is a packet of a game
+    M17::SmsPacket sms;                ///< Text messages
+    std::unique_ptr<M17::Packet> packet; ///< Sent or received, while enabled
+    M17::Callsign packetDest;          ///< Of the packet sent; empty: all
+    size_t packetFrame;                ///< Next packet frame to send
+    bool packetTx;                     ///< Sending a packet
+    bool ownScreenTx;                  ///< ... of a screen that blocks the PTT
+    #ifdef CONFIG_M17_IP
+    std::unique_ptr<struct dmrDataPacket> net; ///< IP packet, while enabled
+    NetSource netSource;               ///< Whose IP packet is sent
+    bool netReady;                     ///< packet holds one to send
+    #endif
     std::unique_ptr<struct mesh> mesh; ///< Mesh messages, while enabled
     rtxStatus_t *meshStatus;           ///< Status the mesh callbacks work on
     char meshTxText[MESH_WRAP_SIZE];   ///< Wrapped mesh frame to send

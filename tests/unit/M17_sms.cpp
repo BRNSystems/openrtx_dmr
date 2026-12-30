@@ -14,16 +14,52 @@
 #include "core/crc.h"
 #include "protocols/M17/FrameDecoder.hpp"
 #include "protocols/M17/FrameEncoder.hpp"
+#include "protocols/M17/Packet.hpp"
 #include "protocols/M17/SmsPacket.hpp"
 
 using namespace M17;
 
-using frameArray = std::array<PacketFrame, SmsPacket::MAX_FRAMES>;
+static constexpr size_t FRAMES = 3; ///< Of the longest text.
+using frameArray = std::array<PacketFrame, FRAMES>;
+
+/**
+ * Receiver of text messages.
+ */
+struct Receiver {
+    Packet packet;
+    SmsPacket sms;
+
+    bool addFrame(const PacketFrame &frame)
+    {
+        return packet.addFrame(frame) && sms.decode(packet);
+    }
+
+    const char *text() const
+    {
+        return sms.text();
+    }
+};
+
+/**
+ * Frames of a text message; return their number, 0 if it is refused.
+ */
+static size_t encode(const char *text, frameArray &frames)
+{
+    Packet packet;
+
+    if (SmsPacket::encode(text, packet) == false)
+        return 0;
+    REQUIRE(packet.frames() <= FRAMES);
+    for (size_t i = 0; i < packet.frames(); i++)
+        packet.getFrame(i, frames[i]);
+
+    return packet.frames();
+}
 
 /**
  * Feed frames to a receiver; return true if the last completed a message.
  */
-static bool feed(SmsPacket &rx, const frameArray &frames, const size_t count)
+static bool feed(Receiver &rx, const frameArray &frames, const size_t count)
 {
     bool done = false;
 
@@ -42,11 +78,10 @@ TEST_CASE("M17 CRC matches the specification test vectors", "[m17][sms]")
 
 TEST_CASE("M17 SMS packet layout follows the specification", "[m17][sms]")
 {
-    SmsPacket tx;
     frameArray frames;
     static const char TEXT[] = "Hello M17";
 
-    REQUIRE(tx.encode(TEXT, frames) == 1);
+    REQUIRE(encode(TEXT, frames) == 1);
 
     // Protocol 0x05, the text, its null byte, then the CRC, big endian
     const PacketFrame &f = frames[0];
@@ -68,14 +103,13 @@ TEST_CASE("M17 SMS packet layout follows the specification", "[m17][sms]")
 
 TEST_CASE("M17 SMS spans frames and is reassembled", "[m17][sms]")
 {
-    SmsPacket tx;
-    SmsPacket rx;
+    Receiver rx;
     frameArray frames;
 
     SECTION("Two full frames: the last counts 25 bytes")
     {
         std::string text(46, 'x'); // 1 + 46 + 1 + 2 = 50 bytes
-        REQUIRE(tx.encode(text.c_str(), frames) == 2);
+        REQUIRE(encode(text.c_str(), frames) == 2);
         REQUIRE(frames[0].isEof() == false);
         REQUIRE(frames[0].getCounter() == 0);
         REQUIRE(frames[1].isEof());
@@ -87,8 +121,8 @@ TEST_CASE("M17 SMS spans frames and is reassembled", "[m17][sms]")
     SECTION("Longest text")
     {
         std::string text(SmsPacket::TEXT_MAX, 'M');
-        size_t count = tx.encode(text.c_str(), frames);
-        REQUIRE(count == SmsPacket::MAX_FRAMES);
+        size_t count = encode(text.c_str(), frames);
+        REQUIRE(count == FRAMES);
         REQUIRE(feed(rx, frames, count));
         REQUIRE(std::string(rx.text()) == text);
     }
@@ -96,21 +130,20 @@ TEST_CASE("M17 SMS spans frames and is reassembled", "[m17][sms]")
     SECTION("Empty and too long texts are refused")
     {
         std::string text(SmsPacket::TEXT_MAX + 1, 'M');
-        REQUIRE(tx.encode("", frames) == 0);
-        REQUIRE(tx.encode(text.c_str(), frames) == 0);
+        REQUIRE(encode("", frames) == 0);
+        REQUIRE(encode(text.c_str(), frames) == 0);
     }
 }
 
 TEST_CASE("M17 SMS survives the air interface", "[m17][sms]")
 {
-    SmsPacket tx;
-    SmsPacket rx;
+    Receiver rx;
     FrameEncoder encoder;
     FrameDecoder decoder;
     frameArray frames;
     static const char TEXT[] = "CQ CQ de OM1ABC, on 433.475 M17";
 
-    size_t count = tx.encode(TEXT, frames);
+    size_t count = encode(TEXT, frames);
     REQUIRE(count == 2);
 
     bool done = false;
@@ -127,12 +160,11 @@ TEST_CASE("M17 SMS survives the air interface", "[m17][sms]")
 
 TEST_CASE("M17 SMS rejects damaged and other packets", "[m17][sms]")
 {
-    SmsPacket tx;
-    SmsPacket rx;
+    Receiver rx;
     frameArray frames;
     std::string text(40, 'y');
 
-    size_t count = tx.encode(text.c_str(), frames);
+    size_t count = encode(text.c_str(), frames);
     REQUIRE(count == 2);
 
     SECTION("A bit error fails the CRC")
@@ -171,12 +203,64 @@ TEST_CASE("M17 SMS rejects damaged and other packets", "[m17][sms]")
 
 TEST_CASE("M17 SMS turns other characters into '?'", "[m17][sms]")
 {
-    SmsPacket tx;
-    SmsPacket rx;
+    Receiver rx;
     frameArray frames;
 
     // "café" in UTF-8: one '?' for the two bytes of the e acute
-    REQUIRE(tx.encode("caf\xc3\xa9!", frames) == 1);
+    REQUIRE(encode("caf\xc3\xa9!", frames) == 1);
     REQUIRE(feed(rx, frames, 1));
     REQUIRE(std::string(rx.text()) == "caf?!");
+}
+
+TEST_CASE("M17 packets of any length are split and put together", "[m17][packet]")
+{
+    static constexpr size_t LENGTHS[] = { 1,  21,  22,  23,
+                                          47, 500, 821, Packet::MAX_DATA };
+    std::array<uint8_t, Packet::MAX_DATA + 1> data;
+    Packet tx;
+    Packet rx;
+
+    for (size_t i = 0; i < data.size(); i++)
+        data[i] = (i * 7) + (i >> 8);
+
+    for (size_t len : LENGTHS) {
+        CAPTURE(len);
+        REQUIRE(tx.build(PacketProtocol::IPV4, data.data(), len));
+        REQUIRE(tx.frames() == (len + 3 + 24) / 25);
+
+        PacketFrame frame;
+        for (size_t i = 0; i < tx.frames(); i++) {
+            tx.getFrame(i, frame);
+            REQUIRE(rx.addFrame(frame) == ((i + 1) == tx.frames()));
+        }
+
+        REQUIRE(rx.is(PacketProtocol::IPV4));
+        REQUIRE(rx.is(PacketProtocol::SMS) == false);
+        REQUIRE(rx.size() == len);
+        REQUIRE(memcmp(rx.data(), data.data(), len) == 0);
+    }
+
+    REQUIRE(tx.build(PacketProtocol::IPV4, data.data(), data.size()) == false);
+    REQUIRE(tx.frames() == 0);
+}
+
+TEST_CASE("A lost frame of a long M17 packet drops all of it", "[m17][packet]")
+{
+    const std::array<uint8_t, 200> data = {};
+    Packet tx;
+    Packet rx;
+    PacketFrame frame;
+
+    REQUIRE(tx.build(PacketProtocol::IPV4, data.data(), data.size()));
+    for (size_t i = 0; i < tx.frames(); i++) {
+        tx.getFrame(i, frame);
+        if (i != 4)
+            REQUIRE(rx.addFrame(frame) == false);
+    }
+    REQUIRE(rx.size() == 0);
+
+    for (size_t i = 0; i < tx.frames(); i++) {
+        tx.getFrame(i, frame);
+        REQUIRE(rx.addFrame(frame) == ((i + 1) == tx.frames()));
+    }
 }
