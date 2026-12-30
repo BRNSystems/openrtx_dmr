@@ -22,6 +22,7 @@
 #include "core/sstv_save.h"
 #include "core/utils.h"
 #include "core/voicePrompts.h"
+#include "protocols/data/dmr_udp.h"
 #include "interfaces/dmr.h"
 #include "interfaces/platform.h"
 #include "protocols/data/sstv.h"
@@ -366,6 +367,8 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_GPS_SURVEY] = NUM("gps_survey", 0, GPS_SURVEY_MODES - 1),
     [SETTING_DMR_DATA_ACK] = FLAG("dmr_data_ack"),
     [SETTING_USB_NET_TX] = NUM("usb_net_tx", 0, NETBRIDGE_TX_NUM - 1),
+    [SETTING_DMR_UDP_COMPRESS] =
+        NUM("dmr_udp_compress", 0, DMR_UDP_COMPRESS_NUM - 1),
 };
 // clang-format on
 
@@ -783,6 +786,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->dmrDataAck;
         case SETTING_USB_NET_TX:
             return s->usbNetTx;
+        case SETTING_DMR_UDP_COMPRESS:
+            return s->dmrUdpCompress;
         case SETTING_DMR_EMERGENCY:
             return s->dmrEmergency;
         case SETTING_DMR_CC_FINDER:
@@ -1292,6 +1297,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_USB_NET_TX:
             s->usbNetTx = v;
+            break;
+        case SETTING_DMR_UDP_COMPRESS:
+            s->dmrUdpCompress = v;
             break;
         case SETTING_DMR_EMERGENCY:
             s->dmrEmergency = v;

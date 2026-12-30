@@ -162,7 +162,8 @@ typedef struct
              dmrEmergencyOn : 1;       /**< Our emergency is on        */
     uint8_t  dmrSeenCc    : 4,         /**< Colour code of the signal  */
              dmrSeenCcValid : 1,       /**< ... heard just now         */
-             dmrDataAck   : 1;         /**< DMR answer confirmed data  */
+             dmrDataAck   : 1,         /**< DMR answer confirmed data  */
+             dmrUdpCompress : 2;       /**< enum dmrUdpCompress        */
     char     dmrRxAlias[32];           /**< Talker alias of the call   */
 #endif
 #ifdef CONFIG_YSF

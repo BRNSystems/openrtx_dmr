@@ -253,7 +253,8 @@ typedef struct
             _reserved13     : 2;
     uint8_t usbFilesExit    : 1,         // USB Files ends at the PC's close
             usbNetTx        : 2,         // enum netbridgeTx, netbridge.h
-            _reservedMtp1   : 5;
+            dmrUdpCompress  : 2,         // enum dmrUdpCompress, dmr_udp.h
+            _reservedMtp1   : 3;
     uint8_t bandplan_region : 2,         // enum bandplanRegion, bandplan.h
             shift_auto      : 1,         // VFO TX shift from the band plan
             event_log       : 1,         // Event log on, core/eventlog.h

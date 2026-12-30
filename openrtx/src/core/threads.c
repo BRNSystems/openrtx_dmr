@@ -238,6 +238,7 @@ static void dmrConfigure(rtxStatus_t *cfg, const channel_t *ch)
     cfg->dmrCheckReply  = state.settings.dmrRadioCheckReply;
     cfg->dmrAlertAck    = state.settings.dmrCallAlertAck;
     cfg->dmrDataAck     = state.settings.dmrDataAck;
+    cfg->dmrUdpCompress = state.settings.dmrUdpCompress;
     cfg->dmrEmergencyMode = state.settings.dmrEmergency;
     cfg->dmrCcFinder    = state.settings.dmrCcFinder;
 }
