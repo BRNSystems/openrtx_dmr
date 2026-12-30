@@ -50,7 +50,7 @@ struct reply {
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 static struct dmrNet *net;  ///< Under the mutex.
 static struct reply *reply; ///< Under the mutex.
-static uint32_t lookAt;     ///< Next look at the channel.
+static uint32_t lookedAt;   ///< Last look at the channel.
 static uint8_t quiet;       ///< Quiet looks in a row, under the mutex.
 
 uint32_t dmrNet_station(const char *text)
@@ -221,14 +221,14 @@ bool dmrNet_poll(const uint32_t now)
     if ((net == NULL) && (reply == NULL))
         return false;
 
-    const bool look = (int32_t)(now - lookAt) >= 0;
+    const bool look = (now - lookedAt) >= QUIET_LOOK_MS;
     const bool isQuiet = look && rtx_channelQuiet();
     const int check = dmrNet_check();
     bool changed = false;
 
     pthread_mutex_lock(&mutex);
     if (look) {
-        lookAt = now + QUIET_LOOK_MS;
+        lookedAt = now;
         quiet = isQuiet ? (quiet + 1) : 0;
         if (quiet > QUIET_LOOKS)
             quiet = QUIET_LOOKS;
