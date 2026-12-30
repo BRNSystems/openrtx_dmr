@@ -51,3 +51,4 @@ alone.
 | [dstar.md](dstar.md) | M14 |
 | [aes256.md](aes256.md) | experimental |
 | [file-transfer.md](file-transfer.md) | plan 6 |
+| [ip-over-dmr.md](ip-over-dmr.md) | plan 6b |
