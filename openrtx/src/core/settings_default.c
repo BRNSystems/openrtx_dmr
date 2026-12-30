@@ -235,4 +235,6 @@ const settings_t default_settings =
     .mdcId = "",                        // No MDC1200 ID
     .mdcTx = 0,                         // Not sent (MDC_TX_OFF)
     .mdcDelay = 0,                      // 100 ms before it
+    .m17Speed = 0,                      // As M17 has it (M17_SPEED_NORMAL)
+    .m17Preamble = 0,                   // 160 ms (M17_PREAMBLE_160)
 };

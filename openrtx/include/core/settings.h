@@ -254,7 +254,8 @@ typedef struct
     uint8_t usbFilesExit    : 1,         // USB Files ends at the PC's close
             usbNetTx        : 2,         // enum netbridgeTx, netbridge.h
             dmrUdpCompress  : 2,         // enum dmrUdpCompress, dmr_udp.h
-            _reservedMtp1   : 3;
+            m17Preamble     : 2,         // M17 packet preamble, enum m17Preamble
+            _reservedMtp1   : 1;
     uint8_t bandplan_region : 2,         // enum bandplanRegion, bandplan.h
             shift_auto      : 1,         // VFO TX shift from the band plan
             event_log       : 1,         // Event log on, core/eventlog.h
@@ -263,7 +264,7 @@ typedef struct
     uint8_t m17CmdSend     : 1,          // enum m17CmdSend
             m17CmdLength   : 2,          // enum m17CmdLength
             m17BusyWait    : 2,          // enum m17BusyWait
-            _reservedM13a  : 3;
+            m17Speed       : 3;          // enum m17Speed, core/m17_speed.h
     uint8_t sstv_save      : 2,          // enum sstvSaveMode, core/sstv_save.h
             sstv_keep      : 3,          // Pictures kept, sstvSave_keepCount()
             _reservedSv1   : 3;
@@ -711,6 +712,17 @@ enum blackout
     BLACKOUT_LEDS,     ///< The TX/RX LEDs stay dark.
     BLACKOUT_SCREEN,   ///< Dark LEDs, and RX/TX do not wake the backlight.
     BLACKOUT_MODES,    ///< Number of choices, not a choice.
+};
+
+/**
+ * Preamble of the packets sent in M17.
+ */
+enum m17Preamble
+{
+    M17_PREAMBLE_160 = 0, ///< 160 ms, as voice.
+    M17_PREAMBLE_80,      ///< 80 ms.
+    M17_PREAMBLE_40,      ///< 40 ms, the least the specification allows.
+    M17_PREAMBLE_NUM,     ///< Number of choices, not a choice.
 };
 
 /// Default gain of the radio modem's 8 kHz receive baseband.
