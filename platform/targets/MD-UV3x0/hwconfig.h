@@ -212,6 +212,9 @@ extern const struct Adc adc1;
 /* Tools menu: calculator, ciphers, RF calculations, unit conversions */
 #define CONFIG_TOOLS
 
+/* Games menu, docs/specs/games.md; needs a screen of 160x128 */
+#define CONFIG_GAMES
+
 /*
  * Settings and VFO in /sys/settings.bin while a volume is mounted
  * (core/settings_file.h), taken once from the MCU settings sector, which is

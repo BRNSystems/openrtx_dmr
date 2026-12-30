@@ -168,6 +168,8 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_editor.c',
                   'openrtx/src/ui/default/ui_imageview.c',
                   'openrtx/src/ui/default/ui_tools.c',
+                  'openrtx/src/ui/default/ui_games.c',
+                  'openrtx/src/ui/default/ui_games_draw.c',
                   'openrtx/src/ui/default/ui_scope_settings.c',
                   'openrtx/src/ui/default/ui_recorder.c',
                   'openrtx/src/ui/default/ui_messenger.c',
@@ -2048,6 +2050,10 @@ game_link_test = executable('game_link_test',
                             sources : unit_test_src + ['tests/unit/game_link.cpp'],
                             kwargs  : unit_test_opts)
 
+ui_games_test = executable('ui_games_test',
+                           sources : unit_test_src + ['tests/unit/ui_games.cpp'],
+                           kwargs  : unit_test_opts)
+
 theme_test = executable('theme_test',
                         sources : unit_test_src + ['tests/unit/theme.cpp'],
                         kwargs  : unit_test_opts)
@@ -2356,6 +2362,14 @@ test('Host Link KISS Test', hostlink_kiss_test)
 test('Chess Test', chess_test)
 test('Games Test', games_test)
 test('Game Link Test', game_link_test)
+# Two radios play in real time: the cases side by side
+foreach game : ['play chess', 'play chess over a bad channel',
+                'play four in a row', 'race and compare the scores',
+                'play pong']
+  test('Two radios ' + game, ui_games_test,
+       args : ['Two radios ' + game], timeout : 120)
+endforeach
+test('Games Screen Test', ui_games_test, args : ['~Two radios*'])
 test('Thread Watch Test', thread_watch_test)
 test('File System Test', fs_test)
 test('Settings File Test', settings_file_test)

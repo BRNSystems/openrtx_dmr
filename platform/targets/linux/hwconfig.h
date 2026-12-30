@@ -117,6 +117,7 @@ enum Mod17Flags {
 
 /* Tools menu: calculator, ciphers, RF calculations, unit conversions */
 #define CONFIG_TOOLS
+#define CONFIG_GAMES
 
 /* Messenger (ui_messenger.c) and its modes, inbox in /sms/inbox/ */
 #define CONFIG_POCSAG

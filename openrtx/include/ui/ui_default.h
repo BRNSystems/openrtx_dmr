@@ -161,6 +161,9 @@ enum uiScreen
 #ifdef CONFIG_TOOLS
     TOOLS,
 #endif
+#ifdef CONFIG_GAMES
+    GAMES,
+#endif
 #ifdef CONFIG_VOICE_RECORDER
     RECORDER,
     SETTINGS_RECORDER,
@@ -274,6 +277,9 @@ enum menuItems
 #endif
 #ifdef CONFIG_TOOLS
     M_TOOLS,
+#endif
+#ifdef CONFIG_GAMES
+    M_GAMES,
 #endif
     M_SETTINGS,
     M_INFO,
@@ -1019,6 +1025,56 @@ uint16_t _ui_lineWidthBeside(symbolSize_t size, symbol_t symbol);
  * @return number of rows.
  */
 uint8_t _ui_menuRows(void);
+
+#ifdef CONFIG_GAMES
+/**
+ * What the games want from the screen.
+ */
+enum gamesTick {
+    GAMES_NOTHING = 0,
+    GAMES_REDRAW,
+    GAMES_WAKE, ///< Also from standby: the other radio did something.
+};
+
+/**
+ * Open the games, ui_games.c, docs/specs/games.md. Their state is on the
+ * heap until _ui_gamesExit().
+ *
+ * @return 0, or -ENOMEM.
+ */
+int _ui_gamesEnter(void);
+
+/**
+ * Close the games; another radio playing is told. Safe when closed.
+ */
+void _ui_gamesExit(void);
+
+/**
+ * @return true while the games are open.
+ */
+bool _ui_gamesOpen(void);
+
+/**
+ * A key on the Games screen.
+ *
+ * @return false when the screen is to be left.
+ */
+bool _ui_gamesKey(const kbd_msg_t msg);
+
+/**
+ * Time goes on, each period of the UI, whatever the screen.
+ *
+ * @param hidden: the screen shows something else, or nothing: games that
+ * move wait.
+ * @return enum gamesTick.
+ */
+uint8_t _ui_gamesTick(const bool hidden);
+
+/**
+ * Draw the Games screen.
+ */
+void _ui_drawGames(void);
+#endif
 
 #ifdef CONFIG_TOOLS
 /**
