@@ -19,7 +19,8 @@ extern "C" {
 /**
  * UDP datagrams in IPv4 packets, carried as DMR data packets of the IP
  * service access point, the way Motorola radios and BrandMeister exchange
- * them: radio N has the address 12.N. Uncompressed headers only.
+ * them: radio N has the address 12.N. Compressed headers are for the PC's
+ * packets only, and undone on reception.
  */
 
 #define DMR_UDP_HEADER_BYTES 28 ///< IPv4 and UDP headers.
@@ -56,6 +57,38 @@ void dmrUdp_wrap(struct dmrDataPacket *pkt, const size_t payloadLen,
  */
 bool dmrUdp_unwrap(const struct dmrDataPacket *pkt, uint16_t *port,
                    const uint8_t **payload, size_t *len);
+
+/**
+ * Which datagrams of the PC go with a compressed header, setting
+ * dmr_udp_compress.
+ */
+enum dmrUdpCompress {
+    DMR_UDP_COMPRESS_OFF = 0, ///< None.
+    DMR_UDP_COMPRESS_AUTO,    ///< Not those of the DMR services, 4000-4099.
+    DMR_UDP_COMPRESS_ALL,     ///< All that can be.
+    DMR_UDP_COMPRESS_NUM,
+};
+
+/**
+ * Compress the headers of a datagram to a radio (ETSI TS 102 361-3, 7.2):
+ * 5 to 9 bytes instead of 28. Only when the receiver can rebuild them, so
+ * not with IP options, fragments or addresses that are not those of the IDs.
+ *
+ * @param pkt: packet to send, its IDs set; becomes one of the UDP/IP header
+ * compression service.
+ * @param mode: enum dmrUdpCompress.
+ * @return true if it was compressed; else it is unchanged.
+ */
+bool dmrUdp_compress(struct dmrDataPacket *pkt, const uint8_t mode);
+
+/**
+ * Give a received packet with a compressed header its full headers back.
+ *
+ * @param pkt: received packet; becomes one of the IP service.
+ * @return true if it was expanded; else it is unchanged: another service, a
+ * header that is not defined, or too long with full headers.
+ */
+bool dmrUdp_expand(struct dmrDataPacket *pkt);
 
 #ifdef __cplusplus
 }
