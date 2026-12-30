@@ -202,6 +202,8 @@ void OpMode_M17::enable()
     net.reset(new (std::nothrow) struct dmrDataPacket);
     netReady  = false;
     netSource = NetSource::NONE;
+    arq.reset(new (std::nothrow) ArqLink());
+    arqTx     = ArqTx::NONE;
     #endif
 
     static const struct mesh_ops meshOps = {
@@ -242,6 +244,8 @@ void OpMode_M17::disable()
     netDone(-ECANCELED);
     netReady = false;
     net.reset();
+    arq.reset();
+    arqTx = ArqTx::NONE;
     #endif
     packet.reset();
     #ifdef CONFIG_M17_FAST
@@ -568,21 +572,19 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
                 if((type == FrameType::PACKET) && packetMode && canMatch && callMatch
                    && packet)
                 {
-                    bool whole;
-                    #ifdef CONFIG_M17_FAST
-                    if(streamType.fields.speed != 0)
-                        whole = fastFrame(streamType);
-                    else
-                    #endif
-                        whole = packet->addFrame(decoder.getPacketFrame());
-
-                    if(whole)
+                    if(packetFrameReceived(streamType))
                         packetReceived(status, src, dst);
                 }
 
+                #ifdef CONFIG_M17_IP
+                if((type == FrameType::LINK_SETUP) && packetMode && canMatch
+                   && callMatch)
+                    arqSetup(lsf);
+                #endif
+
                 #ifdef CONFIG_M17_FAST
                 if((type == FrameType::LINK_SETUP) && packetMode
-                   && (streamType.fields.speed != 0))
+                   && (fastFormat(streamType) != nullptr))
                     demodulator.holdTiming();
                 #endif
 
@@ -631,7 +633,8 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
     if(gameLink_textPending() && (status->txDisable == 0) && (lock == false))
         smsRequest = true;
     #ifdef CONFIG_M17_IP
-    if(!smsRequest && !voicePtt() && (lock == false) && takeNet(status))
+    if(!smsRequest && !voicePtt()
+       && (arqPoll(status, lock) || ((lock == false) && takeNet(status))))
         smsRequest = netReady = true;
     #endif
     if(voicePtt() || smsRequest)
@@ -894,9 +897,25 @@ void OpMode_M17::packetTxState(rtxStatus_t *const status)
         size_t preamble = 4;
         #ifdef CONFIG_M17_FAST
         preamble >>= status->m17Preamble;
-        startFast(status);
+        uint8_t speed = status->m17Speed;
+        #ifdef CONFIG_M17_IP
+        // Lost frames go as the packet did: it is split for that speed
+        if(arqTx == ArqTx::ANSWER)
+            speed = M17_SPEED_NORMAL;
+        else if((arqTx == ArqTx::DATA) && arq->sender.busy())
+            speed = arq->speed;
+        #endif
+        startFast(speed);
         if(fastTx != nullptr)
-            type.fields.speed = SPEED_BASE + status->m17Speed;
+            type.fields.speed = SPEED_BASE + speed;
+        #endif
+        #ifdef CONFIG_M17_IP
+        if(arqTx != ArqTx::NONE)
+        {
+            if(type.fields.speed == 0)
+                type.fields.speed = SPEED_BASE;
+            arqStart(type.fields.speed - SPEED_BASE).store(lsf.metadata());
+        }
         #endif
         lsf.setType(type);
 
@@ -911,16 +930,22 @@ void OpMode_M17::packetTxState(rtxStatus_t *const status)
         return;
     }
 
+    const Packet *sending = packet.get();
+    #ifdef CONFIG_M17_IP
+    if(arqTx != ArqTx::NONE)
+        sending = &arq->sent;
+    #endif
+
+    size_t index;
     #ifdef CONFIG_M17_FAST
     if(fastTx != nullptr)
     {
-        if((packetFrame < packet->frames(fastTx->data)) || nextNet())
+        if(nextFrame(index, fastTx->data))
         {
-            packet->getChunk(packetFrame, fastTx->data, fast->chunk);
+            sending->getChunk(index, fastTx->data, fast->chunk);
             fast->codec.encode(*fastTx, fast->chunk, fast->levels.data());
             fast->shaper.load(fast->levels.data());
             modulator.sendFastFrame();
-            packetFrame++;
             framesSent++;
             return;
         }
@@ -929,13 +954,12 @@ void OpMode_M17::packetTxState(rtxStatus_t *const status)
     }
     else
     #endif
-    if(packetFrame < packet->frames())
+    if(nextFrame(index, PacketFrame::DATA_SIZE))
     {
         PacketFrame data;
-        packet->getFrame(packetFrame, data);
+        sending->getFrame(index, data);
         encoder.encodePacketFrame(data, m17Frame);
         modulator.sendFrame(m17Frame);
-        packetFrame++;
         return;
     }
 
@@ -946,6 +970,25 @@ void OpMode_M17::packetTxState(rtxStatus_t *const status)
     endPacket(status, 0);
 }
 
+bool OpMode_M17::nextFrame(size_t &index, const size_t size)
+{
+    #ifdef CONFIG_M17_IP
+    if(arqTx == ArqTx::ANSWER)
+        return false;
+    if(arqTx == ArqTx::DATA)
+        return arq->sender.next(index);
+    #endif
+
+    bool more = packetFrame < packet->frames(size);
+    #ifdef CONFIG_M17_FAST
+    if(!more && (fastTx != nullptr))
+        more = nextNet();
+    #endif
+
+    index = packetFrame++;
+    return more;
+}
+
 void OpMode_M17::endPacket(rtxStatus_t *const status, const int result)
 {
     packetTx    = false;
@@ -954,7 +997,22 @@ void OpMode_M17::endPacket(rtxStatus_t *const status, const int result)
     status->opStatus = OFF;
 
     #ifdef CONFIG_M17_IP
-    if(netSource != NetSource::NONE)
+    const ArqTx kind = arqTx;
+    arqTx = ArqTx::NONE;
+    if(kind == ArqTx::ANSWER)
+        return;
+
+    // Its end comes with the answer
+    if((kind == ArqTx::DATA) && (result == 0))
+    {
+        arq->sender.sent(getTick());
+        return;
+    }
+
+    if(kind == ArqTx::DATA)
+        arq->sender.abort();
+
+    if((kind == ArqTx::DATA) || (netSource != NetSource::NONE))
     {
         netDone(result);
         return;
@@ -962,6 +1020,26 @@ void OpMode_M17::endPacket(rtxStatus_t *const status, const int result)
     #endif
     (void) result;
     status->smsTxGeneration++;
+}
+
+bool OpMode_M17::packetFrameReceived(const streamType_t type)
+{
+    #ifdef CONFIG_M17_IP
+    if((type.fields.speed >= SPEED_BASE) && arq && arq->receiving)
+        return arqFrame(type);
+    #endif
+
+    #ifdef CONFIG_M17_FAST
+    const FastFormat *format = fastFormat(type);
+    if(format != nullptr)
+    {
+        uint32_t corrected;
+        return fast && fastFrame(*format, fast->chunk, corrected)
+            && packet->addChunk(fast->chunk, format->data);
+    }
+    #endif
+
+    return packet->addFrame(decoder.getPacketFrame());
 }
 
 void OpMode_M17::packetReceived(rtxStatus_t *const status, const char *src,
@@ -994,7 +1072,8 @@ bool OpMode_M17::takeNet(const rtxStatus_t *const status)
     const uint32_t ownId = netOwnId();
     bool raw = false;
 
-    if(!net || !packet)
+    // A confirmed packet goes first until its end
+    if(!net || !packet || (arq && arq->sender.busy()))
         return false;
 
     if(hostlink_takeDmrTx(net.get(), &raw))
@@ -1024,15 +1103,153 @@ bool OpMode_M17::takeNet(const rtxStatus_t *const status)
         ret = -EINVAL;
 
     if(ret == 0)
+    {
+        if(arq && (net->format == DMR_DATA_CONFIRMED) && !net->group)
+        {
+            arq->sent = *packet;
+            arqTx = ArqTx::DATA;
+        }
         return true;
+    }
 
     ownScreenTx = false;
     netDone(ret);
     return false;
 }
 
+const ArqInfo &OpMode_M17::arqStart(const uint8_t speed)
+{
+    if(arqTx == ArqTx::ANSWER)
+        return arq->answer;
+
+    if(arq->sender.busy() == false)
+    {
+        size_t size = PacketFrame::DATA_SIZE;
+        #ifdef CONFIG_M17_FAST
+        if(fastTx != nullptr)
+            size = fastTx->data;
+        #endif
+        arq->speed = speed;
+        arq->sender.start(netOwnId(), net->dst, arq->sent.frames(size),
+                          getTick());
+    }
+
+    return arq->sender.begin();
+}
+
+void OpMode_M17::arqSetup(LinkSetupFrame &lsf)
+{
+    if(!arq)
+        return;
+
+    ArqInfo info;
+    arq->receiving = false;
+    if((lsf.getType().fields.speed < SPEED_BASE) || !info.load(lsf.metadata()))
+        return;
+
+    if(info.kind == ArqKind::ANSWER)
+    {
+        arq->sender.answer(info);
+        return;
+    }
+
+    arq->receiving = true;
+    arq->receiver.begin(info);
+}
+
+bool OpMode_M17::arqFrame(const streamType_t type)
+{
+    // Few right frames need more, few wrong ones less
+    static constexpr uint32_t MAX_CORRECTED = 30;
+
+    size_t size = PacketFrame::DATA_SIZE;
+    uint32_t corrected = decoder.getPacketCorrected();
+    #ifdef CONFIG_M17_FAST
+    const FastFormat *format = fastFormat(type);
+    if(format != nullptr)
+    {
+        size = format->data;
+        if(!fastFrame(*format, arq->chunk, corrected))
+            return false;
+    }
+    #else
+    (void) type;
+    #endif
+
+    if(size == PacketFrame::DATA_SIZE)
+        Packet::toChunk(decoder.getPacketFrame(), arq->chunk);
+
+    size_t index;
+    if((corrected > MAX_CORRECTED)
+       || !arq->receiver.place(arq->chunk.counter, arq->chunk.last, index)
+       || !arq->received.place(index, arq->chunk, size))
+        return false;
+
+    arq->receiver.add(index, corrected);
+    if(arq->receiver.full() == false)
+        return false;
+
+    const bool good = arq->received.check();
+    arq->receiver.checked(good);
+    if(good)
+        *packet = arq->received;
+
+    return good;
+}
+
+bool OpMode_M17::arqPoll(const rtxStatus_t *const status, const bool lock)
+{
+    // The sender needs a moment to listen again
+    static constexpr long long ANSWER_DELAY_MS = 100;
+
+    if(!arq)
+        return false;
+
+    const long long now = getTick();
+    int result;
+    if(arq->sender.poll(now, result))
+        netDone(result);
+
+    if(lock)
+    {
+        arq->answerAt = now + ANSWER_DELAY_MS;
+        return false;
+    }
+
+    if((now >= arq->answerAt)
+       && arq->receiver.takeAnswer(netOwnId(), arq->answer)
+       && state.settings.dmrDataAck && !rtx_txDisabled(status))
+    {
+        arqTx = ArqTx::ANSWER;
+        return true;
+    }
+
+    if(arq->sender.ready() == false)
+        return false;
+
+    ownScreenTx = (netSource == NetSource::FILE)
+               || (netSource == NetSource::TOOLS);
+    if(rtx_txDisabledForFileSend(status, ownScreenTx))
+    {
+        ownScreenTx = false;
+        arq->sender.abort();
+        netDone(-EPERM);
+        return false;
+    }
+
+    arqTx = ArqTx::DATA;
+    return true;
+}
+
 #ifdef CONFIG_M17_FAST
-void OpMode_M17::startFast(const rtxStatus_t *const status)
+const FastFormat *OpMode_M17::fastFormat(const streamType_t type)
+{
+    const int speed = type.fields.speed - SPEED_BASE;
+    return (speed > 0) ? FastFormat::get(static_cast< enum m17Speed >(speed))
+                       : nullptr;
+}
+
+void OpMode_M17::startFast(const uint8_t speed)
 {
     fastTx     = nullptr;
     framesSent = 0;
@@ -1044,7 +1261,7 @@ void OpMode_M17::startFast(const rtxStatus_t *const status)
     possible = possible && !chipPath;
     #endif
     if(possible)
-        fastTx = FastFormat::get(static_cast< enum m17Speed >(status->m17Speed));
+        fastTx = FastFormat::get(static_cast< enum m17Speed >(speed));
 
     if(fastTx != nullptr)
     {
@@ -1068,21 +1285,19 @@ bool OpMode_M17::nextNet()
     return packet->build(PacketProtocol::IPV4, net->data, net->len);
 }
 
-bool OpMode_M17::fastFrame(const streamType_t type)
+bool OpMode_M17::fastFrame(const FastFormat &format, PacketChunk &chunk,
+                           uint32_t &corrected)
 {
-    const int speed = type.fields.speed - SPEED_BASE;
-    const FastFormat *format = (speed > 0) ?
-        FastFormat::get(static_cast< enum m17Speed >(speed)) : nullptr;
-    if(!fast || (format == nullptr))
+    if(!fast)
         return false;
 
-    fast->shaper.setFormat(*format);
+    fast->shaper.setFormat(format);
     demodulator.getFrameBaseband(fast->baseband.data());
     if(!fast->shaper.find(fast->baseband.data(), fast->symbols.data()))
         return false;
 
-    fast->codec.decode(*format, fast->symbols.data(), fast->chunk);
-    return packet->addChunk(fast->chunk, format->data);
+    corrected = fast->codec.decode(format, fast->symbols.data(), chunk);
+    return true;
 }
 #endif
 
