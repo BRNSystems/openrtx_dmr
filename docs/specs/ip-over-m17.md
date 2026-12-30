@@ -59,8 +59,26 @@ radios ignore them, or read them as a normal packet with a wrong CRC.
   counts as lost. If the CRC of the packet fails, the frames that needed the
   most correction are asked again.
 - An answer lost makes the sender repeat; the receiver only answers again.
-- Each packet waits for its answer, so with fast frames confirmed packets carry
-  less than unconfirmed ones, of which many go in one transmission.
+- The packets of the USB network waiting for the same radio, six at most, go
+  together and are confirmed by one answer: a bundle. Those that do not fit at
+  the speed chosen go with the next one. If it fails, the PC is told for each.
+
+A bundle is an M17 packet with the identifier RAW (0x00), its data 0x4F 0xC6
+and then for each packet:
+
+| Bytes | Content |
+|---|---|
+| 1 | identifier, as that of an M17 packet: IPv4, or RAW for a shorter one |
+| 2 | length, big endian |
+| 0- | the data |
+
+It has up to 3024 bytes with identifier and CRC, and up to 40 frames, 33 of
+those of M17. So at normal speed only short packets share one.
+
+Code: `protocols/M17/PacketArq.hpp`, `protocols/M17/Bundle.hpp`; tests
+`M17_arq.cpp`, `M17_bundle.cpp`. Two emulators, 5x, six packets of about 470
+bytes: 28 frames in one transmission, all six the same after it, and with two
+frames damaged the answer names those two. Not tested on the air.
 
 ## Shorter packets
 
