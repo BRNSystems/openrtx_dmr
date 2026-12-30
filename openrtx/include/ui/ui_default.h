@@ -370,6 +370,10 @@ enum backupRestoreItems
     BR_RESTORE
 };
 
+#if CONFIG_SCREEN_HEIGHT > 127
+#define UI_LARGE_HOME ///< Room for enum homeScreen.
+#endif
+
 enum displayItems
 {
 #ifdef CONFIG_SCREEN_BRIGHTNESS
@@ -381,6 +385,10 @@ enum displayItems
     D_TIMER,
     D_BATTERY,
     D_SMETER,
+#ifdef UI_LARGE_HOME
+    D_HOME_SCREEN,
+#endif
+    D_BOOT_SCREEN,
     D_MENU_MEMORY,
 #ifdef CONFIG_FILE_BROWSER
     D_TEXT_SCROLL,
@@ -652,6 +660,8 @@ enum tuningSetting
     TUNE_LONG_PRESS,
     TUNE_MENU_MEMORY,
     TUNE_TEXT_SCROLL,
+    TUNE_HOME_SCREEN,
+    TUNE_BOOT_SCREEN,
     TUNE_SQL_STEP,
     TUNE_SQL_AUTO_MARGIN,
     TUNE_SQL_MODE,
@@ -934,6 +944,16 @@ void _ui_drawSettingsCW(ui_state_t *ui_state);
  * @return true if the radio tunes it.
  */
 bool _ui_freq_check_limits(freq_t freq);
+
+/**
+ * Draw a frequency in tall digits over the width of the screen.
+ *
+ * @param freq: the frequency, below 1 GHz.
+ * @param top: y of the top of the digits.
+ * @param height: height of the digits.
+ */
+void _ui_drawLargeFrequency(const freq_t freq, const int16_t top,
+                            const uint8_t height);
 
 /**
  * For a while after the squelch changed, print it in dBm and S-units, as

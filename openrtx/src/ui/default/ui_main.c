@@ -37,13 +37,13 @@
 #define FITTED_TEXT_LEN 64
 
 /*
- * Font for a line of maxWidth pixels: one size smaller if the text does not
- * fit, down to 6 pt, below which text is hard to read.
+ * Font for a line of maxWidth pixels: smaller until the text fits, down to
+ * 6 pt, below which text is hard to read.
  */
 static fontSize_t fittedFont(fontSize_t font, const uint16_t maxWidth,
                              const char *text)
 {
-    if ((gfx_getTextWidth(font, text) > maxWidth) && (font > FONT_SIZE_6PT))
+    while ((gfx_getTextWidth(font, text) > maxWidth) && (font > FONT_SIZE_6PT))
         font = (fontSize_t)(font - 1);
 
     return font;
@@ -590,10 +590,18 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
     }
 }
 
+/*
+ * The frequency shown: that of TX while the PTT is held.
+ */
+static freq_t shownFrequency(void)
+{
+    return platform_getPttStatus() ? last_state.channel.tx_frequency
+                                   : last_state.channel.rx_frequency;
+}
+
 void _ui_drawFrequency()
 {
-    freq_t freq = platform_getPttStatus() ? last_state.channel.tx_frequency
-                                          : last_state.channel.rx_frequency;
+    freq_t freq = shownFrequency();
 
     char freq_str[16] = {0};
     sniprintf(freq_str, sizeof(freq_str), "%03lu.%05lu",
@@ -854,8 +862,109 @@ static bool __attribute__((noinline)) dmrCallShown(void)
 }
 #endif
 
+#ifdef UI_LARGE_HOME
+/*
+ * Lines of the large main screen: y of the baseline of text, of the top of
+ * the digits. They end above the line of the TX status.
+ */
+enum homeLine {
+    HOME_INFO_Y = 90,       ///< Mode, tones, signal.
+    HOME_VFO_TOP = 28,      ///< Digits without a channel name.
+    HOME_VFO_HEIGHT = 42,
+    HOME_NAME_Y = 33,       ///< Channel above the digits.
+    HOME_MEM_TOP = 41,
+    HOME_MEM_HEIGHT = 33,
+    HOME_NUMBER_Y = 27,     ///< Channel number above the large name.
+    HOME_LARGE_NAME_Y = 54,
+    HOME_SMALL_FREQ_Y = 74, ///< Frequency below it.
+};
+
+static bool __attribute__((noinline)) ysfCallShown(void)
+{
+#ifdef CONFIG_YSF
+    const rtxStatus_t status = rtx_getCurrentStatus();
+    return (status.opMode == OPMODE_YSF) && (status.ysfRxActive != 0);
+#else
+    return false;
+#endif
+}
+
+static bool callShown(void)
+{
+#ifdef CONFIG_DMR
+    if (dmrCallShown())
+        return true;
+#endif
+    return m17CallShown() || ysfCallShown();
+}
+
+/*
+ * The large name of the channel, with its number and frequency.
+ */
+static void drawLargeChannel(void)
+{
+    const uint16_t bank = last_state.bank_enabled ? last_state.bank : 0;
+    const point_t numberPos = { layout.horizontal_pad, HOME_NUMBER_Y };
+    const point_t namePos = { layout.horizontal_pad, HOME_LARGE_NAME_Y };
+
+    gfx_print(numberPos, FONT_SIZE_6PT, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), "%01d-%03d", bank,
+              last_state.channel_index + 1);
+    _ui_printFitted(namePos, FONT_SIZE_16PT, TEXT_ALIGN_CENTER,
+                    theme_color(THEME_TEXT), _ui_lineWidth(), "%.16s",
+                    last_state.channel.name);
+
+    layout.line3_large_font = FONT_SIZE_12PT;
+    layout.line3_large_pos.y = HOME_SMALL_FREQ_Y;
+    _ui_drawFrequency();
+}
+
+/*
+ * The main screen with something large. The lines are those of the usual
+ * screen, moved for as long as they are drawn. During a call they stay where
+ * they are, in a larger font.
+ */
+static void drawLargeHome(ui_state_t *ui_state, const bool channel)
+{
+    const layout_t usual = layout;
+
+    gfx_clearScreen();
+    _ui_drawMainTop(ui_state);
+
+    if (callShown()) {
+        layout.line2_font = FONT_SIZE_12PT;
+        _ui_drawModeInfo(ui_state);
+        if (m17CallShown() == false)
+            _ui_drawFrequency();
+    } else {
+        layout.line2_pos.y = HOME_INFO_Y;
+        _ui_drawModeInfo(ui_state);
+        if (channel == false) {
+            _ui_drawLargeFrequency(shownFrequency(), HOME_VFO_TOP,
+                                   HOME_VFO_HEIGHT);
+        } else if (last_state.settings.homeScreen == HOME_SCREEN_CHANNEL) {
+            drawLargeChannel();
+        } else {
+            layout.line1_pos.y = HOME_NAME_Y;
+            _ui_drawBankChannel();
+            _ui_drawLargeFrequency(shownFrequency(), HOME_MEM_TOP,
+                                   HOME_MEM_HEIGHT);
+        }
+    }
+
+    layout = usual;
+    _ui_drawMainBottom();
+}
+#endif
+
 void _ui_drawMainVFO(ui_state_t* ui_state)
 {
+#ifdef UI_LARGE_HOME
+    if (last_state.settings.homeScreen != HOME_SCREEN_NORMAL) {
+        drawLargeHome(ui_state, false);
+        return;
+    }
+#endif
     gfx_clearScreen();
     _ui_drawMainTop(ui_state);
     _ui_drawModeInfo(ui_state);
@@ -923,6 +1032,12 @@ void _ui_drawMainVFOInput(ui_state_t* ui_state)
 
 void _ui_drawMainMEM(ui_state_t* ui_state)
 {
+#ifdef UI_LARGE_HOME
+    if (last_state.settings.homeScreen != HOME_SCREEN_NORMAL) {
+        drawLargeHome(ui_state, true);
+        return;
+    }
+#endif
     gfx_clearScreen();
     _ui_drawMainTop(ui_state);
     _ui_drawModeInfo(ui_state);

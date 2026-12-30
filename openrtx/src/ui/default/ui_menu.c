@@ -162,6 +162,18 @@ static void _ui_getTuningValue(char *buf, const uint8_t max_len,
                       s->menuMemory ? currentLanguage->on
                                     : currentLanguage->off);
             return;
+        case TUNE_HOME_SCREEN: {
+            static const char *const names[HOME_SCREENS] = { "Normal",
+                                                             "Frequency",
+                                                             "Channel" };
+            sniprintf(buf, max_len, "%s", names[s->homeScreen % HOME_SCREENS]);
+            return;
+        }
+        case TUNE_BOOT_SCREEN:
+            sniprintf(buf, max_len, "%s",
+                      (s->bootScreen == BOOT_SCREEN_CALLSIGN) ? "Callsign"
+                                                              : "Logo");
+            return;
         case TUNE_TEXT_SCROLL: {
             static const char *const names[TEXT_SCROLLS] = { "Page", "Line",
                                                              "Smooth" };
@@ -627,6 +639,14 @@ int _ui_getDisplayValueName(char *buf, uint8_t max_len, uint8_t index)
 	    return 0;
         case D_SMETER:
             _ui_getTuningValue(buf, max_len, TUNE_SMETER_SCALE);
+            return 0;
+#ifdef UI_LARGE_HOME
+        case D_HOME_SCREEN:
+            _ui_getTuningValue(buf, max_len, TUNE_HOME_SCREEN);
+            return 0;
+#endif
+        case D_BOOT_SCREEN:
+            _ui_getTuningValue(buf, max_len, TUNE_BOOT_SCREEN);
             return 0;
         case D_MENU_MEMORY:
             _ui_getTuningValue(buf, max_len, TUNE_MENU_MEMORY);
