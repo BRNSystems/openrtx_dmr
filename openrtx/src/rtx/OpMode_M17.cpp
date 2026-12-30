@@ -491,7 +491,8 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
         if(newData)
         {
             auto& frame   = demodulator.getFrame();
-            auto  type    = decoder.decodeFrame(frame);
+            auto  type    = decoder.decodeFrame(frame,
+                                                    demodulator.getSymbols());
             auto  lsf     = decoder.getLsf();
             status->lsfOk = lsf.valid();
 
