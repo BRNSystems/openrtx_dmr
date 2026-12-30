@@ -479,6 +479,10 @@ void *ui_threadFunc(void *arg)
             #ifdef CONFIG_M17_BUSY_WAIT
             rtx_cfg.m17BusyWait = state.settings.m17BusyWait;
             #endif
+            #ifdef CONFIG_M17_FAST
+            rtx_cfg.m17Speed    = state.settings.m17Speed;
+            rtx_cfg.m17Preamble = state.settings.m17Preamble;
+            #endif
 
             #ifdef CONFIG_BAND_SCOPE
             rtx_cfg.scopeStep   = state.settings.scopeStep;

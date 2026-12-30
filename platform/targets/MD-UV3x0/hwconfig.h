@@ -268,6 +268,7 @@ extern const struct Adc adc1;
 #define CONFIG_M17_DEST
 #define CONFIG_M17_BUSY_WAIT
 #define CONFIG_M17_IP /* docs/specs/ip-over-m17.md */
+#define CONFIG_M17_FAST /* docs/specs/m17-fast.md */
 
 /*
  * Received SSTV pictures saved to /sstv (core/sstv_save.h), as the "SSTV

@@ -194,6 +194,10 @@ void OpMode_M17::enable()
     packetTx     = false;
     ownScreenTx  = false;
     packet.reset(new (std::nothrow) Packet());
+    #ifdef CONFIG_M17_FAST
+    fast.reset(new (std::nothrow) FastLink());
+    fastTx = nullptr;
+    #endif
     #ifdef CONFIG_M17_IP
     net.reset(new (std::nothrow) struct dmrDataPacket);
     netReady  = false;
@@ -240,6 +244,10 @@ void OpMode_M17::disable()
     net.reset();
     #endif
     packet.reset();
+    #ifdef CONFIG_M17_FAST
+    modulator.setFastShaper(nullptr);
+    fast.reset();
+    #endif
     mesh.reset();
     rtx_ledOff(GREEN);
     rtx_ledOff(RED);
@@ -470,6 +478,10 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
         decoder.reset();
         if(packet)
             packet->reset();
+        #ifdef CONFIG_M17_FAST
+        if(fast)
+            fast->shaper.reset();
+        #endif
         locked = lock;
     }
 
@@ -553,8 +565,25 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
                 // Text messages and IP packets, in Packet Mode
                 bool packetMode = (streamType.fields.dataMode == DATAMODE_PACKET);
                 if((type == FrameType::PACKET) && packetMode && canMatch && callMatch
-                   && packet && packet->addFrame(decoder.getPacketFrame()))
-                    packetReceived(status, src, dst);
+                   && packet)
+                {
+                    bool whole;
+                    #ifdef CONFIG_M17_FAST
+                    if(streamType.fields.speed != 0)
+                        whole = fastFrame(streamType);
+                    else
+                    #endif
+                        whole = packet->addFrame(decoder.getPacketFrame());
+
+                    if(whole)
+                        packetReceived(status, src, dst);
+                }
+
+                #ifdef CONFIG_M17_FAST
+                if((type == FrameType::LINK_SETUP) && packetMode
+                   && (streamType.fields.speed != 0))
+                    demodulator.holdTiming();
+                #endif
 
                 // Open audio path only for a voice stream to us, on our CAN
                 uint8_t pthSts = audioPath_getStatus(rxAudioPath);
@@ -859,6 +888,14 @@ void OpMode_M17::packetTxState(rtxStatus_t *const status)
         type.value           = 0;
         type.fields.dataMode = DATAMODE_PACKET;
         type.fields.CAN      = status->can;
+
+        size_t preamble = 4;
+        #ifdef CONFIG_M17_FAST
+        preamble >>= status->m17Preamble;
+        startFast(status);
+        if(fastTx != nullptr)
+            type.fields.speed = SPEED_BASE + status->m17Speed;
+        #endif
         lsf.setType(type);
 
         encoder.reset();
@@ -867,11 +904,29 @@ void OpMode_M17::packetTxState(rtxStatus_t *const status)
         radio_enableTx();
         modulator.invertPhase(invertTxPhase);
         modulator.start();
-        modulator.sendPreamble();
+        modulator.sendPreamble(false, preamble);
         modulator.sendFrame(m17Frame);
         return;
     }
 
+    #ifdef CONFIG_M17_FAST
+    if(fastTx != nullptr)
+    {
+        if((packetFrame < packet->frames(fastTx->data)) || nextNet())
+        {
+            packet->getChunk(packetFrame, fastTx->data, fast->chunk);
+            fast->codec.encode(*fastTx, fast->chunk, fast->levels.data());
+            fast->shaper.load(fast->levels.data());
+            modulator.sendFastFrame();
+            packetFrame++;
+            framesSent++;
+            return;
+        }
+
+        fast->shaper.unload();
+    }
+    else
+    #endif
     if(packetFrame < packet->frames())
     {
         PacketFrame data;
@@ -973,6 +1028,61 @@ bool OpMode_M17::takeNet(const rtxStatus_t *const status)
     netDone(ret);
     return false;
 }
+
+#ifdef CONFIG_M17_FAST
+void OpMode_M17::startFast(const rtxStatus_t *const status)
+{
+    fastTx     = nullptr;
+    framesSent = 0;
+
+    // Only what other makes of radios do not read anyway, and only through
+    // the MCU: the radio's modem has one symbol rate
+    bool possible = fast && (netSource != NetSource::NONE);
+    #ifdef CONFIG_CHIP_MODEM
+    possible = possible && !chipPath;
+    #endif
+    if(possible)
+        fastTx = FastFormat::get(static_cast< enum m17Speed >(status->m17Speed));
+
+    if(fastTx != nullptr)
+    {
+        fast->shaper.reset();
+        fast->shaper.setFormat(*fastTx);
+    }
+
+    modulator.setFastShaper((fastTx != nullptr) ? &fast->shaper : nullptr);
+}
+
+bool OpMode_M17::nextNet()
+{
+    // Two seconds: the other side wants to answer too
+    static constexpr size_t MAX_FRAMES = 50;
+
+    if((netSource != NetSource::BRIDGE) || (framesSent >= MAX_FRAMES)
+       || !netbridge_takeNext(net.get()))
+        return false;
+
+    packetFrame = 0;
+    return packet->build(PacketProtocol::IPV4, net->data, net->len);
+}
+
+bool OpMode_M17::fastFrame(const streamType_t type)
+{
+    const int speed = type.fields.speed - SPEED_BASE;
+    const FastFormat *format = (speed > 0) ?
+        FastFormat::get(static_cast< enum m17Speed >(speed)) : nullptr;
+    if(!fast || (format == nullptr))
+        return false;
+
+    fast->shaper.setFormat(*format);
+    demodulator.getFrameBaseband(fast->baseband.data());
+    if(!fast->shaper.find(fast->baseband.data(), fast->symbols.data()))
+        return false;
+
+    fast->codec.decode(*format, fast->symbols.data(), fast->chunk);
+    return packet->addChunk(fast->chunk, format->data);
+}
+#endif
 
 void OpMode_M17::netDone(const int result)
 {

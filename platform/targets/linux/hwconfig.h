@@ -56,6 +56,7 @@ enum Mod17Flags {
 #define CONFIG_M17_DEST
 #define CONFIG_M17_BUSY_WAIT
 #define CONFIG_M17_IP /* docs/specs/ip-over-m17.md */
+#define CONFIG_M17_FAST /* docs/specs/m17-fast.md */
 
 /*
  * Flash file system (core/fs.h) on NVM area 1, the emulated external flash
