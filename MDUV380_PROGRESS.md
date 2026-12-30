@@ -12,6 +12,12 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-30 (sending MDC1200):** `mduv3x0p` at 1ccc8fd9 (merged:
+  msk-id-tx), build_all: 14 targets OK, 127 tests OK; flashed, nothing
+  pushed. `fsync-mdc1200-decode` reads the burst; nothing was transmitted.
+  Overview for the user: `MDUV380_REPORT.md`, update it with each merge.
+  Next: the RX audio bandwidth, the last piece of item 7.
+
 - **Saved 2026-12-30 (MDC1200, FleetSync):** `mduv3x0p` at 01af488e (merged:
   msk-id, receiving only), build_all: 14 targets OK, 127 tests OK; flashed,
   nothing pushed. The packets made by our encoder are read by the

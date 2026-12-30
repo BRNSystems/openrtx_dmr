@@ -1,0 +1,129 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
+# MD-UV390 Plus 10 W: what is done and what remains
+
+State of 2026-12-30, `mduv3x0p` at 1ccc8fd9. Details of each item are in
+`MDUV380_PLAN.md`, the checks to run in `MDUV380_TESTS.md`.
+
+## In short
+
+- The planned features are built up to item 7 of 12 in the plan's "Future"
+  list, except the parrot repeater (needs your approval), a microphone VOX,
+  FleetSync sending and importing the factory codeplug's scan lists.
+- The software builds for all 14 targets and its 127 tests pass. This firmware
+  is on the radio and runs without a recorded crash.
+- **Most of what transmits, and most of what decodes a signal, has not been
+  tried on the air.** Tests on the PC cannot replace that. It needs the USRP
+  or a second radio.
+- Nothing has been pushed since 2026-12-25: 286 commits exist only on this PC.
+
+## Done
+
+"PC" means checked by tests or the emulator only. "Radio" means also seen
+working on the radio, without a signal on the air unless it says so.
+
+### Since the last push of 2026-12-25, newest first
+
+| What | Where | Checked |
+|---|---|---|
+| Send the own MDC1200 ID at PTT press, release or both (off by default) | Settings > Selcall | PC; an independent decoder reads it |
+| Show the MDC1200 or FleetSync ID of a caller | Selcall > Data IDs | PC; on the radio it runs without audio gaps |
+| Show the 5-tone ID of a caller (ZVEI1, CCIR, EEA) | Selcall > Show callers | PC; on the radio it runs |
+| Compressed IP headers in DMR data | DMR Extras > UDP compress | PC |
+| The radio as a USB network card, IP over DMR | main menu > USB Network | Radio: address, ping, control over UDP, on Linux only |
+| Confirmed DMR data with repeats, faster rates | `rtxctl.py send-data`, `tun` | PC |
+| Recordings sent in another mode (WAV in M17/DMR, Codec2/AMBE in FM) | Recorder, Files | PC |
+| Signal log, trip computer, waypoints | GPS screens | outdoor checks open |
+| Scan lists, leaving a channel out of a scan, scope that stops and listens | scan, scope | needs a signal |
+| USB sound: gives way to modes that need the audio, adjustable VOX time | Settings > FM | test in TESTS B16, B17 |
+| APRS telemetry and Mic-E positions | APRS stations | PC; no station heard indoors |
+| M17 contacts, RX group lists, OOK frequency edited on the radio | codeplug, OOK | entry checks open |
+| Voice prompts moved out of the firmware, 118 KB of flash freed | `/voice` | files are on the radio; listening open |
+| Help pages read aloud | Menu > Help | listening open |
+| Power-on PIN | Settings > Security | Radio; real power cycle open |
+| Blackout of LEDs and screen | Settings > Security | checks open |
+| Tone search for CTCSS and DCS | Settings > FM | Radio: menu; needs a signal |
+| 5-tone ID sending, roger beeps | Selcall, Settings > FM | Radio: menus |
+| Volume lock, shorter Messages menu, recorder level bar, POCSAG pages saved | various | in the firmware |
+| Copying files in the PC's file manager, USB sound at the true rate, PC audio on the speaker | USB | Radio, partly |
+
+Faults fixed in the same time: a lockup that needed the battery pulled when a
+recording took over from the PC's audio, the control link dying during
+recordings, SSTV and M17 getting no audio while the PC recorded, 16 kHz
+recordings played at the wrong speed, and memory running short (USB sound
+buffers moved, 3 KB freed).
+
+### Before that
+
+File system and USB file access, voice recorder, band scope, themes, on-radio
+help, codeplug editing, APRS station list and digipeater, KISS TNC, DMR alias,
+call alert and emergency, mesh messages, file transfer between radios, SSTV,
+POCSAG, OOK remotes, CW, RTTY and Hell, noise squelch, low power levels,
+settings files, the companion web app and `rtxctl` with scripts, crash log and
+watchdog.
+
+## Remaining
+
+### To build, in this order
+
+1. RX audio bandwidth: measure the received audio through USB sound (next).
+2. Raw KISS on the USB serial port, as an option.
+3. Themes: a large home screen, a boot screen with the callsign.
+4. Games: breakout, pong, pong between two radios.
+5. Bug hunt over the whole code.
+6. Later, no order: MMDVM hotspot, scrambler, QR code, audio spectrum,
+   satellites, ALL mode, NXDN, P25, D-STAR, soft-modem RX filters, qdmr support.
+
+Small pieces left out so far:
+
+- FleetSync sending: no source says which command is the PTT ID, and a wrong
+  one could trigger something in another radio.
+- MDC1200 emergency, and own IDs with the letters A to F.
+- Microphone VOX (only the PC's audio has one).
+- Opening the squelch or alerting on the own 5-tone ID.
+- Importing the scan lists of the factory codeplug.
+
+### To test on the air (USRP or second radio, 433 MHz ISM, lowest power)
+
+- FM: roger beeps, 5-tone and MDC1200 IDs both ways, tone tail, TX timer, PTT
+  toggle, blackout, **deviation of everything sent through the processor**
+  (recordings, MDC1200, FM TX rec).
+- DMR: confirmed data, IP and compressed headers, alias, call alert, radio
+  check, emergency. Unknown until then: whether the chip handles the longer
+  data blocks as its documents say.
+- M17: mesh messages, file transfer, a channel's contact as destination.
+- Data modes: OOK, POCSAG, KISS, APRS digipeater, recordings in another mode.
+- Receiving: tone search, noise squelch on weak signals, scope listen, FleetSync
+  from a real Kenwood and MDC1200 from a real Motorola radio.
+
+### To test without transmitting
+
+- Outdoors with GPS: waypoints, trip, signal log, GPX, APRS on 144.800 MHz.
+- By ear: the voice prompts and the help reading.
+- By hand: PIN over a real power cycle, blackout, themes, file manager editing.
+- USB Network and USB sound on Windows and macOS.
+- Low power levels in mW, with a dummy load and power meter.
+
+### Waiting on you
+
+1. The USRP or a second radio connected, for the tests on the air. A DMR ID
+   must be set too; the radio has none.
+2. Volume knob: is it loud right after silence, then quieter as you turn up?
+   If so, the gain is encoded wrongly and I fix it.
+3. Are other message screens still cluttered, such as the list of 13 modes
+   after New Message?
+4. The parrot repeater transmits by itself: may it be built?
+5. Push of the 286 commits, when you want it. Before any pull request you have
+   to sign off the commits yourself.
+
+### Tidying up
+
+- About 55 worktrees remain, and the disk is 95 % full (87 GB free). Many
+  belong to merged branches, some to Copilot; none was removed.
+- The main checkout has formatting changes in 8 files and several loose text
+  files that are not mine; left as they are.
+- Test data on the radio: OOK preset "ae", channels TEST ISM and TEST2.

@@ -10,7 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 2026-12-30: everything under Done is on the radio (01af488e).
+- flashed 2026-12-30: everything under Done is on the radio (1ccc8fd9).
   Tests waiting on the radio, USRP and equipment: MDUV380_TESTS.md.
   No branch waiting; single-threaded, no agents.
 - next: the Future list below, top to bottom
@@ -58,9 +58,10 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
    - 5-tone selcall decode: done, on-air test open (TESTS 26); a "call"
      action and opening the squelch on the own ID are not built
    - MDC1200 / FleetSync ID: decode done (docs/specs/msk-id.md), on-air test
-     open (TESTS 27); next: encode, through the MCU audio path (rec_fmTx),
-     since 1200 baud cannot be made by stepping the AT1846S tone
-   - RX audio bandwidth: open-squelch noise spectrum through USB sound
+     open (TESTS 27); sending MDC1200: done, through the MCU audio path,
+     on-air test open (TESTS 28); sending FleetSync not built (no source
+     for the command of a PTT ID)
+   - (next) RX audio bandwidth: open-squelch noise spectrum through USB sound
 8. opt-in: raw KISS on the USB serial port (it takes the host link's
    port; KISS already works through `rtxctl kiss`)
 9. themes (11) rest: large home screen, boot screen with callsign
@@ -76,6 +77,7 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     inbox rows)
 
 ## Done (merged onto mduv3x0p)
+- msk-id-tx: the own MDC1200 ID at PTT press, release or both, off by default
 - msk-id: MDC1200 and FleetSync ID of the caller in FM, beside the 5-tone one
 - selcall-rx: 5-tone ID of the caller in FM on the main screen, in the log
   and Last heard; "Never" for sending; USB sound rings moved to the heap (the

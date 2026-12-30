@@ -132,6 +132,11 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
 27. Selcall > Data IDs: a real Motorola (MDC1200 PTT ID) or Kenwood
     (FleetSync) radio, or the USRP on 433 MHz ISM with audio written by
     `msk_id_test "[.write]"`: the ID shows on the main screen.
+28. Selcall > Send MDC1200, lowest power on 433 MHz ISM with the USRP or a
+    second radio with Data IDs on: the ID at press and at release is read,
+    the microphone follows it with no gap or click, PTT again during the ID
+    at release keeps the carrier. Measure the deviation of the ID (amplitude
+    8000 is a guess) and of the voice after it.
 
 ## C. Needs your hands or other equipment
 
