@@ -148,3 +148,67 @@ peer.
 byte blocks as documented, and whether a radio back from TX hears an answer
 that starts in the next frame (RadioFoundry had to change that on its own
 radios; ours answer later, others may not).
+
+## Stage 3: USB network card
+
+Main menu > USB Network: the USB port becomes a network card instead of the
+serial port, until Esc. No script and no administrator rights on the PC.
+Sources: USB CDC NCM subclass specification 1.0 (constants checked against
+Linux `linux/usb/cdc.h`), RFC 791, 792, 826, 1191, 2131, 2132.
+
+| Address | Who |
+|---|---|
+| 12.N | radio N; the PC gets that of the radio's own ID, by DHCP |
+| 12.255.255.1 | the radio itself: ping, host link on UDP port 4007 |
+| 12.255.255.2 | the PC while the radio has no DMR ID: host link only |
+
+The two last ones are no valid IDs. DHCP names no router and no name server,
+so the PC's Internet traffic does not come here.
+
+### What is transmitted
+
+Nothing, unless Settings > DMR Extras > USB net TX (`usb_net_tx`) is On (sent
+once, rate 1/2) or Confirmed (stage 2, rate 3/4). Off by default. Then, in a
+DMR channel only:
+
+* packets from the PC's own address to a single radio. No broadcast, no
+  talkgroup, no other network, no IPv6;
+* one after the other, each when the channel was quiet in two looks 0.2 s
+  apart: level under the squelch and no call. After 10 s it is dropped;
+* six wait at most, further ones are dropped;
+* longer ones than 500 bytes in fragments, all of them or none. DHCP offers
+  the MTU of 500, but NetworkManager with IPv6 set 1280, and Linux goes no
+  lower than 552 after an ICMP message.
+
+The PC is told by ICMP: 13 prohibited (setting off, no DMR channel, TX
+inhibited), 1 host unreachable (busy channel, no answer), 4 too big.
+
+Received IP packets to the own ID, or to any talkgroup, go to the PC. Never
+to the host link of the radio, whatever their address.
+
+### Host link
+
+`rtxctl.py -p udp ...`: the byte stream of the serial port in datagrams, up
+to 400 bytes each from the PC, one frame each from the radio.
+
+### Parts
+
+| File | Task |
+|---|---|
+| `core/ncm.h` | NCM transfer blocks |
+| `core/netcard.h` | Ethernet, ARP, DHCP, ping, the choice of packets |
+| `core/netbridge.h` | queues between PC, DMR mode and host link |
+| `interfaces/usb_net.h`, `usb_net.cpp` | USB endpoints and thread |
+
+About 6 KB of flash. 15 KB of heap and a 2 KB stack while in use, none
+otherwise.
+
+### Tests
+
+`tests/unit/ncm.cpp`, `netcard.cpp`, `netbridge.cpp`, also with the address
+sanitizer, and `dmr_opmode.cpp`. With the radio on a Linux PC (cdc_ncm,
+NetworkManager), 2026-12-30: address by DHCP, no default route, pings of 56
+and 472 bytes, a file of 118 KB read over UDP in 4 s, Esc brings the serial
+port back and frees the memory; thread stack 268 bytes at most.
+
+**Not tested**: Windows and macOS; anything on the air.

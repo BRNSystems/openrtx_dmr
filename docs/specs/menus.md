@@ -12,7 +12,7 @@ make more sense", "make the usb mass storage less hidden").
 ## Behaviour
 
 - **Menu:** Banks, Channels, Contacts, GPS, Scope, Fox hunt, Last heard,
-  Files, **USB Files** (MTP builds), Tools, Settings, Info, About. USB Files
+  Files, **USB Files** (MTP builds), **USB Network**, Tools, Settings, Info, About. USB Files
   opens the same screen as Settings > Radio > USB & screen > USB Files, and
   Esc goes back to the entry it was opened from.
 - **Settings:** Display, Time & Date, GPS, Radio, then the voice modes FM,

@@ -298,6 +298,9 @@ Single packets are sent once; with `--confirmed` the other radio answers and
 lost parts are sent again. It answers only with Settings > DMR Extras >
 Data ack on. Details: [docs/specs/ip-over-dmr.md](docs/specs/ip-over-dmr.md).
 
+The radio can also be a network card by itself: main menu > USB Network. The
+host link then runs over UDP: `rtxctl.py -p udp status`.
+
 **Raw bursts**, for experiments with other formats: a data header, then rate
 1/2 blocks, 12 bytes each, sent as given:
 
