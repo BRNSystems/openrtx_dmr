@@ -17,6 +17,18 @@ namespace M17
 {
 
 /**
+ * Place of a bit after interleaving, by the polynomial of interleave().
+ *
+ * @param i: number of the bit.
+ * @param bits: length of the block in bits.
+ * @return its place in the interleaved block.
+ */
+static inline size_t interleavedPlace(const size_t i, const size_t bits)
+{
+    return ((45 * i) + (92 * i * i)) % bits;
+}
+
+/**
  * Interleave a block of data using the quadratic permutation polynomial from
  * M17 protocol specification. Polynomial used is P(x) = 45*x + 92*x^2.
  *

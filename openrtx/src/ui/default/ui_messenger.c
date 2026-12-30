@@ -509,8 +509,13 @@ static int saveContact(struct msgView *v)
     else
         ret = msgContacts_add(&v->contacts, &v->edit);
 
-    if (ret == 0)
-        ret = msgContacts_save(&v->contacts);
+    if (ret < 0)
+        return ret;
+
+    ret = msgContacts_save(&v->contacts);
+    // Not twice in the list when it is saved again
+    if ((ret < 0) && (v->editIndex < 0))
+        msgContacts_remove(&v->contacts, v->contacts.count - 1U);
 
     return ret;
 }

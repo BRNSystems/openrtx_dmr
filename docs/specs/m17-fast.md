@@ -39,9 +39,8 @@ Frames stay 40 ms long and begin with the packet sync word.
 The last column is simulated: an ideal FM transmitter and a receiver 22 kHz
 wide, where about 95 % of packets of 200 bytes arrive
 (`m17_fast_test "[.sweep]"`, 20 packets a step of 1 dB). A real radio adds its
-own errors, most of all to eight levels and to 12000 symbols/s. 1.3x costs
-nothing because its decoder weighs how sure each bit is, that of M17 packets
-does not.
+own errors, most of all to eight levels and to 12000 symbols/s. All speeds and
+M17 itself are decoded by how sure each bit is.
 
 One packet of 500 bytes, calculated, with 50 ms of switching on, link setup and
 end frame: M17 with a preamble of 160 ms 1.13 s; 2.6x with 40 ms 0.49 s; 5x with

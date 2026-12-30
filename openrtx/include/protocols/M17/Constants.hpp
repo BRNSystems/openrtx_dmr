@@ -20,6 +20,7 @@ namespace M17
 
 static constexpr size_t SYMBOL_RATE      = 4800;
 static constexpr size_t FRAME_SYMBOLS    = 192;
+static constexpr int32_t SYMBOL_UNIT     = 32;   // Level +1 in a symbols_t
 static constexpr size_t SYNCWORD_SYMBOLS = 8;
 static constexpr size_t FRAME_BYTES      = FRAME_SYMBOLS / 4;
 static constexpr size_t NUM_LSF_CHUNKS       = 6;

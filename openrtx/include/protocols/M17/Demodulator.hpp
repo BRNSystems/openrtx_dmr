@@ -100,6 +100,17 @@ public:
     const frame_t& getFrame();
 
     /**
+     * Levels the symbols of the last decoded frame were received with. They
+     * tell the frame decoder how sure each bit is.
+     *
+     * @return the levels, valid as long as the frame.
+     */
+    const symbols_t &getSymbols() const
+    {
+        return *readySymbols;
+    }
+
+    /**
      * Demodulates data from the ADC and fills the idle frame.
      * Everytime this function is called a whole ADC buffer is consumed.
      *
@@ -268,6 +279,8 @@ private:
     size_t                         frameStart;      ///< Place of the last frame in it.
     std::unique_ptr<frame_t >      demodFrame;      ///< Frame being demodulated.
     std::unique_ptr<frame_t >      readyFrame;      ///< Fully demodulated frame to be returned.
+    std::unique_ptr<symbols_t >    demodSymbols;    ///< Its symbols as received.
+    std::unique_ptr<symbols_t >    readySymbols;    ///< Symbols of the frame to be returned.
     bool                           newFrame;        ///< A new frame has been fully decoded.
     bool                           resetClockRec;   ///< Clock recovery reset request.
     bool                           hold;            ///< Fast packet frames: no timing from them.
