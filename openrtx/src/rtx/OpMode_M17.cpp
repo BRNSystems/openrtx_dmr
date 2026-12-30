@@ -718,6 +718,7 @@ void OpMode_M17::txState(rtxStatus_t *const status)
             lsf.setDestination(dst);
 
         streamType_t type;
+        type.value           = 0;                   // Reserved bits too
         type.fields.dataMode = DATAMODE_STREAM;     // Stream
         type.fields.dataType = DATATYPE_VOICE;      // Voice data
         type.fields.CAN      = status->can;             // Channel access number
