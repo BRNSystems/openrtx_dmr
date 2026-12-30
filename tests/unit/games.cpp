@@ -500,6 +500,41 @@ static void place(struct snake &snake, std::initializer_list<uint16_t> cells)
         snake.body[snake.length++] = cell;
 }
 
+TEST_CASE("A duel paused at one radio goes on", "[games]")
+{
+    // The snakes start in rows of their own, and run to the edge
+    struct duel games[2];
+    bool waiting[2] = { false, false };
+    int paused = 0;
+
+    duel_init(&games[0], 0, 5);
+    duel_init(&games[1], 1, 5);
+    for (int i = 0; (i < 3000) && !games[0].over && !games[1].over; i++) {
+        // The second one stops while the snakes run, longer than a round
+        if ((games[1].phase == DUEL_RUNNING) && (games[1].cell == 2)
+            && (games[1].round == 0) && (paused < 1000))
+            paused++;
+        else
+            duel_step(&games[1]);
+        duel_step(&games[0]);
+
+        for (int side = 0; side < 2; side++) {
+            struct duel &from = games[side];
+            struct duel &to = games[1 - side];
+            waiting[side] = waiting[side] || from.send;
+            from.send = false;
+            if (!waiting[side] || !duel_ready(&to))
+                continue;
+            REQUIRE(duel_receive(&to, from.message, DUEL_MESSAGE));
+            waiting[side] = false;
+        }
+    }
+
+    REQUIRE(paused == 1000);
+    REQUIRE(games[0].round > 0);
+    REQUIRE(games[1].round == games[0].round);
+}
+
 TEST_CASE("Snakes collide", "[games]")
 {
     Duel duel(5);

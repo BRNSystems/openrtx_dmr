@@ -57,6 +57,7 @@ struct ookPreset {
 struct ookPresets {
     struct ookPreset *preset; ///< count presets, NULL for none.
     size_t count;             ///< Number of presets.
+    uint16_t skipped;         ///< Lines of the file refused.
 };
 
 /**
@@ -118,7 +119,7 @@ int ookPresets_load(struct ookPresets *list, struct textReport *report);
  * @param list: the presets.
  * @return 0, or the file system's error (the old file then stays).
  */
-int ookPresets_save(const struct ookPresets *list);
+int ookPresets_save(struct ookPresets *list);
 
 /**
  * Release the presets of a list, which is left empty.

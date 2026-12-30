@@ -55,6 +55,7 @@ struct msgContact {
 struct msgContacts {
     struct msgContact *contact; ///< MSG_CONTACTS_MAX entries, or NULL.
     size_t count;               ///< Entries used.
+    uint16_t skipped;           ///< Lines of the file refused.
 };
 
 /**
@@ -116,7 +117,7 @@ int msgContacts_load(struct msgContacts *list, struct textReport *report);
  * @param list: the contacts.
  * @return 0, or the file system's error.
  */
-int msgContacts_save(const struct msgContacts *list);
+int msgContacts_save(struct msgContacts *list);
 
 /**
  * Free a list read by msgContacts_load().

@@ -53,14 +53,14 @@ static const FastFormat &formatOf(const int speed)
  * @return the samples.
  */
 static std::vector<float> transmission(const FastFormat &format,
-                                       const Packet &packet)
+                                       const std::vector<PacketChunk> &chunks)
 {
     // Preamble and link setup frame, end of transmission
     std::vector<frame_t> around = M17Signal::smsFrames(1, 'x');
     std::vector<int8_t> symbols = M17Signal::m17Symbols({ around[0] });
     const size_t start = symbols.size() / FRAME_SYMBOLS;
 
-    const size_t frames = packet.frames(format.data);
+    const size_t frames = chunks.size();
     for (size_t i = 0; i < frames; i++) {
         M17Signal::appendFrame(symbols, around[1]);
         std::fill(symbols.end() - (FRAME_SYMBOLS - SYNCWORD_SYMBOLS),
@@ -82,9 +82,7 @@ static std::vector<float> transmission(const FastFormat &format,
         if ((i % FRAME_SYMBOLS) == 0) {
             const size_t frame = i / FRAME_SYMBOLS;
             if ((frame >= start) && (frame < (start + frames))) {
-                PacketChunk chunk;
-                packet.getChunk(frame - start, format.data, chunk);
-                codec->encode(format, chunk, fast.data());
+                codec->encode(format, chunks[frame - start], fast.data());
                 shaper->load(fast.data());
             } else {
                 shaper->unload();
@@ -195,6 +193,31 @@ static std::vector<float> overFm(const std::vector<float> &baseband,
 }
 
 /**
+ * Append the frames of a packet of so many bytes.
+ */
+static void addChunks(std::vector<PacketChunk> &chunks,
+                      const FastFormat &format, const size_t size)
+{
+    const std::vector<uint8_t> data = someData(size);
+    Packet packet;
+    packet.build(PacketProtocol::IPV4, data.data(), data.size());
+    for (size_t i = 0; i < packet.frames(format.data); i++) {
+        chunks.emplace_back();
+        packet.getChunk(i, format.data, chunks.back());
+    }
+}
+
+static std::vector<float> transmission(const FastFormat &format,
+                                       const Packet &packet)
+{
+    std::vector<PacketChunk> chunks(packet.frames(format.data));
+    for (size_t i = 0; i < chunks.size(); i++)
+        packet.getChunk(i, format.data, chunks[i]);
+
+    return transmission(format, chunks);
+}
+
+/**
  * Receive a transmission of transmission().
  *
  * @param baseband: at 48 kHz, every other sample is used.
@@ -202,8 +225,9 @@ static std::vector<float> overFm(const std::vector<float> &baseband,
  * @param packet: filled.
  * @return true if a packet came whole.
  */
-static bool receive(const std::vector<float> &baseband,
-                    const FastFormat &format, Packet &packet)
+static size_t receive(const std::vector<float> &baseband,
+                      const FastFormat &format, Packet &packet,
+                      std::vector<size_t> *sizes = nullptr)
 {
     auto demodulator = std::make_unique<Demodulator>();
     auto decoder = std::make_unique<FrameDecoder>();
@@ -237,11 +261,14 @@ static bool receive(const std::vector<float> &baseband,
         if (!shaper->find(samples.data(), symbols.data()))
             continue;
         codec->decode(format, symbols.data(), chunk);
-        if (packet.addChunk(chunk, format.data))
-            return true;
+        if (!packet.addChunk(chunk, format.data))
+            continue;
+        if (sizes == nullptr)
+            return 1;
+        sizes->push_back(packet.size());
     }
 
-    return false;
+    return (sizes != nullptr) ? sizes->size() : 0;
 }
 
 /**
@@ -333,6 +360,62 @@ TEST_CASE("Fast frames get through a noisy FM channel", "[m17][fast]")
         Packet packet;
         REQUIRE(receive(overFm(transmission(format, sent), CN0[speed], speed),
                         format, packet));
+    }
+}
+
+TEST_CASE("Packets that follow each other are all received", "[m17][fast]")
+{
+    // As long as they get, and clocks 20 ppm apart
+    static constexpr double DRIFT = 20e-6;
+
+    for (int speed = 1; speed < M17_SPEED_NUM; speed++) {
+        const FastFormat &format = formatOf(speed);
+        CAPTURE(speed);
+        std::vector<PacketChunk> chunks;
+        std::vector<size_t> sizes;
+        for (size_t i = 0; chunks.size() < 50; i++) {
+            sizes.push_back((i % 3) ? 40 : 500);
+            addChunks(chunks, format, sizes.back());
+        }
+
+        const std::vector<float> sent = transmission(format, chunks);
+        std::vector<float> received(sent.size() - 1);
+        for (size_t i = 0; i < received.size(); i++) {
+            const double at = i * (1.0 - DRIFT);
+            const size_t n = at;
+            received[i] = sent[n] + ((at - n) * (sent[n + 1] - sent[n]));
+        }
+
+        Packet packet;
+        std::vector<size_t> got;
+        receive(received, format, packet, &got);
+        REQUIRE(got == sizes);
+    }
+}
+
+TEST_CASE("A lost frame costs only its own packet", "[m17][fast]")
+{
+    const FastFormat &format = formatOf(M17_SPEED_12000_8);
+    std::vector<PacketChunk> chunks;
+    std::vector<size_t> owner;
+    const std::vector<size_t> sizes = { 500, 40, 200, 40, 40, 500 };
+    for (size_t i = 0; i < sizes.size(); i++) {
+        addChunks(chunks, format, sizes[i]);
+        owner.resize(chunks.size(), i);
+    }
+
+    for (size_t lost = 0; lost < chunks.size(); lost++) {
+        CAPTURE(lost);
+        std::vector<size_t> expected = sizes;
+        expected.erase(expected.begin() + owner[lost]);
+
+        Packet packet;
+        std::vector<size_t> got;
+        for (size_t i = 0; i < chunks.size(); i++) {
+            if ((i != lost) && packet.addChunk(chunks[i], format.data))
+                got.push_back(packet.size());
+        }
+        REQUIRE(got == expected);
     }
 }
 

@@ -139,6 +139,11 @@ public:
     size_t size() const;
 
 private:
+    /**
+     * @return true if the bytes received end with their CRC.
+     */
+    bool checkCrc() const;
+
     std::array<uint8_t, MAX_FRAMES * PacketFrame::DATA_SIZE> bytes;
     size_t length;     ///< Bytes used, with the identifier and the CRC.
     uint8_t nextFrame; ///< Expected frame counter.

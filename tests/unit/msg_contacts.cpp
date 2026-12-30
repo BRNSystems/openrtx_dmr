@@ -130,6 +130,17 @@ TEST_CASE("Messenger contacts: saved and read back", "[msg][fs]")
     msgContacts_free(&list);
 }
 
+TEST_CASE("Messenger contacts: none added to a list not read", "[msg]")
+{
+    struct msgContacts list = {};
+    struct msgContact c = {};
+
+    strcpy(c.name, "Anna");
+    strcpy(c.address, "OM1AAA");
+    c.transport = SMS_TRANSPORT_M17;
+    REQUIRE(msgContacts_add(&list, &c) == -ENOMEM);
+}
+
 TEST_CASE("Messenger contacts: the other end of a message", "[msg]")
 {
     struct sms_history_entry e = {};

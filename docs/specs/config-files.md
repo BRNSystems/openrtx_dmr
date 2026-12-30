@@ -39,6 +39,9 @@ from CSV files in the same folder.
 
 - At boot and on the host link's reload. Line by line through one heap
   buffer (CONFIG_LINE_MAX 256 bytes): no tree, no second pass.
+- The waypoints, contacts and OOK presets are written whole when the radio
+  changes one. If the file had lines it did not understand, the file as it was
+  stays beside it with `.bak` at the end of its name. Comments are not kept.
 - A blank line, or one starting with `;` or `#`, is skipped. A key the
   radio does not know, a value out of range, a malformed line or a line
   longer than the buffer is skipped and logged ("settings.ini line N

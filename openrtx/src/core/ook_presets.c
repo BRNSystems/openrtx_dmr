@@ -319,6 +319,10 @@ int ookPresets_load(struct ookPresets *list, struct textReport *report)
         ret = ld.ret;
     if (ret < 0)
         ookPresets_free(list);
+    list->skipped = ld.report->skipped;
+    // Not read, but there: a save must not take its place
+    if ((ret < 0) && (ret != -ENOENT))
+        list->skipped++;
 
     return ret;
 }
@@ -339,7 +343,8 @@ static int writeAll(struct fsFile *file, const struct ookPreset *preset,
     return ret;
 }
 
-static int writeFile(const struct ookPreset *preset, const size_t count)
+static int writeFile(const struct ookPreset *preset, const size_t count,
+                     uint16_t *skipped)
 {
     struct fsFile *file;
 
@@ -348,12 +353,12 @@ static int writeFile(const struct ookPreset *preset, const size_t count)
         return ret;
 
     ret = writeAll(file, preset, count);
-    return textFile_commit(file, TMP_PATH, OOK_PRESETS_FILE, ret);
+    return textFile_commitKeep(file, TMP_PATH, OOK_PRESETS_FILE, ret, skipped);
 }
 
-int ookPresets_save(const struct ookPresets *list)
+int ookPresets_save(struct ookPresets *list)
 {
-    return writeFile(list->preset, list->count);
+    return writeFile(list->preset, list->count, &list->skipped);
 }
 
 int ookPresets_migrate(settings_t *settings)
@@ -376,7 +381,8 @@ int ookPresets_migrate(settings_t *settings)
             count++;
     }
 
-    const int ret = writeFile(old, count);
+    uint16_t skipped = 0;
+    const int ret = writeFile(old, count, &skipped);
     if (ret < 0)
         return ret;
 

@@ -81,7 +81,15 @@ void duel_init(struct duel *game, const uint8_t own, const uint32_t seed);
 void duel_turn(struct duel *game, const int8_t dx, const int8_t dy);
 
 /**
- * A message of the other radio.
+ * @param game: the game.
+ * @return true if a message can be taken now. The other radio is a round
+ * ahead when the game is paused here while the snakes run: its message has
+ * to wait for the end of that.
+ */
+bool duel_ready(const struct duel *game);
+
+/**
+ * A message of the other radio, when duel_ready().
  *
  * @param game: the game.
  * @param data: the message.

@@ -138,6 +138,11 @@ static void makeMessage(struct duel *game)
     game->sent = true;
 }
 
+bool duel_ready(const struct duel *game)
+{
+    return game->over || (game->phase != DUEL_RUNNING);
+}
+
 bool duel_receive(struct duel *game, const uint8_t *data, const size_t len)
 {
     uint8_t *path = game->path[1 - game->own];
@@ -146,7 +151,7 @@ bool duel_receive(struct duel *game, const uint8_t *data, const size_t len)
 
     // While both run, the way of the last round is still needed
     if ((len < DUEL_MESSAGE) || game->over || game->haveTheirs
-        || (game->phase == DUEL_RUNNING) || (data[0] != game->round))
+        || !duel_ready(game) || (data[0] != game->round))
         return false;
 
     const uint16_t bits = getLe16(data + 1);

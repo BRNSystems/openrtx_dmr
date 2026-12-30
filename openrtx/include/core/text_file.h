@@ -117,6 +117,20 @@ int textFile_put(struct fsFile *file, const char *text);
 int textFile_commit(struct fsFile *file, const char *tmp, const char *path,
                     int ret);
 
+/**
+ * As textFile_commit(), for a file that was read with lines refused: the new
+ * one lacks them, so the old one stays beside it with ".bak" at its end.
+ *
+ * @param file: from textFile_create().
+ * @param tmp: path of the temporary file.
+ * @param path: path of the file.
+ * @param ret: 0 if every write succeeded, else the error.
+ * @param skipped: lines refused, set to 0 once the old file is kept.
+ * @return 0, or the first error.
+ */
+int textFile_commitKeep(struct fsFile *file, const char *tmp, const char *path,
+                        int ret, uint16_t *skipped);
+
 #ifdef __cplusplus
 }
 #endif

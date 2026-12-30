@@ -92,6 +92,7 @@ bool Packet::addChunk(const PacketChunk &chunk, const size_t size)
         reset();
 
     const size_t used = chunk.last ? chunk.counter : size;
+    const size_t before = length;
     const bool fits = (used >= 1) && (used <= size)
                    && ((length + used) <= bytes.size());
 
@@ -107,16 +108,29 @@ bool Packet::addChunk(const PacketChunk &chunk, const size_t size)
     if (!chunk.last)
         return false;
 
-    if (length > CRC_SIZE) {
-        const size_t dataLen = length - CRC_SIZE;
-        const uint16_t crc = (bytes[dataLen] << 8) | bytes[dataLen + 1];
-        complete = (crc == crc_m17(bytes.data(), dataLen));
+    complete = checkCrc();
+    if (!complete && (before != 0)) {
+        // The end of the packet before may be lost, and this one be a whole one
+        reset();
+        memcpy(bytes.data(), chunk.data.data(), used);
+        length = used;
+        complete = checkCrc();
     }
 
     if (!complete)
         reset();
 
     return complete;
+}
+
+bool Packet::checkCrc() const
+{
+    if (length <= CRC_SIZE)
+        return false;
+
+    const size_t dataLen = length - CRC_SIZE;
+    const uint16_t crc = (bytes[dataLen] << 8) | bytes[dataLen + 1];
+    return crc == crc_m17(bytes.data(), dataLen);
 }
 
 bool Packet::is(const PacketProtocol protocol) const

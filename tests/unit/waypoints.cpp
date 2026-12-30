@@ -66,11 +66,67 @@ TEST_CASE("Waypoint lines are parsed", "[gps][waypoints]")
     REQUIRE(parse("A,90.000001,0", &p) == -EINVAL);
     REQUIRE(parse("A,0,180.5", &p) == -EINVAL);
     REQUIRE(parse("A,99999999999,0", &p) == -EINVAL);
-    REQUIRE(parse("A,1.1234567,0", &p) == -EINVAL);
     REQUIRE(parse("A,1.2.3,0", &p) == -EINVAL);
     REQUIRE(parse("A,,0", &p) == -EINVAL);
     REQUIRE(parse("A,-,0", &p) == -EINVAL);
     REQUIRE(parse("A,N48,0", &p) == -EINVAL);
+}
+
+static void writeFile(const char *path, const std::string &text)
+{
+    struct fsFile *file;
+    REQUIRE(fs_open(&file, path, FS_O_WRITE | FS_O_CREATE | FS_O_TRUNC) == 0);
+    REQUIRE(fs_write(file, text.data(), text.size()) == (int)text.size());
+    REQUIRE(fs_close(file) == 0);
+}
+
+static std::string readFile(const char *path)
+{
+    char buf[256];
+    struct fsFile *file;
+    REQUIRE(fs_open(&file, path, FS_O_READ) == 0);
+    const int len = fs_read(file, buf, sizeof(buf));
+    REQUIRE(fs_close(file) == 0);
+    REQUIRE(len >= 0);
+    return std::string(buf, len);
+}
+
+TEST_CASE("Waypoints of map programs have more decimals", "[gps][waypoints]")
+{
+    struct waypoint p;
+
+    REQUIRE(parse("A,48.14861234567,-17.1077009", &p) == 0);
+    REQUIRE(p.latitude == 48148612);
+    REQUIRE(p.longitude == -17107700);
+    REQUIRE(parse("A,1.1234567x,0", &p) == -EINVAL);
+}
+
+TEST_CASE("Lines that are not understood are not lost", "[gps][waypoints]")
+{
+    const std::string text = "name,latitude,longitude\nA,1,2\nB,N48,3\n";
+    const char *backup = WAYPOINTS_FILE ".bak";
+    struct fsInfo info;
+    struct waypoint p;
+
+    freshVolume();
+    REQUIRE(fs_mkdir(WAYPOINTS_DIR) == 0);
+    writeFile(WAYPOINTS_FILE, text);
+    REQUIRE(waypoints_mark(5, 6, &p) == 0);
+    REQUIRE(readFile(backup) == text);
+
+    // Only then: the next one does not write over it
+    REQUIRE(waypoints_mark(7, 8, &p) == 0);
+    REQUIRE(readFile(backup) == text);
+
+    struct waypoints list = {};
+    REQUIRE(waypoints_load(&list) == 0);
+    REQUIRE(list.count == 3);
+    REQUIRE(list.skipped == 0);
+    waypoints_free(&list);
+
+    REQUIRE(fs_remove(backup) == 0);
+    REQUIRE(waypoints_mark(9, 9, &p) == 0);
+    REQUIRE(fs_stat(backup, &info) == -ENOENT);
 }
 
 TEST_CASE("Waypoint lines round trip", "[gps][waypoints]")
