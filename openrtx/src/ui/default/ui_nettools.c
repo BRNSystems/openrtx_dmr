@@ -88,7 +88,7 @@ static const char *problem(const int error)
         case -ECANCELED:
             return NULL;
         case -ENOTSUP:
-            return "Needs a DMR channel";
+            return "Needs DMR or M17";
         case -EADDRNOTAVAIL:
             return "Set the DMR ID";
         case -EPERM:
@@ -258,7 +258,7 @@ void _ui_drawHeard(void)
                     _ui_lineWidth(), "Packets heard");
     if (count == 0) {
         gfx_print(pos, layout.menu_font, TEXT_ALIGN_LEFT, color, "%s",
-                  rtx_isDmrMode(state.channel.mode) ? "Listening" :
+                  rtx_carriesIp(state.channel.mode) ? "Listening" :
                                                       problem(-ENOTSUP));
         return;
     }
