@@ -6947,7 +6947,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #ifdef CONFIG_SELCALL
             case SETTINGS_SELCALL:
                 _ui_digitsListKey(msg, sync_rtx, ui_selcallSettings,
-                                  ui_selcallSettingsNum, SELCALL_DIGITS);
+                                  ui_selcallSettingsNum, 0);
                 break;
 #endif
 #ifdef CONFIG_PIN_LOCK

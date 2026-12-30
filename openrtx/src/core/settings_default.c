@@ -227,4 +227,7 @@ const settings_t default_settings =
     .pin = "",                          // No power-on PIN
     .blackout = 0,                      // LEDs as usual (BLACKOUT_OFF)
     .usbVoxHang = USB_SOUND_VOX_HANG_DEFAULT, // USB TX Auto: 0.5 s
+    .mdcId = "",                        // No MDC1200 ID
+    .mdcTx = 0,                         // Not sent (MDC_TX_OFF)
+    .mdcDelay = 0,                      // 100 ms before it
 };

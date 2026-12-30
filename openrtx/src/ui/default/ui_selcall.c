@@ -21,6 +21,9 @@ const uint16_t ui_selcallSettings[] = {
     SETTING_SELCALL_ID,
     SETTING_SELCALL_RX,
     SETTING_FM_DATA_ID,
+    SETTING_MDC_TX,
+    SETTING_MDC_ID,
+    SETTING_MDC_DELAY,
 };
 
 const uint8_t ui_selcallSettingsNum = ARRAY_SIZE(ui_selcallSettings);
