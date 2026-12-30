@@ -104,6 +104,7 @@ enum Mod17Flags {
 
 /* File transfer between radios, core/xfer.h; needs CONFIG_FILE_BROWSER */
 #define CONFIG_FILE_TRANSFER
+#define CONFIG_PIN_LOCK
 
 /* Voice recorder, core/recorder.h; needs CONFIG_FLASH_FS */
 #define CONFIG_VOICE_RECORDER
