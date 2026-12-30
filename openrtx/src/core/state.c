@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "core/mic_vox.h"
 #include "core/usb_sound.h"
 #include "core/ui.h"
 #include <stdio.h>
@@ -100,6 +101,8 @@ static void checkTuningSettings(settings_t *s)
         s->ysfPreamble = default_settings.ysfPreamble;
     if ((s->usbVoxHang == 0) || (s->usbVoxHang > USB_SOUND_VOX_HANG_MAX))
         s->usbVoxHang = default_settings.usbVoxHang;
+    if (s->voxLevel > MIC_VOX_LEVELS)
+        s->voxLevel = default_settings.voxLevel;
 }
 
 /*

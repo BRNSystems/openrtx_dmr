@@ -69,6 +69,7 @@
 #include "core/utils.h"
 #include "core/usb_sound.h"
 #include "core/mesh.h"
+#include "core/mic_vox.h"
 #include "core/dcs.h"
 #include "core/tone_search.h"
 #include "core/roger_beep.h"
@@ -697,6 +698,10 @@ const char* settings_fm_items[] =
     "USB VOX",
     "USB spk",
     "USB 48k",
+#endif
+#ifdef CONFIG_MIC_VOX
+    "VOX (TX)",
+    "VOX hang",
 #endif
 };
 
@@ -2238,6 +2243,12 @@ static void _ui_stepTuning(const enum tuningSetting id, const int8_t dir)
             break;
         case TUNE_USB_48K:
             s->usbSound48k = _ui_stepClamp(s->usbSound48k, dir, 0, 1);
+            break;
+        case TUNE_VOX_LEVEL:
+            s->voxLevel = _ui_stepClamp(s->voxLevel, dir, 0, MIC_VOX_LEVELS);
+            break;
+        case TUNE_VOX_HANG:
+            s->voxHang = _ui_stepClamp(s->voxHang, dir, 0, VOX_HANG_NUM - 1);
             break;
     }
 }
@@ -7347,6 +7358,14 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             break;
                         case FM_USB_48K:
                             _ui_editTuning(TUNE_USB_48K, msg, sync_rtx);
+                            break;
+#endif
+#ifdef CONFIG_MIC_VOX
+                        case FM_VOX_LEVEL:
+                            _ui_editTuning(TUNE_VOX_LEVEL, msg, sync_rtx);
+                            break;
+                        case FM_VOX_HANG:
+                            _ui_editTuning(TUNE_VOX_HANG, msg, sync_rtx);
                             break;
 #endif
 #ifdef CONFIG_RSSI_CAL

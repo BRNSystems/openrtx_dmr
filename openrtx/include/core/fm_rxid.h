@@ -62,6 +62,12 @@ void fmRxId_update(const uint8_t standard, const uint8_t dataId,
 void fmRxId_stop(void);
 
 /**
+ * Give the received audio up for now, as while the VOX listens; the ID shown
+ * stays. fmRxId_update() takes it back once nobody else has the loop.
+ */
+void fmRxId_pause(void);
+
+/**
  * @param id: filled with the ID of the station heard, NUL terminated, empty
  * if there is none.
  */

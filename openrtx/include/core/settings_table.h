@@ -333,6 +333,7 @@ enum settingId {
     SETTING_SHARE_SPARE,
     SETTING_AUTO_LOCK,
     SETTING_LOCK_PTT,
+    SETTING_VOX_HANG,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

@@ -520,7 +520,13 @@ void rtx_task()
     if(rtxStatus.opStatus != TX)
         txStart = 0;
     else if(txStart == 0)
-        txStart = (uint32_t) now | 1U;  // 0 means no TX
+    {
+        // 0 means no TX. Never later than now: the time on air would be
+        // negative, and the TX timer over at once
+        txStart = (uint32_t) now;
+        if(txStart == 0)
+            txStart = UINT32_MAX;
+    }
 
 #ifdef CONFIG_EVENT_LOG
     struct eventRecord over;

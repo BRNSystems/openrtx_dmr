@@ -719,6 +719,11 @@ bool vp_sequenceNotEmpty()
     return (vpCurrentSequence.length > 0);
 }
 
+bool vp_isBeeping()
+{
+    return currentBeepDuration != 0;
+}
+
 void vp_beep(uint16_t freq, uint16_t duration)
 {
     if (state.settings.vpLevel < vpBeep)

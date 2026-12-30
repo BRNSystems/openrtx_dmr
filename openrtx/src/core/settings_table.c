@@ -11,6 +11,7 @@
 #include "core/dualwatch.h"
 #include "core/log.h"
 #include "core/mesh.h"
+#include "core/mic_vox.h"
 #include "core/netbridge.h"
 #include "core/ook_presets.h"
 #include "core/pocsag_rx.h"
@@ -106,7 +107,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_BRIGHTNESS] = NUM("brightness", BRIGHTNESS_MIN, BRIGHTNESS_MAX),
     [SETTING_CONTRAST] = NUM("contrast", 0, UINT8_MAX),
     [SETTING_SQL_LEVEL] = NUM("sql_level", 0, SQL_LEVEL_MAX),
-    [SETTING_VOX_LEVEL] = NUM("vox_level", 0, UINT8_MAX),
+    [SETTING_VOX_LEVEL] = NUM("vox_level", 0, MIC_VOX_LEVELS),
     [SETTING_UTC_TIMEZONE] =
         NUM("utc_offset_30min", TIMEZONE_MIN, TIMEZONE_MAX),
     [SETTING_GPS_ENABLED] = FLAG("gps_enabled"),
@@ -370,6 +371,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_BLACKOUT] = NUM("blackout", BLACKOUT_OFF, BLACKOUT_SCREEN),
     [SETTING_AUTO_LOCK] = NUM("auto_lock", 0, AUTO_LOCK_NUM - 1),
     [SETTING_LOCK_PTT] = FLAG("lock_ptt"),
+    [SETTING_VOX_HANG] = NUM("vox_hang", 0, VOX_HANG_NUM - 1),
     [SETTING_USB_VOX_HANG] = NUM("usb_vox_hang", 1, USB_SOUND_VOX_HANG_MAX),
     [SETTING_SCAN_DELETE] = NUM("scan_delete", SCAN_DELETE_SCAN,
                                 SCAN_DELETE_POWER),
@@ -877,6 +879,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->autoLock;
         case SETTING_LOCK_PTT:
             return s->lockPtt;
+        case SETTING_VOX_HANG:
+            return s->voxHang;
         case SETTING_USB_VOX_HANG:
             return s->usbVoxHang;
         case SETTING_SCAN_DELETE:
@@ -1450,6 +1454,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_LOCK_PTT:
             s->lockPtt = v;
+            break;
+        case SETTING_VOX_HANG:
+            s->voxHang = v;
             break;
         case SETTING_USB_VOX_HANG:
             s->usbVoxHang = v;

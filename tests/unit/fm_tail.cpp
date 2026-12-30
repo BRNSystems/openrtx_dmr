@@ -21,6 +21,7 @@
 #include "interfaces/platform.h"
 #include "interfaces/radio.h"
 #include "rtx/OpMode_FM.hpp"
+#include "core/voicePrompts.h"
 
 state_t state;
 static bool ptt, hostPtt, tail, sending, loopRunning, vox, usbOwned;
@@ -81,9 +82,10 @@ void radio_setToneTail(bool enable)
     tail = enable;
     tailCalls++;
 }
+static bool signal;
 bool rtx_squelchUpdate(const rtxStatus_t *, const bool)
 {
-    return false;
+    return signal;
 }
 uint32_t rtx_txTimeMs()
 {
@@ -115,9 +117,15 @@ bool recorder_fmTxSamples(int16_t *, size_t)
 {
     return sending;
 }
-int audioLoop_start(enum audioLoopUser, pathId, pathId, uint32_t, audioLoopTap)
+static audioLoopTap micTap;        // Tap of the loop started last
+static enum audioLoopUser micUser; // ... and its user
+
+int audioLoop_start(enum audioLoopUser user, pathId, pathId, uint32_t,
+                    audioLoopTap tap)
 {
     loopRunning = true;
+    micTap = tap;
+    micUser = user;
     return 0;
 }
 int audioLoop_startSource(enum audioLoopUser, pathId, uint32_t, audioLoopSource)
@@ -128,6 +136,22 @@ int audioLoop_startSource(enum audioLoopUser, pathId, uint32_t, audioLoopSource)
 void audioLoop_stop(enum audioLoopUser)
 {
     loopRunning = false;
+}
+bool audioLoop_busy()
+{
+    return false;
+}
+bool vp_isPlaying()
+{
+    return false;
+}
+static bool beeping;
+bool vp_isBeeping()
+{
+    return beeping;
+}
+void fmRxId_pause(void)
+{
 }
 bool audioLoop_running(enum audioLoopUser)
 {
@@ -192,6 +216,8 @@ void mdcTx_stop(void)
 
 static void resetFakes()
 {
+    micTap = nullptr;
+    beeping = signal = false;
     bursts = 0;
     burstHeld = false;
     state = {};
@@ -883,4 +909,139 @@ TEST_CASE("FM MDC1200 ID only where it belongs", "[fm][mdc]")
     }
 
     fm.disable();
+}
+
+/*
+ * Run the mode for some time, the microphone at a level.
+ */
+static void micFor(OpMode_FM &fm, rtxStatus_t &status, const int16_t level,
+                   const int ms)
+{
+    int16_t block[160];
+    for (size_t i = 0; i < 160; i++)
+        block[i] = (i % 2 == 0) ? level : -level;
+
+    for (int t = 0; t < ms; t += 20) {
+        tick += 20;
+        if (loopRunning && (micTap != nullptr))
+            micTap(block, 160);
+        fm.update(&status, false);
+    }
+}
+
+static void startVox(OpMode_FM &fm, rtxStatus_t &status, const uint8_t level)
+{
+    resetFakes();
+    tick = 5000;
+    state.settings.voxLevel = level;
+    state.settings.voxHang = VOX_HANG_1S;
+    fm.enable();
+    status.opStatus = OFF;
+    micFor(fm, status, 5, 1000);
+}
+
+TEST_CASE("Speech keys FM, and silence ends the over", "[fm][vox]")
+{
+    OpMode_FM fm;
+    rtxStatus_t status = {};
+    startVox(fm, status, 5);
+    REQUIRE(status.opStatus == RX);
+    REQUIRE(micUser == AUDIO_LOOP_MIC_VOX);
+
+    // A click does not key
+    micFor(fm, status, 5000, 40);
+    micFor(fm, status, 5, 500);
+    REQUIRE(status.opStatus == RX);
+
+    micFor(fm, status, 400, 200);
+    REQUIRE(status.opStatus == TX);
+    REQUIRE(micUser == AUDIO_LOOP_FM_TX);
+    REQUIRE(status.fmTxMcu == 1);
+
+    // Between two words it stays
+    micFor(fm, status, 5, 800);
+    REQUIRE(status.opStatus == TX);
+    micFor(fm, status, 400, 200);
+    micFor(fm, status, 5, 800);
+    REQUIRE(status.opStatus == TX);
+    micFor(fm, status, 5, 400);
+    REQUIRE(status.opStatus != TX);
+    REQUIRE(status.fmTxMcu == 0);
+    micFor(fm, status, 5, 2000);
+    REQUIRE(status.opStatus == RX);
+}
+
+TEST_CASE("The VOX does not key when it must not", "[fm][vox]")
+{
+    OpMode_FM fm;
+    rtxStatus_t status = {};
+
+    SECTION("Off")
+    {
+        startVox(fm, status, 0);
+        micFor(fm, status, 20000, 2000);
+        REQUIRE_FALSE(loopRunning);
+    }
+    SECTION("Quieter than the level")
+    {
+        startVox(fm, status, 1);
+        micFor(fm, status, 400, 2000);
+    }
+    SECTION("TX disabled")
+    {
+        startVox(fm, status, 9);
+        status.txDisable = 1;
+        micFor(fm, status, 20000, 2000);
+    }
+    SECTION("A signal is received")
+    {
+        startVox(fm, status, 9);
+        signal = true;
+        micFor(fm, status, 20000, 2000);
+        REQUIRE_FALSE(loopRunning);
+    }
+    SECTION("A beep plays")
+    {
+        startVox(fm, status, 9);
+        beeping = true;
+        micFor(fm, status, 20000, 2000);
+        REQUIRE_FALSE(loopRunning);
+    }
+    REQUIRE(status.opStatus == RX);
+}
+
+TEST_CASE("A PTT over does not key the VOX after it", "[fm][vox]")
+{
+    OpMode_FM fm;
+    rtxStatus_t status = {};
+    startVox(fm, status, 5);
+    status.fmTxMcu = 1;
+    ptt = true;
+    micFor(fm, status, 5000, 1000);
+    REQUIRE(status.opStatus == TX);
+    ptt = false;
+    micFor(fm, status, 5, 1000);
+    REQUIRE(status.opStatus == RX);
+}
+
+TEST_CASE("After the TX timer the VOX waits for quiet", "[fm][vox]")
+{
+    OpMode_FM fm;
+    rtxStatus_t status = {};
+    startVox(fm, status, 5);
+    micFor(fm, status, 1000, 200);
+    REQUIRE(status.opStatus == TX);
+
+    txTime = 24 * 3600 * 1000; // Past any limit
+    micFor(fm, status, 1000, 40);
+    REQUIRE(status.opStatus != TX);
+    txTime = 0;
+
+    // The noise goes on: no other over
+    micFor(fm, status, 1000, 10000);
+    REQUIRE(status.opStatus == RX);
+
+    micFor(fm, status, 5, 1500);
+    micFor(fm, status, 1000, 200);
+    REQUIRE(status.opStatus == TX);
 }

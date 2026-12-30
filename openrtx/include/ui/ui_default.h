@@ -652,6 +652,10 @@ enum settingsFMItems
     FM_USB_SPK,
     FM_USB_48K,
 #endif
+#ifdef CONFIG_MIC_VOX
+    FM_VOX_LEVEL,
+    FM_VOX_HANG,
+#endif
 };
 
 /**
@@ -682,6 +686,8 @@ enum tuningSetting
     TUNE_USB_VOX,
     TUNE_USB_SPK,
     TUNE_USB_48K,
+    TUNE_VOX_LEVEL,
+    TUNE_VOX_HANG,
     TUNE_ROGER_BEEP,
     TUNE_TONE_SEARCH_KIND,
 };

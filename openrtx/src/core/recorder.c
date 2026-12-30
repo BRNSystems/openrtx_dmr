@@ -7,6 +7,7 @@
 #include "core/recorder.h"
 #include "core/audio_codec.h"
 #include "core/codec_pipe.h"
+#include "core/audio_loop.h"
 #include "core/audio_path.h"
 #include "core/datetime.h"
 #include "core/audio_stream.h"
@@ -930,6 +931,7 @@ static bool startEncoder(const uint8_t kind)
     if (txWanted() || !encoderFree(format, rec->opMode))
         return false;
 
+    audioLoop_yield();
     pathId path = audioPath_request(src, SINK_MCU, PRIO_RX);
     trace_event("rec enc k%u f%u path %d", kind, format, (int)path);
     if (path < 0)

@@ -134,7 +134,18 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                  "The squelch closes this "
                                  "much below where it opened.",
                                  "1 dB|2 dB|3 dB|4 dB"),
-    [SETTING_VOX_LEVEL] = H(NULL, "VOX level; VOX is not used yet.", NULL),
+    [SETTING_VOX_LEVEL] = H(FM "VOX",
+                            "In FM, speech transmits without the PTT: 0 off, "
+                            "1 loud speech only, 9 the quietest. The radio "
+                            "listens only while nothing is received and its "
+                            "speaker is silent. The start of the first word is "
+                            "not sent. An over ends at the TX timer, or after 3 "
+                            "minutes when the timer is off.",
+                            NULL),
+    [SETTING_VOX_HANG] = H(FM "VOX hang",
+                           "How long it is quiet before an over started by "
+                           "VOX ends.",
+                           "0.5 s|1 s|2 s|3 s"),
     [SETTING_RSSI_OFFSET_VHF] = H("rtxctl.py rssi-cal",
                                   "Correction added "
                                   "to the RSSI below 300 MHz, dB.",
