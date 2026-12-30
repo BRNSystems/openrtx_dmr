@@ -294,6 +294,9 @@ sudo scripts/rtxctl.py tun
 Radio N has address 12.N (DMR ID 2308092 = 0x2337FC → 12.35.55.252). Then
 `ping 12.35.55.254` reaches the radio with DMR ID 2308094. The MTU is 500.
 Amateur rules apply: most countries forbid encryption, so no SSH or TLS.
+Single packets are sent once; with `--confirmed` the other radio answers and
+lost parts are sent again. It answers only with Settings > DMR Extras >
+Data ack on. Details: [docs/specs/ip-over-dmr.md](docs/specs/ip-over-dmr.md).
 
 **Raw bursts**, for experiments with other formats: a data header, then rate
 1/2 blocks, 12 bytes each, sent as given:
@@ -750,7 +753,7 @@ widens the mask to u32, keeping a one-byte payload valid.
 | 0x0C | SET_RSSI_CAL | VHF i8, UHF i8 (dB, ±50) | — (ERANGE beyond, ENOTSUP without `CONFIG_RSSI_CAL`) |
 | 0x0D | SET_SQUELCH | dBm i8 (−127 to −61) | — (ERANGE outside, ENOTSUP without `CONFIG_RSSI_CAL`) |
 | 0x10 | SEND_SMS | transport u8, destination u32, ASCII text | — |
-| 0x11 | SEND_DMR_DATA | destination u32, SAP u8, flags u8 (bit 0 group), data ≤ 500 | — then `DMR_TX_DONE` |
+| 0x11 | SEND_DMR_DATA | destination u32, SAP u8, flags u8 (below), data ≤ 500 | — then `DMR_TX_DONE` |
 | 0x12 | SEND_DMR_BURSTS | 2–41 × 12 B: data header, rate 1/2 blocks | — then `DMR_TX_DONE` |
 | 0x20 | KEY | keys u32 (3.6), flags u8 (bit 0 long press) | — |
 | 0x21 | SCREEN | — | — (next screen events carry all rows) |
@@ -798,6 +801,12 @@ Notes:
   accepts only DTMF digits (EINVAL). Other transports answer ENOTSUP.
 - SEND_DMR_DATA and SEND_DMR_BURSTS need the channel in DMR or DMR2
   (EPERM). One packet at a time: EBUSY until `DMR_TX_DONE`.
+- Flags of a DMR data packet, sent or received: bit 0 group, bit 1 confirmed
+  (not with group, EINVAL), bits 2-3 the rate of its blocks: 0 rate 1/2,
+  1 rate 3/4, 2 rate 1. For a confirmed packet `DMR_TX_DONE` comes when the
+  other radio has it (0), refused it (EACCES), got it damaged each time
+  (EIO) or never answered (ETIMEDOUT, after 4 tries). Firmware before
+  2026-12-30 reads only bit 0 and sends everything unconfirmed at rate 1/2.
 - NVM areas are the radio's NVM table (`interfaces/nvmem.h`), in its order;
   offsets are from the start of the area, and reads and writes past its end
   answer EINVAL. An area with the erase flag must be erased (one erase unit
