@@ -90,10 +90,12 @@ private:
      * @param baseband: as for find().
      * @param shift: in 1/PHASES of a sample.
      * @param symbols: filled.
+     * @param every: only the first of so many symbols each time.
      * @return how far they are from the levels, squared, 1 being the lowest
      * positive level; negative if there is no signal.
      */
-    float take(const int16_t *baseband, const int shift, float *symbols) const;
+    float take(const int16_t *baseband, const int shift, float *symbols,
+               const size_t every) const;
 
     static constexpr size_t DELAY = 40; ///< Of the filter of the sync word.
     static constexpr size_t REACH = 4;  ///< Symbols a pulse lasts, each way.

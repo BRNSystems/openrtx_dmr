@@ -118,10 +118,10 @@ float FastShaper::next()
     return sum / ((1 << format->symbolBits) - 1);
 }
 
-float FastShaper::take(const int16_t *baseband, const int shift,
-                       float *symbols) const
+float FastShaper::take(const int16_t *baseband, const int shift, float *symbols,
+                       const size_t every) const
 {
-    const size_t count = format->symbols;
+    const size_t count = DIV_ROUND_UP(format->symbols, every);
     const int spacing = (format->spacing() * PHASES) / 2;
     const int start = (MARGIN * PHASES) + ((format->start * PHASES) / 2)
                     + shift;
@@ -131,7 +131,7 @@ float FastShaper::take(const int16_t *baseband, const int shift,
     float sum = 0.0f;
     float power = 0.0f;
     for (size_t i = 0; i < count; i++) {
-        const int center = start + (i * spacing);
+        const int center = start + (i * every * spacing);
         const int first = DIV_ROUND_UP(center - reach, PHASES);
         const int last = std::min<int>((center + reach) / PHASES,
                                        FRAME_SAMPLES - 1);
@@ -188,7 +188,8 @@ constexpr size_t FastShaper::FRAME_SAMPLES;
 
 bool FastShaper::find(const int16_t *baseband, float *symbols)
 {
-    static constexpr int SEARCH = 12; ///< One and a half samples each way.
+    static constexpr int SEARCH = 12;    ///< One and a half samples each way.
+    static constexpr size_t ENOUGH = 180; ///< Symbols for the coarse steps.
 
     // The sampling point of the sync word is good to a sample, not enough here
     // From frame to frame it hardly moves
@@ -197,9 +198,13 @@ bool FastShaper::find(const int16_t *baseband, float *symbols)
     for (int step = tracking ? 2 : 4; step > 0; step /= 2) {
         const int range = (step == 4) ? SEARCH : step;
         const int middle = best;
+        // The coarse steps do with fewer symbols: this is most of the work
+        const size_t every = (step == 1) ? 1 : (format->symbols / ENOUGH);
+        if (step == 1)
+            least = -1.0f;
         for (int shift = middle - range; shift <= (middle + range);
              shift += step) {
-            const float distance = take(baseband, shift, symbols);
+            const float distance = take(baseband, shift, symbols, every);
             if ((distance >= 0.0f) && ((least < 0.0f) || (distance < least))) {
                 least = distance;
                 best = shift;
@@ -216,5 +221,5 @@ bool FastShaper::find(const int16_t *baseband, float *symbols)
 
     tracking = true;
     lastShift = best;
-    return take(baseband, best, symbols) >= 0.0f;
+    return take(baseband, best, symbols, 1) >= 0.0f;
 }

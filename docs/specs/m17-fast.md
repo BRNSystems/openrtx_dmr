@@ -82,7 +82,15 @@ it keeps its timing, which the other symbols would upset. For each frame
 against DC alone blurs eight levels), tries the time in steps of an eighth of a
 sample, and fits level and offset to the symbols.
 
-About 13 KB of heap while in M17, 5 KB of flash.
+About 16 KB of heap while in M17 (42 KB stay free), 5 KB of flash.
+
+Processor time on the MD-UV390 for a frame of 40 ms, besides that of the M17
+demodulator: at 5x 22 ms for the first frame and 17 ms for the next ones, at 2x
+18 and 11 ms. From steps timed on the radio with frames made there (2026-12-30),
+1.0 ms for each time tried at 4800 and 1.44 ms at 12000 symbols/s, and 2 to 9 ms
+of decoding. For the coarse steps every second symbol will do above 4800
+symbols/s: the same packets arrive in the simulation. With fewer, 4x lost
+0.4 dB; at 2x already half of them lose 0.8 dB.
 
 ## Code
 
@@ -97,7 +105,8 @@ and back, `Demodulator::getFrameBaseband()`, `Modulator::sendFastFrame()`,
 the M17 demodulator, a noisy FM channel, each at every speed. Emulator: ping and
 answer between two at 2.6x and 5x.
 
-**Not tested**: on the air; the processor load of the reception on the radio.
+**Not tested**: on the air; a whole reception on the radio, with the M17
+demodulator running at the same time.
 
 ## Open
 
