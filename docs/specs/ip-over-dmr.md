@@ -8,7 +8,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 IP packets between radios as DMR packet data (ETSI TS 102 361-1 and
 102 361-3), SAP 4, up to 500 bytes. The air side is `dmr_data`; this file is
-about what carries the packets to a computer.
+about what carries the packets to a computer. In an M17 channel the same works
+by [IP over M17](ip-over-m17.md).
 
 ## Stage 1: `rtxctl.py tun`
 

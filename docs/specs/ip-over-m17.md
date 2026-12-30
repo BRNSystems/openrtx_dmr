@@ -1,0 +1,71 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
+# IP over M17
+
+IP packets between radios as M17 packets (`CONFIG_M17_IP`; user, 2026-12-30).
+What carries [IP over DMR](ip-over-dmr.md) to a PC works in an M17 channel
+too: USB Network, `rtxctl.py tun`, ping, packets heard and file transfer.
+
+Source: M17 specification 3.0.0 (draft of November 2025), section 3.6 and
+table 3.5: packet mode, protocol identifier 0x04 for IPv4.
+
+## Behaviour
+
+- Radio N has the address 12.N, N being its **DMR ID**, in M17 as well. Without
+  one nothing is sent. The callsign has no form of an address.
+- The link setup frame carries the own callsign and the destination `ALL`: the
+  sender knows the other's number, not its callsign. Receivers choose by the IP
+  address. Channel access number and the M17 receive settings apply as to texts.
+- Packets up to 500 bytes, as in DMR, although M17 would carry 822.
+- Each packet is sent once. M17 has no confirmed data, so "USB net TX:
+  Confirmed" and `--confirmed` send once too.
+- What may be sent, and when, is as in DMR: the setting USB net TX (off by
+  default), the quiet channel, the TX inhibits.
+- Received packets go to the PC, the tools and the file transfer. Only packets
+  whose IP header is whole and whose addresses are 12.N, or 225.N for a
+  talkgroup.
+- File transfer packets are no IP packets by themselves. In M17 they travel in
+  UDP, port 50711. Only between radios: `rtxctl.py file-send` and `file-recv`
+  stay with DMR.
+
+## Speed
+
+Calculated, not measured on the air. 25 bytes in 40 ms, after 50 ms of
+switching on, 160 ms of preamble and 40 ms of link setup, then 40 ms of end.
+
+| Packet | M17 | DMR, rate 1/2, sent once |
+|---|---|---|
+| 64 bytes | 0.41 s | 0.42 s |
+| 500 bytes | 1.13 s | 2.6 s |
+
+## Code
+
+| File | Task |
+|---|---|
+| `protocols/M17/Packet.hpp` | a packet: identifier, data, CRC, its frames, both ways |
+| `protocols/M17/SmsPacket.hpp` | texts, on top of it |
+| `protocols/data/dmr_udp.h` | `dmrUdp_readIp()`: checks an IP packet, gives sender and receiver |
+| `rtx/OpMode_M17.cpp` | takes packets from host link, USB Network, file transfer and tools; hands out the received ones |
+| `rtx/rtx.h` | `rtx_carriesIp()`: the modes this works in |
+
+The queues and the packet format towards them are those of the DMR data mode.
+
+## Tests
+
+- `M17_sms.cpp`: packets of every length there and back, damaged, out of order;
+  `dmr_udp.cpp`, `netbridge.cpp`, `dmr_net.cpp`.
+- Emulator, 2026-12-30: a ping of 128 bytes sent by the host link, its baseband
+  decoded by `m17_replay_tool`, then played to a second emulator, which answered
+  it; the answer decoded again.
+
+**Not tested**: on the air; the CPU load on the radio while receiving.
+
+## Open
+
+- Preamble of 160 ms instead of the 40 ms of the specification: shorter would
+  gain 0.12 s a packet. To be tried between two radios.
+- Faster modes of our own (plan: turbo modes).
