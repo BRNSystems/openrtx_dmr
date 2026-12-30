@@ -475,6 +475,15 @@ bool rtx_rxSquelchOpen();
 bool rtx_rxActivity();
 
 /**
+ * Whether nobody transmits on the channel, as far as the receiver tells: the
+ * level is under the squelch, nothing is received and this radio does not
+ * transmit. For what transmits by itself; look more than once.
+ *
+ * @return true if the channel is quiet.
+ */
+bool rtx_channelQuiet();
+
+/**
  * Turn an LED on, unless the blackout setting keeps the LEDs dark
  * (rtxStatus_t ledsOff). OpModes call this instead of platform_ledOn(), so
  * the setting is honoured in one place.

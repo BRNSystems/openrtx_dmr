@@ -603,6 +603,16 @@ bool rtx_rxActivity()
     return rtxStatus.rxActivity;
 }
 
+bool rtx_channelQuiet()
+{
+    #ifdef CONFIG_RSSI_CAL
+    if (rtx_getRssi() >= state.settings.sqlDbm)
+        return false;
+    #endif
+
+    return !rtx_isTransmitting() && !rtx_rxActivity() && !rtx_rxSquelchOpen();
+}
+
 void rtx_ledOn(const led_t led)
 {
     if (rtxStatus.ledsOff == 0)
