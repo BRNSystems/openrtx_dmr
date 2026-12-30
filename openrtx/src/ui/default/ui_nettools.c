@@ -1,0 +1,278 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include "hwconfig.h"
+
+#ifdef CONFIG_NET_TOOLS
+
+#include "core/dmr_net.h"
+#include "core/graphics.h"
+#include "core/input.h"
+#include "core/state.h"
+#include "core/utils.h"
+#include "interfaces/delays.h"
+#include "protocols/data/dmr_icmp.h"
+#include "ui/ui_default.h"
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define STATION_CHARS 15  ///< 12.255.255.255 fits.
+#define VALUE_CHARS 20
+#define KEY_STAR_INDEX 10 ///< input_getPressedChar() of '*'.
+#define HEARD_FONT FONT_SIZE_6PT
+#define HEARD_LINE 12
+#define PROTO_ICMP 1
+#define PROTO_TCP 6
+#define PROTO_UDP 17
+
+enum pingRow { ROW_STATION = 0, ROW_COUNT, ROW_SIZE, ROW_START, PING_ROWS };
+
+static const uint16_t counts[] = { 1, 4, 10, 100 };
+static const uint16_t sizes[] = { 0, 32, 100, DMR_ICMP_DATA_MAX };
+
+/**
+ * What was chosen, on the heap while a network tool is open.
+ */
+struct netTools {
+    const char *note; ///< Why the pings did not start.
+    uint8_t row;      ///< enum pingRow.
+    uint8_t count;    ///< Index in counts.
+    uint8_t size;     ///< Index in sizes.
+    char station[STATION_CHARS + 1];
+};
+
+static struct netTools *nt;
+
+int _ui_netToolsEnter(void)
+{
+    const int ret = dmrNet_open();
+
+    if (ret != 0)
+        return ret;
+    free(nt);
+    nt = calloc(1, sizeof(*nt));
+    if (nt == NULL) {
+        dmrNet_close();
+        return -ENOMEM;
+    }
+
+    nt->count = 1;
+    nt->size = 1;
+#ifdef CONFIG_DMR
+    // The contact of the channel, if it is a single station
+    const rtxStatus_t status = rtx_getCurrentStatus();
+    if (rtx_isDmrMode(state.channel.mode) && status.dmrPrivate
+        && (status.dmrDstId != 0))
+        sniprintf(nt->station, sizeof(nt->station), "%lu",
+                  (unsigned long)status.dmrDstId);
+#endif
+    return 0;
+}
+
+void _ui_netToolsExit(void)
+{
+    dmrNet_close();
+    free(nt);
+    nt = NULL;
+}
+
+static const char *problem(const int error)
+{
+    switch (error) {
+        case 0:
+        case -ECANCELED:
+            return NULL;
+        case -ENOTSUP:
+            return "Needs a DMR channel";
+        case -EADDRNOTAVAIL:
+            return "Set the DMR ID";
+        case -EPERM:
+            return "TX is off here";
+        default:
+            return "Not a station";
+    }
+}
+
+static bool pinging(const struct dmrPingStatus *ping)
+{
+    return (ping->state != DMR_PING_IDLE) && (ping->state != DMR_PING_DONE);
+}
+
+static void startStop(void)
+{
+    struct dmrPingStatus ping;
+
+    dmrNet_status(&ping);
+    if (pinging(&ping)) {
+        dmrNet_stop();
+        return;
+    }
+    nt->note = problem(dmrNet_ping(dmrNet_station(nt->station),
+                                   counts[nt->count], sizes[nt->size],
+                                   (uint32_t)getTick()));
+}
+
+bool _ui_pingKey(const kbd_msg_t msg)
+{
+    const size_t len = strlen(nt->station);
+    const bool typing = (nt->row == ROW_STATION);
+
+    if (msg.keys != 0)
+        nt->note = NULL;
+    if ((msg.keys & KEY_ESC) != 0) {
+        if (msg.long_press || !typing || (len == 0))
+            return false;
+        nt->station[len - 1] = '\0';
+        return true;
+    }
+    if (msg.long_press)
+        return true;
+
+    if ((msg.keys & (KEY_UP | KNOB_LEFT)) != 0) {
+        nt->row = (nt->row + PING_ROWS - 1) % PING_ROWS;
+    } else if ((msg.keys & (KEY_DOWN | KNOB_RIGHT)) != 0) {
+        nt->row = (nt->row + 1) % PING_ROWS;
+    } else if ((msg.keys & KEY_ENTER) != 0) {
+        if (nt->row == ROW_COUNT)
+            nt->count = (nt->count + 1) % ARRAY_SIZE(counts);
+        else if (nt->row == ROW_SIZE)
+            nt->size = (nt->size + 1) % ARRAY_SIZE(sizes);
+        else
+            startStop();
+    } else if (typing && input_isCharPressed(msg)) {
+        const uint8_t key = input_getPressedChar(msg);
+        if ((key <= KEY_STAR_INDEX) && (len < STATION_CHARS)) {
+            nt->station[len] = (key == KEY_STAR_INDEX) ? '.' : ('0' + key);
+            nt->station[len + 1] = '\0';
+        }
+    }
+
+    return true;
+}
+
+bool _ui_heardKey(const kbd_msg_t msg)
+{
+    return (msg.keys & KEY_ESC) == 0;
+}
+
+/*
+ * What the pings do, and their results so far.
+ */
+static void drawResults(const struct dmrPingStatus *ping, point_t pos)
+{
+    const color_t color = theme_color(THEME_ACCENT);
+    const uint16_t width = _ui_lineWidth();
+
+    if (ping->state == DMR_PING_IDLE)
+        return;
+
+    if (ping->state == DMR_PING_WAITING)
+        _ui_printFitted(pos, layout.menu_font, TEXT_ALIGN_LEFT, color, width,
+                        "%u: channel busy?", ping->sent + 1);
+    else if (ping->state == DMR_PING_SENT)
+        _ui_printFitted(pos, layout.menu_font, TEXT_ALIGN_LEFT, color, width,
+                        "%u: sent", ping->sent);
+    else if (ping->lastMs != 0)
+        _ui_printFitted(pos, layout.menu_font, TEXT_ALIGN_LEFT, color, width,
+                        "%u: %lu ms", ping->sent, (unsigned long)ping->lastMs);
+    else if (ping->lost != 0)
+        _ui_printFitted(pos, layout.menu_font, TEXT_ALIGN_LEFT, color, width,
+                        "%u: no answer", ping->sent);
+
+    pos.y += layout.menu_h;
+    if (ping->answers == 0)
+        _ui_printFitted(pos, layout.menu_font, TEXT_ALIGN_LEFT, color, width,
+                        "0 answers, %u lost", ping->lost);
+    else
+        _ui_printFitted(pos, layout.menu_font, TEXT_ALIGN_LEFT, color, width,
+                        "%u ok %u lost %lu-%lu ms", ping->answers, ping->lost,
+                        (unsigned long)ping->minMs, (unsigned long)ping->maxMs);
+}
+
+void _ui_drawPing(void)
+{
+    static const char *const names[PING_ROWS] = { "To", "Pings", "Bytes", "" };
+    struct dmrPingStatus ping;
+    char value[VALUE_CHARS];
+    point_t pos = layout.line1_pos;
+
+    dmrNet_status(&ping);
+    const char *note = (nt->note != NULL) ? nt->note : problem(ping.error);
+    _ui_printFitted(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+                    theme_color((note != NULL) ? THEME_WARNING : THEME_TEXT),
+                    _ui_lineWidth(), "%s", (note != NULL) ? note : "Ping");
+
+    for (uint8_t row = 0; row < PING_ROWS; row++) {
+        const char *name = names[row];
+        value[0] = '\0';
+        if (row == ROW_STATION)
+            sniprintf(value, sizeof(value), "%s",
+                      (nt->station[0] != '\0') ? nt->station : "DMR ID?");
+        else if (row == ROW_COUNT)
+            sniprintf(value, sizeof(value), "%u", counts[nt->count]);
+        else if (row == ROW_SIZE)
+            sniprintf(value, sizeof(value), "%u", sizes[nt->size]);
+        else
+            name = pinging(&ping) ? "Stop" : "Start (TX)";
+
+        _ui_toolsRow(pos, nt->row == row, name, value);
+        pos.y += layout.menu_h;
+    }
+    drawResults(&ping, pos);
+}
+
+/*
+ * What a packet is, in words.
+ */
+static void describe(const struct dmrHeard *heard, char *buf, const size_t size)
+{
+    if (heard->protocol == PROTO_ICMP)
+        sniprintf(buf, size, "%s",
+                  (heard->type == DMR_ICMP_ECHO)       ? "ping" :
+                  (heard->type == DMR_ICMP_ECHO_REPLY) ? "ping answer" :
+                                                         "ICMP");
+    else if (heard->protocol == PROTO_UDP)
+        sniprintf(buf, size, "UDP port %u", heard->port);
+    else if (heard->protocol == PROTO_TCP)
+        sniprintf(buf, size, "TCP port %u", heard->port);
+    else if (heard->protocol != 0)
+        sniprintf(buf, size, "IP protocol %u", heard->protocol);
+    else
+        sniprintf(buf, size, "service %u", heard->sap);
+}
+
+void _ui_drawHeard(void)
+{
+    struct dmrHeard heard[DMR_NET_HEARD];
+    const size_t count = dmrNet_heard(heard);
+    const color_t color = theme_color(THEME_TEXT);
+    point_t pos = { layout.line1_pos.x, layout.line1_pos.y };
+    char what[VALUE_CHARS];
+
+    _ui_printFitted(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER, color,
+                    _ui_lineWidth(), "Packets heard");
+    if (count == 0) {
+        gfx_print(pos, layout.menu_font, TEXT_ALIGN_LEFT, color, "%s",
+                  rtx_isDmrMode(state.channel.mode) ? "Listening" :
+                                                      problem(-ENOTSUP));
+        return;
+    }
+
+    for (size_t i = 0; i < count; i++) {
+        gfx_print(pos, HEARD_FONT, TEXT_ALIGN_LEFT, theme_color(THEME_ACCENT),
+                  "%lu > %s%lu", (unsigned long)heard[i].src,
+                  heard[i].group ? "TG " : "", (unsigned long)heard[i].dst);
+        pos.y += HEARD_LINE;
+        describe(&heard[i], what, sizeof(what));
+        gfx_print(pos, HEARD_FONT, TEXT_ALIGN_LEFT, color, "  %s, %u B", what,
+                  heard[i].len);
+        pos.y += HEARD_LINE;
+    }
+}
+
+#endif // CONFIG_NET_TOOLS

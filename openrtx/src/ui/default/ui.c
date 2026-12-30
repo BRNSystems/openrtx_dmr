@@ -110,6 +110,9 @@
 #ifdef CONFIG_BANDPLAN
 #include "core/bandplan.h"
 #endif
+#ifdef CONFIG_NET_TOOLS
+#include "core/dmr_net.h"
+#endif
 #ifdef CONFIG_EVENT_LOG
 #include "core/eventlog.h"
 #endif
@@ -4285,6 +4288,11 @@ void ui_updateFSM(bool *sync_rtx)
     if (games == GAMES_WAKE)
         _ui_exitStandby(getTick());
     if ((games != GAMES_NOTHING) && !standby)
+        redraw_needed = true;
+#endif
+#ifdef CONFIG_NET_TOOLS
+    // Whatever the screen: pings of others may have to be answered
+    if (dmrNet_poll((uint32_t)getTick()) && !standby)
         redraw_needed = true;
 #endif
     _ui_updateFSMStep(sync_rtx);

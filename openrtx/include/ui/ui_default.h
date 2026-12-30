@@ -1026,6 +1026,43 @@ uint16_t _ui_lineWidthBeside(symbolSize_t size, symbol_t symbol);
  */
 uint8_t _ui_menuRows(void);
 
+#ifdef CONFIG_NET_TOOLS
+/**
+ * Open the network tools of the Tools menu, ui_nettools.c,
+ * docs/specs/net-tools.md.
+ *
+ * @return 0, or -ENOMEM.
+ */
+int _ui_netToolsEnter(void);
+
+/**
+ * Close them, and stop pinging. Safe when closed.
+ */
+void _ui_netToolsExit(void);
+
+/**
+ * A key in Ping, or in the list of packets heard.
+ *
+ * @return false when the tool is to be left.
+ */
+bool _ui_pingKey(const kbd_msg_t msg);
+bool _ui_heardKey(const kbd_msg_t msg);
+
+/**
+ * Draw Ping, or the list of packets heard, on a cleared screen.
+ */
+void _ui_drawPing(void);
+void _ui_drawHeard(void);
+#endif
+
+#ifdef CONFIG_TOOLS
+/**
+ * Draw one row of a tool: left text, and right text kept whole.
+ */
+void _ui_toolsRow(const point_t pos, const bool selected, const char *left,
+                  const char *right);
+#endif
+
 #ifdef CONFIG_GAMES
 /**
  * What the games want from the screen.
