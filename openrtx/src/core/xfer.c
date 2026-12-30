@@ -489,7 +489,8 @@ int xfer_canSend(void)
         return -ENOTSUP;
     if (status.opStatus == TX)
         return -EBUSY;
-    if (rtx_txDisabled(&status) || state.channel.rx_only || state.txDisable
+    // Not uiTxDisable: the screens that send a file block the PTT
+    if ((status.txDisable != 0) || state.channel.rx_only || state.txDisable
         || (state.settings.dmr_id == 0)
         || (state.settings.dmr_id > 0xFFFFFF))
         return -EPERM;

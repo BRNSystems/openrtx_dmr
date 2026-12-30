@@ -854,7 +854,10 @@ int OpMode_DMR::dataNext(const rtxStatus_t *const status)
         return 0;
     }
 
-    if (rtx_txDisabled(status) || (status->dmrOwnId == 0))
+    // The screen of the file blocks the PTT, not the file
+    const bool ownScreen = (data->next == DATA_TX_XFER);
+    if (rtx_txDisabledForFileSend(status, ownScreen)
+        || (status->dmrOwnId == 0))
         return -EPERM;
     if (ret < 0)
         return ret;
