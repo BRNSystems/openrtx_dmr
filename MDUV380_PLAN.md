@@ -10,7 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 2026-12-30: everything under Done is on the radio (42e81772).
+- flashed 2026-12-30: everything under Done is on the radio (96953e6e).
   Tests waiting on the radio, USRP and equipment: MDUV380_TESTS.md.
   No branch waiting; single-threaded, no agents.
 - next: the Future list below, top to bottom
@@ -70,9 +70,9 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     - done 2026-12-30: network tools (net-tools), Snake and Blocks as real
       games between two radios (games-versus), on the user's word
 11. bug hunt over the whole tree; known:
-    - `rtxctl config set` (or a reload of settings.ini) right after a mode or
-      frequency change undoes it: the file also holds the VFO, as it was at
-      the last save. Reproduced on the radio 2026-12-30
+    - fixed 2026-12-30: `rtxctl config set` right after a mode, frequency or
+      menu change undid it (settings.ini was behind; saved first now)
+    - left: reading through the rest of the tree
 11b. forgotten items of the survey (`docs/feature-matrix.md` on `mduv3x0p`,
     sections 4 and 5), compared with the code on 2026-12-30 (user: "look
     again at the possible feature list"). Small and useful first:

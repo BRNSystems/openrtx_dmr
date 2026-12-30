@@ -78,8 +78,8 @@ watchdog.
 
 ### To build, in this order
 
-1. Bug hunt over the whole code. Known already: `rtxctl config set` right
-   after a mode change undoes the change.
+1. Bug hunt over the whole code (begun: `rtxctl config set` no longer undoes
+   a change made just before).
 2. Items of the feature survey that were left out of the plan until now (item
    11b there): squelch and step on the F1 key, automatic key lock, APRS message
    acknowledgements and a beacon frequency, microphone VOX, frequency trim, a
@@ -128,7 +128,7 @@ Small pieces left out so far:
 3. Are other message screens still cluttered, such as the list of 13 modes
    after New Message?
 4. The parrot repeater transmits by itself: may it be built?
-5. Push of the 323 commits, when you want it. Before any pull request you have
+5. Push of the 326 commits, when you want it. Before any pull request you have
    to sign off the commits yourself.
 
 ### Tidying up
