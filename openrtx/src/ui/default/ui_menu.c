@@ -234,6 +234,22 @@ static void _ui_getTuningValue(char *buf, const uint8_t max_len,
         case TUNE_USB_48K:
             sniprintf(buf, max_len, "%s", s->usbSound48k ? "On" : "Off");
             return;
+        case TUNE_VOX_LEVEL:
+            if (s->voxLevel == 0)
+                sniprintf(buf, max_len, "Off");
+            else
+                sniprintf(buf, max_len, "%u", s->voxLevel);
+            return;
+        case TUNE_VOX_HANG: {
+            static const char *const hang[VOX_HANG_NUM] = {
+                "0.5 s",
+                "1 s",
+                "2 s",
+                "3 s",
+            };
+            sniprintf(buf, max_len, "%s", hang[s->voxHang % VOX_HANG_NUM]);
+            return;
+        }
     }
 
     // A TX shift, in 100 Hz units, as kHz with its sign
@@ -2164,6 +2180,16 @@ int _ui_getFMValueName(char* buf, uint8_t max_len, uint8_t index)
 
         case FM_USB_48K:
             _ui_getTuningValue(buf, max_len, TUNE_USB_48K);
+            break;
+#endif
+
+#ifdef CONFIG_MIC_VOX
+        case FM_VOX_LEVEL:
+            _ui_getTuningValue(buf, max_len, TUNE_VOX_LEVEL);
+            break;
+
+        case FM_VOX_HANG:
+            _ui_getTuningValue(buf, max_len, TUNE_VOX_HANG);
             break;
 #endif
 
