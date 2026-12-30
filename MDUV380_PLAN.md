@@ -10,7 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 2026-12-30: everything under Done is on the radio (bffaa283).
+- flashed 2026-12-30: everything under Done is on the radio (4274830e).
   Tests waiting on the radio, USRP and equipment: MDUV380_TESTS.md.
   No branch waiting; single-threaded, no agents.
 - next: the Future list below, top to bottom
@@ -53,10 +53,9 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
    GPX log)
 5. voice-recorder stage 2 (4): sends done, on-air test open (TESTS 22);
    sfr parrot repeater (4a: unattended TX needs your approval)
-6. ip-over-dmr (6b): (1) PC TUN and (2) confirmed data, rates 3/4 and 1:
-   done, on-air test open (TESTS 23); next: (3) USB network card (NCM,
-   ARP, DHCP, UDP host link; no TCP, no web), (4) compressed UDP/IP
-   headers
+6. ip-over-dmr (6b): (1) PC TUN, (2) confirmed data, rates 3/4 and 1, and
+   (3) USB network card: done, on-air test open (TESTS 23, 24); next: (4)
+   compressed UDP/IP headers
 7. needs the RX audio tap (MCU samples of the received FM audio)
    - 5-tone selcall decode (encode is done)
    - MDC1200 / FleetSync ID, encode and decode: 1200 baud cannot be
@@ -78,6 +77,8 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     inbox rows)
 
 ## Done (merged onto mduv3x0p)
+- usb-network: main menu > USB Network, the radio as a USB network card (NCM,
+  ARP, DHCP, ping, host link over UDP), setting USB net TX, off by default
 - dmr-confirmed: confirmed DMR data, rates 3/4 and 1, `rtxctl.py tun` and
   `send-data` with `--confirmed`, setting Data ack
 - ip-over-dmr: `rtxctl.py tun` sends only what it should, tested against

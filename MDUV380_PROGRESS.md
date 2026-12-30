@@ -12,6 +12,19 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-30 (USB network card):** `mduv3x0p` at 4274830e (merged:
+  usb-network), build_all: 14 targets OK, 121 tests OK, the new tests also
+  with the address sanitizer; flashed, nothing pushed. Next: stage 4 of item
+  6, compressed UDP/IP headers.
+  - Tested with the radio on this PC: address by DHCP, ping, host link over
+    UDP, Esc back to the serial port, memory freed. NOT tested: Windows,
+    macOS, anything on the air (TESTS 24).
+  - While USB Network is shown there is no serial port. To leave it from the
+    PC: `rtxctl.py -p udp key esc`, twice when the display sleeps, since the
+    first key only wakes it.
+  - Linux reads the "connected" notification only once the interface is up:
+    the driver must leave it queued, not time it out.
+
 - **Saved 2026-12-30 (confirmed DMR data):** `mduv3x0p` at bffaa283
   (merged: ip-over-dmr, dmr-confirmed), build_all: 14 targets OK, 118 tests
   OK, the DMR data tests also with the address sanitizer; flashed, nothing

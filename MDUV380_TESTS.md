@@ -118,6 +118,11 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
     the HR_C6000 send and receive 18 and 24 byte blocks as documented, and
     does the sender hear the answer right after its own TX? Then
     `rtxctl.py tun --confirmed` and ping. Look at the rtx stack after it.
+24. USB Network with a DMR ID set, a DMR channel on 433 MHz ISM at lowest
+    power, USB net TX On, then Confirmed: ping a second radio (or the USRP)
+    from the PC; `ping -s 1000` goes in fragments; with a busy channel the
+    PC reads "host unreachable" after 10 s. Also: does the mode work with
+    Windows 10/11 and macOS (no TX needed)?
 
 ## C. Needs your hands or other equipment
 
