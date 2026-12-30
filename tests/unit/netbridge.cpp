@@ -370,3 +370,24 @@ TEST_CASE("Network bridge sends a long packet whole or not at all",
     b.poll(1000);
     REQUIRE(netbridge_takeTx(&b.pkt) == false);
 }
+
+TEST_CASE("Network bridge gives packets for one transmission", "[netbridge]")
+{
+    Bridge b;
+
+    REQUIRE(netbridge_takeNext(&b.pkt) == false);
+    b.send(PEER_ID, 7, 10, 1);
+    b.send(PEER_ID, 7, 20, 2);
+    b.poll(1000);
+    REQUIRE(netbridge_takeNext(&b.pkt) == false); // None on the air
+    REQUIRE(netbridge_takeTx(&b.pkt));
+    REQUIRE(b.pkt.len == 38);
+    REQUIRE(netbridge_takeNext(&b.pkt));
+    REQUIRE(b.pkt.len == 48);
+    REQUIRE(netbridge_takeNext(&b.pkt) == false);
+
+    // The end is that of the last one
+    netbridge_txDone(0);
+    b.poll(1000);
+    REQUIRE(netbridge_takeTx(&b.pkt) == false);
+}

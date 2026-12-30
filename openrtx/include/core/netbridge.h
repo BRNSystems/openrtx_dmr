@@ -75,6 +75,15 @@ size_t netbridge_fromPc(const uint8_t *frame, const size_t len, uint8_t *out);
 size_t netbridge_poll(uint8_t *out, const long long now);
 
 /**
+ * Take another packet of the PC while the last one taken is still on the air,
+ * to follow it in the same transmission. That one counts as sent.
+ *
+ * @param pkt: filled.
+ * @return true if there was one.
+ */
+bool netbridge_takeNext(struct dmrDataPacket *pkt);
+
+/**
  * rtx thread: take the next packet to send.
  *
  * @param pkt: filled, but for the source ID.

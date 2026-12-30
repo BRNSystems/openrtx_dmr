@@ -256,6 +256,23 @@ size_t netbridge_poll(uint8_t *out, const long long now)
     return len;
 }
 
+/*
+ * The packet at the head of the TX queue, for the rtx thread.
+ */
+static void fillTx(struct dmrDataPacket *pkt)
+{
+    const struct packet *p = &br->tx[br->txRd];
+    const bool confirmed = state.settings.usbNetTx == NETBRIDGE_TX_CONFIRMED;
+
+    memcpy(pkt->data, p->data, p->len);
+    pkt->len = p->len;
+    pkt->dst = p->dst;
+    pkt->sap = DMR_SAP_IP;
+    pkt->group = false;
+    pkt->format = confirmed ? DMR_DATA_CONFIRMED : DMR_DATA_UNCONFIRMED;
+    pkt->rate = confirmed ? DMR_DATA_RATE34 : DMR_DATA_RATE12;
+}
+
 bool netbridge_takeTx(struct dmrDataPacket *pkt)
 {
     bool taken = false;
@@ -265,18 +282,26 @@ bool netbridge_takeTx(struct dmrDataPacket *pkt)
 
     pthread_mutex_lock(&mutex);
     if ((br != NULL) && (br->txCount > 0) && (br->stage == TX_READY)) {
-        const struct packet *p = &br->tx[br->txRd];
-        const bool confirmed = state.settings.usbNetTx
-                            == NETBRIDGE_TX_CONFIRMED;
-
-        memcpy(pkt->data, p->data, p->len);
-        pkt->len = p->len;
-        pkt->dst = p->dst;
-        pkt->sap = DMR_SAP_IP;
-        pkt->group = false;
-        pkt->format = confirmed ? DMR_DATA_CONFIRMED : DMR_DATA_UNCONFIRMED;
-        pkt->rate = confirmed ? DMR_DATA_RATE34 : DMR_DATA_RATE12;
+        fillTx(pkt);
         br->stage = TX_TAKEN;
+        taken = true;
+    }
+    pthread_mutex_unlock(&mutex);
+
+    return taken;
+}
+
+bool netbridge_takeNext(struct dmrDataPacket *pkt)
+{
+    bool taken = false;
+
+    pthread_mutex_lock(&mutex);
+    if ((br != NULL) && (br->stage == TX_TAKEN) && (br->txCount > 1)
+        && mayTransmit()) {
+        // The one before is sent: nothing to tell the PC
+        br->txRd = (br->txRd + 1) % TX_PACKETS;
+        br->txCount--;
+        fillTx(pkt);
         taken = true;
     }
     pthread_mutex_unlock(&mutex);
