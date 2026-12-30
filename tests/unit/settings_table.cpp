@@ -263,6 +263,7 @@ static const char *const NAMES[] = {
     "kiss_serial",
     "home_screen",
     "boot_screen",
+    "games_radio",
 };
 
 static bool isNumber(const struct settingInfo *info)

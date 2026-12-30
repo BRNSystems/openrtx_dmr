@@ -13,6 +13,7 @@
 #include <cstring>
 #include <new>
 
+#include "core/game_link.h"
 #include "core/hostlink_kiss.h"
 #include "core/state.h"
 #include "interfaces/delays.h"
@@ -27,6 +28,7 @@ OpMode_APRS::OpMode_APRS()
     , flushBlocks(0U)
     , txRunning(false)
     , messengerTx(false)
+    , gameTx(false)
     , encoderFinished(false)
     , waitPttRelease(true)
 {
@@ -46,6 +48,7 @@ void OpMode_APRS::enable()
 {
     txRunning = false;
     messengerTx = false;
+    gameTx = false;
     encoderFinished = false;
     flushBlocks = 0U;
     waitPttRelease = !platform_getPttStatus();
@@ -236,6 +239,40 @@ void OpMode_APRS::sendKissFrame(rtxStatus_t *const status)
         status->opStatus = TX;
 }
 
+/**
+ * Send the packet of a game waiting. The caller checked txDisable.
+ */
+void OpMode_APRS::sendGameFrame(rtxStatus_t *const status)
+{
+    constexpr size_t INFORMATION_CAPACITY = 32U;
+    static_assert(INFORMATION_CAPACITY >= GAME_PACKET_MAX + 3U,
+                  "A packet and its prefix");
+    struct ax25_address destination;
+    struct ax25_address source;
+    uint8_t information[INFORMATION_CAPACITY];
+
+    const size_t length = gameLink_takeAx25(&destination, information,
+                                            sizeof(information));
+    if (length == 0U)
+        return;
+
+    ownAddress(&source);
+    frame = std::make_unique<uint8_t[]>(AX25_FRAME_CAPACITY);
+    memset(frame.get(), 0x7e, TX_PREAMBLE_FLAGS);
+    if (!ax25_encode_ui(&destination, &source, nullptr, 0U, information,
+                        length, frame.get() + TX_PREAMBLE_FLAGS,
+                        AX25_FRAME_CAPACITY - TX_PREAMBLE_FLAGS, &frameBits)) {
+        frame.reset();
+        return;
+    }
+
+    frameBits += TX_PREAMBLE_FLAGS * 8U;
+    if (transmitFrame()) {
+        gameTx = true;
+        status->opStatus = TX;
+    }
+}
+
 void OpMode_APRS::finishTx(rtxStatus_t *const status)
 {
     if (messengerTx) {
@@ -263,6 +300,7 @@ void OpMode_APRS::stopTx()
     frameBits = 0U;
     txRunning = false;
     messengerTx = false;
+    gameTx = false;
 }
 
 #ifdef CONFIG_DATA_RX
@@ -336,6 +374,7 @@ void OpMode_APRS::updateRx(rtxStatus_t *const status)
 
     hostlink_kissRx(&destination, &source, &path, information,
                     informationLength);
+    gameLink_rxAx25(&destination, &source, information, informationLength);
     reportStation(status, &destination, &source, information,
                   informationLength);
     receiveMessage(status, &destination, &source, information,
@@ -526,8 +565,12 @@ void OpMode_APRS::update(rtxStatus_t *const status, const bool newCfg)
     if (!txRunning && !ptt && hostlink_kissTxPending())
         sendKissFrame(status);
 
+    // The screen of the game blocks the PTT, not the game
+    if (!txRunning && !ptt && (status->txDisable == 0))
+        sendGameFrame(status);
+
     // TX disabled during a transmission, e.g. by a menu: stop now
-    if (txRunning && rtx_txDisabled(status)) {
+    if (txRunning && rtx_txDisabledForFileSend(status, gameTx)) {
         finishTx(status);
         status->opStatus = OFF;
     }

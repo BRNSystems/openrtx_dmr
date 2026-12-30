@@ -144,6 +144,14 @@ private:
     bool meshReceive(const char *text);
 
     /**
+     * Get ready to send the packet of a game that waits.
+     *
+     * @param status: current RTX status.
+     * @return true if there is one.
+     */
+    bool startGame(rtxStatus_t *const status);
+
+    /**
      * Send the messenger's text as a mesh message.
      *
      * @param status: current RTX status.
@@ -269,6 +277,7 @@ private:
     size_t smsFrameCount;              ///< Packet frames of the message sent
     size_t smsFrameIndex;              ///< Next packet frame to send
     bool packetTx;                     ///< Sending a text message
+    bool gameTx;                       ///< ... that is a packet of a game
     std::unique_ptr<struct mesh> mesh; ///< Mesh messages, while enabled
     rtxStatus_t *meshStatus;           ///< Status the mesh callbacks work on
     char meshTxText[MESH_WRAP_SIZE];   ///< Wrapped mesh frame to send

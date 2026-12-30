@@ -13,6 +13,7 @@
 #include "core/crc.h"
 #include "core/rec_file.h"
 #include "core/state.h"
+#include "core/game_link.h"
 #include "core/hostlink.h"
 #include "core/netbridge.h"
 #include "protocols/data/dmr_alias.h"
@@ -130,6 +131,7 @@ enum dataTx {
     DATA_TX_POSITION, ///< The GPS position, to the APRS gateway.
     DATA_TX_SIGNAL,   ///< A signalling CSBK (docs/specs/dmr-extras.md).
     DATA_TX_XFER,     ///< A chunk or answer of a file transfer.
+    DATA_TX_GAME,     ///< A packet of a game between radios.
     DATA_TX_RESPONSE, ///< Our answer to a confirmed packet.
     DATA_TX_ARQ,      ///< A try of the host link's confirmed packet.
 };
@@ -850,11 +852,18 @@ int OpMode_DMR::dataNext(const rtxStatus_t *const status)
     } else if (xfer_takeTx(pkt)) {
         data->next = DATA_TX_XFER;
         pkt->src = status->dmrOwnId;
+    } else if (gameLink_takeDmr(pkt, status->dmrOwnId, status->dmrDstId,
+                                status->dmrPrivate)) {
+        data->next = DATA_TX_GAME;
     } else {
         return 0;
     }
 
-    if (rtx_txDisabled(status) || (status->dmrOwnId == 0))
+    // Their screens block the PTT, not the file or the game
+    const bool ownScreen = (data->next == DATA_TX_XFER)
+                        || (data->next == DATA_TX_GAME);
+    if (rtx_txDisabledForFileSend(status, ownScreen)
+        || (status->dmrOwnId == 0))
         return -EPERM;
     if (ret < 0)
         return ret;
@@ -901,6 +910,7 @@ void OpMode_DMR::packetReceived(rtxStatus_t *const status)
     hostlink_dmrRx(&data->pkt);
     netbridge_rx(&data->pkt, status->dmrOwnId);
     xfer_rxPacket(&data->pkt, status->dmrOwnId);
+    gameLink_rxDmr(&data->pkt, status->dmrOwnId);
 
     if (dmrSms_decode(&data->pkt, &data->msg))
         smsReceived(status);

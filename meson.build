@@ -74,6 +74,11 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/scan_skip.c',
                'openrtx/src/core/dualwatch.c',
                'openrtx/src/core/mesh.c',
+               'openrtx/src/core/base64.c',
+               'openrtx/src/core/game_random.c',
+               'openrtx/src/core/game_session.c',
+               'openrtx/src/core/game_link.c',
+               'openrtx/src/protocols/data/dmr_udp.c',
                'openrtx/src/core/bandplan.c',
                'openrtx/src/core/datetime.c',
                'openrtx/src/core/openrtx.c',
@@ -163,6 +168,8 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_editor.c',
                   'openrtx/src/ui/default/ui_imageview.c',
                   'openrtx/src/ui/default/ui_tools.c',
+                  'openrtx/src/ui/default/ui_games.c',
+                  'openrtx/src/ui/default/ui_games_draw.c',
                   'openrtx/src/ui/default/ui_scope_settings.c',
                   'openrtx/src/ui/default/ui_recorder.c',
                   'openrtx/src/ui/default/ui_messenger.c',
@@ -481,6 +488,15 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/text_edit.c',
              'openrtx/src/core/screenshot.c',
              'openrtx/src/core/calc.c',
+             'openrtx/src/core/chess.c',
+             'openrtx/src/core/game_four.c',
+             'openrtx/src/core/game_player.c',
+             'openrtx/src/core/game_breakout.c',
+             'openrtx/src/core/game_pong.c',
+             'openrtx/src/core/game_blocks.c',
+             'openrtx/src/core/game_snake.c',
+             'openrtx/src/core/game_2048.c',
+             'openrtx/src/core/game_mines.c',
              'openrtx/src/core/cipher.c',
              'openrtx/src/core/formulas.c',
              'openrtx/src/core/log.c',
@@ -633,7 +649,6 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/netbridge.c',
                'openrtx/src/protocols/data/dmr_arq.c',
                'openrtx/src/protocols/data/dmr_sms.c',
-               'openrtx/src/protocols/data/dmr_udp.c',
                'openrtx/src/protocols/data/dmr_lrrp.c',
                'openrtx/src/protocols/data/dmr_alias.c',
                'openrtx/src/protocols/data/dmr_signal.c',
@@ -661,6 +676,15 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/text_edit.c',
                'openrtx/src/core/screenshot.c',
                'openrtx/src/core/calc.c',
+               'openrtx/src/core/chess.c',
+               'openrtx/src/core/game_four.c',
+               'openrtx/src/core/game_player.c',
+               'openrtx/src/core/game_breakout.c',
+               'openrtx/src/core/game_pong.c',
+               'openrtx/src/core/game_blocks.c',
+               'openrtx/src/core/game_snake.c',
+               'openrtx/src/core/game_2048.c',
+               'openrtx/src/core/game_mines.c',
                'openrtx/src/core/cipher.c',
                'openrtx/src/core/formulas.c',
                'openrtx/src/core/log.c',
@@ -2014,6 +2038,22 @@ hostlink_frame_test = executable('hostlink_frame_test',
                                  sources : unit_test_src + ['tests/unit/hostlink_frame.cpp'],
                                  kwargs  : unit_test_opts)
 
+chess_test = executable('chess_test',
+                        sources : unit_test_src + ['tests/unit/chess.cpp'],
+                        kwargs  : unit_test_opts)
+
+games_test = executable('games_test',
+                        sources : unit_test_src + ['tests/unit/games.cpp'],
+                        kwargs  : unit_test_opts)
+
+game_link_test = executable('game_link_test',
+                            sources : unit_test_src + ['tests/unit/game_link.cpp'],
+                            kwargs  : unit_test_opts)
+
+ui_games_test = executable('ui_games_test',
+                           sources : unit_test_src + ['tests/unit/ui_games.cpp'],
+                           kwargs  : unit_test_opts)
+
 theme_test = executable('theme_test',
                         sources : unit_test_src + ['tests/unit/theme.cpp'],
                         kwargs  : unit_test_opts)
@@ -2045,7 +2085,6 @@ ysf_modem_test = executable('ysf_modem_test',
 dmr_sms_test = executable('dmr_sms_test',
                           sources : unit_test_src + ['openrtx/src/protocols/data/dmr_data.c',
                                                      'openrtx/src/protocols/data/dmr_sms.c',
-                                                     'openrtx/src/protocols/data/dmr_udp.c',
                                                      'tests/unit/dmr_sms.cpp'],
                           kwargs  : unit_test_opts)
 
@@ -2086,7 +2125,6 @@ zone_share_test = executable('zone_share_test',
 
 dmr_lrrp_test = executable('dmr_lrrp_test',
                            sources : unit_test_src + ['openrtx/src/protocols/data/dmr_data.c',
-                                                      'openrtx/src/protocols/data/dmr_udp.c',
                                                       'openrtx/src/protocols/data/dmr_lrrp.c',
                                                       'tests/unit/dmr_lrrp.cpp'],
                            kwargs  : unit_test_opts)
@@ -2321,6 +2359,17 @@ test('HR_C6000 Audio Drivers Test', c6000_audio_test)
 test('HR_C6000 I2S Audio Drivers Test', c6000_i2s_audio_test)
 test('Host Link Scope and Fox Hunt Test', hostlink_scope_test)
 test('Host Link KISS Test', hostlink_kiss_test)
+test('Chess Test', chess_test)
+test('Games Test', games_test)
+test('Game Link Test', game_link_test)
+# Two radios play in real time: the cases side by side
+foreach game : ['play chess', 'play chess over a bad channel',
+                'play four in a row', 'race and compare the scores',
+                'play pong']
+  test('Two radios ' + game, ui_games_test,
+       args : ['Two radios ' + game], timeout : 120)
+endforeach
+test('Games Screen Test', ui_games_test, args : ['~Two radios*'])
 test('Thread Watch Test', thread_watch_test)
 test('File System Test', fs_test)
 test('Settings File Test', settings_file_test)

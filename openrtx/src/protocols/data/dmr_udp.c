@@ -13,6 +13,7 @@
 #define UDP_HEADER_BYTES 8
 #define IP_TTL 64
 #define MOTOROLA_RADIO_NET 12 ///< Radio N has IPv4 address 12.N.
+#define TALKGROUP_NET 225     ///< Talkgroup N has IPv4 address 225.N.
 
 // Compressed header, ETSI TS 102 361-3 table 7.14, without port fields
 #define COMPRESSED_BYTES 5
@@ -36,7 +37,7 @@ static const struct {
 static const uint8_t networks[] = {
     MOTOROLA_RADIO_NET, // The radio
     13,                 // The computer at a radio
-    225,                // Talkgroups
+    TALKGROUP_NET,      // Talkgroups
 };
 
 /* IPv4 fields */
@@ -112,9 +113,9 @@ static void finishHeaders(uint8_t *ip, const size_t payloadLen)
     put16(udp + 6, (sum == 0) ? 0xFFFF : sum);
 }
 
-void dmrUdp_wrap(struct dmrDataPacket *pkt, const size_t payloadLen,
-                 const uint32_t src, const uint32_t dst, const uint16_t port,
-                 const uint16_t ipId)
+static void wrap(struct dmrDataPacket *pkt, const size_t payloadLen,
+                 const uint32_t src, const uint8_t net, const uint32_t dst,
+                 const uint16_t port, const uint16_t ipId)
 {
     uint8_t *ip = pkt->data;
     uint8_t *udp = pkt->data + IPV4_HEADER_BYTES;
@@ -125,7 +126,7 @@ void dmrUdp_wrap(struct dmrDataPacket *pkt, const size_t payloadLen,
     ip[8] = IP_TTL;
     ip[9] = IP_PROTO_UDP;
     putIpAddress(ip + 12, MOTOROLA_RADIO_NET, src);
-    putIpAddress(ip + 16, MOTOROLA_RADIO_NET, dst);
+    putIpAddress(ip + 16, net, dst);
     put16(udp, port);
     put16(udp + 2, port);
     finishHeaders(ip, payloadLen);
@@ -133,11 +134,25 @@ void dmrUdp_wrap(struct dmrDataPacket *pkt, const size_t payloadLen,
     pkt->src = src;
     pkt->dst = dst;
     pkt->sap = DMR_SAP_IP;
-    pkt->group = false;
+    pkt->group = (net == TALKGROUP_NET);
     pkt->format = DMR_DATA_UNCONFIRMED;
     pkt->dd = DMR_DD_BINARY;
     pkt->rate = DMR_DATA_RATE12;
     pkt->len = DMR_UDP_HEADER_BYTES + payloadLen;
+}
+
+void dmrUdp_wrap(struct dmrDataPacket *pkt, const size_t payloadLen,
+                 const uint32_t src, const uint32_t dst, const uint16_t port,
+                 const uint16_t ipId)
+{
+    wrap(pkt, payloadLen, src, MOTOROLA_RADIO_NET, dst, port, ipId);
+}
+
+void dmrUdp_wrapGroup(struct dmrDataPacket *pkt, const size_t payloadLen,
+                      const uint32_t src, const uint32_t group,
+                      const uint16_t port, const uint16_t ipId)
+{
+    wrap(pkt, payloadLen, src, TALKGROUP_NET, group, port, ipId);
 }
 
 bool dmrUdp_unwrap(const struct dmrDataPacket *pkt, uint16_t *port,

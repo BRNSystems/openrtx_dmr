@@ -360,6 +360,9 @@ const char *menu_items[] =
 #ifdef CONFIG_TOOLS
     "Tools",
 #endif
+#ifdef CONFIG_GAMES
+    "Games",
+#endif
     "Settings",
     "Info",
     "About",
@@ -2708,6 +2711,9 @@ static const struct menuRow menuRows[] = {
 #ifdef CONFIG_TOOLS
     { MENU_TOP, TOOLS, M_TOOLS },
 #endif
+#ifdef CONFIG_GAMES
+    { MENU_TOP, GAMES, M_GAMES },
+#endif
     { MENU_TOP, MENU_SETTINGS, M_SETTINGS },
     { MENU_TOP, MENU_INFO, M_INFO },
     { MENU_TOP, MENU_ABOUT, M_ABOUT },
@@ -4274,6 +4280,13 @@ void ui_updateFSM(bool *sync_rtx)
     if (_ui_xferTick())
         redraw_needed = true;
 #endif
+#ifdef CONFIG_GAMES
+    const uint8_t games = _ui_gamesTick(standby || _ui_helpOpen());
+    if (games == GAMES_WAKE)
+        _ui_exitStandby(getTick());
+    if ((games != GAMES_NOTHING) && !standby)
+        redraw_needed = true;
+#endif
     _ui_updateFSMStep(sync_rtx);
 
     if (state.ui_screen != screen)
@@ -4320,6 +4333,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
     // However the screen was left, its state goes with it
     if((ui_state.files != NULL) && (state.ui_screen != FILE_BROWSER))
         _ui_filesExit(&ui_state);
+#endif
+#ifdef CONFIG_GAMES
+    if (_ui_gamesOpen() && (state.ui_screen != GAMES))
+        _ui_gamesExit();
 #endif
 #ifdef CONFIG_TOOLS
     if(_ui_toolsOpen() && (state.ui_screen != TOOLS))
@@ -5187,6 +5204,12 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             state.ui_screen = SETTINGS_USB_NET;
                             break;
 #endif
+#ifdef CONFIG_GAMES
+                        case M_GAMES:
+                            if (_ui_gamesEnter() == 0)
+                                state.ui_screen = GAMES;
+                            break;
+#endif
 #ifdef CONFIG_TOOLS
                         case M_TOOLS:
                             if(_ui_toolsEnter() == 0)
@@ -5654,6 +5677,14 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #ifdef CONFIG_FILE_TRANSFER
             case XFER_PROGRESS:
                 _ui_xferKey(msg);
+                break;
+#endif
+#ifdef CONFIG_GAMES
+            case GAMES:
+                if (!_ui_gamesKey(msg)) {
+                    _ui_gamesExit();
+                    _ui_menuBack(MENU_TOP);
+                }
                 break;
 #endif
 #ifdef CONFIG_TOOLS
@@ -7982,6 +8013,11 @@ bool ui_updateGUI()
 #ifdef CONFIG_FILE_TRANSFER
         case XFER_PROGRESS:
             _ui_drawXfer();
+            break;
+#endif
+#ifdef CONFIG_GAMES
+        case GAMES:
+            _ui_drawGames();
             break;
 #endif
 #ifdef CONFIG_TOOLS

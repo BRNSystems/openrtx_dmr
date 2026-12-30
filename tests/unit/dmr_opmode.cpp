@@ -16,6 +16,7 @@
 #include <deque>
 #include <vector>
 
+#include "core/game_link.h"
 #include "core/dmr_codec.h"
 #include "core/hostlink.h"
 #include "core/netbridge.h"
@@ -286,6 +287,21 @@ void xfer_rxPacket(const struct dmrDataPacket *, const uint32_t)
 bool xfer_takeTx(struct dmrDataPacket *)
 {
     return false;
+}
+static int gameReceived;
+static bool gamePending;
+void gameLink_rxDmr(const struct dmrDataPacket *, const uint32_t)
+{
+    gameReceived++;
+}
+bool gameLink_takeDmr(struct dmrDataPacket *pkt, const uint32_t ownId,
+                      const uint32_t contact, const bool isPrivate)
+{
+    if (!gamePending || isPrivate)
+        return false;
+    gamePending = false;
+    dmrUdp_wrapGroup(pkt, 20, ownId, contact, 50710, 1);
+    return true;
 }
 void xfer_txFailed(const int)
 {
@@ -686,4 +702,35 @@ TEST_CASE("DMR mode compresses UDP headers and expands them", "[dmr][opmode]")
     REQUIRE(hostReceived[0].sap == DMR_SAP_IP);
     REQUIRE(hostReceived[0].len == full.len);
     REQUIRE(memcmp(hostReceived[0].data, full.data, full.len) == 0);
+}
+
+TEST_CASE("DMR mode carries the packets of a game", "[dmr][opmode][games]")
+{
+    Radio radio;
+    struct dmrDataRx rx = {};
+    struct dmrDataPacket got;
+    radio.status.dmrDstId = 91;
+    radio.status.dmrPrivate = 0;
+
+    // The game's screen blocks the PTT only
+    radio.status.uiTxDisable = 1;
+    gamePending = true;
+    radio.run(2000);
+    REQUIRE(sent.size() == 1);
+    REQUIRE(peerReceives(sent.back(), &rx, &got));
+    REQUIRE(got.group);
+    REQUIRE(got.dst == 91);
+
+    // TX off stops the game too
+    radio.status.txDisable = 1;
+    gamePending = true;
+    radio.run(2000);
+    REQUIRE(sent.size() == 1);
+
+    gameReceived = 0;
+    uint8_t bursts[DMR_DATA_TX_BYTES];
+    dmrUdp_wrap(&got, 20, PEER_ID, OWN_ID, 50710, 7);
+    const int blocks = dmrData_encode(&got, bursts);
+    radio.hear(bursts, blocks, got.rate);
+    REQUIRE(gameReceived == 1);
 }
