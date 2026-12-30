@@ -10,7 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 2026-12-30: everything under Done is on the radio (bdb3fb65).
+- flashed 2026-12-31: everything under Done is on the radio (b0267e67).
   Tests waiting on the radio, USRP and equipment: MDUV380_TESTS.md.
   No branch waiting; single-threaded, no agents.
 - next: the Future list below, top to bottom
@@ -45,7 +45,7 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
      VOX hang time: done. Zone side B dropped: a zone of the codeplug file
      has one list and side B selects its own zone)
    - (USB audio notice and handover, APRS telemetry: done)
-   - microphone VOX: not built, only the PC's audio has a VOX
+   - microphone VOX: done (mic-vox)
 3. scope-scan-extras rest (17): done (listen on capture, scan lists,
    temporary exclusion of a channel); open: importing the scan lists of
    the factory codeplug
@@ -92,9 +92,9 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
        - done (file-share): one file to many radios,
          Files > Send to group, with spare pieces
        - waits for the USRP: more deviation (measure first)
-    3. everyday: automatic key lock and PTT lock (built, branch
-       auto-key-lock, not merged yet), microphone VOX, nearest repeater by
-       GPS, diagnostics page, satellite passes
+    3. everyday: automatic key lock and PTT lock (done, auto-key-lock),
+       microphone VOX (done, mic-vox; levels to check on the radio);
+       next: nearest repeater by GPS, diagnostics page, satellite passes
     4. radar view of APRS positions, voice mail for missed calls, remote
        status of an own radio, weather sensors, OOK record and replay
     5. parrot repeater (4a): approved
@@ -136,10 +136,10 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     sections 4 and 5), compared with the code on 2026-12-30 (user: "look
     again at the possible feature list"). Small and useful first:
     - squelch and tuning step as actions of the F1 key
-    - automatic key lock after a delay; lock of the PTT too
+    - automatic key lock after a delay; lock of the PTT too: done
     - APRS: acknowledge messages to us (transmits: off by default); beacon
       on a frequency of its own
-    - microphone VOX (`vox_level` exists and does nothing)
+    - microphone VOX: done
     - frequency trim (reference oscillator offset)
     - diagnostics page on the screen (free heap low mark, stacks, last reset)
     - average level of an over in the event log (it has the strongest)

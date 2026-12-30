@@ -33,9 +33,16 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   flashed, 42da2d61, 142 tests OK, 35200 B heap free in M17. Branch
   file-share (a file to a talkgroup) is built as step `share`.
   Then file-share, merged and
-  flashed, bdb3fb65, 144 tests OK. Branch auto-key-lock is built as step
-  `lock`.
-  Next: merge auto-key-lock, then microphone VOX.
+  flashed, bdb3fb65, 144 tests OK. Then auto-key-lock
+  (52302e12) and mic-vox, merged and flashed 2026-12-31, `mduv3x0p` at
+  b0267e67: 14 targets OK, 144 tests OK, RT-4D image 251872 of 251904 B (32 B
+  left), M17 heap 35200 B and rtx stack 820 B free, no crash. mic-vox also
+  fixes the TX timer in rtx.cpp: with an even ms at the start, an over with a
+  timer (latched PTT, USB VOX, tx_timer_end) could end at once. In the
+  emulator 3 s of tone key overs of 4 s, one after another. Not tried with
+  speech on the radio. settings.ini keeps the old comment "0..255" for
+  vox_level until the radio writes the file again.
+  Next: nearest repeater by GPS, from ch_location of the channels.
 
 - **Saved 2026-12-30 (IP over M17, fast frames):** `mduv3x0p` at 7aabb2bc
   (merged: m17-ip, m17-fast), build_all: 14 targets OK, 138 tests OK, the new

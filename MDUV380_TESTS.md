@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # MD-UV390 Plus: tests waiting on the radio
 
 Compiled 2026-12-26 from `MDUV380_PLAN.md`, `MDUV380_PROGRESS.md` and the
-specs. The radio runs `mduv3x0p` bdb3fb65. Tick an item off (or move it to
+specs. The radio runs `mduv3x0p` b0267e67. Tick an item off (or move it to
 the plan's Done entry) when it has been run; note the result next to it.
 
 Done today without TX: the Messages menu pages, Settings > FM > Roger beep
@@ -179,6 +179,13 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
     the caller's line during a DMR or M17 call.
 31. Games by hand: do Breakout, Pong, Blocks and Snake run smoothly and at a
     fair speed; does Chess at Hard answer soon enough in the middle game.
+32. Key lock: Settings > Security > Auto key lock 10 s and Lock PTT On; the
+    keys lock on the main screen, the PTT does nothing, MONI + 9 unlocks.
+33. VOX, on 433 MHz ISM at lowest power, somebody listening: Settings > FM >
+    VOX (TX). Which level keys with speech at 5, 15 and 30 cm and not with
+    the room's noise? How much of the first word is missing? Does VOX hang
+    1 s hold between sentences? Does the radio stay in RX after its own
+    beeps and after a received over? Battery use with VOX on.
 
 ## C. Needs your hands or other equipment
 

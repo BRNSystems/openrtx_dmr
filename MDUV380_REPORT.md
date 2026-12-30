@@ -6,21 +6,21 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # MD-UV390 Plus 10 W: what is done and what remains
 
-State of 2026-12-30, `mduv3x0p` at bdb3fb65, which the radio
+State of 2026-12-31, `mduv3x0p` at b0267e67, which the radio
 runs. Details of each item are in
 `MDUV380_PLAN.md`, the checks to run in `MDUV380_TESTS.md`.
 
 ## In short
 
 - The planned features are built up to item 10 of 12 in the plan's "Future"
-  list, except the parrot repeater, a microphone VOX,
+  list, except the parrot repeater,
   FleetSync sending and importing the factory codeplug's scan lists.
 - The software builds for all 14 targets and its 144 tests pass. This firmware
   is on the radio and runs without a recorded crash.
 - **Most of what transmits, and most of what decodes a signal, has not been
   tried on the air.** Tests on the PC cannot replace that. It needs the USRP
   or a second radio.
-- Nothing has been pushed since 2026-12-25: 387 commits exist only on this PC.
+- Nothing has been pushed since 2026-12-25: 400 commits exist only on this PC.
 
 ## Memory left on the radio
 
@@ -73,6 +73,8 @@ working on the radio, without a signal on the air unless it says so.
 | M17 contacts, RX group lists, OOK frequency edited on the radio | codeplug, OOK | entry checks open |
 | Voice prompts moved out of the firmware, 118 KB of flash freed | `/voice` | files are on the radio; listening open |
 | Help pages read aloud | Menu > Help | listening open |
+| Keys lock by themselves, and the PTT with them (off by default) | Settings > Security | emulator; by hand on the radio open |
+| VOX on the microphone in FM (off by default) | Settings > FM > VOX (TX) | emulator; levels with real speech open |
 | Power-on PIN | Settings > Security | Radio; real power cycle open |
 | Blackout of LEDs and screen | Settings > Security | checks open |
 | Tone search for CTCSS and DCS | Settings > FM | Radio: menu; needs a signal |
@@ -101,15 +103,16 @@ watchdog.
 
 ### To build, in this order
 
-1. What you approved on 2026-12-30: compression, one file to many radios; automatic key lock,
-   microphone VOX, nearest repeater, diagnostics page, satellites; APRS radar,
+1. What you approved on 2026-12-30: (done: compression, one file to
+   many radios, automatic key lock, microphone VOX) nearest repeater, diagnostics page, satellites; APRS radar,
    voice mail, remote status, weather sensors, OOK record and replay; parrot
    repeater; message encryption, with a switch in the settings. The last two
    are off by default.
-2. Bug hunt over the whole code: about half read, seven bugs fixed so far.
+2. Bug hunt over the whole code: about half read, eight bugs fixed so far, the last one an over
+   with a TX timer that could end as it began.
 3. Items of the feature survey that were left out of the plan until now (item
-   11b there): squelch and step on the F1 key, automatic key lock, APRS message
-   acknowledgements and a beacon frequency, microphone VOX, frequency trim, a
+   11b there): squelch and step on the F1 key, APRS message
+   acknowledgements and a beacon frequency, frequency trim, a
    diagnostics page, average level per over, APRS radar and satellite sky plot,
    nearest DMR repeater by GPS, OOK recording, and others.
 4. Later, no order: MMDVM hotspot, scrambler, QR code, audio spectrum,
@@ -124,7 +127,6 @@ Small pieces left out so far:
 - FleetSync sending: no source says which command is the PTT ID, and a wrong
   one could trigger something in another radio.
 - MDC1200 emergency, and own IDs with the letters A to F.
-- Microphone VOX (only the PC's audio has one).
 - Opening the squelch or alerting on the own 5-tone ID.
 - Importing the scan lists of the factory codeplug.
 
@@ -159,7 +161,7 @@ Small pieces left out so far:
    If so, the gain is encoded wrongly and I fix it.
 3. Are other message screens still cluttered, such as the list of 13 modes
    after New Message?
-4. Push of the 387 commits, when you want it. Before any pull request you have
+4. Push of the 400 commits, when you want it. Before any pull request you have
    to sign off the commits yourself.
 
 ### Tidying up
