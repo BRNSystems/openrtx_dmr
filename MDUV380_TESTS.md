@@ -57,8 +57,8 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
    CDCSS flags also report the other polarity, which would halve it).
 4. Noise squelch on weak and noisy signals (values from a reference, to
    confirm).
-5. RX audio bandwidth: open-squelch noise spectrum through the USB sound
-   card (`arecord`, 8 kHz).
+5. (done 2026-12-30) RX audio bandwidth: 300 to 3000 Hz at -3 dB, normal
+   de-emphasis, about the same at 12.5 and 25 kHz.
 6. MTP: in-place edit with gvfs, safe removal with `usb_files_exit=1`.
 7. Themes, OOK preset list, POCSAG list and Save pages, codeplug editing.
 8. DMR talker alias RX and colour-code finder (needs a DMR signal).

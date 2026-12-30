@@ -54,15 +54,15 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
 5. voice-recorder stage 2 (4): sends done, on-air test open (TESTS 22);
    sfr parrot repeater (4a: unattended TX needs your approval)
 6. ip-over-dmr (6b): all four stages done, on-air tests open (TESTS 23-25)
-7. (next) needs the RX audio tap (MCU samples of the received FM audio)
+7. needs the RX audio tap (MCU samples of the received FM audio)
    - 5-tone selcall decode: done, on-air test open (TESTS 26); a "call"
      action and opening the squelch on the own ID are not built
    - MDC1200 / FleetSync ID: decode done (docs/specs/msk-id.md), on-air test
      open (TESTS 27); sending MDC1200: done, through the MCU audio path,
      on-air test open (TESTS 28); sending FleetSync not built (no source
      for the command of a PTT ID)
-   - (next) RX audio bandwidth: open-squelch noise spectrum through USB sound
-8. opt-in: raw KISS on the USB serial port (it takes the host link's
+   - RX audio bandwidth: done, 300 to 3000 Hz (docs/hardware-facts.md 3)
+8. (next) opt-in: raw KISS on the USB serial port (it takes the host link's
    port; KISS already works through `rtxctl kiss`)
 9. themes (11) rest: large home screen, boot screen with callsign
 10. games (12): breakout, pong; pong between two radios over a modem

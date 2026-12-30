@@ -12,6 +12,10 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-30 (RX audio bandwidth):** `mduv3x0p` at 7476240e (merged:
+  rx-bandwidth, a script and docs only, so the radio keeps 1ccc8fd9).
+  Item 7 is done. Next: item 8, raw KISS on the USB serial port.
+
 - **Saved 2026-12-30 (sending MDC1200):** `mduv3x0p` at 1ccc8fd9 (merged:
   msk-id-tx), build_all: 14 targets OK, 127 tests OK; flashed, nothing
   pushed. `fsync-mdc1200-decode` reads the burst; nothing was transmitted.

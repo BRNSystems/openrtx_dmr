@@ -6,7 +6,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # MD-UV390 Plus 10 W: what is done and what remains
 
-State of 2026-12-30, `mduv3x0p` at 1ccc8fd9. Details of each item are in
+State of 2026-12-30, `mduv3x0p` at 7476240e (the radio runs
+1ccc8fd9; only a script and documents came after). Details of each item are in
 `MDUV380_PLAN.md`, the checks to run in `MDUV380_TESTS.md`.
 
 ## In short
@@ -30,6 +31,7 @@ working on the radio, without a signal on the air unless it says so.
 
 | What | Where | Checked |
 |---|---|---|
+| Received audio measured: 300 to 3000 Hz, enough for 1200 baud data and voice | `docs/hardware-facts.md` | Radio, noise without a signal |
 | Send the own MDC1200 ID at PTT press, release or both (off by default) | Settings > Selcall | PC; an independent decoder reads it |
 | Show the MDC1200 or FleetSync ID of a caller | Selcall > Data IDs | PC; on the radio it runs without audio gaps |
 | Show the 5-tone ID of a caller (ZVEI1, CCIR, EEA) | Selcall > Show callers | PC; on the radio it runs |
@@ -70,12 +72,11 @@ watchdog.
 
 ### To build, in this order
 
-1. RX audio bandwidth: measure the received audio through USB sound (next).
-2. Raw KISS on the USB serial port, as an option.
-3. Themes: a large home screen, a boot screen with the callsign.
-4. Games: breakout, pong, pong between two radios.
-5. Bug hunt over the whole code.
-6. Later, no order: MMDVM hotspot, scrambler, QR code, audio spectrum,
+1. Raw KISS on the USB serial port, as an option (next).
+2. Themes: a large home screen, a boot screen with the callsign.
+3. Games: breakout, pong, pong between two radios.
+4. Bug hunt over the whole code.
+5. Later, no order: MMDVM hotspot, scrambler, QR code, audio spectrum,
    satellites, ALL mode, NXDN, P25, D-STAR, soft-modem RX filters, qdmr support.
 
 Small pieces left out so far:
