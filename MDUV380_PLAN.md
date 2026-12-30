@@ -10,7 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 2026-12-30: everything under Done is on the radio (2982de0a).
+- flashed 2026-12-30: everything under Done is on the radio (ab24e97b).
   Tests waiting on the radio, USRP and equipment: MDUV380_TESTS.md.
   No branch waiting; single-threaded, no agents.
 - next: the Future list below, top to bottom
@@ -65,8 +65,11 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
 8. raw KISS on the USB serial port: done, beside the host link on the same
    port; on-air test open (TESTS 29)
 9. themes (11) rest: done, large home screen and boot screen
-10. (next) games (12): breakout, pong; pong between two radios over a modem
-    mode
+10. games (12): done, eight of them, all also between two radios over APRS,
+    M17 or DMR; on-air test open (TESTS A13, B31)
+    - (next) network tools on the radio, by keypad and display (user,
+      2026-12-30): ICMP echo over IP over DMR, in the Tools menu; answering
+      pings transmits unattended, so a setting, off by default
 11. bug hunt over the whole tree; known:
     - `rtxctl config set` (or a reload of settings.ini) right after a mode or
       frequency change undoes it: the file also holds the VFO, as it was at
@@ -80,6 +83,11 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     inbox rows)
 
 ## Done (merged onto mduv3x0p)
+- games: Menu > Games: Breakout, Pong, Blocks, Snake, 2048, Mines, Chess,
+  Four in a row; alone, two players here (board games) or with another radio
+  (setting games_radio, off by default). Fixed on the way: M17 mesh frames
+  went to INVALID instead of ALL and were dropped by receivers; the Files
+  screen could not send a file over DMR because it blocks the PTT
 - large-home: Settings > Display > Home screen (Normal, Frequency, Channel)
   and Boot screen (Logo, Callsign), both as before by default. Fixed: a text
   too wide for its line could lose its last words instead of shrinking

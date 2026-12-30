@@ -43,6 +43,12 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
     talker alias TX, call alert, radio check reply, emergency (to the B210
     as receiver or a second radio).
 12. Blackout in TX: PTT with Blackout = LEDs, no red LED.
+13. Games > Radio games On, a second radio with the same firmware on a
+    433 MHz ISM channel, lowest power: chess and pong in APRS, M17 and DMR
+    (needs a DMR ID). With the USRP alone: the invitation decodes in APRS and
+    M17. Leaving a game ends the transmissions of both.
+14. M17 mesh message: received by a second radio (it went to INVALID before
+    ab24e97b). A file sent from the Files screen in DMR.
 
 ## B. Radio only, no TX
 
@@ -144,6 +150,8 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
 30. Boot screen Callsign, with a callsign set (it is still N0CALL) and a real
     power cycle. Home screen Frequency and Channel: readable outdoors, and
     the caller's line during a DMR or M17 call.
+31. Games by hand: do Breakout, Pong, Blocks and Snake run smoothly and at a
+    fair speed; does Chess at Hard answer soon enough in the middle game.
 
 ## C. Needs your hands or other equipment
 

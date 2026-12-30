@@ -12,15 +12,15 @@ runs. Details of each item are in
 
 ## In short
 
-- The planned features are built up to item 9 of 12 in the plan's "Future"
+- The planned features are built up to item 10 of 12 in the plan's "Future"
   list, except the parrot repeater (needs your approval), a microphone VOX,
   FleetSync sending and importing the factory codeplug's scan lists.
-- The software builds for all 14 targets and its 127 tests pass. This firmware
+- The software builds for all 14 targets and its 136 tests pass. This firmware
   is on the radio and runs without a recorded crash.
 - **Most of what transmits, and most of what decodes a signal, has not been
   tried on the air.** Tests on the PC cannot replace that. It needs the USRP
   or a second radio.
-- Nothing has been pushed since 2026-12-25: 298 commits exist only on this PC.
+- Nothing has been pushed since 2026-12-25: 310 commits exist only on this PC.
 
 ## Done
 
@@ -31,6 +31,7 @@ working on the radio, without a signal on the air unless it says so.
 
 | What | Where | Checked |
 |---|---|---|
+| Eight games: Breakout, Pong, Blocks (falling pieces), Snake, 2048, Mines, Chess, Four in a row. All also against another radio over APRS, M17 or DMR (off by default) | Menu > Games | PC: whole games between two simulated radios; radio: chess against the computer |
 | Main screen with a large frequency or channel name; callsign at power-on (both off by default) | Settings > Display | Emulator; radio: large frequency |
 | APRS programs (KISS) open the radio's serial port directly, `rtxctl` still works | Settings > APRS > KISS serial | PC: sent and received in the emulator; radio: runs, nothing sent |
 | Received audio measured: 300 to 3000 Hz, enough for 1200 baud data and voice | `docs/hardware-facts.md` | Radio, noise without a signal |
@@ -59,7 +60,9 @@ Faults fixed in the same time: a lockup that needed the battery pulled when a
 recording took over from the PC's audio, the control link dying during
 recordings, SSTV and M17 getting no audio while the PC recorded, 16 kHz
 recordings played at the wrong speed, and memory running short (USB sound
-buffers moved, 3 KB freed).
+buffers moved, 3 KB freed). Found with the games: M17 mesh messages were
+addressed so that other radios ignored them, and a file could not be sent over
+DMR from the Files screen; both fixed, not yet tried on the air.
 
 ### Before that
 
@@ -74,7 +77,8 @@ watchdog.
 
 ### To build, in this order
 
-1. Games (next): breakout, pong, pong between two radios.
+1. Network tools on the radio (next): ping another station over DMR data, with
+   keypad and display.
 2. Bug hunt over the whole code. Known already: `rtxctl config set` right
    after a mode change undoes the change.
 3. Later, no order: MMDVM hotspot, scrambler, QR code, audio spectrum,
@@ -98,6 +102,7 @@ Small pieces left out so far:
   check, emergency. Unknown until then: whether the chip handles the longer
   data blocks as its documents say.
 - M17: mesh messages, file transfer, a channel's contact as destination.
+- Games between two radios, over APRS, M17 and DMR.
 - Data modes: OOK, POCSAG, KISS, APRS digipeater, recordings in another mode.
 - Receiving: tone search, noise squelch on weak signals, scope listen, FleetSync
   from a real Kenwood and MDC1200 from a real Motorola radio.
@@ -106,7 +111,7 @@ Small pieces left out so far:
 
 - Outdoors with GPS: waypoints, trip, signal log, GPX, APRS on 144.800 MHz.
 - By ear: the voice prompts and the help reading.
-- By hand: PIN over a real power cycle, blackout, themes, file manager editing.
+- By hand: speed of the moving games and of chess at Hard, PIN over a real power cycle, blackout, themes, file manager editing.
 - USB Network and USB sound on Windows and macOS.
 - Low power levels in mW, with a dummy load and power meter.
 
@@ -119,7 +124,7 @@ Small pieces left out so far:
 3. Are other message screens still cluttered, such as the list of 13 modes
    after New Message?
 4. The parrot repeater transmits by itself: may it be built?
-5. Push of the 298 commits, when you want it. Before any pull request you have
+5. Push of the 310 commits, when you want it. Before any pull request you have
    to sign off the commits yourself.
 
 ### Tidying up

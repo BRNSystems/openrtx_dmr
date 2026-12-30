@@ -12,6 +12,18 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-30 (games):** `mduv3x0p` at ab24e97b (merged: games),
+  build_all: 14 targets OK, 136 tests OK, the new ones also with the address
+  sanitizer; flashed, new voice words uploaded, nothing pushed. Between two
+  radios: whole games in tests with two processes and lost packets; in the
+  emulator the APRS and M17 invitation is sent as audio and read back. The
+  DMR carrier is tested only up to the frames. On the radio: Games opens,
+  chess at Hard answered three opening moves within half a second each;
+  later positions and the speed of the moving games were not looked at.
+  Host link keys: the first key only wakes a dark screen, and the up key then
+  tunes; look at a screenshot before sending more. Next: network tools
+  (ping) on the radio, then the bug hunt.
+
 - **Saved 2026-12-30 (large home screen, boot screen):** `mduv3x0p` at
   2982de0a (merged: large-home), build_all: 14 targets OK, 127 tests OK;
   flashed, nothing pushed. Seen in emulator screenshots, Frequency also on
