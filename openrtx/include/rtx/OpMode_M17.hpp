@@ -12,6 +12,8 @@
 #include "protocols/M17/Demodulator.hpp"
 #include "protocols/M17/Modulator.hpp"
 #include "protocols/M17/MetaText.hpp"
+#include "protocols/M17/FastCodec.hpp"
+#include "protocols/M17/FastShaper.hpp"
 #include "protocols/M17/SmsPacket.hpp"
 #include "protocols/M17/Bert.hpp"
 #include "core/audio_path.h"
@@ -217,6 +219,14 @@ private:
     bool takeNet(const rtxStatus_t *const status);
 
     /**
+     * Send another IP packet of the PC in the same transmission, if there is
+     * one and the transmission is not too long yet.
+     *
+     * @return true if packet holds it.
+     */
+    bool nextNet();
+
+    /**
      * Tell the one who gave the IP packet what became of it, if there is one.
      *
      * @param result: 0 or a negative errno value.
@@ -334,6 +344,38 @@ private:
     std::unique_ptr<struct dmrDataPacket> net; ///< IP packet, while enabled
     NetSource netSource;               ///< Whose IP packet is sent
     bool netReady;                     ///< packet holds one to send
+    #endif
+    #ifdef CONFIG_M17_FAST
+    /**
+     * What fast packet frames need, docs/specs/m17-fast.md.
+     */
+    struct FastLink {
+        M17::FastCodec codec;
+        M17::FastShaper shaper;
+        M17::PacketChunk chunk;
+        std::array<int8_t, M17::FastFormat::MAX_SYMBOLS> levels;
+        std::array<float, M17::FastFormat::MAX_SYMBOLS> symbols;
+        std::array<int16_t, M17::FastShaper::FRAME_SAMPLES> baseband;
+    };
+
+    /**
+     * Choose the format of the packet about to be sent, and get ready for it.
+     *
+     * @param status: current RTX status.
+     */
+    void startFast(const rtxStatus_t *const status);
+
+    /**
+     * Take a received fast packet frame out of the baseband.
+     *
+     * @param type: of the link setup frame.
+     * @return true if it completes a packet.
+     */
+    bool fastFrame(const M17::streamType_t type);
+
+    std::unique_ptr<FastLink> fast;    ///< While enabled
+    const M17::FastFormat *fastTx;     ///< Of the packet sent; nullptr: M17
+    size_t framesSent;                 ///< Packet frames of this transmission
     #endif
     std::unique_ptr<struct mesh> mesh; ///< Mesh messages, while enabled
     rtxStatus_t *meshStatus;           ///< Status the mesh callbacks work on

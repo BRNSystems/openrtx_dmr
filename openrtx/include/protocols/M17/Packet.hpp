@@ -30,9 +30,20 @@ enum class PacketProtocol : uint8_t {
 };
 
 /**
+ * The piece of a packet that a frame carries.
+ */
+struct PacketChunk {
+    static constexpr size_t MAX_DATA = 126;
+
+    std::array<uint8_t, MAX_DATA> data;
+    uint8_t counter; ///< Number of the frame; in the last one, bytes used.
+    bool last;       ///< Last frame of the packet.
+};
+
+/**
  * A packet sent in Packet Mode (M17 specification 3.6): one byte of protocol
  * identifier, the data, and the CRC of both, big endian, split in packet
- * frames of 25 bytes. The same object builds packets to send and puts
+ * frames of 25 bytes, or more in those of our own (FastFormat.hpp). The same object builds packets to send and puts
  * received ones together, one at a time.
  */
 class Packet
@@ -71,9 +82,20 @@ public:
                const size_t len);
 
     /**
-     * @return the number of packet frames of the packet built.
+     * @param size: bytes of the packet in a frame.
+     * @return the number of frames of the packet built.
      */
-    size_t frames() const;
+    size_t frames(const size_t size = PacketFrame::DATA_SIZE) const;
+
+    /**
+     * Get a piece of the packet built.
+     *
+     * @param index: frame, less than frames().
+     * @param size: bytes of the packet in a frame.
+     * @param chunk: filled, zeros after the end of the packet.
+     */
+    void getChunk(const size_t index, const size_t size,
+                  PacketChunk &chunk) const;
 
     /**
      * Get a frame of the packet built.
@@ -91,6 +113,15 @@ public:
      * stays available until the next frame.
      */
     bool addFrame(const PacketFrame &frame);
+
+    /**
+     * Add a received piece of a packet, as addFrame().
+     *
+     * @param chunk: the piece.
+     * @param size: bytes of the packet in a frame.
+     * @return true when it completes a packet with a right CRC.
+     */
+    bool addChunk(const PacketChunk &chunk, const size_t size);
 
     /**
      * @return true if the packet is of the given protocol.

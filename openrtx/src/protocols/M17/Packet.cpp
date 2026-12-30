@@ -6,6 +6,7 @@
 
 #include "protocols/M17/Packet.hpp"
 #include "core/crc.h"
+#include <algorithm>
 #include <cstring>
 
 using namespace M17;
@@ -46,54 +47,73 @@ bool Packet::build(const PacketProtocol protocol, const void *data,
     return true;
 }
 
-size_t Packet::frames() const
+size_t Packet::frames(const size_t size) const
 {
-    return (length + PacketFrame::DATA_SIZE - 1) / PacketFrame::DATA_SIZE;
+    return (length + size - 1) / size;
+}
+
+void Packet::getChunk(const size_t index, const size_t size,
+                      PacketChunk &chunk) const
+{
+    const size_t start = index * size;
+    const size_t left = std::min(length - start, size);
+
+    chunk.data.fill(0);
+    memcpy(chunk.data.data(), &bytes[start], left);
+    chunk.last = ((index + 1) == frames(size));
+    chunk.counter = chunk.last ? left : index;
 }
 
 void Packet::getFrame(const size_t index, PacketFrame &frame) const
 {
-    const size_t start = index * PacketFrame::DATA_SIZE;
-    const bool last = ((index + 1) == frames());
+    PacketChunk chunk;
+    getChunk(index, PacketFrame::DATA_SIZE, chunk);
 
     frame.clear();
-    memcpy(frame.data(), &bytes[start], PacketFrame::DATA_SIZE);
-    frame.setEof(last);
-    frame.setCounter(last ? (length - start) : index);
+    memcpy(frame.data(), chunk.data.data(), PacketFrame::DATA_SIZE);
+    frame.setEof(chunk.last);
+    frame.setCounter(chunk.counter);
 }
 
 bool Packet::addFrame(const PacketFrame &frame)
 {
-    const uint8_t counter = frame.getCounter();
+    PacketChunk chunk;
+    memcpy(chunk.data.data(), frame.data(), PacketFrame::DATA_SIZE);
+    chunk.last = frame.isEof();
+    chunk.counter = frame.getCounter();
 
+    return addChunk(chunk, PacketFrame::DATA_SIZE);
+}
+
+bool Packet::addChunk(const PacketChunk &chunk, const size_t size)
+{
     // After a whole packet, and on a first frame, a new one starts
-    if (complete || ((frame.isEof() == false) && (counter == 0)))
+    if (complete || (!chunk.last && (chunk.counter == 0)))
         reset();
 
-    if (frame.isEof() == false) {
-        // A gap drops the packet
-        if ((counter != nextFrame) || (nextFrame >= (MAX_FRAMES - 1))) {
-            reset();
-            return false;
-        }
+    const size_t used = chunk.last ? chunk.counter : size;
+    const bool fits = (used >= 1) && (used <= size)
+                   && ((length + used) <= bytes.size());
 
-        memcpy(&bytes[length], frame.data(), PacketFrame::DATA_SIZE);
-        length += PacketFrame::DATA_SIZE;
-        nextFrame++;
+    // A gap drops the packet
+    if (!fits || (!chunk.last && (chunk.counter != nextFrame))) {
+        reset();
         return false;
     }
 
-    if ((counter >= 1) && (counter <= PacketFrame::DATA_SIZE)) {
-        memcpy(&bytes[length], frame.data(), counter);
-        length += counter;
-        if (length > CRC_SIZE) {
-            const size_t dataLen = length - CRC_SIZE;
-            const uint16_t crc = (bytes[dataLen] << 8) | bytes[dataLen + 1];
-            complete = (crc == crc_m17(bytes.data(), dataLen));
-        }
+    memcpy(&bytes[length], chunk.data.data(), used);
+    length += used;
+    nextFrame++;
+    if (!chunk.last)
+        return false;
+
+    if (length > CRC_SIZE) {
+        const size_t dataLen = length - CRC_SIZE;
+        const uint16_t crc = (bytes[dataLen] << 8) | bytes[dataLen + 1];
+        complete = (crc == crc_m17(bytes.data(), dataLen));
     }
 
-    if (complete == false)
+    if (!complete)
         reset();
 
     return complete;

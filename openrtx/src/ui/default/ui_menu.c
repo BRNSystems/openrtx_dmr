@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "core/settings_table.h"
 #include "core/battery.h"
 #include "core/dcs.h"
 #include "core/gps.h"
@@ -1149,6 +1150,13 @@ int _ui_getM17ValueName(char *buf, uint8_t max_len, uint8_t index)
                 sniprintf(buf, max_len, "%u s", s);
             break;
         }
+#endif
+#ifdef CONFIG_M17_FAST
+        case M17_ITEM_SPEED:
+            return _ui_settingsListValue(buf, max_len, SETTING_M17_SPEED);
+
+        case M17_ITEM_PREAMBLE:
+            return _ui_settingsListValue(buf, max_len, SETTING_M17_PREAMBLE);
 #endif
     }
 

@@ -7,6 +7,7 @@
 #include <new>
 #include <cstddef>
 #include <cstring>
+#include <algorithm>
 #include "protocols/M17/Modulator.hpp"
 #include "protocols/M17/Utils.hpp"
 #include "protocols/M17/DSP.hpp"
@@ -18,7 +19,7 @@
 using namespace M17;
 
 
-Modulator::Modulator() : outPath(-1), rrcGain(RRC_GAIN), invPhase(false),
+Modulator::Modulator() : fastShaper(nullptr), outPath(-1), rrcGain(RRC_GAIN), invPhase(false),
     chipPath(false)
 {
 
@@ -121,7 +122,7 @@ bool Modulator::start()
     return true;
 }
 
-void Modulator::sendPreamble(const bool bert)
+void Modulator::sendPreamble(const bool bert, const size_t frames)
 {
     // Fill symbol buffer with preamble, made of alternated +3 and -3 symbols
     const int8_t first = bert ? -3 : +3;
@@ -131,8 +132,7 @@ void Modulator::sendPreamble(const bool bert)
         symbols[i + 1] = -first;
     }
 
-    // Generate and transmit a 160 ms preamble (four 40 ms frames).
-    for (size_t frame = 0; frame < 4; frame++)
+    for (size_t frame = 0; frame < frames; frame++)
         sendSymbols();
 }
 
@@ -146,6 +146,25 @@ void Modulator::sendFrame(const frame_t& frame)
     }
 
     sendSymbols();
+}
+
+void Modulator::sendFastFrame()
+{
+    // Nothing after the sync word: the shaper adds it
+    symbols.fill(0);
+    auto it = symbols.begin();
+    for(size_t i = 0; i < PACKET_SYNC_WORD.size(); i++)
+    {
+        auto sym = byteToSymbols(PACKET_SYNC_WORD[i]);
+        it       = std::copy(sym.begin(), sym.end(), it);
+    }
+
+    sendSymbols();
+}
+
+void Modulator::setFastShaper(FastShaper *shaper)
+{
+    fastShaper = shaper;
 }
 
 void Modulator::stop()
@@ -208,6 +227,10 @@ void Modulator::sendSymbols()
 
 void Modulator::symbolsToBaseband()
 {
+    // An outer fast symbol peaks as high as one of the sync word
+    const float fastGain = 3.0f * rrcGain
+                         * rrc_taps_48k[rrc_taps_48k.size() / 2];
+
     memset(idleBuffer, 0x00, FRAME_SAMPLES * sizeof(stream_sample_t));
 
     for(size_t i = 0; i < symbols.size(); i++)
@@ -219,10 +242,13 @@ void Modulator::symbolsToBaseband()
     {
         float elem    = static_cast< float >(idleBuffer[i]);
         elem          = M17::rrc_48k(elem * rrcGain) - RRC_OFFSET;
+        if(fastShaper != nullptr)
+            elem     += fastShaper->next() * fastGain;
         #if defined(PLATFORM_MD3x0) || defined(PLATFORM_MDUV3x0)
         elem          = pwmComp(elem);
         #endif
         if(invPhase) elem = 0.0f - elem;    // Invert signal phase
+        elem          = std::min(std::max(elem, -32767.0f), 32767.0f);
         idleBuffer[i] = static_cast< int16_t >(elem);
     }
 }

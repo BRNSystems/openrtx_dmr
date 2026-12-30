@@ -332,6 +332,16 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                 "Messages wait this long "
                                 "for a free channel.",
                                 "Off|2 s|5 s|10 s"),
+    [SETTING_M17_SPEED] = H(M17 "IP Speed",
+                            "How fast IP packets are sent. All but M17 are of "
+                            "this firmware only: other radios do not read "
+                            "them. Faster ones need a stronger signal. "
+                            "Received at any speed.",
+                            "M17|1.3x|2x|2.6x|3.3x|4x|5x"),
+    [SETTING_M17_PREAMBLE] = H(M17 "Preamble",
+                               "Sent before a packet. A shorter one saves "
+                               "time, but the other radio may miss it.",
+                               "160 ms|80 ms|40 ms"),
 
     // System Fusion
     [SETTING_YSF_DEVIATION_HZ] = H(MD "YSF Deviation",

@@ -328,6 +328,8 @@ enum settingId {
     SETTING_BOOT_SCREEN,
     SETTING_GAMES_RADIO,
     SETTING_DMR_PING_REPLY,
+    SETTING_M17_SPEED,
+    SETTING_M17_PREAMBLE,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

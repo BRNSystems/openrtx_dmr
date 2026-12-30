@@ -230,6 +230,11 @@ typedef struct
 #ifdef CONFIG_M17_BUSY_WAIT
     uint8_t  m17BusyWait;             /**< enum m17BusyWait              */
 #endif
+#ifdef CONFIG_M17_FAST
+    uint8_t  m17Speed    : 3,         /**< enum m17Speed, of IP packets  */
+             m17Preamble : 2,         /**< enum m17Preamble, of packets  */
+             _m17FastUnused : 3;
+#endif
 }
 rtxStatus_t;
 

@@ -130,6 +130,9 @@ target_sources(app
     openrtx/src/protocols/M17/FrameDecoder.cpp
     openrtx/src/protocols/M17/LinkSetupFrame.cpp
     openrtx/src/protocols/M17/Packet.cpp
+    openrtx/src/protocols/M17/FastFormat.cpp
+    openrtx/src/protocols/M17/FastCodec.cpp
+    openrtx/src/protocols/M17/FastShaper.cpp
     openrtx/src/protocols/M17/SmsPacket.cpp
 
     openrtx/src/ui/default/ui.c

@@ -15,6 +15,7 @@
 #include "core/SymbolStream.hpp"
 #include "protocols/M17/PwmCompensator.hpp"
 #include "protocols/M17/Constants.hpp"
+#include "protocols/M17/FastShaper.hpp"
 #include "core/audio_path.h"
 #include "hwconfig.h"
 #include <cstdint>
@@ -82,8 +83,10 @@ public:
      * an LSF, -3 and +3 before BERT frames.
      *
      * @param bert: true for the preamble of a BERT transmission.
+     * @param frames: length, in frames of 40 ms.
      */
-    void sendPreamble(const bool bert = false);
+    void sendPreamble(const bool bert = false,
+                      const size_t frames = PREAMBLE_FRAMES);
 
     /**
      * Generate and transmit the baseband signal obtained by 4FSK modulation of
@@ -94,6 +97,21 @@ public:
      * transmitted.
      */
     void sendFrame(const frame_t& frame);
+
+    /**
+     * Send a packet frame of a fast format (docs/specs/m17-fast.md): the
+     * packet sync word, and the symbols the shaper was given with load().
+     * Not through the radio's modem.
+     */
+    void sendFastFrame();
+
+    /**
+     * Add the pulses of fast packet frames to the baseband.
+     *
+     * @param shaper: where they come from, nullptr for none. It must last
+     * until this is called again.
+     */
+    void setFastShaper(FastShaper *shaper);
 
     /**
      * Terminate baseband transmission.
@@ -124,6 +142,7 @@ private:
      */
     void sendSymbols();
 
+    static constexpr size_t PREAMBLE_FRAMES    = 4;       ///< 160 ms.
     static constexpr size_t TX_SAMPLE_RATE     = 48000;
     static constexpr size_t SAMPLES_PER_SYMBOL = TX_SAMPLE_RATE / SYMBOL_RATE;
     static constexpr size_t FRAME_SAMPLES      = FRAME_SYMBOLS * SAMPLES_PER_SYMBOL;
@@ -132,6 +151,7 @@ private:
     static constexpr float  RRC_OFFSET        = 0.0f;
     static constexpr uint16_t DEVIATION_HZ    = 2400;      ///< Outer symbols.
 
+    FastShaper *fastShaper;       ///< Of the fast packet frames, or nullptr.
     std::array< int8_t, FRAME_SYMBOLS > symbols;
     std::unique_ptr< int16_t[] > baseband_buffer;  ///< Buffer for baseband audio handling.
     stream_sample_t              *idleBuffer;      ///< Half baseband buffer, free for processing.
