@@ -229,3 +229,75 @@ TEST_CASE("DMR UDP headers from noise stay inside the packet", "[dmr][udp]")
             REQUIRE(pkt.len <= DMR_DATA_MTU);
     }
 }
+
+TEST_CASE("An IPv4 packet without a DMR header gives its IDs", "[dmr][udp]")
+{
+    struct dmrDataPacket pkt = {};
+    struct dmrDataPacket got = {};
+    static const char TEXT[] = "over M17";
+
+    memcpy(pkt.data + DMR_UDP_HEADER_BYTES, TEXT, sizeof(TEXT));
+
+    SECTION("To a radio")
+    {
+        dmrUdp_wrap(&pkt, sizeof(TEXT), 2308093, 2308094, 5000, 7);
+        REQUIRE(dmrUdp_readIp(&got, pkt.data, pkt.len));
+        REQUIRE(got.group == false);
+        REQUIRE(got.dst == 2308094);
+    }
+
+    SECTION("To a talkgroup")
+    {
+        dmrUdp_wrapGroup(&pkt, sizeof(TEXT), 2308093, 91, 5000, 7);
+        REQUIRE(dmrUdp_readIp(&got, pkt.data, pkt.len));
+        REQUIRE(got.group);
+        REQUIRE(got.dst == 91);
+    }
+
+    REQUIRE(got.src == 2308093);
+    REQUIRE(got.sap == DMR_SAP_IP);
+    REQUIRE(got.len == pkt.len);
+    REQUIRE(memcmp(got.data, pkt.data, pkt.len) == 0);
+}
+
+TEST_CASE("IPv4 packets that are damaged or foreign are refused", "[dmr][udp]")
+{
+    struct dmrDataPacket pkt = {};
+    struct dmrDataPacket got = {};
+
+    dmrUdp_wrap(&pkt, 10, 2308093, 2308094, 5000, 7);
+    REQUIRE(dmrUdp_readIp(&got, pkt.data, pkt.len));
+
+    SECTION("Cut short")
+    {
+        REQUIRE(dmrUdp_readIp(&got, pkt.data, pkt.len - 1) == false);
+        REQUIRE(dmrUdp_readIp(&got, pkt.data, 19) == false);
+        REQUIRE(dmrUdp_readIp(&got, pkt.data, 0) == false);
+    }
+
+    SECTION("Longer than a DMR packet")
+    {
+        REQUIRE(dmrUdp_readIp(&got, pkt.data, DMR_DATA_MTU + 1) == false);
+    }
+
+    SECTION("Header checksum")
+    {
+        pkt.data[8]--;
+        REQUIRE(dmrUdp_readIp(&got, pkt.data, pkt.len) == false);
+    }
+
+    SECTION("Header length outside the packet")
+    {
+        pkt.data[0] = 0x4F;
+        REQUIRE(dmrUdp_readIp(&got, pkt.data, pkt.len) == false);
+        pkt.data[0] = 0x44;
+        REQUIRE(dmrUdp_readIp(&got, pkt.data, pkt.len) == false);
+    }
+
+    SECTION("Another network, its checksum right")
+    {
+        pkt.data[12] = 13; // 12 before: the sum goes down by 0x100
+        pkt.data[10]--;
+        REQUIRE(dmrUdp_readIp(&got, pkt.data, pkt.len) == false);
+    }
+}

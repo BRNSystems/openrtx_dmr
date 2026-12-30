@@ -5,6 +5,7 @@
  */
 
 #include "protocols/data/dmr_udp.h"
+#include <stddef.h>
 #include <string.h>
 
 #include "core/inet.h"
@@ -64,6 +65,14 @@ static void putIpAddress(uint8_t *dst, const uint8_t net, const uint32_t id)
     dst[1] = (id >> 16) & 0xFF;
     dst[2] = (id >> 8) & 0xFF;
     dst[3] = id & 0xFF;
+}
+
+/*
+ * ID of the radio or talkgroup with an address.
+ */
+static uint32_t getId(const uint8_t *address)
+{
+    return (address[1] << 16) | (address[2] << 8) | address[3];
 }
 
 /*
@@ -153,6 +162,36 @@ bool dmrUdp_unwrap(const struct dmrDataPacket *pkt, uint16_t *port,
     *port = get16(udp + 2);
     *payload = udp + UDP_HEADER_BYTES;
     *len = total - ipLen - UDP_HEADER_BYTES;
+    return true;
+}
+
+bool dmrUdp_readIp(struct dmrDataPacket *pkt, const uint8_t *ip,
+                   const size_t len)
+{
+    if ((len < IPV4_HEADER_BYTES) || (len > DMR_DATA_MTU)
+        || ((ip[0] >> 4) != 4))
+        return false;
+
+    const size_t headerLen = (ip[0] & 0x0F) * 4;
+    const size_t total = get16(ip + 2);
+    if ((headerLen < IPV4_HEADER_BYTES) || (headerLen > total) || (total > len)
+        || (inet_checksum(ip, headerLen) != 0))
+        return false;
+
+    const bool group = (ip[16] == TALKGROUP_NET);
+    if ((ip[12] != MOTOROLA_RADIO_NET)
+        || ((ip[16] != MOTOROLA_RADIO_NET) && !group))
+        return false;
+
+    memset(pkt, 0x00, offsetof(struct dmrDataPacket, data));
+    pkt->src = getId(ip + 12);
+    pkt->dst = getId(ip + 16);
+    pkt->group = group;
+    pkt->sap = DMR_SAP_IP;
+    pkt->format = DMR_DATA_UNCONFIRMED;
+    pkt->rate = DMR_DATA_RATE12;
+    pkt->len = total;
+    memcpy(pkt->data, ip, total);
     return true;
 }
 
