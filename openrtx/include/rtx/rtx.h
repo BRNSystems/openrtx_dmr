@@ -101,6 +101,10 @@ typedef struct
              selcallRx   : 1, /**< Show the ID of callers       */
              fmDataId    : 2, /**< enum fmDataId                */
              _reservedSc : 1;
+    char     mdcId[4];      /**< Own MDC1200 ID, digits, no NUL */
+    uint8_t  mdcTx    : 2,  /**< enum mdcTxWhen                */
+             mdcDelay : 2,  /**< enum mdcDelay                 */
+             _reservedMd : 4;
     char     fmRxId[12];      /**< ID of the caller, "" for none */
 #endif
 #ifdef CONFIG_FM_MIC_GAIN

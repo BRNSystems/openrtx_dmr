@@ -11,6 +11,7 @@
 
 #include "core/audio_loop.h"
 #include "core/fm_rxid.h"
+#include "core/mdc_tx.h"
 #include "core/hostlink.h"
 #include "core/recorder.h"
 #include "core/roger_beep.h"
@@ -161,8 +162,38 @@ void fmRxId_get(char id[FM_RXID_BYTES])
     id[0] = '\0';
 }
 
+static int bursts;        // MDC1200 IDs started
+static bool burstRelease; // ... the last one at release
+static bool burstHeld;    // ... and not freed yet
+
+bool mdcTx_sendsAt(const uint8_t when, const bool release)
+{
+    return (when == MDC_TX_AT_BOTH)
+        || (when == (release ? MDC_TX_AT_RELEASE : MDC_TX_AT_PRESS));
+}
+int mdcTx_start(const char *id, const bool release, const uint8_t)
+{
+    if (id[0] == '\0')
+        return -EINVAL;
+    bursts++;
+    burstRelease = release;
+    burstHeld = true;
+    return 0;
+}
+bool mdcTx_samples(int16_t *, size_t)
+{
+    return true;
+}
+void mdcTx_stop(void)
+{
+    REQUIRE_FALSE(loopRunning);
+    burstHeld = false;
+}
+
 static void resetFakes()
 {
+    bursts = 0;
+    burstHeld = false;
     state = {};
     ptt = hostPtt = tail = sending = loopRunning = vox = usbOwned = false;
     tick = txTime = 0;
@@ -671,4 +702,185 @@ TEST_CASE("FM 5-tone ID at release, then the roger beep", "[fm][selcall]")
         REQUIRE(status.opStatus == TX);
         REQUIRE(micRequests == 2);
     }
+}
+
+static void setMdc(rtxStatus_t *status, const uint8_t when)
+{
+    memcpy(status->mdcId, "1234", 4);
+    status->mdcTx = when;
+}
+
+TEST_CASE("FM MDC1200 ID at PTT press and release", "[fm][mdc]")
+{
+    resetFakes();
+    rtxStatus_t status = {};
+    setMdc(&status, MDC_TX_AT_BOTH);
+    OpMode_FM fm;
+    fm.enable();
+    ptt = true;
+    fm.update(&status, false);
+    REQUIRE(status.opStatus == TX);
+    REQUIRE(status.fmTxMcu == 1);
+    REQUIRE(bursts == 1);
+    REQUIRE_FALSE(burstRelease);
+    REQUIRE(micRequests == 0);
+
+    // The microphone waits for the end of the ID
+    fm.update(&status, false);
+    REQUIRE(micRequests == 0);
+
+    SECTION("a whole over")
+    {
+        loopRunning = false;
+        fm.update(&status, false);
+        REQUIRE_FALSE(burstHeld);
+        REQUIRE(micRequests == 1);
+        REQUIRE(loopRunning);
+        const int offBefore = radioOffCalls;
+        ptt = false;
+        fm.update(&status, false);
+        REQUIRE(bursts == 2);
+        REQUIRE(burstRelease);
+        REQUIRE(status.opStatus == TX);
+
+        SECTION("to its end")
+        {
+            fm.update(&status, false);
+            REQUIRE(status.opStatus == TX);
+            REQUIRE(radioOffCalls == offBefore);
+            loopRunning = false;
+            fm.update(&status, false);
+            REQUIRE(status.opStatus == OFF);
+            REQUIRE(status.fmTxMcu == 0);
+        }
+        SECTION("before the roger beep")
+        {
+            status.rogerBeep = 1;
+            loopRunning = false;
+            fm.update(&status, false);
+            REQUIRE(status.opStatus == TX);
+            REQUIRE(beepFreq > 0);
+            status.txDisable = 1;
+        }
+        SECTION("cut by the PTT")
+        {
+            ptt = true;
+            fm.update(&status, false);
+            REQUIRE(micRequests == 2);
+            REQUIRE(status.opStatus == TX);
+            REQUIRE(radioOffCalls == offBefore);
+        }
+    }
+
+    SECTION("a PTT let go during the ID")
+    {
+        ptt = false;
+        fm.update(&status, false);
+        REQUIRE(bursts == 1);
+        loopRunning = false;
+        fm.update(&status, false);
+        fm.update(&status, false);
+        REQUIRE(bursts == 2);
+        REQUIRE(burstRelease);
+        loopRunning = false;
+        fm.update(&status, false);
+        REQUIRE(status.opStatus == OFF);
+    }
+
+    SECTION("the 5-tone ID after it")
+    {
+        setId(&status, "12345", SELCALL_AT_PRESS);
+        REQUIRE(beepFreq == -1);
+        loopRunning = false;
+        fm.update(&status, false);
+        REQUIRE(beepFreq == 1124);
+    }
+
+    SECTION("TX inhibit")
+    {
+        status.txDisable = 1;
+        fm.update(&status, true);
+        REQUIRE(status.opStatus == OFF);
+        REQUIRE(bursts == 1);
+    }
+
+    SECTION("the timer")
+    {
+        state.settings.tx_timer = 1;
+        state.settings.txTimerEnd = 1;
+        txTime = 3600 * 1000;
+        fm.update(&status, false);
+        REQUIRE(status.opStatus == OFF);
+        REQUIRE(bursts == 1);
+    }
+
+    fm.disable();
+    REQUIRE_FALSE(burstHeld);
+}
+
+TEST_CASE("FM MDC1200 ID only where it belongs", "[fm][mdc]")
+{
+    resetFakes();
+    rtxStatus_t status = {};
+    OpMode_FM fm;
+    fm.enable();
+
+    SECTION("off")
+    {
+        setMdc(&status, MDC_TX_OFF);
+        ptt = true;
+        fm.update(&status, false);
+        REQUIRE(status.fmTxMcu == 0);
+        REQUIRE(micRequests == 1);
+        ptt = false;
+        fm.update(&status, false);
+        REQUIRE(status.opStatus == OFF);
+        REQUIRE(bursts == 0);
+    }
+    SECTION("no ID set")
+    {
+        status.mdcTx = MDC_TX_AT_BOTH;
+        ptt = true;
+        fm.update(&status, false);
+        REQUIRE(status.opStatus == TX);
+        REQUIRE(micRequests == 1);
+        ptt = false;
+        fm.update(&status, false);
+        REQUIRE(status.opStatus == OFF);
+        REQUIRE(bursts == 0);
+    }
+    SECTION("at release only")
+    {
+        setMdc(&status, MDC_TX_AT_RELEASE);
+        ptt = true;
+        fm.update(&status, false);
+        REQUIRE(bursts == 0);
+        REQUIRE(micRequests == 1);
+        ptt = false;
+        fm.update(&status, false);
+        REQUIRE(bursts == 1);
+    }
+    SECTION("the VOX")
+    {
+        setMdc(&status, MDC_TX_AT_BOTH);
+        state.settings.usbSoundTx = USB_TX_AUTO;
+        vox = true;
+        fm.update(&status, false);
+        REQUIRE(status.opStatus == TX);
+        vox = false;
+        fm.update(&status, false);
+        REQUIRE(status.opStatus == OFF);
+        REQUIRE(bursts == 0);
+    }
+    SECTION("TX disabled")
+    {
+        setMdc(&status, MDC_TX_AT_BOTH);
+        status.txDisable = 1;
+        ptt = true;
+        fm.update(&status, false);
+        REQUIRE(status.opStatus != TX);
+        REQUIRE(bursts == 0);
+    }
+
+    fm.disable();
 }

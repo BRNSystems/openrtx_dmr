@@ -43,6 +43,12 @@
 #define FM_SEND
 #endif
 
+// The own MDC1200 ID sent in FM, through the MCU
+#if defined(CONFIG_FM_TX_MCU) && defined(CONFIG_SELCALL)
+#define FM_DATA_ID
+#include "core/mdc_tx.h"
+#endif
+
 // The PC's audio from the USB sound card sent in FM, through the MCU
 #if defined(CONFIG_FM_TX_MCU) && defined(CONFIG_USB_SOUND)
 #define FM_USB_TX
@@ -104,6 +110,11 @@ OpMode_FM::OpMode_FM() : rfSqlOpen(false), sqlOpen(false), enterRx(true)
     sendTx    = false;
     fmTxMcu   = 0;
 #endif
+#ifdef FM_DATA_ID
+    idOver    = false;
+    inBurst   = false;
+    burstRelease = false;
+#endif
 #ifdef FM_USB_TX
     usbTx     = false;
     voxTx     = false;
@@ -152,6 +163,11 @@ void OpMode_FM::disable()
         mcuTx = false;
     }
     sendTx = false;
+#endif
+#ifdef FM_DATA_ID
+    mdcTx_stop();
+    inBurst = false;
+    idOver = false;
 #endif
     audioPath_release(txAudioPath);
 #ifdef CONFIG_TONE_SEARCH
@@ -269,13 +285,30 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
 #ifdef CONFIG_FM_TX_MCU
         fmTxMcu = status->fmTxMcu;
 #endif
-        if(startTxAudio(status, send))
+#ifdef FM_DATA_ID
+        // Not when the VOX keys: nobody pressed a PTT
+        idOver = ptt && (status->mdcTx != MDC_TX_OFF);
+#ifdef FM_USB_TX
+        idOver = idOver && !voxTx;
+#endif
+        if(idOver)
+            status->fmTxMcu = 1;
+        const bool burst = idOver && mdcTx_sendsAt(status->mdcTx, false)
+                           && startBurst(status, false);
+#else
+        const bool burst = false;
+#endif
+        if(burst || startTxAudio(status, send))
         {
             radio_enableTx();
             status->opStatus = TX;
+#ifdef FM_DATA_ID
+            // Without the MCU between, the radio has the microphone input
+            idOver = idOver && (status->fmTxMcu != 0);
+#endif
 #ifdef CONFIG_SELCALL
-            // The own ID first, at a PTT press
-            if(ptt && selcall_sendsAt(status->selcallWhen, false))
+            // The own ID first, at a PTT press; after the MDC1200 one
+            if(ptt && !burst && selcall_sendsAt(status->selcallWhen, false))
                 startSeq(status, TONE_SEQ_ID_PRESS);
 #endif
         }
@@ -288,6 +321,11 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
     checkTxEnd(status);
 
     // After the PTT: the roger beep, then the tone tail, then unkey
+#ifdef FM_DATA_ID
+    if(inBurst)
+        updateBurst(status);
+    else
+#endif
 #ifdef CONFIG_ROGER_BEEP
     if(inBeep)
         updateSeq(status, newCfg);
@@ -474,6 +512,10 @@ void OpMode_FM::stopTxAudio()
         micPath = -1;
         mcuTx = false;
     }
+#ifdef FM_DATA_ID
+    mdcTx_stop();
+    inBurst = false;
+#endif
 #ifdef FM_USB_TX
     if (usbTx) {
         usbSound_giveLoop();
@@ -493,6 +535,9 @@ void OpMode_FM::stopTx(rtxStatus_t *const status)
     // The over may have changed it: back to the configured route
     status->fmTxMcu = fmTxMcu;
 #endif
+#ifdef FM_DATA_ID
+    idOver = false;
+#endif
     radio_disableRtx();
 
     status->opStatus = OFF;
@@ -506,7 +551,80 @@ void OpMode_FM::stopTx(rtxStatus_t *const status)
 #endif
 }
 
+#ifdef FM_DATA_ID
+bool OpMode_FM::startBurst(rtxStatus_t *const status, const bool release)
+{
+    if (mdcTx_start(status->mdcId, release, status->mdcDelay) < 0)
+        return false;
+
+    txAudioPath = audioPath_request(SOURCE_MCU, SINK_RTX, PRIO_TX);
+    if ((txAudioPath < 0)
+        || (audioLoop_startSource(AUDIO_LOOP_FM_TX, txAudioPath,
+                                  AUDIO_RATE_HZ_8K, mdcTx_samples)
+            != 0)) {
+        audioPath_release(txAudioPath);
+        txAudioPath = -1;
+        mdcTx_stop();
+        return false;
+    }
+
+    mcuTx = true;
+    inBurst = true;
+    burstRelease = release;
+    return true;
+}
+
+bool OpMode_FM::resumeMic(rtxStatus_t *const status)
+{
+    status->fmTxMcu = 1;
+    if (startTxAudio(status, false) && (status->fmTxMcu != 0))
+        return true;
+
+    stopTx(status);
+    pttLatch_cancel(&latch);
+    pttKeyed = false;
+    return false;
+}
+
+void OpMode_FM::updateBurst(rtxStatus_t *const status)
+{
+    // PTT again after the over: microphone back, the carrier never dropped
+    if (burstRelease && pttKeyed) {
+        stopTxAudio();
+        resumeMic(status);
+        return;
+    }
+
+    if (audioLoop_running(AUDIO_LOOP_FM_TX))
+        return;
+
+    stopTxAudio();
+    if (burstRelease) {
+        releaseTones(status);
+        return;
+    }
+
+    if (resumeMic(status) == false)
+        return;
+
+    if (selcall_sendsAt(status->selcallWhen, false))
+        startSeq(status, TONE_SEQ_ID_PRESS);
+}
+#endif
+
 void OpMode_FM::releaseTx(rtxStatus_t *const status)
+{
+#ifdef FM_DATA_ID
+    if (idOver && mdcTx_sendsAt(status->mdcTx, true)) {
+        stopTxAudio();
+        if (startBurst(status, true))
+            return;
+    }
+#endif
+    releaseTones(status);
+}
+
+void OpMode_FM::releaseTones(rtxStatus_t *const status)
 {
 #ifdef CONFIG_SELCALL
     if(selcall_sendsAt(status->selcallWhen, true)
