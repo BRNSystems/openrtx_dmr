@@ -111,7 +111,7 @@ watchdog.
 4. Later, no order: MMDVM hotspot, scrambler, QR code, audio spectrum,
    satellites, ALL mode, NXDN, P25, D-STAR, soft-modem RX filters, qdmr support.
 
-New ideas, not decided (plan item 10d): weather balloons with the way to them,
+Also approved on 2026-12-30, after the list above (plan item 10d): weather balloons with the way to them,
 APRS with error correction, US weather alerts, ships (AIS), a time server on
 USB Network, a Morse trainer, one-time codes, a text gateway between modes.
 

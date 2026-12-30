@@ -98,8 +98,9 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
        countries forbid it on amateur bands
        With a switch in the radio's settings that turns all of it off at
        runtime (user, 2026-12-30); off is the default
-10d. new ideas of 2026-12-30, offered to the user, NOT decided. None is in
-    the tree or in the survey. Sizes are guesses:
+10d. new ideas of 2026-12-30, all approved by the user ("add all if
+    possible"). After 10c, FX.25 and weather balloons first. Memory only
+    while they run (10e), nothing in the RT-4D image:
     - weather balloons (radiosonde RS41, 400-406 MHz): position, height and
       the way there by GPS; 4800 baud like M17, receive only
     - APRS with error correction (FX.25, then IL2P): weak packets decode, old
