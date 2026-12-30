@@ -47,6 +47,7 @@ struct waypoint {
 struct waypoints {
     struct waypoint *point; ///< count waypoints, NULL for none.
     size_t count;           ///< Number of waypoints.
+    uint16_t skipped;       ///< Lines of the file refused.
 };
 
 /**
@@ -84,7 +85,7 @@ int waypoints_load(struct waypoints *list);
  * @param list: the waypoints.
  * @return 0, or the file system's error (the old file then stays).
  */
-int waypoints_save(const struct waypoints *list);
+int waypoints_save(struct waypoints *list);
 
 /**
  * Release the waypoints of a list, which is left empty.

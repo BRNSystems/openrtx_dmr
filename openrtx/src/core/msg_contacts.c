@@ -164,6 +164,7 @@ int msgContacts_load(struct msgContacts *list, struct textReport *report)
     char line[MSG_LINE_SIZE];
 
     list->count = 0U;
+    list->skipped = 0U;
     list->contact = malloc(MSG_CONTACTS_MAX * sizeof(struct msgContact));
     if (list->contact == NULL)
         return -ENOMEM;
@@ -176,10 +177,11 @@ int msgContacts_load(struct msgContacts *list, struct textReport *report)
 
     const int ret = textFile_read(MSG_CONTACTS_FILE, line, sizeof(line), onLine,
                                   &ld);
+    list->skipped = ld.report->skipped;
     return (ret == -ENOENT) ? 0 : ret;
 }
 
-int msgContacts_save(const struct msgContacts *list)
+int msgContacts_save(struct msgContacts *list)
 {
     struct fsFile *file;
     char line[MSG_LINE_SIZE];
@@ -196,7 +198,8 @@ int msgContacts_save(const struct msgContacts *list)
             ret = textFile_put(file, "\n");
     }
 
-    return textFile_commit(file, TMP_PATH, MSG_CONTACTS_FILE, ret);
+    return textFile_commitKeep(file, TMP_PATH, MSG_CONTACTS_FILE, ret,
+                               &list->skipped);
 }
 
 void msgContacts_free(struct msgContacts *list)
@@ -211,6 +214,8 @@ int msgContacts_add(struct msgContacts *list, const struct msgContact *contact)
     if ((contact->name[0] == '\0')
         || !addressValid(contact->transport, contact->address))
         return -EINVAL;
+    if (list->contact == NULL)
+        return -ENOMEM; // They could not be read
     if (list->count >= MSG_CONTACTS_MAX)
         return -ENOSPC;
 

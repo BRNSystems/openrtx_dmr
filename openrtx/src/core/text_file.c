@@ -6,12 +6,14 @@
 
 #include <errno.h>
 #include <stdbool.h>
+#include <stdio.h>
 #include <string.h>
 #include "core/crc.h"
 #include "core/log.h"
 #include "core/text_file.h"
 
 #define CHUNK 64 ///< Bytes read at a time, on the stack.
+#define BACKUP_SUFFIX ".bak"
 
 static void endLine(char *line, size_t used, const bool tooLong,
                     textFile_lineFn fn, void *ctx, const uint16_t lineNo)
@@ -133,13 +135,31 @@ int textFile_put(struct fsFile *file, const char *text)
 int textFile_commit(struct fsFile *file, const char *tmp, const char *path,
                     int ret)
 {
+    uint16_t skipped = 0;
+
+    return textFile_commitKeep(file, tmp, path, ret, &skipped);
+}
+
+int textFile_commitKeep(struct fsFile *file, const char *tmp, const char *path,
+                        int ret, uint16_t *skipped)
+{
     const int closed = fs_close(file);
 
     if (ret == 0)
         ret = closed;
+    if ((ret == 0) && (*skipped > 0)) {
+        char old[FS_PATH_MAX + 1];
+        snprintf(old, sizeof(old), "%s" BACKUP_SUFFIX, path);
+        ret = fs_rename(path, old);
+        // Removed since it was read: nothing to keep
+        if (ret == -ENOENT)
+            ret = 0;
+    }
     if (ret == 0)
         ret = fs_rename(tmp, path);
-    if (ret < 0)
+    if (ret == 0)
+        *skipped = 0;
+    else
         fs_remove(tmp);
 
     return ret;

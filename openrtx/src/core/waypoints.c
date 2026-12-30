@@ -61,10 +61,14 @@ static int parseDegrees(const char *text, const int32_t max, int32_t *value)
             decimals = 0;
             continue;
         }
-        if (!isdigit((unsigned char)*text) || (decimals == DECIMALS))
+        if (!isdigit((unsigned char)*text))
             return -EINVAL;
 
         digits = true;
+        // Finer than 0.1 m, as map programs write them: not kept
+        if (decimals == DECIMALS)
+            continue;
+
         units = (units * 10) + (*text - '0');
         if (decimals >= 0)
             decimals++;
@@ -186,6 +190,7 @@ int waypoints_load(struct waypoints *list)
     struct loader ld = { .list = list };
 
     waypoints_free(list);
+    list->skipped = 0;
     int ret = textFile_read(WAYPOINTS_FILE, line, sizeof(line), onLine, &ld);
     if (ret == -ENOENT)
         return 0;
@@ -193,11 +198,12 @@ int waypoints_load(struct waypoints *list)
         ret = ld.ret;
     if (ret < 0)
         waypoints_free(list);
+    list->skipped = ld.report.skipped;
 
     return ret;
 }
 
-int waypoints_save(const struct waypoints *list)
+int waypoints_save(struct waypoints *list)
 {
     char line[WAYPOINTS_LINE_SIZE];
     struct fsFile *file;
@@ -214,7 +220,8 @@ int waypoints_save(const struct waypoints *list)
             ret = textFile_put(file, "\n");
     }
 
-    return textFile_commit(file, TMP_PATH, WAYPOINTS_FILE, ret);
+    return textFile_commitKeep(file, TMP_PATH, WAYPOINTS_FILE, ret,
+                               &list->skipped);
 }
 
 static bool nameUsed(const struct waypoints *list, const char *name)
