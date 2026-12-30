@@ -169,6 +169,8 @@ CMD_CONFIG = 0x69
 CONFIG_RELOAD = 0x00
 CONFIG_EXPORT = 0x01
 CONFIG_IMPORT = 0x02
+CONFIG_SAVE = 0x03
+CONFIG_SAVE_TIMEOUT_S = 5
 CONFIG_CSV_FILES = {"contacts": 0x01, "channels": 0x02, "zones": 0x04}
 CONFIG_SETTINGS_PATH = "/config/settings.ini"
 CMD_RECORDER = 0x6A
@@ -3456,6 +3458,25 @@ def config_reload(link) -> tuple[int, int, int]:
         CMD_CONFIG, bytes([CONFIG_RELOAD]), timeout=FS_TIMEOUT_S))
 
 
+def config_save(link) -> None:
+    """Have the radio write what was changed to settings.ini, so that the
+    file read next is up to date."""
+    deadline = time.monotonic() + CONFIG_SAVE_TIMEOUT_S
+    while time.monotonic() < deadline:
+        try:
+            if link.command(CMD_CONFIG, bytes([CONFIG_SAVE]),
+                            timeout=FS_TIMEOUT_S) == b"\x00":
+                return
+        except LinkError as err:
+            if err.status == -ENOTSUP:
+                return  # firmware before this command
+            if err.status != -EBUSY:
+                raise
+        time.sleep(0.1)
+    raise LinkError("the radio did not save its settings (it does not while "
+                    "sending or scanning): try again")
+
+
 def print_reload(report: tuple[int, int, int], what: str = "reloaded",
                  unit: str = "values") -> None:
     applied, skipped, first = report
@@ -3552,6 +3573,8 @@ def cmd_rec(link: Link, args) -> None:
 
 
 def cmd_config(link: Link, args) -> None:
+    if args.op in ("pull", "get", "set"):
+        config_save(link)
     if args.op == "pull":
         Path(args.file).write_bytes(fs_read(link, CONFIG_SETTINGS_PATH))
         print(f"{CONFIG_SETTINGS_PATH} -> {args.file}")
