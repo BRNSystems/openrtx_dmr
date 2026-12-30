@@ -227,22 +227,24 @@ private:
  * that is for decoding of data encoded with a convolutional encoder with a
  * coder rate R = 1/2, a constraint length K = 5 and polynomials G1 = 0x19 and
  * G2 = 0x17.
+ *
+ * @tparam HISTORY: most bits it decodes in one go, with the tail.
  */
-
-class SoftViterbi
+template < size_t HISTORY >
+class BasicSoftViterbi
 {
 public:
 
     /**
      * Constructor.
      */
-    SoftViterbi() : prevMetrics(&prevMetricsData), currMetrics(&currMetricsData)
+    BasicSoftViterbi() : prevMetrics(&prevMetricsData), currMetrics(&currMetricsData)
     { }
 
     /**
      * Destructor.
      */
-    ~SoftViterbi() { }
+    ~BasicSoftViterbi() { }
 
     /**
      * Decode unpunctured convolutionally encoded data.
@@ -255,7 +257,7 @@ public:
     uint32_t decode(const std::array< uint16_t, IN >& in,
                           std::array< uint8_t, OUT >& out)
     {
-        static_assert(IN < 244*2, "Input size exceeds max history");
+        static_assert(IN < HISTORY*2, "Input size exceeds max history");
 
         currMetricsData.fill(0);
         prevMetricsData.fill(0);
@@ -270,7 +272,7 @@ public:
             pos++;
         }
 
-        return chainback(out, pos);
+        return chainback(out.data(), OUT, pos);
     }
 
     /**
@@ -286,7 +288,7 @@ public:
                                    std::array< uint8_t, OUT >& out,
                              const std::array< uint8_t, P   >& punctureMatrix)
     {
-        static_assert(IN < 244*2, "Input size exceeds max history");
+        static_assert(IN < HISTORY*2, "Input size exceeds max history");
 
         currMetricsData.fill(0);
         prevMetricsData.fill(0);
@@ -320,7 +322,42 @@ public:
             histPos++;
         }
 
-        return chainback(out, histPos) - punctBitCnt;
+        return chainback(out.data(), OUT, histPos) - punctBitCnt;
+    }
+
+    /**
+     * Decode punctured convolutionally encoded data of any length.
+     *
+     * @param in: input data, enough for the steps.
+     * @param steps: bits that went into the encoder, up to HISTORY, the four
+     * of the tail included.
+     * @param out: decoded bytes, (steps - 4) / 8 of them.
+     * @param size: their number.
+     * @param punctureMatrix: puncturing matrix.
+     */
+    template < size_t P >
+    void decodeRun(const uint16_t *in, const size_t steps, uint8_t *out,
+                   const size_t size,
+                   const std::array< uint8_t, P > &punctureMatrix)
+    {
+        currMetricsData.fill(0);
+        prevMetricsData.fill(0);
+
+        size_t punctIndex = 0;
+        for(size_t step = 0; step < steps; step++)
+        {
+            uint16_t sym[2];
+            for(size_t i = 0; i < 2; i++)
+            {
+                // Half range for a punctured out bit
+                sym[i] = punctureMatrix[punctIndex++] ? *in++ : 0x7FFF;
+                if(punctIndex >= P) punctIndex = 0;
+            }
+
+            decodeBit(sym[0], sym[1], step);
+        }
+
+        chainback(out, size, steps);
     }
 
 private:
@@ -384,14 +421,14 @@ private:
      * History chainback to obtain final byte array.
      *
      * @param out: destination byte array for decoded data.
+     * @param size: its length.
      * @param pos: starting position for the chainback.
      * @return minimum Viterbi cost at the end of the decode sequence.
      */
-    template < size_t OUT >
-    uint32_t chainback(std::array< uint8_t, OUT >& out, size_t pos)
+    uint32_t chainback(uint8_t *out, const size_t size, size_t pos)
     {
         uint8_t state = 0;
-        size_t bitPos = OUT*8;
+        size_t bitPos = size*8;
 
         while(bitPos > 0)
         {
@@ -400,7 +437,10 @@ private:
             bool bit = history[pos].test(state >> 4);
             state >>= 1;
             if(bit) state |= 0x80;
-            setBit(out, bitPos, bit);
+
+            // The oldest bit of each byte comes last
+            if((bitPos % 8) == 0)
+                out[bitPos / 8] = state;
         }
 
         uint32_t cost = (*prevMetrics)[0];
@@ -438,8 +478,11 @@ private:
     std::array< uint32_t, NumStates >  prevMetricsData;
     std::array< uint32_t, NumStates >  currMetricsData;
 
-    std::array< std::bitset< NumStates >, 244 > history;
+    std::array< std::bitset< NumStates >, HISTORY > history;
 };
+
+/// For the frames of M17.
+using SoftViterbi = BasicSoftViterbi< 244 >;
 
 }      // namespace M17
 
