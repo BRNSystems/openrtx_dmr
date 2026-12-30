@@ -315,6 +315,7 @@ enum settingId {
     SETTING_SCOPE_CAPTURE,
     SETTING_SCAN_LIST_OFF,
     SETTING_GPS_SURVEY,
+    SETTING_DMR_DATA_ACK,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 
