@@ -56,6 +56,7 @@ From `scripts/size_report.py` on the images and `linker_script_MDx.ld`
 |---|---|---|---|
 | Mod: discriminator → PC3 → ADC2 ch 13 | Flat baseband for M17, YSF, data RX (`CONFIG_DATA_RX`) | our `audio_MDx.cpp`, `hwconfig.h` | ours |
 | Stock: HR_C6000 PCM on I2S3 (WS on PA15, clocked by the chip) | FM RX audio at 8 kHz reaches the MCU on stock radios; a fork decodes APRS AFSK, SSTV, DTMF and CW from it | rt3s-experiments `interfaces/i2s.c:133-184`, `functions/aprsRx.c:5`, `sstvRx.h:2` | code: **verify on radio** |
+| FM RX audio on that tap: about 300 to 3000 Hz (-3 dB) with 6 dB/octave de-emphasis; -6 dB at 3.4 kHz, -12 dB at 3.8 kHz, below 280 Hz over 20 dB down. 12.5 and 25 kHz differ by about 1 dB. So 1200 baud AFSK/MSK and voice fit; CTCSS, DCS and 4FSK do not | ours: open-squelch noise at 433.475 MHz over USB sound, `scripts/audio_spectrum.py`, 2026-12-30 | measured on one radio, without a carrier |
 | Stock: HR_C6000 FM receive copy | The chip's own FM demodulator output, 2 × 256 samples, 16-bit big endian, 8 kHz, in page 2 at 0x030; interrupt 0x82 bit 1 each 32 ms; band 0–2750 Hz flat; chip stays in FM for the session | RF `modem-hrc6000.md` 10.6 | doc |
 | The Plus 10 W receives every 4FSK profile (P25 measured) through the FM copy, not the correlator records, which spoil symbols around each sync on this radio | RF `hardware-mduv380.md` 3.1 | doc (one radio) |
 | Our docs said stock radios "receive nothing in software" | `hwconfig.h:56-60`, `MDUV380_MODE_PLAN.md` | **outdated**: corrected by the two rows above, pending a radio test |
