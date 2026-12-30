@@ -357,7 +357,8 @@ typedef struct
     char    pin[SETTINGS_PIN_MAX + 1];   // Power-on PIN, empty when off
     uint8_t blackout       : 2,          // enum blackout
             fmDataId       : 2,          // enum fmDataId, core/fm_rxid.h
-            _reservedBo1   : 4;
+            autoLock       : 3,          // enum autoLock, keys lock by themselves
+            lockPtt        : 1;          // The key lock blocks TX too
     uint8_t usbVoxHang;                  // USB TX Auto lets go after, 0.1 s
     char    mdcId[5];                    // MDC1200 ID, MDC_ID_DIGITS + NUL
     uint8_t mdcTx          : 2,          // enum mdcTxWhen, core/mdc_tx.h
@@ -724,6 +725,18 @@ enum m17Preamble
     M17_PREAMBLE_80,      ///< 80 ms.
     M17_PREAMBLE_40,      ///< 40 ms, the least the specification allows.
     M17_PREAMBLE_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * When the keys lock by themselves, after the last key or PTT.
+ */
+enum autoLock {
+    AUTO_LOCK_OFF = 0, ///< Never.
+    AUTO_LOCK_10S,     ///< 10 seconds.
+    AUTO_LOCK_30S,     ///< 30 seconds.
+    AUTO_LOCK_1M,      ///< A minute.
+    AUTO_LOCK_5M,      ///< Five minutes.
+    AUTO_LOCK_NUM,     ///< Number of choices, not a choice.
 };
 
 /**

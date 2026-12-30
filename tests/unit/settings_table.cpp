@@ -268,6 +268,8 @@ static const char *const NAMES[] = {
     "m17_speed",
     "m17_preamble",
     "share_spare",
+    "auto_lock",
+    "lock_ptt",
 };
 
 static bool isNumber(const struct settingInfo *info)

@@ -280,6 +280,16 @@ static const struct settingHelp help[SETTING_COUNT] = {
                            "receiving and transmitting no longer light "
                            "the backlight either. Keys still do.",
                            "Off|LEDs|LEDs and screen"),
+    [SETTING_AUTO_LOCK] = H("Settings > Security > Auto key lock",
+                            "Locks the keys on the main screens this long "
+                            "after the last key or PTT. The side key and 9 "
+                            "unlock them.",
+                            "Off|10 s|30 s|1 min|5 min"),
+    [SETTING_LOCK_PTT] = H("Settings > Security > Lock PTT",
+                           "On: while the keys are locked the radio does not "
+                           "transmit, beacons and answers included. Off: the "
+                           "PTT works with locked keys.",
+                           "Off|On"),
 
     // DMR
     [SETTING_DMR_ID] = H(DMR "DMR ID", "Your DMR ID, 0 when not set.", NULL),
