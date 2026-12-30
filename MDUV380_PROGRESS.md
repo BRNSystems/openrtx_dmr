@@ -32,7 +32,10 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   Then m17-bundle, merged and
   flashed, 42da2d61, 142 tests OK, 35200 B heap free in M17. Branch
   file-share (a file to a talkgroup) is built as step `share`.
-  Next: merge file-share, then item 3 of 10c: automatic key lock.
+  Then file-share, merged and
+  flashed, bdb3fb65, 144 tests OK. Branch auto-key-lock is built as step
+  `lock`.
+  Next: merge auto-key-lock, then microphone VOX.
 
 - **Saved 2026-12-30 (IP over M17, fast frames):** `mduv3x0p` at 7aabb2bc
   (merged: m17-ip, m17-fast), build_all: 14 targets OK, 138 tests OK, the new

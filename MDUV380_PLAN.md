@@ -10,7 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 2026-12-30: everything under Done is on the radio (42da2d61).
+- flashed 2026-12-30: everything under Done is on the radio (bdb3fb65).
   Tests waiting on the radio, USRP and equipment: MDUV380_TESTS.md.
   No branch waiting; single-threaded, no agents.
 - next: the Future list below, top to bottom
@@ -89,10 +89,11 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
          the USB network sends at once on a channel quiet for long
        - done (m17-bundle): up to six confirmed packets in one transmission,
          one answer; gains with the fast speeds
-       - built, branch file-share, not merged yet: one file to many radios,
+       - done (file-share): one file to many radios,
          Files > Send to group, with spare pieces
        - waits for the USRP: more deviation (measure first)
-    3. everyday: automatic key lock, microphone VOX, nearest repeater by
+    3. everyday: automatic key lock and PTT lock (built, branch
+       auto-key-lock, not merged yet), microphone VOX, nearest repeater by
        GPS, diagnostics page, satellite passes
     4. radar view of APRS positions, voice mail for missed calls, remote
        status of an own radio, weather sensors, OOK record and replay

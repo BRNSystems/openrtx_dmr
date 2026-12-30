@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # MD-UV390 Plus: tests waiting on the radio
 
 Compiled 2026-12-26 from `MDUV380_PLAN.md`, `MDUV380_PROGRESS.md` and the
-specs. The radio runs `mduv3x0p` 42da2d61. Tick an item off (or move it to
+specs. The radio runs `mduv3x0p` bdb3fb65. Tick an item off (or move it to
 the plan's Done entry) when it has been run; note the result next to it.
 
 Done today without TX: the Messages menu pages, Settings > FM > Roger beep
@@ -71,6 +71,9 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
     USB network still arrive whole?
     With USB net TX Confirmed and IP Speed 5x: is a file over the USB network
     faster than before, when several packets wait?
+    Files > a file > Send to group with File receive on at the other radio, in
+    DMR and in M17: does it arrive in /inbox, and does the receiver stay
+    silent?
 18. Weak M17 signals: lower the USRP's level step by step, count the voice
     frames received; the simulation says about 1 dB better than 7aabb2bc.
 
