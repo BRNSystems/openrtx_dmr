@@ -43,27 +43,28 @@ struct PacketChunk {
 /**
  * A packet sent in Packet Mode (M17 specification 3.6): one byte of protocol
  * identifier, the data, and the CRC of both, big endian, split in packet
- * frames of 25 bytes, or more in those of our own (FastFormat.hpp). The same object builds packets to send and puts
- * received ones together, one at a time.
+ * frames of 25 bytes, or more in those of our own (FastFormat.hpp). The same
+ * object builds packets to send and puts received ones together, one at a time.
+ *
+ * @tparam CAPACITY: most bytes, with the identifier and the CRC.
  */
-class Packet
+template <size_t CAPACITY>
+class BasicPacket
 {
 public:
-    static constexpr size_t MAX_FRAMES = 33; ///< Frames of a transmission.
     static constexpr size_t CRC_SIZE = 2;
     /// Most data in a packet.
-    static constexpr size_t MAX_DATA = (MAX_FRAMES * PacketFrame::DATA_SIZE)
-                                     - CRC_SIZE - 1;
+    static constexpr size_t MAX_DATA = CAPACITY - CRC_SIZE - 1;
 
     /**
      * Constructor.
      */
-    Packet();
+    BasicPacket();
 
     /**
      * Destructor.
      */
-    ~Packet();
+    ~BasicPacket();
 
     /**
      * Forget the packet.
@@ -80,6 +81,22 @@ public:
      */
     bool build(const PacketProtocol protocol, const void *data,
                const size_t len);
+
+    /**
+     * Add data to the packet built.
+     *
+     * @param data: the data.
+     * @param len: its length.
+     * @return false if it does not fit, then the packet is as it was.
+     */
+    bool append(const void *data, const size_t len);
+
+    /**
+     * Cut the end of the packet built off.
+     *
+     * @param len: bytes of data to keep, up to size().
+     */
+    void truncate(const size_t len);
 
     /**
      * @param size: bytes of the packet in a frame.
@@ -132,8 +149,7 @@ public:
      * @param size: bytes of the packet in a frame.
      * @return false if it cannot be of a packet.
      */
-    bool place(const size_t index, const PacketChunk &chunk,
-               const size_t size);
+    bool place(const size_t index, const PacketChunk &chunk, const size_t size);
 
     /**
      * Check a packet put together by place().
@@ -156,6 +172,11 @@ public:
     bool is(const PacketProtocol protocol) const;
 
     /**
+     * @return what the data is, by the identifier.
+     */
+    PacketProtocol protocol() const;
+
+    /**
      * @return the data, after the protocol identifier.
      */
     const uint8_t *data() const;
@@ -167,15 +188,31 @@ public:
 
 private:
     /**
+     * Put the CRC after the identifier and the data, and end the packet.
+     *
+     * @param len: bytes of data.
+     */
+    void finish(const size_t len);
+
+    /**
      * @return true if the bytes received end with their CRC.
      */
     bool checkCrc() const;
 
-    std::array<uint8_t, MAX_FRAMES * PacketFrame::DATA_SIZE> bytes;
+    std::array<uint8_t, CAPACITY> bytes;
     size_t length;     ///< Bytes used, with the identifier and the CRC.
     uint8_t nextFrame; ///< Expected frame counter.
     bool complete;     ///< bytes holds a whole packet.
 };
+
+/// Frames of a transmission of M17.
+static constexpr size_t MAX_PACKET_FRAMES = 33;
+
+/// Packet of M17.
+using Packet = BasicPacket<MAX_PACKET_FRAMES * PacketFrame::DATA_SIZE>;
+
+/// One of our own confirmed ones: six IP packets of 500 bytes, see Bundle.hpp.
+using LongPacket = BasicPacket<3024>;
 
 } // namespace M17
 
