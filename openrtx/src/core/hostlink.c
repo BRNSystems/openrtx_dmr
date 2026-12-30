@@ -55,6 +55,7 @@
 #include "interfaces/delays.h"
 #include "interfaces/chip_modem.h"
 #include "interfaces/platform.h"
+#include "core/netbridge.h"
 #include "drivers/usb_vcom.h"
 #include <errno.h>
 #include <pthread.h>
@@ -160,6 +161,27 @@ static long long lastC6000Poll;
 #endif
 
 /*
+ * The port of the PC: serial, or UDP while the radio is a network card.
+ */
+static ssize_t portWrite(const void *buf, const size_t len)
+{
+#ifdef CONFIG_USB_NET
+    if (netbridge_active())
+        return netbridge_write(buf, len);
+#endif
+    return vcom_writeBlock(buf, len);
+}
+
+static ssize_t portRead(void *buf, const size_t len)
+{
+#ifdef CONFIG_USB_NET
+    if (netbridge_active())
+        return netbridge_read(buf, len);
+#endif
+    return vcom_readBlock(buf, len);
+}
+
+/*
  * Write a frame of len bytes, in hl->frame, adding its CRC. One write for
  * the whole frame: debug text from printf, which shares the port, falls
  * between frames, never inside one. A failed write means no one reads the
@@ -172,7 +194,7 @@ static bool writeFrame(size_t len)
     hl->frame[len++] = crc & 0xFF;
 
     size_t encodedLen = slip_encode(hl->frame, len, hl->encoded);
-    bool ok = vcom_writeBlock(hl->encoded, encodedLen) >= 0;
+    bool ok = portWrite(hl->encoded, encodedLen) >= 0;
     if (ok == false) {
         eventMask = 0;
         hostlink_scopeEventsOff();
@@ -2081,7 +2103,7 @@ static void *hostlinkThread(void *arg)
     uint8_t buf[READ_CHUNK];
 
     while (state.devStatus != SHUTDOWN) {
-        ssize_t n = vcom_readBlock(buf, sizeof(buf));
+        ssize_t n = portRead(buf, sizeof(buf));
         for (ssize_t i = 0; i < n; i++) {
             size_t len = slip_decode(&hl->slip, buf[i]);
             if (len > 0)
