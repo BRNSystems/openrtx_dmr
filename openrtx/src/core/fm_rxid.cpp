@@ -82,6 +82,9 @@ static void closeAudio(void)
  */
 static void openAudio(const uint32_t now)
 {
+    // The VOX listens while there is nothing to receive, and stops by itself
+    if (audioLoop_running(AUDIO_LOOP_MIC_VOX))
+        return;
     if (tried && ((now - openedAt) < RETRY_MS))
         return;
 
@@ -121,6 +124,15 @@ static void start(const uint8_t standard, const uint8_t dataId)
     runningTones = standard;
     runningData = dataId;
     audioLoop_setListener(listen);
+}
+
+void fmRxId_pause(void)
+{
+    if (path < 0)
+        return;
+
+    closeAudio();
+    tried = false;
 }
 
 void fmRxId_update(const uint8_t standard, const uint8_t dataId,

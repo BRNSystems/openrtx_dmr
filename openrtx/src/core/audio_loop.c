@@ -320,6 +320,11 @@ static void stopThread(void)
     held = false;
 }
 
+static bool givesWay(const enum audioLoopUser who)
+{
+    return (who == AUDIO_LOOP_FM_RX) || (who == AUDIO_LOOP_MIC_VOX);
+}
+
 /*
  * Allocate the loop and start its thread.
  */
@@ -329,7 +334,7 @@ static int startThread(const pathId in, const pathId out, const uint32_t rate,
 {
     pthread_attr_t attr;
 
-    if (held && (user == AUDIO_LOOP_FM_RX))
+    if (held && givesWay(user))
         stopThread();
     if (held)
         return -EBUSY;
@@ -458,6 +463,14 @@ void audioLoop_stop(const enum audioLoopUser who)
     pthread_mutex_unlock(&lock);
 }
 
+void audioLoop_yield(void)
+{
+    pthread_mutex_lock(&lock);
+    if (held && givesWay(user))
+        stopThread();
+    pthread_mutex_unlock(&lock);
+}
+
 bool audioLoop_running(const enum audioLoopUser who)
 {
     return held && (user == who) && running;
@@ -465,7 +478,7 @@ bool audioLoop_running(const enum audioLoopUser who)
 
 bool audioLoop_busy(void)
 {
-    return held && (user != AUDIO_LOOP_FM_RX);
+    return held && !givesWay(user);
 }
 
 void audioLoop_setListener(audioLoopTap fn)

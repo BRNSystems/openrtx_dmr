@@ -133,7 +133,7 @@ typedef struct
     uint8_t brightness;           // Display brightness
     uint8_t contrast;             // Display contrast
     uint8_t sqlLevel;             // Squelch level
-    uint8_t voxLevel;             // Vox level
+    uint8_t voxLevel;             // VOX on the microphone, 0: off
     int8_t  utc_timezone;         // Timezone, in units of half hours
     bool    gps_enabled;          // GPS active
     char    callsign[10];         // Plaintext callsign
@@ -324,7 +324,7 @@ typedef struct
     uint8_t theme          : 3,          // enum themeId, UI colours
             homeScreen     : 2,          // enum homeScreen, main screen
             bootScreen     : 1,          // enum bootScreen
-            _reservedTh1   : 2;
+            voxHang        : 2;          // enum voxHang, VOX on the microphone
     uint8_t themeCustom[THEME_ROLES];    // enum themePalette, by role
     uint8_t kissTx         : 1,          // APRS: transmit the PC's KISS frames
             kissSerial     : 1,          // KISS on the USB serial port itself
@@ -725,6 +725,17 @@ enum m17Preamble
     M17_PREAMBLE_80,      ///< 80 ms.
     M17_PREAMBLE_40,      ///< 40 ms, the least the specification allows.
     M17_PREAMBLE_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * Silence after which the VOX on the microphone ends an over.
+ */
+enum voxHang {
+    VOX_HANG_500MS = 0, ///< Half a second.
+    VOX_HANG_1S,        ///< A second.
+    VOX_HANG_2S,        ///< Two seconds.
+    VOX_HANG_3S,        ///< Three seconds.
+    VOX_HANG_NUM,       ///< Number of choices, not a choice.
 };
 
 /**

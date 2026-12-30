@@ -40,6 +40,7 @@ enum audioLoopUser {
     AUDIO_LOOP_RECORDER,  ///< Voice recorder: WAV capture.
     AUDIO_LOOP_USB_SOUND, ///< USB sound card: the recording stream.
     AUDIO_LOOP_FM_RX,     ///< FM caller ID; gives way to every other user.
+    AUDIO_LOOP_MIC_VOX,   ///< VOX listening; gives way as well.
 };
 
 /**
@@ -129,6 +130,12 @@ void audioLoop_setOutput(const enum audioLoopUser user, const pathId out);
  * @param user: who stops it.
  */
 void audioLoop_stop(const enum audioLoopUser user);
+
+/**
+ * Stop a loop that gives way to others, before the audio it reads is used
+ * without a loop, as by a vocoder.
+ */
+void audioLoop_yield(void);
 
 /**
  * @param user: whose loop.

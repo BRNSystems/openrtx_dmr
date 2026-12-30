@@ -18,7 +18,7 @@ const settings_t default_settings =
     .contrast = 255,                    // Contrast
 #endif
     .sqlLevel = 4,                      // Squelch level, 4 = S3
-    .voxLevel = 0,                      // Vox level
+    .voxLevel = 0,                      // No VOX on the microphone
     .utc_timezone = 0,                  // UTC Timezone
     .gps_enabled = false,               // GPS enabled
     .callsign = "N0CALL",               // Default callsign
@@ -233,6 +233,7 @@ const settings_t default_settings =
     .pin = "",                          // No power-on PIN
     .blackout = 0,                      // LEDs as usual (BLACKOUT_OFF)
     .autoLock = AUTO_LOCK_OFF,          // The keys lock only when asked to
+    .voxHang = VOX_HANG_1S,             // VOX: a second of silence
     .lockPtt = 0,                       // The PTT works with locked keys
     .usbVoxHang = USB_SOUND_VOX_HANG_DEFAULT, // USB TX Auto: 0.5 s
     .mdcId = "",                        // No MDC1200 ID

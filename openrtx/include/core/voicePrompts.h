@@ -323,6 +323,11 @@ bool vp_isPlaying();
 bool vp_sequenceNotEmpty();
 
 /**
+ * @return true while a beep or a series of beeps plays.
+ */
+bool vp_isBeeping();
+
+/**
  * play a beep at a given frequency for a given duration.
  */
 void vp_beep(uint16_t freq, uint16_t duration);
