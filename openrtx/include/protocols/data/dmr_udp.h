@@ -47,6 +47,13 @@ void dmrUdp_wrap(struct dmrDataPacket *pkt, const size_t payloadLen,
                  const uint16_t ipId);
 
 /**
+ * As dmrUdp_wrap(), but to a talkgroup: group N has the address 225.N.
+ */
+void dmrUdp_wrapGroup(struct dmrDataPacket *pkt, const size_t payloadLen,
+                      const uint32_t src, const uint32_t group,
+                      const uint16_t port, const uint16_t ipId);
+
+/**
  * Find the UDP datagram of a received packet.
  *
  * @param pkt: received packet.
