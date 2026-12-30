@@ -124,6 +124,33 @@ public:
     bool addChunk(const PacketChunk &chunk, const size_t size);
 
     /**
+     * Put a received piece in its place, whatever the order; check() follows
+     * once all are there.
+     *
+     * @param index: its number.
+     * @param chunk: the piece.
+     * @param size: bytes of the packet in a frame.
+     * @return false if it cannot be of a packet.
+     */
+    bool place(const size_t index, const PacketChunk &chunk,
+               const size_t size);
+
+    /**
+     * Check a packet put together by place().
+     *
+     * @return true if its CRC is right.
+     */
+    bool check();
+
+    /**
+     * Get the piece a packet frame of M17 carries.
+     *
+     * @param frame: received packet frame.
+     * @param chunk: filled.
+     */
+    static void toChunk(const PacketFrame &frame, PacketChunk &chunk);
+
+    /**
      * @return true if the packet is of the given protocol.
      */
     bool is(const PacketProtocol protocol) const;

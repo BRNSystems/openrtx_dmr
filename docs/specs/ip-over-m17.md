@@ -21,8 +21,8 @@ table 3.5: packet mode, protocol identifier 0x04 for IPv4.
   sender knows the other's number, not its callsign. Receivers choose by the IP
   address. Channel access number and the M17 receive settings apply as to texts.
 - Packets up to 500 bytes, as in DMR, although M17 would carry 822.
-- Each packet is sent once. M17 has no confirmed data, so "USB net TX:
-  Confirmed" and `--confirmed` send once too.
+- A packet is sent once, or until the other radio has it with "USB net TX:
+  Confirmed" and `send-data --confirmed`: see Confirmed packets.
 - What may be sent, and when, is as in DMR: the setting USB net TX (off by
   default), the quiet channel, the TX inhibits.
 - Received packets go to the PC, the tools and the file transfer. Only packets
@@ -31,6 +31,36 @@ table 3.5: packet mode, protocol identifier 0x04 for IPv4.
 - File transfer packets are no IP packets by themselves. In M17 they travel in
   UDP, port 50711. Only between radios: `rtxctl.py file-send` and `file-recv`
   stay with DMR.
+
+## Confirmed packets
+
+M17 has none; these are our own, between radios with this firmware. Other
+radios ignore them, or read them as a normal packet with a wrong CRC.
+
+- The Payload bits of TYPE (12 to 15) are 8 plus the number of the speed, 8
+  alone for frames as M17 has them ([m17-fast.md](m17-fast.md)). The META field
+  of the link setup frame then has a block:
+
+  | Byte | Content |
+  |---|---|
+  | 0 | 0xA1: data, 0xA2: answer |
+  | 1 | number of the packet |
+  | 2-4 | DMR ID of the sender |
+  | 5-7 | DMR ID of the receiver |
+  | 8 | frames of the packet |
+  | 9-13 | bit N: frame N follows, or was received |
+
+- The answer is a link setup frame without packet frames, 100 ms after the end
+  of the transmission. It is given only with "Answer confirmed data" (DMR
+  Extras, off by default), as in DMR.
+- Then only the missing frames are sent. Four transmissions at most; without an
+  answer in 1.5 s the same frames go again.
+- A frame has no CRC of its own. One with more than 3 % of its bits corrected
+  counts as lost. If the CRC of the packet fails, the frames that needed the
+  most correction are asked again.
+- An answer lost makes the sender repeat; the receiver only answers again.
+- Each packet waits for its answer, so with fast frames confirmed packets carry
+  less than unconfirmed ones, of which many go in one transmission.
 
 ## Speed
 
@@ -50,6 +80,7 @@ switching on, 160 ms of preamble and 40 ms of link setup, then 40 ms of end.
 | `protocols/M17/Packet.hpp` | a packet: identifier, data, CRC, its frames, both ways |
 | `protocols/M17/SmsPacket.hpp` | texts, on top of it |
 | `protocols/data/dmr_udp.h` | `dmrUdp_readIp()`: checks an IP packet, gives sender and receiver |
+| `protocols/M17/PacketArq.hpp` | confirmed packets: what to send again, what is there |
 | `rtx/OpMode_M17.cpp` | takes packets from host link, USB Network, file transfer and tools; hands out the received ones |
 | `rtx/rtx.h` | `rtx_carriesIp()`: the modes this works in |
 
@@ -62,6 +93,11 @@ The queues and the packet format towards them are those of the DMR data mode.
 - Emulator, 2026-12-30: a ping of 128 bytes sent by the host link, its baseband
   decoded by `m17_replay_tool`, then played to a second emulator, which answered
   it; the answer decoded again.
+
+- `M17_arq.cpp`: lost frames, lost answers, a wrong CRC, a silent radio. In the
+  emulator, 2026-12-30, at normal speed, 2.6x and 5x: with frames of the
+  baseband replaced by noise, the answer names just these. The whole exchange,
+  with the frames sent again, ran only in the unit test.
 
 **Not tested**: on the air; the CPU load on the radio while receiving.
 

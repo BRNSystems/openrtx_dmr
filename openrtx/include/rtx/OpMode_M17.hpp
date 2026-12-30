@@ -14,6 +14,7 @@
 #include "protocols/M17/MetaText.hpp"
 #include "protocols/M17/FastCodec.hpp"
 #include "protocols/M17/FastShaper.hpp"
+#include "protocols/M17/PacketArq.hpp"
 #include "protocols/M17/SmsPacket.hpp"
 #include "protocols/M17/Bert.hpp"
 #include "core/audio_path.h"
@@ -185,6 +186,23 @@ private:
     void packetTxState(rtxStatus_t *const status);
 
     /**
+     * Get the number of the next packet frame to send.
+     *
+     * @param index: filled.
+     * @param size: bytes of the packet in a frame.
+     * @return false after the last one.
+     */
+    bool nextFrame(size_t &index, const size_t size);
+
+    /**
+     * Take a received packet frame.
+     *
+     * @param type: of the link setup frame.
+     * @return true if packet holds a whole packet now.
+     */
+    bool packetFrameReceived(const M17::streamType_t type);
+
+    /**
      * Get ready to send the packet built, as startSms() did it.
      *
      * @param destination: callsign.
@@ -344,6 +362,66 @@ private:
     std::unique_ptr<struct dmrDataPacket> net; ///< IP packet, while enabled
     NetSource netSource;               ///< Whose IP packet is sent
     bool netReady;                     ///< packet holds one to send
+
+    /**
+     * What a transmission of confirmed frames sends.
+     */
+    enum class ArqTx : uint8_t {
+        NONE,   ///< It is not one
+        DATA,   ///< Frames of a packet
+        ANSWER, ///< Our answer to one received
+    };
+
+    /**
+     * Confirmed packets, docs/specs/ip-over-m17.md.
+     */
+    struct ArqLink {
+        M17::ArqSender sender;
+        M17::ArqReceiver receiver;
+        M17::Packet sent;       ///< Packet of the sender
+        M17::Packet received;   ///< Packet of the receiver
+        M17::PacketChunk chunk; ///< Frame received
+        M17::ArqInfo answer;    ///< Answer to send
+        long long answerAt;     ///< When it goes out
+        uint8_t speed;          ///< enum m17Speed of the packet sent
+        bool receiving;         ///< The transmission heard is confirmed
+    };
+
+    /**
+     * A link setup frame of a packet transmission was received: see whether
+     * its frames are confirmed, or whether it is an answer.
+     *
+     * @param lsf: the frame.
+     */
+    void arqSetup(M17::LinkSetupFrame &lsf);
+
+    /**
+     * Take a frame of a confirmed packet.
+     *
+     * @param type: of the link setup frame.
+     * @return true if it completes the packet, then copied to packet.
+     */
+    bool arqFrame(const M17::streamType_t type);
+
+    /**
+     * Send answers and lost frames when it is time, and end packets.
+     *
+     * @param status: current RTX status.
+     * @param lock: a transmission is being received.
+     * @return true if there is something to send now.
+     */
+    bool arqPoll(const rtxStatus_t *const status, const bool lock);
+
+    /**
+     * Begin a transmission of the kind in arqTx.
+     *
+     * @param speed: enum m17Speed of its frames.
+     * @return the block for its link setup frame.
+     */
+    const M17::ArqInfo &arqStart(const uint8_t speed);
+
+    std::unique_ptr<ArqLink> arq;      ///< While enabled
+    ArqTx arqTx;                       ///< Kind of the transmission
     #endif
     #ifdef CONFIG_M17_FAST
     /**
@@ -359,19 +437,28 @@ private:
     };
 
     /**
+     * @param type: of a link setup frame.
+     * @return the format of its fast packet frames, nullptr if not fast.
+     */
+    static const M17::FastFormat *fastFormat(const M17::streamType_t type);
+
+    /**
      * Choose the format of the packet about to be sent, and get ready for it.
      *
-     * @param status: current RTX status.
+     * @param speed: enum m17Speed wanted.
      */
-    void startFast(const rtxStatus_t *const status);
+    void startFast(const uint8_t speed);
 
     /**
      * Take a received fast packet frame out of the baseband.
      *
-     * @param type: of the link setup frame.
-     * @return true if it completes a packet.
+     * @param format: its format.
+     * @param chunk: filled with what it carries.
+     * @param corrected: filled with the bits corrected, in thousandths.
+     * @return false if there was no frame.
      */
-    bool fastFrame(const M17::streamType_t type);
+    bool fastFrame(const M17::FastFormat &format, M17::PacketChunk &chunk,
+                   uint32_t &corrected);
 
     std::unique_ptr<FastLink> fast;    ///< While enabled
     const M17::FastFormat *fastTx;     ///< Of the packet sent; nullptr: M17

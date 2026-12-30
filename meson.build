@@ -135,6 +135,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/M17/Packet.cpp',
                'openrtx/src/protocols/M17/FastFormat.cpp',
                'openrtx/src/protocols/M17/FastCodec.cpp',
+               'openrtx/src/protocols/M17/PacketArq.cpp',
                'openrtx/src/protocols/M17/FastShaper.cpp',
                'openrtx/src/protocols/M17/SmsPacket.cpp',
                'openrtx/src/protocols/M17/Bert.cpp',
@@ -1677,6 +1678,10 @@ m17_demodulator_test = executable('m17_demodulator_test',
                             sources: unit_test_src + m17_signal_src + fm_copy_src + ['tests/unit/M17_demodulator.cpp'],
                             kwargs: unit_test_opts + {'include_directories' : m17_signal_inc})
 
+m17_arq_test = executable('m17_arq_test',
+                          sources: unit_test_src + ['tests/unit/M17_arq.cpp'],
+                          kwargs: unit_test_opts)
+
 m17_fast_test = executable('m17_fast_test',
                            sources: unit_test_src + m17_signal_src + ['tests/unit/M17_fast.cpp'],
                            kwargs: unit_test_opts + {'include_directories' : m17_signal_inc})
@@ -2437,6 +2442,7 @@ test('NCM Test', ncm_test)
 test('Network Card Test', netcard_test)
 test('Network Bridge Test', netbridge_test)
 test('M17 fast packet frames', m17_fast_test)
+test('M17 confirmed packets', m17_arq_test)
 test('DMR UDP headers', dmr_udp_test)
 test('Selcall Decoder', selcall_decoder_test)
 test('FM Caller ID', fm_rxid_test)

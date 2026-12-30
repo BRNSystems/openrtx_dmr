@@ -21,11 +21,13 @@ enum codedSteps {
     STREAM_STEPS = 148,
     PACKET_STEPS = 210,
     BERT_STEPS = 201,
+    PACKET_BITS = 368, ///< Coded bits of a packet frame.
 };
 
 static constexpr uint32_t SURE = 0xFFFF; // A sure bit corrected
 
-FrameDecoder::FrameDecoder() : bertCorrected(0), bertEnabled(false)
+FrameDecoder::FrameDecoder()
+    : packetCorrected(0), bertCorrected(0), bertEnabled(false)
 {
     bertFrame.fill(0);
 }
@@ -175,6 +177,7 @@ void FrameDecoder::decodePacket(const FrameBits &bits)
 
     uint32_t corrected = viterbi.decodeRun(bits, PACKET_STEPS, tmp.data(),
                                            tmp.size(), PACKET_PUNCTURE);
+    packetCorrected = ((corrected / 0xFF) * 1000) / (PACKET_BITS * 0x101);
 
     // Viterbi decoding of P3-punctured packets produces a 2-bit right shift:
     // encoding 26 bytes (208 bits) with flush gives 210 Viterbi steps → 420
