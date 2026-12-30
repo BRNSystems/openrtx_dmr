@@ -29,6 +29,7 @@ static struct aprs_station shown;         ///< Station of the details screen.
 const uint16_t ui_aprsSettings[] = {
     SETTING_APRS_DIGI,
     SETTING_KISS_TX,
+    SETTING_KISS_SERIAL,
 };
 
 const uint8_t ui_aprsSettingsNum = ARRAY_SIZE(ui_aprsSettings);

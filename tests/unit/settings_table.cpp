@@ -260,6 +260,7 @@ static const char *const NAMES[] = {
     "mdc_tx",
     "mdc_id",
     "mdc_delay",
+    "kiss_serial",
 };
 
 static bool isNumber(const struct settingInfo *info)

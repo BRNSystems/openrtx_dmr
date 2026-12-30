@@ -20,8 +20,13 @@ extern "C" {
  * AX.25 frames over the host link for a KISS TNC on the PC, see
  * docs/specs/kiss-tnc.md. A frame is as KISS port 0 carries it: addresses,
  * control, PID, information; no flags, no FCS.
+ *
+ * With the setting kiss_serial a KISS program may also open the port itself:
+ * KISS frames have the framing of the host link (core/slip.h) and a data
+ * frame starts with HOSTLINK_KISS_DATA, the type of no host link frame.
  */
 
+#define HOSTLINK_KISS_DATA 0x00U       ///< KISS type: data frame, port 0.
 #define HOSTLINK_KISS_ADDRESS_BYTES 7U ///< One address field.
 #define HOSTLINK_KISS_INFO_MAX 256U    ///< Largest information field.
 #define HOSTLINK_KISS_FRAME_MAX 330U   ///< 2 + 8 addresses, 2, 256 bytes.
@@ -109,7 +114,23 @@ int hostlink_kissCommand(const uint8_t *arg, size_t len, uint8_t *resp,
                          size_t *respLen);
 
 /**
- * Payload of a HOSTLINK_EVT_KISS event, if a frame waits.
+ * Follow the setting kiss_serial: the queues are there while it is on, or
+ * from START to STOP. Frames of the PC that may no longer be sent, as the
+ * mode changed, are dropped. Called again and again by the host link thread.
+ *
+ * @param serial: the setting.
+ */
+void hostlink_kissPoll(bool serial);
+
+/**
+ * @return true if received frames go to the port as KISS frames, false if as
+ * HOSTLINK_EVT_KISS, which START asks for.
+ */
+bool hostlink_kissRaw(void);
+
+/**
+ * Payload of a HOSTLINK_EVT_KISS event or a KISS data frame, if a frame
+ * waits.
  *
  * @param payload: destination, room for HOSTLINK_KISS_FRAME_MAX bytes.
  * @return bytes in payload, 0 if no frame waits.

@@ -323,6 +323,7 @@ enum settingId {
     SETTING_MDC_TX,
     SETTING_MDC_ID,
     SETTING_MDC_DELAY,
+    SETTING_KISS_SERIAL,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

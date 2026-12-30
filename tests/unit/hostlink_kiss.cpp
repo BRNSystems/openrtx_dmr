@@ -268,3 +268,43 @@ TEST_CASE("KISS send is refused while the setting is off", "[hostlink][kiss]")
     REQUIRE_FALSE(hostlink_kissTxPending());
     REQUIRE(run({ HOSTLINK_KISS_STOP }) == 0);
 }
+
+TEST_CASE("KISS serial keeps the queues without the bridge",
+          "[hostlink][kiss]")
+{
+    const struct ax25_address destination = address("APRS", 0);
+    const struct ax25_address source = address("N0CALL", 0);
+    struct ax25_path path = {};
+    uint8_t out[HOSTLINK_KISS_FRAME_MAX];
+    uint8_t status[HOSTLINK_KISS_STATUS_BYTES];
+    size_t statusLength;
+
+    hostlink_kissPoll(false);
+    REQUIRE_FALSE(hostlink_kissRaw());
+
+    hostlink_kissPoll(true);
+    REQUIRE(hostlink_kissRaw());
+    hostlink_kissRx(&destination, &source, &path, INFO, sizeof(INFO));
+    hostlink_kissPoll(true);
+    REQUIRE(hostlink_kissEvent(out) == 16 + sizeof(INFO));
+    REQUIRE(run({ HOSTLINK_KISS_STATUS }, status, &statusLength) == 0);
+    REQUIRE((status[0] & HOSTLINK_KISS_STARTED) == 0);
+    REQUIRE(status[1] == 1);
+
+    // The bridge takes the frames as events until it stops
+    REQUIRE(run({ HOSTLINK_KISS_START }) == 0);
+    hostlink_kissPoll(true);
+    REQUIRE_FALSE(hostlink_kissRaw());
+    hostlink_kissPoll(false);
+    hostlink_kissRx(&destination, &source, &path, INFO, sizeof(INFO));
+    REQUIRE(hostlink_kissEvent(out) == 16 + sizeof(INFO));
+    REQUIRE(run({ HOSTLINK_KISS_STOP }) == 0);
+    REQUIRE_FALSE(hostlink_kissRaw());
+    hostlink_kissPoll(true);
+    REQUIRE(hostlink_kissRaw());
+
+    hostlink_kissPoll(false);
+    REQUIRE_FALSE(hostlink_kissRaw());
+    hostlink_kissRx(&destination, &source, &path, INFO, sizeof(INFO));
+    REQUIRE(hostlink_kissEvent(out) == 0);
+}

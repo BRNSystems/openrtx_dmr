@@ -328,6 +328,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_POCSAG_RIC_FILTER] = NUM("pocsag_ric_filter", 0,
                                       POCSAG_RIC_FILTERS - 1),
     [SETTING_KISS_TX] = FLAG("kiss_tx"),
+    [SETTING_KISS_SERIAL] = FLAG("kiss_serial"),
     [SETTING_DMR_ALIAS_TX] = FLAG("dmr_alias_tx"),
     [SETTING_DMR_RADIO_CHECK_REPLY] = FLAG("dmr_radio_check_reply"),
     [SETTING_DMR_CALL_ALERT_ACK] = FLAG("dmr_call_alert_ack"),
@@ -788,6 +789,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->pocsagRicFilter;
         case SETTING_KISS_TX:
             return s->kissTx;
+        case SETTING_KISS_SERIAL:
+            return s->kissSerial;
         case SETTING_DMR_ALIAS_TX:
             return s->dmrAliasTx;
         case SETTING_DMR_RADIO_CHECK_REPLY:
@@ -1302,6 +1305,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_KISS_TX:
             s->kissTx = v;
+            break;
+        case SETTING_KISS_SERIAL:
+            s->kissSerial = v;
             break;
         case SETTING_DMR_ALIAS_TX:
             s->dmrAliasTx = v;

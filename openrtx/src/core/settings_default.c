@@ -201,6 +201,7 @@ const settings_t default_settings =
         PALETTE_CHARCOAL,
     },
     .kissTx = 0,                        // KISS frames from the PC not sent
+    .kissSerial = 0,                    // KISS through rtxctl.py kiss only
     .dmrAliasTx = 0,                    // No talker alias sent
     .dmrRadioCheckReply = 0,            // A radio check is not answered
     .dmrUdpCompress = 0,                // Full UDP headers

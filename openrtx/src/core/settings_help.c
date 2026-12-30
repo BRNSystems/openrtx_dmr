@@ -553,9 +553,16 @@ static const struct settingHelp help[SETTING_COUNT] = {
     [SETTING_KISS_TX] = H("Settings > APRS > KISS TX",
                           "Transmit the AX.25 frames a PC program (Direwolf, "
                           "Xastir, APRSdroid) sends through "
-                          "rtxctl.py kiss. Received frames reach the PC "
+                          "rtxctl.py kiss, or straight with KISS serial. "
+                          "Received frames reach the PC "
                           "whatever this says. Needs the APRS mode.",
                           "Off|On"),
+
+    [SETTING_KISS_SERIAL] = H("Settings > APRS > KISS serial",
+                              "A KISS program (Direwolf, Xastir) may open the "
+                              "USB serial port of the radio itself. "
+                              "rtxctl.py works as before.",
+                              "Off|On"),
 
     // OOK
     OOK_HELP(1),
