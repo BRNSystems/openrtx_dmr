@@ -1946,6 +1946,14 @@ selcall_decoder_test = executable('selcall_decoder_test',
                                              'tests/unit/SelcallDecoder.cpp'],
                                   kwargs  : unit_test_opts)
 
+overlog_selcall_test = executable('overlog_selcall_test',
+  sources : ['openrtx/src/rtx/overlog.c', 'tests/unit/overlog_selcall.cpp'],
+  c_args : linux_c_args + ['-DCONFIG_SELCALL'],
+  cpp_args : linux_cpp_args + ['-DCONFIG_SELCALL'],
+  link_args : linux_l_args,
+  include_directories : linux_inc,
+  dependencies : catch2_dep)
+
 usb_sound_no_memory_test = executable('usb_sound_no_memory_test',
   sources : unit_test_src + ['tests/unit/usb_sound_no_memory.cpp'],
   kwargs  : unit_test_opts)
@@ -2344,3 +2352,4 @@ test('Embedded Voice Prompts Test', voice_prompts_embedded_test)
 test('Filesystem Voice Prompts Test', voice_prompts_filesystem_test,
      workdir : meson.project_source_root())
 test('Over Log Test', overlog_test)
+test('Over Log Selcall Test', overlog_selcall_test)
