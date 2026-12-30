@@ -90,3 +90,12 @@ and virtual methods are not seen.
 Kernel hook and crash log: `WITH_ERRLOG_HOOK`, `CONFIG_CRASH_LOG`, MD-UV3x0
 only. Stack report: no flag, a 16-entry table (256 B on 32-bit targets),
 plus registration and a final snapshot per thread.
+
+## Page on the radio
+
+Menu > Tools > Diagnostics (`ui_diag.c`), the same values without a PC: time
+since the start, free heap now and at its lowest, space of the file volume, the
+cause of the last reset with the text of the last crash, and the lowest free
+stack of each thread. Up and down scroll, Enter reads the values again, Esc
+leaves. The values and the text are on the heap while the page is open, about
+2 KB, which the free heap shown leaves out.

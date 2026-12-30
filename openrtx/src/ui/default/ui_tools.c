@@ -54,6 +54,7 @@ static const char *const calcTokens[] = {
 
 static const char *const menuNames[] = { "Calculator", "Ciphers",
                                          "RF calculations", "Unit conversion",
+                                         "Diagnostics",
 #ifdef CONFIG_NET_TOOLS
                                          "Ping", "Packets heard",
 #endif
@@ -64,6 +65,7 @@ enum toolsMenu {
     MENU_CIPHER,
     MENU_RF,
     MENU_UNITS,
+    MENU_DIAG,
     MENU_PING,
     MENU_HEARD,
 };
@@ -74,6 +76,7 @@ enum toolsView {
     VIEW_CALC,
     VIEW_CIPHER,
     VIEW_FORM,
+    VIEW_DIAG,
     VIEW_PING,
     VIEW_HEARD,
 };
@@ -139,6 +142,7 @@ int _ui_toolsEnter(void)
 
 void _ui_toolsExit(void)
 {
+    _ui_diagExit();
 #ifdef CONFIG_NET_TOOLS
     _ui_netToolsExit();
 #endif
@@ -263,6 +267,10 @@ static bool menuKey(const kbd_msg_t msg)
             tl->selected = ROW_TEXT;
             tl->view = VIEW_CIPHER;
             computeCipher();
+            break;
+        case MENU_DIAG:
+            if (_ui_diagEnter() == 0)
+                tl->view = VIEW_DIAG;
             break;
 #ifdef CONFIG_NET_TOOLS
         case MENU_PING:
@@ -591,6 +599,12 @@ bool _ui_toolsKey(const kbd_msg_t msg)
         case VIEW_CIPHER:
             cipherKey(msg);
             break;
+        case VIEW_DIAG:
+            if (_ui_diagKey(msg))
+                break;
+            _ui_diagExit();
+            tl->view = VIEW_MENU;
+            break;
 #ifdef CONFIG_NET_TOOLS
         case VIEW_PING:
         case VIEW_HEARD:
@@ -671,10 +685,13 @@ static size_t firstRow(const size_t selected, const size_t count)
 
 static void drawMenu(void)
 {
+    const size_t count = ARRAY_SIZE(menuNames);
+    const size_t first = firstRow(tl->menu, count);
+    const size_t rows = _ui_menuRows();
     point_t pos = layout.line1_pos;
 
     drawTitle("Tools");
-    for (size_t i = 0; i < ARRAY_SIZE(menuNames); i++) {
+    for (size_t i = first; (i < count) && (i < (first + rows)); i++) {
         _ui_toolsRow(pos, i == tl->menu, menuNames[i], "");
         pos.y += layout.menu_h;
     }
@@ -853,6 +870,9 @@ void _ui_drawTools(void)
             break;
         case VIEW_CIPHER:
             drawCipher();
+            break;
+        case VIEW_DIAG:
+            _ui_drawDiag();
             break;
 #ifdef CONFIG_NET_TOOLS
         case VIEW_PING:
