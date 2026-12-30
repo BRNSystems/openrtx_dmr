@@ -252,6 +252,18 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                       (long)last_state.rssi);
 #endif
 
+#ifdef CONFIG_SELCALL
+            // The 5-tone ID of the caller, in place of the tones
+            const rtxStatus_t fmStatus = rtx_getCurrentStatus();
+            if (fmStatus.selcallRxId[0] != '\0') {
+                _ui_printFitted(layout.line2_pos, layout.line2_font,
+                                TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
+                                _ui_lineWidth(), "%s ID %s%s", bw_str,
+                                fmStatus.selcallRxId, level);
+                break;
+            }
+#endif
+
             // Get encdec string
             bool tone_tx_enable = last_state.channel.fm.txToneEn;
             bool tone_rx_enable = last_state.channel.fm.rxToneEn;
