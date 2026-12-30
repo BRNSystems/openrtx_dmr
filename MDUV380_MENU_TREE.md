@@ -134,6 +134,7 @@ Menu
 |-- Recorder                          [CONFIG_VOICE_RECORDER]
 |-- Files                             [CONFIG_FILE_BROWSER]
 |-- USB Files                         [CONFIG_USB_MTP]
+|-- USB Network                       [CONFIG_USB_NET]
 |-- Tools                             [CONFIG_TOOLS]
 |-- Settings
 |-- Info
@@ -553,6 +554,7 @@ Deleting a contact leaves the channels that use it pointing at the empty slot.
 ## Settings > DMR Extras [CONFIG_DMR]
 
 Alias TX, Call alert ack, Radio check reply, Emergency (Off|Alarm|
-Alarm+calls), CC finder, Data ack; all off by default. F1 short/long (Settings >
+Alarm+calls), CC finder, Data ack, USB net TX (Off|On|
+Confirmed); all off by default. F1 short/long (Settings >
 Accessibility) can be Call alert, Radio check or Emergency
 (docs/specs/dmr-extras.md).

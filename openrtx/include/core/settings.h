@@ -252,7 +252,8 @@ typedef struct
             longPress       : 2,         // enum longPress
             _reserved13     : 2;
     uint8_t usbFilesExit    : 1,         // USB Files ends at the PC's close
-            _reservedMtp1   : 7;
+            usbNetTx        : 2,         // enum netbridgeTx, netbridge.h
+            _reservedMtp1   : 5;
     uint8_t bandplan_region : 2,         // enum bandplanRegion, bandplan.h
             shift_auto      : 1,         // VFO TX shift from the band plan
             event_log       : 1,         // Event log on, core/eventlog.h

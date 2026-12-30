@@ -115,6 +115,7 @@
 #endif
 #ifdef CONFIG_USB_MTP
 #include "interfaces/usb_files.h"
+#include "interfaces/usb_net.h"
 #endif
 #ifdef CONFIG_FILE_BROWSER
 #include "core/fs.h"
@@ -315,6 +316,7 @@ extern void _ui_drawSettingsReset2Defaults(ui_state_t* ui_state);
 extern void _ui_drawSettingsBootloader(const ui_state_t *ui_state);
 #ifdef CONFIG_USB_MTP
 extern void _ui_drawSettingsUsbFiles(void);
+extern void _ui_drawUsbNet(void);
 #endif
 extern void _ui_drawSettingsRadio(ui_state_t* ui_state);
 extern bool _ui_drawMacroMenu(ui_state_t* ui_state);
@@ -351,6 +353,9 @@ const char *menu_items[] =
 #endif
 #ifdef CONFIG_USB_MTP
     "USB Files",
+#endif
+#ifdef CONFIG_USB_NET
+    "USB Network",
 #endif
 #ifdef CONFIG_TOOLS
     "Tools",
@@ -2684,6 +2689,9 @@ static const struct menuRow menuRows[] = {
 #endif
 #ifdef CONFIG_USB_MTP
     { MENU_TOP, SETTINGS_USB_FILES, M_USB_FILES },
+#endif
+#ifdef CONFIG_USB_NET
+    { MENU_TOP, SETTINGS_USB_NET, M_USB_NET },
 #endif
 #ifdef CONFIG_TOOLS
     { MENU_TOP, TOOLS, M_TOOLS },
@@ -5121,6 +5129,13 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             _ui_usbFilesOpen();
                             break;
 #endif
+#ifdef CONFIG_USB_NET
+                        case M_USB_NET:
+                            // On failure the screen says so
+                            usbNet_start(state.settings.dmr_id);
+                            state.ui_screen = SETTINGS_USB_NET;
+                            break;
+#endif
 #ifdef CONFIG_TOOLS
                         case M_TOOLS:
                             if(_ui_toolsEnter() == 0)
@@ -7279,6 +7294,14 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 }
                 break;
 #endif
+#ifdef CONFIG_USB_NET
+            case SETTINGS_USB_NET:
+                if (msg.keys & KEY_ESC) {
+                    usbNet_stop();
+                    _ui_menuBack(MENU_TOP);
+                }
+                break;
+#endif
             case SETTINGS_RESET2DEFAULTS:
                 if(! ui_state.edit_mode){
                     //require a confirmation ENTER, then another
@@ -7365,6 +7388,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
             if (filesShown)
                 _ui_usbFilesBack();
         }
+#endif
+#ifdef CONFIG_USB_NET
+        // Another screen (low battery) took over: back to the serial port
+        if (usbNet_active() && (state.ui_screen != SETTINGS_USB_NET))
+            usbNet_stop();
 #endif
 #if defined(CONFIG_SMS_HISTORY) || defined(CONFIG_RTTY) || defined(CONFIG_APRS)
         const rtxStatus_t status = rtx_getCurrentStatus();
@@ -7831,6 +7859,11 @@ bool ui_updateGUI()
         // Files shown to the PC
         case SETTINGS_USB_FILES:
             _ui_drawSettingsUsbFiles();
+            break;
+#endif
+#ifdef CONFIG_USB_NET
+        case SETTINGS_USB_NET:
+            _ui_drawUsbNet();
             break;
 #endif
         // Screen to set frequency offset and step

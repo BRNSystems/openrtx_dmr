@@ -40,6 +40,7 @@
 #endif
 #ifdef CONFIG_USB_MTP
 #include "interfaces/usb_files.h"
+#include "interfaces/usb_net.h"
 #endif
 #ifdef CONFIG_SSTV
 #include "protocols/data/sstv.h"
@@ -3144,6 +3145,45 @@ void _ui_drawSettingsUsbFiles(void)
     gfx_printLine(1, 2, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
                   layout.horizontal_pad, layout.top_font,
                   TEXT_ALIGN_CENTER, theme_color(THEME_TEXT), text);
+}
+#endif
+
+#ifdef CONFIG_USB_NET
+/*
+ * The PC's address, 12 and the own ID, and what is sent over the air.
+ */
+void _ui_drawUsbNet(void)
+{
+    static const char *const tx[] = { "Off", "On", "Confirmed" };
+    const uint32_t id = last_state.settings.dmr_id;
+    const uint8_t mode = last_state.settings.usbNetTx;
+
+    gfx_clearScreen();
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), currentLanguage->usbNet);
+
+    if (usbNet_active() == false) {
+        gfx_printLine(1, 2, layout.top_h,
+                      CONFIG_SCREEN_HEIGHT - layout.bottom_h,
+                      layout.horizontal_pad, layout.top_font,
+                      TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
+                      "Not started");
+        return;
+    }
+
+    char line[24] = "No DMR ID";
+    if (id != 0)
+        sniprintf(line, sizeof(line), "12.%u.%u.%u",
+                  (unsigned int)((id >> 16) & 0xFF),
+                  (unsigned int)((id >> 8) & 0xFF),
+                  (unsigned int)(id & 0xFF));
+    gfx_printLine(1, 2, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
+                  layout.horizontal_pad, layout.top_font, TEXT_ALIGN_CENTER,
+                  theme_color(THEME_TEXT), line);
+    gfx_printLine(2, 2, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
+                  layout.horizontal_pad, layout.top_font, TEXT_ALIGN_CENTER,
+                  theme_color(THEME_ACCENT), "TX %s",
+                  (mode < ARRAY_SIZE(tx)) ? tx[mode] : "?");
 }
 #endif
 

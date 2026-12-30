@@ -18,6 +18,7 @@
 
 #include "core/dmr_codec.h"
 #include "core/hostlink.h"
+#include "core/netbridge.h"
 #include "core/recorder.h"
 #include "core/state.h"
 #include "core/xfer.h"
@@ -53,6 +54,10 @@ static bool hostPending;
 static struct dmrDataPacket hostPacket;
 static std::vector<int> hostResults;
 static std::vector<struct dmrDataPacket> hostReceived;
+static bool netPending;
+static struct dmrDataPacket netPacket;
+static std::vector<int> netResults;
+static size_t netReceived;
 
 // Link layer
 int dmr_enable()
@@ -257,6 +262,23 @@ void hostlink_dmrRx(const struct dmrDataPacket *pkt)
 {
     hostReceived.push_back(*pkt);
 }
+bool netbridge_takeTx(struct dmrDataPacket *pkt)
+{
+    if (netPending == false)
+        return false;
+    *pkt = netPacket;
+    netPending = false;
+    return true;
+}
+void netbridge_txDone(const int result)
+{
+    netResults.push_back(result);
+}
+void netbridge_rx(const struct dmrDataPacket *, const uint32_t ownId)
+{
+    REQUIRE(ownId == OWN_ID);
+    netReceived++;
+}
 void xfer_rxPacket(const struct dmrDataPacket *, const uint32_t)
 {
 }
@@ -289,6 +311,9 @@ struct Radio {
         hostPending = false;
         hostResults.clear();
         hostReceived.clear();
+        netPending = false;
+        netResults.clear();
+        netReceived = 0;
         status.opStatus = OFF;
         status.rxFrequency = 433500000;
         status.txFrequency = 433500000;
@@ -590,4 +615,41 @@ TEST_CASE("DMR mode answers confirmed packets to it", "[dmr][opmode]")
         REQUIRE(hostReceived.size() == 1);
         REQUIRE(memcmp(hostReceived[0].data, pkt.data, pkt.len) == 0);
     }
+}
+
+TEST_CASE("DMR mode sends packets of the host link and the network card",
+          "[dmr][opmode]")
+{
+    Radio radio;
+    hostPacket = packet(0, PEER_ID, DMR_DATA_CONFIRMED, 30);
+    netPacket = packet(0, PEER_ID, DMR_DATA_CONFIRMED, 60);
+    hostPending = true;
+    netPending = true;
+
+    // Each result goes to the one who gave the packet
+    radio.run(1000);
+    REQUIRE(sent.size() == 1);
+    REQUIRE(netPending);
+    radio.hearResponse(DMR_RESPONSE_ACK, (sent[0].bytes[9] >> 4) & 0x07);
+    REQUIRE(hostResults == std::vector<int>{ 0 });
+    REQUIRE(netResults.empty());
+
+    radio.run(1000);
+    REQUIRE(sent.size() == 2);
+
+    SECTION("not answered")
+    {
+        radio.run(30000);
+        REQUIRE(netResults == std::vector<int>{ -ETIMEDOUT });
+    }
+    SECTION("mode left, with another packet of the host link waiting")
+    {
+        hostPending = true;
+        radio.mode.disable();
+        REQUIRE(netResults == std::vector<int>{ -ECANCELED });
+        REQUIRE(hostResults == std::vector<int>{ 0, -ECANCELED });
+        return;
+    }
+
+    REQUIRE(hostResults.size() == 1);
 }

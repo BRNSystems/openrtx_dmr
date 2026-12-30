@@ -17,6 +17,7 @@ import io
 import json
 import os
 import queue
+import socket
 import struct
 import subprocess
 import sys
@@ -87,6 +88,25 @@ class Framing(unittest.TestCase):
         frame = bytearray(bytes.fromhex(PING_FRAME))
         frame[-1] ^= 1
         self.assertIsNone(rtxctl.parse_frame(bytes(frame)))
+
+
+class Udp(unittest.TestCase):
+    def test_port(self):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as radio:
+            radio.bind(("127.0.0.1", 0))
+            radio.settimeout(2)
+            with unittest.mock.patch.object(rtxctl, "HOSTLINK_UDP_PORT",
+                                   radio.getsockname()[1]):
+                port = rtxctl.open_port("udp:127.0.0.1")
+            data = bytes(range(250)) * 4
+            port.write(data)
+            parts = [radio.recvfrom(2048) for _ in range(3)]
+            self.assertEqual(b"".join(part for part, _ in parts), data)
+            self.assertLessEqual(max(len(part) for part, _ in parts), 472)
+            self.assertEqual(port.read(), b"")
+            radio.sendto(b"abc", parts[0][1])
+            self.assertEqual(port.read(), b"abc")
+            port.close()
 
 
 class Screen(unittest.TestCase):

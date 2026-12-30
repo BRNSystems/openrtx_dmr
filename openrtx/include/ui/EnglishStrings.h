@@ -201,5 +201,6 @@ const stringsTable_t englishStrings =
     .sstvMartinM1      = "Martin M1",
     .sstvRobot36       = "Robot 36",
     .sstvRobot72       = "Robot 72",
+    .usbNet            = "USB Network",
 };
 #endif  // ENGLISHSTRINGS_H

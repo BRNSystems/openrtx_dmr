@@ -380,6 +380,9 @@ KEYS.update({
 })
 
 DEFAULT_PORTS = ("/tmp/openrtx_hostlink", "/dev/ttyACM0")
+# The radio itself while it is a USB network card, core/netcard.h
+RADIO_ADDRESS = "12.255.255.1"
+HOSTLINK_UDP_PORT = 4007
 
 # enum hostlinkStatus: Linux errno numbers, whatever the PC runs
 STATUS_NAMES = {
@@ -558,6 +561,38 @@ class Port:
             os.close(self.fd)
 
 
+class UdpPort:
+    """The host link of a radio in USB Network mode: the bytes of the serial
+    port, in datagrams small enough for its MTU of 500."""
+
+    CHUNK = 400
+
+    def __init__(self, host: str) -> None:
+        self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.socket.connect((host or RADIO_ADDRESS, HOSTLINK_UDP_PORT))
+        self.socket.settimeout(0.05)
+
+    def read(self) -> bytes:
+        try:
+            return self.socket.recv(2048)
+        except (TimeoutError, ConnectionRefusedError):
+            return b""
+
+    def write(self, data: bytes) -> None:
+        for start in range(0, len(data), self.CHUNK):
+            self.socket.send(data[start:start + self.CHUNK])
+
+    def close(self) -> None:
+        self.socket.close()
+
+
+def open_port(path: str):
+    """A serial port, or "udp" or "udp:address"."""
+    if path == "udp" or path.startswith("udp:"):
+        return UdpPort(path[4:])
+    return Port(path)
+
+
 def default_port() -> str:
     for path in DEFAULT_PORTS:
         if os.path.exists(path):
@@ -583,7 +618,7 @@ class Link:
 
     def __init__(self, path: str,
                  log: Optional[Callable[[bytes], None]] = None) -> None:
-        self.port = Port(path)
+        self.port = open_port(path)
         self.log = log
         self.events: queue.Queue[Event] = queue.Queue()
         self.responses: queue.Queue[tuple[int, int, bytes]] = queue.Queue()
@@ -4087,7 +4122,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("-p", "--port", default=None,
-                        help=f"serial port (default: {' or '.join(DEFAULT_PORTS)})")
+                        help="serial port, or udp for a radio in USB Network "
+                        f"mode (default: {' or '.join(DEFAULT_PORTS)})")
     parser.add_argument("--log", action="store_true",
                         help="print the radio's debug text to stderr")
     sub = parser.add_subparsers(dest="command", required=True)

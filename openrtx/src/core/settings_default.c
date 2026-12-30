@@ -203,6 +203,7 @@ const settings_t default_settings =
     .kissTx = 0,                        // KISS frames from the PC not sent
     .dmrAliasTx = 0,                    // No talker alias sent
     .dmrRadioCheckReply = 0,            // A radio check is not answered
+    .usbNetTx = 0,                      // USB Network only receives
     .dmrDataAck = 0,                    // Confirmed data is not answered
     .dmrCallAlertAck = 0,               // A call alert is not acknowledged
     .dmrEmergency = DMR_EMERGENCY_OFF,  // The emergency key action does nothing

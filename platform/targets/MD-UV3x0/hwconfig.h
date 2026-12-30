@@ -242,6 +242,12 @@ extern const struct Adc adc1;
  */
 #define CONFIG_USB_MTP
 
+/*
+ * USB Network (main menu): the USB port is a network card, for IP packets to
+ * other radios, see docs/specs/ip-over-dmr.md. Needs CONFIG_DMR.
+ */
+#define CONFIG_USB_NET
+
 /* Event log of the overs on the file system, core/eventlog.h */
 #define CONFIG_EVENT_LOG
 

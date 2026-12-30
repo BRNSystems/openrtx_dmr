@@ -14,6 +14,7 @@
 #include "core/rec_file.h"
 #include "core/state.h"
 #include "core/hostlink.h"
+#include "core/netbridge.h"
 #include "protocols/data/dmr_alias.h"
 #include "core/xfer.h"
 #include "protocols/data/dmr_arq.h"
@@ -157,6 +158,7 @@ struct dmrDataBuffers {
     struct dmrDataResponse response; ///< Our answer to a confirmed packet.
     struct dmrDataBursts bursts;     ///< Built by dataNext(), in tx.
     uint8_t tx[DMR_DATA_TX_BYTES];   ///< Being sent.
+    bool fromNet;                    ///< The PC packet is of USB Network.
     long long blockAt;               ///< When the last data burst came.
     long long confirmedAt;           ///< When the last confirmed packet came.
     long long responseAt;            ///< When our answer goes out.
@@ -251,6 +253,30 @@ static bool gpsPosition(struct dmrPosition *pos)
     return true;
 }
 
+/*
+ * Take the next packet of the PC: from the host link, or from USB Network.
+ */
+static bool takePcTx(struct dmrDataBuffers *data, bool *raw)
+{
+    data->fromNet = false;
+    if (hostlink_takeDmrTx(&data->pkt, raw))
+        return true;
+
+    data->fromNet = netbridge_takeTx(&data->pkt);
+    return data->fromNet;
+}
+
+/*
+ * Tell the one who gave the packet what became of it.
+ */
+static void pcTxDone(const struct dmrDataBuffers *data, const int result)
+{
+    if (data->fromNet)
+        netbridge_txDone(result);
+    else
+        hostlink_dmrTxDone(result);
+}
+
 OpMode_DMR::OpMode_DMR() : OpMode_DMR(&ambe_ops, DMR_FID_ETSI)
 {
 }
@@ -312,8 +338,9 @@ void OpMode_DMR::disable()
     if (data != nullptr) {
         bool raw;
         bool hostPending = hostlink_takeDmrTx(&data->pkt, &raw);
-        if (hostPending || (data->sending == DATA_TX_HOST)
-            || dmrArq_busy(&data->arq))
+        if ((data->sending == DATA_TX_HOST) || dmrArq_busy(&data->arq))
+            pcTxDone(data, -ECANCELED);
+        if (hostPending)
             hostlink_dmrTxDone(-ECANCELED);
     }
 
@@ -658,7 +685,7 @@ void OpMode_DMR::confirmedState(rtxStatus_t *const status)
     if (dmrData_takeResponse(&data->rx, &rsp))
         dmrArq_response(&data->arq, &rsp);
     if (dmrArq_poll(&data->arq, now, &result))
-        hostlink_dmrTxDone(result);
+        pcTxDone(data, result);
 
     if (dmrData_takeAnswer(&data->rx, &rsp) && status->dmrDataAck
         && (rsp.src == status->dmrOwnId)) {
@@ -703,7 +730,7 @@ void OpMode_DMR::dataSend(rtxStatus_t *const status)
         if (isMessengerTx(data->sending))
             status->smsTxGeneration++;
         if (data->sending == DATA_TX_HOST)
-            hostlink_dmrTxDone(data->failed ? -ETIMEDOUT : 0);
+            pcTxDone(data, data->failed ? -ETIMEDOUT : 0);
         if (data->sending == DATA_TX_ARQ) {
             dmrArq_sent(&data->arq, getTick());
             if (data->failed)
@@ -737,7 +764,7 @@ void OpMode_DMR::dataSend(rtxStatus_t *const status)
     if (isMessengerTx(data->next))
         status->smsTxGeneration++;
     if (data->next == DATA_TX_HOST)
-        hostlink_dmrTxDone(error);
+        pcTxDone(data, error);
     if (data->next == DATA_TX_XFER)
         xfer_txFailed(error);
     if (data->next == DATA_TX_ARQ)
@@ -815,7 +842,7 @@ int OpMode_DMR::dataNext(const rtxStatus_t *const status)
         data->next = DATA_TX_POSITION;
         ret = positionEncode(status, pkt);
     } else if ((dmrArq_busy(&data->arq) == false)
-               && hostlink_takeDmrTx(pkt, &raw)) {
+               && takePcTx(data, &raw)) {
         data->next = DATA_TX_HOST;
         pkt->src = status->dmrOwnId;
     } else if (xfer_takeTx(pkt)) {
@@ -867,6 +894,7 @@ void OpMode_DMR::packetReceived(rtxStatus_t *const status)
 
     // The PC gets every packet of the channel, and filters them itself
     hostlink_dmrRx(&data->pkt);
+    netbridge_rx(&data->pkt, status->dmrOwnId);
     xfer_rxPacket(&data->pkt, status->dmrOwnId);
 
     if (dmrSms_decode(&data->pkt, &data->msg))

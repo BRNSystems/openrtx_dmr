@@ -10,6 +10,7 @@
 #include "core/dualwatch.h"
 #include "core/log.h"
 #include "core/mesh.h"
+#include "core/netbridge.h"
 #include "core/ook_presets.h"
 #include "core/pocsag_rx.h"
 #include "core/bandplan.h"
@@ -364,6 +365,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_SCAN_LIST_OFF] = FLAG("scan_list_off"),
     [SETTING_GPS_SURVEY] = NUM("gps_survey", 0, GPS_SURVEY_MODES - 1),
     [SETTING_DMR_DATA_ACK] = FLAG("dmr_data_ack"),
+    [SETTING_USB_NET_TX] = NUM("usb_net_tx", 0, NETBRIDGE_TX_NUM - 1),
 };
 // clang-format on
 
@@ -779,6 +781,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->dmrCallAlertAck;
         case SETTING_DMR_DATA_ACK:
             return s->dmrDataAck;
+        case SETTING_USB_NET_TX:
+            return s->usbNetTx;
         case SETTING_DMR_EMERGENCY:
             return s->dmrEmergency;
         case SETTING_DMR_CC_FINDER:
@@ -1285,6 +1289,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_DMR_DATA_ACK:
             s->dmrDataAck = v;
+            break;
+        case SETTING_USB_NET_TX:
+            s->usbNetTx = v;
             break;
         case SETTING_DMR_EMERGENCY:
             s->dmrEmergency = v;
