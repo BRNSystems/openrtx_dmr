@@ -11,6 +11,7 @@
 #include "core/game_2048.h"
 #include "core/game_blocks.h"
 #include "core/game_breakout.h"
+#include "core/game_duel.h"
 #include "core/game_four.h"
 #include "core/game_link.h"
 #include "core/game_mines.h"
@@ -58,6 +59,7 @@ struct gamePlay {
         struct pong pong;
         struct blocks blocks;
         struct snake snake;
+        struct duel duel; ///< Snake with another radio.
         struct game2048 g2048;
         struct mines mines;
         struct chessGame chess;

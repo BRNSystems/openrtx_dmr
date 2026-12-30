@@ -239,14 +239,71 @@ TEST_CASE("Two radios play four in a row", "[games][ui]")
 
 TEST_CASE("Two radios race and compare the scores", "[games][ui]")
 {
-    playTwo(GAME_SNAKE, 0, [](Player &player) {
+    playTwo(GAME_MINES, 0, [](Player &player) {
         const struct gamePlay *play = _ui_gamePlay();
-        if (!player.until([=] { return play->over; }))
-            return 1;
+        // The same field on both: open all cells until a mine
+        while (!play->over) {
+            player.press(KEY_5);
+            player.press(KEY_6);
+            if (play->column == 0)
+                player.press(KEY_8);
+        }
         if (!player.until([=] { return play->haveTheirs; }))
             return 2;
-        // Straight to the wall: the same seed, the same score
         return (play->score == play->theirs) ? 0 : 3;
+    });
+}
+
+static int snakeDuel(Player &player)
+{
+    const struct gamePlay *play = _ui_gamePlay();
+    // Into the wall, one of them by another way
+    if (play->second)
+        player.press(KEY_2);
+    if (!player.until([=] { return play->over; }, 60000))
+        return 1;
+    return play->u.duel.over ? 0 : 2;
+}
+
+TEST_CASE("Two radios play snake on one field", "[games][ui]")
+{
+    playTwo(GAME_SNAKE, 0, snakeDuel);
+}
+
+TEST_CASE("Two radios play snake over a bad channel", "[games][ui]")
+{
+    playTwo(GAME_SNAKE, 20, snakeDuel);
+}
+
+TEST_CASE("Rows cleared in blocks go to the other radio", "[games][ui]")
+{
+    playTwo(GAME_BLOCKS, 0, [](Player &player) {
+        struct blocks *blocks =
+            const_cast<struct blocks *>(&_ui_gamePlay()->u.blocks);
+        const struct gamePlay *play = _ui_gamePlay();
+        if (play->second) {
+            // Two full rows, seen when the next piece lands
+            memset(blocks->cells[BLOCKS_ROWS - 2], 1, 2 * BLOCKS_COLUMNS);
+            player.press(KEY_0);
+            if (blocks->lines != 2)
+                return 1;
+            if (!player.until([=] { return blocks->cleared == 0; }))
+                return 2;
+            // The other fills up its field and says so
+            if (!player.until([=] { return play->over; }))
+                return 3;
+            return play->haveTheirs ? 0 : 4;
+        }
+        if (!player.until([=] { return blocks->coming == 2; }))
+            return 5;
+        player.press(KEY_0);
+        if (blocks->cells[BLOCKS_ROWS - 1][0]
+                + blocks->cells[BLOCKS_ROWS - 1][1]
+            < BLOCKS_RAISED)
+            return 6;
+        while (!play->over)
+            player.press(KEY_0);
+        return 0;
     });
 }
 

@@ -146,9 +146,21 @@ static void drawPong(const struct pong *game)
             theme_color(THEME_ACCENT));
 }
 
+/*
+ * Rows of the other player on their way, beside the field.
+ */
+static void drawComing(const int16_t x, const uint8_t rows)
+{
+    const int16_t height = rows * BLOCK_CELL;
+    box(x, FIELD_Y + (BLOCKS_ROWS * BLOCK_CELL) - height, 3, height,
+        palette(PALETTE_RED));
+}
+
 static void blockCell(const int16_t x, const int16_t y, const uint8_t kind)
 {
-    box(x, y, BLOCK_CELL - 1, BLOCK_CELL - 1, palette(pieceColors[kind]));
+    const uint8_t color = (kind < BLOCKS_PIECES) ? pieceColors[kind] :
+                                                   PALETTE_LIGHT_GREY;
+    box(x, y, BLOCK_CELL - 1, BLOCK_CELL - 1, palette(color));
 }
 
 static void drawPiece(const int16_t x, const int16_t y, const uint8_t kind,
@@ -186,6 +198,7 @@ static void drawBlocks(const struct blocks *game)
                   FIELD_Y + (game->piece.y * BLOCK_CELL), game->piece.kind,
                   game->piece.rotation);
 
+    drawComing(left - 7, game->coming);
     side(right + 10, 0, "Next");
     drawPiece(right + 10, FIELD_Y + LINE_HEIGHT + 5, game->next, 0);
     sideNumber(right + 10, 3, "Lines", game->lines);
@@ -199,18 +212,54 @@ static void snakeCell(const uint16_t cell, const color_t color)
         SNAKE_CELL - 1, color);
 }
 
-static void drawSnake(const struct snake *game)
+static void snakeField(const uint16_t food)
 {
     const point_t start = { 0, FIELD_Y - 1 };
 
-    score(TEXT_ALIGN_LEFT, "Score", game->score);
     gfx_drawRect(start, SNAKE_COLUMNS * SNAKE_CELL,
                  (SNAKE_ROWS * SNAKE_CELL) + 1, theme_color(THEME_DIM), false);
-    snakeCell(game->food, palette(PALETTE_RED));
+    if (food < SNAKE_CELLS)
+        snakeCell(food, palette(PALETTE_RED));
+}
+
+static void snakeBody(const struct snake *game, const uint8_t head,
+                      const uint8_t body)
+{
     for (uint16_t i = 0; i < game->length; i++)
         snakeCell(snake_cell(game, i),
-                  palette((i == (game->length - 1)) ? PALETTE_YELLOW :
-                                                      PALETTE_GREEN));
+                  palette((i == (game->length - 1)) ? head : body));
+}
+
+static void drawSnake(const struct snake *game)
+{
+    score(TEXT_ALIGN_LEFT, "Score", game->score);
+    snakeField(game->food);
+    snakeBody(game, PALETTE_YELLOW, PALETTE_GREEN);
+}
+
+static void drawDuel(const struct duel *game)
+{
+    const struct snake *own = &game->snakes[game->own];
+    const struct snake *other = &game->snakes[1 - game->own];
+    const bool steering = (game->phase == DUEL_STEERING);
+    const uint8_t cells = steering ? game->cell : DUEL_ROUND;
+
+    score(TEXT_ALIGN_LEFT, "You", own->score);
+    text(2, SCORE_Y, TEXT_ALIGN_CENTER, theme_color(THEME_ACCENT), "%s",
+         steering                      ? "Steer" :
+         (game->phase == DUEL_WAITING) ? "Wait" :
+                                         "Run");
+    score(TEXT_ALIGN_RIGHT, "They", other->score);
+
+    snakeField(game->food);
+    if (game->phase != DUEL_RUNNING) {
+        for (uint8_t i = 0; i < cells; i++) {
+            if (game->trail[i] != DUEL_NOWHERE)
+                snakeCell(game->trail[i], palette(PALETTE_DARK_GREEN));
+        }
+    }
+    snakeBody(other, PALETTE_WHITE, PALETTE_MAGENTA);
+    snakeBody(own, PALETTE_YELLOW, PALETTE_GREEN);
 }
 
 static void draw2048(const struct game2048 *game)
@@ -417,7 +466,10 @@ void _ui_gameDraw(const struct gamePlay *play)
             drawBlocks(&play->u.blocks);
             break;
         case GAME_SNAKE:
-            drawSnake(&play->u.snake);
+            if (play->opponent == GAME_BY_RADIO)
+                drawDuel(&play->u.duel);
+            else
+                drawSnake(&play->u.snake);
             break;
         case GAME_2048:
             draw2048(&play->u.g2048);

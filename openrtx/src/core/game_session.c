@@ -10,7 +10,7 @@
 #include <errno.h>
 #include <string.h>
 
-#define VERSION 1
+#define VERSION 2 ///< 1 had races in Snake and Blocks.
 #define HOST_FLAG 0x80 ///< In the type: from the host, else the guest.
 #define VERSION_SHIFT 4
 #define VERSION_MASK 0x07
