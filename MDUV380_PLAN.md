@@ -10,7 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 2026-12-31: everything under Done is on the radio (b0267e67).
+- flashed 2026-12-31: everything under Done is on the radio (be06f6e8).
   Tests waiting on the radio, USRP and equipment: MDUV380_TESTS.md.
   No branch waiting; single-threaded, no agents.
 - next: the Future list below, top to bottom
@@ -94,7 +94,8 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
        - waits for the USRP: more deviation (measure first)
     3. everyday: automatic key lock and PTT lock (done, auto-key-lock),
        microphone VOX (done, mic-vox; levels to check on the radio);
-       next: nearest repeater by GPS, diagnostics page, satellite passes
+       nearest repeater by GPS (done, near-repeater);
+       diagnostics page (built, branch diag-page); next: satellite passes
     4. radar view of APRS positions, voice mail for missed calls, remote
        status of an own radio, weather sensors, OOK record and replay
     5. parrot repeater (4a): approved
@@ -146,7 +147,7 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     - display offset for an up/down converter
     - TX screen: microphone level
     - APRS radar view, satellite sky plot
-    - DMR: nearest repeater of the zone by GPS position
+    - nearest repeater by GPS position: done, from /gps/repeaters.csv
     - OOK: record and replay raw timings, more protocols, weather sensors
     - equalizer and tone notch for the soft-modem receive path (FM copy)
     - EMCOM tools: PACE channel plan, schedules, net control list

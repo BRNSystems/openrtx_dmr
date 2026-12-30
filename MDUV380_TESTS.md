@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # MD-UV390 Plus: tests waiting on the radio
 
 Compiled 2026-12-26 from `MDUV380_PLAN.md`, `MDUV380_PROGRESS.md` and the
-specs. The radio runs `mduv3x0p` b0267e67. Tick an item off (or move it to
+specs. The radio runs `mduv3x0p` be06f6e8. Tick an item off (or move it to
 the plan's Done entry) when it has been run; note the result next to it.
 
 Done today without TX: the Messages menu pages, Settings > FM > Roger beep
@@ -186,6 +186,10 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
     the room's noise? How much of the first word is missing? Does VOX hang
     1 s hold between sentences? Does the radio stay in RX after its own
     beeps and after a received over? Battery use with VOX on.
+34. Nearest repeater, GPS on with a fix: put `/gps/repeaters.csv`
+    (docs/specs/nearest-repeater.md), GPS screen, 4. Order and distances
+    right? With some hundred lines, how long does the screen wait? Enter
+    tunes the VFO, 1 leads there.
 
 ## C. Needs your hands or other equipment
 

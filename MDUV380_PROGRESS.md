@@ -42,7 +42,11 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   emulator 3 s of tone key overs of 4 s, one after another. Not tried with
   speech on the radio. settings.ini keeps the old comment "0..255" for
   vox_level until the radio writes the file again.
-  Next: nearest repeater by GPS, from ch_location of the channels.
+  Then near-repeater, merged and flashed, be06f6e8: 14 targets OK, 145 tests
+  OK, RT-4D 251888 of 251904 B (16 B left: the next change that adds to it
+  needs room made first). The list is /gps/repeaters.csv, as the factory
+  codeplug has no position. Branch diag-page is built as step `diag`.
+  Next: merge diag-page, then satellite passes.
 
 - **Saved 2026-12-30 (IP over M17, fast frames):** `mduv3x0p` at 7aabb2bc
   (merged: m17-ip, m17-fast), build_all: 14 targets OK, 138 tests OK, the new
