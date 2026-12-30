@@ -84,6 +84,22 @@ size_t netbridge_poll(uint8_t *out, const long long now);
 bool netbridge_takeNext(struct dmrDataPacket *pkt);
 
 /**
+ * rtx thread: take another packet for the same radio, to be confirmed together
+ * with those taken. netbridge_txDone() then tells the end of all of them.
+ *
+ * @param pkt: filled, but for the source ID.
+ * @return true if the next one in the queue is for that radio.
+ */
+bool netbridge_takeMore(struct dmrDataPacket *pkt);
+
+/**
+ * rtx thread: give packets taken with netbridge_takeMore() back to the queue.
+ *
+ * @param count: packets that stay taken, from the first one, at least 1.
+ */
+void netbridge_keep(const size_t count);
+
+/**
  * rtx thread: take the next packet to send.
  *
  * @param pkt: filled, but for the source ID.

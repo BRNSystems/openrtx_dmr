@@ -15,6 +15,7 @@
 #include "protocols/M17/FastCodec.hpp"
 #include "protocols/M17/FastShaper.hpp"
 #include "protocols/M17/PacketArq.hpp"
+#include "protocols/M17/Bundle.hpp"
 #include "protocols/M17/SpeedControl.hpp"
 #include "protocols/M17/SmsPacket.hpp"
 #include "protocols/M17/Bert.hpp"
@@ -380,17 +381,20 @@ private:
     struct ArqLink {
         M17::ArqSender sender;
         M17::ArqReceiver receiver;
-        M17::Packet sent;       ///< Packet of the sender
-        M17::Packet received;   ///< Packet of the receiver
+        M17::LongPacket sent;     ///< Packet of the sender
+        M17::LongPacket received; ///< Packet of the receiver
         M17::PacketChunk chunk; ///< Frame received
         std::array<uint8_t, NET_PACK_MAX> packed; ///< Shorter IP packet
         M17::ArqInfo answer;    ///< Answer to send
         long long answerAt;     ///< When it goes out
+        long long unpackAt;     ///< When the next of a bundle is handed over
+        size_t unpackPos;       ///< Its place in the packet received
         M17::SpeedControl control; ///< Speeds of the setting Auto
         uint32_t dst;           ///< DMR ID the packet sent is for
         uint8_t speed;          ///< enum m17Speed of the packet sent
         uint8_t total;          ///< Its frames
         bool receiving;         ///< The transmission heard is confirmed
+        bool unpacking;         ///< The packet received is a bundle
     };
 
     /**
@@ -442,6 +446,27 @@ private:
      * @param result: 0 or a negative errno value.
      */
     void arqEnded(const uint8_t setting, const int result);
+
+    /**
+     * Put the packet to be confirmed in place, with more of the PC for the
+     * same radio.
+     */
+    void arqFill();
+
+    /**
+     * Hand the next packet of a bundle received over.
+     */
+    void arqUnpack();
+
+    /**
+     * Hand a received IP packet over to those who want it.
+     *
+     * @param protocol: kind of M17 packet it came as.
+     * @param data: data of that packet.
+     * @param len: its length.
+     */
+    void netReceived(const M17::PacketProtocol protocol, const uint8_t *data,
+                     const size_t len);
 
     /**
      * Begin a transmission of the kind in arqTx.
