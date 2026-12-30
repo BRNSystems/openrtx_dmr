@@ -22,7 +22,7 @@ this screen.
 | Breakout | left/right held; 5: serve | `game_breakout.h` |
 | Pong | up/down held; to 9 points | `game_pong.h` |
 | Blocks | left/right, 2 or 5: turn, 8: faster, 0: drop | `game_blocks.h` |
-| Snake | directions | `game_snake.h` |
+| Snake | directions | `game_snake.h`, by radio `game_duel.h` |
 | 2048 | directions | `game_2048.h` |
 | Mines | directions, 5: open, 0 or `*`: flag | `game_mines.h` |
 | Chess | directions, 5: pick and put; Esc puts back | `chess.h` |
@@ -85,9 +85,41 @@ Leaving the screen tells the other radio and ends all transmissions.
 - Chess, four in a row: each move is a message. Colours are drawn by lot.
 - Pong: each radio runs its own half. A message goes out only when the ball
   is hit or missed; the ball waits at the far side until the other's arrives.
-- The others are races: both get the same seed at the level Normal, and the
+- Snake: two snakes on one field after the same food, in rounds
+  (`core/game_duel.h`). See below.
+- Blocks: each has a field of its own; the rows one clears come up from below
+  on the other's. See below.
+- Breakout, 2048 and Mines are races: both get the same seed at the level Normal, and the
   scores are compared at the end. Mines cleared count 10000 less a second
   each, otherwise the open cells.
+
+### Snake with a radio (user, 2026-12-30)
+
+The own snake is green with a yellow head, the other one magenta with a white
+head. They start at opposite sides. A round:
+
+1. "Steer": the player steers the next 8 cells, 225 ms each. They show in
+   dark green; both snakes still stand. Without a key it goes straight on.
+2. "Wait": the radios exchange the ways, one after the other. The other's way
+   is not shown before the own one is fixed.
+3. "Run": both snakes run the 8 cells at the same time, 100 ms each.
+
+A snake dies at the edge, on itself and on the other snake; the one left wins.
+If both die at the same cell (head on, too) the one that ate more wins, else it
+is a draw. Only one food lies there; who reaches it first grows and gets the
+point. Both radios work out each round from the same rules, seed and ways, so
+they never disagree. The rounds are there because a packet takes about a
+second: steering against a snake seen that late would give two different games.
+
+### Blocks with a radio (user, 2026-12-30)
+
+As many rows as one clears come up from below on the other's field, grey and
+with one free column. They wait for the piece that falls there to land; a red
+bar at the left shows how many are coming. They can be cleared like others, and
+then go back. Rows cleared while a message is under way are sent together
+with the next. Who has no room left loses; if both were full before they
+heard of each other, the points decide. Esc does not stop this game, since the
+other's goes on.
 
 ### An example
 
@@ -115,7 +147,7 @@ a little on the first cell opened.
 
 ### Packets (`core/game_session.h`)
 
-Seven bytes of header (version, type and side, game number, sequence number,
+Seven bytes of header (version 2, type and side, game number, sequence number,
 acknowledgement), then up to 16 bytes. The host invites every 10 s, 12 times
 at most. One message at a time is under way; it is repeated after 5 to 8 s
 until acknowledged, 8 times at most, then the game ends with "No answer".
