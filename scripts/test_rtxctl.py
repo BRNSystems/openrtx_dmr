@@ -15,12 +15,16 @@ import binascii
 import contextlib
 import io
 import json
+import os
 import queue
 import struct
+import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
+import unittest.mock
 import zlib
 from pathlib import Path
 
@@ -115,6 +119,174 @@ class IpOverDmr(unittest.TestCase):
         self.assertEqual(rtxctl.ip_to_dmr_id(bytes(header)), 2308092)
         header[16] = 10
         self.assertIsNone(rtxctl.ip_to_dmr_id(bytes(header)))
+
+    OWN = 2308092
+
+    @staticmethod
+    def packet(dst, size=20):
+        header = bytearray(size)
+        header[0] = 0x45
+        header[16:20] = bytes([12]) + dst.to_bytes(3, "big")
+        return bytes(header)
+
+    @staticmethod
+    def bridge(link=None, **options):
+        return rtxctl.TunBridge(link, IpOverDmr.OWN, **options)
+
+    def test_only_radios_and_named_groups_are_sent_to(self):
+        bridge = self.bridge(groups=[91])
+        self.assertEqual(bridge.destination(self.packet(1234)), (1234, False))
+        self.assertEqual(bridge.destination(self.packet(91)), (91, True))
+        for dst in (0, self.OWN, 0xFFFFFF, 0xFFFFFE):
+            self.assertIsNone(bridge.destination(self.packet(dst)))
+        multicast = bytearray(self.packet(1))
+        multicast[16:20] = bytes([224, 0, 0, 251])
+        self.assertIsNone(bridge.destination(bytes(multicast)))
+        self.assertIsNone(bridge.destination(self.packet(1, 501)))
+        self.assertIsNone(bridge.destination(b"\x60" + bytes(39)))
+        self.assertIsNone(self.bridge(rx_only=True).destination(
+            self.packet(1234)))
+
+    def test_full_queue_drops(self):
+        bridge = self.bridge(size=2)
+        for _ in range(3):
+            bridge.queue_packet(self.packet(1234))
+        self.assertEqual((bridge.outgoing.qsize(), bridge.dropped), (2, 1))
+
+    def test_waits_for_a_quiet_channel(self):
+        link = FakeTunRadio([-60, -120, -60, -120, -120])
+        bridge = self.bridge(link)
+        bridge.queue_packet(self.packet(1234))
+        with unittest.mock.patch("rtxctl.time.sleep"):
+            bridge.send_next()
+        self.assertEqual(link.levels, [])
+        self.assertEqual(link.sent, [(1234, self.packet(1234), False)])
+
+    def test_busy_channel_drops_the_packet(self):
+        link = FakeTunRadio([-60])
+        bridge = self.bridge(link, wait=0.001)
+        bridge.queue_packet(self.packet(1234))
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            bridge.send_next()
+        self.assertEqual((link.sent, bridge.dropped), ([], 1))
+        self.assertIn("channel busy", err.getvalue())
+
+    def test_received_packets(self):
+        def event(src, dst, sap=rtxctl.SAP_IP, group=0):
+            return struct.pack("<IIBB", src, dst, sap, group) + b"ip"
+
+        bridge = self.bridge()
+        self.assertEqual(bridge.packet_of(event(5, self.OWN)), b"ip")
+        self.assertEqual(bridge.packet_of(event(5, 91, group=1)), b"ip")
+        self.assertIsNone(bridge.packet_of(event(5, 6)))
+        self.assertIsNone(bridge.packet_of(event(self.OWN, 91, group=1)))
+        self.assertIsNone(bridge.packet_of(event(5, self.OWN, sap=10)))
+
+
+class FakeTunRadio:
+    """Signal levels heard one after another, the last one staying."""
+
+    def __init__(self, levels):
+        self.levels = levels
+        self.level = 0
+        self.sent = []
+
+    def status(self):
+        if self.levels:
+            self.level = self.levels.pop(0)
+        return {"rssi": self.level, "squelch": -100}
+
+    def send_dmr_data(self, dst, data, sap, group):
+        self.sent.append((dst, data, group))
+
+
+class FakePeerLink:
+    """A radio whose peer answers every ping sent to it."""
+
+    def __init__(self):
+        self.events = queue.Queue()
+        self.sent = []
+
+    def status(self):
+        return {"dmr_id": IpOverDmr.OWN, "rssi": -120, "squelch": -100}
+
+    def set_events(self, mask):
+        pass
+
+    def send_dmr_data(self, dst, data, sap, group):
+        self.sent.append((dst, len(data), group))
+        header = (data[0] & 0x0F) * 4
+        if data[9] != 1 or data[header] != 8:
+            return  # No ICMP echo request
+        reply = bytearray(data)
+        reply[12:16], reply[16:20] = data[16:20], data[12:16]
+        reply[header] = 0
+        checksum = int.from_bytes(data[header + 2:header + 4], "big") + 0x0800
+        checksum = (checksum & 0xFFFF) + (checksum >> 16)
+        reply[header + 2:header + 4] = checksum.to_bytes(2, "big")
+        self.events.put(rtxctl.Event(
+            rtxctl.EVT_DMR_DATA,
+            struct.pack("<IIBB", dst, IpOverDmr.OWN, sap, 0) + reply))
+
+
+def tun_ping_child():
+    """Ping through a real TUN interface; runs in its own network namespace
+    and prints the outcome as JSON."""
+    link = FakePeerLink()
+    args = argparse.Namespace(name="dmr0", queue=8, group=[], rx_only=False,
+                              wait=5)
+    threading.Thread(target=rtxctl.cmd_tun, args=(link, args),
+                     daemon=True).start()
+    state = Path("/sys/class/net/dmr0/operstate")
+    end = time.monotonic() + 5
+    while not state.exists() or state.read_text().strip() == "down":
+        if time.monotonic() > end:
+            break
+        time.sleep(0.05)
+
+    def ping(*options):
+        return subprocess.run(["ping", "-c", "1", "-W", "3", *options],
+                              stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL).returncode
+
+    small = ping("12.0.4.210")
+    full = ping("-s", str(rtxctl.DMR_DATA_MTU - 28), "12.0.4.210")
+    broadcast = ping("-b", "12.255.255.255")
+    print(json.dumps({"small": small, "full": full, "broadcast": broadcast,
+                      "sent": link.sent}))
+    sys.stdout.flush()
+    os._exit(0)
+
+
+class TunDriver(unittest.TestCase):
+    """The kernel's TUN driver, without root: in a user namespace."""
+
+    def test_ping(self):
+        namespace = ["unshare", "-rn"]
+        try:
+            subprocess.run([*namespace, "test", "-w", "/dev/net/tun"],
+                           check=True, capture_output=True)
+            subprocess.run(["ping", "-V"], check=True, capture_output=True)
+            subprocess.run(["ip", "-V"], check=True, capture_output=True)
+        except (OSError, subprocess.CalledProcessError):
+            self.skipTest("no user namespace, TUN device, ping or ip")
+        out = subprocess.run(
+            [*namespace, sys.executable, __file__, "--tun-ping-child"],
+            capture_output=True, text=True, timeout=30)
+        self.assertTrue(out.stdout, out.stderr)
+        result = json.loads(out.stdout)
+        self.assertEqual((result["small"], result["full"]), (0, 0))
+        self.assertNotEqual(result["broadcast"], 0)
+        self.assertEqual(result["sent"],
+                         [[1234, 84, False],
+                          [1234, rtxctl.DMR_DATA_MTU, False]])
+
+    def test_old_firmware_is_refused(self):
+        link = FakePeerLink()
+        link.status = lambda: {"dmr_id": 5, "rssi": -120}
+        args = argparse.Namespace(rx_only=False, wait=10)
+        with self.assertRaisesRegex(rtxctl.LinkError, "squelch"):
+            rtxctl.cmd_tun(link, args)
 
 
 class FakeNorRadio:
@@ -1792,5 +1964,8 @@ class ConfigSet(unittest.TestCase):
         out = rtxctl.config_set_line(self.TEXT, "pocsag_text", '"A B"')
         self.assertIn('pocsag_text = "A B" ; text', out)
 
+
 if __name__ == "__main__":
+    if "--tun-ping-child" in sys.argv:
+        tun_ping_child()
     unittest.main()
