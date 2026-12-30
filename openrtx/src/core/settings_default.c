@@ -222,6 +222,7 @@ const settings_t default_settings =
     .selcallStd = 0,                    // No 5-tone ID (SELCALL_OFF)
     .selcallWhen = 0,                   // 5-tone ID at PTT press
     .selcallRx = 0,                     // 5-tone IDs of callers not shown
+    .fmDataId = 0,                      // No MDC1200 or FleetSync IDs
     .toneSearchKind = 0,                // Tone search: CTCSS, then DCS
     .pin = "",                          // No power-on PIN
     .blackout = 0,                      // LEDs as usual (BLACKOUT_OFF)

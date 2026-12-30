@@ -14,6 +14,7 @@
 #include "core/audio_loop.h"
 #include "core/audio_path.h"
 #include "core/fm_rxid.h"
+#include "protocols/data/mdc1200.h"
 
 /* Audio loop and paths, simulated */
 
@@ -23,6 +24,7 @@ static bool otherUser; // The recorder or the USB sound card has it
 static bool pathDenied;
 static int openPaths;
 static int requests;
+static uint8_t dataId; // The setting
 
 void audioLoop_setListener(audioLoopTap fn)
 {
@@ -83,6 +85,7 @@ struct Receiver {
         listener = nullptr;
         running = otherUser = pathDenied = false;
         openPaths = requests = 0;
+        dataId = FM_DATA_ID_OFF;
     }
 
     ~Receiver()
@@ -104,7 +107,7 @@ struct Receiver {
             }
             if ((running || otherUser) && (listener != nullptr))
                 listener(block.data(), block.size());
-            fmRxId_update(SELCALL_CCIR, signal, now);
+            fmRxId_update(SELCALL_CCIR, dataId, signal, now);
             now += 20;
         }
     }
@@ -119,7 +122,7 @@ struct Receiver {
 
     std::string id()
     {
-        char text[SELCALL_DIGITS + 1];
+        char text[FM_RXID_BYTES];
         fmRxId_get(text);
         return text;
     }
@@ -203,16 +206,54 @@ TEST_CASE("FM caller ID without audio tries again, not all the time",
 TEST_CASE("FM caller ID off takes nothing", "[fm][selcall]")
 {
     Receiver rx;
-    fmRxId_update(SELCALL_OFF, true, 0);
-    fmRxId_update(SELCALL_COUNT, true, 100);
+    fmRxId_update(SELCALL_OFF, dataId, true, 0);
+    fmRxId_update(SELCALL_COUNT, dataId, true, 100);
     REQUIRE(requests == 0);
     REQUIRE(listener == nullptr);
 
     // Another standard starts again
-    fmRxId_update(SELCALL_CCIR, true, 200);
+    fmRxId_update(SELCALL_CCIR, dataId, true, 200);
     REQUIRE(running);
-    fmRxId_update(SELCALL_ZVEI1, true, 220);
+    fmRxId_update(SELCALL_ZVEI1, dataId, true, 220);
     REQUIRE(running);
     REQUIRE(openPaths == 1);
     REQUIRE(requests == 2);
+}
+
+TEST_CASE("FM caller ID sent as data", "[fm][msk]")
+{
+    Receiver rx;
+    dataId = FM_DATA_ID_BOTH;
+    rx.tone(0.0, 100, false);
+
+    // MDC1200 0A1F, a bit of 1800 Hz where the bits change
+    uint8_t bits[8 + MDC1200_BYTES] = { 0x55, 0x55, 0x55, 0x07,
+                                        0x09, 0x2A, 0x44, 0x6F };
+    const struct mdc1200Packet packet = { 0x0A1F, MDC1200_OP_PTT_ID, 0x80 };
+    mdc1200_encode(&packet, bits + 8);
+    std::vector<int16_t> audio(500);
+    double phase = 0.0;
+    for (size_t i = 0; (i * 3) < (sizeof(bits) * 8 * 20); i++) {
+        const size_t n = (i * 3) / 20;
+        const bool bit = ((bits[n / 8] << (n % 8)) & 0x80) != 0;
+        const bool before =
+            (n > 0) && (((bits[(n - 1) / 8] << ((n - 1) % 8)) & 0x80) != 0);
+        phase += 2.0 * M_PI * ((bit != before) ? 1800.0 : 1200.0) / 8000.0;
+        audio.push_back(8000.0 * std::sin(phase));
+    }
+    audio.resize(((audio.size() / 160) + 2) * 160);
+    for (size_t i = 0; i < audio.size(); i += 160)
+        listener(audio.data() + i, 160);
+    rx.tone(0.0, 20);
+    REQUIRE(rx.id() == "0A1F");
+
+    // 5 tones are heard at the same time
+    rx.sendId("12345");
+    REQUIRE(rx.id() == "12345");
+
+    // Data alone keeps the audio open
+    fmRxId_update(SELCALL_OFF, FM_DATA_ID_MDC1200, true, rx.now);
+    REQUIRE(running);
+    fmRxId_update(SELCALL_OFF, FM_DATA_ID_OFF, true, rx.now);
+    REQUIRE_FALSE(running);
 }

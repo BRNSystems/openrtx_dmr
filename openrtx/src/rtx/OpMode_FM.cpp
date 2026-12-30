@@ -234,8 +234,8 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
 
 #ifdef CONFIG_SELCALL
         fmRxId_update(status->selcallRx ? status->selcallStd : SELCALL_OFF,
-                      rfSqlOpen, (uint32_t) getTick());
-        fmRxId_get(status->selcallRxId);
+                      status->fmDataId, rfSqlOpen, (uint32_t) getTick());
+        fmRxId_get(status->fmRxId);
 #endif
     }
     else if((status->opStatus == OFF) && enterRx)

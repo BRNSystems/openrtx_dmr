@@ -1977,6 +1977,12 @@ fm_rxid_test = executable('fm_rxid_test',
                           sources : ['openrtx/src/core/selcall.c',
                                      'openrtx/src/core/SelcallDecoder.cpp',
                                      'openrtx/src/core/fm_rxid.cpp',
+                                     'openrtx/src/core/crc.c',
+                                     'openrtx/src/protocols/data/MskDemodulator.cpp',
+                                     'openrtx/src/protocols/data/MskFrameSync.cpp',
+                                     'openrtx/src/protocols/data/MskIdDecoder.cpp',
+                                     'openrtx/src/protocols/data/mdc1200.c',
+                                     'openrtx/src/protocols/data/fleetsync.c',
                                      'tests/unit/fm_rxid.cpp'],
                           kwargs  : unit_test_opts)
 

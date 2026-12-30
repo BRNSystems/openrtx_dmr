@@ -15,44 +15,54 @@
 #include "core/audio_loop.h"
 #include "core/audio_path.h"
 #include "core/audio_rate.h"
+#include "protocols/data/MskIdDecoder.hpp"
+
+static_assert(MskIdDecoder::ID_BYTES <= FM_RXID_BYTES, "ID too long");
 
 #define RETRY_MS 2000 ///< Time between two tries to get the audio.
 
 /*
- * The decoder and heardId are shared with the audio loop thread, under
+ * The decoders and heardId are shared with the audio loop thread, under
  * mutex; the rest is of the rtx thread.
  */
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
-static std::unique_ptr<SelcallDecoder> decoder;
-static char heardId[SELCALL_DIGITS + 1];
+static std::unique_ptr<SelcallDecoder> toneDecoder;
+static std::unique_ptr<MskIdDecoder> dataDecoder;
+static char heardId[FM_RXID_BYTES];
 
-static char shownId[SELCALL_DIGITS + 1];
-static uint8_t running = SELCALL_OFF; ///< Standard of the decoder.
+static char shownId[FM_RXID_BYTES];
+static uint8_t runningTones = SELCALL_OFF;   ///< Standard of the decoder.
+static uint8_t runningData = FM_DATA_ID_OFF; ///< IDs of the other decoder.
 static pathId path = -1;
-static uint32_t openedAt;             ///< Last try to get the audio.
-static uint32_t signalAt;             ///< Last signal, or ID.
-static bool tried;                    ///< openedAt is valid.
+static uint32_t openedAt;                    ///< Last try to get the audio.
+static uint32_t signalAt;                    ///< Last signal, or ID.
+static bool tried;                           ///< openedAt is valid.
+
+/*
+ * Samples at 8 kHz to the decoders that are on, under mutex.
+ */
+static void decode(const int16_t *samples, const size_t count)
+{
+    if ((toneDecoder != nullptr) && toneDecoder->update(samples, count))
+        strncpy(heardId, toneDecoder->id(), sizeof(heardId) - 1);
+    if ((dataDecoder != nullptr) && dataDecoder->update(samples, count))
+        strncpy(heardId, dataDecoder->id(), sizeof(heardId) - 1);
+}
 
 /*
  * A block of received audio, from the thread of the audio loop. At 16 kHz
- * two samples make one; the tones are far below the images.
+ * two samples make one; the IDs are far below the images.
  */
 static void listen(const int16_t *samples, size_t count)
 {
     pthread_mutex_lock(&mutex);
-    if (decoder != nullptr) {
-        bool found = false;
-        if (count > AUDIO_LOOP_SAMPLES) {
-            for (size_t i = 0; (i + 1) < count; i += 2) {
-                const int16_t sample = (samples[i] + samples[i + 1]) / 2;
-                found |= decoder->update(&sample, 1);
-            }
-        } else {
-            found = decoder->update(samples, count);
+    if (count > AUDIO_LOOP_SAMPLES) {
+        for (size_t i = 0; (i + 1) < count; i += 2) {
+            const int16_t sample = (samples[i] + samples[i + 1]) / 2;
+            decode(&sample, 1);
         }
-
-        if (found)
-            memcpy(heardId, decoder->id(), sizeof(heardId));
+    } else {
+        decode(samples, count);
     }
     pthread_mutex_unlock(&mutex);
 }
@@ -89,30 +99,43 @@ static void openAudio(const uint32_t now)
         closeAudio();
 }
 
-static void start(const uint8_t standard)
+static bool isRunning(void)
 {
-    pthread_mutex_lock(&mutex);
-    decoder.reset(new (std::nothrow) SelcallDecoder(standard));
-    const bool ok = (decoder != nullptr);
-    pthread_mutex_unlock(&mutex);
-
-    if (ok) {
-        running = standard;
-        audioLoop_setListener(listen);
-    }
+    return (runningTones != SELCALL_OFF) || (runningData != FM_DATA_ID_OFF);
 }
 
-void fmRxId_update(const uint8_t standard, const bool signal,
-                   const uint32_t now)
+/*
+ * Without memory for a decoder it is as if switched off, until the settings
+ * or the mode change.
+ */
+static void start(const uint8_t standard, const uint8_t dataId)
 {
-    if (standard != running)
+    pthread_mutex_lock(&mutex);
+    if (standard != SELCALL_OFF)
+        toneDecoder.reset(new (std::nothrow) SelcallDecoder(standard));
+    if (dataId != FM_DATA_ID_OFF)
+        dataDecoder.reset(new (std::nothrow) MskIdDecoder(
+            dataId != FM_DATA_ID_FLEETSYNC, dataId != FM_DATA_ID_MDC1200));
+    pthread_mutex_unlock(&mutex);
+
+    runningTones = standard;
+    runningData = dataId;
+    audioLoop_setListener(listen);
+}
+
+void fmRxId_update(const uint8_t standard, const uint8_t dataId,
+                   const bool signal, const uint32_t now)
+{
+    uint8_t tones = SELCALL_OFF;
+    if (standard < SELCALL_COUNT)
+        tones = standard;
+
+    if ((tones != runningTones) || (dataId != runningData))
         fmRxId_stop();
-    if ((standard == SELCALL_OFF) || (standard >= SELCALL_COUNT))
+    if ((tones == SELCALL_OFF) && (dataId == FM_DATA_ID_OFF))
         return;
-    if (running == SELCALL_OFF)
-        start(standard);
-    if (running == SELCALL_OFF)
-        return;
+    if (!isRunning())
+        start(tones, dataId);
 
     if ((path >= 0) && !audioLoop_running(AUDIO_LOOP_FM_RX))
         closeAudio();
@@ -137,23 +160,25 @@ void fmRxId_update(const uint8_t standard, const bool signal,
 
 void fmRxId_stop(void)
 {
-    if (running == SELCALL_OFF)
+    if (!isRunning())
         return;
 
     audioLoop_setListener(NULL);
     closeAudio();
 
     pthread_mutex_lock(&mutex);
-    decoder.reset();
+    toneDecoder.reset();
+    dataDecoder.reset();
     heardId[0] = '\0';
     pthread_mutex_unlock(&mutex);
 
     shownId[0] = '\0';
-    running = SELCALL_OFF;
+    runningTones = SELCALL_OFF;
+    runningData = FM_DATA_ID_OFF;
     tried = false;
 }
 
-void fmRxId_get(char id[SELCALL_DIGITS + 1])
+void fmRxId_get(char id[FM_RXID_BYTES])
 {
     memcpy(id, shownId, sizeof(shownId));
 }
