@@ -1938,6 +1938,11 @@ netcard_test = executable('netcard_test',
                                      'tests/unit/netcard.cpp'],
                           kwargs  : unit_test_opts)
 
+dmr_udp_test = executable('dmr_udp_test',
+                          sources : ['openrtx/src/protocols/data/dmr_udp.c',
+                                     'tests/unit/dmr_udp.cpp'],
+                          kwargs  : unit_test_opts)
+
 netbridge_test = executable('netbridge_test',
                             sources : ['openrtx/src/core/netcard.c',
                                        'openrtx/src/core/netbridge.c',
@@ -2298,6 +2303,7 @@ test('MTP Test', mtp_test)
 test('NCM Test', ncm_test)
 test('Network Card Test', netcard_test)
 test('Network Bridge Test', netbridge_test)
+test('DMR UDP headers', dmr_udp_test)
 test('Settings Table Test', settings_table_test)
 test('Theme Test', theme_test)
 test('Audio Rate Test', audio_rate_test)

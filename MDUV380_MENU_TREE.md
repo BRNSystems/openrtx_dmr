@@ -555,6 +555,6 @@ Deleting a contact leaves the channels that use it pointing at the empty slot.
 
 Alias TX, Call alert ack, Radio check reply, Emergency (Off|Alarm|
 Alarm+calls), CC finder, Data ack, USB net TX (Off|On|
-Confirmed); all off by default. F1 short/long (Settings >
+Confirmed), UDP compress (Off|Auto|All); all off by default. F1 short/long (Settings >
 Accessibility) can be Call alert, Radio check or Emergency
 (docs/specs/dmr-extras.md).

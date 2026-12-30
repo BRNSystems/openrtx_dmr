@@ -810,6 +810,13 @@ static const struct settingHelp help[SETTING_COUNT] = {
                              "repeated until the other radio answers. Off by "
                              "default.",
                              "Off|On|Confirmed"),
+    [SETTING_DMR_UDP_COMPRESS] = H(DX "UDP compress",
+                                   "Shorter headers for the UDP packets a PC "
+                                   "sends to other radios, one or two bursts "
+                                   "less each. Auto leaves the ports of text "
+                                   "and location services alone. The other "
+                                   "radio has to know them. Off by default.",
+                                   "Off|Auto|All"),
     [SETTING_DMR_EMERGENCY] = H(DX "Emergency",
                                 "What the Emergency key action (Settings > "
                                 "Accessibility > F1) sends: the alarm, "

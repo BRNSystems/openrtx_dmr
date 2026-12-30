@@ -845,6 +845,8 @@ int OpMode_DMR::dataNext(const rtxStatus_t *const status)
                && takePcTx(data, &raw)) {
         data->next = DATA_TX_HOST;
         pkt->src = status->dmrOwnId;
+        if (raw == false)
+            dmrUdp_compress(pkt, status->dmrUdpCompress);
     } else if (xfer_takeTx(pkt)) {
         data->next = DATA_TX_XFER;
         pkt->src = status->dmrOwnId;
@@ -891,6 +893,9 @@ void OpMode_DMR::packetReceived(rtxStatus_t *const status)
         if (repeat)
             return;
     }
+
+    // The rest of the firmware and the PC know full headers only
+    dmrUdp_expand(&data->pkt);
 
     // The PC gets every packet of the channel, and filters them itself
     hostlink_dmrRx(&data->pkt);

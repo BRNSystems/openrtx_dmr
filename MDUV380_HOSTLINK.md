@@ -933,6 +933,8 @@ within 25 ms; read STATUS or wait for the SCAN event to see the result.
 | 0x4E | KISS | KISS START | a received AX.25 UI frame as KISS port 0 carries it (no flags, no FCS); 2 queued, then dropped and counted |
 
 - MESSAGE covers every messenger transport, not only DMR.
+- DMR_DATA gives packets with compressed UDP headers (SAP 3) with full ones,
+  as SAP 4.
 - DMR_DATA forwards every packet received on the timeslot and colour code;
   the PC filters by destination.
 - Queues are short (2 packets, 24 spy frames, 4 audio frames); overflow drops.
@@ -1160,8 +1162,8 @@ Known limits:
 - DMR2 has no FEC on the Codec2 bits: less range than DMR.
 - BrandMeister: routing should work (it ignores the FID); its AMBE features
   (Hoseline, cross-mode bridges) turn DMR2 into noise. Untested.
-- DMR messages: private only, uncompressed IPv4 (SAP 4); radios sending
-  UDP/IP header compression (SAP 3) are not decoded.
+- DMR messages: private only, sent with full IPv4 headers (SAP 4); compressed ones
+  (SAP 3) are read too.
 - Audio streaming only in DMR and DMR2: FM audio never reaches the MCU on a
   stock MD-UV3x0.
 - One program on the port at a time.

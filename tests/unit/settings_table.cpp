@@ -254,6 +254,7 @@ static const char *const NAMES[] = {
     "gps_survey",
     "dmr_data_ack",
     "usb_net_tx",
+    "dmr_udp_compress",
 };
 
 static bool isNumber(const struct settingInfo *info)
