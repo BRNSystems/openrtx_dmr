@@ -134,6 +134,36 @@ static bool rowFull(const struct blocks *game, const uint8_t row)
     return memchr(game->cells[row], 0, BLOCKS_COLUMNS) == NULL;
 }
 
+void blocks_raise(struct blocks *game, const uint8_t rows, const uint8_t hole)
+{
+    const uint16_t coming = game->coming + rows;
+
+    game->coming = (coming > BLOCKS_ROWS) ? BLOCKS_ROWS : coming;
+    game->hole = hole;
+}
+
+/*
+ * The rows of the other player push the ground up; true if it has no room.
+ */
+static bool pushUp(struct blocks *game)
+{
+    const uint8_t rows = game->coming;
+    const uint8_t stay = BLOCKS_ROWS - rows;
+    bool lost = false;
+
+    for (uint16_t i = 0; i < (rows * BLOCKS_COLUMNS); i++)
+        lost = lost
+            || (game->cells[i / BLOCKS_COLUMNS][i % BLOCKS_COLUMNS] != 0);
+
+    memmove(game->cells[0], game->cells[rows], stay * BLOCKS_COLUMNS);
+    for (uint8_t row = stay; row < BLOCKS_ROWS; row++) {
+        memset(game->cells[row], BLOCKS_RAISED, BLOCKS_COLUMNS);
+        game->cells[row][game->hole] = 0;
+    }
+    game->coming = 0;
+    return lost;
+}
+
 /*
  * The piece becomes part of the ground; full rows vanish.
  */
@@ -158,9 +188,13 @@ static void land(struct blocks *game)
     }
 
     game->lines += rows;
+    game->cleared += rows;
     game->score += 1 + (LINE_POINTS * rows * rows);
     game->level = game->start + (game->lines / LEVEL_LINES);
+
+    const bool lost = (game->coming > 0) && pushUp(game);
     newPiece(game);
+    game->over = game->over || lost;
 }
 
 static void fall(struct blocks *game)

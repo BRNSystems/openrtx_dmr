@@ -14,6 +14,7 @@
 #include "core/game_2048.h"
 #include "core/game_blocks.h"
 #include "core/game_breakout.h"
+#include "core/game_duel.h"
 #include "core/game_four.h"
 #include "core/game_mines.h"
 #include "core/game_player.h"
@@ -402,4 +403,200 @@ TEST_CASE("Computer player thinks on its thread", "[games]")
     REQUIRE(gamePlayer_four(&four, 0, 3) == 0);
     REQUIRE(waitPlayer() == GAME_PLAYER_DONE);
     REQUIRE(four_play(&four, gamePlayer_takeFour()));
+}
+
+/**
+ * Two radios with a duel, and messages that arrive at once.
+ */
+struct Duel {
+    struct duel games[2];
+
+    explicit Duel(uint32_t seed)
+    {
+        duel_init(&games[0], 0, seed);
+        duel_init(&games[1], 1, seed);
+    }
+
+    void step()
+    {
+        for (int i = 0; i < 2; i++) {
+            duel_step(&games[i]);
+            if (games[i].send) {
+                games[i].send = false;
+                REQUIRE(duel_receive(&games[1 - i], games[i].message,
+                                     DUEL_MESSAGE));
+            }
+        }
+    }
+
+    /// Until the snakes stand again, or the end.
+    void round()
+    {
+        const uint8_t now = games[0].round;
+        for (int i = 0; (i < 1000) && !(games[0].over && games[1].over)
+                        && ((games[0].round == now) || (games[1].round == now));
+             i++)
+            step();
+    }
+};
+
+TEST_CASE("Both radios see the same duel of snakes", "[games]")
+{
+    int wins[3] = {};
+    unsigned eaten = 0;
+
+    for (uint32_t seed = 1; seed <= 300; seed++) {
+        Duel duel(seed);
+        uint32_t random = seed * 77;
+        for (int i = 0; (i < 20000) && !duel.games[0].over; i++) {
+            // Now and then a turn, more often towards the food
+            for (struct duel &game : duel.games) {
+                const struct snake &own = game.snakes[game.own];
+                const int head = snake_cell(&own, own.length - 1);
+                const int dx = (game.food % SNAKE_COLUMNS)
+                             - (head % SNAKE_COLUMNS);
+                const int dy = (game.food / SNAKE_COLUMNS)
+                             - (head / SNAKE_COLUMNS);
+                if (game_random(&random, 12) == 0)
+                    duel_turn(&game, (dx > 0) - (dx < 0), 0);
+                else if (game_random(&random, 12) == 0)
+                    duel_turn(&game, 0, (dy < 0) ? -1 : 1);
+            }
+            duel.step();
+        }
+        duel.round();
+
+        CAPTURE(seed);
+        const struct duel &a = duel.games[0], &b = duel.games[1];
+        REQUIRE(a.over);
+        REQUIRE(b.over);
+        REQUIRE(a.winner == b.winner);
+        REQUIRE(a.food == b.food);
+        for (int i = 0; i < 2; i++) {
+            REQUIRE(a.snakes[i].length == b.snakes[i].length);
+            REQUIRE(a.snakes[i].score == b.snakes[i].score);
+            REQUIRE(a.snakes[i].length == (4 + a.snakes[i].score));
+            for (int k = 0; k < a.snakes[i].length; k++)
+                REQUIRE(snake_cell(&a.snakes[i], k)
+                        == snake_cell(&b.snakes[i], k));
+            eaten += a.snakes[i].score;
+        }
+        wins[a.winner]++;
+    }
+    // Neither side is better off
+    REQUIRE(wins[0] > 75);
+    REQUIRE(wins[1] > 75);
+    REQUIRE(eaten > 100);
+}
+
+/**
+ * Put a snake on cells, the head last.
+ */
+static void place(struct snake &snake, std::initializer_list<uint16_t> cells)
+{
+    snake.tail = 0;
+    snake.length = 0;
+    for (uint16_t cell : cells)
+        snake.body[snake.length++] = cell;
+}
+
+TEST_CASE("Snakes collide", "[games]")
+{
+    Duel duel(5);
+    const auto at = [](int column, int row) {
+        return (uint16_t)((row * SNAKE_COLUMNS) + column);
+    };
+    const auto set = [&](std::initializer_list<uint16_t> first,
+                         std::initializer_list<uint16_t> second,
+                         uint16_t food) {
+        for (struct duel &game : duel.games) {
+            place(game.snakes[0], first);
+            place(game.snakes[1], second);
+            game.food = food;
+        }
+        duel.round();
+        REQUIRE(duel.games[0].over);
+        REQUIRE(duel.games[1].winner == duel.games[0].winner);
+        return duel.games[0].winner;
+    };
+
+    SECTION("head on, with a cell between them")
+    REQUIRE(set({ at(3, 5), at(4, 5), at(5, 5) },
+                { at(9, 5), at(8, 5), at(7, 5) }, 0)
+            == DUEL_DRAW);
+    SECTION("head on, side by side")
+    REQUIRE(set({ at(3, 5), at(4, 5), at(5, 5) },
+                { at(8, 5), at(7, 5), at(6, 5) }, 0)
+            == DUEL_DRAW);
+    SECTION("into the side of the other")
+    REQUIRE(set({ at(3, 5), at(4, 5), at(5, 5) },
+                { at(6, 7), at(6, 6), at(6, 5), at(6, 4) }, 0)
+            == 1);
+    SECTION("the food between them decides")
+    {
+        // The second eats at once, then both meet
+        REQUIRE(set({ at(3, 5), at(4, 5), at(5, 5) },
+                    { at(11, 5), at(10, 5), at(9, 5) }, at(8, 5))
+                == 1);
+        REQUIRE(duel.games[0].snakes[1].score == 1);
+    }
+    SECTION("the wall")
+    REQUIRE(set({ at(15, 5), at(16, 5), at(17, 5) },
+                { at(16, 9), at(15, 9), at(14, 9) }, 0)
+            == 1);
+}
+
+TEST_CASE("Messages that do not fit a duel", "[games]")
+{
+    struct duel game;
+    duel_init(&game, 0, 1);
+    const uint8_t back[] = { 0, 0x00, 0x00 }; // The other goes left: right
+    const uint8_t late[] = { 1, 0xAA, 0xAA };
+    const uint8_t good[] = { 0, 0xAA, 0xAA };
+    REQUIRE_FALSE(duel_receive(&game, back, sizeof(back)));
+    REQUIRE_FALSE(duel_receive(&game, late, sizeof(late)));
+    REQUIRE_FALSE(duel_receive(&game, good, 2));
+    REQUIRE(duel_receive(&game, good, sizeof(good)));
+    REQUIRE_FALSE(duel_receive(&game, good, sizeof(good)));
+
+    // Straight back is no turn, two keys in a cell keep the last
+    duel_turn(&game, -1, 0);
+    REQUIRE(game.next == 0);
+    duel_turn(&game, 0, 1);
+    duel_turn(&game, 0, -1);
+    REQUIRE(game.next == 3);
+}
+
+TEST_CASE("Rows of the other player push the field up", "[games]")
+{
+    struct blocks game;
+    blocks_init(&game, 0, 3);
+    game.cells[BLOCKS_ROWS - 1][2] = 1;
+
+    blocks_raise(&game, 2, 4);
+    blocks_raise(&game, 1, 7);
+    REQUIRE(game.coming == 3);
+    // Not under the piece that falls
+    REQUIRE(game.cells[BLOCKS_ROWS - 1][0] == 0);
+    blocks_drop(&game);
+    REQUIRE(game.coming == 0);
+    REQUIRE_FALSE(game.over);
+    for (int row = BLOCKS_ROWS - 3; row < BLOCKS_ROWS; row++) {
+        for (int i = 0; i < BLOCKS_COLUMNS; i++)
+            REQUIRE(game.cells[row][i] == ((i == 7) ? 0 : BLOCKS_RAISED));
+    }
+    REQUIRE(game.cells[BLOCKS_ROWS - 4][2] == 1);
+
+    // A full row counts for the other
+    REQUIRE(game.cleared == 0);
+    memset(game.cells[BLOCKS_ROWS - 1], 1, BLOCKS_COLUMNS);
+    blocks_drop(&game);
+    REQUIRE(game.cleared == 1);
+    REQUIRE(game.lines == 1);
+
+    // Too many
+    blocks_raise(&game, 200, 0);
+    REQUIRE(game.coming == BLOCKS_ROWS);
+    blocks_drop(&game);
+    REQUIRE(game.over);
 }
