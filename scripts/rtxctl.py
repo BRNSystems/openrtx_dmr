@@ -1627,9 +1627,14 @@ def open_tun(name: str, own: int) -> int:
 
 
 def cmd_tun(link: Link, args) -> None:
-    own = link.status()["dmr_id"]
+    st = link.status()
+    own = st["dmr_id"]
     if own == 0:
         raise LinkError("set the radio's DMR ID first")
+    if "squelch" not in st and args.wait > 0 and not args.rx_only:
+        raise LinkError("this firmware does not report its squelch, so a "
+                        "busy channel cannot be told: update it, or use "
+                        "--rx-only or --wait 0")
 
     bridge = TunBridge(link, own, args.group, args.rx_only, args.wait,
                        args.queue)

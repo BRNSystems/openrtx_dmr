@@ -15,10 +15,13 @@ import binascii
 import contextlib
 import io
 import json
+import os
 import queue
 import struct
+import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import unittest.mock
@@ -195,6 +198,95 @@ class FakeTunRadio:
 
     def send_dmr_data(self, dst, data, sap, group):
         self.sent.append((dst, data, group))
+
+
+class FakePeerLink:
+    """A radio whose peer answers every ping sent to it."""
+
+    def __init__(self):
+        self.events = queue.Queue()
+        self.sent = []
+
+    def status(self):
+        return {"dmr_id": IpOverDmr.OWN, "rssi": -120, "squelch": -100}
+
+    def set_events(self, mask):
+        pass
+
+    def send_dmr_data(self, dst, data, sap, group):
+        self.sent.append((dst, len(data), group))
+        header = (data[0] & 0x0F) * 4
+        if data[9] != 1 or data[header] != 8:
+            return  # No ICMP echo request
+        reply = bytearray(data)
+        reply[12:16], reply[16:20] = data[16:20], data[12:16]
+        reply[header] = 0
+        checksum = int.from_bytes(data[header + 2:header + 4], "big") + 0x0800
+        checksum = (checksum & 0xFFFF) + (checksum >> 16)
+        reply[header + 2:header + 4] = checksum.to_bytes(2, "big")
+        self.events.put(rtxctl.Event(
+            rtxctl.EVT_DMR_DATA,
+            struct.pack("<IIBB", dst, IpOverDmr.OWN, sap, 0) + reply))
+
+
+def tun_ping_child():
+    """Ping through a real TUN interface; runs in its own network namespace
+    and prints the outcome as JSON."""
+    link = FakePeerLink()
+    args = argparse.Namespace(name="dmr0", queue=8, group=[], rx_only=False,
+                              wait=5)
+    threading.Thread(target=rtxctl.cmd_tun, args=(link, args),
+                     daemon=True).start()
+    state = Path("/sys/class/net/dmr0/operstate")
+    end = time.monotonic() + 5
+    while not state.exists() or state.read_text().strip() == "down":
+        if time.monotonic() > end:
+            break
+        time.sleep(0.05)
+
+    def ping(*options):
+        return subprocess.run(["ping", "-c", "1", "-W", "3", *options],
+                              stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL).returncode
+
+    small = ping("12.0.4.210")
+    full = ping("-s", str(rtxctl.DMR_DATA_MTU - 28), "12.0.4.210")
+    broadcast = ping("-b", "12.255.255.255")
+    print(json.dumps({"small": small, "full": full, "broadcast": broadcast,
+                      "sent": link.sent}))
+    sys.stdout.flush()
+    os._exit(0)
+
+
+class TunDriver(unittest.TestCase):
+    """The kernel's TUN driver, without root: in a user namespace."""
+
+    def test_ping(self):
+        namespace = ["unshare", "-rn"]
+        try:
+            subprocess.run([*namespace, "test", "-w", "/dev/net/tun"],
+                           check=True, capture_output=True)
+            subprocess.run(["ping", "-V"], check=True, capture_output=True)
+            subprocess.run(["ip", "-V"], check=True, capture_output=True)
+        except (OSError, subprocess.CalledProcessError):
+            self.skipTest("no user namespace, TUN device, ping or ip")
+        out = subprocess.run(
+            [*namespace, sys.executable, __file__, "--tun-ping-child"],
+            capture_output=True, text=True, timeout=30)
+        self.assertTrue(out.stdout, out.stderr)
+        result = json.loads(out.stdout)
+        self.assertEqual((result["small"], result["full"]), (0, 0))
+        self.assertNotEqual(result["broadcast"], 0)
+        self.assertEqual(result["sent"],
+                         [[1234, 84, False],
+                          [1234, rtxctl.DMR_DATA_MTU, False]])
+
+    def test_old_firmware_is_refused(self):
+        link = FakePeerLink()
+        link.status = lambda: {"dmr_id": 5, "rssi": -120}
+        args = argparse.Namespace(rx_only=False, wait=10)
+        with self.assertRaisesRegex(rtxctl.LinkError, "squelch"):
+            rtxctl.cmd_tun(link, args)
 
 
 class FakeNorRadio:
@@ -1872,5 +1964,8 @@ class ConfigSet(unittest.TestCase):
         out = rtxctl.config_set_line(self.TEXT, "pocsag_text", '"A B"')
         self.assertIn('pocsag_text = "A B" ; text', out)
 
+
 if __name__ == "__main__":
+    if "--tun-ping-child" in sys.argv:
+        tun_ping_child()
     unittest.main()
