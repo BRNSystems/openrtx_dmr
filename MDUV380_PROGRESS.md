@@ -45,8 +45,10 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   Then near-repeater, merged and flashed, be06f6e8: 14 targets OK, 145 tests
   OK, RT-4D 251888 of 251904 B (16 B left: the next change that adds to it
   needs room made first). The list is /gps/repeaters.csv, as the factory
-  codeplug has no position. Branch diag-page is built as step `diag`.
-  Next: merge diag-page, then satellite passes.
+  codeplug has no position. Then diag-page, merged and flashed, 50abc3dc:
+  14 targets OK, 145 tests; the Diagnostics page looked at on the radio. It
+  shows the host link thread with only 276 bytes of stack left (plan item 11).
+  Next: host link stack, then satellite passes.
 
 - **Saved 2026-12-30 (IP over M17, fast frames):** `mduv3x0p` at 7aabb2bc
   (merged: m17-ip, m17-fast), build_all: 14 targets OK, 138 tests OK, the new

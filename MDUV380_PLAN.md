@@ -10,7 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 2026-12-31: everything under Done is on the radio (be06f6e8).
+- flashed 2026-12-31: everything under Done is on the radio (50abc3dc).
   Tests waiting on the radio, USRP and equipment: MDUV380_TESTS.md.
   No branch waiting; single-threaded, no agents.
 - next: the Future list below, top to bottom
@@ -95,7 +95,8 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     3. everyday: automatic key lock and PTT lock (done, auto-key-lock),
        microphone VOX (done, mic-vox; levels to check on the radio);
        nearest repeater by GPS (done, near-repeater);
-       diagnostics page (built, branch diag-page); next: satellite passes
+       diagnostics page (done, diag-page, seen on the radio); next: satellite
+       passes
     4. radar view of APRS positions, voice mail for missed calls, remote
        status of an own radio, weather sensors, OOK record and replay
     5. parrot repeater (4a): approved
@@ -131,6 +132,9 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
       ended by a pause; a contact added twice after a failed save; short M17
       packet lost after a cut one; unused bits of the M17 voice link setup
       were not cleared
+    - found 2026-12-31 with the Diagnostics page: the host link thread had 276
+      of 4108 bytes of stack left after USB file transfers and a codeplug
+      import; find the deepest path and shorten it
     - left: reading through the rest of the tree (recorder, host link, MTP,
       selcall and MDC decoders, drivers)
 11b. forgotten items of the survey (`docs/feature-matrix.md` on `mduv3x0p`,

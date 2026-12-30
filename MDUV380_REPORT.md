@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # MD-UV390 Plus 10 W: what is done and what remains
 
-State of 2026-12-31, `mduv3x0p` at be06f6e8, which the radio
+State of 2026-12-31, `mduv3x0p` at 50abc3dc, which the radio
 runs. Details of each item are in
 `MDUV380_PLAN.md`, the checks to run in `MDUV380_TESTS.md`.
 
@@ -20,7 +20,7 @@ runs. Details of each item are in
 - **Most of what transmits, and most of what decodes a signal, has not been
   tried on the air.** Tests on the PC cannot replace that. It needs the USRP
   or a second radio.
-- Nothing has been pushed since 2026-12-25: 404 commits exist only on this PC.
+- Nothing has been pushed since 2026-12-25: 407 commits exist only on this PC.
 
 ## Memory left on the radio
 
@@ -105,7 +105,7 @@ watchdog.
 ### To build, in this order
 
 1. What you approved on 2026-12-30: (done: compression, one file to
-   many radios, automatic key lock, microphone VOX, nearest repeater) diagnostics page, satellites; APRS radar,
+   many radios, automatic key lock, microphone VOX, nearest repeater, diagnostics page) satellites; APRS radar,
    voice mail, remote status, weather sensors, OOK record and replay; parrot
    repeater; message encryption, with a switch in the settings. The last two
    are off by default.
@@ -114,7 +114,7 @@ watchdog.
 3. Items of the feature survey that were left out of the plan until now (item
    11b there): squelch and step on the F1 key, APRS message
    acknowledgements and a beacon frequency, frequency trim, a
-   diagnostics page, average level per over, APRS radar and satellite sky plot,
+   average level per over, APRS radar and satellite sky plot,
    nearest DMR repeater by GPS, OOK recording, and others.
 4. Later, no order: MMDVM hotspot, scrambler, QR code, audio spectrum,
    satellites, ALL mode, NXDN, P25, D-STAR, soft-modem RX filters, qdmr support.
@@ -162,7 +162,7 @@ Small pieces left out so far:
    If so, the gain is encoded wrongly and I fix it.
 3. Are other message screens still cluttered, such as the list of 13 modes
    after New Message?
-4. Push of the 404 commits, when you want it. Before any pull request you have
+4. Push of the 407 commits, when you want it. Before any pull request you have
    to sign off the commits yourself.
 
 ### Tidying up
