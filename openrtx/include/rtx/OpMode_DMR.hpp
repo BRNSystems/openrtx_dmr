@@ -137,9 +137,28 @@ private:
     void dataSend(rtxStatus_t *const status);
 
     /**
+     * Confirmed data: take the responses heard, and queue our answer to a
+     * packet just received.
+     */
+    void confirmedState(rtxStatus_t *const status);
+
+    /**
+     * Copy the bursts being sent to the host link spy.
+     */
+    void spyBursts(const rtxStatus_t *const status);
+
+    /**
+     * Build the bursts of our answer, or of the next try of a confirmed
+     * packet.
+     *
+     * @return as dataNext().
+     */
+    int confirmedNext(const rtxStatus_t *const status);
+
+    /**
      * Build the bursts of the next packet to send.
      *
-     * @return the number of bursts, 0 if nothing is waiting, or a negative
+     * @return 1 when they are ready, 0 if nothing is waiting, or a negative
      * errno value.
      */
     int dataNext(const rtxStatus_t *const status);

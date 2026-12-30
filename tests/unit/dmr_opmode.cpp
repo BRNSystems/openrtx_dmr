@@ -1,0 +1,593 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+/*
+ * Confirmed data through the DMR operating mode, with a link layer that
+ * hands its bursts to the test, and another radio made of dmr_data alone.
+ */
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cerrno>
+#include <cstring>
+#include <deque>
+#include <vector>
+
+#include "core/dmr_codec.h"
+#include "core/hostlink.h"
+#include "core/recorder.h"
+#include "core/state.h"
+#include "core/xfer.h"
+#include "interfaces/dmr.h"
+#include "interfaces/platform.h"
+#include "interfaces/radio.h"
+#include "protocols/data/dmr_arq.h"
+#include "protocols/data/sms_history.h"
+#include "rtx/OpMode_DMR.hpp"
+
+static constexpr uint32_t OWN_ID = 2308092;
+static constexpr uint32_t PEER_ID = 2308094;
+static constexpr long long BURST_MS = 60;
+static constexpr long long UPDATE_MS = 5;
+
+struct Transmission {
+    std::vector<uint8_t> bytes;
+    uint8_t blocks;
+    uint8_t rate;
+    bool terminator;
+    long long start;
+};
+
+state_t state;
+extern "C" const struct vocoder_ops ambe_ops = {};
+
+static long long tick;
+static long long txEnd;
+static bool repeaterSilent;
+static std::deque<struct dmrDataBlock> rxBlocks;
+static std::vector<Transmission> sent;
+static bool hostPending;
+static struct dmrDataPacket hostPacket;
+static std::vector<int> hostResults;
+static std::vector<struct dmrDataPacket> hostReceived;
+
+// Link layer
+int dmr_enable()
+{
+    return 0;
+}
+void dmr_disable()
+{
+}
+void dmr_configure(const struct dmrConfig *)
+{
+}
+void dmr_startTx()
+{
+}
+void dmr_stopTx()
+{
+    txEnd = tick;
+}
+bool dmr_txActive()
+{
+    return tick < txEnd;
+}
+bool dmr_txFailed()
+{
+    return repeaterSilent;
+}
+enum dmrRadioState dmr_radioState()
+{
+    return dmr_txActive() ? DMR_RADIO_TX : DMR_RADIO_RX;
+}
+void dmr_armPa(const bool)
+{
+}
+int dmr_popRxFrame(uint8_t *)
+{
+    return -EAGAIN;
+}
+int dmr_pushTxFrame(const uint8_t *)
+{
+    return -EAGAIN;
+}
+int dmr_sendData(const struct dmrDataBursts *bursts)
+{
+    if (dmr_txActive())
+        return -EBUSY;
+
+    size_t count = 1 + bursts->blocks + (bursts->terminator ? 1 : 0);
+    size_t len = DMR_DATA_BLOCK_BYTES
+               + (bursts->blocks * dmr_blockBytes(bursts->rate))
+               + (bursts->terminator ? DMR_DATA_BLOCK_BYTES : 0);
+    Transmission tx;
+    tx.bytes.assign(bursts->bytes, bursts->bytes + len);
+    tx.blocks = bursts->blocks;
+    tx.rate = bursts->rate;
+    tx.terminator = bursts->terminator;
+    tx.start = tick;
+    sent.push_back(tx);
+    txEnd = tick + (count * BURST_MS);
+    return 0;
+}
+int dmr_popRxData(struct dmrDataBlock *block)
+{
+    if (rxBlocks.empty())
+        return -EAGAIN;
+    *block = rxBlocks.front();
+    rxBlocks.pop_front();
+    return 0;
+}
+int dmr_sendCsbk(const uint8_t *)
+{
+    return 0;
+}
+void dmr_setTxExtras(const uint8_t (*)[DMR_LC_ALIAS_BYTES], const size_t,
+                     const bool)
+{
+}
+int dmr_popRxAlias(uint8_t *)
+{
+    return -EAGAIN;
+}
+void dmr_getCallInfo(struct dmrCallInfo *info)
+{
+    memset(info, 0x00, sizeof(*info));
+}
+
+// Vocoder, recorder and audio: no voice here
+int dmrCodec_init(const struct vocoder_ops *)
+{
+    return 0;
+}
+void dmrCodec_terminate()
+{
+}
+int dmrCodec_startEncode(const pathId)
+{
+    return -EIO;
+}
+int dmrCodec_startDecode(const pathId)
+{
+    return -EIO;
+}
+void dmrCodec_stop(void)
+{
+}
+bool dmrCodec_running()
+{
+    return false;
+}
+int dmrCodec_popFrame(uint8_t *)
+{
+    return -EAGAIN;
+}
+int dmrCodec_pushFrame(const uint8_t *)
+{
+    return -EAGAIN;
+}
+size_t dmrCodec_queued()
+{
+    return 0;
+}
+void recorder_frame(const struct recCall *, const uint8_t *)
+{
+}
+bool recorder_sending()
+{
+    return false;
+}
+int recorder_txPeek(uint8_t *, const size_t)
+{
+    return -EAGAIN;
+}
+void recorder_txDrop()
+{
+}
+pathId audioPath_request(enum AudioSource, enum AudioSink, enum AudioPriority)
+{
+    return 1;
+}
+void audioPath_release(pathId)
+{
+}
+enum PathStatus audioPath_getStatus(const pathId)
+{
+    return PATH_CLOSED;
+}
+
+// Radio and platform
+void radio_enableRx()
+{
+}
+void radio_enableTx()
+{
+}
+void radio_disableRtx()
+{
+}
+void rtx_ledOn(const led_t)
+{
+}
+void rtx_ledOff(const led_t)
+{
+}
+bool platform_getPttStatus()
+{
+    return false;
+}
+void sleepFor(unsigned int, unsigned int)
+{
+}
+long long getTick()
+{
+    return tick;
+}
+
+// Host link, transfers and messages
+bool hostlink_ptt()
+{
+    return false;
+}
+bool hostlink_spyEnabled()
+{
+    return false;
+}
+void hostlink_spy(const struct hostlinkSpy *)
+{
+}
+bool hostlink_takeDmrTx(struct dmrDataPacket *pkt, bool *raw)
+{
+    if (hostPending == false)
+        return false;
+    *pkt = hostPacket;
+    *raw = false;
+    hostPending = false;
+    return true;
+}
+void hostlink_dmrTxDone(const int result)
+{
+    hostResults.push_back(result);
+}
+void hostlink_dmrRx(const struct dmrDataPacket *pkt)
+{
+    hostReceived.push_back(*pkt);
+}
+void xfer_rxPacket(const struct dmrDataPacket *, const uint32_t)
+{
+}
+bool xfer_takeTx(struct dmrDataPacket *)
+{
+    return false;
+}
+void xfer_txFailed(const int)
+{
+}
+uint8_t sms_history_dmrTransport(const uint8_t)
+{
+    return SMS_TRANSPORT_DMR;
+}
+
+/**
+ * The radio under test, on a simplex channel, and what it hears.
+ */
+struct Radio {
+    OpMode_DMR mode;
+    rtxStatus_t status = {};
+
+    Radio()
+    {
+        tick = 100000;
+        txEnd = 0;
+        repeaterSilent = false;
+        rxBlocks.clear();
+        sent.clear();
+        hostPending = false;
+        hostResults.clear();
+        hostReceived.clear();
+        status.opStatus = OFF;
+        status.rxFrequency = 433500000;
+        status.txFrequency = 433500000;
+        status.dmrOwnId = OWN_ID;
+        mode.enable();
+    }
+
+    void run(const long long ms)
+    {
+        for (long long end = tick + ms; tick < end; tick += UPDATE_MS)
+            mode.update(&status, false);
+    }
+
+    /// Hear a transmission of the other radio, without some of its blocks.
+    void hear(const uint8_t *bursts, const int blocks, const uint8_t rate,
+              const uint64_t lost = 0)
+    {
+        struct dmrDataBlock block = {};
+        const uint8_t *pos = bursts + DMR_DATA_BLOCK_BYTES;
+
+        block.type = DMR_DATA_HEADER;
+        memcpy(block.data, bursts, DMR_DATA_BLOCK_BYTES);
+        rxBlocks.push_back(block);
+        run(BURST_MS);
+
+        for (int i = 0; i < blocks; i++) {
+            block.type = rate;
+            memcpy(block.data, pos, dmr_blockBytes(rate));
+            pos += dmr_blockBytes(rate);
+            if (((lost >> i) & 0x01) == 0)
+                rxBlocks.push_back(block);
+            run(BURST_MS);
+        }
+    }
+
+    void hearResponse(const uint8_t kind, const uint8_t status,
+                      const uint64_t received = 0)
+    {
+        uint8_t bursts[DMR_DATA_TX_BYTES];
+        struct dmrDataResponse rsp = {};
+        rsp.src = PEER_ID;
+        rsp.dst = OWN_ID;
+        rsp.sap = DMR_SAP_IP;
+        rsp.kind = kind;
+        rsp.status = status;
+        rsp.received = received;
+        int blocks = dmrData_encodeResponse(&rsp, bursts);
+        hear(bursts, blocks, DMR_DATA_RATE12);
+    }
+};
+
+static struct dmrDataPacket packet(const uint32_t src, const uint32_t dst,
+                                   const uint8_t format, const size_t len)
+{
+    struct dmrDataPacket pkt = {};
+    pkt.src = src;
+    pkt.dst = dst;
+    pkt.sap = DMR_SAP_IP;
+    pkt.format = format;
+    pkt.rate = DMR_DATA_RATE34;
+    pkt.seq = 2;
+    pkt.len = len;
+    for (size_t i = 0; i < len; i++)
+        pkt.data[i] = i + 1;
+    return pkt;
+}
+
+/// Read a transmission of the radio as the other radio does.
+static bool peerReceives(const Transmission &tx, struct dmrDataRx *rx,
+                         struct dmrDataPacket *pkt)
+{
+    struct dmrDataBlock block = {};
+    const uint8_t *pos = tx.bytes.data();
+    bool done = false;
+
+    block.type = DMR_DATA_HEADER;
+    memcpy(block.data, pos, DMR_DATA_BLOCK_BYTES);
+    dmrData_rxBlock(rx, &block, pkt);
+    pos += DMR_DATA_BLOCK_BYTES;
+
+    for (int i = 0; i < tx.blocks; i++) {
+        block.type = tx.rate;
+        memcpy(block.data, pos, dmr_blockBytes(tx.rate));
+        pos += dmr_blockBytes(tx.rate);
+        done = dmrData_rxBlock(rx, &block, pkt);
+    }
+
+    return done;
+}
+
+TEST_CASE("DMR mode sends a confirmed packet until it is answered",
+          "[dmr][opmode]")
+{
+    Radio radio;
+    struct dmrDataRx rx = {};
+    struct dmrDataPacket got;
+
+    hostPacket = packet(0, PEER_ID, DMR_DATA_CONFIRMED, 100);
+    hostPending = true;
+    radio.run(1000);
+
+    REQUIRE(sent.size() == 1);
+    REQUIRE(sent[0].blocks == 7);
+    REQUIRE(sent[0].rate == DMR_DATA_RATE34);
+    REQUIRE(sent[0].terminator);
+    REQUIRE(peerReceives(sent[0], &rx, &got));
+    REQUIRE(got.src == OWN_ID);
+    REQUIRE(got.format == DMR_DATA_CONFIRMED);
+    REQUIRE(got.len == 100);
+    REQUIRE(memcmp(got.data, hostPacket.data, 100) == 0);
+    REQUIRE(hostResults.empty());
+
+    SECTION("received")
+    {
+        radio.hearResponse(DMR_RESPONSE_ACK, got.seq);
+        REQUIRE(hostResults == std::vector<int>{ 0 });
+        radio.run(20000);
+        REQUIRE(sent.size() == 1);
+    }
+
+    SECTION("in part: the missing blocks, then received")
+    {
+        radio.hearResponse(DMR_RESPONSE_SELECTIVE, got.seq, ~0x12ULL);
+        radio.run(1000);
+        REQUIRE(sent.size() == 2);
+        REQUIRE(sent[1].blocks == 2);
+        REQUIRE(hostResults.empty());
+        radio.hearResponse(DMR_RESPONSE_ACK, got.seq);
+        REQUIRE(hostResults == std::vector<int>{ 0 });
+    }
+
+    SECTION("never answered")
+    {
+        radio.run(30000);
+        REQUIRE(sent.size() == DMR_ARQ_TRIES);
+        REQUIRE(hostResults == std::vector<int>{ -ETIMEDOUT });
+    }
+
+    SECTION("the mode is left before the answer")
+    {
+        radio.mode.disable();
+        REQUIRE(hostResults == std::vector<int>{ -ECANCELED });
+    }
+
+    SECTION("the next packet waits for the answer")
+    {
+        hostPending = true;
+        radio.run(1000);
+        REQUIRE(hostPending);
+        radio.hearResponse(DMR_RESPONSE_ACK, got.seq);
+        radio.run(1000);
+        REQUIRE(hostPending == false);
+        REQUIRE(sent.size() == 2);
+    }
+}
+
+TEST_CASE("DMR mode sends confirmed data only where it may", "[dmr][opmode]")
+{
+    Radio radio;
+    hostPacket = packet(0, PEER_ID, DMR_DATA_CONFIRMED, 30);
+    hostPending = true;
+
+    SECTION("TX inhibited")
+    {
+        radio.status.txDisable = 1;
+        radio.run(1000);
+        REQUIRE(sent.empty());
+        REQUIRE(hostResults == std::vector<int>{ -EPERM });
+    }
+
+    SECTION("TX inhibited between two tries")
+    {
+        radio.run(1000);
+        radio.status.txDisable = 1;
+        radio.run(20000);
+        REQUIRE(sent.size() == 1);
+        REQUIRE(hostResults == std::vector<int>{ -EPERM });
+    }
+
+    SECTION("through a repeater, without a terminator")
+    {
+        radio.status.txFrequency = 431000000;
+        radio.run(1000);
+        REQUIRE(sent.size() == 1);
+        REQUIRE(sent[0].terminator == false);
+    }
+
+    SECTION("the repeater does not answer")
+    {
+        repeaterSilent = true;
+        radio.run(10000);
+        REQUIRE(sent.size() == 1);
+        REQUIRE(hostResults == std::vector<int>{ -ETIMEDOUT });
+    }
+}
+
+TEST_CASE("DMR mode still sends unconfirmed packets", "[dmr][opmode]")
+{
+    Radio radio;
+    struct dmrDataRx rx = {};
+    struct dmrDataPacket got;
+
+    hostPacket = packet(0, 91, DMR_DATA_UNCONFIRMED, 60);
+    hostPacket.group = true;
+    hostPacket.rate = DMR_DATA_RATE12;
+    hostPending = true;
+    radio.run(1000);
+
+    REQUIRE(sent.size() == 1);
+    REQUIRE(sent[0].terminator == false);
+    REQUIRE(hostResults == std::vector<int>{ 0 });
+    REQUIRE(peerReceives(sent[0], &rx, &got));
+    REQUIRE(got.group);
+    REQUIRE(got.len == 60);
+}
+
+TEST_CASE("DMR mode answers confirmed packets to it", "[dmr][opmode]")
+{
+    Radio radio;
+    static uint8_t bursts[DMR_DATA_TX_BYTES];
+    struct dmrDataPacket pkt = packet(PEER_ID, OWN_ID, DMR_DATA_CONFIRMED, 100);
+    struct dmrDataPacket spare;
+    struct dmrDataRx rx = {};
+    struct dmrDataResponse rsp;
+    int blocks = dmrData_encode(&pkt, bursts);
+
+    SECTION("never unless the setting allows it")
+    {
+        radio.hear(bursts, blocks, pkt.rate);
+        radio.run(1000);
+        REQUIRE(hostReceived.size() == 1);
+        REQUIRE(sent.empty());
+    }
+
+    SECTION("nor those to others, or with TX inhibited")
+    {
+        radio.status.dmrDataAck = 1;
+        pkt.dst = 1234;
+        blocks = dmrData_encode(&pkt, bursts);
+        radio.hear(bursts, blocks, pkt.rate);
+        radio.run(1000);
+        REQUIRE(hostReceived.size() == 1);
+        REQUIRE(sent.empty());
+
+        radio.status.txDisable = 1;
+        pkt.dst = OWN_ID;
+        blocks = dmrData_encode(&pkt, bursts);
+        radio.hear(bursts, blocks, pkt.rate);
+        radio.run(1000);
+        REQUIRE(hostReceived.size() == 2);
+        REQUIRE(sent.empty());
+    }
+
+    SECTION("received, and once more when the answer was lost")
+    {
+        radio.status.dmrDataAck = 1;
+        for (size_t i = 1; i <= 2; i++) {
+            radio.hear(bursts, blocks, pkt.rate);
+            const long long end = tick;
+            radio.run(1000);
+            REQUIRE(sent.size() == i);
+
+            // After the frame of the sender's terminator
+            REQUIRE(sent.back().start >= (end - BURST_MS + 120));
+            peerReceives(sent.back(), &rx, &spare);
+            REQUIRE(dmrData_takeResponse(&rx, &rsp));
+            REQUIRE(rsp.kind == DMR_RESPONSE_ACK);
+            REQUIRE(rsp.status == pkt.seq);
+            REQUIRE(rsp.dst == PEER_ID);
+            REQUIRE(hostReceived.size() == 1);
+            blocks = dmrData_encodeRetry(&pkt, 0, bursts);
+        }
+    }
+
+    SECTION("the same again later is a new packet")
+    {
+        radio.status.dmrDataAck = 1;
+        radio.hear(bursts, blocks, pkt.rate);
+        radio.run(30000);
+        radio.hear(bursts, blocks, pkt.rate);
+        REQUIRE(hostReceived.size() == 2);
+    }
+
+    SECTION("the last blocks lost: asked for after a while")
+    {
+        radio.status.dmrDataAck = 1;
+        radio.hear(bursts, blocks, pkt.rate, 0x60);
+        radio.run(1000);
+        REQUIRE(hostReceived.empty());
+        REQUIRE(sent.size() == 1);
+        peerReceives(sent[0], &rx, &spare);
+        REQUIRE(dmrData_takeResponse(&rx, &rsp));
+        REQUIRE(rsp.kind == DMR_RESPONSE_SELECTIVE);
+        REQUIRE(rsp.received == ~0x60ULL);
+
+        blocks = dmrData_encodeRetry(&pkt, rsp.received, bursts);
+        REQUIRE(blocks == 2);
+        radio.hear(bursts, blocks, pkt.rate);
+        REQUIRE(hostReceived.size() == 1);
+        REQUIRE(memcmp(hostReceived[0].data, pkt.data, pkt.len) == 0);
+    }
+}

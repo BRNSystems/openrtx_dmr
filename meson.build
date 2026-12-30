@@ -618,6 +618,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/dmr_codec.c',
                'openrtx/src/core/codec2_dmr.c',
                'openrtx/src/protocols/data/dmr_data.c',
+               'openrtx/src/protocols/data/dmr_arq.c',
                'openrtx/src/protocols/data/dmr_sms.c',
                'openrtx/src/protocols/data/dmr_udp.c',
                'openrtx/src/protocols/data/dmr_lrrp.c',
@@ -1971,6 +1972,29 @@ dmr_sms_test = executable('dmr_sms_test',
                                                      'tests/unit/dmr_sms.cpp'],
                           kwargs  : unit_test_opts)
 
+dmr_confirmed_test = executable('dmr_confirmed_test',
+                                sources : unit_test_src + ['openrtx/src/protocols/data/dmr_data.c',
+                                                           'openrtx/src/protocols/data/dmr_arq.c',
+                                                           'tests/unit/dmr_confirmed.cpp'],
+                                kwargs  : unit_test_opts)
+
+dmr_opmode_test = executable('dmr_opmode_test',
+                             sources : ['openrtx/src/rtx/OpMode_DMR.cpp',
+                                        'openrtx/src/protocols/data/dmr_data.c',
+                                        'openrtx/src/protocols/data/dmr_arq.c',
+                                        'openrtx/src/protocols/data/dmr_sms.c',
+                                        'openrtx/src/protocols/data/dmr_udp.c',
+                                        'openrtx/src/protocols/data/dmr_lrrp.c',
+                                        'openrtx/src/protocols/data/dmr_alias.c',
+                                        'openrtx/src/protocols/data/dmr_signal.c',
+                                        'openrtx/src/core/crc.c',
+                                        'tests/unit/dmr_opmode.cpp'],
+                             c_args : linux_c_args + ['-DCONFIG_DMR'],
+                             cpp_args : linux_cpp_args + ['-DCONFIG_DMR'],
+                             include_directories : linux_inc,
+                             link_args : linux_l_args,
+                             dependencies : catch2_dep)
+
 filexfer_test = executable('filexfer_test',
                            sources : unit_test_src + ['tests/unit/filexfer.cpp'],
                            kwargs  : unit_test_opts)
@@ -2198,6 +2222,8 @@ test('GFX Text Test',        gfx_text_test)
 test('Audio Codec Test',     audio_codec_test)
 test('DMR2 Codec2 Vocoder Test', codec2_dmr_test)
 test('DMR SMS Test',         dmr_sms_test)
+test('DMR confirmed data',   dmr_confirmed_test)
+test('DMR mode data',        dmr_opmode_test)
 test('YSF Frame Test',       ysf_frame_test)
 test('YSF Modem Test',       ysf_modem_test)
 test('DMR LRRP Test',        dmr_lrrp_test)

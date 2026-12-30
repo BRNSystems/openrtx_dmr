@@ -16,6 +16,7 @@
 #include "core/hostlink.h"
 #include "protocols/data/dmr_alias.h"
 #include "core/xfer.h"
+#include "protocols/data/dmr_arq.h"
 #include "protocols/data/dmr_data.h"
 #include "protocols/data/dmr_signal.h"
 #include "protocols/data/dmr_lrrp.h"
@@ -128,6 +129,8 @@ enum dataTx {
     DATA_TX_POSITION, ///< The GPS position, to the APRS gateway.
     DATA_TX_SIGNAL,   ///< A signalling CSBK (docs/specs/dmr-extras.md).
     DATA_TX_XFER,     ///< A chunk or answer of a file transfer.
+    DATA_TX_RESPONSE, ///< Our answer to a confirmed packet.
+    DATA_TX_ARQ,      ///< A try of the host link's confirmed packet.
 };
 
 /// Call alert and emergency alarm sends, and the time between them.
@@ -137,6 +140,10 @@ static constexpr long long ALERT_RETRY_MS = 1500;
 static constexpr long long ALARM_GAP_MS = 1000;
 /// One caller or alarm is shown once within this time.
 static constexpr long long REPEAT_MS = 10000;
+/// Confirmed data: the terminator of the sender goes before our answer.
+static constexpr long long RESPONSE_DELAY_MS = 120;
+/// ... and its last packet again within this time is a repeat.
+static constexpr long long DATA_REPEAT_MS = 20000;
 
 /*
  * Data state, allocated while the mode is enabled: the reassembly buffer and
@@ -146,7 +153,13 @@ struct dmrDataBuffers {
     struct dmrDataRx rx;
     struct dmrDataPacket pkt; ///< Received packet, then the one to send.
     struct dmrSmsMessage msg; ///< Received message, then the one to send.
-    uint8_t tx[DMR_DATA_MAX_BLOCKS][DMR_DATA_BLOCK_BYTES]; ///< Being sent.
+    struct dmrArq arq;        ///< Confirmed packet of the host link.
+    struct dmrDataResponse response; ///< Our answer to a confirmed packet.
+    struct dmrDataBursts bursts;     ///< Built by dataNext(), in tx.
+    uint8_t tx[DMR_DATA_TX_BYTES];   ///< Being sent.
+    long long blockAt;               ///< When the last data burst came.
+    long long confirmedAt;           ///< When the last confirmed packet came.
+    long long responseAt;            ///< When our answer goes out.
     struct dmrAliasRx alias;  ///< Talker alias of the call being received.
     struct dmrSignal reply;   ///< Answer waiting for the link layer.
     long long alertAt;        ///< When the call alert goes out again.
@@ -168,6 +181,7 @@ struct dmrDataBuffers {
     bool requestPending;  ///< A messenger request is waiting for it.
     bool positionPending; ///< A position request is waiting for it.
     bool failed;          ///< The repeater did not answer.
+    bool responsePending; ///< Our answer waits for responseAt.
     bool replyPending;    ///< An answer waits for the link layer.
     bool checkPending;    ///< A radio check waits for the link layer.
     bool alarmGroup;      ///< The alarm target is a talkgroup.
@@ -298,7 +312,8 @@ void OpMode_DMR::disable()
     if (data != nullptr) {
         bool raw;
         bool hostPending = hostlink_takeDmrTx(&data->pkt, &raw);
-        if (hostPending || (data->sending == DATA_TX_HOST))
+        if (hostPending || (data->sending == DATA_TX_HOST)
+            || dmrArq_busy(&data->arq))
             hostlink_dmrTxDone(-ECANCELED);
     }
 
@@ -603,10 +618,12 @@ void OpMode_DMR::dataState(rtxStatus_t *const status)
             break;
 
         bool done = false;
-        if (block.type == DMR_DATA_CSBK)
+        if (block.type == DMR_DATA_CSBK) {
             csbkReceived(status, block.data);
-        else
+        } else {
+            data->blockAt = getTick();
             done = dmrData_rxBlock(&data->rx, &block, &data->pkt);
+        }
 
         if (hostlink_spyEnabled()) {
             struct hostlinkSpy spied;
@@ -616,14 +633,61 @@ void OpMode_DMR::dataState(rtxStatus_t *const status)
             spied.dst = data->rx.dst;
             spied.fid = 0;
             spied.info = block.type | (block.crcOk ? 0x00 : 0x80);
-            spy(&spied, block.data, DMR_DATA_BLOCK_BYTES);
+            spy(&spied, block.data, dmr_blockBytes(block.type));
         }
 
         if (done)
             packetReceived(status);
     }
 
+    // The last blocks of a confirmed packet were lost
+    if (((getTick() - data->blockAt) > DMR_DATA_RX_TIMEOUT)
+        && dmrData_rxTimeout(&data->rx, &data->pkt))
+        packetReceived(status);
+
+    confirmedState(status);
     dataSend(status);
+}
+
+void OpMode_DMR::confirmedState(rtxStatus_t *const status)
+{
+    struct dmrDataResponse rsp;
+    const long long now = getTick();
+    int result;
+
+    if (dmrData_takeResponse(&data->rx, &rsp))
+        dmrArq_response(&data->arq, &rsp);
+    if (dmrArq_poll(&data->arq, now, &result))
+        hostlink_dmrTxDone(result);
+
+    if (dmrData_takeAnswer(&data->rx, &rsp) && status->dmrDataAck
+        && (rsp.src == status->dmrOwnId)) {
+        data->response = rsp;
+        data->responseAt = now + RESPONSE_DELAY_MS;
+        data->responsePending = true;
+    }
+}
+
+void OpMode_DMR::spyBursts(const rtxStatus_t *const status)
+{
+    struct hostlinkSpy spied;
+    const struct dmrDataBursts *bursts = &data->bursts;
+    const uint8_t *payload = bursts->bytes;
+
+    spied.dir = HOSTLINK_SPY_TX;
+    spied.kind = HOSTLINK_SPY_DATA_BURST;
+    spied.src = status->dmrOwnId;
+    spied.dst = data->pkt.dst;
+    spied.fid = 0;
+    spied.info = DMR_DATA_HEADER;
+    spy(&spied, payload, DMR_DATA_BLOCK_BYTES);
+    payload += DMR_DATA_BLOCK_BYTES;
+
+    spied.info = bursts->rate;
+    for (uint8_t i = 0; i < bursts->blocks; i++) {
+        spy(&spied, payload, dmr_blockBytes(bursts->rate));
+        payload += dmr_blockBytes(bursts->rate);
+    }
 }
 
 void OpMode_DMR::dataSend(rtxStatus_t *const status)
@@ -640,6 +704,11 @@ void OpMode_DMR::dataSend(rtxStatus_t *const status)
             status->smsTxGeneration++;
         if (data->sending == DATA_TX_HOST)
             hostlink_dmrTxDone(data->failed ? -ETIMEDOUT : 0);
+        if (data->sending == DATA_TX_ARQ) {
+            dmrArq_sent(&data->arq, getTick());
+            if (data->failed)
+                dmrArq_abort(&data->arq, -ETIMEDOUT);
+        }
         data->sending = DATA_TX_NONE;
     }
 
@@ -650,36 +719,66 @@ void OpMode_DMR::dataSend(rtxStatus_t *const status)
     if (signalSend(status))
         return;
 
-    int count = dataNext(status);
-    if (count == 0)
+    int ret = dataNext(status);
+    if (ret == 0)
         return;
 
-    if ((count > 0) && (dmr_sendData(data->tx, count) == 0)) {
+    if ((ret > 0) && (dmr_sendData(&data->bursts) == 0)) {
         data->sending = data->next;
         data->failed = false;
 
-        if (hostlink_spyEnabled()) {
-            struct hostlinkSpy spied;
-            spied.dir = HOSTLINK_SPY_TX;
-            spied.kind = HOSTLINK_SPY_DATA_BURST;
-            spied.src = status->dmrOwnId;
-            spied.dst = data->pkt.dst;
-            spied.fid = 0;
-            for (int i = 0; i < count; i++) {
-                spied.info = (i == 0) ? DMR_DATA_HEADER : DMR_DATA_RATE12;
-                spy(&spied, data->tx[i], DMR_DATA_BLOCK_BYTES);
-            }
-        }
+        if (hostlink_spyEnabled())
+            spyBursts(status);
         return;
     }
 
     // Not sent: the requester learns it at once
+    const int error = (ret < 0) ? ret : -EIO;
     if (isMessengerTx(data->next))
         status->smsTxGeneration++;
     if (data->next == DATA_TX_HOST)
-        hostlink_dmrTxDone((count < 0) ? count : -EIO);
+        hostlink_dmrTxDone(error);
     if (data->next == DATA_TX_XFER)
-        xfer_txFailed((count < 0) ? count : -EIO);
+        xfer_txFailed(error);
+    if (data->next == DATA_TX_ARQ)
+        dmrArq_abort(&data->arq, error);
+}
+
+int OpMode_DMR::confirmedNext(const rtxStatus_t *const status)
+{
+    struct dmrDataBursts *bursts = &data->bursts;
+    int blocks;
+
+    if (data->responsePending && (getTick() >= data->responseAt)) {
+        data->responsePending = false;
+        data->next = DATA_TX_RESPONSE;
+        if (rtx_txDisabled(status))
+            return -EPERM;
+
+        data->pkt.dst = data->response.dst;
+        blocks = dmrData_encodeResponse(&data->response, data->tx);
+        bursts->rate = DMR_DATA_RATE12;
+        bursts->terminator = false;
+    } else if (data->arq.state == DMR_ARQ_READY) {
+        data->next = DATA_TX_ARQ;
+        if (rtx_txDisabled(status) || (status->dmrOwnId == 0))
+            return -EPERM;
+
+        data->pkt.dst = data->arq.pkt.dst;
+        blocks = dmrArq_build(&data->arq, data->tx);
+        bursts->rate = data->arq.pkt.rate;
+        // Through a repeater nothing follows the blocks
+        bursts->terminator = (status->rxFrequency == status->txFrequency);
+    } else {
+        return 0;
+    }
+
+    if (blocks < 0)
+        return blocks;
+
+    bursts->bytes = data->tx;
+    bursts->blocks = blocks;
+    return 1;
 }
 
 int OpMode_DMR::dataNext(const rtxStatus_t *const status)
@@ -687,7 +786,10 @@ int OpMode_DMR::dataNext(const rtxStatus_t *const status)
     struct dmrDataPacket *pkt = &data->pkt;
     struct dmrSmsMessage *msg = &data->msg;
     bool raw = false;
-    int ret = 0;
+    int ret = confirmedNext(status);
+
+    if (ret != 0)
+        return ret;
 
     memset(msg, 0x00, sizeof(*msg));
     msg->src = status->dmrOwnId;
@@ -712,7 +814,8 @@ int OpMode_DMR::dataNext(const rtxStatus_t *const status)
         data->positionPending = false;
         data->next = DATA_TX_POSITION;
         ret = positionEncode(status, pkt);
-    } else if (hostlink_takeDmrTx(pkt, &raw)) {
+    } else if ((dmrArq_busy(&data->arq) == false)
+               && hostlink_takeDmrTx(pkt, &raw)) {
         data->next = DATA_TX_HOST;
         pkt->src = status->dmrOwnId;
     } else if (xfer_takeTx(pkt)) {
@@ -727,16 +830,41 @@ int OpMode_DMR::dataNext(const rtxStatus_t *const status)
     if (ret < 0)
         return ret;
 
-    if (raw) {
-        memcpy(data->tx, pkt->data, pkt->len);
-        return pkt->len / DMR_DATA_BLOCK_BYTES;
+    // Sent, and its answer awaited, by confirmedNext()
+    if ((data->next == DATA_TX_HOST) && (pkt->format == DMR_DATA_CONFIRMED)) {
+        ret = dmrArq_start(&data->arq, pkt, getTick());
+        return (ret < 0) ? ret : confirmedNext(status);
     }
 
-    return dmrData_encode(pkt, data->tx);
+    if (raw) {
+        memcpy(data->tx, pkt->data, pkt->len);
+        ret = (pkt->len / DMR_DATA_BLOCK_BYTES) - 1;
+    } else {
+        ret = dmrData_encode(pkt, data->tx);
+    }
+
+    if (ret < 0)
+        return ret;
+
+    data->bursts.bytes = data->tx;
+    data->bursts.blocks = ret;
+    data->bursts.rate = pkt->rate;
+    data->bursts.terminator = false;
+    return 1;
 }
 
 void OpMode_DMR::packetReceived(rtxStatus_t *const status)
 {
+    // The sender missed our answer: it is only answered again
+    if (data->pkt.format == DMR_DATA_CONFIRMED) {
+        const long long now = getTick();
+        const bool repeat = data->rx.repeat
+                         && ((now - data->confirmedAt) < DATA_REPEAT_MS);
+        data->confirmedAt = now;
+        if (repeat)
+            return;
+    }
+
     // The PC gets every packet of the channel, and filters them itself
     hostlink_dmrRx(&data->pkt);
     xfer_rxPacket(&data->pkt, status->dmrOwnId);
