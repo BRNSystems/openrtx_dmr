@@ -461,6 +461,7 @@ bool xfer_takeTx(struct dmrDataPacket *pkt)
         pkt->sap = DMR_SAP_PROPRIETARY;
         pkt->group = false;
         pkt->format = DMR_DATA_UNCONFIRMED;
+        pkt->rate = DMR_DATA_RATE12;
         memcpy(pkt->data, xs->txOut.data, xs->txOut.len);
         xs->txOut.full = false;
         ret = true;

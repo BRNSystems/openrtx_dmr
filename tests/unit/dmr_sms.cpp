@@ -49,7 +49,11 @@ static constexpr size_t IP_UDP_BYTES = 28;
 static constexpr uint32_t SRC_ID = 2308094;
 static constexpr uint32_t DST_ID = 2308092;
 
-using blockArray = uint8_t[DMR_DATA_MAX_BLOCKS][DMR_DATA_BLOCK_BYTES];
+static constexpr size_t MAX_BURSTS = DMR_DATA_TX_BYTES / DMR_DATA_BLOCK_BYTES;
+// The largest unconfirmed packet: 42 rate 1/2 blocks after the header
+static constexpr int LARGEST_BURSTS = 43;
+
+using blockArray = uint8_t[MAX_BURSTS][DMR_DATA_BLOCK_BYTES];
 
 static std::vector<uint8_t> fromHex(const std::string &hex)
 {
@@ -102,6 +106,17 @@ static bool feed(const blockArray &blocks, const int count,
 }
 
 /**
+ * Build the bursts of a packet.
+ *
+ * @return number of bursts, data header included, or a negative errno value.
+ */
+static int encodePacket(const struct dmrDataPacket *pkt, blockArray &blocks)
+{
+    int ret = dmrData_encode(pkt, blocks[0]);
+    return (ret < 0) ? ret : (1 + ret);
+}
+
+/**
  * Build the bursts of a message.
  *
  * @return number of blocks, or a negative errno value.
@@ -110,7 +125,7 @@ static int encodeSms(const struct dmrSmsMessage *msg, blockArray &blocks)
 {
     struct dmrDataPacket pkt;
     int ret = dmrSms_encode(msg, &pkt);
-    return (ret < 0) ? ret : dmrData_encode(&pkt, blocks);
+    return (ret < 0) ? ret : encodePacket(&pkt, blocks);
 }
 
 /**
@@ -237,7 +252,7 @@ TEST_CASE("DMR SMS round trip", "[dmr][sms]")
 
     int count = encodeSms(&msg, blocks);
     REQUIRE(count > 1);
-    REQUIRE(count <= DMR_DATA_MAX_BLOCKS);
+    REQUIRE(count <= LARGEST_BURSTS);
 
     SECTION("Headers are valid")
     {
@@ -302,6 +317,7 @@ TEST_CASE("DMR data packets of any SAP", "[dmr][data]")
     pkt.dst = 91;
     pkt.sap = DMR_SAP_PROPRIETARY;
     pkt.group = true;
+    pkt.rate = DMR_DATA_RATE12;
 
     SECTION("Round trip, header fields kept")
     {
@@ -309,7 +325,7 @@ TEST_CASE("DMR data packets of any SAP", "[dmr][data]")
         for (size_t i = 0; i < pkt.len; i++)
             pkt.data[i] = i * 7;
 
-        int count = dmrData_encode(&pkt, blocks);
+        int count = encodePacket(&pkt, blocks);
         REQUIRE(count == 5);
         REQUIRE(feedPacket(blocks, count, &rx));
         REQUIRE(rx.len == pkt.len);
@@ -324,8 +340,8 @@ TEST_CASE("DMR data packets of any SAP", "[dmr][data]")
     {
         pkt.len = DMR_DATA_MTU;
         memset(pkt.data, 0xC0, pkt.len);
-        int count = dmrData_encode(&pkt, blocks);
-        REQUIRE(count == DMR_DATA_MAX_BLOCKS);
+        int count = encodePacket(&pkt, blocks);
+        REQUIRE(count == LARGEST_BURSTS);
         REQUIRE(feedPacket(blocks, count, &rx));
         REQUIRE(rx.len == DMR_DATA_MTU);
     }
@@ -333,9 +349,9 @@ TEST_CASE("DMR data packets of any SAP", "[dmr][data]")
     SECTION("Empty and oversized packets are refused")
     {
         pkt.len = 0;
-        REQUIRE(dmrData_encode(&pkt, blocks) == -EINVAL);
+        REQUIRE(encodePacket(&pkt, blocks) == -EINVAL);
         pkt.len = DMR_DATA_MTU + 1;
-        REQUIRE(dmrData_encode(&pkt, blocks) == -EINVAL);
+        REQUIRE(encodePacket(&pkt, blocks) == -EINVAL);
     }
 }
 
@@ -354,11 +370,12 @@ TEST_CASE("DMR defined short data", "[dmr][data]")
     pkt.sap = DMR_SAP_SHORT_DATA;
     pkt.format = DMR_DATA_DEFINED;
     pkt.dd = DMR_DD_BCD;
+    pkt.rate = DMR_DATA_RATE12;
     pkt.len = hsms.size();
     memcpy(pkt.data, hsms.data(), hsms.size());
 
     // 20 octets and the CRC-32: two blocks, no padding
-    int count = dmrData_encode(&pkt, blocks);
+    int count = encodePacket(&pkt, blocks);
     REQUIRE(count == 3);
 
     // DD_HEAD, ETSI TS 102 361-1 Table 9.17C
@@ -380,7 +397,7 @@ TEST_CASE("DMR defined short data", "[dmr][data]")
 
     // Padding is given in bits
     pkt.len = 5;
-    count = dmrData_encode(&pkt, blocks);
+    count = encodePacket(&pkt, blocks);
     REQUIRE(count == 2);
     REQUIRE(blocks[0][9] == (12 - 4 - 5) * 8);
     REQUIRE(feedPacket(blocks, count, &rx));
