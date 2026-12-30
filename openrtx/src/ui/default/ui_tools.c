@@ -53,11 +53,30 @@ static const char *const calcTokens[] = {
 };
 
 static const char *const menuNames[] = { "Calculator", "Ciphers",
-                                         "RF calculations", "Unit conversion" };
+                                         "RF calculations", "Unit conversion",
+#ifdef CONFIG_NET_TOOLS
+                                         "Ping (DMR)", "Packets heard (DMR)",
+#endif
+};
 
-enum toolsMenu { MENU_CALC = 0, MENU_CIPHER, MENU_RF, MENU_UNITS };
+enum toolsMenu {
+    MENU_CALC = 0,
+    MENU_CIPHER,
+    MENU_RF,
+    MENU_UNITS,
+    MENU_PING,
+    MENU_HEARD,
+};
 
-enum toolsView { VIEW_MENU = 0, VIEW_LIST, VIEW_CALC, VIEW_CIPHER, VIEW_FORM };
+enum toolsView {
+    VIEW_MENU = 0,
+    VIEW_LIST,
+    VIEW_CALC,
+    VIEW_CIPHER,
+    VIEW_FORM,
+    VIEW_PING,
+    VIEW_HEARD,
+};
 
 enum cipherRow { ROW_KIND = 0, ROW_KEY, ROW_TEXT, CIPHER_ROWS };
 
@@ -120,6 +139,9 @@ int _ui_toolsEnter(void)
 
 void _ui_toolsExit(void)
 {
+#ifdef CONFIG_NET_TOOLS
+    _ui_netToolsExit();
+#endif
     free(tl);
     tl = NULL;
 }
@@ -242,6 +264,13 @@ static bool menuKey(const kbd_msg_t msg)
             tl->view = VIEW_CIPHER;
             computeCipher();
             break;
+#ifdef CONFIG_NET_TOOLS
+        case MENU_PING:
+        case MENU_HEARD:
+            if (_ui_netToolsEnter() == 0)
+                tl->view = (tl->menu == MENU_PING) ? VIEW_PING : VIEW_HEARD;
+            break;
+#endif
         default:
             tl->group = (tl->menu == MENU_RF) ? FORMULA_RF : FORMULA_UNITS;
             tl->listSel = 0;
@@ -562,6 +591,15 @@ bool _ui_toolsKey(const kbd_msg_t msg)
         case VIEW_CIPHER:
             cipherKey(msg);
             break;
+#ifdef CONFIG_NET_TOOLS
+        case VIEW_PING:
+        case VIEW_HEARD:
+            if ((tl->view == VIEW_PING) ? _ui_pingKey(msg) : _ui_heardKey(msg))
+                break;
+            _ui_netToolsExit();
+            tl->view = VIEW_MENU;
+            break;
+#endif
         default:
             formKey(msg);
             break;
@@ -590,8 +628,8 @@ static void drawBottom(const char *hint)
 /*
  * One row: left text, and right text kept whole on the right.
  */
-static void drawRow(const point_t pos, const bool selected, const char *left,
-                    const char *right)
+void _ui_toolsRow(const point_t pos, const bool selected, const char *left,
+                  const char *right)
 {
     const color_t color = selected ? theme_color(THEME_BACKGROUND) :
                                      theme_color(THEME_TEXT);
@@ -637,7 +675,7 @@ static void drawMenu(void)
 
     drawTitle("Tools");
     for (size_t i = 0; i < ARRAY_SIZE(menuNames); i++) {
-        drawRow(pos, i == tl->menu, menuNames[i], "");
+        _ui_toolsRow(pos, i == tl->menu, menuNames[i], "");
         pos.y += layout.menu_h;
     }
 }
@@ -651,7 +689,7 @@ static void drawList(void)
 
     drawTitle(menuNames[(tl->group == FORMULA_RF) ? MENU_RF : MENU_UNITS]);
     for (size_t i = first; (i < count) && (i < (first + rows)); i++) {
-        drawRow(pos, i == tl->listSel, groupFormula(tl->group, i)->name, "");
+        _ui_toolsRow(pos, i == tl->listSel, groupFormula(tl->group, i)->name, "");
         pos.y += layout.menu_h;
     }
 }
@@ -702,11 +740,11 @@ static void drawCipher(void)
     point_t pos = layout.line1_pos;
 
     drawTitle("Ciphers");
-    drawRow(pos, tl->selected == ROW_KIND, cipher_name(tl->cipher),
+    _ui_toolsRow(pos, tl->selected == ROW_KIND, cipher_name(tl->cipher),
             tl->decode ? "decode" : "encode");
     pos.y += layout.menu_h;
     if (cipher_hasKey(tl->cipher)) {
-        drawRow(pos, tl->selected == ROW_KEY, "Key", tl->keyBuf);
+        _ui_toolsRow(pos, tl->selected == ROW_KEY, "Key", tl->keyBuf);
         pos.y += layout.menu_h;
     }
 
@@ -792,7 +830,7 @@ static void drawForm(void)
         snprintf(name, sizeof(name), "%s%s", (i < f->inputCount) ? "" : "= ",
                  label);
         formValue(value, sizeof(value), i);
-        drawRow(pos, i == tl->selected, name, value);
+        _ui_toolsRow(pos, i == tl->selected, name, value);
         pos.y += layout.menu_h;
     }
 }
@@ -816,6 +854,14 @@ void _ui_drawTools(void)
         case VIEW_CIPHER:
             drawCipher();
             break;
+#ifdef CONFIG_NET_TOOLS
+        case VIEW_PING:
+            _ui_drawPing();
+            break;
+        case VIEW_HEARD:
+            _ui_drawHeard();
+            break;
+#endif
         default:
             drawForm();
             break;

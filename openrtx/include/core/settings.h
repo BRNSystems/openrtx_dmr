@@ -335,7 +335,7 @@ typedef struct
             dmrEmergency     : 2,        // enum dmrEmergency
             dmrCcFinder      : 1,        // Find the colour code of a signal
             dmrDataAck       : 1,        // Answer confirmed data
-            _reservedDx1     : 1;
+            dmrPingReply     : 1;        // Answer pings, core/dmr_net.h
     uint8_t meshRelay      : 1,          // Mesh: relay frames of others
             meshAck        : 1,          // Mesh: answer ACK requests
             meshTtl        : 3,          // Mesh: hop limit of own messages

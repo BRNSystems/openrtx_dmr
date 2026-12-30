@@ -215,6 +215,9 @@ extern const struct Adc adc1;
 /* Games menu, docs/specs/games.md; needs a screen of 160x128 */
 #define CONFIG_GAMES
 
+/* Ping and packets heard in the Tools menu, docs/specs/net-tools.md */
+#define CONFIG_NET_TOOLS
+
 /*
  * Settings and VFO in /sys/settings.bin while a volume is mounted
  * (core/settings_file.h), taken once from the MCU settings sector, which is

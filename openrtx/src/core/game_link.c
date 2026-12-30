@@ -22,7 +22,9 @@
 #define TEXT_PREFIX "~G"  ///< Text message of a game, base64 follows.
 #define TEXT_PREFIX_BYTES 2
 #define DMR_ID_MAX 0xFFFFFF
-#define QUIET_LOOKS 2 ///< Looks in a row that find a quiet channel.
+/// Looks in a row that find a quiet channel. Two radios answer each other
+/// within a second: it only has to be quiet for a moment.
+#define QUIET_LOOKS 2
 #define QUIET_LOOK_MS 100
 #define BUSY_MS 2000  ///< Not quiet for so long: the user is told.
 #define LEAVE_MS 5000 ///< The last packet may take so long.
@@ -174,20 +176,6 @@ bool gameLink_take(uint8_t *data, size_t *len)
 }
 
 /*
- * Two radios answer each other within a second: the channel only has to be
- * quiet for a moment. rtx calls, so without the mutex.
- */
-static bool channelQuiet(void)
-{
-#ifdef CONFIG_RSSI_CAL
-    if (rtx_getRssi() >= state.settings.sqlDbm)
-        return false;
-#endif
-
-    return !rtx_isTransmitting() && !rtx_rxActivity() && !rtx_rxSquelchOpen();
-}
-
-/*
  * Give the rtx thread the next packet, with the mutex taken.
  */
 static void queueNext(const uint32_t now)
@@ -210,7 +198,7 @@ void gameLink_poll(const uint32_t now)
         return;
 
     const bool look = (int32_t)(now - radioGame->lookAt) >= 0;
-    const bool quiet = look && channelQuiet();
+    const bool quiet = look && rtx_channelQuiet();
 
     pthread_mutex_lock(&mutex);
     if (radioGame->rx.len > 0) {

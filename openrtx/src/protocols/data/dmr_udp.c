@@ -7,6 +7,7 @@
 #include "protocols/data/dmr_udp.h"
 #include <string.h>
 
+#include "core/inet.h"
 #include "core/utils.h"
 
 #define IPV4_HEADER_BYTES 20
@@ -66,29 +67,6 @@ static void putIpAddress(uint8_t *dst, const uint8_t net, const uint32_t id)
 }
 
 /*
- * One's complement sum of 16-bit words, RFC 1071, carried on from sum.
- */
-static uint32_t inetSum(uint32_t sum, const uint8_t *data, const size_t len)
-{
-    for (size_t i = 0; i < len; i += 2) {
-        uint16_t word = data[i] << 8;
-        if ((i + 1) < len)
-            word |= data[i + 1];
-        sum += word;
-    }
-
-    return sum;
-}
-
-static uint16_t inetFold(uint32_t sum)
-{
-    while (sum >> 16)
-        sum = (sum & 0xFFFF) + (sum >> 16);
-
-    return ~sum & 0xFFFF;
-}
-
-/*
  * Fill in the lengths and checksums of a datagram; everything else is in
  * place, the checksums zero.
  */
@@ -98,7 +76,7 @@ static void finishHeaders(uint8_t *ip, const size_t payloadLen)
     const uint16_t udpLen = UDP_HEADER_BYTES + payloadLen;
 
     put16(ip + 2, IPV4_HEADER_BYTES + udpLen);
-    put16(ip + 10, inetFold(inetSum(0, ip, IPV4_HEADER_BYTES)));
+    put16(ip + 10, inet_checksum(ip, IPV4_HEADER_BYTES));
     put16(udp + 4, udpLen);
 
     // UDP checksum over the pseudo header, the UDP header and the payload
@@ -109,7 +87,7 @@ static void finishHeaders(uint8_t *ip, const size_t payloadLen)
     put16(pseudo + 10, udpLen);
 
     const uint16_t sum =
-        inetFold(inetSum(inetSum(0, pseudo, sizeof(pseudo)), udp, udpLen));
+        inet_fold(inet_sum(inet_sum(0, pseudo, sizeof(pseudo)), udp, udpLen));
     put16(udp + 6, (sum == 0) ? 0xFFFF : sum);
 }
 

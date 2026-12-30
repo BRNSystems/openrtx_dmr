@@ -75,6 +75,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/dualwatch.c',
                'openrtx/src/core/mesh.c',
                'openrtx/src/core/base64.c',
+               'openrtx/src/core/inet.c',
                'openrtx/src/core/game_random.c',
                'openrtx/src/core/game_session.c',
                'openrtx/src/core/game_link.c',
@@ -168,6 +169,7 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_editor.c',
                   'openrtx/src/ui/default/ui_imageview.c',
                   'openrtx/src/ui/default/ui_tools.c',
+                  'openrtx/src/ui/default/ui_nettools.c',
                   'openrtx/src/ui/default/ui_games.c',
                   'openrtx/src/ui/default/ui_games_draw.c',
                   'openrtx/src/ui/default/ui_scope_settings.c',
@@ -481,6 +483,10 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/sstv_save.c',
              'openrtx/src/core/file_browser.c',
              'openrtx/src/core/xfer.c',
+             'openrtx/src/core/netcard.c',
+             'openrtx/src/core/netbridge.c',
+             'openrtx/src/core/dmr_net.c',
+             'openrtx/src/protocols/data/dmr_icmp.c',
              'openrtx/src/core/zone_share.c',
              'openrtx/src/protocols/data/filexfer.c',
              'openrtx/src/core/bmp.c',
@@ -647,6 +653,8 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/ncm.c',
                'openrtx/src/core/netcard.c',
                'openrtx/src/core/netbridge.c',
+               'openrtx/src/core/dmr_net.c',
+               'openrtx/src/protocols/data/dmr_icmp.c',
                'openrtx/src/protocols/data/dmr_arq.c',
                'openrtx/src/protocols/data/dmr_sms.c',
                'openrtx/src/protocols/data/dmr_lrrp.c',
@@ -1968,7 +1976,8 @@ ncm_test = executable('ncm_test',
                       kwargs  : unit_test_opts)
 
 netcard_test = executable('netcard_test',
-                          sources : ['openrtx/src/core/netcard.c',
+                          sources : ['openrtx/src/core/inet.c',
+                                     'openrtx/src/core/netcard.c',
                                      'tests/unit/netcard.cpp'],
                           kwargs  : unit_test_opts)
 
@@ -2016,12 +2025,14 @@ fm_rxid_test = executable('fm_rxid_test',
                           kwargs  : unit_test_opts)
 
 dmr_udp_test = executable('dmr_udp_test',
-                          sources : ['openrtx/src/protocols/data/dmr_udp.c',
+                          sources : ['openrtx/src/core/inet.c',
+                                     'openrtx/src/protocols/data/dmr_udp.c',
                                      'tests/unit/dmr_udp.cpp'],
                           kwargs  : unit_test_opts)
 
 netbridge_test = executable('netbridge_test',
-                            sources : ['openrtx/src/core/netcard.c',
+                            sources : ['openrtx/src/core/inet.c',
+                                       'openrtx/src/core/netcard.c',
                                        'openrtx/src/core/netbridge.c',
                                        'tests/unit/netbridge.cpp'],
                             kwargs  : unit_test_opts)
@@ -2045,6 +2056,10 @@ chess_test = executable('chess_test',
 games_test = executable('games_test',
                         sources : unit_test_src + ['tests/unit/games.cpp'],
                         kwargs  : unit_test_opts)
+
+dmr_net_test = executable('dmr_net_test',
+                          sources : unit_test_src + ['tests/unit/dmr_net.cpp'],
+                          kwargs  : unit_test_opts)
 
 game_link_test = executable('game_link_test',
                             sources : unit_test_src + ['tests/unit/game_link.cpp'],
@@ -2103,7 +2118,8 @@ dmr_opmode_test = executable('dmr_opmode_test',
                                         'openrtx/src/protocols/data/dmr_lrrp.c',
                                         'openrtx/src/protocols/data/dmr_alias.c',
                                         'openrtx/src/protocols/data/dmr_signal.c',
-                                        'openrtx/src/core/crc.c',
+                                        'openrtx/src/core/inet.c',
+                                       'openrtx/src/core/crc.c',
                                         'tests/unit/dmr_opmode.cpp'],
                              c_args : linux_c_args + ['-DCONFIG_DMR'],
                              cpp_args : linux_cpp_args + ['-DCONFIG_DMR'],
@@ -2362,6 +2378,7 @@ test('Host Link KISS Test', hostlink_kiss_test)
 test('Chess Test', chess_test)
 test('Games Test', games_test)
 test('Game Link Test', game_link_test)
+test('DMR Network Tools Test', dmr_net_test)
 # Two radios play in real time: the cases side by side
 foreach game : ['play chess', 'play chess over a bad channel',
                 'play four in a row', 'race and compare the scores',

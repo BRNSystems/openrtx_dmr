@@ -373,6 +373,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_SCAN_LIST_OFF] = FLAG("scan_list_off"),
     [SETTING_GPS_SURVEY] = NUM("gps_survey", 0, GPS_SURVEY_MODES - 1),
     [SETTING_DMR_DATA_ACK] = FLAG("dmr_data_ack"),
+    [SETTING_DMR_PING_REPLY] = FLAG("dmr_ping_reply"),
     [SETTING_USB_NET_TX] = NUM("usb_net_tx", 0, NETBRIDGE_TX_NUM - 1),
     [SETTING_DMR_UDP_COMPRESS] =
         NUM("dmr_udp_compress", 0, DMR_UDP_COMPRESS_NUM - 1),
@@ -808,6 +809,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->dmrCallAlertAck;
         case SETTING_DMR_DATA_ACK:
             return s->dmrDataAck;
+        case SETTING_DMR_PING_REPLY:
+            return s->dmrPingReply;
         case SETTING_USB_NET_TX:
             return s->usbNetTx;
         case SETTING_DMR_UDP_COMPRESS:
@@ -1338,6 +1341,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_DMR_DATA_ACK:
             s->dmrDataAck = v;
+            break;
+        case SETTING_DMR_PING_REPLY:
+            s->dmrPingReply = v;
             break;
         case SETTING_USB_NET_TX:
             s->usbNetTx = v;

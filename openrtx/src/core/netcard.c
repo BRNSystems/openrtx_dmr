@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "core/inet.h"
 #include "core/netcard.h"
 
 #include <string.h>
@@ -98,23 +99,6 @@ static void putBe32(uint8_t *p, const uint32_t value)
     putBe16(p + 2, value & 0xFFFF);
 }
 
-/*
- * Internet checksum, RFC 1071.
- */
-static uint16_t checksum(const uint8_t *data, const size_t len)
-{
-    uint32_t sum = 0;
-
-    for (size_t i = 0; (i + 1) < len; i += 2)
-        sum += getBe16(data + i);
-    if ((len % 2) != 0)
-        sum += data[len - 1] << 8;
-    while ((sum >> 16) != 0)
-        sum = (sum & 0xFFFF) + (sum >> 16);
-
-    return ~sum & 0xFFFF;
-}
-
 static uint32_t pcIp(const struct netcard *net)
 {
     return (net->ownId != 0) ? (NETWORK | net->ownId) : PC_IP_NO_ID;
@@ -142,7 +126,7 @@ static size_t ipLength(const uint8_t *data, const size_t len)
     const size_t header = (data[0] & 0x0F) * 4;
     const size_t total = getBe16(data + 2);
     if ((header < IP_HEADER) || (total < header) || (total > len)
-        || (checksum(data, header) != 0))
+        || (inet_checksum(data, header) != 0))
         return 0;
 
     return total;
@@ -183,7 +167,7 @@ static size_t closeIp(struct netcard *net, uint8_t *out,
     ip[9] = protocol;
     putBe32(ip + 12, RADIO_IP);
     putBe32(ip + 16, dst);
-    putBe16(ip + 10, checksum(ip, IP_HEADER));
+    putBe16(ip + 10, inet_checksum(ip, IP_HEADER));
 
     return closeFrame(net, out, ETHER_IPV4, ETH_HEADER + IP_HEADER + payload);
 }
@@ -361,7 +345,7 @@ static size_t answerPing(struct netcard *net, const uint8_t *icmp,
     memcpy(out, icmp, len);
     out[0] = ICMP_ECHO_REPLY;
     putBe16(out + 2, 0);
-    putBe16(out + 2, checksum(out, len));
+    putBe16(out + 2, inet_checksum(out, len));
 
     return closeIp(net, answer, IP_ICMP, src, len);
 }
@@ -499,7 +483,7 @@ size_t netcard_fragment(const uint8_t *packet, const size_t len,
     putBe16(out + 2, IP_HEADER + size);
     putBe16(out + 6, field);
     putBe16(out + 10, 0);
-    putBe16(out + 10, checksum(out, IP_HEADER));
+    putBe16(out + 10, inet_checksum(out, IP_HEADER));
     return IP_HEADER + size;
 }
 
@@ -528,7 +512,7 @@ size_t netcard_refuse(struct netcard *net, const uint8_t *packet,
     if (why == NETCARD_TOO_BIG)
         putBe16(icmp + 6, NETCARD_MTU); // RFC 1191
     memcpy(icmp + ICMP_HEADER, packet, quoted);
-    putBe16(icmp + 2, checksum(icmp, ICMP_HEADER + quoted));
+    putBe16(icmp + 2, inet_checksum(icmp, ICMP_HEADER + quoted));
 
     return closeIp(net, out, IP_ICMP, getBe32(packet + 12),
                    ICMP_HEADER + quoted);
