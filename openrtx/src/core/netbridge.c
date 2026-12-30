@@ -199,10 +199,28 @@ static size_t endTx(const int result, uint8_t *out)
 }
 
 /*
+ * Keep listening whether a packet waits or not: one that comes on a channel
+ * quiet for long goes at once.
+ */
+static void listen(const long long now)
+{
+    if (now < br->lookAt)
+        return;
+
+    br->lookAt = now + QUIET_LOOK_MS;
+    if (channelQuiet() == false)
+        br->quiet = 0;
+    else if (br->quiet < QUIET_LOOKS)
+        br->quiet++;
+}
+
+/*
  * Move the packet at the head of the TX queue on, under the mutex.
  */
 static size_t txState(uint8_t *out, const long long now)
 {
+    if ((br->stage == TX_WAITING) && mayTransmit())
+        listen(now);
     if (br->txCount == 0)
         return 0;
     if (br->stage == TX_DONE)
@@ -213,18 +231,17 @@ static size_t txState(uint8_t *out, const long long now)
     if (mayTransmit() == false)
         return endTx(-EPERM, out);
 
-    if (br->waitSince == 0) {
+    if (br->waitSince == 0)
         br->waitSince = now;
-        br->lookAt = now;
-    }
     if ((now - br->waitSince) >= TX_WAIT_MS)
         return endTx(-ETIMEDOUT, out);
 
-    if ((br->stage == TX_WAITING) && (now >= br->lookAt)) {
-        br->lookAt = now + QUIET_LOOK_MS;
-        br->quiet = channelQuiet() ? (br->quiet + 1) : 0;
-        if (br->quiet >= QUIET_LOOKS)
+    // The last look may be old: someone could have started since
+    if ((br->stage == TX_WAITING) && (br->quiet >= QUIET_LOOKS)) {
+        if (channelQuiet())
             br->stage = TX_READY;
+        else
+            br->quiet = 0;
     }
 
     return 0;
