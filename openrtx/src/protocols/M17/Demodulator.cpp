@@ -136,6 +136,7 @@ static inline void pushLog(const log_entry_t& e)
 
 
 Demodulator::Demodulator() : basebandId(-1), basebandPath(-1),
+    historyPos(0), frameStart(0),
     chipGain(UPSAMPLE_8K), chipPath(false), bert(false)
 {
 
@@ -161,6 +162,7 @@ void Demodulator::init()
     #endif
 
     baseband_buffer = std::make_unique< int16_t[] >(size);
+    history         = std::make_unique< int16_t[] >(HISTORY_SIZE);
     demodFrame      = std::make_unique< frame_t >();
     readyFrame      = std::make_unique< frame_t >();
 
@@ -183,6 +185,7 @@ void Demodulator::terminate()
 
     // Delete the buffers and deallocate memory.
     baseband_buffer.reset();
+    history.reset();
     demodFrame.reset();
     readyFrame.reset();
 
@@ -243,6 +246,20 @@ const frame_t& Demodulator::getFrame()
     return *readyFrame;
 }
 
+void Demodulator::holdTiming()
+{
+    hold = true;
+}
+
+void Demodulator::getFrameBaseband(int16_t *baseband) const
+{
+    const size_t first = std::min(HISTORY_SIZE - frameStart,
+                                  FastShaper::FRAME_SAMPLES);
+    std::copy_n(&history[frameStart], first, baseband);
+    std::copy_n(&history[0], FastShaper::FRAME_SAMPLES - first,
+                baseband + first);
+}
+
 bool Demodulator::isLocked()
 {
     return (demodState == DemodState::LOCKED)
@@ -251,6 +268,10 @@ bool Demodulator::isLocked()
 
 bool Demodulator::sample(int16_t rawSample, bool invertPhase)
 {
+    // As it is: the filters below blur the symbols of fast packet frames
+    history[historyPos] = invertPhase ? ~rawSample : rawSample;
+    historyPos          = (historyPos + 1) % HISTORY_SIZE;
+
     // Apply DC removal filter
     int16_t sample = dsp_dcBlockFilter(&dcBlock, rawSample);
 
@@ -400,6 +421,7 @@ void Demodulator::reset()
     newFrame        = false;
     resetClockRec   = false;
     updateSampPoint = false;
+    hold            = false;
     demodState      = DemodState::INIT;
     initCount       = RX_SAMPLE_RATE / 50;  // 50ms of init time
 
@@ -497,6 +519,7 @@ void Demodulator::syncedState()
         // Forget the symbol timing gathered before this lock
         demodState    = DemodState::LOCKED;
         resetClockRec = true;
+        hold          = false;
     } else {
         demodState = DemodState::UNLOCKED;
     }
@@ -516,7 +539,7 @@ void Demodulator::lockedState(int16_t sample)
     if(frameIndex == SYNCWORD_SYMBOLS) {
         bool valid = validSyncSigns(*demodFrame);
 
-        if(valid && lastSyncValid)
+        if(valid && lastSyncValid && !hold)
             devEstimator.update();
         else
             devEstimator.reinit();
@@ -527,9 +550,14 @@ void Demodulator::lockedState(int16_t sample)
     if(frameIndex == FRAME_SYMBOLS) {
         std::swap(readyFrame, demodFrame);
 
+        // The filter delays the symbols: the first one is that much earlier
+        static constexpr size_t BACK = ((FRAME_SYMBOLS - 1) * SAMPLES_PER_SYMBOL)
+                                     + RRC_DELAY + FastShaper::MARGIN + 1;
+        frameStart = (historyPos + HISTORY_SIZE - BACK) % HISTORY_SIZE;
+
         frameIndex = 0;
         newFrame = true;
-        updateSampPoint = true;
+        updateSampPoint = !hold;
         demodState = DemodState::SYNC_UPDATE;
     }
 }
@@ -560,5 +588,6 @@ void Demodulator::syncUpdateState()
         demodState = DemodState::LOCKED;
 }
 
+constexpr size_t Demodulator::HISTORY_SIZE;
 constexpr std::array < float, 3 > Demodulator::sfNum;
 constexpr std::array < float, 3 > Demodulator::sfDen;

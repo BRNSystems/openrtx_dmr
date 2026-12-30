@@ -24,6 +24,7 @@
 #include "protocols/M17/Datatypes.hpp"
 #include "protocols/M17/Constants.hpp"
 #include "protocols/M17/Correlator.hpp"
+#include "protocols/M17/FastShaper.hpp"
 #include "protocols/M17/Synchronizer.hpp"
 #include "protocols/M17/DevEstimator.hpp"
 #include "protocols/M17/ClockRecovery.hpp"
@@ -130,6 +131,22 @@ public:
     bool sample8k(int16_t rawSample, bool invertPhase = false);
 
     /**
+     * Keep the sampling point and the deviation as they are until the lock is
+     * lost: the symbols of fast packet frames say nothing about them. To be
+     * called for the link setup frame that announces them.
+     */
+    void holdTiming();
+
+    /**
+     * Copy the baseband of the last frame decoded, before the matched filter,
+     * to look for the symbols of a fast packet frame in it. To be called
+     * before the next update().
+     *
+     * @param baseband: FastShaper::FRAME_SAMPLES samples, filled.
+     */
+    void getFrameBaseband(int16_t *baseband) const;
+
+    /**
      * @return true if a demodulator is locked on an M17 stream.
      */
     bool isLocked();
@@ -205,6 +222,14 @@ private:
     static constexpr int8_t  BERT_SIGN          = 2;  ///< syncSign of a BERT sync word.
 
     static constexpr size_t  BASEBAND_SIZE      = 2 * SAMPLE_BUF_SIZE;
+    static constexpr size_t  RRC_DELAY          = 20;  ///< Of the matched filter, samples.
+    /// Baseband kept: a frame, and what update() may take after its end.
+    #ifdef CONFIG_M17_CHIP
+    static constexpr size_t  UPDATE_SIZE        = UPSAMPLE_8K * CONFIG_BASEBAND_RX_HALF;
+    #else
+    static constexpr size_t  UPDATE_SIZE        = SAMPLE_BUF_SIZE;
+    #endif
+    static constexpr size_t  HISTORY_SIZE       = FastShaper::FRAME_SAMPLES + UPDATE_SIZE;
 
     /**
      * Baseband input stream through the radio's modem: its own FM
@@ -238,10 +263,14 @@ private:
     std::unique_ptr< int16_t[] >   baseband_buffer; ///< Buffer for baseband audio handling.
     streamId                       basebandId;      ///< Id of the baseband input stream.
     pathId                         basebandPath;    ///< Id of the baseband input path.
+    std::unique_ptr< int16_t[] >   history;         ///< Baseband received, a ring.
+    size_t                         historyPos;      ///< Next place in it.
+    size_t                         frameStart;      ///< Place of the last frame in it.
     std::unique_ptr<frame_t >      demodFrame;      ///< Frame being demodulated.
     std::unique_ptr<frame_t >      readyFrame;      ///< Fully demodulated frame to be returned.
     bool                           newFrame;        ///< A new frame has been fully decoded.
     bool                           resetClockRec;   ///< Clock recovery reset request.
+    bool                           hold;            ///< Fast packet frames: no timing from them.
     bool                           updateSampPoint; ///< Sampling point update pending.
     uint16_t                       frameIndex;      ///< Index for filling the raw frame.
     uint32_t                       sampleIndex;     ///< Sample index, from 0 to (SAMPLES_PER_SYMBOL - 1)

@@ -130,12 +130,20 @@ typedef union
         uint16_t encType    : 2;    //< Encryption type
         uint16_t encSubType : 2;    //< Encryption subtype
         uint16_t CAN        : 4;    //< Channel Access Number
-        uint16_t            : 5;    //< Reserved, padding to 16 bit
+        uint16_t            : 1;    //< Reserved
+        uint16_t speed      : 4;    //< 0, or a fast format: SPEED_BASE + enum m17Speed
     } fields;
 
     uint16_t value;
 }
 streamType_t;
+
+/**
+ * Fast packet frames are announced in the four bits that version 3 of the
+ * specification (table 3.2) calls Payload, with values it keeps in reserve.
+ * Zero there means a frame as version 2 has it.
+ */
+static constexpr uint16_t SPEED_BASE = 8;
 
 }  // namespace M17
 
