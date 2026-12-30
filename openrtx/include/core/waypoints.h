@@ -51,6 +51,16 @@ struct waypoints {
 };
 
 /**
+ * Parse a latitude, or a longitude, in decimal degrees.
+ *
+ * @param text: NUL terminated number.
+ * @param value: filled with millionths of a degree.
+ * @return 0, -EINVAL for anything else or a number out of range.
+ */
+int waypoints_parseLatitude(const char *text, int32_t *value);
+int waypoints_parseLongitude(const char *text, int32_t *value);
+
+/**
  * Parse one line of the file.
  *
  * @param line: NUL terminated line, changed in place.
