@@ -1407,9 +1407,20 @@ bool OpMode_M17::nextNet()
     // Two seconds: the other side wants to answer too
     static constexpr size_t MAX_FRAMES = 50;
 
-    if((netSource != NetSource::BRIDGE) || (framesSent >= MAX_FRAMES)
-       || !netbridge_takeNext(net.get()))
+    if(framesSent >= MAX_FRAMES)
         return false;
+
+    // Of files, only those for many: single radios answer each piece
+    if((netSource == NetSource::FILE) && net->group)
+    {
+        if(!xfer_takeTx(net.get()))
+            return false;
+        xfer_toUdp(net.get(), netOwnId());
+    }
+    else if((netSource != NetSource::BRIDGE) || !netbridge_takeNext(net.get()))
+    {
+        return false;
+    }
 
     packetFrame = 0;
     return buildNet();
