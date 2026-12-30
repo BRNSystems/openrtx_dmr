@@ -16,6 +16,7 @@
 #include <cstring>
 #include <cstdlib>
 #include <cstdio>
+#include "core/game_link.h"
 #include "core/gps.h"
 #include "core/state.h"
 #include "core/utils.h"
@@ -128,6 +129,7 @@ OpMode_M17::OpMode_M17() : startRx(false), startTx(false), txFromFile(false),
                            dataValid(false), extendedCall(false),
                            invertTxPhase(false), invertRxPhase(false),
                            smsFrameCount(0), smsFrameIndex(0), packetTx(false),
+                           gameTx(false),
                            meshStatus(nullptr), meshTxPending(false)
 {
     lastHeard[0] = '\0';
@@ -174,6 +176,7 @@ void OpMode_M17::enable()
     startRx      = true;
     startTx      = false;
     packetTx     = false;
+    gameTx       = false;
     sms.reset(new (std::nothrow) SmsPacket());
 
     static const struct mesh_ops meshOps = {
@@ -208,6 +211,7 @@ void OpMode_M17::disable()
     startRx = false;
     startTx = false;
     packetTx = false;
+    gameTx   = false;
     sms.reset();
     mesh.reset();
     rtx_ledOff(GREEN);
@@ -346,6 +350,12 @@ void OpMode_M17::offState(rtxStatus_t *const status)
         }
 
         status->smsTxGeneration++;
+    }
+
+    if(startGame(status))
+    {
+        status->opStatus = TX;
+        return;
     }
 
     // The messenger's text message, or a mesh frame to send
@@ -506,7 +516,8 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
                 bool packet = (streamType.fields.dataMode == DATAMODE_PACKET);
                 if((type == FrameType::PACKET) && packet && canMatch && callMatch
                    && sms && sms->addFrame(decoder.getPacketFrame())
-                   && !meshReceive(sms->text()))
+                   && !meshReceive(sms->text())
+                   && !gameLink_rxText(src, sms->text()))
                     smsReceived(status, src, dst);
 
                 // Open audio path only for a voice stream to us, on our CAN
@@ -551,6 +562,8 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
     #ifdef CONFIG_M17_DEST
     smsRequest |= commandPending;
     #endif
+    if(gameLink_textPending() && (status->txDisable == 0) && (lock == false))
+        smsRequest = true;
     if(voicePtt() || smsRequest)
     {
         demodulator.stopBasebandSampling();
@@ -757,16 +770,37 @@ bool OpMode_M17::startSms(rtxStatus_t *const status)
     return true;
 }
 
+bool OpMode_M17::startGame(rtxStatus_t *const status)
+{
+    char destination[GAME_PEER_SIZE];
+    char text[GAME_LINK_TEXT_SIZE];
+
+    // The screen of the game blocks the PTT, not the game
+    if((status->txDisable != 0) || (sms == nullptr)
+       || !gameLink_takeText(destination, text))
+        return false;
+
+    smsFrameCount  = sms->encode(text, smsFrames);
+    smsDestination = (destination[0] == '\0') ? M17::Callsign("ALL")
+                                              : M17::Callsign(destination);
+    smsFrameIndex  = 0;
+    packetTx       = true;
+    gameTx         = true;
+    startTx        = true;
+    return true;
+}
+
 void OpMode_M17::packetTxState(rtxStatus_t *const status)
 {
     frame_t m17Frame;
 
     // TX disabled during the message, e.g. by a menu: stop now
-    if(rtx_txDisabled(status))
+    if(rtx_txDisabledForFileSend(status, gameTx))
     {
         modulator.stop();
         radio_disableRtx();
         packetTx = false;
+        gameTx   = false;
         startTx  = false;
         startRx  = true;
         status->opStatus = OFF;
@@ -816,6 +850,7 @@ void OpMode_M17::packetTxState(rtxStatus_t *const status)
     modulator.stop();
 
     packetTx = false;
+    gameTx   = false;
     startRx  = true;
     status->opStatus = OFF;
     status->smsTxGeneration++;

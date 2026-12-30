@@ -41,6 +41,7 @@ private:
     bool startTx(bool message);
     bool transmitFrame();
     void sendKissFrame(rtxStatus_t *const status);
+    void sendGameFrame(rtxStatus_t *const status);
     void updateTx(rtxStatus_t *const status);
     void stopTx();
     void finishTx(rtxStatus_t *const status);
@@ -77,6 +78,7 @@ private:
     uint8_t flushBlocks;
     bool txRunning;
     bool messengerTx;
+    bool gameTx; ///< Sending a packet of a game
     bool encoderFinished;
     bool waitPttRelease;
 #ifdef CONFIG_DATA_RX
