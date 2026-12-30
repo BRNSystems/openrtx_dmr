@@ -12,6 +12,17 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-30 (bug hunt, weak M17 signals):** `mduv3x0p` at cf751480
+  (merged: bug-hunt-2, m17-soft), build_all before the last one-line fix: 14
+  targets OK, 138 tests OK; after it only the MD-UV3x0 Plus mod image and the
+  Linux program were built. Flashed; in M17 mode heap 42 KB and rtx stack
+  908 B free, no crash. Nothing pushed, nothing transmitted. Simulated: about
+  1 dB for voice and packets; not measured on the air. The user approved the
+  whole list of plan item 10c, parrot repeater and encryption included;
+  encryption with a switch in the settings that turns it off at runtime.
+  Next: branch m17-arq (`protocols/M17/PacketArq`, its tests pass, not yet in
+  the operating mode), then automatic speed.
+
 - **Saved 2026-12-30 (IP over M17, fast frames):** `mduv3x0p` at 7aabb2bc
   (merged: m17-ip, m17-fast), build_all: 14 targets OK, 138 tests OK, the new
   ones also with the address sanitizer; flashed, voice words uploaded, nothing

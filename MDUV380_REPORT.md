@@ -6,21 +6,21 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # MD-UV390 Plus 10 W: what is done and what remains
 
-State of 2026-12-30, `mduv3x0p` at 7aabb2bc, which the radio
+State of 2026-12-30, `mduv3x0p` at cf751480, which the radio
 runs. Details of each item are in
 `MDUV380_PLAN.md`, the checks to run in `MDUV380_TESTS.md`.
 
 ## In short
 
 - The planned features are built up to item 10 of 12 in the plan's "Future"
-  list, except the parrot repeater (needs your approval), a microphone VOX,
+  list, except the parrot repeater, a microphone VOX,
   FleetSync sending and importing the factory codeplug's scan lists.
 - The software builds for all 14 targets and its 138 tests pass. This firmware
   is on the radio and runs without a recorded crash.
 - **Most of what transmits, and most of what decodes a signal, has not been
   tried on the air.** Tests on the PC cannot replace that. It needs the USRP
   or a second radio.
-- Nothing has been pushed since 2026-12-25: 346 commits exist only on this PC.
+- Nothing has been pushed since 2026-12-25: 356 commits exist only on this PC.
 
 ## Done
 
@@ -31,6 +31,7 @@ working on the radio, without a signal on the air unless it says so.
 
 | What | Where | Checked |
 |---|---|---|
+| Weak M17 signals decoded better, about 1 dB: 70 % of voice frames right where it was 28 % | always on | PC: simulated FM channel; radio: runs; not on the air |
 | Packets with 1.3 to 5 times the data in M17, of our own and experimental; shorter preamble (both off by default) | Settings > M17 > IP Speed, Preamble | PC: simulated FM channel, ping between two emulators; radio: decoding time measured; not on the air |
 | Network, ping and file transfer between radios also in M17 | main menu > USB Network, Tools > Ping | PC: ping and answer between two emulators; not on the air |
 | Ping another station by DMR data, and a list of the data packets heard | Menu > Tools | PC: tests with lost and late answers; emulator screens; not on the air |
@@ -80,14 +81,19 @@ watchdog.
 
 ### To build, in this order
 
-1. Bug hunt over the whole code (begun: `rtxctl config set` no longer undoes
-   a change made just before).
-2. Items of the feature survey that were left out of the plan until now (item
+1. What you approved on 2026-12-30: M17 data that repeats only lost frames,
+   automatic speed, compression, one file to many radios; automatic key lock,
+   microphone VOX, nearest repeater, diagnostics page, satellites; APRS radar,
+   voice mail, remote status, weather sensors, OOK record and replay; parrot
+   repeater; message encryption, with a switch in the settings. The last two
+   are off by default.
+2. Bug hunt over the whole code: about half read, seven bugs fixed so far.
+3. Items of the feature survey that were left out of the plan until now (item
    11b there): squelch and step on the F1 key, automatic key lock, APRS message
    acknowledgements and a beacon frequency, microphone VOX, frequency trim, a
    diagnostics page, average level per over, APRS radar and satellite sky plot,
    nearest DMR repeater by GPS, OOK recording, and others.
-3. Later, no order: MMDVM hotspot, scrambler, QR code, audio spectrum,
+4. Later, no order: MMDVM hotspot, scrambler, QR code, audio spectrum,
    satellites, ALL mode, NXDN, P25, D-STAR, soft-modem RX filters, qdmr support.
 
 Small pieces left out so far:
@@ -130,8 +136,7 @@ Small pieces left out so far:
    If so, the gain is encoded wrongly and I fix it.
 3. Are other message screens still cluttered, such as the list of 13 modes
    after New Message?
-4. The parrot repeater transmits by itself: may it be built?
-5. Push of the 326 commits, when you want it. Before any pull request you have
+4. Push of the 356 commits, when you want it. Before any pull request you have
    to sign off the commits yourself.
 
 ### Tidying up

@@ -10,7 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 2026-12-30: everything under Done is on the radio (7aabb2bc).
+- flashed 2026-12-30: everything under Done is on the radio (cf751480).
   Tests waiting on the radio, USRP and equipment: MDUV380_TESTS.md.
   No branch waiting; single-threaded, no agents.
 - next: the Future list below, top to bottom
@@ -75,10 +75,35 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     - left: more deviation for the wide ones, set in the radio chip (needs a
       measurement first); less than 0.4 s of listening before a transmission;
       soft decisions for normal M17 packets
+10c. everything offered on 2026-12-30, approved by the user ("yes do all you
+    have ok"), the parrot repeater and message encryption included. Both off
+    by default; TX rules unchanged. After the bug hunt, in this order:
+    1. done 2026-12-30: each bit weighed by how sure it is, in M17 voice,
+       link setup, packets and BERT: about 1 dB, simulated
+    2. M17 data: resend only lost frames (begun, branch m17-arq); automatic speed; smaller IP
+       headers and compressed texts and files; less listening before TX;
+       one file to many radios with spare data; more deviation (measure
+       first)
+    3. everyday: automatic key lock, microphone VOX, nearest repeater by
+       GPS, diagnostics page, satellite passes
+    4. radar view of APRS positions, voice mail for missed calls, remote
+       status of an own radio, weather sensors, OOK record and replay
+    5. parrot repeater (4a): approved
+    6. message encryption: approved; own code or a library is open, a
+       library needs a word on its licence first; with a warning that most
+       countries forbid it on amateur bands
+       With a switch in the radio's settings that turns all of it off at
+       runtime (user, 2026-12-30); off is the default
 11. bug hunt over the whole tree; known:
     - fixed 2026-12-30: `rtxctl config set` right after a mode, frequency or
       menu change undid it (settings.ini was behind; saved first now)
-    - left: reading through the rest of the tree
+    - fixed 2026-12-30: list files with lines the radio cannot read lost
+      them on a save; contact list without memory crashed; Snake by radio
+      ended by a pause; a contact added twice after a failed save; short M17
+      packet lost after a cut one; unused bits of the M17 voice link setup
+      were not cleared
+    - left: reading through the rest of the tree (recorder, host link, MTP,
+      selcall and MDC decoders, drivers)
 11b. forgotten items of the survey (`docs/feature-matrix.md` on `mduv3x0p`,
     sections 4 and 5), compared with the code on 2026-12-30 (user: "look
     again at the possible feature list"). Small and useful first:
