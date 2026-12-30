@@ -63,12 +63,17 @@ void usbSound_frame(void)
 
 bool usbSound_playing(void)
 {
-    return open && ((frame - lastPacket) < PLAY_TIMEOUT_FRAMES);
+    // Read first: a packet that comes in between is not after the frame
+    const uint32_t last = lastPacket;
+
+    return open && ((frame - last) < PLAY_TIMEOUT_FRAMES);
 }
 
 bool usbSound_voxActive(const uint32_t hangMs)
 {
-    return usbSound_playing() && ((frame - lastLoud) < hangMs);
+    const uint32_t last = lastLoud; // Read first, as in usbSound_playing()
+
+    return usbSound_playing() && ((frame - last) < hangMs);
 }
 
 void usbSound_received(const int16_t *samples, const size_t n)
