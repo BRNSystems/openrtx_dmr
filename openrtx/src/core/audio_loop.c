@@ -47,6 +47,7 @@ struct loop {
     int16_t last;                   ///< Last sample written out.
     uint8_t steps;                  ///< Output samples per loop sample.
     bool duplex;                    ///< The output comes and goes.
+    bool received;                  ///< The input is the receiver.
     bool stop;                      ///< Stop asked.
     stream_sample_t in[];           ///< Double-buffered input stream.
 };
@@ -62,6 +63,7 @@ static enum audioLoopUser user; ///< Holder of lp, when held.
 static bool held;               ///< lp is allocated.
 static bool running;           ///< The loop thread is alive.
 static uint16_t peak;          ///< Loudest sample of the last block.
+static audioLoopTap listener;  ///< Second consumer of received audio.
 
 /*
  * Filter a block in place as the Codec2 encoder does; returns the samples
@@ -274,6 +276,11 @@ static void *loopThread(void *arg)
         peak = peakOf(audio.data, count);
         if (lp->tap != NULL)
             lp->tap(audio.data, count);
+
+        const audioLoopTap ear = __atomic_load_n(&listener, __ATOMIC_ACQUIRE);
+        if (lp->received && (ear != NULL))
+            ear(audio.data, count);
+
         if (lp->duplex)
             outId = duplexOut(outId);
         else if (outId >= 0)
@@ -303,6 +310,17 @@ static void release(void)
 }
 
 /*
+ * Stop the thread and free the loop, under lock.
+ */
+static void stopThread(void)
+{
+    lp->stop = true;
+    pthread_join(lp->thread, NULL);
+    release();
+    held = false;
+}
+
+/*
  * Allocate the loop and start its thread.
  */
 static int startThread(const pathId in, const pathId out, const uint32_t rate,
@@ -311,6 +329,8 @@ static int startThread(const pathId in, const pathId out, const uint32_t rate,
 {
     pthread_attr_t attr;
 
+    if (held && (user == AUDIO_LOOP_FM_RX))
+        stopThread();
     if (held)
         return -EBUSY;
     if (!audioRate_supported(rate))
@@ -359,6 +379,8 @@ static int startThread(const pathId in, const pathId out, const uint32_t rate,
     lp->tap = tap;
     lp->source = source;
     lp->inPath = in;
+    lp->received = (in >= 0)
+                && (audioPath_getInfo(in).source == SOURCE_RTX);
     lp->outPath = out;
     peak = 0;
     running = true;
@@ -431,12 +453,8 @@ void audioLoop_setOutput(const enum audioLoopUser who, const pathId out)
 void audioLoop_stop(const enum audioLoopUser who)
 {
     pthread_mutex_lock(&lock);
-    if (held && (user == who)) {
-        lp->stop = true;
-        pthread_join(lp->thread, NULL);
-        release();
-        held = false;
-    }
+    if (held && (user == who))
+        stopThread();
     pthread_mutex_unlock(&lock);
 }
 
@@ -447,7 +465,12 @@ bool audioLoop_running(const enum audioLoopUser who)
 
 bool audioLoop_busy(void)
 {
-    return held;
+    return held && (user != AUDIO_LOOP_FM_RX);
+}
+
+void audioLoop_setListener(audioLoopTap fn)
+{
+    __atomic_store_n(&listener, fn, __ATOMIC_RELEASE);
 }
 
 uint16_t audioLoop_peak(void)

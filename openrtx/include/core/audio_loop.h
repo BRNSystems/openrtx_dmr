@@ -39,6 +39,7 @@ enum audioLoopUser {
     AUDIO_LOOP_FM_TX,     ///< FM OpMode: TX through the MCU, a send.
     AUDIO_LOOP_RECORDER,  ///< Voice recorder: WAV capture.
     AUDIO_LOOP_USB_SOUND, ///< USB sound card: the recording stream.
+    AUDIO_LOOP_FM_RX,     ///< FM caller ID; gives way to every other user.
 };
 
 /**
@@ -48,6 +49,15 @@ enum audioLoopUser {
  * @param count: their number, audioRate_block() of the rate.
  */
 typedef void (*audioLoopTap)(const int16_t *samples, size_t count);
+
+/**
+ * Set a second consumer of the received audio, called from the loop thread
+ * with each input block that comes from the receiver, whoever holds the
+ * loop.
+ *
+ * @param listener: called with each block at the rate of the loop, or NULL.
+ */
+void audioLoop_setListener(audioLoopTap listener);
 
 /**
  * Called from the loop thread for each block to write out.
@@ -130,6 +140,7 @@ bool audioLoop_running(const enum audioLoopUser user);
 /**
  * @return true while any user holds the loop, even after its thread ended,
  * until that user stops it: audioLoop_start() returns -EBUSY meanwhile.
+ * False for AUDIO_LOOP_FM_RX, whose loop ends when another one starts.
  */
 bool audioLoop_busy(void);
 
