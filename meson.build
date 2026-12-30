@@ -482,6 +482,10 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/sstv_save.c',
              'openrtx/src/core/file_browser.c',
              'openrtx/src/core/xfer.c',
+             'openrtx/src/core/netcard.c',
+             'openrtx/src/core/netbridge.c',
+             'openrtx/src/core/dmr_net.c',
+             'openrtx/src/protocols/data/dmr_icmp.c',
              'openrtx/src/core/zone_share.c',
              'openrtx/src/protocols/data/filexfer.c',
              'openrtx/src/core/bmp.c',
@@ -648,6 +652,8 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/ncm.c',
                'openrtx/src/core/netcard.c',
                'openrtx/src/core/netbridge.c',
+               'openrtx/src/core/dmr_net.c',
+               'openrtx/src/protocols/data/dmr_icmp.c',
                'openrtx/src/protocols/data/dmr_arq.c',
                'openrtx/src/protocols/data/dmr_sms.c',
                'openrtx/src/protocols/data/dmr_lrrp.c',
@@ -2050,6 +2056,10 @@ games_test = executable('games_test',
                         sources : unit_test_src + ['tests/unit/games.cpp'],
                         kwargs  : unit_test_opts)
 
+dmr_net_test = executable('dmr_net_test',
+                          sources : unit_test_src + ['tests/unit/dmr_net.cpp'],
+                          kwargs  : unit_test_opts)
+
 game_link_test = executable('game_link_test',
                             sources : unit_test_src + ['tests/unit/game_link.cpp'],
                             kwargs  : unit_test_opts)
@@ -2367,6 +2377,7 @@ test('Host Link KISS Test', hostlink_kiss_test)
 test('Chess Test', chess_test)
 test('Games Test', games_test)
 test('Game Link Test', game_link_test)
+test('DMR Network Tools Test', dmr_net_test)
 # Two radios play in real time: the cases side by side
 foreach game : ['play chess', 'play chess over a bad channel',
                 'play four in a row', 'race and compare the scores',

@@ -16,6 +16,7 @@
 #include <deque>
 #include <vector>
 
+#include "core/dmr_net.h"
 #include "core/game_link.h"
 #include "core/dmr_codec.h"
 #include "core/hostlink.h"
@@ -301,6 +302,21 @@ bool gameLink_takeDmr(struct dmrDataPacket *pkt, const uint32_t ownId,
         return false;
     gamePending = false;
     dmrUdp_wrapGroup(pkt, 20, ownId, contact, 50710, 1);
+    return true;
+}
+static int toolsReceived;
+static bool pingPending;
+void dmrNet_rx(const struct dmrDataPacket *, const uint32_t, const uint32_t)
+{
+    toolsReceived++;
+}
+bool dmrNet_takeTx(struct dmrDataPacket *pkt, const uint32_t ownId,
+                   const uint32_t)
+{
+    if (!pingPending)
+        return false;
+    pingPending = false;
+    dmrUdp_wrap(pkt, 20, ownId, 2308093, 7, 1);
     return true;
 }
 void xfer_txFailed(const int)
@@ -733,4 +749,30 @@ TEST_CASE("DMR mode carries the packets of a game", "[dmr][opmode][games]")
     const int blocks = dmrData_encode(&got, bursts);
     radio.hear(bursts, blocks, got.rate);
     REQUIRE(gameReceived == 1);
+}
+
+TEST_CASE("DMR mode carries the pings of the tools", "[dmr][opmode][net]")
+{
+    Radio radio;
+    struct dmrDataRx rx = {};
+    struct dmrDataPacket got;
+
+    radio.status.uiTxDisable = 1;
+    pingPending = true;
+    radio.run(2000);
+    REQUIRE(sent.size() == 1);
+    REQUIRE(peerReceives(sent.back(), &rx, &got));
+    REQUIRE(got.dst == 2308093);
+
+    radio.status.txDisable = 1;
+    pingPending = true;
+    radio.run(2000);
+    REQUIRE(sent.size() == 1);
+
+    toolsReceived = 0;
+    uint8_t bursts[DMR_DATA_TX_BYTES];
+    dmrUdp_wrap(&got, 20, PEER_ID, OWN_ID, 7, 7);
+    const int blocks = dmrData_encode(&got, bursts);
+    radio.hear(bursts, blocks, got.rate);
+    REQUIRE(toolsReceived == 1);
 }
