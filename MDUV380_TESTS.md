@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # MD-UV390 Plus: tests waiting on the radio
 
 Compiled 2026-12-26 from `MDUV380_PLAN.md`, `MDUV380_PROGRESS.md` and the
-specs. The radio runs `mduv3x0p` 6614573a. Tick an item off (or move it to
+specs. The radio runs `mduv3x0p` f3fb78e0. Tick an item off (or move it to
 the plan's Done entry) when it has been run; note the result next to it.
 
 Done today without TX: the Messages menu pages, Settings > FM > Roger beep
@@ -67,6 +67,8 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
     frames are repeated (`m17_replay_tool -v` on a B210 recording).
     Then IP Speed Auto: which speed does it settle on, and does it come down
     when the signal gets weaker?
+    Then UDP compress All at the sender: do pings and a text file over the
+    USB network still arrive whole?
 18. Weak M17 signals: lower the USRP's level step by step, count the voice
     frames received; the simulation says about 1 dB better than 7aabb2bc.
 

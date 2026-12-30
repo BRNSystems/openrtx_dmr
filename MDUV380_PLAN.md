@@ -10,7 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 2026-12-30: everything under Done is on the radio (6614573a).
+- flashed 2026-12-30: everything under Done is on the radio (f3fb78e0).
   Tests waiting on the radio, USRP and equipment: MDUV380_TESTS.md.
   No branch waiting; single-threaded, no agents.
 - next: the Future list below, top to bottom
@@ -84,7 +84,7 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
        - done 2026-12-30 (m17-arq): confirmed packets,
          only lost frames are sent again (docs/specs/ip-over-m17.md)
        - done (m17-auto-speed): IP Speed Auto, from the answers
-       - built, branch m17-compress, not merged yet: short UDP headers and
+       - done (m17-compress): short UDP headers and
          compressed contents (10-14 bytes a packet, text 8-10 % shorter);
          the USB network sends at once on a channel quiet for long
        - next: several confirmed packets in one transmission (now each waits

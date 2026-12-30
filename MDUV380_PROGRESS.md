@@ -26,9 +26,10 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   names exactly the damaged frames; the whole exchange with the frames sent
   again ran only in the unit test. Helper: `build_logs/iparq.sh` (SP, LOSE).
   Then m17-auto-speed, merged and flashed, `mduv3x0p` at 6614573a: 14 targets
-  OK, 140 tests OK. Branch m17-compress is being built (pack2). The user:
+  OK, 140 tests OK. Then m17-compress, merged and
+  flashed, f3fb78e0, 141 tests OK, 39608 B heap free in M17. The user:
   "do them all", "autonomously": items 10c and 10d without asking.
-  Next: merge m17-compress, then several confirmed packets at once.
+  Next: several confirmed packets in one transmission (m17-bundle).
 
 - **Saved 2026-12-30 (IP over M17, fast frames):** `mduv3x0p` at 7aabb2bc
   (merged: m17-ip, m17-fast), build_all: 14 targets OK, 138 tests OK, the new
