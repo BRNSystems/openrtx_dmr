@@ -6,12 +6,17 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cerrno>
+#include <cstring>
 #include <set>
+#include <unistd.h>
 
 #include "core/game_2048.h"
 #include "core/game_blocks.h"
 #include "core/game_breakout.h"
+#include "core/game_four.h"
 #include "core/game_mines.h"
+#include "core/game_player.h"
 #include "core/game_pong.h"
 #include "core/game_random.h"
 #include "core/game_snake.h"
@@ -273,4 +278,128 @@ TEST_CASE("Mines open and flag", "[games]")
         REQUIRE(game.won);
         REQUIRE((lost.over && (lost.won == game.won || !lost.won)));
     }
+}
+
+TEST_CASE("Pong between two radios", "[games]")
+{
+    for (uint32_t seed = 1; seed < 8; seed++) {
+        // Messages arrive after a while; the second radio plays badly
+        struct pong radio[2];
+        uint8_t data[PONG_MESSAGE];
+        int due = 0;
+        int messages = 0;
+        pong_initRemote(&radio[0], true, seed);
+        pong_initRemote(&radio[1], false, seed);
+
+        for (int step = 0; step < 200000; step++) {
+            for (int i = 0; i < 2; i++) {
+                struct pong *p = &radio[i];
+                const int16_t aim = p->paddle[PONG_PLAYER]
+                                  + ((i == 0) ? 192 : 60);
+                const int8_t way = (p->y < aim - 40) ? -1 : (p->y > aim + 40);
+                pong_step(p, ((i == 1) && ((messages % 6) > 3)) ? -1 : way);
+            }
+            // Never both
+            REQUIRE_FALSE((radio[0].send && radio[1].send));
+            const int from = radio[1].send ? 1 : 0;
+            if (radio[from].send && (++due > (step % 120))) {
+                due = 0;
+                messages++;
+                radio[from].send = false;
+                memcpy(data, radio[from].message, sizeof(data));
+                REQUIRE(pong_receive(&radio[1 - from], data, sizeof(data)));
+                REQUIRE(radio[0].points[0] == radio[1].points[1]);
+                REQUIRE(radio[0].points[1] == radio[1].points[0]);
+            }
+            if (radio[0].over && radio[1].over)
+                break;
+        }
+        REQUIRE(radio[0].over);
+        REQUIRE(radio[1].over);
+        REQUIRE(messages > 9);
+    }
+
+    struct pong game;
+    pong_initRemote(&game, true, 1);
+    const uint8_t bad[][PONG_MESSAGE] = { { 0, 0, 0, 0, 0, 0, 0 },
+                                          { 0, 0, 0, 0, 255, 0, 0 },
+                                          { 99, 0, 0, 0, 40, 0, 0 },
+                                          { 0, 0, 255, 127, 40, 0, 0 } };
+    for (auto &b : bad)
+        REQUIRE_FALSE(pong_receive(&game, b, PONG_MESSAGE));
+    REQUIRE_FALSE(pong_receive(&game, bad[0], 3));
+}
+
+TEST_CASE("Four in a row", "[games]")
+{
+    struct four game;
+    volatile bool stop = false;
+
+    four_init(&game);
+    for (uint8_t column : { 0, 1, 1, 2, 2, 3, 2, 3, 3, 6 })
+        REQUIRE(four_play(&game, column));
+    REQUIRE_FALSE(four_over(&game));
+    REQUIRE(four_play(&game, 3)); // Slanting
+    REQUIRE(game.winner == 1);
+    REQUIRE_FALSE(four_play(&game, 5));
+    REQUIRE_FALSE(four_play(&game, 9));
+
+    for (uint32_t seed = 1; seed < 20; seed++) {
+        // Wins, and keeps the other from winning
+        four_init(&game);
+        for (uint8_t column : { 0, 6, 0, 6, 0, 6 })
+            four_play(&game, column);
+        REQUIRE(four_think(&game, 2, seed, &stop) == 0);
+        four_init(&game);
+        for (uint8_t column : { 0, 6, 0, 5, 0 })
+            four_play(&game, column);
+        REQUIRE(four_think(&game, 2, seed, &stop) == 0);
+
+        // Six stones ahead beats two
+        four_init(&game);
+        while (!four_over(&game)) {
+            const uint8_t depth = (four_side(&game) == 1) ? 6 : 1;
+            const int column = four_think(&game, depth, seed + game.stones,
+                                          &stop);
+            REQUIRE(four_play(&game, column));
+        }
+        REQUIRE(game.winner != -1);
+        REQUIRE(four_think(&game, 2, seed, &stop) == -ENOENT);
+    }
+}
+
+static uint8_t waitPlayer()
+{
+    for (int i = 0; (i < 1000) && (gamePlayer_state() == GAME_PLAYER_THINKING);
+         i++)
+        usleep(10000);
+    return gamePlayer_state();
+}
+
+TEST_CASE("Computer player thinks on its thread", "[games]")
+{
+    static struct chessGame chess;
+    struct four four;
+    chess_init(&chess);
+    four_init(&four);
+
+    REQUIRE(gamePlayer_chess(&chess.position, 1, 3) == 0);
+    REQUIRE(waitPlayer() == GAME_PLAYER_DONE);
+    const struct chessMove move = gamePlayer_takeChess();
+    REQUIRE(chess_play(&chess, &move));
+    REQUIRE(gamePlayer_state() == GAME_PLAYER_IDLE);
+
+    REQUIRE(gamePlayer_four(&four, 2, 3) == 0);
+    REQUIRE(waitPlayer() == GAME_PLAYER_DONE);
+    REQUIRE(four_play(&four, gamePlayer_takeFour()));
+
+    // Stopped, and at once at work again
+    for (int i = 0; i < 20; i++) {
+        REQUIRE(gamePlayer_chess(&chess.position, 2, i) == 0);
+        gamePlayer_stop();
+        REQUIRE(gamePlayer_state() == GAME_PLAYER_IDLE);
+    }
+    REQUIRE(gamePlayer_four(&four, 0, 3) == 0);
+    REQUIRE(waitPlayer() == GAME_PLAYER_DONE);
+    REQUIRE(four_play(&four, gamePlayer_takeFour()));
 }
