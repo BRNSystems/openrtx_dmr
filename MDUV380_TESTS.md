@@ -141,6 +141,9 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
     /dev/ttyACM0: stations heard on 144.800 MHz appear (no TX, KISS TX Off).
     Then KISS TX On at lowest power on 433 MHz ISM with the USRP: a frame of
     the program is decoded.
+30. Boot screen Callsign, with a callsign set (it is still N0CALL) and a real
+    power cycle. Home screen Frequency and Channel: readable outdoors, and
+    the caller's line during a DMR or M17 call.
 
 ## C. Needs your hands or other equipment
 

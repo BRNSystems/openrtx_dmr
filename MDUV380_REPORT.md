@@ -6,13 +6,13 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # MD-UV390 Plus 10 W: what is done and what remains
 
-State of 2026-12-30, `mduv3x0p` at 3e1043e5, which the radio
+State of 2026-12-30, `mduv3x0p` at 2982de0a, which the radio
 runs. Details of each item are in
 `MDUV380_PLAN.md`, the checks to run in `MDUV380_TESTS.md`.
 
 ## In short
 
-- The planned features are built up to item 8 of 12 in the plan's "Future"
+- The planned features are built up to item 9 of 12 in the plan's "Future"
   list, except the parrot repeater (needs your approval), a microphone VOX,
   FleetSync sending and importing the factory codeplug's scan lists.
 - The software builds for all 14 targets and its 127 tests pass. This firmware
@@ -20,7 +20,7 @@ runs. Details of each item are in
 - **Most of what transmits, and most of what decodes a signal, has not been
   tried on the air.** Tests on the PC cannot replace that. It needs the USRP
   or a second radio.
-- Nothing has been pushed since 2026-12-25: 293 commits exist only on this PC.
+- Nothing has been pushed since 2026-12-25: 298 commits exist only on this PC.
 
 ## Done
 
@@ -31,6 +31,7 @@ working on the radio, without a signal on the air unless it says so.
 
 | What | Where | Checked |
 |---|---|---|
+| Main screen with a large frequency or channel name; callsign at power-on (both off by default) | Settings > Display | Emulator; radio: large frequency |
 | APRS programs (KISS) open the radio's serial port directly, `rtxctl` still works | Settings > APRS > KISS serial | PC: sent and received in the emulator; radio: runs, nothing sent |
 | Received audio measured: 300 to 3000 Hz, enough for 1200 baud data and voice | `docs/hardware-facts.md` | Radio, noise without a signal |
 | Send the own MDC1200 ID at PTT press, release or both (off by default) | Settings > Selcall | PC; an independent decoder reads it |
@@ -73,10 +74,10 @@ watchdog.
 
 ### To build, in this order
 
-1. Themes (next): a large home screen, a boot screen with the callsign.
-2. Games: breakout, pong, pong between two radios.
-3. Bug hunt over the whole code.
-4. Later, no order: MMDVM hotspot, scrambler, QR code, audio spectrum,
+1. Games (next): breakout, pong, pong between two radios.
+2. Bug hunt over the whole code. Known already: `rtxctl config set` right
+   after a mode change undoes the change.
+3. Later, no order: MMDVM hotspot, scrambler, QR code, audio spectrum,
    satellites, ALL mode, NXDN, P25, D-STAR, soft-modem RX filters, qdmr support.
 
 Small pieces left out so far:
@@ -118,7 +119,7 @@ Small pieces left out so far:
 3. Are other message screens still cluttered, such as the list of 13 modes
    after New Message?
 4. The parrot repeater transmits by itself: may it be built?
-5. Push of the 293 commits, when you want it. Before any pull request you have
+5. Push of the 298 commits, when you want it. Before any pull request you have
    to sign off the commits yourself.
 
 ### Tidying up

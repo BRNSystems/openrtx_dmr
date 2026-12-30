@@ -12,6 +12,12 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-30 (large home screen, boot screen):** `mduv3x0p` at
+  2982de0a (merged: large-home), build_all: 14 targets OK, 127 tests OK;
+  flashed, nothing pushed. Seen in emulator screenshots, Frequency also on
+  the radio; not seen: the boot screen on the radio, a real call. Next: item
+  10, games.
+
 - **Saved 2026-12-30 (KISS on the serial port):** `mduv3x0p` at 3e1043e5
   (merged: kiss-serial), build_all: 14 targets OK, 127 tests OK; flashed,
   nothing pushed. Sent and received in the emulator byte for byte; on the
