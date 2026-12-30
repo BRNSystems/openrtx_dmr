@@ -316,6 +316,7 @@ enum settingId {
     SETTING_SCAN_LIST_OFF,
     SETTING_GPS_SURVEY,
     SETTING_DMR_DATA_ACK,
+    SETTING_USB_NET_TX,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

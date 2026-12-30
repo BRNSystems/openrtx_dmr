@@ -803,6 +803,13 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                "which parts to send again. Without it the "
                                "sender repeats them. Off by default.",
                                OFF_ON),
+    [SETTING_USB_NET_TX] = H(DX "USB net TX",
+                             "What USB Network sends from the PC to other "
+                             "radios, in a DMR channel: nothing, packets "
+                             "sent once, or confirmed ones, which are "
+                             "repeated until the other radio answers. Off by "
+                             "default.",
+                             "Off|On|Confirmed"),
     [SETTING_DMR_EMERGENCY] = H(DX "Emergency",
                                 "What the Emergency key action (Settings > "
                                 "Accessibility > F1) sends: the alarm, "
