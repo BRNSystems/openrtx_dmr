@@ -736,7 +736,7 @@ bool OpMode_M17::startSms(rtxStatus_t *const status)
     {
         // A wrapped mesh frame, to everybody
         smsFrameCount  = sms->encode(meshTxText, smsFrames);
-        smsDestination = M17::Callsign();
+        smsDestination = M17::Callsign("ALL");
         meshTxPending  = false;
     }
     else
