@@ -15,6 +15,7 @@
 #include "core/fs.h"
 #include "core/fs_path.h"
 #include "core/state.h"
+#include "protocols/data/fileshare.h"
 #include "rtx/rtx.h"
 
 #define PART_SUFFIX ".part"
@@ -26,6 +27,7 @@ struct xferPacket {
     uint32_t peer;                      ///< Sender, or destination.
     uint16_t len;                       ///< Bytes of data.
     bool full;                          ///< Holds a packet.
+    bool group;                         ///< For, or sent to, a talkgroup.
     uint8_t data[FILEXFER_PACKET_MAX];
 };
 
@@ -35,11 +37,14 @@ struct xferPacket {
 struct xferSession {
     struct filexferTx tx;
     struct filexferRx rx;
+    struct fileshareTx share;            ///< Instead of tx, for many.
+    struct fileshareRx *shareRx;         ///< Allocated by its first packet.
     struct xferPacket txOut;             ///< To the radio.
     struct xferPacket rxIn;              ///< From the radio.
     struct fsFile *file;                 ///< The source, or the part file.
     uint32_t dst;                        ///< Receiver of our send.
-    bool sending;                        ///< tx is in use.
+    bool sending;                        ///< tx or share is in use.
+    bool sharing;                        ///< It is share.
     bool txFailed;                       ///< The radio could not send.
     int16_t txError;                     ///< Why.
     char final[FS_PATH_MAX + 1];         ///< Path of the received file.
@@ -156,7 +161,16 @@ static void setStatus(const struct xferSession *s, const uint8_t state,
     pthread_mutex_lock(&mutex);
     last.state = state;
     last.error = (int16_t)err;
-    if (s->sending) {
+    last.group = false;
+    if (s->sending && s->sharing) {
+        last.direction = XFER_SEND;
+        last.group = true;
+        last.peer = s->dst;
+        last.chunk = s->share.sent;
+        last.count = s->share.total;
+        last.retries = 0;
+        strncpy(last.name, s->tx.name, sizeof(last.name) - 1);
+    } else if (s->sending) {
         last.direction = XFER_SEND;
         last.peer = s->dst;
         last.chunk = s->tx.chunk;
@@ -200,18 +214,57 @@ void xfer_dismiss(void)
  * Start and end
  */
 
-static int sendLocked(const char *path, const uint32_t dst, const uint32_t now);
+static int sendLocked(const char *path, const uint32_t dst, const uint32_t now,
+                      const int sparePercent);
 
 int xfer_send(const char *path, const uint32_t dst, const uint32_t now)
 {
     pthread_mutex_lock(&work);
-    const int ret = sendLocked(path, dst, now);
+    const int ret = sendLocked(path, dst, now, 0);
     pthread_mutex_unlock(&work);
 
     return ret;
 }
 
-static int sendLocked(const char *path, const uint32_t dst, const uint32_t now)
+int xfer_share(const char *path, const uint32_t group, const uint8_t percent,
+               const uint32_t now)
+{
+    pthread_mutex_lock(&work);
+    const int ret = sendLocked(path, group, now, percent);
+    pthread_mutex_unlock(&work);
+
+    return ret;
+}
+
+/*
+ * The name is kept in tx for the status in both cases.
+ */
+static int beginTx(struct xferSession *s, const char *path, const uint32_t size,
+                   const uint32_t now, const int sparePercent)
+{
+    const char *name = fspath_name(path);
+
+    if (sparePercent == 0)
+        return filexferTx_begin(&s->tx, &sourceIo, s, name, size,
+                                (uint16_t)now);
+
+    memset(s->tx.name, 0, sizeof(s->tx.name));
+    strncpy(s->tx.name, name, FILEXFER_NAME_MAX);
+    return fileshareTx_begin(&s->share, &sourceIo, s, name, size, (uint16_t)now,
+                             (uint8_t)sparePercent);
+}
+
+static bool receiving(const struct xferSession *s)
+{
+    return (s->rx.state == FILEXFER_ACTIVE)
+        || ((s->shareRx != NULL) && (s->shareRx->state == FILEXFER_ACTIVE));
+}
+
+/*
+ * Send to a radio, or with spare pieces to a talkgroup.
+ */
+static int sendLocked(const char *path, const uint32_t dst, const uint32_t now,
+                      const int sparePercent)
 {
     struct fsInfo info;
     struct xferSession *s;
@@ -238,14 +291,13 @@ static int sendLocked(const char *path, const uint32_t dst, const uint32_t now)
         if (s == NULL)
             return -ENOMEM;
         filexferRx_init(&s->rx, &sinkIo, s);
-    } else if (s->rx.state == FILEXFER_ACTIVE) {
+    } else if (receiving(s)) {
         return -EBUSY;
     }
 
     ret = fs_open(&s->file, path, FS_O_READ);
     if (ret == 0)
-        ret = filexferTx_begin(&s->tx, &sourceIo, s, fspath_name(path),
-                               info.size, (uint16_t)now);
+        ret = beginTx(s, path, info.size, now, sparePercent);
     if (ret < 0) {
         if (s->file != NULL)
             fs_close(s->file);
@@ -257,6 +309,7 @@ static int sendLocked(const char *path, const uint32_t dst, const uint32_t now)
 
     s->dst = dst;
     s->sending = true;
+    s->sharing = (sparePercent != 0);
     s->txFailed = false;
     s->txOut.full = false;
     s->rxIn.full = false;
@@ -280,12 +333,13 @@ void xfer_cancel(void)
  */
 
 static void queueTx(struct xferSession *s, const uint32_t peer,
-                    const uint8_t *data, const size_t len)
+                    const bool group, const uint8_t *data, const size_t len)
 {
     pthread_mutex_lock(&mutex);
     memcpy(s->txOut.data, data, len);
     s->txOut.len = (uint16_t)len;
     s->txOut.peer = peer;
+    s->txOut.group = group;
     s->txOut.full = true;
     pthread_mutex_unlock(&mutex);
 }
@@ -312,6 +366,19 @@ static bool takeRx(struct xferSession *s, struct xferPacket *out)
     return ret;
 }
 
+static void endSend(struct xferSession *s, const uint8_t result, const int err)
+{
+    fs_close(s->file);
+    s->file = NULL;
+    setStatus(s, result, err);
+    pthread_mutex_lock(&mutex);
+    s->sending = false;
+    s->txFailed = false;
+    // A chunk not yet sent is of no use now
+    s->txOut.full = false;
+    pthread_mutex_unlock(&mutex);
+}
+
 static void pollSend(struct xferSession *s, const uint32_t now)
 {
     struct xferPacket in;
@@ -330,7 +397,7 @@ static void pollSend(struct xferSession *s, const uint32_t now)
     if ((s->tx.state == FILEXFER_ACTIVE) && txFree(s)) {
         const size_t len = filexferTx_next(&s->tx, now, pkt, sizeof(pkt));
         if (len > 0)
-            queueTx(s, s->dst, pkt, len);
+            queueTx(s, s->dst, false, pkt, len);
     }
 
     if (s->tx.state == FILEXFER_ACTIVE) {
@@ -338,15 +405,90 @@ static void pollSend(struct xferSession *s, const uint32_t now)
         return;
     }
 
-    fs_close(s->file);
-    s->file = NULL;
-    setStatus(s, s->tx.state, s->tx.error);
+    endSend(s, s->tx.state, s->tx.error);
+}
+
+/*
+ * As pollSend(), for many: nobody answers.
+ */
+static void pollShare(struct xferSession *s)
+{
+    struct fileshareTx *tx = &s->share;
+    uint8_t pkt[FILEXFER_PACKET_MAX];
+
     pthread_mutex_lock(&mutex);
-    s->sending = false;
-    s->txFailed = false;
-    // A chunk not yet sent is of no use now
-    s->txOut.full = false;
+    if (s->txFailed && (tx->state == FILEXFER_ACTIVE)) {
+        tx->state = FILEXFER_FAILED;
+        tx->error = s->txError;
+    }
     pthread_mutex_unlock(&mutex);
+
+    if ((tx->state == FILEXFER_ACTIVE) && txFree(s)) {
+        const size_t len = fileshareTx_next(tx, pkt, sizeof(pkt));
+        if (len > 0)
+            queueTx(s, s->dst, true, pkt, len);
+    }
+
+    if (tx->state == FILEXFER_ACTIVE)
+        setStatus(s, FILEXFER_ACTIVE, 0);
+    else
+        endSend(s, tx->state, tx->error);
+}
+
+/*
+ * Tell the state of the file for many that arrives, or has just ended.
+ */
+static void showShare(const struct xferSession *s)
+{
+    const struct fileshareRx *rx = s->shareRx;
+    const bool done = (rx->state == FILEXFER_DONE);
+
+    pthread_mutex_lock(&mutex);
+    last.state = rx->state;
+    last.error = rx->error;
+    last.direction = XFER_RECEIVE;
+    last.group = true;
+    last.peer = rx->peer;
+    last.count = rx->count;
+    last.chunk = done ? rx->count : fileshareRx_pieces(rx);
+    last.retries = 0;
+    memset(last.name, 0, sizeof(last.name));
+    strncpy(last.name, done ? fspath_name(s->final) : rx->name,
+            sizeof(last.name) - 1);
+    if (rx->state != FILEXFER_ACTIVE)
+        last.generation++;
+    pthread_mutex_unlock(&mutex);
+}
+
+static bool sharedArriving(const struct xferSession *s)
+{
+    return (s->shareRx != NULL) && (s->shareRx->state == FILEXFER_ACTIVE);
+}
+
+/*
+ * A packet of a file for many. Its buffer is there from the first one until
+ * receiving is switched off: it remembers which file has ended.
+ */
+static void receiveShare(struct xferSession *s, const struct xferPacket *in,
+                         const uint32_t now, const bool rxEnabled)
+{
+    // The file and its paths are of one transfer at a time
+    if ((!rxEnabled && !sharedArriving(s)) || (s->rx.state == FILEXFER_ACTIVE))
+        return;
+
+    if (s->shareRx == NULL) {
+        s->shareRx = malloc(sizeof(*s->shareRx));
+        if (s->shareRx == NULL)
+            return;
+        fileshareRx_init(s->shareRx, &sinkIo, s);
+    }
+
+    const uint8_t before = s->shareRx->state;
+    fileshareRx_packet(s->shareRx, in->peer, now, in->data, in->len);
+    if ((before != FILEXFER_ACTIVE) && !sharedArriving(s))
+        return;
+
+    showShare(s);
 }
 
 static void pollReceive(struct xferSession *s, const uint32_t now,
@@ -359,12 +501,21 @@ static void pollReceive(struct xferSession *s, const uint32_t now,
     // setting is off and no file is arriving
     if (!takeRx(s, &in))
         in.len = 0;
-    if ((in.len > 0) && (rxEnabled || (s->rx.state == FILEXFER_ACTIVE))
-        && txFree(s)) {
+    if ((in.len > 0) && in.group) {
+        receiveShare(s, &in, now, rxEnabled);
+    } else if ((in.len > 0) && (rxEnabled || (s->rx.state == FILEXFER_ACTIVE))
+               && !sharedArriving(s) && txFree(s)) {
         const size_t len = filexferRx_packet(&s->rx, in.peer, now, in.data,
                                              in.len, reply, sizeof(reply));
         if (len > 0)
-            queueTx(s, in.peer, reply, len);
+            queueTx(s, in.peer, false, reply, len);
+    }
+
+    if (sharedArriving(s)) {
+        fileshareRx_tick(s->shareRx, now);
+        if (!sharedArriving(s))
+            showShare(s);
+        return;
     }
 
     filexferRx_tick(&s->rx, now);
@@ -409,22 +560,31 @@ static void pollLocked(const uint32_t now, const bool rxEnabled)
     const bool cancel = cancelAsked;
     cancelAsked = false;
     pthread_mutex_unlock(&mutex);
-    if (cancel && s->sending)
+    if (cancel && s->sending && s->sharing)
+        fileshareTx_cancel(&s->share);
+    else if (cancel && s->sending)
         filexferTx_cancel(&s->tx);
+    else if (cancel && sharedArriving(s)) {
+        fileshareRx_cancel(s->shareRx);
+        showShare(s);
+    }
     else if (cancel)
         filexferRx_cancel(&s->rx);
 
-    if (s->sending)
+    if (s->sending && s->sharing)
+        pollShare(s);
+    else if (s->sending)
         pollSend(s, now);
     else
         pollReceive(s, now, rxEnabled);
 
     // Nothing to do and nothing wanted: the buffers go, after the last ACK
-    const bool active = s->sending || (s->rx.state == FILEXFER_ACTIVE);
+    const bool active = s->sending || receiving(s);
     if (!rxEnabled && !active && txFree(s)) {
         pthread_mutex_lock(&mutex);
         xs = NULL;
         pthread_mutex_unlock(&mutex);
+        free(s->shareRx);
         free(s);
     }
 }
@@ -444,9 +604,13 @@ void xfer_rxPacket(const struct dmrDataPacket *pkt, const uint32_t ownId)
             return;
     }
 
-    if (pkt->group || (pkt->dst != ownId) || (pkt->src == ownId)
+    if ((!pkt->group && (pkt->dst != ownId)) || (pkt->src == ownId)
         || (len < FILEXFER_HEADER) || (len > FILEXFER_PACKET_MAX)
         || (data[0] != 'R') || (data[1] != 'F'))
+        return;
+
+    // Talkgroups get files for many, single radios the others
+    if (pkt->group != fileshare_isPacket(data, len))
         return;
 
     pthread_mutex_lock(&mutex);
@@ -454,6 +618,7 @@ void xfer_rxPacket(const struct dmrDataPacket *pkt, const uint32_t ownId)
         memcpy(xs->rxIn.data, data, len);
         xs->rxIn.len = len;
         xs->rxIn.peer = pkt->src;
+        xs->rxIn.group = pkt->group;
         xs->rxIn.full = true;
     }
     pthread_mutex_unlock(&mutex);
@@ -468,7 +633,7 @@ bool xfer_takeTx(struct dmrDataPacket *pkt)
         pkt->dst = xs->txOut.peer;
         pkt->len = xs->txOut.len;
         pkt->sap = DMR_SAP_PROPRIETARY;
-        pkt->group = false;
+        pkt->group = xs->txOut.group;
         pkt->format = DMR_DATA_UNCONFIRMED;
         pkt->rate = DMR_DATA_RATE12;
         memcpy(pkt->data, xs->txOut.data, xs->txOut.len);
@@ -486,7 +651,10 @@ void xfer_toUdp(struct dmrDataPacket *pkt, const uint32_t ownId)
     const size_t len = pkt->len;
 
     memmove(pkt->data + DMR_UDP_HEADER_BYTES, pkt->data, len);
-    dmrUdp_wrap(pkt, len, ownId, pkt->dst, XFER_UDP_PORT, ipId++);
+    if (pkt->group)
+        dmrUdp_wrapGroup(pkt, len, ownId, pkt->dst, XFER_UDP_PORT, ipId++);
+    else
+        dmrUdp_wrap(pkt, len, ownId, pkt->dst, XFER_UDP_PORT, ipId++);
 }
 
 void xfer_txFailed(const int err)
