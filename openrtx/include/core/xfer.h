@@ -27,6 +27,7 @@ extern "C" {
 #define XFER_INBOX "/inbox"      ///< Received files.
 #define XFER_SHARE "/share"      ///< Zone files to send.
 #define XFER_FREE_MARGIN 16384U  ///< Bytes left free by a received file.
+#define XFER_UDP_PORT 50711      ///< In M17, of the private range, RFC 6335.
 #define XFER_UNIQUE_MAX 99       ///< Highest "-N" given to a name.
 
 /**
@@ -65,10 +66,11 @@ struct xferStatus {
 int xfer_send(const char *path, const uint32_t dst, const uint32_t now);
 
 /**
- * Whether this radio may start a send now: on a TX-enabled DMR channel, no
+ * Whether this radio may start a send now: on a TX-enabled DMR or M17
+ * channel, no
  * other TX inhibit, and an own DMR ID set. The caller holds the state mutex.
  *
- * @return 0, -ENOTSUP off a DMR channel, -EPERM for TX off or no own ID,
+ * @return 0, -ENOTSUP in another mode, -EPERM for TX off or no own ID,
  * -EBUSY while already transmitting.
  */
 int xfer_canSend(void);
@@ -114,6 +116,14 @@ void xfer_rxPacket(const struct dmrDataPacket *pkt, const uint32_t ownId);
  * @return true when pkt holds a packet.
  */
 bool xfer_takeTx(struct dmrDataPacket *pkt);
+
+/**
+ * Turn a packet taken into a UDP datagram, for a mode that carries IP only.
+ *
+ * @param pkt: the packet.
+ * @param ownId: this radio's DMR ID.
+ */
+void xfer_toUdp(struct dmrDataPacket *pkt, const uint32_t ownId);
 
 /**
  * The packet taken could not be sent; the rtx thread's answer.

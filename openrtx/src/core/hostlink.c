@@ -416,6 +416,8 @@ static int cmdStatus(uint8_t *resp, size_t *respLen)
     putLe32(resp + n + 6, st.dmrDstId);
     resp[n + 10] = st.dmrRxActive;
     putLe32(resp + n + 11, st.dmrRxSrc);
+#elif defined(CONFIG_M17_IP)
+    putLe32(resp + n, state.settings.dmr_id);
 #endif
     n += 15;
     resp[n++] = eventMask;
@@ -865,6 +867,9 @@ static int sendDmrSms(const uint8_t format, const uint32_t dst,
     return 0;
 }
 
+#endif
+
+#if defined(CONFIG_DMR) || defined(CONFIG_M17_IP)
 /*
  * Rate of the data blocks in the flags of a packet, 0 if it is unknown.
  */
@@ -883,12 +888,15 @@ static uint8_t rateOfFlags(const uint8_t flags)
 }
 
 /*
- * Queue a packet for the rtx thread, once the channel is in DMR or DMR2.
+ * Queue a packet for the rtx thread: any in DMR or DMR2, of the IP service
+ * also in M17.
  */
 static int queueDmrTx(const uint8_t *data, const size_t len, const uint32_t dst,
                       const uint8_t sap, const uint8_t flags, const bool raw)
 {
-    if (rtx_isDmrMode(state.channel.mode) == false)
+    const uint8_t mode = state.channel.mode;
+    const bool ip = (raw == false) && (sap == DMR_SAP_IP);
+    if (!rtx_isDmrMode(mode) && !(ip && rtx_carriesIp(mode)))
         return -EPERM;
 
     int ret = 0;
@@ -1690,7 +1698,7 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
         case HOSTLINK_CMD_CPS_READ:
             return hostlink_cpsRead(arg, len, resp, respLen);
 #endif
-#ifdef CONFIG_DMR
+#if defined(CONFIG_DMR) || defined(CONFIG_M17_IP)
         case HOSTLINK_CMD_SEND_DMR_DATA:
             return cmdSendDmrData(arg, len);
         case HOSTLINK_CMD_SEND_DMR_BURSTS:

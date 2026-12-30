@@ -108,7 +108,7 @@ void dmrNet_close(void)
 
 int dmrNet_check(void)
 {
-    if (!rtx_isDmrMode(state.channel.mode))
+    if (!rtx_carriesIp(state.channel.mode))
         return -ENOTSUP;
     if ((state.settings.dmr_id == 0) || (state.settings.dmr_id > STATION_MAX))
         return -EADDRNOTAVAIL;

@@ -5,6 +5,7 @@
  */
 
 #include "core/xfer.h"
+#include "protocols/data/dmr_udp.h"
 #include <errno.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -434,16 +435,24 @@ static void pollLocked(const uint32_t now, const bool rxEnabled)
 
 void xfer_rxPacket(const struct dmrDataPacket *pkt, const uint32_t ownId)
 {
-    if ((pkt->sap != DMR_SAP_PROPRIETARY) || pkt->group
-        || (pkt->dst != ownId) || (pkt->src == ownId)
-        || (pkt->len < FILEXFER_HEADER) || (pkt->len > FILEXFER_PACKET_MAX)
-        || (pkt->data[0] != 'R') || (pkt->data[1] != 'F'))
+    const uint8_t *data = pkt->data;
+    size_t len = pkt->len;
+    uint16_t port = 0;
+
+    if (pkt->sap != DMR_SAP_PROPRIETARY) {
+        if (!dmrUdp_unwrap(pkt, &port, &data, &len) || (port != XFER_UDP_PORT))
+            return;
+    }
+
+    if (pkt->group || (pkt->dst != ownId) || (pkt->src == ownId)
+        || (len < FILEXFER_HEADER) || (len > FILEXFER_PACKET_MAX)
+        || (data[0] != 'R') || (data[1] != 'F'))
         return;
 
     pthread_mutex_lock(&mutex);
     if ((xs != NULL) && !xs->rxIn.full) {
-        memcpy(xs->rxIn.data, pkt->data, pkt->len);
-        xs->rxIn.len = pkt->len;
+        memcpy(xs->rxIn.data, data, len);
+        xs->rxIn.len = len;
         xs->rxIn.peer = pkt->src;
         xs->rxIn.full = true;
     }
@@ -471,6 +480,15 @@ bool xfer_takeTx(struct dmrDataPacket *pkt)
     return ret;
 }
 
+void xfer_toUdp(struct dmrDataPacket *pkt, const uint32_t ownId)
+{
+    static uint16_t ipId;
+    const size_t len = pkt->len;
+
+    memmove(pkt->data + DMR_UDP_HEADER_BYTES, pkt->data, len);
+    dmrUdp_wrap(pkt, len, ownId, pkt->dst, XFER_UDP_PORT, ipId++);
+}
+
 void xfer_txFailed(const int err)
 {
     pthread_mutex_lock(&mutex);
@@ -485,7 +503,11 @@ int xfer_canSend(void)
 {
     const rtxStatus_t status = rtx_getCurrentStatus();
 
-    if ((state.channel.mode != OPMODE_DMR) || (status.opMode != OPMODE_DMR))
+    const uint8_t mode = state.channel.mode;
+
+    // Not DMR2
+    if ((status.opMode != mode) || (mode == OPMODE_DMR2)
+        || !rtx_carriesIp(mode))
         return -ENOTSUP;
     if (status.opStatus == TX)
         return -EBUSY;

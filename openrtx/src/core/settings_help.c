@@ -860,10 +860,10 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                  OFF_ON),
     [SETTING_USB_NET_TX] = H(DX "USB net TX",
                              "What USB Network sends from the PC to other "
-                             "radios, in a DMR channel: nothing, packets "
-                             "sent once, or confirmed ones, which are "
-                             "repeated until the other radio answers. Off by "
-                             "default.",
+                             "radios, in a DMR or M17 channel: nothing, "
+                             "packets sent once, or confirmed ones, which "
+                             "are repeated until the other radio answers; "
+                             "M17 sends once. Off by default.",
                              "Off|On|Confirmed"),
     [SETTING_DMR_UDP_COMPRESS] = H(DX "UDP compress",
                                    "Shorter headers for the UDP packets a PC "
