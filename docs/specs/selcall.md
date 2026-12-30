@@ -19,8 +19,20 @@ the way 5-tone selective calling systems identify a caller (ANI):
 
 The TX timer or TX inhibit ending an over drops it at once, ID or not.
 
-Stage 2 (not built): decode on the RX tap (Goertzel per standard tone),
-show the caller's ID, and a "call" action that sends another station's ID.
+"Never" sends nothing: the standard is then for receiving only.
+
+## Behaviour (stage 2: show callers)
+With `selcall_rx` (Settings > Selcall > Show callers, off by default) and a
+standard set, FM receive audio is searched for IDs of that standard:
+
+- The main screen shows `FM ID 12345` in place of the tones of the channel,
+  during the over and 10 s after it, until another over starts (a signal
+  after 1 s without one) or the radio transmits.
+- The ID is the source of the over in the event log and in Last heard; one
+  sent at PTT release is still taken in the hold time of the log.
+
+Not built: a "call" action that sends another station's ID, opening the
+squelch on the own ID.
 
 ## Standards
 Tone per digit, Hz; R is the repeat tone, sent in place of a digit equal
@@ -56,16 +68,35 @@ tone, `radio_endTxBeep()` at the end. At PTT press the audio path is set
 up as for any over; the tone generator takes the TX source over the
 microphone for the ID and hands it back after.
 
+## Decoder
+`core/SelcallDecoder.hpp`, on 8 kHz audio: every 10 ms the strongest of the
+11 tones in the last 20 ms (Goertzel). It counts when the block is above an
+RMS of 200 and 36 % of its power is in the tone. A tone is a digit when it
+was found for half to one and a half times its length; five digits, then no
+tone, are an ID. A sixth tone, a repeat tone first or a wrong length start
+over. Tested at 1 % off in pitch, 10 % in length and 10 dB S/N; nothing found
+in a minute of noise, a minute of voice-like sound and 1000 random tones.
+
+`core/fm_rxid.h` gives it the audio: an audio loop (`core/audio_loop.h`) of
+its own on the received audio, squelch open or not, because the ID starts
+with the carrier. That loop has the lowest priority: the recorder and the
+USB sound card take it over, and the decoder then listens to theirs
+(`audioLoop_setListener()`). Not while the recorder writes Codec2 or AMBE,
+which do not use the loop; an ID may also be lost in the 20 to 60 ms in which
+the loop changes hands as the squelch opens (automatic recording).
+
 ## Interfaces
 - `core/selcall.h`: `selcall_note(standard, id, step, &note)` gives tone
   `step` of the ID (repeat tone applied), false past the fifth or at a
   character that is not a digit; `selcall_name()`.
 - Settings (appended): `selcall_std` (Off, ZVEI1, CCIR, EEA), `selcall_when`
-  (PTT press, release, both), `selcall_id` (5 digits, text, "00000" by
+  (PTT press, release, both, never), `selcall_rx`, `selcall_id` (5 digits, text, "00000" by
   default). Host link, CSV and help through the settings table.
 - `rtxStatus_t`: `selcallStd`, `selcallWhen`, `selcallId[5]` under
   `CONFIG_SELCALL`.
 - UI: Settings > Selcall, a settings list; the ID is typed on the keypad.
 
 ## Cost
-About 1 KB of code, 8 bytes of settings, 7 bytes of rtx status.
+Sending: about 1 KB of code, 8 bytes of settings, 7 bytes of rtx status.
+Showing callers: 7.8 KB of heap while on in FM (measured), none otherwise;
+about 1 % of the CPU by estimate.
