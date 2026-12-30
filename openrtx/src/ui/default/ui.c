@@ -1031,6 +1031,9 @@ static uint8_t menuDepth;
 
 static bool standby = false;
 static long long last_event_tick = 0;
+#ifdef CONFIG_PIN_LOCK
+static long long lastUseTick = 0; ///< Last key or PTT, for the key lock.
+#endif
 #ifdef CONFIG_SMS_HISTORY
 /*
  * Messages received or sent, on the heap until the UI thread stores them
@@ -4310,6 +4313,53 @@ void ui_updateFSM(bool *sync_rtx)
         _ui_menuMemory(screen, selected);
 }
 
+/*
+ * Enable TX only on the main screens, and with Lock PTT only while the keys
+ * are not locked.
+ */
+static void _ui_updateTxInhibit(bool *sync_rtx)
+{
+    const bool mainScreen = (state.ui_screen == MAIN_VFO)
+                         || (state.ui_screen == MAIN_MEM);
+    bool inhibit = !mainScreen;
+
+#ifdef CONFIG_SSTV
+    if (state.channel.mode == OPMODE_SSTV)
+        inhibit = false;
+#endif
+    if (macro_menu)
+        inhibit = true;
+#ifdef CONFIG_PIN_LOCK
+    if (ui_state.input_locked && state.settings.lockPtt)
+        inhibit = true;
+#endif
+
+    if (state.uiTxDisable != inhibit) {
+        state.uiTxDisable = inhibit;
+        *sync_rtx = true;
+    }
+}
+
+#ifdef CONFIG_PIN_LOCK
+/*
+ * Lock the keys of a main screen left alone for the time set.
+ */
+static void _ui_autoLock(const long long now, const bool ptt, bool *sync_rtx)
+{
+    const bool mainScreen = (state.ui_screen == MAIN_VFO)
+                         || (state.ui_screen == MAIN_MEM);
+
+    if (ptt || !mainScreen || ui_state.edit_mode || macro_menu)
+        lastUseTick = now;
+
+    if (ui_state.input_locked || !_ui_autoLockDue(now - lastUseTick))
+        return;
+
+    ui_state.input_locked = true;
+    _ui_updateTxInhibit(sync_rtx);
+}
+#endif
+
 static void _ui_updateFSMStep(bool *sync_rtx)
 {
 #ifdef CONFIG_SMS_HISTORY
@@ -4431,6 +4481,9 @@ static void _ui_updateFSMStep(bool *sync_rtx)
         if(msg.keys != 0)
             trace_event("key %lx%s scr%u", (unsigned long) msg.keys,
                         msg.long_press ? " long" : "", state.ui_screen);
+#ifdef CONFIG_PIN_LOCK
+        lastUseTick = now;
+#endif
         enum vpQueueFlags queueFlags = vp_getVoiceLevelQueueFlags();
         // If we get out of standby, we ignore the kdb event
         // unless is the MONI key for the MACRO functions
@@ -7483,18 +7536,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #endif
         }
 
-        // Enable Tx only if in MAIN_VFO or MAIN_MEM states
-        bool inMemOrVfo = (state.ui_screen == MAIN_VFO) || (state.ui_screen == MAIN_MEM);
-        bool inhibitMenuTx = !inMemOrVfo;
-    #ifdef CONFIG_SSTV
-        if (state.channel.mode == OPMODE_SSTV)
-            inhibitMenuTx = false;
-    #endif
-        bool uiTxDisable = (macro_menu == true) || inhibitMenuTx;
-        if (state.uiTxDisable != uiTxDisable) {
-            state.uiTxDisable = uiTxDisable;
-            *sync_rtx = true;
-        }
+        _ui_updateTxInhibit(sync_rtx);
         if (!f1Handled && (msg.keys & KEY_F1) && (state.settings.vpLevel > vpBeep))
         {
             vp_replayLastPrompt();
@@ -7606,6 +7648,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #ifdef CONFIG_FOX_HUNT
         if(state.ui_screen == FOX_HUNT)
             _ui_foxhuntStatus();
+#endif
+
+#ifdef CONFIG_PIN_LOCK
+        _ui_autoLock(now, txOngoing, sync_rtx);
 #endif
 
         // Blackout with the screen: RX and TX leave the backlight alone
