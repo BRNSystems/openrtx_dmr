@@ -547,6 +547,10 @@ enum settingsM17Items
 #ifdef CONFIG_M17_BUSY_WAIT
     M17_ITEM_BUSY_WAIT,
 #endif
+#ifdef CONFIG_M17_FAST
+    M17_ITEM_SPEED,
+    M17_ITEM_PREAMBLE,
+#endif
 };
 
 #ifdef CONFIG_RTTY
@@ -1216,6 +1220,16 @@ void _ui_settingsListChange(const uint16_t id, const bool up);
  */
 void _ui_drawSettingsList(ui_state_t *ui_state, const char *title,
                           const uint16_t *ids, const uint8_t count);
+
+/**
+ * Value of a setting as text: the name of the choice, or the number.
+ *
+ * @param buf: filled with the text.
+ * @param max_len: size of buf.
+ * @param id: enum settingId of a number.
+ * @return 0, -1 if it is no number.
+ */
+int _ui_settingsListValue(char *buf, uint8_t max_len, const uint16_t id);
 
 /**
  * Label of an entry of the settings list drawn last, for the help of the

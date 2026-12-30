@@ -641,6 +641,10 @@ const char * settings_m17_items[] =
 #ifdef CONFIG_M17_BUSY_WAIT
     "Busy Wait",
 #endif
+#ifdef CONFIG_M17_FAST
+    "IP Speed",
+    "Preamble",
+#endif
 };
 
 #ifdef CONFIG_DMR
@@ -6984,6 +6988,22 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                                     msg, &currentLanguage->m17BusyWait,
                                     state.settings.m17BusyWait, 4);
                             break;
+#endif
+#ifdef CONFIG_M17_FAST
+                        case M17_ITEM_SPEED:
+                        case M17_ITEM_PREAMBLE:
+                        {
+                            const uint16_t id =
+                                (ui_state.menu_selected == M17_ITEM_SPEED) ?
+                                    SETTING_M17_SPEED : SETTING_M17_PREAMBLE;
+                            if(msg.keys & (KEY_ENTER | KEY_ESC))
+                                ui_state.edit_mode = false;
+                            else if(msg.keys & (KEY_UP | KNOB_RIGHT))
+                                _ui_settingsListChange(id, true);
+                            else if(msg.keys & (KEY_DOWN | KNOB_LEFT))
+                                _ui_settingsListChange(id, false);
+                            break;
+                        }
 #endif
                         default:
                             ui_state.edit_mode = false;

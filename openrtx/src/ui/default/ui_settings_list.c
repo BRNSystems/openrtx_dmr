@@ -99,15 +99,30 @@ static void secretValue(char *buf, const uint8_t max_len, const char *text)
     buf[used] = '\0';
 }
 
-static int itemValue(char *buf, uint8_t max_len, uint8_t index)
+int _ui_settingsListValue(char *buf, uint8_t max_len, const uint16_t id)
 {
     int64_t value;
 
+    if (settings_getNumber(&last_state.settings, id, &value) < 0)
+        return -1;
+
+    const struct settingHelp *help = settings_help(id);
+    const struct settingInfo *info = settings_info(id);
+    const int64_t step = (info->step > 0) ? info->step : 1;
+    if ((help == NULL) || (help->choices == NULL)
+        || !choiceName(buf, max_len, help->choices, (value - info->min) / step))
+        snprintf(buf, max_len, "%ld", (long)value);
+
+    return 0;
+}
+
+static int itemValue(char *buf, uint8_t max_len, uint8_t index)
+{
     if (index >= listCount)
         return -1;
 
     const uint16_t id = listIds[index];
-    if (settings_getNumber(&last_state.settings, id, &value) < 0) {
+    if (_ui_settingsListValue(buf, max_len, id) < 0) {
         // A string: the text being typed while it is edited
         const char *text = (const char *)settings_getData(&last_state.settings,
                                                           id);
@@ -120,17 +135,8 @@ static int itemValue(char *buf, uint8_t max_len, uint8_t index)
             secretValue(buf, max_len, text);
         else
             snprintf(buf, max_len, "%.*s", (int)str->max, text);
-        return 0;
     }
 
-    const struct settingHelp *help = settings_help(id);
-    const struct settingInfo *info = settings_info(id);
-    const int64_t step = (info->step > 0) ? info->step : 1;
-    if ((help != NULL) && (help->choices != NULL)
-        && choiceName(buf, max_len, help->choices, (value - info->min) / step))
-        return 0;
-
-    snprintf(buf, max_len, "%ld", (long)value);
     return 0;
 }
 
