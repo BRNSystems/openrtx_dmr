@@ -1583,7 +1583,7 @@ def cmd_zone_import(link: Link, args) -> None:
           f"{skipped} lines skipped")
 
 
-# -- IP over DMR --------------------------------------------------------------------
+# -- IP over DMR and M17 ------------------------------------------------------------
 
 TUNSETIFF = 0x400454CA
 IFF_TUN = 0x0001
@@ -4669,8 +4669,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("path", help="file on the radio, e.g. /inbox/A.zone.csv")
     p.set_defaults(func=cmd_zone_import)
 
-    p = sub.add_parser("tun", help="IP over DMR on a TUN interface (root): transmits "
-                       "the PC's packets to 12.x addresses")
+    p = sub.add_parser("tun", help="IP over DMR or M17 on a TUN interface (root): "
+                       "transmits the PC's packets to 12.x addresses")
     p.add_argument("--name", default="dmr0")
     p.add_argument("--queue", type=int, default=8,
                    help="packets queued for the air before dropping")
