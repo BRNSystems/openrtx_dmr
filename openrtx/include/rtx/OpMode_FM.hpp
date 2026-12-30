@@ -133,16 +133,32 @@ private:
      * @return true if the TX audio comes from the PC.
      */
     bool startUsbTx(rtxStatus_t *const status);
+#endif
 
+#ifdef CONFIG_FM_TX_MCU
     /**
-     * The VOX on the PC's audio, usb_sound_tx Auto: whether it keys the
-     * transmitter now. After an over the TX timer ended it keys again
-     * only once the audio went quiet.
+     * The VOX, on the PC's audio (usb_sound_tx Auto) or on the microphone
+     * (vox_level): whether it keys the transmitter now. After an over the TX
+     * timer ended it keys again only once the audio went quiet.
      *
      * @param status: pointer to the RTX status.
-     * @return true while the PC's audio keys the transmitter.
+     * @return true while the audio keys the transmitter.
      */
     bool voxKeyed(const rtxStatus_t *const status);
+
+    /**
+     * @return true while someone speaks into the microphone and the VOX on it
+     * is on.
+     */
+    bool micVoxHeard() const;
+
+    /**
+     * Listen to the microphone while there is nothing to receive and the
+     * speaker is silent.
+     *
+     * @param status: pointer to the RTX status.
+     */
+    void updateMicVox(const rtxStatus_t *const status);
 #endif
 
 #if defined(CONFIG_FM_TX_MCU) && defined(CONFIG_SELCALL)
@@ -335,8 +351,11 @@ private:
 #endif
 #if defined(CONFIG_FM_TX_MCU) && defined(CONFIG_USB_SOUND)
     bool   usbTx;       ///< The over sends the PC's audio.
+#endif
+#ifdef CONFIG_FM_TX_MCU
     bool   voxTx;       ///< The VOX keys the transmitter.
     bool   voxHold;     ///< The VOX waits for quiet before keying.
+    bool   micTx;       ///< Speech keyed the over under way.
 #endif
 };
 

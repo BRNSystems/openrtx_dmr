@@ -55,6 +55,18 @@
 #include "core/usb_sound.h"
 #endif
 
+// Speech keys the transmitter: heard through the MCU on the air too
+#if defined(CONFIG_FM_TX_MCU) && defined(CONFIG_MIC_VOX)
+#define FM_MIC_VOX
+#include "core/fm_rxid.h"
+#include "core/mic_vox.h"
+#include "core/voicePrompts.h"
+#endif
+
+#if defined(FM_USB_TX) || defined(FM_MIC_VOX)
+#define FM_VOX
+#endif
+
 #if defined(PLATFORM_TTWRPLUS)
 #include "drivers/baseband/AT1846S.h"
 #endif
@@ -117,8 +129,13 @@ OpMode_FM::OpMode_FM() : rfSqlOpen(false), sqlOpen(false), enterRx(true)
 #endif
 #ifdef FM_USB_TX
     usbTx     = false;
+#endif
+#ifdef FM_VOX
     voxTx     = false;
     voxHold   = false;
+#endif
+#ifdef FM_MIC_VOX
+    micTx     = false;
 #endif
 }
 
@@ -145,6 +162,11 @@ void OpMode_FM::enable()
 void OpMode_FM::disable()
 {
     // Clean shutdown.
+#ifdef FM_MIC_VOX
+    micVox_listen(false, 0);
+    micVox_reset();
+    micTx = false;
+#endif
     rtx_ledOff(GREEN);
     rtx_ledOff(RED);
     audioPath_release(rxAudioPath);
@@ -209,7 +231,7 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
         pttLatch_cancel(&latch);
         pttKeyed = false;
     }
-#ifdef FM_USB_TX
+#ifdef FM_VOX
     voxTx = voxKeyed(status);
     pttKeyed = pttKeyed || voxTx;
 #endif
@@ -263,6 +285,10 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
         enterRx = false;
     }
 
+#ifdef FM_MIC_VOX
+    updateMicVox(status);
+#endif
+
     // TX logic: the PTT, or a recording sent (the PTT wins and ends it)
     const bool ptt = pttKeyed;
 #ifdef FM_SEND
@@ -285,10 +311,16 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
 #ifdef CONFIG_FM_TX_MCU
         fmTxMcu = status->fmTxMcu;
 #endif
+#ifdef FM_MIC_VOX
+        // The end of the speech is heard through the MCU only
+        micTx = voxTx && ptt && micVoxHeard();
+        if(micTx)
+            status->fmTxMcu = 1;
+#endif
 #ifdef FM_DATA_ID
         // Not when the VOX keys: nobody pressed a PTT
         idOver = ptt && (status->mdcTx != MDC_TX_OFF);
-#ifdef FM_USB_TX
+#ifdef FM_VOX
         idOver = idOver && !voxTx;
 #endif
         if(idOver)
@@ -404,6 +436,20 @@ bool OpMode_FM::txKeyed()
     return pttKeyed;
 }
 
+#ifdef FM_MIC_VOX
+/*
+ * A block of an over speech keyed: for the recorder, and for the end of the
+ * speech.
+ */
+static void micTxBlock(const int16_t *samples, size_t count)
+{
+#ifdef CONFIG_VOICE_RECORDER
+    recorder_fmTxBlock(samples, count);
+#endif
+    micVox_samples(samples, count);
+}
+#endif
+
 bool OpMode_FM::startTxAudio(rtxStatus_t *const status, const bool send)
 {
 #ifdef FM_SEND
@@ -434,9 +480,13 @@ bool OpMode_FM::startTxAudio(rtxStatus_t *const status, const bool send)
 #ifdef CONFIG_FM_TX_MCU
     if (status->fmTxMcu) {
 #ifdef CONFIG_VOICE_RECORDER
-        const audioLoopTap tap = recorder_fmTxBlock;
+        audioLoopTap tap = recorder_fmTxBlock;
 #else
-        const audioLoopTap tap = NULL;
+        audioLoopTap tap = NULL;
+#endif
+#ifdef FM_MIC_VOX
+        if(micTx)
+            tap = micTxBlock;
 #endif
         micPath = audioPath_request(SOURCE_MIC, SINK_MCU, PRIO_TX);
         txAudioPath = audioPath_request(SOURCE_MCU, SINK_RTX, PRIO_TX);
@@ -486,17 +536,57 @@ bool OpMode_FM::startUsbTx(rtxStatus_t *const status)
 }
 #endif
 
-#ifdef FM_USB_TX
+#ifdef FM_VOX
 bool OpMode_FM::voxKeyed(const rtxStatus_t *const status)
 {
-    const bool loud = (state.settings.usbSoundTx == USB_TX_AUTO)
-                      && usbSound_voxActive(state.settings.usbVoxHang
-                                             * USB_SOUND_VOX_HANG_UNIT);
+    bool loud = false;
+
+#ifdef FM_USB_TX
+    loud = (state.settings.usbSoundTx == USB_TX_AUTO)
+        && usbSound_voxActive(state.settings.usbVoxHang
+                              * USB_SOUND_VOX_HANG_UNIT);
+#endif
+#ifdef FM_MIC_VOX
+    // It starts an over from quiet RX, or keeps its own going
+    loud = loud || (((status->opStatus == RX) || micTx) && micVoxHeard());
+#endif
 
     if(!loud)
         voxHold = false;
 
     return loud && !voxHold && (rtx_txDisabled(status) == false);
+}
+#endif
+
+#ifdef FM_MIC_VOX
+bool OpMode_FM::micVoxHeard() const
+{
+    static const uint16_t hangMs[VOX_HANG_NUM] = { 500, 1000, 2000, 3000 };
+
+    return (state.settings.voxLevel != 0)
+        && micVox_active(hangMs[state.settings.voxHang]);
+}
+
+void OpMode_FM::updateMicVox(const rtxStatus_t *const status)
+{
+    if(status->opStatus == TX)
+        return;
+
+    // Never its own speaker: received audio, prompts and beeps
+    const bool quiet = !rfSqlOpen && !sqlOpen && !vp_isPlaying()
+                    && !vp_isBeeping();
+    const bool want = quiet && (state.settings.voxLevel != 0)
+                   && (status->opStatus == RX) && !pttKeyed
+                   && !rtx_txDisabled(status);
+
+    micTx = false;
+#ifdef CONFIG_SELCALL
+    if(want)
+        fmRxId_pause();
+#endif
+    micVox_listen(want, (uint32_t) getTick());
+    if(!want && !voxTx)
+        micVox_reset();
 }
 #endif
 
@@ -762,7 +852,7 @@ void OpMode_FM::checkTxEnd(rtxStatus_t *const status)
 
     const uint16_t limitS = txTimer_limitS(state.settings.tx_timer);
     bool unattended = (latch.latched != 0);
-#ifdef FM_USB_TX
+#ifdef FM_VOX
     // Nobody holds the PTT of a VOX over either
     unattended = unattended || voxTx;
 #endif
@@ -781,9 +871,13 @@ void OpMode_FM::checkTxEnd(rtxStatus_t *const status)
         stopTx(status);
         pttLatch_cancel(&latch);
         pttKeyed = false;
-#ifdef FM_USB_TX
+#ifdef FM_VOX
         voxHold = voxTx;
         voxTx = false;
+#ifdef FM_MIC_VOX
+        if(micTx)
+            micVox_waitQuiet();
+#endif
 #endif
     }
 }
