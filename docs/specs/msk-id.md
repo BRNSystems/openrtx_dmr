@@ -19,7 +19,24 @@ FleetSync, Both. The ID is shown and logged as the 5-tone one
   that of the radio called.
 - FleetSync: fleet and unit, `100-1234`, of any packet with a sender.
 
-Not built: sending an ID, showing that it is an emergency, FleetSync II, 2400
+Sending the own MDC1200 ID, in the same menu:
+
+- `mdc_tx` (Send MDC1200): Off (default), PTT press, PTT release, Both.
+- `mdc_id` (MDC1200 ID): four digits, read as a hexadecimal number. Nothing is
+  sent without one or with 0000. An ID with the letters A to F can be
+  received but not set.
+- `mdc_delay` (MDC1200 delay): 100 (default), 200, 400 or 800 ms of silence
+  before the ID at press, for receivers and repeaters to open.
+
+At press the carrier comes up, then the delay and the ID (167 ms), then the
+5-tone ID if that is on, then the microphone; letting go of the PTT does not
+cut it. At release the ID comes before the 5-tone ID, the roger beep and the
+tone tail; PTT again cuts it. The TX timer and TX inhibit end it at once. It
+is not sent with recordings or when the VOX of the USB sound card keys.
+
+Not built: sending FleetSync (no source says which command is the PTT ID, and
+a wrong one may do something else in a radio of a fleet), sending an
+emergency, showing that a received one is an emergency, FleetSync II, 2400
 baud, messages.
 
 ## Sources
@@ -65,12 +82,23 @@ text message, which has more blocks.
   the majority of its four parity bits corrects it (MDC1200).
 - `MskIdDecoder`: both formats, to text. `core/fm_rxid` feeds it.
 
+## Sender
+`MskModulator` makes the audio at 8 kHz, `core/mdc_tx` the burst: the delay, 6
+bytes of 0x55, sync word, packet, 60 ms of silence for the output buffers. It
+is a source of the audio loop (`core/audio_loop.h`), so the over goes through
+the MCU (as with `rec_fm_tx`) from its start: the radio takes the line input
+and the microphone follows through the loop. The HR_C6000 pre-emphasises it
+as the voice. The amplitude, 8000 of 32767, gives a deviation nobody measured:
+**verify on radio**.
+
 ## Tests
 `tests/unit/msk_id.cpp`: with noise as strong as the signal in 4 kHz, at
 least 95 of 100 MDC1200 packets are read, with 4 dB less noise 90 of 100
 FleetSync ones; the clock up to 0.08 % off; nothing found in a minute of
 noise. The hidden test `[.write]` writes audio for another decoder:
-`fsync-mdc1200-decode` reads the packets of both formats made here.
+`fsync-mdc1200-decode` reads the packets of both formats made here, and the
+burst of `core/mdc_tx`. `tests/unit/fm_tail.cpp`: the order of an over with
+IDs, PTT let go or pressed again, inhibit, timer, VOX.
 
 On the radio: both decoders and the 5-tone one run beside a USB sound
 recording without a gap. **Verify on radio:** an ID from a real Motorola or

@@ -246,6 +246,20 @@ static const struct settingHelp help[SETTING_COUNT] = {
                              "log: MDC1200 of Motorola, FleetSync of "
                              "Kenwood. Takes memory while in FM.",
                              "Off|MDC1200|FleetSync|Both"),
+    [SETTING_MDC_TX] = H(SE "Send MDC1200",
+                         "Send the own MDC1200 ID in FM, a short burst of "
+                         "data at PTT press, at release, or both. The "
+                         "microphone then goes through the processor, as "
+                         "with FM TX audio of the recorder.",
+                         "Off|PTT press|PTT release|Both"),
+    [SETTING_MDC_ID] = H(SE "MDC1200 ID",
+                         "Own MDC1200 unit ID, four digits; nothing is "
+                         "sent without one or with 0000.",
+                         NULL),
+    [SETTING_MDC_DELAY] = H(SE "MDC1200 delay",
+                            "Silence before the ID at PTT press, for the "
+                            "receivers and repeaters to open.",
+                            "100 ms|200 ms|400 ms|800 ms"),
     [SETTING_SELCALL_RX] = H(SE "Show callers",
                              "Show the 5-tone ID a station sends in FM on "
                              "the main screen and in the log. Takes about "

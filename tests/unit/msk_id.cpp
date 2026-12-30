@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "core/crc.h"
+#include "core/mdc_tx.h"
 #include "protocols/data/MskFrameSync.hpp"
 #include "protocols/data/MskIdDecoder.hpp"
 #include "protocols/data/fleetsync.h"
@@ -311,6 +312,43 @@ TEST_CASE("MSK receiver finds no ID in noise and tones", "[msk]")
     REQUIRE(receiver.frames < 10);
 }
 
+TEST_CASE("The own MDC1200 ID is received", "[msk][mdc]")
+{
+    REQUIRE(mdcTx_start("12a4", false, 0) == -EINVAL);
+    REQUIRE(mdcTx_start("0000", false, 0) == -EINVAL);
+    REQUIRE(mdcTx_start("123", false, 0) == -EINVAL);
+    int16_t block[160];
+    REQUIRE_FALSE(mdcTx_samples(block, 160));
+
+    for (uint8_t delay = 0; delay < MDC_DELAY_NUM; delay++) {
+        for (bool release : { false, true }) {
+            Audio audio;
+            REQUIRE(mdcTx_start("4711", release, delay) == 0);
+            while (mdcTx_samples(block, 160))
+                audio.samples.insert(audio.samples.end(), block, block + 160);
+            mdcTx_stop();
+
+            // Silence, 25 bytes at 1200 baud, 60 ms and up to a block
+            const size_t ms = release ? 20 : (100 << delay);
+            const size_t least = (ms + 60) * 8 + ((25 * 8 * 20) / 3);
+            REQUIRE(audio.samples.size() >= least);
+            REQUIRE(audio.samples.size() <= (least + 161));
+            for (size_t i = 0; i < (ms * 8); i++)
+                REQUIRE(audio.samples[i] == 0);
+            for (size_t i = audio.samples.size() - 480;
+                 i < audio.samples.size(); i++)
+                REQUIRE(audio.samples[i] == 0);
+
+            Receiver receiver;
+            receiver.take(audio);
+            REQUIRE(receiver.mdc.size() == 1);
+            REQUIRE(receiver.mdc[0].unit == 0x4711);
+            REQUIRE(receiver.mdc[0].op == MDC1200_OP_PTT_ID);
+            REQUIRE(receiver.mdc[0].arg == (release ? 0x00 : 0x80));
+        }
+    }
+}
+
 /*
  * Hidden, for a check with another decoder: MSK_ID_OUT=file ./msk_id_test
  * "[.write]" writes 8 bit unsigned audio at 8 kHz.
@@ -330,6 +368,11 @@ TEST_CASE("Write MSK audio", "[.write]")
         audio.fleetsync({ 0x02, 0x00, (uint16_t)(100 + (i * 50)),
                           (uint16_t)(1234 + (i * 900)), 4321 });
     }
+    int16_t block[160];
+    REQUIRE(mdcTx_start("4711", false, 0) == 0);
+    while (mdcTx_samples(block, 160))
+        audio.samples.insert(audio.samples.end(), block, block + 160);
+    mdcTx_stop();
     audio.silence(8192);
 
     FILE *file = fopen(path, "wb");

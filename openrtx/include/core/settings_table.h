@@ -320,6 +320,9 @@ enum settingId {
     SETTING_DMR_UDP_COMPRESS,
     SETTING_SELCALL_RX,
     SETTING_FM_DATA_ID,
+    SETTING_MDC_TX,
+    SETTING_MDC_ID,
+    SETTING_MDC_DELAY,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

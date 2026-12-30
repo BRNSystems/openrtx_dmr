@@ -17,6 +17,7 @@
 #include "core/rssi.h"
 #include "core/roger_beep.h"
 #include "core/fm_rxid.h"
+#include "core/mdc_tx.h"
 #include "core/selcall.h"
 #include "core/tone_search.h"
 #include "core/scan.h"
@@ -349,6 +350,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_SELCALL_WHEN] = NUM("selcall_when", SELCALL_AT_PRESS,
                                  SELCALL_AT_NEVER),
     [SETTING_SELCALL_ID] = { .name = "selcall_id",
+                             .min = SELCALL_DIGITS,
                              .max = FIELD_SIZE(selcallId),
                              .type = SETTING_STRING,
                              .flags = SETTING_DIGITS },
@@ -372,6 +374,13 @@ static const struct settingInfo table[SETTING_COUNT] = {
         NUM("dmr_udp_compress", 0, DMR_UDP_COMPRESS_NUM - 1),
     [SETTING_SELCALL_RX] = FLAG("selcall_rx"),
     [SETTING_FM_DATA_ID] = NUM("fm_data_id", 0, FM_DATA_ID_NUM - 1),
+    [SETTING_MDC_TX] = NUM("mdc_tx", 0, MDC_TX_NUM - 1),
+    [SETTING_MDC_ID] = { .name = "mdc_id",
+                         .min = MDC_ID_DIGITS,
+                         .max = FIELD_SIZE(mdcId),
+                         .type = SETTING_STRING,
+                         .flags = SETTING_DIGITS },
+    [SETTING_MDC_DELAY] = NUM("mdc_delay", 0, MDC_DELAY_NUM - 1),
 };
 // clang-format on
 
@@ -829,6 +838,10 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->selcallRx;
         case SETTING_FM_DATA_ID:
             return s->fmDataId;
+        case SETTING_MDC_TX:
+            return s->mdcTx;
+        case SETTING_MDC_DELAY:
+            return s->mdcDelay;
         case SETTING_TONE_SEARCH_KIND:
             return s->toneSearchKind;
         case SETTING_BLACKOUT:
@@ -1365,6 +1378,12 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         case SETTING_FM_DATA_ID:
             s->fmDataId = v;
             break;
+        case SETTING_MDC_TX:
+            s->mdcTx = v;
+            break;
+        case SETTING_MDC_DELAY:
+            s->mdcDelay = v;
+            break;
         case SETTING_TONE_SEARCH_KIND:
             s->toneSearchKind = v;
             break;
@@ -1415,6 +1434,8 @@ static const uint8_t *fieldData(const settings_t *s, const uint16_t id)
             return (const uint8_t *)s->scanSkip;
         case SETTING_SELCALL_ID:
             return (const uint8_t *)s->selcallId;
+        case SETTING_MDC_ID:
+            return (const uint8_t *)s->mdcId;
         case SETTING_PIN:
             return (const uint8_t *)s->pin;
         default:
@@ -1556,6 +1577,7 @@ static const struct {
     { "usb_", SECTION_STORAGE },   { "rec_", SECTION_RECORDER },  { "audio_", SECTION_RECORDER },
     { "key_", SECTION_UI },        { "theme", SECTION_UI },
     { "roger_", SECTION_FM },      { "selcall_", SECTION_FM },
+    { "mdc_", SECTION_FM },
     { "pin", SECTION_UI },         { "blackout", SECTION_UI },
 };
 

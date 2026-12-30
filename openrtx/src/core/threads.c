@@ -415,6 +415,10 @@ void *ui_threadFunc(void *arg)
             rtx_cfg.selcallWhen    = state.settings.selcallWhen;
             rtx_cfg.selcallRx      = state.settings.selcallRx;
             rtx_cfg.fmDataId       = state.settings.fmDataId;
+            memcpy(rtx_cfg.mdcId, state.settings.mdcId,
+                   sizeof(rtx_cfg.mdcId));
+            rtx_cfg.mdcTx          = state.settings.mdcTx;
+            rtx_cfg.mdcDelay       = state.settings.mdcDelay;
 #endif
 #ifdef CONFIG_FM_MIC_GAIN
             rtx_cfg.fmMicGain     = state.settings.fmMicGain;

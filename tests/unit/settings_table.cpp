@@ -257,6 +257,9 @@ static const char *const NAMES[] = {
     "dmr_udp_compress",
     "selcall_rx",
     "fm_data_id",
+    "mdc_tx",
+    "mdc_id",
+    "mdc_delay",
 };
 
 static bool isNumber(const struct settingInfo *info)

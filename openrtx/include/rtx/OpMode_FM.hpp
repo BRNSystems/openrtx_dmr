@@ -145,6 +145,35 @@ private:
     bool voxKeyed(const rtxStatus_t *const status);
 #endif
 
+#if defined(CONFIG_FM_TX_MCU) && defined(CONFIG_SELCALL)
+    /**
+     * Send the own MDC1200 ID, the carrier on: in place of the microphone.
+     *
+     * @param status: pointer to the RTX status.
+     * @param release: at PTT release, else at press.
+     * @return true if it started.
+     */
+    bool startBurst(rtxStatus_t *const status, const bool release);
+
+    /**
+     * When the ID ended, what follows it: the microphone and the 5-tone ID
+     * at press, the rest of the over's end at release. The PTT pressed again
+     * cuts one at release.
+     *
+     * @param status: pointer to the RTX status.
+     */
+    void updateBurst(rtxStatus_t *const status);
+
+    /**
+     * The microphone after an ID, through the MCU: the radio is set for
+     * that. The over ends if it cannot start.
+     *
+     * @param status: pointer to the RTX status.
+     * @return true if it started.
+     */
+    bool resumeMic(rtxStatus_t *const status);
+#endif
+
     /**
      * End the transmission: release the microphone, turn the radio off and
      * go back to receive.
@@ -183,12 +212,20 @@ private:
 #endif
 
     /**
-     * End an over at PTT release: the 5-tone ID and the roger beep if they
-     * are on, else what endOver() does.
+     * End an over at PTT release: the MDC1200 ID if it is on, else what
+     * releaseTones() does.
      *
      * @param status: pointer to the RTX status.
      */
     void releaseTx(rtxStatus_t *const status);
+
+    /**
+     * End an over after the MDC1200 ID: the 5-tone ID and the roger beep if
+     * they are on, else what endOver() does.
+     *
+     * @param status: pointer to the RTX status.
+     */
+    void releaseTones(rtxStatus_t *const status);
 
     /**
      * End an over after the roger beep: the tone tail if it is on, else
@@ -290,6 +327,11 @@ private:
     bool   mcuTx;       ///< TX audio runs through the audio loop.
     bool   sendTx;      ///< The over sends a recording.
     uint8_t fmTxMcu;    ///< fmTxMcu configured when the over began.
+#ifdef CONFIG_SELCALL
+    bool   idOver;      ///< The over goes through the MCU for the ID.
+    bool   inBurst;     ///< Transmitting the MDC1200 ID.
+    bool   burstRelease; ///< ... at PTT release.
+#endif
 #endif
 #if defined(CONFIG_FM_TX_MCU) && defined(CONFIG_USB_SOUND)
     bool   usbTx;       ///< The over sends the PC's audio.

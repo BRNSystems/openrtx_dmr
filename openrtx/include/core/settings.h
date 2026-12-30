@@ -353,6 +353,10 @@ typedef struct
             fmDataId       : 2,          // enum fmDataId, core/fm_rxid.h
             _reservedBo1   : 4;
     uint8_t usbVoxHang;                  // USB TX Auto lets go after, 0.1 s
+    char    mdcId[5];                    // MDC1200 ID, MDC_ID_DIGITS + NUL
+    uint8_t mdcTx          : 2,          // enum mdcTxWhen, core/mdc_tx.h
+            mdcDelay       : 2,          // enum mdcDelay
+            _reservedMd1   : 4;
 }
 __attribute__((packed)) settings_t;
 
