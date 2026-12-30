@@ -1938,6 +1938,12 @@ netcard_test = executable('netcard_test',
                                      'tests/unit/netcard.cpp'],
                           kwargs  : unit_test_opts)
 
+selcall_decoder_test = executable('selcall_decoder_test',
+                                  sources : ['openrtx/src/core/selcall.c',
+                                             'openrtx/src/core/SelcallDecoder.cpp',
+                                             'tests/unit/SelcallDecoder.cpp'],
+                                  kwargs  : unit_test_opts)
+
 dmr_udp_test = executable('dmr_udp_test',
                           sources : ['openrtx/src/protocols/data/dmr_udp.c',
                                      'tests/unit/dmr_udp.cpp'],
@@ -2304,6 +2310,7 @@ test('NCM Test', ncm_test)
 test('Network Card Test', netcard_test)
 test('Network Bridge Test', netbridge_test)
 test('DMR UDP headers', dmr_udp_test)
+test('Selcall Decoder', selcall_decoder_test)
 test('Settings Table Test', settings_table_test)
 test('Theme Test', theme_test)
 test('Audio Rate Test', audio_rate_test)
