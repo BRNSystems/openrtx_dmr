@@ -618,6 +618,9 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/dmr_codec.c',
                'openrtx/src/core/codec2_dmr.c',
                'openrtx/src/protocols/data/dmr_data.c',
+               'openrtx/src/core/ncm.c',
+               'openrtx/src/core/netcard.c',
+               'openrtx/src/core/netbridge.c',
                'openrtx/src/protocols/data/dmr_arq.c',
                'openrtx/src/protocols/data/dmr_sms.c',
                'openrtx/src/protocols/data/dmr_udp.c',
@@ -677,6 +680,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'platform/drivers/CPS/cps_io_fs.c',
                'openrtx/src/core/mtp.c',
                'platform/mcu/STM32F4xx/drivers/usb_mtp.cpp',
+               'platform/mcu/STM32F4xx/drivers/usb_net.cpp',
                'openrtx/src/core/settings_file.c',
                'openrtx/src/protocols/data/sms_history_file.c',
                'openrtx/src/core/userdb.c',
@@ -1934,6 +1938,12 @@ netcard_test = executable('netcard_test',
                                      'tests/unit/netcard.cpp'],
                           kwargs  : unit_test_opts)
 
+netbridge_test = executable('netbridge_test',
+                            sources : ['openrtx/src/core/netcard.c',
+                                       'openrtx/src/core/netbridge.c',
+                                       'tests/unit/netbridge.cpp'],
+                            kwargs  : unit_test_opts)
+
 mtp_test = executable('mtp_test',
                       sources : unit_test_src + ['tests/unit/mtp.cpp'],
                       kwargs  : unit_test_opts)
@@ -2287,6 +2297,7 @@ test('Host Link Codeplug Test', hostlink_cps_test)
 test('MTP Test', mtp_test)
 test('NCM Test', ncm_test)
 test('Network Card Test', netcard_test)
+test('Network Bridge Test', netbridge_test)
 test('Settings Table Test', settings_table_test)
 test('Theme Test', theme_test)
 test('Audio Rate Test', audio_rate_test)

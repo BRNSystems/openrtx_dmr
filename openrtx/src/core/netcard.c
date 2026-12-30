@@ -22,6 +22,9 @@
 #define IP_BROADCAST 0xFFFFFFFFU
 #define IP_DONT_FRAGMENT 0x4000
 #define IP_FRAGMENT_MASK 0x3FFF ///< More fragments, and the offset.
+#define IP_MORE_FRAGMENTS 0x2000
+#define IP_PLAIN_HEADER 0x45    ///< IPv4, a header of 5 words.
+#define FRAGMENT_DATA (((NETCARD_MTU - IP_HEADER) / 8) * 8)
 #define IP_TTL 64
 
 // Fixed part of a DHCP message (RFC 2131, 2)
@@ -173,7 +176,7 @@ static size_t closeIp(struct netcard *net, uint8_t *out,
     uint8_t *ip = out + ETH_HEADER;
 
     memset(ip, 0x00, IP_HEADER);
-    ip[0] = 0x45; // IPv4, a header of 5 words
+    ip[0] = IP_PLAIN_HEADER;
     putBe16(ip + 2, IP_HEADER + payload);
     putBe16(ip + 4, net->ipId++);
     ip[8] = IP_TTL;
@@ -448,10 +451,11 @@ struct netcardResult netcard_fromPc(struct netcard *net, const uint8_t *frame,
         || (isOtherRadio(net, dst) == false))
         return result;
 
-    if (size > NETCARD_MTU) {
-        if ((getBe16(data + 6) & IP_DONT_FRAGMENT) != 0)
-            result.len = netcard_refuse(net, data, size, NETCARD_TOO_BIG,
-                                        answer);
+    // Headers with options are not worth splitting right
+    const bool whole = ((getBe16(data + 6) & IP_DONT_FRAGMENT) != 0)
+                    || (data[0] != IP_PLAIN_HEADER);
+    if ((size > NETCARD_MTU) && whole) {
+        result.len = netcard_refuse(net, data, size, NETCARD_TOO_BIG, answer);
         if (result.len != 0)
             result.action = NETCARD_REPLY;
         return result;
@@ -462,6 +466,41 @@ struct netcardResult netcard_fromPc(struct netcard *net, const uint8_t *frame,
     result.len = size;
     result.dst = dst & ~NETWORK_MASK;
     return result;
+}
+
+size_t netcard_fragment(const uint8_t *packet, const size_t len,
+                        const size_t index, uint8_t *out)
+{
+    if (len <= NETCARD_MTU) {
+        if (index != 0)
+            return 0;
+        if (out != NULL)
+            memcpy(out, packet, len);
+        return len;
+    }
+
+    const size_t start = index * FRAGMENT_DATA;
+    const size_t payload = len - IP_HEADER;
+    if (start >= payload)
+        return 0;
+
+    const bool last = (payload - start) <= FRAGMENT_DATA;
+    const size_t size = last ? (payload - start) : FRAGMENT_DATA;
+    if (out == NULL)
+        return IP_HEADER + size;
+
+    // The packet may be a fragment itself: its offset and flag add up
+    uint16_t field = getBe16(packet + 6) + (start / 8);
+    if (last == false)
+        field |= IP_MORE_FRAGMENTS;
+
+    memcpy(out, packet, IP_HEADER);
+    memcpy(out + IP_HEADER, packet + IP_HEADER + start, size);
+    putBe16(out + 2, IP_HEADER + size);
+    putBe16(out + 6, field);
+    putBe16(out + 10, 0);
+    putBe16(out + 10, checksum(out, IP_HEADER));
+    return IP_HEADER + size;
 }
 
 size_t netcard_refuse(struct netcard *net, const uint8_t *packet,

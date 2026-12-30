@@ -312,6 +312,48 @@ TEST_CASE("Network card sends only packets to single radios", "[netcard]")
             == NETCARD_DROP);
 }
 
+TEST_CASE("Network card splits long packets", "[netcard]")
+{
+    Card card;
+    uint8_t out[NETCARD_MTU];
+
+    for (size_t size : { 480, 481, 960, 961, 1480 }) {
+        for (uint16_t field : { 0x0000, 0x2010 }) {
+            Bytes data(size);
+            for (size_t i = 0; i < size; i++)
+                data[i] = i * 7;
+            const Bytes packet = ipPacket(PC_IP, PEER_IP, 17, data, field);
+            REQUIRE(card.giveIp(packet) == NETCARD_SEND);
+
+            // Put together again as the other end does
+            Bytes whole(size);
+            size_t got = 0;
+            size_t i = 0;
+            while (size_t len = netcard_fragment(card.result.data,
+                                                 card.result.len, i, out)) {
+                REQUIRE(len <= NETCARD_MTU);
+                REQUIRE(len
+                        == netcard_fragment(card.result.data, card.result.len,
+                                            i, nullptr));
+                REQUIRE(get(out + 2, 2) == len);
+                REQUIRE(sum(out, 20) == 0xFFFF);
+                REQUIRE(get(out + 4, 2) == get(packet.data() + 4, 2));
+                const size_t at =
+                    ((get(out + 6, 2) & 0x1FFF) - (field & 0x1FFF)) * 8;
+                REQUIRE(at == got);
+                memcpy(whole.data() + at, out + 20, len - 20);
+                got += len - 20;
+                const bool more = (get(out + 6, 2) & 0x2000) != 0;
+                REQUIRE(more == ((got < size) || (field != 0)));
+                i++;
+            }
+            REQUIRE(got == size);
+            REQUIRE(i == ((size + 479) / 480));
+            REQUIRE(whole == data);
+        }
+    }
+}
+
 TEST_CASE("Network card tells why a packet is not sent", "[netcard]")
 {
     Card card;
@@ -323,9 +365,6 @@ TEST_CASE("Network card tells why a packet is not sent", "[netcard]")
     REQUIRE(get(ip + 26, 2) == NETCARD_MTU);
     REQUIRE(sum(ip + 20, 36) == 0xFFFF);
     REQUIRE(memcmp(ip + 28, big.data(), 28) == 0);
-
-    REQUIRE(card.giveIp(ipPacket(PC_IP, PEER_IP, 1, ping(481)))
-            == NETCARD_DROP);
 
     uint8_t out[NETCARD_FRAME_MAX];
     const Bytes echo = ipPacket(PC_IP, PEER_IP, 1, ping(64));

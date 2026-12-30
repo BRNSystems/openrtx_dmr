@@ -37,7 +37,8 @@ extern "C" {
 enum netcardAction {
     NETCARD_DROP = 0, ///< Nothing.
     NETCARD_REPLY,    ///< Send the answer, a frame, to the PC.
-    NETCARD_SEND,     ///< Transmit data, an IP packet, to radio dst.
+    NETCARD_SEND,     ///< Transmit data, an IP packet, to radio dst: in
+                      ///< fragments when it is longer than NETCARD_MTU.
     NETCARD_HOSTLINK, ///< data is for the host link.
 };
 
@@ -93,6 +94,21 @@ void netcard_init(struct netcard *net, const uint32_t ownId,
  */
 struct netcardResult netcard_fromPc(struct netcard *net, const uint8_t *frame,
                                     const size_t len, uint8_t *answer);
+
+/**
+ * Fragment of an IP packet to send (RFC 791, 3.2). Computers do not always
+ * keep to our MTU: Linux with IPv6 on goes no lower than 1280 bytes, and
+ * after an ICMP message no lower than 552.
+ *
+ * @param packet: a packet given with NETCARD_SEND.
+ * @param len: its length.
+ * @param index: number of the fragment, from 0. A packet that fits is its
+ * own fragment 0.
+ * @param out: NETCARD_MTU bytes for the fragment, NULL to only count.
+ * @return bytes of the fragment, 0 after the last one.
+ */
+size_t netcard_fragment(const uint8_t *packet, const size_t len,
+                        const size_t index, uint8_t *out);
 
 /**
  * Tell the PC that a packet of it was not sent.
