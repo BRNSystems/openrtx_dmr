@@ -19,11 +19,8 @@ uint16_t snake_cell(const struct snake *game, const uint16_t index)
     return game->body[(game->tail + index) % SNAKE_CELLS];
 }
 
-/*
- * Whether the snake is on a cell, but for so many cells of its tail.
- */
-static bool onSnake(const struct snake *game, const uint16_t cell,
-                    const uint16_t skip)
+bool snake_covers(const struct snake *game, const uint16_t cell,
+                  const uint16_t skip)
 {
     for (uint16_t i = skip; i < game->length; i++) {
         if (snake_cell(game, i) == cell)
@@ -41,7 +38,7 @@ static void newFood(struct snake *game)
     uint16_t left = game_random(&game->random, SNAKE_CELLS - game->length);
 
     for (uint16_t cell = 0; cell < SNAKE_CELLS; cell++) {
-        if (onSnake(game, cell, 0))
+        if (snake_covers(game, cell, 0))
             continue;
         if (left == 0) {
             game->food = cell;
@@ -82,6 +79,15 @@ void snake_turn(struct snake *game, const int8_t dx, const int8_t dy)
     game->nextDy = dy;
 }
 
+void snake_advance(struct snake *game, const uint16_t cell, const bool grows)
+{
+    game->body[(game->tail + game->length) % SNAKE_CELLS] = cell;
+    if (grows)
+        game->length++;
+    else
+        game->tail = (game->tail + 1) % SNAKE_CELLS;
+}
+
 static void moveOn(struct snake *game)
 {
     const uint16_t head = snake_cell(game, game->length - 1);
@@ -97,18 +103,15 @@ static void moveOn(struct snake *game)
 
     // The last cell of the tail moves away, unless the snake grows
     const bool eats = (cell == game->food);
-    if (onSnake(game, cell, eats ? 0 : 1)) {
+    if (snake_covers(game, cell, eats ? 0 : 1)) {
         game->over = true;
         return;
     }
 
-    game->body[(game->tail + game->length) % SNAKE_CELLS] = cell;
-    if (eats == false) {
-        game->tail = (game->tail + 1) % SNAKE_CELLS;
+    snake_advance(game, cell, eats);
+    if (eats == false)
         return;
-    }
 
-    game->length++;
     game->score++;
     if (game->length == SNAKE_CELLS)
         game->over = true;

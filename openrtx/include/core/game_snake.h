@@ -68,6 +68,26 @@ void snake_turn(struct snake *game, const int8_t dx, const int8_t dy);
 uint16_t snake_cell(const struct snake *game, const uint16_t index);
 
 /**
+ * Whether the snake is on a cell.
+ *
+ * @param game: the game.
+ * @param cell: the cell.
+ * @param skip: cells of the tail that do not count.
+ * @return true if it is.
+ */
+bool snake_covers(const struct snake *game, const uint16_t cell,
+                  const uint16_t skip);
+
+/**
+ * Move the head to a cell, without any check.
+ *
+ * @param game: the game.
+ * @param cell: the cell.
+ * @param grows: whether the tail stays.
+ */
+void snake_advance(struct snake *game, const uint16_t cell, const bool grows);
+
+/**
  * One step.
  *
  * @param game: the game.
