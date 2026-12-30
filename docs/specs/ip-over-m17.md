@@ -83,8 +83,9 @@ An M17 packet with the identifier RAW (0x00):
 - Compressed contents: a byte of flags before each eight items, highest bit
   first. 0: a byte as it is. 1: two bytes, big endian, 9 bits how far back less
   one, 7 bits how many bytes less 3. A copy may reach into itself. It works
-  within one packet and gains with text; compressed files such as pictures stay
-  as they are.
+  within one packet: text gets 8 to 10 % shorter, measured on files of this
+  repository in pieces of 240 bytes. Compressed files such as pictures stay as
+  they are.
 - Text messages are not compressed: other M17 radios have to read them.
 
 Code: `core/pack.h`, `protocols/data/net_pack.h`; test `net_pack.cpp`, with

@@ -138,5 +138,6 @@ demodulator running at the same time.
   radio chip.
 - Wider than 25 kHz: the AT1846S driver has 12.5 and 25 kHz only, and no source
   for more is known.
-- Time besides the frames: 50 ms before the transmitter is on, 0.4 s of
-  listening before each transmission.
+- Time besides the frames: 50 ms before the transmitter is on. After a
+  transmission the USB network listens for 0.2 to 0.4 s before the next; on a
+  channel quiet for longer it sends at once, after a last look.
