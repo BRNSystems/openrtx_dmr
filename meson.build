@@ -1944,6 +1944,10 @@ selcall_decoder_test = executable('selcall_decoder_test',
                                              'tests/unit/SelcallDecoder.cpp'],
                                   kwargs  : unit_test_opts)
 
+usb_sound_no_memory_test = executable('usb_sound_no_memory_test',
+  sources : unit_test_src + ['tests/unit/usb_sound_no_memory.cpp'],
+  kwargs  : unit_test_opts)
+
 dmr_udp_test = executable('dmr_udp_test',
                           sources : ['openrtx/src/protocols/data/dmr_udp.c',
                                      'tests/unit/dmr_udp.cpp'],
@@ -2090,6 +2094,7 @@ fm_tail_test = executable('fm_tail_test',
                                                       '-DCONFIG_ROGER_BEEP',
                                                       '-DCONFIG_SELCALL',
                                                       '-DCONFIG_USB_SOUND'],
+                         link_args : linux_l_args,
                          include_directories : linux_inc,
                          dependencies : catch2_dep)
 
@@ -2311,6 +2316,7 @@ test('Network Card Test', netcard_test)
 test('Network Bridge Test', netbridge_test)
 test('DMR UDP headers', dmr_udp_test)
 test('Selcall Decoder', selcall_decoder_test)
+test('USB Sound Without Memory', usb_sound_no_memory_test)
 test('Settings Table Test', settings_table_test)
 test('Theme Test', theme_test)
 test('Audio Rate Test', audio_rate_test)
