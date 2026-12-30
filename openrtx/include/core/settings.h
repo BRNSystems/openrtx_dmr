@@ -321,7 +321,9 @@ typedef struct
             gpsSurvey      : 2,          // enum gpsSurvey, coverage survey period
             _reservedGx1   : 1;
     uint8_t theme          : 3,          // enum themeId, UI colours
-            _reservedTh1   : 5;
+            homeScreen     : 2,          // enum homeScreen, main screen
+            bootScreen     : 1,          // enum bootScreen
+            _reservedTh1   : 2;
     uint8_t themeCustom[THEME_ROLES];    // enum themePalette, by role
     uint8_t kissTx         : 1,          // APRS: transmit the PC's KISS frames
             kissSerial     : 1,          // KISS on the USB serial port itself
@@ -378,6 +380,28 @@ enum deviationHz
 /**
  * How an M17 reflector command is sent, docs/specs/m17-extras.md.
  */
+/**
+ * What the main screen shows large. Screens of less than 128 lines have no
+ * room for it.
+ */
+enum homeScreen
+{
+    HOME_SCREEN_NORMAL = 0, // Nothing
+    HOME_SCREEN_FREQUENCY,  // The frequency
+    HOME_SCREEN_CHANNEL,    // The channel name, on a VFO the frequency
+    HOME_SCREENS,
+};
+
+/**
+ * What the screen shows at power-on.
+ */
+enum bootScreen
+{
+    BOOT_SCREEN_LOGO = 0, // The logo, the callsign small
+    BOOT_SCREEN_CALLSIGN, // The callsign large, when one is set
+    BOOT_SCREENS,
+};
+
 /**
  * How the Files text viewer moves on Up and Down.
  */

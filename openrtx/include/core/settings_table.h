@@ -324,6 +324,8 @@ enum settingId {
     SETTING_MDC_ID,
     SETTING_MDC_DELAY,
     SETTING_KISS_SERIAL,
+    SETTING_HOME_SCREEN,
+    SETTING_BOOT_SCREEN,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

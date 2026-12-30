@@ -261,6 +261,8 @@ static const char *const NAMES[] = {
     "mdc_id",
     "mdc_delay",
     "kiss_serial",
+    "home_screen",
+    "boot_screen",
 };
 
 static bool isNumber(const struct settingInfo *info)
