@@ -12,6 +12,12 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-30 (compressed UDP headers):** `mduv3x0p` at 3c0c617d
+  (merged: dmr-udp-compress), build_all: 14 targets OK, 122 tests OK, the
+  new tests also with the address sanitizer; flashed, nothing pushed. Item 6
+  is done but for its tests on the air. Next: item 7, the RX audio tap
+  (selcall decode, MDC1200).
+
 - **Saved 2026-12-30 (USB network card):** `mduv3x0p` at 4274830e (merged:
   usb-network), build_all: 14 targets OK, 121 tests OK, the new tests also
   with the address sanitizer; flashed, nothing pushed. Next: stage 4 of item

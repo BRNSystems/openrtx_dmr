@@ -123,6 +123,9 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
     from the PC; `ping -s 1000` goes in fragments; with a busy channel the
     PC reads "host unreachable" after 10 s. Also: does the mode work with
     Windows 10/11 and macOS (no TX needed)?
+25. UDP compress All: a UDP packet through USB Network reaches a second
+    radio of ours, and one of another make if there is one (no capture of a
+    real compressed header was at hand to check against).
 
 ## C. Needs your hands or other equipment
 
