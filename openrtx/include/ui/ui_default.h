@@ -149,6 +149,9 @@ enum uiScreen
 #ifdef CONFIG_USB_MTP
     SETTINGS_USB_FILES,
 #endif
+#ifdef CONFIG_USB_NET
+    SETTINGS_USB_NET,
+#endif
 #ifdef CONFIG_FILE_BROWSER
     FILE_BROWSER,
 #endif
@@ -265,6 +268,9 @@ enum menuItems
 #endif
 #ifdef CONFIG_USB_MTP
     M_USB_FILES,
+#endif
+#ifdef CONFIG_USB_NET
+    M_USB_NET,
 #endif
 #ifdef CONFIG_TOOLS
     M_TOOLS,
