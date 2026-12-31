@@ -53,6 +53,8 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/position.c',
                'openrtx/src/core/aprs_digi.c',
                'openrtx/src/core/aprs_auto.c',
+               'openrtx/src/core/aprs_away.c',
+               'openrtx/src/core/aprs_beacon.c',
                'openrtx/src/core/msg_delivery.c',
                'openrtx/src/core/dsp.cpp',
                'openrtx/src/core/cps.c',
@@ -2053,6 +2055,14 @@ aprs_auto_test = executable('aprs_auto_test',
                             sources : unit_test_src + ['tests/unit/aprs_auto.cpp'],
                             kwargs  : unit_test_opts)
 
+aprs_beacon_test = executable('aprs_beacon_test',
+                              sources : unit_test_src + ['tests/unit/aprs_beacon.cpp'],
+                              kwargs  : unit_test_opts)
+
+aprs_away_test = executable('aprs_away_test',
+                            sources : unit_test_src + ['tests/unit/aprs_away.cpp'],
+                            kwargs  : unit_test_opts)
+
 ax25_modulator_test = executable('ax25_modulator_test',
                                  sources : unit_test_src + ['tests/unit/ax25_modulator.cpp'],
                                  kwargs  : unit_test_opts)
@@ -2985,6 +2995,8 @@ test('Radiosonde RS41 Test', rs41_test)
 test('Radiosonde list Test', sonde_rx_test)
 test('Weather alerts Test', same_test)
 test('APRS automatic frames Test', aprs_auto_test)
+test('APRS Beacon Times and Text Test', aprs_beacon_test)
+test('APRS Away From the Channel Test', aprs_away_test)
 test('DMR voice level',      voice_level_test)
 test('DMR roaming',          dmr_roam_test)
 test('Message delivery',     msg_delivery_test)
