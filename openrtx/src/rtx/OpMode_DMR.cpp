@@ -15,6 +15,7 @@
 #include "core/state.h"
 #include "core/trace.h"
 #include "core/dmr_net.h"
+#include "core/msg_delivery.h"
 #include "core/net_air.h"
 #include "core/game_link.h"
 #include "core/hostlink.h"
@@ -131,6 +132,7 @@ enum dataTx {
     DATA_TX_NONE = 0,
     DATA_TX_ACK,      ///< Ack of a received text message.
     DATA_TX_MESSAGE,  ///< The messenger's text message.
+    DATA_TX_REPEAT,   ///< ... again, no acknowledgement came.
     DATA_TX_HOST,     ///< A packet or bursts of the host link.
     DATA_TX_POSITION, ///< The GPS position, to the APRS gateway.
     DATA_TX_SIGNAL,   ///< A signalling CSBK (docs/specs/dmr-extras.md).
@@ -166,6 +168,8 @@ struct dmrDataBuffers {
     struct dmrArq arq;        ///< Confirmed packet of the host link.
     struct dmrDataResponse response; ///< Our answer to a confirmed packet.
     struct dmrDataBursts bursts;     ///< Built by dataNext(), in tx.
+    struct msgDelivery delivery;     ///< Of the messenger's message.
+    uint32_t deliveryDst;            ///< Whom it was sent to.
     uint8_t tx[DMR_DATA_TX_BYTES];   ///< Being sent.
     uint8_t *preamble;               ///< Its preamble, on the heap, or null.
     bool fromNet;                    ///< The PC packet is of USB Network.
@@ -188,6 +192,7 @@ struct dmrDataBuffers {
     uint8_t lastSeq;
     uint8_t ackSeq;
     uint8_t txSeq;        ///< Sequence number of the next message sent.
+    uint8_t deliverySeq;  ///< Sequence number it was sent with.
     uint8_t sending;      ///< enum dataTx, of the bursts being sent.
     uint8_t next;         ///< enum dataTx, of the bursts dataNext() built.
     bool txReply;         ///< What is sent answers something received.
@@ -756,6 +761,13 @@ void OpMode_DMR::dataState(rtxStatus_t *const status)
         return;
     }
 
+    // The message before is not followed any longer
+    if (requested)
+        msgDelivery_start(
+            &data->delivery,
+            (state.dmrSmsFormat == DMR_SMS_TMS) ? status->smsTxTag : 0,
+            state.settings.msgRepeat);
+
     data->requestPending = data->requestPending || requested;
     data->positionPending = data->positionPending || position;
 
@@ -793,7 +805,23 @@ void OpMode_DMR::dataState(rtxStatus_t *const status)
         packetReceived(status);
 
     confirmedState(status);
+    if (msgDelivery_poll(&data->delivery, getTick()) == MSG_DELIVERY_OVER)
+        deliveryDone(status, SMS_DELIVERY_NO_ANSWER);
     dataSend(status);
+}
+
+void OpMode_DMR::deliveryDone(rtxStatus_t *const status, const uint8_t result)
+{
+    status->smsDeliveryTag = data->delivery.tag;
+    status->smsDelivery = result;
+}
+
+bool OpMode_DMR::repeatDue(const rtxStatus_t *const status) const
+{
+    // The text is the messenger's: gone once it writes to somebody else
+    return data->delivery.due && (data->deliveryDst == state.dmrSmsDestination)
+        && (rtx_txDisabledForFileSend(status, true) == false)
+        && rtx_channelQuiet();
 }
 
 void OpMode_DMR::confirmedState(rtxStatus_t *const status)
@@ -878,6 +906,9 @@ void OpMode_DMR::dataSend(rtxStatus_t *const status)
 
         if (isMessengerTx(data->sending))
             status->smsTxGeneration++;
+        if ((data->sending == DATA_TX_MESSAGE)
+            || (data->sending == DATA_TX_REPEAT))
+            msgDelivery_sent(&data->delivery, getTick());
         if (data->sending == DATA_TX_HOST)
             pcTxDone(data, data->failed ? -ETIMEDOUT : 0);
         if (data->sending == DATA_TX_ARQ) {
@@ -989,14 +1020,19 @@ int OpMode_DMR::dataNext(const rtxStatus_t *const status)
         msg->seq = data->ackSeq;
         msg->ack = true;
         ret = dmrSms_encode(msg, pkt);
-    } else if (data->requestPending) {
-        data->requestPending = false;
-        data->next = DATA_TX_MESSAGE;
-        msg->dst = state.dmrSmsDestination;
+    } else if (data->requestPending || repeatDue(status)) {
+        data->next = data->requestPending ? DATA_TX_MESSAGE : DATA_TX_REPEAT;
+        if (data->requestPending) {
+            data->requestPending = false;
+            data->deliveryDst = state.dmrSmsDestination;
+            data->deliverySeq = data->txSeq;
+            data->txSeq = (data->txSeq + 1) & 0x7F;
+        }
+        msg->dst = data->deliveryDst;
         msg->format = state.dmrSmsFormat;
-        msg->seq = data->txSeq;
+        msg->seq = data->deliverySeq;
+        msg->ackRequested = (data->delivery.tag != 0);
         strncpy(msg->text, state.dmrSmsText, DMR_SMS_TEXT_MAX);
-        data->txSeq = (data->txSeq + 1) & 0x7F;
         ret = dmrSms_encode(msg, pkt);
     } else if (data->positionPending) {
         data->positionPending = false;
@@ -1022,6 +1058,7 @@ int OpMode_DMR::dataNext(const rtxStatus_t *const status)
 
     // Their screens block the PTT, not what they send
     data->txOwnScreen = (data->next == DATA_TX_XFER)
+                     || (data->next == DATA_TX_REPEAT)
                      || (data->next == DATA_TX_GAME)
                      || (data->next == DATA_TX_NET);
     data->txReply = pkt->reply || (data->next == DATA_TX_ACK);
@@ -1087,6 +1124,11 @@ void OpMode_DMR::packetReceived(rtxStatus_t *const status)
 void OpMode_DMR::smsReceived(rtxStatus_t *const status)
 {
     const struct dmrSmsMessage *msg = &data->msg;
+
+    if (msg->ack && (msg->dst == status->dmrOwnId)
+        && (msg->src == data->deliveryDst) && (msg->seq == data->deliverySeq)
+        && msgDelivery_confirm(&data->delivery))
+        deliveryDone(status, SMS_DELIVERY_CONFIRMED);
 
     // Ours repeated back by a repeater, others' messages, acks: dropped
     if ((msg->dst != status->dmrOwnId) || (msg->src == status->dmrOwnId)

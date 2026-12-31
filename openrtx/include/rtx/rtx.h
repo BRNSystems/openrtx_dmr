@@ -128,6 +128,9 @@ typedef struct
     bool     pulsePaHold;                /**< OOK/CW: PA on, key APC only */
 
     uint8_t smsTxRequest;                /**< rtx_requestSmsTx() request  */
+    uint8_t smsTxTag;                    /**< Message to follow, 0: none  */
+    uint8_t smsDeliveryTag;              /**< Message followed last       */
+    uint8_t smsDelivery;                 /**< What became of it, enum sms_delivery */
     uint32_t smsTxGeneration;            /**< Increments when one-shot TX ends */
     uint32_t smsRxGeneration;            /**< Increments on each received SMS */
     uint32_t smsRxSource;                /**< Sender ID or RIC when known     */

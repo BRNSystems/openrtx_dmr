@@ -10,6 +10,7 @@
  */
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <cerrno>
 #include <cstring>
@@ -20,6 +21,7 @@
 #include "core/game_link.h"
 #include "core/dmr_codec.h"
 #include "core/hostlink.h"
+#include "core/msg_delivery.h"
 #include "core/net_air.h"
 #include "core/netbridge.h"
 #include "core/recorder.h"
@@ -30,6 +32,7 @@
 #include "interfaces/platform.h"
 #include "interfaces/radio.h"
 #include "protocols/data/dmr_arq.h"
+#include "protocols/data/dmr_sms.h"
 #include "protocols/data/dmr_udp.h"
 #include "protocols/data/sms_history.h"
 #include "rtx/OpMode_DMR.hpp"
@@ -248,6 +251,11 @@ rssi_t rtx_getRssi()
 rssi_t rtx_squelchDbm(const rtxStatus_t *status)
 {
     return rssi_sqlFromLevel(status->sqlLevel);
+}
+static bool quiet = true;
+bool rtx_channelQuiet()
+{
+    return quiet;
 }
 void rtx_ledOn(const led_t)
 {
@@ -608,6 +616,100 @@ TEST_CASE("DMR mode still sends unconfirmed packets", "[dmr][opmode]")
     REQUIRE(peerReceives(sent[0], &rx, &got));
     REQUIRE(got.group);
     REQUIRE(got.len == 60);
+}
+
+/// The next text the peer reads from what the radio sent.
+static struct dmrSmsMessage peerReads(const Transmission &tx)
+{
+    static struct dmrDataRx rx;
+    struct dmrDataPacket pkt;
+    struct dmrSmsMessage msg = {};
+
+    rx = {};
+    REQUIRE(peerReceives(tx, &rx, &pkt));
+    REQUIRE(dmrSms_decode(&pkt, &msg));
+    return msg;
+}
+
+TEST_CASE("DMR mode follows a text until it is acknowledged", "[dmr][opmode]")
+{
+    Radio radio;
+    static uint8_t bursts[DMR_DATA_TX_BYTES];
+    quiet = true;
+    state.dmrSmsDestination = PEER_ID;
+    state.dmrSmsFormat = DMR_SMS_TMS;
+    strcpy(state.dmrSmsText, "hello");
+    state.settings.msgRepeat = MSG_REPEAT_2;
+    radio.status.smsTxTag = 5;
+    radio.status.smsTxRequest = SMS_TX_REQUEST_DMR;
+    radio.run(2000);
+    REQUIRE(sent.size() == 1);
+    const struct dmrSmsMessage first = peerReads(sent[0]);
+    REQUIRE(first.ackRequested);
+
+    struct dmrSmsMessage ack = {};
+    struct dmrDataPacket pkt = {};
+    ack.src = PEER_ID;
+    ack.dst = OWN_ID;
+    ack.seq = first.seq;
+    ack.ack = true;
+
+    SECTION("acknowledged")
+    {
+        REQUIRE(dmrSms_encode(&ack, &pkt) == 0);
+        const int blocks = dmrData_encode(&pkt, bursts);
+        radio.hear(bursts, blocks, pkt.rate);
+        radio.run(60000);
+        REQUIRE(sent.size() == 1);
+        REQUIRE(radio.status.smsDeliveryTag == 5);
+        REQUIRE(radio.status.smsDelivery == SMS_DELIVERY_CONFIRMED);
+        REQUIRE(radio.status.smsRxGeneration == 0);
+    }
+
+    SECTION("the acknowledgement of another message or radio")
+    {
+        ack.seq++;
+        REQUIRE(dmrSms_encode(&ack, &pkt) == 0);
+        int blocks = dmrData_encode(&pkt, bursts);
+        radio.hear(bursts, blocks, pkt.rate);
+        ack.seq--;
+        ack.src = 1234;
+        REQUIRE(dmrSms_encode(&ack, &pkt) == 0);
+        blocks = dmrData_encode(&pkt, bursts);
+        radio.hear(bursts, blocks, pkt.rate);
+        REQUIRE(radio.status.smsDeliveryTag == 0);
+    }
+
+    SECTION("never: the same message again, then given up")
+    {
+        radio.run(120000);
+        REQUIRE(sent.size() == 3);
+        REQUIRE(peerReads(sent[2]).seq == first.seq);
+        REQUIRE(sent[2].keyed);
+        REQUIRE(radio.status.smsDelivery == SMS_DELIVERY_NO_ANSWER);
+        REQUIRE(radio.status.smsTxGeneration == 1);
+    }
+
+    SECTION("not again on a busy channel, with TX off or in standby")
+    {
+        const int why = GENERATE(0, 1, 2);
+        quiet = (why != 0);
+        radio.status.txDisable = (why == 1);
+        radio.status.txRepliesOnly = (why == 2);
+        radio.run(300000);
+        REQUIRE(sent.size() == 1);
+        REQUIRE(radio.status.smsDelivery == SMS_DELIVERY_NO_ANSWER);
+        quiet = true;
+    }
+
+    SECTION("a text nobody follows asks for nothing")
+    {
+        radio.status.smsTxTag = 0;
+        radio.status.smsTxRequest = SMS_TX_REQUEST_DMR;
+        radio.run(120000);
+        REQUIRE(sent.size() == 2);
+        REQUIRE(peerReads(sent[1]).ackRequested == false);
+    }
 }
 
 TEST_CASE("DMR mode wakes receivers up before data", "[dmr][opmode]")

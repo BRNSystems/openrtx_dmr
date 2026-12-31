@@ -78,6 +78,7 @@ typedef struct {
 #endif
     uint8_t smsTxRequest;
     uint8_t smsReturnMode;
+    uint8_t smsTag; // Of the message to send, to follow it; 0: none
     uint8_t step_index;
 #ifdef CONFIG_BAND_SCOPE
     freq_t scopeCenter;     // Scope centre frequency

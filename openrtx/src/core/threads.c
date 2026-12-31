@@ -355,9 +355,15 @@ void *ui_threadFunc(void *arg)
         ui_saveState();                     // Save local state copy
         // Messenger request, also posted by the host link under the mutex
         uint8_t smsTxRequest = SMS_TX_REQUEST_NONE;
+        uint8_t smsTag = 0;
         if (sync_rtx) {
             smsTxRequest = state.smsTxRequest;
             state.smsTxRequest = SMS_TX_REQUEST_NONE;
+            // Whoever sends without a tag is not followed
+            if (smsTxRequest != SMS_TX_REQUEST_NONE) {
+                smsTag = state.smsTag;
+                state.smsTag = 0;
+            }
         }
         pthread_mutex_unlock(&state_mutex); // Unlock r/w access to radio state
         trace_step(TRACE_UI, UI_STEP_SETTINGS);
@@ -391,6 +397,8 @@ void *ui_threadFunc(void *arg)
 
             pthread_mutex_lock(&rtx_mutex);
             rtx_cfg.opMode      = ch->mode;
+            if (smsTxRequest != SMS_TX_REQUEST_NONE)
+                rtx_cfg.smsTxTag = smsTag;
             rtx_cfg.bandwidth   = ch->bandwidth;
             rtx_cfg.rxFrequency = ch->rx_frequency;
             rtx_cfg.txFrequency = ch->tx_frequency;
