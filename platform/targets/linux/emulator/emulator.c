@@ -262,7 +262,7 @@ static int toggleVariable(void *_self, int _argc, char **_argv)
     (void)_argc;
     (void)_argv;
     _climenu_option *self = (_climenu_option *)_self;
-    *(int *)self->var = !*(int *)self->var;
+    *(bool *)self->var = !*(bool *)self->var;
 
     return SH_CONTINUE; // continue
 }
@@ -328,6 +328,7 @@ static _climenu_option _options[] = {
     {"volume",  "Set volume",   (void *) &emulator_state.volumeLevel, setFloat },
     {"channel", "Set channel",  (void *) &emulator_state.chSelector,  setFloat },
     {"ptt",     "Toggle PTT",   (void *) &emulator_state.PTTstatus,   toggleVariable },
+    {"knob",    "Turn the volume knob off, or on again", (void *) &emulator_state.knobOff, toggleVariable },
     {"key",     "Press keys in sequence (e.g. 'key ENTER DOWN ENTER' will descend through two menus)",
                                 NULL,   pressKey
     },
