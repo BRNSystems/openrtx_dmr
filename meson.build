@@ -508,6 +508,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/file_browser.c',
              'openrtx/src/core/xfer.c',
              'openrtx/src/core/netcard.c',
+             'openrtx/src/core/tcp.c',
              'openrtx/src/core/sha256.c',
              'openrtx/src/core/netbridge.c',
              'openrtx/src/core/dmr_net.c',
@@ -684,6 +685,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/protocols/data/dmr_data.c',
                'openrtx/src/core/ncm.c',
                'openrtx/src/core/netcard.c',
+               'openrtx/src/core/tcp.c',
                'openrtx/src/core/sha256.c',
                'openrtx/src/core/netbridge.c',
                'openrtx/src/core/dmr_net.c',
@@ -2131,6 +2133,12 @@ sha256_test = executable('sha256_test',
                                     'tests/unit/sha256.cpp'],
                          kwargs  : unit_test_opts)
 
+tcp_test = executable('tcp_test',
+                      sources : ['openrtx/src/core/inet.c',
+                                 'openrtx/src/core/tcp.c',
+                                 'tests/unit/tcp.cpp'],
+                      kwargs  : unit_test_opts)
+
 mtp_test = executable('mtp_test',
                       sources : unit_test_src + ['tests/unit/mtp.cpp'],
                       kwargs  : unit_test_opts)
@@ -2556,6 +2564,7 @@ test('MTP Test', mtp_test)
 test('NCM Test', ncm_test)
 test('Network Card Test', netcard_test)
 test('Network Bridge Test', netbridge_test)
+test('TCP Server Test', tcp_test)
 test('SHA-256 Test', sha256_test)
 test('M17 fast packet frames', m17_fast_test)
 test('M17 confirmed packets', m17_arq_test)
