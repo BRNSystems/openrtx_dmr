@@ -401,11 +401,14 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
             }
             else
             {
+                const char *mark = _ui_dmrTargetMark(rtxStatus.dmrCallKind);
+                // Beside a mark and an ID the mode has no room
+                const bool full = rtxStatus.dmrCallPrivate && (mark[0] != '\0');
+
                 _ui_printFitted(layout.line2_pos, layout.line2_font,
                                 TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
-                                _ui_lineWidth(), "%s %s%s%lu TS%d CC%d",
-                                modeName,
-                                _ui_dmrTargetMark(rtxStatus.dmrCallKind),
+                                _ui_lineWidth(), "%s%s%s%s%lu TS%d CC%d",
+                                full ? "" : modeName, full ? "" : " ", mark,
                                 rtxStatus.dmrCallPrivate ? "ID" : "TG",
                                 (unsigned long)rtxStatus.dmrCallId,
                                 rtxStatus.dmrTimeslot, rtxStatus.dmrColorCode);
