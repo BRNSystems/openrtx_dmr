@@ -100,7 +100,7 @@ static Frame makeFrame(const size_t length)
         for (size_t i = RS41_TYPE_OFFSET + word; i < length; i += 2)
             data.insert(data.begin(), frame[i]);
         std::array<uint8_t, RS41_PARITY_BYTES> parity;
-        rs_encode(data.data(), data.size(), parity.data(), parity.size(), 0);
+        rs_encode(data.data(), data.size(), parity.data(), parity.size(), 0, 0);
         std::reverse(parity.begin(), parity.end());
         std::copy(parity.begin(), parity.end(),
                   frame.begin() + RS41_PARITY_OFFSET

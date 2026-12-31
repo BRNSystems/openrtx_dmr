@@ -95,7 +95,7 @@ static void correctWord(uint8_t *frame, const size_t length, const size_t word)
         block[count + RS41_PARITY_BYTES - 1U - i] = parity[i];
 
     if (rs_decode(block, count + RS41_PARITY_BYTES, RS41_PARITY_BYTES,
-                  FIRST_ROOT)
+                  FIRST_ROOT, 0U)
         <= 0)
         return;
 
