@@ -4480,7 +4480,7 @@ void ui_updateFSM(bool *sync_rtx)
 #ifdef CONFIG_SCRIPT
     bool notice;
     if (_ui_scriptsNoticeChanged(&notice)) {
-        if (notice && (state.settings.blackout != BLACKOUT_SCREEN))
+        if (notice && (state.settings.blackout < BLACKOUT_SCREEN))
             _ui_exitStandby(getTick());
         redraw_needed = !standby;
     }
@@ -4495,19 +4495,20 @@ void ui_updateFSM(bool *sync_rtx)
 
 /*
  * Enable TX only on the main screens, and with Lock PTT only while the keys
- * are not locked.
+ * are not locked. In standby nobody uses the screen left open: what may be
+ * sent then is the setting standby_tx.
  */
 static void _ui_updateTxInhibit(bool *sync_rtx)
 {
     const bool mainScreen = (state.ui_screen == MAIN_VFO)
                          || (state.ui_screen == MAIN_MEM);
-    bool inhibit = !mainScreen;
+    bool inhibit = !mainScreen && !state.standby;
 
 #ifdef CONFIG_SSTV
     if (state.channel.mode == OPMODE_SSTV)
         inhibit = false;
 #endif
-    if (macro_menu)
+    if (macro_menu && !state.standby)
         inhibit = true;
 #ifdef CONFIG_PIN_LOCK
     if (ui_state.input_locked && state.settings.lockPtt)
@@ -7884,7 +7885,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #endif
 
         // Blackout with the screen: RX and TX leave the backlight alone
-        const bool radioWakes = (state.settings.blackout != BLACKOUT_SCREEN)
+        const bool radioWakes = (state.settings.blackout < BLACKOUT_SCREEN)
                                 && (txOngoing || rtx_rxSquelchOpen());
         if (radioWakes || (state.volume != last_state.volume))
         {

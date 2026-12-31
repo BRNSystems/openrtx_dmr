@@ -37,6 +37,19 @@ enum standbyStep standby_update(struct standbyWatch *watch, const bool knobOn,
     return STANDBY_ENTER;
 }
 
+bool standby_dark(struct darkWatch *watch, const bool allowed, const bool used,
+                  const uint32_t now)
+{
+    if (!allowed || used) {
+        watch->since = now;
+        watch->dark = false;
+    } else if ((now - watch->since) >= DARK_IDLE_MS) {
+        watch->dark = true;
+    }
+
+    return watch->dark;
+}
+
 long long standby_limitMs(const uint8_t choice)
 {
     static const uint8_t hours[STANDBY_TIME_NUM] = {

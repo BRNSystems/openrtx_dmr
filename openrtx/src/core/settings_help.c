@@ -300,8 +300,11 @@ static const struct settingHelp help[SETTING_COUNT] = {
     [SETTING_BLACKOUT] = H("Settings > Security > Blackout",
                            "Keeps the TX and RX LEDs dark; with Screen, "
                            "receiving and transmitting no longer light "
-                           "the backlight either. Keys still do.",
-                           "Off|LEDs|LEDs and screen"),
+                           "the backlight either. Keys still do. "
+                           "Everything: 30 s after the last key the radio "
+                           "is dark, silent and without keys, but on. Hold "
+                           "the menu key 2 s to use it again.",
+                           "Off|LEDs|LEDs and screen|Everything"),
     [SETTING_AUTO_LOCK] = H("Settings > Security > Auto key lock",
                             "Locks the keys on the main screens this long "
                             "after the last key or PTT. The side key and 9 "
@@ -324,15 +327,16 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                "the knob off.",
                                "1 h|4 h|12 h|24 h"),
     [SETTING_STANDBY_TX] = H("Settings > Security > Stay on, TX",
-                             "On: the radio may transmit with the knob off, "
-                             "beacons and answers included.",
-                             "Off|On"),
+                             "What the radio may transmit with the knob off "
+                             "or dark. Answers: only answers to what it "
+                             "receives, no beacons and no PTT.",
+                             "Off|On|Answers"),
     [SETTING_RX_SAVE] = H("Settings > Security > Battery save",
                           "On a channel quiet for 5 s the receiver is off, "
                           "and on for a moment every off time to look for "
                           "a signal above the squelch. The start of a call "
                           "or a short message may be lost.",
-                          "Off|Knob off|Always"),
+                          "Off|When dark|Always"),
     [SETTING_RX_SAVE_SLEEP] = H("Settings > Security > Off time",
                                 "How long the receiver is off each time. "
                                 "More time saves more battery, but more of a "

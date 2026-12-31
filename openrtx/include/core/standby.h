@@ -58,6 +58,33 @@ enum standbyStep standby_update(struct standbyWatch *watch, const bool knobOn,
                                 const long long limitMs);
 
 /**
+ * Dark with the knob on, setting blackout "Everything": this long after the
+ * last use, and until the menu key is held.
+ */
+#define DARK_IDLE_MS 30000
+#define DARK_WAKE_MS 2000
+
+/**
+ * State of the dark mode, all zero at power-on.
+ */
+struct darkWatch {
+    uint32_t since; ///< Tick of the last use, ms.
+    bool dark;      ///< The radio is dark.
+};
+
+/**
+ * Follow the use of the radio.
+ *
+ * @param watch: state of the watch.
+ * @param allowed: the setting asks for it.
+ * @param used: the radio is in use now, or is asked to light up.
+ * @param now: tick, ms.
+ * @return true while the radio is dark.
+ */
+bool standby_dark(struct darkWatch *watch, const bool allowed, const bool used,
+                  const uint32_t now);
+
+/**
  * @param choice: enum standbyTime.
  * @return the longest standby in ms, the shortest one for an unknown choice.
  */

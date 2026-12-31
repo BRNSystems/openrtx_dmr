@@ -72,6 +72,9 @@ THREAD_MEMORY(log_memory, LOG_THREAD_STKSIZE);
 #define FORCE_POWER_OFF_HOLD_MS 3000
 #endif
 
+// A key was used, or held to light up the dark radio: UI to main thread
+static bool radioUsed;
+
 /*
  * Steps of the UI thread's loop, marked with trace_step(), so a stall says
  * where it stopped.
@@ -290,6 +293,8 @@ void *ui_threadFunc(void *arg)
     kbd_msg_t   kbd_msg;
     bool        sync_rtx = true;
     long long   time     = 0;
+    bool        wakeHeld = false;
+    long long   wakeStart = 0;
 #ifdef CONFIG_FORCE_POWER_OFF
     bool        forceOffHeld = false;
     long long   forceOffStart = 0;
@@ -321,9 +326,18 @@ void *ui_threadFunc(void *arg)
                 forceOffHeld = false;
             }
 #endif
-            // In standby the keys do nothing
-            if (!state.standby)
+            // In standby the keys do nothing, but for waking it up
+            if (!state.standby) {
                 ui_pushEvent(EVENT_KBD, kbd_msg.value);
+                radioUsed = true;
+            }
+            wakeHeld = state.standby && (kbd_msg.keys == KEY_ENTER);
+            wakeStart = time;
+        }
+
+        if (wakeHeld && ((time - wakeStart) >= DARK_WAKE_MS)) {
+            wakeHeld = false;
+            radioUsed = true;
         }
 
 #ifdef CONFIG_FORCE_POWER_OFF
@@ -467,7 +481,11 @@ void *ui_threadFunc(void *arg)
 #endif
 
             rtx_cfg.txDisable = ch->rx_only || state.txDisable
-                             || (state.standby && !state.settings.standbyTx);
+                             || (state.standby && (state.settings.standbyTx
+                                                   == STANDBY_TX_OFF));
+            rtx_cfg.txRepliesOnly = state.standby
+                                 && (state.settings.standbyTx
+                                     == STANDBY_TX_REPLIES);
             rtx_cfg.uiTxDisable = state.uiTxDisable;
 #ifdef CONFIG_RX_SAVE
             rtx_cfg.rxSave = (state.settings.rxSave == RX_SAVE_ALWAYS)
@@ -567,8 +585,10 @@ void *ui_threadFunc(void *arg)
 
 /*
  * Follow the power knob: off powers the radio down, or puts it in standby.
+ * With the knob on the radio may go dark too.
  */
-static void watchKnob(struct standbyWatch *knob, const long long now)
+static void watchKnob(struct standbyWatch *knob, struct darkWatch *dark,
+                      const long long now)
 {
 #ifdef CONFIG_STANDBY
     const bool allowed = (state.settings.standby == STANDBY_MODE_ON);
@@ -579,21 +599,36 @@ static void watchKnob(struct standbyWatch *knob, const long long now)
         standby_update(knob, platform_pwrButtonStatus(), allowed, now,
                        standby_limitMs(state.settings.standbyTime));
 
-    if (step == STANDBY_NONE)
-        return;
+    if (step != STANDBY_NONE)
+        trace_event("knob: step %u, vbat %u mV", step, platform_getVbat());
 
-    trace_event("knob: step %u, vbat %u mV", step, platform_getVbat());
-    pthread_mutex_lock(&state_mutex);
-    if (step == STANDBY_POWER_OFF)
+    // Powering down from standby stays silent
+    if (step == STANDBY_POWER_OFF) {
+        pthread_mutex_lock(&state_mutex);
         state.devStatus = SHUTDOWN;
-    else
-        state.standby = (step == STANDBY_ENTER);
-    pthread_mutex_unlock(&state_mutex);
+        pthread_mutex_unlock(&state_mutex);
+        return;
+    }
 
 #ifdef CONFIG_STANDBY
-    // Powering down from standby stays silent
-    if (step != STANDBY_POWER_OFF)
-        audioPath_muteSpeaker(step == STANDBY_ENTER);
+    const bool sending = !state.standby
+                      && (platform_getPttStatus() || rtx_isTransmitting());
+    const bool used = radioUsed || sending || (step == STANDBY_LEAVE);
+    radioUsed = false;
+
+    const bool isDark =
+        standby_dark(dark, state.settings.blackout == BLACKOUT_ALL, used, now);
+    const bool standby = knob->active || isDark;
+    if (standby == state.standby)
+        return;
+
+    trace_event("standby %u", standby);
+    pthread_mutex_lock(&state_mutex);
+    state.standby = standby;
+    pthread_mutex_unlock(&state_mutex);
+    audioPath_muteSpeaker(standby);
+#else
+    (void) dark;
 #endif
 }
 
@@ -608,6 +643,7 @@ void *main_thread(void *arg)
     long long time = 0;
     long long lastBeat = 0;
     struct standbyWatch knob = { 0 };
+    struct darkWatch dark = { .since = (uint32_t) getTick() };
 
     #ifdef CONFIG_WATCHDOG
     watchdog_start(WATCHDOG_TIMEOUT_MS);
@@ -633,7 +669,7 @@ void *main_thread(void *arg)
             watchdog_kick();
         #endif
 
-        watchKnob(&knob, time);
+        watchKnob(&knob, &dark, time);
 
         // Heartbeat of the trace, once a second
         if((time - lastBeat) >= 1000)

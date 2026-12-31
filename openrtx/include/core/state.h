@@ -68,7 +68,7 @@ typedef struct {
     bool restore_eflash;
     bool txDisable;
     bool uiTxDisable;
-    bool standby;           // On with the knob off, core/standby.h
+    bool standby;           // On but dark, core/standby.h
 #ifdef CONFIG_SSTV
     bool sstvScreenshot;
 #endif

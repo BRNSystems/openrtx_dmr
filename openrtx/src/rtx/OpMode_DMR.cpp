@@ -13,6 +13,7 @@
 #include "core/crc.h"
 #include "core/rec_file.h"
 #include "core/state.h"
+#include "core/trace.h"
 #include "core/dmr_net.h"
 #include "core/game_link.h"
 #include "core/hostlink.h"
@@ -775,8 +776,14 @@ void OpMode_DMR::confirmedState(rtxStatus_t *const status)
     if (dmrArq_poll(&data->arq, now, &result))
         pcTxDone(data, result);
 
-    if (dmrData_takeAnswer(&data->rx, &rsp) && status->dmrDataAck
+    if (dmrData_takeAnswer(&data->rx, &rsp)
         && (rsp.src == status->dmrOwnId)) {
+        trace_event("dmr answer kind %x, ack %u, tx off %u%u%u", rsp.kind,
+                    status->dmrDataAck, status->txDisable,
+                    status->uiTxDisable, status->txRepliesOnly);
+        if (status->dmrDataAck == 0)
+            return;
+
         data->response = rsp;
         data->responseAt = now + RESPONSE_DELAY_MS;
         data->responsePending = true;
@@ -867,7 +874,7 @@ int OpMode_DMR::confirmedNext(const rtxStatus_t *const status)
     if (data->responsePending && (getTick() >= data->responseAt)) {
         data->responsePending = false;
         data->next = DATA_TX_RESPONSE;
-        if (rtx_txDisabled(status))
+        if (rtx_replyDisabled(status, false))
             return -EPERM;
 
         data->pkt.dst = data->response.dst;
@@ -876,7 +883,10 @@ int OpMode_DMR::confirmedNext(const rtxStatus_t *const status)
         bursts->terminator = false;
     } else if (data->arq.state == DMR_ARQ_READY) {
         data->next = DATA_TX_ARQ;
-        if (rtx_txDisabled(status) || (status->dmrOwnId == 0))
+        const bool blocked = data->arq.pkt.reply
+                               ? rtx_replyDisabled(status, false)
+                               : rtx_txDisabled(status);
+        if (blocked || (status->dmrOwnId == 0))
             return -EPERM;
 
         data->pkt.dst = data->arq.pkt.dst;
@@ -908,6 +918,7 @@ int OpMode_DMR::dataNext(const rtxStatus_t *const status)
 
     memset(msg, 0x00, sizeof(*msg));
     msg->src = status->dmrOwnId;
+    pkt->reply = false;
 
     if (data->ackPending) {
         data->ackPending = false;
@@ -951,8 +962,10 @@ int OpMode_DMR::dataNext(const rtxStatus_t *const status)
     const bool ownScreen = (data->next == DATA_TX_XFER)
                         || (data->next == DATA_TX_GAME)
                         || (data->next == DATA_TX_NET);
-    if (rtx_txDisabledForFileSend(status, ownScreen)
-        || (status->dmrOwnId == 0))
+    const bool blocked = (pkt->reply || (data->next == DATA_TX_ACK))
+                           ? rtx_replyDisabled(status, ownScreen)
+                           : rtx_txDisabledForFileSend(status, ownScreen);
+    if (blocked || (status->dmrOwnId == 0))
         return -EPERM;
     if (ret < 0)
         return ret;
@@ -1233,7 +1246,10 @@ bool OpMode_DMR::signalSend(rtxStatus_t *const status)
     struct dmrSignal sig = {};
     const long long now = getTick();
 
-    if (rtx_txDisabled(status) || (status->dmrOwnId == 0))
+    const bool blocked = data->replyPending
+                           ? rtx_replyDisabled(status, false)
+                           : rtx_txDisabled(status);
+    if (blocked || (status->dmrOwnId == 0))
         return false;
 
     if (data->replyPending) {
