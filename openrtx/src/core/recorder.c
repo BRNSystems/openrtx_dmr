@@ -525,6 +525,29 @@ static void cleanOvers(void)
 }
 #endif
 
+/*
+ * Remove a recording of 0 bytes: the power was cut before its first commit.
+ */
+static bool removeEmpty(void)
+{
+    char path[REC_PATH_SIZE] = "";
+    struct fsInfo info;
+    struct fsDir *dir;
+
+    if (fs_dirOpen(&dir, REC_DIR) < 0)
+        return false;
+
+    while ((path[0] == '\0') && (fs_dirRead(dir, &info) == 1)) {
+        if ((info.type == FS_TYPE_FILE) && (info.size == 0)
+            && (strlen(info.name) < (sizeof(path) - sizeof(REC_DIR))))
+            snprintf(path, sizeof(path), REC_DIR "/%.*s",
+                     (int)(sizeof(path) - sizeof(REC_DIR) - 1), info.name);
+    }
+    fs_dirClose(dir);
+
+    return (path[0] != '\0') && (fs_remove(path) == 0);
+}
+
 static void closeFile(void)
 {
     if (rec->file == NULL)
@@ -2088,6 +2111,8 @@ static void *recorderThread(void *arg)
     (void)arg;
 
     memprof_registerThread("recorder");
+    while (!rec->quit && removeEmpty())
+        ;
 
     while (!rec->quit) {
         const long long now = getTick();
