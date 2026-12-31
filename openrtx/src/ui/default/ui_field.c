@@ -16,6 +16,7 @@
 #include "core/utils.h"
 #include "ui/ui_default.h"
 #include "ui/ui_field.h"
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -27,6 +28,7 @@
 
 static int optionsEnter(void);
 static bool optionsKey(const kbd_msg_t msg, bool *home);
+static int optionHelp(void);
 static void optionsDraw(void);
 
 static const struct fieldTool optionsTool = {
@@ -98,6 +100,7 @@ static const uint16_t options[] = {
 static const struct fieldTool *openTool; ///< NULL for the menu.
 static uint8_t menu;                     ///< Selected in the menu.
 static uint8_t option;                   ///< Selected in the options.
+static int64_t beforeJump;               ///< Of the option, before '#'.
 static bool txBlocked;                   ///< By the converter, last seen.
 
 int _ui_fieldEnter(void)
@@ -144,6 +147,19 @@ bool _ui_fieldKey(const kbd_msg_t msg, bool *home)
     if ((msg.keys & KEY_ENTER) && (tools[menu]->enter() == 0))
         openTool = tools[menu];
     return true;
+}
+
+int _ui_fieldHelp(void)
+{
+    if (openTool == &optionsTool)
+        return optionHelp();
+    if (openTool != NULL)
+        return -ENOENT;
+
+    const char *name = tools[menu]->name;
+    const char *text = _ui_menuHelpText(TOOLS, name);
+
+    return (text != NULL) ? _ui_helpShowText(name, text) : -ENOENT;
 }
 
 bool _ui_fieldTick(bool *sync_rtx)
@@ -202,11 +218,24 @@ static void optionJump(const bool up)
 {
     const struct settingInfo *info = settings_info(options[option]);
 
+    settings_getNumber(&state.settings, options[option], &beforeJump);
     if ((info->max - info->min) < (info->step * LONG_RANGE_STEPS))
         return;
 
     for (size_t i = 0; i < JUMP_STEPS; i++)
         _ui_settingsListChange(options[option], up);
+}
+
+/*
+ * The press of # that opens the help has made a jump already: take it back.
+ */
+static int optionHelp(void)
+{
+    char label[ROW_SIZE];
+
+    settings_setNumber(&state.settings, options[option], beforeJump);
+    _ui_settingsListLabel(label, sizeof(label), options[option]);
+    return _ui_helpShowSetting(NULL, label);
 }
 
 static bool optionsKey(const kbd_msg_t msg, bool *home)

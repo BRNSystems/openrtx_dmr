@@ -245,6 +245,14 @@ void _ui_fieldExit(void);
 bool _ui_fieldKey(const kbd_msg_t msg, bool *home);
 
 /**
+ * Open the help page of the selected tool, or of the selected option of
+ * their settings.
+ *
+ * @return 0, -ENOENT when another tool is open, or -ENOMEM.
+ */
+int _ui_fieldHelp(void);
+
+/**
  * Draw the field tool that is open, or their menu.
  */
 void _ui_drawField(void);

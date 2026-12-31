@@ -1074,6 +1074,20 @@ static int menuEntry(char *buf, uint8_t max_len, uint8_t index)
     return 0;
 }
 
+int _ui_gamesHelp(void)
+{
+    if ((gm == NULL) || (gm->view != VIEW_MENU))
+        return -ENOENT;
+    if (gm->menu == ROW_RADIO)
+        return _ui_helpShowSetting(NULL, "Radio games");
+
+    char name[MAX_ENTRY_LEN];
+    menuEntry(name, sizeof(name), gm->menu);
+    const char *text = _ui_menuHelpText(GAMES, name);
+
+    return (text != NULL) ? _ui_helpShowText(name, text) : -ENOENT;
+}
+
 static int startEntry(char *buf, uint8_t max_len, uint8_t index)
 {
     if (index >= startCount())

@@ -238,6 +238,22 @@ int _ui_helpShowSetting(const char *menu, const char *label)
     return 0;
 }
 
+int _ui_helpShowText(const char *title, const char *text)
+{
+    const int ret = openPage(title);
+    if (ret < 0)
+        return ret;
+
+    snprintf(page->text, HELP_TEXT_SIZE, "%s", text);
+    showPage();
+    return 0;
+}
+
+const char *_ui_helpText(void)
+{
+    return (page != NULL) ? page->speech : NULL;
+}
+
 int _ui_helpShowKeys(void)
 {
     const int ret = openPage(currentLanguage->keyMap);

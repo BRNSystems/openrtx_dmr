@@ -1289,6 +1289,13 @@ bool _ui_gamesOpen(void);
 bool _ui_gamesKey(const kbd_msg_t msg);
 
 /**
+ * Open the help page of the selected game.
+ *
+ * @return 0, -ENOENT when the list of games is not shown, or -ENOMEM.
+ */
+int _ui_gamesHelp(void);
+
+/**
  * Time goes on, each period of the UI, whatever the screen.
  *
  * @param hidden: the screen shows something else, or nothing: games that
@@ -1384,6 +1391,13 @@ bool _ui_toolsOpen(void);
 bool _ui_toolsKey(const kbd_msg_t msg, bool *sync_rtx);
 
 /**
+ * Open the help page of the selected entry of the Tools menu.
+ *
+ * @return 0, -ENOENT when no menu is shown, or -ENOMEM.
+ */
+int _ui_toolsHelp(void);
+
+/**
  * Draw the Tools screen.
  */
 void _ui_drawTools(void);
@@ -1409,6 +1423,20 @@ void _ui_helpClose(void);
  * @return 0, or -ENOMEM.
  */
 int _ui_helpShowSetting(const char *menu, const char *label);
+
+/**
+ * Open the help page with a text.
+ *
+ * @param title: the entry it is about.
+ * @param text: the help.
+ * @return 0, or -ENOMEM.
+ */
+int _ui_helpShowText(const char *title, const char *text);
+
+/**
+ * @return title, line break and text of the open page, or NULL.
+ */
+const char *_ui_helpText(void);
 
 /**
  * Open the help page with the key map of the radio.
@@ -1491,11 +1519,21 @@ void _ui_drawNetAir(ui_state_t *ui_state);
 #endif
 
 /**
- * Open the help page of the selected entry of a settings menu.
+ * Help of a menu entry that is no setting.
+ *
+ * @param screen: enum uiScreen the entry is on; TOOLS for the field tools
+ * too.
+ * @param label: the entry, as the menu shows it.
+ * @return the text, or NULL when there is none.
+ */
+const char *_ui_menuHelpText(const uint8_t screen, const char *label);
+
+/**
+ * Open the help page of the selected entry of a menu.
  *
  * @param ui: the UI state, its menu_selected and radio_section.
  * @param screen: enum uiScreen shown.
- * @return 0, -ENOENT when the screen is no settings menu, or -ENOMEM.
+ * @return 0, -ENOENT when the screen is no menu, or -ENOMEM.
  */
 int _ui_menuEntryHelp(const ui_state_t *ui, const uint8_t screen);
 

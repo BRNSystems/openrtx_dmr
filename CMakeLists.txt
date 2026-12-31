@@ -150,6 +150,7 @@ target_sources(app
     openrtx/src/ui/default/ui_main.c
     openrtx/src/ui/default/ui_menu.c
     openrtx/src/ui/default/ui_help.c
+    openrtx/src/ui/default/ui_menu_help.c
     openrtx/src/ui/default/ui_strings.c
 
     subprojects/codec2/src/dump.c

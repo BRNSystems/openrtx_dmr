@@ -4076,8 +4076,9 @@ bool _ui_drawMacroMenu(ui_state_t *ui_state)
 }
 
 /*
- * A settings menu: the part of the menu paths of its settings in
- * core/settings_help.c, and the names of its entries.
+ * A menu: the part of the menu paths of its settings in
+ * core/settings_help.c, and the names of its entries. The help of entries
+ * that are no settings is in ui_menu_help.c.
  */
 struct menuHelp {
     const char *menu;
@@ -4086,6 +4087,10 @@ struct menuHelp {
 };
 
 static const struct menuHelp menuHelps[] = {
+    { "", _ui_getMenuTopEntryName, MENU_TOP },
+    { "Settings", _ui_getSettingsEntryName, MENU_SETTINGS },
+    { "", _ui_getInfoEntryName, MENU_INFO },
+    { "", _ui_getBackupRestoreEntryName, MENU_BACKUP_RESTORE },
     { "Display", _ui_getDisplayEntryName, SETTINGS_DISPLAY },
 #ifdef CONFIG_GPS
     { "GPS", _ui_getSettingsGPSEntryName, SETTINGS_GPS },
@@ -4112,6 +4117,11 @@ static const struct menuHelp menuHelps[] = {
 #endif
 #ifdef CONFIG_SMS_HISTORY
     { "Messages", _ui_getSmsMenuItem, SMS_MENU },
+    { "Messages", _ui_getSmsComposeItem, SMS_COMPOSE },
+#endif
+#ifdef CONFIG_OOK
+    { "OOK Remotes", _ui_getOOKProfileEntry, SETTINGS_OOK },
+    { "OOK Remotes", _ui_getOOKEditEntry, SETTINGS_OOK_PROFILE },
 #endif
     { "Accessibility", _ui_getAccessibilityEntryName, SETTINGS_ACCESSIBILITY },
 #ifdef CONFIG_SETTINGS_FILE
@@ -4156,17 +4166,39 @@ int _ui_menuEntryHelp(const ui_state_t *ui, const uint8_t screen)
 
         // The sections of Settings > Radio are parts of the paths
         const char *menu = entry->menu;
+        bool settingFirst = false;
         if (screen == SETTINGS_RADIO) {
             radioUi = ui;
             if (ui->radio_section != RADIO_SECTION_LIST)
                 menu = _ui_radioSectionName(ui->radio_section);
+            // Sections and entries share names
+            settingFirst = ui->radio_section != RADIO_SECTION_LIST;
         }
 
         if (entry->entryName(label, sizeof(label), ui->menu_selected) < 0)
             return -ENOENT;
 
+        const char *text = _ui_menuHelpText(screen, label);
+#ifdef CONFIG_SETTINGS_FILE
+        if (settingFirst && (settings_helpFind(menu, label) >= 0))
+            text = NULL;
+#else
+        (void)settingFirst;
+#endif
+        if (text != NULL)
+            return _ui_helpShowText(label, text);
+
         return _ui_helpShowSetting(menu, label);
     }
+
+#ifdef CONFIG_TOOLS
+    if (screen == TOOLS)
+        return _ui_toolsHelp();
+#endif
+#ifdef CONFIG_GAMES
+    if (screen == GAMES)
+        return _ui_gamesHelp();
+#endif
 
     return -ENOENT;
 }

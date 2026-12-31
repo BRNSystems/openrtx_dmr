@@ -258,6 +258,7 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_msg_delivery.c',
                   'openrtx/src/ui/default/ui_settings_list.c',
                   'openrtx/src/ui/default/ui_help.c',
+                  'openrtx/src/ui/default/ui_menu_help.c',
                   'openrtx/src/ui/default/ui_scan.c',
                   'openrtx/src/ui/default/ui_dual.c',
                   'openrtx/src/ui/default/ui_roam.c',
@@ -2093,6 +2094,10 @@ crash_event_test = executable('crash_event_test',
                               sources : unit_test_src + ['tests/unit/crash_event.cpp'],
                               kwargs  : unit_test_opts)
 
+ui_menu_help_test = executable('ui_menu_help_test',
+                               sources : unit_test_src + ['tests/unit/ui_menu_help.cpp'],
+                               kwargs  : unit_test_opts)
+
 mic_comp_test = executable('mic_comp_test',
                            sources : unit_test_src + ['tests/unit/mic_comp.cpp'],
                            kwargs  : unit_test_opts)
@@ -3105,6 +3110,7 @@ test('APRS Beacon Times and Text Test', aprs_beacon_test)
 test('APRS Away From the Channel Test', aprs_away_test)
 test('DMR voice level',      voice_level_test)
 test('Microphone compressor', mic_comp_test)
+test('UI Menu Help', ui_menu_help_test)
 test('Crash Event', crash_event_test)
 test('Data heard', data_heard_test)
 test('Lone worker timer', lone_worker_test)

@@ -694,6 +694,23 @@ static void formKey(const kbd_msg_t msg)
     }
 }
 
+int _ui_toolsHelp(void)
+{
+    if (tl == NULL)
+        return -ENOENT;
+#ifdef CONFIG_FIELD_TOOLS
+    if (tl->view == VIEW_FIELD)
+        return _ui_fieldHelp();
+#endif
+    if (tl->view != VIEW_MENU)
+        return -ENOENT;
+
+    const char *name = menuNames[tl->menu];
+    const char *text = _ui_menuHelpText(TOOLS, name);
+
+    return (text != NULL) ? _ui_helpShowText(name, text) : -ENOENT;
+}
+
 bool _ui_toolsKey(const kbd_msg_t msg, bool *sync_rtx)
 {
     (void)sync_rtx;
