@@ -109,6 +109,8 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/data/fx25.c',
                'openrtx/src/protocols/data/il2p.c',
                'openrtx/src/protocols/data/rs41.c',
+               'openrtx/src/protocols/data/same.c',
+               'openrtx/src/protocols/data/SameDecoder.cpp',
                'openrtx/src/protocols/data/Rs41Demodulator.cpp',
                'openrtx/src/core/reed_solomon.c',
                'openrtx/src/protocols/data/aprs.c',
@@ -1824,6 +1826,10 @@ rs41_test = executable('rs41_test',
                        sources : unit_test_src + ['tests/unit/rs41.cpp'],
                        kwargs  : unit_test_opts)
 
+same_test = executable('same_test',
+                       sources : unit_test_src + ['tests/unit/same.cpp'],
+                       kwargs  : unit_test_opts)
+
 sonde_rx_test = executable('sonde_rx_test',
                            sources : unit_test_src + ['tests/unit/sonde_rx.cpp'],
                            kwargs  : unit_test_opts)
@@ -2473,6 +2479,7 @@ test('Reed-Solomon Test', reed_solomon_test)
 test('FX.25 and IL2P Test', aprs_fec_test)
 test('Radiosonde RS41 Test', rs41_test)
 test('Radiosonde list Test', sonde_rx_test)
+test('Weather alerts Test', same_test)
 test('AX.25 AFSK modulator Test', ax25_modulator_test)
 test('CW keyer Test', cw_test)
 test('Hellschreiber and DTMF Test', hell_dtmf_test)
