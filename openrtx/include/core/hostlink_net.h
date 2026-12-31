@@ -23,7 +23,8 @@ enum hostlinkNetOp {
     /// Kind (1), enum netSocketKind, port (2), host: connect.
     HOSTLINK_NET_OPEN = 0,
     /// -, then state (1), enum netSocketState, flags (1), enum
-    /// hostlinkNetFlag, error (2, negative errno).
+    /// hostlinkNetFlag, error (2), minus an enum
+    /// hostlinkStatus value.
     HOSTLINK_NET_STATUS = 1,
     /// -, then the bytes received, up to HOSTLINK_NET_BLOCK.
     HOSTLINK_NET_READ = 2,

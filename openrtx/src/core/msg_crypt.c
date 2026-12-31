@@ -21,8 +21,7 @@
 #include <string.h>
 #include <strings.h>
 
-#define MARK "~E"
-#define MARK_CHARS 2
+#define MARK_CHARS (sizeof(MSG_CRYPT_MARK) - 1)
 #define NUMBER_BYTES 3 ///< Of the radio, and of the counter.
 #define NONCE_SENT (2 * NUMBER_BYTES)
 #define TAG_BYTES 8
@@ -67,6 +66,15 @@ struct work {
     size_t textLen;
     char line[KEY_LINE];
     bool found; ///< The key, or one that opens the packet.
+};
+
+/**
+ * What the counter of a message that was right says.
+ */
+enum age {
+    AGE_NEW = 0,
+    AGE_LAST, ///< The one taken last from that radio.
+    AGE_OLD,  ///< An older one, or it cannot be told.
 };
 
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER; ///< Of the state.
@@ -273,12 +281,13 @@ static int takeNonce(struct work *w, uint8_t *sent)
 }
 
 /*
- * Whether a message that was right is a new one; if so, remember it.
+ * Tell whether a message that was right is a new one; if so, remember it.
  */
-static bool isNew(struct work *w, const uint32_t number, const uint32_t counter)
+static enum age takeCounter(struct work *w, const uint32_t number,
+                            const uint32_t counter)
 {
     struct cryptState *s = &w->state;
-    bool fresh = false;
+    enum age age = AGE_OLD;
     size_t i = 0;
 
     pthread_mutex_lock(&mutex);
@@ -287,8 +296,12 @@ static bool isNew(struct work *w, const uint32_t number, const uint32_t counter)
 
     while ((i < s->heardCount) && (s->heard[i].number != number))
         i++;
-    if ((i < s->heardCount) && (counter <= s->heard[i].counter))
+    if ((i < s->heardCount) && (counter <= s->heard[i].counter)) {
+        // No nonce is used twice: the same one and a right tag, the same frame
+        if (counter == s->heard[i].counter)
+            age = AGE_LAST;
         goto done;
+    }
 
     if ((i == s->heardCount) && (s->heardCount == HEARD_MAX))
         i = 0; // The oldest gives way
@@ -300,11 +313,12 @@ static bool isNew(struct work *w, const uint32_t number, const uint32_t counter)
     s->heard[s->heardCount].number = number;
     s->heard[s->heardCount].counter = counter;
     s->heardCount++;
-    fresh = (saveState(w) == 0);
+    if (saveState(w) == 0)
+        age = AGE_NEW;
 
 done:
     pthread_mutex_unlock(&mutex);
-    return fresh;
+    return age;
 }
 
 /*
@@ -433,7 +447,7 @@ static int seal(struct work *w, const uint8_t transport, const char *address,
     memcpy(w->packet + NONCE_SENT, text, len);
     aesCcm_seal(&ccm, w->packet + NONCE_SENT, len,
                 w->packet + NONCE_SENT + len);
-    memcpy(frame, MARK, MARK_CHARS);
+    memcpy(frame, MSG_CRYPT_MARK, MARK_CHARS);
     base64_encode(w->packet, NONCE_SENT + len + TAG_BYTES, frame + MARK_CHARS);
     return MSG_CRYPT_SEALED;
 }
@@ -501,15 +515,18 @@ static void onKeyToTry(void *ctx, char *line, uint16_t lineNo)
 }
 
 /*
- * @return the flags of the message.
+ * Set the flags and the text of a message.
+ *
+ * @return false if it is the last one again.
  */
-static uint8_t openFrame(struct work *w, struct sms_history_entry *entry)
+static bool openFrame(struct work *w, struct sms_history_entry *entry)
 {
     const int len = base64_decode(entry->text + MARK_CHARS, w->packet,
                                   PACKET_MAX);
 
+    entry->flags |= SMS_HISTORY_UNREADABLE;
     if (len <= (NONCE_SENT + TAG_BYTES))
-        return SMS_HISTORY_UNREADABLE;
+        return true;
     w->textLen = len - NONCE_SENT - TAG_BYTES;
 
     if (entry->transport == SMS_TRANSPORT_M17) {
@@ -525,29 +542,38 @@ static uint8_t openFrame(struct work *w, struct sms_history_entry *entry)
 
     textFile_read(MSG_CRYPT_KEYS, w->line, sizeof(w->line), onKeyToTry, w);
     if (!w->found)
-        return SMS_HISTORY_UNREADABLE;
-    if (!isNew(w, getNumber(w->packet), getNumber(w->packet + NUMBER_BYTES)))
-        return SMS_HISTORY_REPLAYED;
+        return true;
+
+    entry->flags &= ~SMS_HISTORY_UNREADABLE;
+    const enum age age = takeCounter(w, getNumber(w->packet),
+                                     getNumber(w->packet + NUMBER_BYTES));
+    if (age == AGE_LAST)
+        return false;
+    if (age == AGE_OLD) {
+        entry->flags |= SMS_HISTORY_REPLAYED;
+        return true;
+    }
 
     memset(entry->text, 0, sizeof(entry->text));
     memcpy(entry->text, w->text, w->textLen);
     entry->text_length = w->textLen;
-    return 0;
+    return true;
 }
 
-void msgCrypt_open(struct sms_history_entry *entry)
+bool msgCrypt_open(struct sms_history_entry *entry)
 {
     if ((state.settings.msgEncrypt == 0) || !carries(entry->transport)
         || ((entry->flags & SMS_HISTORY_SENT) != 0)
-        || (strncmp(entry->text, MARK, MARK_CHARS) != 0))
-        return;
+        || !msgCrypt_isFrame(entry->text))
+        return true;
 
     struct work *w = calloc(1, sizeof(*w));
     entry->flags |= SMS_HISTORY_ENCRYPTED;
     if (w == NULL) {
         entry->flags |= SMS_HISTORY_UNREADABLE;
-        return;
+        return true;
     }
-    entry->flags |= openFrame(w, entry);
+    const bool shown = openFrame(w, entry);
     freeWork(w);
+    return shown;
 }

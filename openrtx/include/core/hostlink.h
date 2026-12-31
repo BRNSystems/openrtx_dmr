@@ -67,27 +67,36 @@ extern "C" {
  */
 enum hostlinkStatus {
     HOSTLINK_OK = 0,
-    HOSTLINK_EPERM = 1,         ///< Not in the right mode.
-    HOSTLINK_ENOENT = 2,        ///< No such NVM area or file.
-    HOSTLINK_EIO = 5,           ///< Any other error.
-    HOSTLINK_EBADF = 9,         ///< File not open for that.
-    HOSTLINK_EAGAIN = 11,       ///< Try again.
-    HOSTLINK_ENOMEM = 12,       ///< Out of memory.
-    HOSTLINK_EACCES = 13,       ///< Refused by the other radio.
-    HOSTLINK_EBUSY = 16,        ///< Queue full, send again later.
-    HOSTLINK_EEXIST = 17,       ///< The file exists.
-    HOSTLINK_ENODEV = 19,       ///< No file system mounted.
-    HOSTLINK_ENOTDIR = 20,      ///< Not a directory.
-    HOSTLINK_EISDIR = 21,       ///< Is a directory.
-    HOSTLINK_EINVAL = 22,       ///< Bad payload.
-    HOSTLINK_EFBIG = 27,        ///< File too large.
-    HOSTLINK_ENOSPC = 28,       ///< File system full.
-    HOSTLINK_ERANGE = 34,       ///< Frequency out of the radio's bands.
-    HOSTLINK_ENAMETOOLONG = 36, ///< File name too long.
-    HOSTLINK_ENOTEMPTY = 39,    ///< Directory not empty.
-    HOSTLINK_ENOTSUP = 95,      ///< Unknown command, or not on this radio.
-    HOSTLINK_ETIMEDOUT = 110,   ///< The repeater or radio did not answer.
-    HOSTLINK_ECANCELED = 125,   ///< The mode was left before sending.
+    HOSTLINK_EPERM = 1,          ///< Not in the right mode.
+    HOSTLINK_ENOENT = 2,         ///< No such NVM area or file.
+    HOSTLINK_EIO = 5,            ///< Any other error.
+    HOSTLINK_EBADF = 9,          ///< File not open for that.
+    HOSTLINK_EAGAIN = 11,        ///< Try again.
+    HOSTLINK_ENOMEM = 12,        ///< Out of memory.
+    HOSTLINK_EACCES = 13,        ///< Refused by the other radio.
+    HOSTLINK_EBUSY = 16,         ///< Queue full, send again later.
+    HOSTLINK_EEXIST = 17,        ///< The file exists.
+    HOSTLINK_ENODEV = 19,        ///< No file system mounted.
+    HOSTLINK_ENOTDIR = 20,       ///< Not a directory.
+    HOSTLINK_EISDIR = 21,        ///< Is a directory.
+    HOSTLINK_EINVAL = 22,        ///< Bad payload.
+    HOSTLINK_EFBIG = 27,         ///< File too large.
+    HOSTLINK_ENOSPC = 28,        ///< File system full.
+    HOSTLINK_ERANGE = 34,        ///< Frequency out of the radio's bands.
+    HOSTLINK_ENAMETOOLONG = 36,  ///< File name too long.
+    HOSTLINK_ENOTEMPTY = 39,     ///< Directory not empty.
+    HOSTLINK_EBADMSG = 74,       ///< Broken data.
+    HOSTLINK_EDESTADDRREQ = 89,  ///< No DNS server set.
+    HOSTLINK_EMSGSIZE = 90,      ///< Text or file too long.
+    HOSTLINK_ENOTSUP = 95,       ///< Unknown command, or not on this radio.
+    HOSTLINK_EADDRNOTAVAIL = 99, ///< No DMR ID set.
+    HOSTLINK_ENETDOWN = 100,     ///< No network.
+    HOSTLINK_ECONNRESET = 104,   ///< The other end broke the connection off.
+    HOSTLINK_ENOTCONN = 107,     ///< No connection open.
+    HOSTLINK_ETIMEDOUT = 110,    ///< The repeater or radio did not answer.
+    HOSTLINK_ECONNREFUSED = 111, ///< The other end refused the connection.
+    HOSTLINK_EHOSTUNREACH = 113, ///< No way to that address.
+    HOSTLINK_ECANCELED = 125,    ///< The mode was left before sending.
 };
 
 /**
@@ -368,7 +377,7 @@ enum hostlinkSstvOp {
 
 #define HOSTLINK_SSTV_SAVE_STATUS_BYTES 9 ///< Of HOSTLINK_SSTV_SAVE_STATUS.
 
-#define HOSTLINK_SSTV_STATUS_BYTES 16 ///< Status of HOSTLINK_CMD_SSTV.
+#define HOSTLINK_SSTV_STATUS_BYTES 16     ///< Status of HOSTLINK_CMD_SSTV.
 
 /**
  * Flags of the HOSTLINK_CMD_SSTV status.
@@ -508,14 +517,14 @@ enum hostlinkScreenFormat {
  * Events the PC enables.
  */
 enum hostlinkEventMask {
-    HOSTLINK_EVENTS_MESSAGES = 0x01, ///< Received text messages.
-    HOSTLINK_EVENTS_DMR_DATA = 0x02, ///< Received DMR data packets.
-    HOSTLINK_EVENTS_SPY = 0x04,      ///< Voice frames and data bursts.
-    HOSTLINK_EVENTS_SCREEN = 0x08,   ///< Screen mirror.
-    HOSTLINK_EVENTS_AUDIO = 0x10,    ///< Received audio.
-    HOSTLINK_EVENTS_SCAN = 0x20,     ///< Scan stops and resumes.
+    HOSTLINK_EVENTS_MESSAGES = 0x01,   ///< Received text messages.
+    HOSTLINK_EVENTS_DMR_DATA = 0x02,   ///< Received DMR data packets.
+    HOSTLINK_EVENTS_SPY = 0x04,        ///< Voice frames and data bursts.
+    HOSTLINK_EVENTS_SCREEN = 0x08,     ///< Screen mirror.
+    HOSTLINK_EVENTS_AUDIO = 0x10,      ///< Received audio.
+    HOSTLINK_EVENTS_SCAN = 0x20,       ///< Scan stops and resumes.
     HOSTLINK_EVENTS_DUAL_WATCH = 0x40, ///< Dual watch changes.
-    HOSTLINK_EVENTS_C6000 = 0x80,    ///< HR_C6000 modem sessions.
+    HOSTLINK_EVENTS_C6000 = 0x80,      ///< HR_C6000 modem sessions.
 };
 
 /**
@@ -533,14 +542,14 @@ enum hostlinkSpyField {
  * A frame crossing the DMR chip, for HOSTLINK_EVT_SPY.
  */
 struct hostlinkSpy {
-    uint32_t src;                       ///< Source ID of the call.
-    uint32_t dst;                       ///< Destination of the call.
-    uint8_t dir;                        ///< HOSTLINK_SPY_RX or _TX.
-    uint8_t kind;                       ///< HOSTLINK_SPY_VOICE or _DATA_BURST.
-    uint8_t fid;                        ///< Feature set ID of the call.
-    uint8_t info;                       ///< See enum hostlinkSpyField.
-    uint8_t len;                        ///< Bytes in data.
-    uint8_t data[DMR_DATA_BLOCK_MAX];   ///< Frame.
+    uint32_t src;                     ///< Source ID of the call.
+    uint32_t dst;                     ///< Destination of the call.
+    uint8_t dir;                      ///< HOSTLINK_SPY_RX or _TX.
+    uint8_t kind;                     ///< HOSTLINK_SPY_VOICE or _DATA_BURST.
+    uint8_t fid;                      ///< Feature set ID of the call.
+    uint8_t info;                     ///< See enum hostlinkSpyField.
+    uint8_t len;                      ///< Bytes in data.
+    uint8_t data[DMR_DATA_BLOCK_MAX]; ///< Frame.
 };
 
 /**
@@ -662,6 +671,16 @@ int hostlink_uiRequest(const uint8_t request, const uint32_t freq);
  * HOSTLINK_CMD_SET_FREQ.
  */
 bool hostlink_freqOk(const uint32_t freq);
+
+/**
+ * Number of a result on the host link. The C library of the radios numbers
+ * some errors differently from Linux, some beyond what a byte holds.
+ *
+ * @param result: 0 or a negative errno value of this C library.
+ * @return 0 or minus an enum hostlinkStatus value, -HOSTLINK_EIO for an
+ * error without one.
+ */
+int8_t hostlink_status(const int result);
 
 #ifdef __cplusplus
 }

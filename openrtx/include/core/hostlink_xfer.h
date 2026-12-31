@@ -32,8 +32,8 @@ enum hostlinkXferOp {
 
 /**
  * Status response: state u8 (enum filexferState), direction u8 (enum
- * xferDirection), chunk u16, count u16, retries u8, error i16 (negative
- * errno), peer u32, generation u32, then the file name, not terminated.
+ * xferDirection), chunk u16, count u16, retries u8, error i16 (minus an
+ * enum hostlinkStatus value), peer u32, generation u32, then the file name, not terminated.
  */
 #define HOSTLINK_XFER_STATUS_BYTES 17
 

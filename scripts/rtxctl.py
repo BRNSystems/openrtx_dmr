@@ -433,8 +433,17 @@ STATUS_NAMES = {
     34: "out of range (ERANGE)",
     36: "name too long (ENAMETOOLONG)",
     39: "directory not empty (ENOTEMPTY)",
+    74: "broken data (EBADMSG)",
+    89: "no DNS server set (EDESTADDRREQ)",
+    90: "text or file too long (EMSGSIZE)",
     95: "not supported (ENOTSUP)",
+    99: "no DMR ID set (EADDRNOTAVAIL)",
+    100: "no network (ENETDOWN)",
+    104: "the other end broke it off (ECONNRESET)",
+    107: "no connection open (ENOTCONN)",
     110: "repeater or radio did not answer (ETIMEDOUT)",
+    111: "the other end refused (ECONNREFUSED)",
+    113: "no way to that address (EHOSTUNREACH)",
     125: "canceled (ECANCELED)",
 }
 ENOENT = 2
@@ -748,7 +757,7 @@ class UdpPort:
 
 def open_port(path: str):
     """A serial port, or "udp" or "udp:address"."""
-    if path == "udp" or path.startswith("udp:"):
+    if is_udp_port(path):
         return UdpPort(path[4:])
     try:
         return Port(path)
@@ -1752,7 +1761,8 @@ def cmd_xfer_send(link: Link, args) -> None:
         if st["state"] != "active":
             print(st["state"])
             if st["state"] == "failed":
-                raise LinkError(f"transfer failed, error {st['error']}")
+                raise LinkError("transfer failed: "
+                                + status_text(st["error"]))
             return
 
 
@@ -1770,7 +1780,8 @@ def cmd_xfer_status(link: Link, args) -> None:
     st = parse_xfer_status(link.command(CMD_XFER, bytes([XFER_STATUS])))
     print(f"{st['state']} {st['direction']} {st['name']} "
           f"{st['chunk']}/{st['count']} peer {st['peer']} "
-          f"retries {st['retries']} error {st['error']}")
+          f"retries {st['retries']}"
+          + (f", {status_text(st['error'])}" if st["error"] else ""))
 
 
 def cmd_xfer_cancel(link: Link, args) -> None:
@@ -1811,23 +1822,28 @@ def read_input(lines: "queue.Queue[bytes]") -> None:
             return
 
 
+def nc_pieces(data: bytes, udp: bool) -> list[bytes]:
+    if udp:     # A line is a datagram
+        return [line for line in data.splitlines() if line]
+    return [data[i:i + NET_PIECE] for i in range(0, len(data), NET_PIECE)]
+
+
 class RadioConnection:
     """What `nc` does, without its input and output."""
+
+    POLL_S = NET_POLL_S
 
     def __init__(self, link: Link, host: str, port: int, udp: bool) -> None:
         self.link = link
         self.udp = udp
         self.to_send: list[bytes] = []
         self.state = NET_STATES[0]
+        self.limited = False
         link.command(CMD_NET, struct.pack("<BBH", NET_OPEN, int(udp), port)
                      + host.encode())
 
     def send(self, data: bytes) -> None:
-        if self.udp:    # A line is a datagram
-            self.to_send += [line for line in data.splitlines() if line]
-            return
-        self.to_send += [data[i:i + NET_PIECE]
-                         for i in range(0, len(data), NET_PIECE)]
+        self.to_send += nc_pieces(data, self.udp)
 
     def step(self) -> bytes:
         """Send what can be sent; what was received."""
@@ -1837,6 +1853,10 @@ class RadioConnection:
         if name != self.state:
             print(name, file=sys.stderr)
         self.state = name
+        if (flags & NET_LIMITED) and not self.limited:
+            print("waiting: the share of time on the air is used up",
+                  file=sys.stderr)
+        self.limited = bool(flags & NET_LIMITED)
         if name == "failed":
             raise LinkError(f"no connection: {status_text(error)}")
         received = b""
@@ -1854,6 +1874,60 @@ class RadioConnection:
 
     def close(self) -> None:
         self.link.command(CMD_NET, bytes([NET_CLOSE]))
+
+
+class PcConnection:
+    """As RadioConnection, with a socket of the PC: what `nc` does with
+    -p udp, where the radio is a network card and refuses to connect for
+    others (docs/specs/net-clients.md, From the PC)."""
+
+    POLL_S = 0.02
+    CONNECT_S = 15.0
+
+    def __init__(self, host: str, port: int, udp: bool) -> None:
+        self.udp = udp
+        self.to_send: list[bytes] = []
+        self.state = "open"
+        if not 1 <= port <= 0xFFFF:
+            raise LinkError("ports are 1 to 65535")
+        if host.isascii() and host.isdigit():   # A DMR ID: 12.a.b.c
+            if int(host) > 0xFFFFFF:
+                raise LinkError(f"{host} is no DMR ID")
+            host = socket.inet_ntoa(struct.pack(">I", 12 << 24 | int(host)))
+        try:
+            if udp:
+                self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                self.socket.connect((host, port))
+            else:
+                self.socket = socket.create_connection((host, port),
+                                                       self.CONNECT_S)
+        except OSError as err:
+            raise LinkError(f"no connection to {host}: {err}") from err
+        self.socket.setblocking(False)
+
+    def send(self, data: bytes) -> None:
+        self.to_send += nc_pieces(data, self.udp)
+
+    def step(self) -> bytes:
+        """Send what can be sent; what was received."""
+        try:
+            with contextlib.suppress(BlockingIOError):
+                while self.to_send:
+                    taken = self.socket.send(self.to_send[0])
+                    self.to_send[0] = self.to_send[0][taken:]
+                    if not self.to_send[0]:
+                        self.to_send.pop(0)
+            with contextlib.suppress(BlockingIOError):
+                received = self.socket.recv(4096)
+                if not received and not self.udp:
+                    self.state = "closed"
+                return received
+        except OSError as err:
+            raise LinkError(f"the connection broke off: {err}") from err
+        return b""
+
+    def close(self) -> None:
+        self.socket.close()
 
 
 def net_addresses(link: Link) -> list[tuple[str, str]]:
@@ -1876,11 +1950,17 @@ def cmd_net(link: Link, args) -> None:
         print(f"  {name:<15} {value}" if value else name)
 
 
-def cmd_nc(link: Link, args) -> None:
+def is_udp_port(path: Optional[str]) -> bool:
+    return path is not None and (path == "udp" or path.startswith("udp:"))
+
+
+def cmd_nc(link: Optional[Link], args) -> None:
+    """Without a link through a socket of the PC."""
     password = network_password() if args.shell else None
     typed: "queue.Queue[bytes]" = queue.Queue()
     seen = b""
-    conn = RadioConnection(link, args.host, args.net_port, args.udp)
+    conn = (RadioConnection(link, args.host, args.net_port, args.udp) if link
+            else PcConnection(args.host, args.net_port, args.udp))
     try:
         threading.Thread(target=read_input, args=(typed,), daemon=True).start()
         ended = False
@@ -1907,7 +1987,7 @@ def cmd_nc(link: Link, args) -> None:
             if ended and not conn.to_send \
                     and time.monotonic() - last > args.wait:
                 return
-            time.sleep(0 if received else NET_POLL_S)
+            time.sleep(0 if received else conn.POLL_S)
     finally:
         with contextlib.suppress(LinkError):
             conn.close()
@@ -5502,7 +5582,8 @@ def build_parser() -> argparse.ArgumentParser:
                    "which services answer where").set_defaults(func=cmd_net)
 
     p = sub.add_parser("nc", help="connect the radio to another station by "
-                       "radio, standard input and output to it (it transmits)")
+                       "radio, standard input and output to it (it transmits). "
+                       "With -p udp the PC connects itself, over USB Network")
     p.add_argument("host", help="DMR ID, address or name")
     p.add_argument("net_port", metavar="port", type=int, help="1 to 65535")
     p.add_argument("--udp", action="store_true", help="a datagram per line")
@@ -5648,12 +5729,16 @@ def main(argv: Optional[list[str]] = None) -> int:
     elif args.log:
         log = write_text(sys.stderr)
 
-    if getattr(args, "offline", False):
+    # nc over the network needs no session with the radio, only a socket
+    if getattr(args, "offline", False) or \
+            (args.command == "nc" and is_udp_port(args.port)):
         try:
             args.func(None, args)
         except LinkError as err:
             print(f"Error: {err}", file=sys.stderr)
             return 1
+        except KeyboardInterrupt:
+            pass
         return 0
 
     try:

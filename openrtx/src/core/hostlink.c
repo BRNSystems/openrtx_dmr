@@ -280,12 +280,7 @@ static bool writeFrame(size_t len)
     return ok;
 }
 
-/*
- * Status byte of a result: minus an enum hostlinkStatus value. The C library
- * of the radios numbers some errors differently from Linux, some beyond what
- * a byte holds.
- */
-static uint8_t wireStatus(const int result)
+int8_t hostlink_status(const int result)
 {
     int8_t status;
 
@@ -354,13 +349,42 @@ static uint8_t wireStatus(const int result)
         case ENOTEMPTY:
             status = -HOSTLINK_ENOTEMPTY;
             break;
+        case EBADMSG:
+            status = -HOSTLINK_EBADMSG;
+            break;
+        case EMSGSIZE:
+            status = -HOSTLINK_EMSGSIZE;
+            break;
+#endif
+#ifdef CONFIG_NET_CLIENTS
+        case EDESTADDRREQ:
+            status = -HOSTLINK_EDESTADDRREQ;
+            break;
+        case EADDRNOTAVAIL:
+            status = -HOSTLINK_EADDRNOTAVAIL;
+            break;
+        case ENETDOWN:
+            status = -HOSTLINK_ENETDOWN;
+            break;
+        case ECONNRESET:
+            status = -HOSTLINK_ECONNRESET;
+            break;
+        case ENOTCONN:
+            status = -HOSTLINK_ENOTCONN;
+            break;
+        case ECONNREFUSED:
+            status = -HOSTLINK_ECONNREFUSED;
+            break;
+        case EHOSTUNREACH:
+            status = -HOSTLINK_EHOSTUNREACH;
+            break;
 #endif
         default:
             status = -HOSTLINK_EIO;
             break;
     }
 
-    return (uint8_t)status;
+    return status;
 }
 
 /*
@@ -2155,7 +2179,7 @@ size_t hostlink_refuse(const uint8_t *data, const size_t len, uint8_t *out)
     const bool ping = (out[0] == HOSTLINK_CMD_PING);
     frame[0] = out[0] | HOSTLINK_RESPONSE;
     frame[1] = out[1];
-    frame[2] = wireStatus(ping ? 0 : -EACCES);
+    frame[2] = (uint8_t)hostlink_status(ping ? 0 : -EACCES);
     if (ping)
         cmdPing(frame + HEADER_BYTES + 1, &respLen);
 
@@ -2205,7 +2229,7 @@ static void handleFrame(const size_t len)
 
     hl->frame[0] = f[0] | HOSTLINK_RESPONSE;
     hl->frame[1] = f[1];
-    hl->frame[2] = wireStatus(status);
+    hl->frame[2] = (uint8_t)hostlink_status(status);
     writeFrame(HEADER_BYTES + 1 + respLen);
 }
 
@@ -2504,7 +2528,7 @@ static void sendTxDone(void)
     // Sent whatever the event mask: the PC waits for it
     if (done) {
         uint8_t *p = startEvent(HOSTLINK_EVT_DMR_TX_DONE);
-        p[0] = wireStatus(result);
+        p[0] = (uint8_t)hostlink_status(result);
         writeFrame(HEADER_BYTES + 1);
     }
 }

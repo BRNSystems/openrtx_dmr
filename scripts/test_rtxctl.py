@@ -18,6 +18,7 @@ import io
 import json
 import os
 import queue
+import re
 import socket
 import struct
 import subprocess
@@ -46,15 +47,17 @@ class FakeNetLink:
     def __init__(self):
         self.commands = []
         self.waiting = b""
+        self.state = 3
+        self.flags = rtxctl.NET_CAN_WRITE
+        self.error = 0
 
     def command(self, cmd, payload=b""):
         assert cmd == rtxctl.CMD_NET
         self.commands.append(payload)
         op, data = payload[0], payload[1:]
         if op == rtxctl.NET_STATUS:
-            flags = rtxctl.NET_CAN_WRITE
-            flags |= rtxctl.NET_UNREAD if self.waiting else 0
-            return struct.pack("<BBh", 3, flags, 0)
+            flags = self.flags | (rtxctl.NET_UNREAD if self.waiting else 0)
+            return struct.pack("<BBh", self.state, flags, self.error)
         if op == rtxctl.NET_READ:
             data, self.waiting = self.waiting, b""
             return data
@@ -82,11 +85,130 @@ class RadioConnection(unittest.TestCase):
         conn.send(b"one\ntwo\n\n")
         self.assertEqual(conn.to_send, [b"one", b"two"])
 
+    def test_why_nothing_happens(self):
+        link = FakeNetLink()
+        conn = rtxctl.RadioConnection(link, "2308094", 7, False)
+        out = io.StringIO()
+        with contextlib.redirect_stderr(out):
+            link.flags |= rtxctl.NET_LIMITED
+            conn.step()
+            conn.step()
+            self.assertEqual(out.getvalue().count("used up"), 1)
+            link.state = rtxctl.NET_STATES.index("failed")
+            link.error = -113
+            with self.assertRaisesRegex(rtxctl.LinkError, "no way to"):
+                conn.step()
+
     def test_shell_answer(self):
         # The same as in tests/unit/net_talk.cpp
         self.assertEqual(
             rtxctl.shell_answer("secret", b"0123456789abcdef" * 2),
             b"876658779d86a55017700c165d8f3bf1")
+
+
+class PcNetwork(unittest.TestCase):
+    """rtxctl.py -p udp nc against a server on this PC."""
+
+    CHALLENGE = b"0123456789abcdef" * 2
+
+    def nc(self, *args, typed=b""):
+        """Run it; its exit status, output and errors."""
+        out = io.TextIOWrapper(io.BytesIO())
+        err = io.StringIO()
+        with unittest.mock.patch.object(
+                rtxctl, "Link", side_effect=AssertionError("host link")), \
+                unittest.mock.patch.object(
+                    rtxctl, "read_input",
+                    lambda q: [q.put(d) for d in (typed, b"") if d or typed]
+                    ), \
+                unittest.mock.patch.dict(os.environ,
+                                         {"OPENRTX_PASSWORD": "secret"}), \
+                contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(err):
+            status = rtxctl.main(["-p", "udp", "nc", *args])
+        return status, out.buffer.getvalue(), err.getvalue()
+
+    def serve(self, talk):
+        server = socket.create_server(("127.0.0.1", 0))
+        self.addCleanup(server.close)
+        server.settimeout(10)
+
+        def run():
+            conn, _ = server.accept()
+            with conn, conn.makefile("rwb", buffering=0) as stream:
+                conn.settimeout(10)
+                talk(stream)
+        thread = threading.Thread(target=run, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join, 10)
+        return str(server.getsockname()[1])
+
+    def test_shell(self):
+        lines = []
+
+        def talk(stream):
+            stream.write(b"OpenRTX challenge: " + self.CHALLENGE[:9])
+            time.sleep(0.05)
+            stream.write(self.CHALLENGE[9:] + b"\r\nAnswer: ")
+            lines.append(stream.readline())
+            stream.write(b"Welcome\r\n")
+            lines.append(stream.readline())
+            stream.write(b"fine\r\n")
+
+        port = self.serve(talk)
+        status, out, err = self.nc("--shell", "127.0.0.1", port,
+                                   typed=b"status\n")
+        self.assertEqual((status, err), (0, ""))
+        self.assertEqual(lines, [
+            rtxctl.shell_answer("secret", self.CHALLENGE) + b"\r\n",
+            b"status\n"])
+        self.assertTrue(out.endswith(b"Answer: Welcome\r\nfine\r\n"))
+
+    def test_wait_and_length(self):
+        got = []
+
+        def talk(stream):
+            while data := stream.read(4096):
+                got.append(data)
+
+        text = bytes(range(256)) * 50
+        port = self.serve(talk)
+        self.assertEqual(self.nc("127.0.0.1", port, "--wait", "0.3",
+                                 typed=text), (0, b"", ""))
+        self.doCleanups()
+        self.assertEqual(b"".join(got), text)
+
+    def test_datagrams(self):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as server:
+            server.bind(("127.0.0.1", 0))
+            server.settimeout(10)
+            got = []
+
+            def run():
+                for _ in range(2):
+                    data, peer = server.recvfrom(2048)
+                    got.append(data)
+                    server.sendto(data.upper(), peer)
+            thread = threading.Thread(target=run, daemon=True)
+            thread.start()
+            status, out, _ = self.nc(
+                "127.0.0.1", str(server.getsockname()[1]), "--udp",
+                "--wait", "0.3", typed=b"one\ntwo\n")
+            thread.join(10)
+        self.assertEqual((status, got, out), (0, [b"one", b"two"], b"ONETWO"))
+
+    def test_nobody_there(self):
+        with socket.create_server(("127.0.0.1", 0)) as server:
+            port = str(server.getsockname()[1])
+        status, _, err = self.nc("127.0.0.1", port)
+        self.assertEqual(status, 1)
+        self.assertIn("no connection to 127.0.0.1", err)
+
+    def test_dmr_id(self):
+        with unittest.mock.patch.object(socket, "create_connection",
+                                        side_effect=OSError("no")) as connect:
+            self.nc("2308094", "23")
+        self.assertEqual(connect.call_args[0][0], ("12.35.55.254", 23))
 
 
 class Framing(unittest.TestCase):
@@ -2070,6 +2192,102 @@ class FileTransfer(unittest.TestCase):
         self.assertEqual((st["state"], st["direction"], st["chunk"],
                           st["count"], st["peer"], st["name"]),
                          ("active", "send", 3, 8, 2308001, "a.csv"))
+
+
+    def test_error_text(self):
+        def command(_cmd, _payload=b""):
+            return struct.pack("<BBHHBhII", 3, 0, 3, 8, 2, -110, 1, 6) + b"a"
+        link = unittest.mock.Mock(command=command)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rtxctl.cmd_xfer_status(link, None)
+        self.assertIn("did not answer", out.getvalue())
+
+
+INCLUDE = Path(__file__).resolve().parent.parent / "openrtx/include"
+
+
+def header_enum(header: str, name: str, prefix: str) -> dict:
+    """An enum of the firmware, its names without the prefix. It knows plain
+    numbers and shifts, all that these headers use."""
+    text = re.sub(r"/\*.*?\*/|//[^\n]*", "", (INCLUDE / header).read_text(),
+                  flags=re.S)
+    body = re.search(rf"enum {name}\s*{{(.*?)}}", text, re.S).group(1)
+    values, value = {}, -1
+    for item in filter(None, (part.strip() for part in body.split(","))):
+        key, _, number = item.partition("=")
+        base, _, shift = number.partition("<<")
+        value = int(base, 0) << int(shift or "0", 0) if base else value + 1
+        values[key.strip().removeprefix(prefix)] = value
+    return values
+
+
+class Headers(unittest.TestCase):
+    """The numbers of the firmware against those of rtxctl.py: what is added
+    to the host link and forgotten here fails."""
+
+    CONSTANTS = (
+        ("hostlink", "Cmd", "CMD"),
+        ("hostlink", "Event", "EVT"),
+        ("hostlink", "EventMask", "EVENTS"),
+        ("hostlink", "DualOp", "DUAL"),
+        ("hostlink", "C6000Op", "C6000"),
+        ("hostlink_config", "ConfigOp", "CONFIG"),
+        ("hostlink_kiss", "KissOp", "KISS"),
+        ("hostlink_net", "NetOp", "NET"),
+        ("hostlink_net", "NetFlag", "NET"),
+        ("hostlink_ook", "OokOp", "OOK"),
+        ("hostlink_scan", "ScanOp", "SCAN"),
+        ("hostlink_script", "ScriptOp", "SCRIPT"),
+        ("hostlink_shift", "ShiftOp", "SHIFT"),
+        ("hostlink_xfer", "XferOp", "XFER"),
+    )
+    TABLES = (
+        ("hostlink_foxhunt", "FoxOp", "FOX", "FOX_OPS"),
+        ("hostlink_log", "LogOp", "LOG", "LOG_OPS"),
+        ("hostlink_m17", "M17Op", "M17", "M17_OPS"),
+        ("hostlink_scope", "ScopeOp", "SCOPE", "SCOPE_OPS"),
+    )
+
+    def test_constants(self):
+        for header, enum, prefix in self.CONSTANTS:
+            values = header_enum(f"core/{header}.h", f"hostlink{enum}",
+                                 "HOSTLINK_")
+            self.assertTrue(values)
+            for name, value in values.items():
+                with self.subTest(name=name):
+                    self.assertTrue(name.startswith(prefix + "_"))
+                    self.assertEqual(getattr(rtxctl, name, None), value)
+
+    def test_recorder(self):
+        values = header_enum("core/hostlink_recorder.h",
+                             "hostlinkRecorderOp", "HOSTLINK_RECORDER_")
+        for name, value in values.items():
+            self.assertEqual(getattr(rtxctl, "REC_" + name, None), value)
+
+    def test_tables(self):
+        for header, enum, prefix, table in self.TABLES:
+            values = header_enum(f"core/{header}.h", f"hostlink{enum}",
+                                 f"HOSTLINK_{prefix}_")
+            self.assertEqual({name.lower().replace("_", "-"): value
+                              for name, value in values.items()},
+                             getattr(rtxctl, table))
+
+    def test_errors(self):
+        for name, value in header_enum("core/hostlink.h", "hostlinkStatus",
+                                       "HOSTLINK_").items():
+            if value:
+                self.assertIn(f"({name})", rtxctl.status_text(-value))
+
+    def test_modes(self):
+        names = {value: name for name, value
+                 in header_enum("rtx/rtx.h", "opmode", "OPMODE_").items()}
+        self.assertEqual(rtxctl.MODE_NAMES, names)
+
+    def test_transports(self):
+        values = header_enum("protocols/data/sms_history.h", "sms_transport",
+                             "SMS_TRANSPORT_").values()
+        self.assertEqual(set(rtxctl.TRANSPORTS), set(values))
 
 
 class M17Extras(unittest.TestCase):

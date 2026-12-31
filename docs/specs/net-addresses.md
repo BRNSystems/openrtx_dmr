@@ -118,7 +118,9 @@ while both networks run: 2 456 bytes for the second set of connections and
 `tests/unit/net_address_share.cpp`: a simulated cable and channel at once, all
 three choices with USB Network open and closed, who answers TCP, UDP, ping,
 fragments, NTP answers, closed ports; the consent and the contacts; a page at
-both sides at once; the rows of the list. `net_talk.cpp`: one chat room for both. `dmr_opmode.cpp`: the PC does not see what the
-radio took, and the acknowledgement from the second ID.
+both sides at once; the rows of the list. `net_talk.cpp`: one chat room for
+both. `dmr_opmode.cpp`: the PC does not see what the radio took, and the
+acknowledgement from the second ID. `M17_net.cpp`: the same combinations
+through the M17 mode, frame by frame, plain, confirmed, repeated and bundled.
 
 **Not tested**: on a radio, on the air.

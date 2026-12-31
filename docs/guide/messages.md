@@ -105,7 +105,7 @@ Texts between your own radios over M17 and DMR can be encrypted with AES-256.
   encrypted, it is not sent. This also holds for texts from the PC and scripts.
 - In the inbox `*` marks a text that was encrypted. **Not readable**: you have
   another key, or somebody changed it. **Old copy**: somebody sent a recording
-  of an earlier text again.
+  of an earlier text again; the sender gets no confirmation for it.
 - **Private text: Off** turns all of it off. Then everything is sent in clear.
 
 Who calls whom, when, and how long the text is, everyone still hears. Who has the

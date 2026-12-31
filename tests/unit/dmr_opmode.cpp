@@ -736,6 +736,124 @@ TEST_CASE("DMR mode follows a text until it is acknowledged", "[dmr][opmode]")
     }
 }
 
+/// The radio hears a text of the peer that asks for an acknowledgement.
+static void hearText(Radio &radio, const char *text, const uint8_t seq,
+                     const uint32_t src = PEER_ID)
+{
+    static uint8_t bursts[DMR_DATA_TX_BYTES];
+    struct dmrSmsMessage msg = {};
+    struct dmrDataPacket pkt = {};
+
+    msg.src = src;
+    msg.dst = OWN_ID;
+    msg.format = DMR_SMS_TMS;
+    msg.seq = seq;
+    msg.ackRequested = true;
+    strcpy(msg.text, text);
+    REQUIRE(dmrSms_encode(&msg, &pkt) == 0);
+    const int blocks = dmrData_encode(&pkt, bursts);
+    radio.hear(bursts, blocks, pkt.rate);
+    radio.run(2000);
+}
+
+TEST_CASE("DMR mode acknowledges a text, and its repeats", "[dmr][opmode]")
+{
+    Radio radio;
+
+    hearText(radio, "hello", 0);
+    REQUIRE(radio.status.smsRxGeneration == 1);
+    REQUIRE(sent.size() == 1);
+    REQUIRE(peerReads(sent[0]).ack);
+
+    // Our ack was lost
+    hearText(radio, "hello", 0);
+    REQUIRE(radio.status.smsRxGeneration == 1);
+    REQUIRE(sent.size() == 2);
+
+    // The sender was restarted, and counts from the beginning
+    hearText(radio, "another", 0);
+    REQUIRE(radio.status.smsRxGeneration == 2);
+    REQUIRE(strcmp(radio.status.smsRxText, "another") == 0);
+    REQUIRE(sent.size() == 3);
+}
+
+TEST_CASE("DMR mode acknowledges an encrypted text once it was taken",
+          "[dmr][opmode][crypt]")
+{
+    Radio radio;
+    state.settings.msgEncrypt = 1;
+    state.smsTaken = 0;
+
+    hearText(radio, "~Eone", 1);
+    REQUIRE(radio.status.smsRxGeneration == 1);
+    REQUIRE(sent.empty());
+
+    SECTION("taken: one ack, and one for each repeat, not shown again")
+    {
+        state.smsTaken = 1;
+        radio.run(2000);
+        REQUIRE(sent.size() == 1);
+        const struct dmrSmsMessage ack = peerReads(sent[0]);
+        REQUIRE(ack.ack);
+        REQUIRE(ack.seq == 1);
+        REQUIRE(ack.dst == PEER_ID);
+        radio.run(5000);
+        REQUIRE(sent.size() == 1);
+
+        hearText(radio, "~Eone", 1);
+        REQUIRE(sent.size() == 2);
+        REQUIRE(peerReads(sent[1]).seq == 1);
+        REQUIRE(radio.status.smsRxGeneration == 1);
+    }
+    SECTION("an old copy: never one")
+    {
+        hearText(radio, "~Eone", 1);
+        hearText(radio, "~Eone", 1);
+        REQUIRE(sent.empty());
+        REQUIRE(radio.status.smsRxGeneration == 1);
+    }
+    SECTION("repeated before it was decrypted")
+    {
+        hearText(radio, "~Eone", 1);
+        REQUIRE(sent.empty());
+        state.smsTaken = 1;
+        radio.run(2000);
+        REQUIRE(sent.size() == 1);
+    }
+    SECTION("an old copy with the number of the last text")
+    {
+        state.smsTaken = 1;
+        radio.run(2000);
+        hearText(radio, "~Eold", 1);
+        REQUIRE(radio.status.smsRxGeneration == 2);
+        radio.run(5000);
+        REQUIRE(sent.size() == 1);
+    }
+    SECTION("the text of another station in between")
+    {
+        state.smsTaken = 1;
+        radio.run(2000);
+        hearText(radio, "hello", 1, 1234);
+        REQUIRE(sent.size() == 2);
+        // Not known here any more: it is judged again
+        hearText(radio, "~Eone", 1);
+        REQUIRE(sent.size() == 2);
+        REQUIRE(radio.status.smsRxGeneration == 3);
+        state.smsTaken = 3;
+        radio.run(2000);
+        REQUIRE(sent.size() == 3);
+        REQUIRE(peerReads(sent[2]).dst == PEER_ID);
+    }
+    SECTION("with the switch off it is a text as any")
+    {
+        state.settings.msgEncrypt = 0;
+        hearText(radio, "~Etwo", 2);
+        REQUIRE(sent.size() == 1);
+    }
+
+    state.settings.msgEncrypt = 0;
+}
+
 TEST_CASE("DMR mode sends and shows positions in voice calls", "[dmr][opmode]")
 {
     Radio radio;
