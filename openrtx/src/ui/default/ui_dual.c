@@ -70,7 +70,7 @@ static void report(const enum dualEvent event)
 /*
  * Keep TX off while the other side is tuned. Only TX dual watch disabled
  * itself is enabled again; off the main screen TX stays disabled, as the UI
- * wants it there.
+ * wants it there, unless a setting allows it in menus.
  */
 static void updateTxInhibit(bool *sync_rtx)
 {
@@ -81,7 +81,8 @@ static void updateTxInhibit(bool *sync_rtx)
         txInhibited = true;
         *sync_rtx = true;
     } else if (!away && txInhibited) {
-        if (mainScreen())
+        if (mainScreen() || state.settings.txInMenus
+            || (state.settings.txOwn != TX_OWN_MAIN))
             state.txDisable = false;
         txInhibited = false;
         *sync_rtx = true;

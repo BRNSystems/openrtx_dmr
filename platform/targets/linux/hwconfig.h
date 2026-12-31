@@ -138,6 +138,7 @@ enum Mod17Flags {
 #define CONFIG_MISSED_CALLS /* docs/specs/missed-calls.md */
 #define CONFIG_EMCOM /* PACE, schedules, net control: docs/specs/emcom.md */
 #define CONFIG_CONVERTER /* Shown offset: docs/specs/converter.md */
+#define CONFIG_TX_IN_MENUS /* docs/specs/tx-everywhere.md */
 #define CONFIG_RX_FILTER    /* Equalizer, notch: docs/specs/rx-filter.md */
 #define CONFIG_FM_RX_FILTER /* ... on FM voice, needs CONFIG_RX_FILTER */
 #define CONFIG_SATELLITES /* Passes, Doppler: docs/specs/satellites.md */

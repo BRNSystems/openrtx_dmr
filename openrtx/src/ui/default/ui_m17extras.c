@@ -88,18 +88,26 @@ size_t _ui_m17DestCount(void)
          + book->count[M17_DEST_STATIONS];
 }
 
-static bool commandAllowed(void)
+/*
+ * A command sent at once needs no PTT; else the PTT sends it.
+ */
+static bool commandAllowed(const bool now)
 {
-    return (state.channel.mode == OPMODE_M17) && !state.txDisable
-        && !state.uiTxDisable && (state.channel.rx_only == false);
+    const bool blocked = now ? state_uiBlocksOwn() : state_uiBlocksPtt();
+
+    return (state.channel.mode == OPMODE_M17) && !state.txDisable && !blocked
+        && (state.channel.rx_only == false);
 }
 
 static void sendCommand(const uint8_t command, const struct m17Dest *refl,
                         bool *sync_rtx)
 {
     char text[M17_DEST_CALL_SIZE];
+    // Echo needs speech: always on the next PTT
+    const bool now = (state.settings.m17CmdSend == M17_CMD_SEND_NOW)
+                  && (command != M17_CMD_ECHO);
 
-    if (commandAllowed() == false) {
+    if (commandAllowed(now) == false) {
         note = "Not in M17";
         return;
     }
@@ -107,9 +115,6 @@ static void sendCommand(const uint8_t command, const struct m17Dest *refl,
     if (m17dest_commandText(command, refl, text) < 0)
         return;
 
-    // Echo needs speech: always on the next PTT
-    const bool now = (state.settings.m17CmdSend == M17_CMD_SEND_NOW)
-                  && (command != M17_CMD_ECHO);
     state_m17Command(text, now);
     note = now ? "Sent" : "On next PTT";
     *sync_rtx = true;

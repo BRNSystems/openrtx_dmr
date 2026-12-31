@@ -113,6 +113,10 @@ void _ui_foxhuntStatus(void)
     struct foxhunt *fox = &state.fox;
     const rssi_t level = rtx_getRssi();
 
+    // No level to measure, and no beeps into the microphone
+    if (rtx_isTransmitting())
+        return;
+
     foxhunt_update(fox, level, gpsPosition());
 
     // The setting may change from the host link while the screen is open
