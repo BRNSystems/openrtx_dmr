@@ -228,11 +228,11 @@ void chtext_format(const channel_t *ch, const size_t field, char *buf)
             break;
         case F_RX_RAN:
             if (nxdn)
-                snprintf(buf, CHTEXT_VALUE_MAX, "%u", ch->nxdn.rxRan);
+                snprintf(buf, CHTEXT_VALUE_MAX, "%u", ch->nxdn.rxRan & NXDN_RAN_MAX);
             break;
         case F_TX_RAN:
             if (nxdn)
-                snprintf(buf, CHTEXT_VALUE_MAX, "%u", ch->nxdn.txRan);
+                snprintf(buf, CHTEXT_VALUE_MAX, "%u", ch->nxdn.txRan & NXDN_RAN_MAX);
             break;
         case F_SCAN_LIST:
             snprintf(buf, CHTEXT_VALUE_MAX, "%u", ch->scanList_index);
