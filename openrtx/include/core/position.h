@@ -21,6 +21,7 @@ extern "C" {
 enum positionSource {
     POSITION_NONE = 0, ///< There is none.
     POSITION_GPS,      ///< The GPS has a fix.
+    POSITION_FIXED,    ///< Typed or taken before, setting gps_fixed.
 };
 
 /**

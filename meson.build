@@ -48,6 +48,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/gps.c',
                'openrtx/src/core/gps_grid.c',
                'openrtx/src/core/aprs_stations.c',
+               'openrtx/src/core/position.c',
                'openrtx/src/core/aprs_digi.c',
                'openrtx/src/core/dsp.cpp',
                'openrtx/src/core/cps.c',
@@ -560,7 +561,6 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/csv.c',
              'openrtx/src/core/ook_presets.c',
              'openrtx/src/core/waypoints.c',
-             'openrtx/src/core/position.c',
              'openrtx/src/core/sgp4.c',
              'openrtx/src/core/sat_pass.c',
              'openrtx/src/core/sat_list.c',
@@ -767,7 +767,6 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/csv.c',
                'openrtx/src/core/ook_presets.c',
                'openrtx/src/core/waypoints.c',
-               'openrtx/src/core/position.c',
                'openrtx/src/core/sgp4.c',
                'openrtx/src/core/sat_pass.c',
                'openrtx/src/core/sat_list.c',
@@ -1899,6 +1898,10 @@ sun_locator_test = executable('sun_locator_test',
                               sources : unit_test_src + ['tests/unit/sun_locator.cpp'],
                               kwargs  : unit_test_opts)
 
+position_test = executable('position_test',
+                           sources : unit_test_src + ['tests/unit/position.cpp'],
+                           kwargs  : unit_test_opts)
+
 waypoints_test = executable('waypoints_test',
                             sources : unit_test_src + ['tests/unit/waypoints.cpp'],
                             kwargs  : unit_test_opts)
@@ -2561,6 +2564,7 @@ test('Waypoints Test', waypoints_test)
 test('Satellites Test', satellites_test)
 test('Radar Test', radar_test)
 test('Sun and Locator Test', sun_locator_test)
+test('Position Test', position_test)
 test('Repeaters Test', repeaters_test)
 test('Messenger Contacts Test', msg_contacts_test)
 test('SSTV Image Test', sstv_image_test)
