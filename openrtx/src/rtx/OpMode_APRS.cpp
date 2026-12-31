@@ -568,6 +568,16 @@ static bool callsign_matches(const char *left, const char *right)
     return true;
 }
 
+/*
+ * Whether packets of others are repeated now. Not inlined: updateRx() is on
+ * the deepest path of the rtx thread's stack.
+ */
+static bool __attribute__((noinline)) mayDigipeat(const rtxStatus_t *status)
+{
+    return !rtx_ownTxDisabled(status, false) && !status->pttLocked
+        && (state.settings.aprsDigi != APRS_DIGI_OFF);
+}
+
 void OpMode_APRS::updateRx(rtxStatus_t *const status)
 {
     if ((rxStream < 0) && !startRx())
@@ -594,8 +604,7 @@ void OpMode_APRS::updateRx(rtxStatus_t *const status)
                   informationLength);
     receiveMessage(status, &destination, &source, information,
                    informationLength);
-    if (!rtx_ownTxDisabled(status, false) && !status->pttLocked
-        && (state.settings.aprsDigi != APRS_DIGI_OFF))
+    if (mayDigipeat(status))
         digipeat(status, &destination, &source, &path, information,
                  informationLength);
 }
