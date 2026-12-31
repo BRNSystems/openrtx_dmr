@@ -37,13 +37,16 @@
 #ifdef CONFIG_SETTINGS_INI
 #include <stdlib.h>
 #include "core/config_file.h"
+#include "core/file_job.h"
 #include "core/ui.h"
 #endif
 
 // Settings and VFO are saved once a change has been stable this long
 #define SETTINGS_SAVE_DELAY_MS 2000
 #define SETTINGS_CHECK_PERIOD_MS 500
-#define SETTINGS_SLOW_SAVE_MS 1000 ///< A save this long goes in the trace.
+#define SETTINGS_SLOW_SAVE_MS 1000 ///< A UI stall this long is traced.
+#define SETTINGS_RETRY_MS 10000    ///< After a save that failed.
+#define SETTINGS_HOLD_MS 3000      ///< Longest wait for the PC's reload.
 
 #ifdef ENABLE_STDIO
 #include <stdio.h>
@@ -58,6 +61,41 @@ pthread_mutex_t state_mutex;
 static long long int lastUpdate = 0;
 // CRC of the settings and VFO last stored
 static uint16_t savedCrc;
+/**
+ * The last save that failed, not repeated at once: each one wears the flash.
+ */
+static struct {
+    long long at; ///< When.
+    int ret;      ///< Its error, 0: the last one succeeded.
+    uint16_t crc; ///< CRC of what it was to store.
+} failed;
+#ifdef CONFIG_SETTINGS_INI
+/*
+ * Stack of the saving thread: its deepest path, the rename that compacts a
+ * directory, is 2120 B of Cortex-M4 frames (scripts/stack_depth.py, with the
+ * calls by pointer into the flash driver).
+ */
+#define SAVE_STACK_SIZE 3072U
+
+/**
+ * What the saving thread writes, and what came of it.
+ */
+struct saveCopy {
+    settings_t settings;
+    channel_t vfo;
+    uint16_t crc; ///< As settingsCrc() had it.
+    int ret;      ///< Result, once the thread ended.
+};
+
+static struct fileJob saveJob;
+static struct saveCopy *saving; ///< On the heap while saveJob is active.
+// Held while settings.ini is written or read, before state_mutex
+static pthread_mutex_t fileMutex = PTHREAD_MUTEX_INITIALIZER;
+static bool held;         ///< The file is the PC's: no save.
+static uint32_t heldAt;   ///< Since when.
+static bool storedHere;   ///< savedCrc is of a file this firmware wrote.
+static uint32_t storedFs; ///< fs_generation() after that.
+#endif
 #ifdef CONFIG_SETTINGS_FILE
 // Settings taken from the sector or the defaults with a volume mounted
 static bool fileBehind;
@@ -263,22 +301,198 @@ void state_init()
         state.settings.chip_rx_gain = CHIP_RX_GAIN_DEFAULT;
 }
 
+static uint16_t settingsCrc(const channel_t *vfo)
+{
+    return crc_ccitt(&state.settings, sizeof(state.settings))
+         ^ crc_ccitt(vfo, sizeof(*vfo));
+}
+
 /*
  * Save to the settings file while a volume is mounted, else to the NVM.
  */
-static int saveSettingsAndVfo(const channel_t *vfo)
+static int writeSettings(const settings_t *settings, const channel_t *vfo,
+                         bool (*stop)(void))
 {
 #if defined(CONFIG_SETTINGS_INI)
-    const int ret = configFile_save(&state.settings, vfo, NULL);
+    pthread_mutex_lock(&fileMutex);
+    const int ret = configFile_save(settings, vfo, stop);
+    if (ret == 0)
+        storedFs = fs_generation();
+    pthread_mutex_unlock(&fileMutex);
     if (ret != -ENODEV)
         return ret;
 #elif defined(CONFIG_SETTINGS_FILE)
-    const int ret = settingsFile_save(&state.settings, vfo);
+    (void)stop;
+    const int ret = settingsFile_save(settings, vfo);
     if (ret != -ENODEV)
         return ret;
+#else
+    (void)stop;
 #endif
 
-    return nvm_writeSettingsAndVfo(&state.settings, vfo);
+    return nvm_writeSettingsAndVfo(settings, vfo);
+}
+
+/*
+ * A save of what had this CRC ended.
+ */
+static void noteSave(const uint16_t crc, const int ret)
+{
+    // Given up for a transmission or the PC: not a failure
+    if (ret == -ECANCELED)
+        return;
+
+    failed.ret = ret;
+    if (ret < 0) {
+        failed.crc = crc;
+        failed.at = getTick();
+        trace_event("settings not saved: %d", ret);
+        return;
+    }
+
+    savedCrc = crc;
+#ifdef CONFIG_SETTINGS_INI
+    storedHere = true;
+#endif
+}
+
+/*
+ * Whether what has this CRC could not be saved just before.
+ */
+static bool failedBefore(const uint16_t crc)
+{
+    return (failed.ret < 0) && (failed.crc == crc)
+        && ((getTick() - failed.at) < SETTINGS_RETRY_MS);
+}
+
+/*
+ * Store the settings and the VFO whose CRC is crc, before returning.
+ */
+static int saveNow(const channel_t *vfo, const uint16_t crc)
+{
+    // Never store a brightness of 0, to avoid booting with a black screen
+    const uint8_t brightness = state.settings.brightness;
+    if (brightness == 0)
+        state.settings.brightness = 5;
+    const long long start = getTick();
+    const int ret = writeSettings(&state.settings, vfo, NULL);
+    const long long took = getTick() - start;
+    state.settings.brightness = brightness;
+
+    // The caller is the UI thread: a long save shows up as a UI stall
+    if (took >= SETTINGS_SLOW_SAVE_MS)
+        trace_event("settings save %ld ms %d", (long)took, ret);
+
+    noteSave(crc, ret);
+    return ret;
+}
+
+#ifdef CONFIG_SETTINGS_INI
+static bool settingsHeld(void)
+{
+    if (held && (((uint32_t)getTick() - heldAt) >= SETTINGS_HOLD_MS))
+        held = false;
+
+    return held;
+}
+
+/*
+ * Whether the saving thread has to give up: no flash work while sending.
+ */
+static bool saveStops(void)
+{
+    return held || platform_getPttStatus() || rtx_isTransmitting();
+}
+
+static void saveCopy(void)
+{
+    saving->ret = writeSettings(&saving->settings, &saving->vfo, saveStops);
+}
+
+static void finishSave(void)
+{
+    if (saveJob.active == false)
+        return;
+
+    fileJob_join(&saveJob);
+    noteSave(saving->crc, saving->ret);
+    free(saving);
+    saving = NULL;
+}
+
+bool state_settingsSaving(void)
+{
+    if (fileJob_isDone(&saveJob))
+        finishSave();
+
+    return saveJob.active;
+}
+
+/*
+ * Copy the settings and have a thread write them.
+ *
+ * @return false without the memory for it.
+ */
+static bool startThread(const channel_t *vfo)
+{
+    saving = malloc(sizeof(*saving));
+    if (saving == NULL)
+        return false;
+
+    // The host link changes single settings under this lock
+    pthread_mutex_lock(&state_mutex);
+    saving->settings = state.settings;
+    pthread_mutex_unlock(&state_mutex);
+    saving->vfo = *vfo;
+    saving->crc = crc_ccitt(&saving->settings, sizeof(saving->settings))
+                ^ crc_ccitt(&saving->vfo, sizeof(saving->vfo));
+    if (saving->settings.brightness == 0)
+        saving->settings.brightness = 5;
+
+    if (fileJob_start(&saveJob, "settings", saveCopy, SAVE_STACK_SIZE))
+        return true;
+
+    free(saving);
+    saving = NULL;
+    return false;
+}
+
+void state_holdSettings(const bool hold)
+{
+    heldAt = (uint32_t)getTick();
+    held = hold;
+    if (hold == false)
+        return;
+
+    // The thread gives up before its next write
+    pthread_mutex_lock(&fileMutex);
+    pthread_mutex_unlock(&fileMutex);
+}
+#else
+bool state_settingsSaving(void)
+{
+    return false;
+}
+#endif
+
+bool state_startSettingsSave(const channel_t *vfo)
+{
+    const uint16_t crc = settingsCrc(vfo);
+
+    if (state_settingsSaving())
+        return true;
+    if ((crc == savedCrc) || failedBefore(crc))
+        return false;
+
+#ifdef CONFIG_SETTINGS_INI
+    if (settingsHeld())
+        return true;
+    if (startThread(vfo))
+        return true;
+#endif
+
+    saveNow(vfo, crc);
+    return false;
 }
 
 void state_terminate()
@@ -294,31 +508,17 @@ void state_terminate()
     gateway_comeBack();
     ui_hostVfoGet(false, &vfo);
     pthread_mutex_unlock(&state_mutex);
-    saveSettingsAndVfo(&vfo);
+#ifdef CONFIG_SETTINGS_INI
+    finishSave();
+    // Written a moment ago, and no file removed or replaced since
+    const bool stored = storedHere && (settingsCrc(&vfo) == savedCrc)
+                     && (storedFs == fs_generation());
+#else
+    const bool stored = false;
+#endif
+    if (stored == false)
+        writeSettings(&state.settings, &vfo, NULL);
     pthread_mutex_destroy(&state_mutex);
-}
-
-/*
- * Store the settings and the VFO whose CRC is crc.
- */
-static int saveNow(const channel_t *vfo, const uint16_t crc)
-{
-    // Never store a brightness of 0, to avoid booting with a black screen
-    const uint8_t brightness = state.settings.brightness;
-    if (brightness == 0)
-        state.settings.brightness = 5;
-    const long long start = getTick();
-    const int ret = saveSettingsAndVfo(vfo);
-    const long long took = getTick() - start;
-    state.settings.brightness = brightness;
-
-    // The UI thread saves: a long save shows up as a UI stall
-    if (took >= SETTINGS_SLOW_SAVE_MS)
-        trace_event("settings save %ld ms %d", (long)took, ret);
-
-    // Also on failure: retrying every check would erase the sector each time
-    savedCrc = crc;
-    return ret;
 }
 
 void state_flushSettings(const channel_t *vfo)
@@ -333,8 +533,7 @@ void state_flushSettings(const channel_t *vfo)
         return;
     checkedAt = now;
 
-    const uint16_t crc = crc_ccitt(&state.settings, sizeof(state.settings))
-                       ^ crc_ccitt(vfo, sizeof(*vfo));
+    const uint16_t crc = settingsCrc(vfo);
 
     // What was loaded at boot is already stored
     if (!primed) {
@@ -362,31 +561,27 @@ void state_flushSettings(const channel_t *vfo)
         return;
     }
 
+    if (state_settingsSaving())
+        return;
+
+    // The same content again only if it was memory that was missing
+    if ((failed.ret < 0) && (failed.ret != -ENOMEM) && (failed.crc == crc))
+        return;
+
     // A flash erase stalls the CPU: not while sending or receiving
     if ((crc == savedCrc) || ((now - changedAt) < SETTINGS_SAVE_DELAY_MS)
         || platform_getPttStatus() || rtx_isTransmitting()
         || rtx_rxSquelchOpen())
         return;
 
-    int ret = saveNow(vfo, crc);
-#ifdef ENABLE_STDIO
-    printf("settings: save %d, dmr id %lu, mode %u, rx %lu "
-           "(boot load %d, vfo load %d)\r\n",
-           ret, (unsigned long)state.settings.dmr_id, vfo->mode,
-           (unsigned long)vfo->rx_frequency, bootSettingsRet, bootVfoRet);
-#else
-    (void)ret;
-#endif
-}
-
-static uint16_t settingsCrc(const channel_t *vfo)
-{
-    return crc_ccitt(&state.settings, sizeof(state.settings))
-         ^ crc_ccitt(vfo, sizeof(*vfo));
+    state_startSettingsSave(vfo);
 }
 
 int state_saveSettingsNow(const channel_t *vfo)
 {
+#ifdef CONFIG_SETTINGS_INI
+    finishSave();
+#endif
     const uint16_t crc = settingsCrc(vfo);
 
     return (crc == savedCrc) ? 0 : saveNow(vfo, crc);
@@ -517,9 +712,17 @@ int state_reloadSettings(struct textReport *report)
     if (rtx_isTransmitting())
         ret = -EBUSY;
 
+    // After a save that runs: the file it leaves is the one to read
+    pthread_mutex_lock(&fileMutex);
     // Keys pressed while it reads must not be lost
     for (uint8_t left = 3; (ret == -EAGAIN) && (left > 0); left--)
         ret = reload(copy, report, left == 1);
+    // The file may hold lines the radio did not take
+    storedHere = false;
+    // Asked again once the transmission ends
+    held = held && (ret == -EBUSY);
+    heldAt = (uint32_t)getTick();
+    pthread_mutex_unlock(&fileMutex);
 
     free(copy);
     return ret;

@@ -8960,6 +8960,9 @@ bool _ui_settingsSaved(void)
 
 void ui_flushSettings(void)
 {
+    // One that runs ends also where nothing new is saved
+    const bool saving = state_settingsSaving();
+
 #ifdef CONFIG_SCAN
     // Not the channels passing by, nor a flash erase during the scan
     if (ui_scanRunning())
@@ -8987,9 +8990,10 @@ void ui_flushSettings(void)
 #endif
 
     // Settings > Save Settings; not while sending, a flash erase stalls
-    if (saveAsked && !platform_getPttStatus() && !rtx_isTransmitting()) {
+    if (saveAsked && !saving && !platform_getPttStatus()
+        && !rtx_isTransmitting()) {
         saveAsked = false;
-        state_saveSettingsNow(vfo);
+        state_startSettingsSave(vfo);
     }
 #ifdef CONFIG_BOOTLOADER_ENTRY
     // Settings kept, then the restart; it returns only if that failed

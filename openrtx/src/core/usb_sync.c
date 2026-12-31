@@ -7,14 +7,13 @@
 #include "core/usb_sync.h"
 
 #include <errno.h>
-#include <pthread.h>
 #include <stddef.h>
 #include <stdint.h>
 
 #include "core/codeplug_csv.h"
 #include "core/config_sync.h"
 #include "core/event.h"
-#include "core/memory_profiling.h"
+#include "core/file_job.h"
 #include "core/state.h"
 #include "core/ui.h"
 #include "rtx/rtx.h"
@@ -34,14 +33,13 @@ enum syncJob {
     JOB_APPLY,
 };
 
-static bool openAsked;   ///< Files to be written and shown.
-static bool applyAsked;  ///< Files to be compared and read.
-static bool compared;    ///< changed is valid.
-static uint8_t changed;  ///< Left to apply, enum configFile bits.
-static enum syncJob job; ///< Started and not yet joined.
-static bool threaded;    ///< The job has a thread to join.
-static bool done;        ///< The job ended; set by its thread.
-static pthread_t thread;
+static bool openAsked;        ///< Files to be written and shown.
+static bool applyAsked;       ///< Files to be compared and read.
+static bool compared;         ///< changed is valid.
+static uint8_t changed;       ///< Left to apply, enum configFile bits.
+static enum syncJob job;      ///< Started and not yet joined.
+static struct fileJob worker; ///< Its thread, idle if it had none.
+static bool saving; ///< The settings are being stored, before the export.
 
 /*
  * Apply what the PC changed. What finds the radio transmitting stays in
@@ -79,30 +77,12 @@ static void runJob(void)
     } else {
         applyFiles();
     }
-    __atomic_store_n(&done, true, __ATOMIC_RELEASE);
-}
-
-static void *syncThread(void *arg)
-{
-    (void)arg;
-
-    memprof_registerThread("usb sync");
-    runJob();
-    memprof_finishThread();
-    return NULL;
 }
 
 static void startJob(const enum syncJob next)
 {
-    pthread_attr_t attr;
-
     job = next;
-    done = false;
-    pthread_attr_init(&attr);
-    pthread_attr_setstacksize(&attr, STACK_SIZE);
-    threaded = pthread_create(&thread, &attr, syncThread, NULL) == 0;
-    pthread_attr_destroy(&attr);
-    if (threaded == false)
+    if (!fileJob_start(&worker, "usb sync", runJob, STACK_SIZE))
         runJob();
 }
 
@@ -113,8 +93,7 @@ static bool endJob(void)
 {
     const enum syncJob ended = job;
 
-    if (threaded)
-        pthread_join(thread, NULL);
+    fileJob_join(&worker);
     job = JOB_NONE;
 
     if (ended == JOB_APPLY) {
@@ -143,16 +122,25 @@ void usbSync_close(const bool shown)
 
 bool usbSync_poll(const channel_t *vfo, const bool transmitting)
 {
-    if (job != JOB_NONE)
-        return __atomic_load_n(&done, __ATOMIC_ACQUIRE) ? endJob() : false;
+    if (job != JOB_NONE) {
+        const bool ended = !worker.active || fileJob_isDone(&worker);
+        return ended ? endJob() : false;
+    }
 
-    if (transmitting)
+    // A save on its way comes first: the files must not change under the PC
+    saving = !transmitting && state_settingsSaving();
+    if (transmitting || saving)
         return false;
 
     if (applyAsked) {
         startJob(JOB_APPLY);
     } else if (openAsked) {
-        state_saveSettingsNow(vfo);
+        // What changed goes in the file first. If it cannot be saved the PC
+        // sees the old file
+        if (state_startSettingsSave(vfo)) {
+            saving = true;
+            return false;
+        }
         startJob(JOB_EXPORT);
     }
 
@@ -163,6 +151,9 @@ enum usbSyncPhase usbSync_phase(void)
 {
     if (job != JOB_NONE)
         return (job == JOB_EXPORT) ? USB_SYNC_EXPORT : USB_SYNC_APPLY;
+
+    if (openAsked && saving)
+        return USB_SYNC_EXPORT;
 
     return (openAsked || applyAsked) ? USB_SYNC_WAITING : USB_SYNC_IDLE;
 }

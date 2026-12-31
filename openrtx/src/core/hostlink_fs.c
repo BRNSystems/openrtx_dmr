@@ -5,10 +5,12 @@
  */
 
 #include "core/hostlink_fs.h"
+#include "core/config_file.h"
 #include "core/fs.h"
 #include "core/hostlink.h"
 #include "core/eventlog.h"
 #include "core/log.h"
+#include "core/state.h"
 #include "core/utils.h"
 #include "interfaces/delays.h"
 #include "rtx/rtx.h"
@@ -367,6 +369,17 @@ static int cmdRename(const uint8_t *arg, const size_t len)
     if (rtx_isTransmitting())
         return -EBUSY;
 
+#ifdef CONFIG_SETTINGS_INI
+    // The radio must not write over it before the PC has it read
+    if (strcmp(newPath, CONFIG_SETTINGS_PATH) == 0) {
+        state_holdSettings(true);
+        ret = fs_rename(oldPath, newPath);
+        if (ret < 0)
+            state_holdSettings(false);
+        return ret;
+    }
+#endif
+
     return fs_rename(oldPath, newPath);
 }
 
@@ -380,7 +393,14 @@ static int cmdFormat(const uint8_t *arg, const size_t len)
     if (rtx_isTransmitting())
         return -EBUSY;
 
+#ifdef CONFIG_SETTINGS_INI
+    // No file may be open: a save of the settings ends first
+    state_holdSettings(true);
+#endif
     int ret = fs_format();
+#ifdef CONFIG_SETTINGS_INI
+    state_holdSettings(false);
+#endif
     if (ret == 0)
         log_write(LOG_LEVEL_WARN, "fs", "formatted from the host link");
 
@@ -398,7 +418,15 @@ static int cmdUnmount(const size_t len)
     eventlog_flush();
 #endif
 
-    return fs_unmount();
+#ifdef CONFIG_SETTINGS_INI
+    state_holdSettings(true);
+#endif
+    const int ret = fs_unmount();
+#ifdef CONFIG_SETTINGS_INI
+    state_holdSettings(false);
+#endif
+
+    return ret;
 }
 
 int hostlink_fsCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
