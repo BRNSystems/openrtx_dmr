@@ -18,14 +18,15 @@ keeps working.
   you have set them.
 - The keys do nothing, the LEDs and the speaker stay off.
 - **It does not transmit**, whoever asks: PTT, PC, scripts, automatic answers.
-  **Stay on, TX: On** allows it.
+  **Stay on, TX: On** allows it. **Answers** allows only replies to what the
+  radio receives, each if its own setting is on: no PTT, no beacons.
 - Turn the knob on, and the screen and the sound are back as they were.
 
 | Setting | Choices | As delivered |
 |---|---|---|
 | Knob off | Power off, Stay on | Power off |
 | Stay on for | 1, 4, 12, 24 h | 4 h |
-| Stay on, TX | Off, On | Off |
+| Stay on, TX | Off, On, Answers | Off |
 
 Things to know:
 
@@ -33,10 +34,28 @@ Things to know:
   radio must be off, such as in an aircraft.
 - The battery goes on draining. The radio cannot measure it in this state, so it
   ends by time, not by the charge.
-- It was not yet tried by hand with the knob on a real radio. The settings and
-  the logic were.
+- The knob was tried by hand on one radio. How long the battery lasts was not
+  measured.
 
-To be added: the battery saver for reception.
+## Dark with the knob on
+
+**Settings > Security > Blackout: Everything** is for a radio that works unseen,
+for example as a recorder or a data station. 30 s after the last key it goes
+dark and silent, as with the knob off, but without a time limit. It does so
+again after being switched on. **Hold the menu key for 2 s to light it up.**
+"Stay on, TX" says here too what it may transmit.
+
+## Saving the battery
+
+**Settings > Security > Battery save** lets the receiver sleep on a quiet
+channel: **When dark** (knob off, or dark), or **Always**. As delivered it is
+off. After 5 s of quiet it is off for the **Off time** (0.2 to 2 s), then looks
+for a signal above the squelch for a moment.
+
+The start of a call is lost, and a short message may be lost completely. In a
+test at 0.2 s calls in four modes were all heard; at 2 s a DMR call of 1.7 s was
+missed. Scan, dual watch and VOX keep the receiver on. How much it saves was not
+measured.
 
 ## Event log
 

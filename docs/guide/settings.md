@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 221 settings in use.
+There are 223 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -173,12 +173,14 @@ Only in the `_mod` builds, for modified radios.
 | Entry | Key | Section | Values | Default | Meaning |
 |---|---|---|---|---|---|
 | PIN | `pin` | ui | 4 to 8 digits | empty | Asked at power-on, 4 to 8 digits; empty for none. Not security: settings.ini holds it, and the host link clears it. |
-| Blackout | `blackout` | ui | 0 = Off<br>1 = LEDs<br>2 = LEDs and screen | 0 = Off | Keeps the TX and RX LEDs dark; with Screen, receiving and transmitting no longer light the backlight either. Keys still do. |
+| Blackout | `blackout` | ui | 0 = Off<br>1 = LEDs<br>2 = LEDs and screen<br>3 = Everything | 0 = Off | Keeps the TX and RX LEDs dark; with Screen, receiving and transmitting no longer light the backlight either. Keys still do. Everything: 30 s after the last key the radio is dark, silent and without keys, but on. Hold the menu key 2 s to use it again. |
 | Auto key lock | `auto_lock` | ui | 0 = Off<br>1 = 10 s<br>2 = 30 s<br>3 = 1 min<br>4 = 5 min | 0 = Off | Locks the keys on the main screens this long after the last key or PTT. The side key and 9 unlock them. |
 | Lock PTT | `lock_ptt` | ui | 0 = Off<br>1 = On | 0 = Off | On: while the keys are locked the radio does not transmit, beacons and answers included. Off: the PTT works with locked keys. |
 | Knob off | `standby` | radio | 0 = Power off<br>1 = Stay on | 0 = Power off | With the volume knob off the radio is off, or stays on: dark, silent and without keys, while receive, scan and recording go on. The battery level is not shown then. |
 | Stay on for | `standby_time` | radio | 0 = 1 h<br>1 = 4 h<br>2 = 12 h<br>3 = 24 h | 1 = 4 h | The radio goes off after this long with the knob off. |
-| Stay on, TX | `standby_tx` | radio | 0 = Off<br>1 = On | 0 = Off | On: the radio may transmit with the knob off, beacons and answers included. |
+| Stay on, TX | `standby_tx` | radio | 0 = Off<br>1 = On<br>2 = Answers | 0 = Off | What the radio may transmit with the knob off or dark. Answers: only answers to what it receives, no beacons and no PTT. |
+| Battery save | `rx_save` | radio | 0 = Off<br>1 = When dark<br>2 = Always | 0 = Off | On a channel quiet for 5 s the receiver is off, and on for a moment every off time to look for a signal above the squelch. The start of a call or a short message may be lost. |
+| Off time | `rx_save_sleep` | radio | 0 = 0.2 s<br>1 = 0.5 s<br>2 = 1 s<br>3 = 2 s | 0 = 0.2 s | How long the receiver is off each time. More time saves more battery, but more of a call may be lost. |
 
 ## Settings > DMR
 
