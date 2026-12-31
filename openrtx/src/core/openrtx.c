@@ -28,6 +28,7 @@
 #include "core/fs.h"
 #include "core/log.h"
 #include "core/battery_log.h"
+#include "core/fox_history.h"
 #include "core/gpx_log.h"
 #include "core/gps_survey.h"
 #include "core/msg_contacts.h"
@@ -184,6 +185,9 @@ void *openrtx_run(void *arg)
     #ifdef CONFIG_FLASH_FS
     gpxLog_flush();
     gpsSurvey_flush();
+    #ifdef CONFIG_FOX_HISTORY
+    foxLog_update(false, NULL, 0);
+    #endif
     #ifdef CONFIG_BATTERY_LOG
     batteryLog_flush();
     #endif

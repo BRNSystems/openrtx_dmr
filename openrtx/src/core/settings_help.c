@@ -1726,6 +1726,16 @@ static const struct settingHelp help[SETTING_COUNT] = {
         H("Settings > Security > Signals count",
           "A signal received keeps the radio on too, as a key does.",
           OFF_ON),
+    [SETTING_FOX_HISTORY] =
+        H(SF "Fox history",
+          "Time the history of the level shows; * on the fox hunt screen "
+          "opens it. A change starts it again.",
+          "1 min|5 min|15 min|60 min"),
+    [SETTING_FOX_LOG] =
+        H(SF "Fox log",
+          "During a fox hunt a line per second in /log/foxhunt.csv: time, "
+          "frequency, level and, with a GPS fix, the position.",
+          OFF_ON),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {

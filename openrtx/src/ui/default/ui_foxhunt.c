@@ -9,6 +9,8 @@
 #ifdef CONFIG_FOX_HUNT
 
 #include <stdio.h>
+#include <stdlib.h>
+#include "core/fox_history.h"
 #include "core/foxhunt.h"
 #include "core/rssi.h"
 #include "core/state.h"
@@ -26,6 +28,16 @@
 
 #ifdef CONFIG_BEEP_VOLUME
 static uint8_t beepPercent = FOXHUNT_VOLUME_FOLLOW; ///< Beep volume set.
+#endif
+
+#ifdef CONFIG_FOX_HISTORY
+#define LABEL_HEIGHT 8 ///< Of a level beside the graph.
+#define GRAPH_X 28     ///< Of the history, FOX_HISTORY_COLUMNS wide.
+#define GRAPH_Y 32
+#define GRAPH_HEIGHT 72
+
+static struct foxHistory *history; ///< On the heap while a hunt is on.
+static bool historyShown;
 #endif
 
 static rssi_t squelchDbm(const settings_t *settings)
@@ -68,12 +80,22 @@ void _ui_foxhuntEnter(void)
 {
     foxhunt_reset(&state.fox);
     state.foxActive = true;
+#ifdef CONFIG_FOX_HISTORY
+    // Without the memory the hunt goes on, only the history stays empty
+    if (history == NULL)
+        history = calloc(1, sizeof(*history));
+    historyShown = false;
+#endif
     setBeepVolume(state.settings.foxVolume);
 }
 
 void _ui_foxhuntExit(void)
 {
     state.foxActive = false;
+#ifdef CONFIG_FOX_HISTORY
+    free(history);
+    history = NULL;
+#endif
     setBeepVolume(FOXHUNT_VOLUME_DEFAULT);
 }
 
@@ -105,6 +127,10 @@ void _ui_foxhuntKey(const kbd_msg_t msg)
     } else if (msg.keys & KEY_3) {
         if (range + 1 < ranges)
             state.settings.foxPitch = range + 1;
+#ifdef CONFIG_FOX_HISTORY
+    } else if (msg.keys & KEY_STAR) {
+        historyShown = !historyShown;
+#endif
     }
 }
 
@@ -118,6 +144,11 @@ void _ui_foxhuntStatus(void)
         return;
 
     foxhunt_update(fox, level, gpsPosition());
+#ifdef CONFIG_FOX_HISTORY
+    if (history != NULL)
+        foxHistory_add(history, level, state.settings.foxHistory,
+                       (uint32_t)getTick());
+#endif
 
     // The setting may change from the host link while the screen is open
     setBeepVolume(state.settings.foxVolume);
@@ -219,6 +250,66 @@ static void printMaxPosition(const struct foxhunt *fox, const point_t pos)
 }
 #endif
 
+#ifdef CONFIG_FOX_HISTORY
+/*
+ * Height of a level over the floor of the graph.
+ */
+static int16_t graphHeight(const rssi_t level)
+{
+    return meterX(level, GRAPH_HEIGHT);
+}
+
+static void drawColumns(void)
+{
+    const color_t color = theme_color(THEME_BAR);
+
+    for (int16_t i = 0; i < FOX_HISTORY_COLUMNS; i++) {
+        const int8_t level = foxHistory_column(history, (size_t)i);
+        const int16_t height = (level == FOX_HISTORY_NOTHING) ?
+                                   0 :
+                                   graphHeight(level);
+        const point_t top = { (int16_t)(GRAPH_X + FOX_HISTORY_COLUMNS - 1 - i),
+                              (int16_t)(GRAPH_Y + GRAPH_HEIGHT - height) };
+        if (height > 0)
+            gfx_drawRect(top, 1, (uint16_t)height, color, true);
+    }
+}
+
+/*
+ * A level as a line over the graph, with its dBm on the left.
+ */
+static void drawLevel(const rssi_t level, const color_t color)
+{
+    const int16_t y = (int16_t)(GRAPH_Y + GRAPH_HEIGHT - graphHeight(level));
+    const point_t left = { GRAPH_X, y };
+    const point_t right = { GRAPH_X + FOX_HISTORY_COLUMNS - 1, y };
+    const point_t label = { 1, (int16_t)(y + 3) };
+
+    gfx_drawLine(left, right, color);
+    gfx_print(label, FONT_SIZE_6PT, TEXT_ALIGN_LEFT, color, "%ld", (long)level);
+}
+
+static void drawHistory(const struct foxhunt *fox, const rssi_t level)
+{
+    static const point_t corner = { GRAPH_X - 1, GRAPH_Y - 1 };
+    const unsigned minutes = foxHistory_minutes(last_state.settings.foxHistory);
+    const rssi_t squelch = squelchDbm(&last_state.settings);
+
+    gfx_drawRect(corner, FOX_HISTORY_COLUMNS + 2, GRAPH_HEIGHT + 2,
+                 theme_color(THEME_DIM), false);
+    if (history != NULL)
+        drawColumns();
+    if (fox->hasMax)
+        drawLevel(fox->max, theme_color(THEME_ACCENT));
+    // Its label would be on the one of the highest level
+    if (!fox->hasMax
+        || (abs(graphHeight(squelch) - graphHeight(fox->max)) >= LABEL_HEIGHT))
+        drawLevel(squelch, theme_color(THEME_DIM));
+    gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), "%ld dBm  %u min", (long)level, minutes);
+}
+#endif
+
 void _ui_drawFoxhunt(void)
 {
     const struct foxhunt *fox = &last_state.fox;
@@ -229,6 +320,13 @@ void _ui_drawFoxhunt(void)
     gfx_clearScreen();
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
               theme_color(THEME_TEXT), "Fox hunt");
+
+#ifdef CONFIG_FOX_HISTORY
+    if (historyShown) {
+        drawHistory(fox, level);
+        return;
+    }
+#endif
 
     printLevel(layout.line1_pos, "Now", level, theme_color(THEME_TEXT));
     if (fox->hasMax)

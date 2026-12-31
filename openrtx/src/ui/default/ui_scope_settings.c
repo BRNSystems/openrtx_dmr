@@ -9,6 +9,7 @@
 #include "core/foxhunt.h"
 #include "core/graphics.h"
 #include "core/scope.h"
+#include "core/settings_table.h"
 #include "core/state.h"
 #include "core/utils.h"
 #include "ui/ui_default.h"
@@ -29,6 +30,9 @@ static const char *items[] = {
 #endif
 #ifdef CONFIG_FOX_HUNT
     "Fox beep",   "Fox pitch",  "Fox volume", "Fox top",   "Fox period",
+#endif
+#ifdef CONFIG_FOX_HISTORY
+    "Fox history", "Fox log",
 #endif
 };
 
@@ -63,6 +67,10 @@ static uint8_t valueCount(const uint8_t item)
             return foxhunt_topCount();
         case SC_FOX_PERIOD:
             return foxhunt_periodCount();
+#endif
+#ifdef CONFIG_FOX_HISTORY
+        case SC_FOX_HISTORY:
+            return FOX_HISTORY_SPANS;
 #endif
         default:
             return 2; // On and off
@@ -108,6 +116,12 @@ static uint8_t valueOf(const settings_t *s, const uint8_t item)
             return s->foxTop;
         case SC_FOX_PERIOD:
             return s->foxPeriod;
+#endif
+#ifdef CONFIG_FOX_HISTORY
+        case SC_FOX_HISTORY:
+            return s->foxHistory;
+        case SC_FOX_LOG:
+            return s->foxLog;
 #endif
         default:
             return 0;
@@ -164,6 +178,14 @@ static void setValue(settings_t *s, const uint8_t item, const uint8_t value)
             break;
         case SC_FOX_PERIOD:
             s->foxPeriod = value;
+            break;
+#endif
+#ifdef CONFIG_FOX_HISTORY
+        case SC_FOX_HISTORY:
+            s->foxHistory = value;
+            break;
+        case SC_FOX_LOG:
+            s->foxLog = value;
             break;
 #endif
         default:
@@ -289,6 +311,12 @@ static int itemValue(char *buf, uint8_t max_len, uint8_t index)
 
     const uint8_t value = valueOf(&last_state.settings, index);
 
+#ifdef CONFIG_FOX_HISTORY
+    if (index >= SC_FOX_HISTORY)
+        return _ui_settingsListValue(buf, max_len,
+                                     SETTING_FOX_HISTORY + index
+                                         - SC_FOX_HISTORY);
+#endif
 #ifdef CONFIG_FOX_HUNT
     if (index >= SC_FOX_BEEP) {
         printFox(buf, max_len, index, value);

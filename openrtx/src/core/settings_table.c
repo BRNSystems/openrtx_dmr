@@ -559,6 +559,8 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_SAFE_START_VOLUME] = NUM("safe_start_volume", 0, SAFE_START_VOLUMES - 1),
     [SETTING_IDLE_OFF] = NUM("idle_off", 0, IDLE_OFF_TIMES - 1),
     [SETTING_IDLE_OFF_RX] = FLAG("idle_off_rx"),
+    [SETTING_FOX_HISTORY] = NUM("fox_history", 0, FOX_HISTORY_SPANS - 1),
+    [SETTING_FOX_LOG] = FLAG("fox_log"),
 };
 // clang-format on
 
@@ -997,6 +999,10 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->idleOff;
         case SETTING_IDLE_OFF_RX:
             return s->idleOffRx;
+        case SETTING_FOX_HISTORY:
+            return s->foxHistory;
+        case SETTING_FOX_LOG:
+            return s->foxLog;
         case SETTING_THEME:
             return s->theme;
         case SETTING_POCSAG_RIC_FILTER:
@@ -1767,6 +1773,12 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_IDLE_OFF_RX:
             s->idleOffRx = v;
+            break;
+        case SETTING_FOX_HISTORY:
+            s->foxHistory = v;
+            break;
+        case SETTING_FOX_LOG:
+            s->foxLog = v;
             break;
         case SETTING_THEME:
             s->theme = v;

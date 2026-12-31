@@ -32,6 +32,7 @@
 #include "core/usb_sound.h"
 #include "core/audio_path.h"
 #include "core/battery_log.h"
+#include "core/fox_history.h"
 #include "core/idle_off.h"
 #include "core/rx_watch.h"
 #include "core/sat_track.h"
@@ -729,17 +730,45 @@ static void watchKnob(struct standbyWatch *knob, struct darkWatch *dark,
 #endif
 }
 
+#if defined(CONFIG_FOX_HISTORY) || defined(CONFIG_BATTERY_LOG)
+/*
+ * UTC, seconds since 2000, or 0: a clock before 2025 was never set.
+ */
+static uint32_t clockSeconds(void)
+{
+    return (state.time.year < 25) ? 0 : datetime_toSeconds(&state.time);
+}
+#endif
+
+#ifdef CONFIG_FOX_HISTORY
+/*
+ * Log a fox hunt, not while transmitting: there is no level to measure.
+ */
+static void logFoxhunt(const uint32_t now)
+{
+    struct foxReading reading = {
+        .time = clockSeconds(),
+        .frequency = state.channel.rx_frequency,
+        .level = state.rssi,
+#ifdef CONFIG_GPS
+        .gps = state.settings.gps_enabled ? &state.gps_data : NULL,
+#endif
+    };
+
+    if (rtx_isTransmitting())
+        return;
+
+    foxLog_update(state.foxActive && state.settings.foxLog, &reading, now);
+}
+#endif
+
 #ifdef CONFIG_BATTERY_LOG
 /*
  * Keep the history of the battery. The state is written by this thread.
  */
 static void followBattery(const uint32_t now)
 {
-    // A clock before 2025 was never set
-    const uint32_t clock = (state.time.year < 25)
-                             ? 0 : datetime_toSeconds(&state.time);
-
-    batteryLog_update(state.v_bat, state.charge, now, clock,
+    batteryLog_update(state.v_bat, state.charge, now, clockSeconds(),
                       state.settings.batteryLog,
                       !rtx_rxSquelchOpen() && !rtx_isTransmitting());
 }
@@ -799,6 +828,10 @@ void *main_thread(void *arg)
 
         // Run state update task
         state_task();
+
+        #ifdef CONFIG_FOX_HISTORY
+        logFoxhunt((uint32_t) time);
+        #endif
 
         #ifdef CONFIG_BATTERY_LOG
         followBattery((uint32_t) time);

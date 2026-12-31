@@ -519,6 +519,9 @@ typedef struct
     uint8_t idleOff        : 3,          // enum idleOffTime, idle_off.h
             idleOffRx      : 1,          // A signal received is use
             _reservedIo1   : 4;
+    uint8_t foxHistory     : 2,          // enum foxHistorySpan
+            foxLog         : 1,          // /log/foxhunt.csv, fox_history.h
+            _reservedFh1   : 5;
 }
 __attribute__((packed)) settings_t;
 
@@ -1362,6 +1365,18 @@ enum idleOffTime
     IDLE_OFF_4H,
     IDLE_OFF_8H,
     IDLE_OFF_TIMES,
+};
+
+/**
+ * Time the history of the fox hunt shows, core/fox_history.h.
+ */
+enum foxHistorySpan
+{
+    FOX_HISTORY_1M = 0,
+    FOX_HISTORY_5M,
+    FOX_HISTORY_15M,
+    FOX_HISTORY_60M,
+    FOX_HISTORY_SPANS,
 };
 
 /**

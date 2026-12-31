@@ -375,4 +375,6 @@ const settings_t default_settings =
     .safeStartVolume = SAFE_START_25,
     .idleOff = IDLE_OFF_NEVER,          // On until the knob
     .idleOffRx = 1,                     // Never in the middle of a talk
+    .foxHistory = FOX_HISTORY_5M,       // Seen only when asked for
+    .foxLog = 0,                        // No file
 };

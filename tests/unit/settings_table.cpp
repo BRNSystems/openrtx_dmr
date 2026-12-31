@@ -410,6 +410,8 @@ static const char *const NAMES[] = {
     "safe_start_volume",
     "idle_off",
     "idle_off_rx",
+    "fox_history",
+    "fox_log",
 };
 
 static bool isNumber(const struct settingInfo *info)
