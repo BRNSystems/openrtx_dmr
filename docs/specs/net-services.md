@@ -22,6 +22,7 @@ the settings. All are off by default and apply at once.
 | Services | `net_services` | Off, Page, or Page and test services |
 | Page may change | `net_change` | forms are taken; needs the password |
 | Password | `net_password` | 6 to 20 characters; empty: see below |
+| Read password | `net_read_password` | a second one that only reads; empty: none |
 | Web pages > ... | `net_page_...` | one switch for each thing a page may show |
 | Writing | `net_write` | who may write in the chat and on the board: [web-guests.md](web-guests.md) |
 
@@ -259,6 +260,23 @@ The password lies as text in `/config/settings.ini` and in `/sys`, as the PIN
 does, so USB Files (MTP) and the serial port read it. It is a secret setting:
 never in a script, in a log or, once typed, on the screen.
 
+**The password for reading** (`net_read_password`) opens what the password
+opens, and changes nothing. It counts only while the password is set: alone it
+would open pages that stay closed on purpose.
+
+| Service | With the password for reading |
+|---|---|
+| Web page | every page that is switched on; a form gets 401, so the browser asks for the other password. The board and the chat count its holder as a guest |
+| Host link over UDP and by radio | the commands of the host link by radio without *Changes* (`netGuard_air()`); any other gets EACCES |
+| Command line | `status`, `get`, `help`, `exit` |
+| Status by radio | nothing: it is between radios with the same password |
+
+If both are the same it is the full one. A login with either ends the session
+of the host link before it, also that of the owner, and drops what that one
+left waiting, so that no command runs with the rights of another login. The
+wrong ones of both are counted together. The rights are not in the protocol:
+the radio decides with every command.
+
 **Closed files.** Neither the web page nor the host link over UDP opens,
 lists, writes or renames `/sys` and all below it, and every file whose name
 starts with `/config/settings` (the settings, their temporary file and their
@@ -436,4 +454,3 @@ Linux for the tests; needs `CONFIG_FLASH_FS`, `CONFIG_SCRIPT` and
 - **Routing by radio.** On the air a packet has the addresses 12.ID, so only
   stations of the list can be reached with own addresses, not a network
   behind one of them.
-- A separate password for reading only.
