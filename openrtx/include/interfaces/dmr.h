@@ -74,14 +74,16 @@ struct dmrDataBlock {
 };
 
 /**
- * Bursts of a data transmission: a data header, then data blocks of one
+ * Bursts of a data transmission: preamble CSBKs if any, a data header, then data blocks of one
  * rate, then a terminator if there is one.
  */
 struct dmrDataBursts {
-    const uint8_t *bytes; ///< Payloads, one right after the other.
-    uint8_t blocks;       ///< Data blocks, 0 for a header alone.
-    uint8_t rate;         ///< enum dmrDataType of the data blocks.
-    bool terminator;      ///< A terminator's link control ends the bytes.
+    const uint8_t *bytes;    ///< Payloads, one right after the other.
+    const uint8_t *preamble; ///< Those of the CSBKs before them.
+    uint8_t preambles;       ///< Number of CSBKs, 0 for none.
+    uint8_t blocks;          ///< Data blocks, 0 for a header alone.
+    uint8_t rate;            ///< enum dmrDataType of the data blocks.
+    bool terminator;         ///< A terminator's link control ends the bytes.
 };
 
 /**
