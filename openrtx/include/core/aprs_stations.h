@@ -53,6 +53,33 @@ void aprsStations_init(struct aprs_station_list *list);
 void aprsStations_update(struct aprs_station_list *list,
                          const struct aprs_station *heard);
 
+/*
+ * The stations this radio heard. Only the UI thread adds to them.
+ */
+
+/**
+ * UI thread: put a station in the list of the radio.
+ *
+ * @param heard: the station.
+ */
+void aprsStations_heard(const struct aprs_station *heard);
+
+/**
+ * UI thread: the list of the radio.
+ *
+ * @return the list.
+ */
+const struct aprs_station_list *aprsStations_list(void);
+
+/**
+ * Any thread: a station of the list of the radio.
+ *
+ * @param index: 0 for the one heard last.
+ * @param station: filled.
+ * @return false past the last one.
+ */
+bool aprsStations_get(const size_t index, struct aprs_station *station);
+
 #ifdef __cplusplus
 }
 #endif

@@ -6,7 +6,11 @@
 
 #include "core/aprs_stations.h"
 
+#include <pthread.h>
 #include <string.h>
+
+static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
+static struct aprs_station_list stations; ///< Written under the mutex.
 
 void aprsStations_init(struct aprs_station_list *list)
 {
@@ -51,4 +55,27 @@ void aprsStations_update(struct aprs_station_list *list,
     memmove(&list->stations[1], &list->stations[0],
             index * sizeof(struct aprs_station));
     list->stations[0] = entry;
+}
+
+void aprsStations_heard(const struct aprs_station *heard)
+{
+    pthread_mutex_lock(&mutex);
+    aprsStations_update(&stations, heard);
+    pthread_mutex_unlock(&mutex);
+}
+
+const struct aprs_station_list *aprsStations_list(void)
+{
+    return &stations;
+}
+
+bool aprsStations_get(const size_t index, struct aprs_station *station)
+{
+    pthread_mutex_lock(&mutex);
+    const bool found = index < stations.count;
+    if (found)
+        *station = stations.stations[index];
+    pthread_mutex_unlock(&mutex);
+
+    return found;
 }
