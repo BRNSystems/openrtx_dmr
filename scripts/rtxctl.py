@@ -739,7 +739,11 @@ def open_port(path: str):
     """A serial port, or "udp" or "udp:address"."""
     if path == "udp" or path.startswith("udp:"):
         return UdpPort(path[4:])
-    return Port(path)
+    try:
+        return Port(path)
+    except OSError as err:
+        raise LinkError(f"no radio at {path}: {err.strerror or err}. In USB "
+                        "Network mode use -p udp") from err
 
 
 def default_port() -> str:
@@ -3702,6 +3706,18 @@ def current_seen(lines: list[str], section: str) -> bool:
     return any(l.strip() == f"[{section}]" for l in lines)
 
 
+def section_of(lines: list[str], key: str) -> Optional[str]:
+    """The first section with this key, None when no section has it."""
+    section = ""
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("["):
+            section = stripped[1:stripped.find("]")]
+        elif stripped.partition("=")[0].strip() == key and "=" in stripped:
+            return section
+    return None
+
+
 def config_set_line(text: str, name: str, value: str) -> str:
     """Set 'key' (any section) or 'section.key' in the INI text, adding the
     key at the end of its section, or the section, when missing. Values
@@ -3737,6 +3753,9 @@ def config_set_line(text: str, name: str, value: str) -> str:
     if not section:
         raise LinkError(f"{key}: not in settings.ini (use section.key to add "
                         "it)")
+    elsewhere = section_of(lines, key)
+    if elsewhere is not None:
+        raise LinkError(f"{key}: is in section {elsewhere}, not {section}")
     if last_of_section is None and current_seen(lines, section):
         last_of_section = next(i for i, l in enumerate(lines)
                                if l.strip() == f"[{section}]")
