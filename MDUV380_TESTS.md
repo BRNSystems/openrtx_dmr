@@ -235,6 +235,23 @@ transmit there), receive on "TX/RX"; carrier offset
   the PC's PTT, which sends silence).
 - [ ] Repeater DMR, private call and answer, tones, SSTV, Hell text, files.
 
+### Dark mode, answers alone, RX after TX, `mduv3x0p` 9438fa71 (2026-12-31)
+
+433.5 MHz, 1 mW, a confirmed DMR packet of the radio recorded with the USRP
+and played back to it (port B).
+- Before the fix: after a packet sent nothing was decoded until the next
+  configuration, with the signal at -66 dBm. After it: 4 of 4 requests in a
+  row answered, 2 of 2 received after an own packet.
+- Dark, with Messages left open: `standby_tx` Off: no answer, own packet
+  refused. Answers: request answered, own packet refused. On: both sent. The
+  answers under "Answers" were scheduled but logged "0 keyed" twice: **whether
+  the carrier came on then is open**; later answers were keyed.
+- Many answers said "CRC error": the playback was off frequency (fine from
+  +150 Hz, poor at -352 Hz, the offset used in earlier tests).
+- Not tested: the menu key held by hand to wake it, dark mode after power-on,
+  M17 answers in standby, whether FM and M17 reception after a transmission
+  got better too.
+
 ### Battery saver and F1, `mduv3x0p` 8d3fdc39 (2026-12-31)
 
 - F1 short and long both open Messages (keys sent over the host link).

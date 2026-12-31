@@ -12,6 +12,18 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-31 (dark mode, RX after TX):** `mduv3x0p` at 9438fa71
+  (merged: dark-mode, docs-guide, answers-test), 14 targets, 153 tests OK,
+  flashed. **Fixed: after every transmission the receiver was off frequency**
+  until the next configuration; DMR decoded nothing after a packet sent
+  (docs/hardware-facts.md). Blackout "Everything", `standby_tx` "Answers".
+  User guide in docs/guide/; its settings page is made by
+  `scripts/settings_doc.py`, run it after every change of a setting. Note:
+  c91a09bf and 0402f6b9 do not link one unit test, fixed in 9438fa71. Running:
+  `net-services`; pager project, branch `digimodes` (has the radio and the
+  B210 for its tests). Both only see each other's carrier so far, no M17
+  decode. Next: merge net-services, CSBK preamble.
+
 - **Saved 2026-12-31 (battery saver):** `mduv3x0p` at 8d3fdc39 (merged:
   home-messages, rx-save), 14 targets, 153 tests OK, flashed (same source). F1
   short opens Messages. Settings > Security > Battery save (`rx_save`), off by

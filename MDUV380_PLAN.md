@@ -190,7 +190,7 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     with the network password and a small chat room. Internet through the PC
     over USB, or through another radio with a PC. Over the air telnet and IRC
     keep the airtime limit; opening a page transmits, so only by the user.
-10j. dark mode and replies-only transmitting (branch dark-mode): blackout
+10j. done 2026-12-31: dark mode and replies-only transmitting: blackout
     "Everything", `standby_tx` "Answers".
 10e. memory (docs/memory-use.md): 142 KB flash free, but 2.5 KB of the fast
     RAM; heap free 27 KB in DMR, 40 KB in M17, 70 KB in FM. New buffers on the heap only. RT-4D: 8
