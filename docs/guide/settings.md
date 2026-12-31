@@ -468,6 +468,7 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Over report | `over_report` | radio | 0 = Off<br>1 = 5 s<br>2 = 10 s<br>3 = Next over | 1 = 5 s | After each reception show on the main screen how long it was, and its average and strongest level: for this time, or until the next one ends. It needs the event log. |
 | Quiet stations | `roll_quiet` | radio | 0 = Off<br>1 = 5 min<br>2 = 10 min<br>3 = 15 min<br>4 = 30 min<br>5 = 60 min | 4 = 30 min | Net control marks a station that was not heard for this long. Heard are callsigns and DMR IDs of the event log, and what you mark by hand. |
 | Shortcuts | `shortcuts` | radio | 0 = Off<br>1 = Menu<br>2 = Menu and held | 2 = Menu and held | Where a digit runs what Tools > More tools > Shortcuts gave it: in the main menu, and also held on the main screens. A digit without a shortcut does what it always did. |
+| Zone by place | `zone_auto` | radio | 0 = Off<br>1 = Ask<br>2 = Switch | 0 = Off | When the radio comes into the area of a zone, given in Tools > More tools > Zone places: ask to use the zone, or switch to it by itself from the memory screen. It needs the GPS or an own position. |
 
 ## Settings > System Fusion
 

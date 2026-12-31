@@ -510,6 +510,8 @@ typedef struct
             dualRound      : 1,          // enum dualRound, dualwatch.h
             shortcuts      : 2;          // enum shortcutUse
     uint8_t dualList;                    // Scan list also watched, 0: none
+    uint8_t zoneAuto       : 2,          // enum zoneAuto
+            _reservedZa1   : 6;
 }
 __attribute__((packed)) settings_t;
 
@@ -1232,6 +1234,16 @@ enum overReport {
     OVER_REPORT_10S,
     OVER_REPORT_NEXT, ///< Until the next over ends.
     OVER_REPORT_NUM,  ///< Number of choices, not a choice.
+};
+
+/**
+ * What the radio does in the area of a zone, core/zone_place.h.
+ */
+enum zoneAuto {
+    ZONE_AUTO_OFF = 0,
+    ZONE_AUTO_ASK,    ///< Offer the zone.
+    ZONE_AUTO_SWITCH, ///< Go to it.
+    ZONE_AUTO_NUM,    ///< Number of choices, not a choice.
 };
 
 /**

@@ -1677,6 +1677,13 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "the main menu, and also held on the main screens. A digit without "
           "a shortcut does what it always did.",
           "Off|Menu|Menu and held"),
+    [SETTING_ZONE_AUTO] =
+        H(MT "Zone by place",
+          "When the radio comes into the area of a zone, given in Tools > "
+          "More tools > Zone places: ask to use the zone, or switch to it by "
+          "itself from the memory screen. It needs the GPS or an own "
+          "position.",
+          "Off|Ask|Switch"),
     [SETTING_NET_SHELL] =
         H(NW "Command line",
           "Take commands as text from the network, on port 23. It needs the "

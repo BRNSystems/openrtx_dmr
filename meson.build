@@ -688,6 +688,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/over_report.c',
              'openrtx/src/core/profile.c',
              'openrtx/src/core/shortcut.c',
+             'openrtx/src/core/zone_place.c',
              'openrtx/src/core/repeaters.c',
              'openrtx/src/core/pocsag_rx.c',
              'openrtx/src/core/msg_contacts.c',
@@ -954,6 +955,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/over_report.c',
                'openrtx/src/core/profile.c',
                'openrtx/src/core/shortcut.c',
+               'openrtx/src/core/zone_place.c',
                'openrtx/src/core/repeaters.c',
                'openrtx/src/core/pocsag_rx.c',
                'openrtx/src/core/msg_contacts.c',
@@ -2322,6 +2324,10 @@ channel_digits_test = executable('channel_digits_test',
                                  sources : unit_test_src + ['tests/unit/channel_digits.cpp'],
                                  kwargs  : unit_test_opts)
 
+zone_place_test = executable('zone_place_test',
+                             sources : unit_test_src + ['tests/unit/zone_place.cpp'],
+                             kwargs  : unit_test_opts)
+
 shortcut_test = executable('shortcut_test',
                            sources : unit_test_src + ['tests/unit/shortcut.cpp'],
                            kwargs  : unit_test_opts)
@@ -3183,6 +3189,7 @@ test('Settings File Test', settings_file_test)
 test('Config File Test', config_file_test)
 test('Settings Profile Test', profile_test)
 test('Shortcut Test', shortcut_test)
+test('Zone Place Test', zone_place_test)
 test('Codeplug CSV Test', codeplug_csv_test)
 test('File Transfer Test', filexfer_test)
 test('Spare pieces', erasure_test)

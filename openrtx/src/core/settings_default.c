@@ -370,4 +370,5 @@ const settings_t default_settings =
     .dualList = 0,                      // No list
     .dualRound = 0,                     // One of the list per interval
     .shortcuts = SHORTCUT_USE_HELD,     // Digits held or in the menu
+    .zoneAuto = ZONE_AUTO_OFF,          // Zones stay as chosen
 };
