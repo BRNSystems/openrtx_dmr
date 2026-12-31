@@ -157,6 +157,25 @@ int cpsFs_writeBank(const bankHdr_t *bHeader, const uint32_t *channels,
  */
 int cpsFs_writeChannel(const channel_t *channel, const uint16_t pos);
 
+/**
+ * Begin writing many records of one table, as cps_beginBatch(). Between here
+ * and cpsFs_endBatch() the codeplug file stays open for reading, and the
+ * records are gathered in a temporary file.
+ *
+ * @param table: the table to write.
+ * @return 0 on success, -EBUSY during another batch, or the error of
+ * cpsFs_check().
+ */
+int cpsFs_beginBatch(const enum cpsTable table);
+
+/**
+ * End the batch of the calling thread: write the codeplug beside the old one
+ * and rename it over that, if a record was written.
+ *
+ * @return 0 on success, -EINVAL without a batch, or the first error.
+ */
+int cpsFs_endBatch(void);
+
 #ifdef __cplusplus
 }
 #endif

@@ -504,6 +504,17 @@ int cps_slots(struct cpsSlots *slots)
     return 0;
 }
 
+int cps_beginBatch(enum cpsTable table)
+{
+    (void) table;
+    return 0;
+}
+
+int cps_endBatch(void)
+{
+    return 0;
+}
+
 int cps_writeBank(const bankHdr_t *header, const uint32_t *channels,
                   uint16_t pos)
 {

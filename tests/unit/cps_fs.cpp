@@ -5,6 +5,7 @@
  */
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <cerrno>
 #include <cstdint>
@@ -12,6 +13,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits.h>
+#include <string>
+#include <thread>
 #include <unistd.h>
 #include <vector>
 
@@ -316,4 +319,139 @@ TEST_CASE("Codeplug file: append preserves existing records", "[cps][fs]")
     REQUIRE(cpsFs_readBankHeader(&bank, 2) == 0);
     REQUIRE(strcmp(bank.name, "New zone") == 0);
     REQUIRE(cpsFs_readBankData(2, 0) == 3);
+}
+
+static channel_t namedChannel(const char *name)
+{
+    channel_t channel = {};
+    strcpy(channel.name, name);
+    return channel;
+}
+
+static std::string channelName(const uint16_t pos)
+{
+    channel_t channel;
+    return (cpsFs_readChannel(&channel, pos) == 0) ? channel.name : "";
+}
+
+static std::vector<uint8_t> readFile(const char *path)
+{
+    struct fsFile *f;
+    REQUIRE(fs_open(&f, path, FS_O_READ) == 0);
+    std::vector<uint8_t> data(fs_size(f));
+    REQUIRE(fs_read(f, data.data(), data.size()) == (int)data.size());
+    REQUIRE(fs_close(f) == 0);
+    return data;
+}
+
+TEST_CASE("Codeplug file: a batch equals single writes", "[cps][fs][batch]")
+{
+    const int kind = GENERATE(0, 1, 2);
+    const contact_t contact = [] {
+        contact_t ct = {};
+        strcpy(ct.name, "TG 91");
+        ct.mode = OPMODE_DMR;
+        ct.info.dmr.id = 91;
+        return ct;
+    }();
+    bankHdr_t bank = {};
+    strcpy(bank.name, "Changed");
+    bank.ch_count = 3;
+    const uint32_t list[] = { 2, 1, 0 };
+
+    const auto writeAll = [&]() {
+        if (kind == CPS_TABLE_CONTACTS) {
+            REQUIRE(cpsFs_writeContact(&contact, 1) == 0);
+            REQUIRE(cpsFs_writeContact(&contact, 2) == 0);
+            REQUIRE(cpsFs_writeContact(&contact, 4) == -ENOENT);
+        } else if (kind == CPS_TABLE_CHANNELS) {
+            const channel_t channel = namedChannel("New");
+            REQUIRE(cpsFs_writeChannel(&channel, 1) == 0);
+            REQUIRE(cpsFs_writeChannel(&channel, 3) == 0);
+            REQUIRE(cpsFs_writeChannel(&channel, 4) == 0);
+            REQUIRE(cpsFs_writeChannel(&channel, 6) == -ENOENT);
+        } else {
+            REQUIRE(cpsFs_writeBank(&bank, list, 0) == 0);
+            REQUIRE(cpsFs_writeBank(&bank, list, 2) == 0);
+            REQUIRE(cpsFs_writeBank(&bank, list, 4) == -ENOENT);
+        }
+    };
+
+    freshVolume();
+    writeFile(CPS_FS_CODEPLUG, codeplug());
+    writeAll();
+    const std::vector<uint8_t> single = readFile(CPS_FS_CODEPLUG);
+
+    freshVolume();
+    writeFile(CPS_FS_CODEPLUG, codeplug());
+    REQUIRE(cpsFs_beginBatch(static_cast<enum cpsTable>(kind)) == 0);
+    REQUIRE(cpsFs_beginBatch(CPS_TABLE_CHANNELS) == -EBUSY);
+    writeAll();
+    REQUIRE(cpsFs_endBatch() == 0);
+    REQUIRE(cpsFs_endBatch() == -EINVAL);
+    REQUIRE(readFile(CPS_FS_CODEPLUG) == single);
+
+    // Nothing left behind, nothing left open
+    struct fsInfo info;
+    REQUIRE(fs_stat(CPS_FS_DIR "/table.tmp", &info) == -ENOENT);
+    REQUIRE(fs_stat(CPS_FS_DIR "/codeplug.tmp", &info) == -ENOENT);
+    REQUIRE(fs_unmount() == 0);
+    REQUIRE(fs_mount() == 0);
+}
+
+TEST_CASE("Codeplug file: a batch out of order", "[cps][fs][batch]")
+{
+    freshVolume();
+    writeFile(CPS_FS_CODEPLUG, codeplug());
+
+    REQUIRE(cpsFs_beginBatch(CPS_TABLE_CHANNELS) == 0);
+    channel_t channel = namedChannel("Late");
+    REQUIRE(cpsFs_writeChannel(&channel, 3) == 0);
+    channel = namedChannel("Early");
+    REQUIRE(cpsFs_writeChannel(&channel, 0) == 0);
+    // The owner reads what it wrote
+    REQUIRE(channelName(0) == "Early");
+    REQUIRE(channelName(3) == "Late");
+    channel = namedChannel("Again");
+    REQUIRE(cpsFs_writeChannel(&channel, 0) == 0);
+    REQUIRE(cpsFs_endBatch() == 0);
+
+    REQUIRE(channelName(0) == "Again");
+    REQUIRE(channelName(1) == "");
+    REQUIRE(channelName(2) == "Repeater");
+    REQUIRE(channelName(3) == "Late");
+    REQUIRE(cpsFs_readBankData(1, 0) == 2);
+}
+
+TEST_CASE("Codeplug file: a batch and other threads", "[cps][fs][batch]")
+{
+    freshVolume();
+    const std::vector<uint8_t> before = codeplug();
+    writeFile(CPS_FS_CODEPLUG, before);
+
+    // Without a write the file stays as it is
+    REQUIRE(cpsFs_beginBatch(CPS_TABLE_CHANNELS) == 0);
+    REQUIRE(cpsFs_endBatch() == 0);
+    REQUIRE(readFile(CPS_FS_CODEPLUG) == before);
+
+    REQUIRE(cpsFs_beginBatch(CPS_TABLE_CHANNELS) == 0);
+    const channel_t channel = namedChannel("Batch");
+    REQUIRE(cpsFs_writeChannel(&channel, 0) == 0);
+
+    std::string seen;
+    int written = 0;
+    int ended = 0;
+    std::thread other([&] {
+        seen = channelName(0);
+        written = cpsFs_writeChannel(&channel, 1);
+        ended = cpsFs_endBatch();
+    });
+    other.join();
+    REQUIRE(seen == "Local");
+    REQUIRE(written == -EBUSY);
+    REQUIRE(ended == -EINVAL);
+
+    REQUIRE(cpsFs_endBatch() == 0);
+    REQUIRE(channelName(0) == "Batch");
+    REQUIRE(cpsFs_writeChannel(&channel, 1) == 0);
 }
