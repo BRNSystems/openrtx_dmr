@@ -251,6 +251,8 @@ Signals of scripts/dv_test.py and scripts/gen_signals.py, 1 mW from the radio.
 - [x] Tone search: 100.0 Hz found within 7 s. DCS search not tried.
 - [x] DMR private call sent and received (own call played back with the ID
   2319998), Reply time: the PTT answers the caller with a private call.
+- [x] DMR talker alias and the position in a call (fixed position sent, own call
+  played back). TX timer 0:30 with end: 30.0 s of a PTT of 34 s.
 - [x] save-channel (2.8 s), channel by number; the channel list restored.
 - [x] PC app: all 15 pages open and read without an error. Codeplug and settings
   take 10 to 13 s. Run `python3 scripts/test_companion.py` on the PC as well: the

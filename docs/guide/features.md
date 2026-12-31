@@ -92,12 +92,12 @@ with a radio of another maker.
 | Call tones | at the start and end of a call | DMR Extras > Call tones | **Tests only** |
 | Talkgroup filter, listen all | which calls you hear | Settings > DMR > TG filter, F1 | **Tests only** |
 | Names of callers | from a user list | `rtxctl userdb-import` | **Tests only** |
-| Talker alias | your name in a call, that of others | DMR Extras > Alias TX | **Tests only** |
+| Talker alias | your name in a call, that of others | DMR Extras > Alias TX | **On the air**: own call played back |
 | Call alert, radio check | ask a radio, answer it | F1, DMR Extras | **Tests only** |
 | Emergency call | alarm and marked calls. Do not rely on it | F1, DMR Extras > Emergency | **Tests only** |
 | Colour code finder | shows the colour code heard | DMR Extras > CC finder | **Tests only** |
 | Roaming | changes to the strongest repeater of the zone | DMR Extras > Search, Open repeater | **Tests only** |
-| Position in a call | shows where the other is, sends yours | DMR Extras > Send position | **Tests only** |
+| Position in a call | shows where the other is, sends yours | DMR Extras > Send position | **On the air**: own call played back |
 | Position report | one report as data | Messages > Settings > Send Position | **Tests only** |
 | Voice level | loud and soft talkers alike | DMR Extras > Voice level | **Tests only** |
 | Confirmed data | answers packets that ask for it | DMR Extras > Data ack | **On the air**: SDR, 4 of 4 answered |
@@ -367,7 +367,7 @@ More in [Standby and event log](standby-and-log.md).
 |---|---|---|---|
 | Power in watts | 1 W and more | MONI + 6 | **Tests only**: never measured |
 | Power below 50 mW | down to Min | MONI + 6 | **On the air**: 1 mW; the values are estimates |
-| Transmit timer | alert, ends the over | Settings > Radio > TX & shift | **Tests only** |
+| Transmit timer | alert, ends the over | Settings > Radio > TX & shift | **On the air**: ended after 30 s |
 | PTT toggle | press once to talk, again to end | Settings > Radio > TX & shift | **Tests only** |
 | PTT in menus | transmits from any screen | Settings > Radio > TX & shift | **On the air**: M17 |
 | TX without PTT: Any screen | messages and answers from any screen | Settings > Radio > TX & shift | **On the air**: M17 |
