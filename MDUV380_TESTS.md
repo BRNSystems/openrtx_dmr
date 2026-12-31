@@ -393,3 +393,19 @@ and played back to it (port B).
 - [ ] `.starting` goes away after a minute and at a normal switch-off.
 - [ ] The time limit in the modes other than FM.
 - [x] DMR carrier against FM in one recording: within 0.1 kHz.
+
+## 2027-01-01, SDR at 433.5 MHz, 1 mW
+
+| What | Result |
+|---|---|
+| APRS message of another program (Dire Wolf's `gen_packets`) | dropped before: only packets to the destination APRS were taken, and those with uneven tones were lost. Now read, answered with `ack13`, a copy not shown twice |
+| APRS packets as FX.25 (two sizes), IL2P | read and answered; IL2P with the old weak parity is not read |
+| Digipeater | WIDE1-1 becomes `N0CALL*`, WIDE2-2 becomes `N0CALL*,WIDE2-1`, nothing without a path |
+| Tone tail turned | 119 and 179 degrees at 88.5 Hz, level unchanged, until the carrier ends |
+| Full watch | a call on a channel of the list heard and named; the PTT goes home first |
+| Over report, profiles, shortcuts, zone by position, QR code, spectrum, battery page | OK |
+
+Still to try of these: safe power on, power off when idle, night theme, boot
+picture, satellite page outdoors, lone worker, compressor, read-only password,
+quiet stations, MDC1200 emergency, SAME by county, waypoint rename, mesh to a
+callsign, D-STAR and DMR voice after the tables were packed.

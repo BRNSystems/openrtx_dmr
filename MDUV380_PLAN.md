@@ -255,21 +255,24 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
           GDx, CS7000 and Linux fixes. Not taken: the low pass before the
           microphone's decimation (95f7c420), soft Golay for the LICH
           (fd7e05c6), the default VFO when out of band (afb280f2)
-    - [ ] E comfort (being built): battery time left and history, day/night theme, GPS
+    - [x] E comfort (merged; battery page, QR code and spectrum OK on the radio, the rest to try): battery time left and history, day/night theme, GPS
           satellite page, safe power-on, power-off when idle, fox hunt history,
           boot picture, QR code of position or callsign, audio spectrum
-    - [x] F reports (not tried on the radio): radio check report per over (length, average, peak), stations
+    - [x] F reports (over reports and full watch OK on the air, quiet stations not tried): radio check report per over (length, average, peak), stations
           that went quiet in net control, "Full watch" of more than two channels
-    - [x] G settings profiles, digit shortcuts (both OK on the radio), zone by position (not tried)
+    - [x] G settings profiles, digit shortcuts , zone by position (all OK on the radio)
     - [x] H more-receivers: marine DSC and ATIS, 406 MHz beacons, DFM sondes,
           FLEX, all OK on the air at 433.5 MHz from our generator. Left
           out: M10/M20 and iMet sondes (no public document). To check: the
           codes of FLEX come from a public article, not from the maker
     - [x] I TX audio: microphone compressor; CTCSS phase reversal tail
-          (not tried on the radio; the tail needs a look with the SDR)
+          (tail OK with the SDR: exactly 120 and 180 degrees; compressor to try)
     - [x] J lone worker timer (off by default), APRS iGate on the PC
           (not tried on the radio)
-    - [ ] K large: MMDVM hotspot over USB, single frequency DMR repeater, "ALL"
+    - [x] flash freed (78 KB; 54 KB left after E, I, J, M): integer printf, packed
+          tables and help texts, settings fields by a table. No %f in the
+          firmware, scripts/test_printf_formats.py checks it
+    - [ ] K (being built) large: MMDVM hotspot over USB, single frequency DMR repeater, "ALL"
           mode, NXDN. After everything else
     - [x] R web-pages (OK on the radio) (user, 2026-12-31): the radio's web pages with everything
           useful and interesting; a chat room in the browser for as many people
@@ -279,7 +282,7 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
           the tree), D-STAR header and slow data; then dPMR, YSF texts, P25
           identification. Voice of D-STAR and P25 needs one more decoder file
           each: the user agreed to the import on 2026-12-31
-    - [ ] T packet at 4800 baud with IL2P; offline map; frequency counter and
+    - [ ] T (being built) packet at 4800 baud with IL2P; offline map; frequency counter and
           scope of the audio; receive-only lock; Doppler for SSTV; bearing by
           ear; cap on automatic answers; POCSAG copies combined; browser editor
     - [x] U every digital mode tried on VHF, both ways (user, 2026-12-31), at
@@ -299,11 +302,11 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     - [x] W demo files and a demo for every feature (docs/guide/demo.md),
           installed on the radio
     From the audit of the old plans (2026-12-31):
-    - [ ] L safety: done in upstream-fixes: no settings reload or sync while
+    - [ ] L (being built with N, O) safety: done in upstream-fixes: no settings reload or sync while
           transmitting, less rtx stack, CSV work in its own thread. The
           settings are saved by a thread of their own (measure on the radio). Open: power-cut tests of the
           file system
-    - [ ] M small leftovers: fixed position in beacons and other sent positions;
+    - [x] M small leftovers: fixed position in beacons and other sent positions;
           script events for files, SSTV pictures and raw data; MDC1200
           emergency shown; SAME by county and with sound; rename a waypoint;
           crash report in the log; `#` help on every entry; import of factory

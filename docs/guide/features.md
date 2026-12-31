@@ -55,7 +55,7 @@ More in [Voice modes](voice-modes.md#fm).
 | Noise squelch | opens by noise, or by both | Settings > FM > Sql type | **Tests only** |
 | CTCSS, DCS | tones for sending and receiving | MONI + 1, 2, 3 | **On the air**: SDR, both ways |
 | Tone search | finds the tone of a signal | Settings > FM > Tone search | **On the air**: SDR, a CTCSS tone; DCS in tests only |
-| Tone tail | no noise at the end of an over: the tone off, or turned by 120 or 180 degrees | Settings > FM > Tone tail | **On the air**: SDR, CTCSS and DCS off; turned in tests only |
+| Tone tail | no noise at the end of an over: the tone off, or turned by 120 or 180 degrees | Settings > FM > Tone tail | **On the air**: SDR, CTCSS off and turned by exactly 120 and 180 degrees, DCS |
 | Roger beep | five patterns at the end of an over | Settings > FM > Roger beep | **On the air**: SDR, all five |
 | 1750 Hz tone burst | opens older repeaters | PTT + `#` | **Tests only** |
 | DTMF text | sends digits as tones | Messages > New Message, `rtxctl dtmf` | **On the air**: SDR read all 16 |
@@ -169,12 +169,12 @@ More in [Data modes](data-modes.md#aprs).
 | Position | one report at the PTT, received ones shown | mode APRS | **On the air**: SDR and pager |
 | Messages | to a callsign | Messages > New Message, `rtxctl aprs` | **On the air**: SDR and pager, both ways |
 | Station list | distance and direction, Mic-E, telemetry | Menu > APRS | **Tests only** |
-| Error correction | FX.25 and IL2P | Settings > APRS > Error correction | **On the air**: read on a PC, one of each from the pager |
+| Error correction | FX.25 and IL2P | Settings > APRS > Error correction | **On the air**: both ways with Dire Wolf; not the old IL2P with weak parity |
 | Beacons | by time, distance, speed and at turns, rarer standing still | Settings > APRS > Beacons | **Tests only** |
 | Beacons from other modes | on an APRS frequency of its own, for a moment | Settings > APRS > Beacons > Frequency | **On the air**: from FM, every minute, read on a PC |
 | What a position holds | own symbol, comment, SSID, course, speed, altitude | Settings > APRS > Beacons, SSID | **Tests only** |
-| Acknowledge | answers messages | Settings > APRS > Acknowledge | **Tests only** |
-| Digipeater | relays others | Settings > APRS > Digipeater | **Tests only** |
+| Acknowledge | answers messages | Settings > APRS > Acknowledge | **On the air**: a message of Dire Wolf answered, decoded with the SDR |
+| Digipeater | relays others | Settings > APRS > Digipeater | **On the air**: SDR, own call, WIDE1-1 and WIDE2-2 |
 | iGate, receive only | the PC passes what the radio hears on to APRS-IS; a dry run without server, callsign and passcode | `scripts/rtxctl_igate.py` | **Tests only** |
 | KISS | a modem for APRS programs | Settings > APRS > KISS, `rtxctl kiss` | **Tests only** |
 
@@ -232,8 +232,8 @@ More in [Scan, dual watch, scope, fox hunt](receive-tools.md).
 | Priority channel | looked at again and again | `#` in the channel list | **Tests only** |
 | Sides A and B | two channels, one at a time | MONI + `*`, `rtxctl dual` | **On the radio** |
 | Dual watch | looks at the other side | MONI + `#`, `rtxctl dual on` | **Tests only** |
-| Full watch | dual watch also on the channels of a scan list | Settings > Radio > Dual watch > DW list | **Tests only** |
-| Zone by position | suggests a zone, or goes to it, when you come to its place | More tools > Zone places, `rtxctl zone-place` | **Tests only** |
+| Full watch | dual watch also on the channels of a scan list | Settings > Radio > Dual watch > DW list | **On the air**: SDR, a call on a channel of the list |
+| Zone by position | suggests a zone, or goes to it, when you come to its place | More tools > Zone places, `rtxctl zone-place` | **On the radio** |
 | Band scope | signals around a frequency, waterfall | Menu > Scope, `rtxctl scope` | **On the radio** |
 | Auto listen | the scope stops at a signal | Settings > Scope & Fox > Auto listen | **Tests only** |
 | Fox hunt | beep and level while you search | Menu > Fox hunt, `rtxctl fox` | **Tests only** |
@@ -280,7 +280,7 @@ More in [Scripts](scripts.md) and [More tools](more-tools.md).
 | [Demo](demo.md) | scripts, web pages and samples for the flash | `rtxctl demo-install` | **On the radio** |
 | Scripts that transmit | with limits of time and band | Tools > Scripts > Settings > May transmit | **On the air**: SDR, FM, cut off at the limit |
 | Command files | commands run by the PC | `rtxctl run` | **Tests only** |
-| Settings profiles | all settings under a name, with a look at what changes | More tools > Profiles, `rtxctl profile` | **Tests only** |
+| Settings profiles | all settings under a name, with a look at what changes | More tools > Profiles, `rtxctl profile` | **On the radio** |
 | Schedules | alarm, tunes to a net, only listens | More tools > Schedules | **On the radio** |
 | Lone worker timer | asks for a key press, counts down, then the siren; **(TX)** an emergency of DMR or APRS only if you choose it | More tools > Lone worker | **Tests only** |
 | Parrot | repeats each over | More tools > Relay > Repeat voice | **On the air**: SDR, FM |
@@ -326,7 +326,7 @@ More in [Files on the radio](files.md) and [Recorder](recorder.md).
 | Files to a group | one sender, many receivers | Files > Send to group | **Tests only** |
 | Share a zone | its channels as a file | Files > Zone to file, Import zone | **Tests only** |
 | Event log, Last heard | every over with time and level | Menu > Last heard, `rtxctl events` | **On the radio** |
-| Over reports | length, average and strongest level after each over | by itself, More tools > Over reports | **Tests only** |
+| Over reports | length, average and strongest level after each over | by itself, More tools > Over reports | **On the air**: SDR |
 | Answer a station heard | call, message, call alert, save as contact | Enter in Last heard | **Tests only** |
 
 ## PC tools and companion app
@@ -372,7 +372,7 @@ More in [Screens and keys](screens-and-keys.md).
 | MONI macros | tone, mode, power, squelch without menus | MONI + key | **On the radio** |
 | F1 | opens Messages | F1 | **On the radio** |
 | Other actions of F1 | 20 to choose from | Settings > Accessibility | **Tests only** |
-| Digit shortcuts | a digit opens a menu or setting, runs a script | More tools > Shortcuts, `rtxctl shortcut` | **Tests only** |
+| Digit shortcuts | a digit opens a menu or setting, runs a script | More tools > Shortcuts, `rtxctl shortcut` | **On the radio** |
 | Help on a setting | explains the entry | hold `#` | **On the radio** |
 | Help on every menu entry | menus, tools and games too | hold `#` | **Tests only** |
 | Voice prompts, reading aloud | English, files on the flash | Settings > Accessibility > Voice | **On the radio**: runs, nobody judged it |
@@ -432,8 +432,8 @@ More in [GPS and tools](gps-and-tools.md), [More tools](more-tools.md) and
 | Missed calls | who called, with a recording | More tools > Missed calls | **Tests only** |
 | Morse trainer | hear a letter, type it | More tools > Morse trainer | **Tests only** |
 | One-time codes | login codes (TOTP), keys unprotected | More tools > One-time codes | **Tests only** |
-| QR code | position, callsign, DMR ID or channel for a phone to read | More tools > QR code | **Tests only** |
-| Audio spectrum | tones of the received audio, FM only | More tools > Audio spectrum | **Tests only** |
+| QR code | position, callsign, DMR ID or channel for a phone to read | More tools > QR code | **On the radio** |
+| Audio spectrum | tones of the received audio, FM only | More tools > Audio spectrum | **On the air**: SDR, a tone of 1700 Hz |
 
 ## Not built
 

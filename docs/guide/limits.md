@@ -92,12 +92,12 @@ looked for in the pager. With a second radio neither was tried.
 | FM | 1750 Hz tone, DTMF keys, tone search for DCS, FleetSync, VOX, noise squelch with weak signals, PTT toggle |
 | DMR | repeaters, call alert, radio check, **emergency**, CC finder, search for repeaters, radios of other makers |
 | M17 | microphone, reflectors and hotspots, BERT, fast speeds, confirmed packets |
-| Data | receiving SSTV in all modes but Robot 36, sending PD160 to PD290, Hell, sending OOK codes, sensors, KISS, digipeater, APRS beacons and acknowledgements, APRS from real stations, weather balloons, calls of ships, distress beacons, FLEX pagers |
+| Data | receiving SSTV in all modes but Robot 36, sending PD160 to PD290, Hell, sending OOK codes, sensors, KISS, APRS beacons by GPS, APRS from real stations, weather balloons, calls of ships, distress beacons, FLEX pagers |
 | Between radios | file transfer, mesh, radio games, *All* of status by radio, encrypted texts in DMR, repeated texts |
 | Network | IP and pings in DMR between two radios; IP of the PC by radio; browser, terminal, command line and `rtxctl.py` by radio; Windows and macOS; pages by scripts; second ID and *Own* addresses; name search |
 | Transmitting | TX without PTT: Also when dark |
 | Recorder | sending a recording, recording your own FM |
-| More tools | satellites, radar, locator, fixed position, converter, missed calls, Morse trainer, one-time codes, battery time left, QR codes, audio spectrum; the parrot in DMR and M17 |
+| More tools | satellites, radar, locator, fixed position, converter, missed calls, Morse trainer, one-time codes, battery time left; the parrot in DMR and M17 |
 | GPS | waypoints, trip, signal log, nearest repeaters outdoors |
 | Scope | Auto listen with real signals |
 | Standby | how long the battery lasts, what Battery save saves; safe power-on; power off when idle |
