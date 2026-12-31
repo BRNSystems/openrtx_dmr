@@ -122,7 +122,7 @@ These work in every mode:
 | Up, Down, knob | move |
 | Enter | open, change, accept |
 | Esc | back |
-| `#` held | help on this entry (in settings menus, also Messages and Scripts) |
+| `#` held | help on this entry (in all menus, Tools and Games) |
 
 In a help page F1 reads the text aloud if [voice files](recorder.md#voice-prompts)
 are on the radio. A few entries have no help.

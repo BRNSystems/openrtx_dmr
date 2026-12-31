@@ -331,6 +331,7 @@ More in [Screens and keys](screens-and-keys.md).
 | F1 | opens Messages | F1 | **On the radio** |
 | Other actions of F1 | 20 to choose from | Settings > Accessibility | **Tests only** |
 | Help on a setting | explains the entry | hold `#` | **On the radio** |
+| Help on every menu entry | menus, tools and games too | hold `#` | **Tests only** |
 | Voice prompts, reading aloud | English, files on the flash | Settings > Accessibility > Voice | **On the radio**: runs, nobody judged it |
 | Volume lock | the knob cannot change the volume | Settings > Accessibility | **Tests only** |
 

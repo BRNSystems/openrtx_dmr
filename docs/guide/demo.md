@@ -409,6 +409,7 @@ Of 198 features 79 can be shown alone, 108 with a second station, 11 have no dem
 | F1 | Alone | press it on the main screen |
 | Other actions of F1 | Alone | choose another one, press F1 |
 | Help on a setting | Alone | hold `#` on any setting |
+| Help on every menu entry | Alone | hold `#` in the main menu, in Tools or in Games |
 | Voice prompts, reading aloud | Alone | needs the voice files, `rtxctl voice`; then turn Voice on and walk through the menu |
 | Volume lock | Alone | switch it on and turn the knob |
 
