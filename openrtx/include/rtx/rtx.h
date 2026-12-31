@@ -171,6 +171,13 @@ typedef struct
              dmrSeenCcValid : 1,       /**< ... heard just now         */
              dmrDataAck   : 1,         /**< DMR answer confirmed data  */
              dmrUdpCompress : 2;       /**< enum dmrUdpCompress        */
+    uint32_t dmrCallId;                /**< Whom PTT calls now         */
+    uint8_t  dmrCallPrivate : 1,       /**< ... as a private call      */
+             dmrCallKind : 2,          /**< enum dmrTargetKind         */
+             dmrQuick    : 1,          /**< dmrDstId was typed in      */
+             dmrTones    : 2,          /**< enum dmrTones              */
+             dmrAdmit    : 2;          /**< enum dmrAdmit              */
+    uint8_t  dmrReply;                 /**< enum dmrReplyTime          */
     char     dmrRxAlias[32];           /**< Talker alias of the call   */
 #endif
 #ifdef CONFIG_YSF

@@ -334,6 +334,9 @@ enum settingId {
     SETTING_AUTO_LOCK,
     SETTING_LOCK_PTT,
     SETTING_VOX_HANG,
+    SETTING_DMR_REPLY,
+    SETTING_DMR_ADMIT,
+    SETTING_DMR_TONES,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

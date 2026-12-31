@@ -297,6 +297,11 @@ export class Link {
   setBandwidth(wide) { return this.command(CMD.SET_BANDWIDTH, Uint8Array.of(wide ? 1 : 0)); }
   setSquelch(dbm) { return this.command(CMD.SET_SQUELCH, pack('b', dbm)); }
   setDmr(cc, ts) { return this.command(CMD.SET_DMR, Uint8Array.of(cc, ts)); }
+  // Kind: 0 the channel's contact, 1 talkgroup, 2 private call
+  setDmrTarget(kind, id) {
+    return this.command(CMD.SET_DMR, Uint8Array.of(kind, id & 0xFF,
+      (id >> 8) & 0xFF, (id >> 16) & 0xFF, 0));
+  }
   ptt(on) { return this.command(CMD.PTT, Uint8Array.of(on ? 1 : 0)); }
   requestScreen() { return this.command(CMD.SCREEN); }
 

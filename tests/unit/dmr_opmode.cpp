@@ -61,6 +61,12 @@ static bool netPending;
 static struct dmrDataPacket netPacket;
 static std::vector<int> netResults;
 static size_t netReceived;
+static bool ptt;
+static bool voiceTx;
+static struct dmrCallInfo callInfo;
+static struct dmrConfig linkConfig; ///< What the link layer was given last.
+static struct dmrConfig txConfig;   ///< What it had when a call began.
+static int callsStarted;
 
 // Link layer
 int dmr_enable()
@@ -70,19 +76,24 @@ int dmr_enable()
 void dmr_disable()
 {
 }
-void dmr_configure(const struct dmrConfig *)
+void dmr_configure(const struct dmrConfig *config)
 {
+    linkConfig = *config;
 }
 void dmr_startTx()
 {
+    txConfig = linkConfig;
+    callsStarted++;
+    voiceTx = true;
 }
 void dmr_stopTx()
 {
+    voiceTx = false;
     txEnd = tick;
 }
 bool dmr_txActive()
 {
-    return tick < txEnd;
+    return voiceTx || (tick < txEnd);
 }
 bool dmr_txFailed()
 {
@@ -144,7 +155,7 @@ int dmr_popRxAlias(uint8_t *)
 }
 void dmr_getCallInfo(struct dmrCallInfo *info)
 {
-    memset(info, 0x00, sizeof(*info));
+    *info = callInfo;
 }
 
 // Vocoder, recorder and audio: no voice here
@@ -226,7 +237,7 @@ void rtx_ledOff(const led_t)
 }
 bool platform_getPttStatus()
 {
-    return false;
+    return ptt;
 }
 void sleepFor(unsigned int, unsigned int)
 {
@@ -347,6 +358,10 @@ struct Radio {
         netPending = false;
         netResults.clear();
         netReceived = 0;
+        ptt = false;
+        voiceTx = false;
+        callInfo = {};
+        callsStarted = 0;
         status.opStatus = OFF;
         status.rxFrequency = 433500000;
         status.txFrequency = 433500000;
@@ -775,4 +790,159 @@ TEST_CASE("DMR mode carries the pings of the tools", "[dmr][opmode][net]")
     const int blocks = dmrData_encode(&got, bursts);
     radio.hear(bursts, blocks, got.rate);
     REQUIRE(toolsReceived == 1);
+}
+
+/// A voice call heard for a second, then silence.
+static void hearCall(Radio &radio, const uint32_t src, const uint32_t dst,
+                     const bool privateCall)
+{
+    callInfo.srcId = src;
+    callInfo.dstId = dst;
+    callInfo.privateCall = privateCall;
+    callInfo.callSeq++;
+    callInfo.active = true;
+    callInfo.synced = true;
+    radio.run(1000);
+    callInfo.active = false;
+    callInfo.synced = false;
+    radio.run(100);
+}
+
+/// Hold PTT for half a second.
+static void talk(Radio &radio)
+{
+    ptt = true;
+    radio.run(500);
+    ptt = false;
+    radio.run(100);
+}
+
+TEST_CASE("DMR mode answers the call heard last", "[dmr][opmode][call]")
+{
+    Radio radio;
+    radio.status.dmrDstId = 91;
+    radio.status.dmrReply = DMR_REPLY_5S;
+    radio.status.dmrTgFilter = 0;
+
+    SECTION("Without a call PTT goes to the contact")
+    {
+        talk(radio);
+        REQUIRE(callsStarted == 1);
+        REQUIRE(txConfig.dstId == 91);
+        REQUIRE(txConfig.privateCall == false);
+    }
+
+    SECTION("A private call: its caller, then the contact again")
+    {
+        hearCall(radio, PEER_ID, OWN_ID, true);
+        REQUIRE(radio.status.dmrCallId == PEER_ID);
+        REQUIRE(radio.status.dmrCallKind == DMR_TARGET_REPLY);
+        talk(radio);
+        REQUIRE(txConfig.dstId == PEER_ID);
+        REQUIRE(txConfig.privateCall);
+        // The filter has the contact back, the answer time began again
+        REQUIRE(linkConfig.dstId == 91);
+        radio.run(4500);
+        talk(radio);
+        REQUIRE(txConfig.dstId == PEER_ID);
+        radio.run(6000);
+        REQUIRE(radio.status.dmrCallKind == DMR_TARGET_CONTACT);
+        talk(radio);
+        REQUIRE(txConfig.dstId == 91);
+        REQUIRE(txConfig.privateCall == false);
+        REQUIRE(callsStarted == 3);
+    }
+
+    SECTION("A group call: its talkgroup")
+    {
+        hearCall(radio, PEER_ID, 2, false);
+        talk(radio);
+        REQUIRE(txConfig.dstId == 2);
+        REQUIRE(txConfig.privateCall == false);
+    }
+
+    SECTION("A new configuration during the answer does not change it")
+    {
+        hearCall(radio, PEER_ID, OWN_ID, true);
+        ptt = true;
+        radio.run(100);
+        radio.status.dmrCallId = 0;
+        radio.status.dmrCallPrivate = 0;
+        radio.mode.update(&radio.status, true);
+        REQUIRE(linkConfig.dstId == PEER_ID);
+        REQUIRE(radio.status.dmrCallId == PEER_ID);
+        ptt = false;
+        radio.run(100);
+        REQUIRE(linkConfig.dstId == 91);
+    }
+
+    SECTION("On another frequency there is no one to answer")
+    {
+        hearCall(radio, PEER_ID, OWN_ID, true);
+        radio.status.rxFrequency = 433600000;
+        radio.run(10);
+        talk(radio);
+        REQUIRE(txConfig.dstId == 91);
+        // Dual watch comes back
+        radio.status.rxFrequency = 433500000;
+        radio.run(10);
+        talk(radio);
+        REQUIRE(txConfig.dstId == PEER_ID);
+    }
+
+    SECTION("Off: always the contact")
+    {
+        radio.status.dmrReply = DMR_REPLY_OFF;
+        hearCall(radio, PEER_ID, OWN_ID, true);
+        talk(radio);
+        REQUIRE(txConfig.dstId == 91);
+    }
+}
+
+TEST_CASE("DMR mode refuses PTT on a busy channel", "[dmr][opmode][call]")
+{
+    Radio radio;
+    radio.status.dmrDstId = 91;
+    radio.status.dmrTones = DMR_TONES_ALL;
+    dmrCall_takeTone();
+    callInfo.active = true;
+    callInfo.synced = true;
+    radio.run(100);
+
+    SECTION("Always send")
+    {
+        talk(radio);
+        REQUIRE(callsStarted == 1);
+    }
+
+    SECTION("Not in calls, and not in the same press once it is free")
+    {
+        radio.status.dmrAdmit = DMR_ADMIT_NO_CALL;
+        ptt = true;
+        radio.run(100);
+        REQUIRE(callsStarted == 0);
+        REQUIRE(dmrCall_takeTone() == DMR_CALL_TONE_DENIED);
+        callInfo.active = false;
+        radio.run(100);
+        REQUIRE(callsStarted == 0);
+        REQUIRE(dmrCall_takeTone() == DMR_CALL_TONE_END);
+        ptt = false;
+        radio.run(100);
+        // The signal of a repeater without a call does not matter
+        talk(radio);
+        REQUIRE(callsStarted == 1);
+    }
+
+    SECTION("Not on a signal")
+    {
+        radio.status.dmrAdmit = DMR_ADMIT_NO_SIGNAL;
+        callInfo.active = false;
+        radio.run(100);
+        talk(radio);
+        REQUIRE(callsStarted == 0);
+        callInfo.synced = false;
+        radio.run(100);
+        talk(radio);
+        REQUIRE(callsStarted == 1);
+    }
 }

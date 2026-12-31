@@ -271,6 +271,9 @@ static const char *const NAMES[] = {
     "auto_lock",
     "lock_ptt",
     "vox_hang",
+    "dmr_reply",
+    "dmr_admit",
+    "dmr_tones",
 };
 
 static bool isNumber(const struct settingInfo *info)

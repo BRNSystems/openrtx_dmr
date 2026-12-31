@@ -289,6 +289,11 @@ OpMode_DMR::OpMode_DMR(const struct vocoder_ops *vocoder, const uint8_t fid)
     : data(nullptr)
     , vocoder(vocoder)
     , fid(fid)
+    , reply()
+    , target()
+    , targetKind(DMR_TARGET_CONTACT)
+    , replyFrequency(0)
+    , replySlot(0)
     , callSeq(0)
     , rxAudioPath(-1)
     , txAudioPath(-1)
@@ -299,6 +304,8 @@ OpMode_DMR::OpMode_DMR(const struct vocoder_ops *vocoder, const uint8_t fid)
     , txFromFile(false)
     , callActive(false)
     , rxSynced(false)
+    , txRefused(false)
+    , txTargetSet(false)
     , encoderStarts(0)
 {
 }
@@ -325,6 +332,8 @@ void OpMode_DMR::enable()
     transmitting = false;
     callActive = false;
     rxSynced = false;
+    txRefused = false;
+    txTargetSet = false;
 }
 
 void OpMode_DMR::disable()
@@ -368,6 +377,7 @@ void OpMode_DMR::update(rtxStatus_t *const status, const bool newCfg)
 
     if (newCfg || (status->opStatus == OFF))
         configure(status);
+    chooseTarget(status);
 
     if (status->opStatus == OFF) {
         radio_enableRx();
@@ -409,10 +419,12 @@ void OpMode_DMR::configure(const rtxStatus_t *const status)
     struct dmrConfig cfg;
 
     cfg.ownId = status->dmrOwnId;
-    cfg.dstId = status->dmrDstId;
+    // An answer goes to its own target, which the filter needs no other time
+    cfg.dstId = txTargetSet ? target.id : status->dmrDstId;
     cfg.colorCode = status->dmrColorCode;
     cfg.timeslot = (status->dmrTimeslot == 2) ? 2 : 1;
-    cfg.privateCall = status->dmrPrivate;
+    cfg.privateCall = txTargetSet ? target.privateCall :
+                                    (bool)status->dmrPrivate;
     cfg.repeater = (status->rxFrequency != status->txFrequency);
     cfg.tgFilter = status->dmrTgFilter;
     cfg.ccAny = status->dmrCcAny || status->dmrCcFinder;
@@ -443,6 +455,8 @@ void OpMode_DMR::followRadioState(rtxStatus_t *const status)
         radio_enableTx();
         dmr_armPa(true);
         status->opStatus = TX;
+        if (transmitting && !txFromFile)
+            dmrCall_postTone(DMR_CALL_TONE_PERMIT, status->dmrTones);
     } else {
         dmr_armPa(false);
         radio_enableRx();
@@ -463,6 +477,14 @@ void OpMode_DMR::rxState(rtxStatus_t *const status)
     status->dmrRxActive = info.active;
     status->dmrRxCc = info.colorCode;
     status->dmrRxPrivate = info.privateCall;
+    if (info.active) {
+        dmrCall_heard(&reply, info.srcId, info.dstId, info.privateCall,
+                      status->dmrOwnId, status->dmrReply, getTick());
+        replyFrequency = status->rxFrequency;
+        replySlot = status->dmrTimeslot;
+    } else if (callActive && !transmitting) {
+        dmrCall_postTone(DMR_CALL_TONE_END, status->dmrTones);
+    }
     callActive = info.active;
     rxSynced = info.synced;
     status->rxActivity = info.active;
@@ -532,6 +554,55 @@ void OpMode_DMR::rxState(rtxStatus_t *const status)
         stopRxAudio();
 }
 
+void OpMode_DMR::chooseTarget(rtxStatus_t *const status)
+{
+    const long long now = getTick();
+
+    if (txTargetSet && !transmitting && !dmr_txActive()) {
+        txTargetSet = false;
+        configure(status);
+        dmrCall_extend(&reply, status->dmrReply, now);
+    }
+
+    if (!transmitting && !txTargetSet) {
+        // Not on another channel, where dual watch may be looking
+        const bool sameChannel = (replyFrequency == status->rxFrequency)
+                              && (replySlot == status->dmrTimeslot);
+
+        if (sameChannel && dmrCall_replying(&reply, now)) {
+            target = reply.target;
+            targetKind = DMR_TARGET_REPLY;
+        } else {
+            target.id = status->dmrDstId;
+            target.privateCall = status->dmrPrivate;
+            targetKind = status->dmrQuick ? DMR_TARGET_QUICK :
+                                            DMR_TARGET_CONTACT;
+        }
+    }
+
+    status->dmrCallId = target.id;
+    status->dmrCallPrivate = target.privateCall;
+    status->dmrCallKind = targetKind;
+}
+
+bool OpMode_DMR::txAdmitted(const rtxStatus_t *const status)
+{
+    if (txRefused)
+        return false;
+
+    const bool emergency = (data != nullptr) && data->emergencyOn;
+    if (emergency || dmrCall_admitted(status->dmrAdmit, callActive, rxSynced))
+        return true;
+
+    // A recording waits for the channel instead
+    if (platform_getPttStatus() || hostlink_ptt()) {
+        txRefused = true;
+        dmrCall_postTone(DMR_CALL_TONE_DENIED, status->dmrTones);
+    }
+
+    return false;
+}
+
 void OpMode_DMR::txState(rtxStatus_t *const status)
 {
     uint8_t frame[DMR_VOICE_FRAME_BYTES];
@@ -540,8 +611,16 @@ void OpMode_DMR::txState(rtxStatus_t *const status)
               && (rtx_txDisabledForFileSend(status, recordingSendActive()) == false)
               && (status->dmrOwnId != 0);
 
-    if (ptt && canTx && (transmitting == false) && (dmr_txActive() == false)) {
+    if (ptt == false)
+        txRefused = false;
+
+    if (ptt && canTx && (transmitting == false) && (dmr_txActive() == false)
+        && txAdmitted(status)) {
         stopRxAudio();
+        if (targetKind == DMR_TARGET_REPLY) {
+            txTargetSet = true;
+            configure(status);
+        }
         // A recording sent needs neither the microphone nor the encoder
         txFromFile = !platform_getPttStatus() && !hostlink_ptt();
         if (txFromFile == false)
@@ -581,7 +660,7 @@ void OpMode_DMR::txState(rtxStatus_t *const status)
         spied.dir = HOSTLINK_SPY_TX;
         spied.kind = HOSTLINK_SPY_VOICE;
         spied.src = status->dmrOwnId;
-        spied.dst = status->dmrDstId;
+        spied.dst = status->dmrCallId;
         spied.fid = fid;
         spied.info = 0;
     }
@@ -593,7 +672,7 @@ void OpMode_DMR::txState(rtxStatus_t *const status)
         if (spying)
             spy(&spied, frame, DMR_VOICE_FRAME_BYTES);
         dmr_pushTxFrame(frame);
-        recordFrame(getID(), frame, status->dmrOwnId, status->dmrDstId,
+        recordFrame(getID(), frame, status->dmrOwnId, status->dmrCallId,
                     REC_FLAG_TX);
     }
 

@@ -329,7 +329,8 @@ typedef struct
     uint8_t kissTx         : 1,          // APRS: transmit the PC's KISS frames
             kissSerial     : 1,          // KISS on the USB serial port itself
             gamesRadio     : 1,          // Games between radios transmit
-            _reservedKs1   : 5;
+            dmrReply       : 3,          // enum dmrReplyTime, core/dmr_call.h
+            dmrAdmit       : 2;          // enum dmrAdmit
     uint8_t dmrAliasTx       : 1,        // Send the callsign as talker alias
             dmrRadioCheckReply : 1,      // Answer a radio check
             dmrCallAlertAck  : 1,        // Acknowledge a call alert
@@ -363,7 +364,8 @@ typedef struct
     char    mdcId[5];                    // MDC1200 ID, MDC_ID_DIGITS + NUL
     uint8_t mdcTx          : 2,          // enum mdcTxWhen, core/mdc_tx.h
             mdcDelay       : 2,          // enum mdcDelay
-            _reservedMd1   : 4;
+            dmrTones       : 2,          // enum dmrTones, core/dmr_call.h
+            _reservedMd1   : 2;
 }
 __attribute__((packed)) settings_t;
 

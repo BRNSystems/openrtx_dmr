@@ -5,6 +5,7 @@
  */
 
 #include "hwconfig.h"
+#include "core/dmr_call.h"
 #include "core/memory_profiling.h"
 #ifdef CONFIG_HOSTLINK
 #include "core/hostlink.h"
@@ -227,6 +228,19 @@ static void dmrConfigure(rtxStatus_t *cfg, const channel_t *ch)
         cfg->dmrPrivate = (contact.info.dmr.contactType == PRIVATE);
     }
 
+    struct dmrCallTarget quick;
+    cfg->dmrQuick = dmrCall_getQuick(ch, &quick);
+    if(cfg->dmrQuick)
+    {
+        cfg->dmrDstId   = quick.id;
+        cfg->dmrPrivate = quick.privateCall;
+    }
+
+    // The DMR modes choose again, other modes show this one
+    cfg->dmrCallId      = cfg->dmrDstId;
+    cfg->dmrCallPrivate = cfg->dmrPrivate;
+    cfg->dmrCallKind    = cfg->dmrQuick ? DMR_TARGET_QUICK : DMR_TARGET_CONTACT;
+
     int size = cps_readRxGroup(ch->groupList_index, dmrRxGroup,
                                DMR_RX_GROUP_SIZE);
     cfg->dmrRxGroup     = dmrRxGroup;
@@ -241,6 +255,9 @@ static void dmrConfigure(rtxStatus_t *cfg, const channel_t *ch)
     cfg->dmrUdpCompress = state.settings.dmrUdpCompress;
     cfg->dmrEmergencyMode = state.settings.dmrEmergency;
     cfg->dmrCcFinder    = state.settings.dmrCcFinder;
+    cfg->dmrReply       = state.settings.dmrReply;
+    cfg->dmrAdmit       = state.settings.dmrAdmit;
+    cfg->dmrTones       = state.settings.dmrTones;
 }
 #endif
 

@@ -7,9 +7,11 @@
 # Build every target and run the tests of a worktree, inside the
 # devcontainer: scripts/devcontainer.sh scripts/build_all.sh <worktree> [step]
 # Logs go to <worktree>/build_logs/<step>; prints ALL OK when all pass.
+# BUILD_CM4 names another directory than build_cm4 for the Cortex-M4 targets.
 [ -n "$1" ] || { echo "usage: build_all.sh <worktree> [step]"; exit 2; }
 W=$(cd "$1" && pwd)
 step=${2:-check}
+B4=${BUILD_CM4:-build_cm4}
 L=$W/build_logs/$step
 mkdir -p "$L"; cd "$W"
 fail=0
@@ -30,10 +32,10 @@ build_linux() {
 
 # All targets in one go; one that fails does not stop the others (-k 0)
 build_cm4() {
-  setup build_cm4 --cross-file cross_cm4.txt
-  ninja -C build_cm4 -j "$J" -k 0 $(for t in $CM4; do echo openrtx_$t; done) > "$L"/cm4.log 2>&1 && return
+  setup "$B4" --cross-file cross_cm4.txt
+  ninja -C "$B4" -j "$J" -k 0 $(for t in $CM4; do echo openrtx_$t; done) > "$L"/cm4.log 2>&1 && return
   for t in $CM4; do
-    meson compile -C build_cm4 openrtx_$t > "$L"/$t.log 2>&1 || echo "FAIL $t"
+    meson compile -C "$B4" openrtx_$t > "$L"/$t.log 2>&1 || echo "FAIL $t"
   done
 }
 

@@ -5,6 +5,7 @@
  */
 
 #include "hwconfig.h"
+#include "core/dmr_call.h"
 #include "core/hostlink.h"
 #include "core/trace.h"
 #include "core/hostlink_foxhunt.h"
@@ -419,7 +420,7 @@ static int OWN_FRAME cmdStatus(uint8_t *resp, size_t *respLen)
     putLe32(resp + n, st.dmrOwnId);
     resp[n + 4] = st.dmrColorCode;
     resp[n + 5] = st.dmrTimeslot;
-    putLe32(resp + n + 6, st.dmrDstId);
+    putLe32(resp + n + 6, st.dmrCallId);
     resp[n + 10] = st.dmrRxActive;
     putLe32(resp + n + 11, st.dmrRxSrc);
 #elif defined(CONFIG_M17_IP)
@@ -729,8 +730,46 @@ static int cmdSetMode(const uint8_t *arg, const size_t len)
     return 0;
 }
 
+#ifdef CONFIG_DMR
+/*
+ * Whom PTT calls on the channel in use, enum hostlinkDmrTarget.
+ */
+static int setDmrTarget(const uint8_t kind, const uint32_t id)
+{
+    int ret = 0;
+
+    if (kind > HOSTLINK_DMR_TARGET_PRIVATE)
+        return -EINVAL;
+
+    pthread_mutex_lock(&state_mutex);
+    if (rtx_isDmrMode(state.channel.mode) == false) {
+        ret = -EPERM;
+    } else if (kind == HOSTLINK_DMR_TARGET_CONTACT) {
+        dmrCall_clearQuick();
+    } else {
+        const struct dmrCallTarget target = {
+            .id = id,
+            .privateCall = (kind == HOSTLINK_DMR_TARGET_PRIVATE),
+        };
+        ret = dmrCall_setQuick(&state.channel, &target);
+    }
+
+    if (ret < 0) {
+        pthread_mutex_unlock(&state_mutex);
+        return ret;
+    }
+
+    channelChanged();
+    return 0;
+}
+#endif
+
 static int cmdSetDmr(const uint8_t *arg, const size_t len)
 {
+#ifdef CONFIG_DMR
+    if (len == 5)
+        return setDmrTarget(arg[0], getLe32(arg + 1));
+#endif
     if ((len != 2) || (arg[0] > 15) || (arg[1] < 1) || (arg[1] > 2))
         return -EINVAL;
 

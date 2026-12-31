@@ -1072,6 +1072,15 @@ def cmd_dmr(link: Link, args) -> None:
     link.command(CMD_SET_DMR, bytes([args.cc, args.ts]))
 
 
+def cmd_dmr_call(link: Link, args) -> None:
+    """Whom PTT calls on the channel in use."""
+    if args.id is None:
+        kind = 0
+    else:
+        kind = 2 if args.private else 1
+    link.command(CMD_SET_DMR, struct.pack("<BI", kind, args.id or 0))
+
+
 def cmd_power(link: Link, args) -> None:
     link.command(CMD_SET_POWER, struct.pack("<I", args.mw))
 
@@ -2773,6 +2782,38 @@ def rgb565_to_rgb(value: int) -> bytes:
     return bytes([(r << 3) | (r >> 2), (g << 2) | (g >> 4), (b << 3) | (b >> 2)])
 
 
+def read_screen(link: Link, timeout: float = 5.0) -> list:
+    """The radio's screen as RGB565 rows."""
+    rows = {}
+    height = None
+    deadline = time.monotonic() + timeout
+
+    link.set_events(EVENTS_SCREEN)
+    try:
+        link.command(CMD_SCREEN)
+        while height is None or len(rows) < height:
+            if time.monotonic() > deadline:
+                raise LinkError(f"only {len(rows)} rows of the screen came")
+            for event in next_events(link):
+                if event.type != EVT_SCREEN:
+                    continue
+                height = struct.unpack_from("<H", event.payload, 3)[0]
+                for y, fmt, pixels in decode_screen_rows(event.payload):
+                    if fmt == SCREEN_BW:
+                        pixels = [0 if p else 0xFFFF for p in pixels]
+                    rows[y] = pixels
+    finally:
+        link.set_events(0)
+
+    return [rows[y] for y in sorted(rows)]
+
+
+def cmd_screenshot(link: Link, args) -> None:
+    rows = read_screen(link)
+    Path(args.file).write_bytes(png_bytes(rows))
+    print(f"{args.file}: {len(rows[0])}x{len(rows)}")
+
+
 def png_bytes(rows: list) -> bytes:
     """An 8-bit RGB PNG of RGB565 rows, standard library only.
 
@@ -4390,6 +4431,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--ts", type=int, required=True, choices=(1, 2))
     p.set_defaults(func=cmd_dmr)
 
+    p = sub.add_parser("dmr-call", help="set whom PTT calls on this DMR "
+                       "channel; without an ID its contact")
+    p.add_argument("id", type=int, nargs="?", help="talkgroup or DMR ID")
+    p.add_argument("--private", action="store_true",
+                   help="a private call to that ID")
+    p.set_defaults(func=cmd_dmr_call)
+
     p = sub.add_parser("rssi-cal", help="set the RSSI offsets of VHF and "
                        "UHF in dB, or measure the one of the RX band")
     p.add_argument("vhf", type=int, nargs="?")
@@ -4583,6 +4631,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("keys", nargs="+")
     p.add_argument("--long", action="store_true", help="long press")
     p.set_defaults(func=cmd_key)
+
+    p = sub.add_parser("screenshot", help="save what the display shows")
+    p.add_argument("file", help="PNG file")
+    p.set_defaults(func=cmd_screenshot)
 
     p = sub.add_parser("sms", help="send a DMR text message")
     p.add_argument("dst", type=int)
