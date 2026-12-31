@@ -31,11 +31,10 @@
 /*
  * Log flush thread (CONFIG_FLASH_FS): its deepest path, log_flush() through
  * a littlefs rename that compacts a directory down to the SPI driver, is
- * 1840 B of Cortex-M4 frames (-fstack-usage and the call graph, see
- * docs/progress/m11-littlefs.md), about 2 KB with the thread entry and an
- * exception frame. 3 KB leaves half of that again as margin.
+ * 2012 B of Cortex-M4 frames (scripts/stack_depth.py, with the calls by
+ * pointer into the driver). A quarter of that is kept as reserve.
  */
-#define LOG_THREAD_STKSIZE    3072
+#define LOG_THREAD_STKSIZE    2560
 
 /*
  * Voice recorder (core/recorder.h): its file writes take the log thread's
