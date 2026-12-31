@@ -102,6 +102,7 @@ right.
 | [config-files.md](config-files.md) | settings.ini, CSV codeplug | later |
 | [settings-candidates.md](settings-candidates.md) | choices made into settings | later |
 | [voice-recorder.md](voice-recorder.md) | recorder | later |
+| [parrot.md](parrot.md) | parrot repeater, overs sent again | plan 10c |
 | [audio-formats.md](audio-formats.md) | WAV formats | later |
 | [audio-rate.md](audio-rate.md) | 8 or 16 kHz | later |
 | [voice-data.md](voice-data.md) | voice prompts on the volume | later |
