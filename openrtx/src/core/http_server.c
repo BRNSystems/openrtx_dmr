@@ -771,7 +771,10 @@ static bool putStep(const struct httpServer *h, const struct httpConn *hc,
     }
 
     const uint32_t index = hc->first + hc->step - 1;
-    if ((!route->isTable && !h->air) || (hc->step <= rows))
+    // By radio also the forms; but the first page has all of its links
+    const bool isList = route->isTable
+                     || (h->air && (route != httpPages_status()));
+    if (!isList || (hc->step <= rows))
         return route->row(page, index, t);
 
     // Is there one more? Then a link to it, in its place
