@@ -138,6 +138,17 @@ bool _ui_browserTick(void);
 void _ui_browserExit(void);
 void _ui_drawBrowser(void);
 
+/**
+ * The terminal and IRC, ui_terminal.c, as the browser.
+ *
+ * @param isIrc: IRC.
+ */
+int _ui_terminalEnter(const bool isIrc);
+bool _ui_terminalKey(const kbd_msg_t msg);
+bool _ui_terminalTick(void);
+void _ui_terminalExit(void);
+void _ui_drawTerminal(void);
+
 #ifdef __cplusplus
 }
 #endif

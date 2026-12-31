@@ -4918,7 +4918,8 @@ void ui_updateFSM(bool *sync_rtx)
         redraw_needed = true;
 #endif
 #ifdef CONFIG_NET_CLIENTS
-    if (_ui_browserTick() && !standby)
+    const bool browsed = _ui_browserTick();
+    if ((_ui_terminalTick() || browsed) && !standby)
         redraw_needed = true;
 #endif
 #ifdef CONFIG_FIELD_TOOLS

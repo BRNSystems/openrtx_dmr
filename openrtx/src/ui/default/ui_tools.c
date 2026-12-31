@@ -66,7 +66,7 @@ static const char *const menuNames[] = { "Calculator", "Ciphers",
 #endif
 #endif
 #ifdef CONFIG_NET_CLIENTS
-                                         "Web pages",
+                                         "Web pages", "Terminal", "IRC",
 #endif
 #ifdef CONFIG_FIELD_TOOLS
                                          "More tools",
@@ -94,6 +94,8 @@ enum toolsMenu {
 #endif
 #ifdef CONFIG_NET_CLIENTS
     MENU_WEB,
+    MENU_TERMINAL,
+    MENU_IRC,
 #endif
 #ifdef CONFIG_FIELD_TOOLS
     MENU_FIELD,
@@ -117,6 +119,7 @@ enum toolsView {
     VIEW_HEARD,
     VIEW_REMOTE,
     VIEW_WEB,
+    VIEW_TERMINAL,
     VIEW_SCRIPTS,
     VIEW_DMR_CALL,
     VIEW_FIELD,
@@ -189,6 +192,7 @@ void _ui_toolsExit(void)
 #endif
 #ifdef CONFIG_NET_CLIENTS
     _ui_browserExit();
+    _ui_terminalExit();
 #endif
 #ifdef CONFIG_SCRIPT
     _ui_scriptsExit();
@@ -345,6 +349,11 @@ static bool menuKey(const kbd_msg_t msg)
         case MENU_WEB:
             if (_ui_browserEnter() == 0)
                 tl->view = VIEW_WEB;
+            break;
+        case MENU_TERMINAL:
+        case MENU_IRC:
+            if (_ui_terminalEnter(tl->menu == MENU_IRC) == 0)
+                tl->view = VIEW_TERMINAL;
             break;
 #endif
 #ifdef CONFIG_FIELD_TOOLS
@@ -718,6 +727,12 @@ bool _ui_toolsKey(const kbd_msg_t msg, bool *sync_rtx)
             _ui_browserExit();
             tl->view = VIEW_MENU;
             break;
+        case VIEW_TERMINAL:
+            if (_ui_terminalKey(msg))
+                break;
+            _ui_terminalExit();
+            tl->view = VIEW_MENU;
+            break;
 #endif
 #ifdef CONFIG_FIELD_TOOLS
         case VIEW_FIELD:
@@ -1012,6 +1027,9 @@ void _ui_drawTools(void)
 #ifdef CONFIG_NET_CLIENTS
         case VIEW_WEB:
             _ui_drawBrowser();
+            break;
+        case VIEW_TERMINAL:
+            _ui_drawTerminal();
             break;
 #endif
 #ifdef CONFIG_FIELD_TOOLS
