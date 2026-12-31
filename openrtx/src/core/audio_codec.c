@@ -8,6 +8,9 @@
 #include "core/memory_profiling.h"
 #include "core/audio_codec.h"
 #include "core/codec2_state.h"
+#ifdef CONFIG_HOSTLINK
+#include "core/hostlink.h"
+#endif
 #include "core/trace.h"
 #include "interfaces/delays.h"
 #include <pthread.h>
@@ -288,6 +291,14 @@ static void *encodeFunc(void *arg)
             sample = dsp_dcBlockFilter(&dcBlock, sample);
             audio.data[outIdx++] = s16_mulSat(sample, CONFIG_MIC_GAIN);
         }
+
+#ifdef CONFIG_HOSTLINK
+        // The PC holds the PTT: its audio, or silence, not the microphone.
+        // A tap is the recorder's, which wants the microphone
+        if ((encodeTap == NULL) && hostlink_ptt()
+            && (hostlink_takeAudio(audio.data) == false))
+            memset(audio.data, 0x00, CODEC2_FRAME_SAMPLES * sizeof(int16_t));
+#endif
 
         // CODEC2 encodes 160 speech samples (20 ms), into 8 bytes: here we
         // write the new encoded data into a buffer of 16 bytes, writing the
