@@ -574,6 +574,7 @@ private:
     rtxStatus_t *meshStatus;           ///< Status the mesh callbacks work on
     char meshTxText[MESH_WRAP_SIZE];   ///< Wrapped mesh frame to send
     bool meshTxPending;                ///< meshTxText is the next message
+    bool meshOwn;                      ///< It is a text of the user
     char lastHeard[10];                ///< Source of the last valid LSF
     #ifdef CONFIG_M17_BERT
     M17::Bert bert;                    ///< BERT pattern and counters

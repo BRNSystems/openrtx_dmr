@@ -5,6 +5,7 @@
  */
 
 #include "hwconfig.h"
+#include "core/auto_tx.h"
 #include "core/dmr_net.h"
 #include "core/converter.h"
 #include "core/net_air.h"
@@ -297,7 +298,9 @@ bool dmrNet_takeTx(struct dmrDataPacket *pkt, const uint32_t ownId,
         taken = false;
     } else if (reply != NULL) {
         // The time on the air is limited: then there is no answer
-        taken = REPLY_ALLOWED(now);
+        taken = autoTx_left(now) && REPLY_ALLOWED(now);
+        if (taken)
+            autoTx_count(now);
         *pkt = reply->pkt;
         pkt->reply = true;
         free(reply);

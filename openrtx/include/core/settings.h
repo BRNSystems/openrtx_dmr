@@ -570,7 +570,9 @@ typedef struct
     char    samePlaces[SETTINGS_SAME_PLACES_MAX + 1]; // Counties of alerts
     char    netReadPassword[SETTINGS_NET_PASSWORD_MAX + 1]; // Empty: none
     uint8_t txLock         : 1,          // Receive only until lifted by hand
-            _reservedTl1   : 7;
+            autoTxMinute   : 3,          // enum autoTxMinute, core/auto_tx.h
+            autoTxHour     : 3,          // enum autoTxHour
+            _reservedTl1   : 1;
 }
 __attribute__((packed)) settings_t;
 

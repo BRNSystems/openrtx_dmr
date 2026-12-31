@@ -44,7 +44,7 @@ bool relayTx_quiet(const uint32_t now);
  * @param ms: how long it will be.
  * @param now: tick, ms.
  * @return 0, as relayTx_allowed(), or -EAGAIN if the share of time left does
- * not hold it.
+ * not hold it or core/auto_tx.h allows no more.
  */
 int relayTx_claim(const uint32_t ms, const uint32_t now);
 

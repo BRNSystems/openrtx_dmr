@@ -107,7 +107,7 @@ static const char *const notHarmless[] = { "_tx", "ptt" };
 
 /// Limits, and who transmits: the value as delivered may be the looser one.
 static const char *const limits[] = {
-    "tx_",           "lock_ptt",  "fm_admit", "dmr_admit",
+    "tx_",           "auto_tx_",  "lock_ptt",  "fm_admit", "dmr_admit",
     "m17_busy_wait", "parrot_id", "relay_",   "script_tx",
     "net_write",     "net_air_",  "callsign", "dmr_id",
 };

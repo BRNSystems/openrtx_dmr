@@ -11,6 +11,7 @@
 #include "protocols/M17/Datatypes.hpp"
 #include "rtx/OpMode_M17.hpp"
 #include "core/audio_codec.h"
+#include "core/auto_tx.h"
 #include "core/data_heard.h"
 #include <errno.h>
 #include <new>
@@ -177,7 +178,7 @@ OpMode_M17::OpMode_M17() : startRx(false), startTx(false), txFromFile(false),
                            invertTxPhase(false), invertRxPhase(false),
                            packetFrame(0), packetTx(false),
                            ownScreenTx(false), speech(Speech::NONE),
-                           meshStatus(nullptr), meshTxPending(false)
+                           meshStatus(nullptr), meshTxPending(false), meshOwn(false)
 {
     lastHeard[0] = '\0';
     #ifdef CONFIG_M17_BERT
@@ -709,7 +710,10 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
 
     // A mesh frame whose time has come: through the request below
     if(mesh && !status->pttLocked && (mesh_poll(mesh.get(), getTick()) > 0))
+    {
+        autoTx_count(getTick());
         status->smsTxRequest = SMS_TX_REQUEST_M17;
+    }
 
     // PTT, or a text message to send: through OFF to TX
     bool smsRequest = (status->smsTxRequest == SMS_TX_REQUEST_M17)
@@ -1500,7 +1504,8 @@ bool OpMode_M17::arqPoll(const rtxStatus_t *const status, const bool lock)
 
     if((now >= arq->answerAt)
        && takeAnswer()
-       && state.settings.dmrDataAck && !rtx_replyDisabled(status, false))
+       && state.settings.dmrDataAck && !rtx_replyDisabled(status, false)
+       && autoTx_takeAnswer(now))
     {
         arqTx = ArqTx::ANSWER;
         return true;
@@ -1673,7 +1678,11 @@ bool OpMode_M17::meshSendMessage(rtxStatus_t *const status)
         return false;
 
     // Unicast asks an acknowledgement, which the other radio may refuse
-    return mesh_send(mesh.get(), id, state.m17SmsText, length, unicast) == 0;
+    meshOwn = true;
+    const int ret =
+        mesh_send(mesh.get(), id, state.m17SmsText, length, unicast);
+    meshOwn = false;
+    return ret == 0;
 #else
     (void) status;
     return false;
@@ -1707,6 +1716,7 @@ bool OpMode_M17::meshOpTxAllowed(void *context)
 
     // Never with TX disabled, over another message, or with a signal heard
     return (status != nullptr) && !rtx_ownTxDisabled(status, false)
+        && (self->meshOwn || autoTx_left(getTick()))
         && !self->packetTx && !self->meshTxPending && !self->locked
         && (status->smsTxRequest == SMS_TX_REQUEST_NONE);
 }

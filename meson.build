@@ -747,6 +747,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/gateway.c',
              'openrtx/src/core/parrot.c',
              'openrtx/src/core/relay_tx.c',
+             'openrtx/src/core/auto_tx.c',
              'openrtx/src/core/sha1.c',
              'openrtx/src/core/totp.c',
              'openrtx/src/core/tune_target.c',
@@ -1025,6 +1026,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/gateway.c',
                'openrtx/src/core/parrot.c',
                'openrtx/src/core/relay_tx.c',
+               'openrtx/src/core/auto_tx.c',
                'openrtx/src/core/sha1.c',
                'openrtx/src/core/totp.c',
                'openrtx/src/core/tune_target.c',
@@ -2213,6 +2215,10 @@ tone_tail_test = executable('tone_tail_test',
                             sources : unit_test_src + ['tests/unit/tone_tail.cpp'],
                             kwargs  : unit_test_opts)
 
+auto_tx_test = executable('auto_tx_test',
+                          sources : unit_test_src + ['tests/unit/auto_tx.cpp'],
+                          kwargs  : unit_test_opts)
+
 lone_worker_test = executable('lone_worker_test',
                               sources : unit_test_src + ['tests/unit/lone_worker.cpp'],
                               kwargs  : unit_test_opts)
@@ -2428,6 +2434,7 @@ missed_calls_test = executable('missed_calls_test',
 
 # What relays by itself, with the radio of tests/unit/relay_radio.hpp and DMR
 relay_test_src = ['openrtx/src/core/relay_tx.c',
+                  'openrtx/src/core/auto_tx.c',
                   'openrtx/src/core/script_guard.c',
                   'openrtx/src/core/settings_default.c',
                   'openrtx/src/core/settings_table.c',
@@ -3325,6 +3332,7 @@ test('UI Menu Help', ui_menu_help_test)
 test('Crash Event', crash_event_test)
 test('Data heard', data_heard_test)
 test('Lone worker timer', lone_worker_test)
+test('Automatic TX limit', auto_tx_test)
 test('Tone tail',            tone_tail_test)
 test('DMR roaming',          dmr_roam_test)
 test('Message delivery',     msg_delivery_test)

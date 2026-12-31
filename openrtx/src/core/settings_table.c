@@ -17,6 +17,7 @@
 #include "core/log.h"
 #include "core/lone_worker.h"
 #include "core/mesh.h"
+#include "core/auto_tx.h"
 #include "core/mic_vox.h"
 #include "core/mic_comp.h"
 #include "core/msg_delivery.h"
@@ -601,6 +602,8 @@ static const struct settingInfo table[SETTING_COUNT] = {
                                     .type = SETTING_STRING,
                                     .flags = SETTING_SECRET },
     [SETTING_TX_LOCK] = FLAG("tx_lock"),
+    [SETTING_AUTO_TX_MINUTE] = NUM("auto_tx_minute", 0, AUTO_TX_MINUTES - 1),
+    [SETTING_AUTO_TX_HOUR] = NUM("auto_tx_hour", 0, AUTO_TX_HOURS - 1),
 };
 // clang-format on
 
@@ -1052,6 +1055,8 @@ static const struct settingField fields[SETTING_COUNT] = {
     [SETTING_NET_READ_PASSWORD] = DATA(netReadPassword),
     [SETTING_SAME_PLACES] = DATA(samePlaces),
     [SETTING_TX_LOCK] = BITS(txLock),
+    [SETTING_AUTO_TX_MINUTE] = BITS(autoTxMinute),
+    [SETTING_AUTO_TX_HOUR] = BITS(autoTxHour),
 };
 // clang-format on
 

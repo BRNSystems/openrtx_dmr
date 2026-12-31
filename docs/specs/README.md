@@ -47,6 +47,7 @@ right.
 | [tx-status.md](tx-status.md) | line shown while transmitting, TX timer | M12 |
 | [freq-trim.md](freq-trim.md) | correction of the reference oscillator | later |
 | [tx-lock.md](tx-lock.md) | receive only, whatever asks to transmit | later |
+| [auto-tx.md](auto-tx.md) | most automatic transmissions in a minute and an hour | later |
 | [tx-power-low.md](tx-power-low.md) | power below 50 mW | later |
 
 ## Digital modes

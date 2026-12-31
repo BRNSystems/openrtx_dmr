@@ -9,6 +9,7 @@
 #ifdef CONFIG_PARROT
 
 #include "core/relay_tx.h"
+#include "core/auto_tx.h"
 #include "core/recorder.h"
 #include "core/script_guard.h"
 #include "core/state.h"
@@ -113,6 +114,11 @@ int relayTx_claim(const uint32_t ms, const uint32_t now)
         return ret;
 
     if (ms > scriptGuard_left(&airtime, &limits)) {
+        airtime.owned = false;
+        return -EAGAIN;
+    }
+
+    if (autoTx_take(now) == false) {
         airtime.owned = false;
         return -EAGAIN;
     }

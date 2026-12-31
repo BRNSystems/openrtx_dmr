@@ -14,6 +14,7 @@
 #include <cstring>
 #include <new>
 
+#include "core/auto_tx.h"
 #include "core/game_link.h"
 #include "core/hostlink_kiss.h"
 #include "core/gps.h"
@@ -442,9 +443,11 @@ void OpMode_APRS::sendAutomatic(rtxStatus_t *const status)
     struct aprsAutoWant want = {};
     aprsBeacon_settings(&s, &want.plan, &want.text);
     aprsBeacon_fix(&state.gps_data, &s, &want.fix);
-    if (blocked)
+    const bool mayAgain = autoTx_left(now);
+    if (blocked || !mayAgain)
         want.plan = {};
-    want.ack = (s.aprsAck != 0) && !rtx_replyDisabled(status, false);
+    want.ack = (s.aprsAck != 0) && mayAgain
+            && !rtx_replyDisabled(status, false);
     want.sos = state.aprsSos && !blocked;
     want.away = (status->aprsAway != 0);
     const enum aprsAutoTask task = aprsAuto_next(&automatic, &want,
@@ -460,6 +463,8 @@ void OpMode_APRS::sendAutomatic(rtxStatus_t *const status)
     if (startInformation(&path, information, length)) {
         replyTx = (task == APRS_AUTO_ACK);
         beaconTx = (task == APRS_AUTO_BEACON);
+        if (task != APRS_AUTO_SOS)
+            autoTx_count(now);
         status->opStatus = TX;
     }
 }
@@ -644,7 +649,8 @@ static bool __attribute__((noinline)) isOwnCall(const char *addressee)
 static bool __attribute__((noinline)) mayDigipeat(const rtxStatus_t *status)
 {
     return !rtx_ownTxDisabled(status, false) && !status->pttLocked
-        && (state.settings.aprsDigi != APRS_DIGI_OFF);
+        && (state.settings.aprsDigi != APRS_DIGI_OFF)
+        && autoTx_left((uint32_t)getTick());
 }
 
 void OpMode_APRS::updateRx(rtxStatus_t *const status)
@@ -768,8 +774,10 @@ void OpMode_APRS::digipeat(rtxStatus_t *const status,
     }
 
     frameBits += TX_PREAMBLE_FLAGS * 8U;
-    if (transmitFrame())
+    if (transmitFrame()) {
+        autoTx_count(now);
         status->opStatus = TX;
+    }
 }
 
 bool OpMode_APRS::receiveAck(rtxStatus_t *const status,

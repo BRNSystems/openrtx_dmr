@@ -8,6 +8,7 @@
 
 #include <cstring>
 
+#include "core/auto_tx.h"
 #include "core/hostlink.h"
 #include "core/hostlink_kiss.h"
 #include "core/state.h"
@@ -117,5 +118,42 @@ TEST_CASE("APRS mode sends the gateway's message alone where it tuned to",
     mode.disable();
     emulator_state.PTTstatus = false;
     kiss(&end, 1);
+    state.gps_data.fix_quality = 0;
+}
+
+TEST_CASE("A beacon waits for the limit of automatic transmissions",
+          "[aprs][autotx]")
+{
+    OpMode_APRS mode;
+
+    std::memset(&status, 0, sizeof(status));
+    std::memset(&state.settings, 0, sizeof(state.settings));
+    std::strcpy(state.settings.callsign, "OM1ABC");
+    status.opMode = OPMODE_APRS;
+    state.channel.mode = OPMODE_APRS;
+    state.settings.aprsBeacon = 1;
+    state.settings.autoTxMinute = AUTO_TX_MINUTE_2;
+    state.gps_data.fix_quality = 1;
+    state.gps_data.fix_type = FIX_TYPE_3D;
+    now += 3600000;
+    keyed = 0;
+
+    // Something else used it up
+    CHECK(autoTx_take(now));
+    CHECK(autoTx_take(now));
+    mode.enable();
+    run(mode, 50000);
+    CHECK(keyed == 0);
+
+    // A text of the user is not held back
+    std::strcpy(state.messengerDestinationCall, "OM2XYZ");
+    std::strcpy(state.messengerText, "now");
+    status.smsTxRequest = SMS_TX_REQUEST_APRS;
+    run(mode, 1000);
+    CHECK(keyed == 1);
+
+    run(mode, 30000);
+    CHECK(keyed == 2);
+    mode.disable();
     state.gps_data.fix_quality = 0;
 }

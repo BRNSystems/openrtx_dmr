@@ -285,6 +285,9 @@ All in **Settings > Security**:
   scripts, the network. Any of them may switch it on, but only the keys of the
   radio switch it off. Pressing the PTT shows where. A reset of the settings
   keeps it.
+- **Auto TX, minute** and **Auto TX, hour** limit how often the radio
+  transmits by itself, all functions together: 10 and 120 as delivered. What
+  you send is not counted, nor are file transfers and network services.
 - **Blackout** keeps the LEDs, or the LEDs and the screen, dark.
 
 **Settings > Accessibility > Volume lock** fixes the volume so the knob cannot

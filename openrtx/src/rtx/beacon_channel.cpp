@@ -8,9 +8,11 @@
 
 #ifdef CONFIG_APRS_AUTO
 
+#include "core/auto_tx.h"
 #include "core/scope.h"
 #include "core/state.h"
 #include "core/tx_power.h"
+#include "interfaces/delays.h"
 #include "interfaces/platform.h"
 #include "rtx/beacon_channel.h"
 #ifdef CONFIG_FILE_TRANSFER
@@ -132,7 +134,7 @@ uint8_t beaconChannel_hold(const rtxStatus_t *status)
         return APRS_HOLD_MODE;
     if (!here && !scope_inBand(frequency, platform_getHwInfo()))
         return APRS_HOLD_FREQUENCY;
-    if (rtx_ownTxDisabled(status, false))
+    if (rtx_ownTxDisabled(status, false) || !autoTx_left((uint32_t)getTick()))
         return APRS_HOLD_TX;
     if (here)
         return (status->pttLocked != 0) ? APRS_HOLD_RADIO : APRS_HOLD_NONE;

@@ -397,6 +397,18 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
           "answers, beacons, PC, scripts, network. Only the keys of the radio "
           "switch it off again.",
           OFF_ON),
+    [SETTING_AUTO_TX_MINUTE] =
+        H("Settings > Security > Auto TX, minute",
+          "How often in a minute the radio transmits by itself at most, all "
+          "functions together: beacons, acknowledgements, answers to a ping, "
+          "digipeater, mesh, parrot, gateway. More is not sent.",
+          "No limit|2|5|10|20|30"),
+    [SETTING_AUTO_TX_HOUR] =
+        H("Settings > Security > Auto TX, hour",
+          "The same for an hour. Not counted: what you, the PC or a script "
+          "send, the SOS beacon, and file transfers and network services, "
+          "which have limits of their own.",
+          "No limit|10|30|60|120|300"),
     [SETTING_LOCK_PTT] = H("Settings > Security > Lock PTT",
                            "On: while the keys are locked the radio does not "
                            "transmit, beacons and answers included, if "

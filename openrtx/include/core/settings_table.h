@@ -488,6 +488,8 @@ enum settingId {
     SETTING_SAME_SOUND,
     SETTING_NET_READ_PASSWORD,
     SETTING_TX_LOCK,
+    SETTING_AUTO_TX_MINUTE,
+    SETTING_AUTO_TX_HOUR,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

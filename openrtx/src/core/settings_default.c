@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "core/auto_tx.h"
 #include "core/morse_trainer.h"
 #include "core/channel_digits.h"
 #include "core/dmr_roam.h"
@@ -412,4 +413,6 @@ const settings_t default_settings =
     .sameSound = SAME_SOUND_BEEPS,      // Three beeps
     .netReadPassword = "",              // Nobody only reads
     .txLock = 0,                        // The radio may transmit
+    .autoTxMinute = AUTO_TX_MINUTE_10,  // By itself, all functions together
+    .autoTxHour = AUTO_TX_HOUR_120,
 };
