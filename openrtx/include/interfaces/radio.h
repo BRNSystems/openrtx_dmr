@@ -116,6 +116,15 @@ void radio_setTxBeep(const uint16_t freqHz);
 void radio_endTxBeep();
 
 /**
+ * While transmitting in FM, take the TX audio from the line input, which the
+ * MCU feeds, or from the microphone; the carrier stays. Only targets with
+ * CONFIG_DTMF_KEYS implement it.
+ *
+ * @param line: true for the line input.
+ */
+void radio_setTxLineIn(const bool line);
+
+/**
  * Arm the RX CTCSS detector on a tone of a tone search, in place of the
  * configured CTCSS tone or DCS code; radio_checkRxDigitalSquelch() then
  * reports that tone. Only targets with CONFIG_TONE_SEARCH implement it.

@@ -70,6 +70,11 @@ void radio_setRxFrequency(const freq_t freq)
     tunedFreq = freq;
 }
 
+void radio_setTxLineIn(const bool line)
+{
+    printf("radio_linux: TX audio from the %s\n", line ? "MCU" : "microphone");
+}
+
 void radio_updateConfiguration()
 {
     tunedFreq = config->rxFrequency;

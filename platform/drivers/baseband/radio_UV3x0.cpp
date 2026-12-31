@@ -1036,6 +1036,16 @@ void radio_endTxBeep()
 }
 #endif
 
+#ifdef CONFIG_DTMF_KEYS
+void radio_setTxLineIn(const bool line)
+{
+    if ((radioStatus != TX) || (config->opMode != OPMODE_FM))
+        return;
+
+    C6000.setTxAudioSource(line ? TxAudioSource::LINE_IN : TxAudioSource::MIC);
+}
+#endif
+
 #ifdef CONFIG_BAND_SCOPE
 void radio_setRxFrequency(const freq_t freq)
 {

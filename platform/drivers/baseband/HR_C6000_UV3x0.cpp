@@ -172,7 +172,7 @@ void HR_Cx000< M >::fmMode()
 }
 
 template< class M >
-void HR_Cx000< M >::startAnalogTx(const TxAudioSource source, const FmConfig cfg)
+void HR_Cx000< M >::setTxAudioSource(const TxAudioSource source)
 {
     /*
      * NOTE: on MD-UV3x0 the incoming audio from the microphone is connected to
@@ -183,8 +183,14 @@ void HR_Cx000< M >::startAnalogTx(const TxAudioSource source, const FmConfig cfg
     if(source == TxAudioSource::MIC)     audioCfg |= 0x40;
     if(source == TxAudioSource::LINE_IN) audioCfg |= 0x02;
 
-    // writeReg(M::CONFIG, 0xE2, 0x00);    // Mic preamp disabled, anti-pop disabled
     writeReg(M::CONFIG, 0xE0, audioCfg);
+}
+
+template< class M >
+void HR_Cx000< M >::startAnalogTx(const TxAudioSource source, const FmConfig cfg)
+{
+    // writeReg(M::CONFIG, 0xE2, 0x00);    // Mic preamp disabled, anti-pop disabled
+    setTxAudioSource(source);
     writeReg(M::CONFIG, 0xC2, 0x00);    // Codec AGC gain
     writeReg(M::CONFIG, 0xE5, 0x1A);    // Unknown (Default value = 0A)
     writeReg(M::CONFIG, 0x25, 0x0E);    // Undocumented Register
