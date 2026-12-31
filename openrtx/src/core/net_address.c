@@ -140,8 +140,40 @@ bool netAddress_parse(const char *text, uint32_t *ip, uint32_t *netMask)
     return true;
 }
 
+uint8_t netAddress_calculate(const uint8_t wanted, const char *own,
+                             const uint32_t id, struct netAddresses *to)
+{
+    const bool isOwn = (wanted == NET_ADDRESS_OWN)
+                    && netAddress_parse(own, &to->pc, &to->mask);
+
+    if (isOwn) {
+        // The last address of the network, or the one before
+        to->radio = (to->pc | ~to->mask) - 1;
+        if (to->radio == to->pc)
+            to->radio--;
+        return NET_ADDRESS_OWN;
+    }
+
+    if (wanted == NET_ADDRESS_ID) {
+        to->mask = ~ID_MASK;
+        to->radio = NETCARD_RADIO_IP;
+        to->pc = (id != 0) ? NETCARD_IP(id) : ID_PC;
+        return NET_ADDRESS_ID;
+    }
+
+    to->mask = PRIVATE_MASK;
+    to->radio = PRIVATE_RADIO;
+    to->pc = PRIVATE_NETWORK | (id & ~PRIVATE_MASK);
+    if ((id == 0) || (to->pc == to->radio) || (to->pc == PRIVATE_NETWORK)
+        || (to->pc == (PRIVATE_NETWORK | ~PRIVATE_MASK)))
+        to->pc = PRIVATE_PC;
+    return NET_ADDRESS_PRIVATE;
+}
+
 void netAddress_set(const uint8_t newMode, const char *own, const uint32_t id)
 {
+    struct netAddresses fresh;
+
     free(hosts);
     hosts = NULL;
     hostCount = 0;
@@ -149,34 +181,10 @@ void netAddress_set(const uint8_t newMode, const char *own, const uint32_t id)
     memset(learnt, 0x00, sizeof(learnt));
 
     ownId = id;
-    mode = newMode;
-    if ((mode == NET_ADDRESS_OWN)
-        && (netAddress_parse(own, &pcIp, &mask) == false))
-        mode = NET_ADDRESS_PRIVATE;
-
-    switch (mode) {
-        case NET_ADDRESS_OWN:
-            // The last address of the network, or the one before
-            radioIp = (pcIp | ~mask) - 1;
-            if (radioIp == pcIp)
-                radioIp--;
-            break;
-
-        case NET_ADDRESS_PRIVATE:
-            mask = PRIVATE_MASK;
-            radioIp = PRIVATE_RADIO;
-            pcIp = PRIVATE_NETWORK | (id & ~PRIVATE_MASK);
-            if ((id == 0) || (pcIp == radioIp) || (pcIp == PRIVATE_NETWORK)
-                || (pcIp == (PRIVATE_NETWORK | ~PRIVATE_MASK)))
-                pcIp = PRIVATE_PC;
-            break;
-
-        default:
-            mask = ~ID_MASK;
-            radioIp = NETCARD_RADIO_IP;
-            pcIp = (id != 0) ? NETCARD_IP(id) : ID_PC;
-            break;
-    }
+    mode = netAddress_calculate(newMode, own, id, &fresh);
+    pcIp = fresh.pc;
+    radioIp = fresh.radio;
+    mask = fresh.mask;
 }
 
 /*
