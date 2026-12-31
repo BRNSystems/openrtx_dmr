@@ -17,6 +17,7 @@
 #include "core/netcard.h"
 #include "core/settings.h"
 #include "core/sha256.h"
+#include "core/state.h"
 #include "interfaces/cps_io.h"
 #include "protocols/data/dmr_icmp.h"
 
@@ -33,6 +34,26 @@ static AirChannel *channel = nullptr;
 extern "C" bool __wrap_rtx_channelQuiet()
 {
     return !channel->busy();
+}
+
+static unsigned readsInARow = 0; ///< Contacts since state_mutex was taken.
+static unsigned mostReads = 0;
+
+extern "C" int __real_pthread_mutex_lock(pthread_mutex_t *mutex);
+extern "C" int __wrap_pthread_mutex_lock(pthread_mutex_t *mutex)
+{
+    if (mutex == &state_mutex)
+        readsInARow = 0;
+    return __real_pthread_mutex_lock(mutex);
+}
+
+extern "C" int __real_cps_readContact(contact_t *contact, uint16_t pos);
+extern "C" int __wrap_cps_readContact(contact_t *contact, uint16_t pos)
+{
+    readsInARow++;
+    if (readsInARow > mostReads)
+        mostReads = readsInARow;
+    return __real_cps_readContact(contact, pos);
 }
 
 static void put(Bytes &to, const uint32_t value, int bytes)
@@ -510,6 +531,15 @@ TEST_CASE("Contacts only", "[net_air]")
     // Looked up again after a minute
     radio.run(60000);
     REQUIRE(radio.ask(udpPacket(7, "hello")) == 1);
+
+    // The screen waits for one contact at most, not for a long list
+    contact.info.dmr.id = OTHER + 1;
+    for (int i = 0; i < 20; i++)
+        REQUIRE(cps_insertContact(contact, 0) == 0);
+    radio.run(60000);
+    mostReads = 0;
+    REQUIRE(radio.ask(udpPacket(7, "hello")) == 1);
+    REQUIRE(mostReads == 1);
 }
 
 TEST_CASE("A busy channel is waited for, not for ever", "[net_air]")

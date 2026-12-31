@@ -2115,6 +2115,17 @@ opmode_heap_test = executable('opmode_heap_test',
                               dependencies        : own_test_opts['dependencies'],
                               link_args           : linux_l_args)
 
+aprs_opmode_test = executable('aprs_opmode_test',
+                              sources             : unit_test_core_src + ['tests/unit/aprs_opmode.cpp'],
+                              c_args              : linux_c_args + opmode_heap_def,
+                              cpp_args            : linux_cpp_args + opmode_heap_def,
+                              include_directories : linux_inc,
+                              dependencies        : own_test_opts['dependencies'],
+                              link_args           : linux_l_args + ['-Wl,--wrap=getTick',
+                                                                    '-Wl,--wrap=rtx_channelQuiet',
+                                                                    '-Wl,--wrap=rtx_getCurrentStatus',
+                                                                    '-Wl,--wrap=radio_enableTx'])
+
 sms_history_test = executable('sms_history_test',
                               sources : unit_test_src + ['tests/unit/sms_history.cpp'],
                               kwargs  : unit_test_opts)
@@ -2609,7 +2620,9 @@ dmr_call_test = executable('dmr_call_test',
 
 net_air_test = executable('net_air_test',
                           sources : unit_test_src + ['tests/unit/net_air.cpp'],
-                          kwargs  : unit_test_opts + {'link_args' : linux_l_args + air_link_args})
+                          kwargs  : unit_test_opts + {'link_args' : linux_l_args + air_link_args
+                                                      + ['-Wl,--wrap=cps_readContact',
+                                                         '-Wl,--wrap=pthread_mutex_lock']})
 
 net_address_share_test = executable('net_address_share_test',
                                     sources : unit_test_src + ['tests/unit/net_address_share.cpp'],
@@ -2969,6 +2982,7 @@ test('SSTV RX Test', sstv_rx_test)
 test('Memory profiling Test', memprof_test)
 test('SMS history Test', sms_history_test)
 test('OpMode heap Test', opmode_heap_test)
+test('APRS mode', aprs_opmode_test)
 test('TX power levels Test', tx_power_test)
 test('DCS Test', dcs_test)
 test('TX Timer and PTT Toggle Test', tx_timer_test)

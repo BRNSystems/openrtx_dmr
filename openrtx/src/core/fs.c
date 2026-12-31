@@ -54,10 +54,27 @@ static struct fsVolume *volume;
 static size_t openCount;    ///< Open files and directories.
 static uint32_t generation; ///< Counts the changes of fs_generation().
 
+/*
+ * After a program that failed littlefs keeps the page in its program cache,
+ * and asserts when the next one goes elsewhere: a reset of the radio. What was
+ * in it is lost anyway.
+ */
+static void dropProgramCache(void)
+{
+    if (volume != NULL)
+        volume->lfs.pcache.block = (lfs_block_t)-1; // LFS_BLOCK_NULL of lfs.c
+}
+
+/*
+ * The errno value of the result of a call to littlefs, under the mutex.
+ */
 static int errnoOf(const int err)
 {
     if (err >= 0)
         return err;
+
+    if (err == LFS_ERR_IO)
+        dropProgramCache();
 
     switch (err) {
         case LFS_ERR_NOENT:

@@ -173,6 +173,14 @@ private:
     bool startGame(rtxStatus_t *const status);
 
     /**
+     * Drop what was about to be sent when the radio tuned away by itself
+     * (pttLocked): a mesh frame, or an IP packet.
+     *
+     * @param status: current RTX status.
+     */
+    void dropPending(rtxStatus_t *const status);
+
+    /**
      * Send the messenger's text as a mesh message.
      *
      * @param status: current RTX status.

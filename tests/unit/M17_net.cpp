@@ -21,6 +21,8 @@
 #include "core/cps.h"
 #include "core/inet.h"
 #include "core/ip_packet.h"
+#include "core/mesh.h"
+#include "core/dmr_net.h"
 #include "core/net_talk.h"
 #include "core/netcard.h"
 #include "core/remote_status.h"
@@ -34,6 +36,7 @@
 #include "protocols/M17/Modulator.hpp"
 #include "protocols/M17/Packet.hpp"
 #include "protocols/M17/PacketArq.hpp"
+#include "protocols/M17/SmsPacket.hpp"
 #include "protocols/M17/Utils.hpp"
 #include "protocols/data/dmr_icmp.h"
 #include "protocols/data/dmr_udp.h"
@@ -196,6 +199,7 @@ struct Heard {
     ArqInfo arq = {};
     struct dmrDataPacket pkt = {}; ///< len 0: none.
     bool shortHeaders = false;     ///< It came with compressed UDP headers.
+    std::string text;              ///< Of a text message.
 };
 
 static Heard decode(const std::vector<frame_t> &frames)
@@ -217,7 +221,10 @@ static Heard decode(const std::vector<frame_t> &frames)
         if ((type != FrameType::PACKET)
             || !packet.addFrame(decoder.getPacketFrame()))
             continue;
-        if (packet.protocol() == PacketProtocol::RAW) {
+        SmsPacket sms;
+        if (sms.decode(packet)) {
+            heard.text = sms.text();
+        } else if (packet.protocol() == PacketProtocol::RAW) {
             REQUIRE(netPack_read(&heard.pkt, packet.data(), packet.size()));
             heard.shortHeaders = (packet.data()[2] & 0x02) != 0;
         } else {
@@ -725,4 +732,74 @@ TEST_CASE("M17 mode: who a packet sent is from", "[m17][net]")
         REQUIRE(Bytes(got.data + IP_PACKET_SRC, got.data + got.len)
                 == Bytes(out.data + IP_PACKET_SRC, out.data + out.len));
     }
+}
+
+/// A mesh message of the other station for a third one.
+static Packet meshFrame()
+{
+    struct mesh_frame frame = {};
+    uint8_t data[MESH_FRAME_MAX];
+    char text[MESH_WRAP_SIZE];
+    Packet packet;
+
+    frame.source = OTHER;
+    frame.destination = 1234567;
+    frame.sequence = 7;
+    frame.ttl = 3;
+    frame.length = 2;
+    memcpy(frame.text, "hi", 2);
+    REQUIRE(mesh_wrap(data, mesh_encode(&frame, data), text) > 0);
+    REQUIRE(SmsPacket::encode(text, packet));
+    return packet;
+}
+
+TEST_CASE("M17 mode: only the gateway sends on the channel it tuned to",
+          "[m17][net][gateway]")
+{
+    World w(true, NET_AIR_USB_SERVICES);
+    state.settings.meshRelay = 1;
+    w.status.pttLocked = 1;
+    w.run(100);
+
+    // What waits is sent once the channel of the user is back
+    size_t later = 0;
+    SECTION("a packet of the PC")
+    {
+        w.fromPc(udp(OTHER, 5000, "hello", CLIENT, OWN));
+        later = 1;
+    }
+    SECTION("a ping of the Tools menu")
+    {
+        REQUIRE(dmrNet_open() == 0);
+        REQUIRE(dmrNet_ping(OTHER, 1, 32, AirChannel::now) == 0);
+        later = 1;
+    }
+    SECTION("a mesh message to relay")
+    {
+        w.transmit(meshFrame());
+        later = 1;
+    }
+    SECTION("the answer to a confirmed packet")
+    {
+        const Packet packet = ipv4(udp(OWN, 5000, "hello"));
+        const ArqInfo arq = w.block(packet, OWN);
+        w.transmit(packet, &arq);
+    }
+    w.run(3000);
+    CHECK(w.atOther.empty());
+    CHECK(AirChannel::transmitting == false);
+
+    std::strcpy(state.m17SmsText, "forwarded");
+    std::strcpy(state.m17SmsDestination, "OM3AAA");
+    w.status.smsTxRequest = SMS_TX_REQUEST_M17;
+    w.run(3000);
+    REQUIRE(w.atOther.size() == 1);
+    CHECK(w.atOther[0].text == "forwarded");
+    CHECK(w.status.smsTxGeneration == 1);
+
+    w.status.pttLocked = 0;
+    w.run(6000);
+    CHECK(w.atOther.size() == (1 + later));
+    dmrNet_close();
+    state.settings.meshRelay = 0;
 }

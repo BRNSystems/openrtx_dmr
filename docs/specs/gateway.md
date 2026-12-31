@@ -45,6 +45,11 @@ The PTT, of the PC too, and recordings do nothing on that channel (`pttLocked` i
 the configuration of the rtx). The press brings the channel of the user back, and
 held on it transmits there, in modes that take a PTT already down.
 
+Nor is anything else sent there but the message of the gateway: packets of the
+PC, of a file transfer, of the network tools and of a game, KISS frames, messages
+of the mesh and beacons wait for the channel of the user. Answers to what is
+heard there are not sent at all.
+
 The channel of the user is put back at once, before anybody else uses, keeps or
 saves it (`state_ownChannel()`): at a key press, the start of a scan, a change
 of the side of the dual watch, a command of the PC or of a script that changes
