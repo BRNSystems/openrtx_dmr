@@ -128,6 +128,7 @@ export function setLine(text, name, value) {
 }
 
 export async function readIni(link) {
+  await link.configSave();   // What was changed on the radio a moment ago
   try {
     return textOf(await link.fsRead(SETTINGS_PATH));
   } catch (err) {
@@ -145,4 +146,16 @@ export async function applyChanges(link, changes) {
   for (const [name, value] of Object.entries(changes)) text = setLine(text, name, String(value));
   await link.fsPut(SETTINGS_PATH, bytesOf(text));
   return link.configReload();
+}
+
+/** Settings {name: item of parseIni()} read from the radio. */
+export async function readSettings(link) {
+  return Object.fromEntries(parseIni(await readIni(link)).flatMap((sec) => sec.items.map((i) => [i.name, i])));
+}
+
+/** The place set on the radio for one without a GPS fix, or null. */
+export async function fixedPlace(link) {
+  const s = await readSettings(link);
+  if (s.gps_fixed?.value !== '1') return null;
+  return { lat: Number(s.gps_fixed_lat.value) / 1e6, lon: Number(s.gps_fixed_lon.value) / 1e6 };
 }

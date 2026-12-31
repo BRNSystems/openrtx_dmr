@@ -823,7 +823,9 @@ Notes:
 - SEND_SMS with transport 4 (DMR, text ≤ 64) needs the channel in DMR or
   DMR2 (EPERM). Transports 5, 6, 7 (CW, Hell, DTMF, text ≤ 52, destination
   ignored) switch to the CW mode for the transmission, then back; DTMF
-  accepts only DTMF digits (EINVAL). Other transports answer ENOTSUP.
+  accepts only DTMF digits (EINVAL). Transport 13 (mesh, text ≤ 32, a DMR ID
+  or 16777215 for all) needs a DMR ID set (EADDRNOTAVAIL). Other transports
+  answer ENOTSUP.
 - SEND_DMR_DATA and SEND_DMR_BURSTS need the channel in DMR or DMR2
   (EPERM). One packet at a time: EBUSY until `DMR_TX_DONE`.
 - Flags of a DMR data packet, sent or received: bit 0 group, bit 1 confirmed

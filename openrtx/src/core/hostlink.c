@@ -46,6 +46,7 @@
 #include "core/graphics.h"
 #include "core/input.h"
 #include "core/memory_profiling.h"
+#include "core/mesh.h"
 #include "core/rssi.h"
 #include "core/scan.h"
 #include "interfaces/cps_io.h"
@@ -1444,6 +1445,31 @@ static int sendM17Sms(const uint8_t *text, const size_t len)
     channelChanged();
     return 0;
 }
+
+/*
+ * A mesh message to a station ID, MESH_BROADCAST for everybody: the M17 mode
+ * sends it, then the UI returns to the mode in use.
+ */
+static int sendMesh(const uint32_t id, const uint8_t *text, const size_t len)
+{
+    if ((id == 0) || (id > MESH_BROADCAST) || (len > MESH_WRAP_TEXT_MAX))
+        return -EINVAL;
+    // Without a DMR ID the station has no address
+    if ((state.settings.dmr_id & MESH_ID_MAX) == 0)
+        return -EADDRNOTAVAIL;
+
+    pthread_mutex_lock(&state_mutex);
+    state_ownChannel();
+    sniprintf(state.m17SmsDestination, sizeof(state.m17SmsDestination), "%lu",
+              (unsigned long)id);
+    memset(state.m17SmsText, 0x00, sizeof(state.m17SmsText));
+    memcpy(state.m17SmsText, text, len);
+    state.smsReturnMode = state.channel.mode;
+    state.channel.mode = OPMODE_M17;
+    state.smsTxRequest = SMS_TX_REQUEST_M17_MESH;
+    channelChanged();
+    return 0;
+}
 #endif
 
 #ifdef CONFIG_POCSAG
@@ -1561,6 +1587,8 @@ static int sendSms(const uint8_t *arg, const size_t len)
 #ifdef CONFIG_M17
         case SMS_TRANSPORT_M17:
             return sendM17Sms(text, textLen);
+        case SMS_TRANSPORT_MESH:
+            return sendMesh(getLe32(arg + 1), text, textLen);
 #endif
 #ifdef CONFIG_POCSAG
         case SMS_TRANSPORT_POCSAG:

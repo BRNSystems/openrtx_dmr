@@ -10,7 +10,8 @@ export const title = 'Screen';
 
 const PAD = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['star', '0', 'hash']];
 const LABEL = { star: '*', hash: '#', moni: 'MONI', enter: 'OK', esc: 'Esc',
-  volup: 'Vol+', voldown: 'Vol-' };
+  volup: 'Vol+', voldown: 'Vol-',
+  up: '\u2191', down: '\u2193', left: '\u2190', right: '\u2192' };
 const SHORTCUTS = {
   '*': 'star', '#': 'hash', Enter: 'enter', Escape: 'esc', Backspace: 'esc',
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
@@ -30,14 +31,14 @@ export function init(root, app) {
   }
   const key = (name) => h('button', {
     onclick: (e) => press(name, e.shiftKey),
-    title: 'Shift-click: long press',
+    title: `${name}. Shift-click: long press`, 'aria-label': name,
   }, LABEL[name] || name.toUpperCase());
 
   root.append(
     h('h2', {}, 'Screen mirror'),
     h('div', { class: 'screen-wrap' },
       canvas,
-      h('div', {},
+      h('div', { class: 'keys' },
         h('div', { class: 'dpad' },
           h('span'), key('up'), h('span'),
           key('left'), key('enter'), key('right'),
@@ -47,6 +48,8 @@ export function init(root, app) {
         h('div', { class: 'row' }, ['f1', 'f2', 'f3', 'f4', 'f5', 'f6'].map(key)),
         h('p', { class: 'muted' },
           'Keyboard: digits * # Enter Esc arrows F1-F6 m + -. Hold Shift for a long press.'),
+        h('p', { class: 'warn' },
+          'These are the keys of the radio itself: what they start there can transmit, also without "Allow transmit".'),
         h('div', { class: 'row' },
           h('button', { onclick: () => app.run(() => app.link.requestScreen()) }, 'Redraw'),
           h('button', { onclick: () => canvas.toBlob((b) => download('openrtx-screen.png', b, 'image/png')) },
@@ -81,11 +84,16 @@ export function init(root, app) {
 
   document.addEventListener('keydown', (e) => {
     if (!visible || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
-    const name = /^[0-9]$/.test(e.key) ? e.key : SHORTCUTS[e.key];
+    const focused = document.activeElement;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(focused?.tagName) || focused?.closest('#tabs, header, dialog')) return;
+    if (focused?.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return;
+    // Shift and a digit gives another character, so by the key's place
+    const digit = /^(?:Digit|Numpad)([0-9])$/.exec(e.code);
+    const name = SHORTCUTS[e.key] || (/^[0-9]$/.test(e.key) ? e.key : digit?.[1]);
     if (!name) return;
     e.preventDefault();
-    if (!e.repeat) press(name, e.shiftKey);
+    // * and # need Shift on many keyboards: that is no long press
+    if (!e.repeat) press(name, e.shiftKey && !['*', '#'].includes(e.key));
   });
 
   return {

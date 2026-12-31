@@ -686,6 +686,21 @@ class TextSends(unittest.TestCase):
             rtxctl.cmd_rtty(radio, argparse.Namespace(id=1 << 24, text="X"))
         self.assertEqual(radio.sent, [])
 
+    def test_mesh_id_and_text(self):
+        radio = FakeSendRadio()
+        rtxctl.cmd_mesh(radio, argparse.Namespace(id=0xFFFFFF, text="Hi"))
+        self.assertEqual(radio.sent, [struct.pack("<BI", 13, 0xFFFFFF)
+                                      + b"Hi"])
+
+    def test_mesh_rejects_long_text_and_id(self):
+        radio = FakeSendRadio()
+        for station, text in ((1, "X" * 33), (1, ""), (0, "X"),
+                              (1 << 24, "X")):
+            with self.assertRaises(rtxctl.LinkError):
+                rtxctl.cmd_mesh(radio, argparse.Namespace(id=station,
+                                                          text=text))
+        self.assertEqual(radio.sent, [])
+
     def test_aprs_addressee_nul_text(self):
         radio = FakeSendRadio()
         rtxctl.cmd_aprs(radio, argparse.Namespace(addressee="om0abc-7",
