@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# A signal meter with memory, for two minutes: the level now as dBm and a
+# bar, then the last nine as digits, 1 (nothing) to 9 (very strong).
+# Tune with the knob meanwhile and watch.
+
+SET history = 111111111
+LOOP 120
+SET level = ($rssi + 130) / 8
+IF ($level < 1)
+SET level = 1
+ELIF ($level > 9)
+SET level = 9
+END
+# The oldest digit goes on the left, the new one comes on the right
+SET history = $history % 100000000 * 10 + $level
+SET bar = ""
+LOOP $level
+SET bar = $bar + "#"
+END
+NOTIFY $rssi dBm $bar $history
+DELAY 1
+END

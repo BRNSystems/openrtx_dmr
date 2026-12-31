@@ -1,0 +1,67 @@
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# A game: the radio plays a row of tones, one longer each time. Repeat it
+# with the keys 1 to 4. Eight in a row win. Stay in Tools > Scripts: on the
+# main screen the digits would tune.
+#
+# There are no lists in this language: the row is one number with a digit
+# for each tone, the first tone in the last digit.
+
+# Before the function that uses it
+SET what = "Listen:"
+FUNCTION tone key
+BEEP (200 + $key * 180) 250
+NOTIFY $what $key
+DELAY 0.4
+END
+
+# No random numbers either: the memory in use, the signal and the clock
+# are mixed, and each key adds the time it took.
+SET seed = $uptime % 997 + $heap % 1000 - $rssi + $second * 7
+SET row = 0
+SET unit = 1
+SET len = 0
+SET good = 1
+NOTIFY Repeat what you hear: keys 1 to 4
+DELAY 2.5
+
+WHILE ($good AND $len < 8)
+SET seed = ($seed * 137 + 43 + $battery) % 9973
+SET row = $row + ($seed / 7 % 4 + 1) * $unit
+SET unit = $unit * 10
+SET len = $len + 1
+
+SET what = "Listen:"
+SET left = $row
+LOOP $len
+CALL tone ($left % 10)
+SET left = $left / 10
+END
+
+SET what = "You:"
+SET left = $row
+NOTIFY Your turn: $len to repeat
+LOOP $len
+WAIT key TIMEOUT 15 WHERE $event.text >= 1 AND $event.text <= 4
+IF ($ok == 0 OR $event.text != $left % 10)
+SET good = 0
+BREAK
+END
+CALL tone $event.text
+SET seed = $seed + $second
+SET left = $left / 10
+END
+DELAY 0.6
+END
+
+IF ($good)
+NOTIFY You win! All $len are right
+CALL tone 2
+CALL tone 3
+CALL tone 4
+ELSE
+NOTIFY Over: it was ($left % 10). You had ($len - 1) in a row
+BEEP 150 600
+END

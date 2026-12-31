@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- A stored page that asks the radio for its state again and again. The
+     radio only answers with a line of JSON; the browser does the rest. -->
+<html lang="en"><meta charset="utf-8"><link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width">
+<title>Live signal</title><link rel="stylesheet" href="demo.css">
+<p><a href="index.html">Demo</a>
+<h1>Live signal</h1>
+<div class="tiles">
+<div><b id="mhz">-</b>MHz</div><div><b id="mode">-</b>mode</div>
+<div><b id="dbm">-</b>dBm now</div><div><b id="peak">-</b>dBm highest</div>
+<div><b id="up">-</b>on for</div>
+</div>
+<h2>Signal strength, the last minute</h2>
+<svg id="chart" viewBox="0 0 360 240" role="img" aria-label="Signal strength">
+<g id="grid" stroke="var(--line)" font-size="12"></g>
+<path id="line" fill="none" stroke="var(--mark)" stroke-width="2"
+ stroke-linejoin="round"/>
+<line id="cross" y1="10" y2="220" stroke="var(--dim)" visibility="hidden"/>
+</svg>
+<p id="note" class="dim" aria-live="polite">Open the squelch or transmit nearby
+with another radio, and watch.</p>
+<script>
+const COUNT = 120, LOW = -140, HIGH = -20;      // Points kept, dBm shown
+const $ = id => document.getElementById(id);
+const hint = $("note").textContent;
+const x = i => 40 + (i + COUNT - points.length) * 310 / (COUNT - 1);
+const y = dbm => 220 - (Math.max(LOW, Math.min(HIGH, dbm)) - LOW) * 210
+                       / (HIGH - LOW);
+const points = [];
+let peak = -200;
+
+for (let dbm = LOW; dbm <= HIGH; dbm += 40)
+  $("grid").innerHTML += `<path d="M40 ${y(dbm)}H350"/><text stroke="none"
+    x="34" y="${y(dbm) + 4}" text-anchor="end">${dbm}</text>`;
+
+function show(s) {
+  points.push(s.rssi_dbm);
+  if (points.length > COUNT) points.shift();
+  peak = Math.max(peak, s.rssi_dbm);
+  $("mhz").textContent = (s.rx_hz / 1e6).toFixed(5);
+  $("mode").textContent = s.transmitting ? "TX " + s.mode : s.mode;
+  $("dbm").textContent = s.rssi_dbm;
+  $("peak").textContent = peak;
+  $("up").textContent = Math.floor(s.uptime_s / 60) + " min";
+  $("line").setAttribute("d", points.map((p, i) =>
+    (i ? "L" : "M") + x(i).toFixed(1) + " " + y(p).toFixed(1)).join(""));
+}
+
+async function run() {
+  for (;;) {
+    try {
+      show(await (await fetch("/radio/status.json")).json());
+      if ($("note").textContent.startsWith("The radio"))
+        $("note").textContent = hint;
+    } catch (e) {
+      $("note").textContent = "The radio does not answer. Trying again...";
+    }
+    // Nobody looks: leave the radio alone
+    await new Promise(done => setTimeout(done, document.hidden ? 5000 : 500));
+  }
+}
+
+$("chart").onpointermove = event => {
+  const box = $("chart").getBoundingClientRect();
+  const at = (event.clientX - box.left) * 360 / box.width;
+  const i = Math.round((at - 40) * (COUNT - 1) / 310) - COUNT + points.length;
+  if (points[i] === undefined) return;
+  $("cross").setAttribute("x1", x(i));
+  $("cross").setAttribute("x2", x(i));
+  $("cross").setAttribute("visibility", "visible");
+  $("note").textContent = `${points[i]} dBm, about ${
+    Math.round((points.length - 1 - i) / 2)} s ago`;
+};
+$("chart").onpointerleave = () => {
+  $("cross").setAttribute("visibility", "hidden");
+  $("note").textContent = hint;
+};
+run();
+</script>

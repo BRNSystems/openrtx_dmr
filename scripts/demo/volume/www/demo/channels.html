@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Reads the channel list of the firmware, /radio/channels, page by page. -->
+<html lang="en"><meta charset="utf-8"><link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width">
+<title>Channels</title><link rel="stylesheet" href="demo.css">
+<p><a href="index.html">Demo</a>
+<h1>Channels in this radio</h1>
+<p id="note" class="dim">Reading...</p>
+<div id="charts"></div>
+<p><input id="find" placeholder="Search a name or MHz"
+ aria-label="Search a name or MHz"></p>
+<div class="wide"><table><thead><tr><th>No.<th>Name<th>Mode<th>RX MHz<th>TX MHz
+<tbody id="rows"></table></div>
+<script>
+const BANDS = [["2 m and around", 136, 174], ["70 cm and around", 400, 480]];
+const MOST = 400;                               // Channels read
+const $ = id => document.getElementById(id);
+const channels = [];
+
+function table() {
+  const text = $("find").value.toLowerCase();
+  $("rows").replaceChildren(...channels
+    .filter(c => c.join(" ").toLowerCase().includes(text))
+    .map(c => {
+      const row = document.createElement("tr");
+      for (const value of c) row.insertCell().textContent = value;
+      return row;
+    }));
+}
+
+// A line for each channel at its place in the band
+function charts() {
+  $("charts").replaceChildren();
+  for (const [name, low, high] of BANDS) {
+    const here = channels.filter(c => c[3] >= low && c[3] <= high);
+    if (!here.length) continue;
+    const x = mhz => 10 + (mhz - low) * 340 / (high - low);
+    let svg = `<h2>${name}: ${here.length}</h2>
+      <svg viewBox="0 0 360 70" font-size="12" role="img"
+      aria-label="${name}"><path d="M10 45H350" stroke="var(--line)"/>`;
+    for (let i = 0; i <= 4; i++) {
+      const mhz = low + (high - low) * i / 4;
+      svg += `<text x="${x(mhz)}" y="62" text-anchor="${
+        i == 0 ? "start" : i == 4 ? "end" : "middle"}">${mhz}</text>`;
+    }
+    const box = document.createElement("div");
+    box.innerHTML = svg + "</svg>";
+    for (const c of here) {
+      const mark = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      mark.setAttribute("d", `M${x(c[3]).toFixed(1)} 12V45`);
+      mark.setAttribute("stroke", "var(--mark)");
+      mark.setAttribute("stroke-width", 1);
+      const title = document.createElementNS(mark.namespaceURI, "title");
+      title.textContent = `${c[1]} ${c[3]} MHz`;
+      mark.append(title);
+      box.querySelector("svg").append(mark);
+    }
+    $("charts").append(box);
+  }
+}
+
+async function read() {
+  while (channels.length < MOST) {
+    const answer = await fetch("/radio/channels?n=" + channels.length);
+    if (!answer.ok) throw answer.status;
+    const page = new DOMParser().parseFromString(await answer.text(),
+                                                 "text/html");
+    const rows = [...page.querySelectorAll("tr")].map(row =>
+      [...row.cells].map(cell => cell.textContent.trim()))
+      .filter(c => c.length == 5 && +c[0] > channels.length);
+    if (!rows.length) break;
+    channels.push(...rows);
+    $("note").textContent = channels.length + " channels, reading on...";
+  }
+  $("note").textContent = channels.length
+    ? channels.length + " channels. Point at a line for its name."
+    : "There are no channels in the radio.";
+}
+
+read().catch(why => $("note").textContent = why == 404
+  ? "Switch on USB Network > Web pages > Channels on the radio."
+  : "This did not work: " + why).finally(() => { charts(); table(); });
+$("find").oninput = table;
+</script>

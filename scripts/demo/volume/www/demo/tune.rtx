@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# http://10.184.255.1/demo/tune.rtx: change the frequency from the browser.
+# It needs "Page may change" on the radio and the password. The token shows
+# that the form is one of ours. It tunes; no page can transmit.
+
+ECHO <!DOCTYPE html><html lang=en><meta charset=utf-8>
+ECHO <meta name=viewport content=width=device-width>
+ECHO <title>Tune</title><link rel=stylesheet href=demo.css>
+ECHO <p><a href=index.html>Demo</a><h1>Tune the radio</h1>
+
+SET old = $freq
+IF ($form.f != "")
+IF freq $form.f
+ECHO <p>Done, look at the screen of the radio.
+ELSE
+ECHO <p>The radio says: $error
+END
+END
+
+FUNCTION button f name
+ECHO <p><button name=f value=$f>$name</button>
+END
+IF ($setting.net_change == 0)
+ECHO <p>Switch on USB Network, Page may change.
+STOP
+END
+ECHO <p>Now ($freq / 1000) kHz
+ECHO <form method=post>
+ECHO <input type=hidden name=t value=$form.token>
+CALL button 433.500 "433.500 calling"
+CALL button 145.500 "145.500 calling"
+CALL button 433.920 "433.920 remotes, sensors"
+IF ($form.f != "")
+CALL button $old "Back to where it was"
+END
+ECHO </form>

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The charts are plain SVG inside the page: no code, no picture files. -->
+<html lang="en"><meta charset="utf-8"><link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width">
+<title>Frequency chart</title><link rel="stylesheet" href="demo.css">
+<p><a href="index.html">Demo</a>
+<h1>Where is what?</h1>
+<p>Usual in Europe, in MHz. Your country may differ: this chart is no permission
+to transmit. <a href="bands.csv" download>As a table</a>
+<h2>Around 2 m</h2>
+<svg viewBox="0 0 360 150" font-size="12" role="img"
+ aria-label="Around 2 m">
+<rect x="94.0" y="18" width="172.0" height="12" rx="3" fill="var(--mark)"/>
+<text x="94.0" y="13">144 to 146: 2 m amateur band</text>
+<circle cx="162.8" cy="46" r="4" fill="var(--mark)"/>
+<text x="171.8" y="50">144.800: APRS</text>
+<circle cx="223.0" cy="67" r="4" fill="var(--mark)"/>
+<text x="214.0" y="71" text-anchor="end">145.500: FM calling, 2 m</text>
+<circle cx="248.8" cy="88" r="4" fill="var(--mark)"/>
+<text x="239.8" y="92" text-anchor="end">145.800: ISS, voice and SSTV</text>
+<circle cx="250.9" cy="109" r="4" fill="var(--mark)"/>
+<text x="241.9" y="113" text-anchor="end">145.825: APRS over satellites</text>
+<path d="M8 128H352" stroke="var(--line)"/>
+<text x="8.0" y="144" text-anchor="start">143</text>
+<text x="94.0" y="144" text-anchor="middle">144</text>
+<text x="180.0" y="144" text-anchor="middle">145</text>
+<text x="266.0" y="144" text-anchor="middle">146</text>
+<text x="352.0" y="144" text-anchor="end">147</text>
+</svg>
+<h2>Around 70 cm</h2>
+<svg viewBox="0 0 360 222" font-size="12" role="img"
+ aria-label="Around 70 cm">
+<rect x="214.4" y="18" width="68.8" height="12" rx="3" fill="var(--mark)"/>
+<text x="283.2" y="13" text-anchor="end">430 to 440: 70 cm amateur band</text>
+<rect x="235.4" y="56" width="12.0" height="12" rx="3" fill="var(--mark)"/>
+<text x="247.4" y="51" text-anchor="end">433.05 to 434.79: ISM 433: remotes, sensors</text>
+<rect x="324.5" y="94" width="3.0" height="12" rx="3" fill="var(--mark)"/>
+<text x="325.9" y="89" text-anchor="end">446 to 446.2: PMR446, licence free</text>
+<rect x="9.0" y="132" width="40.2" height="12" rx="3" fill="var(--mark)"/>
+<text x="9.0" y="127">400.15 to 406: Weather balloons</text>
+<circle cx="238.5" cy="160" r="4" fill="var(--mark)"/>
+<text x="229.5" y="164" text-anchor="end">433.500: FM calling, 70 cm</text>
+<circle cx="241.4" cy="181" r="4" fill="var(--mark)"/>
+<text x="232.4" y="185" text-anchor="end">433.920: Remotes, sensors</text>
+<path d="M8 200H352" stroke="var(--line)"/>
+<text x="8.0" y="216" text-anchor="start">400</text>
+<text x="94.0" y="216" text-anchor="middle">412.5</text>
+<text x="180.0" y="216" text-anchor="middle">425</text>
+<text x="266.0" y="216" text-anchor="middle">437.5</text>
+<text x="352.0" y="216" text-anchor="end">450</text>
+</svg>

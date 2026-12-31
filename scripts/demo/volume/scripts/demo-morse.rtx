@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Morse on the speaker: OPENRTX. Nothing is sent.
+#
+# A letter is a number, 1 for a dot and 2 for a dash, written backwards,
+# because $code % 10 takes the last digit: N is dash dot, so 12.
+
+FUNCTION letter name code
+NOTIFY $name
+WHILE ($code > 0)
+SET length = 100
+IF ($code % 10 == 2)
+SET length = 300
+END
+BEEP 700 $length
+SET pause = $length / 100 + 1
+LOOP $pause
+DELAY 0.1
+END
+SET code = $code / 10
+END
+DELAY 0.2
+END
+
+CALL letter O 222
+CALL letter P 1221
+CALL letter E 1
+CALL letter N 12
+CALL letter R 121
+CALL letter T 2
+CALL letter X 2112

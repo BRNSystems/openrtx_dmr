@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# http://10.184.255.1/demo/antenna.rtx: a form. What is typed comes back as
+# $form.mhz, already escaped, so it cannot become a part of the page.
+# There are only whole numbers here: millimetres instead of 0.49 m.
+
+SET f = $form.mhz
+ECHO <!DOCTYPE html><html lang=en><meta charset=utf-8>
+ECHO <meta name=viewport content=width=device-width>
+ECHO <title>Antenna</title><link rel=stylesheet href=demo.css>
+ECHO <p><a href=index.html>Demo</a><h1>How long is an antenna?</h1>
+ECHO <form>Frequency in whole MHz:
+ECHO '<input name=mhz size=6 inputmode=numeric value="'$f'">'
+ECHO <button>Calculate</button></form>
+
+IF ($f == "")
+STOP
+END
+# What is no number, as 1x, stops the script below, and the page says so
+IF (NOT ($f >= 1 AND $f <= 9999))
+ECHO <p>Please a number from 1 to 9999.
+STOP
+END
+
+# The speed of light is 299792 mm for one period of 1 MHz
+SET wave = 299792 / $f
+SET quarter = $wave / 4 * 95 / 100
+ECHO <table><tr><th>Wavelength<td>$wave mm
+ECHO <tr><th>Quarter wave rod<td>about $quarter mm
+ECHO <tr><th>Dipole, both halves<td>about ($quarter * 2) mm</table>
+ECHO <p class=dim>With 5 % off, as wires are a little shorter than the
+ECHO wave. Cut it longer, then measure.

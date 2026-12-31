@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Watches the channel in the background and writes every over to a table:
+#   time, Hz, seconds, strongest dBm, who (digital modes only)
+# It is /scripts/log/demo-overs.log; the page /demo/logs.html shows it.
+# It only listens. Tune, or start a scan, as you like meanwhile.
+
+SET open = 0
+SET start = 0
+SET best = -200
+SET who = ""
+NOTIFY Overs go to demo-overs.log
+
+ON signal
+SET open = 1
+SET start = $uptime
+SET best = $event.rssi
+SET who = ""
+END
+
+ON call
+SET who = $event.from
+END
+
+# The signal changes during an over: look once a second
+EVERY 1
+IF ($open AND $rssi > $best)
+SET best = $rssi
+END
+END
+
+ON signal_end
+IF ($open)
+SET took = $uptime - $start
+SET open = 0
+# Clicks of the squelch are no overs
+IF ($took >= 1)
+LOG ,$event.freq,$took,$best,$who
+END
+END
+END

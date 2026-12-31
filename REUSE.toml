@@ -178,3 +178,9 @@ SPDX-FileCopyrightText = "OpenDMR, Copyright 2020-2026 OpenRTX Contributors"
 path = "lib/QRCode/**/*"
 SPDX-License-Identifier = "MIT"
 SPDX-FileCopyrightText = "Richard Moore"
+
+# The demo for the radio's flash: tables, texts, a picture and a recording
+[[annotations]]
+path = "scripts/demo/volume/**/*"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+SPDX-FileCopyrightText = "Copyright 2020-2026 OpenRTX Contributors"

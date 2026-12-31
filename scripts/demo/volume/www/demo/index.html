@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en"><meta charset="utf-8"><link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width">
+<title>A radio with a web page</title><link rel="stylesheet" href="demo.css">
+<h1>This page comes out of a handheld radio</h1>
+<p>No internet, no server: the radio at the other end of the cable stores
+these pages on its flash, or writes them this very moment.</p>
+
+<h2>Live</h2>
+<ul>
+<li><a href="live.html">Live signal</a>: values and a graph, twice a second
+<li><a href="channels.html">Channels</a>: the memory of the radio, on a chart
+<li><a href="logs.html">Logs</a>: overs and battery, noted by two scripts
+<li><a href="/radio/board">Guest book</a> and <a href="/radio/chat">chat
+room</a>: built into the firmware, for all who are on the cable
+</ul>
+
+<h2>Written by a script on the radio</h2>
+<ul>
+<li><a href="status.rtx">Status</a>: works without any code in the browser
+<li><a href="antenna.rtx">Antenna</a>: a form, the radio calculates
+<li><a href="oracle.rtx">Oracle and dice</a>: ask the radio a question
+<li><a href="tune.rtx">Tune</a>: change the frequency from here
+</ul>
+
+<h2>Stored on the radio</h2>
+<ul>
+<li><a href="about.html">What is this radio?</a>
+<li><a href="keys.html">Cheat sheet of the keys</a>
+<li><a href="bands.html">Frequency chart</a>
+<li><a href="foxhunt.html">Fox hunt</a>: a small game
+<li><a href="draw.html">Drawing pad</a>: draw a picture to send by SSTV
+<li><a href="air.htm">Text page</a>: 255 bytes, for slow links by radio
+<li>Files: <a href="readme.txt">a text</a>,
+<a href="bands.csv" download>the frequencies as CSV</a>
+</ul>
+
+<h2>Built into the firmware</h2>
+<p id="more"><a href="/radio/">State of the radio</a></p>
+<p><small>A page that says "not found" or "not allowed" is switched off on the
+radio, in USB Network &gt; Web pages. The password is the network password, with
+any user name.</small></p>
+
+<script>
+// The state page links to all that is switched on: show the same links here.
+// Asking for the pages themselves would bring up the login at once.
+fetch("/radio/").then(r => r.text()).then(text => {
+  const page = new DOMParser().parseFromString(text, "text/html");
+  const seen = new Set(["/radio/"]);
+  for (const link of page.querySelectorAll("a[href]")) {
+    const url = new URL(link.getAttribute("href"), location.origin + "/radio/");
+    if (url.origin !== location.origin || seen.has(url.pathname)) continue;
+    seen.add(url.pathname);
+    const a = document.createElement("a");
+    a.href = url.pathname;
+    a.textContent = link.textContent;
+    document.getElementById("more").append(" \u00b7 ", a);
+  }
+}).catch(() => {});
+</script>

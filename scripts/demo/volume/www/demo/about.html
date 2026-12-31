@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en"><meta charset="utf-8"><link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width">
+<title>What is this radio?</title><link rel="stylesheet" href="demo.css">
+<p><a href="index.html">Demo</a>
+<h1>What is this radio?</h1>
+<p><img src="screen.png" width="320" height="256" alt="The main screen"
+ style="image-rendering:pixelated;max-width:100%">
+<p>A TYT MD-UV380 or MD-UV390, a handheld for 136 to 174 and 400 to 480 MHz,
+with other software: a fork of <b>OpenRTX</b>, free software that radio amateurs
+write. The picture is its main screen, 160 by 128 points.
+<table>
+<tr><th>Processor<td>ARM Cortex-M4, 168 MHz
+<tr><th>Memory<td>192 KB. A phone has ten thousand times as much, and
+more
+<tr><th>Flash<td>1 MB for the program, 16 MB for files
+<tr><th>Voice<td>FM, DMR; M17 and System Fusion with a small modification
+<tr><th>Data<td>APRS, POCSAG, RTTY, CW, SSTV pictures, IP packets
+<tr><th>Licence<td>GPL 3 or later
+</table>
+<h2>How does it show a web page?</h2>
+<p>With <i>USB Network</i> open the radio tells the PC that it is a network card.
+Behind that card is one more computer with the address 10.184.255.1: the radio.
+Its web server is a part of the firmware, written from the standards, and serves
+three connections, 460 bytes at a time.
+<h2>Does it transmit now?</h2>
+<p>No, and nothing on these demo pages can make it transmit.

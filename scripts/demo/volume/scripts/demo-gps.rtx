@@ -1,0 +1,40 @@
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# A GPS dashboard for five minutes: position, height, speed. Turn the GPS
+# on first, Settings > GPS, and go outside.
+
+# Millionths of a degree as degrees with four decimals
+FUNCTION degrees value plus minus
+SET t = $plus
+IF ($value < 0)
+SET t = $minus
+SET value = 0 - $value
+END
+SET rest = $value % 1000000 / 100
+SET zeros = ""
+IF ($rest < 10)
+SET zeros = "000"
+ELIF ($rest < 100)
+SET zeros = "00"
+ELIF ($rest < 1000)
+SET zeros = "0"
+END
+SET t = $t + $value / 1000000 + "." + $zeros + $rest
+END
+
+LOOP 30
+IF ($fix == 0)
+NOTIFY No position yet, $sats satellites in view
+DELAY 10
+CONTINUE
+END
+CALL degrees $lat N S
+SET north = $t
+CALL degrees $lon E W
+NOTIFY $north $t
+DELAY 5
+NOTIFY Height $altitude m, $speed km/h, $sats satellites
+DELAY 5
+END

@@ -1,0 +1,12 @@
+from_mhz,to_mhz,what
+144.000,146.000,"2 m amateur band"
+144.800,144.800,"APRS"
+145.500,145.500,"FM calling, 2 m"
+145.800,145.800,"ISS, voice and SSTV"
+145.825,145.825,"APRS over satellites"
+400.150,406.000,"Weather balloons"
+430.000,440.000,"70 cm amateur band"
+433.050,434.790,"ISM 433: remotes, sensors"
+433.500,433.500,"FM calling, 70 cm"
+433.920,433.920,"Remotes, sensors"
+446.000,446.200,"PMR446, licence free"

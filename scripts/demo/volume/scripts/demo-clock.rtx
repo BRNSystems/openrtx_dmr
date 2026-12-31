@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# A clock over any screen for two minutes, with a tone at each full minute.
+# Each text lights the display: do not let it run for a day.
+
+# Adds a number with two digits to the text t
+SET t = ""
+FUNCTION two n
+IF ($n < 10)
+SET t = $t + "0" + $n
+ELSE
+SET t = $t + $n
+END
+END
+
+SET last = $minute
+LOOP 120
+SET t = ""
+CALL two $hour
+SET t = $t + ":"
+CALL two $minute
+SET t = $t + ":"
+CALL two $second
+NOTIFY $t on $day.$month.$year
+IF ($minute != $last)
+SET last = $minute
+BEEP 1000 200
+END
+DELAY 1
+END

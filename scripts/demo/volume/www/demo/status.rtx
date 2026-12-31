@@ -1,0 +1,54 @@
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# http://10.184.255.1/demo/status.rtx: the state of the radio with a graph,
+# made by this script on the radio, again every 5 seconds.
+#
+# A page script starts anew for each request and remembers nothing. So the
+# page keeps the past itself: the address it loads next, ?h=123456789, has
+# the last nine levels as digits, 1 (nothing) to 9 (very strong).
+#
+# Quotes: '...' around a piece keeps the "..." in it. A line of ECHO is cut
+# after 66 characters. A calculation in it, (1 + 2), has to stand alone.
+
+SET h = 111111111
+IF ($form.h >= 111111111 AND $form.h <= 999999999)
+SET h = $form.h
+END
+SET level = ($rssi + 130) / 8
+IF ($level < 1)
+SET level = 1
+ELIF ($level > 9)
+SET level = 9
+END
+SET h = $h % 100000000 * 10 + $level
+
+ECHO <!DOCTYPE html><html lang=en><meta charset=utf-8>
+ECHO <meta name=viewport content=width=device-width>
+ECHO '<meta http-equiv=refresh content="5;url=status.rtx?h='$h'">'
+ECHO <title>Status</title><link rel=stylesheet href=demo.css>
+ECHO <p><a href=index.html>Demo</a><h1>Status</h1><div class=tiles>
+ECHO <div><b>$mode</b>mode</div>
+SET khz = $freq / 1000
+ECHO <div><b>$khz</b>kHz</div>
+ECHO <div><b>$rssi</b>dBm</div><div><b>$charge</b>% battery</div>
+ECHO <div><b>$volume</b>volume</div></div>
+IF ($tx)
+ECHO <p><b>Transmitting</b>
+END
+
+ECHO <h2>Signal, the last 45 seconds</h2>
+ECHO '<svg viewBox="0 0 270 100" role=img aria-label=Signal>'
+SET x = 2
+SET unit = 100000000
+LOOP 9
+SET high = $h / $unit % 10 * 10
+SET y = 96 - $high
+ECHO '<rect fill="var(--mark)" rx=3 width=24 x='$x' y='$y
+ECHO 'height='$high'></rect>'
+SET x = $x + 30
+SET unit = $unit / 10
+END
+ECHO <path d=M0,97H270 stroke=var(--line)></path></svg>
+ECHO <p class=dim>$heap bytes of memory free, on for ($uptime / 60) min

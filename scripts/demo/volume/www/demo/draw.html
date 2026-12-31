@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- A drawing pad with the size of the radio's screen. The picture is made in
+     the browser and never sent to the radio by this page. -->
+<html lang="en"><meta charset="utf-8"><link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width">
+<title>Drawing pad</title><link rel="stylesheet" href="demo.css">
+<style>
+canvas { width: 100%; max-width: 480px; image-rendering: pixelated;
+  touch-action: none; border: 1px solid var(--dim); cursor: crosshair; }
+#colours button { width: 2.4em; height: 2.4em; border: 3px solid var(--bg);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--dim); }
+#colours [aria-pressed=true] { border-color: var(--ink); }
+</style>
+<p><a href="index.html">Demo</a>
+<h1>Drawing pad</h1>
+<p>160 by 128 points, as the screen of the radio.
+<p><canvas id="pad" width="160" height="128"></canvas>
+<p id="colours"></p>
+<p><label>Pen <input id="size" type="range" min="1" max="16" value="3"></label>
+<button id="clear">Clear</button> <button id="save">Save as PNG</button>
+<p class="dim">To send it as an SSTV picture, on the PC (this transmits):
+<br><code>scripts/rtxctl.py sstv-send --file drawing.png</code>
+<script>
+const COLOURS = { black: "#000", white: "#fff", red: "#e33", orange: "#f90",
+                  yellow: "#fe3", green: "#2b4", blue: "#27e", violet: "#93d" };
+const $ = id => document.getElementById(id);
+const pad = $("pad"), pen = pad.getContext("2d");
+let last = null;
+
+function clear() {
+  pen.fillStyle = "#fff";
+  pen.fillRect(0, 0, pad.width, pad.height);
+}
+
+function place(event) {
+  const box = pad.getBoundingClientRect();
+  return [(event.clientX - box.left) * pad.width / box.width,
+          (event.clientY - box.top) * pad.height / box.height];
+}
+
+pad.onpointerdown = event => {
+  pad.setPointerCapture(event.pointerId);
+  last = place(event);
+  pad.onpointermove(event);
+};
+pad.onpointermove = event => {
+  if (!last) return;
+  const now = place(event);
+  pen.lineCap = "round";
+  pen.lineWidth = $("size").value;
+  pen.beginPath();
+  pen.moveTo(...last);
+  pen.lineTo(...now);
+  pen.stroke();
+  last = now;
+};
+pad.onpointerup = pad.onpointercancel = () => last = null;
+
+for (const [name, value] of Object.entries(COLOURS)) {
+  const button = document.createElement("button");
+  button.style.background = value;
+  button.setAttribute("aria-label", name);
+  button.onclick = () => {
+    pen.strokeStyle = value;
+    for (const other of $("colours").children)
+      other.setAttribute("aria-pressed", other === button);
+  };
+  $("colours").append(button);
+}
+$("clear").onclick = clear;
+$("save").onclick = () => {
+  const link = document.createElement("a");
+  link.download = "drawing.png";
+  link.href = pad.toDataURL("image/png");
+  link.click();
+};
+clear();
+$("colours").firstChild.click();
+</script>
