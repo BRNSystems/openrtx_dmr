@@ -145,6 +145,9 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/data/ToneSlicer.cpp',
                'openrtx/src/protocols/data/dsc.c',
                'openrtx/src/protocols/data/DscDecoder.cpp',
+               'openrtx/src/protocols/data/BiphaseReceiver.cpp',
+               'openrtx/src/protocols/data/beacon406.c',
+               'openrtx/src/protocols/data/Beacon406Receiver.cpp',
                'openrtx/src/protocols/data/Rs41Demodulator.cpp',
                'openrtx/src/core/reed_solomon.c',
                'openrtx/src/protocols/data/aprs.c',
@@ -2041,6 +2044,10 @@ dsc_test = executable('dsc_test',
                       sources : unit_test_src + ['tests/unit/dsc.cpp'],
                       kwargs  : signal_test_opts)
 
+beacon406_test = executable('beacon406_test',
+                            sources : unit_test_src + ['tests/unit/beacon406.cpp'],
+                            kwargs  : signal_test_opts)
+
 sonde_rx_test = executable('sonde_rx_test',
                            sources : unit_test_src + ['tests/unit/sonde_rx.cpp'],
                            kwargs  : unit_test_opts)
@@ -3041,6 +3048,7 @@ test('Reed-Solomon Test', reed_solomon_test)
 test('FX.25 and IL2P Test', aprs_fec_test)
 test('Radiosonde RS41 Test', rs41_test)
 test('Marine DSC and ATIS Test', dsc_test)
+test('406 MHz Beacon Test', beacon406_test)
 test('Radiosonde list Test', sonde_rx_test)
 test('Weather alerts Test', same_test)
 test('APRS automatic frames Test', aprs_auto_test)
