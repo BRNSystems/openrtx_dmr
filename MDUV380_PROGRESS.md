@@ -12,7 +12,26 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
-- **Newest (17:55): `mduv3x0p` at 90c0e701**, flashed, all 14 targets and
+- **Newest (18:32, stopped by the usage limit): `mduv3x0p` at 811646dd**, all
+  checks OK, **not flashed**: the radio runs 5b5c646f and hangs (parrot), it
+  needs switching off and on, then flashing. Nothing pushed.
+  - Merged since 17:55: bug-hunt-3 and -4, emcom-tools, fast-ram (fast RAM 86 %
+    instead of 99), radio-address, find-channel (3.4 s to 0.3), parrot-fix.
+  - Ready, not merged: `leftovers` (df949ce0, check OK, no conflicts).
+    Running or paused: `bug-hunt-5` (schedule pairs, PTT while the gateway is
+    away, endless reply head), pager `digimodes` (a236ebe or later, not flashed).
+  - Tested on the radio: file writes 12 times faster (100 KB in 1.7 s),
+    schedules with TX blocked, PACE, net control, address list, web pages, chat
+    and command line at the cable, EV1527 from the SDR (11 times read).
+  - Failed: the parrot hung the radio, rng_get() without its clock. Fixed, to
+    be tried again: `$S/watch.py`, B210 `fmtone.npy` with gain 45 (30 is below
+    the squelch).
+  - Pager with f6ab85e: M17 pings 19 of 24 with DIGI SET DEV 2600, APRS 6 of 8,
+    RTTY heard; DMR from the radio and a whole web page by M17 do not work yet.
+  - The user's own 433 MHz remote: nothing heard in 10 minutes at 433.92.
+  - To restore besides the list in MDUV380_TESTS.md: `parrot=0`,
+    `parrot_id=1`, `net_shell=0`, `net_chat=0`.
+- **Before (17:55): `mduv3x0p` at 90c0e701**, flashed, all 14 targets and
   about 200 tests OK. Merged since net-services-air: decoders, quicker-checks (full
   check now about a minute), field-more, everyday-more, config-set (one setting in
   1 s), fec-interop, less-flash (voice codec tables, -49 KB),
