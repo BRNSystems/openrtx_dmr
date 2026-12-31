@@ -171,7 +171,7 @@ static void putPath(struct urlText *t, const size_t root, const char *path,
         put(t, '/');
         putSafe(t, part, size);
     }
-    if ((len > 0) && (end[-1] == '/') && (t->buf[t->len - 1] != '/'))
+    if ((len > 0) && (end[-1] == '/'))
         put(t, '/');
     if (t->len == root)
         put(t, '/');
