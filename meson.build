@@ -2077,6 +2077,25 @@ m17_refused_test = executable('m17_refused_test',
                               sources : unit_test_src + ['tests/unit/M17_refused.cpp'],
                               kwargs  : unit_test_opts)
 
+# This one has a modulator and a demodulator of its own
+m17_net_core = []
+foreach src : unit_test_core_src
+  if src not in ['openrtx/src/protocols/M17/Demodulator.cpp',
+                 'openrtx/src/protocols/M17/Modulator.cpp']
+    m17_net_core += src
+  endif
+endforeach
+m17_net_test = executable('m17_net_test',
+                          sources : ['tests/unit/M17_net.cpp'],
+                          objects : unit_test_core.extract_objects(m17_net_core),
+                          kwargs  : own_test_opts + {
+                            'link_args' : linux_l_args + ['-Wl,--wrap=getTick',
+                                                          '-Wl,--wrap=rtx_isTransmitting',
+                                                          '-Wl,--wrap=rtx_getTxFrequency',
+                                                          '-Wl,--wrap=rtx_channelQuiet',
+                                                          '-Wl,--wrap=rtx_stopTx',
+                                                          '-Wl,--wrap=platform_getPttStatus']})
+
 # Data modes are off on Linux: this test builds the tree with APRS RX on
 opmode_heap_def = ['-DCONFIG_APRS', '-DCONFIG_APRS_AUTO', '-DCONFIG_DATA_RX',
                    '-DCONFIG_RTTY', '-DCONFIG_POCSAG', '-DCONFIG_SONDE']
@@ -2959,6 +2978,7 @@ test('UI Check Standby Test', ui_check_standby_test)
 test('M17 Packet Frame Test', m17_packet_test)
 test('M17 SMS Test', m17_sms_test)
 test('M17 Refused Text Test', m17_refused_test)
+test('M17 Net Test',          m17_net_test)
 test('M17 BERT Test', m17_bert_test)
 test('DSP Oversampling Test', dsp_oversampling_test)
 test('DSP DC Block Test',    dsp_dcblock_test)
