@@ -699,6 +699,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/audio_loop.c',
              'openrtx/src/core/mic_vox.c',
              'openrtx/src/core/mic_comp.c',
+             'openrtx/src/core/lone_worker.c',
              'openrtx/src/core/audio_rate.cpp',
              'openrtx/src/core/usb_sound.c',
              'openrtx/src/core/usb_sound_play.c',
@@ -971,6 +972,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/audio_loop.c',
                'openrtx/src/core/mic_vox.c',
                'openrtx/src/core/mic_comp.c',
+               'openrtx/src/core/lone_worker.c',
                'openrtx/src/core/audio_rate.cpp',
                'openrtx/src/core/usb_sound.c',
                'openrtx/src/core/usb_sound_play.c',
@@ -2075,6 +2077,10 @@ tone_tail_test = executable('tone_tail_test',
                             sources : unit_test_src + ['tests/unit/tone_tail.cpp'],
                             kwargs  : unit_test_opts)
 
+lone_worker_test = executable('lone_worker_test',
+                              sources : unit_test_src + ['tests/unit/lone_worker.cpp'],
+                              kwargs  : unit_test_opts)
+
 mic_comp_test = executable('mic_comp_test',
                            sources : unit_test_src + ['tests/unit/mic_comp.cpp'],
                            kwargs  : unit_test_opts)
@@ -3086,6 +3092,7 @@ test('APRS Beacon Times and Text Test', aprs_beacon_test)
 test('APRS Away From the Channel Test', aprs_away_test)
 test('DMR voice level',      voice_level_test)
 test('Microphone compressor', mic_comp_test)
+test('Lone worker timer', lone_worker_test)
 test('Tone tail',            tone_tail_test)
 test('DMR roaming',          dmr_roam_test)
 test('Message delivery',     msg_delivery_test)

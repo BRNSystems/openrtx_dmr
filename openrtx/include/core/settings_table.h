@@ -443,6 +443,9 @@ enum settingId {
     SETTING_NET_WRITE,
     SETTING_NET_AIR_WRITE,
     SETTING_MIC_COMP,
+    SETTING_LONE_TIME,
+    SETTING_LONE_ANSWER,
+    SETTING_LONE_ALARM,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

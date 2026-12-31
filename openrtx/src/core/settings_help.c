@@ -30,6 +30,7 @@
     "Dark green|Blue|Navy|Yellow|Amber|Orange|Cyan|Magenta|Pink"
 #define RL "Tools > More tools > Relay > "
 #define MT "Tools > More tools > Settings > "
+#define LW "Tools > More tools > Lone worker > "
 #define D "Settings > Display > "
 #define G "Settings > GPS > "
 #define T "Settings > Radio > TX & shift > "
@@ -1656,6 +1657,24 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "Raise a quiet voice and lower a loud one before it is sent, in FM, "
           "M17, DMR and Fusion. Noise in the pauses is not raised.",
           "Off|Light|Medium|Strong"),
+    [SETTING_LONE_TIME] =
+        H(LW "Ask after",
+          "Timer for somebody alone: after this time without a key or the PTT "
+          "the radio asks for one, then counts down, then sounds the alarm. "
+          "Not with the knob off.",
+          "Off|5 min|10 min|15 min|30 min|45 min|1 hour|2 hours"),
+    [SETTING_LONE_ANSWER] =
+        H(LW "Answer in",
+          "Time for the answer, with a beep every 5 s. After it 30 s are "
+          "counted down on the whole screen, with a beep each second.",
+          "30 s|1 min|2 min|5 min"),
+    [SETTING_LONE_ALARM] =
+        H(LW "Alarm (TX)",
+          "What the alarm does besides the siren. DMR: TRANSMITS the "
+          "emergency, which has to be on in DMR Extras. APRS: TRANSMITS an "
+          "SOS beacon each minute. Only while the radio is in that mode, on "
+          "the channel in use, and where it may transmit.",
+          "Siren only|DMR emergency|APRS emergency"),
     [SETTING_NET_SHELL] =
         H(NW "Command line",
           "Take commands as text from the network, on port 23. It needs the "

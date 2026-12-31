@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 337 settings in use.
+There are 340 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -59,6 +59,7 @@ There are 337 settings in use.
 - [Tools > Status by radio](#tools--status-by-radio)
 - [Messages > Settings](#messages--settings)
 - [Tools > Web pages](#tools--web-pages)
+- [Tools > More tools > Lone worker](#tools--more-tools--lone-worker)
 - [Set elsewhere](#set-elsewhere)
 - [Unused](#unused)
 
@@ -508,6 +509,14 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Entry | Key | Section | Values | Default | Meaning |
 |---|---|---|---|---|---|
 | Network | `net_way` | storage | 0 = Radio<br>1 = PC | 0 = Radio | How the network tools of the radio reach others. Radio: other stations over DMR and M17 data, which TRANSMITS. PC: through the USB port, if the PC lets the radio use its network. |
+
+## Tools > More tools > Lone worker
+
+| Entry | Key | Section | Values | Default | Meaning |
+|---|---|---|---|---|---|
+| Ask after | `lone_time` | radio | 0 = Off<br>1 = 5 min<br>2 = 10 min<br>3 = 15 min<br>4 = 30 min<br>5 = 45 min<br>6 = 1 hour<br>7 = 2 hours | 0 = Off | Timer for somebody alone: after this time without a key or the PTT the radio asks for one, then counts down, then sounds the alarm. Not with the knob off. |
+| Answer in | `lone_answer` | radio | 0 = 30 s<br>1 = 1 min<br>2 = 2 min<br>3 = 5 min | 1 = 1 min | Time for the answer, with a beep every 5 s. After it 30 s are counted down on the whole screen, with a beep each second. |
+| Alarm (TX) | `lone_alarm` | radio | 0 = Siren only<br>1 = DMR emergency<br>2 = APRS emergency | 0 = Siren only | What the alarm does besides the siren. DMR: TRANSMITS the emergency, which has to be on in DMR Extras. APRS: TRANSMITS an SOS beacon each minute. Only while the radio is in that mode, on the channel in use, and where it may transmit. |
 
 ## Set elsewhere
 

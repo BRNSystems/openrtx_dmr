@@ -9,6 +9,7 @@
 #include "core/dmr_roam.h"
 #include "core/voice_level.h"
 #include "core/mic_comp.h"
+#include "core/lone_worker.h"
 #include "core/msg_delivery.h"
 #include "core/dmr_call.h"
 #include "core/usb_sound.h"
@@ -367,4 +368,7 @@ const settings_t default_settings =
     .netAirWrite = NET_WRITE_OFF,       // By radio nobody writes
 #endif
     .micComp = MIC_COMP_OFF,            // The voice as it is spoken
+    .loneTime = LONE_TIME_OFF,          // No timer
+    .loneAnswer = LONE_ANSWER_1M,       // Then 30 s of countdown
+    .loneAlarm = LONE_ALARM_SOUND,      // The alarm is not sent
 };

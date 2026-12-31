@@ -14,6 +14,7 @@
 #include "core/battery.h"
 #include "core/dualwatch.h"
 #include "core/log.h"
+#include "core/lone_worker.h"
 #include "core/mesh.h"
 #include "core/mic_vox.h"
 #include "core/mic_comp.h"
@@ -551,6 +552,9 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_NET_WRITE] = NUM("net_write", 0, NET_WRITE_NUM - 1),
     [SETTING_NET_AIR_WRITE] = NUM("net_air_write", 0, NET_WRITE_NUM - 1),
     [SETTING_MIC_COMP] = NUM("mic_comp", 0, MIC_COMP_NUM - 1),
+    [SETTING_LONE_TIME] = NUM("lone_time", 0, LONE_TIME_NUM - 1),
+    [SETTING_LONE_ANSWER] = NUM("lone_answer", 0, LONE_ANSWER_NUM - 1),
+    [SETTING_LONE_ALARM] = NUM("lone_alarm", 0, LONE_ALARM_NUM - 1),
 };
 // clang-format on
 
@@ -1117,6 +1121,12 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->txInMenus;
         case SETTING_TX_OWN:
             return s->txOwn;
+        case SETTING_LONE_ALARM:
+            return s->loneAlarm;
+        case SETTING_LONE_ANSWER:
+            return s->loneAnswer;
+        case SETTING_LONE_TIME:
+            return s->loneTime;
         case SETTING_MIC_COMP:
             return s->micComp;
         case SETTING_DTMF_RX:
@@ -1936,6 +1946,15 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_TX_OWN:
             s->txOwn = v;
+            break;
+        case SETTING_LONE_ALARM:
+            s->loneAlarm = v;
+            break;
+        case SETTING_LONE_ANSWER:
+            s->loneAnswer = v;
+            break;
+        case SETTING_LONE_TIME:
+            s->loneTime = v;
             break;
         case SETTING_MIC_COMP:
             s->micComp = v;

@@ -509,7 +509,11 @@ typedef struct
             _reservedNw1   : 4;
 #endif
     uint8_t micComp        : 2,          // enum micCompMode, core/mic_comp.h
-            _reservedLf1   : 6;
+            loneTime       : 3,          // enum loneTime, core/lone_worker.h
+            loneAnswer     : 2,          // enum loneAnswer
+            _reservedLf1   : 1;
+    uint8_t loneAlarm      : 2,          // enum loneAlarm
+            _reservedLf2   : 6;
 }
 __attribute__((packed)) settings_t;
 
