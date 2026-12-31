@@ -2438,6 +2438,11 @@ script_test = executable('script_test',
                         sources : unit_test_src + ['tests/unit/script.cpp'],
                         kwargs  : unit_test_opts)
 
+demo_scripts_test = executable('demo_scripts_test',
+                               sources : unit_test_src + ['tests/unit/demo_scripts.cpp'],
+                               kwargs  : unit_test_opts + {'cpp_args' : linux_cpp_args +
+                                ['-DDEMO_DIR="' + meson.project_source_root() + '/scripts/demo/volume"']})
+
 script_guard_test = executable('script_guard_test',
                               sources : unit_test_src + ['tests/unit/script_guard.cpp'],
                               kwargs  : unit_test_opts)
@@ -3248,6 +3253,7 @@ test('Settings Storage Test', settings_storage_test)
 test('Band Plan Test', bandplan_test)
 test('Event Log Test', eventlog_test)
 test('Script Engine Test', script_test)
+test('Demo Scripts Test', demo_scripts_test)
 test('Script Guard Test', script_guard_test)
 test('Script Commands Test', script_cmd_test)
 test('GPX Test', gpx_test)
