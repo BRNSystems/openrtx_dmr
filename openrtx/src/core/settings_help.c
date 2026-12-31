@@ -1661,6 +1661,16 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "Heard are callsigns and DMR IDs of the event log, and what you "
           "mark by hand.",
           "Off|5 min|10 min|15 min|30 min|60 min"),
+    [SETTING_DUAL_LIST] =
+        H(DW "DW list",
+          "Number of a scan list. Dual watch also looks at its channels, 16 "
+          "at most. The PTT never transmits on them. 0: no list.",
+          NULL),
+    [SETTING_DUAL_ROUND] =
+        H(DW "DW look at",
+          "With a list: one channel at each interval, in turn, or all of them "
+          "at once. All misses less there, and more on the side shown.",
+          "One|All"),
     [SETTING_NET_SHELL] =
         H(NW "Command line",
           "Take commands as text from the network, on port 23. It needs the "

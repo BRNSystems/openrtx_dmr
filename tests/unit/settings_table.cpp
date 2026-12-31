@@ -402,6 +402,8 @@ static const char *const NAMES[] = {
     "net_air_write",
     "over_report",
     "roll_quiet",
+    "dual_list",
+    "dual_round",
 };
 
 static bool isNumber(const struct settingInfo *info)

@@ -507,7 +507,9 @@ typedef struct
 #endif
     uint8_t overReport     : 2,          // enum overReport, over_report.h
             rollQuiet      : 3,          // enum rollQuiet, roll_call.h
-            _reservedOv1   : 3;
+            dualRound      : 1,          // enum dualRound, dualwatch.h
+            _reservedOv1   : 2;
+    uint8_t dualList;                    // Scan list also watched, 0: none
 }
 __attribute__((packed)) settings_t;
 

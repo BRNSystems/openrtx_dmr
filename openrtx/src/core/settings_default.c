@@ -367,4 +367,6 @@ const settings_t default_settings =
 #endif
     .overReport = OVER_REPORT_5S,       // A line after each over
     .rollQuiet = ROLL_QUIET_30M,        // Of a net, marked in the list
+    .dualList = 0,                      // No list
+    .dualRound = 0,                     // One of the list per interval
 };

@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 338 settings in use.
+There are 340 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -295,6 +295,8 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | DW settle | `dual_guard_10ms` | dual | 3 to 50 | 9 | Settling after a retune, 10 ms units. |
 | DW alert | `dual_alert` | dual | 0 = Once<br>1 = Every<br>2 = Never | 0 = Once | Beep on activity. |
 | DW PTT | `dual_ptt` | dual | 0 = Shown<br>1 = Heard | 0 = Shown | Which side PTT transmits on. |
+| DW list | `dual_list` | dual | 0 to 255 | 0 | Number of a scan list. Dual watch also looks at its channels, 16 at most. The PTT never transmits on them. 0: no list. |
+| DW look at | `dual_round` | dual | 0 = One<br>1 = All | 0 = One | With a list: one channel at each interval, in turn, or all of them at once. All misses less there, and more on the side shown. |
 
 ## Settings > GPS
 

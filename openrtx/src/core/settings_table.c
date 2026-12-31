@@ -551,6 +551,8 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_NET_AIR_WRITE] = NUM("net_air_write", 0, NET_WRITE_NUM - 1),
     [SETTING_OVER_REPORT] = NUM("over_report", 0, OVER_REPORT_NUM - 1),
     [SETTING_ROLL_QUIET] = NUM("roll_quiet", 0, ROLL_QUIET_NUM - 1),
+    [SETTING_DUAL_LIST] = NUM("dual_list", 0, UINT8_MAX),
+    [SETTING_DUAL_ROUND] = NUM("dual_round", 0, 1),
 };
 // clang-format on
 
@@ -1117,6 +1119,10 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->txInMenus;
         case SETTING_TX_OWN:
             return s->txOwn;
+        case SETTING_DUAL_ROUND:
+            return s->dualRound;
+        case SETTING_DUAL_LIST:
+            return s->dualList;
         case SETTING_ROLL_QUIET:
             return s->rollQuiet;
         case SETTING_OVER_REPORT:
@@ -1938,6 +1944,12 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_TX_OWN:
             s->txOwn = v;
+            break;
+        case SETTING_DUAL_ROUND:
+            s->dualRound = v;
+            break;
+        case SETTING_DUAL_LIST:
+            s->dualList = v;
             break;
         case SETTING_ROLL_QUIET:
             s->rollQuiet = v;

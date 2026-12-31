@@ -444,6 +444,8 @@ enum settingId {
     SETTING_NET_AIR_WRITE,
     SETTING_OVER_REPORT,
     SETTING_ROLL_QUIET,
+    SETTING_DUAL_LIST,
+    SETTING_DUAL_ROUND,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 
