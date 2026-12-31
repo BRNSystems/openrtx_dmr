@@ -314,7 +314,8 @@ static bool messageRow(struct httpPage *page, const uint32_t index,
 
 static void putEvent(const struct eventRecord *rec, struct httpText *t)
 {
-    static const char *const kinds[] = { "", "sent", "received", "message" };
+    static const char *const kinds[] = { "", "sent", "received", "message",
+                                       "crash" };
     const uint32_t time = rec->time;
 
     http_put(t, "<tr><td>");

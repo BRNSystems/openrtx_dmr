@@ -644,6 +644,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/cipher.c',
              'openrtx/src/core/formulas.c',
              'openrtx/src/core/log.c',
+             'openrtx/src/core/crash_event.c',
              'openrtx/src/core/eventlog.c',
              'openrtx/src/core/gpx.c',
              'openrtx/src/core/gpx_log.c',
@@ -914,6 +915,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/cipher.c',
                'openrtx/src/core/formulas.c',
                'openrtx/src/core/log.c',
+               'openrtx/src/core/crash_event.c',
                'openrtx/src/core/eventlog.c',
                'openrtx/src/core/gpx.c',
                'openrtx/src/core/gpx_log.c',
@@ -2087,6 +2089,10 @@ data_heard_test = executable('data_heard_test',
                              sources : unit_test_src + ['tests/unit/data_heard.cpp'],
                              kwargs  : unit_test_opts)
 
+crash_event_test = executable('crash_event_test',
+                              sources : unit_test_src + ['tests/unit/crash_event.cpp'],
+                              kwargs  : unit_test_opts)
+
 mic_comp_test = executable('mic_comp_test',
                            sources : unit_test_src + ['tests/unit/mic_comp.cpp'],
                            kwargs  : unit_test_opts)
@@ -3099,6 +3105,7 @@ test('APRS Beacon Times and Text Test', aprs_beacon_test)
 test('APRS Away From the Channel Test', aprs_away_test)
 test('DMR voice level',      voice_level_test)
 test('Microphone compressor', mic_comp_test)
+test('Crash Event', crash_event_test)
 test('Data heard', data_heard_test)
 test('Lone worker timer', lone_worker_test)
 test('Tone tail',            tone_tail_test)

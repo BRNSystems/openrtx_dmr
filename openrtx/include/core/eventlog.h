@@ -38,6 +38,7 @@ enum eventKind {
     EVENT_TX = 1,      ///< A transmission.
     EVENT_RX = 2,      ///< A reception.
     EVENT_MESSAGE = 3, ///< A received message.
+    EVENT_CRASH = 4,   ///< The radio restarted after an error.
 };
 
 /**
