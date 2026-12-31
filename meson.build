@@ -142,6 +142,17 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/data/rs41.c',
                'openrtx/src/protocols/data/same.c',
                'openrtx/src/protocols/data/SameDecoder.cpp',
+               'openrtx/src/protocols/data/ToneSlicer.cpp',
+               'openrtx/src/protocols/data/dsc.c',
+               'openrtx/src/protocols/data/DscDecoder.cpp',
+               'openrtx/src/protocols/data/BiphaseReceiver.cpp',
+               'openrtx/src/protocols/data/beacon406.c',
+               'openrtx/src/protocols/data/Beacon406Receiver.cpp',
+               'openrtx/src/protocols/data/dfm.c',
+               'openrtx/src/protocols/data/DfmReceiver.cpp',
+               'openrtx/src/protocols/data/bch31.c',
+               'openrtx/src/protocols/data/flex.c',
+               'openrtx/src/protocols/data/FlexReceiver.cpp',
                'openrtx/src/protocols/data/Rs41Demodulator.cpp',
                'openrtx/src/core/reed_solomon.c',
                'openrtx/src/protocols/data/aprs.c',
@@ -2085,6 +2096,27 @@ same_test = executable('same_test',
                        sources : unit_test_src + ['tests/unit/same.cpp'],
                        kwargs  : unit_test_opts)
 
+# Signals written by scripts/gen_signals.py, which shares no code with this
+signal_test_opts = unit_test_opts + {
+  'cpp_args' : linux_cpp_args + ['-DSIGNAL_DIR="' + meson.project_source_root()
+                                 / 'tests/unit/assets/signals' + '"']}
+
+dsc_test = executable('dsc_test',
+                      sources : unit_test_src + ['tests/unit/dsc.cpp'],
+                      kwargs  : signal_test_opts)
+
+beacon406_test = executable('beacon406_test',
+                            sources : unit_test_src + ['tests/unit/beacon406.cpp'],
+                            kwargs  : signal_test_opts)
+
+dfm_test = executable('dfm_test',
+                      sources : unit_test_src + ['tests/unit/dfm.cpp'],
+                      kwargs  : signal_test_opts)
+
+flex_test = executable('flex_test',
+                      sources : unit_test_src + ['tests/unit/flex.cpp'],
+                      kwargs  : signal_test_opts)
+
 sonde_rx_test = executable('sonde_rx_test',
                            sources : unit_test_src + ['tests/unit/sonde_rx.cpp'],
                            kwargs  : unit_test_opts)
@@ -2575,6 +2607,9 @@ fm_rxid_test = executable('fm_rxid_test',
                                      'openrtx/src/protocols/data/fleetsync.c',
                                      'openrtx/src/protocols/data/same.c',
                                      'openrtx/src/protocols/data/SameDecoder.cpp',
+                                     'openrtx/src/protocols/data/ToneSlicer.cpp',
+                                     'openrtx/src/protocols/data/dsc.c',
+                                     'openrtx/src/protocols/data/DscDecoder.cpp',
                                      'tests/unit/fm_rxid.cpp'],
                           kwargs  : own_test_opts)
 
@@ -2931,6 +2966,7 @@ rssi_test = executable('rssi_test',
 fm_tail_test = executable('fm_tail_test',
                          sources : ['openrtx/src/rtx/OpMode_FM.cpp',
                                     'openrtx/src/core/tx_timer.c',
+                                    'openrtx/src/protocols/data/dsc.c',
                                     'openrtx/src/core/roger_beep.c',
                                     'openrtx/src/core/code_squelch.c',
                                     'openrtx/src/core/selcall.c',
@@ -3115,6 +3151,10 @@ test('AMBE voice', ambe_voice_test)
 test('Reed-Solomon Test', reed_solomon_test)
 test('FX.25 and IL2P Test', aprs_fec_test)
 test('Radiosonde RS41 Test', rs41_test)
+test('Marine DSC and ATIS Test', dsc_test)
+test('406 MHz Beacon Test', beacon406_test)
+test('Radiosonde DFM Test', dfm_test)
+test('FLEX Pager Test', flex_test)
 test('Radiosonde list Test', sonde_rx_test)
 test('Weather alerts Test', same_test)
 test('APRS automatic frames Test', aprs_auto_test)

@@ -553,7 +553,7 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                             TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
                             _ui_lineWidth(), "%s %s",
                             heard ? sonde->callsign : "SONDE",
-                            heard ? sonde->comment : "RS41");
+                            heard ? sonde->comment : "RS41 DFM");
             break;
         }
 #endif

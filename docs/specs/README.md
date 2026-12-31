@@ -69,8 +69,11 @@ right.
 |---|---|---|
 | [aprs-mice.md](aprs-mice.md) | APRS Mic-E and telemetry | later |
 | [aprs-fec.md](aprs-fec.md) | APRS with error correction: FX.25, IL2P | later |
-| [radiosonde.md](radiosonde.md) | Weather balloons, RS41, receive | later |
+| [radiosonde.md](radiosonde.md) | Weather balloons, RS41 and DFM, receive | later |
 | [ook-rx.md](ook-rx.md) | Keyed remotes and sensors, 433 MHz, receive | 10f |
+| [beacon-406.md](beacon-406.md) | 406 MHz distress beacons, receive | later |
+| [flex.md](flex.md) | FLEX pagers, receive | later |
+| [marine.md](marine.md) | Ships: DSC calls and ATIS, received in FM | later |
 | [weather-alerts.md](weather-alerts.md) | Weather alerts of the US (SAME), received in FM | later |
 | [ysf-dgid.md](ysf-dgid.md) | System Fusion: DG-ID, station a call comes through | later |
 | [dmr-voice-level.md](dmr-voice-level.md) | gain of received DMR voices | later |

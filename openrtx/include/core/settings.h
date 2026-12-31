@@ -522,6 +522,9 @@ typedef struct
     char dstarRpt1[9];                   // D-STAR: repeater, "": none
     char dstarRpt2[9];                   // D-STAR: repeater or gateway to go to
     char dstarText[21];                  // D-STAR: message sent along
+    uint8_t marineRx       : 2,          // enum marineRx, protocols/data/dsc.h
+            pagerRx        : 2,          // enum pagerRx, protocols/data/flex.h
+            _reservedMr1   : 4;
 }
 __attribute__((packed)) settings_t;
 

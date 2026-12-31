@@ -10,6 +10,8 @@
 #include "protocols/data/pocsag.h"
 #include <string.h>
 
+#include "protocols/data/bch31.h"
+
 #define POCSAG_BCH_POLYNOMIAL 0x769U // x^10 + x^9 + x^8 + x^6 + x^5 + x^3 + 1
 #define POCSAG_FUNCTION_NUMERIC 0U
 #define POCSAG_FUNCTION_ALPHA 3U
@@ -77,42 +79,6 @@ static unsigned sync_errors(const uint32_t word)
     return (unsigned)__builtin_popcountl(word ^ POCSAG_SYNC_WORD);
 }
 
-static bool is_valid_codeword(const uint32_t word)
-{
-    return make_codeword(word >> 11) == word;
-}
-
-/*
- * Correct a codeword with up to two bit errors, which BCH(31,21) with its
- * parity bit allows: the 32 single and 496 double flips are tried in turn.
- */
-static bool correct_codeword(uint32_t *word)
-{
-    if (is_valid_codeword(*word))
-        return true;
-
-    for (unsigned bit = 0; bit < 32; bit++) {
-        const uint32_t candidate = *word ^ (1UL << bit);
-        if (is_valid_codeword(candidate)) {
-            *word = candidate;
-            return true;
-        }
-    }
-
-    for (unsigned first = 0; first < 31; first++) {
-        for (unsigned second = first + 1U; second < 32; second++) {
-            const uint32_t candidate = *word ^ (1UL << first)
-                                     ^ (1UL << second);
-            if (is_valid_codeword(candidate)) {
-                *word = candidate;
-                return true;
-            }
-        }
-    }
-
-    return false;
-}
-
 /// Characters of a numeric page, by BCD digit value.
 static const char numericChars[16] = "0123456789*U -)(";
 
@@ -166,7 +132,7 @@ static bool decode_after_address(const uint8_t *input, const size_t input_bits,
 {
     uint32_t address = read_word(input, address_bit, invert);
 
-    if (address == POCSAG_IDLE_WORD || !correct_codeword(&address)
+    if (address == POCSAG_IDLE_WORD || (bch31_correct(&address) < 0)
         || (address >> 31) != 0)
         return false;
 
@@ -196,7 +162,7 @@ static bool decode_after_address(const uint8_t *input, const size_t input_bits,
             continue;
 
         // Idle or a new address codeword ends the message.
-        if (!correct_codeword(&codeword) || (codeword >> 31) == 0)
+        if ((bch31_correct(&codeword) < 0) || (codeword >> 31) == 0)
             break;
 
         found_message = true;

@@ -457,6 +457,8 @@ enum settingId {
     SETTING_DSTAR_RPT1,
     SETTING_DSTAR_RPT2,
     SETTING_DSTAR_TEXT,
+    SETTING_MARINE_RX,
+    SETTING_PAGER_RX,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

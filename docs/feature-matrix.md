@@ -184,7 +184,10 @@ needs the M17 mod (audio through the MCU), **no** with the reason.
 | Mic gain per digital mode | TA8 | yes | built for FM and DMR |
 | APRS digipeater and iGate-less KISS TNC over USB | RF, MC (KISS modem) | yes | built ([spec](specs/kiss-tnc.md)), over the host link or the serial port |
 | APRS stations list with distance, radar view, messages auto-ack | RT3S | yes | built: station list, also Mic-E ([spec](specs/aprs-mice.md)); radar view ([spec](specs/radar.md)); acknowledgements ([spec](specs/aprs-auto.md)) |
-| Weather balloons: radiosonde RS41 | | mod | built ([spec](specs/radiosonde.md)); not tried on the air |
+| 406 MHz distress beacons (Cospas-Sarsat, first generation) | | mod | built ([spec](specs/beacon-406.md)); not tried on the air |
+| Weather balloons: radiosondes RS41 and DFM | | mod | built ([spec](specs/radiosonde.md)); not tried on the air |
+| FLEX pagers, all four modes, receive | | mod | built ([spec](specs/flex.md)); not tried on the air |
+| Ships: DSC and ATIS in FM | | yes | built ([spec](specs/marine.md)); not tried on the air |
 | Weather alerts of NOAA stations (SAME) in FM | | yes | built ([spec](specs/weather-alerts.md)); not tried on the air |
 | Global APRS beacon on its own TX frequency | TA8, RT3S | yes | beacons built on the channel in use ([spec](specs/aprs-auto.md)); own frequency not built |
 | Multi-hop text messaging (mesh) over our data modes | K5-aprs (NUNU), MC | yes | built over M17 texts only ([spec](specs/mesh-messaging.md)); not tried on the air |

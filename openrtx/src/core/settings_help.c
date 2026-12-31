@@ -340,6 +340,13 @@ static const struct settingHelp help[SETTING_COUNT] = {
                             "may come after other digits. Without one, or with "
                             "other characters, nothing opens the squelch.",
                             NULL),
+    [SETTING_MARINE_RX] = H(SE "Ships",
+                            "FM: show the data that ships send. DSC: calls "
+                            "and distress alerts of channel 70, 156.525 MHz, "
+                            "as messages. ATIS: the number of a ship on "
+                            "inland waters after it spoke. Takes memory while "
+                            "in FM.",
+                            "Off|DSC|ATIS|Both"),
     [SETTING_SELCALL_RX] = H(SE "Show callers",
                              "Show the 5-tone ID a station sends in FM on "
                              "the main screen and in the log. Takes about "
@@ -1057,6 +1064,11 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                     "or every RIC without one; Listed "
                                     "also the RICs of " POCSAG_RICS_FILE ".",
                                     "All|Listed"),
+    [SETTING_PAGER_RX] = H(PG "Pagers",
+                           "Pages received: POCSAG at the baud rate set, "
+                           "FLEX at any of its speeds. FLEX needs the "
+                           "modified radio.",
+                           "Both|POCSAG|FLEX"),
     [SETTING_POCSAG_SAVE] = H(PG "Save pages",
                               "Each page kept is also added to "
                               POCSAG_PAGES_FILE " (date, time UTC, RIC, "

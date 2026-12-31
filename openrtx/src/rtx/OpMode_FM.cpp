@@ -262,6 +262,43 @@ static void takeAlert(rtxStatus_t *const status)
     status->smsRxTransport = SMS_TRANSPORT_WEATHER;
     status->smsRxGeneration++;
 }
+
+/*
+ * Hand a call of a ship to the UI as a received message, and as a station
+ * with a position.
+ */
+static void takeShip(rtxStatus_t *const status)
+{
+    struct dscCall call;
+    if(fmRxId_takeCall(&call) == false)
+        return;
+
+    dsc_describe(&call, status->smsRxText, sizeof(status->smsRxText));
+    status->smsRxSource = 0;
+    status->smsRxDestination = 0;
+    memcpy(status->smsRxSourceCall, call.self, sizeof(status->smsRxSourceCall));
+    memcpy(status->smsRxDestinationCall, call.address,
+           sizeof(status->smsRxDestinationCall));
+    status->smsRxTransport = SMS_TRANSPORT_DSC;
+    status->smsRxGeneration++;
+
+#ifdef CONFIG_APRS
+    if(call.hasPosition == false)
+        return;
+
+    // The position is that of the one in distress
+    const char *ship = (call.distress[0] != '\0') ? call.distress : call.self;
+    struct aprs_station *heard = &status->aprsHeard;
+    memset(heard, 0, sizeof(*heard));
+    memcpy(heard->callsign, ship, sizeof(heard->callsign));
+    strncpy(heard->comment, dsc_isDistress(&call) ? "DSC distress" : "DSC",
+            sizeof(heard->comment) - 1);
+    heard->hasPosition = true;
+    heard->latitude = call.latitude;
+    heard->longitude = call.longitude;
+    status->aprsHeardGeneration++;
+#endif
+}
 #endif
 
 #ifdef CONFIG_SELCALL
@@ -363,10 +400,12 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
         const bool tones = status->selcallRx || (codeMode == CODE_SQL_SELCALL);
         const bool dtmf = state.settings.dtmfRx || (codeMode == CODE_SQL_DTMF);
         fmRxId_update(tones ? status->selcallStd : SELCALL_OFF,
-                      status->fmDataId, state.settings.sameRx, dtmf, rfSqlOpen,
+                      status->fmDataId, state.settings.sameRx,
+                      state.settings.marineRx, dtmf, rfSqlOpen,
                       (uint32_t) getTick());
         fmRxId_get(status->fmRxId);
         takeAlert(status);
+        takeShip(status);
 #endif
     }
     else if((status->opStatus == OFF) && enterRx)

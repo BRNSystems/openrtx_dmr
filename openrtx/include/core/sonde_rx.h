@@ -9,7 +9,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
-#include "protocols/data/rs41.h"
+#include "protocols/data/sonde.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -28,7 +28,7 @@ extern "C" {
  */
 struct sondeHeard {
     uint32_t tick;         ///< When its last frame came, ms.
-    struct rs41_data data; ///< What that frame said.
+    struct sondeData data; ///< What that frame said.
 };
 
 /**
@@ -49,7 +49,7 @@ void sondeRx_close(void);
  * @param data: the frame.
  * @param tick: time, ms.
  */
-void sondeRx_add(const struct rs41_data *data, const uint32_t tick);
+void sondeRx_add(const struct sondeData *data, const uint32_t tick);
 
 /**
  * Read an entry of the list.
@@ -67,7 +67,7 @@ int sondeRx_get(const size_t index, struct sondeHeard *heard);
  * @param text: filled with the text.
  * @param size: size of text, SONDE_RX_COMMENT_SIZE is enough.
  */
-void sondeRx_describe(const struct rs41_data *data, char *text,
+void sondeRx_describe(const struct sondeData *data, char *text,
                       const size_t size);
 
 #ifdef __cplusplus

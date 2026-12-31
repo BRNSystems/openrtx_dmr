@@ -13,6 +13,7 @@
 
 #include "core/datetime.h"
 #include "core/text_file.h"
+#include "protocols/data/flex.h"
 #include "protocols/data/pocsag.h"
 
 #ifdef __cplusplus
@@ -24,7 +25,7 @@ extern "C" {
  * flash file system, and the last pages received, in RAM.
  *
  * The RIC file holds one RIC per line, decimal, and an optional name shown
- * instead of the number:
+ * instead of the number. The number may be the capcode of a FLEX pager:
  *
  *     ric,name
  *     1234567,Club
@@ -54,7 +55,7 @@ enum pocsagRicFilter {
  * A RIC of the file.
  */
 struct pocsagRic {
-    uint32_t ric;                    ///< 21 bit capcode.
+    uint32_t ric;                    ///< RIC or capcode.
     char name[POCSAG_RIC_NAME_SIZE]; ///< Name, empty for none.
 };
 
@@ -64,7 +65,9 @@ struct pocsagRic {
 struct pocsagPage {
     uint32_t ric;                              ///< Capcode it went to.
     datetime_t time;                           ///< When, UTC.
-    uint8_t function;                          ///< Function bits, 0 to 3.
+    uint8_t function;                          ///< Function bits, 0 to 3, or
+                                               ///< the enum flexType.
+    bool flex;                                 ///< Page of a FLEX pager.
     char text[POCSAG_MAX_MESSAGE_LENGTH + 1U]; ///< Text, NUL terminated.
 };
 

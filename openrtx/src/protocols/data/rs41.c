@@ -104,7 +104,7 @@ static void correctWord(uint8_t *frame, const size_t length, const size_t word)
 }
 
 bool rs41_setPosition(const int32_t ecef[3], const int16_t velocity[3],
-                      struct rs41_data *data)
+                      struct sondeData *data)
 {
     const float x = (float)ecef[0] / CM_PER_M;
     const float y = (float)ecef[1] / CM_PER_M;
@@ -153,18 +153,18 @@ bool rs41_setPosition(const int32_t ecef[3], const int16_t velocity[3],
     return true;
 }
 
-static void readStatus(const uint8_t *block, struct rs41_data *data)
+static void readStatus(const uint8_t *block, struct sondeData *data)
 {
     data->number = getLe16(block);
-    memcpy(data->serial, block + STATUS_SERIAL, RS41_SERIAL_LENGTH);
-    data->serial[RS41_SERIAL_LENGTH] = '\0';
+    memcpy(data->serial, block + STATUS_SERIAL, SONDE_SERIAL_LENGTH);
+    data->serial[SONDE_SERIAL_LENGTH] = '\0';
     data->battery = block[STATUS_BATTERY];
     data->inFlight = (block[STATUS_FLAGS] & FLAG_IN_FLIGHT) ? 1 : 0;
     data->falling = (block[STATUS_FLAGS] & FLAG_FALLING) ? 1 : 0;
     data->encrypted = (block[STATUS_CRYPTO] >= CRYPTO_FIRST) ? 1 : 0;
 }
 
-static void readPosition(const uint8_t *block, struct rs41_data *data)
+static void readPosition(const uint8_t *block, struct sondeData *data)
 {
     int32_t ecef[3];
     int16_t velocity[3];
@@ -184,7 +184,7 @@ static void readPosition(const uint8_t *block, struct rs41_data *data)
  */
 static bool serialValid(const char *serial)
 {
-    for (size_t i = 0U; i < RS41_SERIAL_LENGTH; i++) {
+    for (size_t i = 0U; i < SONDE_SERIAL_LENGTH; i++) {
         const char c = serial[i];
         if (((c < '0') || (c > '9')) && ((c < 'A') || (c > 'Z')))
             return false;
@@ -193,7 +193,7 @@ static bool serialValid(const char *serial)
     return true;
 }
 
-int rs41_decode(uint8_t *frame, const size_t length, struct rs41_data *data)
+int rs41_decode(uint8_t *frame, const size_t length, struct sondeData *data)
 {
     memset(data, 0, sizeof(*data));
     if ((length != RS41_FRAME_BYTES) && (length != RS41_LONG_BYTES))

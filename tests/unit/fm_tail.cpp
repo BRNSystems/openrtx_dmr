@@ -242,8 +242,8 @@ void usbSound_giveLoop()
 static std::string codeHeard; // Received code not taken yet
 static bool codeTones;        // ... is a 5-tone ID
 
-void fmRxId_update(const uint8_t, const uint8_t, const uint8_t, const bool,
-                   const bool, const uint32_t)
+void fmRxId_update(const uint8_t, const uint8_t, const uint8_t, const uint8_t,
+                   const bool, const bool, const uint32_t)
 {
 }
 bool fmRxId_takeCode(char id[FM_RXID_BYTES], bool *tones)
@@ -257,6 +257,10 @@ void fmRxId_stop(void)
 {
 }
 bool fmRxId_takeAlert(char *, const size_t, char *, const size_t)
+{
+    return false;
+}
+bool fmRxId_takeCall(struct dscCall *)
 {
     return false;
 }

@@ -16,7 +16,7 @@ the last message instead.
 |---|---|---|---|
 | APRS | messages, position, relay | stations, messages | both ways |
 | RTTY | texts | texts | both ways |
-| POCSAG | pages | pages | both ways |
+| POCSAG | pages | pages, FLEX too | both ways, not FLEX |
 | CW | text | text, sent as a tone | both ways |
 | Hell | text | - | not tried |
 | DTMF | digits | - | sent |
@@ -78,19 +78,35 @@ Frequencies differ by region, for example 144.800 MHz in Europe.
 ## SONDE: weather balloons
 
 Weather services launch balloons with a transmitter called a radiosonde, most of
-them twice a day. The mode SONDE receives the common type Vaisala RS41. It
-needs the hardware modification, and it never transmits.
+them twice a day. The mode SONDE receives the common types Vaisala RS41 and
+Graw DFM. It needs the hardware modification, and it never transmits.
 
 1. Choose the mode **SONDE** with **MONI + 5**.
 2. Tune to the frequency of the sonde, between 400 and 406 MHz. Web sites that
    track sondes list the ones near you.
 3. The main screen shows the serial number, height, climb and speed. A sonde
-   sends once a second.
+   sends once a second. A DFM shows up after some seconds, once its number came.
 
 **Menu > APRS** lists every sonde heard, with distance and direction when the
 radio knows its own place: that leads you to one that has landed. On the PC,
 `rtxctl.py sonde --watch` prints each frame. Some military sondes are encrypted:
 only their number is shown. Temperature and humidity are not decoded.
+
+### Distress beacons on 406 MHz
+
+The mode SONDE also reads the beacons that ships, aircraft and hikers carry for
+an emergency. Tune to 406.025, 406.028, 406.031, 406.037 or 406.040 MHz. A beacon
+sends for half a second every 50 seconds, and is shown as a message:
+
+`TEST EPIRB ADCD00800440401, country 366, 43 32.0N 1 28.0E`
+
+- **TEST**: the self-test of a beacon or an identity for tests. **Distress**: a
+  real one. If you hear one and nobody near you knows of it, tell the rescue
+  service: the number in the message says who owns it.
+- With a position it is in **Menu > APRS**, with distance and direction.
+- You must be near it. The satellites hear a far weaker signal.
+- **Never send such a signal on these frequencies**, not even to try the radio.
+  See [test signals](developer.md#test-signals).
 
 ## RTTY
 
@@ -111,6 +127,7 @@ Pager messages at 512, 1200 or 2400 baud.
 | Destination RIC | pager number for texts you send |
 | Baud Rate | speed for sending |
 | Own RIC | your pager number |
+| Pagers | which pagers to receive: POCSAG, FLEX or both |
 | RIC filter | show all pages, or only those of listed numbers |
 | Save pages | keep received pages in `/pocsag/pages.csv` |
 | TX shift | correction of the transmit frequency. Leave it as delivered |
@@ -118,6 +135,12 @@ Pager messages at 512, 1200 or 2400 baud.
 The list is the file `/pocsag/rics.csv` with the columns `ric,name`, up to 32
 lines. The names are then shown instead of the numbers. **Received** shows the
 last pages. Reading pages that are not for you is restricted in many countries.
+
+With the modification the mode also receives **FLEX**, the later pager system, at
+all of its speeds, which it finds by itself. Set the channel to 25 kHz. Each page is
+a message of the kind "FLEX" to the pager's number (capcode); the RIC filter and
+the list count for it too. A long text comes as several messages, with `...`
+where it goes on. FLEX pages cannot be sent or answered.
 
 ## CW, Hell and DTMF
 

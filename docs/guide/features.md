@@ -182,6 +182,7 @@ More in [Data modes](data-modes.md) and [Messages](messages.md).
 | Feature | What it does | Where | State |
 |---|---|---|---|
 | POCSAG | sends and receives pages, 512 to 2400 baud | mode POCSAG, `rtxctl pocsag` | **On the air**: SDR both ways, pager to radio |
+| FLEX pagers (mod) | receives pages, 1600 to 6400 bit/s | mode POCSAG, Settings > POCSAG > Pagers | **Tests only** |
 | Pager list, saved pages | names, filter, a file of the pages | Settings > POCSAG | **Tests only** |
 | RTTY | texts, 45.45 baud over FM | mode RTTY, `rtxctl rtty` | **On the air**: SDR and pager, both ways |
 | CW, sending | texts as Morse | Messages > New Message, `rtxctl cw` | **On the air**: SDR and pager read it |
@@ -211,7 +212,9 @@ More in [Data modes](data-modes.md#ook-remotes).
 | Receive remotes (mod) | codes of simple remotes | mode OOK, `rtxctl ook list` | **On the air**: EV1527 from the SDR, no real remote |
 | Receive sensors (mod) | temperature sensors of eight kinds | mode OOK, `rtxctl ook list` | **Tests only** |
 | Record a signal (mod) | samples or times, to a file on the PC | `rtxctl ook capture`, `ook times` | **Tests only** |
-| Weather balloons (mod) | RS41: position, height, speed | mode SONDE, `rtxctl sonde` | **Tests only** |
+| 406 MHz distress beacons (mod) | who, position, test or not, as a message | mode SONDE | **Tests only** |
+| Weather balloons (mod) | RS41 and DFM: position, height, speed | mode SONDE, `rtxctl sonde` | **Tests only** |
+| Ships: DSC and ATIS | calls, distress, position as a message; ATIS as the caller | Settings > Selcall > Ships | **Tests only** |
 | Weather warnings (USA) | SAME data in FM as a message | Settings > Selcall > Warnings | **On the air**: a test alert from the SDR |
 
 ## Scanning and scope

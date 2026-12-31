@@ -55,6 +55,8 @@ bool OpMode_Sonde::startRx()
         return false;
 
     receiver->demodulator.reset();
+    receiver->dfm.reset();
+    receiver->beacons.reset();
     receiver->buffer.fill(0);
     rxStream = audioStream_start(rxPath, receiver->buffer.data(),
                                  receiver->buffer.size(),
@@ -80,7 +82,7 @@ void OpMode_Sonde::stopRx()
 }
 
 void OpMode_Sonde::report(rtxStatus_t *const status,
-                          const struct rs41_data &data)
+                          const struct sondeData &data)
 {
     struct aprs_station *heard = &status->aprsHeard;
 
@@ -93,6 +95,52 @@ void OpMode_Sonde::report(rtxStatus_t *const status,
     status->aprsHeardGeneration++;
 
     sondeRx_add(&data, static_cast<uint32_t>(getTick()));
+}
+
+bool OpMode_Sonde::isNew(const struct beacon406 &beacon)
+{
+    const uint32_t now = static_cast<uint32_t>(getTick());
+    struct beacon406 &last = receiver->lastBeacon;
+    const bool same = (strcmp(beacon.id, last.id) == 0)
+                   && (beacon.test == last.test)
+                   && (beacon.cancelled == last.cancelled)
+                   && (beacon.hasPosition == last.hasPosition);
+    if (same && ((now - receiver->beaconTick) < BEACON_AGAIN_MS))
+        return false;
+
+    last = beacon;
+    receiver->beaconTick = now;
+    return true;
+}
+
+void OpMode_Sonde::report(rtxStatus_t *const status,
+                          const struct beacon406 &beacon)
+{
+    struct aprs_station *heard = &status->aprsHeard;
+
+    // Who it is, or the start of its number
+    memset(heard, 0, sizeof(*heard));
+    strncpy(heard->callsign, (beacon.owner[0] != '\0') ? beacon.owner : beacon.id,
+            sizeof(heard->callsign) - 1);
+    strncpy(heard->comment, beacon.test ? "TEST beacon" : "Distress beacon",
+            sizeof(heard->comment) - 1);
+    heard->hasPosition = beacon.hasPosition;
+    heard->latitude = beacon.latitude;
+    heard->longitude = beacon.longitude;
+    status->aprsHeardGeneration++;
+
+    // One comes every 50 seconds
+    if (!isNew(beacon))
+        return;
+
+    beacon406_describe(&beacon, status->smsRxText, sizeof(status->smsRxText));
+    status->smsRxSource = 0;
+    status->smsRxDestination = 0;
+    memcpy(status->smsRxSourceCall, heard->callsign,
+           sizeof(status->smsRxSourceCall));
+    status->smsRxDestinationCall[0] = '\0';
+    status->smsRxTransport = SMS_TRANSPORT_BEACON;
+    status->smsRxGeneration++;
 }
 
 void OpMode_Sonde::update(rtxStatus_t *const status, const bool newCfg)
@@ -115,11 +163,17 @@ void OpMode_Sonde::update(rtxStatus_t *const status, const bool newCfg)
     if (block.data == nullptr)
         return;
 
-    struct rs41_data data;
+    struct sondeData data;
     if (receiver->demodulator.update(block.data, block.len, &data))
         report(status, data);
+    if (receiver->dfm.update(block.data, block.len, &data))
+        report(status, data);
+    if (receiver->beacons.update(block.data, block.len))
+        report(status, receiver->beacons.message());
 
-    status->rxActivity = receiver->demodulator.isLocked();
+    status->rxActivity = receiver->demodulator.isLocked()
+                      || receiver->dfm.isLocked()
+                      || receiver->beacons.isLocked();
     if (status->rxActivity)
         rtx_ledOn(GREEN);
     else

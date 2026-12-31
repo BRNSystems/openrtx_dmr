@@ -67,7 +67,7 @@ static size_t findPlace(const char *serial)
     return list->count - 1U;
 }
 
-void sondeRx_add(const struct rs41_data *data, const uint32_t tick)
+void sondeRx_add(const struct sondeData *data, const uint32_t tick)
 {
     pthread_mutex_lock(&mutex);
     if (list != NULL) {
@@ -98,7 +98,7 @@ int sondeRx_get(const size_t index, struct sondeHeard *heard)
     return ret;
 }
 
-void sondeRx_describe(const struct rs41_data *data, char *text,
+void sondeRx_describe(const struct sondeData *data, char *text,
                       const size_t size)
 {
     if (!data->hasPosition) {

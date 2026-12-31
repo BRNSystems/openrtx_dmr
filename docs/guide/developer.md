@@ -146,6 +146,22 @@ A new word in a help text also needs a clip for reading aloud;
 On the air, `scripts/sdr_test.py` works with a software radio. Transmit only where
 you may.
 
+## Test signals
+
+`scripts/gen_signals.py` writes the signals that the radio can only receive as
+WAV files, made from their published descriptions and not from the firmware. It
+prints the command that sends the file with an SDR:
+
+```
+python3 scripts/gen_signals.py dsc --out /tmp/dsc.wav
+python3 scripts/sdr_test.py fm-tx --freq 433.5 --deviation 4200 /tmp/dsc.wav
+```
+
+The script itself cannot transmit, and `sdr_test.py` refuses all but the ISM
+bands. **Never send these signals on their real frequencies.** On marine channel
+70 (156.525 MHz) and at 406 MHz they are a false distress alarm: a rescue starts,
+and it is a crime. The numbers in the files are ones that nobody has. Keep them so.
+
 ## This guide
 
 - `settings.md` is made by `scripts/settings_doc.py`. Do not edit it.

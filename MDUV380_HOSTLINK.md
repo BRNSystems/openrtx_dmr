@@ -1042,7 +1042,7 @@ firmware before the variants sends the first 30):
 
 **SONDE** (41 bytes, `<I8sHBBBiiihHHIH`): age u32 ms, serial number 8 B,
 frame number u16, flags u8 (bit 0 has a position, 1 encrypted, 2 in flight,
-3 falling), satellites u8, battery u8 (0.1 V), latitude i32, longitude i32
+3 falling, 4 and 5 the make: 0 RS41, 1 DFM), satellites u8, battery u8 (0.1 V, 0 not told), latitude i32, longitude i32
 (microdegrees), height i32 m, climb i16 cm/s, ground speed u16 cm/s, its
 direction u16, distance from the radio u32 m (0xFFFFFFFF without both
 positions), direction to it u16 degrees (0xFFFF likewise).
@@ -1084,7 +1084,9 @@ SCOPE command opens it. Modes not built for the radio answer EINVAL.
 
 **Transports** (`enum sms_transport`): 1 RTTY, 2 POCSAG, 3 APRS, 4 DMR, 5 CW,
 6 Hell, 7 DTMF, 8 M17, 9-12 DMR Standard, ETSI, Hytera, Defined, 13 mesh, 14
-weather alert (received only).
+weather alert (received only), 15 5-tone call, 16 DSC, a call of a ship
+(received only), 17 406 MHz distress beacon (received only), 18
+FLEX page (received only).
 
 **Keys** (`enum key`, bit masks): 0–9 bits 0–9, `*` 10, `#` 11, ENTER 12,
 ESC 13, UP 14, DOWN 15, LEFT 16, RIGHT 17, MONI 18, F1–F6 19–24, VOLUP 25,

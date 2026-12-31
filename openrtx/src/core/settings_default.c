@@ -378,4 +378,6 @@ const settings_t default_settings =
     .dstarRpt1 = "",                    // No repeater
     .dstarRpt2 = "",
     .dstarText = "",                    // No message
+    .marineRx = 0,                      // No calls of the marine band
+    .pagerRx = 0,                       // POCSAG and FLEX
 };

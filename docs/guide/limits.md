@@ -73,7 +73,7 @@ looked for in the pager. With a second radio neither was tried.
 | FM | 1750 Hz tone, tone search, tone tail, roger beeps but High-low, FleetSync, VOX, noise squelch with weak signals, TX timer, PTT toggle |
 | DMR | repeaters, private calls and answers, talker alias, call alert, radio check, **emergency**, CC finder, search for repeaters, radios of other makers |
 | M17 | microphone, reflectors and hotspots, BERT, fast speeds, confirmed packets |
-| Data | receiving SSTV in all modes but Robot 36, sending PD160 to PD290, Hell, sending OOK codes, sensors, KISS, digipeater, APRS beacons and acknowledgements, APRS from real stations, weather balloons |
+| Data | receiving SSTV in all modes but Robot 36, sending PD160 to PD290, Hell, sending OOK codes, sensors, KISS, digipeater, APRS beacons and acknowledgements, APRS from real stations, weather balloons, calls of ships, distress beacons, FLEX pagers |
 | Between radios | file transfer, mesh, radio games, *All* of status by radio, encrypted texts in DMR, repeated texts |
 | Network | IP and pings in DMR between two radios; IP of the PC by radio; browser, terminal, command line and `rtxctl.py` by radio; Windows and macOS; pages by scripts; second ID and *Own* addresses; name search |
 | Transmitting | TX without PTT: Also when dark |
