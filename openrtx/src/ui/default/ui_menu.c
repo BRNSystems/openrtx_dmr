@@ -3248,9 +3248,6 @@ uint16_t _ui_usbNetSetting(const uint8_t item)
     return (item < USB_NET_ITEM_COUNT) ? ids[item] : SETTING_COUNT;
 }
 
-/// Of the screen being drawn, for the rows.
-static const ui_state_t *usbNetUi;
-
 static int usbNetName(char *buf, uint8_t max_len, uint8_t index)
 {
     static const char *const names[USB_NET_ITEM_COUNT] = {
@@ -3290,8 +3287,8 @@ static void usbNetAddress(char *buf, const uint8_t max_len)
  */
 static void usbNetPassword(char *buf, const uint8_t max_len)
 {
-    if (usbNetUi->edit_mode)
-        sniprintf(buf, max_len, "%s", usbNetUi->new_sms_text);
+    if (radioUi->edit_mode)
+        sniprintf(buf, max_len, "%s", radioUi->new_sms_text);
     else
         sniprintf(buf, max_len, "%s",
                   (last_state.settings.netPassword[0] != '\0') ?
@@ -3322,7 +3319,7 @@ static int usbNetValue(char *buf, uint8_t max_len, uint8_t index)
 
 void _ui_drawUsbNet(ui_state_t *ui_state)
 {
-    usbNetUi = ui_state;
+    radioUi = ui_state;
 
     gfx_clearScreen();
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
