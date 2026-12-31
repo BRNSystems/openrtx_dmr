@@ -188,8 +188,8 @@ The PC is told by ICMP: 13 prohibited (setting off, no DMR channel, TX
 inhibited), 1 host unreachable (busy channel, no answer), 4 too big.
 
 Received IP packets to the own ID, or to any talkgroup, go to the PC. While
-USB Network is on they never reach the services or the host link of the radio;
-without it only [as allowed](net-services.md#by-radio).
+USB Network is on they reach the services of the radio only with [that
+choice](net-addresses.md), and never its host link; without it only [as allowed](net-services.md#by-radio).
 
 ### Host link
 

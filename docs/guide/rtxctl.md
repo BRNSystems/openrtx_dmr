@@ -31,6 +31,7 @@ send.
 | Command | Purpose |
 |---|---|
 | `rtxctl.py ping` | is it there |
+| `rtxctl.py net` | [all addresses](networking.md#who-is-reached-how) of the radio and the PC, and what answers where |
 | `rtxctl.py status` | frequency, mode, signal, squelch, power, DMR |
 | `rtxctl.py screenshot screen.png` | picture of the screen |
 | `rtxctl.py memory` | free memory |
