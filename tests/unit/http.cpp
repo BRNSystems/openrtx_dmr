@@ -264,6 +264,17 @@ TEST_CASE("Digest authentication", "[http]")
         b.nonce = proven;
         REQUIRE(b.check(b.header(2)) == HTTP_AUTH_OK);
     }
+    SECTION("A made up nonce does not save the wait")
+    {
+        // Only its number is that of the one proven before
+        b.nonce.replace(16, std::string::npos, 16, '0');
+        b.password = "wrong";
+        for (int i = 0; i < 3; i++)
+            b.check(b.header(2));
+        REQUIRE(b.check(b.header(2)) == HTTP_AUTH_WAIT);
+        b.password = "correct horse";
+        REQUIRE(b.check(b.header(2)) == HTTP_AUTH_WAIT);
+    }
     SECTION("Credentials that make no sense")
     {
         const std::string good = b.header(2);

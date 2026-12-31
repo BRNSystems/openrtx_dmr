@@ -436,17 +436,27 @@ static bool takeCount(struct httpNonce *nonce, const uint32_t count)
     return true;
 }
 
+/*
+ * Whether a nonce was made here, and not too long ago.
+ */
+static bool nonceOurs(const struct httpAuth *a, const char *nonce,
+                      const uint32_t now)
+{
+    char right[HTTP_NONCE_SIZE];
+    const uint32_t time = readField(nonce + NONCE_FIELD);
+
+    makeNonce(a, readField(nonce), time, right);
+    return sha256_same(right, nonce, HTTP_NONCE_SIZE - 1)
+        && ((now - time) < NONCE_MS);
+}
+
 static bool nonceRight(struct httpAuth *a, const struct credentials *c,
                        const uint32_t now)
 {
-    char right[HTTP_NONCE_SIZE];
     const uint32_t serial = readField(c->nonce);
-    const uint32_t time = readField(c->nonce + NONCE_FIELD);
     const uint32_t count = readField(c->nc);
 
-    makeNonce(a, serial, time, right);
-    if (!sha256_same(right, c->nonce, HTTP_NONCE_SIZE - 1)
-        || ((now - time) >= NONCE_MS) || (count == 0))
+    if (!nonceOurs(a, c->nonce, now) || (count == 0))
         return false;
 
     struct httpNonce *nonce = findNonce(a, serial);
@@ -470,7 +480,8 @@ uint8_t httpAuth_check(struct httpAuth *a, const char *password,
 
     // Who proved the password with this nonce before need not wait
     if ((netAuth_wait(&a->limit, now) != 0)
-        && (findNonce(a, readField(c.nonce)) == NULL))
+        && ((findNonce(a, readField(c.nonce)) == NULL)
+            || !nonceOurs(a, c.nonce, now)))
         return HTTP_AUTH_WAIT;
 
     if (responseRight(&c, password, method) == false) {
