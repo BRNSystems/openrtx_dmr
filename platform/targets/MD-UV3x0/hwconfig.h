@@ -250,9 +250,9 @@ extern const struct Adc adc1;
 #define CONFIG_SCRIPT
 
 /*
- * Settings and VFO in /sys/settings.bin while a volume is mounted
- * (core/settings_file.h), taken once from the MCU settings sector, which is
- * then only read. Without a volume the sector, as before.
+ * Settings and VFO in /config/settings.ini, only there: the MCU settings
+ * sector belongs to the program (linker script). Without a volume the radio
+ * runs with the defaults and saves nothing.
  */
 #define CONFIG_SETTINGS_FILE
 #define CONFIG_SETTINGS_INI

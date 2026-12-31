@@ -13,6 +13,7 @@
 #include "wchar.h"
 #include "core/utils.h"
 #include "drivers/NVM/W25Qx.h"
+#include "hwconfig.h"
 
 static const struct W25QxCfg eflashCfg =
 {
@@ -27,6 +28,7 @@ static const struct W25QxCfg eflashCfg =
 W25Qx_DEVICE_DEFINE(eflash, eflashCfg)
 W25Qx_SECREG_DEFINE(secReg, eflashCfg)
 
+#ifndef CONFIG_SETTINGS_FILE
 /*
  * Settings and VFO, in sector 11 of the internal flash (RM0090, table 5),
  * where nvmem_settings_MDx.c keeps them. The area is read only, so that a
@@ -67,6 +69,7 @@ static const struct nvmDevice settingsFlash =
     .ops  = &settingsOps,
     .info = &settingsInfo,
 };
+#endif // CONFIG_SETTINGS_FILE
 
 static const struct nvmDescriptor nvmDevices[] =
 {
@@ -102,6 +105,7 @@ static const struct nvmDescriptor nvmDevices[] =
         .nbPart     = 0,
         .partitions = NULL
     },
+#ifndef CONFIG_SETTINGS_FILE
     {
         .name       = "Settings",
         .dev        = &settingsFlash,
@@ -110,6 +114,7 @@ static const struct nvmDescriptor nvmDevices[] =
         .nbPart     = 0,
         .partitions = NULL
     },
+#endif
 };
 
 const struct nvmTable nvmTab = {

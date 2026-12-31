@@ -1311,7 +1311,9 @@ mduv3x0_opts = {
   'dependencies'       : [codec2_dep, openambe_dep, littlefs_dep],
   'c_args'             : mduv3x0_args,
   'cpp_args'           : mduv3x0_args,
-  'link_args'          : ['-Wl,-T../platform/mcu/STM32F4xx/linker_script_MDx.ld']
+  # Settings are files here: no sector of the MCU flash for them
+  'link_args'          : ['-Wl,--defsym=_settings_in_files=1',
+                          '-Wl,-T../platform/mcu/STM32F4xx/linker_script_MDx.ld']
 }
 
 mduv3x0p_opts = mduv3x0_opts + {

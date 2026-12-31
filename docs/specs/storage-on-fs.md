@@ -81,9 +81,9 @@ range checks of `state_init()` run after the load, as for the sector.
 1. `/sys/settings.bin`: used if it checks.
 2. `/sys/settings.tmp`: a save cut between the close and the rename leaves a
    complete temporary file; used if it checks.
-3. The MCU settings sector (`nvm_readSettings()`, `nvm_readVfoChannelData()`),
-   unchanged: the one-time migration. The first save afterwards writes the
-   file. The sector is only read.
+3. `nvm_readSettings()`, `nvm_readVfoChannelData()`: the state file of the
+   emulator. The MD-UV3x0 has none: its settings sector belongs to the
+   program since 2026-12-31.
 4. The defaults.
 
 A `settings.bin` present but failing the checks is renamed
@@ -102,10 +102,9 @@ If the settings came from the sector or the defaults while a volume is
 mounted, the first flush saves even without a change, so the file exists
 after the first boot.
 
-While no volume is mounted the save goes to the sector through
-`nvm_writeSettingsAndVfo()`, as before the branch: a radio without a volume
-keeps its settings. While a volume is mounted the sector is never written,
-so it stays as it was at the migration.
+While no volume is mounted the save goes to `nvm_writeSettingsAndVfo()`,
+which is -ENODEV on the MD-UV3x0: a radio without a volume runs with the
+defaults and forgets changes when switched off, until the volume is back.
 
 ### RAM and stack
 
