@@ -3242,6 +3242,7 @@ uint16_t _ui_usbNetSetting(const uint8_t item)
         [USB_NET_ITEM_CHANGE] = SETTING_NET_CHANGE,
         [USB_NET_ITEM_PASSWORD] = SETTING_NET_PASSWORD,
         [USB_NET_ITEM_PAGES] = SETTING_COUNT,
+        [USB_NET_ITEM_AIR] = SETTING_COUNT,
 #endif
     };
 
@@ -3258,6 +3259,7 @@ static int usbNetName(char *buf, uint8_t max_len, uint8_t index)
         [USB_NET_ITEM_CHANGE] = "Page may change",
         [USB_NET_ITEM_PASSWORD] = "Password",
         [USB_NET_ITEM_PAGES] = "Web pages",
+        [USB_NET_ITEM_AIR] = "By radio",
 #endif
     };
 
@@ -3308,6 +3310,7 @@ static int usbNetValue(char *buf, uint8_t max_len, uint8_t index)
             usbNetPassword(buf, max_len);
             return 0;
         case USB_NET_ITEM_PAGES:
+        case USB_NET_ITEM_AIR:
             buf[0] = '\0';
             return 0;
 #endif
@@ -3331,16 +3334,52 @@ void _ui_drawUsbNet(ui_state_t *ui_state)
 }
 
 #ifdef CONFIG_NET_SERVICES
+/*
+ * The name of a setting: the end of its menu path.
+ */
+static int netSettingName(char *buf, const uint8_t max_len, const uint16_t id)
+{
+    const char *where = settings_help(id)->where;
+    const char *name = strrchr(where, '>');
+
+    sniprintf(buf, max_len, "%s", (name != NULL) ? (name + 2) : where);
+    return 0;
+}
+
 static int netPageName(char *buf, uint8_t max_len, uint8_t index)
 {
     if (index >= NET_PAGE_NUM)
         return -1;
 
-    // The end of its menu path
-    const char *where = settings_help(SETTING_NET_PAGE(index))->where;
-    const char *name = strrchr(where, '>');
-    sniprintf(buf, max_len, "%s", (name != NULL) ? (name + 2) : where);
-    return 0;
+    return netSettingName(buf, max_len, SETTING_NET_PAGE(index));
+}
+
+static int netAirName(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index >= NET_AIR_ITEMS)
+        return -1;
+
+    return netSettingName(buf, max_len, SETTING_NET_AIR + index);
+}
+
+static int netAirValue(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index >= NET_AIR_ITEMS)
+        return -1;
+
+    return _ui_settingsListValue(buf, max_len, SETTING_NET_AIR + index);
+}
+
+void _ui_drawNetAir(ui_state_t *ui_state)
+{
+    const bool on = (last_state.settings.netAir != 0);
+
+    gfx_clearScreen();
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              theme_color(on ? THEME_WARNING : THEME_TEXT), "%s",
+              on ? "TX by itself" : "By radio");
+    _ui_drawMenuListValue(ui_state, ui_state->menu_selected, netAirName,
+                          netAirValue);
 }
 
 /*
@@ -3807,6 +3846,7 @@ static const struct menuHelp menuHelps[] = {
 #if defined(CONFIG_USB_NET) && defined(CONFIG_NET_SERVICES)
     { "USB Network", usbNetName, SETTINGS_USB_NET },
     { "Web pages", netPageName, SETTINGS_NET_PAGES },
+    { "By radio", netAirName, SETTINGS_NET_AIR },
 #endif
 };
 

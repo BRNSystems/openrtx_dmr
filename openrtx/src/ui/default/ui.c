@@ -2809,6 +2809,7 @@ static const struct menuRow menuRows[] = {
     { MENU_TOP, SETTINGS_USB_NET, M_USB_NET },
 #ifdef CONFIG_NET_SERVICES
     { SETTINGS_USB_NET, SETTINGS_NET_PAGES, USB_NET_ITEM_PAGES },
+    { SETTINGS_USB_NET, SETTINGS_NET_AIR, USB_NET_ITEM_AIR },
 #endif
 #endif
 #ifdef CONFIG_TOOLS
@@ -3170,16 +3171,17 @@ static void _ui_netPasswordKey(const kbd_msg_t msg)
         memset(buf, 0, sizeof(ui_state.new_sms_text));
 }
 
-static void _ui_netPagesKey(const kbd_msg_t msg)
+static void _ui_netListKey(const kbd_msg_t msg, const uint16_t first,
+                           const uint8_t count)
 {
     if (msg.keys & (KEY_UP | KNOB_LEFT))
-        _ui_menuUp(NET_PAGE_NUM);
+        _ui_menuUp(count);
     else if (msg.keys & (KEY_DOWN | KNOB_RIGHT))
-        _ui_menuDown(NET_PAGE_NUM);
+        _ui_menuDown(count);
     else if (msg.keys & KEY_ESC)
         _ui_menuBack(SETTINGS_USB_NET);
     else
-        _ui_netStepKey(msg, SETTING_NET_PAGE(ui_state.menu_selected));
+        _ui_netStepKey(msg, first + ui_state.menu_selected);
 }
 #endif
 
@@ -3198,8 +3200,11 @@ static void _ui_usbNetKey(const kbd_msg_t msg)
         return;
     }
     if ((msg.keys & KEY_ENTER)
-        && (ui_state.menu_selected == USB_NET_ITEM_PAGES)) {
-        state.ui_screen = SETTINGS_NET_PAGES;
+        && ((ui_state.menu_selected == USB_NET_ITEM_PAGES)
+            || (ui_state.menu_selected == USB_NET_ITEM_AIR))) {
+        state.ui_screen = (ui_state.menu_selected == USB_NET_ITEM_PAGES) ?
+                              SETTINGS_NET_PAGES :
+                              SETTINGS_NET_AIR;
         ui_state.menu_selected = 0;
         return;
     }
@@ -3226,7 +3231,8 @@ static void _ui_usbNetKey(const kbd_msg_t msg)
 static bool _ui_usbNetShown(void)
 {
 #ifdef CONFIG_NET_SERVICES
-    if (state.ui_screen == SETTINGS_NET_PAGES)
+    if ((state.ui_screen == SETTINGS_NET_PAGES)
+        || (state.ui_screen == SETTINGS_NET_AIR))
         return true;
 #endif
     return state.ui_screen == SETTINGS_USB_NET;
@@ -7829,7 +7835,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 break;
 #ifdef CONFIG_NET_SERVICES
             case SETTINGS_NET_PAGES:
-                _ui_netPagesKey(msg);
+                _ui_netListKey(msg, SETTING_NET_PAGE(0), NET_PAGE_NUM);
+                break;
+            case SETTINGS_NET_AIR:
+                _ui_netListKey(msg, SETTING_NET_AIR, NET_AIR_ITEMS);
                 break;
 #endif
 #endif
@@ -8395,6 +8404,9 @@ bool ui_updateGUI()
 #ifdef CONFIG_NET_SERVICES
         case SETTINGS_NET_PAGES:
             _ui_drawNetPages(&ui_state);
+            break;
+        case SETTINGS_NET_AIR:
+            _ui_drawNetAir(&ui_state);
             break;
 #endif
 #endif

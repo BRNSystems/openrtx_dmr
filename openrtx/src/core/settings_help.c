@@ -60,6 +60,7 @@
 #define SE "Settings > Selcall > "
 #define NW "USB Network > "
 #define NWP NW "Web pages > "
+#define NWA NW "By radio > "
 #define SR "Tools > Scripts > Settings > "
 #define KEY_ACTION_NAMES                                             \
     "Default|None|Scan|A/B|Dual watch|Scope|Recorder|TX power|Mode|" \
@@ -1120,38 +1121,38 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                "PIN: do not use one that is used elsewhere.",
                                NULL),
     [SETTING_NET_AIR] =
-        H(NW "Answer by radio",
+        H(NWA "Answer",
           "The services also answer other stations over DMR and M17 data. "
           "The radio then TRANSMITS BY ITSELF, also with nobody near it, "
           "whenever a station asks its DMR ID. USB Network need not be open; "
           "while it is, the PC has the ID.",
           OFF_ON),
     [SETTING_NET_AIR_CHANGE] =
-        H(NW "Changes by radio",
+        H(NWA "Changes",
           "Take forms of the web page by radio too. Page may change has to be "
           "on as well. Everyone hears what is sent.",
           OFF_ON),
     [SETTING_NET_AIR_HOSTLINK] =
-        H(NW "Host link by radio",
+        H(NWA "Host link",
           "Let who knows the password read the radio with rtxctl by radio, "
           "and change its channel. It never transmits, starts the bootloader "
           "or writes the flash.",
           OFF_ON),
     [SETTING_NET_AIR_ERRORS] =
-        H(NW "Refuse by radio",
+        H(NWA "Refusals",
           "Also answer by radio that a port is closed. Off: silence.",
           OFF_ON),
     [SETTING_NET_AIR_KNOWN] =
-        H(NW "Contacts only",
+        H(NWA "Contacts only",
           "By radio answer only DMR IDs that are in the contacts. An ID is "
           "easily forged: this saves time on the air, it protects nothing.",
           OFF_ON),
     [SETTING_NET_AIR_TIME] =
-        H(NW "Longest answer",
+        H(NWA "Longest answer",
           "When a transmission of the services is ended.",
           "5 s|10 s|30 s|1 min|2 min|3 min"),
     [SETTING_NET_AIR_SHARE] =
-        H(NW "Share of time",
+        H(NWA "Share of time",
           "How much of the time the services and the answers to pings may be "
           "on the air, counted over five minutes. After that: silence.",
           "1 %|5 %|10 %|25 %|50 %"),

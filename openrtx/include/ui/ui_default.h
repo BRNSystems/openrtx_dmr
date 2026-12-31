@@ -154,6 +154,7 @@ enum uiScreen
     SETTINGS_USB_NET,
 #ifdef CONFIG_NET_SERVICES
     SETTINGS_NET_PAGES,
+    SETTINGS_NET_AIR,
 #endif
 #endif
 #ifdef CONFIG_FILE_BROWSER
@@ -1349,6 +1350,7 @@ enum usbNetItem {
     USB_NET_ITEM_CHANGE,
     USB_NET_ITEM_PASSWORD,
     USB_NET_ITEM_PAGES,
+    USB_NET_ITEM_AIR,
 #endif
     USB_NET_ITEM_COUNT,
 };
@@ -1373,6 +1375,16 @@ void _ui_drawUsbNet(ui_state_t *ui_state);
  * @param ui_state: the UI state.
  */
 void _ui_drawNetPages(ui_state_t *ui_state);
+
+#define NET_AIR_ITEMS (SETTING_NET_AIR_SHARE - SETTING_NET_AIR + 1)
+
+/**
+ * Draw the list of what the services do by radio, the settings from
+ * SETTING_NET_AIR on.
+ *
+ * @param ui_state: the UI state.
+ */
+void _ui_drawNetAir(ui_state_t *ui_state);
 #endif
 
 /**
