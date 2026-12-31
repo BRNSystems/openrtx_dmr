@@ -261,7 +261,7 @@ const settings_t default_settings =
 #ifdef CONFIG_NET_SERVICES
     .netServices = NET_SERVICES_OFF,    // No web page on USB Network
     .netChange = 0,                     // It changes nothing
-    .netPosition = 0,                   // It does not show the position
     .netPassword = "",                  // The network reads the status only
+    .netPages = 0,                      // Each page is allowed by itself
 #endif
 };

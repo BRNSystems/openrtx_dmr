@@ -124,6 +124,20 @@ size_t tcp_input(struct tcpServer *s, const uint32_t peerIp, const uint8_t *seg,
                  const size_t len, const uint32_t now, uint8_t *out);
 
 /**
+ * Refuse a segment while there is no server, as tcp_input() does on a port
+ * where nothing listens.
+ *
+ * @param ip: own address.
+ * @param peerIp: where it comes from.
+ * @param seg: the segment.
+ * @param len: its length.
+ * @param out: TCP_HEADER bytes for a reset, sent back to peerIp.
+ * @return bytes in out, 0 for no answer.
+ */
+size_t tcp_refuse(const uint32_t ip, const uint32_t peerIp, const uint8_t *seg,
+                  const size_t len, uint8_t *out);
+
+/**
  * The next segment to send. To be called until there is none, after
  * tcp_input() and every few ms.
  *

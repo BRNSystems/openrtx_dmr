@@ -535,6 +535,17 @@ struct hostlinkSpy {
 int hostlink_init(void);
 
 /**
+ * Answer a frame from the network that came without a login: a ping as ever,
+ * anything else with HOSTLINK_EACCES. From any thread.
+ *
+ * @param data: the frame, encoded, in one datagram.
+ * @param len: its length.
+ * @param out: the answer, encoded; as long as data, and 128 bytes at least.
+ * @return bytes of the answer, 0 if data is no frame.
+ */
+size_t hostlink_refuse(const uint8_t *data, const size_t len, uint8_t *out);
+
+/**
  * Run a command as if the PC had sent it, for the scripts. On the host link
  * thread only.
  *

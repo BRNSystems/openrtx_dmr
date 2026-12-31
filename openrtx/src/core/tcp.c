@@ -124,7 +124,7 @@ static uint16_t readMss(const uint8_t *option, const uint8_t *end)
     return MSS_DEFAULT;
 }
 
-static bool parse(const struct tcpServer *s, const uint32_t peerIp,
+static bool parse(const uint32_t ip, const uint32_t peerIp,
                   const uint8_t *seg, const size_t len, struct segment *out)
 {
     if (len < TCP_HEADER)
@@ -132,7 +132,7 @@ static bool parse(const struct tcpServer *s, const uint32_t peerIp,
 
     const size_t header = (seg[12] >> 4) * 4;
     if ((header < TCP_HEADER) || (header > len)
-        || (checksum(peerIp, s->ip, seg, len) != 0))
+        || (checksum(peerIp, ip, seg, len) != 0))
         return false;
 
     out->srcPort = getBe16(seg);
@@ -150,7 +150,7 @@ static bool parse(const struct tcpServer *s, const uint32_t peerIp,
 /*
  * Reset for a segment no connection takes, RFC 9293, 3.5.2.
  */
-static size_t makeReset(const struct tcpServer *s, const uint32_t peerIp,
+static size_t makeReset(const uint32_t ip, const uint32_t peerIp,
                         const struct segment *seg, uint8_t *out)
 {
     if ((seg->flags & FLAG_RST) != 0)
@@ -169,7 +169,7 @@ static size_t makeReset(const struct tcpServer *s, const uint32_t peerIp,
         putBe32(out + 8, seg->seq + used);
         out[13] = FLAG_RST | FLAG_ACK;
     }
-    putBe16(out + 16, checksum(s->ip, peerIp, out, TCP_HEADER));
+    putBe16(out + 16, checksum(ip, peerIp, out, TCP_HEADER));
 
     return TCP_HEADER;
 }
@@ -463,7 +463,7 @@ static size_t handleSegment(struct tcpServer *s, struct tcpConn *c,
 
     if (c->state == TCP_SYN_RECEIVED) {
         if ((seg->ack != (c->blockSeq + 1)) || (c->highest == c->blockSeq))
-            return makeReset(s, c->peerIp, seg, out);
+            return makeReset(s->ip, c->peerIp, seg, out);
         c->blockSeq = seg->ack;
         c->next = seg->ack;
         c->tries = 0;
@@ -482,7 +482,7 @@ size_t tcp_input(struct tcpServer *s, const uint32_t peerIp, const uint8_t *seg,
 {
     struct segment in;
 
-    if (parse(s, peerIp, seg, len, &in) == false)
+    if (parse(s->ip, peerIp, seg, len, &in) == false)
         return 0;
 
     struct tcpConn *c = findConn(s, peerIp, &in);
@@ -499,10 +499,21 @@ size_t tcp_input(struct tcpServer *s, const uint32_t peerIp, const uint8_t *seg,
 
     const uint8_t service = s->service(in.dstPort);
     if ((type != FLAG_SYN) || (service == TCP_REFUSE))
-        return makeReset(s, peerIp, &in, out);
+        return makeReset(s->ip, peerIp, &in, out);
 
     openConn(s, peerIp, &in, service, now);
     return 0;
+}
+
+size_t tcp_refuse(const uint32_t ip, const uint32_t peerIp, const uint8_t *seg,
+                  const size_t len, uint8_t *out)
+{
+    struct segment in;
+
+    if (parse(ip, peerIp, seg, len, &in) == false)
+        return 0;
+
+    return makeReset(ip, peerIp, &in, out);
 }
 
 /*

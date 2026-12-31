@@ -123,7 +123,8 @@ void netbridge_txDone(const int result);
 void netbridge_rx(const struct dmrDataPacket *pkt, const uint32_t ownId);
 
 /**
- * Host link thread: read what a PC program sent, as from the serial port.
+ * Host link thread: read what the PC program logged in sent
+ * (core/net_auth.h), as from the serial port.
  *
  * @param buf: filled with the bytes.
  * @param len: size of buf.
@@ -132,12 +133,12 @@ void netbridge_rx(const struct dmrDataPacket *pkt, const uint32_t ownId);
 ssize_t netbridge_read(void *buf, const size_t len);
 
 /**
- * Host link thread: send a host link frame to the PC program heard last, in
+ * Host link thread: send a host link frame to the PC program logged in, in
  * one datagram. Waits for the one before to leave.
  *
  * @param buf: the frame, encoded.
  * @param len: its length.
- * @return len, or -1 if the PC does not take it.
+ * @return len, or -1 if the PC does not take it or no one is logged in.
  */
 ssize_t netbridge_write(const void *buf, const size_t len);
 

@@ -389,9 +389,9 @@ typedef struct
 #ifdef CONFIG_NET_SERVICES
     uint8_t netServices    : 2,          // enum netServices, on USB Network
             netChange      : 1,          // The web page may change things
-            netPosition    : 1,          // ... and shows the position
-            _reservedNw1   : 4;
+            _reservedNw1   : 5;
     char    netPassword[SETTINGS_NET_PASSWORD_MAX + 1]; // Empty: status only
+    uint16_t netPages;                   // Bit per enum netPage: may be read
 #endif
 }
 __attribute__((packed)) settings_t;
@@ -853,6 +853,29 @@ enum netServices {
     NET_SERVICES_WEB,     ///< The web pages.
     NET_SERVICES_TEST,    ///< And echo, discard, chargen and the time.
     NET_SERVICES_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * What the web pages show, bits of settings_t.netPages. All off: the bare
+ * status only.
+ */
+enum netPage {
+    NET_PAGE_POSITION = 0,   ///< Position of the GPS.
+    NET_PAGE_MESSAGES,       ///< Message history.
+    NET_PAGE_CALLS,          ///< Stations heard and call history.
+    NET_PAGE_LOG,            ///< Event log.
+    NET_PAGE_CONTACTS,       ///< Contacts.
+    NET_PAGE_CHANNELS,       ///< Channels of the memory.
+    NET_PAGE_RECORDINGS,     ///< Voice recordings.
+    NET_PAGE_PICTURES,       ///< SSTV pictures.
+    NET_PAGE_DETAILS,        ///< Battery and heap on the status page.
+    NET_PAGE_SCRIPTS,        ///< Scripts, their state and log.
+    NET_PAGE_WWW,            ///< Files of the folder /www.
+    NET_PAGE_BOARD,          ///< Message board.
+    NET_PAGE_CONFIG,         ///< Form for the radio and the settings.
+    NET_PAGE_RUN,            ///< Scripts in /www that write a page.
+    NET_PAGE_FILES,          ///< Every file but the secret ones.
+    NET_PAGE_NUM,            ///< Number of them, not one.
 };
 
 /// Default range scripts may transmit in, Hz: the 433 MHz ISM band.

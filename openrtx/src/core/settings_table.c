@@ -411,12 +411,26 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_SCRIPT_TX_HIGH] = UNUM("script_tx_high_hz", UINT32_MAX),
     [SETTING_NET_SERVICES] = NUM("net_services", 0, NET_SERVICES_NUM - 1),
     [SETTING_NET_CHANGE] = FLAG("net_change"),
-    [SETTING_NET_POSITION] = FLAG("net_position"),
     [SETTING_NET_PASSWORD] = { .name = "net_password",
                                .min = SETTINGS_NET_PASSWORD_MIN,
                                .max = FIELD_SIZE(netPassword),
                                .type = SETTING_STRING,
                                .flags = SETTING_SECRET },
+    [SETTING_NET_PAGE(NET_PAGE_POSITION)] = FLAG("net_page_position"),
+    [SETTING_NET_PAGE(NET_PAGE_MESSAGES)] = FLAG("net_page_messages"),
+    [SETTING_NET_PAGE(NET_PAGE_CALLS)] = FLAG("net_page_calls"),
+    [SETTING_NET_PAGE(NET_PAGE_LOG)] = FLAG("net_page_log"),
+    [SETTING_NET_PAGE(NET_PAGE_CONTACTS)] = FLAG("net_page_contacts"),
+    [SETTING_NET_PAGE(NET_PAGE_CHANNELS)] = FLAG("net_page_channels"),
+    [SETTING_NET_PAGE(NET_PAGE_RECORDINGS)] = FLAG("net_page_recordings"),
+    [SETTING_NET_PAGE(NET_PAGE_PICTURES)] = FLAG("net_page_pictures"),
+    [SETTING_NET_PAGE(NET_PAGE_DETAILS)] = FLAG("net_page_details"),
+    [SETTING_NET_PAGE(NET_PAGE_SCRIPTS)] = FLAG("net_page_scripts"),
+    [SETTING_NET_PAGE(NET_PAGE_WWW)] = FLAG("net_page_www"),
+    [SETTING_NET_PAGE(NET_PAGE_BOARD)] = FLAG("net_page_board"),
+    [SETTING_NET_PAGE(NET_PAGE_CONFIG)] = FLAG("net_page_config"),
+    [SETTING_NET_PAGE(NET_PAGE_RUN)] = FLAG("net_page_run"),
+    [SETTING_NET_PAGE(NET_PAGE_FILES)] = FLAG("net_page_files"),
 };
 // clang-format on
 
@@ -542,6 +556,10 @@ static int64_t getField(const settings_t *s, const uint16_t id)
         return ookGet(s, id);
     if ((id >= SETTING_SCAN_LISTEN_FM) && (id <= SETTING_SCAN_LISTEN_YSF))
         return s->scanListen[id - SETTING_SCAN_LISTEN_FM];
+#ifdef CONFIG_NET_SERVICES
+    if ((id >= SETTING_NET_PAGE_FIRST) && (id <= SETTING_NET_PAGE_LAST))
+        return (s->netPages >> (id - SETTING_NET_PAGE_FIRST)) & 1;
+#endif
     if ((id >= SETTING_THEME_BACKGROUND) && (id <= SETTING_THEME_GRID))
         return s->themeCustom[id - SETTING_THEME_BACKGROUND];
 
@@ -874,8 +892,6 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->netServices;
         case SETTING_NET_CHANGE:
             return s->netChange;
-        case SETTING_NET_POSITION:
-            return s->netPosition;
         case SETTING_M17_SPEED:
             return s->m17Speed;
         case SETTING_M17_PREAMBLE:
@@ -964,6 +980,13 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         s->vbatTrim = v;
         return;
     }
+#ifdef CONFIG_NET_SERVICES
+    if ((id >= SETTING_NET_PAGE_FIRST) && (id <= SETTING_NET_PAGE_LAST)) {
+        const uint16_t bit = 1U << (id - SETTING_NET_PAGE_FIRST);
+        s->netPages = (v != 0) ? (s->netPages | bit) : (s->netPages & ~bit);
+        return;
+    }
+#endif
     if ((id >= SETTING_OOK1_NAME) && (id <= SETTING_OOK4_CONFIGURED)) {
         ookSet(s, id, v);
         return;
@@ -1469,9 +1492,6 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_NET_CHANGE:
             s->netChange = v;
-            break;
-        case SETTING_NET_POSITION:
-            s->netPosition = v;
             break;
         case SETTING_M17_SPEED:
             s->m17Speed = v;

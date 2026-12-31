@@ -287,8 +287,22 @@ static const char *const NAMES[] = {
     "script_tx_high_hz",
     "net_services",
     "net_change",
-    "net_position",
     "net_password",
+    "net_page_position",
+    "net_page_messages",
+    "net_page_calls",
+    "net_page_log",
+    "net_page_contacts",
+    "net_page_channels",
+    "net_page_recordings",
+    "net_page_pictures",
+    "net_page_details",
+    "net_page_scripts",
+    "net_page_www",
+    "net_page_board",
+    "net_page_config",
+    "net_page_run",
+    "net_page_files",
 };
 
 static bool isNumber(const struct settingInfo *info)

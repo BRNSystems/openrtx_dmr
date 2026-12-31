@@ -250,29 +250,138 @@ TEST_CASE("Network card answers a ping to the radio", "[netcard]")
     REQUIRE(memcmp(ip + 24, echo.data() + 4, 60) == 0);
 }
 
-TEST_CASE("Network card passes the host link", "[netcard]")
+TEST_CASE("Network card passes packets for the radio's services", "[netcard]")
 {
     Card card;
     uint8_t out[NETCARD_FRAME_MAX] = {};
+    const Bytes packet = ipPacket(PC_IP, RADIO_IP, 17,
+                                  udp(5555, 7, { 1, 2, 3 }));
 
-    REQUIRE(netcard_hostlink(&card.net, out, 5) == 0);
-    REQUIRE(card.giveIp(ipPacket(PC_IP, RADIO_IP, 17,
-                                 udp(5555, NETCARD_HOSTLINK_PORT, { 1, 2, 3 })))
-            == NETCARD_HOSTLINK);
+    REQUIRE(card.giveIp(packet) == NETCARD_UDP);
     REQUIRE(card.result.len == 3);
     REQUIRE(card.result.data[2] == 3);
+    REQUIRE(card.result.srcIp == PC_IP);
+    REQUIRE(card.result.srcPort == 5555);
+    REQUIRE(card.result.dstPort == 7);
+    REQUIRE(card.result.packetLen == packet.size());
 
-    REQUIRE(netcard_hostlink(&card.net, out, 100) == 142);
+    REQUIRE(netcard_udp(&card.net, out, PC_IP, 5555, 7, 100) == 142);
     REQUIRE(get(out + 30, 4) == PC_IP);
-    REQUIRE(get(out + 34, 4) == ((NETCARD_HOSTLINK_PORT << 16) | 5555));
+    REQUIRE(get(out + 34, 4) == ((7 << 16) | 5555));
     REQUIRE(get(out + 38, 2) == 108);
 
-    // Another port, and a length beyond the packet
-    REQUIRE(card.giveIp(ipPacket(PC_IP, RADIO_IP, 17, udp(1, 2, { 0 })))
-            == NETCARD_DROP);
-    Bytes bad = udp(1, NETCARD_HOSTLINK_PORT, { 0 });
-    bad[5] = 200;
-    REQUIRE(card.giveIp(ipPacket(PC_IP, RADIO_IP, 17, bad)) == NETCARD_DROP);
+    const Bytes segment(20, 1);
+    REQUIRE(card.giveIp(ipPacket(PC_IP, RADIO_IP, 6, segment)) == NETCARD_TCP);
+    REQUIRE(Bytes(card.result.data, card.result.data + card.result.len)
+            == segment);
+    REQUIRE(netcard_tcp(&card.net, out, PC_IP, 0) == 0);
+    REQUIRE(netcard_tcp(&card.net, out, PC_IP, 30) == 64);
+    REQUIRE(out[23] == 6);
+
+    SECTION("Only from the PC, but for the host link")
+    {
+        REQUIRE(card.giveIp(ipPacket(0xC0A80005, RADIO_IP, 17, udp(1, 7, {})))
+                == NETCARD_DROP);
+        REQUIRE(card.giveIp(ipPacket(0xC0A80005, RADIO_IP, 6, segment))
+                == NETCARD_DROP);
+        REQUIRE(card.giveIp(ipPacket(0xC0A80005, RADIO_IP, 17,
+                                     udp(1, NETCARD_HOSTLINK_PORT, {})))
+                == NETCARD_UDP);
+    }
+    SECTION("Not to a broadcast, nor a fragment")
+    {
+        REQUIRE(card.giveIp(ipPacket(PC_IP, 0xFFFFFFFF, 17, udp(1, 7, {})))
+                == NETCARD_DROP);
+        REQUIRE(card.giveIp(ipPacket(PC_IP, RADIO_IP, 17, udp(1, 7, {}),
+                                     0x2000))
+                == NETCARD_DROP);
+    }
+    SECTION("Not with a wrong length or checksum")
+    {
+        Bytes bad = udp(1, 7, { 0 });
+        bad[5] = 200;
+        REQUIRE(card.giveIp(ipPacket(PC_IP, RADIO_IP, 17, bad))
+                == NETCARD_DROP);
+        bad = udp(1, 7, { 1, 2, 3 });
+        bad[6] = 0x12;
+        REQUIRE(card.giveIp(ipPacket(PC_IP, RADIO_IP, 17, bad))
+                == NETCARD_DROP);
+        Bytes pseudo;
+        put(pseudo, PC_IP, 4);
+        put(pseudo, RADIO_IP, 4);
+        put(pseudo, 17, 2);
+        put(pseudo, bad.size(), 2);
+        bad[6] = 0;
+        Bytes all = pseudo;
+        all.insert(all.end(), bad.begin(), bad.end());
+        all.push_back(0);
+        const uint32_t c = 0xFFFF - sum(all.data(), all.size());
+        bad[6] = c >> 8;
+        bad[7] = c;
+        REQUIRE(card.giveIp(ipPacket(PC_IP, RADIO_IP, 17, bad)) == NETCARD_UDP);
+    }
+}
+
+TEST_CASE("Network card sends ICMP errors as a router does", "[netcard]")
+{
+    Card card;
+    const Bytes unknown = ipPacket(PC_IP, RADIO_IP, 47, Bytes(30, 1));
+
+    SECTION("An unknown protocol")
+    {
+        REQUIRE(card.giveIp(unknown) == NETCARD_REPLY);
+        const uint8_t *ip = card.answeredIp();
+        REQUIRE(get(ip + 20, 2) == 0x0302);
+        REQUIRE(sum(ip + 20, 36) == 0xFFFF);
+        REQUIRE(memcmp(ip + 28, unknown.data(), 28) == 0);
+    }
+    SECTION("The time to live is over, so that traceroute sees the radio")
+    {
+        Bytes packet = ipPacket(PC_IP, PEER_IP, 17, udp(1, 33434, { 0 }));
+        packet[8] = 1; // One's complement: 63 less here, more there
+        const uint32_t c = 0xFFFF
+                         - sum((packet[10] = packet[11] = 0, packet.data()),
+                               20);
+        packet[10] = c >> 8;
+        packet[11] = c;
+        REQUIRE(card.giveIp(packet) == NETCARD_REPLY);
+        const uint8_t *ip = card.answeredIp();
+        REQUIRE(get(ip + 20, 2) == 0x0B00);
+        REQUIRE(get(ip + 24, 4) == 0);
+    }
+    SECTION("A packet passed on has one hop less")
+    {
+        const Bytes packet = ipPacket(PC_IP, PEER_IP, 17, udp(1, 2, { 0 }));
+        uint8_t out[NETCARD_MTU];
+        REQUIRE(card.giveIp(packet) == NETCARD_SEND);
+        REQUIRE(netcard_fragment(card.result.data, card.result.len, 0, out)
+                == packet.size());
+        REQUIRE(out[8] == 63);
+        REQUIRE(sum(out, 20) == 0xFFFF);
+    }
+    SECTION("Never to a broadcast, about one, or cut short")
+    {
+        for (uint32_t src : { 0u, 0xFFFFFFFFu, 0xE0000001u, 0x7F000001u })
+            REQUIRE(card.giveIp(ipPacket(src, RADIO_IP, 47, Bytes(30)))
+                    == NETCARD_DROP);
+        REQUIRE(card.giveIp(ipPacket(PC_IP, 0xFFFFFFFF, 47, Bytes(30)))
+                == NETCARD_DROP);
+        REQUIRE(card.giveIp(ipPacket(PC_IP, RADIO_IP, 1, Bytes(7)))
+                == NETCARD_DROP);
+    }
+    SECTION("Not too many")
+    {
+        for (int i = 0; i < NETCARD_ERRORS; i++)
+            REQUIRE(card.giveIp(unknown) == NETCARD_REPLY);
+        REQUIRE(card.giveIp(unknown) == NETCARD_DROP);
+        netcard_tick(&card.net, 999);
+        REQUIRE(card.giveIp(unknown) == NETCARD_DROP);
+        netcard_tick(&card.net, 1000);
+        REQUIRE(card.giveIp(unknown) == NETCARD_REPLY);
+        // A ping is no error
+        REQUIRE(card.giveIp(ipPacket(PC_IP, RADIO_IP, 1, ping(8)))
+                == NETCARD_REPLY);
+    }
 }
 
 TEST_CASE("Network card sends only packets to single radios", "[netcard]")

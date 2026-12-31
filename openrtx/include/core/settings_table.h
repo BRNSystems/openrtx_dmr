@@ -350,10 +350,16 @@ enum settingId {
     SETTING_SCRIPT_TX_HIGH,
     SETTING_NET_SERVICES,
     SETTING_NET_CHANGE,
-    SETTING_NET_POSITION,
     SETTING_NET_PASSWORD,
+    SETTING_NET_PAGE_FIRST, ///< In the order of enum netPage.
+    SETTING_NET_PAGE_LAST = SETTING_NET_PAGE_FIRST + NET_PAGE_NUM - 1,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
+
+/**
+ * Setting of one enum netPage.
+ */
+#define SETTING_NET_PAGE(page) (SETTING_NET_PAGE_FIRST + (page))
 
 /**
  * Description of a setting.

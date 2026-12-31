@@ -8,8 +8,12 @@
 
 #include <cerrno>
 #include <cstring>
+#include <string>
 #include <vector>
 
+#include "core/hostlink.h"
+#include "core/net_auth.h"
+#include "core/net_services.h"
 #include "core/netbridge.h"
 #include "core/netcard.h"
 #include "core/state.h"
@@ -41,6 +45,39 @@ bool rtx_carriesIp(const uint8_t)
 void sleepFor(unsigned int, unsigned int)
 {
     sleeps++;
+}
+
+
+// The services, seen from here: port 7 echoes, the rest is closed
+static std::vector<uint8_t> segment; ///< The next one to send.
+
+uint32_t netServices_random(void)
+{
+    return 4;
+}
+int netServices_udp(const uint16_t, const uint16_t port, const uint8_t *data,
+                    const size_t len, uint8_t *out)
+{
+    memcpy(out, data, len);
+    return (port == 7) ? (int)len : -ECONNREFUSED;
+}
+size_t netServices_tcp(const uint32_t, const uint8_t *, const size_t,
+                       const uint32_t, uint8_t *)
+{
+    return 0;
+}
+size_t netServices_poll(const uint32_t, uint8_t *out, uint32_t *dstIp)
+{
+    const size_t len = segment.size();
+    memcpy(out, segment.data(), len);
+    *dstIp = 0x0C000000 | OWN_ID;
+    segment.clear();
+    return len;
+}
+size_t hostlink_refuse(const uint8_t *, const size_t, uint8_t *out)
+{
+    out[0] = 'X';
+    return 1;
 }
 
 /// UDP packet in a frame of the PC, from radio address src to dst.
@@ -105,6 +142,67 @@ struct Bridge {
     {
         const std::vector<uint8_t> f = frame(OWN_ID, dst, port, len, mark);
         return netbridge_fromPc(f.data(), f.size(), out);
+    }
+
+    /// Send a payload to the host link of the radio.
+    size_t sendHostlink(const std::vector<uint8_t> &payload,
+                        const uint32_t from = OWN_ID)
+    {
+        std::vector<uint8_t> f = frame(from, RADIO, NETCARD_HOSTLINK_PORT,
+                                       payload.size(), 0);
+        memcpy(f.data() + 42, payload.data(), payload.size());
+        return netbridge_fromPc(f.data(), f.size(), out);
+    }
+
+    std::vector<uint8_t> key;
+    uint32_t counter = 0;
+
+    std::vector<uint8_t> mac(const std::vector<uint8_t> &with,
+                             const std::vector<uint8_t> &data, const size_t len)
+    {
+        struct hmacSha256 ctx;
+        std::vector<uint8_t> sum(SHA256_BYTES);
+        hmacSha256_init(&ctx, with.data(), with.size());
+        hmacSha256_update(&ctx, data.data(), data.size());
+        hmacSha256_final(&ctx, sum.data());
+        sum.resize(len);
+        return sum;
+    }
+
+    /// Log in, as docs/specs/net-services.md says.
+    void login()
+    {
+        const std::string password = "password";
+        strcpy(state.settings.netPassword, password.c_str());
+        std::vector<uint8_t> hello(19, 9);
+        memcpy(hello.data(), "RL\x01", 3);
+        REQUIRE(sendHostlink(hello) == (42 + 36));
+        const std::vector<uint8_t> nonces(out + 46, out + 78);
+        const std::string label = "OpenRTX host link";
+        std::vector<uint8_t> seed(label.begin(), label.end());
+        seed.insert(seed.end(), nonces.begin(), nonces.end());
+        key = mac({ password.begin(), password.end() }, seed, 32);
+        std::vector<uint8_t> login = { 'R', 'L', 3 };
+        login.insert(login.end(), nonces.begin(), nonces.end());
+        const std::vector<uint8_t> proof = mac(key, { 'l', 'o', 'g', 'i', 'n' },
+                                               16);
+        login.insert(login.end(), proof.begin(), proof.end());
+        REQUIRE(sendHostlink(login) == (42 + 36));
+        REQUIRE(out[45] == NET_AUTH_ACCEPTED);
+        counter = 0;
+    }
+
+    /// A datagram of the session.
+    size_t sendData(const size_t len, const uint8_t mark)
+    {
+        counter++;
+        std::vector<uint8_t> text = { 0, (uint8_t)counter, 0, 0, 0 };
+        text.insert(text.end(), len, mark);
+        const std::vector<uint8_t> sum = mac(key, text, 12);
+        std::vector<uint8_t> d = { 'R', 'L', 5, (uint8_t)counter, 0, 0, 0 };
+        d.insert(d.end(), sum.begin(), sum.end());
+        d.insert(d.end(), len, mark);
+        return sendHostlink(d);
     }
 
     /// Poll for a time, up to the first frame for the PC.
@@ -309,14 +407,60 @@ TEST_CASE("Network bridge hands received packets to the PC", "[netbridge]")
     REQUIRE(netbridge_read(buf, sizeof(buf)) == 0);
 }
 
+TEST_CASE("Network bridge keeps the host link behind the password",
+          "[netbridge]")
+{
+    Bridge b;
+    uint8_t buf[64];
+    const uint8_t reply[] = { 0xC0, 1, 0xC0 };
+
+    // A bare frame is refused, and does not get further
+    REQUIRE(b.sendHostlink({ 0xC0, 1, 2, 0xC0 }) == 60);
+    REQUIRE(b.out[42] == 'X');
+    REQUIRE(b.sendHostlink({ 1, 2, 3 }) == 0);
+    REQUIRE(netbridge_read(buf, sizeof(buf)) == 0);
+    REQUIRE(netbridge_write(reply, sizeof(reply)) == -1);
+
+    b.login();
+    b.sendData(3, 5);
+    REQUIRE(netbridge_read(buf, sizeof(buf)) == 3);
+    // Another program without a login does not get the answers
+    REQUIRE(b.sendHostlink({ 0xC0, 1, 2, 0xC0 }, PEER_ID) == 60);
+    REQUIRE(netbridge_write(reply, sizeof(reply)) == sizeof(reply));
+    REQUIRE(b.poll(10) == (42 + 19 + 3));
+    REQUIRE(b.out[33] == (OWN_ID & 0xFF));
+    REQUIRE(memcmp(b.out + 42 + 19, reply, 3) == 0);
+
+    // A new password ends the session
+    strcpy(state.settings.netPassword, "different");
+    REQUIRE(netbridge_write(reply, sizeof(reply)) == -1);
+}
+
+TEST_CASE("Network bridge asks the services", "[netbridge]")
+{
+    Bridge b;
+
+    REQUIRE(b.send(RADIO, 7, 30, 1) == (42 + 30));
+    REQUIRE(b.out[42] == 1);
+    REQUIRE(b.send(RADIO, 8, 30, 1) == (14 + 20 + 36));
+    REQUIRE(b.refused(NETCARD_NO_PORT));
+
+    segment.assign(20, 0x11);
+    REQUIRE(b.poll(10) == 60);
+    REQUIRE(b.out[23] == 6);
+    REQUIRE(b.out[34] == 0x11);
+    REQUIRE(b.poll(10) == 0);
+}
+
 TEST_CASE("Network bridge carries the host link", "[netbridge]")
 {
     Bridge b;
     uint8_t buf[64];
+    b.login();
 
     // Around the end of the buffer several times
     for (int i = 0; i < 30; i++) {
-        REQUIRE(b.send(RADIO, NETCARD_HOSTLINK_PORT, 500, i) == 0);
+        REQUIRE(b.sendData(500, i) == 0);
         size_t got = 0;
         while (ssize_t n = netbridge_read(buf, sizeof(buf))) {
             REQUIRE(buf[0] == i);
@@ -328,7 +472,7 @@ TEST_CASE("Network bridge carries the host link", "[netbridge]")
 
     // Too much at once: whole datagrams are dropped
     for (int i = 0; i < 6; i++)
-        b.send(RADIO, NETCARD_HOSTLINK_PORT, 500, i);
+        b.sendData(500, i);
     size_t total = 0;
     while (ssize_t n = netbridge_read(buf, sizeof(buf)))
         total += n;
@@ -340,8 +484,11 @@ TEST_CASE("Network bridge carries the host link", "[netbridge]")
     sleeps = 0;
     REQUIRE(netbridge_write(reply, sizeof(reply)) == -1); // Nobody polls
     REQUIRE(sleeps == 500);
-    REQUIRE(b.poll(10) == (NETCARD_UDP_OFFSET + sizeof(reply)));
-    REQUIRE(memcmp(b.out + NETCARD_UDP_OFFSET, reply, sizeof(reply)) == 0);
+    REQUIRE(b.poll(10)
+            == (NETCARD_UDP_OFFSET + NET_AUTH_DATA_OFFSET + sizeof(reply)));
+    REQUIRE(memcmp(b.out + NETCARD_UDP_OFFSET + NET_AUTH_DATA_OFFSET, reply,
+                   sizeof(reply))
+            == 0);
     REQUIRE(b.out[36] == 0x13);
     REQUIRE(b.out[37] == 0x88);
     REQUIRE(netbridge_write(reply, 2000) == -1);

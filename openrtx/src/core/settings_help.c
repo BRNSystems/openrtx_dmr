@@ -59,6 +59,7 @@
 #define AC "Settings > Accessibility > "
 #define SE "Settings > Selcall > "
 #define NW "USB Network > "
+#define NWP NW "Web pages > "
 #define SR "Tools > Scripts > Settings > "
 #define KEY_ACTION_NAMES                                             \
     "Default|None|Scan|A/B|Dual watch|Scope|Recorder|TX power|Mode|" \
@@ -1095,16 +1096,78 @@ static const struct settingHelp help[SETTING_COUNT] = {
                              "the mode and some settings, and keep messages. "
                              "It needs the password and never transmits.",
                              OFF_ON),
-    [SETTING_NET_POSITION] = H(NW "Show position",
-                               "Show the GPS position on the page of the "
-                               "radio, which needs no password.",
-                               OFF_ON),
     [SETTING_NET_PASSWORD] = H(NW "Password",
                                "Password for the radio on USB Network, 6 to "
                                "20 characters. Without one the network only "
                                "reads the status. Kept here as text, like the "
                                "PIN: do not use one that is used elsewhere.",
                                NULL),
+    [SETTING_NET_PAGE(NET_PAGE_POSITION)] =
+        H(NWP "Position",
+          "Show the GPS position on the web page. Needs the password.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_MESSAGES)] =
+        H(NWP "Messages",
+          "Show the messages received and sent on the web page. Needs the "
+          "password.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_CALLS)] =
+        H(NWP "Calls",
+          "Show the stations heard and the calls on the web page. Needs the "
+          "password.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_LOG)] =
+        H(NWP "Event log",
+          "Show the event log on the web page. Needs the password.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_CONTACTS)] =
+        H(NWP "Contacts",
+          "Show the contacts on the web page. Needs the password.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_CHANNELS)] =
+        H(NWP "Channels",
+          "Show the channels on the web page.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_RECORDINGS)] =
+        H(NWP "Recordings",
+          "Show the recordings on the web page. Needs the password.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_PICTURES)] =
+        H(NWP "Pictures",
+          "Show the SSTV pictures on the web page. Needs the password.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_DETAILS)] =
+        H(NWP "Battery, memory",
+          "Show the battery and the memory in use on the web page.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_SCRIPTS)] =
+        H(NWP "Scripts",
+          "Show the scripts and their log on the web page. Needs the "
+          "password.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_WWW)] =
+        H(NWP "Folder www",
+          "Show the pages in the folder www on the web page.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_BOARD)] =
+        H(NWP "Board",
+          "Show the message board on the web page.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_CONFIG)] =
+        H(NWP "Radio settings",
+          "Show the frequency, the mode and the settings on the web page. "
+          "Needs the password.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_RUN)] =
+        H(NWP "Page scripts",
+          "Show what a script in the folder www writes on the web page. Needs "
+          "the password.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_FILES)] =
+        H(NWP "All files",
+          "Show all files but the settings and keys on the web page. Needs "
+          "the password.",
+          OFF_ON),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {

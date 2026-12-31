@@ -62,6 +62,8 @@
 #include "interfaces/delays.h"
 #include "interfaces/chip_modem.h"
 #include "interfaces/platform.h"
+#include "core/net_guard.h"
+#include "core/net_services.h"
 #include "core/netbridge.h"
 #include "drivers/usb_vcom.h"
 #include <errno.h>
@@ -97,6 +99,7 @@
 #define CRC_BYTES 2
 #define HEADER_BYTES 2          ///< Type and sequence number.
 #define BOOTLOADER_DELAY_MS 100 ///< The response leaves before the restart.
+#define REFUSAL_BYTES 64 ///< An answer to a ping, the longest one.
 /**
  * For functions with large local variables: inlined, those would take their
  * room in hostlinkThread() below every other command too.
@@ -1831,6 +1834,57 @@ static void handleKissFrame(const size_t len)
 }
 
 /*
+ * Commands the serial port takes, but not the network.
+ */
+static int refusedOnNetwork(const uint8_t cmd, const uint8_t *arg,
+                            const size_t len)
+{
+#ifdef CONFIG_USB_NET
+    if (netbridge_active() && (netGuard_hostlink(cmd, arg, len) == false))
+        return -EACCES;
+#else
+    (void)cmd;
+    (void)arg;
+    (void)len;
+#endif
+    return 0;
+}
+
+size_t hostlink_refuse(const uint8_t *data, const size_t len, uint8_t *out)
+{
+    struct slipDecoder slip;
+    uint8_t frame[REFUSAL_BYTES];
+    size_t frameLen = 0;
+
+    // Decoded in place of the answer, which is not written before
+    slip_initDecoder(&slip, out, len);
+    for (size_t i = 0; (i < len) && (frameLen == 0); i++)
+        frameLen = slip_decode(&slip, data[i]);
+    if (frameLen < (HEADER_BYTES + CRC_BYTES))
+        return 0;
+
+    const size_t dataLen = frameLen - CRC_BYTES;
+    const uint16_t sent = (out[dataLen] << 8) | out[dataLen + 1];
+    if ((sent != crc_ccitt(out, dataLen)) || (out[0] & HOSTLINK_RESPONSE)
+        || (out[0] == HOSTLINK_KISS_DATA))
+        return 0;
+
+    size_t respLen = 0;
+    const bool ping = (out[0] == HOSTLINK_CMD_PING);
+    frame[0] = out[0] | HOSTLINK_RESPONSE;
+    frame[1] = out[1];
+    frame[2] = wireStatus(ping ? 0 : -EACCES);
+    if (ping)
+        cmdPing(frame + HEADER_BYTES + 1, &respLen);
+
+    const size_t total = HEADER_BYTES + 1 + respLen;
+    const uint16_t crc = crc_ccitt(frame, total);
+    frame[total] = crc >> 8;
+    frame[total + 1] = crc & 0xFF;
+    return slip_encode(frame, total + CRC_BYTES, out);
+}
+
+/*
  * A frame from the PC: run its command, answer it. KISS parameters are too
  * short for a frame of the host link, or fail the CRC.
  */
@@ -1854,8 +1908,13 @@ static void handleFrame(const size_t len)
     // The payload is copied out: hl->frame holds the response
     uint8_t *resp = hl->frame + HEADER_BYTES + 1;
     size_t respLen;
-    int status = runCommand(f[0], f + HEADER_BYTES, dataLen - HEADER_BYTES,
+    int status = refusedOnNetwork(f[0], f + HEADER_BYTES,
+                                  dataLen - HEADER_BYTES);
+    if (status == 0)
+        status = runCommand(f[0], f + HEADER_BYTES, dataLen - HEADER_BYTES,
                             resp, &respLen);
+    else
+        respLen = 0;
 
     hl->frame[0] = f[0] | HOSTLINK_RESPONSE;
     hl->frame[1] = f[1];
@@ -2287,10 +2346,15 @@ static void *hostlinkThread(void *arg)
         script_poll();
 #endif
 
+        bool more = false;
+#ifdef CONFIG_NET_SERVICES
+        more = netServices_run(netbridge_active(), (uint32_t)getTick());
+#endif
+
         // A full chunk: more commands are probably waiting (a backup keeps
         // several NVM reads in flight), read them at once
         if (n < (ssize_t)sizeof(buf))
-            sleepFor(0, (n > 0) ? POLL_BUSY_MS : POLL_IDLE_MS);
+            sleepFor(0, ((n > 0) || more) ? POLL_BUSY_MS : POLL_IDLE_MS);
     }
 
     memprof_finishThread();
