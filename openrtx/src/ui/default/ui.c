@@ -122,6 +122,9 @@
 #ifdef CONFIG_BANDPLAN
 #include "core/bandplan.h"
 #endif
+#ifdef CONFIG_NET_CLIENTS
+#include "ui/ui_netclient.h"
+#endif
 #ifdef CONFIG_NET_TOOLS
 #include "core/dmr_net.h"
 #ifdef CONFIG_NET_SERVICES
@@ -3518,6 +3521,10 @@ static bool _ui_usbNetShown(void)
         || (state.ui_screen == SETTINGS_NET_AIR))
         return true;
 #endif
+#ifdef CONFIG_NET_CLIENTS
+    if ((state.ui_screen == TOOLS) && _ui_netWayOnUsb())
+        return true;
+#endif
     return state.ui_screen == SETTINGS_USB_NET;
 }
 #endif
@@ -4908,6 +4915,10 @@ void ui_updateFSM(bool *sync_rtx)
     netChanged |= remoteStatus_poll((uint32_t)getTick());
 #endif
     if (netChanged && !standby)
+        redraw_needed = true;
+#endif
+#ifdef CONFIG_NET_CLIENTS
+    if (_ui_browserTick() && !standby)
         redraw_needed = true;
 #endif
 #ifdef CONFIG_FIELD_TOOLS

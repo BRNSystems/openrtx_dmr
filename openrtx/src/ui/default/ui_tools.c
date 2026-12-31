@@ -21,6 +21,9 @@
 #include "core/utils.h"
 #include "interfaces/delays.h"
 #include "ui/ui_default.h"
+#ifdef CONFIG_NET_CLIENTS
+#include "ui/ui_netclient.h"
+#endif
 #include "ui/ui_field.h"
 
 #define TEXT_MAX 96       ///< Characters of a text typed in.
@@ -62,6 +65,9 @@ static const char *const menuNames[] = { "Calculator", "Ciphers",
                                          "Status by radio",
 #endif
 #endif
+#ifdef CONFIG_NET_CLIENTS
+                                         "Web pages",
+#endif
 #ifdef CONFIG_FIELD_TOOLS
                                          "More tools",
 #endif
@@ -86,6 +92,9 @@ enum toolsMenu {
     MENU_REMOTE,
 #endif
 #endif
+#ifdef CONFIG_NET_CLIENTS
+    MENU_WEB,
+#endif
 #ifdef CONFIG_FIELD_TOOLS
     MENU_FIELD,
 #endif
@@ -107,6 +116,7 @@ enum toolsView {
     VIEW_PING,
     VIEW_HEARD,
     VIEW_REMOTE,
+    VIEW_WEB,
     VIEW_SCRIPTS,
     VIEW_DMR_CALL,
     VIEW_FIELD,
@@ -176,6 +186,9 @@ void _ui_toolsExit(void)
     _ui_diagExit();
 #ifdef CONFIG_NET_TOOLS
     _ui_netToolsExit();
+#endif
+#ifdef CONFIG_NET_CLIENTS
+    _ui_browserExit();
 #endif
 #ifdef CONFIG_SCRIPT
     _ui_scriptsExit();
@@ -327,6 +340,12 @@ static bool menuKey(const kbd_msg_t msg)
                 tl->view = VIEW_REMOTE;
             break;
 #endif
+#endif
+#ifdef CONFIG_NET_CLIENTS
+        case MENU_WEB:
+            if (_ui_browserEnter() == 0)
+                tl->view = VIEW_WEB;
+            break;
 #endif
 #ifdef CONFIG_FIELD_TOOLS
         case MENU_FIELD:
@@ -692,6 +711,14 @@ bool _ui_toolsKey(const kbd_msg_t msg, bool *sync_rtx)
             break;
 #endif
 #endif
+#ifdef CONFIG_NET_CLIENTS
+        case VIEW_WEB:
+            if (_ui_browserKey(msg))
+                break;
+            _ui_browserExit();
+            tl->view = VIEW_MENU;
+            break;
+#endif
 #ifdef CONFIG_FIELD_TOOLS
         case VIEW_FIELD:
             if (!_ui_fieldKey(msg, sync_rtx))
@@ -981,6 +1008,11 @@ void _ui_drawTools(void)
             _ui_drawRemote();
             break;
 #endif
+#endif
+#ifdef CONFIG_NET_CLIENTS
+        case VIEW_WEB:
+            _ui_drawBrowser();
+            break;
 #endif
 #ifdef CONFIG_FIELD_TOOLS
         case VIEW_FIELD:
