@@ -1097,6 +1097,11 @@ void _ui_printFittedTail(point_t pos, fontSize_t font, textAlign_t align,
 uint16_t _ui_lineWidth(void);
 
 /**
+ * @return true while the PTT of the radio or that of the PC is held.
+ */
+bool _ui_pttHeld(void);
+
+/**
  * Width of a centred line with a symbol on its left: room is left for the
  * symbol on both sides, so the centred text clears it.
  *

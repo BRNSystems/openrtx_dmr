@@ -21,7 +21,6 @@
 #include "core/voicePrompts.h"
 #include "interfaces/cps_io.h"
 #include "interfaces/delays.h"
-#include "interfaces/platform.h"
 #include "rtx/rtx.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -368,7 +367,7 @@ void ui_dualUpdate(bool editMode, bool *sync_rtx)
 
     // PTT while listening to the other side: answer there if wanted. Never on
     // a channel of the list, which nobody chose to transmit on.
-    if (running && platform_getPttStatus()
+    if (running && _ui_pttHeld()
         && (dualwatch_state(&dw) == DUAL_HOLDING)
         && (dualwatch_entry(&dw) == DUAL_ENTRY_OTHER)
         && (state.settings.dualPtt == DUAL_PTT_HEARD))
@@ -384,7 +383,7 @@ void ui_dualUpdate(bool editMode, bool *sync_rtx)
     wanted = wanted && !rtx_beaconAway();
 #endif
     const bool active = wanted && mainScreen() && !editMode && !ui_scanRunning()
-                     && !platform_getPttStatus() && !rtx_isTransmitting()
+                     && !_ui_pttHeld() && !rtx_isTransmitting()
                      && watchable(&state.channel);
     if (active == false) {
         stop(sync_rtx);

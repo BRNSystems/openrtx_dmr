@@ -5123,6 +5123,15 @@ static bool _ui_sms_sendLast(ui_state_t *ui_state, bool *sync_rtx)
     return found;
 }
 
+bool _ui_pttHeld(void)
+{
+#ifdef CONFIG_HOSTLINK
+    return platform_getPttStatus() || hostlink_ptt();
+#else
+    return platform_getPttStatus();
+#endif
+}
+
 /*
  * PTT pressed on a main screen in a text mode, whose messages come from the
  * messenger: compose one for the mode or send the last one again, as the
@@ -5453,12 +5462,7 @@ void ui_updateFSM(bool *sync_rtx)
     _ui_updateFSMStep(sync_rtx);
 #ifdef CONFIG_CHANNEL_TOOLS
     int32_t typed;
-#ifdef CONFIG_HOSTLINK
-    const bool ptt = platform_getPttStatus() || hostlink_ptt();
-#else
-    const bool ptt = platform_getPttStatus();
-#endif
-    if (_ui_channelDigitsTick(ptt || macro_menu, &typed) && !standby)
+    if (_ui_channelDigitsTick(_ui_pttHeld() || macro_menu, &typed) && !standby)
         redraw_needed = true;
     _ui_typedChannel(typed, sync_rtx);
     if (_ui_findTick() && !standby)
@@ -5480,12 +5484,7 @@ static void _ui_pttLeavesEntry(void)
     if (!state.settings.txInMenus || (state.ui_screen != MAIN_VFO_INPUT)
         || macro_menu)
         return;
-#ifdef CONFIG_HOSTLINK
-    const bool ptt = platform_getPttStatus() || hostlink_ptt();
-#else
-    const bool ptt = platform_getPttStatus();
-#endif
-    if (ptt == false)
+    if (_ui_pttHeld() == false)
         return;
 
     state.ui_screen = MAIN_VFO;

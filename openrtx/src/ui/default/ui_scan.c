@@ -492,7 +492,7 @@ static int start(bool *sync_rtx)
     int ret;
 
     // Refused during TX
-    if (platform_getPttStatus() || rtx_isTransmitting())
+    if (_ui_pttHeld() || rtx_isTransmitting())
         return -EBUSY;
 
     state_ownChannel();
@@ -574,7 +574,7 @@ void ui_scanUpdate(bool *sync_rtx)
         return;
     }
 
-    if (platform_getPttStatus()) {
+    if (_ui_pttHeld()) {
         const bool stay = scan_stopped(&scan)
                        || (state.settings.scanPtt == SCAN_PTT_STAY);
         finish(true, stay, sync_rtx);
