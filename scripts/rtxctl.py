@@ -71,6 +71,7 @@ import hashlib
 import json
 import os
 import queue
+import random
 import re
 import select
 import socket
@@ -169,6 +170,7 @@ CMD_CONFIG = 0x69
 CONFIG_RELOAD = 0x00
 CONFIG_EXPORT = 0x01
 CONFIG_IMPORT = 0x02
+CODEPLUG_TIMEOUT_S = 300  # A large codeplug, read or written whole
 CONFIG_SAVE = 0x03
 CONFIG_SAVE_TIMEOUT_S = 5
 CONFIG_CSV_FILES = {"contacts": 0x01, "channels": 0x02, "zones": 0x04}
@@ -626,7 +628,8 @@ class Link:
         self.responses: queue.Queue[tuple[int, int, bytes]] = queue.Queue()
         self.tx_done: queue.Queue[int] = queue.Queue()
         self.lock = threading.Lock()
-        self.seq = 0
+        # Not from 0: a late answer to a program that gave up would be taken
+        self.seq = random.randrange(255)
         self.running = True
         self.reader = threading.Thread(target=self._read, daemon=True)
         self.reader.start()
@@ -652,10 +655,11 @@ class Link:
                     self.events.put(Event(ftype, payload))
 
     def command(self, cmd: int, payload: bytes = b"",
-                timeout: float = TIMEOUT_S) -> bytes:
-        """Send a command; return the response payload after the status."""
+                timeout: float = TIMEOUT_S, once: bool = False) -> bytes:
+        """Send a command; return the response payload after the status.
+        One that must not run twice is sent once only."""
         with self.lock:
-            for _ in range(self.RETRIES):
+            for _ in range(1 if once else self.RETRIES):
                 self.seq = (self.seq % 255) + 1
                 self.port.write(slip_encode(build_frame(cmd, self.seq,
                                                         payload)))
@@ -3588,7 +3592,8 @@ def cmd_config(link: Link, args) -> None:
     elif args.op == "reload":
         print_reload(config_reload(link))
     elif args.op == "export":
-        link.command(CMD_CONFIG, bytes([CONFIG_EXPORT]), timeout=60)
+        link.command(CMD_CONFIG, bytes([CONFIG_EXPORT]),
+                     timeout=CODEPLUG_TIMEOUT_S, once=True)
         print("codeplug written to /config/channels.csv, contacts.csv, "
               "zones.csv")
     elif args.op == "import":
@@ -3598,7 +3603,8 @@ def cmd_config(link: Link, args) -> None:
                 sys.exit(f"unknown file {name}: channels, contacts or zones")
             mask |= CONFIG_CSV_FILES[name]
         print_reload(struct.unpack("<HHH", link.command(
-            CMD_CONFIG, bytes([CONFIG_IMPORT, mask]), timeout=60)),
+            CMD_CONFIG, bytes([CONFIG_IMPORT, mask]),
+            timeout=CODEPLUG_TIMEOUT_S, once=True)),
             "imported", "rows")
     elif args.op == "get":
         print(fs_read(link, CONFIG_SETTINGS_PATH).decode(errors="replace"),
