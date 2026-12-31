@@ -74,6 +74,7 @@ statement, a command or another argument.
 |---|---|
 | `message` | text, from, to, kind (rtty, pocsag, aprs, dmr, m17, ...) |
 | `signal`, `signal_end` | freq, rssi: squelch or mode activity |
+| `over` | from, to, kind, freq, rssi (strongest), value (0.1 s), text: a reception in the event log |
 | `call`, `call_end` | from, to, text (talker alias): digital voice |
 | `caller` | text: the MDC1200, FleetSync or 5-tone ID heard in FM |
 | `tx`, `tx_end` | freq |

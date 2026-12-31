@@ -211,6 +211,7 @@ $altitude $speed $sats $heap $ok $error`
 | `caller` | an ID heard in FM |
 | `tx`, `tx_end` | the radio transmits |
 | `aprs` | a station heard |
+| `over` | a reception ended and is in the event log: `$event.value` its length in tenths of a second, `$event.rssi` its strongest level, `$event.text` the [report](more-tools.md#over-reports) |
 | `channel` | frequency, mode or channel changed |
 | `scan` | value 0 ended, 1 seeking, 2 stopped on a signal |
 | `dual` | dual watch |

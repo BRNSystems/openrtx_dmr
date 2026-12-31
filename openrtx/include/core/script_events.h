@@ -31,6 +31,7 @@ struct scriptWatch {
     uint32_t recorder;     ///< recorder_changes().
     uint32_t ook;          ///< ookRx_generation().
     char caller[12];       ///< fmRxId.
+    uint32_t overs;        ///< eventlog_appended().
     uint8_t mode;          ///< Of the channel.
     uint8_t scan;          ///< scanReport.generation.
     uint8_t dual;          ///< dualGeneration.

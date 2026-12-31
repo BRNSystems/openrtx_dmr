@@ -5,10 +5,12 @@
  */
 
 #include "core/script_events.h"
+#include "core/eventlog.h"
 #include "core/gps.h"
 #include "core/input.h"
 #include "core/memory_profiling.h"
 #include "core/ook_rx.h"
+#include "core/over_report.h"
 #include "core/recorder.h"
 #include "core/scan.h"
 #include "core/script_cmd.h"
@@ -22,6 +24,7 @@
 #include <pthread.h>
 #include <string.h>
 
+#define OVER_RECORDS 2U   ///< Of the event log, looked at in one go.
 #define SWITCH_READINGS 3 ///< Before the power switch counts as off.
 #define CENTURY 2000
 #define MS_PER_S 1000
@@ -399,6 +402,47 @@ static void pollRecorder(struct scriptWatch *w, struct scriptEvents *events)
 #endif
 }
 
+/*
+ * The newest reception among the records since the last look.
+ */
+static void pollOvers(struct scriptWatch *w, struct scriptEvents *events)
+{
+#ifdef CONFIG_EVENT_LOG
+    struct eventRecord recs[OVER_RECORDS];
+    const uint32_t appended = eventlog_appended();
+    const uint32_t behind = appended - w->overs;
+
+    if (behind == 0)
+        return;
+
+    w->overs = appended;
+    const size_t count =
+        eventlog_read(0, recs, (behind < OVER_RECORDS) ? behind : OVER_RECORDS);
+    const struct eventRecord *over = overReport_newest(recs, count);
+    if (over == NULL)
+        return;
+
+    struct scriptEvent event = {
+        .type = SCRIPT_EVT_OVER,
+        .value = over->duration,
+        .freq = over->frequency & ~EVENTLOG_CONVERTER,
+        .rssi = over->level,
+        .kind = scriptCmd_modeName(over->mode),
+    };
+    copyText(event.fromCall, sizeof(event.fromCall), over->src,
+             sizeof(over->src));
+    copyText(event.toCall, sizeof(event.toCall), over->dst, sizeof(over->dst));
+
+    char line[OVER_REPORT_LINE_SIZE];
+    overReport_line(line, sizeof(line), over);
+    copyText(event.text, sizeof(event.text), line, sizeof(line));
+    script_addEvent(events, &event);
+#else
+    (void)w;
+    (void)events;
+#endif
+}
+
 static void pollSwitch(struct scriptWatch *w, struct scriptEvents *events)
 {
     if (platform_pwrButtonStatus()) {
@@ -456,6 +500,9 @@ void scriptEvents_init(struct scriptWatch *w)
 #ifdef CONFIG_VOICE_RECORDER
     w->recorder = recorder_changes();
 #endif
+#ifdef CONFIG_EVENT_LOG
+    w->overs = eventlog_appended();
+#endif
     w->standby = standbyNow();
     w->tx = rtx_isTransmitting();
     w->signal = rtx_rxSquelchOpen() || rtx_rxActivity();
@@ -467,6 +514,7 @@ void scriptEvents_poll(struct scriptWatch *w, struct scriptEvents *events)
     pollRtx(w, events, false);
     pollState(w, events);
     pollRecorder(w, events);
+    pollOvers(w, events);
     pollSwitch(w, events);
     pollStandby(w, events);
 }
