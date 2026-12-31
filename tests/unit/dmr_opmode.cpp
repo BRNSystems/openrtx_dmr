@@ -62,6 +62,7 @@ static struct dmrDataPacket netPacket;
 static std::vector<int> netResults;
 static size_t netReceived;
 static bool ptt;
+static rssi_t rssi = -127;
 static bool voiceTx;
 static struct dmrCallInfo callInfo;
 static struct dmrConfig linkConfig; ///< What the link layer was given last.
@@ -228,6 +229,14 @@ void radio_enableTx()
 }
 void radio_disableRtx()
 {
+}
+rssi_t rtx_getRssi()
+{
+    return rssi;
+}
+rssi_t rtx_squelchDbm(const rtxStatus_t *status)
+{
+    return rssi_sqlFromLevel(status->sqlLevel);
 }
 void rtx_ledOn(const led_t)
 {
@@ -943,6 +952,33 @@ TEST_CASE("DMR mode refuses PTT on a busy channel", "[dmr][opmode][call]")
         callInfo.synced = false;
         radio.run(100);
         talk(radio);
+        REQUIRE(callsStarted == 1);
+    }
+    SECTION("Not on a signal that is not DMR, above the squelch")
+    {
+        radio.status.dmrAdmit = DMR_ADMIT_NO_SIGNAL;
+        radio.status.sqlLevel = 5;
+        callInfo.active = false;
+        callInfo.synced = false;
+        rssi = -50;
+        radio.run(100);
+        talk(radio);
+        REQUIRE(callsStarted == 0);
+        rssi = -127;
+        talk(radio);
+        REQUIRE(callsStarted == 1);
+    }
+
+    SECTION("An open squelch hides no channel")
+    {
+        radio.status.dmrAdmit = DMR_ADMIT_NO_SIGNAL;
+        radio.status.sqlLevel = 0;
+        callInfo.active = false;
+        callInfo.synced = false;
+        rssi = -50;
+        radio.run(100);
+        talk(radio);
+        rssi = -127;
         REQUIRE(callsStarted == 1);
     }
 }
