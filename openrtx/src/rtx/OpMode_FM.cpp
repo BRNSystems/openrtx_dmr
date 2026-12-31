@@ -747,7 +747,7 @@ bool OpMode_FM::voxKeyed(const rtxStatus_t *const status)
     if(!loud)
         voxHold = false;
 
-    return loud && !voxHold && (rtx_txDisabled(status) == false);
+    return loud && !voxHold && (rtx_voxDisabled(status) == false);
 }
 #endif
 
@@ -770,7 +770,7 @@ void OpMode_FM::updateMicVox(const rtxStatus_t *const status)
                     && !vp_isBeeping();
     const bool want = quiet && (state.settings.voxLevel != 0)
                    && (status->opStatus == RX) && !pttKeyed
-                   && !rtx_txDisabled(status);
+                   && !rtx_voxDisabled(status);
 
     micTx = false;
 #ifdef CONFIG_SELCALL

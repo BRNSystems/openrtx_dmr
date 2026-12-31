@@ -671,6 +671,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/sat_list.c',
              'openrtx/src/core/sat_track.c',
              'openrtx/src/core/radar.c',
+             'openrtx/src/core/safe_start.c',
              'openrtx/src/core/theme_auto.c',
              'openrtx/src/core/battery_log.c',
              'openrtx/src/core/csv_log.c',
@@ -937,6 +938,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/sat_list.c',
                'openrtx/src/core/sat_track.c',
                'openrtx/src/core/radar.c',
+               'openrtx/src/core/safe_start.c',
                'openrtx/src/core/theme_auto.c',
                'openrtx/src/core/battery_log.c',
                'openrtx/src/core/csv_log.c',
@@ -2230,6 +2232,10 @@ theme_auto_test = executable('theme_auto_test',
                              sources : unit_test_src + ['tests/unit/theme_auto.cpp'],
                              kwargs  : unit_test_opts)
 
+safe_start_test = executable('safe_start_test',
+                             sources : unit_test_src + ['tests/unit/safe_start.cpp'],
+                             kwargs  : unit_test_opts)
+
 sun_locator_test = executable('sun_locator_test',
                               sources : unit_test_src + ['tests/unit/sun_locator.cpp'],
                               kwargs  : unit_test_opts)
@@ -2253,12 +2259,14 @@ relay_test_opts = own_test_opts + {
   'cpp_args'           : linux_cpp_args + ['-DCONFIG_DMR']}
 
 parrot_test = executable('parrot_test',
-                         sources : relay_test_src + ['openrtx/src/core/parrot.c',
+                         sources : relay_test_src + ['openrtx/src/core/safe_start.c',
+                                                     'openrtx/src/core/parrot.c',
                                                      'tests/unit/parrot.cpp'],
                          kwargs  : relay_test_opts)
 
 gateway_test = executable('gateway_test',
-                          sources : relay_test_src + ['openrtx/src/core/gateway.c',
+                          sources : relay_test_src + ['openrtx/src/core/safe_start.c',
+                                                      'openrtx/src/core/gateway.c',
                                                       'openrtx/src/core/msg_contacts.c',
                                                       'openrtx/src/core/msg_crypt.c',
                                                       'openrtx/src/core/aes256.c',
@@ -3186,6 +3194,7 @@ test('OOK Presets Test', ook_presets_test)
 test('Waypoints Test', waypoints_test)
 test('Satellites Test', satellites_test)
 test('Radar Test', radar_test)
+test('Safe Start Test', safe_start_test)
 test('Night Theme Test', theme_auto_test)
 test('Battery Log Test', battery_log_test)
 test('Sun and Locator Test', sun_locator_test)

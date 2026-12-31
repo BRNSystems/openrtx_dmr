@@ -15,6 +15,7 @@
 #include "core/dualwatch.h"
 #include "core/gps.h"
 #include "core/foxhunt.h"
+#include "core/safe_start.h"
 #include "rtx/rtx.h"
 #include "hwconfig.h"
 #ifdef CONFIG_DMR
@@ -74,6 +75,9 @@ typedef struct {
             _reservedIm : 6;
     bool standby;           // On but dark, core/standby.h
     bool standbyEnds;       // Its time limit is near
+#ifdef CONFIG_SAFE_START
+    uint16_t holdLeft;      // Seconds the safe power-on still lasts
+#endif
 #ifdef CONFIG_EMCOM
     bool scheduleAway;      // On a schedule's channel: no TX, ui_schedule.c
 #endif
@@ -312,6 +316,19 @@ static inline bool state_uiBlocksPtt(void)
 static inline bool state_uiBlocksOwn(void)
 {
     return state.uiTxDisable && (state.ownInMenus == 0);
+}
+
+/**
+ * Whether only the PTT key may transmit, just after power-on:
+ * core/safe_start.h.
+ */
+static inline bool state_txHeld(void)
+{
+#ifdef CONFIG_SAFE_START
+    return safeStart_holdsTx(&state.settings, state.holdLeft);
+#else
+    return false;
+#endif
 }
 
 /**

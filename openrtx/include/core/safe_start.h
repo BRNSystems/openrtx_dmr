@@ -23,21 +23,22 @@ extern "C" {
 /**
  * The hold after power-on. It ends once and does not come back.
  */
-struct safeStart {
-    bool over; ///< The time is up, or the PTT was used.
+struct safeStartHold {
+    uint32_t since; ///< Power-on, ms as getTick().
+    bool over;      ///< The time is up, or the PTT was used.
 };
 
 /**
  * Follow the hold.
  *
- * @param hold: all zero at power-on.
+ * @param hold: only the time of power-on is set before the first call.
  * @param settings: what is held, and for how long.
- * @param uptime: since power-on, ms.
+ * @param now: ms, as getTick().
  * @param ptt: the PTT key is pressed.
  * @return seconds left, 0 when nothing is held.
  */
-uint16_t safeStart_left(struct safeStart *hold, const settings_t *settings,
-                        const uint32_t uptime, const bool ptt);
+uint16_t safeStart_left(struct safeStartHold *hold, const settings_t *settings,
+                        const uint32_t now, const bool ptt);
 
 /**
  * @param settings: the settings.

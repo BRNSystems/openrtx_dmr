@@ -447,6 +447,9 @@ enum settingId {
     SETTING_NIGHT_THEME,
     SETTING_NIGHT_FROM,
     SETTING_NIGHT_TO,
+    SETTING_SAFE_START,
+    SETTING_SAFE_START_TIME,
+    SETTING_SAFE_START_VOLUME,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

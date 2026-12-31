@@ -370,4 +370,7 @@ const settings_t default_settings =
     .nightTheme = 3,                    // THEME_NIGHT, for when it is on
     .nightFrom = 21,
     .nightTo = 6,
+    .safeStart = SAFE_START_OFF,        // As ever: all is on at once
+    .safeStartTime = SAFE_START_30S,    // For when it is on
+    .safeStartVolume = SAFE_START_25,
 };

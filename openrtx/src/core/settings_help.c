@@ -1700,6 +1700,21 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "Local hour at which the night theme ends. By the sun it counts "
           "only without a position.",
           NULL),
+    [SETTING_SAFE_START] =
+        H("Settings > Security > Safe power on",
+          "For a while after power on. No TX: only the PTT key transmits; no "
+          "beacons, answers, messages, VOX or PC. Quiet: the volume is "
+          "limited. The PTT key ends it.",
+          "Off|No TX|Quiet|Both"),
+    [SETTING_SAFE_START_TIME] =
+        H("Settings > Security > Safe for",
+          "How long the safe power on lasts.",
+          "10 s|30 s|1 min|2 min|5 min"),
+    [SETTING_SAFE_START_VOLUME] =
+        H("Settings > Security > Safe volume",
+          "Highest volume while the safe power on is quiet. The volume lock "
+          "is not limited.",
+          "10 %|25 %|50 %"),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {

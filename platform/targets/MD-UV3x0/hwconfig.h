@@ -263,6 +263,7 @@ extern const struct Adc adc1;
 #endif
 #define CONFIG_BATTERY_LOG /* Time left, history: docs/specs/comfort.md */
 #define CONFIG_THEME_AUTO /* Night theme by itself: docs/specs/comfort.md */
+#define CONFIG_SAFE_START /* Quiet after power-on: docs/specs/comfort.md */
 #define CONFIG_SATELLITES /* Passes, Doppler: docs/specs/satellites.md */
 #define CONFIG_RADAR      /* APRS stations around: docs/specs/radar.md */
 

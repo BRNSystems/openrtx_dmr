@@ -18,12 +18,13 @@ static const uint8_t volumes[] = { 26, 64, 128 };
 BUILD_ASSERT(ARRAY_SIZE(times) == SAFE_START_TIMES, everyChoiceHasATime);
 BUILD_ASSERT(ARRAY_SIZE(volumes) == SAFE_START_VOLUMES, everyChoiceHasAVolume);
 
-uint16_t safeStart_left(struct safeStart *hold, const settings_t *settings,
-                        const uint32_t uptime, const bool ptt)
+uint16_t safeStart_left(struct safeStartHold *hold, const settings_t *settings,
+                        const uint32_t now, const bool ptt)
 {
     const uint8_t choice = settings->safeStartTime;
     const uint32_t ms = times[(choice < SAFE_START_TIMES) ? choice : 0]
                       * MS_PER_S;
+    const uint32_t uptime = now - hold->since;
 
     if ((settings->safeStart == SAFE_START_OFF) || ptt || (uptime >= ms))
         hold->over = true;

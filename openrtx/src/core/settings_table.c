@@ -554,6 +554,9 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_NIGHT_THEME] = NUM("night_theme", 0, THEME_COUNT - 1),
     [SETTING_NIGHT_FROM] = NUM("night_from", 0, 23),
     [SETTING_NIGHT_TO] = NUM("night_to", 0, 23),
+    [SETTING_SAFE_START] = NUM("safe_start", 0, SAFE_START_MODES - 1),
+    [SETTING_SAFE_START_TIME] = NUM("safe_start_time", 0, SAFE_START_TIMES - 1),
+    [SETTING_SAFE_START_VOLUME] = NUM("safe_start_volume", 0, SAFE_START_VOLUMES - 1),
 };
 // clang-format on
 
@@ -982,6 +985,12 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->nightFrom;
         case SETTING_NIGHT_TO:
             return s->nightTo;
+        case SETTING_SAFE_START:
+            return s->safeStart;
+        case SETTING_SAFE_START_TIME:
+            return s->safeStartTime;
+        case SETTING_SAFE_START_VOLUME:
+            return s->safeStartVolume;
         case SETTING_THEME:
             return s->theme;
         case SETTING_POCSAG_RIC_FILTER:
@@ -1737,6 +1746,15 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_NIGHT_TO:
             s->nightTo = v;
+            break;
+        case SETTING_SAFE_START:
+            s->safeStart = v;
+            break;
+        case SETTING_SAFE_START_TIME:
+            s->safeStartTime = v;
+            break;
+        case SETTING_SAFE_START_VOLUME:
+            s->safeStartVolume = v;
             break;
         case SETTING_THEME:
             s->theme = v;

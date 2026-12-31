@@ -23,7 +23,7 @@ static settings_t holding(const uint8_t mode)
 
 TEST_CASE("Nothing is held as delivered", "[safestart]")
 {
-    struct safeStart hold = {};
+    struct safeStartHold hold = {};
 
     REQUIRE(safeStart_left(&hold, &default_settings, 0, false) == 0);
     REQUIRE(hold.over);
@@ -32,7 +32,7 @@ TEST_CASE("Nothing is held as delivered", "[safestart]")
 TEST_CASE("The hold after power-on ends once", "[safestart]")
 {
     const settings_t s = holding(SAFE_START_BOTH);
-    struct safeStart hold = {};
+    struct safeStartHold hold = {};
 
     REQUIRE(safeStart_left(&hold, &s, 0, false) == 30);
     REQUIRE(safeStart_left(&hold, &s, 1, false) == 30);
@@ -50,6 +50,18 @@ TEST_CASE("The hold after power-on ends once", "[safestart]")
 
     // The tick wraps after 49 days
     REQUIRE(safeStart_left(&hold, &s, 5, false) == 0);
+}
+
+TEST_CASE("The time counts from power-on", "[safestart]")
+{
+    const settings_t s = holding(SAFE_START_BOTH);
+    struct safeStartHold hold = {};
+
+    // Over the wrap of the tick
+    hold.since = UINT32_MAX - 999;
+    REQUIRE(safeStart_left(&hold, &s, UINT32_MAX - 999, false) == 30);
+    REQUIRE(safeStart_left(&hold, &s, 28000, false) == 1);
+    REQUIRE(safeStart_left(&hold, &s, 29000, false) == 0);
 }
 
 TEST_CASE("What is held is a setting", "[safestart]")

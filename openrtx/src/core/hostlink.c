@@ -1343,6 +1343,8 @@ static int cmdPtt(const uint8_t *arg, const size_t len)
 {
     if (len != 1)
         return -EINVAL;
+    if ((arg[0] != 0) && state_txHeld())
+        return -EPERM;
 
     pttUntil = getTick() + HOSTLINK_PTT_HOLD_MS;
     pttOn = (arg[0] != 0);

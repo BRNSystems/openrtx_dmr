@@ -512,6 +512,10 @@ typedef struct
             _reservedNt1   : 2;
     uint8_t nightFrom;                   // Local hour, 0 - 23
     uint8_t nightTo;                     // Local hour, 0 - 23
+    uint8_t safeStart       : 2,         // enum safeStart, safe_start.h
+            safeStartTime   : 3,         // enum safeStartTime
+            safeStartVolume : 2,         // enum safeStartVolume
+            _reservedSs1    : 1;
 }
 __attribute__((packed)) settings_t;
 
@@ -1304,6 +1308,42 @@ enum nightMode
     NIGHT_CLOCK,   // Between two hours
     NIGHT_SUN,     // From sunset to sunrise
     NIGHT_MODES,
+};
+
+/**
+ * What is held back after power-on, core/safe_start.h.
+ */
+enum safeStart
+{
+    SAFE_START_OFF = 0, // Nothing
+    SAFE_START_NO_TX,   // All that transmits without the PTT key
+    SAFE_START_QUIET,   // A loud volume
+    SAFE_START_BOTH,
+    SAFE_START_MODES,
+};
+
+/**
+ * For how long.
+ */
+enum safeStartTime
+{
+    SAFE_START_10S = 0,
+    SAFE_START_30S,
+    SAFE_START_1M,
+    SAFE_START_2M,
+    SAFE_START_5M,
+    SAFE_START_TIMES,
+};
+
+/**
+ * Highest volume meanwhile, percent.
+ */
+enum safeStartVolume
+{
+    SAFE_START_10 = 0,
+    SAFE_START_25,
+    SAFE_START_50,
+    SAFE_START_VOLUMES,
 };
 
 /**
