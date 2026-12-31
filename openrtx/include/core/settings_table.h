@@ -420,6 +420,11 @@ enum settingId {
     SETTING_NET_AIR_ID,
     SETTING_TX_IN_MENUS,
     SETTING_TX_OWN,
+    SETTING_DTMF_RX,
+    SETTING_CODE_SQL,
+    SETTING_CODE_SQL_HOLD,
+    SETTING_CODE_SQL_BEEP,
+    SETTING_DTMF_CODE,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

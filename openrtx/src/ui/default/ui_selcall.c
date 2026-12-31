@@ -25,6 +25,11 @@ const uint16_t ui_selcallSettings[] = {
     SETTING_MDC_TX,
     SETTING_MDC_ID,
     SETTING_MDC_DELAY,
+    SETTING_DTMF_RX,
+    SETTING_CODE_SQL,
+    SETTING_DTMF_CODE,
+    SETTING_CODE_SQL_HOLD,
+    SETTING_CODE_SQL_BEEP,
 };
 
 const uint8_t ui_selcallSettingsNum = ARRAY_SIZE(ui_selcallSettings);

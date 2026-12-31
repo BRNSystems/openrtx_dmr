@@ -30,6 +30,7 @@
 #endif
 #ifdef CONFIG_SELCALL
 #include "core/fm_rxid.h"
+#include "core/code_squelch.h"
 #include "core/selcall.h"
 #if !defined(CONFIG_ROGER_BEEP)
 #error "CONFIG_SELCALL sends through the CONFIG_ROGER_BEEP radio calls"
@@ -178,6 +179,9 @@ void OpMode_FM::enable()
     rfSqlOpen = false;
     sqlOpen   = false;
     enterRx   = true;
+#ifdef CONFIG_SELCALL
+    codeSql   = {};
+#endif
 #ifdef CONFIG_TONE_TAIL
     inTail    = false;
 #endif
@@ -257,6 +261,30 @@ static void takeAlert(rtxStatus_t *const status)
 }
 #endif
 
+#ifdef CONFIG_SELCALL
+bool OpMode_FM::updateCodeSquelch()
+{
+    const uint8_t mode = state.settings.codeSql;
+    const uint32_t now = (uint32_t) getTick();
+    char heard[FM_RXID_BYTES];
+    bool tones;
+
+    if(fmRxId_takeCode(heard, &tones)
+       && codeSquelch_matches(mode, tones, heard,
+                              tones ? state.settings.selcallId
+                                    : state.settings.dtmfCode))
+    {
+        // Another code of a station already heard is no new call
+        if(!codeSql.open && state.settings.codeSqlBeep)
+            codeSquelch_postCall();
+        codeSquelch_open(&codeSql, now);
+    }
+
+    return codeSquelch_update(&codeSql, mode, state.settings.codeSqlHold,
+                              rfSqlOpen, now);
+}
+#endif
+
 void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
 {
     #if defined(PLATFORM_TTWRPLUS)
@@ -298,11 +326,18 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
         const bool searching = false;
 #endif
 
+#ifdef CONFIG_SELCALL
+        const bool called = updateCodeSquelch() || searching;
+#else
+        const bool called = true;
+#endif
+
         // Local flags for current RF and tone squelch status
-        bool rfSql   = (((status->rxToneEn == 0) || searching)
-                        && (rfSqlOpen == true));
-        bool toneSql = ((status->rxToneEn == 1) && (searching == false)
-                        && radio_checkRxDigitalSquelch());
+        bool rfSql   = called && (((status->rxToneEn == 0) || searching)
+                                  && (rfSqlOpen == true));
+        bool toneSql = called && ((status->rxToneEn == 1)
+                                  && (searching == false)
+                                  && radio_checkRxDigitalSquelch());
         status->rxActivity = rfSql || toneSql;
 
         // Audio control
@@ -321,8 +356,11 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
 #endif
 
 #ifdef CONFIG_SELCALL
-        fmRxId_update(status->selcallRx ? status->selcallStd : SELCALL_OFF,
-                      status->fmDataId, state.settings.sameRx, rfSqlOpen,
+        const uint8_t codeMode = state.settings.codeSql;
+        const bool tones = status->selcallRx || (codeMode == CODE_SQL_SELCALL);
+        const bool dtmf = state.settings.dtmfRx || (codeMode == CODE_SQL_DTMF);
+        fmRxId_update(tones ? status->selcallStd : SELCALL_OFF,
+                      status->fmDataId, state.settings.sameRx, dtmf, rfSqlOpen,
                       (uint32_t) getTick());
         fmRxId_get(status->fmRxId);
         takeAlert(status);
@@ -358,6 +396,9 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
         closeRxAudio();
 #ifdef CONFIG_SELCALL
         fmRxId_stop();
+        // The answer is heard
+        if(ptt && (state.settings.codeSql != CODE_SQL_OFF))
+            codeSquelch_open(&codeSql, (uint32_t) getTick());
 #endif
 #ifdef CONFIG_TONE_SEARCH
         endSearch();

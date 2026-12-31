@@ -62,6 +62,8 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/tx_timer.c',
                'openrtx/src/core/roger_beep.c',
                'openrtx/src/core/SelcallDecoder.cpp',
+               'openrtx/src/core/DtmfDecoder.cpp',
+               'openrtx/src/core/code_squelch.c',
                'openrtx/src/protocols/data/MskDemodulator.cpp',
                'openrtx/src/protocols/data/MskFrameSync.cpp',
                'openrtx/src/protocols/data/MskIdDecoder.cpp',
@@ -2425,6 +2427,13 @@ selcall_decoder_test = executable('selcall_decoder_test',
                                              'tests/unit/SelcallDecoder.cpp'],
                                   kwargs  : own_test_opts)
 
+dtmf_rx_test = executable('dtmf_rx_test',
+                          sources : ['openrtx/src/protocols/data/dtmf.c',
+                                     'openrtx/src/core/DtmfDecoder.cpp',
+                                     'openrtx/src/core/code_squelch.c',
+                                     'tests/unit/dtmf_rx.cpp'],
+                          kwargs  : own_test_opts)
+
 msk_id_test = executable('msk_id_test',
                          sources : ['openrtx/src/core/crc.c',
                                     'openrtx/src/protocols/data/MskDemodulator.cpp',
@@ -2453,6 +2462,7 @@ fm_rxid_test = executable('fm_rxid_test',
                           sources : ['openrtx/src/core/selcall.c',
                                      'openrtx/src/core/SelcallDecoder.cpp',
                                      'openrtx/src/core/fm_rxid.cpp',
+                                     'openrtx/src/core/DtmfDecoder.cpp',
                                      'openrtx/src/core/crc.c',
                                      'openrtx/src/protocols/data/MskDemodulator.cpp',
                                      'openrtx/src/protocols/data/MskFrameSync.cpp',
@@ -2801,6 +2811,7 @@ fm_tail_test = executable('fm_tail_test',
                          sources : ['openrtx/src/rtx/OpMode_FM.cpp',
                                     'openrtx/src/core/tx_timer.c',
                                     'openrtx/src/core/roger_beep.c',
+                                    'openrtx/src/core/code_squelch.c',
                                     'openrtx/src/core/selcall.c',
                                     'openrtx/src/core/mic_vox.c',
                                     'openrtx/src/core/dtmf_keys.c',
@@ -3146,6 +3157,7 @@ test('M17 automatic speed', m17_speed_test)
 test('DMR UDP headers', dmr_udp_test)
 test('Compressed IP packets', net_pack_test)
 test('Selcall Decoder', selcall_decoder_test)
+test('DTMF Receive and Code Squelch Test', dtmf_rx_test)
 test('FM Caller ID', fm_rxid_test)
 test('MDC1200 and FleetSync', msk_id_test)
 test('USB Sound Without Memory', usb_sound_no_memory_test)

@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 307 settings in use.
+There are 312 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -177,6 +177,11 @@ Only in the `_mod` builds, for modified radios.
 | MDC1200 ID | `mdc_id` | fm | 4 digits | empty | Own MDC1200 unit ID, four digits; nothing is sent without one or with 0000. |
 | MDC1200 delay | `mdc_delay` | fm | 0 = 100 ms<br>1 = 200 ms<br>2 = 400 ms<br>3 = 800 ms | 0 = 100 ms | Silence before the ID at PTT press, for the receivers and repeaters to open. |
 | Warnings | `same_rx` | radio | 0 = Off<br>1 = Warnings<br>2 = All | 0 = Off | FM: show the warnings that a station sends as data before it reads them (US), as a message. All: with the ones that are only a test. Takes memory while in FM. |
+| Show DTMF | `dtmf_rx` | fm | 0 = Off<br>1 = On | 0 = Off | FM: show the DTMF digits received on the main screen and in the log. Takes about 8 KB of memory while in FM. |
+| Code squelch | `code_sql` | fm | 0 = Off<br>1 = 5-tone ID<br>2 = DTMF code | 0 = Off | FM: the speaker stays silent until a station sends this: the own 5-tone ID (Standard has to be set), or the DTMF code. Your own PTT opens it too. |
+| Stays open | `code_sql_hold` | fm | 0 = 10 s<br>1 = 30 s<br>2 = 1 min<br>3 = 5 min | 1 = 30 s | Code squelch: silent again after this time without a signal. |
+| Beep when called | `code_sql_beep` | fm | 0 = Off<br>1 = On | 1 = On | Code squelch: beeps when the code opens it. |
+| DTMF code | `dtmf_code` | fm | text, up to 8 characters | empty | Code squelch: up to 8 of 0-9, A-D, \* and #. It may come after other digits. Without one, or with other characters, nothing opens the squelch. |
 | Show callers | `selcall_rx` | fm | 0 = Off<br>1 = On | 0 = Off | Show the 5-tone ID a station sends in FM on the main screen and in the log. Takes about 8 KB of memory while in FM. |
 | ID | `selcall_id` | fm | 5 digits | `00000` | Own 5-tone ID, five digits; a digit equal to the one before is sent as the repeat tone. |
 

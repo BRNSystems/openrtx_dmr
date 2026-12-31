@@ -371,6 +371,11 @@ static const char *const NAMES[] = {
     "net_air_id",
     "tx_in_menus",
     "tx_own",
+    "dtmf_rx",
+    "code_sql",
+    "code_sql_hold",
+    "code_sql_beep",
+    "dtmf_code",
 };
 
 static bool isNumber(const struct settingInfo *info)

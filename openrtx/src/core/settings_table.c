@@ -30,6 +30,7 @@
 #include "core/fm_rxid.h"
 #include "core/mdc_tx.h"
 #include "core/selcall.h"
+#include "core/code_squelch.h"
 #include "core/tone_search.h"
 #include "core/sat_track.h"
 #include "core/scan.h"
@@ -515,6 +516,11 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_NET_AIR_ID] = UNUM("net_air_id", DMR_ID_MAX),
     [SETTING_TX_IN_MENUS] = FLAG("tx_in_menus"),
     [SETTING_TX_OWN] = NUM("tx_own", 0, TX_OWN_NUM - 1),
+    [SETTING_DTMF_RX] = NUM("dtmf_rx", 0, 1),
+    [SETTING_CODE_SQL] = NUM("code_sql", 0, CODE_SQL_NUM - 1),
+    [SETTING_CODE_SQL_HOLD] = NUM("code_sql_hold", 0, CODE_SQL_HOLD_NUM - 1),
+    [SETTING_CODE_SQL_BEEP] = NUM("code_sql_beep", 0, 1),
+    [SETTING_DTMF_CODE] = TEXT("dtmf_code", FIELD_SIZE(dtmfCode)),
 };
 // clang-format on
 
@@ -1074,6 +1080,14 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->txInMenus;
         case SETTING_TX_OWN:
             return s->txOwn;
+        case SETTING_DTMF_RX:
+            return s->dtmfRx;
+        case SETTING_CODE_SQL:
+            return s->codeSql;
+        case SETTING_CODE_SQL_HOLD:
+            return s->codeSqlHold;
+        case SETTING_CODE_SQL_BEEP:
+            return s->codeSqlBeep;
         case SETTING_GPS_FIXED_LAT:
             return s->gpsFixedLat;
         case SETTING_GPS_FIXED_LON:
@@ -1854,6 +1868,18 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         case SETTING_TX_OWN:
             s->txOwn = v;
             break;
+        case SETTING_DTMF_RX:
+            s->dtmfRx = v;
+            break;
+        case SETTING_CODE_SQL:
+            s->codeSql = v;
+            break;
+        case SETTING_CODE_SQL_HOLD:
+            s->codeSqlHold = v;
+            break;
+        case SETTING_CODE_SQL_BEEP:
+            s->codeSqlBeep = v;
+            break;
         case SETTING_GPS_FIXED_LAT:
             s->gpsFixedLat = v;
             break;
@@ -2041,6 +2067,8 @@ static const uint8_t *fieldData(const settings_t *s, const uint16_t id)
             return (const uint8_t *)s->selcallId;
         case SETTING_MDC_ID:
             return (const uint8_t *)s->mdcId;
+        case SETTING_DTMF_CODE:
+            return (const uint8_t *)s->dtmfCode;
         case SETTING_PIN:
             return (const uint8_t *)s->pin;
         case SETTING_NET_PASSWORD:
@@ -2192,6 +2220,7 @@ static const struct {
     { "key_", SECTION_UI },        { "theme", SECTION_UI },
     { "roger_", SECTION_FM },      { "selcall_", SECTION_FM },
     { "mdc_", SECTION_FM },        { "dtmf_", SECTION_FM },
+    { "code_", SECTION_FM },
     { "games_", SECTION_UI },      { "home_", SECTION_UI },       { "boot_", SECTION_UI },
     { "pin", SECTION_UI },         { "blackout", SECTION_UI },
     { "auto_lock", SECTION_UI },   { "lock_ptt", SECTION_UI },
