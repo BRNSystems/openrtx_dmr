@@ -51,6 +51,10 @@ address by itself.
    also counts for M17. **Every packet to a 12.x.x.x address is then
    transmitted.** *Confirmed* asks the other radio to acknowledge.
 
+If the other radio saves battery by sleeping between calls, set **Settings > DMR
+Extras > Preamble** to 8 or more: these bursts keep it awake for the packet.
+Texts and files sent in DMR use it too.
+
 Rules of the radio:
 
 - It waits up to 10 s for a quiet channel, then drops the packet.

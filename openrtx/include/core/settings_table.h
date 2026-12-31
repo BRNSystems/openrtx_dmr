@@ -350,6 +350,7 @@ enum settingId {
     SETTING_SCRIPT_TX_HIGH,
     SETTING_RX_SAVE,
     SETTING_RX_SAVE_SLEEP,
+    SETTING_DMR_PREAMBLE,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

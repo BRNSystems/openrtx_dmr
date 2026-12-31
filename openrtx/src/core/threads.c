@@ -256,6 +256,7 @@ static void dmrConfigure(rtxStatus_t *cfg, const channel_t *ch)
     cfg->dmrEmergencyMode = state.settings.dmrEmergency;
     cfg->dmrCcFinder    = state.settings.dmrCcFinder;
     cfg->dmrReply       = state.settings.dmrReply;
+    cfg->dmrPreamble    = state.settings.dmrPreamble;
     cfg->dmrAdmit       = state.settings.dmrAdmit;
     cfg->dmrTones       = state.settings.dmrTones;
 }

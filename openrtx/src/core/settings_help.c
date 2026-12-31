@@ -929,6 +929,12 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                "which parts to send again. Without it the "
                                "sender repeats them. Off by default.",
                                OFF_ON),
+    [SETTING_DMR_PREAMBLE] = H(DX "Preamble",
+                               "Bursts of 60 ms sent before a data packet, "
+                               "for radios that sleep between calls: 16 are "
+                               "one second. Not sent before an answer, or "
+                               "within 3 s of other data.",
+                               "Off|2|4|8|12|16|24|32"),
     [SETTING_DMR_PING_REPLY] = H(DX "Answer pings",
                                  "Answer the pings of other radios to this "
                                  "one, which transmits. With USB Network on "

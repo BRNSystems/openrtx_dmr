@@ -383,7 +383,8 @@ typedef struct
 #endif
     uint8_t rxSave         : 2,          // enum rxSave, low power watch
             rxSaveSleep    : 2,          // enum rxSaveSleep
-            _reservedRs1   : 4;
+            dmrPreamble    : 3,          // Preamble of data, dmr_signal.h
+            _reservedRs1   : 1;
 }
 __attribute__((packed)) settings_t;
 

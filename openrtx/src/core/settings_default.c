@@ -262,4 +262,5 @@ const settings_t default_settings =
 #endif
     .rxSave = RX_SAVE_OFF,              // The receiver never sleeps
     .rxSaveSleep = RX_SAVE_200MS,       // if it does, 0.2 s at a time
+    .dmrPreamble = 0,                   // DMR data starts with its header
 };

@@ -184,7 +184,8 @@ typedef struct
              dmrQuick    : 1,          /**< dmrDstId was typed in      */
              dmrTones    : 2,          /**< enum dmrTones              */
              dmrAdmit    : 2;          /**< enum dmrAdmit              */
-    uint8_t  dmrReply;                 /**< enum dmrReplyTime          */
+    uint8_t  dmrReply    : 5,          /**< enum dmrReplyTime          */
+             dmrPreamble : 3;          /**< dmrSignal_preambles()      */
     char     dmrRxAlias[32];           /**< Talker alias of the call   */
 #endif
 #ifdef CONFIG_YSF

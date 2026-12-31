@@ -40,6 +40,7 @@ static constexpr long long UPDATE_MS = 5;
 
 struct Transmission {
     std::vector<uint8_t> bytes;
+    std::vector<uint8_t> preamble; ///< CSBKs before them.
     uint8_t blocks;
     uint8_t rate;
     bool terminator;
@@ -124,12 +125,15 @@ int dmr_sendData(const struct dmrDataBursts *bursts)
     if (dmr_txActive())
         return -EBUSY;
 
-    size_t count = 1 + bursts->blocks + (bursts->terminator ? 1 : 0);
+    size_t count = bursts->preambles + 1 + bursts->blocks + (bursts->terminator ? 1 : 0);
     size_t len = DMR_DATA_BLOCK_BYTES
                + (bursts->blocks * dmr_blockBytes(bursts->rate))
                + (bursts->terminator ? DMR_DATA_BLOCK_BYTES : 0);
     Transmission tx;
     tx.bytes.assign(bursts->bytes, bursts->bytes + len);
+    tx.preamble.assign(bursts->preamble, bursts->preamble
+                                             + (bursts->preambles
+                                                * DMR_DATA_BLOCK_BYTES));
     tx.blocks = bursts->blocks;
     tx.rate = bursts->rate;
     tx.terminator = bursts->terminator;
@@ -594,6 +598,42 @@ TEST_CASE("DMR mode still sends unconfirmed packets", "[dmr][opmode]")
     REQUIRE(peerReceives(sent[0], &rx, &got));
     REQUIRE(got.group);
     REQUIRE(got.len == 60);
+}
+
+TEST_CASE("DMR mode wakes receivers up before data", "[dmr][opmode]")
+{
+    Radio radio;
+
+    hostPacket = packet(0, PEER_ID, DMR_DATA_UNCONFIRMED, 30);
+    hostPending = true;
+
+    SECTION("not unless asked to")
+    {
+        radio.run(1000);
+        REQUIRE(sent.size() == 1);
+        REQUIRE(sent[0].preamble.empty());
+    }
+
+    SECTION("once, while the data goes on")
+    {
+        radio.status.dmrPreamble = 3;
+        radio.run(1500);
+        REQUIRE(sent.size() == 1);
+        REQUIRE(sent[0].preamble.size() == 8 * DMR_DATA_BLOCK_BYTES);
+        REQUIRE(sent[0].preamble[0] == 0xBD);
+        REQUIRE(sent[0].preamble[3] == 8 + sent[0].blocks);
+
+        hostPending = true;
+        radio.run(1500);
+        REQUIRE(sent.size() == 2);
+        REQUIRE(sent[1].preamble.empty());
+
+        radio.run(4000);
+        hostPending = true;
+        radio.run(1500);
+        REQUIRE(sent.size() == 3);
+        REQUIRE(sent[2].preamble.size() == 8 * DMR_DATA_BLOCK_BYTES);
+    }
 }
 
 TEST_CASE("DMR mode answers confirmed packets to it", "[dmr][opmode]")

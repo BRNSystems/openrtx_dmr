@@ -411,6 +411,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_SCRIPT_TX_HIGH] = UNUM("script_tx_high_hz", UINT32_MAX),
     [SETTING_RX_SAVE] = NUM("rx_save", 0, RX_SAVE_NUM - 1),
     [SETTING_RX_SAVE_SLEEP] = NUM("rx_save_sleep", 0, RX_SAVE_SLEEP_NUM - 1),
+    [SETTING_DMR_PREAMBLE] = NUM("dmr_preamble", 0, 7),
 };
 // clang-format on
 
@@ -832,6 +833,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->dmrRadioCheckReply;
         case SETTING_DMR_CALL_ALERT_ACK:
             return s->dmrCallAlertAck;
+        case SETTING_DMR_PREAMBLE:
+            return s->dmrPreamble;
         case SETTING_DMR_DATA_ACK:
             return s->dmrDataAck;
         case SETTING_DMR_PING_REPLY:
@@ -1407,6 +1410,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_DMR_CALL_ALERT_ACK:
             s->dmrCallAlertAck = v;
+            break;
+        case SETTING_DMR_PREAMBLE:
+            s->dmrPreamble = v;
             break;
         case SETTING_DMR_DATA_ACK:
             s->dmrDataAck = v;
