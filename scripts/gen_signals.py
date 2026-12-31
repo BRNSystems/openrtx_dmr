@@ -190,6 +190,73 @@ def cmd_beacon(args) -> tuple:
     return np.diff(phase) * RATE / (2 * np.pi * deviation), deviation
 
 
+# -- DFM radiosondes (docs/specs/radiosonde.md names the two descriptions)
+
+DFM_BAUD = 2500  # Symbols; two of opposite level are a bit
+DFM_HEADER = "0100010111001111"
+DFM_FRAME = 280 / 1250  # Seconds
+
+
+def dfm_block(nibbles: str) -> str:
+    """Hamming (8, 4) words of the nibbles, sent across them."""
+    words = []
+    for digit in nibbles:
+        d = [int(c) for c in number_bits(int(digit, 16), 4)]
+        parity = [d[1] ^ d[2] ^ d[3], d[0] ^ d[2] ^ d[3],
+                  d[0] ^ d[1] ^ d[3], d[0] ^ d[1] ^ d[2]]
+        words.append(d + parity)
+    return "".join(str(word[row]) for row in range(8) for word in words)
+
+
+def dfm_fix(second: int, args) -> list:
+    """The five data blocks of a second, 12 nibbles and what they are."""
+    height = args.height + args.climb * second
+    return [
+        f"{0:06X}{second & 0xFF:02X}{0:04X}0",
+        f"{0:08X}{second % 60 * 1000:04X}1",
+        f"{round(args.lat * 1e7) & 0xFFFFFFFF:08X}{1234:04X}2",
+        f"{round(args.lon * 1e7) & 0xFFFFFFFF:08X}{9000:04X}3",
+        f"{round(height * 100) & 0xFFFFFFFF:08X}"
+        f"{round(args.climb * 100) & 0xFFFF:04X}4",
+    ]
+
+
+def dfm_sensors(args) -> list:
+    """Sensor blocks in turns; the highest channel has the serial number."""
+    number = args.serial
+    if args.type == "06":
+        last = [f"6{number % 1000000:06d}"] * 2
+        channels = [f"{c}5A1230" for c in range(4, 6)]
+    else:
+        last = [f"AC{number >> 16:04X}0", f"AC{number & 0xFFFF:04X}1"]
+        channels = [f"{c:X}5A1235" for c in range(8, 10)]
+    turns = []
+    for other in channels + last[:1] + channels + last[1:]:
+        turns += ["05A1230", "15A1230", other]
+    return turns
+
+
+def cmd_dfm(args) -> tuple:
+    count = round(args.seconds / DFM_FRAME)
+    sensors = dfm_sensors(args)
+    blocks = []
+    for second in range(count):
+        blocks += dfm_fix(second, args)
+    bits = ""
+    for i in range(count):
+        bits += DFM_HEADER + dfm_block(sensors[i % len(sensors)])
+        bits += dfm_block(blocks[2 * i]) + dfm_block(blocks[2 * i + 1])
+    # A 1 is high, then low; the DFM-09 is the other way round
+    symbols = "".join("10" if b == "1" else "01" for b in bits)
+    level = np.array([1.0 if s == "1" else -1.0 for s in symbols])
+    if args.type != "06":
+        level = -level
+    n = np.arange(int(len(level) * RATE / DFM_BAUD))
+    signal = level[n * DFM_BAUD // RATE]
+    width = round(0.4 * RATE / DFM_BAUD)  # Rounded edges
+    return np.convolve(signal, np.ones(width) / width, "same"), 4000
+
+
 def write(path: str, signal: np.ndarray, rate: int) -> None:
     """A mono 16-bit WAV file, resampled from RATE, with a quiet carrier
     before and after it."""
@@ -244,6 +311,15 @@ def main() -> int:
     p.add_argument("--number", type=int, default=1234)
     p.add_argument("--lat", type=float, default=50.0833)
     p.add_argument("--lon", type=float, default=14.4167)
+
+    p = signal("dfm", cmd_dfm, "weather balloon, Graw DFM")
+    p.add_argument("--type", choices=("06", "09"), default="09")
+    p.add_argument("--serial", type=int, default=123456)
+    p.add_argument("--seconds", type=float, default=20)
+    p.add_argument("--lat", type=float, default=50.0833)
+    p.add_argument("--lon", type=float, default=14.4167)
+    p.add_argument("--height", type=float, default=1000)
+    p.add_argument("--climb", type=float, default=5.0, help="m/s")
 
     args = ap.parse_args()
     samples, deviation = args.func(args)
