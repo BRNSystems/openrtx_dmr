@@ -3420,6 +3420,7 @@ uint16_t _ui_usbNetSetting(const uint8_t item)
         [USB_NET_ITEM_DNS] = SETTING_NET_DNS,
         [USB_NET_ITEM_SHELL] = SETTING_NET_SHELL,
         [USB_NET_ITEM_CHAT] = SETTING_NET_CHAT,
+        [USB_NET_ITEM_WRITE] = SETTING_NET_WRITE,
         [USB_NET_ITEM_LIST] = SETTING_COUNT,
 #endif
     };
@@ -3443,6 +3444,7 @@ static int usbNetName(char *buf, uint8_t max_len, uint8_t index)
         [USB_NET_ITEM_DNS] = "Name search",
         [USB_NET_ITEM_SHELL] = "Command line",
         [USB_NET_ITEM_CHAT] = "Group messages",
+        [USB_NET_ITEM_WRITE] = "Who may write",
         [USB_NET_ITEM_LIST] = "All addresses",
 #endif
     };
@@ -3570,6 +3572,7 @@ uint16_t _ui_netAirSetting(const uint8_t item)
         SETTING_NET_AIR_USB,
         SETTING_NET_AIR_ID,
         SETTING_NET_AIR_CHANGE,
+        SETTING_NET_AIR_WRITE,
         SETTING_NET_AIR_HOSTLINK,
         SETTING_NET_AIR_ERRORS,
         SETTING_NET_AIR_KNOWN,
@@ -3628,7 +3631,7 @@ static bool netPageLocked(const uint8_t index)
 {
     return httpPages_isPrivate(index)
         && (last_state.settings.netPassword[0] == '\0')
-        && ((last_state.settings.netPages & (1U << index)) != 0);
+        && settings_netPage(&last_state.settings, index);
 }
 
 static int netPageValue(char *buf, uint8_t max_len, uint8_t index)
