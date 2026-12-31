@@ -11,6 +11,10 @@
 #include "core/dmr_net.h"
 #include "core/graphics.h"
 #include "core/input.h"
+#include "core/channel_text.h"
+#include "core/gps.h"
+#include "core/remote_status.h"
+#include "core/settings_table.h"
 #include "core/state.h"
 #include "core/utils.h"
 #include "interfaces/delays.h"
@@ -35,6 +39,14 @@ enum pingRow { ROW_STATION = 0, ROW_COUNT, ROW_SIZE, ROW_START, PING_ROWS };
 static const uint16_t counts[] = { 1, 4, 10, 100 };
 static const uint16_t sizes[] = { 0, 32, 100, DMR_ICMP_DATA_MAX };
 
+enum remoteRow {
+    REMOTE_ROW_STATION = 0,
+    REMOTE_ROW_SHOW,
+    REMOTE_ROW_START,
+    REMOTE_ROW_ANSWER,
+    REMOTE_ROWS,
+};
+
 /**
  * What was chosen, on the heap while a network tool is open.
  */
@@ -43,6 +55,7 @@ struct netTools {
     uint8_t row;      ///< enum pingRow.
     uint8_t count;    ///< Index in counts.
     uint8_t size;     ///< Index in sizes.
+    bool all;         ///< Remote status: also what needs the password.
     char station[STATION_CHARS + 1];
 };
 
@@ -60,6 +73,12 @@ int _ui_netToolsEnter(void)
         dmrNet_close();
         return -ENOMEM;
     }
+#ifdef CONFIG_NET_SERVICES
+    if (remoteStatus_open() != 0) {
+        _ui_netToolsExit();
+        return -ENOMEM;
+    }
+#endif
 
     nt->count = 1;
     nt->size = 1;
@@ -76,6 +95,9 @@ int _ui_netToolsEnter(void)
 
 void _ui_netToolsExit(void)
 {
+#ifdef CONFIG_NET_SERVICES
+    remoteStatus_close();
+#endif
     dmrNet_close();
     free(nt);
     nt = NULL;
@@ -117,6 +139,17 @@ static void startStop(void)
                                    (uint32_t)getTick()));
 }
 
+static void typeStation(const kbd_msg_t msg)
+{
+    const size_t len = strlen(nt->station);
+    const uint8_t key = input_getPressedChar(msg);
+
+    if ((key > KEY_STAR_INDEX) || (len >= STATION_CHARS))
+        return;
+    nt->station[len] = (key == KEY_STAR_INDEX) ? '.' : ('0' + key);
+    nt->station[len + 1] = '\0';
+}
+
 bool _ui_pingKey(const kbd_msg_t msg)
 {
     const size_t len = strlen(nt->station);
@@ -145,11 +178,7 @@ bool _ui_pingKey(const kbd_msg_t msg)
         else
             startStop();
     } else if (typing && input_isCharPressed(msg)) {
-        const uint8_t key = input_getPressedChar(msg);
-        if ((key <= KEY_STAR_INDEX) && (len < STATION_CHARS)) {
-            nt->station[len] = (key == KEY_STAR_INDEX) ? '.' : ('0' + key);
-            nt->station[len + 1] = '\0';
-        }
+        typeStation(msg);
     }
 
     return true;
@@ -279,5 +308,143 @@ void _ui_drawHeard(void)
         pos.y += HEARD_LINE;
     }
 }
+
+#ifdef CONFIG_NET_SERVICES
+static const char *remoteProblem(const int error)
+{
+    switch (error) {
+        case -ETIMEDOUT:
+            return "No answer";
+        case -EACCES:
+            return "Wrong password";
+        case -EAGAIN:
+            return "Refused: wait";
+        case -ESTALE:
+            return "Ask again";
+        case -EOPNOTSUPP:
+            return "It tells no more";
+        case -ENODATA:
+            return "Set net password";
+        default:
+            return problem(error);
+    }
+}
+
+static void remoteEnter(void)
+{
+    if (nt->row == REMOTE_ROW_SHOW)
+        nt->all = !nt->all;
+    else if (nt->row == REMOTE_ROW_ANSWER)
+        _ui_settingsListChange(SETTING_REMOTE_STATUS, true);
+    else
+        nt->note = remoteProblem(remoteStatus_ask(dmrNet_station(nt->station),
+                                                  nt->all,
+                                                  (uint32_t)getTick()));
+}
+
+bool _ui_remoteKey(const kbd_msg_t msg)
+{
+    const size_t len = strlen(nt->station);
+    const bool typing = (nt->row == REMOTE_ROW_STATION);
+
+    if (msg.keys != 0)
+        nt->note = NULL;
+    if ((msg.keys & KEY_ESC) != 0) {
+        if (msg.long_press || !typing || (len == 0))
+            return false;
+        nt->station[len - 1] = '\0';
+        return true;
+    }
+    if (msg.long_press)
+        return true;
+
+    if ((msg.keys & (KEY_UP | KNOB_LEFT)) != 0)
+        nt->row = (nt->row + REMOTE_ROWS - 1) % REMOTE_ROWS;
+    else if ((msg.keys & (KEY_DOWN | KNOB_RIGHT)) != 0)
+        nt->row = (nt->row + 1) % REMOTE_ROWS;
+    else if ((msg.keys & KEY_ENTER) != 0)
+        remoteEnter();
+    else if (typing && input_isCharPressed(msg))
+        typeStation(msg);
+
+    return true;
+}
+
+/*
+ * What the other radio said, in three small lines.
+ */
+static void drawAnswer(const struct remoteAnswer *a, point_t pos)
+{
+    const color_t color = theme_color(THEME_ACCENT);
+    const gps_t *gps = &last_state.gps_data;
+    char far[16] = "";
+
+    if (a->state == REMOTE_WAITING)
+        gfx_print(pos, HEARD_FONT, TEXT_ALIGN_LEFT, color, "Channel busy?");
+    else if (a->state == REMOTE_SENT)
+        gfx_print(pos, HEARD_FONT, TEXT_ALIGN_LEFT, color, "Asked");
+    if (a->hasStatus == false)
+        return;
+    if (a->state == REMOTE_DONE)
+        gfx_print(pos, HEARD_FONT, TEXT_ALIGN_LEFT, color,
+                  "%s, on for %lu:%02lu h", chtext_modeName(a->mode),
+                  (unsigned long)(a->uptime / 3600),
+                  (unsigned long)((a->uptime / 60) % 60));
+    if (a->hasDetails == false)
+        return;
+
+    if (a->hasPosition && gps_hasPosition(gps)) {
+        const uint32_t m = gps_distance(gps->latitude, gps->longitude,
+                                        a->latitude, a->longitude);
+        sniprintf(far, sizeof(far), ", %lu.%lu km", (unsigned long)(m / 1000),
+                  (unsigned long)((m % 1000) / 100));
+    }
+    pos.y += HEARD_LINE;
+    gfx_print(pos, HEARD_FONT, TEXT_ALIGN_LEFT, color, "%u.%02u V, %u %%%s",
+              a->battery / 1000, (a->battery % 1000) / 10, a->percent, far);
+    pos.y += HEARD_LINE;
+    if (a->hasPosition == false) {
+        gfx_print(pos, HEARD_FONT, TEXT_ALIGN_LEFT, color, "No position");
+        return;
+    }
+    gfx_print(pos, HEARD_FONT, TEXT_ALIGN_LEFT, color, "%s%ld.%05ld %s%ld.%05ld",
+              (a->latitude < 0) ? "-" : "", labs((long)a->latitude) / 1000000,
+              (labs((long)a->latitude) % 1000000) / 10,
+              (a->longitude < 0) ? "-" : "", labs((long)a->longitude) / 1000000,
+              (labs((long)a->longitude) % 1000000) / 10);
+}
+
+void _ui_drawRemote(void)
+{
+    static const char *const names[REMOTE_ROWS] = { "To", "Show", "Start (TX)",
+                                                    "Answer" };
+    struct remoteAnswer answer;
+    char value[VALUE_CHARS];
+    point_t pos = layout.line1_pos;
+
+    remoteStatus_get(&answer);
+    const char *note = (nt->note != NULL) ? nt->note :
+                                            remoteProblem(answer.error);
+    _ui_printFitted(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+                    theme_color((note != NULL) ? THEME_WARNING : THEME_TEXT),
+                    _ui_lineWidth(), "%s",
+                    (note != NULL) ? note : "Status by radio");
+
+    for (uint8_t row = 0; row < REMOTE_ROWS; row++) {
+        value[0] = '\0';
+        if (row == REMOTE_ROW_STATION)
+            sniprintf(value, sizeof(value), "%s",
+                      (nt->station[0] != '\0') ? nt->station : "DMR ID?");
+        else if (row == REMOTE_ROW_SHOW)
+            sniprintf(value, sizeof(value), "%s", nt->all ? "All" : "Status");
+        else if (row == REMOTE_ROW_ANSWER)
+            _ui_settingsListValue(value, sizeof(value), SETTING_REMOTE_STATUS);
+
+        _ui_toolsRow(pos, nt->row == row, names[row], value);
+        pos.y += layout.menu_h;
+    }
+    drawAnswer(&answer, pos);
+}
+#endif
 
 #endif // CONFIG_NET_TOOLS

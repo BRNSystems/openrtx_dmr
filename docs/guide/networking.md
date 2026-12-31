@@ -187,7 +187,8 @@ keys, screenshots, PTT, scripts.
 So as delivered **nobody can control your radio over the air**. What others can make the radio
 do is limited to this, each with its own setting that is off as delivered:
 
-- answer a ping, a data packet, a radio check or a call alert,
+- answer a ping, a data packet, a radio check, a call alert or a question for its
+  status,
 - receive a file into `/inbox`,
 - show its web page, and with your password change the channel or a setting,
 - relay an APRS or mesh packet,
@@ -210,6 +211,25 @@ The other end answers if it is
 
 **Packets heard** lists the last four data packets on the channel, from and to
 anybody. It only receives.
+
+## Status by radio
+
+**Menu > Tools > Status by radio** asks another OpenRTX radio how it is, for
+example one left at a site. The channel must be DMR or M17, on both sides.
+
+On the radio to be asked, choose at **Answer**:
+
+- **Off**, as delivered.
+- **Status**: anyone who asks gets the mode and how long it has been on.
+- **All**: also battery and position, for who knows its network password
+  (**USB Network > Password**). Set the same one in both radios.
+
+It then **transmits by itself** when it is asked, within the limits of *By radio*.
+The rest of *By radio* can stay off.
+
+On the radio that asks, type the DMR ID, choose Status or All, then
+**Start (TX)**. The password itself is never sent. The answer is not encrypted:
+**everyone on the channel can read the position.**
 
 ## rtxctl.py tun
 

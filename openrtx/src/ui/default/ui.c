@@ -119,6 +119,9 @@
 #endif
 #ifdef CONFIG_NET_TOOLS
 #include "core/dmr_net.h"
+#ifdef CONFIG_NET_SERVICES
+#include "core/remote_status.h"
+#endif
 #endif
 #ifdef CONFIG_EVENT_LOG
 #include "core/eventlog.h"
@@ -4644,7 +4647,11 @@ void ui_updateFSM(bool *sync_rtx)
 #endif
 #ifdef CONFIG_NET_TOOLS
     // Whatever the screen: pings of others may have to be answered
-    if (dmrNet_poll((uint32_t)getTick()) && !standby)
+    bool netChanged = dmrNet_poll((uint32_t)getTick());
+#ifdef CONFIG_NET_SERVICES
+    netChanged |= remoteStatus_poll((uint32_t)getTick());
+#endif
+    if (netChanged && !standby)
         redraw_needed = true;
 #endif
 #ifdef CONFIG_FIELD_TOOLS

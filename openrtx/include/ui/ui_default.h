@@ -1076,6 +1076,20 @@ bool _ui_heardKey(const kbd_msg_t msg);
  */
 void _ui_drawPing(void);
 void _ui_drawHeard(void);
+
+#ifdef CONFIG_NET_SERVICES
+/**
+ * A key in Remote status, docs/specs/remote-status.md.
+ *
+ * @return false when the tool is to be left.
+ */
+bool _ui_remoteKey(const kbd_msg_t msg);
+
+/**
+ * Draw Remote status on a cleared screen.
+ */
+void _ui_drawRemote(void);
+#endif
 #endif
 
 /**
