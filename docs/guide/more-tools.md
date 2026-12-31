@@ -65,3 +65,17 @@ The stations are those of **Menu > APRS**: the last 12 heard since power on.
 Your locator with 8 characters, as JO43XN84, and the times of today: sunrise,
 sunset, length of the day, dawn, dusk and the highest sun. They are in the local
 time set on the radio. Hills are not counted.
+
+## Fixed position
+
+Tell the radio where it is, for use indoors or with the GPS off. The satellites,
+the radar, the locator, the waypoints, the APRS stations and the nearest
+repeaters then work without a GPS fix. They say "fixed" while they use it. As
+soon as the GPS has a fix, that one is used.
+
+- **Lat**, **Lon**: Enter, type degrees with decimals, Enter. `*` is the point,
+  `#` the minus sign for south or west, Esc deletes.
+- **Take from GPS** keeps where you are now.
+- **Without a fix** switches it on and off.
+
+The fixed position is never transmitted: beacons need the GPS.

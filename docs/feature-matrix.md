@@ -344,7 +344,7 @@ than what is online. What was missing here, most useful first:
 | 9 | Position inside DMR voice calls | open |
 | 10 | DMR tones: talk, refused, end of call | done, as 1 |
 | 11 | Low battery warnings, time left | warnings done, same; time left open |
-| 12 | Fixed position without GPS | open |
+| 12 | Fixed position without GPS | built: [spec](specs/position.md); not in beacons |
 | 13 | SOS over APRS | open; transmits by itself, so off by default |
 | 14 | Even level of DMR voices | open |
 | 15 | Browsing YSF rooms | open |

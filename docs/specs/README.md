@@ -83,7 +83,7 @@ right.
 | [fox-hunt.md](fox-hunt.md) | fox hunt | M6 |
 | [satellites.md](satellites.md) | satellite passes, Doppler | later |
 | [radar.md](radar.md) | APRS stations around the own position | later |
-| [position.md](position.md) | locator, sunrise and sunset | later |
+| [position.md](position.md) | fixed position, locator, sunrise and sunset | later |
 | [nearest-repeater.md](nearest-repeater.md) | nearest repeaters by GPS | later |
 
 ## Files, settings, recorder

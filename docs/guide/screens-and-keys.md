@@ -122,7 +122,7 @@ Menu
 |-- Tools
 |   |-- Calculator, Ciphers, RF calculations, Unit conversion
 |   |-- Diagnostics, Ping, Packets heard
-|   |-- More tools               satellites, radar, locator and sun
+|   |-- More tools               satellites, radar, locator, fixed position
 |   `-- Scripts, DMR call
 |-- Games
 |-- Settings

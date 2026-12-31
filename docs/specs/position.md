@@ -4,7 +4,27 @@ SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-# Locator and sun
+# Position, locator and sun
+
+## Fixed position
+
+A position typed in, or taken once from the GPS, for a radio at home, indoors
+or with the GPS off (`core/position.h`): the GPS while it has a fix, else the
+fixed position if `gps_fixed` is on, else none. As delivered it is off.
+
+- Menu > Tools > More tools > Fixed position: latitude and longitude in
+  decimal degrees (`*` is the point, `#` the minus for south and west), or the
+  position of the GPS taken. Both switch it on.
+- Settings `gps_fixed`, `gps_fixed_lat`, `gps_fixed_lon`, the last two in
+  millionths of a degree. 0, 0 counts as not set.
+- Used by the satellites, the radar view, locator and sun, the distances of the
+  waypoints and the APRS stations, and the nearest repeaters. Each of them says
+  "fixed" then, and the GPS screen shows it in its bottom line.
+- **Never** used for what is transmitted (APRS beacons, DMR and M17
+  positions), for a new waypoint, the trip, the track, the signal log and the
+  fox hunt: they need where the radio really is.
+
+## Locator and sun
 
 Menu > Tools > More tools > Locator, sun (`CONFIG_FIELD_TOOLS`), from the
 position (`core/position.h`) and the clock:
@@ -21,6 +41,8 @@ flat horizon at sea level: -0.833 degrees, 34' of it refraction. Within a
 minute of the Python package ephem; hills and weather change more. The day is
 the one of the local time zone; daylight saving is not known to the radio.
 
-Code: `core/locator.h`, `core/sun.h`, `ui_place.c`. Tests:
-`tests/unit/sun_locator.cpp`, with the examples of the book. **Not tested on the
-radio.**
+## Code and tests
+
+`core/position.h`, `core/locator.h`, `core/sun.h`, `ui_place.c`, `ui_fixed.c`.
+`tests/unit/position.cpp`, `tests/unit/sun_locator.cpp` with the examples of the
+book. **Not tested on the radio.**
