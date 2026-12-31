@@ -449,6 +449,18 @@ typedef struct
     int8_t  rxTreble;
     uint8_t rxNotch        : 2,          // enum rxNotch
             _reservedRf1   : 6;
+    uint8_t parrot         : 2,          // enum relayMode, parrot repeater
+            parrotPause    : 2,          // enum parrotPause
+            parrotId       : 1,          // Callsign in Morse, FM
+            gateway        : 2,          // enum relayMode, text gateway
+            _reservedPt1   : 1;
+    uint8_t relayTime      : 3,          // Longest TX, enum scriptTxTime
+            relayShare     : 3,          // Share of time, enum scriptTxShare
+            _reservedRl1   : 2;
+    uint16_t gatewayChannel;             // Memory it sends on, 0: same frequency
+    uint8_t remoteStatus   : 2,          // enum remoteStatusMode
+            msgEncrypt     : 1,          // Texts to contacts with a key
+            _reservedRs2   : 5;
 }
 __attribute__((packed)) settings_t;
 
@@ -1072,6 +1084,39 @@ enum rxNotch {
     RX_NOTCH_MANUAL,  ///< At rx_notch_hz.
     RX_NOTCH_AUTO,    ///< Follows the strongest steady tone.
     RX_NOTCH_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * What another radio is told that asks how this one is
+ * (docs/specs/remote-status.md).
+ */
+enum remoteStatusMode {
+    REMOTE_STATUS_OFF = 0, ///< Nothing.
+    REMOTE_STATUS_PLAIN,   ///< The mode and the time since power-on.
+    REMOTE_STATUS_ALL,     ///< With the password also battery and position.
+    REMOTE_STATUS_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * What relays by itself: the parrot repeater, core/parrot.h, and the text
+ * gateway.
+ */
+enum relayMode {
+    RELAY_OFF = 0, ///< Does nothing.
+    RELAY_ONCE,    ///< Until the radio is switched off.
+    RELAY_ALWAYS,  ///< Also after the next power-on.
+    RELAY_MODES,   ///< Number of choices, not a choice.
+};
+
+/**
+ * From an over to its repetition by the parrot.
+ */
+enum parrotPause {
+    PARROT_PAUSE_500MS = 0, ///< Half a second.
+    PARROT_PAUSE_1S,        ///< 1 second.
+    PARROT_PAUSE_2S,        ///< 2 seconds.
+    PARROT_PAUSE_5S,        ///< 5 seconds.
+    PARROT_PAUSES,          ///< Number of choices, not a choice.
 };
 
 /// Default range scripts may transmit in, Hz: the 433 MHz ISM band.

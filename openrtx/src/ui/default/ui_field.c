@@ -54,6 +54,9 @@ static const struct fieldTool *const tools[] = {
 #ifdef CONFIG_TOTP
     &ui_totpTool,
 #endif
+#ifdef CONFIG_PARROT
+    &ui_relayTool,
+#endif
     &optionsTool,
 };
 

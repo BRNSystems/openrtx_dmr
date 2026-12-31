@@ -238,11 +238,23 @@ static void refill(struct scriptAirtime *air,
         return;
 
     air->refilled += seconds * REFILL_MS;
-    // Long enough to empty it: no overflow in the product below
-    const uint32_t gone = (seconds >= WINDOW_S) ?
-                              capacity(limits) :
-                              (seconds * REFILL_MS / PERCENT * limits->share);
+    // All of it is forgotten, also what a larger share allowed before; and
+    // no overflow in the product below
+    if (seconds >= WINDOW_S) {
+        air->used = 0;
+        return;
+    }
+
+    const uint32_t gone = seconds * REFILL_MS / PERCENT * limits->share;
     air->used = (air->used > gone) ? (air->used - gone) : 0;
+}
+
+uint32_t scriptGuard_left(const struct scriptAirtime *air,
+                          const struct scriptTxLimits *limits)
+{
+    const uint32_t most = capacity(limits);
+
+    return (air->used < most) ? (most - air->used) : 0;
 }
 
 int scriptGuard_transmit(struct scriptAirtime *air,

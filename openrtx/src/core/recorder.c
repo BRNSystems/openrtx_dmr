@@ -23,6 +23,7 @@
 #include "core/utils.h"
 #include "interfaces/delays.h"
 #include "interfaces/platform.h"
+#include "protocols/data/cw.h"
 #include "rtx/rtx.h"
 #include <errno.h>
 #include <pthread.h>
@@ -55,6 +56,14 @@
 #define SEND_STALL_MS 1500  ///< A send no OpMode takes from is stopped.
 #define PLAY_STAGE_BLOCKS 2 ///< ADPCM blocks a 20 ms stream block needs.
 #define PLAY_DRAIN_BLOCKS 3 ///< Silence blocks to drain double-buffered output.
+
+#define OVER_SLOTS 2       ///< Temporary files of the overs watched.
+#define MORSE_WPM 20
+#define MORSE_PULSES 160   ///< Elements of a callsign, twelve per character.
+#define MORSE_LEVEL 8000.0f
+#define MORSE_COS 0.852640164f ///< Of 2 pi 700 Hz / 8000 Hz.
+#define MORSE_SIN 0.522498565f
+#define US_PER_SAMPLE 125U ///< At 8 kHz.
 
 /**
  * The vocoder a playback or an encoder uses.
@@ -148,6 +157,33 @@ struct adpcmCapture {
 };
 
 /**
+ * Overs recorded for a relay, recorder_watchOvers(). Under mutex.
+ */
+struct overWatch {
+    struct recorderOver done; ///< The last one, for recorder_takeOver().
+    struct recCall call;      ///< Being received.
+    long long start;          ///< Its first frame, ms.
+    long long last;           ///< Its last frame so far.
+    uint32_t longest;         ///< Cut after this, ms; 0: no watch.
+    uint8_t slot;             ///< Of the temporary files.
+    bool clean;               ///< The temporary files are to be removed.
+    bool ready;               ///< done is new.
+    bool temporary;           ///< The file being written is.
+};
+
+/**
+ * Morse text sent in FM, recorder_sendMorse().
+ */
+struct morseSend {
+    size_t count;    ///< Elements.
+    size_t next;     ///< The one sent now.
+    uint32_t left;   ///< Samples left of it.
+    float cosine;    ///< Tone oscillator, a rotating vector.
+    float sine;
+    struct ook_pulse pulse[]; ///< The elements.
+};
+
+/**
  * The recorder. One allocation, the queue ring at the end.
  */
 struct recorder {
@@ -158,6 +194,10 @@ struct recorder {
     struct playback play;         ///< Playback.
     struct send send;             ///< Sending, send.file not NULL.
     struct sendPipe pipe;         ///< Its conversion, pipe.ring not NULL.
+#ifdef CONFIG_PARROT
+    struct overWatch overs;       ///< Overs for a relay, under mutex.
+    struct morseSend *morse;      ///< Text sent, under mutex, or NULL.
+#endif
     struct recQueue queue;        ///< Frames to write.
     struct recorderStatus status; ///< Status, under mutex.
     struct recHeader hdr;         ///< Header of the file written.
@@ -207,6 +247,9 @@ static const uint16_t hangMs[REC_HANGS] = { 1000, 2000, 5000, 10000 };
 static const uint16_t minFreeKb[REC_MIN_FREES] = { 64, 256, 1024, 4096 };
 
 static void finishAdpcm(struct adpcmCapture *capture);
+#ifdef CONFIG_PARROT
+static bool autoRecords(const struct recCall *call);
+#endif
 static bool sendOver(const struct send *sd);
 static void startPipe(struct send *sd);
 static void stopPipe(void);
@@ -224,6 +267,18 @@ uint32_t recorder_hangMs(const uint8_t index)
 uint32_t recorder_minFree(const uint8_t index)
 {
     return minFreeKb[index % REC_MIN_FREES] * 1024U;
+}
+
+/*
+ * The longest gap within an over, of the setting or of a relay.
+ */
+static uint32_t hangNow(void)
+{
+#ifdef CONFIG_PARROT
+    if (rec->overs.longest != 0)
+        return RECORDER_OVER_GAP_MS;
+#endif
+    return recorder_hangMs(state.settings.recHang);
 }
 
 /*
@@ -402,6 +457,74 @@ static int patchWavSizes(void)
     return ret;
 }
 
+#ifdef CONFIG_PARROT
+static uint32_t recordedMs(void)
+{
+    const struct recHeader *hdr = &rec->hdr;
+    const uint32_t rate = (hdr->rate != 0) ? hdr->rate : REC_RATE_8K;
+    const uint32_t samples =
+        (hdr->format == REC_FORMAT_ADPCM) ?
+            hdr->samples :
+            (rec->dataBytes / recFile_frameSize(hdr->format)
+             * REC_FRAME_SAMPLES);
+
+    return samples / (rate / 1000U);
+}
+
+/*
+ * A file was closed: offer it to the relay, if there is one.
+ */
+static void overEnded(void)
+{
+    struct overWatch *ow = &rec->overs;
+    const uint8_t wanted = REC_FLAG_RX;
+    const uint8_t mask = REC_FLAG_RX | REC_FLAG_TX | REC_FLAG_MIC
+                       | REC_FLAG_MANUAL;
+
+    pthread_mutex_lock(&rec->mutex);
+    if ((ow->longest != 0) && ((rec->hdr.flags & mask) == wanted)) {
+        struct recorderOver *over = &ow->done;
+        over->call.srcId = rec->hdr.srcId;
+        over->call.dstId = rec->hdr.dstId;
+        memcpy(over->call.callsign, rec->hdr.callsign, REC_CALLSIGN_SIZE);
+        over->call.mode = rec->hdr.mode;
+        over->call.flags = rec->hdr.flags;
+        over->call.format = rec->hdr.format;
+        over->call.rate = rec->hdr.rate;
+        over->ms = recordedMs();
+        over->temporary = ow->temporary;
+        snprintf(over->path, sizeof(over->path), "%s", rec->path);
+        ow->ready = true;
+    }
+    pthread_mutex_unlock(&rec->mutex);
+}
+
+static void temporaryPath(char *path, const size_t size, const uint8_t slot)
+{
+    snprintf(path, size, REC_DIR "/parrot%u.tmp", slot + 1U);
+}
+
+/*
+ * Remove the temporary files once nobody wants them: at boot, where a power
+ * cut may have left them, and after the watch.
+ */
+static void cleanOvers(void)
+{
+    struct overWatch *ow = &rec->overs;
+    char path[REC_PATH_SIZE];
+
+    if (!ow->clean || (ow->longest != 0) || (rec->file != NULL)
+        || (rec->send.file != NULL) || rtx_isTransmitting())
+        return;
+
+    ow->clean = false;
+    for (uint8_t slot = 0; slot < OVER_SLOTS; slot++) {
+        temporaryPath(path, sizeof(path), slot);
+        fs_remove(path);
+    }
+}
+#endif
+
 static void closeFile(void)
 {
     if (rec->file == NULL)
@@ -410,7 +533,43 @@ static void closeFile(void)
     patchWavSizes();
     fs_close(rec->file);
     fileClosed();
+#ifdef CONFIG_PARROT
+    overEnded();
+#endif
 }
+
+#ifdef CONFIG_PARROT
+/*
+ * A file begins: the over offered before may be written over from here on.
+ * Returns true for one only the relay wants.
+ */
+static bool beginOver(const struct recCall *call)
+{
+    struct overWatch *ow = &rec->overs;
+    const bool ofUser = ((call->flags & REC_FLAG_MANUAL) != 0)
+                     || ((call->flags & REC_FLAG_MIC) != 0)
+                     || autoRecords(call);
+
+    pthread_mutex_lock(&rec->mutex);
+    ow->ready = false;
+    ow->temporary = !ofUser;
+    pthread_mutex_unlock(&rec->mutex);
+
+    return !ofUser;
+}
+
+static int createTemporary(void)
+{
+    const int ret = fs_mkdir(REC_DIR);
+
+    if ((ret < 0) && (ret != -EEXIST))
+        return ret;
+
+    temporaryPath(rec->path, sizeof(rec->path), rec->overs.slot);
+    return fs_open(&rec->file, rec->path,
+                   FS_O_WRITE | FS_O_CREATE | FS_O_TRUNC);
+}
+#endif
 
 static void openFile(const struct recCall *call, const long long now)
 {
@@ -429,7 +588,12 @@ static void openFile(const struct recCall *call, const long long now)
 
     setFull(false);
     fillHeader(hdr, call);
-    if (createFile(hdr) < 0) {
+#ifdef CONFIG_PARROT
+    const int ret = beginOver(call) ? createTemporary() : createFile(hdr);
+#else
+    const int ret = createFile(hdr);
+#endif
+    if (ret < 0) {
         rec->file = NULL;
         return;
     }
@@ -542,7 +706,7 @@ static void maintainFile(const long long now)
 
 static void drainQueue(const long long now)
 {
-    const uint32_t hang = recorder_hangMs(state.settings.recHang);
+    const uint32_t hang = hangNow();
     struct recRecord r;
 
     pthread_mutex_lock(&rec->mutex);
@@ -607,6 +771,30 @@ static bool autoRecords(const struct recCall *call)
     }
 }
 
+#ifdef CONFIG_PARROT
+/*
+ * Whether a relay wants the frame: received, and the over not too long. Under
+ * mutex.
+ */
+static bool overWanted(const struct recCall *call)
+{
+    struct overWatch *ow = &rec->overs;
+    const long long now = getTick();
+
+    if ((ow->longest == 0) || ((call->flags & REC_FLAG_RX) == 0))
+        return false;
+
+    if (((now - ow->last) > RECORDER_OVER_GAP_MS)
+        || !recQueue_sameCall(call, &ow->call)) {
+        ow->call = *call;
+        ow->start = now;
+    }
+    ow->last = now;
+
+    return (now - ow->start) < (long long)ow->longest;
+}
+#endif
+
 /*
  * Queue a frame of the radio or of the encoder, under mutex.
  */
@@ -631,7 +819,14 @@ static bool prepareCall(const struct recCall *call, struct recCall *c,
     if (rec->manual || rec->memo)
         c->flags |= REC_FLAG_MANUAL;
     else
-        *hang = recorder_hangMs(state.settings.recHang);
+        *hang = hangNow();
+
+#ifdef CONFIG_PARROT
+    // Asked in any case: it follows the over
+    const bool relayed = overWanted(call);
+    if (!rec->manual && !rec->memo)
+        take = take || relayed;
+#endif
 
     return take;
 }
@@ -981,7 +1176,11 @@ static bool fmWanted(const long long now)
 
     const settings_t *s = &state.settings;
     const uint8_t dir = manual ? s->recManualDir : s->recAuto;
-    if (!(dir & REC_DIR_RX) || (!manual && !s->recFm))
+    bool wanted = ((dir & REC_DIR_RX) != 0) && (manual || s->recFm);
+#ifdef CONFIG_PARROT
+    wanted = wanted || (rec->overs.longest != 0);
+#endif
+    if (!wanted)
         return false;
 
     if (rtx_rxSquelchOpen()) {
@@ -992,7 +1191,7 @@ static bool fmWanted(const long long now)
     if (rec->sqlClosedAt == 0)
         rec->sqlClosedAt = now;
 
-    const uint32_t hang = recorder_hangMs(state.settings.recHang);
+    const uint32_t hang = hangNow();
     return (now - rec->sqlClosedAt) < (long long)hang;
 }
 
@@ -1663,6 +1862,10 @@ static void endSend(void)
 
     pthread_mutex_lock(&rec->mutex);
     rec->sending = false;
+#ifdef CONFIG_PARROT
+    struct morseSend *morse = rec->morse;
+    rec->morse = NULL;
+#endif
     uint8_t *converted = rec->pipe.ring;
     memset(&rec->pipe, 0, sizeof(rec->pipe));
     sd->count = 0;
@@ -1674,6 +1877,12 @@ static void endSend(void)
     free(ring);
     free(converted);
     audioDecimator_destroy(dec);
+#ifdef CONFIG_PARROT
+    if (morse != NULL) {
+        free(morse);
+        setStatus(RECORDER_IDLE, "", 0);
+    }
+#endif
 
     if (sd->file == NULL)
         return;
@@ -1818,6 +2027,14 @@ static void stepSend(const long long now)
         startSend(path);
         return;
     }
+#ifdef CONFIG_PARROT
+    if (rec->morse != NULL) {
+        if (!rec->sending || ((now - lastTake) > SEND_STALL_MS)
+            || (rec->opMode != OPMODE_FM) || platform_getPttStatus())
+            endSend();
+        return;
+    }
+#endif
     if (sd->file == NULL)
         return;
 
@@ -1878,6 +2095,9 @@ static void *recorderThread(void *arg)
         maintainFile(now);
         stepPlayback();
         stepSend(now);
+#ifdef CONFIG_PARROT
+        cleanOvers();
+#endif
 
         // A WAV playback is paced by its stream
         if ((rec->play.file == NULL) || (rec->play.vocoder != VOC_WAV))
@@ -1915,6 +2135,9 @@ int recorder_init(void)
     rec->play.path = -1;
     rec->play.stream = -1;
     rec->opMode = OPMODE_NONE;
+#ifdef CONFIG_PARROT
+    rec->overs.clean = true;
+#endif
 
     pthread_attr_init(&attr);
 #ifdef _MIOSIX
@@ -2151,6 +2374,107 @@ static int requestSend(const char *path)
 
     return ret;
 }
+
+#ifdef CONFIG_PARROT
+static struct morseSend *makeMorse(const char *text, int *error)
+{
+    struct morseSend *m = calloc(1, sizeof(*m)
+                                        + (MORSE_PULSES
+                                           * sizeof(struct ook_pulse)));
+
+    *error = -ENOMEM;
+    if (m == NULL)
+        return NULL;
+    if (!cw_encode(text, strlen(text), MORSE_WPM, m->pulse, MORSE_PULSES,
+                   &m->count)
+        || (m->count == 0)) {
+        free(m);
+        *error = -EINVAL;
+        return NULL;
+    }
+
+    m->left = m->pulse[0].duration_us / US_PER_SAMPLE;
+    m->cosine = 1.0f;
+    return m;
+}
+
+int recorder_sendMorse(const char *text)
+{
+    int ret = 0;
+
+    if (rec == NULL)
+        return -ENODEV;
+    if ((rec->opMode != OPMODE_FM) || !modeSends(OPMODE_FM))
+        return -ENOTSUP;
+    if (state.txDisable || state.channel.rx_only)
+        return -EPERM;
+    if (txWanted())
+        return -EBUSY;
+
+    struct morseSend *m = makeMorse(text, &ret);
+    if (m == NULL)
+        return ret;
+
+    pthread_mutex_lock(&rec->mutex);
+    const bool taken = rec->manual || rec->memo || rec->sending
+                    || (rec->sendReq[0] != '\0') || (rec->morse != NULL)
+                    || (rec->send.file != NULL)
+                    || (rec->status.state == RECORDER_PLAYING);
+    if (taken == false) {
+        rec->morse = m;
+        rec->send.lastTake = getTick();
+        rec->status.state = RECORDER_SENDING;
+        rec->status.frames = 0;
+        rec->status.name[0] = '\0';
+        rec->sending = true;
+        changed();
+    }
+    pthread_mutex_unlock(&rec->mutex);
+
+    if (taken)
+        free(m);
+    return taken ? -EBUSY : 0;
+}
+
+void recorder_watchOvers(const uint32_t longest)
+{
+    if (rec == NULL)
+        return;
+
+    pthread_mutex_lock(&rec->mutex);
+    if (longest == 0) {
+        rec->overs.ready = false;
+        rec->overs.clean = rec->overs.clean || (rec->overs.longest != 0);
+    }
+    rec->overs.longest = longest;
+    pthread_mutex_unlock(&rec->mutex);
+}
+
+bool recorder_takeOver(struct recorderOver *over)
+{
+    if (rec == NULL)
+        return false;
+
+    pthread_mutex_lock(&rec->mutex);
+    const bool ready = rec->overs.ready;
+    if (ready)
+        *over = rec->overs.done;
+    rec->overs.ready = false;
+    pthread_mutex_unlock(&rec->mutex);
+
+    return ready;
+}
+
+void recorder_holdOver(void)
+{
+    if (rec == NULL)
+        return;
+
+    pthread_mutex_lock(&rec->mutex);
+    rec->overs.slot = (rec->overs.slot + 1U) % OVER_SLOTS;
+    pthread_mutex_unlock(&rec->mutex);
+}
+#endif
 
 int recorder_send(const char *path)
 {
@@ -2396,11 +2720,48 @@ static int fileBlock(int16_t *samples)
     return 0;
 }
 
+#ifdef CONFIG_PARROT
+/*
+ * The next 160 samples of the Morse text, -ENODATA after the last element.
+ */
+static int morseBlock(int16_t *samples)
+{
+    int ret = 0;
+
+    pthread_mutex_lock(&rec->mutex);
+    struct morseSend *m = rec->morse;
+    if (!rec->sending || (m == NULL) || (m->next == m->count))
+        ret = -ENODATA;
+    for (size_t i = 0; (ret == 0) && (i < REC_FRAME_SAMPLES); i++) {
+        while ((m->left == 0) && (m->next < m->count)) {
+            m->next++;
+            if (m->next < m->count)
+                m->left = m->pulse[m->next].duration_us / US_PER_SAMPLE;
+        }
+        const bool on = (m->next < m->count) && m->pulse[m->next].carrier_on;
+        const float cosine = m->cosine * MORSE_COS - m->sine * MORSE_SIN;
+        m->sine = m->sine * MORSE_COS + m->cosine * MORSE_SIN;
+        m->cosine = cosine;
+        samples[i] = on ? (int16_t)(m->sine * MORSE_LEVEL) : 0;
+        if (m->left > 0)
+            m->left--;
+    }
+    rec->send.lastTake = getTick();
+    pthread_mutex_unlock(&rec->mutex);
+
+    return ret;
+}
+#endif
+
 bool recorder_fmTxSamples(int16_t *samples, size_t count)
 {
     if ((rec == NULL) || (count != REC_FRAME_SAMPLES))
         return false;
 
+#ifdef CONFIG_PARROT
+    if (rec->morse != NULL)
+        return sendResult(morseBlock(samples)) == 0;
+#endif
     if (rec->pipe.ring == NULL)
         return sendResult(fileBlock(samples)) == 0;
 

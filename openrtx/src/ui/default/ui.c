@@ -47,6 +47,7 @@
  *      └─────────────────────────┘
  */
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -94,6 +95,8 @@
 #endif
 #ifdef CONFIG_SMS_HISTORY
 #include "core/msg_contacts.h"
+#include "core/gateway.h"
+#include "core/msg_crypt.h"
 #endif
 #ifdef CONFIG_CW
 #include "protocols/data/cw.h"
@@ -121,6 +124,9 @@
 #endif
 #ifdef CONFIG_NET_TOOLS
 #include "core/dmr_net.h"
+#ifdef CONFIG_NET_SERVICES
+#include "core/remote_status.h"
+#endif
 #endif
 #ifdef CONFIG_EVENT_LOG
 #include "core/eventlog.h"
@@ -4138,13 +4144,16 @@ static void _ui_sms_setMessengerText(const char *text, const size_t length)
 /*
  * Keep the message being sent in the history, flagged as sent.
  */
-static void _ui_sms_recordSent(const ui_state_t *ui_state)
+static void _ui_sms_recordSent(const ui_state_t *ui_state,
+                               const bool encrypted)
 {
     struct sms_history_entry sent;
 
     memset(&sent, 0, sizeof(sent));
     sent.transport = ui_state->sms_transport;
     sent.flags = SMS_HISTORY_SENT;
+    if (encrypted)
+        sent.flags |= SMS_HISTORY_ENCRYPTED;
     sent.text_length = (uint8_t)strlen(ui_state->new_sms_text);
     memcpy(sent.text, ui_state->new_sms_text, sent.text_length);
     strncpy(sent.source_call, state.settings.callsign,
@@ -4180,6 +4189,23 @@ static bool _ui_sms_badRecipient(ui_state_t *ui_state)
     return _ui_sms_notSent(ui_state, currentLanguage->msgCheckRecipient);
 }
 
+#ifdef CONFIG_MSG_CRYPT
+/*
+ * Why a message to a contact with a key is not sent.
+ */
+static const char *_ui_sms_cryptProblem(const int error)
+{
+    switch (error) {
+        case -ENOENT:
+            return "Key is missing";
+        case -EMSGSIZE:
+            return "32 letters at most";
+        default:
+            return "Cannot encrypt";
+    }
+}
+#endif
+
 /*
  * Send the message composed, or tell on the screen why it cannot be.
  *
@@ -4197,6 +4223,18 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
     }
     if (textLength > _ui_sms_textMax(ui_state->sms_transport))
         return _ui_sms_notSent(ui_state, currentLanguage->msgNotSent);
+
+    // What goes out: M17 and DMR messages can be encrypted
+    const char *text = ui_state->new_sms_text;
+#ifdef CONFIG_MSG_CRYPT
+    char frame[MSG_CRYPT_FRAME_MAX + 1];
+    const int crypt = msgCrypt_seal(ui_state->sms_transport,
+                                    ui_state->new_sms_target, text, frame);
+    if (crypt < 0)
+        return _ui_sms_notSent(ui_state, _ui_sms_cryptProblem(crypt));
+    if (crypt == MSG_CRYPT_SEALED)
+        text = frame;
+#endif
     state.smsReturnMode = state.channel.mode;
 
     uint32_t recipient = 0U;
@@ -4227,7 +4265,7 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
         state.dmrSmsDestination = recipient;
         state.dmrSmsFormat = sms_history_dmrFormat(ui_state->sms_transport);
         memset(state.dmrSmsText, 0, sizeof(state.dmrSmsText));
-        memcpy(state.dmrSmsText, ui_state->new_sms_text, textLength);
+        strncpy(state.dmrSmsText, text, sizeof(state.dmrSmsText) - 1U);
         state.smsTxRequest = SMS_TX_REQUEST_DMR;
 #endif
 #ifdef CONFIG_M17
@@ -4237,7 +4275,7 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
         strncpy(state.m17SmsDestination, ui_state->new_sms_target,
                 sizeof(state.m17SmsDestination) - 1U);
         memset(state.m17SmsText, 0, sizeof(state.m17SmsText));
-        memcpy(state.m17SmsText, ui_state->new_sms_text, textLength);
+        strncpy(state.m17SmsText, text, sizeof(state.m17SmsText) - 1U);
         state.channel.mode = OPMODE_M17;
         state.smsTxRequest = SMS_TX_REQUEST_M17;
     } else if (ui_state->sms_transport == SMS_TRANSPORT_MESH) {
@@ -4281,7 +4319,7 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
         return _ui_sms_notSent(ui_state, currentLanguage->msgNotSent);
     }
 
-    _ui_sms_recordSent(ui_state);
+    _ui_sms_recordSent(ui_state, text != ui_state->new_sms_text);
     _ui_msgClose(ui_state);
     state.txDisable = false;
     state.ui_screen = ui_state->last_main_state;
@@ -4847,7 +4885,11 @@ void ui_updateFSM(bool *sync_rtx)
 #endif
 #ifdef CONFIG_NET_TOOLS
     // Whatever the screen: pings of others may have to be answered
-    if (dmrNet_poll((uint32_t)getTick()) && !standby)
+    bool netChanged = dmrNet_poll((uint32_t)getTick());
+#ifdef CONFIG_NET_SERVICES
+    netChanged |= remoteStatus_poll((uint32_t)getTick());
+#endif
+    if (netChanged && !standby)
         redraw_needed = true;
 #endif
 #ifdef CONFIG_FIELD_TOOLS
@@ -5579,6 +5621,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #if defined(CONFIG_DMR) && defined(CONFIG_GPS)
                     else if (item == SMS_MENU_DMR_POSITION)
                         _ui_sms_sendPosition(&ui_state, sync_rtx);
+#endif
+#ifdef CONFIG_MSG_CRYPT
+                    else if (item == SMS_MENU_PRIVATE)
+                        _ui_msgPrivate(&ui_state);
 #endif
                     else if (item == SMS_MENU_PTT_TEXT)
                         state.settings.pttText =
@@ -8272,6 +8318,9 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 status.smsRxDestinationCall,
                 sizeof(received.destination_call) - 1U);
             _ui_sms_queue(&received);
+#ifdef CONFIG_PARROT
+            gateway_received(&received, (uint32_t)getTick());
+#endif
             lastSmsGeneration = status.smsRxGeneration;
         }
         _ui_msgDelivery(&status);
@@ -8444,6 +8493,9 @@ void ui_flushSmsHistory(void)
     for (size_t i = 0; i < SMS_PENDING; i++) {
         if (pendingSms[i] == NULL)
             continue;
+#ifdef CONFIG_MSG_CRYPT
+        msgCrypt_open(pendingSms[i]);
+#endif
         if (sms_history_default_append(pendingSms[i]) == 0)
             _ui_msgStored(pendingSms[i]);
         free(pendingSms[i]);

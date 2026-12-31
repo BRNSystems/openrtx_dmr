@@ -319,4 +319,13 @@ const settings_t default_settings =
     .rxMid = 0,
     .rxTreble = 0,
     .rxNotch = RX_NOTCH_OFF,
+    .parrot = RELAY_OFF,                   // Overs are not repeated
+    .parrotPause = PARROT_PAUSE_1S,        // A second after the over
+    .parrotId = true,                      // With the callsign in Morse
+    .gateway = RELAY_OFF,                  // Messages are not sent on
+    .gatewayChannel = 0,                   // On the frequency in use
+    .remoteStatus = REMOTE_STATUS_OFF,     // Other radios get no answer
+    .msgEncrypt = 0,                       // Forbidden on most amateur bands
+    .relayTime = SCRIPT_TX_30S,            // Relayed for half a minute at most
+    .relayShare = SCRIPT_TX_10_PERCENT,    // and 10 % of the time
 };

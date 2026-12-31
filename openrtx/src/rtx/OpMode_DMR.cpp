@@ -583,7 +583,8 @@ void OpMode_DMR::rxState(rtxStatus_t *const status)
     }
 
     const bool toUs = info.privateCall && (info.dstId == status->dmrOwnId);
-    const uint8_t rxFlags = REC_FLAG_RX | (toUs ? REC_FLAG_OWN : 0);
+    const uint8_t rxFlags = REC_FLAG_RX | (toUs ? REC_FLAG_OWN : 0)
+                          | (info.privateCall ? REC_FLAG_PRIVATE : 0);
 
     for (int i = 0; i < FRAMES_PER_UPDATE; i++) {
         if (dmr_popRxFrame(frame) < 0)

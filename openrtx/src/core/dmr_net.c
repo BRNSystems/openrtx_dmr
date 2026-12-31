@@ -9,6 +9,7 @@
 #include "core/converter.h"
 #include "core/net_air.h"
 #include "core/netbridge.h"
+#include "core/remote_status.h"
 #include "core/state.h"
 #include "protocols/data/dmr_icmp.h"
 #include "rtx/rtx.h"
@@ -63,10 +64,16 @@ static uint8_t quiet;       ///< Quiet looks in a row, under the mutex.
 #define SERVICES_WAIT() netAir_waiting()
 #define SERVICES_TAKE(pkt, now) netAir_takeTx(pkt, now)
 #define REPLY_ALLOWED(now) netAir_claim(now)
+#define REMOTE_TAKE(pkt, id, now) remoteStatus_takeTx(pkt, id, now)
+#define REMOTE_RX(pkt, id) remoteStatus_rx(pkt, id)
 #else
 #define SERVICES_WAIT() false
 #define SERVICES_TAKE(pkt, now) false
 #define REPLY_ALLOWED(now) true
+#define REMOTE_TAKE(pkt, id, now) false
+#define REMOTE_RX(pkt, id) \
+    do {                   \
+    } while (0)
 #endif
 
 uint32_t dmrNet_station(const char *text)
@@ -301,7 +308,7 @@ bool dmrNet_takeTx(struct dmrDataPacket *pkt, const uint32_t ownId,
         net->changed = true;
         taken = true;
     } else {
-        taken = SERVICES_TAKE(pkt, now);
+        taken = REMOTE_TAKE(pkt, ownId, now) || SERVICES_TAKE(pkt, now);
     }
     if (taken)
         quiet = 0;
@@ -413,4 +420,5 @@ void dmrNet_rx(const struct dmrDataPacket *pkt, const uint32_t ownId,
     else if (toUs && (net != NULL))
         refused(pkt, now);
     pthread_mutex_unlock(&mutex);
+    REMOTE_RX(pkt, ownId);
 }

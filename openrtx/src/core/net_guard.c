@@ -24,8 +24,8 @@
 #define FS_WRITE_PATH 5
 
 /// Directories with all below: the PIN and the network password, and the keys
-/// of the one-time codes (core/totp.h).
-static const char *const secretDirs[] = { "/sys", "/otp" };
+/// of the one-time codes (core/totp.h) and of the texts (core/msg_crypt.h).
+static const char *const secretDirs[] = { "/sys", "/otp", "/keys" };
 /// The same as text, its temporary file and its backup.
 static const char settingsFile[] = "/config/settings";
 

@@ -88,6 +88,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/mesh.c',
                'openrtx/src/core/base64.c',
                'openrtx/src/core/inet.c',
+               'openrtx/src/core/ip_packet.c',
                'openrtx/src/core/game_random.c',
                'openrtx/src/core/game_session.c',
                'openrtx/src/core/game_link.c',
@@ -228,6 +229,7 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_fixed.c',
                   'openrtx/src/ui/default/ui_converter.c',
                   'openrtx/src/ui/default/ui_missed.c',
+                  'openrtx/src/ui/default/ui_relay.c',
                   'openrtx/src/ui/default/ui_morse.c',
                   'openrtx/src/ui/default/ui_totp.c',
                   'openrtx/src/ui/default/ui_scripts.c',
@@ -397,6 +399,7 @@ stm32f405_src = ['platform/mcu/STM32F4xx/boot/startup.cpp',
                  'platform/mcu/STM32F4xx/drivers/USART3.cpp',
                  'platform/mcu/STM32F4xx/drivers/flash.c',
                  'platform/mcu/STM32F4xx/drivers/rng.c',
+                 'platform/mcu/STM32F4xx/drivers/uid.c',
                  'platform/mcu/STM32F4xx/drivers/rcc.c',
                  'platform/mcu/STM32F4xx/drivers/i2c_stm32.c',
                  'platform/drivers/ADC/adc_stm32f4.c',
@@ -522,6 +525,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'platform/drivers/GPS/gps_linux.c',
              'platform/mcu/x86_64/drivers/delays.c',
              'platform/mcu/x86_64/drivers/rng.cpp',
+             'platform/mcu/x86_64/drivers/uid.c',
              'platform/drivers/baseband/radio_linux.cpp',
              'platform/drivers/audio/audio_linux.c',
              'platform/drivers/audio/file_source.c',
@@ -569,6 +573,9 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/net_guard.c',
              'openrtx/src/core/net_services.c',
              'openrtx/src/core/net_air.c',
+             'openrtx/src/core/remote_status.c',
+             'openrtx/src/core/aes256.c',
+             'openrtx/src/core/msg_crypt.c',
              'openrtx/src/core/net_hostlink.c',
              'openrtx/src/core/net_auth.c',
              'openrtx/src/core/tcp.c',
@@ -629,6 +636,9 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/sun.c',
              'openrtx/src/core/missed_calls.c',
              'openrtx/src/core/morse_trainer.c',
+             'openrtx/src/core/gateway.c',
+             'openrtx/src/core/parrot.c',
+             'openrtx/src/core/relay_tx.c',
              'openrtx/src/core/sha1.c',
              'openrtx/src/core/totp.c',
              'openrtx/src/core/repeaters.c',
@@ -769,6 +779,9 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/net_guard.c',
                'openrtx/src/core/net_hostlink.c',
                'openrtx/src/core/net_air.c',
+               'openrtx/src/core/remote_status.c',
+               'openrtx/src/core/aes256.c',
+               'openrtx/src/core/msg_crypt.c',
                'openrtx/src/core/net_services.c',
                'openrtx/src/core/net_auth.c',
                'openrtx/src/core/tcp.c',
@@ -856,6 +869,9 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/sun.c',
                'openrtx/src/core/missed_calls.c',
                'openrtx/src/core/morse_trainer.c',
+               'openrtx/src/core/gateway.c',
+               'openrtx/src/core/parrot.c',
+               'openrtx/src/core/relay_tx.c',
                'openrtx/src/core/sha1.c',
                'openrtx/src/core/totp.c',
                'openrtx/src/core/repeaters.c',
@@ -2064,6 +2080,34 @@ missed_calls_test = executable('missed_calls_test',
                                sources : unit_test_src + ['tests/unit/missed_calls.cpp'],
                                kwargs  : unit_test_opts)
 
+# What relays by itself, with the radio of tests/unit/relay_radio.hpp and DMR
+relay_test_src = ['openrtx/src/core/relay_tx.c',
+                  'openrtx/src/core/script_guard.c',
+                  'openrtx/src/core/settings_default.c',
+                  'openrtx/src/core/settings_table.c',
+                  'tests/unit/relay_radio.cpp']
+relay_test_opts = own_test_opts + {
+  'c_args'             : linux_c_args + ['-DCONFIG_DMR'],
+  'cpp_args'           : linux_cpp_args + ['-DCONFIG_DMR']}
+
+parrot_test = executable('parrot_test',
+                         sources : relay_test_src + ['openrtx/src/core/parrot.c',
+                                                     'tests/unit/parrot.cpp'],
+                         kwargs  : relay_test_opts)
+
+gateway_test = executable('gateway_test',
+                          sources : relay_test_src + ['openrtx/src/core/gateway.c',
+                                                      'openrtx/src/core/msg_contacts.c',
+                                                      'openrtx/src/core/text_file.c',
+                                                      'openrtx/src/core/csv.c',
+                                                      'openrtx/src/protocols/data/sms_history.c',
+                                                      'tests/unit/gateway.cpp'],
+                          kwargs  : relay_test_opts)
+
+recorder_over_test = executable('recorder_over_test',
+                                sources : unit_test_src + ['tests/unit/recorder_over.cpp'],
+                                kwargs  : unit_test_opts)
+
 morse_trainer_test = executable('morse_trainer_test',
                                 sources : unit_test_src + ['tests/unit/morse_trainer.cpp'],
                                 kwargs  : unit_test_opts)
@@ -2345,6 +2389,24 @@ netbridge_test = executable('netbridge_test',
                                        'tests/unit/netbridge.cpp'],
                             kwargs  : own_test_opts)
 
+aes256_test = executable('aes256_test',
+                         sources : ['openrtx/src/core/aes256.c',
+                                    'openrtx/src/core/sha256.c',
+                                    'tests/unit/aes256.cpp'],
+                         kwargs  : own_test_opts)
+
+msg_crypt_test = executable('msg_crypt_test',
+                            sources : ['openrtx/src/core/aes256.c',
+                                       'openrtx/src/core/base64.c',
+                                       'openrtx/src/core/csv.c',
+                                       'openrtx/src/core/msg_contacts.c',
+                                       'openrtx/src/core/msg_crypt.c',
+                                       'openrtx/src/core/sha256.c',
+                                       'openrtx/src/core/text_file.c',
+                                       'openrtx/src/protocols/data/sms_history.c',
+                                       'tests/unit/msg_crypt.cpp'],
+                            kwargs  : own_test_opts)
+
 sha256_test = executable('sha256_test',
                          sources : ['openrtx/src/core/sha256.c',
                                     'tests/unit/sha256.cpp'],
@@ -2420,6 +2482,10 @@ air_link_args = ['-Wl,--wrap=rtx_isTransmitting',
 net_air_test = executable('net_air_test',
                           sources : unit_test_src + ['tests/unit/net_air.cpp'],
                           kwargs  : unit_test_opts + {'link_args' : linux_l_args + air_link_args})
+
+remote_status_test = executable('remote_status_test',
+                                sources : unit_test_src + ['tests/unit/remote_status.cpp'],
+                                kwargs  : unit_test_opts + {'link_args' : linux_l_args + air_link_args})
 
 dmr_net_test = executable('dmr_net_test',
                           sources : unit_test_src + ['tests/unit/dmr_net.cpp'],
@@ -2853,6 +2919,9 @@ test('Sun and Locator Test', sun_locator_test)
 test('Position Test', position_test)
 test('Missed Calls Test', missed_calls_test)
 test('Morse Trainer Test', morse_trainer_test)
+test('Parrot Test', parrot_test)
+test('Text Gateway Test', gateway_test)
+test('Recorder Overs Test', recorder_over_test)
 test('One-Time Codes Test', totp_test)
 test('Repeaters Test', repeaters_test)
 test('Messenger Contacts Test', msg_contacts_test)
@@ -2888,10 +2957,13 @@ test('Web Server Test', http_server_test)
 test('HTTP Parts Test', http_test)
 test('Network Services Test', net_services_test)
 test('Network Services By Radio Test', net_air_test)
+test('Remote Status Test', remote_status_test)
 test('Network Guard Test', net_guard_test)
 test('Network Password Test', net_auth_test)
 test('TCP Server Test', tcp_test)
 test('SHA-256 Test', sha256_test)
+test('AES-256 Test', aes256_test)
+test('Message Encryption Test', msg_crypt_test)
 test('M17 fast packet frames', m17_fast_test)
 test('M17 confirmed packets', m17_arq_test)
 test('M17 packets confirmed together', m17_bundle_test)

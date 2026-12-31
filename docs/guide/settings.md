@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 288 settings in use.
+There are 297 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -54,6 +54,9 @@ There are 288 settings in use.
 - [Tools > More tools > Settings](#tools--more-tools--settings)
 - [Settings > System Fusion](#settings--system-fusion)
 - [Settings > OOK Remotes](#settings--ook-remotes)
+- [Tools > More tools > Relay](#tools--more-tools--relay)
+- [Tools > Status by radio](#tools--status-by-radio)
+- [Messages > Settings](#messages--settings)
 - [Set elsewhere](#set-elsewhere)
 - [Unused](#unused)
 
@@ -446,6 +449,30 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 |---|---|---|---|---|---|
 | Receive | `ook_rx` | ook | 0 = Off<br>1 = On | 1 = On | The mode OOK also receives remotes and lists them. |
 | RX level | `ook_rx_level` | ook | 0 to 9 | 4 | How much noise the OOK receiver takes with a signal: 0 is the least, 9 the longest reach. |
+
+## Tools > More tools > Relay
+
+| Entry | Key | Section | Values | Default | Meaning |
+|---|---|---|---|---|---|
+| Repeat voice | `parrot` | radio | 0 = Off<br>1 = Until off<br>2 = Always | 0 = Off | Each over received is recorded and sent again when the channel is quiet. With Until off this ends with the power. It transmits by itself. |
+| Wait | `parrot_pause` | radio | 0 = 0.5 s<br>1 = 1 s<br>2 = 2 s<br>3 = 5 s | 1 = 1 s | Time from the end of an over until it is sent again. |
+| CW ID | `parrot_id` | radio | 0 = Off<br>1 = On | 1 = On | In FM, send the callsign in CW after the first over sent again, then every 10 minutes. |
+| Longest TX | `relay_time` | radio | 0 = 5 s<br>1 = 10 s<br>2 = 30 s<br>3 = 1 min<br>4 = 2 min<br>5 = 3 min | 2 = 30 s | When a transmission is ended that sends again what was received. |
+| Share of time | `relay_share` | radio | 0 = 1 %<br>1 = 5 %<br>2 = 10 %<br>3 = 25 %<br>4 = 50 % | 2 = 10 % | How much of the time the radio may send again what it received. It is counted over five minutes. |
+| Repeat text | `gateway` | radio | 0 = Off<br>1 = Until off<br>2 = Always | 0 = Off | Each message received is sent again in another mode, to the contact with the name Relay. The radio changes the mode for it. It transmits by itself. |
+| Text channel | `gateway_channel` | radio | 0 to 9999 | 0 | Number of the memory channel the messages are sent again on. 0 is the frequency in use. DMR needs a channel. |
+
+## Tools > Status by radio
+
+| Entry | Key | Section | Values | Default | Meaning |
+|---|---|---|---|---|---|
+| Answer | `remote_status` | radio | 0 = Off<br>1 = Status<br>2 = All | 0 = Off | The answer to another radio that asks over DMR or M17 data. Status: the mode and the time. All: also battery and position, to who knows the network password. The radio then transmits by itself, and everyone hears the position. |
+
+## Messages > Settings
+
+| Entry | Key | Section | Values | Default | Meaning |
+|---|---|---|---|---|---|
+| Private text | `msg_encrypt` | radio | 0 = Off<br>1 = On | 0 = Off | Text over M17 and DMR to a contact with a key is sent so that only who has the key can read it, or not at all. Off: all in clear. Warning: by law amateurs may almost never do this. |
 
 ## Set elsewhere
 

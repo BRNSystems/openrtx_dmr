@@ -8,14 +8,17 @@
 #include "core/cps.h"
 #include "core/dmr_net.h"
 #include "core/inet.h"
+#include "core/ip_packet.h"
 #include "core/memory_profiling.h"
 #include "core/msg_contacts.h"
 #include "core/net_hostlink.h"
 #include "core/net_services.h"
 #include "core/netbridge.h"
 #include "core/netcard.h"
+#include "core/remote_status.h"
 #include "core/script_guard.h"
 #include "core/state.h"
+#include "core/utils.h"
 #include "interfaces/cps_io.h"
 #include "interfaces/platform.h"
 #include "protocols/data/sms_history.h"
@@ -34,31 +37,9 @@
 #define FREE_HEAP_MIN 12288    ///< Needed to start: most stays for the mode.
 #define STATION_MAX 0xFFFFFF
 
-#define IP_HEADER 20
-#define IP_VERSION_IHL 0x45 ///< Version 4, header without options.
-#define IP_TTL 64
-#define IP_FRAGMENT_MASK 0x3FFF ///< More fragments, and the offset.
-#define UDP_HEADER 8
 #define ICMP_HEADER 8
 #define ICMP_QUOTED 8 ///< Bytes of a refused packet after its header.
 #define ICMP_UNREACHABLE 3
-
-/// RFC 791, 3.1.
-enum ipOffset {
-    IP_LENGTH = 2,
-    IP_FRAGMENT = 6,
-    IP_TTL_AT = 8,
-    IP_PROTO = 9,
-    IP_CHECKSUM = 10,
-    IP_SRC = 12,
-    IP_DST = 16,
-};
-
-enum ipProtocol {
-    PROTO_ICMP = 1,
-    PROTO_TCP = 6,
-    PROTO_UDP = 17,
-};
 
 /// Codes of ICMP_UNREACHABLE, RFC 792.
 enum refusal {
@@ -89,6 +70,7 @@ struct netAir {
     bool isKnown; ///< knownId is in the contacts.
     bool started; ///< The transmission of the packet taken was seen.
     bool moved;   ///< Heard on another channel: start afresh.
+    struct remoteServer remote;
     struct dmrDataPacket rx[RX_PACKETS];
     struct dmrDataPacket out;
 };
@@ -96,28 +78,6 @@ struct netAir {
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 static struct scriptAirtime airtime; ///< Under the mutex. Outlives air.
 static struct netAir *air; ///< Under the mutex; the host link thread frees it.
-
-static uint16_t get16(const uint8_t *p)
-{
-    return (p[0] << 8) | p[1];
-}
-
-static uint32_t get32(const uint8_t *p)
-{
-    return ((uint32_t)get16(p) << 16) | get16(p + 2);
-}
-
-static void put16(uint8_t *p, const uint16_t value)
-{
-    p[0] = value >> 8;
-    p[1] = value & 0xFF;
-}
-
-static void put32(uint8_t *p, const uint32_t value)
-{
-    put16(p, value >> 16);
-    put16(p + 2, value & UINT16_MAX);
-}
 
 /*
  * Time on the air
@@ -239,12 +199,21 @@ bool netAir_takeTx(struct dmrDataPacket *pkt, const uint32_t now)
  * off, and out is ours while it is free: no lock for either.
  */
 
+/*
+ * The services of core/net_services.h; without them only the remote status.
+ */
+static bool servicesOn(void)
+{
+    return (state.settings.netAir != 0)
+        && (state.settings.netServices != NET_SERVICES_OFF);
+}
+
 static bool isWanted(void)
 {
     const uint32_t id = state.settings.dmr_id;
 
-    return (state.settings.netAir != 0)
-        && (state.settings.netServices != NET_SERVICES_OFF)
+    return (servicesOn()
+            || (state.settings.remoteStatus != REMOTE_STATUS_OFF))
         && (netbridge_active() == false) && rtx_carriesIp(state.channel.mode)
         && (id != 0) && (id <= STATION_MAX);
 }
@@ -326,32 +295,11 @@ static bool isKnown(const uint32_t id, const uint32_t now)
 }
 
 /*
- * Complete the packet in out, whose payload is in place, and let it wait for
- * the channel.
+ * Let the packet in out wait for the channel.
  */
-static void sendIp(const uint32_t dst, const uint8_t protocol, const size_t len,
-                   const uint32_t now)
+static void queueOut(const uint32_t now)
 {
-    struct dmrDataPacket *pkt = &air->out;
-    uint8_t *ip = pkt->data;
-
-    pkt->src = state.settings.dmr_id;
-    pkt->dst = dst & STATION_MAX;
-    pkt->len = IP_HEADER + len;
-    pkt->sap = DMR_SAP_IP;
-    pkt->group = false;
-    pkt->format = DMR_DATA_UNCONFIRMED;
-    pkt->rate = DMR_DATA_RATE12;
-    pkt->reply = true;
-
-    memset(ip, 0x00, IP_HEADER);
-    ip[0] = IP_VERSION_IHL;
-    put16(ip + IP_LENGTH, pkt->len);
-    ip[IP_TTL_AT] = IP_TTL;
-    ip[IP_PROTO] = protocol;
-    put32(ip + IP_SRC, NETCARD_IP(pkt->src));
-    put32(ip + IP_DST, dst);
-    put16(ip + IP_CHECKSUM, inet_checksum(ip, IP_HEADER));
+    air->out.reply = true;
 
     pthread_mutex_lock(&mutex);
     air->txAt = now;
@@ -360,26 +308,14 @@ static void sendIp(const uint32_t dst, const uint8_t protocol, const size_t len,
 }
 
 /*
- * Length of an IP packet to this radio from the station that sent it, whole
- * and in one piece, else 0. A gateway that speaks for others is not known.
+ * Complete the packet in out, whose payload is in place, and let it wait for
+ * the channel.
  */
-static size_t checkIp(const struct dmrDataPacket *pkt)
+static void sendIp(const uint32_t dst, const uint8_t protocol, const size_t len,
+                   const uint32_t now)
 {
-    const uint8_t *ip = pkt->data;
-
-    if ((pkt->len < IP_HEADER) || (ip[0] != IP_VERSION_IHL)
-        || (inet_checksum(ip, IP_HEADER) != 0))
-        return 0;
-
-    // Padding may follow the packet
-    const size_t len = get16(ip + IP_LENGTH);
-    if ((len < IP_HEADER) || (len > pkt->len)
-        || ((get16(ip + IP_FRAGMENT) & IP_FRAGMENT_MASK) != 0)
-        || (get32(ip + IP_SRC) != NETCARD_IP(pkt->src))
-        || (get32(ip + IP_DST) != NETCARD_IP(state.settings.dmr_id)))
-        return 0;
-
-    return len;
+    ipPacket_finish(&air->out, state.settings.dmr_id, dst, protocol, len);
+    queueOut(now);
 }
 
 /*
@@ -388,10 +324,10 @@ static size_t checkIp(const struct dmrDataPacket *pkt)
 static void refuse(const uint8_t *ip, const size_t len, const uint8_t code,
                    const uint32_t now)
 {
-    uint8_t *icmp = air->out.data + IP_HEADER;
+    uint8_t *icmp = air->out.data + IP_PACKET_HEADER;
     const bool soon = (air->errorAt != 0)
                    && ((now - air->errorAt) < ERROR_INTERVAL_MS);
-    size_t quoted = IP_HEADER + ICMP_QUOTED;
+    size_t quoted = IP_PACKET_HEADER + ICMP_QUOTED;
 
     if ((state.settings.netAirErrors == 0) || soon)
         return;
@@ -403,69 +339,44 @@ static void refuse(const uint8_t *ip, const size_t len, const uint8_t code,
     icmp[0] = ICMP_UNREACHABLE;
     icmp[1] = code;
     memcpy(icmp + ICMP_HEADER, ip, quoted);
-    put16(icmp + 2, inet_checksum(icmp, ICMP_HEADER + quoted));
-    sendIp(get32(ip + IP_SRC), PROTO_ICMP, ICMP_HEADER + quoted, now);
+    putBe16(icmp + 2, inet_checksum(icmp, ICMP_HEADER + quoted));
+    sendIp(getBe32(ip + IP_PACKET_SRC), IP_PROTO_ICMP, ICMP_HEADER + quoted,
+           now);
 }
 
-/*
- * Checksum of a UDP datagram with the addresses, RFC 768; 0 if it is right.
- */
-static uint16_t udpChecksum(const uint32_t ipA, const uint32_t ipB,
-                            const uint8_t *udp, const size_t len)
-{
-    uint8_t pseudo[12] = { 0 };
-
-    put32(pseudo, ipA);
-    put32(pseudo + 4, ipB);
-    pseudo[9] = PROTO_UDP;
-    put16(pseudo + 10, len);
-    return inet_fold(inet_sum(inet_sum(0, pseudo, sizeof(pseudo)), udp, len));
-}
-
-/*
- * Complete a UDP datagram in out, whose payload is in place.
- */
 static void sendUdp(const uint32_t dst, const uint16_t dstPort,
                     const uint16_t srcPort, const size_t len,
                     const uint32_t now)
 {
-    uint8_t *udp = air->out.data + IP_HEADER;
-    const size_t total = UDP_HEADER + len;
-
-    put16(udp, srcPort);
-    put16(udp + 2, dstPort);
-    put16(udp + 4, total);
-    put16(udp + 6, 0);
-    const uint16_t sum = udpChecksum(NETCARD_IP(state.settings.dmr_id), dst,
-                                     udp, total);
-    put16(udp + 6, (sum != 0) ? sum : UINT16_MAX);
-    sendIp(dst, PROTO_UDP, total, now);
+    ipPacket_finishUdp(&air->out, state.settings.dmr_id, dst, dstPort, srcPort,
+                       len);
+    queueOut(now);
 }
 
 static void handleUdp(const uint8_t *ip, const size_t size, const uint32_t now)
 {
-    const uint8_t *udp = ip + IP_HEADER;
-    uint8_t *out = air->out.data + IP_HEADER + UDP_HEADER;
-    const uint32_t src = get32(ip + IP_SRC);
-    const uint32_t own = get32(ip + IP_DST);
+    const uint8_t *udp = ip + IP_PACKET_HEADER;
+    uint8_t *out = air->out.data + IP_PACKET_HEADER + IP_PACKET_UDP_HEADER;
+    const uint32_t src = getBe32(ip + IP_PACKET_SRC);
+    const uint8_t *data;
+    const int len = ipPacket_udp(ip, size, &data);
 
-    if (size < (IP_HEADER + UDP_HEADER))
-        return;
-    const size_t len = get16(udp + 4);
-    if ((len < UDP_HEADER) || (len > (size - IP_HEADER))
-        || ((get16(udp + 6) != 0) && (udpChecksum(src, own, udp, len) != 0)))
+    if (len < 0)
         return;
 
-    const struct netHostlinkPeer from = { .ip = src, .port = get16(udp) };
-    const uint16_t port = get16(udp + 2);
-    const uint8_t *data = udp + UDP_HEADER;
+    const struct netHostlinkPeer from = { .ip = src, .port = getBe16(udp) };
+    const uint16_t port = getBe16(udp + 2);
     int answer;
 
-    if ((port == NETCARD_HOSTLINK_PORT) && netHostlink_active(true))
-        answer = netHostlink_input(&from, data, len - UDP_HEADER, now, out);
+    if ((port == REMOTE_STATUS_PORT)
+        && (state.settings.remoteStatus != REMOTE_STATUS_OFF))
+        answer = remoteStatus_serve(&air->remote, data, len, now, out);
+    else if (servicesOn() == false)
+        return;
+    else if ((port == NETCARD_HOSTLINK_PORT) && netHostlink_active(true))
+        answer = netHostlink_input(&from, data, len, now, out);
     else
-        answer = netServices_udp(NET_LINK_AIR, from.port, port, data,
-                                 len - UDP_HEADER, out);
+        answer = netServices_udp(NET_LINK_AIR, from.port, port, data, len, out);
     if (answer < 0)
         refuse(ip, size, NO_PORT, now);
     else if (answer > 0)
@@ -474,12 +385,13 @@ static void handleUdp(const uint8_t *ip, const size_t size, const uint32_t now)
 
 static void handleTcp(const uint8_t *ip, const size_t len, const uint32_t now)
 {
-    const uint32_t src = get32(ip + IP_SRC);
-    const size_t reset = netServices_tcp(src, ip + IP_HEADER, len - IP_HEADER,
-                                         now, air->out.data + IP_HEADER);
+    const uint32_t src = getBe32(ip + IP_PACKET_SRC);
+    const size_t reset = netServices_tcp(src, ip + IP_PACKET_HEADER,
+                                         len - IP_PACKET_HEADER, now,
+                                         air->out.data + IP_PACKET_HEADER);
 
     if ((reset != 0) && (state.settings.netAirErrors != 0))
-        sendIp(src, PROTO_TCP, reset, now);
+        sendIp(src, IP_PROTO_TCP, reset, now);
 }
 
 /*
@@ -488,19 +400,21 @@ static void handleTcp(const uint8_t *ip, const size_t len, const uint32_t now)
 static void handle(const struct dmrDataPacket *pkt, const uint32_t now)
 {
     const uint8_t *ip = pkt->data;
-    const size_t len = checkIp(pkt);
+    const size_t len = ipPacket_length(pkt, state.settings.dmr_id);
 
     if ((len == 0) || (isKnown(pkt->src, now) == false))
         return;
+    if ((servicesOn() == false) && (ip[IP_PACKET_PROTO] != IP_PROTO_UDP))
+        return;
 
-    switch (ip[IP_PROTO]) {
-        case PROTO_TCP:
+    switch (ip[IP_PACKET_PROTO]) {
+        case IP_PROTO_TCP:
             handleTcp(ip, len, now);
             break;
-        case PROTO_UDP:
+        case IP_PROTO_UDP:
             handleUdp(ip, len, now);
             break;
-        case PROTO_ICMP:
+        case IP_PROTO_ICMP:
             break;
         default:
             refuse(ip, len, NO_PROTOCOL, now);
@@ -534,7 +448,8 @@ static void endTx(const uint32_t now)
  */
 static void runHostlink(void)
 {
-    const bool wanted = (air != NULL) && (state.settings.netAirHostlink != 0)
+    const bool wanted = (air != NULL) && servicesOn()
+                     && (state.settings.netAirHostlink != 0)
                      && (state.settings.netPassword[0] != '\0');
 
     if (wanted == netHostlink_active(true))
@@ -563,17 +478,17 @@ static void serve(const uint32_t now)
     struct netHostlinkPeer to = { 0 };
     size_t len = 0;
     if (netHostlink_active(true))
-        len = netHostlink_output(now, air->out.data + IP_HEADER + UDP_HEADER,
-                                 &to);
+        len = netHostlink_output(
+            now, air->out.data + IP_PACKET_HEADER + IP_PACKET_UDP_HEADER, &to);
     if (len != 0) {
         sendUdp(to.ip, to.port, NETCARD_HOSTLINK_PORT, len, now);
         return;
     }
 
     uint32_t dst;
-    len = netServices_poll(now, air->out.data + IP_HEADER, &dst);
+    len = netServices_poll(now, air->out.data + IP_PACKET_HEADER, &dst);
     if (len != 0)
-        sendIp(dst, PROTO_TCP, len, now);
+        sendIp(dst, IP_PROTO_TCP, len, now);
 }
 
 uint8_t netAir_run(const uint32_t now)
@@ -597,5 +512,5 @@ uint8_t netAir_run(const uint32_t now)
 
     runHostlink();
     serve(now);
-    return NET_LINK_AIR;
+    return servicesOn() ? NET_LINK_AIR : other;
 }

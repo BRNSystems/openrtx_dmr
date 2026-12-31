@@ -58,6 +58,9 @@ static const char *const menuNames[] = { "Calculator", "Ciphers",
                                          "Diagnostics",
 #ifdef CONFIG_NET_TOOLS
                                          "Ping", "Packets heard",
+#ifdef CONFIG_NET_SERVICES
+                                         "Status by radio",
+#endif
 #endif
 #ifdef CONFIG_FIELD_TOOLS
                                          "More tools",
@@ -79,6 +82,9 @@ enum toolsMenu {
 #ifdef CONFIG_NET_TOOLS
     MENU_PING,
     MENU_HEARD,
+#ifdef CONFIG_NET_SERVICES
+    MENU_REMOTE,
+#endif
 #endif
 #ifdef CONFIG_FIELD_TOOLS
     MENU_FIELD,
@@ -100,6 +106,7 @@ enum toolsView {
     VIEW_DIAG,
     VIEW_PING,
     VIEW_HEARD,
+    VIEW_REMOTE,
     VIEW_SCRIPTS,
     VIEW_DMR_CALL,
     VIEW_FIELD,
@@ -314,6 +321,12 @@ static bool menuKey(const kbd_msg_t msg)
             if (_ui_netToolsEnter() == 0)
                 tl->view = (tl->menu == MENU_PING) ? VIEW_PING : VIEW_HEARD;
             break;
+#ifdef CONFIG_NET_SERVICES
+        case MENU_REMOTE:
+            if (_ui_netToolsEnter() == 0)
+                tl->view = VIEW_REMOTE;
+            break;
+#endif
 #endif
 #ifdef CONFIG_FIELD_TOOLS
         case MENU_FIELD:
@@ -670,6 +683,14 @@ bool _ui_toolsKey(const kbd_msg_t msg, bool *sync_rtx)
             _ui_netToolsExit();
             tl->view = VIEW_MENU;
             break;
+#ifdef CONFIG_NET_SERVICES
+        case VIEW_REMOTE:
+            if (_ui_remoteKey(msg))
+                break;
+            _ui_netToolsExit();
+            tl->view = VIEW_MENU;
+            break;
+#endif
 #endif
 #ifdef CONFIG_FIELD_TOOLS
         case VIEW_FIELD:
@@ -955,6 +976,11 @@ void _ui_drawTools(void)
         case VIEW_HEARD:
             _ui_drawHeard();
             break;
+#ifdef CONFIG_NET_SERVICES
+        case VIEW_REMOTE:
+            _ui_drawRemote();
+            break;
+#endif
 #endif
 #ifdef CONFIG_FIELD_TOOLS
         case VIEW_FIELD:

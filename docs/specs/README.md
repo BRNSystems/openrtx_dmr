@@ -82,6 +82,8 @@ right.
 | [rx-filter.md](rx-filter.md) | equalizer and tone notch for received audio | 11b |
 | [rigctld.md](rigctld.md) | control from programs that use rigctld | 11b |
 | [mesh-messaging.md](mesh-messaging.md) | mesh texts over M17 | later |
+| [message-encryption.md](message-encryption.md) | AES-256 for texts over M17 and DMR | plan 10c |
+| [remote-status.md](remote-status.md) | mode, battery and position of an own radio | plan 10c |
 | [file-transfer.md](file-transfer.md) | files and zones between radios | plan 6 |
 | [ip-over-dmr.md](ip-over-dmr.md) | IP over DMR, tun, USB Network | plan 6b |
 | [ip-over-m17.md](ip-over-m17.md) | IP over M17, confirmed packets | after 6b |
@@ -114,6 +116,8 @@ right.
 | [config-files.md](config-files.md) | settings.ini, CSV codeplug | later |
 | [settings-candidates.md](settings-candidates.md) | choices made into settings | later |
 | [voice-recorder.md](voice-recorder.md) | recorder | later |
+| [gateway.md](gateway.md) | text gateway between the modes | plan 10c |
+| [parrot.md](parrot.md) | parrot repeater, overs sent again | plan 10c |
 | [audio-formats.md](audio-formats.md) | WAV formats | later |
 | [audio-rate.md](audio-rate.md) | 8 or 16 kHz | later |
 | [voice-data.md](voice-data.md) | voice prompts on the volume | later |

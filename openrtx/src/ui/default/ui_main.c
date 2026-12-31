@@ -190,6 +190,16 @@ void _ui_drawMainTop(ui_state_t * ui_state)
                   ui_scanOnPriority() ? "SCAN P" : "SCAN");
     }
 #endif
+#ifdef CONFIG_PARROT
+    const char *relay = _ui_relayMark();
+    if ((relay != NULL) && !ui_scanRunning()) {
+        point_t relayPos = { layout.top_pos.x, layout.top_pos.y - 2 };
+        if (ui_state->input_locked == true)
+            relayPos.x += layout.top_h;
+        gfx_print(relayPos, FONT_SIZE_6PT, TEXT_ALIGN_LEFT,
+                  theme_color(THEME_WARNING), "%s", relay);
+    }
+#endif
 }
 
 void _ui_drawBankChannel()

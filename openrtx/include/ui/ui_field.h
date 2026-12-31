@@ -100,6 +100,17 @@ extern const struct fieldTool ui_converterTool;
 extern const struct fieldTool ui_morseTool;
 #endif
 
+#ifdef CONFIG_PARROT
+extern const struct fieldTool ui_relayTool;
+
+/**
+ * Text of the top bar of the main screen while the radio relays by itself.
+ *
+ * @return the text, or NULL.
+ */
+const char *_ui_relayMark(void);
+#endif
+
 #ifdef CONFIG_TOTP
 extern const struct fieldTool ui_totpTool;
 #endif

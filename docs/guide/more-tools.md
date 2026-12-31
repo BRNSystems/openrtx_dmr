@@ -11,6 +11,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 **Menu > Tools > More tools**: tools for use outdoors. Their settings are in
 **More tools > Settings**; Enter changes one.
 
+The settings of **Relay** are in Relay itself.
+
 They were tested by programs and in the emulator, not yet on a radio.
 
 ## Satellites
@@ -173,3 +175,48 @@ the account, Enter.
 
 The time must be right to about 30 seconds. "GPS time" is good. With "Time of the
 radio" in red check the clock if a code is refused.
+
+## Relay
+
+The radio sends again, by itself, what it received. All of it is off until you
+turn it on, and PARROT stands in the top bar of the main screen while it works.
+**You are responsible for what it transmits**: in many countries an unattended
+repeater needs a licence of its own.
+
+**Repeat voice** is a parrot repeater. Each over is recorded, and sent once when
+the channel is free: put the radio on a hill, and two stations that do not hear
+each other can talk. It works in FM, DMR and M17. The channel is the one the
+radio is on; stay on the main screen, without scan and dual watch.
+
+- **Until off** ends with the power; **Always** works again after the next
+  power-on.
+- **Wait** is the time from the over to its repetition. A second station may
+  speak meanwhile: then only the newer over is repeated.
+- **Longest TX** also cuts what is recorded. **Share of time** is counted over
+  five minutes: what does not fit any more is not repeated.
+- **CW ID** sends the callsign (Settings > M17 > Callsign) in Morse, in FM only.
+- Overs under a second and private calls are not repeated. In DMR the over goes
+  to the talkgroup it came from only when PTT would call that one too: set the
+  Reply time in Settings > DMR, or the talkgroup as the contact of the channel.
+- Two parrots on one channel recognize each other by the length of the overs. In
+  FM this means that an over exactly as long as the one before is left out.
+- The PTT works as always and ends a repetition.
+
+**Repeat text** is a gateway for messages. What the radio receives in the mode
+it is on goes out again in another mode, for example from a pager transmitter to
+M17.
+
+1. In Messages > Contacts, add a contact with the name **Relay**, the mode the
+   messages are to go to, and the address (a callsign, a DMR ID or a RIC). With
+   a second one of the same name in the mode you listen in, it works in both
+   directions.
+2. Set **Text channel** to 0 to send on the same frequency, or to the number of
+   a memory channel. DMR always needs a DMR channel here. Type the digits; `#`
+   clears it.
+3. Turn **Repeat text** on. GATE stands in the top bar.
+
+The radio has one receiver: it changes the mode, waits for a quiet moment,
+sends, and comes back. A message that arrives in these seconds is lost. The text
+begins with `>` and the address of the sender; such a text is never sent on by
+another radio, so gateways do not play ping-pong. The same text within ten
+minutes is sent on once. Pagers take 40 characters: longer messages are cut.

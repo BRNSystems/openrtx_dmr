@@ -36,6 +36,7 @@ TEST_CASE("Files with passwords are not for the network", "[net_guard]")
 
     for (const char *path :
          { "/sys", "/sys/", "/sys/settings.bin", "/otp", "/otp/keys.txt",
+           "/keys", "/keys/", "/keys/messages.csv", "/keys/state.csv",
            "/www/../otp/keys.txt", "/config/settings.ini",
            "/config/settings.ini.bak", "/config/settings.tmp",
            "//sys/settings.bin", "/www/../sys/settings.bin", "/./sys", "/a//b",

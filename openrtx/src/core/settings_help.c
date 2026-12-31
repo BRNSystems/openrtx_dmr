@@ -28,6 +28,7 @@
 #define PALETTE_NAMES                                               \
     "Black|White|Grey|Charcoal|Light grey|Red|Dark red|Green|Lime|" \
     "Dark green|Blue|Navy|Yellow|Amber|Orange|Cyan|Magenta|Pink"
+#define RL "Tools > More tools > Relay > "
 #define MT "Tools > More tools > Settings > "
 #define D "Settings > Display > "
 #define G "Settings > GPS > "
@@ -1421,6 +1422,52 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                "How much noise the OOK receiver takes with a "
                                "signal: 0 is the least, 9 the longest reach.",
                                NULL),
+    [SETTING_PARROT] = H(RL "Repeat voice",
+                         "Each over received is recorded and sent again when "
+                         "the channel is quiet. With Until off this ends with "
+                         "the power. It transmits by itself.",
+                         "Off|Until off|Always"),
+    [SETTING_PARROT_PAUSE] = H(RL "Wait",
+                               "Time from the end of an over until it is "
+                               "sent again.",
+                               "0.5 s|1 s|2 s|5 s"),
+    [SETTING_PARROT_ID] = H(RL "CW ID",
+                            "In FM, send the callsign in CW after the first "
+                            "over sent again, then every 10 minutes.",
+                            OFF_ON),
+    [SETTING_RELAY_TIME] = H(RL "Longest TX",
+                             "When a transmission is ended that sends again "
+                             "what was received.",
+                             "5 s|10 s|30 s|1 min|2 min|3 min"),
+    [SETTING_RELAY_SHARE] = H(RL "Share of time",
+                              "How much of the time the radio may send again "
+                              "what it received. It is counted over five "
+                              "minutes.",
+                              "1 %|5 %|10 %|25 %|50 %"),
+    [SETTING_GATEWAY] = H(RL "Repeat text",
+                          "Each message received is sent again in another "
+                          "mode, to the contact with the name Relay. The "
+                          "radio changes the mode for it. It transmits by "
+                          "itself.",
+                          "Off|Until off|Always"),
+    [SETTING_GATEWAY_CHANNEL] = H(RL "Text channel",
+                                  "Number of the memory channel the messages "
+                                  "are sent again on. 0 is the frequency in "
+                                  "use. DMR needs a channel.",
+                                  NULL),
+    [SETTING_REMOTE_STATUS] =
+        H("Tools > Status by radio > Answer",
+          "The answer to another radio that asks over DMR or M17 "
+          "data. Status: the mode and the time. All: also battery and "
+          "position, to who knows the network password. The radio then "
+          "transmits by itself, and everyone hears the position.",
+          "Off|Status|All"),
+    [SETTING_MSG_ENCRYPT] =
+        H("Messages > Settings > Private text",
+          "Text over M17 and DMR to a contact with a key is sent so "
+          "that only who has the key can read it, or not at all. Off: all "
+          "in clear. Warning: by law amateurs may almost never do this.",
+          OFF_ON),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {

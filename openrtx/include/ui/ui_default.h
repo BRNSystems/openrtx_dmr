@@ -217,6 +217,9 @@ enum smsMenuItem
 #endif
     SMS_MENU_PTT_TEXT,
     SMS_MENU_REPEAT,
+#ifdef CONFIG_MSG_CRYPT
+    SMS_MENU_PRIVATE,
+#endif
 #ifdef CONFIG_SSTV
     SMS_MENU_SSTV_PAGE, ///< Opens the SSTV page.
 #endif
@@ -1106,6 +1109,20 @@ bool _ui_heardKey(const kbd_msg_t msg);
  */
 void _ui_drawPing(void);
 void _ui_drawHeard(void);
+
+#ifdef CONFIG_NET_SERVICES
+/**
+ * A key in Remote status, docs/specs/remote-status.md.
+ *
+ * @return false when the tool is to be left.
+ */
+bool _ui_remoteKey(const kbd_msg_t msg);
+
+/**
+ * Draw Remote status on a cleared screen.
+ */
+void _ui_drawRemote(void);
+#endif
 #endif
 
 /**
@@ -2409,6 +2426,21 @@ void _ui_msgPickQuick(ui_state_t *ui_state);
 
 /** List the pictures to send over SSTV. */
 void _ui_msgPictures(ui_state_t *ui_state);
+
+#ifdef CONFIG_MSG_CRYPT
+/**
+ * Turn the encryption of texts on, after a warning, or off.
+ */
+void _ui_msgPrivate(ui_state_t *ui_state);
+
+/**
+ * The key a recipient has in the contacts.
+ *
+ * @return its name, "" for none.
+ */
+const char *_ui_msgKeyName(ui_state_t *ui_state, const uint8_t transport,
+                           const char *address);
+#endif
 
 /** Ask to remove every message. */
 void _ui_msgClearInbox(ui_state_t *ui_state);

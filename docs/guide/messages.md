@@ -62,7 +62,7 @@ are in the radio's own format, not text.
 
 | File on the radio | Content | Limit |
 |---|---|---|
-| `/msg/contacts.csv` | `name,mode,address` | 64 |
+| `/msg/contacts.csv` | `name,mode,address`, and a key, see [Encrypted texts](#encrypted-texts) | 64 |
 | `/msg/quick.txt` | one text a line | 16 |
 
 The mode is one of `dmr`, `dmr-standard`, `dmr-etsi`, `dmr-hytera`,
@@ -76,6 +76,41 @@ Pager,pocsag,1000
 
 These are separate from the **Contacts** of the main menu. Those belong to the
 codeplug and are for calls.
+
+## Encrypted texts
+
+> **Most countries forbid encryption on amateur bands.** The radio warns you when
+> you turn this on. Use it only where your licence allows it. It is off as
+> delivered.
+
+Texts between your own radios over M17 and DMR can be encrypted with AES-256.
+
+1. Make a key on the PC and put it on **each** radio, over the USB cable:
+
+   ```
+   echo "home,$(openssl rand -hex 32)" > messages.csv
+   scripts/rtxctl.py mkdir /keys
+   scripts/rtxctl.py put messages.csv /keys/messages.csv
+   ```
+
+   `home` is the name of the key, up to 8 letters and digits. A file holds up to
+   8 keys, one a line. Never send a key over the air.
+2. Choose the key in the contact: **Contacts**, the contact, **Edit**, **Key**. Or
+   write it in the file: `Base,dmr,1234567,home`. The callsign or the DMR ID of
+   both radios has to be set.
+3. Turn on **Settings > Private text** on both radios, and confirm the warning.
+
+- Beside **Send Now** stands the name of the key, or **In clear**.
+- A text to a contact with a key has at most 32 characters. If it cannot be
+  encrypted, it is not sent. This also holds for texts from the PC and scripts.
+- In the inbox `*` marks a text that was encrypted. **Not readable**: you have
+  another key, or somebody changed it. **Old copy**: somebody sent a recording
+  of an earlier text again.
+- **Private text: Off** turns all of it off. Then everything is sent in clear.
+
+Who calls whom, when, and how long the text is, everyone still hears. Who has the
+radio in his hands can read the inbox and the keys. Do not copy
+`/keys/state.csv` from a backup back into the radio; delete it instead.
 
 ## From the PC
 

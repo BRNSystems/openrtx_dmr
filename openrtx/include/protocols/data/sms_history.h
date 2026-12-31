@@ -45,7 +45,10 @@ enum sms_transport {
  * Flags of a stored message.
  */
 enum sms_history_flag {
-    SMS_HISTORY_SENT = 0x01, ///< Sent by this radio, not received.
+    SMS_HISTORY_SENT = 0x01,       ///< Sent by this radio, not received.
+    SMS_HISTORY_ENCRYPTED = 0x02,  ///< It was encrypted on the air.
+    SMS_HISTORY_UNREADABLE = 0x04, ///< Encrypted, and no key opens it.
+    SMS_HISTORY_REPLAYED = 0x08,   ///< Encrypted, and came before.
 };
 
 /**

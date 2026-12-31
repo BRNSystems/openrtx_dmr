@@ -22,7 +22,7 @@
  * that compacts a directory, is 2808 B of Cortex-M4 frames (see
  * docs/progress/m11-littlefs.md), against 1312 B without.
  */
-#define UI_THREAD_STKSIZE     3584
+#define UI_THREAD_STKSIZE     4096
 #endif
 #define RTX_THREAD_STKSIZE    2048
 #define CODEC2_THREAD_STKSIZE 16384

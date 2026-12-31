@@ -351,6 +351,15 @@ static const char *const NAMES[] = {
     "rx_treble",
     "rx_notch",
     "rx_notch_hz",
+    "parrot",
+    "parrot_pause",
+    "parrot_id",
+    "relay_time",
+    "relay_share",
+    "gateway",
+    "gateway_channel",
+    "remote_status",
+    "msg_encrypt",
 };
 
 static bool isNumber(const struct settingInfo *info)
