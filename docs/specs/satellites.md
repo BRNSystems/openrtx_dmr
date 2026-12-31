@@ -57,6 +57,14 @@ change during a transmission: at 435 MHz the shift moves by up to about 100 Hz
 a second at the highest point. A shifted transmit frequency outside the bands of
 the radio is not used. Dual watch: only the side in use.
 
+## ISS presets
+
+On a pass of the ISS (catalogue number 25544) `#` puts 145.800 MHz in SSTV mode
+into the VFO, `*` in FM, 25 kHz, and follows it. 145.800 MHz is its voice and
+picture downlink (ARISS, https://www.ariss.org/contact-the-iss.html). The VFO
+is receive only with it; typing a frequency ends that. A change of the
+frequency does not end a picture being received.
+
 The event log starts a new record at each change of the frequency.
 
 ## Code
