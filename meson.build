@@ -2126,6 +2126,20 @@ aprs_opmode_test = executable('aprs_opmode_test',
                                                                     '-Wl,--wrap=rtx_getCurrentStatus',
                                                                     '-Wl,--wrap=radio_enableTx'])
 
+# With the modes that are off on Linux
+tx_everywhere_def = ['-DCONFIG_APRS', '-DCONFIG_APRS_AUTO', '-DCONFIG_CW',
+                     '-DCONFIG_OOK']
+tx_everywhere_test = executable('tx_everywhere_test',
+                                sources             : unit_test_core_src + ['tests/unit/tx_everywhere.cpp'],
+                                c_args              : linux_c_args + tx_everywhere_def,
+                                cpp_args            : linux_cpp_args + tx_everywhere_def,
+                                include_directories : linux_inc,
+                                dependencies        : own_test_opts['dependencies'],
+                                link_args           : linux_l_args + ['-Wl,--wrap=getTick',
+                                                                      '-Wl,--wrap=sleepFor',
+                                                                      '-Wl,--wrap=rtx_channelQuiet',
+                                                                      '-Wl,--wrap=rtx_getCurrentStatus'])
+
 sms_history_test = executable('sms_history_test',
                               sources : unit_test_src + ['tests/unit/sms_history.cpp'],
                               kwargs  : unit_test_opts)
@@ -2981,6 +2995,7 @@ test('Memory profiling Test', memprof_test)
 test('SMS history Test', sms_history_test)
 test('OpMode heap Test', opmode_heap_test)
 test('APRS mode', aprs_opmode_test)
+test('TX everywhere', tx_everywhere_test)
 test('TX power levels Test', tx_power_test)
 test('DCS Test', dcs_test)
 test('TX Timer and PTT Toggle Test', tx_timer_test)
