@@ -355,6 +355,10 @@ enum settingId {
     SETTING_FREQ_TRIM,
     SETTING_STANDBY_START,
     SETTING_STANDBY_PIN,
+    SETTING_APRS_BEACON,
+    SETTING_APRS_MOVE,
+    SETTING_APRS_ACK,
+    SETTING_APRS_PATH,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

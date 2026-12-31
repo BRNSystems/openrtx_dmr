@@ -49,6 +49,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/gps_grid.c',
                'openrtx/src/core/aprs_stations.c',
                'openrtx/src/core/aprs_digi.c',
+               'openrtx/src/core/aprs_auto.c',
                'openrtx/src/core/dsp.cpp',
                'openrtx/src/core/cps.c',
                'openrtx/src/core/crc.c',
@@ -1817,6 +1818,10 @@ aprs_digi_test = executable('aprs_digi_test',
                             sources : unit_test_src + ['tests/unit/aprs_digi.cpp'],
                             kwargs  : unit_test_opts)
 
+aprs_auto_test = executable('aprs_auto_test',
+                            sources : unit_test_src + ['tests/unit/aprs_auto.cpp'],
+                            kwargs  : unit_test_opts)
+
 ax25_modulator_test = executable('ax25_modulator_test',
                                  sources : unit_test_src + ['tests/unit/ax25_modulator.cpp'],
                                  kwargs  : unit_test_opts)
@@ -1850,7 +1855,7 @@ m17_refused_test = executable('m17_refused_test',
                               sources : unit_test_src + ['tests/unit/M17_refused.cpp'],
                               kwargs  : unit_test_opts)
 
-opmode_heap_def = ['-DCONFIG_APRS', '-DCONFIG_DATA_RX', '-DCONFIG_RTTY',
+opmode_heap_def = ['-DCONFIG_APRS', '-DCONFIG_APRS_AUTO', '-DCONFIG_DATA_RX', '-DCONFIG_RTTY',
                    '-DCONFIG_POCSAG']
 opmode_heap_test = executable('opmode_heap_test',
                               sources             : unit_test_src + ['tests/unit/opmode_heap.cpp'],
@@ -2453,6 +2458,7 @@ test('AX.25 frame Test', ax25_test)
 test('APRS position Test', aprs_test)
 test('APRS station list Test', aprs_stations_test)
 test('APRS digipeater Test', aprs_digi_test)
+test('APRS automatic frames Test', aprs_auto_test)
 test('AX.25 AFSK modulator Test', ax25_modulator_test)
 test('CW keyer Test', cw_test)
 test('Hellschreiber and DTMF Test', hell_dtmf_test)

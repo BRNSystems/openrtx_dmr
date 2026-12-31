@@ -418,6 +418,10 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_FREQ_TRIM] = NUM("freq_trim", -FREQ_TRIM_MAX, FREQ_TRIM_MAX),
     [SETTING_STANDBY_START] = NUM("standby_start", 0, STANDBY_START_NUM - 1),
     [SETTING_STANDBY_PIN] = NUM("standby_pin", 0, 1),
+    [SETTING_APRS_BEACON] = NUM("aprs_beacon", 0, APRS_BEACON_NUM - 1),
+    [SETTING_APRS_MOVE] = NUM("aprs_move", 0, APRS_MOVE_NUM - 1),
+    [SETTING_APRS_ACK] = NUM("aprs_ack", 0, 1),
+    [SETTING_APRS_PATH] = NUM("aprs_path", 0, APRS_PATH_NUM - 1),
 };
 // clang-format on
 
@@ -869,6 +873,14 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->standbyStart;
         case SETTING_STANDBY_PIN:
             return s->standbyPin;
+        case SETTING_APRS_BEACON:
+            return s->aprsBeacon;
+        case SETTING_APRS_MOVE:
+            return s->aprsMove;
+        case SETTING_APRS_ACK:
+            return s->aprsAck;
+        case SETTING_APRS_PATH:
+            return s->aprsPath;
         case SETTING_SCRIPT_TX:
             return s->scriptTx;
         case SETTING_SCRIPT_BOOT:
@@ -1469,6 +1481,18 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_STANDBY_PIN:
             s->standbyPin = v;
+            break;
+        case SETTING_APRS_BEACON:
+            s->aprsBeacon = v;
+            break;
+        case SETTING_APRS_MOVE:
+            s->aprsMove = v;
+            break;
+        case SETTING_APRS_ACK:
+            s->aprsAck = v;
+            break;
+        case SETTING_APRS_PATH:
+            s->aprsPath = v;
             break;
         case SETTING_SCRIPT_TX:
             s->scriptTx = v;

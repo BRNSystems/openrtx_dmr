@@ -266,5 +266,9 @@ const settings_t default_settings =
     .dtmfKeys = 0,                      // Digits and *, # is the 1750 Hz tone
     .freqTrim = 0,                      // Oscillator as calibrated
     .standbyPin = 0,                    // No PIN after standby
+    .aprsBeacon = APRS_BEACON_OFF,      // APRS sends nothing by itself
+    .aprsMove = APRS_MOVE_OFF,
+    .aprsAck = 0,
+    .aprsPath = APRS_PATH_NONE,         // Direct
     .dmrPreamble = 0,                   // DMR data starts with its header
 };

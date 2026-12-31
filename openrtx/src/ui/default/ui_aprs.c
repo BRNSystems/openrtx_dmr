@@ -28,6 +28,12 @@ static struct aprs_station shown;         ///< Station of the details screen.
 
 const uint16_t ui_aprsSettings[] = {
     SETTING_APRS_DIGI,
+#ifdef CONFIG_APRS_AUTO
+    SETTING_APRS_BEACON,
+    SETTING_APRS_MOVE,
+    SETTING_APRS_ACK,
+    SETTING_APRS_PATH,
+#endif
     SETTING_KISS_TX,
     SETTING_KISS_SERIAL,
 };

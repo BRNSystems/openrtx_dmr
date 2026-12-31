@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 229 settings in use.
+There are 233 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -34,6 +34,7 @@ There are 229 settings in use.
 - [Settings > Radio > TX & shift](#settings--radio--tx--shift)
 - [Settings > Selcall](#settings--selcall)
 - [Settings > Security](#settings--security)
+- [Settings > APRS](#settings--aprs)
 - [Settings > DMR](#settings--dmr)
 - [Settings > Radio > Modem & debug](#settings--radio--modem--debug)
 - [Settings > Radio > Scan](#settings--radio--scan)
@@ -42,7 +43,6 @@ There are 229 settings in use.
 - [Settings > RTTY](#settings--rtty)
 - [Settings > POCSAG](#settings--pocsag)
 - [Settings > CW](#settings--cw)
-- [Settings > APRS](#settings--aprs)
 - [Games](#games)
 - [Messages](#messages)
 - [Settings > Scope & Fox](#settings--scope--fox)
@@ -86,7 +86,7 @@ There are 229 settings in use.
 | Voice | `vp_level` | ui | 0 = None<br>1 = Beep<br>2 = Low<br>3 = Medium<br>4 = High | 0 = None | Voice prompts. |
 | Phonetic | `vp_phonetic` | ui | 0 = Off<br>1 = On | 0 = Off | Spell letters phonetically (Alfa, Bravo). |
 | Battery beep | `battery_warn` | ui | 0 = Off<br>1 = On | 0 = Off | Two low beeps when the battery reaches 20, 10 and 5 %. |
-| F1 short | `key_f1` | ui | 0 = Default<br>1 = None<br>2 = Scan<br>3 = A/B<br>4 = Dual watch<br>5 = Scope<br>6 = Recorder<br>7 = TX power<br>8 = Mode<br>9 = Bandwidth<br>10 = Key lock<br>11 = Macro menu<br>12 = Voice<br>13 = Call alert<br>14 = Radio check<br>15 = Emergency<br>16 = Summary<br>17 = Sql up<br>18 = Sql down<br>19 = Next step | 0 = Default | What a short press of the side button F1 does on the main screens. Default opens Messages, or replays the last voice prompt when voice is on. When F1 long is not Default, the short action runs on release. |
+| F1 short | `key_f1` | ui | 0 = Default<br>1 = None<br>2 = Scan<br>3 = A/B<br>4 = Dual watch<br>5 = Scope<br>6 = Recorder<br>7 = TX power<br>8 = Mode<br>9 = Bandwidth<br>10 = Key lock<br>11 = Macro menu<br>12 = Voice<br>13 = Call alert<br>14 = Radio check<br>15 = Emergency<br>16 = Summary<br>17 = Sql up<br>18 = Sql down<br>19 = Next step<br>20 = APRS emergency | 0 = Default | What a short press of the side button F1 does on the main screens. Default opens Messages, or replays the last voice prompt when voice is on. When F1 long is not Default, the short action runs on release. |
 | Volume lock | `volume_lock` | radio | 0 to 255 | 0 | On keeps the volume the knob had then; turning the knob changes nothing until it is Off again. volume_lock is the level, 1-255, 0 for the knob. |
 | F1 long | `key_f1_long` | ui | as `key_f1` | 0 = Default | What a long press of the side button F1 does on the main screens. Default opens Messages; Summary speaks what is set on the channel. |
 
@@ -185,6 +185,18 @@ Only in the `_mod` builds, for modified radios.
 | PIN after dark | `standby_pin` | radio | 0 = Off<br>1 = On | 0 = Off | The radio asks for the PIN after it was dark or the knob off, not only at power on. |
 | Battery save | `rx_save` | radio | 0 = Off<br>1 = When dark<br>2 = Always | 0 = Off | On a channel quiet for 5 s the receiver is off, and on for a moment every off time to look for a signal above the squelch. The start of a call or a short message may be lost. |
 | Off time | `rx_save_sleep` | radio | 0 = 0.2 s<br>1 = 0.5 s<br>2 = 1 s<br>3 = 2 s | 0 = 0.2 s | How long the receiver is off each time. More time saves more battery, but more of a call may be lost. |
+
+## Settings > APRS
+
+| Entry | Key | Section | Values | Default | Meaning |
+|---|---|---|---|---|---|
+| Beacon | `aprs_beacon` | aprs | 0 = Off<br>1 = 1 min<br>2 = 2 min<br>3 = 5 min<br>4 = 10 min<br>5 = 15 min<br>6 = 30 min<br>7 = 60 min | 0 = Off | APRS mode: send the position by itself after this time. Needs a GPS fix. Transmits without PTT, on a quiet channel. |
+| Beacon after move | `aprs_move` | aprs | 0 = Off<br>1 = 100<br>2 = 200<br>3 = 300<br>4 = 500<br>5 = 1000<br>6 = 2000<br>7 = 3000 | 0 = Off | APRS mode: send the position by itself when this far from the last one, in meter, not more than every 30 s. Transmits without PTT. |
+| Acknowledge | `aprs_ack` | aprs | 0 = Off<br>1 = On | 0 = Off | APRS mode: answer a message to your callsign that asks for it. Transmits without PTT. |
+| Path | `aprs_path` | aprs | 0 = Direct<br>1 = WIDE1-1<br>2 = WIDE1-1, WIDE2-1 | 0 = Direct | Which digipeater relays the beacons and answers. |
+| Digipeater | `aprs_digi` | aprs | 0 = Off<br>1 = Fill-in<br>2 = WIDE | 0 = Off | APRS mode: repeat received frames whose path asks for it. Fill-in repeats WIDE1-1, WIDE also WIDE2-N. Transmits without PTT. |
+| KISS TX | `kiss_tx` | radio | 0 = Off<br>1 = On | 0 = Off | Transmit the AX.25 frames a PC program (Direwolf, Xastir, APRSdroid) sends through rtxctl.py kiss, or straight with KISS serial. Received frames reach the PC whatever this says. Needs the APRS mode. |
+| KISS serial | `kiss_serial` | radio | 0 = Off<br>1 = On | 0 = Off | A KISS program (Direwolf, Xastir) may open the USB serial port of the radio itself. rtxctl.py works as before. |
 
 ## Settings > DMR
 
@@ -287,14 +299,6 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 |---|---|---|---|---|---|
 | Speed WPM | `cw_wpm` | cw | 5 to 60 | 20 | Words per minute. |
 | Keying Mode | `cw_keying` | cw | 0 = Carrier<br>1 = Audio tone | 0 = Carrier | Key the carrier, or a tone on FM. |
-
-## Settings > APRS
-
-| Entry | Key | Section | Values | Default | Meaning |
-|---|---|---|---|---|---|
-| Digipeater | `aprs_digi` | aprs | 0 = Off<br>1 = Fill-in<br>2 = WIDE | 0 = Off | APRS mode: repeat received frames whose path asks for it. Fill-in repeats WIDE1-1, WIDE also WIDE2-N. Transmits without PTT. |
-| KISS TX | `kiss_tx` | radio | 0 = Off<br>1 = On | 0 = Off | Transmit the AX.25 frames a PC program (Direwolf, Xastir, APRSdroid) sends through rtxctl.py kiss, or straight with KISS serial. Received frames reach the PC whatever this says. Needs the APRS mode. |
-| KISS serial | `kiss_serial` | radio | 0 = Off<br>1 = On | 0 = Off | A KISS program (Direwolf, Xastir) may open the USB serial port of the radio itself. rtxctl.py works as before. |
 
 ## Games
 

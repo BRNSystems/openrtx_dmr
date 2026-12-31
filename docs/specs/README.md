@@ -65,6 +65,7 @@ right.
 | Spec | About | Milestone |
 |---|---|---|
 | [aprs-mice.md](aprs-mice.md) | APRS Mic-E and telemetry | later |
+| [aprs-auto.md](aprs-auto.md) | APRS beacons, acknowledgements, SOS | later |
 | [kiss-tnc.md](kiss-tnc.md) | KISS for APRS programs | later |
 | [sstv-rx.md](sstv-rx.md) | SSTV reception | M10 |
 | [sstv-save.md](sstv-save.md) | saving SSTV pictures | M10 follow-up |

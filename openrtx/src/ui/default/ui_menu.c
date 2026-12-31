@@ -2299,6 +2299,7 @@ static const char *keyActionName(const uint8_t action)
         [KEY_ACTION_SQL_UP] = "Sql up",
         [KEY_ACTION_SQL_DOWN] = "Sql down",
         [KEY_ACTION_STEP] = "Next step",
+        [KEY_ACTION_APRS_SOS] = "APRS emergency",
     };
 
     return names[action % KEY_ACTIONS];

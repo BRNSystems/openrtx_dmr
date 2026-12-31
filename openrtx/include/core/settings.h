@@ -314,7 +314,7 @@ typedef struct
             batteryWarn    : 1,          // Beep when the battery runs low
             keyF1ShortHigh : 1,          // Fifth bit of keyF1Short
             keyF1LongHigh  : 1,          // Fifth bit of keyF1Long
-            _reservedAp1   : 3;
+            aprsBeacon     : 3;          // enum aprsBeacon, core/aprs_auto.h
     uint8_t sqlMode        : 2,          // enum sqlMode, what opens the squelch
             noiseSql       : 5,          // Noise squelch level, 1 to 21
             _reservedNs1   : 1;
@@ -386,6 +386,10 @@ typedef struct
             dmrPreamble    : 3,          // Preamble of data, dmr_signal.h
             standbyPin     : 1;          // The PIN is asked after standby
     int8_t  freqTrim;                    // Oscillator trim, core/freq_trim.h
+    uint8_t aprsMove       : 3,          // enum aprsMove, core/aprs_auto.h
+            aprsPath       : 2,          // enum aprsPath
+            aprsAck        : 1,          // APRS: acknowledge messages
+            _reservedAp2   : 2;
 }
 __attribute__((packed)) settings_t;
 
@@ -561,6 +565,7 @@ enum keyAction
     KEY_ACTION_SQL_UP,      ///< Squelch one step up, as MONI+Up.
     KEY_ACTION_SQL_DOWN,    ///< Squelch one step down, as MONI+Down.
     KEY_ACTION_STEP,        ///< Next tuning step.
+    KEY_ACTION_APRS_SOS,    ///< APRS: start or end the SOS beacon.
     KEY_ACTIONS,            ///< Number of actions, at most 32.
 };
 
@@ -695,6 +700,46 @@ enum aprsDigi
     APRS_DIGI_FILL_IN, ///< Repeat WIDE1-1 and the own call only.
     APRS_DIGI_WIDE,    ///< Also repeat WIDEn-N, n up to APRS_DIGI_MAX_N.
     APRS_DIGI_MODES,   ///< Number of choices, not a choice.
+};
+
+/**
+ * Time between two APRS position beacons.
+ */
+enum aprsBeacon {
+    APRS_BEACON_OFF = 0,
+    APRS_BEACON_1M,  ///< A minute.
+    APRS_BEACON_2M,  ///< Two minutes.
+    APRS_BEACON_5M,  ///< Five minutes.
+    APRS_BEACON_10M, ///< Ten minutes.
+    APRS_BEACON_15M, ///< Fifteen minutes.
+    APRS_BEACON_30M, ///< Half an hour.
+    APRS_BEACON_60M, ///< An hour.
+    APRS_BEACON_NUM, ///< Number of choices, not a choice.
+};
+
+/**
+ * Way from the last beacon that causes the next.
+ */
+enum aprsMove {
+    APRS_MOVE_OFF = 0,
+    APRS_MOVE_100M, ///< 100 m.
+    APRS_MOVE_200M, ///< 200 m.
+    APRS_MOVE_300M, ///< 300 m.
+    APRS_MOVE_500M, ///< 500 m.
+    APRS_MOVE_1KM,  ///< 1 km.
+    APRS_MOVE_2KM,  ///< 2 km.
+    APRS_MOVE_3KM,  ///< 3 km.
+    APRS_MOVE_NUM,  ///< Number of choices, not a choice.
+};
+
+/**
+ * Digipeater path of beacons and acknowledgements.
+ */
+enum aprsPath {
+    APRS_PATH_NONE = 0, ///< Direct.
+    APRS_PATH_WIDE1,    ///< WIDE1-1.
+    APRS_PATH_WIDE2,    ///< WIDE1-1,WIDE2-1.
+    APRS_PATH_NUM,      ///< Number of choices, not a choice.
 };
 
 /**

@@ -62,7 +62,7 @@
 #define KEY_ACTION_NAMES                                             \
     "Default|None|Scan|A/B|Dual watch|Scope|Recorder|TX power|Mode|" \
     "Bandwidth|Key lock|Macro menu|Voice|Call alert|Radio check|Emergency|" \
-    "Summary|Sql up|Sql down|Next step"
+    "Summary|Sql up|Sql down|Next step|APRS emergency"
 #define RC "Settings > Recorder > "
 
 /*
@@ -348,6 +348,25 @@ static const struct settingHelp help[SETTING_COUNT] = {
                               "The radio asks for the PIN after it was dark "
                               "or the knob off, not only at power on.",
                               "Off|On"),
+    [SETTING_APRS_BEACON] =
+        H("Settings > APRS > Beacon",
+          "APRS mode: send the position by itself after this time. Needs "
+          "a GPS fix. Transmits without PTT, on a quiet channel.",
+          "Off|1 min|2 min|5 min|10 min|15 min|30 min|60 min"),
+    [SETTING_APRS_MOVE] =
+        H("Settings > APRS > Beacon after move",
+          "APRS mode: send the position by itself when this far from the last "
+          "one, in meter, not more than every 30 s. Transmits without PTT.",
+          "Off|100|200|300|500|1000|2000|3000"),
+    [SETTING_APRS_ACK] =
+        H("Settings > APRS > Acknowledge",
+          "APRS mode: answer a message to your callsign that asks for it. "
+          "Transmits without PTT.",
+          "Off|On"),
+    [SETTING_APRS_PATH] =
+        H("Settings > APRS > Path",
+          "Which digipeater relays the beacons and answers.",
+          "Direct|WIDE1-1|WIDE1-1, WIDE2-1"),
     [SETTING_RX_SAVE] = H("Settings > Security > Battery save",
                           "On a channel quiet for 5 s the receiver is off, "
                           "and on for a moment every off time to look for "
