@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "hwconfig.h"
 #include "core/audio_path.h"
 #include "core/trace.h"
 #include <map>
@@ -217,6 +218,14 @@ enum PathStatus audioPath_getStatus(const pathId id)
 
     return PATH_SUSPENDED;
 }
+
+#ifdef CONFIG_STANDBY
+void audioPath_muteSpeaker(const bool mute)
+{
+    PathLock lock;
+    audio_muteSpeaker(mute);
+}
+#endif
 
 void audioPath_release(const pathId id)
 {

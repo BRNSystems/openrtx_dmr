@@ -24,6 +24,11 @@ const uint16_t ui_securitySettings[] = {
     SETTING_BLACKOUT,
     SETTING_AUTO_LOCK,
     SETTING_LOCK_PTT,
+#ifdef CONFIG_STANDBY
+    SETTING_STANDBY,
+    SETTING_STANDBY_TIME,
+    SETTING_STANDBY_TX,
+#endif
 };
 
 const uint8_t ui_securitySettingsNum = ARRAY_SIZE(ui_securitySettings);

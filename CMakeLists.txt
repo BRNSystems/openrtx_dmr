@@ -108,6 +108,7 @@ target_sources(app
     openrtx/src/core/openrtx.c
     openrtx/src/core/audio_codec.c
     openrtx/src/core/codec2_state.c
+    openrtx/src/core/standby.c
     openrtx/src/core/audio_stream.c
     openrtx/src/core/audio_path.cpp
     openrtx/src/core/data_conversion.c

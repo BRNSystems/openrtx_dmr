@@ -159,6 +159,7 @@ extern const struct Adc adc1;
 #define CONFIG_ROGER_BEEP       /* FM roger beep, AT1846S tone    */
 #define CONFIG_SELCALL          /* FM 5-tone ID, core/selcall.h   */
 #define CONFIG_PIN_LOCK         /* Power-on PIN, Settings > Security */
+#define CONFIG_STANDBY          /* On with the knob off, core/standby.h */
 #define CONFIG_TONE_SEARCH      /* FM CTCSS search, radio_probeRxCtcss() */
 #define CONFIG_NOISE_SQUELCH    /* Squelch on audio noise, AT1846S */
 #define CONFIG_BAND_SCOPE       /* Band scope, OpMode_Scope      */

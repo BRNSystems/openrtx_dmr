@@ -386,6 +386,9 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_DMR_TONES] = NUM("dmr_tones", 0, DMR_TONES_NUM - 1),
     [SETTING_FM_ADMIT] = NUM("fm_admit", 0, FM_ADMIT_NUM - 1),
     [SETTING_BATTERY_WARN] = FLAG("battery_warn"),
+    [SETTING_STANDBY] = NUM("standby", 0, STANDBY_MODE_NUM - 1),
+    [SETTING_STANDBY_TIME] = NUM("standby_time", 0, STANDBY_TIME_NUM - 1),
+    [SETTING_STANDBY_TX] = FLAG("standby_tx"),
     [SETTING_M17_SPEED] = NUM("m17_speed", 0, M17_SPEED_AUTO),
     [SETTING_M17_PREAMBLE] = NUM("m17_preamble", 0, M17_PREAMBLE_NUM - 1),
     [SETTING_USB_NET_TX] = NUM("usb_net_tx", 0, NETBRIDGE_TX_NUM - 1),
@@ -835,6 +838,12 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->fmAdmit;
         case SETTING_BATTERY_WARN:
             return s->batteryWarn;
+        case SETTING_STANDBY:
+            return s->standby;
+        case SETTING_STANDBY_TIME:
+            return s->standbyTime;
+        case SETTING_STANDBY_TX:
+            return s->standbyTx;
         case SETTING_M17_SPEED:
             return s->m17Speed;
         case SETTING_M17_PREAMBLE:
@@ -1395,6 +1404,15 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_BATTERY_WARN:
             s->batteryWarn = v;
+            break;
+        case SETTING_STANDBY:
+            s->standby = v;
+            break;
+        case SETTING_STANDBY_TIME:
+            s->standbyTime = v;
+            break;
+        case SETTING_STANDBY_TX:
+            s->standbyTx = v;
             break;
         case SETTING_M17_SPEED:
             s->m17Speed = v;

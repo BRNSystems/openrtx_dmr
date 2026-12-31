@@ -367,6 +367,10 @@ typedef struct
             mdcDelay       : 2,          // enum mdcDelay
             dmrTones       : 2,          // enum dmrTones, core/dmr_call.h
             fmAdmit        : 2;          // enum fmAdmit
+    uint8_t standby        : 2,          // enum standbyMode, knob at off
+            standbyTime    : 2,          // enum standbyTime
+            standbyTx      : 1,          // Standby may transmit
+            _reservedSb1   : 3;
 }
 __attribute__((packed)) settings_t;
 
@@ -728,6 +732,26 @@ enum blackout
     BLACKOUT_LEDS,     ///< The TX/RX LEDs stay dark.
     BLACKOUT_SCREEN,   ///< Dark LEDs, and RX/TX do not wake the backlight.
     BLACKOUT_MODES,    ///< Number of choices, not a choice.
+};
+
+/**
+ * What the knob at off does, docs/specs/standby.md.
+ */
+enum standbyMode {
+    STANDBY_MODE_OFF = 0, ///< The radio powers down.
+    STANDBY_MODE_ON,      ///< It stays on, dark and silent.
+    STANDBY_MODE_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * The longest standby: the battery is not measured during it.
+ */
+enum standbyTime {
+    STANDBY_1H = 0,   ///< An hour.
+    STANDBY_4H,       ///< Four hours.
+    STANDBY_12H,      ///< Twelve hours.
+    STANDBY_24H,      ///< A day.
+    STANDBY_TIME_NUM, ///< Number of choices, not a choice.
 };
 
 /**

@@ -339,6 +339,9 @@ enum settingId {
     SETTING_DMR_TONES,
     SETTING_FM_ADMIT,
     SETTING_BATTERY_WARN,
+    SETTING_STANDBY,
+    SETTING_STANDBY_TIME,
+    SETTING_STANDBY_TX,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 
