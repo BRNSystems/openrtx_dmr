@@ -81,6 +81,7 @@ right.
 | [dmr-voice-level.md](dmr-voice-level.md) | gain of received DMR voices | later |
 | [dmr-roaming.md](dmr-roaming.md) | from one DMR repeater to the next | later |
 | [message-delivery.md](message-delivery.md) | confirmed texts and their repeats, DMR and APRS | later |
+| [message-notice.md](message-notice.md) | the box and the tone of a message received | later |
 | [aprs-auto.md](aprs-auto.md) | APRS acknowledgements, SOS, beacons in the APRS mode | later |
 | [aprs-beacons.md](aprs-beacons.md) | APRS beacons: speed, turns, text, from other modes | later |
 | [kiss-tnc.md](kiss-tnc.md) | KISS for APRS programs | later |

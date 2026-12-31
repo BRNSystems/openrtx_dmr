@@ -1761,6 +1761,14 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
           "sees what the password shows, and changes nothing. It counts only "
           "while Password is set. Empty: there is none.",
           NULL),
+    [SETTING_MSG_NOTICE] =
+        H(SS "Notice",
+          "A box on the screen with the sender and the start of each message "
+          "received, call alerts too. The key that closes it does nothing "
+          "else.",
+          "Off|10 s|Until a key"),
+    [SETTING_MSG_SOUND] =
+        H(SS "Sound", "A tone for each message received.", OFF_ON),
     [SETTING_NET_SHELL] =
         H(NW "Command line",
           "Take commands as text from the network, on port 23. It needs the "
