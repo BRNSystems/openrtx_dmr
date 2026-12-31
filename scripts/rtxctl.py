@@ -206,6 +206,9 @@ CONFIG_PROFILE_SAVE = 0x05
 CONFIG_PROFILE_LOAD = 0x06
 CONFIG_PROFILE_DIFF = 0x07
 PROFILE_ALL = 0x01  # Flag of a load
+ZONE_PLACE_PATH = "/config/zone_places.csv"
+ZONE_PLACE_COLUMNS = ["zone", "lat", "lon", "radius_km"]
+ZONE_RADIUS_KM = (0.1, 999.0)
 SHORTCUT_PATH = "/config/shortcuts.txt"
 SHORTCUT_KINDS = ("menu", "setting", "action", "script", "profile")
 SHORTCUT_TARGET_MAX = 31
@@ -4364,6 +4367,44 @@ def config_csv_put(link, path: str, text: str) -> None:
     fs_put(link, path, text.encode())
 
 
+def zone_place_rows(link) -> list[list[str]]:
+    """The zone, latitude, longitude and radius of each line."""
+    try:
+        text = fs_read(link, ZONE_PLACE_PATH).decode()
+    except LinkError as err:
+        if err.status == -ENOENT:
+            return []
+        raise
+    return [row for row in csv.reader(text.splitlines())
+            if len(row) == 4 and row != ZONE_PLACE_COLUMNS
+            and not row[0].startswith("#")]
+
+
+def cmd_zone_place(link: Link, args) -> None:
+    rows = zone_place_rows(link)
+    if args.op == "list":
+        for zone, lat, lon, radius in rows:
+            print(f"{zone}: {lat}, {lon}, {float(radius):g} km")
+        if not rows:
+            print("no zone has a place")
+        return
+
+    others = [row for row in rows if row[0] != args.zone]
+    if args.op == "rm":
+        if len(others) == len(rows):
+            raise LinkError(f"{args.zone} has no place")
+    else:
+        if (abs(args.lat) > 90 or abs(args.lon) > 180
+                or not ZONE_RADIUS_KM[0] <= args.radius <= ZONE_RADIUS_KM[1]):
+            raise LinkError("latitude, longitude or radius out of range")
+        others.append([args.zone, f"{args.lat:.6f}", f"{args.lon:.6f}",
+                       f"{args.radius:.3f}"])
+    out = io.StringIO()
+    csv.writer(out, lineterminator="\n").writerows(
+        [ZONE_PLACE_COLUMNS] + others)
+    config_csv_put(link, ZONE_PLACE_PATH, out.getvalue())
+
+
 def shortcut_rows(link) -> list[list[str]]:
     """The digit, kind and target of each line of the shortcut file."""
     try:
@@ -5510,6 +5551,20 @@ def build_parser() -> argparse.ArgumentParser:
     q = psub.add_parser("rm", help="delete it")
     q.add_argument("name")
     p.set_defaults(func=cmd_profile)
+
+    p = sub.add_parser("zone-place", help="places of the zones, "
+                       "/config/zone_places.csv")
+    zsub = p.add_subparsers(dest="op", required=True)
+    zsub.add_parser("list", help="print them")
+    q = zsub.add_parser("set", help="give a zone a place")
+    q.add_argument("zone", help="its name in the codeplug")
+    q.add_argument("lat", type=float, help="degrees, north positive")
+    q.add_argument("lon", type=float, help="degrees, east positive")
+    q.add_argument("radius", type=float, nargs="?", default=10.0,
+                   help="km (default 10)")
+    q = zsub.add_parser("rm", help="take it away")
+    q.add_argument("zone")
+    p.set_defaults(func=cmd_zone_place)
 
     p = sub.add_parser("shortcut", help="what the digits stand for, "
                        "/config/shortcuts.txt")

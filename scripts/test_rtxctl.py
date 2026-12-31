@@ -1932,6 +1932,31 @@ class Files(unittest.TestCase):
         run("rm", "home")
         self.assertEqual(run("list"), "no profiles\n")
 
+    def test_zone_place(self):
+        radio = FakeFsRadio()
+
+        def run(*words):
+            args = rtxctl.build_parser().parse_args(["zone-place", *words])
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                args.func(radio, args)
+            return out.getvalue()
+
+        self.assertEqual(run("list"), "no zone has a place\n")
+        run("set", "Town, old", "48.1", "-17.25", "2.5")
+        run("set", "Hills", "49", "20")
+        self.assertEqual(bytes(radio.files["/config/zone_places.csv"]),
+                         b"zone,lat,lon,radius_km\n"
+                         b'"Town, old",48.100000,-17.250000,2.500\n'
+                         b"Hills,49.000000,20.000000,10.000\n")
+        self.assertIn("Town, old: 48.100000, -17.250000, 2.5 km", run("list"))
+        run("rm", "Hills")
+        self.assertNotIn("Hills", run("list"))
+        for words in (["rm", "Hills"], ["set", "A", "91", "0"],
+                      ["set", "A", "0", "0", "0.05"]):
+            with self.assertRaises(rtxctl.LinkError):
+                run(*words)
+
     def test_shortcut(self):
         radio = FakeFsRadio()
 
