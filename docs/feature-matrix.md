@@ -317,3 +317,38 @@ turning rigctld commands into `rtxctl` calls instead, if wanted.
 SNMP, PPP, split-duplex repeater, control station: niche, RF leaves
 most out too. FOTA: RF has not written it for this radio either, and a
 second-stage bootloader can brick it. Anti-aliased fonts: flash size.
+
+## 6. Survey of 2026-12-31: other firmwares for this radio, again
+
+Asked by the user. RadioFoundry and the other firmwares of the MD-380/UV380
+series, from their documentation only; "they have it" is what they say, not
+checked. The local copies of RadioFoundry (4f755642) and TA8BMO are older
+than what is online. What was missing here, most useful first:
+
+| # | Feature | Here |
+|---|---|---|
+| 1 | Call a DMR talkgroup or ID typed in | done, [specs/dmr-calls.md](specs/dmr-calls.md) |
+| 2 | PTT answers the DMR call heard last for some seconds | done, same |
+| 3 | Receive battery saver | open; measure the current first |
+| 4 | PTT refused on a busy channel | DMR done; FM open |
+| 5 | Talkaround and reverse on a key | open |
+| 6 | APRS beacons by time or by movement | open; transmits by itself, so off by default |
+| 7 | DTMF from the keypad during TX, stored sequences, decoder | open |
+| 8 | DMR roaming between repeaters | open, large |
+| 9 | Position inside DMR voice calls | open |
+| 10 | DMR tones: talk, refused, end of call | done, as 1 |
+| 11 | Low battery warnings, time left | open |
+| 12 | Fixed position without GPS | open |
+| 13 | SOS over APRS | open; transmits by itself, so off by default |
+| 14 | Even level of DMR voices | open |
+| 15 | Browsing YSF rooms | open |
+| 16 | Locator, sunrise and sunset, day and night theme | open |
+
+Built here but doing less than elsewhere: delivery status of DMR texts typed
+on the radio, DMR monitor on one key, Doppler and ISS presets for SSTV, span
+of the band scope.
+
+Not wanted: remote monitor (opens another radio's microphone unnoticed).
+
+Doubt: one project says the RS41 weather balloon cannot be decoded behind the
+8 kHz voice filter. To be measured before that decoder is begun.
