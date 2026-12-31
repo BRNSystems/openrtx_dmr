@@ -40,6 +40,7 @@ static const char *const kindNames[] = {
     [NET_TERM_TELNET] = "Telnet",
     [NET_TERM_TCP] = "TCP",
     [NET_TERM_UDP] = "UDP",
+    [NET_TERM_ROOM] = "Own chat",
 };
 
 /**
@@ -384,7 +385,9 @@ static void drawOpen(void)
     netTerm_view(&view);
     _ui_printFitted(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
                     theme_color(THEME_TEXT), _ui_lineWidth(), "%s",
-                    tu->fields[tu->isIrc ? FIELD_CHANNEL : FIELD_HOST]);
+                    (kindOf() == NET_TERM_ROOM) ? kindNames[NET_TERM_ROOM] :
+                    tu->isIrc                   ? tu->fields[FIELD_CHANNEL] :
+                                                  tu->fields[FIELD_HOST]);
     drawText(view.text);
 
     const char *note = view.note;
