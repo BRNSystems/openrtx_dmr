@@ -13,14 +13,16 @@
 
 #include "core/utils.h"
 
-#define EVENT_POS 9U    ///< Of the event in the header.
-#define PLACES_POS 12U  ///< Of the dash before the first place.
-#define PLACE_LENGTH 7U ///< A place and the dash before it.
+#define EVENT_POS 9U     ///< Of the event in the header.
+#define PLACES_POS 12U   ///< Of the dash before the first place.
+#define PLACE_LENGTH 7U  ///< A place and the dash before it.
 #define PLACES_MAX 31U
-#define COUNTRY 0U      ///< State number of the whole country.
-#define TAIL_SIZE 28    ///< ", 99:59 from 23:59 UTC" and spare.
+#define WANTED_STATE 2U  ///< Digits of a state wanted.
+#define WANTED_COUNTY 5U ///< Digits of a state and its county.
+#define COUNTRY 0U       ///< State number of the whole country.
+#define TAIL_SIZE 28     ///< ", 99:59 from 23:59 UTC" and spare.
 #define PLACE_SIZE 10
-#define MORE_SIZE 5U    ///< " +31" and a NUL.
+#define MORE_SIZE 5U     ///< " +31" and a NUL.
 #define MINUTES_PER_HOUR 60U
 
 struct eventName {
@@ -207,6 +209,56 @@ bool same_isTest(const char *event)
 {
     return (event[2] == 'T')
         || isOneOf(event, noWarnings, ARRAY_SIZE(noWarnings));
+}
+
+/*
+ * Whether an alert names a county, or the whole state it is in; county 0 is
+ * any of the state.
+ */
+static bool names(const struct sameAlert *alert, const uint16_t state,
+                  const uint16_t county)
+{
+    for (size_t i = 0U; i < alert->placeCount; i++) {
+        const char *place = alert->places + (i * PLACE_LENGTH);
+        const uint16_t placeState = number(place + 1U, 2U);
+        const uint16_t placeCounty = number(place + 3U, 3U);
+
+        if ((placeState == COUNTRY) && (placeCounty == 0U))
+            return true;
+        if ((placeState == state)
+            && ((placeCounty == county) || (placeCounty == 0U)
+                || (county == 0U)))
+            return true;
+    }
+
+    return false;
+}
+
+bool same_isFor(const struct sameAlert *alert, const char *wanted)
+{
+    bool any = false;
+
+    while (*wanted != '\0') {
+        const size_t digits = strspn(wanted, "0123456789");
+        size_t used = 1U;
+
+        if (digits >= WANTED_COUNTY) {
+            used = WANTED_COUNTY;
+        } else if (digits != 0U) {
+            used = digits;
+        }
+        if ((digits >= WANTED_COUNTY) || (digits == WANTED_STATE)) {
+            const uint16_t county = (used == WANTED_COUNTY) ?
+                                        number(wanted + WANTED_STATE, 3U) :
+                                        0U;
+            any = true;
+            if (names(alert, number(wanted, WANTED_STATE), county))
+                return true;
+        }
+        wanted += used;
+    }
+
+    return !any;
 }
 
 static const char *eventText(const char *event)
