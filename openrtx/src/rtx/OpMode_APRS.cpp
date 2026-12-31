@@ -293,15 +293,14 @@ void OpMode_APRS::sendAutomatic(rtxStatus_t *const status)
     const settings_t &s = state.settings;
     const bool blocked = rtx_txDisabled(status);
     const uint32_t now = (uint32_t)getTick();
-    const struct aprsAutoWant want = {
-        .latitude = state.gps_data.latitude,
-        .longitude = state.gps_data.longitude,
-        .beacon = blocked ? (uint8_t)APRS_BEACON_OFF : s.aprsBeacon,
-        .move = blocked ? (uint8_t)APRS_MOVE_OFF : s.aprsMove,
-        .ack = (s.aprsAck != 0) && !rtx_replyDisabled(status, false),
-        .sos = state.aprsSos && !blocked,
-        .hasPosition = gps_hasPosition(&state.gps_data),
-    };
+    struct aprsAutoWant want = {};
+    want.latitude = state.gps_data.latitude;
+    want.longitude = state.gps_data.longitude;
+    want.beacon = blocked ? (uint8_t)APRS_BEACON_OFF : s.aprsBeacon;
+    want.move = blocked ? (uint8_t)APRS_MOVE_OFF : s.aprsMove;
+    want.ack = (s.aprsAck != 0) && !rtx_replyDisabled(status, false);
+    want.sos = state.aprsSos && !blocked;
+    want.hasPosition = gps_hasPosition(&state.gps_data);
     const enum aprsAutoTask task = aprsAuto_next(&automatic, &want,
                                                  rtx_channelQuiet(), now);
     if (task == APRS_AUTO_NONE)
