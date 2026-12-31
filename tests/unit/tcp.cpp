@@ -902,6 +902,7 @@ TEST_CASE("TCP connects by itself", "[tcp]")
         REQUIRE(tcp_canSend(&c));
 
         tcp_reset(&c);
+        tcp_reset(&c);
         got = poll(t.s, t.now);
         REQUIRE(got.size() == 1);
         REQUIRE((got[0].flags & RST) != 0);

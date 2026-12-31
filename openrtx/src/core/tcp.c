@@ -989,6 +989,8 @@ void tcp_reset(struct tcpConn *c)
         case TCP_CLOSE_WAIT:
             c->state = TCP_RESETTING;
             break;
+        case TCP_RESETTING:
+            break;
         default:
             tcp_abort(c);
             break;
