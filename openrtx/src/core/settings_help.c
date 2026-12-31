@@ -1671,6 +1671,12 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "With a list: one channel at each interval, in turn, or all of them "
           "at once. All misses less there, and more on the side shown.",
           "One|All"),
+    [SETTING_SHORTCUTS] =
+        H(MT "Shortcuts",
+          "Where a digit runs what Tools > More tools > Shortcuts gave it: in "
+          "the main menu, and also held on the main screens. A digit without "
+          "a shortcut does what it always did.",
+          "Off|Menu|Menu and held"),
     [SETTING_NET_SHELL] =
         H(NW "Command line",
           "Take commands as text from the network, on port 23. It needs the "

@@ -508,7 +508,7 @@ typedef struct
     uint8_t overReport     : 2,          // enum overReport, over_report.h
             rollQuiet      : 3,          // enum rollQuiet, roll_call.h
             dualRound      : 1,          // enum dualRound, dualwatch.h
-            _reservedOv1   : 2;
+            shortcuts      : 2;          // enum shortcutUse
     uint8_t dualList;                    // Scan list also watched, 0: none
 }
 __attribute__((packed)) settings_t;
@@ -1232,6 +1232,16 @@ enum overReport {
     OVER_REPORT_10S,
     OVER_REPORT_NEXT, ///< Until the next over ends.
     OVER_REPORT_NUM,  ///< Number of choices, not a choice.
+};
+
+/**
+ * Where the digits run their shortcuts, core/shortcut.h.
+ */
+enum shortcutUse {
+    SHORTCUT_USE_OFF = 0,
+    SHORTCUT_USE_MENU, ///< In the main menu.
+    SHORTCUT_USE_HELD, ///< There, and held on the main screens.
+    SHORTCUT_USE_NUM,  ///< Number of choices, not a choice.
 };
 
 /**

@@ -553,6 +553,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_ROLL_QUIET] = NUM("roll_quiet", 0, ROLL_QUIET_NUM - 1),
     [SETTING_DUAL_LIST] = NUM("dual_list", 0, UINT8_MAX),
     [SETTING_DUAL_ROUND] = NUM("dual_round", 0, 1),
+    [SETTING_SHORTCUTS] = NUM("shortcuts", 0, SHORTCUT_USE_NUM - 1),
 };
 // clang-format on
 
@@ -1119,6 +1120,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->txInMenus;
         case SETTING_TX_OWN:
             return s->txOwn;
+        case SETTING_SHORTCUTS:
+            return s->shortcuts;
         case SETTING_DUAL_ROUND:
             return s->dualRound;
         case SETTING_DUAL_LIST:
@@ -1944,6 +1947,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_TX_OWN:
             s->txOwn = v;
+            break;
+        case SETTING_SHORTCUTS:
+            s->shortcuts = v;
             break;
         case SETTING_DUAL_ROUND:
             s->dualRound = v;

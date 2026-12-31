@@ -446,6 +446,7 @@ enum settingId {
     SETTING_ROLL_QUIET,
     SETTING_DUAL_LIST,
     SETTING_DUAL_ROUND,
+    SETTING_SHORTCUTS,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

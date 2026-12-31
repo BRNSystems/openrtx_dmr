@@ -404,6 +404,7 @@ static const char *const NAMES[] = {
     "roll_quiet",
     "dual_list",
     "dual_round",
+    "shortcuts",
 };
 
 static bool isNumber(const struct settingInfo *info)
