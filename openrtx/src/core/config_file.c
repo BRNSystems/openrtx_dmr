@@ -76,6 +76,7 @@ struct parser {
     settings_t *settings;
     channel_t *vfo;
     struct fsFile *file;
+    bool (*stop)(void); ///< Whether to give up a save; may be NULL.
     struct textReport report;
     uint8_t target;
     char line[CONFIG_LINE_MAX + 1];
@@ -297,6 +298,9 @@ int configFile_load(settings_t *settings, channel_t *vfo,
 
 static int put(struct parser *ps, const char *text)
 {
+    if ((ps->stop != NULL) && ps->stop())
+        return -ECANCELED;
+
     return textFile_put(ps->file, text);
 }
 
@@ -548,10 +552,13 @@ static int writeVfo(struct parser *ps, const char *name, const channel_t *ch)
     return ret;
 }
 
-int configFile_save(const settings_t *settings, const channel_t *vfo)
+int configFile_save(const settings_t *settings, const channel_t *vfo,
+                    bool (*stop)(void))
 {
     if (!fs_isMounted())
         return -ENODEV;
+    if ((stop != NULL) && stop())
+        return -ECANCELED;
 
     struct parser *ps = calloc(1, sizeof(struct parser));
     if (ps == NULL)
@@ -559,6 +566,7 @@ int configFile_save(const settings_t *settings, const channel_t *vfo)
 
     // The parser only reads the settings while saving
     ps->settings = (settings_t *)settings;
+    ps->stop = stop;
     int ret = textFile_create(&ps->file, CONFIG_DIR, CONFIG_SETTINGS_TMP);
     if (ret < 0) {
         free(ps);
@@ -575,8 +583,15 @@ int configFile_save(const settings_t *settings, const channel_t *vfo)
     if (ret == 0)
         ret = writeVfo(ps, "vfo_b", &settings->dualVfoB);
 
-    ret = textFile_commit(ps->file, CONFIG_SETTINGS_TMP, CONFIG_SETTINGS_PATH,
-                          ret);
+    // Closing and removing the temporary file would write too: the next save
+    // starts it anew
+    if ((ret == 0) && (stop != NULL) && stop())
+        ret = -ECANCELED;
+    if (ret == -ECANCELED)
+        fs_discard(ps->file);
+    else
+        ret = textFile_commit(ps->file, CONFIG_SETTINGS_TMP,
+                              CONFIG_SETTINGS_PATH, ret);
     free(ps);
     return ret;
 }

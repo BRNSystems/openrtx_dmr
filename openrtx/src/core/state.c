@@ -269,7 +269,7 @@ void state_init()
 static int saveSettingsAndVfo(const channel_t *vfo)
 {
 #if defined(CONFIG_SETTINGS_INI)
-    const int ret = configFile_save(&state.settings, vfo);
+    const int ret = configFile_save(&state.settings, vfo, NULL);
     if (ret != -ENODEV)
         return ret;
 #elif defined(CONFIG_SETTINGS_FILE)

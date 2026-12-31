@@ -7,6 +7,7 @@
 #ifndef CONFIG_FILE_H
 #define CONFIG_FILE_H
 
+#include <stdbool.h>
 #include <stdint.h>
 #include "core/cps.h"
 #include "core/settings.h"
@@ -52,10 +53,13 @@ int configFile_load(settings_t *settings, channel_t *vfo,
  *
  * @param settings: settings to save.
  * @param vfo: VFO A.
- * @return 0, -ENODEV while no volume is mounted, -ENOMEM, or the file
- * system's error; the old file stays on failure.
+ * @param stop: asked before each line, true to give up without another write
+ * to the flash; may be NULL.
+ * @return 0, -ENODEV while no volume is mounted, -ENOMEM, -ECANCELED when
+ * stopped, or the file system's error; the old file stays on failure.
  */
-int configFile_save(const settings_t *settings, const channel_t *vfo);
+int configFile_save(const settings_t *settings, const channel_t *vfo,
+                    bool (*stop)(void));
 
 #ifdef __cplusplus
 }

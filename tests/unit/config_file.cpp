@@ -197,7 +197,7 @@ TEST_CASE("Settings file round trip", "[config]")
     vfo.fm.txToneEn = 1;
     vfo.fm.txToneType = TONE_CTCSS;
     vfo.fm.txTone = 8;
-    REQUIRE(configFile_save(&s, &vfo) == 0);
+    REQUIRE(configFile_save(&s, &vfo, nullptr) == 0);
 
     const std::string text = readText(CONFIG_SETTINGS_PATH);
     REQUIRE(text.find("\nbrightness = 40 ; ") != std::string::npos);
@@ -225,6 +225,33 @@ TEST_CASE("Settings file round trip", "[config]")
     REQUIRE(vfo2.rx_frequency == 145500000);
     REQUIRE(vfo2.fm.txToneEn == 1);
     REQUIRE(vfo2.fm.txTone == 8);
+}
+
+TEST_CASE("A save that is stopped leaves the old file", "[config]")
+{
+    static int left;
+    settings_t s = default_settings;
+    const channel_t vfo = cps_getDefaultChannel();
+    const auto stop = []() { return --left < 0; };
+
+    freshVolume();
+    s.brightness = 40;
+    REQUIRE(configFile_save(&s, &vfo, nullptr) == 0);
+    const std::string old = readText(CONFIG_SETTINGS_PATH);
+
+    s.brightness = 60;
+    for (const int lines : { 0, 1, 50, 1000 }) {
+        left = lines;
+        REQUIRE(configFile_save(&s, &vfo, stop) == -ECANCELED);
+        REQUIRE(readText(CONFIG_SETTINGS_PATH) == old);
+    }
+    // Nothing stays open, and what is left does not matter
+    REQUIRE(fs_unmount() == 0);
+    REQUIRE(fs_mount() == 0);
+    REQUIRE(readText(CONFIG_SETTINGS_PATH) == old);
+    REQUIRE(configFile_save(&s, &vfo, nullptr) == 0);
+    REQUIRE(readText(CONFIG_SETTINGS_PATH).find("\nbrightness = 60")
+            != std::string::npos);
 }
 
 TEST_CASE("Settings file with bad lines", "[config]")
@@ -299,17 +326,17 @@ TEST_CASE("Config files changed while the PC had them", "[config]")
     REQUIRE(configSync_changed() == 0);
 
     // Created
-    REQUIRE(configFile_save(&s, &vfo) == 0);
+    REQUIRE(configFile_save(&s, &vfo, nullptr) == 0);
     REQUIRE(configSync_changed() == CONFIG_FILE_SETTINGS);
 
     // Rewritten with the same content: no change
     configSync_mark();
-    REQUIRE(configFile_save(&s, &vfo) == 0);
+    REQUIRE(configFile_save(&s, &vfo, nullptr) == 0);
     REQUIRE(configSync_changed() == 0);
 
     // One value changed, same length
     s.brightness = (s.brightness == 50) ? 60 : 50;
-    REQUIRE(configFile_save(&s, &vfo) == 0);
+    REQUIRE(configFile_save(&s, &vfo, nullptr) == 0);
     REQUIRE(configSync_changed() == CONFIG_FILE_SETTINGS);
 
     // Removed
