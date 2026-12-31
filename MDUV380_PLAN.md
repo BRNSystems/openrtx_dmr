@@ -255,15 +255,15 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
           GDx, CS7000 and Linux fixes. Not taken: the low pass before the
           microphone's decimation (95f7c420), soft Golay for the LICH
           (fd7e05c6), the default VFO when out of band (afb280f2)
-    - [ ] E comfort: battery time left and history, day/night theme, GPS
+    - [ ] E comfort (being built): battery time left and history, day/night theme, GPS
           satellite page, safe power-on, power-off when idle, fox hunt history,
           boot picture, QR code of position or callsign, audio spectrum
-    - [ ] F reports: radio check report per over (length, average, peak), stations
+    - [ ] F reports (being built with G): radio check report per over (length, average, peak), stations
           that went quiet in net control, "Full watch" of more than two channels
     - [ ] G settings profiles on the radio, digit shortcuts, zone by position
     - [ ] H receivers (branch more-receivers, being built): marine DSC and ATIS, 406 MHz beacons, M10/M20 sondes,
           FLEX (each after a measurement with the SDR)
-    - [ ] I TX audio: microphone compressor; CTCSS phase reversal tail
+    - [ ] I TX audio (being built with J and M): microphone compressor; CTCSS phase reversal tail
     - [ ] J lone worker timer (off by default), APRS iGate on the PC
     - [ ] K large: MMDVM hotspot over USB, single frequency DMR repeater, "ALL"
           mode, NXDN. After everything else
@@ -271,7 +271,7 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
           useful and interesting; a chat room in the browser for as many people
           as want, with who is there; a board that everyone can write to
     From the survey of TA8BMO and niche firmwares (2026-12-31):
-    - [ ] S digital-modes (being built): NXDN 4800 and 9600 (voice with the AMBE+2 already in
+    - [x] S digital-modes (merged, not tried on the air): NXDN 4800 and 9600 (voice with the AMBE+2 already in
           the tree), D-STAR header and slow data; then dPMR, YSF texts, P25
           identification. Voice of D-STAR and P25 needs one more decoder file
           each: the user agreed to the import on 2026-12-31
@@ -284,15 +284,18 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
           5-tone, MDC1200, DMR voice, M17, APRS, POCSAG, RTTY, CW audio, YSF
           (own radio both ends). Open: SSTV, CW by carrier received, SAME,
           Hell read back, DMR text received
-    - [ ] V the PC app (scripts/companion) with all functions of the radio
-          (branch companion-update, being built)
+    - [x] V the PC app (scripts/companion) with all functions of the radio (not
+          tried with the radio)
+    - [ ] X P25 voice: the order of its 144 bits is in no free document we
+          found (TIA-102.BAAA); dPMR, YSF texts
+    - [ ] Y **DMR and Fusion voice sent by the radio was scrambled wrongly** in
+          nearly every frame, fixed in 1f855da0: check on the air
     - [x] W demo files and a demo for every feature (docs/guide/demo.md); to be
           installed on the radio
     From the audit of the old plans (2026-12-31):
     - [ ] L safety: done in upstream-fixes: no settings reload or sync while
-          transmitting, less rtx stack, CSV work in its own thread. Being
-          built (settings-save): saving the settings blocks the UI thread for
-          1.1 s and delays a PTT from the PC. Open: power-cut tests of the
+          transmitting, less rtx stack, CSV work in its own thread. The
+          settings are saved by a thread of their own (measure on the radio). Open: power-cut tests of the
           file system
     - [ ] M small leftovers: fixed position in beacons and other sent positions;
           script events for files, SSTV pictures and raw data; MDC1200
