@@ -134,6 +134,15 @@ int fs_open(struct fsFile **file, const char *path, const uint8_t flags);
 int fs_close(struct fsFile *file);
 
 /**
+ * Close a file without storing what was written since it was opened or last
+ * closed: the volume keeps the file as it was then. Writes nothing to the
+ * flash.
+ *
+ * @param file: open file, freed.
+ */
+void fs_discard(struct fsFile *file);
+
+/**
  * Read from the current position.
  *
  * @param file: open file.

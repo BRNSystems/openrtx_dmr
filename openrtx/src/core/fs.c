@@ -359,6 +359,18 @@ int fs_close(struct fsFile *file)
     return ret;
 }
 
+void fs_discard(struct fsFile *file)
+{
+    pthread_mutex_lock(&mutex);
+    // As after a failed write: littlefs drops such a file as it closes it
+    file->file.flags |= LFS_F_ERRED;
+    lfs_file_close(&volume->lfs, &file->file);
+    openCount--;
+    pthread_mutex_unlock(&mutex);
+
+    free(file);
+}
+
 int fs_read(struct fsFile *file, void *buf, const size_t len)
 {
     pthread_mutex_lock(&mutex);
