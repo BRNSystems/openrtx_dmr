@@ -331,6 +331,10 @@ TEST_CASE("The web page in the chat room", "[net_talk]")
     REQUIRE(std::string(netRoom_line(room, room->newest))
             == "<eva> Dobr\u00FD den[2J");
 
+    // What port 87 writes is cleaned for the page too
+    ask(a, "x\u202Ey\xC3");
+    REQUIRE(std::string(netRoom_line(room, room->newest)) == "<anna> xy");
+
     // The radio's user gets the last lines, without accents
     const struct netTermTarget target = { "", "", "", NET_TERM_ROOM, 0 };
     struct netTermView view;
@@ -339,7 +343,8 @@ TEST_CASE("The web page in the chat room", "[net_talk]")
     netTerm_poll(NetClient::clock());
     netTerm_view(&view);
     REQUIRE(std::string(view.text)
-            == "* Here: anna eva (radio)\n<eva> Dobry den[2J\n");
+            == "* Here: anna eva (radio)\n<eva> Dobry den[2J\n"
+               "<anna> xy\n");
     netTerm_close();
 
     // Names of the page are taken for port 87

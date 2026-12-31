@@ -145,6 +145,8 @@ static void tellOthers(struct netTalks *t, const size_t from,
     char line[NET_ROOM_LINE];
 
     sniprintf(line, sizeof(line), format, name, text);
+    // Those of port 87 write what they like
+    http_clean(line, sizeof(line) - 1);
     if (room != NULL)
         netRoom_add(room, line);
 
