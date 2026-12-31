@@ -31,6 +31,7 @@ A list of every feature with its state is in [All features](features.md).
 | CW | yes | not tried |
 | DTMF, all 16 digits | yes | not built |
 | SSTV, Robot 36 | yes | yes |
+| SSTV, Martin, Scottie, Robot 72, SC2-180, PD50, PD90, PD120 | yes | not tried |
 | OOK remotes | not tried | an EV1527 code, not from a real remote |
 | Answers to confirmed DMR data, also in the dark | yes | yes |
 | Status by radio in M17, asked by a pager: *Status* | yes | yes |
@@ -71,7 +72,7 @@ looked for in the pager. With a second radio neither was tried.
 | FM | 1750 Hz tone, tone search, tone tail, roger beeps but High-low, FleetSync, VOX, noise squelch with weak signals, TX timer, PTT toggle |
 | DMR | repeaters, private calls and answers, talker alias, call alert, radio check, **emergency**, CC finder, search for repeaters, radios of other makers |
 | M17 | microphone, reflectors and hotspots, BERT, fast speeds, confirmed packets |
-| Data | SSTV in all modes but Robot 36, Hell, CW reception, sending OOK codes, sensors, KISS, digipeater, APRS beacons and acknowledgements, APRS from real stations, weather balloons |
+| Data | receiving SSTV in all modes but Robot 36, sending PD160 to PD290, Hell, CW reception, sending OOK codes, sensors, KISS, digipeater, APRS beacons and acknowledgements, APRS from real stations, weather balloons |
 | Between radios | file transfer, mesh, radio games, *All* of status by radio, encrypted texts in DMR, repeated texts |
 | Network | IP and pings in DMR between two radios; IP of the PC by radio; browser, terminal, command line and `rtxctl.py` by radio; Windows and macOS; pages by scripts; second ID and *Own* addresses; name search |
 | Transmitting | TX without PTT: Also when dark |

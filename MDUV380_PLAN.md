@@ -263,6 +263,23 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     - [ ] J lone worker timer (off by default), APRS iGate on the PC
     - [ ] K large: MMDVM hotspot over USB, single frequency DMR repeater, "ALL"
           mode, NXDN. After everything else
+    - [ ] R web-pages (user, 2026-12-31): the radio's web pages with everything
+          useful and interesting; a chat room in the browser for as many people
+          as want, with who is there; a board that everyone can write to
+    From the audit of the old plans (2026-12-31):
+    - [ ] L safety: refuse a settings reload and the sync after USB Files while
+          transmitting; rtx stack (1790 of 2048 B in APRS); long file work out
+          of the UI thread; power-cut tests of the file system
+    - [ ] M small leftovers: fixed position in beacons and other sent positions;
+          script events for files, SSTV pictures and raw data; MDC1200
+          emergency shown; SAME by county and with sound; rename a waypoint;
+          crash report in the log; `#` help on every entry; import of factory
+          scan lists; mesh to a callsign; read-only network password
+    - [ ] N finer volume steps (asked by the user: 256 knob steps make 62 gains);
+          cluttered message screens
+    - [ ] O file transfer: resume, several files, compression; recording of YSF
+    - [ ] P 8-bit framebuffer (20 KB of RAM) and pictures streamed by row
+    - [ ] Q on-air decoders from the scratchpad into scripts/
     - left out: P25/YSF full rate voice and D-STAR (decoder, licence), trunking,
       remote monitor/stun/kill, raw replay of remotes, AIS and 9600 baud (the
       receiver is too narrow), more languages.
