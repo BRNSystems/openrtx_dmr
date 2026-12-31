@@ -266,3 +266,11 @@ again: every request sent after an own transmission was answered. The best
 offset of the SDR moved up by several 100 Hz with this.
 `radio_enableRx()` in `radio_UV3x0.cpp` does so for all modes. The drivers of
 the other radios still switch directly; not tried there.
+
+## AT1846S: from receive to transmit
+Switched to TX on the MD-UV390 Plus (433.5 MHz, 2026-12-31) the carrier starts
+about 6 kHz high and needs 50 ms to settle, and 20 ms more after the PA comes
+on. With the PA on at once this ran into the preamble of M17: half of its
+packets were lost at a CC1101. `radio_enableTx()` now switches the chip first
+and the PA 50 ms later. Starting the audio stream before the switch is worse:
+the input then drifts for 200 ms.

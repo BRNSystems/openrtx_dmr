@@ -218,12 +218,13 @@ static constexpr float PLUS_MID_3W_UHF = 0.43f;
 /*
  * Level of M17 and System Fusion from the MCU, found experimentally. On a
  * MD-UV390 Plus measured with an SDR at 433.5 MHz: with +6 dB the deviation
- * was 7 dB low, with +12 dB 1.2 dB low; the mod1 amplitude (Q) makes up for
- * the rest. Mod2 (I) has no effect on this path. From +15 dB on it clips.
+ * was 7 dB low, with +12 dB 3.6 dB low; the mod1 amplitude (Q) makes up for
+ * the rest: M17 then has 2.40 of 2.40 kHz, System Fusion 2.74 of 2.70 kHz.
+ * Mod2 (I) has no effect on this path. From +15 dB on it clips.
  */
 #ifdef PLATFORM_MDUV3x0P
 static constexpr int8_t MCU_4FSK_GAIN_DB = 12;
-static constexpr uint8_t MCU_4FSK_Q_PERCENT = 115;
+static constexpr uint8_t MCU_4FSK_Q_PERCENT = 150;
 #else
 static constexpr int8_t MCU_4FSK_GAIN_DB = 6;
 static constexpr uint8_t MCU_4FSK_Q_PERCENT = 100;
@@ -951,11 +952,12 @@ void radio_enableTx()
     // FIXME: workaround to fix a small carrier-only gap which appears at the
     // beginning of each transmission. This problem is particularly evident in
     // M17 mode because it causes the truncation of the preamble sequence.
+    // The transmitter settles in this time too, with the PA still off.
     //
+    at1846s.setFuncMode(AT1846S_FuncMode::TX);
     if (!rtx_isDmrMode(config->opMode) && !pulseKeying && !symbols)
         sleepFor(0, 50);
 
-    at1846s.setFuncMode(AT1846S_FuncMode::TX);
 #if defined(CONFIG_OOK) || defined(CONFIG_CW)
     ookTxStart = getTick();
 #endif
