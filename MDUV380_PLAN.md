@@ -241,7 +241,7 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     - message encryption: approved, see 10c
 11c. from the survey of 2026-12-31 (other firmwares; user: queue, build and test
     all useful ones without asking). A batch is one branch.
-    - [ ] A fm-codes: DTMF decoder, DTMF memories, squelch opened by the own
+    - [x] A fm-codes (5-tone call and stored DTMF still open): DTMF decoder, DTMF memories, squelch opened by the own
           5-tone ID or a DTMF code, calling a 5-tone ID
     - [ ] B channel-tools: VFO to new channel, channel by number, find by name,
           contact with its own timeslot, actions on a caller in Last heard
@@ -266,6 +266,16 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     - [ ] R web-pages (user, 2026-12-31): the radio's web pages with everything
           useful and interesting; a chat room in the browser for as many people
           as want, with who is there; a board that everyone can write to
+    From the survey of TA8BMO and niche firmwares (2026-12-31):
+    - [ ] S digital-modes: NXDN 4800 and 9600 (voice with the AMBE+2 already in
+          the tree), D-STAR header and slow data; then dPMR, YSF texts, P25
+          identification. Voice of D-STAR and P25 needs one more decoder file
+          each: the user has to agree to the import
+    - [ ] T packet at 4800 baud with IL2P; offline map; frequency counter and
+          scope of the audio; receive-only lock; Doppler for SSTV; bearing by
+          ear; cap on automatic answers; POCSAG copies combined; browser editor
+    - [ ] U every digital mode tried on VHF, both ways (user, 2026-12-31), at
+          169.4-169.475 MHz, 1 % of the time
     From the audit of the old plans (2026-12-31):
     - [ ] L safety: refuse a settings reload and the sync after USB Files while
           transmitting; rtx stack (1790 of 2048 B in APRS); long file work out

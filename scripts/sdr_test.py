@@ -30,8 +30,9 @@ import sys
 
 import numpy as np
 
-ISM_LOW = 433.05e6
-ISM_HIGH = 434.79e6
+# Free of licence in the EU, at low power: the 433 MHz ISM band, and for tests of
+# the VHF side the short range devices at 169.4 MHz (1 % of the time)
+TX_BANDS = ((433.05e6, 434.79e6), (169.4e6, 169.475e6))
 RATE = 240000  # SDR sample rate, Hz
 
 SYNC = 0x7CD215D8
@@ -220,8 +221,9 @@ def slice_bits(freq: np.ndarray, baud: int) -> list:
 # -- SDR --------------------------------------------------------------------
 
 def check_freq(freq: float) -> None:
-    if not ISM_LOW <= freq <= ISM_HIGH:
-        sys.exit(f"Error: {freq / 1e6:.4f} MHz is outside the 433 MHz ISM band")
+    if not any(low <= freq <= high for low, high in TX_BANDS):
+        sys.exit(f"Error: {freq / 1e6:.4f} MHz is outside the free bands at "
+                 "433 and 169.4 MHz")
 
 
 def usrp(args):
