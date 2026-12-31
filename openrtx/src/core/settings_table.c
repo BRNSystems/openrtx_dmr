@@ -494,6 +494,8 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_RX_TREBLE] = NUM("rx_treble", -RX_EQ_STEPS, RX_EQ_STEPS),
     [SETTING_RX_NOTCH] = NUM("rx_notch", 0, RX_NOTCH_NUM - 1),
     [SETTING_RX_NOTCH_HZ] = STEP("rx_notch_hz", RX_NOTCH_HZ_MIN, RX_NOTCH_HZ_MAX, RX_NOTCH_HZ_STEP),
+    [SETTING_SCHEDULE_ALERT] = NUM("schedule_alert", 0, SCHEDULE_ALERT_NUM - 1),
+    [SETTING_SCHEDULE_TUNE] = FLAG("schedule_tune"),
 };
 // clang-format on
 
@@ -1035,6 +1037,10 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->rxNotch;
         case SETTING_RX_NOTCH_HZ:
             return s->rxNotchHz;
+        case SETTING_SCHEDULE_ALERT:
+            return s->scheduleAlert;
+        case SETTING_SCHEDULE_TUNE:
+            return s->scheduleTune;
         case SETTING_GPS_FIXED_LAT:
             return s->gpsFixedLat;
         case SETTING_GPS_FIXED_LON:
@@ -1769,6 +1775,12 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_RX_NOTCH_HZ:
             s->rxNotchHz = v;
+            break;
+        case SETTING_SCHEDULE_ALERT:
+            s->scheduleAlert = v;
+            break;
+        case SETTING_SCHEDULE_TUNE:
+            s->scheduleTune = v;
             break;
         case SETTING_GPS_FIXED_LAT:
             s->gpsFixedLat = v;

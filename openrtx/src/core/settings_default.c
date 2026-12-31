@@ -319,4 +319,6 @@ const settings_t default_settings =
     .rxMid = 0,
     .rxTreble = 0,
     .rxNotch = RX_NOTCH_OFF,
+    .scheduleAlert = SCHEDULE_ALERT_BEEP, // Nothing without the file
+    .scheduleTune = 0,                  // The radio stays where it is
 };

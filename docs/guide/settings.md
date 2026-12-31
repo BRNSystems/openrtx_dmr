@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 288 settings in use.
+There are 290 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -429,6 +429,8 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Audio high | `rx_treble` | radio | -4 to 4 | 0 | High tones of received voice, in steps of 3 dB. |
 | Tone filter | `rx_notch` | radio | 0 = Off<br>1 = Manual<br>2 = Auto | 0 = Off | Takes a tone that does not stop out of received voice: the one at the set frequency, or the strongest found. |
 | Tone filter Hz | `rx_notch_hz` | radio | 300 to 3000, in steps of 10 | 1000 | Frequency of the manual tone filter. |
+| Alarm | `schedule_alert` | radio | 0 = Off<br>1 = Screen<br>2 = Beep | 2 = Beep | What the radio does at each time set in a file on the radio: show its text, and with Beep also a tone. |
+| Tune on alarm | `schedule_tune` | radio | 0 = Off<br>1 = On | 0 = Off | At each time set in the file, go to the channel given there, and back after it. Nothing is transmitted while there. Enter stays there, Esc goes back. |
 | No answer | `rec_missed` | recorder | 0 = Off<br>1 = List<br>2 = Record | 1 = List | Calls to the own ID or callsign that get no answer: a list of them, and their number on the screen. With Record each call to this radio is also recorded. It needs the event log. |
 | CW speed | `cw_train_speed` | cw | 0 = 8<br>1 = 12<br>2 = 16<br>3 = 24 | 1 = 12 | Speed of the CW letters of More tools, in words per minute (WPM). |
 | CW letters | `cw_train_lesson` | cw | 1 to 35 | 1 | How many letters the CW of More tools has: 1 is the first two, each step adds one. |

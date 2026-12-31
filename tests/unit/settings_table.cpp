@@ -351,6 +351,8 @@ static const char *const NAMES[] = {
     "rx_treble",
     "rx_notch",
     "rx_notch_hz",
+    "schedule_alert",
+    "schedule_tune",
 };
 
 static bool isNumber(const struct settingInfo *info)

@@ -401,6 +401,8 @@ enum settingId {
     SETTING_RX_TREBLE,
     SETTING_RX_NOTCH,
     SETTING_RX_NOTCH_HZ,
+    SETTING_SCHEDULE_ALERT,
+    SETTING_SCHEDULE_TUNE,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

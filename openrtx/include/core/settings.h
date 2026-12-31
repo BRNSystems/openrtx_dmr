@@ -449,6 +449,9 @@ typedef struct
     int8_t  rxTreble;
     uint8_t rxNotch        : 2,          // enum rxNotch
             _reservedRf1   : 6;
+    uint8_t scheduleAlert  : 2,          // enum scheduleAlert
+            scheduleTune   : 1,          // Tune to the channel of a schedule
+            _reservedSd1   : 5;
 }
 __attribute__((packed)) settings_t;
 
@@ -1052,6 +1055,16 @@ enum satDoppler {
     SAT_DOPPLER_RX,      ///< The receiver's.
     SAT_DOPPLER_BOTH,    ///< The transmitter's too.
     SAT_DOPPLER_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * How a time of /config/schedule.txt is announced, core/schedule.h.
+ */
+enum scheduleAlert {
+    SCHEDULE_ALERT_OFF = 0, ///< Not at all.
+    SCHEDULE_ALERT_SCREEN,  ///< On the screen.
+    SCHEDULE_ALERT_BEEP,    ///< And with a beep.
+    SCHEDULE_ALERT_NUM,     ///< Number of choices, not a choice.
 };
 
 /**
