@@ -14,6 +14,8 @@ static constexpr float NOISE_START = 6000.0f; ///< Before any was heard.
 static constexpr float NOISE_MIN = 200.0f;    ///< No signal path at all.
 static constexpr float NOISE_RISE = 0.25f;    ///< Share taken of a block.
 static constexpr float NOISE_FALL = 0.004f;   ///< A carrier lowers it: slow.
+static constexpr float BIAS_RATE = 0.016f;    ///< Share taken of a block.
+static constexpr float SPAN = 5.0f;           ///< Histogram, of the noise.
 static constexpr float STEADY = 0.35f;        ///< Step, share of the noise.
 static constexpr float REACH_MIN = 0.25f;     ///< Tolerance, sensitivity 0.
 static constexpr float REACH_STEP = 0.07f;    ///< More for each step of it.
@@ -45,13 +47,15 @@ void OokReader::reset()
     doubt = 0;
     last = 0;
     level = 0;
+    bias = 0.0f;
     on = false;
     idle = true;
+    started = false;
 }
 
 void OokReader::setSensitivity(const uint8_t level)
 {
-    reach = REACH_MIN + REACH_STEP * std::min(level, LEVEL_MAX);
+    reach = REACH_MIN + REACH_STEP * ((level < LEVEL_MAX) ? level : LEVEL_MAX);
 }
 
 /*
@@ -60,9 +64,19 @@ void OokReader::setSensitivity(const uint8_t level)
  */
 void OokReader::followNoise(const int16_t *samples, const size_t count)
 {
+    int32_t total = 0;
+    for (size_t i = 0; i < count; i++)
+        total += samples[i];
+
+    // The converter's own offset: next to it the noise looks too large
+    const float middle = static_cast<float>(total) / count;
+    bias += (middle - bias) * (started ? BIAS_RATE : 1.0f);
+    started = true;
+
+    const int centre = static_cast<int>(bias);
     uint32_t sum = 0;
     for (size_t i = 0; i < count; i++)
-        sum += abs(static_cast<int>(samples[i]));
+        sum += abs(samples[i] - centre);
 
     const float mean = static_cast<float>(sum) / count;
     noise += (mean - noise) * ((mean > noise) ? NOISE_RISE : NOISE_FALL);
@@ -76,6 +90,9 @@ void OokReader::followNoise(const int16_t *samples, const size_t count)
 void OokReader::findLevel(const int16_t *samples, const size_t count)
 {
     const int steady = static_cast<int>(noise * STEADY);
+    const int size = static_cast<int>(noise * 2.0f * SPAN / BINS) + 1;
+    const int lowest = static_cast<int>(bias)
+                     - size * static_cast<int>(BINS / 2);
 
     for (uint16_t &bin : histogram)
         bin /= 2;
@@ -83,8 +100,10 @@ void OokReader::findLevel(const int16_t *samples, const size_t count)
     int before = last;
     for (size_t i = 0; i < count; i++) {
         const int now = samples[i];
-        if (abs(now - before) < steady)
-            histogram[(now + 32768) / BIN_SIZE]++;
+        const int bin = (now - lowest) / size;
+        if ((abs(now - before) < steady) && (now >= lowest)
+            && (bin < static_cast<int>(BINS)))
+            histogram[bin]++;
         before = now;
     }
 
@@ -105,11 +124,8 @@ void OokReader::findLevel(const int16_t *samples, const size_t count)
     const uint32_t weight = histogram[best - 1] + histogram[best]
                           + histogram[best + 1];
     const int32_t lean = histogram[best + 1] - histogram[best - 1];
-    const int32_t centre = static_cast<int32_t>(best * BIN_SIZE)
-                         + static_cast<int32_t>(BIN_SIZE / 2) - 32768;
-    level = static_cast<int16_t>(
-        centre + lean * static_cast<int32_t>(BIN_SIZE)
-                     / static_cast<int32_t>(weight));
+    const int32_t centre = lowest + static_cast<int>(best) * size + size / 2;
+    level = centre + lean * size / static_cast<int32_t>(weight);
 }
 
 /*
@@ -154,8 +170,7 @@ int16_t OokReader::takeTime(const uint32_t length)
 {
     const uint64_t us = (static_cast<uint64_t>(length) * US_PER_S + rate / 2)
                       / rate;
-    const int16_t time = static_cast<int16_t>(
-        std::min<uint64_t>(us, TIME_MAX));
+    const int16_t time = (us < TIME_MAX) ? static_cast<int16_t>(us) : TIME_MAX;
 
     return on ? time : -time;
 }

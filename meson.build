@@ -104,6 +104,20 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/voicePromptData.S',
                'openrtx/src/core/nvmem_access.c',
                'openrtx/src/protocols/data/ook.c',
+               'openrtx/src/protocols/data/ook_rx.c',
+               'openrtx/src/protocols/data/OokReader.cpp',
+               'openrtx/src/protocols/data/ook_rx/ook_bits.c',
+               'openrtx/src/protocols/data/ook_rx/ook_remote.c',
+               'openrtx/src/protocols/data/ook_rx/ook_intertechno.c',
+               'openrtx/src/protocols/data/ook_rx/ook_manchester.c',
+               'openrtx/src/protocols/data/ook_rx/ook_keeloq.c',
+               'openrtx/src/protocols/data/ook_rx/ook_nexus.c',
+               'openrtx/src/protocols/data/ook_rx/ook_lacrosse.c',
+               'openrtx/src/protocols/data/ook_rx/ook_oregon.c',
+               'openrtx/src/protocols/data/ook_rx/ook_wh2.c',
+               'openrtx/src/protocols/data/ook_rx/ook_sl109.c',
+               'openrtx/src/protocols/data/ook_rx/ook_acurite.c',
+               'openrtx/src/protocols/data/ook_rx/ook_f007th.c',
                'openrtx/src/protocols/data/ax25.c',
                'openrtx/src/protocols/data/ax25_modulator.c',
                'openrtx/src/protocols/data/ax25_demodulator.c',
@@ -2542,6 +2556,10 @@ tx_power_test = executable('tx_power_test',
                            sources : unit_test_src + ['tests/unit/tx_power.cpp'],
                            kwargs  : unit_test_opts)
 
+ook_rx_test = executable('ook_rx_test',
+                         sources : unit_test_src + ['tests/unit/ook_rx.cpp'],
+                         kwargs : unit_test_opts)
+
 rtty_test = executable('rtty_test',
                        sources : unit_test_src + ['tests/unit/rtty.cpp'],
                        kwargs  : unit_test_opts)
@@ -2642,6 +2660,7 @@ test('Codeplug Test',         cps_test)
 ## test('Linux InputStream Test', linux_inputStream_test)
 test('minmea conversion Test', minmea_conversion_test)
 test('OOK waveform Test', ook_test)
+test('OOK receive Test', ook_rx_test)
 test('AX.25 frame Test', ax25_test)
 test('APRS position Test', aprs_test)
 test('APRS station list Test', aprs_stations_test)

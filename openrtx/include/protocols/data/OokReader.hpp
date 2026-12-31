@@ -25,9 +25,9 @@ class OokReader
 {
 public:
     static constexpr uint32_t SAMPLE_RATE = 24000; ///< Of the radio, Hz.
-    static constexpr uint8_t LEVEL_MAX = 9;     ///< Largest sensitivity.
-    static constexpr uint8_t LEVEL_DEFAULT = 4; ///< Default sensitivity.
-    static constexpr int16_t TIME_MAX = 32000;  ///< Longest time given, us.
+    static constexpr uint8_t LEVEL_MAX = 9;        ///< Largest sensitivity.
+    static constexpr uint8_t LEVEL_DEFAULT = 4;    ///< Default sensitivity.
+    static constexpr int16_t TIME_MAX = 32000;     ///< Longest time given, us.
 
     /**
      * Constructor.
@@ -99,27 +99,28 @@ private:
     bool step(const int16_t sample);
     int16_t takeTime(const uint32_t length);
 
-    static constexpr size_t BINS = 128;      ///< Of the histogram.
-    static constexpr uint32_t BIN_SIZE = 65536 / BINS;
-    static constexpr float ON_SCORE = 1.0f;     ///< Evidence for a carrier.
-    static constexpr float ON_WIDTH = 4.0f;     ///< More, by the window.
-    static constexpr float OFF_SCORE = 2.0f;    ///< For the end of one.
-    static constexpr float AGAINST_MAX = 1.5f;  ///< Of one sample.
+    static constexpr size_t BINS = 128;        ///< Of the histogram.
+    static constexpr float ON_SCORE = 1.0f;    ///< Evidence for a carrier.
+    static constexpr float ON_WIDTH = 4.0f;    ///< More, by the window.
+    static constexpr float OFF_SCORE = 2.0f;   ///< For the end of one.
+    static constexpr float AGAINST_MAX = 1.5f; ///< Of one sample.
 
-    std::array<uint16_t, BINS> histogram; ///< Of the steady samples.
-    uint32_t rate;                        ///< Samples a second.
-    float reach;                          ///< Tolerance, share of the noise.
-    float noise;                          ///< See noiseLevel().
-    float level;                          ///< See carrierLevel().
-    float jitter;                         ///< Mean distance from level.
-    float window;                         ///< Distance that says nothing.
-    float onScore;                        ///< Evidence for a carrier.
-    float score;                          ///< Evidence for a change so far.
-    uint32_t length;                      ///< Samples of the present time.
-    uint32_t doubt;                       ///< Of these, since score left 0.
-    int16_t last;                         ///< Sample before.
-    bool on;                              ///< See carrier().
-    bool idle;                            ///< The pause was given already.
+    std::array<uint16_t, BINS> histogram;      ///< Of the steady samples.
+    uint32_t rate;                             ///< Samples a second.
+    float reach;     ///< Tolerance, share of the noise.
+    float noise;     ///< See noiseLevel().
+    float bias;      ///< Mean of the samples.
+    float level;     ///< See carrierLevel().
+    float jitter;    ///< Mean distance from level.
+    float window;    ///< Distance that says nothing.
+    float onScore;   ///< Evidence for a carrier.
+    float score;     ///< Evidence for a change so far.
+    uint32_t length; ///< Samples of the present time.
+    uint32_t doubt;  ///< Of these, since score left 0.
+    int16_t last;    ///< Sample before.
+    bool on;         ///< See carrier().
+    bool started;    ///< bias is there.
+    bool idle;       ///< The pause was given already.
 };
 
 #endif // OOK_READER_H

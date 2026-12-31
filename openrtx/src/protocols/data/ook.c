@@ -13,14 +13,6 @@
 #include <limits.h>
 #include <string.h>
 
-struct ook_rc_protocol {
-    uint16_t pulse_us;
-    uint8_t sync[2];
-    uint8_t zero[2];
-    uint8_t one[2];
-    bool inverted;
-};
-
 static const struct ook_rc_protocol rc_protocols[] = {
     { 350, { 1, 31 }, { 1, 3 }, { 3, 1 }, false },
     { 650, { 1, 10 }, { 1, 2 }, { 2, 1 }, false },
@@ -30,6 +22,14 @@ static const struct ook_rc_protocol rc_protocols[] = {
     { 450, { 23, 1 }, { 1, 2 }, { 2, 1 }, true },
     { 150, { 2, 62 }, { 1, 6 }, { 6, 1 }, false },
 };
+
+const struct ook_rc_protocol *ook_rcProtocol(const uint8_t number)
+{
+    if ((number == 0U) || (number > ARRAY_SIZE(rc_protocols)))
+        return NULL;
+
+    return &rc_protocols[number - 1U];
+}
 
 // Shifting a uint32_t by 32 or more is undefined, so callers bound bits first
 static bool code_fits(const uint32_t code, const uint8_t bits)
