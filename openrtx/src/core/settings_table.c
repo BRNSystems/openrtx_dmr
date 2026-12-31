@@ -515,6 +515,20 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_NET_AIR_ID] = UNUM("net_air_id", DMR_ID_MAX),
     [SETTING_TX_IN_MENUS] = FLAG("tx_in_menus"),
     [SETTING_TX_OWN] = NUM("tx_own", 0, TX_OWN_NUM - 1),
+    [SETTING_APRS_SMART] = NUM("aprs_smart", 0, APRS_SMART_NUM - 1),
+    [SETTING_APRS_SLOW] = NUM("aprs_slow", 0, APRS_SLOW_NUM - 1),
+    [SETTING_APRS_FAST] = NUM("aprs_fast", 0, APRS_FAST_NUM - 1),
+    [SETTING_APRS_DECAY] = FLAG("aprs_decay"),
+    [SETTING_APRS_SYMBOL] = { .name = "aprs_symbol",
+                              .min = FIELD_SIZE(aprsSymbol) - 1,
+                              .max = FIELD_SIZE(aprsSymbol),
+                              .type = SETTING_STRING },
+    [SETTING_APRS_COMMENT] = TEXT("aprs_comment", FIELD_SIZE(aprsComment)),
+    [SETTING_APRS_DATA] = NUM("aprs_data", 0, APRS_DATA_NUM - 1),
+    [SETTING_APRS_SSID] = NUM("aprs_ssid", 0, 16),
+    [SETTING_APRS_FREQUENCY] = UNUM("aprs_frequency", UINT32_MAX),
+    [SETTING_APRS_POWER] = NUM("aprs_power", 0, TX_POWER_LEVEL_COUNT),
+    [SETTING_APRS_WIDE] = FLAG("aprs_wide"),
 };
 // clang-format on
 
@@ -524,9 +538,9 @@ static bool isNumber(const struct settingInfo *info)
 }
 
 /*
- * A scan edge: 0 (the VFO's band) or a frequency inside a band.
+ * 0, for none, or a frequency inside a band.
  */
-static bool scanEdgeOk(const int64_t freq)
+static bool frequencyOk(const int64_t freq)
 {
     const hwInfo_t *hw = platform_getHwInfo();
 
@@ -550,7 +564,8 @@ static bool valueOk(const uint16_t id, const int64_t value)
             return (value == 512) || (value == 1200) || (value == 2400);
         case SETTING_SCAN_LOWER:
         case SETTING_SCAN_UPPER:
-            return scanEdgeOk(value);
+        case SETTING_APRS_FREQUENCY:
+            return frequencyOk(value);
         default:
             return true;
     }
@@ -1074,6 +1089,24 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->txInMenus;
         case SETTING_TX_OWN:
             return s->txOwn;
+        case SETTING_APRS_SMART:
+            return s->aprsSmart;
+        case SETTING_APRS_SLOW:
+            return s->aprsSlow;
+        case SETTING_APRS_FAST:
+            return s->aprsFast;
+        case SETTING_APRS_DECAY:
+            return s->aprsDecay;
+        case SETTING_APRS_DATA:
+            return s->aprsData;
+        case SETTING_APRS_SSID:
+            return s->aprsSsid;
+        case SETTING_APRS_FREQUENCY:
+            return s->aprsFrequency;
+        case SETTING_APRS_POWER:
+            return s->aprsPower;
+        case SETTING_APRS_WIDE:
+            return s->aprsWide;
         case SETTING_GPS_FIXED_LAT:
             return s->gpsFixedLat;
         case SETTING_GPS_FIXED_LON:
@@ -1854,6 +1887,33 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         case SETTING_TX_OWN:
             s->txOwn = v;
             break;
+        case SETTING_APRS_SMART:
+            s->aprsSmart = v;
+            break;
+        case SETTING_APRS_SLOW:
+            s->aprsSlow = v;
+            break;
+        case SETTING_APRS_FAST:
+            s->aprsFast = v;
+            break;
+        case SETTING_APRS_DECAY:
+            s->aprsDecay = v;
+            break;
+        case SETTING_APRS_DATA:
+            s->aprsData = v;
+            break;
+        case SETTING_APRS_SSID:
+            s->aprsSsid = v;
+            break;
+        case SETTING_APRS_FREQUENCY:
+            s->aprsFrequency = v;
+            break;
+        case SETTING_APRS_POWER:
+            s->aprsPower = v;
+            break;
+        case SETTING_APRS_WIDE:
+            s->aprsWide = v;
+            break;
         case SETTING_GPS_FIXED_LAT:
             s->gpsFixedLat = v;
             break;
@@ -2049,6 +2109,10 @@ static const uint8_t *fieldData(const settings_t *s, const uint16_t id)
             return (const uint8_t *)s->netIp;
         case SETTING_NET_DNS:
             return (const uint8_t *)s->netDns;
+        case SETTING_APRS_SYMBOL:
+            return (const uint8_t *)s->aprsSymbol;
+        case SETTING_APRS_COMMENT:
+            return (const uint8_t *)s->aprsComment;
         default:
             return (const uint8_t *)&s->dualVfoB;
     }

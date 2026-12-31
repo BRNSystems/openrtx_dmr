@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 307 settings in use.
+There are 318 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -34,6 +34,7 @@ There are 307 settings in use.
 - [Settings > Radio > TX & shift](#settings--radio--tx--shift)
 - [Settings > Selcall](#settings--selcall)
 - [Settings > Security](#settings--security)
+- [Settings > APRS > Beacons](#settings--aprs--beacons)
 - [Settings > APRS](#settings--aprs)
 - [Settings > DMR](#settings--dmr)
 - [Settings > Radio > Modem & debug](#settings--radio--modem--debug)
@@ -196,14 +197,30 @@ Only in the `_mod` builds, for modified radios.
 | Battery save | `rx_save` | radio | 0 = Off<br>1 = When dark<br>2 = Always | 0 = Off | On a channel quiet for 5 s the receiver is off, and on for a moment every off time to look for a signal above the squelch. The start of a call or a short message may be lost. |
 | Off time | `rx_save_sleep` | radio | 0 = 0.2 s<br>1 = 0.5 s<br>2 = 1 s<br>3 = 2 s | 0 = 0.2 s | How long the receiver is off each time. More time saves more battery, but more of a call may be lost. |
 
+## Settings > APRS > Beacons
+
+| Entry | Key | Section | Values | Default | Meaning |
+|---|---|---|---|---|---|
+| Beacon | `aprs_beacon` | aprs | 0 = Off<br>1 = 1 min<br>2 = 2 min<br>3 = 5 min<br>4 = 10 min<br>5 = 15 min<br>6 = 30 min<br>7 = 60 min | 0 = Off | Send the position by itself after this time, in the APRS mode or on the frequency for other modes. Needs a GPS fix. Transmits without PTT, on a quiet channel. |
+| After move | `aprs_move` | aprs | 0 = Off<br>1 = 100<br>2 = 200<br>3 = 300<br>4 = 500<br>5 = 1000<br>6 = 2000<br>7 = 3000 | 0 = Off | Send the position by itself when this far from the last one, in meter, not more than every 30 s. Transmits without PTT. |
+| By speed | `aprs_smart` | aprs | 0 = Off<br>1 = On foot<br>2 = Bicycle<br>3 = Car | 0 = Off | The faster you move, the more often the position is sent, and at a turn too. It replaces Beacon. Transmits without PTT. |
+| When slow | `aprs_slow` | aprs | 0 = 5 min<br>1 = 10 min<br>2 = 15 min<br>3 = 20 min<br>4 = 30 min<br>5 = 60 min | 4 = 30 min | By speed: time between two beacons at a low speed or standing. |
+| When fast | `aprs_fast` | aprs | 0 = 30 s<br>1 = 1 min<br>2 = 2 min<br>3 = 3 min<br>4 = 5 min | 2 = 2 min | By speed: time between two beacons at a high speed. |
+| Rarer standing | `aprs_decay` | aprs | 0 = Off<br>1 = On | 0 = Off | Where you stay within 100 m, the time to the next beacon doubles each time, up to an hour. |
+| Symbol | `aprs_symbol` | aprs | text, up to 2 characters | `/>` | How maps show you: the table, / or a backslash or an overlay 0-9 A-Z, and the code. /> is a car, /[ a person, /b a bicycle. |
+| Comment | `aprs_comment` | aprs | text, up to 27 characters | empty | Text sent with your position, 27 characters. |
+| Send also | `aprs_data` | aprs | 0 = Nothing<br>1 = Course<br>2 = Altitude<br>3 = Both | 3 = Both | What the GPS gives and goes with the position: course and speed while moving, the altitude. |
+| Frequency | `aprs_frequency` | aprs | 0 to 4294967295 | 0 | Beacons from other modes than APRS go out here, in Hz: the radio changes there for a moment and comes back. 0: beacons in the APRS mode only, on its channel. |
+| TX power | `aprs_power` | aprs | 0 = As set<br>1 = 50mW<br>2 = 250mW<br>3 = 500mW<br>4 = 750mW<br>5 = 1W<br>6 = 2W<br>7 = 3W<br>8 = 5W<br>9 = 10W<br>10 = +W-<br>11 = 25mW<br>12 = 10mW<br>13 = 5mW<br>14 = 1mW<br>15 = Min | 0 = As set | Power of the beacons from other modes. As set: the power of the channel in use. |
+| Width | `aprs_wide` | aprs | 0 = 12.5 kHz<br>1 = 25 kHz | 0 = 12.5 kHz | Bandwidth of the beacons from other modes. |
+
 ## Settings > APRS
 
 | Entry | Key | Section | Values | Default | Meaning |
 |---|---|---|---|---|---|
-| Beacon | `aprs_beacon` | aprs | 0 = Off<br>1 = 1 min<br>2 = 2 min<br>3 = 5 min<br>4 = 10 min<br>5 = 15 min<br>6 = 30 min<br>7 = 60 min | 0 = Off | APRS mode: send the position by itself after this time. Needs a GPS fix. Transmits without PTT, on a quiet channel. |
-| Beacon after move | `aprs_move` | aprs | 0 = Off<br>1 = 100<br>2 = 200<br>3 = 300<br>4 = 500<br>5 = 1000<br>6 = 2000<br>7 = 3000 | 0 = Off | APRS mode: send the position by itself when this far from the last one, in meter, not more than every 30 s. Transmits without PTT. |
 | Acknowledge | `aprs_ack` | aprs | 0 = Off<br>1 = On | 0 = Off | APRS mode: answer a message to your callsign that asks for it. Transmits without PTT. |
 | Path | `aprs_path` | aprs | 0 = Direct<br>1 = WIDE1-1<br>2 = WIDE1-1, WIDE2-1 | 0 = Direct | Which digipeater relays the beacons and answers. |
+| SSID | `aprs_ssid` | aprs | 0 = In callsign<br>1 = 0<br>2 = 1<br>3 = 2<br>4 = 3<br>5 = 4<br>6 = 5<br>7 = 6<br>8 = 7<br>9 = 8<br>10 = 9<br>11 = 10<br>12 = 11<br>13 = 12<br>14 = 13<br>15 = 14<br>16 = 15 | 0 = In callsign | Number after your callsign in APRS. In callsign: as you wrote it there, none if you did not. |
 | Digipeater | `aprs_digi` | aprs | 0 = Off<br>1 = Fill-in<br>2 = WIDE | 0 = Off | APRS mode: repeat received frames whose path asks for it. Fill-in repeats WIDE1-1, WIDE also WIDE2-N. Transmits without PTT. |
 | Error correction | `aprs_fec` | aprs | 0 = Off<br>1 = For all<br>2 = Short | 0 = Off | Send APRS with error correction. For all: every receiver can read it. Short: only receivers that know this correction can. Both are always received. |
 | KISS TX | `kiss_tx` | radio | 0 = Off<br>1 = On | 0 = Off | Transmit the AX.25 frames a PC program (Direwolf, Xastir, APRSdroid) sends through rtxctl.py kiss, or straight with KISS serial. Received frames reach the PC whatever this says. Needs the APRS mode. |
