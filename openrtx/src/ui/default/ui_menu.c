@@ -1605,13 +1605,17 @@ static int _ui_getSmsMenuValue(char *buf, uint8_t max_len, uint8_t row)
                                              currentLanguage->msgTestCard);
             break;
         case SMS_MENU_SSTV_TX_MODE: {
+            const enum sstv_mode mode = settings_sstvTxMode(&state.settings)
+                                      % SSTV_MODES;
+            // The other modes go by their short names
             const char *modes[SSTV_MODES] = {
                 [SSTV_MODE_MARTIN_M1] = currentLanguage->sstvMartinM1,
                 [SSTV_MODE_ROBOT_36] = currentLanguage->sstvRobot36,
                 [SSTV_MODE_ROBOT_72] = currentLanguage->sstvRobot72,
             };
+            const char *name = modes[mode];
             sniprintf(buf, max_len, "%s",
-                      modes[settings_sstvTxMode(&state.settings) % SSTV_MODES]);
+                      (name != NULL) ? name : sstv_mode_name(mode));
             break;
         }
 #endif
