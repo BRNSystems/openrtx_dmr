@@ -583,7 +583,7 @@ void OpMode_APRS::updateRx(rtxStatus_t *const status)
                   informationLength);
     receiveMessage(status, &destination, &source, information,
                    informationLength);
-    if ((rtx_txDisabled(status) == false)
+    if ((rtx_txDisabled(status) == false) && !status->pttLocked
         && (state.settings.aprsDigi != APRS_DIGI_OFF))
         digipeat(status, &destination, &source, &path, information,
                  informationLength);
@@ -820,18 +820,20 @@ void OpMode_APRS::update(rtxStatus_t *const status, const bool newCfg)
         status->smsTxGeneration++;
     }
 
-    if (!txRunning && !ptt)
+    // Nothing but the message asked for where the radio tuned to by itself
+    const bool own = !ptt && !status->pttLocked;
+    if (!txRunning && own)
         followMessage(status);
 
-    if (!txRunning && !ptt && hostlink_kissTxPending())
+    if (!txRunning && own && hostlink_kissTxPending())
         sendKissFrame(status);
 
     // The screen of the game blocks the PTT, not the game
-    if (!txRunning && !ptt && !rtx_txDisabledForFileSend(status, true))
+    if (!txRunning && own && !rtx_txDisabledForFileSend(status, true))
         sendGameFrame(status);
 
 #ifdef CONFIG_APRS_AUTO
-    if (!txRunning && !ptt)
+    if (!txRunning && own)
         sendAutomatic(status);
 #endif
 
