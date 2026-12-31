@@ -35,6 +35,9 @@
 #include "core/ook_presets.h"
 #include "core/pocsag_rx.h"
 #endif
+#ifdef CONFIG_SCRIPT
+#include "core/script_run.h"
+#endif
 #ifdef PLATFORM_LINUX
 #include <stdlib.h>
 #endif
@@ -98,6 +101,11 @@ void openrtx_init()
     kbd_init();         // Initialize keyboard driver
     ui_init();          // Initialize user interface
     vp_init();          // Initialize voice prompts
+    #ifdef CONFIG_SCRIPT
+    // A key held at power-on keeps the scripts from starting. The knob may
+    // seem turned at its first reading
+    script_init((kbd_getKeys() & ~(KNOB_LEFT | KNOB_RIGHT)) != 0);
+    #endif
     #ifdef CONFIG_SCREEN_CONTRAST
     display_setContrast(state.settings.contrast);
     #endif
@@ -161,6 +169,9 @@ void *openrtx_run(void *arg)
 
     #ifdef CONFIG_EVENT_LOG
     eventlog_flush();
+    #endif
+    #ifdef CONFIG_SCRIPT
+    script_terminate();
     #endif
     #ifdef CONFIG_FLASH_FS
     gpxLog_flush();

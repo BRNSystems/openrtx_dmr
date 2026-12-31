@@ -26,6 +26,10 @@
 #include "core/hostlink_recorder.h"
 #include "core/recorder.h"
 #endif
+#ifdef CONFIG_SCRIPT
+#include "core/hostlink_script.h"
+#include "core/script_run.h"
+#endif
 #include "core/slip.h"
 #include "core/fs.h"
 #include "core/sstv_image.h"
@@ -37,6 +41,8 @@
 #include "core/input.h"
 #include "core/memory_profiling.h"
 #include "core/rssi.h"
+#include "core/scan.h"
+#include "interfaces/cps_io.h"
 #include "core/state.h"
 #include "core/threads.h"
 #include "core/ui.h"
@@ -707,6 +713,44 @@ static int cmdSetFreq(const uint8_t *arg, const size_t len)
     state.channel.tx_frequency = tx;
     channelChanged();
     return 0;
+}
+
+/*
+ * The UI tunes it, in the bank in use: the index is checked here, for the
+ * status.
+ */
+static int OWN_FRAME cmdChannel(const uint8_t *arg, const size_t len)
+{
+#ifdef CONFIG_SCAN
+    if (len != 2)
+        return -EINVAL;
+
+    const uint16_t index = getLe16(arg);
+    int ret = 0;
+
+    pthread_mutex_lock(&state_mutex);
+    if ((state.scanReport.flags & SCAN_REPORT_MEM_OK) == 0) {
+        ret = -EPERM;
+    } else if (state.bank_enabled) {
+        bankHdr_t bank = { 0 };
+        cps_readBankHeader(&bank, state.bank);
+        ret = (index < bank.ch_count) ? 0 : -ENOENT;
+    } else {
+        channel_t channel;
+        ret = (cps_readChannel(&channel, index) == 0) ? 0 : -ENOENT;
+    }
+    pthread_mutex_unlock(&state_mutex);
+    if (ret < 0)
+        return ret;
+
+    return ui_pushEvent(EVENT_HOST, HOST_EVENT(HOST_EVENT_CHANNEL, index)) ?
+               0 :
+               -EBUSY;
+#else
+    (void)arg;
+    (void)len;
+    return -ENOTSUP;
+#endif
 }
 
 static int cmdSetMode(const uint8_t *arg, const size_t len)
@@ -1661,6 +1705,8 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
             return cmdSetMode(arg, len);
         case HOSTLINK_CMD_SET_DMR:
             return cmdSetDmr(arg, len);
+        case HOSTLINK_CMD_CHANNEL:
+            return cmdChannel(arg, len);
         case HOSTLINK_CMD_SET_POWER:
             return cmdSetPower(arg, len);
         case HOSTLINK_CMD_SET_BANDWIDTH:
@@ -1728,6 +1774,10 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
         case HOSTLINK_CMD_RECORDER:
             return hostlink_recorderCommand(arg, len, resp, respLen);
 #endif
+#ifdef CONFIG_SCRIPT
+        case HOSTLINK_CMD_SCRIPT:
+            return hostlink_scriptCommand(arg, len, resp, respLen);
+#endif
 #ifdef CONFIG_FLASH_FS
         case HOSTLINK_CMD_FS_INFO:
         case HOSTLINK_CMD_FS_LIST:
@@ -1753,6 +1803,16 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
             return -ENOTSUP;
     }
 }
+
+#ifdef CONFIG_SCRIPT
+int hostlink_run(const uint8_t cmd, const uint8_t *arg, const size_t len)
+{
+    size_t respLen;
+
+    // No frame is being built: they are written before a script gets a step
+    return runCommand(cmd, arg, len, hl->frame + HEADER_BYTES + 1, &respLen);
+}
+#endif
 
 /*
  * A KISS data frame, on the port with the setting kiss_serial: nothing tells
@@ -2221,6 +2281,10 @@ static void *hostlinkThread(void *arg)
 #ifdef CONFIG_DUAL_WATCH
         if (eventMask & HOSTLINK_EVENTS_DUAL_WATCH)
             sendDualEvent();
+#endif
+
+#ifdef CONFIG_SCRIPT
+        script_poll();
 #endif
 
         // A full chunk: more commands are probably waiting (a backup keeps
