@@ -175,6 +175,52 @@ static inline uint32_t getLe32(const uint8_t *src)
 }
 
 /**
+ * Store a 16-bit value in network order, most significant byte first.
+ *
+ * @param dst: destination, two bytes.
+ * @param value: value to store.
+ */
+static inline void putBe16(uint8_t *dst, const uint16_t value)
+{
+    dst[0] = value >> 8;
+    dst[1] = value & 0xFF;
+}
+
+/**
+ * Load a 16-bit value stored in network order.
+ *
+ * @param src: source, two bytes.
+ * @return the value.
+ */
+static inline uint16_t getBe16(const uint8_t *src)
+{
+    return (src[0] << 8) | src[1];
+}
+
+/**
+ * Store a 32-bit value in network order, most significant byte first.
+ *
+ * @param dst: destination, four bytes.
+ * @param value: value to store.
+ */
+static inline void putBe32(uint8_t *dst, const uint32_t value)
+{
+    putBe16(dst, value >> 16);
+    putBe16(dst + 2, value & UINT16_MAX);
+}
+
+/**
+ * Load a 32-bit value stored in network order.
+ *
+ * @param src: source, four bytes.
+ * @return the value.
+ */
+static inline uint32_t getBe32(const uint8_t *src)
+{
+    return ((uint32_t)getBe16(src) << 16) | getBe16(src + 2);
+}
+
+/**
  * Multiply two signed 16-bit values without wrap around.
  *
  * @param a: first value
