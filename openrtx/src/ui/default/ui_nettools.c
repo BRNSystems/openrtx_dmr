@@ -167,6 +167,11 @@ static void drawResults(const struct dmrPingStatus *ping, point_t pos)
 {
     const color_t color = theme_color(THEME_ACCENT);
     const uint16_t width = _ui_lineWidth();
+    static const char *const losses[] = {
+        [DMR_PING_SILENCE] = "no answer",
+        [DMR_PING_UNREACHABLE] = "unreachable",
+        [DMR_PING_TIME_EXCEEDED] = "time exceeded",
+    };
 
     if (ping->state == DMR_PING_IDLE)
         return;
@@ -182,7 +187,7 @@ static void drawResults(const struct dmrPingStatus *ping, point_t pos)
                         "%u: %lu ms", ping->sent, (unsigned long)ping->lastMs);
     else if (ping->lost != 0)
         _ui_printFitted(pos, layout.menu_font, TEXT_ALIGN_LEFT, color, width,
-                        "%u: no answer", ping->sent);
+                        "%u: %s", ping->sent, losses[ping->loss]);
 
     pos.y += layout.menu_h;
     if (ping->answers == 0)

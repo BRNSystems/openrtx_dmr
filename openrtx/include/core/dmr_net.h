@@ -39,6 +39,15 @@ enum dmrPingState {
 };
 
 /**
+ * Why there was no answer to a ping.
+ */
+enum dmrPingLoss {
+    DMR_PING_SILENCE = 0,  ///< Nothing came.
+    DMR_PING_UNREACHABLE,  ///< A radio on the way says so.
+    DMR_PING_TIME_EXCEEDED, ///< Too many radios on the way.
+};
+
+/**
  * Results of a series of pings.
  */
 struct dmrPingStatus {
@@ -53,6 +62,7 @@ struct dmrPingStatus {
     uint16_t lost;
     int16_t error; ///< 0, or why it ended early.
     uint8_t state; ///< enum dmrPingState.
+    uint8_t loss;  ///< enum dmrPingLoss, of the last one lost.
 };
 
 /**

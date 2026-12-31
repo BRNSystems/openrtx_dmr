@@ -10,6 +10,7 @@
 #include <cstring>
 
 #include "core/dmr_net.h"
+#include "core/inet.h"
 #include "core/state.h"
 #include "protocols/data/dmr_icmp.h"
 #include "protocols/data/dmr_udp.h"
@@ -179,6 +180,80 @@ TEST_CASE("A series of pings", "[dmr][net]")
     REQUIRE(st.maxMs >= 1000);
     REQUIRE(st.sumMs == (st.minMs + st.maxMs));
     REQUIRE_FALSE(radio.run(30000));
+}
+
+/// An ICMP error of a radio about a packet.
+static struct dmrDataPacket icmpError(const struct dmrDataPacket &about,
+                                      const uint8_t type, const uint32_t from)
+{
+    struct dmrDataPacket pkt;
+    const struct dmrEcho echo = { DMR_ICMP_ECHO, 0, 0 };
+
+    dmrIcmp_request(&pkt, from, OWN, &echo, DMR_ICMP_HEADER_BYTES);
+    memcpy(pkt.data + DMR_ICMP_HEADER_BYTES, about.data, DMR_ICMP_HEADER_BYTES);
+    pkt.data[20] = type;
+    pkt.data[22] = pkt.data[23] = 0;
+    const uint16_t sum = inet_checksum(pkt.data + 20, pkt.len - 20);
+    pkt.data[22] = sum >> 8;
+    pkt.data[23] = sum & 0xFF;
+    return pkt;
+}
+
+TEST_CASE("Errors about a ping end the wait for it", "[dmr][net]")
+{
+    static constexpr uint32_t ROUTER = 1234567;
+    Bench radio;
+    REQUIRE(dmrNet_open() == 0);
+    REQUIRE(dmrNet_ping(OTHER, 2, 32, radio.now) == 0);
+    REQUIRE(radio.run(1000));
+    const struct dmrDataPacket ping = radio.pkt;
+    struct dmrDataPacket error = icmpError(ping, DMR_ICMP_UNREACHABLE, ROUTER);
+
+    SECTION("Unreachable")
+    {
+        dmrNet_rx(&error, OWN, radio.now);
+        REQUIRE(Bench::status().lost == 1);
+        REQUIRE(Bench::status().loss == DMR_PING_UNREACHABLE);
+        // The next one goes on, and the error counts once
+        REQUIRE(radio.run(3000));
+        dmrNet_rx(&error, OWN, radio.now);
+        REQUIRE(Bench::status().lost == 1);
+    }
+    SECTION("Time exceeded")
+    {
+        error = icmpError(ping, DMR_ICMP_TIME_EXCEEDED, ROUTER);
+        dmrNet_rx(&error, OWN, radio.now);
+        REQUIRE(Bench::status().loss == DMR_PING_TIME_EXCEEDED);
+    }
+    SECTION("Redirect and source quench do nothing")
+    {
+        for (const uint8_t type : { 4, 5 }) {
+            error = icmpError(ping, type, ROUTER);
+            dmrNet_rx(&error, OWN, radio.now);
+        }
+        REQUIRE(Bench::status().lost == 0);
+    }
+    SECTION("Not about this ping, cut short or changed")
+    {
+        for (size_t i = 0; i < error.len; i++) {
+            struct dmrDataPacket bad = error;
+            bad.data[i] ^= 0x04;
+            dmrNet_rx(&bad, OWN, radio.now);
+            bad = error;
+            bad.len = i;
+            dmrNet_rx(&bad, OWN, radio.now);
+        }
+        struct dmrDataPacket other = ping;
+        other.data[27]++; // Its sequence number
+        error = icmpError(other, DMR_ICMP_UNREACHABLE, ROUTER);
+        dmrNet_rx(&error, OWN, radio.now);
+        other = ping;
+        other.data[19]++; // To whom
+        error = icmpError(other, DMR_ICMP_UNREACHABLE, ROUTER);
+        dmrNet_rx(&error, OWN, radio.now);
+        REQUIRE(Bench::status().lost == 0);
+        REQUIRE(Bench::status().state == DMR_PING_SENT);
+    }
 }
 
 TEST_CASE("Pings wait for a quiet channel", "[dmr][net]")
