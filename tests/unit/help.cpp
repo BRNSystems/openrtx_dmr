@@ -8,6 +8,8 @@
 
 #include <cerrno>
 #include <cstring>
+#include <sstream>
+#include <string>
 
 #include "core/settings_help.h"
 #include "core/settings_table.h"
@@ -105,5 +107,97 @@ TEST_CASE("Help of a menu entry", "[help][settings]")
         REQUIRE(settings_helpFind("Display", "Nothing") == -ENOENT);
         REQUIRE(settings_helpFind("Display", "Bright") == -ENOENT);
         REQUIRE(settings_helpFind("Display", "Settings") == -ENOENT);
+    }
+}
+
+extern "C" {
+// tests/unit/help_source.c and help_source_plus.c
+size_t source_help(const uint16_t id, const enum settingHelpPart part,
+                   char *buf, const size_t size);
+const char *source_plain(const uint16_t id, const int part);
+size_t plus_help(const uint16_t id, const enum settingHelpPart part, char *buf,
+                 const size_t size);
+const char *plus_plain(const uint16_t id, const int part);
+}
+
+using help_t = decltype(&settings_help);
+using plain_t = decltype(&source_plain);
+
+/*
+ * Every part of every setting unpacks to the text of the table.
+ */
+static void checkUnpacked(help_t unpack, plain_t plain)
+{
+    static const enum settingHelpPart parts[] = {
+        HELP_WHERE,
+        HELP_TEXT,
+        HELP_CHOICES,
+    };
+
+    for (uint16_t id = 0; id < SETTING_COUNT; id++) {
+        for (const enum settingHelpPart part : parts) {
+            const char *text = plain(id, part);
+            const std::string want = (text != nullptr) ? text : "";
+            const size_t room = (part == HELP_WHERE) ? HELP_LABEL_SIZE
+                                                     : HELP_SIZE;
+            char buf[HELP_SIZE];
+            INFO(settings_info(id)->name << " part " << part);
+            REQUIRE(unpack(id, part, buf, sizeof(buf)) == want.size());
+            REQUIRE(want == buf);
+            REQUIRE(want.size() < room);
+            REQUIRE(unpack(id, part, nullptr, 0) == want.size());
+
+            char cut[6] = "#####";
+            REQUIRE(unpack(id, part, cut, 5) == want.size());
+            REQUIRE(want.substr(0, 4) == cut);
+            REQUIRE(cut[5] == '\0');
+        }
+    }
+}
+
+TEST_CASE("The packed help is the help of the table", "[help][settings]")
+{
+    checkUnpacked(settings_help, source_plain);
+    checkUnpacked(source_help, source_plain);
+    checkUnpacked(plus_help, plus_plain);
+
+    // The variants differ, or the Plus one was not tested
+    CHECK(strcmp(source_plain(SETTING_TX_POWER_LEVEL, HELP_CHOICES),
+                 plus_plain(SETTING_TX_POWER_LEVEL, HELP_CHOICES)) != 0);
+}
+
+TEST_CASE("Labels and names of values of the packed help", "[help][settings]")
+{
+    char buf[HELP_SIZE];
+
+    for (uint16_t id = 0; id < SETTING_COUNT; id++) {
+        INFO(settings_info(id)->name);
+
+        const char *where = source_plain(id, HELP_WHERE);
+        std::string label = settings_info(id)->name;
+        if (where != nullptr) {
+            label = where;
+            const size_t at = label.rfind("> ");
+            if (at != std::string::npos)
+                label = label.substr(at + 2);
+        }
+        settings_helpLabel(id, buf, sizeof(buf));
+        REQUIRE(label == buf);
+
+        const char *choices = source_plain(id, HELP_CHOICES);
+        int64_t count = 0;
+        if (choices != nullptr) {
+            std::stringstream names(choices);
+            std::string name;
+            while (std::getline(names, name, '|')) {
+                REQUIRE(settings_helpChoice(id, count++, buf, sizeof(buf)));
+                REQUIRE(name == buf);
+                // Cut to the buffer
+                REQUIRE(settings_helpChoice(id, count - 1, buf, 3));
+                REQUIRE(name.substr(0, 2) == buf);
+            }
+        }
+        REQUIRE(settings_helpChoice(id, count, buf, sizeof(buf)) == false);
+        REQUIRE(settings_helpChoice(id, count + 40, buf, sizeof(buf)) == false);
     }
 }

@@ -1558,18 +1558,6 @@ void _ui_drawSettingsList(ui_state_t *ui_state, const char *title,
 int _ui_settingsListValue(char *buf, uint8_t max_len, const uint16_t id);
 
 /**
- * The name of a choice of a setting.
- *
- * @param buf: buffer for the text.
- * @param max_len: bytes in buf.
- * @param choices: the names, '|' between them.
- * @param index: which one, from 0.
- * @return false if there are fewer.
- */
-bool _ui_settingsChoice(char *buf, const uint8_t max_len, const char *choices,
-                        int64_t index);
-
-/**
  * As _ui_settingsListValue(), of other settings than those in use.
  *
  * @param buf: buffer for the text.

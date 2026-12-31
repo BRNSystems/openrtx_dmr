@@ -39,7 +39,18 @@ settings_bits_h = custom_target('settings_bits_h',
                                 output  : 'settings_bits.h',
                                 command : [find_program('scripts/settings_bits.py'),
                                            '@INPUT@', '@OUTPUT@'])
-settings_bits_dep = declare_dependency(sources : settings_bits_h)
+# The help of the settings, packed: 21 KB of flash instead of 53
+settings_help_packed_h = custom_target('settings_help_packed_h',
+                                       input        : 'openrtx/src/core/settings_help.c',
+                                       output       : 'settings_help_packed.h',
+                                       depend_files : ['scripts/settings_doc.py',
+                                                       'openrtx/include/core/settings_table.h',
+                                                       'openrtx/include/core/ook_presets.h',
+                                                       'openrtx/include/core/pocsag_rx.h'],
+                                       command      : [find_program('scripts/help_pack.py'),
+                                                       '@OUTPUT@'])
+settings_gen_dep = declare_dependency(sources : [settings_bits_h,
+                                                 settings_help_packed_h])
 
 openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/settings_default.c',
@@ -1448,7 +1459,7 @@ linux_opts = {
   'sources'            : linux_default_src,
   'include_directories': linux_inc,
   'dependencies'       : [sdl_dep, threads_dep, codec2_dep, littlefs_dep,
-                          settings_bits_dep],
+                          settings_gen_dep],
   'c_args'             : linux_c_args,
   'cpp_args'           : linux_cpp_args,
   'link_args'          : linux_l_args
@@ -1458,7 +1469,7 @@ linux_small_opts = {
     'sources'            : linux_default_src,
     'include_directories': linux_inc,
     'dependencies'       : [sdl_dep, threads_dep, codec2_dep, littlefs_dep,
-                          settings_bits_dep],
+                          settings_gen_dep],
     'c_args'             : linux_small_c_args,
     'cpp_args'           : linux_small_cpp_args,
     'link_args'          : linux_l_args
@@ -1468,7 +1479,7 @@ linux_mod17_opts = {
     'sources'            : linux_mod17_src,
     'include_directories': linux_inc,
     'dependencies'       : [sdl_dep, threads_dep, codec2_dep, littlefs_dep,
-                          settings_bits_dep],
+                          settings_gen_dep],
     'c_args'             : linux_mod17_c_args,
     'cpp_args'           : linux_mod17_cpp_args,
     'link_args'          : linux_l_args
@@ -1495,7 +1506,7 @@ mduv3x0_opts = {
   'sources'            : mduv3x0_src,
   'include_directories': mduv3x0_inc,
   'dependencies'       : [codec2_dep, openambe_dep, littlefs_dep,
-                          settings_bits_dep],
+                          settings_gen_dep],
   'c_args'             : mduv3x0_args,
   'cpp_args'           : mduv3x0_args,
   # Settings are files here: no sector of the MCU flash for them
@@ -1911,7 +1922,7 @@ unit_test_core_opts = {
   'cpp_args'           : linux_cpp_args,
   'include_directories': linux_inc,
   'dependencies'       : [sdl_dep, threads_dep, codec2_dep, littlefs_dep,
-                          settings_bits_dep]}
+                          settings_gen_dep]}
 
 # Options of a test which lists all of its sources
 own_test_opts = unit_test_core_opts + {
@@ -2874,7 +2885,9 @@ settings_table_test = executable('settings_table_test',
                                  kwargs  : unit_test_opts)
 
 help_test = executable('help_test',
-                       sources : unit_test_src + ['tests/unit/help.cpp'],
+                       sources : unit_test_src + ['tests/unit/help.cpp',
+                                                  'tests/unit/help_source.c',
+                                                  'tests/unit/help_source_plus.c'],
                        kwargs  : unit_test_opts)
 
 hostlink_kiss_test = executable('hostlink_kiss_test',

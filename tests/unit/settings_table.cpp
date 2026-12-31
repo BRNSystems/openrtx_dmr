@@ -520,12 +520,13 @@ TEST_CASE("Settings help names every value of a choice", "[settings]")
     // The settings screens and settings.ini show these names by value
     for (uint16_t id = 0; id < SETTING_COUNT; id++) {
         const struct settingInfo *info = settings_info(id);
-        const struct settingHelp *help = settings_help(id);
-        if ((help->choices == NULL) || (isNumber(info) == false))
+        char choices[HELP_SIZE];
+        if ((isNumber(info) == false)
+            || (settings_help(id, HELP_CHOICES, choices, sizeof(choices)) == 0))
             continue;
         INFO(info->name);
         int64_t names = 1;
-        for (const char *c = help->choices; *c != '\0'; c++)
+        for (const char *c = choices; *c != '\0'; c++)
             names += (*c == '|') ? 1 : 0;
         REQUIRE(names == ((maxOf(info) - minOf(info)) / info->step) + 1);
     }

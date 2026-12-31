@@ -101,11 +101,10 @@ void _ui_drawShortcutNotice(void)
  */
 static uint8_t findAction(const char *name)
 {
-    const char *choices = settings_help(SETTING_KEY_F1)->choices;
     char text[SHORTCUT_TARGET_SIZE];
 
     for (uint8_t i = FIRST_ACTION;
-         _ui_settingsChoice(text, sizeof(text), choices, i); i++) {
+         settings_helpChoice(SETTING_KEY_F1, i, text, sizeof(text)); i++) {
         if (strcasecmp(text, name) == 0)
             return i;
     }
@@ -324,9 +323,8 @@ static bool targetName(char *buf, const size_t size, const uint16_t index)
                      settings_info(tool->setting[index])->name);
             return true;
         case SHORTCUT_ACTION:
-            return _ui_settingsChoice(buf, (uint8_t)size,
-                                      settings_help(SETTING_KEY_F1)->choices,
-                                      index + FIRST_ACTION);
+            return settings_helpChoice(SETTING_KEY_F1, index + FIRST_ACTION,
+                                       buf, size);
         default:
             if (index >= tool->names)
                 return false;

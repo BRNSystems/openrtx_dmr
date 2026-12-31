@@ -83,7 +83,8 @@ behind a `CONFIG_` macro that this radio does not define.
 4. `openrtx/src/core/settings_table.c`: the row in `table` (name and range) and the
    one in `fields`: `BITS(name)` for a bit field, `AT(name)` for another number,
    `DATA(name)` for a text.
-5. `openrtx/src/core/settings_help.c`: menu path, help text, names of the choices.
+5. `openrtx/src/core/settings_help.c`: menu path, help text, names of the choices. The
+   build packs them (`scripts/help_pack.py`); code gets them with `settings_help()`.
    The last part of the path must equal the label on the screen, or `#` finds no
    help.
 6. The menu. Many pages are only a list of ids drawn by `ui_settings_list.c`, for

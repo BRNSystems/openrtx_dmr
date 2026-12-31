@@ -596,6 +596,19 @@ static void radioForm(const struct httpPage *page, const uint32_t index,
 
 #define RADIO_FORMS 5
 
+/*
+ * The names of the values of a setting. Apart, so that its buffer is not on
+ * the stack below the printf of configRow().
+ */
+static void __attribute__((noinline)) putChoices(struct httpText *t,
+                                                 const uint16_t id)
+{
+    char choices[CHOICES_MAX + 1];
+
+    settings_help(id, HELP_CHOICES, choices, sizeof(choices));
+    http_putEscaped(t, choices);
+}
+
 static bool configRow(struct httpPage *page, const uint32_t index,
                       struct httpText *t)
 {
@@ -617,7 +630,7 @@ static bool configRow(struct httpPage *page, const uint32_t index,
         return true;
 
     const struct settingInfo *info = settings_info(id);
-    const struct settingHelp *help = settings_help(id);
+    const size_t len = settings_help(id, HELP_CHOICES, NULL, 0);
     int64_t value = 0;
     httpRow_form(page, t);
     http_printf(t,
@@ -631,9 +644,9 @@ static bool configRow(struct httpPage *page, const uint32_t index,
         httpRow_field(t, (const char *)settings_getData(&state.settings, id),
                  info->max);
     http_put(t, "\"> <button>Set</button> ");
-    if ((help->choices != NULL) && (strlen(help->choices) <= CHOICES_MAX)) {
+    if ((len > 0) && (len <= CHOICES_MAX)) {
         http_printf(t, "from %ld: ", (long)info->min);
-        http_putEscaped(t, help->choices);
+        putChoices(t, id);
     }
     http_put(t, "</form>");
     return true;

@@ -191,17 +191,19 @@ static void showPage(void)
 /*
  * The help of a setting: its text, then its choices one per line.
  */
-static void settingText(const struct settingHelp *help)
+static void settingText(const uint16_t id)
 {
-    size_t len = 0;
+    size_t len = settings_help(id, HELP_TEXT, NULL, 0);
 
-    if (help->text != NULL)
-        len = (size_t)snprintf(page->text, HELP_TEXT_SIZE, "%s", help->text);
-    if ((help->choices == NULL) || (len >= HELP_TEXT_SIZE))
+    if (len > 0)
+        settings_help(id, HELP_TEXT, page->text, HELP_TEXT_SIZE);
+    if (settings_help(id, HELP_CHOICES, NULL, 0) == 0)
         return;
 
-    snprintf(page->text + len, HELP_TEXT_SIZE - len, "\n\n%s:\n%s",
-             currentLanguage->choices, help->choices);
+    // The longest help is HELP_SIZE: it all fits
+    len += (size_t)snprintf(page->text + len, HELP_TEXT_SIZE - len, "\n\n%s:\n",
+                            currentLanguage->choices);
+    settings_help(id, HELP_CHOICES, page->text + len, HELP_TEXT_SIZE - len);
     for (char *p = page->text + len; *p != '\0'; p++) {
         if (*p == CHOICE_SEPARATOR)
             *p = '\n';
@@ -233,7 +235,7 @@ int _ui_helpShowSetting(const char *menu, const char *label)
 #ifdef CONFIG_SETTINGS_FILE
     const int id = settings_helpFind(menu, label);
     if (id >= 0)
-        settingText(settings_help(id));
+        settingText((uint16_t)id);
 #else
     (void)menu;
 #endif
