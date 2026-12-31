@@ -21,7 +21,7 @@ On the GPS screen:
 | Up, Down | format of the position: DD, DMS, UTM, MGRS |
 | Enter | start a trip here, held: clear it |
 | 1 | store the position as a waypoint |
-| 2 | waypoints: Enter leads you there, 9 deletes |
+| 2 | waypoints: Enter leads you there, `*` gives another name, 9 deletes |
 | 3 | trip: distance, time, average speed, climb; 9 starts again |
 | 4 | nearest repeaters |
 | Esc | back |
