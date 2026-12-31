@@ -878,7 +878,7 @@ TEST_CASE("Pages of what was heard", "[http_server]")
 
     REQUIRE(b.get("/radio/balloons").has("needs the mode SONDE"));
     REQUIRE(sondeRx_open() == 0);
-    struct rs41_data sonde = {};
+    struct sondeData sonde = {};
     strcpy(sonde.serial, "T1234567");
     sonde.altitude = 12000;
     sondeRx_add(&sonde, NetClient::clock() - 130000);
