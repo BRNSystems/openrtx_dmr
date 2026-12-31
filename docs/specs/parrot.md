@@ -9,7 +9,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 One radio on one frequency repeats what it hears: an over is recorded, and sent
 once when the channel is free again (`CONFIG_PARROT`, needs
 `CONFIG_VOICE_RECORDER` and `CONFIG_HOSTLINK`). FM, DMR, DMR with Codec2 and
-M17. Off by default. Untested on the radio.
+M17. Off by default. Tried on an MD-UV390 Plus in FM (433.5 MHz, 2026-12-31), not in
+DMR and M17.
 
 ## Settings
 

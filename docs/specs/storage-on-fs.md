@@ -56,6 +56,12 @@ mounted after the settings were read. At shutdown the settings are saved
 
 ## 1. Settings and VFO: `/sys/settings.bin`
 
+**Replaced:** with `CONFIG_SETTINGS_INI`, as on the MD-UV3x0 and Linux, the radio
+keeps them in `/config/settings.ini` only ([config-files.md](config-files.md)). It
+reads `settings.bin` only when that file is missing, and never writes it. The
+sector 11 of the MCU flash belongs to the program on the MD-UV3x0. What follows
+describes the older file.
+
 ### File
 
 | Offset | Size | Field |

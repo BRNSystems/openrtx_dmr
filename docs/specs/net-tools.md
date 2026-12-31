@@ -51,5 +51,9 @@ and the answers, `core/inet.h` the Internet checksum, now shared with
 
 `tests/unit/dmr_net.cpp`: a packet equal to one computed by a separate
 program, every size, damage, lost, late and repeated answers, a busy channel,
-TX off, errors of the way. `tests/unit/dmr_opmode.cpp`: through the DMR mode. **Not tested on the
-air**; whether other makes of radios answer a ping is unknown.
+TX off, errors of the way. `tests/unit/dmr_opmode.cpp`: through the DMR mode.
+
+On the air at 433.5 MHz, 2026-12-31: pings of a pager in M17, 19 of 24 answered by
+the radio; the radio's pings to the pager, 6 to 7 of 10. In DMR the radio sent its
+pings, nobody was there to answer. Whether other makes of radios answer a ping is
+unknown.

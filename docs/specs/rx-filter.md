@@ -82,6 +82,9 @@ noise or speech. `tests/unit/fm_rx_filter.cpp`: starting, stopping and the
 fallbacks.
 
 ## Open (radio)
+On an MD-UV390 Plus, 2026-12-31: the loop runs in FM (9 KB of heap) and is freed. A
+USB sound recording cannot show what it does, as USB sound takes the loop. Nobody
+has listened yet, so these are open:
 Does the tap deliver with the chip's own speaker path off (register 0x26 =
 0xFE)? Does it contain what the DAC plays (an echo)? On a `_mod` build, does the
 discriminator (gain 32, as recordings) clip on a wide signal? The loudness against the

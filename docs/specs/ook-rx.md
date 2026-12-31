@@ -73,7 +73,8 @@ all of it. With a filter of +-4.5 kHz (12.5 kHz) it is much worse.
 
 A real recording, 15 minutes at 8 kHz with a remote and a sensor, gave no
 device, neither right nor wrong: too coarse for the remote's short pulses.
-The reader was **not tried on a radio** yet.
+On an MD-UV390 Plus, 2026-12-31: an EV1527 code sent by an SDR was read 11 times. A
+real remote was not heard in 10 minutes; sensors were not tried.
 
 ## Kinds
 

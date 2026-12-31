@@ -180,3 +180,7 @@ or run a command.
 - `scripts/net_clients_check.py`: against programs of the PC through a
   network interface (python's web server, dnsmasq, busybox telnetd, ncat,
   telnet).
+
+On an MD-UV390 Plus at the cable, 2026-12-31: browser (page, link, long page, back,
+form), terminal, IRC, chat room and command line against servers on a Linux PC.
+**Not tested**: any of it by radio.

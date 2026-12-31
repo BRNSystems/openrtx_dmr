@@ -146,7 +146,12 @@ The queues and the packet format towards them are those of the DMR data mode.
   baseband replaced by noise, the answer names just these. The whole exchange,
   with the frames sent again, ran only in the unit test.
 
-**Not tested**: on the air; the CPU load on the radio while receiving.
+- On the air at 433.5 MHz, 2026-12-31, with a pager: pings of 32 bytes, 10 of 13 and
+  later 19 of 24 answered by the radio, about 620 ms; the radio's own pings 6 to 7
+  of 10.
+
+**Not tested**: confirmed packets, bundles and shorter packets on the air; the CPU
+load on the radio while receiving.
 
 ## Open
 

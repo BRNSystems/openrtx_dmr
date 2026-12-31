@@ -21,7 +21,8 @@ target's `hwconfig.h`, the feature in its own module (`openrtx/src/...` or
 driver, ui, host link, docs), so a feature can be switched off or reverted
 alone.
 
-How to use the features is in the [user guide](../guide/README.md). A spec tells
+How to use the features is in the [user guide](../guide/README.md), and how far each
+was tested in its [list of features](../guide/features.md). A spec tells
 how a feature was meant and built; when it and the code disagree, the code is
 right.
 
@@ -69,7 +70,6 @@ right.
 | [radiosonde.md](radiosonde.md) | Weather balloons, RS41, receive | later |
 | [ook-rx.md](ook-rx.md) | Keyed remotes and sensors, 433 MHz, receive | 10f |
 | [weather-alerts.md](weather-alerts.md) | Weather alerts of the US (SAME), received in FM | later |
-
 | [ysf-dgid.md](ysf-dgid.md) | System Fusion: DG-ID, station a call comes through | later |
 | [dmr-voice-level.md](dmr-voice-level.md) | gain of received DMR voices | later |
 | [dmr-roaming.md](dmr-roaming.md) | from one DMR repeater to the next | later |
@@ -89,6 +89,7 @@ right.
 | [ip-over-dmr.md](ip-over-dmr.md) | IP over DMR, tun, USB Network | plan 6b |
 | [ip-over-m17.md](ip-over-m17.md) | IP over M17, confirmed packets | after 6b |
 | [net-tools.md](net-tools.md) | ping, packets heard | ping and packets heard, plan |
+| [net-services.md](net-services.md) | web page, test services, network password, services by radio | later |
 | [net-clients.md](net-clients.md) | browser, terminal, IRC, command line, chat room | plan 10i |
 | [games.md](games.md) | games, also by radio | plan 10 |
 

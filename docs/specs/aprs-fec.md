@@ -100,5 +100,5 @@ block, the IL2P examples both ways, every FX.25 format, and both formats
 through modulator and decoder with bytes overwritten by noise that no plain
 receiver survives.
 
-**On the radio:** send with each setting to a PC with a receiver for both, and
-back.
+**On the air** at 433.5 MHz, 2026-12-31: Dire Wolf read FX.25 and IL2P of the radio
+without errors, and the radio read one packet of each from a pager.

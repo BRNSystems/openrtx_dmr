@@ -18,16 +18,16 @@ make more sense", "make the usb mass storage less hidden").
   was opened from.
 - **Messages:** New Message, Inbox, Contacts, then the pages SSTV (Picture,
   source, SSTV TX, Speaker, Save, Keep, Pictures) and Settings (Text PTT, Mesh
-  relay, Mesh ACK, Mesh hops, Send Position, Clear Inbox).
+  relay, Mesh ACK, Mesh hops, Private text, Repeat, Send Position, Clear Inbox).
 - **Settings:** Display, Time & Date, GPS, Radio, then the voice modes FM,
-  Selcall, DMR, DMR Extras, M17, then the data modes RTTY, POCSAG, CW, OOK
+  Selcall, DMR, DMR Extras, M17, System Fusion, then the data modes RTTY, POCSAG, CW, OOK
   Remotes, then Scope & Fox, Recorder, APRS, Security, Accessibility, Save
   Settings, Default Settings, Bootloader.
 - **Settings > Radio** lists sections; Enter opens one, Esc goes back to the
   list on the section left. The title is the section's name.
   - TX & shift: Offset, Direction, Step, Shift Region, Auto Shift, TX Power
     Level, Custom APC, Low pwr trim, Pulse PA Hold, Pulse PA Lead, Frequency trim, TX Status,
-    TX Timer, Timer ends TX, Timer alert, PTT toggle.
+    TX Timer, Timer ends TX, Timer alert, PTT toggle, PTT in menus, TX without PTT.
   - Scan: the scan settings.
   - Dual watch: the dual watch settings.
   - Logging: Event Log, Log During RX, Log Period, Log Level, Log Buffer.

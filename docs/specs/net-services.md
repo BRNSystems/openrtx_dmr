@@ -394,7 +394,13 @@ By radio: `net_air.cpp` with a simulated half duplex channel, up to 25 % loss,
 and every gate; `net_address.cpp`; `dmr_opmode.cpp` checks that the DMR mode
 keys the transmitter for an answer, also in standby, and not with TX off.
 
-**Not tested**: the radio itself, the air, browsers, Windows and macOS.
+On an MD-UV390 Plus with a Linux PC at the cable, 2026-12-31: status page, login and
+a wrong password, channels, files, message board, time, echo, SNTP, `rtxctl.py -p
+udp`, refusal of `/sys` and `settings.ini`. By radio, M17: a pager got the answer
+401 (login needed), and *Status* of [remote-status.md](remote-status.md).
+
+**Not tested**: a whole page by radio (it does not arrive at the pager yet), DMR, the
+host link by radio, pages by scripts, Windows and macOS.
 
 ## Isolation
 
