@@ -683,6 +683,20 @@ static const struct httpRoute scriptFiles = {
     .item = NET_PAGE_SCRIPTS, .isPrivate = true, .isTable = true,
 };
 
+bool httpPages_isPrivate(const uint8_t item)
+{
+    // Those that are no page of their own
+    if ((item == NET_PAGE_POSITION) || (item == NET_PAGE_RUN))
+        return true;
+
+    for (size_t i = 0; i < ARRAY_SIZE(routes); i++) {
+        if (routes[i].item == item)
+            return routes[i].isPrivate;
+    }
+
+    return false;
+}
+
 const struct httpRoute *httpPages_status(void)
 {
     return &routes[0];

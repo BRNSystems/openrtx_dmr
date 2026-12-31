@@ -80,6 +80,12 @@ const struct httpRoute *httpPages_find(const char *path);
 bool httpPages_allowed(const uint8_t item);
 
 /**
+ * @param item: enum netPage.
+ * @return true if it is never shown without a password.
+ */
+bool httpPages_isPrivate(const uint8_t item);
+
+/**
  * A row of the page on the state of the radio, also shown at "/".
  *
  * @return the page.

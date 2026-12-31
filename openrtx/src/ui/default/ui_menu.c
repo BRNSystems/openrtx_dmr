@@ -5,6 +5,8 @@
  */
 
 #include "core/settings_table.h"
+#include "core/settings_help.h"
+#include "core/http_pages.h"
 #include "core/battery.h"
 #include "core/dcs.h"
 #include "core/gps.h"
@@ -3230,42 +3232,158 @@ void _ui_drawSettingsUsbFiles(void)
 #endif
 
 #ifdef CONFIG_USB_NET
-/*
- * The PC's address, 12 and the own ID, and what is sent over the air.
- */
-void _ui_drawUsbNet(void)
+uint16_t _ui_usbNetSetting(const uint8_t item)
 {
-    static const char *const tx[] = { "Off", "On", "Confirmed" };
+    static const uint16_t ids[USB_NET_ITEM_COUNT] = {
+        [USB_NET_ITEM_ADDRESS] = SETTING_COUNT,
+        [USB_NET_ITEM_TX] = SETTING_USB_NET_TX,
+#ifdef CONFIG_NET_SERVICES
+        [USB_NET_ITEM_SERVICES] = SETTING_NET_SERVICES,
+        [USB_NET_ITEM_CHANGE] = SETTING_NET_CHANGE,
+        [USB_NET_ITEM_PASSWORD] = SETTING_NET_PASSWORD,
+        [USB_NET_ITEM_PAGES] = SETTING_COUNT,
+#endif
+    };
+
+    return (item < USB_NET_ITEM_COUNT) ? ids[item] : SETTING_COUNT;
+}
+
+/// Of the screen being drawn, for the rows.
+static const ui_state_t *usbNetUi;
+
+static int usbNetName(char *buf, uint8_t max_len, uint8_t index)
+{
+    static const char *const names[USB_NET_ITEM_COUNT] = {
+        [USB_NET_ITEM_ADDRESS] = "PC",
+        [USB_NET_ITEM_TX] = "USB net TX",
+#ifdef CONFIG_NET_SERVICES
+        [USB_NET_ITEM_SERVICES] = "Services",
+        [USB_NET_ITEM_CHANGE] = "Page may change",
+        [USB_NET_ITEM_PASSWORD] = "Password",
+        [USB_NET_ITEM_PAGES] = "Web pages",
+#endif
+    };
+
+    if (index >= USB_NET_ITEM_COUNT)
+        return -1;
+
+    sniprintf(buf, max_len, "%s", names[index]);
+    return 0;
+}
+
+static void usbNetAddress(char *buf, const uint8_t max_len)
+{
     const uint32_t id = last_state.settings.dmr_id;
-    const uint8_t mode = last_state.settings.usbNetTx;
+
+    if (usbNet_active() == false)
+        sniprintf(buf, max_len, "Not started");
+    else if (id == 0)
+        sniprintf(buf, max_len, "No DMR ID");
+    else
+        sniprintf(buf, max_len, "12.%u.%u.%u", (unsigned int)((id >> 16) & 0xFF),
+                  (unsigned int)((id >> 8) & 0xFF), (unsigned int)(id & 0xFF));
+}
+
+#ifdef CONFIG_NET_SERVICES
+/*
+ * What is typed; else only whether there is a password.
+ */
+static void usbNetPassword(char *buf, const uint8_t max_len)
+{
+    if (usbNetUi->edit_mode)
+        sniprintf(buf, max_len, "%s", usbNetUi->new_sms_text);
+    else
+        sniprintf(buf, max_len, "%s",
+                  (last_state.settings.netPassword[0] != '\0') ?
+                      "******" :
+                      "Off");
+}
+#endif
+
+static int usbNetValue(char *buf, uint8_t max_len, uint8_t index)
+{
+    switch (index) {
+        case USB_NET_ITEM_ADDRESS:
+            usbNetAddress(buf, max_len);
+            return 0;
+#ifdef CONFIG_NET_SERVICES
+        case USB_NET_ITEM_PASSWORD:
+            usbNetPassword(buf, max_len);
+            return 0;
+        case USB_NET_ITEM_PAGES:
+            buf[0] = '\0';
+            return 0;
+#endif
+        default:
+            return _ui_settingsListValue(buf, max_len,
+                                         _ui_usbNetSetting(index));
+    }
+}
+
+void _ui_drawUsbNet(ui_state_t *ui_state)
+{
+    usbNetUi = ui_state;
 
     gfx_clearScreen();
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-              theme_color(THEME_TEXT), currentLanguage->usbNet);
-
-    if (usbNet_active() == false) {
-        gfx_printLine(1, 2, layout.top_h,
-                      CONFIG_SCREEN_HEIGHT - layout.bottom_h,
-                      layout.horizontal_pad, layout.top_font,
-                      TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
-                      "Not started");
-        return;
-    }
-
-    char line[24] = "No DMR ID";
-    if (id != 0)
-        sniprintf(line, sizeof(line), "12.%u.%u.%u",
-                  (unsigned int)((id >> 16) & 0xFF),
-                  (unsigned int)((id >> 8) & 0xFF),
-                  (unsigned int)(id & 0xFF));
-    gfx_printLine(1, 2, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
-                  layout.horizontal_pad, layout.top_font, TEXT_ALIGN_CENTER,
-                  theme_color(THEME_TEXT), line);
-    gfx_printLine(2, 2, layout.top_h, CONFIG_SCREEN_HEIGHT - layout.bottom_h,
-                  layout.horizontal_pad, layout.top_font, TEXT_ALIGN_CENTER,
-                  theme_color(THEME_ACCENT), "TX %s",
-                  (mode < ARRAY_SIZE(tx)) ? tx[mode] : "?");
+              theme_color(THEME_TEXT), "%s",
+              ui_state->edit_mode ? "6 to 20 letters" :
+                                    currentLanguage->usbNet);
+    _ui_drawMenuListValue(ui_state, ui_state->menu_selected, usbNetName,
+                          usbNetValue);
 }
+
+#ifdef CONFIG_NET_SERVICES
+static int netPageName(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index >= NET_PAGE_NUM)
+        return -1;
+
+    // The end of its menu path
+    const char *where = settings_help(SETTING_NET_PAGE(index))->where;
+    const char *name = strrchr(where, '>');
+    sniprintf(buf, max_len, "%s", (name != NULL) ? (name + 2) : where);
+    return 0;
+}
+
+/*
+ * Whether a page is on but closed, for want of a password: said here, as
+ * otherwise only the web page tells.
+ */
+static bool netPageLocked(const uint8_t index)
+{
+    return httpPages_isPrivate(index)
+        && (last_state.settings.netPassword[0] == '\0')
+        && ((last_state.settings.netPages & (1U << index)) != 0);
+}
+
+static int netPageValue(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index >= NET_PAGE_NUM)
+        return -1;
+
+    if (netPageLocked(index) == false)
+        return _ui_settingsListValue(buf, max_len, SETTING_NET_PAGE(index));
+
+    sniprintf(buf, max_len, "Locked");
+    return 0;
+}
+
+void _ui_drawNetPages(ui_state_t *ui_state)
+{
+    bool locked = false;
+
+    for (uint8_t i = 0; i < NET_PAGE_NUM; i++)
+        locked = locked || netPageLocked(i);
+
+    gfx_clearScreen();
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              theme_color(locked ? THEME_WARNING : THEME_TEXT), "%s",
+              locked ? "Set a password" : "Web pages");
+    _ui_drawMenuListValue(ui_state, ui_state->menu_selected, netPageName,
+                          netPageValue);
+}
+#endif
 #endif
 
 void _ui_drawSettingsRadio(ui_state_t* ui_state)
@@ -3688,6 +3806,10 @@ static const struct menuHelp menuHelps[] = {
 #ifdef CONFIG_PIN_LOCK
     { "Security", _ui_settingsListEntryName, SETTINGS_SECURITY },
 #endif
+#endif
+#if defined(CONFIG_USB_NET) && defined(CONFIG_NET_SERVICES)
+    { "USB Network", usbNetName, SETTINGS_USB_NET },
+    { "Web pages", netPageName, SETTINGS_NET_PAGES },
 #endif
 };
 
