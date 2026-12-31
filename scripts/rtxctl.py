@@ -4590,6 +4590,30 @@ def cmd_script(link: Link, args) -> None:
         script_command(link, SCRIPT_CLEAR)
 
 
+# -- Demo -------------------------------------------------------------------------
+
+
+def demo(link):
+    import rtxctl_demo
+    # Not the module by its name: this one may be __main__
+    return rtxctl_demo.Demo(sys.modules[__name__], link)
+
+
+def cmd_demo_install(link: Link, args) -> None:
+    demo(link).install(args.force, args.dry_run)
+
+
+def cmd_demo_remove(link: Link, _args) -> None:
+    demo(link).remove()
+
+
+def cmd_demo_settings(link: Link, args) -> None:
+    if args.state == "on":
+        demo(link).settings_on()
+    else:
+        demo(link).settings_off()
+
+
 # -- Keyed remotes and sensors ----------------------------------------------------
 
 (OOK_STATUS, OOK_HEARD, OOK_UNKNOWN, OOK_START, OOK_STOP, OOK_SAMPLES,
@@ -5769,6 +5793,21 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("state", choices=["on", "off"])
     script.add_parser("clear", help="start at power-on again after a crash")
     p.set_defaults(func=cmd_script)
+
+    p = sub.add_parser("demo-install", help="copy the demo to the radio: "
+                       "scripts, web pages and samples")
+    p.add_argument("--force", action="store_true",
+                   help="write also over files that are yours or were changed")
+    p.add_argument("--dry-run", action="store_true",
+                   help="only tell what it would write")
+    p.set_defaults(func=cmd_demo_install)
+    p = sub.add_parser("demo-settings", help="switch on what the web pages of "
+                       "the demo need, or put the old values back; asks for a "
+                       "network password if there is none")
+    p.add_argument("state", choices=["on", "off"])
+    p.set_defaults(func=cmd_demo_settings)
+    sub.add_parser("demo-remove", help="take the demo away: its unchanged "
+                   "files and its settings").set_defaults(func=cmd_demo_remove)
 
     p = sub.add_parser("channel", help="tune a channel of the memory, by its "
                        "number (of the bank in use)")
