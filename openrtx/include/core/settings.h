@@ -534,7 +534,7 @@ enum recMinFree
  */
 enum keyAction
 {
-    KEY_ACTION_DEFAULT = 0, ///< Voice prompt replay, summary or messages.
+    KEY_ACTION_DEFAULT = 0, ///< Messages, or with voice its replay.
     KEY_ACTION_NONE,        ///< Nothing.
     KEY_ACTION_SCAN,        ///< Start or stop a scan, as '*'.
     KEY_ACTION_AB,          ///< Swap the A and B sides, as MONI+'*'.
