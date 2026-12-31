@@ -203,21 +203,40 @@ Everything is **off** as delivered. In **USB Network**:
 | Entry | Meaning |
 |---|---|
 | Services | Off; Page: the web page; Page, test: also echo, discard, daytime, chargen and SNTP |
-| Page may change | forms on the page work: frequency, mode, some settings, message board. Needs the password |
+| Page may change | forms on the page work: frequency, mode, some settings. Needs the password |
 | Password | 6 to 20 characters. Press Enter, type, press Enter. Empty removes it |
 | Web pages | one switch for each thing the page may show |
+| Writing | who may write in the chat and on the board: nobody, who knows the password, or everyone |
 
 Then open `http://10.184.255.1/` on the PC. Without any switch it shows the
 channel, the signal and the clock. With a password set, all else asks for it: any
 user name, and your password. "Locked" at a switch means that this page stays
 closed until there is a password: position, messages, calls, log, contacts,
-recordings, pictures, scripts, configuration, all files.
+recordings, pictures, scripts, configuration, all files, APRS stations, pager
+messages, sensors, satellites.
+
+The pages of what was heard and the status renew themselves every 5 seconds. All
+fit a narrow screen.
 
 - **Own pages**: put them into `/www` on the radio with USB Files, and turn on
   the switch for it. `/www/index.html` becomes the first page.
 - **Pages made by a script**: `/www/NAME.rtx`. Examples are in
   `scripts/examples/www/`.
-- **Message board**: 32 notes of 100 characters, for whoever is on the network.
+- **Chat**: a room for any number of people in the browser. Type a name, then
+  write. It is the same room as *Group messages*, and you take part on the radio
+  with **Tools > Terminal > Kind: Own chat**. The last lines stay in the radio's
+  memory until it is switched off.
+- **Message board**: 64 notes of 100 characters; the oldest go. With the password each
+  has a *Delete* button. Notes are written to the flash a minute later: switch
+  the radio off with its knob, not by taking the battery out.
+- **Writing > Everyone** lets people without the password into these two pages, and
+  only these. They can write there and nothing else: neither transmit nor change
+  the radio. Eight chat lines or four notes at once, then they have to wait.
+  A name proves nothing; notes written with the password are marked "owner".
+- **Signal**: the last 4 minutes as a line, and the band scope while it is open on the
+  radio. **Satellites** needs files in `/sat`, the clock and a position.
+- **Games**: noughts and crosses, and a number all visitors guess together.
+- **About** counts how often the first page was opened.
 - Nothing on the page transmits, presses the PTT or writes the codeplug.
 - A copy of a settings file under another name is a file like any other, and the
   files page shows it.
@@ -243,6 +262,7 @@ with an antenna connected.
 |---|---|
 | Answer | the services answer by radio |
 | Changes | forms work by radio too; *Page may change* has to be on as well |
+| Writing | who may write in the chat and on the board by radio, *Nobody* as delivered |
 | Host link | `rtxctl.py` by radio, to read and, with *Changes*, to set the channel. Needs the password |
 | Refusals | also answer that something is closed |
 | Contacts only | only for DMR IDs in the contacts. An ID is easily forged |
@@ -352,7 +372,8 @@ radio then transmits by itself.
 **Group messages** is a chat room at port 87: `telnet 10.184.255.1 87`. Type a
 name, then lines. **It has no password.** `/who` lists who is there, `/quit`
 leaves. You take part on the radio with **Terminal > Kind: Own chat**. Three
-connections at most, web pages included. Nothing is stored. By radio each line is
+connections at most, web pages included; for more people use the *Chat* page.
+Nothing is written to the flash. By radio each line is
 transmitted once for each station in the room.
 
 ### From the PC, by radio

@@ -118,3 +118,24 @@ is kept in `/msg/visits.bin`, written every half hour at most.
 `net_page_games`: noughts and crosses, played by the browser alone, and a number
 from 1 to 100 that the radio thinks of and all visitors guess together, which
 also works without scripts and by radio.
+
+## Sizes
+
+Flash, `openrtx_mduv3x0p`: 16 216 bytes more than before. Of that the scripts are 301 bytes
+(live rows), 984 (chat) and 955 (noughts and crosses), the style of all pages 430. The
+clips for reading the new words aloud are a file, not in it.
+
+| Heap | Bytes | While |
+|---|---|---|
+| Chat room | 2 004 | it is on and a network is |
+| Notes that wait | 512 | there are some |
+| Signal | 128 | its page is on and a network is |
+| Satellites | 2 852 | somebody looked in the last 2 minutes |
+
+Each, but for the notes, is left out while less than 8 KB are free. The static RAM grew
+by 120 bytes. The host link thread needs at most 3 564 of its 4 096 bytes of
+stack (3 452 before).
+
+By radio: an answer of `chat.txt` without new lines has about 260 bytes, nearly
+all of them the header, a line its own length.
+

@@ -146,7 +146,9 @@ Answer on (`net_air`), and then the radio transmits each line to each station
 there. The cable and the air are one room, 3 at a time on each (`TCP_CONNS`),
 together with the pages. Who does not read
 loses lines. Names have letters, digits, `-`, `_` and `/`, so nobody can be
-"(radio)". Nothing is stored.
+"(radio)". The last lines are kept in memory: who joins gets three of them. The
+[chat of the web page](web-guests.md) is the same room, and is there also without
+`net_chat`; the radio's user can then take part as well.
 
 Both servers run without `net_services`. A connection takes 0.9 KB of heap,
 and is refused with less than 8 KB free.

@@ -23,13 +23,14 @@ the settings. All are off by default and apply at once.
 | Page may change | `net_change` | forms are taken; needs the password |
 | Password | `net_password` | 6 to 20 characters; empty: see below |
 | Web pages > ... | `net_page_...` | one switch for each thing a page may show |
+| Writing | `net_write` | who may write in the chat and on the board: [web-guests.md](web-guests.md) |
 
 ### What the pages show
 
 | Switch | Page | Needs a password to be set |
 |---|---|---|
 | none, always there | `/radio/`, `/radio/status.json`: mode, frequencies, RSSI, clock, uptime | no |
-| `net_page_details` | battery and heap, on the status page | no |
+| `net_page_details` | battery, heap and whether the GPS has a position, on the status page | no |
 | `net_page_position` | GPS position, on the status page | yes |
 | `net_page_messages` | `/radio/messages`: received and sent | yes |
 | `net_page_calls` | `/radio/calls`: last heard | yes |
@@ -37,13 +38,23 @@ the settings. All are off by default and apply at once.
 | `net_page_contacts` | `/radio/contacts`, `/radio/contacts.csv` | yes |
 | `net_page_channels` | `/radio/channels` | no |
 | `net_page_recordings` | `/radio/recordings/` | yes |
-| `net_page_pictures` | `/radio/pictures/`: SSTV | yes |
+| `net_page_pictures` | `/radio/pictures/`: SSTV, newest first, shown at the cable, listed by radio | yes |
 | `net_page_scripts` | `/radio/scripts/`: list, state, texts, `log/` | yes |
-| `net_page_www` | `/`: the folder `/www` | no |
+| `net_page_www` | `/`: the folder `/www`; `/radio/own`: a list of it | no |
 | `net_page_run` | `/NAME.rtx`: page scripts of `/www` | yes |
 | `net_page_board` | `/radio/board`: message board | no |
 | `net_page_config` | `/radio/config`: radio and settings | yes |
 | `net_page_files` | `/radio/files/`: the volume, read only | yes |
+| `net_page_aprs` | `/radio/aprs`: stations, distance and direction if the position may be shown | yes |
+| `net_page_pocsag` | `/radio/pager`: the last 10 pages received | yes |
+| `net_page_sensors` | `/radio/sensors`: heard in the mode OOK, while it is on | yes |
+| `net_page_sonde` | `/radio/balloons`: heard in the mode SONDE, while it is on | no |
+| `net_page_warnings` | `/radio/warnings`: up to 10 among the last 200 messages | no |
+| `net_page_signal` | `/radio/signal`: the last 4 minutes, and the band scope while the radio is in it | no |
+| `net_page_satellites` | `/radio/satellites`: next pass of each within 24 h | yes: it gives the place away |
+| `net_page_chat` | `/radio/chat`, `/radio/chat.txt`: [chat room](web-guests.md) | no |
+| `net_page_games` | `/radio/games` | no |
+| `net_page_about` | `/radio/about`: model, version, callsign, bands, number of visits | no |
 
 - What is switched off answers as what does not exist: the same 404. The
   status page links only to what is allowed.
@@ -66,9 +77,14 @@ the settings. All are off by default and apply at once.
   change, less those that make the radio write files. The TX power is on no
   form: more power is a matter of licence and of the antenna connected, for
   whoever stands at the radio.
-- `/radio/board`: the last 32 notes, a name of 16 and a text of 100
-  characters each, in `/msg/board.bin`, 4 KB. One note in 10 s at most, none
-  while the radio transmits.
+- `/radio/board` and `/radio/chat`: see [web-guests.md](web-guests.md).
+- `?l=1` asks for the password also where guests are let in.
+- **Scripts**: a page has none or one of three (`core/http_script.h`), without
+  which everything works but the noughts and crosses. The status and the pages of
+  what was heard load their rows again every 5 s while they are seen: `?f=1`
+  gives the rows alone. By radio the pages have neither scripts nor a style.
+- The satellites are looked for between the requests, 4 ms at a time; the page
+  shows what was found so far.
 
 ### Page scripts
 
@@ -293,8 +309,9 @@ minutes, and each count `nc` of it is taken once.
   name at 10.184.255.1 gets nothing (421).
 - Changes are POST only, with Origin and Referer, when sent, of the radio,
   and a random token made anew each time the server starts. No CORS header.
-- Every value is escaped, whoever it came from. Own pages forbid scripts and
-  frames (Content-Security-Policy). Page scripts may load files of `/www`,
+- Every value is escaped, whoever it came from. The Content-Security-Policy
+  of the radio's pages forbids frames and every script but the one of the page,
+  which it names by its SHA-256. Page scripts may load files of `/www`,
   but no code inside the page runs, so a value written in a wrong place stays
   harmless. Static pages in `/www` belong to the user and share the address
   with the configuration: do not put a page there that you do not trust.
@@ -335,7 +352,10 @@ RFC 9293 with the host requirements of RFC 1122, passive open only.
 | `core/http.h` | texts, requests and Digest, without the radio |
 | `core/http_server.h` | a connection, and who gets what |
 | `core/http_pages.h` | the pages, row by row, and their switches |
-| `core/net_board.h` | message board |
+| `core/http_rows.h` | the rows of `http_guests.c`, `http_heard.c`, `http_signal.c`, `http_satellites.c`, `http_about.c` |
+| `core/http_script.h` | the scripts in the pages |
+| `core/net_board.h`, `net_room.h` | message board; what the chat room remembers |
+| `core/net_bucket.h` | limit for guests |
 | `core/script_page.h` | page scripts |
 | `core/net_guard.h`, `net_action.h` | the gate for paths, commands and settings |
 | `core/net_air.h` | the services by radio: packets, limits, start and end |
@@ -372,7 +392,7 @@ bytes of flash, 3 344 of data):
 So the services by radio take 4 036 bytes, with the host link 7 408; at the
 cable 2 456 besides the 11 KB of USB Network itself. The RT-4D did not grow.
 
-Stack, `scripts/stack_depth.py`: the host link thread at most 3 452 of 4 096
+Stack, `scripts/stack_depth.py`: the host link thread at most 3 564 of 4 096
 bytes, on a path (sending a recording) the gate refuses; the USB network
 thread at most 1 132 of 2 048. By radio the host link thread needs no more than
 that, and the rtx thread 292 bytes to take a packet.
@@ -398,6 +418,9 @@ On an MD-UV390 Plus with a Linux PC at the cable, 2026-12-31: status page, login
 a wrong password, channels, files, message board, time, echo, SNTP, `rtxctl.py -p
 udp`, refusal of `/sys` and `settings.ini`. By radio, M17: a pager got the answer
 401 (login needed), and *Status* of [remote-status.md](remote-status.md).
+
+The pages of [web-guests.md](web-guests.md) and those of what was heard ran only on a
+PC: 12 visitors and one on port 87 at once, and Chromium with its scripts.
 
 **Not tested**: a whole page by radio (it does not arrive at the pager yet), DMR, the
 host link by radio, pages by scripts, Windows and macOS.
