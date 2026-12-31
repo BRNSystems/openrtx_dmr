@@ -128,6 +128,7 @@ struct filexferRx {
     uint16_t count;                     ///< Chunks, the start included.
     uint16_t next;                      ///< Chunk expected.
     uint8_t state;                      ///< enum filexferState.
+    bool complete;                      ///< The last transfer was received.
     int16_t error;                       ///< Negative errno of a failure.
 };
 
@@ -239,7 +240,8 @@ void filexferRx_init(struct filexferRx *rx, const struct filexferIo *io,
 
 /**
  * A data packet received. A start while idle, done or failed begins a
- * transfer; the chunks that follow are written.
+ * transfer; the chunks that follow are written. The last chunk of a file just
+ * received is acknowledged again, for the sender may have missed the ACK.
  *
  * @param rx: engine.
  * @param peer: who sent it; the transfer in progress accepts only that.

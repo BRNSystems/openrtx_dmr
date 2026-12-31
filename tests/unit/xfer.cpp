@@ -313,6 +313,42 @@ TEST_CASE("Transfer: the session receives into /inbox", "[xfer]")
     xfer_poll(now + 1, false);
 }
 
+TEST_CASE("Transfer: the last ACK is lost", "[xfer]")
+{
+    freshVolume();
+    memFile src;
+    src.data = pattern(500, 3);
+    filexferTx tx;
+    uint32_t now = 5000;
+    unsigned lost = 0;
+
+    REQUIRE(filexferTx_begin(&tx, &MEM_IO, &src, "b.bin", 500, 6) == 0);
+    while (tx.state == FILEXFER_ACTIVE) {
+        uint8_t pkt[FILEXFER_PACKET_MAX];
+        now += 200;
+        const size_t n = filexferTx_next(&tx, now, pkt, sizeof(pkt));
+        if (n > 0) {
+            dmrDataPacket in = packetFrom(PEER, OWN, pkt, n);
+            xfer_rxPacket(&in, OWN);
+        }
+        xfer_poll(now, true);
+        dmrDataPacket out;
+        if (xfer_takeTx(&out) == false)
+            continue;
+        xferStatus st;
+        xfer_status(&st);
+        if ((st.state == FILEXFER_DONE) && (lost++ == 0))
+            continue;
+        filexferTx_packet(&tx, out.data, out.len);
+    }
+
+    REQUIRE(lost == 2);
+    REQUIRE(tx.state == FILEXFER_DONE);
+    REQUIRE(readFile("/inbox/b.bin") == src.data);
+    REQUIRE_FALSE(exists("/inbox/b-1.bin"));
+    xfer_dismiss();
+}
+
 TEST_CASE("Transfer: nothing is answered while receiving is off", "[xfer]")
 {
     freshVolume();

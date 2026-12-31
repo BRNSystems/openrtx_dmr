@@ -5,6 +5,7 @@
  */
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <cerrno>
 #include <cstdint>
@@ -395,4 +396,94 @@ TEST_CASE("File transfer refuses a file above the limit", "[filexfer]")
 
     REQUIRE(filexferTx_begin(&tx, &IO, &src, "a", FILEXFER_SIZE_MAX + 1, 1)
             == -EFBIG);
+}
+
+/*
+ * The packets of a whole transfer, all answered.
+ */
+static std::vector<std::vector<uint8_t>> transfer(filexferRx &rx, memFile &src,
+                                                  uint32_t &now)
+{
+    std::vector<std::vector<uint8_t>> sent;
+    filexferTx tx;
+    uint8_t pkt[FILEXFER_PACKET_MAX];
+    uint8_t reply[FILEXFER_PACKET_MAX];
+
+    REQUIRE(filexferTx_begin(&tx, &IO, &src, "a.bin", src.data.size(), 9) == 0);
+    while (tx.state == FILEXFER_ACTIVE) {
+        now += 1000;
+        const size_t len = filexferTx_next(&tx, now, pkt, sizeof(pkt));
+        if (len == 0)
+            continue;
+        sent.emplace_back(pkt, pkt + len);
+        const size_t rlen = filexferRx_packet(&rx, 7, now, pkt, len, reply,
+                                              sizeof(reply));
+        REQUIRE(rlen > 0);
+        filexferTx_packet(&tx, reply, rlen);
+    }
+    REQUIRE(tx.state == FILEXFER_DONE);
+
+    return sent;
+}
+
+TEST_CASE("File transfer confirms the last chunk again", "[filexfer]")
+{
+    memFile src, dst;
+    filexferRx rx;
+    uint8_t reply[FILEXFER_PACKET_MAX];
+    uint32_t now = 0;
+    filexferRx_init(&rx, &IO, &dst);
+    const auto again = [&](const std::vector<uint8_t> &pkt,
+                           const uint32_t peer = 7) {
+        return filexferRx_packet(&rx, peer, now, pkt.data(), pkt.size(), reply,
+                                 sizeof(reply));
+    };
+
+    SECTION("Its ACK was lost")
+    {
+        src.data = pattern(500);
+        const auto sent = transfer(rx, src, now);
+        // The session shows the end and is idle then
+        rx.state = GENERATE(FILEXFER_DONE, FILEXFER_IDLE);
+
+        filexferHeader head;
+        const uint8_t *body;
+        size_t bodyLen;
+        const size_t len = again(sent.back());
+        REQUIRE(filexfer_decode(reply, len, &head, &body, &bodyLen) == 0);
+        REQUIRE(head.type == FILEXFER_ACK);
+        REQUIRE(head.xfer == 9);
+        REQUIRE(head.chunk == sent.size() - 1);
+        REQUIRE(dst.data == src.data);
+        REQUIRE_FALSE(dst.open);
+
+        // Of another radio, or much later, it is nothing of ours
+        REQUIRE(again(sent.back(), 8) == 0);
+        now += FILEXFER_IDLE_TIMEOUT_MS;
+        REQUIRE(again(sent.back()) == 0);
+    }
+    SECTION("An empty file is not saved twice")
+    {
+        const auto sent = transfer(rx, src, now);
+        REQUIRE(sent.size() == 1);
+        REQUIRE(dst.kept);
+        dst.kept = false;
+        REQUIRE(again(sent[0]) > 0);
+        REQUIRE_FALSE(dst.kept);
+    }
+    SECTION("The file is sent once more")
+    {
+        src.data = pattern(500);
+        const auto sent = transfer(rx, src, now);
+        REQUIRE(again(sent[0]) > 0);
+        REQUIRE(rx.state == FILEXFER_ACTIVE);
+    }
+    SECTION("A transfer that failed is not confirmed")
+    {
+        src.data = pattern(500);
+        const auto sent = transfer(rx, src, now);
+        REQUIRE(again(sent[0]) > 0);
+        filexferRx_cancel(&rx);
+        REQUIRE(again(sent.back()) == 0);
+    }
 }
