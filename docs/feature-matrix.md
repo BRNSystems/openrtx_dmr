@@ -330,14 +330,14 @@ than what is online. What was missing here, most useful first:
 | 1 | Call a DMR talkgroup or ID typed in | done, [specs/dmr-calls.md](specs/dmr-calls.md) |
 | 2 | PTT answers the DMR call heard last for some seconds | done, same |
 | 3 | Receive battery saver | open; measure the current first |
-| 4 | PTT refused on a busy channel | DMR done; FM open |
-| 5 | Talkaround and reverse on a key | open |
+| 4 | PTT refused on a busy channel | done: DMR as 1, FM in [specs/fm-everyday.md](specs/fm-everyday.md) |
+| 5 | Talkaround and reverse on a key | done, MONI+0, same |
 | 6 | APRS beacons by time or by movement | open; transmits by itself, so off by default |
 | 7 | DTMF from the keypad during TX, stored sequences, decoder | open |
 | 8 | DMR roaming between repeaters | open, large |
 | 9 | Position inside DMR voice calls | open |
 | 10 | DMR tones: talk, refused, end of call | done, as 1 |
-| 11 | Low battery warnings, time left | open |
+| 11 | Low battery warnings, time left | warnings done, same; time left open |
 | 12 | Fixed position without GPS | open |
 | 13 | SOS over APRS | open; transmits by itself, so off by default |
 | 14 | Even level of DMR voices | open |
