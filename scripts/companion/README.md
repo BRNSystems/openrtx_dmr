@@ -6,9 +6,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # OpenRTX companion
 
-A GUI for the radio's host link (`docs/specs/hostlink*.md`), the same
+A GUI for the radio's host link (`openrtx/include/core/hostlink.h`), the same
 commands as `scripts/rtxctl.py`, as a static web app: no build step, no
-dependencies, works offline.
+dependencies, works offline. Its design is in
+[companion-app.md](../../docs/specs/companion-app.md).
 
 ## Starting it
 
