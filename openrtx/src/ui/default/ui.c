@@ -2678,6 +2678,24 @@ static void _ui_runKeyAction(const uint8_t action, bool *sync_rtx)
     }
 }
 
+#ifdef CONFIG_SMS_HISTORY
+/*
+ * F1 opens Messages on a main screen: a short press too, unless voice
+ * prompts are on, which it replays then.
+ */
+static bool _ui_f1OpensMessages(const kbd_msg_t msg)
+{
+    return ((msg.keys & KEY_F1) != 0)
+        && (msg.long_press || (state.settings.vpLevel <= vpBeep));
+}
+
+static void _ui_openMessages(void)
+{
+    ui_state.last_main_state = state.ui_screen;
+    _ui_msgMenuShow(&ui_state, SMS_MENU_NEW);
+}
+#endif
+
 /*
  * Handle F1 on a main screen when an action is assigned to it. While F1
  * long has an action, F1 short waits for the release, so that a long press
@@ -2699,6 +2717,10 @@ static bool _ui_keyAssigned(kbd_msg_t msg, bool *sync_rtx)
         if (shortAction == KEY_ACTION_DEFAULT) {
             if (state.settings.vpLevel > vpBeep)
                 vp_replayLastPrompt();
+#ifdef CONFIG_SMS_HISTORY
+            else
+                _ui_openMessages();
+#endif
         } else {
             _ui_runKeyAction(shortAction, sync_rtx);
         }
@@ -4796,9 +4818,8 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 else
                 {
 #ifdef CONFIG_SMS_HISTORY
-                    if ((msg.keys & KEY_F1) && msg.long_press) {
-                        ui_state.last_main_state = state.ui_screen;
-                        _ui_msgMenuShow(&ui_state, SMS_MENU_NEW);
+                    if (_ui_f1OpensMessages(msg)) {
+                        _ui_openMessages();
                         f1Handled = true;
                     }
                     else
@@ -5027,9 +5048,8 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 else
                 {
 #ifdef CONFIG_SMS_HISTORY
-                    if ((msg.keys & KEY_F1) && msg.long_press) {
-                        ui_state.last_main_state = state.ui_screen;
-                        _ui_msgMenuShow(&ui_state, SMS_MENU_NEW);
+                    if (_ui_f1OpensMessages(msg)) {
+                        _ui_openMessages();
                         f1Handled = true;
                     }
                     else

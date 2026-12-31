@@ -780,8 +780,9 @@ static const struct settingHelp help[SETTING_COUNT] = {
                               NULL),
     [SETTING_KEY_F1] = H(AC "F1 short",
                          "What a short press of the side button F1 does on "
-                         "the main screens. Default replays the last "
-                         "voice prompt. When F1 long is not Default, the "
+                         "the main screens. Default opens Messages, or "
+                         "replays the last voice prompt when voice is on. "
+                         "When F1 long is not Default, the "
                          "short action runs on release.",
                          KEY_ACTION_NAMES),
     [SETTING_VOLUME_LOCK] = H(AC "Volume lock",
