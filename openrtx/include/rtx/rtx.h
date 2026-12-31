@@ -136,7 +136,7 @@ typedef struct
 #endif
 #ifdef CONFIG_TX_FREQ_SHIFT
     int16_t  dmrTxShift;    /**< DMR TX shift, Hz              */
-    int16_t  pocsagTxShift; /**< POCSAG UHF TX shift, Hz       */
+    int16_t  pocsagTxShift; /**< POCSAG TX shift, Hz           */
 #endif
     bool     cwCarrierKeying;            /**< CW PA keyed, set by CW mode */
     bool     pulsePaHold;                /**< OOK/CW: PA on, key APC only */

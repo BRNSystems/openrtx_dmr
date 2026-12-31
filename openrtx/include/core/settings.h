@@ -256,7 +256,7 @@ typedef struct
     int8_t  fmMicGain;                   // FM microphone gain, dB
     uint8_t dmrMicGain;                  // DMR microphone gain step
     int8_t  dmrTxShift;                  // DMR TX shift, 100 Hz units
-    int8_t  pocsagTxShift;               // POCSAG UHF TX shift, 100 Hz
+    int8_t  pocsagTxShift;               // POCSAG TX shift, 100 Hz
     uint8_t ysfPreamble;                 // YSF preamble, frames
     uint8_t sqlHysteresis   : 2,         // Squelch hysteresis, dB - 1
             toneTailDcs     : 1,         // enum toneTailDcs

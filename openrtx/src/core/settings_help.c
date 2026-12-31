@@ -735,7 +735,7 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                  NULL),
     [SETTING_POCSAG_TX_SHIFT] = H(PG "TX shift",
                                   "Frequency correction of "
-                                  "POCSAG TX on UHF, 100 Hz units.",
+                                  "POCSAG TX, 100 Hz units.",
                                   NULL),
 
     // CW

@@ -183,7 +183,7 @@ extern const struct Adc adc1;
 
 /*
  * TX frequency shifts, user settings with these defaults: DMR is shifted up
- * 3 kHz, POCSAG on the Plus UHF band 6 kHz (radio_UV3x0.cpp).
+ * 3 kHz, POCSAG on the Plus 6 kHz (radio_UV3x0.cpp).
  */
 #define CONFIG_TX_FREQ_SHIFT
 #define CONFIG_FREQ_TRIM        /* Reference oscillator trim, core/freq_trim.h */
@@ -192,8 +192,8 @@ extern const struct Adc adc1;
 #define CONFIG_POCSAG_TX_SHIFT_HZ 6000
 /*
  * Carrier below the FM one in the other modes sent through the HR_C6000
- * analog path, on the Plus UHF band: 6.2 to 6.3 kHz, measured with an SDR
- * at 433.5 MHz (radio_UV3x0.cpp, analogTxShifted()).
+ * analog path, on the Plus: about 6.3 kHz, measured with an SDR at 433.5
+ * and 169.4375 MHz (radio_UV3x0.cpp, analogTxShifted()).
  */
 #define CONFIG_ANALOG_TX_SHIFT_HZ 6300
 #endif

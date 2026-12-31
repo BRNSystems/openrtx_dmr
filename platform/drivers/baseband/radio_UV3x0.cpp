@@ -190,7 +190,7 @@ static constexpr float HIGH_SCALE_UHF = 1.25f;
  * In the AT1846S configuration used for DMR the MD-UV380 transmits about
  * 3 kHz low at 12.5 kHz bandwidth. OpenGD77 (MDUV380 release 20260130,
  * hardware/radioHardwareInterface.c, radioSetFrequency()) corrects it by the
- * same amount; the POCSAG shift on UHF is the 25 kHz equivalent. Both are
+ * same amount; the POCSAG shift is the 25 kHz equivalent. Both are
  * settings now (config->dmrTxShift, pocsagTxShift), with these values as
  * defaults (CONFIG_DMR_TX_SHIFT_HZ, CONFIG_POCSAG_TX_SHIFT_HZ in hwconfig.h).
  */
@@ -295,8 +295,9 @@ static uint8_t scaleQ(const uint8_t q, const uint8_t percent)
 #ifdef CONFIG_ANALOG_TX_SHIFT_HZ
 /*
  * Modes sent through the HR_C6000 analog TX path other than FM: on the Plus
- * UHF band their carrier is 6.2 to 6.3 kHz below the FM one, measured with
- * an SDR at 433.5 MHz for CW (audio and carrier keying), DTMF and SSTV, with
+ * their carrier is 6.0 to 6.5 kHz below the FM one, measured with an SDR at
+ * 433.5 MHz for CW (audio and carrier keying), DTMF and SSTV, and at
+ * 169.4375 MHz for CW, APRS, POCSAG, RTTY, DTMF and Hell; the same with
  * any audio input, either Q calibration table, the AT1846S in FM or DMR mode
  * and with pre-emphasis. POCSAG has its own setting, pocsag_tx_shift.
  */
@@ -922,7 +923,7 @@ void radio_enableTx()
     C6000.setModOffset(txModBias);
     freq_t txFrequency = config->txFrequency;
 #ifdef CONFIG_TX_FREQ_SHIFT
-    if ((config->opMode == OPMODE_POCSAG) && (currTxBand == BND_UHF)) {
+    if (config->opMode == OPMODE_POCSAG) {
         const freq_t correctedFrequency =
             txFrequency + config->pocsagTxShift;
         if (getBandFromFrequency(correctedFrequency) == currTxBand)
@@ -932,7 +933,7 @@ void radio_enableTx()
         txFrequency += config->dmrTxShift;
 #endif
 #ifdef CONFIG_ANALOG_TX_SHIFT_HZ
-    if (analogTxShifted(config->opMode) && (currTxBand == BND_UHF)) {
+    if (analogTxShifted(config->opMode)) {
         const freq_t shifted = txFrequency + CONFIG_ANALOG_TX_SHIFT_HZ;
         if (getBandFromFrequency(shifted) == currTxBand)
             txFrequency = shifted;
