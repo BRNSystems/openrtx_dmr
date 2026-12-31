@@ -24,7 +24,8 @@ This was the planning document. The columns "In our base" (section 1) and
 "Notes" (section 4) say what is built, checked against the code on
 2026-12-31. The costs and the comparisons are those of the plan. How to use
 what is built is in [guide/](guide/README.md); what was tried on a radio is in
-[guide/limits.md](guide/limits.md).
+[guide/limits.md](guide/limits.md), feature by feature in
+[guide/features.md](guide/features.md).
 
 ## 1. Inventory
 
@@ -178,20 +179,20 @@ needs the M17 mod (audio through the MCU), **no** with the reason.
 | DMR talker alias (send ours, show theirs) | RF | yes | built ([spec](specs/dmr-extras.md)); not tried on the air |
 | DMR call alert, radio check, emergency alarm and call | RF | yes | built ([spec](specs/dmr-extras.md)); not tried on the air |
 | DMR colour code scan and "finder" (any CC, both slots, private calls) | TA8 | yes | built: CC finder ([spec](specs/dmr-extras.md)); no monitor screen |
-| DMR repeater roaming by position | RF | yes (GPS) | pick the nearest repeater of the zone; 2 KB |
+| DMR repeater roaming by position | RF | yes (GPS) | built by signal strength, not by position ([spec](specs/dmr-roaming.md)); not tried with real ones |
 | Automatic "ALL" mode: hear any mode on one frequency, answer in it | TA8 (planned) | yes | mode detection by sync, cycling the OpModes; large, needs care with timing |
 | Mic gain per digital mode | TA8 | yes | built for FM and DMR |
 | APRS digipeater and iGate-less KISS TNC over USB | RF, MC (KISS modem) | yes | built ([spec](specs/kiss-tnc.md)), over the host link or the serial port |
-| APRS stations list with distance, radar view, messages auto-ack | RT3S | yes | station list built, also Mic-E ([spec](specs/aprs-mice.md)); radar view: [spec](specs/radar.md) |
+| APRS stations list with distance, radar view, messages auto-ack | RT3S | yes | built: station list, also Mic-E ([spec](specs/aprs-mice.md)); radar view ([spec](specs/radar.md)); acknowledgements ([spec](specs/aprs-auto.md)) |
 | Weather balloons: radiosonde RS41 | | mod | built ([spec](specs/radiosonde.md)); not tried on the air |
 | Weather alerts of NOAA stations (SAME) in FM | | yes | built ([spec](specs/weather-alerts.md)); not tried on the air |
-| Global APRS beacon on its own TX frequency | TA8, RT3S | yes | beacon QSY and return; 1 KB |
+| Global APRS beacon on its own TX frequency | TA8, RT3S | yes | beacons built on the channel in use ([spec](specs/aprs-auto.md)); own frequency not built |
 | Multi-hop text messaging (mesh) over our data modes | K5-aprs (NUNU), MC | yes | built over M17 texts only ([spec](specs/mesh-messaging.md)); not tried on the air |
-| Messenger encryption (ChaCha20) | K5-aprs | yes | needs your approval as a library import or own code; 3 KB |
+| Messenger encryption (ChaCha20) | K5-aprs | yes | built with AES-256, off by default ([spec](specs/message-encryption.md)) |
 | MMDVM hotspot mode over USB (radio as a simplex hotspot) | RF | check | MMDVM serial protocol over CDC; DMR and M17 first; large |
 | Scripting: text files of host-link commands with DELAY/LOOP/IF | PG | yes | built, on the radio and on the PC ([spec](specs/automation.md)) |
-| Weather sensors and more fixed-code OOK protocols | PG | yes (UHF 433) | joins item 5; OOK by FM quieting, so only strong nearby signals |
-| OOK record and replay (raw pulse timings to a file) | PG, BR | yes | joins item 5; transmit only where licensed |
+| Weather sensors and more fixed-code OOK protocols | PG | mod | built ([spec](specs/ook-rx.md)); an EV1527 code read on the air, sensors not tried |
+| OOK record and replay (raw pulse timings to a file) | PG, BR | mod | recording to the PC built ([spec](specs/ook-rx.md)); known codes are sent from a preset, no raw replay |
 
 ### Field, GPS and scanning
 
@@ -201,13 +202,13 @@ needs the M17 mod (audio through the MCU), **no** with the reason.
 | Waypoints: mark, name, navigate with arrow and distance | RT3S | yes (GPS) | built: `/gps/waypoints.csv`, up to 64 |
 | MGRS/UTM position, trip computer (distance, speeds, climb) | RT3S | yes (GPS) | built: position formats and trip screen |
 | Coverage survey: signal level with GPS position, logged | RT3S | yes (GPS) | built: Signal log, `/signal/YYYYMMDD.csv` |
-| Radio check screen: each over's length, average and peak level | RT3S | yes | from the RSSI the scope already reads; 2 KB |
-| EMCOM tools: PACE channel plan, schedules, net control list | RT3S | yes | screens over channels and the RTC; 4 KB |
+| Radio check screen: each over's length, average and peak level | RT3S | yes | not built; length and level of an over are in the event log ([spec](specs/event-log.md)) |
+| EMCOM tools: PACE channel plan, schedules, net control list | RT3S | yes | built ([spec](specs/emcom.md)) |
 | Satellites with Doppler | RT3S (section 1) | yes | built: [spec](specs/satellites.md) |
 | Scope: peak hold, strongest marker, re-centre the VFO on it, band presets | RT3S, K5 | yes | built ([spec](specs/band-scope.md)) |
 | Scope stops and plays the captured signal | PH | yes | built: Auto listen ([spec](specs/band-scope.md)) |
 | Scan lists, temporary channel exclusion, squelch and step on keys | K5 | yes | built ([spec](specs/scan.md)) |
-| Frequency offset for an up/down converter | K5-aprs | yes | display offset only; 0.5 KB |
+| Frequency offset for an up/down converter | K5-aprs | yes | built ([spec](specs/converter.md)) |
 
 ### Screen and use
 
@@ -222,8 +223,8 @@ needs the M17 mod (audio through the MCU), **no** with the reason.
 | Blackout: screen and LEDs off, silent | RT3S | yes | built ([spec](specs/blackout.md)) |
 | Canned messages | UV390 | yes | built: `/msg/quick.txt` |
 | Boot screen with callsign | TW | yes | built ([spec](specs/home-screen.md)) |
-| QR code of our callsign/contact on the screen | BR | yes | QR encoder; 3 KB |
-| Audio spectrum (FFT) of RX or the mic | BR | yes | the scope's screen code on audio; 3 KB |
+| QR code of our callsign/contact on the screen | BR | yes | not built; QR encoder; 3 KB |
+| Audio spectrum (FFT) of RX or the mic | BR | yes | not built; the scope's screen code on audio; 3 KB |
 | Battery voltage calibration from the menu | K5 | yes | built: Settings > Display > Battery trim |
 | Crash log and watchdog | RF | yes | built ([spec](specs/diagnostics.md)): read by `rtxctl.py crash` and in Tools > Diagnostics |
 | Remote control from a phone through a PC (screen, audio, PTT) | TA8 (Link) | yes (host side) | the PC part is built ([spec](specs/companion-app.md)); nothing for phones |
@@ -262,6 +263,13 @@ delete (17), crash log and screen (18), channel/zone/contact editors
 the bands (section 4, "check").
 
 ### New candidates
+
+Built since: frequency trim ([spec](specs/freq-trim.md)), actions for F1, the parrot
+([spec](specs/parrot.md)), the bootloader from the host link
+([spec](specs/dfu-entry.md)), the diagnostics page ([spec](specs/diagnostics.md)),
+zones as files ([spec](specs/file-transfer.md)) and IP over DMR
+([spec](specs/ip-over-dmr.md)). Not built: NXDN, the filters for soft-modem RX, the
+qdmr protocol. The table is that of the survey.
 
 | Feature (RF name) | Fit | Notes, cost (est.) | Plan |
 |---|---|---|---|
@@ -317,6 +325,11 @@ radio; each would need every string table.
 
 ### Rejected
 
+**Changed later:** the user asked for a web page, services and a browser after all.
+They are built, with a small TCP of our own ([net-services.md](specs/net-services.md),
+[net-clients.md](specs/net-clients.md)), and so is rigctld as a PC script
+([rigctld.md](specs/rigctld.md)). The rest stays rejected. As decided on 2026-12-25:
+
 Web page, HTTP/JSON, web control, minimal TCP, KISS over TCP, mDNS,
 APRS-IS, USRP audio linking, TFTP codeplug and ID database (MTP and the
 CSV config cover them): the user decided "no web" on 2026-12-25, and a
@@ -337,17 +350,17 @@ than what is online. What was missing here, most useful first:
 |---|---|---|
 | 1 | Call a DMR talkgroup or ID typed in | done, [specs/dmr-calls.md](specs/dmr-calls.md) |
 | 2 | PTT answers the DMR call heard last for some seconds | done, same |
-| 3 | Receive battery saver | open; measure the current first |
+| 3 | Receive battery saver | done, Settings > Security > Battery save; what it saves was not measured |
 | 4 | PTT refused on a busy channel | done: DMR as 1, FM in [specs/fm-everyday.md](specs/fm-everyday.md) |
 | 5 | Talkaround and reverse on a key | done, MONI+0, same |
-| 6 | APRS beacons by time or by movement | open; transmits by itself, so off by default |
-| 7 | DTMF from the keypad during TX, stored sequences, decoder | open |
+| 6 | APRS beacons by time or by movement | built, off by default: [spec](specs/aprs-auto.md); not tried on the air |
+| 7 | DTMF from the keypad during TX, stored sequences, decoder | keypad built: [spec](specs/dtmf-keys.md), not tried on the air; sequences and decoder open |
 | 8 | DMR roaming between repeaters | built: [spec](specs/dmr-roaming.md); not tried with real ones |
 | 9 | Position inside DMR voice calls | built: [spec](specs/dmr-extras.md); not tried on the air |
 | 10 | DMR tones: talk, refused, end of call | done, as 1 |
 | 11 | Low battery warnings, time left | warnings done, same; time left open |
 | 12 | Fixed position without GPS | built: [spec](specs/position.md); not in beacons |
-| 13 | SOS over APRS | open; transmits by itself, so off by default |
+| 13 | SOS over APRS | built, on F1 after you assign it: [spec](specs/aprs-auto.md); not tried on the air |
 | 14 | Even level of DMR voices | built: [spec](specs/dmr-voice-level.md); not heard yet |
 | 15 | Browsing YSF rooms | not possible from the published document; DG-ID sent and filtered: [spec](specs/ysf-dgid.md) |
 | 16 | Locator, sunrise and sunset, day and night theme | locator and sun: [spec](specs/position.md); theme open |
@@ -360,4 +373,5 @@ What did less than elsewhere is done: delivery status of texts, DMR and APRS
 Not wanted: remote monitor (opens another radio's microphone unnoticed).
 
 Doubt: one project says the RS41 weather balloon cannot be decoded behind the
-8 kHz voice filter. To be measured before that decoder is begun.
+8 kHz voice filter. The decoder is built for the modified radio only
+([spec](specs/radiosonde.md)) and was not tried with a balloon.

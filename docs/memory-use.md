@@ -30,7 +30,7 @@ transmitting, USB sound and recording on top of a mode were not measured.
 | Target | Flash used | Size | Free |
 |---|---|---|---|
 | **RT-4D** | 251864 B | 246 KB | **40 B** |
-| MD-UV3x0, not modified | 669720 B | 848 KB | about 194 KB |
+| MD-UV3x0, not modified | 669720 B | 976 KB | about 322 KB |
 | GD-77, DM-1801 | about 258400 B | 494 KB | about 241 KB |
 
 The RT-4D is full. Code shared by all radios must cost it nothing, or its

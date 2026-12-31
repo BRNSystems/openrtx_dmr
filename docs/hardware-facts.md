@@ -26,6 +26,10 @@ code: verify on radio), **unverified**. "RF" is RadioFoundry at `4f755642`
 
 ## 2. Memory (our build, 2026-12-23, `b8a04969`)
 
+**These are the numbers of the start.** Those of now are in
+[memory-use.md](memory-use.md). On the MD-UV3x0 the settings are files since, and
+their 128 KB belong to the program: 976 KB of flash.
+
 From `scripts/size_report.py` on the images and `linker_script_MDx.ld`
 (baseline in `scripts/size_baseline.json`):
 
@@ -224,7 +228,7 @@ the encoder started by 0x86 (its bits are not documented to us).
 | Settings and VFO of the MD-380, DM-1701 and MD-9600 live in internal flash sector 11 (128 KB; program space on the MD-UV3x0); erasing it stalls the CPU 1-2 s (single bank, XIP) | our `nvmem_settings_MDx.c`; review finding (progress file) | ours (stall time: STM32F405 datasheet, unverified) |
 | SPI NOR flash 16 MB | RF `hardware-mduv380.md` intro | doc |
 | TYT codeplug: 0x002000-0x03FFFF and 0x110000-0x19FFFF (channels 0x110000 × 3000, contacts 0x140000 × 10000) | RF `codeplug-stock-tyt.md:28, 119-120` | doc |
-| TYT user-ID database (CSV firmware) extent: **not known**; our inbox writes 0xF00000-0xF3FFFF | our `sms_history.c:412`; review finding | **open** |
+| TYT user-ID database (CSV firmware) extent: **not known**; our inbox wrote 0xF00000-0xF3FFFF before the file system | our `sms_history.c:412`; review finding | no longer matters: the file system takes the whole flash |
 | Security registers hold calibration (0x1000, 0x2000) | RF `hardware-mduv380.md` 8 | doc |
 
 ## 7. Timing and concurrency
@@ -248,7 +252,8 @@ the encoder started by 0x86 (its bits are not documented to us).
    in `fee58532`, untested.
 4. AT1846S 0x05 / 0x0F values for FM.
 5. Settings sector erase time.
-6. SPI flash 0xF00000 free on a radio with a TYT user-ID database.
+6. ~~SPI flash 0xF00000 free on a radio with a TYT user-ID database~~: the file
+   system takes the whole flash.
 7. FM deviation at 25 kHz (3.5 kHz reported by DB2OE).
 8. ~~The MD-UV3x0 bootloader stays in DFU for a bad initial stack
    pointer~~: confirmed 2026-12-23 (section 5a).
