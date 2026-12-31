@@ -29,6 +29,10 @@
 #include "core/dsp.h"
 #include "core/utils.h"
 #include "hwconfig.h"
+#ifdef CONFIG_MIC_COMP
+#include "core/mic_comp.h"
+#include "core/state.h"
+#endif
 
 #define BUF_SIZE 4
 #define CODEC2_FRAME_SAMPLES 160 /* Samples per codec2 3200-mode frame */
@@ -246,6 +250,10 @@ static void *encodeFunc(void *arg)
 
     dsp_resetState(dcBlock);
     dsp_resetState(decimator);
+#ifdef CONFIG_MIC_COMP
+    struct micComp comp;
+    micComp_reset(&comp);
+#endif
     codec2 = codec2State_create();
     if (codec2 == NULL) {
         trace_event("c2 enc: no memory");
@@ -292,6 +300,12 @@ static void *encodeFunc(void *arg)
             sample = dsp_dcBlockFilter(&dcBlock, sample);
             audio.data[outIdx++] = s16_mulSat(sample, CONFIG_MIC_GAIN);
         }
+
+#ifdef CONFIG_MIC_COMP
+        // Not of a memo, which goes to a tap
+        if (encodeTap == NULL)
+            micComp_apply(&comp, state.settings.micComp, audio.data, outIdx);
+#endif
 
 #ifdef CONFIG_HOSTLINK
         // The PC holds the PTT: its audio, or silence, not the microphone.

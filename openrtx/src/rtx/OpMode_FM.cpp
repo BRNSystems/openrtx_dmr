@@ -54,6 +54,10 @@
 #include "core/mdc_tx.h"
 #endif
 
+#ifdef CONFIG_MIC_COMP
+#include "core/mic_comp.h"
+#endif
+
 // DTMF digits typed while transmitting, through the MCU
 #if defined(CONFIG_FM_TX_MCU) && defined(CONFIG_DTMF_KEYS)
 #define FM_DTMF
@@ -410,6 +414,11 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
 
 #ifdef CONFIG_FM_TX_MCU
         fmTxMcu = status->fmTxMcu;
+#ifdef CONFIG_MIC_COMP
+        // The compressor hears the voice through the MCU only
+        if(state.settings.micComp != MIC_COMP_OFF)
+            status->fmTxMcu = 1;
+#endif
 #endif
 #ifdef FM_MIC_VOX
         // The end of the speech is heard through the MCU only
