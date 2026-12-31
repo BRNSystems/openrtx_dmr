@@ -427,6 +427,10 @@ enum displayItems
     D_BATTERY_TRIM,
 #ifdef CONFIG_PIX_FMT_RGB565
     D_THEME,
+#ifdef CONFIG_THEME_AUTO
+    D_NIGHT, ///< First of the settings of the night theme.
+    D_NIGHT_LAST = D_NIGHT + 3,
+#endif
     D_THEME_COLOR, ///< First of THEME_ROLES custom colours.
     D_THEME_LAST = D_THEME_COLOR + THEME_ROLES - 1,
 #endif

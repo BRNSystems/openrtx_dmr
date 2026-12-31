@@ -550,6 +550,10 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_NET_WRITE] = NUM("net_write", 0, NET_WRITE_NUM - 1),
     [SETTING_NET_AIR_WRITE] = NUM("net_air_write", 0, NET_WRITE_NUM - 1),
     [SETTING_BATTERY_LOG] = FLAG("battery_log"),
+    [SETTING_NIGHT_MODE] = NUM("night_mode", 0, NIGHT_MODES - 1),
+    [SETTING_NIGHT_THEME] = NUM("night_theme", 0, THEME_COUNT - 1),
+    [SETTING_NIGHT_FROM] = NUM("night_from", 0, 23),
+    [SETTING_NIGHT_TO] = NUM("night_to", 0, 23),
 };
 // clang-format on
 
@@ -970,6 +974,14 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->bootScreen;
         case SETTING_BATTERY_LOG:
             return s->batteryLog;
+        case SETTING_NIGHT_MODE:
+            return s->nightMode;
+        case SETTING_NIGHT_THEME:
+            return s->nightTheme;
+        case SETTING_NIGHT_FROM:
+            return s->nightFrom;
+        case SETTING_NIGHT_TO:
+            return s->nightTo;
         case SETTING_THEME:
             return s->theme;
         case SETTING_POCSAG_RIC_FILTER:
@@ -1713,6 +1725,18 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_BATTERY_LOG:
             s->batteryLog = v;
+            break;
+        case SETTING_NIGHT_MODE:
+            s->nightMode = v;
+            break;
+        case SETTING_NIGHT_THEME:
+            s->nightTheme = v;
+            break;
+        case SETTING_NIGHT_FROM:
+            s->nightFrom = v;
+            break;
+        case SETTING_NIGHT_TO:
+            s->nightTo = v;
             break;
         case SETTING_THEME:
             s->theme = v;

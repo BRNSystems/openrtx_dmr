@@ -443,6 +443,10 @@ enum settingId {
     SETTING_NET_WRITE,
     SETTING_NET_AIR_WRITE,
     SETTING_BATTERY_LOG,
+    SETTING_NIGHT_MODE,
+    SETTING_NIGHT_THEME,
+    SETTING_NIGHT_FROM,
+    SETTING_NIGHT_TO,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

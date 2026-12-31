@@ -366,4 +366,8 @@ const settings_t default_settings =
     .netAirWrite = NET_WRITE_OFF,       // By radio nobody writes
 #endif
     .batteryLog = 0,                    // The page works without a file
+    .nightMode = NIGHT_OFF,             // One theme day and night
+    .nightTheme = 3,                    // THEME_NIGHT, for when it is on
+    .nightFrom = 21,
+    .nightTo = 6,
 };

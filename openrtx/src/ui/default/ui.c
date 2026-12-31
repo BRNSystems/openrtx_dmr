@@ -72,6 +72,8 @@
 #include <string.h>
 #include "core/trace.h"
 #include "core/battery.h"
+#include "core/position.h"
+#include "core/theme_auto.h"
 #include "core/input.h"
 #include "core/gps.h"
 #include "core/utils.h"
@@ -482,6 +484,12 @@ const char *const display_items[] =
     "Battery trim",
 #ifdef CONFIG_PIX_FMT_RGB565
     "Theme",
+#ifdef CONFIG_THEME_AUTO
+    "Night theme on",
+    "Night theme",
+    "Night from",
+    "Night to",
+#endif
     "Bg colour",
     "Text colour",
     "Dim colour",
@@ -1057,6 +1065,35 @@ static bool txMarked = false; ///< The mark is on the screen.
 #endif
 static bool layout_ready = false;
 static bool redraw_needed = true;
+
+/*
+ * The theme due: at night the one of the night. Looked at each minute, or when
+ * a setting it depends on changed.
+ */
+static uint8_t themeDue(const state_t *now)
+{
+#ifdef CONFIG_THEME_AUTO
+    static uint32_t seen;
+    static bool night;
+    const settings_t *s = &now->settings;
+    const uint32_t clock = (now->time.year < 25)
+                             ? 0 : datetime_toSeconds(&now->time);
+    const uint32_t key = ((clock / 60U) << 12) ^ (s->nightMode << 10)
+                       ^ (s->nightFrom << 5) ^ s->nightTo ^ 1U;
+
+    if (key != seen) {
+        struct position pos;
+        position_get(&pos, &now->gps_data, s);
+        seen = key;
+        night = themeAuto_isNight(s, &pos, clock);
+        redraw_needed = true;
+    }
+    if (night)
+        return s->nightTheme;
+#endif
+
+    return now->settings.theme;
+}
 
 #ifdef CONFIG_GPS
 /*
@@ -1668,6 +1705,13 @@ static bool _ui_stepTheme(const uint8_t item, const int8_t dir)
                                % THEME_COUNT;
         return true;
     }
+
+#ifdef CONFIG_THEME_AUTO
+    if ((item >= D_NIGHT) && (item <= D_NIGHT_LAST)) {
+        _ui_settingsListChange(SETTING_NIGHT_MODE + item - D_NIGHT, dir > 0);
+        return true;
+    }
+#endif
 
     if ((item < D_THEME_COLOR) || (item > D_THEME_LAST))
         return false;
@@ -3982,7 +4026,7 @@ static void _ui_drawBootCallsign(void)
 
 void ui_drawSplashScreen()
 {
-    theme_apply(state.settings.theme, state.settings.themeCustom);
+    theme_apply(themeDue(&state), state.settings.themeCustom);
     gfx_clearScreen();
 
     if ((state.settings.bootScreen == BOOT_SCREEN_CALLSIGN)
@@ -9078,7 +9122,7 @@ void ui_flushSmsHistory(void)
 
 bool ui_updateGUI()
 {
-    theme_apply(last_state.settings.theme, last_state.settings.themeCustom);
+    theme_apply(themeDue(&last_state), last_state.settings.themeCustom);
 #ifdef CONFIG_SCREENSHOT
     if (_ui_screenshotTask())
         return false;

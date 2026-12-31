@@ -715,6 +715,13 @@ int _ui_getDisplayValueName(char *buf, uint8_t max_len, uint8_t index)
                       theme_name(last_state.settings.theme));
             return 0;
         default:
+#ifdef CONFIG_THEME_AUTO
+            if ((index >= D_NIGHT) && (index <= D_NIGHT_LAST)) {
+                _ui_settingsListValue(buf, max_len,
+                                      SETTING_NIGHT_MODE + index - D_NIGHT);
+                return 0;
+            }
+#endif
             if (index >= D_THEME_COLOR) {
                 const uint8_t pick =
                     last_state.settings.themeCustom[index - D_THEME_COLOR];

@@ -507,6 +507,11 @@ typedef struct
 #endif
     uint8_t batteryLog     : 1,          // /log/battery.csv, battery_log.h
             _reservedBl1   : 7;
+    uint8_t nightMode      : 2,          // enum nightMode, theme_auto.h
+            nightTheme     : 4,          // enum themeId
+            _reservedNt1   : 2;
+    uint8_t nightFrom;                   // Local hour, 0 - 23
+    uint8_t nightTo;                     // Local hour, 0 - 23
 }
 __attribute__((packed)) settings_t;
 
@@ -1289,6 +1294,17 @@ enum parrotPause {
 
 /// Default gain of the radio modem's 8 kHz receive baseband.
 #define CHIP_RX_GAIN_DEFAULT 3
+
+/**
+ * When the theme of the night replaces the other one, core/theme_auto.h.
+ */
+enum nightMode
+{
+    NIGHT_OFF = 0, // Never
+    NIGHT_CLOCK,   // Between two hours
+    NIGHT_SUN,     // From sunset to sunrise
+    NIGHT_MODES,
+};
 
 /**
  * Settings of a radio without saved ones (core/settings_default.c).

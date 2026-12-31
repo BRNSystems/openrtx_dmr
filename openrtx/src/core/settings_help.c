@@ -1680,6 +1680,26 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "Writes the time, the voltage and the charge to /log/battery.csv "
           "each minute. The page Battery shows the last day without it.",
           OFF_ON),
+    [SETTING_NIGHT_MODE] =
+        H(D "Night theme on",
+          "Changes to the night theme and back by itself: between two hours, "
+          "or from sunset to sunrise at the position of the GPS or the fixed "
+          "one. The clock must be set.",
+          "Off|By the clock|By the sun"),
+    [SETTING_NIGHT_THEME] =
+        H(D "Night theme",
+          "Colours used at night, when Night theme on is not Off.",
+          "Default|Dark|Light|Night|Mono|Custom"),
+    [SETTING_NIGHT_FROM] =
+        H(D "Night from",
+          "Local hour at which the night theme starts. By the sun it counts "
+          "only without a position.",
+          NULL),
+    [SETTING_NIGHT_TO] =
+        H(D "Night to",
+          "Local hour at which the night theme ends. By the sun it counts "
+          "only without a position.",
+          NULL),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {
