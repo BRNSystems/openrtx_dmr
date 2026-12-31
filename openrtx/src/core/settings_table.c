@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "core/morse_trainer.h"
 #include "core/dmr_call.h"
 #include "core/m17_speed.h"
 #include "core/usb_sound.h"
@@ -420,6 +421,8 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_GPS_FIXED_LAT] = NUM("gps_fixed_lat", -90000000, 90000000),
     [SETTING_GPS_FIXED_LON] = NUM("gps_fixed_lon", -180000000, 180000000),
     [SETTING_REC_MISSED] = NUM("rec_missed", 0, MISSED_NUM - 1),
+    [SETTING_CW_TRAIN_SPEED] = NUM("cw_train_speed", 0, MORSE_SPEED_NUM - 1),
+    [SETTING_CW_TRAIN_LESSON] = NUM("cw_train_lesson", 1, MORSE_LESSONS),
 };
 // clang-format on
 
@@ -891,6 +894,10 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->gpsFixedLon;
         case SETTING_REC_MISSED:
             return s->recMissed;
+        case SETTING_CW_TRAIN_SPEED:
+            return s->cwTrainSpeed;
+        case SETTING_CW_TRAIN_LESSON:
+            return s->cwTrainLesson;
         case SETTING_M17_SPEED:
             return s->m17Speed;
         case SETTING_M17_PREAMBLE:
@@ -1505,6 +1512,12 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_REC_MISSED:
             s->recMissed = v;
+            break;
+        case SETTING_CW_TRAIN_SPEED:
+            s->cwTrainSpeed = v;
+            break;
+        case SETTING_CW_TRAIN_LESSON:
+            s->cwTrainLesson = v;
             break;
         case SETTING_M17_SPEED:
             s->m17Speed = v;

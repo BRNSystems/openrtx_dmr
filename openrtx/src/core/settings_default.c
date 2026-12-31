@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "core/morse_trainer.h"
 #include "core/dmr_call.h"
 #include "core/usb_sound.h"
 #include "core/settings.h"
@@ -267,4 +268,6 @@ const settings_t default_settings =
     .gpsFixedLat = 0,                      // Not set
     .gpsFixedLon = 0,                      // Not set
     .recMissed = MISSED_LIST,              // Missed calls are listed
+    .cwTrainSpeed = MORSE_SPEED_12,        // Morse trainer at 12 words a minute
+    .cwTrainLesson = 1,                    // The first two letters
 };

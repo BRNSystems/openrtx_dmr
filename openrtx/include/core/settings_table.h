@@ -357,6 +357,8 @@ enum settingId {
     SETTING_GPS_FIXED_LAT,
     SETTING_GPS_FIXED_LON,
     SETTING_REC_MISSED,
+    SETTING_CW_TRAIN_SPEED,
+    SETTING_CW_TRAIN_LESSON,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

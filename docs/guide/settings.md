@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 230 settings in use.
+There are 232 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -405,6 +405,8 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Top of map | `radar_course_up` | gps | 0 = N<br>1 = Direction | 0 = N | What is at the top of the map of APRS stations: N, or the direction the radio goes in. |
 | Own position | `gps_fixed` | gps | 0 = Off<br>1 = On | 0 = Off | Without GPS, use the position stored in the radio, for what the screen shows. It is never sent. |
 | No answer | `rec_missed` | recorder | 0 = Off<br>1 = List<br>2 = Record | 1 = List | Calls to the own ID or callsign that get no answer: a list of them, and their number on the screen. With Record each call to this radio is also recorded. It needs the event log. |
+| CW speed | `cw_train_speed` | cw | 0 = 8<br>1 = 12<br>2 = 16<br>3 = 24 | 1 = 12 | Speed of the CW letters of More tools, in words per minute (WPM). |
+| CW letters | `cw_train_lesson` | cw | 1 to 35 | 1 | How many letters the CW of More tools has: 1 is the first two, each step adds one. |
 
 ## Set elsewhere
 

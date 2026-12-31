@@ -1133,6 +1133,14 @@ static const struct settingHelp help[SETTING_COUNT] = {
                              "screen. With Record each call to this radio "
                              "is also recorded. It needs the event log.",
                              "Off|List|Record"),
+    [SETTING_CW_TRAIN_SPEED] = H(MT "CW speed",
+                                 "Speed of the CW letters of More tools, in "
+                                 "words per minute (WPM).",
+                                 "8|12|16|24"),
+    [SETTING_CW_TRAIN_LESSON] = H(MT "CW letters",
+                                  "How many letters the CW of More tools has: "
+                                  "1 is the first two, each step adds one.",
+                                  NULL),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {

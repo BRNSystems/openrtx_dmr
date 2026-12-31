@@ -389,7 +389,9 @@ typedef struct
     int32_t gpsFixedLat;                 // Millionths of a degree, + north
     int32_t gpsFixedLon;                 // + east
     uint8_t recMissed      : 2,          // enum missedMode
-            _reservedMc1   : 6;
+            cwTrainSpeed   : 2,          // enum morseSpeed
+            _reservedMc1   : 4;
+    uint8_t cwTrainLesson;               // Of the Morse trainer, 1 to 35
 }
 __attribute__((packed)) settings_t;
 
