@@ -4811,7 +4811,8 @@ def cmd_save_channel(link: Link, args) -> None:
     if len(name) > 16:
         raise LinkError("a channel name has up to 16 characters")
     resp = link.command(CMD_SAVE_CHANNEL,
-                        bytes([SAVE_ZONE if args.zone else 0]) + name)
+                        bytes([SAVE_ZONE if args.zone else 0]) + name,
+                        timeout=CODEPLUG_TIMEOUT_S, once=True)
     position, zoned = struct.unpack_from("<HB", resp)
     print(f"stored as channel {position + 1}")
     if args.zone and not zoned:
