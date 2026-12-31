@@ -1110,6 +1110,11 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                     "A station in space that rises less high "
                                     "than this is not listed.",
                                     "0|5|10|15|20|25|30|35|40|45"),
+    [SETTING_RADAR_COURSE_UP] = H(MT "Top of map",
+                                  "What is at the top of the map of APRS "
+                                  "stations: N, or the direction the radio "
+                                  "goes in.",
+                                  "N|Direction"),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {

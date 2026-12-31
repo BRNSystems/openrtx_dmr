@@ -384,7 +384,8 @@ typedef struct
             _reservedRs1   : 4;
     uint8_t satDoppler     : 2,          // enum satDoppler
             satMinElevation : 4,         // Lowest pass listed, 5 degrees
-            _reservedSa1   : 2;
+            radarCourseUp  : 1,          // Radar of APRS stations: course up
+            _reservedSa1   : 1;
 }
 __attribute__((packed)) settings_t;
 

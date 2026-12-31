@@ -352,6 +352,7 @@ enum settingId {
     SETTING_RX_SAVE_SLEEP,
     SETTING_SAT_DOPPLER,
     SETTING_SAT_MIN_ELEVATION,
+    SETTING_RADAR_COURSE_UP,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

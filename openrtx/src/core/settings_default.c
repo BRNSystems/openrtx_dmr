@@ -262,4 +262,5 @@ const settings_t default_settings =
     .rxSaveSleep = RX_SAVE_200MS,       // if it does, 0.2 s at a time
     .satDoppler = SAT_DOPPLER_OFF,      // No Doppler correction
     .satMinElevation = 2,               // Passes from 10 degrees up
+    .radarCourseUp = false,                // North at the top of the radar
 };
