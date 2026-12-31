@@ -200,8 +200,8 @@ static size_t udpInput(const struct netcardResult *in, uint8_t *out)
     if (in->dstPort == NETCARD_HOSTLINK_PORT)
         len = hostlinkInput(in, payload);
     else
-        len = netServices_udp(in->srcPort, in->dstPort, in->data, in->len,
-                              payload);
+        len = netServices_udp(NET_LINK_USB, in->srcPort, in->dstPort,
+                              in->data, in->len, payload);
 
     if (len < 0)
         return netcard_refuse(&br->net, in->packet, in->packetLen,

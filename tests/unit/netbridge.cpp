@@ -55,7 +55,7 @@ uint32_t netServices_random(void)
 {
     return 4;
 }
-int netServices_udp(const uint16_t, const uint16_t port, const uint8_t *data,
+int netServices_udp(const uint8_t, const uint16_t, const uint16_t port, const uint8_t *data,
                     const size_t len, uint8_t *out)
 {
     memcpy(out, data, len);

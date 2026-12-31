@@ -23,6 +23,15 @@ extern "C" {
  * while the services are on and there is a link.
  */
 
+/**
+ * The network the services are on: one at a time.
+ */
+enum netLink {
+    NET_LINK_NONE = 0,
+    NET_LINK_USB, ///< The cable, at 12.255.255.1.
+    NET_LINK_AIR, ///< Packets by radio, at the address of the own DMR ID.
+};
+
 #define NET_SERVICES_UDP_MAX 472 ///< Longest UDP answer.
 
 /**
@@ -34,6 +43,7 @@ uint32_t netServices_random(void);
  * Link thread: a UDP datagram to the radio's own address, from a single
  * station.
  *
+ * @param link: enum netLink.
  * @param srcPort: port of the sender.
  * @param port: port of the radio.
  * @param data: the payload.
@@ -42,8 +52,9 @@ uint32_t netServices_random(void);
  * @return bytes of the answer, 0 for none, or -ECONNREFUSED if nothing
  * listens on the port.
  */
-int netServices_udp(const uint16_t srcPort, const uint16_t port,
-                    const uint8_t *data, const size_t len, uint8_t *out);
+int netServices_udp(const uint8_t link, const uint16_t srcPort,
+                    const uint16_t port, const uint8_t *data, const size_t len,
+                    uint8_t *out);
 
 /**
  * Link thread: a TCP segment to the radio's own address, from a single
@@ -72,13 +83,21 @@ size_t netServices_poll(const uint32_t now, uint8_t *out, uint32_t *dstIp);
 
 /**
  * Host link thread: get or free the memory, and let the services that need
- * files and commands go on by a step. To be called every few ms.
+ * files and commands go on by a step. To be called every few ms. Another
+ * link, or another address on it, ends all connections.
  *
- * @param link: there is a network to serve.
+ * @param link: enum netLink.
  * @param now: tick, ms.
  * @return true if there is more to do at once.
  */
-bool netServices_run(const bool link, const uint32_t now);
+bool netServices_run(const uint8_t link, const uint32_t now);
+
+/**
+ * Host link thread: the network stood still, as tcp_pause().
+ *
+ * @param ms: how long.
+ */
+void netServices_pause(const uint32_t ms);
 
 #ifdef __cplusplus
 }

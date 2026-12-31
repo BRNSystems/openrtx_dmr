@@ -53,6 +53,7 @@ struct netService {
     uint16_t port;
     uint8_t level; ///< On from this enum netServices on.
     uint8_t tcp;   ///< enum tcpService.
+    bool cableOnly; ///< Never by radio.
 };
 
 /**
@@ -62,6 +63,7 @@ struct netServer {
     struct tcpServer tcp;
     struct httpServer http;
     uint32_t line[TCP_CONNS]; ///< Lines of chargen sent.
+    uint8_t link; ///< enum netLink.
 };
 
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
@@ -152,15 +154,17 @@ static const struct netService services[] = {
       .udp = discardUdp },
     { .port = PORT_DAYTIME, .level = NET_SERVICES_TEST, .tcp = TCP_APP,
       .udp = daytimeUdp },
-    { .port = PORT_CHARGEN, .level = NET_SERVICES_TEST, .tcp = TCP_APP },
+    { .port = PORT_CHARGEN, .level = NET_SERVICES_TEST, .tcp = TCP_APP,
+      .cableOnly = true },
     { .port = PORT_HTTP, .level = NET_SERVICES_WEB, .tcp = TCP_APP },
     { .port = PORT_SNTP, .level = NET_SERVICES_TEST, .udp = sntpUdp },
 };
 
-static const struct netService *findService(const uint16_t port)
+static const struct netService *findService(const uint8_t link, const uint16_t port)
 {
     for (size_t i = 0; i < ARRAY_SIZE(services); i++) {
         if ((services[i].port == port)
+            && ((link != NET_LINK_AIR) || !services[i].cableOnly)
             && (state.settings.netServices >= services[i].level))
             return &services[i];
     }
@@ -168,17 +172,21 @@ static const struct netService *findService(const uint16_t port)
     return NULL;
 }
 
+/*
+ * Under the mutex, from tcp_input().
+ */
 static uint8_t tcpService(const uint16_t port)
 {
-    const struct netService *service = findService(port);
+    const struct netService *service = findService(ns->link, port);
 
     return (service != NULL) ? service->tcp : TCP_REFUSE;
 }
 
-int netServices_udp(const uint16_t srcPort, const uint16_t port,
-                    const uint8_t *data, const size_t len, uint8_t *out)
+int netServices_udp(const uint8_t link, const uint16_t srcPort,
+                    const uint16_t port, const uint8_t *data, const size_t len,
+                    uint8_t *out)
 {
-    const struct netService *service = findService(port);
+    const struct netService *service = findService(link, port);
 
     // Two services that answer each other would not end
     if ((srcPort == PORT_ECHO) || (srcPort == PORT_DAYTIME)
@@ -220,35 +228,51 @@ size_t netServices_poll(const uint32_t now, uint8_t *out, uint32_t *dstIp)
     return len;
 }
 
-/*
- * Get or free the memory.
- */
-static void allocate(const bool wanted)
+void netServices_pause(const uint32_t ms)
 {
-    struct netServer *old = ns;
-    struct netServer *fresh = NULL;
-
-    if (wanted == (ns != NULL))
+    if (ns == NULL)
         return;
-
-    if (wanted) {
-        fresh = (struct netServer *)calloc(1, sizeof(*fresh));
-        if (fresh == NULL)
-            return;
-        tcp_init(&fresh->tcp, NETCARD_RADIO_IP, netServices_random, tcpService,
-                 &tcp_cable);
-        httpServer_init(&fresh->http, netServices_random);
-    }
 
     pthread_mutex_lock(&mutex);
-    ns = fresh;
+    tcp_pause(&ns->tcp, ms);
     pthread_mutex_unlock(&mutex);
-    if (old == NULL)
-        return;
+}
+
+static uint32_t linkIp(const uint8_t link)
+{
+    return (link == NET_LINK_AIR) ? NETCARD_IP(state.settings.dmr_id) :
+                                    NETCARD_RADIO_IP;
+}
+
+static void release(void)
+{
+    struct netServer *old = ns;
+
+    pthread_mutex_lock(&mutex);
+    ns = NULL;
+    pthread_mutex_unlock(&mutex);
 
     for (size_t i = 0; i < TCP_CONNS; i++)
         httpServer_drop(&old->http, i);
     free(old);
+}
+
+static void start(const uint8_t link)
+{
+    struct netServer *fresh = (struct netServer *)calloc(1, sizeof(*fresh));
+    const bool air = (link == NET_LINK_AIR);
+
+    if (fresh == NULL)
+        return;
+
+    fresh->link = link;
+    tcp_init(&fresh->tcp, linkIp(link), netServices_random, tcpService,
+             air ? &tcp_air : &tcp_cable);
+    httpServer_init(&fresh->http, netServices_random, linkIp(link), air);
+
+    pthread_mutex_lock(&mutex);
+    ns = fresh;
+    pthread_mutex_unlock(&mutex);
 }
 
 /*
@@ -296,11 +320,17 @@ static bool runSmall(struct tcpConn *c, uint32_t *line)
     return true;
 }
 
-bool netServices_run(const bool link, const uint32_t now)
+bool netServices_run(const uint8_t link, const uint32_t now)
 {
+    const bool wanted = (link != NET_LINK_NONE)
+                     && (state.settings.netServices != NET_SERVICES_OFF);
     bool more = false;
 
-    allocate(link && (state.settings.netServices != NET_SERVICES_OFF));
+    if ((ns != NULL)
+        && (!wanted || (ns->link != link) || (ns->tcp.ip != linkIp(link))))
+        release();
+    if ((ns == NULL) && wanted)
+        start(link);
     if (ns == NULL)
         return false;
 

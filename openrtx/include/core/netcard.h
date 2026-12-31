@@ -32,6 +32,7 @@ extern "C" {
 #define NETCARD_HOSTLINK_PORT 4007 ///< UDP port of the host link.
 #define NETCARD_ERRORS 10          ///< ICMP errors to the PC a second.
 #define NETCARD_RADIO_IP 0x0CFFFF01U ///< 12.255.255.1, the radio itself.
+#define NETCARD_IP(id) (0x0C000000U | (id)) ///< Address of a DMR ID.
 #define NETCARD_ID_MAX 16776415U   ///< Highest ID of a single radio.
 
 /**

@@ -29,6 +29,7 @@ extern "C" {
 
 #define HTTP_TARGET_MAX 192 ///< Longest target of a request.
 #define HTTP_FORM_MAX 400   ///< Longest form.
+#define HTTP_HOST_SIZE 16   ///< An IPv4 address with the NUL.
 
 /**
  * A request and where its answer is.
@@ -67,6 +68,8 @@ struct httpServer {
     const struct httpConn *scriptOf;   ///< For whom.
     struct scriptError scriptError;    ///< Why the last one did not start.
     char token[HTTP_TOKEN_SIZE]; ///< Proves that a form is one of ours.
+    char host[HTTP_HOST_SIZE];   ///< Own address, as in a Host header.
+    bool air;                    ///< Asked by radio: short pages, slowly.
 };
 
 /**
@@ -74,8 +77,11 @@ struct httpServer {
  *
  * @param h: the server.
  * @param random: a source of random numbers no one can predict.
+ * @param ip: own address.
+ * @param air: the network is a radio channel.
  */
-void httpServer_init(struct httpServer *h, uint32_t (*random)(void));
+void httpServer_init(struct httpServer *h, uint32_t (*random)(void),
+                     const uint32_t ip, const bool air);
 
 /**
  * Free what a connection holds, if it holds anything. To be called when it

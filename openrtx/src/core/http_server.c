@@ -18,6 +18,8 @@
 #include <strings.h>
 
 #define REQUEST_MS 10000 ///< For the whole request.
+#define REQUEST_AIR_MS 120000
+#define AIR_ROWS 8 ///< Rows of a list by radio.
 #define OWN_PATH "/radio/"
 #define LOGIN_PATH "/radio/login"
 #define INDEX_FILE "index.html"
@@ -87,9 +89,14 @@ static const struct httpReason *findReason(const uint16_t status)
     return &reasons[i];
 }
 
-void httpServer_init(struct httpServer *h, uint32_t (*random)(void))
+void httpServer_init(struct httpServer *h, uint32_t (*random)(void),
+                     const uint32_t ip, const bool air)
 {
     memset(h, 0x00, sizeof(*h));
+    h->air = air;
+    sniprintf(h->host, sizeof(h->host), "%u.%u.%u.%u", (unsigned int)(ip >> 24),
+              (unsigned int)((ip >> 16) & 0xFF),
+              (unsigned int)((ip >> 8) & 0xFF), (unsigned int)(ip & 0xFF));
     httpAuth_init(&h->auth, random);
     const unsigned long high = random();
     const unsigned long low = random();
@@ -112,6 +119,15 @@ static bool hasPassword(void)
 }
 
 /*
+ * Whether the settings allow changes on this network.
+ */
+static bool changesOn(const struct httpServer *h)
+{
+    return (state.settings.netChange != 0)
+        && ((h->air == false) || (state.settings.netAirChange != 0));
+}
+
+/*
  * Reading the request
  */
 
@@ -119,26 +135,27 @@ static bool hasPassword(void)
  * Whether a text is the radio's address, with the port or without, up to an
  * end character.
  */
-static bool isOwnHost(const char *text, const char *ends)
+static bool isOwnHost(const struct httpServer *h, const char *text,
+                      const char *ends)
 {
-    static const char address[] = "12.255.255.1";
     static const char port[] = ":80";
+    const size_t len = strlen(h->host);
 
-    if (strncmp(text, address, sizeof(address) - 1) != 0)
+    if (strncmp(text, h->host, len) != 0)
         return false;
-    text += sizeof(address) - 1;
+    text += len;
     if (strncmp(text, port, sizeof(port) - 1) == 0)
         text += sizeof(port) - 1;
 
     return (*text == '\0') || (strchr(ends, *text) != NULL);
 }
 
-static bool isOwnOrigin(const char *text)
+static bool isOwnOrigin(const struct httpServer *h, const char *text)
 {
     static const char scheme[] = "http://";
 
     return (strncasecmp(text, scheme, sizeof(scheme) - 1) == 0)
-        && isOwnHost(text + sizeof(scheme) - 1, "/");
+        && isOwnHost(h, text + sizeof(scheme) - 1, "/");
 }
 
 static void refuse(struct httpConn *hc, const uint16_t status)
@@ -210,10 +227,10 @@ static void readHeader(struct httpServer *h, struct httpConn *hc, char *line,
     }
 
     if ((value = http_header(line, "Host")) != NULL) {
-        hc->hostOk = isOwnHost(value, "");
+        hc->hostOk = isOwnHost(h, value, "");
     } else if (((value = http_header(line, "Origin")) != NULL)
                || ((value = http_header(line, "Referer")) != NULL)) {
-        hc->originBad |= (isOwnOrigin(value) == false);
+        hc->originBad |= (isOwnOrigin(h, value) == false);
     } else if ((value = http_header(line, "Content-Length")) != NULL) {
         readLength(hc, value);
     } else if (http_header(line, "Transfer-Encoding") != NULL) {
@@ -302,8 +319,7 @@ static uint16_t checkForm(const struct httpServer *h, const struct httpConn *hc,
 {
     char token[HTTP_TOKEN_SIZE];
 
-    if ((hasPassword() == false) || (state.settings.netChange == 0)
-        || hc->originBad)
+    if ((hasPassword() == false) || (changesOn(h) == false) || hc->originBad)
         return 403;
     if (hc->auth != HTTP_AUTH_OK)
         return 401;
@@ -402,10 +418,9 @@ static uint16_t decideFile(struct httpConn *hc)
 /*
  * Whether the request may change something.
  */
-static bool mayChange(const struct httpConn *hc)
+static bool mayChange(const struct httpServer *h, const struct httpConn *hc)
 {
-    return hasPassword() && (hc->auth == HTTP_AUTH_OK)
-        && (state.settings.netChange != 0);
+    return hasPassword() && (hc->auth == HTTP_AUTH_OK) && changesOn(h);
 }
 
 /*
@@ -442,7 +457,7 @@ static uint16_t decideScript(struct httpServer *h, struct httpConn *hc,
         .form = isPost ? form : query,
         .token = h->token,
         .len = isPost ? hc->bodyLen : strlen(query),
-        .changes = isPost && mayChange(hc),
+        .changes = isPost && mayChange(h, hc),
     };
     memset(&h->scriptError, 0x00, sizeof(h->scriptError));
     volumePath(hc, path);
@@ -670,6 +685,12 @@ static void putHeader(struct httpServer *h, const struct httpConn *hc,
         http_printf(t, "Content-Length: %lu\r\n", (unsigned long)hc->size);
         if (hc->route != NULL)
             http_put(t, "Content-Disposition: attachment\r\n");
+    } else if (h->air) {
+        // The same for pages without a style, in fewer bytes
+        http_printf(t,
+                    "Content-Security-Policy: default-src %s; "
+                    "form-action 'self'; frame-ancestors 'none'\r\n",
+                    (hc->content == CONTENT_SCRIPT) ? "'self'" : "'none'");
     } else {
         // Also where a script writes a value in a wrong place no code runs
         http_printf(t,
@@ -714,17 +735,21 @@ static void putFailure(const struct httpServer *h, struct httpText *t)
 /*
  * What is before the rows.
  */
-static void putTop(const struct httpRoute *route, struct httpText *t)
+static void putTop(const struct httpServer *h, const struct httpRoute *route,
+                   struct httpText *t)
 {
     const char *title = (route->title != NULL) ? route->title : "Radio";
 
     if (route->isJson)
         return;
+    // Without the icon the browser would ask for one
     http_put(t, "<!DOCTYPE html><html lang=\"en\"><meta charset=\"utf-8\">"
-                "<meta name=\"viewport\" content=\"width=device-width\">");
+                "<link rel=\"icon\" href=\"data:,\">");
+    if (h->air == false)
+        http_put(t, "<meta name=\"viewport\" content=\"width=device-width\">"
+                    "<style>body{font-family:sans-serif}td{padding:0 .5em}"
+                    "</style>");
     http_printf(t, "<title>OpenRTX: %s</title>", title);
-    http_put(t, "<style>body{font-family:sans-serif}td{padding:0 .5em}"
-                "</style>");
     http_printf(t, "<a href=\"" OWN_PATH "\">OpenRTX</a><h1>%s</h1>%s", title,
                 route->isTable ? "<table>" : "");
 }
@@ -734,18 +759,19 @@ static void putTop(const struct httpRoute *route, struct httpText *t)
  *
  * @return true if there is another one.
  */
-static bool putStep(const struct httpConn *hc, struct httpPage *page,
-                    struct httpText *t)
+static bool putStep(const struct httpServer *h, const struct httpConn *hc,
+                    struct httpPage *page, struct httpText *t)
 {
+    const uint32_t rows = h->air ? AIR_ROWS : HTTP_PAGE_ROWS;
     const struct httpRoute *route = hc->route;
 
     if (hc->step == 0) {
-        putTop(route, t);
+        putTop(h, route, t);
         return true;
     }
 
     const uint32_t index = hc->first + hc->step - 1;
-    if ((route->isTable == false) || (hc->step <= HTTP_PAGE_ROWS))
+    if ((route->isTable == false) || (hc->step <= rows))
         return route->row(page, index, t);
 
     // Is there one more? Then a link to it, in its place
@@ -771,7 +797,7 @@ static bool fillPage(const struct httpServer *h, struct httpConn *hc,
         .path = path,
         .token = h->token,
         .full = isFull(hc),
-        .changes = mayChange(hc),
+        .changes = mayChange(h, hc),
     };
 
     if (hc->route->root != NULL)
@@ -783,7 +809,7 @@ static bool fillPage(const struct httpServer *h, struct httpConn *hc,
         page.cursor = hc->cursor;
         page.number = hc->number;
         t->skip = hc->offset;
-        const bool more = putStep(hc, &page, t);
+        const bool more = putStep(h, hc, &page, t);
 
         if (t->full && (before > 0)) {
             t->len = before;
@@ -886,6 +912,7 @@ static bool prepare(struct httpServer *h, const size_t index,
                     struct tcpConn *c, const uint32_t now)
 {
     struct httpConn *hc = &h->conns[index];
+    const uint32_t patience = h->air ? REQUEST_AIR_MS : REQUEST_MS;
 
     if (c->fresh) {
         if (c->state == TCP_SYN_RECEIVED)
@@ -900,7 +927,7 @@ static bool prepare(struct httpServer *h, const size_t index,
     if ((hc->state != HTTP_IDLE) && (hc->state < HTTP_DECIDE)) {
         readRequest(h, hc, c, now);
         if (hc->state < HTTP_DECIDE) {
-            if (c->peerDone || ((now - hc->since) >= REQUEST_MS)) {
+            if (c->peerDone || ((now - hc->since) >= patience)) {
                 hc->state = HTTP_IDLE;
                 tcp_abort(c);
             }

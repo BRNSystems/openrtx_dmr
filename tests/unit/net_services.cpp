@@ -20,7 +20,7 @@ static int udp(const uint16_t port, const std::string &data, std::string &out,
                const uint16_t from = 5000)
 {
     uint8_t buf[NET_SERVICES_UDP_MAX];
-    const int len = netServices_udp(from, port, (const uint8_t *)data.data(),
+    const int len = netServices_udp(NET_LINK_USB, from, port, (const uint8_t *)data.data(),
                                     data.size(), buf);
     out.assign((const char *)buf, (len > 0) ? len : 0);
     return len;

@@ -463,9 +463,6 @@ static void addLog(struct slot *slot, const char *text)
  * Transmitting
  */
 
-static const uint8_t txTimeS[SCRIPT_TX_TIMES] = { 5, 10, 30, 60, 120, 180 };
-static const uint8_t txShare[SCRIPT_TX_SHARES] = { 1, 5, 10, 25, 50 };
-
 static void getLimits(struct scriptTxLimits *limits)
 {
     const settings_t *s = &state.settings;
@@ -473,8 +470,8 @@ static void getLimits(struct scriptTxLimits *limits)
     limits->enabled = (s->scriptTx != 0);
     limits->low = s->scriptTxLow;
     limits->high = s->scriptTxHigh;
-    limits->longest = txTimeS[s->scriptTxTime % SCRIPT_TX_TIMES] * MS_PER_S;
-    limits->share = txShare[s->scriptTxShare % SCRIPT_TX_SHARES];
+    limits->longest = scriptGuard_longest(s->scriptTxTime);
+    limits->share = scriptGuard_share(s->scriptTxShare);
 }
 
 static int mayTransmit(const uint8_t cmd)
