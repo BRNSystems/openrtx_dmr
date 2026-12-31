@@ -891,35 +891,35 @@ ui_state_t;
 extern layout_t layout;
 extern state_t last_state;
 extern bool    macro_latched;
-extern const char *menu_items[];
-extern const char *settings_items[];
-extern const char *display_items[];
-extern const char *settings_gps_items[];
-extern const char *settings_radio_items[];
+extern const char *const menu_items[];
+extern const char *const settings_items[];
+extern const char *const display_items[];
+extern const char *const settings_gps_items[];
+extern const char *const settings_radio_items[];
 #ifdef CONFIG_RTTY
-extern const char *settings_rtty_items[];
+extern const char *const settings_rtty_items[];
 #endif
 #ifdef CONFIG_POCSAG
-extern const char *settings_pocsag_items[];
+extern const char *const settings_pocsag_items[];
 #endif
 #ifdef CONFIG_OOK
-extern const char *ook_profile_edit_items[];
+extern const char *const ook_profile_edit_items[];
 #endif
 #ifdef CONFIG_CW
-extern const char *settings_cw_items[];
+extern const char *const settings_cw_items[];
 extern const uint8_t settings_cw_num;
 #endif
 #ifdef CONFIG_SMS_HISTORY
 extern const uint8_t sms_transports[];
 extern const uint8_t sms_transports_num;
 #endif
-extern const char *settings_m17_items[];
-extern const char *settings_dmr_items[];
-extern const char *settings_fm_items[];
-extern const char * settings_accessibility_items[];
-extern const char *backup_restore_items[];
-extern const char *info_items[];
-extern const char *authors[];
+extern const char *const settings_m17_items[];
+extern const char *const settings_dmr_items[];
+extern const char *const settings_fm_items[];
+extern const char *const settings_accessibility_items[];
+extern const char *const backup_restore_items[];
+extern const char *const info_items[];
+extern const char *const authors[];
 extern const uint8_t menu_num;
 extern const uint8_t settings_num;
 extern const uint8_t display_num;

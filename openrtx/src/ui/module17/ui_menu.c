@@ -20,14 +20,14 @@
 extern void _ui_drawMainBottom();
 
 
-const char *mic_gain_values[] =
+const char *const mic_gain_values[] =
 {
     "40 dB",
     "50 dB",
     "60 dB"
 };
 
-const char *phase_values[] =
+const char *const phase_values[] =
 {
     "Normal",
     "Inverted"
