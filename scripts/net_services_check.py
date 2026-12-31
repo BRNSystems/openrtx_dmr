@@ -131,7 +131,9 @@ def check_files():
 
 def check_pages():
     for page in ("messages", "calls", "log", "contacts", "channels", "scripts/",
-                 "recordings/", "pictures/", "files/", "board", "config"):
+                 "recordings/", "pictures/", "files/", "board", "config",
+                 "chat", "aprs", "pager", "sensors", "balloons", "warnings",
+                 "signal", "satellites", "own", "games", "about"):
         status, body = curl("/radio/" + page)
         assert status == 200 and body.startswith(b"<!DOCTYPE"), page
     status, body = curl("/table.rtx?of=7")
@@ -147,6 +149,71 @@ def check_change():
                 "Origin: http://evil.example")[0] == 403
     assert curl("/radio/config", "-d", form)[0] == 303
     assert b'"rx_hz":145500000' in curl("/radio/status.json")[1]
+
+
+def form_token(page):
+    return re.search(r'name="t" value="(\w+)"', page[1].decode()).group(1)
+
+
+def check_board():
+    token = form_token(curl("/radio/board", login=False))
+    form = f"t={token}&name=guest&text=<b>x</b>"
+    assert curl("/radio/board", "-d", form, "-H",
+                "Origin: http://evil.example", login=False)[0] == 403
+    assert curl("/radio/board", "-d", form, login=False)[0] == 303
+    page = curl("/radio/board", login=False)[1]
+    assert b"&#60;b&#62;x&#60;/b&#62;" in page and b"Delete" not in page
+    page = curl("/radio/board?l=1")[1].decode()
+    number = re.search(r'name="d" value="(\d+)"', page).group(1)
+    form = f"d={number}&t="
+    assert curl("/radio/board", "-d", form + token, login=False)[0] == 403
+    token = form_token(curl("/radio/board?l=1"))
+    assert curl("/radio/board?l=1", "-d", form + token)[0] == 303
+    assert b"&#60;b" not in curl("/radio/board", login=False)[1]
+
+
+def check_chat():
+    """Some on the page and one on port 87, all at once."""
+    people = 12
+    results = []
+
+    def visitor(number):
+        known, lines, head, name = 0, [], "", f"guest{number}"
+        token = form_token(curl(f"/radio/chat?a={name}", login=False))
+        sent = False
+        end = time.monotonic() + 40
+        while (len(lines) < people + 1) and (time.monotonic() < end):
+            path = f"/radio/chat.txt?a={name}&n={known}"
+            args = [] if sent else ["-L", "-d", f"t={token}&x=I am {number}"]
+            status, body = curl(path, *args, login=False)
+            if status == 200:
+                sent = True
+                head, *new = body.decode().splitlines()
+                known = int(head.split()[0])
+                lines += [line for line in new if line.startswith("<")]
+            time.sleep(0.3)
+        results.append((lines, head))
+
+    with tcp(87) as sock:
+        sock.sendall(b"anna\n")
+        threads = [threading.Thread(target=visitor, args=(i,))
+                   for i in range(people)]
+        for thread in threads:
+            thread.start()
+        time.sleep(3)
+        sock.sendall(b"hello from port 87\n")
+        for thread in threads:
+            thread.join()
+        sock.shutdown(socket.SHUT_WR)
+        heard = receive(sock).decode()
+    wanted = sorted([f"<guest{i}> I am {i}" for i in range(people)]
+                    + ["<anna> hello from port 87"])
+    for lines, head in results:
+        assert sorted(lines) == wanted, (sorted(lines), wanted)
+        assert " anna " in head, head
+    assert len(results) == people
+    for i in range(people):
+        assert f"<guest{i}> I am {i}" in heard, heard
 
 
 def check_parallel():
@@ -222,6 +289,8 @@ def run_air_checks():
     for wanted, path, args in (
             (200, "/radio/", ()), (200, "/radio/status.json", ()),
             (200, "/radio/", login), (404, "/nothing", login),
+            (200, "/radio/chat.txt?a=eva&n=0", ()),
+            (200, "/radio/chat?a=eva", ()), (200, "/radio/board", ()),
             (200, "/now.rtx", login), (200, "/radio/channels", login),
             (403, "/radio/config", (*login, "-d", "t=1"))):
         time.sleep(20)  # The share of time recovers
@@ -270,7 +339,7 @@ def main():
         examples = ROOT / "scripts/examples/www"
         files = [f"{path}=/www/{path.name}" for path in examples.iterdir()]
         with subprocess.Popen(
-                [tool, "-s", directory, "-w", PASSWORD,
+                [tool, "-s", directory, "-w", PASSWORD, "-g",
                  *(["-a", "5"] * air),
                  *(["-n", setting] if setting else []),
                  f"{big}=/rec/big.wav", f"{small}=/rec/small.wav",

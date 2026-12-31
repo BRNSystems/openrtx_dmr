@@ -34,10 +34,12 @@
 #include <poll.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
+#include "core/aprs_stations.h"
 #include "core/browser.h"
 #include "core/fs.h"
 #include "core/hostlink.h"
 #include "core/net_services.h"
+#include "core/pocsag_rx.h"
 #include "core/net_term.h"
 #include "core/netbridge.h"
 #include "core/netcard.h"
@@ -54,7 +56,6 @@ static constexpr uint32_t OWN_ID = 2307932; ///< The PC is 12.35.55.92.
 static constexpr int POLL_MS = 1;           ///< As the USB thread.
 static constexpr size_t TX_PACKETS = 6;     ///< Of the PC's radio, waiting.
 static constexpr uint32_t QUIET_MS = 400;   ///< It listens this long.
-static constexpr uint16_t ALL_PAGES = (1U << NET_PAGE_NUM) - 1;
 static const uint8_t mac[] = { 0x02, 0x4F, 0x52, 0x54, 0x58, 0x01 };
 
 static AirChannel *channel = nullptr;
@@ -78,6 +79,8 @@ static void printHelp()
     puts("               address of the PC, as 44.1.2.3/24");
     puts("  -c           read commands for the radio's user: telnet, tcp, udp,");
     puts("               irc HOST[:PORT], chat, web ADDRESS, say TEXT");
+    puts("  -g           guests may write in the chat and on the board; and");
+    puts("               the pages have something to show");
     puts("  -a LOSS      by radio instead: a TUN device, the radio at the");
     puts("               address of its ID, through a channel with 200 bytes");
     puts("               a second that loses LOSS % of the packets");
@@ -155,12 +158,54 @@ static void initRadio(const char *stateDir, const char *password)
     state.channel.rx_frequency = 433500000;
     state.channel.tx_frequency = 433500000;
     state.settings.netServices = NET_SERVICES_TEST;
-    state.settings.netPages = ALL_PAGES;
+    for (uint8_t page = 0; page < NET_PAGE_NUM; page++)
+        settings_setNetPage(&state.settings, page, true);
     state.settings.netShell = NET_SHELL_PLAIN;
     state.settings.netChat = 1;
     state.settings.netChange = (password[0] != '\0');
     snprintf(state.settings.netPassword, sizeof(state.settings.netPassword),
              "%s", password);
+}
+
+/*
+ * Let everyone write, and hear some stations.
+ */
+static void welcomeGuests()
+{
+    static const struct {
+        const char *callsign;
+        const char *comment;
+        int32_t latitude;
+        int32_t longitude;
+    } heard[] = {
+        { "OK0AAA-1", "Digipeater", 50087000, 14421000 },
+        { "OK0BBB-9", "On the way", 49195000, 16608000 },
+        { "OK0CCC-7", "Hiking <3", 49745000, 13377000 },
+    };
+
+    state.settings.netWrite = NET_WRITE_EVERYONE;
+    state.settings.netAirWrite = NET_WRITE_EVERYONE;
+    state.settings.gpsFixed = 1;
+    state.settings.gpsFixedLat = 49950000;
+    state.settings.gpsFixedLon = 15268000;
+    for (const auto &one : heard) {
+        struct aprs_station station = {};
+        strcpy(station.callsign, one.callsign);
+        strcpy(station.comment, one.comment);
+        station.latitude = one.latitude;
+        station.longitude = one.longitude;
+        station.hasPosition = true;
+        station.heard = getTick();
+        aprsStations_heard(&station);
+    }
+
+    struct pocsagPage page = {};
+    page.ric = 1234567;
+    page.function = 3;
+    page.time = state.time;
+    strcpy(page.text, "Meeting at 18:00, bring the antenna");
+    if (pocsagRx_init() == 0)
+        pocsagRx_logPage(&page);
 }
 
 /*
@@ -329,13 +374,14 @@ int main(int argc, char *argv[])
 {
     int loss = -1;
     bool hasUser = false;
+    bool hasGuests = false;
     const char *device = "radio0";
     const char *password = "";
     const char *address = nullptr;
     const char *stateDir = nullptr;
     int opt;
 
-    while ((opt = getopt(argc, argv, "s:i:w:a:n:c")) != -1) {
+    while ((opt = getopt(argc, argv, "s:i:w:a:n:cg")) != -1) {
         if (opt == 's') {
             stateDir = optarg;
         } else if (opt == 'i') {
@@ -346,6 +392,8 @@ int main(int argc, char *argv[])
             address = optarg;
         } else if (opt == 'c') {
             hasUser = true;
+        } else if (opt == 'g') {
+            hasGuests = true;
         } else if (opt == 'a') {
             loss = atoi(optarg);
         } else {
@@ -365,6 +413,8 @@ int main(int argc, char *argv[])
     }
 
     initRadio(stateDir, password);
+    if (hasGuests)
+        welcomeGuests();
     for (int i = optind; i < argc; i++) {
         const int ret = copyFile(argv[i]);
         if (ret < 0) {
