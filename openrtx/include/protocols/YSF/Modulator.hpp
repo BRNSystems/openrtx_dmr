@@ -16,6 +16,7 @@
 #include "core/fir.hpp"
 #include "core/SymbolStream.hpp"
 #include "hwconfig.h"
+#include "core/low_shelf.hpp"
 #include "protocols/M17/PwmCompensator.hpp"
 #include "protocols/YSF/Constants.hpp"
 #include "protocols/YSF/DSP.hpp"
@@ -143,6 +144,10 @@ private:
 
 #if defined(PLATFORM_MD3x0) || defined(PLATFORM_MDUV3x0)
     PwmCompensator pwmComp;
+#endif
+#ifdef CONFIG_TX_LOW_SHELF
+    LowShelf lowShelf{CONFIG_TX_LOW_SHELF_EXCESS, CONFIG_TX_LOW_SHELF_HZ,
+                      TX_SAMPLE_RATE};
 #endif
 #ifdef CONFIG_YSF_CHIP
     SymbolStream symbolOut; ///< Symbols to the radio's own modem.

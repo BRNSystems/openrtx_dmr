@@ -13,6 +13,7 @@
 
 #include "core/audio_stream.h"
 #include "core/SymbolStream.hpp"
+#include "core/low_shelf.hpp"
 #include "protocols/M17/PwmCompensator.hpp"
 #include "protocols/M17/Constants.hpp"
 #include "protocols/M17/FastShaper.hpp"
@@ -164,6 +165,10 @@ private:
 
     #if defined(PLATFORM_MD3x0) || defined(PLATFORM_MDUV3x0)
     PwmCompensator pwmComp;
+    #endif
+    #ifdef CONFIG_TX_LOW_SHELF
+    LowShelf lowShelf{CONFIG_TX_LOW_SHELF_EXCESS, CONFIG_TX_LOW_SHELF_HZ,
+                      TX_SAMPLE_RATE};
     #endif
 
     #ifdef CONFIG_M17_CHIP

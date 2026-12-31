@@ -2232,6 +2232,10 @@ dmr_signal_test = executable('dmr_signal_test',
                                                         'tests/unit/dmr_signal.cpp'],
                              kwargs  : unit_test_opts)
 
+low_shelf_test = executable('low_shelf_test',
+                            sources : unit_test_src + ['tests/unit/low_shelf.cpp'],
+                            kwargs  : unit_test_opts)
+
 codec2_dmr_test = executable('codec2_dmr_test',
                              sources : unit_test_src + ['openrtx/src/core/codec2_dmr.c',
                                                         'tests/unit/codec2_dmr.cpp'],
@@ -2435,6 +2439,7 @@ test('DSP DC Block Test',    dsp_dcblock_test)
 test('GFX Text Test',        gfx_text_test)
 test('Audio Codec Test',     audio_codec_test)
 test('DMR2 Codec2 Vocoder Test', codec2_dmr_test)
+test('Low shelf filter',     low_shelf_test)
 test('DMR SMS Test',         dmr_sms_test)
 test('DMR confirmed data',   dmr_confirmed_test)
 test('DMR mode data',        dmr_opmode_test)
