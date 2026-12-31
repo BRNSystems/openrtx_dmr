@@ -1844,6 +1844,10 @@ memprof_test = executable('memprof_test',
                           dependencies : [catch2_dep, threads_dep])
 
 # Data modes are off on Linux: this test builds the tree with APRS RX on
+m17_refused_test = executable('m17_refused_test',
+                              sources : unit_test_src + ['tests/unit/M17_refused.cpp'],
+                              kwargs  : unit_test_opts)
+
 opmode_heap_def = ['-DCONFIG_APRS', '-DCONFIG_DATA_RX', '-DCONFIG_RTTY',
                    '-DCONFIG_POCSAG']
 opmode_heap_test = executable('opmode_heap_test',
@@ -2471,6 +2475,7 @@ test('RTTY SMS framing Test', rtty_sms_test)
 test('UI Check Standby Test', ui_check_standby_test)
 test('M17 Packet Frame Test', m17_packet_test)
 test('M17 SMS Test', m17_sms_test)
+test('M17 Refused Text Test', m17_refused_test)
 test('M17 BERT Test', m17_bert_test)
 test('DSP Oversampling Test', dsp_oversampling_test)
 test('DSP DC Block Test',    dsp_dcblock_test)

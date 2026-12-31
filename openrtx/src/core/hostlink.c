@@ -322,6 +322,18 @@ static void channelChanged(void)
     ui_pushEvent(EVENT_HOST, 0);
 }
 
+/*
+ * state_txAllowed(), under the mutex it needs.
+ */
+static bool sendingAllowed(void)
+{
+    pthread_mutex_lock(&state_mutex);
+    const bool allowed = state_txAllowed();
+    pthread_mutex_unlock(&state_mutex);
+
+    return allowed;
+}
+
 int hostlink_uiRequest(const uint8_t request, const uint32_t freq)
 {
 #if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
@@ -590,6 +602,9 @@ static int OWN_FRAME sstvSend(const uint8_t *arg, const size_t len)
     const int ret = fs_stat(path, &info);
     if (ret < 0)
         return ret;
+
+    if (sendingAllowed() == false)
+        return -EPERM;
 
     if (sstvImage_queue(NULL, path) < 0)
         return -ENOMEM;
@@ -1249,6 +1264,10 @@ static int cmdSendSms(const uint8_t *arg, const size_t len)
 {
     if (len < 6)
         return -EINVAL;
+
+    // The rtx would drop it, and its mode would stay on
+    if (sendingAllowed() == false)
+        return -EPERM;
 
     const uint8_t *text = arg + 5;
     size_t textLen = len - 5;

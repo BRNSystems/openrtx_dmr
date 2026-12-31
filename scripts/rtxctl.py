@@ -395,7 +395,7 @@ HOSTLINK_UDP_PORT = 4007
 
 # enum hostlinkStatus: Linux errno numbers, whatever the PC runs
 STATUS_NAMES = {
-    1: "not in the right mode (EPERM)",
+    1: "not allowed now: TX is disabled, or not in the right mode (EPERM)",
     2: "no such file or NVM area (ENOENT)",
     5: "error (EIO)",
     9: "file not open for that (EBADF)",

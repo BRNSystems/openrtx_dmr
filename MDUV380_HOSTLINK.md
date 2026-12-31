@@ -674,7 +674,7 @@ numbers, whatever the radio's C library uses):
 | Code | Name | Meaning |
 |---|---|---|
 | 0 | OK | Done |
-| 1 | EPERM | Not in the right mode (e.g. DMR command outside DMR/DMR2) |
+| 1 | EPERM | Not in the right mode (e.g. DMR command outside DMR/DMR2), or a text or picture while TX is disabled: receive-only channel, menu open, locked, standby |
 | 2 | ENOENT | No such NVM area or file |
 | 5 | EIO | Other error (also a corrupt file system) |
 | 9 | EBADF | File not open for that |
