@@ -771,14 +771,14 @@ static bool putStep(const struct httpServer *h, const struct httpConn *hc,
     }
 
     const uint32_t index = hc->first + hc->step - 1;
-    if ((route->isTable == false) || (hc->step <= rows))
+    if ((!route->isTable && !h->air) || (hc->step <= rows))
         return route->row(page, index, t);
 
     // Is there one more? Then a link to it, in its place
     struct httpText probe = *t;
     if (route->row(page, index, &probe))
-        http_printf(t, "</table><p><a href=\"?n=%lu\">More</a>",
-                    (unsigned long)index);
+        http_printf(t, "%s<p><a href=\"?n=%lu\">More</a>",
+                    route->isTable ? "</table>" : "", (unsigned long)index);
     return false;
 }
 

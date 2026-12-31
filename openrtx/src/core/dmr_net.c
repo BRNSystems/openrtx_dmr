@@ -4,7 +4,9 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "hwconfig.h"
 #include "core/dmr_net.h"
+#include "core/net_air.h"
 #include "core/netbridge.h"
 #include "core/state.h"
 #include "protocols/data/dmr_icmp.h"
@@ -52,6 +54,19 @@ static struct dmrNet *net;  ///< Under the mutex.
 static struct reply *reply; ///< Under the mutex.
 static uint32_t lookedAt;   ///< Last look at the channel.
 static uint8_t quiet;       ///< Quiet looks in a row, under the mutex.
+
+/*
+ * The services of the radio, core/net_air.h, send through here too.
+ */
+#ifdef CONFIG_NET_SERVICES
+#define SERVICES_WAIT() netAir_waiting()
+#define SERVICES_TAKE(pkt, now) netAir_takeTx(pkt, now)
+#define REPLY_ALLOWED(now) netAir_claim(now)
+#else
+#define SERVICES_WAIT() false
+#define SERVICES_TAKE(pkt, now) false
+#define REPLY_ALLOWED(now) true
+#endif
 
 uint32_t dmrNet_station(const char *text)
 {
@@ -224,7 +239,7 @@ static void pollPing(const uint32_t now)
 
 bool dmrNet_poll(const uint32_t now)
 {
-    if ((net == NULL) && (reply == NULL))
+    if ((net == NULL) && (reply == NULL) && !SERVICES_WAIT())
         return false;
 
     const bool look = (now - lookedAt) >= QUIET_LOOK_MS;
@@ -267,11 +282,12 @@ bool dmrNet_takeTx(struct dmrDataPacket *pkt, const uint32_t ownId,
     if (quiet < QUIET_LOOKS) {
         taken = false;
     } else if (reply != NULL) {
+        // The time on the air is limited: then there is no answer
+        taken = REPLY_ALLOWED(now);
         *pkt = reply->pkt;
         pkt->reply = true;
         free(reply);
         reply = NULL;
-        taken = true;
     } else if ((net != NULL) && (net->ping.state == DMR_PING_WAITING)) {
         const struct dmrEcho echo = { DMR_ICMP_ECHO, net->id,
                                       ++net->ping.sent };
@@ -280,6 +296,8 @@ bool dmrNet_takeTx(struct dmrDataPacket *pkt, const uint32_t ownId,
         net->at = now;
         net->changed = true;
         taken = true;
+    } else {
+        taken = SERVICES_TAKE(pkt, now);
     }
     if (taken)
         quiet = 0;

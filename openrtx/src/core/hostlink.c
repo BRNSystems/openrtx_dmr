@@ -63,6 +63,7 @@
 #include "interfaces/chip_modem.h"
 #include "interfaces/platform.h"
 #include "core/net_guard.h"
+#include "core/net_air.h"
 #include "core/net_services.h"
 #include "core/netbridge.h"
 #include "drivers/usb_vcom.h"
@@ -2348,7 +2349,8 @@ static void *hostlinkThread(void *arg)
 
         bool more = false;
 #ifdef CONFIG_NET_SERVICES
-        more = netServices_run(netbridge_active(), (uint32_t)getTick());
+        const uint32_t now = (uint32_t)getTick();
+        more = netServices_run(netAir_run(now), now);
 #endif
 
         // A full chunk: more commands are probably waiting (a backup keeps

@@ -517,6 +517,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/http.c',
              'openrtx/src/core/net_guard.c',
              'openrtx/src/core/net_services.c',
+             'openrtx/src/core/net_air.c',
              'openrtx/src/core/net_auth.c',
              'openrtx/src/core/tcp.c',
              'openrtx/src/core/sha256.c',
@@ -702,6 +703,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/http_server.c',
                'openrtx/src/core/http.c',
                'openrtx/src/core/net_guard.c',
+               'openrtx/src/core/net_air.c',
                'openrtx/src/core/net_services.c',
                'openrtx/src/core/net_auth.c',
                'openrtx/src/core/tcp.c',
@@ -2214,6 +2216,14 @@ dmr_call_test = executable('dmr_call_test',
                            sources : unit_test_src + ['tests/unit/dmr_call.cpp'],
                            kwargs  : unit_test_opts)
 
+net_air_test = executable('net_air_test',
+                          sources : unit_test_src + ['tests/unit/net_air.cpp'],
+                          kwargs  : unit_test_opts + {'link_args' : linux_l_args + ['-Wl,--wrap=rtx_isTransmitting',
+                                       '-Wl,--wrap=rtx_getTxFrequency',
+                                       '-Wl,--wrap=rtx_channelQuiet',
+                                       '-Wl,--wrap=rtx_stopTx',
+                                       '-Wl,--wrap=platform_getPttStatus']})
+
 dmr_net_test = executable('dmr_net_test',
                           sources : unit_test_src + ['tests/unit/dmr_net.cpp'],
                           kwargs  : unit_test_opts)
@@ -2627,6 +2637,7 @@ test('Network Bridge Test', netbridge_test)
 test('Web Server Test', http_server_test)
 test('HTTP Parts Test', http_test)
 test('Network Services Test', net_services_test)
+test('Network Services By Radio Test', net_air_test)
 test('Network Guard Test', net_guard_test)
 test('Network Password Test', net_auth_test)
 test('TCP Server Test', tcp_test)
