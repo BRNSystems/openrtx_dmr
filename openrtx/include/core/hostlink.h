@@ -227,6 +227,13 @@ enum hostlinkCmd {
     /// Operation (1), enum hostlinkXferOp in core/hostlink_xfer.h: file
     /// transfer to another radio and zone share. -ENOTSUP without them.
     HOSTLINK_CMD_XFER = 0x6D,
+    /// Operation (1), enum hostlinkScriptOp in core/hostlink_script.h: the
+    /// scripts on the radio. -ENOTSUP without them.
+    HOSTLINK_CMD_SCRIPT = 0x6E,
+    /// Index (2), from 0: tune that channel of the memory, or of the bank in
+    /// use. -EPERM off the memory screen or while scanning, -ENOENT for a
+    /// channel that is not there.
+    HOSTLINK_CMD_CHANNEL = 0x6F,
 
     /*
      * File system commands (core/hostlink_fs.h), 0x50 to 0x5F: the range of
@@ -526,6 +533,17 @@ struct hostlinkSpy {
  * allocated.
  */
 int hostlink_init(void);
+
+/**
+ * Run a command as if the PC had sent it, for the scripts. On the host link
+ * thread only.
+ *
+ * @param cmd: enum hostlinkCmd.
+ * @param arg: its payload.
+ * @param len: bytes in arg.
+ * @return the status of the command; its response is dropped.
+ */
+int hostlink_run(const uint8_t cmd, const uint8_t *arg, const size_t len);
 
 /*
  * Functions below are called from the rtx thread, by the DMR operating mode:

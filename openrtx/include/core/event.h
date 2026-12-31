@@ -32,6 +32,7 @@ enum hostEventGroup
     HOST_EVENT_SCAN = 1, ///< enum scanRequest, core/scan.h.
     HOST_EVENT_SETTINGS = 2, ///< Settings read again: apply them.
     HOST_EVENT_SAVE = 4,     ///< Save the settings and the VFO now.
+    HOST_EVENT_CHANNEL = 5,  ///< Tune the memory channel of this index.
     HOST_EVENT_CODEPLUG = 3, ///< Codeplug imported: reload the channel.
 };
 

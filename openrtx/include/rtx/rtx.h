@@ -387,6 +387,11 @@ bool rtx_isTransmitting();
 freq_t rtx_getRxFrequency();
 
 /**
+ * @return the TX frequency in use, in Hz, without copying the whole status.
+ */
+freq_t rtx_getTxFrequency();
+
+/**
  * @return the operating mode in use, enum opmode, without copying the whole
  * status.
  */
@@ -514,6 +519,23 @@ void rtx_ledOn(const led_t led);
  * @param led: the LED to turn off.
  */
 void rtx_ledOff(const led_t led);
+
+#ifdef CONFIG_SCRIPT
+/**
+ * Blink the LEDs for a script. The OpMode's LEDs come back at the end;
+ * blackout keeps them dark. From any thread.
+ *
+ * @param ms: how long, 0 to end it.
+ */
+void rtx_ledBlink(const uint32_t ms);
+
+/**
+ * End the transmission running, whatever started it: the OpMode is left
+ * and entered again. It does not keep a later one from starting. From any
+ * thread, done at the next step of the rtx thread.
+ */
+void rtx_stopTx();
+#endif
 
 /**
  * Check whether an operating mode runs on the DMR air interface: DMR, and

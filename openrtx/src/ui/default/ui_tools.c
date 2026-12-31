@@ -58,6 +58,9 @@ static const char *const menuNames[] = { "Calculator", "Ciphers",
 #ifdef CONFIG_NET_TOOLS
                                          "Ping", "Packets heard",
 #endif
+#ifdef CONFIG_SCRIPT
+                                         "Scripts",
+#endif
 #ifdef CONFIG_DMR
                                          "DMR call",
 #endif
@@ -73,6 +76,9 @@ enum toolsMenu {
     MENU_PING,
     MENU_HEARD,
 #endif
+#ifdef CONFIG_SCRIPT
+    MENU_SCRIPTS,
+#endif
 #ifdef CONFIG_DMR
     MENU_DMR_CALL,
 #endif
@@ -87,6 +93,7 @@ enum toolsView {
     VIEW_DIAG,
     VIEW_PING,
     VIEW_HEARD,
+    VIEW_SCRIPTS,
     VIEW_DMR_CALL,
 };
 
@@ -154,6 +161,9 @@ void _ui_toolsExit(void)
     _ui_diagExit();
 #ifdef CONFIG_NET_TOOLS
     _ui_netToolsExit();
+#endif
+#ifdef CONFIG_SCRIPT
+    _ui_scriptsExit();
 #endif
     free(tl);
     tl = NULL;
@@ -281,6 +291,12 @@ static bool menuKey(const kbd_msg_t msg)
             if (_ui_diagEnter() == 0)
                 tl->view = VIEW_DIAG;
             break;
+#ifdef CONFIG_SCRIPT
+        case MENU_SCRIPTS:
+            if (_ui_scriptsEnter() == 0)
+                tl->view = VIEW_SCRIPTS;
+            break;
+#endif
 #ifdef CONFIG_NET_TOOLS
         case MENU_PING:
         case MENU_HEARD:
@@ -621,6 +637,14 @@ bool _ui_toolsKey(const kbd_msg_t msg, bool *sync_rtx)
             _ui_diagExit();
             tl->view = VIEW_MENU;
             break;
+#ifdef CONFIG_SCRIPT
+        case VIEW_SCRIPTS:
+            if (_ui_scriptsKey(msg))
+                break;
+            _ui_scriptsExit();
+            tl->view = VIEW_MENU;
+            break;
+#endif
 #ifdef CONFIG_NET_TOOLS
         case VIEW_PING:
         case VIEW_HEARD:
@@ -896,6 +920,11 @@ void _ui_drawTools(void)
         case VIEW_DIAG:
             _ui_drawDiag();
             break;
+#ifdef CONFIG_SCRIPT
+        case VIEW_SCRIPTS:
+            _ui_drawScripts();
+            break;
+#endif
 #ifdef CONFIG_NET_TOOLS
         case VIEW_PING:
             _ui_drawPing();

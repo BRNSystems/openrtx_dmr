@@ -250,4 +250,12 @@ const settings_t default_settings =
     .mdcDelay = 0,                      // 100 ms before it
     .m17Speed = 0,                      // As M17 has it (M17_SPEED_NORMAL)
     .m17Preamble = 0,                   // 160 ms (M17_PREAMBLE_160)
+#ifdef CONFIG_SCRIPT
+    .scriptTx = 0,                      // Scripts do not transmit
+    .scriptBoot = 0,                    // No scripts at power-on
+    .scriptTxTime = SCRIPT_TX_10S,      // Scripts: at most 10 s a time
+    .scriptTxShare = SCRIPT_TX_5_PERCENT, // and 5 % of the time
+    .scriptTxLow = SCRIPT_TX_LOW_DEFAULT,
+    .scriptTxHigh = SCRIPT_TX_HIGH_DEFAULT,
+#endif
 };

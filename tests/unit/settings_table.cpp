@@ -279,6 +279,12 @@ static const char *const NAMES[] = {
     "standby",
     "standby_time",
     "standby_tx",
+    "script_tx",
+    "script_boot",
+    "script_tx_time",
+    "script_tx_share",
+    "script_tx_low_hz",
+    "script_tx_high_hz",
 };
 
 static bool isNumber(const struct settingInfo *info)

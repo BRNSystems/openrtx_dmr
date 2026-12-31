@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Messages with a word in them and missed calls: on the screen, with a beep.
+
+ON message WHERE $event.text CONTAINS "urgent"
+NOTIFY $event.from: $event.text
+BEEP 1200 300
+LED 5
+END
+
+ON call_end
+NOTIFY Call from $event.from $event.text
+END

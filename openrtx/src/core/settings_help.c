@@ -58,6 +58,7 @@
 #define SF "Settings > Scope & Fox > "
 #define AC "Settings > Accessibility > "
 #define SE "Settings > Selcall > "
+#define SR "Tools > Scripts > Settings > "
 #define KEY_ACTION_NAMES                                             \
     "Default|None|Scan|A/B|Dual watch|Scope|Recorder|TX power|Mode|" \
     "Bandwidth|Key lock|Macro menu|Voice|Call alert|Radio check|Emergency"
@@ -1058,6 +1059,30 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                  "Back on the radio, or when the PC closes "
                                  "the device.",
                                  "Back|PC Close"),
+    // Scripts
+    [SETTING_SCRIPT_TX] = H(SR "Scripts may transmit",
+                            "Let the scripts on the radio transmit, within "
+                            "the limits below. Receive only channels stay so.",
+                            OFF_ON),
+    [SETTING_SCRIPT_BOOT] = H(SR "Start at power-on",
+                              "Start the scripts of /scripts/autostart.txt. A "
+                              "key held at power-on skips them.",
+                              OFF_ON),
+    [SETTING_SCRIPT_TX_TIME] = H(SR "Longest TX",
+                                 "When a transmission of a script is ended.",
+                                 "5 s|10 s|30 s|1 min|2 min|3 min"),
+    [SETTING_SCRIPT_TX_SHARE] = H(SR "Share of time",
+                                  "How much of the time scripts may be on the "
+                                  "air. It is counted over five minutes.",
+                                  "1 %|5 %|10 %|25 %|50 %"),
+    [SETTING_SCRIPT_TX_LOW] = H(SR "Lowest TX",
+                                "Lowest frequency scripts may transmit on, "
+                                "Hz.",
+                                NULL),
+    [SETTING_SCRIPT_TX_HIGH] = H(SR "Highest TX",
+                                 "Highest frequency scripts may transmit on, "
+                                 "Hz.",
+                                 NULL),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {
