@@ -180,6 +180,7 @@ Of 198 features 79 can be shown alone, 108 with a second station, 11 have no dem
 | FleetSync IDs | Second | a radio with FleetSync |
 | Busy channel | Second | any FM radio: while it sends, your PTT is refused |
 | VOX | Second | any FM radio: hears you without the PTT |
+| Microphone compressor | Second | any FM radio: whisper and shout with Off and Strong |
 | USB sound card | Alone | switch it on, record from the sound card on the PC with the squelch open |
 | PC audio on the air | Second | any FM radio: hears the music of the PC |
 | Repeater shift | Alone | MONI + 0 on a repeater frequency: the shift stands on the screen. To use it, a repeater |

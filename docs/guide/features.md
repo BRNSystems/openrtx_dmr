@@ -68,6 +68,7 @@ More in [Voice modes](voice-modes.md#fm).
 | FleetSync IDs | show others | Settings > Selcall > Data IDs | **Tests only** |
 | Busy channel | refuses the PTT on a channel in use | Settings > FM > When busy | **On the air**: SDR as the other station |
 | VOX | transmits when you speak | Settings > FM > VOX (TX) | **Tests only** |
+| Microphone compressor | raises a quiet voice, lowers a loud one; not the noise between words | Settings > Radio > TX & shift > Mic compressor | **Tests only** |
 | USB sound card | received audio or the microphone on the PC | Settings > FM > USB sound | **On the radio** |
 | PC audio on the air | sends what the PC plays | Settings > FM > USB TX | **On the air**: tone heard by the SDR |
 | Repeater shift | offset by band, by hand or by itself | MONI + 0, Settings > Radio > TX & shift | **Tests only** |
