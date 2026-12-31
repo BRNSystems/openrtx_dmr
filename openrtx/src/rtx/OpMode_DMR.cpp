@@ -15,6 +15,7 @@
 #include "core/state.h"
 #include "core/trace.h"
 #include "core/dmr_net.h"
+#include "core/msg_crypt.h"
 #include "core/msg_delivery.h"
 #include "core/net_air.h"
 #include "core/game_link.h"
@@ -194,8 +195,10 @@ struct dmrDataBuffers {
     uint32_t alarmTarget;    ///< Talkgroup or radio of the alarm.
     uint32_t lastShown;      ///< Last call alert or alarm shown, by source.
     uint32_t lastSrc;        ///< Last message received, to drop its repeats.
+    uint32_t judgedGen;      ///< Its smsRxGeneration, while it is judged.
     uint32_t ackDst;         ///< Sender of the message to ack.
-    uint16_t ipId; ///< IPv4 identification of the next position report.
+    uint16_t ipId;    ///< IPv4 identification of the next position report.
+    uint16_t lastCrc; ///< Of the text of that message.
     uint8_t lastSeq;
     uint8_t ackSeq;
     uint8_t txSeq;        ///< Sequence number of the next message sent.
@@ -205,6 +208,8 @@ struct dmrDataBuffers {
     bool txReply;         ///< What is sent answers something received.
     bool txOwnScreen;     ///< Its screen blocks the PTT, but not it.
     bool ackPending;      ///< An ack is waiting for the link layer.
+    bool lastAck;         ///< The last message asks for one.
+    bool lastTaken;       ///< It may get one: it is no old copy.
     bool requestPending;  ///< A messenger request is waiting for it.
     bool positionPending; ///< A position request is waiting for it.
     bool failed;          ///< The repeater did not answer.
@@ -235,6 +240,50 @@ static void spy(struct hostlinkSpy *s, const uint8_t *frame, const size_t len)
     s->len = len;
     memcpy(s->data, frame, len);
     hostlink_spy(s);
+}
+
+/*
+ * Whether a text has to be decrypted: until then nobody knows if it is an old
+ * copy, which gets no acknowledgement.
+ */
+static bool isEncrypted(const char *text)
+{
+#ifdef CONFIG_MSG_CRYPT
+    return (state.settings.msgEncrypt != 0) && msgCrypt_isFrame(text);
+#else
+    (void)text;
+    return false;
+#endif
+}
+
+/*
+ * Queue the ack of the last message, if it wants one and may get it.
+ */
+static void acknowledge(struct dmrDataBuffers *data)
+{
+    if (!data->lastAck || !data->lastTaken)
+        return;
+
+    data->ackDst = data->lastSrc;
+    data->ackSeq = data->lastSeq;
+    data->ackPending = true;
+}
+
+/*
+ * See whether the UI thread, which decrypts, took the last message.
+ */
+static void pollJudgement(struct dmrDataBuffers *data)
+{
+#ifdef CONFIG_MSG_CRYPT
+    if ((data->judgedGen == 0) || (state.smsTaken != data->judgedGen))
+        return;
+
+    data->judgedGen = 0;
+    data->lastTaken = true;
+    acknowledge(data);
+#else
+    (void)data;
+#endif
 }
 
 /*
@@ -829,6 +878,7 @@ void OpMode_DMR::dataState(rtxStatus_t *const status)
         packetReceived(status);
 
     confirmedState(status);
+    pollJudgement(data);
     if (msgDelivery_poll(&data->delivery, getTick()) == MSG_DELIVERY_OVER)
         deliveryDone(status, SMS_DELIVERY_NO_ANSWER);
     dataSend(status);
@@ -1161,19 +1211,24 @@ void OpMode_DMR::smsReceived(rtxStatus_t *const status)
 
     // Only TMS has acks and sequence numbers
     if (msg->format == DMR_SMS_TMS) {
-        if (msg->ackRequested) {
-            data->ackDst = msg->src;
-            data->ackSeq = msg->seq;
-            data->ackPending = true;
+        // A sender that missed our ack sends the message again. One that was
+        // restarted begins with the same numbers, but with another text.
+        const uint16_t crc = crc_ccitt(msg->text, strlen(msg->text));
+        const bool repeat = (msg->src == data->lastSrc)
+                         && (msg->seq == data->lastSeq)
+                         && (crc == data->lastCrc);
+        data->lastAck = msg->ackRequested;
+        if (repeat) {
+            acknowledge(data);
+            return;
         }
 
-        // A sender that missed our ack sends the message again
-        bool repeat = (msg->src == data->lastSrc)
-                   && (msg->seq == data->lastSeq);
         data->lastSrc = msg->src;
         data->lastSeq = msg->seq;
-        if (repeat)
-            return;
+        data->lastCrc = crc;
+        data->lastTaken = !isEncrypted(msg->text);
+        data->judgedGen = data->lastTaken ? 0 : (status->smsRxGeneration + 1);
+        acknowledge(data);
     }
 
     status->smsRxSource = msg->src;

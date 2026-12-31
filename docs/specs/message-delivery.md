@@ -29,8 +29,11 @@ The other formats and modes have none: they stay "sent".
   most, then the message is given up. It is sent from any screen of the same
   mode, not in standby, nor on a receive-only channel.
 - DMR: the message asks for a TMS acknowledgement; repeats carry the same
-  sequence number, which receivers use to drop them. The acknowledgement has
-  to come from the recipient with that number.
+  sequence number, which receivers use to drop them, with the text: a sender
+  that was restarted counts from 0 again. The acknowledgement has to come from
+  the recipient with that number. [Encrypted
+  texts](message-encryption.md#repetitions) get it only when they are no old
+  copies.
 - APRS: the message gets a number, `{001` to `{999`; the first after power-on
   comes from the clock. `ackNNN` or `rejNNN` to the own callsign and SSID, from
   the addressee, answers it; these are never shown as messages. With Off the
