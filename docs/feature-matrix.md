@@ -348,7 +348,7 @@ than what is online. What was missing here, most useful first:
 | 13 | SOS over APRS | open; transmits by itself, so off by default |
 | 14 | Even level of DMR voices | open |
 | 15 | Browsing YSF rooms | open |
-| 16 | Locator, sunrise and sunset, day and night theme | open |
+| 16 | Locator, sunrise and sunset, day and night theme | locator and sun: [spec](specs/position.md); theme open |
 
 Built here but doing less than elsewhere: delivery status of DMR texts typed
 on the radio, DMR monitor on one key, Doppler and ISS presets for SSTV, span

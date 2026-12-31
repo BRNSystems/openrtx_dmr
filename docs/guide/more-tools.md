@@ -59,3 +59,9 @@ station out of range. The direction needs you to move at 3 km/h or more; when
 you stand still, north is up and it says "Standing".
 
 The stations are those of **Menu > APRS**: the last 12 heard since power on.
+
+## Locator, sun
+
+Your locator with 8 characters, as JO43XN84, and the times of today: sunrise,
+sunset, length of the day, dawn, dusk and the highest sun. They are in the local
+time set on the radio. Hills are not counted.
