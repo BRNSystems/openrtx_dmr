@@ -215,6 +215,20 @@ static constexpr float PLUS_MID_3W_VHF = 0.45f;
 static constexpr float PLUS_MID_3W_UHF = 0.43f;
 #endif
 
+/*
+ * Level of M17 and System Fusion from the MCU, found experimentally. On a
+ * MD-UV390 Plus measured with an SDR at 433.5 MHz: with +6 dB the deviation
+ * was 7 dB low, with +12 dB 1.2 dB low; the mod1 amplitude (Q) makes up for
+ * the rest. Mod2 (I) has no effect on this path. From +15 dB on it clips.
+ */
+#ifdef PLATFORM_MDUV3x0P
+static constexpr int8_t MCU_4FSK_GAIN_DB = 12;
+static constexpr uint8_t MCU_4FSK_Q_PERCENT = 115;
+#else
+static constexpr int8_t MCU_4FSK_GAIN_DB = 6;
+static constexpr uint8_t MCU_4FSK_Q_PERCENT = 100;
+#endif
+
 static constexpr uint16_t DAC_MAX = 4095U;   // 12-bit APC DAC
 static constexpr uint8_t DAC_SHIFT = 4U;     // Left-aligned DAC register
 
@@ -664,7 +678,7 @@ void radio_setOpmode(const enum opmode mode)
             C6000.setInputGain(-6);                 // Input gain in dB, found experimentally
             C6000.writeCfgRegister(0x35, 0x12);     // FM deviation coefficient
             #else
-            C6000.setInputGain(+6);                 // Input gain in dB, found experimentally
+            C6000.setInputGain(MCU_4FSK_GAIN_DB);
             #endif
             break;
 
@@ -1161,6 +1175,11 @@ void radio_updateConfiguration()
             uint32_t i = ((uint32_t) Q * dmrI + (dmrQ / 2)) / dmrQ;
             I = (i > 255) ? 255 : static_cast< uint8_t >(i);
         }
+    }
+
+    if ((config->opMode == OPMODE_M17) || (config->opMode == OPMODE_YSF)) {
+        const uint32_t scaled = (uint32_t) Q * MCU_4FSK_Q_PERCENT / 100;
+        Q = (scaled > UINT8_MAX) ? UINT8_MAX : static_cast<uint8_t>(scaled);
     }
 
     // DMR also uses the second modulation path, as OpenGD77 HRC6000SetDMR()
