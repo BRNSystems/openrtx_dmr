@@ -1045,3 +1045,63 @@ TEST_CASE("After the TX timer the VOX waits for quiet", "[fm][vox]")
     micFor(fm, status, 1000, 200);
     REQUIRE(status.opStatus == TX);
 }
+
+TEST_CASE("PTT is refused on a busy FM channel", "[fm][admit]")
+{
+    OpMode_FM fm;
+    rtxStatus_t status = {};
+    startVox(fm, status, 0);
+    state.settings.fmAdmit = FM_ADMIT_FREE;
+    signal = true;
+
+    SECTION("Always send")
+    {
+        state.settings.fmAdmit = FM_ADMIT_ALWAYS;
+        ptt = true;
+        micFor(fm, status, 5, 100);
+        REQUIRE(status.opStatus == TX);
+    }
+
+    SECTION("Until the PTT is released, and told to the UI")
+    {
+        ptt = true;
+        micFor(fm, status, 5, 100);
+        REQUIRE(status.opStatus == RX);
+        REQUIRE(status.fmTxRefused == 1);
+        // A new configuration clears the status, not the refusal
+        status.fmTxRefused = 0;
+        signal = false;
+        micFor(fm, status, 5, 100);
+        REQUIRE(status.opStatus == RX);
+        REQUIRE(status.fmTxRefused == 1);
+        ptt = false;
+        micFor(fm, status, 5, 100);
+        REQUIRE(status.fmTxRefused == 0);
+        ptt = true;
+        micFor(fm, status, 5, 100);
+        REQUIRE(status.opStatus == TX);
+        // A signal does not end our own over
+        signal = true;
+        micFor(fm, status, 5, 100);
+        REQUIRE(status.opStatus == TX);
+        ptt = false;
+        micFor(fm, status, 5, 100);
+        REQUIRE(status.opStatus == RX);
+    }
+
+    SECTION("PTT toggle does not latch a refused press")
+    {
+        state.settings.pttToggle = 1;
+        ptt = true;
+        micFor(fm, status, 5, 100);
+        ptt = false;
+        signal = false;
+        micFor(fm, status, 5, 500);
+        REQUIRE(status.opStatus == RX);
+        state.settings.pttToggle = 0;
+    }
+
+    state.settings.fmAdmit = FM_ADMIT_ALWAYS;
+    signal = false;
+    ptt = false;
+}

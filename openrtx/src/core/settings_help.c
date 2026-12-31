@@ -146,6 +146,16 @@ static const struct settingHelp help[SETTING_COUNT] = {
                            "How long it is quiet before an over started by "
                            "VOX ends.",
                            "0.5 s|1 s|2 s|3 s"),
+    [SETTING_FM_ADMIT] = H(FM "Busy channel",
+                           "When PTT is refused in FM: never, while the "
+                           "squelch is open, or then only if the signal does "
+                           "not have the RX tone. Press PTT again once the "
+                           "channel is free.",
+                           "Always send|Not on signal|Only on RX tone"),
+    [SETTING_BATTERY_WARN] = H(AC "Battery beep",
+                               "Two low beeps when the battery reaches 20, 10 "
+                               "and 5 %.",
+                               OFF_ON),
     [SETTING_RSSI_OFFSET_VHF] = H("rtxctl.py rssi-cal",
                                   "Correction added "
                                   "to the RSSI below 300 MHz, dB.",

@@ -5,6 +5,7 @@
  */
 
 #include "core/battery.h"
+#include "core/utils.h"
 #include "hwconfig.h"
 #include <math.h>
 
@@ -29,6 +30,20 @@ uint16_t battery_trim(const uint16_t vbat, const int8_t trim)
     const int32_t mv = (int32_t)vbat + (int32_t)trim * BATTERY_TRIM_STEP_MV;
 
     return (mv < 0) ? 0 : (uint16_t)mv;
+}
+
+bool battery_warning(const uint8_t charge, uint8_t *warned)
+{
+    static const uint8_t levels[] = { 20, 10, 5 };
+    const uint8_t rearm = 10; // Percent above a level
+    const uint8_t before = *warned;
+
+    while ((*warned > 0) && (charge >= (levels[*warned - 1] + rearm)))
+        (*warned)--;
+    while ((*warned < ARRAY_SIZE(levels)) && (charge <= levels[*warned]))
+        (*warned)++;
+
+    return *warned > before;
 }
 
 uint8_t battery_getCharge(uint16_t vbat)

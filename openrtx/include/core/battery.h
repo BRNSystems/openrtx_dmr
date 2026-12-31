@@ -11,6 +11,7 @@ extern "C" {
 #ifndef BATTERY_H
 #define BATTERY_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /**
@@ -37,6 +38,16 @@ enum batteryTrimRange {
  * @return the corrected voltage in millivolt, 0 if it would go below 0.
  */
 uint16_t battery_trim(const uint16_t vbat, const int8_t trim);
+
+/**
+ * Tell whether to warn of a low battery: at 20, 10 and 5 %, once each until
+ * it is charged again.
+ *
+ * @param charge: charge in percent.
+ * @param warned: warnings given so far, 0 at first, kept by the caller.
+ * @return true to warn now.
+ */
+bool battery_warning(const uint8_t charge, uint8_t *warned);
 
 #ifdef __cplusplus
 } // extern "C"

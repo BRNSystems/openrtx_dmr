@@ -250,6 +250,18 @@ static void _ui_getTuningValue(char *buf, const uint8_t max_len,
             sniprintf(buf, max_len, "%s", hang[s->voxHang % VOX_HANG_NUM]);
             return;
         }
+#ifdef CONFIG_FM_ADMIT
+        case TUNE_FM_ADMIT: {
+            static const char *const admit[] = {
+                [FM_ADMIT_ALWAYS] = "Send",
+                [FM_ADMIT_FREE] = "Refuse",
+                [FM_ADMIT_TONE] = "RX tone",
+                [FM_ADMIT_NUM] = "",
+            };
+            sniprintf(buf, max_len, "%s", admit[s->fmAdmit]);
+            return;
+        }
+#endif
     }
 
     // A TX shift, in 100 Hz units, as kHz with its sign
@@ -2193,6 +2205,12 @@ int _ui_getFMValueName(char* buf, uint8_t max_len, uint8_t index)
             break;
 #endif
 
+#ifdef CONFIG_FM_ADMIT
+        case FM_BUSY:
+            _ui_getTuningValue(buf, max_len, TUNE_FM_ADMIT);
+            break;
+#endif
+
 #ifdef CONFIG_RSSI_CAL
         case FM_SQL_AUTO:
             if (_ui_sqlAutoListening())
@@ -2294,6 +2312,13 @@ int _ui_getAccessibilityValueName(char *buf, uint8_t max_len, uint8_t index)
             sniprintf(buf, max_len, "%s",
                       keyActionName(last_state.settings.keyF1Long));
             break;
+#ifdef CONFIG_BATTERY_WARN
+        case A_BATTERY_WARN:
+            sniprintf(buf, max_len, "%s",
+                      last_state.settings.batteryWarn ? currentLanguage->on
+                                                      : currentLanguage->off);
+            break;
+#endif
         case A_VOLUME_LOCK:
             if (last_state.settings.volumeLock == 0)
                 sniprintf(buf, max_len, "%s", currentLanguage->off);

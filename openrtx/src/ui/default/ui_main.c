@@ -130,8 +130,16 @@ void _ui_drawMainTop(ui_state_t * ui_state)
     // Both sides in the middle of the top bar, in place of the clock
     middleUsed = ui_dualDrawTop();
 #endif
+#ifdef CONFIG_CHANNEL_DIR
+    const char *dir = _ui_channelDirMark(&last_state.channel);
+    if ((middleUsed == false) && (dir[0] != '\0')) {
+        gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+                  theme_color(THEME_WARNING), "%s", dir);
+        middleUsed = true;
+    }
+#endif
 #ifdef CONFIG_RTC
-    // Print clock on top bar
+    // Print clock on top bar, not over the talkaround or reverse mark
     datetime_t local_time = utcToLocalTime(last_state.time,
                                            last_state.settings.utc_timezone);
     if (middleUsed == false)
@@ -260,6 +268,15 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                                 TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
                                 _ui_lineWidth(), "%s ID %s%s", bw_str,
                                 fmStatus.fmRxId, level);
+                break;
+            }
+#endif
+
+#ifdef CONFIG_FM_ADMIT
+            if (rtx_getCurrentStatus().fmTxRefused != 0) {
+                gfx_print(layout.line2_pos, layout.line2_font,
+                          TEXT_ALIGN_CENTER, theme_color(THEME_WARNING),
+                          "%s busy%s", bw_str, level);
                 break;
             }
 #endif

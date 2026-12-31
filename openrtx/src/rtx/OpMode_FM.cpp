@@ -134,6 +134,9 @@ OpMode_FM::OpMode_FM() : rfSqlOpen(false), sqlOpen(false), enterRx(true)
     voxTx     = false;
     voxHold   = false;
 #endif
+#ifdef CONFIG_FM_ADMIT
+    txRefused = false;
+#endif
 #ifdef FM_MIC_VOX
     micTx     = false;
 #endif
@@ -287,6 +290,10 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
 
 #ifdef FM_MIC_VOX
     updateMicVox(status);
+#endif
+
+#ifdef CONFIG_FM_ADMIT
+    checkAdmit(status);
 #endif
 
     // TX logic: the PTT, or a recording sent (the PTT wins and ends it)
@@ -842,6 +849,40 @@ void OpMode_FM::updateTail(rtxStatus_t *const status, const bool newCfg)
         stopTx(status);
     else if(newCfg)
         radio_setToneTail(true);
+}
+#endif
+
+#ifdef CONFIG_FM_ADMIT
+bool OpMode_FM::channelBusy(const rtxStatus_t *const status) const
+{
+    const uint8_t admit = state.settings.fmAdmit;
+    const bool ownTone = (admit == FM_ADMIT_TONE) && (status->rxToneEn != 0)
+                      && status->rxActivity;
+
+    return rfSqlOpen && !ownTone;
+}
+
+void OpMode_FM::checkAdmit(rtxStatus_t *const status)
+{
+    // A cancelled latch hides a PTT still held
+    const bool released = !pttKeyed && (latch.held == 0);
+
+    if (released || (state.settings.fmAdmit == FM_ADMIT_ALWAYS)) {
+        txRefused = false;
+    } else if (status->opStatus == OFF) {
+        // Back from TX: the squelch has not looked yet
+        pttKeyed = false;
+    } else if (pttKeyed && (status->opStatus == RX) && channelBusy(status)) {
+        txRefused = true;
+    }
+
+    // Until the PTT is released, also when the channel gets free
+    if (txRefused) {
+        pttLatch_cancel(&latch);
+        pttKeyed = false;
+    }
+
+    status->fmTxRefused = txRefused;
 }
 #endif
 

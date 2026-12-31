@@ -311,7 +311,8 @@ typedef struct
             toneSearchTx   : 1,          // Tone search sets the TX tone too
             rogerBeep      : 3;          // enum rogerBeep, core/roger_beep.h
     uint8_t aprsDigi       : 2,          // enum aprsDigi, APRS digipeater
-            _reservedAp1   : 6;
+            batteryWarn    : 1,          // Beep when the battery runs low
+            _reservedAp1   : 5;
     uint8_t sqlMode        : 2,          // enum sqlMode, what opens the squelch
             noiseSql       : 5,          // Noise squelch level, 1 to 21
             _reservedNs1   : 1;
@@ -365,7 +366,7 @@ typedef struct
     uint8_t mdcTx          : 2,          // enum mdcTxWhen, core/mdc_tx.h
             mdcDelay       : 2,          // enum mdcDelay
             dmrTones       : 2,          // enum dmrTones, core/dmr_call.h
-            _reservedMd1   : 2;
+            fmAdmit        : 2;          // enum fmAdmit
 }
 __attribute__((packed)) settings_t;
 
@@ -538,6 +539,17 @@ enum keyAction
     KEY_ACTION_DMR_CHECK,   ///< DMR: radio check of the channel's contact.
     KEY_ACTION_DMR_EMERGENCY, ///< DMR: send or end the emergency.
     KEY_ACTIONS,            ///< Number of actions.
+};
+
+/**
+ * When PTT may start an FM over, setting fm_admit.
+ */
+enum fmAdmit
+{
+    FM_ADMIT_ALWAYS = 0, ///< Always.
+    FM_ADMIT_FREE,       ///< Not while the squelch is open.
+    FM_ADMIT_TONE,       ///< Nor then, unless the signal has the RX tone.
+    FM_ADMIT_NUM,        ///< Number of choices, not a choice.
 };
 
 /**
