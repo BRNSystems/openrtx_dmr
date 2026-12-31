@@ -68,6 +68,14 @@ enum PathStatus audioPath_getStatus(const pathId id);
  */
 void audioPath_release(const pathId id);
 
+/**
+ * Silence the speaker, or give it its sound back; the paths stay as they are.
+ * Only on targets with CONFIG_STANDBY.
+ *
+ * @param mute: true to silence the speaker.
+ */
+void audioPath_muteSpeaker(const bool mute);
+
 #ifdef __cplusplus
 }
 #endif

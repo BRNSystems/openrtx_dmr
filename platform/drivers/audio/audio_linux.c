@@ -43,6 +43,12 @@ void audio_terminate()
 {
 }
 
+void audio_muteSpeaker(const bool mute)
+{
+    // The emulator's sound stays: only the paths are printed
+    (void)mute;
+}
+
 void audio_connect(const enum AudioSource source, const enum AudioSink sink)
 {
 #ifdef VERBOSE

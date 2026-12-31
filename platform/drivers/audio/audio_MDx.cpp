@@ -31,6 +31,11 @@
 #include "C6000_fmrx.h"
 #endif
 
+#ifdef CONFIG_STANDBY
+static bool speakerInUse = false; // A path to the speaker is connected
+static bool speakerMuted = false; // Silent, audio_muteSpeaker()
+#endif
+
 
 #define PATH(x,y) ((x << 4) | y)
 
@@ -223,6 +228,18 @@ void audio_terminate()
     stm32adc_terminate();
 }
 
+#ifdef CONFIG_STANDBY
+void audio_muteSpeaker(const bool mute)
+{
+    speakerMuted = mute;
+
+    if(mute)
+        gpio_setPin(SPK_MUTE);
+    else if(speakerInUse)
+        gpio_clearPin(SPK_MUTE);
+}
+#endif
+
 void audio_connect(const enum AudioSource source, const enum AudioSink sink)
 {
     uint32_t path = PATH(source, sink);
@@ -261,6 +278,11 @@ void audio_connect(const enum AudioSource source, const enum AudioSink sink)
         gpio_setPin(AUDIO_AMP_EN);
         #endif
         sleepFor(0, 10);
+        #ifdef CONFIG_STANDBY
+        speakerInUse = true;
+        if(speakerMuted)
+            return;
+        #endif
         gpio_clearPin(SPK_MUTE);
     }
 }
@@ -271,6 +293,9 @@ void audio_disconnect(const enum AudioSource source, const enum AudioSink sink)
 
     if(sink == SINK_SPK)
     {
+        #ifdef CONFIG_STANDBY
+        speakerInUse = false;
+        #endif
         gpio_setPin(SPK_MUTE);
         #ifndef PLATFORM_MD9600
         gpio_clearPin(AUDIO_AMP_EN);

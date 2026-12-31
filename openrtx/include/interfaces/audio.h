@@ -145,6 +145,14 @@ void audio_init();
 void audio_terminate();
 
 /**
+ * Keep the speaker silent whatever is connected to it, without closing the
+ * paths. Only on targets with CONFIG_STANDBY.
+ *
+ * @param mute: true to silence the speaker, false for the normal behaviour.
+ */
+void audio_muteSpeaker(const bool mute);
+
+/**
  * Connect an audio source to an audio sink.
  *
  * @param source: identifier of the input audio peripheral.
