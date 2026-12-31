@@ -198,7 +198,14 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/NXDN/Demodulator.cpp',
                'openrtx/src/protocols/NXDN/FrameDecoder.cpp',
                'openrtx/src/protocols/NXDN/FrameEncoder.cpp',
-               'openrtx/src/protocols/NXDN/Shaper.cpp']
+               'openrtx/src/protocols/NXDN/Shaper.cpp',
+               'openrtx/src/protocols/DSTAR/Coding.cpp',
+               'openrtx/src/protocols/DSTAR/Demodulator.cpp',
+               'openrtx/src/protocols/DSTAR/FrameEncoder.cpp',
+               'openrtx/src/protocols/DSTAR/Header.cpp',
+               'openrtx/src/protocols/DSTAR/PositionReader.cpp',
+               'openrtx/src/protocols/DSTAR/Shaper.cpp',
+               'openrtx/src/protocols/DSTAR/SlowDataDecoder.cpp']
 
 openrtx_inc = ['openrtx/include', 'platform']
 
@@ -2709,6 +2716,10 @@ ysf_frame_test = executable('ysf_frame_test',
                             sources : unit_test_src + ['tests/unit/ysf_frame.cpp'],
                             kwargs  : unit_test_opts)
 
+dstar_test = executable('dstar_test',
+                        sources : unit_test_src + ['tests/unit/dstar.cpp'],
+                        kwargs  : unit_test_opts)
+
 nxdn_test = executable('nxdn_test',
                        sources : unit_test_src + ['tests/unit/nxdn.cpp'],
                        kwargs  : unit_test_opts)
@@ -3071,6 +3082,7 @@ test('Channel direction',    channel_dir_test)
 test('YSF Frame Test',       ysf_frame_test)
 test('YSF Modem Test',       ysf_modem_test)
 test('NXDN Test',            nxdn_test)
+test('D-STAR Test',          dstar_test)
 test('DMR LRRP Test',        dmr_lrrp_test)
 test('DMR Alias Test',       dmr_alias_test)
 test('DMR position in voice', dmr_gps_info_test)
