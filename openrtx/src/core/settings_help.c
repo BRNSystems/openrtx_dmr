@@ -1335,7 +1335,7 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                    "it is shown, in steps of 100 Hz. Set it "
                                    "in More tools.",
                                    NULL),
-    [SETTING_CONVERTER_TX] = H(MT "Transmit with offset",
+    [SETTING_CONVERTER_TX] = H(MT "TX with offset",
                                "Transmit also while the display offset is "
                                "on. Off protects the device before the radio "
                                "from its power.",

@@ -23,7 +23,7 @@ extern "C" {
  * speaks is the frequency at the antenna: the tuned one and the offset.
  */
 
-#define CONVERTER_UNIT_HZ 100 ///< Unit of settings_t.converterOffset.
+#define CONVERTER_UNIT_HZ 100           ///< Unit of settings_t.converterOffset.
 #define CONVERTER_OFFSET_MAX 1000000000 ///< Either way: 100 GHz.
 #define CONVERTER_TEXT_SIZE 16 ///< Of a frequency: "C-100000.00000", NUL.
 
