@@ -212,6 +212,7 @@ More in [Networking](networking.md).
 |---|---|---|---|
 | USB Network | a network card for the PC | Menu > USB Network | **On the radio**: Linux only |
 | Web page | channel, signal, files, message board, forms | USB Network > Services | **On the radio** |
+| Read-only password | others may look, not change: web page, `rtxctl.py`, command line | USB Network > Read password | **Tests only** |
 | Chat and board for guests | any number of people write in the browser, no password if you allow it | USB Network > Web pages, Writing | **Tests only** |
 | Pages of what was heard | APRS, pager, sensors, balloons, warnings, signal, satellites, pictures, games | USB Network > Web pages | **Tests only** |
 | Pages by scripts | own pages in `/www` | USB Network > Web pages | **Tests only** |

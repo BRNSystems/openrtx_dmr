@@ -310,6 +310,7 @@ Of 198 features 79 can be shown alone, 108 with a second station, 11 have no dem
 | Pages by scripts | Alone | Status, Antenna, Oracle, Tune |
 | Test services | Alone | set Services to Page, test, then `nc 10.184.255.1 13` tells the time |
 | Command line, chat room | Alone | `telnet 10.184.255.1 87` from two windows: a chat |
+| Read-only password | Alone | set USB Network > Read password, open the web page with it: forms ask for the other one |
 | Browser | Alone | Tools > Web pages, Bookmarks, Demo page: it comes from the own flash |
 | Terminal, IRC | Alone | Tools > Terminal, Kind: Own chat, with somebody in the chat room in the browser. IRC needs a server on the PC |
 | List of addresses | Alone | Tools > All addresses, or `rtxctl net` |
