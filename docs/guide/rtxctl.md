@@ -207,3 +207,27 @@ These change or erase things. Read [Installing](installing.md) first.
 | `rtxctl.py nvm` | the memory areas |
 | `rtxctl.py rssi-cal --measure -80` | correct the meter with a signal generator |
 | `rtxctl.py dfu` | start the bootloader |
+
+## Control from other programs (rigctld)
+
+Loggers, satellite trackers and digital mode programs that know Hamlib control a
+radio through `rigctld`. This program takes its place:
+
+```
+scripts/rtxctl_rigctld.py
+```
+
+In the program choose **Hamlib NET rigctl** (model 2), address `127.0.0.1`,
+port 4532. `rigctl -m 2 f m l STRENGTH` tries it by hand.
+
+- Frequency, mode, FM bandwidth, sides A and B, split, signal and squelch work.
+  Modes are `FM` and `PKTFM`; `PKTFM` is any mode of the radio other than FM.
+- A program that sets the frequency without asking for split also sets the TX
+  frequency: a repeater shift is lost.
+- **PTT is refused.** `--allow-ptt` lets the programs transmit (TX), for 180 s at
+  most, or what `--tx-limit` says. TX disabled, the busy channel lock and the
+  other locks of the radio stay in force.
+- Only programs on this PC can connect. `--listen 0.0.0.0:4532` opens it to the
+  network, where **anybody can control the radio**: there is no password.
+- `-p PORT` and `-p udp` choose the radio, as with `rtxctl.py`. Nothing else can
+  use the serial port meanwhile.

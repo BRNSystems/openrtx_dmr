@@ -73,6 +73,7 @@ right.
 | [kiss-tnc.md](kiss-tnc.md) | KISS for APRS programs | later |
 | [sstv-rx.md](sstv-rx.md) | SSTV reception | M10 |
 | [sstv-save.md](sstv-save.md) | saving SSTV pictures | M10 follow-up |
+| [rigctld.md](rigctld.md) | control from programs that use rigctld | 11b |
 | [mesh-messaging.md](mesh-messaging.md) | mesh texts over M17 | later |
 | [file-transfer.md](file-transfer.md) | files and zones between radios | plan 6 |
 | [ip-over-dmr.md](ip-over-dmr.md) | IP over DMR, tun, USB Network | plan 6b |
