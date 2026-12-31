@@ -3404,6 +3404,9 @@ uint16_t _ui_usbNetSetting(const uint8_t item)
         [USB_NET_ITEM_PASSWORD] = SETTING_NET_PASSWORD,
         [USB_NET_ITEM_PAGES] = SETTING_COUNT,
         [USB_NET_ITEM_AIR] = SETTING_COUNT,
+        [USB_NET_ITEM_DNS] = SETTING_NET_DNS,
+        [USB_NET_ITEM_SHELL] = SETTING_NET_SHELL,
+        [USB_NET_ITEM_CHAT] = SETTING_NET_CHAT,
 #endif
     };
 
@@ -3423,6 +3426,9 @@ static int usbNetName(char *buf, uint8_t max_len, uint8_t index)
         [USB_NET_ITEM_PASSWORD] = "Password",
         [USB_NET_ITEM_PAGES] = "Web pages",
         [USB_NET_ITEM_AIR] = "By radio",
+        [USB_NET_ITEM_DNS] = "Name search",
+        [USB_NET_ITEM_SHELL] = "Command line",
+        [USB_NET_ITEM_CHAT] = "Group messages",
 #endif
     };
 
@@ -3461,6 +3467,17 @@ static void usbNetPassword(char *buf, const uint8_t max_len)
                       "******" :
                       "Off");
 }
+
+/*
+ * An address: what is typed, else the setting.
+ */
+static void usbNetTyped(char *buf, const uint8_t max_len, const uint8_t item,
+                        const char *value)
+{
+    const bool typing = radioUi->edit_mode && (radioUi->menu_selected == item);
+
+    sniprintf(buf, max_len, "%s", typing ? radioUi->new_sms_text : value);
+}
 #endif
 
 static int usbNetValue(char *buf, uint8_t max_len, uint8_t index)
@@ -3474,11 +3491,10 @@ static int usbNetValue(char *buf, uint8_t max_len, uint8_t index)
             usbNetPassword(buf, max_len);
             return 0;
         case USB_NET_ITEM_OWN_IP:
-            sniprintf(buf, max_len, "%s",
-                      (radioUi->edit_mode
-                       && (radioUi->menu_selected == USB_NET_ITEM_OWN_IP)) ?
-                          radioUi->new_sms_text :
-                          last_state.settings.netIp);
+            usbNetTyped(buf, max_len, index, last_state.settings.netIp);
+            return 0;
+        case USB_NET_ITEM_DNS:
+            usbNetTyped(buf, max_len, index, last_state.settings.netDns);
             return 0;
         case USB_NET_ITEM_PAGES:
         case USB_NET_ITEM_AIR:
@@ -3498,9 +3514,9 @@ void _ui_drawUsbNet(ui_state_t *ui_state)
     radioUi = ui_state;
 #ifdef CONFIG_NET_SERVICES
     if (ui_state->edit_mode)
-        title = (ui_state->menu_selected == USB_NET_ITEM_OWN_IP) ?
-                    "* is .   # is /" :
-                    "6 to 20 letters";
+        title = (ui_state->menu_selected == USB_NET_ITEM_PASSWORD) ?
+                    "6 to 20 letters" :
+                    "* is .   # is /";
 #endif
 
     gfx_clearScreen();

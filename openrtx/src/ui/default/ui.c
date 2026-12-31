@@ -3362,23 +3362,38 @@ static void _ui_netStepKey(const kbd_msg_t msg, const uint16_t id)
 
 #ifdef CONFIG_NET_SERVICES
 /*
- * Typing the own address, with * for the dot and # for the slash. One that
- * is not valid is not taken and stays to go on with.
+ * Whether a typed address will do: the DNS server may be a DMR ID as well.
  */
-static void _ui_netIpKey(const kbd_msg_t msg)
+static bool _ui_netIpValid(const uint16_t id, const char *text)
+{
+    uint32_t ip;
+    uint32_t mask;
+
+    if ((text[0] == '\0') || netAddress_parse(text, &ip, &mask))
+        return true;
+
+    return (id == SETTING_NET_DNS)
+        && (text[strspn(text, "0123456789")] == '\0');
+}
+
+/*
+ * Typing an address, with * for the dot and # for the slash. One that is not
+ * valid is not taken and stays to go on with.
+ */
+static void _ui_netIpKey(const kbd_msg_t msg, const uint16_t id)
 {
     char *buf = ui_state.new_sms_text;
     const size_t len = strlen(buf);
+    const size_t max = (id == SETTING_NET_DNS) ? SETTINGS_NET_DNS_MAX :
+                                                 SETTINGS_NET_IP_MAX;
     char c = '\0';
 
     if (msg.keys & KEY_ESC) {
         ui_state.edit_mode = false;
     } else if (msg.keys & KEY_ENTER) {
-        uint32_t ip;
-        uint32_t mask;
-        if (((len == 0) || netAddress_parse(buf, &ip, &mask))
-            && (settings_setData(&state.settings, SETTING_NET_IP,
-                                 (const uint8_t *)buf, len)
+        if (_ui_netIpValid(id, buf)
+            && (settings_setData(&state.settings, id, (const uint8_t *)buf,
+                                 len)
                 == 0))
             ui_state.edit_mode = false;
     } else if (msg.keys & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)) {
@@ -3391,7 +3406,7 @@ static void _ui_netIpKey(const kbd_msg_t msg)
     } else if (input_isNumberPressed(msg)) {
         c = '0' + input_getPressedNumber(msg);
     }
-    if ((c != '\0') && (len < SETTINGS_NET_IP_MAX)) {
+    if ((c != '\0') && (len < max)) {
         buf[len] = c;
         buf[len + 1] = '\0';
     }
@@ -3444,16 +3459,19 @@ static void _ui_usbNetKey(const kbd_msg_t msg)
 {
 #ifdef CONFIG_NET_SERVICES
     if (ui_state.edit_mode) {
-        if (ui_state.menu_selected == USB_NET_ITEM_OWN_IP)
-            _ui_netIpKey(msg);
-        else
+        if (ui_state.menu_selected == USB_NET_ITEM_PASSWORD)
             _ui_netPasswordKey(msg);
+        else
+            _ui_netIpKey(msg, _ui_usbNetSetting(ui_state.menu_selected));
         return;
     }
     if ((msg.keys & KEY_ENTER)
-        && (ui_state.menu_selected == USB_NET_ITEM_OWN_IP)) {
+        && ((ui_state.menu_selected == USB_NET_ITEM_OWN_IP)
+            || (ui_state.menu_selected == USB_NET_ITEM_DNS))) {
         sniprintf(ui_state.new_sms_text, sizeof(ui_state.new_sms_text), "%s",
-                  state.settings.netIp);
+                  (ui_state.menu_selected == USB_NET_ITEM_DNS) ?
+                      state.settings.netDns :
+                      state.settings.netIp);
         ui_state.edit_mode = true;
         return;
     }
