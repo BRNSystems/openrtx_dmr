@@ -20,7 +20,7 @@ Each digit can stand for something that is otherwise several menus away.
 | Kind | Target | What it does |
 |---|---|---|
 | `menu` | name of an entry of the main menu or of More tools: `Scope`, `Net control` | opens it |
-| `setting` | key of a setting with a number, as in settings.ini: `theme` | a page with this setting, changed by left and right |
+| `setting` | key of a setting with a number, as in settings.ini: `theme` | a page with this setting, changed by up and down |
 | `action` | name of an action of the F1 key: `Dual watch` | does it, on the main screen |
 | `script` | name of a script | starts it |
 | `profile` | name of a [settings profile](settings-profiles.md) | switches to it, without what it marks with `!` |

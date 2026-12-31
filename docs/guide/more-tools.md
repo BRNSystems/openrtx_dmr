@@ -329,3 +329,55 @@ nobody is quiet.
 The list
 survives switching off. It is `/nets/current.csv`; the old ones lie beside it,
 named by date and time in UTC, and open in a spreadsheet.
+
+## Profiles
+
+The settings of the radio under a name: "home", "hike", "net". Set the radio up as
+you want it, press `*` and type a name. Later choose the profile and press Enter:
+the radio first shows what would change.
+
+| Key | In the list | In the changes |
+|---|---|---|
+| Enter | show the changes | switch, but not the rows with `!` |
+| `#` | | switch those too |
+| `*` | save the present settings under a new name | |
+| 0 | overwrite this profile, it asks first | |
+| 9 | delete it, it asks first | |
+
+**`!` marks what could make the radio transmit by itself, lift a limit, or let
+others do more.** Nothing marked is ever switched by Enter, by a script or by a
+shortcut. Passwords, the PIN and calibration are never in a profile. The VFOs and
+the channel are not in it either.
+
+A profile is a text file, `/config/profiles/hike.ini`. Delete lines from it and it
+only switches what is left. See also `rtxctl.py profile`.
+
+## Shortcuts
+
+A digit can stand for a menu, a setting, an action of the F1 key, a script or a
+profile. Press it in the main menu, or **hold it on the main screen**.
+
+Choose the digit, Enter, the kind, then the target. In long lists `*` and `#` go
+ten rows. `#` in the list of kinds takes the shortcut away.
+
+A setting opens as a page of its own: Up and Down change it. As delivered no digit
+has a shortcut, and a digit without one does what it always did. **Settings >
+Shortcuts** limits them to the main menu or switches them off.
+
+## Zone places
+
+A zone can have a place on the map. When you come there the radio offers the zone.
+
+1. Go there, or set a fixed position. In **Zone places** choose the zone and press
+   Enter. It gets this place and a radius of 10 km.
+2. `*` and `#` change the radius, `9` takes the place away.
+3. Set **Settings > Zone by place** to Ask or Switch. It is Off as delivered.
+
+| Setting | What happens on coming into the area |
+|---|---|
+| Ask | "Zone Town? Enter goes there" on the main screen; Esc stays |
+| Switch | the radio goes to the first channel of the zone by itself, only from the memory screen and after 5 quiet seconds |
+
+It happens once for each arrival: a zone you choose by hand stays. Where areas
+overlap the smallest one counts. Your position is not transmitted by this. On the
+PC: `rtxctl.py zone-place set Town 48.1486 17.1077 20`.

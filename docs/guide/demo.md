@@ -155,7 +155,7 @@ Go to the entry named in [All features](features.md) for where it is.
 station: it has no antenna. To see a screen without a radio it is enough, see
 [For developers](developer.md).
 
-Of 198 features 79 can be shown alone, 108 with a second station, 11 have no demo.
+Of 204 features 83 can be shown alone, 110 with a second station, 11 have no demo.
 
 ### FM and tones
 
@@ -292,6 +292,7 @@ Of 198 features 79 can be shown alone, 108 with a second station, 11 have no dem
 | Sides A and B | Alone | MONI + `*`: two frequencies in turns |
 | Dual watch | Second | any FM radio on the other side |
 | Full watch | Second | `rtxctl scan list 1 1 2 3`, DW list 1, dual watch on; any FM radio on one of the channels |
+| Zone by position | Alone | set a fixed position, in Zone places press Enter on a zone, set Zone by place to Ask: on the main screen the question comes within 15 seconds |
 | Band scope | Alone | Menu > Scope, or `demo-tour`. Any transmitter shows as a peak |
 | Auto listen | Second | any FM radio within the scope |
 | Fox hunt | Alone | Menu > Fox hunt, or `demo-tour`; better with a hidden transmitter. The same as a game: Fox hunt in the browser |
@@ -331,6 +332,7 @@ Of 198 features 79 can be shown alone, 108 with a second station, 11 have no dem
 | [Demo](demo.md) | Alone | this page |
 | Scripts that transmit | Second | any FM radio hears `demo-send-tx` |
 | Command files | Alone | `rtxctl run scripts/demo/show.txt`: the PC leads the radio through frequencies and the scope, and takes a picture of the screen |
+| Settings profiles | Alone | More tools > Profiles, `*` saves one; change Brightness and VOX, then Enter on it: VOX is marked `!`, Enter leaves it alone |
 | Schedules | Alone | copy `/demo/schedule.txt`, change a time to the next minute |
 | Parrot | Second | any FM radio: hears its own over again. Switch it off after |
 | Text gateway | Second | own radio and a pager or a third radio |
@@ -404,6 +406,7 @@ Of 198 features 79 can be shown alone, 108 with a second station, 11 have no dem
 | MONI macros | Alone | MONI + 5 and MONI + 6 on the main screen |
 | F1 | Alone | press it on the main screen |
 | Other actions of F1 | Alone | choose another one, press F1 |
+| Digit shortcuts | Alone | `rtxctl shortcut set 1 menu Scope`, then hold `1` on the main screen |
 | Help on a setting | Alone | hold `#` on any setting |
 | Voice prompts, reading aloud | Alone | needs the voice files, `rtxctl voice`; then turn Voice on and walk through the menu |
 | Volume lock | Alone | switch it on and turn the knob |

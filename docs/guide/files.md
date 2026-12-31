@@ -19,6 +19,8 @@ channels, settings, messages, recordings, pictures.
 | `/config/channels.csv`, `contacts.csv`, `zones.csv` | the codeplug as tables |
 | `/config/README.txt` | explains the columns of these tables |
 | `/config/pace.txt`, `schedule.txt` | the PACE plan and the schedules, see [More tools](more-tools.md#pace-plan) |
+| `/config/profiles/` | [settings profiles](more-tools.md#profiles), a file for each |
+| `/config/shortcuts.txt`, `zone_places.csv` | the [digit shortcuts](more-tools.md#shortcuts) and the [places of the zones](more-tools.md#zone-places) |
 | `/config/hosts.txt`, `bookmarks.txt` | addresses and bookmarks, see [Networking](networking.md) |
 | `/config/terminal.txt`, `irc.txt` | what was typed last in Terminal and IRC |
 | `/cps` | the codeplug the radio uses. Do not edit |

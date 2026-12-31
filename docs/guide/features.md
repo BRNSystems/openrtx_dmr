@@ -197,6 +197,7 @@ More in [Scan, dual watch, scope, fox hunt](receive-tools.md).
 | Sides A and B | two channels, one at a time | MONI + `*`, `rtxctl dual` | **On the radio** |
 | Dual watch | looks at the other side | MONI + `#`, `rtxctl dual on` | **Tests only** |
 | Full watch | dual watch also on the channels of a scan list | Settings > Radio > Dual watch > DW list | **Tests only** |
+| Zone by position | suggests a zone, or goes to it, when you come to its place | More tools > Zone places, `rtxctl zone-place` | **Tests only** |
 | Band scope | signals around a frequency, waterfall | Menu > Scope, `rtxctl scope` | **On the radio** |
 | Auto listen | the scope stops at a signal | Settings > Scope & Fox > Auto listen | **Tests only** |
 | Fox hunt | beep and level while you search | Menu > Fox hunt, `rtxctl fox` | **Tests only** |
@@ -240,6 +241,7 @@ More in [Scripts](scripts.md) and [More tools](more-tools.md).
 | [Demo](demo.md) | scripts, web pages and samples for the flash | `rtxctl demo-install` | **Tests only** |
 | Scripts that transmit | with limits of time and band | Tools > Scripts > Settings > May transmit | **On the air**: SDR, FM, cut off at the limit |
 | Command files | commands run by the PC | `rtxctl run` | **Tests only** |
+| Settings profiles | all settings under a name, with a look at what changes | More tools > Profiles, `rtxctl profile` | **Tests only** |
 | Schedules | alarm, tunes to a net, only listens | More tools > Schedules | **On the radio** |
 | Parrot | repeats each over | More tools > Relay > Repeat voice | **On the air**: SDR, FM |
 | Text gateway | passes texts on in another mode | More tools > Relay > Repeat text | **On the air**: SDR, POCSAG to M17 and back |
@@ -326,6 +328,7 @@ More in [Screens and keys](screens-and-keys.md).
 | MONI macros | tone, mode, power, squelch without menus | MONI + key | **On the radio** |
 | F1 | opens Messages | F1 | **On the radio** |
 | Other actions of F1 | 20 to choose from | Settings > Accessibility | **Tests only** |
+| Digit shortcuts | a digit opens a menu or setting, runs a script | More tools > Shortcuts, `rtxctl shortcut` | **Tests only** |
 | Help on a setting | explains the entry | hold `#` | **On the radio** |
 | Voice prompts, reading aloud | English, files on the flash | Settings > Accessibility > Voice | **On the radio**: runs, nobody judged it |
 | Volume lock | the knob cannot change the volume | Settings > Accessibility | **Tests only** |
