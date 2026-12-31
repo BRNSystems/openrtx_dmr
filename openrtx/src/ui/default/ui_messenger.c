@@ -185,6 +185,8 @@ const char *_ui_msgTransportName(const uint8_t transport)
             return currentLanguage->msgModeHell;
         case SMS_TRANSPORT_DTMF:
             return currentLanguage->msgModeDtmf;
+        case SMS_TRANSPORT_SELCALL:
+            return "5-tone call"; // Not in the table either
         default:
             return currentLanguage->msgModePocsag;
     }

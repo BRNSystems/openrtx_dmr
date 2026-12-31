@@ -1711,7 +1711,8 @@ void _ui_drawSmsTransport(ui_state_t *ui_state)
 static bool _ui_smsKeyed(const uint8_t transport)
 {
     return (transport == SMS_TRANSPORT_CW) || (transport == SMS_TRANSPORT_HELL)
-        || (transport == SMS_TRANSPORT_DTMF);
+        || (transport == SMS_TRANSPORT_DTMF)
+        || (transport == SMS_TRANSPORT_SELCALL);
 }
 
 static int _ui_getSmsComposeItem(char *buf, uint8_t max_len, uint8_t index)

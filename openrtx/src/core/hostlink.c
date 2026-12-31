@@ -47,6 +47,7 @@
 #include "core/rssi.h"
 #include "core/scan.h"
 #include "interfaces/cps_io.h"
+#include "core/selcall.h"
 #include "core/state.h"
 #include "core/threads.h"
 #include "core/ui.h"
@@ -1322,7 +1323,7 @@ static int cmdAudio(const uint8_t *arg, const size_t len)
 
 #ifdef CONFIG_CW
 /*
- * CW, Hellschreiber or DTMF: the CW mode sends the text, as for the messenger,
+ * CW, Hellschreiber, DTMF or 5-tone: the CW mode sends the text, as for the messenger,
  * leaving its own message as it is; then the UI returns to the mode in use.
  */
 static int sendKeyed(const uint8_t transport, const uint8_t *text,
@@ -1335,6 +1336,12 @@ static int sendKeyed(const uint8_t transport, const uint8_t *text,
     if (transport == SMS_TRANSPORT_DTMF) {
         request = SMS_TX_REQUEST_DTMF;
         if (dtmf_valid((const char *)text, len) == false)
+            return -EINVAL;
+    }
+    if (transport == SMS_TRANSPORT_SELCALL) {
+        request = SMS_TX_REQUEST_SELCALL;
+        if ((selcall_valid((const char *)text, len) == false)
+            || (state.settings.selcallStd == SELCALL_OFF))
             return -EINVAL;
     }
 
@@ -1493,6 +1500,7 @@ static int sendSms(const uint8_t *arg, const size_t len)
         case SMS_TRANSPORT_CW:
         case SMS_TRANSPORT_HELL:
         case SMS_TRANSPORT_DTMF:
+        case SMS_TRANSPORT_SELCALL:
             return sendKeyed(arg[0], text, textLen);
 #endif
 #ifdef CONFIG_M17

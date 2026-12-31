@@ -506,6 +506,14 @@ static int encodeDtmf(const char *args, const size_t argc,
     return addText(r, args);
 }
 
+static int encodeSelcall(const char *args, const size_t argc,
+                         struct scriptRequest *r)
+{
+    (void)argc;
+    addTransport(r, SMS_TRANSPORT_SELCALL, 0);
+    return addText(r, args);
+}
+
 static int encodePtt(const char *args, const size_t argc,
                      struct scriptRequest *r)
 {
@@ -619,6 +627,7 @@ static const struct {
     { "cw", encodeCw, HOSTLINK_CMD_SEND_SMS, 1, 1 },
     { "hell", encodeHell, HOSTLINK_CMD_SEND_SMS, 1, 1 },
     { "dtmf", encodeDtmf, HOSTLINK_CMD_SEND_SMS, 1, 1 },
+    { "selcall", encodeSelcall, HOSTLINK_CMD_SEND_SMS, 1, 1 },
     { "ptt", encodePtt, HOSTLINK_CMD_PTT, 1, 1 },
     { "sstv-send", encodeSstvSend, HOSTLINK_CMD_SSTV, 1, 1 },
     { "xfer-send", encodeXferSend, HOSTLINK_CMD_XFER, 2, 2 },

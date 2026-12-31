@@ -83,6 +83,15 @@ bool OpMode_CW::startTx(const TxJob txJob, const char *text)
         return startAudioTx();
     }
 
+    if (job == TxJob::SELCALL) {
+        if (!selcall_valid(text, textLength)
+            || !selcall_startCall(&selcall, state.settings.selcallStd, text,
+                                  TX_SAMPLE_RATE))
+            return false;
+        carrierTx = false;
+        return startAudioTx();
+    }
+
     const size_t capacity = CW_MAX_TEXT_LENGTH * 13U;
     pulses = std::make_unique<struct ook_pulse[]>(capacity);
     if (!cw_encode(text, textLength, state.settings.cw_wpm, pulses.get(),
@@ -167,6 +176,8 @@ void OpMode_CW::updateTx(rtxStatus_t *const status)
         generated = hell_render(&hell, idleBuffer, TX_BLOCK_SAMPLES);
     else if (job == TxJob::DTMF)
         generated = dtmf_render(&dtmf, idleBuffer, TX_BLOCK_SAMPLES);
+    else if (job == TxJob::SELCALL)
+        generated = selcall_render(&selcall, idleBuffer, TX_BLOCK_SAMPLES);
     else
         generated = renderCw(idleBuffer);
 
@@ -329,16 +340,19 @@ void OpMode_CW::update(rtxStatus_t *const status, const bool newCfg)
         status->opStatus = RX;
     }
 
-    // The messenger sends the message as CW, Hellschreiber or DTMF
+    // The messenger sends the message as CW, Hellschreiber, DTMF or 5-tone
     TxJob requestedJob = TxJob::CW;
     if (status->smsTxRequest == SMS_TX_REQUEST_HELL)
         requestedJob = TxJob::HELL;
     else if (status->smsTxRequest == SMS_TX_REQUEST_DTMF)
         requestedJob = TxJob::DTMF;
+    else if (status->smsTxRequest == SMS_TX_REQUEST_SELCALL)
+        requestedJob = TxJob::SELCALL;
 
     const bool sendRequested = (status->smsTxRequest == SMS_TX_REQUEST_CW)
                             || (status->smsTxRequest == SMS_TX_REQUEST_HELL)
-                            || (status->smsTxRequest == SMS_TX_REQUEST_DTMF);
+                            || (status->smsTxRequest == SMS_TX_REQUEST_DTMF)
+                            || (status->smsTxRequest == SMS_TX_REQUEST_SELCALL);
     if (sendRequested)
         status->smsTxRequest = SMS_TX_REQUEST_NONE;
 
