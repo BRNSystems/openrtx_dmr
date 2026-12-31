@@ -10,6 +10,7 @@
 
 #include "core/hostlink.h"
 #include "core/hostlink_log.h"
+#include "core/hostlink_net.h"
 #include "core/hostlink_recorder.h"
 #include "core/hostlink_scan.h"
 #include "core/hostlink_xfer.h"
@@ -54,6 +55,10 @@ TEST_CASE("Host link over UDP: not the secrets nor the flash", "[net_guard]")
            HOSTLINK_CMD_NVM_ERASE, HOSTLINK_CMD_FS_FORMAT,
            HOSTLINK_CMD_NET })
         REQUIRE_FALSE(hostlink(cmd));
+    // All but the list of addresses makes the radio call others
+    for (uint8_t op = HOSTLINK_NET_OPEN; op <= HOSTLINK_NET_ADDRESSES; op++)
+        REQUIRE(netGuard_hostlink(HOSTLINK_CMD_NET, &op, 1)
+                == (op == HOSTLINK_NET_ADDRESSES));
     REQUIRE(hostlink(HOSTLINK_CMD_NVM_INFO));
     REQUIRE(hostlink(HOSTLINK_CMD_STATUS));
 

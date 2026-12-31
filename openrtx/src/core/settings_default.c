@@ -333,6 +333,8 @@ const settings_t default_settings =
     .netWay = NET_WAY_AIR,                 // Browser and terminal by radio
     .netShell = NET_SHELL_OFF,             // No command line
     .netChat = 0,                          // No chat room
+    .netAirUsb = NET_AIR_USB_PC,           // The PC has the DMR ID
+    .netAirId = 0,                         // No second one
 #endif
     .scheduleAlert = SCHEDULE_ALERT_BEEP, // Nothing without the file
     .scheduleTune = 0,                  // The radio stays where it is

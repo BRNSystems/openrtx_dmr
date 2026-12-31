@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "core/net_address.h"
+#include "core/net_air.h"
 #include "core/net_hostlink.h"
 #include "core/net_services.h"
 #include "core/net_socket.h"
@@ -194,12 +195,16 @@ size_t netbridge_fromPc(const uint8_t *frame, const size_t len, uint8_t *out)
                 || (result.fromPc == false))
                 return 0;
             const size_t segment =
-                netServices_tcp(result.srcIp, result.data, result.len, br->now,
-                                out + NETCARD_TCP_OFFSET);
+                netServices_tcp(NET_LINK_USB, result.srcIp, result.data,
+                                result.len, br->now, out + NETCARD_TCP_OFFSET);
             return netcard_tcp(&br->net, out, result.srcIp, segment);
         }
 
         case NETCARD_SEND:
+            // The radio cannot hear itself: that one is reached at the cable
+            if (netAir_isSecond(result.dst))
+                return netcard_refuse(&br->net, result.data, result.len,
+                                      NETCARD_HOST_UNREACHABLE, out);
             if (mayTransmit() == false)
                 return netcard_refuse(&br->net, result.data, result.len,
                                       NETCARD_PROHIBITED, out);
@@ -311,8 +316,8 @@ static size_t hostlinkOutput(uint8_t *out)
 static size_t tcpOutput(uint8_t *out)
 {
     uint32_t dstIp = 0;
-    const size_t len = netServices_poll(br->now, out + NETCARD_TCP_OFFSET,
-                                        &dstIp);
+    const size_t len = netServices_poll(NET_LINK_USB, br->now,
+                                        out + NETCARD_TCP_OFFSET, &dstIp);
 
     return netcard_tcp(&br->net, out, dstIp, len);
 }

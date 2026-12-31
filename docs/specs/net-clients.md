@@ -140,7 +140,8 @@ needs `net_password`.
 password: a line of one goes to all others, with the name typed first. The
 radio's user takes part in the terminal, as "(radio)". By radio only with
 Answer on (`net_air`), and then the radio transmits each line to each station
-there. 3 at a time (`TCP_CONNS`), together with the pages. Who does not read
+there. The cable and the air are one room, 3 at a time on each (`TCP_CONNS`),
+together with the pages. Who does not read
 loses lines. Names have letters, digits, `-`, `_` and `/`, so nobody can be
 "(radio)". Nothing is stored.
 

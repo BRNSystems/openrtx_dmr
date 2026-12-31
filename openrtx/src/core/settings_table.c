@@ -511,6 +511,8 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_NET_CHAT] = FLAG("net_chat"),
     [SETTING_SCHEDULE_ALERT] = NUM("schedule_alert", 0, SCHEDULE_ALERT_NUM - 1),
     [SETTING_SCHEDULE_TUNE] = FLAG("schedule_tune"),
+    [SETTING_NET_AIR_USB] = NUM("net_air_usb", 0, NET_AIR_USB_NUM - 1),
+    [SETTING_NET_AIR_ID] = UNUM("net_air_id", DMR_ID_MAX),
 };
 // clang-format on
 
@@ -1034,6 +1036,10 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->netShell;
         case SETTING_NET_CHAT:
             return s->netChat;
+        case SETTING_NET_AIR_USB:
+            return s->netAirUsb;
+        case SETTING_NET_AIR_ID:
+            return s->netAirId;
         case SETTING_SAT_DOPPLER:
             return s->satDoppler;
         case SETTING_SAT_MIN_ELEVATION:
@@ -1787,6 +1793,12 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_NET_CHAT:
             s->netChat = v;
+            break;
+        case SETTING_NET_AIR_USB:
+            s->netAirUsb = v;
+            break;
+        case SETTING_NET_AIR_ID:
+            s->netAirId = v;
             break;
         case SETTING_SAT_DOPPLER:
             s->satDoppler = v;

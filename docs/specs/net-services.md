@@ -164,11 +164,14 @@ transmits by itself**, also with nobody near it.
 | Contacts only | `net_air_contacts` | answer only private contacts |
 | Longest answer | `net_air_time` | 5 s to 3 min, default 10 s |
 | Share of time | `net_air_share` | 1 to 50 % of five minutes, default 10 % |
+| While PC is on | `net_air_usb` | who answers while USB Network is on, [spec](net-addresses.md) |
+| Second ID | `net_air_id` | another ID for the services, 0 for none |
 
 It needs no screen. It starts and ends with the settings and the mode: a DMR
 or M17 channel, a DMR ID, no receive-only channel, TX not disabled. While USB
-Network is on, the ID belongs to the PC and the radio is silent. Another
-channel or mode ends all connections.
+Network is on, the ID belongs to the PC and the radio is silent, unless [another
+choice](net-addresses.md) is made. Another channel or mode ends all
+connections.
 
 **What is answered.** Packets to the own ID, from a single radio whose ID is
 the one in the source address, whole and with right checksums. Never a
@@ -338,6 +341,7 @@ RFC 9293 with the host requirements of RFC 1122, passive open only.
 | `core/net_air.h` | the services by radio: packets, limits, start and end |
 | `core/net_hostlink.h` | the host link over UDP, for the cable or the radio |
 | `core/net_address.h` | addresses at the cable |
+| `core/net_overview.h` | the list of all addresses |
 | `core/net_auth.h`, `sha256.h` | session of the host link, limit of guesses |
 
 ## Threads and memory
@@ -348,7 +352,7 @@ are its business already. By radio it runs TCP too, and the rtx thread only
 puts a packet into memory or takes one out. Nothing is allocated unless
 `net_services` is on and USB Network is shown, or `net_air` is on in a mode
 that carries data. If there is too little memory, less than 12 KB free by
-radio, the services stay off and the mode works on.
+radio (8 KB while USB Network is on), the services stay off and the mode works on.
 
 On `openrtx_mduv3x0p`, against the branch this one started from (710 824
 bytes of flash, 3 344 of data):

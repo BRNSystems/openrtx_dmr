@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 303 settings in use.
+There are 305 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -505,7 +505,7 @@ says, in the file, or with `rtxctl.py config set`.
 | USB Network > Services | `net_services` | storage | 0 = Off<br>1 = Page<br>2 = Page, test | 0 = Off | What the radio itself answers on USB Network: nothing, the page of the radio, or also the test services. By radio: see Answer by radio. |
 | USB Network > Page may change | `net_change` | storage | 0 = Off<br>1 = On | 0 = Off | Let the page of the radio change the frequency, the mode and some settings, and keep messages. It needs the password and never transmits. |
 | USB Network > Password | `net_password` | storage | text, up to 20 characters | empty | Password for the radio on USB Network, 6 to 20 characters. Without one the network only reads the status. Kept here as text, like the PIN: do not use one that is used elsewhere. |
-| USB Network > By radio > Answer | `net_air` | storage | 0 = Off<br>1 = On | 0 = Off | The services also answer other stations over DMR and M17 data. The radio then TRANSMITS BY ITSELF, also with nobody near it, whenever a station asks its DMR ID. USB Network need not be open; while it is, the PC has the ID. |
+| USB Network > By radio > Answer | `net_air` | storage | 0 = Off<br>1 = On | 0 = Off | The services also answer other stations over DMR and M17 data. The radio then TRANSMITS BY ITSELF, also with nobody near it, whenever a station asks its DMR ID. USB Network need not be open; while it is, see While PC is on. |
 | USB Network > By radio > Changes | `net_air_change` | storage | 0 = Off<br>1 = On | 0 = Off | Take forms of the web page by radio too. Page may change has to be on as well. Everyone hears what is sent. |
 | USB Network > By radio > Host link | `net_air_hostlink` | storage | 0 = Off<br>1 = On | 0 = Off | Let who knows the password read the radio with rtxctl by radio, and change its channel. It never transmits, starts the bootloader or writes the flash. |
 | USB Network > By radio > Refusals | `net_air_errors` | storage | 0 = Off<br>1 = On | 0 = Off | Also answer by radio that a port is closed. Off: silence. |
@@ -535,6 +535,8 @@ says, in the file, or with `rtxctl.py config set`.
 | USB Network > Name search | `net_dns` | storage | text, up to 15 characters | empty | IP address of who finds the address of a name for the radio, like 9.9.9.9. Empty: the PC is asked. By radio it is a station, as a DMR ID or an address; without one only addresses are used by radio. |
 | USB Network > Command line | `net_shell` | storage | 0 = Off<br>1 = Safe<br>2 = Password | 0 = Off | Take commands as text from the network, on port 23. It needs the password. Safe: the password itself is never sent. Password: it may also be sent as text, and EVERYONE WHO LISTENS CAN READ IT. By radio it only reads, and only with Answer on. |
 | USB Network > Group messages | `net_chat` | storage | 0 = Off<br>1 = On | 0 = Off | Port 87 takes lines of text from everyone on the network and sends each to all the others. By radio only with Answer on: then the radio TRANSMITS BY ITSELF what others write. |
+| USB Network > By radio > While PC is on | `net_air_usb` | storage | 0 = PC<br>1 = Services<br>2 = Second ID | 0 = PC | Who answers other stations while USB Network is open. PC: the PC alone. Services: the radio on the ports of its services, the PC on all others. Second ID: the radio has a DMR ID of its own for this, also without the PC. Only with Answer on. |
+| USB Network > By radio > Second ID | `net_air_id` | storage | 0 to 16777215 | 0 | Another DMR ID, which only the network services of the radio use. Never use the ID of another station. 0: none. |
 
 ## Unused
 

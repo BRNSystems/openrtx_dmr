@@ -416,6 +416,8 @@ enum settingId {
     SETTING_NET_CHAT,
     SETTING_SCHEDULE_ALERT,
     SETTING_SCHEDULE_TUNE,
+    SETTING_NET_AIR_USB,
+    SETTING_NET_AIR_ID,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

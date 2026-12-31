@@ -24,12 +24,13 @@ extern "C" {
  */
 
 /**
- * The network the services are on: one at a time.
+ * The networks the services are on, each with connections of its own. Bits:
+ * both can be there at once.
  */
 enum netLink {
     NET_LINK_NONE = 0,
-    NET_LINK_USB, ///< The cable, at 12.255.255.1.
-    NET_LINK_AIR, ///< Packets by radio, at the address of the own DMR ID.
+    NET_LINK_USB = 1, ///< The cable, at 12.255.255.1.
+    NET_LINK_AIR = 2, ///< Packets by radio, at the address of netAir_id().
 };
 
 #define NET_SERVICES_UDP_MAX 472 ///< Longest UDP answer.
@@ -62,6 +63,17 @@ int netServices_udp(const uint8_t link, const uint16_t srcPort,
                     uint8_t *out);
 
 /**
+ * Whether something listens, with the settings as they are.
+ *
+ * @param link: enum netLink.
+ * @param tcp: a port of TCP, else of UDP.
+ * @param port: the port.
+ * @return true if it is on for this link.
+ */
+bool netServices_serves(const uint8_t link, const bool tcp,
+                        const uint16_t port);
+
+/**
  * Read the user's list of stations into core/net_address.h. No file is no
  * list.
  */
@@ -71,6 +83,7 @@ void netServices_readHosts(void);
  * Link thread: a TCP segment to the radio's own address, from a single
  * station.
  *
+ * @param link: enum netLink.
  * @param srcIp: the sender.
  * @param seg: the segment.
  * @param len: its length.
@@ -78,37 +91,41 @@ void netServices_readHosts(void);
  * @param out: TCP_SEGMENT_MAX bytes for a segment to send back.
  * @return its bytes, 0 for none.
  */
-size_t netServices_tcp(const uint32_t srcIp, const uint8_t *seg,
-                       const size_t len, const uint32_t now, uint8_t *out);
+size_t netServices_tcp(const uint8_t link, const uint32_t srcIp,
+                       const uint8_t *seg, const size_t len, const uint32_t now,
+                       uint8_t *out);
 
 /**
  * Link thread: the next TCP segment to send; to be called until there is
  * none, every few ms.
  *
+ * @param link: enum netLink.
  * @param now: tick, ms.
  * @param out: TCP_SEGMENT_MAX bytes for the segment.
  * @param dstIp: set to where it goes.
  * @return bytes of the segment, 0 for none.
  */
-size_t netServices_poll(const uint32_t now, uint8_t *out, uint32_t *dstIp);
+size_t netServices_poll(const uint8_t link, const uint32_t now, uint8_t *out,
+                        uint32_t *dstIp);
 
 /**
  * Host link thread: get or free the memory, and let the services that need
- * files and commands go on by a step. To be called every few ms. Another
- * link, or another address on it, ends all connections.
+ * files and commands go on by a step. To be called every few ms. The end of a
+ * link, or another address on it, ends its connections.
  *
- * @param link: enum netLink.
+ * @param links: all that are there, bits of enum netLink.
  * @param now: tick, ms.
  * @return true if there is more to do at once.
  */
-bool netServices_run(const uint8_t link, const uint32_t now);
+bool netServices_run(const uint8_t links, const uint32_t now);
 
 /**
  * Host link thread: the network stood still, as tcp_pause().
  *
+ * @param link: enum netLink.
  * @param ms: how long.
  */
-void netServices_pause(const uint32_t ms);
+void netServices_pause(const uint8_t link, const uint32_t ms);
 
 #ifdef __cplusplus
 }

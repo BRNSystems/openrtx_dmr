@@ -9,6 +9,7 @@
 #include "core/fs.h"
 #include "core/http_server.h"
 #include "core/net_address.h"
+#include "core/net_air.h"
 #include "core/net_talk.h"
 #include "core/netcard.h"
 #include "core/settings.h"
@@ -70,12 +71,11 @@ struct netServer {
     struct httpServer http;
     struct netTalks talks;
     uint32_t line[TCP_CONNS]; ///< Lines of chargen sent.
-    uint8_t link; ///< enum netLink.
 };
 
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t rngMutex = PTHREAD_MUTEX_INITIALIZER;
-static struct netServer *ns; ///< Under the mutex.
+static struct netServer *servers[2]; ///< Cable, radio. Under the mutex.
 
 uint32_t netServices_random(void)
 {
@@ -195,12 +195,27 @@ static const struct netService *findService(const uint8_t link, const uint16_t p
     return NULL;
 }
 
-/*
- * Under the mutex, from tcp_input().
- */
-static uint8_t tcpService(const uint16_t port)
+bool netServices_serves(const uint8_t link, const bool tcp, const uint16_t port)
 {
-    const struct netService *service = findService(ns->link, port);
+    const struct netService *service = findService(link, port);
+
+    return (service != NULL)
+        && (tcp ? (service->tcp != TCP_REFUSE) : (service->udp != NULL));
+}
+
+/*
+ * From tcp_input().
+ */
+static uint8_t cableService(const uint16_t port)
+{
+    const struct netService *service = findService(NET_LINK_USB, port);
+
+    return (service != NULL) ? service->tcp : TCP_REFUSE;
+}
+
+static uint8_t airService(const uint16_t port)
+{
+    const struct netService *service = findService(NET_LINK_AIR, port);
 
     return (service != NULL) ? service->tcp : TCP_REFUSE;
 }
@@ -221,29 +236,44 @@ int netServices_udp(const uint8_t link, const uint16_t srcPort,
     return service->udp(data, len, out);
 }
 
-size_t netServices_tcp(const uint32_t srcIp, const uint8_t *seg,
-                       const size_t len, const uint32_t now, uint8_t *out)
+static struct netServer **serverOf(const uint8_t link)
+{
+    return &servers[(link == NET_LINK_AIR) ? 1 : 0];
+}
+
+static uint32_t linkIp(const uint8_t link)
+{
+    return (link == NET_LINK_AIR) ? NETCARD_IP(netAir_id()) :
+                                    netAddress_radio();
+}
+
+size_t netServices_tcp(const uint8_t link, const uint32_t srcIp,
+                       const uint8_t *seg, const size_t len, const uint32_t now,
+                       uint8_t *out)
 {
     size_t answer;
 
     pthread_mutex_lock(&mutex);
+    struct netServer *ns = *serverOf(link);
     if (ns != NULL)
         answer = tcp_input(&ns->tcp, srcIp, seg, len, now, out);
     else
-        answer = tcp_refuse(netAddress_radio(), srcIp, seg, len, out);
+        answer = tcp_refuse(linkIp(link), srcIp, seg, len, out);
     pthread_mutex_unlock(&mutex);
 
     return answer;
 }
 
-size_t netServices_poll(const uint32_t now, uint8_t *out, uint32_t *dstIp)
+size_t netServices_poll(const uint8_t link, const uint32_t now, uint8_t *out,
+                        uint32_t *dstIp)
 {
     size_t len = 0;
 
-    if (ns == NULL)
+    if (*serverOf(link) == NULL)
         return 0;
 
     pthread_mutex_lock(&mutex);
+    struct netServer *ns = *serverOf(link);
     if (ns != NULL)
         len = tcp_poll(&ns->tcp, now, out, dstIp);
     pthread_mutex_unlock(&mutex);
@@ -251,8 +281,10 @@ size_t netServices_poll(const uint32_t now, uint8_t *out, uint32_t *dstIp)
     return len;
 }
 
-void netServices_pause(const uint32_t ms)
+void netServices_pause(const uint8_t link, const uint32_t ms)
 {
+    struct netServer *ns = *serverOf(link);
+
     if (ns == NULL)
         return;
 
@@ -278,24 +310,33 @@ void netServices_readHosts(void)
     fs_close(file);
 }
 
-static uint32_t linkIp(const uint8_t link)
+/*
+ * The chat room is one for both networks.
+ */
+static void joinRooms(void)
 {
-    return (link == NET_LINK_AIR) ? NETCARD_IP(state.settings.dmr_id) :
-                                    netAddress_radio();
+    struct netServer *cable = servers[0];
+    struct netServer *air = servers[1];
+
+    if (cable != NULL)
+        cable->talks.other = (air != NULL) ? &air->talks : NULL;
+    if (air != NULL)
+        air->talks.other = (cable != NULL) ? &cable->talks : NULL;
 }
 
-static void release(void)
+static void release(const uint8_t link)
 {
-    struct netServer *old = ns;
+    struct netServer *old = *serverOf(link);
 
     pthread_mutex_lock(&mutex);
-    ns = NULL;
+    *serverOf(link) = NULL;
     pthread_mutex_unlock(&mutex);
 
     for (size_t i = 0; i < TCP_CONNS; i++) {
         httpServer_drop(&old->http, i);
         netTalk_drop(&old->talks, i);
     }
+    joinRooms();
     free(old);
 }
 
@@ -307,15 +348,16 @@ static void start(const uint8_t link)
     if (fresh == NULL)
         return;
 
-    fresh->link = link;
     fresh->talks.air = air;
-    tcp_init(&fresh->tcp, linkIp(link), netServices_random, tcpService,
-             air ? &tcp_air : &tcp_cable, fresh->conns, TCP_CONNS);
+    tcp_init(&fresh->tcp, linkIp(link), netServices_random,
+             air ? airService : cableService, air ? &tcp_air : &tcp_cable,
+             fresh->conns, TCP_CONNS);
     httpServer_init(&fresh->http, netServices_random, linkIp(link), air);
 
     pthread_mutex_lock(&mutex);
-    ns = fresh;
+    *serverOf(link) = fresh;
     pthread_mutex_unlock(&mutex);
+    joinRooms();
 }
 
 /*
@@ -363,16 +405,20 @@ static bool runSmall(struct tcpConn *c, uint32_t *line)
     return true;
 }
 
-bool netServices_run(const uint8_t link, const uint32_t now)
+/*
+ * A step of the services on one link.
+ */
+static bool runLink(const uint8_t link, const bool isThere, const uint32_t now)
 {
-    const bool wanted = (link != NET_LINK_NONE) && netServices_isOn();
+    const bool wanted = isThere && netServices_isOn();
+    struct netServer *ns = *serverOf(link);
     bool more = false;
 
-    if ((ns != NULL)
-        && (!wanted || (ns->link != link) || (ns->tcp.ip != linkIp(link))))
-        release();
-    if ((ns == NULL) && wanted)
+    if ((ns != NULL) && (!wanted || (ns->tcp.ip != linkIp(link))))
+        release(link);
+    if (wanted && (*serverOf(link) == NULL))
         start(link);
+    ns = *serverOf(link);
     if (ns == NULL)
         return false;
 
@@ -401,4 +447,12 @@ bool netServices_run(const uint8_t link, const uint32_t now)
     netTalk_runRoom(&ns->talks, now);
 
     return more;
+}
+
+bool netServices_run(const uint8_t links, const uint32_t now)
+{
+    const bool cable = runLink(NET_LINK_USB, (links & NET_LINK_USB) != 0, now);
+    const bool air = runLink(NET_LINK_AIR, (links & NET_LINK_AIR) != 0, now);
+
+    return cable || air;
 }

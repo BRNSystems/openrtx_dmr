@@ -9,6 +9,7 @@
 #include "core/hostlink.h"
 #include "core/hostlink_config.h"
 #include "core/hostlink_log.h"
+#include "core/hostlink_net.h"
 #include "core/hostlink_scan.h"
 #include "core/hostlink_xfer.h"
 #include "core/script_guard.h"
@@ -110,9 +111,10 @@ bool netGuard_hostlink(const uint8_t cmd, const uint8_t *arg, const size_t len)
         case HOSTLINK_CMD_NVM_ERASE:
         case HOSTLINK_CMD_NVM_WRITE:
         case HOSTLINK_CMD_FS_FORMAT:
-        // A stranger must not make the radio call others
-        case HOSTLINK_CMD_NET:
             return false;
+        case HOSTLINK_CMD_NET:
+            // A stranger must not make the radio call others
+            return (len > 0) && (arg[0] == HOSTLINK_NET_ADDRESSES);
         case HOSTLINK_CMD_FS_LIST:
             return argPathOk(arg, len, FS_LIST_PATH);
         case HOSTLINK_CMD_FS_READ:

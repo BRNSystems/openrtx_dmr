@@ -49,8 +49,8 @@ eight branches.
   buffers (2.7 KB) are in use all the time and stay static. M17 takes 1 KB of
   heap for its two filters.
 - Thread stacks: the deepest path of `scripts/stack_depth.py`, with the calls
-  by pointer added, and a quarter of that in reserve. The host link (3820 of
-  4096 B) and the recorder (2636 of 3072 B) have less: do not make them
-  smaller.
+  by pointer added, and a quarter of that in reserve. The recorder (2636 of
+  3072 B) has less, and the host link (3820 of 4608 B) and the UI (3916 of
+  4608 B) nearly so: do not make them smaller.
 - DMR has the least heap of the modes measured: what works beside every mode
   has about 25 KB, in one piece less.

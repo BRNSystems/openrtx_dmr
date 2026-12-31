@@ -36,6 +36,8 @@
 #define ERROR_INTERVAL_MS 5000 ///< Between two refusals.
 #define KNOWN_MS 60000         ///< How long a look at the contacts holds.
 #define FREE_HEAP_MIN 12288    ///< Needed to start: most stays for the mode.
+#define FREE_HEAP_SHARED 8192  ///< As that, once USB Network has its memory.
+#define PORT_CLIENTS 1024      ///< Clients ask from here on, RFC 6335.
 #define STATION_MAX 0xFFFFFF
 
 #define ICMP_HEADER 8
@@ -145,15 +147,86 @@ bool netAir_claim(const uint32_t now)
 }
 
 /*
+ * Whose packets they are
+ */
+
+uint32_t netAir_id(void)
+{
+    const uint32_t own = state.settings.dmr_id;
+    const uint32_t second = state.settings.netAirId;
+
+    if ((state.settings.netAirUsb != NET_AIR_USB_SECOND) || (own == 0)
+        || (second == 0) || (second > NETCARD_ID_MAX))
+        return own;
+
+    return second;
+}
+
+bool netAir_isSecond(const uint32_t id)
+{
+    return (id == netAir_id()) && (id != state.settings.dmr_id);
+}
+
+/*
+ * The services of core/net_services.h; without them only the remote status.
+ */
+static bool servicesOn(void)
+{
+    return (state.settings.netAir != 0) && netServices_isOn();
+}
+
+/*
+ * Whether the services by radio go on while USB Network is open.
+ */
+static bool isShared(void)
+{
+    return (state.settings.netAirUsb == NET_AIR_USB_SERVICES)
+        || (netAir_id() != state.settings.dmr_id);
+}
+
+/*
+ * With NET_AIR_USB_SERVICES and USB Network open: whether a packet to the own
+ * ID is for a service of the radio. Everything else is the PC's.
+ */
+static bool isForService(const struct dmrDataPacket *pkt, const uint32_t ownId)
+{
+    const uint8_t *ip = pkt->data;
+    const uint8_t *payload = ip + IP_PACKET_HEADER;
+    const size_t len = ipPacket_length(pkt, ownId);
+
+    if ((state.settings.netAirUsb != NET_AIR_USB_SERVICES)
+        || (len < (IP_PACKET_HEADER + IP_PACKET_UDP_HEADER)))
+        return false;
+
+    const uint16_t port = getBe16(payload + 2);
+    if (ip[IP_PACKET_PROTO] == IP_PROTO_TCP)
+        return servicesOn() && netServices_serves(NET_LINK_AIR, true, port);
+    // A server that answers the PC, as NTP from port 123 to 123
+    if ((ip[IP_PACKET_PROTO] != IP_PROTO_UDP)
+        || (getBe16(payload) < PORT_CLIENTS))
+        return false;
+    if (port == REMOTE_STATUS_PORT)
+        return state.settings.remoteStatus != REMOTE_STATUS_OFF;
+
+    return servicesOn() && netServices_serves(NET_LINK_AIR, false, port);
+}
+
+/*
  * rtx thread
  */
 
-void netAir_rx(const struct dmrDataPacket *pkt, const uint32_t ownId)
+bool netAir_rx(const struct dmrDataPacket *pkt, const uint32_t ownId)
 {
-    if ((air == NULL) || pkt->group || (pkt->dst != ownId)
-        || (pkt->src == ownId) || (pkt->src == 0) || (pkt->sap != DMR_SAP_IP)
+    const bool toSecond = netAir_isSecond(pkt->dst);
+
+    if (pkt->group || ((pkt->dst != ownId) && !toSecond))
+        return false;
+    if ((air == NULL) || (pkt->src == ownId) || netAir_isSecond(pkt->src)
+        || (pkt->src == 0) || (pkt->sap != DMR_SAP_IP)
         || (pkt->len > DMR_DATA_MTU))
-        return;
+        return toSecond;
+    if (!toSecond && netbridge_active() && !isForService(pkt, ownId))
+        return false;
 
     pthread_mutex_lock(&mutex);
     if ((air != NULL) && (air->rxCount < RX_PACKETS)) {
@@ -166,6 +239,8 @@ void netAir_rx(const struct dmrDataPacket *pkt, const uint32_t ownId)
         air->rxCount++;
     }
     pthread_mutex_unlock(&mutex);
+
+    return true;
 }
 
 bool netAir_waiting(void)
@@ -206,14 +281,6 @@ bool netAir_takeTx(struct dmrDataPacket *pkt, const uint32_t now)
  */
 
 /*
- * The services of core/net_services.h; without them only the remote status.
- */
-static bool servicesOn(void)
-{
-    return (state.settings.netAir != 0) && netServices_isOn();
-}
-
-/*
  * Whether anything answers other stations.
  */
 static bool answers(void)
@@ -229,9 +296,9 @@ static bool isWanted(void)
     const bool own = netSocket_uses(NET_LINK_AIR)
                   || ((air != NULL) && air->own && (air->tx != TX_FREE));
 
-    return (answers() || own)
-        && (netbridge_active() == false) && rtx_carriesIp(state.channel.mode)
-        && (id != 0) && (id <= STATION_MAX);
+    return (answers() || own) && ((netbridge_active() == false) || isShared())
+        && rtx_carriesIp(state.channel.mode) && (id != 0)
+        && (id <= STATION_MAX);
 }
 
 static void release(void)
@@ -247,10 +314,11 @@ static void release(void)
 
 static void start(void)
 {
+    const size_t needed = netbridge_active() ? FREE_HEAP_SHARED : FREE_HEAP_MIN;
     struct netAir *fresh = NULL;
 
     // 0 on a computer, where nobody counts
-    if ((getHeapSize() == 0) || (getCurrentFreeHeap() >= FREE_HEAP_MIN))
+    if ((getHeapSize() == 0) || (getCurrentFreeHeap() >= needed))
         fresh = (struct netAir *)calloc(1, sizeof(*fresh));
     if (fresh == NULL) {
         netSocket_linkDown(NET_LINK_AIR, -ENOMEM);
@@ -314,6 +382,14 @@ static bool isKnown(const uint32_t id, const uint32_t now)
 }
 
 /*
+ * The DMR ID the packet in out comes from.
+ */
+static uint32_t sender(void)
+{
+    return air->own ? state.settings.dmr_id : netAir_id();
+}
+
+/*
  * Let the packet in out wait for the channel.
  */
 static void queueOut(const uint32_t now)
@@ -335,7 +411,7 @@ static void queueOut(const uint32_t now)
 static void sendIp(const uint32_t dst, const uint8_t protocol, const size_t len,
                    const uint32_t now)
 {
-    ipPacket_finish(&air->out, state.settings.dmr_id, dst, protocol, len);
+    ipPacket_finish(&air->out, sender(), dst, protocol, len);
     queueOut(now);
 }
 
@@ -369,8 +445,7 @@ static void sendUdp(const uint32_t dst, const uint16_t dstPort,
                     const uint16_t srcPort, const size_t len,
                     const uint32_t now)
 {
-    ipPacket_finishUdp(&air->out, state.settings.dmr_id, dst, dstPort, srcPort,
-                       len);
+    ipPacket_finishUdp(&air->out, sender(), dst, dstPort, srcPort, len);
     queueOut(now);
 }
 
@@ -451,7 +526,8 @@ static bool sendOwn(const uint32_t now)
 static void handleTcp(const uint8_t *ip, const size_t len, const uint32_t now)
 {
     const uint32_t src = getBe32(ip + IP_PACKET_SRC);
-    const size_t reset = netServices_tcp(src, ip + IP_PACKET_HEADER,
+    const size_t reset = netServices_tcp(NET_LINK_AIR, src,
+                                         ip + IP_PACKET_HEADER,
                                          len - IP_PACKET_HEADER, now,
                                          air->out.data + IP_PACKET_HEADER);
 
@@ -465,9 +541,12 @@ static void handleTcp(const uint8_t *ip, const size_t len, const uint32_t now)
 static void handle(const struct dmrDataPacket *pkt, const uint32_t now)
 {
     const uint8_t *ip = pkt->data;
-    const size_t len = ipPacket_length(pkt, state.settings.dmr_id);
+    const size_t len = ipPacket_length(pkt, pkt->dst);
 
-    if ((len == 0) || handleOwn(ip, len, now) || (answers() == false)
+    // The user's own connections have the own ID, the services maybe another
+    if ((len == 0)
+        || ((pkt->dst == state.settings.dmr_id) && handleOwn(ip, len, now))
+        || (pkt->dst != netAir_id()) || (answers() == false)
         || (isKnown(pkt->src, now) == false))
         return;
     if ((servicesOn() == false) && (ip[IP_PACKET_PROTO] != IP_PROTO_UDP))
@@ -506,17 +585,20 @@ static void endTx(const uint32_t now)
     pthread_mutex_unlock(&mutex);
 
     if (sent || old) {
-        netServices_pause(lasted);
-        netSocket_pause(lasted);
+        netServices_pause(NET_LINK_AIR, lasted);
+        if (netSocket_uses(NET_LINK_AIR))
+            netSocket_pause(lasted);
     }
 }
 
 /*
- * The host link by radio has its own setting, and needs the password.
+ * The host link by radio has its own setting, and needs the password. There
+ * is one session: on USB Network it is the cable's.
  */
 static void runHostlink(void)
 {
     const bool wanted = (air != NULL) && servicesOn()
+                     && (netbridge_active() == false)
                      && (state.settings.netServices != NET_SERVICES_OFF)
                      && (state.settings.netAirHostlink != 0)
                      && (state.settings.netPassword[0] != '\0');
@@ -559,9 +641,15 @@ static void serve(const uint32_t now)
     }
 
     uint32_t dst;
-    len = netServices_poll(now, air->out.data + IP_PACKET_HEADER, &dst);
+    len = netServices_poll(NET_LINK_AIR, now, air->out.data + IP_PACKET_HEADER,
+                           &dst);
     if (len != 0)
         sendIp(dst, IP_PROTO_TCP, len, now);
+}
+
+bool netAir_isUp(void)
+{
+    return (air != NULL) && answers();
 }
 
 uint8_t netAir_run(const uint32_t now)
@@ -570,6 +658,9 @@ uint8_t netAir_run(const uint32_t now)
     const uint8_t other = netbridge_active() ? NET_LINK_USB : NET_LINK_NONE;
 
     watch(now);
+    // Its answers would be the PC's
+    if (netbridge_active())
+        netSocket_linkDown(NET_LINK_AIR, -ENETDOWN);
     // Afresh in another mode or channel: the stations there are others
     if ((air != NULL)
         && (!wanted || air->moved || (air->mode != state.channel.mode))) {
@@ -585,5 +676,5 @@ uint8_t netAir_run(const uint32_t now)
 
     runHostlink();
     serve(now);
-    return servicesOn() ? NET_LINK_AIR : other;
+    return servicesOn() ? (other | NET_LINK_AIR) : other;
 }

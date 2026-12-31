@@ -8,6 +8,7 @@
 #include "core/dmr_net.h"
 #include "core/gps.h"
 #include "core/ip_packet.h"
+#include "core/net_air.h"
 #include "core/net_services.h"
 #include "core/netcard.h"
 #include "core/sha256.h"
@@ -185,7 +186,7 @@ static int refuse(const struct remoteServer *s, const uint8_t result,
 static int giveAll(struct remoteServer *s, const uint8_t *data,
                    const uint32_t now, uint8_t *out)
 {
-    const uint32_t own = state.settings.dmr_id;
+    const uint32_t own = netAir_id(); // The one that was asked
     uint8_t mac[SHA256_BYTES];
 
     putHeader(out, TYPE_ALL);

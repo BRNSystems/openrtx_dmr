@@ -17,7 +17,7 @@ extern "C" {
 /**
  * Operations of HOSTLINK_CMD_NET, the first payload byte
  * (docs/specs/net-clients.md, From the PC): the radio's own connection, by
- * radio. All but STATUS and READ transmit.
+ * radio. All but STATUS, READ and ADDRESSES transmit.
  */
 enum hostlinkNetOp {
     /// Kind (1), enum netSocketKind, port (2), host: connect.
@@ -30,6 +30,9 @@ enum hostlinkNetOp {
     /// Bytes, then how many were taken (2): 0 while older ones wait.
     HOSTLINK_NET_WRITE = 3,
     HOSTLINK_NET_CLOSE = 4, ///< -
+    /// Row (1), then the name, a NUL and the value of core/net_overview.h.
+    /// Needs no connection and transmits nothing.
+    HOSTLINK_NET_ADDRESSES = 5,
 };
 
 enum hostlinkNetFlag {
@@ -50,7 +53,8 @@ enum hostlinkNetFlag {
  * @param resp: response payload, after the status byte: room for
  * HOSTLINK_NET_BLOCK bytes.
  * @param respLen: set to the bytes in resp.
- * @return 0, -EINVAL, -ENOTCONN without OPEN, or the error of
+ * @return 0, -EINVAL, -ENOTCONN without OPEN, -ENOENT after the last row of
+ * the addresses, or the error of
  * netSocket_open(), netSocket_connect() and netSocket_write().
  */
 int hostlink_netCommand(const uint8_t *arg, const size_t len,

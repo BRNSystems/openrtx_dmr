@@ -27,6 +27,27 @@ extern "C" {
 #define NET_ADDRESS_FILE_MAX 1024   ///< Bytes read of it.
 
 /**
+ * The addresses at the cable.
+ */
+struct netAddresses {
+    uint32_t pc;
+    uint32_t radio;
+    uint32_t mask;
+};
+
+/**
+ * What the addresses are with some settings, without setting them.
+ *
+ * @param mode: enum netAddressing.
+ * @param own: address and prefix for NET_ADDRESS_OWN.
+ * @param ownId: own DMR ID, 0 if there is none.
+ * @param to: filled.
+ * @return the mode, NET_ADDRESS_PRIVATE for an own address not valid.
+ */
+uint8_t netAddress_calculate(const uint8_t mode, const char *own,
+                             const uint32_t ownId, struct netAddresses *to);
+
+/**
  * Set the addresses, before a PC is served. Forgets the list.
  *
  * @param mode: enum netAddressing. An own address that is not valid is as

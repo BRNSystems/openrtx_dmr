@@ -83,6 +83,7 @@ right.
 | [rigctld.md](rigctld.md) | control from programs that use rigctld | 11b |
 | [mesh-messaging.md](mesh-messaging.md) | mesh texts over M17 | later |
 | [message-encryption.md](message-encryption.md) | AES-256 for texts over M17 and DMR | plan 10c |
+| [net-addresses.md](net-addresses.md) | radio and PC on one DMR ID, second ID, list of addresses | later |
 | [remote-status.md](remote-status.md) | mode, battery and position of an own radio | plan 10c |
 | [file-transfer.md](file-transfer.md) | files and zones between radios | plan 6 |
 | [ip-over-dmr.md](ip-over-dmr.md) | IP over DMR, tun, USB Network | plan 6b |

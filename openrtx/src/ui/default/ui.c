@@ -142,6 +142,7 @@
 #ifdef CONFIG_FILE_BROWSER
 #include "core/fs.h"
 #include "core/net_address.h"
+#include "core/netcard.h"
 #endif
 #ifdef CONFIG_OOK
 #include <errno.h>
@@ -3064,6 +3065,7 @@ static const struct menuRow menuRows[] = {
 #ifdef CONFIG_NET_SERVICES
     { SETTINGS_USB_NET, SETTINGS_NET_PAGES, USB_NET_ITEM_PAGES },
     { SETTINGS_USB_NET, SETTINGS_NET_AIR, USB_NET_ITEM_AIR },
+    { SETTINGS_USB_NET, SETTINGS_NET_LIST, USB_NET_ITEM_LIST },
 #endif
 #endif
 #ifdef CONFIG_TOOLS
@@ -3482,7 +3484,40 @@ static void _ui_netPasswordKey(const kbd_msg_t msg)
         memset(buf, 0, sizeof(ui_state.new_sms_text));
 }
 
-static void _ui_netListKey(const kbd_msg_t msg, const uint16_t first,
+/*
+ * Typing the second DMR ID: nothing typed is none. One too high is not taken
+ * and stays to go on with.
+ */
+static void _ui_netIdKey(const kbd_msg_t msg)
+{
+    static const size_t digitsMax = 8;
+    char *buf = ui_state.new_sms_text;
+    const size_t len = strlen(buf);
+
+    if (msg.keys & KEY_ESC) {
+        ui_state.edit_mode = false;
+    } else if (msg.keys & KEY_ENTER) {
+        const unsigned long id = strtoul(buf, NULL, 10);
+        if (id <= NETCARD_ID_MAX) {
+            state.settings.netAirId = id;
+            ui_state.edit_mode = false;
+        }
+    } else if (msg.keys & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)) {
+        if (len > 0)
+            buf[len - 1] = '\0';
+    } else if (input_isNumberPressed(msg) && (len < digitsMax)) {
+        buf[len] = '0' + input_getPressedNumber(msg);
+        buf[len + 1] = '\0';
+    }
+
+    if (ui_state.edit_mode == false)
+        memset(buf, 0, sizeof(ui_state.new_sms_text));
+}
+
+/*
+ * A list of settings below USB Network.
+ */
+static void _ui_netListKey(const kbd_msg_t msg, const uint16_t setting,
                            const uint8_t count)
 {
     if (msg.keys & (KEY_UP | KNOB_LEFT))
@@ -3492,7 +3527,22 @@ static void _ui_netListKey(const kbd_msg_t msg, const uint16_t first,
     else if (msg.keys & KEY_ESC)
         _ui_menuBack(SETTINGS_USB_NET);
     else
-        _ui_netStepKey(msg, first + ui_state.menu_selected);
+        _ui_netStepKey(msg, setting);
+}
+
+static void _ui_netAirKey(const kbd_msg_t msg)
+{
+    const uint16_t id = _ui_netAirSetting(ui_state.menu_selected);
+
+    if (ui_state.edit_mode) {
+        _ui_netIdKey(msg);
+    } else if ((id == SETTING_NET_AIR_ID)
+               && (msg.keys & (KEY_ENTER | KEY_LEFT | KEY_RIGHT))) {
+        memset(ui_state.new_sms_text, 0, sizeof(ui_state.new_sms_text));
+        ui_state.edit_mode = true;
+    } else {
+        _ui_netListKey(msg, id, NET_AIR_ITEMS);
+    }
 }
 #endif
 
@@ -3525,10 +3575,14 @@ static void _ui_usbNetKey(const kbd_msg_t msg)
     }
     if ((msg.keys & KEY_ENTER)
         && ((ui_state.menu_selected == USB_NET_ITEM_PAGES)
-            || (ui_state.menu_selected == USB_NET_ITEM_AIR))) {
-        state.ui_screen = (ui_state.menu_selected == USB_NET_ITEM_PAGES) ?
-                              SETTINGS_NET_PAGES :
-                              SETTINGS_NET_AIR;
+            || (ui_state.menu_selected == USB_NET_ITEM_AIR)
+            || (ui_state.menu_selected == USB_NET_ITEM_LIST))) {
+        if (ui_state.menu_selected == USB_NET_ITEM_PAGES)
+            state.ui_screen = SETTINGS_NET_PAGES;
+        else if (ui_state.menu_selected == USB_NET_ITEM_AIR)
+            state.ui_screen = SETTINGS_NET_AIR;
+        else
+            state.ui_screen = SETTINGS_NET_LIST;
         ui_state.menu_selected = 0;
         return;
     }
@@ -3556,7 +3610,8 @@ static bool _ui_usbNetShown(void)
 {
 #ifdef CONFIG_NET_SERVICES
     if ((state.ui_screen == SETTINGS_NET_PAGES)
-        || (state.ui_screen == SETTINGS_NET_AIR))
+        || (state.ui_screen == SETTINGS_NET_AIR)
+        || (state.ui_screen == SETTINGS_NET_LIST))
         return true;
 #endif
 #ifdef CONFIG_NET_CLIENTS
@@ -8290,10 +8345,14 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 break;
 #ifdef CONFIG_NET_SERVICES
             case SETTINGS_NET_PAGES:
-                _ui_netListKey(msg, SETTING_NET_PAGE(0), NET_PAGE_NUM);
+                _ui_netListKey(msg, SETTING_NET_PAGE(ui_state.menu_selected),
+                               NET_PAGE_NUM);
                 break;
             case SETTINGS_NET_AIR:
-                _ui_netListKey(msg, SETTING_NET_AIR, NET_AIR_ITEMS);
+                _ui_netAirKey(msg);
+                break;
+            case SETTINGS_NET_LIST:
+                _ui_netListKey(msg, SETTING_COUNT, _ui_netOverviewRows());
                 break;
 #endif
 #endif
@@ -8881,6 +8940,10 @@ bool ui_updateGUI()
             break;
         case SETTINGS_NET_AIR:
             _ui_drawNetAir(&ui_state);
+            break;
+        case SETTINGS_NET_LIST:
+            gfx_clearScreen();
+            _ui_drawNetOverview(ui_state.menu_selected);
             break;
 #endif
 #endif

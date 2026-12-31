@@ -60,14 +60,60 @@ Who answers at station B, the radio or the PC behind it?
 | Radio B | Who answers |
 |---|---|
 | USB Network is **not** open | radio B itself: ping with *Answer pings*, page and services with [By radio](#by-radio) > *Answer* |
-| USB Network is open | PC B. The radio only passes packets on; PC B answers only with *USB net TX* on |
+| USB Network is open | PC B, as delivered. The radio only passes packets on; PC B answers only with *USB net TX* on |
+
+The second line can be changed at radio B, in **USB Network > By radio > While PC
+is on**. *Answer* has to be on too:
+
+| While PC is on | At the ID of station B | At the second ID |
+|---|---|---|
+| **PC** (as delivered) | PC B, for everything | not used |
+| **Services** | radio B for its page and the other services that are on; PC B for all the rest, also ping | not used |
+| **Second ID** | PC B, for everything | radio B: its services and ping |
+
+- With **Services** nothing else has to be set. But a web server on PC B cannot be
+  reached by radio at port 80 then; use another port for it, as 8080.
+- With **Second ID** the radio has an address of its own. Type the ID in *By radio >
+  Second ID*. It must be one that you own, not the ID of another station. The
+  services are then always there, also with USB Network closed, and no longer at
+  the first ID. Calls and texts still go to the first ID.
+- Each packet has one receiver, the radio or the PC. Nothing is answered twice.
+- `rtxctl.py` by radio to radio B works only while USB Network is closed there.
+
+**All addresses at a glance:** **Tools > All addresses** or **USB Network > All
+addresses** on the radio, `rtxctl.py net` on the PC. It sends nothing.
+
+```
+At the cable:
+  Radio           10.184.255.1
+  PC              10.184.214.135
+On the air:
+  Own ID          12.18.214.135
+  Answers         Both
+  Ping            PC
+PC by Addresses:
+  10.             10.184.214.135
+  12.ID           12.18.214.135
+Services of the radio:
+  Web page 80     Both
+  Command 23      Off
+  Chat 87         Off
+  Tests 7-123     Both
+  Host link 4007  Cable
+  Status 4008     Off
+```
+
+*Answers* is who can answer other stations at your ID, *Ping* who answers a ping.
+*PC by Addresses* is the PC with each choice of *Addresses*, see below. A service is
+**Off**, or there at the **Cable**, on the **Air**, or **Both**. **Waits**: it is
+on, but USB Network is closed and the channel is not for it.
 
 - **10.184.255.1 is always the radio on your own cable**, on every PC. Nobody
   else can reach a radio by it, and it never goes on the air.
 - PC and radio have different addresses at the cable, so a PC always reaches its
   own radio, whatever happens on the air.
-- While USB Network is open, others cannot reach the page of that radio, only the
-  PC. To show them the page of the radio, leave USB Network.
+- While USB Network is open, others reach the page of that radio only with *While PC
+  is on* at *Services* or *Second ID*. Without that, leave USB Network.
 - Other computers in your home network reach neither the radio nor the air: the PC
   passes nothing on unless you set up routing on it.
 - The internet of the PC stays as it was; no packet from the air gets there.
@@ -199,6 +245,7 @@ with an antenna connected.
 | Refusals | also answer that something is closed |
 | Contacts only | only for DMR IDs in the contacts. An ID is easily forged |
 | Longest answer, Share of time | 10 s and 10 % of the time as delivered |
+| While PC is on, Second ID | who answers while USB Network is open, see [above](#who-is-reached-how) |
 
 At the other end: a radio with a PC in USB Network, **USB net TX** on, the same
 channel. There open `http://10.184.x.y/` with the address of your ID. The first page
@@ -206,7 +253,7 @@ takes about 15 to 20 s, a long list a minute. `rtxctl.py -p udp:10.184.x.y statu
 takes about 10 s.
 
 - While USB Network is open on your radio, the PC has the ID and the radio does
-  not answer by radio.
+  not answer by radio, unless you choose another *While PC is on*.
 - Everybody can hear it, also the pages. Your password is not sent, but who
   records a login can try passwords at home. Take a random one of 12 characters
   or more.

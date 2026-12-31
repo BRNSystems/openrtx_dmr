@@ -446,6 +446,13 @@ private:
     bool arqFrame(const M17::streamType_t type);
 
     /**
+     * Take the answer to a confirmed packet to one of our IDs.
+     *
+     * @return true if arq->answer is to be sent.
+     */
+    bool takeAnswer();
+
+    /**
      * Send answers and lost frames when it is time, and end packets.
      *
      * @param status: current RTX status.

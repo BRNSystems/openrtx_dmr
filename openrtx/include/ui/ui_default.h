@@ -158,6 +158,7 @@ enum uiScreen
 #ifdef CONFIG_NET_SERVICES
     SETTINGS_NET_PAGES,
     SETTINGS_NET_AIR,
+    SETTINGS_NET_LIST,
 #endif
 #endif
 #ifdef CONFIG_FILE_BROWSER
@@ -1122,6 +1123,19 @@ bool _ui_remoteKey(const kbd_msg_t msg);
  * Draw Remote status on a cleared screen.
  */
 void _ui_drawRemote(void);
+
+/**
+ * @return rows of the list of all addresses, core/net_overview.h.
+ */
+uint8_t _ui_netOverviewRows(void);
+
+/**
+ * Draw the list of all addresses on a cleared screen: in Tools, and in USB
+ * Network.
+ *
+ * @param selected: selected row.
+ */
+void _ui_drawNetOverview(const uint8_t selected);
 #endif
 #endif
 
@@ -1408,6 +1422,7 @@ enum usbNetItem {
     USB_NET_ITEM_DNS,
     USB_NET_ITEM_SHELL,
     USB_NET_ITEM_CHAT,
+    USB_NET_ITEM_LIST,
 #endif
     USB_NET_ITEM_COUNT,
 };
@@ -1433,13 +1448,18 @@ void _ui_drawUsbNet(ui_state_t *ui_state);
  */
 void _ui_drawNetPages(ui_state_t *ui_state);
 
-#define NET_AIR_ITEMS (SETTING_NET_AIR_SHARE - SETTING_NET_AIR + 1)
+#define NET_AIR_ITEMS 9 ///< Rows of By radio.
 
 /**
- * Draw the list of what the services do by radio, the settings from
- * SETTING_NET_AIR on.
+ * @param item: row of By radio.
+ * @return its enum settingId, or SETTING_COUNT.
+ */
+uint16_t _ui_netAirSetting(const uint8_t item);
+
+/**
+ * Draw the list of what the services do by radio.
  *
- * @param ui_state: the UI state.
+ * @param ui_state: the UI state; an ID being typed is in new_sms_text.
  */
 void _ui_drawNetAir(ui_state_t *ui_state);
 #endif

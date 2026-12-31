@@ -24,6 +24,8 @@
 #define ROOM_MS 3600000
 #define SERVED_MS 1000
 #define HEAP_MIN 8192        ///< Left free for the radio.
+#define SEATS (2 * TCP_CONNS) ///< Of the room.
+#define RADIO_SEAT SEATS
 #define RADIO_NAME "(radio)" ///< Nobody else can have it: see isName().
 
 /**
@@ -73,21 +75,33 @@ bool netTalk_isOn(const uint16_t port)
  */
 
 /*
+ * A connection of the room, which is one for both networks: those of the
+ * other one follow.
+ */
+static struct netTalk *seatOf(const struct netTalks *t, const size_t index)
+{
+    if (index < TCP_CONNS)
+        return t->talk[index];
+
+    return (t->other != NULL) ? t->other->talk[index - TCP_CONNS] : NULL;
+}
+
+/*
  * A line for all but one. Who does not read loses it.
  *
- * @param from: index of the one, or TCP_CONNS for the radio's user.
+ * @param from: index of the one, or RADIO_SEAT for the radio's user.
  */
 static void tellOthers(struct netTalks *t, const size_t from,
                        const char *format, const char *name, const char *text)
 {
-    for (size_t i = 0; i < TCP_CONNS; i++) {
-        struct netTalk *talk = t->talk[i];
+    for (size_t i = 0; i < SEATS; i++) {
+        struct netTalk *talk = seatOf(t, i);
         if ((i != from) && (talk != NULL) && (talk->name[0] != '\0'))
             netOutput_line(&talk->out, format, name, text);
     }
 
     pthread_mutex_lock(&seatMutex);
-    if ((seat != NULL) && (from != TCP_CONNS))
+    if ((seat != NULL) && (from != RADIO_SEAT))
         netOutput_line(&seat->heard, format, name, text);
     pthread_mutex_unlock(&seatMutex);
 }
@@ -104,8 +118,9 @@ static bool isName(const char *name)
 
 static bool isTaken(const struct netTalks *t, const char *name)
 {
-    for (size_t i = 0; i < TCP_CONNS; i++) {
-        if ((t->talk[i] != NULL) && (strcasecmp(t->talk[i]->name, name) == 0))
+    for (size_t i = 0; i < SEATS; i++) {
+        const struct netTalk *talk = seatOf(t, i);
+        if ((talk != NULL) && (strcasecmp(talk->name, name) == 0))
             return true;
     }
 
@@ -114,13 +129,14 @@ static bool isTaken(const struct netTalks *t, const char *name)
 
 static void putNames(const struct netTalks *t, struct netOutput *out)
 {
-    char names[TCP_CONNS * NAME_SIZE] = "";
+    char names[SEATS * NAME_SIZE] = "";
     size_t len = 0;
 
-    for (size_t i = 0; i < TCP_CONNS; i++) {
-        if ((t->talk[i] != NULL) && (t->talk[i]->name[0] != '\0'))
+    for (size_t i = 0; i < SEATS; i++) {
+        const struct netTalk *talk = seatOf(t, i);
+        if ((talk != NULL) && (talk->name[0] != '\0'))
             len += sniprintf(names + len, sizeof(names) - len, " %s",
-                             t->talk[i]->name);
+                             talk->name);
     }
     // Read without the lock: only whether there is one
     netOutput_line(out, "* Here:%s%s", names,
@@ -355,9 +371,9 @@ void netTalk_runRoom(struct netTalks *t, const uint32_t now)
     pthread_mutex_unlock(&seatMutex);
 
     if (joined)
-        tellOthers(t, TCP_CONNS, "* %s joined%s", RADIO_NAME, "");
+        tellOthers(t, RADIO_SEAT, "* %s joined%s", RADIO_NAME, "");
     if (said[0] != '\0')
-        tellOthers(t, TCP_CONNS, "<%s> %s", RADIO_NAME, said);
+        tellOthers(t, RADIO_SEAT, "<%s> %s", RADIO_NAME, said);
 }
 
 int netTalk_join(void)

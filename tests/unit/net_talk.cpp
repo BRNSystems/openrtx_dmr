@@ -265,6 +265,32 @@ TEST_CASE("Chat room", "[net_talk]")
     REQUIRE(netTerm_open(&target) == -EACCES);
 }
 
+TEST_CASE("One chat room for the cable and the air", "[net_talk]")
+{
+    Talks on(NET_SHELL_OFF, true);
+    state.settings.dmr_id = 2308093;
+    state.settings.netAir = 1;
+    NetClient::links = NET_LINK_USB | NET_LINK_AIR;
+    NetClient a(87);
+    NetClient b(87, NET_LINK_AIR);
+
+    a.wait(100);
+    b.wait(100);
+    REQUIRE(ask(a, "anna") == "* Here: anna\r\n");
+    REQUIRE(ask(b, "Anna").substr(0, 8) == "Letters ");
+    REQUIRE(ask(b, "bob") == "* Here: bob anna\r\n");
+    a.received.clear();
+    ask(b, "hello");
+    REQUIRE(a.received == "<bob> hello\r\n");
+
+    // One network goes, the other stays
+    NetClient::links = NET_LINK_USB;
+    a.received.clear();
+    a.wait(100);
+    REQUIRE(ask(a, "/who") == "* Here: anna\r\n");
+    REQUIRE_FALSE(a.closed);
+}
+
 TEST_CASE("Talk with nonsense", "[net_talk]")
 {
     Talks on(NET_SHELL_PLAIN, true);

@@ -1232,6 +1232,27 @@ class Status(unittest.TestCase):
             rtxctl.measured_offsets(st, [], -100)
 
 
+class Addresses(unittest.TestCase):
+    class Radio:
+        ROWS = [b"At the cable:\0", b"Radio\x0010.184.255.1"]
+
+        def command(self, cmd, arg=b""):
+            assert (cmd, arg[0]) == (rtxctl.CMD_NET, 5)
+            if arg[1] >= len(self.ROWS):
+                raise rtxctl.LinkError("no row", -rtxctl.ENOENT)
+            return self.ROWS[arg[1]]
+
+    def test_rows_until_the_radio_has_no_more(self):
+        self.assertEqual(rtxctl.net_addresses(self.Radio()),
+                         [("At the cable:", ""), ("Radio", "10.184.255.1")])
+
+    def test_a_radio_without_the_list(self):
+        old = self.Radio()
+        old.ROWS = []
+        with self.assertRaises(rtxctl.LinkError):
+            rtxctl.net_addresses(old)
+
+
 # Byte for byte as core/hostlink_scope.c and core/hostlink_foxhunt.c write
 # them, little endian
 SCOPE_GET = bytes([1, 0]) + (145500000).to_bytes(4, "little") \
