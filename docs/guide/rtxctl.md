@@ -206,8 +206,10 @@ See [Networking](networking.md).
 | `rtxctl.py audio-rx` | received digital voice to the standard output, 8 kHz, 16 bit |
 | `rtxctl.py audio-tx` | (TX) the same from the standard input, in DMR or DMR2 |
 
-The companion app shows the screen, the files, the settings, the codeplug and
-the event log. Transmitting is behind the switch "Allow transmit". It is only
+The companion app has a page for messages, codeplug tables, what was heard,
+the band scope, pictures, recordings, scripts, satellites, files, settings and
+backup. Transmitting is behind the switch "Allow transmit", and the page shows
+first what goes out. `rtxctl.py -p udp serve` uses the USB network. It is only
 reachable from this PC. Do not use `--host` to open it to a network: it has no
 password.
 

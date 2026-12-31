@@ -109,6 +109,10 @@ the user picks.
 - Bridge binds 127.0.0.1 only, unless told otherwise.
 - A radio without a file system: the file-based pages show the error.
 - Firmware without a command: the page shows "not supported by this radio".
+- What the page sends is not in the radio's history, which keeps what its own
+  menu sends: the page lists it until it is closed, without confirmation.
+- A channel by number and a scan need the radio's main screen, with a channel
+  or the VFO: the page says so when refused.
 - A picture is scaled to the size of its mode, at most 320x256.
 
 ## Tests

@@ -293,7 +293,7 @@ More in [rtxctl.py](rtxctl.md).
 | PTT of the PC | holds the PTT, ends by itself | `rtxctl ptt` | **On the air**: SDR |
 | Backup and restore | all memory of the radio | `rtxctl backup`, `restore` | **On the radio**: the backup |
 | Screen and keys in a window | on the PC | `rtxctl emulate` | **Tests only** |
-| Companion app | screen, files, settings in the browser | `rtxctl serve` | **Tests only** |
+| Companion app | messages, codeplug, heard, scope, pictures, recordings, scripts, satellites, files, settings, backup in the browser | `rtxctl serve` | **Tests only** |
 | rigctld | control by Hamlib programs | `scripts/rtxctl_rigctld.py` | **On the radio** |
 | Fault reports | last crash, memory, stacks | `rtxctl crash`, Tools > Diagnostics | **On the radio** |
 | Bootloader | update without opening the radio | Settings > Bootloader, `rtxctl dfu` | **On the radio** |
