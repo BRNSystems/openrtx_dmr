@@ -75,6 +75,13 @@ static uint32_t           txStart;      // Tick the TX began, ms; 0 outside TX
 static struct overLog     overLog;      // Overs for the event log
 #endif
 
+#ifdef CONFIG_SCRIPT
+#define LED_BLINK_MS 125                // Half a period of the blinking
+static volatile uint32_t  blinkUntil;   // Tick the blinking ends, 0: none
+static volatile bool      stopTx;       // rtx_stopTx() called
+static uint8_t            ledsWanted;   // LEDs the OpMode lit, a bit each
+#endif
+
 static OpMode     noMode;               // Empty opMode handler for opmode::NONE
 // Pointer to currently active opMode handler, valid before rtx_init(): the
 // voice recorder thread asks it about the squelch from boot
@@ -252,6 +259,11 @@ freq_t rtx_getRxFrequency()
     return rtxStatus.rxFrequency;
 }
 
+freq_t rtx_getTxFrequency()
+{
+    return rtxStatus.txFrequency;
+}
+
 uint8_t rtx_getOpmode()
 {
     return rtxStatus.opMode;
@@ -265,6 +277,59 @@ void rtx_getM17Status(struct rtxM17Status *status)
     memset(status, 0, sizeof(*status));
     #endif
 }
+
+#ifdef CONFIG_SCRIPT
+/*
+ * Leave the OpMode and enter it again: that ends its transmission. A
+ * message being sent counts as sent, so that the UI goes back to its mode.
+ */
+static void restartMode()
+{
+    trace_event("tx stopped");
+    currMode->disable();
+    rtxStatus.opStatus = OFF;
+    rtxStatus.smsTxRequest = SMS_TX_REQUEST_NONE;
+    rtxStatus.smsTxGeneration++;
+    currMode->enable();
+    radio_updateConfiguration();
+}
+
+/*
+ * Blink, or give the LEDs back to the OpMode.
+ */
+static void blinkUpdate(const uint32_t now)
+{
+    if(blinkUntil == 0)
+        return;
+
+    const bool over = (int32_t)(now - blinkUntil) >= 0;
+    const bool lit = ((now / LED_BLINK_MS) & 1) != 0;
+    static const led_t leds[] = { GREEN, RED };
+
+    if(over)
+        blinkUntil = 0;
+    for(const led_t led : leds)
+    {
+        const bool on = over ? ((ledsWanted & (1 << led)) != 0) : lit;
+        if(on && (rtxStatus.ledsOff == 0))
+            platform_ledOn(led);
+        else
+            platform_ledOff(led);
+    }
+}
+
+void rtx_ledBlink(const uint32_t ms)
+{
+    const uint32_t end = (uint32_t) getTick() + ms;
+
+    blinkUntil = (end != 0) ? end : 1;
+}
+
+void rtx_stopTx()
+{
+    stopTx = true;
+}
+#endif
 
 void rtx_task()
 {
@@ -513,6 +578,16 @@ void rtx_task()
      */
     currMode->update(&rtxStatus, reconfigure);
 
+#ifdef CONFIG_SCRIPT
+    if(stopTx)
+    {
+        stopTx = false;
+        if(rtxStatus.opStatus == TX)
+            restartMode();
+    }
+    blinkUpdate((uint32_t) getTick());
+#endif
+
     if(rtxStatus.opStatus != RX)
         rtxStatus.rxActivity = 0;
 
@@ -621,12 +696,22 @@ bool rtx_channelQuiet()
 
 void rtx_ledOn(const led_t led)
 {
+#ifdef CONFIG_SCRIPT
+    ledsWanted |= 1 << led;
+    if (blinkUntil != 0)
+        return;
+#endif
     if (rtxStatus.ledsOff == 0)
         platform_ledOn(led);
 }
 
 void rtx_ledOff(const led_t led)
 {
+#ifdef CONFIG_SCRIPT
+    ledsWanted &= ~(1 << led);
+    if (blinkUntil != 0)
+        return;
+#endif
     platform_ledOff(led);
 }
 
