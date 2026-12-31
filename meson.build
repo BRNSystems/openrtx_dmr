@@ -489,6 +489,10 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/hostlink_shift.c',
              'openrtx/src/core/hostlink_kiss.c',
              'openrtx/src/core/hostlink_xfer.c',
+             'openrtx/src/core/script_compile.c',
+             'openrtx/src/core/script_vm.c',
+             'openrtx/src/core/script_cmd.c',
+             'openrtx/src/core/script_guard.c',
              'openrtx/src/core/hostlink_m17.c',
              'openrtx/src/core/slip.c',
              'openrtx/src/core/fs.c',
@@ -692,6 +696,10 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/hostlink_shift.c',
                'openrtx/src/core/hostlink_kiss.c',
                'openrtx/src/core/hostlink_xfer.c',
+               'openrtx/src/core/script_compile.c',
+               'openrtx/src/core/script_vm.c',
+               'openrtx/src/core/script_cmd.c',
+               'openrtx/src/core/script_guard.c',
                'openrtx/src/core/hostlink_m17.c',
                'openrtx/src/core/slip.c',
                'openrtx/src/core/fs.c',
@@ -2004,6 +2012,18 @@ gpx_test = executable('gpx_test',
                       sources : unit_test_src + ['tests/unit/gpx.cpp'],
                       kwargs  : unit_test_opts)
 
+script_test = executable('script_test',
+                        sources : unit_test_src + ['tests/unit/script.cpp'],
+                        kwargs  : unit_test_opts)
+
+script_guard_test = executable('script_guard_test',
+                              sources : unit_test_src + ['tests/unit/script_guard.cpp'],
+                              kwargs  : unit_test_opts)
+
+script_cmd_test = executable('script_cmd_test',
+                            sources : unit_test_src + ['tests/unit/script_cmd.cpp'],
+                            kwargs  : unit_test_opts)
+
 eventlog_test = executable('eventlog_test',
                            sources : unit_test_src + ['tests/unit/eventlog.cpp'],
                            kwargs  : unit_test_opts)
@@ -2528,6 +2548,9 @@ test('M17 Baseband Replay Test', m17_replay_test, timeout : 120) # ~40 s in CI w
 test('Settings Storage Test', settings_storage_test)
 test('Band Plan Test', bandplan_test)
 test('Event Log Test', eventlog_test)
+test('Script Engine Test', script_test)
+test('Script Guard Test', script_guard_test)
+test('Script Commands Test', script_cmd_test)
 test('GPX Test', gpx_test)
 test('GPS Trip Test', gps_trip_test)
 test('GPS Survey Test', gps_survey_test)
