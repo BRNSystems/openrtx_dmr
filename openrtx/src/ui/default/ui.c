@@ -87,6 +87,7 @@
 #include "core/rssi.h"
 #include "hwconfig.h"
 #include "core/gateway.h"
+#include "core/hostlink.h"
 #include "core/voicePromptUtils.h"
 #include "core/beeps.h"
 #ifdef CONFIG_POCSAG
