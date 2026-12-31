@@ -166,7 +166,7 @@ needs the M17 mod (audio through the MCU), **no** with the reason.
 | 5-tone selcall (ZVEI, CCIR, EEA) encode and decode | TA8, UV390 (already listed in section 1) | yes | send built (`selcall`, docs/specs/selcall.md): ZVEI1/CCIR/EEA ID at PTT press or release; decode shows callers; 3 KB |
 | MDC1200 and FleetSync PTT ID: send our ID, show the caller's | MDC | yes (decode: RX tap) | receiving built (docs/specs/msk-id.md): ID on the screen and in Last heard; sending MDC1200 built, FleetSync not |
 | Voice inversion scrambler/descrambler, simple and split band | INV | mod | audio through the MCU in FM; carrier presets; not encryption; 3 KB |
-| VOX delay, squelch tail tones and CTCSS reverse-phase tail | K5 | yes | built: VOX hang time and tone tail; no reverse-phase tail |
+| VOX delay, squelch tail tones and CTCSS reverse-phase tail | K5 | yes | built: VOX hang time and tone tail, with the phase turned by 120 or 180 degrees |
 | PTT one-push (toggle) | K5 | yes | built: Settings > Radio > TX & shift > PTT toggle |
 | TX time-out and end alerts (sound, screen) | K5 | yes | built: TX Timer, Timer ends TX, Timer alert |
 | 6.25 kHz narrow FM | K5 | check | AT1846S bandwidth registers; verify on radio |
