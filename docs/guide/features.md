@@ -161,7 +161,7 @@ More in [Data modes](data-modes.md#sstv).
 | Feature | What it does | Where | State |
 |---|---|---|---|
 | Send, Robot 36 | a stored picture, the screen or a test card | Messages > SSTV, `rtxctl sstv-send` | **On the air**: SDR, whole picture |
-| Send, Martin M1 and Robot 72 | the same | Messages > SSTV > SSTV TX | **Tests only** |
+| Send, Martin M1 and M2, Scottie S1 and S2, Robot 72, Wraase SC2-180, PD50 to PD290 | the same | Messages > SSTV > SSTV TX | **Tests only** |
 | Receive | 14 modes, shown as they come | mode SSTV | **Tests only** |
 | Save pictures | as BMP files | Messages > SSTV > SSTV Save | **Tests only** |
 | Picture of the screen | as a file, or to the PC | MONI + F1, `rtxctl screenshot` | **On the radio** |

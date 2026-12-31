@@ -56,20 +56,22 @@ The pages carry no printed number; "p." is the PDF page.
   G = 0.003906 × (298.082 (Y − 16) − 100.291 (BY − 128) − 208.12 (RY − 128)),
   B = 0.003906 × (298.082 (Y − 16) + 516.411 (BY − 128)).
 
-Transmit (`protocols/data/sstv`) uses the same document for Martin M1,
-Robot 36 and Robot 72 (Messages > SSTV > SSTV TX, or setting `sstv_tx_mode`;
-default M1). The selection applies to test cards, screenshots and queued
+Transmit (`protocols/data/sstv`) uses the same document and has the same 14
+modes (Messages > SSTV > SSTV TX, or setting `sstv_tx_mode`; default M1). The selection applies to test cards, screenshots and queued
 pictures. Each mode is a table of line segments (fixed tone, or a scan of
 R, G, B, Y, R-Y or B-Y),
-with separate even and odd lines for Robot 36; RGB to Y, R-Y, B-Y is the
+with separate even and odd lines for Robot 36 and PD; RGB to Y, R-Y, B-Y is the
 Appendix B forward conversion (p. 14):
 Y = 16 + 0.003906 (65.738 R + 129.057 G + 25.064 B),
 RY = 128 + 0.003906 (112.439 R − 94.154 G − 18.285 B),
 BY = 128 + 0.003906 (−37.945 R − 74.494 G + 112.439 B).
-Each scan is 320 pixels wide. Robot 36 caches the even row's R-Y and B-Y
-in 640 heap bytes; the following row supplies the other half of both
+Each scan is 320 pixels wide, also in the PD modes made for 512 to 800: the
+pictures sent have at most 320. Scottie has its 9 ms starting sync as an extra
+segment after the VIS code. A PD pair is an even line of sync, porch, Y, R-Y and
+B-Y, and an odd line of Y alone. Robot 36 and PD cache the even row's R-Y and
+B-Y in 640 heap bytes; the following row supplies the other half of both
 averages. Rows are read in increasing order, including for file-backed
-pictures. Robot 72's second porch is 1500 Hz (p. 6), not 1900.
+pictures. The 5.5225 ms sync of SC2-180 is sent as 5.523 ms. Robot 72's second porch is 1500 Hz (p. 6), not 1900.
 
 The document gives no pixel count for Robot modes; the decoder does not need
 one, because it samples each scan by time into the output width.
@@ -185,10 +187,11 @@ not supported: show its VIS code; signal lost: picture ends after 10 missed
 syncs, what was drawn stays.
 
 ## Tests
-Host (`tests/unit/sstv.cpp` and `sstv_rx.cpp`): check TX timing, VIS and
-Robot line tone frequencies; decode our Martin M1 and Robot encoders at
-24 kHz and compare rows with the downscaled image. Also test clock offset
-and noise. Other modes use a test-side generator built from this spec.
+Host (`tests/unit/sstv.cpp` and `sstv_rx.cpp`): check TX timing against the
+published transmission times, VIS and line tone frequencies; decode our own
+encoder in every mode at 24 kHz and compare rows with the downscaled image.
+Also test clock offset (500 ppm both ways) and noise. Scottie S1, Robot 36 and
+PD 120 are also decoded from a test-side generator built from this spec.
 Radio: our TX into our RX.
 
 ## Isolation
