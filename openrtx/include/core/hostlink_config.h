@@ -25,6 +25,7 @@ enum hostlinkConfigOp {
     HOSTLINK_CONFIG_EXPORT = 0x01, ///< Write the codeplug CSV files.
     HOSTLINK_CONFIG_IMPORT = 0x02, ///< Files (1), then read them back.
     HOSTLINK_CONFIG_SAVE = 0x03,   ///< Write what changed to settings.ini.
+    HOSTLINK_CONFIG_SET = 0x04,    ///< Set one: name, NUL, value.
 };
 // clang-format on
 
@@ -37,6 +38,9 @@ enum hostlinkConfigOp {
  * HOSTLINK_CONFIG_SAVE answers 1 while something is not saved yet, and has
  * the UI thread save it: ask again until it answers 0. Without it a reload
  * undoes what was changed in the seconds before.
+ * HOSTLINK_CONFIG_SET takes the name of settings.ini, with or without its
+ * section ("ui.brightness"), and the value as text without quotes. It
+ * answers nothing.
  *
  * @param arg: command payload, the operation first.
  * @param len: bytes in arg.
@@ -44,7 +48,8 @@ enum hostlinkConfigOp {
  * @param respLen: set to the bytes in resp.
  * @return 0, -EINVAL, -ENOTSUP, -EBUSY while the UI queue is full or
  * while transmitting, or the error of the load: -ENOENT without a file,
- * -ENODEV without a volume.
+ * -ENODEV without a volume. SET: -ENOENT for an unknown name or a wrong
+ * section, or the error of settings_setText().
  */
 int hostlink_configCommand(const uint8_t *arg, const size_t len, uint8_t *resp,
                            size_t *respLen);

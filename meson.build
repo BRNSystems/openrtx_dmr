@@ -2193,6 +2193,10 @@ cps_fs_test = executable('cps_fs_test',
                          sources : unit_test_src + ['tests/unit/cps_fs.cpp'],
                          kwargs  : unit_test_opts)
 
+hostlink_config_test = executable('hostlink_config_test',
+                                  sources : unit_test_src + ['tests/unit/hostlink_config.cpp'],
+                                  kwargs  : unit_test_opts)
+
 hostlink_cps_test = executable('hostlink_cps_test',
                                sources : unit_test_src + ['tests/unit/hostlink_cps.cpp'],
                                kwargs  : unit_test_opts)
@@ -2781,6 +2785,7 @@ test('Recorder Capture Test', rec_capture_test)
 test('Host Link FS Test', hostlink_fs_test)
 test('Codeplug File Test', cps_fs_test)
 test('Host Link Codeplug Test', hostlink_cps_test)
+test('Host link settings Test', hostlink_config_test)
 test('MTP Test', mtp_test)
 test('NCM Test', ncm_test)
 test('Network Card Test', netcard_test)
