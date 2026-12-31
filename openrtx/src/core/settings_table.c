@@ -19,6 +19,7 @@
 #include "core/bandplan.h"
 #include "core/rssi.h"
 #include "core/roger_beep.h"
+#include "core/dtmf_keys.h"
 #include "core/fm_rxid.h"
 #include "core/mdc_tx.h"
 #include "core/selcall.h"
@@ -412,6 +413,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_RX_SAVE] = NUM("rx_save", 0, RX_SAVE_NUM - 1),
     [SETTING_RX_SAVE_SLEEP] = NUM("rx_save_sleep", 0, RX_SAVE_SLEEP_NUM - 1),
     [SETTING_DMR_PREAMBLE] = NUM("dmr_preamble", 0, 7),
+    [SETTING_DTMF_KEYS] = NUM("dtmf_keys", 0, DTMF_KEYS_NUM - 1),
 };
 // clang-format on
 
@@ -833,6 +835,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->dmrRadioCheckReply;
         case SETTING_DMR_CALL_ALERT_ACK:
             return s->dmrCallAlertAck;
+        case SETTING_DTMF_KEYS:
+            return s->dtmfKeys;
         case SETTING_DMR_PREAMBLE:
             return s->dmrPreamble;
         case SETTING_DMR_DATA_ACK:
@@ -1411,6 +1415,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         case SETTING_DMR_CALL_ALERT_ACK:
             s->dmrCallAlertAck = v;
             break;
+        case SETTING_DTMF_KEYS:
+            s->dtmfKeys = v;
+            break;
         case SETTING_DMR_PREAMBLE:
             s->dmrPreamble = v;
             break;
@@ -1748,7 +1755,7 @@ static const struct {
     { "usb_", SECTION_STORAGE },   { "rec_", SECTION_RECORDER },  { "audio_", SECTION_RECORDER },
     { "key_", SECTION_UI },        { "theme", SECTION_UI },
     { "roger_", SECTION_FM },      { "selcall_", SECTION_FM },
-    { "mdc_", SECTION_FM },
+    { "mdc_", SECTION_FM },        { "dtmf_", SECTION_FM },
     { "games_", SECTION_UI },      { "home_", SECTION_UI },       { "boot_", SECTION_UI },
     { "pin", SECTION_UI },         { "blackout", SECTION_UI },
     { "auto_lock", SECTION_UI },   { "lock_ptt", SECTION_UI },

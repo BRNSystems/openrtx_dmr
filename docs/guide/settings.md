@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 225 settings in use.
+There are 226 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -120,6 +120,7 @@ Only in the `_mod` builds, for modified radios.
 | Sql hyst. | `sql_hysteresis` | radio | 0 = 1 dB<br>1 = 2 dB<br>2 = 3 dB<br>3 = 4 dB | 0 = 1 dB | The squelch opens this much above its level and closes this much below it. |
 | VOX (TX) | `vox_level` | radio | 0 to 9 | 0 | In FM, speech transmits without the PTT: 0 off, 1 loud speech only, 9 the quietest. The radio listens only while nothing is received and its speaker is silent. The start of the first word is not sent. An over ends at the TX timer, or after 3 minutes when the timer is off. |
 | VOX hang | `vox_hang` | radio | 0 = 0.5 s<br>1 = 1 s<br>2 = 2 s<br>3 = 3 s | 1 = 1 s | How long it is quiet before an over started by VOX ends. |
+| DTMF keys | `dtmf_keys` | fm | 0 = 0-9 and \*<br>1 = 0-9, \* and #<br>2 = Off | 0 = 0-9 and \* | In FM, the keys pressed on the main screens while transmitting are sent as DTMF tones instead of the microphone. The # key sends the tone burst, or DTMF too. |
 | When busy | `fm_admit` | fm | 0 = Always send<br>1 = Not on signal<br>2 = Only on RX tone | 0 = Always send | When PTT is refused in FM: never, while the squelch is open, or then only if the signal does not have the RX tone. Press PTT again once the channel is free. |
 | Mic gain | `fm_mic_gain_db` | fm | -12 to 12, in steps of 3 | -3 | FM microphone gain, dB. |
 | Search sets | `tone_search_tx` | radio | 0 = RX tone<br>1 = RX and TX | 0 = RX tone | Tone search: the tone found becomes the RX tone, or the RX and TX tones. |
@@ -368,7 +369,7 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Radio check reply | `dmr_radio_check_reply` | dmr | 0 = Off<br>1 = On | 0 = Off | Answer a radio check addressed to this radio, which transmits. Off by default. |
 | Call alert ack | `dmr_call_alert_ack` | dmr | 0 = Off<br>1 = On | 0 = Off | Acknowledge a call alert addressed to this radio, which transmits. Off by default. |
 | Data ack | `dmr_data_ack` | dmr | 0 = Off<br>1 = On | 0 = Off | Answer confirmed data packets addressed to this radio, which transmits: received, or which parts to send again. Without it the sender repeats them. Off by default. |
-| Preamble | `dmr_preamble` | dmr | 0 = Off<br>1 = 2<br>2 = 4<br>3 = 8<br>4 = 12<br>5 = 16<br>6 = 24<br>7 = 32 | 0 = Off | Bursts of 60 ms sent before a data packet, for radios that sleep between calls: 16 are one second. Not sent before an answer, or within 3 s of other data. |
+| Preamble | `dmr_preamble` | dmr | 0 = Off<br>1 = 2<br>2 = 4<br>3 = 8<br>4 = 12<br>5 = 16<br>6 = 24<br>7 = 32 | 0 = Off | Bursts of 60 ms sent before a data packet, for radios that save battery between calls: 16 are one second. Not sent before an answer, or within 3 s of other data. |
 | Answer pings | `dmr_ping_reply` | dmr | 0 = Off<br>1 = On | 0 = Off | Answer the pings of other radios to this one, which transmits. With USB Network on the PC answers instead. Off by default. |
 | Reply time | `dmr_reply` | dmr | 0 = Off<br>1 = 3 s<br>2 = 5 s<br>3 = 10 s<br>4 = 20 s | 0 = Off | For this long after a call PTT answers it: the caller of a private call, else the talkgroup. After that it calls the channel's contact. |
 | When busy | `dmr_admit` | dmr | 0 = Always send<br>1 = Not in calls<br>2 = Not on signal | 0 = Always send | When PTT is refused: never, during a call on the timeslot, or while any DMR signal is received. An emergency is never refused. |

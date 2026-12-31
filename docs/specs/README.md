@@ -38,6 +38,7 @@ right.
 | [selcall.md](selcall.md) | 5-tone IDs | later |
 | [msk-id.md](msk-id.md) | MDC1200 and FleetSync IDs | later |
 | [fm-everyday.md](fm-everyday.md) | busy channel, DIRECT and REVERSE, battery beep | later |
+| [dtmf-keys.md](dtmf-keys.md) | DTMF typed while transmitting | later |
 | [mic-vox.md](mic-vox.md) | VOX on the microphone | later |
 | [repeater-shift.md](repeater-shift.md) | repeater shift and band plan | M12 |
 | [tx-status.md](tx-status.md) | line shown while transmitting, TX timer | M12 |

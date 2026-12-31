@@ -148,6 +148,12 @@ static const struct settingHelp help[SETTING_COUNT] = {
                            "How long it is quiet before an over started by "
                            "VOX ends.",
                            "0.5 s|1 s|2 s|3 s"),
+    [SETTING_DTMF_KEYS] = H(FM "DTMF keys",
+                            "In FM, the keys pressed on the main screens "
+                            "while transmitting are sent as DTMF tones "
+                            "instead of the microphone. The # key sends the "
+                            "tone burst, or DTMF too.",
+                            "0-9 and *|0-9, * and #|Off"),
     [SETTING_FM_ADMIT] = H(FM "When busy",
                            "When PTT is refused in FM: never, while the "
                            "squelch is open, or then only if the signal does "
@@ -931,9 +937,9 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                OFF_ON),
     [SETTING_DMR_PREAMBLE] = H(DX "Preamble",
                                "Bursts of 60 ms sent before a data packet, "
-                               "for radios that sleep between calls: 16 are "
-                               "one second. Not sent before an answer, or "
-                               "within 3 s of other data.",
+                               "for radios that save battery between calls: "
+                               "16 are one second. Not sent before an answer, "
+                               "or within 3 s of other data.",
                                "Off|2|4|8|12|16|24|32"),
     [SETTING_DMR_PING_REPLY] = H(DX "Answer pings",
                                  "Answer the pings of other radios to this "

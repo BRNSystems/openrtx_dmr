@@ -250,7 +250,7 @@ typedef struct
             toneTailDcs     : 1,         // enum toneTailDcs
             sMeterScale     : 1,         // enum sMeterScale
             longPress       : 2,         // enum longPress
-            _reserved13     : 2;
+            dtmfKeys        : 2;         // enum dtmfKeys, core/dtmf_keys.h
     uint8_t usbFilesExit    : 1,         // USB Files ends at the PC's close
             usbNetTx        : 2,         // enum netbridgeTx, netbridge.h
             dmrUdpCompress  : 2,         // enum dmrUdpCompress, dmr_udp.h
