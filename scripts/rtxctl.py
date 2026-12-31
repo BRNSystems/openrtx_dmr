@@ -396,7 +396,7 @@ FOX_NO_BEARING = 0xFFFF
 
 TRANSPORTS = {1: "RTTY", 2: "POCSAG", 3: "APRS", 4: "DMR", 5: "CW", 6: "HELL",
               7: "DTMF", 8: "M17", 9: "DMR Standard", 10: "DMR ETSI",
-              11: "DMR Hytera", 12: "DMR Defined", 13: "Mesh", 14: "Warning"}
+              11: "DMR Hytera", 12: "DMR Defined", 13: "Mesh", 14: "Warning", 15: "5-tone"}
 
 # enum key, openrtx/include/interfaces/keyboard.h
 KEYS = {str(d): 1 << d for d in range(10)}
