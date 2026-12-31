@@ -17,7 +17,7 @@ extern "C" {
 
 /**
  * Every field of settings_t by a stable id, with its name, type and range
- * (docs/specs/hostlink-stores.md). The ids are append-only: a new setting
+ * (docs/specs/config-files.md, MDUV380_HOSTLINK.md). The ids are append-only: a new setting
  * takes the next id before SETTING_COUNT, no id is ever moved or reused.
  * Values are in the unit settings_t stores them in. The functions work on
  * the settings_t given, without locking.
