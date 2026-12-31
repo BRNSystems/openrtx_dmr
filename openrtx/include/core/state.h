@@ -70,6 +70,9 @@ typedef struct {
     bool uiTxDisable;
     bool standby;           // On but dark, core/standby.h
     bool standbyEnds;       // Its time limit is near
+#ifdef CONFIG_EMCOM
+    bool scheduleAway;      // On a schedule's channel: no TX, ui_schedule.c
+#endif
 #ifdef CONFIG_APRS_AUTO
     bool aprsSos;           // The SOS beacon runs, core/aprs_auto.h
 #endif
@@ -256,6 +259,19 @@ uint8_t state_volume(const uint8_t knob, const uint8_t previous);
  * @return true if a message handed to the rtx would be sent.
  */
 bool state_txAllowed(void);
+
+/**
+ * Whether the radio listens to the channel of a schedule for a while, where
+ * nothing is to be transmitted (docs/specs/emcom.md).
+ */
+static inline bool state_listenOnly(void)
+{
+#ifdef CONFIG_EMCOM
+    return state.scheduleAway;
+#else
+    return false;
+#endif
+}
 
 /**
  * Reset the fields of radio state containing user settings and VFO channel.

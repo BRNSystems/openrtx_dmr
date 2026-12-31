@@ -334,4 +334,6 @@ const settings_t default_settings =
     .netShell = NET_SHELL_OFF,             // No command line
     .netChat = 0,                          // No chat room
 #endif
+    .scheduleAlert = SCHEDULE_ALERT_BEEP, // Nothing without the file
+    .scheduleTune = 0,                  // The radio stays where it is
 };

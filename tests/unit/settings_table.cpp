@@ -364,6 +364,8 @@ static const char *const NAMES[] = {
     "net_way",
     "net_shell",
     "net_chat",
+    "schedule_alert",
+    "schedule_tune",
 };
 
 static bool isNumber(const struct settingInfo *info)

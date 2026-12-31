@@ -496,6 +496,7 @@ void *ui_threadFunc(void *arg)
 #endif
 
             rtx_cfg.txDisable = ch->rx_only || state.txDisable
+                             || state_listenOnly()
                              || converter_txBlocked(&state.settings)
                              || (state.standby && (state.settings.standbyTx
                                                    == STANDBY_TX_OFF));

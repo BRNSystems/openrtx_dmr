@@ -7,6 +7,7 @@
 #ifndef UI_FIELD_H
 #define UI_FIELD_H
 
+#include "core/cps.h"
 #include "core/input.h"
 #include "core/position.h"
 #include <stdbool.h>
@@ -115,6 +116,82 @@ const char *_ui_relayMark(void);
 extern const struct fieldTool ui_totpTool;
 #endif
 
+#ifdef CONFIG_EMCOM
+extern const struct fieldTool ui_paceTool;
+
+/**
+ * @return true while the PACE plan is open: F1 reads it aloud.
+ */
+bool _ui_paceOpen(void);
+
+extern const struct fieldTool ui_rollTool;
+
+extern const struct fieldTool ui_scheduleTool;
+
+/**
+ * Follow the schedules, docs/specs/emcom.md, at each pass of the UI thread:
+ * remind, tune to a channel and back.
+ *
+ * @param editing: something is typed on the main screen, or its macro menu
+ * is open.
+ * @param wake: set to light the screen for a reminder.
+ * @param sync_rtx: set when the radio has to be configured again.
+ * @return true if the screen has to be drawn again.
+ */
+bool _ui_scheduleTick(const bool editing, bool *wake, bool *sync_rtx);
+
+/**
+ * A key, before the screen gets it: it ends the reminder, and on a main
+ * screen the listening to the channel of a schedule.
+ *
+ * @param msg: the key.
+ * @param locked: the keys are locked or the macro menu has them, only the
+ * reminder ends.
+ * @param sync_rtx: set when the radio has to be configured again.
+ * @return true if the key was used up.
+ */
+bool _ui_scheduleKey(const kbd_msg_t msg, const bool locked, bool *sync_rtx);
+
+/**
+ * Have the scan of the standby start when the radio is back from the channel
+ * of a schedule.
+ *
+ * @return false if it is not on one: the scan may start.
+ */
+bool _ui_scheduleDeferScan(void);
+
+/**
+ * @return the user's own channel while the radio is on that of a schedule,
+ * which is then in state.channel; else NULL.
+ */
+channel_t *_ui_scheduleHome(void);
+
+/**
+ * The user tuned to a channel on purpose: a schedule that still waits for a
+ * quiet moment does not tune away from it.
+ */
+void _ui_scheduleSkip(void);
+
+/**
+ * Put the user's channel back into the state at once, if the radio is on
+ * that of a schedule. The caller has the radio configured.
+ */
+void _ui_scheduleEnd(void);
+
+/**
+ * Show until when the radio listens to the channel of a schedule in the
+ * middle of the top bar.
+ *
+ * @return false if it does not.
+ */
+bool _ui_scheduleDrawTop(void);
+
+/**
+ * Draw the reminder over any screen, if there is one.
+ */
+void _ui_drawScheduleNotice(void);
+#endif
+
 /**
  * Open the field tools.
  *
@@ -187,6 +264,16 @@ void _ui_fieldTitle(const char *title);
  * Draw a title, and a message in the middle of the screen.
  */
 void _ui_fieldMessage(const char *title, const char *message);
+
+/**
+ * Draw a text from the second line down, wrapped, four lines at most.
+ */
+void _ui_fieldText(const char *text);
+
+/**
+ * Draw a hint, such as what the keys do, in the bottom line.
+ */
+void _ui_fieldHint(const char *hint);
 
 /**
  * Move a selection with the arrows or the knob, wrapping around.

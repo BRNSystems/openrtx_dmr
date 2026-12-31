@@ -12,6 +12,7 @@
 #include "core/graphics.h"
 #include "core/settings_table.h"
 #include "core/state.h"
+#include "core/text_wrap.h"
 #include "core/utils.h"
 #include "ui/ui_default.h"
 #include "ui/ui_field.h"
@@ -22,6 +23,7 @@
 #define CLOCK_YEAR_MIN 25    ///< A clock before 2025 was never set.
 #define JUMP_STEPS 10        ///< Steps of a setting for * and #.
 #define LONG_RANGE_STEPS 100 ///< From here on they work.
+#define TEXT_LINES 4         ///< Of _ui_fieldText().
 
 static int optionsEnter(void);
 static bool optionsKey(const kbd_msg_t msg, bool *home);
@@ -57,6 +59,9 @@ static const struct fieldTool *const tools[] = {
 #ifdef CONFIG_PARROT
     &ui_relayTool,
 #endif
+#ifdef CONFIG_EMCOM
+    &ui_paceTool,       &ui_scheduleTool,   &ui_rollTool,
+#endif
     &optionsTool,
 };
 
@@ -81,6 +86,9 @@ static const uint16_t options[] = {
 #endif
 #ifdef CONFIG_MORSE_TRAINER
     SETTING_CW_TRAIN_SPEED,  SETTING_CW_TRAIN_LESSON,
+#endif
+#ifdef CONFIG_EMCOM
+    SETTING_SCHEDULE_ALERT,  SETTING_SCHEDULE_TUNE,
 #endif
 };
 
@@ -159,6 +167,10 @@ bool _ui_fieldTick(bool *sync_rtx)
 
 bool _ui_fieldDrawTop(void)
 {
+#ifdef CONFIG_EMCOM
+    if (_ui_scheduleDrawTop())
+        return true;
+#endif
 #ifdef CONFIG_MISSED_CALLS
     if (_ui_missedDrawTop())
         return true;
@@ -257,6 +269,36 @@ void _ui_fieldMessage(const char *title, const char *message)
     _ui_fieldTitle(title);
     _ui_printFitted(layout.line2_pos, layout.menu_font, TEXT_ALIGN_CENTER,
                     theme_color(THEME_TEXT), _ui_lineWidth(), "%s", message);
+}
+
+static uint16_t charWidth(const char c)
+{
+    const char buf[2] = { c, '\0' };
+
+    return gfx_getTextWidth(layout.menu_font, buf);
+}
+
+void _ui_fieldText(const char *text)
+{
+    struct textLine lines[TEXT_LINES];
+    point_t pos = layout.line1_pos;
+    size_t count = text_wrap(text, _ui_lineWidth(), charWidth, lines,
+                             TEXT_LINES);
+
+    if (count > TEXT_LINES)
+        count = TEXT_LINES;
+    for (size_t i = 0; i < count; i++) {
+        pos.y += layout.menu_h;
+        gfx_print(pos, layout.menu_font, TEXT_ALIGN_LEFT,
+                  theme_color(THEME_TEXT), "%.*s", (int)lines[i].len,
+                  lines[i].start);
+    }
+}
+
+void _ui_fieldHint(const char *hint)
+{
+    _ui_printFitted(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
+                    theme_color(THEME_TEXT), _ui_lineWidth(), "%s", hint);
 }
 
 uint32_t _ui_fieldClock(const datetime_t *time)

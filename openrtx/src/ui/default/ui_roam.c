@@ -155,7 +155,8 @@ void ui_roamUpdate(bool *sync_rtx)
     const uint32_t now = getTick();
     const uint32_t limit = dmrRoam_limit(s->dmrRoam, s->dmrRoamWake);
     bool possible = (limit != 0) && (state.ui_screen == MAIN_MEM)
-                 && !platform_getPttStatus() && !ui_scanRunning();
+                 && !platform_getPttStatus() && !ui_scanRunning()
+                 && !state_listenOnly();
 
 #ifdef CONFIG_DUAL_WATCH
     possible = possible && (state.settings.dualWatch == false);

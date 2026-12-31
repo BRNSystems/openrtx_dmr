@@ -235,6 +235,9 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_relay.c',
                   'openrtx/src/ui/default/ui_morse.c',
                   'openrtx/src/ui/default/ui_totp.c',
+                  'openrtx/src/ui/default/ui_pace.c',
+                  'openrtx/src/ui/default/ui_schedule.c',
+                  'openrtx/src/ui/default/ui_rollcall.c',
                   'openrtx/src/ui/default/ui_scripts.c',
                   'openrtx/src/ui/default/ui_dmr_call.c',
                   'openrtx/src/ui/default/ui_channel_dir.c',
@@ -657,6 +660,10 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/relay_tx.c',
              'openrtx/src/core/sha1.c',
              'openrtx/src/core/totp.c',
+             'openrtx/src/core/tune_target.c',
+             'openrtx/src/core/pace.c',
+             'openrtx/src/core/schedule.c',
+             'openrtx/src/core/roll_call.c',
              'openrtx/src/core/repeaters.c',
              'openrtx/src/core/pocsag_rx.c',
              'openrtx/src/core/msg_contacts.c',
@@ -903,6 +910,10 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/relay_tx.c',
                'openrtx/src/core/sha1.c',
                'openrtx/src/core/totp.c',
+               'openrtx/src/core/tune_target.c',
+               'openrtx/src/core/pace.c',
+               'openrtx/src/core/schedule.c',
+               'openrtx/src/core/roll_call.c',
                'openrtx/src/core/repeaters.c',
                'openrtx/src/core/pocsag_rx.c',
                'openrtx/src/core/msg_contacts.c',
@@ -2145,6 +2156,10 @@ totp_test = executable('totp_test',
                        sources : unit_test_src + ['tests/unit/totp.cpp'],
                        kwargs  : unit_test_opts)
 
+emcom_test = executable('emcom_test',
+                        sources : unit_test_src + ['tests/unit/emcom.cpp'],
+                        kwargs  : unit_test_opts)
+
 waypoints_test = executable('waypoints_test',
                             sources : unit_test_src + ['tests/unit/waypoints.cpp'],
                             kwargs  : unit_test_opts)
@@ -3002,6 +3017,7 @@ test('Parrot Test', parrot_test)
 test('Text Gateway Test', gateway_test)
 test('Recorder Overs Test', recorder_over_test)
 test('One-Time Codes Test', totp_test)
+test('Emergency Tools Test', emcom_test)
 test('Repeaters Test', repeaters_test)
 test('Messenger Contacts Test', msg_contacts_test)
 test('SSTV Image Test', sstv_image_test)

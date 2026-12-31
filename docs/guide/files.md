@@ -18,6 +18,7 @@ channels, settings, messages, recordings, pictures.
 | `/config/settings.ini` | all settings, as text |
 | `/config/channels.csv`, `contacts.csv`, `zones.csv` | the codeplug as tables |
 | `/config/README.txt` | explains the columns of these tables |
+| `/config/pace.txt`, `schedule.txt` | the PACE plan and the schedules, see [More tools](more-tools.md#pace-plan) |
 | `/cps` | the codeplug the radio uses. Do not edit |
 | `/msg` | message contacts, quick texts |
 | `/sms/inbox` | messages |
@@ -31,6 +32,7 @@ channels, settings, messages, recordings, pictures.
 | `/m17/dest.txt` | reflectors and stations |
 | `/db/users.bin` | names of DMR IDs |
 | `/voice` | voice files |
+| `/nets` | net control lists, as CSV |
 | `/scripts` | scripts and their logs |
 | `/inbox`, `/share` | files received, zones to send |
 

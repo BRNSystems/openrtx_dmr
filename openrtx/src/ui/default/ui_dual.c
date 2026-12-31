@@ -5,6 +5,7 @@
  */
 
 #include "ui/ui_dual.h"
+#include "ui/ui_field.h"
 #include "ui/ui_default.h"
 #include "ui/ui_scan.h"
 #include "core/beeps.h"
@@ -189,6 +190,10 @@ static void swapBytes(void *a, void *b, const size_t len)
  */
 static void swapSides(bool *sync_rtx)
 {
+#ifdef CONFIG_EMCOM
+    // Each side keeps its own channel
+    _ui_scheduleEnd();
+#endif
     struct dualSide *other = &state.dualOther;
     const bool shownMem = (state.ui_screen == MAIN_MEM);
     const uint16_t index = state.channel_index;

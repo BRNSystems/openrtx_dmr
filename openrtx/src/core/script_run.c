@@ -484,6 +484,7 @@ static int mayTransmit(const uint8_t cmd)
     getLimits(&limits);
     radio.freq[0] = state.channel.tx_frequency;
     radio.txDisabled = state.channel.rx_only || state.txDisable
+                    || state_listenOnly()
                     || converter_txBlocked(&state.settings);
     // The PTT works on the main screens only
     if ((cmd == HOSTLINK_CMD_PTT) || (cmd == HOSTLINK_CMD_AUDIO))

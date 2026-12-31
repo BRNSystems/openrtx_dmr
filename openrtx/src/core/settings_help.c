@@ -1361,6 +1361,17 @@ static const struct settingHelp help[SETTING_COUNT] = {
                            "Off|Manual|Auto"),
     [SETTING_RX_NOTCH_HZ] = H(MT "Tone filter Hz",
                               "Frequency of the manual tone filter.", NULL),
+    [SETTING_SCHEDULE_ALERT] = H(MT "Alarm",
+                                 "What the radio does at each time set in a "
+                                 "file on the radio: show its text, and with "
+                                 "Beep also a tone.",
+                                 "Off|Screen|Beep"),
+    [SETTING_SCHEDULE_TUNE] = H(MT "Tune on alarm",
+                                "At each time set in the file, go to the "
+                                "channel given there, and back after it. "
+                                "Nothing is transmitted while there. Enter "
+                                "stays there, Esc goes back.",
+                                OFF_ON),
     [SETTING_REC_MISSED] = H(MT "No answer",
                              "Calls to the own ID or callsign that get no "
                              "answer: a list of them, and their number on the "

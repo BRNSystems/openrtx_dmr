@@ -64,6 +64,7 @@
 #include "core/script_run.h"
 #endif
 #include "core/converter.h"
+#include "core/tune_target.h"
 #include "core/dmr_call.h"
 #include "core/cps_edit.h"
 #include "interfaces/nvmem.h"
@@ -1705,6 +1706,43 @@ bool _ui_tuneVfo(const channel_t *channel, bool *sync_rtx)
     *sync_rtx = true;
     return true;
 }
+
+#ifdef CONFIG_EMCOM
+static channel_t *_ui_shownVfo(void);
+
+int _ui_tuneTarget(const char *where, bool *sync_rtx)
+{
+    int32_t position;
+    channel_t *ch = malloc(sizeof(*ch));
+
+    if (ch == NULL)
+        return -ENOMEM;
+
+    int ret = tuneTarget_find(where, state.channel.power, ch, &position);
+    if ((ret == 0) && !_ui_channel_valid(ch))
+        ret = -ERANGE;
+
+    if ((ret == 0) && (position < 0)) {
+        _ui_tuneVfo(ch, sync_rtx);
+    } else if (ret == 0) {
+        // The VFO is kept when it was in use
+        if (_ui_shownVfo() == &state.channel)
+            state.vfo_channel = state.channel;
+        state.channel = *ch;
+        state.channel_index = (uint16_t)position;
+        state.bank_enabled = false;
+        ui_state.last_main_state = MAIN_MEM;
+        *sync_rtx = true;
+    }
+    if (ret == 0) {
+        state.ui_screen = ui_state.last_main_state;
+        _ui_scheduleSkip();
+    }
+
+    free(ch);
+    return ret;
+}
+#endif
 
 static int _ui_fsm_loadChannel(int16_t channel_index, bool *sync_rtx)
 {
@@ -4500,6 +4538,11 @@ static channel_t *_ui_shownVfo(void)
             break;
     }
 
+#ifdef CONFIG_EMCOM
+    channel_t *home = _ui_scheduleHome();
+    if (vfoActive && (home != NULL))
+        return home;
+#endif
     return vfoActive ? &state.channel : &state.vfo_channel;
 }
 
@@ -4926,6 +4969,15 @@ void ui_updateFSM(bool *sync_rtx)
     if (_ui_fieldTick(sync_rtx) && !standby)
         redraw_needed = true;
 #endif
+#ifdef CONFIG_EMCOM
+    bool remind;
+    const bool scheduled = _ui_scheduleTick(ui_state.edit_mode || macro_menu,
+                                            &remind, sync_rtx);
+    if (remind && (state.settings.blackout < BLACKOUT_SCREEN))
+        _ui_exitStandby(getTick());
+    if (scheduled && !standby)
+        redraw_needed = true;
+#endif
 #ifdef CONFIG_SCRIPT
     bool notice;
     if (_ui_scriptsNoticeChanged(&notice)) {
@@ -5134,6 +5186,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
             return;
 #ifdef CONFIG_DMR_ROAM
         ui_roamCancel(sync_rtx);
+#endif
+#ifdef CONFIG_EMCOM
+        if (_ui_scheduleKey(msg, ui_state.input_locked || macro_latched,
+                            sync_rtx))
+            return;
 #endif
 #ifdef CONFIG_SSTV_RX
         // The first key press closes a received SSTV picture
@@ -6451,6 +6508,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                     *sync_rtx = true;
                     state.ui_screen = ui_state.last_main_state;
                 }
+#ifdef CONFIG_EMCOM
+                // F1 reads there, and is no replay
+                f1Handled = _ui_paceOpen();
+#endif
                 break;
             }
 #endif
@@ -8470,6 +8531,10 @@ static const channel_t *_ui_storedVfo(void)
             break;
     }
     const channel_t *vfo = vfoActive ? &state.channel : &state.vfo_channel;
+#ifdef CONFIG_EMCOM
+    if (vfoActive && (_ui_scheduleHome() != NULL))
+        vfo = _ui_scheduleHome();
+#endif
 #ifdef CONFIG_DUAL_WATCH
     // The stored VFO is side A's; side B's goes with the settings
     vfo = ui_dualVfoA(vfo);
@@ -8914,6 +8979,12 @@ bool ui_updateGUI()
 #endif
         _ui_drawScriptsNotice();
 #endif
+#ifdef CONFIG_EMCOM
+#ifdef CONFIG_PIN_LOCK
+    if (!ui_state.pin_locked)
+#endif
+        _ui_drawScheduleNotice();
+#endif
 
     redraw_needed = false;
     return true;
@@ -8939,4 +9010,8 @@ bool ui_pushEvent(const uint8_t type, const uint32_t data)
 
 void ui_terminate()
 {
+#ifdef CONFIG_EMCOM
+    // The channel in use is stored next
+    _ui_scheduleEnd();
+#endif
 }
