@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "core/channel_save.h"
 #include "core/cps_edit.h"
 #include "core/graphics.h"
 #include "core/input.h"
@@ -29,7 +30,7 @@
 #define BANDS_MAX 2          ///< VHF and UHF.
 #define LIST_LIMIT 256       ///< Rows a list shows: menu_selected is 8 bits.
 #define ROW_SAVE 0xFF        ///< Row id of the Save entry.
-#define ROWS_MAX 20          ///< Rows of the longest form, Save included.
+#define ROWS_MAX 21          ///< Rows of the longest form, Save included.
 #define DMR_ID_MAX 0xFFFFFFU ///< Highest DMR ID.
 #define VALUE_MAX 40         ///< Characters of a value shown.
 #define GROUP_MAX 32         ///< IDs of an RX group list.
@@ -83,6 +84,7 @@ enum channelField {
     CH_M17_CONTACT,
     CH_SCAN_LIST,
     CH_SCAN_CHANNELS,
+    CH_ZONE, ///< Not of the channel: whether it goes into the zone in use.
     CH_FIELDS,
 };
 
@@ -111,9 +113,32 @@ enum zoneField {
 
 static const uint8_t editModes[] = {
     OPMODE_FM,
+#ifdef CONFIG_CW
+    OPMODE_CW,
+#endif
+#ifdef CONFIG_SSTV
+    OPMODE_SSTV,
+#endif
+#ifdef CONFIG_RTTY
+    OPMODE_RTTY,
+#endif
+#ifdef CONFIG_POCSAG
+    OPMODE_POCSAG,
+#endif
+#ifdef CONFIG_OOK
+    OPMODE_OOK,
+#endif
+#ifdef CONFIG_APRS
+    OPMODE_APRS,
+#endif
+#ifdef CONFIG_YSF
+    OPMODE_YSF,
+#endif
+#ifdef CONFIG_SONDE
+    OPMODE_SONDE,
+#endif
 #ifdef CONFIG_DMR
-    OPMODE_DMR,
-    OPMODE_DMR2,
+    OPMODE_DMR,    OPMODE_DMR2,
 #endif
 #ifdef CONFIG_M17
     OPMODE_M17,
@@ -122,9 +147,32 @@ static const uint8_t editModes[] = {
 
 static const char *const modeNames[] = {
     "FM",
+#ifdef CONFIG_CW
+    "CW",
+#endif
+#ifdef CONFIG_SSTV
+    "SSTV",
+#endif
+#ifdef CONFIG_RTTY
+    "RTTY",
+#endif
+#ifdef CONFIG_POCSAG
+    "POCSAG",
+#endif
+#ifdef CONFIG_OOK
+    "OOK",
+#endif
+#ifdef CONFIG_APRS
+    "APRS",
+#endif
+#ifdef CONFIG_YSF
+    "YSF",
+#endif
+#ifdef CONFIG_SONDE
+    "Sonde",
+#endif
 #ifdef CONFIG_DMR
-    "DMR",
-    "DMR2",
+    "DMR",    "DMR2",
 #endif
 #ifdef CONFIG_M17
     "M17",
@@ -206,6 +254,10 @@ static const struct cpsField channelFields[CH_FIELDS] = {
                        .max = UINT8_MAX,
                        .type = CPS_FIELD_NUMBER },
     [CH_SCAN_CHANNELS] = { .label = "Scan channels", .type = CPS_FIELD_NUMBER },
+    [CH_ZONE] = { .label = "Add to zone",
+                  .choices = offOn,
+                  .max = 1,
+                  .type = CPS_FIELD_ENUM },
 };
 
 static const struct cpsField contactFields[CT_FIELDS] = {
@@ -267,6 +319,9 @@ static struct {
     char input[CPS_EDIT_INPUT_MAX]; ///< Digits typed.
     char call[M17_ADDRESS_CALL_MAX + 1]; ///< Callsign of an M17 contact.
     bool created;                        ///< A new record.
+    bool addZone;    ///< A new channel goes into the zone in use.
+    uint8_t back;    ///< Screen it was opened from.
+    uint8_t backRow; ///< Its selected row.
 } ed;
 
 static size_t radioBands(struct cpsBand *bands)
@@ -390,6 +445,8 @@ static void buildRows(void)
             addRow(CH_SCAN_LIST);
             if (ed.rec.ch.scanList_index != 0)
                 addRow(CH_SCAN_CHANNELS);
+            if (ed.created && state.bank_enabled)
+                addRow(CH_ZONE);
             break;
 
         case CPS_KIND_CONTACT:
@@ -505,6 +562,8 @@ static uint32_t channelValue(const uint8_t id)
             return ch->scanList_index;
         case CH_SCAN_CHANNELS:
             return scanListSize(ch);
+        case CH_ZONE:
+            return ed.addZone;
         default:
             return 0;
     }
@@ -518,11 +577,11 @@ static void setMode(channel_t *ch, const uint8_t mode)
     const bool wasDmr = rtx_isDmrMode(ch->mode);
 
     ch->mode = mode;
-    if (mode == OPMODE_FM) {
-        memset(&ch->fm, 0, sizeof(ch->fm));
-    } else if (mode == OPMODE_M17) {
+    if (mode == OPMODE_M17) {
         memset(&ch->m17, 0, sizeof(ch->m17));
         ch->m17.mode = DIGITAL_VOICE;
+    } else if (!rtx_isDmrMode(mode)) {
+        memset(&ch->fm, 0, sizeof(ch->fm));
     } else if (!wasDmr) {
         cps_setDmrDefaults(ch);
     }
@@ -603,6 +662,9 @@ static void setChannelValue(const uint8_t id, const uint32_t value)
         case CH_SCAN_LIST:
             ch->scanList_index = value;
             buildRows();
+            break;
+        case CH_ZONE:
+            ed.addZone = (value != 0);
             break;
         default:
             break;
@@ -689,7 +751,10 @@ static uint8_t listScreen(const uint8_t kind)
  */
 static uint8_t listRow(const uint8_t kind, const uint16_t pos)
 {
-    return (uint8_t)((kind == CPS_KIND_ZONE) ? (pos + 1U) : pos);
+    const uint32_t row = (kind == CPS_KIND_ZONE) ? (pos + 1U) : pos;
+
+    // Finding by name reaches records past the end of the list
+    return (row < LIST_LIMIT) ? (uint8_t)row : (LIST_LIMIT - 1U);
 }
 
 void _ui_cpsListOpen(const uint8_t kind)
@@ -709,8 +774,11 @@ static void closeEditor(ui_state_t *ui_state)
     _ui_cpsListOpen(ed.kind);
     ui_state->edit_mode = false;
     ui_state->edit_channel_name = false;
-    ui_state->menu_selected = listRow(ed.kind, ed.pos);
-    state.ui_screen = listScreen(ed.kind);
+    state.ui_screen = ed.back;
+    if (ed.back == listScreen(ed.kind))
+        ui_state->menu_selected = listRow(ed.kind, ed.pos);
+    else
+        ui_state->menu_selected = ed.backRow;
 }
 
 static void newRecord(const uint16_t pos)
@@ -786,6 +854,9 @@ static void openEditor(ui_state_t *ui_state, const uint8_t kind,
     ed.input[0] = '\0';
     ed.call[0] = '\0';
     ed.created = !cpsEdit_used(kind, pos);
+    ed.addZone = false;
+    ed.back = listScreen(kind);
+    ed.backRow = 0;
 
     if (ed.created || (readRecord(pos) < 0)) {
         ed.created = true;
@@ -798,6 +869,63 @@ static void openEditor(ui_state_t *ui_state, const uint8_t kind,
     ui_state->edit_channel_name = false;
     state.ui_screen = CPS_EDIT;
 }
+
+#ifdef CONFIG_CHANNEL_TOOLS
+/*
+ * Remember the screen the editor goes back to, not the list.
+ */
+static void comeBackTo(const uint8_t screen, const uint8_t row)
+{
+    ed.back = screen;
+    ed.backRow = row;
+}
+
+int _ui_cpsSaveTuned(ui_state_t *ui_state, const uint8_t back)
+{
+    const int slot = cpsEdit_freeSlot(CPS_KIND_CHANNEL);
+    if (slot < 0)
+        return slot;
+
+    openEditor(ui_state, CPS_KIND_CHANNEL, (uint16_t)slot, VIEW_FIELDS);
+    comeBackTo(back, 0);
+    state_ownChannel();
+    channelSave_tuned(&ed.rec.ch);
+    channelSave_name(&ed.rec.ch);
+    ed.addZone = state.bank_enabled;
+    buildRows();
+    return 0;
+}
+
+int _ui_cpsSaveContact(ui_state_t *ui_state, const contact_t *contact)
+{
+    const struct cpsMatch match = { .station = contact, .text = "" };
+    const uint8_t back = state.ui_screen;
+    const uint8_t row = ui_state->menu_selected;
+    uint16_t pos = 0;
+
+    int slot = cps_find(CPS_TABLE_CONTACTS, &match, &pos, UINT16_MAX);
+    if (slot == -ENOENT)
+        slot = cpsEdit_freeSlot(CPS_KIND_CONTACT);
+    if (slot < 0)
+        return slot;
+
+    openEditor(ui_state, CPS_KIND_CONTACT, (uint16_t)slot, VIEW_FIELDS);
+    comeBackTo(back, row);
+    if (ed.created) {
+        ed.rec.ct = *contact;
+        if (contact->mode == OPMODE_M17)
+            m17addr_decode(contact->info.m17.address, ed.call);
+        buildRows();
+    }
+    return 0;
+}
+
+void _ui_cpsEditRecord(ui_state_t *ui_state, const uint8_t kind,
+                       const uint16_t pos)
+{
+    openEditor(ui_state, kind, pos, VIEW_FIELDS);
+}
+#endif
 
 bool _ui_cpsListKey(ui_state_t *ui_state, const kbd_msg_t msg,
                     const uint8_t kind)
@@ -825,6 +953,18 @@ bool _ui_cpsListKey(ui_state_t *ui_state, const kbd_msg_t msg,
             openEditor(ui_state, kind, (uint16_t)slot, VIEW_FIELDS);
         return true;
     }
+
+#ifdef CONFIG_CHANNEL_TOOLS
+    if ((msg.keys & KEY_2) && (kind == CPS_KIND_CHANNEL)) {
+        _ui_cpsSaveTuned(ui_state, MENU_CHANNEL);
+        return true;
+    }
+
+    if (msg.keys & KEY_0) {
+        _ui_findEnter(ui_state, kind);
+        return true;
+    }
+#endif
 
     if (msg.keys & KEY_9) {
         if (cpsEdit_used(kind, pos))
@@ -1005,6 +1145,34 @@ static void startValue(ui_state_t *ui_state, const uint8_t id)
     ui_state->edit_mode = true;
 }
 
+/*
+ * Write the record and leave. A new channel is stored even if its zone does
+ * not take it: then the editor stays, to say so, with a stored channel.
+ */
+static void saveAndClose(ui_state_t *ui_state, bool *sync_rtx)
+{
+    int ret = saveRecord(sync_rtx);
+
+#ifdef CONFIG_CHANNEL_TOOLS
+    if ((ret == 0) && ed.created && (ed.kind == CPS_KIND_CHANNEL)
+        && state.bank_enabled && ed.addZone) {
+        ed.created = false;
+        ret = channelSave_addToZone(state.bank, ed.pos);
+        if (ret < 0) {
+            buildRows();
+            ed.message = (ret == -ENOSPC) ? "Saved, zone full" :
+                                            "Saved, not in zone";
+            return;
+        }
+    }
+#endif
+
+    if (ret == 0)
+        closeEditor(ui_state);
+    else
+        ed.message = cpsEdit_errorText(ret);
+}
+
 static void fieldsKey(ui_state_t *ui_state, const kbd_msg_t msg, bool *sync_rtx)
 {
     if (msg.keys & (KEY_UP | KNOB_LEFT)) {
@@ -1020,11 +1188,7 @@ static void fieldsKey(ui_state_t *ui_state, const kbd_msg_t msg, bool *sync_rtx)
             return;
         }
 
-        const int ret = saveRecord(sync_rtx);
-        if (ret == 0)
-            closeEditor(ui_state);
-        else
-            ed.message = cpsEdit_errorText(ret);
+        saveAndClose(ui_state, sync_rtx);
     }
 }
 

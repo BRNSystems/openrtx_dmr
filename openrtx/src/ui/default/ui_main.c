@@ -204,6 +204,15 @@ void _ui_drawMainTop(ui_state_t * ui_state)
 
 void _ui_drawBankChannel()
 {
+#ifdef CONFIG_CHANNEL_TOOLS
+    char typed[2 * CPS_STR_SIZE];
+
+    if (_ui_channelDigitsText(typed, sizeof(typed))) {
+        _ui_printFitted(layout.line1_pos, layout.line1_font, TEXT_ALIGN_CENTER,
+                        theme_color(THEME_TEXT), _ui_lineWidth(), "%s", typed);
+        return;
+    }
+#endif
     // Print Bank number, channel number and Channel name
     uint16_t b = (last_state.bank_enabled) ? last_state.bank : 0;
     _ui_printFitted(layout.line1_pos, layout.line1_font, TEXT_ALIGN_CENTER,

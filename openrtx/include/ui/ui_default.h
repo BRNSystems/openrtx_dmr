@@ -53,6 +53,9 @@ enum uiScreen
 #ifdef CONFIG_CPS_EDIT
     CPS_EDIT,
 #endif
+#ifdef CONFIG_CHANNEL_TOOLS
+    CPS_FIND, ///< A record of the codeplug by its name, ui_find.c.
+#endif
     MENU_CONTACTS,
 #ifdef CONFIG_SMS_HISTORY
     SMS_MENU,
@@ -449,6 +452,9 @@ enum settingsAccessibilityItems
     A_KEY_F1,
     A_KEY_F1_LONG,
     A_VOLUME_LOCK,
+#ifdef CONFIG_CHANNEL_TOOLS
+    A_CHANNEL_DIGITS,
+#endif
 #ifdef CONFIG_BATTERY_WARN
     A_BATTERY_WARN,
 #endif
@@ -1613,7 +1619,8 @@ uint16_t _ui_cpsListEnd(const uint8_t kind);
 
 /**
  * Keys of a codeplug list: F1 edits the selected record, 1 creates one in
- * the first free slot, 9 deletes the selected one, after a confirmation.
+ * the first free slot, 2 a channel of what is tuned, 0 finds by name, 9
+ * deletes the selected one, after a confirmation.
  *
  * @param ui_state: the UI state.
  * @param msg: the key event.
@@ -1639,6 +1646,110 @@ void _ui_cpsEditKey(ui_state_t *ui_state, const kbd_msg_t msg,
  * @param ui_state: the UI state.
  */
 void _ui_drawCpsEdit(ui_state_t *ui_state);
+#endif
+#ifdef CONFIG_CHANNEL_TOOLS
+/**
+ * Open the channel editor on a free slot, filled with what is tuned.
+ *
+ * @param ui_state: the UI state.
+ * @param back: enum uiScreen the editor goes back to.
+ * @return 0, or a negative errno value: the screen stays.
+ */
+int _ui_cpsSaveTuned(ui_state_t *ui_state, const uint8_t back);
+
+/**
+ * Open the contact editor on a station: on the contact it is already, else on
+ * a new one. The editor goes back to the screen shown now.
+ *
+ * @param ui_state: the UI state.
+ * @param contact: the station, with a name.
+ * @return 0, or a negative errno value: the screen stays.
+ */
+int _ui_cpsSaveContact(ui_state_t *ui_state, const contact_t *contact);
+
+/**
+ * Open the editor on a record, wherever it is in the codeplug.
+ *
+ * @param ui_state: the UI state.
+ * @param kind: enum cpsKind.
+ * @param pos: the slot.
+ */
+void _ui_cpsEditRecord(ui_state_t *ui_state, const uint8_t kind,
+                       const uint16_t pos);
+
+/**
+ * What the keys of the search ask for.
+ */
+enum findResult {
+    FIND_STAY = 0, ///< Nothing, the search goes on.
+    FIND_LEAVE,    ///< Back to the list.
+    FIND_USE,      ///< What Enter in the list does with the record.
+    FIND_EDIT,     ///< Edit the record.
+};
+
+/**
+ * Open the search by name, on the heap until _ui_findExit(). Shows CPS_FIND.
+ *
+ * @param ui_state: the UI state.
+ * @param kind: enum cpsKind searched.
+ * @return 0, or -ENOMEM: the screen stays.
+ */
+int _ui_findEnter(ui_state_t *ui_state, const uint8_t kind);
+
+/**
+ * Close the search.
+ *
+ * @return enum cpsKind that was searched.
+ */
+uint8_t _ui_findExit(void);
+
+/**
+ * Look at some more records; called at every pass of the UI thread.
+ *
+ * @return true if there is something new to draw.
+ */
+bool _ui_findTick(void);
+
+/**
+ * Keys of the search.
+ *
+ * @param msg: the key event.
+ * @param pos: set to the selected record for FIND_USE and FIND_EDIT.
+ * @return enum findResult.
+ */
+enum findResult _ui_findKey(const kbd_msg_t msg, uint16_t *pos);
+
+/**
+ * Draw the search.
+ */
+void _ui_drawFind(void);
+
+/**
+ * Keys of the memory screen that type the number of a channel.
+ *
+ * @param msg: the key event.
+ * @param index: set to the index of the channel to go to, or -1.
+ * @return true if the key was taken.
+ */
+bool _ui_channelDigitsKey(const kbd_msg_t msg, int32_t *index);
+
+/**
+ * Time passing while a number is typed; called at every pass of the UI.
+ *
+ * @param cancelled: drop what was typed, as leaving the screen does.
+ * @param index: set to the index of the channel to go to, or -1.
+ * @return true if the screen changes.
+ */
+bool _ui_channelDigitsTick(const bool cancelled, int32_t *index);
+
+/**
+ * The number typed and the name of its channel, for the memory screen.
+ *
+ * @param buf: filled with it.
+ * @param size: size of buf.
+ * @return false if nothing is typed.
+ */
+bool _ui_channelDigitsText(char *buf, const size_t size);
 #endif
 
 /**

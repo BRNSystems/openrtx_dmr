@@ -754,6 +754,9 @@ const char *const settings_accessibility_items[] =
     "F1 short",
     "F1 long",
     "Volume lock",
+#ifdef CONFIG_CHANNEL_TOOLS
+    "Channel digits",
+#endif
 #ifdef CONFIG_BATTERY_WARN
     "Battery beep",
 #endif
@@ -1800,6 +1803,121 @@ static int _ui_fsm_loadChannel(int16_t channel_index, bool *sync_rtx)
 }
 
 /*
+ * Tune a channel, by its position in the codeplug, and show the memory
+ * screen. A zone in use stays so if the channel is in it.
+ */
+static void _ui_useChannel(const uint16_t pos, bool *sync_rtx)
+{
+    int32_t index = pos;
+
+    // If we were in VFO mode, save VFO channel
+    if (ui_state.last_main_state == MAIN_VFO)
+        state.vfo_channel = state.channel;
+
+    if (state.bank_enabled) {
+        bankHdr_t zone = { 0 };
+
+        cps_readBankHeader(&zone, state.bank);
+        for (index = 0; index < zone.ch_count; index++) {
+            if (cps_readBankData(state.bank, (uint16_t)index) == pos)
+                break;
+        }
+        if (index >= zone.ch_count) {
+            state.bank_enabled = false;
+            index = pos;
+        }
+    }
+
+    _ui_fsm_loadChannel((int16_t)index, sync_rtx);
+    state.ui_screen = MAIN_MEM;
+}
+
+/*
+ * Go to the first channel of a zone, 0 for all channels, on the memory
+ * screen.
+ */
+static void _ui_useZone(const uint16_t row, bool *sync_rtx)
+{
+    bankHdr_t zone;
+
+    if ((row > 0) && (cps_readBankHeader(&zone, row - 1U) < 0))
+        return;
+
+    state.bank_enabled = (row > 0);
+    state.bank = row - 1U;
+    // If we were in VFO mode, save VFO channel
+    if (ui_state.last_main_state == MAIN_VFO)
+        state.vfo_channel = state.channel;
+    _ui_fsm_loadChannel(0, sync_rtx);
+    state.ui_screen = MAIN_MEM;
+}
+
+/*
+ * Call a contact, on a DMR channel.
+ */
+static void _ui_useContact(const uint16_t pos, bool *sync_rtx)
+{
+#ifdef CONFIG_DMR
+    if (!_ui_dmrCallContact(pos))
+        return;
+
+    *sync_rtx = true;
+    state.ui_screen = ui_state.last_main_state;
+#else
+    (void)pos;
+    (void)sync_rtx;
+#endif
+}
+
+#ifdef CONFIG_CHANNEL_TOOLS
+/*
+ * Keys of the search by name.
+ */
+static void _ui_findKeys(const kbd_msg_t msg, bool *sync_rtx)
+{
+    uint16_t pos;
+    const enum findResult result = _ui_findKey(msg, &pos);
+
+    if (result == FIND_STAY)
+        return;
+
+    const uint8_t kind = _ui_findExit();
+    // Back in the list, unless the record is used or edited
+    if (kind == CPS_KIND_CHANNEL)
+        state.ui_screen = MENU_CHANNEL;
+    else if (kind == CPS_KIND_CONTACT)
+        state.ui_screen = MENU_CONTACTS;
+    else
+        state.ui_screen = MENU_BANK;
+
+    if (result == FIND_EDIT)
+        _ui_cpsEditRecord(&ui_state, kind, pos);
+    if (result != FIND_USE)
+        return;
+
+    if (kind == CPS_KIND_CHANNEL)
+        _ui_useChannel(pos, sync_rtx);
+    else if (kind == CPS_KIND_CONTACT)
+        _ui_useContact(pos, sync_rtx);
+    else
+        _ui_useZone(pos + 1U, sync_rtx);
+}
+
+/*
+ * Go to the channel of which the number was typed, none if it is negative.
+ */
+static void _ui_typedChannel(const int32_t index, bool *sync_rtx)
+{
+    if (index < 0)
+        return;
+
+    _ui_fsm_loadChannel((int16_t)index, sync_rtx);
+    vp_announceChannelName(&state.channel, state.channel_index + 1,
+                           vp_getVoiceLevelQueueFlags());
+}
+#endif
+
+/*
  * Tune to the frequencies typed, as the radio shows them: false if one is
  * outside the bands. Says them.
  */
@@ -2588,6 +2706,18 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
     // CTCSS Encode/Decode Selection
     enum vpQueueFlags queueFlags = vp_getVoiceLevelQueueFlags();
 
+#ifdef CONFIG_CHANNEL_TOOLS
+    // What is tuned becomes a channel
+    if ((msg.keys & KEY_ENTER) && !msg.long_press && !ui_state.input_locked
+        && !ui_state.edit_mode
+        && ((state.ui_screen == MAIN_VFO) || (state.ui_screen == MAIN_MEM))) {
+        if (_ui_cpsSaveTuned(&ui_state, state.ui_screen) == 0) {
+            macro_latched = false;
+            macro_menu = false;
+        }
+        return;
+    }
+#endif
 #ifdef CONFIG_BANDPLAN
     if ((msg.keys & KEY_0) && !msg.long_press && (state.ui_screen == MAIN_VFO))
     {
@@ -5076,6 +5206,19 @@ void ui_updateFSM(bool *sync_rtx)
         redraw_needed = true;
 #endif
     _ui_updateFSMStep(sync_rtx);
+#ifdef CONFIG_CHANNEL_TOOLS
+    int32_t typed;
+#ifdef CONFIG_HOSTLINK
+    const bool ptt = platform_getPttStatus() || hostlink_ptt();
+#else
+    const bool ptt = platform_getPttStatus();
+#endif
+    if (_ui_channelDigitsTick(ptt || macro_menu, &typed) && !standby)
+        redraw_needed = true;
+    _ui_typedChannel(typed, sync_rtx);
+    if (_ui_findTick() && !standby)
+        redraw_needed = true;
+#endif
     _ui_updateTxInhibit(sync_rtx);
 
     if (state.ui_screen != screen)
@@ -5762,6 +5905,14 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 }
                 if (ui_state.input_locked)
                     break;
+#ifdef CONFIG_CHANNEL_TOOLS
+                int32_t typed;
+                if (!ui_state.edit_mode
+                    && _ui_channelDigitsKey(msg, &typed)) {
+                    _ui_typedChannel(typed, sync_rtx);
+                    break;
+                }
+#endif
                 // M17 Destination callsign input
                 if(ui_state.edit_mode)
                 {
@@ -6313,47 +6464,12 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 }
                 else if(msg.keys & KEY_ENTER)
                 {
-                    if(state.ui_screen == MENU_BANK)
-                    {
-                        bankHdr_t newbank;
-                        int result = 0;
-                        // If "All channels" is selected, load default bank
-                        if(ui_state.menu_selected == 0)
-                            state.bank_enabled = false;
-                        else
-                        {
-                            state.bank_enabled = true;
-                            result = cps_readBankHeader(&newbank, ui_state.menu_selected - 1);
-                        }
-                        if(result != -1)
-                        {
-                            state.bank = ui_state.menu_selected - 1;
-                            // If we were in VFO mode, save VFO channel
-                            if(ui_state.last_main_state == MAIN_VFO)
-                                state.vfo_channel = state.channel;
-                            // Load bank first channel
-                            _ui_fsm_loadChannel(0, sync_rtx);
-                            // Switch to MEM screen
-                            state.ui_screen = MAIN_MEM;
-                        }
-                    }
-                    if(state.ui_screen == MENU_CHANNEL)
-                    {
-                        // If we were in VFO mode, save VFO channel
-                        if(ui_state.last_main_state == MAIN_VFO)
-                            state.vfo_channel = state.channel;
-                        _ui_fsm_loadChannel(ui_state.menu_selected, sync_rtx);
-                        // Switch to MEM screen
-                        state.ui_screen = MAIN_MEM;
-                    }
-#ifdef CONFIG_DMR
-                    else if((state.ui_screen == MENU_CONTACTS) &&
-                            _ui_dmrCallContact(ui_state.menu_selected))
-                    {
-                        *sync_rtx = true;
-                        state.ui_screen = ui_state.last_main_state;
-                    }
-#endif
+                    if (state.ui_screen == MENU_BANK)
+                        _ui_useZone(ui_state.menu_selected, sync_rtx);
+                    else if (state.ui_screen == MENU_CHANNEL)
+                        _ui_useChannel(ui_state.menu_selected, sync_rtx);
+                    else
+                        _ui_useContact(ui_state.menu_selected, sync_rtx);
                 }
                 else if(msg.keys & KEY_ESC)
                     _ui_menuBack(MENU_TOP);
@@ -6361,6 +6477,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #ifdef CONFIG_CPS_EDIT
             case CPS_EDIT:
                 _ui_cpsEditKey(&ui_state, msg, sync_rtx);
+                break;
+#endif
+#ifdef CONFIG_CHANNEL_TOOLS
+            case CPS_FIND:
+                _ui_findKeys(msg, sync_rtx);
                 break;
 #endif
 #ifdef CONFIG_GPS
@@ -8470,6 +8591,12 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         case A_LONG_PRESS:
                             _ui_stepTuning(TUNE_LONG_PRESS, -1);
                             break;
+#ifdef CONFIG_CHANNEL_TOOLS
+                        case A_CHANNEL_DIGITS:
+                            _ui_settingsListChange(SETTING_CHANNEL_DIGITS,
+                                                   false);
+                            break;
+#endif
                         case A_KEY_F1:
                             _ui_cycleKeyAction(msg, false);
                             break;
@@ -8505,6 +8632,12 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         case A_LONG_PRESS:
                             _ui_stepTuning(TUNE_LONG_PRESS, 1);
                             break;
+#ifdef CONFIG_CHANNEL_TOOLS
+                        case A_CHANNEL_DIGITS:
+                            _ui_settingsListChange(SETTING_CHANNEL_DIGITS,
+                                                   true);
+                            break;
+#endif
                         case A_KEY_F1:
                             _ui_cycleKeyAction(msg, false);
                             break;
@@ -8954,6 +9087,11 @@ bool ui_updateGUI()
 #ifdef CONFIG_CPS_EDIT
         case CPS_EDIT:
             _ui_drawCpsEdit(&ui_state);
+            break;
+#endif
+#ifdef CONFIG_CHANNEL_TOOLS
+        case CPS_FIND:
+            _ui_drawFind();
             break;
 #endif
         // Contacts menu screen

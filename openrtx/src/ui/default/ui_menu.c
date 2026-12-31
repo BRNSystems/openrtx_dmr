@@ -2491,6 +2491,10 @@ int _ui_getAccessibilityValueName(char *buf, uint8_t max_len, uint8_t index)
                                                       : currentLanguage->off);
             break;
 #endif
+#ifdef CONFIG_CHANNEL_TOOLS
+        case A_CHANNEL_DIGITS:
+            return _ui_settingsListValue(buf, max_len, SETTING_CHANNEL_DIGITS);
+#endif
         case A_VOLUME_LOCK:
             if (last_state.settings.volumeLock == 0)
                 sniprintf(buf, max_len, "%s", currentLanguage->off);
