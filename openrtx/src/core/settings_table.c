@@ -33,6 +33,7 @@
 #include "protocols/data/sstv.h"
 #include <errno.h>
 #include <stdbool.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define OOK_FIELDS 8 ///< Settings of one OOK profile.
@@ -411,6 +412,40 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_SCRIPT_TX_HIGH] = UNUM("script_tx_high_hz", UINT32_MAX),
     [SETTING_RX_SAVE] = NUM("rx_save", 0, RX_SAVE_NUM - 1),
     [SETTING_RX_SAVE_SLEEP] = NUM("rx_save_sleep", 0, RX_SAVE_SLEEP_NUM - 1),
+    [SETTING_NET_SERVICES] = NUM("net_services", 0, NET_SERVICES_NUM - 1),
+    [SETTING_NET_CHANGE] = FLAG("net_change"),
+    [SETTING_NET_PASSWORD] = { .name = "net_password",
+                               .min = SETTINGS_NET_PASSWORD_MIN,
+                               .max = FIELD_SIZE(netPassword),
+                               .type = SETTING_STRING,
+                               .flags = SETTING_SECRET },
+    [SETTING_NET_PAGE(NET_PAGE_POSITION)] = FLAG("net_page_position"),
+    [SETTING_NET_PAGE(NET_PAGE_MESSAGES)] = FLAG("net_page_messages"),
+    [SETTING_NET_PAGE(NET_PAGE_CALLS)] = FLAG("net_page_calls"),
+    [SETTING_NET_PAGE(NET_PAGE_LOG)] = FLAG("net_page_log"),
+    [SETTING_NET_PAGE(NET_PAGE_CONTACTS)] = FLAG("net_page_contacts"),
+    [SETTING_NET_PAGE(NET_PAGE_CHANNELS)] = FLAG("net_page_channels"),
+    [SETTING_NET_PAGE(NET_PAGE_RECORDINGS)] = FLAG("net_page_recordings"),
+    [SETTING_NET_PAGE(NET_PAGE_PICTURES)] = FLAG("net_page_pictures"),
+    [SETTING_NET_PAGE(NET_PAGE_DETAILS)] = FLAG("net_page_details"),
+    [SETTING_NET_PAGE(NET_PAGE_SCRIPTS)] = FLAG("net_page_scripts"),
+    [SETTING_NET_PAGE(NET_PAGE_WWW)] = FLAG("net_page_www"),
+    [SETTING_NET_PAGE(NET_PAGE_BOARD)] = FLAG("net_page_board"),
+    [SETTING_NET_PAGE(NET_PAGE_CONFIG)] = FLAG("net_page_config"),
+    [SETTING_NET_PAGE(NET_PAGE_RUN)] = FLAG("net_page_run"),
+    [SETTING_NET_PAGE(NET_PAGE_FILES)] = FLAG("net_page_files"),
+    [SETTING_NET_AIR] = FLAG("net_air"),
+    [SETTING_NET_AIR_CHANGE] = FLAG("net_air_change"),
+    [SETTING_NET_AIR_HOSTLINK] = FLAG("net_air_hostlink"),
+    [SETTING_NET_AIR_ERRORS] = FLAG("net_air_errors"),
+    [SETTING_NET_AIR_KNOWN] = FLAG("net_air_contacts"),
+    [SETTING_NET_AIR_TIME] = NUM("net_air_time", 0, SCRIPT_TX_TIMES - 1),
+    [SETTING_NET_AIR_SHARE] = NUM("net_air_share", 0, SCRIPT_TX_SHARES - 1),
+    [SETTING_NET_ADDRESS] = NUM("net_address", 0, NET_ADDRESS_NUM - 1),
+    [SETTING_NET_IP] = { .name = "net_ip",
+                         .min = SETTINGS_NET_IP_MIN,
+                         .max = FIELD_SIZE(netIp),
+                         .type = SETTING_STRING },
 };
 // clang-format on
 
@@ -536,6 +571,10 @@ static int64_t getField(const settings_t *s, const uint16_t id)
         return ookGet(s, id);
     if ((id >= SETTING_SCAN_LISTEN_FM) && (id <= SETTING_SCAN_LISTEN_YSF))
         return s->scanListen[id - SETTING_SCAN_LISTEN_FM];
+#ifdef CONFIG_NET_SERVICES
+    if ((id >= SETTING_NET_PAGE_FIRST) && (id <= SETTING_NET_PAGE_LAST))
+        return (s->netPages >> (id - SETTING_NET_PAGE_FIRST)) & 1;
+#endif
     if ((id >= SETTING_THEME_BACKGROUND) && (id <= SETTING_THEME_GRID))
         return s->themeCustom[id - SETTING_THEME_BACKGROUND];
 
@@ -868,6 +907,26 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->rxSave;
         case SETTING_RX_SAVE_SLEEP:
             return s->rxSaveSleep;
+        case SETTING_NET_SERVICES:
+            return s->netServices;
+        case SETTING_NET_CHANGE:
+            return s->netChange;
+        case SETTING_NET_AIR:
+            return s->netAir;
+        case SETTING_NET_AIR_CHANGE:
+            return s->netAirChange;
+        case SETTING_NET_AIR_HOSTLINK:
+            return s->netAirHostlink;
+        case SETTING_NET_AIR_ERRORS:
+            return s->netAirErrors;
+        case SETTING_NET_AIR_KNOWN:
+            return s->netAirKnown;
+        case SETTING_NET_AIR_TIME:
+            return s->netAirTime;
+        case SETTING_NET_AIR_SHARE:
+            return s->netAirShare;
+        case SETTING_NET_ADDRESS:
+            return s->netAddress;
         case SETTING_M17_SPEED:
             return s->m17Speed;
         case SETTING_M17_PREAMBLE:
@@ -956,6 +1015,13 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         s->vbatTrim = v;
         return;
     }
+#ifdef CONFIG_NET_SERVICES
+    if ((id >= SETTING_NET_PAGE_FIRST) && (id <= SETTING_NET_PAGE_LAST)) {
+        const uint16_t bit = 1U << (id - SETTING_NET_PAGE_FIRST);
+        s->netPages = (v != 0) ? (s->netPages | bit) : (s->netPages & ~bit);
+        return;
+    }
+#endif
     if ((id >= SETTING_OOK1_NAME) && (id <= SETTING_OOK4_CONFIGURED)) {
         ookSet(s, id, v);
         return;
@@ -1462,6 +1528,36 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         case SETTING_RX_SAVE_SLEEP:
             s->rxSaveSleep = v;
             break;
+        case SETTING_NET_SERVICES:
+            s->netServices = v;
+            break;
+        case SETTING_NET_CHANGE:
+            s->netChange = v;
+            break;
+        case SETTING_NET_AIR:
+            s->netAir = v;
+            break;
+        case SETTING_NET_AIR_CHANGE:
+            s->netAirChange = v;
+            break;
+        case SETTING_NET_AIR_HOSTLINK:
+            s->netAirHostlink = v;
+            break;
+        case SETTING_NET_AIR_ERRORS:
+            s->netAirErrors = v;
+            break;
+        case SETTING_NET_AIR_KNOWN:
+            s->netAirKnown = v;
+            break;
+        case SETTING_NET_AIR_TIME:
+            s->netAirTime = v;
+            break;
+        case SETTING_NET_AIR_SHARE:
+            s->netAirShare = v;
+            break;
+        case SETTING_NET_ADDRESS:
+            s->netAddress = v;
+            break;
         case SETTING_M17_SPEED:
             s->m17Speed = v;
             break;
@@ -1603,6 +1699,10 @@ static const uint8_t *fieldData(const settings_t *s, const uint16_t id)
             return (const uint8_t *)s->mdcId;
         case SETTING_PIN:
             return (const uint8_t *)s->pin;
+        case SETTING_NET_PASSWORD:
+            return (const uint8_t *)s->netPassword;
+        case SETTING_NET_IP:
+            return (const uint8_t *)s->netIp;
         default:
             return (const uint8_t *)&s->dualVfoB;
     }
@@ -1739,6 +1839,7 @@ static const struct {
     { "sstv_", SECTION_SSTV },     { "scope_", SECTION_SCOPE },
     { "fox_", SECTION_FOX },       { "log_", SECTION_LOG },
     { "event_log", SECTION_LOG },  { "csv_", SECTION_STORAGE },
+    { "net_", SECTION_STORAGE },
     { "usb_", SECTION_STORAGE },   { "rec_", SECTION_RECORDER },  { "audio_", SECTION_RECORDER },
     { "key_", SECTION_UI },        { "theme", SECTION_UI },
     { "roger_", SECTION_FM },      { "selcall_", SECTION_FM },
@@ -1775,4 +1876,21 @@ uint16_t settings_find(const char *name, const size_t len)
     }
 
     return SETTING_COUNT;
+}
+
+int settings_setText(settings_t *s, const uint16_t id, const char *text)
+{
+    const struct settingInfo *info = settings_info(id);
+    char *end;
+
+    if (info == NULL)
+        return -ENOENT;
+    if (info->type == SETTING_STRING)
+        return settings_setData(s, id, (const uint8_t *)text, strlen(text));
+
+    const long long value = strtoll(text, &end, 10);
+    if ((end == text) || (*end != '\0'))
+        return -EINVAL;
+
+    return settings_setNumber(s, id, value);
 }

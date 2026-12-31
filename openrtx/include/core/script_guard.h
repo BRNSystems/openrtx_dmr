@@ -89,6 +89,18 @@ bool scriptGuard_settingWritable(const uint16_t id);
 bool scriptGuard_settingReadable(const uint16_t id);
 
 /**
+ * @param choice: enum scriptTxTime.
+ * @return longest transmission, ms.
+ */
+uint32_t scriptGuard_longest(const uint8_t choice);
+
+/**
+ * @param choice: enum scriptTxShare.
+ * @return share of time on the air, percent.
+ */
+uint8_t scriptGuard_share(const uint8_t choice);
+
+/**
  * Whether a script may transmit now; if so, the next transmission is
  * counted as its own.
  *

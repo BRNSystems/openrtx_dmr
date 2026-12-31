@@ -463,9 +463,6 @@ static void addLog(struct slot *slot, const char *text)
  * Transmitting
  */
 
-static const uint8_t txTimeS[SCRIPT_TX_TIMES] = { 5, 10, 30, 60, 120, 180 };
-static const uint8_t txShare[SCRIPT_TX_SHARES] = { 1, 5, 10, 25, 50 };
-
 static void getLimits(struct scriptTxLimits *limits)
 {
     const settings_t *s = &state.settings;
@@ -473,8 +470,8 @@ static void getLimits(struct scriptTxLimits *limits)
     limits->enabled = (s->scriptTx != 0);
     limits->low = s->scriptTxLow;
     limits->high = s->scriptTxHigh;
-    limits->longest = txTimeS[s->scriptTxTime % SCRIPT_TX_TIMES] * MS_PER_S;
-    limits->share = txShare[s->scriptTxShare % SCRIPT_TX_SHARES];
+    limits->longest = scriptGuard_longest(s->scriptTxTime);
+    limits->share = scriptGuard_share(s->scriptTxShare);
 }
 
 static int mayTransmit(const uint8_t cmd)
@@ -581,27 +578,15 @@ static void watchTransmission(const uint32_t now)
 
 static int changeSetting(const struct scriptRequest *r)
 {
-    const struct settingInfo *info = settings_info(r->setting);
-    int ret;
-
     if (scriptGuard_settingWritable(r->setting) == false)
         return -EACCES;
 
     pthread_mutex_lock(&state_mutex);
-    if (info->type == SETTING_STRING) {
-        ret = settings_setData(&state.settings, r->setting,
-                               (const uint8_t *)r->value, strlen(r->value));
-    } else {
-        char *end;
-        const long value = strtol(r->value, &end, 10);
-        ret = ((end == r->value) || (*end != '\0')) ?
-                -EINVAL :
-                settings_setNumber(&state.settings, r->setting, value);
-    }
+    const int ret = settings_setText(&state.settings, r->setting, r->value);
     pthread_mutex_unlock(&state_mutex);
+
     if (ret == 0)
         ui_pushEvent(EVENT_HOST, HOST_EVENT(HOST_EVENT_SETTINGS, 0));
-
     return ret;
 }
 

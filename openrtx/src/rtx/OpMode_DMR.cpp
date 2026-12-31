@@ -15,6 +15,7 @@
 #include "core/state.h"
 #include "core/trace.h"
 #include "core/dmr_net.h"
+#include "core/net_air.h"
 #include "core/game_link.h"
 #include "core/hostlink.h"
 #include "core/netbridge.h"
@@ -1033,6 +1034,9 @@ void OpMode_DMR::packetReceived(rtxStatus_t *const status)
     xfer_rxPacket(&data->pkt, status->dmrOwnId);
     gameLink_rxDmr(&data->pkt, status->dmrOwnId);
     dmrNet_rx(&data->pkt, status->dmrOwnId, getTick());
+#ifdef CONFIG_NET_SERVICES
+    netAir_rx(&data->pkt, status->dmrOwnId);
+#endif
 
     if (dmrSms_decode(&data->pkt, &data->msg))
         smsReceived(status);

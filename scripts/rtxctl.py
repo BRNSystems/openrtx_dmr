@@ -59,6 +59,10 @@ The protocol is described in openrtx/include/core/hostlink.h. Examples:
 A command file for `run` holds one rtxctl command a line, plus DELAY <s>,
 LOOP <n> ... END, IF <command> ... ELSE ... END, ECHO <text> and STOP; see
 scripts/rtxctl_script.py.
+
+With -p udp the radio is reached over USB Network. It asks for the network
+password set on it, which comes from OPENRTX_PASSWORD, from the first line of
+the file OPENRTX_PASSWORD_FILE, or from a prompt.
 """
 
 from __future__ import annotations
@@ -67,8 +71,10 @@ import argparse
 import binascii
 import contextlib
 import csv
+import getpass
 import io
 import hashlib
+import hmac
 import json
 import os
 import queue
@@ -391,6 +397,7 @@ KEYS.update({
 DEFAULT_PORTS = ("/tmp/openrtx_hostlink", "/dev/ttyACM0")
 # The radio itself while it is a USB network card, core/netcard.h
 RADIO_ADDRESS = "12.255.255.1"
+CABLE_ADDRESSES = (RADIO_ADDRESS, "10.184.255.1", "127.0.0.1")
 HOSTLINK_UDP_PORT = 4007
 
 # enum hostlinkStatus: Linux errno numbers, whatever the PC runs
@@ -418,6 +425,7 @@ STATUS_NAMES = {
     125: "canceled (ECANCELED)",
 }
 ENOENT = 2
+EACCES = 13
 EBUSY = 16
 EEXIST = 17
 ENODEV = 19
@@ -572,26 +580,154 @@ class Port:
             os.close(self.fd)
 
 
+def network_password() -> Optional[str]:
+    """The network password: from the environment, a file or a prompt, never
+    from the command line, which other users of the PC can read."""
+    if "OPENRTX_PASSWORD" in os.environ:
+        return os.environ["OPENRTX_PASSWORD"]
+    if "OPENRTX_PASSWORD_FILE" in os.environ:
+        path = os.environ["OPENRTX_PASSWORD_FILE"]
+        try:
+            return Path(path).read_text(encoding="utf-8").splitlines()[0]
+        except (OSError, IndexError) as err:
+            raise LinkError(f"OPENRTX_PASSWORD_FILE: {err}") from None
+    if sys.stdin is not None and sys.stdin.isatty():
+        return getpass.getpass("Network password of the radio: ")
+    return None
+
+
 class UdpPort:
     """The host link of a radio in USB Network mode: the bytes of the serial
-    port, in datagrams small enough for its MTU of 500."""
+    port, in datagrams small enough for its MTU of 500, of a session that
+    proves the network password (docs/specs/net-services.md, Security)."""
 
     CHUNK = 400
+    LOGIN_TIMEOUT_S = 1.0
+    KEEPALIVE_S = 60
+    # Another radio, through that of this PC: some 200 bytes a second. The
+    # session is not kept: that would transmit
+    AIR_TIMEOUT_S = 25.0
+    HELLO, CHALLENGE, LOGIN, WELCOME, DATA, NO_SESSION = (
+        b"RL" + bytes([n]) for n in range(1, 7))
 
     def __init__(self, host: str) -> None:
         self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.socket.connect((host or RADIO_ADDRESS, HOSTLINK_UDP_PORT))
+        # Not the end of a cable, or an own address, which may be either
+        self.by_radio = bool(host) and host not in CABLE_ADDRESSES
+        if self.by_radio:
+            self.LOGIN_TIMEOUT_S = self.AIR_TIMEOUT_S
+        self.key: Optional[bytes] = None  # None: no session
+        self.refusal: Optional[str] = None  # Why commands are refused
+        self.sent = self.received = 0
+        self.last_sent = time.monotonic()
+        self.lock = threading.Lock()
+        try:
+            self.login()
+        except BaseException:
+            self.socket.close()
+            raise
         self.socket.settimeout(0.05)
 
+    def request(self, message: bytes, kinds: tuple, nonce: bytes) -> bytes:
+        """Send until one of these answers to the nonce comes."""
+        for _ in range(3):
+            self.socket.send(message)
+            deadline = time.monotonic() + self.LOGIN_TIMEOUT_S
+            while (left := deadline - time.monotonic()) > 0:
+                self.socket.settimeout(left)
+                try:
+                    answer = self.socket.recv(2048)
+                except (TimeoutError, ConnectionRefusedError):
+                    break
+                if answer == self.NO_SESSION and answer in kinds:
+                    return answer
+                if answer[:3] in kinds and answer[4:20] == nonce:
+                    return answer
+        return b""
+
+    def login(self) -> None:
+        for _ in range(2):
+            nonce = os.urandom(16)
+            answer = self.request(self.HELLO + nonce, (self.CHALLENGE,), nonce)
+            if len(answer) != 36:
+                return  # Older firmware takes the bare frames, or no radio
+            if answer[3] == 0:
+                self.refusal = ("no network password is set on the radio: "
+                                "without one the network only gets the ping. "
+                                "Set it on the radio, USB Network > Password, "
+                                "or in settings.ini over the serial port")
+                return
+            password = network_password()
+            if not password:
+                raise LinkError("the radio asks for the network password: set "
+                                "OPENRTX_PASSWORD or OPENRTX_PASSWORD_FILE")
+            key = hmac.digest(password.encode(), b"OpenRTX host link"
+                              + answer[4:], "sha256")
+            answer = self.request(
+                self.LOGIN + answer[4:]
+                + hmac.digest(key, b"login", "sha256")[:16],
+                (self.WELCOME, self.NO_SESSION), nonce)
+            if answer != self.NO_SESSION:  # Else the prompt took too long
+                self.welcome(key, answer)
+                return
+        raise LinkError("the radio did not take the login")
+
+    def welcome(self, key: bytes, answer: bytes) -> None:
+        if not answer:
+            raise LinkError("the radio did not answer the login")
+        if answer[3] == 1:
+            raise LinkError("wrong network password")
+        if answer[3] == 2:
+            raise LinkError("too many wrong passwords: try again in "
+                            f"{answer[20]} s")
+        proof = hmac.digest(key, b"welcome", "sha256")[:16]
+        if not hmac.compare_digest(answer[20:], proof):
+            raise LinkError("this is not the radio: it does not know the "
+                            "password")
+        self.key = key
+
+    def mac(self, direction: int, counter: bytes, data: bytes) -> bytes:
+        assert self.key is not None
+        return hmac.digest(self.key, bytes([direction]) + counter + data,
+                           "sha256")[:12]
+
+    def send(self, data: bytes) -> None:
+        with self.lock:
+            if self.key is not None:
+                self.sent += 1
+                counter = struct.pack("<I", self.sent)
+                data = self.DATA + counter + self.mac(0, counter, data) + data
+            self.last_sent = time.monotonic()
+            self.socket.send(data)
+
     def read(self) -> bytes:
+        if self.key is not None and not self.by_radio and \
+                time.monotonic() - self.last_sent > self.KEEPALIVE_S:
+            self.send(b"")
         try:
-            return self.socket.recv(2048)
+            data = self.socket.recv(2048)
         except (TimeoutError, ConnectionRefusedError):
             return b""
+        if self.key is None:
+            return b"" if data[:2] == b"RL" else data
+        if data == self.NO_SESSION:
+            raise OSError("the session with the radio ended: another program "
+                          "logged in, or the password changed")
+        counter, payload = data[3:7], data[19:]
+        if data[:3] != self.DATA or len(data) < 19 or \
+                not hmac.compare_digest(data[7:19],
+                                        self.mac(1, counter, payload)):
+            return b""
+        number = struct.unpack("<I", counter)[0]
+        if number <= self.received:
+            return b""
+        self.received = number
+        return payload
 
     def write(self, data: bytes) -> None:
         for start in range(0, len(data), self.CHUNK):
-            self.socket.send(data[start:start + self.CHUNK])
+            self.send(data[start:start + self.CHUNK])
 
     def close(self) -> None:
         self.socket.close()
@@ -630,6 +766,9 @@ class Link:
     def __init__(self, path: str,
                  log: Optional[Callable[[bytes], None]] = None) -> None:
         self.port = open_port(path)
+        self.by_radio = getattr(self.port, "by_radio", False)
+        if self.by_radio:
+            self.PIPELINE_MAX = 1
         self.log = log
         self.events: queue.Queue[Event] = queue.Queue()
         self.responses: queue.Queue[tuple[int, int, bytes]] = queue.Queue()
@@ -637,16 +776,25 @@ class Link:
         self.lock = threading.Lock()
         # Not from 0: a late answer to a program that gave up would be taken
         self.seq = random.randrange(255)
+        self.lost = ""  # Why the port is gone
         self.running = True
         self.reader = threading.Thread(target=self._read, daemon=True)
         self.reader.start()
+
+    def reason(self, status: int) -> str:
+        """Text of a status, or why the network gets no more than that."""
+        if (status == -EACCES) and isinstance(self.port, UdpPort):
+            return self.port.refusal or ("not over this network: use the "
+                                         "serial port (EACCES)")
+        return status_text(status)
 
     def _read(self) -> None:
         decoder = SlipDecoder()
         while self.running:
             try:
                 data = self.port.read()
-            except OSError:
+            except OSError as err:
+                self.lost = str(err)
                 break
             frames, texts = split_stream(decoder, data)
             if self.log is not None:
@@ -665,6 +813,8 @@ class Link:
                 timeout: float = TIMEOUT_S, once: bool = False) -> bytes:
         """Send a command; return the response payload after the status.
         One that must not run twice is sent once only."""
+        if self.by_radio:
+            timeout = max(timeout, UdpPort.AIR_TIMEOUT_S)
         with self.lock:
             for _ in range(1 if once else self.RETRIES):
                 self.seq = (self.seq % 255) + 1
@@ -682,10 +832,10 @@ class Link:
                     if (rtype == cmd | RESPONSE) and (rseq == self.seq):
                         status = struct.unpack("b", rdata[:1])[0]
                         if status < 0:
-                            raise LinkError(status_text(status), status,
+                            raise LinkError(self.reason(status), status,
                                             rdata[1:])
                         return rdata[1:]
-        raise LinkError("no response from the radio")
+        raise LinkError(self.lost or "no response from the radio")
 
     def pipeline(self, cmd: int, payloads: list[bytes],
                  timeout: float = TIMEOUT_S) -> list[bytes]:
@@ -698,6 +848,8 @@ class Link:
         Only for commands that may run twice: when a response is missing for
         timeout, the commands still unanswered are sent again.
         """
+        if self.by_radio:
+            timeout = max(timeout, UdpPort.AIR_TIMEOUT_S)
         results: list[Optional[bytes]] = [None] * len(payloads)
         pending: dict[int, tuple[int, int]] = {}  # seq: index, bytes
         todo = list(reversed(range(len(payloads))))  # The next one last
@@ -730,7 +882,7 @@ class Link:
                     continue
                 status = struct.unpack("b", rdata[:1])[0]
                 if status < 0:
-                    raise LinkError(status_text(status), status)
+                    raise LinkError(self.reason(status), status)
                 index, size = pending.pop(rseq)
                 in_flight -= size
                 results[index] = rdata[1:]
@@ -742,7 +894,8 @@ class Link:
 
     def close(self) -> None:
         try:
-            self.set_events(0)
+            if not self.by_radio:  # It has no events there
+                self.set_events(0)
         except (LinkError, OSError):  # Also a port gone with the radio
             pass
         self.running = False
@@ -4994,7 +5147,11 @@ def main(argv: Optional[list[str]] = None) -> int:
             return 1
         return 0
 
-    link = Link(args.port or default_port(), log)
+    try:
+        link = Link(args.port or default_port(), log)
+    except LinkError as err:
+        print(f"Error: {err}", file=sys.stderr)
+        return 1
     try:
         args.func(link, args)
     except LinkError as err:

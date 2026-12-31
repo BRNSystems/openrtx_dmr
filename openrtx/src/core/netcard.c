@@ -5,6 +5,7 @@
  */
 
 #include "core/inet.h"
+#include "core/net_address.h"
 #include "core/netcard.h"
 
 #include <string.h>
@@ -16,17 +17,15 @@
 #define ARP_BYTES 28
 #define FRAME_MIN 60            ///< Shortest Ethernet frame, without its FCS.
 
-#define NETWORK 0x0C000000U     ///< 12.0.0.0/8, radio N is 12.N.
-#define NETWORK_MASK 0xFF000000U
-#define RADIO_IP 0x0CFFFF01U    ///< 12.255.255.1
-#define PC_IP_NO_ID 0x0CFFFF02U ///< 12.255.255.2, without an own ID.
 #define IP_BROADCAST 0xFFFFFFFFU
 #define IP_DONT_FRAGMENT 0x4000
 #define IP_FRAGMENT_MASK 0x3FFF ///< More fragments, and the offset.
+#define IP_OFFSET_MASK 0x1FFF
 #define IP_MORE_FRAGMENTS 0x2000
 #define IP_PLAIN_HEADER 0x45    ///< IPv4, a header of 5 words.
 #define FRAGMENT_DATA (((NETCARD_MTU - IP_HEADER) / 8) * 8)
 #define IP_TTL 64
+#define ERROR_PERIOD_MS 1000
 
 // Fixed part of a DHCP message (RFC 2131, 2)
 #define DHCP_FIXED 236
@@ -42,6 +41,7 @@ enum etherType {
 
 enum ipProtocol {
     IP_ICMP = 1,
+    IP_TCP = 6,
     IP_UDP = 17,
 };
 
@@ -49,6 +49,7 @@ enum icmpType {
     ICMP_ECHO_REPLY = 0,
     ICMP_UNREACHABLE = 3,
     ICMP_ECHO = 8,
+    ICMP_TIME_EXCEEDED = 11,
 };
 
 enum udpPort {
@@ -99,20 +100,14 @@ static void putBe32(uint8_t *p, const uint32_t value)
     putBe16(p + 2, value & 0xFFFF);
 }
 
-static uint32_t pcIp(const struct netcard *net)
-{
-    return (net->ownId != 0) ? (NETWORK | net->ownId) : PC_IP_NO_ID;
-}
-
 /*
  * True for the address of a single radio other than the own one.
  */
 static bool isOtherRadio(const struct netcard *net, const uint32_t ip)
 {
-    const uint32_t id = ip & ~NETWORK_MASK;
+    const uint32_t id = netAddress_toId(ip);
 
-    return ((ip & NETWORK_MASK) == NETWORK) && (id != 0)
-        && (id <= NETCARD_ID_MAX) && (id != net->ownId);
+    return (id != 0) && (id != net->ownId);
 }
 
 /*
@@ -165,7 +160,7 @@ static size_t closeIp(struct netcard *net, uint8_t *out,
     putBe16(ip + 4, net->ipId++);
     ip[8] = IP_TTL;
     ip[9] = protocol;
-    putBe32(ip + 12, RADIO_IP);
+    putBe32(ip + 12, netAddress_radio());
     putBe32(ip + 16, dst);
     putBe16(ip + 10, inet_checksum(ip, IP_HEADER));
 
@@ -203,7 +198,7 @@ static size_t answerArp(const struct netcard *net, const uint8_t *arp,
         return 0;
 
     const uint32_t wanted = getBe32(arp + 24);
-    if ((wanted != RADIO_IP) && (isOtherRadio(net, wanted) == false))
+    if ((wanted != netAddress_radio()) && (isOtherRadio(net, wanted) == false))
         return 0;
 
     uint8_t *out = answer + ETH_HEADER;
@@ -254,8 +249,7 @@ static uint8_t *putOption32(uint8_t *p, const enum dhcpOption option,
 /*
  * Type of the answer to a DHCP message, 0 for none.
  */
-static uint8_t dhcpAnswerType(const struct netcard *net, const uint8_t *msg,
-                              const size_t len)
+static uint8_t dhcpAnswerType(const uint8_t *msg, const size_t len)
 {
     const uint8_t *type = dhcpOption(msg, len, OPTION_TYPE, 1);
     const uint8_t *server = dhcpOption(msg, len, OPTION_SERVER, 4);
@@ -272,11 +266,11 @@ static uint8_t dhcpAnswerType(const struct netcard *net, const uint8_t *msg,
             return DHCP_ACK;
 
         case DHCP_REQUEST: {
-            if ((server != NULL) && (getBe32(server) != RADIO_IP))
+            if ((server != NULL) && (getBe32(server) != netAddress_radio()))
                 return 0;
             // A renewal has the address in use, ciaddr, instead
             const uint32_t ip = getBe32((wanted != NULL) ? wanted : msg + 12);
-            return (ip == pcIp(net)) ? DHCP_ACK : DHCP_NAK;
+            return (ip == netAddress_pc()) ? DHCP_ACK : DHCP_NAK;
         }
 
         default:
@@ -295,7 +289,7 @@ static size_t answerDhcp(struct netcard *net, const uint8_t *msg,
         || (getBe32(msg + DHCP_FIXED) != DHCP_COOKIE))
         return 0;
 
-    const uint8_t type = dhcpAnswerType(net, msg, len);
+    const uint8_t type = dhcpAnswerType(msg, len);
     if (type == 0)
         return 0;
 
@@ -313,17 +307,17 @@ static size_t answerDhcp(struct netcard *net, const uint8_t *msg,
     if (inform)
         memcpy(out + 12, msg + 12, 4);
     else if (type != DHCP_NAK)
-        putBe32(out + 16, pcIp(net));
+        putBe32(out + 16, netAddress_pc());
 
     uint8_t *p = out + DHCP_OPTIONS;
     *p++ = OPTION_TYPE;
     *p++ = 1;
     *p++ = type;
-    p = putOption32(p, OPTION_SERVER, RADIO_IP);
+    p = putOption32(p, OPTION_SERVER, netAddress_radio());
     if (type != DHCP_NAK) {
         if (inform == false)
             p = putOption32(p, OPTION_LEASE, DHCP_LEASE_S);
-        p = putOption32(p, OPTION_MASK, NETWORK_MASK);
+        p = putOption32(p, OPTION_MASK, netAddress_mask());
         *p++ = OPTION_MTU;
         *p++ = 2;
         putBe16(p, NETCARD_MTU);
@@ -351,45 +345,154 @@ static size_t answerPing(struct netcard *net, const uint8_t *icmp,
 }
 
 /*
+ * Whether an ICMP error may answer a packet (RFC 1122, 3.2.2): not one about
+ * a later fragment, about a message other than a ping, or to an address that
+ * is not that of one computer.
+ */
+static bool mayComplain(const uint8_t *packet, const size_t len)
+{
+    const size_t header = (packet[0] & 0x0F) * 4;
+    const uint8_t net = packet[12];
+
+    if ((net == 0) || (net == 127) || (net >= 224))
+        return false;
+    if ((getBe16(packet + 6) & IP_OFFSET_MASK) != 0)
+        return false;
+
+    return (packet[9] != IP_ICMP)
+        || ((len > header) && (packet[header] == ICMP_ECHO));
+}
+
+/*
+ * ICMP error about a packet, RFC 792.
+ */
+static size_t makeError(struct netcard *net, const uint8_t *packet,
+                        const size_t len, const uint8_t type,
+                        const uint8_t code, uint8_t *out)
+{
+    if ((mayComplain(packet, len) == false) || (net->errors >= NETCARD_ERRORS))
+        return 0;
+    net->errors++;
+
+    // The header and 8 bytes of the packet follow
+    size_t quoted = ((packet[0] & 0x0F) * 4) + 8;
+    if (quoted > len)
+        quoted = len;
+
+    uint8_t *icmp = out + ETH_HEADER + IP_HEADER;
+    memset(icmp, 0x00, ICMP_HEADER);
+    icmp[0] = type;
+    icmp[1] = code;
+    if ((type == ICMP_UNREACHABLE) && (code == NETCARD_TOO_BIG))
+        putBe16(icmp + 6, NETCARD_MTU); // RFC 1191
+    memcpy(icmp + ICMP_HEADER, packet, quoted);
+    putBe16(icmp + 2, inet_checksum(icmp, ICMP_HEADER + quoted));
+
+    return closeIp(net, out, IP_ICMP, getBe32(packet + 12),
+                   ICMP_HEADER + quoted);
+}
+
+/*
+ * Bytes of the payload of a UDP datagram, -1 if it is not a valid one. The
+ * checksum covers the addresses too (RFC 768); 0 is none.
+ */
+static int udpLength(const uint8_t *ip, const uint8_t *udp, const size_t size)
+{
+    if (size < UDP_HEADER)
+        return -1;
+
+    const size_t len = getBe16(udp + 4);
+    if ((len < UDP_HEADER) || (len > size))
+        return -1;
+
+    if (getBe16(udp + 6) != 0) {
+        const uint8_t rest[] = { 0, IP_UDP, udp[4], udp[5] };
+        uint32_t sum = inet_sum(0, ip + 12, 8);
+        sum = inet_sum(sum, rest, sizeof(rest));
+        if (inet_fold(inet_sum(sum, udp, len)) != 0)
+            return -1;
+    }
+
+    return len - UDP_HEADER;
+}
+
+/*
+ * A packet for a service: from the PC itself only, but for the host link,
+ * which has its password. A network behind the PC gets no answer.
+ */
+static void forService(const uint8_t *ip, const uint8_t *payload,
+                       const size_t len, struct netcardResult *result)
+{
+    result->srcIp = getBe32(ip + 12);
+    result->data = payload;
+    result->len = len;
+    const bool fromPc = (result->srcIp == netAddress_pc());
+
+    if (ip[9] == IP_TCP) {
+        if (fromPc)
+            result->action = NETCARD_TCP;
+        return;
+    }
+
+    const int size = udpLength(ip, payload, len);
+    if (size < 0)
+        return;
+
+    result->srcPort = getBe16(payload);
+    result->dstPort = getBe16(payload + 2);
+    result->data = payload + UDP_HEADER;
+    result->len = size;
+    if (fromPc || (result->dstPort == NETCARD_HOSTLINK_PORT))
+        result->action = NETCARD_UDP;
+}
+
+/*
  * A packet to the radio itself, or a broadcast.
  */
 static struct netcardResult forUs(struct netcard *net, const uint8_t *ip,
                                   const size_t len, uint8_t *answer)
 {
-    struct netcardResult result = { .action = NETCARD_DROP };
+    struct netcardResult result = {
+        .action = NETCARD_DROP,
+        .packet = ip,
+        .packetLen = len,
+    };
     const size_t header = (ip[0] & 0x0F) * 4;
     const uint8_t *payload = ip + header;
-    size_t size = len - header;
-    const uint32_t src = getBe32(ip + 12);
-    const bool toRadio = (getBe32(ip + 16) == RADIO_IP);
+    const size_t size = len - header;
+    size_t answerLen = 0;
 
     if ((getBe16(ip + 6) & IP_FRAGMENT_MASK) != 0)
         return result;
 
-    if (ip[9] == IP_ICMP) {
-        if (toRadio)
-            result.len = answerPing(net, payload, size, src, answer);
-    } else if ((ip[9] == IP_UDP) && (size >= UDP_HEADER)
-               && (getBe16(payload + 4) >= UDP_HEADER)
-               && (getBe16(payload + 4) <= size)) {
-        const uint16_t port = getBe16(payload + 2);
-        size = getBe16(payload + 4) - UDP_HEADER;
-
-        if (port == PORT_DHCP_SERVER) {
-            result.len = answerDhcp(net, payload + UDP_HEADER, size, answer);
-        } else if (toRadio && (port == NETCARD_HOSTLINK_PORT)) {
-            net->hostlinkIp = src;
-            net->hostlinkPort = getBe16(payload);
-            result.action = NETCARD_HOSTLINK;
-            result.data = payload + UDP_HEADER;
-            result.len = size;
-            return result;
-        }
+    if ((ip[9] == IP_UDP) && (udpLength(ip, payload, size) >= 0)
+        && (getBe16(payload + 2) == PORT_DHCP_SERVER)) {
+        answerLen = answerDhcp(net, payload + UDP_HEADER,
+                               udpLength(ip, payload, size), answer);
+    } else if (getBe32(ip + 16) == netAddress_radio()) {
+        if (ip[9] == IP_ICMP)
+            answerLen = answerPing(net, payload, size, getBe32(ip + 12),
+                                   answer);
+        else if ((ip[9] == IP_UDP) || (ip[9] == IP_TCP))
+            forService(ip, payload, size, &result);
+        else
+            answerLen = netcard_refuse(net, ip, len, NETCARD_NO_PROTOCOL,
+                                       answer);
     }
 
-    if (result.len != 0)
+    if (answerLen != 0) {
         result.action = NETCARD_REPLY;
+        result.len = answerLen;
+    }
     return result;
+}
+
+void netcard_tick(struct netcard *net, const uint32_t now)
+{
+    if ((now - net->errorTime) >= ERROR_PERIOD_MS) {
+        net->errorTime = now;
+        net->errors = 0;
+    }
 }
 
 void netcard_init(struct netcard *net, const uint32_t ownId,
@@ -427,13 +530,20 @@ struct netcardResult netcard_fromPc(struct netcard *net, const uint8_t *frame,
         return result;
 
     const uint32_t dst = getBe32(data + 16);
-    if ((dst == RADIO_IP) || (dst == IP_BROADCAST))
+    if ((dst == netAddress_radio()) || (dst == IP_BROADCAST))
         return forUs(net, data, size, answer);
 
     // Only from our own address, and never a broadcast or a talkgroup
-    if ((net->ownId == 0) || (getBe32(data + 12) != pcIp(net))
+    if ((net->ownId == 0) || (getBe32(data + 12) != netAddress_pc())
         || (isOtherRadio(net, dst) == false))
         return result;
+
+    if (data[8] <= 1) {
+        result.len = makeError(net, data, size, ICMP_TIME_EXCEEDED, 0, answer);
+        if (result.len != 0)
+            result.action = NETCARD_REPLY;
+        return result;
+    }
 
     // Headers with options are not worth splitting right
     const bool whole = ((getBe16(data + 6) & IP_DONT_FRAGMENT) != 0)
@@ -448,8 +558,18 @@ struct netcardResult netcard_fromPc(struct netcard *net, const uint8_t *frame,
     result.action = NETCARD_SEND;
     result.data = data;
     result.len = size;
-    result.dst = dst & ~NETWORK_MASK;
+    result.dst = netAddress_toId(dst);
     return result;
+}
+
+/*
+ * The packet passes a router, RFC 1812, 5.3.1.
+ */
+static void passOn(uint8_t *packet)
+{
+    packet[8]--;
+    putBe16(packet + 10, 0);
+    putBe16(packet + 10, inet_checksum(packet, (packet[0] & 0x0F) * 4));
 }
 
 size_t netcard_fragment(const uint8_t *packet, const size_t len,
@@ -458,8 +578,10 @@ size_t netcard_fragment(const uint8_t *packet, const size_t len,
     if (len <= NETCARD_MTU) {
         if (index != 0)
             return 0;
-        if (out != NULL)
+        if (out != NULL) {
             memcpy(out, packet, len);
+            passOn(out);
+        }
         return len;
     }
 
@@ -482,8 +604,7 @@ size_t netcard_fragment(const uint8_t *packet, const size_t len,
     memcpy(out + IP_HEADER, packet + IP_HEADER + start, size);
     putBe16(out + 2, IP_HEADER + size);
     putBe16(out + 6, field);
-    putBe16(out + 10, 0);
-    putBe16(out + 10, inet_checksum(out, IP_HEADER));
+    passOn(out);
     return IP_HEADER + size;
 }
 
@@ -491,31 +612,7 @@ size_t netcard_refuse(struct netcard *net, const uint8_t *packet,
                       const size_t len, const enum netcardRefusal why,
                       uint8_t *out)
 {
-    const size_t header = (packet[0] & 0x0F) * 4;
-
-    // Not about a later fragment, nor about ICMP messages but a ping
-    if ((getBe16(packet + 6) & 0x1FFF) != 0)
-        return 0;
-    if ((packet[9] == IP_ICMP)
-        && ((len <= header) || (packet[header] != ICMP_ECHO)))
-        return 0;
-
-    // The header and 8 bytes of the packet follow (RFC 792)
-    size_t quoted = header + 8;
-    if (quoted > len)
-        quoted = len;
-
-    uint8_t *icmp = out + ETH_HEADER + IP_HEADER;
-    memset(icmp, 0x00, ICMP_HEADER);
-    icmp[0] = ICMP_UNREACHABLE;
-    icmp[1] = why;
-    if (why == NETCARD_TOO_BIG)
-        putBe16(icmp + 6, NETCARD_MTU); // RFC 1191
-    memcpy(icmp + ICMP_HEADER, packet, quoted);
-    putBe16(icmp + 2, inet_checksum(icmp, ICMP_HEADER + quoted));
-
-    return closeIp(net, out, IP_ICMP, getBe32(packet + 12),
-                   ICMP_HEADER + quoted);
+    return makeError(net, packet, len, ICMP_UNREACHABLE, why, out);
 }
 
 size_t netcard_fromRadio(struct netcard *net, const uint8_t *packet,
@@ -523,19 +620,28 @@ size_t netcard_fromRadio(struct netcard *net, const uint8_t *packet,
 {
     const size_t size = ipLength(packet, len);
 
-    if ((size == 0) || (size > (NETCARD_FRAME_MAX - ETH_HEADER))
-        || (isOtherRadio(net, getBe32(packet + 12)) == false))
+    if ((size == 0) || (size > (NETCARD_FRAME_MAX - ETH_HEADER)))
+        return 0;
+
+    const uint32_t src = getBe32(packet + 12);
+    const uint32_t id = src - NETCARD_IP(0);
+    if ((src < NETCARD_IP(1)) || (id > NETCARD_ID_MAX) || (id == net->ownId))
         return 0;
 
     memcpy(out + ETH_HEADER, packet, size);
+    netAddress_toCable(out + ETH_HEADER, size);
     return closeFrame(net, out, ETHER_IPV4, ETH_HEADER + size);
 }
 
-size_t netcard_hostlink(struct netcard *net, uint8_t *out, const size_t len)
+size_t netcard_udp(struct netcard *net, uint8_t *out, const uint32_t dstIp,
+                   const uint16_t dstPort, const uint16_t srcPort,
+                   const size_t len)
 {
-    if (net->hostlinkPort == 0)
-        return 0;
+    return closeUdp(net, out, dstIp, srcPort, dstPort, len);
+}
 
-    return closeUdp(net, out, net->hostlinkIp, NETCARD_HOSTLINK_PORT,
-                    net->hostlinkPort, len);
+size_t netcard_tcp(struct netcard *net, uint8_t *out, const uint32_t dstIp,
+                   const size_t len)
+{
+    return (len > 0) ? closeIp(net, out, IP_TCP, dstIp, len) : 0;
 }

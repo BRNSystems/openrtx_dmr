@@ -63,6 +63,8 @@ statement, a command or another argument.
   $year $weekday $fix $lat $lon` (microdegrees) `$altitude $speed $sats
   $heap $ok $error`
 - `$setting.NAME`: a setting by its name in settings.ini, except the PIN.
+- `$form.NAME`: a value of the request, in the scripts that write
+  [web pages](net-services.md); "" elsewhere.
 - `$event.name .text .from .to .freq .rssi .kind .value`: the event that
   WAIT or ON took.
 

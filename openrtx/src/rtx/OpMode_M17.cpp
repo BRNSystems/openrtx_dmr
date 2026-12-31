@@ -18,6 +18,7 @@
 #include <cstdio>
 #include "core/game_link.h"
 #include "core/dmr_net.h"
+#include "core/net_air.h"
 #include "core/hostlink.h"
 #include "core/netbridge.h"
 #include "core/xfer.h"
@@ -1158,6 +1159,9 @@ void OpMode_M17::netReceived(const PacketProtocol protocol, const uint8_t *data,
     netbridge_rx(net.get(), ownId);
     xfer_rxPacket(net.get(), ownId);
     dmrNet_rx(net.get(), ownId, getTick());
+    #ifdef CONFIG_NET_SERVICES
+    netAir_rx(net.get(), ownId);
+    #endif
 }
 
 bool OpMode_M17::takeNet(const rtxStatus_t *const status)

@@ -152,6 +152,10 @@ enum uiScreen
 #endif
 #ifdef CONFIG_USB_NET
     SETTINGS_USB_NET,
+#ifdef CONFIG_NET_SERVICES
+    SETTINGS_NET_PAGES,
+    SETTINGS_NET_AIR,
+#endif
 #endif
 #ifdef CONFIG_FILE_BROWSER
     FILE_BROWSER,
@@ -1333,6 +1337,57 @@ void _ui_helpKey(const kbd_msg_t msg);
  * Draw the help page.
  */
 void _ui_drawHelp(void);
+
+#ifdef CONFIG_USB_NET
+/**
+ * Rows of the USB Network screen.
+ */
+enum usbNetItem {
+    USB_NET_ITEM_ADDRESS = 0,
+    USB_NET_ITEM_TX,
+#ifdef CONFIG_NET_SERVICES
+    USB_NET_ITEM_ADDRESSES,
+    USB_NET_ITEM_OWN_IP,
+    USB_NET_ITEM_SERVICES,
+    USB_NET_ITEM_CHANGE,
+    USB_NET_ITEM_PASSWORD,
+    USB_NET_ITEM_PAGES,
+    USB_NET_ITEM_AIR,
+#endif
+    USB_NET_ITEM_COUNT,
+};
+
+/**
+ * @param item: enum usbNetItem.
+ * @return the enum settingId of the row, or SETTING_COUNT.
+ */
+uint16_t _ui_usbNetSetting(const uint8_t item);
+
+/**
+ * Draw the USB Network screen: the address of the PC, and what may be sent
+ * and asked for.
+ *
+ * @param ui_state: the UI state; a password being typed is in new_sms_text.
+ */
+void _ui_drawUsbNet(ui_state_t *ui_state);
+
+/**
+ * Draw the list of what the web page may show.
+ *
+ * @param ui_state: the UI state.
+ */
+void _ui_drawNetPages(ui_state_t *ui_state);
+
+#define NET_AIR_ITEMS (SETTING_NET_AIR_SHARE - SETTING_NET_AIR + 1)
+
+/**
+ * Draw the list of what the services do by radio, the settings from
+ * SETTING_NET_AIR on.
+ *
+ * @param ui_state: the UI state.
+ */
+void _ui_drawNetAir(ui_state_t *ui_state);
+#endif
 
 /**
  * Open the help page of the selected entry of a settings menu.

@@ -260,4 +260,19 @@ const settings_t default_settings =
 #endif
     .rxSave = RX_SAVE_OFF,              // The receiver never sleeps
     .rxSaveSleep = RX_SAVE_200MS,       // if it does, 0.2 s at a time
+#ifdef CONFIG_NET_SERVICES
+    .netServices = NET_SERVICES_OFF,    // No web page on USB Network
+    .netChange = 0,                     // It changes nothing
+    .netPassword = "",                  // The network reads the status only
+    .netPages = 0,                      // Each page is allowed by itself
+    .netAir = 0,                        // No answer by radio
+    .netAirChange = 0,
+    .netAirHostlink = 0,
+    .netAirErrors = 0,
+    .netAirKnown = 0,
+    .netAirTime = SCRIPT_TX_10S,        // At most 10 s a time
+    .netAirShare = SCRIPT_TX_10_PERCENT, // and 10 % of the time
+    .netAddress = NET_ADDRESS_ID,       // Radio N is 12.N
+    .netIp = "",
+#endif
 };

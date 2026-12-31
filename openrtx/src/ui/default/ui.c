@@ -127,6 +127,7 @@
 #endif
 #ifdef CONFIG_FILE_BROWSER
 #include "core/fs.h"
+#include "core/net_address.h"
 #endif
 #ifdef CONFIG_OOK
 #include <errno.h>
@@ -324,7 +325,6 @@ extern void _ui_drawSettingsReset2Defaults(ui_state_t* ui_state);
 extern void _ui_drawSettingsBootloader(const ui_state_t *ui_state);
 #ifdef CONFIG_USB_MTP
 extern void _ui_drawSettingsUsbFiles(void);
-extern void _ui_drawUsbNet(void);
 #endif
 extern void _ui_drawSettingsRadio(ui_state_t* ui_state);
 extern bool _ui_drawMacroMenu(ui_state_t* ui_state);
@@ -2808,6 +2808,10 @@ static const struct menuRow menuRows[] = {
 #endif
 #ifdef CONFIG_USB_NET
     { MENU_TOP, SETTINGS_USB_NET, M_USB_NET },
+#ifdef CONFIG_NET_SERVICES
+    { SETTINGS_USB_NET, SETTINGS_NET_PAGES, USB_NET_ITEM_PAGES },
+    { SETTINGS_USB_NET, SETTINGS_NET_AIR, USB_NET_ITEM_AIR },
+#endif
 #endif
 #ifdef CONFIG_TOOLS
     { MENU_TOP, TOOLS, M_TOOLS },
@@ -3124,6 +3128,164 @@ static void _ui_digitsListKey(const kbd_msg_t msg, bool *sync_rtx,
     } else if (input_isNumberPressed(msg)) {
         _ui_numInputKeypad(buf, (uint8_t)(info->max - 1), msg);
     }
+}
+#endif
+
+#ifdef CONFIG_USB_NET
+/*
+ * Step a setting with Enter, Left or Right.
+ */
+static void _ui_netStepKey(const kbd_msg_t msg, const uint16_t id)
+{
+    if (id >= SETTING_COUNT)
+        return;
+    if (msg.keys & (KEY_ENTER | KEY_RIGHT))
+        _ui_settingsListChange(id, true);
+    else if (msg.keys & KEY_LEFT)
+        _ui_settingsListChange(id, false);
+}
+
+#ifdef CONFIG_NET_SERVICES
+/*
+ * Typing the own address, with * for the dot and # for the slash. One that
+ * is not valid is not taken and stays to go on with.
+ */
+static void _ui_netIpKey(const kbd_msg_t msg)
+{
+    char *buf = ui_state.new_sms_text;
+    const size_t len = strlen(buf);
+    char c = '\0';
+
+    if (msg.keys & KEY_ESC) {
+        ui_state.edit_mode = false;
+    } else if (msg.keys & KEY_ENTER) {
+        uint32_t ip;
+        uint32_t mask;
+        if (((len == 0) || netAddress_parse(buf, &ip, &mask))
+            && (settings_setData(&state.settings, SETTING_NET_IP,
+                                 (const uint8_t *)buf, len)
+                == 0))
+            ui_state.edit_mode = false;
+    } else if (msg.keys & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)) {
+        if (len > 0)
+            buf[len - 1] = '\0';
+    } else if (msg.keys & KEY_STAR) {
+        c = '.';
+    } else if (msg.keys & KEY_HASH) {
+        c = '/';
+    } else if (input_isNumberPressed(msg)) {
+        c = '0' + input_getPressedNumber(msg);
+    }
+    if ((c != '\0') && (len < SETTINGS_NET_IP_MAX)) {
+        buf[len] = c;
+        buf[len + 1] = '\0';
+    }
+
+    if (ui_state.edit_mode == false)
+        memset(buf, 0, sizeof(ui_state.new_sms_text));
+}
+
+/*
+ * Typing the network password: nothing typed removes it, one too short is
+ * not taken and stays to go on with.
+ */
+static void _ui_netPasswordKey(const kbd_msg_t msg)
+{
+    char *buf = ui_state.new_sms_text;
+
+    if (msg.keys & KEY_ESC) {
+        ui_state.edit_mode = false;
+    } else if (msg.keys & KEY_ENTER) {
+        const size_t len = (strcmp(buf, "_") == 0) ? 0 : strlen(buf);
+        if (settings_setData(&state.settings, SETTING_NET_PASSWORD,
+                             (const uint8_t *)buf, len) == 0)
+            ui_state.edit_mode = false;
+    } else if (msg.keys & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)) {
+        _ui_textInputDel(buf);
+    } else if (input_isCharPressed(msg)) {
+        _ui_textInputKeypad(buf, SETTINGS_NET_PASSWORD_MAX, msg, false);
+    }
+
+    // Not left in the text of the next message
+    if (ui_state.edit_mode == false)
+        memset(buf, 0, sizeof(ui_state.new_sms_text));
+}
+
+static void _ui_netListKey(const kbd_msg_t msg, const uint16_t first,
+                           const uint8_t count)
+{
+    if (msg.keys & (KEY_UP | KNOB_LEFT))
+        _ui_menuUp(count);
+    else if (msg.keys & (KEY_DOWN | KNOB_RIGHT))
+        _ui_menuDown(count);
+    else if (msg.keys & KEY_ESC)
+        _ui_menuBack(SETTINGS_USB_NET);
+    else
+        _ui_netStepKey(msg, first + ui_state.menu_selected);
+}
+#endif
+
+static void _ui_usbNetKey(const kbd_msg_t msg)
+{
+#ifdef CONFIG_NET_SERVICES
+    if (ui_state.edit_mode) {
+        if (ui_state.menu_selected == USB_NET_ITEM_OWN_IP)
+            _ui_netIpKey(msg);
+        else
+            _ui_netPasswordKey(msg);
+        return;
+    }
+    if ((msg.keys & KEY_ENTER)
+        && (ui_state.menu_selected == USB_NET_ITEM_OWN_IP)) {
+        sniprintf(ui_state.new_sms_text, sizeof(ui_state.new_sms_text), "%s",
+                  state.settings.netIp);
+        ui_state.edit_mode = true;
+        return;
+    }
+    if ((msg.keys & KEY_ENTER)
+        && (ui_state.menu_selected == USB_NET_ITEM_PASSWORD)) {
+        _ui_textInputReset(ui_state.new_sms_text,
+                           sizeof(ui_state.new_sms_text));
+        ui_state.edit_mode = true;
+        return;
+    }
+    if ((msg.keys & KEY_ENTER)
+        && ((ui_state.menu_selected == USB_NET_ITEM_PAGES)
+            || (ui_state.menu_selected == USB_NET_ITEM_AIR))) {
+        state.ui_screen = (ui_state.menu_selected == USB_NET_ITEM_PAGES) ?
+                              SETTINGS_NET_PAGES :
+                              SETTINGS_NET_AIR;
+        ui_state.menu_selected = 0;
+        return;
+    }
+#endif
+
+    if (msg.keys & (KEY_UP | KNOB_LEFT)) {
+        _ui_menuUp(USB_NET_ITEM_COUNT);
+    } else if (msg.keys & (KEY_DOWN | KNOB_RIGHT)) {
+        _ui_menuDown(USB_NET_ITEM_COUNT);
+    } else if (msg.keys & KEY_ESC) {
+        usbNet_stop();
+        _ui_menuBack(MENU_TOP);
+    } else {
+        const uint16_t id = _ui_usbNetSetting(ui_state.menu_selected);
+        const struct settingInfo *info = settings_info(id);
+        if ((info != NULL) && (info->type != SETTING_STRING))
+            _ui_netStepKey(msg, id);
+    }
+}
+
+/*
+ * Whether a screen of USB Network is shown: it runs as long as that.
+ */
+static bool _ui_usbNetShown(void)
+{
+#ifdef CONFIG_NET_SERVICES
+    if ((state.ui_screen == SETTINGS_NET_PAGES)
+        || (state.ui_screen == SETTINGS_NET_AIR))
+        return true;
+#endif
+    return state.ui_screen == SETTINGS_USB_NET;
 }
 #endif
 
@@ -5455,6 +5617,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             // On failure the screen says so
                             usbNet_start(state.settings.dmr_id);
                             state.ui_screen = SETTINGS_USB_NET;
+                            ui_state.menu_selected = 0;
                             break;
 #endif
 #ifdef CONFIG_GAMES
@@ -7718,11 +7881,16 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #endif
 #ifdef CONFIG_USB_NET
             case SETTINGS_USB_NET:
-                if (msg.keys & KEY_ESC) {
-                    usbNet_stop();
-                    _ui_menuBack(MENU_TOP);
-                }
+                _ui_usbNetKey(msg);
                 break;
+#ifdef CONFIG_NET_SERVICES
+            case SETTINGS_NET_PAGES:
+                _ui_netListKey(msg, SETTING_NET_PAGE(0), NET_PAGE_NUM);
+                break;
+            case SETTINGS_NET_AIR:
+                _ui_netListKey(msg, SETTING_NET_AIR, NET_AIR_ITEMS);
+                break;
+#endif
 #endif
             case SETTINGS_RESET2DEFAULTS:
                 if(! ui_state.edit_mode){
@@ -7802,7 +7970,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #endif
 #ifdef CONFIG_USB_NET
         // Another screen (low battery) took over: back to the serial port
-        if (usbNet_active() && (state.ui_screen != SETTINGS_USB_NET))
+        if (usbNet_active() && (_ui_usbNetShown() == false))
             usbNet_stop();
 #endif
 #if defined(CONFIG_SMS_HISTORY) || defined(CONFIG_RTTY) || defined(CONFIG_APRS)
@@ -8281,8 +8449,16 @@ bool ui_updateGUI()
 #endif
 #ifdef CONFIG_USB_NET
         case SETTINGS_USB_NET:
-            _ui_drawUsbNet();
+            _ui_drawUsbNet(&ui_state);
             break;
+#ifdef CONFIG_NET_SERVICES
+        case SETTINGS_NET_PAGES:
+            _ui_drawNetPages(&ui_state);
+            break;
+        case SETTINGS_NET_AIR:
+            _ui_drawNetAir(&ui_state);
+            break;
+#endif
 #endif
         // Screen to set frequency offset and step
         case SETTINGS_RADIO:

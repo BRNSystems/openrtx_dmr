@@ -417,6 +417,22 @@ static void opText(struct run *r)
     r->c->pc += len;
 }
 
+/*
+ * A value of the request, by its name; "" for a script that makes no page.
+ */
+static void opForm(struct run *r)
+{
+    char name[SCRIPT_FORM_NAME_SIZE];
+
+    opText(r);
+    struct scriptValue *value = pop(r);
+    strcpy(name, value->text);
+    value->text[0] = '\0';
+    if (r->ops->form != NULL)
+        r->ops->form(r->ctx, name, value);
+    push(r);
+}
+
 static void opArg(struct run *r)
 {
     struct scriptMachine *m = r->m;
@@ -627,6 +643,9 @@ static void execute(struct run *r, const uint8_t op)
             break;
         case SCRIPT_OP_SETTING:
             r->ops->setting(r->ctx, fetch16(r), push(r));
+            break;
+        case SCRIPT_OP_FORM:
+            opForm(r);
             break;
         case SCRIPT_OP_STORE:
             index = fetch(r);

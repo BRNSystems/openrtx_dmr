@@ -310,12 +310,18 @@ static void emitNumber(struct compiler *c, const int32_t number)
     pushed(c);
 }
 
-static void emitText(struct compiler *c, const char *text, const size_t len)
+static void emitString(struct compiler *c, const uint8_t op, const char *text,
+                       const size_t len)
 {
-    emitOp(c, SCRIPT_OP_TEXT, len);
+    emitOp(c, op, len);
     for (size_t i = 0; i < len; i++)
         emit(c, (uint8_t)text[i]);
     pushed(c);
+}
+
+static void emitText(struct compiler *c, const char *text, const size_t len)
+{
+    emitString(c, SCRIPT_OP_TEXT, text, len);
 }
 
 /*
@@ -470,6 +476,22 @@ static void memberReference(struct compiler *c, const bool event)
 }
 
 /*
+ * A value of the request of a web page: $form.name.
+ */
+static void formReference(struct compiler *c)
+{
+    const char *name = ++c->p;
+    const size_t len = nameLength(name);
+
+    c->p += len;
+    if ((len == 0) || (len >= SCRIPT_FORM_NAME_SIZE)) {
+        fail(c, "bad name after $form.");
+        return;
+    }
+    emitString(c, SCRIPT_OP_FORM, name, len);
+}
+
+/*
  * Push the value named after a '$'.
  */
 static void reference(struct compiler *c)
@@ -486,6 +508,11 @@ static void reference(struct compiler *c)
 
     const int variable = findVariable(c, name, len);
     const int field = findField(name, len, 0, SCRIPT_FIELD_EVENT_NAME);
+    // Not a word of the radio: scripts may have a variable of that name
+    if ((variable < 0) && (*c->p == '.') && sameName("form", name, len)) {
+        formReference(c);
+        return;
+    }
     if (variable >= 0)
         emitOp(c, SCRIPT_OP_VAR, variable);
     else if (field >= 0)

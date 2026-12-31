@@ -112,7 +112,11 @@ void dmrIcmp_request(struct dmrDataPacket *pkt, const uint32_t src,
     finish(pkt);
 }
 
-bool dmrIcmp_parse(const struct dmrDataPacket *pkt, struct dmrEcho *echo)
+/*
+ * Length of an ICMP message to one radio, whole and with right checksums,
+ * else 0.
+ */
+static size_t messageLength(const struct dmrDataPacket *pkt)
 {
     const uint8_t *ip = pkt->data;
     const uint8_t *icmp = ip + IP_HEADER;
@@ -120,7 +124,7 @@ bool dmrIcmp_parse(const struct dmrDataPacket *pkt, struct dmrEcho *echo)
     if ((pkt->format == DMR_DATA_DEFINED) || (pkt->sap != DMR_SAP_IP)
         || pkt->group || (pkt->len < DMR_ICMP_HEADER_BYTES)
         || (ip[0] != IP_VERSION_IHL) || (ip[IP_PROTO] != IP_PROTO_ICMP))
-        return false;
+        return 0;
 
     // Padding may follow the packet
     const size_t len = get16(ip + IP_LENGTH);
@@ -130,14 +134,52 @@ bool dmrIcmp_parse(const struct dmrDataPacket *pkt, struct dmrEcho *echo)
         || !isAddress(ip + IP_DST, pkt->dst)
         || (inet_checksum(ip, IP_HEADER) != 0)
         || (inet_checksum(icmp, len - IP_HEADER) != 0))
-        return false;
+        return 0;
 
+    return len - IP_HEADER;
+}
+
+static void readEcho(const uint8_t *icmp, struct dmrEcho *echo)
+{
     echo->type = icmp[ICMP_TYPE];
     echo->id = get16(icmp + ICMP_ID);
     echo->seq = get16(icmp + ICMP_SEQ);
+}
+
+bool dmrIcmp_parse(const struct dmrDataPacket *pkt, struct dmrEcho *echo)
+{
+    const uint8_t *icmp = pkt->data + IP_HEADER;
+
+    if (messageLength(pkt) == 0)
+        return false;
+
+    readEcho(icmp, echo);
     return ((echo->type == DMR_ICMP_ECHO)
             || (echo->type == DMR_ICMP_ECHO_REPLY))
         && (icmp[ICMP_CODE] == 0);
+}
+
+bool dmrIcmp_parseError(const struct dmrDataPacket *pkt, uint32_t *station,
+                        struct dmrEcho *echo)
+{
+    const uint8_t *icmp = pkt->data + IP_HEADER;
+    const uint8_t *asked = icmp + ICMP_DATA; // Our request, from its header on
+    const size_t len = messageLength(pkt);
+
+    if ((len < (ICMP_DATA + DMR_ICMP_HEADER_BYTES))
+        || ((icmp[ICMP_TYPE] != DMR_ICMP_UNREACHABLE)
+            && (icmp[ICMP_TYPE] != DMR_ICMP_TIME_EXCEEDED)))
+        return false;
+    if ((asked[0] != IP_VERSION_IHL) || (asked[IP_PROTO] != IP_PROTO_ICMP)
+        || !isAddress(asked + IP_SRC, pkt->dst)
+        || (asked[IP_DST] != RADIO_NET)
+        || (asked[IP_HEADER + ICMP_TYPE] != DMR_ICMP_ECHO))
+        return false;
+
+    readEcho(asked + IP_HEADER, echo);
+    echo->type = icmp[ICMP_TYPE];
+    *station = (asked[IP_DST + 1] << 16) | get16(asked + IP_DST + 2);
+    return true;
 }
 
 void dmrIcmp_reply(struct dmrDataPacket *pkt)

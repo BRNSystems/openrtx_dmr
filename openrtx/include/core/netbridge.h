@@ -122,25 +122,6 @@ void netbridge_txDone(const int result);
  */
 void netbridge_rx(const struct dmrDataPacket *pkt, const uint32_t ownId);
 
-/**
- * Host link thread: read what a PC program sent, as from the serial port.
- *
- * @param buf: filled with the bytes.
- * @param len: size of buf.
- * @return bytes read, 0 if there are none.
- */
-ssize_t netbridge_read(void *buf, const size_t len);
-
-/**
- * Host link thread: send a host link frame to the PC program heard last, in
- * one datagram. Waits for the one before to leave.
- *
- * @param buf: the frame, encoded.
- * @param len: its length.
- * @return len, or -1 if the PC does not take it.
- */
-ssize_t netbridge_write(const void *buf, const size_t len);
-
 #ifdef __cplusplus
 }
 #endif

@@ -287,6 +287,33 @@ static const char *const NAMES[] = {
     "script_tx_high_hz",
     "rx_save",
     "rx_save_sleep",
+    "net_services",
+    "net_change",
+    "net_password",
+    "net_page_position",
+    "net_page_messages",
+    "net_page_calls",
+    "net_page_log",
+    "net_page_contacts",
+    "net_page_channels",
+    "net_page_recordings",
+    "net_page_pictures",
+    "net_page_details",
+    "net_page_scripts",
+    "net_page_www",
+    "net_page_board",
+    "net_page_config",
+    "net_page_run",
+    "net_page_files",
+    "net_air",
+    "net_air_change",
+    "net_air_hostlink",
+    "net_air_errors",
+    "net_air_contacts",
+    "net_air_time",
+    "net_air_share",
+    "net_address",
+    "net_ip",
 };
 
 static bool isNumber(const struct settingInfo *info)
@@ -553,6 +580,20 @@ TEST_CASE("Settings table strings and bytes", "[settings]")
     REQUIRE(settings_setData(&s, SETTING_PIN, pin, 9) == -EINVAL);
     REQUIRE(settings_setData(&s, SETTING_PIN, pin, 0) == 0);
     REQUIRE(s.pin[0] == '\0');
+
+    // A network password is empty, or 6 to 20 characters
+    const uint8_t password[] = "correct horse battery";
+    REQUIRE(s.netPassword[0] == '\0');
+    REQUIRE(settings_setData(&s, SETTING_NET_PASSWORD, password, 5) == -EINVAL);
+    REQUIRE(settings_setData(&s, SETTING_NET_PASSWORD, password, 20) == 0);
+    REQUIRE(settings_setData(&s, SETTING_NET_PASSWORD, password, 21)
+            == -EINVAL);
+    REQUIRE(strcmp(s.netPassword, "correct horse batter") == 0);
+
+    const uint8_t ip[] = "44.128.100.200/24";
+    REQUIRE(settings_setData(&s, SETTING_NET_IP, ip, sizeof(ip) - 1) == 0);
+    REQUIRE(strcmp(s.netIp, "44.128.100.200/24") == 0);
+    REQUIRE(settings_setData(&s, SETTING_NET_IP, ip, 0) == 0);
 
     const uint8_t name[] = "Gate";
     REQUIRE(settings_setData(&s, SETTING_OOK2_NAME, name, 4) == 0);

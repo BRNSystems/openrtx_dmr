@@ -58,6 +58,9 @@
 #define SF "Settings > Scope & Fox > "
 #define AC "Settings > Accessibility > "
 #define SE "Settings > Selcall > "
+#define NW "USB Network > "
+#define NWP NW "Web pages > "
+#define NWA NW "By radio > "
 #define SR "Tools > Scripts > Settings > "
 #define KEY_ACTION_NAMES                                             \
     "Default|None|Scan|A/B|Dual watch|Scope|Recorder|TX power|Mode|" \
@@ -1099,6 +1102,139 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                  "Highest frequency scripts may transmit on, "
                                  "Hz.",
                                  NULL),
+    // USB Network
+    [SETTING_NET_SERVICES] = H(NW "Services",
+                               "What the radio itself answers on USB Network: "
+                               "nothing, the page of the radio, or also the "
+                               "test services. By radio: see Answer by "
+                               "radio.",
+                               "Off|Page|Page, test"),
+    [SETTING_NET_CHANGE] = H(NW "Page may change",
+                             "Let the page of the radio change the frequency, "
+                             "the mode and some settings, and keep messages. "
+                             "It needs the password and never transmits.",
+                             OFF_ON),
+    [SETTING_NET_PASSWORD] = H(NW "Password",
+                               "Password for the radio on USB Network, 6 to "
+                               "20 characters. Without one the network only "
+                               "reads the status. Kept here as text, like the "
+                               "PIN: do not use one that is used elsewhere.",
+                               NULL),
+    [SETTING_NET_AIR] =
+        H(NWA "Answer",
+          "The services also answer other stations over DMR and M17 data. "
+          "The radio then TRANSMITS BY ITSELF, also with nobody near it, "
+          "whenever a station asks its DMR ID. USB Network need not be open; "
+          "while it is, the PC has the ID.",
+          OFF_ON),
+    [SETTING_NET_AIR_CHANGE] =
+        H(NWA "Changes",
+          "Take forms of the web page by radio too. Page may change has to be "
+          "on as well. Everyone hears what is sent.",
+          OFF_ON),
+    [SETTING_NET_AIR_HOSTLINK] =
+        H(NWA "Host link",
+          "Let who knows the password read the radio with rtxctl by radio, "
+          "and change its channel. It never transmits, starts the bootloader "
+          "or writes the flash.",
+          OFF_ON),
+    [SETTING_NET_AIR_ERRORS] =
+        H(NWA "Refusals",
+          "Also answer by radio that a port is closed. Off: silence.",
+          OFF_ON),
+    [SETTING_NET_AIR_KNOWN] =
+        H(NWA "Contacts only",
+          "By radio answer only DMR IDs that are in the contacts. An ID is "
+          "easily forged: this saves time on the air, it protects nothing.",
+          OFF_ON),
+    [SETTING_NET_AIR_TIME] =
+        H(NWA "Longest answer",
+          "When a transmission of the services is ended.",
+          "5 s|10 s|30 s|1 min|2 min|3 min"),
+    [SETTING_NET_AIR_SHARE] =
+        H(NWA "Share of time",
+          "How much of the time the services and the answers to pings may be "
+          "on the air, counted over five minutes. After that: silence.",
+          "1 %|5 %|10 %|25 %|50 %"),
+    [SETTING_NET_ADDRESS] =
+        H(NW "Addresses",
+          "IP addresses on USB Network. 12.ID: radio N is 12.N, as DMR radios "
+          "do. 10.184: private, 10.184 and the end of the ID, for a PC that "
+          "needs 12.x. Own: the own address, others from /config/hosts.txt. "
+          "On the air it is 12.ID always. From the next start of USB Network.",
+          "12.ID|10.184|Own"),
+    [SETTING_NET_IP] =
+        H(NW "Own IP",
+          "Address of the PC with Addresses on Own, like 44.1.2.3/24. Any is "
+          "taken; 44.x is for licensed amateurs who were given it. The radio "
+          "itself is the last one of that network. * is the dot, # the slash.",
+          NULL),
+    [SETTING_NET_PAGE(NET_PAGE_POSITION)] =
+        H(NWP "Position",
+          "Show the GPS position on the web page. Needs the password.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_MESSAGES)] =
+        H(NWP "Messages",
+          "Show the messages received and sent on the web page. Needs the "
+          "password.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_CALLS)] =
+        H(NWP "Calls",
+          "Show the stations heard and the calls on the web page. Needs the "
+          "password.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_LOG)] =
+        H(NWP "Event log",
+          "Show the event log on the web page. Needs the password.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_CONTACTS)] =
+        H(NWP "Contacts",
+          "Show the contacts on the web page. Needs the password.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_CHANNELS)] =
+        H(NWP "Channels",
+          "Show the channels on the web page.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_RECORDINGS)] =
+        H(NWP "Recordings",
+          "Show the recordings on the web page. Needs the password.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_PICTURES)] =
+        H(NWP "Pictures",
+          "Show the SSTV pictures on the web page. Needs the password.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_DETAILS)] =
+        H(NWP "Battery, memory",
+          "Show the battery and the memory in use on the web page.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_SCRIPTS)] =
+        H(NWP "Scripts",
+          "Show the scripts and their log on the web page. Needs the "
+          "password.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_WWW)] =
+        H(NWP "Folder www",
+          "Show the pages in the folder www on the web page.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_BOARD)] =
+        H(NWP "Board",
+          "Show the message board on the web page.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_CONFIG)] =
+        H(NWP "Radio settings",
+          "Show the frequency, the mode and the settings on the web page. "
+          "Needs the password.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_RUN)] =
+        H(NWP "Page scripts",
+          "Show what a script in the folder www writes on the web page. Needs "
+          "the password.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_FILES)] =
+        H(NWP "All files",
+          "Show all files but the settings and keys on the web page. Needs "
+          "the password.",
+          OFF_ON),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {

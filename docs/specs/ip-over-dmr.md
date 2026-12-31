@@ -160,8 +160,11 @@ Linux `linux/usb/cdc.h`), RFC 791, 792, 826, 1191, 2131, 2132.
 | Address | Who |
 |---|---|
 | 12.N | radio N; the PC gets that of the radio's own ID, by DHCP |
-| 12.255.255.1 | the radio itself: ping, host link on UDP port 4007 |
+| 12.255.255.1 | the radio itself: ping, host link on UDP port 4007, [web page and services](net-services.md) |
 | 12.255.255.2 | the PC while the radio has no DMR ID: host link only |
+
+The PC can have [other addresses](net-services.md#addresses); on the air they
+are always these.
 
 The two last ones are no valid IDs. DHCP names no router and no name server,
 so the PC's Internet traffic does not come here.
@@ -184,13 +187,16 @@ DMR channel only:
 The PC is told by ICMP: 13 prohibited (setting off, no DMR channel, TX
 inhibited), 1 host unreachable (busy channel, no answer), 4 too big.
 
-Received IP packets to the own ID, or to any talkgroup, go to the PC. Never
-to the host link of the radio, whatever their address.
+Received IP packets to the own ID, or to any talkgroup, go to the PC. While
+USB Network is on they never reach the services or the host link of the radio;
+without it only [as allowed](net-services.md#by-radio).
 
 ### Host link
 
 `rtxctl.py -p udp ...`: the byte stream of the serial port in datagrams, up
-to 400 bytes each from the PC, one frame each from the radio.
+to 400 bytes each from the PC, one frame each from the radio. It needs the
+network password (USB Network > Password); the session is described in
+[net-services.md](net-services.md). Without one only a ping is answered.
 
 ### Parts
 

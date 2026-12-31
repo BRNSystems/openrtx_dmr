@@ -7,6 +7,8 @@
 #ifndef SCRIPT_CODE_H
 #define SCRIPT_CODE_H
 
+#define SCRIPT_FORM_NAME_SIZE 24 ///< Of $form.NAME, with the NUL.
+
 /**
  * Bytecode between core/script_compile.c and core/script_vm.c. Operands
  * follow the instruction, little endian, addresses 2 bytes. Never stored:
@@ -55,6 +57,7 @@ enum scriptOp {
     SCRIPT_OP_DELAY,      ///< Pop ms.
     SCRIPT_OP_WAIT_BEGIN, ///< Timeout (1): with it, pop ms.
     SCRIPT_OP_WAIT,       ///< enum scriptEventType (1).
+    SCRIPT_OP_FORM,       ///< Length (1), bytes: push the value of that name.
 };
 
 /**

@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# http://12.255.255.1/now.rtx: what the radio hears, again every 5 seconds.
+
+ECHO <!DOCTYPE html><meta charset=utf-8>
+ECHO <meta http-equiv=refresh content=5><title>Now</title>
+ECHO <h1>$mode</h1><p>$freq Hz, $rssi dBm
+IF ($tx)
+ECHO <p><b>Transmitting</b>
+END
+ECHO <p>Battery $charge %, volume $volume

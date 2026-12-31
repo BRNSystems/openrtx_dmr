@@ -33,7 +33,9 @@ extern "C" {
  */
 enum dmrIcmpType {
     DMR_ICMP_ECHO_REPLY = 0,
+    DMR_ICMP_UNREACHABLE = 3,
     DMR_ICMP_ECHO = 8,
+    DMR_ICMP_TIME_EXCEEDED = 11,
 };
 
 /**
@@ -66,6 +68,18 @@ void dmrIcmp_request(struct dmrDataPacket *pkt, const uint32_t src,
  * @return true if the packet is one, whole and with right checksums.
  */
 bool dmrIcmp_parse(const struct dmrDataPacket *pkt, struct dmrEcho *echo);
+
+/**
+ * Read an error about an echo request of ours, from any radio on its way.
+ *
+ * @param pkt: received packet.
+ * @param station: set to the DMR ID the request went to.
+ * @param echo: filled from the request, but for type: that of the error.
+ * @return true if the packet is such an error, with right checksums and
+ * enough of the request to tell which it was.
+ */
+bool dmrIcmp_parseError(const struct dmrDataPacket *pkt, uint32_t *station,
+                        struct dmrEcho *echo);
 
 /**
  * Turn a request that dmrIcmp_parse() accepted into its reply, with the same

@@ -288,6 +288,9 @@ def table_entries(text, start):
     begin = text.index("{", m.end() - 1)
     for item in split_args(text[begin + 1:closing(text, begin) - 1]):
         m = re.match(r"\[SETTING_(\w+)\]\s*=\s*(.*)", item, flags=re.S)
+        if m is None:
+            m = re.match(r"\[SETTING_NET_PAGE\((\w+)\)\]\s*=\s*(.*)", item,
+                         flags=re.S)
         if m is not None:
             yield m.group(1), m.group(2)
 
@@ -364,6 +367,10 @@ def read_fields(src, text):
         names = [n for n in src.enums if n.startswith("SETTING_" + prefix)]
         for i, name in enumerate(names):
             fields[name[len("SETTING_"):]] = f"{array}[{i}]"
+    # Bits of one field, all off
+    for name in src.enums:
+        if name.startswith("NET_PAGE_"):
+            fields[name] = "netPages"
     # The setting that getField() leaves to its default case
     fields["REC_MIN_FREE"] = "recMinFree"
     return fields

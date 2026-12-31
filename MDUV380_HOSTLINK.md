@@ -299,7 +299,21 @@ lost parts are sent again. It answers only with Settings > DMR Extras >
 Data ack on. Details: [docs/specs/ip-over-dmr.md](docs/specs/ip-over-dmr.md).
 
 The radio can also be a network card by itself: main menu > USB Network. The
-host link then runs over UDP: `rtxctl.py -p udp status`.
+host link then runs over UDP: `rtxctl.py -p udp status`. It needs a password,
+set on that page or in the settings file (`rtxctl.py config pull` and
+`config push` over the serial port). `rtxctl.py` takes it from
+`OPENRTX_PASSWORD`, from the file named by `OPENRTX_PASSWORD_FILE`, or asks;
+never from the command line. Without a password only `ping` works. Files with
+passwords and the raw NVM stay with the serial port.
+
+The page also has a web server for http://12.255.255.1/ and small test
+services, off by default: [docs/specs/net-services.md](docs/specs/net-services.md).
+
+By radio, if the other radio allows it (USB Network > By radio > Host link):
+`rtxctl.py -p udp:12.35.55.254 status`, through a radio with a PC on USB
+Network. It reads, and may set the channel; it never transmits, writes files
+or flash, and has no events. With other addresses (USB Network > Addresses)
+the own radio is `-p udp:10.184.255.1`.
 
 **Raw bursts**, for experiments with other formats: a data header, then rate
 1/2 blocks, 12 bytes each, sent as given:

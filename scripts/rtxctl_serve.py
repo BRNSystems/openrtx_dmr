@@ -145,7 +145,7 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             try:
                 port = self.server.open_port(self.server.port_path)
-            except OSError as err:
+            except (OSError, RuntimeError) as err:  # Also LinkError
                 self.send_error(HTTPStatus.SERVICE_UNAVAILABLE,
                                 f"cannot open the port: {err}")
                 return

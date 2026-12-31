@@ -509,6 +509,20 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/file_browser.c',
              'openrtx/src/core/xfer.c',
              'openrtx/src/core/netcard.c',
+             'openrtx/src/core/net_address.c',
+             'openrtx/src/core/script_page.c',
+             'openrtx/src/core/net_board.c',
+             'openrtx/src/core/net_action.c',
+             'openrtx/src/core/http_pages.c',
+             'openrtx/src/core/http_server.c',
+             'openrtx/src/core/http.c',
+             'openrtx/src/core/net_guard.c',
+             'openrtx/src/core/net_services.c',
+             'openrtx/src/core/net_air.c',
+             'openrtx/src/core/net_hostlink.c',
+             'openrtx/src/core/net_auth.c',
+             'openrtx/src/core/tcp.c',
+             'openrtx/src/core/sha256.c',
              'openrtx/src/core/netbridge.c',
              'openrtx/src/core/dmr_net.c',
              'openrtx/src/core/dmr_call.c',
@@ -684,6 +698,20 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/protocols/data/dmr_data.c',
                'openrtx/src/core/ncm.c',
                'openrtx/src/core/netcard.c',
+               'openrtx/src/core/net_address.c',
+               'openrtx/src/core/script_page.c',
+               'openrtx/src/core/net_board.c',
+               'openrtx/src/core/net_action.c',
+               'openrtx/src/core/http_pages.c',
+               'openrtx/src/core/http_server.c',
+               'openrtx/src/core/http.c',
+               'openrtx/src/core/net_guard.c',
+               'openrtx/src/core/net_hostlink.c',
+               'openrtx/src/core/net_air.c',
+               'openrtx/src/core/net_services.c',
+               'openrtx/src/core/net_auth.c',
+               'openrtx/src/core/tcp.c',
+               'openrtx/src/core/sha256.c',
                'openrtx/src/core/netbridge.c',
                'openrtx/src/core/dmr_net.c',
                'openrtx/src/core/dmr_call.c',
@@ -2058,6 +2086,8 @@ ncm_test = executable('ncm_test',
 netcard_test = executable('netcard_test',
                           sources : ['openrtx/src/core/inet.c',
                                      'openrtx/src/core/netcard.c',
+                                     'openrtx/src/core/net_address.c',
+                                     'tests/unit/net_address.cpp',
                                      'tests/unit/netcard.cpp'],
                           kwargs  : unit_test_opts)
 
@@ -2121,9 +2151,50 @@ net_pack_test = executable('net_pack_test',
 netbridge_test = executable('netbridge_test',
                             sources : ['openrtx/src/core/inet.c',
                                        'openrtx/src/core/netcard.c',
+                                       'openrtx/src/core/net_address.c',
                                        'openrtx/src/core/netbridge.c',
+                                       'openrtx/src/core/net_hostlink.c',
+                                       'openrtx/src/core/net_auth.c',
+                                       'openrtx/src/core/sha256.c',
                                        'tests/unit/netbridge.cpp'],
                             kwargs  : unit_test_opts)
+
+sha256_test = executable('sha256_test',
+                         sources : ['openrtx/src/core/sha256.c',
+                                    'tests/unit/sha256.cpp'],
+                         kwargs  : unit_test_opts)
+
+tcp_test = executable('tcp_test',
+                      sources : ['openrtx/src/core/inet.c',
+                                 'openrtx/src/core/tcp.c',
+                                 'tests/unit/tcp.cpp'],
+                      kwargs  : unit_test_opts)
+
+net_auth_test = executable('net_auth_test',
+                           sources : ['openrtx/src/core/sha256.c',
+                                      'openrtx/src/core/net_auth.c',
+                                      'tests/unit/net_auth.cpp'],
+                           kwargs  : unit_test_opts)
+
+net_guard_test = executable('net_guard_test',
+                            sources : unit_test_src + ['tests/unit/net_guard.cpp'],
+                            kwargs  : unit_test_opts)
+
+net_services_test = executable('net_services_test',
+                               sources : unit_test_src + ['tests/unit/net_services.cpp'],
+                               kwargs  : unit_test_opts)
+
+http_test = executable('http_test',
+                       sources : ['openrtx/src/core/sha256.c',
+                                  'openrtx/src/core/net_auth.c',
+                                  'openrtx/src/core/http.c',
+                                  'tests/unit/http.cpp'],
+                       kwargs  : unit_test_opts)
+
+http_server_test = executable('http_server_test',
+                              sources : unit_test_src + ['tests/unit/http_server.cpp'],
+                              kwargs  : unit_test_opts + {'cpp_args' : linux_cpp_args +
+                                ['-DEXAMPLES_DIR="' + meson.project_source_root() + '/scripts/examples/www"']})
 
 mtp_test = executable('mtp_test',
                       sources : unit_test_src + ['tests/unit/mtp.cpp'],
@@ -2152,6 +2223,17 @@ channel_dir_test = executable('channel_dir_test',
 dmr_call_test = executable('dmr_call_test',
                            sources : unit_test_src + ['tests/unit/dmr_call.cpp'],
                            kwargs  : unit_test_opts)
+
+# The radio of tests/unit/air_channel.hpp in the place of the real one
+air_link_args = ['-Wl,--wrap=rtx_isTransmitting',
+                 '-Wl,--wrap=rtx_getTxFrequency',
+                 '-Wl,--wrap=rtx_channelQuiet',
+                 '-Wl,--wrap=rtx_stopTx',
+                 '-Wl,--wrap=platform_getPttStatus']
+
+net_air_test = executable('net_air_test',
+                          sources : unit_test_src + ['tests/unit/net_air.cpp'],
+                          kwargs  : unit_test_opts + {'link_args' : linux_l_args + air_link_args})
 
 dmr_net_test = executable('dmr_net_test',
                           sources : unit_test_src + ['tests/unit/dmr_net.cpp'],
@@ -2413,6 +2495,14 @@ m17_signal_tool = executable('m17_signal_tool',
                              dependencies        : [sdl_dep, threads_dep, codec2_dep, littlefs_dep],
                              link_args           : linux_l_args)
 
+net_tap_tool = executable('net_tap_tool',
+                          sources             : unit_test_src + ['tests/platform/net_tap_tool.cpp'],
+                          c_args              : linux_c_args,
+                          cpp_args            : linux_cpp_args,
+                          include_directories : linux_inc,
+                          dependencies        : [sdl_dep, threads_dep, codec2_dep, littlefs_dep],
+                          link_args           : linux_l_args + air_link_args)
+
 m17_replay_test_opts = unit_test_opts + {'include_directories' : m17_replay_inc,
                                          'cpp_args' : linux_cpp_args +
       ['-DREPLAY_ASSET_DIR="' + meson.project_source_root() / 'tests/unit/assets' + '"']}
@@ -2555,6 +2645,14 @@ test('MTP Test', mtp_test)
 test('NCM Test', ncm_test)
 test('Network Card Test', netcard_test)
 test('Network Bridge Test', netbridge_test)
+test('Web Server Test', http_server_test)
+test('HTTP Parts Test', http_test)
+test('Network Services Test', net_services_test)
+test('Network Services By Radio Test', net_air_test)
+test('Network Guard Test', net_guard_test)
+test('Network Password Test', net_auth_test)
+test('TCP Server Test', tcp_test)
+test('SHA-256 Test', sha256_test)
 test('M17 fast packet frames', m17_fast_test)
 test('M17 confirmed packets', m17_arq_test)
 test('M17 packets confirmed together', m17_bundle_test)

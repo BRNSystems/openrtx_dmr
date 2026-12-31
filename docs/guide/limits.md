@@ -47,7 +47,7 @@ The microphone in these modes was not tried.
 | M17 | microphone, reflectors and hotspots, BERT, fast speeds |
 | Data | SSTV in both directions, Hell, OOK remotes, KISS transmit, digipeater, APRS from real stations |
 | Between radios | file transfer, mesh, radio games |
-| Network | IP over DMR and M17, ping, confirmed data; USB Network on Windows and macOS |
+| Network | IP over DMR and M17, ping, confirmed data; USB Network on Windows and macOS; web page and test services, also by radio; password; other addresses than 12.x |
 | Recorder | sending a recording, recording your own FM |
 | GPS | waypoints, trip, signal log, nearest repeaters outdoors |
 | Scope | Auto listen with real signals |
@@ -68,7 +68,8 @@ They may work. Try them with a dummy load or low power before you count on them.
 - System Fusion is not recorded. DMR, M17 and the recorder share the voice codec,
   so not every format can be recorded in every mode.
 - Nothing proves who sent a digital message. Anybody can use any callsign or ID.
-- The connection from the PC has no password, on the serial port and over UDP.
+- The serial port asks for no password. UDP and the web page do, but do not
+  encrypt. The password is kept as text on the radio.
 - The PIN does not protect the files.
 - Factory programming software does not work.
 - The 16 MB flash is shared by all files. With voice files and a user list about

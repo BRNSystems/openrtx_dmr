@@ -11,19 +11,18 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/net_address.h"
+#include "core/net_hostlink.h"
+#include "core/net_services.h"
 #include "core/netcard.h"
 #include "core/state.h"
-#include "interfaces/delays.h"
 #include "rtx/rtx.h"
 
 #define TX_PACKETS 6      ///< Packets of the PC waiting for the air.
 #define RX_PACKETS 2      ///< Received packets waiting for the PC.
-#define HOSTLINK_IN 2048  ///< Host link bytes from the PC.
-#define HOSTLINK_OUT 1200 ///< Longest host link frame, encoded.
 #define QUIET_LOOKS 2     ///< Looks in a row that find a quiet channel.
 #define QUIET_LOOK_MS 200 ///< Between them.
 #define TX_WAIT_MS 10000  ///< A packet older than this is dropped.
-#define WRITE_TIMEOUT_MS 500
 
 /*
  * Stage of the packet at the head of the TX queue.
@@ -47,9 +46,7 @@ struct bridge {
     long long lookAt;    ///< Next look at the channel.
     struct packet tx[TX_PACKETS];
     struct packet rx[RX_PACKETS];
-    uint16_t inRd;
-    uint16_t inCount;
-    uint16_t outLen; ///< Bytes in out, 0 when it is free.
+    uint32_t now;      ///< Tick of the last poll.
     uint8_t txRd;
     uint8_t txCount;
     uint8_t rxRd;
@@ -58,8 +55,6 @@ struct bridge {
     uint8_t taken; ///< Packets on air together, from the head.
     enum txStage stage;
     int txResult;
-    uint8_t in[HOSTLINK_IN];
-    uint8_t out[HOSTLINK_OUT];
 };
 
 static struct bridge *br;
@@ -90,6 +85,17 @@ int netbridge_start(const uint32_t ownId, const uint8_t *mac)
     if (b == NULL)
         return -ENOMEM;
 
+    const int ret = netHostlink_start(false);
+    if (ret != 0) {
+        free(b);
+        return ret;
+    }
+#ifdef CONFIG_NET_SERVICES
+    netAddress_set(state.settings.netAddress, state.settings.netIp, ownId);
+    netServices_readHosts();
+#else
+    netAddress_set(NET_ADDRESS_ID, "", ownId);
+#endif
     netcard_init(&b->net, ownId, mac);
 
     pthread_mutex_lock(&mutex);
@@ -104,6 +110,7 @@ void netbridge_stop(void)
     free(br);
     br = NULL;
     pthread_mutex_unlock(&mutex);
+    netHostlink_stop();
 }
 
 bool netbridge_active(void)
@@ -128,23 +135,32 @@ static void queueTx(const struct netcardResult *result)
         struct packet *p = &br->tx[(br->txRd + br->txCount) % TX_PACKETS];
         p->dst = result->dst;
         p->len = netcard_fragment(result->data, result->len, i, p->data);
+        netAddress_toAir(p->data, p->len);
         br->txCount++;
     }
     pthread_mutex_unlock(&mutex);
 }
 
-/*
- * Queue host link bytes. Whole datagrams only: half a frame is of no use.
- */
-static void queueHostlink(const uint8_t *data, const size_t len)
+static size_t udpInput(const struct netcardResult *in, uint8_t *out)
 {
-    pthread_mutex_lock(&mutex);
-    if ((br->inCount + len) <= HOSTLINK_IN) {
-        for (size_t i = 0; i < len; i++)
-            br->in[(br->inRd + br->inCount + i) % HOSTLINK_IN] = data[i];
-        br->inCount += len;
-    }
-    pthread_mutex_unlock(&mutex);
+    const struct netHostlinkPeer from = { .ip = in->srcIp,
+                                          .port = in->srcPort };
+    uint8_t *payload = out + NETCARD_UDP_OFFSET;
+    int len;
+
+    if (in->dstPort == NETCARD_HOSTLINK_PORT)
+        len = netHostlink_input(&from, in->data, in->len, br->now, payload);
+    else
+        len = netServices_udp(NET_LINK_USB, in->srcPort, in->dstPort,
+                              in->data, in->len, payload);
+
+    if (len < 0)
+        return netcard_refuse(&br->net, in->packet, in->packetLen,
+                              NETCARD_NO_PORT, out);
+    if (len == 0)
+        return 0;
+
+    return netcard_udp(&br->net, out, in->srcIp, in->srcPort, in->dstPort, len);
 }
 
 size_t netbridge_fromPc(const uint8_t *frame, const size_t len, uint8_t *out)
@@ -158,9 +174,15 @@ size_t netbridge_fromPc(const uint8_t *frame, const size_t len, uint8_t *out)
         case NETCARD_REPLY:
             return result.len;
 
-        case NETCARD_HOSTLINK:
-            queueHostlink(result.data, result.len);
-            return 0;
+        case NETCARD_UDP:
+            return udpInput(&result, out);
+
+        case NETCARD_TCP: {
+            const size_t segment =
+                netServices_tcp(result.srcIp, result.data, result.len, br->now,
+                                out + NETCARD_TCP_OFFSET);
+            return netcard_tcp(&br->net, out, result.srcIp, segment);
+        }
 
         case NETCARD_SEND:
             if (mayTransmit() == false)
@@ -181,13 +203,14 @@ size_t netbridge_fromPc(const uint8_t *frame, const size_t len, uint8_t *out)
  */
 static size_t endTx(const int result, uint8_t *out)
 {
-    const struct packet *p = &br->tx[br->txRd];
+    struct packet *p = &br->tx[br->txRd];
     size_t len = 0;
 
     if (result != 0) {
         enum netcardRefusal why = NETCARD_HOST_UNREACHABLE;
         if ((result == -EPERM) || (result == -EACCES))
             why = NETCARD_PROHIBITED;
+        netAddress_toCable(p->data, p->len);
         len = netcard_refuse(&br->net, p->data, p->len, why, out);
     }
 
@@ -255,6 +278,30 @@ static size_t txState(uint8_t *out, const long long now)
     return 0;
 }
 
+/*
+ * The host link's frame for its program.
+ */
+static size_t hostlinkOutput(uint8_t *out)
+{
+    struct netHostlinkPeer to = { 0 };
+    const size_t len = netHostlink_output(br->now, out + NETCARD_UDP_OFFSET,
+                                          &to);
+
+    if (len == 0)
+        return 0;
+    return netcard_udp(&br->net, out, to.ip, to.port, NETCARD_HOSTLINK_PORT,
+                       len);
+}
+
+static size_t tcpOutput(uint8_t *out)
+{
+    uint32_t dstIp = 0;
+    const size_t len = netServices_poll(br->now, out + NETCARD_TCP_OFFSET,
+                                        &dstIp);
+
+    return netcard_tcp(&br->net, out, dstIp, len);
+}
+
 size_t netbridge_poll(uint8_t *out, const long long now)
 {
     size_t len = 0;
@@ -263,11 +310,9 @@ size_t netbridge_poll(uint8_t *out, const long long now)
         return 0;
 
     pthread_mutex_lock(&mutex);
-    if (br->outLen != 0) {
-        memcpy(out + NETCARD_UDP_OFFSET, br->out, br->outLen);
-        len = netcard_hostlink(&br->net, out, br->outLen);
-        br->outLen = 0;
-    }
+    br->now = (uint32_t)now;
+    netcard_tick(&br->net, br->now);
+    len = hostlinkOutput(out);
     while ((len == 0) && (br->rxCount > 0)) {
         const struct packet *p = &br->rx[br->rxRd];
         len = netcard_fromRadio(&br->net, p->data, p->len, out);
@@ -277,6 +322,9 @@ size_t netbridge_poll(uint8_t *out, const long long now)
     if (len == 0)
         len = txState(out, now);
     pthread_mutex_unlock(&mutex);
+
+    if (len == 0)
+        len = tcpOutput(out);
 
     return len;
 }
@@ -392,50 +440,4 @@ void netbridge_rx(const struct dmrDataPacket *pkt, const uint32_t ownId)
         br->rxCount++;
     }
     pthread_mutex_unlock(&mutex);
-}
-
-ssize_t netbridge_read(void *buf, const size_t len)
-{
-    uint8_t *dst = (uint8_t *)buf;
-    size_t n = 0;
-
-    pthread_mutex_lock(&mutex);
-    if (br != NULL) {
-        n = (br->inCount < len) ? br->inCount : len;
-        for (size_t i = 0; i < n; i++)
-            dst[i] = br->in[(br->inRd + i) % HOSTLINK_IN];
-        br->inRd = (br->inRd + n) % HOSTLINK_IN;
-        br->inCount -= n;
-    }
-    pthread_mutex_unlock(&mutex);
-
-    return n;
-}
-
-ssize_t netbridge_write(const void *buf, const size_t len)
-{
-    if (len > HOSTLINK_OUT)
-        return -1;
-
-    for (int waited = 0; waited < WRITE_TIMEOUT_MS; waited++) {
-        bool done = false;
-
-        pthread_mutex_lock(&mutex);
-        if (br == NULL) {
-            pthread_mutex_unlock(&mutex);
-            return -1;
-        }
-        if (br->outLen == 0) {
-            memcpy(br->out, buf, len);
-            br->outLen = len;
-            done = true;
-        }
-        pthread_mutex_unlock(&mutex);
-
-        if (done)
-            return len;
-        sleepFor(0, 1);
-    }
-
-    return -1;
 }

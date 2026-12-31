@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 223 settings in use.
+There are 250 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -413,6 +413,33 @@ says, in the file, or with `rtxctl.py config set`.
 | - | `rtty_sms_sequence` | rtty | 0 to 255 | 0 | Sequence number of the next SMS packet; counts up by itself. |
 | OOK screen | `ook_profile` | ook | 0 to 63 | 0 | Preset PTT sends: line of /ook/presets.csv, 0 is the first. |
 | - | `csv_merge` | storage | 0 = Mirror (it is deleted)<br>1 = Merge (it stays) | 0 = Mirror (it is deleted) | What an import of channels.csv and contacts.csv does with a record the file leaves out (USB Files, rtxctl.py config import). |
+| USB Network > Services | `net_services` | storage | 0 = Off<br>1 = Page<br>2 = Page, test | 0 = Off | What the radio itself answers on USB Network: nothing, the page of the radio, or also the test services. By radio: see Answer by radio. |
+| USB Network > Page may change | `net_change` | storage | 0 = Off<br>1 = On | 0 = Off | Let the page of the radio change the frequency, the mode and some settings, and keep messages. It needs the password and never transmits. |
+| USB Network > Password | `net_password` | storage | text, up to 20 characters | empty | Password for the radio on USB Network, 6 to 20 characters. Without one the network only reads the status. Kept here as text, like the PIN: do not use one that is used elsewhere. |
+| USB Network > By radio > Answer | `net_air` | storage | 0 = Off<br>1 = On | 0 = Off | The services also answer other stations over DMR and M17 data. The radio then TRANSMITS BY ITSELF, also with nobody near it, whenever a station asks its DMR ID. USB Network need not be open; while it is, the PC has the ID. |
+| USB Network > By radio > Changes | `net_air_change` | storage | 0 = Off<br>1 = On | 0 = Off | Take forms of the web page by radio too. Page may change has to be on as well. Everyone hears what is sent. |
+| USB Network > By radio > Host link | `net_air_hostlink` | storage | 0 = Off<br>1 = On | 0 = Off | Let who knows the password read the radio with rtxctl by radio, and change its channel. It never transmits, starts the bootloader or writes the flash. |
+| USB Network > By radio > Refusals | `net_air_errors` | storage | 0 = Off<br>1 = On | 0 = Off | Also answer by radio that a port is closed. Off: silence. |
+| USB Network > By radio > Contacts only | `net_air_contacts` | storage | 0 = Off<br>1 = On | 0 = Off | By radio answer only DMR IDs that are in the contacts. An ID is easily forged: this saves time on the air, it protects nothing. |
+| USB Network > By radio > Longest answer | `net_air_time` | storage | 0 = 5 s<br>1 = 10 s<br>2 = 30 s<br>3 = 1 min<br>4 = 2 min<br>5 = 3 min | 1 = 10 s | When a transmission of the services is ended. |
+| USB Network > By radio > Share of time | `net_air_share` | storage | 0 = 1 %<br>1 = 5 %<br>2 = 10 %<br>3 = 25 %<br>4 = 50 % | 2 = 10 % | How much of the time the services and the answers to pings may be on the air, counted over five minutes. After that: silence. |
+| USB Network > Addresses | `net_address` | storage | 0 = 12.ID<br>1 = 10.184<br>2 = Own | 0 = 12.ID | IP addresses on USB Network. 12.ID: radio N is 12.N, as DMR radios do. 10.184: private, 10.184 and the end of the ID, for a PC that needs 12.x. Own: the own address, others from /config/hosts.txt. On the air it is 12.ID always. From the next start of USB Network. |
+| USB Network > Own IP | `net_ip` | storage | text, up to 18 characters | empty | Address of the PC with Addresses on Own, like 44.1.2.3/24. Any is taken; 44.x is for licensed amateurs who were given it. The radio itself is the last one of that network. \* is the dot, # the slash. |
+| USB Network > Web pages > Position | `net_page_position` | storage | 0 = Off<br>1 = On | 0 = Off | Show the GPS position on the web page. Needs the password. |
+| USB Network > Web pages > Messages | `net_page_messages` | storage | 0 = Off<br>1 = On | 0 = Off | Show the messages received and sent on the web page. Needs the password. |
+| USB Network > Web pages > Calls | `net_page_calls` | storage | 0 = Off<br>1 = On | 0 = Off | Show the stations heard and the calls on the web page. Needs the password. |
+| USB Network > Web pages > Event log | `net_page_log` | storage | 0 = Off<br>1 = On | 0 = Off | Show the event log on the web page. Needs the password. |
+| USB Network > Web pages > Contacts | `net_page_contacts` | storage | 0 = Off<br>1 = On | 0 = Off | Show the contacts on the web page. Needs the password. |
+| USB Network > Web pages > Channels | `net_page_channels` | storage | 0 = Off<br>1 = On | 0 = Off | Show the channels on the web page. |
+| USB Network > Web pages > Recordings | `net_page_recordings` | storage | 0 = Off<br>1 = On | 0 = Off | Show the recordings on the web page. Needs the password. |
+| USB Network > Web pages > Pictures | `net_page_pictures` | storage | 0 = Off<br>1 = On | 0 = Off | Show the SSTV pictures on the web page. Needs the password. |
+| USB Network > Web pages > Battery, memory | `net_page_details` | storage | 0 = Off<br>1 = On | 0 = Off | Show the battery and the memory in use on the web page. |
+| USB Network > Web pages > Scripts | `net_page_scripts` | storage | 0 = Off<br>1 = On | 0 = Off | Show the scripts and their log on the web page. Needs the password. |
+| USB Network > Web pages > Folder www | `net_page_www` | storage | 0 = Off<br>1 = On | 0 = Off | Show the pages in the folder www on the web page. |
+| USB Network > Web pages > Board | `net_page_board` | storage | 0 = Off<br>1 = On | 0 = Off | Show the message board on the web page. |
+| USB Network > Web pages > Radio settings | `net_page_config` | storage | 0 = Off<br>1 = On | 0 = Off | Show the frequency, the mode and the settings on the web page. Needs the password. |
+| USB Network > Web pages > Page scripts | `net_page_run` | storage | 0 = Off<br>1 = On | 0 = Off | Show what a script in the folder www writes on the web page. Needs the password. |
+| USB Network > Web pages > All files | `net_page_files` | storage | 0 = Off<br>1 = On | 0 = Off | Show all files but the settings and keys on the web page. Needs the password. |
 
 ## Unused
 

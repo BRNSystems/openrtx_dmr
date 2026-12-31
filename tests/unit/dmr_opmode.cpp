@@ -20,6 +20,7 @@
 #include "core/game_link.h"
 #include "core/dmr_codec.h"
 #include "core/hostlink.h"
+#include "core/net_air.h"
 #include "core/netbridge.h"
 #include "core/recorder.h"
 #include "core/state.h"
@@ -331,16 +332,24 @@ bool gameLink_takeDmr(struct dmrDataPacket *pkt, const uint32_t ownId,
 }
 static int toolsReceived;
 static bool pingPending;
+static bool answerPending; ///< Of the services by radio (core/net_air.h).
 void dmrNet_rx(const struct dmrDataPacket *, const uint32_t, const uint32_t)
 {
     toolsReceived++;
 }
+static int servicesReceived;
+void netAir_rx(const struct dmrDataPacket *, const uint32_t)
+{
+    servicesReceived++;
+}
 bool dmrNet_takeTx(struct dmrDataPacket *pkt, const uint32_t ownId,
                    const uint32_t)
 {
-    if (!pingPending)
+    if (!pingPending && !answerPending)
         return false;
+    pkt->reply = answerPending;
     pingPending = false;
+    answerPending = false;
     dmrUdp_wrap(pkt, 20, ownId, 2308093, 7, 1);
     return true;
 }
@@ -828,11 +837,13 @@ TEST_CASE("DMR mode carries the pings of the tools", "[dmr][opmode][net]")
     REQUIRE(sent.size() == 1);
 
     toolsReceived = 0;
+    servicesReceived = 0;
     uint8_t bursts[DMR_DATA_TX_BYTES];
     dmrUdp_wrap(&got, 20, PEER_ID, OWN_ID, 7, 7);
     const int blocks = dmrData_encode(&got, bursts);
     radio.hear(bursts, blocks, got.rate);
     REQUIRE(toolsReceived == 1);
+    REQUIRE(servicesReceived == 1);
 }
 
 /// A voice call heard for a second, then silence.
@@ -1015,4 +1026,34 @@ TEST_CASE("DMR mode refuses PTT on a busy channel", "[dmr][opmode][call]")
         rssi = -127;
         REQUIRE(callsStarted == 1);
     }
+}
+
+TEST_CASE("DMR mode sends answers of the services", "[dmr][opmode][net]")
+{
+    Radio radio;
+    struct dmrDataRx rx = {};
+    struct dmrDataPacket got;
+
+    SECTION("with any screen shown")
+    {
+        radio.status.uiTxDisable = 1;
+    }
+    SECTION("in standby, where nothing but answers is sent")
+    {
+        radio.status.txRepliesOnly = 1;
+        pingPending = true;
+        radio.run(2000);
+        REQUIRE(sent.empty());
+    }
+    answerPending = true;
+    radio.run(2000);
+    REQUIRE(sent.size() == 1);
+    REQUIRE(sent.back().keyed);
+    REQUIRE(peerReceives(sent.back(), &rx, &got));
+
+    // Never against the setting that turns TX off
+    radio.status.txDisable = 1;
+    answerPending = true;
+    radio.run(2000);
+    REQUIRE(sent.size() == 1);
 }

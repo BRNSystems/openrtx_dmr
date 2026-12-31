@@ -78,6 +78,15 @@ enum toneTailTime {
 #define SETTINGS_PIN_MAX 8
 
 /**
+ * Characters of the network password (docs/specs/net-services.md); none is
+ * no password, and then the network reads the status only.
+ */
+#define SETTINGS_NET_PASSWORD_MIN 6
+#define SETTINGS_NET_PASSWORD_MAX 20
+#define SETTINGS_NET_IP_MIN 7  ///< "1.2.3.4"
+#define SETTINGS_NET_IP_MAX 18 ///< "255.255.255.255/24"
+
+/**
  * Tuning settings: limits, and defaults that keep today's behaviour
  * (docs/specs/settings-candidates.md). The microphone gains are those of the
  * MD-UV3x0 driver.
@@ -382,6 +391,21 @@ typedef struct
     uint8_t rxSave         : 2,          // enum rxSave, low power watch
             rxSaveSleep    : 2,          // enum rxSaveSleep
             _reservedRs1   : 4;
+#ifdef CONFIG_NET_SERVICES
+    uint8_t netServices    : 2,          // enum netServices, on USB Network
+            netChange      : 1,          // The web page may change things
+            netAir         : 1,          // Also answers by radio
+            netAirChange   : 1,          // As netChange, for the radio
+            netAirHostlink : 1,          // Host link by radio
+            netAirErrors   : 1,          // Refusals by radio
+            netAirKnown    : 1;          // Answers contacts only
+    char    netPassword[SETTINGS_NET_PASSWORD_MAX + 1]; // Empty: status only
+    uint16_t netPages;                   // Bit per enum netPage: may be read
+    uint8_t netAirTime     : 3,          // Longest TX, enum scriptTxTime
+            netAirShare    : 3,          // Share of time, enum scriptTxShare
+            netAddress     : 2;          // enum netAddressing, USB Network
+    char    netIp[SETTINGS_NET_IP_MAX + 1]; // Own address, "44.1.2.3/24"
+#endif
 }
 __attribute__((packed)) settings_t;
 
@@ -864,6 +888,49 @@ enum scriptTxShare {
     SCRIPT_TX_25_PERCENT,    ///< 25 %.
     SCRIPT_TX_50_PERCENT,    ///< 50 %.
     SCRIPT_TX_SHARES,        ///< Number of choices, not a choice.
+};
+
+/**
+ * Services of the radio on the USB network, settings_t.netServices.
+ */
+enum netServices {
+    NET_SERVICES_OFF = 0, ///< None.
+    NET_SERVICES_WEB,     ///< The web pages.
+    NET_SERVICES_TEST,    ///< And echo, discard, chargen and the time.
+    NET_SERVICES_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * IP addresses on USB Network, settings_t.netAddress.
+ */
+enum netAddressing {
+    NET_ADDRESS_ID = 0,  ///< Radio N is 12.N.
+    NET_ADDRESS_PRIVATE, ///< 10.184 and the lower 16 bits of the ID.
+    NET_ADDRESS_OWN,     ///< settings_t.netIp, and the user's list.
+    NET_ADDRESS_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * What the web pages show, bits of settings_t.netPages. All off: the bare
+ * status only.
+ */
+enum netPage {
+    NET_PAGE_POSITION = 0,   ///< Position of the GPS.
+    NET_PAGE_MESSAGES,       ///< Message history.
+    NET_PAGE_CALLS,          ///< Stations heard and call history.
+    NET_PAGE_LOG,            ///< Event log.
+    NET_PAGE_CONTACTS,       ///< Contacts.
+    NET_PAGE_CHANNELS,       ///< Channels of the memory.
+    NET_PAGE_RECORDINGS,     ///< Voice recordings.
+    NET_PAGE_PICTURES,       ///< SSTV pictures.
+    NET_PAGE_DETAILS,        ///< Battery and heap on the status page.
+    NET_PAGE_SCRIPTS,        ///< Scripts, their state and log.
+    NET_PAGE_WWW,            ///< Files of the folder /www.
+    NET_PAGE_BOARD,          ///< Message board.
+    NET_PAGE_CONFIG,         ///< Form for the radio and the settings.
+    NET_PAGE_RUN,            ///< Scripts in /www that write a page.
+    NET_PAGE_FILES,          ///< Every file but the secret ones.
+    NET_PAGE_NUM,            ///< Number of them, not one.
 };
 
 /// Default range scripts may transmit in, Hz: the 433 MHz ISM band.

@@ -210,6 +210,20 @@ static bool inLimits(const struct scriptTxLimits *limits, const uint32_t freq)
     return (freq >= limits->low) && (freq <= limits->high);
 }
 
+uint32_t scriptGuard_longest(const uint8_t choice)
+{
+    static const uint8_t seconds[SCRIPT_TX_TIMES] = { 5, 10, 30, 60, 120, 180 };
+
+    return seconds[choice % SCRIPT_TX_TIMES] * MS_PER_S;
+}
+
+uint8_t scriptGuard_share(const uint8_t choice)
+{
+    static const uint8_t percent[SCRIPT_TX_SHARES] = { 1, 5, 10, 25, 50 };
+
+    return percent[choice % SCRIPT_TX_SHARES];
+}
+
 static uint32_t capacity(const struct scriptTxLimits *limits)
 {
     return (uint32_t)WINDOW_S * MS_PER_S / PERCENT * limits->share;

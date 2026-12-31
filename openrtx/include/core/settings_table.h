@@ -350,8 +350,27 @@ enum settingId {
     SETTING_SCRIPT_TX_HIGH,
     SETTING_RX_SAVE,
     SETTING_RX_SAVE_SLEEP,
+    SETTING_NET_SERVICES,
+    SETTING_NET_CHANGE,
+    SETTING_NET_PASSWORD,
+    SETTING_NET_PAGE_FIRST, ///< In the order of enum netPage.
+    SETTING_NET_PAGE_LAST = SETTING_NET_PAGE_FIRST + NET_PAGE_NUM - 1,
+    SETTING_NET_AIR,
+    SETTING_NET_AIR_CHANGE,
+    SETTING_NET_AIR_HOSTLINK,
+    SETTING_NET_AIR_ERRORS,
+    SETTING_NET_AIR_KNOWN,
+    SETTING_NET_AIR_TIME,
+    SETTING_NET_AIR_SHARE,
+    SETTING_NET_ADDRESS,
+    SETTING_NET_IP,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
+
+/**
+ * Setting of one enum netPage.
+ */
+#define SETTING_NET_PAGE(page) (SETTING_NET_PAGE_FIRST + (page))
 
 /**
  * Description of a setting.
@@ -428,6 +447,16 @@ const uint8_t *settings_getData(const settings_t *s, const uint16_t id);
  */
 int settings_setData(settings_t *s, const uint16_t id, const uint8_t *data,
                      const size_t len);
+
+/**
+ * Set a number or a string from its text.
+ *
+ * @param s: settings.
+ * @param id: setting id.
+ * @param text: decimal number, or the string.
+ * @return as settings_setNumber() and settings_setData().
+ */
+int settings_setText(settings_t *s, const uint16_t id, const char *text);
 
 #ifdef __cplusplus
 }

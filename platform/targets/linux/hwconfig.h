@@ -132,6 +132,9 @@ enum Mod17Flags {
 /* Scripts on the radio, core/script_run.h, docs/specs/automation.md */
 #define CONFIG_SCRIPT
 
+/* Services of the USB network, docs/specs/net-services.md */
+#define CONFIG_NET_SERVICES
+
 /* Messenger (ui_messenger.c) and its modes, inbox in /sms/inbox/ */
 #define CONFIG_POCSAG
 #define CONFIG_SSTV
