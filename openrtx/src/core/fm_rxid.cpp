@@ -92,6 +92,9 @@ static void openAudio(const uint32_t now)
     // The VOX listens while there is nothing to receive, and stops by itself
     if (audioLoop_running(AUDIO_LOOP_MIC_VOX))
         return;
+    // The voice filters: listen() hears what they receive
+    if (audioLoop_running(AUDIO_LOOP_FM_FILTER))
+        return;
     if (tried && ((now - openedAt) < RETRY_MS))
         return;
 

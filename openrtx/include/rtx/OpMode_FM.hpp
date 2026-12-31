@@ -100,6 +100,27 @@ public:
 private:
 
     /**
+     * Open the way of the received audio to the speaker: through the filters
+     * if one is on, else the direct one.
+     *
+     * @return true if it is open.
+     */
+    bool openRxAudio();
+
+    /**
+     * Close what openRxAudio() opened.
+     */
+    void closeRxAudio();
+
+#ifdef CONFIG_FM_RX_FILTER
+    /**
+     * While the squelch is open, go through the filters when one gets
+     * switched on, and back to the direct way when they ended.
+     */
+    void followRxFilter();
+#endif
+
+    /**
      * Open the TX audio: microphone to transmitter, or with fmTxMcu
      * microphone to MCU to transmitter through the audio loop, which the
      * voice recorder taps; or a WAV recording sent (FM_SEND), through the
@@ -379,6 +400,10 @@ private:
     uint8_t beepSeq;    ///< The sequence playing, TONE_SEQ_*.
 #endif
     pathId rxAudioPath; ///< Audio path ID for RX
+#ifdef CONFIG_FM_RX_FILTER
+    bool   rxFiltered;  ///< RX audio goes through the filters instead.
+    bool   filterWanted; ///< A filter was on at the last update.
+#endif
     pathId txAudioPath; ///< Audio path ID for TX
 #ifdef CONFIG_FM_TX_MCU
     pathId micPath;     ///< Microphone to MCU, TX through the MCU.

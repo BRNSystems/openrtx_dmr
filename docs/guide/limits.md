@@ -45,6 +45,7 @@ The microphone in these modes was not tried.
 | FM | 1750 Hz tone, CTCSS and DCS with signals, tone search, tone tail, roger beep, 5-tone, MDC1200, FleetSync, weather warnings, VOX, noise squelch with weak signals |
 | DMR | repeaters, private calls and answers, talker alias, call alert, radio check, **emergency**, CC finder, radios of other makers |
 | M17 | microphone, reflectors and hotspots, BERT, fast speeds |
+| Voice | equalizer and tone filter, in every mode |
 | Data | SSTV in both directions, Hell, OOK remotes in both directions, KISS transmit, digipeater, APRS beacons and acknowledgements, APRS from real stations, APRS with error correction, weather balloons |
 | Between radios | file transfer, mesh, radio games |
 | Network | IP over DMR and M17, ping, confirmed data; USB Network on Windows and macOS; web page and test services, also by radio; password; other addresses than 12.x |

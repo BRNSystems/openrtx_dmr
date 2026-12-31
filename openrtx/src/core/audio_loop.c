@@ -322,7 +322,8 @@ static void stopThread(void)
 
 static bool givesWay(const enum audioLoopUser who)
 {
-    return (who == AUDIO_LOOP_FM_RX) || (who == AUDIO_LOOP_MIC_VOX);
+    return (who == AUDIO_LOOP_FM_RX) || (who == AUDIO_LOOP_MIC_VOX)
+        || (who == AUDIO_LOOP_FM_FILTER);
 }
 
 /*

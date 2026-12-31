@@ -79,6 +79,12 @@
 #define FM_VOX
 #endif
 
+// Received voice through the MCU for the equalizer and the notch
+#ifdef CONFIG_FM_RX_FILTER
+#include "core/fm_rx_filter.h"
+#include "core/rx_filter.h"
+#endif
+
 #if defined(PLATFORM_TTWRPLUS)
 #include "drivers/baseband/AT1846S.h"
 #endif
@@ -120,6 +126,10 @@ OpMode_FM::OpMode_FM() : rfSqlOpen(false), sqlOpen(false), enterRx(true)
 #endif
     rxAudioPath = -1;
     txAudioPath = -1;
+#ifdef CONFIG_FM_RX_FILTER
+    rxFiltered   = false;
+    filterWanted = false;
+#endif
     pttLatch_reset(&latch);
     pttKeyed = false;
 #ifdef CONFIG_TONE_SEARCH
@@ -188,7 +198,7 @@ void OpMode_FM::disable()
 #endif
     rtx_ledOff(GREEN);
     rtx_ledOff(RED);
-    audioPath_release(rxAudioPath);
+    closeRxAudio();
 #ifdef CONFIG_SELCALL
     fmRxId_stop();
 #endif
@@ -298,15 +308,17 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
         // Audio control
         if((sqlOpen == false) && (rfSql || toneSql))
         {
-            rxAudioPath = audioPath_request(SOURCE_RTX, SINK_SPK, PRIO_RX);
-            if(rxAudioPath > 0) sqlOpen = true;
+            sqlOpen = openRxAudio();
         }
 
         if((sqlOpen == true) && (rfSql == false) && (toneSql == false))
         {
-            audioPath_release(rxAudioPath);
+            closeRxAudio();
             sqlOpen = false;
         }
+#ifdef CONFIG_FM_RX_FILTER
+        followRxFilter();
+#endif
 
 #ifdef CONFIG_SELCALL
         fmRxId_update(status->selcallRx ? status->selcallStd : SELCALL_OFF,
@@ -343,7 +355,7 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
     if((ptt || send) && (status->opStatus != TX)
        && (rtx_txDisabledForFileSend(status, send) == false))
     {
-        audioPath_release(rxAudioPath);
+        closeRxAudio();
 #ifdef CONFIG_SELCALL
         fmRxId_stop();
 #endif
@@ -473,6 +485,53 @@ bool OpMode_FM::rxSquelchOpen()
 {
     return sqlOpen;
 }
+
+bool OpMode_FM::openRxAudio()
+{
+#ifdef CONFIG_FM_RX_FILTER
+    rxFiltered = fmRxFilter_start();
+    if(rxFiltered)
+        return true;
+#endif
+    rxAudioPath = audioPath_request(SOURCE_RTX, SINK_SPK, PRIO_RX);
+    return rxAudioPath > 0;
+}
+
+void OpMode_FM::closeRxAudio()
+{
+#ifdef CONFIG_FM_RX_FILTER
+    if(rxFiltered)
+        fmRxFilter_stop();
+    rxFiltered = false;
+#endif
+    audioPath_release(rxAudioPath);
+    rxAudioPath = -1;
+}
+
+#ifdef CONFIG_FM_RX_FILTER
+void OpMode_FM::followRxFilter()
+{
+    const bool wanted = rxFilter_wanted(&state.settings);
+    const bool switchedOn = wanted && !filterWanted;
+
+    filterWanted = wanted;
+    if(sqlOpen == false)
+        return;
+
+    if(rxFiltered && !fmRxFilter_running())
+    {
+        // Until the squelch opens again: it would end again at once
+        closeRxAudio();
+        rxAudioPath = audioPath_request(SOURCE_RTX, SINK_SPK, PRIO_RX);
+        sqlOpen = rxAudioPath > 0;
+    }
+    else if(!rxFiltered && switchedOn)
+    {
+        closeRxAudio();
+        sqlOpen = openRxAudio();
+    }
+}
+#endif
 
 bool OpMode_FM::txKeyed()
 {

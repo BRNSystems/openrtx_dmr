@@ -9,6 +9,7 @@
  * building blocks in voicePrompts.h/c.
  */
 
+#include "core/converter.h"
 #include "core/dcs.h"
 #include "core/voicePromptUtils.h"
 
@@ -73,33 +74,41 @@ void vp_announceChannelName(const channel_t *channel,
     playIfNeeded(flags);
 }
 
-void vp_queueFrequency(const freq_t freq)
+static void queueMegahertz(const int64_t freq)
 {
-    char buffer[16];
-    int MHz = (freq / 1000000);
-    int kHz = ((freq % 1000000) / 10);
+    char buffer[CONVERTER_TEXT_SIZE];
 
-    sniprintf(buffer, 16, "%d.%05d", MHz, kHz);
-
+    converter_format(buffer, sizeof(buffer), freq);
     stripTrailingZeroes(buffer);
 
     vp_queueString(buffer, vpAnnounceCommonSymbols);
     vp_queuePrompt(PROMPT_MEGAHERTZ);
 }
 
+void vp_queueFrequency(const freq_t freq)
+{
+    queueMegahertz(freq);
+}
+
 void vp_announceFrequencies(const freq_t rx, const freq_t tx,
                             const enum vpQueueFlags flags)
 {
+    const settings_t *settings = &state.settings;
+
     clearCurrPromptIfNeeded(flags);
+
+    // "Offset" before it: the frequency at the antenna, not the tuned one
+    if (converter_active(settings))
+        vp_queueStringTableEntry(&currentLanguage->offset);
 
     // If rx and tx frequencies differ, announce both, otherwise just one
     if (rx == tx) {
-        vp_queueFrequency(rx);
+        queueMegahertz(converter_shown(settings, rx));
     } else {
         vp_queuePrompt(PROMPT_RECEIVE);
-        vp_queueFrequency(rx);
+        queueMegahertz(converter_shown(settings, rx));
         vp_queuePrompt(PROMPT_TRANSMIT);
-        vp_queueFrequency(tx);
+        queueMegahertz(converter_shown(settings, tx));
     }
 
     playIfNeeded(flags);

@@ -105,7 +105,8 @@ export function init(root, app) {
     if (!st) return;
     f.mode.textContent = MODE_NAMES[st.mode] ?? st.mode;
     f.op.textContent = OPS[st.op] ?? '?';
-    f.rx.textContent = mhz(st.rx);
+    f.rx.textContent = mhz(st.rx) + (st.converter
+      ? ` (tuned; shown ${mhz(st.rx + st.converter)})` : '');
     f.tx.textContent = mhz(st.tx) + ' MHz';
     f.rssi.textContent = `${st.rssi} dBm`;
     const pct = Math.max(0, Math.min(100, (st.rssi + 127) / 66 * 100));

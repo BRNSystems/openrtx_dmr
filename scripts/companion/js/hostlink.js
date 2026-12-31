@@ -494,6 +494,8 @@ export function parseStatus(p) {
     const [raw, squelch, ovhf, ouhf] = unpack('hbbb', p, 33);
     Object.assign(st, { raw_rssi: raw, squelch, offset_vhf: ovhf, offset_uhf: ouhf });
   }
+  // Hz above rx and tx that the radio shows, 0 without a converter
+  st.converter = (p.length >= 42) ? 100 * unpack('i', p, 38)[0] : 0;
   return st;
 }
 

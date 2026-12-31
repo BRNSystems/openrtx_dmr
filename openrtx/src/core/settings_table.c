@@ -23,7 +23,9 @@
 #include "core/bandplan.h"
 #include "core/rssi.h"
 #include "core/roger_beep.h"
+#include "core/rx_filter.h"
 #include "core/dtmf_keys.h"
+#include "core/converter.h"
 #include "core/freq_trim.h"
 #include "core/fm_rxid.h"
 #include "core/mdc_tx.h"
@@ -484,6 +486,14 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_YSF_DGID_RX] = NUM("ysf_dgid_rx", 0, YSF_DGID_MAX),
     [SETTING_OOK_RX] = FLAG("ook_rx"),
     [SETTING_OOK_RX_LEVEL] = NUM("ook_rx_level", 0, 9),
+    [SETTING_CONVERTER_ON] = FLAG("converter_on"),
+    [SETTING_CONVERTER_OFFSET] = NUM("converter_offset", -CONVERTER_OFFSET_MAX, CONVERTER_OFFSET_MAX),
+    [SETTING_CONVERTER_TX] = FLAG("converter_tx"),
+    [SETTING_RX_BASS] = NUM("rx_bass", -RX_EQ_STEPS, RX_EQ_STEPS),
+    [SETTING_RX_MID] = NUM("rx_mid", -RX_EQ_STEPS, RX_EQ_STEPS),
+    [SETTING_RX_TREBLE] = NUM("rx_treble", -RX_EQ_STEPS, RX_EQ_STEPS),
+    [SETTING_RX_NOTCH] = NUM("rx_notch", 0, RX_NOTCH_NUM - 1),
+    [SETTING_RX_NOTCH_HZ] = STEP("rx_notch_hz", RX_NOTCH_HZ_MIN, RX_NOTCH_HZ_MAX, RX_NOTCH_HZ_STEP),
 };
 // clang-format on
 
@@ -1009,6 +1019,22 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->radarCourseUp;
         case SETTING_GPS_FIXED:
             return s->gpsFixed;
+        case SETTING_CONVERTER_ON:
+            return s->converterOn;
+        case SETTING_CONVERTER_OFFSET:
+            return s->converterOffset;
+        case SETTING_CONVERTER_TX:
+            return s->converterTx;
+        case SETTING_RX_BASS:
+            return s->rxBass;
+        case SETTING_RX_MID:
+            return s->rxMid;
+        case SETTING_RX_TREBLE:
+            return s->rxTreble;
+        case SETTING_RX_NOTCH:
+            return s->rxNotch;
+        case SETTING_RX_NOTCH_HZ:
+            return s->rxNotchHz;
         case SETTING_GPS_FIXED_LAT:
             return s->gpsFixedLat;
         case SETTING_GPS_FIXED_LON:
@@ -1719,6 +1745,30 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_GPS_FIXED:
             s->gpsFixed = v;
+            break;
+        case SETTING_CONVERTER_ON:
+            s->converterOn = v;
+            break;
+        case SETTING_CONVERTER_OFFSET:
+            s->converterOffset = v;
+            break;
+        case SETTING_CONVERTER_TX:
+            s->converterTx = v;
+            break;
+        case SETTING_RX_BASS:
+            s->rxBass = v;
+            break;
+        case SETTING_RX_MID:
+            s->rxMid = v;
+            break;
+        case SETTING_RX_TREBLE:
+            s->rxTreble = v;
+            break;
+        case SETTING_RX_NOTCH:
+            s->rxNotch = v;
+            break;
+        case SETTING_RX_NOTCH_HZ:
+            s->rxNotchHz = v;
             break;
         case SETTING_GPS_FIXED_LAT:
             s->gpsFixedLat = v;

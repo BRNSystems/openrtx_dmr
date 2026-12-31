@@ -8,6 +8,7 @@
 #include "ui/ui_default.h"
 #include "ui/ui_scan.h"
 #include "core/beeps.h"
+#include "core/converter.h"
 #include "core/crc.h"
 #include "core/dualwatch.h"
 #include "core/graphics.h"
@@ -325,6 +326,11 @@ static void describeOther(char *buf, const size_t len)
     }
 
     const uint32_t freq = other->channel.rx_frequency;
+    if (converter_active(&last_state.settings)) {
+        converter_label(buf, len, &last_state.settings, freq);
+        return;
+    }
+
     snprintf(buf, len, "%lu.%04lu", (unsigned long)(freq / 1000000),
              (unsigned long)((freq % 1000000) / 100));
 }

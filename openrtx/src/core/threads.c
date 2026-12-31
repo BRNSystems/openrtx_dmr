@@ -5,6 +5,7 @@
  */
 
 #include "hwconfig.h"
+#include "core/converter.h"
 #include "core/dmr_call.h"
 #include "core/memory_profiling.h"
 #ifdef CONFIG_HOSTLINK
@@ -495,6 +496,7 @@ void *ui_threadFunc(void *arg)
 #endif
 
             rtx_cfg.txDisable = ch->rx_only || state.txDisable
+                             || converter_txBlocked(&state.settings)
                              || (state.standby && (state.settings.standbyTx
                                                    == STANDBY_TX_OFF));
             rtx_cfg.txRepliesOnly = state.standby

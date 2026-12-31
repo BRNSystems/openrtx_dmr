@@ -5,6 +5,7 @@
  */
 
 #include "core/script_run.h"
+#include "core/converter.h"
 #include "core/event.h"
 #include "core/fs.h"
 #include "core/hostlink.h"
@@ -482,7 +483,8 @@ static int mayTransmit(const uint8_t cmd)
     pthread_mutex_lock(&state_mutex);
     getLimits(&limits);
     radio.freq[0] = state.channel.tx_frequency;
-    radio.txDisabled = state.channel.rx_only || state.txDisable;
+    radio.txDisabled = state.channel.rx_only || state.txDisable
+                    || converter_txBlocked(&state.settings);
     // The PTT works on the main screens only
     if ((cmd == HOSTLINK_CMD_PTT) || (cmd == HOSTLINK_CMD_AUDIO))
         radio.txDisabled = radio.txDisabled || state.uiTxDisable;

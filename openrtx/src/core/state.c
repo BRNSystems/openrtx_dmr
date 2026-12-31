@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "core/converter.h"
 #include "core/mic_vox.h"
 #include "core/usb_sound.h"
 #include "core/ui.h"
@@ -472,7 +473,8 @@ uint8_t state_volume(const uint8_t knob, const uint8_t previous)
 
 bool state_txAllowed(void)
 {
-    if (state.channel.rx_only || state.txDisable || state.uiTxDisable)
+    if (state.channel.rx_only || state.txDisable || state.uiTxDisable
+        || converter_txBlocked(&state.settings))
         return false;
 
     return !state.standby || (state.settings.standbyTx == STANDBY_TX_ALL);

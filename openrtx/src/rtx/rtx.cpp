@@ -9,6 +9,7 @@
 #include <string.h>
 #include <errno.h>
 #include "rtx/rtx.h"
+#include "core/converter.h"
 #include "core/rssi.h"
 #include "core/noise_squelch.h"
 #include "core/rx_watch.h"
@@ -704,7 +705,11 @@ void rtx_task()
     struct eventRecord over;
     if(overlog_update(&overLog, &rtxStatus, rtx_getRssi(), now, &state.time,
                       &over))
+    {
+        if(converter_active(&state.settings))
+            over.frequency |= EVENTLOG_CONVERTER;
         eventlog_append(&over);
+    }
 #endif
 }
 

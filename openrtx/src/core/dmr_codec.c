@@ -7,6 +7,7 @@
 #include "core/audio_stream.h"
 #include "core/memory_profiling.h"
 #include "core/dmr_codec.h"
+#include "core/rx_filter.h"
 #include "core/trace.h"
 #include "core/hostlink.h"
 #include "core/threads.h"
@@ -213,6 +214,7 @@ static void *decodeFunc(void *arg)
 
     struct voiceLevel level;
     voiceLevel_reset(&level);
+    struct rxFilter *filter = rxFilter_create(audioPath, false);
     outputStream_sync(oStream, false);
 
     /*
@@ -247,6 +249,7 @@ static void *decodeFunc(void *arg)
             hostlink_audioRx(buf);
             voiceLevel_apply(&level, state.settings.dmrVoiceLevel, buf,
                              VOCODER_FRAME_SAMPLES);
+            rxFilter_process(filter, buf, VOCODER_FRAME_SAMPLES);
             DEC_STAT_INC(decoded);
 #ifdef ENABLE_STDIO
             if (decStats.firstMs < 0)
@@ -264,6 +267,7 @@ static void *decodeFunc(void *arg)
     }
 
     audioStream_stop(oStream);
+    rxFilter_destroy(filter);
 
 #ifdef ENABLE_STDIO
     long long firstAfter = (decStats.firstMs < 0)

@@ -62,6 +62,7 @@
 #ifdef CONFIG_SCRIPT
 #include "core/script_run.h"
 #endif
+#include "core/converter.h"
 #include "core/dmr_call.h"
 #include "core/cps_edit.h"
 #include "interfaces/nvmem.h"
@@ -1725,6 +1726,29 @@ static int _ui_fsm_loadChannel(int16_t channel_index, bool *sync_rtx)
     return result;
 }
 
+/*
+ * Tune to the frequencies typed, as the radio shows them: false if one is
+ * outside the bands. Says them.
+ */
+static bool _ui_tuneTyped(bool *sync_rtx)
+{
+    const freq_t rx = converter_tuned(&state.settings,
+                                      ui_state.new_rx_frequency);
+    const freq_t tx = converter_tuned(&state.settings,
+                                      ui_state.new_tx_frequency);
+
+    if (!_ui_freq_check_limits(rx) || !_ui_freq_check_limits(tx))
+        return false;
+
+    state.channel.rx_frequency = rx;
+    state.channel.tx_frequency = tx;
+    // Set in the VFO by the preset of a frequency only
+    state.channel.rx_only = false;
+    *sync_rtx = true;
+    vp_announceFrequencies(rx, tx, vpqInit);
+    return true;
+}
+
 static void _ui_fsm_confirmVFOInput(bool *sync_rtx)
 {
     vp_flush();
@@ -1748,30 +1772,15 @@ static void _ui_fsm_confirmVFOInput(bool *sync_rtx)
         {
             ui_state.new_tx_frequency = ui_state.new_rx_frequency;
 #ifdef CONFIG_BANDPLAN
-            if (state.settings.shift_auto)
+            if (state.settings.shift_auto
+                && !converter_active(&state.settings))
                 ui_state.new_tx_frequency =
                     _ui_autoShiftTx(ui_state.new_rx_frequency);
 #endif
         }
         // Apply new frequencies if they are valid
-        if(_ui_freq_check_limits(ui_state.new_rx_frequency) &&
-           _ui_freq_check_limits(ui_state.new_tx_frequency))
-        {
-            state.channel.rx_frequency = ui_state.new_rx_frequency;
-            state.channel.tx_frequency = ui_state.new_tx_frequency;
-            // Set in the VFO by the preset of a frequency only
-            state.channel.rx_only = false;
-            *sync_rtx = true;
-            // force init to clear any prompts in progress.
-            // defer play because play is called at the end of the function
-            //due to above freq queuing.
-            vp_announceFrequencies(state.channel.rx_frequency,
-                                   state.channel.tx_frequency, vpqInit);
-        }
-        else
-        {
+        if (!_ui_tuneTyped(sync_rtx))
             vp_announceError(vpqInit);
-        }
 
         state.ui_screen = MAIN_VFO;
     }
@@ -1825,19 +1834,7 @@ static void _ui_fsm_insertVFONumber(kbd_msg_t msg, bool *sync_rtx)
         if(ui_state.input_position >= FREQ_DIGITS)
         {
             // Save both inserted frequencies
-            if(_ui_freq_check_limits(ui_state.new_rx_frequency) &&
-               _ui_freq_check_limits(ui_state.new_tx_frequency))
-            {
-                state.channel.rx_frequency = ui_state.new_rx_frequency;
-                state.channel.tx_frequency = ui_state.new_tx_frequency;
-                // Set in the VFO by the preset of a frequency only
-                state.channel.rx_only = false;
-                *sync_rtx = true;
-                // play is called at end.
-                vp_announceFrequencies(state.channel.rx_frequency,
-                                       state.channel.tx_frequency, vpqInit);
-            }
-
+            (void)_ui_tuneTyped(sync_rtx);
             state.ui_screen = MAIN_VFO;
         }
     }

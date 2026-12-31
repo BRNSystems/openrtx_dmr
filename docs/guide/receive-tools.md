@@ -91,6 +91,27 @@ The beep, its volume and the level of the highest tone are in **Settings > Scope
 & Fox**. Close to the transmitter use a weaker antenna or your body as a shield:
 the meter has an upper end.
 
+## Clearer voice: tones and tone filter
+
+For received voice in FM, DMR, M17 and System Fusion. All entries are in **Tools >
+More tools > Settings**, and off as delivered.
+
+| Entry | Meaning |
+|---|---|
+| Audio low, Audio 1 kHz, Audio high | -4 to 4 steps of 3 dB, for low, middle and high tones |
+| Tone filter | takes out a whistle: **Manual** at the set frequency, **Auto** the strongest one it finds |
+| Tone filter Hz | the frequency for Manual, 300 to 3000. `*` and `#` change it by 100 |
+
+- **Auto** needs about a second to find a whistle and two to let it go.
+- In FM the voice normally goes past the processor of the radio. With one of these
+  entries on it goes through it, a few hundredths of a second later.
+- While the radio records FM, or the PC records from the USB sound card, FM is
+  heard without these filters until the next signal.
+- Recordings, the sound for the PC, SSTV and data modes, voice prompts and beeps
+  stay as they are.
+- Not tried on a radio yet. If FM gets silent, distorted or has an echo with a
+  filter on, set all of them back to 0 and off.
+
 ## Finding out about a signal
 
 | Question | Where |

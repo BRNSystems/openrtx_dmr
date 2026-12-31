@@ -14,11 +14,13 @@
 
 #include "core/audio_loop.h"
 #include "core/dtmf_keys.h"
+#include "core/fm_rx_filter.h"
 #include "core/fm_rxid.h"
 #include "core/mdc_tx.h"
 #include "core/hostlink.h"
 #include "core/recorder.h"
 #include "core/roger_beep.h"
+#include "core/rx_filter.h"
 #include "core/selcall.h"
 #include "core/state.h"
 #include "core/usb_sound.h"
@@ -100,15 +102,47 @@ uint32_t rtx_txTimeMs()
 {
     return txTime;
 }
-pathId audioPath_request(enum AudioSource source, enum AudioSink,
+static constexpr pathId DIRECT_PATH = 50;
+static bool directOpen; // Received audio past the MCU to the speaker
+
+pathId audioPath_request(enum AudioSource source, enum AudioSink sink,
                          enum AudioPriority)
 {
+    if ((source == SOURCE_RTX) && (sink == SINK_SPK)) {
+        directOpen = true;
+        return DIRECT_PATH;
+    }
     if (source == SOURCE_MIC)
         micRequests++;
     return micRequests + 1;
 }
-void audioPath_release(pathId)
+void audioPath_release(pathId id)
 {
+    if (id == DIRECT_PATH)
+        directOpen = false;
+}
+static bool filterWanted;  // The settings
+static bool filterFree;    // It can start
+static bool filterRunning; // ... and runs
+
+bool rxFilter_wanted(const settings_t *)
+{
+    return filterWanted;
+}
+bool fmRxFilter_start(void)
+{
+    REQUIRE_FALSE(directOpen);
+    REQUIRE_FALSE(filterRunning);
+    filterRunning = filterWanted && filterFree;
+    return filterRunning;
+}
+bool fmRxFilter_running(void)
+{
+    return filterRunning && filterWanted;
+}
+void fmRxFilter_stop(void)
+{
+    filterRunning = false;
 }
 bool recorder_sending()
 {
@@ -248,6 +282,8 @@ static void resetFakes()
 {
     micTap = nullptr;
     beeping = signal = false;
+    directOpen = filterWanted = filterRunning = false;
+    filterFree = true;
     bursts = 0;
     burstHeld = false;
     state = {};
@@ -1270,4 +1306,82 @@ TEST_CASE("PTT is refused on a busy FM channel", "[fm][admit]")
     state.settings.fmAdmit = FM_ADMIT_ALWAYS;
     signal = false;
     ptt = false;
+}
+
+TEST_CASE("FM is heard through the filters, or else directly", "[fm][filter]")
+{
+    resetFakes();
+    rtxStatus_t status = {};
+    OpMode_FM fm;
+    fm.enable();
+    fm.update(&status, false); // Off to RX
+    signal = true;
+
+    SECTION("No filter on")
+    {
+        fm.update(&status, false);
+        REQUIRE(directOpen);
+        REQUIRE_FALSE(filterRunning);
+
+        // Switched on, then off, while a station is heard
+        filterWanted = true;
+        fm.update(&status, false);
+        REQUIRE(filterRunning);
+        REQUIRE_FALSE(directOpen);
+        REQUIRE(fm.rxSquelchOpen());
+        filterWanted = false;
+        fm.update(&status, false);
+        REQUIRE(directOpen);
+        REQUIRE_FALSE(filterRunning);
+        REQUIRE(fm.rxSquelchOpen());
+    }
+
+    SECTION("The recorder takes the audio")
+    {
+        filterWanted = true;
+        fm.update(&status, false);
+        REQUIRE(filterRunning);
+        REQUIRE_FALSE(directOpen);
+
+        filterRunning = false;
+        fm.update(&status, false);
+        REQUIRE(directOpen);
+        fm.update(&status, false);
+        REQUIRE(directOpen); // Until the squelch opens again
+
+        signal = false;
+        fm.update(&status, false);
+        REQUIRE_FALSE(directOpen);
+        signal = true;
+        fm.update(&status, false);
+        REQUIRE(filterRunning);
+    }
+
+    SECTION("They cannot start")
+    {
+        filterWanted = true;
+        filterFree = false;
+        fm.update(&status, false);
+        REQUIRE(directOpen);
+        REQUIRE(fm.rxSquelchOpen());
+    }
+
+    SECTION("Nothing plays after the signal, in TX or in another mode")
+    {
+        filterWanted = true;
+        fm.update(&status, false);
+        REQUIRE(filterRunning);
+
+        const int end = GENERATE(0, 1, 2);
+        if (end == 0)
+            signal = false;
+        if (end == 1)
+            ptt = true;
+        if (end == 2)
+            fm.disable();
+        else
+            fm.update(&status, false);
+        REQUIRE_FALSE(filterRunning);
+        REQUIRE_FALSE(directOpen);
+    }
 }

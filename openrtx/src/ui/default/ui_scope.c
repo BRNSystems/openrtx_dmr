@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "core/converter.h"
 #include "core/scan.h"
 #include "core/scope.h"
 #include "core/state.h"
@@ -529,6 +530,8 @@ static void drawTopBar(void)
     if (last_state.scopeListen) {
         snprintf(text, sizeof(text), "Listen %s",
                  rtx_rxSquelchOpen() ? "open" : "closed");
+    } else if (converter_active(&last_state.settings)) {
+        converter_label(text, sizeof(text), &last_state.settings, center);
     } else {
         snprintf(text, sizeof(text), "%lu.%04lu %lukHz",
                  (unsigned long)(center / HZ_PER_MHZ),
@@ -546,15 +549,12 @@ static void drawMarkerLine(const struct scopeView *view)
     const freq_t freq = markerFreq(view);
     const int8_t level = view->sweep.level[view->marker];
 
-    if (level == SCOPE_NO_LEVEL) {
-        snprintf(text, sizeof(text), "%lu.%05lu  --",
-                 (unsigned long)(freq / HZ_PER_MHZ),
-                 (unsigned long)((freq % HZ_PER_MHZ) / 10));
-    } else {
-        snprintf(text, sizeof(text), "%lu.%05lu %ddBm",
-                 (unsigned long)(freq / HZ_PER_MHZ),
-                 (unsigned long)((freq % HZ_PER_MHZ) / 10), level);
-    }
+    converter_label(text, sizeof(text), &last_state.settings, freq);
+    const size_t used = strlen(text);
+    if (level == SCOPE_NO_LEVEL)
+        snprintf(text + used, sizeof(text) - used, "  --");
+    else
+        snprintf(text + used, sizeof(text) - used, " %ddBm", level);
 
     gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
               view->manualMarker ? theme_color(THEME_TEXT) :

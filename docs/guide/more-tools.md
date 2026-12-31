@@ -84,6 +84,29 @@ soon as the GPS has a fix, that one is used.
 
 The fixed position is never transmitted: beacons need the GPS.
 
+## Converter
+
+For a converter between the antenna and the radio, for example one that brings
+short waves or a satellite band into the bands of the radio. The radio then shows
+and speaks the frequency at the antenna.
+
+1. **Offset**: what to add to the frequency of the radio, in MHz. `*` is the point,
+   `#` the minus. For a converter that puts 14.2 MHz on 139.2 MHz it is `-125`; for
+   one that brings 10489.55 MHz to 432.55 MHz it is `10057`.
+2. Typing an offset switches **Use** on. **Shown** and **Tuned** show both
+   frequencies of your channel.
+
+- A `C` stands before such a frequency on the screen: `C14.20000`. The voice says
+  "Offset" first.
+- Type frequencies as they are shown. Above 1000 MHz leave the thousands out:
+  `489.5500` for 10489.55.
+- **The radio does not transmit** while the offset is used, because its power
+  would destroy most converters. PTT shows `Offset: no TX`. Set **TX** to allowed
+  only if your converter can take it.
+- Channels, scan limits, scripts and the event log keep the frequency of the
+  radio. The event log marks it, and `rtxctl.py status` shows both.
+- Leave **Track shift** of the satellites off, it does not know the converter.
+
 ## Missed calls
 
 Somebody called you and you were not there: private DMR calls to your ID and M17

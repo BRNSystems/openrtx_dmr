@@ -11,6 +11,7 @@
 #include "core/dmr_call.h"
 #include "core/usb_sound.h"
 #include "core/settings.h"
+#include "core/rx_filter.h"
 #include "hwconfig.h"
 #include "protocols/data/sstv.h"
 
@@ -310,4 +311,12 @@ const settings_t default_settings =
     .ysfDgIdRx = 0,                     // YSF: calls of every DG-ID
     .ookRx = 1,                            // Remotes and sensors are heard
     .ookRxLevel = 4,                       // As the simulations say
+    .converterOffset = 0,               // Frequencies as tuned
+    .converterOn = 0,
+    .converterTx = 0,                   // No TX into a converter
+    .rxNotchHz = RX_NOTCH_HZ_DEFAULT,
+    .rxBass = 0,                        // Received audio as it comes
+    .rxMid = 0,
+    .rxTreble = 0,
+    .rxNotch = RX_NOTCH_OFF,
 };
