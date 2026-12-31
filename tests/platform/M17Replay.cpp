@@ -167,6 +167,11 @@ void M17Replay::handleLinkSetup(const double time)
     }
 }
 
+void M17Replay::saveVoice(FILE *file)
+{
+    voice = file;
+}
+
 void M17Replay::handleStream(const double time)
 {
     (void)time;
@@ -189,6 +194,8 @@ void M17Replay::handleStream(const double time)
     }
 
     lastStream = sf;
+    if (voice != nullptr)
+        std::fwrite(sf.data(), sizeof(payload_t), 1, voice);
 
     // Frame numbers count up modulo 0x8000 within one lock; a small forward
     // gap means frames were lost while locked. A repeated or backward number

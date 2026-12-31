@@ -48,6 +48,7 @@ static void printHelp()
     puts("Options:");
     puts("-r RATE\t Sample rate of the recording, 24000 (default) or 48000");
     puts("-i\t Invert the baseband polarity");
+    puts("-s FILE\t Save the speech as Codec2 frames, for c2dec 3200");
     puts("-v\t Print time-stamped lock, LSF and packet events");
 }
 
@@ -56,9 +57,10 @@ int main(int argc, char *argv[])
     uint32_t rate = 24000;
     bool invert = false;
     bool verbose = false;
+    const char *voicePath = nullptr;
 
     while (1) {
-        int opt = getopt(argc, argv, "r:ivh");
+        int opt = getopt(argc, argv, "r:is:vh");
         if (opt == -1)
             break;
 
@@ -68,6 +70,9 @@ int main(int argc, char *argv[])
                 break;
             case 'i':
                 invert = true;
+                break;
+            case 's':
+                voicePath = optarg;
                 break;
             case 'v':
                 verbose = true;
@@ -94,10 +99,23 @@ int main(int argc, char *argv[])
 
     const char *path = argv[optind];
     M17Replay replay(invert, verbose);
-    if (!replay.replay(path, rate)) {
-        perror(path);
-        return -1;
+    FILE *voice = nullptr;
+    if (voicePath != nullptr) {
+        voice = fopen(voicePath, "wb");
+        if (voice == nullptr) {
+            perror(voicePath);
+            return -1;
+        }
+        replay.saveVoice(voice);
     }
+
+    const bool ok = replay.replay(path, rate);
+    if (!ok)
+        perror(path);
+    if (voice != nullptr)
+        fclose(voice);
+    if (!ok)
+        return -1;
 
     const M17Replay::Counts &c = replay.counts();
     if (verbose)
