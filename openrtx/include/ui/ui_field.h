@@ -92,6 +92,10 @@ extern const struct fieldTool ui_placeTool;
 
 extern const struct fieldTool ui_fixedTool;
 
+#ifdef CONFIG_CONVERTER
+extern const struct fieldTool ui_converterTool;
+#endif
+
 #ifdef CONFIG_MORSE_TRAINER
 extern const struct fieldTool ui_morseTool;
 #endif

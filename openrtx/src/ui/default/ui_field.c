@@ -8,6 +8,7 @@
 
 #ifdef CONFIG_FIELD_TOOLS
 
+#include "core/converter.h"
 #include "core/graphics.h"
 #include "core/settings_table.h"
 #include "core/state.h"
@@ -42,6 +43,9 @@ static const struct fieldTool *const tools[] = {
     &ui_radarTool,
 #endif
     &ui_placeTool,      &ui_fixedTool,
+#ifdef CONFIG_CONVERTER
+    &ui_converterTool,
+#endif
 #ifdef CONFIG_MORSE_TRAINER
     &ui_morseTool,
 #endif
@@ -56,6 +60,9 @@ static const uint16_t options[] = {
     SETTING_REC_MISSED,
 #endif
     SETTING_GPS_FIXED,
+#ifdef CONFIG_CONVERTER
+    SETTING_CONVERTER_ON,    SETTING_CONVERTER_TX,
+#endif
 #ifdef CONFIG_SATELLITES
     SETTING_SAT_DOPPLER,     SETTING_SAT_MIN_ELEVATION,
 #endif
@@ -70,6 +77,7 @@ static const uint16_t options[] = {
 static const struct fieldTool *openTool; ///< NULL for the menu.
 static uint8_t menu;                     ///< Selected in the menu.
 static uint8_t option;                   ///< Selected in the options.
+static bool txBlocked;                   ///< By the converter, last seen.
 
 int _ui_fieldEnter(void)
 {
@@ -123,9 +131,13 @@ bool _ui_fieldTick(bool *sync_rtx)
 
 #ifdef CONFIG_SATELLITES
     _ui_satellitesFollow(sync_rtx);
-#else
-    (void)sync_rtx;
 #endif
+    // The radio learns that TX is refused, whoever changed the settings
+    const bool blocked = converter_txBlocked(&state.settings);
+    if (blocked != txBlocked) {
+        txBlocked = blocked;
+        *sync_rtx = true;
+    }
 #ifdef CONFIG_MISSED_CALLS
     redraw = _ui_missedTick();
 #endif

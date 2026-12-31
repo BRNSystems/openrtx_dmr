@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "core/converter.h"
 #include "core/usb_sound.h"
 #include "core/battery.h"
 #include "core/dcs.h"
@@ -662,9 +663,36 @@ static freq_t shownFrequency(void)
                                    : last_state.channel.rx_frequency;
 }
 
+/*
+ * With a converter: the frequency at the antenna, marked C, or why the PTT does
+ * nothing. The large digits have no room for it.
+ */
+static void drawConverted(void)
+{
+    const settings_t *settings = &last_state.settings;
+    const bool refused = platform_getPttStatus()
+                      && converter_txBlocked(settings);
+    char text[CONVERTER_TEXT_SIZE];
+
+    if (refused)
+        snprintf(text, sizeof(text), "Offset: no TX");
+    else
+        converter_label(text, sizeof(text), settings, shownFrequency());
+
+    _ui_printFitted(layout.line3_large_pos, layout.line3_large_font,
+                    TEXT_ALIGN_CENTER,
+                    theme_color(refused ? THEME_WARNING : THEME_TEXT),
+                    _ui_lineWidth(), "%s", text);
+}
+
 void _ui_drawFrequency()
 {
     freq_t freq = shownFrequency();
+
+    if (converter_active(&last_state.settings)) {
+        drawConverted();
+        return;
+    }
 
     char freq_str[16] = {0};
     sniprintf(freq_str, sizeof(freq_str), "%03lu.%05lu",
@@ -721,10 +749,19 @@ void _ui_drawVFOMiddleInput(ui_state_t* ui_state)
             gfx_print(layout.line2_pos, layout.input_font, TEXT_ALIGN_CENTER,
                       theme_color(THEME_TEXT), ui_state->new_rx_freq_buf);
         }
-        gfx_print(layout.line3_large_pos, layout.input_font, TEXT_ALIGN_CENTER,
-                  theme_color(THEME_TEXT), " Tx:%03lu.%04lu",
-                  (unsigned long)last_state.channel.tx_frequency/1000000,
-                  (unsigned long)(last_state.channel.tx_frequency%1000000)/100);
+        const freq_t tx = last_state.channel.tx_frequency;
+        if (converter_active(&last_state.settings)) {
+            char shown[CONVERTER_TEXT_SIZE];
+            converter_label(shown, sizeof(shown), &last_state.settings, tx);
+            _ui_printFitted(layout.line3_large_pos, layout.input_font,
+                            TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
+                            _ui_lineWidth(), "Tx:%s", shown);
+        } else {
+            gfx_print(layout.line3_large_pos, layout.input_font,
+                      TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
+                      " Tx:%03lu.%04lu", (unsigned long)tx / 1000000,
+                      (unsigned long)(tx % 1000000) / 100);
+        }
     }
     else if(ui_state->input_set == SET_TX)
     {
@@ -983,6 +1020,15 @@ static void drawLargeChannel(void)
 }
 
 /*
+ * The home screen with something large, which shows no converted frequency.
+ */
+static bool largeHome(void)
+{
+    return (last_state.settings.homeScreen != HOME_SCREEN_NORMAL)
+        && !converter_active(&last_state.settings);
+}
+
+/*
  * The main screen with something large. The lines are those of the usual
  * screen, moved for as long as they are drawn. During a call they stay where
  * they are, in a larger font.
@@ -1023,7 +1069,7 @@ static void drawLargeHome(ui_state_t *ui_state, const bool channel)
 void _ui_drawMainVFO(ui_state_t* ui_state)
 {
 #ifdef UI_LARGE_HOME
-    if (last_state.settings.homeScreen != HOME_SCREEN_NORMAL) {
+    if (largeHome()) {
         drawLargeHome(ui_state, false);
         return;
     }
@@ -1096,7 +1142,7 @@ void _ui_drawMainVFOInput(ui_state_t* ui_state)
 void _ui_drawMainMEM(ui_state_t* ui_state)
 {
 #ifdef UI_LARGE_HOME
-    if (last_state.settings.homeScreen != HOME_SCREEN_NORMAL) {
+    if (largeHome()) {
         drawLargeHome(ui_state, true);
         return;
     }
