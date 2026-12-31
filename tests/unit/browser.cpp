@@ -131,6 +131,8 @@ TEST_CASE("The browser logs in and sends a form", "[browser]")
     state.settings.netServices = NET_SERVICES_WEB;
     state.settings.netChange = 1;
     state.settings.netAirChange = 1;
+    state.settings.netWrite = NET_WRITE_PASSWORD;
+    state.settings.netAirWrite = NET_WRITE_PASSWORD;
     state.settings.netPages = UINT32_MAX;
 
     browser_go((b.site() + "/radio/board").c_str());

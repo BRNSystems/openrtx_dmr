@@ -67,3 +67,18 @@ TEST_CASE("APRS station list keeps the newest first", "[aprs][stations]")
         REQUIRE(std::strcmp(list.stations[0].callsign, newest) == 0);
     }
 }
+
+TEST_CASE("The stations this radio heard", "[aprs][stations]")
+{
+    struct aprs_station found;
+    REQUIRE_FALSE(aprsStations_get(0, &found));
+
+    const struct aprs_station a = station("N0CALL-9", 1U);
+    const struct aprs_station b = station("OK1ABC", 2U);
+    aprsStations_heard(&a);
+    aprsStations_heard(&b);
+    REQUIRE(aprsStations_list()->count == 2U);
+    REQUIRE(aprsStations_get(1, &found));
+    REQUIRE(std::strcmp(found.callsign, "N0CALL-9") == 0);
+    REQUIRE_FALSE(aprsStations_get(2, &found));
+}

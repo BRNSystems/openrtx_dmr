@@ -13,6 +13,7 @@
 #include <stdint.h>
 
 #include "core/net_auth.h"
+#include "core/net_room.h"
 #include "core/tcp.h"
 
 #ifdef __cplusplus
@@ -22,8 +23,9 @@ extern "C" {
 /**
  * The servers that talk in lines, docs/specs/net-clients.md: the command
  * line (core/net_shell.h) and the chat room. Each connection has 0.9 KB on
- * the heap while it is open. On the host link thread, but for the room's
- * place of the radio's user.
+ * the heap while it is open, and the room 2.1 KB, which the web page shows
+ * too (docs/specs/web-guests.md). On the host link thread, but for the
+ * room's place of the radio's user.
  */
 
 #define NET_TALK_SHELL 23 ///< Port: telnet.
@@ -70,12 +72,64 @@ bool netTalk_run(struct netTalks *t, const size_t index, struct tcpConn *c,
 void netTalk_drop(struct netTalks *t, const size_t index);
 
 /**
- * Between the radio's user and the room: to be called once in each round.
+ * Between the radio's user and the room, and the memory of the room: to be
+ * called once in each round.
  *
  * @param t: the connections.
  * @param now: tick, ms.
  */
 void netTalk_runRoom(struct netTalks *t, const uint32_t now);
+
+/**
+ * The networks changed: link their connections to one room. Without any the
+ * room is forgotten.
+ *
+ * @param cable: the connections at the cable, or NULL.
+ * @param air: those by radio, or NULL.
+ */
+void netTalk_setNetworks(struct netTalks *cable, struct netTalks *air);
+
+/*
+ * The room for the web page
+ */
+
+/**
+ * @param room: set to what the room remembers.
+ * @return false if there is no room.
+ */
+bool netTalk_getRoom(const struct netRoom **room);
+
+/**
+ * Somebody on the web page asks for lines.
+ *
+ * @param name: how he calls himself.
+ * @param now: tick, ms.
+ * @return true if he can have the name: it is one, and nobody of port 87 has
+ * it.
+ */
+bool netTalk_visit(const char *name, const uint32_t now);
+
+/**
+ * Somebody on the web page writes a line.
+ *
+ * @param name: his name.
+ * @param text: the line, changed in place: http_clean().
+ * @param guest: without the password: he has to wait after some lines.
+ * @param now: tick, ms.
+ * @return 0, -EINVAL without a text or with a wrong name, -EAGAIN too soon,
+ * -ENOENT without a room.
+ */
+int netTalk_write(const char *name, char *text, const bool guest,
+                  const uint32_t now);
+
+/**
+ * Who is there: "2 anna bob".
+ *
+ * @param out: gets the number and as many names as fit.
+ * @param size: its size.
+ * @param now: tick, ms.
+ */
+void netTalk_who(char *out, const size_t size, const uint32_t now);
 
 /*
  * The radio's user in the room, from the user interface's thread

@@ -355,7 +355,7 @@ def read_fields(src, text):
     # Bits of one field, all off
     for name in src.enums:
         if name.startswith("NET_PAGE_"):
-            fields[name] = "netPages"
+            fields[name] = "netPages"  # Or netPagesMore
     # The setting that getField() leaves to its default case
     fields["REC_MIN_FREE"] = "recMinFree"
     # Two fields each, both 0 by default

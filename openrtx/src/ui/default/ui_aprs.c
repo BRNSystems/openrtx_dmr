@@ -24,8 +24,7 @@
 #define MICRODEGREES 1000000L ///< Microdegrees in a degree.
 #define DECIMALS_DIVIDER 10L  ///< Microdegrees to the 5 decimals shown.
 
-static struct aprs_station_list stations; ///< Heard, newest first.
-static struct aprs_station shown;         ///< Station of the details screen.
+static struct aprs_station shown; ///< Station of the details screen.
 
 static const uint16_t rows[] = {
 #ifdef CONFIG_APRS_AUTO
@@ -87,22 +86,22 @@ void _ui_aprsHeard(const struct aprs_station *heard)
 {
     struct aprs_station entry = *heard;
     entry.heard = (uint32_t)getTick();
-    aprsStations_update(&stations, &entry);
+    aprsStations_heard(&entry);
 }
 
 size_t _ui_aprsCount(void)
 {
-    return stations.count;
+    return aprsStations_list()->count;
 }
 
 const struct aprs_station_list *_ui_aprsStations(void)
 {
-    return &stations;
+    return aprsStations_list();
 }
 
 void _ui_aprsSelect(const size_t index)
 {
-    shown = stations.stations[index];
+    shown = aprsStations_list()->stations[index];
 }
 
 static void printAge(char *buf, const size_t size, const uint32_t heard)
@@ -118,19 +117,19 @@ static void printAge(char *buf, const size_t size, const uint32_t heard)
 
 static int getEntry(char *buf, uint8_t max_len, uint8_t index)
 {
-    if (index >= stations.count)
+    if (index >= aprsStations_list()->count)
         return -1;
 
-    sniprintf(buf, max_len, "%s", stations.stations[index].callsign);
+    sniprintf(buf, max_len, "%s", aprsStations_list()->stations[index].callsign);
     return 0;
 }
 
 static int getValue(char *buf, uint8_t max_len, uint8_t index)
 {
-    if (index >= stations.count)
+    if (index >= aprsStations_list()->count)
         return -1;
 
-    printAge(buf, max_len, stations.stations[index].heard);
+    printAge(buf, max_len, aprsStations_list()->stations[index].heard);
     return 0;
 }
 
@@ -140,7 +139,7 @@ void _ui_drawAprsStations(ui_state_t *ui_state)
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
               theme_color(THEME_TEXT), "APRS stations");
 
-    if (stations.count == 0) {
+    if (aprsStations_list()->count == 0) {
         gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
                   theme_color(THEME_TEXT), "None heard yet");
         return;

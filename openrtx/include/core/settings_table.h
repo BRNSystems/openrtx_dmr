@@ -354,7 +354,7 @@ enum settingId {
     SETTING_NET_CHANGE,
     SETTING_NET_PASSWORD,
     SETTING_NET_PAGE_FIRST, ///< In the order of enum netPage.
-    SETTING_NET_PAGE_LAST = SETTING_NET_PAGE_FIRST + NET_PAGE_NUM - 1,
+    SETTING_NET_PAGE_LAST = SETTING_NET_PAGE_FIRST + NET_PAGE_FILES,
     SETTING_NET_AIR,
     SETTING_NET_AIR_CHANGE,
     SETTING_NET_AIR_HOSTLINK,
@@ -437,13 +437,21 @@ enum settingId {
     SETTING_APRS_POWER,
     SETTING_APRS_WIDE,
     SETTING_CHANNEL_DIGITS,
+    SETTING_NET_MORE_FIRST, ///< The rest of enum netPage, from NET_PAGE_APRS.
+    SETTING_NET_MORE_LAST =
+        SETTING_NET_MORE_FIRST + NET_PAGE_NUM - NET_PAGE_APRS - 1,
+    SETTING_NET_WRITE,
+    SETTING_NET_AIR_WRITE,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 
 /**
  * Setting of one enum netPage.
  */
-#define SETTING_NET_PAGE(page) (SETTING_NET_PAGE_FIRST + (page))
+#define SETTING_NET_PAGE(page)                             \
+    (((page) < NET_PAGE_APRS) ?                            \
+         (SETTING_NET_PAGE_FIRST + (page)) :               \
+         (SETTING_NET_MORE_FIRST + (page) - NET_PAGE_APRS))
 
 /**
  * Description of a setting.

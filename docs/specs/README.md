@@ -92,6 +92,7 @@ right.
 | [net-tools.md](net-tools.md) | ping, packets heard | ping and packets heard, plan |
 | [net-services.md](net-services.md) | web page, test services, network password, services by radio | later |
 | [net-clients.md](net-clients.md) | browser, terminal, IRC, command line, chat room | plan 10i |
+| [web-guests.md](web-guests.md) | chat room, board and guests of the web page | later |
 | [games.md](games.md) | games, also by radio | plan 10 |
 
 ## Finding signals

@@ -499,6 +499,12 @@ typedef struct
     char    aprsSymbol[3];               // Table and code of the own symbol
     char    aprsComment[28];             // Of the own position
     uint32_t aprsFrequency;              // Beacons from other modes, Hz, 0: off
+#ifdef CONFIG_NET_SERVICES
+    uint16_t netPagesMore;               // As netPages, from NET_PAGE_APRS on
+    uint8_t netWrite       : 2,          // enum netWrite, chat and board
+            netAirWrite    : 2,          // enum netWrite, by radio
+            _reservedNw1   : 4;
+#endif
 }
 __attribute__((packed)) settings_t;
 
@@ -1159,8 +1165,19 @@ enum netShell {
 };
 
 /**
- * What the web pages show, bits of settings_t.netPages. All off: the bare
- * status only.
+ * Who may write in the chat room and on the board of the web page,
+ * settings_t.netWrite and netAirWrite.
+ */
+enum netWrite {
+    NET_WRITE_OFF = 0,  ///< Nobody.
+    NET_WRITE_PASSWORD, ///< Who knows the password.
+    NET_WRITE_EVERYONE, ///< Everyone; the two pages are open to all.
+    NET_WRITE_NUM,      ///< Number of choices, not a choice.
+};
+
+/**
+ * What the web pages show, bits of settings_t.netPages and, from
+ * NET_PAGE_APRS on, of netPagesMore. All off: the bare status only.
  */
 enum netPage {
     NET_PAGE_POSITION = 0,   ///< Position of the GPS.
@@ -1178,6 +1195,16 @@ enum netPage {
     NET_PAGE_CONFIG,         ///< Form for the radio and the settings.
     NET_PAGE_RUN,            ///< Scripts in /www that write a page.
     NET_PAGE_FILES,          ///< Every file but the secret ones.
+    NET_PAGE_APRS,           ///< APRS stations.
+    NET_PAGE_POCSAG,         ///< Pages of the pager mode.
+    NET_PAGE_SENSORS,        ///< Sensors and remotes heard in the mode OOK.
+    NET_PAGE_SONDE,          ///< Weather balloons.
+    NET_PAGE_WARNINGS,       ///< Weather warnings.
+    NET_PAGE_SIGNAL,         ///< Signal strength and band scope as graphs.
+    NET_PAGE_SATELLITES,     ///< Next passes.
+    NET_PAGE_CHAT,           ///< Chat room.
+    NET_PAGE_GAMES,          ///< Games.
+    NET_PAGE_ABOUT,          ///< The radio, the firmware, number of visits.
     NET_PAGE_NUM,            ///< Number of them, not one.
 };
 
@@ -1300,6 +1327,44 @@ static inline void settings_setKeyAction(settings_t *s, const bool longPress,
         s->keyF1ShortHigh = (action >> 4) & 1;
     }
 }
+
+#ifdef CONFIG_NET_SERVICES
+/**
+ * Whether the web page may show something.
+ *
+ * @param s: the settings.
+ * @param page: enum netPage.
+ * @return true if it is on.
+ */
+static inline bool settings_netPage(const settings_t *s, const uint8_t page)
+{
+    const uint32_t pages = s->netPages
+                         | ((uint32_t)s->netPagesMore << NET_PAGE_APRS);
+
+    return ((pages >> page) & 1) != 0;
+}
+
+/**
+ * Let the web page show something or not.
+ *
+ * @param s: the settings.
+ * @param page: enum netPage.
+ * @param on: true to show it.
+ */
+static inline void settings_setNetPage(settings_t *s, const uint8_t page,
+                                       const bool on)
+{
+    const uint8_t bit = (page < NET_PAGE_APRS) ? page : (page - NET_PAGE_APRS);
+    const uint16_t mask = 1U << bit;
+    const uint16_t old = (page < NET_PAGE_APRS) ? s->netPages : s->netPagesMore;
+    const uint16_t pages = on ? (old | mask) : (old & ~mask);
+
+    if (page < NET_PAGE_APRS)
+        s->netPages = pages;
+    else
+        s->netPagesMore = pages;
+}
+#endif
 
 /**
  * Mode SSTV pictures are sent in.

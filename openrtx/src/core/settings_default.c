@@ -360,4 +360,9 @@ const settings_t default_settings =
     .aprsComment = "",
     .aprsFrequency = 0,                 // No beacons from other modes
     .channelDigits = CHANNEL_DIGITS_2S, // Digits go to a channel, after 2 s
+#ifdef CONFIG_NET_SERVICES
+    .netPagesMore = 0,                  // Each page is allowed by itself
+    .netWrite = NET_WRITE_PASSWORD,     // Chat and board: no guests
+    .netAirWrite = NET_WRITE_OFF,       // By radio nobody writes
+#endif
 };

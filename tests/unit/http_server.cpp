@@ -13,12 +13,17 @@
 #include <iterator>
 #include <string>
 
+#include "core/aprs_stations.h"
+#include "core/base64.h"
 #include "core/cps.h"
 #include "core/fs.h"
 #include "core/net_board.h"
 #include "core/net_services.h"
+#include "core/ook_rx.h"
+#include "core/pocsag_rx.h"
 #include "core/settings.h"
 #include "core/sha256.h"
+#include "core/sonde_rx.h"
 #include "core/state.h"
 #include "interfaces/cps_io.h"
 #include "interfaces/nvmem.h"
@@ -27,7 +32,7 @@
 
 #include "net_client.hpp"
 
-static constexpr uint16_t ALL_PAGES = (1U << NET_PAGE_NUM) - 1;
+static constexpr uint32_t ALL_PAGES = (1U << NET_PAGE_NUM) - 1;
 static const std::string PASSWORD = "correct horse";
 
 /*
@@ -194,13 +199,15 @@ struct Browser {
 
 /// The radio on the network, with these settings.
 struct Radio {
-    explicit Radio(const uint16_t pages = 0, const std::string &password = "",
+    explicit Radio(const uint32_t pages = 0, const std::string &password = "",
                    const bool change = false)
     {
         openVolume();
         memset(&state.settings, 0, sizeof(state.settings));
         state.settings.netServices = NET_SERVICES_WEB;
-        state.settings.netPages = pages;
+        state.settings.netPages = pages & ((1U << NET_PAGE_APRS) - 1);
+        state.settings.netPagesMore = pages >> NET_PAGE_APRS;
+        state.settings.netWrite = NET_WRITE_PASSWORD;
         state.settings.netChange = change;
         strcpy(state.settings.netPassword, password.c_str());
         state.time = { 12, 34, 56, 4, 31, 12, 26 };
@@ -219,6 +226,7 @@ struct Radio {
 static const char *const privatePages[] = {
     "messages", "calls",    "log",      "contacts", "contacts.csv",
     "recordings/", "pictures/", "scripts/", "files/",   "config",
+    "aprs",     "pager",    "sensors",  "satellites",
 };
 
 TEST_CASE("The bare status is there for everyone", "[http_server]")
@@ -304,6 +312,8 @@ TEST_CASE("With a password everything else asks for it", "[http_server]")
     for (const char *page : privatePages)
         REQUIRE(b.get(std::string("/radio/") + page).status == 401);
     for (const char *uri : { "/radio/channels", "/radio/board", "/a.txt",
+                             "/radio/chat", "/radio/chat.txt", "/radio/own",
+                             "/radio/signal", "/radio/games", "/radio/about",
                              "/radio/login" })
         REQUIRE(b.get(uri).status == 401);
     REQUIRE(b.get("/radio/").status == 200);
@@ -556,6 +566,7 @@ TEST_CASE("The message board", "[http_server]")
     Browser b;
     b.password = PASSWORD;
     fs_remove(NET_BOARD_FILE);
+    NetClient::clock() += 1000000;
 
     const std::string token = b.token("/radio/board");
     const auto post = [&](const std::string &rest, const std::string &t) {
@@ -568,10 +579,14 @@ TEST_CASE("The message board", "[http_server]")
     REQUIRE(a.status == 303);
     REQUIRE(a.value("Location") == "/radio/board");
     a = b.get("/radio/board");
-    REQUIRE(a.has("<b>&#60;b&#62;A</b> 2026-12-31 12:34<br>"
-                  "Hello &#38; &#34;x&#34;"));
+    REQUIRE(a.has("<b>&#60;b&#62;A</b> 2026-12-31 12:34 "
+                  "<i>owner</i><br>Hello &#38; &#34;x&#34;"));
 
-    // Too soon for the flash
+    // Some at once, then too soon
+    for (int i = 0; i < (NET_BOARD_AT_ONCE - 1); i++)
+        REQUIRE(b.request("POST", "/radio/board",
+                          "t=" + token + "&text=2").status
+                == 303);
     REQUIRE(b.request("POST", "/radio/board", "t=" + token + "&text=2").status
             == 429);
     REQUIRE(post("text=", token) == 400);
@@ -594,18 +609,365 @@ TEST_CASE("The message board", "[http_server]")
     b.more = "";
     a = b.get("/radio/board");
     REQUIRE_FALSE(a.has("Hello"));
-    REQUIRE(a.has("note0."));
-    REQUIRE(a.body.find("note31.") < a.body.find("note30."));
+    REQUIRE(a.has("note45."));
+    REQUIRE(a.body.find("note63.") < a.body.find("note62."));
     struct fsInfo info;
     REQUIRE(fs_stat(NET_BOARD_FILE, &info) == 0);
     REQUIRE(info.size == NET_BOARD_NOTES * sizeof(struct netNote));
 
+    // Delete one, and one that is not there
+    const uint32_t newest = netBoard_newest();
+    REQUIRE(a.has("name=\"d\" value=\"" + std::to_string(newest) + "\""));
+    REQUIRE(post("d=" + std::to_string(newest), token) == 303);
+    REQUIRE_FALSE(b.get("/radio/board").has("note63."));
+    REQUIRE(b.get("/radio/board").has("note62."));
+    REQUIRE(post("d=99999", token) == 400);
+
+    // It has a setting of its own
     state.settings.netChange = 0;
+    REQUIRE(post("text=x", token) == 303);
+    state.settings.netWrite = NET_WRITE_OFF;
     REQUIRE(post("text=x", token) == 403);
     REQUIRE_FALSE(b.get("/radio/board").has("<form"));
-    state.settings.netChange = 1;
+    state.settings.netWrite = NET_WRITE_PASSWORD;
     state.settings.netPassword[0] = '\0';
     REQUIRE(post("text=x", token) == 403);
+}
+
+TEST_CASE("A board for everyone", "[http_server]")
+{
+    Radio radio(ALL_PAGES, PASSWORD, true);
+    Browser owner;
+    Browser guest;
+    owner.password = PASSWORD;
+    state.settings.netWrite = NET_WRITE_EVERYONE;
+    NetClient::clock() += 1000000;
+    REQUIRE(owner.get("/radio/board?l=1").has("name=\"t\""));
+    REQUIRE(guest.get("/radio/board?l=1").status == 401);
+
+    // Guests get this page and the chat, and no other one
+    REQUIRE(guest.get("/radio/board").status == 200);
+    REQUIRE(guest.get("/radio/chat").status == 200);
+    for (const char *page : { "channels", "signal", "games", "messages" })
+        REQUIRE(guest.get(std::string("/radio/") + page).status == 401);
+
+    const std::string token = guest.token("/radio/board");
+    const std::string right = owner.token("/radio/board");
+    REQUIRE(token != right);
+    REQUIRE(owner.token("/radio/config") == right);
+    const auto post = [&](Browser &b, const std::string &form) {
+        return b.request("POST", "/radio/board", form).status;
+    };
+
+    REQUIRE(post(guest, "text=none") == 403);
+    REQUIRE(post(guest, "t=" + right + "&text=wrong") == 403);
+    REQUIRE(post(owner, "t=" + token + "&text=wrong") == 403);
+    guest.more = "Origin: http://evil.example\r\n";
+    REQUIRE(post(guest, "t=" + token + "&text=evil") == 403);
+    guest.more = "";
+    REQUIRE(post(guest, "t=" + token + "&name=%E2%80%AEeve&text=%3Cscript%3E"
+                            "alert(1)%3C/script%3E%C2%9B2J")
+            == 303);
+    const Answer a = guest.get("/radio/board");
+    REQUIRE(a.has("<b>eve</b> 2026-12-31 12:34<br>&#60;script&#62;alert(1)"
+                  "&#60;/script&#62;2J"));
+    REQUIRE_FALSE(a.has("evil"));
+    REQUIRE_FALSE(a.has("Delete"));
+
+    // Neither deleting nor the configuration is for guests
+    const std::string number = std::to_string(netBoard_newest());
+    REQUIRE(post(guest, "t=" + token + "&d=" + number) == 403);
+    REQUIRE(guest.request("POST", "/radio/config",
+                          "t=" + token + "&c=freq&v=145.5").status
+            == 401);
+    REQUIRE(state.channel.rx_frequency == 433500000);
+    REQUIRE(post(owner, "t=" + right + "&d=" + number) == 303);
+    REQUIRE_FALSE(guest.get("/radio/board").has("eve"));
+
+    for (int i = 0; i < (NET_BOARD_AT_ONCE - 1); i++)
+        REQUIRE(post(guest, "t=" + token + "&text=x") == 303);
+    REQUIRE(post(guest, "t=" + token + "&text=x") == 429);
+    REQUIRE(post(owner, "t=" + right + "&text=still") == 303);
+}
+
+TEST_CASE("The chat room of the page", "[http_server]")
+{
+    Radio radio(1U << NET_PAGE_CHAT, PASSWORD);
+    Browser b;
+    REQUIRE(b.get("/radio/chat").status == 401);
+    REQUIRE(b.get("/radio/chat.txt").status == 401);
+    state.settings.netWrite = NET_WRITE_EVERYONE;
+
+    Answer a = b.get("/radio/chat");
+    REQUIRE(a.status == 200);
+    REQUIRE(a.has("data-n=\"0\">Here: 0<"));
+    REQUIRE(a.has("<form><input name=\"a\""));
+    REQUIRE_FALSE(a.has("method=\"post\""));
+    REQUIRE(b.get("/radio/chat?a=a%20b").has("<form><input name=\"a\""));
+    a = b.get("/radio/chat?a=eva");
+    REQUIRE(a.has("Here: 1 eva<"));
+    const std::string token = b.token("/radio/chat?a=eva");
+    const auto post = [&](const std::string &page, const std::string &text) {
+        return b.request("POST", "/radio/" + page, "t=" + token + "&x=" + text);
+    };
+
+    a = post("chat?a=eva", "Hi+%3Cb%3E+all");
+    REQUIRE(a.status == 303);
+    REQUIRE(a.value("Location") == "/radio/chat?a=eva");
+    // As the script sends it: raw
+    a = post("chat.txt?a=petr&n=1", "Dobr\u00FD den<");
+    REQUIRE(a.status == 303);
+    REQUIRE(a.value("Location") == "/radio/chat.txt?a=petr&n=1");
+    a = b.get("/radio/chat.txt?a=petr&n=1");
+    REQUIRE(a.value("Content-Type") == "text/plain; charset=utf-8");
+    REQUIRE(a.value("X-Content-Type-Options") == "nosniff");
+    REQUIRE(a.body == "2 2 eva petr\n<petr> Dobr\u00FD den<\n");
+    REQUIRE(b.get("/radio/chat.txt?n=2").body == "2 2 eva petr\n");
+    // The radio was off meanwhile: all lines
+    REQUIRE(b.get("/radio/chat.txt?n=77").body
+            == "2 2 eva petr\n<eva> Hi <b> all\n<petr> Dobr\u00FD den<\n");
+    a = b.get("/radio/chat");
+    REQUIRE(a.has("<p>&#60;petr&#62; Dobr\u00FD den&#60;<p>&#60;eva&#62; Hi "
+                  "&#60;b&#62; all</main><script>"));
+
+    REQUIRE(post("chat?a=a%20b", "x").status == 400);
+    REQUIRE(post("chat", "x").status == 400);
+    REQUIRE(post("chat?a=eva", "").status == 400);
+    REQUIRE(post("chat?a=eva", std::string(161, 'x')).status == 400);
+    REQUIRE(post("chat?a=eva", "%0A").status == 400);
+    REQUIRE(b.request("POST", "/radio/chat?a=eva", "x=x").status == 403);
+    REQUIRE_FALSE(b.get("/radio/chat?a=eva\rX:y").has("\rX"));
+
+    // A whole room of long lines, in blocks
+    for (int i = 0; i < 6; i++) {
+        NetClient::clock() += 2000;
+        REQUIRE(post("chat?a=eva", std::string(130, '<') + std::to_string(i))
+                    .status
+                == 303);
+    }
+    a = b.get("/radio/chat");
+    REQUIRE(a.complete);
+    std::string escaped;
+    for (int i = 0; i < 130; i++)
+        escaped += "&#60;";
+    REQUIRE(a.has(" " + escaped + "5<p>"));
+    REQUIRE(a.has(" " + escaped + "0<p>"));
+
+    int sent = 0;
+    while (post("chat?a=eva", "x").status == 303)
+        sent++;
+    REQUIRE(sent <= 8);
+    REQUIRE(post("chat?a=eva", "x").status == 429);
+
+    state.settings.netWrite = NET_WRITE_OFF;
+    b.password = PASSWORD;
+    REQUIRE(b.get("/radio/chat?a=eva").has("Reading only"));
+    REQUIRE(post("chat?a=eva", "x").status == 403);
+}
+
+TEST_CASE("Many people talk at once", "[http_server]")
+{
+    Radio radio(1U << NET_PAGE_CHAT);
+    Browser b;
+    state.settings.netWrite = NET_WRITE_EVERYONE;
+
+    for (int i = 0; i < 40; i++)
+        REQUIRE(b.get("/radio/chat.txt?a=guest" + std::to_string(i)).status
+                == 200);
+    const Answer a = b.get("/radio/chat.txt?n=0");
+    REQUIRE(std::stoi(a.body.substr(2)) > 30);
+    REQUIRE(a.has("guest15"));
+    REQUIRE_FALSE(a.has("guest16"));
+    REQUIRE(a.body.size() < 200);
+}
+
+/// The one script of a page.
+static std::string scriptOf(const Answer &a)
+{
+    const size_t from = a.body.find("<script>");
+    const size_t to = a.body.find("</script>");
+    if ((from == std::string::npos) || (to == std::string::npos))
+        return "";
+    REQUIRE(a.body.find("<script", from + 1) == std::string::npos);
+    return a.body.substr(from + 8, to - from - 8);
+}
+
+TEST_CASE("Only the script of the page may run", "[http_server]")
+{
+    Radio radio(ALL_PAGES, PASSWORD);
+    Browser b;
+    b.password = PASSWORD;
+
+    for (const char *uri : { "/radio/", "/radio/chat", "/radio/games" }) {
+        const Answer a = b.get(uri);
+        const std::string script = scriptOf(a);
+        REQUIRE(script.size() > 100);
+        REQUIRE(script.find('<') == script.find("<n)")); // No tag in it
+
+        struct sha256 ctx;
+        uint8_t digest[SHA256_BYTES];
+        char text[BASE64_SIZE(SHA256_BYTES)];
+        sha256_init(&ctx);
+        sha256_update(&ctx, script.data(), script.size());
+        sha256_final(&ctx, digest);
+        base64_encode(digest, sizeof(digest), text);
+        REQUIRE(a.value("Content-Security-Policy")
+                    .find(std::string("script-src 'sha256-") + text + "='; ")
+                != std::string::npos);
+    }
+    for (const char *uri : { "/radio/board", "/radio/about", "/radio/config" }) {
+        const Answer a = b.get(uri);
+        REQUIRE(scriptOf(a).empty());
+        REQUIRE(a.value("Content-Security-Policy").find("script-src")
+                == std::string::npos);
+    }
+
+    // What the script loads again
+    const Answer rows = b.get("/radio/?f=1");
+    REQUIRE(rows.body.find("<p>fm <b>433.50000") == 0);
+    REQUIRE_FALSE(rows.has("<script"));
+    REQUIRE(b.get("/radio/sensors?f=1").body
+            == "<table><tr><td>Nothing heard: this needs the mode OOK");
+}
+
+TEST_CASE("Pages of what was heard", "[http_server]")
+{
+    Radio radio(ALL_PAGES, PASSWORD);
+    Browser b;
+    b.password = PASSWORD;
+
+    struct aprs_station station = {};
+    strcpy(station.callsign, "OK1ABC-9");
+    strcpy(station.comment, "<i>hi");
+    station.heard = NetClient::clock() - 5000;
+    station.latitude = 50000000;
+    station.longitude = 14000000;
+    station.hasPosition = true;
+    aprsStations_heard(&station);
+    state.gps_data.fix_quality = 1;
+    state.gps_data.fix_type = 3;
+    state.gps_data.latitude = 50000000;
+    state.gps_data.longitude = 13000000;
+    Answer a = b.get("/radio/aprs");
+    REQUIRE(a.has("<td>OK1ABC-9<td>5 s ago<td>50.000000 14.000000<td>71."));
+    REQUIRE(a.has(" km, 90&#176;<td>&#60;i&#62;hi"));
+    // The distance tells where the radio is
+    settings_setNetPage(&state.settings, NET_PAGE_POSITION, false);
+    REQUIRE(b.get("/radio/aprs").has("14.000000<td><td>&#60;i"));
+
+    REQUIRE(pocsagRx_init() == 0);
+    struct pocsagPage page = {};
+    page.ric = 1234567;
+    page.function = 3;
+    page.time = state.time;
+    strcpy(page.text, "Call \"home\"");
+    pocsagRx_logPage(&page);
+    REQUIRE(b.get("/radio/pager")
+                .has("2026-12-31 12:34<td>1234567 <td>3<td>Call &#34;home"));
+
+    REQUIRE(b.get("/radio/sensors").has("needs the mode OOK"));
+    REQUIRE(ookRx_open() == 0);
+    struct ookMessage message = {};
+    message.kind = OOK_KIND_NEXUS;
+    message.flags = OOK_HAS_TEMPERATURE;
+    message.temperature = -45;
+    message.humidity = 60;
+    ookRx_add(&message, NetClient::clock());
+    REQUIRE(b.get("/radio/sensors").has("-4.5"));
+    ookRx_close();
+
+    REQUIRE(b.get("/radio/balloons").has("needs the mode SONDE"));
+    REQUIRE(sondeRx_open() == 0);
+    struct rs41_data sonde = {};
+    strcpy(sonde.serial, "T1234567");
+    sonde.altitude = 12000;
+    sondeRx_add(&sonde, NetClient::clock() - 130000);
+    REQUIRE(b.get("/radio/balloons").has("<td>T1234567<td>2 min ago"));
+    sondeRx_close();
+
+    REQUIRE(b.get("/radio/warnings").has("None received"));
+    REQUIRE(sms_history_default_init() == 0);
+    struct sms_history_entry entry = {};
+    for (int i = 0; i < 30; i++) {
+        entry.transport = (i % 10) ? SMS_TRANSPORT_DMR : SMS_TRANSPORT_WEATHER;
+        entry.text_length = snprintf(entry.text, sizeof(entry.text),
+                                     "entry%d.", i);
+        REQUIRE(sms_history_default_append(&entry) == 0);
+    }
+    a = b.get("/radio/warnings");
+    REQUIRE(a.has("entry20."));
+    REQUIRE(a.body.find("entry20.") < a.body.find("entry0."));
+    REQUIRE_FALSE(a.has("entry1."));
+    REQUIRE_FALSE(a.has("None"));
+}
+
+TEST_CASE("Signal, satellites, games and the radio itself", "[http_server]")
+{
+    Radio radio(ALL_PAGES, PASSWORD);
+    Browser b;
+    b.password = PASSWORD;
+
+    Answer a = b.get("/radio/signal");
+    REQUIRE(a.complete);
+    REQUIRE(a.has("<svg "));
+    for (int i = 0; i < 200; i++) {
+        NetClient::clock() += 2000;
+        netServices_run(NET_LINK_USB, NetClient::clock());
+    }
+    a = b.get("/radio/signal");
+    // Two points a sample; the graph is whole
+    REQUIRE(a.has("points=\"000,"));
+    REQUIRE(a.has(" 238,"));
+    REQUIRE(a.has("\"/></svg>"));
+
+    REQUIRE(b.get("/radio/satellites").has("No files in /sat"));
+
+    a = b.get("/radio/about");
+    REQUIRE(a.has("OpenRTX "));
+    REQUIRE(a.has("was opened "));
+
+    REQUIRE(b.get("/radio/games").has("All visitors"));
+    int tries = 0;
+    int low = 1;
+    int high = 100;
+    while (true) {
+        const int guess = (low + high) / 2;
+        NetClient::clock() += 10;
+        a = b.get("/radio/games?g=" + std::to_string(guess));
+        tries++;
+        if (a.has("is right"))
+            break;
+        REQUIRE(tries < 8);
+        if (a.has("too small"))
+            low = guess + 1;
+        else
+            high = guess - 1;
+    }
+    REQUIRE(a.has("after " + std::to_string(tries) + " tries"));
+}
+
+TEST_CASE("Next passes on the page", "[http_server]")
+{
+    writeFile("/sat/iss.txt",
+              "ISS (ZARYA)\r\n"
+              "1 25544U 98067A   26364.51782528  .00016717  00000-0  30375-3 0  9992\r\n"
+              "2 25544  51.6416 247.4627 0006703 130.5360 325.0288 15.49815308    03\r\n");
+    Radio radio(ALL_PAGES, PASSWORD);
+    Browser b;
+    b.password = PASSWORD;
+    state.gps_data.fix_quality = 1;
+    state.gps_data.fix_type = 3;
+    state.gps_data.latitude = 50000000;
+    state.gps_data.longitude = 14000000;
+
+    b.get("/radio/satellites");
+    for (int i = 0; i < 200; i++)
+        netServices_run(NET_LINK_USB, NetClient::clock());
+    const Answer a = b.get("/radio/satellites");
+    INFO(a.body);
+    REQUIRE(a.has("<tr><td>ISS (ZARYA)<td>"));
+    REQUIRE_FALSE(a.has("Looking"));
+    fs_remove("/sat/iss.txt");
 }
 
 TEST_CASE("The configuration page changes what it may", "[http_server]")

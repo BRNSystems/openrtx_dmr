@@ -133,6 +133,15 @@ bool htmlText_read(struct htmlText *h, const uint8_t *data, const size_t len);
 int htmlText_submit(const struct htmlText *h, const uint8_t button, char *out,
                     const size_t size);
 
+/**
+ * A letter without its accents, for the fonts of the radio.
+ *
+ * @param code: the Unicode character.
+ * @return the letter in ASCII, NUL if it is none of Latin-1 or Latin
+ * Extended-A.
+ */
+char htmlText_fold(const uint32_t code);
+
 #ifdef __cplusplus
 }
 #endif

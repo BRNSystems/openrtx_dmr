@@ -1444,6 +1444,7 @@ enum usbNetItem {
     USB_NET_ITEM_DNS,
     USB_NET_ITEM_SHELL,
     USB_NET_ITEM_CHAT,
+    USB_NET_ITEM_WRITE,
     USB_NET_ITEM_LIST,
 #endif
     USB_NET_ITEM_COUNT,
@@ -1470,7 +1471,7 @@ void _ui_drawUsbNet(ui_state_t *ui_state);
  */
 void _ui_drawNetPages(ui_state_t *ui_state);
 
-#define NET_AIR_ITEMS 9 ///< Rows of By radio.
+#define NET_AIR_ITEMS 10 ///< Rows of By radio.
 
 /**
  * @param item: row of By radio.

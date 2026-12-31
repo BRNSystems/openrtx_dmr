@@ -35,7 +35,8 @@ struct httpText {
 };
 
 /**
- * Add text as it is.
+ * Add text as it is. Of one too long for the rest of the buffer the start is
+ * added.
  *
  * @param t: the page.
  * @param text: the text.
@@ -103,6 +104,17 @@ int http_decode(char *out, const size_t size, const char *in, const size_t len,
  */
 int http_formValue(const char *form, const size_t len, const char *name,
                    char *out, const size_t size);
+
+/**
+ * Make a text of a stranger fit to be kept and shown to others: without
+ * control characters, broken UTF-8, and characters that are not seen or turn
+ * the direction of the text; without spaces at its ends.
+ *
+ * @param text: the text, NUL terminated, changed in place.
+ * @param max: bytes kept at most; no character is cut in two.
+ * @return its length.
+ */
+size_t http_clean(char *text, const size_t max);
 
 /**
  * Whether a header line has this name.

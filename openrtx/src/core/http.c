@@ -21,6 +21,7 @@
 #define COUNT_DIGITS 8      ///< Of nc.
 #define COUNT_WINDOW 32     ///< Bits of httpNonce.seen.
 #define HEX_BASE 16
+#define PIECE 32            ///< Bytes a long text is cut into.
 
 static const char hexDigits[] = "0123456789abcdef";
 
@@ -48,7 +49,14 @@ static void putBytes(struct httpText *t, const char *text, const size_t len)
 
 void http_put(struct httpText *t, const char *text)
 {
-    putBytes(t, text, strlen(text));
+    const char *const end = text + strlen(text);
+
+    while ((text < end) && !t->full) {
+        const size_t left = end - text;
+        const size_t len = (left < PIECE) ? left : PIECE;
+        putBytes(t, text, len);
+        text += len;
+    }
 }
 
 void http_printf(struct httpText *t, const char *format, ...)
@@ -194,6 +202,83 @@ int http_formValue(const char *form, const size_t len, const char *name,
     }
 
     return -ENOENT;
+}
+
+/*
+ * A character in UTF-8, RFC 3629.
+ *
+ * @return its bytes, 0 for none.
+ */
+static size_t readCharacter(const uint8_t *p, uint32_t *code)
+{
+    static const uint32_t least[] = { 0, 0, 0x80, 0x800, 0x10000 };
+    size_t len = 1;
+
+    if (p[0] < 0x80) {
+        *code = p[0];
+        return 1;
+    }
+    if ((p[0] & 0xE0) == 0xC0)
+        len = 2;
+    else if ((p[0] & 0xF0) == 0xE0)
+        len = 3;
+    else if ((p[0] & 0xF8) == 0xF0)
+        len = 4;
+    else
+        return 0;
+
+    *code = p[0] & (0x7F >> len);
+    for (size_t i = 1; i < len; i++) {
+        // A NUL is none of these
+        if ((p[i] & 0xC0) != 0x80)
+            return 0;
+        *code = (*code << 6) | (p[i] & 0x3F);
+    }
+
+    const bool surrogate = (*code >= 0xD800) && (*code <= 0xDFFF);
+    return ((*code < least[len]) || surrogate || (*code > 0x10FFFF)) ? 0 : len;
+}
+
+/*
+ * Whether a character may stand in the text of a stranger.
+ */
+static bool isSeen(const uint32_t code)
+{
+    static const uint32_t hidden[][2] = {
+        { 0x0000, 0x001F }, { 0x007F, 0x009F }, { 0x200B, 0x200F },
+        { 0x2028, 0x202E }, { 0x2060, 0x206F }, { 0xFEFF, 0xFEFF },
+    };
+
+    for (size_t i = 0; i < ARRAY_SIZE(hidden); i++) {
+        if ((code >= hidden[i][0]) && (code <= hidden[i][1]))
+            return false;
+    }
+
+    return true;
+}
+
+size_t http_clean(char *text, const size_t max)
+{
+    const uint8_t *from = (const uint8_t *)text;
+    size_t kept = 0;
+
+    while (*from != '\0') {
+        uint32_t code;
+        const size_t len = readCharacter(from, &code);
+
+        if ((len > 0) && isSeen(code) && ((code != ' ') || (kept > 0))) {
+            if ((kept + len) > max)
+                break;
+            memmove(text + kept, from, len);
+            kept += len;
+        }
+        from += (len > 0) ? len : 1;
+    }
+
+    while ((kept > 0) && (text[kept - 1] == ' '))
+        kept--;
+    text[kept] = '\0';
+    return kept;
 }
 
 char *http_header(char *line, const char *name)

@@ -318,10 +318,8 @@ static void joinRooms(void)
     struct netServer *cable = servers[0];
     struct netServer *air = servers[1];
 
-    if (cable != NULL)
-        cable->talks.other = (air != NULL) ? &air->talks : NULL;
-    if (air != NULL)
-        air->talks.other = (cable != NULL) ? &cable->talks : NULL;
+    netTalk_setNetworks((cable != NULL) ? &cable->talks : NULL,
+                        (air != NULL) ? &air->talks : NULL);
 }
 
 static void release(const uint8_t link)
@@ -338,6 +336,8 @@ static void release(const uint8_t link)
     }
     joinRooms();
     free(old);
+    if ((servers[0] == NULL) && (servers[1] == NULL))
+        httpPages_close();
 }
 
 static void start(const uint8_t link)
@@ -453,6 +453,9 @@ bool netServices_run(const uint8_t links, const uint32_t now)
 {
     const bool cable = runLink(NET_LINK_USB, (links & NET_LINK_USB) != 0, now);
     const bool air = runLink(NET_LINK_AIR, (links & NET_LINK_AIR) != 0, now);
+
+    if ((servers[0] != NULL) || (servers[1] != NULL))
+        httpPages_run(now);
 
     return cable || air;
 }

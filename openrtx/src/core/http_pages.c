@@ -10,6 +10,8 @@
 #include "core/eventlog.h"
 #include "core/fs.h"
 #include "core/gps.h"
+#include "core/http_rows.h"
+#include "core/http_script.h"
 #include "core/memory_profiling.h"
 #include "core/msg_contacts.h"
 #include "core/net_action.h"
@@ -32,11 +34,15 @@
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #define HZ_PER_MHZ 1000000U
 #define STEP_HZ 10U ///< Frequencies have five decimals.
 #define MICRO 1000000
 #define MS_PER_S 1000
+#define S_PER_MINUTE 60U
+#define MINUTES_PER_DAY 1440U
+#define MINUTES_PER_HOUR 60U
 #define TENTHS 10
 #define VALUE_SIZE 100    ///< Of a value in a form, with the NUL.
 #define COMMAND_SIZE 12   ///< Name of a command.
@@ -54,13 +60,13 @@ enum statusRow {
  * Common to several pages
  */
 
-static void putFrequency(struct httpText *t, const uint32_t hz)
+void httpRow_frequency(struct httpText *t, const uint32_t hz)
 {
     http_printf(t, "%lu.%05lu", (unsigned long)(hz / HZ_PER_MHZ),
                 (unsigned long)((hz % HZ_PER_MHZ) / STEP_HZ));
 }
 
-static void putMicro(struct httpText *t, const int32_t value)
+void httpRow_micro(struct httpText *t, const int32_t value)
 {
     const long size = labs((long)value);
 
@@ -71,7 +77,7 @@ static void putMicro(struct httpText *t, const int32_t value)
 /*
  * A text of a field that may lack its NUL.
  */
-static void putField(struct httpText *t, const char *text, const size_t size)
+void httpRow_field(struct httpText *t, const char *text, const size_t size)
 {
     char copy[CPS_STR_SIZE + 1];
     const size_t max = (size < CPS_STR_SIZE) ? size : CPS_STR_SIZE;
@@ -82,7 +88,23 @@ static void putField(struct httpText *t, const char *text, const size_t size)
     http_putEscaped(t, copy);
 }
 
-static void putMinutes(struct httpText *t, const uint32_t minutes)
+void httpRow_age(struct httpText *t, const uint32_t ms)
+{
+    const uint32_t seconds = ms / MS_PER_S;
+
+    if (seconds < (2 * S_PER_MINUTE))
+        http_printf(t, "%lu s ago", (unsigned long)seconds);
+    else
+        http_printf(t, "%lu min ago", (unsigned long)(seconds / S_PER_MINUTE));
+}
+
+int httpRow_query(const struct httpPage *page, const char *name, char *out,
+                  const size_t size)
+{
+    return http_formValue(page->query, strlen(page->query), name, out, size);
+}
+
+void httpRow_minutes(struct httpText *t, const uint32_t minutes)
 {
     uint16_t year;
     uint8_t month;
@@ -102,7 +124,7 @@ static void putMinutes(struct httpText *t, const uint32_t minutes)
 bool httpPages_allowed(const uint8_t item)
 {
     return (item == NET_PAGE_NUM)
-        || ((state.settings.netPages & (1U << item)) != 0);
+        || settings_netPage(&state.settings, item);
 }
 
 static bool showsDetails(const struct httpPage *page)
@@ -113,16 +135,13 @@ static bool showsDetails(const struct httpPage *page)
 /*
  * The position is private: never without a password.
  */
-static bool showsPosition(const struct httpPage *page)
+bool httpRow_showsPosition(const struct httpPage *page)
 {
     return httpPages_allowed(NET_PAGE_POSITION) && page->full
         && (state.settings.netPassword[0] != '\0');
 }
 
-/*
- * The start of a form for a page, with the token.
- */
-static void putForm(const struct httpPage *page, struct httpText *t)
+void httpRow_form(const struct httpPage *page, struct httpText *t)
 {
     http_printf(t,
                 "<form method=\"post\" action=\"/radio/%s\">"
@@ -146,9 +165,9 @@ static void putRadio(struct httpText *t)
     http_put(t, "<p>");
     http_putEscaped(t, chtext_modeName(state.channel.mode));
     http_put(t, " <b>");
-    putFrequency(t, state.channel.rx_frequency);
+    httpRow_frequency(t, state.channel.rx_frequency);
     http_put(t, "</b> MHz, TX ");
-    putFrequency(t, state.channel.tx_frequency);
+    httpRow_frequency(t, state.channel.tx_frequency);
     if (converter_active(&state.settings)) {
         char shown[CONVERTER_TEXT_SIZE];
         converter_format(shown, sizeof(shown),
@@ -156,16 +175,31 @@ static void putRadio(struct httpText *t)
                                          state.channel.rx_frequency));
         http_printf(t, "<br>Through the converter %s MHz", shown);
     }
-    http_printf(t, "<br>%d dBm%s<br>20%02u-%02d-%02d %02d:%02d UTC, up %lu s",
-                (int)rtx_getRssi(), rtx_isTransmitting() ? ", transmitting" : "",
+    const uint32_t up = uptime() / S_PER_MINUTE;
+    http_printf(t,
+                "<br>%d dBm%s<br>20%02u-%02d-%02d %02d:%02d UTC, up "
+                "%lu d %02lu:%02lu",
+                (int)rtx_getRssi(),
+                rtx_isTransmitting() ? ", transmitting" : "",
                 clock.year % 100U, clock.month, clock.date, clock.hour,
-                clock.minute, (unsigned long)uptime());
+                clock.minute, (unsigned long)(up / MINUTES_PER_DAY),
+                (unsigned long)((up % MINUTES_PER_DAY) / MINUTES_PER_HOUR),
+                (unsigned long)(up % MINUTES_PER_HOUR));
 }
 
 static void putDetails(struct httpText *t)
 {
     http_printf(t, "<p>Battery %u mV, %u %%<br>%u of %u bytes of heap free",
                 state.v_bat, state.charge, getCurrentFreeHeap(), getHeapSize());
+#ifdef CONFIG_GPS
+    const gps_t *gps = &state.gps_data;
+    if (state.settings.gps_enabled == false)
+        http_put(t, "<br>GPS off");
+    else
+        http_printf(t, "<br>GPS %s, %u satellites",
+                    gps_hasPosition(gps) ? "on" : "searching",
+                    gps->satellites_tracked);
+#endif
 }
 
 static void putPosition(struct httpText *t)
@@ -178,9 +212,9 @@ static void putPosition(struct httpText *t)
     }
 
     http_put(t, "<p>Position ");
-    putMicro(t, gps->latitude);
+    httpRow_micro(t, gps->latitude);
     http_put(t, " ");
-    putMicro(t, gps->longitude);
+    httpRow_micro(t, gps->longitude);
     http_printf(t, ", %d m, %u km/h", gps->altitude, gps->speed);
 }
 
@@ -214,11 +248,11 @@ static bool jsonRow(struct httpPage *page, const uint32_t index,
                             getHeapSize());
             return true;
         case STATUS_POSITION:
-            if (showsPosition(page) && gps_hasPosition(gps)) {
+            if (httpRow_showsPosition(page) && gps_hasPosition(gps)) {
                 http_put(t, ",\"latitude\":");
-                putMicro(t, gps->latitude);
+                httpRow_micro(t, gps->latitude);
                 http_put(t, ",\"longitude\":");
-                putMicro(t, gps->longitude);
+                httpRow_micro(t, gps->longitude);
                 http_printf(t, ",\"altitude_m\":%d", gps->altitude);
             }
             http_put(t, "}\n");
@@ -259,17 +293,17 @@ static bool messageRow(struct httpPage *page, const uint32_t index,
 
     const char *mode = msgContacts_modeName(entry.transport);
     http_put(t, "<tr><td>");
-    putMinutes(t, entry.minutes);
+    httpRow_minutes(t, entry.minutes);
     http_printf(t, "<td>%s<td>%s ",
                 (entry.flags & SMS_HISTORY_SENT) ? "sent" : "received",
                 (mode != NULL) ? mode : "");
     if (entry.source_call[0] != '\0')
-        putField(t, entry.source_call, sizeof(entry.source_call));
+        httpRow_field(t, entry.source_call, sizeof(entry.source_call));
     else
         http_printf(t, "%lu", (unsigned long)entry.source);
     http_put(t, " to ");
     if (entry.destination_call[0] != '\0')
-        putField(t, entry.destination_call, sizeof(entry.destination_call));
+        httpRow_field(t, entry.destination_call, sizeof(entry.destination_call));
     else
         http_printf(t, "%lu", (unsigned long)entry.destination);
     http_put(t, "<td>");
@@ -295,7 +329,7 @@ static void putEvent(const struct eventRecord *rec, struct httpText *t)
     http_printf(t, "<td>%s<td>%s<td>",
                 (rec->kind < ARRAY_SIZE(kinds)) ? kinds[rec->kind] : "",
                 chtext_modeName(rec->mode));
-    putFrequency(t, rec->frequency & ~EVENTLOG_CONVERTER);
+    httpRow_frequency(t, rec->frequency & ~EVENTLOG_CONVERTER);
     if (rec->frequency & EVENTLOG_CONVERTER)
         http_put(t, " + offset");
     http_printf(t, "<td>%u.%u s<td>", rec->duration / TENTHS,
@@ -303,9 +337,9 @@ static void putEvent(const struct eventRecord *rec, struct httpText *t)
     if (rec->kind == EVENT_RX)
         http_printf(t, "%d dBm", rec->level);
     http_put(t, "<td>");
-    putField(t, rec->src, sizeof(rec->src));
+    httpRow_field(t, rec->src, sizeof(rec->src));
     http_put(t, "<td>");
-    putField(t, rec->dst, sizeof(rec->dst));
+    httpRow_field(t, rec->dst, sizeof(rec->dst));
 }
 
 static bool logRow(struct httpPage *page, const uint32_t index,
@@ -349,7 +383,7 @@ static bool contactRow(struct httpPage *page, const uint32_t index,
         return index == 0;
 
     http_put(t, "<tr><td>");
-    putField(t, contact.name, sizeof(contact.name));
+    httpRow_field(t, contact.name, sizeof(contact.name));
     http_printf(t, "<td>%s<td>", chtext_modeName(contact.mode));
     if (rtx_isDmrMode(contact.mode))
         http_printf(t, "%lu", (unsigned long)contact.info.dmr.id);
@@ -370,11 +404,11 @@ static bool channelRow(struct httpPage *page, const uint32_t index,
         return false;
 
     http_printf(t, "<tr><td>%lu<td>", (unsigned long)index + 1);
-    putField(t, channel.name, sizeof(channel.name));
+    httpRow_field(t, channel.name, sizeof(channel.name));
     http_printf(t, "<td>%s<td>", chtext_modeName(channel.mode));
-    putFrequency(t, channel.rx_frequency);
+    httpRow_frequency(t, channel.rx_frequency);
     http_put(t, "<td>");
-    putFrequency(t, channel.tx_frequency);
+    httpRow_frequency(t, channel.tx_frequency);
     return true;
 }
 
@@ -439,52 +473,76 @@ static bool fileRow(struct httpPage *page, const uint32_t index,
 }
 
 /*
- * Message board
+ * The pictures, newest first: their names begin with a number, and the file
+ * system sorts them.
  */
-
-static bool boardRow(struct httpPage *page, const uint32_t index,
-                     struct httpText *t)
+static bool pictureRow(struct httpPage *page, const uint32_t index,
+                       struct httpText *t)
 {
-    struct netNote note;
+    struct fsInfo info;
+    struct fsDir *dir;
 
-    if (index == 0) {
-        if (page->changes == false)
-            return true;
-        putForm(page, t);
-        http_put(t, "<input name=\"name\" maxlength=\"16\" placeholder=\"Name\">"
-                    " <input name=\"text\" maxlength=\"100\" size=\"50\" "
-                    "placeholder=\"Text\"> <button>Write</button></form>");
-        return true;
+    // number: files there are
+    if (page->number == 0) {
+        if (fs_dirOpen(&dir, page->path) < 0)
+            return false;
+        while (fs_dirRead(dir, &info) == 1)
+            page->number++;
+        fs_dirClose(dir);
     }
-
-    if (netBoard_read(index - 1, &note) < 0)
+    if ((index >= page->number)
+        || (fileRow(page, page->number - 1 - index, t) == false))
         return false;
+    if (page->air)
+        return true;
 
-    http_put(t, "<p><b>");
-    http_putEscaped(t, note.name);
-    http_put(t, "</b> ");
-    putMinutes(t, note.minutes);
-    http_put(t, "<br>");
-    http_putEscaped(t, note.text);
+    if (fs_dirOpen(&dir, page->path) < 0)
+        return true;
+    int ret = 1;
+    for (uint32_t i = 0; (i < (page->number - index)) && (ret == 1); i++)
+        ret = fs_dirRead(dir, &info);
+    fs_dirClose(dir);
+    const char *type = strrchr(info.name, '.');
+    if ((ret == 1) && (type != NULL) && (strcasecmp(type, ".bmp") == 0)) {
+        http_put(t, "<tr><td colspan=\"2\"><img loading=\"lazy\" alt=\"\" "
+                    "width=\"320\" src=\"./");
+        http_putUrl(t, info.name);
+        http_put(t, "\">");
+    }
     return true;
 }
 
-static int postNote(const char *form, const size_t len, const uint32_t now)
+/*
+ * The user's own pages, those that lead somewhere.
+ */
+static bool ownRow(struct httpPage *page, const uint32_t index,
+                   struct httpText *t)
 {
-    const datetime_t clock = state.time;
-    struct netNote note;
+    struct fsInfo info;
+    struct fsDir *dir;
 
-    memset(&note, 0x00, sizeof(note));
-    const int name = http_formValue(form, len, "name", note.name,
-                                    sizeof(note.name));
-    const int text = http_formValue(form, len, "text", note.text,
-                                    sizeof(note.text));
-    if ((name == -EINVAL) || (text < 0))
-        return -EINVAL;
+    (void)page;
+    if (fs_dirOpen(&dir, HTTP_ROOT) < 0)
+        return false;
+    int ret = 1;
+    for (uint32_t i = 0; (i <= index) && (ret == 1); i++)
+        ret = fs_dirRead(dir, &info);
+    fs_dirClose(dir);
+    if (ret != 1)
+        return false;
 
-    note.minutes = sms_history_minutes(2000 + clock.year, clock.month,
-                                       clock.date, clock.hour, clock.minute);
-    return netBoard_add(&note, now);
+    const char *type = strrchr(info.name, '.');
+    if ((type != NULL) && (strcasecmp(type, SCRIPT_SUFFIX) == 0)
+        && (httpPages_allowed(NET_PAGE_RUN) == false))
+        return true;
+
+    const char *slash = (info.type == FS_TYPE_DIR) ? "/" : "";
+    http_put(t, "<tr><td><a href=\"/");
+    http_putUrl(t, info.name);
+    http_printf(t, "%s\">", slash);
+    http_putEscaped(t, info.name);
+    http_printf(t, "%s</a>", slash);
+    return true;
 }
 
 /*
@@ -494,7 +552,7 @@ static int postNote(const char *form, const size_t len, const uint32_t now)
 static void putCommandForm(const struct httpPage *page, const char *command,
                            const char *label, struct httpText *t)
 {
-    putForm(page, t);
+    httpRow_form(page, t);
     http_printf(t,
                 "<input type=\"hidden\" name=\"c\" value=\"%s\">%s "
                 "<input name=\"v\" value=\"",
@@ -512,9 +570,9 @@ static void radioForm(const struct httpPage *page, const uint32_t index,
     switch (index) {
         case 0:
             putCommandForm(page, "freq", "RX and TX, MHz", t);
-            putFrequency(t, state.channel.rx_frequency);
+            httpRow_frequency(t, state.channel.rx_frequency);
             http_put(t, "\"> <input name=\"w\" value=\"");
-            putFrequency(t, state.channel.tx_frequency);
+            httpRow_frequency(t, state.channel.tx_frequency);
             break;
         case 1:
             putCommandForm(page, "mode", "Mode", t);
@@ -561,7 +619,7 @@ static bool configRow(struct httpPage *page, const uint32_t index,
     const struct settingInfo *info = settings_info(id);
     const struct settingHelp *help = settings_help(id);
     int64_t value = 0;
-    putForm(page, t);
+    httpRow_form(page, t);
     http_printf(t,
                 "<input type=\"hidden\" name=\"c\" value=\"config\">"
                 "<input type=\"hidden\" name=\"s\" value=\"%s\">%s "
@@ -570,7 +628,7 @@ static bool configRow(struct httpPage *page, const uint32_t index,
     if (settings_getNumber(&state.settings, id, &value) == 0)
         http_printf(t, "%ld", (long)value);
     else
-        putField(t, (const char *)settings_getData(&state.settings, id),
+        httpRow_field(t, (const char *)settings_getData(&state.settings, id),
                  info->max);
     http_put(t, "\"> <button>Set</button> ");
     if ((help->choices != NULL) && (strlen(help->choices) <= CHOICES_MAX)) {
@@ -643,11 +701,36 @@ static int postConfig(const char *form, const size_t len)
     return netAction_run(cmd, args, argc);
 }
 
-int httpPages_post(const struct httpRoute *route, const char *form,
-                   const size_t len, const uint32_t now)
+int httpPages_post(const struct httpPage *page, const char *form,
+                   const size_t len)
 {
-    return (route->item == NET_PAGE_BOARD) ? postNote(form, len, now) :
-                                             postConfig(form, len);
+    switch (page->route->item) {
+        case NET_PAGE_CHAT:
+            return httpGuests_postLine(page, form, len);
+        case NET_PAGE_BOARD:
+            return httpGuests_postNote(page, form, len);
+        default:
+            return postConfig(form, len);
+    }
+}
+
+void httpPages_run(const uint32_t now)
+{
+    httpSignal_run(now);
+    httpSatellites_run(now);
+    httpAbout_run(now);
+    netBoard_run(now);
+}
+
+void httpPages_close(void)
+{
+    httpSignal_close();
+    httpSatellites_close();
+    // What waits is written later then, or lost with the power
+    if (rtx_isTransmitting() == false) {
+        httpAbout_close();
+        netBoard_flush();
+    }
 }
 
 /*
@@ -655,13 +738,39 @@ int httpPages_post(const struct httpRoute *route, const char *form,
  */
 
 static const struct httpRoute routes[] = {
-    { .path = "", .title = NULL, .row = statusRow, .item = NET_PAGE_NUM },
-    { .path = "status.json", .title = "Status as JSON", .row = jsonRow,
-      .item = NET_PAGE_NUM, .isJson = true },
+    { .path = "", .title = NULL, .row = statusRow, .item = NET_PAGE_NUM,
+      .script = HTTP_SCRIPT_LIVE },
+    { .path = "chat", .title = "Chat", .row = httpGuests_chatRow,
+      .item = NET_PAGE_CHAT, .posts = true, .guests = true, .ownQuery = true,
+      .script = HTTP_SCRIPT_CHAT },
+    { .path = "chat.txt", .row = httpGuests_linesRow, .item = NET_PAGE_CHAT,
+      .isText = true, .posts = true, .guests = true, .ownQuery = true },
+    { .path = "board", .title = "Message board", .row = httpGuests_boardRow,
+      .item = NET_PAGE_BOARD, .isList = true, .posts = true, .guests = true },
     { .path = "messages", .title = "Messages", .row = messageRow,
       .item = NET_PAGE_MESSAGES, .isPrivate = true, .isTable = true },
     { .path = "calls", .title = "Last heard", .row = callRow,
-      .item = NET_PAGE_CALLS, .isPrivate = true, .isTable = true },
+      .item = NET_PAGE_CALLS, .isPrivate = true, .isTable = true,
+      .script = HTTP_SCRIPT_LIVE },
+    { .path = "aprs", .title = "APRS stations", .row = httpHeard_aprsRow,
+      .item = NET_PAGE_APRS, .isPrivate = true, .isTable = true,
+      .script = HTTP_SCRIPT_LIVE },
+    { .path = "pager", .title = "Pager messages", .row = httpHeard_pagerRow,
+      .item = NET_PAGE_POCSAG, .isPrivate = true, .isTable = true,
+      .script = HTTP_SCRIPT_LIVE },
+    { .path = "sensors", .title = "Sensors, remotes",
+      .row = httpHeard_sensorRow, .item = NET_PAGE_SENSORS, .isPrivate = true,
+      .isTable = true, .script = HTTP_SCRIPT_LIVE },
+    { .path = "balloons", .title = "Weather balloons",
+      .row = httpHeard_sondeRow, .item = NET_PAGE_SONDE, .isTable = true,
+      .script = HTTP_SCRIPT_LIVE },
+    { .path = "warnings", .title = "Weather warnings",
+      .row = httpHeard_warningRow, .item = NET_PAGE_WARNINGS },
+    { .path = "signal", .title = "Signal", .row = httpSignal_row,
+      .item = NET_PAGE_SIGNAL, .script = HTTP_SCRIPT_LIVE },
+    { .path = "satellites", .title = "Satellites", .row = httpSatellites_row,
+      .item = NET_PAGE_SATELLITES, .isPrivate = true, .isTable = true,
+      .script = HTTP_SCRIPT_LIVE },
     { .path = "log", .title = "Event log", .row = logRow, .item = NET_PAGE_LOG,
       .isPrivate = true, .isTable = true },
     { .path = "contacts", .title = "Contacts", .row = contactRow,
@@ -674,17 +783,23 @@ static const struct httpRoute routes[] = {
       .row = fileRow, .item = NET_PAGE_RECORDINGS, .isPrivate = true,
       .isTable = true },
     { .path = "pictures/", .title = "SSTV pictures", .root = SSTV_FILE_DIR,
-      .row = fileRow, .item = NET_PAGE_PICTURES, .isPrivate = true,
+      .row = pictureRow, .item = NET_PAGE_PICTURES, .isPrivate = true,
+      .isTable = true, .images = true },
+    { .path = "own", .title = "Own pages", .row = ownRow, .item = NET_PAGE_WWW,
       .isTable = true },
     { .path = "scripts/", .title = "Scripts", .root = SCRIPT_DIR,
       .row = scriptRow, .item = NET_PAGE_SCRIPTS, .isPrivate = true,
       .isTable = true },
     { .path = "files/", .title = "All files", .root = "", .row = fileRow,
       .item = NET_PAGE_FILES, .isPrivate = true, .isTable = true },
-    { .path = "board", .title = "Message board", .row = boardRow,
-      .item = NET_PAGE_BOARD, .posts = true },
+    { .path = "games", .title = "Games", .row = httpAbout_gameRow,
+      .item = NET_PAGE_GAMES, .script = HTTP_SCRIPT_GAME },
+    { .path = "about", .title = "About", .row = httpAbout_row,
+      .item = NET_PAGE_ABOUT },
     { .path = "config", .title = "Configuration", .row = configRow,
       .item = NET_PAGE_CONFIG, .isPrivate = true, .posts = true },
+    { .path = "status.json", .title = "Status as JSON", .row = jsonRow,
+      .item = NET_PAGE_NUM, .isJson = true },
 };
 
 /// The logs of the scripts: files like any other.
@@ -746,8 +861,9 @@ static bool statusRow(struct httpPage *page, const uint32_t index,
         return true;
     }
     if (index == STATUS_POSITION) {
-        if (showsPosition(page))
+        if (httpRow_showsPosition(page))
             putPosition(t);
+        http_put(t, "<p>");
         return true;
     }
 
@@ -756,11 +872,11 @@ static bool statusRow(struct httpPage *page, const uint32_t index,
         const struct httpRoute *route = &routes[link];
         if ((route->title != NULL) && httpPages_allowed(route->item)
             && (password || (route->isPrivate == false)))
-            http_printf(t, "<p><a href=\"/radio/%s\">%s</a>", route->path,
-                        route->title);
+            http_printf(t, " <a href=\"/radio/%s\">%s</a>%s", route->path,
+                        route->title, page->air ? "<br>" : "");
         return true;
     }
     if ((link == ARRAY_SIZE(routes)) && password && (page->full == false))
-        http_put(t, "<p><a href=\"/radio/login\">Log in</a>");
+        http_put(t, " <a href=\"/radio/login\">Log in</a>");
     return link < ARRAY_SIZE(routes);
 }

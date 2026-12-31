@@ -53,7 +53,9 @@ struct httpConn {
             originBad : 1, ///< It comes from the page of someone else.
             skipping : 1,  ///< In a header line too long.
             headerSent : 1,
-            _reserved : 4;
+            rowsOnly : 1,  ///< For the script of the page.
+            rowsOver : 1,  ///< What is after the rows is left.
+            _reserved : 2;
     char target[HTTP_TARGET_MAX + 1]; ///< In the end the decoded path.
 };
 
@@ -67,6 +69,7 @@ struct httpServer {
     const struct httpConn *scriptOf;   ///< For whom.
     struct scriptError scriptError;    ///< Why the last one did not start.
     char token[HTTP_TOKEN_SIZE]; ///< Proves that a form is one of ours.
+    char guest[HTTP_TOKEN_SIZE]; ///< The same in the forms for guests.
     uint32_t ip;                 ///< Own address.
     bool air;                    ///< Asked by radio: short pages, slowly.
 };

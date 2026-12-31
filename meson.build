@@ -581,6 +581,12 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/net_board.c',
              'openrtx/src/core/net_action.c',
              'openrtx/src/core/http_pages.c',
+             'openrtx/src/core/http_script.c',
+             'openrtx/src/core/http_guests.c',
+             'openrtx/src/core/http_heard.c',
+             'openrtx/src/core/http_signal.c',
+             'openrtx/src/core/http_satellites.c',
+             'openrtx/src/core/http_about.c',
              'openrtx/src/core/http_server.c',
              'openrtx/src/core/http.c',
              'openrtx/src/core/net_guard.c',
@@ -599,6 +605,8 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/net_console.c',
              'openrtx/src/core/net_shell.c',
              'openrtx/src/core/net_talk.c',
+             'openrtx/src/core/net_room.c',
+             'openrtx/src/core/net_bucket.c',
              'openrtx/src/core/net_term.c',
              'openrtx/src/core/irc.c',
              'openrtx/src/core/hostlink_net.c',
@@ -808,6 +816,12 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/net_board.c',
                'openrtx/src/core/net_action.c',
                'openrtx/src/core/http_pages.c',
+               'openrtx/src/core/http_script.c',
+               'openrtx/src/core/http_guests.c',
+               'openrtx/src/core/http_heard.c',
+               'openrtx/src/core/http_signal.c',
+               'openrtx/src/core/http_satellites.c',
+               'openrtx/src/core/http_about.c',
                'openrtx/src/core/http_server.c',
                'openrtx/src/core/http.c',
                'openrtx/src/core/net_guard.c',
@@ -826,6 +840,8 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/net_console.c',
                'openrtx/src/core/net_shell.c',
                'openrtx/src/core/net_talk.c',
+               'openrtx/src/core/net_room.c',
+               'openrtx/src/core/net_bucket.c',
                'openrtx/src/core/net_term.c',
                'openrtx/src/core/irc.c',
                'openrtx/src/core/hostlink_net.c',
@@ -2630,6 +2646,10 @@ net_talk_test = executable('net_talk_test',
                            sources : unit_test_src + ['tests/unit/net_talk.cpp'],
                            kwargs  : unit_test_opts)
 
+net_board_test = executable('net_board_test',
+                            sources : unit_test_src + ['tests/unit/net_board.cpp'],
+                            kwargs  : unit_test_opts)
+
 net_auth_test = executable('net_auth_test',
                            sources : ['openrtx/src/core/sha256.c',
                                       'openrtx/src/core/net_auth.c',
@@ -3198,6 +3218,7 @@ test('Browser Test', browser_test)
 test('Network Console Test', net_console_test)
 test('Network Terminal Test', net_term_test)
 test('Network Talk Test', net_talk_test)
+test('Network Board Test', net_board_test)
 test('HTML Text Test', html_text_test)
 test('SHA-256 Test', sha256_test)
 test('AES-256 Test', aes256_test)

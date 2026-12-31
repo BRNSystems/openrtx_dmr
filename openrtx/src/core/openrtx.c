@@ -33,6 +33,7 @@
 #endif
 #ifdef CONFIG_EVENT_LOG
 #include "core/eventlog.h"
+#include "core/http_pages.h"
 #include "core/ook_presets.h"
 #include "core/pocsag_rx.h"
 #endif
@@ -182,6 +183,9 @@ void *openrtx_run(void *arg)
     #ifdef CONFIG_FLASH_FS
     gpxLog_flush();
     gpsSurvey_flush();
+    #ifdef CONFIG_NET_SERVICES
+    httpPages_close();
+    #endif
     log_stop();
     fs_unmount();
     #endif
