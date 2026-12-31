@@ -23,7 +23,8 @@ switched on. Voice is not touched. Untested on the radio.
 - The compose screen shows the name of the key, or "In clear", beside Send.
 - Received: every key is tried. Read, the message is marked "Encrypted",
   with `*` in the inbox. One that no key opens is kept as received and marked
-  "Not readable"; one that came before is marked "Old copy".
+  "Not readable"; an old one is marked "Old copy". The very frame taken last
+  from a radio, once more, is not shown: see [Repetitions](#repetitions).
 
 **Never in clear by mistake.** With the switch on, a text to a contact with a
 key is encrypted or not sent: with the key missing, the text too long, the
@@ -72,6 +73,36 @@ The highest counter of each of the last 16 senders is kept in the same file.
 Only a higher one is taken; it is written after the tag was checked. A 17th
 sender pushes out the oldest. A receiver that lost the file takes old messages
 once more.
+
+### Repetitions
+
+In the DMR format "DMR" the recipient acknowledges a text. If only that is lost,
+the sender repeats the frame as it was: same nonce, same bytes. So:
+
+| Counter, tag right | Shown | Acknowledged |
+|---|---|---|
+| higher than the highest | yes | yes |
+| equal to the highest | no | yes |
+| lower | "Old copy" | no |
+| not to be told, or the state not written | "Old copy" | no |
+
+This does not weaken the protection:
+
+- An equal counter is looked at only after the tag was checked with the nonce,
+  the text, the sender and the recipient. A radio uses a nonce once, so a right
+  tag with the same number and counter is the same frame, not another one.
+- Nothing changes with it: no text is shown and the highest counter stays. Who
+  replays the last frame gets one more acknowledgement, and no text.
+- The sender makes no new nonce for a repetition, as it encrypts nothing: it
+  sends the stored frame. Text sent anew by the user has a new nonce.
+
+The acknowledgement waits until the UI thread, which decrypts, has stored the
+text (`state.smsTaken`), some tenths of a second. If it could not be stored,
+there is none. The rtx thread remembers the last text (sender, number of the
+message, CRC) and what became of it, and answers most repetitions by itself.
+
+The acknowledgement itself is in clear, as the format has it: whoever can
+transmit can forge one. "Confirmed" is no proof.
 
 ## Keys
 

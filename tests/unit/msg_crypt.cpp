@@ -364,21 +364,83 @@ TEST_CASE("A message is taken once", "[crypt]")
     const struct sms_history_entry second = r.received();
 
     struct sms_history_entry entry = second;
-    msgCrypt_open(&entry);
+    REQUIRE(msgCrypt_open(&entry));
     REQUIRE(entry.flags == SMS_HISTORY_ENCRYPTED);
+    const std::string known = files[MSG_CRYPT_STATE];
 
-    for (const struct sms_history_entry &old : { first, second }) {
-        entry = old;
-        msgCrypt_open(&entry);
-        REQUIRE(entry.flags == (SMS_HISTORY_ENCRYPTED | SMS_HISTORY_REPLAYED));
-        REQUIRE(std::string(entry.text) == old.text);
+    SECTION("an older one is refused, however often it comes")
+    {
+        for (int i = 0; i < 3; i++) {
+            entry = first;
+            REQUIRE(msgCrypt_open(&entry));
+            REQUIRE(entry.flags
+                    == (SMS_HISTORY_ENCRYPTED | SMS_HISTORY_REPLAYED));
+            REQUIRE(std::string(entry.text) == first.text);
+        }
     }
+    SECTION("the last one again is neither shown nor called an old copy")
+    {
+        for (int i = 0; i < 3; i++) {
+            entry = second;
+            REQUIRE_FALSE(msgCrypt_open(&entry));
+            REQUIRE(entry.flags == SMS_HISTORY_ENCRYPTED);
+        }
+        // Nor does it open the door for the one before
+        entry = first;
+        REQUIRE(msgCrypt_open(&entry));
+        REQUIRE((entry.flags & SMS_HISTORY_REPLAYED) != 0);
+    }
+    REQUIRE(files[MSG_CRYPT_STATE] == known);
 
     // Sending does not lose what was heard
     REQUIRE(r.seal("Third") == MSG_CRYPT_SEALED);
+    const struct sms_history_entry third = r.received();
     entry = second;
-    msgCrypt_open(&entry);
+    REQUIRE_FALSE(msgCrypt_open(&entry));
+
+    // Once there is a newer one, the last one is old too
+    entry = third;
+    REQUIRE(msgCrypt_open(&entry));
+    REQUIRE(entry.flags == SMS_HISTORY_ENCRYPTED);
+    entry = second;
+    REQUIRE(msgCrypt_open(&entry));
     REQUIRE((entry.flags & SMS_HISTORY_REPLAYED) != 0);
+}
+
+TEST_CASE("Only the very same frame passes for a repetition", "[crypt]")
+{
+    Radio r;
+    REQUIRE(r.seal("Hello") == MSG_CRYPT_SEALED);
+    const struct sms_history_entry good = r.received();
+    struct sms_history_entry entry = good;
+    REQUIRE(msgCrypt_open(&entry));
+
+    SECTION("changed, with the counter of the last one")
+    {
+        entry = good;
+        entry.text[12] = (entry.text[12] == 'A') ? 'B' : 'A';
+        REQUIRE(msgCrypt_open(&entry));
+        REQUIRE((entry.flags & SMS_HISTORY_UNREADABLE) != 0);
+    }
+    SECTION("under another name")
+    {
+        entry = r.received("OK9BAD");
+        REQUIRE(msgCrypt_open(&entry));
+        REQUIRE((entry.flags & SMS_HISTORY_UNREADABLE) != 0);
+    }
+    SECTION("when it could not be written that it came, it is still new")
+    {
+        REQUIRE(r.seal("Again") == MSG_CRYPT_SEALED);
+        const struct sms_history_entry next = r.received();
+        entry = next;
+        full = true;
+        REQUIRE(msgCrypt_open(&entry));
+        REQUIRE((entry.flags & SMS_HISTORY_REPLAYED) != 0);
+        full = false;
+        entry = next;
+        REQUIRE(msgCrypt_open(&entry));
+        REQUIRE(std::string(entry.text) == "Again");
+    }
 }
 
 TEST_CASE("Many senders are remembered, the last ones", "[crypt]")
@@ -398,8 +460,7 @@ TEST_CASE("Many senders are remembered, the last ones", "[crypt]")
     }
     for (int i = 4; i < 20; i++) {
         struct sms_history_entry entry = last[i];
-        msgCrypt_open(&entry);
-        REQUIRE((entry.flags & SMS_HISTORY_REPLAYED) != 0);
+        REQUIRE_FALSE(msgCrypt_open(&entry));
     }
 }
 

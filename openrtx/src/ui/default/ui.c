@@ -1086,7 +1086,16 @@ static long long lastUseTick = 0; ///< Last key or PTT, for the key lock.
  * after the FSM ran. One FSM run handles one event: a send or a receive.
  */
 #define SMS_PENDING 2U
-static struct sms_history_entry *pendingSms[SMS_PENDING];
+
+/**
+ * A message to store.
+ */
+struct pendingSms {
+    uint32_t generation; ///< smsRxGeneration of a received one, else 0.
+    struct sms_history_entry entry;
+};
+
+static struct pendingSms *pendingSms[SMS_PENDING];
 static uint32_t lastSmsGeneration;
 #endif
 #ifdef CONFIG_RTTY
@@ -3888,7 +3897,8 @@ static enum vpGPSInfoFlags GetGPSDirectionOrSpeedChanged()
  * Keep a message for the history, stamped with the time; stored after the
  * FSM runs (ui_flushSmsHistory()). Dropped when memory is short.
  */
-static void _ui_sms_queue(struct sms_history_entry *entry)
+static void _ui_sms_queue(struct sms_history_entry *entry,
+                          const uint32_t generation)
 {
     const datetime_t t = state.time;
 
@@ -3898,9 +3908,11 @@ static void _ui_sms_queue(struct sms_history_entry *entry)
     for (size_t i = 0; i < SMS_PENDING; i++) {
         if (pendingSms[i] != NULL)
             continue;
-        pendingSms[i] = malloc(sizeof(*entry));
-        if (pendingSms[i] != NULL)
-            *pendingSms[i] = *entry;
+        pendingSms[i] = malloc(sizeof(*pendingSms[i]));
+        if (pendingSms[i] != NULL) {
+            pendingSms[i]->generation = generation;
+            pendingSms[i]->entry = *entry;
+        }
         return;
     }
 }
@@ -4284,7 +4296,7 @@ static void _ui_sms_recordSent(const ui_state_t *ui_state,
                                              10);
 
     _ui_msgFollow(&sent);
-    _ui_sms_queue(&sent);
+    _ui_sms_queue(&sent, 0U);
 }
 
 /*
@@ -8467,7 +8479,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
             strncpy(received.destination_call,
                 status.smsRxDestinationCall,
                 sizeof(received.destination_call) - 1U);
-            _ui_sms_queue(&received);
+            _ui_sms_queue(&received, status.smsRxGeneration);
 #ifdef CONFIG_PARROT
             gateway_received(&received, (uint32_t)getTick());
 #endif
@@ -8647,11 +8659,22 @@ void ui_flushSmsHistory(void)
     for (size_t i = 0; i < SMS_PENDING; i++) {
         if (pendingSms[i] == NULL)
             continue;
+        struct sms_history_entry *entry = &pendingSms[i]->entry;
+        bool shown = true;
+        bool stored = false;
 #ifdef CONFIG_MSG_CRYPT
-        msgCrypt_open(pendingSms[i]);
+        shown = msgCrypt_open(entry);
 #endif
-        if (sms_history_default_append(pendingSms[i]) == 0)
-            _ui_msgStored(pendingSms[i]);
+        if (shown)
+            stored = (sms_history_default_append(entry) == 0);
+        if (stored)
+            _ui_msgStored(entry);
+#ifdef CONFIG_MSG_CRYPT
+        // The mode acknowledges it, unless it is an old copy or got lost
+        if ((stored || !shown) && (pendingSms[i]->generation != 0U)
+            && ((entry->flags & SMS_HISTORY_REPLAYED) == 0U))
+            state.smsTaken = pendingSms[i]->generation;
+#endif
         free(pendingSms[i]);
         pendingSms[i] = NULL;
     }
