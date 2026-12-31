@@ -80,6 +80,17 @@ uint32_t bcdToBin(uint32_t bcd);
 void stripTrailingZeroes(char *str);
 
 /**
+ * Convert a decimal number, "-12.5e-3", to the nearest double, as strtod()
+ * does but without linking its arbitrary precision: exact up to 15 digits
+ * and powers of ten up to 22. No hexadecimal, infinity or NaN.
+ *
+ * @param text: spaces, a sign, digits with a point, an exponent.
+ * @param end: set after the number; to text when it holds none.
+ * @return the number, 0 without one.
+ */
+double utils_parseDecimal(const char *text, const char **end);
+
+/**
  * Get the S-level corresponding to a given RSSI value in dBm.
  *
  * @param rssi: RSSI in dBm

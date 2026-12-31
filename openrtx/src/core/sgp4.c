@@ -9,8 +9,8 @@
 #include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
+#include "core/utils.h"
 
 /*
  * The equations of Spacetrack Report No. 3, section 6, in its order. Lengths
@@ -88,11 +88,11 @@ static bool field(const char *line, const size_t first, const size_t last,
 {
     char text[FIELD_MAX];
     const size_t len = last - first + 1;
-    char *end;
+    const char *end;
 
     memcpy(text, line + first - 1, len);
     text[len] = '\0';
-    *value = strtod(text, &end);
+    *value = utils_parseDecimal(text, &end);
     if (end == text)
         return false;
 
@@ -107,11 +107,11 @@ static bool exponentField(const char *line, const size_t first, double *value)
 {
     char text[FIELD_MAX];
     const char *in = line + first - 1;
-    char *end;
+    const char *end;
 
     snprintf(text, sizeof(text), "%c.%.5se%.2s", (in[0] == '-') ? '-' : '+',
              in + 1, in + 6);
-    *value = strtod(text, &end);
+    *value = utils_parseDecimal(text, &end);
     return *end == '\0';
 }
 

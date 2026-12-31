@@ -2291,6 +2291,10 @@ w25qx_security_test = executable('w25qx_security_test',
                                                             'platform/drivers/NVM/W25Qx.c'],
                                  kwargs  : unit_test_opts)
 
+parse_decimal_test = executable('parse_decimal_test',
+                                sources : unit_test_src + ['tests/unit/parse_decimal.cpp'],
+                                kwargs  : unit_test_opts)
+
 satellites_test = executable('satellites_test',
                              sources : unit_test_src + ['tests/unit/satellites.cpp'],
                              kwargs  : unit_test_opts)
@@ -3297,6 +3301,7 @@ test('File Transfer Session Test', xfer_test)
 test('Zone Share Test', zone_share_test)
 test('OOK Presets Test', ook_presets_test)
 test('Waypoints Test', waypoints_test)
+test('Decimal Number Test', parse_decimal_test)
 test('Satellites Test', satellites_test)
 test('Radar Test', radar_test)
 test('Sun and Locator Test', sun_locator_test)
