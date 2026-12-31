@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 336 settings in use.
+There are 337 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -167,6 +167,7 @@ Only in the `_mod` builds, for modified radios.
 | TX without PTT | `tx_own` | radio | 0 = Main screen<br>1 = Any screen<br>2 = Also when dark | 0 = Main screen | Where the radio may send what no PTT started: messages, answers, beacons, files, scripts. Any screen: also in menus and with locked keys. Also when dark: it then TRANSMITS IN THE DARK too, whatever Stay on, TX is set to. Each of them still has to be on. |
 | Low pwr trim | `tx_low_trim` | radio | -8 to 8 | 0 | Power-control steps added to the 25, 10, 5 and 1 mW levels, which are estimates: raise it if they measure low, lower it if high. |
 | Frequency trim | `freq_trim` | radio | -100 to 100 | 0 | Correction of the frequency of the radio, receiving and transmitting: raise it if the radio is low. A step is 43 Hz at 433 MHz. |
+| Mic compressor | `mic_comp` | radio | 0 = Off<br>1 = Light<br>2 = Medium<br>3 = Strong | 0 = Off | Raise a quiet voice and lower a loud one before it is sent, in FM, M17, DMR and Fusion. Noise in the pauses is not raised. |
 
 ## Settings > Selcall
 

@@ -8,6 +8,7 @@
 #include "core/channel_digits.h"
 #include "core/dmr_roam.h"
 #include "core/voice_level.h"
+#include "core/mic_comp.h"
 #include "core/msg_delivery.h"
 #include "core/dmr_call.h"
 #include "core/usb_sound.h"
@@ -365,4 +366,5 @@ const settings_t default_settings =
     .netWrite = NET_WRITE_PASSWORD,     // Chat and board: no guests
     .netAirWrite = NET_WRITE_OFF,       // By radio nobody writes
 #endif
+    .micComp = MIC_COMP_OFF,            // The voice as it is spoken
 };

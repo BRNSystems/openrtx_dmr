@@ -505,6 +505,8 @@ typedef struct
             netAirWrite    : 2,          // enum netWrite, by radio
             _reservedNw1   : 4;
 #endif
+    uint8_t micComp        : 2,          // enum micCompMode, core/mic_comp.h
+            _reservedLf1   : 6;
 }
 __attribute__((packed)) settings_t;
 

@@ -698,6 +698,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/rec_queue.c',
              'openrtx/src/core/audio_loop.c',
              'openrtx/src/core/mic_vox.c',
+             'openrtx/src/core/mic_comp.c',
              'openrtx/src/core/audio_rate.cpp',
              'openrtx/src/core/usb_sound.c',
              'openrtx/src/core/usb_sound_play.c',
@@ -969,6 +970,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/rec_queue.c',
                'openrtx/src/core/audio_loop.c',
                'openrtx/src/core/mic_vox.c',
+               'openrtx/src/core/mic_comp.c',
                'openrtx/src/core/audio_rate.cpp',
                'openrtx/src/core/usb_sound.c',
                'openrtx/src/core/usb_sound_play.c',
@@ -2069,6 +2071,10 @@ aprs_digi_test = executable('aprs_digi_test',
                             sources : unit_test_src + ['tests/unit/aprs_digi.cpp'],
                             kwargs  : unit_test_opts)
 
+mic_comp_test = executable('mic_comp_test',
+                           sources : unit_test_src + ['tests/unit/mic_comp.cpp'],
+                           kwargs  : unit_test_opts)
+
 voice_level_test = executable('voice_level_test',
                               sources : unit_test_src + ['tests/unit/voice_level.cpp'],
                               kwargs  : unit_test_opts)
@@ -3075,6 +3081,7 @@ test('APRS automatic frames Test', aprs_auto_test)
 test('APRS Beacon Times and Text Test', aprs_beacon_test)
 test('APRS Away From the Channel Test', aprs_away_test)
 test('DMR voice level',      voice_level_test)
+test('Microphone compressor', mic_comp_test)
 test('DMR roaming',          dmr_roam_test)
 test('Message delivery',     msg_delivery_test)
 test('AX.25 AFSK modulator Test', ax25_modulator_test)

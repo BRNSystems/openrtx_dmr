@@ -228,6 +228,7 @@ extern const struct Adc adc1;
  */
 #define CONFIG_FM_TX_MCU
 #define CONFIG_MIC_VOX /* Speech keys FM, core/mic_vox.h */
+#define CONFIG_MIC_COMP /* Voice compressor, core/mic_comp.h */
 #define CONFIG_DTMF_KEYS      /* DTMF typed in FM TX, core/dtmf_keys.h */
 #define CONFIG_FM_ADMIT       /* PTT refused on a busy FM channel */
 #define CONFIG_BATTERY_WARN   /* Beeps when the battery runs low */

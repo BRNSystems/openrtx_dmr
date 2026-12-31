@@ -1649,6 +1649,11 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "As Writing of USB Network, for stations that open the web "
           "page by radio. Each page they open is transmitted.",
           "Nobody|Password|Everyone"),
+    [SETTING_MIC_COMP] =
+        H(T "Mic compressor",
+          "Raise a quiet voice and lower a loud one before it is sent, in FM, "
+          "M17, DMR and Fusion. Noise in the pauses is not raised.",
+          "Off|Light|Medium|Strong"),
     [SETTING_NET_SHELL] =
         H(NW "Command line",
           "Take commands as text from the network, on port 23. It needs the "
