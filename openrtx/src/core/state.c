@@ -474,7 +474,7 @@ uint8_t state_volume(const uint8_t knob, const uint8_t previous)
 bool state_txAllowed(void)
 {
     if (state.channel.rx_only || state.txDisable || state.uiTxDisable
-        || converter_txBlocked(&state.settings))
+        || state_listenOnly() || converter_txBlocked(&state.settings))
         return false;
 
     return !state.standby || (state.settings.standbyTx == STANDBY_TX_ALL);
