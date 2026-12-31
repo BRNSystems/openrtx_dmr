@@ -26,6 +26,7 @@
 #include "core/rx_filter.h"
 #include "core/dtmf_keys.h"
 #include "core/converter.h"
+#include "core/channel_digits.h"
 #include "core/freq_trim.h"
 #include "core/fm_rxid.h"
 #include "core/mdc_tx.h"
@@ -515,6 +516,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_NET_AIR_ID] = UNUM("net_air_id", DMR_ID_MAX),
     [SETTING_TX_IN_MENUS] = FLAG("tx_in_menus"),
     [SETTING_TX_OWN] = NUM("tx_own", 0, TX_OWN_NUM - 1),
+    [SETTING_CHANNEL_DIGITS] = NUM("channel_digits", 0, CHANNEL_DIGITS_NUM - 1),
 };
 // clang-format on
 
@@ -1074,6 +1076,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->txInMenus;
         case SETTING_TX_OWN:
             return s->txOwn;
+        case SETTING_CHANNEL_DIGITS:
+            return s->channelDigits;
         case SETTING_GPS_FIXED_LAT:
             return s->gpsFixedLat;
         case SETTING_GPS_FIXED_LON:
@@ -1853,6 +1857,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_TX_OWN:
             s->txOwn = v;
+            break;
+        case SETTING_CHANNEL_DIGITS:
+            s->channelDigits = v;
             break;
         case SETTING_GPS_FIXED_LAT:
             s->gpsFixedLat = v;

@@ -478,7 +478,8 @@ typedef struct
 #endif
     uint8_t txInMenus      : 1,          // The PTT works off the main screens
             txOwn          : 2,          // enum txOwn, what needs no PTT
-            _reservedTx1   : 5;
+            channelDigits  : 3,          // enum channelDigitsMode
+            _reservedTx1   : 2;
 }
 __attribute__((packed)) settings_t;
 

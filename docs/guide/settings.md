@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 307 settings in use.
+There are 308 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -94,6 +94,7 @@ There are 307 settings in use.
 | Phonetic | `vp_phonetic` | ui | 0 = Off<br>1 = On | 0 = Off | Spell letters phonetically (Alfa, Bravo). |
 | Battery beep | `battery_warn` | ui | 0 = Off<br>1 = On | 0 = Off | Two low beeps when the battery reaches 20, 10 and 5 %. |
 | F1 short | `key_f1` | ui | 0 = Default<br>1 = None<br>2 = Scan<br>3 = A/B<br>4 = Dual watch<br>5 = Scope<br>6 = Recorder<br>7 = TX power<br>8 = Mode<br>9 = Bandwidth<br>10 = Key lock<br>11 = Macro menu<br>12 = Voice<br>13 = Call alert<br>14 = Radio check<br>15 = Emergency<br>16 = Summary<br>17 = Sql up<br>18 = Sql down<br>19 = Next step<br>20 = APRS emergency<br>21 = DMR listen all | 0 = Default | What a short press of the side button F1 does on the main screens. Default opens Messages, or replays the last voice prompt when voice is on. When F1 long is not Default, the short action runs on release. |
+| Channel digits | `channel_digits` | radio | 0 = 2 s<br>1 = 1 s<br>2 = 4 s<br>3 = Enter<br>4 = Off | 0 = 2 s | Digits on the memory screen type the number of a channel: how long after the last one the radio goes there. Enter goes at once. |
 | Volume lock | `volume_lock` | radio | 0 to 255 | 0 | On keeps the volume the knob had then; turning the knob changes nothing until it is Off again. volume_lock is the level, 1-255, 0 for the knob. |
 | F1 long | `key_f1_long` | ui | as `key_f1` | 0 = Default | What a long press of the side button F1 does on the main screens. Default opens Messages; Summary speaks what is set on the channel. |
 

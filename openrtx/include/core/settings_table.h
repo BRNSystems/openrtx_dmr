@@ -420,6 +420,7 @@ enum settingId {
     SETTING_NET_AIR_ID,
     SETTING_TX_IN_MENUS,
     SETTING_TX_OWN,
+    SETTING_CHANNEL_DIGITS,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

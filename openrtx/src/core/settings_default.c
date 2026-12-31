@@ -5,6 +5,7 @@
  */
 
 #include "core/morse_trainer.h"
+#include "core/channel_digits.h"
 #include "core/dmr_roam.h"
 #include "core/voice_level.h"
 #include "core/msg_delivery.h"
@@ -341,4 +342,5 @@ const settings_t default_settings =
     .scheduleTune = 0,                  // The radio stays where it is
     .txInMenus = 0,                     // The PTT works on the main screens
     .txOwn = TX_OWN_MAIN,               // And so does all else that sends
+    .channelDigits = CHANNEL_DIGITS_2S, // Digits go to a channel, after 2 s
 };

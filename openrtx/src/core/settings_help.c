@@ -874,6 +874,11 @@ static const struct settingHelp help[SETTING_COUNT] = {
                          "When F1 long is not Default, the "
                          "short action runs on release.",
                          KEY_ACTION_NAMES),
+    [SETTING_CHANNEL_DIGITS] =
+        H(AC "Channel digits",
+          "Digits on the memory screen type the number of a channel: how long "
+          "after the last one the radio goes there. Enter goes at once.",
+          "2 s|1 s|4 s|Enter|Off"),
     [SETTING_VOLUME_LOCK] = H(AC "Volume lock",
                               "On keeps the volume the knob had then; "
                               "turning the knob changes nothing until "

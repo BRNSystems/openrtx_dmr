@@ -670,6 +670,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/codeplug_csv.c',
              'openrtx/src/core/cps_edit.c',
              'openrtx/src/core/channel_save.c',
+             'openrtx/src/core/channel_digits.c',
              'openrtx/src/core/scan_list.c',
              'openrtx/src/core/settings_help.c',
              'openrtx/src/core/channel_text.c',
@@ -922,6 +923,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/codeplug_csv.c',
                'openrtx/src/core/cps_edit.c',
                'openrtx/src/core/channel_save.c',
+               'openrtx/src/core/channel_digits.c',
                'openrtx/src/core/scan_list.c',
                'openrtx/src/core/settings_help.c',
                'openrtx/src/core/channel_text.c',
@@ -2254,6 +2256,10 @@ channel_save_test = executable('channel_save_test',
                                sources : unit_test_src + ['tests/unit/channel_save.cpp'],
                                kwargs  : unit_test_opts)
 
+channel_digits_test = executable('channel_digits_test',
+                                 sources : unit_test_src + ['tests/unit/channel_digits.cpp'],
+                                 kwargs  : unit_test_opts)
+
 config_file_test = executable('config_file_test',
                               sources : unit_test_src + ['tests/unit/config_file.cpp'],
                               kwargs  : unit_test_opts + {'link_args' : linux_l_args + ['-Wl,--wrap=configFile_load']})
@@ -3100,6 +3106,7 @@ test('SSTV Image Test', sstv_image_test)
 test('POCSAG RX Test', pocsag_rx_test)
 test('Codeplug Edit Test', cps_edit_test)
 test('Channel Save Test', channel_save_test)
+test('Channel Digits Test', channel_digits_test)
 test('SMS Inbox File Test', sms_file_test, timeout : 120) # ~25 s, a full ring
 test('User Database Test', userdb_test)
 test('M17 Address Test', m17_address_test)
