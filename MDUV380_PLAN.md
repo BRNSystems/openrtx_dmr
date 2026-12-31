@@ -246,7 +246,7 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
           the air); a stored DTMF sequence is a quick text of the messenger
     - [x] B channel-tools: VFO to new channel, channel by number, find by name,
           contact with its own timeslot, actions on a caller in Last heard
-    - [x] C aprs-beacons (not tried on the radio): own symbol, comment, course and speed, smart
+    - [x] C aprs-beacons (beacon by time from FM is OK on the air): own symbol, comment, course and speed, smart
           beaconing and decay, beacon on its own frequency from any mode
     - [x] D upstream fixes since our base (118 commits, branch upstream-fixes):
           display transfer race, flash bus access, MDx VHF calibration
@@ -261,36 +261,39 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     - [ ] F reports (being built with G): radio check report per over (length, average, peak), stations
           that went quiet in net control, "Full watch" of more than two channels
     - [ ] G settings profiles on the radio, digit shortcuts, zone by position
-    - [ ] H receivers (branch more-receivers, being built): marine DSC and ATIS, 406 MHz beacons, M10/M20 sondes,
-          FLEX (each after a measurement with the SDR)
+    - [x] H more-receivers: marine DSC and ATIS, 406 MHz beacons, DFM sondes,
+          FLEX, all OK on the air at 433.5 MHz from our generator. Left
+          out: M10/M20 and iMet sondes (no public document). To check: the
+          codes of FLEX come from a public article, not from the maker
     - [ ] I TX audio (being built with J and M): microphone compressor; CTCSS phase reversal tail
     - [ ] J lone worker timer (off by default), APRS iGate on the PC
     - [ ] K large: MMDVM hotspot over USB, single frequency DMR repeater, "ALL"
           mode, NXDN. After everything else
-    - [x] R web-pages (not tried on the radio) (user, 2026-12-31): the radio's web pages with everything
+    - [x] R web-pages (OK on the radio) (user, 2026-12-31): the radio's web pages with everything
           useful and interesting; a chat room in the browser for as many people
           as want, with who is there; a board that everyone can write to
     From the survey of TA8BMO and niche firmwares (2026-12-31):
-    - [x] S digital-modes (merged, not tried on the air): NXDN 4800 and 9600 (voice with the AMBE+2 already in
+    - [x] S digital-modes (NXDN, D-STAR both ways, P25 IDs OK on the air): NXDN 4800 and 9600 (voice with the AMBE+2 already in
           the tree), D-STAR header and slow data; then dPMR, YSF texts, P25
           identification. Voice of D-STAR and P25 needs one more decoder file
           each: the user agreed to the import on 2026-12-31
     - [ ] T packet at 4800 baud with IL2P; offline map; frequency counter and
           scope of the audio; receive-only lock; Doppler for SSTV; bearing by
           ear; cap on automatic answers; POCSAG copies combined; browser editor
-    - [ ] U every digital mode tried on VHF, both ways (user, 2026-12-31), at
+    - [x] U every digital mode tried on VHF, both ways (user, 2026-12-31), at
           169.4375 MHz, 1 mW, after listening. Found: CW, APRS, POCSAG, RTTY,
           DTMF, Hell went out 6 kHz low (fixed). OK both ways: FM, DTMF,
           5-tone, MDC1200, DMR voice, M17, APRS, POCSAG, RTTY, CW audio, YSF
-          (own radio both ends). Open: SSTV, CW by carrier received, SAME,
-          Hell read back, DMR text received
+          (own radio both ends), SSTV, SAME, Hell sent, DMR text (received
+          54 of 64 on VHF, 47 of 48 on UHF: weaker on VHF, reason open)
     - [x] V the PC app (scripts/companion) with all functions of the radio (not
           tried with the radio)
     - [ ] X P25 voice: the order of its 144 bits is in no free document we
           found (TIA-102.BAAA); dPMR, YSF texts
     - [ ] Y **DMR and Fusion voice sent by the radio was scrambled wrongly** in
-          nearly every frame, fixed in 1f855da0: check on the air
-    - [x] W demo files and a demo for every feature (docs/guide/demo.md); to be
+          nearly every frame, fixed in 1f855da0. DMR measured: 2.5 wrong bits
+          a frame before, 0 in 126 frames now. Open: Fusion
+    - [x] W demo files and a demo for every feature (docs/guide/demo.md),
           installed on the radio
     From the audit of the old plans (2026-12-31):
     - [ ] L safety: done in upstream-fixes: no settings reload or sync while

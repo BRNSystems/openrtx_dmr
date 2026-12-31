@@ -15,11 +15,11 @@ For the MD-UV380 and MD-UV390, state of 2026-12-31.
 **Nearly everything that was planned is built. Much of it has not been tried on
 the air.**
 
-- **Built and tried on the air**: the voice modes FM, DMR, M17 and System
-  Fusion, and the common data modes. Always at a short distance and with the
+- **Built and tried on the air**: the voice modes FM, DMR, M17, System Fusion,
+  NXDN and D-STAR, and the common data modes. Always at a short distance and with the
   lowest power, against a software radio or a pager with an own firmware.
 - **Built, but not tried on the air**: DMR over a repeater, most extras of DMR
-  and M17, APRS beacons and acknowledgements, file transfer, mesh, games between radios.
+  and M17, APRS acknowledgements, file transfer, mesh, games between radios.
   They passed the automatic tests. Some of them may not work.
 - **Does not work yet**: a whole web page by radio, see
   [Limits](limits.md#what-does-not-work-yet).
@@ -59,7 +59,7 @@ More in [Voice modes](voice-modes.md#fm).
 | Roger beep | five patterns at the end of an over | Settings > FM > Roger beep | **On the air**: SDR, High-low only |
 | 1750 Hz tone burst | opens older repeaters | PTT + `#` | **Tests only** |
 | DTMF text | sends digits as tones | Messages > New Message, `rtxctl dtmf` | **On the air**: SDR read all 16 |
-| 5-tone call | sends the ID of another station | Messages > New Message, `rtxctl selcall` | **Tests only** |
+| 5-tone call | sends the ID of another station | Messages > New Message, `rtxctl selcall` | **On the air**: read by the SDR |
 | DTMF reception | shows the digits received | Settings > Selcall > Show DTMF | **On the air**: SDR |
 | Code squelch | silent until called by the own 5-tone ID or a DTMF code | Settings > Selcall > Code squelch | **On the air**: SDR, DTMF code; 5-tone in tests only |
 | DTMF keys | digits typed while transmitting | PTT + digits, Settings > FM > DTMF keys | **Tests only** |
@@ -135,8 +135,8 @@ More in [Voice modes](voice-modes.md#nxdn).
 
 | Feature | What it does | Where | State |
 |---|---|---|---|
-| Hearing voice | 4800 and 9600 bit/s, with who calls whom | MONI + 5 (NXDN) | **Tests only** |
-| Sending voice | with your own ID, to a group or one radio | PTT, Settings > NXDN | **Tests only** |
+| Hearing voice | 4800 and 9600 bit/s, with who calls whom | MONI + 5 (NXDN) | **On the air**: signals of our own test program |
+| Sending voice | with your own ID, to a group or one radio | PTT, Settings > NXDN | **On the air**: 4800 bit/s, read by our own test program |
 | Access number RAN | hear one or all, send one | Settings > NXDN, or the channel | **Tests only** |
 | Encrypted calls | are named, not played | main screen | **Tests only** |
 
@@ -146,9 +146,9 @@ More in [Voice modes](voice-modes.md#d-star).
 
 | Feature | What it does | Where | State |
 |---|---|---|---|
-| Hearing voice | with callsigns, repeater and message | MONI + 5 (DSTAR) | **Tests only** |
+| Hearing voice | with callsigns, repeater and message | MONI + 5 (DSTAR) | **On the air**: a signal of our own test program |
 | Positions | of others, among the APRS stations | APRS Stations | **Tests only** |
-| Sending voice | direct or by a repeater, with a message | Settings > D-STAR > Transmit, off as delivered | **Tests only** |
+| Sending voice | direct or by a repeater, with a message | Settings > D-STAR > Transmit, off as delivered | **On the air**: direct, read by our own test program |
 
 ## P25 (mod)
 
@@ -156,7 +156,7 @@ More in [Voice modes](voice-modes.md#p25).
 
 | Feature | What it does | Where | State |
 |---|---|---|---|
-| Who calls | IDs, talkgroup, NAC, emergency, encryption; no voice | MONI + 5 (P25) | **Tests only** |
+| Who calls | IDs, talkgroup, NAC, emergency, encryption; no voice | MONI + 5 (P25) | **On the air**: a signal of our own test program |
 
 ## APRS and packet
 
@@ -169,7 +169,7 @@ More in [Data modes](data-modes.md#aprs).
 | Station list | distance and direction, Mic-E, telemetry | Menu > APRS | **Tests only** |
 | Error correction | FX.25 and IL2P | Settings > APRS > Error correction | **On the air**: read on a PC, one of each from the pager |
 | Beacons | by time, distance, speed and at turns, rarer standing still | Settings > APRS > Beacons | **Tests only** |
-| Beacons from other modes | on an APRS frequency of its own, for a moment | Settings > APRS > Beacons > Frequency | **Tests only** |
+| Beacons from other modes | on an APRS frequency of its own, for a moment | Settings > APRS > Beacons > Frequency | **On the air**: from FM, every minute, read on a PC |
 | What a position holds | own symbol, comment, SSID, course, speed, altitude | Settings > APRS > Beacons, SSID | **Tests only** |
 | Acknowledge | answers messages | Settings > APRS > Acknowledge | **Tests only** |
 | Digipeater | relays others | Settings > APRS > Digipeater | **Tests only** |
@@ -182,12 +182,12 @@ More in [Data modes](data-modes.md) and [Messages](messages.md).
 | Feature | What it does | Where | State |
 |---|---|---|---|
 | POCSAG | sends and receives pages, 512 to 2400 baud | mode POCSAG, `rtxctl pocsag` | **On the air**: SDR both ways, pager to radio |
-| FLEX pagers (mod) | receives pages, 1600 to 6400 bit/s | mode POCSAG, Settings > POCSAG > Pagers | **Tests only** |
+| FLEX pagers (mod) | receives pages, 1600 to 6400 bit/s | mode POCSAG, Settings > POCSAG > Pagers | **On the air**: all four speeds, from our own test program only |
 | Pager list, saved pages | names, filter, a file of the pages | Settings > POCSAG | **Tests only** |
 | RTTY | texts, 45.45 baud over FM | mode RTTY, `rtxctl rtty` | **On the air**: SDR and pager, both ways |
 | CW, sending | texts as Morse | Messages > New Message, `rtxctl cw` | **On the air**: SDR and pager read it |
 | CW, receiving | shows Morse sent as a tone over FM, follows speed and pitch | mode CW, Keying Mode on audio | **On the air**: SDR, a sentence at 25 words a minute |
-| Hell | texts as a picture, sending only | Messages > New Message, `rtxctl hell` | **Tests only** |
+| Hell | texts as a picture, sending only | Messages > New Message, `rtxctl hell` | **On the air**: SDR read it |
 
 ## SSTV and pictures
 
@@ -198,7 +198,7 @@ More in [Data modes](data-modes.md#sstv).
 | Send, Robot 36 | a stored picture, the screen or a test card | Messages > SSTV, `rtxctl sstv-send` | **On the air**: SDR, whole picture |
 | Send, Martin M1 and M2, Scottie S1 and S2, Robot 72, Wraase SC2-180, PD50, PD90, PD120 | the same | Messages > SSTV > SSTV TX | **On the air**: SDR, whole pictures |
 | Send, PD160, PD180, PD240, PD290 | the same | Messages > SSTV > SSTV TX | **Tests only** |
-| Receive | 14 modes, shown as they come | mode SSTV | **On the air**: SDR, Robot 36 only |
+| Receive | 14 modes, shown as they come | mode SSTV | **On the air**: SDR; nine modes whole, the five longest for 95 s |
 | Save pictures | as BMP files | Messages > SSTV > SSTV Save | **On the radio** |
 | Picture of the screen | as a file, or to the PC | MONI + F1, `rtxctl screenshot` | **On the radio** |
 
@@ -212,9 +212,9 @@ More in [Data modes](data-modes.md#ook-remotes).
 | Receive remotes (mod) | codes of simple remotes | mode OOK, `rtxctl ook list` | **On the air**: EV1527 from the SDR, no real remote |
 | Receive sensors (mod) | temperature sensors of eight kinds | mode OOK, `rtxctl ook list` | **Tests only** |
 | Record a signal (mod) | samples or times, to a file on the PC | `rtxctl ook capture`, `ook times` | **Tests only** |
-| 406 MHz distress beacons (mod) | who, position, test or not, as a message | mode SONDE | **Tests only** |
-| Weather balloons (mod) | RS41 and DFM: position, height, speed | mode SONDE, `rtxctl sonde` | **Tests only** |
-| Ships: DSC and ATIS | calls, distress, position as a message; ATIS as the caller | Settings > Selcall > Ships | **Tests only** |
+| 406 MHz distress beacons (mod) | who, position, test or not, as a message | mode SONDE | **On the air**: test beacons at 433.5 MHz |
+| Weather balloons (mod) | RS41 and DFM: position, height, speed | mode SONDE, `rtxctl sonde` | **On the air**: RS41 and DFM from the SDR, no real balloon |
+| Ships: DSC and ATIS | calls, distress, position as a message; ATIS as the caller | Settings > Selcall > Ships | **On the air**: test calls at 433.5 MHz |
 | Weather warnings (USA) | SAME data in FM as a message | Settings > Selcall > Warnings | **On the air**: a test alert from the SDR |
 
 ## Scanning and scope
@@ -240,8 +240,8 @@ More in [Networking](networking.md).
 |---|---|---|---|
 | USB Network | a network card for the PC | Menu > USB Network | **On the radio**: Linux only |
 | Web page | channel, signal, files, message board, forms | USB Network > Services | **On the radio** |
-| Chat and board for guests | any number of people write in the browser, no password if you allow it | USB Network > Web pages, Writing | **Tests only** |
-| Pages of what was heard | APRS, pager, sensors, balloons, warnings, signal, satellites, pictures, games | USB Network > Web pages | **Tests only** |
+| Chat and board for guests | any number of people write in the browser, no password if you allow it | USB Network > Web pages, Writing | **On the radio**: eight people at once |
+| Pages of what was heard | APRS, pager, sensors, balloons, warnings, signal, satellites, pictures, games | USB Network > Web pages | **On the radio** |
 | Pages by scripts | own pages in `/www` | USB Network > Web pages | **Tests only** |
 | Test services | echo, time, SNTP and others | USB Network > Services: Page, test | **On the radio** |
 | Command line, chat room | Telnet to the radio | USB Network > Command line, Group messages | **On the radio** |
@@ -268,7 +268,7 @@ More in [Scripts](scripts.md) and [More tools](more-tools.md).
 |---|---|---|---|
 | Scripts on the radio | react to messages, signals, times | Tools > Scripts, `rtxctl script` | **On the radio** |
 | Start at power-on | without a PC | Tools > Scripts > Settings | **On the radio** |
-| [Demo](demo.md) | scripts, web pages and samples for the flash | `rtxctl demo-install` | **Tests only** |
+| [Demo](demo.md) | scripts, web pages and samples for the flash | `rtxctl demo-install` | **On the radio** |
 | Scripts that transmit | with limits of time and band | Tools > Scripts > Settings > May transmit | **On the air**: SDR, FM, cut off at the limit |
 | Command files | commands run by the PC | `rtxctl run` | **Tests only** |
 | Schedules | alarm, tunes to a net, only listens | More tools > Schedules | **On the radio** |

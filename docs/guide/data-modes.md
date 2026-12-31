@@ -16,13 +16,13 @@ the last message instead.
 |---|---|---|---|
 | APRS | messages, position, relay | stations, messages | both ways |
 | RTTY | texts | texts | both ways |
-| POCSAG | pages | pages, FLEX too | both ways, not FLEX |
+| POCSAG | pages | pages, FLEX too | both ways, FLEX received |
 | CW | text | text, sent as a tone | both ways |
-| Hell | text | - | not tried |
+| Hell | text | - | sent |
 | DTMF | digits | - | sent |
-| SSTV | pictures | pictures | both ways, in Robot 36 |
+| SSTV | pictures | pictures | both ways |
 | OOK | remote control codes | remotes, sensors | received an EV1527 code, from a software radio |
-| SONDE | - | weather balloons | not tried |
+| SONDE | - | weather balloons, 406 MHz beacons | received, from a software radio |
 
 Receiving was tried on one modified radio. Unmodified radios use another path
 inside the radio that has not been tried.

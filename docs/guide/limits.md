@@ -26,13 +26,20 @@ A list of every feature with its state is in [All features](features.md).
 | M17 voice, texts, also encrypted ones | yes | yes |
 | M17 pings and data, with a pager | yes | yes |
 | System Fusion voice | yes | yes |
-| NXDN, D-STAR, P25 | not tried | not tried |
+| NXDN, D-STAR | yes | yes |
+| P25, who calls | not built | yes |
 | APRS, RTTY, POCSAG | yes | yes |
 | APRS with error correction | yes | yes, one packet of each kind |
 | CW | yes | yes, 25 words a minute |
 | DTMF, all 16 digits | yes | some of them |
-| SSTV, Robot 36 | yes | yes |
-| SSTV, Martin, Scottie, Robot 72, SC2-180, PD50, PD90, PD120 | yes | not tried |
+| SSTV, Robot, Martin, Scottie, PD50, PD90, PD120 | yes | yes |
+| SSTV, SC2-180 | yes | the first 95 s |
+| SSTV, PD160, PD180, PD240, PD290 | not tried | the first 95 s |
+| Hell | yes | not built |
+| 5-tone calls | yes | yes |
+| APRS beacons while in FM | yes | |
+| FLEX, weather balloons, 406 MHz beacons, DSC, ATIS | | yes |
+| Weather warnings (SAME), a test alert | | yes |
 | OOK remotes | not tried | an EV1527 code, not from a real remote |
 | Answers to confirmed DMR data, also in the dark | yes | yes |
 | Status by radio in M17, asked by a pager: *Status* | yes | yes |
@@ -41,6 +48,18 @@ A list of every feature with its state is in [All features](features.md).
 | PTT in menus, TX without PTT: Any screen, in M17 | yes | |
 | A script that transmits, ended at its time limit, FM | yes | |
 | Battery save, calls in four modes | | yes |
+
+NXDN, D-STAR, P25, FLEX, balloons, beacons and ships were tried against our own
+test programs only, written from the same documents. A misread document would not
+show. No radio or transmitter of another maker was heard.
+
+**VHF** was tried at 169.4375 MHz with FM, CTCSS, DMR, M17, System Fusion, APRS,
+POCSAG, RTTY, CW, DTMF, 5-tone, MDC1200, SAME, SSTV and Hell. DMR texts were
+received there in 54 of 64 tries, on UHF in 47 of 48.
+
+**DMR and System Fusion voice** sent before the evening of 2026-12-31 was damaged
+by a wrong table in the voice encoder. DMR was measured again: no wrong bit in 126
+frames. System Fusion was not measured again.
 
 M17 and System Fusion voice was sent with the PTT of the PC, which sends silence.
 The microphone in these modes was not tried.

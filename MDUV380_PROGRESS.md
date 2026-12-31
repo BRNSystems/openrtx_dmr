@@ -12,7 +12,18 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
-- **Newest (22:15 on 2026-12-31): six branches merged** (fm-codes, fm-call,
+- **Newest (23:35 on 2026-12-31): `mduv3x0p` with digital-modes, settings-save,
+  companion-update, fixed-position, demo-files, more-receivers**, flashed;
+  nothing pushed.
+  - The voice encoder of DMR and Fusion had a wrong table: fixed, DMR measured.
+  - On the air OK: NXDN, D-STAR both ways, P25 IDs, FLEX, DSC, ATIS, 406 MHz
+    test beacons, RS41, DFM, SAME, APRS beacon from FM, VHF in all modes.
+  - The own RIC of the radio is 8: pages to another RIC are dropped, as set. Set
+    `pocsag_own_ric=0` for tests with 1234.
+  - Being built: comfort (E), reports-profiles (F, G), leftovers (I, J, M).
+  - Next: Fusion voice, settings save with a PTT, channel tools, the PC app with
+    the radio, then the older list of MDUV380_TESTS.md.
+- **Before (22:15 on 2026-12-31): six branches merged** (fm-codes, fm-call,
   upstream-fixes, aprs-beacons, channel-tools, web-pages); nothing pushed.
   - VHF tests at 169.4375 MHz, 1 mW: most tone modes were sent 6 kHz low on VHF,
     fixed and measured (within 0.4 kHz); 5-tone ID starts 200 ms after the

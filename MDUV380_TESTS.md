@@ -235,7 +235,23 @@ transmit there), receive on "TX/RX"; carrier offset
   the PC's PTT, which sends silence).
 - [ ] Repeater DMR, private call and answer, tones, SSTV, Hell text, files.
 
+### New modes and receivers, 2026-12-31, 433.5 MHz
+
+Signals of scripts/dv_test.py and scripts/gen_signals.py, 1 mW from the radio.
+- [x] DMR voice sent: first and second word of 126 speech frames without a wrong
+  bit (before the fix of the encoder 2.5 wrong bits in the second).
+- [x] NXDN 4800 sent; 4800 and 9600 received. D-STAR sent and received, with
+  callsigns and text. P25: ID, talkgroup, NAC.
+- [x] FLEX 1600, 3200 (2 and 4 levels), 6400; DSC distress and test; ATIS; 406 MHz
+  beacon and self-test; DFM; RS41.
+- [x] SAME, "All" shows the weekly test, "Warnings" leaves it out as meant.
+- [x] VHF, 169.4375 MHz: SAME, SSTV both ways, Hell sent, DMR text received.
+- [ ] Fusion voice after the fix; DMR, NXDN, D-STAR with a radio of another maker,
+  and by ear.
+
 ### Settings saved in the background (branch settings-save)
+
+- [x] FM, a change and 2 s later a PTT of 2 s: logged as 1.9 s, three of three.
 
 - [ ] `rtxctl config set contrast=...`, 2 s later `rtxctl ptt 2`: the over is
   2 s long at the SDR, not 1.3 s; keys and screen go on meanwhile.
