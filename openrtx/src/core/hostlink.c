@@ -181,7 +181,7 @@ static long long lastC6000Poll;
  */
 static ssize_t portWrite(const void *buf, const size_t len)
 {
-#ifdef CONFIG_USB_NET
+#if defined(CONFIG_USB_NET) || defined(CONFIG_NET_SERVICES)
     if (netbridge_active())
         return netbridge_write(buf, len);
 #endif
@@ -190,7 +190,7 @@ static ssize_t portWrite(const void *buf, const size_t len)
 
 static ssize_t portRead(void *buf, const size_t len)
 {
-#ifdef CONFIG_USB_NET
+#if defined(CONFIG_USB_NET) || defined(CONFIG_NET_SERVICES)
     if (netbridge_active())
         return netbridge_read(buf, len);
 #endif
@@ -1839,7 +1839,7 @@ static void handleKissFrame(const size_t len)
 static int refusedOnNetwork(const uint8_t cmd, const uint8_t *arg,
                             const size_t len)
 {
-#ifdef CONFIG_USB_NET
+#if defined(CONFIG_USB_NET) || defined(CONFIG_NET_SERVICES)
     if (netbridge_active() && (netGuard_hostlink(cmd, arg, len) == false))
         return -EACCES;
 #else
