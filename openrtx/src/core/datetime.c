@@ -5,6 +5,7 @@
  */
 
 #include "core/datetime.h"
+#include <stdbool.h>
 #include <stdlib.h>
 #include <time.h>
 
@@ -124,7 +125,7 @@ void realignTimeInfo(datetime_t *time)
         while(time->date <= 0)
         {
             time->month -= 1;
-            if(time->month == -1)
+            if(time->month == 0)
             {
                 time->year -= 1;
                 time->month = 12;
@@ -148,4 +149,53 @@ void realignTimeInfo(datetime_t *time)
             }
         }
     }
+}
+
+#define SECONDS_PER_DAY 86400U
+
+uint32_t datetime_toSeconds(const datetime_t *time)
+{
+    if ((time->month < 1) || (time->month > 12) || (time->date < 1))
+        return 0;
+
+    // 2000 was a leap year, as is every fourth one until 2099
+    uint32_t days = (time->year * 365U) + ((time->year + 3U) / 4U);
+    for (int8_t month = 1; month < time->month; month++)
+        days += (uint32_t)DAYS_IN_MONTH[month - 1];
+    if ((time->month > 2) && ((time->year % 4U) == 0U))
+        days++;
+    days += (uint32_t)time->date - 1U;
+
+    return (days * SECONDS_PER_DAY) + (time->hour * 3600U)
+         + (time->minute * 60U) + (uint32_t)time->second;
+}
+
+datetime_t datetime_fromSeconds(const uint32_t seconds)
+{
+    const uint32_t rest = seconds % SECONDS_PER_DAY;
+    uint32_t days = seconds / SECONDS_PER_DAY;
+    datetime_t time = {
+        .hour = (int8_t)(rest / 3600U),
+        .minute = (int8_t)((rest / 60U) % 60U),
+        .second = (int8_t)(rest % 60U),
+    };
+
+    while (days >= daysInYear(time.year)) {
+        days -= daysInYear(time.year);
+        time.year++;
+    }
+
+    int8_t month = 1;
+    while (true) {
+        const int days_in_feb = (daysInYear(time.year) == 366) ? 29 : 28;
+        const uint32_t length = (uint32_t)_DAYS_IN_MONTH(month);
+        if (days < length)
+            break;
+        days -= length;
+        month++;
+    }
+    time.month = month;
+    time.date = (int8_t)(days + 1U);
+
+    return time;
 }
