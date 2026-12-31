@@ -112,6 +112,43 @@ extern const struct fieldTool ui_relayTool;
 const char *_ui_relayMark(void);
 #endif
 
+#ifdef CONFIG_LONE_WORKER
+extern const struct fieldTool ui_loneTool;
+
+/**
+ * What the timer wants of the screen.
+ */
+enum loneUi {
+    LONE_UI_NOTHING = 0,
+    LONE_UI_REDRAW, ///< Draw it again.
+    LONE_UI_WAKE,   ///< Light it as well.
+    LONE_UI_SEND,   ///< And go to the main screen, where the radio may send.
+};
+
+/**
+ * Follow the lone worker timer, docs/specs/lone-worker.md, at each pass of the
+ * UI thread: beep, raise the alarm.
+ *
+ * @param sync_rtx: set when the radio has to be configured again.
+ * @return enum loneUi.
+ */
+uint8_t _ui_loneTick(bool *sync_rtx);
+
+/**
+ * A key, the first of all to see it: a sign of life.
+ *
+ * @param msg: the key.
+ * @param sync_rtx: set when the radio has to be configured again.
+ * @return true if it answered the timer and is not to do anything else.
+ */
+bool _ui_loneKey(const kbd_msg_t msg, bool *sync_rtx);
+
+/**
+ * Draw the question, the countdown or the alarm over the screen.
+ */
+void _ui_drawLone(void);
+#endif
+
 #ifdef CONFIG_TOTP
 extern const struct fieldTool ui_totpTool;
 #endif

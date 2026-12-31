@@ -5181,6 +5181,32 @@ static void _ui_dmrToneUpdate(void)
 }
 #endif
 
+#ifdef CONFIG_LONE_WORKER
+/*
+ * The timer of a lone worker: the screen follows it.
+ */
+static void _ui_loneUpdate(bool *sync_rtx)
+{
+    const uint8_t wants = _ui_loneTick(sync_rtx);
+
+    if ((wants >= LONE_UI_WAKE) && (state.settings.blackout < BLACKOUT_SCREEN))
+        _ui_exitStandby(getTick());
+    if ((wants == LONE_UI_SEND) && (state.ui_screen != LOW_BAT)
+        && (state.ui_screen != MENU_BACKUP)
+        && (state.ui_screen != MENU_RESTORE)) {
+        // As if the menus had been left: there the radio may transmit
+        macro_latched = false;
+        macro_menu = false;
+        ui_state.edit_mode = false;
+        _ui_helpClose();
+        if ((state.ui_screen != MAIN_VFO) && (state.ui_screen != MAIN_MEM))
+            state.ui_screen = ui_state.last_main_state;
+    }
+    if ((wants != LONE_UI_NOTHING) && !standby)
+        redraw_needed = true;
+}
+#endif
+
 void ui_updateFSM(bool *sync_rtx)
 {
     const uint8_t screen = state.ui_screen;
@@ -5248,6 +5274,9 @@ void ui_updateFSM(bool *sync_rtx)
 #ifdef CONFIG_FIELD_TOOLS
     if (_ui_fieldTick(sync_rtx) && !standby)
         redraw_needed = true;
+#endif
+#ifdef CONFIG_LONE_WORKER
+    _ui_loneUpdate(sync_rtx);
 #endif
 #ifdef CONFIG_EMCOM
     bool remind;
@@ -5628,6 +5657,13 @@ static void _ui_updateFSMStep(bool *sync_rtx)
         lastUseTick = now;
 #endif
         enum vpQueueFlags queueFlags = vp_getVoiceLevelQueueFlags();
+#ifdef CONFIG_LONE_WORKER
+        if (_ui_loneKey(msg, sync_rtx)) {
+            _ui_exitStandby(now);
+            redraw_needed = true;
+            return;
+        }
+#endif
         // If we get out of standby, we ignore the kdb event
         // unless is the MONI key for the MACRO functions
         if (_ui_exitStandby(now) && !(msg.keys & KEY_MONI))
@@ -9489,6 +9525,9 @@ bool ui_updateGUI()
     if (!ui_state.pin_locked)
 #endif
         _ui_drawScheduleNotice();
+#endif
+#ifdef CONFIG_LONE_WORKER
+    _ui_drawLone();
 #endif
 #ifdef CONFIG_TX_IN_MENUS
     if (txMarked)

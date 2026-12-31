@@ -59,6 +59,9 @@ static const struct fieldTool *const tools[] = {
 #ifdef CONFIG_PARROT
     &ui_relayTool,
 #endif
+#ifdef CONFIG_LONE_WORKER
+    &ui_loneTool,
+#endif
 #ifdef CONFIG_EMCOM
     &ui_paceTool,       &ui_scheduleTool,   &ui_rollTool,
 #endif
