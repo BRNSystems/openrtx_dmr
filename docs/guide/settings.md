@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 275 settings in use.
+There are 276 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -392,6 +392,7 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Search repeater | `dmr_roam` | dmr | 0 = Off<br>1 = 10 s<br>2 = 30 s<br>3 = 1 min<br>4 = 2 min<br>5 = 5 min<br>6 = 10 min | 0 = Off | When the DMR repeater of the channel is not heard for this long, listen for the other repeaters of the zone with its contact, and stay on the strongest one. |
 | Open repeater | `dmr_roam_wake` | dmr | 0 = Off<br>1 = On | 0 = Off | With Search repeater, transmit a short burst to each repeater before the radio listens, so that it answers. It is sent once a minute or less often, never on a busy channel. Off by default. |
 | Send position | `dmr_position_tx` | dmr | 0 = Off<br>1 = On | 0 = Off | Send the own GPS position within DMR voice calls: radios that know it show where this radio is. Everyone on the channel receives it. Off by default. |
+| Voice level | `dmr_voice_level` | dmr | 0 = As sent<br>1 = Auto<br>2 = -6 dB<br>3 = +6 dB<br>4 = +12 dB | 0 = As sent | Volume of the DMR calls received: as sent, set by the radio so that every caller is as loud as the others, or always lower or stronger by some dB. |
 
 ## Settings > Radio > File transfer
 

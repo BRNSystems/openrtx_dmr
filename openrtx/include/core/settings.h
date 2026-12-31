@@ -431,6 +431,8 @@ typedef struct
             dmrRoamWake    : 1,          // DMR: wake repeaters while roaming
             dmrPositionTx  : 1,          // DMR: own position in voice calls
             _reservedGm1   : 1;
+    uint8_t dmrVoiceLevel  : 3,          // enum voiceLevelMode, core/voice_level.h
+            _reservedGm2   : 5;
 }
 __attribute__((packed)) settings_t;
 

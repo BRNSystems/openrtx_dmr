@@ -77,6 +77,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/fs_path.c',
                'openrtx/src/core/scan.c',
                'openrtx/src/core/dmr_roam.c',
+               'openrtx/src/core/voice_level.c',
                'openrtx/src/core/scan_skip.c',
                'openrtx/src/core/dualwatch.c',
                'openrtx/src/core/mesh.c',
@@ -1927,6 +1928,10 @@ aprs_digi_test = executable('aprs_digi_test',
                             sources : unit_test_src + ['tests/unit/aprs_digi.cpp'],
                             kwargs  : unit_test_opts)
 
+voice_level_test = executable('voice_level_test',
+                              sources : unit_test_src + ['tests/unit/voice_level.cpp'],
+                              kwargs  : unit_test_opts)
+
 dmr_roam_test = executable('dmr_roam_test',
                            sources : unit_test_src + ['tests/unit/dmr_roam.cpp'],
                            kwargs  : unit_test_opts)
@@ -2687,6 +2692,7 @@ test('Radiosonde RS41 Test', rs41_test)
 test('Radiosonde list Test', sonde_rx_test)
 test('Weather alerts Test', same_test)
 test('APRS automatic frames Test', aprs_auto_test)
+test('DMR voice level',      voice_level_test)
 test('DMR roaming',          dmr_roam_test)
 test('Message delivery',     msg_delivery_test)
 test('AX.25 AFSK modulator Test', ax25_modulator_test)

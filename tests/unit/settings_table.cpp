@@ -338,6 +338,7 @@ static const char *const NAMES[] = {
     "dmr_roam",
     "dmr_roam_wake",
     "dmr_position_tx",
+    "dmr_voice_level",
 };
 
 static bool isNumber(const struct settingInfo *info)

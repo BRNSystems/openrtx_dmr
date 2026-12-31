@@ -1362,6 +1362,12 @@ static const struct settingHelp help[SETTING_COUNT] = {
         "it show where this radio is. Everyone on the channel receives it. Off by "
         "default.",
         OFF_ON),
+    [SETTING_DMR_VOICE_LEVEL] =
+        H(DX "Voice level",
+          "Volume of the DMR calls received: as sent, set by the radio so "
+          "that every caller is as loud as the others, or always lower or "
+          "stronger by some dB.",
+          "As sent|Auto|-6 dB|+6 dB|+12 dB"),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {

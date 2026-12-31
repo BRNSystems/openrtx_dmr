@@ -7,6 +7,7 @@
 #include "core/morse_trainer.h"
 #include "core/dmr_call.h"
 #include "core/dmr_roam.h"
+#include "core/voice_level.h"
 #include "core/m17_speed.h"
 #include "core/usb_sound.h"
 #include "core/settings_table.h"
@@ -478,6 +479,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_DMR_ROAM] = NUM("dmr_roam", 0, DMR_ROAM_NUM - 1),
     [SETTING_DMR_ROAM_WAKE] = NUM("dmr_roam_wake", 0, 1),
     [SETTING_DMR_POSITION_TX] = NUM("dmr_position_tx", 0, 1),
+    [SETTING_DMR_VOICE_LEVEL] = NUM("dmr_voice_level", 0, VOICE_LEVEL_NUM - 1),
 };
 // clang-format on
 
@@ -953,6 +955,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->dmrRoamWake;
         case SETTING_DMR_POSITION_TX:
             return s->dmrPositionTx;
+        case SETTING_DMR_VOICE_LEVEL:
+            return s->dmrVoiceLevel;
         case SETTING_SCRIPT_TX:
             return s->scriptTx;
         case SETTING_SCRIPT_BOOT:
@@ -1628,6 +1632,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_DMR_POSITION_TX:
             s->dmrPositionTx = v;
+            break;
+        case SETTING_DMR_VOICE_LEVEL:
+            s->dmrVoiceLevel = v;
             break;
         case SETTING_SCRIPT_TX:
             s->scriptTx = v;
