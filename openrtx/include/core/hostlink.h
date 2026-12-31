@@ -162,7 +162,8 @@ enum hostlinkCmd {
     /// Defined), on the current DMR or DMR2 channel; CW, Hellschreiber or DTMF digits
     /// (destination ignored) in the CW mode, then back to the mode in use;
     /// M17 (destination ignored, text: callsign, null byte, message) in the
-    /// M17 mode, then back.
+    /// M17 mode, then back; mesh in the M17 mode, then back, the destination
+    /// a station ID or 16777215 for everybody.
     HOSTLINK_CMD_SEND_SMS = 0x10,
     /// Destination (4), SAP (1), flags (1, enum hostlinkDataFlag), packet:
     /// sent as a DMR data packet. Completion in HOSTLINK_EVT_DMR_TX_DONE, for

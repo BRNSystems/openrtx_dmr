@@ -343,6 +343,9 @@ TRANSPORT_HELL = 6
 TRANSPORT_DTMF = 7
 TRANSPORT_M17 = 8
 TRANSPORT_SELCALL = 15
+TRANSPORT_MESH = 13
+MESH_TEXT_MAX = 32          # MESH_WRAP_TEXT_MAX of core/mesh.h
+MESH_BROADCAST = 0xFFFFFF
 TRANSPORT_POCSAG = 2
 TRANSPORT_RTTY = 1
 TRANSPORT_APRS = 3
@@ -1360,6 +1363,17 @@ def cmd_pocsag(link: Link, args) -> None:
     if len(text) > 40:
         raise LinkError("a page is up to 40 characters")
     link.command(CMD_SEND_SMS, struct.pack("<BI", TRANSPORT_POCSAG, args.ric)
+                 + text)
+
+
+def cmd_mesh(link: Link, args) -> None:
+    """Mesh message to a station ID, sent by the radio's M17 mode."""
+    if not 1 <= args.id <= MESH_BROADCAST:
+        raise LinkError("a mesh station ID is 1 to 16777215")
+    text = args.text.encode("ascii", errors="replace")
+    if not 1 <= len(text) <= MESH_TEXT_MAX:
+        raise LinkError(f"a mesh message is 1 to {MESH_TEXT_MAX} characters")
+    link.command(CMD_SEND_SMS, struct.pack("<BI", TRANSPORT_MESH, args.id)
                  + text)
 
 
@@ -5627,6 +5641,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("callsign", help="destination; ALL for a broadcast")
     p.add_argument("text")
     p.set_defaults(func=cmd_m17)
+
+    p = sub.add_parser("mesh", help="send a mesh message, over M17")
+    p.add_argument("id", type=int, help="DMR ID of the station; 16777215 for "
+                   "everybody")
+    p.add_argument("text")
+    p.set_defaults(func=cmd_mesh)
 
     for name, helptext in (
             ("cw", "send text in Morse (the radio's CW settings)"),

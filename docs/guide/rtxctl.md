@@ -94,6 +94,7 @@ All of these transmit (TX).
 | `rtxctl.py sms 1234567 "Hello"` | DMR text |
 | `rtxctl.py sms 1234567 "Hello" -f etsi` | tms standard etsi hytera defined |
 | `rtxctl.py m17 ALL "Hello"` | M17 text |
+| `rtxctl.py mesh 16777215 "Hello"` | mesh over M17, to everybody or a DMR ID |
 | `rtxctl.py aprs N0CALL-7 "Hello"` | APRS message |
 | `rtxctl.py pocsag 1000 "Hello"` | page |
 | `rtxctl.py rtty 16777215 "Hello"` | RTTY to everybody |

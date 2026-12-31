@@ -126,6 +126,9 @@ The M17 text message (Packet Mode, 64 printable characters) carries it:
 - Messages > New Message > "Mesh (M17)": recipient is a station ID, or
   16777215 for everybody; a unicast asks an acknowledgement. Text up to
   32 characters.
+- From the PC: `HOSTLINK_CMD_SEND_SMS` with transport 13 and the station ID
+  (`rtxctl.py mesh ID TEXT`, the companion app). -EINVAL for a bad ID or
+  text, -EADDRNOTAVAIL without an own DMR ID.
 - Received mesh messages are in the inbox as "Mesh from <id>" (history
   transport 13), the text followed by " (Nh)" when it made N hops. An
   acknowledgement shows as "ACK of #n (Nh)".
