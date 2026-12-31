@@ -16,6 +16,7 @@
 #include "core/audio_loop.h"
 #include "core/audio_path.h"
 #include "core/audio_rate.h"
+#include "core/audio_spectrum.h"
 #include "protocols/data/DscDecoder.hpp"
 #include "protocols/data/MskIdDecoder.hpp"
 #include "protocols/data/SameDecoder.hpp"
@@ -49,6 +50,7 @@ static uint8_t runningData = FM_DATA_ID_OFF; ///< IDs of the other decoder.
 static uint8_t runningAlerts = SAME_RX_OFF;  ///< Alerts looked for.
 static uint8_t runningMarine = MARINE_RX_OFF; ///< Data of ships looked for.
 static bool runningDtmf;                     ///< DTMF digits looked for.
+static bool runningSpectrum;                 ///< The spectrum is shown.
 static pathId path = -1;
 static uint32_t openedAt;                    ///< Last try to get the audio.
 static uint32_t signalAt;                    ///< Last signal, or ID.
@@ -95,6 +97,10 @@ static void decode(const int16_t *samples, const size_t count)
  */
 static void listen(const int16_t *samples, size_t count)
 {
+    audioSpectrum_feed(samples, count,
+                       (count > AUDIO_LOOP_SAMPLES) ? AUDIO_RATE_HZ_16K :
+                                                      AUDIO_RATE_HZ_8K);
+
     pthread_mutex_lock(&mutex);
     if (count > AUDIO_LOOP_SAMPLES) {
         for (size_t i = 0; (i + 1) < count; i += 2) {
@@ -149,7 +155,7 @@ static bool isRunning(void)
 {
     return (runningTones != SELCALL_OFF) || (runningData != FM_DATA_ID_OFF)
         || (runningAlerts != SAME_RX_OFF) || (runningMarine != MARINE_RX_OFF)
-        || runningDtmf;
+        || runningDtmf || runningSpectrum;
 }
 
 /*
@@ -180,6 +186,7 @@ static void start(const uint8_t standard, const uint8_t dataId,
     runningAlerts = alerts;
     runningMarine = marine;
     runningDtmf = dtmf;
+    runningSpectrum = audioSpectrum_isOpen();
     audioLoop_setListener(listen);
 }
 
@@ -199,13 +206,16 @@ void fmRxId_update(const uint8_t standard, const uint8_t dataId,
     uint8_t tones = SELCALL_OFF;
     if (standard < SELCALL_COUNT)
         tones = standard;
+    const bool spectrum = audioSpectrum_isOpen();
 
     if ((tones != runningTones) || (dataId != runningData)
         || (alerts != runningAlerts) || (marine != runningMarine)
-        || (dtmf != runningDtmf))
+        || (dtmf != runningDtmf)
+        || (spectrum != runningSpectrum))
         fmRxId_stop();
     if ((tones == SELCALL_OFF) && (dataId == FM_DATA_ID_OFF)
-        && (alerts == SAME_RX_OFF) && (marine == MARINE_RX_OFF) && !dtmf)
+        && (alerts == SAME_RX_OFF) && (marine == MARINE_RX_OFF) && !dtmf
+        && !spectrum)
         return;
     if (!isRunning())
         start(tones, dataId, alerts, marine, dtmf);
@@ -257,6 +267,7 @@ void fmRxId_stop(void)
     runningAlerts = SAME_RX_OFF;
     runningMarine = MARINE_RX_OFF;
     runningDtmf = false;
+    runningSpectrum = false;
     tried = false;
 }
 

@@ -281,6 +281,10 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_satellites.c',
                   'openrtx/src/ui/default/ui_radar.c',
                   'openrtx/src/ui/default/ui_place.c',
+                  'openrtx/src/ui/default/ui_spectrum.c',
+                  'openrtx/src/ui/default/ui_qr.c',
+                  'openrtx/src/ui/default/ui_battery.c',
+                  'openrtx/src/ui/default/ui_sky.c',
                   'openrtx/src/ui/default/ui_fixed.c',
                   'openrtx/src/ui/default/ui_converter.c',
                   'openrtx/src/ui/default/ui_missed.c',
@@ -723,6 +727,14 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/sat_list.c',
              'openrtx/src/core/sat_track.c',
              'openrtx/src/core/radar.c',
+             'openrtx/src/core/audio_spectrum.c',
+             'openrtx/src/core/qr.c',
+             'openrtx/src/core/fox_history.c',
+             'openrtx/src/core/idle_off.c',
+             'openrtx/src/core/safe_start.c',
+             'openrtx/src/core/theme_auto.c',
+             'openrtx/src/core/battery_log.c',
+             'openrtx/src/core/csv_log.c',
              'openrtx/src/core/locator.c',
              'openrtx/src/core/sun.c',
              'openrtx/src/core/missed_calls.c',
@@ -990,6 +1002,14 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/sat_list.c',
                'openrtx/src/core/sat_track.c',
                'openrtx/src/core/radar.c',
+               'openrtx/src/core/audio_spectrum.c',
+               'openrtx/src/core/qr.c',
+               'openrtx/src/core/fox_history.c',
+               'openrtx/src/core/idle_off.c',
+               'openrtx/src/core/safe_start.c',
+               'openrtx/src/core/theme_auto.c',
+               'openrtx/src/core/battery_log.c',
+               'openrtx/src/core/csv_log.c',
                'openrtx/src/core/locator.c',
                'openrtx/src/core/sun.c',
                'openrtx/src/core/missed_calls.c',
@@ -2327,6 +2347,34 @@ radar_test = executable('radar_test',
                         sources : unit_test_src + ['tests/unit/radar.cpp'],
                         kwargs  : unit_test_opts)
 
+battery_log_test = executable('battery_log_test',
+                              sources : unit_test_src + ['tests/unit/battery_log.cpp'],
+                              kwargs  : unit_test_opts)
+
+theme_auto_test = executable('theme_auto_test',
+                             sources : unit_test_src + ['tests/unit/theme_auto.cpp'],
+                             kwargs  : unit_test_opts)
+
+safe_start_test = executable('safe_start_test',
+                             sources : unit_test_src + ['tests/unit/safe_start.cpp'],
+                             kwargs  : unit_test_opts)
+
+idle_off_test = executable('idle_off_test',
+                           sources : unit_test_src + ['tests/unit/idle_off.cpp'],
+                           kwargs  : unit_test_opts)
+
+fox_history_test = executable('fox_history_test',
+                              sources : unit_test_src + ['tests/unit/fox_history.cpp'],
+                              kwargs  : unit_test_opts)
+
+qr_test = executable('qr_test',
+                     sources : unit_test_src + ['tests/unit/qr.cpp'],
+                     kwargs  : unit_test_opts)
+
+audio_spectrum_test = executable('audio_spectrum_test',
+                                 sources : unit_test_src + ['tests/unit/audio_spectrum.cpp'],
+                                 kwargs  : unit_test_opts)
+
 sun_locator_test = executable('sun_locator_test',
                               sources : unit_test_src + ['tests/unit/sun_locator.cpp'],
                               kwargs  : unit_test_opts)
@@ -2350,12 +2398,14 @@ relay_test_opts = own_test_opts + {
   'cpp_args'           : linux_cpp_args + ['-DCONFIG_DMR']}
 
 parrot_test = executable('parrot_test',
-                         sources : relay_test_src + ['openrtx/src/core/parrot.c',
+                         sources : relay_test_src + ['openrtx/src/core/safe_start.c',
+                                                     'openrtx/src/core/parrot.c',
                                                      'tests/unit/parrot.cpp'],
                          kwargs  : relay_test_opts)
 
 gateway_test = executable('gateway_test',
-                          sources : relay_test_src + ['openrtx/src/core/gateway.c',
+                          sources : relay_test_src + ['openrtx/src/core/safe_start.c',
+                                                      'openrtx/src/core/gateway.c',
                                                       'openrtx/src/core/msg_contacts.c',
                                                       'openrtx/src/core/msg_crypt.c',
                                                       'openrtx/src/core/aes256.c',
@@ -2662,6 +2712,7 @@ usb_sound_no_memory_test = executable('usb_sound_no_memory_test',
 fm_rxid_test = executable('fm_rxid_test',
                           sources : ['openrtx/src/core/selcall.c',
                                      'openrtx/src/core/SelcallDecoder.cpp',
+                                     'openrtx/src/core/audio_spectrum.c',
                                      'openrtx/src/core/fm_rxid.cpp',
                                      'openrtx/src/core/DtmfDecoder.cpp',
                                      'openrtx/src/core/crc.c',
@@ -3330,6 +3381,13 @@ test('Waypoints Test', waypoints_test)
 test('Decimal Number Test', parse_decimal_test)
 test('Satellites Test', satellites_test)
 test('Radar Test', radar_test)
+test('Audio Spectrum Test', audio_spectrum_test)
+test('QR Code Test', qr_test)
+test('Fox History Test', fox_history_test)
+test('Idle Power Off Test', idle_off_test)
+test('Safe Start Test', safe_start_test)
+test('Night Theme Test', theme_auto_test)
+test('Battery Log Test', battery_log_test)
 test('Sun and Locator Test', sun_locator_test)
 test('Position Test', position_test)
 test('Missed Calls Test', missed_calls_test)

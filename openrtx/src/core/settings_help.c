@@ -1031,9 +1031,10 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
                               "Normal|Frequency|Channel"),
     [SETTING_BOOT_SCREEN] = H(D "Boot screen",
                               "What shows at power-on. Callsign shows it "
-                              "large with the DMR ID, or the logo while no "
-                              "callsign is set.",
-                              "Logo|Callsign"),
+                              "large with the DMR ID. Picture shows "
+                              "/config/boot.bmp from the radio's files. "
+                              "Without it, or a callsign, the logo shows.",
+                              "Logo|Callsign|Picture"),
     [SETTING_THEME] = H(D "Theme",
                         "UI colours. Custom uses the colours below; it "
                         "falls back to Default while its text is too "
@@ -1800,6 +1801,82 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
         H(DS "Message",
           "A text of up to 20 letters sent along with the voice in D-STAR.",
           NULL),
+    [SETTING_BATTERY_LOG] =
+        H(MT "Battery log",
+          "Writes the time, the voltage and the charge to /log/battery.csv "
+          "each minute. The page Battery shows the last day without it.",
+          OFF_ON),
+    [SETTING_NIGHT_MODE] =
+        H(D "Night theme on",
+          "Changes to the night theme and back by itself: between two hours, "
+          "or from sunset to sunrise at the position of the GPS or the fixed "
+          "one. The clock must be set.",
+          "Off|By the clock|By the sun"),
+    [SETTING_NIGHT_THEME] =
+        H(D "Night theme",
+          "Colours used at night, when Night theme on is not Off.",
+          "Default|Dark|Light|Night|Mono|Custom"),
+    [SETTING_NIGHT_FROM] =
+        H(D "Night from",
+          "Local hour at which the night theme starts. By the sun it counts "
+          "only without a position.",
+          NULL),
+    [SETTING_NIGHT_TO] =
+        H(D "Night to",
+          "Local hour at which the night theme ends. By the sun it counts "
+          "only without a position.",
+          NULL),
+    [SETTING_SAFE_START] =
+        H("Settings > Security > Safe power on",
+          "For a while after power on. No TX: only the PTT key transmits; no "
+          "beacons, answers, messages, VOX or PC. Quiet: the volume is "
+          "limited. The PTT key ends it.",
+          "Off|No TX|Quiet|Both"),
+    [SETTING_SAFE_START_TIME] =
+        H("Settings > Security > Safe for",
+          "How long the safe power on lasts.",
+          "10 s|30 s|1 min|2 min|5 min"),
+    [SETTING_SAFE_START_VOLUME] =
+        H("Settings > Security > Safe volume",
+          "Highest volume while the safe power on is quiet. The volume lock "
+          "is not limited.",
+          "10 %|25 %|50 %"),
+    [SETTING_IDLE_OFF] =
+        H("Settings > Security > Off when idle",
+          "The radio goes off after this long without a key, the PTT, the "
+          "volume knob, a transmission or the PC. A beep and a line on the "
+          "screen come one minute before. If it starts again by itself, this "
+          "radio cannot do it: choose Off.",
+          "Off|10 min|30 min|1 h|2 h|4 h|8 h"),
+    [SETTING_IDLE_OFF_RX] =
+        H("Settings > Security > Signals count",
+          "A signal received keeps the radio on too, as a key does.",
+          OFF_ON),
+    [SETTING_FOX_HISTORY] =
+        H(SF "Fox history",
+          "Time the history of the level shows; * on the fox hunt screen "
+          "opens it. A change starts it again.",
+          "1 min|5 min|15 min|60 min"),
+    [SETTING_FOX_LOG] =
+        H(SF "Fox log",
+          "During a fox hunt a line per second in /log/foxhunt.csv: time, "
+          "frequency, level and, with a GPS fix, the position.",
+          OFF_ON),
+    [SETTING_BOOT_TIME] =
+        H(D "Boot time",
+          "How long the boot screen stays. The radio does not receive before "
+          "it is gone.",
+          "1 s|2 s|3 s|5 s"),
+    [SETTING_QR_CONTENT] =
+        H(MT "QR code",
+          "What the page QR code shows for the camera of a phone. Map link "
+          "opens openstreetmap.org at the position. Nothing is transmitted.",
+          "Position|Map link|Callsign|DMR ID|Channel"),
+    [SETTING_SPECTRUM_PEAKS] =
+        H(MT "Audio peaks",
+          "The page Audio spectrum also shows the highest level of the last "
+          "moments of each frequency.",
+          OFF_ON),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {

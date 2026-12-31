@@ -101,6 +101,13 @@ static const char keyMap[] = "Main screens\n"
                              "2 in Channels: add the one on now\n"
 #endif
                              "F1 in the help: read it aloud"
+#ifdef CONFIG_GPS_SKY
+                             "\n\n"
+                             "GPS\n"
+                             "1: mark, 2: waypoints\n"
+                             "3: trip, 4: repeaters\n"
+                             "5: satellites"
+#endif
 #ifdef CONFIG_BAND_SCOPE
                              "\n\n"
                              "Scope\n"

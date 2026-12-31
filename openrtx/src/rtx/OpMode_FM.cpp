@@ -37,6 +37,14 @@
 #endif
 #endif
 
+// The received audio goes to decoders or to the spectrum
+#if defined(CONFIG_SELCALL) || defined(CONFIG_AUDIO_SPECTRUM)
+#define FM_LISTEN
+#include "core/fm_rxid.h"
+#include "core/selcall.h"
+#include "protocols/data/same.h"
+#endif
+
 /** Period of the FM update loop, ms. */
 #define FM_UPDATE_MS 30
 
@@ -206,7 +214,7 @@ void OpMode_FM::disable()
     rtx_ledOff(GREEN);
     rtx_ledOff(RED);
     closeRxAudio();
-#ifdef CONFIG_SELCALL
+#ifdef FM_LISTEN
     fmRxId_stop();
 #endif
 #ifdef CONFIG_FM_TX_MCU
@@ -406,6 +414,9 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
         fmRxId_get(status->fmRxId);
         takeAlert(status);
         takeShip(status);
+#elif defined(CONFIG_AUDIO_SPECTRUM)
+        fmRxId_update(SELCALL_OFF, FM_DATA_ID_OFF, SAME_RX_OFF, MARINE_RX_OFF,
+                      false, rfSqlOpen, (uint32_t) getTick());
 #endif
     }
     else if((status->opStatus == OFF) && enterRx)
@@ -436,8 +447,10 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
        && (rtx_txDisabledForFileSend(status, send) == false))
     {
         closeRxAudio();
-#ifdef CONFIG_SELCALL
+#ifdef FM_LISTEN
         fmRxId_stop();
+#endif
+#ifdef CONFIG_SELCALL
         // The answer is heard
         if(ptt && (state.settings.codeSql != CODE_SQL_OFF))
             codeSquelch_open(&codeSql, (uint32_t) getTick());
@@ -786,7 +799,7 @@ bool OpMode_FM::voxKeyed(const rtxStatus_t *const status)
     if(!loud)
         voxHold = false;
 
-    return loud && !voxHold && (rtx_txDisabled(status) == false);
+    return loud && !voxHold && (rtx_voxDisabled(status) == false);
 }
 #endif
 
@@ -809,10 +822,10 @@ void OpMode_FM::updateMicVox(const rtxStatus_t *const status)
                     && !vp_isBeeping();
     const bool want = quiet && (state.settings.voxLevel != 0)
                    && (status->opStatus == RX) && !pttKeyed
-                   && !rtx_txDisabled(status);
+                   && !rtx_voxDisabled(status);
 
     micTx = false;
-#ifdef CONFIG_SELCALL
+#ifdef FM_LISTEN
     if(want)
         fmRxId_pause();
 #endif

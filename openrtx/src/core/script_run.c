@@ -484,7 +484,7 @@ static int mayTransmit(const uint8_t cmd)
     getLimits(&limits);
     radio.freq[0] = state.channel.tx_frequency;
     radio.txDisabled = state.channel.rx_only || state.txDisable
-                    || state_listenOnly()
+                    || state_listenOnly() || state_txHeld()
                     || converter_txBlocked(&state.settings);
     // A script holds the PTT as a user does
     if ((cmd == HOSTLINK_CMD_PTT) || (cmd == HOSTLINK_CMD_AUDIO))

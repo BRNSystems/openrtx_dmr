@@ -422,6 +422,21 @@ static const char *const NAMES[] = {
     "dual_round",
     "shortcuts",
     "zone_auto",
+    "battery_log",
+    "night_mode",
+    "night_theme",
+    "night_from",
+    "night_to",
+    "safe_start",
+    "safe_start_time",
+    "safe_start_volume",
+    "idle_off",
+    "idle_off_rx",
+    "fox_history",
+    "fox_log",
+    "boot_time",
+    "qr_content",
+    "spectrum_peaks",
 };
 
 static bool isNumber(const struct settingInfo *info)

@@ -31,6 +31,9 @@
 #include "core/trace.h"
 #include "core/usb_sound.h"
 #include "core/audio_path.h"
+#include "core/battery_log.h"
+#include "core/fox_history.h"
+#include "core/idle_off.h"
 #include "core/rx_watch.h"
 #include "core/sat_track.h"
 #include "core/standby.h"
@@ -76,6 +79,9 @@ THREAD_MEMORY(log_memory, LOG_THREAD_STKSIZE);
 
 // A key was used, or held to light up the dark radio: UI to main thread
 static bool radioUsed;
+
+/// Of the boot screen, by enum bootTime, which has two bits.
+static const uint8_t bootSeconds[BOOT_TIMES] = { 1, 2, 3, 5 };
 
 /*
  * Steps of the UI thread's loop, marked with trace_step(), so a stall says
@@ -343,8 +349,8 @@ void *ui_threadFunc(void *arg)
     ui_saveState();
     ui_updateGUI();
 
-    // Keep the splash screen for one second  before rendering the new UI screen
-    sleepFor(1u, 0u);
+    // Keep the splash screen for a while before rendering the new UI screen
+    sleepFor(bootSeconds[state.settings.bootTime], 0u);
     gfx_render();
 
     while(state.devStatus != SHUTDOWN)
@@ -650,12 +656,66 @@ void *ui_threadFunc(void *arg)
     return NULL;
 }
 
+static void powerDown(void)
+{
+    pthread_mutex_lock(&state_mutex);
+    state.devStatus = SHUTDOWN;
+    pthread_mutex_unlock(&state_mutex);
+}
+
+#ifdef CONFIG_IDLE_OFF
+/*
+ * Whether something other than the keys and the PTT uses the radio.
+ */
+static bool workGoesOn(void)
+{
+    if ((state.settings.idleOffRx != 0) && rtx_rxSquelchOpen())
+        return true;
+#ifdef CONFIG_HOSTLINK
+    static uint32_t frames;
+    const uint32_t heard = hostlink_frames();
+    if (heard != frames) {
+        frames = heard;
+        return true;
+    }
+#endif
+#ifdef CONFIG_VOICE_RECORDER
+    struct recorderStatus recorder;
+    recorder_getStatus(&recorder);
+    if (recorder.state != RECORDER_IDLE)
+        return true;
+#endif
+#if defined(CONFIG_FILE_TRANSFER) && defined(CONFIG_USB_MTP)
+    return usbFiles_active();
+#else
+    return false;
+#endif
+}
+
+/*
+ * Power down a radio nobody uses.
+ */
+static void watchIdle(struct idleWatch *idle, const bool used,
+                      const long long now)
+{
+    const enum idleStep step =
+        idleOff_update(idle, state.settings.idleOff, used || workGoesOn(),
+                       platform_getVolumeLevel(), (uint32_t)now);
+
+    state.idleEnds = (step == IDLE_NOTICE);
+    if (step == IDLE_POWER_OFF) {
+        trace_event("idle: power off");
+        powerDown();
+    }
+}
+#endif
+
 /*
  * Follow the power knob: off powers the radio down, or puts it in standby.
  * With the knob on the radio may go dark too.
  */
 static void watchKnob(struct standbyWatch *knob, struct darkWatch *dark,
-                      const long long now)
+                      struct idleWatch *idle, const long long now)
 {
 #ifdef CONFIG_STANDBY
     const bool allowed = (state.settings.standby == STANDBY_MODE_ON);
@@ -680,11 +740,19 @@ static void watchKnob(struct standbyWatch *knob, struct darkWatch *dark,
 
     // Powering down from standby stays silent
     if (step == STANDBY_POWER_OFF) {
-        pthread_mutex_lock(&state_mutex);
-        state.devStatus = SHUTDOWN;
-        pthread_mutex_unlock(&state_mutex);
+        powerDown();
         return;
     }
+
+#ifdef CONFIG_IDLE_OFF
+    // With the knob off standby has its own limit
+    watchIdle(idle,
+              radioUsed || knob->active || (step != STANDBY_NONE)
+                  || platform_getPttStatus() || rtx_isTransmitting(),
+              now);
+#else
+    (void)idle;
+#endif
 
 #ifdef CONFIG_STANDBY
     const bool sending = !state.standby
@@ -705,8 +773,53 @@ static void watchKnob(struct standbyWatch *knob, struct darkWatch *dark,
     audioPath_muteSpeaker(standby);
 #else
     (void) dark;
+    radioUsed = false;
 #endif
 }
+
+#if defined(CONFIG_FOX_HISTORY) || defined(CONFIG_BATTERY_LOG)
+/*
+ * UTC, seconds since 2000, or 0: a clock before 2025 was never set.
+ */
+static uint32_t clockSeconds(void)
+{
+    return (state.time.year < 25) ? 0 : datetime_toSeconds(&state.time);
+}
+#endif
+
+#ifdef CONFIG_FOX_HISTORY
+/*
+ * Log a fox hunt, not while transmitting: there is no level to measure.
+ */
+static void logFoxhunt(const uint32_t now)
+{
+    struct foxReading reading = {
+        .time = clockSeconds(),
+        .frequency = state.channel.rx_frequency,
+        .level = state.rssi,
+#ifdef CONFIG_GPS
+        .gps = state.settings.gps_enabled ? &state.gps_data : NULL,
+#endif
+    };
+
+    if (rtx_isTransmitting())
+        return;
+
+    foxLog_update(state.foxActive && state.settings.foxLog, &reading, now);
+}
+#endif
+
+#ifdef CONFIG_BATTERY_LOG
+/*
+ * Keep the history of the battery. The state is written by this thread.
+ */
+static void followBattery(const uint32_t now)
+{
+    batteryLog_update(state.v_bat, state.charge, now, clockSeconds(),
+                      state.settings.batteryLog,
+                      !rtx_rxSquelchOpen() && !rtx_isTransmitting());
+}
+#endif
 
 /**
  * \internal Thread managing the device and update the global state variable.
@@ -720,6 +833,7 @@ void *main_thread(void *arg)
     long long lastBeat = 0;
     struct standbyWatch knob = { 0 };
     struct darkWatch dark = { .since = (uint32_t) getTick() };
+    struct idleWatch idle = { .since = (uint32_t) getTick() };
 
     #ifdef CONFIG_WATCHDOG
     watchdog_start(WATCHDOG_TIMEOUT_MS);
@@ -745,7 +859,7 @@ void *main_thread(void *arg)
             watchdog_kick();
         #endif
 
-        watchKnob(&knob, &dark, time);
+        watchKnob(&knob, &dark, &idle, time);
 
         // Heartbeat of the trace, once a second
         if((time - lastBeat) >= 1000)
@@ -761,6 +875,14 @@ void *main_thread(void *arg)
 
         // Run state update task
         state_task();
+
+        #ifdef CONFIG_FOX_HISTORY
+        logFoxhunt((uint32_t) time);
+        #endif
+
+        #ifdef CONFIG_BATTERY_LOG
+        followBattery((uint32_t) time);
+        #endif
 
         #if defined(CONFIG_POCSAG) && defined(CONFIG_DATA_RX) \
             && defined(CONFIG_FLASH_FS)

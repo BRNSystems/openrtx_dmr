@@ -341,7 +341,7 @@ typedef struct
             _reservedGx1   : 1;
     uint8_t theme          : 3,          // enum themeId, UI colours
             homeScreen     : 2,          // enum homeScreen, main screen
-            bootScreen     : 1,          // enum bootScreen
+            bootScreen     : 1,          // settings_bootScreen()
             voxHang        : 2;          // enum voxHang, VOX on the microphone
     uint8_t themeCustom[THEME_ROLES];    // enum themePalette, by role
     uint8_t kissTx         : 1,          // APRS: transmit the PC's KISS frames
@@ -532,6 +532,30 @@ typedef struct
     uint8_t dualList;                    // Scan list also watched, 0: none
     uint8_t zoneAuto       : 2,          // enum zoneAuto
             _reservedZa1   : 6;
+    uint8_t batteryLog     : 1,          // /log/battery.csv, battery_log.h
+            _reservedBl1   : 7;
+    uint8_t nightMode      : 2,          // enum nightMode, theme_auto.h
+            nightTheme     : 4,          // enum themeId
+            _reservedNt1   : 2;
+    uint8_t nightFrom;                   // Local hour, 0 - 23
+    uint8_t nightTo;                     // Local hour, 0 - 23
+    uint8_t safeStart       : 2,         // enum safeStart, safe_start.h
+            safeStartTime   : 3,         // enum safeStartTime
+            safeStartVolume : 2,         // enum safeStartVolume
+            _reservedSs1    : 1;
+    uint8_t idleOff        : 3,          // enum idleOffTime, idle_off.h
+            idleOffRx      : 1,          // A signal received is use
+            _reservedIo1   : 4;
+    uint8_t foxHistory     : 2,          // enum foxHistorySpan
+            foxLog         : 1,          // /log/foxhunt.csv, fox_history.h
+            _reservedFh1   : 5;
+    uint8_t bootScreenHigh : 1,          // Bit 1 of enum bootScreen
+            bootTime       : 2,          // enum bootTime
+            _reservedBt1   : 5;
+    uint8_t qrContent      : 3,          // enum qrContent, ui_qr.c
+            _reservedQr1   : 5;
+    uint8_t spectrumPeaks  : 1,          // Of the audio, ui_spectrum.c
+            _reservedAs1   : 7;
 }
 __attribute__((packed)) settings_t;
 
@@ -571,6 +595,7 @@ enum bootScreen
 {
     BOOT_SCREEN_LOGO = 0, // The logo, the callsign small
     BOOT_SCREEN_CALLSIGN, // The callsign large, when one is set
+    BOOT_SCREEN_PICTURE,  // /config/boot.bmp, when there is one
     BOOT_SCREENS,
 };
 
@@ -1358,6 +1383,128 @@ enum parrotPause {
 
 /// Default gain of the radio modem's 8 kHz receive baseband.
 #define CHIP_RX_GAIN_DEFAULT 3
+
+/**
+ * When the theme of the night replaces the other one, core/theme_auto.h.
+ */
+enum nightMode
+{
+    NIGHT_OFF = 0, // Never
+    NIGHT_CLOCK,   // Between two hours
+    NIGHT_SUN,     // From sunset to sunrise
+    NIGHT_MODES,
+};
+
+/**
+ * What is held back after power-on, core/safe_start.h.
+ */
+enum safeStart
+{
+    SAFE_START_OFF = 0, // Nothing
+    SAFE_START_NO_TX,   // All that transmits without the PTT key
+    SAFE_START_QUIET,   // A loud volume
+    SAFE_START_BOTH,
+    SAFE_START_MODES,
+};
+
+/**
+ * For how long.
+ */
+enum safeStartTime
+{
+    SAFE_START_10S = 0,
+    SAFE_START_30S,
+    SAFE_START_1M,
+    SAFE_START_2M,
+    SAFE_START_5M,
+    SAFE_START_TIMES,
+};
+
+/**
+ * Highest volume meanwhile, percent.
+ */
+enum safeStartVolume
+{
+    SAFE_START_10 = 0,
+    SAFE_START_25,
+    SAFE_START_50,
+    SAFE_START_VOLUMES,
+};
+
+/**
+ * Power off after this long without use, core/idle_off.h.
+ */
+enum idleOffTime
+{
+    IDLE_OFF_NEVER = 0,
+    IDLE_OFF_10M,
+    IDLE_OFF_30M,
+    IDLE_OFF_1H,
+    IDLE_OFF_2H,
+    IDLE_OFF_4H,
+    IDLE_OFF_8H,
+    IDLE_OFF_TIMES,
+};
+
+/**
+ * Time the history of the fox hunt shows, core/fox_history.h.
+ */
+enum foxHistorySpan
+{
+    FOX_HISTORY_1M = 0,
+    FOX_HISTORY_5M,
+    FOX_HISTORY_15M,
+    FOX_HISTORY_60M,
+    FOX_HISTORY_SPANS,
+};
+
+/**
+ * How long the boot screen stays.
+ */
+enum bootTime
+{
+    BOOT_TIME_1S = 0,
+    BOOT_TIME_2S,
+    BOOT_TIME_3S,
+    BOOT_TIME_5S,
+    BOOT_TIMES,
+};
+
+/**
+ * What the screen shows at power-on.
+ *
+ * @param s: the settings.
+ * @return enum bootScreen.
+ */
+static inline uint8_t settings_bootScreen(const settings_t *s)
+{
+    return (uint8_t)(s->bootScreen | (s->bootScreenHigh << 1));
+}
+
+/**
+ * Set what the screen shows at power-on.
+ *
+ * @param s: the settings.
+ * @param screen: enum bootScreen.
+ */
+static inline void settings_setBootScreen(settings_t *s, const uint8_t screen)
+{
+    s->bootScreen = screen & 1;
+    s->bootScreenHigh = (screen >> 1) & 1;
+}
+
+/**
+ * What the QR code on the screen tells.
+ */
+enum qrContent
+{
+    QR_POSITION = 0, // geo: with the position
+    QR_MAP,          // A link to a map with it
+    QR_CALLSIGN,
+    QR_DMR_ID,
+    QR_CHANNEL,      // Name, frequencies and mode
+    QR_CONTENTS,
+};
 
 /**
  * Settings of a radio without saved ones (core/settings_default.c).

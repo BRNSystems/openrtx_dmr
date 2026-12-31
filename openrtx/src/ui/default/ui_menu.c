@@ -180,8 +180,9 @@ static void _ui_getTuningValue(char *buf, const uint8_t max_len,
         }
         case TUNE_BOOT_SCREEN:
             sniprintf(buf, max_len, "%s",
-                      (s->bootScreen == BOOT_SCREEN_CALLSIGN) ? "Callsign"
-                                                              : "Logo");
+                      (s->bootScreenHigh != 0) ? "Picture" :
+                      (s->bootScreen != 0)     ? "Callsign" :
+                                                 "Logo");
             return;
         case TUNE_TEXT_SCROLL: {
             static const char *const names[TEXT_SCROLLS] = { "Page", "Line",
@@ -697,6 +698,10 @@ int _ui_getDisplayValueName(char *buf, uint8_t max_len, uint8_t index)
         case D_BOOT_SCREEN:
             _ui_getTuningValue(buf, max_len, TUNE_BOOT_SCREEN);
             return 0;
+#ifdef CONFIG_BOOT_PICTURE
+        case D_BOOT_TIME:
+            return _ui_settingsListValue(buf, max_len, SETTING_BOOT_TIME);
+#endif
         case D_MENU_MEMORY:
             _ui_getTuningValue(buf, max_len, TUNE_MENU_MEMORY);
             return 0;
@@ -715,6 +720,13 @@ int _ui_getDisplayValueName(char *buf, uint8_t max_len, uint8_t index)
                       theme_name(last_state.settings.theme));
             return 0;
         default:
+#ifdef CONFIG_THEME_AUTO
+            if ((index >= D_NIGHT) && (index <= D_NIGHT_LAST)) {
+                _ui_settingsListValue(buf, max_len,
+                                      SETTING_NIGHT_MODE + index - D_NIGHT);
+                return 0;
+            }
+#endif
             if (index >= D_THEME_COLOR) {
                 const uint8_t pick =
                     last_state.settings.themeCustom[index - D_THEME_COLOR];

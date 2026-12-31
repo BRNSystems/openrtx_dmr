@@ -98,6 +98,7 @@ enum Mod17Flags {
 
 /* Trip computer of the GPS screen, core/gps_trip.h */
 #define CONFIG_GPS_TRIP
+#define CONFIG_GPS_SKY /* Satellites page: docs/specs/comfort.md */
 
 /* Main menu > Files, ui_files.c; needs CONFIG_FLASH_FS */
 #define CONFIG_FILE_BROWSER
@@ -146,6 +147,14 @@ enum Mod17Flags {
 #define CONFIG_TX_IN_MENUS /* docs/specs/tx-everywhere.md */
 #define CONFIG_RX_FILTER    /* Equalizer, notch: docs/specs/rx-filter.md */
 #define CONFIG_FM_RX_FILTER /* ... on FM voice, needs CONFIG_RX_FILTER */
+#define CONFIG_BATTERY_LOG /* Time left, history: docs/specs/comfort.md */
+#define CONFIG_THEME_AUTO /* Night theme by itself: docs/specs/comfort.md */
+#define CONFIG_SAFE_START /* Quiet after power-on: docs/specs/comfort.md */
+#define CONFIG_IDLE_OFF /* Off when nobody uses it: docs/specs/comfort.md */
+#define CONFIG_FOX_HISTORY /* Level over time: docs/specs/comfort.md */
+#define CONFIG_BOOT_PICTURE /* /config/boot.bmp: docs/specs/comfort.md */
+#define CONFIG_QR_CODE /* Position, callsign: docs/specs/comfort.md */
+#define CONFIG_AUDIO_SPECTRUM /* Of FM reception: docs/specs/comfort.md */
 #define CONFIG_SATELLITES /* Passes, Doppler: docs/specs/satellites.md */
 
 /* Scripts on the radio, core/script_run.h, docs/specs/automation.md */

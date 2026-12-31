@@ -206,7 +206,7 @@ bool netGuard_settingWritable(const uint16_t id)
     // Of those of the scripts: what would write files by itself
     static const char *const files[] = {
         "rec_",  "gpx_",      "gps_survey", "pocsag_save",
-        "sstv_", "event_log", "log_",
+        "sstv_", "event_log", "log_",       "fox_log",
     };
 
     if (scriptGuard_settingWritable(id) == false)

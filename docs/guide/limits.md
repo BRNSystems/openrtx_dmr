@@ -97,10 +97,10 @@ looked for in the pager. With a second radio neither was tried.
 | Network | IP and pings in DMR between two radios; IP of the PC by radio; browser, terminal, command line and `rtxctl.py` by radio; Windows and macOS; pages by scripts; second ID and *Own* addresses; name search |
 | Transmitting | TX without PTT: Also when dark |
 | Recorder | sending a recording, recording your own FM |
-| More tools | satellites, radar, locator, fixed position, converter, missed calls, Morse trainer, one-time codes; the parrot in DMR and M17 |
+| More tools | satellites, radar, locator, fixed position, converter, missed calls, Morse trainer, one-time codes, battery time left, QR codes, audio spectrum; the parrot in DMR and M17 |
 | GPS | waypoints, trip, signal log, nearest repeaters outdoors |
 | Scope | Auto listen with real signals |
-| Standby | how long the battery lasts, what Battery save saves |
+| Standby | how long the battery lasts, what Battery save saves; safe power-on; power off when idle |
 | Power | the levels Min to 25 mW were never measured. They are estimates |
 
 These features were tested by automatic tests and mostly in an emulator on a PC.

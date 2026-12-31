@@ -586,6 +586,13 @@ int hostlink_init(void);
 size_t hostlink_refuse(const uint8_t *data, const size_t len, uint8_t *out);
 
 /**
+ * Count of the frames the PC sent, to see whether it uses the radio.
+ *
+ * @return the count, wrapping.
+ */
+uint32_t hostlink_frames(void);
+
+/**
  * Run a command as if the PC had sent it, for the scripts. On the host link
  * thread only.
  *

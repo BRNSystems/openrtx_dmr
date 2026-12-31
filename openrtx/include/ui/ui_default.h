@@ -83,6 +83,9 @@ enum uiScreen
 #ifdef CONFIG_GPS_TRIP
     GPS_TRIP,
 #endif
+#ifdef CONFIG_GPS_SKY
+    GPS_SKY,
+#endif
     MENU_SETTINGS,
     MENU_BACKUP_RESTORE,
     MENU_BACKUP,
@@ -401,6 +404,10 @@ enum scopeSettingsItems {
     SC_FOX_TOP,
     SC_FOX_PERIOD,
 #endif
+#ifdef CONFIG_FOX_HISTORY
+    SC_FOX_HISTORY,
+    SC_FOX_LOG,
+#endif
 };
 #endif
 
@@ -429,6 +436,9 @@ enum displayItems
     D_HOME_SCREEN,
 #endif
     D_BOOT_SCREEN,
+#ifdef CONFIG_BOOT_PICTURE
+    D_BOOT_TIME,
+#endif
     D_MENU_MEMORY,
 #ifdef CONFIG_FILE_BROWSER
     D_TEXT_SCROLL,
@@ -436,6 +446,10 @@ enum displayItems
     D_BATTERY_TRIM,
 #ifdef CONFIG_PIX_FMT_RGB565
     D_THEME,
+#ifdef CONFIG_THEME_AUTO
+    D_NIGHT, ///< First of the settings of the night theme.
+    D_NIGHT_LAST = D_NIGHT + 3,
+#endif
     D_THEME_COLOR, ///< First of THEME_ROLES custom colours.
     D_THEME_LAST = D_THEME_COLOR + THEME_ROLES - 1,
 #endif
@@ -2066,6 +2080,24 @@ void _ui_tripKey(ui_state_t *ui_state, const kbd_msg_t msg);
 void _ui_drawTrip(ui_state_t *ui_state);
 
 /**
+ * Open the satellites page of the GPS screen, ui_sky.c.
+ */
+void _ui_skyEnter(void);
+
+/**
+ * Handle a key of the satellites page: Enter changes between the sky and the
+ * signals, Esc goes back to the GPS screen.
+ *
+ * @param msg: the key event.
+ */
+void _ui_skyKey(const kbd_msg_t msg);
+
+/**
+ * Draw the satellites page.
+ */
+void _ui_drawSky(void);
+
+/**
  * Leave the Last Heard screen, freeing the list.
  */
 void _ui_lastHeardExit(void);
@@ -2604,6 +2636,14 @@ void _ui_drawEditor(void);
  * system's error.
  */
 int _ui_imageOpen(const char *path);
+
+/**
+ * Draw a bitmap alone, as the boot screen.
+ *
+ * @param path: the file.
+ * @return false if it cannot be shown: the screen is then left cleared.
+ */
+bool _ui_imageShow(const char *path);
 
 /**
  * Close the image viewer. Safe when it is closed.

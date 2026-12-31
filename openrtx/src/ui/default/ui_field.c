@@ -53,6 +53,15 @@ static const struct fieldTool *const tools[] = {
     &ui_radarTool,
 #endif
     &ui_placeTool,      &ui_fixedTool,
+#ifdef CONFIG_BATTERY_LOG
+    &ui_batteryTool,
+#endif
+#ifdef CONFIG_QR_CODE
+    &ui_qrTool,
+#endif
+#ifdef CONFIG_AUDIO_SPECTRUM
+    &ui_spectrumTool,
+#endif
 #ifdef CONFIG_CONVERTER
     &ui_converterTool,
 #endif
@@ -106,6 +115,15 @@ static const uint16_t options[] = {
 #ifdef CONFIG_MORSE_TRAINER
     SETTING_CW_TRAIN_SPEED,  SETTING_CW_TRAIN_LESSON,
 #endif
+#ifdef CONFIG_BATTERY_LOG
+    SETTING_BATTERY_LOG,
+#endif
+#ifdef CONFIG_QR_CODE
+    SETTING_QR_CONTENT,
+#endif
+#ifdef CONFIG_AUDIO_SPECTRUM
+    SETTING_SPECTRUM_PEAKS,
+#endif
 #ifdef CONFIG_EMCOM
     SETTING_SCHEDULE_ALERT,  SETTING_SCHEDULE_TUNE,
     SETTING_ROLL_QUIET,
@@ -123,6 +141,7 @@ static bool direct;                      ///< Opened without the menu.
 static uint8_t menu;                     ///< Selected in the menu.
 static uint8_t option;                   ///< Selected in the options.
 static bool txBlocked;                   ///< By the converter, last seen.
+static bool txHeld;                      ///< After power-on, last seen.
 
 int _ui_fieldEnter(void)
 {
@@ -202,6 +221,11 @@ bool _ui_fieldTick(bool *sync_rtx)
         txBlocked = blocked;
         *sync_rtx = true;
     }
+    const bool isHeld = state_txHeld();
+    if (isHeld != txHeld) {
+        txHeld = isHeld;
+        *sync_rtx = true;
+    }
 #ifdef CONFIG_MISSED_CALLS
     redraw = _ui_missedTick();
 #endif
@@ -219,8 +243,36 @@ bool _ui_fieldTick(bool *sync_rtx)
     return redraw;
 }
 
+#ifdef CONFIG_SAFE_START
+/*
+ * The seconds left of the safe power-on, and what is held.
+ */
+static bool drawHold(void)
+{
+    static const char *const names[SAFE_START_MODES] = {
+        [SAFE_START_OFF] = "",
+        [SAFE_START_NO_TX] = "Own TX off",
+        [SAFE_START_QUIET] = "Quiet",
+        [SAFE_START_BOTH] = "Safe",
+    };
+    const uint8_t mode = last_state.settings.safeStart;
+
+    if ((last_state.holdLeft == 0) || (mode >= SAFE_START_MODES))
+        return false;
+
+    gfx_print(layout.top_pos, FONT_SIZE_6PT, TEXT_ALIGN_CENTER,
+              theme_color(THEME_WARNING), "%s %u s", names[mode],
+              last_state.holdLeft);
+    return true;
+}
+#endif
+
 bool _ui_fieldDrawTop(void)
 {
+#ifdef CONFIG_SAFE_START
+    if (drawHold())
+        return true;
+#endif
 #ifdef CONFIG_EMCOM
     if (_ui_scheduleDrawTop())
         return true;

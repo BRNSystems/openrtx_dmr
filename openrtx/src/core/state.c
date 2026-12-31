@@ -56,6 +56,10 @@ static int bootSettingsRet;
 static int bootVfoRet;
 #endif
 
+#ifdef CONFIG_SAFE_START
+static struct safeStartHold hold; ///< Of the power-on.
+#endif
+
 state_t state;
 pthread_mutex_t state_mutex;
 static long long int lastUpdate = 0;
@@ -179,6 +183,17 @@ static void checkAprsSettings(settings_t *s)
     s->aprsComment[sizeof(s->aprsComment) - 1] = '\0';
 }
 
+/*
+ * Follow the safe power-on, core/safe_start.h.
+ */
+static void updateHold(void)
+{
+#ifdef CONFIG_SAFE_START
+    state.holdLeft = safeStart_left(&hold, &state.settings, (uint32_t)getTick(),
+                                    platform_getPttStatus());
+#endif
+}
+
 void state_init()
 {
     pthread_mutex_init(&state_mutex, NULL);
@@ -274,6 +289,10 @@ void state_init()
     state.v_bat = battery_trim(platform_getVbat(), state.settings.vbatTrim);
     state.charge = battery_getCharge(state.v_bat);
     state.rssi = -127.0f;
+#ifdef CONFIG_SAFE_START
+    hold.since = (uint32_t)getTick();
+#endif
+    updateHold();
     const uint8_t knob = platform_getVolumeLevel();
     state.volume = state_volume(knob, knob);
 
@@ -624,6 +643,7 @@ void state_task()
     state.v_bat += (vbat * 2) / 100;
 #endif
 
+    updateHold();
     state.volume = state_volume(platform_getVolumeLevel(), state.volume);
 
     state.charge = battery_getCharge(state.v_bat);
@@ -741,7 +761,12 @@ uint8_t state_volume(const uint8_t knob, const uint8_t previous)
      * A 50% average between the previous value and the knob: quick to
      * follow, without the jitter of the knob when it is not moved.
      */
-    return (uint8_t)(((uint16_t)knob + previous) / 2U);
+    const uint8_t volume = (uint8_t)(((uint16_t)knob + previous) / 2U);
+#ifdef CONFIG_SAFE_START
+    return safeStart_volume(&state.settings, state.holdLeft, volume);
+#else
+    return volume;
+#endif
 }
 
 void state_ownChannel(void)
@@ -755,7 +780,8 @@ void state_ownChannel(void)
 bool state_txAllowed(void)
 {
     if (state.channel.rx_only || state.txDisable || state_uiBlocksOwn()
-        || state_listenOnly() || converter_txBlocked(&state.settings))
+        || state_listenOnly() || state_txHeld()
+        || converter_txBlocked(&state.settings))
         return false;
 
     return !state.standby || (state.settings.standbyTx == STANDBY_TX_ALL)
@@ -774,6 +800,7 @@ void state_txInhibits(rtxStatus_t *cfg, const channel_t *ch)
     cfg->txRepliesOnly = state.standby && (dark == STANDBY_TX_REPLIES)
                       && !ownPasses;
     cfg->txOwnOnly = limited && ownPasses;
+    cfg->txHeld = state_txHeld();
     cfg->uiTxDisable = state.uiTxDisable;
     cfg->pttInMenus = state.pttInMenus;
     cfg->ownInMenus = state.ownInMenus;

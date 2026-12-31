@@ -572,6 +572,21 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_DUAL_ROUND] = NUM("dual_round", 0, 1),
     [SETTING_SHORTCUTS] = NUM("shortcuts", 0, SHORTCUT_USE_NUM - 1),
     [SETTING_ZONE_AUTO] = NUM("zone_auto", 0, ZONE_AUTO_NUM - 1),
+    [SETTING_BATTERY_LOG] = FLAG("battery_log"),
+    [SETTING_NIGHT_MODE] = NUM("night_mode", 0, NIGHT_MODES - 1),
+    [SETTING_NIGHT_THEME] = NUM("night_theme", 0, THEME_COUNT - 1),
+    [SETTING_NIGHT_FROM] = NUM("night_from", 0, 23),
+    [SETTING_NIGHT_TO] = NUM("night_to", 0, 23),
+    [SETTING_SAFE_START] = NUM("safe_start", 0, SAFE_START_MODES - 1),
+    [SETTING_SAFE_START_TIME] = NUM("safe_start_time", 0, SAFE_START_TIMES - 1),
+    [SETTING_SAFE_START_VOLUME] = NUM("safe_start_volume", 0, SAFE_START_VOLUMES - 1),
+    [SETTING_IDLE_OFF] = NUM("idle_off", 0, IDLE_OFF_TIMES - 1),
+    [SETTING_IDLE_OFF_RX] = FLAG("idle_off_rx"),
+    [SETTING_FOX_HISTORY] = NUM("fox_history", 0, FOX_HISTORY_SPANS - 1),
+    [SETTING_FOX_LOG] = FLAG("fox_log"),
+    [SETTING_BOOT_TIME] = NUM("boot_time", 0, BOOT_TIMES - 1),
+    [SETTING_QR_CONTENT] = NUM("qr_content", 0, QR_CONTENTS - 1),
+    [SETTING_SPECTRUM_PEAKS] = FLAG("spectrum_peaks"),
 };
 // clang-format on
 
@@ -868,7 +883,6 @@ static const struct settingField fields[SETTING_COUNT] = {
     [SETTING_MDC_DELAY] = BITS(mdcDelay),
     [SETTING_KISS_SERIAL] = BITS(kissSerial),
     [SETTING_HOME_SCREEN] = BITS(homeScreen),
-    [SETTING_BOOT_SCREEN] = BITS(bootScreen),
     [SETTING_GAMES_RADIO] = BITS(gamesRadio),
     [SETTING_DMR_PING_REPLY] = BITS(dmrPingReply),
     [SETTING_M17_SPEED] = BITS(m17Speed),
@@ -1001,6 +1015,21 @@ static const struct settingField fields[SETTING_COUNT] = {
     [SETTING_DUAL_ROUND] = BITS(dualRound),
     [SETTING_SHORTCUTS] = BITS(shortcuts),
     [SETTING_ZONE_AUTO] = BITS(zoneAuto),
+    [SETTING_BATTERY_LOG] = BITS(batteryLog),
+    [SETTING_NIGHT_MODE] = BITS(nightMode),
+    [SETTING_NIGHT_THEME] = BITS(nightTheme),
+    [SETTING_NIGHT_FROM] = AT(nightFrom),
+    [SETTING_NIGHT_TO] = AT(nightTo),
+    [SETTING_SAFE_START] = BITS(safeStart),
+    [SETTING_SAFE_START_TIME] = BITS(safeStartTime),
+    [SETTING_SAFE_START_VOLUME] = BITS(safeStartVolume),
+    [SETTING_IDLE_OFF] = BITS(idleOff),
+    [SETTING_IDLE_OFF_RX] = BITS(idleOffRx),
+    [SETTING_FOX_HISTORY] = BITS(foxHistory),
+    [SETTING_FOX_LOG] = BITS(foxLog),
+    [SETTING_BOOT_TIME] = BITS(bootTime),
+    [SETTING_QR_CONTENT] = BITS(qrContent),
+    [SETTING_SPECTRUM_PEAKS] = BITS(spectrumPeaks),
 };
 // clang-format on
 
@@ -1030,6 +1059,9 @@ static bool getSplit(const settings_t *s, const uint16_t id, int64_t *value)
         case SETTING_SSTV_TX_MODE:
             *value = settings_sstvTxMode(s);
             return true;
+        case SETTING_BOOT_SCREEN:
+            *value = settings_bootScreen(s);
+            return true;
         default:
             return false;
     }
@@ -1056,6 +1088,9 @@ static bool setSplit(settings_t *s, const uint16_t id, const int64_t value)
             return true;
         case SETTING_SSTV_TX_MODE:
             settings_setSstvTxMode(s, value);
+            return true;
+        case SETTING_BOOT_SCREEN:
+            settings_setBootScreen(s, value);
             return true;
         default:
             return false;
@@ -1270,6 +1305,8 @@ static const struct {
     { "games_", SECTION_UI },      { "home_", SECTION_UI },       { "boot_", SECTION_UI },
     { "pin", SECTION_UI },         { "blackout", SECTION_UI },
     { "auto_lock", SECTION_UI },   { "lock_ptt", SECTION_UI },
+    { "night_", SECTION_UI },      { "qr_", SECTION_UI },
+    { "spectrum_", SECTION_UI },
 };
 
 uint8_t settings_section(const uint16_t id)

@@ -75,7 +75,8 @@ typedef struct
             txOwnOnly  : 1, /**< Standby: all but the PTT may send */
             aprsAway   : 1, /**< The rtx thread is on the APRS frequency,
                               *   for a beacon: never in a configuration */
-            _padding4  : 4; /**< Padding to 8 bits             */
+            txHeld     : 1, /**< Just powered on: the PTT key only */
+            _padding4  : 3; /**< Padding to 8 bits             */
 
     freq_t rxFrequency;     /**< RX frequency, in Hz           */
     freq_t txFrequency;     /**< TX frequency, in Hz           */
@@ -339,6 +340,18 @@ static inline bool rtx_txDisabled(const rtxStatus_t *status)
 }
 
 /**
+ * Whether the VOX may not transmit. It is the PTT of somebody who speaks, but
+ * also of any noise: held after power-on, core/safe_start.h.
+ *
+ * @param status: current RTX status.
+ * @return true when a transmission by VOX is disabled.
+ */
+static inline bool rtx_voxDisabled(const rtxStatus_t *status)
+{
+    return (status->txHeld != 0) || rtx_txDisabled(status);
+}
+
+/**
  * Whether speech begun with the PTT has to end now, in the modes where a menu
  * opened meanwhile does not end it.
  *
@@ -362,7 +375,7 @@ static inline bool rtx_overDisabled(const rtxStatus_t *status)
 static inline bool rtx_replyDisabled(const rtxStatus_t *status,
                                      const bool ownScreen)
 {
-    return (status->txDisable != 0)
+    return (status->txDisable != 0) || (status->txHeld != 0)
         || ((status->uiTxDisable != 0) && (status->ownInMenus == 0)
             && (ownScreen == false));
 }

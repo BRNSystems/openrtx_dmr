@@ -12,6 +12,7 @@
 #include "core/gpx_log.h"
 #include "core/gps_trip.h"
 #include "core/gps_survey.h"
+#include "core/utils.h"
 #include "rtx/rtx.h"
 #include <string.h>
 #include <stdbool.h>
@@ -142,9 +143,9 @@ void gps_task(const struct gpsDevice *dev)
                 gps_data.fix_type = frame.fix_type;
                 for (int i = 0; i < 12; i++)
                 {
-                    if (frame.sats[i] != 0 && frame.sats[i] < 31)
+                    if (frame.sats[i] > 0 && frame.sats[i] <= 32)
                     {
-                        gps_data.active_sats |= 1 << (frame.sats[i] - 1);
+                        gps_data.active_sats |= 1U << (frame.sats[i] - 1);
                     }
                 }
             }
@@ -155,14 +156,9 @@ void gps_task(const struct gpsDevice *dev)
         {
             // Parse only sentences 1 - 3, maximum 12 satellites
             struct minmea_sentence_gsv frame;
-            if (minmea_parse_gsv(&frame, sentence) && (frame.msg_nr < 3))
+            if (minmea_parse_gsv(&frame, sentence) && (frame.msg_nr >= 1)
+                && (frame.msg_nr <= 3))
             {
-                // When the first sentence arrives, clear all the old data
-                if (frame.msg_nr == 1)
-                {
-                    memset(&gps_data.satellites[0], 0x00, 12 * sizeof(gpssat_t));
-                }
-
                 gps_data.satellites_in_view = frame.total_sats;
                 for (int i = 0; i < 4; i++)
                 {
@@ -172,6 +168,15 @@ void gps_task(const struct gpsDevice *dev)
                     gps_data.satellites[index].azimuth = frame.sats[i].azimuth;
                     gps_data.satellites[index].snr = frame.sats[i].snr;
                 }
+
+                // The last sentence: no satellites behind it. Not cleared at
+                // the first, or the ones in view would come and go
+                const size_t end = 4 * (size_t) frame.msg_nr;
+                if ((frame.msg_nr == frame.total_msgs)
+                    && (end < ARRAY_SIZE(gps_data.satellites)))
+                    memset(&gps_data.satellites[end], 0x00,
+                           (ARRAY_SIZE(gps_data.satellites) - end)
+                               * sizeof(gpssat_t));
             }
         }
         break;

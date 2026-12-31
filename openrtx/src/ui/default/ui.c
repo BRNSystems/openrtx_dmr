@@ -73,6 +73,8 @@
 #include <strings.h>
 #include "core/trace.h"
 #include "core/battery.h"
+#include "core/position.h"
+#include "core/theme_auto.h"
 #include "core/input.h"
 #include "core/gps.h"
 #include "core/utils.h"
@@ -491,6 +493,9 @@ const char *const display_items[] =
     "Home screen",
 #endif
     "Boot screen",
+#ifdef CONFIG_BOOT_PICTURE
+    "Boot time",
+#endif
     "Menu memory",
 #ifdef CONFIG_FILE_BROWSER
     "Text scroll",
@@ -498,6 +503,12 @@ const char *const display_items[] =
     "Battery trim",
 #ifdef CONFIG_PIX_FMT_RGB565
     "Theme",
+#ifdef CONFIG_THEME_AUTO
+    "Night theme on",
+    "Night theme",
+    "Night from",
+    "Night to",
+#endif
     "Bg colour",
     "Text colour",
     "Dim colour",
@@ -1080,6 +1091,35 @@ static bool txMarked = false; ///< The mark is on the screen.
 #endif
 static bool layout_ready = false;
 static bool redraw_needed = true;
+
+/*
+ * The theme due: at night the one of the night. Looked at each minute, or when
+ * a setting it depends on changed.
+ */
+static uint8_t themeDue(const state_t *now)
+{
+#ifdef CONFIG_THEME_AUTO
+    static uint32_t seen;
+    static bool night;
+    const settings_t *s = &now->settings;
+    const uint32_t clock = (now->time.year < 25)
+                             ? 0 : datetime_toSeconds(&now->time);
+    const uint32_t key = ((clock / 60U) << 12) ^ (s->nightMode << 10)
+                       ^ (s->nightFrom << 5) ^ s->nightTo ^ 1U;
+
+    if (key != seen) {
+        struct position pos;
+        position_get(&pos, &now->gps_data, s);
+        seen = key;
+        night = themeAuto_isNight(s, &pos, clock);
+        redraw_needed = true;
+    }
+    if (night)
+        return s->nightTheme;
+#endif
+
+    return now->settings.theme;
+}
 
 #ifdef CONFIG_GPS
 /*
@@ -1691,6 +1731,13 @@ static bool _ui_stepTheme(const uint8_t item, const int8_t dir)
                                % THEME_COUNT;
         return true;
     }
+
+#ifdef CONFIG_THEME_AUTO
+    if ((item >= D_NIGHT) && (item <= D_NIGHT_LAST)) {
+        _ui_settingsListChange(SETTING_NIGHT_MODE + item - D_NIGHT, dir > 0);
+        return true;
+    }
+#endif
 
     if ((item < D_THEME_COLOR) || (item > D_THEME_LAST))
         return false;
@@ -2571,8 +2618,12 @@ static void _ui_stepTuning(const enum tuningSetting id, const int8_t dir)
                                           HOME_SCREENS - 1);
             break;
         case TUNE_BOOT_SCREEN:
+#ifdef CONFIG_BOOT_PICTURE
+            _ui_settingsListChange(SETTING_BOOT_SCREEN, dir > 0);
+#else
             s->bootScreen = _ui_stepClamp(s->bootScreen, dir, 0,
-                                          BOOT_SCREENS - 1);
+                                          BOOT_SCREEN_CALLSIGN);
+#endif
             break;
         case TUNE_SQL_STEP:
             s->sqlStep = _ui_stepClamp(s->sqlStep, dir, 0, SQL_STEPS - 1);
@@ -4014,6 +4065,8 @@ void ui_init()
 #endif
 }
 
+#define BOOT_PICTURE "/config/boot.bmp" ///< BOOT_SCREEN_PICTURE
+
 /*
  * The power-on screen with the callsign instead of the logo.
  */
@@ -4048,10 +4101,18 @@ static void _ui_drawBootCallsign(void)
 
 void ui_drawSplashScreen()
 {
-    theme_apply(state.settings.theme, state.settings.themeCustom);
+    theme_apply(themeDue(&state), state.settings.themeCustom);
     gfx_clearScreen();
 
-    if ((state.settings.bootScreen == BOOT_SCREEN_CALLSIGN)
+#ifdef CONFIG_BOOT_PICTURE
+    if ((settings_bootScreen(&state.settings) == BOOT_SCREEN_PICTURE)
+        && _ui_imageShow(BOOT_PICTURE)) {
+        vp_announceSplashScreen();
+        return;
+    }
+#endif
+
+    if ((settings_bootScreen(&state.settings) == BOOT_SCREEN_CALLSIGN)
         && (state.settings.callsign[0] != '\0')) {
         _ui_drawBootCallsign();
         vp_announceSplashScreen();
@@ -5226,6 +5287,30 @@ static void _ui_batteryWarnUpdate(void)
 }
 #endif
 
+#ifdef CONFIG_IDLE_OFF
+/*
+ * Beeps when an idle radio is about to go off, core/idle_off.h.
+ */
+static void _ui_idleUpdate(void)
+{
+    static const uint16_t beeps[] = { 660, 8, 440, 8, 330, 12, 0, 0 };
+    static bool ending;
+
+    if (state.idleEnds == ending)
+        return;
+
+    ending = state.idleEnds;
+    redraw_needed = true;
+    if (!ending)
+        return;
+
+    if (state.settings.blackout < BLACKOUT_SCREEN)
+        _ui_exitStandby(getTick());
+    if (!state.standby)
+        vp_beepSeries(beeps);
+}
+#endif
+
 #define CALLED_TONE_HZ 1400   ///< Called by a code, see code_squelch.h.
 #define CALLED_TONE_TICKS 20  ///< vp_tick() calls, 25 ms each.
 
@@ -5386,6 +5471,9 @@ void ui_updateFSM(bool *sync_rtx)
 #endif
 #ifdef CONFIG_BATTERY_WARN
     _ui_batteryWarnUpdate();
+#endif
+#ifdef CONFIG_IDLE_OFF
+    _ui_idleUpdate();
 #endif
 #ifdef CONFIG_SMS_HISTORY
 #ifdef CONFIG_PIN_LOCK
@@ -6752,10 +6840,21 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 _ui_tripKey(&ui_state, msg);
                 break;
 #endif
+#ifdef CONFIG_GPS_SKY
+            case GPS_SKY:
+                _ui_skyKey(msg);
+                break;
+#endif
             case MENU_GPS:
 #ifdef CONFIG_GPS_TRIP
                 if (msg.keys & KEY_3) {
                     _ui_tripEnter(&ui_state);
+                    break;
+                }
+#endif
+#ifdef CONFIG_GPS_SKY
+                if (msg.keys & KEY_5) {
+                    _ui_skyEnter();
                     break;
                 }
 #endif
@@ -7296,6 +7395,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         case D_BOOT_SCREEN:
                             _ui_stepTuning(TUNE_BOOT_SCREEN, -1);
                             break;
+#ifdef CONFIG_BOOT_PICTURE
+                        case D_BOOT_TIME:
+                            _ui_settingsListChange(SETTING_BOOT_TIME, false);
+                            break;
+#endif
                         case D_MENU_MEMORY:
                             _ui_stepTuning(TUNE_MENU_MEMORY, -1);
                             break;
@@ -7350,6 +7454,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         case D_BOOT_SCREEN:
                             _ui_stepTuning(TUNE_BOOT_SCREEN, 1);
                             break;
+#ifdef CONFIG_BOOT_PICTURE
+                        case D_BOOT_TIME:
+                            _ui_settingsListChange(SETTING_BOOT_TIME, true);
+                            break;
+#endif
                         case D_MENU_MEMORY:
                             _ui_stepTuning(TUNE_MENU_MEMORY, 1);
                             break;
@@ -9288,7 +9397,7 @@ void ui_flushSmsHistory(void)
 
 bool ui_updateGUI()
 {
-    theme_apply(last_state.settings.theme, last_state.settings.themeCustom);
+    theme_apply(themeDue(&last_state), last_state.settings.themeCustom);
 #ifdef CONFIG_SCREENSHOT
     if (_ui_screenshotTask())
         return false;
@@ -9437,6 +9546,11 @@ bool ui_updateGUI()
 #ifdef CONFIG_GPS_TRIP
         case GPS_TRIP:
             _ui_drawTrip(&ui_state);
+            break;
+#endif
+#ifdef CONFIG_GPS_SKY
+        case GPS_SKY:
+            _ui_drawSky();
             break;
 #endif
 #endif
@@ -9721,6 +9835,10 @@ bool ui_updateGUI()
     if (!ui_state.pin_locked)
 #endif
         _ui_drawScheduleNotice();
+#endif
+#ifdef CONFIG_IDLE_OFF
+    if (last_state.idleEnds)
+        _ui_drawNoticeBox("Off in a minute: press a key");
 #endif
 #ifdef CONFIG_TX_IN_MENUS
     if (txMarked)
