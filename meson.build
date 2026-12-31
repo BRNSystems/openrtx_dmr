@@ -569,6 +569,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/radar.c',
              'openrtx/src/core/locator.c',
              'openrtx/src/core/sun.c',
+             'openrtx/src/core/missed_calls.c',
              'openrtx/src/core/repeaters.c',
              'openrtx/src/core/pocsag_rx.c',
              'openrtx/src/core/msg_contacts.c',
@@ -775,6 +776,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/radar.c',
                'openrtx/src/core/locator.c',
                'openrtx/src/core/sun.c',
+               'openrtx/src/core/missed_calls.c',
                'openrtx/src/core/repeaters.c',
                'openrtx/src/core/pocsag_rx.c',
                'openrtx/src/core/msg_contacts.c',
@@ -1903,6 +1905,10 @@ position_test = executable('position_test',
                            sources : unit_test_src + ['tests/unit/position.cpp'],
                            kwargs  : unit_test_opts)
 
+missed_calls_test = executable('missed_calls_test',
+                               sources : unit_test_src + ['tests/unit/missed_calls.cpp'],
+                               kwargs  : unit_test_opts)
+
 waypoints_test = executable('waypoints_test',
                             sources : unit_test_src + ['tests/unit/waypoints.cpp'],
                             kwargs  : unit_test_opts)
@@ -2566,6 +2572,7 @@ test('Satellites Test', satellites_test)
 test('Radar Test', radar_test)
 test('Sun and Locator Test', sun_locator_test)
 test('Position Test', position_test)
+test('Missed Calls Test', missed_calls_test)
 test('Repeaters Test', repeaters_test)
 test('Messenger Contacts Test', msg_contacts_test)
 test('SSTV Image Test', sstv_image_test)
