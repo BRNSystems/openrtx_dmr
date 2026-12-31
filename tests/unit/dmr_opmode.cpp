@@ -15,6 +15,7 @@
 #include <cerrno>
 #include <cstring>
 #include <deque>
+#include <array>
 #include <vector>
 
 #include "core/dmr_net.h"
@@ -166,13 +167,23 @@ int dmr_sendCsbk(const uint8_t *)
 {
     return 0;
 }
-void dmr_setTxExtras(const uint8_t (*)[DMR_LC_ALIAS_BYTES], const size_t,
-                     const bool)
+using EmbeddedLc = std::array<uint8_t, DMR_LC_ALIAS_BYTES>;
+static std::vector<EmbeddedLc> txExtras;
+static std::vector<EmbeddedLc> rxExtras;
+void dmr_setTxExtras(const uint8_t (*lc)[DMR_LC_ALIAS_BYTES],
+                     const size_t count, const bool)
 {
+    txExtras.resize(count);
+    memcpy(txExtras.data(), lc, count * DMR_LC_ALIAS_BYTES);
 }
-int dmr_popRxAlias(uint8_t *)
+int dmr_popRxAlias(uint8_t *lc)
 {
-    return -EAGAIN;
+    if (rxExtras.empty())
+        return -EAGAIN;
+
+    memcpy(lc, rxExtras.back().data(), DMR_LC_ALIAS_BYTES);
+    rxExtras.pop_back();
+    return 0;
 }
 void dmr_getCallInfo(struct dmrCallInfo *info)
 {
@@ -716,6 +727,42 @@ TEST_CASE("DMR mode follows a text until it is acknowledged", "[dmr][opmode]")
         REQUIRE(sent.size() == 2);
         REQUIRE(peerReads(sent[1]).ackRequested == false);
     }
+}
+
+TEST_CASE("DMR mode sends and shows positions in voice calls", "[dmr][opmode]")
+{
+    Radio radio;
+    rxExtras.clear();
+    state.gps_data = {};
+    state.gps_data.latitude = 50087000;
+    state.gps_data.longitude = 14421000;
+    state.gps_data.fix_quality = 1;
+    state.gps_data.fix_type = FIX_TYPE_3D;
+    state.settings.dmrPositionTx = 0;
+    radio.run(3000);
+    REQUIRE(txExtras.empty());
+
+    state.settings.dmrPositionTx = 1;
+    radio.run(100);
+    REQUIRE(txExtras.size() == 1);
+    REQUIRE(txExtras[0][0] == 0x08);
+    const EmbeddedLc before = txExtras[0];
+
+    // The one at the start of the call is at most 2 s old
+    state.gps_data.latitude += 1000;
+    radio.run(2100);
+    REQUIRE(txExtras[0] != before);
+
+    REQUIRE(radio.status.dmrRxPosition == 0);
+    rxExtras.push_back(before);
+    radio.run(100);
+    REQUIRE(radio.status.dmrRxPosition == 1);
+    REQUIRE(abs(radio.status.dmrRxLatitude - 50087000) <= 6);
+
+    state.gps_data.fix_quality = 0;
+    radio.run(100);
+    REQUIRE(txExtras.empty());
+    state.settings.dmrPositionTx = 0;
 }
 
 TEST_CASE("DMR mode wakes a repeater up only when asked and allowed",

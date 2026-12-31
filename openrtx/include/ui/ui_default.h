@@ -2293,6 +2293,18 @@ const char *_ui_msgPeerName(ui_state_t *ui_state,
                             const struct sms_history_entry *entry, char *buf);
 
 /**
+ * Print where the talker of a DMR call is: distance and direction, or the
+ * locator when the own position is not known.
+ *
+ * @param buf: output buffer.
+ * @param size: its bytes.
+ * @param latitude: of the talker, millionths of a degree.
+ * @param longitude: of the talker, millionths of a degree.
+ */
+void _ui_dmrPlace(char *buf, const size_t size, const int32_t latitude,
+                  const int32_t longitude);
+
+/**
  * Advance the roaming between DMR repeaters on the MEM screen
  * (docs/specs/dmr-roaming.md); call it on every pass of the UI thread.
  *

@@ -477,6 +477,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_MSG_REPEAT] = NUM("msg_repeat", 0, MSG_REPEAT_NUM - 1),
     [SETTING_DMR_ROAM] = NUM("dmr_roam", 0, DMR_ROAM_NUM - 1),
     [SETTING_DMR_ROAM_WAKE] = NUM("dmr_roam_wake", 0, 1),
+    [SETTING_DMR_POSITION_TX] = NUM("dmr_position_tx", 0, 1),
 };
 // clang-format on
 
@@ -950,6 +951,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->dmrRoam;
         case SETTING_DMR_ROAM_WAKE:
             return s->dmrRoamWake;
+        case SETTING_DMR_POSITION_TX:
+            return s->dmrPositionTx;
         case SETTING_SCRIPT_TX:
             return s->scriptTx;
         case SETTING_SCRIPT_BOOT:
@@ -1622,6 +1625,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_DMR_ROAM_WAKE:
             s->dmrRoamWake = v;
+            break;
+        case SETTING_DMR_POSITION_TX:
+            s->dmrPositionTx = v;
             break;
         case SETTING_SCRIPT_TX:
             s->scriptTx = v;

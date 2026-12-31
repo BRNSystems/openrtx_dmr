@@ -340,16 +340,21 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                 const char *destination_type = rtxStatus.dmrRxPrivate ? "ID" : "TG";
                 // An emergency call is shown in the warning colour
                 const bool emergency = rtxStatus.dmrRxEmergency;
+                char place[16];
+                if (rtxStatus.dmrRxPosition)
+                    _ui_dmrPlace(place, sizeof(place), rtxStatus.dmrRxLatitude,
+                                 rtxStatus.dmrRxLongitude);
+                else
+                    sniprintf(place, sizeof(place), "CC%d", rtxStatus.dmrRxCc);
                 _ui_printFitted(layout.line2_pos, layout.line2_font,
                                 TEXT_ALIGN_CENTER,
                                 theme_color(emergency ? THEME_WARNING :
                                                         THEME_TEXT),
                                 _ui_lineWidthBeside(layout.line2_symbol_size,
                                                     SYMBOL_CALL_RECEIVED),
-                                "%s%s %lu CC%d", emergency ? "EMERGENCY " : "",
+                                "%s%s %lu %s", emergency ? "EMERGENCY " : "",
                                 destination_type,
-                                (unsigned long)rtxStatus.dmrRxDst,
-                                rtxStatus.dmrRxCc);
+                                (unsigned long)rtxStatus.dmrRxDst, place);
             }
             else if(rtxStatus.dmrOwnId == 0)
             {

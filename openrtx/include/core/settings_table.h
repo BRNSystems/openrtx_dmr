@@ -387,6 +387,7 @@ enum settingId {
     SETTING_MSG_REPEAT,
     SETTING_DMR_ROAM,
     SETTING_DMR_ROAM_WAKE,
+    SETTING_DMR_POSITION_TX,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

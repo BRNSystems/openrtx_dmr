@@ -121,7 +121,7 @@
  */
 #define FLCO_MASK 0x3F
 #define FLCO_ALIAS_FIRST 4
-#define FLCO_ALIAS_LAST 7
+#define FLCO_GPS_INFO 8
 #define ALIAS_RING_LCS 4 ///< Received alias LCs queued for the protocol layer.
 #define ALIAS_LEAD_SUPERFRAMES 3 ///< Voice LC alone, then the alias between.
 
@@ -943,7 +943,7 @@ static void handleAliasLc(const uint8_t *lc)
     uint8_t flco = lc[0] & FLCO_MASK;
 
     if ((lc[1] != DMR_FID_ETSI) || (flco < FLCO_ALIAS_FIRST)
-        || (flco > FLCO_ALIAS_LAST)
+        || (flco > FLCO_GPS_INFO)
         || (memcmp(lastAliasLc, lc, DMR_LC_ALIAS_BYTES) == 0))
         return;
 

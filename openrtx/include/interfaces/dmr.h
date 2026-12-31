@@ -31,7 +31,9 @@ extern "C" {
 #define DMR_DATA_BLOCK_BYTES 12 ///< Payload of a data burst, before FEC.
 #define DMR_DATA_BLOCK_MAX 24   ///< ... of the largest one, rate 1.
 #define DMR_LC_ALIAS_BYTES 9    ///< An embedded link control: FLCO to data.
-#define DMR_LC_ALIAS_MAX 4      ///< Embedded LCs of one talker alias.
+#define DMR_LC_ALIAS_MAX \
+    5                           ///< Embedded LCs of one talker alias, and
+                                ///  of the position.
 
 /**
  * Data types of the data bursts carried by this interface, ETSI TS 102 361-1

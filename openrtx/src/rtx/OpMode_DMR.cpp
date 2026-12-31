@@ -24,6 +24,7 @@
 #include "core/xfer.h"
 #include "protocols/data/dmr_arq.h"
 #include "protocols/data/dmr_data.h"
+#include "protocols/data/dmr_gps_info.h"
 #include "protocols/data/dmr_signal.h"
 #include "protocols/data/dmr_lrrp.h"
 #include "protocols/data/dmr_sms.h"
@@ -151,6 +152,8 @@ static constexpr long long ALERT_RETRY_MS = 1500;
 static constexpr long long ALARM_GAP_MS = 1000;
 /// A repeater already on the air is heard within this time after a retune.
 static constexpr long long WAKE_DELAY_MS = 200;
+/// The position sent with a voice call is not older at its start.
+static constexpr long long POSITION_AGE_MS = 2000;
 /// One caller or alarm is shown once within this time.
 static constexpr long long REPEAT_MS = 10000;
 /// Confirmed data: the terminator of the sender goes before our answer.
@@ -216,6 +219,8 @@ struct dmrDataBuffers {
     uint8_t aliasCount;   ///< LCs of the alias to send, 0 for none.
     uint8_t aliasLc[DMR_LC_ALIAS_MAX][DMR_LC_ALIAS_BYTES]; ///< Alias to send.
     char aliasCall[10];   ///< Callsign the alias LCs were built from.
+    bool positionOn;      ///< The last of the LCs is the own position.
+    long long positionAt; ///< When it was taken.
     bool extrasKnown;     ///< Extras were handed to the link layer once.
     bool extrasEmergency; ///< ... with the emergency bit.
     uint8_t csbk[DMR_CSBK_BYTES]; ///< Signalling block being sent.
@@ -544,6 +549,7 @@ void OpMode_DMR::rxState(rtxStatus_t *const status)
             data->emergencyShown = false;
         }
         status->dmrRxAlias[0] = '\0';
+        status->dmrRxPosition = 0;
     }
 
     if ((data != nullptr) && info.active && info.emergency
@@ -1481,6 +1487,13 @@ void OpMode_DMR::extrasState(rtxStatus_t *const status)
                     sizeof(status->dmrRxAlias) - 1);
             status->dmrRxAlias[sizeof(status->dmrRxAlias) - 1] = '\0';
         }
+
+        struct dmrGpsInfo info;
+        if (dmrGpsInfo_decode(lc, &info)) {
+            status->dmrRxLatitude = info.latitude;
+            status->dmrRxLongitude = info.longitude;
+            status->dmrRxPosition = 1;
+        }
     }
 
     if (transmitting || dmr_txActive())
@@ -1495,7 +1508,14 @@ void OpMode_DMR::extrasState(rtxStatus_t *const status)
                          && (strncmp(call, data->aliasCall,
                                      sizeof(data->aliasCall)) != 0);
 
-    if (data->extrasKnown && (aliasStale == false)
+    // Only a measured position is sent
+    const bool position = state.settings.dmrPositionTx
+                       && gps_hasPosition(&state.gps_data);
+    const long long now = getTick();
+    const bool positionStale = position
+                            && ((now - data->positionAt) >= POSITION_AGE_MS);
+    if (data->extrasKnown && (aliasStale == false) && !positionStale
+        && (position == data->positionOn)
         && ((aliasWanted != false) == (data->aliasCount != 0))
         && (markCalls == data->extrasEmergency))
         return;
@@ -1507,7 +1527,17 @@ void OpMode_DMR::extrasState(rtxStatus_t *const status)
         data->aliasCount = dmrAlias_encode(data->aliasCall, data->aliasLc);
     }
 
-    dmr_setTxExtras(data->aliasLc, data->aliasCount, markCalls);
+    uint8_t count = data->aliasCount;
+    if (position) {
+        const struct dmrGpsInfo info = { state.gps_data.latitude,
+                                         state.gps_data.longitude };
+        dmrGpsInfo_encode(&info, data->aliasLc[count]);
+        count++;
+    }
+
+    data->positionOn = position;
+    data->positionAt = now;
+    dmr_setTxExtras(data->aliasLc, count, markCalls);
     data->extrasKnown = true;
     data->extrasEmergency = markCalls;
 }

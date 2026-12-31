@@ -132,6 +132,11 @@ emergency are started by F1 after you assign the key. They were written from
 descriptions of the standard and never tried with another radio. **Do not rely
 on the emergency call.**
 
+When the other radio sends its position within a call, the screen shows how far
+and in which direction it is, or its locator while your own position is not
+known. **Send position** sends yours with every call, off at first: everyone on
+the channel receives it.
+
 There is no encryption. The AES page in the specs is a study only.
 
 ### From repeater to repeater

@@ -184,7 +184,10 @@ typedef struct
     uint8_t  dmrSeenCc    : 4,         /**< Colour code of the signal  */
              dmrSeenCcValid : 1,       /**< ... heard just now         */
              dmrDataAck   : 1,         /**< DMR answer confirmed data  */
-             dmrUdpCompress : 2;       /**< enum dmrUdpCompress        */
+             dmrUdpCompress : 2,       /**< enum dmrUdpCompress        */
+             dmrRxPosition : 1;        /**< The talker's is below      */
+    int32_t  dmrRxLatitude;            /**< 1e-6 degrees               */
+    int32_t  dmrRxLongitude;           /**< 1e-6 degrees               */
     uint32_t dmrCallId;                /**< Whom PTT calls now         */
     uint8_t  dmrCallPrivate : 1,       /**< ... as a private call      */
              dmrCallKind : 2,          /**< enum dmrTargetKind         */

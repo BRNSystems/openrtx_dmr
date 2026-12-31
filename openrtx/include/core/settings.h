@@ -429,7 +429,8 @@ typedef struct
     uint8_t msgRepeat      : 2,          // enum msgRepeat, core/msg_delivery.h
             dmrRoam        : 3,          // enum dmrRoamTime, core/dmr_roam.h
             dmrRoamWake    : 1,          // DMR: wake repeaters while roaming
-            _reservedGm1   : 2;
+            dmrPositionTx  : 1,          // DMR: own position in voice calls
+            _reservedGm1   : 1;
 }
 __attribute__((packed)) settings_t;
 

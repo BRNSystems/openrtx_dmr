@@ -1356,6 +1356,12 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "before the radio listens, so that it answers. It is sent once a "
           "minute or less often, never on a busy channel. Off by default.",
           OFF_ON),
+    [SETTING_DMR_POSITION_TX] = H(
+        DX "Send position",
+        "Send the own GPS position within DMR voice calls: radios that know "
+        "it show where this radio is. Everyone on the channel receives it. Off by "
+        "default.",
+        OFF_ON),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {

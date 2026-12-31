@@ -77,6 +77,20 @@ other formats start at octet 3. Padding is zero.
   settings, ISO 8-bit, header plus the blocks it needs (a callsign fits the
   header alone). Rotation as in section 1.
 
+### Position of the talker
+
+GPS Info link control (FLCO 8, FID 0), ETSI TS 102 361-2 V2.4.1 7.1.1.3: 4
+reserved bits, position error (3 bits), longitude (25) and latitude (24) in
+steps of 360/2^25 degrees, two's complement.
+
+- Receive (`protocols/data/dmr_gps_info.c`): during the call the second line
+  shows the distance and direction in place of the colour code, or the locator
+  without an own position. Zeros in both are taken as no position.
+- Send (setting `dmr_position_tx`, **default off**): the GPS position, at most
+  2 s old at the start of the call, as one more LC after the alias in the same
+  rotation. Never the stored position, and nothing without a fix. The error is
+  sent as not known.
+
 ## 3. Call alert, radio check (CSBK)
 
 CSBK octets: `0x80 | CSBKO`, FID, octet 2, octet 3, first ID (4-6), second ID

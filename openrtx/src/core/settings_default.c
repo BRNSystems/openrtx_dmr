@@ -303,4 +303,5 @@ const settings_t default_settings =
     .msgRepeat = MSG_REPEAT_OFF,        // Messages are sent once
     .dmrRoam = DMR_ROAM_OFF,            // Stay on the DMR repeater
     .dmrRoamWake = 0,                   // ... without transmitting
+    .dmrPositionTx = 0,                 // DMR calls carry no position
 };

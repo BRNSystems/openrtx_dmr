@@ -343,7 +343,7 @@ than what is online. What was missing here, most useful first:
 | 6 | APRS beacons by time or by movement | open; transmits by itself, so off by default |
 | 7 | DTMF from the keypad during TX, stored sequences, decoder | open |
 | 8 | DMR roaming between repeaters | built: [spec](specs/dmr-roaming.md); not tried with real ones |
-| 9 | Position inside DMR voice calls | open |
+| 9 | Position inside DMR voice calls | built: [spec](specs/dmr-extras.md); not tried on the air |
 | 10 | DMR tones: talk, refused, end of call | done, as 1 |
 | 11 | Low battery warnings, time left | warnings done, same; time left open |
 | 12 | Fixed position without GPS | built: [spec](specs/position.md); not in beacons |
