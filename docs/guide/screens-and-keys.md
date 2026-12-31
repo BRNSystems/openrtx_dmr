@@ -130,7 +130,8 @@ Menu
 |   |-- Diagnostics, Ping, Packets heard
 |   |-- More tools               missed calls, satellites, radar, locator,
 |   |                            fixed position, Morse trainer,
-|   |                            one-time codes
+|   |                            one-time codes, PACE plan, schedules,
+|   |                            net control
 |   `-- Scripts, DMR call
 |-- Games
 |-- Settings

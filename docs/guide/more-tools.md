@@ -173,3 +173,76 @@ the account, Enter.
 
 The time must be right to about 30 seconds. "GPS time" is good. With "Time of the
 radio" in red check the clock if a code is refused.
+
+## PACE plan
+
+Where to call when a channel does not work: **P**rimary, **A**lternate,
+**C**ontingency, **E**mergency. Write `/config/pace.txt`, one line each: the
+letter, where, and a note.
+
+```
+P,OM0RATN,Call on the hour
+A,145.500,Simplex
+C,433.450 dmr,Channel 12 on the other radios
+E,#12,Listen for five minutes
+```
+
+Where is the name of a channel, its number (`#12`), or a frequency in MHz with a
+mode (`fm`, `dmr`, `m17`). Nothing behind it means FM.
+
+| Key | What it does |
+|---|---|
+| Up, Down | choose |
+| Enter | show the note; again: tune there |
+| F1 | read it aloud, press again to stop. Needs the voice files |
+
+## Schedules
+
+The radio reminds you of a net, and can listen to it for you. Write
+`/config/schedule.txt`, one line each: time, days, minutes, where, and a note.
+
+```
+19:00,mon-fri,30,OM0RATN,Evening net
+08:30,sat sun,15,145.500,Simplex round
+12:00,daily,5,,Check the batteries
+```
+
+The times are those the radio shows, so its **UTC timezone** setting counts.
+"Where" is written as in the PACE plan; leave it empty for a reminder alone.
+
+In **More tools > Settings**:
+
+| Setting | What it does |
+|---|---|
+| Alarm | Off, a line on the screen, or that and a beep (default) |
+| Tune on alarm | go to the channel, and back when the time is over. Off by default |
+
+The radio goes there from the main screen after 5 seconds of silence, so a call is
+never cut off. With the squelch open it does not go. While it is there the top
+line says "until 19:30", and it **only listens: the PTT is off**.
+
+| Key | What it does while it is there |
+|---|---|
+| Enter | stay on that channel, the PTT works again |
+| Esc | go back now |
+| any other | go back, then do what the key always does |
+
+It works in standby too: leave the main screen open. The display stays dark.
+
+**Schedules** in the menu lists them; Enter shows one, Enter again tunes there now.
+
+## Net control
+
+A list of who checked in to a net, up to 60 stations.
+
+| Key | What it does |
+|---|---|
+| `*` | type a callsign or DMR ID: `2` is A, again B; Down for the next letter on the same key, `#` for digits and back |
+| `#` | pick a station heard lately |
+| Enter | next state: in, tfc (has traffic), prio (priority), left |
+| 9 | take the station out |
+| 0 | new net: Enter keeps the old list in a file, 9 deletes it |
+
+The title counts who is there, and who of them has traffic or priority. The list
+survives switching off. It is `/nets/current.csv`; the old ones lie beside it,
+named by date and time in UTC, and open in a spreadsheet.
