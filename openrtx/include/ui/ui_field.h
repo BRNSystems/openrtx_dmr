@@ -67,6 +67,27 @@ bool _ui_missedTick(void);
 bool _ui_missedDrawTop(void);
 #endif
 
+#ifdef CONFIG_OVER_REPORT
+extern const struct fieldTool ui_overReportTool;
+
+/**
+ * Follow the event log for the report of each over, at each pass of the UI
+ * thread.
+ *
+ * @return true when the report came or went.
+ */
+bool _ui_overReportTick(void);
+
+/**
+ * The report of the last over, for the main screen.
+ *
+ * @param buf: the text, OVER_REPORT_LINE_SIZE bytes hold any.
+ * @param size: its bytes.
+ * @return false if none is to be shown.
+ */
+bool _ui_overReportLine(char *buf, const size_t size);
+#endif
+
 #ifdef CONFIG_SATELLITES
 extern const struct fieldTool ui_satellitesTool;
 
@@ -114,6 +135,108 @@ const char *_ui_relayMark(void);
 
 #ifdef CONFIG_TOTP
 extern const struct fieldTool ui_totpTool;
+#endif
+
+#ifdef CONFIG_PROFILES
+extern const struct fieldTool ui_profileTool;
+#endif
+
+#ifdef CONFIG_ZONE_PLACES
+extern const struct fieldTool ui_zonePlaceTool;
+
+/**
+ * Follow the areas of the zones, docs/specs/zone-places.md, at each pass of
+ * the UI thread.
+ *
+ * @param editing: something is typed on the main screen, or its macro menu
+ * is open.
+ * @param sync_rtx: set when the radio has to be configured again.
+ * @return true if the screen has to be drawn again.
+ */
+bool _ui_zonePlaceTick(const bool editing, bool *sync_rtx);
+
+/**
+ * A key, before the screen gets it: it answers the question.
+ *
+ * @param msg: the key.
+ * @param locked: the keys are locked, it only ends the question.
+ * @param sync_rtx: set when the radio has to be configured again.
+ * @return true if the key was used up.
+ */
+bool _ui_zonePlaceKey(const kbd_msg_t msg, const bool locked, bool *sync_rtx);
+
+/**
+ * Draw the question, or the name of the zone, over any screen.
+ */
+void _ui_drawZonePlaceNotice(void);
+
+/**
+ * Go to the first channel of a zone from a main screen, ui.c.
+ *
+ * @param pos: position in the codeplug.
+ * @param sync_rtx: set when the radio has to be configured again.
+ */
+void _ui_goToZone(const uint16_t pos, bool *sync_rtx);
+#endif
+
+#ifdef CONFIG_SHORTCUTS
+extern const struct fieldTool ui_shortcutTool;
+extern const struct fieldTool ui_settingTool; ///< One setting, not in the menu.
+
+/**
+ * Do what a digit stands for, docs/specs/shortcuts.md.
+ *
+ * @param digit: the digit.
+ * @param sync_rtx: set when the radio has to be configured again.
+ * @return false if the digit has no shortcut.
+ */
+bool _ui_shortcutRun(const uint8_t digit, bool *sync_rtx);
+
+/**
+ * End the message of a shortcut after its time, at each pass of the UI
+ * thread.
+ *
+ * @return true if the screen has to be drawn again.
+ */
+bool _ui_shortcutTick(void);
+
+/**
+ * Draw the message of a shortcut over any screen, if there is one.
+ */
+void _ui_drawShortcutNotice(void);
+
+/*
+ * What a shortcut needs of the menus, ui.c
+ */
+
+/**
+ * @param index: from 0: the main menu, then the field tools.
+ * @return the name of the entry, NULL past the last one.
+ */
+const char *_ui_menuEntryName(const size_t index);
+
+/**
+ * Open an entry of the main menu or a field tool.
+ *
+ * @param name: its name, in upper or lower case.
+ * @return false if there is none.
+ */
+bool _ui_openMenuEntry(const char *name);
+
+/**
+ * Open a field tool from the main screen or the main menu.
+ *
+ * @param tool: the tool.
+ */
+void _ui_openFieldTool(const struct fieldTool *tool);
+
+/**
+ * Run an action of the F1 key on the main screen, also from the main menu.
+ *
+ * @param action: enum keyAction.
+ * @param sync_rtx: set when the radio has to be configured again.
+ */
+void _ui_runAction(const uint8_t action, bool *sync_rtx);
 #endif
 
 #ifdef CONFIG_EMCOM
@@ -194,6 +317,20 @@ void _ui_drawScheduleNotice(void);
 int _ui_fieldEnter(void);
 
 /**
+ * Open one of them without their menu: leaving it leaves them all.
+ *
+ * @param tool: the tool.
+ * @return 0, or a negative errno value.
+ */
+int _ui_fieldOpen(const struct fieldTool *tool);
+
+/**
+ * @param index: place in the menu.
+ * @return the tool, NULL past the last one.
+ */
+const struct fieldTool *_ui_fieldTool(const size_t index);
+
+/**
  * Close them. Safe when they are closed.
  */
 void _ui_fieldExit(void);
@@ -248,6 +385,13 @@ typedef void (*fieldRow_t)(const size_t index, char *left, char *right,
  */
 void _ui_fieldList(const char *title, const size_t count, const size_t selected,
                    fieldRow_t row);
+
+/**
+ * Whether the radio may be tuned elsewhere by itself: no message, other side
+ * of dual watch, satellite, roaming or text repeater needs it. The caller
+ * looks at the screen, the keys, the squelch, a scan and the schedules.
+ */
+bool _ui_fieldRadioFree(void);
 
 /**
  * Draw a title at the top.

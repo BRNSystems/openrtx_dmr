@@ -7,6 +7,7 @@
 #ifndef ROLL_CALL_H
 #define ROLL_CALL_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -18,8 +19,8 @@ extern "C" {
  * The stations checked in to a net, docs/specs/emcom.md. The list is a CSV
  * file on the volume, read when the tool opens and written after a change:
  *
- *     number,station,state,time_utc
- *     1,OM0ABC,traffic,2026-12-31 19:02:11
+ *     number,station,state,time_utc,heard_utc
+ *     1,OM0ABC,traffic,2026-12-31 19:02:11,2026-12-31 19:20:45
  */
 
 #define ROLL_DIR "/nets"
@@ -44,6 +45,7 @@ enum rollState {
  */
 struct rollEntry {
     uint32_t time;                   ///< UTC seconds since 2000, 0 unknown.
+    uint32_t heard;                  ///< The same, when it was heard last.
     char station[ROLL_STATION_SIZE]; ///< Callsign or DMR ID, upper case.
     uint8_t state;                   ///< enum rollState.
 };
@@ -75,6 +77,54 @@ const char *roll_stateName(const uint8_t state);
  */
 int roll_checkIn(struct rollCall *roll, const char *station,
                  const uint32_t time, size_t *index);
+
+/**
+ * A station was heard. Nothing happens for one that is not in the list or
+ * was heard later than that already.
+ *
+ * @param roll: the list.
+ * @param station: its callsign or DMR ID, in any case.
+ * @param time: UTC seconds since 2000, 0 if not known.
+ * @return true if it changed the list.
+ */
+bool roll_heard(struct rollCall *roll, const char *station,
+                const uint32_t time);
+
+/**
+ * How long a station has been quiet.
+ *
+ * @param entry: the station.
+ * @param now: UTC seconds since 2000, 0 if not known.
+ * @return minutes, 0 if a time is not known or the station has left.
+ */
+uint32_t roll_quietMinutes(const struct rollEntry *entry, const uint32_t now);
+
+/**
+ * @param choice: enum rollQuiet.
+ * @return minutes after which a station counts as quiet, 0 for never.
+ */
+uint32_t roll_quietLimit(const uint8_t choice);
+
+/**
+ * Find a station that has been quiet for long.
+ *
+ * @param roll: the list.
+ * @param from: place of the first one looked at, wrapping around.
+ * @param now: UTC seconds since 2000.
+ * @param limit: minutes, 0 for never.
+ * @return its place, or -ENOENT.
+ */
+int roll_nextQuiet(const struct rollCall *roll, const size_t from,
+                   const uint32_t now, const uint32_t limit);
+
+/**
+ * @param roll: the list.
+ * @param now: UTC seconds since 2000.
+ * @param limit: minutes, 0 for never.
+ * @return stations that have been quiet for so long.
+ */
+size_t roll_countQuiet(const struct rollCall *roll, const uint32_t now,
+                       const uint32_t limit);
 
 /**
  * Take a station out of the list.

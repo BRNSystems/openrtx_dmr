@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 351 settings in use.
+There are 357 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -298,6 +298,8 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | DW settle | `dual_guard_10ms` | dual | 3 to 50 | 9 | Settling after a retune, 10 ms units. |
 | DW alert | `dual_alert` | dual | 0 = Once<br>1 = Every<br>2 = Never | 0 = Once | Beep on activity. |
 | DW PTT | `dual_ptt` | dual | 0 = Shown<br>1 = Heard | 0 = Shown | Which side PTT transmits on. |
+| DW list | `dual_list` | dual | 0 to 255 | 0 | Number of a scan list. Dual watch also looks at its channels, 16 at most. The PTT never transmits on them. 0: no list. |
+| DW look at | `dual_round` | dual | 0 = One<br>1 = All | 0 = One | With a list: one channel at each interval, in turn, or all of them at once. All misses less there, and more on the side shown. |
 
 ## Settings > GPS
 
@@ -468,6 +470,10 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | No answer | `rec_missed` | recorder | 0 = Off<br>1 = List<br>2 = Record | 1 = List | Calls to the own ID or callsign that get no answer: a list of them, and their number on the screen. With Record each call to this radio is also recorded. It needs the event log. |
 | CW speed | `cw_train_speed` | cw | 0 = 8<br>1 = 12<br>2 = 16<br>3 = 24 | 1 = 12 | Speed of the CW letters of More tools, in words per minute (WPM). |
 | CW letters | `cw_train_lesson` | cw | 1 to 35 | 1 | How many letters the CW of More tools has: 1 is the first two, each step adds one. |
+| Over report | `over_report` | radio | 0 = Off<br>1 = 5 s<br>2 = 10 s<br>3 = Next over | 1 = 5 s | After each reception show on the main screen how long it was, and its average and strongest level: for this time, or until the next one ends. It needs the event log. |
+| Quiet stations | `roll_quiet` | radio | 0 = Off<br>1 = 5 min<br>2 = 10 min<br>3 = 15 min<br>4 = 30 min<br>5 = 60 min | 4 = 30 min | Net control marks a station that was not heard for this long. Heard are callsigns and DMR IDs of the event log, and what you mark by hand. |
+| Shortcuts | `shortcuts` | radio | 0 = Off<br>1 = Menu<br>2 = Menu and held | 2 = Menu and held | Where a digit runs what Tools > More tools > Shortcuts gave it: in the main menu, and also held on the main screens. A digit without a shortcut does what it always did. |
+| Zone by place | `zone_auto` | radio | 0 = Off<br>1 = Ask<br>2 = Switch | 0 = Off | When the radio comes into the area of a zone, given in Tools > More tools > Zone places: ask to use the zone, or switch to it by itself from the memory screen. It needs the GPS or an own position. |
 
 ## Settings > System Fusion
 

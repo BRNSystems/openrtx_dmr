@@ -133,7 +133,11 @@ bool netGuard_hostlink(const uint8_t cmd, const uint8_t *arg, const size_t len)
             return renameOk(arg, len);
         case HOSTLINK_CMD_CONFIG:
             // It could set the password: the web page has its own way
-            return (len == 0) || (arg[0] != HOSTLINK_CONFIG_SET);
+            // Nor may a stranger let the radio transmit with a profile
+            return (len == 0)
+                || ((arg[0] != HOSTLINK_CONFIG_SET)
+                    && ((arg[0] != HOSTLINK_CONFIG_PROFILE_LOAD) || (len < 2)
+                        || (arg[1] == 0)));
         case HOSTLINK_CMD_XFER:
             if ((len > 0) && (arg[0] == HOSTLINK_XFER_SEND))
                 return argPathOk(arg, len, XFER_PATH);

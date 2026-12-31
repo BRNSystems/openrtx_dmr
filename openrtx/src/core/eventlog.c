@@ -344,6 +344,20 @@ size_t eventlog_lastHeard(struct eventRecord *out, const size_t max)
     return found;
 }
 
+uint32_t eventlog_seconds(const uint32_t packed)
+{
+    const datetime_t t = {
+        .year = (int8_t)(packed >> 26),
+        .month = (int8_t)((packed >> 22) & 0x0FU),
+        .date = (int8_t)((packed >> 17) & 0x1FU),
+        .hour = (int8_t)((packed >> 12) & 0x1FU),
+        .minute = (int8_t)((packed >> 6) & 0x3FU),
+        .second = (int8_t)(packed & 0x3FU),
+    };
+
+    return (packed == 0) ? 0 : datetime_toSeconds(&t);
+}
+
 uint32_t eventlog_packTime(const datetime_t *t)
 {
     return (((uint32_t)t->year & 0x3FU) << 26)

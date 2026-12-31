@@ -74,6 +74,7 @@ statement, a command or another argument.
 |---|---|
 | `message` | text, from, to, kind (rtty, pocsag, aprs, dmr, m17, ...) |
 | `signal`, `signal_end` | freq, rssi: squelch or mode activity |
+| `over` | from, to, kind, freq, rssi (strongest), value (0.1 s), text: a reception in the event log |
 | `call`, `call_end` | from, to, text (talker alias): digital voice |
 | `caller` | text: the MDC1200, FleetSync or 5-tone ID heard in FM |
 | `tx`, `tx_end` | freq |
@@ -103,7 +104,7 @@ pair useful and needs nothing more here.
 `fox start|stop`, `rec start [--mic]|stop|pause|play F|send F`,
 `config set NAME=VALUE`, `sms ID TEXT`, `rtty`, `pocsag`, `aprs`, `m17`,
 `cw`, `hell`, `dtmf`, `selcall`, `ptt SECONDS`, `sstv-send PATH`,
-`xfer-send ID PATH`, `xfer-cancel`, and `raw HEX...`, any command of the
+`xfer-send ID PATH`, `xfer-cancel`, `profile NAME`, and `raw HEX...`, any command of the
 host link by its bytes. Each becomes a host link command and runs through
 the same table as one from the PC.
 

@@ -135,6 +135,27 @@ With List there is a recording only if the [recorder](recorder.md) records
 received DMR or M17 by itself. The event log must be on. Calls to a group are
 never listed.
 
+## Over reports
+
+"How do you hear me?" After each reception the main screen shows a small line
+above the meter:
+
+```
+4.2 s avg -95 max -88 dBm
+```
+
+That is how long the over was, its average level and its strongest one. It comes a
+second after the signal has ended. **More tools > Settings > Over report** sets
+how long it stays: 5 s as delivered, 10 s, until the next over ends, or Off.
+
+**Over reports** in the menu lists the last 24 receptions with the average level.
+Enter shows one: frequency, mode, station, and how far the strongest level is
+above the average. More than 10 dB means that the station fades or moves.
+
+The numbers come from the [event log](standby-and-log.md#event-log), which has to
+be on. Overs shorter than half a second are left out. In DMR the average is
+counted in steps of 2 dB.
+
 ## Morse trainer
 
 The radio plays a letter, you type it. Only the speaker is used, nothing is
@@ -294,9 +315,72 @@ A list of who checked in to a net, up to 60 stations.
 | `*` | type a callsign or DMR ID: `2` is A, again B; Down for the next letter on the same key, `#` for digits and back |
 | `#` | pick a station heard lately |
 | Enter | next state: in, tfc (has traffic), prio (priority), left |
+| 1 | the station was heard now, for FM without IDs |
+| 3 | go to the next quiet station |
 | 9 | take the station out |
 | 0 | new net: Enter keeps the old list in a file, 9 deletes it |
 
-The title counts who is there, and who of them has traffic or priority. The list
+The title counts who is there, and who of them has traffic or priority.
+
+**Who went quiet:** a station not heard for 30 minutes shows "q 42m", and the
+title counts them. **Settings > Quiet stations** changes the time or switches it
+off. In DMR, M17 and Fusion the radio hears by itself who talks, also while this
+list is closed (the [event log](standby-and-log.md#event-log) has to be on). In FM
+without an ID it cannot know: press `1` when you hear somebody. Without the clock
+nobody is quiet.
+
+The list
 survives switching off. It is `/nets/current.csv`; the old ones lie beside it,
 named by date and time in UTC, and open in a spreadsheet.
+
+## Profiles
+
+The settings of the radio under a name: "home", "hike", "net". Set the radio up as
+you want it, press `*` and type a name. Later choose the profile and press Enter:
+the radio first shows what would change.
+
+| Key | In the list | In the changes |
+|---|---|---|
+| Enter | show the changes | switch, but not the rows with `!` |
+| `#` | | switch those too |
+| `*` | save the present settings under a new name | |
+| 0 | overwrite this profile, it asks first | |
+| 9 | delete it, it asks first | |
+
+**`!` marks what could make the radio transmit by itself, lift a limit, or let
+others do more.** Nothing marked is ever switched by Enter, by a script or by a
+shortcut. Passwords, the PIN and calibration are never in a profile. The VFOs and
+the channel are not in it either.
+
+A profile is a text file, `/config/profiles/hike.ini`. Delete lines from it and it
+only switches what is left. See also `rtxctl.py profile`.
+
+## Shortcuts
+
+A digit can stand for a menu, a setting, an action of the F1 key, a script or a
+profile. Press it in the main menu, or **hold it on the main screen**.
+
+Choose the digit, Enter, the kind, then the target. In long lists `*` and `#` go
+ten rows. `#` in the list of kinds takes the shortcut away.
+
+A setting opens as a page of its own: Up and Down change it. As delivered no digit
+has a shortcut, and a digit without one does what it always did. **Settings >
+Shortcuts** limits them to the main menu or switches them off.
+
+## Zone places
+
+A zone can have a place on the map. When you come there the radio offers the zone.
+
+1. Go there, or set a fixed position. In **Zone places** choose the zone and press
+   Enter. It gets this place and a radius of 10 km.
+2. `*` and `#` change the radius, `9` takes the place away.
+3. Set **Settings > Zone by place** to Ask or Switch. It is Off as delivered.
+
+| Setting | What happens on coming into the area |
+|---|---|
+| Ask | "Zone Town? Enter goes there" on the main screen; Esc stays |
+| Switch | the radio goes to the first channel of the zone by itself, only from the memory screen and after 5 quiet seconds |
+
+It happens once for each arrival: a zone you choose by hand stays. Where areas
+overlap the smallest one counts. Your position is not transmitted by this. On the
+PC: `rtxctl.py zone-place set Town 48.1486 17.1077 20`.

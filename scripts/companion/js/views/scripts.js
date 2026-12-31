@@ -148,7 +148,7 @@ export function init(root, app) {
   async function runLine() {
     const line = lineIn.value.trim();
     if (!line || !app.link) return;
-    if (line === 'help') { add('> help\nfreq mode power bandwidth squelch dmr dmr-call channel scan dual scope fox rec config xfer-cancel ping\nBEEP LED NOTIFY LOG ECHO SET ...\nsms rtty pocsag aprs m17 cw hell dtmf selcall ptt sstv-send xfer-send (transmit)\n'); lineIn.value = ''; return; }
+    if (line === 'help') { add('> help\nfreq mode power bandwidth squelch dmr dmr-call channel scan dual scope fox rec config profile xfer-cancel ping\nBEEP LED NOTIFY LOG ECHO SET ...\nsms rtty pocsag aprs m17 cw hell dtmf selcall ptt sstv-send xfer-send (transmit)\n'); lineIn.value = ''; return; }
     history = [...history.filter((l) => l !== line), line].slice(-50);
     at = history.length;
     lineIn.value = '';

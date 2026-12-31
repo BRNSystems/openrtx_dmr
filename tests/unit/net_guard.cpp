@@ -161,6 +161,10 @@ TEST_CASE("Host link by radio reads, and changes with the setting",
     REQUIRE_FALSE(hostlink(HOSTLINK_CMD_CONFIG, "\x04net_password"));
     REQUIRE(hostlink(HOSTLINK_CMD_CONFIG, std::string(1, '\0')));
 
+    // A profile, but not what lets the radio transmit
+    REQUIRE(hostlink(HOSTLINK_CMD_CONFIG, std::string("\x06\0home", 6)));
+    REQUIRE_FALSE(hostlink(HOSTLINK_CMD_CONFIG, "\x06\x01home"));
+
     uint8_t secret[] = "\0\0\0\0\0\0/config/settings.ini";
     REQUIRE_FALSE(netGuard_air(HOSTLINK_CMD_FS_READ, secret, sizeof(secret) - 1,
                                true));

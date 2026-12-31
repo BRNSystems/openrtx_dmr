@@ -433,7 +433,7 @@ void *ui_threadFunc(void *arg)
             const channel_t *ch = &state.channel;
 #ifdef CONFIG_DUAL_WATCH
             if (state.dualAway)
-                ch = &state.dualOther.channel;
+                ch = state.dualChannel;
 #endif
 
             pthread_mutex_lock(&rtx_mutex);

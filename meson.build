@@ -265,6 +265,10 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_fixed.c',
                   'openrtx/src/ui/default/ui_converter.c',
                   'openrtx/src/ui/default/ui_missed.c',
+                  'openrtx/src/ui/default/ui_overreport.c',
+                  'openrtx/src/ui/default/ui_profile.c',
+                  'openrtx/src/ui/default/ui_shortcut.c',
+                  'openrtx/src/ui/default/ui_zoneplace.c',
                   'openrtx/src/ui/default/ui_relay.c',
                   'openrtx/src/ui/default/ui_morse.c',
                   'openrtx/src/ui/default/ui_totp.c',
@@ -713,6 +717,10 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/pace.c',
              'openrtx/src/core/schedule.c',
              'openrtx/src/core/roll_call.c',
+             'openrtx/src/core/over_report.c',
+             'openrtx/src/core/profile.c',
+             'openrtx/src/core/shortcut.c',
+             'openrtx/src/core/zone_place.c',
              'openrtx/src/core/repeaters.c',
              'openrtx/src/core/pocsag_rx.c',
              'openrtx/src/core/msg_contacts.c',
@@ -976,6 +984,10 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/pace.c',
                'openrtx/src/core/schedule.c',
                'openrtx/src/core/roll_call.c',
+               'openrtx/src/core/over_report.c',
+               'openrtx/src/core/profile.c',
+               'openrtx/src/core/shortcut.c',
+               'openrtx/src/core/zone_place.c',
                'openrtx/src/core/repeaters.c',
                'openrtx/src/core/pocsag_rx.c',
                'openrtx/src/core/msg_contacts.c',
@@ -2329,6 +2341,10 @@ totp_test = executable('totp_test',
                        sources : unit_test_src + ['tests/unit/totp.cpp'],
                        kwargs  : unit_test_opts)
 
+over_report_test = executable('over_report_test',
+                              sources : unit_test_src + ['tests/unit/over_report.cpp'],
+                              kwargs  : unit_test_opts)
+
 emcom_test = executable('emcom_test',
                         sources : unit_test_src + ['tests/unit/emcom.cpp'],
                         kwargs  : unit_test_opts)
@@ -2372,6 +2388,18 @@ channel_save_test = executable('channel_save_test',
 channel_digits_test = executable('channel_digits_test',
                                  sources : unit_test_src + ['tests/unit/channel_digits.cpp'],
                                  kwargs  : unit_test_opts)
+
+zone_place_test = executable('zone_place_test',
+                             sources : unit_test_src + ['tests/unit/zone_place.cpp'],
+                             kwargs  : unit_test_opts)
+
+shortcut_test = executable('shortcut_test',
+                           sources : unit_test_src + ['tests/unit/shortcut.cpp'],
+                           kwargs  : unit_test_opts)
+
+profile_test = executable('profile_test',
+                          sources : unit_test_src + ['tests/unit/profile.cpp'],
+                          kwargs  : unit_test_opts)
 
 config_file_test = executable('config_file_test',
                               sources : unit_test_src + ['tests/unit/config_file.cpp'],
@@ -3249,6 +3277,9 @@ test('Thread Watch Test', thread_watch_test)
 test('File System Test', fs_test)
 test('Settings File Test', settings_file_test)
 test('Config File Test', config_file_test)
+test('Settings Profile Test', profile_test)
+test('Shortcut Test', shortcut_test)
+test('Zone Place Test', zone_place_test)
 test('Codeplug CSV Test', codeplug_csv_test)
 test('File Transfer Test', filexfer_test)
 test('Spare pieces', erasure_test)
@@ -3268,6 +3299,7 @@ test('Text Gateway Test', gateway_test)
 test('Recorder Overs Test', recorder_over_test)
 test('One-Time Codes Test', totp_test)
 test('Emergency Tools Test', emcom_test)
+test('Over Report Test', over_report_test)
 test('Repeaters Test', repeaters_test)
 test('Messenger Contacts Test', msg_contacts_test)
 test('SSTV Image Test', sstv_image_test)

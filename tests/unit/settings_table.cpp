@@ -415,6 +415,12 @@ static const char *const NAMES[] = {
     "dstar_text",
     "marine_rx",
     "pager_rx",
+    "over_report",
+    "roll_quiet",
+    "dual_list",
+    "dual_round",
+    "shortcuts",
+    "zone_auto",
 };
 
 static bool isNumber(const struct settingInfo *info)

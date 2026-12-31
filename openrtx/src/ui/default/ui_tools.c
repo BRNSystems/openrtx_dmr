@@ -167,6 +167,7 @@ struct tools {
     uint8_t selected;                ///< Selected row of a view.
     uint8_t cipher;                  ///< enum cipherKind.
     uint8_t token;                   ///< Index of the last token.
+    bool direct;                     ///< Opened at a field tool.
     bool decode;                     ///< Cipher decodes.
     bool editing;                    ///< A number is being typed.
     bool formOk;                     ///< Outputs are valid.
@@ -192,6 +193,25 @@ int _ui_toolsEnter(void)
     textedit_init(&tl->key, tl->keyBuf, 0, KEY_MAX);
     return 0;
 }
+
+#ifdef CONFIG_FIELD_TOOLS
+int _ui_toolsEnterField(const struct fieldTool *tool)
+{
+    int ret = _ui_toolsEnter();
+    if (ret < 0)
+        return ret;
+
+    ret = _ui_fieldOpen(tool);
+    if (ret < 0) {
+        _ui_toolsExit();
+        return ret;
+    }
+
+    tl->view = VIEW_FIELD;
+    tl->direct = true;
+    return 0;
+}
+#endif
 
 void _ui_toolsExit(void)
 {
@@ -762,8 +782,11 @@ bool _ui_toolsKey(const kbd_msg_t msg, bool *sync_rtx)
 #endif
 #ifdef CONFIG_FIELD_TOOLS
         case VIEW_FIELD:
-            if (!_ui_fieldKey(msg, sync_rtx))
+            if (!_ui_fieldKey(msg, sync_rtx)) {
+                if (tl->direct)
+                    return false;
                 tl->view = VIEW_MENU;
+            }
             break;
 #endif
 #ifdef CONFIG_DMR

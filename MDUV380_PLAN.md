@@ -258,9 +258,9 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     - [ ] E comfort (being built): battery time left and history, day/night theme, GPS
           satellite page, safe power-on, power-off when idle, fox hunt history,
           boot picture, QR code of position or callsign, audio spectrum
-    - [ ] F reports (being built with G): radio check report per over (length, average, peak), stations
+    - [x] F reports (not tried on the radio): radio check report per over (length, average, peak), stations
           that went quiet in net control, "Full watch" of more than two channels
-    - [ ] G settings profiles on the radio, digit shortcuts, zone by position
+    - [x] G (not tried on the radio) settings profiles on the radio, digit shortcuts, zone by position
     - [x] H more-receivers: marine DSC and ATIS, 406 MHz beacons, DFM sondes,
           FLEX, all OK on the air at 433.5 MHz from our generator. Left
           out: M10/M20 and iMet sondes (no public document). To check: the

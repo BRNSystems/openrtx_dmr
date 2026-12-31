@@ -525,6 +525,13 @@ typedef struct
     uint8_t marineRx       : 2,          // enum marineRx, protocols/data/dsc.h
             pagerRx        : 2,          // enum pagerRx, protocols/data/flex.h
             _reservedMr1   : 4;
+    uint8_t overReport     : 2,          // enum overReport, over_report.h
+            rollQuiet      : 3,          // enum rollQuiet, roll_call.h
+            dualRound      : 1,          // enum dualRound, dualwatch.h
+            shortcuts      : 2;          // enum shortcutUse
+    uint8_t dualList;                    // Scan list also watched, 0: none
+    uint8_t zoneAuto       : 2,          // enum zoneAuto
+            _reservedZa1   : 6;
 }
 __attribute__((packed)) settings_t;
 
@@ -1236,6 +1243,50 @@ enum satDoppler {
     SAT_DOPPLER_RX,      ///< The receiver's.
     SAT_DOPPLER_BOTH,    ///< The transmitter's too.
     SAT_DOPPLER_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * How long the report of an over is shown, core/over_report.h.
+ */
+enum overReport {
+    OVER_REPORT_OFF = 0,
+    OVER_REPORT_5S,
+    OVER_REPORT_10S,
+    OVER_REPORT_NEXT, ///< Until the next over ends.
+    OVER_REPORT_NUM,  ///< Number of choices, not a choice.
+};
+
+/**
+ * What the radio does in the area of a zone, core/zone_place.h.
+ */
+enum zoneAuto {
+    ZONE_AUTO_OFF = 0,
+    ZONE_AUTO_ASK,    ///< Offer the zone.
+    ZONE_AUTO_SWITCH, ///< Go to it.
+    ZONE_AUTO_NUM,    ///< Number of choices, not a choice.
+};
+
+/**
+ * Where the digits run their shortcuts, core/shortcut.h.
+ */
+enum shortcutUse {
+    SHORTCUT_USE_OFF = 0,
+    SHORTCUT_USE_MENU, ///< In the main menu.
+    SHORTCUT_USE_HELD, ///< There, and held on the main screens.
+    SHORTCUT_USE_NUM,  ///< Number of choices, not a choice.
+};
+
+/**
+ * When a station of a net counts as quiet, core/roll_call.h.
+ */
+enum rollQuiet {
+    ROLL_QUIET_OFF = 0,
+    ROLL_QUIET_5M,
+    ROLL_QUIET_10M,
+    ROLL_QUIET_15M,
+    ROLL_QUIET_30M,
+    ROLL_QUIET_60M,
+    ROLL_QUIET_NUM, ///< Number of choices, not a choice.
 };
 
 /**

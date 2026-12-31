@@ -8,6 +8,7 @@
 #include "core/csv.h"
 #include "core/datetime.h"
 #include "core/fs.h"
+#include "core/settings.h"
 #include "core/text_file.h"
 #include <ctype.h>
 #include <errno.h>
@@ -17,7 +18,8 @@
 #include <string.h>
 
 #define TMP_FILE ROLL_DIR "/current.tmp"
-#define LINE_SIZE 80U
+#define LINE_SIZE 100U
+#define SECONDS_PER_MINUTE 60U
 #define TIME_SIZE 20U  ///< "2026-12-31 19:02:11" and its NUL.
 #define NAMES_MAX 100U ///< Names tried for a net that ends.
 #define CENTURY 2000U
@@ -27,10 +29,11 @@ enum rollField {
     FIELD_STATION,
     FIELD_STATE,
     FIELD_TIME,
-    FIELDS, ///< Number of fields, not a field.
+    FIELD_HEARD, ///< Not in the files of before.
+    FIELDS,      ///< Number of fields, not a field.
 };
 
-static const char header[] = "number,station,state,time_utc\n";
+static const char header[] = "number,station,state,time_utc,heard_utc\n";
 
 static const char *const stateNames[ROLL_STATES] = {
     [ROLL_IN] = "in",
@@ -78,6 +81,8 @@ int roll_checkIn(struct rollCall *roll, const char *station,
             continue;
         if (entry->state == ROLL_LEFT)
             entry->state = ROLL_IN;
+        if (time > entry->heard)
+            entry->heard = time;
         *index = i;
         return 1;
     }
@@ -87,11 +92,79 @@ int roll_checkIn(struct rollCall *roll, const char *station,
 
     struct rollEntry *entry = &roll->entry[roll->count];
     entry->time = time;
+    entry->heard = time;
     entry->state = ROLL_IN;
     memcpy(entry->station, name, sizeof(entry->station));
     *index = roll->count;
     roll->count++;
     return 0;
+}
+
+bool roll_heard(struct rollCall *roll, const char *station, const uint32_t time)
+{
+    char name[ROLL_STATION_SIZE];
+
+    if (!copyStation(name, station))
+        return false;
+
+    for (size_t i = 0; i < roll->count; i++) {
+        struct rollEntry *entry = &roll->entry[i];
+        if (strcmp(entry->station, name) != 0)
+            continue;
+        if (time <= entry->heard)
+            return false;
+        entry->heard = time;
+        return true;
+    }
+
+    return false;
+}
+
+uint32_t roll_quietMinutes(const struct rollEntry *entry, const uint32_t now)
+{
+    if ((entry->state == ROLL_LEFT) || (entry->heard == 0)
+        || (now <= entry->heard))
+        return 0;
+
+    return (now - entry->heard) / SECONDS_PER_MINUTE;
+}
+
+uint32_t roll_quietLimit(const uint8_t choice)
+{
+    static const uint8_t minutes[ROLL_QUIET_NUM] = {
+        [ROLL_QUIET_OFF] = 0,  [ROLL_QUIET_5M] = 5,   [ROLL_QUIET_10M] = 10,
+        [ROLL_QUIET_15M] = 15, [ROLL_QUIET_30M] = 30, [ROLL_QUIET_60M] = 60,
+    };
+
+    return (choice < ROLL_QUIET_NUM) ? minutes[choice] : 0;
+}
+
+int roll_nextQuiet(const struct rollCall *roll, const size_t from,
+                   const uint32_t now, const uint32_t limit)
+{
+    if (limit == 0)
+        return -ENOENT;
+
+    for (size_t i = 0; i < roll->count; i++) {
+        const size_t index = (from + i) % roll->count;
+        if (roll_quietMinutes(&roll->entry[index], now) >= limit)
+            return (int)index;
+    }
+
+    return -ENOENT;
+}
+
+size_t roll_countQuiet(const struct rollCall *roll, const uint32_t now,
+                       const uint32_t limit)
+{
+    size_t count = 0;
+
+    for (size_t i = 0; (limit != 0) && (i < roll->count); i++) {
+        if (roll_quietMinutes(&roll->entry[i], now) >= limit)
+            count++;
+    }
+
+    return count;
 }
 
 void roll_remove(struct rollCall *roll, const size_t index)
@@ -162,7 +235,8 @@ static bool parseLine(char *line, struct rollCall *roll)
     size_t index;
     uint8_t state = 0;
 
-    if (csv_split(line, field, FIELDS) != FIELDS)
+    const int fields = csv_split(line, field, FIELDS);
+    if (fields < FIELD_HEARD)
         return false;
 
     while ((state < ROLL_STATES)
@@ -175,6 +249,8 @@ static bool parseLine(char *line, struct rollCall *roll)
         return false;
 
     roll->entry[index].state = state;
+    if (fields == FIELDS)
+        roll_heard(roll, field[FIELD_STATION], parseTime(field[FIELD_HEARD]));
     return true;
 }
 
@@ -202,21 +278,32 @@ int roll_load(struct rollCall *roll)
     return (ret == -ENOENT) ? 0 : ret;
 }
 
+/*
+ * As in the file; nothing for a time that is not known.
+ */
+static void printTime(char *buf, const size_t size, const uint32_t time)
+{
+    const datetime_t t = datetime_fromSeconds(time);
+
+    buf[0] = '\0';
+    if (time != 0)
+        snprintf(buf, size, "20%02u-%02u-%02u %02u:%02u:%02u", t.year % 100U,
+                 (uint8_t)t.month % 100U, (uint8_t)t.date % 100U,
+                 (uint8_t)t.hour % 100U, (uint8_t)t.minute % 100U,
+                 (uint8_t)t.second % 100U);
+}
+
 static int putEntry(struct fsFile *file, const size_t number,
                     const struct rollEntry *entry)
 {
-    char time[TIME_SIZE] = "";
+    char time[TIME_SIZE];
+    char heard[TIME_SIZE];
     char line[LINE_SIZE];
 
-    if (entry->time != 0) {
-        const datetime_t t = datetime_fromSeconds(entry->time);
-        snprintf(time, sizeof(time), "20%02u-%02u-%02u %02u:%02u:%02u",
-                 t.year % 100U, (uint8_t)t.month % 100U, (uint8_t)t.date % 100U,
-                 (uint8_t)t.hour % 100U, (uint8_t)t.minute % 100U,
-                 (uint8_t)t.second % 100U);
-    }
-    snprintf(line, sizeof(line), "%u,%s,%s,%s\n", (unsigned int)number,
-             entry->station, roll_stateName(entry->state), time);
+    printTime(time, sizeof(time), entry->time);
+    printTime(heard, sizeof(heard), entry->heard);
+    snprintf(line, sizeof(line), "%u,%s,%s,%s,%s\n", (unsigned int)number,
+             entry->station, roll_stateName(entry->state), time, heard);
     return textFile_put(file, line);
 }
 

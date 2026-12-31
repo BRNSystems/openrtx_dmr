@@ -132,6 +132,11 @@ All of these transmit (TX).
 | `rtxctl.py config push my-settings.ini` | and back |
 | `rtxctl.py config export` | write the codeplug to CSV files on the radio |
 | `rtxctl.py config import channels zones` | read them |
+| `rtxctl.py profile save hike` | the present settings under a name; `list`, `rm` |
+| `rtxctl.py profile diff hike` | what switching to it would change |
+| `rtxctl.py profile load hike` | switch to it; `--all` also what is marked `!` |
+| `rtxctl.py shortcut set 1 menu Scope` | what a digit runs; `list`, `clear 1` |
+| `rtxctl.py zone-place set Town 48.15 17.11 20` | place and radius (km) of a zone; `list`, `rm Town` |
 | `rtxctl.py userdb-import user.csv --prefix 232` | DMR user list; `userdb-build` only writes the file |
 | `rtxctl.py zone-export 1` | a zone as a file to share |
 | `rtxctl.py zone-import /inbox/Zone.zone.csv` | |
@@ -151,6 +156,7 @@ minute for the end.
 | `rtxctl.py rec send memo.wav` | (TX) |
 | `rtxctl.py events read --count 20` | log of the overs |
 | `rtxctl.py events heard` | last callers |
+| `rtxctl.py net-control` | the stations of a net, and who went quiet |
 
 ## Scripts
 

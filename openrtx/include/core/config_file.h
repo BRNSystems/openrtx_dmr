@@ -29,6 +29,7 @@ extern "C" {
 #define CONFIG_DIR "/config"                        ///< Directory.
 #define CONFIG_SETTINGS_PATH "/config/settings.ini" ///< The settings file.
 #define CONFIG_SETTINGS_TMP "/config/settings.tmp"  ///< Written, renamed.
+#define CONFIG_KEYS_TMP "/config/keys.tmp"          ///< configFile_saveKeys().
 #define CONFIG_LINE_MAX 256 ///< Longest line read; longer ones are skipped.
 
 /**
@@ -60,6 +61,35 @@ int configFile_load(settings_t *settings, channel_t *vfo,
  */
 int configFile_save(const settings_t *settings, const channel_t *vfo,
                     bool (*stop)(void));
+
+/**
+ * Load some settings from a file of the same format, without VFOs, over the
+ * values already there. A setting not wanted is a line refused.
+ *
+ * @param path: the file.
+ * @param settings: settings, changed by the file.
+ * @param wanted: true for a setting the file may hold.
+ * @param report: filled with what was found; may be NULL.
+ * @return as configFile_load().
+ */
+int configFile_loadKeys(const char *path, settings_t *settings,
+                        bool (*wanted)(const uint16_t id),
+                        struct textReport *report);
+
+/**
+ * Write some settings to a file, without the help texts, through a
+ * temporary file and a rename. One caller at a time.
+ *
+ * @param dir: directory of the file, created if its parent exists.
+ * @param path: the file.
+ * @param settings: settings to save.
+ * @param wanted: true for a setting to write.
+ * @param head: text written first.
+ * @return as configFile_save().
+ */
+int configFile_saveKeys(const char *dir, const char *path,
+                        const settings_t *settings,
+                        bool (*wanted)(const uint16_t id), const char *head);
 
 #ifdef __cplusplus
 }

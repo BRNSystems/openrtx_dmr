@@ -211,6 +211,7 @@ $altitude $speed $sats $heap $ok $error`
 | `caller` | an ID heard in FM |
 | `tx`, `tx_end` | the radio transmits |
 | `aprs` | a station heard |
+| `over` | a reception ended and is in the event log: `$event.value` its length in tenths of a second, `$event.rssi` its strongest level, `$event.text` the [report](more-tools.md#over-reports) |
 | `channel` | frequency, mode or channel changed |
 | `scan` | value 0 ended, 1 seeking, 2 stopped on a signal |
 | `dual` | dual watch |
@@ -229,13 +230,14 @@ Without transmitting: `ping`, `freq RX [TX]`, `mode`, `power`, `bandwidth`,
 `squelch`, `dmr CC TS`, `dmr-call`, `channel N`, `scan start mem|vfo`,
 `scan stop`, `scan delete`, `dual a|b|on|off`, `scope start|stop`,
 `fox start|stop`, `rec start [--mic]|stop|pause|play FILE`,
-`config set NAME=VALUE`, `xfer-cancel`.
+`config set NAME=VALUE`, `xfer-cancel`, `profile NAME`.
 
 Transmitting: `sms ID TEXT`, `aprs`, `m17`, `pocsag`, `rtty`, `cw`, `hell`,
 `dtmf`, `selcall`, `ptt SECONDS`, `rec send FILE`, `sstv-send PATH`, `xfer-send ID PATH`.
 
 `config set` accepts only harmless settings, for example those of the display,
-the squelch, the scan, the scope and the recorder.
+the squelch, the scan, the scope and the recorder. `profile` switches to a
+[settings profile](features.md), but leaves out what the radio marks with `!`.
 
 ## Command files on the PC
 

@@ -14,13 +14,17 @@
 #include "core/dualwatch.h"
 #include "core/gateway.h"
 #include "core/graphics.h"
+#include "core/scan_list.h"
+#include "core/scan_skip.h"
 #include "core/state.h"
 #include "core/utils.h"
 #include "core/voicePrompts.h"
+#include "interfaces/cps_io.h"
 #include "interfaces/delays.h"
 #include "interfaces/platform.h"
 #include "rtx/rtx.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 // The parked side is in state only with CONFIG_DUAL_WATCH
@@ -36,18 +40,34 @@ enum dualUi {
     GUARD_STEP_MS = 10,     ///< Settling time step in the menu.
     ALERT_COUNT = DUAL_ALERT_NEVER + 1,
     ALERT_SHOW_MS = 5000,   ///< The alert mark stays this long.
+    LIST_DELAY_MS = 400,    ///< Below the shortest quiet time.
     MODE_COUNT = DUAL_STAY + 1,
 };
 
+/**
+ * The channels of the scan list also watched, on the heap while dual watch
+ * may run.
+ */
+struct watchList {
+    channel_t channel;              ///< The one looked at.
+    uint16_t index[DUAL_LIST_MAX];  ///< Channel numbers, from 0.
+    uint16_t listen[DUAL_LIST_MAX]; ///< Listening times, 0 to leave it out.
+    uint8_t count;
+};
+
+static struct watchList *watched; // NULL without a list
 static struct dualwatch dw;
-static uint32_t alertAt;     // Time of the last alert
+static long long alertAt;         // Tick of the last alert
 static uint16_t homeCrc;     // Channel shown when the engine started
 static uint16_t otherCrc;    // Other side when the engine started
 static uint16_t settingsKey; // Dual watch settings when it started
+static long long startedAt;  // Tick the engine started
 static bool running;         // The engine runs
+static bool listRead;        // The list was looked for since then
 static bool forced;          // Whatever the setting says
 static bool txInhibited;     // Dual watch disabled TX while away
 static bool alertShown;      // The alert mark is on
+static char heardName[9];    // Of the channel of the list that alerted
 
 static bool mainScreen(void)
 {
@@ -99,11 +119,51 @@ static void setAway(const bool away, bool *sync_rtx)
     updateTxInhibit(sync_rtx);
 }
 
+/*
+ * Read a channel of the list. False if it is gone.
+ */
+static bool readListed(const uint16_t index)
+{
+    if (cps_readChannel(&watched->channel, index) < 0)
+        return false;
+
+    cps_checkTones(&watched->channel);
+    return true;
+}
+
+/*
+ * Tune the entry the engine looks at. One of the list that cannot be read any
+ * more is left out from now on.
+ */
+static void peek(bool *sync_rtx)
+{
+    const uint8_t entry = dualwatch_entry(&dw);
+
+    if (entry >= DUAL_ENTRY_LIST) {
+        const uint8_t i = entry - DUAL_ENTRY_LIST;
+        if (!readListed(watched->index[i])) {
+            watched->listen[i] = 0;
+            dualwatch_home(&dw, getTick());
+            setAway(false, sync_rtx);
+            return;
+        }
+        state.dualChannel = &watched->channel;
+        state.dualListed = watched->index[i] + 1U;
+    } else {
+        state.dualChannel = &state.dualOther.channel;
+        state.dualListed = 0;
+    }
+
+    setAway(true, sync_rtx);
+    // Also from one entry straight to the next
+    *sync_rtx = true;
+}
+
 static void apply(const enum dualAction action, bool *sync_rtx)
 {
     switch (action) {
         case DUAL_PEEK:
-            setAway(true, sync_rtx);
+            peek(sync_rtx);
             break;
         case DUAL_HOLD:
             report(DUAL_EVENT_HOLD);
@@ -122,6 +182,9 @@ static void apply(const enum dualAction action, bool *sync_rtx)
             vp_beep(BEEP_FUNCTION_LATCH_ON, LONG_BEEP);
             alertAt = getTick();
             alertShown = true;
+            if (state.dualListed != 0)
+                snprintf(heardName, sizeof(heardName), "%.8s",
+                         watched->channel.name);
             report(DUAL_EVENT_ALERT);
             break;
         default:
@@ -138,9 +201,59 @@ static uint16_t currentSettingsKey(void)
         state.settings.dualQuiet, state.settings.dualInterval,
         state.settings.dualMode,  state.settings.dualHang,
         state.settings.dualGuard, state.settings.dualAlert,
+        state.settings.dualList,  state.settings.dualRound,
     };
 
     return crc_ccitt(values, sizeof(values));
+}
+
+/*
+ * What the radio can hear on a channel of the list, 0 to leave it out.
+ */
+static uint16_t listedTime(const uint16_t index)
+{
+    const channel_t *channel = &watched->channel;
+
+    if (scanSkip_get(index) || scanSkip_excluded(index) || !readListed(index)
+        || !watchable(channel)
+        || ((channel->rx_frequency == state.channel.rx_frequency)
+            && (channel->mode == state.channel.mode)))
+        return 0;
+
+    return scan_channelListenSetting(&state.settings, channel);
+}
+
+static void freeList(void)
+{
+    free(watched);
+    watched = NULL;
+    state.dualChannel = &state.dualOther.channel;
+}
+
+/*
+ * Read the list the settings name. A frame of its own for the numbers.
+ */
+static void __attribute__((noinline)) readList(void)
+{
+    uint32_t members[DUAL_LIST_MAX];
+
+    if (state.settings.dualList == 0)
+        return;
+
+    const int count = scanList_read(state.settings.dualList, members,
+                                    DUAL_LIST_MAX);
+    if (count <= 0)
+        return;
+
+    watched = malloc(sizeof(*watched));
+    if (watched == NULL)
+        return;
+
+    watched->count = (uint8_t)count;
+    for (int i = 0; i < count; i++) {
+        watched->index[i] = (uint16_t)members[i];
+        watched->listen[i] = listedTime(watched->index[i]);
+    }
 }
 
 static void start(void)
@@ -160,6 +273,8 @@ static void start(void)
     homeCrc = crc_ccitt(&state.channel, sizeof(state.channel));
     otherCrc = crc_ccitt(other, sizeof(*other));
     settingsKey = currentSettingsKey();
+    startedAt = getTick();
+    listRead = false;
     running = true;
 }
 
@@ -171,6 +286,7 @@ static void stop(bool *sync_rtx)
     }
 
     apply(DUAL_HOME, sync_rtx);
+    freeList();
 }
 
 static void swapBytes(void *a, void *b, const size_t len)
@@ -250,9 +366,11 @@ void ui_dualUpdate(bool editMode, bool *sync_rtx)
     if (alertShown && ((getTick() - alertAt) >= ALERT_SHOW_MS))
         alertShown = false;
 
-    // PTT while listening to the other side: answer there if wanted
+    // PTT while listening to the other side: answer there if wanted. Never on
+    // a channel of the list, which nobody chose to transmit on.
     if (running && platform_getPttStatus()
         && (dualwatch_state(&dw) == DUAL_HOLDING)
+        && (dualwatch_entry(&dw) == DUAL_ENTRY_OTHER)
         && (state.settings.dualPtt == DUAL_PTT_HEARD))
         swapSides(sync_rtx);
 
@@ -278,6 +396,15 @@ void ui_dualUpdate(bool editMode, bool *sync_rtx)
 
     if (running == false)
         start();
+
+    // Not at each step of the frequency: it takes some reads of the flash
+    if (!listRead && ((getTick() - startedAt) >= LIST_DELAY_MS)) {
+        listRead = true;
+        readList();
+        if (watched != NULL)
+            dualwatch_setList(&dw, watched->listen, watched->count,
+                              state.settings.dualRound);
+    }
 
     apply(dualwatch_tick(&dw, getTick(), rtx_rxActivity()), sync_rtx);
 }
@@ -328,11 +455,27 @@ const channel_t *ui_dualVfoA(const channel_t *shownVfo)
 }
 
 /*
- * Short description of the side not shown: its frequency, or its channel.
+ * A channel of the list is listened to, or alerted.
+ */
+static bool listShown(void)
+{
+    return (last_state.dualListed != 0) && (watched != NULL)
+        && (last_state.dualAway || alertShown);
+}
+
+/*
+ * Short description of the side not shown: its frequency, or its channel. Or
+ * the channel of the list that is listened to or was heard.
  */
 static void describeOther(char *buf, const size_t len)
 {
     const struct dualSide *other = &last_state.dualOther;
+
+    if (listShown()) {
+        snprintf(buf, len, "%u:%.8s", last_state.dualListed,
+                 last_state.dualAway ? watched->channel.name : heardName);
+        return;
+    }
 
     if (other->mem) {
         snprintf(buf, len, "%u:%.8s", other->index + 1U, other->channel.name);
@@ -365,10 +508,16 @@ bool ui_dualDrawTop(void)
 
     describeOther(other, sizeof(other));
     point_t pos = { layout.top_pos.x, layout.top_pos.y - 2 };
-    gfx_print(pos, FONT_SIZE_6PT, TEXT_ALIGN_CENTER,
-              last_state.settings.dualWatch ? theme_color(THEME_TEXT) :
-                                              theme_color(THEME_DIM),
-              "%c %c%c %s", sideB ? 'B' : 'A', mark, sideB ? 'A' : 'B', other);
+    const color_t color = last_state.settings.dualWatch ?
+                              theme_color(THEME_TEXT) :
+                              theme_color(THEME_DIM);
+    // A channel of the list is on no side
+    if (listShown())
+        gfx_print(pos, FONT_SIZE_6PT, TEXT_ALIGN_CENTER, color, "%c %c%s",
+                  sideB ? 'B' : 'A', mark, other);
+    else
+        gfx_print(pos, FONT_SIZE_6PT, TEXT_ALIGN_CENTER, color, "%c %c%c %s",
+                  sideB ? 'B' : 'A', mark, sideB ? 'A' : 'B', other);
     return true;
 }
 
@@ -433,6 +582,12 @@ void ui_dualEditSetting(uint8_t item, kbd_msg_t msg)
         case UI_DUAL_PTT:
             s->dualPtt ^= 1;
             break;
+        case UI_DUAL_LIST:
+            s->dualList = (uint8_t)(s->dualList + dir);
+            break;
+        case UI_DUAL_ROUND:
+            s->dualRound ^= 1;
+            break;
         default:
             break;
     }
@@ -475,6 +630,16 @@ void ui_dualSettingValue(char *buf, uint8_t maxLen, uint8_t item,
         case UI_DUAL_PTT:
             snprintf(buf, maxLen, "%s",
                      (settings->dualPtt == DUAL_PTT_HEARD) ? "Heard" : "Shown");
+            break;
+        case UI_DUAL_LIST:
+            if (settings->dualList == 0)
+                snprintf(buf, maxLen, "Off");
+            else
+                snprintf(buf, maxLen, "%u", settings->dualList);
+            break;
+        case UI_DUAL_ROUND:
+            snprintf(buf, maxLen, "%s",
+                     (settings->dualRound == DUAL_ROUND_ALL) ? "All" : "One");
             break;
         default:
             buf[0] = '\0';

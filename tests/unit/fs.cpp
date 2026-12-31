@@ -281,6 +281,7 @@ TEST_CASE("File system: a discarded file stays as it was", "[fs]")
     struct fsFile *f;
     char buf[8];
 
+    openNvm();
     if (!fs_isMounted())
         REQUIRE(fs_format() == 0);
     for (const char *path : { "/discard", "/discard-new" }) {

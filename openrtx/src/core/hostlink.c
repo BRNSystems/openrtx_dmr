@@ -1914,6 +1914,8 @@ static size_t dualStatus(uint8_t *p)
     putLe32(p + n, other->channel.tx_frequency);
     n += 4;
     p[n++] = other->channel.mode;
+    putLe16(p + n, state.dualListed);
+    n += 2;
 
     return n;
 }

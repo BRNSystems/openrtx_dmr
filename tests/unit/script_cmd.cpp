@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "core/hostlink.h"
+#include "core/hostlink_config.h"
 #include "core/hostlink_recorder.h"
 #include "core/hostlink_scan.h"
 #include "core/hostlink_xfer.h"
@@ -88,6 +89,8 @@ TEST_CASE("Script commands become host link commands", "[script]")
                  withText({ SMS_TRANSPORT_CW, 0, 0, 0, 0 }, "CQ"));
     requireBytes({ "xfer-cancel" }, HOSTLINK_CMD_XFER,
                  { HOSTLINK_XFER_CANCEL });
+    requireBytes({ "profile", "home" }, HOSTLINK_CMD_CONFIG,
+                 { HOSTLINK_CONFIG_PROFILE_LOAD, 0, 'h', 'o', 'm', 'e' });
     requireBytes({ "raw", "03", "0A0b" }, 0x03, { 0x0A, 0x0B });
 
     requireBytes({ "ptt", "1.5" }, HOSTLINK_CMD_PTT, { 1 });

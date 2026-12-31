@@ -6,6 +6,7 @@
 
 #include "core/script_guard.h"
 #include "core/hostlink.h"
+#include "core/hostlink_config.h"
 #include "core/hostlink_foxhunt.h"
 #include "core/hostlink_kiss.h"
 #include "core/hostlink_log.h"
@@ -100,6 +101,7 @@ static const struct {
           | OP(HOSTLINK_RECORDER_STOP) | OP(HOSTLINK_RECORDER_PLAY)
           | OP(HOSTLINK_RECORDER_PAUSE),
       OP(HOSTLINK_RECORDER_SEND) },
+    { HOSTLINK_CMD_CONFIG, OP(HOSTLINK_CONFIG_PROFILE_DIFF), 0 },
     { HOSTLINK_CMD_KISS, OP(HOSTLINK_KISS_STATUS), OP(HOSTLINK_KISS_SEND) },
     { HOSTLINK_CMD_XFER, OP(HOSTLINK_XFER_STATUS) | OP(HOSTLINK_XFER_CANCEL),
       OP(HOSTLINK_XFER_SEND) | OP(HOSTLINK_XFER_SHARE) },
@@ -157,6 +159,12 @@ uint8_t scriptGuard_access(const uint8_t cmd, const uint8_t *arg,
         case HOSTLINK_CMD_M17:
             if ((len == 2) && (arg[0] == HOSTLINK_M17_BERT)
                 && (arg[1] != M17_BERT_TX))
+                return SCRIPT_ACCESS_ALLOWED;
+            break;
+        case HOSTLINK_CMD_CONFIG:
+            // Never what a profile asks for: it may transmit
+            if ((len > 2) && (arg[0] == HOSTLINK_CONFIG_PROFILE_LOAD)
+                && (arg[1] == 0))
                 return SCRIPT_ACCESS_ALLOWED;
             break;
         default:

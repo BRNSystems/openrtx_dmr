@@ -28,7 +28,11 @@
  * Tools > More tools > Net control, docs/specs/emcom.md.
  */
 
-#define SAVE_DELAY_MS 2000 ///< After the last key.
+#define SAVE_DELAY_MS 2000    ///< After the last key.
+#define HEARD_SAVE_MS 300000  ///< Between writes for times heard alone.
+#define LOG_AT_ONCE 4U        ///< Records of the event log read in one go.
+#define LOG_DEPTH 64U         ///< Records looked at on opening.
+#define SHOWN_MINUTES_MAX 99U ///< Hours from here on.
 #define KEY_HASH_INDEX 11  ///< input_getPressedChar() of '#'.
 #define TITLE_SIZE 32U
 
@@ -54,6 +58,8 @@ struct rollTool {
     size_t heardCount;
     struct textEdit edit;
     long long lastKey;         ///< Tick, ms.
+    long long lastSave;        ///< Tick, ms.
+    uint32_t appended;         ///< Records of the event log seen.
     const char *note;          ///< In place of the title until the next key.
     char typed[ROLL_STATION_SIZE];
     char path[ROLL_PATH_SIZE]; ///< Of the net kept last, for the note.
@@ -62,9 +68,64 @@ struct rollTool {
     uint8_t view; ///< enum rollView.
     bool digits;  ///< The keys type digits only.
     bool dirty;   ///< Not in the file yet.
+    bool heardDirty; ///< Only times heard are not in the file yet.
 };
 
 static struct rollTool *tool;
+
+/*
+ * The callsign of a DMR ID in the user list, or false.
+ */
+static bool idCallsign(char *buf, const size_t size, const char *station)
+{
+#ifdef CONFIG_USER_DB
+    struct userdbEntry user;
+    char *end;
+    const unsigned long id = strtoul(station, &end, 10);
+
+    if ((*end == '\0') && (userdb_lookup((uint32_t)id, &user) == 0)) {
+        snprintf(buf, size, "%s", user.callsign);
+        return true;
+    }
+#endif
+    return false;
+}
+
+/*
+ * The source of an over was heard: under its callsign and its DMR ID.
+ */
+static void takeOver(const struct eventRecord *rec)
+{
+    const uint32_t time = eventlog_seconds(rec->time);
+    char station[ROLL_STATION_SIZE];
+    char callsign[ROLL_STATION_SIZE];
+
+    if ((rec->kind == EVENT_TX) || (rec->src[0] == '\0'))
+        return;
+
+    snprintf(station, sizeof(station), "%.*s", EVENTLOG_PARTY_LEN, rec->src);
+    if (roll_heard(&tool->roll, station, time))
+        tool->heardDirty = true;
+    if (idCallsign(callsign, sizeof(callsign), station)
+        && roll_heard(&tool->roll, callsign, time))
+        tool->heardDirty = true;
+}
+
+/*
+ * Look at the newest records of the event log.
+ */
+static void followLog(const uint32_t records)
+{
+    struct eventRecord recs[LOG_AT_ONCE];
+    size_t count = LOG_AT_ONCE;
+
+    for (size_t from = 0; (from < records) && (count == LOG_AT_ONCE);
+         from += LOG_AT_ONCE) {
+        count = eventlog_read(from, recs, LOG_AT_ONCE);
+        for (size_t i = 0; i < count; i++)
+            takeOver(&recs[i]);
+    }
+}
 
 static int enter(void)
 {
@@ -76,12 +137,16 @@ static int enter(void)
         tool->note = "Read failed";
     else if (tool->roll.skipped > 0)
         tool->note = "Bad line in the file";
+    tool->lastSave = getTick();
+    tool->appended = eventlog_appended();
+    if (tool->roll.count > 0)
+        followLog(LOG_DEPTH);
     return 0;
 }
 
 static bool save(void)
 {
-    if (!tool->dirty)
+    if (!tool->dirty && !tool->heardDirty)
         return true;
 
     const bool saved = (roll_save(&tool->roll) == 0);
@@ -89,6 +154,8 @@ static bool save(void)
         tool->note = "Write failed";
     // Not again at each pass: the next change tries it again
     tool->dirty = false;
+    tool->heardDirty = false;
+    tool->lastSave = getTick();
     return saved;
 }
 
@@ -104,11 +171,24 @@ static void leave(void)
 
 static bool tick(void)
 {
-    if (!tool->dirty || ((getTick() - tool->lastKey) < SAVE_DELAY_MS)
-        || rtx_isTransmitting())
-        return false;
+    const uint32_t appended = eventlog_appended();
+    const uint32_t behind = appended - tool->appended;
+    const long long now = getTick();
+    bool redraw = false;
 
-    return !save();
+    if (behind != 0) {
+        tool->appended = appended;
+        followLog((behind < LOG_DEPTH) ? behind : LOG_DEPTH);
+        redraw = true;
+    }
+
+    const bool due = tool->dirty
+                  || (tool->heardDirty
+                      && ((now - tool->lastSave) > HEARD_SAVE_MS));
+    if (!due || ((now - tool->lastKey) < SAVE_DELAY_MS) || rtx_isTransmitting())
+        return redraw;
+
+    return !save() || redraw;
 }
 
 static void checkIn(const char *station)
@@ -204,6 +284,7 @@ static void newKey(const kbd_msg_t msg)
         }
         memset(&tool->roll, 0, sizeof(tool->roll));
         tool->dirty = false;
+        tool->heardDirty = false;
     } else {
         // What is not in a file is not cleared
         if (!save())
@@ -227,6 +308,35 @@ static void openHeard(void)
         tool->view = VIEW_HEARD;
 }
 
+static uint32_t quietLimit(void)
+{
+    return roll_quietLimit(state.settings.rollQuiet);
+}
+
+/*
+ * The selected station said something.
+ */
+static void markHeard(void)
+{
+    struct rollEntry *entry = &tool->roll.entry[tool->selected];
+    const uint32_t now = _ui_fieldClock(&state.time);
+
+    if (now != 0)
+        entry->heard = now;
+    tool->dirty = true;
+}
+
+static void nextQuiet(void)
+{
+    const int index = roll_nextQuiet(&tool->roll, tool->selected + 1U,
+                                     _ui_fieldClock(&state.time), quietLimit());
+
+    if (index < 0)
+        tool->note = "Nobody is quiet";
+    else
+        tool->selected = (uint8_t)index;
+}
+
 /*
  * The keys that need a station in the list.
  */
@@ -238,7 +348,12 @@ static void entryKey(const kbd_msg_t msg)
     if (msg.keys & KEY_ENTER) {
         struct rollEntry *entry = &roll->entry[tool->selected];
         entry->state = (uint8_t)((entry->state + 1U) % ROLL_STATES);
-        tool->dirty = true;
+        markHeard();
+    } else if (msg.keys & KEY_1) {
+        markHeard();
+        tool->note = "Heard now";
+    } else if (msg.keys & KEY_3) {
+        nextQuiet();
     } else if (msg.keys & KEY_9) {
         roll_remove(roll, tool->selected);
         if ((tool->selected >= roll->count) && (tool->selected > 0))
@@ -306,17 +421,8 @@ static void heardRow(const size_t index, char *left, char *right,
  */
 static void printStation(char *buf, const size_t size, const char *station)
 {
-#ifdef CONFIG_USER_DB
-    struct userdbEntry user;
-    char *end;
-    const unsigned long id = strtoul(station, &end, 10);
-
-    if ((*end == '\0') && (userdb_lookup((uint32_t)id, &user) == 0)) {
-        snprintf(buf, size, "%s", user.callsign);
-        return;
-    }
-#endif
-    snprintf(buf, size, "%s", station);
+    if (!idCallsign(buf, size, station))
+        snprintf(buf, size, "%s", station);
 }
 
 /// By enum rollState: the names of the file are too long beside a callsign.
@@ -330,6 +436,9 @@ static const char *const shortStates[ROLL_STATES] = {
 static void row(const size_t index, char *left, char *right, const size_t size)
 {
     const struct rollEntry *entry = &tool->roll.entry[index];
+    const uint32_t limit = quietLimit();
+    const uint32_t quiet = roll_quietMinutes(entry,
+                                             _ui_fieldClock(&last_state.time));
     char time[8] = "--:--";
     char name[ROLL_STATION_SIZE];
 
@@ -337,7 +446,14 @@ static void row(const size_t index, char *left, char *right, const size_t size)
     if (entry->time != 0)
         _ui_fieldTime(time, sizeof(time), entry->time);
     snprintf(left, size, "%u %s", (unsigned int)(index + 1U), name);
-    snprintf(right, size, "%s %s", shortStates[entry->state], time);
+    if ((limit == 0) || (quiet < limit))
+        snprintf(right, size, "%s %s", shortStates[entry->state], time);
+    else if (quiet <= SHOWN_MINUTES_MAX)
+        snprintf(right, size, "%s q %lum", shortStates[entry->state],
+                 (unsigned long)quiet);
+    else
+        snprintf(right, size, "%s q %luh", shortStates[entry->state],
+                 (unsigned long)(quiet / 60U));
 }
 
 static void drawList(void)
@@ -346,10 +462,15 @@ static void drawList(void)
     const unsigned int waiting = roll_count(roll, ROLL_TRAFFIC)
                                + roll_count(roll, ROLL_PRIORITY);
     const unsigned int present = roll->count - roll_count(roll, ROLL_LEFT);
+    const unsigned int quiet =
+        roll_countQuiet(roll, _ui_fieldClock(&last_state.time), quietLimit());
     char title[TITLE_SIZE];
 
     if (tool->note != NULL)
         snprintf(title, sizeof(title), "%s", tool->note);
+    else if (quiet > 0)
+        snprintf(title, sizeof(title), "%u in, %u tfc, %u quiet", present,
+                 waiting, quiet);
     else
         snprintf(title, sizeof(title), "%u in, %u tfc", present, waiting);
 
@@ -360,7 +481,7 @@ static void drawList(void)
 
     _ui_fieldTitle((tool->note != NULL) ? title : ui_rollTool.name);
     _ui_fieldText("* type a station\n# pick one heard\nEnter: its state\n"
-                  "9 delete, 0 new net");
+                  "1 heard, 3 quiet one");
 }
 
 static void drawType(void)

@@ -537,6 +537,8 @@ enum settingsRadioItems
     R_DUAL_GUARD,
     R_DUAL_ALERT,
     R_DUAL_PTT,
+    R_DUAL_LIST,
+    R_DUAL_ROUND,
 #endif
 #ifdef CONFIG_FLASH_FS
     R_LOG_FLUSH_RX,
@@ -1388,6 +1390,18 @@ void _ui_toolsExit(void);
  */
 bool _ui_toolsOpen(void);
 
+#ifdef CONFIG_FIELD_TOOLS
+struct fieldTool;
+
+/**
+ * Open the tools at one of the field tools. Esc leaves both.
+ *
+ * @param tool: the field tool.
+ * @return 0, or a negative errno value: nothing is open.
+ */
+int _ui_toolsEnterField(const struct fieldTool *tool);
+#endif
+
 /**
  * A key on the Tools screen.
  *
@@ -1542,6 +1556,30 @@ void _ui_drawSettingsList(ui_state_t *ui_state, const char *title,
  * @return 0, -1 if it is no number.
  */
 int _ui_settingsListValue(char *buf, uint8_t max_len, const uint16_t id);
+
+/**
+ * The name of a choice of a setting.
+ *
+ * @param buf: buffer for the text.
+ * @param max_len: bytes in buf.
+ * @param choices: the names, '|' between them.
+ * @param index: which one, from 0.
+ * @return false if there are fewer.
+ */
+bool _ui_settingsChoice(char *buf, const uint8_t max_len, const char *choices,
+                        int64_t index);
+
+/**
+ * As _ui_settingsListValue(), of other settings than those in use.
+ *
+ * @param buf: buffer for the text.
+ * @param max_len: bytes in buf.
+ * @param settings: the settings.
+ * @param id: setting id, a number.
+ * @return 0, or -1 if the setting is not a number.
+ */
+int _ui_settingsListText(char *buf, uint8_t max_len, const settings_t *settings,
+                         const uint16_t id);
 
 /**
  * Label of a setting: the end of its menu path in its help.
@@ -1760,6 +1798,11 @@ void _ui_drawFind(void);
  * @return true if the key was taken.
  */
 bool _ui_channelDigitsKey(const kbd_msg_t msg, int32_t *index);
+
+/**
+ * @return the digits of a channel number typed so far.
+ */
+uint8_t _ui_channelDigitsCount(void);
 
 /**
  * Time passing while a number is typed; called at every pass of the UI.

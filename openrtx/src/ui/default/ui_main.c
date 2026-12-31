@@ -5,6 +5,7 @@
  */
 
 #include "core/converter.h"
+#include "core/over_report.h"
 #include "core/usb_sound.h"
 #include "core/battery.h"
 #include "core/dcs.h"
@@ -934,6 +935,27 @@ static void _ui_drawUsbNotice(const point_t meterPos, const uint16_t height)
 }
 #endif
 
+#ifdef CONFIG_OVER_REPORT
+/*
+ * The report of the last over, on the line of the TX status.
+ */
+static void _ui_drawOverReport(const point_t meterPos)
+{
+    const point_t textPos = { 0, (uint16_t)(meterPos.y - 1) };
+    char line[OVER_REPORT_LINE_SIZE];
+
+    if ((rtx_txTimeMs() != 0) || !_ui_overReportLine(line, sizeof(line)))
+        return;
+#ifdef CONFIG_USB_SOUND
+    if (usbSound_blocked())
+        return;
+#endif
+
+    gfx_print(textPos, FONT_SIZE_5PT, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), "%s", line);
+}
+#endif
+
 void _ui_drawMainBottom()
 {
     // Squelch bar
@@ -1012,6 +1034,9 @@ void _ui_drawMainBottom()
 #endif
 #ifdef CONFIG_USB_SOUND
     _ui_drawUsbNotice(meter_pos, meter_height);
+#endif
+#ifdef CONFIG_OVER_REPORT
+    _ui_drawOverReport(meter_pos);
 #endif
 }
 

@@ -1669,6 +1669,41 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "As Writing of USB Network, for stations that open the web "
           "page by radio. Each page they open is transmitted.",
           "Nobody|Password|Everyone"),
+    [SETTING_OVER_REPORT] =
+        H(MT "Over report",
+          "After each reception show on the main screen how long it was, and "
+          "its average and strongest level: for this time, or until the next "
+          "one ends. It needs the event log.",
+          "Off|5 s|10 s|Next over"),
+    [SETTING_ROLL_QUIET] =
+        H(MT "Quiet stations",
+          "Net control marks a station that was not heard for this long. "
+          "Heard are callsigns and DMR IDs of the event log, and what you "
+          "mark by hand.",
+          "Off|5 min|10 min|15 min|30 min|60 min"),
+    [SETTING_DUAL_LIST] =
+        H(DW "DW list",
+          "Number of a scan list. Dual watch also looks at its channels, 16 "
+          "at most. The PTT never transmits on them. 0: no list.",
+          NULL),
+    [SETTING_DUAL_ROUND] =
+        H(DW "DW look at",
+          "With a list: one channel at each interval, in turn, or all of them "
+          "at once. All misses less there, and more on the side shown.",
+          "One|All"),
+    [SETTING_SHORTCUTS] =
+        H(MT "Shortcuts",
+          "Where a digit runs what Tools > More tools > Shortcuts gave it: in "
+          "the main menu, and also held on the main screens. A digit without "
+          "a shortcut does what it always did.",
+          "Off|Menu|Menu and held"),
+    [SETTING_ZONE_AUTO] =
+        H(MT "Zone by place",
+          "When the radio comes into the area of a zone, given in Tools > "
+          "More tools > Zone places: ask to use the zone, or switch to it by "
+          "itself from the memory screen. It needs the GPS or an own "
+          "position.",
+          "Off|Ask|Switch"),
     [SETTING_NET_SHELL] =
         H(NW "Command line",
           "Take commands as text from the network, on port 23. It needs the "

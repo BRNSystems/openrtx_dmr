@@ -737,7 +737,7 @@ first, on `mduv3x0p-features`.
 | 0x66 | LOG | M12 | op u8 |
 | 0x67 | REPEATER_SHIFT / TX_STATUS | M12 | op u8 |
 | 0x68 | M17 extras | M13 | op u8 |
-| 0x69 | CONFIG: reload settings, export or import CSV codeplug | file configuration | op u8 |
+| 0x69 | CONFIG: reload settings, export or import CSV codeplug, settings profiles (docs/specs/settings-profiles.md) | file configuration | op u8 |
 | 0x6A | RECORDER: record, stop, play, list | voice recorder (M11) | op u8 |
 | 0x6B | TRACE (kept trace) | crash diagnostics | index u8 |
 | 0x6C | KISS: AX.25 frames for a KISS TNC on the PC (docs/specs/kiss-tnc.md) | kiss-tnc | op u8 |
@@ -1047,11 +1047,12 @@ frame number u16, flags u8 (bit 0 has a position, 1 encrypted, 2 in flight,
 direction u16, distance from the radio u32 m (0xFFFFFFFF without both
 positions), direction to it u16 degrees (0xFFFF likewise).
 
-**DUAL_WATCH STATUS** (22 bytes, `<BBBBBBHHBHIIB`): side shown u8 (0 A,
+**DUAL_WATCH STATUS** (24 bytes, `<BBBBBBHHBHIIBH`, before the full watch 22): side shown u8 (0 A,
 1 B), dual watch on u8, mode u8 (0 switch, 1 stay), receiver on the other
 side u8, last change u8 (as the event), changes counted u8, quiet time u16
 ms, interval u16 ms, then the other side: memory channel u8, channel index
-u16, RX u32 Hz, TX u32 Hz, mode u8 (3.6).
+u16, RX u32 Hz, TX u32 Hz, mode u8 (3.6); then the channel of the scan list
+tuned now or heard last u16 (from 1, 0 none).
 
 **DUAL_WATCH GET / SET** (12 bytes, `<BBHHHHBB`): on u8, mode u8, quiet
 time u16 ms, interval u16 ms, hold time u16 ms (switch mode, after the

@@ -69,6 +69,7 @@ from __future__ import annotations
 
 import argparse
 import binascii
+import calendar
 import contextlib
 import csv
 import getpass
@@ -188,6 +189,7 @@ LOG_READ_MAX = 15
 # struct eventRecord, core/eventlog.h: 32 bytes
 LOG_RECORD = struct.Struct("<IIHBBbB9s9s")
 LOG_CONVERTER = 0x80000000  # EVENTLOG_CONVERTER, in the frequency
+ROLL_PATH = "/nets/current.csv"  # ROLL_FILE, core/roll_call.h
 LOG_KINDS = {1: "TX", 2: "RX", 3: "MSG"}
 CMD_SHIFT = 0x67
 CMD_CONFIG = 0x69
@@ -200,6 +202,18 @@ CONFIG_SAVE_TIMEOUT_S = 5
 CONFIG_TX_WAIT_S = 60.0  # For the end of a transmission
 CONFIG_TX_POLL_S = 0.5
 CONFIG_SET = 0x04
+CONFIG_PROFILE_SAVE = 0x05
+CONFIG_PROFILE_LOAD = 0x06
+CONFIG_PROFILE_DIFF = 0x07
+PROFILE_ALL = 0x01  # Flag of a load
+ZONE_PLACE_PATH = "/config/zone_places.csv"
+ZONE_PLACE_COLUMNS = ["zone", "lat", "lon", "radius_km"]
+ZONE_RADIUS_KM = (0.1, 999.0)
+SHORTCUT_PATH = "/config/shortcuts.txt"
+SHORTCUT_KINDS = ("menu", "setting", "action", "script", "profile")
+SHORTCUT_TARGET_MAX = 31
+PROFILE_DIR = "/config/profiles"
+PROFILE_EXT = ".ini"
 CONFIG_CSV_FILES = {"contacts": 0x01, "channels": 0x02, "zones": 0x04}
 CONFIG_SETTINGS_PATH = "/config/settings.ini"
 CMD_RECORDER = 0x6A
@@ -1432,24 +1446,32 @@ def parse_dual_status(payload: bytes) -> dict:
     """Response of DUAL_STATUS, also the DUAL_WATCH event after its byte."""
     (side, on, mode, away, last, count, quiet, interval, mem, index, rx, tx,
      opmode) = struct.unpack("<BBBBBBHHBHIIB", payload[:22])
+    # The channel of the list, in firmware that has one
+    listed = struct.unpack("<H", payload[22:24])[0] if len(payload) >= 24 else 0
     return {"side": "AB"[side & 1], "on": bool(on),
             "mode": "stay" if mode else "switch", "away": bool(away),
             "last": DUAL_EVENTS.get(last, last), "count": count,
             "quiet_ms": quiet, "interval_ms": interval, "other_mem": bool(mem),
             "other_index": index, "other_rx": rx, "other_tx": tx,
-            "other_mode": MODE_NAMES.get(opmode, opmode)}
+            "other_mode": MODE_NAMES.get(opmode, opmode), "listed": listed}
 
 
 def format_dual_status(st: dict) -> str:
     other = "AB"[st["side"] == "A"]
     where = (f"channel {st['other_index'] + 1}" if st["other_mem"]
              else "VFO")
+    receiving = ""
+    if st["away"]:
+        receiving = (f", receiving channel {st['listed']} of the list"
+                     if st["listed"] else ", receiving there")
+    elif st["listed"]:
+        receiving = f", heard last: channel {st['listed']} of the list"
     return (f"side {st['side']} shown; dual watch "
             f"{'on' if st['on'] else 'off'}, {st['mode']}, quiet "
             f"{st['quiet_ms'] / 1000:g} s, interval "
             f"{st['interval_ms'] / 1000:g} s; {other}: {where} "
             f"{st['other_rx'] / 1e6:.5f} MHz {st['other_mode']}"
-            f"{', receiving there' if st['away'] else ''}; last change "
+            f"{receiving}; last change "
             f"{st['last']} (#{st['count']})")
 
 
@@ -2779,6 +2801,43 @@ def cmd_events(link: Link, args) -> None:
                     print(log_record_text(parse_log_record(
                         event.payload[4:4 + LOG_RECORD.size])))
             sys.stdout.flush()
+
+
+def roll_time(text: str | None) -> float | None:
+    """Seconds since 1970 of a time of /nets/current.csv, None without one."""
+    try:
+        return calendar.timegm(time.strptime(text or "", "%Y-%m-%d %H:%M:%S"))
+    except ValueError:
+        return None
+
+
+def roll_lines(data: bytes, now: float, quiet: int) -> list[str]:
+    """The list of a net, core/roll_call.h, with the minutes of silence."""
+    lines = []
+    for row in csv.DictReader(io.StringIO(data.decode("ascii", "replace"))):
+        text = (f"{row.get('number') or '?':>3s} "
+                f"{row.get('station') or '?':12s} {row.get('state') or '?':8s} "
+                f"in {row.get('time_utc') or 'unknown'}")
+        heard = roll_time(row.get("heard_utc"))
+        if heard is not None and row.get("state") != "left":
+            minutes = max(0, int(now - heard) // 60)
+            text += f", heard {minutes} min ago"
+            if minutes >= quiet:
+                text += ", QUIET"
+        lines.append(text)
+    return lines
+
+
+def cmd_net_control(link: Link, args) -> None:
+    try:
+        data = fs_read(link, ROLL_PATH)
+    except LinkError as err:
+        if err.status != -ENOENT:
+            raise
+        print("no net under way")
+        return
+    for line in roll_lines(data, time.time(), args.quiet):
+        print(line)
 
 
 def parse_shift(payload: bytes) -> dict:
@@ -4219,6 +4278,167 @@ def cmd_config(link: Link, args) -> None:
         print_reload(config_reload(link))
 
 
+def profile_names(link) -> list[str]:
+    """The settings profiles on the radio."""
+    try:
+        entries = fs_list(link, PROFILE_DIR)
+    except LinkError as err:
+        if err.status == -ENOENT:
+            return []
+        raise
+    return [e.name[:-len(PROFILE_EXT)] for e in entries
+            if e.name.endswith(PROFILE_EXT)]
+
+
+def profile_diff(link, name: str) -> list[tuple[str, bool]]:
+    """The settings a profile would change, and whether each must be asked
+    for: it could make the radio transmit, or lifts a limit."""
+    changes: list[tuple[str, bool]] = []
+    while True:
+        resp = config_command(
+            link, struct.pack("<BH", CONFIG_PROFILE_DIFF, len(changes))
+            + name.encode(), timeout=FS_TIMEOUT_S)
+        lines = resp[2:].decode().split()
+        changes += [(line.lstrip("!"), line.startswith("!"))
+                    for line in lines]
+        if not lines or len(changes) >= struct.unpack("<H", resp[:2])[0]:
+            return changes
+
+
+def ini_values(text: str) -> dict[str, str]:
+    """The key = value lines of a settings file, without the VFOs."""
+    values = {}
+    section = ""
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("["):
+            section = line
+        elif "=" in line and line[0] not in ";#" and "vfo" not in section:
+            key, value = line.split("=", 1)
+            value = value.strip()
+            quoted = re.match(r'"(?:[^"\\]|\\.)*"', value)
+            values[key.strip()] = (quoted.group() if quoted
+                                   else value.split(";")[0].strip())
+    return values
+
+
+def cmd_profile(link: Link, args) -> None:
+    if args.op == "list":
+        names = profile_names(link)
+        print("\n".join(names) if names else "no profiles")
+    elif args.op == "save":
+        config_command(link, bytes([CONFIG_PROFILE_SAVE]) + args.name.encode(),
+                       timeout=FS_TIMEOUT_S)
+        print(f"saved as {PROFILE_DIR}/{args.name}{PROFILE_EXT}")
+    elif args.op == "rm":
+        fs_remove(link, f"{PROFILE_DIR}/{args.name}{PROFILE_EXT}")
+    elif args.op == "load":
+        flags = PROFILE_ALL if args.all else 0
+        changed, left, skipped = struct.unpack("<HHH", config_command(
+            link, bytes([CONFIG_PROFILE_LOAD, flags]) + args.name.encode(),
+            timeout=FS_TIMEOUT_S))
+        print(f"{args.name}: {changed} settings changed")
+        if left:
+            print(f"{left} left as they were: they could make the radio "
+                  f"transmit or lift a limit. 'profile diff {args.name}' "
+                  "shows them, --all switches them too")
+        if skipped:
+            print(f"{skipped} lines of the file skipped, see the log")
+    else:
+        changes = profile_diff(link, args.name)
+        config_save(link)
+        now = ini_values(fs_read(link, CONFIG_SETTINGS_PATH).decode())
+        wanted = ini_values(fs_read(
+            link, f"{PROFILE_DIR}/{args.name}{PROFILE_EXT}").decode())
+        for name, asks in changes:
+            print(f"{'!' if asks else ' '} {name}: {now.get(name, '?')} -> "
+                  f"{wanted.get(name, '?')}")
+        if not changes:
+            print("nothing differs")
+        elif any(asks for _, asks in changes):
+            print("! only with 'profile load --all'")
+
+
+def config_csv_put(link, path: str, text: str) -> None:
+    """Write a file of /config, which may not be there yet."""
+    try:
+        fs_mkdir(link, os.path.dirname(path))
+    except LinkError:
+        pass  # it is there; if not, the next step says so
+    fs_put(link, path, text.encode())
+
+
+def zone_place_rows(link) -> list[list[str]]:
+    """The zone, latitude, longitude and radius of each line."""
+    try:
+        text = fs_read(link, ZONE_PLACE_PATH).decode()
+    except LinkError as err:
+        if err.status == -ENOENT:
+            return []
+        raise
+    return [row for row in csv.reader(text.splitlines())
+            if len(row) == 4 and row != ZONE_PLACE_COLUMNS
+            and not row[0].startswith("#")]
+
+
+def cmd_zone_place(link: Link, args) -> None:
+    rows = zone_place_rows(link)
+    if args.op == "list":
+        for zone, lat, lon, radius in rows:
+            print(f"{zone}: {lat}, {lon}, {float(radius):g} km")
+        if not rows:
+            print("no zone has a place")
+        return
+
+    others = [row for row in rows if row[0] != args.zone]
+    if args.op == "rm":
+        if len(others) == len(rows):
+            raise LinkError(f"{args.zone} has no place")
+    else:
+        if (abs(args.lat) > 90 or abs(args.lon) > 180
+                or not ZONE_RADIUS_KM[0] <= args.radius <= ZONE_RADIUS_KM[1]):
+            raise LinkError("latitude, longitude or radius out of range")
+        others.append([args.zone, f"{args.lat:.6f}", f"{args.lon:.6f}",
+                       f"{args.radius:.3f}"])
+    out = io.StringIO()
+    csv.writer(out, lineterminator="\n").writerows(
+        [ZONE_PLACE_COLUMNS] + others)
+    config_csv_put(link, ZONE_PLACE_PATH, out.getvalue())
+
+
+def shortcut_rows(link) -> list[list[str]]:
+    """The digit, kind and target of each line of the shortcut file."""
+    try:
+        text = fs_read(link, SHORTCUT_PATH).decode()
+    except LinkError as err:
+        if err.status == -ENOENT:
+            return []
+        raise
+    return [row for row in csv.reader(text.splitlines())
+            if len(row) == 3 and not row[0].startswith("#")]
+
+
+def cmd_shortcut(link: Link, args) -> None:
+    rows = shortcut_rows(link)
+    if args.op == "list":
+        for digit, kind, target in sorted(rows):
+            print(f"{digit}  {kind:8} {target}")
+        if not rows:
+            print("no shortcuts")
+        return
+
+    rows = [row for row in rows if row[0] != str(args.digit)]
+    if args.op == "set":
+        if not 0 < len(args.target.encode()) <= SHORTCUT_TARGET_MAX:
+            raise LinkError(f"a target has 1 to {SHORTCUT_TARGET_MAX} "
+                            "characters")
+        rows.append([str(args.digit), args.kind, args.target])
+    out = io.StringIO()
+    out.write("# digit,kind,target\n")
+    csv.writer(out, lineterminator="\n").writerows(sorted(rows))
+    config_csv_put(link, SHORTCUT_PATH, out.getvalue())
+
+
 def cmd_fs_format(link: Link, args) -> None:
     if not args.yes:
         raise LinkError("this erases every file on the radio's file system: "
@@ -5322,6 +5542,49 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("pairs", nargs="+")
     p.set_defaults(func=cmd_config)
 
+    p = sub.add_parser("profile", help="settings profiles: the settings under "
+                       "a name, /config/profiles")
+    psub = p.add_subparsers(dest="op", required=True)
+    psub.add_parser("list", help="the profiles on the radio")
+    q = psub.add_parser("save", help="save the present settings as a profile")
+    q.add_argument("name")
+    q = psub.add_parser("diff", help="what switching to it would change")
+    q.add_argument("name")
+    q = psub.add_parser("load", help="switch to it")
+    q.add_argument("name")
+    q.add_argument("--all", action="store_true", help="also what could make "
+                   "the radio transmit or lifts a limit")
+    q = psub.add_parser("rm", help="delete it")
+    q.add_argument("name")
+    p.set_defaults(func=cmd_profile)
+
+    p = sub.add_parser("zone-place", help="places of the zones, "
+                       "/config/zone_places.csv")
+    zsub = p.add_subparsers(dest="op", required=True)
+    zsub.add_parser("list", help="print them")
+    q = zsub.add_parser("set", help="give a zone a place")
+    q.add_argument("zone", help="its name in the codeplug")
+    q.add_argument("lat", type=float, help="degrees, north positive")
+    q.add_argument("lon", type=float, help="degrees, east positive")
+    q.add_argument("radius", type=float, nargs="?", default=10.0,
+                   help="km (default 10)")
+    q = zsub.add_parser("rm", help="take it away")
+    q.add_argument("zone")
+    p.set_defaults(func=cmd_zone_place)
+
+    p = sub.add_parser("shortcut", help="what the digits stand for, "
+                       "/config/shortcuts.txt")
+    ssub = p.add_subparsers(dest="op", required=True)
+    ssub.add_parser("list", help="print them")
+    q = ssub.add_parser("set", help="give a digit a shortcut: set 1 menu "
+                        "Scope, set 2 setting theme")
+    q.add_argument("digit", type=int, choices=range(10))
+    q.add_argument("kind", choices=SHORTCUT_KINDS)
+    q.add_argument("target")
+    q = ssub.add_parser("clear", help="take it away")
+    q.add_argument("digit", type=int, choices=range(10))
+    p.set_defaults(func=cmd_shortcut)
+
     p = sub.add_parser("rec", help="the voice recorder, recordings in /rec")
     rsub = p.add_subparsers(dest="op", required=True)
     rsub.add_parser("status", help="what it does")
@@ -5494,6 +5757,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--count", type=int, default=20,
                    help="read: records wanted")
     p.set_defaults(func=cmd_events)
+
+    p = sub.add_parser("net-control", help="stations checked in to the net on "
+                       "the radio, with those that went quiet")
+    p.add_argument("--quiet", type=int, default=30, metavar="MINUTES",
+                   help="not heard for so long is quiet (default 30)")
+    p.set_defaults(func=cmd_net_control)
 
     p = sub.add_parser("shift", help="repeater shift and TX status: get, "
                        "set, settings, tx")

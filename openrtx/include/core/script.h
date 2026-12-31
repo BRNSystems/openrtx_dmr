@@ -71,6 +71,7 @@ enum scriptEventType {
     SCRIPT_EVT_POWER_ON,  ///< It was turned on again.
     SCRIPT_EVT_STANDBY,   ///< Dark or lit again, or about to go off.
     SCRIPT_EVT_OOK,       ///< A remote or sensor heard in the mode OOK.
+    SCRIPT_EVT_OVER,      ///< A reception came into the event log.
     SCRIPT_EVT_COUNT,     ///< Number of events, not an event.
 };
 

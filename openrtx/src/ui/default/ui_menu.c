@@ -991,6 +991,8 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
         case R_DUAL_GUARD:
         case R_DUAL_ALERT:
         case R_DUAL_PTT:
+        case R_DUAL_LIST:
+        case R_DUAL_ROUND:
             ui_dualSettingValue(buf, max_len, index - R_DUAL_WATCH,
                                 &last_state.settings);
             return 0;

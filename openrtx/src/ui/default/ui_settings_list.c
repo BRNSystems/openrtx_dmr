@@ -51,12 +51,8 @@ static const char *label(const uint16_t id)
     return last;
 }
 
-/*
- * Copy the choice number index of a '|' separated list, or return false
- * if the list is shorter.
- */
-static bool choiceName(char *buf, const uint8_t max_len, const char *choices,
-                       int64_t index)
+bool _ui_settingsChoice(char *buf, const uint8_t max_len, const char *choices,
+                        int64_t index)
 {
     while (index > 0) {
         choices = strchr(choices, '|');
@@ -104,21 +100,28 @@ static void secretValue(char *buf, const uint8_t max_len, const char *text)
     buf[used] = '\0';
 }
 
-int _ui_settingsListValue(char *buf, uint8_t max_len, const uint16_t id)
+int _ui_settingsListText(char *buf, uint8_t max_len, const settings_t *settings,
+                         const uint16_t id)
 {
     int64_t value;
 
-    if (settings_getNumber(&last_state.settings, id, &value) < 0)
+    if (settings_getNumber(settings, id, &value) < 0)
         return -1;
 
     const struct settingHelp *help = settings_help(id);
     const struct settingInfo *info = settings_info(id);
     const int64_t step = (info->step > 0) ? info->step : 1;
     if ((help == NULL) || (help->choices == NULL)
-        || !choiceName(buf, max_len, help->choices, (value - info->min) / step))
+        || !_ui_settingsChoice(buf, max_len, help->choices,
+                               (value - info->min) / step))
         snprintf(buf, max_len, "%ld", (long)value);
 
     return 0;
+}
+
+int _ui_settingsListValue(char *buf, uint8_t max_len, const uint16_t id)
+{
+    return _ui_settingsListText(buf, max_len, &last_state.settings, id);
 }
 
 static int itemValue(char *buf, uint8_t max_len, uint8_t index)

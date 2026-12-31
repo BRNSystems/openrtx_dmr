@@ -39,6 +39,8 @@ enum uiDualSetting {
     UI_DUAL_GUARD,     ///< Settling time after a retune.
     UI_DUAL_ALERT,     ///< When the stay mode alerts, enum dualAlert.
     UI_DUAL_PTT,       ///< Where PTT transmits while holding, enum dualPtt.
+    UI_DUAL_LIST,      ///< Scan list also watched, 0 for none.
+    UI_DUAL_ROUND,     ///< enum dualRound.
 };
 
 /**

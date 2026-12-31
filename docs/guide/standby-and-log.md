@@ -91,6 +91,9 @@ scripts/rtxctl.py events watch
 scripts/rtxctl.py events clear
 ```
 
+After each over the main screen shows its length and levels, see
+[Over reports](more-tools.md#over-reports).
+
 Set the clock first (**Settings > Time & Date**, or GPS), otherwise entries have
 no useful time.
 

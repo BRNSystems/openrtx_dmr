@@ -1557,6 +1557,13 @@ class DualWatch(unittest.TestCase):
         self.assertIn("A: VFO 433.50000 MHz FM", text)
         self.assertIn("receiving there", text)
 
+    def test_status_list(self):
+        st = rtxctl.parse_dual_status(self.STATUS + b"\x0c\x00")
+        self.assertEqual(st["listed"], 12)
+        self.assertIn("receiving channel 12 of the list",
+                      rtxctl.format_dual_status(st))
+        self.assertEqual(rtxctl.parse_dual_status(self.STATUS)["listed"], 0)
+
     def test_codes(self):
         self.assertEqual(rtxctl.CMD_DUAL_WATCH, 0x61)
         self.assertEqual(rtxctl.EVT_DUAL_WATCH, 0x4B)
@@ -1852,6 +1859,126 @@ class Files(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             args.func(radio, args)
         self.assertEqual(out.getvalue(), "    1.000 I fs: ok\n")
+
+    def test_net_control(self):
+        now = 1798743600  # 2026-12-31 19:00:00 UTC
+        data = (b"number,station,state,time_utc,heard_utc\n"
+                b"1,OM0ABC,traffic,2026-12-31 18:02:11,2026-12-31 18:20:45\n"
+                b"2,OM0DEF,in,2026-12-31 18:05:00,2026-12-31 18:55:00\n"
+                b"3,OM0GHI,left,2026-12-31 18:05:00,2026-12-31 18:05:00\n"
+                b"4,OM0JKL,in,\n")
+        lines = rtxctl.roll_lines(data, now, 30)
+        self.assertEqual(len(lines), 4)
+        self.assertIn("heard 39 min ago, QUIET", lines[0])
+        self.assertTrue(lines[1].endswith("heard 5 min ago"))
+        self.assertTrue(lines[2].endswith("18:05:00"))
+        self.assertTrue(lines[3].endswith("in unknown"))
+
+        radio = FakeFsRadio()
+        args = rtxctl.build_parser().parse_args(["net-control"])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            args.func(radio, args)
+        self.assertEqual(out.getvalue(), "no net under way\n")
+
+    def test_profile(self):
+        radio = FakeFsRadio()
+        radio.files["/config"] = None
+        radio.files["/config/profiles"] = None
+        radio.files["/config/profiles/home.ini"] = (
+            b'; head\n\n[ui]\nbrightness = 20\n[radio]\nvox_level = 3\n'
+            b'callsign = "A;B"\n')
+        radio.files["/config/settings.ini"] = (
+            b'[ui]\nbrightness = 100 ; 5..100\n[radio]\n'
+            b'vox_level = 0 ; 0..9\ncallsign = "N0CALL" ; text\n'
+            b'[vfo_a]\nbrightness = 7\n')
+        names = ["brightness", "!vox_level", "!callsign"]
+        sent = []
+        plain = radio.command
+
+        def command(cmd, payload=b"", timeout=0.5):
+            if cmd != rtxctl.CMD_CONFIG:
+                return plain(cmd, payload, timeout)
+            sent.append(payload)
+            if payload[0] == rtxctl.CONFIG_PROFILE_DIFF:
+                first = struct.unpack("<H", payload[1:3])[0]
+                # Two at a time
+                return struct.pack("<H", 3) + "".join(
+                    f"{n}\n" for n in names[first:first + 2]).encode()
+            if payload[0] == rtxctl.CONFIG_PROFILE_LOAD:
+                return struct.pack("<HHH", 1, 2, 0)
+            return b"\x00"
+
+        radio.command = command
+
+        def run(*words):
+            args = rtxctl.build_parser().parse_args(["profile", *words])
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                args.func(radio, args)
+            return out.getvalue()
+
+        self.assertEqual(run("list"), "home\n")
+        self.assertEqual(run("diff", "home").splitlines(), [
+            "  brightness: 100 -> 20", "! vox_level: 0 -> 3",
+            '! callsign: "N0CALL" -> "A;B"',
+            "! only with 'profile load --all'"])
+        self.assertIn("2 left as they were", run("load", "home"))
+        self.assertEqual(sent[-1], b"\x06\x00home")
+        run("load", "home", "--all")
+        self.assertEqual(sent[-1], b"\x06\x01home")
+        run("save", "hike")
+        self.assertEqual(sent[-1], b"\x05hike")
+        run("rm", "home")
+        self.assertEqual(run("list"), "no profiles\n")
+
+    def test_zone_place(self):
+        radio = FakeFsRadio()
+
+        def run(*words):
+            args = rtxctl.build_parser().parse_args(["zone-place", *words])
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                args.func(radio, args)
+            return out.getvalue()
+
+        self.assertEqual(run("list"), "no zone has a place\n")
+        run("set", "Town, old", "48.1", "-17.25", "2.5")
+        run("set", "Hills", "49", "20")
+        self.assertEqual(bytes(radio.files["/config/zone_places.csv"]),
+                         b"zone,lat,lon,radius_km\n"
+                         b'"Town, old",48.100000,-17.250000,2.500\n'
+                         b"Hills,49.000000,20.000000,10.000\n")
+        self.assertIn("Town, old: 48.100000, -17.250000, 2.5 km", run("list"))
+        run("rm", "Hills")
+        self.assertNotIn("Hills", run("list"))
+        for words in (["rm", "Hills"], ["set", "A", "91", "0"],
+                      ["set", "A", "0", "0", "0.05"]):
+            with self.assertRaises(rtxctl.LinkError):
+                run(*words)
+
+    def test_shortcut(self):
+        radio = FakeFsRadio()
+
+        def run(*words):
+            args = rtxctl.build_parser().parse_args(["shortcut", *words])
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                args.func(radio, args)
+            return out.getvalue()
+
+        self.assertEqual(run("list"), "no shortcuts\n")
+        run("set", "3", "menu", "Net control")
+        run("set", "1", "script", "a,b")
+        run("set", "3", "setting", "theme")
+        self.assertEqual(bytes(radio.files["/config/shortcuts.txt"]),
+                         b'# digit,kind,target\n1,script,"a,b"\n'
+                         b"3,setting,theme\n")
+        self.assertEqual(run("list"), "1  script   a,b\n3  setting  theme\n")
+        run("clear", "1")
+        self.assertEqual(run("list"), "3  setting  theme\n")
+        with self.assertRaises(rtxctl.LinkError):
+            run("set", "2", "menu", "x" * 32)
 
     def test_no_volume(self):
         radio = FakeFsRadio()

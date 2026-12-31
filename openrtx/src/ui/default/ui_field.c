@@ -9,11 +9,14 @@
 #ifdef CONFIG_FIELD_TOOLS
 
 #include "core/converter.h"
+#include "core/gateway.h"
 #include "core/graphics.h"
+#include "core/sat_track.h"
 #include "core/settings_table.h"
 #include "core/state.h"
 #include "core/text_wrap.h"
 #include "core/utils.h"
+#include "rtx/rtx.h"
 #include "ui/ui_default.h"
 #include "ui/ui_field.h"
 #include <stdio.h>
@@ -40,6 +43,9 @@ static const struct fieldTool *const tools[] = {
 #ifdef CONFIG_MISSED_CALLS
     &ui_missedTool,
 #endif
+#ifdef CONFIG_OVER_REPORT
+    &ui_overReportTool,
+#endif
 #ifdef CONFIG_SATELLITES
     &ui_satellitesTool,
 #endif
@@ -62,12 +68,24 @@ static const struct fieldTool *const tools[] = {
 #ifdef CONFIG_EMCOM
     &ui_paceTool,       &ui_scheduleTool,   &ui_rollTool,
 #endif
+#ifdef CONFIG_PROFILES
+    &ui_profileTool,
+#endif
+#ifdef CONFIG_SHORTCUTS
+    &ui_shortcutTool,
+#endif
+#ifdef CONFIG_ZONE_PLACES
+    &ui_zonePlaceTool,
+#endif
     &optionsTool,
 };
 
 static const uint16_t options[] = {
 #ifdef CONFIG_MISSED_CALLS
     SETTING_REC_MISSED,
+#endif
+#ifdef CONFIG_OVER_REPORT
+    SETTING_OVER_REPORT,
 #endif
     SETTING_GPS_FIXED,
     SETTING_GPS_FIXED_SEND,
@@ -90,10 +108,18 @@ static const uint16_t options[] = {
 #endif
 #ifdef CONFIG_EMCOM
     SETTING_SCHEDULE_ALERT,  SETTING_SCHEDULE_TUNE,
+    SETTING_ROLL_QUIET,
+#endif
+#ifdef CONFIG_SHORTCUTS
+    SETTING_SHORTCUTS,
+#endif
+#ifdef CONFIG_ZONE_PLACES
+    SETTING_ZONE_AUTO,
 #endif
 };
 
 static const struct fieldTool *openTool; ///< NULL for the menu.
+static bool direct;                      ///< Opened without the menu.
 static uint8_t menu;                     ///< Selected in the menu.
 static uint8_t option;                   ///< Selected in the options.
 static bool txBlocked;                   ///< By the converter, last seen.
@@ -101,7 +127,25 @@ static bool txBlocked;                   ///< By the converter, last seen.
 int _ui_fieldEnter(void)
 {
     openTool = NULL;
+    direct = false;
     return 0;
+}
+
+int _ui_fieldOpen(const struct fieldTool *tool)
+{
+    const int ret = tool->enter();
+
+    if (ret < 0)
+        return ret;
+
+    openTool = tool;
+    direct = true;
+    return 0;
+}
+
+const struct fieldTool *_ui_fieldTool(const size_t index)
+{
+    return (index < ARRAY_SIZE(tools)) ? tools[index] : NULL;
 }
 
 static void closeTool(void)
@@ -130,9 +174,10 @@ uint8_t _ui_fieldMove(const uint8_t selected, const size_t count,
 bool _ui_fieldKey(const kbd_msg_t msg, bool *home)
 {
     if (openTool != NULL) {
-        if (!openTool->key(msg, home))
-            closeTool();
-        return true;
+        if (openTool->key(msg, home))
+            return true;
+        closeTool();
+        return !direct;
     }
 
     if (msg.keys & KEY_ESC)
@@ -160,6 +205,14 @@ bool _ui_fieldTick(bool *sync_rtx)
 #ifdef CONFIG_MISSED_CALLS
     redraw = _ui_missedTick();
 #endif
+#ifdef CONFIG_OVER_REPORT
+    if (_ui_overReportTick())
+        redraw = true;
+#endif
+#ifdef CONFIG_SHORTCUTS
+    if (_ui_shortcutTick())
+        redraw = true;
+#endif
     if ((openTool != NULL) && (openTool->tick != NULL) && openTool->tick())
         redraw = true;
 
@@ -181,6 +234,41 @@ bool _ui_fieldDrawTop(void)
 #else
     return false;
 #endif
+}
+
+/*
+ * A message its mode has not begun with: the UI goes back to another mode
+ * after it. Not inlined: the copy of the status is large.
+ */
+static bool __attribute__((noinline)) messageWaits(void)
+{
+    const rtxStatus_t status = rtx_getCurrentStatus();
+
+    return (state.smsTxRequest != SMS_TX_REQUEST_NONE)
+        || (status.smsTxRequest != SMS_TX_REQUEST_NONE);
+}
+
+bool _ui_fieldRadioFree(void)
+{
+    if (messageWaits())
+        return false;
+#ifdef CONFIG_PARROT
+    if (gateway_isAway())
+        return false;
+#endif
+#ifdef CONFIG_SATELLITES
+    if (satTrack_running())
+        return false;
+#endif
+#ifdef CONFIG_DMR_ROAM
+    if (ui_roaming())
+        return false;
+#endif
+#ifdef CONFIG_DUAL_WATCH
+    if (state.dualAway)
+        return false;
+#endif
+    return true;
 }
 
 /*

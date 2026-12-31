@@ -51,6 +51,9 @@ static const char keyMap[] = "Main screens\n"
 #ifdef CONFIG_CHANNEL_TOOLS
                              "   or a channel number\n"
 #endif
+#ifdef CONFIG_SHORTCUTS
+                             "0-9 held: its shortcut\n"
+#endif
                              "*: scan\n"
                              "#: tone (FM),\n"
                              "   M17 destination (M17)\n"

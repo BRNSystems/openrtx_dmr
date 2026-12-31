@@ -76,7 +76,9 @@ struct parser {
     settings_t *settings;
     channel_t *vfo;
     struct fsFile *file;
+    const char *name;   ///< The file's, for the log.
     bool (*stop)(void); ///< Whether to give up a save; may be NULL.
+    bool (*wanted)(const uint16_t id); ///< Settings taken; NULL for all.
     struct textReport report;
     uint8_t target;
     char line[CONFIG_LINE_MAX + 1];
@@ -178,6 +180,8 @@ static int applySetting(struct parser *ps, const char *key, const size_t keyLen,
     const uint16_t id = settings_find(key, keyLen);
     if (id == SETTING_COUNT)
         return -ENOENT;
+    if ((ps->wanted != NULL) && !ps->wanted(id))
+        return -EACCES;
 
     const struct settingInfo *info = settings_info(id);
     switch (info->type) {
@@ -251,6 +255,8 @@ static int parseLine(struct parser *ps)
     const size_t keyLen = (size_t)(keyEnd - p);
     if (ps->target == TARGET_SETTINGS)
         return applySetting(ps, p, keyLen, text, len);
+    if (ps->vfo == NULL)
+        return -EACCES;
 
     const size_t field = chtext_find(p, keyLen);
     if (field == chtext_count())
@@ -268,7 +274,17 @@ static void onLine(void *ctx, char *line, uint16_t lineNo)
     // line is ps->line, which parseLine() reads
     if (line != NULL)
         ret = parseLine(ps);
-    textFile_count(&ps->report, ret, "settings.ini", lineNo);
+    textFile_count(&ps->report, ret, ps->name, lineNo);
+}
+
+static int load(const char *path, struct parser *ps, struct textReport *report)
+{
+    const int ret = textFile_read(path, ps->line, sizeof(ps->line), onLine, ps);
+
+    if (report != NULL)
+        *report = ps->report;
+    free(ps);
+    return ret;
 }
 
 int configFile_load(settings_t *settings, channel_t *vfo,
@@ -283,13 +299,25 @@ int configFile_load(settings_t *settings, channel_t *vfo,
 
     ps->settings = settings;
     ps->vfo = vfo;
-    const int ret = textFile_read(CONFIG_SETTINGS_PATH, ps->line,
-                                  sizeof(ps->line), onLine, ps);
+    ps->name = "settings.ini";
+    return load(CONFIG_SETTINGS_PATH, ps, report);
+}
 
-    if (report != NULL)
-        *report = ps->report;
-    free(ps);
-    return ret;
+int configFile_loadKeys(const char *path, settings_t *settings,
+                        bool (*wanted)(const uint16_t id),
+                        struct textReport *report)
+{
+    if (!fs_isMounted())
+        return -ENODEV;
+
+    struct parser *ps = calloc(1, sizeof(struct parser));
+    if (ps == NULL)
+        return -ENOMEM;
+
+    ps->settings = settings;
+    ps->wanted = wanted;
+    ps->name = path;
+    return load(path, ps, report);
 }
 
 /*
@@ -592,6 +620,66 @@ int configFile_save(const settings_t *settings, const channel_t *vfo,
     else
         ret = textFile_commit(ps->file, CONFIG_SETTINGS_TMP,
                               CONFIG_SETTINGS_PATH, ret);
+    free(ps);
+    return ret;
+}
+
+/*
+ * The wanted settings of a section, its header first if there are any.
+ */
+static int writeKeys(struct parser *ps, const uint8_t section)
+{
+    bool started = false;
+    int ret = 0;
+
+    for (uint16_t id = 0; (id < SETTING_COUNT) && (ret == 0); id++) {
+        if ((settings_section(id) != section) || !ps->wanted(id))
+            continue;
+
+        if (started == false) {
+            snprintf(ps->line, sizeof(ps->line), "\n[%s]\n",
+                     settings_sectionName(section));
+            ret = put(ps, ps->line);
+            started = true;
+        }
+        if (ret < 0)
+            break;
+
+        // One byte stays free for the newline
+        size_t len = (size_t)snprintf(ps->line, sizeof(ps->line),
+                                      "%s = ", settings_info(id)->name);
+        formatValue(ps, id, ps->line + len, sizeof(ps->line) - len - 1);
+        len = strlen(ps->line);
+        ps->line[len] = '\n';
+        ps->line[len + 1] = '\0';
+        ret = put(ps, ps->line);
+    }
+
+    return ret;
+}
+
+int configFile_saveKeys(const char *dir, const char *path,
+                        const settings_t *settings,
+                        bool (*wanted)(const uint16_t id), const char *head)
+{
+    if (!fs_isMounted())
+        return -ENODEV;
+
+    struct parser *ps = calloc(1, sizeof(struct parser));
+    if (ps == NULL)
+        return -ENOMEM;
+
+    // The parser only reads the settings while saving
+    ps->settings = (settings_t *)settings;
+    ps->wanted = wanted;
+    int ret = textFile_create(&ps->file, dir, CONFIG_KEYS_TMP);
+    if (ret == 0) {
+        ret = put(ps, head);
+        for (uint8_t sec = 0; (sec < SECTION_COUNT) && (ret == 0); sec++)
+            ret = writeKeys(ps, sec);
+        ret = textFile_commit(ps->file, CONFIG_KEYS_TMP, path, ret);
+    }
+
     free(ps);
     return ret;
 }

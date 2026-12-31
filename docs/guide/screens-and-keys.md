@@ -157,10 +157,12 @@ Menu
 |   |-- Calculator, Ciphers, RF calculations, Unit conversion
 |   |-- Diagnostics, Ping, Packets heard, Status by radio, All addresses
 |   |-- Web pages, Terminal, IRC
-|   |-- More tools               missed calls, satellites, radar, locator,
+|   |-- More tools               missed calls, over reports, satellites,
+|   |                            radar, locator,
 |   |                            fixed position, converter, Morse trainer,
 |   |                            one-time codes, relay, PACE plan,
-|   |                            schedules, net control
+|   |                            schedules, net control, profiles,
+|   |                            shortcuts, zone places
 |   `-- Scripts, DMR call
 |-- Games
 |-- Settings
@@ -263,6 +265,9 @@ once, `#` deletes a digit, Esc cancels. **Settings > Accessibility > Channel
 digits** changes the time, waits for Enter, or switches it off.
 
 With the PTT held, digits are still DTMF tones.
+
+A digit that is **held** runs its [shortcut](more-tools.md#shortcuts), if you gave
+it one.
 
 ## Locks
 

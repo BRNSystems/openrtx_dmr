@@ -380,4 +380,10 @@ const settings_t default_settings =
     .dstarText = "",                    // No message
     .marineRx = 0,                      // No calls of the marine band
     .pagerRx = 0,                       // POCSAG and FLEX
+    .overReport = OVER_REPORT_5S,       // A line after each over
+    .rollQuiet = ROLL_QUIET_30M,        // Of a net, marked in the list
+    .dualList = 0,                      // No list
+    .dualRound = 0,                     // One of the list per interval
+    .shortcuts = SHORTCUT_USE_HELD,     // Digits held or in the menu
+    .zoneAuto = ZONE_AUTO_OFF,          // Zones stay as chosen
 };
