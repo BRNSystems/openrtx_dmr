@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # MD-UV390 Plus 10 W: what is done and what remains
 
-State of 2026-12-31, `mduv3x0p` at 50abc3dc, which the radio
+State of 2026-12-31, `mduv3x0p` at 719ebaf6, which the radio
 runs. Details of each item are in
 `MDUV380_PLAN.md`, the checks to run in `MDUV380_TESTS.md`.
 
@@ -20,7 +20,7 @@ runs. Details of each item are in
 - **Most of what transmits, and most of what decodes a signal, has not been
   tried on the air.** Tests on the PC cannot replace that. It needs the USRP
   or a second radio.
-- Nothing has been pushed since 2026-12-25: 407 commits exist only on this PC.
+- Nothing has been pushed since 2026-12-25: 413 commits exist only on this PC.
 
 ## Memory left on the radio
 

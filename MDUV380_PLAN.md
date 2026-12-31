@@ -10,7 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 2026-12-31: everything under Done is on the radio (50abc3dc).
+- flashed 2026-12-31: everything under Done is on the radio (719ebaf6).
   Tests waiting on the radio, USRP and equipment: MDUV380_TESTS.md.
   No branch waiting; single-threaded, no agents.
 - next: the Future list below, top to bottom
@@ -158,17 +158,10 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
       ended by a pause; a contact added twice after a failed save; short M17
       packet lost after a cut one; unused bits of the M17 voice link setup
       were not cleared
-    - found 2026-12-31 with the Diagnostics page: the host link thread had 276
-      of 4108 bytes of stack left after USB file transfers and a codeplug
-      import, 172 after a larger one; find the deepest path and shorten it
-      (first in line, before more large imports)
-    - found 2026-12-31: `rtxctl.py config import` of a large codeplug (about
-      400 channels) takes minutes. Each new record rewrites the rest of the
-      file (`insertRecord()` in `cps_io_fs.c`). The tool waits 60 s, sends the
-      import again, twice, then says "no response from the radio", and the
-      next command can take the late answer for its own. The import itself
-      ends well. Write in one pass; no second import while one runs;
-      progress or a longer wait in the tool
+    - fixed 2026-12-31 (hostlink-stack): the host link thread's stack could
+      overflow (4436 of 4108 bytes at worst, now 2636; 1852 free on the
+      radio after an import); a codeplug import writes the file once (395
+      changed channels: 3 s instead of minutes); rtxctl sends it once
     - left: reading through the rest of the tree (recorder, host link, MTP,
       selcall and MDC decoders, drivers)
 11b. forgotten items of the survey (`docs/feature-matrix.md` on `mduv3x0p`,
@@ -202,6 +195,8 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     inbox rows)
 
 ## Done (merged onto mduv3x0p)
+- hostlink-stack (719ebaf6): host link stack and codeplug import in one pass, see
+  Future 11; `scripts/stack_depth.py` finds the deepest path of a thread
 - m17-fast: Settings > M17 > IP Speed, 1.3 to 5 times the data in a packet
   frame, experimental and of our own; Preamble 160, 80 or 40 ms; packets of
   the PC that wait share one transmission. Spec docs/specs/m17-fast.md

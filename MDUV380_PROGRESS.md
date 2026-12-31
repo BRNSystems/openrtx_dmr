@@ -12,6 +12,14 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-31 (host link stack, import):** `mduv3x0p` at 719ebaf6 (merged:
+  hostlink-stack), 14 targets, 145 tests OK, flashed. RT-4D 251896 of 251904
+  B: 8 left. The user's codeplug was used for the import test and put back
+  (same bytes); copy in the integration worktree, `build_logs/hlstack/before`.
+  ARM builds there: `build_int_cm4` (its `build_cm4` belongs to the flash
+  script, which mounts the tree at /src). Asked by the user: compare again
+  with RadioFoundry and the other firmwares of the series. Next: plan 10f.
+
 - **Saved 2026-12-30 (bug hunt, weak M17 signals):** `mduv3x0p` at cf751480
   (merged: bug-hunt-2, m17-soft), build_all before the last one-line fix: 14
   targets OK, 138 tests OK; after it only the MD-UV3x0 Plus mod image and the
