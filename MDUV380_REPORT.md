@@ -154,10 +154,16 @@ Small pieces left out so far:
 - USB Network and USB sound on Windows and macOS.
 - Low power levels in mW, with a dummy load and power meter.
 
+### Tested on the air with the USRP (2026-12-31, 433.5 MHz, 1 mW)
+
+DMR did not transmit at all on this radio until today: fixed. Both directions
+work for DMR text and voice, FM, M17 text, POCSAG, APRS and RTTY; CW and DTMF
+are sent correctly. Not tried: DMR through a repeater, M17 voice, SSTV, YSF.
+
 ### Waiting on you
 
-1. The USRP or a second radio connected, for the tests on the air. A DMR ID
-   must be set too; the radio has none.
+1. Before using DMR on a repeater: your own DMR ID. The one set, 2319999, is
+   made up for the tests.
 2. Volume knob: is it loud right after silence, then quieter as you turn up?
    If so, the gain is encoded wrongly and I fix it.
 3. Are other message screens still cluttered, such as the list of 13 modes

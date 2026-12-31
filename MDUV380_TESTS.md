@@ -209,6 +209,14 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
    approval, per overs.
 3. Remove the test data: OOK preset "ae", channels TEST ISM / TEST2.
 
+## On the air with the USRP, 2026-12-31 (433.5 MHz, 1 mW)
+
+- Done, radio to B210: DMR text and voice, FM, M17 text, POCSAG, APRS, RTTY,
+  CW, DTMF. B210 to radio: DMR text and voice, FM, M17 text, POCSAG, APRS,
+  RTTY.
+- To do: DMR reply, refused PTT and tones (35, 36), M17 voice, SSTV, YSF,
+  file transfer, a DMR repeater (your approval).
+
 ## D. Host side (no radio)
 
 - `settings.ini` on the radio is the last saved file: `rtxctl config get`

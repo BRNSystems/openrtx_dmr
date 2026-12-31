@@ -12,6 +12,25 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-31 (on the air with the B210):** `mduv3x0p` at 4610d78d
+  (merged: sdr-port, dmr-air), 14 targets, 147 tests OK, flashed. **DMR never
+  transmitted on this radio before:** PC2, the RF transmit interrupt, is not
+  connected, so the PA was never keyed. Now keyed by the slot time; the
+  AT1846S stays in TX between bursts. Measured at 433.5 MHz, 1 mW: 7 of 7
+  bursts of a text without a bit error, deviation 1860 Hz (1944 nominal).
+  Both directions OK: DMR text and voice, FM, M17 text, POCSAG, APRS, RTTY.
+  TX only: CW, DTMF. Open: DMR sits about 1 kHz above the FM carrier
+  (dmr_tx_shift_100hz = 30); no CSBK preamble, so a receiver that is not yet
+  synchronised loses the header and with it the text; the level at 1 mW
+  wanders by 10 dB; repeater DMR not tried; DMR reply, refused PTT and tones
+  not tried on the air. B210: other PC on the LAN, taken in turns with
+  ~/SDR-IN-USE.txt through ~/openrtx-usrp/b210-run there. UHD "A:B" = RF B
+  (Quansheng), checked by receiving: "A:A" hears 2.4 GHz. The decoder of the
+  DMR bursts (dmrdec.py) is still in the scratchpad: clean it up into
+  scripts/. VFO A holds a receive-only channel: test on side B. DMR ID
+  2319999 is a made-up test ID. Remote recorded, see 10f: on-off keying is
+  readable from the discriminator, 59 ms repeats, bits not decoded yet.
+
 - **Saved 2026-12-31 (FM everyday):** `mduv3x0p` at eb7d8419 plus a docs
   commit (merged: fm-everyday), 14 targets, 147 tests OK, flashed. Seen on the
   radio: DIRECT and REVERSE on a repeater channel, frequencies and tone. Only
