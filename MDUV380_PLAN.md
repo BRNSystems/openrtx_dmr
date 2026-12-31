@@ -176,6 +176,13 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     First version merged 2026-12-31 (`docs/specs/standby.md`): stay on, time
     limit, TX off unless set. Low power watch done (rx-save). Left:
     what to do on entering (scan, dual watch, script), script events, PIN.
+10h. network services (branch net-services, in work; user, 2026-12-31): TCP and
+    HTTP server, /www from the flash, pages by scripts, configuration page,
+    message board, test services, network password (UDP host link too).
+    Running all the time when enabled: over USB, and over IP in DMR and M17
+    with an own setting and an airtime limit. All off by default. Then docs in
+    docs/guide/ (docs-guide) and the pager as a test partner (its own repo,
+    branch digimodes).
 10e. memory (docs/memory-use.md): 142 KB flash free, but 2.5 KB of the fast
     RAM; heap free 27 KB in DMR, 40 KB in M17, 70 KB in FM. New buffers on the heap only. RT-4D: 8
     bytes of flash free, shared code must not grow there.
