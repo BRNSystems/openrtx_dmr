@@ -835,7 +835,7 @@ void OpMode_M17::txState(rtxStatus_t *const status)
         // Wait until there are 16 bytes of compressed speech, then send them
         codec_popFrame(dataFrame.data(),     true);
         codec_popFrame(dataFrame.data() + 8, true);
-        lastFrame = !livePtt();
+        lastFrame = !livePtt() || (status->txDisable != 0);
         recordFrames(dataFrame.data(), state.settings.callsign, REC_FLAG_TX);
     }
 
