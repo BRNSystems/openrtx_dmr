@@ -64,6 +64,29 @@ int dmrSignal_encode(const struct dmrSignal *sig, uint8_t *csbk);
  */
 bool dmrSignal_decode(const uint8_t *csbk, struct dmrSignal *sig);
 
+#define DMR_PREAMBLE_MAX 32 ///< Most preamble CSBKs before a data packet.
+
+/**
+ * Preamble CSBKs of a choice of the setting dmr_preamble.
+ *
+ * @param choice: settings_t.dmrPreamble.
+ * @return how many are sent, 0 for none, DMR_PREAMBLE_MAX at most.
+ */
+uint8_t dmrSignal_preambles(const uint8_t choice);
+
+/**
+ * Build the preamble of a data packet, ETSI TS 102 361-2 7.1.2.5: CSBKs which
+ * tell a receiver that wakes up now and then to stay for the data. Each one
+ * counts the bursts still to come.
+ *
+ * @param header: data header of the packet, DMR_CSBK_BYTES long.
+ * @param blocks: data blocks after the header.
+ * @param count: CSBKs to build.
+ * @param csbk: destination, count * DMR_CSBK_BYTES long.
+ */
+void dmrSignal_preamble(const uint8_t *header, const uint8_t blocks,
+                        const uint8_t count, uint8_t *csbk);
+
 /**
  * CRC of a CSBK, ETSI TS 102 361-1 B.3.12: CRC-CCITT of the 10 octets,
  * inverted and masked with 0xA5A5.

@@ -208,3 +208,29 @@ TEST_CASE("DMR CSBK CRC is masked", "[dmr][csbk]")
     REQUIRE(dmrSignal_decode(zero, &out) == false);
     REQUIRE(dmrSignal_crc(zero) != 0);
 }
+
+TEST_CASE("DMR preamble counts down to the last data block", "[dmr][csbk]")
+{
+    // Unconfirmed data to talkgroup 91 from radio 2300001
+    const uint8_t header[DMR_CSBK_BYTES] = { 0x82, 0x40, 0x00, 0x00,
+                                             0x5B, 0x23, 0x18, 0x61 };
+    uint8_t csbk[DMR_PREAMBLE_MAX * DMR_CSBK_BYTES];
+
+    dmrSignal_preamble(header, 5, 4, csbk);
+
+    for (uint8_t i = 0; i < 4; i++) {
+        const uint8_t *pdu = csbk + (i * DMR_CSBK_BYTES);
+        const uint16_t crc = (pdu[10] << 8) | pdu[11];
+
+        // Last block, opcode 0x3D, FID 0; data for a group; blocks to follow
+        REQUIRE(pdu[0] == 0xBD);
+        REQUIRE(pdu[1] == 0x00);
+        REQUIRE(pdu[2] == 0xC0);
+        REQUIRE(pdu[3] == 9 - i);
+        REQUIRE(memcmp(pdu + 4, header + 2, 6) == 0);
+        REQUIRE(crc == dmrSignal_crc(pdu));
+    }
+
+    REQUIRE(dmrSignal_preambles(0) == 0);
+    REQUIRE(dmrSignal_preambles(7) == DMR_PREAMBLE_MAX);
+}
