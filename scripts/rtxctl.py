@@ -433,8 +433,17 @@ STATUS_NAMES = {
     34: "out of range (ERANGE)",
     36: "name too long (ENAMETOOLONG)",
     39: "directory not empty (ENOTEMPTY)",
+    74: "broken data (EBADMSG)",
+    89: "no DNS server set (EDESTADDRREQ)",
+    90: "text or file too long (EMSGSIZE)",
     95: "not supported (ENOTSUP)",
+    99: "no DMR ID set (EADDRNOTAVAIL)",
+    100: "no network (ENETDOWN)",
+    104: "the other end broke it off (ECONNRESET)",
+    107: "no connection open (ENOTCONN)",
     110: "repeater or radio did not answer (ETIMEDOUT)",
+    111: "the other end refused (ECONNREFUSED)",
+    113: "no way to that address (EHOSTUNREACH)",
     125: "canceled (ECANCELED)",
 }
 ENOENT = 2
@@ -1752,7 +1761,8 @@ def cmd_xfer_send(link: Link, args) -> None:
         if st["state"] != "active":
             print(st["state"])
             if st["state"] == "failed":
-                raise LinkError(f"transfer failed, error {st['error']}")
+                raise LinkError("transfer failed: "
+                                + status_text(st["error"]))
             return
 
 
@@ -1770,7 +1780,8 @@ def cmd_xfer_status(link: Link, args) -> None:
     st = parse_xfer_status(link.command(CMD_XFER, bytes([XFER_STATUS])))
     print(f"{st['state']} {st['direction']} {st['name']} "
           f"{st['chunk']}/{st['count']} peer {st['peer']} "
-          f"retries {st['retries']} error {st['error']}")
+          f"retries {st['retries']}"
+          + (f", {status_text(st['error'])}" if st["error"] else ""))
 
 
 def cmd_xfer_cancel(link: Link, args) -> None:
@@ -1819,6 +1830,7 @@ class RadioConnection:
         self.udp = udp
         self.to_send: list[bytes] = []
         self.state = NET_STATES[0]
+        self.limited = False
         link.command(CMD_NET, struct.pack("<BBH", NET_OPEN, int(udp), port)
                      + host.encode())
 
@@ -1837,6 +1849,10 @@ class RadioConnection:
         if name != self.state:
             print(name, file=sys.stderr)
         self.state = name
+        if (flags & NET_LIMITED) and not self.limited:
+            print("waiting: the share of time on the air is used up",
+                  file=sys.stderr)
+        self.limited = bool(flags & NET_LIMITED)
         if name == "failed":
             raise LinkError(f"no connection: {status_text(error)}")
         received = b""
