@@ -79,6 +79,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/base64.c',
                'openrtx/src/core/inet.c',
                'openrtx/src/core/ip_packet.c',
+               'openrtx/src/core/remote_status.c',
                'openrtx/src/core/game_random.c',
                'openrtx/src/core/game_session.c',
                'openrtx/src/core/game_link.c',
@@ -2380,6 +2381,10 @@ net_air_test = executable('net_air_test',
                           sources : unit_test_src + ['tests/unit/net_air.cpp'],
                           kwargs  : unit_test_opts + {'link_args' : linux_l_args + air_link_args})
 
+remote_status_test = executable('remote_status_test',
+                                sources : unit_test_src + ['tests/unit/remote_status.cpp'],
+                                kwargs  : unit_test_opts + {'link_args' : linux_l_args + air_link_args})
+
 dmr_net_test = executable('dmr_net_test',
                           sources : unit_test_src + ['tests/unit/dmr_net.cpp'],
                           kwargs  : unit_test_opts)
@@ -2812,6 +2817,7 @@ test('Web Server Test', http_server_test)
 test('HTTP Parts Test', http_test)
 test('Network Services Test', net_services_test)
 test('Network Services By Radio Test', net_air_test)
+test('Remote Status Test', remote_status_test)
 test('Network Guard Test', net_guard_test)
 test('Network Password Test', net_auth_test)
 test('TCP Server Test', tcp_test)

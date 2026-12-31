@@ -15,6 +15,7 @@
 #include "core/net_services.h"
 #include "core/netbridge.h"
 #include "core/netcard.h"
+#include "core/remote_status.h"
 #include "core/script_guard.h"
 #include "core/state.h"
 #include "core/utils.h"
@@ -69,6 +70,7 @@ struct netAir {
     bool isKnown; ///< knownId is in the contacts.
     bool started; ///< The transmission of the packet taken was seen.
     bool moved;   ///< Heard on another channel: start afresh.
+    struct remoteServer remote;
     struct dmrDataPacket rx[RX_PACKETS];
     struct dmrDataPacket out;
 };
@@ -197,12 +199,21 @@ bool netAir_takeTx(struct dmrDataPacket *pkt, const uint32_t now)
  * off, and out is ours while it is free: no lock for either.
  */
 
+/*
+ * The services of core/net_services.h; without them only the remote status.
+ */
+static bool servicesOn(void)
+{
+    return (state.settings.netAir != 0)
+        && (state.settings.netServices != NET_SERVICES_OFF);
+}
+
 static bool isWanted(void)
 {
     const uint32_t id = state.settings.dmr_id;
 
-    return (state.settings.netAir != 0)
-        && (state.settings.netServices != NET_SERVICES_OFF)
+    return (servicesOn()
+            || (state.settings.remoteStatus != REMOTE_STATUS_OFF))
         && (netbridge_active() == false) && rtx_carriesIp(state.channel.mode)
         && (id != 0) && (id <= STATION_MAX);
 }
@@ -357,7 +368,12 @@ static void handleUdp(const uint8_t *ip, const size_t size, const uint32_t now)
     const uint16_t port = getBe16(udp + 2);
     int answer;
 
-    if ((port == NETCARD_HOSTLINK_PORT) && netHostlink_active(true))
+    if ((port == REMOTE_STATUS_PORT)
+        && (state.settings.remoteStatus != REMOTE_STATUS_OFF))
+        answer = remoteStatus_serve(&air->remote, data, len, now, out);
+    else if (servicesOn() == false)
+        return;
+    else if ((port == NETCARD_HOSTLINK_PORT) && netHostlink_active(true))
         answer = netHostlink_input(&from, data, len, now, out);
     else
         answer = netServices_udp(NET_LINK_AIR, from.port, port, data, len, out);
@@ -387,6 +403,8 @@ static void handle(const struct dmrDataPacket *pkt, const uint32_t now)
     const size_t len = ipPacket_length(pkt, state.settings.dmr_id);
 
     if ((len == 0) || (isKnown(pkt->src, now) == false))
+        return;
+    if ((servicesOn() == false) && (ip[IP_PACKET_PROTO] != IP_PROTO_UDP))
         return;
 
     switch (ip[IP_PACKET_PROTO]) {
@@ -430,7 +448,8 @@ static void endTx(const uint32_t now)
  */
 static void runHostlink(void)
 {
-    const bool wanted = (air != NULL) && (state.settings.netAirHostlink != 0)
+    const bool wanted = (air != NULL) && servicesOn()
+                     && (state.settings.netAirHostlink != 0)
                      && (state.settings.netPassword[0] != '\0');
 
     if (wanted == netHostlink_active(true))
@@ -493,5 +512,5 @@ uint8_t netAir_run(const uint32_t now)
 
     runHostlink();
     serve(now);
-    return NET_LINK_AIR;
+    return servicesOn() ? NET_LINK_AIR : other;
 }
