@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 305 settings in use.
+There are 307 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -161,6 +161,8 @@ Only in the `_mod` builds, for modified radios.
 | Timer ends TX | `tx_timer_end` | radio | 0 = Shown only<br>1 = Ends TX | 0 = Shown only | The TX timer ends an FM transmission when it runs out, or is only shown. A TX latched by PTT toggle always ends, at 3:00 with the timer Off. |
 | Timer alert | `tot_alert` | radio | 0 = Off<br>1 = 10 s before<br>2 = 30 s before | 0 = Off | Beep before the TX timer runs out. |
 | PTT toggle | `ptt_toggle` | radio | 0 = Off<br>1 = On | 0 = Off | FM: a short PTT press keeps transmitting and the next press ends it; a long press transmits while held. |
+| PTT in menus | `tx_in_menus` | radio | 0 = Off<br>1 = On | 0 = Off | On: the PTT, also that of the PC and VOX, transmits from every screen, on the channel of the main screen. Not with the PIN or Lock PTT on. Off: only from the main screens. |
+| TX without PTT | `tx_own` | radio | 0 = Main screen<br>1 = Any screen<br>2 = Also when dark | 0 = Main screen | Where the radio may send what no PTT started: messages, answers, beacons, files, scripts. Any screen: also in menus and with locked keys. Also when dark: it then TRANSMITS IN THE DARK too, whatever Stay on, TX is set to. Each of them still has to be on. |
 | Low pwr trim | `tx_low_trim` | radio | -8 to 8 | 0 | Power-control steps added to the 25, 10, 5 and 1 mW levels, which are estimates: raise it if they measure low, lower it if high. |
 | Frequency trim | `freq_trim` | radio | -100 to 100 | 0 | Correction of the frequency of the radio, receiving and transmitting: raise it if the radio is low. A step is 43 Hz at 433 MHz. |
 
@@ -185,10 +187,10 @@ Only in the `_mod` builds, for modified radios.
 | PIN | `pin` | ui | 4 to 8 digits | empty | Asked at power-on, 4 to 8 digits; empty for none. Not security: settings.ini holds it, and the host link clears it. |
 | Blackout | `blackout` | ui | 0 = Off<br>1 = LEDs<br>2 = LEDs and screen<br>3 = Everything | 0 = Off | Keeps the TX and RX LEDs dark; with Screen, receiving and transmitting no longer light the backlight either. Keys still do. Everything: 30 s after the last key the radio is dark, silent and without keys, but on. Hold the menu key 2 s to use it again. |
 | Auto key lock | `auto_lock` | ui | 0 = Off<br>1 = 10 s<br>2 = 30 s<br>3 = 1 min<br>4 = 5 min | 0 = Off | Locks the keys on the main screens this long after the last key or PTT. The side key and 9 unlock them. |
-| Lock PTT | `lock_ptt` | ui | 0 = Off<br>1 = On | 0 = Off | On: while the keys are locked the radio does not transmit, beacons and answers included. Off: the PTT works with locked keys. |
+| Lock PTT | `lock_ptt` | ui | 0 = Off<br>1 = On | 0 = Off | On: while the keys are locked the radio does not transmit, beacons and answers included, if TX without PTT is Main screen. Off: the PTT works with locked keys. |
 | Knob off | `standby` | radio | 0 = Power off<br>1 = Stay on | 0 = Power off | With the volume knob off the radio is off, or stays on: dark, silent and without keys, while receive, scan and recording go on. The battery level is not shown then. |
 | Stay on for | `standby_time` | radio | 0 = 1 h<br>1 = 4 h<br>2 = 12 h<br>3 = 24 h | 1 = 4 h | The radio goes off after this long with the knob off. |
-| Stay on, TX | `standby_tx` | radio | 0 = Off<br>1 = On<br>2 = Answers | 0 = Off | What the radio may transmit with the knob off or dark. Answers: only answers to what it receives, no beacons and no PTT. |
+| Stay on, TX | `standby_tx` | radio | 0 = Off<br>1 = On<br>2 = Answers | 0 = Off | What the radio may transmit with the knob off or dark. Answers: only answers to what it receives, no beacons and no PTT. See also TX without PTT. |
 | When dark, do | `standby_start` | radio | 0 = Nothing<br>1 = Scan<br>2 = Dual watch<br>3 = Script | 0 = Nothing | What the radio starts as it goes dark or the knob is off, and ends after. Scan and dual watch only from the main screen. Script: the one with the name dark. |
 | PIN after dark | `standby_pin` | radio | 0 = Off<br>1 = On | 0 = Off | The radio asks for the PIN after it was dark or the knob off, not only at power on. |
 | Battery save | `rx_save` | radio | 0 = Off<br>1 = When dark<br>2 = Always | 0 = Off | On a channel quiet for 5 s the receiver is off, and on for a moment every off time to look for a signal above the squelch. The start of a call or a short message may be lost. |

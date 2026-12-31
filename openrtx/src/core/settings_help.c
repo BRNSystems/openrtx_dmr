@@ -228,6 +228,19 @@ static const struct settingHelp help[SETTING_COUNT] = {
                              "and the next press ends it; a long press "
                              "transmits while held.",
                              OFF_ON),
+    [SETTING_TX_IN_MENUS] =
+        H(T "PTT in menus",
+          "On: the PTT, also that of the PC and VOX, transmits from every "
+          "screen, on the channel of the main screen. Not with the PIN or "
+          "Lock PTT on. Off: only from the main screens.",
+          OFF_ON),
+    [SETTING_TX_OWN] =
+        H(T "TX without PTT",
+          "Where the radio may send what no PTT started: messages, answers, "
+          "beacons, files, scripts. Any screen: also in menus and with locked "
+          "keys. Also when dark: it then TRANSMITS IN THE DARK too, whatever "
+          "Stay on, TX is set to. Each of them still has to be on.",
+          "Main screen|Any screen|Also when dark"),
 
     // FM
     [SETTING_FM_MIC_GAIN] = H(FM "Mic gain", "FM microphone gain, dB.", NULL),
@@ -331,7 +344,8 @@ static const struct settingHelp help[SETTING_COUNT] = {
                             "Off|10 s|30 s|1 min|5 min"),
     [SETTING_LOCK_PTT] = H("Settings > Security > Lock PTT",
                            "On: while the keys are locked the radio does not "
-                           "transmit, beacons and answers included. Off: the "
+                           "transmit, beacons and answers included, if "
+                           "TX without PTT is Main screen. Off: the "
                            "PTT works with locked keys.",
                            "Off|On"),
 
@@ -348,7 +362,8 @@ static const struct settingHelp help[SETTING_COUNT] = {
     [SETTING_STANDBY_TX] = H("Settings > Security > Stay on, TX",
                              "What the radio may transmit with the knob off "
                              "or dark. Answers: only answers to what it "
-                             "receives, no beacons and no PTT.",
+                             "receives, no beacons and no PTT. See also "
+                             "TX without PTT.",
                              "Off|On|Answers"),
     [SETTING_STANDBY_START] =
         H("Settings > Security > When dark, do",

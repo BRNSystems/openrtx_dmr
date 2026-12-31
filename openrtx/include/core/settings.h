@@ -476,6 +476,9 @@ typedef struct
     uint8_t netAirUsb;                   // enum netAirUsb
     uint32_t netAirId;                   // Second DMR ID for IP, 0: none
 #endif
+    uint8_t txInMenus      : 1,          // The PTT works off the main screens
+            txOwn          : 2,          // enum txOwn, what needs no PTT
+            _reservedTx1   : 5;
 }
 __attribute__((packed)) settings_t;
 
@@ -914,6 +917,16 @@ enum standbyTx {
     STANDBY_TX_ALL,     ///< Everything.
     STANDBY_TX_REPLIES, ///< Answers to what it receives, nothing else.
     STANDBY_TX_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * Where the radio may send what no PTT started, docs/specs/tx-everywhere.md.
+ */
+enum txOwn {
+    TX_OWN_MAIN = 0, ///< With a main screen shown.
+    TX_OWN_SCREENS,  ///< On any screen, locked keys included.
+    TX_OWN_DARK,     ///< And in standby, whatever standbyTx says.
+    TX_OWN_NUM,      ///< Number of choices, not a choice.
 };
 
 /**

@@ -338,4 +338,6 @@ const settings_t default_settings =
 #endif
     .scheduleAlert = SCHEDULE_ALERT_BEEP, // Nothing without the file
     .scheduleTune = 0,                  // The radio stays where it is
+    .txInMenus = 0,                     // The PTT works on the main screens
+    .txOwn = TX_OWN_MAIN,               // And so does all else that sends
 };

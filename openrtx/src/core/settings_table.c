@@ -513,6 +513,8 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_SCHEDULE_TUNE] = FLAG("schedule_tune"),
     [SETTING_NET_AIR_USB] = NUM("net_air_usb", 0, NET_AIR_USB_NUM - 1),
     [SETTING_NET_AIR_ID] = UNUM("net_air_id", DMR_ID_MAX),
+    [SETTING_TX_IN_MENUS] = FLAG("tx_in_menus"),
+    [SETTING_TX_OWN] = NUM("tx_own", 0, TX_OWN_NUM - 1),
 };
 // clang-format on
 
@@ -1068,6 +1070,10 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->scheduleAlert;
         case SETTING_SCHEDULE_TUNE:
             return s->scheduleTune;
+        case SETTING_TX_IN_MENUS:
+            return s->txInMenus;
+        case SETTING_TX_OWN:
+            return s->txOwn;
         case SETTING_GPS_FIXED_LAT:
             return s->gpsFixedLat;
         case SETTING_GPS_FIXED_LON:
@@ -1841,6 +1847,12 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_SCHEDULE_TUNE:
             s->scheduleTune = v;
+            break;
+        case SETTING_TX_IN_MENUS:
+            s->txInMenus = v;
+            break;
+        case SETTING_TX_OWN:
+            s->txOwn = v;
             break;
         case SETTING_GPS_FIXED_LAT:
             s->gpsFixedLat = v;
