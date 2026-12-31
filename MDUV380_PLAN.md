@@ -286,8 +286,8 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
           Hell read back, DMR text received
     - [ ] V the PC app (scripts/companion) with all functions of the radio
           (branch companion-update, being built)
-    - [ ] W demo files and a demo for every feature, preloaded on the flash
-          (branch demo-files, being built)
+    - [x] W demo files and a demo for every feature (docs/guide/demo.md); to be
+          installed on the radio
     From the audit of the old plans (2026-12-31):
     - [ ] L safety: done in upstream-fixes: no settings reload or sync while
           transmitting, less rtx stack, CSV work in its own thread. Being

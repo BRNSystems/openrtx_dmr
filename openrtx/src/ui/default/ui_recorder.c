@@ -454,6 +454,9 @@ static void drawMain(void)
                       || (st.state == RECORDER_SENDING);
     const bool recording =
         (st.flags & (RECORDER_FLAG_MANUAL | RECORDER_FLAG_MEMO)) != 0;
+    if (recording && recCapture_running())
+        drawLevel();
+
     if (rs->hasError)
         gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
                   theme_color(THEME_TEXT), "%s", rs->error);
@@ -463,8 +466,6 @@ static void drawMain(void)
     else if (recording)
         gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
                   theme_color(THEME_TEXT), "Enter stop");
-    if (recording && recCapture_running())
-        drawLevel();
     else
         gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
                   theme_color(THEME_TEXT), "%s left", left);
