@@ -1853,6 +1853,27 @@ class Files(unittest.TestCase):
             args.func(radio, args)
         self.assertEqual(out.getvalue(), "    1.000 I fs: ok\n")
 
+    def test_net_control(self):
+        now = 1798743600  # 2026-12-31 19:00:00 UTC
+        data = (b"number,station,state,time_utc,heard_utc\n"
+                b"1,OM0ABC,traffic,2026-12-31 18:02:11,2026-12-31 18:20:45\n"
+                b"2,OM0DEF,in,2026-12-31 18:05:00,2026-12-31 18:55:00\n"
+                b"3,OM0GHI,left,2026-12-31 18:05:00,2026-12-31 18:05:00\n"
+                b"4,OM0JKL,in,\n")
+        lines = rtxctl.roll_lines(data, now, 30)
+        self.assertEqual(len(lines), 4)
+        self.assertIn("heard 39 min ago, QUIET", lines[0])
+        self.assertTrue(lines[1].endswith("heard 5 min ago"))
+        self.assertTrue(lines[2].endswith("18:05:00"))
+        self.assertTrue(lines[3].endswith("in unknown"))
+
+        radio = FakeFsRadio()
+        args = rtxctl.build_parser().parse_args(["net-control"])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            args.func(radio, args)
+        self.assertEqual(out.getvalue(), "no net under way\n")
+
     def test_no_volume(self):
         radio = FakeFsRadio()
         radio.mounted = False

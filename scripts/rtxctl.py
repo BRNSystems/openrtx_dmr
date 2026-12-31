@@ -69,6 +69,7 @@ from __future__ import annotations
 
 import argparse
 import binascii
+import calendar
 import contextlib
 import csv
 import getpass
@@ -188,6 +189,7 @@ LOG_READ_MAX = 15
 # struct eventRecord, core/eventlog.h: 32 bytes
 LOG_RECORD = struct.Struct("<IIHBBbB9s9s")
 LOG_CONVERTER = 0x80000000  # EVENTLOG_CONVERTER, in the frequency
+ROLL_PATH = "/nets/current.csv"  # ROLL_FILE, core/roll_call.h
 LOG_KINDS = {1: "TX", 2: "RX", 3: "MSG"}
 CMD_SHIFT = 0x67
 CMD_CONFIG = 0x69
@@ -2778,6 +2780,43 @@ def cmd_events(link: Link, args) -> None:
                     print(log_record_text(parse_log_record(
                         event.payload[4:4 + LOG_RECORD.size])))
             sys.stdout.flush()
+
+
+def roll_time(text: str | None) -> float | None:
+    """Seconds since 1970 of a time of /nets/current.csv, None without one."""
+    try:
+        return calendar.timegm(time.strptime(text or "", "%Y-%m-%d %H:%M:%S"))
+    except ValueError:
+        return None
+
+
+def roll_lines(data: bytes, now: float, quiet: int) -> list[str]:
+    """The list of a net, core/roll_call.h, with the minutes of silence."""
+    lines = []
+    for row in csv.DictReader(io.StringIO(data.decode("ascii", "replace"))):
+        text = (f"{row.get('number') or '?':>3s} "
+                f"{row.get('station') or '?':12s} {row.get('state') or '?':8s} "
+                f"in {row.get('time_utc') or 'unknown'}")
+        heard = roll_time(row.get("heard_utc"))
+        if heard is not None and row.get("state") != "left":
+            minutes = max(0, int(now - heard) // 60)
+            text += f", heard {minutes} min ago"
+            if minutes >= quiet:
+                text += ", QUIET"
+        lines.append(text)
+    return lines
+
+
+def cmd_net_control(link: Link, args) -> None:
+    try:
+        data = fs_read(link, ROLL_PATH)
+    except LinkError as err:
+        if err.status != -ENOENT:
+            raise
+        print("no net under way")
+        return
+    for line in roll_lines(data, time.time(), args.quiet):
+        print(line)
 
 
 def parse_shift(payload: bytes) -> dict:
@@ -5488,6 +5527,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--count", type=int, default=20,
                    help="read: records wanted")
     p.set_defaults(func=cmd_events)
+
+    p = sub.add_parser("net-control", help="stations checked in to the net on "
+                       "the radio, with those that went quiet")
+    p.add_argument("--quiet", type=int, default=30, metavar="MINUTES",
+                   help="not heard for so long is quiet (default 30)")
+    p.set_defaults(func=cmd_net_control)
 
     p = sub.add_parser("shift", help="repeater shift and TX status: get, "
                        "set, settings, tx")
