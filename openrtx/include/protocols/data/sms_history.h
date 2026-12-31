@@ -48,11 +48,22 @@ enum sms_history_flag {
     SMS_HISTORY_SENT = 0x01, ///< Sent by this radio, not received.
 };
 
+/**
+ * What became of a message sent, docs/specs/message-delivery.md.
+ */
+enum sms_delivery {
+    SMS_DELIVERY_SENT = 0,  ///< Sent, nothing more is known.
+    SMS_DELIVERY_CONFIRMED, ///< The recipient acknowledged it.
+    SMS_DELIVERY_NO_ANSWER, ///< No acknowledgement came.
+};
+
 #define SMS_HISTORY_EPOCH_YEAR 2020U ///< Year of minute 0 of a message time.
 
 struct sms_history_entry {
     uint32_t sequence;
     uint16_t slot; ///< Where the entry is stored, for sms_history_read_from().
+    uint8_t delivery; ///< enum sms_delivery, of a message sent; not appended.
+    uint8_t tag;      ///< Follows a message until it is stored; not stored.
     uint32_t source;
     uint32_t destination;
     uint32_t minutes; ///< UTC minutes since SMS_HISTORY_EPOCH_YEAR, 0 unknown.
@@ -74,7 +85,8 @@ struct sms_history_storage {
 struct sms_history_store {
     struct sms_history_storage storage;
     void *context;
-    bool foreign; ///< Erasing stopped: a sector held data not the inbox's.
+    uint16_t last; ///< Slot of the entry appended last.
+    bool foreign;  ///< Erasing stopped: a sector held data not the inbox's.
 };
 
 /** Initialize a history store over a byte-addressed flash backend. */
@@ -94,6 +106,18 @@ int sms_history_init(struct sms_history_store *store,
  */
 int sms_history_append(struct sms_history_store *store,
                        const struct sms_history_entry *entry);
+
+/**
+ * Keep what became of a message sent, in the byte its slot has after the
+ * records of the sector: the record itself is not written again.
+ *
+ * @param store: history store.
+ * @param slot: slot of the message.
+ * @param delivery: enum sms_delivery. A message confirmed stays confirmed.
+ * @return 0, -EINVAL, or a negative errno value of the storage.
+ */
+int sms_history_set_delivery(struct sms_history_store *store,
+                             const uint16_t slot, const uint8_t delivery);
 
 /**
  * Messages stored, and where the newest and the oldest are.
@@ -192,6 +216,13 @@ int sms_history_default_init(void);
  * ENABLE_STDIO it prints when the ring turns off on other data.
  */
 int sms_history_default_append(const struct sms_history_entry *entry);
+
+/** Slot of the entry appended last on the target's external-flash ring. */
+uint16_t sms_history_default_last(void);
+
+/** sms_history_set_delivery() on the target's external-flash ring. */
+int sms_history_default_set_delivery(const uint16_t slot,
+                                     const uint8_t delivery);
 
 /** sms_history_span() on the target's external-flash ring. */
 int sms_history_default_span(struct sms_history_span *span);
