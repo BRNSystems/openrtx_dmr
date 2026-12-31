@@ -2455,6 +2455,10 @@ gateway_test = executable('gateway_test',
                                                       'tests/unit/gateway.cpp'],
                           kwargs  : relay_test_opts)
 
+power_cut_test = executable('power_cut_test',
+                            sources : unit_test_src + ['tests/unit/power_cut.cpp'],
+                            kwargs  : unit_test_opts + {'link_args' : linux_l_args + ['-Wl,--wrap=getTick']})
+
 recorder_over_test = executable('recorder_over_test',
                                 sources : unit_test_src + ['tests/unit/recorder_over.cpp'],
                                 kwargs  : unit_test_opts)
@@ -3442,6 +3446,7 @@ test('Morse Trainer Test', morse_trainer_test)
 test('Parrot Test', parrot_test)
 test('Text Gateway Test', gateway_test)
 test('Recorder Overs Test', recorder_over_test)
+test('Power Cut Test', power_cut_test, timeout : 180)
 test('One-Time Codes Test', totp_test)
 test('Emergency Tools Test', emcom_test)
 test('Over Report Test', over_report_test)
