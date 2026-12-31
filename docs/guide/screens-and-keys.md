@@ -1,0 +1,196 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
+# Screens and keys
+
+[Back to the guide](README.md)
+
+## Main screen
+
+There are two main screens. **Esc** switches between them.
+
+- **VFO**: any frequency. Type it with the digits.
+- **Memory**: the stored channels.
+
+From top to bottom the screen shows the status line (clock, mode, battery), the
+channel or frequency, a line with the details of the mode, and the signal meter
+with the squelch level. While you transmit, a line shows the power, the battery
+voltage and the time.
+
+| Key | Action |
+|---|---|
+| Enter | menu |
+| Esc | VFO or memory |
+| Up, Down, channel knob | next step or channel |
+| 0 to 9 | type a frequency (VFO) |
+| `*` | start a scan |
+| `#` | with the PTT held: 1750 Hz tone in FM; in M17: type the destination |
+| F1 | Messages, see below |
+| PTT | transmit |
+
+The first key press on a dark screen only lights it.
+
+**Settings > Display > Home screen** chooses a larger frequency or a larger
+channel name.
+
+The PTT works only on a main screen. In a menu it does nothing, except in SSTV
+mode, where it sends the picture from any screen.
+
+## F1
+
+| Press | As delivered |
+|---|---|
+| short | opens Messages. When **Voice** is louder than Beep, it repeats the last spoken prompt instead |
+| long | opens Messages |
+
+**Settings > Accessibility > F1 short** and **F1 long** give the key another
+action: None, Scan, A/B, Dual watch, Scope, Recorder, TX power, Mode,
+Bandwidth, Key lock, Macro menu, Voice, Call alert, Radio check or Emergency.
+Call alert, Radio check and Emergency transmit. **Long press** on the same page
+sets how long a long press is.
+
+## MONI macros
+
+Hold **MONI** and press another key. With **Settings > Accessibility > Macro
+Latch** on (as delivered) a long press on MONI keeps the macro menu open. MONI
+or PTT closes it.
+
+| MONI + | In FM | In DMR |
+|---|---|---|
+| 1 | tone off, send, receive, both | timeslot |
+| 2, 3 | tone down, up: CTCSS, then DCS, then inverted DCS | colour code down, up |
+| 4 | bandwidth 12.5 or 25 kHz | |
+
+These work in every mode:
+
+| MONI + | Action |
+|---|---|
+| 5 | next mode: FM, CW, SSTV, RTTY, POCSAG, OOK, APRS, M17, DMR, DMR2, YSF |
+| 6 | transmit power |
+| 7, 8 | squelch down, up. Held: set the squelch from the noise now on the channel |
+| 9 | key lock |
+| 0 | VFO: repeater shift off, plus, minus. Channel: as stored, DIRECT, REVERSE |
+| `*` | side A or B |
+| `#` | dual watch on or off |
+| Up, Down, knob | squelch |
+| F1 | picture of the screen, stored as `/screens/scrNNNN.bmp` |
+
+- M17 and YSF are in the mode list only on modified radios.
+- **DIRECT** transmits on the receive frequency. **REVERSE** swaps both
+  frequencies, so you hear the input of a repeater. Selecting the channel again
+  brings the stored values back.
+- To unlock the keys, press MONI + 9 again.
+
+## In menus
+
+| Key | Action |
+|---|---|
+| Up, Down, knob | move |
+| Enter | open, change, accept |
+| Esc | back |
+| `#` held | help on this entry (in settings menus) |
+
+In a help page F1 reads the text aloud if [voice files](recorder.md#voice-prompts)
+are on the radio. A few entries have no help.
+
+Changes are used at once and saved about two seconds later. **Settings > Save
+Settings** saves now. It reads "Done" when there is nothing to save.
+
+## Menu tree
+
+Entries in *italics* are only on modified radios.
+
+```
+Menu
+|-- Banks, Channels, Contacts      the codeplug, can be edited
+|-- Messages
+|   |-- New Message, Inbox, Contacts
+|   |-- SSTV                       send, receive, saved pictures
+|   `-- Settings                   Text PTT, Mesh, Send Position, Clear Inbox
+|-- GPS                            position, waypoints, trip, repeaters
+|-- Scope                          band scope with waterfall
+|-- Fox hunt
+|-- Last heard
+|-- APRS                           stations heard
+|-- Recorder
+|-- Files                          files on the radio
+|-- USB Files                      show the files to the PC
+|-- USB Network                    be a network card for the PC
+|-- Tools
+|   |-- Calculator, Ciphers, RF calculations, Unit conversion
+|   |-- Diagnostics, Ping, Packets heard
+|   `-- Scripts, DMR call
+|-- Games
+|-- Settings
+|   |-- Display, Time & Date, GPS
+|   |-- Radio
+|   |   |-- TX & shift             offset, power, transmit timer, PTT toggle
+|   |   |-- Scan
+|   |   |-- Dual watch
+|   |   |-- Logging
+|   |   |-- USB & screen
+|   |   |-- File transfer
+|   |   `-- Modem & debug
+|   |-- FM, Selcall
+|   |-- DMR, DMR Extras
+|   |-- M17                        (modified radios)
+|   |-- RTTY, POCSAG, CW
+|   |-- OOK Remotes, Scope & Fox
+|   |-- Recorder, APRS
+|   |-- Security, Accessibility
+|   |-- Save Settings, Default Settings
+|   `-- Bootloader
+|-- Info, About
+`-- Help                           key map
+```
+
+What each setting does is in the [settings reference](settings.md). The key map
+under **Help** on the radio is shorter than this page and a little out of date.
+
+## Editing channels, contacts and zones
+
+Open **Menu > Channels**, **Contacts** or **Banks**.
+
+| Key in the list | Action |
+|---|---|
+| Enter | use the entry |
+| F1 | edit it |
+| 1 | add a new one |
+| 9 | delete it (Enter confirms, Esc keeps it) |
+| `*` (channels) | leave it out of scans, marked `x`; again: scan it |
+| `#` (channels) | make it the priority channel, marked `P` |
+
+A channel marked `-` was deleted from the scan with `*` while scanning.
+
+In the editor Enter changes the selected field, and **Save** at the end of the
+list writes the entry. Esc leaves without saving.
+
+| Field | How to enter |
+|---|---|
+| numbers | digits; `#` deletes a digit; Up and Down step |
+| frequency | digits, `*` is the decimal point; Up and Down go one VFO step |
+| choice | Up and Down |
+| name | the digits as on an old phone |
+
+In the lists of a zone, an RX group or a scan list, 1 adds a member, 9 removes
+it, and `*` and `#` move it up and down. Enter keeps the list, Esc drops the
+change.
+
+Many channels are quicker on the PC, as [CSV files](files.md#codeplug-as-csv).
+
+## Locks
+
+All in **Settings > Security**:
+
+- **Auto key lock** locks the keys after 10 s to 5 min. **Lock PTT** locks the
+  PTT with them. MONI + 9 unlocks.
+- **PIN**: 4 to 8 digits asked at power-on. Until then the radio receives but
+  does not transmit. It is a lock against casual use, not security: the PIN is
+  readable in the settings file over USB.
+- **Blackout** keeps the LEDs, or the LEDs and the screen, dark.
+
+**Settings > Accessibility > Volume lock** fixes the volume so the knob cannot
+change it by accident.

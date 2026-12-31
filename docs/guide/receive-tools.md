@@ -1,0 +1,102 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
+# Scan, dual watch, band scope, fox hunt
+
+[Back to the guide](README.md)
+
+## Scan
+
+`*` on the main screen starts a scan. On the memory screen it goes through the
+channels, on the VFO screen through the frequencies.
+
+| Key while scanning | Action |
+|---|---|
+| `*` | leave this channel or frequency out |
+| Esc or another key | end the scan |
+| PTT | ends the scan and transmits on the start channel, or on the present one (**Scan PTT**) |
+
+Settings are in **Settings > Radio > Scan**. The most useful:
+
+| Entry | Meaning |
+|---|---|
+| Scan resume | go on when the signal ends, after a time, or never |
+| Scan hang | how long it waits after the signal ended |
+| Scan low, Scan high | limits of the VFO scan |
+| Scan prio., Prio. time | a channel that is looked at again and again |
+| Listen FM, DMR ... | time spent on each channel, by mode |
+
+- `*` in the channel list leaves a channel out for good, `#` makes it the
+  priority channel.
+- A channel can belong to a scan list. The scan then uses only the channels of
+  the list of the channel you start from. **Scan list: Off** ignores the lists.
+
+## Dual watch
+
+The radio has two sides, A and B. **MONI + `*`** changes the side, **MONI + `#`**
+switches dual watch on. The radio then looks at the other side from time to
+time.
+
+- **DW mode**: switch to the other side when it has a signal, or stay and only
+  alert.
+- **DW PTT**: transmit on the side shown, or on the side heard.
+- There is one receiver. The side you listen to has short gaps, and the start of
+  a call on the other side can be lost.
+
+## Band scope
+
+**Menu > Scope** shows the signal strength around the present frequency, with a
+waterfall below.
+
+| Key | Action |
+|---|---|
+| Up, Down, knob | move the marker |
+| 0 | marker follows the strongest signal |
+| Enter | centre on the marker |
+| 2 | centre on the strongest signal |
+| `#` | listen at the marker, again: go on sweeping |
+| `*` | clear the peaks |
+| 1, 3 | smaller, larger step |
+| 4, 6 | fewer, more points |
+| 5 | next preset of step and points |
+| 7 | waterfall on or off |
+| Esc | back |
+
+PTT leaves the scope and goes to the main screen.
+
+**Settings > Scope & Fox > Auto listen** stops at a signal that is 10, 15 or 20
+dB above the rest, plays it, and goes on when it ends. This was not tried with
+real signals.
+
+The scope shows the level of one frequency after the other. A short signal
+between two looks is missed.
+
+## Fox hunt
+
+**Menu > Fox hunt** helps to walk towards a transmitter. It shows the signal now
+and the strongest one so far. With GPS it also uses your position. A beep gets
+higher as the signal gets stronger.
+
+| Key | Action |
+|---|---|
+| Enter or 0 | start again from the present level |
+| `#` | beep on or off |
+| 1, 3 | lower or higher range of the beep |
+| Esc | back |
+
+The beep, its volume and the level of the highest tone are in **Settings > Scope
+& Fox**. Close to the transmitter use a weaker antenna or your body as a shield:
+the meter has an upper end.
+
+## Finding out about a signal
+
+| Question | Where |
+|---|---|
+| Is there anything? | Scope, scan |
+| Which tone? | Settings > FM > Tone search |
+| Which colour code? | DMR Extras > CC finder |
+| Who was it? | [Last heard](standby-and-log.md#last-heard), Selcall > Show callers |
+| Which data packets? | [Tools > Packets heard](networking.md#ping-and-packets-heard) |
