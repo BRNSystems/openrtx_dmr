@@ -182,6 +182,7 @@ See [Scripts](scripts.md).
 | `rtxctl.py nc 1234567 23 --shell` | (TX) command line of another radio, [by radio](networking.md#the-radio-as-a-client) |
 | `rtxctl.py -p udp nc 10.184.255.1 23 --shell` | command line of your own radio, over USB Network |
 | `rtxctl.py kiss --aprs` | modem for APRS programs |
+| `rtxctl_igate.py` | received APRS packets to the internet, [one way](data-modes.md#igate-what-the-radio-hears-on-the-internet) |
 | `rtxctl.py spy` | raw digital frames, for developers |
 
 See [Networking](networking.md).
