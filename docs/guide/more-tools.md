@@ -79,3 +79,24 @@ soon as the GPS has a fix, that one is used.
 - **Without a fix** switches it on and off.
 
 The fixed position is never transmitted: beacons need the GPS.
+
+## Missed calls
+
+Somebody called you and you were not there: private DMR calls to your ID and M17
+calls to your callsign that you did not answer within a minute. The main screen
+shows "1 missed" in turns with the clock until you look.
+
+The list has the caller and the time; new ones have a `*`. Enter opens a call,
+Enter again plays its recording, `9` deletes the entry.
+
+In **More tools > Settings**, **No answer**:
+
+| Choice | What it does |
+|---|---|
+| Off | nothing |
+| List | the calls are listed (as delivered) |
+| Record | they are recorded too |
+
+With List there is a recording only if the [recorder](recorder.md) records
+received DMR or M17 by itself. The event log must be on. Calls to a group are
+never listed.

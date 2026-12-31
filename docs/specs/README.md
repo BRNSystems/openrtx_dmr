@@ -84,6 +84,7 @@ right.
 | [satellites.md](satellites.md) | satellite passes, Doppler | later |
 | [radar.md](radar.md) | APRS stations around the own position | later |
 | [position.md](position.md) | fixed position, locator, sunrise and sunset | later |
+| [missed-calls.md](missed-calls.md) | list and recordings of calls nobody answered | later |
 | [nearest-repeater.md](nearest-repeater.md) | nearest repeaters by GPS | later |
 
 ## Files, settings, recorder
