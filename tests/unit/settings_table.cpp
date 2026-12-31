@@ -401,6 +401,18 @@ static const char *const NAMES[] = {
     "net_write",
     "net_air_write",
     "gps_fixed_send",
+    "nxdn_rate",
+    "nxdn_rx_ran",
+    "nxdn_tx_ran",
+    "nxdn_id",
+    "nxdn_dest",
+    "nxdn_private",
+    "dstar_tx",
+    "dstar_suffix",
+    "dstar_ur",
+    "dstar_rpt1",
+    "dstar_rpt2",
+    "dstar_text",
 };
 
 static bool isNumber(const struct settingInfo *info)

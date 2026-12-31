@@ -22,6 +22,7 @@
 #include "mbeenc.h"
 #include "cgolay24128.h"
 #include "ambe3600x2450_const.h"  // DMR AMBE+2 tables
+#include "ambe3600x2400_const.h"  // OpenRTX: D-STAR AMBE tables
 
 /* Lookup table for b0 (pitch) encoding */
 static const short b0_lookup[] = {
@@ -159,40 +160,26 @@ static const unsigned int DMR_C_TABLE[] = {
 	39U, 43U, 47U, 51U, 55U, 59U, 63U, 67U, 71U
 };
 
-/* PRNG table for B-block scrambling */
-static const unsigned int PRNG_TABLE[] = {
-	0x000000U, 0x000001U, 0x000002U, 0x000003U, 0x000004U, 0x000007U, 0x000006U, 0x000005U,
-	0x000008U, 0x000009U, 0x00000EU, 0x00000FU, 0x00000AU, 0x00000BU, 0x00000CU, 0x00000DU,
-	0x000010U, 0x000011U, 0x000012U, 0x000013U, 0x00001CU, 0x00001DU, 0x00001AU, 0x00001BU,
-	0x000018U, 0x000019U, 0x000016U, 0x000017U, 0x000014U, 0x000015U, 0x00003AU, 0x00003BU,
-	0x000024U, 0x000025U, 0x000026U, 0x000027U, 0x000020U, 0x000021U, 0x000022U, 0x000023U,
-	0x000038U, 0x000039U, 0x00002EU, 0x00002FU, 0x000034U, 0x000035U, 0x00002CU, 0x00002DU,
-	0x000028U, 0x000029U, 0x00002AU, 0x00002BU, 0x00003CU, 0x00003DU, 0x000032U, 0x000033U,
-	0x000030U, 0x000031U, 0x000036U, 0x000037U, 0x00006CU, 0x00006DU, 0x00006AU, 0x00006BU,
-	0x000048U, 0x000049U, 0x00004EU, 0x00004FU, 0x00004AU, 0x00004BU, 0x00004CU, 0x00004DU,
-	0x000074U, 0x000075U, 0x000076U, 0x000077U, 0x000070U, 0x000071U, 0x000072U, 0x000073U,
-	0x000068U, 0x000069U, 0x00005EU, 0x00005FU, 0x000054U, 0x000055U, 0x00005CU, 0x00005DU,
-	0x000058U, 0x000059U, 0x00005AU, 0x00005BU, 0x00007CU, 0x00007DU, 0x000062U, 0x000063U,
-	0x000040U, 0x000041U, 0x000046U, 0x000047U, 0x000044U, 0x000045U, 0x00007AU, 0x00007BU,
-	0x000078U, 0x000079U, 0x00007EU, 0x00007FU, 0x00006EU, 0x00006FU, 0x000064U, 0x000065U,
-	0x000066U, 0x000067U, 0x000060U, 0x000061U, 0x000042U, 0x000043U, 0x000050U, 0x000051U,
-	0x000052U, 0x000053U, 0x00009CU, 0x00009DU, 0x00009AU, 0x00009BU, 0x000098U, 0x000099U,
-	0x000090U, 0x000091U, 0x000096U, 0x000097U, 0x000094U, 0x000095U, 0x0000DAU, 0x0000DBU,
-	0x0000D8U, 0x0000D9U, 0x0000E8U, 0x0000E9U, 0x0000EEU, 0x0000EFU, 0x0000ECU, 0x0000EDU,
-	0x0000E4U, 0x0000E5U, 0x0000E6U, 0x0000E7U, 0x0000E0U, 0x0000E1U, 0x0000E2U, 0x0000E3U,
-	0x0000DCU, 0x0000DDU, 0x0000C2U, 0x0000C3U, 0x0000C0U, 0x0000C1U, 0x0000C6U, 0x0000C7U,
-	0x0000F8U, 0x0000F9U, 0x0000FEU, 0x0000FFU, 0x0000FAU, 0x0000FBU, 0x0000FCU, 0x0000FDU,
-	0x0000F4U, 0x0000F5U, 0x0000F6U, 0x0000F7U, 0x0000F0U, 0x0000F1U, 0x0000F2U, 0x0000F3U,
-	0x0000C4U, 0x0000C5U, 0x0000CAU, 0x0000CBU, 0x0000D4U, 0x0000D5U, 0x0000CCU, 0x0000CDU,
-	0x0000C8U, 0x0000C9U, 0x0000CEU, 0x0000CFU, 0x0000D0U, 0x0000D1U, 0x0000DEU, 0x0000DFU,
-	0x000080U, 0x000081U, 0x000086U, 0x000087U, 0x000084U, 0x000085U, 0x0000BAU, 0x0000BBU,
-	0x0000B8U, 0x0000B9U, 0x0000BEU, 0x0000BFU, 0x0000AEU, 0x0000AFU, 0x0000A4U, 0x0000A5U,
-	0x0000A6U, 0x0000A7U, 0x0000A0U, 0x0000A1U, 0x000082U, 0x000083U, 0x000092U, 0x000093U,
-	0x0000D2U, 0x0000D3U, 0x0000D6U, 0x0000D7U, 0x000088U, 0x000089U, 0x00008EU, 0x00008FU,
-	0x00008AU, 0x00008BU, 0x00008CU, 0x00008DU, 0x0000B4U, 0x0000B5U, 0x0000B6U, 0x0000B7U,
-	0x0000B0U, 0x0000B1U, 0x0000B2U, 0x0000B3U, 0x0000ACU, 0x0000ADU, 0x0000A2U, 0x0000A3U,
-	0x0000BCU, 0x0000BDU, 0x0000AAU, 0x0000ABU, 0x0000A8U, 0x0000A9U, 0x0000AEU, 0x0000AFU
-};
+/*
+ * OpenRTX: the scrambling of the second Golay word by the 12 data bits of the
+ * first, computed. The table that stood here had 248 of 4096 entries and other
+ * values than the decoder (mbe_demodulateAmbe3600Data_common()), so that every
+ * receiver got wrong bits and most lookups read past its end.
+ *
+ * Returns 24 bits, the first in bit 23; AMBE+2 uses 23 of them.
+ */
+static unsigned int scrambling(const unsigned int data)
+{
+	unsigned int state = data << 4;
+	unsigned int bits = 0U;
+
+	for (unsigned int i = 0U; i < 24U; i++) {
+		state = (173U * state + 13849U) & 0xFFFFU;
+		bits = (bits << 1) | (state >> 15);
+	}
+
+	return bits;
+}
 
 /* Bit manipulation macros */
 #define READ_BIT(p, i)    (((p)[(i) >> 3] >> (7 - ((i) & 7))) & 1)
@@ -200,7 +187,48 @@ static const unsigned int PRNG_TABLE[] = {
 
 /* Forward declarations */
 static void encode_49bit(uint8_t outp[49], const int b[9]);
-static void encode_ambe(const IMBE_PARAM *imbe_param, int b[], mbe_parms *cur_mp, mbe_parms *prev_mp, float gain_adjust);
+static void encode_dstar_bits(char outp[49], const int b[9]);
+static void encode_ambe(const IMBE_PARAM *imbe_param, int b[], mbe_parms *cur_mp, mbe_parms *prev_mp, float gain_adjust, bool dstar);
+
+/*
+ * OpenRTX: the quantizers of AMBE+2 (DMR) and of AMBE (D-STAR), in place of
+ * the branches on dstar around every table of encode_ambe() in OP25.
+ */
+struct ambe_quantizers {
+	const float *L;             /* harmonics of a pitch */
+	const int (*Vuv)[8];
+	const int (*Lmprbl)[4];
+	const float *Dg;
+	const float (*PRBA24)[3];
+	const float (*PRBA58)[4];
+	const float (*HOC[4])[4];
+	uint8_t vuv_max;            /* entries to try */
+	uint8_t dg_max;
+	uint8_t hoc_max[4];
+	uint8_t hoc_step[4];
+};
+
+static const struct ambe_quantizers DMR_QUANTIZERS = {
+	AmbeLtable, AmbeVuv, AmbeLmprbl, AmbeDg, AmbePRBA24, AmbePRBA58,
+	{ AmbeHOCb5, AmbeHOCb6, AmbeHOCb7, AmbeHOCb8 },
+	17, 32, { 32, 16, 16, 8 }, { 1, 1, 1, 1 },
+};
+
+/* The least significant bit of b[8] is not sent, and taken for 0 */
+static const struct ambe_quantizers DSTAR_QUANTIZERS = {
+	AmbePlusLtable, AmbePlusVuv, AmbePlusLmprbl, AmbePlusDg,
+	AmbePlusPRBA24, AmbePlusPRBA58,
+	{ AmbePlusHOCb5, AmbePlusHOCb6, AmbePlusHOCb7, AmbePlusHOCb8 },
+	16, 64, { 16, 16, 16, 16 }, { 1, 1, 1, 2 },
+};
+
+/*
+ * Pitch of D-STAR, cycles per sample, from OP25.
+ */
+static inline float make_f0(int b0)
+{
+	return powf(2.0f, -4.311767578125f - (2.1336e-2f * ((float)b0 + 0.5f)));
+}
 
 /*
  * Encode voice parameters to 49-bit DMR format.
@@ -263,8 +291,9 @@ static void encode_49bit(uint8_t outp[49], const int b[9])
  * Core AMBE+2 encoding function.
  * Converts IMBE parameters to 9 voice parameter values (b[0-8]).
  */
-static void encode_ambe(const IMBE_PARAM *imbe_param, int b[], mbe_parms *cur_mp, mbe_parms *prev_mp, float gain_adjust)
+static void encode_ambe(const IMBE_PARAM *imbe_param, int b[], mbe_parms *cur_mp, mbe_parms *prev_mp, float gain_adjust, bool dstar)
 {
+	const struct ambe_quantizers &q = dstar ? DSTAR_QUANTIZERS : DMR_QUANTIZERS;
 	static const float SQRT_2 = sqrtf(2.0);
 	static const int b0_lmax = sizeof(b0_lookup) / sizeof(b0_lookup[0]);
 
@@ -280,7 +309,7 @@ static void encode_ambe(const IMBE_PARAM *imbe_param, int b[], mbe_parms *cur_mp
 	}
 	b[0] = b0_lookup[b0_i];
 
-	int L = (int)AmbeLtable[b[0]];
+	int L = (int)q.L[b[0]];
 
 	/* Adjust b0 until L agrees with num_harms */
 	while (L != imbe_param->num_harms) {
@@ -296,8 +325,10 @@ static void encode_ambe(const IMBE_PARAM *imbe_param, int b[], mbe_parms *cur_mp
 			return;
 		}
 		b[0] = b0_lookup[b0_i];
-		L = (int)AmbeLtable[b[0]];
+		L = (int)q.L[b[0]];
 	}
+
+	const float f0 = dstar ? make_f0(b[0]) : AmbeW0table[b[0]];
 
 	/* Compute squared magnitudes */
 	float m_float2[NUM_HARMS_MAX];
@@ -309,12 +340,12 @@ static void encode_ambe(const IMBE_PARAM *imbe_param, int b[], mbe_parms *cur_mp
 	/* Encode voice/unvoiced (b[1]) */
 	float en_min = 0;
 	b[1] = 0;
-	for (int n = 0; n < 17; n++) {
+	for (int n = 0; n < q.vuv_max; n++) {
 		float En = 0;
 		for (int l = 1; l <= L; l++) {
-			int jl = (int)((float)l * 16.0f * AmbeW0table[b[0]]);
+			int jl = (int)((float)l * 16.0f * f0);
 			if (jl > 7) jl = 7;
-			if (imbe_param->v_uv_dsn[l-1] != AmbeVuv[n][jl])
+			if (imbe_param->v_uv_dsn[l-1] != q.Vuv[n][jl])
 				En += m_float2[l-1];
 		}
 		if (n == 0)
@@ -328,7 +359,7 @@ static void encode_ambe(const IMBE_PARAM *imbe_param, int b[], mbe_parms *cur_mp
 	/* Compute log spectral amplitudes */
 	float num_harms_f = (float)imbe_param->num_harms;
 	float log_l_2 = 0.5f * log2f(num_harms_f);
-	float log_l_w0 = 0.5f * log2f(num_harms_f * AmbeW0table[b[0]] * 2.0f * (float)M_PI) + 2.289f;
+	float log_l_w0 = 0.5f * log2f(num_harms_f * f0 * 2.0f * (float)M_PI) + 2.289f;
 
 	float lsa[NUM_HARMS_MAX];
 	float lsa_sum = 0.0f;
@@ -348,8 +379,8 @@ static void encode_ambe(const IMBE_PARAM *imbe_param, int b[], mbe_parms *cur_mp
 
 	float error;
 	int error_index = 0;
-	for (int i1 = 0; i1 < 32; i1++) {
-		float diff = fabsf(diff_gain - AmbeDg[i1]);
+	for (int i1 = 0; i1 < q.dg_max; i1++) {
+		float diff = fabsf(diff_gain - q.Dg[i1]);
 		if (i1 == 0 || diff < error) {
 			error = diff;
 			error_index = i1;
@@ -371,7 +402,7 @@ static void encode_ambe(const IMBE_PARAM *imbe_param, int b[], mbe_parms *cur_mp
 	}
 
 	/* DCT */
-	const int *J = AmbeLmprbl[imbe_param->num_harms];
+	const int *J = q.Lmprbl[imbe_param->num_harms];
 	float *c[4];
 	int acc = 0;
 	for (int i = 0; i < 4; i++) {
@@ -413,9 +444,9 @@ static void encode_ambe(const IMBE_PARAM *imbe_param, int b[], mbe_parms *cur_mp
 	/* b[3] - PRBA24 */
 	for (int i = 0; i < 512; i++) {
 		float err = 0.0f;
-		float diff = G[1] - AmbePRBA24[i][0]; err += diff * diff;
-		diff = G[2] - AmbePRBA24[i][1]; err += diff * diff;
-		diff = G[3] - AmbePRBA24[i][2]; err += diff * diff;
+		float diff = G[1] - q.PRBA24[i][0]; err += diff * diff;
+		diff = G[2] - q.PRBA24[i][1]; err += diff * diff;
+		diff = G[3] - q.PRBA24[i][2]; err += diff * diff;
 		if (i == 0 || err < error) {
 			error = err;
 			error_index = i;
@@ -426,10 +457,10 @@ static void encode_ambe(const IMBE_PARAM *imbe_param, int b[], mbe_parms *cur_mp
 	/* b[4] - PRBA58 */
 	for (int i = 0; i < 128; i++) {
 		float err = 0.0f;
-		float diff = G[4] - AmbePRBA58[i][0]; err += diff * diff;
-		diff = G[5] - AmbePRBA58[i][1]; err += diff * diff;
-		diff = G[6] - AmbePRBA58[i][2]; err += diff * diff;
-		diff = G[7] - AmbePRBA58[i][3]; err += diff * diff;
+		float diff = G[4] - q.PRBA58[i][0]; err += diff * diff;
+		diff = G[5] - q.PRBA58[i][1]; err += diff * diff;
+		diff = G[6] - q.PRBA58[i][2]; err += diff * diff;
+		diff = G[7] - q.PRBA58[i][3]; err += diff * diff;
 		if (i == 0 || err < error) {
 			error = err;
 			error_index = i;
@@ -437,72 +468,15 @@ static void encode_ambe(const IMBE_PARAM *imbe_param, int b[], mbe_parms *cur_mp
 	}
 	b[4] = error_index;
 
-	/* b[5] - higher order coefficients */
-	int ii = 1;
-	if (J[ii-1] <= 2) {
+	/* b[5] to b[8] - higher order coefficients */
+	for (int ii = 1; ii <= 4; ii++) {
 		b[4+ii] = 0;
-	} else {
-		for (int n = 0; n < 32; n++) {
+		if (J[ii-1] <= 2)
+			continue;
+		for (int n = 0; n < q.hoc_max[ii-1]; n += q.hoc_step[ii-1]) {
 			float err = 0.0f;
 			for (int j = 1; j <= J[ii-1] - 2 && j <= 4; j++) {
-				float diff = AmbeHOCb5[n][j-1] - C[ii-1][j+2-1];
-				err += diff * diff;
-			}
-			if (n == 0 || err < error) {
-				error = err;
-				error_index = n;
-			}
-		}
-		b[4+ii] = error_index;
-	}
-
-	/* b[6] */
-	ii = 2;
-	if (J[ii-1] <= 2) {
-		b[4+ii] = 0;
-	} else {
-		for (int n = 0; n < 16; n++) {
-			float err = 0.0f;
-			for (int j = 1; j <= J[ii-1] - 2 && j <= 4; j++) {
-				float diff = AmbeHOCb6[n][j-1] - C[ii-1][j+2-1];
-				err += diff * diff;
-			}
-			if (n == 0 || err < error) {
-				error = err;
-				error_index = n;
-			}
-		}
-		b[4+ii] = error_index;
-	}
-
-	/* b[7] */
-	ii = 3;
-	if (J[ii-1] <= 2) {
-		b[4+ii] = 0;
-	} else {
-		for (int n = 0; n < 16; n++) {
-			float err = 0.0f;
-			for (int j = 1; j <= J[ii-1] - 2 && j <= 4; j++) {
-				float diff = AmbeHOCb7[n][j-1] - C[ii-1][j+2-1];
-				err += diff * diff;
-			}
-			if (n == 0 || err < error) {
-				error = err;
-				error_index = n;
-			}
-		}
-		b[4+ii] = error_index;
-	}
-
-	/* b[8] */
-	ii = 4;
-	if (J[ii-1] <= 2) {
-		b[4+ii] = 0;
-	} else {
-		for (int n = 0; n < 8; n++) {
-			float err = 0.0f;
-			for (int j = 1; j <= J[ii-1] - 2 && j <= 4; j++) {
-				float diff = AmbeHOCb8[n][j-1] - C[ii-1][j+2-1];
+				float diff = q.HOC[ii-1][n][j-1] - C[ii-1][j+2-1];
 				err += diff * diff;
 			}
 			if (n == 0 || err < error) {
@@ -514,16 +488,45 @@ static void encode_ambe(const IMBE_PARAM *imbe_param, int b[], mbe_parms *cur_mp
 	}
 
 	/* Update decoder state with quantized values */
-	uint8_t ambe_49[49];
-	encode_49bit(ambe_49, b);
-
 	char ambe_d[49];
-	for (int i = 0; i < 49; i++) {
-		ambe_d[i] = ambe_49[i];
+	if (dstar) {
+		encode_dstar_bits(ambe_d, b);
+		mbe_decodeAmbe2400Parms(ambe_d, cur_mp, prev_mp);
+	} else {
+		uint8_t ambe_49[49];
+		encode_49bit(ambe_49, b);
+		for (int i = 0; i < 49; i++) {
+			ambe_d[i] = ambe_49[i];
+		}
+		mbe_decodeAmbe2450Parms(ambe_d, cur_mp, prev_mp);
 	}
-
-	mbe_decodeAmbe2450Parms(ambe_d, cur_mp, prev_mp);
 	mbe_moveMbeParms(cur_mp, prev_mp);
+}
+
+/*
+ * OpenRTX: the bits of a D-STAR frame in the order of the decoder, which has
+ * the parity bit of the second Golay word, not used, as bit 24. It is the
+ * order of m_list of encode_dstar() of OP25, but for b[8], which has four bits
+ * here and three there.
+ */
+static void encode_dstar_bits(char outp[49], const int b[9])
+{
+	/* Parameter and bit of it */
+	static const uint8_t ORDER[49][2] = {
+		{ 0, 6 }, { 0, 5 }, { 0, 4 }, { 0, 3 }, { 0, 2 }, { 0, 1 },
+		{ 2, 5 }, { 2, 4 }, { 2, 3 }, { 2, 2 },
+		{ 3, 8 }, { 3, 7 }, { 3, 6 }, { 3, 5 }, { 3, 4 }, { 3, 3 }, { 3, 2 },
+		{ 4, 6 }, { 4, 5 }, { 4, 4 }, { 4, 3 }, { 4, 2 },
+		{ 5, 3 }, { 5, 2 }, { 8, 0 }, { 5, 1 }, { 5, 0 },
+		{ 6, 3 }, { 6, 2 }, { 6, 1 }, { 6, 0 },
+		{ 7, 3 }, { 7, 2 }, { 7, 1 }, { 7, 0 },
+		{ 8, 3 }, { 8, 2 }, { 8, 1 },
+		{ 1, 3 }, { 1, 2 }, { 1, 1 }, { 1, 0 },
+		{ 2, 1 }, { 2, 0 }, { 3, 1 }, { 3, 0 }, { 4, 1 }, { 4, 0 }, { 0, 0 },
+	};
+
+	for (int i = 0; i < 49; i++)
+		outp[i] = (b[ORDER[i][0]] >> ORDER[i][1]) & 1;
 }
 
 /*
@@ -559,7 +562,46 @@ void MBEEncoder::encode_dmr_params(const int16_t samples[], int b[9])
 	vocoder.imbe_encode(frame_vector, const_cast<int16_t*>(samples));
 
 	/* Encode to get b[9] voice parameters */
-	encode_ambe(vocoder.param(), b, &cur_mp, &prev_mp, d_gain_adjust);
+	encode_ambe(vocoder.param(), b, &cur_mp, &prev_mp, d_gain_adjust, false);
+}
+
+/*
+ * OpenRTX: encode_dstar() of OP25, from PCM to the 72 bits.
+ */
+void MBEEncoder::encode_dstar_frame(const int16_t samples[], unsigned char out[9])
+{
+	static const uint8_t D_LIST[72] = {
+		7, 1, 11, 21, 31, 25, 35, 45, 55, 49, 59, 69, 6, 0, 10, 20, 30, 24,
+		34, 44, 54, 48, 58, 68, 5, 15, 9, 19, 29, 39, 33, 43, 53, 63, 57, 67,
+		4, 14, 8, 18, 28, 38, 32, 42, 52, 62, 56, 66, 3, 13, 23, 17, 27, 37,
+		47, 41, 51, 61, 71, 65, 2, 12, 22, 16, 26, 36, 46, 40, 50, 60, 70, 64,
+	};
+	int b[9];
+	int16_t frame_vector[8];  /* Result ignored */
+	char bits[49];
+	unsigned int data[2] = { 0U, 0U };
+
+	vocoder.imbe_encode(frame_vector, const_cast<int16_t*>(samples));
+	encode_ambe(vocoder.param(), b, &cur_mp, &prev_mp, d_gain_adjust, true);
+	encode_dstar_bits(bits, b);
+
+	for (unsigned int i = 0U; i < 24U; i++)
+		data[i / 12U] = (data[i / 12U] << 1) | bits[i];
+	const unsigned int c0 = CGolay24128::encode24128(data[0]);
+	const unsigned int c1 = CGolay24128::encode24128(data[1]) ^ scrambling(data[0]);
+
+	/* The first bit on the air is the least significant one of a byte */
+	memset(out, 0, 9);
+	for (unsigned int i = 0U; i < 72U; i++) {
+		unsigned int bit;
+		if (i < 24U)
+			bit = c0 >> (23U - i);
+		else if (i < 48U)
+			bit = c1 >> (47U - i);
+		else
+			bit = bits[i - 23U];
+		out[D_LIST[i] / 8U] |= (bit & 1U) << (D_LIST[i] % 8U);
+	}
 }
 
 /*
@@ -608,7 +650,7 @@ void MBEEncoder::encode_dmr(const unsigned char* in, unsigned char* out)
 	unsigned int a = CGolay24128::encode24128(aOrig);
 
 	/* PRNG scramble and Golay encode B */
-	unsigned int p = PRNG_TABLE[aOrig] >> 1;
+	unsigned int p = scrambling(aOrig) >> 1;
 	unsigned int b = CGolay24128::encode23127(bOrig) >> 1;
 	b ^= p;
 

@@ -53,6 +53,8 @@
 #define M17 "Settings > M17 > "
 #define DX "Settings > DMR Extras > "
 #define YS "Settings > System Fusion > "
+#define NX "Settings > NXDN > "
+#define DS "Settings > D-STAR > "
 #define RT "Settings > RTTY > "
 #define PG "Settings > POCSAG > "
 #define XF "Settings > Radio > File transfer > "
@@ -1681,6 +1683,63 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "Another DMR ID, which only the network services of the radio use. "
           "Never use the ID of another station. 0: none.",
           NULL),
+    [SETTING_NXDN_RATE] =
+        H(NX "Rate",
+          "Bits per second of NXDN: 4800 in 6.25 kHz or 9600 in 12.5 kHz. "
+          "Both stations need the same.",
+          "4800|9600"),
+    [SETTING_NXDN_RX_RAN] =
+        H(NX "RX RAN",
+          "Receive only the NXDN calls with this access number. With 0 all of "
+          "them are heard. The number of a channel comes first.",
+          NULL),
+    [SETTING_NXDN_TX_RAN] =
+        H(NX "TX RAN",
+          "Access number of the NXDN calls sent, 0 to 63. A repeater needs "
+          "its own. The number of a channel comes first.",
+          NULL),
+    [SETTING_NXDN_ID] =
+        H(NX "Own ID",
+          "Your NXDN unit ID, 1 to 65519. With 0 the radio does not transmit "
+          "in NXDN.",
+          NULL),
+    [SETTING_NXDN_DEST] =
+        H(NX "Call to",
+          "Whom the PTT calls in NXDN on a channel without a contact: a group "
+          "or a unit, 65535 for everyone.",
+          NULL),
+    [SETTING_NXDN_PRIVATE] =
+        H(NX "Call type",
+          "Whether the ID to call is a group or one unit.", "Group|Private"),
+    [SETTING_DSTAR_TX] =
+        H(DS "Transmit",
+          "Whether the PTT sends voice in D-STAR. It needs your callsign, "
+          "Settings > M17 > Callsign.",
+          "Off|On"),
+    [SETTING_DSTAR_SUFFIX] =
+        H(DS "Suffix",
+          "Up to four letters sent after your callsign in D-STAR, such as the "
+          "name of the radio.",
+          NULL),
+    [SETTING_DSTAR_UR] =
+        H(DS "Call to",
+          "The station called in D-STAR, CQCQCQ for everyone. Repeaters take "
+          "commands here as well.",
+          NULL),
+    [SETTING_DSTAR_RPT1] =
+        H(DS "RPT1",
+          "Callsign of the D-STAR repeater you use, its letter in the eighth "
+          "place. Empty: direct, without a repeater.",
+          NULL),
+    [SETTING_DSTAR_RPT2] =
+        H(DS "RPT2",
+          "Where the D-STAR repeater sends the call: another one, or the "
+          "gateway with G in the eighth place. Empty: the same repeater.",
+          NULL),
+    [SETTING_DSTAR_TEXT] =
+        H(DS "Message",
+          "A text of up to 20 letters sent along with the voice in D-STAR.",
+          NULL),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {
@@ -1705,6 +1764,8 @@ static const char *const sectionHelp[SECTION_COUNT] = {
     [SECTION_LOG] = "Logs",
     [SECTION_STORAGE] = "USB and files",
     [SECTION_RECORDER] = "Voice recorder",
+    [SECTION_NXDN] = "NXDN",
+    [SECTION_DSTAR] = "D-STAR",
 };
 
 const struct settingHelp *settings_help(const uint16_t id)

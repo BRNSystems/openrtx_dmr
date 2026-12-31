@@ -98,7 +98,7 @@ These work in every mode:
 
 | MONI + | Action |
 |---|---|
-| 5 | next mode: FM, CW, SSTV, RTTY, POCSAG, OOK, APRS, M17, DMR, DMR2, YSF, SONDE |
+| 5 | next mode: FM, CW, SSTV, RTTY, POCSAG, OOK, APRS, M17, DMR, DMR2, YSF, NXDN, DSTAR, P25, SONDE |
 | 6 | transmit power |
 | 7, 8 | squelch down, up. Held: set the squelch from the noise now on the channel |
 | 9 | key lock |
@@ -109,7 +109,7 @@ These work in every mode:
 | Enter | save what is tuned [as a new channel](#saving-what-is-tuned) |
 | F1 | picture of the screen, stored as `/screens/scrNNNN.bmp` |
 
-- M17, YSF and SONDE are in the mode list only on modified radios.
+- M17, YSF, NXDN, DSTAR, P25 and SONDE are in the mode list only on modified radios.
 - **DIRECT** transmits on the receive frequency. **REVERSE** swaps both
   frequencies, so you hear the input of a repeater. Selecting the channel again
   brings the stored values back.
@@ -177,6 +177,7 @@ Menu
 |   |-- FM, Selcall
 |   |-- DMR, DMR Extras
 |   |-- M17, System Fusion         (modified radios)
+|   |-- NXDN, D-STAR               (modified radios)
 |   |-- RTTY, POCSAG, CW
 |   |-- OOK Remotes, Scope & Fox
 |   |-- Recorder, APRS

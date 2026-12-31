@@ -162,8 +162,8 @@ typedef struct
              canRxEn  : 1,  /**< M17 Check CAN on RX           */
              _unused  : 3;
 
-    char     source_address[10];       /**< M17 call source address    */
-    char     destination_address[10];  /**< M17 call routing address   */
+    char     source_address[10];       /**< Own callsign, M17, D-STAR  */
+    char     destination_address[10];  /**< Called one, M17, D-STAR    */
     bool     invertRxPhase;            /**< M17 RX phase inversion     */
     bool     lsfOk;                    /**  M17 LSF is valid           */
     char     M17_dst[10];              /**  M17 LSF destination        */
@@ -218,6 +218,45 @@ typedef struct
     char     ysfRxVia[11];             /**< Repeater or VoIP station   */
     uint8_t  ysfRxDgId : 7,            /**< YSF received DG-ID         */
              ysfRxActive : 1;          /**< YSF call being received    */
+#endif
+#ifdef CONFIG_NXDN
+    uint16_t nxdnOwnId;                /**< NXDN unit ID, 0: none      */
+    uint16_t nxdnDstId;                /**< NXDN unit or group to call */
+    uint16_t nxdnRxSrc;                /**< NXDN received source       */
+    uint16_t nxdnRxDst;                /**< NXDN received destination  */
+    uint8_t  nxdnRan     : 6,          /**< RAN sent                   */
+             nxdnRate    : 1,          /**< 1: 9600 bit/s              */
+             nxdnPrivate : 1;          /**< nxdnDstId is a unit        */
+    uint8_t  nxdnRanWanted : 6,        /**< RAN received, 0: any       */
+             nxdnRxActive : 1,         /**< NXDN call being received   */
+             nxdnRxEmergency : 1;      /**< It is an emergency call    */
+    uint8_t  nxdnRxRan   : 6,          /**< Its RAN                    */
+             nxdnRxCipher : 2;         /**< Its NXDN::Cipher           */
+    uint8_t  nxdnRxType  : 3,          /**< Its NXDN::CallType         */
+             nxdnRxFullRate : 1,       /**< Its voice is not decoded   */
+             _nxdnUnused : 4;
+#endif
+#ifdef CONFIG_DSTAR
+    char     dstarRxMy[9];             /**< D-STAR caller, "": unknown */
+    char     dstarRxSuffix[5];         /**< Text after its callsign    */
+    char     dstarRxUr[9];             /**< Called station             */
+    char     dstarRxVia[9];            /**< Repeater, "": none         */
+    char     dstarRxText[21];          /**< Message sent along         */
+    uint8_t  dstarRxActive : 1,        /**< Call being received        */
+             dstarRxUrgent : 1,        /**< It is an urgent one        */
+             dstarRxData   : 1,        /**< It carries data, no voice  */
+             _dstarUnused  : 5;
+#endif
+#ifdef CONFIG_P25
+    uint32_t p25RxSrc;                 /**< P25 caller, 0: unknown     */
+    uint32_t p25RxDst;                 /**< Talkgroup or radio called  */
+    uint16_t p25RxNac;                 /**< Network access code        */
+    uint8_t  p25RxAlgorithm;           /**< Encryption, 0x80: none, 0:
+                                            unknown                    */
+    uint8_t  p25RxActive     : 1,      /**< Call being received        */
+             p25RxIndividual : 1,      /**< To one radio, not a group  */
+             p25RxEmergency  : 1,      /**< Emergency call             */
+             _p25Unused      : 5;
 #endif
 #ifdef CONFIG_RTTY
     char rttyRxText[53];             /**< Received RTTY text             */
@@ -406,6 +445,9 @@ enum opmode
     OPMODE_YSF = 11,        /**< System Fusion V/D mode 2 (DN) */
     OPMODE_SCOPE = 12,      /**< Band scope sweep, receive only */
     OPMODE_SONDE = 13,      /**< Weather balloons, receive only */
+    OPMODE_NXDN = 14,       /**< NXDN voice, 4800 or 9600 bit/s */
+    OPMODE_DSTAR = 15,      /**< D-STAR digital voice */
+    OPMODE_P25 = 16,        /**< P25 phase 1, who calls: receive only */
 };
 
 /**

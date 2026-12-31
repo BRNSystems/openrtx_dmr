@@ -71,6 +71,12 @@ static const char *modeName(const uint8_t mode)
             return "YSF";
         case OPMODE_APRS:
             return "APRS";
+        case OPMODE_NXDN:
+            return "NXDN";
+        case OPMODE_DSTAR:
+            return "D-STAR";
+        case OPMODE_P25:
+            return "P25";
         default:
             return "?";
     }

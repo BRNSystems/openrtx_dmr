@@ -265,6 +265,41 @@ static void dmrConfigure(rtxStatus_t *cfg, const channel_t *ch)
 }
 #endif
 
+#ifdef CONFIG_NXDN
+/*
+ * Fill the NXDN part of the rtx configuration from a channel, its contact
+ * and the settings. The fields of a channel left at 0 are those of the
+ * settings.
+ */
+static void nxdnConfigure(rtxStatus_t *cfg, const channel_t *ch)
+{
+    const settings_t *s = &state.settings;
+    contact_t contact;
+
+    cfg->nxdnRate = s->nxdnRate;
+    cfg->nxdnOwnId = s->nxdnId;
+    cfg->nxdnDstId = s->nxdnDest;
+    cfg->nxdnPrivate = s->nxdnPrivate;
+    cfg->nxdnRan = s->nxdnTxRan;
+    cfg->nxdnRanWanted = s->nxdnRxRan;
+    if (ch->mode != OPMODE_NXDN)
+        return;
+
+    if (ch->nxdn.txRan != 0)
+        cfg->nxdnRan = ch->nxdn.txRan;
+    if (ch->nxdn.rxRan != 0)
+        cfg->nxdnRanWanted = ch->nxdn.rxRan;
+    if ((ch->nxdn.contact_index != 0)
+        && (cps_readContact(&contact, ch->nxdn.contact_index) == 0)
+        && (contact.mode != OPMODE_M17)
+        && (contact.info.dmr.id >= 1) && (contact.info.dmr.id <= NXDN_ID_MAX))
+    {
+        cfg->nxdnDstId = contact.info.dmr.id;
+        cfg->nxdnPrivate = (contact.info.dmr.contactType == PRIVATE);
+    }
+}
+#endif
+
 #ifdef CONFIG_M17
 /*
  * The M17 destination: the one set by the user, else the channel's contact,
@@ -513,10 +548,19 @@ void *ui_threadFunc(void *arg)
             strncpy(rtx_cfg.source_address,      state.settings.callsign, 10);
             #ifdef CONFIG_M17
             m17Destination(ch, rtx_cfg.destination_address);
+            #ifdef CONFIG_DSTAR
+            if (ch->mode == OPMODE_DSTAR)
+                strncpy(rtx_cfg.destination_address, state.settings.dstarUr,
+                        sizeof(rtx_cfg.destination_address) - 1);
+            #endif
             #endif
 
             #ifdef CONFIG_DMR
             dmrConfigure(&rtx_cfg, ch);
+            #endif
+
+            #ifdef CONFIG_NXDN
+            nxdnConfigure(&rtx_cfg, ch);
             #endif
 
             #ifdef CONFIG_M17_BERT

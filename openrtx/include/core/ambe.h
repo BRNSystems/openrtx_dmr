@@ -27,6 +27,12 @@ extern "C" {
  */
 extern const struct vocoder_ops ambe_ops;
 
+/**
+ * AMBE operations of D-STAR, 3600x2400, for the same codec thread: 72 bits for
+ * 20 ms, the first bit on the air in the least significant bit of a byte.
+ */
+extern const struct vocoder_ops ambeDstar_ops;
+
 #ifdef ENABLE_STDIO
 /**
  * Debug builds: print the encode and decode times since the last call, and

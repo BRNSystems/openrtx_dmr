@@ -293,6 +293,12 @@ uint16_t scan_listenTime(uint8_t mode)
             return SCAN_LISTEN_M17_MS;
         case OPMODE_YSF:
             return SCAN_LISTEN_YSF_MS;
+        case OPMODE_NXDN:
+            return SCAN_LISTEN_NXDN_MS;
+        case OPMODE_DSTAR:
+            return SCAN_LISTEN_DSTAR_MS;
+        case OPMODE_P25:
+            return SCAN_LISTEN_P25_MS;
         default:
             return 0;
     }
@@ -313,6 +319,7 @@ static int listenKind(const channel_t *channel)
         case OPMODE_M17:
             return SCAN_LISTEN_KIND_M17;
         case OPMODE_YSF:
+        case OPMODE_NXDN:
             return SCAN_LISTEN_KIND_YSF;
         default:
             return -ENOENT;

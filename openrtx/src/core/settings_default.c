@@ -366,4 +366,16 @@ const settings_t default_settings =
     .netAirWrite = NET_WRITE_OFF,       // By radio nobody writes
 #endif
     .gpsFixedSend = 0,                  // The fixed position is not sent
+    .nxdnRate = 0,                      // 4800 bit/s, 6.25 kHz
+    .nxdnRxRan = 0,                     // NXDN: calls of every RAN
+    .nxdnTxRan = 0,                     // NXDN: RAN 0
+    .nxdnId = 0,                        // No unit ID: NXDN does not transmit
+    .nxdnDest = NXDN_ID_ALL,            // Everyone
+    .nxdnPrivate = 0,                   // As a group call
+    .dstarTx = 0,                       // D-STAR does not transmit
+    .dstarSuffix = "",                  // Nothing after the callsign
+    .dstarUr = "CQCQCQ",                // Everyone
+    .dstarRpt1 = "",                    // No repeater
+    .dstarRpt2 = "",
+    .dstarText = "",                    // No message
 };

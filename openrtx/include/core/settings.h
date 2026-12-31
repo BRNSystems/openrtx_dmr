@@ -109,6 +109,9 @@ enum tuningLimits {
     YSF_PREAMBLE_MAX     = 8,
     YSF_PREAMBLE_DEFAULT = 2,   ///< As MMDVM's default TX delay.
     YSF_DGID_MAX         = 99,  ///< Two digits, as shown on the radios.
+    NXDN_RAN_MAX         = 63,  ///< Radio access number, 0 for none.
+    NXDN_ID_MAX          = 65519, ///< Units and groups, NXDN TS 1-A 6.5.
+    NXDN_ID_ALL          = 65535, ///< Everyone.
 };
 
 /**
@@ -506,6 +509,19 @@ typedef struct
             netAirWrite    : 2,          // enum netWrite, by radio
             _reservedNw1   : 4;
 #endif
+    uint16_t nxdnId;                     // NXDN: own unit ID, 0: none
+    uint16_t nxdnDest;                   // NXDN: ID to call without a contact
+    uint8_t nxdnTxRan      : 6,          // NXDN: RAN sent
+            nxdnRate       : 1,          // NXDN: 9600 rather than 4800 bit/s
+            nxdnPrivate    : 1;          // NXDN: nxdnDest is a unit
+    uint8_t nxdnRxRan      : 6,          // NXDN: RAN received, 0 for any
+            dstarTx        : 1,          // D-STAR: the PTT transmits
+            _reservedNx1   : 1;
+    char dstarSuffix[5];                 // D-STAR: letters after the callsign
+    char dstarUr[9];                     // D-STAR: station called
+    char dstarRpt1[9];                   // D-STAR: repeater, "": none
+    char dstarRpt2[9];                   // D-STAR: repeater or gateway to go to
+    char dstarText[21];                  // D-STAR: message sent along
 }
 __attribute__((packed)) settings_t;
 

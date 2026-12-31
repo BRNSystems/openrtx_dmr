@@ -17,7 +17,7 @@ and commits. The [specs](../specs/README.md) explain each feature.
 | Place | Content |
 |---|---|
 | `openrtx/src/core/` | everything without hardware: settings, files, scan, recorder, host link, scripts, network |
-| `openrtx/src/protocols/` | formats on the air: `M17/`, `YSF/`, `SSTV/`, `data/` |
+| `openrtx/src/protocols/` | formats on the air: `M17/`, `YSF/`, `NXDN/`, `DSTAR/`, `P25/`, `SSTV/`, `data/` |
 | `openrtx/src/rtx/` | `OpMode_*.cpp`, one handler for each mode, run by the rtx thread |
 | `openrtx/src/ui/default/` | screens. `ui.c` is the state machine and the menus, `ui_menu.c` draws them, each larger feature has its own file |
 | `platform/targets/MD-UV3x0/hwconfig.h` | which features this radio has: the `CONFIG_` macros |

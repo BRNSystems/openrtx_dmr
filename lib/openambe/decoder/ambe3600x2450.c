@@ -37,26 +37,14 @@
  * OpenRTX: the per-block table is packed, ji * ji entries per block length
  * instead of a [18][18][18] cube, 7 KB instead of 23 KB, and the cache lives
  * on the heap between mbe_allocAmbe2450Cache() and mbe_freeAmbe2450Cache()
- * instead of in .bss for the whole uptime.
+ * instead of in .bss for the whole uptime. The decoders of 3600x2400 and of
+ * IMBE take their cosines from it as well: struct mbe_dct_cache, ambe_common.h
  */
-#define AMBE2450_IDCT_SIZE 1785 /* sum of ji * ji, ji = 1..17 */
-
-struct ambe2450_dct_cache {
-    float ri_cos[9][9];                   /* [m][i] for m=1..8, i=1..8 (index 0 unused) */
-    float idct_cos[AMBE2450_IDCT_SIZE];   /* see ambe2450_idct_index() */
-    unsigned short idct_base[18];         /* first entry of each ji */
-};
-
-static struct ambe2450_dct_cache* ambe2450_cache = NULL;
-
-static inline int
-ambe2450_idct_index(const struct ambe2450_dct_cache* cache, int ji, int j, int k) {
-    return cache->idct_base[ji] + ((j - 1) * ji) + (k - 1);
-}
+struct mbe_dct_cache* mbe_dct = NULL;
 
 int
 mbe_allocAmbe2450Cache(void) {
-    struct ambe2450_dct_cache* cache = (struct ambe2450_dct_cache*)malloc(sizeof(*cache));
+    struct mbe_dct_cache* cache = (struct mbe_dct_cache*)malloc(sizeof(*cache));
     if (cache == NULL) {
         return -1;
     }
@@ -75,25 +63,20 @@ mbe_allocAmbe2450Cache(void) {
         base += ji * ji;
         for (int j = 1; j <= ji; j++) {
             for (int k = 1; k <= ji; k++) {
-                cache->idct_cos[ambe2450_idct_index(cache, ji, j, k)] =
+                cache->idct_cos[mbe_idct_index(cache, ji, j, k)] =
                     cosf((M_PI * (float)(k - 1) * ((float)j - 0.5f)) / (float)ji);
             }
         }
     }
 
-    ambe2450_cache = cache;
+    mbe_dct = cache;
     return 0;
 }
 
 void
 mbe_freeAmbe2450Cache(void) {
-    free(ambe2450_cache);
-    ambe2450_cache = NULL;
-}
-
-static struct ambe2450_dct_cache*
-ambe2450_get_dct_cache(void) {
-    return ambe2450_cache;
+    free(mbe_dct);
+    mbe_dct = NULL;
 }
 
 /**
@@ -384,7 +367,7 @@ mbe_decodeAmbe2450Parms(char* ambe_d, mbe_parms* cur_mp, mbe_parms* prev_mp) {
 #endif
 
     // compute Ri (using cached cosine coefficients)
-    struct ambe2450_dct_cache* cache = ambe2450_get_dct_cache();
+    const struct mbe_dct_cache* cache = mbe_dct;
     for (i = 1; i <= 8; i++) {
         sum = 0;
         for (m = 1; m <= 8; m++) {
@@ -517,7 +500,7 @@ mbe_decodeAmbe2450Parms(char* ambe_d, mbe_parms* cur_mp, mbe_parms* prev_mp) {
 #ifdef AMBE_DEBUG
                 fprintf(stderr, "j: %i Cik[%i][%i]: %f ", j, i, k, Cik[i][k]);
 #endif
-                sum = sum + ((float)ak * Cik[i][k] * cache->idct_cos[ambe2450_idct_index(cache, ji, j, k)]);
+                sum = sum + ((float)ak * Cik[i][k] * cache->idct_cos[mbe_idct_index(cache, ji, j, k)]);
             }
             Tl[l] = sum;
 #ifdef AMBE_DEBUG

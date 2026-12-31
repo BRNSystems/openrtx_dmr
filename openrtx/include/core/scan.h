@@ -69,6 +69,9 @@ enum scanTime {
     SCAN_LISTEN_DMR_MS = 360,   ///< DMR: one superframe to sync.
     SCAN_LISTEN_M17_MS = 160,   ///< M17: four 40 ms frames to lock.
     SCAN_LISTEN_YSF_MS = 200,   ///< YSF: two 100 ms frames to lock.
+    SCAN_LISTEN_NXDN_MS = 200,  ///< NXDN: two sync words 80 ms apart.
+    SCAN_LISTEN_DSTAR_MS = 460, ///< D-STAR: from one data sync to the next.
+    SCAN_LISTEN_P25_MS = 240,   ///< P25: a voice unit and its identifier.
     SCAN_LISTEN_TONE_MS = 250,  ///< FM with an RX tone: tone decoding.
     SCAN_SETTING_STEP_MS = 100, ///< Unit of the hang and dwell settings.
     SCAN_HANG_MIN_MS = 500,
@@ -95,7 +98,7 @@ enum scanListenKind {
     SCAN_LISTEN_KIND_TONE = 1, ///< FM with an RX tone.
     SCAN_LISTEN_KIND_DMR = 2,  ///< DMR and DMR2.
     SCAN_LISTEN_KIND_M17 = 3,
-    SCAN_LISTEN_KIND_YSF = 4,
+    SCAN_LISTEN_KIND_YSF = 4,  ///< System Fusion and NXDN.
     SCAN_LISTEN_KINDS,
 };
 

@@ -12,6 +12,7 @@
 #include <strings.h>
 #include "core/channel_text.h"
 #include "core/dcs.h"
+#include "core/settings.h"
 #include "core/utils.h"
 #include "rtx/rtx.h"
 
@@ -36,6 +37,8 @@ enum chField {
     F_SCAN_LIST,
     F_GROUP_LIST,
     F_DESCR,
+    F_RX_RAN,
+    F_TX_RAN,
     F_COUNT,
 };
 
@@ -58,6 +61,8 @@ static const char *const fieldNames[F_COUNT] = {
     [F_SCAN_LIST] = "scan_list",
     [F_GROUP_LIST] = "group_list",
     [F_DESCR] = "descr",
+    [F_RX_RAN] = "rx_ran",
+    [F_TX_RAN] = "tx_ran",
 };
 
 /// Names of enum opmode, by value.
@@ -69,6 +74,8 @@ static const char *const modeNames[] = {
     [OPMODE_CW] = "cw",       [OPMODE_SSTV] = "sstv",
     [OPMODE_DMR2] = "dmr2",   [OPMODE_YSF] = "ysf",
     [OPMODE_SCOPE] = "scope", [OPMODE_SONDE] = "sonde",
+    [OPMODE_NXDN] = "nxdn",   [OPMODE_DSTAR] = "dstar",
+    [OPMODE_P25] = "p25",
 };
 
 size_t chtext_count(void)
@@ -154,6 +161,7 @@ void chtext_format(const channel_t *ch, const size_t field, char *buf)
     const bool fm = (ch->mode == OPMODE_FM);
     const bool dmr = isDmr(ch);
     const bool m17 = (ch->mode == OPMODE_M17);
+    const bool nxdn = (ch->mode == OPMODE_NXDN);
 
     buf[0] = '\0';
     switch (field) {
@@ -215,6 +223,16 @@ void chtext_format(const channel_t *ch, const size_t field, char *buf)
                 snprintf(buf, CHTEXT_VALUE_MAX, "%u", ch->dmr.contact_index);
             else if (m17)
                 snprintf(buf, CHTEXT_VALUE_MAX, "%u", ch->m17.contact_index);
+            else if (nxdn)
+                snprintf(buf, CHTEXT_VALUE_MAX, "%u", ch->nxdn.contact_index);
+            break;
+        case F_RX_RAN:
+            if (nxdn)
+                snprintf(buf, CHTEXT_VALUE_MAX, "%u", ch->nxdn.rxRan);
+            break;
+        case F_TX_RAN:
+            if (nxdn)
+                snprintf(buf, CHTEXT_VALUE_MAX, "%u", ch->nxdn.txRan);
             break;
         case F_SCAN_LIST:
             snprintf(buf, CHTEXT_VALUE_MAX, "%u", ch->scanList_index);
@@ -397,7 +415,11 @@ static bool usedByMode(const channel_t *ch, const size_t field)
         case F_TX_CAN:
             return ch->mode == OPMODE_M17;
         case F_CONTACT:
-            return isDmr(ch) || (ch->mode == OPMODE_M17);
+            return isDmr(ch) || (ch->mode == OPMODE_M17)
+                || (ch->mode == OPMODE_NXDN);
+        case F_RX_RAN:
+        case F_TX_RAN:
+            return ch->mode == OPMODE_NXDN;
         default:
             return true;
     }
@@ -448,6 +470,8 @@ int chtext_parse(channel_t *ch, const size_t field, const char *value,
         [F_CONTACT] = { 0, UINT16_MAX },
         [F_SCAN_LIST] = { 0, UINT8_MAX },
         [F_GROUP_LIST] = { 0, UINT8_MAX },
+        [F_RX_RAN] = { 0, NXDN_RAN_MAX },
+        [F_TX_RAN] = { 0, NXDN_RAN_MAX },
     };
     ret = parseNumber(value, len, limits[field][0], limits[field][1], &v);
     if (ret < 0)
@@ -481,9 +505,17 @@ int chtext_parse(channel_t *ch, const size_t field, const char *value,
         case F_TX_CAN:
             ch->m17.txCan = v;
             break;
+        case F_RX_RAN:
+            ch->nxdn.rxRan = (uint8_t)v;
+            break;
+        case F_TX_RAN:
+            ch->nxdn.txRan = (uint8_t)v;
+            break;
         case F_CONTACT:
             if (ch->mode == OPMODE_M17)
                 ch->m17.contact_index = (uint16_t)v;
+            else if (ch->mode == OPMODE_NXDN)
+                ch->nxdn.contact_index = (uint16_t)v;
             else
                 ch->dmr.contact_index = (uint16_t)v;
             break;

@@ -58,7 +58,9 @@ right.
 | [hrc6000-symbol-tx.md](hrc6000-symbol-tx.md) | sending symbols with the radio's modem | M8 |
 | [hrc6000-fm-copy.md](hrc6000-fm-copy.md) | FM reception by the radio's modem | M8 |
 | [stock-rx-tap.md](stock-rx-tap.md) | received audio on unmodified radios | M7 |
-| [dstar.md](dstar.md) | D-STAR, **not built** | M14 |
+| [nxdn.md](nxdn.md) | NXDN voice, both ways | 11c |
+| [dstar.md](dstar.md) | D-STAR voice, both ways | M14 |
+| [p25.md](p25.md) | P25 phase 1: who calls, no voice | 11c |
 | [aes256.md](aes256.md) | AES-256 voice, **not built** | experimental |
 
 ## Data, messages, network

@@ -21,8 +21,8 @@ from CSV files in the same folder.
   old file or the new one. See [Saving](#saving).
 - `[section]` headers. Sections come from the start of the setting's name
   in the settings table (`core/settings_table.c`): ui, radio, fm, dmr, m17,
-  ysf, modem, scan, dual, gps, rtty, pocsag, cw, aprs, ook, sstv, scope,
-  fox, log, storage, recorder. Without a matching start it is radio: so are
+  ysf, nxdn, dstar, modem, scan, dual, gps, rtty, pocsag, cw, aprs, ook, sstv,
+  scope, fox, log, storage, recorder. Without a matching start it is radio: so are
   mesh, standby, scripts, KISS and `file_rx`, kept there for saved files. A key is found by its name alone; the section only
   groups the lines for a reader.
 - `key = value`, names of the settings table, values in its stored unit.

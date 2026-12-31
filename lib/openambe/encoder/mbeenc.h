@@ -60,6 +60,14 @@ public:
 	 */
 	void encode_dmr_frame(const int16_t samples[], unsigned char out[9]);
 
+	/**
+	 * OpenRTX: encode 160 PCM samples into one 72-bit frame of D-STAR.
+	 *
+	 * @param samples Input: 160 PCM samples (16-bit signed, 8kHz)
+	 * @param out     Output: 9 bytes, the first bit on the air in bit 0
+	 */
+	void encode_dstar_frame(const int16_t samples[], unsigned char out[9]);
+
 private:
 	imbe_vocoder vocoder;
 	mbe_parms cur_mp;

@@ -469,6 +469,15 @@ static bool modeOk(const uint8_t mode)
 #ifdef CONFIG_YSF
         case OPMODE_YSF:
 #endif
+#ifdef CONFIG_NXDN
+        case OPMODE_NXDN:
+#endif
+#ifdef CONFIG_DSTAR
+        case OPMODE_DSTAR:
+#endif
+#ifdef CONFIG_P25
+        case OPMODE_P25:
+#endif
 #ifdef CONFIG_RTTY
         case OPMODE_RTTY:
 #endif
@@ -933,6 +942,8 @@ static int cmdSetMode(const uint8_t *arg, const size_t len)
         memset(&state.channel.fm, 0x00, sizeof(state.channel.fm));
     if (rtx_isDmrMode(mode) && (rtx_isDmrMode(old) == false))
         cps_setDmrDefaults(&state.channel);
+    if ((mode == OPMODE_NXDN) && (old != OPMODE_NXDN))
+        memset(&state.channel.nxdn, 0x00, sizeof(state.channel.nxdn));
 
     channelChanged();
     return 0;

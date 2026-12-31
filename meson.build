@@ -194,7 +194,24 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/YSF/FrameEncoder.cpp',
                'openrtx/src/protocols/YSF/FrameDecoder.cpp',
                'openrtx/src/protocols/YSF/Modulator.cpp',
-               'openrtx/src/protocols/YSF/Demodulator.cpp']
+               'openrtx/src/protocols/YSF/Demodulator.cpp',
+               'openrtx/src/core/BasebandIn.cpp',
+               'openrtx/src/core/BasebandOut.cpp',
+               'openrtx/src/protocols/NXDN/Coding.cpp',
+               'openrtx/src/protocols/NXDN/Demodulator.cpp',
+               'openrtx/src/protocols/NXDN/FrameDecoder.cpp',
+               'openrtx/src/protocols/NXDN/FrameEncoder.cpp',
+               'openrtx/src/protocols/NXDN/Shaper.cpp',
+               'openrtx/src/protocols/P25/CallDecoder.cpp',
+               'openrtx/src/protocols/P25/Demodulator.cpp',
+               'openrtx/src/protocols/P25/Nid.cpp',
+               'openrtx/src/protocols/DSTAR/Coding.cpp',
+               'openrtx/src/protocols/DSTAR/Demodulator.cpp',
+               'openrtx/src/protocols/DSTAR/FrameEncoder.cpp',
+               'openrtx/src/protocols/DSTAR/Header.cpp',
+               'openrtx/src/protocols/DSTAR/PositionReader.cpp',
+               'openrtx/src/protocols/DSTAR/Shaper.cpp',
+               'openrtx/src/protocols/DSTAR/SlowDataDecoder.cpp']
 
 openrtx_inc = ['openrtx/include', 'platform']
 
@@ -259,6 +276,9 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_scan.c',
                   'openrtx/src/ui/default/ui_dual.c',
                   'openrtx/src/ui/default/ui_roam.c',
+                  'openrtx/src/ui/default/ui_nxdn.c',
+                  'openrtx/src/ui/default/ui_dstar.c',
+                  'openrtx/src/ui/default/ui_p25.c',
                   'openrtx/src/ui/default/ui_ysf.c',
                   'openrtx/src/ui/default/ui_strings.c']
 
@@ -978,6 +998,10 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/hostlink_recorder.c',
                'openrtx/src/rtx/OpMode_DMR.cpp',
                'openrtx/src/rtx/OpMode_DMR2.cpp',
+               'openrtx/src/rtx/ModemVoice.cpp',
+               'openrtx/src/rtx/OpMode_NXDN.cpp',
+               'openrtx/src/rtx/OpMode_DSTAR.cpp',
+               'openrtx/src/rtx/OpMode_P25.cpp',
                'openrtx/src/rtx/OpMode_YSF.cpp']
 
 ##
@@ -989,6 +1013,7 @@ openambe_inc = include_directories('lib/openambe/decoder',
 openambe_src = ['lib/openambe/decoder/mbelib.c',
                 'lib/openambe/decoder/mbe_adaptive.c',
                 'lib/openambe/decoder/mbe_unvoiced_fft.c',
+                'lib/openambe/decoder/ambe3600x2400.c',
                 'lib/openambe/decoder/ambe3600x2450.c',
                 'lib/openambe/decoder/ambe_common.c',
                 'lib/openambe/decoder/ecc.c',
@@ -2037,6 +2062,13 @@ ambe_golay_test = executable('ambe_golay_test',
                              cpp_args : ['-std=c++14'],
                              dependencies : [catch2_dep, openambe_dep])
 
+ambe_voice_test = executable('ambe_voice_test',
+                             sources : ['tests/unit/ambe_voice.cpp',
+                                        'platform/drivers/audio/ambe_open.cpp'],
+                             cpp_args : ['-std=c++14'],
+                             include_directories : openrtx_inc,
+                             dependencies : [catch2_dep, openambe_dep])
+
 reed_solomon_test = executable('reed_solomon_test',
                                sources : unit_test_src + ['tests/unit/reed_solomon.cpp'],
                                kwargs  : unit_test_opts)
@@ -2768,6 +2800,18 @@ ysf_frame_test = executable('ysf_frame_test',
                             sources : unit_test_src + ['tests/unit/ysf_frame.cpp'],
                             kwargs  : unit_test_opts)
 
+dstar_test = executable('dstar_test',
+                        sources : unit_test_src + ['tests/unit/dstar.cpp'],
+                        kwargs  : unit_test_opts)
+
+p25_test = executable('p25_test',
+                      sources : unit_test_src + ['tests/unit/p25.cpp'],
+                      kwargs  : unit_test_opts)
+
+nxdn_test = executable('nxdn_test',
+                       sources : unit_test_src + ['tests/unit/nxdn.cpp'],
+                       kwargs  : unit_test_opts)
+
 ysf_modem_test = executable('ysf_modem_test',
                             sources : unit_test_src + fm_copy_src + ['tests/unit/ysf_modem.cpp'],
                             kwargs  : unit_test_opts + {'include_directories' : m17_signal_inc})
@@ -3066,6 +3110,7 @@ test('APRS position Test', aprs_test)
 test('APRS station list Test', aprs_stations_test)
 test('APRS digipeater Test', aprs_digi_test)
 test('DMR Voice Golay Test', ambe_golay_test)
+test('AMBE voice', ambe_voice_test)
 test('Reed-Solomon Test', reed_solomon_test)
 test('FX.25 and IL2P Test', aprs_fec_test)
 test('Radiosonde RS41 Test', rs41_test)
@@ -3127,6 +3172,9 @@ test('DMR call targets',     dmr_call_test)
 test('Channel direction',    channel_dir_test)
 test('YSF Frame Test',       ysf_frame_test)
 test('YSF Modem Test',       ysf_modem_test)
+test('P25 Test',             p25_test)
+test('NXDN Test',            nxdn_test)
+test('D-STAR Test',          dstar_test)
 test('DMR LRRP Test',        dmr_lrrp_test)
 test('DMR Alias Test',       dmr_alias_test)
 test('DMR position in voice', dmr_gps_info_test)

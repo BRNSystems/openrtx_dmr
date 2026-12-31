@@ -79,6 +79,18 @@ bool ui_scanModeBuilt(const uint8_t mode)
         case OPMODE_YSF:
             return true;
 #endif
+#ifdef CONFIG_NXDN
+        case OPMODE_NXDN:
+            return true;
+#endif
+#ifdef CONFIG_DSTAR
+        case OPMODE_DSTAR:
+            return true;
+#endif
+#ifdef CONFIG_P25
+        case OPMODE_P25:
+            return true;
+#endif
         default:
             return false;
     }
