@@ -758,6 +758,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/protocols/data/dmr_sms.c',
                'openrtx/src/protocols/data/dmr_lrrp.c',
                'openrtx/src/protocols/data/dmr_alias.c',
+               'openrtx/src/protocols/data/dmr_gps_info.c',
                'openrtx/src/protocols/data/dmr_signal.c',
                'openrtx/src/core/hostlink.c',
                'openrtx/src/core/hostlink_nvm.c',
@@ -2427,6 +2428,8 @@ dmr_opmode_test = executable('dmr_opmode_test',
                                         'openrtx/src/protocols/data/dmr_udp.c',
                                         'openrtx/src/protocols/data/dmr_lrrp.c',
                                         'openrtx/src/protocols/data/dmr_alias.c',
+                                        'openrtx/src/protocols/data/dmr_gps_info.c',
+                                        'openrtx/src/core/gps.c',
                                         'openrtx/src/protocols/data/dmr_signal.c',
                                         'openrtx/src/core/dmr_call.c',
                                         'openrtx/src/core/msg_delivery.c',
@@ -2466,6 +2469,11 @@ dmr_lrrp_test = executable('dmr_lrrp_test',
                                                       'openrtx/src/protocols/data/dmr_lrrp.c',
                                                       'tests/unit/dmr_lrrp.cpp'],
                            kwargs  : unit_test_opts)
+
+dmr_gps_info_test = executable('dmr_gps_info_test',
+                               sources : unit_test_src + ['openrtx/src/protocols/data/dmr_gps_info.c',
+                                                          'tests/unit/dmr_gps_info.cpp'],
+                               kwargs  : unit_test_opts)
 
 dmr_alias_test = executable('dmr_alias_test',
                             sources : unit_test_src + ['openrtx/src/protocols/data/dmr_alias.c',
@@ -2727,6 +2735,7 @@ test('YSF Frame Test',       ysf_frame_test)
 test('YSF Modem Test',       ysf_modem_test)
 test('DMR LRRP Test',        dmr_lrrp_test)
 test('DMR Alias Test',       dmr_alias_test)
+test('DMR position in voice', dmr_gps_info_test)
 test('DMR Signal Test',      dmr_signal_test)
 test('Host Link Frame Test', hostlink_frame_test)
 test('Host Link NVM Test', hostlink_nvm_test)
