@@ -224,6 +224,7 @@ const uint8_t sms_transports[] = {
     SMS_TRANSPORT_CW,
     SMS_TRANSPORT_HELL,
     SMS_TRANSPORT_DTMF,
+    SMS_TRANSPORT_SELCALL,
 #endif
 };
 
@@ -3972,7 +3973,8 @@ static uint8_t _ui_sms_defaultTransport(void)
 static bool _ui_sms_keyed(const uint8_t transport)
 {
     return (transport == SMS_TRANSPORT_CW) || (transport == SMS_TRANSPORT_HELL)
-           || (transport == SMS_TRANSPORT_DTMF);
+           || (transport == SMS_TRANSPORT_DTMF)
+           || (transport == SMS_TRANSPORT_SELCALL);
 }
 
 static uint8_t _ui_sms_keyedRequest(const uint8_t transport)
@@ -3981,6 +3983,8 @@ static uint8_t _ui_sms_keyedRequest(const uint8_t transport)
         return SMS_TX_REQUEST_HELL;
     if (transport == SMS_TRANSPORT_DTMF)
         return SMS_TX_REQUEST_DTMF;
+    if (transport == SMS_TRANSPORT_SELCALL)
+        return SMS_TX_REQUEST_SELCALL;
     return SMS_TX_REQUEST_CW;
 }
 #endif
@@ -4025,6 +4029,7 @@ static uint8_t _ui_sms_textMax(const uint8_t transport)
         case SMS_TRANSPORT_CW:
         case SMS_TRANSPORT_HELL:
         case SMS_TRANSPORT_DTMF:
+        case SMS_TRANSPORT_SELCALL:
             return CW_MAX_TEXT_LENGTH;
 #endif
         default:
@@ -4085,6 +4090,7 @@ static void _ui_sms_setTransport(ui_state_t *ui_state, const uint8_t transport,
         case SMS_TRANSPORT_CW:
         case SMS_TRANSPORT_HELL:
         case SMS_TRANSPORT_DTMF:
+        case SMS_TRANSPORT_SELCALL:
             return; // Not addressed
 #endif
 #ifdef CONFIG_DMR
@@ -4446,6 +4452,12 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
         if ((ui_state->sms_transport == SMS_TRANSPORT_DTMF)
             && !dtmf_valid(ui_state->new_sms_text, textLength))
             return _ui_sms_notSent(ui_state, currentLanguage->msgBadDtmf);
+        if (ui_state->sms_transport == SMS_TRANSPORT_SELCALL) {
+            if (!selcall_valid(ui_state->new_sms_text, textLength))
+                return _ui_sms_notSent(ui_state, "Needs 5 digits");
+            if (state.settings.selcallStd == SELCALL_OFF)
+                return _ui_sms_notSent(ui_state, "Selcall is off");
+        }
         _ui_sms_setMessengerText(ui_state->new_sms_text, textLength);
         state.channel.mode = OPMODE_CW;
         state.smsTxRequest = _ui_sms_keyedRequest(ui_state->sms_transport);
@@ -4824,6 +4836,7 @@ static uint8_t _ui_sms_textMode(const uint8_t transport)
         case SMS_TRANSPORT_CW:
         case SMS_TRANSPORT_HELL:
         case SMS_TRANSPORT_DTMF:
+        case SMS_TRANSPORT_SELCALL:
             return OPMODE_CW;
 #endif
         default:

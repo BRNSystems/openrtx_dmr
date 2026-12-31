@@ -40,6 +40,7 @@ enum sms_tx_request
     SMS_TX_REQUEST_M17_MESH,     ///< Mesh message over M17, core/mesh.h.
     SMS_TX_REQUEST_SSTV,         ///< Picture of sstvImage_queue() over SSTV.
     SMS_TX_REQUEST_DMR_WAKE,     ///< DMR: wake the repeater up, if quiet.
+    SMS_TX_REQUEST_SELCALL,      ///< 5-tone ID of the station called.
     SMS_TX_REQUEST_CANCEL,       ///< None: forget one that was not begun with.
 };
 

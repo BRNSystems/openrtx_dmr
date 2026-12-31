@@ -15,6 +15,7 @@
 #include "core/audio_path.h"
 #include "core/audio_stream.h"
 #include "protocols/data/cw.h"
+#include "core/selcall.h"
 #include "protocols/data/dtmf.h"
 #include "protocols/data/hell.h"
 
@@ -39,16 +40,18 @@ public:
 private:
     /**
      * What the audio transmit path sends: the CW message keyed in Morse,
-     * or the same text in Hellschreiber, or as DTMF digits.
+     * or the same text in Hellschreiber, as DTMF digits, or the
+     * 5-tone ID of a station to call.
      */
     enum class TxJob : uint8_t {
         CW,
         HELL,
         DTMF,
+        SELCALL,
     };
 
     /**
-     * Start sending a text, as CW, Hellschreiber or DTMF.
+     * Start sending a text, as CW, Hellschreiber, DTMF or 5-tone.
      *
      * @param txJob: how to send it.
      * @param text: the messenger's message.
@@ -80,6 +83,7 @@ private:
 
     struct hell_generator hell;
     struct dtmf_generator dtmf;
+    struct selcall_generator selcall;
     std::unique_ptr<struct ook_pulse[]> pulses;
     size_t pulseCount;
     std::unique_ptr<stream_sample_t[]> sampleBuffer;

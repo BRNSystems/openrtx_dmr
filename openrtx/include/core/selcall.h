@@ -97,6 +97,52 @@ const char *selcall_name(const uint8_t standard);
  */
 bool selcall_sendsAt(const uint8_t when, const bool release);
 
+/**
+ * State of a call under way, see selcall_startCall().
+ */
+struct selcall_generator {
+    char id[SELCALL_DIGITS];
+    uint8_t standard;    ///< enum selcallStd.
+    uint8_t step;        ///< Tone, 0 is the silence before the first.
+    uint32_t sampleRate;
+    uint32_t left;       ///< Samples of the tone to come.
+    uint32_t phase;      ///< Turns, times 2^32.
+    uint32_t phaseStep;  ///< Per sample, 0 for silence.
+};
+
+/**
+ * Check the ID of a station to call.
+ *
+ * @param id: the characters.
+ * @param length: number of them.
+ * @return true for SELCALL_DIGITS digits.
+ */
+bool selcall_valid(const char *id, const size_t length);
+
+/**
+ * Prepare to send the ID of a station: half a second of silence, in which its
+ * receiver opens, then the tones.
+ *
+ * @param gen: state.
+ * @param standard: enum selcallStd.
+ * @param id: SELCALL_DIGITS digits.
+ * @param sampleRate: of the audio, Hz.
+ * @return false for Off, an unknown standard or an ID with other characters.
+ */
+bool selcall_startCall(struct selcall_generator *gen, const uint8_t standard,
+                       const char *id, const uint32_t sampleRate);
+
+/**
+ * Next samples of a call.
+ *
+ * @param gen: state.
+ * @param out: filled with audio.
+ * @param count: room in it, samples.
+ * @return samples written, less than count at the end.
+ */
+size_t selcall_render(struct selcall_generator *gen, int16_t *out,
+                      const size_t count);
+
 #ifdef __cplusplus
 }
 #endif

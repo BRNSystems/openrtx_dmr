@@ -187,3 +187,41 @@ TEST_CASE("Selcall decoder finds nothing in noise and voice", "[selcall]")
         REQUIRE(found.empty());
     }
 }
+
+TEST_CASE("A station called by its ID is heard by its decoder", "[selcall]")
+{
+    for (const uint8_t standard : STANDARDS) {
+        for (const char *id : { "12345", "11223", "00000", "98889" }) {
+            INFO("standard " << (int)standard << ", ID " << id);
+            struct selcall_generator gen;
+            REQUIRE(selcall_startCall(&gen, standard, id, 8000));
+
+            SelcallDecoder decoder(standard);
+            int16_t block[160];
+            size_t count;
+            size_t total = 0;
+            std::string heard;
+            do {
+                count = selcall_render(&gen, block, 160);
+                total += count;
+                std::fill(block + count, block + 160, 0);
+                if (decoder.update(block, 160))
+                    heard = decoder.id();
+            } while (count == 160);
+            std::fill(block, block + 160, 0);
+            for (int i = 0; i < 25; i++) {
+                if (decoder.update(block, 160))
+                    heard = decoder.id();
+            }
+
+            CHECK(heard == id);
+            CHECK(total == 4000U + 5U * 8U * selcall_toneMs(standard));
+        }
+    }
+
+    struct selcall_generator gen;
+    CHECK_FALSE(selcall_startCall(&gen, SELCALL_OFF, "12345", 8000));
+    CHECK_FALSE(selcall_startCall(&gen, SELCALL_CCIR, "12a45", 8000));
+    CHECK_FALSE(selcall_valid("1234", 4));
+    CHECK_FALSE(selcall_valid("123456", 6));
+}

@@ -231,7 +231,7 @@ Without transmitting: `ping`, `freq RX [TX]`, `mode`, `power`, `bandwidth`,
 `config set NAME=VALUE`, `xfer-cancel`.
 
 Transmitting: `sms ID TEXT`, `aprs`, `m17`, `pocsag`, `rtty`, `cw`, `hell`,
-`dtmf`, `ptt SECONDS`, `rec send FILE`, `sstv-send PATH`, `xfer-send ID PATH`.
+`dtmf`, `selcall`, `ptt SECONDS`, `rec send FILE`, `sstv-send PATH`, `xfer-send ID PATH`.
 
 `config set` accepts only harmless settings, for example those of the display,
 the squelch, the scan, the scope and the recorder.

@@ -33,7 +33,12 @@ standard set, FM receive audio is searched for IDs of that standard:
 
 The own ID can open the squelch: code-squelch.md.
 
-Not built: a "call" action that sends another station's ID.
+## Calling a station
+Messages > New Message, kind *5-tone call*, text the 5 digits; `rtxctl.py
+selcall 12345`; in scripts `selcall 12345`. The CW mode sends half a second of
+silence, in which the other receiver opens, then the ID in the standard
+`selcall_std`. With the standard Off, or anything but 5 digits, nothing is sent.
+Like every message it needs no PTT and keeps to the limits of `tx_own`.
 
 ## Standards
 Tone per digit, Hz; R is the repeat tone, sent in place of a digit equal

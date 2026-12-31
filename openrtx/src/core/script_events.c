@@ -56,6 +56,7 @@ static const char *const transportNames[] = {
     [SMS_TRANSPORT_DMR_DEFINED] = "dmr",
     [SMS_TRANSPORT_MESH] = "mesh",
     [SMS_TRANSPORT_WEATHER] = "weather",
+    [SMS_TRANSPORT_SELCALL] = "selcall",
 };
 
 /*

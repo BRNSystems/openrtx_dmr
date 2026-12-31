@@ -338,6 +338,7 @@ TRANSPORT_CW = 5
 TRANSPORT_HELL = 6
 TRANSPORT_DTMF = 7
 TRANSPORT_M17 = 8
+TRANSPORT_SELCALL = 15
 TRANSPORT_POCSAG = 2
 TRANSPORT_RTTY = 1
 TRANSPORT_APRS = 3
@@ -1311,11 +1312,15 @@ def cmd_sms(link: Link, args) -> None:
 
 
 def cmd_keyed(link: Link, args) -> None:
-    """CW, Hellschreiber or DTMF, sent by the radio's CW mode."""
+    """CW, Hellschreiber, DTMF or 5-tone, sent by the radio's CW mode."""
     transport = {"cw": TRANSPORT_CW, "hell": TRANSPORT_HELL,
-                 "dtmf": TRANSPORT_DTMF}[args.command]
+                 "dtmf": TRANSPORT_DTMF,
+                 "selcall": TRANSPORT_SELCALL}[args.command]
     if transport == TRANSPORT_DTMF and not set(args.text) <= DTMF_DIGITS:
         raise LinkError("DTMF digits are 0-9, *, # and A-D")
+    if transport == TRANSPORT_SELCALL and not (
+            len(args.text) == 5 and set(args.text) <= set("0123456789")):
+        raise LinkError("a 5-tone ID has 5 digits")
     text = args.text.encode("ascii", errors="replace")
     link.command(CMD_SEND_SMS, struct.pack("<BI", transport, 0) + text)
 
@@ -5565,7 +5570,9 @@ def build_parser() -> argparse.ArgumentParser:
     for name, helptext in (
             ("cw", "send text in Morse (the radio's CW settings)"),
             ("hell", "send text in Hellschreiber, for fldigi or a waterfall"),
-            ("dtmf", "send DTMF digits: 0-9 * # A-D")):
+            ("dtmf", "send DTMF digits: 0-9 * # A-D"),
+            ("selcall", "call a station by its 5-tone ID, in the standard "
+                        "of the setting selcall_std")):
         p = sub.add_parser(name, help=helptext)
         p.add_argument("text")
         p.set_defaults(func=cmd_keyed)

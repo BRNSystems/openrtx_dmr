@@ -59,6 +59,7 @@ More in [Voice modes](voice-modes.md#fm).
 | Roger beep | five patterns at the end of an over | Settings > FM > Roger beep | **On the air**: SDR, High-low only |
 | 1750 Hz tone burst | opens older repeaters | PTT + `#` | **Tests only** |
 | DTMF text | sends digits as tones | Messages > New Message, `rtxctl dtmf` | **On the air**: SDR read all 16 |
+| 5-tone call | sends the ID of another station | Messages > New Message, `rtxctl selcall` | **Tests only** |
 | DTMF reception | shows the digits received | Settings > Selcall > Show DTMF | **On the air**: SDR |
 | Code squelch | silent until called by the own 5-tone ID or a DTMF code | Settings > Selcall > Code squelch | **On the air**: SDR, DTMF code; 5-tone in tests only |
 | DTMF keys | digits typed while transmitting | PTT + digits, Settings > FM > DTMF keys | **Tests only** |
