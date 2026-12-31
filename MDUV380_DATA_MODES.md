@@ -55,7 +55,7 @@ its unit tests on Linux; it says nothing about RF behaviour.
 | CW | **Works**; carrier keying had carrier drift and lower output than FM, drift fix not yet tested (see below) | Audio keying only, untested | RX only |
 | Hellschreiber (Feld-Hell) | Untested; host tests pass | Not implemented | — |
 | DTMF | Untested; host tests pass | Not implemented | — |
-| SSTV (Martin M1) | **Works**, test card and live screen | Not implemented | — |
+| SSTV (14 modes, default Martin M1) | **Works**, test card and live screen | Not implemented | — |
 | OOK fixed-code | Not yet tested over RF | Not possible with current hardware | — |
 | FLEX, ERMES | Not implemented | Not implemented | RX would need it |
 

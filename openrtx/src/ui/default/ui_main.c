@@ -512,15 +512,12 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                 break;
             }
 #endif
-            static const char *const sstvModes[SSTV_MODES] = {
-                [SSTV_MODE_MARTIN_M1] = "M1",
-                [SSTV_MODE_ROBOT_36] = "R36",
-                [SSTV_MODE_ROBOT_72] = "R72",
-            };
-            gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                      theme_color(THEME_TEXT), "SSTV %s %s",
-                      sstvModes[state.settings.sstvTxMode % SSTV_MODES],
-                      state.sstvScreenshot ? "screen" : "test card");
+            const enum sstv_mode mode = settings_sstvTxMode(&state.settings)
+                                      % SSTV_MODES;
+            _ui_printFitted(layout.line2_pos, layout.line2_font,
+                            TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
+                            _ui_lineWidth(), "SSTV %s %s", sstv_mode_name(mode),
+                            state.sstvScreenshot ? "screen" : "test card");
             break;
         }
 #endif

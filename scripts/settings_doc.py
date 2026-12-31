@@ -361,6 +361,7 @@ def read_fields(src, text):
     # Two fields each, both 0 by default
     fields["KEY_F1"] = "keyF1Short"
     fields["KEY_F1_LONG"] = "keyF1Long"
+    fields["SSTV_TX_MODE"] = "sstvTxModeLow"
     return fields
 
 

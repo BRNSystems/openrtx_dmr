@@ -435,6 +435,59 @@ TEST_CASE("SSTV RX decodes our own Robot encoders", "[sstv][rx]")
     }
 }
 
+/*
+ * Every mode added after Martin M1 and the Robot ones: from an exact clock,
+ * then from one 500 ppm fast or slow with noise 12 dB below the tone.
+ */
+TEST_CASE("SSTV RX decodes our own encoder in all other modes", "[sstv][rx]")
+{
+    struct ownCase {
+        enum sstv_mode mode;
+        uint8_t vis;
+        uint16_t lines;
+        const char *name;
+    };
+    static constexpr ownCase CASES[] = {
+        { SSTV_MODE_SCOTTIE_S1, 60, 256, "S1" },
+        { SSTV_MODE_SCOTTIE_S2, 56, 256, "S2" },
+        { SSTV_MODE_MARTIN_M2, 40, 256, "M2" },
+        { SSTV_MODE_PD_50, 93, 256, "PD50" },
+        { SSTV_MODE_PD_90, 99, 256, "PD90" },
+        { SSTV_MODE_PD_120, 95, 496, "PD120" },
+        { SSTV_MODE_PD_160, 98, 400, "PD160" },
+        { SSTV_MODE_PD_180, 96, 496, "PD180" },
+        { SSTV_MODE_PD_240, 97, 496, "PD240" },
+        { SSTV_MODE_PD_290, 94, 616, "PD290" },
+        { SSTV_MODE_SC2_180, 55, 256, "SC2-180" },
+    };
+    static constexpr int32_t NOISE = 3000;
+    static constexpr int32_t CLOCK_PPM = 500;
+
+    for (const ownCase &mode : CASES) {
+        for (const int32_t ppm : { 0, CLOCK_PPM, -CLOCK_PPM }) {
+            const bool noisy = ppm != 0;
+            const int32_t offset = static_cast<int32_t>(RATE) * ppm / 1000000;
+            std::vector<int16_t> audio =
+                encoderAudio(mode.mode, static_cast<uint32_t>(RATE + offset));
+            if (noisy)
+                addNoise(audio, NOISE);
+
+            Picture picture;
+            Decoder decoder(WIDTH, HEIGHT, storeRow, &picture);
+            decodeAudio(audio, decoder);
+
+            const double error = meanError(picture, mode.lines);
+            CAPTURE(mode.name, ppm, error);
+            REQUIRE(decoder.visCount() == 1);
+            REQUIRE(decoder.lastVis() == mode.vis);
+            REQUIRE(std::strcmp(sstv_mode_name(mode.mode), mode.name) == 0);
+            REQUIRE(std::strcmp(findMode(mode.vis)->name, mode.name) == 0);
+            requireComplete(picture);
+            REQUIRE(error < (noisy ? 15.0 : 5.0));
+        }
+    }
+}
+
 TEST_CASE("SSTV RX decodes PD 120", "[sstv][rx]")
 {
     Picture picture;

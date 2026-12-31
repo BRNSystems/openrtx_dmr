@@ -3340,7 +3340,7 @@ def bitmap_bytes(local: Path) -> bytes:
 
 
 def cmd_sstv_send(link: Link, args) -> None:
-    """Send a picture over SSTV (Martin M1), from the radio's files or a
+    """Send a picture over SSTV (setting sstv_tx_mode), from the radio's files or a
     local one uploaded first."""
     path = args.path
     if args.file:
@@ -3350,7 +3350,7 @@ def cmd_sstv_send(link: Link, args) -> None:
     if not path:
         raise LinkError("give the radio's path, or --file")
     link.command(CMD_SSTV, bytes([SSTV_OP_SEND]) + fs_path(path))
-    print(f"sending {path} over SSTV (about 2 minutes)")
+    print(f"sending {path} over SSTV, up to 5 minutes by its mode")
 
 
 def cmd_sstv_settings(link: Link, args) -> None:

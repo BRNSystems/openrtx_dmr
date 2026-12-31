@@ -359,9 +359,9 @@ typedef struct
             _reservedMe1   : 1;
     uint8_t audioRate      : 1,          // enum audioRate, WAV and USB sound
             pttText        : 1,          // enum pttText, text modes' PTT
-            sstvTxMode     : 2,          // enum sstv_mode, protocols/data/sstv.h
+            sstvTxModeLow  : 2,          // settings_sstvTxMode()
             recWavFormat   : 2,          // enum recWavFormat, WAV encoding
-            _reservedAu1   : 2;
+            sstvTxModeHigh : 2;          // Third and fourth bit of the mode
     uint8_t volumeLock;                  // 0 the knob, else a fixed volume
     char    selcallId[6];                // 5-tone ID, SELCALL_DIGITS + NUL
     uint8_t selcallStd     : 2,          // enum selcallStd, core/selcall.h
@@ -1232,6 +1232,29 @@ static inline void settings_setKeyAction(settings_t *s, const bool longPress,
         s->keyF1Short = action & 0x0F;
         s->keyF1ShortHigh = (action >> 4) & 1;
     }
+}
+
+/**
+ * Mode SSTV pictures are sent in.
+ *
+ * @param s: the settings.
+ * @return enum sstv_mode, protocols/data/sstv.h; up to 15 when damaged.
+ */
+static inline uint8_t settings_sstvTxMode(const settings_t *s)
+{
+    return (uint8_t)(s->sstvTxModeLow | (s->sstvTxModeHigh << 2));
+}
+
+/**
+ * Set the mode SSTV pictures are sent in.
+ *
+ * @param s: the settings.
+ * @param mode: enum sstv_mode.
+ */
+static inline void settings_setSstvTxMode(settings_t *s, const uint8_t mode)
+{
+    s->sstvTxModeLow = mode & 0x03;
+    s->sstvTxModeHigh = (mode >> 2) & 0x03;
 }
 
 #endif /* SETTINGS_H */

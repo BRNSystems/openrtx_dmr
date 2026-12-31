@@ -99,8 +99,8 @@ bool OpMode_SSTV::startTx(const bool picture)
     stopRx();
 #endif
     // The RTX thread must not take the state mutex.
-    const enum sstv_mode mode =
-        static_cast<enum sstv_mode>(state.settings.sstvTxMode % SSTV_MODES);
+    const enum sstv_mode mode = static_cast<enum sstv_mode>(
+        settings_sstvTxMode(&state.settings) % SSTV_MODES);
     bool initialized;
     if (picture) {
         // Open the file and check it before the radio keys up

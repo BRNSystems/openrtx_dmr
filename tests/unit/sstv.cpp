@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -173,6 +174,59 @@ TEST_CASE("Robot transmissions have the nominal length", "[sstv]")
     }
 }
 
+TEST_CASE("SSTV transmissions have the published length", "[sstv]")
+{
+    // Barber's paper, "TRANSMISSION TIME" of each family, without the header;
+    // a line in ns, and the lines the encoder sends at once
+    struct lengthCase {
+        enum sstv_mode mode;
+        double published;
+        uint64_t lineNs;
+        uint32_t lines;
+        uint32_t startUs;
+    };
+    static constexpr uint64_t PD_NS = 22080000U;
+    static constexpr lengthCase CASES[] = {
+        { SSTV_MODE_SCOTTIE_S1, 109.6, 13500000U + 3U * 138240000U, 256U,
+          9000U },
+        { SSTV_MODE_SCOTTIE_S2, 71.1, 13500000U + 3U * 88064000U, 256U, 9000U },
+        { SSTV_MODE_MARTIN_M2, 58.06, 7150000U + 3U * 73216000U, 256U, 0U },
+        { SSTV_MODE_PD_50, 49.7, PD_NS + 4U * 91520000U, 128U, 0U },
+        { SSTV_MODE_PD_90, 90.0, PD_NS + 4U * 170240000U, 128U, 0U },
+        { SSTV_MODE_PD_120, 126.1, PD_NS + 4U * 121600000U, 248U, 0U },
+        { SSTV_MODE_PD_160, 160.9, PD_NS + 4U * 195584000U, 200U, 0U },
+        { SSTV_MODE_PD_180, 187.1, PD_NS + 4U * 183040000U, 248U, 0U },
+        { SSTV_MODE_PD_240, 248.0, PD_NS + 4U * 244480000U, 248U, 0U },
+        { SSTV_MODE_PD_290, 288.7, PD_NS + 4U * 228800000U, 308U, 0U },
+        { SSTV_MODE_SC2_180, 182.0, 6022500U + 3U * 235000000U, 256U, 0U },
+    };
+    const uint32_t pixel[] = { 0U };
+    struct testImage image = { pixel, 1U };
+    std::array<int16_t, 4096U> samples;
+    struct sstv_encoder encoder;
+
+    for (const lengthCase &mode : CASES) {
+        CAPTURE(sstv_mode_name(mode.mode));
+        const double seconds = mode.startUs / 1e6
+                             + mode.lines * (mode.lineNs / 1e9);
+        REQUIRE(std::abs(seconds - mode.published) < 0.1);
+
+        for (const uint32_t rate : { 8000U, 48000U }) {
+            REQUIRE(sstv_encoder_init_mode(&encoder, mode.mode, readPixel,
+                                           &image, 1U, 1U, rate));
+            uint64_t total = 0U;
+            while (sstv_encoder_active(&encoder))
+                total += sstv_encoder_generate(&encoder, samples.data(),
+                                               samples.size());
+            // The sync of SC2-180 is rounded: 128 us in the whole picture
+            REQUIRE(
+                std::abs(total / static_cast<double>(rate) - 0.910 - seconds)
+                < 0.0002);
+            sstv_encoder_terminate(&encoder);
+        }
+    }
+}
+
 // Rising zero crossings of the 30 ms VIS slot that starts at the given time
 static size_t visSlotCrossings(const std::array<int16_t, 48000U> &samples,
                                const size_t slot)
@@ -194,9 +248,13 @@ TEST_CASE("SSTV encoder sends each mode's VIS code", "[sstv]")
         uint8_t vis;
     };
     static constexpr visCase CASES[] = {
-        { SSTV_MODE_MARTIN_M1, 44U },
-        { SSTV_MODE_ROBOT_36, 8U },
-        { SSTV_MODE_ROBOT_72, 12U },
+        { SSTV_MODE_MARTIN_M1, 44U },  { SSTV_MODE_ROBOT_36, 8U },
+        { SSTV_MODE_ROBOT_72, 12U },   { SSTV_MODE_SCOTTIE_S1, 60U },
+        { SSTV_MODE_SCOTTIE_S2, 56U }, { SSTV_MODE_MARTIN_M2, 40U },
+        { SSTV_MODE_PD_50, 93U },      { SSTV_MODE_PD_90, 99U },
+        { SSTV_MODE_PD_120, 95U },     { SSTV_MODE_PD_160, 98U },
+        { SSTV_MODE_PD_180, 96U },     { SSTV_MODE_PD_240, 97U },
+        { SSTV_MODE_PD_290, 94U },     { SSTV_MODE_SC2_180, 55U },
     };
     const uint32_t pixel[] = { 0U };
     struct testImage image = { pixel, 1U };
@@ -278,6 +336,68 @@ TEST_CASE("Robot line tones and color channels match the specification",
     requireTone(samples.data(), HEADER_US + 156000U, 69000U, 2252U);
     requireTone(samples.data(), HEADER_US + 225000U, 4500U, 2300U);
     requireTone(samples.data(), HEADER_US + 231000U, 69000U, 1782U);
+    sstv_encoder_terminate(&encoder);
+}
+
+TEST_CASE("Scottie sends a starting sync and its syncs before red", "[sstv]")
+{
+    constexpr size_t HEADER_US = 910000U;
+    constexpr size_t SCAN_US = 88064U;
+    constexpr size_t LINE_US = 13500U + 3U * SCAN_US;
+    static std::array<int16_t, 80000U> samples;
+    std::array<uint32_t, 256U> pixels;
+    pixels.fill(0xFF0000U);
+    pixels[1] = 0x00FF00U;
+    struct testImage image = { pixels.data(), 1U };
+    struct sstv_encoder encoder;
+
+    REQUIRE(sstv_encoder_init_mode(&encoder, SSTV_MODE_SCOTTIE_S2, readPixel,
+                                   &image, 1U, 256U, 48000U));
+    REQUIRE(sstv_encoder_generate(&encoder, samples.data(), samples.size())
+            == samples.size());
+    requireTone(samples.data(), HEADER_US, 9000U, 1200U);
+
+    // A red line, then a green one, without another starting sync
+    size_t start = HEADER_US + 9000U;
+    for (const bool red : { true, false }) {
+        requireTone(samples.data(), start, 1500U, 1500U);
+        requireTone(samples.data(), start + 1500U, SCAN_US,
+                    red ? 1500U : 2300U);
+        requireTone(samples.data(), start + 3000U + SCAN_US, SCAN_US, 1500U);
+        requireTone(samples.data(), start + 3000U + 2U * SCAN_US, 9000U, 1200U);
+        requireTone(samples.data(), start + 13500U + 2U * SCAN_US, SCAN_US,
+                    red ? 2300U : 1500U);
+        start += LINE_US;
+    }
+    sstv_encoder_terminate(&encoder);
+}
+
+TEST_CASE("PD sends two lines per sync with their mean chroma", "[sstv]")
+{
+    constexpr size_t HEADER_US = 910000U;
+    constexpr size_t SCAN_US = 91520U;
+    static std::array<int16_t, 85000U> samples;
+    std::array<uint32_t, 256U> pixels;
+    pixels.fill(0xFF0000U);
+    pixels[1] = 0x0000FFU;
+    struct testImage image = { pixels.data(), 1U };
+    struct sstv_encoder encoder;
+
+    REQUIRE(sstv_encoder_init_mode(&encoder, SSTV_MODE_PD_50, readPixel, &image,
+                                   1U, 256U, 48000U));
+    REQUIRE(sstv_encoder_generate(&encoder, samples.data(), samples.size())
+            == samples.size());
+    // Red: Y=81, R-Y=240, B-Y=90. Blue: Y=41, R-Y=110, B-Y=240.
+    requireTone(samples.data(), HEADER_US, 20000U, 1200U);
+    requireTone(samples.data(), HEADER_US + 20000U, 2080U, 1500U);
+    size_t start = HEADER_US + 22080U;
+    for (const size_t frequency : { 1754U, 2049U, 2017U, 1628U }) {
+        requireTone(samples.data(), start, SCAN_US, frequency);
+        start += SCAN_US;
+    }
+    requireTone(samples.data(), start, 20000U, 1200U);
+    // The next pair is red and red
+    requireTone(samples.data(), start + 22080U + SCAN_US, SCAN_US, 2252U);
     sstv_encoder_terminate(&encoder);
 }
 

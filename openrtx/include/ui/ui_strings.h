@@ -207,6 +207,9 @@ typedef struct
     const char* sstvRobot36;
     const char* sstvRobot72;
     const char* usbNet;
+    const char* sstvScottieS1;
+    const char* sstvScottieS2;
+    const char* sstvMartinM2;
 }
 stringsTable_t;
 
