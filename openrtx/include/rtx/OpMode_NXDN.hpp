@@ -13,8 +13,11 @@
 
 #include "OpMode.hpp"
 #include "core/BasebandIn.hpp"
+#include "core/BasebandOut.hpp"
 #include "protocols/NXDN/Demodulator.hpp"
 #include "protocols/NXDN/FrameDecoder.hpp"
+#include "protocols/NXDN/FrameEncoder.hpp"
+#include "protocols/NXDN/Shaper.hpp"
 #include <memory>
 
 /**
@@ -90,7 +93,26 @@ private:
     };
 
     /**
-     * Stopped: start receiving.
+     * Transmitter, on the heap while transmitting.
+     */
+    struct Transmitter {
+        /**
+         * Constructor.
+         *
+         * @param rate: symbol rate.
+         */
+        explicit Transmitter(const NXDN::Rate rate) : shaper(rate)
+        {
+        }
+
+        BasebandOut baseband;       ///< Samples to the FM modulator.
+        NXDN::Shaper shaper;        ///< Symbols to samples.
+        NXDN::FrameEncoder encoder; ///< Voice to frames.
+        NXDN::frame_t frame;        ///< Frame being sent.
+    };
+
+    /**
+     * Stopped: start receiving, or transmitting on PTT.
      */
     void offState(rtxStatus_t *const status);
 
@@ -98,6 +120,44 @@ private:
      * Receiving: demodulate, decode and play the voice.
      */
     void rxState(rtxStatus_t *const status);
+
+    /**
+     * Transmitting: a frame per update, until PTT is released.
+     */
+    void txState(rtxStatus_t *const status);
+
+    /**
+     * Start a transmission: vocoder, preamble and header.
+     *
+     * @return false without memory or the baseband path.
+     */
+    bool startTransmission(const rtxStatus_t *const status);
+
+    /**
+     * End a transmission.
+     *
+     * @param finish: send the end of the call first.
+     */
+    void stopTransmission(const bool finish);
+
+    /**
+     * Send a symbol.
+     *
+     * @param symbol: -3 to +3.
+     */
+    void sendSymbol(const int8_t symbol);
+
+    /**
+     * Send the frame in transmitter.
+     */
+    void sendFrame();
+
+    /**
+     * Wait for the voice of a frame.
+     *
+     * @return false if the encoder stopped.
+     */
+    bool popVoice(std::array<NXDN::ambe_t, 4> &voice);
 
     /**
      * Take a received frame.
@@ -119,12 +179,14 @@ private:
      */
     void stopReceiver(rtxStatus_t *const status);
 
-    std::unique_ptr<Receiver> receiver; ///< While receiving.
-    pathId rxAudioPath;                 ///< Speaker, during a call.
-    NXDN::Rate rate;                    ///< Symbol rate in use.
-    bool codecOk;                       ///< Vocoder available.
-    bool callActive;                    ///< Voice call being received.
-    bool callEnding;                    ///< Its end came, the voice plays.
+    std::unique_ptr<Receiver> receiver;       ///< While receiving.
+    std::unique_ptr<Transmitter> transmitter; ///< While transmitting.
+    pathId rxAudioPath;                       ///< Speaker, during a call.
+    pathId txAudioPath;                       ///< Microphone, while sending.
+    NXDN::Rate rate;                          ///< Symbol rate in use.
+    bool codecOk;                             ///< Vocoder available.
+    bool callActive;                          ///< Voice call being received.
+    bool callEnding;                          ///< Its end came, voice plays.
 };
 
 #endif // OPMODE_NXDN_H

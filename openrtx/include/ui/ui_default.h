@@ -1906,6 +1906,18 @@ size_t _ui_lastHeardCount(void);
 void _ui_drawLastHeard(ui_state_t *ui_state);
 #endif
 
+/**
+ * Settings > NXDN, ui_nxdn.c, drawn by ui_settings_list.c.
+ */
+extern const uint16_t ui_nxdnSettings[];
+extern const uint8_t ui_nxdnSettingsNum;
+
+/**
+ * Draw the NXDN line of the main screen: whom the PTT calls, or the call
+ * being received.
+ */
+void _ui_drawNxdnInfo(void);
+
 #ifdef CONFIG_DMR
 /**
  * Settings > DMR Extras, ui_dmr_extras.c, drawn by ui_settings_list.c.
@@ -1918,18 +1930,6 @@ extern const uint8_t ui_dmrExtrasSettingsNum;
  */
 extern const uint16_t ui_ysfSettings[];
 extern const uint8_t ui_ysfSettingsNum;
-
-/**
- * Settings > NXDN, ui_nxdn.c, drawn by ui_settings_list.c.
- */
-extern const uint16_t ui_nxdnSettings[];
-extern const uint8_t ui_nxdnSettingsNum;
-
-/**
- * Draw the NXDN line of the main screen: whom the PTT calls, or the call
- * being received.
- */
-void _ui_drawNxdnInfo(void);
 
 /**
  * Settings > Selcall, ui_selcall.c, drawn by ui_settings_list.c.
