@@ -136,13 +136,19 @@ Menu
 |-- USB Files                         [CONFIG_USB_MTP]
 |-- USB Network                       [CONFIG_USB_NET]
 |   |-- PC (its address), USB net TX
+|   |-- Addresses: 12.ID|10.184|Own   [CONFIG_NET_SERVICES]
+|   |-- Own IP                        [CONFIG_NET_SERVICES]
+|   |   `-- Enter: digits, * is the dot, # the slash, Enter keeps it
 |   |-- Services, Page may change     [CONFIG_NET_SERVICES]
 |   |-- Password                      [CONFIG_NET_SERVICES]
 |   |   `-- Enter: type 6 to 20 characters, Enter keeps them; Enter with
 |   |       nothing typed removes the password
-|   `-- Web pages                     [CONFIG_NET_SERVICES]
-|       `-- One switch for each thing the web page may show. "Locked": on,
-|           but closed until there is a password
+|   |-- Web pages                     [CONFIG_NET_SERVICES]
+|   |   `-- One switch for each thing the web page may show. "Locked": on,
+|   |       but closed until there is a password
+|   `-- By radio                      [CONFIG_NET_SERVICES]
+|       `-- Answer (transmits by itself), Changes, Host link, Refusals,
+|           Contacts only, Longest answer, Share of time
 |       Enter/Right and Left change a value; Esc ends USB Network
 |-- Tools                             [CONFIG_TOOLS]
 |-- Settings

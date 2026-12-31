@@ -7,7 +7,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # Network services
 
 What the radio itself answers on [USB Network](ip-over-dmr.md), at its
-address 12.255.255.1: a web page, small test services and, since they share
+address 12.255.255.1, and if allowed [by radio](#by-radio): a web page, small
+test services and, since they share
 the password, the host link over UDP. TCP and HTTP are our own, written from
 the RFCs; nothing is imported.
 
@@ -117,6 +118,106 @@ On USB, from RFC 792, 1122 and 1812:
 - Never in answer to an ICMP error, a broadcast, a multicast, a talkgroup or
   a later fragment; 10 errors a second at most.
 - No timestamp reply: nothing here needs it, SNTP gives the time.
+
+## Addresses
+
+On the air radio N is 12.N, always: DMR radios expect it, the short headers of
+DMR need it, and a DMR ID says whom to call. At the USB cable the PC can have
+others, as 12.x are real addresses on the Internet (`core/net_address.h`):
+
+| Addresses, `net_address` | PC | Other stations | Radio itself | Network |
+|---|---|---|---|---|
+| 12.ID (default) | 12.ID | 12.ID | 12.255.255.1 | 12.0.0.0/8 |
+| 10.184 | 10.184.x.y, the lower 16 bits of the ID | the same | 10.184.255.1 | 10.184.0.0/16 |
+| Own | `net_ip`, as 44.1.2.3/24 | only those of `/config/hosts.txt` | the last address of the network, or the one before | by the prefix, 8 to 29; 24 without one |
+
+`net_ip` takes any address of a computer; one that is not valid is as 12.ID.
+`/config/hosts.txt` has up to 32 lines `44.1.2.4 2308094 # who`, in the first
+1024 bytes, and also works with 10.184. Both are read when USB Network
+starts, and the PC gets its address by DHCP as before; one set by hand has to
+be the same.
+
+16 bits do not hold an ID. An address 10.184.x.y stands for the ID in the
+list, else for one heard lately (8 are kept), else for the one that starts as
+the own one does, so for most stations of the same country. A station whose
+ID ends as the own one keeps its 12.x address, which the PC has no route to:
+it needs a line in the list.
+
+The radio changes the addresses, the checksums and the packet inside an ICMP
+error. The other station sees 12.x and may have another setting.
+
+**44.x** is public address space, given to licensed amateurs one by one, also
+on ISM bands: the radio takes any address and asks for nothing.
+
+## By radio
+
+The same services for other stations, over DMR and M17 data, at 12.N of the
+radio's own ID. **All off by default. `net_air` is the consent that the radio
+transmits by itself**, also with nobody near it.
+
+| By radio > ... | Setting | Meaning |
+|---|---|---|
+| Answer | `net_air` | the services of `net_services` answer by radio too |
+| Changes | `net_air_change` | forms are taken by radio; needs `net_change` too |
+| Host link | `net_air_hostlink` | UDP port 4007; needs the password |
+| Refusals | `net_air_errors` | also say that a port is closed |
+| Contacts only | `net_air_contacts` | answer only private contacts |
+| Longest answer | `net_air_time` | 5 s to 3 min, default 10 s |
+| Share of time | `net_air_share` | 1 to 50 % of five minutes, default 10 % |
+
+It needs no screen. It starts and ends with the settings and the mode: a DMR
+or M17 channel, a DMR ID, no receive-only channel, TX not disabled. While USB
+Network is on, the ID belongs to the PC and the radio is silent. Another
+channel or mode ends all connections.
+
+**What is answered.** Packets to the own ID, from a single radio whose ID is
+the one in the source address, whole and with right checksums. Never a
+talkgroup, the all call, a broadcast or a fragment. The radio never opens a
+connection. The switches of the pages and the password count as on USB.
+chargen is not there by radio, and neither is a retransmitted SYN answered
+twice.
+
+**How it is sent.** By `dmrNet_takeTx()`, the way of the ping tool, with all
+its gates: a quiet channel in two looks, the frequency on which it was asked,
+RX only, TX disabled, the PIN lock, standby (`reply` is set, so "Answers"
+lets it through). A transmission that is over the longest answer is cut. When
+the share of time is used up nothing more is sent, also no answer to a ping
+(`dmr_ping_reply`), until the five minutes have moved on.
+
+**Timers.** Retransmission after 10 s at first, then by RFC 6298 between 4
+and 60 s, 5 minutes of silence end a connection, 2 minutes for a request. One
+segment is on its way at a time. The time in which the radio itself sends or
+waits for the channel does not count.
+
+**Load time.** At 200 bytes a second and with the turns of both stations a
+page takes about 8 s and 1 s more for each 120 bytes. Pages are kept short: 8
+rows and a link to more, no style.
+
+| Request, simulated channel, Linux at the other end | Bytes | 5 % lost |
+|---|---|---|
+| `ping` | 84 | 2.2 s |
+| `/radio/status.json` | 324 | 9 s |
+| `/radio/` | 1 018 | 19 s |
+| the same with a login, two requests | 1 018 | 27 s |
+| `/radio/channels` with a login | 744 | 40 s, with a segment lost |
+| `rtxctl.py -p udp:12.x.y.z status` | | 7 s |
+
+On a clean channel the status page takes 14 s, 6 s of them sent by the radio:
+with 10 % of the time it gives 5 pages in five minutes.
+
+**Host link.** `netGuard_air()`: reading only (status, memory, log, trace,
+codeplug, files but the closed ones), and with both settings for changes what
+the web page may change. Never a command that transmits or presses a key, a
+script, a file or flash written, the bootloader. No events and no KISS:
+nothing is sent that was not asked for. Without the password it is silent.
+One command at a time; an answer that is lost is asked for again.
+
+**What it does not protect from.** Everybody hears the transmissions. A
+recorded login lets anyone guess the password at home, at any speed: take a
+random one of 12 characters or more. What the radio answers is not encrypted.
+A DMR ID is easily forged, so "Contacts only" saves time on the air and is no
+protection, and somebody with another's ID can make the radio use up its
+share of time.
 
 ## Limits
 
@@ -234,33 +335,43 @@ RFC 9293 with the host requirements of RFC 1122, passive open only.
 | `core/net_board.h` | message board |
 | `core/script_page.h` | page scripts |
 | `core/net_guard.h`, `net_action.h` | the gate for paths, commands and settings |
+| `core/net_air.h` | the services by radio: packets, limits, start and end |
+| `core/net_hostlink.h` | the host link over UDP, for the cable or the radio |
+| `core/net_address.h` | addresses at the cable |
 | `core/net_auth.h`, `sha256.h` | session of the host link, limit of guesses |
 
 ## Threads and memory
 
 The USB network thread runs TCP and the UDP services. The host link thread
 runs the web pages, as it does the scripts: files, commands and their stack
-are its business already. Nothing is allocated unless USB Network is shown and
-`net_services` is on.
+are its business already. By radio it runs TCP too, and the rtx thread only
+puts a packet into memory or takes one out. Nothing is allocated unless
+`net_services` is on and USB Network is shown, or `net_air` is on in a mode
+that carries data. If there is too little memory, less than 12 KB free by
+radio, the services stay off and the mode works on.
 
-On `openrtx_mduv3x0p`, against the branch this one started from:
+On `openrtx_mduv3x0p`, against the branch this one started from (710 824
+bytes of flash, 3 344 of data):
 
 | Memory | Bytes | When |
 |---|---|---|
-| Flash | 27 088 | always (708 860 before, 735 900 + 48 of data now) |
-| Static RAM | 104 | always |
-| Heap, TCP | 1 548 | services on |
-| Heap, HTTP | 824 | services on, 236 of them for each connection |
-| Heap, chargen | 12 | services on |
-| Heap, session of the host link | 100 | USB Network on |
+| Flash | 27 080 for the cable, 8 888 more by radio, for the addresses and their menus | always |
+| Static RAM | 104, and 160 more | always |
+| Heap, TCP | 1 612 | services on |
+| Heap, HTTP | 832 | services on |
+| Heap, chargen | 12 | services on at the cable |
+| Heap, by radio | 1 592 | `net_air` on in a data mode |
+| Heap, host link | 3 372 | USB Network on, or by radio with its setting |
+| Heap, list of stations | 256 | with `/config/hosts.txt`, while USB Network is on and after |
 | Heap, page script | about 2 000, for its compiler up to 4 300 more for a moment | while it runs |
 
-Together 2 384 bytes for the services, besides the 11 KB of USB Network
-itself. The RT-4D did not grow.
+So the services by radio take 4 036 bytes, with the host link 7 408; at the
+cable 2 456 besides the 11 KB of USB Network itself. The RT-4D did not grow.
 
 Stack, `scripts/stack_depth.py`: the host link thread at most 3 452 of 4 096
 bytes, on a path (sending a recording) the gate refuses; the USB network
-thread at most 1 132 of 2 048.
+thread at most 1 132 of 2 048. By radio the host link thread needs no more than
+that, and the rtx thread 292 bytes to take a packet.
 
 ## Tests
 
@@ -271,9 +382,15 @@ logs in to a radio of its own.
 
 `scripts/net_services_check.py` runs the same code on a TAP device in a
 network namespace of its own and tries it with ping, sockets, curl and
-rtxctl.py, also with 10 % of the packets lost. No root and no radio.
+rtxctl.py, also with 10 % of the packets lost. `--air` puts a channel of 200
+bytes a second between them that loses 5 %, `--private` and `--own` use the
+other addresses. No root and no radio.
 
-**Not tested**: the radio itself, browsers, Windows and macOS.
+By radio: `net_air.cpp` with a simulated half duplex channel, up to 25 % loss,
+and every gate; `net_address.cpp`; `dmr_opmode.cpp` checks that the DMR mode
+keys the transmitter for an answer, also in standby, and not with TX off.
+
+**Not tested**: the radio itself, the air, browsers, Windows and macOS.
 
 ## Isolation
 
@@ -283,10 +400,9 @@ Linux for the tests; needs `CONFIG_FLASH_FS`, `CONFIG_SCRIPT` and
 
 ## Later
 
-- **Over the air.** Packets of other radios go to the PC and never reach the
-  services, whatever the settings. Answering them transmits: that needs
-  settings of its own, off by default, a limit of the time on the air, and
-  timers for a slow half duplex link.
+- **Routing by radio.** On the air a packet has the addresses 12.ID, so only
+  stations of the list can be reached with own addresses, not a network
+  behind one of them.
 - **Clients on the radio**: a text browser, telnet, raw TCP and UDP, IRC, and
   more servers. TCP needs an active open (SYN-SENT) for it and a buffer that
   sends and receives at once; the connection table, the timers and the

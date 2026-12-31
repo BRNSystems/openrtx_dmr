@@ -47,7 +47,7 @@ The microphone in these modes was not tried.
 | M17 | microphone, reflectors and hotspots, BERT, fast speeds |
 | Data | SSTV in both directions, Hell, OOK remotes, KISS transmit, digipeater, APRS from real stations |
 | Between radios | file transfer, mesh, radio games |
-| Network | IP over DMR and M17, ping, confirmed data; USB Network on Windows and macOS; web page and test services; password |
+| Network | IP over DMR and M17, ping, confirmed data; USB Network on Windows and macOS; web page and test services, also by radio; password; other addresses than 12.x |
 | Recorder | sending a recording, recording your own FM |
 | GPS | waypoints, trip, signal log, nearest repeaters outdoors |
 | Scope | Auto listen with real signals |

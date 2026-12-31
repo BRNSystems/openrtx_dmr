@@ -309,6 +309,12 @@ passwords and the raw NVM stay with the serial port.
 The page also has a web server for http://12.255.255.1/ and small test
 services, off by default: [docs/specs/net-services.md](docs/specs/net-services.md).
 
+By radio, if the other radio allows it (USB Network > By radio > Host link):
+`rtxctl.py -p udp:12.35.55.254 status`, through a radio with a PC on USB
+Network. It reads, and may set the channel; it never transmits, writes files
+or flash, and has no events. With other addresses (USB Network > Addresses)
+the own radio is `-p udp:10.184.255.1`.
+
 **Raw bursts**, for experiments with other formats: a data header, then rate
 1/2 blocks, 12 bytes each, sent as given:
 

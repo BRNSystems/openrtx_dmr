@@ -24,6 +24,8 @@ ICMP echo (RFC 792) to another station in a DMR or M17 channel.
   time shown runs from the start of the transmission to the answer. After
   10 s it counts as lost; an answer later than that is ignored. The next ping
   follows 1 s after the result.
+- An ICMP error about the ping ends its wait: "unreachable" or "time exceeded"
+  instead of a time.
 - Refused with a reason outside a DMR or M17 channel, without a DMR ID, on a
   channel for receiving only and with TX disabled. If that changes on the way, the
   series ends.
@@ -49,5 +51,5 @@ and the answers, `core/inet.h` the Internet checksum, now shared with
 
 `tests/unit/dmr_net.cpp`: a packet equal to one computed by a separate
 program, every size, damage, lost, late and repeated answers, a busy channel,
-TX off. `tests/unit/dmr_opmode.cpp`: through the DMR mode. **Not tested on the
+TX off, errors of the way. `tests/unit/dmr_opmode.cpp`: through the DMR mode. **Not tested on the
 air**; whether other makes of radios answer a ping is unknown.

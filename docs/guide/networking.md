@@ -32,6 +32,30 @@ To calculate it: ID / 65536 is the first number, the rest / 256 the second, what
 is left the third. While the radio is connected, real internet addresses that
 start with 12 cannot be reached from that PC.
 
+### Other addresses
+
+12.x are real addresses on the internet. The PC on the cable can have others:
+**USB Network > Addresses**.
+
+- **10.184**: private. The PC is 10.184.x.y, x and y the last two numbers of its
+  12.x address, and the radio is 10.184.255.1. Only 10.184.x.y goes to the radio,
+  the rest of 10.x stays with your home network. It works by itself with stations
+  whose DMR ID starts like yours (the same country) and with those heard lately.
+- **Own**: the address you type in **Own IP**, as `44.1.2.3/24` (`*` is the
+  dot, `#` the slash). The radio is the last address of that network, here
+  44.1.2.254. Any address is taken. Addresses that start with 44 are given to
+  licensed amateurs one by one, and an ISM band does not change that.
+
+Stations with other addresses go into the file `/config/hosts.txt`, one in a
+line, at most 32:
+
+```
+44.1.2.4 2308094   # my second radio
+```
+
+On the air it stays 12.x, so the other end needs no change. The settings count
+from the next start of USB Network.
+
 In M17 the DMR ID is used too. A callsign cannot be made into an address.
 
 ## USB Network
@@ -69,8 +93,7 @@ scripts/rtxctl.py --port udp status
 It needs the **network password**: set it in **USB Network > Password** on the
 radio. `rtxctl.py` asks for it, or takes it from `OPENRTX_PASSWORD` or from the
 file named in `OPENRTX_PASSWORD_FILE`. Without a password on the radio only
-`ping` works this way. The radio takes such commands only from the USB cable,
-never from the air. They are proven, not encrypted: a computer between the PC and
+`ping` works this way. They are proven, not encrypted: a computer between the PC and
 the radio could read them. The serial port asks for no password.
 
 The settings files, which hold the password as text, and the raw flash cannot be
@@ -110,6 +133,38 @@ Test services: `nc 12.255.255.1 13` (time), `nc 12.255.255.1 7` (echo),
 It was tested against Linux in a simulated network, **not yet on a radio**, nor
 with Windows or macOS.
 
+### By radio
+
+Other stations can open the same page over DMR or M17, if you allow it in **USB
+Network > By radio**. No screen has to stay open for it.
+
+**With *Answer* on, your radio transmits by itself**, whenever somebody asks its
+DMR ID, also when you are not there. Switch it on only where that is allowed, and
+with an antenna connected.
+
+| Entry | Meaning |
+|---|---|
+| Answer | the services answer by radio |
+| Changes | forms work by radio too; *Page may change* has to be on as well |
+| Host link | `rtxctl.py` by radio, to read and, with *Changes*, to set the channel. Needs the password |
+| Refusals | also answer that something is closed |
+| Contacts only | only for DMR IDs in the contacts. An ID is easily forged |
+| Longest answer, Share of time | 10 s and 10 % of the time as delivered |
+
+At the other end: a radio with a PC in USB Network, **USB net TX** on, the same
+channel. There open `http://12.x.x.x/` with the address of your ID. The first page
+takes about 15 to 20 s, a long list a minute. `rtxctl.py -p udp:12.x.x.x status`
+takes about 10 s.
+
+- While USB Network is open on your radio, the PC has the ID and the radio does
+  not answer by radio.
+- Everybody can hear it, also the pages. Your password is not sent, but who
+  records a login can try passwords at home. Take a random one of 12 characters
+  or more.
+- After the share of time is used up the radio is silent for some minutes.
+
+This was tested in a simulation only, **never on the air**.
+
 ## What reaches what
 
 "Control" is the full set of commands of `rtxctl.py`: settings, files, codeplug,
@@ -120,21 +175,23 @@ keys, screenshots, PTT, scripts.
 | USB serial port | yes | yes | send, read | through `rtxctl.py tun` |
 | UDP over USB Network | yes | yes | send, read | the PC is on the network itself |
 | USB Files (MTP) | no | yes | no | no |
-| DMR channel | **no** | [file transfer](messages.md#files-between-two-radios) only | DMR texts, not over IP | yes |
-| M17 channel, modified radios | **no** | file transfer only | M17 texts, not over IP | yes |
+| DMR channel | **no**, but see [By radio](#by-radio) | [file transfer](messages.md#files-between-two-radios) only | DMR texts, not over IP | yes |
+| M17 channel, modified radios | **no**, as DMR | file transfer only | M17 texts, not over IP | yes |
 | APRS, RTTY, POCSAG, mesh | **no** | no | yes | no |
 | KISS | no | no | APRS frames | no |
 | Script on the radio | [allowed commands](scripts.md#commands) only | send one by file transfer | send, react | no |
 
-So **nobody can control your radio over the air**. What others can make the radio
+So as delivered **nobody can control your radio over the air**. What others can make the radio
 do is limited to this, each with its own setting that is off as delivered:
 
 - answer a ping, a data packet, a radio check or a call alert,
 - receive a file into `/inbox`,
+- show its web page, and with your password change the channel or a setting,
 - relay an APRS or mesh packet,
 - trigger one of your scripts with a message, if you wrote it to do so.
 
-None of these modes proves who the sender is, and nothing is encrypted.
+None of these modes proves who the sender is, only the network password does.
+Nothing is encrypted.
 
 ## Ping and Packets heard
 
