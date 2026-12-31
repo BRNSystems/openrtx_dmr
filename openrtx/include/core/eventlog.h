@@ -48,7 +48,7 @@ struct eventRecord {
     uint8_t kind;       ///< enum eventKind.
     uint8_t mode;       ///< enum opmode.
     int8_t level;       ///< RX: strongest RSSI, dBm.
-    uint8_t info;       ///< TX: 50 mW units; RX DMR: colour code; transport.
+    uint8_t info;       ///< TX: 50 mW units; RX: average level; transport.
     char src[EVENTLOG_PARTY_LEN]; ///< Source, NUL padded.
     char dst[EVENTLOG_PARTY_LEN]; ///< Destination, NUL padded.
 } __attribute__((packed));

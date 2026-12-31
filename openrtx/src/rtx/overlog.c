@@ -11,6 +11,12 @@
 #define DURATION_MS 100  ///< Length unit of a record.
 #define DURATION_MAX 0xFFFFU
 
+/// DMR: bits of the info byte with the average, 0 none, 1 + steps below.
+#define AVERAGE_SHIFT 4
+#define AVERAGE_MASK 0x70
+#define AVERAGE_STEP_DB 2
+#define AVERAGE_STEPS 6
+
 enum overState {
     OVER_IDLE = 0,
     OVER_TX,
@@ -80,6 +86,8 @@ static void begin(struct overLog *ol, const uint8_t state,
     ol->rec.mode = status->opMode;
     ol->start = now;
     ol->heard = now;
+    ol->levels = 0;
+    ol->levelSum = 0;
     ol->state = state;
 }
 
@@ -115,6 +123,8 @@ static void followRx(struct overLog *ol, const rtxStatus_t *status,
 {
     if (rssi > ol->rec.level)
         ol->rec.level = (rssi > INT8_MAX) ? INT8_MAX : (int8_t)rssi;
+    ol->levelSum += rssi;
+    ol->levels++;
 
     if ((status->opMode == OPMODE_M17) && status->lsfOk) {
         setParty(ol->rec.src, status->M17_src, sizeof(status->M17_src));
@@ -136,6 +146,29 @@ static void followRx(struct overLog *ol, const rtxStatus_t *status,
 #endif
 }
 
+static bool isDmr(const struct eventRecord *rec)
+{
+    return (rec->mode == OPMODE_DMR) || (rec->mode == OPMODE_DMR2);
+}
+
+/*
+ * Put the average level into a record: in DMR as steps below the strongest,
+ * beside the colour code, else in dBm.
+ */
+static void setAverage(struct eventRecord *rec, const int8_t dbm)
+{
+    if (isDmr(rec) == false) {
+        rec->info = (uint8_t)dbm;
+        return;
+    }
+
+    int below = (rec->level - dbm + (AVERAGE_STEP_DB / 2)) / AVERAGE_STEP_DB;
+    if (below > AVERAGE_STEPS)
+        below = AVERAGE_STEPS;
+
+    rec->info = (rec->info & ~AVERAGE_MASK) | ((below + 1) << AVERAGE_SHIFT);
+}
+
 /*
  * End the over: true if it was long enough to be recorded.
  */
@@ -149,6 +182,11 @@ static bool finish(struct overLog *ol, const long long end,
         return false;
 
     ol->rec.duration = duration(length);
+    if (ol->levels != 0) {
+        const int32_t average = ol->levelSum / (int32_t)ol->levels;
+        setAverage(&ol->rec,
+                   (average < INT8_MIN) ? INT8_MIN : (int8_t)average);
+    }
     *done = ol->rec;
     return true;
 }
@@ -229,4 +267,16 @@ bool overlog_update(struct overLog *ol, const rtxStatus_t *status,
         return message(ol, status, time, done);
 
     return false;
+}
+
+int8_t overlog_average(const struct eventRecord *rec)
+{
+    if (rec->kind != EVENT_RX)
+        return 0;
+    if (isDmr(rec) == false)
+        return (int8_t)rec->info;
+
+    const uint8_t steps = (rec->info & AVERAGE_MASK) >> AVERAGE_SHIFT;
+
+    return (steps == 0) ? 0 : rec->level - ((steps - 1) * AVERAGE_STEP_DB);
 }
