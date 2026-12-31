@@ -26,6 +26,7 @@ control from a PC.
 | [Recorder and voice prompts](recorder.md) | recording, playing, sending, spoken menus |
 | [Files on the radio](files.md) | folders, USB Files, settings.ini, CSV codeplug |
 | [Scripts on the radio](scripts.md) | automation, with worked examples |
+| [The demo](demo.md) | scripts, web pages and samples in one command, a five minute tour |
 | [Standby and event log](standby-and-log.md) | staying on with the knob off, Last heard |
 | [Networking](networking.md) | USB Network, web pages, terminal, IRC, IP over DMR and M17, KISS, what reaches what |
 | [rtxctl.py](rtxctl.md) | the PC tool, by task |
