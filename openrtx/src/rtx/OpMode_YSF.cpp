@@ -9,12 +9,25 @@
 #include "interfaces/radio.h"
 #include "core/ambe.h"
 #include "core/dmr_codec.h"
+#include "core/hostlink.h"
 #include "core/state.h"
 #include "rtx/OpMode_YSF.hpp"
 #include <cstring>
 #include <new>
 
 using namespace YSF;
+/*
+ * The PTT of live speech: the key, or the PC's over the host link.
+ */
+static bool livePtt()
+{
+#ifdef CONFIG_HOSTLINK
+    return platform_getPttStatus() || hostlink_ptt();
+#else
+    return platform_getPttStatus();
+#endif
+}
+
 
 /*
  * Wait for the vocoder: a poll every 5 ms, up to four frames of 100 ms.
@@ -182,7 +195,7 @@ void OpMode_YSF::offState(rtxStatus_t *const status)
         return;
     }
 
-    if (platform_getPttStatus() && (rtx_txDisabled(status) == false)
+    if (livePtt() && (rtx_txDisabled(status) == false)
         && codecOk) {
         startTx = true;
         status->opStatus = TX;
@@ -232,7 +245,7 @@ void OpMode_YSF::rxState(rtxStatus_t *const status)
         && (dmrCodec_queued() == 0))
         endCall(status);
 
-    if (platform_getPttStatus() && (rtx_txDisabled(status) == false)) {
+    if (livePtt() && (rtx_txDisabled(status) == false)) {
         chain->demodulator.stopBasebandSampling();
         endCall(status);
         status->opStatus = OFF;
@@ -249,7 +262,7 @@ void OpMode_YSF::txState(rtxStatus_t *const status)
         return;
     }
 
-    bool last = (platform_getPttStatus() == false) || (popVoice() == false);
+    bool last = (livePtt() == false) || (popVoice() == false);
     if (last == false) {
         chain->encoder.encodeVoice(frame, voice);
         chain->modulator.sendFrame(frame);

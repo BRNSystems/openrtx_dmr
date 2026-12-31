@@ -68,15 +68,27 @@ static uint32_t netOwnId()
 #endif
 
 /*
+ * The PTT of live speech: the key, or the PC's over the host link.
+ */
+static bool livePtt()
+{
+#ifdef CONFIG_HOSTLINK
+    return platform_getPttStatus() || hostlink_ptt();
+#else
+    return platform_getPttStatus();
+#endif
+}
+
+/*
  * The PTT of a voice stream: the key, or a recording sent
  * (core/recorder.h), which transmits like a held key.
  */
 static bool voicePtt()
 {
 #ifdef CONFIG_VOICE_RECORDER
-    return platform_getPttStatus() || recorder_sending();
+    return livePtt() || recorder_sending();
 #else
-    return platform_getPttStatus();
+    return livePtt();
 #endif
 }
 
@@ -744,7 +756,7 @@ void OpMode_M17::txState(rtxStatus_t *const status)
         encoder.encodeLsf(lsf, m17Frame);
 
         // A recording sent needs neither the microphone nor the encoder
-        txFromFile = voicePtt() && !platform_getPttStatus();
+        txFromFile = voicePtt() && !livePtt();
         if(!txFromFile)
         {
             txAudioPath = audioPath_request(SOURCE_MIC, SINK_MCU, PRIO_TX);
@@ -769,7 +781,7 @@ void OpMode_M17::txState(rtxStatus_t *const status)
         // Wait until there are 16 bytes of compressed speech, then send them
         codec_popFrame(dataFrame.data(),     true);
         codec_popFrame(dataFrame.data() + 8, true);
-        lastFrame = !platform_getPttStatus();
+        lastFrame = !livePtt();
         recordFrames(dataFrame.data(), state.settings.callsign, REC_FLAG_TX);
     }
 
@@ -1658,7 +1670,7 @@ void OpMode_M17::bertTxState(rtxStatus_t *const status)
     encoder.encodeBertFrame(bits, m17Frame);
     modulator.sendFrame(m17Frame);
 
-    if(platform_getPttStatus() && (rtx_txDisabled(status) == false))
+    if(livePtt() && (rtx_txDisabled(status) == false))
         return;
 
     encoder.encodeEotFrame(m17Frame);
