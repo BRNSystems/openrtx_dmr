@@ -13,9 +13,12 @@
 
 #include "OpMode.hpp"
 #include "core/BasebandIn.hpp"
+#include "core/BasebandOut.hpp"
 #include "protocols/DSTAR/Demodulator.hpp"
+#include "protocols/DSTAR/FrameEncoder.hpp"
 #include "protocols/DSTAR/Header.hpp"
 #include "protocols/DSTAR/PositionReader.hpp"
+#include "protocols/DSTAR/Shaper.hpp"
 #include "protocols/DSTAR/SlowDataDecoder.hpp"
 #include "rtx/ModemVoice.hpp"
 #include <memory>
@@ -87,7 +90,16 @@ private:
     };
 
     /**
-     * Stopped: start receiving.
+     * Transmitter, on the heap while transmitting.
+     */
+    struct Transmitter {
+        BasebandOut baseband;        ///< Samples to the FM modulator.
+        DSTAR::Shaper shaper;        ///< Bits to samples.
+        DSTAR::FrameEncoder encoder; ///< Voice to frames.
+    };
+
+    /**
+     * Stopped: start receiving, or transmitting on PTT.
      */
     void offState(rtxStatus_t *const status);
 
@@ -95,6 +107,37 @@ private:
      * Receiving: demodulate, decode and play the voice.
      */
     void rxState(rtxStatus_t *const status);
+
+    /**
+     * Transmitting: a frame per update, until PTT is released.
+     */
+    void txState(rtxStatus_t *const status);
+
+    /**
+     * Start a transmission: vocoder, bit synchronisation and header.
+     *
+     * @return false without memory, vocoder or baseband path.
+     */
+    bool startTransmission(const rtxStatus_t *const status);
+
+    /**
+     * End a transmission.
+     *
+     * @param finish: send the end of the call first.
+     */
+    void stopTransmission(const bool finish);
+
+    /**
+     * Send a bit, or the carrier alone.
+     *
+     * @param level: 1 for a one, -1 for a zero, 0 for the carrier.
+     */
+    void sendLevel(const int8_t level);
+
+    /**
+     * Send bytes, the least significant bit first.
+     */
+    void sendBytes(const uint8_t *bytes, const size_t length);
 
     /**
      * Take the header at the start of a call.
@@ -131,10 +174,16 @@ private:
      */
     void endCall(rtxStatus_t *const status);
 
-    std::unique_ptr<Receiver> receiver; ///< While receiving.
-    ModemVoice voicePath;               ///< Speaker or microphone.
-    bool callActive;                    ///< Call being received.
-    bool callEnding;                    ///< Its end came, voice plays.
+    /**
+     * Stop receiving and free the receiver.
+     */
+    void stopReceiver(rtxStatus_t *const status);
+
+    std::unique_ptr<Receiver> receiver;       ///< While receiving.
+    std::unique_ptr<Transmitter> transmitter; ///< While transmitting.
+    ModemVoice voicePath;                     ///< Speaker or microphone.
+    bool callActive;                          ///< Call being received.
+    bool callEnding;                          ///< Its end came, voice plays.
 };
 
 #endif // OPMODE_DSTAR_H
