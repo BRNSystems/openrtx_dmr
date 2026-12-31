@@ -263,8 +263,10 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     - [ ] G settings profiles on the radio, digit shortcuts, zone by position
     - [ ] H receivers (branch more-receivers, being built): marine DSC and ATIS, 406 MHz beacons, M10/M20 sondes,
           FLEX (each after a measurement with the SDR)
-    - [ ] I TX audio: microphone compressor; CTCSS phase reversal tail
-    - [ ] J lone worker timer (off by default), APRS iGate on the PC
+    - [x] I TX audio: microphone compressor; CTCSS phase reversal tail
+          (branch leftovers; the tail needs a look with the SDR)
+    - [x] J lone worker timer (off by default), APRS iGate on the PC
+          (branch leftovers)
     - [ ] K large: MMDVM hotspot over USB, single frequency DMR repeater, "ALL"
           mode, NXDN. After everything else
     - [x] R web-pages (not tried on the radio) (user, 2026-12-31): the radio's web pages with everything
@@ -298,7 +300,10 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
           script events for files, SSTV pictures and raw data; MDC1200
           emergency shown; SAME by county and with sound; rename a waypoint;
           crash report in the log; `#` help on every entry; import of factory
-          scan lists; mesh to a callsign; read-only network password
+          scan lists; mesh to a callsign; read-only network password.
+          Done in branch leftovers but two: the fixed position is branch
+          fixed-position; factory scan lists need a backup of a radio with
+          the factory codeplug (docs/specs/scan.md)
     - [ ] N finer volume steps (asked by the user: 256 knob steps make 62 gains);
           cluttered message screens
     - [ ] O file transfer: resume, several files, compression; recording of YSF
