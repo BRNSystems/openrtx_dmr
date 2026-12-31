@@ -61,7 +61,7 @@ More in [Voice modes](voice-modes.md#fm).
 | DTMF text | sends digits as tones | Messages > New Message, `rtxctl dtmf` | **On the air**: SDR read all 16 |
 | DTMF keys | digits typed while transmitting | PTT + digits, Settings > FM > DTMF keys | **Tests only** |
 | 5-tone IDs | ZVEI1, CCIR, EEA: send yours, show others | Settings > Selcall | **On the air**: sent to the SDR in CCIR, received from the pager |
-| MDC1200 IDs | send yours, show others | Settings > Selcall | **On the air**: received from the pager; sending not checked |
+| MDC1200 IDs | send yours, show others | Settings > Selcall | **On the air**: both ways, SDR and pager |
 | FleetSync IDs | show others | Settings > Selcall > Data IDs | **Tests only** |
 | Busy channel | refuses the PTT on a channel in use | Settings > FM > When busy | **On the air**: SDR as the other station |
 | VOX | transmits when you speak | Settings > FM > VOX (TX) | **Tests only** |
