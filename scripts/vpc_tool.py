@@ -68,6 +68,8 @@ TEXT_SOURCES = (
 
 # Said otherwise than written; a word with no vowel is said letter by letter
 SPOKEN = {
+    "rpt1": "R P T 1",
+    "rpt2": "R P T 2",
     "aprs": "A P R S",
     "ae": "A E",
     "apc": "A P C",
