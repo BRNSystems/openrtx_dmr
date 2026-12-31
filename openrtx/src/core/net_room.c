@@ -11,7 +11,7 @@
 
 #define HASH_START 5381U ///< Of the hash of D. J. Bernstein, times 33.
 #define HASH_FACTOR 33U
-#define CASE_BIT 0x20 ///< Between a letter and its capital.
+#define CASE_BIT 0x20    ///< Between a letter and its capital.
 
 void netRoom_init(struct netRoom *room, const uint32_t now)
 {

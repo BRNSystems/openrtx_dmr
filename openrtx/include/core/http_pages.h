@@ -33,11 +33,18 @@ extern "C" {
 struct httpPage {
     const struct httpRoute *route;
     const char *path;  ///< With httpRoute.root, the directory listed.
+    const char *query; ///< Of the request, encoded.
     const char *token; ///< For the forms.
     uint32_t cursor;   ///< For the page: 0 at first, then what it left.
     uint32_t number;   ///< As cursor.
+    uint32_t since;    ///< Tick when the request came; a row is made again
+                       ///< if it did not fit.
+    uint32_t now;      ///< Tick, ms.
+    bool air;          ///< Asked by radio: short.
     bool full;         ///< What needs the password may be shown.
     bool changes;      ///< Forms are of use.
+    bool owner;        ///< Who asks proved the password.
+    bool writes;       ///< Who asks may write in the chat and on the board.
 };
 
 /**
@@ -60,8 +67,14 @@ struct httpRoute {
     uint8_t item; ///< Shown if allowed, enum netPage; NET_PAGE_NUM: always.
     bool isPrivate; ///< Never without a password.
     bool isTable;   ///< The rows are of a table.
+    bool isList;    ///< Some rows, then a link to more; so is each table.
     bool isJson;    ///< No HTML around the rows.
+    bool isText;    ///< As isJson, but plain text.
     bool posts;     ///< It takes POST.
+    bool guests;    ///< Open as enum netWrite says, not settings_t.netChange.
+    bool ownQuery;  ///< The row function reads the query, also "n".
+    bool images;    ///< It shows pictures of the radio.
+    uint8_t script; ///< enum httpScript, not by radio.
 };
 
 /**
@@ -95,14 +108,32 @@ const struct httpRoute *httpPages_status(void);
 /**
  * Take a form.
  *
- * @param route: the page it was sent to, with httpRoute.posts.
+ * @param page: the page it was sent to, with httpRoute.posts; without path.
  * @param form: the form, encoded.
  * @param len: its length.
- * @param now: tick, ms.
  * @return 0 or a negative errno value.
  */
-int httpPages_post(const struct httpRoute *route, const char *form,
-                   const size_t len, const uint32_t now);
+int httpPages_post(const struct httpPage *page, const char *form,
+                   const size_t len);
+
+/**
+ * Count a visit of the first page, if the page about the radio is on.
+ */
+void httpPages_visit(void);
+
+/**
+ * Do what goes on between the requests. To be called in each round of the
+ * services.
+ *
+ * @param now: tick, ms.
+ */
+void httpPages_run(const uint32_t now);
+
+/**
+ * There is no network any more, or the radio is switched off: free the
+ * memory of the pages and write what waits.
+ */
+void httpPages_close(void);
 
 #ifdef __cplusplus
 }

@@ -5,6 +5,7 @@
  */
 
 #include "core/http_server.h"
+#include "core/http_script.h"
 #include "core/net_address.h"
 #include "core/fs.h"
 #include "core/net_guard.h"
@@ -91,6 +92,14 @@ static const struct httpReason *findReason(const uint16_t status)
     return &reasons[i];
 }
 
+static void makeToken(char *token, uint32_t (*random)(void))
+{
+    const unsigned long high = random();
+    const unsigned long low = random();
+
+    sniprintf(token, HTTP_TOKEN_SIZE, "%08lx%08lx", high, low);
+}
+
 void httpServer_init(struct httpServer *h, uint32_t (*random)(void),
                      const uint32_t ip, const bool air)
 {
@@ -98,9 +107,8 @@ void httpServer_init(struct httpServer *h, uint32_t (*random)(void),
     h->air = air;
     h->ip = ip;
     httpAuth_init(&h->auth, random);
-    const unsigned long high = random();
-    const unsigned long low = random();
-    sniprintf(h->token, sizeof(h->token), "%08lx%08lx", high, low);
+    makeToken(h->token, random);
+    makeToken(h->guest, random);
 }
 
 void httpServer_drop(struct httpServer *h, const size_t index)
@@ -317,23 +325,66 @@ static bool isFull(const struct httpConn *hc)
 }
 
 /*
+ * Whether who asks proved the password.
+ */
+static bool isOwner(const struct httpConn *hc)
+{
+    return hasPassword() && (hc->auth == HTTP_AUTH_OK);
+}
+
+/*
+ * Who may write in the chat and on the board on this network, enum netWrite.
+ */
+static uint8_t writeLevel(const struct httpServer *h)
+{
+    return h->air ? state.settings.netAirWrite : state.settings.netWrite;
+}
+
+/*
+ * Whether a form has the token of the pages of who sent it.
+ */
+static bool tokenOk(const struct httpServer *h, const struct httpConn *hc,
+                    const char *form)
+{
+    const char *right = isOwner(hc) ? h->token : h->guest;
+    char token[HTTP_TOKEN_SIZE];
+
+    return (http_formValue(form, hc->bodyLen, "t", token, sizeof(token))
+            == (HTTP_TOKEN_SIZE - 1))
+        && sha256_same(token, right, HTTP_TOKEN_SIZE - 1);
+}
+
+/*
  * Whether forms of this request are taken: 0 or the status that says no.
  */
 static uint16_t checkForm(const struct httpServer *h, const struct httpConn *hc,
                           const char *form)
 {
-    char token[HTTP_TOKEN_SIZE];
-
     if ((hasPassword() == false) || (changesOn(h) == false) || hc->originBad)
         return 403;
-    if (hc->auth != HTTP_AUTH_OK)
+    if (isOwner(hc) == false)
         return 401;
-    if ((http_formValue(form, hc->bodyLen, "t", token, sizeof(token))
-         != (HTTP_TOKEN_SIZE - 1))
-        || (sha256_same(token, h->token, HTTP_TOKEN_SIZE - 1) == false))
-        return 403;
 
-    return 0;
+    return tokenOk(h, hc, form) ? 0 : 403;
+}
+
+/*
+ * The same for the chat and the board, where guests may write if the
+ * setting says so.
+ */
+static uint16_t checkGuest(const struct httpServer *h,
+                           const struct httpConn *hc, const char *form)
+{
+    const uint8_t level = writeLevel(h);
+
+    if ((level == NET_WRITE_OFF) || hc->originBad)
+        return 403;
+    if ((level == NET_WRITE_PASSWORD) && (hasPassword() == false))
+        return 403;
+    if ((level == NET_WRITE_PASSWORD) && (isOwner(hc) == false))
+        return 401;
+
+    return tokenOk(h, hc, form) ? 0 : 403;
 }
 
 static uint16_t errorStatus(const int error)
@@ -425,7 +476,34 @@ static uint16_t decideFile(struct httpConn *hc)
  */
 static bool mayChange(const struct httpServer *h, const struct httpConn *hc)
 {
-    return hasPassword() && (hc->auth == HTTP_AUTH_OK) && changesOn(h);
+    return isOwner(hc) && changesOn(h);
+}
+
+/*
+ * What the rows of a page need to know, but for its path.
+ */
+static struct httpPage describe(const struct httpServer *h,
+                                const struct httpConn *hc, const uint32_t now)
+{
+    const uint8_t level = writeLevel(h);
+    const bool owner = isOwner(hc);
+
+    return (struct httpPage){
+        .route = hc->route,
+        .path = "",
+        .query = hc->target + hc->query,
+        .token = owner ? h->token : h->guest,
+        .cursor = hc->cursor,
+        .number = hc->number,
+        .since = hc->since,
+        .now = now,
+        .air = h->air,
+        .full = isFull(hc),
+        .changes = mayChange(h, hc),
+        .owner = owner,
+        .writes = (level == NET_WRITE_EVERYONE)
+               || ((level == NET_WRITE_PASSWORD) && owner),
+    };
 }
 
 /*
@@ -509,6 +587,19 @@ static uint16_t decideOwn(struct httpConn *hc)
     return status;
 }
 
+/*
+ * Whether the query has NAME=1.
+ */
+static bool isSet(const struct httpConn *hc, const char *name)
+{
+    const char *query = hc->target + hc->query;
+    char value[2];
+
+    return (http_formValue(query, strlen(query), name, value, sizeof(value))
+            == 1)
+        && (value[0] == '1');
+}
+
 static uint16_t decideRoute(struct httpServer *h, struct httpConn *hc,
                             const char *form, const uint32_t now)
 {
@@ -518,16 +609,22 @@ static uint16_t decideRoute(struct httpServer *h, struct httpConn *hc,
         return 404;
     if (route->isPrivate && (hasPassword() == false))
         return 403;
-    if ((route->item != NET_PAGE_NUM) && (isFull(hc) == false))
+    const bool isOpen = (route->item == NET_PAGE_NUM)
+                     || (route->guests
+                         && (writeLevel(h) == NET_WRITE_EVERYONE));
+    // Who has a password can be asked for it also where guests are let in
+    if ((!isOpen || isSet(hc, "l")) && (isFull(hc) == false))
         return 401;
 
     if (hc->method == HTTP_POST) {
         if (route->posts == false)
             return 405;
-        const uint16_t refused = checkForm(h, hc, form);
+        const uint16_t refused = route->guests ? checkGuest(h, hc, form) :
+                                                 checkForm(h, hc, form);
         if (refused != 0)
             return refused;
-        const int ret = httpPages_post(route, form, hc->bodyLen, now);
+        const struct httpPage page = describe(h, hc, now);
+        const int ret = httpPages_post(&page, form, hc->bodyLen);
         if (ret < 0)
             return errorStatus(ret);
         hc->content = CONTENT_REDIRECT;
@@ -558,6 +655,15 @@ static bool decodeTarget(struct httpConn *hc)
     return true;
 }
 
+/*
+ * Whether it is the page people come to: the status, or the user's own one.
+ */
+static bool isFirstPage(const struct httpConn *hc)
+{
+    return (hc->route == httpPages_status())
+        || (strcmp(hc->target, "/" INDEX_FILE) == 0);
+}
+
 static void decide(struct httpServer *h, struct httpConn *hc, const char *form,
                    const uint32_t now)
 {
@@ -573,6 +679,7 @@ static void decide(struct httpServer *h, struct httpConn *hc, const char *form,
     const char *query = hc->target + hc->query;
     http_formValue(query, strlen(query), "n", number, sizeof(number));
     hc->first = strtoul(number, NULL, DECIMAL);
+    hc->rowsOnly = isSet(hc, "f");
 
     if (hc->hostOk == 0) {
         hc->status = 421;
@@ -611,11 +718,25 @@ static void decide(struct httpServer *h, struct httpConn *hc, const char *form,
     }
     if ((hc->status >= 400) && (hc->content != CONTENT_FAILED))
         hc->content = CONTENT_NOTE;
+
+    if ((hc->route != NULL) && hc->route->ownQuery)
+        hc->first = 0;
+    if ((hc->status == 200) && (hc->method == HTTP_GET) && !hc->rowsOnly
+        && isFirstPage(hc))
+        httpPages_visit();
 }
 
 /*
  * Answering
  */
+
+/*
+ * By radio the pages have no scripts: they would ask on and on.
+ */
+static bool hasScript(const struct httpServer *h, const struct httpRoute *route)
+{
+    return (h->air == false) && (route->script != HTTP_SCRIPT_NONE);
+}
 
 static const char *contentType(const struct httpConn *hc)
 {
@@ -631,10 +752,12 @@ static const char *contentType(const struct httpConn *hc)
         { ".wav", "audio/wav" },
     };
 
+    if ((hc->content == CONTENT_PAGE) && hc->route->isJson)
+        return "application/json";
+    if ((hc->content == CONTENT_PAGE) && hc->route->isText)
+        return "text/plain; charset=utf-8";
     if (hc->content != CONTENT_FILE)
-        return ((hc->content == CONTENT_PAGE) && hc->route->isJson) ?
-                   "application/json" :
-                   types[0][1];
+        return types[0][1];
 
     const char *type = strrchr(hc->target, '.');
     for (size_t i = 0; (type != NULL) && (i < ARRAY_SIZE(types)); i++) {
@@ -657,12 +780,43 @@ static void putChallenge(struct httpServer *h, const struct httpConn *hc,
                 nonce, (hc->auth == HTTP_AUTH_STALE) ? ", stale=true" : "");
 }
 
+static bool isPlain(const char *text)
+{
+    while ((*text > ' ') && (*text <= '~'))
+        text++;
+
+    return *text == '\0';
+}
+
+/*
+ * What the browser may do with an answer of the radio: also where a script
+ * writes a value in a wrong place no code runs.
+ */
+static void putPolicy(const struct httpServer *h, const struct httpConn *hc,
+                      struct httpText *t)
+{
+    const bool isPage = (hc->content == CONTENT_PAGE);
+
+    http_printf(t, "Content-Security-Policy: default-src %s; ",
+                (hc->content == CONTENT_SCRIPT) ? "'self'" : "'none'");
+    // The same for pages without a style, in fewer bytes
+    if (h->air == false)
+        http_put(t, "style-src 'self' 'unsafe-inline'; base-uri 'none'; ");
+    if (isPage && hasScript(h, hc->route))
+        http_printf(t, "connect-src 'self'; script-src 'sha256-%s'; ",
+                    httpScript_hash(hc->route->script));
+    if (isPage && hc->route->images)
+        http_put(t, "img-src 'self'; ");
+    http_put(t, "form-action 'self'; frame-ancestors 'none'\r\n");
+}
+
 /*
  * Where to go: after a form its page again, for a directory its own name
  * with the "/".
  */
 static void putLocation(const struct httpConn *hc, struct httpText *t)
 {
+    const char *query = hc->target + hc->query;
     const bool isDir = (hc->method != HTTP_POST)
                     && (strcmp(hc->target, LOGIN_PATH) != 0);
 
@@ -673,6 +827,11 @@ static void putLocation(const struct httpConn *hc, struct httpText *t)
         http_put(t, "/");
     } else {
         http_printf(t, OWN_PATH "%s", hc->route->path);
+        // Only what cannot end the line
+        if (hc->route->ownQuery && isPlain(query)) {
+            http_put(t, "?");
+            http_put(t, query);
+        }
     }
     http_put(t, "\r\n");
 }
@@ -690,19 +849,8 @@ static void putHeader(struct httpServer *h, const struct httpConn *hc,
         http_printf(t, "Content-Length: %lu\r\n", (unsigned long)hc->size);
         if (hc->route != NULL)
             http_put(t, "Content-Disposition: attachment\r\n");
-    } else if (h->air) {
-        // The same for pages without a style, in fewer bytes
-        http_printf(t,
-                    "Content-Security-Policy: default-src %s; "
-                    "form-action 'self'; frame-ancestors 'none'\r\n",
-                    (hc->content == CONTENT_SCRIPT) ? "'self'" : "'none'");
     } else {
-        // Also where a script writes a value in a wrong place no code runs
-        http_printf(t,
-                    "Content-Security-Policy: default-src %s; "
-                    "style-src 'self' 'unsafe-inline'; form-action 'self'; "
-                    "frame-ancestors 'none'; base-uri 'none'\r\n",
-                    (hc->content == CONTENT_SCRIPT) ? "'self'" : "'none'");
+        putPolicy(h, hc, t);
     }
 
     if (hc->status == 401)
@@ -743,24 +891,31 @@ static void putFailure(const struct httpServer *h, struct httpText *t)
 static void putTop(const struct httpServer *h, const struct httpRoute *route,
                    struct httpText *t)
 {
+    // For phones too; dark if the user likes it so
+    static const char style[] =
+        "<meta name=\"viewport\" content=\"width=device-width\">"
+        "<style>:root{color-scheme:light dark}body{max-width:50em;"
+        "margin:auto;padding:.5em;font:1em sans-serif}"
+        "p{overflow-wrap:anywhere}td{padding:.2em .5em;vertical-align:top}"
+        "table{display:block;overflow-x:auto}img,svg{max-width:100%}"
+        "input,button{font-size:1em;max-width:100%}"
+        "main a{display:inline-block;padding:.4em .6em .4em 0}"
+        "#o button{width:3em;height:3em;vertical-align:top}</style>";
     const char *title = (route->title != NULL) ? route->title : "Radio";
 
-    if (route->isJson)
-        return;
     // Without the icon the browser would ask for one
     http_put(t, "<!DOCTYPE html><html lang=\"en\"><meta charset=\"utf-8\">"
                 "<link rel=\"icon\" href=\"data:,\">");
     if (h->air == false)
-        http_put(t, "<meta name=\"viewport\" content=\"width=device-width\">"
-                    "<style>body{font-family:sans-serif}td{padding:0 .5em}"
-                    "</style>");
+        http_put(t, style);
     http_printf(t, "<title>OpenRTX: %s</title>", title);
-    http_printf(t, "<a href=\"" OWN_PATH "\">OpenRTX</a><h1>%s</h1>%s", title,
-                route->isTable ? "<table>" : "");
+    http_printf(t, "<a href=\"" OWN_PATH "\">OpenRTX</a><h1>%s</h1>", title);
+    if (hasScript(h, route))
+        http_put(t, "<main>");
 }
 
 /*
- * A step of a page: 0 for its top, then its rows.
+ * A step of a page: 0 for its top, then its rows, then what is after them.
  *
  * @return true if there is another one.
  */
@@ -770,15 +925,24 @@ static bool putStep(const struct httpServer *h, const struct httpConn *hc,
     const uint32_t rows = h->air ? AIR_ROWS : HTTP_PAGE_ROWS;
     const struct httpRoute *route = hc->route;
 
+    if (hc->rowsOver) {
+        http_put(t, "</main><script>");
+        http_put(t, httpScript_source(route->script));
+        http_put(t, "</script>");
+        return false;
+    }
     if (hc->step == 0) {
-        putTop(h, route, t);
+        if (!route->isJson && !route->isText && !hc->rowsOnly)
+            putTop(h, route, t);
+        http_put(t, route->isTable ? "<table>" : "");
         return true;
     }
 
     const uint32_t index = hc->first + hc->step - 1;
     // By radio also the forms; but the first page has all of its links
-    const bool isList = route->isTable
-                     || (h->air && (route != httpPages_status()));
+    const bool isList = route->isTable || route->isList
+                     || (h->air && (route != httpPages_status())
+                         && (route->ownQuery == false));
     if (!isList || (hc->step <= rows))
         return route->row(page, index, t);
 
@@ -797,17 +961,12 @@ static bool putStep(const struct httpServer *h, const struct httpConn *hc,
  * @return true if the page is over.
  */
 static bool fillPage(const struct httpServer *h, struct httpConn *hc,
-                     struct httpText *t)
+                     const uint32_t now, struct httpText *t)
 {
     char path[FS_PATH_MAX + 1] = "";
-    struct httpPage page = {
-        .route = hc->route,
-        .path = path,
-        .token = h->token,
-        .full = isFull(hc),
-        .changes = mayChange(h, hc),
-    };
+    struct httpPage page = describe(h, hc, now);
 
+    page.path = path;
     if (hc->route->root != NULL)
         volumePath(hc, path);
 
@@ -834,8 +993,11 @@ static bool fillPage(const struct httpServer *h, struct httpConn *hc,
         hc->number = page.number;
         hc->offset = 0;
         hc->step++;
-        if (more == false)
+        if (more)
+            continue;
+        if (hc->rowsOver || hc->rowsOnly || !hasScript(h, hc->route))
             return true;
+        hc->rowsOver = 1;
     }
 }
 
@@ -895,7 +1057,7 @@ static int fill(struct httpServer *h, struct httpConn *hc, const uint32_t now,
 
     switch (hc->content) {
         case CONTENT_PAGE:
-            return fillPage(h, hc, t);
+            return fillPage(h, hc, now, t);
         case CONTENT_FILE:
             return fillFile(hc, t);
         case CONTENT_SCRIPT:

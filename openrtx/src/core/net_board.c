@@ -20,7 +20,7 @@
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 static struct netNote *waiting; ///< Not written yet, NULL for none.
 static uint8_t waitingCount;
-static uint32_t waitingSince; ///< When the first of them came.
+static uint32_t waitingSince;   ///< When the first of them came.
 static struct netBucket owner;
 static struct netBucket guests;
 
