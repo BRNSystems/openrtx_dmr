@@ -113,21 +113,27 @@ size_t httpReply_take(struct httpReply *r, uint8_t *data, const size_t len);
 void httpReply_end(struct httpReply *r);
 
 /**
+ * A request to write.
+ */
+struct httpRequest {
+    const char *url;  ///< http address of url_resolve().
+    const char *host; ///< What to call the host, NULL for its name in url.
+    const char *form; ///< The form to send with POST, NULL for GET.
+    const struct httpLogin *login;   ///< Credentials, NULL for none.
+    struct httpChallenge *challenge; ///< What they answer; counted.
+    uint32_t random[4];              ///< Of this request, nobody can guess it.
+};
+
+/**
  * Write a request.
  *
- * @param out: the request, without a NUL.
+ * @param r: the request.
+ * @param out: its text, without a NUL.
  * @param size: size of out.
- * @param url: http address of url_resolve().
- * @param form: the form to send with POST, NULL for GET.
- * @param login: credentials, NULL for none.
- * @param challenge: what they answer; counted.
- * @param random: number of this request, which nobody can guess.
  * @return its length, 0 if it does not fit.
  */
-size_t httpClient_request(char *out, const size_t size, const char *url,
-                          const char *form, const struct httpLogin *login,
-                          struct httpChallenge *challenge,
-                          const uint32_t *random);
+size_t httpClient_request(const struct httpRequest *r, char *out,
+                          const size_t size);
 
 #ifdef __cplusplus
 }

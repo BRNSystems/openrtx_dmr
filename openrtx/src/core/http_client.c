@@ -21,7 +21,7 @@
 #define DECIMAL 10
 #define HEX 16
 #define COUNT_SIZE 9 ///< Eight digits of nc.
-#define CNONCE_WORDS 4
+#define HTTP_PORT 80
 
 enum httpPart {
     PART_STATUS = 0,
@@ -281,21 +281,21 @@ static void putQuoted(struct httpText *t, const char *text)
 /*
  * The credentials, RFC 7616, 3.4.
  */
-static void putLogin(struct httpText *t, const char *method, const char *uri,
-                     const struct httpLogin *login, struct httpChallenge *c,
-                     const uint32_t *random)
+static void putLogin(struct httpText *t, const struct httpRequest *r,
+                     const char *method, const char *uri)
 {
+    struct httpChallenge *c = r->challenge;
     char user[HTTP_HASH_SIZE];
     char request[HTTP_HASH_SIZE];
     char response[HTTP_HASH_SIZE];
-    char cnonce[(CNONCE_WORDS * 8) + 1];
+    char cnonce[(2 * sizeof(r->random)) + 1];
     char count[COUNT_SIZE];
 
     c->count++;
     sniprintf(count, sizeof(count), "%08lx", (unsigned long)c->count);
-    http_hex(cnonce, (const uint8_t *)random, CNONCE_WORDS * sizeof(*random));
+    http_hex(cnonce, (const uint8_t *)r->random, sizeof(r->random));
 
-    const char *const a1[] = { login->user, c->realm, login->password };
+    const char *const a1[] = { r->login->user, c->realm, r->login->password };
     const char *const a2[] = { method, uri };
     const char *const all[] = { user, c->nonce, count, cnonce, "auth", request };
     http_hash(user, a1, ARRAY_SIZE(a1));
@@ -303,7 +303,7 @@ static void putLogin(struct httpText *t, const char *method, const char *uri,
     http_hash(response, all, ARRAY_SIZE(all));
 
     http_put(t, "Authorization: Digest username=\"");
-    putQuoted(t, login->user);
+    putQuoted(t, r->login->user);
     http_printf(t, "\", realm=\"%s\", ", c->realm);
     http_printf(t, "nonce=\"%s\", uri=\"%s\", response=\"%s\", ", c->nonce, uri,
                 response);
@@ -314,36 +314,34 @@ static void putLogin(struct httpText *t, const char *method, const char *uri,
     http_put(t, "\r\n");
 }
 
-size_t httpClient_request(char *out, const size_t size, const char *url,
-                          const char *form, const struct httpLogin *login,
-                          struct httpChallenge *challenge,
-                          const uint32_t *random)
+size_t httpClient_request(const struct httpRequest *r, char *out,
+                          const size_t size)
 {
     struct httpText t = { .buf = out, .size = size };
     char host[URL_HOST_SIZE];
     uint16_t port;
-    const char *path = url_split(url, host, &port);
-    const char *method = (form != NULL) ? "POST" : "GET";
+    const char *path = url_split(r->url, host, &port);
+    const char *method = (r->form != NULL) ? "POST" : "GET";
 
     if (path == NULL)
         return 0;
 
     http_printf(&t, "%s %s HTTP/1.1\r\nHost: ", method, path);
-    http_put(&t, host);
-    if (port != 80)
+    http_put(&t, (r->host != NULL) ? r->host : host);
+    if (port != HTTP_PORT)
         http_printf(&t, ":%u", port);
     http_put(&t, "\r\nUser-Agent: OpenRTX\r\nAccept: text/*\r\n"
                  "Connection: close\r\n");
-    if (login != NULL)
-        putLogin(&t, method, path, login, challenge, random);
-    if (form != NULL)
+    if (r->login != NULL)
+        putLogin(&t, r, method, path);
+    if (r->form != NULL)
         http_printf(&t,
                     "Content-Type: application/x-www-form-urlencoded\r\n"
                     "Content-Length: %u\r\n",
-                    (unsigned int)strlen(form));
+                    (unsigned int)strlen(r->form));
     http_put(&t, "\r\n");
-    if (form != NULL)
-        http_put(&t, form);
+    if (r->form != NULL)
+        http_put(&t, r->form);
 
     return t.full ? 0 : t.len;
 }

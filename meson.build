@@ -582,6 +582,8 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/dns.c',
              'openrtx/src/core/net_socket.c',
              'openrtx/src/core/url.c',
+             'openrtx/src/core/browser.c',
+             'openrtx/src/core/bookmarks.c',
              'openrtx/src/core/html_text.c',
              'openrtx/src/core/http_client.c',
              'openrtx/src/core/sha256.c',
@@ -793,6 +795,8 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/dns.c',
                'openrtx/src/core/net_socket.c',
                'openrtx/src/core/url.c',
+               'openrtx/src/core/browser.c',
+               'openrtx/src/core/bookmarks.c',
                'openrtx/src/core/html_text.c',
                'openrtx/src/core/http_client.c',
                'openrtx/src/core/sha256.c',
@@ -2466,6 +2470,10 @@ html_text_test = executable('html_text_test',
                                        'tests/unit/html_text.cpp'],
                             kwargs  : own_test_opts)
 
+browser_test = executable('browser_test',
+                          sources : unit_test_src + ['tests/unit/browser.cpp'],
+                          kwargs  : unit_test_opts + {'link_args' : linux_l_args + air_link_args})
+
 net_auth_test = executable('net_auth_test',
                            sources : ['openrtx/src/core/sha256.c',
                                       'openrtx/src/core/net_auth.c',
@@ -3006,6 +3014,7 @@ test('DNS Client Test', dns_test)
 test('Network Socket Test', net_socket_test)
 test('URL Test', url_test)
 test('HTTP Client Test', http_client_test)
+test('Browser Test', browser_test)
 test('HTML Text Test', html_text_test)
 test('SHA-256 Test', sha256_test)
 test('AES-256 Test', aes256_test)

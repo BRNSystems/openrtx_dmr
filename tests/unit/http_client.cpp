@@ -144,38 +144,42 @@ TEST_CASE("HTTP challenges", "[http_client]")
     }
 }
 
+static std::string request(const struct httpRequest &r, const size_t size = 800)
+{
+    std::vector<char> out(size);
+    return std::string(out.data(), httpClient_request(&r, out.data(), size));
+}
+
 TEST_CASE("HTTP requests", "[http_client]")
 {
-    char out[800];
-    const uint32_t random[4] = { 1, 2, 3, 4 };
+    struct httpRequest r = {};
 
-    size_t len = httpClient_request(out, sizeof(out), "http://a.b:81/c?d=e",
-                                    nullptr, nullptr, nullptr, random);
-    REQUIRE(std::string(out, len)
+    r.url = "http://a.b:81/c?d=e";
+    REQUIRE(request(r)
             == "GET /c?d=e HTTP/1.1\r\nHost: a.b:81\r\nUser-Agent: OpenRTX\r\n"
                "Accept: text/*\r\nConnection: close\r\n\r\n");
-    len = httpClient_request(out, sizeof(out), "http://a/", "x=1", nullptr,
-                             nullptr, random);
-    const std::string post(out, len);
-    REQUIRE(post.find("POST / HTTP/1.1\r\nHost: a\r\n") == 0);
+    r.url = "http://a/";
+    r.host = "12.0.0.1";
+    r.form = "x=1";
+    const std::string post = request(r);
+    REQUIRE(post.find("POST / HTTP/1.1\r\nHost: 12.0.0.1\r\n") == 0);
     REQUIRE(post.find("Content-Length: 3\r\n\r\nx=1") == (post.size() - 24));
 
-    REQUIRE(httpClient_request(out, 50, "http://a/", nullptr, nullptr, nullptr,
-                               random)
-            == 0);
-    REQUIRE(httpClient_request(out, sizeof(out), "file:/x", nullptr, nullptr,
-                               nullptr, random)
-            == 0);
+    REQUIRE(request(r, 50) == "");
+    r.url = "file:/x";
+    REQUIRE(request(r) == "");
 }
 
 TEST_CASE("HTTP credentials are what the server takes", "[http_client]")
 {
-    char out[800];
     struct httpAuth auth;
     struct httpLogin login = {};
     struct httpChallenge c = {};
-    const uint32_t random[4] = { 1, 2, 3, 4 };
+    struct httpRequest r = {};
 
+    r.url = "http://a/x?y";
+    r.login = &login;
+    r.challenge = &c;
     httpAuth_init(&auth, []() { return (uint32_t)5; });
     httpAuth_nonce(&auth, 100, c.nonce);
     strcpy(c.realm, HTTP_REALM);
@@ -183,9 +187,7 @@ TEST_CASE("HTTP credentials are what the server takes", "[http_client]")
     strcpy(login.password, "secret");
 
     const auto check = [&]() {
-        const size_t len = httpClient_request(out, sizeof(out), "http://a/x?y",
-                                              nullptr, &login, &c, random);
-        const std::string text(out, len);
+        const std::string text = request(r);
         const size_t start = text.find("Authorization: ") + 15;
         std::string value = text.substr(start, text.find('\r', start) - start);
         return httpAuth_check(&auth, "secret", "GET", "/x?y", &value[0], 200);
