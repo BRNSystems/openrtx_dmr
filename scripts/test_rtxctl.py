@@ -1881,6 +1881,57 @@ class Files(unittest.TestCase):
             args.func(radio, args)
         self.assertEqual(out.getvalue(), "no net under way\n")
 
+    def test_profile(self):
+        radio = FakeFsRadio()
+        radio.files["/config"] = None
+        radio.files["/config/profiles"] = None
+        radio.files["/config/profiles/home.ini"] = (
+            b'; head\n\n[ui]\nbrightness = 20\n[radio]\nvox_level = 3\n'
+            b'callsign = "A;B"\n')
+        radio.files["/config/settings.ini"] = (
+            b'[ui]\nbrightness = 100 ; 5..100\n[radio]\n'
+            b'vox_level = 0 ; 0..9\ncallsign = "N0CALL" ; text\n'
+            b'[vfo_a]\nbrightness = 7\n')
+        names = ["brightness", "!vox_level", "!callsign"]
+        sent = []
+        plain = radio.command
+
+        def command(cmd, payload=b"", timeout=0.5):
+            if cmd != rtxctl.CMD_CONFIG:
+                return plain(cmd, payload, timeout)
+            sent.append(payload)
+            if payload[0] == rtxctl.CONFIG_PROFILE_DIFF:
+                first = struct.unpack("<H", payload[1:3])[0]
+                # Two at a time
+                return struct.pack("<H", 3) + "".join(
+                    f"{n}\n" for n in names[first:first + 2]).encode()
+            if payload[0] == rtxctl.CONFIG_PROFILE_LOAD:
+                return struct.pack("<HHH", 1, 2, 0)
+            return b"\x00"
+
+        radio.command = command
+
+        def run(*words):
+            args = rtxctl.build_parser().parse_args(["profile", *words])
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                args.func(radio, args)
+            return out.getvalue()
+
+        self.assertEqual(run("list"), "home\n")
+        self.assertEqual(run("diff", "home").splitlines(), [
+            "  brightness: 100 -> 20", "! vox_level: 0 -> 3",
+            '! callsign: "N0CALL" -> "A;B"',
+            "! only with 'profile load --all'"])
+        self.assertIn("2 left as they were", run("load", "home"))
+        self.assertEqual(sent[-1], b"\x06\x00home")
+        run("load", "home", "--all")
+        self.assertEqual(sent[-1], b"\x06\x01home")
+        run("save", "hike")
+        self.assertEqual(sent[-1], b"\x05hike")
+        run("rm", "home")
+        self.assertEqual(run("list"), "no profiles\n")
+
     def test_no_volume(self):
         radio = FakeFsRadio()
         radio.mounted = False

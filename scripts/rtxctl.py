@@ -202,6 +202,12 @@ CONFIG_SAVE_TIMEOUT_S = 5
 CONFIG_TX_WAIT_S = 60.0  # For the end of a transmission
 CONFIG_TX_POLL_S = 0.5
 CONFIG_SET = 0x04
+CONFIG_PROFILE_SAVE = 0x05
+CONFIG_PROFILE_LOAD = 0x06
+CONFIG_PROFILE_DIFF = 0x07
+PROFILE_ALL = 0x01  # Flag of a load
+PROFILE_DIR = "/config/profiles"
+PROFILE_EXT = ".ini"
 CONFIG_CSV_FILES = {"contacts": 0x01, "channels": 0x02, "zones": 0x04}
 CONFIG_SETTINGS_PATH = "/config/settings.ini"
 CMD_RECORDER = 0x6A
@@ -4265,6 +4271,87 @@ def cmd_config(link: Link, args) -> None:
         print_reload(config_reload(link))
 
 
+def profile_names(link) -> list[str]:
+    """The settings profiles on the radio."""
+    try:
+        entries = fs_list(link, PROFILE_DIR)
+    except LinkError as err:
+        if err.status == -ENOENT:
+            return []
+        raise
+    return [e.name[:-len(PROFILE_EXT)] for e in entries
+            if e.name.endswith(PROFILE_EXT)]
+
+
+def profile_diff(link, name: str) -> list[tuple[str, bool]]:
+    """The settings a profile would change, and whether each must be asked
+    for: it could make the radio transmit, or lifts a limit."""
+    changes: list[tuple[str, bool]] = []
+    while True:
+        resp = config_command(
+            link, struct.pack("<BH", CONFIG_PROFILE_DIFF, len(changes))
+            + name.encode(), timeout=FS_TIMEOUT_S)
+        lines = resp[2:].decode().split()
+        changes += [(line.lstrip("!"), line.startswith("!"))
+                    for line in lines]
+        if not lines or len(changes) >= struct.unpack("<H", resp[:2])[0]:
+            return changes
+
+
+def ini_values(text: str) -> dict[str, str]:
+    """The key = value lines of a settings file, without the VFOs."""
+    values = {}
+    section = ""
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("["):
+            section = line
+        elif "=" in line and line[0] not in ";#" and "vfo" not in section:
+            key, value = line.split("=", 1)
+            value = value.strip()
+            quoted = re.match(r'"(?:[^"\\]|\\.)*"', value)
+            values[key.strip()] = (quoted.group() if quoted
+                                   else value.split(";")[0].strip())
+    return values
+
+
+def cmd_profile(link: Link, args) -> None:
+    if args.op == "list":
+        names = profile_names(link)
+        print("\n".join(names) if names else "no profiles")
+    elif args.op == "save":
+        config_command(link, bytes([CONFIG_PROFILE_SAVE]) + args.name.encode(),
+                       timeout=FS_TIMEOUT_S)
+        print(f"saved as {PROFILE_DIR}/{args.name}{PROFILE_EXT}")
+    elif args.op == "rm":
+        fs_remove(link, f"{PROFILE_DIR}/{args.name}{PROFILE_EXT}")
+    elif args.op == "load":
+        flags = PROFILE_ALL if args.all else 0
+        changed, left, skipped = struct.unpack("<HHH", config_command(
+            link, bytes([CONFIG_PROFILE_LOAD, flags]) + args.name.encode(),
+            timeout=FS_TIMEOUT_S))
+        print(f"{args.name}: {changed} settings changed")
+        if left:
+            print(f"{left} left as they were: they could make the radio "
+                  f"transmit or lift a limit. 'profile diff {args.name}' "
+                  "shows them, --all switches them too")
+        if skipped:
+            print(f"{skipped} lines of the file skipped, see the log")
+    else:
+        changes = profile_diff(link, args.name)
+        config_save(link)
+        now = ini_values(fs_read(link, CONFIG_SETTINGS_PATH).decode())
+        wanted = ini_values(fs_read(
+            link, f"{PROFILE_DIR}/{args.name}{PROFILE_EXT}").decode())
+        for name, asks in changes:
+            print(f"{'!' if asks else ' '} {name}: {now.get(name, '?')} -> "
+                  f"{wanted.get(name, '?')}")
+        if not changes:
+            print("nothing differs")
+        elif any(asks for _, asks in changes):
+            print("! only with 'profile load --all'")
+
+
 def cmd_fs_format(link: Link, args) -> None:
     if not args.yes:
         raise LinkError("this erases every file on the radio's file system: "
@@ -5362,6 +5449,22 @@ def build_parser() -> argparse.ArgumentParser:
                         "or section.key=value, e.g. ui.brightness=80")
     q.add_argument("pairs", nargs="+")
     p.set_defaults(func=cmd_config)
+
+    p = sub.add_parser("profile", help="settings profiles: the settings under "
+                       "a name, /config/profiles")
+    psub = p.add_subparsers(dest="op", required=True)
+    psub.add_parser("list", help="the profiles on the radio")
+    q = psub.add_parser("save", help="save the present settings as a profile")
+    q.add_argument("name")
+    q = psub.add_parser("diff", help="what switching to it would change")
+    q.add_argument("name")
+    q = psub.add_parser("load", help="switch to it")
+    q.add_argument("name")
+    q.add_argument("--all", action="store_true", help="also what could make "
+                   "the radio transmit or lifts a limit")
+    q = psub.add_parser("rm", help="delete it")
+    q.add_argument("name")
+    p.set_defaults(func=cmd_profile)
 
     p = sub.add_parser("rec", help="the voice recorder, recordings in /rec")
     rsub = p.add_subparsers(dest="op", required=True)
