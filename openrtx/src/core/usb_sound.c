@@ -346,6 +346,10 @@ static bool modeTakesAudio(void)
         case OPMODE_YSF:
         case OPMODE_SONDE:
             return true;
+#ifdef CONFIG_OOK_RX
+        case OPMODE_OOK:
+            return state.settings.ookRx != 0;
+#endif
 #ifdef CONFIG_SSTV_RX
         case OPMODE_SSTV:
             return true;

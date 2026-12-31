@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 278 settings in use.
+There are 280 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -53,6 +53,7 @@ There are 278 settings in use.
 - [Tools > Scripts > Settings](#tools--scripts--settings)
 - [Tools > More tools > Settings](#tools--more-tools--settings)
 - [Settings > System Fusion](#settings--system-fusion)
+- [Settings > OOK Remotes](#settings--ook-remotes)
 - [Set elsewhere](#set-elsewhere)
 - [Unused](#unused)
 
@@ -431,6 +432,13 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 |---|---|---|---|---|---|
 | TX group | `ysf_dgid_tx` | ysf | 0 to 99 | 0 | Group number of the System Fusion calls sent, 0 to 99. Some repeaters select what they connect to by it; 0 is the default. |
 | RX group | `ysf_dgid_rx` | ysf | 0 to 99 | 0 | Receive only the System Fusion calls with this group number. With 0 all of them are heard. |
+
+## Settings > OOK Remotes
+
+| Entry | Key | Section | Values | Default | Meaning |
+|---|---|---|---|---|---|
+| Receive | `ook_rx` | ook | 0 = Off<br>1 = On | 1 = On | The mode OOK also receives remotes and lists them. |
+| RX level | `ook_rx_level` | ook | 0 to 9 | 4 | How much noise the OOK receiver takes with a signal: 0 is the least, 9 the longest reach. |
 
 ## Set elsewhere
 

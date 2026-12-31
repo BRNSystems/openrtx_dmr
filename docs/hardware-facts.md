@@ -234,6 +234,8 @@ the encoder started by 0x86 (its bits are not documented to us).
 | I2S3 is shared by: stock mic (our `stm32_i2s.cpp`), DMR vocoder PCM, the stock RX tap | ours; rt3s `i2s.c:115-117` (sound takes I2S over from APRS RX) | code |
 | TIM5: OOK/CW pulse timer; TIM3 CH3: PWM to the modulator; beep PWM PC8 | our `radio_UV3x0.cpp`, `audio_MDx.cpp`; RF `hardware-mduv380.md` 3 | ours / doc |
 | Row watch used by one fork: peek at the other side every 1.5 s, only after 3 s of quiet on the active side | md-uv390-firmware `uiDualScreen.c:156-157`, README "Row watch" | code (behaviour) |
+| Reading RSSI (AT1846S 0x1B) over the software I2C waits about 240 us in delays alone (`i2c_readReg16()` in `AT1846S_UV3x0.cpp`, counted, not measured): one look for each short pulse of a remote with the CPU doing nothing else, so the OOK receiver does not use it | ours | code |
+| A keyed carrier can be read from the discriminator: noise without it, a steady level with it. Seen in a recording of a real 433 MHz remote and a sensor over the USB sound card, 8 kHz, -72 to -83 dBm with noise at -92 | ours, 2026-12-31 | radio |
 | A fast RSSI sweep needs bounded busy time per call; one fork does it inside a critical section from the host link | Phantom `functions/spectrum.c:1-17` | code (behaviour) |
 
 ## 8. To verify on the radio (review list)
@@ -299,3 +301,20 @@ the band of the discriminator output: a signal generator or an SDR with FM tones
 of 1 to 6 kHz at 2.4 kHz deviation, 25 kHz bandwidth, and the level at PC3. If
 4 kHz is less than 3 dB down it is worth a decoder; with 6 dB or more an
 equaliser would be needed, and weak ships would be lost.
+
+## FSK sensors and tyre sensors: can this radio receive them?
+
+Not with what is there; nothing was built (2026-12-31).
+
+- The baseband is 24 kHz, 16-bit, from the discriminator of a receiver at most
+  25 kHz wide (about +-8 kHz, simulated).
+- Many sensors with FSK send 17.24 kbit/s with +-30 to 60 kHz of deviation. The
+  signal is several times wider than the filter, and 24 kHz has 1.4 samples a
+  bit. A sensor would need some 4.8 kbit/s and +-5 kHz or less.
+- Tyre sensors send some 10 to 20 kbit/s, mostly Manchester: a half bit is 25 to
+  50 us, one sample. Those with FSK are also too wide.
+- For the keyed ones the limit is the noise of the discriminator: pulses below
+  250 us are not read ([ook-rx.md](specs/ook-rx.md)). So the AcuRite 5-in-1 and
+  00592TXR, with pulses of 0.2 and 0.4 ms, will work badly or not at all.
+
+The rates are common knowledge of such devices, not from a data sheet read here.

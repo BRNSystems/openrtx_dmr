@@ -40,6 +40,18 @@ struct ook_pulse {
     uint32_t duration_us;
 };
 
+/**
+ * Waveform of an rc-switch protocol: times in units of the pulse, the
+ * carrier first, or last if inverted.
+ */
+struct ook_rc_protocol {
+    uint16_t pulse_us; ///< Usual unit, us.
+    uint8_t sync[2];   ///< Ends a frame.
+    uint8_t zero[2];   ///< A bit 0.
+    uint8_t one[2];    ///< A bit 1.
+    bool inverted;     ///< The pause comes first.
+};
+
 /** Persistent fixed-code remote parameters; rolling-code systems are excluded. */
 struct ook_remote_profile {
     char name[OOK_REMOTE_NAME_SIZE];
@@ -68,6 +80,14 @@ struct ook_remote_profile {
  */
 bool ook_validate(enum ook_protocol protocol, uint32_t code, uint8_t argument,
                   uint8_t extra, uint32_t pulse_us, uint32_t repeats);
+
+/**
+ * Waveform of an rc-switch protocol.
+ *
+ * @param number: 1 to 7, as in the presets.
+ * @return the waveform, NULL past the last.
+ */
+const struct ook_rc_protocol *ook_rcProtocol(uint8_t number);
 
 /**
  * Format a PT2262 code as its trits, most significant first, F for 2.

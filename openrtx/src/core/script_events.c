@@ -8,6 +8,7 @@
 #include "core/gps.h"
 #include "core/input.h"
 #include "core/memory_profiling.h"
+#include "core/ook_rx.h"
 #include "core/recorder.h"
 #include "core/scan.h"
 #include "core/script_cmd.h"
@@ -180,6 +181,44 @@ static void pollMessage(struct scriptWatch *w, struct scriptEvents *events,
     script_addEvent(events, &event);
 }
 
+/*
+ * The last one heard: of two since the last look the first is left out.
+ */
+static void pollOok(struct scriptWatch *w, struct scriptEvents *events,
+                    const rtxStatus_t *st)
+{
+#ifdef CONFIG_OOK_RX
+    const uint32_t generation = ookRx_generation();
+    struct ookHeard heard;
+
+    if (generation == w->ook)
+        return;
+
+    w->ook = generation;
+    if ((generation == 0) || (ookRx_get(0, &heard) < 0))
+        return;
+
+    char text[OOK_RX_TEXT_SIZE];
+    ookMessage_describe(&heard.message, text, sizeof(text));
+
+    struct scriptEvent event = {
+        .type = SCRIPT_EVT_OOK,
+        .from = heard.message.id,
+        .freq = st->rxFrequency,
+        .rssi = rtx_getRssi(),
+        .kind = ookKind_name(heard.message.kind),
+    };
+    if ((heard.message.flags & OOK_HAS_TEMPERATURE) != 0)
+        event.value = heard.message.temperature;
+    copyText(event.text, sizeof(event.text), text, sizeof(text));
+    script_addEvent(events, &event);
+#else
+    (void)w;
+    (void)events;
+    (void)st;
+#endif
+}
+
 static void pollStation(struct scriptWatch *w, struct scriptEvents *events,
                         const rtxStatus_t *st)
 {
@@ -240,6 +279,9 @@ pollRtx(struct scriptWatch *w, struct scriptEvents *events, const bool first)
 
     if (first) {
         w->messages = st.smsRxGeneration;
+#ifdef CONFIG_OOK_RX
+        w->ook = ookRx_generation();
+#endif
 #ifdef CONFIG_APRS
         w->stations = st.aprsHeardGeneration;
 #endif
@@ -249,6 +291,7 @@ pollRtx(struct scriptWatch *w, struct scriptEvents *events, const bool first)
     pollCall(w, events, &st);
     pollMessage(w, events, &st);
     pollStation(w, events, &st);
+    pollOok(w, events, &st);
     pollCaller(w, events, &st);
 }
 

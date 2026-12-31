@@ -308,4 +308,6 @@ const settings_t default_settings =
     .dmrVoiceLevel = VOICE_LEVEL_AS_SENT,// DMR voices as decoded
     .ysfDgIdTx = 0,                     // YSF: DG-ID 00
     .ysfDgIdRx = 0,                     // YSF: calls of every DG-ID
+    .ookRx = 1,                            // Remotes and sensors are heard
+    .ookRxLevel = 4,                       // As the simulations say
 };

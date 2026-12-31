@@ -391,6 +391,8 @@ enum settingId {
     SETTING_DMR_VOICE_LEVEL,
     SETTING_YSF_DGID_TX,
     SETTING_YSF_DGID_RX,
+    SETTING_OOK_RX,
+    SETTING_OOK_RX_LEVEL,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

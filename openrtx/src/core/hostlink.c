@@ -19,6 +19,7 @@
 #include "core/hostlink_shift.h"
 #include "core/hostlink_config.h"
 #include "core/hostlink_kiss.h"
+#include "core/hostlink_ook.h"
 #include "core/hostlink_sonde.h"
 #ifdef CONFIG_FILE_TRANSFER
 #include "core/hostlink_xfer.h"
@@ -1828,6 +1829,10 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
             return hostlink_kissCommand(arg, len, resp, respLen);
         case HOSTLINK_CMD_SONDE:
             return hostlink_sondeCommand(arg, len, resp, respLen);
+#ifdef CONFIG_OOK_RX
+        case HOSTLINK_CMD_OOK_RX:
+            return hostlink_ookCommand(arg, len, resp, respLen);
+#endif
 #ifdef CONFIG_FILE_TRANSFER
         case HOSTLINK_CMD_XFER:
             return hostlink_xferCommand(arg, len, resp, respLen);

@@ -341,6 +341,8 @@ static const char *const NAMES[] = {
     "dmr_voice_level",
     "ysf_dgid_tx",
     "ysf_dgid_rx",
+    "ook_rx",
+    "ook_rx_level",
 };
 
 static bool isNumber(const struct settingInfo *info)

@@ -436,6 +436,9 @@ typedef struct
             _reservedGm2   : 5;
     uint8_t ysfDgIdTx;                   // YSF: DG-ID sent, 0 to 99
     uint8_t ysfDgIdRx;                   // YSF: DG-ID received, 0 for any
+    uint8_t ookRx          : 1,          // OOK mode receives
+            ookRxLevel     : 4,          // OokReader sensitivity, 0 to 9
+            _reservedOr1   : 3;
 }
 __attribute__((packed)) settings_t;
 
