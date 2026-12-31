@@ -123,7 +123,8 @@ enum hostlinkCmd {
     HOSTLINK_CMD_SET_DMR = 0x05,
     /// TX power in mW (4).
     HOSTLINK_CMD_SET_POWER = 0x06,
-    /// Events to send (1), enum hostlinkEventMask.
+    /// Events to send (1), enum hostlinkEventMask. -ENOMEM: no memory for
+    /// their queues, the events stay as they were.
     HOSTLINK_CMD_SET_EVENTS = 0x07,
     /// -, then heap size (4), free heap (4), lowest free heap since boot
     /// (4), in bytes; all 0 where the platform does not count them.
@@ -171,7 +172,7 @@ enum hostlinkCmd {
     HOSTLINK_CMD_PTT = 0x22,
     /// HOSTLINK_AUDIO_SAMPLES samples, 16 bit signed, 8 kHz: transmitted in
     /// place of the microphone while the PC holds the PTT. -EBUSY when the
-    /// queue is full: send it again.
+    /// queue is full: send it again. -ENOMEM: no memory for the queue.
     HOSTLINK_CMD_AUDIO = 0x23,
     /// Area (1), an index of the radio's NVM table, then size (4), erase
     /// unit (4), flags (1), enum hostlinkNvmFlag, name. -ENOENT past the
@@ -538,11 +539,10 @@ struct hostlinkSpy {
 };
 
 /**
- * Allocate the buffers and start the host link thread. Call once, after
- * the USB serial port is initialised.
+ * Start the host link thread. Call once, after the USB serial port is
+ * initialised.
  *
- * @return 0 on success, -ENOMEM if the buffers or the thread cannot be
- * allocated.
+ * @return 0 on success, -ENOMEM if the thread cannot be started.
  */
 int hostlink_init(void);
 
