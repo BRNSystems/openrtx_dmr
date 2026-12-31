@@ -60,6 +60,24 @@ static int waitUntilReady(const struct W25QxCfg *cfg, uint32_t timeout)
     return -EIO;
 }
 
+/**
+ * \internal
+ * As waitUntilReady(), for a sector erase, 45 to 400 ms (W25Q128JV datasheet,
+ * AC characteristics, tSE): the other threads run meanwhile.
+ */
+static int waitErased(const struct W25QxCfg *cfg, const uint32_t timeout)
+{
+    int ret = -EIO;
+
+    for(uint32_t ms = 0; (ms < timeout) && (ret < 0); ms++)
+    {
+        sleepFor(0, 1);
+        ret = waitUntilReady(cfg, 1);
+    }
+
+    return ret;
+}
+
 static inline void enableWrite(const struct W25QxCfg *cfg)
 {
     const uint8_t cmd = CMD_WREN;
@@ -215,7 +233,7 @@ static int nvm_api_erase(const struct nvmDevice *dev, uint32_t offset, size_t si
         spi_send(cfg->spi, command, sizeof(command));
         gpioPin_set(&cfg->cs);
 
-        ret = waitUntilReady(cfg, 500);
+        ret = waitErased(cfg, 500);
         if(ret < 0)
             break;
 
