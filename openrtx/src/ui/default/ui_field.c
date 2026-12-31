@@ -32,6 +32,9 @@ static const struct fieldTool optionsTool = {
 };
 
 static const struct fieldTool *const tools[] = {
+#ifdef CONFIG_MISSED_CALLS
+    &ui_missedTool,
+#endif
 #ifdef CONFIG_SATELLITES
     &ui_satellitesTool,
 #endif
@@ -44,6 +47,9 @@ static const struct fieldTool *const tools[] = {
 };
 
 static const uint16_t options[] = {
+#ifdef CONFIG_MISSED_CALLS
+    SETTING_REC_MISSED,
+#endif
     SETTING_GPS_FIXED,
 #ifdef CONFIG_SATELLITES
     SETTING_SAT_DOPPLER,
@@ -106,17 +112,28 @@ bool _ui_fieldKey(const kbd_msg_t msg, bool *home)
 
 bool _ui_fieldTick(bool *sync_rtx)
 {
+    bool redraw = false;
+
 #ifdef CONFIG_SATELLITES
     _ui_satellitesFollow(sync_rtx);
 #else
     (void)sync_rtx;
 #endif
+#ifdef CONFIG_MISSED_CALLS
+    redraw = _ui_missedTick();
+#endif
+    if ((openTool != NULL) && (openTool->tick != NULL) && openTool->tick())
+        redraw = true;
 
-    return (openTool != NULL) && (openTool->tick != NULL) && openTool->tick();
+    return redraw;
 }
 
 bool _ui_fieldDrawTop(void)
 {
+#ifdef CONFIG_MISSED_CALLS
+    if (_ui_missedDrawTop())
+        return true;
+#endif
 #ifdef CONFIG_SATELLITES
     return _ui_satellitesDrawTop();
 #else

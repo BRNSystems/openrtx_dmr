@@ -3257,6 +3257,9 @@ void ui_init()
         state.uiTxDisable = true;
     }
 #endif
+#ifdef CONFIG_MISSED_CALLS
+    _ui_missedInit();
+#endif
 }
 
 /*

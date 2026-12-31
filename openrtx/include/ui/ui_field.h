@@ -39,6 +39,33 @@ struct fieldTool {
     bool (*tick)(void);
 };
 
+#ifdef CONFIG_MISSED_CALLS
+extern const struct fieldTool ui_missedTool;
+
+/**
+ * Allocate the watch for missed calls. Called once at boot, after the event
+ * log and the recorder.
+ *
+ * @return 0, or -ENOMEM: calls are not watched for.
+ */
+int _ui_missedInit(void);
+
+/**
+ * Follow the event log, at each pass of the UI thread.
+ *
+ * @return true when a call was put on the list.
+ */
+bool _ui_missedTick(void);
+
+/**
+ * Show the number of missed calls in the middle of the top bar, in turns
+ * with the clock.
+ *
+ * @return false if there is none, or it is the turn of the clock.
+ */
+bool _ui_missedDrawTop(void);
+#endif
+
 #ifdef CONFIG_SATELLITES
 extern const struct fieldTool ui_satellitesTool;
 

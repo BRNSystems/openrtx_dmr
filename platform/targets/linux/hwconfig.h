@@ -131,6 +131,7 @@ enum Mod17Flags {
 
 /* Tools > More tools, ui/ui_field.h */
 #define CONFIG_FIELD_TOOLS
+#define CONFIG_MISSED_CALLS /* docs/specs/missed-calls.md */
 #define CONFIG_SATELLITES /* Passes, Doppler: docs/specs/satellites.md */
 
 /* Scripts on the radio, core/script_run.h, docs/specs/automation.md */
