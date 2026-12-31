@@ -519,7 +519,8 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
             };
             gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
                       theme_color(THEME_TEXT), "SSTV %s %s",
-                      sstvModes[state.settings.sstvTxMode % SSTV_MODES],
+                      sstvModes[settings_sstvTxMode(&state.settings)
+                                % SSTV_MODES],
                       state.sstvScreenshot ? "screen" : "test card");
             break;
         }

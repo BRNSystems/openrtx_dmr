@@ -1611,7 +1611,7 @@ static int _ui_getSmsMenuValue(char *buf, uint8_t max_len, uint8_t row)
                 [SSTV_MODE_ROBOT_72] = currentLanguage->sstvRobot72,
             };
             sniprintf(buf, max_len, "%s",
-                      modes[state.settings.sstvTxMode % SSTV_MODES]);
+                      modes[settings_sstvTxMode(&state.settings) % SSTV_MODES]);
             break;
         }
 #endif

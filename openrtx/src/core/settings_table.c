@@ -1133,7 +1133,7 @@ static int64_t getField(const settings_t *s, const uint16_t id)
         case SETTING_PTT_TEXT:
             return s->pttText;
         case SETTING_SSTV_TX_MODE:
-            return s->sstvTxMode;
+            return settings_sstvTxMode(s);
         case SETTING_REC_WAV_FORMAT:
             return s->recWavFormat;
         case SETTING_USB_SOUND_SPK:
@@ -1942,7 +1942,7 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             s->pttText = v;
             break;
         case SETTING_SSTV_TX_MODE:
-            s->sstvTxMode = v;
+            settings_setSstvTxMode(s, v);
             break;
         case SETTING_REC_WAV_FORMAT:
             s->recWavFormat = v;

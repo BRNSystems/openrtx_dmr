@@ -117,8 +117,8 @@ static void checkSstvSettings(settings_t *s)
         s->sstv_save = default_settings.sstv_save;
     if (s->sstv_keep >= SSTV_SAVE_KEEPS)
         s->sstv_keep = default_settings.sstv_keep;
-    if (s->sstvTxMode >= SSTV_MODES)
-        s->sstvTxMode = default_settings.sstvTxMode;
+    if (settings_sstvTxMode(s) >= SSTV_MODES)
+        settings_setSstvTxMode(s, settings_sstvTxMode(&default_settings));
 }
 
 void state_init()

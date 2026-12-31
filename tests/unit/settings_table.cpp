@@ -19,6 +19,7 @@
 #include "core/settings_help.h"
 #include "core/settings_table.h"
 #include "core/utils.h"
+#include "protocols/data/sstv.h"
 #include "ui/ui_default.h"
 
 /*
@@ -677,7 +678,7 @@ TEST_CASE("WAV format uses reserved settings bits", "[settings][recorder]")
     settings_t s = {};
     s.audioRate = 1;
     s.pttText = 1;
-    s.sstvTxMode = 2;
+    settings_setSstvTxMode(&s, 2);
     const settings_t before = s;
 
     s.recWavFormat = REC_WAV_ULAW;
@@ -691,5 +692,31 @@ TEST_CASE("WAV format uses reserved settings bits", "[settings][recorder]")
     REQUIRE((oldBytes[audio] ^ newBytes[audio]) == 0x20);
     REQUIRE(s.audioRate == 1);
     REQUIRE(s.pttText == 1);
-    REQUIRE(s.sstvTxMode == 2);
+    REQUIRE(settings_sstvTxMode(&s) == 2);
+}
+
+TEST_CASE("SSTV TX modes past the third use reserved settings bits",
+          "[settings][sstv]")
+{
+    // The audio byte is the one before volumeLock, the first modes bits 2-3
+    const size_t audio = offsetof(settings_t, volumeLock) - 1;
+
+    for (uint8_t mode = 0; mode < SSTV_MODES; mode++) {
+        CAPTURE(mode);
+        settings_t s = {};
+        s.recWavFormat = 3;
+        REQUIRE(settings_setNumber(&s, SETTING_SSTV_TX_MODE, mode) == 0);
+
+        int64_t value = -1;
+        REQUIRE(settings_getNumber(&s, SETTING_SSTV_TX_MODE, &value) == 0);
+        REQUIRE(value == mode);
+        REQUIRE(s.recWavFormat == 3);
+        if (mode < 4) {
+            const auto *bytes = reinterpret_cast<const uint8_t *>(&s);
+            REQUIRE(bytes[audio] == ((mode << 2) | 0x30));
+        }
+    }
+
+    settings_t s = {};
+    REQUIRE(settings_setNumber(&s, SETTING_SSTV_TX_MODE, SSTV_MODES) < 0);
 }

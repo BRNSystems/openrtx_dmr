@@ -5918,8 +5918,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                     else if (item == SMS_MENU_SSTV)
                         state.sstvScreenshot = !state.sstvScreenshot;
                     else if (item == SMS_MENU_SSTV_TX_MODE)
-                        state.settings.sstvTxMode =
-                            (state.settings.sstvTxMode + 1) % SSTV_MODES;
+                        settings_setSstvTxMode(
+                            &state.settings,
+                            (settings_sstvTxMode(&state.settings) + 1)
+                                % SSTV_MODES);
 #endif
 #ifdef CONFIG_SSTV_RX
                     else if (item == SMS_MENU_SSTV_SPEAKER)
