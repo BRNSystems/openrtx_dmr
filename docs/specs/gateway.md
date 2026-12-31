@@ -23,7 +23,8 @@ Off by default. Untested on the radio.
   page, comes first. It is cut to what the other mode carries.
 - Not sent on: weather alerts, mesh acknowledgements, positions of other
   stations, and what came encrypted. With the encryption of texts on, contacts
-  with a key are passed over.
+  with a key are passed over, also if the key stands with another entry of the
+  same address, and all of them if a line of the contacts cannot be read.
 
 ## One receiver
 

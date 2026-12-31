@@ -31,7 +31,10 @@ state not written, another mode, or a line of the contacts file that could not
 be read and might be this contact. This holds for the messenger, the host link
 and the scripts, which all pass `msgCrypt_seal()`. The [gateway](gateway.md)
 sends to no contact with a key, and passes on nothing that was encrypted. A
-recipient without a key, or not in the contacts, gets the text in clear.
+recipient without a key, or not in the contacts, gets the text in clear. An
+M17 address with a character M17 has no code for, a blank as well, or of more
+than nine characters is refused: it would reach another callsign than the one
+looked up.
 
 ## Frame
 
