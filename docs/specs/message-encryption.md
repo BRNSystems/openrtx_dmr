@@ -1,0 +1,91 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
+# Encrypted text messages
+
+Texts between own radios over M17 packets and DMR data (`CONFIG_MSG_CRYPT`).
+Off by default, one switch turns all of it off at runtime. **Encryption is
+forbidden on amateur bands in most countries**: the radio says so when it is
+switched on. Voice is not touched. Untested on the radio.
+
+## Behaviour
+
+- Messages > Settings > Private text, setting `msg_encrypt`. Off: every text goes
+  out in clear and nothing is decrypted, whatever the contacts say.
+- `/keys/messages.csv` holds up to 8 keys, `name,` and 64 hexadecimal digits: a
+  name of 8 letters, digits, `-` or `_`. The same line belongs into each radio.
+- A contact of `/msg/contacts.csv` names its key in a fourth column, or in the
+  row Key of the contact on the radio. M17 and all DMR formats.
+- 32 characters at most, as the frame of 64 also holds nonce and tag.
+- The compose screen shows the name of the key, or "In clear", beside Send.
+- Received: every key is tried. Read, the message is marked "Encrypted",
+  with `*` in the inbox. One that no key opens is kept as received and marked
+  "Not readable"; one that came before is marked "Old copy".
+
+**Never in clear by mistake.** With the switch on, a text to a contact with a
+key is encrypted or not sent: with the key missing, the text too long, the
+state not written, another mode, or a line of the contacts file that could not
+be read and might be this contact. This holds for the messenger, the host link
+and the scripts, which all pass `msgCrypt_seal()`. The [gateway](gateway.md)
+sends to no contact with a key, and passes on nothing that was encrypted. A
+recipient without a key, or not in the contacts, gets the text in clear.
+
+## Frame
+
+`~E` and base64 without padding (RFC 4648) of
+
+| Bytes | Content |
+|---|---|
+| 3 | number of the sending radio |
+| 3 | counter |
+| n | text, encrypted |
+| 8 | tag |
+
+Printable, so it passes every text format of M17 and DMR; other radios show it.
+AES-256 (FIPS 197) in CCM (NIST SP 800-38C): q = 2, tag of 8 bytes, nonce of 13
+bytes: number, counter, 7 zero bytes. The associated data is "OpenRTX text", M
+or D for the mode, sender and recipient as text, 9 bytes each, padded with
+zeros: a frame sent again under another name does not open.
+
+## Nonce
+
+It must never repeat with a key. The state is in `/keys/state.csv`:
+
+- The number is random, 24 bits, drawn once by the hardware generator. It stands
+  beside the unique ID of the chip: copied to another radio with the keys, the
+  state is not taken there and a new number is drawn.
+- The counter after this one is written, and the file closed, **before** a
+  message goes out. After a restart it goes on from there; a loss of power in
+  between skips one. Without a written file nothing is sent.
+- Without the file, or with a damaged one, and when the counter is used up,
+  there is a new number.
+
+What is left: a backup of `state.csv` put back into the same radio repeats
+nonces. Do not restore this file; delete it instead.
+
+## Replay
+
+The highest counter of each of the last 16 senders is kept in the same file.
+Only a higher one is taken; it is written after the tag was checked. A 17th
+sender pushes out the oldest. A receiver that lost the file takes old messages
+once more.
+
+## Keys
+
+`/keys` is closed to scripts, web page and host link over the network, as `/sys`
+(`net_guard.c`); the cable reads it. Whoever holds the radio has the keys, and
+the texts: the inbox keeps them readable. The mode, the addresses, the length
+and the time are not hidden. There is no forward secrecy: change keys now and
+then.
+
+AES has no tables: the S-box is computed, so that time and memory access do not
+depend on the key. It takes some ms a message.
+
+## Code
+
+`core/aes256.h`, `core/msg_crypt.h`, `peripherals/uid.h`. Tests with the vectors
+of FIPS 197 C.3 and of NIST CAVP (CCM, VTT256): `tests/unit/aes256.cpp`,
+`tests/unit/msg_crypt.cpp`.
