@@ -30,9 +30,24 @@ inside the radio that has not been tried.
 
 Frequencies differ by region, for example 144.800 MHz in Europe.
 
-- The radio uses 1200 baud and your callsign from the settings.
+- The radio uses 1200 baud and your callsign from the settings, with an SSID if
+  you write one: `N0CALL-7`.
 - **PTT** sends one position report. It needs a GPS fix. Nothing is sent
-  without one, and nothing is sent at regular times.
+  without one, and nothing is sent at regular times unless you switch it on:
+- **Settings > APRS > Beacon** sends the position every 1 to 60 minutes, and
+  **Beacon after move** after 100 m to 3 km on the way. Both need a GPS fix.
+- **Acknowledge: On** answers messages to your callsign that ask for it. Without
+  it the sender may repeat the message; the radio stores it once.
+- **Path** lets digipeaters relay these. **Direct** is for a short distance;
+  WIDE1-1, WIDE2-1 is usual on the road.
+- These transmit by themselves, on a quiet channel, with the radio on its main
+  screen in the APRS mode. An open menu, a receive-only channel and standby stop
+  them.
+- **SOS**: give F1 the action **APRS emergency** (**Settings > Accessibility**).
+  In the APRS mode it sends your position as an emergency at once and every
+  minute, until you press it again. The screen shows "SOS beacon on". Try it
+  only on a channel where nobody can take it for real. Do not rely on it: it
+  helps only if somebody receives it.
 - **Menu > APRS** lists the stations heard, with distance and direction when the
   radio knows its own place. It also reads Mic-E positions and telemetry.
 - Texts: **Messages > New Message**, addressed to a callsign such as `N0CALL-7`.

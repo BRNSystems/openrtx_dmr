@@ -95,7 +95,7 @@ keys, screenshots, PTT, scripts.
 So **nobody can control your radio over the air**. What others can make the radio
 do is limited to this, each with its own setting that is off as delivered:
 
-- answer a ping, a data packet, a radio check or a call alert,
+- answer a ping, a data packet, a radio check, a call alert or an APRS message,
 - receive a file into `/inbox`,
 - relay an APRS or mesh packet,
 - trigger one of your scripts with a message, if you wrote it to do so.

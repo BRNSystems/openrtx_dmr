@@ -2743,6 +2743,16 @@ static void _ui_runKeyAction(const uint8_t action, bool *sync_rtx)
             _ui_nextStep();
             break;
 #endif
+#ifdef CONFIG_APRS_AUTO
+        case KEY_ACTION_APRS_SOS:
+            // Started in the mode that sends it, ended anywhere
+            state.aprsSos = !state.aprsSos
+                         && (state.channel.mode == OPMODE_APRS);
+            vp_beep(state.aprsSos ? BEEP_FUNCTION_LATCH_ON :
+                                    BEEP_FUNCTION_LATCH_OFF,
+                    LONG_BEEP);
+            break;
+#endif
 #ifdef CONFIG_DMR
         case KEY_ACTION_DMR_ALERT:
         case KEY_ACTION_DMR_CHECK:

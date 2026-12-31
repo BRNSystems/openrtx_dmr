@@ -485,6 +485,14 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
 #endif
     #ifdef CONFIG_APRS
         case OPMODE_APRS:
+#ifdef CONFIG_APRS_AUTO
+            if (last_state.aprsSos) {
+                gfx_print(layout.line2_pos, layout.line2_font,
+                          TEXT_ALIGN_CENTER, theme_color(THEME_WARNING),
+                          "SOS beacon on");
+                break;
+            }
+#endif
             gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
                   theme_color(THEME_TEXT), "APRS 1200 AFSK");
             break;

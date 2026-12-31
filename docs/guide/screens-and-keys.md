@@ -49,9 +49,11 @@ mode, where it sends the picture from any screen.
 
 **Settings > Accessibility > F1 short** and **F1 long** give the key another
 action: None, Scan, A/B, Dual watch, Scope, Recorder, TX power, Mode,
-Bandwidth, Key lock, Macro menu, Voice, Call alert, Radio check, Emergency or
-Summary. Summary speaks what is set on the channel.
-Sql up, Sql down and Next step change the squelch and the tuning step. Call alert, Radio check and Emergency transmit. **Long press** on the same page
+Bandwidth, Key lock, Macro menu, Voice, Call alert, Radio check, Emergency,
+Summary, Sql up, Sql down, Next step or APRS emergency. Summary speaks what is
+set on the channel. Sql up, Sql down and Next step change the squelch and the
+tuning step. Call alert, Radio check, Emergency and
+[APRS emergency](data-modes.md#aprs) transmit. **Long press** on the same page
 sets how long a long press is.
 
 ## MONI macros

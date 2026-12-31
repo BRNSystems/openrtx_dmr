@@ -42,6 +42,7 @@ extern const struct Adc adc1;
 /* Device supports an optional GPS chip */
 #define CONFIG_GPS
 #define CONFIG_APRS
+#define CONFIG_APRS_AUTO        /* APRS beacons and acknowledgements */
 #define CONFIG_GPS_STM32_USART1
 #define CONFIG_NMEA_RBUF_SIZE 128
 
