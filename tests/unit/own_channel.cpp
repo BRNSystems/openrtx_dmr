@@ -23,6 +23,7 @@ extern "C" {
 #include "core/config_file.h"
 #include "core/fs.h"
 #include "core/msg_contacts.h"
+#include "core/relay_tx.h"
 #include "emulator.h"
 #include "rtx/rtx.h"
 
@@ -180,6 +181,31 @@ TEST_CASE("The gateway is away", "[gateway]")
         ui_dualUpdate(false, &sync);
         REQUIRE(state.dualSideB == 0);
         REQUIRE(state.channel.mode == OPMODE_FM);
+    }
+    SECTION("in standby, which listens to both sides")
+    {
+        state.dualOther.channel = cps_getDefaultChannel();
+        state.dualOther.channel.rx_frequency = MEMORY;
+        ui_dualForce(true);
+        bool looked = false;
+        for (int i = 0; i < 400; i++) {
+            now += 25;
+            ui_dualUpdate(false, &sync);
+            looked = looked || state.dualAway;
+        }
+        REQUIRE_FALSE(looked);
+
+        // Back home it does
+        gateway_comeBack();
+        for (int i = 0; (i < 400) && !state.dualAway; i++) {
+            now += 25;
+            ui_dualUpdate(false, &sync);
+        }
+        REQUIRE(state.dualAway);
+        REQUIRE(relayTx_allowed() != 0);
+        ui_dualForce(false);
+        ui_dualUpdate(false, &sync);
+        REQUIRE(relayTx_allowed() == 0);
     }
     SECTION("when the PC or a script changes the frequency")
     {
