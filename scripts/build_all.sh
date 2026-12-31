@@ -45,7 +45,7 @@ build_cm7() {
 }
 
 scripts_tests() {
-  for t in test_rtxctl test_rtxctl_script test_rtxc_editor test_size_report test_vpc_tool test_companion test_tle_select; do
+  for t in test_rtxctl test_rtxctl_rigctld test_rtxctl_script test_rtxc_editor test_size_report test_vpc_tool test_companion test_tle_select; do
     python3 scripts/$t.py > "$L"/$t.log 2>&1 || echo "FAIL $t"
   done
 }
