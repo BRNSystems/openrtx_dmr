@@ -12,16 +12,14 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
-- **Newest: `mduv3x0p` at e3b6621d**, 14 targets, 153 tests OK, **flashed**,
-  DMR answers in standby and pings from their screen checked on the air.
-  Agents in parallel (user, 2026-12-31), common rules in the scratchpad's
-  brief.md: `net-services`/`net-services-air` (merges mduv3x0p itself),
-  `decoders` (FX.25, RS41, SAME), `field-more` (satellites, radar, TOTP ...),
-  `everyday-more` (faults, CSBK preamble, standby rest, APRS beacons); pager
-  project: `digimodes` (browser), `app-digi` (Android app, VPN). Merge one at a
-  time, net-services first; settings and strings conflict: append. The main
-  session alone uses the radio and the USRP. Next on the air: deviation and
-  carrier swing of M17, then the pager's other modes.
+- **Newest (16:40): `mduv3x0p`** has net-services-air, net-private-default
+  (10.184.x.y on USB Network instead of 12.x, user's wish), m17-tx-start.
+  `decoders` is merged on the branch `merge-decoders`, full check running; then
+  field-more and everyday-more in the same way (keep both sides, ours first,
+  then `scripts/settings_doc.py`). Pager: `digimodes` (browser login, then all
+  modes of the radio that fit, code of the radio may be copied: GPL), `app-digi`
+  (Android app with VPN, 10.184). The main session alone uses the radio and the
+  USRP. `rtxctl.py config set` with a wrong section is accepted silently: fix.
 - **Saved 2026-12-31 (dark mode, RX after TX):** `mduv3x0p` at 9438fa71
   (merged: dark-mode, docs-guide, answers-test), 14 targets, 153 tests OK,
   flashed. **Fixed: after every transmission the receiver was off frequency**

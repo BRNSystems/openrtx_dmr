@@ -235,6 +235,29 @@ transmit there), receive on "TX/RX"; carrier offset
   the PC's PTT, which sends silence).
 - [ ] Repeater DMR, private call and answer, tones, SSTV, Hell text, files.
 
+### Network services on the radio (2026-12-31)
+
+`mduv3x0p` 62c141d9, Linux PC, USB cable:
+- [x] Ping 3 ms, time, echo, SNTP, status page; login with the password, wrong
+  one refused; channels, files (11 KB in 0.4 s), message board (a forged form
+  refused); 40 pages in a row in 1.1 s; `rtxctl.py -p udp`.
+- [x] /sys, settings.ini and `config get` refused over the network, also with
+  `..`, `%2e` and `//`.
+- [x] By radio, M17: the pager's browser opened a TCP connection and got the
+  answer 401 (login needed).
+- [ ] Pages by scripts, a whole page by radio, DMR, host link by radio, the new
+  default addresses 10.184.x.y, Windows, a phone.
+- Open: with the menu open the radio answered nothing by radio; repeat with
+  `everyday-more` merged.
+
+### M17 and System Fusion transmitter (2026-12-31)
+
+433.5 MHz, 1 mW, measured with the USRP, before and after:
+- Outer symbols M17 1.84, now 2.40 kHz; System Fusion now 2.74 (2.70 wanted).
+- Carrier on frequency within 30 ms of the PA, before the preamble; it was 6 kHz
+  off and slid into the preamble.
+- FM still starts clean. Not measured: VHF, other power levels.
+
 ### M17 with the pager as the other station (2026-12-31)
 
 433.5 MHz, radio 1 mW, pager -30 dBm, a few metres apart; measured by the
