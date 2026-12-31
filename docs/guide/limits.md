@@ -59,7 +59,7 @@ received there in 54 of 64 tries, on UHF in 47 of 48.
 
 **DMR and System Fusion voice** sent before the evening of 2026-12-31 was damaged
 by a wrong table in the voice encoder. DMR was measured again: no wrong bit in 126
-frames. System Fusion was not measured again.
+frames. System Fusion now sends the same speech data as DMR.
 
 M17 and System Fusion voice was sent with the PTT of the PC, which sends silence.
 The microphone in these modes was not tried.

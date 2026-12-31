@@ -290,9 +290,10 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
           pages open and read with the radio, writing and sending not tried
     - [ ] X P25 voice: the order of its 144 bits is in no free document we
           found (TIA-102.BAAA); dPMR, YSF texts
-    - [ ] Y **DMR and Fusion voice sent by the radio was scrambled wrongly** in
+    - [x] Y **DMR and Fusion voice sent by the radio was scrambled wrongly** in
           nearly every frame, fixed in 1f855da0. DMR measured: 2.5 wrong bits
-          a frame before, 0 in 126 frames now. Open: Fusion
+          a frame before, 0 in 126 frames now. Fusion sends the same speech
+          words as DMR now
     - [x] W demo files and a demo for every feature (docs/guide/demo.md),
           installed on the radio
     From the audit of the old plans (2026-12-31):

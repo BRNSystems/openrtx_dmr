@@ -259,7 +259,9 @@ Signals of scripts/dv_test.py and scripts/gen_signals.py, 1 mW from the radio.
   build container has no node and leaves the tests of the pages out.
 - [ ] By hand: PTT + `#` (1750 Hz) and PTT + digits (DTMF). Not possible with the
   PTT of the PC, which sends the audio of the PC.
-- [ ] Fusion voice after the fix; DMR, NXDN, D-STAR with a radio of another maker,
+- [x] Fusion voice after the fix: the words A and B of the silence sent are those
+  of DMR (0x002; 0x2B9, 0x2D9, 0x2B3), before 0x1BD, 0x1DD.
+- [ ] DMR, NXDN, D-STAR with a radio of another maker,
   and by ear.
 
 ### Settings saved in the background (branch settings-save)
