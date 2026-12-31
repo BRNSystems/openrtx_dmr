@@ -3407,6 +3407,7 @@ uint16_t _ui_usbNetSetting(const uint8_t item)
         [USB_NET_ITEM_DNS] = SETTING_NET_DNS,
         [USB_NET_ITEM_SHELL] = SETTING_NET_SHELL,
         [USB_NET_ITEM_CHAT] = SETTING_NET_CHAT,
+        [USB_NET_ITEM_LIST] = SETTING_COUNT,
 #endif
     };
 
@@ -3429,6 +3430,7 @@ static int usbNetName(char *buf, uint8_t max_len, uint8_t index)
         [USB_NET_ITEM_DNS] = "Name search",
         [USB_NET_ITEM_SHELL] = "Command line",
         [USB_NET_ITEM_CHAT] = "Group messages",
+        [USB_NET_ITEM_LIST] = "All addresses",
 #endif
     };
 
@@ -3498,6 +3500,7 @@ static int usbNetValue(char *buf, uint8_t max_len, uint8_t index)
             return 0;
         case USB_NET_ITEM_PAGES:
         case USB_NET_ITEM_AIR:
+        case USB_NET_ITEM_LIST:
             buf[0] = '\0';
             return 0;
 #endif
@@ -3547,12 +3550,29 @@ static int netPageName(char *buf, uint8_t max_len, uint8_t index)
     return netSettingName(buf, max_len, SETTING_NET_PAGE(index));
 }
 
+uint16_t _ui_netAirSetting(const uint8_t item)
+{
+    static const uint16_t ids[NET_AIR_ITEMS] = {
+        SETTING_NET_AIR,
+        SETTING_NET_AIR_USB,
+        SETTING_NET_AIR_ID,
+        SETTING_NET_AIR_CHANGE,
+        SETTING_NET_AIR_HOSTLINK,
+        SETTING_NET_AIR_ERRORS,
+        SETTING_NET_AIR_KNOWN,
+        SETTING_NET_AIR_TIME,
+        SETTING_NET_AIR_SHARE,
+    };
+
+    return (item < NET_AIR_ITEMS) ? ids[item] : SETTING_COUNT;
+}
+
 static int netAirName(char *buf, uint8_t max_len, uint8_t index)
 {
     if (index >= NET_AIR_ITEMS)
         return -1;
 
-    return netSettingName(buf, max_len, SETTING_NET_AIR + index);
+    return netSettingName(buf, max_len, _ui_netAirSetting(index));
 }
 
 static int netAirValue(char *buf, uint8_t max_len, uint8_t index)
@@ -3560,13 +3580,25 @@ static int netAirValue(char *buf, uint8_t max_len, uint8_t index)
     if (index >= NET_AIR_ITEMS)
         return -1;
 
-    return _ui_settingsListValue(buf, max_len, SETTING_NET_AIR + index);
+    const uint16_t id = _ui_netAirSetting(index);
+    if (id != SETTING_NET_AIR_ID)
+        return _ui_settingsListValue(buf, max_len, id);
+
+    if (radioUi->edit_mode)
+        sniprintf(buf, max_len, "%s_", radioUi->new_sms_text);
+    else if (last_state.settings.netAirId == 0)
+        sniprintf(buf, max_len, "Off");
+    else
+        sniprintf(buf, max_len, "%lu",
+                  (unsigned long)last_state.settings.netAirId);
+    return 0;
 }
 
 void _ui_drawNetAir(ui_state_t *ui_state)
 {
     const bool on = (last_state.settings.netAir != 0);
 
+    radioUi = ui_state;
     gfx_clearScreen();
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
               theme_color(on ? THEME_WARNING : THEME_TEXT), "%s",

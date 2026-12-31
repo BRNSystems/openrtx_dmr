@@ -13,6 +13,7 @@
 #include "core/input.h"
 #include "core/channel_text.h"
 #include "core/gps.h"
+#include "core/net_overview.h"
 #include "core/remote_status.h"
 #include "core/settings_table.h"
 #include "core/state.h"
@@ -444,6 +445,36 @@ void _ui_drawRemote(void)
         pos.y += layout.menu_h;
     }
     drawAnswer(&answer, pos);
+}
+
+uint8_t _ui_netOverviewRows(void)
+{
+    char name[NET_OVERVIEW_TEXT];
+    char value[NET_OVERVIEW_TEXT];
+    uint8_t rows = 0;
+
+    while (netOverview_row(rows, name, value) == 0)
+        rows++;
+
+    return rows;
+}
+
+void _ui_drawNetOverview(const uint8_t selected)
+{
+    const uint8_t rows = _ui_menuRows();
+    const uint8_t first = (selected >= rows) ? (selected - rows + 1) : 0;
+    char name[NET_OVERVIEW_TEXT];
+    char value[NET_OVERVIEW_TEXT];
+    point_t pos = layout.line1_pos;
+
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), "All addresses");
+    for (uint8_t i = 0; i < rows; i++) {
+        if (netOverview_row(first + i, name, value) != 0)
+            break;
+        _ui_toolsRow(pos, (first + i) == selected, name, value);
+        pos.y += layout.menu_h;
+    }
 }
 #endif
 

@@ -56,26 +56,33 @@ static const char *const calcTokens[] = {
     "asin(", "acos(", "atan(", "abs(", "pi",   "e",    "ans",
 };
 
-static const char *const menuNames[] = { "Calculator", "Ciphers",
-                                         "RF calculations", "Unit conversion",
-                                         "Diagnostics",
+static const char *const menuNames[] = {
+    "Calculator",
+    "Ciphers",
+    "RF calculations",
+    "Unit conversion",
+    "Diagnostics",
 #ifdef CONFIG_NET_TOOLS
-                                         "Ping", "Packets heard",
+    "Ping",
+    "Packets heard",
 #ifdef CONFIG_NET_SERVICES
-                                         "Status by radio",
+    "Status by radio",
+    "All addresses",
 #endif
 #endif
 #ifdef CONFIG_NET_CLIENTS
-                                         "Web pages", "Terminal", "IRC",
+    "Web pages",
+    "Terminal",
+    "IRC",
 #endif
 #ifdef CONFIG_FIELD_TOOLS
-                                         "More tools",
+    "More tools",
 #endif
 #ifdef CONFIG_SCRIPT
-                                         "Scripts",
+    "Scripts",
 #endif
 #ifdef CONFIG_DMR
-                                         "DMR call",
+    "DMR call",
 #endif
 };
 
@@ -90,6 +97,7 @@ enum toolsMenu {
     MENU_HEARD,
 #ifdef CONFIG_NET_SERVICES
     MENU_REMOTE,
+    MENU_ADDRESSES,
 #endif
 #endif
 #ifdef CONFIG_NET_CLIENTS
@@ -118,6 +126,7 @@ enum toolsView {
     VIEW_PING,
     VIEW_HEARD,
     VIEW_REMOTE,
+    VIEW_ADDRESSES,
     VIEW_WEB,
     VIEW_TERMINAL,
     VIEW_SCRIPTS,
@@ -250,6 +259,16 @@ static uint8_t moveSelection(const uint8_t sel, const size_t count,
     return sel;
 }
 
+#ifdef CONFIG_NET_SERVICES
+static void addressesKey(const kbd_msg_t msg)
+{
+    if (msg.keys & KEY_ESC)
+        tl->view = VIEW_MENU;
+    else
+        tl->selected = moveSelection(tl->selected, _ui_netOverviewRows(), msg);
+}
+#endif
+
 static void textReset(struct textEdit *te, char *buf, const size_t cap)
 {
     buf[0] = '\0';
@@ -342,6 +361,10 @@ static bool menuKey(const kbd_msg_t msg)
         case MENU_REMOTE:
             if (_ui_netToolsEnter() == 0)
                 tl->view = VIEW_REMOTE;
+            break;
+        case MENU_ADDRESSES:
+            tl->selected = 0;
+            tl->view = VIEW_ADDRESSES;
             break;
 #endif
 #endif
@@ -718,6 +741,9 @@ bool _ui_toolsKey(const kbd_msg_t msg, bool *sync_rtx)
             _ui_netToolsExit();
             tl->view = VIEW_MENU;
             break;
+        case VIEW_ADDRESSES:
+            addressesKey(msg);
+            break;
 #endif
 #endif
 #ifdef CONFIG_NET_CLIENTS
@@ -1021,6 +1047,9 @@ void _ui_drawTools(void)
 #ifdef CONFIG_NET_SERVICES
         case VIEW_REMOTE:
             _ui_drawRemote();
+            break;
+        case VIEW_ADDRESSES:
+            _ui_drawNetOverview(tl->selected);
             break;
 #endif
 #endif
