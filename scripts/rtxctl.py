@@ -87,6 +87,7 @@ import sys
 import threading
 import time
 import unicodedata
+import wave
 import zlib
 from dataclasses import dataclass
 from pathlib import Path
@@ -121,6 +122,7 @@ SCRIPT_STATUS, SCRIPT_LIST, SCRIPT_START, SCRIPT_CHECK, SCRIPT_STOP, \
     SCRIPT_AUTOSTART, SCRIPT_CLEAR, SCRIPT_OUTPUT = range(8)
 CMD_CHANNEL = 0x6F
 CMD_SONDE = 0x70
+CMD_OOK_RX = 0x72
 CMD_STACKS = 0x0B
 STACK_ENTRY = struct.Struct("<8sII")
 CMD_SET_RSSI_CAL = 0x0C
@@ -4241,6 +4243,175 @@ def cmd_script(link: Link, args) -> None:
         script_command(link, SCRIPT_CLEAR)
 
 
+# -- Keyed remotes and sensors ----------------------------------------------------
+
+(OOK_STATUS, OOK_HEARD, OOK_UNKNOWN, OOK_START, OOK_STOP, OOK_SAMPLES,
+ OOK_TIMES, OOK_CLEAR) = range(8)
+OOK_STATUS_FORMAT = "<HhBBBIII"
+OOK_STATUS_FIELDS = ("noise", "level", "carrier", "capture", "devices",
+                     "generation", "times", "samples")
+OOK_HEARD_FORMAT = "<IHBBIhHBBBBB"
+OOK_HEARD_FIELDS = ("age_ms", "repeats", "kind", "flags", "id", "temperature",
+                    "pulse_us", "channel", "humidity", "protocol", "argument",
+                    "extra")
+OOK_RATE = 24000
+OOK_KIND_UNKNOWN = 0
+OOK_POLL_S = 0.3
+OOK_READ_PAUSE_S = 0.005  # Of samples: 170 ms of them fit in a few reads
+
+
+def ook_command(link: Link, op: int, payload: bytes = b"") -> bytes:
+    try:
+        return link.command(CMD_OOK_RX, bytes([op]) + payload)
+    except LinkError as err:
+        if err.status == -EPERM:
+            raise LinkError("the radio does not receive OOK: rtxctl.py mode "
+                            "ook, setting ook_rx", err.status) from err
+        raise
+
+
+def ook_status(link: Link) -> dict:
+    payload = ook_command(link, OOK_STATUS)
+    size = struct.calcsize(OOK_STATUS_FORMAT)
+    if len(payload) < size:
+        raise LinkError("short OOK response")
+    return dict(zip(OOK_STATUS_FIELDS,
+                    struct.unpack(OOK_STATUS_FORMAT, payload[:size])))
+
+
+def ook_heard(link: Link, index: int):
+    """A device of the radio's list, None past its end."""
+    try:
+        payload = ook_command(link, OOK_HEARD, bytes([index]))
+    except LinkError as err:
+        if err.status == -ENOENT:
+            return None
+        raise
+    size = struct.calcsize(OOK_HEARD_FORMAT)
+    if len(payload) < size:
+        raise LinkError("short OOK response")
+    heard = dict(zip(OOK_HEARD_FIELDS,
+                     struct.unpack(OOK_HEARD_FORMAT, payload[:size])))
+    heard["text"] = payload[size:].decode("ascii", errors="replace")
+    return heard
+
+
+def ook_unknown(link: Link) -> list[int]:
+    """On and off times of the last unknown frame, us."""
+    times: list[int] = []
+    while True:
+        payload = ook_command(link, OOK_UNKNOWN, struct.pack("<H", len(times)))
+        if not payload:
+            return times
+        times += struct.unpack(f"<{len(payload) // 2}h", payload)
+
+
+def ook_text(heard: dict) -> str:
+    return (f"{heard['text']}, {heard['repeats']} times, "
+            f"{heard['age_ms'] / 1000:.0f} s ago")
+
+
+def ook_read(link: Link, op: int, position: int) -> tuple[int, list[int]]:
+    """Samples or times from a position on; the position given is a later one
+    if the radio has overwritten what was asked for."""
+    payload = ook_command(link, op, struct.pack("<I", position))
+    if len(payload) < 4:
+        raise LinkError("short OOK response")
+    count = (len(payload) - 4) // 2
+    return (struct.unpack("<I", payload[:4])[0],
+            list(struct.unpack(f"<{count}h", payload[4:4 + 2 * count])))
+
+
+def ook_stream(link: Link, op: int, position: int, seconds: float):
+    """Yield (samples lost, samples) for some seconds, or until ctrl-C."""
+    end = time.monotonic() + seconds
+    try:
+        while time.monotonic() < end:
+            start, numbers = ook_read(link, op, position)
+            if numbers:
+                yield start - position, numbers
+            position = start + len(numbers)
+            if not numbers:
+                time.sleep(OOK_READ_PAUSE_S)
+    except KeyboardInterrupt:
+        pass
+
+
+def cmd_ook_list(link: Link, args) -> None:
+    if args.clear:
+        ook_command(link, OOK_CLEAR)
+        return
+    if args.watch:
+        ook_watch(link)
+        return
+
+    index = 0
+    while (heard := ook_heard(link, index)) is not None:
+        print(ook_text(heard))
+        if heard["kind"] == OOK_KIND_UNKNOWN and index == 0:
+            print("  times, us:", *ook_unknown(link))
+        index += 1
+    if index == 0:
+        print("nothing heard")
+
+
+def ook_watch(link: Link) -> None:
+    last = ook_status(link)["generation"]
+    try:
+        while True:
+            generation = ook_status(link)["generation"]
+            heard = ook_heard(link, 0) if generation != last else None
+            if heard:
+                print(time.strftime("%H:%M:%S"), heard["text"], flush=True)
+                if heard["kind"] == OOK_KIND_UNKNOWN:
+                    print("  times, us:", *ook_unknown(link), flush=True)
+            last = generation
+            time.sleep(OOK_POLL_S)
+    except KeyboardInterrupt:
+        pass
+
+
+def cmd_ook_status(link: Link, args) -> None:
+    status = ook_status(link)
+    print(f"noise {status['noise']}, carrier "
+          f"{'on' if status['carrier'] else 'off'} at {status['level']}, "
+          f"{status['devices']} devices, {status['times']} times read")
+
+
+def cmd_ook_capture(link: Link, args) -> None:
+    lost = count = 0
+    ook_command(link, OOK_START)
+    try:
+        with wave.open(args.file, "wb") as out:
+            out.setnchannels(1)
+            out.setsampwidth(2)
+            out.setframerate(OOK_RATE)
+            for gap, samples in ook_stream(link, OOK_SAMPLES, 0,
+                                           args.seconds):
+                # Silence for what was lost keeps the time right
+                out.writeframes(bytes(2 * gap)
+                                + struct.pack(f"<{len(samples)}h", *samples))
+                lost += gap
+                count += gap + len(samples)
+    finally:
+        ook_command(link, OOK_STOP)
+    print(f"{args.file}: {count / OOK_RATE:.1f} s, {lost} samples lost")
+
+
+def cmd_ook_times(link: Link, args) -> None:
+    lost = count = 0
+    position = ook_status(link)["times"]
+    with open(args.file, "w", encoding="ascii") as out:
+        out.write("# on (+) and off (-) times, us\n")
+        for gap, times in ook_stream(link, OOK_TIMES, position, args.seconds):
+            if gap:
+                out.write(f"# {gap} lost\n")
+            out.writelines(f"{value}\n" for value in times)
+            lost += gap
+            count += len(times)
+    print(f"{args.file}: {count} times, {lost} lost")
+
+
 def cmd_channel(link: Link, args) -> None:
     if not 1 <= args.number <= 0xFFFF:
         raise LinkError("channels are numbered from 1")
@@ -5229,6 +5400,25 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--watch", action="store_true",
                    help="print each frame as it comes, ctrl-C ends")
     p.set_defaults(func=cmd_sonde)
+
+    p = sub.add_parser("ook", help="remotes and sensors heard in the mode ook")
+    ook = p.add_subparsers(dest="ook_op", required=True)
+    p = ook.add_parser("list", help="devices heard, the last first")
+    p.add_argument("--watch", action="store_true",
+                   help="print each message as it comes, ctrl-C ends")
+    p.add_argument("--clear", action="store_true", help="forget them")
+    p.set_defaults(func=cmd_ook_list)
+    p = ook.add_parser("status", help="noise and carrier as the radio sees "
+                       "them")
+    p.set_defaults(func=cmd_ook_status)
+    for name, func, text in (
+            ("capture", cmd_ook_capture, "store the receiver's samples, to be "
+             "read again with ook_replay_tool"),
+            ("times", cmd_ook_times, "store the on and off times")):
+        p = ook.add_parser(name, help=text)
+        p.add_argument("file", help="WAV" if name == "capture" else "text")
+        p.add_argument("--seconds", type=float, default=10.0)
+        p.set_defaults(func=func)
     return parser
 
 

@@ -27,6 +27,7 @@ import threading
 import time
 import unittest
 import unittest.mock
+import wave
 import zlib
 from pathlib import Path
 
@@ -2331,6 +2332,86 @@ class TestSonde(unittest.TestCase):
     def test_wrong_mode(self):
         with self.assertRaisesRegex(rtxctl.LinkError, "mode sonde"):
             self.run_cli(None)
+
+
+class TestOok(unittest.TestCase):
+    """A radio that hears two devices and 1000 samples a read."""
+
+    def setUp(self):
+        self.calls = []
+        self.samples = list(range(-500, 500))
+        self.clock = 0.0
+
+    def command(self, cmd, payload=b"", timeout=0.5, once=False):
+        assert cmd == rtxctl.CMD_OOK_RX
+        op = payload[0]
+        self.calls.append(op)
+        if op == rtxctl.OOK_STATUS:
+            return struct.pack(rtxctl.OOK_STATUS_FORMAT, 5000, -120, 1, 0, 2,
+                               7, 40, 0)
+        if op == rtxctl.OOK_HEARD:
+            if payload[1] > 1:
+                raise rtxctl.LinkError("none", -rtxctl.ENOENT)
+            text = (b"Unknown 28", b"EV1527 9A345 3")[payload[1]]
+            return struct.pack(rtxctl.OOK_HEARD_FORMAT, 2000, 4, payload[1], 0,
+                               0x9A345, 0, 350, 0, 255, 1, 3, 0) + text
+        if op == rtxctl.OOK_UNKNOWN:
+            first = struct.unpack("<H", payload[1:])[0]
+            return struct.pack("<3h", 750, -250, 1000)[2 * first:]
+        if op in (rtxctl.OOK_SAMPLES, rtxctl.OOK_TIMES):
+            self.clock += 0.1
+            position = struct.unpack("<I", payload[1:])[0]
+            start = 0 if op == rtxctl.OOK_TIMES else position
+            start = max(start, position)
+            if start == 252:  # Read too late
+                start = 352
+            part = self.samples[start:start + 252]
+            return struct.pack(f"<I{len(part)}h", start, *part)
+        return b""
+
+    def run_cli(self, *argv):
+        args = rtxctl.build_parser().parse_args(["ook", *argv])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), \
+                unittest.mock.patch("time.monotonic", lambda: self.clock), \
+                unittest.mock.patch("time.sleep", lambda s: None):
+            args.func(self, args)
+        return out.getvalue()
+
+    def test_list(self):
+        self.assertEqual(self.run_cli("list").splitlines(), [
+            "Unknown 28, 4 times, 2 s ago", "  times, us: 750 -250 1000",
+            "EV1527 9A345 3, 4 times, 2 s ago"])
+        self.assertEqual(self.run_cli("status"), "noise 5000, carrier on at "
+                         "-120, 2 devices, 40 times read\n")
+
+    def test_capture(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "a.wav")
+            self.run_cli("capture", path, "--seconds", "1")
+            with wave.open(path) as wav:
+                self.assertEqual(wav.getframerate(), 24000)
+                data = wav.readframes(wav.getnframes())
+        samples = list(struct.unpack(f"<{len(data) // 2}h", data))
+        self.assertEqual(samples, self.samples[:252] + [0] * 100
+                         + self.samples[352:])
+        self.assertEqual(self.calls[0], rtxctl.OOK_START)
+        self.assertEqual(self.calls[-1], rtxctl.OOK_STOP)
+
+    def test_times(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "a.txt")
+            self.run_cli("times", path, "--seconds", "0.35")
+            with open(path, encoding="ascii") as lines:
+                times = [int(x) for x in lines if not x.startswith("#")]
+        self.assertEqual(times, self.samples[40:])
+
+    def test_wrong_mode(self):
+        def refuse(*_args, **_kwargs):
+            raise rtxctl.LinkError("mode", -rtxctl.EPERM)
+        self.command = refuse
+        with self.assertRaisesRegex(rtxctl.LinkError, "mode ook"):
+            self.run_cli("list")
 
 
 if __name__ == "__main__":
