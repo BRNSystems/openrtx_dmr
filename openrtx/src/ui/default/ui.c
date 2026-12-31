@@ -86,6 +86,7 @@
 #include "core/selcall.h"
 #include "core/rssi.h"
 #include "hwconfig.h"
+#include "core/gateway.h"
 #include "core/voicePromptUtils.h"
 #include "core/beeps.h"
 #ifdef CONFIG_POCSAG
@@ -96,7 +97,6 @@
 #endif
 #ifdef CONFIG_SMS_HISTORY
 #include "core/msg_contacts.h"
-#include "core/gateway.h"
 #include "core/msg_crypt.h"
 #endif
 #ifdef CONFIG_CW
