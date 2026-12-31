@@ -79,6 +79,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/base64.c',
                'openrtx/src/core/inet.c',
                'openrtx/src/core/ip_packet.c',
+               'openrtx/src/core/aes256.c',
                'openrtx/src/core/remote_status.c',
                'openrtx/src/core/game_random.c',
                'openrtx/src/core/game_session.c',
@@ -2305,6 +2306,12 @@ netbridge_test = executable('netbridge_test',
                                        'tests/unit/netbridge.cpp'],
                             kwargs  : own_test_opts)
 
+aes256_test = executable('aes256_test',
+                         sources : ['openrtx/src/core/aes256.c',
+                                    'openrtx/src/core/sha256.c',
+                                    'tests/unit/aes256.cpp'],
+                         kwargs  : own_test_opts)
+
 sha256_test = executable('sha256_test',
                          sources : ['openrtx/src/core/sha256.c',
                                     'tests/unit/sha256.cpp'],
@@ -2822,6 +2829,7 @@ test('Network Guard Test', net_guard_test)
 test('Network Password Test', net_auth_test)
 test('TCP Server Test', tcp_test)
 test('SHA-256 Test', sha256_test)
+test('AES-256 Test', aes256_test)
 test('M17 fast packet frames', m17_fast_test)
 test('M17 confirmed packets', m17_arq_test)
 test('M17 packets confirmed together', m17_bundle_test)
