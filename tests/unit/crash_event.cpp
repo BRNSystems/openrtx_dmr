@@ -27,8 +27,8 @@ TEST_CASE("Crash report becomes an event", "[eventlog][crash]")
     REQUIRE(party(rec.src) == "HARDFAULT");
     REQUIRE(party(rec.dst) == "0801a2b4");
 
-    REQUIRE(crashEvent_fill("reset: software\n\r\n***Stack overflow\r\n",
-                            &rec));
+    REQUIRE(
+        crashEvent_fill("reset: software\n\r\n***Stack overflow\r\n", &rec));
     REQUIRE(party(rec.src) == "STACK");
     REQUIRE(rec.dst[0] == '\0');
 
@@ -46,8 +46,9 @@ TEST_CASE("A normal start is no event", "[eventlog][crash]")
 {
     struct eventRecord rec = {};
 
-    for (const char *report : { "", "reset: brown-out pin power-on\n"
-                                    "no error recorded",
+    for (const char *report : { "",
+                                "reset: brown-out pin power-on\n"
+                                "no error recorded",
                                 "reset: pin software\nno error recorded" })
         REQUIRE_FALSE(crashEvent_fill(report, &rec));
     REQUIRE(rec.kind == 0);

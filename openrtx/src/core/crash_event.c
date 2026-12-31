@@ -24,14 +24,10 @@ static const struct {
     const char *text;
     const char *cause; ///< At most EVENTLOG_PARTY_LEN characters.
 } causes[] = {
-    { "Stack overflow", "STACK" },
-    { "Out of memory", "NO MEMORY" },
-    { "HardFault", "HARDFAULT" },
-    { "MemManage", "MEMFAULT" },
-    { "BusFault", "BUSFAULT" },
-    { "UsageFault", "USEFAULT" },
-    { "Deadlock", "DEADLOCK" },
-    { "***", "ERROR" },
+    { "Stack overflow", "STACK" }, { "Out of memory", "NO MEMORY" },
+    { "HardFault", "HARDFAULT" },  { "MemManage", "MEMFAULT" },
+    { "BusFault", "BUSFAULT" },    { "UsageFault", "USEFAULT" },
+    { "Deadlock", "DEADLOCK" },    { "***", "ERROR" },
     { "watchdog", "WATCHDOG" },
 };
 

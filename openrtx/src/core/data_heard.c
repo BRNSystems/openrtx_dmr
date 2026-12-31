@@ -36,8 +36,7 @@ void dataHeard_last(struct dataHeard *heard)
     pthread_mutex_unlock(&mutex);
 }
 
-void dataHeard_hex(const struct dataHeard *heard, char *out,
-                   const size_t size)
+void dataHeard_hex(const struct dataHeard *heard, char *out, const size_t size)
 {
     static const char digits[] = "0123456789abcdef";
     size_t pos = 0;

@@ -42,9 +42,9 @@ static void contacts(const char *text)
         REQUIRE(fs_unmount() == 0);
     REQUIRE(fs_format() == 0);
     REQUIRE(fs_mkdir("/msg") == 0);
-    REQUIRE(fs_open(&file, MSG_CONTACTS_FILE,
-                    FS_O_WRITE | FS_O_CREATE | FS_O_TRUNC)
-            == 0);
+    REQUIRE(
+        fs_open(&file, MSG_CONTACTS_FILE, FS_O_WRITE | FS_O_CREATE | FS_O_TRUNC)
+        == 0);
     REQUIRE(fs_write(file, text, strlen(text)) == (int)strlen(text));
     REQUIRE(fs_close(file) == 0);
 }

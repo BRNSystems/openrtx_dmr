@@ -55,11 +55,20 @@ TEST_CASE("Every menu entry has a help text", "[ui][help]")
     SECTION("Menus")
     {
         const uint8_t screens[] = {
-            MENU_TOP,       MENU_SETTINGS,    MENU_BACKUP_RESTORE,
-            MENU_INFO,      SETTINGS_DISPLAY, SETTINGS_GPS,
-            SETTINGS_RADIO, SETTINGS_M17,     SETTINGS_RTTY,
-            SETTINGS_POCSAG, SETTINGS_FM,     SETTINGS_SCOPE,
-            SMS_COMPOSE,    SETTINGS_ACCESSIBILITY,
+            MENU_TOP,
+            MENU_SETTINGS,
+            MENU_BACKUP_RESTORE,
+            MENU_INFO,
+            SETTINGS_DISPLAY,
+            SETTINGS_GPS,
+            SETTINGS_RADIO,
+            SETTINGS_M17,
+            SETTINGS_RTTY,
+            SETTINGS_POCSAG,
+            SETTINGS_FM,
+            SETTINGS_SCOPE,
+            SMS_COMPOSE,
+            SETTINGS_ACCESSIBILITY,
         };
         for (const uint8_t screen : screens)
             checkMenu(ui, screen);
@@ -78,7 +87,8 @@ TEST_CASE("Every menu entry has a help text", "[ui][help]")
 /**
  * Walk a list with the key DOWN until its first entry comes again.
  */
-template <typename Key> static size_t walk(uint8_t screen, Key key)
+template <typename Key>
+static size_t walk(uint8_t screen, Key key)
 {
     static ui_state_t ui;
     std::string first;
@@ -129,10 +139,12 @@ TEST_CASE("Every tool and game has a help text", "[ui][help]")
     _ui_toolsExit();
 
     REQUIRE(_ui_gamesEnter() == 0);
-    CHECK(walk(GAMES, [](uint32_t keys) {
-              kbd_msg_t msg = {};
-              msg.keys = keys;
-              _ui_gamesKey(msg);
-          }) == 10);
+    CHECK(walk(GAMES,
+               [](uint32_t keys) {
+                   kbd_msg_t msg = {};
+                   msg.keys = keys;
+                   _ui_gamesKey(msg);
+               })
+          == 10);
     _ui_gamesExit();
 }
