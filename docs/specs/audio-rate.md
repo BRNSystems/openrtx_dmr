@@ -29,12 +29,12 @@ the triangle 10 %. Limits in `tests/unit/audio_rate.cpp`.
 | User | Rate |
 |---|---|
 | WAV recording (FM RX, mic memo) | `audio_rate` |
-| USB sound card, recording stream | `audio_rate`; 48 kHz on USB, each sample repeated 6 or 3 times by straight lines; ring, target and slack twice as large at 16 kHz |
+| USB sound card, recording stream | `audio_rate`; on USB the same rate, or with `usb_sound_48k` 48 kHz, each sample repeated 6 or 3 times by straight lines; ring, target and slack twice as large at 16 kHz |
 | WAV playback | the rate of the file's `fmt` chunk, 8 or 16 kHz; the stream runs at that rate, or at `CONFIG_SPEAKER_RATE_MAX` with each block decimated (low-pass) when the speaker is slower |
 | WAV file of another rate | refused: `-EPROTONOSUPPORT`, "Only 8/16 kHz" on the Recorder screen |
 | Codec2, AMBE+2 | 8 kHz |
 | FM TX (mic through the MCU, recording sent, PC audio) | 8 kHz, always |
-| PC to radio ring | 8 kHz, average of 6 as before |
+| PC to radio ring | 8 kHz; the average of 6 when the card runs at 48 kHz |
 
 A 16 kHz WAV sent over FM is decimated by 2 (triangle) so the air audio stays
 band-limited.

@@ -12,7 +12,7 @@ firmware reads them. Not tried on the air.**
 
 ## Behaviour
 
-- Settings > M17 > IP Speed (`m17_speed`): M17 (default), 1.3x to 5x. For IP
+- Settings > M17 > IP Speed (`m17_speed`): M17 (default), 1.3x to 5x, Auto. For IP
   packets sent: USB Network, `rtxctl.py tun`, ping, file transfer. Texts and
   voice stay as M17 has them. Received at any speed, whatever the setting.
 - Settings > M17 > Preamble (`m17_preamble`): 160 ms (default), 80 or 40 ms,

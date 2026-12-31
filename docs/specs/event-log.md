@@ -16,7 +16,7 @@ caller and destination in DMR, M17 and YSF) and a received message
 (transport, sender, addressee). A Last Heard screen (Menu > Last heard)
 lists the latest distinct callers, newest first, with mode and time. The
 host link reads the whole log, the Last Heard list, and can send each new
-record as an event. Settings > Radio > Event log switches recording off.
+record as an event. Settings > Radio > Logging > Event Log switches recording off.
 
 ## Records
 32 bytes, little endian, written as they are:

@@ -12,7 +12,8 @@ Requested by the user, 2026-12-23.
 The radio restarts into the TYT bootloader's USB DFU mode without anyone
 holding PTT and side key 1 at power on, so `radio_tool` can flash it right
 away. Triggers: the host link (`rtxctl.py dfu`, which then waits for the DFU
-device) and, planned, a menu entry with a confirmation. The radio stays in DFU mode at
+device) and Settings > Bootloader, where Enter pressed twice restarts it, the
+settings saved before. The radio stays in DFU mode at
 every power on until a firmware is flashed: the bootloader itself is never
 touched. Refused while transmitting.
 
@@ -55,8 +56,8 @@ touched. Refused while transmitting.
   not at 0x0800C000 (`SCB->VTOR`), e.g. an image loaded by a debugger.
 - Host link command `BOOTLOADER`: answered first, then the radio reboots.
 - `rtxctl.py dfu`: sends it and waits up to 10 s for USB 0483:df11.
-- Menu: Settings → Radio → "Update firmware", with a confirmation
-  (string appended to every language table).
+- Menu: Settings > Bootloader, Enter twice; `ui_flushSettings()` saves the
+  settings and restarts, not while transmitting.
 
 ## Tests
 - Host: the command is refused on the Linux target (ENOTSUP).

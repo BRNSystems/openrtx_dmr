@@ -41,7 +41,7 @@ chunk engine does not know the transport.
 - Setting `file_rx` (Settings > Radio > File transfer > File receive, default **Off**) lets the radio
   accept files and answer with ACKs. Answers are transmissions: off means
   the radio never answers a data packet.
-- Only on a DMR channel, only private calls to the radio's own ID, one
+- Only on a DMR or M17 channel, only private calls to the radio's own ID, one
   transfer at a time. A start from another sender while one runs is
   ignored.
 - Files go to `/inbox/<name>`; the name is the sender's, cleaned: only

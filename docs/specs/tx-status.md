@@ -16,9 +16,19 @@ timer set, the time against it (`0:42/1:00`) and a bar above the meter
 that fills toward it and turns red past it. In FM the bottom meter shows the
 microphone level, as it does in the digital modes.
 
-Settings > Radio > TX status (on by default) and TX timer (Off, 30 s, 1, 2,
-3, 5 min; default Off). The timer only warns: it does not end the TX (see
-Open).
+Settings > Radio > TX & shift:
+
+| Entry | Key | Values | Default |
+|---|---|---|---|
+| TX Status | `tx_status` | Off, On | On |
+| TX Timer | `tx_timer` | Off, 0:30, 1:00, 2:00, 3:00, 5:00 | Off |
+| Timer ends TX | `tx_timer_end` | Shown only, Ends TX | Shown only |
+| Timer alert | `tot_alert` | Off, 10 s before, 30 s before | Off |
+| PTT toggle | `ptt_toggle` | Off, On | Off |
+
+"Ends TX" ends an FM over at the limit (`core/tx_timer.h`), the other modes only
+show it. An over latched by PTT toggle always ends, after 3 minutes with the
+timer off.
 
 ## Interfaces
 - `rtx_txTimeMs()`: ms since the radio entered TX, 0 when not in TX
@@ -40,5 +50,4 @@ Radio: values against a meter (power, voltage), time against a watch.
 `ui_menu.c`.
 
 ## Open
-- A real time-out (end the TX at the limit) needs each OpMode to stop an
-  ongoing TX on `txDisable`; FM today only refuses to start one.
+- The timer ends the TX in FM only.

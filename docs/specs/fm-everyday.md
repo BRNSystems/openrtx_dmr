@@ -13,10 +13,11 @@ emulator (`CONFIG_FM_ADMIT`, `CONFIG_CHANNEL_DIR`, `CONFIG_BATTERY_WARN`).
 
 Setting `fm_admit`, Settings > FM > When busy, `OpMode_FM::checkAdmit()`:
 
-- Send: PTT always works, the default.
-- Refuse: not while the squelch is open.
-- RX tone: nor then, unless the signal has the RX tone of the channel, that
-  is, it is one of our own. Without an RX tone the same as Refuse.
+- Always send: PTT always works, the default.
+- Not on signal: not while the squelch is open.
+- Only on RX tone: nor then, unless the signal has the RX tone of the channel, that
+  is, it is one of our own. Without an RX tone the same as
+  Not on signal.
 
 A refused press stays refused until the PTT is released, with a 330 Hz tone
 and "busy" on the main screen. It applies to the PTT, the PTT toggle, the

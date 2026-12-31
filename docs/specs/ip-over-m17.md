@@ -51,8 +51,8 @@ radios ignore them, or read them as a normal packet with a wrong CRC.
   | 9-13 | bit N: frame N follows, or was received |
 
 - The answer is a link setup frame without packet frames, 100 ms after the end
-  of the transmission. It is given only with "Answer confirmed data" (DMR
-  Extras, off by default), as in DMR.
+  of the transmission. It is given only with Settings > DMR Extras >
+  Data ack (`dmr_data_ack`, off by default), as in DMR.
 - Then only the missing frames are sent. Four transmissions at most; without an
   answer in 1.5 s the same frames go again.
 - A frame has no CRC of its own. One with more than 3 % of its bits corrected
@@ -82,7 +82,7 @@ frames damaged the answer names those two. Not tested on the air.
 
 ## Shorter packets
 
-With the setting UDP compress (DMR Extras, `dmr_udp_compress`, off by default)
+With Settings > DMR Extras > UDP compress (`dmr_udp_compress`, off by default)
 IP packets are made shorter, if that saves anything. Of our own: other radios
 ignore them. Every radio with this firmware reads them, whatever its setting.
 

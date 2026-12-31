@@ -12,8 +12,9 @@ level is set in dBm (−127 to −61, 1 dB steps, shown as dBm and S-units); the
 meter shows dBm and S-units. A per-band offset corrects the chip reading;
 it is set over the host link from a measurement against a signal generator.
 
-- Left/right (or the knob) on the main screen moves the squelch by 1 dB.
-  For two seconds after a change, the mode line of an FM channel shows
+- MONI with Up, Down, 7, 8 or the knob moves the squelch by 1, 3 or 6 dB
+  (Settings > FM > Sql step, `sql_step`, default 1 dB). MONI + 7 or 8 held, or
+  Settings > FM > Auto sql, sets it above the noise now on the channel. For two seconds after a change, the mode line of an FM channel shows
   `SQL -110dBm S3`; the voice prompt says "squelch" and the dBm value.
 - On a radio with an absolute squelch knob (MD-3x0, not this target) the
   16 knob positions keep the old 0-15 meaning and are converted to dBm.
@@ -57,15 +58,16 @@ it is set over the host link from a measurement against a signal generator.
 
 ## Edge cases
 Reading taken right after a retune is full scale (existing workaround);
-squelch hysteresis stays 2 dB (opens above squelch + 1, closes below
-squelch − 1).
+the squelch opens 1 to 4 dB above its level and closes as much below it (Settings > FM > Sql hyst.,
+`sql_hysteresis`, default 1 dB).
 
 S-units: S9 = −73 dBm, 6 dB per S-unit below, as OpenRTX's
 `rssiToSlevel()` and the 0-15 squelch default ("4 = S3") already use, so
 the meter and the squelch text agree. Note: IARU Region 1 Technical
 Recommendation R.1 puts S9 at −73 dBm (50 µV) only below 30 MHz and at
 −93 dBm (5 µV) above; the earlier text of this spec quoted 50 µV for
-VHF/UHF. Kept at −73 dBm for consistency (open question).
+VHF/UHF. The S-meter follows Settings > Display > S-meter S9 (`smeter_scale`):
+−73 dBm (default) or −93 dBm.
 
 ## Tests
 Host (`tests/unit/rssi.cpp`): dBm to S-unit text; migration of old levels
@@ -80,6 +82,5 @@ open" report.
 commits: core (module, settings, rtx), ui, host link, scripts, docs.
 
 ## Open
-- S9 reference for VHF/UHF: −73 dBm (OpenRTX today) or −93 dBm (IARU R.1)?
 - Whether the low byte of 0x1B (noise) helps the squelch: not used until a
   datasheet describes it.

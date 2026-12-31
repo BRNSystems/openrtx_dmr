@@ -21,7 +21,8 @@ remains available and preserves existing saved settings. Own FM overs
 recorded while the FM format is a codec use
 `rec_wav_format` (they were always mu-law). Playback reads all three,
 whatever the setting. The USB sound card is not affected: it stays 16-bit
-PCM at 48 kHz.
+PCM, at the audio rate (8 kHz by default) or, with Settings > FM > USB 48k
+(`usb_sound_48k`, off by default), at 48 kHz.
 
 16 MB holds about 66 min of 8 kHz ADPCM, 33 min at 16 kHz.
 

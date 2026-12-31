@@ -148,7 +148,7 @@ Menu
 ```
 
 What each setting does is in the [settings reference](settings.md). The key map
-under **Help** on the radio is shorter than this page and a little out of date.
+under **Help** on the radio is shorter than this page.
 
 ## Editing channels, contacts and zones
 
