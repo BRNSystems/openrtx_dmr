@@ -95,6 +95,14 @@ class LinkerScript(unittest.TestCase):
         self.assertEqual(size_report.ld_number("1M - 48K - 128K"), 868352)
         self.assertEqual(size_report.ld_number("128K-0x200"), 130560)
 
+    def test_choice_by_a_symbol(self):
+        text = "DEFINED(_files) ? 1M - 48K : 1M - 48K - 128K"
+        self.assertEqual(size_report.ld_number(text, {"_files": 1}), 999424)
+        self.assertEqual(size_report.ld_number(text, {"main": 1}), 868352)
+        regions = size_report.read_regions(
+            LD.replace("1M - 48K - 128K", text), {"_files": 1})
+        self.assertEqual(regions[0].length, 999424)
+
     def test_regions(self):
         regions = size_report.read_regions(LD)
         self.assertEqual([(r.name, r.origin, r.length) for r in regions],

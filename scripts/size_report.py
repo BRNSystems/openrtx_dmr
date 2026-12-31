@@ -31,7 +31,7 @@ import struct
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import Container, Optional
 
 BASELINE = Path(__file__).resolve().parent / "size_baseline.json"
 THRESHOLDS = {"flash": 90.0, "smallram": 85.0, "largeram": 95.0}
@@ -117,14 +117,21 @@ def _eval(node: ast.AST) -> int:
     raise ValueError("unsupported expression in the linker script")
 
 
-def ld_number(text: str) -> int:
-    """A linker script number expression: 1M - 48K - 0x200."""
+def ld_number(text: str, symbols: Container[str] = ()) -> int:
+    """A linker script number expression: 1M - 48K - 0x200, or
+    DEFINED(symbol) ? 1M : 512K with the symbols of the image."""
+    choice = re.fullmatch(r"\s*DEFINED\s*\(\s*(\w+)\s*\)\s*\?([^:]+):(.+)",
+                          text)
+    if choice is not None:
+        return ld_number(choice.group(2 if choice.group(1) in symbols else 3),
+                         symbols)
     text = re.sub(r"\b(\d+)K\b", r"(\1*1024)", text)
     text = re.sub(r"\b(\d+)M\b", r"(\1*1048576)", text)
     return _eval(ast.parse(text.strip(), mode="eval").body)
 
 
-def read_regions(script: str) -> list[Region]:
+def read_regions(script: str,
+                 symbols: Container[str] = ()) -> list[Region]:
     script = re.sub(r"/\*.*?\*/", "", script, flags=re.S)
     block = re.search(r"MEMORY\s*{(.*?)}", script, flags=re.S)
     if block is None:
@@ -132,8 +139,8 @@ def read_regions(script: str) -> list[Region]:
     regions = []
     for m in re.finditer(r"(\w+)\s*\([^)]*\)\s*:\s*ORIGIN\s*=\s*([^,]+),"
                          r"\s*LENGTH\s*=\s*([^\n]+)", block.group(1)):
-        regions.append(Region(m.group(1), ld_number(m.group(2)),
-                              ld_number(m.group(3))))
+        regions.append(Region(m.group(1), ld_number(m.group(2), symbols),
+                              ld_number(m.group(3), symbols)))
     return regions
 
 
@@ -210,7 +217,7 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     try:
         sections, values, sizes = read_elf(Path(args.elf).read_bytes())
-        regions = read_regions(Path(args.ld).read_text())
+        regions = read_regions(Path(args.ld).read_text(), values)
     except (OSError, ValueError) as err:
         print(f"Error: {err}", file=sys.stderr)
         return 2
