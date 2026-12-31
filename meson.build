@@ -49,6 +49,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/gps_grid.c',
                'openrtx/src/core/aprs_stations.c',
                'openrtx/src/core/sonde_rx.c',
+               'openrtx/src/core/ook_rx.c',
                'openrtx/src/core/position.c',
                'openrtx/src/core/aprs_digi.c',
                'openrtx/src/core/dsp.cpp',
@@ -525,6 +526,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/hostlink_shift.c',
              'openrtx/src/core/hostlink_kiss.c',
              'openrtx/src/core/hostlink_sonde.c',
+             'openrtx/src/core/hostlink_ook.c',
              'openrtx/src/core/hostlink_xfer.c',
              'openrtx/src/core/hostlink_script.c',
              'openrtx/src/core/script_compile.c',
@@ -775,6 +777,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/hostlink_shift.c',
                'openrtx/src/core/hostlink_kiss.c',
                'openrtx/src/core/hostlink_sonde.c',
+               'openrtx/src/core/hostlink_ook.c',
                'openrtx/src/core/hostlink_xfer.c',
                'openrtx/src/core/hostlink_script.c',
                'openrtx/src/core/script_compile.c',
@@ -2560,6 +2563,10 @@ ook_rx_test = executable('ook_rx_test',
                          sources : unit_test_src + ['tests/unit/ook_rx.cpp'],
                          kwargs : unit_test_opts)
 
+ook_list_test = executable('ook_list_test',
+                           sources : unit_test_src + ['tests/unit/ook_list.cpp'],
+                           kwargs : unit_test_opts)
+
 rtty_test = executable('rtty_test',
                        sources : unit_test_src + ['tests/unit/rtty.cpp'],
                        kwargs  : unit_test_opts)
@@ -2624,6 +2631,15 @@ m17_signal_tool = executable('m17_signal_tool',
                              dependencies        : [sdl_dep, threads_dep, codec2_dep, littlefs_dep],
                              link_args           : linux_l_args)
 
+ook_replay_tool = executable('ook_replay_tool',
+                             sources             : unit_test_src + ['tests/platform/ook_replay_tool.cpp'],
+                             objects             : unit_test_opts['objects'],
+                             c_args              : linux_c_args,
+                             cpp_args            : linux_cpp_args,
+                             include_directories : linux_inc,
+                             dependencies        : [sdl_dep, threads_dep, codec2_dep, littlefs_dep],
+                             link_args           : linux_l_args)
+
 net_tap_tool = executable('net_tap_tool',
                           sources             : unit_test_src + ['tests/platform/net_tap_tool.cpp'],
                           objects             : unit_test_opts['objects'],
@@ -2661,6 +2677,7 @@ test('Codeplug Test',         cps_test)
 test('minmea conversion Test', minmea_conversion_test)
 test('OOK waveform Test', ook_test)
 test('OOK receive Test', ook_rx_test)
+test('OOK heard list Test', ook_list_test)
 test('AX.25 frame Test', ax25_test)
 test('APRS position Test', aprs_test)
 test('APRS station list Test', aprs_stations_test)

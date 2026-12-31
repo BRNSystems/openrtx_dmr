@@ -238,6 +238,9 @@ enum hostlinkCmd {
     /// SONDE (core/hostlink_sonde.h). -EPERM outside it, -ENOENT past the
     /// last.
     HOSTLINK_CMD_SONDE = 0x70,
+    /// Operation (1), enum hostlinkOokOp in core/hostlink_ook.h: what the
+    /// mode OOK hears. -EPERM outside it.
+    HOSTLINK_CMD_OOK_RX = 0x72,
 
     /*
      * File system commands (core/hostlink_fs.h), 0x50 to 0x5F: the range of
