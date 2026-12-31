@@ -57,6 +57,7 @@ enum recFlag {
     REC_FLAG_MIC = 0x04,    ///< Microphone memo.
     REC_FLAG_MANUAL = 0x08, ///< Started by the user, not auto record.
     REC_FLAG_OWN = 0x10,    ///< Received: a call to this radio alone.
+    REC_FLAG_PRIVATE = 0x20, ///< Received: a private call, to whomever.
 };
 
 /**

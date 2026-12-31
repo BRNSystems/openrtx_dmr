@@ -56,6 +56,18 @@ enum recorderSource {
     RECORDER_SOURCE_MIC = 1,   ///< The microphone, a memo.
 };
 
+#define RECORDER_OVER_GAP_MS 1000 ///< Silence that ends a watched over.
+
+/**
+ * An over received and recorded, for recorder_takeOver().
+ */
+struct recorderOver {
+    struct recCall call;      ///< Mode and source; its flags as recorded.
+    uint32_t ms;              ///< Length of the voice.
+    char path[REC_PATH_SIZE]; ///< The recording.
+    bool temporary;           ///< No recording of the user: to be removed.
+};
+
 /**
  * Status of the recorder.
  */
@@ -224,6 +236,40 @@ bool recorder_fmTxSamples(int16_t *samples, size_t count);
  * @return the enum recFormat.
  */
 uint8_t recorder_rawFormat(const bool mic);
+
+/**
+ * Record every over received, one file for each, also with auto record off,
+ * for a relay (core/parrot.h). An over ends after RECORDER_OVER_GAP_MS
+ * without voice.
+ *
+ * @param longest: an over is cut after this many ms; 0 to stop.
+ */
+void recorder_watchOvers(const uint32_t longest);
+
+/**
+ * Take the last over recorded. A temporary one is written over by the next,
+ * unless recorder_holdOver() is called.
+ *
+ * @param over: filled with it.
+ * @return true if there was one since the last call.
+ */
+bool recorder_takeOver(struct recorderOver *over);
+
+/**
+ * Keep the file of the over just taken: the next temporary one goes to the
+ * other of the two files, over the one held before.
+ */
+void recorder_holdOver(void);
+
+/**
+ * Send a text as Morse tones in FM, as a recording is sent: 700 Hz, 20 words
+ * per minute. Only with CONFIG_FM_TX_MCU.
+ *
+ * @param text: letters and digits.
+ * @return 0, -ENODEV, -ENOTSUP in another mode, -EPERM (TX locked), -EBUSY as
+ * recorder_send(), -EINVAL for a text without Morse, -ENOMEM.
+ */
+int recorder_sendMorse(const char *text);
 
 /**
  * Drop the frame recorder_txPeek() gave, once transmitted. rtx thread.
