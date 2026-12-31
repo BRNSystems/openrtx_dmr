@@ -1649,6 +1649,12 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "As Writing of USB Network, for stations that open the web "
           "page by radio. Each page they open is transmitted.",
           "Nobody|Password|Everyone"),
+    [SETTING_OVER_REPORT] =
+        H(MT "Over report",
+          "After each reception show on the main screen how long it was, and "
+          "its average and strongest level: for this time, or until the next "
+          "one ends. It needs the event log.",
+          "Off|5 s|10 s|Next over"),
     [SETTING_NET_SHELL] =
         H(NW "Command line",
           "Take commands as text from the network, on port 23. It needs the "

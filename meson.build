@@ -682,6 +682,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/pace.c',
              'openrtx/src/core/schedule.c',
              'openrtx/src/core/roll_call.c',
+             'openrtx/src/core/over_report.c',
              'openrtx/src/core/repeaters.c',
              'openrtx/src/core/pocsag_rx.c',
              'openrtx/src/core/msg_contacts.c',
@@ -945,6 +946,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/pace.c',
                'openrtx/src/core/schedule.c',
                'openrtx/src/core/roll_call.c',
+               'openrtx/src/core/over_report.c',
                'openrtx/src/core/repeaters.c',
                'openrtx/src/core/pocsag_rx.c',
                'openrtx/src/core/msg_contacts.c',
@@ -2265,6 +2267,10 @@ totp_test = executable('totp_test',
                        sources : unit_test_src + ['tests/unit/totp.cpp'],
                        kwargs  : unit_test_opts)
 
+over_report_test = executable('over_report_test',
+                              sources : unit_test_src + ['tests/unit/over_report.cpp'],
+                              kwargs  : unit_test_opts)
+
 emcom_test = executable('emcom_test',
                         sources : unit_test_src + ['tests/unit/emcom.cpp'],
                         kwargs  : unit_test_opts)
@@ -3179,6 +3185,7 @@ test('Text Gateway Test', gateway_test)
 test('Recorder Overs Test', recorder_over_test)
 test('One-Time Codes Test', totp_test)
 test('Emergency Tools Test', emcom_test)
+test('Over Report Test', over_report_test)
 test('Repeaters Test', repeaters_test)
 test('Messenger Contacts Test', msg_contacts_test)
 test('SSTV Image Test', sstv_image_test)

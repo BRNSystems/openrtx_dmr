@@ -150,6 +150,12 @@ size_t eventlog_lastHeard(struct eventRecord *out, const size_t max);
  */
 uint32_t eventlog_packTime(const datetime_t *t);
 
+/**
+ * @param packed: the time field of a record.
+ * @return UTC seconds since 2000, 0 when unknown.
+ */
+uint32_t eventlog_seconds(const uint32_t packed);
+
 #ifdef __cplusplus
 }
 #endif

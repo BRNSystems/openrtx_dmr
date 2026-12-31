@@ -549,6 +549,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_NET_PAGE(NET_PAGE_ABOUT)] = FLAG("net_page_about"),
     [SETTING_NET_WRITE] = NUM("net_write", 0, NET_WRITE_NUM - 1),
     [SETTING_NET_AIR_WRITE] = NUM("net_air_write", 0, NET_WRITE_NUM - 1),
+    [SETTING_OVER_REPORT] = NUM("over_report", 0, OVER_REPORT_NUM - 1),
 };
 // clang-format on
 
@@ -1115,6 +1116,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->txInMenus;
         case SETTING_TX_OWN:
             return s->txOwn;
+        case SETTING_OVER_REPORT:
+            return s->overReport;
         case SETTING_DTMF_RX:
             return s->dtmfRx;
         case SETTING_CODE_SQL:
@@ -1932,6 +1935,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_TX_OWN:
             s->txOwn = v;
+            break;
+        case SETTING_OVER_REPORT:
+            s->overReport = v;
             break;
         case SETTING_DTMF_RX:
             s->dtmfRx = v;

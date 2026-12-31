@@ -505,6 +505,8 @@ typedef struct
             netAirWrite    : 2,          // enum netWrite, by radio
             _reservedNw1   : 4;
 #endif
+    uint8_t overReport     : 2,          // enum overReport, over_report.h
+            _reservedOv1   : 6;
 }
 __attribute__((packed)) settings_t;
 
@@ -1216,6 +1218,17 @@ enum satDoppler {
     SAT_DOPPLER_RX,      ///< The receiver's.
     SAT_DOPPLER_BOTH,    ///< The transmitter's too.
     SAT_DOPPLER_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * How long the report of an over is shown, core/over_report.h.
+ */
+enum overReport {
+    OVER_REPORT_OFF = 0,
+    OVER_REPORT_5S,
+    OVER_REPORT_10S,
+    OVER_REPORT_NEXT, ///< Until the next over ends.
+    OVER_REPORT_NUM,  ///< Number of choices, not a choice.
 };
 
 /**
