@@ -157,7 +157,7 @@ OpMode_M17::OpMode_M17() : startRx(false), startTx(false), txFromFile(false),
                            dataValid(false), extendedCall(false),
                            invertTxPhase(false), invertRxPhase(false),
                            packetFrame(0), packetTx(false),
-                           ownScreenTx(false),
+                           ownScreenTx(false), speech(Speech::NONE),
                            meshStatus(nullptr), meshTxPending(false)
 {
     lastHeard[0] = '\0';
@@ -205,6 +205,7 @@ void OpMode_M17::enable()
     startTx      = false;
     packetTx     = false;
     ownScreenTx  = false;
+    speech       = Speech::NONE;
     packet.reset(new (std::nothrow) Packet());
     #ifdef CONFIG_M17_FAST
     fast.reset(new (std::nothrow) FastLink());
@@ -265,6 +266,7 @@ void OpMode_M17::disable()
     modulator.setFastShaper(nullptr);
     fast.reset();
     #endif
+    speech = Speech::NONE;
     mesh.reset();
     rtx_ledOff(GREEN);
     rtx_ledOff(RED);
@@ -274,6 +276,51 @@ void OpMode_M17::disable()
     radio_disableRtx();
     modulator.terminate();
     demodulator.terminate();
+}
+
+void OpMode_M17::speechBegin(const bool tx)
+{
+    if(speech != Speech::NONE)
+        return;
+
+    #ifdef CONFIG_M17_FAST
+    fastTx = nullptr;
+    modulator.setFastShaper(nullptr);
+    fast.reset();
+    #endif
+    #ifdef CONFIG_M17_IP
+    // A packet on its way is worth more than the margin its memory gives
+    if(arq && !arq->sender.busy() && !arq->unpacking && !arqAgain)
+        arq.reset();
+    #endif
+
+    if(tx)
+        demodulator.terminate();
+    else
+        modulator.terminate();
+
+    speech = tx ? Speech::TX : Speech::RX;
+}
+
+void OpMode_M17::speechEnd()
+{
+    if(speech == Speech::NONE)
+        return;
+
+    if(speech == Speech::TX)
+        demodulator.init();
+    else
+        modulator.init();
+
+    #ifdef CONFIG_M17_FAST
+    fast.reset(new (std::nothrow) FastLink());
+    #endif
+    #ifdef CONFIG_M17_IP
+    if(!arq)
+        arq.reset(new (std::nothrow) ArqLink());
+    #endif
+
+    speech = Speech::NONE;
 }
 
 #ifdef CONFIG_M17_CHIP
@@ -390,6 +437,7 @@ void OpMode_M17::offState(rtxStatus_t *const status)
 
     codec_stop(txAudioPath);
     audioPath_release(txAudioPath);
+    speechEnd();
 
     #ifdef CONFIG_M17_IP
     // An IP packet, already in place: before anything that builds another
@@ -491,6 +539,7 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
         // A new transmission opens its own audio path: end a held one
         codec_stop(rxAudioPath);
         audioPath_release(rxAudioPath);
+        speechEnd();
 
         decoder.reset();
         if(packet)
@@ -615,7 +664,10 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
                 {
                     // (re)start codec2 module if not already up
                     if(codec_running() == false)
+                    {
+                        speechBegin(false);
                         codec_startDecode(rxAudioPath);
+                    }
 
                     StreamFrame sf = decoder.getStreamFrame();
                     codec_pushFrame(sf.data(),     false);
@@ -675,6 +727,7 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
         {
             codec_stop(rxAudioPath);
             audioPath_release(rxAudioPath);
+            speechEnd();
         }
     }
 }
@@ -759,6 +812,7 @@ void OpMode_M17::txState(rtxStatus_t *const status)
         txFromFile = voicePtt() && !livePtt();
         if(!txFromFile)
         {
+            speechBegin(true);
             txAudioPath = audioPath_request(SOURCE_MIC, SINK_MCU, PRIO_TX);
             codec_startEncode(txAudioPath);
         }

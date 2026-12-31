@@ -113,6 +113,20 @@ private:
     void chipSettings(const rtxStatus_t *const status);
 
     /**
+     * Make room for Codec2, which needs over 50 KB with its thread: free
+     * what speech has no use for. Its counterpart is speechEnd().
+     *
+     * @param tx: speech to send, else to play.
+     */
+    void speechBegin(const bool tx);
+
+    /**
+     * Get back what speechBegin() freed, once the codec is stopped. Does
+     * nothing without a speechBegin() before.
+     */
+    void speechEnd();
+
+    /**
      * Function handling the OFF operating state.
      *
      * @param status: pointer to the rtxStatus_t structure containing the
@@ -361,6 +375,16 @@ private:
     size_t packetFrame;                ///< Next packet frame to send
     bool packetTx;                     ///< Sending a packet
     bool ownScreenTx;                  ///< ... of a screen that blocks the PTT
+
+    /**
+     * Speech whose codec has the memory, see speechBegin().
+     */
+    enum class Speech : uint8_t {
+        NONE,
+        RX,
+        TX,
+    };
+    Speech speech;
     #ifdef CONFIG_M17_IP
     std::unique_ptr<struct dmrDataPacket> net; ///< IP packet, while enabled
     NetSource netSource;               ///< Whose IP packet is sent
