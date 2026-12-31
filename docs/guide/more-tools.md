@@ -100,3 +100,19 @@ In **More tools > Settings**, **No answer**:
 With List there is a recording only if the [recorder](recorder.md) records
 received DMR or M17 by itself. The event log must be on. Calls to a group are
 never listed.
+
+## Morse trainer
+
+The radio plays a letter, you type it. Only the speaker is used, nothing is
+transmitted.
+
+| Key | What it does |
+|---|---|
+| 0 to 9 | type a letter: `2` is A, again B, again C |
+| Enter | answer |
+| `#` | play it again |
+| Up, Down, knob | next or previous lesson |
+
+Lesson 1 has K and M, each lesson adds one letter. Go on when you have about 90 %
+right. **CW speed** in **More tools > Settings** is 8, 12, 16 or 24 words per
+minute.

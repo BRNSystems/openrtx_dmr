@@ -22,7 +22,7 @@ control from a PC.
 | [Scan, dual watch, scope, fox hunt](receive-tools.md) | finding and following signals |
 | [Messages and contacts](messages.md) | texts, contacts, files between radios, mesh, games |
 | [GPS and tools](gps-and-tools.md) | position, waypoints, trip, logs, calculator, ping |
-| [More tools](more-tools.md) | missed calls, satellites, radar of APRS stations, locator, sunrise, fixed position |
+| [More tools](more-tools.md) | missed calls, satellites, radar of APRS stations, locator, sunrise, fixed position, Morse trainer |
 | [Recorder and voice prompts](recorder.md) | recording, playing, sending, spoken menus |
 | [Files on the radio](files.md) | folders, USB Files, settings.ini, CSV codeplug |
 | [Scripts on the radio](scripts.md) | automation, with worked examples |
