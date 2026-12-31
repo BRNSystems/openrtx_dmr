@@ -78,6 +78,8 @@ await test('status', () => {
   assert.equal(st.rx, 433450000);
   assert.equal(st.squelch, -100);
   assert.equal(st.offset_uhf, 4);
+  assert.equal(st.converter, 0);
+  assert.equal(parseStatus(concat(p, pack('i', -1250000))).converter, -125000000);
 });
 
 await test('screen rle and bw', () => {

@@ -31,6 +31,7 @@ class FakeRadio:
         self.mode, self.bandwidth, self.rssi = 1, 1, -103
         self.freqs = [(433_500_000, 433_500_000), (145_500_000, 144_900_000)]
         self.side = 0
+        self.converter = 0
         self.ptt = False
         self.tx_disabled = False
         self.sent = []
@@ -43,7 +44,7 @@ class FakeRadio:
         rx, tx = self.freqs[self.side]
         return {"mode": self.mode, "op": 2 if self.ptt else 1, "rx": rx,
                 "tx": tx, "rssi": self.rssi, "bandwidth": self.bandwidth,
-                "squelch": -110}
+                "squelch": -110, "converter": self.converter}
 
     def command(self, cmd, payload=b""):
         if self.fail:
@@ -207,6 +208,17 @@ class Settings(Case):
         self.check("s", "1\nVFOB\n")
         self.check("F 145000000", "RPRT 0\n")
         self.assertEqual(self.radio.freqs[1], (145_000_000, 145_000_000))
+
+    def test_converter(self):
+        self.radio.converter = 10_057_000_000
+        self.check("f", "10490500000\n")
+        self.check("F 10489550000", "RPRT 0\n")
+        self.assertEqual(self.radio.freqs[0], (432_550_000, 432_550_000))
+        self.check("I 10489600000", "RPRT 0\n")
+        self.check("i", "10489600000\n")
+        self.check("F 433500000", "RPRT -1\n")
+        self.assertIn("10457000000 10537000000 0x1020",
+                      self.ask("\\dump_state"))
 
     def test_signal(self):
         self.radio.rssi = -93

@@ -1155,6 +1155,14 @@ class Status(unittest.TestCase):
         self.assertEqual((st["raw_rssi"], st["squelch"], st["offset_vhf"],
                           st["offset_uhf"]), (-95, -110, 5, -3))
 
+    def test_converter(self):
+        rssi = struct.pack("<hbbb", -95, -110, 5, -3)
+        self.assertEqual(rtxctl.parse_status(STATUS_V1 + rssi)["converter"], 0)
+        st = rtxctl.parse_status(STATUS_V1 + rssi + struct.pack("<i",
+                                                                -1250000))
+        self.assertEqual(st["converter"], -125_000_000)
+        self.assertEqual(st["offset_uhf"], -3)
+
     def test_measured_offset_of_the_rx_band(self):
         vhf = {"rx": 145500000, "offset_vhf": 0, "offset_uhf": -3}
         uhf = {"rx": 433500000, "offset_vhf": 7, "offset_uhf": 0}
@@ -1916,6 +1924,15 @@ class EventLog(unittest.TestCase):
         text = rtxctl.log_record_text(r)
         self.assertIn("RX  M17", text)
         self.assertIn("12.5 s -87 dBm OK1ABC > ALL", text)
+
+    def test_record_with_a_converter(self):
+        marked = bytearray(LOG_RX)
+        marked[7] |= 0x80
+        r = rtxctl.parse_log_record(bytes(marked))
+        self.assertEqual((r["freq"], r["converter"]), (433475000, True))
+        self.assertIn("converter", rtxctl.log_record_text(r))
+        self.assertNotIn("converter", rtxctl.log_record_text(
+            rtxctl.parse_log_record(LOG_RX)))
 
     def test_average(self):
         r = rtxctl.parse_log_record(LOG_RX)

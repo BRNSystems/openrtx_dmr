@@ -176,6 +176,7 @@ LOG_OPS = {"info": 0, "read": 1, "heard": 2, "clear": 3, "enable": 4,
 LOG_READ_MAX = 15
 # struct eventRecord, core/eventlog.h: 32 bytes
 LOG_RECORD = struct.Struct("<IIHBBbB9s9s")
+LOG_CONVERTER = 0x80000000  # EVENTLOG_CONVERTER, in the frequency
 LOG_KINDS = {1: "TX", 2: "RX", 3: "MSG"}
 CMD_SHIFT = 0x67
 CMD_CONFIG = 0x69
@@ -1057,6 +1058,9 @@ STATUS_FIELDS = ("mode", "op", "rx", "tx", "rssi", "power", "bandwidth",
 # Appended by radios with the dBm squelch; older firmware stops before
 STATUS_RSSI_FORMAT = "<hbbb"
 STATUS_RSSI_FIELDS = ("raw_rssi", "squelch", "offset_vhf", "offset_uhf")
+# Appended by radios with a converter offset, core/converter.h
+STATUS_CONVERTER_FORMAT = "<i"
+CONVERTER_UNIT_HZ = 100
 RSSI_OFFSET_MAX = 50
 UHF_START_HZ = 300_000_000
 
@@ -1071,6 +1075,12 @@ def parse_status(payload: bytes) -> dict:
     if len(extra) == struct.calcsize(STATUS_RSSI_FORMAT):
         st.update(zip(STATUS_RSSI_FIELDS,
                       struct.unpack(STATUS_RSSI_FORMAT, extra)))
+    converter = payload[size + struct.calcsize(STATUS_RSSI_FORMAT):][:4]
+    # Hz, what the radio shows above rx and tx; 0 without a converter
+    st["converter"] = 0
+    if len(converter) == struct.calcsize(STATUS_CONVERTER_FORMAT):
+        st["converter"] = CONVERTER_UNIT_HZ * struct.unpack(
+            STATUS_CONVERTER_FORMAT, converter)[0]
     return st
 
 
@@ -1194,6 +1204,9 @@ def cmd_status(link: Link, args) -> None:
     print(f"mode     {MODE_NAMES.get(st['mode'], st['mode'])} ({op})")
     print(f"RX       {st['rx'] / 1e6:.5f} MHz")
     print(f"TX       {st['tx'] / 1e6:.5f} MHz")
+    if st["converter"]:
+        print(f"shown    {(st['rx'] + st['converter']) / 1e6:.5f} MHz, "
+              f"converter {st['converter'] / 1e6:+.4f} MHz")
     print(f"RSSI     {st['rssi']} dBm")
     if "raw_rssi" in st:
         print(f"         {st['raw_rssi']} dBm before the offset "
@@ -2433,7 +2446,8 @@ def log_time(t: int) -> str:
 def parse_log_record(data: bytes) -> dict:
     (t, freq, length, kind, mode, rssi, extra, src,
      dst) = LOG_RECORD.unpack(data)
-    return {"time": t, "freq": freq, "length": length, "kind": kind,
+    return {"time": t, "freq": freq & ~LOG_CONVERTER,
+            "converter": bool(freq & LOG_CONVERTER), "length": length, "kind": kind,
             "mode": mode, "rssi": rssi, "extra": extra,
             "src": src.rstrip(b"\0").decode("ascii", "replace"),
             "dst": dst.rstrip(b"\0").decode("ascii", "replace")}
@@ -2461,6 +2475,8 @@ def log_record_text(r: dict) -> str:
             text += f" (average {average})"
     if r["src"] or r["dst"]:
         text += f" {r['src'] or '-'} > {r['dst'] or '-'}"
+    if r["converter"]:
+        text += " (tuned, with a converter)"
     return text
 
 

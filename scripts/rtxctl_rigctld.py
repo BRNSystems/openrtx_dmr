@@ -78,8 +78,10 @@ def number(text: str) -> float:
     return value
 
 
-def hertz(text: str) -> int:
-    value = round(number(text))
+def hertz(text: str, st: dict) -> int:
+    """Frequency to tune to for one a program asks for: programs see what the
+    radio shows, also with a converter offset."""
+    value = round(number(text)) - st["converter"]
     if not 0 < value <= 0xFFFFFFFF:
         raise RigError(E_INVALID)
     return value
@@ -117,18 +119,21 @@ class Rig:
         self.wait(lambda st: (st["rx"], st["tx"]) == (rx, tx), APPLY_S)
 
     def get_freq(self) -> list:
-        return [self.link.status()["rx"]]
+        st = self.link.status()
+        return [st["rx"] + st["converter"]]
 
     def set_freq(self, freq: str) -> None:
-        rx = hertz(freq)
-        self.tune(rx, self.link.status()["tx"] if self.split else rx)
+        st = self.link.status()
+        rx = hertz(freq, st)
+        self.tune(rx, st["tx"] if self.split else rx)
 
     def get_split_freq(self) -> list:
-        return [self.link.status()["tx"]]
+        st = self.link.status()
+        return [st["tx"] + st["converter"]]
 
     def set_split_freq(self, freq: str) -> None:
-        tx = hertz(freq)
-        self.tune(self.link.status()["rx"], tx)
+        st = self.link.status()
+        self.tune(st["rx"], hertz(freq, st))
         self.split = True
 
     def get_split_vfo(self) -> list:
@@ -295,9 +300,12 @@ class Rig:
     def dump_state(self) -> list:
         """What the radio can do: version 0 of the layout, without the
         key=value lines of version 1."""
+        offset = self.link.status()["converter"]
+
         def ranges(low_mw: int, high_mw: int) -> list:
-            return [f"{low} {high} {MODE_BITS:#x} {low_mw} {high_mw} "
-                    f"{VFO_BITS:#x} 0x1" for low, high in BANDS]
+            return [f"{low + offset} {high + offset} {MODE_BITS:#x} "
+                    f"{low_mw} {high_mw} {VFO_BITS:#x} 0x1"
+                    for low, high in BANDS]
 
         end = "0 0 0 0 0 0 0"
         return ["0", "2", "0", *ranges(-1, -1), end, *ranges(*TX_MW), end,
