@@ -5,6 +5,7 @@
  */
 
 #include "core/aprs_beacon.h"
+#include "core/position.h"
 #include "core/utils.h"
 #include "protocols/data/aprs.h"
 #include <stdio.h>
@@ -112,15 +113,20 @@ static uint32_t secondsOf(const uint16_t *table, const size_t size,
     return table[(index < size) ? index : (size - 1)];
 }
 
-void aprsBeacon_fix(const gps_t *gps, struct aprsFix *fix)
+void aprsBeacon_fix(const gps_t *gps, const settings_t *s,
+                    struct aprsFix *fix)
 {
+    struct position pos;
+    const uint8_t source = position_toSend(&pos, gps, s);
+
     memset(fix, 0, sizeof(*fix));
-    fix->valid = gps_hasPosition(gps);
-    if (!fix->valid)
+    fix->valid = (source != POSITION_NONE);
+    fix->latitude = pos.latitude;
+    fix->longitude = pos.longitude;
+    // Height and speed are those of the GPS
+    if (source != POSITION_GPS)
         return;
 
-    fix->latitude = gps->latitude;
-    fix->longitude = gps->longitude;
     fix->altitude = gps->altitude;
     fix->hasAltitude = (gps->fix_type == FIX_TYPE_3D);
     fix->speed = gps->speed;

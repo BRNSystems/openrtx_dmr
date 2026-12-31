@@ -26,3 +26,15 @@ uint8_t position_get(struct position *pos, const gps_t *gps,
 
     return pos->source;
 }
+
+uint8_t position_toSend(struct position *pos, const gps_t *gps,
+                        const settings_t *settings)
+{
+    const uint8_t source = position_get(pos, gps, settings);
+
+    if ((source != POSITION_FIXED) || settings->gpsFixedSend)
+        return source;
+
+    memset(pos, 0, sizeof(*pos));
+    return POSITION_NONE;
+}

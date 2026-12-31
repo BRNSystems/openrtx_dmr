@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 336 settings in use.
+There are 337 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -450,7 +450,8 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Track shift | `sat_doppler` | gps | 0 = Off<br>1 = RX<br>2 = RX+TX | 0 = Off | Frequency correction for the speed of a station in space, while the radio keeps track of it: when it receives, or also when it transmits. |
 | Lowest track | `sat_min_elevation` | gps | 0 = 0<br>1 = 5<br>2 = 10<br>3 = 15<br>4 = 20<br>5 = 25<br>6 = 30<br>7 = 35<br>8 = 40<br>9 = 45 | 2 = 10 | A station in space that rises less high than this is not listed. |
 | Top of map | `radar_course_up` | gps | 0 = N<br>1 = Direction | 0 = N | What is at the top of the map of APRS stations: N, or the direction the radio goes in. |
-| Own position | `gps_fixed` | gps | 0 = Off<br>1 = On | 0 = Off | Without GPS, use the position stored in the radio, for what the screen shows. It is never sent. |
+| Own position | `gps_fixed` | gps | 0 = Off<br>1 = On | 0 = Off | Without GPS, use the position stored in the radio, for what the screen shows. Send own position decides if it is sent. |
+| Send own position | `gps_fixed_send` | gps | 0 = Off<br>1 = On | 0 = Off | Without GPS, APRS beacons and DMR send the position stored in the radio too, for a radio that stays in one place. Everybody can read it. |
 | Display offset | `converter_on` | radio | 0 = Off<br>1 = On | 0 = Off | The radio shows and speaks every frequency with an offset, for a device before the radio that moves the band. The offset is set in More tools. |
 | TX with offset | `converter_tx` | radio | 0 = Off<br>1 = On | 0 = Off | Transmit also while the display offset is on. Off protects the device before the radio from its power. |
 | Audio low | `rx_bass` | radio | -4 to 4 | 0 | Low tones of received voice, in steps of 3 dB. FM voice then goes through the radio's filter, but not while the audio is recorded. |

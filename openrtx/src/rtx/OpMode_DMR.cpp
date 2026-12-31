@@ -15,6 +15,7 @@
 #include "core/state.h"
 #include "core/trace.h"
 #include "core/dmr_net.h"
+#include "core/position.h"
 #include "core/msg_crypt.h"
 #include "core/msg_delivery.h"
 #include "core/net_air.h"
@@ -1592,9 +1593,11 @@ void OpMode_DMR::extrasState(rtxStatus_t *const status)
                          && (strncmp(call, data->aliasCall,
                                      sizeof(data->aliasCall)) != 0);
 
-    // Only a measured position is sent
+    struct position here;
     const bool position = state.settings.dmrPositionTx
-                       && gps_hasPosition(&state.gps_data);
+                       && (position_toSend(&here, &state.gps_data,
+                                           &state.settings)
+                           != POSITION_NONE);
     const long long now = getTick();
     const bool positionStale = position
                             && ((now - data->positionAt) >= POSITION_AGE_MS);
@@ -1613,8 +1616,7 @@ void OpMode_DMR::extrasState(rtxStatus_t *const status)
 
     uint8_t count = data->aliasCount;
     if (position) {
-        const struct dmrGpsInfo info = { state.gps_data.latitude,
-                                         state.gps_data.longitude };
+        const struct dmrGpsInfo info = { here.latitude, here.longitude };
         dmrGpsInfo_encode(&info, data->aliasLc[count]);
         count++;
     }

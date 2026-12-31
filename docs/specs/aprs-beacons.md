@@ -63,7 +63,7 @@ All but turns: at most one in 30 s. **Rarer standing**: a beacon sent within
 100 m after two beacons the slow time counts, not the speed, and turns do not: a
 GPS in a house shows both.
 
-Without a fix nothing is sent, and the times go on. They are counted from the
+Without a fix, or a fixed position that may be sent (position.md), nothing is sent, and the times go on. They are counted from the
 switching on, so the clock may be set at any time. What the PTT sends counts as a
 beacon.
 

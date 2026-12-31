@@ -70,6 +70,7 @@ static const uint16_t options[] = {
     SETTING_REC_MISSED,
 #endif
     SETTING_GPS_FIXED,
+    SETTING_GPS_FIXED_SEND,
 #ifdef CONFIG_CONVERTER
     SETTING_CONVERTER_ON,    SETTING_CONVERTER_TX,
 #endif
