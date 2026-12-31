@@ -2181,6 +2181,26 @@ class ConfigSet(unittest.TestCase):
         with self.assertRaisesRegex(rtxctl.LinkError, "section pocsag"):
             rtxctl.config_set_line(self.TEXT, "m17.pocsag_text", "A")
 
+    def test_sets_directly_or_leaves_it_to_the_file(self):
+        class Link:
+            status = 0
+            sent: list = []
+
+            def command(self, cmd, payload):
+                self.sent.append(payload)
+                if self.status:
+                    raise rtxctl.LinkError("no", self.status)
+                return b""
+
+        link = Link()
+        self.assertTrue(rtxctl.config_set_direct(link, "ui.a", '"x \\"y"'))
+        self.assertEqual(link.sent, [b'\x04ui.a\0x "y'])
+        for link.status in (-rtxctl.ENOENT, -rtxctl.ENOTSUP):
+            self.assertFalse(rtxctl.config_set_direct(link, "a", "1"))
+        link.status = -rtxctl.EINVAL
+        with self.assertRaisesRegex(rtxctl.LinkError, "a=1"):
+            rtxctl.config_set_direct(link, "a", "1")
+
     def test_adds_a_new_key_to_its_section(self):
         out = rtxctl.config_set_line(self.TEXT, "pocsag.new_key", "1")
         self.assertIn("new_key = 1", out)

@@ -185,6 +185,7 @@ CONFIG_IMPORT = 0x02
 CODEPLUG_TIMEOUT_S = 300  # A large codeplug, read or written whole
 CONFIG_SAVE = 0x03
 CONFIG_SAVE_TIMEOUT_S = 5
+CONFIG_SET = 0x04
 CONFIG_CSV_FILES = {"contacts": 0x01, "channels": 0x02, "zones": 0x04}
 CONFIG_SETTINGS_PATH = "/config/settings.ini"
 CMD_RECORDER = 0x6A
@@ -3713,6 +3714,37 @@ def print_reload(report: tuple[int, int, int], what: str = "reloaded",
     print(text)
 
 
+def unquote(value: str) -> str:
+    """The value of a line of settings.ini without its quotes."""
+    if len(value) >= 2 and value[0] == '"' and value[-1] == '"':
+        return value[1:-1].replace('\\"', '"').replace("\\\\", "\\")
+    return value
+
+
+def config_set_direct(link, name: str, value: str) -> bool:
+    """Set one setting at once, without the file. False when only the file
+    can do it: another key, or an older firmware."""
+    try:
+        link.command(CMD_CONFIG, bytes([CONFIG_SET]) + name.encode() + b"\0"
+                     + unquote(value).encode())
+    except LinkError as err:
+        if err.status in (-ENOENT, -ENOTSUP):
+            return False
+        raise LinkError(f"{name}={value}: {err}", err.status) from err
+    return True
+
+
+def config_pairs(pairs: list[str]) -> list[tuple[str, str]]:
+    """The key=value arguments, all checked before the first is used."""
+    out = []
+    for pair in pairs:
+        name, eq, value = pair.partition("=")
+        if not eq:
+            raise LinkError(f"{pair}: expected key=value")
+        out.append((name.strip(), value.strip()))
+    return out
+
+
 def current_seen(lines: list[str], section: str) -> bool:
     return any(l.strip() == f"[{section}]" for l in lines)
 
@@ -3815,6 +3847,12 @@ def cmd_rec(link: Link, args) -> None:
 
 
 def cmd_config(link: Link, args) -> None:
+    if args.op == "set":
+        args.pairs = [p for p in config_pairs(args.pairs)
+                      if not config_set_direct(link, *p)]
+        if not args.pairs:
+            config_save(link)
+            return
     if args.op in ("pull", "get", "set"):
         config_save(link)
     if args.op == "pull":
@@ -3855,11 +3893,8 @@ def cmd_config(link: Link, args) -> None:
                 fs_mkdir(link, os.path.dirname(CONFIG_SETTINGS_PATH))
             except LinkError:
                 pass  # the folder is there, only the file is missing
-        for pair in args.pairs:
-            name, eq, value = pair.partition("=")
-            if not eq:
-                raise LinkError(f"{pair}: expected key=value")
-            text = config_set_line(text, name.strip(), value.strip())
+        for name, value in args.pairs:
+            text = config_set_line(text, name, value)
         fs_put(link, CONFIG_SETTINGS_PATH, text.encode())
         print_reload(config_reload(link))
 

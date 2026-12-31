@@ -73,6 +73,8 @@ from CSV files in the same folder.
 | Op | Name   | Answer |
 |----|--------|--------|
 | 0  | RELOAD | applied u16, skipped u16, first skipped line u16 |
+| 3  | SAVE   | 1 while something is not in the file yet: ask again |
+| 4  | SET    | nothing; takes name, NUL, value; not over the network |
 
 The PC changes the file with the file commands (put through a temporary
 name), then sends RELOAD. The binary settings and codeplug store commands
@@ -80,7 +82,8 @@ name), then sends RELOAD. The binary settings and codeplug store commands
 
 `rtxctl.py config`: `pull FILE`, `push FILE`, `get`, `reload`,
 `set key=value ...` (or `section.key=value`, which adds the key to that
-section when missing).
+section when missing). `set` uses SET, which takes no time; what SET does not
+know (the `[vfo]` keys) goes through the file.
 
 ## Codeplug as CSV
 

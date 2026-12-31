@@ -150,6 +150,10 @@ TEST_CASE("Host link by radio reads, and changes with the setting",
             REQUIRE_FALSE(netGuard_air(cmd, on, 1, changes));
     }
 
+    // SET could change the password, RELOAD only reads the file again
+    REQUIRE_FALSE(hostlink(HOSTLINK_CMD_CONFIG, "\x04net_password"));
+    REQUIRE(hostlink(HOSTLINK_CMD_CONFIG, std::string(1, '\0')));
+
     uint8_t secret[] = "\0\0\0\0\0\0/config/settings.ini";
     REQUIRE_FALSE(netGuard_air(HOSTLINK_CMD_FS_READ, secret, sizeof(secret) - 1,
                                true));

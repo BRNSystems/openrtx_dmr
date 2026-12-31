@@ -7,6 +7,7 @@
 #include "core/net_guard.h"
 #include "core/fs.h"
 #include "core/hostlink.h"
+#include "core/hostlink_config.h"
 #include "core/hostlink_log.h"
 #include "core/hostlink_scan.h"
 #include "core/hostlink_xfer.h"
@@ -126,6 +127,9 @@ bool netGuard_hostlink(const uint8_t cmd, const uint8_t *arg, const size_t len)
             return argPathOk(arg, len, 0);
         case HOSTLINK_CMD_FS_RENAME:
             return renameOk(arg, len);
+        case HOSTLINK_CMD_CONFIG:
+            // It could set the password: the web page has its own way
+            return (len == 0) || (arg[0] != HOSTLINK_CONFIG_SET);
         case HOSTLINK_CMD_XFER:
             if ((len > 0) && (arg[0] == HOSTLINK_XFER_SEND))
                 return argPathOk(arg, len, XFER_PATH);
