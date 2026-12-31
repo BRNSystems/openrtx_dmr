@@ -341,4 +341,9 @@ const settings_t default_settings =
     .scheduleTune = 0,                  // The radio stays where it is
     .txInMenus = 0,                     // The PTT works on the main screens
     .txOwn = TX_OWN_MAIN,               // And so does all else that sends
+#ifdef CONFIG_NET_SERVICES
+    .netPagesMore = 0,                  // Each page is allowed by itself
+    .netWrite = NET_WRITE_PASSWORD,     // Chat and board: no guests
+    .netAirWrite = NET_WRITE_OFF,       // By radio nobody writes
+#endif
 };

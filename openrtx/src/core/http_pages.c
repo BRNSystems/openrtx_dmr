@@ -102,7 +102,7 @@ static void putMinutes(struct httpText *t, const uint32_t minutes)
 bool httpPages_allowed(const uint8_t item)
 {
     return (item == NET_PAGE_NUM)
-        || ((state.settings.netPages & (1U << item)) != 0);
+        || settings_netPage(&state.settings, item);
 }
 
 static bool showsDetails(const struct httpPage *page)

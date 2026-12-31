@@ -515,6 +515,18 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_NET_AIR_ID] = UNUM("net_air_id", DMR_ID_MAX),
     [SETTING_TX_IN_MENUS] = FLAG("tx_in_menus"),
     [SETTING_TX_OWN] = NUM("tx_own", 0, TX_OWN_NUM - 1),
+    [SETTING_NET_PAGE(NET_PAGE_APRS)] = FLAG("net_page_aprs"),
+    [SETTING_NET_PAGE(NET_PAGE_POCSAG)] = FLAG("net_page_pocsag"),
+    [SETTING_NET_PAGE(NET_PAGE_SENSORS)] = FLAG("net_page_sensors"),
+    [SETTING_NET_PAGE(NET_PAGE_SONDE)] = FLAG("net_page_sonde"),
+    [SETTING_NET_PAGE(NET_PAGE_WARNINGS)] = FLAG("net_page_warnings"),
+    [SETTING_NET_PAGE(NET_PAGE_SIGNAL)] = FLAG("net_page_signal"),
+    [SETTING_NET_PAGE(NET_PAGE_SATELLITES)] = FLAG("net_page_satellites"),
+    [SETTING_NET_PAGE(NET_PAGE_CHAT)] = FLAG("net_page_chat"),
+    [SETTING_NET_PAGE(NET_PAGE_GAMES)] = FLAG("net_page_games"),
+    [SETTING_NET_PAGE(NET_PAGE_ABOUT)] = FLAG("net_page_about"),
+    [SETTING_NET_WRITE] = NUM("net_write", 0, NET_WRITE_NUM - 1),
+    [SETTING_NET_AIR_WRITE] = NUM("net_air_write", 0, NET_WRITE_NUM - 1),
 };
 // clang-format on
 
@@ -644,7 +656,9 @@ static int64_t getField(const settings_t *s, const uint16_t id)
         return s->scanListen[id - SETTING_SCAN_LISTEN_FM];
 #ifdef CONFIG_NET_SERVICES
     if ((id >= SETTING_NET_PAGE_FIRST) && (id <= SETTING_NET_PAGE_LAST))
-        return (s->netPages >> (id - SETTING_NET_PAGE_FIRST)) & 1;
+        return settings_netPage(s, id - SETTING_NET_PAGE_FIRST);
+    if ((id >= SETTING_NET_MORE_FIRST) && (id <= SETTING_NET_MORE_LAST))
+        return settings_netPage(s, id - SETTING_NET_MORE_FIRST + NET_PAGE_APRS);
 #endif
     if ((id >= SETTING_THEME_BACKGROUND) && (id <= SETTING_THEME_GRID))
         return s->themeCustom[id - SETTING_THEME_BACKGROUND];
@@ -1038,6 +1052,10 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->netShell;
         case SETTING_NET_CHAT:
             return s->netChat;
+        case SETTING_NET_WRITE:
+            return s->netWrite;
+        case SETTING_NET_AIR_WRITE:
+            return s->netAirWrite;
         case SETTING_NET_AIR_USB:
             return s->netAirUsb;
         case SETTING_NET_AIR_ID:
@@ -1196,8 +1214,12 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
     }
 #ifdef CONFIG_NET_SERVICES
     if ((id >= SETTING_NET_PAGE_FIRST) && (id <= SETTING_NET_PAGE_LAST)) {
-        const uint16_t bit = 1U << (id - SETTING_NET_PAGE_FIRST);
-        s->netPages = (v != 0) ? (s->netPages | bit) : (s->netPages & ~bit);
+        settings_setNetPage(s, id - SETTING_NET_PAGE_FIRST, v != 0);
+        return;
+    }
+    if ((id >= SETTING_NET_MORE_FIRST) && (id <= SETTING_NET_MORE_LAST)) {
+        settings_setNetPage(s, id - SETTING_NET_MORE_FIRST + NET_PAGE_APRS,
+                            v != 0);
         return;
     }
 #endif
@@ -1799,6 +1821,12 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_NET_CHAT:
             s->netChat = v;
+            break;
+        case SETTING_NET_WRITE:
+            s->netWrite = v;
+            break;
+        case SETTING_NET_AIR_WRITE:
+            s->netAirWrite = v;
             break;
         case SETTING_NET_AIR_USB:
             s->netAirUsb = v;

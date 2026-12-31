@@ -371,6 +371,18 @@ static const char *const NAMES[] = {
     "net_air_id",
     "tx_in_menus",
     "tx_own",
+    "net_page_aprs",
+    "net_page_pocsag",
+    "net_page_sensors",
+    "net_page_sonde",
+    "net_page_warnings",
+    "net_page_signal",
+    "net_page_satellites",
+    "net_page_chat",
+    "net_page_games",
+    "net_page_about",
+    "net_write",
+    "net_air_write",
 };
 
 static bool isNumber(const struct settingInfo *info)

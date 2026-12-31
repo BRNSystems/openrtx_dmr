@@ -1510,6 +1510,65 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "stations over DMR and M17 data, which TRANSMITS. PC: through the "
           "USB port, if the PC lets the radio use its network.",
           "Radio|PC"),
+    [SETTING_NET_PAGE(NET_PAGE_APRS)] =
+        H(NWP "APRS stations",
+          "Show the APRS stations heard on the web page, and with Position on "
+          "how far they are. Needs the password.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_POCSAG)] =
+        H(NWP "Pager messages",
+          "Show the last pager messages received on the web page. Needs the "
+          "password.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_SENSORS)] =
+        H(NWP "Sensors, remotes",
+          "Show the sensors and remotes heard in the mode OOK on the web "
+          "page. Needs the password.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_SONDE)] =
+        H(NWP "Weather balloons",
+          "Show the weather balloons heard in the mode SONDE on the web page.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_WARNINGS)] =
+        H(NWP "Weather warnings",
+          "Show the weather warnings received on the web page.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_SIGNAL)] =
+        H(NWP "Signal",
+          "Show the signal of the last minutes on the web page as a line, and "
+          "the band scope while it is open.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_SATELLITES)] =
+        H(NWP "Satellites",
+          "Show when the satellites of the folder sat are up next on the web "
+          "page. Needs the password: the times say where the radio is.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_CHAT)] =
+        H(NWP "Chat",
+          "A chat room on the web page, for any number of people. Who may "
+          "write there: see Who may write.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_GAMES)] =
+        H(NWP "Games",
+          "Two little games on the web page.",
+          OFF_ON),
+    [SETTING_NET_PAGE(NET_PAGE_ABOUT)] =
+        H(NWP "About",
+          "Show the model, the firmware, the callsign and the number of "
+          "guests on the web page.",
+          OFF_ON),
+    [SETTING_NET_WRITE] =
+        H(NW "Who may write",
+          "In the chat room and on the board of the web page. Password: who "
+          "knows it. Everyone: EVERYONE ON THE NETWORK reads and writes there "
+          "without the password. Nobody can transmit or change the radio "
+          "with it.",
+          "Nobody|Password|Everyone"),
+    [SETTING_NET_AIR_WRITE] =
+        H(NWA "Who may write",
+          "As Who may write of USB Network, for stations that open the web "
+          "page by radio. Each page they open is transmitted.",
+          "Nobody|Password|Everyone"),
     [SETTING_NET_SHELL] =
         H(NW "Command line",
           "Take commands as text from the network, on port 23. It needs the "
@@ -1520,8 +1579,9 @@ static const struct settingHelp help[SETTING_COUNT] = {
     [SETTING_NET_CHAT] =
         H(NW "Group messages",
           "Port 87 takes lines of text from everyone on the network and sends "
-          "each to all the others. By radio only with Answer on: then the "
-          "radio TRANSMITS BY ITSELF what others write.",
+          "each to all the others, also to the chat of the web page. By "
+          "radio only with Answer on: then the radio TRANSMITS BY ITSELF what "
+          "others write.",
           OFF_ON),
     [SETTING_NET_AIR_USB] =
         H(NWA "While PC is on",
