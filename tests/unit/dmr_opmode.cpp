@@ -125,15 +125,16 @@ int dmr_sendData(const struct dmrDataBursts *bursts)
     if (dmr_txActive())
         return -EBUSY;
 
-    size_t count = bursts->preambles + 1 + bursts->blocks + (bursts->terminator ? 1 : 0);
+    size_t count = bursts->preambles + 1 + bursts->blocks
+                 + (bursts->terminator ? 1 : 0);
     size_t len = DMR_DATA_BLOCK_BYTES
                + (bursts->blocks * dmr_blockBytes(bursts->rate))
                + (bursts->terminator ? DMR_DATA_BLOCK_BYTES : 0);
     Transmission tx;
     tx.bytes.assign(bursts->bytes, bursts->bytes + len);
-    tx.preamble.assign(bursts->preamble, bursts->preamble
-                                             + (bursts->preambles
-                                                * DMR_DATA_BLOCK_BYTES));
+    tx.preamble.assign(bursts->preamble,
+                       bursts->preamble
+                           + (bursts->preambles * DMR_DATA_BLOCK_BYTES));
     tx.blocks = bursts->blocks;
     tx.rate = bursts->rate;
     tx.terminator = bursts->terminator;

@@ -184,8 +184,7 @@ static bool finish(struct overLog *ol, const long long end,
     ol->rec.duration = duration(length);
     if (ol->levels != 0) {
         const int32_t average = ol->levelSum / (int32_t)ol->levels;
-        setAverage(&ol->rec,
-                   (average < INT8_MIN) ? INT8_MIN : (int8_t)average);
+        setAverage(&ol->rec, (average < INT8_MIN) ? INT8_MIN : (int8_t)average);
     }
     *done = ol->rec;
     return true;
@@ -238,8 +237,7 @@ bool overlog_update(struct overLog *ol, const rtxStatus_t *status,
 #ifdef CONFIG_SELCALL
             // An ID sent at PTT release is known only after the signal
             if (status->opMode == OPMODE_FM)
-                setParty(ol->rec.src, status->fmRxId,
-                         sizeof(status->fmRxId));
+                setParty(ol->rec.src, status->fmRxId, sizeof(status->fmRxId));
 #endif
             if (heard) {
                 ol->heard = now;

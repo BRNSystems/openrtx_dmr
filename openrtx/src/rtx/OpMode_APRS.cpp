@@ -273,8 +273,8 @@ void OpMode_APRS::sendGameFrame(rtxStatus_t *const status)
     ownAddress(&source);
     frame = std::make_unique<uint8_t[]>(AX25_FRAME_CAPACITY);
     memset(frame.get(), 0x7e, TX_PREAMBLE_FLAGS);
-    if (!ax25_encode_ui(&destination, &source, nullptr, 0U, information,
-                        length, frame.get() + TX_PREAMBLE_FLAGS,
+    if (!ax25_encode_ui(&destination, &source, nullptr, 0U, information, length,
+                        frame.get() + TX_PREAMBLE_FLAGS,
                         AX25_FRAME_CAPACITY - TX_PREAMBLE_FLAGS, &frameBits)) {
         frame.reset();
         return;
@@ -302,8 +302,8 @@ void OpMode_APRS::sendAutomatic(rtxStatus_t *const status)
         .sos = state.aprsSos && !blocked,
         .hasPosition = gps_hasPosition(&state.gps_data),
     };
-    const enum aprsAutoTask task =
-        aprsAuto_next(&automatic, &want, rtx_channelQuiet(), now);
+    const enum aprsAutoTask task = aprsAuto_next(&automatic, &want,
+                                                 rtx_channelQuiet(), now);
     if (task == APRS_AUTO_NONE)
         return;
 

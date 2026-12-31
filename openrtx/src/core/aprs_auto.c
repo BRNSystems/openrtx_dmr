@@ -34,15 +34,15 @@
 #define SOS_STATUS ">" SOS_COMMENT ", no position"
 
 static const uint8_t beaconMinutes[APRS_BEACON_NUM] = {
-    [APRS_BEACON_OFF] = 0, [APRS_BEACON_1M] = 1,   [APRS_BEACON_2M] = 2,
-    [APRS_BEACON_5M] = 5,  [APRS_BEACON_10M] = 10, [APRS_BEACON_15M] = 15,
+    [APRS_BEACON_OFF] = 0,  [APRS_BEACON_1M] = 1,   [APRS_BEACON_2M] = 2,
+    [APRS_BEACON_5M] = 5,   [APRS_BEACON_10M] = 10, [APRS_BEACON_15M] = 15,
     [APRS_BEACON_30M] = 30, [APRS_BEACON_60M] = 60,
 };
 
 static const uint16_t moveMetres[APRS_MOVE_NUM] = {
-    [APRS_MOVE_OFF] = 0,     [APRS_MOVE_100M] = 100,   [APRS_MOVE_200M] = 200,
-    [APRS_MOVE_300M] = 300,  [APRS_MOVE_500M] = 500,   [APRS_MOVE_1KM] = 1000,
-    [APRS_MOVE_2KM] = 2000,  [APRS_MOVE_3KM] = 3000,
+    [APRS_MOVE_OFF] = 0,    [APRS_MOVE_100M] = 100, [APRS_MOVE_200M] = 200,
+    [APRS_MOVE_300M] = 300, [APRS_MOVE_500M] = 500, [APRS_MOVE_1KM] = 1000,
+    [APRS_MOVE_2KM] = 2000, [APRS_MOVE_3KM] = 3000,
 };
 
 static uint32_t hashAdd(uint32_t hash, const uint8_t *data, const size_t length)

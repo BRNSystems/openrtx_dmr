@@ -250,8 +250,9 @@ void ui_dualUpdate(bool editMode, bool *sync_rtx)
         swapSides(sync_rtx);
 
     const bool wanted = state.settings.dualWatch || forced;
-    const bool active = wanted && mainScreen() && !editMode && !ui_scanRunning() && !platform_getPttStatus()
-                     && !rtx_isTransmitting() && watchable(&state.channel);
+    const bool active = wanted && mainScreen() && !editMode && !ui_scanRunning()
+                     && !platform_getPttStatus() && !rtx_isTransmitting()
+                     && watchable(&state.channel);
     if (active == false) {
         stop(sync_rtx);
         return;

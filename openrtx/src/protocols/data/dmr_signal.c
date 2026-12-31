@@ -127,8 +127,7 @@ int dmrSignal_encode(const struct dmrSignal *sig, uint8_t *csbk)
 
 uint8_t dmrSignal_preambles(const uint8_t choice)
 {
-    static const uint8_t counts[] = { 0,  2,  4,  8,
-                                      12, 16, 24, DMR_PREAMBLE_MAX };
+    static const uint8_t counts[] = { 0, 2, 4, 8, 12, 16, 24, DMR_PREAMBLE_MAX };
 
     return counts[choice % ARRAY_SIZE(counts)];
 }

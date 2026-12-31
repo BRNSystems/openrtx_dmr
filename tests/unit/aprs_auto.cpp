@@ -34,8 +34,8 @@ struct Station {
         const uint32_t start = now;
         while ((now - start) < ms) {
             now += APRS_AUTO_LOOK_MS;
-            const enum aprsAutoTask task =
-                aprsAuto_next(&state, &want, quiet, now);
+            const enum aprsAutoTask task = aprsAuto_next(&state, &want, quiet,
+                                                         now);
             if (task != APRS_AUTO_NONE)
                 return task;
         }
@@ -89,8 +89,7 @@ TEST_CASE("A message without a number is not acknowledged", "[aprs][auto]")
     REQUIRE(s.wait(MINUTE) == APRS_AUTO_NONE);
 }
 
-TEST_CASE("A repeated message is acknowledged again after 30 s",
-          "[aprs][auto]")
+TEST_CASE("A repeated message is acknowledged again after 30 s", "[aprs][auto]")
 {
     static const char text[] = ":WU2Z     :Testing{12345";
     Station s;
@@ -202,8 +201,7 @@ TEST_CASE("The SOS beacon repeats until ended", "[aprs][auto]")
     s.want.longitude = -72029167;
     REQUIRE(s.wait(APRS_AUTO_SOS_MS - 1000) == APRS_AUTO_NONE);
     REQUIRE(s.wait(2000) == APRS_AUTO_SOS);
-    REQUIRE(s.send(APRS_AUTO_SOS)
-            == "!4903.50N\\07201.75W!!EMERGENCY! SOS");
+    REQUIRE(s.send(APRS_AUTO_SOS) == "!4903.50N\\07201.75W!!EMERGENCY! SOS");
 
     // A busy channel holds it for 10 s only
     s.quiet = false;

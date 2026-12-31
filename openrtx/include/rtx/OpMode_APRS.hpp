@@ -85,7 +85,7 @@ private:
     uint8_t flushBlocks;
     bool txRunning;
     bool messengerTx;
-    bool gameTx; ///< Sending a packet of a game
+    bool gameTx;  ///< Sending a packet of a game
     bool replyTx; ///< Sending an acknowledgement
     bool encoderFinished;
     bool waitPttRelease;
