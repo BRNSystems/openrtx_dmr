@@ -199,6 +199,9 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/NXDN/FrameDecoder.cpp',
                'openrtx/src/protocols/NXDN/FrameEncoder.cpp',
                'openrtx/src/protocols/NXDN/Shaper.cpp',
+               'openrtx/src/protocols/P25/CallDecoder.cpp',
+               'openrtx/src/protocols/P25/Demodulator.cpp',
+               'openrtx/src/protocols/P25/Nid.cpp',
                'openrtx/src/protocols/DSTAR/Coding.cpp',
                'openrtx/src/protocols/DSTAR/Demodulator.cpp',
                'openrtx/src/protocols/DSTAR/FrameEncoder.cpp',
@@ -2723,6 +2726,10 @@ dstar_test = executable('dstar_test',
                         sources : unit_test_src + ['tests/unit/dstar.cpp'],
                         kwargs  : unit_test_opts)
 
+p25_test = executable('p25_test',
+                      sources : unit_test_src + ['tests/unit/p25.cpp'],
+                      kwargs  : unit_test_opts)
+
 nxdn_test = executable('nxdn_test',
                        sources : unit_test_src + ['tests/unit/nxdn.cpp'],
                        kwargs  : unit_test_opts)
@@ -3084,6 +3091,7 @@ test('DMR call targets',     dmr_call_test)
 test('Channel direction',    channel_dir_test)
 test('YSF Frame Test',       ysf_frame_test)
 test('YSF Modem Test',       ysf_modem_test)
+test('P25 Test',             p25_test)
 test('NXDN Test',            nxdn_test)
 test('D-STAR Test',          dstar_test)
 test('DMR LRRP Test',        dmr_lrrp_test)

@@ -4,17 +4,20 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-"""NXDN and D-STAR test calls: baseband as a WAV file, decoder of captures.
+"""NXDN, D-STAR and P25 test calls: baseband as a WAV file, decoder of captures.
 
 Written from the standards alone, not from the firmware: NXDN TS 1-A and 1-B
-version 1.3, JARL D-STAR 7.0 (docs/specs/nxdn.md, docs/specs/dstar.md name the
-tables). The two check each other. Examples:
+version 1.3, JARL D-STAR 7.0, and the published descriptions of P25 named in
+docs/specs/p25.md (docs/specs/nxdn.md, docs/specs/dstar.md name the tables).
+The two check each other. Examples:
 
     dv_test.py nxdn-gen call.wav --src 1234 --dst 100 --ran 1
     dv_test.py nxdn-gen call.wav --rate 9600 --cipher 1
     dv_test.py dstar-gen call.wav --my OM1ABC --text "HELLO" --gps
     dv_test.py nxdn-decode call.wav           # also a .npy of sdr_test.py
     dv_test.py dstar-decode rx.npy --voice voice.bin
+    dv_test.py p25-gen call.wav --src 1234567 --dst 100 --nac 0x293
+    dv_test.py p25-decode rx.npy
 
 sdr_test.py sends the WAV with "fm-tx --deviation 4000": its full scale is
 4000 Hz. sdr_test.py "capture" writes the .npy files.
@@ -540,6 +543,125 @@ def cmd_dstar_decode(args) -> None:
             f.write(voice)
 
 
+# -- P25 phase 1 ------------------------------------------------------------
+
+P25_LEVEL_HZ = 600.0
+P25_BCH = 0o6331141367235453    # Generator of the (63,16) code
+P25_UNITS = {0: "HDU", 3: "TDU", 5: "LDU1", 7: "TSDU", 10: "LDU2", 12: "PDU",
+             15: "TDULC"}
+
+
+def p25_nid(value: int) -> list:
+    rest = value << 47
+    for bit in range(62, 46, -1):
+        if rest >> bit & 1:
+            rest ^= P25_BCH << (bit - 47)
+    return bits_of(value << 47 | rest, 63) + [(value ^ value >> 1) & 1]
+
+
+P25_SYNC = to_symbols(bits_of(0x5575F5FF77FF, 48))
+
+
+def p25_unit(nac: int, duid: int, body) -> list:
+    """Data unit as symbols, a status symbol 00 after each 70 bits."""
+    s = P25_SYNC + to_symbols(p25_nid(nac << 4 | duid) + list(body))
+    s += [1] * (-len(s) % 35)
+    return sum((s[i:i + 35] + [1] for i in range(0, len(s), 35)), [])
+
+
+def p25_voice_unit(nac: int, duid: int, word, rng) -> list:
+    """Voice unit: random bits for the voice, which the firmware does not
+    decode, and no parity for the word (see docs/specs/p25.md)."""
+    body = list(rng.integers(0, 2, 1680 - 112))
+    for i in range(24):
+        at = 400 - 112 + 184 * (i // 4) + 10 * (i % 4)
+        six = word[6 * i:6 * i + 6]
+        body[at:at + 10] = (list(six) + [0] * 6)[:6] + [0] * 4
+    return p25_unit(nac, duid, body)
+
+
+def p25_filter() -> np.ndarray:
+    """Raised cosine 1920 to 2880 Hz over the average of a symbol."""
+    f = np.arange(0, 2880, 5.0)
+    h = np.where(f < 1920, 1, 0.5 + 0.5 * np.cos(2 * np.pi * f / 1920))
+    h = h / np.sinc(f / 4800)
+    t = np.arange(-60, 61) / WAV_RATE
+    taps = np.array([(h * np.cos(2 * np.pi * f * v)).sum() for v in t])
+    return taps * np.kaiser(121, 3) * 5.0 * 2 / 4800
+
+
+def cmd_p25_gen(args) -> None:
+    rng = np.random.default_rng(1)
+    if args.private:
+        word = bytes([3, 0, 0]) + args.dst.to_bytes(3, "big")
+    else:
+        word = bytes([0, 0, 0x80 if args.emergency else 0, 0])
+        word += args.dst.to_bytes(2, "big")
+    word += args.src.to_bytes(3, "big")
+    crypt = bytes(9) + bytes([args.algorithm]) + args.key.to_bytes(2, "big")
+    bits = lambda data: [b for v in data for b in bits_of(v, 8)]
+
+    out = [3, 3, -3, -3] * 24
+    out += p25_unit(args.nac, 0, rng.integers(0, 2, 658))
+    for _ in range(max(1, round(args.seconds / 0.36))):
+        out += p25_voice_unit(args.nac, 5, bits(word), rng)
+        out += p25_voice_unit(args.nac, 10, bits(crypt), rng)
+    out += p25_unit(args.nac, 3, [0] * 28)
+    hz = shape(out, 10, p25_filter()) * P25_LEVEL_HZ
+    write_wav(args.out, -hz if args.invert else hz)
+    if args.symbols:
+        print(" ".join(str(s) for s in out))
+
+
+def cmd_p25_decode(args) -> None:
+    x = read_baseband(args.file)
+    y = np.convolve(x, np.ones(10) / 10, mode="same")
+    known = {}
+    for value in range(1 << 16):
+        if value & 15 in P25_UNITS and value >> 4 in (args.nac or range(4096)):
+            known[value] = number(p25_nid(value))
+    values = np.array(list(known.keys()))
+    codes = np.array(list(known.values()), dtype=np.uint64)
+    units = 0
+    for last, sign in find_syncs(y, P25_SYNC, 10, 0.9):
+        at = last + 10 * np.arange(-23, 841)
+        at = at[at < len(y)]
+        if len(at) < 57:
+            continue
+        s = y[at]
+        level = np.dot(s[:24], P25_SYNC - np.mean(P25_SYNC)) / (
+            24 * np.var(P25_SYNC))
+        offset = s[:24].mean() - level * np.mean(P25_SYNC)
+        s = np.delete((s - offset) / level, np.arange(35, len(s), 36))
+        hard = np.where(s > 0, np.where(s > 2, 3, 1), np.where(s < -2, -3, -1))
+        bits = [b for v in hard for b in DIBIT_OF[int(v)]]
+        nid = np.uint64(number(bits[48:112]))
+        errors = np.bitwise_count(codes ^ nid)
+        best = int(np.argmin(errors))
+        if errors[best] > 11:
+            continue
+        duid = int(values[best]) & 15
+        line = (f"{last / WAV_RATE:7.3f} s level {level:5.0f} Hz offset "
+                f"{offset:5.0f} Hz NAC {int(values[best]) >> 4:03X} "
+                f"{P25_UNITS[duid]}, {errors[best]} wrong in the NID")
+        if duid in (5, 10) and len(bits) >= 1680:
+            word = []
+            for i in range(24):
+                a = 400 + 184 * (i // 4) + 10 * (i % 4)
+                word += bits[a:a + 6]
+            w = number(word).to_bytes(18, "big")
+            if duid == 10:
+                line += f" algorithm {w[9]:02X} key {w[10] << 8 | w[11]:04X}"
+            else:
+                line += (f" format {w[0]:02X} maker {w[1]:02X} "
+                         f"{'EMERGENCY ' if w[2] & 0x80 else ''}"
+                         f"{int.from_bytes(w[6:9], 'big')} to "
+                         f"{int.from_bytes(w[3:6], 'big')}")
+        units += 1
+        print(line)
+    print(f"{units} data units")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
@@ -585,6 +707,27 @@ def main() -> int:
     p.add_argument("file")
     p.add_argument("--voice", default="", help="AMBE frames, 9 bytes each")
     p.set_defaults(func=cmd_dstar_decode)
+
+    p = sub.add_parser("p25-gen", help="P25 call, its voice only noise")
+    p.add_argument("out")
+    p.add_argument("--src", type=int, default=1234567)
+    p.add_argument("--dst", type=int, default=100)
+    p.add_argument("--private", action="store_true")
+    p.add_argument("--nac", type=lambda v: int(v, 0), default=0x293)
+    p.add_argument("--emergency", action="store_true")
+    p.add_argument("--algorithm", type=lambda v: int(v, 0), default=0x80,
+                   help="0x80: not encrypted")
+    p.add_argument("--key", type=lambda v: int(v, 0), default=0)
+    p.add_argument("--seconds", type=float, default=4.0)
+    p.add_argument("--invert", action="store_true")
+    p.add_argument("--symbols", action="store_true", help="print them")
+    p.set_defaults(func=cmd_p25_gen)
+
+    p = sub.add_parser("p25-decode", help="data units of a WAV or capture")
+    p.add_argument("file")
+    p.add_argument("--nac", type=lambda v: [int(v, 0)], default=None,
+                   help="look for this one only")
+    p.set_defaults(func=cmd_p25_decode)
 
     args = ap.parse_args()
     args.func(args)

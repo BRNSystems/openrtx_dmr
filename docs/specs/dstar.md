@@ -65,8 +65,8 @@ p. 85).
 the documents:** what the register starts with, whether the result is inverted
 and which byte goes first. The firmware takes the usual frame check of HDLC
 (all ones, inverted, low byte first). No example in the documents confirms it:
-it has to be seen on the air. A header with another check would be shown as
-"header bad" and the call still plays from its first data sync.
+it has to be seen on the air. A call whose header has another check still plays
+from its first data sync, without the caller's name.
 
 ## Data frames (chapter 6, p. 59 to 71)
 
