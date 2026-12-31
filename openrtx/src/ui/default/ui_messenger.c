@@ -1300,8 +1300,8 @@ static const uint8_t pageSstv[] = {
 };
 
 static const uint8_t pageOptions[] = {
-    SMS_MENU_PTT_TEXT,     SMS_MENU_REPEAT,
     SMS_MENU_PTT_TEXT,
+    SMS_MENU_REPEAT,
 #ifdef CONFIG_MSG_CRYPT
     SMS_MENU_PRIVATE,
 #endif
