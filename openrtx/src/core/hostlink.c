@@ -39,6 +39,7 @@
 #include "core/sstv_image.h"
 #include "core/crc.h"
 #include "core/dualwatch.h"
+#include "core/callsign_id.h"
 #include "core/channel_save.h"
 #include "core/cps.h"
 #include "core/cps_edit.h"
@@ -1450,7 +1451,7 @@ static int sendM17Sms(const uint8_t *text, const size_t len)
  * A mesh message to a station ID, MESH_BROADCAST for everybody: the M17 mode
  * sends it, then the UI returns to the mode in use.
  */
-static int sendMesh(const uint32_t id, const uint8_t *text, const size_t len)
+static int sendMeshTo(const uint32_t id, const uint8_t *text, const size_t len)
 {
     if ((id == 0) || (id > MESH_BROADCAST) || (len > MESH_WRAP_TEXT_MAX))
         return -EINVAL;
@@ -1469,6 +1470,33 @@ static int sendMesh(const uint32_t id, const uint8_t *text, const size_t len)
     state.smsTxRequest = SMS_TX_REQUEST_M17_MESH;
     channelChanged();
     return 0;
+}
+
+/*
+ * A mesh message. ID 0: the text starts with a callsign and a NUL, whose ID
+ * is looked up here.
+ */
+static int sendMesh(uint32_t id, const uint8_t *text, size_t len)
+{
+    if (id == 0) {
+        const char *callsign = (const char *)text;
+        const uint8_t *nul = memchr(text, 0, len);
+        if (nul == NULL)
+            return -EINVAL;
+
+        pthread_mutex_lock(&state_mutex);
+        const int ret = callsignId_find(callsign, &id);
+        pthread_mutex_unlock(&state_mutex);
+        if (ret < 0)
+            return ret;
+
+        len -= (size_t)(nul - text) + 1U;
+        text = nul + 1;
+        if (len == 0)
+            return -EINVAL;
+    }
+
+    return sendMeshTo(id, text, len);
 }
 #endif
 
@@ -1563,7 +1591,7 @@ static int OWN_FRAME sendAprs(const uint8_t *text, const size_t len)
 
 /*
  * Send a text: transport, number of the recipient, then the text, which for
- * M17 and APRS starts with the callsign and a NUL.
+ * M17 and APRS, and for mesh to number 0, starts with the callsign and a NUL.
  */
 static int sendSms(const uint8_t *arg, const size_t len)
 {
