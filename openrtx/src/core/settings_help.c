@@ -133,8 +133,8 @@ static const struct settingHelp help[SETTING_COUNT] = {
                           "above this signal, dBm.",
                           NULL),
     [SETTING_SQL_HYSTERESIS] = H(FM "Sql hyst.",
-                                 "The squelch closes this "
-                                 "much below where it opened.",
+                                 "The squelch opens this much above its "
+                                 "level and closes this much below it.",
                                  "1 dB|2 dB|3 dB|4 dB"),
     [SETTING_VOX_LEVEL] = H(FM "VOX (TX)",
                             "In FM, speech transmits without the PTT: 0 off, "
@@ -1059,7 +1059,7 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                 "Off|10 dB|15 dB|20 dB"),
     [SETTING_USB_SOUND] = H(FM "USB sound",
                             "A USB sound card next to the serial port, for "
-                            "fldigi, WSJT-X or Direwolf: 48 kHz mono, it "
+                            "fldigi, WSJT-X or Direwolf. It "
                             "records the received audio or the microphone. "
                             "On a change the USB port reconnects, so the "
                             "serial port closes for a moment.",

@@ -117,7 +117,7 @@ Only in the `_mod` builds, for modified radios.
 
 | Entry | Key | Section | Values | Default | Meaning |
 |---|---|---|---|---|---|
-| Sql hyst. | `sql_hysteresis` | radio | 0 = 1 dB<br>1 = 2 dB<br>2 = 3 dB<br>3 = 4 dB | 0 = 1 dB | The squelch closes this much below where it opened. |
+| Sql hyst. | `sql_hysteresis` | radio | 0 = 1 dB<br>1 = 2 dB<br>2 = 3 dB<br>3 = 4 dB | 0 = 1 dB | The squelch opens this much above its level and closes this much below it. |
 | VOX (TX) | `vox_level` | radio | 0 to 9 | 0 | In FM, speech transmits without the PTT: 0 off, 1 loud speech only, 9 the quietest. The radio listens only while nothing is received and its speaker is silent. The start of the first word is not sent. An over ends at the TX timer, or after 3 minutes when the timer is off. |
 | VOX hang | `vox_hang` | radio | 0 = 0.5 s<br>1 = 1 s<br>2 = 2 s<br>3 = 3 s | 1 = 1 s | How long it is quiet before an over started by VOX ends. |
 | When busy | `fm_admit` | fm | 0 = Always send<br>1 = Not on signal<br>2 = Only on RX tone | 0 = Always send | When PTT is refused in FM: never, while the squelch is open, or then only if the signal does not have the RX tone. Press PTT again once the channel is free. |
@@ -136,7 +136,7 @@ Only in the `_mod` builds, for modified radios.
 | USB VOX | `usb_vox_hang` | storage | 1 to 30 | 5 | How long the PC's audio is quiet before USB TX Auto stops transmitting, in steps of 0.1 s. Short for packet modes, long for voice. |
 | USB spk | `usb_sound_spk` | storage | 0 = Off<br>1 = On | 0 = Off | While the PC plays on the USB sound card and the radio receives, its audio comes out of the speaker. A received signal, a voice prompt or a playback takes the speaker over; nothing plays during TX. |
 | USB 48k | `usb_sound_48k` | storage | 0 = Off<br>1 = On | 0 = Off | The USB sound card runs at the rate the audio runs at, 8 kHz here (or the recorder's rate), so the radio resamples nothing. 48k shows 48 kHz both ways, for PC software that will not take another rate. A change reconnects the USB port. |
-| USB sound | `usb_sound` | storage | 0 = Off<br>1 = Radio<br>2 = Mic | 1 = Radio | A USB sound card next to the serial port, for fldigi, WSJT-X or Direwolf: 48 kHz mono, it records the received audio or the microphone. On a change the USB port reconnects, so the serial port closes for a moment. |
+| USB sound | `usb_sound` | storage | 0 = Off<br>1 = Radio<br>2 = Mic | 1 = Radio | A USB sound card next to the serial port, for fldigi, WSJT-X or Direwolf. It records the received audio or the microphone. On a change the USB port reconnects, so the serial port closes for a moment. |
 
 ## Settings > Radio > TX & shift
 
