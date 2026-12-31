@@ -263,4 +263,7 @@ const settings_t default_settings =
     .satDoppler = SAT_DOPPLER_OFF,      // No Doppler correction
     .satMinElevation = 2,               // Passes from 10 degrees up
     .radarCourseUp = false,                // North at the top of the radar
+    .gpsFixed = false,                     // The fixed position is not used
+    .gpsFixedLat = 0,                      // Not set
+    .gpsFixedLon = 0,                      // Not set
 };

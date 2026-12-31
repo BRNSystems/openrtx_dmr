@@ -1115,6 +1115,18 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                   "stations: N, or the direction the radio "
                                   "goes in.",
                                   "N|Direction"),
+    [SETTING_GPS_FIXED] = H(MT "Own position",
+                            "Without GPS, use the position stored in the "
+                            "radio, for what the screen shows. It is never "
+                            "sent.",
+                            OFF_ON),
+    [SETTING_GPS_FIXED_LAT] = H(NULL,
+                                "The stored position, N. Set it in More "
+                                "tools.",
+                                NULL),
+    [SETTING_GPS_FIXED_LON] = H(NULL,
+                                "The stored position. Set it in More tools.",
+                                NULL),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {

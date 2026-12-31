@@ -353,6 +353,9 @@ enum settingId {
     SETTING_SAT_DOPPLER,
     SETTING_SAT_MIN_ELEVATION,
     SETTING_RADAR_COURSE_UP,
+    SETTING_GPS_FIXED,
+    SETTING_GPS_FIXED_LAT,
+    SETTING_GPS_FIXED_LON,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

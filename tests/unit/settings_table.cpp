@@ -290,6 +290,9 @@ static const char *const NAMES[] = {
     "sat_doppler",
     "sat_min_elevation",
     "radar_course_up",
+    "gps_fixed",
+    "gps_fixed_lat",
+    "gps_fixed_lon",
 };
 
 static bool isNumber(const struct settingInfo *info)

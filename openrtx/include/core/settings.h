@@ -385,7 +385,9 @@ typedef struct
     uint8_t satDoppler     : 2,          // enum satDoppler
             satMinElevation : 4,         // Lowest pass listed, 5 degrees
             radarCourseUp  : 1,          // Radar of APRS stations: course up
-            _reservedSa1   : 1;
+            gpsFixed       : 1;          // Fixed position without a GPS fix
+    int32_t gpsFixedLat;                 // Millionths of a degree, + north
+    int32_t gpsFixedLon;                 // + east
 }
 __attribute__((packed)) settings_t;
 

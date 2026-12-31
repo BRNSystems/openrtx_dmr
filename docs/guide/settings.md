@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 226 settings in use.
+There are 229 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -403,6 +403,7 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Track shift | `sat_doppler` | gps | 0 = Off<br>1 = RX<br>2 = RX+TX | 0 = Off | Frequency correction for the speed of a station in space, while the radio keeps track of it: when it receives, or also when it transmits. |
 | Lowest track | `sat_min_elevation` | gps | 0 = 0<br>1 = 5<br>2 = 10<br>3 = 15<br>4 = 20<br>5 = 25<br>6 = 30<br>7 = 35<br>8 = 40<br>9 = 45 | 2 = 10 | A station in space that rises less high than this is not listed. |
 | Top of map | `radar_course_up` | gps | 0 = N<br>1 = Direction | 0 = N | What is at the top of the map of APRS stations: N, or the direction the radio goes in. |
+| Own position | `gps_fixed` | gps | 0 = Off<br>1 = On | 0 = Off | Without GPS, use the position stored in the radio, for what the screen shows. It is never sent. |
 
 ## Set elsewhere
 
@@ -422,6 +423,8 @@ says, in the file, or with `rtxctl.py config set`.
 | - | `rtty_sms_sequence` | rtty | 0 to 255 | 0 | Sequence number of the next SMS packet; counts up by itself. |
 | OOK screen | `ook_profile` | ook | 0 to 63 | 0 | Preset PTT sends: line of /ook/presets.csv, 0 is the first. |
 | - | `csv_merge` | storage | 0 = Mirror (it is deleted)<br>1 = Merge (it stays) | 0 = Mirror (it is deleted) | What an import of channels.csv and contacts.csv does with a record the file leaves out (USB Files, rtxctl.py config import). |
+| - | `gps_fixed_lat` | gps | -90000000 to 90000000 | 0 | The stored position, N. Set it in More tools. |
+| - | `gps_fixed_lon` | gps | -180000000 to 180000000 | 0 | The stored position. Set it in More tools. |
 
 ## Unused
 
