@@ -97,6 +97,30 @@ static bool decodePosition(const char *information, int32_t *latitude,
     return true;
 }
 
+TEST_CASE("APRS messages may end with a line end", "[aprs]")
+{
+    static const char *const packets[] = {
+        ":N0CALL   :hello\r",
+        ":N0CALL   :hello\r\n",
+        ":N0CALL   :hello{12\n",
+    };
+    char addressee[10];
+    char text[APRS_MESSAGE_MAX_LENGTH + 1U];
+    size_t length;
+
+    for (const char *packet : packets) {
+        REQUIRE(aprs_decode_message((const uint8_t *)packet, strlen(packet),
+                                    addressee, sizeof(addressee), text,
+                                    sizeof(text), &length));
+        REQUIRE(std::string(text) == "hello");
+    }
+
+    const char *empty = ":N0CALL   :\r\n";
+    REQUIRE_FALSE(aprs_decode_message((const uint8_t *)empty, strlen(empty),
+                                      addressee, sizeof(addressee), text,
+                                      sizeof(text), &length));
+}
+
 TEST_CASE("APRS decodes uncompressed and timestamped positions", "[aprs]")
 {
     char information[APRS_POSITION_MAX_LENGTH + 1U];

@@ -121,7 +121,6 @@ struct ax25_afsk_phase {
     float mark_q2;
     float space_q1;
     float space_q2;
-    float energy;
     uint16_t sample_count;
     uint16_t bit_count;
     uint16_t previous_flag;
@@ -143,6 +142,7 @@ struct ax25_afsk_decoder {
     uint32_t sample_rate;
     float mark_coefficient;
     float space_coefficient;
+    float last_audio; ///< Sample before this one, for the first difference.
     uint32_t sample_position;
     uint32_t last_position; ///< Sample at which the last frame ended.
     bool have_last;         ///< A frame was read.

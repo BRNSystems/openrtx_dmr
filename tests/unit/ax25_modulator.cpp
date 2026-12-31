@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -178,6 +179,14 @@ TEST_CASE("AX.25 AFSK receiver decodes de-emphasised 8 kHz audio upsampled",
     const size_t generated = ax25_modulator_generate(
         &modulator, narrow.data() + 50U, narrow.size() - 100U);
     REQUIRE(generated > frameBits * 6U);
+
+    // 0.4: a low pass on top, as a narrow channel has: 9 dB between the tones
+    const float lowPass = GENERATE(1.0f, 0.4f);
+    float filtered = 0.0f;
+    for (int16_t &sample : narrow) {
+        filtered += lowPass * ((float)sample - filtered);
+        sample = (int16_t)filtered;
+    }
 
     const std::vector<int16_t> samples = deemphasiseAndUpsample(narrow);
 
