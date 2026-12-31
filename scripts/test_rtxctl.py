@@ -2168,6 +2168,18 @@ class ConfigSet(unittest.TestCase):
         out = rtxctl.config_set_line(self.TEXT, "pocsag_text", '"A B"')
         self.assertIn('pocsag_text = "A B" ; text', out)
 
+    def test_refuses_a_key_of_another_section(self):
+        with self.assertRaisesRegex(rtxctl.LinkError, "section pocsag"):
+            rtxctl.config_set_line(self.TEXT, "m17.pocsag_text", "A")
+
+    def test_adds_a_new_key_to_its_section(self):
+        out = rtxctl.config_set_line(self.TEXT, "pocsag.new_key", "1")
+        self.assertIn("new_key = 1", out)
+
+    def test_missing_port_is_one_line(self):
+        with self.assertRaisesRegex(rtxctl.LinkError, "no radio at"):
+            rtxctl.open_port("/dev/no-such-port")
+
 
 class FakeScriptRadio:
     """The script commands, and a volume with only their files."""

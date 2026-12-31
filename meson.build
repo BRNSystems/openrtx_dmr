@@ -1682,13 +1682,27 @@ linux = alias_target('linux', linux_targets)
 ## ----------------------------------- Unit Tests ------------------------------
 ##
 
-unit_test_opts = {'c_args'             : linux_c_args,
-                  'cpp_args'           : linux_cpp_args,
-                  'include_directories': linux_inc,
-                  'dependencies'       : [sdl_dep, threads_dep, codec2_dep, littlefs_dep, catch2_dep],
-                  'link_args'          : linux_l_args}
+unit_test_core_opts = {
+  'c_args'             : linux_c_args,
+  'cpp_args'           : linux_cpp_args,
+  'include_directories': linux_inc,
+  'dependencies'       : [sdl_dep, threads_dep, codec2_dep, littlefs_dep]}
 
-unit_test_src = linux_src + ui_src_default
+# Options of a test which lists all of its sources
+own_test_opts = unit_test_core_opts + {
+  'dependencies'       : unit_test_core_opts['dependencies'] + [catch2_dep],
+  'link_args'          : linux_l_args}
+
+# All other tests get the whole core, compiled once, through their options.
+# One which needs it compiled otherwise takes own_test_opts and
+# unit_test_core_src
+unit_test_core_src = linux_src + ui_src_default
+unit_test_core = static_library('unit_test_core',
+                                sources : unit_test_core_src,
+                                kwargs  : unit_test_core_opts)
+unit_test_opts = own_test_opts + {
+  'objects'            : unit_test_core.extract_all_objects(recursive : false)}
+unit_test_src = []
 
 voice_prompts_embedded_test = executable('voice_prompts_embedded_test',
   sources : ['openrtx/src/core/voicePrompts.c',
@@ -1717,7 +1731,7 @@ thread_watch_test = executable('thread_watch_test',
                                sources : ['tests/unit/thread_watch.c',
                                           'tests/unit/thread_watch.cpp',
                                           'openrtx/src/core/trace.c'],
-                               kwargs : unit_test_opts)
+                               kwargs : own_test_opts)
 
 noise_squelch_test = executable('noise_squelch_test',
                                 sources : unit_test_src + ['tests/unit/noise_squelch.cpp'],
@@ -1818,7 +1832,7 @@ gfx_text_test = executable('gfx_text_test',
                             kwargs  : unit_test_opts)
 
 audio_codec_test_src = []
-foreach src : unit_test_src
+foreach src : unit_test_core_src
   if src != 'openrtx/src/core/memory_profiling.cpp'
     audio_codec_test_src += src
   endif
@@ -1827,7 +1841,7 @@ endforeach
 audio_codec_test = executable('audio_codec_test',
                               sources : audio_codec_test_src + ['tests/unit/audio_codec.cpp',
                                                                'openrtx/src/core/dmr_codec.c'],
-                              kwargs  : unit_test_opts + {
+                              kwargs  : own_test_opts + {
                                 'c_args' : linux_c_args + ['-DTHREAD_PRIO_HIGH=1']})
 
 pocsag_test = executable('pocsag_test',
@@ -1906,11 +1920,11 @@ memprof_test = executable('memprof_test',
 opmode_heap_def = ['-DCONFIG_APRS', '-DCONFIG_DATA_RX', '-DCONFIG_RTTY',
                    '-DCONFIG_POCSAG', '-DCONFIG_SONDE']
 opmode_heap_test = executable('opmode_heap_test',
-                              sources             : unit_test_src + ['tests/unit/opmode_heap.cpp'],
+                              sources             : unit_test_core_src + ['tests/unit/opmode_heap.cpp'],
                               c_args              : linux_c_args + opmode_heap_def,
                               cpp_args            : linux_cpp_args + opmode_heap_def,
                               include_directories : linux_inc,
-                              dependencies        : unit_test_opts['dependencies'],
+                              dependencies        : own_test_opts['dependencies'],
                               link_args           : linux_l_args)
 
 sms_history_test = executable('sms_history_test',
@@ -1972,6 +1986,7 @@ sms_file_test = executable('sms_file_test',
 
 voice_data_test = executable('voice_data_test',
                               sources : unit_test_src + ['tests/unit/voice_data.cpp'],
+                              objects : unit_test_opts['objects'],
                               cpp_args : linux_cpp_args + ['-DVOICE_FILES_DIR="@0@"'.format(meson.project_source_root())],
                               include_directories : linux_inc,
                               c_args : linux_c_args,
@@ -1980,6 +1995,7 @@ voice_data_test = executable('voice_data_test',
 
 voice_words_test = executable('voice_words_test',
                               sources : unit_test_src + ['tests/unit/voice_words.cpp'],
+                              objects : unit_test_opts['objects'],
                               cpp_args : linux_cpp_args + ['-DVOICE_FILES_DIR="@0@"'.format(meson.project_source_root())],
                               include_directories : linux_inc,
                               c_args : linux_c_args,
@@ -2031,6 +2047,7 @@ recorder_send_test = executable('recorder_send_test',
 
 audio_loop_owner_test = executable('audio_loop_owner_test',
   sources : unit_test_src + ['tests/unit/audio_loop_owner.cpp'],
+  objects : unit_test_opts['objects'],
   c_args : linux_c_args,
   cpp_args : linux_cpp_args,
   include_directories : linux_inc,
@@ -2038,7 +2055,7 @@ audio_loop_owner_test = executable('audio_loop_owner_test',
   link_args : linux_l_args)
 
 recorder_speaker_test = executable('recorder_speaker_test',
-  sources : unit_test_src + ['tests/unit/recorder_speaker.cpp'],
+  sources : unit_test_core_src + ['tests/unit/recorder_speaker.cpp'],
   c_args : linux_c_args + ['-DCONFIG_SPEAKER_RATE_MAX=8000'],
   cpp_args : linux_cpp_args + ['-DCONFIG_SPEAKER_RATE_MAX=8000'],
   include_directories : linux_inc,
@@ -2112,7 +2129,7 @@ hostlink_cps_test = executable('hostlink_cps_test',
 
 ncm_test = executable('ncm_test',
                       sources : ['openrtx/src/core/ncm.c', 'tests/unit/ncm.cpp'],
-                      kwargs  : unit_test_opts)
+                      kwargs  : own_test_opts)
 
 netcard_test = executable('netcard_test',
                           sources : ['openrtx/src/core/inet.c',
@@ -2120,13 +2137,13 @@ netcard_test = executable('netcard_test',
                                      'openrtx/src/core/net_address.c',
                                      'tests/unit/net_address.cpp',
                                      'tests/unit/netcard.cpp'],
-                          kwargs  : unit_test_opts)
+                          kwargs  : own_test_opts)
 
 selcall_decoder_test = executable('selcall_decoder_test',
                                   sources : ['openrtx/src/core/selcall.c',
                                              'openrtx/src/core/SelcallDecoder.cpp',
                                              'tests/unit/SelcallDecoder.cpp'],
-                                  kwargs  : unit_test_opts)
+                                  kwargs  : own_test_opts)
 
 msk_id_test = executable('msk_id_test',
                          sources : ['openrtx/src/core/crc.c',
@@ -2138,7 +2155,7 @@ msk_id_test = executable('msk_id_test',
                                     'openrtx/src/protocols/data/mdc1200.c',
                                     'openrtx/src/protocols/data/fleetsync.c',
                                     'tests/unit/msk_id.cpp'],
-                         kwargs  : unit_test_opts)
+                         kwargs  : own_test_opts)
 
 overlog_selcall_test = executable('overlog_selcall_test',
   sources : ['openrtx/src/rtx/overlog.c', 'tests/unit/overlog_selcall.cpp'],
@@ -2165,13 +2182,13 @@ fm_rxid_test = executable('fm_rxid_test',
                                      'openrtx/src/protocols/data/same.c',
                                      'openrtx/src/protocols/data/SameDecoder.cpp',
                                      'tests/unit/fm_rxid.cpp'],
-                          kwargs  : unit_test_opts)
+                          kwargs  : own_test_opts)
 
 dmr_udp_test = executable('dmr_udp_test',
                           sources : ['openrtx/src/core/inet.c',
                                      'openrtx/src/protocols/data/dmr_udp.c',
                                      'tests/unit/dmr_udp.cpp'],
-                          kwargs  : unit_test_opts)
+                          kwargs  : own_test_opts)
 
 net_pack_test = executable('net_pack_test',
                            sources : ['openrtx/src/core/inet.c',
@@ -2179,7 +2196,7 @@ net_pack_test = executable('net_pack_test',
                                       'openrtx/src/protocols/data/dmr_udp.c',
                                       'openrtx/src/protocols/data/net_pack.c',
                                       'tests/unit/net_pack.cpp'],
-                           kwargs  : unit_test_opts)
+                           kwargs  : own_test_opts)
 
 netbridge_test = executable('netbridge_test',
                             sources : ['openrtx/src/core/inet.c',
@@ -2190,24 +2207,24 @@ netbridge_test = executable('netbridge_test',
                                        'openrtx/src/core/net_auth.c',
                                        'openrtx/src/core/sha256.c',
                                        'tests/unit/netbridge.cpp'],
-                            kwargs  : unit_test_opts)
+                            kwargs  : own_test_opts)
 
 sha256_test = executable('sha256_test',
                          sources : ['openrtx/src/core/sha256.c',
                                     'tests/unit/sha256.cpp'],
-                         kwargs  : unit_test_opts)
+                         kwargs  : own_test_opts)
 
 tcp_test = executable('tcp_test',
                       sources : ['openrtx/src/core/inet.c',
                                  'openrtx/src/core/tcp.c',
                                  'tests/unit/tcp.cpp'],
-                      kwargs  : unit_test_opts)
+                      kwargs  : own_test_opts)
 
 net_auth_test = executable('net_auth_test',
                            sources : ['openrtx/src/core/sha256.c',
                                       'openrtx/src/core/net_auth.c',
                                       'tests/unit/net_auth.cpp'],
-                           kwargs  : unit_test_opts)
+                           kwargs  : own_test_opts)
 
 net_guard_test = executable('net_guard_test',
                             sources : unit_test_src + ['tests/unit/net_guard.cpp'],
@@ -2222,7 +2239,7 @@ http_test = executable('http_test',
                                   'openrtx/src/core/net_auth.c',
                                   'openrtx/src/core/http.c',
                                   'tests/unit/http.cpp'],
-                       kwargs  : unit_test_opts)
+                       kwargs  : own_test_opts)
 
 http_server_test = executable('http_server_test',
                               sources : unit_test_src + ['tests/unit/http_server.cpp'],
@@ -2514,6 +2531,7 @@ m17_replay_src = ['tests/platform/M17Replay.cpp']
 m17_replay_inc = linux_inc + ['tests/platform']
 m17_replay_tool = executable('m17_replay_tool',
                              sources             : unit_test_src + m17_replay_src + ['tests/platform/m17_replay_tool.cpp'],
+                             objects             : unit_test_opts['objects'],
                              c_args              : linux_c_args,
                              cpp_args            : linux_cpp_args,
                              include_directories : m17_replay_inc,
@@ -2522,6 +2540,7 @@ m17_replay_tool = executable('m17_replay_tool',
 
 m17_signal_tool = executable('m17_signal_tool',
                              sources             : unit_test_src + m17_signal_src + ['tests/platform/m17_signal_tool.cpp'],
+                             objects             : unit_test_opts['objects'],
                              c_args              : linux_c_args,
                              cpp_args            : linux_cpp_args,
                              include_directories : m17_replay_inc,
@@ -2530,6 +2549,7 @@ m17_signal_tool = executable('m17_signal_tool',
 
 net_tap_tool = executable('net_tap_tool',
                           sources             : unit_test_src + ['tests/platform/net_tap_tool.cpp'],
+                          objects             : unit_test_opts['objects'],
                           c_args              : linux_c_args,
                           cpp_args            : linux_cpp_args,
                           include_directories : linux_inc,
@@ -2551,7 +2571,7 @@ settings_storage_test = executable('settings_storage_test',
                                               'platform/drivers/NVM/eeep.c',
                                               'platform/drivers/NVM/block_flags.c',
                                               'tests/unit/settings_storage.cpp'],
-                                   kwargs  : unit_test_opts)
+                                   kwargs  : own_test_opts)
 
 test('M17 Golay Unit Test',   m17_golay_test)
 test('M17 Viterbi Unit Test', m17_viterbi_test)
