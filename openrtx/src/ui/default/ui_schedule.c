@@ -8,10 +8,8 @@
 
 #ifdef CONFIG_EMCOM
 
-#include "core/gateway.h"
 #include "core/graphics.h"
 #include "core/log.h"
-#include "core/sat_track.h"
 #include "core/schedule.h"
 #include "core/state.h"
 #include "core/ui.h"
@@ -204,42 +202,12 @@ static void goThere(bool *sync_rtx)
 }
 
 /*
- * A message its mode has not begun with: the UI goes back to another mode
- * after it. Not inlined: the copy of the status is large.
- */
-static bool __attribute__((noinline)) messageWaits(void)
-{
-    const rtxStatus_t status = rtx_getCurrentStatus();
-
-    return (state.smsTxRequest != SMS_TX_REQUEST_NONE)
-        || (status.smsTxRequest != SMS_TX_REQUEST_NONE);
-}
-
-/*
  * Whether the radio may be tuned now: nothing is going on.
  */
 static bool isFree(const bool editing)
 {
-    if (editing || !onMainScreen() || ((getTick() - run->busyAt) < QUIET_MS)
-        || messageWaits())
-        return false;
-#ifdef CONFIG_PARROT
-    if (gateway_isAway())
-        return false;
-#endif
-#ifdef CONFIG_SATELLITES
-    if (satTrack_running())
-        return false;
-#endif
-#ifdef CONFIG_DMR_ROAM
-    if (ui_roaming())
-        return false;
-#endif
-#ifdef CONFIG_DUAL_WATCH
-    if (state.dualAway)
-        return false;
-#endif
-    return true;
+    return !editing && onMainScreen() && ((getTick() - run->busyAt) >= QUIET_MS)
+        && _ui_fieldRadioFree();
 }
 
 static void followSlot(const uint32_t now, const bool editing, bool *sync_rtx)

@@ -275,6 +275,13 @@ void _ui_fieldList(const char *title, const size_t count, const size_t selected,
                    fieldRow_t row);
 
 /**
+ * Whether the radio may be tuned elsewhere by itself: no message, other side
+ * of dual watch, satellite, roaming or text repeater needs it. The caller
+ * looks at the screen, the keys, the squelch, a scan and the schedules.
+ */
+bool _ui_fieldRadioFree(void);
+
+/**
  * Draw a title at the top.
  */
 void _ui_fieldTitle(const char *title);

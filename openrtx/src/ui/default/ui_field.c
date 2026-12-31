@@ -9,11 +9,14 @@
 #ifdef CONFIG_FIELD_TOOLS
 
 #include "core/converter.h"
+#include "core/gateway.h"
 #include "core/graphics.h"
+#include "core/sat_track.h"
 #include "core/settings_table.h"
 #include "core/state.h"
 #include "core/text_wrap.h"
 #include "core/utils.h"
+#include "rtx/rtx.h"
 #include "ui/ui_default.h"
 #include "ui/ui_field.h"
 #include <stdio.h>
@@ -194,6 +197,41 @@ bool _ui_fieldDrawTop(void)
 #else
     return false;
 #endif
+}
+
+/*
+ * A message its mode has not begun with: the UI goes back to another mode
+ * after it. Not inlined: the copy of the status is large.
+ */
+static bool __attribute__((noinline)) messageWaits(void)
+{
+    const rtxStatus_t status = rtx_getCurrentStatus();
+
+    return (state.smsTxRequest != SMS_TX_REQUEST_NONE)
+        || (status.smsTxRequest != SMS_TX_REQUEST_NONE);
+}
+
+bool _ui_fieldRadioFree(void)
+{
+    if (messageWaits())
+        return false;
+#ifdef CONFIG_PARROT
+    if (gateway_isAway())
+        return false;
+#endif
+#ifdef CONFIG_SATELLITES
+    if (satTrack_running())
+        return false;
+#endif
+#ifdef CONFIG_DMR_ROAM
+    if (ui_roaming())
+        return false;
+#endif
+#ifdef CONFIG_DUAL_WATCH
+    if (state.dualAway)
+        return false;
+#endif
+    return true;
 }
 
 /*
