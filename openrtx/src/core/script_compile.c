@@ -695,6 +695,9 @@ static void expression(struct compiler *c, const bool group)
     while (more && (c->ret == 0)) {
         while ((c->ret == 0) && (operand(c, &s) == false))
             ;
+        // A parenthesis too many was counted, but not held
+        if (c->ret != 0)
+            break;
         closeParens(c, &s);
         if (group && (s.parens == 0))
             break;

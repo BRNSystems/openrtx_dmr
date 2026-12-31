@@ -765,10 +765,11 @@ static int finishTable(struct batch *b)
 static int restartBatch(struct batch *b)
 {
     b->ret = finishTable(b);
-    if (b->ret == 0)
+    if (b->ret == 0) {
         b->ret = openCodeplug(&b->old, FS_O_READ);
-    if (b->ret < 0)
-        b->old.file = NULL;
+        if (b->ret < 0)
+            b->old.file = NULL;
+    }
 
     b->tableBytes = 0;
     b->next = 0;

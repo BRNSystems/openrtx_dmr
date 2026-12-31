@@ -328,6 +328,9 @@ TEST_CASE("Script limits are refused, not overrun", "[script]")
 
     requireError("SET a = 1+(1+(1+(1+(1+(1+(1+(1+1)))))))\n", 1);
     requireError("SET a = ((((((((((((((1))))))))))))))\n", 1);
+    requireError("SET a = " + std::string(13, '(') + std::string(13, ')')
+                     + "\n",
+                 1);
 }
 
 TEST_CASE("Script failures at run time", "[script]")

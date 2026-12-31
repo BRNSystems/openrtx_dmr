@@ -386,6 +386,9 @@ TEST_CASE("Requests in pieces, too long or senseless", "[http_server]")
         REQUIRE(raw(line + ("\r\n" + host) + "\r\n").status == 400);
     REQUIRE(raw(std::string("GET /\0 HTTP/1.1\r\n", 17) + host + "\r\n").status
             == 400);
+    REQUIRE(raw("GET / HTTP/1.1\r\n" + host + std::string("X: a\0b\r\n", 8)
+                + "\r\n").status
+            == 400);
     REQUIRE(raw("DELETE / HTTP/1.1\r\n" + host + "\r\n").status == 501);
     REQUIRE(raw("POST /radio/ HTTP/1.1\r\n" + host
                 + "Transfer-Encoding: chunked\r\n\r\n").status

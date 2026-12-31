@@ -455,3 +455,50 @@ TEST_CASE("Codeplug file: a batch and other threads", "[cps][fs][batch]")
     REQUIRE(channelName(0) == "Batch");
     REQUIRE(cpsFs_writeChannel(&channel, 1) == 0);
 }
+
+/// Files until there is no room, large ones first.
+static void fillVolume()
+{
+    int number = 0;
+
+    for (const size_t size : { 65536, 4096 }) {
+        const std::vector<uint8_t> data(size, 0xA5);
+        int ret = 0;
+
+        while (ret == 0) {
+            const std::string path = "/fill" + std::to_string(number++);
+            struct fsFile *f;
+
+            ret = fs_open(&f, path.c_str(), FS_O_WRITE | FS_O_CREATE);
+            if (ret < 0)
+                break;
+            const int written = fs_write(f, data.data(), size);
+            ret = fs_close(f);
+            if (written != (int)size)
+                ret = -ENOSPC;
+        }
+    }
+}
+
+TEST_CASE("A batch that finds no room leaves no file open", "[cps][fs]")
+{
+    channel_t channel = {};
+
+    freshVolume();
+    writeFile(CPS_FS_CODEPLUG, codeplug());
+    strcpy(channel.name, "New");
+    REQUIRE(cpsFs_beginBatch(CPS_TABLE_CHANNELS) == 0);
+    for (uint16_t i = 0; i < 300; i++)
+        REQUIRE(cpsFs_writeChannel(&channel, i) == 0);
+    REQUIRE(cpsFs_endBatch() == 0);
+
+    REQUIRE(cpsFs_beginBatch(CPS_TABLE_CHANNELS) == 0);
+    REQUIRE(cpsFs_writeChannel(&channel, 1) == 0);
+    fillVolume();
+
+    // The step back copies the rest of the table: there is no room for it
+    REQUIRE(cpsFs_writeChannel(&channel, 0) < 0);
+    REQUIRE(cpsFs_endBatch() < 0);
+    REQUIRE(cpsFs_check() == 0);
+    REQUIRE(fs_unmount() == 0);
+}
