@@ -146,6 +146,12 @@ TEST_CASE("Codeplug file: records, unused slots, zones", "[cps][fs]")
     REQUIRE(channel.rx_frequency == 438800000);
     REQUIRE(cpsFs_readChannel(&channel, 3) == -ENOENT);
 
+    // By name: the unused slot 1 is passed over, and never found
+    REQUIRE(cpsFs_findChannel("LOCAL") == 0);
+    REQUIRE(cpsFs_findChannel(channel.name) == 2);
+    REQUIRE(cpsFs_findChannel("Loca") == -ENOENT);
+    REQUIRE(cpsFs_findChannel("") == -ENOENT);
+
     bankHdr_t bank;
     REQUIRE(cpsFs_readBankHeader(&bank, 1) == 0);
     REQUIRE(strcmp(bank.name, "Zone B") == 0);

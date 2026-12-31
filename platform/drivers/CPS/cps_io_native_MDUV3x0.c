@@ -8,6 +8,7 @@
 #include "core/dcs.h"
 #include "wchar.h"
 #include <string.h>
+#include <strings.h>
 #include <errno.h>
 #include <stdlib.h>
 #include "core/nvmem_access.h"
@@ -664,6 +665,29 @@ int cps_slots(struct cpsSlots *slots)
     slots->channels = maxNumChannels;
     slots->banks = maxNumZones;
     return 0;
+}
+
+int cps_findChannel(const char *name)
+{
+#ifdef CONFIG_FLASH_FS
+    if (source == CPS_SOURCE_FILE)
+        return cpsFs_findChannel(name);
+#endif
+    struct cpsSlots slots;
+    channel_t channel;
+
+    const int ret = cps_slots(&slots);
+    if (ret < 0)
+        return ret;
+
+    for (uint16_t i = 0; i < slots.channels; i++) {
+        // An empty slot is an error, or has no name
+        if ((cps_readChannel(&channel, i) == 0) && (channel.name[0] != '\0')
+            && (strncasecmp(channel.name, name, CPS_STR_SIZE) == 0))
+            return i;
+    }
+
+    return -ENOENT;
 }
 
 /*

@@ -7,6 +7,7 @@
 #include "interfaces/cps_io.h"
 #include <errno.h>
 #include <string.h>
+#include <strings.h>
 #include <stdio.h>
 #include <time.h>
 
@@ -502,6 +503,25 @@ int cps_slots(struct cpsSlots *slots)
     slots->channels = header.ch_count;
     slots->banks = header.b_count;
     return 0;
+}
+
+int cps_findChannel(const char *name)
+{
+    struct cpsSlots slots;
+    channel_t channel;
+
+    const int ret = cps_slots(&slots);
+    if (ret < 0)
+        return ret;
+
+    for (uint16_t i = 0; i < slots.channels; i++) {
+        // An empty slot is an error, or has no name
+        if ((cps_readChannel(&channel, i) == 0) && (channel.name[0] != '\0')
+            && (strncasecmp(channel.name, name, CPS_STR_SIZE) == 0))
+            return i;
+    }
+
+    return -ENOENT;
 }
 
 int cps_beginBatch(enum cpsTable table)

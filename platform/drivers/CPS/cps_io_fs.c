@@ -11,6 +11,7 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <stdint.h>
 
 #define CPS_FS_MOVE_CHUNK 128 ///< Bytes moved at a time to open a gap.
@@ -336,6 +337,34 @@ int cpsFs_slots(struct cpsSlots *slots)
     slots->channels = cp.header.ch_count;
     slots->banks = cp.header.b_count;
     return fs_close(cp.file);
+}
+
+int cpsFs_findChannel(const char *name)
+{
+    struct codeplug cp;
+    channel_t channel;
+    int found = -ENOENT;
+
+    if (name[0] == '\0')
+        return -ENOENT;
+
+    int ret = openCodeplug(&cp, FS_O_READ);
+    if (ret < 0)
+        return ret;
+
+    ret = fs_seek(cp.file, channelsStart(&cp.header));
+    for (uint16_t i = 0;
+         (ret >= 0) && (found < 0) && (i < cp.header.ch_count); i++) {
+        ret = fs_read(cp.file, &channel, sizeof(channel));
+        if ((ret >= 0) && ((size_t)ret != sizeof(channel)))
+            ret = -EINVAL;
+        else if ((ret >= 0)
+                 && (strncasecmp(channel.name, name, CPS_STR_SIZE) == 0))
+            found = i;
+    }
+
+    fs_close(cp.file);
+    return (ret < 0) ? ret : found;
 }
 
 /*
