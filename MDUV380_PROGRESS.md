@@ -12,7 +12,21 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
-- **Newest (evening of 2026-12-31): `mduv3x0p` at b077141f**, all checks OK,
+- **Newest (20:15 on 2026-12-31): `mduv3x0p` at 68924880**, all checks OK,
+  flashed. Nothing pushed.
+  - `tx-everywhere` merged: `tx_in_menus` (PTT in menus) and `tx_own` (TX without
+    PTT: main screen, any screen, also when dark). On the radio in M17 with a
+    menu open: each lets out its own kind only, with both off nothing. With "Any
+    screen" messages and answers also go out while the PIN is asked for.
+  - Browser (page, link, long page, back, form), terminal and IRC tested on the
+    radio against servers on the PC at the cable: all OK. By radio: open.
+  - Encrypted text (M17): the radio's opened on the PC with another library; the
+    PC's opened by the radio; an older copy and a false sender told apart.
+  - SSTV Robot 36 sent by the radio, decoded from the USRP: 240 lines, clean.
+    The PC's PTT does not start SSTV, `sstv-send` does.
+  - Pager at b3bd85d (OVER, 4 samples a symbol), flashed: web page by M17 still
+    fails after the login question (401). Logs for its agent: `raw/`.
+- **Before (evening of 2026-12-31): `mduv3x0p` at b077141f**, all checks OK,
   flashed. Nothing pushed.
   - `bug-hunt-6` merged: only the gateway sends on its channel (M17, DMR, APRS),
     a failed flash write no longer leads to a reset, contacts only does not hold
