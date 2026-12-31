@@ -382,6 +382,12 @@ static const char *const NAMES[] = {
     "nxdn_id",
     "nxdn_dest",
     "nxdn_private",
+    "dstar_tx",
+    "dstar_suffix",
+    "dstar_ur",
+    "dstar_rpt1",
+    "dstar_rpt2",
+    "dstar_text",
 };
 
 static bool isNumber(const struct settingInfo *info)

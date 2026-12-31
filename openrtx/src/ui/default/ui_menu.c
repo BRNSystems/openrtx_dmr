@@ -3927,6 +3927,8 @@ static const char *_ui_macroModeName(const uint8_t mode)
             return "SSTV";
         case OPMODE_NXDN:
             return "NXDN";
+        case OPMODE_DSTAR:
+            return "D-STAR";
         case OPMODE_SONDE:
             return "SONDE";
         default:
@@ -4089,6 +4091,9 @@ static const struct menuHelp menuHelps[] = {
 #endif
 #ifdef CONFIG_NXDN
     { "NXDN", _ui_settingsListEntryName, SETTINGS_NXDN },
+#endif
+#ifdef CONFIG_DSTAR
+    { "D-STAR", _ui_settingsListEntryName, SETTINGS_DSTAR },
 #endif
 #ifdef CONFIG_SELCALL
     { "Selcall", _ui_settingsListEntryName, SETTINGS_SELCALL },

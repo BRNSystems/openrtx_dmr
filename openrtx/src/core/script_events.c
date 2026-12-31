@@ -125,6 +125,16 @@ static bool callOf(const rtxStatus_t *st, struct scriptEvent *event)
             event->to = st->nxdnRxDst;
             return st->nxdnRxActive != 0;
 #endif
+#ifdef CONFIG_DSTAR
+        case OPMODE_DSTAR:
+            copyText(event->fromCall, sizeof(event->fromCall), st->dstarRxMy,
+                     sizeof(st->dstarRxMy));
+            copyText(event->toCall, sizeof(event->toCall), st->dstarRxUr,
+                     sizeof(st->dstarRxUr));
+            copyText(event->text, sizeof(event->text), st->dstarRxText,
+                     sizeof(st->dstarRxText));
+            return st->dstarRxActive != 0;
+#endif
         case OPMODE_M17:
             copyText(event->fromCall, sizeof(event->fromCall), st->M17_src,
                      sizeof(st->M17_src));

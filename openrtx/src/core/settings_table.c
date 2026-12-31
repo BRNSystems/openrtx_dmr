@@ -527,6 +527,12 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_NXDN_ID] = NUM("nxdn_id", 0, NXDN_ID_MAX),
     [SETTING_NXDN_DEST] = NUM("nxdn_dest", 1, NXDN_ID_ALL),
     [SETTING_NXDN_PRIVATE] = NUM("nxdn_private", 0, 1),
+    [SETTING_DSTAR_TX] = NUM("dstar_tx", 0, 1),
+    [SETTING_DSTAR_SUFFIX] = TEXT("dstar_suffix", FIELD_SIZE(dstarSuffix)),
+    [SETTING_DSTAR_UR] = TEXT("dstar_ur", FIELD_SIZE(dstarUr)),
+    [SETTING_DSTAR_RPT1] = TEXT("dstar_rpt1", FIELD_SIZE(dstarRpt1)),
+    [SETTING_DSTAR_RPT2] = TEXT("dstar_rpt2", FIELD_SIZE(dstarRpt2)),
+    [SETTING_DSTAR_TEXT] = TEXT("dstar_text", FIELD_SIZE(dstarText)),
 };
 // clang-format on
 
@@ -1106,6 +1112,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->nxdnDest;
         case SETTING_NXDN_PRIVATE:
             return s->nxdnPrivate;
+        case SETTING_DSTAR_TX:
+            return s->dstarTx;
         case SETTING_GPS_FIXED_LAT:
             return s->gpsFixedLat;
         case SETTING_GPS_FIXED_LON:
@@ -1916,6 +1924,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         case SETTING_NXDN_PRIVATE:
             s->nxdnPrivate = v;
             break;
+        case SETTING_DSTAR_TX:
+            s->dstarTx = v;
+            break;
         case SETTING_GPS_FIXED_LAT:
             s->gpsFixedLat = v;
             break;
@@ -2105,6 +2116,16 @@ static const uint8_t *fieldData(const settings_t *s, const uint16_t id)
             return (const uint8_t *)s->mdcId;
         case SETTING_DTMF_CODE:
             return (const uint8_t *)s->dtmfCode;
+        case SETTING_DSTAR_SUFFIX:
+            return (const uint8_t *)s->dstarSuffix;
+        case SETTING_DSTAR_UR:
+            return (const uint8_t *)s->dstarUr;
+        case SETTING_DSTAR_RPT1:
+            return (const uint8_t *)s->dstarRpt1;
+        case SETTING_DSTAR_RPT2:
+            return (const uint8_t *)s->dstarRpt2;
+        case SETTING_DSTAR_TEXT:
+            return (const uint8_t *)s->dstarText;
         case SETTING_PIN:
             return (const uint8_t *)s->pin;
         case SETTING_NET_PASSWORD:
@@ -2224,6 +2245,7 @@ static const char *const sectionNames[SECTION_COUNT] = {
     [SECTION_STORAGE] = "storage",
     [SECTION_RECORDER] = "recorder",
     [SECTION_NXDN] = "nxdn",
+    [SECTION_DSTAR] = "dstar",
 };
 
 /*
@@ -2242,7 +2264,7 @@ static const struct {
     { "vp_", SECTION_UI },         { "tone_tail", SECTION_FM },
     { "fm_", SECTION_FM },         { "dmr_", SECTION_DMR },
     { "m17_", SECTION_M17 },       { "ysf_", SECTION_YSF },
-    { "nxdn_", SECTION_NXDN },
+    { "nxdn_", SECTION_NXDN },     { "dstar_", SECTION_DSTAR },
     { "chip_", SECTION_MODEM },    { "scan_", SECTION_SCAN },
     { "dual_", SECTION_DUAL },     { "gps_", SECTION_GPS },
     { "utc_", SECTION_GPS },       { "sat_", SECTION_GPS },

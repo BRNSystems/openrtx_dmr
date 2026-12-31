@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 318 settings in use.
+There are 324 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -59,6 +59,7 @@ There are 318 settings in use.
 - [Messages > Settings](#messages--settings)
 - [Tools > Web pages](#tools--web-pages)
 - [Settings > NXDN](#settings--nxdn)
+- [Settings > D-STAR](#settings--d-star)
 - [Set elsewhere](#set-elsewhere)
 - [Unused](#unused)
 
@@ -501,6 +502,17 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Own ID | `nxdn_id` | nxdn | 0 to 65519 | 0 | Your NXDN unit ID, 1 to 65519. With 0 the radio does not transmit in NXDN. |
 | Call to | `nxdn_dest` | nxdn | 1 to 65535 | 65535 | Whom the PTT calls in NXDN on a channel without a contact: a group or a unit, 65535 for everyone. |
 | Call type | `nxdn_private` | nxdn | 0 = Group<br>1 = Private | 0 = Group | Whether the ID to call is a group or one unit. |
+
+## Settings > D-STAR
+
+| Entry | Key | Section | Values | Default | Meaning |
+|---|---|---|---|---|---|
+| Transmit | `dstar_tx` | dstar | 0 = Off<br>1 = On | 0 = Off | Whether the PTT sends voice in D-STAR. It needs your callsign, Settings > M17 > Callsign. |
+| Suffix | `dstar_suffix` | dstar | text, up to 4 characters | empty | Up to four letters sent after your callsign in D-STAR, such as the name of the radio. |
+| Call to | `dstar_ur` | dstar | text, up to 8 characters | `CQCQCQ` | The station called in D-STAR, CQCQCQ for everyone. Repeaters take commands here as well. |
+| RPT1 | `dstar_rpt1` | dstar | text, up to 8 characters | empty | Callsign of the D-STAR repeater you use, its letter in the eighth place. Empty: direct, without a repeater. |
+| RPT2 | `dstar_rpt2` | dstar | text, up to 8 characters | empty | Where the D-STAR repeater sends the call: another one, or the gateway with G in the eighth place. Empty: the same repeater. |
+| Message | `dstar_text` | dstar | text, up to 20 characters | empty | A text of up to 20 letters sent along with the voice in D-STAR. |
 
 ## Set elsewhere
 

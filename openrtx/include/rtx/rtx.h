@@ -157,8 +157,8 @@ typedef struct
              canRxEn  : 1,  /**< M17 Check CAN on RX           */
              _unused  : 3;
 
-    char     source_address[10];       /**< M17 call source address    */
-    char     destination_address[10];  /**< M17 call routing address   */
+    char     source_address[10];       /**< Own callsign, M17, D-STAR  */
+    char     destination_address[10];  /**< Called one, M17, D-STAR    */
     bool     invertRxPhase;            /**< M17 RX phase inversion     */
     bool     lsfOk;                    /**  M17 LSF is valid           */
     char     M17_dst[10];              /**  M17 LSF destination        */
@@ -230,6 +230,17 @@ typedef struct
     uint8_t  nxdnRxType  : 3,          /**< Its NXDN::CallType         */
              nxdnRxFullRate : 1,       /**< Its voice is not decoded   */
              _nxdnUnused : 4;
+#endif
+#ifdef CONFIG_DSTAR
+    char     dstarRxMy[9];             /**< D-STAR caller, "": unknown */
+    char     dstarRxSuffix[5];         /**< Text after its callsign    */
+    char     dstarRxUr[9];             /**< Called station             */
+    char     dstarRxVia[9];            /**< Repeater, "": none         */
+    char     dstarRxText[21];          /**< Message sent along         */
+    uint8_t  dstarRxActive : 1,        /**< Call being received        */
+             dstarRxUrgent : 1,        /**< It is an urgent one        */
+             dstarRxData   : 1,        /**< It carries data, no voice  */
+             _dstarUnused  : 5;
 #endif
 #ifdef CONFIG_RTTY
     char rttyRxText[53];             /**< Received RTTY text             */
@@ -419,6 +430,7 @@ enum opmode
     OPMODE_SCOPE = 12,      /**< Band scope sweep, receive only */
     OPMODE_SONDE = 13,      /**< Weather balloons, receive only */
     OPMODE_NXDN = 14,       /**< NXDN voice, 4800 or 9600 bit/s */
+    OPMODE_DSTAR = 15,      /**< D-STAR digital voice */
 };
 
 /**

@@ -548,6 +548,11 @@ void *ui_threadFunc(void *arg)
             strncpy(rtx_cfg.source_address,      state.settings.callsign, 10);
             #ifdef CONFIG_M17
             m17Destination(ch, rtx_cfg.destination_address);
+            #ifdef CONFIG_DSTAR
+            if (ch->mode == OPMODE_DSTAR)
+                strncpy(rtx_cfg.destination_address, state.settings.dstarUr,
+                        sizeof(rtx_cfg.destination_address) - 1);
+            #endif
             #endif
 
             #ifdef CONFIG_DMR

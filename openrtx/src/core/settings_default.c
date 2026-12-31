@@ -353,4 +353,10 @@ const settings_t default_settings =
     .nxdnId = 0,                        // No unit ID: NXDN does not transmit
     .nxdnDest = NXDN_ID_ALL,            // Everyone
     .nxdnPrivate = 0,                   // As a group call
+    .dstarTx = 0,                       // D-STAR does not transmit
+    .dstarSuffix = "",                  // Nothing after the callsign
+    .dstarUr = "CQCQCQ",                // Everyone
+    .dstarRpt1 = "",                    // No repeater
+    .dstarRpt2 = "",
+    .dstarText = "",                    // No message
 };

@@ -468,6 +468,9 @@ static bool modeOk(const uint8_t mode)
 #ifdef CONFIG_NXDN
         case OPMODE_NXDN:
 #endif
+#ifdef CONFIG_DSTAR
+        case OPMODE_DSTAR:
+#endif
 #ifdef CONFIG_RTTY
         case OPMODE_RTTY:
 #endif

@@ -268,6 +268,7 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_dual.c',
                   'openrtx/src/ui/default/ui_roam.c',
                   'openrtx/src/ui/default/ui_nxdn.c',
+                  'openrtx/src/ui/default/ui_dstar.c',
                   'openrtx/src/ui/default/ui_ysf.c',
                   'openrtx/src/ui/default/ui_strings.c']
 
@@ -965,6 +966,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/rtx/OpMode_DMR2.cpp',
                'openrtx/src/rtx/ModemVoice.cpp',
                'openrtx/src/rtx/OpMode_NXDN.cpp',
+               'openrtx/src/rtx/OpMode_DSTAR.cpp',
                'openrtx/src/rtx/OpMode_YSF.cpp']
 
 ##

@@ -30,6 +30,8 @@ static const char *modeName(const uint8_t mode)
             return "YSF";
         case OPMODE_NXDN:
             return "NXDN";
+        case OPMODE_DSTAR:
+            return "D-STAR";
         default:
             return "?";
     }

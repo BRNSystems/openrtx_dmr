@@ -295,6 +295,8 @@ uint16_t scan_listenTime(uint8_t mode)
             return SCAN_LISTEN_YSF_MS;
         case OPMODE_NXDN:
             return SCAN_LISTEN_NXDN_MS;
+        case OPMODE_DSTAR:
+            return SCAN_LISTEN_DSTAR_MS;
         default:
             return 0;
     }

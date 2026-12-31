@@ -115,6 +115,9 @@ enum uiScreen
 #ifdef CONFIG_NXDN
     SETTINGS_NXDN,
 #endif
+#ifdef CONFIG_DSTAR
+    SETTINGS_DSTAR,
+#endif
 #ifdef CONFIG_SELCALL
     SETTINGS_SELCALL,
 #endif
@@ -329,6 +332,9 @@ enum settingsItems
 #endif
 #ifdef CONFIG_NXDN
     S_NXDN,
+#endif
+#ifdef CONFIG_DSTAR
+    S_DSTAR,
 #endif
 #ifdef CONFIG_RTTY
     S_RTTY,
@@ -849,7 +855,7 @@ typedef struct ui_state_t
     char new_date_buf[9];
     char new_time_buf[9];
 #endif
-    char new_callsign[10];
+    char new_callsign[22]; ///< Callsign, or string of a settings list.
 #ifdef CONFIG_CPS_EDIT
     char new_channel_name[CPS_STR_SIZE + 1U];
     bool edit_channel_name;
@@ -1917,6 +1923,18 @@ extern const uint8_t ui_nxdnSettingsNum;
  * being received.
  */
 void _ui_drawNxdnInfo(void);
+
+/**
+ * Settings > D-STAR, ui_dstar.c, drawn by ui_settings_list.c.
+ */
+extern const uint16_t ui_dstarSettings[];
+extern const uint8_t ui_dstarSettingsNum;
+
+/**
+ * Draw the D-STAR line of the main screen: whom the PTT calls, or the call
+ * being received.
+ */
+void _ui_drawDstarInfo(void);
 
 #ifdef CONFIG_DMR
 /**

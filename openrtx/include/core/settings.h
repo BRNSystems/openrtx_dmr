@@ -495,7 +495,13 @@ typedef struct
             nxdnRate       : 1,          // NXDN: 9600 rather than 4800 bit/s
             nxdnPrivate    : 1;          // NXDN: nxdnDest is a unit
     uint8_t nxdnRxRan      : 6,          // NXDN: RAN received, 0 for any
-            _reservedNx1   : 2;
+            dstarTx        : 1,          // D-STAR: the PTT transmits
+            _reservedNx1   : 1;
+    char dstarSuffix[5];                 // D-STAR: letters after the callsign
+    char dstarUr[9];                     // D-STAR: station called
+    char dstarRpt1[9];                   // D-STAR: repeater, "": none
+    char dstarRpt2[9];                   // D-STAR: repeater or gateway to go to
+    char dstarText[21];                  // D-STAR: message sent along
 }
 __attribute__((packed)) settings_t;
 

@@ -1007,7 +1007,7 @@ void recorder_fmTxEnd(void)
 
 /*
  * Can the vocoder of a raw source format run in this mode: the Codec2
- * codec belongs to M17, the DMR codec to DMR, DMR2, YSF and NXDN.
+ * codec belongs to M17, the DMR codec to DMR, DMR2, YSF, NXDN and D-STAR.
  */
 static bool encoderFree(const uint8_t format, const uint8_t opMode)
 {
@@ -1017,7 +1017,8 @@ static bool encoderFree(const uint8_t format, const uint8_t opMode)
 #ifdef CONFIG_DMR
         case REC_FORMAT_AMBE:
             return (opMode != OPMODE_DMR) && (opMode != OPMODE_DMR2)
-                && (opMode != OPMODE_YSF) && (opMode != OPMODE_NXDN);
+                && (opMode != OPMODE_YSF) && (opMode != OPMODE_NXDN)
+                && (opMode != OPMODE_DSTAR);
 #endif
         case REC_FORMAT_PCM:
         case REC_FORMAT_ULAW:
@@ -1298,7 +1299,9 @@ static uint8_t vocoderFor(const uint8_t format, const uint8_t opMode)
         return VOC_WAV;
 
 #ifdef CONFIG_DMR
-    if ((format == REC_FORMAT_AMBE) && (opMode != OPMODE_DMR2))
+    // Two modes hold the codec thread with a vocoder of their own
+    if ((format == REC_FORMAT_AMBE) && (opMode != OPMODE_DMR2)
+        && (opMode != OPMODE_DSTAR))
         return VOC_DMR;
 #endif
 

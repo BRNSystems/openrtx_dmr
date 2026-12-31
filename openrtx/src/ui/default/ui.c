@@ -267,6 +267,9 @@ static const uint8_t cycleModes[] = {
 #ifdef CONFIG_NXDN
     OPMODE_NXDN,
 #endif
+#ifdef CONFIG_DSTAR
+    OPMODE_DSTAR,
+#endif
 #ifdef CONFIG_SONDE
     OPMODE_SONDE,
 #endif
@@ -427,6 +430,9 @@ const char *const settings_items[] =
 #endif
 #ifdef CONFIG_NXDN
     "NXDN",
+#endif
+#ifdef CONFIG_DSTAR
+    "D-STAR",
 #endif
 #ifdef CONFIG_RTTY
     "RTTY",
@@ -3129,6 +3135,9 @@ static const struct menuRow menuRows[] = {
 #ifdef CONFIG_NXDN
     { MENU_SETTINGS, SETTINGS_NXDN, S_NXDN },
 #endif
+#ifdef CONFIG_DSTAR
+    { MENU_SETTINGS, SETTINGS_DSTAR, S_DSTAR },
+#endif
 #ifdef CONFIG_DMR
     { MENU_SETTINGS, SETTINGS_DMR, S_DMR },
     { MENU_SETTINGS, SETTINGS_DMR_EXTRAS, S_DMR_EXTRAS },
@@ -3371,7 +3380,7 @@ void _ui_textInputDel(char *buf)
 }
 
 #if defined(CONFIG_SELCALL) || defined(CONFIG_PIN_LOCK) || defined(CONFIG_YSF) \
-    || defined(CONFIG_NXDN)
+    || defined(CONFIG_NXDN) || defined(CONFIG_DSTAR)
 /*
  * Add a typed digit to a number setting; one too many starts anew.
  */
@@ -3393,11 +3402,12 @@ static void _ui_typeNumber(const kbd_msg_t msg, const uint16_t id)
 /*
  * A settings list of numbers and digit strings: numbers step as on any
  * settings list, strings are typed on the keypad and kept when they have
- * at least minDigits digits and the setting takes them.
+ * at least minDigits digits and the setting takes them. With letters the
+ * strings are texts, not digits.
  */
 static void _ui_digitsListKey(const kbd_msg_t msg, bool *sync_rtx,
                               const uint16_t *ids, const uint8_t count,
-                              const size_t minDigits)
+                              const size_t minDigits, const bool letters)
 {
     const uint16_t id = ids[ui_state.menu_selected];
     const struct settingInfo *info = settings_info(id);
@@ -3441,7 +3451,11 @@ static void _ui_digitsListKey(const kbd_msg_t msg, bool *sync_rtx,
         *sync_rtx = true;
     } else if (msg.keys & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)) {
         _ui_textInputDel(buf);
-    } else if (input_isNumberPressed(msg)) {
+    } else if (letters && input_isCharPressed(msg)) {
+        // Callsigns in capitals, the longer texts as they are typed
+        const bool callsign = info->max <= sizeof(state.settings.callsign);
+        _ui_textInputKeypad(buf, (uint8_t)(info->max - 1), msg, callsign);
+    } else if (!letters && input_isNumberPressed(msg)) {
         _ui_numInputKeypad(buf, (uint8_t)(info->max - 1), msg);
     }
 }
@@ -6549,6 +6563,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             state.ui_screen = SETTINGS_NXDN;
                             break;
 #endif
+#ifdef CONFIG_DSTAR
+                        case S_DSTAR:
+                            state.ui_screen = SETTINGS_DSTAR;
+                            break;
+#endif
 #ifdef CONFIG_SELCALL
                         case S_SELCALL:
                             state.ui_screen = SETTINGS_SELCALL;
@@ -8219,25 +8238,31 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #ifdef CONFIG_YSF
             case SETTINGS_YSF:
                 _ui_digitsListKey(msg, sync_rtx, ui_ysfSettings,
-                                  ui_ysfSettingsNum, 0);
+                                  ui_ysfSettingsNum, 0, false);
                 break;
 #endif
 #ifdef CONFIG_NXDN
             case SETTINGS_NXDN:
                 _ui_digitsListKey(msg, sync_rtx, ui_nxdnSettings,
-                                  ui_nxdnSettingsNum, 0);
+                                  ui_nxdnSettingsNum, 0, false);
+                break;
+#endif
+#ifdef CONFIG_DSTAR
+            case SETTINGS_DSTAR:
+                _ui_digitsListKey(msg, sync_rtx, ui_dstarSettings,
+                                  ui_dstarSettingsNum, 0, true);
                 break;
 #endif
 #ifdef CONFIG_SELCALL
             case SETTINGS_SELCALL:
                 _ui_digitsListKey(msg, sync_rtx, ui_selcallSettings,
-                                  ui_selcallSettingsNum, 0);
+                                  ui_selcallSettingsNum, 0, false);
                 break;
 #endif
 #ifdef CONFIG_PIN_LOCK
             case SETTINGS_SECURITY:
                 _ui_digitsListKey(msg, sync_rtx, ui_securitySettings,
-                                  ui_securitySettingsNum, 0);
+                                  ui_securitySettingsNum, 0, false);
                 break;
 #endif
 #ifdef CONFIG_DMR
@@ -9158,6 +9183,12 @@ bool ui_updateGUI()
         case SETTINGS_NXDN:
             _ui_drawSettingsList(&ui_state, "NXDN", ui_nxdnSettings,
                                  ui_nxdnSettingsNum);
+            break;
+#endif
+#ifdef CONFIG_DSTAR
+        case SETTINGS_DSTAR:
+            _ui_drawSettingsList(&ui_state, "D-STAR", ui_dstarSettings,
+                                 ui_dstarSettingsNum);
             break;
 #endif
 #ifdef CONFIG_SELCALL

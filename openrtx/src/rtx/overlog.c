@@ -101,7 +101,7 @@ static void beginTx(struct overLog *ol, const rtxStatus_t *status,
     ol->rec.frequency = status->txFrequency;
     ol->rec.info = (power > UINT8_MAX) ? UINT8_MAX : (uint8_t)power;
 
-    if (status->opMode == OPMODE_M17) {
+    if ((status->opMode == OPMODE_M17) || (status->opMode == OPMODE_DSTAR)) {
         setParty(ol->rec.src, status->source_address,
                  sizeof(status->source_address));
         setParty(ol->rec.dst, status->destination_address,
@@ -154,6 +154,12 @@ static void followRx(struct overLog *ol, const rtxStatus_t *status,
     if ((status->opMode == OPMODE_NXDN) && status->nxdnRxActive) {
         setPartyId(ol->rec.src, status->nxdnRxSrc);
         setPartyId(ol->rec.dst, status->nxdnRxDst);
+    }
+#endif
+#ifdef CONFIG_DSTAR
+    if ((status->opMode == OPMODE_DSTAR) && status->dstarRxActive) {
+        setParty(ol->rec.src, status->dstarRxMy, sizeof(status->dstarRxMy));
+        setParty(ol->rec.dst, status->dstarRxUr, sizeof(status->dstarRxUr));
     }
 #endif
 }

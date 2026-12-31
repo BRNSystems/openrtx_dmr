@@ -70,6 +70,7 @@ enum settingSection {
     SECTION_STORAGE, ///< USB and files.
     SECTION_RECORDER, ///< Voice recorder.
     SECTION_NXDN,    ///< NXDN.
+    SECTION_DSTAR,   ///< D-STAR.
     SECTION_COUNT,   ///< Number of sections.
 };
 
@@ -432,6 +433,12 @@ enum settingId {
     SETTING_NXDN_ID,
     SETTING_NXDN_DEST,
     SETTING_NXDN_PRIVATE,
+    SETTING_DSTAR_TX,
+    SETTING_DSTAR_SUFFIX,
+    SETTING_DSTAR_UR,
+    SETTING_DSTAR_RPT1,
+    SETTING_DSTAR_RPT2,
+    SETTING_DSTAR_TEXT,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 
