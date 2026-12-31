@@ -2016,6 +2016,13 @@ ambe_golay_test = executable('ambe_golay_test',
                              cpp_args : ['-std=c++14'],
                              dependencies : [catch2_dep, openambe_dep])
 
+ambe_voice_test = executable('ambe_voice_test',
+                             sources : ['tests/unit/ambe_voice.cpp',
+                                        'platform/drivers/audio/ambe_open.cpp'],
+                             cpp_args : ['-std=c++14'],
+                             include_directories : openrtx_inc,
+                             dependencies : [catch2_dep, openambe_dep])
+
 reed_solomon_test = executable('reed_solomon_test',
                                sources : unit_test_src + ['tests/unit/reed_solomon.cpp'],
                                kwargs  : unit_test_opts)
@@ -3003,6 +3010,7 @@ test('APRS position Test', aprs_test)
 test('APRS station list Test', aprs_stations_test)
 test('APRS digipeater Test', aprs_digi_test)
 test('DMR Voice Golay Test', ambe_golay_test)
+test('AMBE voice', ambe_voice_test)
 test('Reed-Solomon Test', reed_solomon_test)
 test('FX.25 and IL2P Test', aprs_fec_test)
 test('Radiosonde RS41 Test', rs41_test)
