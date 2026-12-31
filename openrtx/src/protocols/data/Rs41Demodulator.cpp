@@ -93,7 +93,7 @@ bool Rs41Demodulator::slice(const int16_t sample)
 }
 
 bool Rs41Demodulator::update(const int16_t *samples, const size_t count,
-                             struct rs41_data *data)
+                             struct sondeData *data)
 {
     bool ready = false;
 

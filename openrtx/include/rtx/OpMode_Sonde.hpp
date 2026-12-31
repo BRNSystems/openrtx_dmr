@@ -96,7 +96,7 @@ private:
     /**
      * Hand a frame to the lists of the UI and of the host link.
      */
-    static void report(rtxStatus_t *const status, const struct rs41_data &data);
+    static void report(rtxStatus_t *const status, const struct sondeData &data);
 
     /**
      * Hand a beacon to the UI: a received message, once in BEACON_AGAIN_MS,

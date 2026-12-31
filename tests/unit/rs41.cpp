@@ -110,7 +110,7 @@ static Frame makeFrame(const size_t length)
     return frame;
 }
 
-static void requirePosition(const struct rs41_data &data)
+static void requirePosition(const struct sondeData &data)
 {
     REQUIRE(data.hasPosition == 1);
     REQUIRE(abs(data.latitude - 50950408) < 50);
@@ -167,12 +167,12 @@ static std::vector<int16_t> baseband(const std::vector<Frame> &frames,
     return samples;
 }
 
-static std::vector<struct rs41_data> receive(const std::vector<int16_t> &in)
+static std::vector<struct sondeData> receive(const std::vector<int16_t> &in)
 {
     static constexpr size_t BLOCK = 480;
     auto demodulator = std::make_unique<Rs41Demodulator>();
-    std::vector<struct rs41_data> heard;
-    struct rs41_data data;
+    std::vector<struct sondeData> heard;
+    struct sondeData data;
 
     for (size_t pos = 0; pos < in.size(); pos += BLOCK) {
         if (demodulator->update(&in[pos], std::min(BLOCK, in.size() - pos),
@@ -186,7 +186,7 @@ static std::vector<struct rs41_data> receive(const std::vector<int16_t> &in)
 TEST_CASE("RS41 frame received from an encrypted sonde", "[rs41]")
 {
     Frame frame = receivedFrame();
-    struct rs41_data data;
+    struct sondeData data;
 
     REQUIRE(frame.size() == RS41_FRAME_BYTES);
     rs41_mask(frame.data(), frame.size());
@@ -214,7 +214,7 @@ TEST_CASE("RS41 position", "[rs41]")
 {
     for (const size_t length : { RS41_FRAME_BYTES, RS41_LONG_BYTES }) {
         Frame frame = makeFrame(length);
-        struct rs41_data data;
+        struct sondeData data;
 
         rs41_mask(frame.data(), length);
         REQUIRE(rs41_frameLength(frame[RS41_TYPE_OFFSET]) == length);
@@ -246,7 +246,7 @@ TEST_CASE("RS41 places all around the earth", "[rs41]")
                 static_cast<int32_t>((n + h) * c * sin(lon * RAD) * 100.0),
                 static_cast<int32_t>(((n * (1.0 - E2)) + h) * s * 100.0),
             };
-            struct rs41_data data;
+            struct sondeData data;
             REQUIRE(rs41_setPosition(ecef, still, &data));
             REQUIRE(abs(data.latitude - (lat * 1000000)) < 50);
             REQUIRE(abs(data.altitude - 35000) < 6);
@@ -256,7 +256,7 @@ TEST_CASE("RS41 places all around the earth", "[rs41]")
     }
 
     const int32_t centre[3] = { 0, 0, 0 };
-    struct rs41_data data;
+    struct sondeData data;
     REQUIRE_FALSE(rs41_setPosition(centre, still, &data));
     REQUIRE(data.hasPosition == 0);
 }
@@ -264,7 +264,7 @@ TEST_CASE("RS41 places all around the earth", "[rs41]")
 TEST_CASE("RS41 frame with too many errors", "[rs41]")
 {
     Frame frame = makeFrame(RS41_FRAME_BYTES);
-    struct rs41_data data;
+    struct sondeData data;
 
     rs41_mask(frame.data(), frame.size());
     for (size_t i = 110; i < 200; i++)
@@ -298,7 +298,7 @@ TEST_CASE("RS41 baseband", "[rs41]")
                 receive(baseband(frames, 900.0f, 1500.0f, inverted, perBit));
             CAPTURE(inverted, perBit);
             REQUIRE(heard.size() == frames.size());
-            for (const struct rs41_data &data : heard) {
+            for (const struct sondeData &data : heard) {
                 REQUIRE(std::string(data.serial) == "P2740387");
                 requirePosition(data);
             }

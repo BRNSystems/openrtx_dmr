@@ -23,7 +23,7 @@
 #define FLAG_IN_FLIGHT 0x04U
 #define FLAG_FALLING 0x08U
 
-static uint8_t flagsOf(const struct rs41_data *data)
+static uint8_t flagsOf(const struct sondeData *data)
 {
     uint8_t flags = 0U;
 
@@ -42,7 +42,7 @@ static uint8_t flagsOf(const struct rs41_data *data)
 /*
  * Distance and direction from the own position, 6 bytes.
  */
-static void putWay(uint8_t *p, const struct rs41_data *data)
+static void putWay(uint8_t *p, const struct sondeData *data)
 {
     uint32_t distance = NO_DISTANCE;
     uint16_t bearing = NO_BEARING;
@@ -75,9 +75,9 @@ int hostlink_sondeCommand(const uint8_t *arg, const size_t len, uint8_t *resp,
     if (ret < 0)
         return ret;
 
-    const struct rs41_data *data = &heard.data;
+    const struct sondeData *data = &heard.data;
     putLe32(resp, (uint32_t)getTick() - heard.tick);
-    memcpy(resp + 4, data->serial, RS41_SERIAL_LENGTH);
+    memcpy(resp + 4, data->serial, SONDE_SERIAL_LENGTH);
     putLe16(resp + 12, data->number);
     resp[14] = flagsOf(data);
     resp[15] = data->satellites;

@@ -81,7 +81,7 @@ void OpMode_Sonde::stopRx()
 }
 
 void OpMode_Sonde::report(rtxStatus_t *const status,
-                          const struct rs41_data &data)
+                          const struct sondeData &data)
 {
     struct aprs_station *heard = &status->aprsHeard;
 
@@ -162,7 +162,7 @@ void OpMode_Sonde::update(rtxStatus_t *const status, const bool newCfg)
     if (block.data == nullptr)
         return;
 
-    struct rs41_data data;
+    struct sondeData data;
     if (receiver->demodulator.update(block.data, block.len, &data))
         report(status, data);
     if (receiver->beacons.update(block.data, block.len))

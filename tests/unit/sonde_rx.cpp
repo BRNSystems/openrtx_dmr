@@ -15,9 +15,9 @@
 #include "core/sonde_rx.h"
 #include "core/utils.h"
 
-static struct rs41_data makeSonde(const unsigned int number)
+static struct sondeData makeSonde(const unsigned int number)
 {
-    struct rs41_data data;
+    struct sondeData data;
     memset(&data, 0, sizeof(data));
     snprintf(data.serial, sizeof(data.serial), "N%07u", number % 10000000);
     data.hasPosition = 1;
@@ -29,7 +29,7 @@ static struct rs41_data makeSonde(const unsigned int number)
     return data;
 }
 
-static std::string describe(const struct rs41_data &data)
+static std::string describe(const struct sondeData &data)
 {
     char text[SONDE_RX_COMMENT_SIZE];
     sondeRx_describe(&data, text, sizeof(text));
@@ -38,7 +38,7 @@ static std::string describe(const struct rs41_data &data)
 
 TEST_CASE("Sonde described in words", "[sonde]")
 {
-    struct rs41_data data = makeSonde(1);
+    struct sondeData data = makeSonde(1);
     REQUIRE(describe(data) == "31234m +5.1m/s 36km/h");
     data.climb = -39;
     REQUIRE(describe(data) == "31234m -0.3m/s 36km/h");
@@ -58,7 +58,7 @@ TEST_CASE("Sonde described in words", "[sonde]")
 TEST_CASE("Sonde list keeps the newest", "[sonde]")
 {
     struct sondeHeard heard;
-    struct rs41_data data = makeSonde(0);
+    struct sondeData data = makeSonde(0);
 
     sondeRx_add(&data, 0); // Without a list: ignored
     REQUIRE(sondeRx_get(0, &heard) == -EPERM);
@@ -100,7 +100,7 @@ TEST_CASE("Sonde over the host link", "[sonde][hostlink]")
     REQUIRE(sondeRx_open() == 0);
     REQUIRE(hostlink_sondeCommand(arg, 2, resp, &length) == -EINVAL);
 
-    const struct rs41_data data = makeSonde(7);
+    const struct sondeData data = makeSonde(7);
     sondeRx_add(&data, 0);
     REQUIRE(hostlink_sondeCommand(arg, 1, resp, &length) == 0);
     REQUIRE(length == HOSTLINK_SONDE_BYTES);

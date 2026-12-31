@@ -54,7 +54,7 @@ public:
      * @return true if data is new.
      */
     bool update(const int16_t *samples, const size_t count,
-                struct rs41_data *data);
+                struct sondeData *data);
 
     /**
      * @return true while a frame is being received.
