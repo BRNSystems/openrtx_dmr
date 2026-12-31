@@ -344,6 +344,7 @@ enum opmode
     OPMODE_DMR2 = 10,       /**< DMR with Codec2 3200 voice */
     OPMODE_YSF = 11,        /**< System Fusion V/D mode 2 (DN) */
     OPMODE_SCOPE = 12,      /**< Band scope sweep, receive only */
+    OPMODE_SONDE = 13,      /**< Weather balloons, receive only */
 };
 
 /**

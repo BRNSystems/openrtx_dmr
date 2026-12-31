@@ -157,6 +157,10 @@ void vp_announceRadioMode(const uint8_t mode, const enum vpQueueFlags flags)
         case OPMODE_YSF:
             vp_queueString("YSF", vpAnnounceCommonSymbols);
             break;
+
+        case OPMODE_SONDE:
+            vp_queueString("SONDE", vpAnnounceCommonSymbols);
+            break;
     }
 
     playIfNeeded(flags);

@@ -19,6 +19,7 @@
 #include "core/hostlink_shift.h"
 #include "core/hostlink_config.h"
 #include "core/hostlink_kiss.h"
+#include "core/hostlink_sonde.h"
 #ifdef CONFIG_FILE_TRANSFER
 #include "core/hostlink_xfer.h"
 #endif
@@ -385,6 +386,9 @@ static bool modeOk(const uint8_t mode)
 #endif
 #ifdef CONFIG_SSTV
         case OPMODE_SSTV:
+#endif
+#ifdef CONFIG_SONDE
+        case OPMODE_SONDE:
 #endif
             return true;
         default:
@@ -1762,6 +1766,8 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
             return hostlink_shiftCommand(arg, len, resp, respLen);
         case HOSTLINK_CMD_KISS:
             return hostlink_kissCommand(arg, len, resp, respLen);
+        case HOSTLINK_CMD_SONDE:
+            return hostlink_sondeCommand(arg, len, resp, respLen);
 #ifdef CONFIG_FILE_TRANSFER
         case HOSTLINK_CMD_XFER:
             return hostlink_xferCommand(arg, len, resp, respLen);

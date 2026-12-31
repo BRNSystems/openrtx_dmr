@@ -234,6 +234,10 @@ enum hostlinkCmd {
     /// use. -EPERM off the memory screen or while scanning, -ENOENT for a
     /// channel that is not there.
     HOSTLINK_CMD_CHANNEL = 0x6F,
+    /// Index (1), 0 the last heard: a weather balloon heard in the mode
+    /// SONDE (core/hostlink_sonde.h). -EPERM outside it, -ENOENT past the
+    /// last.
+    HOSTLINK_CMD_SONDE = 0x70,
 
     /*
      * File system commands (core/hostlink_fs.h), 0x50 to 0x5F: the range of
