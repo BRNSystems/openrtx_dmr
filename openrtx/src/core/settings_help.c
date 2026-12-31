@@ -1747,6 +1747,11 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "What the page QR code shows for the camera of a phone. Map link "
           "opens openstreetmap.org at the position. Nothing is transmitted.",
           "Position|Map link|Callsign|DMR ID|Channel"),
+    [SETTING_SPECTRUM_PEAKS] =
+        H(MT "Audio peaks",
+          "The page Audio spectrum also shows the highest level of the last "
+          "moments of each frequency.",
+          OFF_ON),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {

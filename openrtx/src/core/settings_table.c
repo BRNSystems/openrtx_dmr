@@ -563,6 +563,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_FOX_LOG] = FLAG("fox_log"),
     [SETTING_BOOT_TIME] = NUM("boot_time", 0, BOOT_TIMES - 1),
     [SETTING_QR_CONTENT] = NUM("qr_content", 0, QR_CONTENTS - 1),
+    [SETTING_SPECTRUM_PEAKS] = FLAG("spectrum_peaks"),
 };
 // clang-format on
 
@@ -1009,6 +1010,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->bootTime;
         case SETTING_QR_CONTENT:
             return s->qrContent;
+        case SETTING_SPECTRUM_PEAKS:
+            return s->spectrumPeaks;
         case SETTING_THEME:
             return s->theme;
         case SETTING_POCSAG_RIC_FILTER:
@@ -1792,6 +1795,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         case SETTING_QR_CONTENT:
             s->qrContent = v;
             break;
+        case SETTING_SPECTRUM_PEAKS:
+            s->spectrumPeaks = v;
+            break;
         case SETTING_THEME:
             s->theme = v;
             break;
@@ -2407,6 +2413,8 @@ static const struct {
     { "games_", SECTION_UI },      { "home_", SECTION_UI },       { "boot_", SECTION_UI },
     { "pin", SECTION_UI },         { "blackout", SECTION_UI },
     { "auto_lock", SECTION_UI },   { "lock_ptt", SECTION_UI },
+    { "night_", SECTION_UI },      { "qr_", SECTION_UI },
+    { "spectrum_", SECTION_UI },
 };
 
 uint8_t settings_section(const uint16_t id)

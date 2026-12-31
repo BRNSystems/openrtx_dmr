@@ -150,6 +150,7 @@ enum Mod17Flags {
 #define CONFIG_FOX_HISTORY /* Level over time: docs/specs/comfort.md */
 #define CONFIG_BOOT_PICTURE /* /config/boot.bmp: docs/specs/comfort.md */
 #define CONFIG_QR_CODE /* Position, callsign: docs/specs/comfort.md */
+#define CONFIG_AUDIO_SPECTRUM /* Of FM reception: docs/specs/comfort.md */
 #define CONFIG_SATELLITES /* Passes, Doppler: docs/specs/satellites.md */
 
 /* Scripts on the radio, core/script_run.h, docs/specs/automation.md */

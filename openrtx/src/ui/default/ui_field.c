@@ -53,6 +53,9 @@ static const struct fieldTool *const tools[] = {
 #ifdef CONFIG_QR_CODE
     &ui_qrTool,
 #endif
+#ifdef CONFIG_AUDIO_SPECTRUM
+    &ui_spectrumTool,
+#endif
 #ifdef CONFIG_CONVERTER
     &ui_converterTool,
 #endif
@@ -98,6 +101,9 @@ static const uint16_t options[] = {
 #endif
 #ifdef CONFIG_QR_CODE
     SETTING_QR_CONTENT,
+#endif
+#ifdef CONFIG_AUDIO_SPECTRUM
+    SETTING_SPECTRUM_PEAKS,
 #endif
 #ifdef CONFIG_EMCOM
     SETTING_SCHEDULE_ALERT,  SETTING_SCHEDULE_TUNE,

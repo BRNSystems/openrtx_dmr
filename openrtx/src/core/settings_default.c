@@ -379,4 +379,5 @@ const settings_t default_settings =
     .foxLog = 0,                        // No file
     .bootTime = BOOT_TIME_1S,
     .qrContent = QR_POSITION,
+    .spectrumPeaks = 1,
 };

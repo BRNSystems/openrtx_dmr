@@ -456,6 +456,7 @@ enum settingId {
     SETTING_FOX_LOG,
     SETTING_BOOT_TIME,
     SETTING_QR_CONTENT,
+    SETTING_SPECTRUM_PEAKS,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

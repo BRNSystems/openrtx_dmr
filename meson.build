@@ -234,6 +234,7 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_satellites.c',
                   'openrtx/src/ui/default/ui_radar.c',
                   'openrtx/src/ui/default/ui_place.c',
+                  'openrtx/src/ui/default/ui_spectrum.c',
                   'openrtx/src/ui/default/ui_qr.c',
                   'openrtx/src/ui/default/ui_battery.c',
                   'openrtx/src/ui/default/ui_sky.c',
@@ -672,6 +673,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/sat_list.c',
              'openrtx/src/core/sat_track.c',
              'openrtx/src/core/radar.c',
+             'openrtx/src/core/audio_spectrum.c',
              'openrtx/src/core/qr.c',
              'openrtx/src/core/fox_history.c',
              'openrtx/src/core/idle_off.c',
@@ -942,6 +944,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/sat_list.c',
                'openrtx/src/core/sat_track.c',
                'openrtx/src/core/radar.c',
+               'openrtx/src/core/audio_spectrum.c',
                'openrtx/src/core/qr.c',
                'openrtx/src/core/fox_history.c',
                'openrtx/src/core/idle_off.c',
@@ -2255,6 +2258,10 @@ qr_test = executable('qr_test',
                      sources : unit_test_src + ['tests/unit/qr.cpp'],
                      kwargs  : unit_test_opts)
 
+audio_spectrum_test = executable('audio_spectrum_test',
+                                 sources : unit_test_src + ['tests/unit/audio_spectrum.cpp'],
+                                 kwargs  : unit_test_opts)
+
 sun_locator_test = executable('sun_locator_test',
                               sources : unit_test_src + ['tests/unit/sun_locator.cpp'],
                               kwargs  : unit_test_opts)
@@ -2576,6 +2583,7 @@ usb_sound_no_memory_test = executable('usb_sound_no_memory_test',
 fm_rxid_test = executable('fm_rxid_test',
                           sources : ['openrtx/src/core/selcall.c',
                                      'openrtx/src/core/SelcallDecoder.cpp',
+                                     'openrtx/src/core/audio_spectrum.c',
                                      'openrtx/src/core/fm_rxid.cpp',
                                      'openrtx/src/core/DtmfDecoder.cpp',
                                      'openrtx/src/core/crc.c',
@@ -3213,6 +3221,7 @@ test('OOK Presets Test', ook_presets_test)
 test('Waypoints Test', waypoints_test)
 test('Satellites Test', satellites_test)
 test('Radar Test', radar_test)
+test('Audio Spectrum Test', audio_spectrum_test)
 test('QR Code Test', qr_test)
 test('Fox History Test', fox_history_test)
 test('Idle Power Off Test', idle_off_test)

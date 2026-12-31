@@ -115,12 +115,13 @@ the penalty rules), page Tools > More tools > QR code. Up to 134 bytes.
 ## Spectrum of the received audio (`CONFIG_AUDIO_SPECTRUM`)
 
 `core/audio_spectrum.h`, page Tools > More tools > Audio spectrum. Blocks of
-256 samples at 8 kHz, Hann window, a fixed point FFT, 0 to 4 kHz in 128 bins
+256 samples at 8 kHz, Hann window, a radix 2 FFT, 0 to 4 kHz in 128 bins
 of 31.25 Hz. The bars are in dB below full scale. The strongest frequency is
 given, between the bins. Enter holds the picture. `spectrum_peaks` (on): the
 highest values fall slowly.
 
-It listens to the audio FM already takes from the receiver
-(`core/fm_rxid.h`), in FM only and only while the squelch is open. The other
-modes read the signal themselves; there the page says so. Memory on the heap
-while it is open.
+It is one more listener of the audio FM takes from the receiver for its
+decoders (`core/fm_rxid.h`), with the squelch closed too: then it shows what
+the receiver gives, noise or nothing. FM only: the other modes read the signal
+themselves, there the page says so. A recording or the VOX that has the audio
+goes first. About 4.5 KB on the heap while it is open.

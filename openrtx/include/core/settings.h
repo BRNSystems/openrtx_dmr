@@ -527,6 +527,8 @@ typedef struct
             _reservedBt1   : 5;
     uint8_t qrContent      : 3,          // enum qrContent, ui_qr.c
             _reservedQr1   : 5;
+    uint8_t spectrumPeaks  : 1,          // Of the audio, ui_spectrum.c
+            _reservedAs1   : 7;
 }
 __attribute__((packed)) settings_t;
 

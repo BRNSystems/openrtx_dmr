@@ -91,6 +91,10 @@ extern const struct fieldTool ui_radarTool;
 
 extern const struct fieldTool ui_placeTool;
 
+#ifdef CONFIG_AUDIO_SPECTRUM
+extern const struct fieldTool ui_spectrumTool;
+#endif
+
 #ifdef CONFIG_QR_CODE
 extern const struct fieldTool ui_qrTool;
 #endif
