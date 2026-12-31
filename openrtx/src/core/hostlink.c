@@ -5,6 +5,7 @@
  */
 
 #include "hwconfig.h"
+#include "core/converter.h"
 #include "core/dmr_call.h"
 #include "core/hostlink.h"
 #include "core/trace.h"
@@ -496,6 +497,10 @@ static int OWN_FRAME cmdStatus(uint8_t *resp, size_t *respLen)
     resp[n++] = (uint8_t)state.settings.sqlDbm;
     resp[n++] = (uint8_t)state.settings.rssiOffsetVhf;
     resp[n++] = (uint8_t)state.settings.rssiOffsetUhf;
+    putLe32(resp + n, converter_active(&state.settings) ?
+                          (uint32_t)state.settings.converterOffset :
+                          0);
+    n += 4;
 
     *respLen = n;
     return 0;

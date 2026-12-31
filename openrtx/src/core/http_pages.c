@@ -5,6 +5,7 @@
  */
 
 #include "core/http_pages.h"
+#include "core/converter.h"
 #include "core/channel_text.h"
 #include "core/eventlog.h"
 #include "core/fs.h"
@@ -148,6 +149,13 @@ static void putRadio(struct httpText *t)
     putFrequency(t, state.channel.rx_frequency);
     http_put(t, "</b> MHz, TX ");
     putFrequency(t, state.channel.tx_frequency);
+    if (converter_active(&state.settings)) {
+        char shown[CONVERTER_TEXT_SIZE];
+        converter_format(shown, sizeof(shown),
+                         converter_shown(&state.settings,
+                                         state.channel.rx_frequency));
+        http_printf(t, "<br>Through the converter %s MHz", shown);
+    }
     http_printf(t, "<br>%d dBm%s<br>20%02u-%02d-%02d %02d:%02d UTC, up %lu s",
                 (int)rtx_getRssi(), rtx_isTransmitting() ? ", transmitting" : "",
                 clock.year % 100U, clock.month, clock.date, clock.hour,
@@ -287,7 +295,9 @@ static void putEvent(const struct eventRecord *rec, struct httpText *t)
     http_printf(t, "<td>%s<td>%s<td>",
                 (rec->kind < ARRAY_SIZE(kinds)) ? kinds[rec->kind] : "",
                 chtext_modeName(rec->mode));
-    putFrequency(t, rec->frequency);
+    putFrequency(t, rec->frequency & ~EVENTLOG_CONVERTER);
+    if (rec->frequency & EVENTLOG_CONVERTER)
+        http_put(t, " + offset");
     http_printf(t, "<td>%u.%u s<td>", rec->duration / TENTHS,
                 rec->duration % TENTHS);
     if (rec->kind == EVENT_RX)

@@ -109,7 +109,9 @@ enum hostlinkCmd {
     /// (4), colour code (1), timeslot (1), destination (4), call active (1),
     /// caller (4), events enabled (1), RSSI before the band offset in dBm
     /// (2, signed), squelch in dBm (1, signed), RSSI offset VHF and UHF in
-    /// dB (1 + 1, signed).
+    /// dB (1 + 1, signed), offset of the converter in 100 Hz (4, signed, 0
+    /// without one, core/converter.h): the radio shows the tuned frequency,
+    /// which is the one of all commands, and this offset.
     HOSTLINK_CMD_STATUS = 0x02,
     /// RX frequency, TX frequency in Hz (4 + 4); TX 0 is the RX frequency.
     HOSTLINK_CMD_SET_FREQ = 0x03,

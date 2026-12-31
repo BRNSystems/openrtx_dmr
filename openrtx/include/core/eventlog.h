@@ -28,6 +28,8 @@ extern "C" {
 #define EVENTLOG_HEARD_MAX 8       ///< Entries of eventlog_lastHeard().
 #define EVENTLOG_HEARD_DEPTH 64    ///< Records eventlog_lastHeard() looks at.
 #define EVENTLOG_INFO_PRIVATE 0x80 ///< RX DMR info: a private call.
+/// Bit of the frequency: tuned to it behind a converter, core/converter.h.
+#define EVENTLOG_CONVERTER 0x80000000UL
 
 /**
  * Kinds of record.
@@ -43,7 +45,8 @@ enum eventKind {
  */
 struct eventRecord {
     uint32_t time;      ///< UTC, eventlog_packTime(), 0 when unknown.
-    uint32_t frequency; ///< Hz: TX frequency of a TX, RX otherwise.
+    uint32_t frequency; ///< Hz, tuned: TX of a TX, RX otherwise; or-ed with
+                        ///< EVENTLOG_CONVERTER.
     uint16_t duration;  ///< 0.1 s.
     uint8_t kind;       ///< enum eventKind.
     uint8_t mode;       ///< enum opmode.
