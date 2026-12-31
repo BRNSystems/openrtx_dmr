@@ -193,7 +193,12 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/YSF/Modulator.cpp',
                'openrtx/src/protocols/YSF/Demodulator.cpp',
                'openrtx/src/core/BasebandIn.cpp',
-               'openrtx/src/core/BasebandOut.cpp']
+               'openrtx/src/core/BasebandOut.cpp',
+               'openrtx/src/protocols/NXDN/Coding.cpp',
+               'openrtx/src/protocols/NXDN/Demodulator.cpp',
+               'openrtx/src/protocols/NXDN/FrameDecoder.cpp',
+               'openrtx/src/protocols/NXDN/FrameEncoder.cpp',
+               'openrtx/src/protocols/NXDN/Shaper.cpp']
 
 openrtx_inc = ['openrtx/include', 'platform']
 
@@ -2694,6 +2699,10 @@ ysf_frame_test = executable('ysf_frame_test',
                             sources : unit_test_src + ['tests/unit/ysf_frame.cpp'],
                             kwargs  : unit_test_opts)
 
+nxdn_test = executable('nxdn_test',
+                       sources : unit_test_src + ['tests/unit/nxdn.cpp'],
+                       kwargs  : unit_test_opts)
+
 ysf_modem_test = executable('ysf_modem_test',
                             sources : unit_test_src + fm_copy_src + ['tests/unit/ysf_modem.cpp'],
                             kwargs  : unit_test_opts + {'include_directories' : m17_signal_inc})
@@ -3050,6 +3059,7 @@ test('DMR call targets',     dmr_call_test)
 test('Channel direction',    channel_dir_test)
 test('YSF Frame Test',       ysf_frame_test)
 test('YSF Modem Test',       ysf_modem_test)
+test('NXDN Test',            nxdn_test)
 test('DMR LRRP Test',        dmr_lrrp_test)
 test('DMR Alias Test',       dmr_alias_test)
 test('DMR position in voice', dmr_gps_info_test)
