@@ -226,6 +226,9 @@ void nvm_readHwInfo(hwInfo_t *info)
         if(info->name[i] == 0xFF)
             info->name[i] = '\0';
     }
+    #ifdef CONFIG_RADIO_NAME
+    strcpy(info->name, CONFIG_RADIO_NAME);
+    #endif
 
     freqMin = ((uint16_t) bcdToBin(freqMin))/10;
     freqMax = ((uint16_t) bcdToBin(freqMax))/10;

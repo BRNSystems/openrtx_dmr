@@ -144,11 +144,16 @@ extern const struct Adc adc1;
  */
 #define CONFIG_HOSTLINK
 
-/* Name of the radio on USB (usbd_desc.c) */
+/*
+ * Name of the radio on USB (usbd_desc.c), beside the manufacturer OpenRTX. The
+ * Plus says MD-UV380 in its factory data, as the radio without a Plus does:
+ * CONFIG_RADIO_NAME takes the place of that everywhere.
+ */
 #ifdef PLATFORM_MDUV3x0P
-#define CONFIG_USB_PRODUCT "OpenRTX MD-UV380 Plus"
+#define CONFIG_RADIO_NAME  "MD-UV390 Plus"
+#define CONFIG_USB_PRODUCT CONFIG_RADIO_NAME
 #else
-#define CONFIG_USB_PRODUCT "OpenRTX MD-UV380"
+#define CONFIG_USB_PRODUCT "MD-UV380"
 #endif
 #define CONFIG_CPS_EDIT
 #define CONFIG_BOOTLOADER_ENTRY /* Reboot into DFU, platform.c */

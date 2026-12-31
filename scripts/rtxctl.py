@@ -766,6 +766,12 @@ def open_port(path: str):
                         "Network mode use -p udp") from err
 
 
+def parse_ping(data: bytes) -> tuple[int, int, bytes]:
+    """Version, longest command and name: 10 bytes, 16 of newer firmware."""
+    version, maxlen = struct.unpack_from("<BH", data)
+    return version, maxlen, data[3:]
+
+
 def default_port() -> str:
     for path in DEFAULT_PORTS:
         if os.path.exists(path):
@@ -1211,7 +1217,7 @@ def mhz(value: str) -> int:
 
 
 def cmd_ping(link: Link, args) -> None:
-    version, maxlen, name = struct.unpack("<BH10s", link.command(CMD_PING))
+    version, maxlen, name = parse_ping(link.command(CMD_PING))
     name = name.rstrip(b"\0").decode()
     print(f"{name}: host link v{version}, "
           f"commands up to {maxlen} bytes")
@@ -2445,7 +2451,7 @@ def nvm_restore_area(link, area: NvmArea, image: bytes,
 
 
 def radio_name(link) -> str:
-    _, _, name = struct.unpack("<BH10s", link.command(CMD_PING))
+    _, _, name = parse_ping(link.command(CMD_PING))
     return name.rstrip(b"\0").decode(errors="replace")
 
 
