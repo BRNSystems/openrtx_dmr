@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <vector>
 
 #include "core/dualwatch.h"
 #include "rtx/rtx.h"
@@ -373,4 +374,135 @@ TEST_CASE("Dual watch stay mode alert choices", "[dualwatch]")
         REQUIRE(radio.alerts == 0);
         REQUIRE(radio.heard == 1);
     }
+}
+
+/*
+ * A receiver for a watch with a list: which entries carry a signal, and the
+ * entry tuned, with the order they were looked at.
+ */
+struct listRadio {
+    uint32_t signals; // Bit per entry
+    uint8_t tuned;
+    std::vector<uint8_t> peeks;
+    std::vector<uint8_t> alerts;
+};
+
+static dualAction listStep(dualwatch *dw, listRadio &radio, uint32_t &now)
+{
+    now += TICK_MS;
+    const bool heard = ((radio.signals >> radio.tuned) & 1) != 0;
+    const dualAction action = dualwatch_tick(dw, now, heard);
+
+    if (action == DUAL_PEEK) {
+        radio.tuned = dualwatch_entry(dw);
+        radio.peeks.push_back(radio.tuned);
+    } else if ((action != DUAL_NONE) && (action != DUAL_HOLD)) {
+        if (action == DUAL_ALERT)
+            radio.alerts.push_back(dualwatch_entry(dw));
+        radio.tuned = DUAL_ENTRY_HOME;
+    }
+
+    return action;
+}
+
+static void listRun(dualwatch *dw, listRadio &radio, uint32_t &now,
+                    const uint32_t ms)
+{
+    const uint32_t end = now + ms;
+    while (now < end)
+        listStep(dw, radio, now);
+}
+
+TEST_CASE("Dual watch looks at a list in turn", "[dualwatch]")
+{
+    // The second channel of the list is left out
+    static const uint16_t listen[] = { LISTEN_MS, 0, LISTEN_MS };
+    dualwatch dw;
+    listRadio radio = {};
+    const dualwatch_config cfg = makeConfig(DUAL_SWITCH);
+    uint32_t now = 1000;
+
+    dualwatch_start(&dw, &cfg, LISTEN_MS, LISTEN_MS, now);
+    dualwatch_setList(&dw, listen, 3, DUAL_ROUND_ONE);
+
+    SECTION("One at each interval")
+    {
+        listRun(&dw, radio, now, QUIET_MS + TICK_MS);
+        REQUIRE(radio.peeks == std::vector<uint8_t>{ 1 });
+        listRun(&dw, radio, now, 5 * INTERVAL_MS);
+        const std::vector<uint8_t> first(radio.peeks.begin(),
+                                         radio.peeks.begin() + 5);
+        REQUIRE(first == std::vector<uint8_t>{ 1, 2, 4, 1, 2 });
+    }
+
+    SECTION("Only the list, the other side cannot be watched")
+    {
+        dualwatch_start(&dw, &cfg, LISTEN_MS, 0, now);
+        dualwatch_setList(&dw, listen, 3, DUAL_ROUND_ONE);
+        listRun(&dw, radio, now, QUIET_MS + 3 * INTERVAL_MS);
+        REQUIRE(radio.peeks[0] == 2);
+        REQUIRE(radio.peeks[1] == 4);
+        REQUIRE(radio.peeks[2] == 2);
+    }
+
+    SECTION("Nothing to watch never leaves home")
+    {
+        static const uint16_t none[] = { 0, 0 };
+        dualwatch_start(&dw, &cfg, LISTEN_MS, 0, now);
+        dualwatch_setList(&dw, none, 2, DUAL_ROUND_ALL);
+        listRun(&dw, radio, now, 20000);
+        REQUIRE(radio.peeks.empty());
+    }
+
+    SECTION("Stays on a signal of the list, then goes on after it")
+    {
+        radio.signals = 1U << 2;
+        while (listStep(&dw, radio, now) != DUAL_HOLD)
+            REQUIRE(now < 20000);
+        REQUIRE(dualwatch_entry(&dw) == 2);
+        listRun(&dw, radio, now, 5000);
+        REQUIRE(radio.tuned == 2);
+        radio.signals = 0;
+        while (listStep(&dw, radio, now) != DUAL_HOME)
+            REQUIRE(now < 40000);
+        REQUIRE(radio.tuned == DUAL_ENTRY_HOME);
+        while (listStep(&dw, radio, now) != DUAL_PEEK)
+            REQUIRE(now < 40000);
+        REQUIRE(radio.tuned == 4);
+    }
+
+    SECTION("PTT or a key goes home")
+    {
+        listRun(&dw, radio, now, QUIET_MS + TICK_MS);
+        REQUIRE(dualwatch_home(&dw, now) == DUAL_HOME);
+        REQUIRE(dualwatch_state(&dw) == DUAL_AT_HOME);
+    }
+}
+
+TEST_CASE("Dual watch looks at a whole list at once", "[dualwatch]")
+{
+    static const uint16_t listen[] = { LISTEN_MS, 0, LISTEN_MS };
+    dualwatch dw;
+    listRadio radio = {};
+    const dualwatch_config cfg = makeConfig(DUAL_STAY);
+    uint32_t now = 1000;
+
+    dualwatch_start(&dw, &cfg, LISTEN_MS, LISTEN_MS, now);
+    dualwatch_setList(&dw, listen, 3, DUAL_ROUND_ALL);
+
+    listRun(&dw, radio, now, QUIET_MS + 4 * (GUARD_MS + LISTEN_MS + TICK_MS));
+    REQUIRE(radio.peeks == std::vector<uint8_t>{ 1, 2, 4 });
+    REQUIRE(radio.tuned == DUAL_ENTRY_HOME);
+
+    // Two busy channels alert once each, the round goes on after an alert
+    radio.signals = (1U << 1) | (1U << 4);
+    listRun(&dw, radio, now, 10 * INTERVAL_MS);
+    REQUIRE(radio.alerts == std::vector<uint8_t>{ 1, 4 });
+
+    // One falls silent and comes back: it alerts again
+    radio.signals = 1U << 1;
+    listRun(&dw, radio, now, 6 * INTERVAL_MS);
+    radio.signals = (1U << 1) | (1U << 4);
+    listRun(&dw, radio, now, 6 * INTERVAL_MS);
+    REQUIRE(radio.alerts == std::vector<uint8_t>{ 1, 4, 4 });
 }

@@ -8,28 +8,25 @@
 #include "interfaces/platform.h"
 #include "rtx/rtx.h"
 
-/**
- * Entries of the two-entry scan list.
- */
-enum dualEntry {
-    ENTRY_HOME = 0,
-    ENTRY_OTHER = 1,
-    ENTRY_COUNT = 2,
-};
+static uint16_t listenOf(const struct dualwatch *dw, const uint32_t pos)
+{
+    if (pos == DUAL_ENTRY_HOME)
+        return dw->homeListen;
+    if (pos == DUAL_ENTRY_OTHER)
+        return dw->otherListen;
+
+    return dw->list[pos - DUAL_ENTRY_LIST];
+}
 
 static bool entrySkip(void *ctx, uint32_t pos)
 {
-    const struct dualwatch *dw = ctx;
-
     // Home is always there to come back to
-    return (pos == ENTRY_OTHER) && (dw->otherListen == 0);
+    return (pos != DUAL_ENTRY_HOME) && (listenOf(ctx, pos) == 0);
 }
 
 static uint16_t entryListen(void *ctx, uint32_t pos)
 {
-    const struct dualwatch *dw = ctx;
-
-    return (pos == ENTRY_HOME) ? dw->homeListen : dw->otherListen;
+    return listenOf(ctx, pos);
 }
 
 static const struct scan_ops entryOps = {
@@ -39,7 +36,7 @@ static const struct scan_ops entryOps = {
 
 static void goHome(struct dualwatch *dw, const uint32_t now)
 {
-    scan_goto(&dw->scan, ENTRY_HOME, now);
+    scan_goto(&dw->scan, DUAL_ENTRY_HOME, now);
     dw->state = DUAL_AT_HOME;
     dw->homeAt = now;
 }
@@ -58,12 +55,47 @@ void dualwatch_start(struct dualwatch *dw, const struct dualwatch_config *cfg,
     dw->homeListen = homeListen;
     dw->otherListen = otherListen;
     dw->heardAt = now;
-    dw->otherBusy = false;
+    dw->busy = 0;
+    dw->list = NULL;
+    dw->listCount = 0;
+    dw->round = DUAL_ROUND_ONE;
+    dw->entry = DUAL_ENTRY_HOME;
 
     // Home is never skipped, so this cannot fail
-    scan_start(&dw->scan, &entryOps, dw, &scanCfg, ENTRY_COUNT, ENTRY_HOME,
-               now);
+    scan_start(&dw->scan, &entryOps, dw, &scanCfg, DUAL_ENTRY_LIST,
+               DUAL_ENTRY_HOME, now);
     goHome(dw, now);
+}
+
+void dualwatch_setList(struct dualwatch *dw, const uint16_t *listen,
+                       const uint8_t count, const uint8_t round)
+{
+    dw->list = listen;
+    dw->listCount = (count < DUAL_LIST_MAX) ? count : DUAL_LIST_MAX;
+    dw->round = round;
+    dw->scan.count = DUAL_ENTRY_LIST + dw->listCount;
+}
+
+uint8_t dualwatch_entry(const struct dualwatch *dw)
+{
+    return dw->entry;
+}
+
+/*
+ * The next entry to look at after the last one, DUAL_ENTRY_HOME for none.
+ */
+static uint8_t nextEntry(const struct dualwatch *dw)
+{
+    const uint8_t others = (uint8_t)(DUAL_ENTRY_LIST + dw->listCount - 1U);
+    uint8_t entry = (dw->entry > others) ? DUAL_ENTRY_HOME : dw->entry;
+
+    for (uint8_t i = 0; i < others; i++) {
+        entry = (entry == others) ? DUAL_ENTRY_OTHER : (uint8_t)(entry + 1U);
+        if (listenOf(dw, entry) != 0)
+            return entry;
+    }
+
+    return DUAL_ENTRY_HOME;
 }
 
 static enum dualAction tickHome(struct dualwatch *dw, const uint32_t now,
@@ -72,16 +104,35 @@ static enum dualAction tickHome(struct dualwatch *dw, const uint32_t now,
     if (activity && ((now - dw->homeAt) >= dw->cfg.guardMs))
         dw->heardAt = now;
 
-    if (dw->otherListen == 0)
-        return DUAL_NONE;
-
     if (((now - dw->heardAt) < dw->cfg.quietMs)
         || ((now - dw->homeAt) < dw->cfg.intervalMs))
         return DUAL_NONE;
 
-    scan_goto(&dw->scan, ENTRY_OTHER, now);
+    const uint8_t entry = nextEntry(dw);
+    if (entry == DUAL_ENTRY_HOME)
+        return DUAL_NONE;
+
+    dw->entry = entry;
+    scan_goto(&dw->scan, entry, now);
     dw->state = DUAL_PEEKING;
     return DUAL_PEEK;
+}
+
+/*
+ * DUAL_STAY: a peek heard a signal.
+ */
+static enum dualAction heardAway(struct dualwatch *dw, const uint32_t now)
+{
+    const uint32_t bit = 1UL << dw->entry;
+    const bool first = (dw->busy & bit) == 0;
+
+    dw->busy |= bit;
+    goHome(dw, now);
+    if ((dw->cfg.alert == DUAL_ALERT_EVERY)
+        || (first && (dw->cfg.alert == DUAL_ALERT_ONCE)))
+        return DUAL_ALERT;
+
+    return first ? DUAL_HEARD : DUAL_HOME;
 }
 
 static enum dualAction tickAway(struct dualwatch *dw, const uint32_t now,
@@ -90,28 +141,26 @@ static enum dualAction tickAway(struct dualwatch *dw, const uint32_t now,
     const enum scanAction action = scan_tick(&dw->scan, now, activity);
 
     if ((dw->state == DUAL_PEEKING) && scan_stopped(&dw->scan)) {
-        if (dw->cfg.mode == DUAL_STAY) {
-            bool alert = (dw->cfg.alert == DUAL_ALERT_EVERY);
-            if (dw->cfg.alert == DUAL_ALERT_ONCE)
-                alert = (dw->otherBusy == false);
-            const bool first = (dw->otherBusy == false);
-            dw->otherBusy = true;
-            goHome(dw, now);
-            if (alert)
-                return DUAL_ALERT;
-            return first ? DUAL_HEARD : DUAL_HOME;
-        }
+        if (dw->cfg.mode == DUAL_STAY)
+            return heardAway(dw, now);
 
         dw->state = DUAL_HOLDING;
         return DUAL_HOLD;
     }
 
-    if ((action == SCAN_STAY) || (scan_position(&dw->scan) != ENTRY_HOME))
+    if (action == SCAN_STAY)
         return DUAL_NONE;
 
     // The peek heard nothing, or the signal held on has gone
-    if (dw->state == DUAL_PEEKING)
-        dw->otherBusy = false;
+    if (dw->state == DUAL_PEEKING) {
+        const uint8_t next = (uint8_t)scan_position(&dw->scan);
+
+        dw->busy &= ~(1UL << dw->entry);
+        if ((dw->round == DUAL_ROUND_ALL) && (next > dw->entry)) {
+            dw->entry = next;
+            return DUAL_PEEK;
+        }
+    }
 
     goHome(dw, now);
     return DUAL_HOME;

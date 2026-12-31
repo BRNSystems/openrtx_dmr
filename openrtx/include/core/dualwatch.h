@@ -20,7 +20,8 @@ extern "C" {
 /**
  * Dual watch (docs/specs/dual-watch.md): two sides, A and B, one shown and
  * tuned (home), the other looked at briefly while home is quiet. Built on
- * core/scan.h as a two-entry list: entry 0 is home, entry 1 the other side.
+ * core/scan.h as a list: entry 0 is home, entry 1 the other side, and with
+ * dualwatch_setList() more channels follow.
  * Pure logic: the caller tunes, keeps the clock and reads the receiver.
  */
 
@@ -54,7 +55,7 @@ enum dualPtt {
  */
 enum dualAction {
     DUAL_NONE = 0, ///< Keep the side tuned now.
-    DUAL_PEEK,     ///< Tune the other side.
+    DUAL_PEEK,     ///< Tune the entry of dualwatch_entry().
     DUAL_HOLD,     ///< A signal on the other side: stay tuned there.
     DUAL_HOME,     ///< Tune home again.
     DUAL_ALERT,    ///< Tune home again and alert: a signal on the other side.
@@ -111,6 +112,24 @@ enum dualTime {
 };
 
 /**
+ * Entries besides home.
+ */
+enum dualEntry {
+    DUAL_ENTRY_HOME = 0,
+    DUAL_ENTRY_OTHER = 1,
+    DUAL_ENTRY_LIST = 2, ///< The first channel of the list.
+    DUAL_LIST_MAX = 16,  ///< Channels of the list.
+};
+
+/**
+ * What an interval looks at, settings_t.dualRound.
+ */
+enum dualRound {
+    DUAL_ROUND_ONE = 0, ///< One entry, in turn.
+    DUAL_ROUND_ALL = 1, ///< All of them.
+};
+
+/**
  * One side as it is parked while the other is shown.
  */
 struct dualSide {
@@ -143,10 +162,14 @@ struct dualwatch {
     struct dualwatch_config cfg;
     uint32_t heardAt;     ///< Last activity at home, ms.
     uint32_t homeAt;      ///< Last retune home, ms.
+    uint32_t busy;        ///< DUAL_STAY: entries whose last peek heard one.
+    const uint16_t *list; ///< Listening times of the list, 0: left out.
     uint16_t homeListen;  ///< Listening time of home.
     uint16_t otherListen; ///< Listening time of the other side, 0: none.
+    uint8_t listCount;    ///< Channels in the list.
+    uint8_t round;        ///< enum dualRound.
+    uint8_t entry;        ///< Tuned now, or last away from home.
     uint8_t state;        ///< enum dualState.
-    bool otherBusy;       ///< DUAL_STAY: the last peek heard a signal.
 };
 
 /**
@@ -161,6 +184,25 @@ struct dualwatch {
  */
 void dualwatch_start(struct dualwatch *dw, const struct dualwatch_config *cfg,
                      uint16_t homeListen, uint16_t otherListen, uint32_t now);
+
+/**
+ * Watch the channels of a list too, after dualwatch_start().
+ *
+ * @param dw: engine state.
+ * @param listen: listening time of each channel, 0 to leave it out. Kept
+ * until the next start.
+ * @param count: channels, at most DUAL_LIST_MAX.
+ * @param round: enum dualRound.
+ */
+void dualwatch_setList(struct dualwatch *dw, const uint16_t *listen,
+                       const uint8_t count, const uint8_t round);
+
+/**
+ * @param dw: engine state.
+ * @return the entry tuned now, enum dualEntry; at home the last one looked
+ * at.
+ */
+uint8_t dualwatch_entry(const struct dualwatch *dw);
 
 /**
  * Advance the engine; call it periodically, as often as the scan engine.
