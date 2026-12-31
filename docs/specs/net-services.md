@@ -403,8 +403,4 @@ Linux for the tests; needs `CONFIG_FLASH_FS`, `CONFIG_SCRIPT` and
 - **Routing by radio.** On the air a packet has the addresses 12.ID, so only
   stations of the list can be reached with own addresses, not a network
   behind one of them.
-- **Clients on the radio**: a text browser, telnet, raw TCP and UDP, IRC, and
-  more servers. TCP needs an active open (SYN-SENT) for it and a buffer that
-  sends and receives at once; the connection table, the timers and the
-  service table by port stay. Names need a small DNS client over UDP.
 - A separate password for reading only.
