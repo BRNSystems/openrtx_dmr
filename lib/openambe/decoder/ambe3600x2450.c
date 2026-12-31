@@ -18,6 +18,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#define AMBE3600X2450_TABLES
 #include "ambe3600x2450_const.h"
 #include "ambe_common.h"
 #include "mbe_compiler.h"

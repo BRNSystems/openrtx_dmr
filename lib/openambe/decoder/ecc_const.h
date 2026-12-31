@@ -15,9 +15,11 @@
 #define MBEINT_ECC_CONST_H
 
 /* Declarations only; definitions live in src/ecc/ecc_const.c. */
+#include <stdint.h>
+
 extern const int hammingGenerator[4];
 extern const int imbe7100x4400hammingGenerator[4];
 extern const int golayGenerator[12];
-extern const int golayMatrix[2048];
+extern const uint16_t golayMatrix[2048];
 
 #endif /* MBEINT_ECC_CONST_H */

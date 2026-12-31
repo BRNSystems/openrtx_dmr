@@ -20,7 +20,8 @@ const int imbe7100x4400hammingGenerator[4] = {0x7ac8, 0x3d64, 0x1eb2, 0x7591};
 
 const int golayGenerator[12] = {0x63a, 0x31d, 0x7b4, 0x3da, 0x1ed, 0x6cc, 0x366, 0x1b3, 0x6e3, 0x54b, 0x49f, 0x475};
 
-const int golayMatrix[2048] = {
+/* OpenRTX: was int, the values have 12 bits */
+const uint16_t golayMatrix[2048] = {
     0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    72,   0,    0,    0,
     0,    0,    0,    0,    2084, 0,    0,    0,    769,  0,    1024, 144,  2,    0,    0,    0,    0,    0,    0,
     0,    72,   0,    0,    0,    72,   0,    72,   72,   72,   0,    0,    0,    16,   0,    1,    1538, 384,  0,
