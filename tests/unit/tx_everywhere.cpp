@@ -132,6 +132,9 @@ static void start()
     state.charge = 100;
     state.txDisable = false;
     state.uiTxDisable = false;
+    state.pttInMenus = 0;
+    state.ownInMenus = 0;
+    state.ui_screen = MAIN_VFO;
     state.standby = false;
     state.scheduleAway = false;
     state.smsReturnMode = OPMODE_NONE;
