@@ -12,7 +12,19 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
-- **Newest (20:50 on 2026-12-31): `mduv3x0p` at 637f3e8f**, all checks OK,
+- **Newest (21:00 on 2026-12-31): `mduv3x0p` at d10b2e32 + docs**, all checks
+  OK, flashed (the build of the dcs-rx branch, same code). Nothing pushed.
+  - Merged: dcs-tx, dcs-rx (**DCS never worked**: the AT1846S takes a code only
+    when TX or RX starts; now 023N, 023I, 754I sent without bit errors, and the
+    squelch opens for the right code and polarity only), sstv-tx-modes (all 14
+    modes can be sent, 0 B static RAM, 1.1 KB flash).
+  - On the air with an own decoder: PD50, Scottie S2, Martin M2, whole pictures,
+    timing within 2 ppm. MDC1200 ID of the radio decoded, checksum right.
+  - Pager 9ffcd8d: the AFC no longer jumps, more of a web page arrives, 40 % of
+    the long M17 packets are still lost at a strong signal.
+  - Phone: the app with the tab Digi is installed (over the old one), not tried.
+  - Decoders: `S/sstvd.py`, `S/mdc.py`, `S/hell.py`, `S/sw3.py` (DCS).
+- **Before (20:50 on 2026-12-31): `mduv3x0p` at 637f3e8f**, all checks OK,
   flashed. Nothing pushed. No agent running.
   - Merged: docs-features (docs/guide/features.md, all docs checked),
     vfo-b-reload (VFO B of settings.ini in use at once, CW text after 52
