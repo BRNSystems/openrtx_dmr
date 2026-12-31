@@ -191,6 +191,7 @@ const settings_t default_settings =
     .rogerBeep = 0,                     // No roger beep (ROGER_BEEP_OFF)
     .aprsDigi = APRS_DIGI_OFF,          // APRS digipeater off
     .aprsFec = APRS_FEC_OFF,            // APRS sent as plain AX.25
+    .sameRx = 0,                        // No weather alerts
     .sqlMode = SQL_MODE_RSSI,           // Squelch on signal strength
     .noiseSql = NOISE_SQL_LEVEL_DEFAULT, // Noise squelch level
     .gpxLog = GPX_LOG_OFF,              // No GPX track log

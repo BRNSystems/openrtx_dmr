@@ -15,6 +15,7 @@
 #include "core/audio_path.h"
 #include "core/fm_rxid.h"
 #include "protocols/data/mdc1200.h"
+#include "protocols/data/same.h"
 
 /* Audio loop and paths, simulated */
 
@@ -24,7 +25,8 @@ static bool otherUser; // The recorder or the USB sound card has it
 static bool pathDenied;
 static int openPaths;
 static int requests;
-static uint8_t dataId; // The setting
+static uint8_t dataId; // The settings
+static uint8_t alerts;
 
 void audioLoop_setListener(audioLoopTap fn)
 {
@@ -86,6 +88,7 @@ struct Receiver {
         running = otherUser = pathDenied = false;
         openPaths = requests = 0;
         dataId = FM_DATA_ID_OFF;
+        alerts = SAME_RX_OFF;
     }
 
     ~Receiver()
@@ -107,7 +110,7 @@ struct Receiver {
             }
             if ((running || otherUser) && (listener != nullptr))
                 listener(block.data(), block.size());
-            fmRxId_update(SELCALL_CCIR, dataId, signal, now);
+            fmRxId_update(SELCALL_CCIR, dataId, alerts, signal, now);
             now += 20;
         }
     }
@@ -206,15 +209,15 @@ TEST_CASE("FM caller ID without audio tries again, not all the time",
 TEST_CASE("FM caller ID off takes nothing", "[fm][selcall]")
 {
     Receiver rx;
-    fmRxId_update(SELCALL_OFF, dataId, true, 0);
-    fmRxId_update(SELCALL_COUNT, dataId, true, 100);
+    fmRxId_update(SELCALL_OFF, dataId, alerts, true, 0);
+    fmRxId_update(SELCALL_COUNT, dataId, alerts, true, 100);
     REQUIRE(requests == 0);
     REQUIRE(listener == nullptr);
 
     // Another standard starts again
-    fmRxId_update(SELCALL_CCIR, dataId, true, 200);
+    fmRxId_update(SELCALL_CCIR, dataId, alerts, true, 200);
     REQUIRE(running);
-    fmRxId_update(SELCALL_ZVEI1, dataId, true, 220);
+    fmRxId_update(SELCALL_ZVEI1, dataId, alerts, true, 220);
     REQUIRE(running);
     REQUIRE(openPaths == 1);
     REQUIRE(requests == 2);
@@ -252,8 +255,74 @@ TEST_CASE("FM caller ID sent as data", "[fm][msk]")
     REQUIRE(rx.id() == "12345");
 
     // Data alone keeps the audio open
-    fmRxId_update(SELCALL_OFF, FM_DATA_ID_MDC1200, true, rx.now);
+    fmRxId_update(SELCALL_OFF, FM_DATA_ID_MDC1200, alerts, true, rx.now);
     REQUIRE(running);
-    fmRxId_update(SELCALL_OFF, FM_DATA_ID_OFF, true, rx.now);
+    fmRxId_update(SELCALL_OFF, FM_DATA_ID_OFF, alerts, true, rx.now);
     REQUIRE_FALSE(running);
+}
+
+/// A burst of a weather alert, with a sine whose phase goes on.
+static std::vector<int16_t> alertBurst(const std::string &header)
+{
+    const std::string bytes = std::string(16, '\xAB') + header;
+    std::vector<int16_t> audio;
+    double phase = 0.0;
+
+    for (size_t i = 0; i < (bytes.size() * 8 * 15.36); i++) {
+        const size_t n = i / 15.36;
+        const bool bit = ((bytes[n / 8] >> (n % 8)) & 1) != 0;
+        phase += 2.0 * M_PI * (bit ? 2083.3 : 1562.5) / 8000.0;
+        audio.push_back(8000.0 * std::sin(phase));
+    }
+    audio.resize(((audio.size() / 160) + 50) * 160);
+    return audio;
+}
+
+TEST_CASE("Weather alerts in FM", "[fm][same]")
+{
+    char text[68];
+    char sender[10];
+    Receiver rx;
+    alerts = SAME_RX_WARNINGS;
+    fmRxId_update(SELCALL_OFF, FM_DATA_ID_OFF, alerts, true, 0);
+    REQUIRE(running);
+
+    const auto send = [](const std::string &header, const int times) {
+        const std::vector<int16_t> audio = alertBurst(header);
+        for (int n = 0; n < times; n++) {
+            for (size_t i = 0; i < audio.size(); i += 160)
+                listener(audio.data() + i, 160);
+        }
+    };
+
+    const std::string tornado = "ZCZC-WXR-TOR-039173+0030-1591829-KCLE/NWS-";
+    send(tornado, 1);
+    REQUIRE_FALSE(fmRxId_takeAlert(text, sizeof(text), sender, 10));
+    send(tornado, 2);
+    REQUIRE(fmRxId_takeAlert(text, sizeof(text), sender, sizeof(sender)));
+    REQUIRE(std::string(text) == "Tornado Warning: OH173, 0:30 from 18:29 UTC");
+    REQUIRE(std::string(sender) == "KCLE/NWS");
+    REQUIRE_FALSE(fmRxId_takeAlert(text, sizeof(text), sender, 10));
+
+    // Only one of three came through
+    send("ZCZC-WXR-SVR-039173+0100-1591829-KCLE/NWS-", 1);
+    std::vector<int16_t> silence(160);
+    for (int i = 0; i < 400; i++)
+        listener(silence.data(), silence.size());
+    REQUIRE(fmRxId_takeAlert(text, sizeof(text), sender, sizeof(sender)));
+    REQUIRE(std::string(text).substr(0, 9) == "? Severe ");
+
+    // A test is shown only when asked for
+    const std::string test = "ZCZC-WXR-RWT-039173+0100-1591700-KCLE/NWS-";
+    send(test, 3);
+    REQUIRE_FALSE(fmRxId_takeAlert(text, sizeof(text), sender, 10));
+    alerts = SAME_RX_ALL;
+    fmRxId_update(SELCALL_OFF, FM_DATA_ID_OFF, alerts, true, 100);
+    send(test, 3);
+    REQUIRE(fmRxId_takeAlert(text, sizeof(text), sender, sizeof(sender)));
+    REQUIRE(std::string(text).substr(0, 20) == "Required Weekly Test");
+
+    fmRxId_update(SELCALL_OFF, FM_DATA_ID_OFF, SAME_RX_OFF, true, 200);
+    REQUIRE_FALSE(running);
+    REQUIRE_FALSE(fmRxId_takeAlert(text, sizeof(text), sender, 10));
 }

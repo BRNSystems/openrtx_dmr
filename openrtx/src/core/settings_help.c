@@ -282,6 +282,12 @@ static const struct settingHelp help[SETTING_COUNT] = {
                             "Silence before the ID at PTT press, for the "
                             "receivers and repeaters to open.",
                             "100 ms|200 ms|400 ms|800 ms"),
+    [SETTING_SAME_RX] = H(SE "Warnings",
+                          "FM: show the warnings that a station sends as "
+                          "data before it reads them (US), as a message. "
+                          "All: with the ones that are only a test. Takes "
+                          "memory while in FM.",
+                          "Off|Warnings|All"),
     [SETTING_SELCALL_RX] = H(SE "Show callers",
                              "Show the 5-tone ID a station sends in FM on "
                              "the main screen and in the log. Takes about "

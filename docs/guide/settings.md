@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 224 settings in use.
+There are 225 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -165,6 +165,7 @@ Only in the `_mod` builds, for modified radios.
 | Send MDC1200 | `mdc_tx` | fm | 0 = Off<br>1 = PTT press<br>2 = PTT release<br>3 = Both | 0 = Off | Send the own MDC1200 ID in FM, a short burst of data at PTT press, at release, or both. The microphone then goes through the processor, as with FM TX audio of the recorder. |
 | MDC1200 ID | `mdc_id` | fm | 4 digits | empty | Own MDC1200 unit ID, four digits; nothing is sent without one or with 0000. |
 | MDC1200 delay | `mdc_delay` | fm | 0 = 100 ms<br>1 = 200 ms<br>2 = 400 ms<br>3 = 800 ms | 0 = 100 ms | Silence before the ID at PTT press, for the receivers and repeaters to open. |
+| Warnings | `same_rx` | radio | 0 = Off<br>1 = Warnings<br>2 = All | 0 = Off | FM: show the warnings that a station sends as data before it reads them (US), as a message. All: with the ones that are only a test. Takes memory while in FM. |
 | Show callers | `selcall_rx` | fm | 0 = Off<br>1 = On | 0 = Off | Show the 5-tone ID a station sends in FM on the main screen and in the log. Takes about 8 KB of memory while in FM. |
 | ID | `selcall_id` | fm | 5 digits | `00000` | Own 5-tone ID, five digits; a digit equal to the one before is sent as the repeat tone. |
 

@@ -1057,11 +1057,12 @@ control, or the data header.
 ### 3.6 Values
 
 **Modes** (`enum opmode`): 1 FM, 2 DMR, 3 M17, 4 RTTY, 5 POCSAG, 6 OOK,
-7 APRS, 8 CW, 9 SSTV, 10 DMR2; 12 SCOPE is reported by STATUS only, the
+7 APRS, 8 CW, 9 SSTV, 10 DMR2, 13 SONDE; 12 SCOPE is reported by STATUS only, the
 SCOPE command opens it. Modes not built for the radio answer EINVAL.
 
 **Transports** (`enum sms_transport`): 1 RTTY, 2 POCSAG, 3 APRS, 4 DMR, 5 CW,
-6 Hell, 7 DTMF.
+6 Hell, 7 DTMF, 8 M17, 9-12 DMR Standard, ETSI, Hytera, Defined, 13 mesh, 14
+weather alert (received only).
 
 **Keys** (`enum key`, bit masks): 0–9 bits 0–9, `*` 10, `#` 11, ENTER 12,
 ESC 13, UP 14, DOWN 15, LEFT 16, RIGHT 17, MONI 18, F1–F6 19–24, VOLUP 25,

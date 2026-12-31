@@ -70,6 +70,7 @@ static bool transportValid(const uint8_t transport)
             && (transport <= SMS_TRANSPORT_CW))
         || (transport == SMS_TRANSPORT_M17)
         || (transport == SMS_TRANSPORT_MESH)
+        || (transport == SMS_TRANSPORT_WEATHER)
         || (sms_history_dmrFormat(transport) >= 0);
 }
 

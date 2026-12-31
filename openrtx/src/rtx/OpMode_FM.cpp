@@ -218,6 +218,25 @@ void OpMode_FM::disable()
 #endif
 }
 
+#ifdef CONFIG_SELCALL
+/*
+ * Hand a weather alert to the UI as a received message.
+ */
+static void takeAlert(rtxStatus_t *const status)
+{
+    if(fmRxId_takeAlert(status->smsRxText, sizeof(status->smsRxText),
+                        status->smsRxSourceCall,
+                        sizeof(status->smsRxSourceCall)) == false)
+        return;
+
+    status->smsRxSource = 0;
+    status->smsRxDestination = 0;
+    status->smsRxDestinationCall[0] = '\0';
+    status->smsRxTransport = SMS_TRANSPORT_WEATHER;
+    status->smsRxGeneration++;
+}
+#endif
+
 void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
 {
     #if defined(PLATFORM_TTWRPLUS)
@@ -281,8 +300,10 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
 
 #ifdef CONFIG_SELCALL
         fmRxId_update(status->selcallRx ? status->selcallStd : SELCALL_OFF,
-                      status->fmDataId, rfSqlOpen, (uint32_t) getTick());
+                      status->fmDataId, state.settings.sameRx, rfSqlOpen,
+                      (uint32_t) getTick());
         fmRxId_get(status->fmRxId);
+        takeAlert(status);
 #endif
     }
     else if((status->opStatus == OFF) && enterRx)

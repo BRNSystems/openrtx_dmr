@@ -313,7 +313,8 @@ typedef struct
     uint8_t aprsDigi       : 2,          // enum aprsDigi, APRS digipeater
             batteryWarn    : 1,          // Beep when the battery runs low
             aprsFec        : 2,          // enum aprsFec, APRS TX
-            _reservedAp1   : 3;
+            sameRx         : 2,          // enum sameRx, weather alerts
+            _reservedAp1   : 1;
     uint8_t sqlMode        : 2,          // enum sqlMode, what opens the squelch
             noiseSql       : 5,          // Noise squelch level, 1 to 21
             _reservedNs1   : 1;

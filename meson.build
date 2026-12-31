@@ -2132,6 +2132,8 @@ fm_rxid_test = executable('fm_rxid_test',
                                      'openrtx/src/protocols/data/MskIdDecoder.cpp',
                                      'openrtx/src/protocols/data/mdc1200.c',
                                      'openrtx/src/protocols/data/fleetsync.c',
+                                     'openrtx/src/protocols/data/same.c',
+                                     'openrtx/src/protocols/data/SameDecoder.cpp',
                                      'tests/unit/fm_rxid.cpp'],
                           kwargs  : unit_test_opts)
 

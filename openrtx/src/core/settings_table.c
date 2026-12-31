@@ -30,6 +30,7 @@
 #include "protocols/data/dmr_udp.h"
 #include "interfaces/dmr.h"
 #include "interfaces/platform.h"
+#include "protocols/data/same.h"
 #include "protocols/data/sstv.h"
 #include <errno.h>
 #include <stdbool.h>
@@ -412,6 +413,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_RX_SAVE] = NUM("rx_save", 0, RX_SAVE_NUM - 1),
     [SETTING_RX_SAVE_SLEEP] = NUM("rx_save_sleep", 0, RX_SAVE_SLEEP_NUM - 1),
     [SETTING_APRS_FEC] = NUM("aprs_fec", 0, APRS_FEC_NUM - 1),
+    [SETTING_SAME_RX] = NUM("same_rx", 0, SAME_RX_NUM - 1),
 };
 // clang-format on
 
@@ -805,6 +807,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->aprsDigi;
         case SETTING_APRS_FEC:
             return s->aprsFec;
+        case SETTING_SAME_RX:
+            return s->sameRx;
         case SETTING_SQL_MODE:
             return s->sqlMode;
         case SETTING_NOISE_SQL:
@@ -1368,6 +1372,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_APRS_FEC:
             s->aprsFec = v;
+            break;
+        case SETTING_SAME_RX:
+            s->sameRx = v;
             break;
         case SETTING_SQL_MODE:
             s->sqlMode = v;

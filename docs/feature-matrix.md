@@ -184,6 +184,7 @@ needs the M17 mod (audio through the MCU), **no** with the reason.
 | APRS digipeater and iGate-less KISS TNC over USB | RF, MC (KISS modem) | yes | built ([spec](specs/kiss-tnc.md)), over the host link or the serial port |
 | APRS stations list with distance, radar view, messages auto-ack | RT3S | yes | station list built, also Mic-E ([spec](specs/aprs-mice.md)); no radar view |
 | Weather balloons: radiosonde RS41 | | mod | built ([spec](specs/radiosonde.md)); not tried on the air |
+| Weather alerts of NOAA stations (SAME) in FM | | yes | built ([spec](specs/weather-alerts.md)); not tried on the air |
 | Global APRS beacon on its own TX frequency | TA8, RT3S | yes | beacon QSY and return; 1 KB |
 | Multi-hop text messaging (mesh) over our data modes | K5-aprs (NUNU), MC | yes | built over M17 texts only ([spec](specs/mesh-messaging.md)); not tried on the air |
 | Messenger encryption (ChaCha20) | K5-aprs | yes | needs your approval as a library import or own code; 3 KB |

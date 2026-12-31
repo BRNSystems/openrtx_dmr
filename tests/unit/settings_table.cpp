@@ -288,6 +288,7 @@ static const char *const NAMES[] = {
     "rx_save",
     "rx_save_sleep",
     "aprs_fec",
+    "same_rx",
 };
 
 static bool isNumber(const struct settingInfo *info)

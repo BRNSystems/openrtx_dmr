@@ -193,11 +193,16 @@ void usbSound_giveLoop()
     usbOwned = false;
 }
 
-void fmRxId_update(const uint8_t, const uint8_t, const bool, const uint32_t)
+void fmRxId_update(const uint8_t, const uint8_t, const uint8_t, const bool,
+                   const uint32_t)
 {
 }
 void fmRxId_stop(void)
 {
+}
+bool fmRxId_takeAlert(char *, const size_t, char *, const size_t)
+{
+    return false;
 }
 void fmRxId_get(char id[FM_RXID_BYTES])
 {
