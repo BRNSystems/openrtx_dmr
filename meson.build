@@ -565,6 +565,8 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/sat_list.c',
              'openrtx/src/core/sat_track.c',
              'openrtx/src/core/radar.c',
+             'openrtx/src/core/locator.c',
+             'openrtx/src/core/sun.c',
              'openrtx/src/core/repeaters.c',
              'openrtx/src/core/pocsag_rx.c',
              'openrtx/src/core/msg_contacts.c',
@@ -770,6 +772,8 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/sat_list.c',
                'openrtx/src/core/sat_track.c',
                'openrtx/src/core/radar.c',
+               'openrtx/src/core/locator.c',
+               'openrtx/src/core/sun.c',
                'openrtx/src/core/repeaters.c',
                'openrtx/src/core/pocsag_rx.c',
                'openrtx/src/core/msg_contacts.c',
@@ -1890,6 +1894,10 @@ radar_test = executable('radar_test',
                         sources : unit_test_src + ['tests/unit/radar.cpp'],
                         kwargs  : unit_test_opts)
 
+sun_locator_test = executable('sun_locator_test',
+                              sources : unit_test_src + ['tests/unit/sun_locator.cpp'],
+                              kwargs  : unit_test_opts)
+
 waypoints_test = executable('waypoints_test',
                             sources : unit_test_src + ['tests/unit/waypoints.cpp'],
                             kwargs  : unit_test_opts)
@@ -2551,6 +2559,7 @@ test('OOK Presets Test', ook_presets_test)
 test('Waypoints Test', waypoints_test)
 test('Satellites Test', satellites_test)
 test('Radar Test', radar_test)
+test('Sun and Locator Test', sun_locator_test)
 test('Repeaters Test', repeaters_test)
 test('Messenger Contacts Test', msg_contacts_test)
 test('SSTV Image Test', sstv_image_test)
