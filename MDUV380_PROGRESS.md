@@ -48,7 +48,12 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   codeplug has no position. Then diag-page, merged and flashed, 50abc3dc:
   14 targets OK, 145 tests; the Diagnostics page looked at on the radio. It
   shows the host link thread with only 276 bytes of stack left (plan item 11).
-  Next: host link stack, then satellite passes.
+  Stopped here on 2026-12-31, PC turned off: nothing half done, no branch
+  open, `mduv3x0p` at 50abc3dc is on the radio, nothing pushed.
+  Next, in this order: host link stack (172 bytes left) and the slow large
+  codeplug import (plan item 11); the decoder measurement and the first
+  decoders (plan item 10f, asked for by the user); then satellite passes and
+  the rest of 10c.
 
 - **Saved 2026-12-30 (IP over M17, fast frames):** `mduv3x0p` at 7aabb2bc
   (merged: m17-ip, m17-fast), build_all: 14 targets OK, 138 tests OK, the new

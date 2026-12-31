@@ -129,7 +129,13 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     vectors; not in the RT-4D image:
     - first measure on the radio: is on-off keying readable from the FM
       discriminator (24 kHz samples: noise without a carrier, quiet with
-      one), from which pulse length on; how high the receive path reaches
+      one), from which pulse length on; how high the receive path reaches.
+      Begun 2026-12-31 on 433.92 MHz over the USB sound card (8 kHz): in FM
+      mode the audio is cut below 300 Hz and rolled off above, no use for
+      pulses; in OOK mode it is flat from near 0 to 4 kHz, as the driver
+      bypasses the filters. No clean pulse train seen yet, so a known remote
+      pressed near the radio is needed, and 24 kHz samples from inside the
+      firmware. Recordings and scripts: ~/Documents/radio-433-recordings
     - pulse reader (on-off times) and a list of what was heard: time, kind,
       id, values, raw times of unknown ones
     - fixed-code remotes, sockets, bells, door and motion contacts (the
@@ -154,7 +160,15 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
       were not cleared
     - found 2026-12-31 with the Diagnostics page: the host link thread had 276
       of 4108 bytes of stack left after USB file transfers and a codeplug
-      import; find the deepest path and shorten it
+      import, 172 after a larger one; find the deepest path and shorten it
+      (first in line, before more large imports)
+    - found 2026-12-31: `rtxctl.py config import` of a large codeplug (about
+      400 channels) takes minutes. Each new record rewrites the rest of the
+      file (`insertRecord()` in `cps_io_fs.c`). The tool waits 60 s, sends the
+      import again, twice, then says "no response from the radio", and the
+      next command can take the late answer for its own. The import itself
+      ends well. Write in one pass; no second import while one runs;
+      progress or a longer wait in the tool
     - left: reading through the rest of the tree (recorder, host link, MTP,
       selcall and MDC decoders, drivers)
 11b. forgotten items of the survey (`docs/feature-matrix.md` on `mduv3x0p`,
