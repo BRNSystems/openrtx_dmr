@@ -193,6 +193,9 @@ static void takeReply(struct irc *irc, const struct ircMessage *m,
     char *last = m->params[(m->count > 0) ? (m->count - 1) : 0];
 
     if (number == RPL_WELCOME) {
+        // Once: a server could have us send for ever
+        if (irc->registered)
+            return;
         irc->registered = true;
         // It may have cut the nick
         if (m->params[0][0] != '\0')

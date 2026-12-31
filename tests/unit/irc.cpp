@@ -124,6 +124,13 @@ TEST_CASE("IRC answers a ping now and then", "[irc]")
     REQUIRE(i.take("PING y\r\n") == "PONG :y\r\n");
 }
 
+TEST_CASE("IRC joins once, whatever the server says", "[irc]")
+{
+    Irc i;
+    REQUIRE(i.take(":s 001 me :Hi\r\n") == "JOIN #ham\r\n");
+    REQUIRE(i.take(":s 001 me :Hi\r\n:s 001 me :Hi\r\n") == "");
+}
+
 TEST_CASE("IRC with nonsense", "[irc]")
 {
     static const char *const words[] = {
