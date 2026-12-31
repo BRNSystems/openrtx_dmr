@@ -179,7 +179,7 @@ radio" in red check the clock if a code is refused.
 ## Relay
 
 The radio sends again, by itself, what it received. All of it is off until you
-turn it on, and PARROT stands in the top bar of the main screen while it works.
+turn it on, and PAR stands in the top bar of the main screen while it works.
 **You are responsible for what it transmits**: in many countries an unattended
 repeater needs a licence of its own.
 

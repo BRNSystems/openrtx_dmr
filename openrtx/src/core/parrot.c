@@ -10,11 +10,11 @@
 
 #include "core/parrot.h"
 #include "core/fs.h"
+#include "core/net_services.h"
 #include "core/recorder.h"
 #include "core/relay_tx.h"
 #include "core/state.h"
 #include "core/utils.h"
-#include "peripherals/rng.h"
 #include "rtx/rtx.h"
 #include <stdlib.h>
 #include <string.h>
@@ -148,7 +148,7 @@ static uint32_t pauseMs(void)
     static const uint16_t pauses[PARROT_PAUSES] = { 500, 1000, 2000, 5000 };
 
     return pauses[state.settings.parrotPause % PARROT_PAUSES]
-         + (rng_get() % RANDOM_MS);
+         + (netServices_random() % RANDOM_MS);
 }
 
 /*

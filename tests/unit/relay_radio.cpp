@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "core/net_services.h"
 #include "relay_radio.hpp"
 
 #include "core/fs.h"
-#include "peripherals/rng.h"
 
 state_t state;
 pthread_mutex_t state_mutex = PTHREAD_MUTEX_INITIALIZER;
@@ -108,7 +108,7 @@ int fs_remove(const char *)
     return 0;
 }
 
-uint32_t rng_get()
+uint32_t netServices_random(void)
 {
     static uint32_t value = 0;
     return value += 777;
