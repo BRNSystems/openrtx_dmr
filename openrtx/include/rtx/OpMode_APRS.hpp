@@ -40,6 +40,9 @@ public:
 private:
     bool startTx(bool message);
     bool transmitFrame();
+    void addErrorCorrection();
+    void wrapFx25();
+    void wrapIl2p();
     void sendKissFrame(rtxStatus_t *const status);
     void sendGameFrame(rtxStatus_t *const status);
     void updateTx(rtxStatus_t *const status);

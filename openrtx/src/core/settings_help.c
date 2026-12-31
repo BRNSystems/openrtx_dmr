@@ -622,6 +622,12 @@ static const struct settingHelp help[SETTING_COUNT] = {
                             "asks for it. Fill-in repeats WIDE1-1, WIDE "
                             "also WIDE2-N. Transmits without PTT.",
                             "Off|Fill-in|WIDE"),
+    [SETTING_APRS_FEC] = H("Settings > APRS > Error correction",
+                           "Send APRS with error correction. For all: "
+                           "every receiver can read it. Short: only "
+                           "receivers that know this correction can. Both "
+                           "are always received.",
+                           "Off|For all|Short"),
 
     [SETTING_KISS_TX] = H("Settings > APRS > KISS TX",
                           "Transmit the AX.25 frames a PC program (Direwolf, "

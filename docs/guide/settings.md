@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 223 settings in use.
+There are 224 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -289,6 +289,7 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Entry | Key | Section | Values | Default | Meaning |
 |---|---|---|---|---|---|
 | Digipeater | `aprs_digi` | aprs | 0 = Off<br>1 = Fill-in<br>2 = WIDE | 0 = Off | APRS mode: repeat received frames whose path asks for it. Fill-in repeats WIDE1-1, WIDE also WIDE2-N. Transmits without PTT. |
+| Error correction | `aprs_fec` | aprs | 0 = Off<br>1 = For all<br>2 = Short | 0 = Off | Send APRS with error correction. For all: every receiver can read it. Short: only receivers that know this correction can. Both are always received. |
 | KISS TX | `kiss_tx` | radio | 0 = Off<br>1 = On | 0 = Off | Transmit the AX.25 frames a PC program (Direwolf, Xastir, APRSdroid) sends through rtxctl.py kiss, or straight with KISS serial. Received frames reach the PC whatever this says. Needs the APRS mode. |
 | KISS serial | `kiss_serial` | radio | 0 = Off<br>1 = On | 0 = Off | A KISS program (Direwolf, Xastir) may open the USB serial port of the radio itself. rtxctl.py works as before. |
 

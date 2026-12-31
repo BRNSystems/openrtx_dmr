@@ -36,6 +36,9 @@ Frequencies differ by region, for example 144.800 MHz in Europe.
 - **Menu > APRS** lists the stations heard, with distance and direction when the
   radio knows its own place. It also reads Mic-E positions and telemetry.
 - Texts: **Messages > New Message**, addressed to a callsign such as `N0CALL-7`.
+- Packets with error correction, FX.25 and IL2P, are always received. **Settings >
+  APRS > Error correction** sends them: *For all* is FX.25, which old receivers
+  read as plain packets; *Short* is IL2P, only for receivers that have it.
 - **Settings > APRS > Digipeater**: Off, Fill-in or WIDE. A digipeater
   transmits by itself for others. Ask the operators in your area first.
 - APRS programs on a PC can use the radio as a modem. See

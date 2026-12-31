@@ -287,6 +287,7 @@ static const char *const NAMES[] = {
     "script_tx_high_hz",
     "rx_save",
     "rx_save_sleep",
+    "aprs_fec",
 };
 
 static bool isNumber(const struct settingInfo *info)
