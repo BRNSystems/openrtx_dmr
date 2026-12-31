@@ -117,6 +117,14 @@ public:
      */
     const Counts &counts() const;
 
+    /**
+     * Save the payload of the stream frames of the next replays, for speech
+     * Codec2 at 3200 bit/s.
+     *
+     * @param file: open file, nullptr to stop.
+     */
+    void saveVoice(FILE *file);
+
 private:
     /**
      * Feed one block to the demodulator and handle lock changes and the
@@ -169,6 +177,7 @@ private:
     size_t packetLen;      ///< Bytes of the packet under reassembly.
     uint8_t packetNext;    ///< Expected counter of the next packet frame.
     Counts count;          ///< Counters of the current replay.
+    FILE *voice = nullptr; ///< Where the speech is saved.
 
     M17::Demodulator demod;
     M17::FrameDecoder decoder;
