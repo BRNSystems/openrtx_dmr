@@ -6,7 +6,9 @@
 
 /*
  * The decoding of MMDVMHost (https://github.com/g4klx/MMDVMHost, YSFFICH.cpp,
- * YSFPayload.cpp processHeaderData() and processVDMode2Data()).
+ * YSFPayload.cpp processHeaderData() and processVDMode2Data()). The DownLink
+ * callsign: Yaesu, Amateur Radio Digital Standards 1.02, tables 4-2 and 4-4
+ * (https://www.rcqsl.com/manuals/78.pdf).
  */
 
 #include "protocols/YSF/FrameDecoder.hpp"
@@ -20,7 +22,6 @@ using namespace YSF;
 static constexpr size_t FICH_WORDS = 4;
 static constexpr size_t DCH_BYTES = 10;
 static constexpr size_t DCH_BLOCK = 5;
-static constexpr size_t CSD_BYTES = 20;
 static constexpr size_t CSD_BLOCK = 9;
 static constexpr size_t CRC_BYTES = 2;
 
@@ -47,6 +48,7 @@ void FrameDecoder::reset()
 {
     src.fill(' ');
     dst.fill(' ');
+    down.fill(' ');
     lastFich.reset();
 }
 
@@ -108,22 +110,36 @@ bool FrameDecoder::decodeFich(const frame_t &frame)
 
 void FrameDecoder::decodeHeaderData(const frame_t &frame)
 {
-    std::array<uint8_t, CSD_BLOCK * BLOCKS> coded;
-    std::array<uint8_t, CSD_BYTES + CRC_BYTES> csd;
+    std::array<uint8_t, CSD_BYTES> csd;
 
     // CSD1, in the first half of each block: destination and source
+    if (decodeCsd(frame, 0, csd)) {
+        std::copy(csd.begin(), csd.begin() + CALLSIGN_LENGTH, dst.begin());
+        std::copy(csd.begin() + CALLSIGN_LENGTH, csd.end(), src.begin());
+    }
+
+    // CSD2, in the second half: DownLink and UpLink callsigns
+    if (decodeCsd(frame, CSD_BLOCK, csd))
+        std::copy(csd.begin(), csd.begin() + CALLSIGN_LENGTH, down.begin());
+}
+
+bool FrameDecoder::decodeCsd(const frame_t &frame, const size_t offset,
+                             std::array<uint8_t, CSD_BYTES> &csd)
+{
+    std::array<uint8_t, CSD_BLOCK * BLOCKS> coded;
+    std::array<uint8_t, CSD_BYTES + CRC_BYTES> data;
+
     for (size_t i = 0; i < BLOCKS; i++)
         memcpy(&coded[i * CSD_BLOCK],
-               &frame[PAYLOAD_OFFSET + (i * BLOCK_BYTES)], CSD_BLOCK);
-    decodeCoded(coded, csd);
+               &frame[PAYLOAD_OFFSET + (i * BLOCK_BYTES) + offset], CSD_BLOCK);
+    decodeCoded(coded, data);
 
-    if (crcOk(csd.data(), CSD_BYTES) == false)
-        return;
+    if (crcOk(data.data(), CSD_BYTES) == false)
+        return false;
 
-    Coding::whiten(csd.data(), CSD_BYTES);
-    std::copy(csd.begin(), csd.begin() + CALLSIGN_LENGTH, dst.begin());
-    std::copy(csd.begin() + CALLSIGN_LENGTH, csd.begin() + CSD_BYTES,
-              src.begin());
+    Coding::whiten(data.data(), CSD_BYTES);
+    std::copy(data.begin(), data.begin() + CSD_BYTES, csd.begin());
+    return true;
 }
 
 void FrameDecoder::decodeDataChannel(const frame_t &frame)
@@ -132,8 +148,8 @@ void FrameDecoder::decodeDataChannel(const frame_t &frame)
     std::array<uint8_t, DCH_BYTES + CRC_BYTES> dch;
     uint8_t number = lastFich.frameNumber();
 
-    // Only the destination and source are kept
-    if (number > 1)
+    // The UpLink callsign, remarks and data are not kept
+    if (number > 2)
         return;
 
     for (size_t i = 0; i < BLOCKS; i++)
@@ -145,8 +161,8 @@ void FrameDecoder::decodeDataChannel(const frame_t &frame)
         return;
 
     Coding::whiten(dch.data(), DCH_BYTES);
-    callsign_t &field = (number == 0) ? dst : src;
-    std::copy(dch.begin(), dch.begin() + DCH_BYTES, field.begin());
+    callsign_t *const fields[] = { &dst, &src, &down };
+    std::copy(dch.begin(), dch.begin() + DCH_BYTES, fields[number]->begin());
 }
 
 template <size_t IN, size_t OUT>

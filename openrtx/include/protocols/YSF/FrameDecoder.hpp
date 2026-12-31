@@ -86,20 +86,42 @@ public:
         return dst;
     }
 
+    /**
+     * @return the repeater or VoIP station that sent the signal (DownLink
+     * callsign), space padded; empty until received.
+     */
+    const callsign_t &downlink() const
+    {
+        return down;
+    }
+
 private:
+    static constexpr size_t CSD_BYTES = 20; ///< Two callsigns.
+
     /**
      * The FICH of a frame, into lastFich.
      */
     bool decodeFich(const frame_t &frame);
 
     /**
-     * The source and destination of a header or terminator.
+     * The callsigns of a header or terminator.
      */
     void decodeHeaderData(const frame_t &frame);
 
     /**
+     * One of the two callsign data fields of a header or terminator.
+     *
+     * @param frame: received frame.
+     * @param offset: of the field in each payload block, bytes.
+     * @param csd: filled with its two callsigns.
+     * @return true if its CRC matches.
+     */
+    bool decodeCsd(const frame_t &frame, const size_t offset,
+                   std::array<uint8_t, CSD_BYTES> &csd);
+
+    /**
      * The data channel of a V/D mode 2 frame: the destination in frame 0,
-     * the source in frame 1.
+     * the source in frame 1, the DownLink callsign in frame 2.
      */
     void decodeDataChannel(const frame_t &frame);
 
@@ -114,6 +136,7 @@ private:
     Fich lastFich;            ///< FICH of the last frame decoded.
     callsign_t src;           ///< Source callsign.
     callsign_t dst;           ///< Destination.
+    callsign_t down;          ///< DownLink callsign.
 };
 
 } // namespace YSF
