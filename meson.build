@@ -579,6 +579,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/net_hostlink.c',
              'openrtx/src/core/net_auth.c',
              'openrtx/src/core/tcp.c',
+             'openrtx/src/core/dns.c',
              'openrtx/src/core/sha256.c',
              'openrtx/src/core/netbridge.c',
              'openrtx/src/core/dmr_net.c',
@@ -785,6 +786,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/net_services.c',
                'openrtx/src/core/net_auth.c',
                'openrtx/src/core/tcp.c',
+               'openrtx/src/core/dns.c',
                'openrtx/src/core/sha256.c',
                'openrtx/src/core/netbridge.c',
                'openrtx/src/core/dmr_net.c',
@@ -2418,6 +2420,18 @@ tcp_test = executable('tcp_test',
                                  'tests/unit/tcp.cpp'],
                       kwargs  : own_test_opts)
 
+# The radio of tests/unit/air_channel.hpp in the place of the real one
+air_link_args = ['-Wl,--wrap=rtx_isTransmitting',
+                 '-Wl,--wrap=rtx_getTxFrequency',
+                 '-Wl,--wrap=rtx_channelQuiet',
+                 '-Wl,--wrap=rtx_stopTx',
+                 '-Wl,--wrap=platform_getPttStatus']
+
+dns_test = executable('dns_test',
+                      sources : ['openrtx/src/core/dns.c',
+                                 'tests/unit/dns.cpp'],
+                      kwargs  : own_test_opts)
+
 net_auth_test = executable('net_auth_test',
                            sources : ['openrtx/src/core/sha256.c',
                                       'openrtx/src/core/net_auth.c',
@@ -2471,13 +2485,6 @@ channel_dir_test = executable('channel_dir_test',
 dmr_call_test = executable('dmr_call_test',
                            sources : unit_test_src + ['tests/unit/dmr_call.cpp'],
                            kwargs  : unit_test_opts)
-
-# The radio of tests/unit/air_channel.hpp in the place of the real one
-air_link_args = ['-Wl,--wrap=rtx_isTransmitting',
-                 '-Wl,--wrap=rtx_getTxFrequency',
-                 '-Wl,--wrap=rtx_channelQuiet',
-                 '-Wl,--wrap=rtx_stopTx',
-                 '-Wl,--wrap=platform_getPttStatus']
 
 net_air_test = executable('net_air_test',
                           sources : unit_test_src + ['tests/unit/net_air.cpp'],
@@ -2961,6 +2968,7 @@ test('Remote Status Test', remote_status_test)
 test('Network Guard Test', net_guard_test)
 test('Network Password Test', net_auth_test)
 test('TCP Server Test', tcp_test)
+test('DNS Client Test', dns_test)
 test('SHA-256 Test', sha256_test)
 test('AES-256 Test', aes256_test)
 test('Message Encryption Test', msg_crypt_test)
