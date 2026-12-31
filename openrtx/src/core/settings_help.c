@@ -1546,7 +1546,7 @@ static const struct settingHelp help[SETTING_COUNT] = {
     [SETTING_NET_PAGE(NET_PAGE_CHAT)] =
         H(NWP "Chat",
           "A chat room on the web page, for any number of people. Who may "
-          "write there: see Who may write.",
+          "write there: see Writing.",
           OFF_ON),
     [SETTING_NET_PAGE(NET_PAGE_GAMES)] =
         H(NWP "Games",
@@ -1558,15 +1558,15 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "guests on the web page.",
           OFF_ON),
     [SETTING_NET_WRITE] =
-        H(NW "Who may write",
+        H(NW "Writing",
           "In the chat room and on the board of the web page. Password: who "
           "knows it. Everyone: EVERYONE ON THE NETWORK reads and writes there "
           "without the password. Nobody can transmit or change the radio "
           "with it.",
           "Nobody|Password|Everyone"),
     [SETTING_NET_AIR_WRITE] =
-        H(NWA "Who may write",
-          "As Who may write of USB Network, for stations that open the web "
+        H(NWA "Writing",
+          "As Writing of USB Network, for stations that open the web "
           "page by radio. Each page they open is transmitted.",
           "Nobody|Password|Everyone"),
     [SETTING_NET_SHELL] =

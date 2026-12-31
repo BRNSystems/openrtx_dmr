@@ -3444,7 +3444,7 @@ static int usbNetName(char *buf, uint8_t max_len, uint8_t index)
         [USB_NET_ITEM_DNS] = "Name search",
         [USB_NET_ITEM_SHELL] = "Command line",
         [USB_NET_ITEM_CHAT] = "Group messages",
-        [USB_NET_ITEM_WRITE] = "Who may write",
+        [USB_NET_ITEM_WRITE] = "Writing",
         [USB_NET_ITEM_LIST] = "All addresses",
 #endif
     };
