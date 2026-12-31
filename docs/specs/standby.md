@@ -39,6 +39,37 @@ may therefore stay on. Two consequences:
 | `standby_time` | Stay on for | 1, 4, 12, 24 h | 4 h |
 | `standby_tx` | Stay on, TX | Off, On | Off |
 
+## Low power watch
+Setting "Battery save": Off (default), Knob off, Always. The receiver chip is
+switched off between short looks at the channel.
+- After 5 s of quiet it sleeps 0.2, 0.5, 1 or 2 s ("Off time"), then receives
+  for 90 ms. The first 30 ms do not count: the receiver settles.
+- A signal above the squelch keeps it awake until 5 s after the last one. So
+  do the PTT, a transmission, a waiting message, and a change of the frequency
+  or mode; scan and dual watch therefore never let it sleep.
+- FM, M17, DMR, System Fusion, POCSAG, APRS and RTTY. The other modes hear
+  signals under the squelch, or draw them, and stay awake. So does the radio
+  with VOX or with automatic transmission of the PC's sound.
+- Lost: the start of a call, up to the off time and a look; a message shorter
+  than that; signals under the squelch.
+- Heard on a MD-UV390 Plus (433.5 MHz, one call per case, seconds logged):
+
+  | Call | Off | 0.2 s | 2 s |
+  |---|---|---|---|
+  | FM | 4.8 | 4.7 | 3.7 |
+  | M17 | 2.4 | 2.4 | 1.9 |
+  | DMR | 1.7 | 1.0 | lost |
+  | System Fusion | 1.7 | 1.6 | 0.8, no destination |
+- The processor and the display are not touched: only the receiver sleeps.
+
+| Key | Menu | Values | Default |
+|---|---|---|---|
+| `rx_save` | Battery save | Off, Knob off, Always | Off |
+| `rx_save_sleep` | Off time | 0.2, 0.5, 1, 2 s | 0.2 s |
+
+`core/rx_watch.h` decides, without hardware, unit tested; `rtx_task()` switches
+the receiver. `CONFIG_RX_SAVE`: MD-UV3x0 and the emulator.
+
 ## Interfaces
 - `core/standby.h`: the knob watch and the time limit, no hardware, unit
   tested. The main loop feeds it a reading every 5 ms; 20 in a row count.
@@ -50,8 +81,7 @@ may therefore stay on. Two consequences:
 - `CONFIG_STANDBY`: MD-UV3x0 and the emulator.
 
 ## Later
-- Low power: the receiver sleeps between short looks at the channel. The start
-  of a call may be lost. What it saves is to be measured first.
+- What the low power watch saves: to be measured with an ammeter.
 - What to do on entering: as left, scan, dual watch, run a script; events for
   scripts (knob off, knob on, standby about to end).
 - The PIN asked again on leaving.

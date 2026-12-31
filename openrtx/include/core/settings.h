@@ -379,6 +379,9 @@ typedef struct
     uint32_t scriptTxLow;                // Lowest TX frequency of scripts, Hz
     uint32_t scriptTxHigh;               // Highest
 #endif
+    uint8_t rxSave         : 2,          // enum rxSave, low power watch
+            rxSaveSleep    : 2,          // enum rxSaveSleep
+            _reservedRs1   : 4;
 }
 __attribute__((packed)) settings_t;
 
@@ -749,6 +752,27 @@ enum standbyMode {
     STANDBY_MODE_OFF = 0, ///< The radio powers down.
     STANDBY_MODE_ON,      ///< It stays on, dark and silent.
     STANDBY_MODE_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * When the receiver sleeps between looks at a quiet channel, core/rx_watch.h.
+ */
+enum rxSave {
+    RX_SAVE_OFF = 0, ///< Never.
+    RX_SAVE_STANDBY, ///< With the knob off.
+    RX_SAVE_ALWAYS,  ///< With the knob on too.
+    RX_SAVE_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * How long it sleeps between two looks.
+ */
+enum rxSaveSleep {
+    RX_SAVE_200MS = 0, ///< 0.2 s.
+    RX_SAVE_500MS,     ///< 0.5 s.
+    RX_SAVE_1S,        ///< 1 s.
+    RX_SAVE_2S,        ///< 2 s.
+    RX_SAVE_SLEEP_NUM, ///< Number of choices, not a choice.
 };
 
 /**

@@ -327,6 +327,17 @@ static const struct settingHelp help[SETTING_COUNT] = {
                              "On: the radio may transmit with the knob off, "
                              "beacons and answers included.",
                              "Off|On"),
+    [SETTING_RX_SAVE] = H("Settings > Security > Battery save",
+                          "On a channel quiet for 5 s the receiver is off, "
+                          "and on for a moment every off time to look for "
+                          "a signal above the squelch. The start of a call "
+                          "or a short message may be lost.",
+                          "Off|Knob off|Always"),
+    [SETTING_RX_SAVE_SLEEP] = H("Settings > Security > Off time",
+                                "How long the receiver is off each time. "
+                                "More time saves more battery, but more of a "
+                                "call may be lost.",
+                                "0.2 s|0.5 s|1 s|2 s"),
 
     // DMR
     [SETTING_DMR_ID] = H(DMR "DMR ID", "Your DMR ID, 0 when not set.", NULL),

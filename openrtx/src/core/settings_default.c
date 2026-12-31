@@ -258,4 +258,6 @@ const settings_t default_settings =
     .scriptTxLow = SCRIPT_TX_LOW_DEFAULT,
     .scriptTxHigh = SCRIPT_TX_HIGH_DEFAULT,
 #endif
+    .rxSave = RX_SAVE_OFF,              // The receiver never sleeps
+    .rxSaveSleep = RX_SAVE_200MS,       // if it does, 0.2 s at a time
 };

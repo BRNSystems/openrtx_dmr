@@ -30,6 +30,7 @@
 #include "core/trace.h"
 #include "core/usb_sound.h"
 #include "core/audio_path.h"
+#include "core/rx_watch.h"
 #include "core/standby.h"
 #include "core/pocsag_rx.h"
 #include "core/m17_address.h"
@@ -468,6 +469,12 @@ void *ui_threadFunc(void *arg)
             rtx_cfg.txDisable = ch->rx_only || state.txDisable
                              || (state.standby && !state.settings.standbyTx);
             rtx_cfg.uiTxDisable = state.uiTxDisable;
+#ifdef CONFIG_RX_SAVE
+            rtx_cfg.rxSave = (state.settings.rxSave == RX_SAVE_ALWAYS)
+                          || ((state.settings.rxSave == RX_SAVE_STANDBY)
+                              && state.standby);
+            rtx_cfg.rxSaveMs = rxWatch_sleepMs(state.settings.rxSaveSleep);
+#endif
 
             // Copy new M17 CAN, source and destination addresses
             rtx_cfg.can = state.settings.m17_can;

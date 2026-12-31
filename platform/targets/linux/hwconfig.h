@@ -106,6 +106,7 @@ enum Mod17Flags {
 #define CONFIG_FILE_TRANSFER
 #define CONFIG_PIN_LOCK
 #define CONFIG_STANDBY
+#define CONFIG_RX_SAVE
 
 /* Voice recorder, core/recorder.h; needs CONFIG_FLASH_FS */
 #define CONFIG_VOICE_RECORDER
