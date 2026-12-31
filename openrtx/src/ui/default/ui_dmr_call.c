@@ -47,6 +47,7 @@ bool _ui_dmrCallKey(const kbd_msg_t msg, bool *sync_rtx)
         if (msg.long_press || (typed.id == 0))
             return false;
         typed.id /= 10U;
+        typed.timeslot = 0;
         return true;
     }
     if (msg.long_press)
@@ -68,6 +69,8 @@ bool _ui_dmrCallKey(const kbd_msg_t msg, bool *sync_rtx)
         const uint32_t id = (typed.id * 10U) + key;
         if (id <= DMR_CALL_ID_MAX)
             typed.id = id;
+        // The timeslot was that of the contact chosen before
+        typed.timeslot = 0;
     }
 
     return true;
@@ -109,6 +112,7 @@ bool _ui_dmrCallContact(const uint16_t pos)
     const struct dmrCallTarget target = {
         .id = contact.info.dmr.id,
         .privateCall = (contact.info.dmr.contactType == PRIVATE),
+        .timeslot = cps_contactSlot(&contact),
     };
 
     return dmrCall_setQuick(&state.channel, &target) == 0;

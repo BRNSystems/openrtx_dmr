@@ -218,7 +218,7 @@ static void dmrConfigure(rtxStatus_t *cfg, const channel_t *ch)
 
     cfg->dmrOwnId     = (ownId <= 0xFFFFFF) ? ownId : 0;
     cfg->dmrColorCode = ch->dmr.txColorCode;
-    cfg->dmrTimeslot  = (ch->dmr.dmr_timeslot == 2) ? 2 : 1;
+    cfg->dmrTimeslot  = dmrCall_slot(ch);
     cfg->dmrDstId     = DMR_DEFAULT_TG;
     cfg->dmrPrivate   = 0;
 

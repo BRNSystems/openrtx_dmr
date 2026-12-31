@@ -96,6 +96,7 @@ enum contactField {
     CT_ID,
     CT_TYPE,
     CT_RX_TONE,
+    CT_SLOT,
     CT_FIELDS,
 };
 
@@ -153,6 +154,7 @@ static const uint32_t powerLevels[] = {
 static const char *const powerNames[] = { "Low", "Mid", "High" };
 static const char *const bwNames[] = { "12.5 kHz", "25 kHz" };
 static const char *const offOn[] = { "Off", "On" };
+static const char *const contactSlots[] = { "As channel", "1", "2" };
 static const char *const callTypes[] = { "Group", "Private", "All" };
 
 static const struct cpsField channelFields[CH_FIELDS] = {
@@ -225,6 +227,10 @@ static const struct cpsField contactFields[CT_FIELDS] = {
                      .choices = offOn,
                      .max = 1,
                      .type = CPS_FIELD_ENUM },
+    [CT_SLOT] = { .label = "Timeslot",
+                  .choices = contactSlots,
+                  .max = ARRAY_SIZE(contactSlots) - 1,
+                  .type = CPS_FIELD_ENUM },
 };
 
 static const struct cpsField zoneFields[ZN_FIELDS] = {
@@ -630,6 +636,8 @@ static uint32_t getValue(const uint8_t id)
                 return ed.rec.ct.info.dmr.id;
             if (id == CT_TYPE)
                 return ed.rec.ct.info.dmr.contactType;
+            if (id == CT_SLOT)
+                return cps_contactSlot(&ed.rec.ct);
             return ed.rec.ct.info.dmr.rx_tone;
 
         default:
@@ -652,6 +660,8 @@ static void setValue(const uint8_t id, const uint32_t value)
                 ed.rec.ct.info.dmr.id = value;
             } else if (id == CT_TYPE) {
                 ed.rec.ct.info.dmr.contactType = value;
+            } else if (id == CT_SLOT) {
+                cps_setContactSlot(&ed.rec.ct, (uint8_t)value);
             } else {
                 ed.rec.ct.info.dmr.rx_tone = value;
             }
@@ -1037,6 +1047,23 @@ static void typeChar(const char c)
 }
 
 /*
+ * A contact chosen for the channel brings its timeslot along.
+ */
+static void takeContactSlot(const uint8_t id)
+{
+    contact_t ct;
+
+    if ((ed.kind != CPS_KIND_CHANNEL) || (id != CH_CONTACT)
+        || (getValue(id) == ed.before)
+        || (cps_readContact(&ct, ed.rec.ch.dmr.contact_index) != 0))
+        return;
+
+    const uint8_t slot = cps_contactSlot(&ct);
+    if (slot != 0)
+        ed.rec.ch.dmr.dmr_timeslot = slot;
+}
+
+/*
  * Up and Down step the value, digits type one; * types the decimal point
  * of a frequency and # deletes the last character typed.
  */
@@ -1092,6 +1119,7 @@ static void valueKey(ui_state_t *ui_state, const kbd_msg_t msg)
             }
             setValue(id, value);
         }
+        takeContactSlot(id);
         endValue(ui_state);
     }
 }

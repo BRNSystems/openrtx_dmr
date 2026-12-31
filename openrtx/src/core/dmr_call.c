@@ -98,6 +98,21 @@ bool dmrCall_getQuick(const channel_t *ch, struct dmrCallTarget *target)
     return true;
 }
 
+uint8_t dmrCall_slot(const channel_t *ch)
+{
+    struct dmrCallTarget target;
+
+    if (dmrCall_getQuick(ch, &target) && (target.timeslot != 0))
+        return target.timeslot;
+
+    return (ch->dmr.dmr_timeslot == 2) ? 2 : 1;
+}
+
+void dmrCall_clearSlot(void)
+{
+    quick.target.timeslot = 0;
+}
+
 void dmrCall_postTone(const uint8_t tone, const uint8_t tones)
 {
     if ((tones == DMR_TONES_ALL)

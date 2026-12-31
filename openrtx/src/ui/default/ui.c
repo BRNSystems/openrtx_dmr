@@ -2618,7 +2618,8 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
             else if (rtx_isDmrMode(state.channel.mode))
             {
                 state.channel.dmr.dmr_timeslot =
-                    (state.channel.dmr.dmr_timeslot == 2) ? 1 : 2;
+                    (dmrCall_slot(&state.channel) == 2) ? 1 : 2;
+                dmrCall_clearSlot();
                 *sync_rtx = true;
             }
 #endif

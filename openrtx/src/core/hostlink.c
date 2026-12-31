@@ -938,6 +938,9 @@ static int cmdSetDmr(const uint8_t *arg, const size_t len)
     state.channel.dmr.rxColorCode = arg[0];
     state.channel.dmr.txColorCode = arg[0];
     state.channel.dmr.dmr_timeslot = arg[1];
+#ifdef CONFIG_DMR
+    dmrCall_clearSlot();
+#endif
     channelChanged();
     return 0;
 }

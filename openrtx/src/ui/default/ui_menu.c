@@ -31,6 +31,7 @@
 #include "interfaces/nvmem.h"
 #include "interfaces/cps_io.h"
 #include "core/cps_edit.h"
+#include "core/dmr_call.h"
 #include "interfaces/platform.h"
 #include "interfaces/delays.h"
 #include "core/ook_rx.h"
@@ -3957,7 +3958,7 @@ static void drawMacroRow1(const ui_state_t *ui_state, const uint16_t y)
     char ts[MACRO_VALUE_LEN];
     char cc[MACRO_VALUE_LEN];
     if (rtx_isDmrMode(last_state.channel.mode)) {
-        sniprintf(ts, sizeof(ts), "TS%u", last_state.channel.dmr.dmr_timeslot);
+        sniprintf(ts, sizeof(ts), "TS%u", dmrCall_slot(&last_state.channel));
         sniprintf(cc, sizeof(cc), "CC%u+", last_state.channel.dmr.txColorCode);
         values[0] = ts;
         values[1] = "CC-";
