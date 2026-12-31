@@ -12,6 +12,14 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-31 (battery saver):** `mduv3x0p` at 8d3fdc39 (merged:
+  home-messages, rx-save), 14 targets, 153 tests OK, flashed (same source). F1
+  short opens Messages. Settings > Security > Battery save (`rx_save`), off by
+  default, tried on the air, see MDUV380_TESTS.md. Running in the background:
+  branch `net-services` (TCP, HTTP server, pages by scripts, network
+  password), `docs-guide` (docs/guide/), and in the pager project the branch
+  `digimodes`. Next: merge those, then the CSBK preamble.
+
 - **Saved 2026-12-31 (scripts on the radio):** `mduv3x0p` at 0557a0ba
   (merged: automation), 14 targets, 152 tests OK, flashed (same source).
   `docs/specs/automation.md`, Tools > Scripts, `rtxctl.py script`. Tried on

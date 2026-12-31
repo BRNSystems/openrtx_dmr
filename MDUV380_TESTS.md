@@ -235,6 +235,16 @@ transmit there), receive on "TX/RX"; carrier offset
   the PC's PTT, which sends silence).
 - [ ] Repeater DMR, private call and answer, tones, SSTV, Hell text, files.
 
+### Battery saver and F1, `mduv3x0p` 8d3fdc39 (2026-12-31)
+
+- F1 short and long both open Messages (keys sent over the host link).
+- Battery save Always, side B, 433.5 MHz, USRP port B, one call per case,
+  seconds in the event log with the saver off / 0.2 s / 2 s: FM 4.8 / 4.7 /
+  3.7, M17 2.4 / 2.4 / 1.9, DMR 1.7 / 1.0 / not received, System Fusion 1.7 /
+  1.6 / 0.8 without destination.
+- Not tested: how much current it saves (needs an ammeter), "Knob off" with
+  the knob, texts while asleep, the PTT from sleep.
+
 ### Standby with the knob off, `mduv3x0p` cf96c94e
 
 - [x] The settings are taken over the host link; the radio runs as before.

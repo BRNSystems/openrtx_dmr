@@ -174,7 +174,7 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     0, so it needs a time limit. Back on: at once, as left. To check by hand:
     whether receiver and memory keep their supply with the knob off.
     First version merged 2026-12-31 (`docs/specs/standby.md`): stay on, time
-    limit, TX off unless set. Left, after the hand check: low power watch,
+    limit, TX off unless set. Low power watch done (rx-save). Left:
     what to do on entering (scan, dual watch, script), script events, PIN.
 10e. memory (docs/memory-use.md): 142 KB flash free, but 2.5 KB of the fast
     RAM; heap free 27 KB in DMR, 40 KB in M17, 70 KB in FM. New buffers on the heap only. RT-4D: 8
