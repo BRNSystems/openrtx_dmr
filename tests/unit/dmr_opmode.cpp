@@ -44,6 +44,7 @@ struct Transmission {
     uint8_t rate;
     bool terminator;
     long long start;
+    bool keyed; ///< The PA was armed for it.
 };
 
 state_t state;
@@ -105,8 +106,10 @@ enum dmrRadioState dmr_radioState()
 {
     return dmr_txActive() ? DMR_RADIO_TX : DMR_RADIO_RX;
 }
-void dmr_armPa(const bool)
+void dmr_armPa(const bool armed)
 {
+    if (armed && (sent.empty() == false))
+        sent.back().keyed = true;
 }
 int dmr_popRxFrame(uint8_t *)
 {
@@ -131,6 +134,7 @@ int dmr_sendData(const struct dmrDataBursts *bursts)
     tx.rate = bursts->rate;
     tx.terminator = bursts->terminator;
     tx.start = tick;
+    tx.keyed = false;
     sent.push_back(tx);
     txEnd = tick + (count * BURST_MS);
     return 0;
@@ -636,6 +640,7 @@ TEST_CASE("DMR mode answers confirmed packets to it", "[dmr][opmode]")
         radio.hear(bursts, blocks, pkt.rate);
         radio.run(1000);
         REQUIRE(sent.size() == 1);
+        REQUIRE(sent[0].keyed);
 
         hostPacket = packet(0, PEER_ID, DMR_DATA_UNCONFIRMED, 30);
         hostPending = true;
@@ -785,6 +790,7 @@ TEST_CASE("DMR mode carries the packets of a game", "[dmr][opmode][games]")
     radio.run(2000);
     REQUIRE(sent.size() == 1);
     REQUIRE(peerReceives(sent.back(), &rx, &got));
+    REQUIRE(sent.back().keyed);
     REQUIRE(got.group);
     REQUIRE(got.dst == 91);
 
@@ -812,6 +818,7 @@ TEST_CASE("DMR mode carries the pings of the tools", "[dmr][opmode][net]")
     pingPending = true;
     radio.run(2000);
     REQUIRE(sent.size() == 1);
+    REQUIRE(sent.back().keyed);
     REQUIRE(peerReceives(sent.back(), &rx, &got));
     REQUIRE(got.dst == 2308093);
 
