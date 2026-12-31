@@ -122,6 +122,18 @@ int waypoints_append(struct waypoints *list, const struct waypoint *point);
 void waypoints_remove(struct waypoints *list, const size_t index);
 
 /**
+ * Give a waypoint of a list another name.
+ *
+ * @param list: the waypoints.
+ * @param index: below list->count.
+ * @param name: NUL terminated; spaces around it do not count.
+ * @return 0, or -EINVAL for a name that would not be read again from the
+ * file: empty, too long, or like a comment or the header line.
+ */
+int waypoints_rename(struct waypoints *list, const size_t index,
+                     const char *name);
+
+/**
  * Add a waypoint named "WP" and the first free number to the file.
  *
  * @param latitude: millionths of a degree.
