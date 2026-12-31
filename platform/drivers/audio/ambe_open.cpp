@@ -41,6 +41,12 @@ static constexpr uint8_t AIR_TO_CELL[72] = {
 static constexpr int UV_QUALITY = 3;
 static constexpr size_t ERR_STR_SIZE = 64;
 
+/*
+ * Of the codec thread: encoding took 4212 bytes on an MD-UV390, decoding
+ * takes about 3300 by the call graph (scripts/stack_depth.py).
+ */
+static constexpr size_t STACK_SIZE = 8192;
+
 struct openAmbe {
     MBEEncoder *encoder;
     mbe_parms cur;
@@ -170,6 +176,7 @@ const struct vocoder_ops ambe_ops = {
     ambe_terminate, // terminate
     ambe_encode,    // encode
     ambe_decode,    // decode
+    STACK_SIZE,     // stackSize
 };
 
 #ifdef ENABLE_STDIO

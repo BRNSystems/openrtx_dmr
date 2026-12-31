@@ -11,11 +11,11 @@
 #include "core/dmr_codec.h"
 #include "core/hostlink.h"
 #include "core/state.h"
+#include "core/trace.h"
 #include "rtx/OpMode_YSF.hpp"
 #include <cstring>
 #include <new>
 
-using namespace YSF;
 /*
  * The PTT of live speech: the key, or the PC's over the host link.
  */
@@ -28,6 +28,7 @@ static bool livePtt()
 #endif
 }
 
+using namespace YSF;
 
 /*
  * Wait for the vocoder: a poll every 5 ms, up to four frames of 100 ms.
@@ -276,6 +277,7 @@ void OpMode_YSF::txState(rtxStatus_t *const status)
     dmrCodec_stop();
     audioPath_release(txAudioPath);
     txAudioPath = -1;
+    chain->demodulator.init();
 
     startRx = true;
     status->opStatus = OFF;
@@ -285,10 +287,14 @@ void OpMode_YSF::startTransmission(const rtxStatus_t *const status)
 {
     frame_t frame;
 
+    // Memory for the encoder's thread; back at the end of txState()
+    chain->demodulator.terminate();
+
     chain->encoder.reset(status->source_address, DESTINATION, 0);
 
     txAudioPath = audioPath_request(SOURCE_MIC, SINK_MCU, PRIO_TX);
-    dmrCodec_startEncode(txAudioPath);
+    if (dmrCodec_startEncode(txAudioPath) != 0)
+        trace_event("ysf: no voice encoder");
 
     radio_enableTx();
     chain->modulator.invertPhase(invertTxPhase);
