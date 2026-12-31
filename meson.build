@@ -143,6 +143,8 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/data/same.c',
                'openrtx/src/protocols/data/SameDecoder.cpp',
                'openrtx/src/protocols/data/ToneSlicer.cpp',
+               'openrtx/src/protocols/data/dsc.c',
+               'openrtx/src/protocols/data/DscDecoder.cpp',
                'openrtx/src/protocols/data/Rs41Demodulator.cpp',
                'openrtx/src/core/reed_solomon.c',
                'openrtx/src/protocols/data/aprs.c',
@@ -2030,6 +2032,15 @@ same_test = executable('same_test',
                        sources : unit_test_src + ['tests/unit/same.cpp'],
                        kwargs  : unit_test_opts)
 
+# Signals written by scripts/gen_signals.py, which shares no code with this
+signal_test_opts = unit_test_opts + {
+  'cpp_args' : linux_cpp_args + ['-DSIGNAL_DIR="' + meson.project_source_root()
+                                 / 'tests/unit/assets/signals' + '"']}
+
+dsc_test = executable('dsc_test',
+                      sources : unit_test_src + ['tests/unit/dsc.cpp'],
+                      kwargs  : signal_test_opts)
+
 sonde_rx_test = executable('sonde_rx_test',
                            sources : unit_test_src + ['tests/unit/sonde_rx.cpp'],
                            kwargs  : unit_test_opts)
@@ -3026,6 +3037,7 @@ test('DMR Voice Golay Test', ambe_golay_test)
 test('Reed-Solomon Test', reed_solomon_test)
 test('FX.25 and IL2P Test', aprs_fec_test)
 test('Radiosonde RS41 Test', rs41_test)
+test('Marine DSC and ATIS Test', dsc_test)
 test('Radiosonde list Test', sonde_rx_test)
 test('Weather alerts Test', same_test)
 test('APRS automatic frames Test', aprs_auto_test)
