@@ -21,7 +21,8 @@ firmware version.
 - The backup works on the target's NVM table (`interfaces/nvmem.h`,
   `nvmTab`), not on chip drivers, so every target with a host link gets it.
   The MDx table gains two read-only areas: security register 3 ("Hw info")
-  and the settings sector ("Settings").
+  and the settings sector ("Settings"; not on the MD-UV3x0, whose settings
+  are files of the volume).
 - Host link commands (`core/hostlink.h`): area info (name, size, erase unit,
   writable), read (up to 512 bytes), erase (whole erase units), write (up to
   256 bytes). Erase and write are refused while transmitting.

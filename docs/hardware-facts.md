@@ -220,7 +220,7 @@ the encoder started by 0x86 (its bits are not documented to us).
 
 | Fact | Source | Status |
 |---|---|---|
-| Settings and VFO live in internal flash sector 11 (128 KB); erasing it stalls the CPU 1-2 s (single bank, XIP) | our `nvmem_settings_MDx.c`; review finding (progress file) | ours (stall time: STM32F405 datasheet, unverified) |
+| Settings and VFO of the MD-380, DM-1701 and MD-9600 live in internal flash sector 11 (128 KB; program space on the MD-UV3x0); erasing it stalls the CPU 1-2 s (single bank, XIP) | our `nvmem_settings_MDx.c`; review finding (progress file) | ours (stall time: STM32F405 datasheet, unverified) |
 | SPI NOR flash 16 MB | RF `hardware-mduv380.md` intro | doc |
 | TYT codeplug: 0x002000-0x03FFFF and 0x110000-0x19FFFF (channels 0x110000 × 3000, contacts 0x140000 × 10000) | RF `codeplug-stock-tyt.md:28, 119-120` | doc |
 | TYT user-ID database (CSV firmware) extent: **not known**; our inbox writes 0xF00000-0xF3FFFF | our `sms_history.c:412`; review finding | **open** |

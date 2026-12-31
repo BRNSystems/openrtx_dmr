@@ -11,6 +11,37 @@
 #include "core/crc.h"
 #include "core/utils.h"
 #include "flash.h"
+#include "hwconfig.h"
+
+#ifdef CONFIG_SETTINGS_FILE
+
+/*
+ * Settings and VFO are files on the external flash (core/config_file.h). The
+ * sector is part of the program area: never read or written as settings.
+ */
+int nvm_readVfoChannelData(channel_t *channel)
+{
+    (void) channel;
+
+    return -ENODEV;
+}
+
+int nvm_readSettings(settings_t *settings)
+{
+    (void) settings;
+
+    return -ENODEV;
+}
+
+int nvm_writeSettingsAndVfo(const settings_t *settings, const channel_t *vfo)
+{
+    (void) settings;
+    (void) vfo;
+
+    return -ENODEV;
+}
+
+#else
 
 /*
  * Data structures defining the memory layout used for saving and restore
@@ -230,3 +261,5 @@ int nvm_writeSettingsAndVfo(const settings_t *settings, const channel_t *vfo)
 
     return ret;
 }
+
+#endif // CONFIG_SETTINGS_FILE

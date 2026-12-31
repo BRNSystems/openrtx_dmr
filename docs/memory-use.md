@@ -14,7 +14,7 @@ What is left for new features. Image sizes are of `mduv3x0p` at 85b37035,
 
 | Memory | Used | Size | Free | Remark |
 |---|---|---|---|---|
-| Flash | 709440 B | 848 KB | 158912 B (155 KB) | was 434060 B in the first baseline |
+| Flash | 798856 B | 976 KB | 200568 B (195 KB) | 2026-12-31; the settings sector (128 KB) is program space now |
 | Fast RAM (`smallram`, CCM) | 62784 B | 64 KB | **2752 B** | static variables and thread stacks; DMA cannot use it |
 | Main RAM (`largeram`) | 41216 B | 128 KB | 89856 B | 40 KB of it is the screen; the rest is the heap |
 | Heap, FM mode | - | 89600 B | 70408 B | |
