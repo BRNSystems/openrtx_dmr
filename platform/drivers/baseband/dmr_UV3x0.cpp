@@ -22,7 +22,7 @@
  * talker alias or data.
  *
  * Threading: the three HR_C6000 interrupt lines (PC0 timeslot, PC1 system,
- * PC2 RF transmit) are handled by EXTI0-2. The handlers do not touch the SPI,
+ * PC2 RF transmit, where connected) are handled by EXTI0-2. The handlers do not touch the SPI,
  * which is shared under a mutex: they gate the power amplifier and queue an
  * event for the driver thread, which runs the slot state machine.
  */
@@ -35,6 +35,7 @@
 #include "drivers/baseband/HR_C6000.h"
 #include "drivers/baseband/AT1846S.h"
 #include "core/threads.h"
+#include "core/trace.h"
 #include "core/ambe.h"
 #include "hwconfig.h"
 #include <kernel/scheduler/scheduler.h>
@@ -74,7 +75,6 @@
 #define CC_HOLD_MS 1000        ///< Any colour code: hold after a call.
 #define SEEN_CC_MS 3000        ///< A colour code heard stays shown this long.
 #define INTERRUPT_TIMEOUT_MS 200
-#define RF_TX_LEAD_MS 25       ///< AT1846S back to TX, from the slot start.
 #define LATE_ENTRY_SKIP 2      ///< Voice superframes skipped at late entry.
 #define VSPI_SPEED 5250000
 #define CPU_CYCLES_PER_MS 168000 ///< STM32F405 at 168 MHz.
@@ -251,6 +251,27 @@ static volatile bool paOn;
 static volatile uint32_t paOnCycles;
 
 /*
+ * Some radios do not connect the RF transmit interrupt: on an MD-UV390 Plus
+ * 10W PC2 follows the MCU's pull resistors (measured), and no burst was ever
+ * keyed. There the driver thread keys the PA by the time since the timeslot
+ * interrupt. The first symbol leaves about 1 ms before the interrupt of its
+ * slot, the last about 27.5 ms after it, and the PA takes about 2.5 ms to
+ * rise (measured with an SDR at 433.5 MHz, 1 mW).
+ */
+#define SLOT_PA_ON_CYCLES (26 * CPU_CYCLES_PER_MS)  ///< In the slot before.
+#define SLOT_PA_OFF_CYCLES (28 * CPU_CYCLES_PER_MS) ///< In the burst's slot.
+static bool txIntWired;
+static volatile bool keyNextSlot;    ///< The next slot carries a burst.
+static volatile uint32_t slotCycles; ///< Last timeslot interrupt.
+
+/*
+ * What a transmission did, for the trace: bursts scheduled but not keyed are
+ * a transmission without a signal.
+ */
+static uint16_t txScheduled;
+static volatile uint16_t txKeyed;
+
+/*
  * Between bursts the AT1846S goes back to RX. It is switched by the driver
  * thread only while the PA is armed: the rtx thread arms it after
  * radio_enableTx() and disarms it, under rfMutex, before radio_enableRx(), so
@@ -259,8 +280,6 @@ static volatile uint32_t paOnCycles;
 static pthread_mutex_t rfMutex = PTHREAD_MUTEX_INITIALIZER;
 static bool rfTx;        ///< AT1846S in TX, under rfMutex.
 static bool txBurstNext; ///< A burst goes out in the next slot.
-static bool rfTxPending; ///< Switch the AT1846S to TX at rfTxAt.
-static uint32_t rfTxAt;
 
 /*
  * Debug counters, written by the driver thread only and printed once per
@@ -418,6 +437,22 @@ static inline void irqPush(const uint8_t event)
         miosix::Scheduler::IRQfindNextThread();
 }
 
+/*
+ * A burst starts: PA on, if armed. The driver thread is woken to put the
+ * AT1846S in TX, in case the early switch in tick() has not happened yet.
+ * Interrupt context, or interrupts disabled.
+ */
+static inline void burstKey()
+{
+    if (paArmed == false)
+        return;
+
+    paOnCycles = DWT->CYCCNT;
+    paKey(true);
+    txKeyed = txKeyed + 1;
+    irqPush(IRQ_TX);
+}
+
 void __attribute__((used)) dmrTsIrq()
 {
     EXTI->PR = EXTI_PR_PR0;
@@ -425,6 +460,13 @@ void __attribute__((used)) dmrTsIrq()
     if (paOn && ((DWT->CYCCNT - paOnCycles) > PA_MIN_ON_CYCLES))
         paKey(false);
 
+    // The driver thread was late
+    if (keyNextSlot) {
+        keyNextSlot = false;
+        burstKey();
+    }
+
+    slotCycles = DWT->CYCCNT;
     irqPush(IRQ_TS);
 }
 
@@ -435,19 +477,14 @@ void __attribute__((used)) dmrSysIrq()
 }
 
 /*
- * RF transmit interrupt: the HR_C6000 is about to send a burst. The driver
- * thread is woken to put the AT1846S in TX, in case the early switch in
- * tick() has not happened yet.
+ * RF transmit interrupt: the HR_C6000 is about to send a burst.
  */
 void __attribute__((used)) dmrTxIrq()
 {
     EXTI->PR = EXTI_PR_PR2;
 
-    if (paArmed) {
-        paOnCycles = DWT->CYCCNT;
-        paKey(true);
-        irqPush(IRQ_TX);
-    }
+    if (txIntWired)
+        burstKey();
 }
 
 /*
@@ -665,6 +702,8 @@ static void clearReceivedIds()
 static void transmitNextSlot()
 {
     writeCfg(0x41, NEXT_TRANSMIT);
+    keyNextSlot = !txIntWired;
+    txScheduled++;
     txBurstNext = true;
 }
 
@@ -838,6 +877,28 @@ static void startEncoder()
  * Repeater: our timeslot is free, transmit in it.
  */
 /*
+ * The carrier settles for this many slots before the first burst: 30 ms after
+ * the switch to TX it still slid by 250 Hz, and the first burst of a data
+ * packet, its header, had bit errors. Even, to stay in our timeslot.
+ */
+#define TX_SETTLE_SLOTS 2
+static uint8_t settleSlots;
+
+/*
+ * Common start of a transmission and of a repeater wake-up.
+ */
+static void prepareTx()
+{
+    if (chipColorCode != cfg.colorCode)
+        setChipColorCode(cfg.colorCode);
+
+    keyNextSlot = false;
+    settleSlots = TX_SETTLE_SLOTS;
+    txScheduled = 0;
+    txKeyed = 0;
+}
+
+/*
  * First state of a transmission, once the channel is ours.
  */
 static enum SlotState firstTxState()
@@ -847,9 +908,7 @@ static enum SlotState firstTxState()
 
 static void transitionToTx()
 {
-    if (chipColorCode != cfg.colorCode)
-        setChipColorCode(cfg.colorCode);
-
+    prepareTx();
     if (dataTxPending == false)
         startEncoder();
     slotState = firstTxState();
@@ -864,9 +923,7 @@ static void transitionToTx()
  */
 static void startTxSequence(const enum SlotState first)
 {
-    if (chipColorCode != cfg.colorCode)
-        setChipColorCode(cfg.colorCode);
-
+    prepareTx();
     writeCfg(0x40, 0xE3); // TX and RX enabled, active timing
     if (dataTxPending == false)
         startEncoder();
@@ -1360,6 +1417,12 @@ static void handleTimeslot()
     uint8_t reg52 = readCfg(0x52);
     updateTimecode((reg52 & 0x04) >> 2);
 
+    if ((slotState >= TX_START_1) && (settleSlots > 0)) {
+        settleSlots--;
+        writeCfg(0x41, NEXT_NOTHING);
+        return;
+    }
+
     switch (slotState) {
         case RX_1:
             slotRx1();
@@ -1470,8 +1533,8 @@ static void handleTimeslot()
 }
 
 /*
- * A burst is going out. Normally the AT1846S is already in TX, switched
- * RF_TX_LEAD_MS into the idle slot; if that has not happened, switch it now.
+ * A burst is going out. Normally the AT1846S is already in TX; if not, it is
+ * switched now.
  */
 static void burstStarted()
 {
@@ -1479,14 +1542,14 @@ static void burstStarted()
         return;
 
     STAT_INC(txRfLate);
-    rfTxPending = false;
     rfSwitch(true);
 }
 
 /*
  * RF switching between bursts, after a timeslot interrupt. A burst was just
- * scheduled for the next slot, so the slot now starting is idle: the AT1846S
- * listens until shortly before the burst.
+ * scheduled for the next slot, so the slot now starting is idle. The AT1846S
+ * stays in TX, the PA off: back from RX its carrier slid by 1.2 kHz during
+ * the burst (measured with an SDR), too much for a receiver.
  */
 static void afterTimeslot()
 {
@@ -1494,11 +1557,7 @@ static void afterTimeslot()
         return;
 
     txBurstNext = false;
-    if (paOn == false)
-        rfSwitch(false);
-
-    rfTxAt = getTick() + RF_TX_LEAD_MS;
-    rfTxPending = true;
+    rfSwitch(true);
 }
 
 /*
@@ -1550,8 +1609,10 @@ static void txTick(const uint32_t now)
                || (slotState == TX_END_3_RMO);
     bool txIdle = txDone && (wakeState == WAKE_NONE)
                && (radioState == DMR_RADIO_RX);
-    if (txActive && (txEnabled == false) && txIdle)
+    if (txActive && (txEnabled == false) && txIdle) {
         txActive = false;
+        trace_event("dmr tx %u bursts, %u keyed", txScheduled, txKeyed);
+    }
 
     /*
      * Stop the vocoder encode, back to the 0x22 value of the chip init: RX
@@ -1581,24 +1642,45 @@ static void ccHoldTick(const uint32_t now)
 }
 
 /*
+ * End a burst no timeslot interrupt ended, see PA_MAX_ON_CYCLES.
+ */
+static void paTimeout()
+{
+    miosix::FastInterruptDisableLock dLock;
+    if (paOn && ((DWT->CYCCNT - paOnCycles) > PA_MAX_ON_CYCLES))
+        paKey(false);
+}
+
+/*
+ * Without the RF transmit interrupt: PA on shortly before the slot of a
+ * burst, off after its last symbol.
+ */
+static void paBySlotTime()
+{
+    miosix::FastInterruptDisableLock dLock;
+    const uint32_t now = DWT->CYCCNT;
+    const uint32_t inSlot = now - slotCycles;
+
+    if (keyNextSlot && (inSlot >= SLOT_PA_ON_CYCLES)) {
+        keyNextSlot = false;
+        burstKey();
+    } else if (paOn && (inSlot >= SLOT_PA_OFF_CYCLES)
+               && ((now - paOnCycles) > PA_MIN_ON_CYCLES)) {
+        paKey(false);
+    }
+}
+
+/*
  * Periodic work, every millisecond.
  */
 static void tick()
 {
     uint32_t now = getTick();
 
-    // End a burst no timeslot interrupt ended, see PA_MAX_ON_CYCLES
-    {
-        miosix::FastInterruptDisableLock dLock;
-        if (paOn && ((DWT->CYCCNT - paOnCycles) > PA_MAX_ON_CYCLES))
-            paKey(false);
-    }
-
-    // AT1846S back to TX shortly before a scheduled burst
-    if (rfTxPending && ((int32_t)(now - rfTxAt) >= 0)) {
-        rfTxPending = false;
-        rfSwitch(true);
-    }
+    if (txIntWired)
+        paTimeout();
+    else
+        paBySlotTime();
 
     // Not mid-transmission: the link control being sent stays as it is
     if (cfgPending && (slotState < TX_START_1))
@@ -1793,14 +1875,27 @@ static void initChip()
     writeCfg(0x06, (readCfg(0x06) & 0x02) | 0x21);
     C6000.writeRegs(C6000_SpiOpModes::AUX, 0x04, MS_SYNC, sizeof(MS_SYNC));
     writeCfg(0x81, 0x19); // Interrupt mask
+    writeCfg(0x85, 0x00); // Send start sub-interrupts disabled
     writeCfg(0x87, 0x00); // Send end sub-interrupts disabled
     writeCfg(0x83, 0xFF); // Clear all interrupt flags
     applyConfig(true);
     initDigitalRx();
 }
 
+/*
+ * The HR_C6000 drives the RF transmit interrupt line high between bursts, so
+ * a line that is low with a pull-down is not connected.
+ */
+static bool probeTxInt()
+{
+    gpio_setMode(DMR_TX_INT, INPUT_PULL_DOWN);
+    sleepFor(0, 2);
+    return gpio_readPin(DMR_TX_INT) != 0;
+}
+
 static void initInterrupts()
 {
+    txIntWired = probeTxInt();
     gpio_setMode(DMR_TS_INT, INPUT);
     gpio_setMode(DMR_SYS_INT, INPUT);
     gpio_setMode(DMR_TX_INT, INPUT);
@@ -1844,6 +1939,7 @@ static void resetState()
     clearReceivedIds();
     irqWr = 0;
     irqRd = 0;
+    keyNextSlot = false;
     paArmed = false;
     paOn = false;
     txEnabled = false;
