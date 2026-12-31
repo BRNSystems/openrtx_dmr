@@ -32,7 +32,7 @@ static bool __attribute__((noinline)) rtxInhibited(void)
 {
     const rtxStatus_t status = rtx_getCurrentStatus();
 
-    return rtx_txDisabled(&status);
+    return rtx_ownTxDisabled(&status, false);
 }
 
 /*
@@ -40,7 +40,7 @@ static bool __attribute__((noinline)) rtxInhibited(void)
  */
 static bool inhibited(void)
 {
-    return state.channel.rx_only || state.txDisable || state.uiTxDisable
+    return state.channel.rx_only || state.txDisable || state_uiBlocksOwn()
         || state_listenOnly() || rtxInhibited();
 }
 
