@@ -20,9 +20,10 @@
  * With the codeplug in files (drivers/CPS/cps_io_fs.h) the UI thread reads
  * and writes channels through littlefs: its deepest path, a channel write
  * that compacts a directory, is 2808 B of Cortex-M4 frames (see
- * docs/progress/m11-littlefs.md), against 1312 B without.
+ * docs/progress/m11-littlefs.md), against 1312 B without. With the screens
+ * added since, scripts/stack_depth.py finds 3916 B.
  */
-#define UI_THREAD_STKSIZE     4096
+#define UI_THREAD_STKSIZE     4608
 #endif
 #define RTX_THREAD_STKSIZE    2048
 #define CODEC2_THREAD_STKSIZE 16384
