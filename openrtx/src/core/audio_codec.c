@@ -7,6 +7,7 @@
 #include "core/audio_stream.h"
 #include "core/memory_profiling.h"
 #include "core/audio_codec.h"
+#include "core/codec2_state.h"
 #include "core/trace.h"
 #include "interfaces/delays.h"
 #include <pthread.h>
@@ -241,7 +242,7 @@ static void *encodeFunc(void *arg)
 
     dsp_resetState(dcBlock);
     dsp_resetState(decimator);
-    codec2 = codec2_create(CODEC2_MODE_3200);
+    codec2 = codec2State_create();
     if (codec2 == NULL) {
         trace_event("c2 enc: no memory");
         audioStream_terminate(iStream);
@@ -355,8 +356,9 @@ static void *decodeFunc(void *arg)
         return NULL;
     }
 
-    codec2 = codec2_create(CODEC2_MODE_3200);
+    codec2 = codec2State_create();
     if (codec2 == NULL) {
+        trace_event("c2 dec: no memory");
         audioStream_terminate(oStream);
         pthread_detach(pthread_self());
         running = false;
@@ -440,7 +442,7 @@ static void *pipeFunc(void *arg)
     memprof_registerThread("c2 pipe");
 
     // Without memory for it the user gets no frame, and gives up in time
-    struct CODEC2 *codec2 = codec2_create(CODEC2_MODE_3200);
+    struct CODEC2 *codec2 = codec2State_create();
     if (codec2 != NULL) {
         codecPipe_run(codecPipe, convertFrame, codec2, &reqStop);
         codec2_destroy(codec2);
