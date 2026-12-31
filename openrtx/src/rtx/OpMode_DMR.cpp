@@ -778,7 +778,7 @@ void OpMode_DMR::confirmedState(rtxStatus_t *const status)
 
     if (dmrData_takeAnswer(&data->rx, &rsp)
         && (rsp.src == status->dmrOwnId)) {
-        trace_event("dmr answer kind %x, ack %u, tx off %u%u%u", rsp.kind,
+        trace_event("dmr ack %x on%u off%u%u%u", rsp.kind,
                     status->dmrDataAck, status->txDisable,
                     status->uiTxDisable, status->txRepliesOnly);
         if (status->dmrDataAck == 0)
