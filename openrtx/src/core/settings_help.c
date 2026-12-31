@@ -890,6 +890,21 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                  "one, which transmits. With USB Network on "
                                  "the PC answers instead. Off by default.",
                                  OFF_ON),
+    [SETTING_DMR_REPLY] = H(DX "Reply time",
+                            "For this long after a call PTT answers it: the "
+                            "caller of a private call, else the talkgroup. "
+                            "After that it calls the channel's contact.",
+                            "Off|3 s|5 s|10 s|20 s"),
+    [SETTING_DMR_ADMIT] = H(DX "Busy channel",
+                            "When PTT is refused: never, during a call on "
+                            "the timeslot, or while any DMR signal is "
+                            "received. An emergency is never refused.",
+                            "Always send|Not in calls|Not on signal"),
+    [SETTING_DMR_TONES] = H(DX "Call tones",
+                            "Tones at the end of a call and when PTT is "
+                            "refused; All adds one when the transmission "
+                            "starts.",
+                            "Off|End, refused|All"),
     [SETTING_USB_NET_TX] = H(DX "USB net TX",
                              "What USB Network sends from the PC to other "
                              "radios, in a DMR or M17 channel: nothing, "

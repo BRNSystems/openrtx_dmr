@@ -102,7 +102,7 @@ static void beginTx(struct overLog *ol, const rtxStatus_t *status,
 #ifdef CONFIG_DMR
     if (rtx_isDmrMode(status->opMode)) {
         setPartyId(ol->rec.src, status->dmrOwnId);
-        setPartyId(ol->rec.dst, status->dmrDstId);
+        setPartyId(ol->rec.dst, status->dmrCallId);
     }
 #endif
 }

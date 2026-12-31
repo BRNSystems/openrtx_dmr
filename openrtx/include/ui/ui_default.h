@@ -1067,6 +1067,47 @@ void _ui_drawPing(void);
 void _ui_drawHeard(void);
 #endif
 
+#ifdef CONFIG_DMR
+/**
+ * Whom the DMR modes call (docs/specs/dmr-calls.md): a screen of the Tools
+ * menu to type an ID, and Enter in the contact list.
+ */
+
+/**
+ * Open the screen, with the target in use.
+ */
+void _ui_dmrCallEnter(void);
+
+/**
+ * A key on the screen.
+ *
+ * @param msg: the key.
+ * @param sync_rtx: set when the target changed.
+ * @return false when the screen is to be left.
+ */
+bool _ui_dmrCallKey(const kbd_msg_t msg, bool *sync_rtx);
+
+/**
+ * Draw the screen on a cleared one.
+ */
+void _ui_drawDmrCall(void);
+
+/**
+ * Call a contact from now on, on the DMR channel in use.
+ *
+ * @param pos: its position in the codeplug.
+ * @return true if the target was set.
+ */
+bool _ui_dmrCallContact(const uint16_t pos);
+
+/**
+ * @param kind: enum dmrTargetKind.
+ * @return what the main screen puts before the target, empty for the
+ * channel's contact.
+ */
+const char *_ui_dmrTargetMark(const uint8_t kind);
+#endif
+
 #ifdef CONFIG_TOOLS
 /**
  * Draw one row of a tool: left text, and right text kept whole.
@@ -1175,7 +1216,7 @@ bool _ui_toolsOpen(void);
  *
  * @return false when the screen is to be left.
  */
-bool _ui_toolsKey(const kbd_msg_t msg);
+bool _ui_toolsKey(const kbd_msg_t msg, bool *sync_rtx);
 
 /**
  * Draw the Tools screen.

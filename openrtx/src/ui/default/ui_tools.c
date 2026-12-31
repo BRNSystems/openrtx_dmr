@@ -58,6 +58,9 @@ static const char *const menuNames[] = { "Calculator", "Ciphers",
 #ifdef CONFIG_NET_TOOLS
                                          "Ping", "Packets heard",
 #endif
+#ifdef CONFIG_DMR
+                                         "DMR call",
+#endif
 };
 
 enum toolsMenu {
@@ -66,8 +69,13 @@ enum toolsMenu {
     MENU_RF,
     MENU_UNITS,
     MENU_DIAG,
+#ifdef CONFIG_NET_TOOLS
     MENU_PING,
     MENU_HEARD,
+#endif
+#ifdef CONFIG_DMR
+    MENU_DMR_CALL,
+#endif
 };
 
 enum toolsView {
@@ -79,6 +87,7 @@ enum toolsView {
     VIEW_DIAG,
     VIEW_PING,
     VIEW_HEARD,
+    VIEW_DMR_CALL,
 };
 
 enum cipherRow { ROW_KIND = 0, ROW_KEY, ROW_TEXT, CIPHER_ROWS };
@@ -277,6 +286,12 @@ static bool menuKey(const kbd_msg_t msg)
         case MENU_HEARD:
             if (_ui_netToolsEnter() == 0)
                 tl->view = (tl->menu == MENU_PING) ? VIEW_PING : VIEW_HEARD;
+            break;
+#endif
+#ifdef CONFIG_DMR
+        case MENU_DMR_CALL:
+            _ui_dmrCallEnter();
+            tl->view = VIEW_DMR_CALL;
             break;
 #endif
         default:
@@ -582,8 +597,9 @@ static void formKey(const kbd_msg_t msg)
     }
 }
 
-bool _ui_toolsKey(const kbd_msg_t msg)
+bool _ui_toolsKey(const kbd_msg_t msg, bool *sync_rtx)
 {
+    (void)sync_rtx;
     if (msg.keys == 0)
         return true;
 
@@ -612,6 +628,12 @@ bool _ui_toolsKey(const kbd_msg_t msg)
                 break;
             _ui_netToolsExit();
             tl->view = VIEW_MENU;
+            break;
+#endif
+#ifdef CONFIG_DMR
+        case VIEW_DMR_CALL:
+            if (!_ui_dmrCallKey(msg, sync_rtx))
+                tl->view = VIEW_MENU;
             break;
 #endif
         default:
@@ -880,6 +902,11 @@ void _ui_drawTools(void)
             break;
         case VIEW_HEARD:
             _ui_drawHeard();
+            break;
+#endif
+#ifdef CONFIG_DMR
+        case VIEW_DMR_CALL:
+            _ui_drawDmrCall();
             break;
 #endif
         default:

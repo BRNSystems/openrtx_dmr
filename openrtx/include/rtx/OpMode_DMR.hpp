@@ -16,6 +16,7 @@
 #include "core/vocoder.h"
 #include "protocols/data/dmr_data.h"
 #include "OpMode.hpp"
+#include "core/dmr_call.h"
 
 struct dmrDataBuffers;
 
@@ -114,6 +115,19 @@ private:
      * frames to the link layer.
      */
     void txState(rtxStatus_t *const status);
+
+    /**
+     * Whether PTT may start a call now. A refused one stays refused until
+     * PTT is released.
+     */
+    bool txAdmitted(const rtxStatus_t *const status);
+
+    /**
+     * Choose and publish whom PTT calls: the call heard last while it can be
+     * answered, else the target of the configuration. Stays as it is during a
+     * transmission, whatever configuration comes.
+     */
+    void chooseTarget(rtxStatus_t *const status);
 
     /**
      * Close the speaker path and stop the decoder.
@@ -220,6 +234,11 @@ private:
     struct dmrDataBuffers *data;       ///< Data state, while enabled.
     const struct vocoder_ops *vocoder; ///< Vocoder of this mode.
     const uint8_t fid;                 ///< Feature set ID sent in calls.
+    struct dmrReply reply;             ///< The call heard last.
+    struct dmrCallTarget target;       ///< Whom PTT calls.
+    uint8_t targetKind;                ///< enum dmrTargetKind.
+    uint32_t replyFrequency;           ///< Receive frequency it was heard on.
+    uint8_t replySlot;                 ///< Timeslot it was heard on.
     uint32_t callSeq;                  ///< Last received call, see dmrCallInfo.
     pathId rxAudioPath;                ///< Speaker path, while receiving.
     pathId txAudioPath;                ///< Microphone path, while transmitting.
@@ -230,6 +249,8 @@ private:
     bool txFromFile;                   ///< TX sends a recording, no mic.
     bool callActive;                   ///< Voice call being received.
     bool rxSynced;                     ///< Locked on a DMR signal.
+    bool txRefused;                    ///< This press of PTT was refused.
+    bool txTargetSet;                  ///< The link layer has a reply target.
     uint16_t encoderStarts;            ///< Encoder starts in this TX.
 };
 

@@ -58,6 +58,7 @@
 #include "interfaces/platform.h"
 #include "interfaces/display.h"
 #include "interfaces/cps_io.h"
+#include "core/dmr_call.h"
 #include "core/cps_edit.h"
 #include "interfaces/nvmem.h"
 #include "interfaces/delays.h"
@@ -4290,6 +4291,28 @@ static void _ui_totAlertUpdate(void)
 }
 #endif
 
+#ifdef CONFIG_DMR
+/*
+ * Play the tone the DMR mode asks for (setting dmr_tones).
+ */
+static void _ui_dmrToneUpdate(void)
+{
+    static const struct {
+        uint16_t hz;
+        uint16_t ticks; ///< vp_tick() calls, 25 ms each.
+    } tones[] = {
+        [DMR_CALL_TONE_NONE] = { 0, 0 },
+        [DMR_CALL_TONE_PERMIT] = { 1200, 4 },
+        [DMR_CALL_TONE_DENIED] = { 330, 14 },
+        [DMR_CALL_TONE_END] = { 700, 3 },
+    };
+    const uint8_t tone = dmrCall_takeTone();
+
+    if (tone != DMR_CALL_TONE_NONE)
+        vp_tone(tones[tone].hz, tones[tone].ticks);
+}
+#endif
+
 void ui_updateFSM(bool *sync_rtx)
 {
     const uint8_t screen = state.ui_screen;
@@ -4300,6 +4323,9 @@ void ui_updateFSM(bool *sync_rtx)
 #endif
 #ifdef CONFIG_TX_STATUS
     _ui_totAlertUpdate();
+#endif
+#ifdef CONFIG_DMR
+    _ui_dmrToneUpdate();
 #endif
 #ifdef CONFIG_SMS_HISTORY
 #ifdef CONFIG_PIN_LOCK
@@ -5412,6 +5438,14 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         // Switch to MEM screen
                         state.ui_screen = MAIN_MEM;
                     }
+#ifdef CONFIG_DMR
+                    else if((state.ui_screen == MENU_CONTACTS) &&
+                            _ui_dmrCallContact(ui_state.menu_selected))
+                    {
+                        *sync_rtx = true;
+                        state.ui_screen = ui_state.last_main_state;
+                    }
+#endif
                 }
                 else if(msg.keys & KEY_ESC)
                     _ui_menuBack(MENU_TOP);
@@ -5791,12 +5825,21 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #endif
 #ifdef CONFIG_TOOLS
             case TOOLS:
-                if(!_ui_toolsKey(msg))
+            {
+                bool targetSet = false;
+                if(!_ui_toolsKey(msg, &targetSet))
                 {
                     _ui_toolsExit();
                     _ui_menuBack(MENU_TOP);
                 }
+                else if(targetSet)
+                {
+                    // A target for DMR calls was set: PTT is next
+                    *sync_rtx = true;
+                    state.ui_screen = ui_state.last_main_state;
+                }
                 break;
+            }
 #endif
 #ifdef CONFIG_VOICE_RECORDER
             case RECORDER:

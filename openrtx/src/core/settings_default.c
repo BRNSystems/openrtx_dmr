@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "core/dmr_call.h"
 #include "core/usb_sound.h"
 #include "core/settings.h"
 #include "hwconfig.h"
@@ -211,6 +212,9 @@ const settings_t default_settings =
     .usbNetTx = 0,                      // USB Network only receives
     .dmrDataAck = 0,                    // Confirmed data is not answered
     .dmrPingReply = 0,                  // Pings are not answered
+    .dmrReply = DMR_REPLY_OFF,          // PTT calls the channel's contact
+    .dmrAdmit = DMR_ADMIT_ALWAYS,       // PTT works on a busy channel
+    .dmrTones = DMR_TONES_OFF,          // No tones around DMR calls
     .dmrCallAlertAck = 0,               // A call alert is not acknowledged
     .dmrEmergency = DMR_EMERGENCY_OFF,  // The emergency key action does nothing
     .dmrCcFinder = 0,                   // No colour code finder
