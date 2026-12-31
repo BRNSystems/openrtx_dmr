@@ -16,7 +16,7 @@
 #include <strings.h>
 
 #define TMP_PATH MSG_CONTACTS_FILE ".tmp"
-#define HEADER "name,mode,address"
+#define HEADER "name,mode,address,key"
 #define OLD_CW_DEFAULT "TEST" ///< cw_text of the defaults, never typed.
 
 /**
@@ -26,6 +26,8 @@ enum column {
     COL_NAME = 0,
     COL_MODE,
     COL_ADDRESS,
+    COL_NEEDED,
+    COL_KEY = COL_NEEDED, ///< Most lines are without it.
     COL_COUNT,
 };
 
@@ -99,6 +101,19 @@ static bool addressValid(const uint8_t transport, const char *address)
     return true;
 }
 
+bool msgContacts_keyValid(const char *name)
+{
+    size_t len = 0;
+
+    for (; name[len] != '\0'; len++) {
+        const unsigned char c = (unsigned char)name[len];
+        if (!isalnum(c) && (c != '-') && (c != '_'))
+            return false;
+    }
+
+    return (len > 0U) && (len < MSG_KEY_SIZE);
+}
+
 int msgContacts_parseLine(char *line, struct msgContact *contact)
 {
     char *field[COL_COUNT];
@@ -109,7 +124,7 @@ int msgContacts_parseLine(char *line, struct msgContact *contact)
         return 1;
 
     const int count = csv_split(line, field, ARRAY_SIZE(field));
-    if (count < (int)COL_COUNT)
+    if (count < (int)COL_NEEDED)
         return -EINVAL;
     if (strcmp(field[COL_NAME], "name") == 0)
         return 1;
@@ -133,6 +148,12 @@ int msgContacts_parseLine(char *line, struct msgContact *contact)
             *c = (char)toupper((unsigned char)*c);
     }
 
+    // With a key that cannot be: nothing may go to it in clear
+    if ((count > (int)COL_KEY) && (field[COL_KEY][0] != '\0'))
+        strcpy(contact->key, msgContacts_keyValid(field[COL_KEY]) ?
+                                 field[COL_KEY] :
+                                 MSG_KEY_INVALID);
+
     return 0;
 }
 
@@ -145,6 +166,8 @@ void msgContacts_formatLine(const struct msgContact *contact, char *line,
     csv_append(line, size, contact->name);
     csv_append(line, size, (mode != NULL) ? mode : "");
     csv_append(line, size, contact->address);
+    if (contact->key[0] != '\0')
+        csv_append(line, size, contact->key);
 }
 
 static void onLine(void *ctx, char *line, uint16_t lineNo)

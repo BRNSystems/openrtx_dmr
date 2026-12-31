@@ -23,12 +23,13 @@ extern "C" {
  * The messenger's contacts and quick texts, files the user can also edit on
  * the PC:
  *
- *   /msg/contacts.csv   name,mode,address
+ *   /msg/contacts.csv   name,mode,address,key
  *                       e.g. Peter,m17,OM1ABC   or   Pager,pocsag,1234
  *   /msg/quick.txt      one message a line, '#' starts a comment
  *
  * The mode is one of the names msgContacts_modeName() gives; the address is
  * a callsign for APRS and M17, a number (DMR ID, RIC, station ID) otherwise.
+ * The key, which most have not, is the name of one of core/msg_crypt.h.
  */
 
 #define MSG_DIR "/msg"                        ///< Directory of the files.
@@ -38,6 +39,8 @@ extern "C" {
 #define MSG_QUICK_MAX 16U                     ///< Quick texts read, at most.
 #define MSG_NAME_SIZE 17U    ///< Bytes of a name, the NUL included.
 #define MSG_ADDRESS_SIZE 10U ///< Bytes of an address, the NUL included.
+#define MSG_KEY_SIZE 9U      ///< Bytes of the name of a key, with the NUL.
+#define MSG_KEY_INVALID "?"  ///< Stands for a name that no key can have.
 #define MSG_LINE_SIZE 72U    ///< Longest line of the files, with the NUL.
 
 /**
@@ -46,6 +49,7 @@ extern "C" {
 struct msgContact {
     char name[MSG_NAME_SIZE];       ///< Shown instead of the address.
     char address[MSG_ADDRESS_SIZE]; ///< Callsign or number.
+    char key[MSG_KEY_SIZE];         ///< Texts are encrypted with it; "": not.
     uint8_t transport;              ///< enum sms_transport.
 };
 
@@ -81,6 +85,14 @@ const char *msgContacts_modeName(uint8_t transport);
  * @return true for APRS and M17.
  */
 bool msgContacts_callsignAddress(uint8_t transport);
+
+/**
+ * Whether a key can have a name: letters, digits, '-' and '_'.
+ *
+ * @param name: the name.
+ * @return true if so.
+ */
+bool msgContacts_keyValid(const char *name);
 
 /**
  * Read a line of the contacts file.
