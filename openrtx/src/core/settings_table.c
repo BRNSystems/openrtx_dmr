@@ -409,6 +409,14 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_SCRIPT_TX_SHARE] = NUM("script_tx_share", 0, SCRIPT_TX_SHARES - 1),
     [SETTING_SCRIPT_TX_LOW] = UNUM("script_tx_low_hz", UINT32_MAX),
     [SETTING_SCRIPT_TX_HIGH] = UNUM("script_tx_high_hz", UINT32_MAX),
+    [SETTING_NET_SERVICES] = NUM("net_services", 0, NET_SERVICES_NUM - 1),
+    [SETTING_NET_CHANGE] = FLAG("net_change"),
+    [SETTING_NET_POSITION] = FLAG("net_position"),
+    [SETTING_NET_PASSWORD] = { .name = "net_password",
+                               .min = SETTINGS_NET_PASSWORD_MIN,
+                               .max = FIELD_SIZE(netPassword),
+                               .type = SETTING_STRING,
+                               .flags = SETTING_SECRET },
 };
 // clang-format on
 
@@ -862,6 +870,12 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->scriptTxLow;
         case SETTING_SCRIPT_TX_HIGH:
             return s->scriptTxHigh;
+        case SETTING_NET_SERVICES:
+            return s->netServices;
+        case SETTING_NET_CHANGE:
+            return s->netChange;
+        case SETTING_NET_POSITION:
+            return s->netPosition;
         case SETTING_M17_SPEED:
             return s->m17Speed;
         case SETTING_M17_PREAMBLE:
@@ -1450,6 +1464,15 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         case SETTING_SCRIPT_TX_HIGH:
             s->scriptTxHigh = v;
             break;
+        case SETTING_NET_SERVICES:
+            s->netServices = v;
+            break;
+        case SETTING_NET_CHANGE:
+            s->netChange = v;
+            break;
+        case SETTING_NET_POSITION:
+            s->netPosition = v;
+            break;
         case SETTING_M17_SPEED:
             s->m17Speed = v;
             break;
@@ -1591,6 +1614,8 @@ static const uint8_t *fieldData(const settings_t *s, const uint16_t id)
             return (const uint8_t *)s->mdcId;
         case SETTING_PIN:
             return (const uint8_t *)s->pin;
+        case SETTING_NET_PASSWORD:
+            return (const uint8_t *)s->netPassword;
         default:
             return (const uint8_t *)&s->dualVfoB;
     }
@@ -1727,6 +1752,7 @@ static const struct {
     { "sstv_", SECTION_SSTV },     { "scope_", SECTION_SCOPE },
     { "fox_", SECTION_FOX },       { "log_", SECTION_LOG },
     { "event_log", SECTION_LOG },  { "csv_", SECTION_STORAGE },
+    { "net_", SECTION_STORAGE },
     { "usb_", SECTION_STORAGE },   { "rec_", SECTION_RECORDER },  { "audio_", SECTION_RECORDER },
     { "key_", SECTION_UI },        { "theme", SECTION_UI },
     { "roger_", SECTION_FM },      { "selcall_", SECTION_FM },

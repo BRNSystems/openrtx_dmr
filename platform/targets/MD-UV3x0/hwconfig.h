@@ -272,6 +272,9 @@ extern const struct Adc adc1;
  */
 #define CONFIG_USB_NET
 
+/* Web pages and small services on it, docs/specs/net-services.md */
+#define CONFIG_NET_SERVICES
+
 /* Event log of the overs on the file system, core/eventlog.h */
 #define CONFIG_EVENT_LOG
 

@@ -58,6 +58,7 @@
 #define SF "Settings > Scope & Fox > "
 #define AC "Settings > Accessibility > "
 #define SE "Settings > Selcall > "
+#define NW "USB Network > "
 #define SR "Tools > Scripts > Settings > "
 #define KEY_ACTION_NAMES                                             \
     "Default|None|Scan|A/B|Dual watch|Scope|Recorder|TX power|Mode|" \
@@ -1083,6 +1084,27 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                  "Highest frequency scripts may transmit on, "
                                  "Hz.",
                                  NULL),
+    // USB Network
+    [SETTING_NET_SERVICES] = H(NW "Services",
+                               "What the radio itself answers on USB Network: "
+                               "nothing, the page of the radio, or also the "
+                               "test services. Never over the air.",
+                               "Off|Page|Page, test"),
+    [SETTING_NET_CHANGE] = H(NW "Page may change",
+                             "Let the page of the radio change the frequency, "
+                             "the mode and some settings, and keep messages. "
+                             "It needs the password and never transmits.",
+                             OFF_ON),
+    [SETTING_NET_POSITION] = H(NW "Show position",
+                               "Show the GPS position on the page of the "
+                               "radio, which needs no password.",
+                               OFF_ON),
+    [SETTING_NET_PASSWORD] = H(NW "Password",
+                               "Password for the radio on USB Network, 6 to "
+                               "20 characters. Without one the network only "
+                               "reads the status. Kept here as text, like the "
+                               "PIN: do not use one that is used elsewhere.",
+                               NULL),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {

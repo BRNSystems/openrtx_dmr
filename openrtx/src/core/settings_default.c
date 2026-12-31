@@ -258,4 +258,10 @@ const settings_t default_settings =
     .scriptTxLow = SCRIPT_TX_LOW_DEFAULT,
     .scriptTxHigh = SCRIPT_TX_HIGH_DEFAULT,
 #endif
+#ifdef CONFIG_NET_SERVICES
+    .netServices = NET_SERVICES_OFF,    // No web page on USB Network
+    .netChange = 0,                     // It changes nothing
+    .netPosition = 0,                   // It does not show the position
+    .netPassword = "",                  // The network reads the status only
+#endif
 };

@@ -285,6 +285,10 @@ static const char *const NAMES[] = {
     "script_tx_share",
     "script_tx_low_hz",
     "script_tx_high_hz",
+    "net_services",
+    "net_change",
+    "net_position",
+    "net_password",
 };
 
 static bool isNumber(const struct settingInfo *info)
@@ -551,6 +555,15 @@ TEST_CASE("Settings table strings and bytes", "[settings]")
     REQUIRE(settings_setData(&s, SETTING_PIN, pin, 9) == -EINVAL);
     REQUIRE(settings_setData(&s, SETTING_PIN, pin, 0) == 0);
     REQUIRE(s.pin[0] == '\0');
+
+    // A network password is empty, or 6 to 20 characters
+    const uint8_t password[] = "correct horse battery";
+    REQUIRE(s.netPassword[0] == '\0');
+    REQUIRE(settings_setData(&s, SETTING_NET_PASSWORD, password, 5) == -EINVAL);
+    REQUIRE(settings_setData(&s, SETTING_NET_PASSWORD, password, 20) == 0);
+    REQUIRE(settings_setData(&s, SETTING_NET_PASSWORD, password, 21)
+            == -EINVAL);
+    REQUIRE(strcmp(s.netPassword, "correct horse batter") == 0);
 
     const uint8_t name[] = "Gate";
     REQUIRE(settings_setData(&s, SETTING_OOK2_NAME, name, 4) == 0);

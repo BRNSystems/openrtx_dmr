@@ -78,6 +78,13 @@ enum toneTailTime {
 #define SETTINGS_PIN_MAX 8
 
 /**
+ * Characters of the network password (docs/specs/net-services.md); none is
+ * no password, and then the network reads the status only.
+ */
+#define SETTINGS_NET_PASSWORD_MIN 6
+#define SETTINGS_NET_PASSWORD_MAX 20
+
+/**
  * Tuning settings: limits, and defaults that keep today's behaviour
  * (docs/specs/settings-candidates.md). The microphone gains are those of the
  * MD-UV3x0 driver.
@@ -378,6 +385,13 @@ typedef struct
             scriptTxShare  : 3;          // Share of time, enum scriptTxShare
     uint32_t scriptTxLow;                // Lowest TX frequency of scripts, Hz
     uint32_t scriptTxHigh;               // Highest
+#endif
+#ifdef CONFIG_NET_SERVICES
+    uint8_t netServices    : 2,          // enum netServices, on USB Network
+            netChange      : 1,          // The web page may change things
+            netPosition    : 1,          // ... and shows the position
+            _reservedNw1   : 4;
+    char    netPassword[SETTINGS_NET_PASSWORD_MAX + 1]; // Empty: status only
 #endif
 }
 __attribute__((packed)) settings_t;
@@ -829,6 +843,16 @@ enum scriptTxShare {
     SCRIPT_TX_25_PERCENT,    ///< 25 %.
     SCRIPT_TX_50_PERCENT,    ///< 50 %.
     SCRIPT_TX_SHARES,        ///< Number of choices, not a choice.
+};
+
+/**
+ * Services of the radio on the USB network, settings_t.netServices.
+ */
+enum netServices {
+    NET_SERVICES_OFF = 0, ///< None.
+    NET_SERVICES_WEB,     ///< The web pages.
+    NET_SERVICES_TEST,    ///< And echo, discard, chargen and the time.
+    NET_SERVICES_NUM,     ///< Number of choices, not a choice.
 };
 
 /// Default range scripts may transmit in, Hz: the 433 MHz ISM band.
