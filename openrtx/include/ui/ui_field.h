@@ -61,6 +61,8 @@ bool _ui_satellitesDrawTop(void);
 extern const struct fieldTool ui_radarTool;
 #endif
 
+extern const struct fieldTool ui_placeTool;
+
 /**
  * Open the field tools.
  *

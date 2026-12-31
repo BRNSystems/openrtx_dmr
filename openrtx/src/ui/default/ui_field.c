@@ -38,6 +38,7 @@ static const struct fieldTool *const tools[] = {
 #ifdef CONFIG_RADAR
     &ui_radarTool,
 #endif
+    &ui_placeTool,
     &optionsTool,
 };
 
