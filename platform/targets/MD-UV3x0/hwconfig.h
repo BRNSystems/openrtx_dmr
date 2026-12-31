@@ -68,6 +68,7 @@ extern const struct Adc adc1;
 #define CONFIG_M17     /* Device supports M17 mode               */
 #define CONFIG_YSF     /* System Fusion V/D mode 2, needs DMR    */
 #define CONFIG_SONDE   /* Weather balloons, needs CONFIG_APRS    */
+#define CONFIG_OOK_RX  /* Keyed remotes and sensors, CONFIG_OOK  */
 #define CONFIG_DATA_RX /* Software demodulation of data modes    */
 #else
 #define CONFIG_RX_TAP_I2S /* RX audio over I2S, unverified on radio */
