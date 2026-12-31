@@ -51,7 +51,8 @@ TEST_CASE("Host link over UDP: not the secrets nor the flash", "[net_guard]")
 
     for (const uint8_t cmd :
          { HOSTLINK_CMD_NVM_READ, HOSTLINK_CMD_NVM_WRITE,
-           HOSTLINK_CMD_NVM_ERASE, HOSTLINK_CMD_FS_FORMAT })
+           HOSTLINK_CMD_NVM_ERASE, HOSTLINK_CMD_FS_FORMAT,
+           HOSTLINK_CMD_NET })
         REQUIRE_FALSE(hostlink(cmd));
     REQUIRE(hostlink(HOSTLINK_CMD_NVM_INFO));
     REQUIRE(hostlink(HOSTLINK_CMD_STATUS));
@@ -147,7 +148,7 @@ TEST_CASE("Host link by radio reads, and changes with the setting",
                HOSTLINK_CMD_SET_EVENTS, HOSTLINK_CMD_SET_POWER,
                HOSTLINK_CMD_FS_WRITE, HOSTLINK_CMD_FS_REMOVE,
                HOSTLINK_CMD_FS_RENAME, HOSTLINK_CMD_FS_FORMAT,
-               HOSTLINK_CMD_CONFIG })
+               HOSTLINK_CMD_CONFIG, HOSTLINK_CMD_NET })
             REQUIRE_FALSE(netGuard_air(cmd, on, 1, changes));
     }
 

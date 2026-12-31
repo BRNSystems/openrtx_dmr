@@ -110,6 +110,8 @@ bool netGuard_hostlink(const uint8_t cmd, const uint8_t *arg, const size_t len)
         case HOSTLINK_CMD_NVM_ERASE:
         case HOSTLINK_CMD_NVM_WRITE:
         case HOSTLINK_CMD_FS_FORMAT:
+        // A stranger must not make the radio call others
+        case HOSTLINK_CMD_NET:
             return false;
         case HOSTLINK_CMD_FS_LIST:
             return argPathOk(arg, len, FS_LIST_PATH);

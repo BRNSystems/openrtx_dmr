@@ -10,7 +10,9 @@
 #include <cerrno>
 #include <string>
 
+#include "core/hostlink_net.h"
 #include "core/net_shell.h"
+#include "core/net_socket.h"
 #include "core/net_term.h"
 
 #include "far_station.hpp"
@@ -147,4 +149,46 @@ TEST_CASE("Terminal that cannot connect", "[net_term]")
     REQUIRE(t.open(NET_TERM_TCP) == 0);
     t.run(5000);
     REQUIRE(t.view().open);
+}
+
+TEST_CASE("The connection of the PC over the host link", "[net_term]")
+{
+    Term t(true, 10);
+    uint8_t resp[HOSTLINK_NET_BLOCK];
+    size_t len = 0;
+    const auto run = [&](const std::string &payload) {
+        len = 0;
+        return hostlink_netCommand((const uint8_t *)payload.data(),
+                                   payload.size(), AirChannel::now, resp, &len);
+    };
+    const std::string open("\0\0\x17\0", 4);
+
+    REQUIRE(run("") == -EINVAL);
+    REQUIRE(run("\x02") == -ENOTCONN);
+    REQUIRE(run(open) == -EINVAL);
+    REQUIRE(run(std::string("\0\2\x17\0x", 5)) == -EINVAL);
+    REQUIRE(run(open + std::string(64, 'x')) == -EINVAL);
+    REQUIRE(run(open + "2308094") == 0);
+    // A screen does not get it meanwhile
+    REQUIRE(t.open(NET_TERM_TELNET) == -EBUSY);
+
+    t.run(50000);
+    REQUIRE(run("\x01") == 0);
+    REQUIRE(len == 4);
+    REQUIRE(resp[0] == NET_SOCKET_OPEN);
+    REQUIRE((resp[1] & HOSTLINK_NET_CAN_WRITE) != 0);
+    REQUIRE(run("\x03hello") == 0);
+    REQUIRE(resp[0] == 5);
+    t.far.say("there");
+    t.run(50000);
+    REQUIRE(t.heard == "hello");
+    REQUIRE(run("\x02") == 0);
+    REQUIRE(std::string((const char *)resp, len) == "there");
+
+    // Forgotten by the PC
+    hostlink_netTick(AirChannel::now + HOSTLINK_NET_MS - 1);
+    REQUIRE(run("\x01") == 0);
+    hostlink_netTick(AirChannel::now + HOSTLINK_NET_MS);
+    REQUIRE(run("\x01") == -ENOTCONN);
+    REQUIRE(t.open(NET_TERM_TELNET) == 0);
 }
