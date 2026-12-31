@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "core/hostlink.h"
 #include "core/hostlink_net.h"
 #include "core/net_overview.h"
 #include "core/net_services.h"
@@ -57,7 +58,7 @@ static void status(uint8_t *resp, size_t *respLen)
     resp[1] = (net.canWrite ? HOSTLINK_NET_CAN_WRITE : 0)
             | (net.unread ? HOSTLINK_NET_UNREAD : 0)
             | (net.limited ? HOSTLINK_NET_LIMITED : 0);
-    putLe16(resp + 2, (uint16_t)net.error);
+    putLe16(resp + 2, (uint16_t)hostlink_status(net.error));
     *respLen = 4;
 }
 

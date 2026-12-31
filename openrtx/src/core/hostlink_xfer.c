@@ -9,6 +9,7 @@
 #include <pthread.h>
 #include <string.h>
 #include "core/fs.h"
+#include "core/hostlink.h"
 #include "core/state.h"
 #include "core/utils.h"
 #include "core/xfer.h"
@@ -55,7 +56,7 @@ static void status(uint8_t *resp, size_t *respLen)
     putLe16(resp + 2, st.chunk);
     putLe16(resp + 4, st.count);
     resp[6] = st.retries;
-    putLe16(resp + 7, (uint16_t)st.error);
+    putLe16(resp + 7, (uint16_t)hostlink_status(st.error));
     putLe32(resp + 9, st.peer);
     putLe32(resp + 13, st.generation);
     memcpy(resp + HOSTLINK_XFER_STATUS_BYTES, st.name, nameLen);

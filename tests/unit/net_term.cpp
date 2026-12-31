@@ -10,6 +10,7 @@
 #include <cerrno>
 #include <string>
 
+#include "core/hostlink.h"
 #include "core/hostlink_net.h"
 #include "core/net_shell.h"
 #include "core/net_socket.h"
@@ -191,4 +192,14 @@ TEST_CASE("The connection of the PC over the host link", "[net_term]")
     hostlink_netTick(AirChannel::now + HOSTLINK_NET_MS);
     REQUIRE(run("\x01") == -ENOTCONN);
     REQUIRE(t.open(NET_TERM_TELNET) == 0);
+}
+
+TEST_CASE("Errors have the numbers of Linux on the host link", "[net_term]")
+{
+    REQUIRE(hostlink_status(0) == HOSTLINK_OK);
+    REQUIRE(hostlink_status(-EHOSTUNREACH) == -HOSTLINK_EHOSTUNREACH);
+    REQUIRE(hostlink_status(-ECONNREFUSED) == -HOSTLINK_ECONNREFUSED);
+    REQUIRE(hostlink_status(-ETIMEDOUT) == -HOSTLINK_ETIMEDOUT);
+    REQUIRE(hostlink_status(-EMSGSIZE) == -HOSTLINK_EMSGSIZE);
+    REQUIRE(hostlink_status(-EPIPE) == -HOSTLINK_EIO);
 }
