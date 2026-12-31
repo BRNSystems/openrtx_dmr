@@ -241,11 +241,12 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     - message encryption: approved, see 10c
 11c. from the survey of 2026-12-31 (other firmwares; user: queue, build and test
     all useful ones without asking). A batch is one branch.
-    - [x] A fm-codes (5-tone call and stored DTMF still open): DTMF decoder, DTMF memories, squelch opened by the own
-          5-tone ID or a DTMF code, calling a 5-tone ID
-    - [ ] B channel-tools: VFO to new channel, channel by number, find by name,
+    - [x] A fm-codes, fm-call: DTMF decoder, squelch opened by the own 5-tone
+          ID or a DTMF code, calling a 5-tone ID (the call is not tried on
+          the air); a stored DTMF sequence is a quick text of the messenger
+    - [x] B channel-tools: VFO to new channel, channel by number, find by name,
           contact with its own timeslot, actions on a caller in Last heard
-    - [ ] C aprs-beacons: own symbol, comment, course and speed, smart
+    - [x] C aprs-beacons (not tried on the radio): own symbol, comment, course and speed, smart
           beaconing and decay, beacon on its own frequency from any mode
     - [x] D upstream fixes since our base (118 commits, branch upstream-fixes):
           display transfer race, flash bus access, MDx VHF calibration
@@ -260,29 +261,39 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     - [ ] F reports: radio check report per over (length, average, peak), stations
           that went quiet in net control, "Full watch" of more than two channels
     - [ ] G settings profiles on the radio, digit shortcuts, zone by position
-    - [ ] H receivers: marine DSC and ATIS, 406 MHz beacons, M10/M20 sondes,
+    - [ ] H receivers (branch more-receivers, being built): marine DSC and ATIS, 406 MHz beacons, M10/M20 sondes,
           FLEX (each after a measurement with the SDR)
     - [ ] I TX audio: microphone compressor; CTCSS phase reversal tail
     - [ ] J lone worker timer (off by default), APRS iGate on the PC
     - [ ] K large: MMDVM hotspot over USB, single frequency DMR repeater, "ALL"
           mode, NXDN. After everything else
-    - [ ] R web-pages (user, 2026-12-31): the radio's web pages with everything
+    - [x] R web-pages (not tried on the radio) (user, 2026-12-31): the radio's web pages with everything
           useful and interesting; a chat room in the browser for as many people
           as want, with who is there; a board that everyone can write to
     From the survey of TA8BMO and niche firmwares (2026-12-31):
-    - [ ] S digital-modes: NXDN 4800 and 9600 (voice with the AMBE+2 already in
+    - [ ] S digital-modes (being built): NXDN 4800 and 9600 (voice with the AMBE+2 already in
           the tree), D-STAR header and slow data; then dPMR, YSF texts, P25
           identification. Voice of D-STAR and P25 needs one more decoder file
-          each: the user has to agree to the import
+          each: the user agreed to the import on 2026-12-31
     - [ ] T packet at 4800 baud with IL2P; offline map; frequency counter and
           scope of the audio; receive-only lock; Doppler for SSTV; bearing by
           ear; cap on automatic answers; POCSAG copies combined; browser editor
     - [ ] U every digital mode tried on VHF, both ways (user, 2026-12-31), at
-          169.4-169.475 MHz, 1 % of the time
+          169.4375 MHz, 1 mW, after listening. Found: CW, APRS, POCSAG, RTTY,
+          DTMF, Hell went out 6 kHz low (fixed). OK both ways: FM, DTMF,
+          5-tone, MDC1200, DMR voice, M17, APRS, POCSAG, RTTY, CW audio, YSF
+          (own radio both ends). Open: SSTV, CW by carrier received, SAME,
+          Hell read back, DMR text received
+    - [ ] V the PC app (scripts/companion) with all functions of the radio
+          (branch companion-update, being built)
+    - [ ] W demo files and a demo for every feature, preloaded on the flash
+          (branch demo-files, being built)
     From the audit of the old plans (2026-12-31):
-    - [ ] L safety: refuse a settings reload and the sync after USB Files while
-          transmitting; rtx stack (1790 of 2048 B in APRS); long file work out
-          of the UI thread; power-cut tests of the file system
+    - [ ] L safety: done in upstream-fixes: no settings reload or sync while
+          transmitting, less rtx stack, CSV work in its own thread. Being
+          built (settings-save): saving the settings blocks the UI thread for
+          1.1 s and delays a PTT from the PC. Open: power-cut tests of the
+          file system
     - [ ] M small leftovers: fixed position in beacons and other sent positions;
           script events for files, SSTV pictures and raw data; MDC1200
           emergency shown; SAME by county and with sound; rename a waypoint;
@@ -626,6 +637,12 @@ From the survey (feature-matrix.md section 4), after 4-8:
     mono styles, large home screen, boot screen with callsign (survey)
 12. (last) games: breakout, pong; pong multiplayer between two radios
     over a modem mode, as a demo of 6
+
+## Last step, when all tasks above are done (user, 2026-12-31)
+- [ ] update everything out of date in the whole repository. A first scan found
+      143 places: guides, features.md, feature matrix, host link document,
+      superseded reports and plans, comments, help texts, the PC app. Scan
+      again after the last merge; the work is not finished before this.
 
 ## Notes
 - the radio's codeplug has no channels (channels.csv only has its header)

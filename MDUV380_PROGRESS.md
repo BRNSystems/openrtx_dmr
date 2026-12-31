@@ -12,7 +12,15 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
-- **Newest (21:05 on 2026-12-31): the work moved into the main checkout**, which
+- **Newest (22:15 on 2026-12-31): six branches merged** (fm-codes, fm-call,
+  upstream-fixes, aprs-beacons, channel-tools, web-pages); nothing pushed.
+  - VHF tests at 169.4375 MHz, 1 mW: most tone modes were sent 6 kHz low on VHF,
+    fixed and measured (within 0.4 kHz); 5-tone ID starts 200 ms after the
+    carrier now. States by mode: item 11c U of the plan.
+  - Being built: digital-modes, demo-files, companion-update, more-receivers,
+    settings-save. To try on the radio: APRS beacons, web pages, channel tools,
+    5-tone call, voice files after the new strings.
+- **Before (21:05 on 2026-12-31): the work moved into the main checkout**, which
   is on `mduv3x0p` now. `mduv3x0p-features` is merged (documents only; its code
   was there in later versions). The worktree `integration` goes away when the
   SSTV series and the audit have ended; 49 merged worktrees are removed, their
