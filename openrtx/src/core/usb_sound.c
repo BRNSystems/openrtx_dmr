@@ -346,6 +346,7 @@ static bool modeTakesAudio(void)
         case OPMODE_YSF:
         case OPMODE_NXDN:
         case OPMODE_DSTAR:
+        case OPMODE_P25:
         case OPMODE_SONDE:
             return true;
 #ifdef CONFIG_OOK_RX

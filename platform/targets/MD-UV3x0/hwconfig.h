@@ -70,6 +70,7 @@ extern const struct Adc adc1;
 #define CONFIG_YSF     /* System Fusion V/D mode 2, needs DMR    */
 #define CONFIG_NXDN    /* NXDN voice, needs CONFIG_DMR           */
 #define CONFIG_DSTAR   /* D-STAR, needs CONFIG_DMR             */
+#define CONFIG_P25     /* P25 phase 1, who calls: receive only */
 #define CONFIG_SONDE   /* Weather balloons, needs CONFIG_APRS    */
 #define CONFIG_OOK_RX  /* Keyed remotes and sensors, CONFIG_OOK  */
 #define CONFIG_DATA_RX /* Software demodulation of data modes    */

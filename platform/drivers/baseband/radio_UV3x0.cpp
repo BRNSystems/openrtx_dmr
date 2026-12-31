@@ -720,6 +720,7 @@ void radio_setOpmode(const enum opmode mode)
         case OPMODE_YSF:
 #endif
         case OPMODE_NXDN:
+        case OPMODE_P25:
         case OPMODE_DSTAR:
             at1846s.setOpMode(AT1846S_OpMode::DMR); // AT1846S in DMR mode, disables RX filter
             at1846s.setBandwidth(AT1846S_BW::_25);  // Set bandwidth to 25kHz for proper deviation

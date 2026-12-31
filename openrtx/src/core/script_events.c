@@ -135,6 +135,12 @@ static bool callOf(const rtxStatus_t *st, struct scriptEvent *event)
                      sizeof(st->dstarRxText));
             return st->dstarRxActive != 0;
 #endif
+#ifdef CONFIG_P25
+        case OPMODE_P25:
+            event->from = st->p25RxSrc;
+            event->to = st->p25RxDst;
+            return st->p25RxActive && (st->p25RxSrc != 0);
+#endif
         case OPMODE_M17:
             copyText(event->fromCall, sizeof(event->fromCall), st->M17_src,
                      sizeof(st->M17_src));

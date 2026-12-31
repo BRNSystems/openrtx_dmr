@@ -270,6 +270,9 @@ static const uint8_t cycleModes[] = {
 #ifdef CONFIG_DSTAR
     OPMODE_DSTAR,
 #endif
+#ifdef CONFIG_P25
+    OPMODE_P25,
+#endif
 #ifdef CONFIG_SONDE
     OPMODE_SONDE,
 #endif

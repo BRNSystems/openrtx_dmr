@@ -171,6 +171,10 @@ void vp_announceRadioMode(const uint8_t mode, const enum vpQueueFlags flags)
             vp_queueString("NXDN", vpAnnounceCommonSymbols);
             break;
 
+        case OPMODE_P25:
+            vp_queueString("P25", vpAnnounceCommonSymbols);
+            break;
+
         case OPMODE_DSTAR:
             vp_queueString("DSTAR", vpAnnounceCommonSymbols);
             break;

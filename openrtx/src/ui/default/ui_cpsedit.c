@@ -126,6 +126,9 @@ static const uint8_t editModes[] = {
 #ifdef CONFIG_DSTAR
     OPMODE_DSTAR,
 #endif
+#ifdef CONFIG_P25
+    OPMODE_P25,
+#endif
 };
 
 static const char *const modeNames[] = {
@@ -142,6 +145,9 @@ static const char *const modeNames[] = {
 #endif
 #ifdef CONFIG_DSTAR
     "D-STAR",
+#endif
+#ifdef CONFIG_P25
+    "P25",
 #endif
 };
 

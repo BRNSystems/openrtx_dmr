@@ -162,6 +162,12 @@ static void followRx(struct overLog *ol, const rtxStatus_t *status,
         setParty(ol->rec.dst, status->dstarRxUr, sizeof(status->dstarRxUr));
     }
 #endif
+#ifdef CONFIG_P25
+    if ((status->opMode == OPMODE_P25) && (status->p25RxSrc != 0)) {
+        setPartyId(ol->rec.src, status->p25RxSrc);
+        setPartyId(ol->rec.dst, status->p25RxDst);
+    }
+#endif
 }
 
 static bool isDmr(const struct eventRecord *rec)

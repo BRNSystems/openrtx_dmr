@@ -558,6 +558,11 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
             _ui_drawDstarInfo();
             break;
 #endif
+#ifdef CONFIG_P25
+        case OPMODE_P25:
+            _ui_drawP25Info();
+            break;
+#endif
 #ifdef CONFIG_YSF
         case OPMODE_YSF: {
             rtxStatus_t rtxStatus = rtx_getCurrentStatus();
@@ -908,7 +913,7 @@ static void _ui_drawUsbNotice(const point_t meterPos, const uint16_t height)
     const uint8_t mode = last_state.channel.mode;
     const bool meter = (mode == OPMODE_FM) || (mode == OPMODE_M17)
                     || (mode == OPMODE_YSF) || (mode == OPMODE_NXDN)
-                    || (mode == OPMODE_DSTAR)
+                    || (mode == OPMODE_DSTAR) || (mode == OPMODE_P25)
                     || rtx_isDmrMode(mode);
     const int16_t below = meter ? -1 : (height / 2);
     const point_t textPos = { 0, (uint16_t)(meterPos.y + below) };
@@ -973,6 +978,9 @@ void _ui_drawMainBottom()
         #endif
         #ifdef CONFIG_DSTAR
         case OPMODE_DSTAR:
+        #endif
+        #ifdef CONFIG_P25
+        case OPMODE_P25:
         #endif
         #ifdef CONFIG_M17
         case OPMODE_M17:
@@ -1065,6 +1073,16 @@ static bool __attribute__((noinline)) dstarCallShown(void)
 #endif
 }
 
+static bool __attribute__((noinline)) p25CallShown(void)
+{
+#ifdef CONFIG_P25
+    const rtxStatus_t status = rtx_getCurrentStatus();
+    return (status.opMode == OPMODE_P25) && (status.p25RxActive != 0);
+#else
+    return false;
+#endif
+}
+
 static bool callShown(void)
 {
 #ifdef CONFIG_DMR
@@ -1072,7 +1090,7 @@ static bool callShown(void)
         return true;
 #endif
     return m17CallShown() || ysfCallShown() || nxdnCallShown()
-        || dstarCallShown();
+        || dstarCallShown() || p25CallShown();
 }
 
 /*

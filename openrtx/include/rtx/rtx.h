@@ -242,6 +242,17 @@ typedef struct
              dstarRxData   : 1,        /**< It carries data, no voice  */
              _dstarUnused  : 5;
 #endif
+#ifdef CONFIG_P25
+    uint32_t p25RxSrc;                 /**< P25 caller, 0: unknown     */
+    uint32_t p25RxDst;                 /**< Talkgroup or radio called  */
+    uint16_t p25RxNac;                 /**< Network access code        */
+    uint8_t  p25RxAlgorithm;           /**< Encryption, 0x80: none, 0:
+                                            unknown                    */
+    uint8_t  p25RxActive     : 1,      /**< Call being received        */
+             p25RxIndividual : 1,      /**< To one radio, not a group  */
+             p25RxEmergency  : 1,      /**< Emergency call             */
+             _p25Unused      : 5;
+#endif
 #ifdef CONFIG_RTTY
     char rttyRxText[53];             /**< Received RTTY text             */
     uint8_t rttySmsSent;             /**< Counts the RTTY SMS sent       */
@@ -431,6 +442,7 @@ enum opmode
     OPMODE_SONDE = 13,      /**< Weather balloons, receive only */
     OPMODE_NXDN = 14,       /**< NXDN voice, 4800 or 9600 bit/s */
     OPMODE_DSTAR = 15,      /**< D-STAR digital voice */
+    OPMODE_P25 = 16,        /**< P25 phase 1, who calls: receive only */
 };
 
 /**

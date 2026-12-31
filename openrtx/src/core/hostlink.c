@@ -471,6 +471,9 @@ static bool modeOk(const uint8_t mode)
 #ifdef CONFIG_DSTAR
         case OPMODE_DSTAR:
 #endif
+#ifdef CONFIG_P25
+        case OPMODE_P25:
+#endif
 #ifdef CONFIG_RTTY
         case OPMODE_RTTY:
 #endif

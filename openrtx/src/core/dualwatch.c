@@ -217,7 +217,8 @@ void dualwatch_checkSettings(settings_t *settings)
         settings->dualAlert = DUAL_ALERT_ONCE;
 
     const bool modeOk = (vfo->mode <= OPMODE_YSF) || (vfo->mode == OPMODE_NXDN)
-                     || (vfo->mode == OPMODE_DSTAR);
+                     || (vfo->mode == OPMODE_DSTAR)
+                     || (vfo->mode == OPMODE_P25);
     if ((vfo->mode == OPMODE_NONE) || (modeOk == false)
         || (inBand(vfo->rx_frequency) == false)
         || (inBand(vfo->tx_frequency) == false)) {

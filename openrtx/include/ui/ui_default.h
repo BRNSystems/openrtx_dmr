@@ -1936,6 +1936,11 @@ extern const uint8_t ui_dstarSettingsNum;
  */
 void _ui_drawDstarInfo(void);
 
+/**
+ * Draw the P25 line of the main screen: the call being received.
+ */
+void _ui_drawP25Info(void);
+
 #ifdef CONFIG_DMR
 /**
  * Settings > DMR Extras, ui_dmr_extras.c, drawn by ui_settings_list.c.

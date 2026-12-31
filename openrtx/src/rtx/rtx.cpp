@@ -48,6 +48,9 @@
 #ifdef CONFIG_DSTAR
 #include "rtx/OpMode_DSTAR.hpp"
 #endif
+#ifdef CONFIG_P25
+#include "rtx/OpMode_P25.hpp"
+#endif
 #ifdef CONFIG_SONDE
 #include "rtx/OpMode_Sonde.hpp"
 #endif
@@ -131,6 +134,9 @@ static OpMode_NXDN nxdnMode;            // NXDN mode handler
 #endif
 #ifdef CONFIG_DSTAR
 static OpMode_DSTAR dstarMode;          // D-STAR mode handler
+#endif
+#ifdef CONFIG_P25
+static OpMode_P25 p25Mode;              // P25 mode handler
 #endif
 #ifdef CONFIG_SONDE
 static OpMode_Sonde sondeMode;          // Weather balloons, receive only
@@ -401,6 +407,7 @@ static bool canSleep()
         case OPMODE_YSF:
         case OPMODE_NXDN:
         case OPMODE_DSTAR:
+        case OPMODE_P25:
         case OPMODE_POCSAG:
         case OPMODE_APRS:
         case OPMODE_RTTY:
@@ -629,6 +636,9 @@ void rtx_task()
                 #endif
                 #ifdef CONFIG_DSTAR
                 case OPMODE_DSTAR: currMode = &dstarMode; break;
+                #endif
+                #ifdef CONFIG_P25
+                case OPMODE_P25: currMode = &p25Mode; break;
                 #endif
                 #ifdef CONFIG_SONDE
                 case OPMODE_SONDE: currMode = &sondeMode; break;

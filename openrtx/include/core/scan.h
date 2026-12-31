@@ -71,6 +71,7 @@ enum scanTime {
     SCAN_LISTEN_YSF_MS = 200,   ///< YSF: two 100 ms frames to lock.
     SCAN_LISTEN_NXDN_MS = 200,  ///< NXDN: two sync words 80 ms apart.
     SCAN_LISTEN_DSTAR_MS = 460, ///< D-STAR: from one data sync to the next.
+    SCAN_LISTEN_P25_MS = 240,   ///< P25: a voice unit and its identifier.
     SCAN_LISTEN_TONE_MS = 250,  ///< FM with an RX tone: tone decoding.
     SCAN_SETTING_STEP_MS = 100, ///< Unit of the hang and dwell settings.
     SCAN_HANG_MIN_MS = 500,

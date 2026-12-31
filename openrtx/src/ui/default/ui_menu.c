@@ -3929,6 +3929,8 @@ static const char *_ui_macroModeName(const uint8_t mode)
             return "NXDN";
         case OPMODE_DSTAR:
             return "D-STAR";
+        case OPMODE_P25:
+            return "P25";
         case OPMODE_SONDE:
             return "SONDE";
         default:

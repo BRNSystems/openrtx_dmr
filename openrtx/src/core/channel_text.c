@@ -75,6 +75,7 @@ static const char *const modeNames[] = {
     [OPMODE_DMR2] = "dmr2",   [OPMODE_YSF] = "ysf",
     [OPMODE_SCOPE] = "scope", [OPMODE_SONDE] = "sonde",
     [OPMODE_NXDN] = "nxdn",   [OPMODE_DSTAR] = "dstar",
+    [OPMODE_P25] = "p25",
 };
 
 size_t chtext_count(void)
