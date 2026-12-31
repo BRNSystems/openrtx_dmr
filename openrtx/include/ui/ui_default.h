@@ -564,6 +564,9 @@ enum settingsRadioItems
     R_TX_IN_MENUS,
     R_TX_OWN,
 #endif
+#ifdef CONFIG_MIC_COMP
+    R_MIC_COMP,
+#endif
 };
 
 enum settingsM17Items

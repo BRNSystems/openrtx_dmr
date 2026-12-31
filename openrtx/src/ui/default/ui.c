@@ -612,6 +612,9 @@ const char *const settings_radio_items[] =
     "PTT in menus",
     "TX without PTT",
 #endif
+#ifdef CONFIG_MIC_COMP
+    "Mic compressor",
+#endif
 };
 
 #ifdef CONFIG_RTTY
@@ -877,6 +880,9 @@ static const uint8_t radioTxItems[] = {
 #ifdef CONFIG_TX_IN_MENUS
     R_TX_IN_MENUS,
     R_TX_OWN,
+#endif
+#ifdef CONFIG_MIC_COMP
+    R_MIC_COMP,
 #endif
 };
 
@@ -7695,6 +7701,14 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                                 _ui_settingsListChange(id, false);
                             break;
                         }
+#endif
+#ifdef CONFIG_MIC_COMP
+                        case R_MIC_COMP:
+                            if (msg.keys & (KEY_UP | KNOB_RIGHT))
+                                _ui_settingsListChange(SETTING_MIC_COMP, true);
+                            else if (msg.keys & (KEY_DOWN | KNOB_LEFT))
+                                _ui_settingsListChange(SETTING_MIC_COMP, false);
+                            break;
 #endif
 #ifdef CONFIG_USB_MTP
                         case R_USB_FILES_END:

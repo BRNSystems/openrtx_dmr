@@ -1103,6 +1103,10 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
         case R_TX_OWN:
             return _ui_settingsListValue(buf, max_len, SETTING_TX_OWN);
 #endif
+#ifdef CONFIG_MIC_COMP
+        case R_MIC_COMP:
+            return _ui_settingsListValue(buf, max_len, SETTING_MIC_COMP);
+#endif
 #ifdef CONFIG_SCREENSHOT
         case R_SCREENSHOT_KEY: {
             static const char *const names[SCREENSHOT_KEYS] = {
