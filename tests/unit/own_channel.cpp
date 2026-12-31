@@ -5,6 +5,7 @@
  */
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <cstdlib>
 #include <cstring>
@@ -223,6 +224,70 @@ TEST_CASE("The gateway is away", "[gateway]")
         gateway_run(now);
         REQUIRE(state.channel.rx_frequency == MEMORY);
     }
+    end();
+}
+
+static rtxStatus_t config;
+
+/*
+ * As the UI thread hands the channel to the rtx.
+ */
+static void tuneRtx()
+{
+    config.opMode = state.channel.mode;
+    config.rxFrequency = state.channel.rx_frequency;
+    config.txFrequency = state.channel.tx_frequency;
+    config.pttLocked = gateway_isAway() ? 1 : 0;
+    rtx_configure(&config);
+}
+
+/*
+ * Whether it transmits within some steps, and on which frequency.
+ */
+static freq_t transmits()
+{
+    for (int i = 0; i < 20; i++) {
+        now += 5;
+        rtx_task();
+        if (rtx_isTransmitting())
+            return rtx_getTxFrequency();
+    }
+    return 0;
+}
+
+TEST_CASE("The PTT is for the channel of the user", "[gateway][ptt]")
+{
+    static constexpr freq_t AWAY = 433475000;
+    const uint8_t mode = GENERATE(OPMODE_M17, OPMODE_APRS);
+    CAPTURE((int)mode);
+    bool sync = false;
+
+    start();
+    leaveHome();
+    config = rtx_getCurrentStatus();
+    strcpy(config.source_address, "OM1ABC");
+    // Another channel in the mode of the contact
+    state.channel.mode = mode;
+    state.channel.rx_frequency = AWAY;
+    state.channel.tx_frequency = AWAY;
+    tuneRtx();
+    REQUIRE(transmits() == 0);
+
+    emulator_state.PTTstatus = true;
+    CHECK(transmits() == 0);
+
+    // The channel comes back, the key still down
+    state.channel.mode = OPMODE_M17;
+    state.channel.rx_frequency = HOME;
+    state.channel.tx_frequency = HOME;
+    ui_updateFSM(&sync);
+    CHECK_FALSE(gateway_isAway());
+    CHECK(sync);
+    CHECK(state.channel.mode == OPMODE_FM);
+    tuneRtx();
+    CHECK(transmits() == HOME);
+
+    emulator_state.PTTstatus = false;
     end();
 }
 

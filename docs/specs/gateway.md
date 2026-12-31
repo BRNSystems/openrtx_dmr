@@ -41,6 +41,10 @@ such a channel, for its colour code and timeslot. For each message the radio
 Meanwhile it hears nothing in its own mode: a message sent then is lost. Four
 messages wait at most, each for two minutes.
 
+The PTT, of the PC too, and recordings do nothing on that channel (`pttLocked` in
+the configuration of the rtx). The press brings the channel of the user back, and
+held on it transmits there, in modes that take a PTT already down.
+
 The channel of the user is put back at once, before anybody else uses, keeps or
 saves it (`state_ownChannel()`): at a key press, the start of a scan, a change
 of the side of the dual watch, a command of the PC or of a script that changes

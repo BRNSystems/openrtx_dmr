@@ -6,8 +6,10 @@
 
 #include <errno.h>
 #include <string.h>
+#include "core/gateway.h"
 #include "core/hostlink_recorder.h"
 #include "core/recorder.h"
+#include "core/state.h"
 #include "core/utils.h"
 
 size_t hostlink_recorderStatus(uint8_t *p)
@@ -69,7 +71,12 @@ int hostlink_recorderCommand(const uint8_t *arg, const size_t len,
             return (ret < 0) ? ret : recorder_play(path);
         case HOSTLINK_RECORDER_SEND:
             ret = takePath(p, n, path);
-            return (ret < 0) ? ret : recorder_send(path);
+            if (ret < 0)
+                return ret;
+            pthread_mutex_lock(&state_mutex);
+            gateway_comeBack();
+            pthread_mutex_unlock(&state_mutex);
+            return recorder_send(path);
         default:
             return -EINVAL;
     }

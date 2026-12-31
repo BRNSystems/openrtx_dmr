@@ -5114,6 +5114,14 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #ifdef CONFIG_SMS_HISTORY
     static uint32_t lastSmsTxGeneration;
 #endif
+#ifdef CONFIG_PARROT
+    // The PTT does nothing on the channel the gateway sends on (pttLocked):
+    // held on, it goes out on that of the user
+    if (gateway_isAway() && (platform_getPttStatus() || hostlink_ptt())) {
+        gateway_comeBack();
+        *sync_rtx = true;
+    }
+#endif
     _ui_followKnob(sync_rtx);
 #ifdef CONFIG_SCAN
     // The scan moves on with or without events
