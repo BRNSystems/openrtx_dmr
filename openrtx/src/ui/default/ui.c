@@ -8941,4 +8941,10 @@ bool ui_pushEvent(const uint8_t type, const uint32_t data)
 
 void ui_terminate()
 {
+#ifdef CONFIG_SCAN
+    // The channel it began on is the one saved
+    pthread_mutex_lock(&state_mutex);
+    ui_scanEnd();
+    pthread_mutex_unlock(&state_mutex);
+#endif
 }

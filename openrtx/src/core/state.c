@@ -264,7 +264,12 @@ void state_terminate()
         state.settings.brightness = 5;
     }
 
-    saveSettingsAndVfo(&state.channel);
+    // In memory mode state.channel is not the VFO
+    channel_t vfo;
+    pthread_mutex_lock(&state_mutex);
+    ui_hostVfoGet(false, &vfo);
+    pthread_mutex_unlock(&state_mutex);
+    saveSettingsAndVfo(&vfo);
     pthread_mutex_destroy(&state_mutex);
 }
 

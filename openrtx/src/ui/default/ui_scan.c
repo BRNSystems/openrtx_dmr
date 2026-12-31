@@ -598,6 +598,14 @@ void ui_scanHostRequest(uint32_t request, bool *sync_rtx)
     }
 }
 
+void ui_scanEnd(void)
+{
+    bool sync = false;
+
+    if (scan_running(&scan))
+        finish(false, scan_stopped(&scan), &sync);
+}
+
 bool ui_scanRunning(void)
 {
     return scan_running(&scan);
