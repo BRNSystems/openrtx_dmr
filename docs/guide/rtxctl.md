@@ -131,7 +131,9 @@ All of these transmit (TX).
 | `rtxctl.py zone-export 1` | a zone as a file to share |
 | `rtxctl.py zone-import /inbox/Zone.zone.csv` | |
 
-The names of the settings are in the [reference](settings.md).
+The names of the settings are in the [reference](settings.md). While the radio
+transmits, nothing is changed: `set`, `push`, `reload` and `import` wait up to a
+minute for the end.
 
 ## Recorder and event log
 
