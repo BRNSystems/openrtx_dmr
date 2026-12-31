@@ -254,6 +254,11 @@ enum hostlinkCmd {
     /// Operation (1), enum hostlinkOokOp in core/hostlink_ook.h: what the
     /// mode OOK hears. -EPERM outside it.
     HOSTLINK_CMD_OOK_RX = 0x72,
+    /// Flags (1), enum hostlinkSaveFlag, then a name of 0 to 16 characters,
+    /// none for a proposed one: stores what is tuned now as a new channel.
+    /// Answers with its position (2), from 0, and 1 if it is in the zone (1).
+    /// -EINVAL for a bad name, -ENOENT without a zone in use.
+    HOSTLINK_CMD_SAVE_CHANNEL = 0x73,
 
     /*
      * File system commands (core/hostlink_fs.h), 0x50 to 0x5F: the range of
@@ -310,6 +315,13 @@ enum hostlinkCmd {
     /// Operation (1), enum hostlinkNetOp of core/hostlink_net.h, and its
     /// payload: a connection of the radio to another station, by radio.
     HOSTLINK_CMD_NET = 0x5C,
+};
+
+/**
+ * Flags of HOSTLINK_CMD_SAVE_CHANNEL.
+ */
+enum hostlinkSaveFlag {
+    HOSTLINK_SAVE_ZONE = 0x01, ///< Also put it into the zone in use.
 };
 
 /**

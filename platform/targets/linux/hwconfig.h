@@ -118,6 +118,7 @@ enum Mod17Flags {
 #define CONFIG_FM_ADMIT       /* PTT refused on a busy FM channel */
 #define CONFIG_BATTERY_WARN   /* Beeps when the battery runs low */
 #define CONFIG_CHANNEL_DIR    /* Talkaround, reverse: core/channel_dir.h */
+#define CONFIG_CHANNEL_TOOLS /* docs/specs/channel-tools.md */
 
 /* MONI + a key saves the screen to /screens, core/screenshot.h */
 #define CONFIG_SCREENSHOT

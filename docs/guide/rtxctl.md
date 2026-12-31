@@ -52,6 +52,7 @@ send.
 | `rtxctl.py power 1000` | in mW |
 | `rtxctl.py squelch -110` | in dBm |
 | `rtxctl.py channel 5` | memory channel |
+| `rtxctl.py save-channel "My repeater" --zone` | what is tuned as a new channel; without a name the radio proposes one; `--zone`: also into the zone in use |
 | `rtxctl.py dmr --cc 1 --ts 2` | colour code, timeslot |
 | `rtxctl.py dmr-call 1234567 --private` | whom PTT calls; nothing: the channel's contact |
 | `rtxctl.py shift set --direction minus` | repeater shift; `shift settings` for region and automatic shift |
