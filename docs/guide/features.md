@@ -54,7 +54,7 @@ More in [Voice modes](voice-modes.md#fm).
 | Auto squelch | sets the squelch just above the noise | hold MONI + 7 or 8 | **Tests only** |
 | Noise squelch | opens by noise, or by both | Settings > FM > Sql type | **Tests only** |
 | CTCSS, DCS | tones for sending and receiving | MONI + 1, 2, 3 | **On the air**: SDR, both ways |
-| Tone search | finds the tone of a signal | Settings > FM > Tone search | **Tests only** |
+| Tone search | finds the tone of a signal | Settings > FM > Tone search | **On the air**: SDR, a CTCSS tone; DCS in tests only |
 | Tone tail | no noise at the end of an over | Settings > FM > Tone tail | **On the air**: SDR, CTCSS and DCS |
 | Roger beep | five patterns at the end of an over | Settings > FM > Roger beep | **On the air**: SDR, all five |
 | 1750 Hz tone burst | opens older repeaters | PTT + `#` | **Tests only** |
@@ -87,7 +87,7 @@ with a radio of another maker.
 | Use of a repeater | calls through a DMR repeater | channel | **Tests only** |
 | Type a target | call any talkgroup or ID | Tools > DMR call, `rtxctl dmr-call` | **On the radio** |
 | Timeslot of a contact | calling it also sets the slot | contact editor | **Tests only** |
-| Private calls, reply time | PTT answers the call just heard | DMR Extras > Reply time | **Tests only** |
+| Private calls, reply time | PTT answers the call just heard | DMR Extras > Reply time | **On the air**: SDR played a call back, the answer went to the caller |
 | Busy channel | refuses the PTT in a call, or on any signal | DMR Extras > When busy | **On the air**: SDR as the other station |
 | Call tones | at the start and end of a call | DMR Extras > Call tones | **Tests only** |
 | Talkgroup filter, listen all | which calls you hear | Settings > DMR > TG filter, F1 | **Tests only** |

@@ -248,6 +248,9 @@ Signals of scripts/dv_test.py and scripts/gen_signals.py, 1 mW from the radio.
 - [x] VHF, 169.4375 MHz: SAME, SSTV both ways, Hell sent, DMR text received.
 - [x] Roger beeps 1, 3, 4, 5; tone tail 300 ms with 88.5 Hz (no tone, then the
   carrier ends) and with DCS (134.4 Hz at the end).
+- [x] Tone search: 100.0 Hz found within 7 s. DCS search not tried.
+- [x] DMR private call sent and received (own call played back with the ID
+  2319998), Reply time: the PTT answers the caller with a private call.
 - [x] save-channel (2.8 s), channel by number; the channel list restored.
 - [x] PC app: all 15 pages open and read without an error. Codeplug and settings
   take 10 to 13 s. Run `python3 scripts/test_companion.py` on the PC as well: the
