@@ -12,7 +12,14 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
-- **Newest (21:00 on 2026-12-31): `mduv3x0p` at d10b2e32 + docs**, all checks
+- **Newest (21:05 on 2026-12-31): the work moved into the main checkout**, which
+  is on `mduv3x0p` now. `mduv3x0p-features` is merged (documents only; its code
+  was there in later versions). The worktree `integration` goes away when the
+  SSTV series and the audit have ended; 49 merged worktrees are removed, their
+  branches kept. Old uncommitted format edits: branch `old-format-edits`.
+  - On the air OK too: Robot 72, PD90 (whole pictures, 2 ppm).
+  - Two read-only agents: features of other firmwares, open items of old plans.
+- **Before (21:00 on 2026-12-31): `mduv3x0p` at d10b2e32 + docs**, all checks
   OK, flashed (the build of the dcs-rx branch, same code). Nothing pushed.
   - Merged: dcs-tx, dcs-rx (**DCS never worked**: the AT1846S takes a code only
     when TX or RX starts; now 023N, 023I, 754I sent without bit errors, and the
