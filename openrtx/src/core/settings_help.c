@@ -1313,6 +1313,17 @@ static const struct settingHelp help[SETTING_COUNT] = {
                               "what it received. It is counted over five "
                               "minutes.",
                               "1 %|5 %|10 %|25 %|50 %"),
+    [SETTING_GATEWAY] = H(RL "Repeat text",
+                          "Each message received is sent again in another "
+                          "mode, to the contact with the name Relay. The "
+                          "radio changes the mode for it. It transmits by "
+                          "itself.",
+                          "Off|Until off|Always"),
+    [SETTING_GATEWAY_CHANNEL] = H(RL "Text channel",
+                                  "Number of the memory channel the messages "
+                                  "are sent again on. 0 is the frequency in "
+                                  "use. DMR needs a channel.",
+                                  NULL),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {

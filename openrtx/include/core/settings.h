@@ -421,10 +421,12 @@ typedef struct
     uint8_t parrot         : 2,          // enum relayMode, parrot repeater
             parrotPause    : 2,          // enum parrotPause
             parrotId       : 1,          // Callsign in Morse, FM
-            _reservedPt1   : 3;
+            gateway        : 2,          // enum relayMode, text gateway
+            _reservedPt1   : 1;
     uint8_t relayTime      : 3,          // Longest TX, enum scriptTxTime
             relayShare     : 3,          // Share of time, enum scriptTxShare
             _reservedRl1   : 2;
+    uint16_t gatewayChannel;             // Memory it sends on, 0: same frequency
 }
 __attribute__((packed)) settings_t;
 
