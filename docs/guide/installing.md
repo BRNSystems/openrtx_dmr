@@ -27,7 +27,13 @@ project.
 ## Before you start: allow USB access
 
 Copy `99-openrtx.rules` from the repository to `/etc/udev/rules.d/`, then plug
-the radio in again. Without it you need `sudo` for the USB port.
+the radio in again. Without it you need `sudo` to write firmware. It also makes
+programs show the radio by its name, "MD-UV390 Plus" (or "MD-UV380" for the 5 W
+models), instead of "STMicroelectronics Virtual COM Port".
+
+The serial port of the running firmware needs the group that your system uses for
+serial ports, mostly `dialout`, on Arch Linux `uucp`:
+`sudo usermod -aG dialout $USER`, then log in again.
 
 ## Build
 

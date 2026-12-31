@@ -7,7 +7,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # Text gateway
 
 A text message received in one mode is sent on in another (`CONFIG_PARROT`).
-Off by default. Untested on the radio.
+Off by default. On an MD-UV390 Plus, 433.5 MHz, 2026-12-31: a POCSAG page went out
+as an M17 text and back as a page. The other modes were not tried there.
 
 ## What goes where
 

@@ -98,7 +98,7 @@ These work in every mode:
 
 | MONI + | Action |
 |---|---|
-| 5 | next mode: FM, CW, SSTV, RTTY, POCSAG, OOK, APRS, M17, DMR, DMR2, YSF |
+| 5 | next mode: FM, CW, SSTV, RTTY, POCSAG, OOK, APRS, M17, DMR, DMR2, YSF, SONDE |
 | 6 | transmit power |
 | 7, 8 | squelch down, up. Held: set the squelch from the noise now on the channel |
 | 9 | key lock |
@@ -108,7 +108,7 @@ These work in every mode:
 | Up, Down, knob | squelch |
 | F1 | picture of the screen, stored as `/screens/scrNNNN.bmp` |
 
-- M17 and YSF are in the mode list only on modified radios.
+- M17, YSF and SONDE are in the mode list only on modified radios.
 - **DIRECT** transmits on the receive frequency. **REVERSE** swaps both
   frequencies, so you hear the input of a repeater. Selecting the channel again
   brings the stored values back.
@@ -131,7 +131,7 @@ Settings** saves now. It reads "Done" when there is nothing to save.
 
 ## Menu tree
 
-Entries in *italics* are only on modified radios.
+
 
 ```
 Menu
@@ -139,7 +139,8 @@ Menu
 |-- Messages
 |   |-- New Message, Inbox, Contacts
 |   |-- SSTV                       send, receive, saved pictures
-|   `-- Settings                   Text PTT, Mesh, Send Position, Clear Inbox
+|   `-- Settings                   Text PTT, Mesh, Private text, Repeat,
+|                                  Send Position, Clear Inbox
 |-- GPS                            position, waypoints, trip, repeaters
 |-- Scope                          band scope with waterfall
 |-- Fox hunt
@@ -151,12 +152,12 @@ Menu
 |-- USB Network                    be a network card for the PC
 |-- Tools
 |   |-- Calculator, Ciphers, RF calculations, Unit conversion
-|   |-- Diagnostics, Ping, Packets heard
+|   |-- Diagnostics, Ping, Packets heard, Status by radio, All addresses
 |   |-- Web pages, Terminal, IRC
 |   |-- More tools               missed calls, satellites, radar, locator,
-|   |                            fixed position, Morse trainer,
-|   |                            one-time codes, PACE plan, schedules,
-|   |                            net control
+|   |                            fixed position, converter, Morse trainer,
+|   |                            one-time codes, relay, PACE plan,
+|   |                            schedules, net control
 |   `-- Scripts, DMR call
 |-- Games
 |-- Settings
@@ -172,7 +173,7 @@ Menu
 |   |   `-- Modem & debug
 |   |-- FM, Selcall
 |   |-- DMR, DMR Extras
-|   |-- M17                        (modified radios)
+|   |-- M17, System Fusion         (modified radios)
 |   |-- RTTY, POCSAG, CW
 |   |-- OOK Remotes, Scope & Fox
 |   |-- Recorder, APRS

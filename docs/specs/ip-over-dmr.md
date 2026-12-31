@@ -145,10 +145,11 @@ blocks; sender and receiver over a channel that loses one burst in ten.
 `tests/unit/dmr_opmode.cpp`: `OpMode_DMR` with a simulated link layer and
 peer.
 
-**Not tested on the air**: whether the HR_C6000 sends and receives 18 and 24
-byte blocks as documented, and whether a radio back from TX hears an answer
-that starts in the next frame (RadioFoundry had to change that on its own
-radios; ours answer later, others may not).
+On the air at 433.5 MHz, 2026-12-31: a confirmed request played back by an SDR was
+answered 4 times of 4. **Not tested on the air**: whether the HR_C6000 sends and
+receives 18 and 24 byte blocks as documented, and whether a radio back from TX
+hears an answer that starts in the next frame (RadioFoundry had to change that on
+its own radios; ours answer later, others may not).
 
 ## Stage 3: USB network card
 
@@ -218,7 +219,7 @@ NetworkManager), 2026-12-30: address by DHCP, no default route, pings of 56
 and 472 bytes, a file of 118 KB read over UDP in 4 s, Esc brings the serial
 port back and frees the memory; thread stack 268 bytes at most.
 
-**Not tested**: Windows and macOS; anything on the air.
+**Not tested**: Windows and macOS; packets of the PC on the air.
 
 ## Stage 4: compressed UDP/IP headers
 

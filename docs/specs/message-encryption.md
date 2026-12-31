@@ -9,7 +9,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
 Texts between own radios over M17 packets and DMR data (`CONFIG_MSG_CRYPT`).
 Off by default, one switch turns all of it off at runtime. **Encryption is
 forbidden on amateur bands in most countries**: the radio says so when it is
-switched on. Voice is not touched. Untested on the radio.
+switched on. Voice is not touched. On an MD-UV390 Plus, M17 at 433.5 MHz,
+2026-12-31: a text of the radio was opened on a PC with another library, one of the
+PC by the radio; an older copy and a false sender were told apart. DMR was not tried.
 
 ## Behaviour
 

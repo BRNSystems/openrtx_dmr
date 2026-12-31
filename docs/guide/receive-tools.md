@@ -109,8 +109,8 @@ More tools > Settings**, and off as delivered.
   heard without these filters until the next signal.
 - Recordings, the sound for the PC, SSTV and data modes, voice prompts and beeps
   stay as they are.
-- Not tried on a radio yet. If FM gets silent, distorted or has an echo with a
-  filter on, set all of them back to 0 and off.
+- It runs on a radio in FM, but nobody has judged the sound yet. If FM gets silent,
+  distorted or has an echo with a filter on, set all of them back to 0 and off.
 
 ## Finding out about a signal
 

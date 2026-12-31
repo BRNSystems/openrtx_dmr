@@ -5093,7 +5093,9 @@ def build_parser() -> argparse.ArgumentParser:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("-p", "--port", default=None,
                         help="serial port, or udp for a radio in USB Network "
-                        f"mode (default: {' or '.join(DEFAULT_PORTS)})")
+                        f"mode (default: {DEFAULT_PORTS[0]} of the emulator, "
+                        "then the radio by its name on USB, then "
+                        f"{DEFAULT_PORTS[-1]})")
     parser.add_argument("--log", action="store_true",
                         help="print the radio's debug text to stderr")
     sub = parser.add_subparsers(dest="command", required=True)

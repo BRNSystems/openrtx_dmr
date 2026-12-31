@@ -13,7 +13,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 The settings of **Relay** are in Relay itself.
 
-They were tested by programs and in the emulator, not yet on a radio.
+Tried on a radio: the PACE plan, schedules and net control, and **Relay** on the air
+(the parrot in FM, the gateway from POCSAG to M17 and back). The others were tested
+by programs and in the emulator only.
 
 ## Satellites
 
@@ -197,7 +199,8 @@ radio is on; stay on the main screen, without scan and dual watch.
 - **CW ID** sends the callsign (Settings > M17 > Callsign) in Morse, in FM only.
 - Overs under a second and private calls are not repeated. In DMR the over goes
   to the talkgroup it came from only when PTT would call that one too: set the
-  Reply time in Settings > DMR, or the talkgroup as the contact of the channel.
+  Reply time in Settings > DMR Extras, or the talkgroup as the contact of the
+  channel.
 - Two parrots on one channel recognize each other by the length of the overs. In
   FM this means that an over exactly as long as the one before is left out.
 - The PTT works as always and ends a repetition.

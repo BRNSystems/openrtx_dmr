@@ -115,4 +115,5 @@ commands of its own for them: the files are read and written with its file comma
 have `AT` for times and got no event.
 
 `tests/unit/emcom.cpp`; the screens and the tuning in the emulator.
-**Not tested on the radio.**
+On an MD-UV390 Plus, 2026-12-31: the PACE plan, the schedules with TX blocked, net
+control.

@@ -82,3 +82,6 @@ source x screen x setting x inhibit through the modes themselves (FM, M17,
 APRS, SSTV, OOK, RTTY, POCSAG, CW); every screen; the gateway's channel; a
 change of the screen during a transmission. DMR in `dmr_opmode.cpp`. System
 Fusion has no such test.
+
+On an MD-UV390 Plus in M17 with a menu open, 2026-12-31: each setting lets out its
+own kind only, with both off nothing is sent. "Also when dark" was not tried.

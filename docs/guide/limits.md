@@ -14,6 +14,8 @@ Plus (10 W)**. No 5 W radio and no unmodified radio was tried.
 "On the air" means: a software radio on the other side, 433.5 MHz, about 1 mW, a
 short distance. It says nothing about range.
 
+A list of every feature with its state is in [All features](features.md).
+
 ## Tried on the air
 
 | What | Radio sends | Radio receives |
@@ -21,36 +23,60 @@ short distance. It says nothing about range.
 | FM voice | yes | yes |
 | DMR voice and text | yes | yes |
 | DMR2 voice | yes | yes |
-| M17 voice and text | yes | yes |
+| M17 voice, texts, also encrypted ones | yes | yes |
+| M17 pings and data, with a pager | yes | yes |
 | System Fusion voice | yes | yes |
 | APRS, RTTY, POCSAG | yes | yes |
-| CW, DTMF | yes | not built |
+| APRS with error correction | yes | yes, one packet of each kind |
+| CW | yes | not tried |
+| DTMF, all 16 digits | yes | not built |
+| SSTV, Robot 36 | yes | not tried |
+| OOK remotes | not tried | an EV1527 code, not from a real remote |
+| Answers to confirmed DMR data, also in the dark | yes | yes |
+| Status by radio in M17, asked by a pager: *Status* | yes | yes |
+| Parrot in FM; gateway from POCSAG to M17 and back | yes | yes |
 | Refusing the PTT on a busy channel, FM and DMR | yes | |
+| PTT in menus, TX without PTT: Any screen, in M17 | yes | |
+| A script that transmits, ended at its time limit, FM | yes | |
+| Battery save, calls in four modes | | yes |
 
 M17 and System Fusion voice was sent with the PTT of the PC, which sends silence.
 The microphone in these modes was not tried.
 
 ## Tried on the radio without a signal
 
-- USB Network with Linux: address, ping to the radio, `rtxctl.py --port udp`.
+- With a Linux PC at the cable: USB Network, web page with login, files and board,
+  test services, command line, chat room, browser, terminal, IRC, address list,
+  `rtxctl.py --port udp`, rigctld.
 - Scripts, see [there](scripts.md#what-was-tried).
-- Received audio measured: 300 to 3000 Hz.
+- PACE plan, schedules, net control.
+- Received audio measured: 300 to 3000 Hz. The tone filter runs in FM; nobody has
+  judged how it sounds.
 - CSV import of 395 channels, PIN and blackout menus, the settings of standby,
   chess against the computer.
+
+## What does not work yet
+
+- **A whole web page by M17.** The question for the login arrives at the pager that
+  asked, the page after it does not.
+- **DMR texts to that pager.** It cannot read them; a software radio could.
+
+The packets of the radio were measured and are good in M17. The fault is being
+looked for in the pager. With a second radio neither was tried.
 
 ## Not tried on a real radio or not on the air
 
 | Area | Open |
 |---|---|
-| FM | 1750 Hz tone, CTCSS and DCS with signals, tone search, tone tail, roger beep, 5-tone, MDC1200, FleetSync, weather warnings, VOX, noise squelch with weak signals |
-| DMR | repeaters, private calls and answers, talker alias, call alert, radio check, **emergency**, CC finder, radios of other makers |
-| M17 | microphone, reflectors and hotspots, BERT, fast speeds |
-| Voice | equalizer and tone filter, in every mode |
-| Data | SSTV in both directions, Hell, OOK remotes in both directions, KISS transmit, digipeater, APRS beacons and acknowledgements, APRS from real stations, APRS with error correction, weather balloons |
-| Between radios | file transfer, mesh, radio games, parrot, text gateway, status by radio, encrypted texts |
-| Network | IP over DMR and M17, ping, confirmed data; USB Network on Windows and macOS; web page and test services, also by radio; password; other addresses than 12.x |
+| FM | 1750 Hz tone, CTCSS and DCS with signals, tone search, tone tail, roger beep, 5-tone, MDC1200, FleetSync, weather warnings, VOX, noise squelch with weak signals, TX timer, PTT toggle |
+| DMR | repeaters, private calls and answers, talker alias, call alert, radio check, **emergency**, CC finder, search for repeaters, radios of other makers |
+| M17 | microphone, reflectors and hotspots, BERT, fast speeds, confirmed packets |
+| Data | SSTV reception, sending in Martin M1 and Robot 72, Hell, CW reception, sending OOK codes, sensors, KISS, digipeater, APRS beacons and acknowledgements, APRS from real stations, weather balloons |
+| Between radios | file transfer, mesh, radio games, *All* of status by radio, encrypted texts in DMR, repeated texts |
+| Network | IP and pings in DMR between two radios; IP of the PC by radio; browser, terminal, command line and `rtxctl.py` by radio; Windows and macOS; pages by scripts; second ID and *Own* addresses; name search |
+| Transmitting | TX without PTT: Also when dark |
 | Recorder | sending a recording, recording your own FM |
-| More tools | all of them, see [More tools](more-tools.md) |
+| More tools | satellites, radar, locator, fixed position, converter, missed calls, Morse trainer, one-time codes; the parrot in DMR and M17 |
 | GPS | waypoints, trip, signal log, nearest repeaters outdoors |
 | Scope | Auto listen with real signals |
 | Standby | how long the battery lasts, what Battery save saves |
@@ -62,9 +88,12 @@ They may work. Try them with a dummy load or low power before you count on them.
 ## Limits that stay
 
 - One receiver. Scan, dual watch and the scope share it.
-- M17, System Fusion and weather balloons need the hardware modification.
-- No D-STAR, P25, NXDN, SSB, air band AM or broadcast FM.
-- No encryption.
+- M17, System Fusion, weather balloons and hearing OOK remotes need the hardware
+  modification.
+- No D-STAR, P25, NXDN, SSB, air band AM or broadcast FM. More in
+  [Not built](features.md#not-built).
+- Voice is never encrypted. Only [texts](messages.md#encrypted-texts) over M17 and
+  DMR can be, between radios with this firmware.
 - Data is slow: about 200 bytes a second in DMR.
 - File transfer up to 64 KB. DMR and M17 texts up to 64 characters.
 - System Fusion is not recorded. DMR, M17 and the recorder share the voice codec,
@@ -83,6 +112,8 @@ They may work. Try them with a dummy load or low power before you count on them.
   example Tone search and Offset.
 - The mode OOK does not read pulses shorter than 0.25 ms. Many weather stations
   and all tyre sensors send another kind of signal, which it does not hear.
+- In the mode CW the screen shows the first 52 characters it read and no more after
+  them, until you change the frequency or the mode.
 - Some settings can be changed but have no effect any more. They are listed
   under [Unused](settings.md#unused).
 - In `settings.ini` the settings of mesh, standby, scripts, KISS and receiving

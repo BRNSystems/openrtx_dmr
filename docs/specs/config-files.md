@@ -13,9 +13,10 @@ from CSV files in the same folder.
 
 ## settings.ini
 
-- Written on the first start with a file system (from the binary settings
-  file or the NVM sector, else the defaults), and from then on by the usual
-  delayed save: 2 s after a change, never while transmitting or receiving.
+- Written on the first start with a file system (from an old binary settings
+  file if there is one, else the defaults), and from then on by the usual
+  delayed save: 2 s after a change, never while transmitting or receiving. It
+  is the only place: the MD-UV3x0 has no settings sector any more.
   It is written to `settings.tmp` and renamed, so a power cut leaves the
   old file or the new one.
 - `[section]` headers. Sections come from the start of the setting's name

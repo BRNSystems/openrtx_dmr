@@ -123,4 +123,6 @@ both. `dmr_opmode.cpp`: the PC does not see what the radio took, and the
 acknowledgement from the second ID. `M17_net.cpp`: the same combinations
 through the M17 mode, frame by frame, plain, confirmed, repeated and bundled.
 
-**Not tested**: on a radio, on the air.
+On an MD-UV390 Plus, 2026-12-31: the list of addresses, and 10.184.255.1 at the
+cable. **Not tested there**: the choices of *While PC is on*, *Own* and *12.ID*;
+anything of it on the air.
