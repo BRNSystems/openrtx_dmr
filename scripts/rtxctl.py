@@ -2782,6 +2782,38 @@ def rgb565_to_rgb(value: int) -> bytes:
     return bytes([(r << 3) | (r >> 2), (g << 2) | (g >> 4), (b << 3) | (b >> 2)])
 
 
+def read_screen(link: Link, timeout: float = 5.0) -> list:
+    """The radio's screen as RGB565 rows."""
+    rows = {}
+    height = None
+    deadline = time.monotonic() + timeout
+
+    link.set_events(EVENTS_SCREEN)
+    try:
+        link.command(CMD_SCREEN)
+        while height is None or len(rows) < height:
+            if time.monotonic() > deadline:
+                raise LinkError(f"only {len(rows)} rows of the screen came")
+            for event in next_events(link):
+                if event.type != EVT_SCREEN:
+                    continue
+                height = struct.unpack_from("<H", event.payload, 3)[0]
+                for y, fmt, pixels in decode_screen_rows(event.payload):
+                    if fmt == SCREEN_BW:
+                        pixels = [0 if p else 0xFFFF for p in pixels]
+                    rows[y] = pixels
+    finally:
+        link.set_events(0)
+
+    return [rows[y] for y in sorted(rows)]
+
+
+def cmd_screenshot(link: Link, args) -> None:
+    rows = read_screen(link)
+    Path(args.file).write_bytes(png_bytes(rows))
+    print(f"{args.file}: {len(rows[0])}x{len(rows)}")
+
+
 def png_bytes(rows: list) -> bytes:
     """An 8-bit RGB PNG of RGB565 rows, standard library only.
 
@@ -4599,6 +4631,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("keys", nargs="+")
     p.add_argument("--long", action="store_true", help="long press")
     p.set_defaults(func=cmd_key)
+
+    p = sub.add_parser("screenshot", help="save what the display shows")
+    p.add_argument("file", help="PNG file")
+    p.set_defaults(func=cmd_screenshot)
 
     p = sub.add_parser("sms", help="send a DMR text message")
     p.add_argument("dst", type=int)

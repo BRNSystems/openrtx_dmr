@@ -799,6 +799,40 @@ class FakeLink(rtxctl.Link):
         self.reader.join(timeout=1)
 
 
+class Screenshot(unittest.TestCase):
+    class ScreenLink:
+        """Sends a 16x2 black and white screen, one row an event."""
+
+        def __init__(self, rows: int) -> None:
+            self.events = queue.Queue()
+            self.rows = rows
+            self.masks = []
+
+        def set_events(self, mask: int) -> None:
+            self.masks.append(mask)
+
+        def command(self, cmd: int, _payload: bytes = b"") -> bytes:
+            for y in range(self.rows):
+                self.events.put(rtxctl.Event(
+                    rtxctl.EVT_SCREEN,
+                    struct.pack("<BHHHB", rtxctl.SCREEN_BW, 16, 2, y, 1)
+                    + bytes([1 << y, 0])))
+            return b""
+
+    def test_rows(self):
+        link = self.ScreenLink(2)
+        rows = rtxctl.read_screen(link)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[1][:3], [0xFFFF, 0, 0xFFFF])
+        self.assertEqual(link.masks[-1], 0)
+
+    def test_missing_row(self):
+        link = self.ScreenLink(1)
+        with self.assertRaises(rtxctl.LinkError):
+            rtxctl.read_screen(link, 0.2)
+        self.assertEqual(link.masks[-1], 0)
+
+
 class Pipeline(unittest.TestCase):
     def setUp(self):
         self.radio = FakeNorRadio(256 * FakeNorRadio.SECTOR)
