@@ -59,6 +59,7 @@ static void writeFile(const std::string &path, const std::string &data)
 {
     struct fsFile *file;
 
+    openVolume(); // the cases run in any order
     for (size_t i = 1; (i = path.find('/', i)) != std::string::npos; i++)
         fs_mkdir(path.substr(0, i).c_str());
     REQUIRE(fs_open(&file, path.c_str(),

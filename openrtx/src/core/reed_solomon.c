@@ -101,7 +101,8 @@ static uint8_t evaluate(const uint8_t *poly, const size_t length,
 }
 
 void rs_encode(const uint8_t *data, const size_t length, uint8_t *parity,
-               const size_t parityLength, const uint8_t firstRoot)
+               const size_t parityLength, const uint8_t firstRoot,
+               const size_t gap)
 {
     // Highest coefficient, always 1, left out; the next one first
     uint8_t generator[RS_PARITY_MAX] = { 0 };
@@ -116,10 +117,10 @@ void rs_encode(const uint8_t *data, const size_t length, uint8_t *parity,
         }
     }
 
-    // Remainder of the data divided by the generator
+    // Remainder of the data and the gap divided by the generator
     memset(parity, 0, parityLength);
-    for (size_t i = 0U; i < length; i++) {
-        const uint8_t factor = data[i] ^ parity[0];
+    for (size_t i = 0U; i < (length + gap); i++) {
+        const uint8_t factor = ((i < length) ? data[i] : 0U) ^ parity[0];
         memmove(parity, parity + 1, parityLength - 1U);
         parity[parityLength - 1U] = 0U;
         for (size_t j = 0U; j < parityLength; j++)
@@ -131,15 +132,19 @@ void rs_encode(const uint8_t *data, const size_t length, uint8_t *parity,
  * The block evaluated at the roots of the generator: all 0 without errors.
  */
 static bool syndromes(const uint8_t *block, const size_t length, uint8_t *out,
-                      const size_t count, const uint8_t firstRoot)
+                      const size_t count, const uint8_t firstRoot,
+                      const size_t gap)
 {
     bool errors = false;
 
     for (size_t i = 0U; i < count; i++) {
         const uint8_t root = power(firstRoot + i);
         uint8_t value = 0U;
-        for (size_t j = 0U; j < length; j++)
+        for (size_t j = 0U; j < length; j++) {
+            if (j == (length - count))
+                value = multiply(value, power((firstRoot + i) * gap));
             value = multiply(value, root) ^ block[j];
+        }
         out[i] = value;
         errors = errors || (value != 0U);
     }
@@ -193,7 +198,7 @@ static size_t errorLocator(const uint8_t *syndrome, const size_t count,
 }
 
 int rs_decode(uint8_t *block, const size_t length, const size_t parityLength,
-              const uint8_t firstRoot)
+              const uint8_t firstRoot, const size_t gap)
 {
     uint8_t syndrome[RS_PARITY_MAX];
     uint8_t locator[RS_PARITY_MAX + 1U];
@@ -202,10 +207,10 @@ int rs_decode(uint8_t *block, const size_t length, const size_t parityLength,
     uint8_t value[RS_PARITY_MAX / 2U];
 
     if ((parityLength == 0U) || (parityLength > RS_PARITY_MAX)
-        || (length <= parityLength) || (length > RS_BLOCK_MAX))
+        || (length <= parityLength) || ((length + gap) > RS_BLOCK_MAX))
         return -EINVAL;
 
-    if (!syndromes(block, length, syndrome, parityLength, firstRoot))
+    if (!syndromes(block, length, syndrome, parityLength, firstRoot, gap))
         return 0;
 
     const size_t errors = errorLocator(syndrome, parityLength, locator);
@@ -214,7 +219,9 @@ int rs_decode(uint8_t *block, const size_t length, const size_t parityLength,
 
     // Every root has to be a place inside the block, short or not
     size_t found = 0U;
-    for (size_t i = 0U; (i < length) && (found < errors); i++) {
+    for (size_t i = 0U; (i < (length + gap)) && (found < errors); i++) {
+        if ((i >= parityLength) && (i < (parityLength + gap)))
+            continue;
         if (evaluate(locator, errors + 1U, FIELD_ORDER - i) == 0U)
             place[found++] = (uint8_t)i;
     }
@@ -242,8 +249,10 @@ int rs_decode(uint8_t *block, const size_t length, const size_t parityLength,
             error, power((uint32_t)place[i] * (FIELD_ORDER + 1U - firstRoot)));
     }
 
-    for (size_t i = 0U; i < errors; i++)
-        block[length - 1U - place[i]] ^= value[i];
+    for (size_t i = 0U; i < errors; i++) {
+        const size_t skip = (place[i] < parityLength) ? 0U : gap;
+        block[length - 1U - (place[i] - skip)] ^= value[i];
+    }
 
     return (int)errors;
 }

@@ -29,9 +29,10 @@ Reed-Solomon parity, both on the 1200 baud AFSK of APRS.
 - The polynomial 0x11D and the first root 1 are in neither. They follow from
   the recorded block: only with them do the errors come out at the places the
   paper gives, and the FCS of the frame fits.
-- **The order of the bits of the tag** is not in them either. Lowest bit
-  first is assumed, as for all the rest of the frame: **verify with another
-  FX.25 station**.
+- The order of the bits of the tag, lowest first, and the place of the zeros
+  of a short block, between data and parity, are not in them either. Both
+  were found by trying generated and transmitted packets with Dire Wolf
+  1.8 (2026-12-31).
 - IL2P: "IL2P Specification", draft v0.6 of 16 March 2024 (N. Carrillo,
   KK4HEJ), with its example packets.
 - Reed-Solomon: BBC R&D White Paper WHP 031.
@@ -76,6 +77,9 @@ bits. Roots from 0, same polynomial.
   no field says if it is there: 4 bytes are always waited for. If they do not
   fit, a block may have had at most 6 wrong bytes, and a packet without
   payload is dropped.
+
+- The first bit of the header, reserved in v0.6, is sent as 1 with a payload:
+  until v0.5 it stood for 16 bytes of parity, and Dire Wolf 1.8 still reads it.
 
 ## Receiver
 Each of the 20 sampling points of the AFSK decoder looks for the tags and the

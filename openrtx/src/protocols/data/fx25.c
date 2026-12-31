@@ -56,6 +56,14 @@ int fx25_findTag(const uint64_t bits)
     return -ENOENT;
 }
 
+/*
+ * A short block has its zeros between the data and the parity.
+ */
+static size_t gapLength(const struct format *format)
+{
+    return RS_BLOCK_MAX - format->data - format->parity;
+}
+
 size_t fx25_blockLength(const int format)
 {
     return (size_t)formats[format].data + formats[format].parity;
@@ -64,7 +72,8 @@ size_t fx25_blockLength(const int format)
 int fx25_decode(const int format, uint8_t *block)
 {
     const int corrected = rs_decode(block, fx25_blockLength(format),
-                                    formats[format].parity, FIRST_ROOT);
+                                    formats[format].parity, FIRST_ROOT,
+                                    gapLength(&formats[format]));
 
     return (corrected < 0) ? corrected : formats[format].data;
 }
@@ -98,7 +107,7 @@ int fx25_encode(const uint8_t *frame, const size_t bits, uint8_t *output,
     }
 
     rs_encode(data, format->data, &data[format->data], format->parity,
-              FIRST_ROOT);
+              FIRST_ROOT, gapLength(format));
     output[length - 1U] = FLAG;
 
     return (int)length;

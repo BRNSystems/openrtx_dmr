@@ -268,7 +268,8 @@ TEST_CASE("Every FX.25 format is received", "[aprs][fx25]")
         data.insert(data.end(), frame.begin(), frame.begin() + (bits + 7) / 8);
         data.resize(start + DATA[format], 0x7E);
         std::vector<uint8_t> parity(PARITY[format]);
-        rs_encode(&data[start], DATA[format], parity.data(), parity.size(), 1);
+        rs_encode(&data[start], DATA[format], parity.data(), parity.size(), 1,
+                  RS_BLOCK_MAX - DATA[format] - PARITY[format]);
         data.insert(data.end(), parity.begin(), parity.end());
         data.push_back(0x7E);
 
@@ -278,6 +279,32 @@ TEST_CASE("Every FX.25 format is received", "[aprs][fx25]")
         REQUIRE(frames.size() == 1);
         REQUIRE(frames[0].text == "hi");
     }
+}
+
+/*
+ * A short block with its parity as another decoder (Dire Wolf 1.8) wants it,
+ * tried with generated audio on 2026-12-31. The frame is N0CALL>APRS.
+ */
+static const uint8_t SHORT_DATA[] = {
+    0x7E, 0x82, 0xA0, 0xA4, 0xA6, 0x40, 0x40, 0x60, 0x9C, 0x60, 0x86, 0x82,
+    0x98, 0x98, 0x61, 0x03, 0xF0, 0x3E, 0xEC, 0xC2, 0xE4, 0xD2, 0xC2, 0xDC,
+    0xE8, 0x40, 0xC2, 0xCC, 0xE8, 0xCA, 0xE4, 0xA0, 0xA5, 0xFC, 0xFC, 0xFC,
+    0xFC, 0xFC, 0xFC, 0xFC, 0xFC, 0xFC, 0xFC, 0xFC, 0xFC, 0xFC, 0xFC, 0xFC,
+    0xFC, 0xFC, 0xFC, 0xFC, 0xFC, 0xFC, 0xFC, 0xFC, 0xFC, 0xFC, 0xFC, 0xFC,
+    0xFC, 0xFC, 0xFC, 0xFC,
+};
+static const uint8_t SHORT_PARITY[] = {
+    0xA8, 0xC6, 0xFD, 0x9D, 0xF1, 0x8E, 0x8D, 0xD0, 0x1E, 0x69, 0x29, 0x06,
+    0xF5, 0xE7, 0xFE, 0x1B,
+};
+
+TEST_CASE("FX.25 fills a short block before the parity", "[aprs][fx25]")
+{
+    uint8_t parity[sizeof(SHORT_PARITY)];
+
+    rs_encode(SHORT_DATA, sizeof(SHORT_DATA), parity, sizeof(parity), 1,
+              RS_BLOCK_MAX - sizeof(SHORT_DATA) - sizeof(parity));
+    REQUIRE(memcmp(parity, SHORT_PARITY, sizeof(parity)) == 0);
 }
 
 TEST_CASE("A frame too long for FX.25 is refused", "[aprs][fx25]")

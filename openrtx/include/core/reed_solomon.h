@@ -20,6 +20,10 @@ extern "C" {
  * is the data, then the parity; it may be shorter than 255 bytes. Half as many
  * wrong bytes as there is parity are corrected.
  *
+ * Bytes left out of a short block count as 0. Most formats leave them out
+ * before the data, where they change nothing; FX.25 between data and parity,
+ * which is the gap.
+ *
  * Made from the textbook description (BBC R&D White Paper WHP 031).
  */
 
@@ -34,9 +38,11 @@ extern "C" {
  * @param parity: filled with the parity.
  * @param parityLength: parity bytes, even, at most RS_PARITY_MAX.
  * @param firstRoot: exponent of the first root of the generator, 0 or 1.
+ * @param gap: zeros left out after the data.
  */
 void rs_encode(const uint8_t *data, const size_t length, uint8_t *parity,
-               const size_t parityLength, const uint8_t firstRoot);
+               const size_t parityLength, const uint8_t firstRoot,
+               const size_t gap);
 
 /**
  * Correct a block in place.
@@ -45,11 +51,12 @@ void rs_encode(const uint8_t *data, const size_t length, uint8_t *parity,
  * @param length: bytes of both.
  * @param parityLength: parity bytes, even, at most RS_PARITY_MAX.
  * @param firstRoot: exponent of the first root of the generator, 0 or 1.
+ * @param gap: zeros left out after the data; with them at most RS_BLOCK_MAX.
  * @return number of bytes corrected, -EINVAL for wrong lengths, -EBADMSG for
  * too many errors.
  */
 int rs_decode(uint8_t *block, const size_t length, const size_t parityLength,
-              const uint8_t firstRoot);
+              const uint8_t firstRoot, const size_t gap);
 
 #ifdef __cplusplus
 }

@@ -25,6 +25,7 @@
 #define SIXBIT_MASK 0x3FU
 #define BIT_UI 0x40U   ///< Byte 0.
 #define BIT_TYPE 0x80U ///< Byte 1: translated header.
+#define BIT_PARITY 0x80U ///< Byte 0: 16 bytes of parity in a block.
 #define PID_FIRST 1U   ///< Bytes 1 to 4, bit 6, highest bit first.
 #define PID_BITS 4U
 #define PID_NO_LAYER3 0xFU
@@ -134,7 +135,7 @@ int il2p_decodeBlock(uint8_t *block, const size_t dataLength,
                      const size_t parityLength)
 {
     const int corrected = rs_decode(block, dataLength + parityLength,
-                                    parityLength, FIRST_ROOT);
+                                    parityLength, FIRST_ROOT, 0U);
 
     if (corrected >= 0)
         descramble(block, dataLength);
@@ -299,7 +300,8 @@ static void encodeBlock(uint8_t *block, const size_t dataLength,
                         const size_t parityLength)
 {
     scramble(block, dataLength);
-    rs_encode(block, dataLength, &block[dataLength], parityLength, FIRST_ROOT);
+    rs_encode(block, dataLength, &block[dataLength], parityLength, FIRST_ROOT,
+              0U);
 }
 
 int il2p_encode(const uint8_t *frame, const size_t length, uint8_t *packet,
@@ -316,6 +318,9 @@ int il2p_encode(const uint8_t *frame, const size_t length, uint8_t *packet,
         memset(control, 0, sizeof(control));
 
     const size_t payload = length - carried;
+    // Reserved since v0.6, where it is always 16; before, 0 stood for less
+    if (payload > 0U)
+        control[0] |= BIT_PARITY;
     const size_t total = IL2P_SYNC_BYTES + IL2P_HEADER_BYTES + payload
                        + (blockCount(payload) * BLOCK_PARITY) + IL2P_CRC_BYTES;
     if (total > capacity)

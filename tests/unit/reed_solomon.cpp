@@ -31,11 +31,11 @@ TEST_CASE("Reed-Solomon parity of the IL2P examples", "[rs]")
 {
     std::array<uint8_t, 16> parity;
 
-    rs_encode(IL2P_HEADER.data(), 13, parity.data(), 2, 0);
+    rs_encode(IL2P_HEADER.data(), 13, parity.data(), 2, 0, 0);
     REQUIRE(parity[0] == IL2P_HEADER[13]);
     REQUIRE(parity[1] == IL2P_HEADER[14]);
 
-    rs_encode(IL2P_PAYLOAD.data(), 9, parity.data(), 16, 0);
+    rs_encode(IL2P_PAYLOAD.data(), 9, parity.data(), 16, 0, 0);
     for (size_t i = 0; i < parity.size(); i++)
         REQUIRE(parity[i] == IL2P_PAYLOAD[9 + i]);
 }
@@ -47,12 +47,14 @@ TEST_CASE("Reed-Solomon corrects up to half the parity", "[rs]")
     for (size_t parity : { 2, 16, 24, 32, 64 }) {
         for (size_t length : { parity + 1, (size_t)100, (size_t)255 }) {
             for (uint8_t root : { 0, 1 }) {
+                // A gap before the parity only in the short blocks
+                const size_t gap = root * (RS_BLOCK_MAX - length);
                 for (size_t errors = 0; errors <= (parity / 2); errors++) {
                     std::array<uint8_t, RS_BLOCK_MAX> block;
                     for (auto &byte : block)
                         byte = (uint8_t)random();
                     rs_encode(block.data(), length - parity,
-                              &block[length - parity], parity, root);
+                              &block[length - parity], parity, root, gap);
 
                     auto received = block;
                     size_t spoiled = 0;
@@ -64,7 +66,8 @@ TEST_CASE("Reed-Solomon corrects up to half the parity", "[rs]")
                         spoiled++;
                     }
 
-                    REQUIRE(rs_decode(received.data(), length, parity, root)
+                    REQUIRE(rs_decode(received.data(), length, parity, root,
+                                      gap)
                             == (int)errors);
                     REQUIRE(received == block);
                 }
@@ -83,7 +86,7 @@ TEST_CASE("Reed-Solomon refuses noise and leaves it unchanged", "[rs]")
         for (auto &byte : block)
             byte = (uint8_t)random();
         const auto before = block;
-        const int result = rs_decode(block.data(), block.size(), 32, 1);
+        const int result = rs_decode(block.data(), block.size(), 32, 1, 0);
         if (result < 0)
             REQUIRE(block == before);
         else
@@ -92,6 +95,6 @@ TEST_CASE("Reed-Solomon refuses noise and leaves it unchanged", "[rs]")
     REQUIRE(accepted == 0);
 
     uint8_t small[8] = {};
-    REQUIRE(rs_decode(small, sizeof(small), 8, 0) == -EINVAL);
-    REQUIRE(rs_decode(small, sizeof(small), 0, 0) == -EINVAL);
+    REQUIRE(rs_decode(small, sizeof(small), 8, 0, 0) == -EINVAL);
+    REQUIRE(rs_decode(small, sizeof(small), 0, 0, 0) == -EINVAL);
 }
