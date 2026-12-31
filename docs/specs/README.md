@@ -63,6 +63,7 @@ right.
 | Spec | About | Milestone |
 |---|---|---|
 | [aprs-mice.md](aprs-mice.md) | APRS Mic-E and telemetry | later |
+| [aprs-fec.md](aprs-fec.md) | APRS with error correction: FX.25, IL2P | later |
 | [kiss-tnc.md](kiss-tnc.md) | KISS for APRS programs | later |
 | [sstv-rx.md](sstv-rx.md) | SSTV reception | M10 |
 | [sstv-save.md](sstv-save.md) | saving SSTV pictures | M10 follow-up |
