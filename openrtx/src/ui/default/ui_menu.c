@@ -1829,8 +1829,12 @@ void _ui_drawSmsCompose(ui_state_t *ui_state)
                     _ui_msgTransportName(ui_state->sms_transport),
                     currentLanguage->msgMessage);
     if (ui_state->edit_sms_target) {
-        _ui_msgDrawField(_ui_msgAddressLabel(ui_state->sms_transport),
-                         ui_state->new_sms_target, SMS_TARGET_MAX);
+        const char *label = _ui_msgAddressLabel(ui_state->sms_transport);
+        if (ui_state->sms_target_call)
+            label = "Callsign";
+        else if (ui_state->sms_transport == SMS_TRANSPORT_MESH)
+            label = "ID, # callsign";
+        _ui_msgDrawField(label, ui_state->new_sms_target, SMS_TARGET_MAX);
     } else if (ui_state->edit_sms_text) {
         _ui_drawMessageEditor(ui_state, ui_state->new_sms_text);
     } else {

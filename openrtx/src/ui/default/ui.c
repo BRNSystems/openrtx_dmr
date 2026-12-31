@@ -63,6 +63,7 @@
 #ifdef CONFIG_SCRIPT
 #include "core/script_run.h"
 #endif
+#include "core/callsign_id.h"
 #include "core/converter.h"
 #include "core/tune_target.h"
 #include "core/dmr_call.h"
@@ -4173,6 +4174,15 @@ static bool _ui_sms_callsignRecipient(const uint8_t transport)
 }
 
 /*
+ * Whether letters are typed for the recipient: also for mesh, after #.
+ */
+static bool _ui_sms_typesCall(void)
+{
+    return _ui_sms_callsignRecipient(ui_state.sms_transport)
+        || ui_state.sms_target_call;
+}
+
+/*
  * Longest message a transport carries.
  */
 static uint8_t _ui_sms_textMax(const uint8_t transport)
@@ -4517,6 +4527,28 @@ static bool _ui_sms_badRecipient(ui_state_t *ui_state)
     return _ui_sms_notSent(ui_state, currentLanguage->msgCheckRecipient);
 }
 
+/*
+ * Put the DMR ID of the callsign typed for a mesh message in its place, or
+ * say why there is none.
+ */
+static void _ui_sms_findCall(ui_state_t *ui_state)
+{
+    char *target = ui_state->new_sms_target;
+    uint32_t id;
+
+    ui_state->sms_target_call = false;
+    const int ret = callsignId_find(target, &id);
+    if (ret == 0) {
+        sniprintf(target, sizeof(ui_state->new_sms_target), "%lu",
+                  (unsigned long)id);
+        return;
+    }
+
+    target[0] = '\0';
+    _ui_msgNotice(ui_state, (ret == -EEXIST) ? "Has several IDs" :
+                                               "Callsign unknown");
+}
+
 #ifdef CONFIG_MSG_CRYPT
 /*
  * Why a message to a contact with a key is not sent.
@@ -4692,6 +4724,7 @@ void _ui_msgComposeTo(ui_state_t *ui_state, const uint8_t transport,
 void _ui_msgTypeRecipient(ui_state_t *ui_state)
 {
     ui_state->edit_sms_target = true;
+    ui_state->sms_target_call = false;
     ui_state->input_position = strlen(ui_state->new_sms_target);
     ui_state->last_keypress = 0;
     state.ui_screen = SMS_COMPOSE;
@@ -6298,15 +6331,23 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                     if (msg.keys & KEY_ENTER) {
                         _ui_textInputConfirm(ui_state.new_sms_target);
                         ui_state.edit_sms_target = false;
+                        if (ui_state.sms_target_call)
+                            _ui_sms_findCall(&ui_state);
+                    } else if ((msg.keys & KEY_HASH) && !_ui_sms_typesCall()
+                               && (ui_state.sms_transport
+                                   == SMS_TRANSPORT_MESH)) {
+                        ui_state.sms_target_call = true;
+                        _ui_textInputReset(ui_state.new_sms_target,
+                                           sizeof(ui_state.new_sms_target));
                     } else if (msg.keys & KEY_ESC) {
                         ui_state.edit_sms_target = false;
                     } else if (msg.keys & KEY_UP || msg.keys & KEY_DOWN ||
                                msg.keys & KEY_LEFT || msg.keys & KEY_RIGHT) {
                         _ui_textInputDel(ui_state.new_sms_target);
-                    } else if (_ui_sms_callsignRecipient(ui_state.sms_transport)
+                    } else if (_ui_sms_typesCall()
                                    ? input_isCharPressed(msg)
                                    : input_isNumberPressed(msg)) {
-                        if (_ui_sms_callsignRecipient(ui_state.sms_transport))
+                        if (_ui_sms_typesCall())
                             _ui_textInputKeypad(ui_state.new_sms_target,
                                                 SMS_TARGET_MAX,
                                                 msg, true);

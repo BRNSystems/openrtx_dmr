@@ -837,6 +837,7 @@ typedef struct ui_state_t
     char new_sms_text[SMS_HISTORY_TEXT_SIZE];
     bool text_ptt_held;     // PTT seen held, in a text mode or not
     bool edit_sms_target;
+    bool sms_target_call;   // Mesh: a callsign is typed, no number
     bool edit_sms_text;
     struct sms_history_entry sms_history[8]; // Inbox rows on screen
     uint8_t sms_history_count;               // Rows loaded
