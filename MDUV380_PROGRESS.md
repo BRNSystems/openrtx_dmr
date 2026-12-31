@@ -12,11 +12,16 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
-- **Newest: `mduv3x0p` at e3b6621d** (answers-key: DMR answers in standby,
-  pings and games were never keyed), 14 targets, 153 tests OK, **not flashed**:
-  the pager agent has the radio. After it: flash, repeat the on-air tests
-  listed in MDUV380_TESTS.md. net-services conflicts in the settings files:
-  keep the settings of `mduv3x0p` first, append its own.
+- **Newest: `mduv3x0p` at e3b6621d**, 14 targets, 153 tests OK, **flashed**,
+  DMR answers in standby and pings from their screen checked on the air.
+  Agents in parallel (user, 2026-12-31), common rules in the scratchpad's
+  brief.md: `net-services`/`net-services-air` (merges mduv3x0p itself),
+  `decoders` (FX.25, RS41, SAME), `field-more` (satellites, radar, TOTP ...),
+  `everyday-more` (faults, CSBK preamble, standby rest, APRS beacons); pager
+  project: `digimodes` (browser), `app-digi` (Android app, VPN). Merge one at a
+  time, net-services first; settings and strings conflict: append. The main
+  session alone uses the radio and the USRP. Next on the air: deviation and
+  carrier swing of M17, then the pager's other modes.
 - **Saved 2026-12-31 (dark mode, RX after TX):** `mduv3x0p` at 9438fa71
   (merged: dark-mode, docs-guide, answers-test), 14 targets, 153 tests OK,
   flashed. **Fixed: after every transmission the receiver was off frequency**

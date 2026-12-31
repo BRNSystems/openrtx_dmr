@@ -235,6 +235,16 @@ transmit there), receive on "TX/RX"; carrier offset
   the PC's PTT, which sends silence).
 - [ ] Repeater DMR, private call and answer, tones, SSTV, Hell text, files.
 
+### M17 with the pager as the other station (2026-12-31)
+
+433.5 MHz, radio 1 mW, pager -30 dBm, a few metres apart; measured by the
+agent of the pager project.
+- Texts radio to pager 8 of 8, pager to radio 4 of 4. Pager pings the radio,
+  32 bytes: 10 of 13 answered, about 620 ms.
+- Open on the radio: M17 deviation of the outer symbols about 1.76 instead of
+  2.4 kHz; the carrier swings by several kHz for 150 ms at the start; M17 goes
+  deaf after a text refused by a TX inhibit (being fixed, `everyday-more`).
+
 ### Dark mode, answers alone, RX after TX, `mduv3x0p` 9438fa71 (2026-12-31)
 
 433.5 MHz, 1 mW, a confirmed DMR packet of the radio recorded with the USRP
@@ -247,9 +257,13 @@ and played back to it (port B).
   own packet refused. On: both sent.
 - Cause found: the check at keying refused what the first check had let
   through. Also hit pings and game packets sent from their own screens (DMR).
-  Fixed in e3b6621d, unit tests now look at the keying. **To do on the air:**
-  standby "Answers", a ping and a game packet from their screens, a file
-  transfer; the fix is not flashed yet.
+  Fixed in e3b6621d, unit tests now look at the keying. Flashed and repeated
+  the same day: "Answers" in the dark: 4 of 4 requests answered and keyed, own
+  packet refused; two pings from their screen keyed, carrier seen by the USRP;
+  a file transfer to nobody keyed its first packet. Game packets: unit test
+  only. No second radio took part, so delivery is not shown.
+- `rtxctl.py dual a` does nothing while the window "Transfer failed" is open,
+  and does not say so.
 - Many answers said "CRC error": the playback was off frequency (fine from
   +150 Hz, poor at -352 Hz, the offset used in earlier tests).
 - Not tested: the menu key held by hand to wake it, dark mode after power-on,
