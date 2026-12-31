@@ -21,15 +21,43 @@
  */
 
 static const uint16_t options[] = {
-    SETTING_PARROT,     SETTING_PARROT_PAUSE, SETTING_PARROT_ID,
-    SETTING_RELAY_TIME, SETTING_RELAY_SHARE,
+    SETTING_PARROT,      SETTING_PARROT_PAUSE,    SETTING_PARROT_ID,
+    SETTING_GATEWAY,     SETTING_GATEWAY_CHANNEL, SETTING_RELAY_TIME,
+    SETTING_RELAY_SHARE,
 };
 
 static uint8_t option;
 
 const char *_ui_relayMark(void)
 {
-    return (last_state.settings.parrot != RELAY_OFF) ? "PARROT" : NULL;
+    const bool voice = last_state.settings.parrot != RELAY_OFF;
+    const bool text = last_state.settings.gateway != RELAY_OFF;
+
+    if (voice && text)
+        return "PAR+GW";
+    if (voice)
+        return "PARROT";
+    return text ? "GATEWAY" : NULL;
+}
+
+/*
+ * Digits type the number of the channel, '#' clears it.
+ */
+static void typeChannel(const kbd_msg_t msg)
+{
+    int64_t value = 0;
+
+    if (!input_isCharPressed(msg)
+        || (options[option] != SETTING_GATEWAY_CHANNEL))
+        return;
+
+    const uint8_t key = input_getPressedChar(msg);
+    settings_getNumber(&state.settings, SETTING_GATEWAY_CHANNEL, &value);
+    if (key < 10)
+        value = ((value * 10) + key) % 10000;
+    else
+        value = 0;
+    settings_setNumber(&state.settings, SETTING_GATEWAY_CHANNEL, value);
 }
 
 static int enter(void)
@@ -49,6 +77,8 @@ static bool onKey(const kbd_msg_t msg, bool *home)
         _ui_settingsListChange(options[option], true);
     else if (msg.keys & KEY_LEFT)
         _ui_settingsListChange(options[option], false);
+    else
+        typeChannel(msg);
 
     return true;
 }

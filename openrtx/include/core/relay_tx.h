@@ -38,7 +38,7 @@ int relayTx_allowed(void);
 bool relayTx_quiet(const uint32_t now);
 
 /**
- * Take a transmission from the limits. The one that starts within 2 s is
+ * Take a transmission from the limits. The one that starts within 5 s is
  * counted, and ended by relayTx_run() if it has to be.
  *
  * @param ms: how long it will be.

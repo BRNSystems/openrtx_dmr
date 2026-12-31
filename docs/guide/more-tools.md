@@ -174,3 +174,22 @@ radio is on; stay on the main screen, without scan and dual watch.
 - Two parrots on one channel recognize each other by the length of the overs. In
   FM this means that an over exactly as long as the one before is left out.
 - The PTT works as always and ends a repetition.
+
+**Repeat text** is a gateway for messages. What the radio receives in the mode
+it is on goes out again in another mode, for example from a pager transmitter to
+M17.
+
+1. In Messages > Contacts, add a contact with the name **Relay**, the mode the
+   messages are to go to, and the address (a callsign, a DMR ID or a RIC). With
+   a second one of the same name in the mode you listen in, it works in both
+   directions.
+2. Set **Text channel** to 0 to send on the same frequency, or to the number of
+   a memory channel. DMR always needs a DMR channel here. Type the digits; `#`
+   clears it.
+3. Turn **Repeat text** on. GATEWAY stands in the top bar.
+
+The radio has one receiver: it changes the mode, waits for a quiet moment,
+sends, and comes back. A message that arrives in these seconds is lost. The text
+begins with `>` and the address of the sender; such a text is never sent on by
+another radio, so gateways do not play ping-pong. The same text within ten
+minutes is sent on once. Pagers take 40 characters: longer messages are cut.

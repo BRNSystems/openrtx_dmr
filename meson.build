@@ -599,6 +599,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/sun.c',
              'openrtx/src/core/missed_calls.c',
              'openrtx/src/core/morse_trainer.c',
+             'openrtx/src/core/gateway.c',
              'openrtx/src/core/parrot.c',
              'openrtx/src/core/relay_tx.c',
              'openrtx/src/core/sha1.c',
@@ -826,6 +827,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/sun.c',
                'openrtx/src/core/missed_calls.c',
                'openrtx/src/core/morse_trainer.c',
+               'openrtx/src/core/gateway.c',
                'openrtx/src/core/parrot.c',
                'openrtx/src/core/relay_tx.c',
                'openrtx/src/core/sha1.c',
@@ -2011,6 +2013,15 @@ parrot_test = executable('parrot_test',
                                                      'tests/unit/parrot.cpp'],
                          kwargs  : relay_test_opts)
 
+gateway_test = executable('gateway_test',
+                          sources : relay_test_src + ['openrtx/src/core/gateway.c',
+                                                      'openrtx/src/core/msg_contacts.c',
+                                                      'openrtx/src/core/text_file.c',
+                                                      'openrtx/src/core/csv.c',
+                                                      'openrtx/src/protocols/data/sms_history.c',
+                                                      'tests/unit/gateway.cpp'],
+                          kwargs  : relay_test_opts)
+
 recorder_over_test = executable('recorder_over_test',
                                 sources : unit_test_src + ['tests/unit/recorder_over.cpp'],
                                 kwargs  : unit_test_opts)
@@ -2764,6 +2775,7 @@ test('Position Test', position_test)
 test('Missed Calls Test', missed_calls_test)
 test('Morse Trainer Test', morse_trainer_test)
 test('Parrot Test', parrot_test)
+test('Text Gateway Test', gateway_test)
 test('Recorder Overs Test', recorder_over_test)
 test('One-Time Codes Test', totp_test)
 test('Repeaters Test', repeaters_test)

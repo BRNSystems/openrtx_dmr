@@ -16,7 +16,7 @@
 #include "rtx/rtx.h"
 #include <errno.h>
 
-#define START_MS 2000                ///< From the claim to the transmission.
+#define START_MS 5000                ///< From the claim to the transmission.
 #define LOOK_MS 100                  ///< Between two looks at the channel.
 #define LOOKS 3                      ///< Quiet ones needed in a row.
 

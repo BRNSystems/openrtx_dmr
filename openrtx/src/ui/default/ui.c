@@ -91,6 +91,7 @@
 #endif
 #ifdef CONFIG_SMS_HISTORY
 #include "core/msg_contacts.h"
+#include "core/gateway.h"
 #endif
 #ifdef CONFIG_CW
 #include "protocols/data/cw.h"
@@ -8016,6 +8017,9 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 status.smsRxDestinationCall,
                 sizeof(received.destination_call) - 1U);
             _ui_sms_queue(&received);
+#ifdef CONFIG_PARROT
+            gateway_received(&received, (uint32_t)getTick());
+#endif
             lastSmsGeneration = status.smsRxGeneration;
         }
         if (status.smsTxGeneration != lastSmsTxGeneration) {
