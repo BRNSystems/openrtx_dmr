@@ -188,7 +188,9 @@ public:
     }
 
     /**
-     * Enable a DCS code for transmission.
+     * Enable a DCS code for transmission. The chip takes the code when TX
+     * starts, so call this before setFuncMode(); a code set during TX is not
+     * sent (measured with an SDR on an MD-UV390 Plus).
      *
      * @param word: 23-bit DCS word, from dcs_word().
      * @param inverted: true to send the code inverted.
@@ -198,6 +200,14 @@ public:
         setCdcssWord(word);
         maskSetRegister(0x4E, TX_SUBAUDIO_MASK,
                         inverted ? TX_CDCSS_INVERTED : TX_CDCSS_NORMAL);
+    }
+
+    /**
+     * Start TX again while it is on, to send a DCS code set in between.
+     */
+    void restartTx()
+    {
+        reloadConfig();
     }
 
     /**
