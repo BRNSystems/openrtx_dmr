@@ -4797,7 +4797,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_sms)
 
     p = sub.add_parser("rtty", help="send an RTTY text message")
-    p.add_argument("id", type=int, help="station ID, 0 for everybody")
+    p.add_argument("id", type=int, help="station ID, 16777215 for everybody")
     p.add_argument("text")
     p.set_defaults(func=cmd_rtty)
 
