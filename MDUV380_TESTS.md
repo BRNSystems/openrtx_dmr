@@ -235,6 +235,17 @@ transmit there), receive on "TX/RX"; carrier offset
   the PC's PTT, which sends silence).
 - [ ] Repeater DMR, private call and answer, tones, SSTV, Hell text, files.
 
+### Settings saved in the background (branch settings-save)
+
+- [ ] `rtxctl config set contrast=...`, 2 s later `rtxctl ptt 2`: the over is
+  2 s long at the SDR, not 1.3 s; keys and screen go on meanwhile.
+- [ ] PTT held 1 s after a change, for 10 s: `config get` afterwards has the
+  change, the log has no "skipped" line after a restart.
+- [ ] VFO switched to DMR with the keys, restart: no "skipped" in the log.
+- [ ] Change, power off within 1 s, on again: the change is there.
+- [ ] A screenshot during a PTT from the PC; `rtxctl stacks` (settings,
+  picture, usb sync) and `rtxctl memory` afterwards.
+
 ### Network services on the radio (2026-12-31)
 
 `mduv3x0p` 62c141d9, Linux PC, USB cable:
