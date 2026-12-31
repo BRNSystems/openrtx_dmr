@@ -7,7 +7,15 @@
 #include "protocols/data/cw.h"
 
 #include <math.h>
+#include <stdint.h>
 #include <string.h>
+
+#define WINDOW_MS 10U       ///< Time over which a tone is looked for.
+#define GLITCH_WINDOWS 2U   ///< Windows that make a change.
+#define TONE_STEP_HZ 75.0f  ///< Between the pitches looked for.
+#define MIN_ENERGY 1000.0f  ///< Of a window that is not silent.
+#define MIN_SHARE 0.18f     ///< Power in the tone; one alone has 0.5.
+#define MIN_DOT 2.0f        ///< Shortest dot, windows: 60 words per minute.
 
 struct cw_character {
     char character;
@@ -122,79 +130,144 @@ bool cw_decoder_init(struct cw_decoder *decoder, const uint32_t sample_rate,
         return false;
 
     memset(decoder, 0, sizeof(*decoder));
-    decoder->sample_rate = sample_rate;
-    decoder->dot_samples = (sample_rate * 1200U) / (words_per_minute * 1000U);
-    decoder->window_samples = sample_rate / 100U;
-    decoder->tone_coefficient =
-        2.0f
-        * cosf((float)(2.0 * 3.14159265358979323846 * tone_hz / sample_rate));
-    return decoder->dot_samples > 0U && decoder->window_samples > 0U;
-}
-
-static bool window_is_keyed(const struct cw_decoder *decoder)
-{
-    if (decoder->energy < 1000.0f)
-        return false;
-
-    const float tonePower = decoder->goertzel_q1 * decoder->goertzel_q1
-                          + decoder->goertzel_q2 * decoder->goertzel_q2
-                          - decoder->tone_coefficient * decoder->goertzel_q1
-                                * decoder->goertzel_q2;
-    return tonePower > decoder->energy * decoder->window_samples * 0.18f;
-}
-
-static bool decode_character(struct cw_decoder *decoder, char *output,
-                             const size_t output_capacity, size_t *produced)
-{
-    if ((decoder->symbol_count == 0U) || (*produced >= output_capacity))
-        return false;
-
-    decoder->symbols[decoder->symbol_count] = '\0';
-    output[(*produced)++] = morse_character(decoder->symbols);
-    decoder->symbol_count = 0U;
+    decoder->window_samples = sample_rate * WINDOW_MS / 1000U;
+    decoder->dot = 1200.0f / (float)(words_per_minute * WINDOW_MS);
     decoder->character_decoded = true;
+    decoder->space_decoded = true;
+    for (size_t i = 0U; i < CW_DECODER_TONES; i++) {
+        const float hz = (float)tone_hz
+                       + TONE_STEP_HZ
+                             * ((float)i - (float)(CW_DECODER_TONES / 2));
+        decoder->coefficients[i] =
+            2.0f * cosf(2.0f * 3.14159265f * hz / (float)sample_rate);
+    }
+
     return true;
+}
+
+/*
+ * End the window: is there a tone in it?
+ */
+static bool window_is_keyed(struct cw_decoder *decoder)
+{
+    const float energy = decoder->energy;
+    float best = 0.0f;
+
+    for (size_t i = 0U; i < CW_DECODER_TONES; i++) {
+        const float q1 = decoder->q1[i];
+        const float q2 = decoder->q2[i];
+        best = fmaxf(best, (q1 * q1) + (q2 * q2)
+                               - (decoder->coefficients[i] * q1 * q2));
+        decoder->q1[i] = 0.0f;
+        decoder->q2[i] = 0.0f;
+    }
+    decoder->energy = 0.0f;
+    decoder->window_count = 0U;
+
+    return (energy >= MIN_ENERGY)
+        && (best > (energy * (float)decoder->window_samples * MIN_SHARE));
+}
+
+/*
+ * Take the length of a mark or gap that ended, and with it the speed. Marks and
+ * gaps of one length do not tell whether they are dots or dashes: then the
+ * speed stays.
+ */
+static void add_interval(struct cw_decoder *decoder, const uint16_t windows)
+{
+    uint16_t *list = decoder->intervals;
+
+    if (decoder->interval_count == CW_DECODER_INTERVALS) {
+        decoder->interval_count--;
+        memmove(&list[0], &list[1], decoder->interval_count * sizeof(list[0]));
+    }
+    list[decoder->interval_count++] = windows;
+
+    uint16_t shortest = UINT16_MAX;
+    uint16_t longest = 0U;
+    for (size_t i = 0U; i < decoder->interval_count; i++) {
+        if (list[i] < shortest)
+            shortest = list[i];
+        if (list[i] > longest)
+            longest = list[i];
+    }
+    if (longest < (2U * shortest))
+        return;
+
+    // The windows cut a dot to one more or one less
+    const float limit = (1.7f * (float)shortest) + 0.5f;
+    float sum = 0.0f;
+    size_t count = 0U;
+    for (size_t i = 0U; i < decoder->interval_count; i++) {
+        if ((float)list[i] <= limit) {
+            sum += (float)list[i];
+            count++;
+        }
+    }
+    decoder->dot = fmaxf(sum / (float)count, MIN_DOT);
+}
+
+static char decode_character(struct cw_decoder *decoder)
+{
+    char pattern[CW_DECODER_SYMBOLS + 1];
+
+    for (size_t i = 0U; i < decoder->mark_count; i++)
+        pattern[i] = ((float)decoder->marks[i] < (2.0f * decoder->dot)) ? '.' :
+                                                                          '-';
+    pattern[decoder->mark_count] = '\0';
+    decoder->mark_count = 0U;
+
+    return morse_character(pattern);
+}
+
+/*
+ * The mark or gap under way is over. The first gap after a word says nothing
+ * about the speed, however long it is.
+ */
+static void end_interval(struct cw_decoder *decoder)
+{
+    if (decoder->keyed) {
+        add_interval(decoder, decoder->length);
+        if (decoder->mark_count < CW_DECODER_SYMBOLS)
+            decoder->marks[decoder->mark_count++] = decoder->length;
+        decoder->character_decoded = false;
+        decoder->space_decoded = false;
+    } else if (!decoder->space_decoded) {
+        add_interval(decoder, decoder->length);
+    }
 }
 
 static void process_window(struct cw_decoder *decoder, char *output,
                            const size_t output_capacity, size_t *produced)
 {
     const bool keyed = window_is_keyed(decoder);
-    decoder->goertzel_q1 = 0.0f;
-    decoder->goertzel_q2 = 0.0f;
-    decoder->energy = 0.0f;
-    decoder->window_count = 0U;
 
-    if (keyed) {
-        if (!decoder->keyed) {
-            decoder->gap_samples = 0U;
-            decoder->character_decoded = false;
-            decoder->space_decoded = false;
-        }
-        decoder->mark_samples += decoder->window_samples;
-    } else {
-        if (decoder->keyed) {
-            if (decoder->symbol_count < sizeof(decoder->symbols) - 1U) {
-                decoder->symbols[decoder->symbol_count++] =
-                    decoder->mark_samples < decoder->dot_samples * 2U ? '.' :
-                                                                        '-';
-            }
-            decoder->mark_samples = 0U;
-        }
-        decoder->gap_samples += decoder->window_samples;
-        const uint32_t characterGap = decoder->dot_samples * 5U / 2U;
-        const uint32_t wordGap = decoder->dot_samples * 11U / 2U;
-        if (!decoder->character_decoded
-            && (decoder->gap_samples >= characterGap))
-            decode_character(decoder, output, output_capacity, produced);
-        if (decoder->character_decoded && !decoder->space_decoded
-            && (decoder->gap_samples >= wordGap)
-            && (*produced < output_capacity)) {
-            output[(*produced)++] = ' ';
-            decoder->space_decoded = true;
-        }
+    if (decoder->length < UINT16_MAX)
+        decoder->length++;
+
+    if (keyed == decoder->keyed) {
+        decoder->opposite = 0U;
+    } else if (++decoder->opposite >= GLITCH_WINDOWS) {
+        // One window alone was a crack or a drop out, two are a change
+        decoder->length -= decoder->opposite;
+        end_interval(decoder);
+        decoder->keyed = keyed;
+        decoder->length = decoder->opposite;
+        decoder->opposite = 0U;
     }
-    decoder->keyed = keyed;
+
+    if (decoder->keyed || (*produced >= output_capacity))
+        return;
+
+    const float gap = (float)(decoder->length - decoder->opposite);
+    if (!decoder->character_decoded && (gap > (2.0f * decoder->dot))) {
+        output[(*produced)++] = decode_character(decoder);
+        decoder->character_decoded = true;
+    } else if (decoder->character_decoded && !decoder->space_decoded
+               && (gap > (5.0f * decoder->dot))) {
+        output[(*produced)++] = ' ';
+        decoder->space_decoded = true;
+    }
 }
 
 size_t cw_decoder_process(struct cw_decoder *decoder, const int16_t *samples,
@@ -209,11 +282,13 @@ size_t cw_decoder_process(struct cw_decoder *decoder, const int16_t *samples,
     for (size_t i = 0U; i < sample_count; i++) {
         const float sample = (float)dsp_dcBlockFilter(&decoder->dc,
                                                        samples[i]);
-        const float q0 = sample
-                       + decoder->tone_coefficient * decoder->goertzel_q1
-                       - decoder->goertzel_q2;
-        decoder->goertzel_q2 = decoder->goertzel_q1;
-        decoder->goertzel_q1 = q0;
+        for (size_t t = 0U; t < CW_DECODER_TONES; t++) {
+            const float q0 = sample
+                           + (decoder->coefficients[t] * decoder->q1[t])
+                           - decoder->q2[t];
+            decoder->q2[t] = decoder->q1[t];
+            decoder->q1[t] = q0;
+        }
         decoder->energy += sample * sample;
 
         if (++decoder->window_count >= decoder->window_samples)
