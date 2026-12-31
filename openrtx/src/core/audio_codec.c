@@ -8,6 +8,7 @@
 #include "core/memory_profiling.h"
 #include "core/audio_codec.h"
 #include "core/codec2_state.h"
+#include "core/rx_filter.h"
 #ifdef CONFIG_HOSTLINK
 #include "core/hostlink.h"
 #endif
@@ -377,6 +378,8 @@ static void *decodeFunc(void *arg)
         return NULL;
     }
 
+    struct rxFilter *filter = rxFilter_create(oPath, false);
+
     // Ensure that thread start is correctly synchronized with the output
     // stream to avoid having the decode function writing in a memory area
     // being read at the same time by the output stream system causing cracking
@@ -418,7 +421,7 @@ static void *decodeFunc(void *arg)
             for (size_t i = 0; i < CODEC2_FRAME_SAMPLES; i++)
                 audioBuf[i] *= 2;
 #endif
-
+            rxFilter_process(filter, audioBuf, CODEC2_FRAME_SAMPLES);
         } else {
             memset(audioBuf, 0x00, CODEC2_FRAME_SAMPLES * sizeof(int16_t));
         }
@@ -427,6 +430,7 @@ static void *decodeFunc(void *arg)
     }
 
     audioStream_terminate(oStream);
+    rxFilter_destroy(filter);
     codec2_destroy(codec2);
 
     // In case thread terminates due to invalid path or stream error, detach it

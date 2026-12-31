@@ -244,6 +244,11 @@ extern const struct Adc adc1;
 #define CONFIG_MORSE_TRAINER /* docs/specs/morse-trainer.md */
 #define CONFIG_MISSED_CALLS /* docs/specs/missed-calls.md */
 #define CONFIG_CONVERTER  /* Shown offset: docs/specs/converter.md */
+#define CONFIG_RX_FILTER  /* Equalizer, notch: docs/specs/rx-filter.md */
+#define CONFIG_FM_RX_FILTER /* ... on FM voice, needs CONFIG_RX_FILTER */
+#ifdef CONFIG_MCU_AUDIO_MOD
+#define CONFIG_FM_RX_FLAT true /* SOURCE_RTX is the discriminator */
+#endif
 #define CONFIG_SATELLITES /* Passes, Doppler: docs/specs/satellites.md */
 #define CONFIG_RADAR      /* APRS stations around: docs/specs/radar.md */
 
