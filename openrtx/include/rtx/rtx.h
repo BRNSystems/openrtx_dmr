@@ -58,7 +58,8 @@ typedef struct
             ledsOff    : 1, /**< Blackout: keep the LEDs dark  */
             rxSave     : 1, /**< Sleep while it is quiet       */
             txRepliesOnly : 1, /**< Standby: send only answers */
-            pttLocked  : 1, /**< Not the user's channel: no PTT */
+            pttLocked  : 1, /**< Not the user's channel: no PTT,
+                              *   nothing sent but smsTxRequest */
             _padding2  : 1; /**< Padding to 8 bits             */
 #ifdef CONFIG_NOISE_SQUELCH
     uint8_t sqlMode    : 2, /**< enum sqlMode                  */

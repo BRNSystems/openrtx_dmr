@@ -447,6 +447,9 @@ void OpMode_M17::offState(rtxStatus_t *const status)
     audioPath_release(txAudioPath);
     speechEnd();
 
+    if(status->pttLocked)
+        dropPending(status);
+
     #ifdef CONFIG_M17_IP
     // An IP packet, already in place: before anything that builds another
     if(netReady)
@@ -492,7 +495,7 @@ void OpMode_M17::offState(rtxStatus_t *const status)
 
     #ifdef CONFIG_M17_DEST
     // A reflector command to send at once, never with TX disabled
-    if(commandPending)
+    if(commandPending && !status->pttLocked)
     {
         commandPending = false;
         if(rtx_txDisabled(status) == false)
@@ -691,7 +694,7 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
     status->rxActivity = locked;
 
     // A mesh frame whose time has come: through the request below
-    if(mesh && (mesh_poll(mesh.get(), getTick()) > 0))
+    if(mesh && !status->pttLocked && (mesh_poll(mesh.get(), getTick()) > 0))
         status->smsTxRequest = SMS_TX_REQUEST_M17;
 
     // PTT, or a text message to send: through OFF to TX
@@ -702,15 +705,22 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
         smsRequest = false;
     #endif
     #ifdef CONFIG_M17_DEST
-    smsRequest |= commandPending;
+    smsRequest |= commandPending && !status->pttLocked;
     #endif
-    if(gameLink_textPending() && !rtx_txDisabledForFileSend(status, true)
+    if(gameLink_textPending() && !status->pttLocked
+       && !rtx_txDisabledForFileSend(status, true)
        && (lock == false))
         smsRequest = true;
     #ifdef CONFIG_M17_IP
     arqUnpack();
-    if(!smsRequest && !voicePtt(status)
-       && (arqPoll(status, lock) || ((lock == false) && takeNet(status))))
+    // An answer kept until the user's channel is back would come too late
+    if(status->pttLocked)
+    {
+        if(arq)
+            takeAnswer();
+    }
+    else if(!smsRequest && !voicePtt(status)
+            && (arqPoll(status, lock) || ((lock == false) && takeNet(status))))
         smsRequest = netReady = true;
     #endif
     const bool ptt = voicePtt(status) && !rtx_txDisabledForFileSend(
@@ -919,6 +929,23 @@ bool OpMode_M17::startSms(rtxStatus_t *const status)
     return built;
 }
 
+void OpMode_M17::dropPending(rtxStatus_t *const status)
+{
+    if(meshTxPending)
+    {
+        meshTxPending = false;
+        status->smsTxRequest = SMS_TX_REQUEST_NONE;
+    }
+
+    #ifdef CONFIG_M17_IP
+    if(netReady)
+    {
+        netReady = false;
+        endPacket(status, -EPERM);
+    }
+    #endif
+}
+
 void OpMode_M17::startPacket(const char *destination)
 {
     packetDest  = M17::Callsign(destination);
@@ -933,7 +960,7 @@ bool OpMode_M17::startGame(rtxStatus_t *const status)
     char text[GAME_LINK_TEXT_SIZE];
 
     // The screen of the game blocks the PTT, not the game
-    if(rtx_txDisabledForFileSend(status, true) || !packet
+    if(status->pttLocked || rtx_txDisabledForFileSend(status, true) || !packet
        || !gameLink_takeText(destination, text)
        || !SmsPacket::encode(text, *packet))
         return false;
