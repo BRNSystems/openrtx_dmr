@@ -51,12 +51,8 @@ static const char *label(const uint16_t id)
     return last;
 }
 
-/*
- * Copy the choice number index of a '|' separated list, or return false
- * if the list is shorter.
- */
-static bool choiceName(char *buf, const uint8_t max_len, const char *choices,
-                       int64_t index)
+bool _ui_settingsChoice(char *buf, const uint8_t max_len, const char *choices,
+                        int64_t index)
 {
     while (index > 0) {
         choices = strchr(choices, '|');
@@ -116,7 +112,8 @@ int _ui_settingsListText(char *buf, uint8_t max_len, const settings_t *settings,
     const struct settingInfo *info = settings_info(id);
     const int64_t step = (info->step > 0) ? info->step : 1;
     if ((help == NULL) || (help->choices == NULL)
-        || !choiceName(buf, max_len, help->choices, (value - info->min) / step))
+        || !_ui_settingsChoice(buf, max_len, help->choices,
+                               (value - info->min) / step))
         snprintf(buf, max_len, "%ld", (long)value);
 
     return 0;

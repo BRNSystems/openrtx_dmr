@@ -71,6 +71,9 @@ static const struct fieldTool *const tools[] = {
 #ifdef CONFIG_PROFILES
     &ui_profileTool,
 #endif
+#ifdef CONFIG_SHORTCUTS
+    &ui_shortcutTool,
+#endif
     &optionsTool,
 };
 
@@ -103,9 +106,13 @@ static const uint16_t options[] = {
     SETTING_SCHEDULE_ALERT,  SETTING_SCHEDULE_TUNE,
     SETTING_ROLL_QUIET,
 #endif
+#ifdef CONFIG_SHORTCUTS
+    SETTING_SHORTCUTS,
+#endif
 };
 
 static const struct fieldTool *openTool; ///< NULL for the menu.
+static bool direct;                      ///< Opened without the menu.
 static uint8_t menu;                     ///< Selected in the menu.
 static uint8_t option;                   ///< Selected in the options.
 static bool txBlocked;                   ///< By the converter, last seen.
@@ -113,7 +120,25 @@ static bool txBlocked;                   ///< By the converter, last seen.
 int _ui_fieldEnter(void)
 {
     openTool = NULL;
+    direct = false;
     return 0;
+}
+
+int _ui_fieldOpen(const struct fieldTool *tool)
+{
+    const int ret = tool->enter();
+
+    if (ret < 0)
+        return ret;
+
+    openTool = tool;
+    direct = true;
+    return 0;
+}
+
+const struct fieldTool *_ui_fieldTool(const size_t index)
+{
+    return (index < ARRAY_SIZE(tools)) ? tools[index] : NULL;
 }
 
 static void closeTool(void)
@@ -142,9 +167,10 @@ uint8_t _ui_fieldMove(const uint8_t selected, const size_t count,
 bool _ui_fieldKey(const kbd_msg_t msg, bool *home)
 {
     if (openTool != NULL) {
-        if (!openTool->key(msg, home))
-            closeTool();
-        return true;
+        if (openTool->key(msg, home))
+            return true;
+        closeTool();
+        return !direct;
     }
 
     if (msg.keys & KEY_ESC)
@@ -174,6 +200,10 @@ bool _ui_fieldTick(bool *sync_rtx)
 #endif
 #ifdef CONFIG_OVER_REPORT
     if (_ui_overReportTick())
+        redraw = true;
+#endif
+#ifdef CONFIG_SHORTCUTS
+    if (_ui_shortcutTick())
         redraw = true;
 #endif
     if ((openTool != NULL) && (openTool->tick != NULL) && openTool->tick())

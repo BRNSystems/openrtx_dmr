@@ -43,6 +43,11 @@ static int position(void)
     return cps_readBankData(state.bank, number - 1U);
 }
 
+uint8_t _ui_channelDigitsCount(void)
+{
+    return typed.digits.count;
+}
+
 static void lookUp(void)
 {
     const int pos = position();

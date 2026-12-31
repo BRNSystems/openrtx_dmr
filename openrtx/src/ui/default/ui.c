@@ -70,6 +70,7 @@
 #include "interfaces/nvmem.h"
 #include "interfaces/delays.h"
 #include <string.h>
+#include <strings.h>
 #include "core/trace.h"
 #include "core/battery.h"
 #include "core/input.h"
@@ -1859,6 +1860,7 @@ static void _ui_useZone(const uint16_t row, bool *sync_rtx)
     _ui_fsm_loadChannel(0, sync_rtx);
     state.ui_screen = MAIN_MEM;
 }
+
 
 /*
  * Call a contact, on a DMR channel.
@@ -5180,6 +5182,118 @@ static void _ui_dmrToneUpdate(void)
 }
 #endif
 
+#ifdef CONFIG_SHORTCUTS
+/*
+ * From a main screen or the main menu to the main menu.
+ */
+static void _ui_toMainMenu(void)
+{
+    if (state.ui_screen == MAIN_VFO_INPUT)
+        state.ui_screen = MAIN_VFO;
+    if (state.ui_screen != MENU_TOP)
+        ui_state.last_main_state = state.ui_screen;
+    state.ui_screen = MENU_TOP;
+}
+
+const char *_ui_menuEntryName(const size_t index)
+{
+    if (index < menu_num)
+        return menu_items[index];
+
+    const struct fieldTool *tool = _ui_fieldTool(index - menu_num);
+    return (tool != NULL) ? tool->name : NULL;
+}
+
+void _ui_openFieldTool(const struct fieldTool *tool)
+{
+    _ui_toMainMenu();
+    ui_state.menu_selected = M_TOOLS;
+    if (_ui_toolsEnterField(tool) == 0)
+        state.ui_screen = TOOLS;
+}
+
+bool _ui_openMenuEntry(const char *name)
+{
+    size_t index = 0;
+    const char *entry = _ui_menuEntryName(index);
+
+    while ((entry != NULL) && (strcasecmp(entry, name) != 0))
+        entry = _ui_menuEntryName(++index);
+    if (entry == NULL)
+        return false;
+
+    if (index >= menu_num) {
+        _ui_openFieldTool(_ui_fieldTool(index - menu_num));
+        return true;
+    }
+
+    // Enter on the entry of the menu opens it
+    const kbd_msg_t enter = { .keys = KEY_ENTER };
+    _ui_toMainMenu();
+    ui_state.menu_selected = (uint8_t)index;
+    ui_pushEvent(EVENT_KBD, enter.value);
+    return true;
+}
+
+void _ui_runAction(const uint8_t action, bool *sync_rtx)
+{
+    if (state.ui_screen == MENU_TOP) {
+        state.ui_screen = ui_state.last_main_state;
+        ui_state.menu_selected = 0;
+    }
+    _ui_runKeyAction(action, sync_rtx);
+}
+
+/*
+ * Whether a digit is held on a main screen, with at most the one its press
+ * typed.
+ */
+static bool _ui_digitHeld(void)
+{
+    if (ui_state.input_locked || ui_state.edit_mode || platform_getPttStatus())
+        return false;
+
+    switch (state.ui_screen) {
+        case MAIN_VFO_INPUT:
+            return (ui_state.input_position == 1)
+                && (ui_state.input_set == SET_RX);
+        case MAIN_MEM:
+            return _ui_channelDigitsCount() <= 1;
+        default:
+            return state.ui_screen == MAIN_VFO;
+    }
+}
+
+/*
+ * A digit that runs a shortcut, docs/specs/shortcuts.md.
+ */
+static bool _ui_shortcutKey(const kbd_msg_t msg, bool *sync_rtx)
+{
+    const uint8_t use = state.settings.shortcuts;
+
+    if ((use == SHORTCUT_USE_OFF) || !input_isNumberPressed(msg))
+        return false;
+
+    const bool inMenu = (state.ui_screen == MENU_TOP) && !msg.long_press;
+    const bool held = msg.long_press && (use == SHORTCUT_USE_HELD);
+    if (!inMenu && (!held || !_ui_digitHeld()))
+        return false;
+
+    const uint8_t screen = state.ui_screen;
+    if (screen == MAIN_VFO_INPUT)
+        state.ui_screen = MAIN_VFO;
+    if (_ui_shortcutRun(input_getPressedNumber(msg), sync_rtx)) {
+        // The digit its press typed is dropped
+        int32_t index;
+        _ui_channelDigitsTick(true, &index);
+        return true;
+    }
+
+    state.ui_screen = screen;
+    return false;
+}
+#endif
+
 void ui_updateFSM(bool *sync_rtx)
 {
     const uint8_t screen = state.ui_screen;
@@ -5715,6 +5829,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
         if (msg.long_press && (msg.keys == KEY_HASH) && !ui_state.edit_mode
             && (_ui_menuEntryHelp(&ui_state, state.ui_screen) == 0))
             return;
+
+#ifdef CONFIG_SHORTCUTS
+        if (_ui_shortcutKey(msg, sync_rtx))
+            return;
+#endif
 
         int priorUIScreen = state.ui_screen;
         switch(state.ui_screen)
@@ -9476,6 +9595,12 @@ bool ui_updateGUI()
     if (!ui_state.pin_locked)
 #endif
         _ui_drawUsbSyncNotice();
+#endif
+#ifdef CONFIG_SHORTCUTS
+#ifdef CONFIG_PIN_LOCK
+    if (!ui_state.pin_locked)
+#endif
+        _ui_drawShortcutNotice();
 #endif
 #ifdef CONFIG_EMCOM
 #ifdef CONFIG_PIN_LOCK

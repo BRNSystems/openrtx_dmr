@@ -141,6 +141,67 @@ extern const struct fieldTool ui_totpTool;
 extern const struct fieldTool ui_profileTool;
 #endif
 
+
+#ifdef CONFIG_SHORTCUTS
+extern const struct fieldTool ui_shortcutTool;
+extern const struct fieldTool ui_settingTool; ///< One setting, not in the menu.
+
+/**
+ * Do what a digit stands for, docs/specs/shortcuts.md.
+ *
+ * @param digit: the digit.
+ * @param sync_rtx: set when the radio has to be configured again.
+ * @return false if the digit has no shortcut.
+ */
+bool _ui_shortcutRun(const uint8_t digit, bool *sync_rtx);
+
+/**
+ * End the message of a shortcut after its time, at each pass of the UI
+ * thread.
+ *
+ * @return true if the screen has to be drawn again.
+ */
+bool _ui_shortcutTick(void);
+
+/**
+ * Draw the message of a shortcut over any screen, if there is one.
+ */
+void _ui_drawShortcutNotice(void);
+
+/*
+ * What a shortcut needs of the menus, ui.c
+ */
+
+/**
+ * @param index: from 0: the main menu, then the field tools.
+ * @return the name of the entry, NULL past the last one.
+ */
+const char *_ui_menuEntryName(const size_t index);
+
+/**
+ * Open an entry of the main menu or a field tool.
+ *
+ * @param name: its name, in upper or lower case.
+ * @return false if there is none.
+ */
+bool _ui_openMenuEntry(const char *name);
+
+/**
+ * Open a field tool from the main screen or the main menu.
+ *
+ * @param tool: the tool.
+ */
+void _ui_openFieldTool(const struct fieldTool *tool);
+
+/**
+ * Run an action of the F1 key on the main screen, also from the main menu.
+ *
+ * @param action: enum keyAction.
+ * @param sync_rtx: set when the radio has to be configured again.
+ */
+void _ui_runAction(const uint8_t action, bool *sync_rtx);
+#endif
+
 #ifdef CONFIG_EMCOM
 extern const struct fieldTool ui_paceTool;
 
@@ -217,6 +278,20 @@ void _ui_drawScheduleNotice(void);
  * @return 0.
  */
 int _ui_fieldEnter(void);
+
+/**
+ * Open one of them without their menu: leaving it leaves them all.
+ *
+ * @param tool: the tool.
+ * @return 0, or a negative errno value.
+ */
+int _ui_fieldOpen(const struct fieldTool *tool);
+
+/**
+ * @param index: place in the menu.
+ * @return the tool, NULL past the last one.
+ */
+const struct fieldTool *_ui_fieldTool(const size_t index);
 
 /**
  * Close them. Safe when they are closed.
