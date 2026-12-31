@@ -40,6 +40,9 @@
 /** Period of the FM update loop, ms. */
 #define FM_UPDATE_MS 30
 
+/** Carrier before a 5-tone ID at PTT press, for the receiver to settle, ms. */
+#define SELCALL_LEAD_MS 200
+
 // A WAV recording sent in FM, through the MCU
 #if defined(CONFIG_FM_TX_MCU) && defined(CONFIG_VOICE_RECORDER)
 #define FM_SEND
@@ -1011,6 +1014,18 @@ bool OpMode_FM::seqNote(const rtxStatus_t *const status, const uint8_t step,
                         struct rogerNote *note)
 {
 #ifdef CONFIG_SELCALL
+    if(beepSeq == TONE_SEQ_ID_PRESS)
+    {
+        const uint8_t digit = (step > 0) ? step - 1 : 0;
+        const bool found = selcall_note(status->selcallStd, status->selcallId,
+                                        digit, note);
+        if(step == 0)
+        {
+            note->freqHz = 0;
+            note->ms = SELCALL_LEAD_MS;
+        }
+        return found;
+    }
     if(beepSeq != TONE_SEQ_ROGER)
         return selcall_note(status->selcallStd, status->selcallId, step,
                             note);

@@ -10,7 +10,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 In FM the radio sends its own 5-digit ID as a sequence of five audio tones,
 the way 5-tone selective calling systems identify a caller (ANI):
 
-- **PTT press:** the carrier comes up and the ID is sent first; the
+- **PTT press:** the carrier comes up and, 200 ms later, the ID is sent; a
+  receiver needs 40 to 80 ms to settle and would miss the first tone. The
   microphone joins when the last tone ends. Letting go of the PTT during
   the ID does not cut it.
 - **PTT release:** the ID is sent with the carrier kept, before the roger

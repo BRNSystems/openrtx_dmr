@@ -820,15 +820,18 @@ TEST_CASE("FM 5-tone ID at PTT press", "[fm][selcall]")
     ptt = true;
     fm.update(&status, false);
     REQUIRE(status.opStatus == TX);
+    REQUIRE(beepFreq == 0);     // Carrier alone, the receiver settles
+    tick = 200;
+    fm.update(&status, false);
     REQUIRE(beepFreq == 1124);
     REQUIRE(micRequests == 1);
 
     // Letting go does not cut the ID
     ptt = false;
-    tick = 100;
+    tick = 300;
     fm.update(&status, false);
     REQUIRE(beepFreq == 1197);
-    tick = 200;
+    tick = 400;
     fm.update(&status, false);
     REQUIRE(beepFreq == 2110);
     REQUIRE(status.opStatus == TX);
@@ -837,7 +840,7 @@ TEST_CASE("FM 5-tone ID at PTT press", "[fm][selcall]")
     {
         ptt = true;
         // One tone per update: 3, 4, then the microphone
-        for (tick = 300; tick <= 500; tick += 100)
+        for (tick = 500; tick <= 700; tick += 100)
             fm.update(&status, false);
         REQUIRE(beepFreq == -1);
         REQUIRE(status.opStatus == TX);
@@ -846,7 +849,7 @@ TEST_CASE("FM 5-tone ID at PTT press", "[fm][selcall]")
     SECTION("Released during the ID: the over ends after it")
     {
         // One tone per update: 3, 4, then the microphone
-        for (tick = 300; tick <= 500; tick += 100)
+        for (tick = 500; tick <= 700; tick += 100)
             fm.update(&status, false);
         REQUIRE(beepFreq == -1);
         fm.update(&status, false);
@@ -984,6 +987,9 @@ TEST_CASE("FM MDC1200 ID at PTT press and release", "[fm][mdc]")
         setId(&status, "12345", SELCALL_AT_PRESS);
         REQUIRE(beepFreq == -1);
         loopRunning = false;
+        fm.update(&status, false);
+        REQUIRE(beepFreq == 0);
+        tick += 200;
         fm.update(&status, false);
         REQUIRE(beepFreq == 1124);
     }
