@@ -17,6 +17,10 @@ FleetSync, Both. The ID is shown and logged as the 5-tone one
 - MDC1200: the unit ID, four hexadecimal digits, of a PTT ID or an emergency.
   Other operations (radio check, call alert, ...) are ignored: their ID may be
   that of the radio called.
+- An MDC1200 emergency is shown as `1234 EMERG` in the colour of warnings, with
+  six tones, and stands so in the log and for the scripts (event `caller`). The
+  ID the same radio sends at the end of the over does not replace it. It is only
+  shown: the radio does not answer or send anything.
 - FleetSync: fleet and unit, `100-1234`, of any packet with a sender.
 
 Sending the own MDC1200 ID, in the same menu:
@@ -36,7 +40,7 @@ is not sent with recordings or when the VOX of the USB sound card keys.
 
 Not built: sending FleetSync (no source says which command is the PTT ID, and
 a wrong one may do something else in a radio of a fleet), sending an
-emergency, showing that a received one is an emergency, FleetSync II, 2400
+emergency, FleetSync II, 2400
 baud, messages.
 
 ## Sources

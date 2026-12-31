@@ -37,7 +37,8 @@ static std::unique_ptr<DtmfDecoder> dtmfDecoder;
 static char heardCode[FM_RXID_BYTES]; ///< ID or digits not taken yet, or "".
 static bool codeIsTones;              ///< heardCode is a 5-tone ID.
 static char heardId[FM_RXID_BYTES];
-static bool alertHeard; ///< The alert decoder has a new header.
+static bool alertHeard;               ///< The alert decoder has a new header.
+static bool emergencyHeard;           ///< An MDC1200 emergency not taken yet.
 
 static char shownId[FM_RXID_BYTES];
 static uint8_t runningTones = SELCALL_OFF;   ///< Standard of the decoder.
@@ -65,8 +66,10 @@ static void decode(const int16_t *samples, const size_t count)
         setCode(toneDecoder->id(), true);
     if ((dtmfDecoder != nullptr) && dtmfDecoder->update(samples, count))
         setCode(dtmfDecoder->digits(), false);
-    if ((dataDecoder != nullptr) && dataDecoder->update(samples, count))
+    if ((dataDecoder != nullptr) && dataDecoder->update(samples, count)) {
         strncpy(heardId, dataDecoder->id(), sizeof(heardId) - 1);
+        emergencyHeard |= dataDecoder->isEmergency();
+    }
     if ((alertDecoder != nullptr) && alertDecoder->update(samples, count))
         alertHeard = true;
 }
@@ -199,7 +202,11 @@ void fmRxId_update(const uint8_t standard, const uint8_t dataId,
 
     pthread_mutex_lock(&mutex);
     if (heardId[0] != '\0') {
-        memcpy(shownId, heardId, sizeof(shownId));
+        // The ID at the end of an over does not hide its emergency
+        const size_t length = strlen(heardId);
+        if ((strncmp(shownId, heardId, length) != 0)
+            || (shownId[length] != ' '))
+            memcpy(shownId, heardId, sizeof(shownId));
         heardId[0] = '\0';
         signalAt = now;
     }
@@ -222,6 +229,7 @@ void fmRxId_stop(void)
     heardCode[0] = '\0';
     heardId[0] = '\0';
     alertHeard = false;
+    emergencyHeard = false;
     pthread_mutex_unlock(&mutex);
 
     shownId[0] = '\0';
@@ -248,8 +256,8 @@ bool fmRxId_takeCode(char id[FM_RXID_BYTES], bool *tones)
     return id[0] != '\0';
 }
 
-bool fmRxId_takeAlert(char *text, const size_t size, char *sender,
-                      const size_t senderSize)
+bool fmRxId_takeAlert(const char *places, char *text, const size_t size,
+                      char *sender, const size_t senderSize)
 {
     static constexpr char UNSURE[] = "? ";
     struct sameAlert alert;
@@ -257,7 +265,8 @@ bool fmRxId_takeAlert(char *text, const size_t size, char *sender,
 
     pthread_mutex_lock(&mutex);
     if (alertHeard && (same_parse(alertDecoder->header(), &alert) > 0)
-        && ((runningAlerts == SAME_RX_ALL) || !same_isTest(alert.event))) {
+        && ((runningAlerts == SAME_RX_ALL) || !same_isTest(alert.event))
+        && (!alertDecoder->isSure() || same_isFor(&alert, places))) {
         const size_t mark = alertDecoder->isSure() ? 0 : sizeof(UNSURE) - 1;
 
         memcpy(text, UNSURE, mark);
@@ -267,6 +276,16 @@ bool fmRxId_takeAlert(char *text, const size_t size, char *sender,
         taken = true;
     }
     alertHeard = false;
+    pthread_mutex_unlock(&mutex);
+
+    return taken;
+}
+
+bool fmRxId_takeEmergency(void)
+{
+    pthread_mutex_lock(&mutex);
+    const bool taken = emergencyHeard;
+    emergencyHeard = false;
     pthread_mutex_unlock(&mutex);
 
     return taken;

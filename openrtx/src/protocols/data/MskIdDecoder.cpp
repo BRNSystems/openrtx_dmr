@@ -15,6 +15,7 @@ MskIdDecoder::MskIdDecoder(const bool mdc1200, const bool fleetsync)
     : mdcSync(MDC1200_SYNC, MDC1200_SYNC_BITS, MDC1200_BITS)
     , fleetSync(FLEETSYNC_SYNC_LINE, FLEETSYNC_SYNC_BITS, FLEETSYNC_BITS)
     , lastId{}
+    , emergency(false)
     , mdcOn(mdc1200)
     , fleetOn(fleetsync)
 {
@@ -35,7 +36,9 @@ bool MskIdDecoder::takeMdc1200()
     if ((packet.op != MDC1200_OP_PTT_ID) && (packet.op != MDC1200_OP_EMERGENCY))
         return false;
 
-    sniprintf(lastId.data(), lastId.size(), "%04X", (unsigned)packet.unit);
+    emergency = (packet.op == MDC1200_OP_EMERGENCY);
+    sniprintf(lastId.data(), lastId.size(), "%04X%s", (unsigned)packet.unit,
+              emergency ? " EMERG" : "");
     return true;
 }
 
@@ -48,6 +51,7 @@ bool MskIdDecoder::takeFleetsync()
     if ((fleetsync_decode(bits, &packet) == false) || (packet.unit == 0))
         return false;
 
+    emergency = false;
     sniprintf(lastId.data(), lastId.size(), "%u-%u", (unsigned)packet.fleet,
               (unsigned)packet.unit);
     return true;

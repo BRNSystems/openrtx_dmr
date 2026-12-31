@@ -225,16 +225,11 @@ TEST_CASE("FM caller ID off takes nothing", "[fm][selcall]")
     REQUIRE(requests == 2);
 }
 
-TEST_CASE("FM caller ID sent as data", "[fm][msk]")
+/// The audio of an MDC1200 packet, a bit of 1800 Hz where the bits change.
+static std::vector<int16_t> mdcBurst(const struct mdc1200Packet &packet)
 {
-    Receiver rx;
-    dataId = FM_DATA_ID_BOTH;
-    rx.tone(0.0, 100, false);
-
-    // MDC1200 0A1F, a bit of 1800 Hz where the bits change
     uint8_t bits[8 + MDC1200_BYTES] = { 0x55, 0x55, 0x55, 0x07,
                                         0x09, 0x2A, 0x44, 0x6F };
-    const struct mdc1200Packet packet = { 0x0A1F, MDC1200_OP_PTT_ID, 0x80 };
     mdc1200_encode(&packet, bits + 8);
     std::vector<int16_t> audio(500);
     double phase = 0.0;
@@ -247,10 +242,34 @@ TEST_CASE("FM caller ID sent as data", "[fm][msk]")
         audio.push_back(8000.0 * std::sin(phase));
     }
     audio.resize(((audio.size() / 160) + 2) * 160);
-    for (size_t i = 0; i < audio.size(); i += 160)
-        listener(audio.data() + i, 160);
-    rx.tone(0.0, 20);
+    return audio;
+}
+
+TEST_CASE("FM caller ID sent as data", "[fm][msk]")
+{
+    Receiver rx;
+    dataId = FM_DATA_ID_BOTH;
+    rx.tone(0.0, 100, false);
+
+    const auto send = [&rx](const struct mdc1200Packet &packet) {
+        const std::vector<int16_t> audio = mdcBurst(packet);
+        for (size_t i = 0; i < audio.size(); i += 160)
+            listener(audio.data() + i, 160);
+        rx.tone(0.0, 20);
+    };
+    send({ 0x0A1F, MDC1200_OP_PTT_ID, 0x80 });
     REQUIRE(rx.id() == "0A1F");
+    REQUIRE_FALSE(fmRxId_takeEmergency());
+
+    // An emergency stays for its over, whatever ID ends it
+    send({ 0x0A1F, MDC1200_OP_EMERGENCY, 0x00 });
+    REQUIRE(rx.id() == "0A1F EMERG");
+    REQUIRE(fmRxId_takeEmergency());
+    REQUIRE_FALSE(fmRxId_takeEmergency());
+    send({ 0x0A1F, MDC1200_OP_PTT_ID, 0x00 });
+    REQUIRE(rx.id() == "0A1F EMERG");
+    send({ 0x0A1E, MDC1200_OP_PTT_ID, 0x00 });
+    REQUIRE(rx.id() == "0A1E");
 
     // 5 tones are heard at the same time
     rx.sendId("12345");
@@ -299,33 +318,36 @@ TEST_CASE("Weather alerts in FM", "[fm][same]")
 
     const std::string tornado = "ZCZC-WXR-TOR-039173+0030-1591829-KCLE/NWS-";
     send(tornado, 1);
-    REQUIRE_FALSE(fmRxId_takeAlert(text, sizeof(text), sender, 10));
+    REQUIRE_FALSE(fmRxId_takeAlert("", text, sizeof(text), sender, 10));
     send(tornado, 2);
-    REQUIRE(fmRxId_takeAlert(text, sizeof(text), sender, sizeof(sender)));
+    REQUIRE(fmRxId_takeAlert("", text, sizeof(text), sender, sizeof(sender)));
     REQUIRE(std::string(text) == "Tornado Warning: OH173, 0:30 from 18:29 UTC");
     REQUIRE(std::string(sender) == "KCLE/NWS");
-    REQUIRE_FALSE(fmRxId_takeAlert(text, sizeof(text), sender, 10));
+    REQUIRE_FALSE(fmRxId_takeAlert("", text, sizeof(text), sender, 10));
+
+    // Another county than the one wanted
+    send("ZCZC-WXR-TOA-039173+0030-1591829-KCLE/NWS-", 3);
+    REQUIRE_FALSE(fmRxId_takeAlert("39051", text, sizeof(text), sender, 10));
 
     // Only one of three came through
     send("ZCZC-WXR-SVR-039173+0100-1591829-KCLE/NWS-", 1);
     std::vector<int16_t> silence(160);
     for (int i = 0; i < 400; i++)
         listener(silence.data(), silence.size());
-    REQUIRE(fmRxId_takeAlert(text, sizeof(text), sender, sizeof(sender)));
+    REQUIRE(fmRxId_takeAlert("", text, sizeof(text), sender, sizeof(sender)));
     REQUIRE(std::string(text).substr(0, 9) == "? Severe ");
 
     // A test is shown only when asked for
     const std::string test = "ZCZC-WXR-RWT-039173+0100-1591700-KCLE/NWS-";
     send(test, 3);
-    REQUIRE_FALSE(fmRxId_takeAlert(text, sizeof(text), sender, 10));
+    REQUIRE_FALSE(fmRxId_takeAlert("", text, sizeof(text), sender, 10));
     alerts = SAME_RX_ALL;
     fmRxId_update(SELCALL_OFF, FM_DATA_ID_OFF, alerts, dtmf, true, 100);
     send(test, 3);
-    REQUIRE(fmRxId_takeAlert(text, sizeof(text), sender, sizeof(sender)));
+    REQUIRE(fmRxId_takeAlert("", text, sizeof(text), sender, sizeof(sender)));
     REQUIRE(std::string(text).substr(0, 20) == "Required Weekly Test");
 
-    fmRxId_update(SELCALL_OFF, FM_DATA_ID_OFF, SAME_RX_OFF, false, true,
-                  200);
+    fmRxId_update(SELCALL_OFF, FM_DATA_ID_OFF, SAME_RX_OFF, false, true, 200);
     REQUIRE_FALSE(running);
-    REQUIRE_FALSE(fmRxId_takeAlert(text, sizeof(text), sender, 10));
+    REQUIRE_FALSE(fmRxId_takeAlert("", text, sizeof(text), sender, 10));
 }

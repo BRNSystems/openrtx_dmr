@@ -255,7 +255,7 @@ void OpMode_FM::disable()
  */
 static void takeAlert(rtxStatus_t *const status)
 {
-    if(fmRxId_takeAlert(status->smsRxText, sizeof(status->smsRxText),
+    if(fmRxId_takeAlert(state.settings.samePlaces, status->smsRxText, sizeof(status->smsRxText),
                         status->smsRxSourceCall,
                         sizeof(status->smsRxSourceCall)) == false)
         return;

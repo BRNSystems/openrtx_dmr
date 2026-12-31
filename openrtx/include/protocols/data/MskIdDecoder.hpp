@@ -51,11 +51,20 @@ public:
 
     /**
      * @return the last ID, NUL terminated: four hexadecimal digits for
-     * MDC1200, fleet and unit for FleetSync; empty before the first.
+     * MDC1200, with " EMERG" for an emergency; fleet and unit for FleetSync;
+     * empty before the first.
      */
     const char *id() const
     {
         return lastId.data();
+    }
+
+    /**
+     * @return true if the last ID came with an MDC1200 emergency.
+     */
+    bool isEmergency() const
+    {
+        return emergency;
     }
 
 private:
@@ -77,6 +86,7 @@ private:
     MskFrameSync mdcSync;
     MskFrameSync fleetSync;
     std::array<char, ID_BYTES> lastId;
+    bool emergency;
     const bool mdcOn;
     const bool fleetOn;
 };
