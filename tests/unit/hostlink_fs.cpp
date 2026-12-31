@@ -46,6 +46,7 @@ struct FlashCount {
 
 static struct FlashCount flashCount;
 static bool flashFails;
+static size_t failAfter; ///< This many programs more, then one fails. 0: off.
 
 extern "C" {
 int __real_nvm_read(const uint32_t dev, const uint32_t part, uint32_t address,
@@ -66,7 +67,7 @@ int __wrap_nvm_write(const uint32_t dev, const uint32_t part, uint32_t address,
                      const void *data, size_t len)
 {
     flashCount.writes++;
-    if (flashFails)
+    if (flashFails || ((failAfter != 0) && (--failAfter == 0)))
         return -EIO;
     return __real_nvm_write(dev, part, address, data, len);
 }
@@ -667,4 +668,53 @@ TEST_CASE("Host link FS flash operations of a file of 64 KB", "[hostlink][fs]")
     REQUIRE((once.erases * 5) < each.erases);
     REQUIRE((once.writes * 5) < each.writes);
     REQUIRE((once.reads * 5) < each.reads);
+}
+
+/*
+ * Upload a file as the PC does, until a chunk is refused.
+ */
+static int upload(const std::string &path, const Bytes &data)
+{
+    int ret = 0;
+
+    for (size_t at = 0; (at < data.size()) && (ret == 0);
+         at += HOSTLINK_FS_WRITE_MAX) {
+        const size_t end = std::min(data.size(), at + HOSTLINK_FS_WRITE_MAX);
+        Bytes resp;
+        ret = run(HOSTLINK_CMD_FS_WRITE,
+                  writeArg(at, path,
+                           Bytes(data.begin() + at, data.begin() + end)),
+                  resp);
+    }
+
+    return ret;
+}
+
+TEST_CASE("The file system goes on after a program that failed",
+          "[hostlink][fs]")
+{
+    const Bytes kept(700, 0x11);
+    const Bytes data(3000, 0x22);
+    bool failed = true;
+
+    // Each program of the upload in turn
+    for (size_t n = 1; failed; n++) {
+        Bytes resp;
+
+        CAPTURE(n);
+        freshVolume();
+        REQUIRE(upload("/kept", kept) == 0);
+
+        failAfter = n;
+        const int ret = upload("/new", data);
+        failed = (failAfter == 0);
+        failAfter = 0;
+        REQUIRE((failed || (ret == 0)));
+
+        // The error of a file closed late comes with the next command
+        run(HOSTLINK_CMD_FS_INFO, {}, resp);
+        REQUIRE(stored("/kept") == kept);
+        REQUIRE(upload("/new", data) == 0);
+        REQUIRE(stored("/new") == data);
+    }
 }
