@@ -12,6 +12,17 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-31 (DMR calls, survey):** `mduv3x0p` at c0e4ab55 (merged:
+  dmr-calls), 14 targets, 146 tests OK, flashed. Seen on the radio: typing a
+  target, picking a contact, the main screen line, SET_DMR. Not tried on the
+  air: the answer, the refusal and the tones (TESTS 35). No DMR ID is set on
+  the radio. Settings, VFO as before the test. Survey of the other firmwares:
+  plan 10g and docs/feature-matrix.md 6. Next: the small items of 10g, then
+  10f. Keys over the host link: the first one only wakes a dark display, and
+  the queue is short, so wait 0.1 s between keys and look with `rtxctl.py
+  screenshot`. The flash script's build_cm4 has the fresh image; the wrapped
+  one in build_int_cm4 is from 24 December.
+
 - **Saved 2026-12-31 (host link stack, import):** `mduv3x0p` at 719ebaf6 (merged:
   hostlink-stack), 14 targets, 145 tests OK, flashed. RT-4D 251896 of 251904
   B: 8 left. The user's codeplug was used for the import test and put back

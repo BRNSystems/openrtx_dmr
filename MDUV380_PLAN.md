@@ -147,8 +147,20 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
       receive path carries their rate
     - rolling-code remotes and alarms: shown as heard with their kind only,
       no replay
-10e. memory (docs/memory-use.md): 155 KB flash free, but 2.7 KB of the fast
-    RAM; heap free 27 KB in DMR, 40 KB in M17, 70 KB in FM. New buffers on the heap only. RT-4D: 40
+10g. missing against RadioFoundry and the other firmwares of the series (user,
+    2026-12-31; whole list in `docs/feature-matrix.md` 6 on `mduv3x0p`):
+    - done (dmr-calls): typed DMR target, reply time, PTT refused on a busy
+      DMR channel, DMR tones
+    - next, small: talkaround and reverse key, low battery warnings, fixed
+      position, busy channel lockout in FM, DTMF from the keypad in TX
+    - then: APRS beacons by time or movement and SOS (transmit by
+      themselves: off by default), receive battery saver (measure the
+      current), position in DMR voice, DMR voice level, locator and sun
+      times, YSF rooms, DMR roaming
+    - does less than elsewhere: delivery status of typed DMR texts, DMR
+      monitor key, SSTV Doppler and ISS presets, scope span
+10e. memory (docs/memory-use.md): 142 KB flash free, but 2.5 KB of the fast
+    RAM; heap free 27 KB in DMR, 40 KB in M17, 70 KB in FM. New buffers on the heap only. RT-4D: 8
     bytes of flash free, shared code must not grow there.
 11. bug hunt over the whole tree; known:
     - fixed 2026-12-30: `rtxctl config set` right after a mode, frequency or
@@ -195,6 +207,9 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     inbox rows)
 
 ## Done (merged onto mduv3x0p)
+- dmr-calls (c0e4ab55): whom PTT calls in DMR (typed ID, contact picked, call
+  heard last), refused PTT on a busy channel, tones; docs/specs/dmr-calls.md.
+  `rtxctl.py screenshot`, `BUILD_CM4` of build_all.sh
 - hostlink-stack (719ebaf6): host link stack and codeplug import in one pass, see
   Future 11; `scripts/stack_depth.py` finds the deepest path of a thread
 - m17-fast: Settings > M17 > IP Speed, 1.3 to 5 times the data in a packet

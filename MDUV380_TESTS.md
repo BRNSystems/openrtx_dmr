@@ -190,6 +190,12 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
     (docs/specs/nearest-repeater.md), GPS screen, 4. Order and distances
     right? With some hundred lines, how long does the screen wait? Enter
     tunes the VFO, 1 leads there.
+35. DMR calls, with a DMR ID set and a second DMR radio on 433 MHz ISM at
+    lowest power (Settings > DMR Extras): Reply time 5 s, private call to
+    this radio, PTT within 5 s: does it reach the caller, and the contact
+    again later? Busy channel: is PTT refused during the other's call, and
+    not in the same press after it? Call tones All: is the start tone early
+    enough, and is none of it transmitted?
 
 ## C. Needs your hands or other equipment
 
