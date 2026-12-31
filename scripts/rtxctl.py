@@ -3934,7 +3934,7 @@ def fs_mounted(link) -> bool:
 
 def config_command(link, payload: bytes, **options) -> bytes:
     """A command that changes the settings or the codeplug: refused while
-    the radio transmits, so wait for the end and ask again."""
+    the radio transmits or saves, so wait and ask again."""
     deadline = time.monotonic() + CONFIG_TX_WAIT_S
     told = False
     while True:
@@ -3944,10 +3944,10 @@ def config_command(link, payload: bytes, **options) -> bytes:
             if err.status != -EBUSY:
                 raise
             if time.monotonic() > deadline:
-                raise LinkError("the radio still transmits, nothing was "
+                raise LinkError("the radio is still busy, nothing was "
                                 "changed: try again", -EBUSY) from err
         if not told:
-            print("the radio transmits: waiting for the end",
+            print("the radio is busy (saving or transmitting): waiting",
                   file=sys.stderr)
             told = True
         time.sleep(CONFIG_TX_POLL_S)

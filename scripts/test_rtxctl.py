@@ -2526,7 +2526,7 @@ class ConfigSet(unittest.TestCase):
         with unittest.mock.patch.object(rtxctl, "CONFIG_TX_POLL_S", 0), \
                 unittest.mock.patch.object(rtxctl, "CONFIG_TX_WAIT_S", 0.01), \
                 contextlib.redirect_stderr(io.StringIO()), \
-                self.assertRaisesRegex(rtxctl.LinkError, "still transmits"):
+                self.assertRaisesRegex(rtxctl.LinkError, "still busy"):
             rtxctl.config_reload(link)
 
     def test_adds_a_new_key_to_its_section(self):
