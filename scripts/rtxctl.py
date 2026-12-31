@@ -1433,24 +1433,32 @@ def parse_dual_status(payload: bytes) -> dict:
     """Response of DUAL_STATUS, also the DUAL_WATCH event after its byte."""
     (side, on, mode, away, last, count, quiet, interval, mem, index, rx, tx,
      opmode) = struct.unpack("<BBBBBBHHBHIIB", payload[:22])
+    # The channel of the list, in firmware that has one
+    listed = struct.unpack("<H", payload[22:24])[0] if len(payload) >= 24 else 0
     return {"side": "AB"[side & 1], "on": bool(on),
             "mode": "stay" if mode else "switch", "away": bool(away),
             "last": DUAL_EVENTS.get(last, last), "count": count,
             "quiet_ms": quiet, "interval_ms": interval, "other_mem": bool(mem),
             "other_index": index, "other_rx": rx, "other_tx": tx,
-            "other_mode": MODE_NAMES.get(opmode, opmode)}
+            "other_mode": MODE_NAMES.get(opmode, opmode), "listed": listed}
 
 
 def format_dual_status(st: dict) -> str:
     other = "AB"[st["side"] == "A"]
     where = (f"channel {st['other_index'] + 1}" if st["other_mem"]
              else "VFO")
+    receiving = ""
+    if st["away"]:
+        receiving = (f", receiving channel {st['listed']} of the list"
+                     if st["listed"] else ", receiving there")
+    elif st["listed"]:
+        receiving = f", heard last: channel {st['listed']} of the list"
     return (f"side {st['side']} shown; dual watch "
             f"{'on' if st['on'] else 'off'}, {st['mode']}, quiet "
             f"{st['quiet_ms'] / 1000:g} s, interval "
             f"{st['interval_ms'] / 1000:g} s; {other}: {where} "
             f"{st['other_rx'] / 1e6:.5f} MHz {st['other_mode']}"
-            f"{', receiving there' if st['away'] else ''}; last change "
+            f"{receiving}; last change "
             f"{st['last']} (#{st['count']})")
 
 

@@ -1557,6 +1557,13 @@ class DualWatch(unittest.TestCase):
         self.assertIn("A: VFO 433.50000 MHz FM", text)
         self.assertIn("receiving there", text)
 
+    def test_status_list(self):
+        st = rtxctl.parse_dual_status(self.STATUS + b"\x0c\x00")
+        self.assertEqual(st["listed"], 12)
+        self.assertIn("receiving channel 12 of the list",
+                      rtxctl.format_dual_status(st))
+        self.assertEqual(rtxctl.parse_dual_status(self.STATUS)["listed"], 0)
+
     def test_codes(self):
         self.assertEqual(rtxctl.CMD_DUAL_WATCH, 0x61)
         self.assertEqual(rtxctl.EVT_DUAL_WATCH, 0x4B)
