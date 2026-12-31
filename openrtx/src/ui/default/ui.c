@@ -6947,6 +6947,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         break;
                     }
                     ui_state.edit_ook_profile_index = index;
+                    // Opening a preset chooses it for the PTT
+                    if (index < ui_state.ook_presets.count) {
+                        state.settings.ook_selected_profile = index;
+                        _ui_ookActivate(sync_rtx);
+                    }
                     ui_state.edit_ook_preset =
                         (index < ui_state.ook_presets.count)
                             ? ui_state.ook_presets.preset[index]

@@ -122,5 +122,5 @@ on that band.
 3. **Save Profile**. This also makes it the preset that the PTT sends.
 4. Choose the mode OOK and press the PTT.
 
-To send another preset, open it in the list and choose Save Profile again. All
+Opening a preset in the list chooses it for the PTT; a star marks it. All
 presets, up to 64, are in the file `/ook/presets.csv`.
