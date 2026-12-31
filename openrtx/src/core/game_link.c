@@ -5,6 +5,7 @@
  */
 
 #include "core/game_link.h"
+#include "core/converter.h"
 #include "core/state.h"
 #include "core/utils.h"
 #include "interfaces/delays.h"
@@ -67,7 +68,7 @@ int gameLink_check(void)
     if (!modeCarries(mode))
         return -ENOTSUP;
     if ((state.settings.gamesRadio == 0) || state.channel.rx_only
-        || state.txDisable)
+        || state.txDisable || converter_txBlocked(&state.settings))
         return -EPERM;
     if (mode == OPMODE_DMR)
         return ((state.settings.dmr_id > 0)

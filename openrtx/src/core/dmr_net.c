@@ -6,6 +6,7 @@
 
 #include "hwconfig.h"
 #include "core/dmr_net.h"
+#include "core/converter.h"
 #include "core/net_air.h"
 #include "core/netbridge.h"
 #include "core/state.h"
@@ -128,7 +129,10 @@ int dmrNet_check(void)
     if ((state.settings.dmr_id == 0) || (state.settings.dmr_id > STATION_MAX))
         return -EADDRNOTAVAIL;
 
-    return (state.channel.rx_only || state.txDisable) ? -EPERM : 0;
+    return (state.channel.rx_only || state.txDisable
+            || converter_txBlocked(&state.settings)) ?
+               -EPERM :
+               0;
 }
 
 static bool running(const struct dmrPingStatus *ping)
