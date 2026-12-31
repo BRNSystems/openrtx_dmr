@@ -671,8 +671,7 @@ void OpMode_APRS::updateRx(rtxStatus_t *const status)
     gameLink_rxAx25(&destination, &source, information, informationLength);
     reportStation(status, &destination, &source, information,
                   informationLength);
-    receiveMessage(status, &destination, &source, information,
-                   informationLength);
+    receiveMessage(status, &source, information, informationLength);
     if (mayDigipeat(status))
         digipeat(status, &destination, &source, &path, information,
                  informationLength);
@@ -795,14 +794,10 @@ bool OpMode_APRS::receiveAck(rtxStatus_t *const status,
 }
 
 void OpMode_APRS::receiveMessage(rtxStatus_t *const status,
-                                 const struct ax25_address *destination,
                                  const struct ax25_address *source,
                                  const uint8_t *information,
                                  const size_t length)
 {
-    if (!callsign_matches(destination->callsign, "APRS"))
-        return;
-
     char addressee[10];
     char text[APRS_MESSAGE_MAX_LENGTH + 1U];
     size_t textLength = 0U;

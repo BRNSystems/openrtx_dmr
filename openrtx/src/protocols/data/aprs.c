@@ -241,6 +241,11 @@ bool aprs_decode_message(const uint8_t *information,
             break;
         }
     }
+    // Some stations end the packet with a line end
+    while ((bodyLength > 0U)
+           && ((information[10U + bodyLength] == '\r')
+               || (information[10U + bodyLength] == '\n')))
+        bodyLength--;
     if ((bodyLength == 0U) || (bodyLength >= text_capacity)
         || (bodyLength > APRS_MESSAGE_MAX_LENGTH))
         return false;
