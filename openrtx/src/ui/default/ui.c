@@ -4067,6 +4067,7 @@ static void _ui_sms_recordSent(const ui_state_t *ui_state)
         sent.destination = (uint32_t)strtoul(ui_state->new_sms_target, NULL,
                                              10);
 
+    _ui_msgFollow(&sent);
     _ui_sms_queue(&sent);
 }
 
@@ -5482,6 +5483,8 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                     else if (item == SMS_MENU_PTT_TEXT)
                         state.settings.pttText =
                             (state.settings.pttText + 1U) % PTT_TEXT_MODES;
+                    else if (item == SMS_MENU_REPEAT)
+                        _ui_settingsListChange(SETTING_MSG_REPEAT, true);
 #ifdef CONFIG_SSTV
                     else if (item == SMS_MENU_SSTV_PAGE) {
                         ui_state.msg_page = MSG_PAGE_SSTV;
@@ -8150,6 +8153,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
             _ui_sms_queue(&received);
             lastSmsGeneration = status.smsRxGeneration;
         }
+        _ui_msgDelivery(&status);
         const bool mainScreen = (state.ui_screen == MAIN_VFO) ||
                                 (state.ui_screen == MAIN_MEM);
         // Off the main screens the mode in use comes back on leaving them
@@ -8319,10 +8323,12 @@ void ui_flushSmsHistory(void)
     for (size_t i = 0; i < SMS_PENDING; i++) {
         if (pendingSms[i] == NULL)
             continue;
-        sms_history_default_append(pendingSms[i]);
+        if (sms_history_default_append(pendingSms[i]) == 0)
+            _ui_msgStored(pendingSms[i]);
         free(pendingSms[i]);
         pendingSms[i] = NULL;
     }
+    _ui_msgDeliveryStore(&ui_state);
 }
 #endif
 

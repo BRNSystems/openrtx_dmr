@@ -213,6 +213,7 @@ enum smsMenuItem
     SMS_MENU_DMR_POSITION,
 #endif
     SMS_MENU_PTT_TEXT,
+    SMS_MENU_REPEAT,
 #ifdef CONFIG_SSTV
     SMS_MENU_SSTV_PAGE, ///< Opens the SSTV page.
 #endif
@@ -2290,6 +2291,30 @@ const char *_ui_msgAddressLabel(uint8_t transport);
  */
 const char *_ui_msgPeerName(ui_state_t *ui_state,
                             const struct sms_history_entry *entry, char *buf);
+
+/**
+ * Follow the message about to be sent, if its mode has acknowledgements:
+ * tags it and the request to send it.
+ */
+void _ui_msgFollow(struct sms_history_entry *sent);
+
+/** Note where an entry was just stored: outside the state mutex. */
+void _ui_msgStored(const struct sms_history_entry *entry);
+
+/** Take what became of the message followed from the rtx status. */
+void _ui_msgDelivery(const rtxStatus_t *status);
+
+/**
+ * Store what became of it, and show it in the inbox: outside the state
+ * mutex, as it writes to the flash.
+ */
+void _ui_msgDeliveryStore(ui_state_t *ui_state);
+
+/** Mark of a message in the inbox: received, sent, confirmed, no answer. */
+const char *_ui_msgMark(const struct sms_history_entry *entry);
+
+/** What became of a message sent, or "" when nothing is known. */
+const char *_ui_msgDeliveryName(const struct sms_history_entry *entry);
 
 /** Local date and time of a message, empty when unknown. */
 void _ui_msgTime(const struct sms_history_entry *entry, char *buf,
