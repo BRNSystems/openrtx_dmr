@@ -177,6 +177,7 @@ Of 198 features 79 can be shown alone, 108 with a second station, 11 have no dem
 | DTMF keys | Second | any FM radio: hears the digits you press |
 | 5-tone IDs | Second | own radio or one with 5-tone |
 | MDC1200 IDs | Second | own radio or one with MDC1200 |
+| MDC1200 emergency | **None** | an alarm is nothing to play with; a radio with MDC1200 and a dummy load |
 | FleetSync IDs | Second | a radio with FleetSync |
 | Busy channel | Second | any FM radio: while it sends, your PTT is refused |
 | VOX | Second | any FM radio: hears you without the PTT |
@@ -282,6 +283,7 @@ Of 198 features 79 can be shown alone, 108 with a second station, 11 have no dem
 | Record a signal (mod) | Second | a remote for 433.92 MHz: `rtxctl ook capture` |
 | Weather balloons (mod) | Second | a weather balloon in range, mostly after noon and midnight UTC |
 | Weather warnings (USA) | Second | the weekly test of a NOAA station |
+| Warnings by county, with sound | Second | the same with a county that is not in the test, then with one that is |
 
 ### Scanning and scope
 

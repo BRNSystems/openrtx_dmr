@@ -65,6 +65,7 @@ More in [Voice modes](voice-modes.md#fm).
 | DTMF keys | digits typed while transmitting | PTT + digits, Settings > FM > DTMF keys | **Tests only** |
 | 5-tone IDs | ZVEI1, CCIR, EEA: send yours, show others | Settings > Selcall | **On the air**: sent to the SDR in CCIR, received from the pager |
 | MDC1200 IDs | send yours, show others | Settings > Selcall | **On the air**: both ways, SDR and pager |
+| MDC1200 emergency | shown in red as `1234 EMERG`, six tones, in the log | Settings > Selcall > Data IDs | **Tests only** |
 | FleetSync IDs | show others | Settings > Selcall > Data IDs | **Tests only** |
 | Busy channel | refuses the PTT on a channel in use | Settings > FM > When busy | **On the air**: SDR as the other station |
 | VOX | transmits when you speak | Settings > FM > VOX (TX) | **Tests only** |
@@ -185,6 +186,7 @@ More in [Data modes](data-modes.md#ook-remotes).
 | Record a signal (mod) | samples or times, to a file on the PC | `rtxctl ook capture`, `ook times` | **Tests only** |
 | Weather balloons (mod) | RS41: position, height, speed | mode SONDE, `rtxctl sonde` | **Tests only** |
 | Weather warnings (USA) | SAME data in FM as a message | Settings > Selcall > Warnings | **On the air**: a test alert from the SDR |
+| Warnings by county, with sound | only your counties; beeps or a siren | Settings > Selcall > Warn counties, Warn sound | **Tests only** |
 
 ## Scanning and scope
 
@@ -400,7 +402,7 @@ More in [GPS and tools](gps-and-tools.md), [More tools](more-tools.md) and
 | Sensors with FSK, tyre sensors | the receiver is too narrow | **Not built** |
 | Sending a recorded remote as it is | known codes can be sent from a preset | **Not built** |
 | Decoder for DTMF | | **Not built** |
-| Sending FleetSync, MDC1200 emergency | no safe description found | **Not built** |
+| Sending FleetSync, sending an MDC1200 emergency | no safe description found | **Not built** |
 | Opening the squelch by your own 5-tone ID | | **Not built** |
 | System Fusion texts, positions, Wires-X | not published by the maker | **Not built** |
 | Import of factory scan lists | | **Not built** |

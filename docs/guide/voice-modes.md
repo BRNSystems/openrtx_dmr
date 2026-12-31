@@ -62,7 +62,8 @@ The noise squelch was not tried with weak signals.
 
 - 5-tone IDs in ZVEI1, CCIR and EEA: send your ID at the press or the release of
   the PTT, and show the ID of others (**Show callers**).
-- **Data IDs** shows MDC1200 and FleetSync IDs of others.
+- **Data IDs** shows MDC1200 and FleetSync IDs of others. An MDC1200 emergency
+  stands there in red, `1234 EMERG`, with six tones.
 - **Send MDC1200** sends your own MDC1200 ID. FleetSync is received only.
 
 None of these was tried with a real radio of another maker.
@@ -77,6 +78,11 @@ valid for 30 minutes from 18:29 UTC.
 
 - Off as delivered. *Warnings* leaves out the weekly tests, *All* shows them.
 - A county is the state and its three-digit FIPS number. `+5` means five more.
+- **Warn counties** shows only those for your counties: five digits each, the
+  number of the state and that of the county, for example `39173` for OH173. Type
+  up to six one after the other. `39000` is all of Ohio. Empty means all. A
+  warning that came with errors (`?`) is always shown.
+- **Warn sound** is three beeps, a siren of ten seconds, or off.
 - A `?` in front: the data came only once and may have an error.
 - The message is also in the inbox and in the event log.
 - The radio must be on the channel of the station in FM. It is a help, not a
