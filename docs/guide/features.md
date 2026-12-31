@@ -282,6 +282,7 @@ More in [Files on the radio](files.md) and [Recorder](recorder.md).
 | Files to a group | one sender, many receivers | Files > Send to group | **Tests only** |
 | Share a zone | its channels as a file | Files > Zone to file, Import zone | **Tests only** |
 | Event log, Last heard | every over with time and level | Menu > Last heard, `rtxctl events` | **On the radio** |
+| Over reports | length, average and strongest level after each over | by itself, More tools > Over reports | **Tests only** |
 | Answer a station heard | call, message, call alert, save as contact | Enter in Last heard | **Tests only** |
 
 ## PC tools and companion app

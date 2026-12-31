@@ -132,6 +132,27 @@ With List there is a recording only if the [recorder](recorder.md) records
 received DMR or M17 by itself. The event log must be on. Calls to a group are
 never listed.
 
+## Over reports
+
+"How do you hear me?" After each reception the main screen shows a small line
+above the meter:
+
+```
+4.2 s avg -95 max -88 dBm
+```
+
+That is how long the over was, its average level and its strongest one. It comes a
+second after the signal has ended. **More tools > Settings > Over report** sets
+how long it stays: 5 s as delivered, 10 s, until the next over ends, or Off.
+
+**Over reports** in the menu lists the last 24 receptions with the average level.
+Enter shows one: frequency, mode, station, and how far the strongest level is
+above the average. More than 10 dB means that the station fades or moves.
+
+The numbers come from the [event log](standby-and-log.md#event-log), which has to
+be on. Overs shorter than half a second are left out. In DMR the average is
+counted in steps of 2 dB.
+
 ## Morse trainer
 
 The radio plays a letter, you type it. Only the speaker is used, nothing is

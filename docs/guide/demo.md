@@ -368,6 +368,7 @@ Of 198 features 79 can be shown alone, 108 with a second station, 11 have no dem
 | Files to a group | Second | two or more own radios |
 | Share a zone | Alone | Zone to file, delete the zone, Import zone. Over the air with an own radio |
 | Event log, Last heard | Second | any radio: its over is in the list, and in Logs with `demo-overs` |
+| Over reports | Second | any FM radio: talk 5 s from here, then from the next room, and compare the lines; then More tools > Over reports |
 | Answer a station heard | Second | any DMR or M17 radio: Enter in Last heard |
 
 ### PC tools and companion app
