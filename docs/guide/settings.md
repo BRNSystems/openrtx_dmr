@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 268 settings in use.
+There are 269 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -53,6 +53,7 @@ There are 268 settings in use.
 - [Tools > Scripts > Settings](#tools--scripts--settings)
 - [Tools > More tools > Settings](#tools--more-tools--settings)
 - [Tools > More tools > Relay](#tools--more-tools--relay)
+- [Tools > Status by radio](#tools--status-by-radio)
 - [Set elsewhere](#set-elsewhere)
 - [Unused](#unused)
 
@@ -422,6 +423,12 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Share of time | `relay_share` | radio | 0 = 1 %<br>1 = 5 %<br>2 = 10 %<br>3 = 25 %<br>4 = 50 % | 2 = 10 % | How much of the time the radio may send again what it received. It is counted over five minutes. |
 | Repeat text | `gateway` | radio | 0 = Off<br>1 = Until off<br>2 = Always | 0 = Off | Each message received is sent again in another mode, to the contact with the name Relay. The radio changes the mode for it. It transmits by itself. |
 | Text channel | `gateway_channel` | radio | 0 to 9999 | 0 | Number of the memory channel the messages are sent again on. 0 is the frequency in use. DMR needs a channel. |
+
+## Tools > Status by radio
+
+| Entry | Key | Section | Values | Default | Meaning |
+|---|---|---|---|---|---|
+| Answer | `remote_status` | radio | 0 = Off<br>1 = Status<br>2 = All | 0 = Off | The answer to another radio that asks over DMR or M17 data. Status: the mode and the time. All: also battery and position, to who knows the network password. The radio then transmits by itself, and everyone hears the position. |
 
 ## Set elsewhere
 

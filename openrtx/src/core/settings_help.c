@@ -1324,6 +1324,13 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                   "are sent again on. 0 is the frequency in "
                                   "use. DMR needs a channel.",
                                   NULL),
+    [SETTING_REMOTE_STATUS] =
+        H("Tools > Status by radio > Answer",
+          "The answer to another radio that asks over DMR or M17 "
+          "data. Status: the mode and the time. All: also battery and "
+          "position, to who knows the network password. The radio then "
+          "transmits by itself, and everyone hears the position.",
+          "Off|Status|All"),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {

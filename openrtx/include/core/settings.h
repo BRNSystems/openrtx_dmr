@@ -427,6 +427,8 @@ typedef struct
             relayShare     : 3,          // Share of time, enum scriptTxShare
             _reservedRl1   : 2;
     uint16_t gatewayChannel;             // Memory it sends on, 0: same frequency
+    uint8_t remoteStatus   : 2,          // enum remoteStatusMode
+            _reservedRs2   : 6;
 }
 __attribute__((packed)) settings_t;
 
@@ -983,6 +985,17 @@ enum missedMode {
     MISSED_LIST,    ///< Listed, with the recording if there is one.
     MISSED_RECORD,  ///< Every call to this radio is also recorded.
     MISSED_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * What another radio is told that asks how this one is
+ * (docs/specs/remote-status.md).
+ */
+enum remoteStatusMode {
+    REMOTE_STATUS_OFF = 0, ///< Nothing.
+    REMOTE_STATUS_PLAIN,   ///< The mode and the time since power-on.
+    REMOTE_STATUS_ALL,     ///< With the password also battery and position.
+    REMOTE_STATUS_NUM,     ///< Number of choices, not a choice.
 };
 
 /**

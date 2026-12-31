@@ -382,6 +382,7 @@ enum settingId {
     SETTING_RELAY_SHARE,
     SETTING_GATEWAY,
     SETTING_GATEWAY_CHANNEL,
+    SETTING_REMOTE_STATUS,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

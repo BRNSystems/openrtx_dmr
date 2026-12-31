@@ -332,6 +332,7 @@ static const char *const NAMES[] = {
     "relay_share",
     "gateway",
     "gateway_channel",
+    "remote_status",
 };
 
 static bool isNumber(const struct settingInfo *info)
