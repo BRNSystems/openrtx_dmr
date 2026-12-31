@@ -22,6 +22,7 @@ the last message instead.
 | DTMF | digits | - | sent |
 | SSTV | pictures | pictures | not tried |
 | OOK | remote control codes | - | not tried |
+| SONDE | - | weather balloons | not tried |
 
 Receiving was tried on one modified radio. Unmodified radios use another path
 inside the radio that has not been tried.
@@ -43,6 +44,23 @@ Frequencies differ by region, for example 144.800 MHz in Europe.
   transmits by itself for others. Ask the operators in your area first.
 - APRS programs on a PC can use the radio as a modem. See
   [KISS](networking.md#kiss-for-aprs-programs).
+
+## SONDE: weather balloons
+
+Weather services launch balloons with a transmitter called a radiosonde, most of
+them twice a day. The mode SONDE receives the common type Vaisala RS41. It
+needs the hardware modification, and it never transmits.
+
+1. Choose the mode **SONDE** with **MONI + 5**.
+2. Tune to the frequency of the sonde, between 400 and 406 MHz. Web sites that
+   track sondes list the ones near you.
+3. The main screen shows the serial number, height, climb and speed. A sonde
+   sends once a second.
+
+**Menu > APRS** lists every sonde heard, with distance and direction when the
+radio knows its own place: that leads you to one that has landed. On the PC,
+`rtxctl.py sonde --watch` prints each frame. Some military sondes are encrypted:
+only their number is shown. Temperature and humidity are not decoded.
 
 ## RTTY
 

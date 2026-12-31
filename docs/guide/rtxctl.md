@@ -46,7 +46,7 @@ send.
 |---|---|
 | `rtxctl.py freq 433.500` | same frequency for RX and TX, in MHz |
 | `rtxctl.py freq 145.600 145.000` | RX and TX |
-| `rtxctl.py mode dmr` | aprs cw dmr dmr2 fm m17 ook pocsag rtty sstv ysf |
+| `rtxctl.py mode dmr` | aprs cw dmr dmr2 fm m17 ook pocsag rtty sonde sstv ysf |
 | `rtxctl.py bandwidth 12.5` | FM bandwidth |
 | `rtxctl.py power 1000` | in mW |
 | `rtxctl.py squelch -110` | in dBm |
@@ -76,6 +76,7 @@ volup, voldown.
 | `rtxctl.py scope start 433.5` | open the scope |
 | `rtxctl.py scope watch` | print the sweeps |
 | `rtxctl.py fox start` | open the fox hunt |
+| `rtxctl.py sonde --watch` | print the weather balloons heard, in the mode SONDE |
 
 ## Messages
 

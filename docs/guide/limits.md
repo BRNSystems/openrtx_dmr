@@ -45,7 +45,7 @@ The microphone in these modes was not tried.
 | FM | 1750 Hz tone, CTCSS and DCS with signals, tone search, tone tail, roger beep, 5-tone, MDC1200, FleetSync, VOX, noise squelch with weak signals |
 | DMR | repeaters, private calls and answers, talker alias, call alert, radio check, **emergency**, CC finder, radios of other makers |
 | M17 | microphone, reflectors and hotspots, BERT, fast speeds |
-| Data | SSTV in both directions, Hell, OOK remotes, KISS transmit, digipeater, APRS from real stations, APRS with error correction |
+| Data | SSTV in both directions, Hell, OOK remotes, KISS transmit, digipeater, APRS from real stations, APRS with error correction, weather balloons |
 | Between radios | file transfer, mesh, radio games |
 | Network | IP over DMR and M17, ping, confirmed data; USB Network on Windows and macOS |
 | Recorder | sending a recording, recording your own FM |
@@ -60,7 +60,7 @@ They may work. Try them with a dummy load or low power before you count on them.
 ## Limits that stay
 
 - One receiver. Scan, dual watch and the scope share it.
-- M17 and System Fusion need the hardware modification.
+- M17, System Fusion and weather balloons need the hardware modification.
 - No D-STAR, P25, NXDN, SSB, air band AM or broadcast FM.
 - No encryption.
 - Data is slow: about 200 bytes a second in DMR.
