@@ -1078,7 +1078,8 @@ SCOPE command opens it. Modes not built for the radio answer EINVAL.
 
 **Transports** (`enum sms_transport`): 1 RTTY, 2 POCSAG, 3 APRS, 4 DMR, 5 CW,
 6 Hell, 7 DTMF, 8 M17, 9-12 DMR Standard, ETSI, Hytera, Defined, 13 mesh, 14
-weather alert (received only).
+weather alert (received only), 15 5-tone call, 16 DSC, a call of a ship
+(received only).
 
 **Keys** (`enum key`, bit masks): 0–9 bits 0–9, `*` 10, `#` 11, ENTER 12,
 ESC 13, UP 14, DOWN 15, LEFT 16, RIGHT 17, MONI 18, F1–F6 19–24, VOLUP 25,

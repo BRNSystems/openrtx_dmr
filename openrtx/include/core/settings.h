@@ -498,6 +498,8 @@ typedef struct
     char    aprsSymbol[3];               // Table and code of the own symbol
     char    aprsComment[28];             // Of the own position
     uint32_t aprsFrequency;              // Beacons from other modes, Hz, 0: off
+    uint8_t marineRx       : 2,          // enum marineRx, protocols/data/dsc.h
+            _reservedMr1   : 6;
 }
 __attribute__((packed)) settings_t;
 

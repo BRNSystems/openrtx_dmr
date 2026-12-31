@@ -16,33 +16,38 @@
 #include "core/audio_loop.h"
 #include "core/audio_path.h"
 #include "core/audio_rate.h"
+#include "protocols/data/DscDecoder.hpp"
 #include "protocols/data/MskIdDecoder.hpp"
 #include "protocols/data/SameDecoder.hpp"
 #include "protocols/data/same.h"
 
 static_assert(MskIdDecoder::ID_BYTES <= FM_RXID_BYTES, "ID too long");
+static_assert(DSC_ID_SIZE <= FM_RXID_BYTES, "ship ID too long");
 static_assert(DtmfDecoder::DIGITS_MAX < FM_RXID_BYTES, "too many digits");
 
 #define RETRY_MS 2000 ///< Time between two tries to get the audio.
 
 /*
- * The decoders, heardId and alertHeard are shared with the audio loop thread, under
- * mutex; the rest is of the rtx thread.
+ * The decoders, heardId, alertHeard and callHeard are shared with the audio
+ * loop thread, under mutex; the rest is of the rtx thread.
  */
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 static std::unique_ptr<SelcallDecoder> toneDecoder;
 static std::unique_ptr<MskIdDecoder> dataDecoder;
 static std::unique_ptr<SameDecoder> alertDecoder;
+static std::unique_ptr<DscDecoder> marineDecoder;
 static std::unique_ptr<DtmfDecoder> dtmfDecoder;
 static char heardCode[FM_RXID_BYTES]; ///< ID or digits not taken yet, or "".
 static bool codeIsTones;              ///< heardCode is a 5-tone ID.
 static char heardId[FM_RXID_BYTES];
 static bool alertHeard; ///< The alert decoder has a new header.
+static bool callHeard;  ///< The marine decoder has a new call.
 
 static char shownId[FM_RXID_BYTES];
 static uint8_t runningTones = SELCALL_OFF;   ///< Standard of the decoder.
 static uint8_t runningData = FM_DATA_ID_OFF; ///< IDs of the other decoder.
 static uint8_t runningAlerts = SAME_RX_OFF;  ///< Alerts looked for.
+static uint8_t runningMarine = MARINE_RX_OFF; ///< Data of ships looked for.
 static bool runningDtmf;                     ///< DTMF digits looked for.
 static pathId path = -1;
 static uint32_t openedAt;                    ///< Last try to get the audio.
@@ -54,6 +59,17 @@ static void setCode(const char *code, const bool tones)
     strncpy(heardId, code, sizeof(heardId) - 1);
     strncpy(heardCode, code, sizeof(heardCode) - 1);
     codeIsTones = tones;
+}
+
+/*
+ * A ship: its number after an over, or a call.
+ */
+static void takeShip(const struct dscCall &call)
+{
+    if (call.format == DSC_FORMAT_ATIS)
+        strncpy(heardId, call.self, sizeof(heardId) - 1);
+    else
+        callHeard = true;
 }
 
 /*
@@ -69,6 +85,8 @@ static void decode(const int16_t *samples, const size_t count)
         strncpy(heardId, dataDecoder->id(), sizeof(heardId) - 1);
     if ((alertDecoder != nullptr) && alertDecoder->update(samples, count))
         alertHeard = true;
+    if ((marineDecoder != nullptr) && marineDecoder->update(samples, count))
+        takeShip(marineDecoder->call());
 }
 
 /*
@@ -130,7 +148,8 @@ static void openAudio(const uint32_t now)
 static bool isRunning(void)
 {
     return (runningTones != SELCALL_OFF) || (runningData != FM_DATA_ID_OFF)
-        || (runningAlerts != SAME_RX_OFF) || runningDtmf;
+        || (runningAlerts != SAME_RX_OFF) || (runningMarine != MARINE_RX_OFF)
+        || runningDtmf;
 }
 
 /*
@@ -138,7 +157,8 @@ static bool isRunning(void)
  * or the mode change.
  */
 static void start(const uint8_t standard, const uint8_t dataId,
-                  const uint8_t alerts, const bool dtmf)
+                  const uint8_t alerts, const uint8_t marine,
+                  const bool dtmf)
 {
     pthread_mutex_lock(&mutex);
     if (standard != SELCALL_OFF)
@@ -148,6 +168,9 @@ static void start(const uint8_t standard, const uint8_t dataId,
             dataId != FM_DATA_ID_FLEETSYNC, dataId != FM_DATA_ID_MDC1200));
     if (alerts != SAME_RX_OFF)
         alertDecoder.reset(new (std::nothrow) SameDecoder());
+    if (marine != MARINE_RX_OFF)
+        marineDecoder.reset(new (std::nothrow) DscDecoder(
+            marine != MARINE_RX_ATIS, marine != MARINE_RX_DSC));
     if (dtmf)
         dtmfDecoder.reset(new (std::nothrow) DtmfDecoder());
     pthread_mutex_unlock(&mutex);
@@ -155,6 +178,7 @@ static void start(const uint8_t standard, const uint8_t dataId,
     runningTones = standard;
     runningData = dataId;
     runningAlerts = alerts;
+    runningMarine = marine;
     runningDtmf = dtmf;
     audioLoop_setListener(listen);
 }
@@ -169,21 +193,22 @@ void fmRxId_pause(void)
 }
 
 void fmRxId_update(const uint8_t standard, const uint8_t dataId,
-                   const uint8_t alerts, const bool dtmf, const bool signal,
-                   const uint32_t now)
+                   const uint8_t alerts, const uint8_t marine,
+                   const bool dtmf, const bool signal, const uint32_t now)
 {
     uint8_t tones = SELCALL_OFF;
     if (standard < SELCALL_COUNT)
         tones = standard;
 
     if ((tones != runningTones) || (dataId != runningData)
-        || (alerts != runningAlerts) || (dtmf != runningDtmf))
+        || (alerts != runningAlerts) || (marine != runningMarine)
+        || (dtmf != runningDtmf))
         fmRxId_stop();
     if ((tones == SELCALL_OFF) && (dataId == FM_DATA_ID_OFF)
-        && (alerts == SAME_RX_OFF) && !dtmf)
+        && (alerts == SAME_RX_OFF) && (marine == MARINE_RX_OFF) && !dtmf)
         return;
     if (!isRunning())
-        start(tones, dataId, alerts, dtmf);
+        start(tones, dataId, alerts, marine, dtmf);
 
     if ((path >= 0) && !audioLoop_running(AUDIO_LOOP_FM_RX))
         closeAudio();
@@ -218,16 +243,19 @@ void fmRxId_stop(void)
     toneDecoder.reset();
     dataDecoder.reset();
     alertDecoder.reset();
+    marineDecoder.reset();
     dtmfDecoder.reset();
     heardCode[0] = '\0';
     heardId[0] = '\0';
     alertHeard = false;
+    callHeard = false;
     pthread_mutex_unlock(&mutex);
 
     shownId[0] = '\0';
     runningTones = SELCALL_OFF;
     runningData = FM_DATA_ID_OFF;
     runningAlerts = SAME_RX_OFF;
+    runningMarine = MARINE_RX_OFF;
     runningDtmf = false;
     tried = false;
 }
@@ -267,6 +295,18 @@ bool fmRxId_takeAlert(char *text, const size_t size, char *sender,
         taken = true;
     }
     alertHeard = false;
+    pthread_mutex_unlock(&mutex);
+
+    return taken;
+}
+
+bool fmRxId_takeCall(struct dscCall *call)
+{
+    pthread_mutex_lock(&mutex);
+    const bool taken = callHeard;
+    if (taken)
+        *call = marineDecoder->call();
+    callHeard = false;
     pthread_mutex_unlock(&mutex);
 
     return taken;

@@ -83,6 +83,27 @@ valid for 30 minutes from 18:29 UTC.
   replacement for a weather radio that is always on.
 - Canada has ended its service, which used the same signal.
 
+### Ships: DSC and ATIS
+
+Ships call each other, and for help, with data on marine channel 70. **Settings >
+Selcall > Ships** shows it.
+
+1. Make an FM channel with 156.525 MHz, 25 kHz wide.
+2. Set **Ships** to *DSC*, or *Both*.
+3. A call is a message, for example
+   `Distress: sinking 50 05N 014 25E 12:34 UTC`, from the number (MMSI) of the
+   ship. With a position the ship is in **Menu > APRS** too.
+
+*ATIS* shows the number of a ship on inland waters (Rhine, Danube, Elbe) after
+it spoke, on any of the ship channels, where other FM IDs are shown.
+
+- Off as delivered. The radio only listens. It cannot send these signals.
+- **A distress signal, also a test one, must never be sent on its real
+  frequency**: a rescue starts. To try the receiver see
+  [developer](developer.md#test-signals).
+- It is a help to look at, not a safety device: a watch on channel 70 needs an
+  approved marine radio.
+
 ## DMR
 
 Set your **DMR ID** first. Get one from the registration site of your region.

@@ -57,6 +57,7 @@ static const char *const transportNames[] = {
     [SMS_TRANSPORT_MESH] = "mesh",
     [SMS_TRANSPORT_WEATHER] = "weather",
     [SMS_TRANSPORT_SELCALL] = "selcall",
+    [SMS_TRANSPORT_DSC] = "dsc",
 };
 
 /*
@@ -173,7 +174,8 @@ static void pollMessage(struct scriptWatch *w, struct scriptEvents *events,
     // Kept from an older message where the transport has none
     if ((st->smsRxTransport == SMS_TRANSPORT_APRS)
         || (st->smsRxTransport == SMS_TRANSPORT_M17)
-        || (st->smsRxTransport == SMS_TRANSPORT_WEATHER)) {
+        || (st->smsRxTransport == SMS_TRANSPORT_WEATHER)
+        || (st->smsRxTransport == SMS_TRANSPORT_DSC)) {
         copyText(event.fromCall, sizeof(event.fromCall), st->smsRxSourceCall,
                  sizeof(st->smsRxSourceCall));
         copyText(event.toCall, sizeof(event.toCall), st->smsRxDestinationCall,

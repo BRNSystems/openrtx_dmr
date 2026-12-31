@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 323 settings in use.
+There are 324 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -183,6 +183,7 @@ Only in the `_mod` builds, for modified radios.
 | Stays open | `code_sql_hold` | fm | 0 = 10 s<br>1 = 30 s<br>2 = 1 min<br>3 = 5 min | 1 = 30 s | Code squelch: silent again after this time without a signal. |
 | Beep when called | `code_sql_beep` | fm | 0 = Off<br>1 = On | 1 = On | Code squelch: beeps when the code opens it. |
 | DTMF code | `dtmf_code` | fm | text, up to 8 characters | empty | Code squelch: up to 8 of 0-9, A-D, \* and #. It may come after other digits. Without one, or with other characters, nothing opens the squelch. |
+| Ships | `marine_rx` | radio | 0 = Off<br>1 = DSC<br>2 = ATIS<br>3 = Both | 0 = Off | FM: show the data that ships send. DSC: calls and distress alerts of channel 70, 156.525 MHz, as messages. ATIS: the number of a ship on inland waters after it spoke. Takes memory while in FM. |
 | Show callers | `selcall_rx` | fm | 0 = Off<br>1 = On | 0 = Off | Show the 5-tone ID a station sends in FM on the main screen and in the log. Takes about 8 KB of memory while in FM. |
 | ID | `selcall_id` | fm | 5 digits | `00000` | Own 5-tone ID, five digits; a digit equal to the one before is sent as the repeat tone. |
 

@@ -436,6 +436,7 @@ enum settingId {
     SETTING_APRS_FREQUENCY,
     SETTING_APRS_POWER,
     SETTING_APRS_WIDE,
+    SETTING_MARINE_RX,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

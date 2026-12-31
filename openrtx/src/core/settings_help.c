@@ -338,6 +338,13 @@ static const struct settingHelp help[SETTING_COUNT] = {
                             "may come after other digits. Without one, or with "
                             "other characters, nothing opens the squelch.",
                             NULL),
+    [SETTING_MARINE_RX] = H(SE "Ships",
+                            "FM: show the data that ships send. DSC: calls "
+                            "and distress alerts of channel 70, 156.525 MHz, "
+                            "as messages. ATIS: the number of a ship on "
+                            "inland waters after it spoke. Takes memory while "
+                            "in FM.",
+                            "Off|DSC|ATIS|Both"),
     [SETTING_SELCALL_RX] = H(SE "Show callers",
                              "Show the 5-tone ID a station sends in FM on "
                              "the main screen and in the log. Takes about "

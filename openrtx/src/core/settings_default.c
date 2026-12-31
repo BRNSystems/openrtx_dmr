@@ -358,4 +358,5 @@ const settings_t default_settings =
     .aprsSymbol = "/>",                 // A car
     .aprsComment = "",
     .aprsFrequency = 0,                 // No beacons from other modes
+    .marineRx = 0,                      // No calls of the marine band
 };

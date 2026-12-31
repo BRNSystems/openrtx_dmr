@@ -28,6 +28,7 @@ static int requests;
 static uint8_t dataId; // The settings
 static bool dtmf;
 static uint8_t alerts;
+static uint8_t marine;
 
 void audioLoop_setListener(audioLoopTap fn)
 {
@@ -90,6 +91,7 @@ struct Receiver {
         openPaths = requests = 0;
         dataId = FM_DATA_ID_OFF;
         alerts = SAME_RX_OFF;
+        marine = MARINE_RX_OFF;
         dtmf = false;
     }
 
@@ -112,7 +114,8 @@ struct Receiver {
             }
             if ((running || otherUser) && (listener != nullptr))
                 listener(block.data(), block.size());
-            fmRxId_update(SELCALL_CCIR, dataId, alerts, dtmf, signal, now);
+            fmRxId_update(SELCALL_CCIR, dataId, alerts, marine, dtmf, signal,
+                          now);
             now += 20;
         }
     }
@@ -211,15 +214,15 @@ TEST_CASE("FM caller ID without audio tries again, not all the time",
 TEST_CASE("FM caller ID off takes nothing", "[fm][selcall]")
 {
     Receiver rx;
-    fmRxId_update(SELCALL_OFF, dataId, alerts, dtmf, true, 0);
-    fmRxId_update(SELCALL_COUNT, dataId, alerts, dtmf, true, 100);
+    fmRxId_update(SELCALL_OFF, dataId, alerts, marine, dtmf, true, 0);
+    fmRxId_update(SELCALL_COUNT, dataId, alerts, marine, dtmf, true, 100);
     REQUIRE(requests == 0);
     REQUIRE(listener == nullptr);
 
     // Another standard starts again
-    fmRxId_update(SELCALL_CCIR, dataId, alerts, dtmf, true, 200);
+    fmRxId_update(SELCALL_CCIR, dataId, alerts, marine, dtmf, true, 200);
     REQUIRE(running);
-    fmRxId_update(SELCALL_ZVEI1, dataId, alerts, dtmf, true, 220);
+    fmRxId_update(SELCALL_ZVEI1, dataId, alerts, marine, dtmf, true, 220);
     REQUIRE(running);
     REQUIRE(openPaths == 1);
     REQUIRE(requests == 2);
@@ -257,9 +260,11 @@ TEST_CASE("FM caller ID sent as data", "[fm][msk]")
     REQUIRE(rx.id() == "12345");
 
     // Data alone keeps the audio open
-    fmRxId_update(SELCALL_OFF, FM_DATA_ID_MDC1200, alerts, dtmf, true, rx.now);
+    fmRxId_update(SELCALL_OFF, FM_DATA_ID_MDC1200, alerts, marine, dtmf, true,
+                  rx.now);
     REQUIRE(running);
-    fmRxId_update(SELCALL_OFF, FM_DATA_ID_OFF, alerts, dtmf, true, rx.now);
+    fmRxId_update(SELCALL_OFF, FM_DATA_ID_OFF, alerts, marine, dtmf, true,
+                  rx.now);
     REQUIRE_FALSE(running);
 }
 
@@ -286,7 +291,7 @@ TEST_CASE("Weather alerts in FM", "[fm][same]")
     char sender[10];
     Receiver rx;
     alerts = SAME_RX_WARNINGS;
-    fmRxId_update(SELCALL_OFF, FM_DATA_ID_OFF, alerts, dtmf, true, 0);
+    fmRxId_update(SELCALL_OFF, FM_DATA_ID_OFF, alerts, marine, dtmf, true, 0);
     REQUIRE(running);
 
     const auto send = [](const std::string &header, const int times) {
@@ -319,13 +324,90 @@ TEST_CASE("Weather alerts in FM", "[fm][same]")
     send(test, 3);
     REQUIRE_FALSE(fmRxId_takeAlert(text, sizeof(text), sender, 10));
     alerts = SAME_RX_ALL;
-    fmRxId_update(SELCALL_OFF, FM_DATA_ID_OFF, alerts, dtmf, true, 100);
+    fmRxId_update(SELCALL_OFF, FM_DATA_ID_OFF, alerts, marine, dtmf, true,
+                  100);
     send(test, 3);
     REQUIRE(fmRxId_takeAlert(text, sizeof(text), sender, sizeof(sender)));
     REQUIRE(std::string(text).substr(0, 20) == "Required Weekly Test");
 
-    fmRxId_update(SELCALL_OFF, FM_DATA_ID_OFF, SAME_RX_OFF, false, true,
-                  200);
+    fmRxId_update(SELCALL_OFF, FM_DATA_ID_OFF, SAME_RX_OFF, marine,
+                  false, true, 200);
     REQUIRE_FALSE(running);
     REQUIRE_FALSE(fmRxId_takeAlert(text, sizeof(text), sender, 10));
+}
+
+/// Audio of a DSC sequence, a 1 the lower tone, without the dots before it.
+static std::vector<int16_t> shipBurst(const std::vector<uint8_t> &call)
+{
+    std::vector<uint8_t> info(call);
+    uint8_t check = 0;
+    for (const uint8_t symbol : call)
+        check ^= symbol;
+    info.insert(info.begin(), call[0]);
+    info.push_back(check);
+
+    std::vector<uint8_t> first(6, 125);
+    std::vector<uint8_t> second = { 111, 110, 109, 108, 107, 106, 105, 104 };
+    first.insert(first.end(), info.begin(), info.end());
+    first.push_back(call.back());
+    first.push_back(call.back());
+    second.insert(second.end(), info.begin(), info.end());
+
+    std::vector<bool> bits;
+    for (size_t i = 0; i < (first.size() * 2); i++) {
+        const uint8_t symbol = ((i % 2) == 0) ? first[i / 2] : second[i / 2];
+        const int zeros = 7 - __builtin_popcount(symbol);
+        for (int bit = 0; bit < 7; bit++)
+            bits.push_back((symbol >> bit) & 1);
+        for (int bit = 2; bit >= 0; bit--)
+            bits.push_back((zeros >> bit) & 1);
+    }
+
+    std::vector<int16_t> audio;
+    double phase = 0.0;
+    for (size_t i = 0; i < (bits.size() * 20 / 3); i++) {
+        phase += 2.0 * M_PI * (bits[i * 3 / 20] ? 1300.0 : 2100.0) / 8000.0;
+        audio.push_back(8000.0 * std::sin(phase));
+    }
+    audio.resize(((audio.size() / 160) + 2) * 160);
+    return audio;
+}
+
+TEST_CASE("Data of ships in FM", "[fm][dsc]")
+{
+    struct dscCall call;
+    Receiver rx;
+    marine = MARINE_RX_BOTH;
+    rx.tone(0.0, 100);
+    REQUIRE(running);
+
+    const auto send = [](const std::vector<uint8_t> &symbols) {
+        const std::vector<int16_t> audio = shipBurst(symbols);
+        for (size_t i = 0; i < audio.size(); i += 160)
+            listener(audio.data() + i, 160);
+    };
+
+    // The example of ETSI EN 300 698, annex C: beside the caller IDs
+    send({ 121, 92, 44, 3, 80, 75, 127 });
+    REQUIRE_FALSE(fmRxId_takeCall(&call));
+    rx.tone(0.0, 20);
+    REQUIRE(rx.id() == "9244038075");
+
+    const std::vector<uint8_t> distress = { 112, 0,  1,  23, 45, 60, 107, 5,
+                                            0,   50, 14, 25, 12, 34, 100, 127 };
+    send(distress);
+    REQUIRE(fmRxId_takeCall(&call));
+    REQUIRE(std::string(call.self) == "000123456");
+    REQUIRE(call.hasPosition);
+    REQUIRE_FALSE(fmRxId_takeCall(&call));
+
+    // Only what is asked for
+    marine = MARINE_RX_ATIS;
+    rx.tone(0.0, 20);
+    send(distress);
+    REQUIRE_FALSE(fmRxId_takeCall(&call));
+
+    fmRxId_update(SELCALL_OFF, FM_DATA_ID_OFF, SAME_RX_OFF, MARINE_RX_OFF,
+                  false, true, rx.now);
+    REQUIRE_FALSE(running);
 }

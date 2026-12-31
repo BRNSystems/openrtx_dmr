@@ -182,6 +182,7 @@ More in [Data modes](data-modes.md#ook-remotes).
 | Receive sensors (mod) | temperature sensors of eight kinds | mode OOK, `rtxctl ook list` | **Tests only** |
 | Record a signal (mod) | samples or times, to a file on the PC | `rtxctl ook capture`, `ook times` | **Tests only** |
 | Weather balloons (mod) | RS41: position, height, speed | mode SONDE, `rtxctl sonde` | **Tests only** |
+| Ships: DSC and ATIS | calls, distress, position as a message; ATIS as the caller | Settings > Selcall > Ships | **Tests only** |
 | Weather warnings (USA) | SAME data in FM as a message | Settings > Selcall > Warnings | **On the air**: a test alert from the SDR |
 
 ## Scanning and scope
