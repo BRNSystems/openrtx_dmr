@@ -806,7 +806,10 @@ void radio_enableRx()
 
     if(currRxBand == BND_NONE) return;
 
+    // Through OFF: straight from TX the chip received off frequency until the
+    // next configuration, and the HR_C6000 decoded nothing
     C6000.setModOffset(rxModBias);
+    at1846s.setFuncMode(AT1846S_FuncMode::OFF);
     at1846s.setFrequency(config->rxFrequency);
     at1846s.setFuncMode(AT1846S_FuncMode::RX);
 
