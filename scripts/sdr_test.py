@@ -225,12 +225,19 @@ def check_freq(freq: float) -> None:
 
 
 def usrp(args):
+    """Open the SDR on the RF port the antenna for 433 MHz is on."""
     import uhd
-    return uhd.usrp.MultiUSRP(args.device)
+    dev = uhd.usrp.MultiUSRP(args.device)
+    spec = uhd.usrp.SubdevSpec(SUBDEVS[args.port])
+    dev.set_rx_subdev_spec(spec)
+    dev.set_tx_subdev_spec(spec)
+    return dev
 
 
 LO_OFFSET = 150e3  # LO away from the signal: its leakage is out of band
-ANTENNA = "TX/RX"  # Channel A port the antenna is on, for TX and RX
+ANTENNA = "TX/RX"  # Connector of the port the antenna is on, for TX and RX
+# RF A and RF B of a B210 (UHD manual, USRP B2x0, "Subdevice Specifications")
+SUBDEVS = {"A": "A:A", "B": "A:B"}
 
 
 def transmit(args, iq: np.ndarray, repeat: int = 1) -> None:
@@ -261,7 +268,7 @@ def capture(args) -> np.ndarray:
     dev.set_rx_rate(RATE)
     dev.set_rx_freq(uhd.types.TuneRequest(args.freq, LO_OFFSET))
     dev.set_rx_gain(args.rx_gain)
-    # The one antenna is on channel A's TX/RX port, as for transmit
+    # The antenna is on the port's TX/RX connector, as for transmit
     dev.set_rx_antenna(ANTENNA)
     n = int(args.seconds * RATE)
     streamer = dev.get_rx_stream(uhd.usrp.StreamArgs("fc32", "sc16"))
@@ -692,6 +699,9 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--device", default="type=b200")
+    ap.add_argument("--port", choices=sorted(SUBDEVS), default="B",
+                    help="RF port with the 433 MHz antenna on its TX/RX "
+                         "connector; check it before transmitting")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     def radio(p):
