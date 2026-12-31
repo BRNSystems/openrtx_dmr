@@ -18,6 +18,7 @@
 #include "core/scope.h"
 #include "core/settings_help.h"
 #include "core/settings_table.h"
+#include "settings_bits.h"
 #include "core/utils.h"
 #include "protocols/data/sstv.h"
 #include "ui/ui_default.h"
@@ -769,4 +770,56 @@ TEST_CASE("SSTV TX modes past the third use reserved settings bits",
 
     settings_t s = {};
     REQUIRE(settings_setNumber(&s, SETTING_SSTV_TX_MODE, SSTV_MODES) < 0);
+}
+
+/*
+ * Set the bits of the field and no other, which has the place that
+ * scripts/settings_bits.py worked out.
+ */
+#define CHECK_BIT_FIELD(name)                                           \
+    {                                                                   \
+        settings_t s;                                                   \
+        uint8_t want[sizeof(s)] = {};                                   \
+        memset(&s, 0, sizeof(s));                                       \
+        s.name = (1U << SETTINGS_WIDTH_##name) - 1U;                    \
+        for (size_t i = 0; i < SETTINGS_WIDTH_##name; i++) {            \
+            const size_t bit = SETTINGS_BIT_##name + i;                 \
+            want[bit / 8] |= 1U << (bit % 8);                           \
+        }                                                               \
+        INFO(#name);                                                    \
+        CHECK(memcmp(&s, want, sizeof(s)) == 0);                        \
+    }
+
+TEST_CASE("Every bit field of the settings is where the table has it",
+          "[settings]")
+{
+    REQUIRE(SETTINGS_BITS_SIZE == sizeof(settings_t));
+    SETTINGS_BIT_FIELDS(CHECK_BIT_FIELD)
+}
+
+TEST_CASE("The first and the last bit of a setting", "[settings]")
+{
+    settings_t s;
+    int64_t value;
+
+    // Numbers with a sign, at the ends of their type
+    memset(&s, 0, sizeof(s));
+    s.utc_timezone = -24;
+    s.gpsFixedLat = INT32_MIN;
+    s.gpsFixedLon = -1;
+    s.dmr_id = UINT32_MAX;
+    s.pocsag_baud = UINT16_MAX;
+    s.dmrVoiceLevel = 7;
+    REQUIRE(settings_getNumber(&s, SETTING_UTC_TIMEZONE, &value) == 0);
+    CHECK(value == -24);
+    REQUIRE(settings_getNumber(&s, SETTING_GPS_FIXED_LAT, &value) == 0);
+    CHECK(value == INT32_MIN);
+    REQUIRE(settings_getNumber(&s, SETTING_GPS_FIXED_LON, &value) == 0);
+    CHECK(value == -1);
+    REQUIRE(settings_getNumber(&s, SETTING_DMR_ID, &value) == 0);
+    CHECK(value == UINT32_MAX);
+    REQUIRE(settings_getNumber(&s, SETTING_POCSAG_BAUD, &value) == 0);
+    CHECK(value == UINT16_MAX);
+    REQUIRE(settings_getNumber(&s, SETTING_DMR_VOICE_LEVEL, &value) == 0);
+    CHECK(value == 7);
 }

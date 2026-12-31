@@ -80,8 +80,9 @@ behind a `CONFIG_` macro that this radio does not define.
 2. `openrtx/src/core/settings_default.c`: its default.
 3. `openrtx/include/core/settings_table.h`: an id at the end, before
    `SETTING_COUNT`.
-4. `openrtx/src/core/settings_table.c`: the row in `table` (name and range) and a
-   `case` in the function that reads and in the one that writes the field.
+4. `openrtx/src/core/settings_table.c`: the row in `table` (name and range) and the
+   one in `fields`: `BITS(name)` for a bit field, `AT(name)` for another number,
+   `DATA(name)` for a text.
 5. `openrtx/src/core/settings_help.c`: menu path, help text, names of the choices.
    The last part of the path must equal the label on the screen, or `#` finds no
    help.

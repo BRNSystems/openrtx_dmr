@@ -11,6 +11,7 @@
 #include "core/m17_speed.h"
 #include "core/usb_sound.h"
 #include "core/settings_table.h"
+#include "settings_bits.h"
 #include "core/battery.h"
 #include "core/dualwatch.h"
 #include "core/log.h"
@@ -50,7 +51,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define OOK_FIELDS 8 ///< Settings of one OOK profile.
 #define FIELD_SIZE(f) sizeof(((settings_t *)0)->f)
 #define MHZ 1000000U ///< Hz in a MHz.
 
@@ -629,1669 +629,500 @@ static bool inRange(const struct settingInfo *info, const int64_t value)
 }
 
 /*
- * Profile of an OOK setting id; the fields are reached through the array,
- * since settings_t is packed.
+ * Where a setting is in settings_t: a member, or a bit field of one byte.
+ * The place of a bit field is in settings_bits.h, which the build writes
+ * from core/settings.h.
  */
-static size_t ookIndex(const uint16_t id)
-{
-    return (id - SETTING_OOK1_NAME) / OOK_FIELDS;
-}
+struct settingField {
+    uint16_t bit;       ///< First bit, counted from the lowest of byte 0.
+    uint8_t width : 7,  ///< Bits of a number, 0 for a string or bytes.
+        isSigned : 1;
+} __attribute__((packed));
 
-static int64_t ookGet(const settings_t *s, const uint16_t id)
-{
-    const size_t i = ookIndex(id);
+BUILD_ASSERT(sizeof(settings_t) == SETTINGS_BITS_SIZE, settingsBitsAreCurrent);
+BUILD_ASSERT((sizeof(settings_t) * 8) <= UINT16_MAX, settingsBitsFit);
 
-    switch ((id - SETTING_OOK1_NAME) % OOK_FIELDS) {
-        case SETTING_OOK1_CODE - SETTING_OOK1_NAME:
-            return s->ook_profiles[i].code;
-        case SETTING_OOK1_PULSE_US - SETTING_OOK1_NAME:
-            return s->ook_profiles[i].pulse_us;
-        case SETTING_OOK1_REPEATS - SETTING_OOK1_NAME:
-            return s->ook_profiles[i].repeats;
-        case SETTING_OOK1_PROTOCOL - SETTING_OOK1_NAME:
-            return s->ook_profiles[i].protocol;
-        case SETTING_OOK1_ARGUMENT - SETTING_OOK1_NAME:
-            return s->ook_profiles[i].argument;
-        case SETTING_OOK1_EXTRA - SETTING_OOK1_NAME:
-            return s->ook_profiles[i].extra;
+// clang-format off
+#define MEMBER(m)    (((settings_t *)0)->m)
+#define AT(m)        { .bit = offsetof(settings_t, m) * 8, \
+                       .width = sizeof(MEMBER(m)) * 8, \
+                       .isSigned = ((__typeof__(MEMBER(m)))-1 < 1) }
+#define DATA(m)      { .bit = offsetof(settings_t, m) * 8 }
+#define BITS(f)      { .bit = SETTINGS_BIT_##f, .width = SETTINGS_WIDTH_##f }
+#define OOK_AT(p)                                                            \
+    [SETTING_OOK##p##_NAME] = DATA(ook_profiles[p - 1].name),                \
+    [SETTING_OOK##p##_CODE] = AT(ook_profiles[p - 1].code),                  \
+    [SETTING_OOK##p##_PULSE_US] = AT(ook_profiles[p - 1].pulse_us),          \
+    [SETTING_OOK##p##_REPEATS] = AT(ook_profiles[p - 1].repeats),            \
+    [SETTING_OOK##p##_PROTOCOL] = AT(ook_profiles[p - 1].protocol),          \
+    [SETTING_OOK##p##_ARGUMENT] = AT(ook_profiles[p - 1].argument),          \
+    [SETTING_OOK##p##_EXTRA] = AT(ook_profiles[p - 1].extra),                \
+    [SETTING_OOK##p##_CONFIGURED] = AT(ook_profiles[p - 1].configured)
+
+/*
+ * One line per setting, but for those that getSplit() puts together.
+ */
+static const struct settingField fields[SETTING_COUNT] = {
+    [SETTING_BRIGHTNESS] = AT(brightness),
+    [SETTING_CONTRAST] = AT(contrast),
+    [SETTING_SQL_LEVEL] = AT(sqlLevel),
+    [SETTING_VOX_LEVEL] = AT(voxLevel),
+    [SETTING_UTC_TIMEZONE] = AT(utc_timezone),
+    [SETTING_GPS_ENABLED] = AT(gps_enabled),
+    [SETTING_CALLSIGN] = DATA(callsign),
+    [SETTING_DISPLAY_TIMER] = BITS(display_timer),
+    [SETTING_M17_CAN] = BITS(m17_can),
+    [SETTING_VP_LEVEL] = BITS(vpLevel),
+    [SETTING_VP_PHONETIC] = BITS(vpPhoneticSpell),
+    [SETTING_MACRO_LATCH] = BITS(macroMenuLatch),
+    [SETTING_M17_CAN_RX] = AT(m17_can_rx),
+    [SETTING_M17_DEST] = DATA(m17_dest),
+    [SETTING_BATTERY_ICON] = AT(showBatteryIcon),
+    [SETTING_GPS_SET_TIME] = AT(gpsSetTime),
+    [SETTING_M17_META_TEXT] = DATA(M17_meta_text),
+    [SETTING_DMR_ID] = AT(dmr_id),
+    [SETTING_DMR_TG_FILTER] = BITS(dmr_tgFilter),
+    [SETTING_DMR_CC_ANY] = BITS(dmr_ccAny),
+    [SETTING_RTTY_TEXT] = DATA(rtty_text),
+    [SETTING_POCSAG_RIC] = AT(pocsag_ric),
+    [SETTING_POCSAG_BAUD] = AT(pocsag_baud),
+    [SETTING_POCSAG_TEXT] = DATA(pocsag_text),
+    OOK_AT(1),
+    OOK_AT(2),
+    OOK_AT(3),
+    OOK_AT(4),
+    [SETTING_OOK_PROFILE] = AT(ook_selected_profile),
+    [SETTING_RTTY_SMS] = AT(rtty_sms_enabled),
+    [SETTING_RTTY_SMS_SOURCE] = AT(rtty_sms_source),
+    [SETTING_RTTY_SMS_DESTINATION] = AT(rtty_sms_destination),
+    [SETTING_RTTY_SMS_SEQUENCE] = AT(rtty_sms_sequence),
+    [SETTING_CW_TEXT] = DATA(cw_text),
+    [SETTING_CW_WPM] = AT(cw_wpm),
+    [SETTING_POCSAG_OWN_RIC] = AT(pocsag_own_ric),
+    [SETTING_CW_KEYING] = AT(cw_keying),
+    [SETTING_APRS_TO] = DATA(aprs_message_to),
+    [SETTING_APRS_TEXT] = DATA(aprs_message_text),
+    [SETTING_TX_POWER_LEVEL] = AT(masterTxPowerLevel),
+    [SETTING_TX_POWER_CUSTOM] = AT(masterTxPowerCustom),
+    [SETTING_PULSE_PA_HOLD] = AT(pulse_pa_hold),
+    [SETTING_PULSE_PA_LEAD_MS] = AT(pulse_pa_lead_ms),
+    [SETTING_SQL_DBM] = AT(sqlDbm),
+    [SETTING_RSSI_OFFSET_VHF] = AT(rssiOffsetVhf),
+    [SETTING_RSSI_OFFSET_UHF] = AT(rssiOffsetUhf),
+    [SETTING_TONE_TAIL] = BITS(toneTail),
+    [SETTING_TONE_TAIL_MS] = AT(toneTailMs),
+    [SETTING_SSTV_SPEAKER] = AT(sstv_rx_speaker),
+    [SETTING_SCOPE_STEP] = BITS(scopeStep),
+    [SETTING_SCOPE_BINS] = BITS(scopeBins),
+    [SETTING_SCOPE_WATERFALL] = BITS(scopeWaterfall),
+    [SETTING_FOX_BEEP] = BITS(foxBeep),
+    [SETTING_FOX_PITCH] = BITS(foxPitch),
+    [SETTING_SCOPE_WRAP] = BITS(scopeWrap),
+    [SETTING_SCOPE_SETTLE] = BITS(scopeSettle),
+    [SETTING_SCOPE_KEEP_FIRST] = BITS(scopeKeepFirst),
+    [SETTING_SCOPE_DECAY] = BITS(scopeDecay),
+    [SETTING_SCOPE_RANGE] = BITS(scopeRange),
+    [SETTING_FOX_VOLUME] = BITS(foxVolume),
+    [SETTING_FOX_TOP] = BITS(foxTop),
+    [SETTING_FOX_PERIOD] = BITS(foxPeriod),
+    [SETTING_M17_DEVIATION_HZ] = AT(m17_deviation_hz),
+    [SETTING_YSF_DEVIATION_HZ] = AT(ysf_deviation_hz),
+    [SETTING_DMR_DEVIATION_HZ] = AT(dmr_deviation_hz),
+    [SETTING_CHIP_PATH] = BITS(chip_path),
+    [SETTING_CHIP_RX_INV_VHF] = BITS(chip_rx_inv_vhf),
+    [SETTING_CHIP_RX_INV_UHF] = BITS(chip_rx_inv_uhf),
+    [SETTING_CHIP_TX_INVERT] = BITS(chip_tx_invert),
+    [SETTING_CHIP_RX_GAIN] = BITS(chip_rx_gain),
+    [SETTING_CHIP_IDLE] = BITS(chip_idle),
+    [SETTING_CHIP_DIBITS] = BITS(chip_dibits),
+    [SETTING_CHIP_TIMEOUT] = BITS(chip_timeout),
+    [SETTING_SCAN_RESUME] = BITS(scanResume),
+    [SETTING_SCAN_PTT] = BITS(scanPtt),
+    [SETTING_SCAN_PRIORITY_ON_STOP] = BITS(scanPriorityOnStop),
+    [SETTING_SCAN_HANG] = AT(scanHang),
+    [SETTING_SCAN_DWELL] = AT(scanDwell),
+    [SETTING_SCAN_LOWER] = AT(scanLower),
+    [SETTING_SCAN_UPPER] = AT(scanUpper),
+    [SETTING_SCAN_PRIORITY] = AT(scanPriority),
+    [SETTING_SCAN_PRIORITY_TIME] = AT(scanPriorityTime),
+    [SETTING_SCAN_SKIP] = DATA(scanSkip),
+    [SETTING_SCAN_GUARD] = AT(scanGuard),
+    [SETTING_SCAN_LISTEN_FM] = AT(scanListen[0]),
+    [SETTING_SCAN_LISTEN_TONE] = AT(scanListen[1]),
+    [SETTING_SCAN_LISTEN_DMR] = AT(scanListen[2]),
+    [SETTING_SCAN_LISTEN_M17] = AT(scanListen[3]),
+    [SETTING_SCAN_LISTEN_YSF] = AT(scanListen[4]),
+    [SETTING_DUAL_WATCH] = BITS(dualWatch),
+    [SETTING_DUAL_MODE] = BITS(dualMode),
+    [SETTING_DUAL_QUIET] = AT(dualQuiet),
+    [SETTING_DUAL_INTERVAL] = AT(dualInterval),
+    [SETTING_DUAL_VFO_B] = DATA(dualVfoB),
+    [SETTING_DUAL_HANG] = AT(dualHang),
+    [SETTING_DUAL_GUARD] = AT(dualGuard),
+    [SETTING_DUAL_ALERT] = BITS(dualAlert),
+    [SETTING_DUAL_PTT] = BITS(dualPtt),
+    [SETTING_LOG_FLUSH_RX] = AT(log_flush_rx),
+    [SETTING_LOG_PERIOD] = BITS(log_period),
+    [SETTING_LOG_LEVEL] = BITS(log_level),
+    [SETTING_LOG_RING] = BITS(log_ring),
+    [SETTING_FM_MIC_GAIN] = AT(fmMicGain),
+    [SETTING_DMR_MIC_GAIN] = AT(dmrMicGain),
+    [SETTING_DMR_TX_SHIFT] = AT(dmrTxShift),
+    [SETTING_POCSAG_TX_SHIFT] = AT(pocsagTxShift),
+    [SETTING_YSF_PREAMBLE] = AT(ysfPreamble),
+    [SETTING_SQL_HYSTERESIS] = BITS(sqlHysteresis),
+    [SETTING_TONE_TAIL_DCS] = BITS(toneTailDcs),
+    [SETTING_SMETER_SCALE] = BITS(sMeterScale),
+    [SETTING_LONG_PRESS] = BITS(longPress),
+    [SETTING_USB_FILES_EXIT] = BITS(usbFilesExit),
+    [SETTING_BANDPLAN_REGION] = BITS(bandplan_region),
+    [SETTING_SHIFT_AUTO] = BITS(shift_auto),
+    [SETTING_EVENT_LOG] = BITS(event_log),
+    [SETTING_TX_STATUS] = BITS(tx_status),
+    [SETTING_TX_TIMER] = BITS(tx_timer),
+    [SETTING_M17_CMD_SEND] = BITS(m17CmdSend),
+    [SETTING_M17_CMD_LENGTH] = BITS(m17CmdLength),
+    [SETTING_M17_BUSY_WAIT] = BITS(m17BusyWait),
+    [SETTING_SSTV_SAVE] = BITS(sstv_save),
+    [SETTING_SSTV_KEEP] = BITS(sstv_keep),
+    [SETTING_SCREENSHOT_KEY] = BITS(screenshotKey),
+    [SETTING_CSV_MERGE] = BITS(csvMerge),
+    [SETTING_MENU_MEMORY] = BITS(menuMemory),
+    [SETTING_TEXT_SCROLL] = BITS(textScroll),
+    [SETTING_SQL_STEP] = BITS(sqlStep),
+    [SETTING_SQL_AUTO_MARGIN] = BITS(sqlAutoMargin),
+    [SETTING_REC_AUTO] = BITS(recAuto),
+    [SETTING_REC_FM] = BITS(recFm),
+    [SETTING_REC_M17] = BITS(recM17),
+    [SETTING_REC_DMR] = BITS(recDmr),
+    [SETTING_REC_MANUAL_DIR] = BITS(recManualDir),
+    [SETTING_REC_FM_FORMAT] = BITS(recFmFormat),
+    [SETTING_REC_MEMO_FORMAT] = BITS(recMemoFormat),
+    [SETTING_REC_FM_TX] = BITS(recFmTx),
+    [SETTING_REC_RX_STOPS_PLAY] = BITS(recRxStopsPlay),
+    [SETTING_REC_COMMIT] = BITS(recCommit),
+    [SETTING_REC_HANG] = BITS(recHang),
+    [SETTING_REC_MIN_FREE] = BITS(recMinFree),
+    [SETTING_TX_LOW_TRIM] = AT(txLowTrim),
+    [SETTING_GPS_FORMAT] = BITS(gpsFormat),
+    [SETTING_GPS_TRIP_TO] = BITS(gpsTripTo),
+    [SETTING_BATTERY_TRIM] = AT(vbatTrim),
+    [SETTING_SCOPE_PEAKS_OFF] = BITS(scopePeaksOff),
+    [SETTING_USB_SOUND] = BITS(usbSound),
+    [SETTING_TOT_ALERT] = BITS(totAlert),
+    [SETTING_TX_TIMER_END] = BITS(txTimerEnd),
+    [SETTING_PTT_TOGGLE] = BITS(pttToggle),
+    [SETTING_TONE_SEARCH_TX] = BITS(toneSearchTx),
+    [SETTING_APRS_DIGI] = BITS(aprsDigi),
+    [SETTING_SQL_MODE] = BITS(sqlMode),
+    [SETTING_NOISE_SQL] = BITS(noiseSql),
+    [SETTING_GPX_LOG] = BITS(gpxLog),
+    [SETTING_USB_SOUND_TX] = BITS(usbSoundTx),
+    [SETTING_THEME] = BITS(theme),
+    [SETTING_THEME_BACKGROUND] = AT(themeCustom[0]),
+    [SETTING_THEME_TEXT] = AT(themeCustom[1]),
+    [SETTING_THEME_DIM] = AT(themeCustom[2]),
+    [SETTING_THEME_ACCENT] = AT(themeCustom[3]),
+    [SETTING_THEME_HIGHLIGHT] = AT(themeCustom[4]),
+    [SETTING_THEME_WARNING] = AT(themeCustom[5]),
+    [SETTING_THEME_BAR] = AT(themeCustom[6]),
+    [SETTING_THEME_GOOD] = AT(themeCustom[7]),
+    [SETTING_THEME_GRID] = AT(themeCustom[8]),
+    [SETTING_POCSAG_RIC_FILTER] = BITS(pocsagRicFilter),
+    [SETTING_KISS_TX] = BITS(kissTx),
+    [SETTING_DMR_ALIAS_TX] = BITS(dmrAliasTx),
+    [SETTING_DMR_RADIO_CHECK_REPLY] = BITS(dmrRadioCheckReply),
+    [SETTING_DMR_CALL_ALERT_ACK] = BITS(dmrCallAlertAck),
+    [SETTING_DMR_EMERGENCY] = BITS(dmrEmergency),
+    [SETTING_DMR_CC_FINDER] = BITS(dmrCcFinder),
+    [SETTING_MESH_RELAY] = BITS(meshRelay),
+    [SETTING_MESH_ACK] = BITS(meshAck),
+    [SETTING_MESH_TTL] = BITS(meshTtl),
+    [SETTING_AUDIO_RATE] = BITS(audioRate),
+    [SETTING_FILE_RX] = BITS(fileRx),
+    [SETTING_PTT_TEXT] = BITS(pttText),
+    [SETTING_REC_WAV_FORMAT] = BITS(recWavFormat),
+    [SETTING_USB_SOUND_SPK] = BITS(usbSoundSpk),
+    [SETTING_USB_SOUND_48K] = BITS(usbSound48k),
+    [SETTING_POCSAG_SAVE] = BITS(pocsagSave),
+    [SETTING_VOLUME_LOCK] = AT(volumeLock),
+    [SETTING_ROGER_BEEP] = BITS(rogerBeep),
+    [SETTING_SELCALL_STD] = BITS(selcallStd),
+    [SETTING_SELCALL_WHEN] = BITS(selcallWhen),
+    [SETTING_SELCALL_ID] = DATA(selcallId),
+    [SETTING_TONE_SEARCH_KIND] = BITS(toneSearchKind),
+    [SETTING_PIN] = DATA(pin),
+    [SETTING_BLACKOUT] = BITS(blackout),
+    [SETTING_USB_VOX_HANG] = AT(usbVoxHang),
+    [SETTING_SCAN_DELETE] = BITS(scanDelete),
+    [SETTING_SCOPE_CAPTURE] = BITS(scopeCapture),
+    [SETTING_SCAN_LIST_OFF] = BITS(scanListOff),
+    [SETTING_GPS_SURVEY] = BITS(gpsSurvey),
+    [SETTING_DMR_DATA_ACK] = BITS(dmrDataAck),
+    [SETTING_USB_NET_TX] = BITS(usbNetTx),
+    [SETTING_DMR_UDP_COMPRESS] = BITS(dmrUdpCompress),
+    [SETTING_SELCALL_RX] = BITS(selcallRx),
+    [SETTING_FM_DATA_ID] = BITS(fmDataId),
+    [SETTING_MDC_TX] = BITS(mdcTx),
+    [SETTING_MDC_ID] = DATA(mdcId),
+    [SETTING_MDC_DELAY] = BITS(mdcDelay),
+    [SETTING_KISS_SERIAL] = BITS(kissSerial),
+    [SETTING_HOME_SCREEN] = BITS(homeScreen),
+    [SETTING_BOOT_SCREEN] = BITS(bootScreen),
+    [SETTING_GAMES_RADIO] = BITS(gamesRadio),
+    [SETTING_DMR_PING_REPLY] = BITS(dmrPingReply),
+    [SETTING_M17_SPEED] = BITS(m17Speed),
+    [SETTING_M17_PREAMBLE] = BITS(m17Preamble),
+    [SETTING_SHARE_SPARE] = BITS(shareSpare),
+    [SETTING_AUTO_LOCK] = BITS(autoLock),
+    [SETTING_LOCK_PTT] = BITS(lockPtt),
+    [SETTING_VOX_HANG] = BITS(voxHang),
+    [SETTING_DMR_REPLY] = BITS(dmrReply),
+    [SETTING_DMR_ADMIT] = BITS(dmrAdmit),
+    [SETTING_DMR_TONES] = BITS(dmrTones),
+    [SETTING_FM_ADMIT] = BITS(fmAdmit),
+    [SETTING_BATTERY_WARN] = BITS(batteryWarn),
+    [SETTING_STANDBY] = BITS(standby),
+    [SETTING_STANDBY_TIME] = BITS(standbyTime),
+    [SETTING_STANDBY_TX] = BITS(standbyTx),
+    [SETTING_SCRIPT_TX] = BITS(scriptTx),
+    [SETTING_SCRIPT_BOOT] = BITS(scriptBoot),
+    [SETTING_SCRIPT_TX_TIME] = BITS(scriptTxTime),
+    [SETTING_SCRIPT_TX_SHARE] = BITS(scriptTxShare),
+    [SETTING_SCRIPT_TX_LOW] = AT(scriptTxLow),
+    [SETTING_SCRIPT_TX_HIGH] = AT(scriptTxHigh),
+    [SETTING_RX_SAVE] = BITS(rxSave),
+    [SETTING_RX_SAVE_SLEEP] = BITS(rxSaveSleep),
+    [SETTING_NET_SERVICES] = BITS(netServices),
+    [SETTING_NET_CHANGE] = BITS(netChange),
+    [SETTING_NET_PASSWORD] = DATA(netPassword),
+    [SETTING_NET_AIR] = BITS(netAir),
+    [SETTING_NET_AIR_CHANGE] = BITS(netAirChange),
+    [SETTING_NET_AIR_HOSTLINK] = BITS(netAirHostlink),
+    [SETTING_NET_AIR_ERRORS] = BITS(netAirErrors),
+    [SETTING_NET_AIR_KNOWN] = BITS(netAirKnown),
+    [SETTING_NET_AIR_TIME] = BITS(netAirTime),
+    [SETTING_NET_AIR_SHARE] = BITS(netAirShare),
+    [SETTING_NET_ADDRESS] = BITS(netAddress),
+    [SETTING_NET_IP] = DATA(netIp),
+    [SETTING_APRS_FEC] = BITS(aprsFec),
+    [SETTING_SAME_RX] = BITS(sameRx),
+    [SETTING_SAT_DOPPLER] = BITS(satDoppler),
+    [SETTING_SAT_MIN_ELEVATION] = BITS(satMinElevation),
+    [SETTING_RADAR_COURSE_UP] = BITS(radarCourseUp),
+    [SETTING_GPS_FIXED] = BITS(gpsFixed),
+    [SETTING_GPS_FIXED_LAT] = AT(gpsFixedLat),
+    [SETTING_GPS_FIXED_LON] = AT(gpsFixedLon),
+    [SETTING_REC_MISSED] = BITS(recMissed),
+    [SETTING_CW_TRAIN_SPEED] = BITS(cwTrainSpeed),
+    [SETTING_CW_TRAIN_LESSON] = AT(cwTrainLesson),
+    [SETTING_DMR_PREAMBLE] = BITS(dmrPreamble),
+    [SETTING_DTMF_KEYS] = BITS(dtmfKeys),
+    [SETTING_FREQ_TRIM] = AT(freqTrim),
+    [SETTING_STANDBY_START] = BITS(standbyStart),
+    [SETTING_STANDBY_PIN] = BITS(standbyPin),
+    [SETTING_APRS_BEACON] = BITS(aprsBeacon),
+    [SETTING_APRS_MOVE] = BITS(aprsMove),
+    [SETTING_APRS_ACK] = BITS(aprsAck),
+    [SETTING_APRS_PATH] = BITS(aprsPath),
+    [SETTING_MSG_REPEAT] = BITS(msgRepeat),
+    [SETTING_DMR_ROAM] = BITS(dmrRoam),
+    [SETTING_DMR_ROAM_WAKE] = BITS(dmrRoamWake),
+    [SETTING_DMR_POSITION_TX] = BITS(dmrPositionTx),
+    [SETTING_DMR_VOICE_LEVEL] = BITS(dmrVoiceLevel),
+    [SETTING_YSF_DGID_TX] = AT(ysfDgIdTx),
+    [SETTING_YSF_DGID_RX] = AT(ysfDgIdRx),
+    [SETTING_OOK_RX] = BITS(ookRx),
+    [SETTING_OOK_RX_LEVEL] = BITS(ookRxLevel),
+    [SETTING_CONVERTER_ON] = BITS(converterOn),
+    [SETTING_CONVERTER_OFFSET] = AT(converterOffset),
+    [SETTING_CONVERTER_TX] = BITS(converterTx),
+    [SETTING_RX_BASS] = AT(rxBass),
+    [SETTING_RX_MID] = AT(rxMid),
+    [SETTING_RX_TREBLE] = AT(rxTreble),
+    [SETTING_RX_NOTCH] = BITS(rxNotch),
+    [SETTING_RX_NOTCH_HZ] = AT(rxNotchHz),
+    [SETTING_PARROT] = BITS(parrot),
+    [SETTING_PARROT_PAUSE] = BITS(parrotPause),
+    [SETTING_PARROT_ID] = BITS(parrotId),
+    [SETTING_RELAY_TIME] = BITS(relayTime),
+    [SETTING_RELAY_SHARE] = BITS(relayShare),
+    [SETTING_GATEWAY] = BITS(gateway),
+    [SETTING_GATEWAY_CHANNEL] = AT(gatewayChannel),
+    [SETTING_REMOTE_STATUS] = BITS(remoteStatus),
+    [SETTING_MSG_ENCRYPT] = BITS(msgEncrypt),
+    [SETTING_NET_DNS] = DATA(netDns),
+    [SETTING_NET_WAY] = BITS(netWay),
+    [SETTING_NET_SHELL] = BITS(netShell),
+    [SETTING_NET_CHAT] = BITS(netChat),
+    [SETTING_SCHEDULE_ALERT] = BITS(scheduleAlert),
+    [SETTING_SCHEDULE_TUNE] = BITS(scheduleTune),
+    [SETTING_NET_AIR_USB] = AT(netAirUsb),
+    [SETTING_NET_AIR_ID] = AT(netAirId),
+    [SETTING_TX_IN_MENUS] = BITS(txInMenus),
+    [SETTING_TX_OWN] = BITS(txOwn),
+    [SETTING_DTMF_RX] = BITS(dtmfRx),
+    [SETTING_CODE_SQL] = BITS(codeSql),
+    [SETTING_CODE_SQL_HOLD] = BITS(codeSqlHold),
+    [SETTING_CODE_SQL_BEEP] = BITS(codeSqlBeep),
+    [SETTING_DTMF_CODE] = DATA(dtmfCode),
+    [SETTING_APRS_SMART] = BITS(aprsSmart),
+    [SETTING_APRS_SLOW] = BITS(aprsSlow),
+    [SETTING_APRS_FAST] = BITS(aprsFast),
+    [SETTING_APRS_DECAY] = BITS(aprsDecay),
+    [SETTING_APRS_SYMBOL] = DATA(aprsSymbol),
+    [SETTING_APRS_COMMENT] = DATA(aprsComment),
+    [SETTING_APRS_DATA] = BITS(aprsData),
+    [SETTING_APRS_SSID] = AT(aprsSsid),
+    [SETTING_APRS_FREQUENCY] = AT(aprsFrequency),
+    [SETTING_APRS_POWER] = AT(aprsPower),
+    [SETTING_APRS_WIDE] = BITS(aprsWide),
+    [SETTING_CHANNEL_DIGITS] = BITS(channelDigits),
+    [SETTING_NET_WRITE] = BITS(netWrite),
+    [SETTING_NET_AIR_WRITE] = BITS(netAirWrite),
+    [SETTING_GPS_FIXED_SEND] = BITS(gpsFixedSend),
+    [SETTING_NXDN_RATE] = BITS(nxdnRate),
+    [SETTING_NXDN_RX_RAN] = BITS(nxdnRxRan),
+    [SETTING_NXDN_TX_RAN] = BITS(nxdnTxRan),
+    [SETTING_NXDN_ID] = AT(nxdnId),
+    [SETTING_NXDN_DEST] = AT(nxdnDest),
+    [SETTING_NXDN_PRIVATE] = BITS(nxdnPrivate),
+    [SETTING_DSTAR_TX] = BITS(dstarTx),
+    [SETTING_DSTAR_SUFFIX] = DATA(dstarSuffix),
+    [SETTING_DSTAR_UR] = DATA(dstarUr),
+    [SETTING_DSTAR_RPT1] = DATA(dstarRpt1),
+    [SETTING_DSTAR_RPT2] = DATA(dstarRpt2),
+    [SETTING_DSTAR_TEXT] = DATA(dstarText),
+    [SETTING_MARINE_RX] = BITS(marineRx),
+    [SETTING_PAGER_RX] = BITS(pagerRx),
+    [SETTING_OVER_REPORT] = BITS(overReport),
+    [SETTING_ROLL_QUIET] = BITS(rollQuiet),
+    [SETTING_DUAL_LIST] = AT(dualList),
+    [SETTING_DUAL_ROUND] = BITS(dualRound),
+    [SETTING_SHORTCUTS] = BITS(shortcuts),
+    [SETTING_ZONE_AUTO] = BITS(zoneAuto),
+};
+// clang-format on
+
+/*
+ * Settings that are in no field of their own: those with a bit added later in
+ * another byte, and the network pages, one bit each.
+ */
+static bool getSplit(const settings_t *s, const uint16_t id, int64_t *value)
+{
+#ifdef CONFIG_NET_SERVICES
+    if ((id >= SETTING_NET_PAGE_FIRST) && (id <= SETTING_NET_PAGE_LAST)) {
+        *value = settings_netPage(s, id - SETTING_NET_PAGE_FIRST);
+        return true;
+    }
+    if ((id >= SETTING_NET_MORE_FIRST) && (id <= SETTING_NET_MORE_LAST)) {
+        *value = settings_netPage(s, id - SETTING_NET_MORE_FIRST
+                                         + NET_PAGE_APRS);
+        return true;
+    }
+#endif
+
+    switch (id) {
+        case SETTING_KEY_F1:
+        case SETTING_KEY_F1_LONG:
+            *value = settings_keyAction(s, id == SETTING_KEY_F1_LONG);
+            return true;
+        case SETTING_SSTV_TX_MODE:
+            *value = settings_sstvTxMode(s);
+            return true;
         default:
-            return s->ook_profiles[i].configured;
+            return false;
     }
 }
 
-static void ookSet(settings_t *s, const uint16_t id, const int64_t value)
+static bool setSplit(settings_t *s, const uint16_t id, const int64_t value)
 {
-    const size_t i = ookIndex(id);
+#ifdef CONFIG_NET_SERVICES
+    if ((id >= SETTING_NET_PAGE_FIRST) && (id <= SETTING_NET_PAGE_LAST)) {
+        settings_setNetPage(s, id - SETTING_NET_PAGE_FIRST, value != 0);
+        return true;
+    }
+    if ((id >= SETTING_NET_MORE_FIRST) && (id <= SETTING_NET_MORE_LAST)) {
+        settings_setNetPage(s, id - SETTING_NET_MORE_FIRST + NET_PAGE_APRS,
+                            value != 0);
+        return true;
+    }
+#endif
 
-    switch ((id - SETTING_OOK1_NAME) % OOK_FIELDS) {
-        case SETTING_OOK1_CODE - SETTING_OOK1_NAME:
-            s->ook_profiles[i].code = (uint32_t)value;
-            break;
-        case SETTING_OOK1_PULSE_US - SETTING_OOK1_NAME:
-            s->ook_profiles[i].pulse_us = (uint32_t)value;
-            break;
-        case SETTING_OOK1_REPEATS - SETTING_OOK1_NAME:
-            s->ook_profiles[i].repeats = (uint16_t)value;
-            break;
-        case SETTING_OOK1_PROTOCOL - SETTING_OOK1_NAME:
-            s->ook_profiles[i].protocol = (uint8_t)value;
-            break;
-        case SETTING_OOK1_ARGUMENT - SETTING_OOK1_NAME:
-            s->ook_profiles[i].argument = (uint8_t)value;
-            break;
-        case SETTING_OOK1_EXTRA - SETTING_OOK1_NAME:
-            s->ook_profiles[i].extra = (uint8_t)value;
-            break;
+    switch (id) {
+        case SETTING_KEY_F1:
+        case SETTING_KEY_F1_LONG:
+            settings_setKeyAction(s, id == SETTING_KEY_F1_LONG, value);
+            return true;
+        case SETTING_SSTV_TX_MODE:
+            settings_setSstvTxMode(s, value);
+            return true;
         default:
-            s->ook_profiles[i].configured = (value != 0);
-            break;
+            return false;
     }
 }
+
+/*
+ * A number of 16 or 32 bits is read and written in one access, as the
+ * compiler does for the member itself: other threads read the settings.
+ */
+union __attribute__((packed)) fieldAccess {
+    uint8_t byte;
+    uint16_t half;
+    uint32_t word;
+};
 
 static int64_t getField(const settings_t *s, const uint16_t id)
 {
-    if (id == SETTING_TX_LOW_TRIM)
-        return s->txLowTrim;
-    if (id == SETTING_BATTERY_TRIM)
-        return s->vbatTrim;
-    if (id == SETTING_FREQ_TRIM)
-        return s->freqTrim;
-    if ((id >= SETTING_OOK1_NAME) && (id <= SETTING_OOK4_CONFIGURED))
-        return ookGet(s, id);
-    if ((id >= SETTING_SCAN_LISTEN_FM) && (id <= SETTING_SCAN_LISTEN_YSF))
-        return s->scanListen[id - SETTING_SCAN_LISTEN_FM];
-#ifdef CONFIG_NET_SERVICES
-    if ((id >= SETTING_NET_PAGE_FIRST) && (id <= SETTING_NET_PAGE_LAST))
-        return settings_netPage(s, id - SETTING_NET_PAGE_FIRST);
-    if ((id >= SETTING_NET_MORE_FIRST) && (id <= SETTING_NET_MORE_LAST))
-        return settings_netPage(s, id - SETTING_NET_MORE_FIRST + NET_PAGE_APRS);
-#endif
-    if ((id >= SETTING_THEME_BACKGROUND) && (id <= SETTING_THEME_GRID))
-        return s->themeCustom[id - SETTING_THEME_BACKGROUND];
+    const struct settingField *f = &fields[id];
+    const union fieldAccess *at =
+        (const union fieldAccess *)((const uint8_t *)s + (f->bit / 8));
+    int64_t value;
 
-    switch (id) {
-        case SETTING_BRIGHTNESS:
-            return s->brightness;
-        case SETTING_CONTRAST:
-            return s->contrast;
-        case SETTING_SQL_LEVEL:
-            return s->sqlLevel;
-        case SETTING_VOX_LEVEL:
-            return s->voxLevel;
-        case SETTING_UTC_TIMEZONE:
-            return s->utc_timezone;
-        case SETTING_GPS_ENABLED:
-            return s->gps_enabled;
-        case SETTING_DISPLAY_TIMER:
-            return s->display_timer;
-        case SETTING_M17_CAN:
-            return s->m17_can;
-        case SETTING_VP_LEVEL:
-            return s->vpLevel;
-        case SETTING_VP_PHONETIC:
-            return s->vpPhoneticSpell;
-        case SETTING_MACRO_LATCH:
-            return s->macroMenuLatch;
-        case SETTING_M17_CAN_RX:
-            return s->m17_can_rx;
-        case SETTING_BATTERY_ICON:
-            return s->showBatteryIcon;
-        case SETTING_GPS_SET_TIME:
-            return s->gpsSetTime;
-        case SETTING_DMR_ID:
-            return s->dmr_id;
-        case SETTING_DMR_TG_FILTER:
-            return s->dmr_tgFilter;
-        case SETTING_DMR_CC_ANY:
-            return s->dmr_ccAny;
-        case SETTING_POCSAG_RIC:
-            return s->pocsag_ric;
-        case SETTING_POCSAG_BAUD:
-            return s->pocsag_baud;
-        case SETTING_OOK_PROFILE:
-            return s->ook_selected_profile;
-        case SETTING_RTTY_SMS:
-            return s->rtty_sms_enabled;
-        case SETTING_RTTY_SMS_SOURCE:
-            return s->rtty_sms_source;
-        case SETTING_RTTY_SMS_DESTINATION:
-            return s->rtty_sms_destination;
-        case SETTING_RTTY_SMS_SEQUENCE:
-            return s->rtty_sms_sequence;
-        case SETTING_CW_WPM:
-            return s->cw_wpm;
-        case SETTING_POCSAG_OWN_RIC:
-            return s->pocsag_own_ric;
-        case SETTING_CW_KEYING:
-            return s->cw_keying;
-        case SETTING_TX_POWER_LEVEL:
-            return s->masterTxPowerLevel;
-        case SETTING_TX_POWER_CUSTOM:
-            return s->masterTxPowerCustom;
-        case SETTING_PULSE_PA_HOLD:
-            return s->pulse_pa_hold;
-        case SETTING_PULSE_PA_LEAD_MS:
-            return s->pulse_pa_lead_ms;
-        case SETTING_SQL_DBM:
-            return s->sqlDbm;
-        case SETTING_RSSI_OFFSET_VHF:
-            return s->rssiOffsetVhf;
-        case SETTING_RSSI_OFFSET_UHF:
-            return s->rssiOffsetUhf;
-        case SETTING_TONE_TAIL:
-            return s->toneTail;
-        case SETTING_TONE_TAIL_MS:
-            return s->toneTailMs;
-        case SETTING_SSTV_SPEAKER:
-            return s->sstv_rx_speaker;
-        case SETTING_SCOPE_STEP:
-            return s->scopeStep;
-        case SETTING_SCOPE_BINS:
-            return s->scopeBins;
-        case SETTING_SCOPE_WATERFALL:
-            return s->scopeWaterfall;
-        case SETTING_FOX_BEEP:
-            return s->foxBeep;
-        case SETTING_FOX_PITCH:
-            return s->foxPitch;
-        case SETTING_SCOPE_WRAP:
-            return s->scopeWrap;
-        case SETTING_SCOPE_SETTLE:
-            return s->scopeSettle;
-        case SETTING_SCOPE_KEEP_FIRST:
-            return s->scopeKeepFirst;
-        case SETTING_SCOPE_DECAY:
-            return s->scopeDecay;
-        case SETTING_SCOPE_RANGE:
-            return s->scopeRange;
-        case SETTING_FOX_VOLUME:
-            return s->foxVolume;
-        case SETTING_FOX_TOP:
-            return s->foxTop;
-        case SETTING_FOX_PERIOD:
-            return s->foxPeriod;
-        case SETTING_M17_DEVIATION_HZ:
-            return s->m17_deviation_hz;
-        case SETTING_YSF_DEVIATION_HZ:
-            return s->ysf_deviation_hz;
-        case SETTING_DMR_DEVIATION_HZ:
-            return s->dmr_deviation_hz;
-        case SETTING_CHIP_PATH:
-            return s->chip_path;
-        case SETTING_CHIP_RX_INV_VHF:
-            return s->chip_rx_inv_vhf;
-        case SETTING_CHIP_RX_INV_UHF:
-            return s->chip_rx_inv_uhf;
-        case SETTING_CHIP_TX_INVERT:
-            return s->chip_tx_invert;
-        case SETTING_CHIP_RX_GAIN:
-            return s->chip_rx_gain;
-        case SETTING_CHIP_IDLE:
-            return s->chip_idle;
-        case SETTING_CHIP_DIBITS:
-            return s->chip_dibits;
-        case SETTING_CHIP_TIMEOUT:
-            return s->chip_timeout;
-        case SETTING_SCAN_RESUME:
-            return s->scanResume;
-        case SETTING_SCAN_PTT:
-            return s->scanPtt;
-        case SETTING_SCAN_PRIORITY_ON_STOP:
-            return s->scanPriorityOnStop;
-        case SETTING_SCAN_HANG:
-            return s->scanHang;
-        case SETTING_SCAN_DWELL:
-            return s->scanDwell;
-        case SETTING_SCAN_LOWER:
-            return s->scanLower;
-        case SETTING_SCAN_UPPER:
-            return s->scanUpper;
-        case SETTING_SCAN_PRIORITY:
-            return s->scanPriority;
-        case SETTING_SCAN_PRIORITY_TIME:
-            return s->scanPriorityTime;
-        case SETTING_SCAN_GUARD:
-            return s->scanGuard;
-        case SETTING_DUAL_WATCH:
-            return s->dualWatch;
-        case SETTING_DUAL_MODE:
-            return s->dualMode;
-        case SETTING_DUAL_QUIET:
-            return s->dualQuiet;
-        case SETTING_DUAL_INTERVAL:
-            return s->dualInterval;
-        case SETTING_DUAL_HANG:
-            return s->dualHang;
-        case SETTING_DUAL_GUARD:
-            return s->dualGuard;
-        case SETTING_DUAL_ALERT:
-            return s->dualAlert;
-        case SETTING_DUAL_PTT:
-            return s->dualPtt;
-        case SETTING_LOG_FLUSH_RX:
-            return s->log_flush_rx;
-        case SETTING_LOG_PERIOD:
-            return s->log_period;
-        case SETTING_LOG_LEVEL:
-            return s->log_level;
-        case SETTING_LOG_RING:
-            return s->log_ring;
-        case SETTING_FM_MIC_GAIN:
-            return s->fmMicGain;
-        case SETTING_DMR_MIC_GAIN:
-            return s->dmrMicGain;
-        case SETTING_DMR_TX_SHIFT:
-            return s->dmrTxShift;
-        case SETTING_POCSAG_TX_SHIFT:
-            return s->pocsagTxShift;
-        case SETTING_YSF_PREAMBLE:
-            return s->ysfPreamble;
-        case SETTING_SQL_HYSTERESIS:
-            return s->sqlHysteresis;
-        case SETTING_TONE_TAIL_DCS:
-            return s->toneTailDcs;
-        case SETTING_SMETER_SCALE:
-            return s->sMeterScale;
-        case SETTING_LONG_PRESS:
-            return s->longPress;
-        case SETTING_USB_FILES_EXIT:
-            return s->usbFilesExit;
-        case SETTING_BANDPLAN_REGION:
-            return s->bandplan_region;
-        case SETTING_SHIFT_AUTO:
-            return s->shift_auto;
-        case SETTING_EVENT_LOG:
-            return s->event_log;
-        case SETTING_TX_STATUS:
-            return s->tx_status;
-        case SETTING_TX_TIMER:
-            return s->tx_timer;
-        case SETTING_M17_CMD_SEND:
-            return s->m17CmdSend;
-        case SETTING_M17_CMD_LENGTH:
-            return s->m17CmdLength;
-        case SETTING_M17_BUSY_WAIT:
-            return s->m17BusyWait;
-        case SETTING_SSTV_SAVE:
-            return s->sstv_save;
-        case SETTING_SSTV_KEEP:
-            return s->sstv_keep;
-        case SETTING_SCREENSHOT_KEY:
-            return s->screenshotKey;
-        case SETTING_CSV_MERGE:
-            return s->csvMerge;
-        case SETTING_MENU_MEMORY:
-            return s->menuMemory;
-        case SETTING_TEXT_SCROLL:
-            return s->textScroll;
-        case SETTING_SQL_STEP:
-            return s->sqlStep;
-        case SETTING_SQL_AUTO_MARGIN:
-            return s->sqlAutoMargin;
-        case SETTING_REC_AUTO:
-            return s->recAuto;
-        case SETTING_REC_FM:
-            return s->recFm;
-        case SETTING_REC_M17:
-            return s->recM17;
-        case SETTING_REC_DMR:
-            return s->recDmr;
-        case SETTING_REC_MANUAL_DIR:
-            return s->recManualDir;
-        case SETTING_REC_FM_FORMAT:
-            return s->recFmFormat;
-        case SETTING_REC_MEMO_FORMAT:
-            return s->recMemoFormat;
-        case SETTING_REC_FM_TX:
-            return s->recFmTx;
-        case SETTING_REC_RX_STOPS_PLAY:
-            return s->recRxStopsPlay;
-        case SETTING_REC_COMMIT:
-            return s->recCommit;
-        case SETTING_REC_HANG:
-            return s->recHang;
-        case SETTING_KEY_F1:
-            return settings_keyAction(s, false);
-        case SETTING_KEY_F1_LONG:
-            return settings_keyAction(s, true);
-        case SETTING_GPS_FORMAT:
-            return s->gpsFormat;
-        case SETTING_GPS_TRIP_TO:
-            return s->gpsTripTo;
-        case SETTING_SCOPE_PEAKS_OFF:
-            return s->scopePeaksOff;
-        case SETTING_USB_SOUND:
-            return s->usbSound;
-        case SETTING_TOT_ALERT:
-            return s->totAlert;
-        case SETTING_TX_TIMER_END:
-            return s->txTimerEnd;
-        case SETTING_PTT_TOGGLE:
-            return s->pttToggle;
-        case SETTING_TONE_SEARCH_TX:
-            return s->toneSearchTx;
-        case SETTING_APRS_DIGI:
-            return s->aprsDigi;
-        case SETTING_APRS_FEC:
-            return s->aprsFec;
-        case SETTING_SAME_RX:
-            return s->sameRx;
-        case SETTING_MARINE_RX:
-            return s->marineRx;
-        case SETTING_PAGER_RX:
-            return s->pagerRx;
-        case SETTING_SQL_MODE:
-            return s->sqlMode;
-        case SETTING_NOISE_SQL:
-            return s->noiseSql;
-        case SETTING_GPX_LOG:
-            return s->gpxLog;
-        case SETTING_GPS_SURVEY:
-            return s->gpsSurvey;
-        case SETTING_USB_SOUND_TX:
-            return s->usbSoundTx;
-        case SETTING_HOME_SCREEN:
-            return s->homeScreen;
-        case SETTING_BOOT_SCREEN:
-            return s->bootScreen;
-        case SETTING_THEME:
-            return s->theme;
-        case SETTING_POCSAG_RIC_FILTER:
-            return s->pocsagRicFilter;
-        case SETTING_KISS_TX:
-            return s->kissTx;
-        case SETTING_KISS_SERIAL:
-            return s->kissSerial;
-        case SETTING_GAMES_RADIO:
-            return s->gamesRadio;
-        case SETTING_DMR_ALIAS_TX:
-            return s->dmrAliasTx;
-        case SETTING_DMR_RADIO_CHECK_REPLY:
-            return s->dmrRadioCheckReply;
-        case SETTING_DMR_CALL_ALERT_ACK:
-            return s->dmrCallAlertAck;
-        case SETTING_DTMF_KEYS:
-            return s->dtmfKeys;
-        case SETTING_DMR_PREAMBLE:
-            return s->dmrPreamble;
-        case SETTING_DMR_DATA_ACK:
-            return s->dmrDataAck;
-        case SETTING_DMR_PING_REPLY:
-            return s->dmrPingReply;
-        case SETTING_DMR_REPLY:
-            return s->dmrReply;
-        case SETTING_DMR_ADMIT:
-            return s->dmrAdmit;
-        case SETTING_DMR_TONES:
-            return s->dmrTones;
-        case SETTING_FM_ADMIT:
-            return s->fmAdmit;
-        case SETTING_BATTERY_WARN:
-            return s->batteryWarn;
-        case SETTING_STANDBY:
-            return s->standby;
-        case SETTING_STANDBY_TIME:
-            return s->standbyTime;
-        case SETTING_STANDBY_TX:
-            return s->standbyTx;
-        case SETTING_STANDBY_START:
-            return s->standbyStart;
-        case SETTING_STANDBY_PIN:
-            return s->standbyPin;
-        case SETTING_APRS_BEACON:
-            return s->aprsBeacon;
-        case SETTING_APRS_MOVE:
-            return s->aprsMove;
-        case SETTING_APRS_ACK:
-            return s->aprsAck;
-        case SETTING_APRS_PATH:
-            return s->aprsPath;
-        case SETTING_MSG_REPEAT:
-            return s->msgRepeat;
-        case SETTING_DMR_ROAM:
-            return s->dmrRoam;
-        case SETTING_DMR_ROAM_WAKE:
-            return s->dmrRoamWake;
-        case SETTING_DMR_POSITION_TX:
-            return s->dmrPositionTx;
-        case SETTING_DMR_VOICE_LEVEL:
-            return s->dmrVoiceLevel;
-        case SETTING_YSF_DGID_TX:
-            return s->ysfDgIdTx;
-        case SETTING_YSF_DGID_RX:
-            return s->ysfDgIdRx;
-        case SETTING_SCRIPT_TX:
-            return s->scriptTx;
-        case SETTING_SCRIPT_BOOT:
-            return s->scriptBoot;
-        case SETTING_SCRIPT_TX_TIME:
-            return s->scriptTxTime;
-        case SETTING_SCRIPT_TX_SHARE:
-            return s->scriptTxShare;
-        case SETTING_SCRIPT_TX_LOW:
-            return s->scriptTxLow;
-        case SETTING_SCRIPT_TX_HIGH:
-            return s->scriptTxHigh;
-        case SETTING_RX_SAVE:
-            return s->rxSave;
-        case SETTING_RX_SAVE_SLEEP:
-            return s->rxSaveSleep;
-        case SETTING_NET_SERVICES:
-            return s->netServices;
-        case SETTING_NET_CHANGE:
-            return s->netChange;
-        case SETTING_NET_AIR:
-            return s->netAir;
-        case SETTING_NET_AIR_CHANGE:
-            return s->netAirChange;
-        case SETTING_NET_AIR_HOSTLINK:
-            return s->netAirHostlink;
-        case SETTING_NET_AIR_ERRORS:
-            return s->netAirErrors;
-        case SETTING_NET_AIR_KNOWN:
-            return s->netAirKnown;
-        case SETTING_NET_AIR_TIME:
-            return s->netAirTime;
-        case SETTING_NET_AIR_SHARE:
-            return s->netAirShare;
-        case SETTING_NET_ADDRESS:
-            return s->netAddress;
-        case SETTING_NET_WAY:
-            return s->netWay;
-        case SETTING_NET_SHELL:
-            return s->netShell;
-        case SETTING_NET_CHAT:
-            return s->netChat;
-        case SETTING_NET_WRITE:
-            return s->netWrite;
-        case SETTING_NET_AIR_WRITE:
-            return s->netAirWrite;
-        case SETTING_NET_AIR_USB:
-            return s->netAirUsb;
-        case SETTING_NET_AIR_ID:
-            return s->netAirId;
-        case SETTING_SAT_DOPPLER:
-            return s->satDoppler;
-        case SETTING_SAT_MIN_ELEVATION:
-            return s->satMinElevation;
-        case SETTING_RADAR_COURSE_UP:
-            return s->radarCourseUp;
-        case SETTING_GPS_FIXED:
-            return s->gpsFixed;
-        case SETTING_GPS_FIXED_SEND:
-            return s->gpsFixedSend;
-        case SETTING_CONVERTER_ON:
-            return s->converterOn;
-        case SETTING_CONVERTER_OFFSET:
-            return s->converterOffset;
-        case SETTING_CONVERTER_TX:
-            return s->converterTx;
-        case SETTING_RX_BASS:
-            return s->rxBass;
-        case SETTING_RX_MID:
-            return s->rxMid;
-        case SETTING_RX_TREBLE:
-            return s->rxTreble;
-        case SETTING_RX_NOTCH:
-            return s->rxNotch;
-        case SETTING_RX_NOTCH_HZ:
-            return s->rxNotchHz;
-        case SETTING_SCHEDULE_ALERT:
-            return s->scheduleAlert;
-        case SETTING_SCHEDULE_TUNE:
-            return s->scheduleTune;
-        case SETTING_TX_IN_MENUS:
-            return s->txInMenus;
-        case SETTING_TX_OWN:
-            return s->txOwn;
-        case SETTING_ZONE_AUTO:
-            return s->zoneAuto;
-        case SETTING_SHORTCUTS:
-            return s->shortcuts;
-        case SETTING_DUAL_ROUND:
-            return s->dualRound;
-        case SETTING_DUAL_LIST:
-            return s->dualList;
-        case SETTING_ROLL_QUIET:
-            return s->rollQuiet;
-        case SETTING_OVER_REPORT:
-            return s->overReport;
-        case SETTING_DTMF_RX:
-            return s->dtmfRx;
-        case SETTING_CODE_SQL:
-            return s->codeSql;
-        case SETTING_CODE_SQL_HOLD:
-            return s->codeSqlHold;
-        case SETTING_CODE_SQL_BEEP:
-            return s->codeSqlBeep;
-        case SETTING_APRS_SMART:
-            return s->aprsSmart;
-        case SETTING_APRS_SLOW:
-            return s->aprsSlow;
-        case SETTING_APRS_FAST:
-            return s->aprsFast;
-        case SETTING_APRS_DECAY:
-            return s->aprsDecay;
-        case SETTING_APRS_DATA:
-            return s->aprsData;
-        case SETTING_APRS_SSID:
-            return s->aprsSsid;
-        case SETTING_APRS_FREQUENCY:
-            return s->aprsFrequency;
-        case SETTING_APRS_POWER:
-            return s->aprsPower;
-        case SETTING_APRS_WIDE:
-            return s->aprsWide;
-        case SETTING_CHANNEL_DIGITS:
-            return s->channelDigits;
-        case SETTING_NXDN_RATE:
-            return s->nxdnRate;
-        case SETTING_NXDN_RX_RAN:
-            return s->nxdnRxRan;
-        case SETTING_NXDN_TX_RAN:
-            return s->nxdnTxRan;
-        case SETTING_NXDN_ID:
-            return s->nxdnId;
-        case SETTING_NXDN_DEST:
-            return s->nxdnDest;
-        case SETTING_NXDN_PRIVATE:
-            return s->nxdnPrivate;
-        case SETTING_DSTAR_TX:
-            return s->dstarTx;
-        case SETTING_GPS_FIXED_LAT:
-            return s->gpsFixedLat;
-        case SETTING_GPS_FIXED_LON:
-            return s->gpsFixedLon;
-        case SETTING_REC_MISSED:
-            return s->recMissed;
-        case SETTING_CW_TRAIN_SPEED:
-            return s->cwTrainSpeed;
-        case SETTING_CW_TRAIN_LESSON:
-            return s->cwTrainLesson;
-        case SETTING_OOK_RX:
-            return s->ookRx;
-        case SETTING_OOK_RX_LEVEL:
-            return s->ookRxLevel;
-        case SETTING_PARROT:
-            return s->parrot;
-        case SETTING_PARROT_PAUSE:
-            return s->parrotPause;
-        case SETTING_PARROT_ID:
-            return s->parrotId;
-        case SETTING_RELAY_TIME:
-            return s->relayTime;
-        case SETTING_RELAY_SHARE:
-            return s->relayShare;
-        case SETTING_GATEWAY:
-            return s->gateway;
-        case SETTING_GATEWAY_CHANNEL:
-            return s->gatewayChannel;
-        case SETTING_REMOTE_STATUS:
-            return s->remoteStatus;
-        case SETTING_MSG_ENCRYPT:
-            return s->msgEncrypt;
-        case SETTING_M17_SPEED:
-            return s->m17Speed;
-        case SETTING_M17_PREAMBLE:
-            return s->m17Preamble;
-        case SETTING_USB_NET_TX:
-            return s->usbNetTx;
-        case SETTING_DMR_UDP_COMPRESS:
-            return s->dmrUdpCompress;
-        case SETTING_DMR_EMERGENCY:
-            return s->dmrEmergency;
-        case SETTING_DMR_CC_FINDER:
-            return s->dmrCcFinder;
-        case SETTING_MESH_RELAY:
-            return s->meshRelay;
-        case SETTING_MESH_ACK:
-            return s->meshAck;
-        case SETTING_MESH_TTL:
-            return s->meshTtl;
-        case SETTING_AUDIO_RATE:
-            return s->audioRate;
-        case SETTING_FILE_RX:
-            return s->fileRx;
-        case SETTING_SHARE_SPARE:
-            return s->shareSpare;
-        case SETTING_PTT_TEXT:
-            return s->pttText;
-        case SETTING_SSTV_TX_MODE:
-            return settings_sstvTxMode(s);
-        case SETTING_REC_WAV_FORMAT:
-            return s->recWavFormat;
-        case SETTING_USB_SOUND_SPK:
-            return s->usbSoundSpk;
-        case SETTING_USB_SOUND_48K:
-            return s->usbSound48k;
-        case SETTING_POCSAG_SAVE:
-            return s->pocsagSave;
-        case SETTING_VOLUME_LOCK:
-            return s->volumeLock;
-        case SETTING_ROGER_BEEP:
-            return s->rogerBeep;
-        case SETTING_SELCALL_STD:
-            return s->selcallStd;
-        case SETTING_SELCALL_WHEN:
-            return s->selcallWhen;
-        case SETTING_SELCALL_RX:
-            return s->selcallRx;
-        case SETTING_FM_DATA_ID:
-            return s->fmDataId;
-        case SETTING_MDC_TX:
-            return s->mdcTx;
-        case SETTING_MDC_DELAY:
-            return s->mdcDelay;
-        case SETTING_TONE_SEARCH_KIND:
-            return s->toneSearchKind;
-        case SETTING_BLACKOUT:
-            return s->blackout;
-        case SETTING_AUTO_LOCK:
-            return s->autoLock;
-        case SETTING_LOCK_PTT:
-            return s->lockPtt;
-        case SETTING_VOX_HANG:
-            return s->voxHang;
-        case SETTING_USB_VOX_HANG:
-            return s->usbVoxHang;
-        case SETTING_SCAN_DELETE:
-            return s->scanDelete;
-        case SETTING_SCOPE_CAPTURE:
-            return s->scopeCapture;
-        case SETTING_SCAN_LIST_OFF:
-            return s->scanListOff;
-        default:
-            return s->recMinFree;
-    }
+    if (getSplit(s, id, &value))
+        return value;
+
+    if (f->width == 32)
+        value = at->word;
+    else if (f->width == 16)
+        value = at->half;
+    else
+        value = (at->byte >> (f->bit % 8)) & ((1U << f->width) - 1U);
+
+    // The highest bit is the sign: take two times its weight away
+    if (f->isSigned && ((value >> (f->width - 1)) != 0))
+        value -= (int64_t)1 << f->width;
+
+    return value;
 }
 
 /*
  * Store a value already checked against the table.
  */
-static void setField(settings_t *s, const uint16_t id, const int64_t v)
+static void setField(settings_t *s, const uint16_t id, const int64_t value)
 {
-    if (id == SETTING_TX_LOW_TRIM) {
-        s->txLowTrim = v;
-        return;
-    }
-    if (id == SETTING_BATTERY_TRIM) {
-        s->vbatTrim = v;
-        return;
-    }
-#ifdef CONFIG_NET_SERVICES
-    if ((id >= SETTING_NET_PAGE_FIRST) && (id <= SETTING_NET_PAGE_LAST)) {
-        settings_setNetPage(s, id - SETTING_NET_PAGE_FIRST, v != 0);
-        return;
-    }
-    if ((id >= SETTING_NET_MORE_FIRST) && (id <= SETTING_NET_MORE_LAST)) {
-        settings_setNetPage(s, id - SETTING_NET_MORE_FIRST + NET_PAGE_APRS,
-                            v != 0);
-        return;
-    }
-#endif
-    if ((id >= SETTING_OOK1_NAME) && (id <= SETTING_OOK4_CONFIGURED)) {
-        ookSet(s, id, v);
-        return;
-    }
-    if ((id >= SETTING_SCAN_LISTEN_FM) && (id <= SETTING_SCAN_LISTEN_YSF)) {
-        s->scanListen[id - SETTING_SCAN_LISTEN_FM] = (uint8_t)v;
-        return;
-    }
-    if ((id >= SETTING_THEME_BACKGROUND) && (id <= SETTING_THEME_GRID)) {
-        s->themeCustom[id - SETTING_THEME_BACKGROUND] = (uint8_t)v;
-        return;
-    }
+    const struct settingField *f = &fields[id];
+    union fieldAccess *at =
+        (union fieldAccess *)((uint8_t *)s + (f->bit / 8));
 
-    switch (id) {
-        case SETTING_BRIGHTNESS:
-            s->brightness = v;
-            break;
-        case SETTING_CONTRAST:
-            s->contrast = v;
-            break;
-        case SETTING_SQL_LEVEL:
-            s->sqlLevel = v;
-            break;
-        case SETTING_VOX_LEVEL:
-            s->voxLevel = v;
-            break;
-        case SETTING_UTC_TIMEZONE:
-            s->utc_timezone = v;
-            break;
-        case SETTING_GPS_ENABLED:
-            s->gps_enabled = v;
-            break;
-        case SETTING_DISPLAY_TIMER:
-            s->display_timer = v;
-            break;
-        case SETTING_M17_CAN:
-            s->m17_can = v;
-            break;
-        case SETTING_VP_LEVEL:
-            s->vpLevel = v;
-            break;
-        case SETTING_VP_PHONETIC:
-            s->vpPhoneticSpell = v;
-            break;
-        case SETTING_MACRO_LATCH:
-            s->macroMenuLatch = v;
-            break;
-        case SETTING_M17_CAN_RX:
-            s->m17_can_rx = v;
-            break;
-        case SETTING_BATTERY_ICON:
-            s->showBatteryIcon = v;
-            break;
-        case SETTING_GPS_SET_TIME:
-            s->gpsSetTime = v;
-            break;
-        case SETTING_DMR_ID:
-            s->dmr_id = v;
-            break;
-        case SETTING_DMR_TG_FILTER:
-            s->dmr_tgFilter = v;
-            break;
-        case SETTING_DMR_CC_ANY:
-            s->dmr_ccAny = v;
-            break;
-        case SETTING_POCSAG_RIC:
-            s->pocsag_ric = v;
-            break;
-        case SETTING_POCSAG_BAUD:
-            s->pocsag_baud = v;
-            break;
-        case SETTING_OOK_PROFILE:
-            s->ook_selected_profile = v;
-            break;
-        case SETTING_RTTY_SMS:
-            s->rtty_sms_enabled = v;
-            break;
-        case SETTING_RTTY_SMS_SOURCE:
-            s->rtty_sms_source = v;
-            break;
-        case SETTING_RTTY_SMS_DESTINATION:
-            s->rtty_sms_destination = v;
-            break;
-        case SETTING_RTTY_SMS_SEQUENCE:
-            s->rtty_sms_sequence = v;
-            break;
-        case SETTING_CW_WPM:
-            s->cw_wpm = v;
-            break;
-        case SETTING_POCSAG_OWN_RIC:
-            s->pocsag_own_ric = v;
-            break;
-        case SETTING_CW_KEYING:
-            s->cw_keying = v;
-            break;
-        case SETTING_TX_POWER_LEVEL:
-            s->masterTxPowerLevel = v;
-            break;
-        case SETTING_TX_POWER_CUSTOM:
-            s->masterTxPowerCustom = v;
-            break;
-        case SETTING_PULSE_PA_HOLD:
-            s->pulse_pa_hold = v;
-            break;
-        case SETTING_PULSE_PA_LEAD_MS:
-            s->pulse_pa_lead_ms = v;
-            break;
-        case SETTING_SQL_DBM:
-            s->sqlDbm = v;
-            break;
-        case SETTING_RSSI_OFFSET_VHF:
-            s->rssiOffsetVhf = v;
-            break;
-        case SETTING_RSSI_OFFSET_UHF:
-            s->rssiOffsetUhf = v;
-            break;
-        case SETTING_TONE_TAIL:
-            s->toneTail = v;
-            break;
-        case SETTING_TONE_TAIL_MS:
-            s->toneTailMs = v;
-            break;
-        case SETTING_SSTV_SPEAKER:
-            s->sstv_rx_speaker = v;
-            break;
-        case SETTING_SCOPE_STEP:
-            s->scopeStep = v;
-            break;
-        case SETTING_SCOPE_BINS:
-            s->scopeBins = v;
-            break;
-        case SETTING_SCOPE_WATERFALL:
-            s->scopeWaterfall = v;
-            break;
-        case SETTING_FOX_BEEP:
-            s->foxBeep = v;
-            break;
-        case SETTING_FOX_PITCH:
-            s->foxPitch = v;
-            break;
-        case SETTING_SCOPE_WRAP:
-            s->scopeWrap = v;
-            break;
-        case SETTING_SCOPE_SETTLE:
-            s->scopeSettle = v;
-            break;
-        case SETTING_SCOPE_KEEP_FIRST:
-            s->scopeKeepFirst = v;
-            break;
-        case SETTING_SCOPE_DECAY:
-            s->scopeDecay = v;
-            break;
-        case SETTING_SCOPE_RANGE:
-            s->scopeRange = v;
-            break;
-        case SETTING_FOX_VOLUME:
-            s->foxVolume = v;
-            break;
-        case SETTING_FOX_TOP:
-            s->foxTop = v;
-            break;
-        case SETTING_FOX_PERIOD:
-            s->foxPeriod = v;
-            break;
-        case SETTING_M17_DEVIATION_HZ:
-            s->m17_deviation_hz = v;
-            break;
-        case SETTING_YSF_DEVIATION_HZ:
-            s->ysf_deviation_hz = v;
-            break;
-        case SETTING_DMR_DEVIATION_HZ:
-            s->dmr_deviation_hz = v;
-            break;
-        case SETTING_CHIP_PATH:
-            s->chip_path = v;
-            break;
-        case SETTING_CHIP_RX_INV_VHF:
-            s->chip_rx_inv_vhf = v;
-            break;
-        case SETTING_CHIP_RX_INV_UHF:
-            s->chip_rx_inv_uhf = v;
-            break;
-        case SETTING_CHIP_TX_INVERT:
-            s->chip_tx_invert = v;
-            break;
-        case SETTING_CHIP_RX_GAIN:
-            s->chip_rx_gain = v;
-            break;
-        case SETTING_CHIP_IDLE:
-            s->chip_idle = v;
-            break;
-        case SETTING_CHIP_DIBITS:
-            s->chip_dibits = v;
-            break;
-        case SETTING_CHIP_TIMEOUT:
-            s->chip_timeout = v;
-            break;
-        case SETTING_SCAN_RESUME:
-            s->scanResume = v;
-            break;
-        case SETTING_SCAN_PTT:
-            s->scanPtt = v;
-            break;
-        case SETTING_SCAN_PRIORITY_ON_STOP:
-            s->scanPriorityOnStop = v;
-            break;
-        case SETTING_SCAN_HANG:
-            s->scanHang = v;
-            break;
-        case SETTING_SCAN_DWELL:
-            s->scanDwell = v;
-            break;
-        case SETTING_SCAN_LOWER:
-            s->scanLower = v;
-            break;
-        case SETTING_SCAN_UPPER:
-            s->scanUpper = v;
-            break;
-        case SETTING_SCAN_PRIORITY:
-            s->scanPriority = v;
-            break;
-        case SETTING_SCAN_PRIORITY_TIME:
-            s->scanPriorityTime = v;
-            break;
-        case SETTING_SCAN_GUARD:
-            s->scanGuard = v;
-            break;
-        case SETTING_DUAL_WATCH:
-            s->dualWatch = v;
-            break;
-        case SETTING_DUAL_MODE:
-            s->dualMode = v;
-            break;
-        case SETTING_DUAL_QUIET:
-            s->dualQuiet = v;
-            break;
-        case SETTING_DUAL_INTERVAL:
-            s->dualInterval = v;
-            break;
-        case SETTING_DUAL_HANG:
-            s->dualHang = v;
-            break;
-        case SETTING_DUAL_GUARD:
-            s->dualGuard = v;
-            break;
-        case SETTING_DUAL_ALERT:
-            s->dualAlert = v;
-            break;
-        case SETTING_DUAL_PTT:
-            s->dualPtt = v;
-            break;
-        case SETTING_LOG_FLUSH_RX:
-            s->log_flush_rx = v;
-            break;
-        case SETTING_LOG_PERIOD:
-            s->log_period = v;
-            break;
-        case SETTING_LOG_LEVEL:
-            s->log_level = v;
-            break;
-        case SETTING_LOG_RING:
-            s->log_ring = v;
-            break;
-        case SETTING_FM_MIC_GAIN:
-            s->fmMicGain = v;
-            break;
-        case SETTING_DMR_MIC_GAIN:
-            s->dmrMicGain = v;
-            break;
-        case SETTING_DMR_TX_SHIFT:
-            s->dmrTxShift = v;
-            break;
-        case SETTING_POCSAG_TX_SHIFT:
-            s->pocsagTxShift = v;
-            break;
-        case SETTING_YSF_PREAMBLE:
-            s->ysfPreamble = v;
-            break;
-        case SETTING_SQL_HYSTERESIS:
-            s->sqlHysteresis = v;
-            break;
-        case SETTING_TONE_TAIL_DCS:
-            s->toneTailDcs = v;
-            break;
-        case SETTING_SMETER_SCALE:
-            s->sMeterScale = v;
-            break;
-        case SETTING_LONG_PRESS:
-            s->longPress = v;
-            break;
-        case SETTING_USB_FILES_EXIT:
-            s->usbFilesExit = v;
-            break;
-        case SETTING_BANDPLAN_REGION:
-            s->bandplan_region = v;
-            break;
-        case SETTING_SHIFT_AUTO:
-            s->shift_auto = v;
-            break;
-        case SETTING_EVENT_LOG:
-            s->event_log = v;
-            break;
-        case SETTING_TX_STATUS:
-            s->tx_status = v;
-            break;
-        case SETTING_TX_TIMER:
-            s->tx_timer = v;
-            break;
-        case SETTING_M17_CMD_SEND:
-            s->m17CmdSend = v;
-            break;
-        case SETTING_M17_CMD_LENGTH:
-            s->m17CmdLength = v;
-            break;
-        case SETTING_M17_BUSY_WAIT:
-            s->m17BusyWait = v;
-            break;
-        case SETTING_SSTV_SAVE:
-            s->sstv_save = v;
-            break;
-        case SETTING_SSTV_KEEP:
-            s->sstv_keep = v;
-            break;
-        case SETTING_SCREENSHOT_KEY:
-            s->screenshotKey = v;
-            break;
-        case SETTING_CSV_MERGE:
-            s->csvMerge = v;
-            break;
-        case SETTING_MENU_MEMORY:
-            s->menuMemory = v;
-            break;
-        case SETTING_TEXT_SCROLL:
-            s->textScroll = v;
-            break;
-        case SETTING_SQL_STEP:
-            s->sqlStep = v;
-            break;
-        case SETTING_SQL_AUTO_MARGIN:
-            s->sqlAutoMargin = v;
-            break;
-        case SETTING_REC_AUTO:
-            s->recAuto = v;
-            break;
-        case SETTING_REC_FM:
-            s->recFm = v;
-            break;
-        case SETTING_REC_M17:
-            s->recM17 = v;
-            break;
-        case SETTING_REC_DMR:
-            s->recDmr = v;
-            break;
-        case SETTING_REC_MANUAL_DIR:
-            s->recManualDir = v;
-            break;
-        case SETTING_REC_FM_FORMAT:
-            s->recFmFormat = v;
-            break;
-        case SETTING_REC_MEMO_FORMAT:
-            s->recMemoFormat = v;
-            break;
-        case SETTING_REC_FM_TX:
-            s->recFmTx = v;
-            break;
-        case SETTING_REC_RX_STOPS_PLAY:
-            s->recRxStopsPlay = v;
-            break;
-        case SETTING_REC_COMMIT:
-            s->recCommit = v;
-            break;
-        case SETTING_REC_HANG:
-            s->recHang = v;
-            break;
-        case SETTING_KEY_F1:
-            settings_setKeyAction(s, false, v);
-            break;
-        case SETTING_KEY_F1_LONG:
-            settings_setKeyAction(s, true, v);
-            break;
-        case SETTING_GPS_FORMAT:
-            s->gpsFormat = v;
-            break;
-        case SETTING_GPS_TRIP_TO:
-            s->gpsTripTo = v;
-            break;
-        case SETTING_SCOPE_PEAKS_OFF:
-            s->scopePeaksOff = v;
-            break;
-        case SETTING_USB_SOUND:
-            s->usbSound = v;
-            break;
-        case SETTING_TOT_ALERT:
-            s->totAlert = v;
-            break;
-        case SETTING_TX_TIMER_END:
-            s->txTimerEnd = v;
-            break;
-        case SETTING_PTT_TOGGLE:
-            s->pttToggle = v;
-            break;
-        case SETTING_TONE_SEARCH_TX:
-            s->toneSearchTx = v;
-            break;
-        case SETTING_APRS_DIGI:
-            s->aprsDigi = v;
-            break;
-        case SETTING_APRS_FEC:
-            s->aprsFec = v;
-            break;
-        case SETTING_SAME_RX:
-            s->sameRx = v;
-            break;
-        case SETTING_MARINE_RX:
-            s->marineRx = v;
-            break;
-        case SETTING_PAGER_RX:
-            s->pagerRx = v;
-            break;
-        case SETTING_SQL_MODE:
-            s->sqlMode = v;
-            break;
-        case SETTING_NOISE_SQL:
-            s->noiseSql = v;
-            break;
-        case SETTING_GPX_LOG:
-            s->gpxLog = v;
-            break;
-        case SETTING_GPS_SURVEY:
-            s->gpsSurvey = v;
-            break;
-        case SETTING_USB_SOUND_TX:
-            s->usbSoundTx = v;
-            break;
-        case SETTING_HOME_SCREEN:
-            s->homeScreen = v;
-            break;
-        case SETTING_BOOT_SCREEN:
-            s->bootScreen = v;
-            break;
-        case SETTING_THEME:
-            s->theme = v;
-            break;
-        case SETTING_POCSAG_RIC_FILTER:
-            s->pocsagRicFilter = v;
-            break;
-        case SETTING_KISS_TX:
-            s->kissTx = v;
-            break;
-        case SETTING_KISS_SERIAL:
-            s->kissSerial = v;
-            break;
-        case SETTING_GAMES_RADIO:
-            s->gamesRadio = v;
-            break;
-        case SETTING_DMR_ALIAS_TX:
-            s->dmrAliasTx = v;
-            break;
-        case SETTING_DMR_RADIO_CHECK_REPLY:
-            s->dmrRadioCheckReply = v;
-            break;
-        case SETTING_DMR_CALL_ALERT_ACK:
-            s->dmrCallAlertAck = v;
-            break;
-        case SETTING_FREQ_TRIM:
-            s->freqTrim = v;
-            break;
-        case SETTING_DTMF_KEYS:
-            s->dtmfKeys = v;
-            break;
-        case SETTING_DMR_PREAMBLE:
-            s->dmrPreamble = v;
-            break;
-        case SETTING_DMR_DATA_ACK:
-            s->dmrDataAck = v;
-            break;
-        case SETTING_DMR_PING_REPLY:
-            s->dmrPingReply = v;
-            break;
-        case SETTING_DMR_REPLY:
-            s->dmrReply = v;
-            break;
-        case SETTING_DMR_ADMIT:
-            s->dmrAdmit = v;
-            break;
-        case SETTING_DMR_TONES:
-            s->dmrTones = v;
-            break;
-        case SETTING_FM_ADMIT:
-            s->fmAdmit = v;
-            break;
-        case SETTING_BATTERY_WARN:
-            s->batteryWarn = v;
-            break;
-        case SETTING_STANDBY:
-            s->standby = v;
-            break;
-        case SETTING_STANDBY_TIME:
-            s->standbyTime = v;
-            break;
-        case SETTING_STANDBY_TX:
-            s->standbyTx = v;
-            break;
-        case SETTING_STANDBY_START:
-            s->standbyStart = v;
-            break;
-        case SETTING_STANDBY_PIN:
-            s->standbyPin = v;
-            break;
-        case SETTING_APRS_BEACON:
-            s->aprsBeacon = v;
-            break;
-        case SETTING_APRS_MOVE:
-            s->aprsMove = v;
-            break;
-        case SETTING_APRS_ACK:
-            s->aprsAck = v;
-            break;
-        case SETTING_APRS_PATH:
-            s->aprsPath = v;
-            break;
-        case SETTING_MSG_REPEAT:
-            s->msgRepeat = v;
-            break;
-        case SETTING_DMR_ROAM:
-            s->dmrRoam = v;
-            break;
-        case SETTING_DMR_ROAM_WAKE:
-            s->dmrRoamWake = v;
-            break;
-        case SETTING_DMR_POSITION_TX:
-            s->dmrPositionTx = v;
-            break;
-        case SETTING_DMR_VOICE_LEVEL:
-            s->dmrVoiceLevel = v;
-            break;
-        case SETTING_YSF_DGID_TX:
-            s->ysfDgIdTx = v;
-            break;
-        case SETTING_YSF_DGID_RX:
-            s->ysfDgIdRx = v;
-            break;
-        case SETTING_SCRIPT_TX:
-            s->scriptTx = v;
-            break;
-        case SETTING_SCRIPT_BOOT:
-            s->scriptBoot = v;
-            break;
-        case SETTING_SCRIPT_TX_TIME:
-            s->scriptTxTime = v;
-            break;
-        case SETTING_SCRIPT_TX_SHARE:
-            s->scriptTxShare = v;
-            break;
-        case SETTING_SCRIPT_TX_LOW:
-            s->scriptTxLow = v;
-            break;
-        case SETTING_SCRIPT_TX_HIGH:
-            s->scriptTxHigh = v;
-            break;
-        case SETTING_RX_SAVE:
-            s->rxSave = v;
-            break;
-        case SETTING_RX_SAVE_SLEEP:
-            s->rxSaveSleep = v;
-            break;
-        case SETTING_NET_SERVICES:
-            s->netServices = v;
-            break;
-        case SETTING_NET_CHANGE:
-            s->netChange = v;
-            break;
-        case SETTING_NET_AIR:
-            s->netAir = v;
-            break;
-        case SETTING_NET_AIR_CHANGE:
-            s->netAirChange = v;
-            break;
-        case SETTING_NET_AIR_HOSTLINK:
-            s->netAirHostlink = v;
-            break;
-        case SETTING_NET_AIR_ERRORS:
-            s->netAirErrors = v;
-            break;
-        case SETTING_NET_AIR_KNOWN:
-            s->netAirKnown = v;
-            break;
-        case SETTING_NET_AIR_TIME:
-            s->netAirTime = v;
-            break;
-        case SETTING_NET_AIR_SHARE:
-            s->netAirShare = v;
-            break;
-        case SETTING_NET_ADDRESS:
-            s->netAddress = v;
-            break;
-        case SETTING_NET_WAY:
-            s->netWay = v;
-            break;
-        case SETTING_NET_SHELL:
-            s->netShell = v;
-            break;
-        case SETTING_NET_CHAT:
-            s->netChat = v;
-            break;
-        case SETTING_NET_WRITE:
-            s->netWrite = v;
-            break;
-        case SETTING_NET_AIR_WRITE:
-            s->netAirWrite = v;
-            break;
-        case SETTING_NET_AIR_USB:
-            s->netAirUsb = v;
-            break;
-        case SETTING_NET_AIR_ID:
-            s->netAirId = v;
-            break;
-        case SETTING_SAT_DOPPLER:
-            s->satDoppler = v;
-            break;
-        case SETTING_SAT_MIN_ELEVATION:
-            s->satMinElevation = v;
-            break;
-        case SETTING_RADAR_COURSE_UP:
-            s->radarCourseUp = v;
-            break;
-        case SETTING_GPS_FIXED:
-            s->gpsFixed = v;
-            break;
-        case SETTING_GPS_FIXED_SEND:
-            s->gpsFixedSend = v;
-            break;
-        case SETTING_CONVERTER_ON:
-            s->converterOn = v;
-            break;
-        case SETTING_CONVERTER_OFFSET:
-            s->converterOffset = v;
-            break;
-        case SETTING_CONVERTER_TX:
-            s->converterTx = v;
-            break;
-        case SETTING_RX_BASS:
-            s->rxBass = v;
-            break;
-        case SETTING_RX_MID:
-            s->rxMid = v;
-            break;
-        case SETTING_RX_TREBLE:
-            s->rxTreble = v;
-            break;
-        case SETTING_RX_NOTCH:
-            s->rxNotch = v;
-            break;
-        case SETTING_RX_NOTCH_HZ:
-            s->rxNotchHz = v;
-            break;
-        case SETTING_SCHEDULE_ALERT:
-            s->scheduleAlert = v;
-            break;
-        case SETTING_SCHEDULE_TUNE:
-            s->scheduleTune = v;
-            break;
-        case SETTING_TX_IN_MENUS:
-            s->txInMenus = v;
-            break;
-        case SETTING_TX_OWN:
-            s->txOwn = v;
-            break;
-        case SETTING_ZONE_AUTO:
-            s->zoneAuto = v;
-            break;
-        case SETTING_SHORTCUTS:
-            s->shortcuts = v;
-            break;
-        case SETTING_DUAL_ROUND:
-            s->dualRound = v;
-            break;
-        case SETTING_DUAL_LIST:
-            s->dualList = v;
-            break;
-        case SETTING_ROLL_QUIET:
-            s->rollQuiet = v;
-            break;
-        case SETTING_OVER_REPORT:
-            s->overReport = v;
-            break;
-        case SETTING_DTMF_RX:
-            s->dtmfRx = v;
-            break;
-        case SETTING_CODE_SQL:
-            s->codeSql = v;
-            break;
-        case SETTING_CODE_SQL_HOLD:
-            s->codeSqlHold = v;
-            break;
-        case SETTING_CODE_SQL_BEEP:
-            s->codeSqlBeep = v;
-            break;
-        case SETTING_APRS_SMART:
-            s->aprsSmart = v;
-            break;
-        case SETTING_APRS_SLOW:
-            s->aprsSlow = v;
-            break;
-        case SETTING_APRS_FAST:
-            s->aprsFast = v;
-            break;
-        case SETTING_APRS_DECAY:
-            s->aprsDecay = v;
-            break;
-        case SETTING_APRS_DATA:
-            s->aprsData = v;
-            break;
-        case SETTING_APRS_SSID:
-            s->aprsSsid = v;
-            break;
-        case SETTING_APRS_FREQUENCY:
-            s->aprsFrequency = v;
-            break;
-        case SETTING_APRS_POWER:
-            s->aprsPower = v;
-            break;
-        case SETTING_APRS_WIDE:
-            s->aprsWide = v;
-            break;
-        case SETTING_CHANNEL_DIGITS:
-            s->channelDigits = v;
-            break;
-        case SETTING_NXDN_RATE:
-            s->nxdnRate = v;
-            break;
-        case SETTING_NXDN_RX_RAN:
-            s->nxdnRxRan = v;
-            break;
-        case SETTING_NXDN_TX_RAN:
-            s->nxdnTxRan = v;
-            break;
-        case SETTING_NXDN_ID:
-            s->nxdnId = v;
-            break;
-        case SETTING_NXDN_DEST:
-            s->nxdnDest = v;
-            break;
-        case SETTING_NXDN_PRIVATE:
-            s->nxdnPrivate = v;
-            break;
-        case SETTING_DSTAR_TX:
-            s->dstarTx = v;
-            break;
-        case SETTING_GPS_FIXED_LAT:
-            s->gpsFixedLat = v;
-            break;
-        case SETTING_GPS_FIXED_LON:
-            s->gpsFixedLon = v;
-            break;
-        case SETTING_REC_MISSED:
-            s->recMissed = v;
-            break;
-        case SETTING_CW_TRAIN_SPEED:
-            s->cwTrainSpeed = v;
-            break;
-        case SETTING_CW_TRAIN_LESSON:
-            s->cwTrainLesson = v;
-            break;
-        case SETTING_OOK_RX:
-            s->ookRx = v;
-            break;
-        case SETTING_OOK_RX_LEVEL:
-            s->ookRxLevel = v;
-            break;
-        case SETTING_PARROT:
-            s->parrot = v;
-            break;
-        case SETTING_PARROT_PAUSE:
-            s->parrotPause = v;
-            break;
-        case SETTING_PARROT_ID:
-            s->parrotId = v;
-            break;
-        case SETTING_RELAY_TIME:
-            s->relayTime = v;
-            break;
-        case SETTING_RELAY_SHARE:
-            s->relayShare = v;
-            break;
-        case SETTING_GATEWAY:
-            s->gateway = v;
-            break;
-        case SETTING_GATEWAY_CHANNEL:
-            s->gatewayChannel = v;
-            break;
-        case SETTING_REMOTE_STATUS:
-            s->remoteStatus = v;
-            break;
-        case SETTING_MSG_ENCRYPT:
-            s->msgEncrypt = v;
-            break;
-        case SETTING_M17_SPEED:
-            s->m17Speed = v;
-            break;
-        case SETTING_M17_PREAMBLE:
-            s->m17Preamble = v;
-            break;
-        case SETTING_USB_NET_TX:
-            s->usbNetTx = v;
-            break;
-        case SETTING_DMR_UDP_COMPRESS:
-            s->dmrUdpCompress = v;
-            break;
-        case SETTING_DMR_EMERGENCY:
-            s->dmrEmergency = v;
-            break;
-        case SETTING_DMR_CC_FINDER:
-            s->dmrCcFinder = v;
-            break;
-        case SETTING_MESH_RELAY:
-            s->meshRelay = v;
-            break;
-        case SETTING_MESH_ACK:
-            s->meshAck = v;
-            break;
-        case SETTING_MESH_TTL:
-            s->meshTtl = v;
-            break;
-        case SETTING_AUDIO_RATE:
-            s->audioRate = v;
-            break;
-        case SETTING_FILE_RX:
-            s->fileRx = v;
-            break;
-        case SETTING_SHARE_SPARE:
-            s->shareSpare = v;
-            break;
-        case SETTING_PTT_TEXT:
-            s->pttText = v;
-            break;
-        case SETTING_SSTV_TX_MODE:
-            settings_setSstvTxMode(s, v);
-            break;
-        case SETTING_REC_WAV_FORMAT:
-            s->recWavFormat = v;
-            break;
-        case SETTING_USB_SOUND_SPK:
-            s->usbSoundSpk = v;
-            break;
-        case SETTING_USB_SOUND_48K:
-            s->usbSound48k = v;
-            break;
-        case SETTING_POCSAG_SAVE:
-            s->pocsagSave = v;
-            break;
-        case SETTING_VOLUME_LOCK:
-            s->volumeLock = v;
-            break;
-        case SETTING_ROGER_BEEP:
-            s->rogerBeep = v;
-            break;
-        case SETTING_SELCALL_STD:
-            s->selcallStd = v;
-            break;
-        case SETTING_SELCALL_WHEN:
-            s->selcallWhen = v;
-            break;
-        case SETTING_SELCALL_RX:
-            s->selcallRx = v;
-            break;
-        case SETTING_FM_DATA_ID:
-            s->fmDataId = v;
-            break;
-        case SETTING_MDC_TX:
-            s->mdcTx = v;
-            break;
-        case SETTING_MDC_DELAY:
-            s->mdcDelay = v;
-            break;
-        case SETTING_TONE_SEARCH_KIND:
-            s->toneSearchKind = v;
-            break;
-        case SETTING_BLACKOUT:
-            s->blackout = v;
-            break;
-        case SETTING_AUTO_LOCK:
-            s->autoLock = v;
-            break;
-        case SETTING_LOCK_PTT:
-            s->lockPtt = v;
-            break;
-        case SETTING_VOX_HANG:
-            s->voxHang = v;
-            break;
-        case SETTING_USB_VOX_HANG:
-            s->usbVoxHang = v;
-            break;
-        case SETTING_SCAN_DELETE:
-            s->scanDelete = v;
-            break;
-        case SETTING_SCOPE_CAPTURE:
-            s->scopeCapture = v;
-            break;
-        case SETTING_SCAN_LIST_OFF:
-            s->scanListOff = v;
-            break;
-        default:
-            s->recMinFree = v;
-            break;
+    if (setSplit(s, id, value))
+        return;
+
+    if (f->width == 32) {
+        at->word = (uint32_t)value;
+    } else if (f->width == 16) {
+        at->half = (uint16_t)value;
+    } else {
+        const unsigned int shift = f->bit % 8;
+        const unsigned int mask = ((1U << f->width) - 1U) << shift;
+        const unsigned int bits = ((unsigned int)value << shift) & mask;
+        at->byte = (uint8_t)((at->byte & ~mask) | bits);
     }
 }
 
 static const uint8_t *fieldData(const settings_t *s, const uint16_t id)
 {
-    if ((id >= SETTING_OOK1_NAME) && (id <= SETTING_OOK4_NAME))
-        return (const uint8_t *)s->ook_profiles[ookIndex(id)].name;
-
-    switch (id) {
-        case SETTING_CALLSIGN:
-            return (const uint8_t *)s->callsign;
-        case SETTING_M17_DEST:
-            return (const uint8_t *)s->m17_dest;
-        case SETTING_M17_META_TEXT:
-            return (const uint8_t *)s->M17_meta_text;
-        case SETTING_RTTY_TEXT:
-            return (const uint8_t *)s->rtty_text;
-        case SETTING_POCSAG_TEXT:
-            return (const uint8_t *)s->pocsag_text;
-        case SETTING_CW_TEXT:
-            return (const uint8_t *)s->cw_text;
-        case SETTING_APRS_TO:
-            return (const uint8_t *)s->aprs_message_to;
-        case SETTING_APRS_TEXT:
-            return (const uint8_t *)s->aprs_message_text;
-        case SETTING_SCAN_SKIP:
-            return (const uint8_t *)s->scanSkip;
-        case SETTING_SELCALL_ID:
-            return (const uint8_t *)s->selcallId;
-        case SETTING_MDC_ID:
-            return (const uint8_t *)s->mdcId;
-        case SETTING_DTMF_CODE:
-            return (const uint8_t *)s->dtmfCode;
-        case SETTING_DSTAR_SUFFIX:
-            return (const uint8_t *)s->dstarSuffix;
-        case SETTING_DSTAR_UR:
-            return (const uint8_t *)s->dstarUr;
-        case SETTING_DSTAR_RPT1:
-            return (const uint8_t *)s->dstarRpt1;
-        case SETTING_DSTAR_RPT2:
-            return (const uint8_t *)s->dstarRpt2;
-        case SETTING_DSTAR_TEXT:
-            return (const uint8_t *)s->dstarText;
-        case SETTING_PIN:
-            return (const uint8_t *)s->pin;
-        case SETTING_NET_PASSWORD:
-            return (const uint8_t *)s->netPassword;
-        case SETTING_NET_IP:
-            return (const uint8_t *)s->netIp;
-        case SETTING_NET_DNS:
-            return (const uint8_t *)s->netDns;
-        case SETTING_APRS_SYMBOL:
-            return (const uint8_t *)s->aprsSymbol;
-        case SETTING_APRS_COMMENT:
-            return (const uint8_t *)s->aprsComment;
-        default:
-            return (const uint8_t *)&s->dualVfoB;
-    }
+    return (const uint8_t *)s + (fields[id].bit / 8);
 }
 
 const struct settingInfo *settings_info(const uint16_t id)

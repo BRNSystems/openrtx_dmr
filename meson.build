@@ -33,6 +33,14 @@ openrtx_def += {'FONT_UBUNTU_REGULAR': ''}
 ## OpenRTX core sources
 ##
 
+# The place of the bit fields of settings_t, for core/settings_table.c
+settings_bits_h = custom_target('settings_bits_h',
+                                input   : 'openrtx/include/core/settings.h',
+                                output  : 'settings_bits.h',
+                                command : [find_program('scripts/settings_bits.py'),
+                                           '@INPUT@', '@OUTPUT@'])
+settings_bits_dep = declare_dependency(sources : settings_bits_h)
+
 openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/settings_default.c',
                'openrtx/src/core/threads.c',
@@ -1439,7 +1447,8 @@ endforeach
 linux_opts = {
   'sources'            : linux_default_src,
   'include_directories': linux_inc,
-  'dependencies'       : [sdl_dep, threads_dep, codec2_dep, littlefs_dep],
+  'dependencies'       : [sdl_dep, threads_dep, codec2_dep, littlefs_dep,
+                          settings_bits_dep],
   'c_args'             : linux_c_args,
   'cpp_args'           : linux_cpp_args,
   'link_args'          : linux_l_args
@@ -1448,7 +1457,8 @@ linux_opts = {
 linux_small_opts = {
     'sources'            : linux_default_src,
     'include_directories': linux_inc,
-    'dependencies'       : [sdl_dep, threads_dep, codec2_dep, littlefs_dep],
+    'dependencies'       : [sdl_dep, threads_dep, codec2_dep, littlefs_dep,
+                          settings_bits_dep],
     'c_args'             : linux_small_c_args,
     'cpp_args'           : linux_small_cpp_args,
     'link_args'          : linux_l_args
@@ -1457,7 +1467,8 @@ linux_small_opts = {
 linux_mod17_opts = {
     'sources'            : linux_mod17_src,
     'include_directories': linux_inc,
-    'dependencies'       : [sdl_dep, threads_dep, codec2_dep, littlefs_dep],
+    'dependencies'       : [sdl_dep, threads_dep, codec2_dep, littlefs_dep,
+                          settings_bits_dep],
     'c_args'             : linux_mod17_c_args,
     'cpp_args'           : linux_mod17_cpp_args,
     'link_args'          : linux_l_args
@@ -1483,7 +1494,8 @@ integer_printf_args = ['-Wl,-u,iprintf,-u,fiprintf,-u,sniprintf,-u,vsniprintf',
 mduv3x0_opts = {
   'sources'            : mduv3x0_src,
   'include_directories': mduv3x0_inc,
-  'dependencies'       : [codec2_dep, openambe_dep, littlefs_dep],
+  'dependencies'       : [codec2_dep, openambe_dep, littlefs_dep,
+                          settings_bits_dep],
   'c_args'             : mduv3x0_args,
   'cpp_args'           : mduv3x0_args,
   # Settings are files here: no sector of the MCU flash for them
@@ -1898,7 +1910,8 @@ unit_test_core_opts = {
   'c_args'             : linux_c_args,
   'cpp_args'           : linux_cpp_args,
   'include_directories': linux_inc,
-  'dependencies'       : [sdl_dep, threads_dep, codec2_dep, littlefs_dep]}
+  'dependencies'       : [sdl_dep, threads_dep, codec2_dep, littlefs_dep,
+                          settings_bits_dep]}
 
 # Options of a test which lists all of its sources
 own_test_opts = unit_test_core_opts + {
