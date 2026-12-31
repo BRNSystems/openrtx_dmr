@@ -239,7 +239,8 @@ struct textReport;
  * tells the UI, which applies what the menus apply at once.
  *
  * @param report: filled with what the file held; may be NULL.
- * @return 0, or the error of configFile_load(); nothing changes then.
+ * @return 0, -EBUSY while the radio transmits, or the error of
+ * configFile_load(). On an error nothing changes: the caller may try again.
  */
 int state_reloadSettings(struct textReport *report);
 #endif

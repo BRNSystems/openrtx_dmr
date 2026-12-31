@@ -2405,7 +2405,7 @@ cps_fs_test = executable('cps_fs_test',
 
 hostlink_config_test = executable('hostlink_config_test',
                                   sources : unit_test_src + ['tests/unit/hostlink_config.cpp'],
-                                  kwargs  : unit_test_opts)
+                                  kwargs  : unit_test_opts + {'link_args' : linux_l_args + ['-Wl,--wrap=rtx_isTransmitting']})
 
 hostlink_cps_test = executable('hostlink_cps_test',
                                sources : unit_test_src + ['tests/unit/hostlink_cps.cpp'],

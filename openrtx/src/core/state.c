@@ -449,7 +449,8 @@ struct reload {
  * Read into a copy: the file system is slow, the state stays unlocked.
  *
  * @param last: store the copy whatever was changed meanwhile.
- * @return 0, -EAGAIN if the state was changed meanwhile, or another error.
+ * @return 0, -EAGAIN if the state was changed meanwhile, -EBUSY if the
+ * radio transmits, or another error.
  */
 static int reload(struct reload *copy, struct textReport *report,
                   const bool last)
@@ -471,7 +472,9 @@ static int reload(struct reload *copy, struct textReport *report,
     pthread_mutex_lock(&state_mutex);
     gateway_comeBack();
     ui_hostVfoGet(false, &vfo);
-    if (last || (settingsCrc(&vfo) == crc)) {
+    if (rtx_isTransmitting()) {
+        ret = -EBUSY;
+    } else if (last || (settingsCrc(&vfo) == crc)) {
         state.settings = copy->settings;
         ui_hostVfoSet(false, &copy->vfo);
         ui_hostVfoSet(true, &copy->settings.dualVfoB);
@@ -490,6 +493,8 @@ int state_reloadSettings(struct textReport *report)
 
     if (copy == NULL)
         return -ENOMEM;
+    if (rtx_isTransmitting())
+        ret = -EBUSY;
 
     // Keys pressed while it reads must not be lost
     for (uint8_t left = 3; (ret == -EAGAIN) && (left > 0); left--)

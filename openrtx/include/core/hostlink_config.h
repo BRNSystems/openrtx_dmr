@@ -41,6 +41,8 @@ enum hostlinkConfigOp {
  * HOSTLINK_CONFIG_SET takes the name of settings.ini, with or without its
  * section ("ui.brightness"), and the value as text without quotes. It
  * answers nothing.
+ * RELOAD, IMPORT and SET change nothing while the radio transmits: the PC
+ * asks again once it is done.
  *
  * @param arg: command payload, the operation first.
  * @param len: bytes in arg.
