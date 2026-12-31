@@ -34,6 +34,9 @@ OpMode_APRS::OpMode_APRS()
     , messengerTx(false)
     , gameTx(false)
     , replyTx(false)
+    , repeatTx(false)
+    , messageHeld(false)
+    , messageNumber(0U)
     , encoderFinished(false)
     , waitPttRelease(true)
 {
@@ -53,6 +56,7 @@ void OpMode_APRS::enable()
 {
     txRunning = false;
     messengerTx = false;
+    messageHeld = false;
     gameTx = false;
     encoderFinished = false;
     flushBlocks = 0U;
@@ -69,6 +73,8 @@ void OpMode_APRS::enable()
 void OpMode_APRS::disable()
 {
     stopTx();
+    // Its text may be gone by the time the mode comes back
+    msgDelivery_stop(&delivery);
 #ifdef CONFIG_DATA_RX
     stopRx();
     decoder.reset();
@@ -100,6 +106,27 @@ static void ownAddress(struct ax25_address *address)
         address->ssid = (uint8_t)(atoi(ssid + 1) & AX25_SSID_MASK);
 }
 
+/*
+ * A message frame, with its number when it is followed.
+ */
+static bool encodeMessage(const struct ax25_address *source, const char *to,
+                          const char *text, const uint16_t number,
+                          uint8_t *output, const size_t capacity, size_t *bits)
+{
+    static const struct ax25_address destination = { "APRS", 0U, false };
+    char information[12U + APRS_MESSAGE_MAX_LENGTH + APRS_MESSAGE_NUMBER_SIZE];
+
+    if (!aprs_format_message(to, text, information, sizeof(information)))
+        return false;
+    if ((number != 0U)
+        && !aprs_add_message_number(information, sizeof(information), number))
+        return false;
+
+    return ax25_encode_ui(&destination, source, nullptr, 0U,
+                          (const uint8_t *)information, strlen(information),
+                          output, capacity, bits);
+}
+
 bool OpMode_APRS::startTx(const bool message)
 {
     if (!message
@@ -120,12 +147,12 @@ bool OpMode_APRS::startTx(const bool message)
 
     frame = std::make_unique<uint8_t[]>(AX25_FRAME_CAPACITY);
     memset(frame.get(), 0x7e, TX_PREAMBLE_FLAGS);
+    const uint16_t number = (delivery.tag != 0) ? messageNumber : 0U;
     const bool encoded =
         message ?
-            aprs_encode_message_frame(&source, to, text,
-                                      frame.get() + TX_PREAMBLE_FLAGS,
-                                      AX25_FRAME_CAPACITY - TX_PREAMBLE_FLAGS,
-                                      &frameBits) :
+            encodeMessage(&source, to, text, number,
+                          frame.get() + TX_PREAMBLE_FLAGS,
+                          AX25_FRAME_CAPACITY - TX_PREAMBLE_FLAGS, &frameBits) :
             aprs_encode_position_frame(&source, state.gps_data.latitude,
                                        state.gps_data.longitude, '/', '>', "",
                                        frame.get() + TX_PREAMBLE_FLAGS,
@@ -403,13 +430,58 @@ void OpMode_APRS::sendAutomatic(rtxStatus_t *const status)
 }
 #endif
 
+/*
+ * A new number for a message. The first after power-on depends on the
+ * clock: a station that keeps the numbers heard would drop an old one.
+ */
+void OpMode_APRS::nextNumber()
+{
+    if (messageNumber == 0U) {
+        const uint32_t seconds = (state.time.minute * 60U) + state.time.second;
+        messageNumber = (uint16_t)(seconds % APRS_MESSAGE_NUMBER_MAX);
+    }
+
+    messageNumber = (messageNumber % APRS_MESSAGE_NUMBER_MAX) + 1U;
+}
+
 void OpMode_APRS::finishTx(rtxStatus_t *const status)
 {
+    if (messengerTx || repeatTx)
+        msgDelivery_sent(&delivery, getTick());
+    // With repeats to come the mode stays, to hear the acknowledgement
     if (messengerTx) {
-        status->smsTxGeneration++;
+        messageHeld = delivery.waiting && (delivery.repeats != 0U);
+        if (!messageHeld)
+            status->smsTxGeneration++;
         messengerTx = false;
     }
     stopTx();
+}
+
+void OpMode_APRS::deliveryDone(rtxStatus_t *const status, const uint8_t result)
+{
+    status->smsDeliveryTag = delivery.tag;
+    status->smsDelivery = result;
+    if (messageHeld)
+        status->smsTxGeneration++;
+    messageHeld = false;
+}
+
+void OpMode_APRS::followMessage(rtxStatus_t *const status)
+{
+    if (msgDelivery_poll(&delivery, getTick()) == MSG_DELIVERY_OVER)
+        deliveryDone(status, SMS_DELIVERY_NO_ANSWER);
+    // The messages screen blocks the PTT, not the message
+    if (!delivery.due || rtx_txDisabledForFileSend(status, true)
+        || !rtx_channelQuiet())
+        return;
+
+    if (startTx(true)) {
+        repeatTx = true;
+        status->opStatus = TX;
+    } else {
+        msgDelivery_sent(&delivery, getTick());
+    }
 }
 
 void OpMode_APRS::stopTx()
@@ -432,6 +504,7 @@ void OpMode_APRS::stopTx()
     messengerTx = false;
     gameTx = false;
     replyTx = false;
+    repeatTx = false;
 }
 
 #ifdef CONFIG_DATA_RX
@@ -611,6 +684,40 @@ void OpMode_APRS::digipeat(rtxStatus_t *const status,
         status->opStatus = TX;
 }
 
+/*
+ * Callsign and SSID as text.
+ */
+static void formatCall(const struct ax25_address *address, char *call,
+                       const size_t size)
+{
+    if (address->ssid != 0U)
+        sniprintf(call, size, "%s-%u", address->callsign,
+                  address->ssid & AX25_SSID_MASK);
+    else
+        sniprintf(call, size, "%s", address->callsign);
+}
+
+bool OpMode_APRS::receiveAck(rtxStatus_t *const status,
+                             const struct ax25_address *source,
+                             const char *text)
+{
+    uint32_t number;
+    bool rejected;
+    char from[10];
+
+    if (!aprs_decode_ack(text, &number, &rejected))
+        return false;
+
+    formatCall(source, from, sizeof(from));
+    if ((number == messageNumber)
+        && callsign_matches(from, state.messengerDestinationCall)
+        && msgDelivery_confirm(&delivery))
+        deliveryDone(status, rejected ? SMS_DELIVERY_NO_ANSWER :
+                                        SMS_DELIVERY_CONFIRMED);
+
+    return true;
+}
+
 void OpMode_APRS::receiveMessage(rtxStatus_t *const status,
                                  const struct ax25_address *destination,
                                  const struct ax25_address *source,
@@ -631,15 +738,15 @@ void OpMode_APRS::receiveMessage(rtxStatus_t *const status,
         && !callsign_matches(addressee, "ALL"))
         return;
 
+    if (callsign_matches(addressee, state.settings.callsign)
+        && receiveAck(status, source, text))
+        return;
+
 #ifdef CONFIG_APRS_AUTO
     // Its sender repeats a message until the acknowledgement arrives
     if (callsign_matches(addressee, state.settings.callsign)) {
         char from[APRS_AUTO_CALL_SIZE];
-        if (source->ssid != 0U)
-            sniprintf(from, sizeof(from), "%s-%u", source->callsign,
-                      source->ssid & AX25_SSID_MASK);
-        else
-            sniprintf(from, sizeof(from), "%s", source->callsign);
+        formatCall(source, from, sizeof(from));
         if (aprsAuto_message(&automatic, from, information, length,
                              (uint32_t)getTick()))
             return;
@@ -687,8 +794,13 @@ void OpMode_APRS::update(rtxStatus_t *const status, const bool newCfg)
     }
 
     const bool sendRequested = status->smsTxRequest == SMS_TX_REQUEST_APRS;
-    if (sendRequested)
+    if (sendRequested) {
         status->smsTxRequest = SMS_TX_REQUEST_NONE;
+        messageHeld = false;
+        nextNumber();
+        msgDelivery_start(&delivery, status->smsTxTag,
+                          state.settings.msgRepeat);
+    }
 
     const bool ptt = platform_getPttStatus();
     if (!ptt)
@@ -708,6 +820,9 @@ void OpMode_APRS::update(rtxStatus_t *const status, const bool newCfg)
         status->smsTxGeneration++;
     }
 
+    if (!txRunning && !ptt)
+        followMessage(status);
+
     if (!txRunning && !ptt && hostlink_kissTxPending())
         sendKissFrame(status);
 
@@ -721,8 +836,9 @@ void OpMode_APRS::update(rtxStatus_t *const status, const bool newCfg)
 #endif
 
     // TX disabled during a transmission, e.g. by a menu: stop now
-    const bool blocked = replyTx ? rtx_replyDisabled(status, false) :
-                                   rtx_txDisabledForFileSend(status, gameTx);
+    const bool blocked =
+        replyTx ? rtx_replyDisabled(status, false) :
+                  rtx_txDisabledForFileSend(status, gameTx || repeatTx);
     if (txRunning && blocked) {
         finishTx(status);
         status->opStatus = OFF;

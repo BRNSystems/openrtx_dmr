@@ -163,6 +163,18 @@ private:
     void confirmedState(rtxStatus_t *const status);
 
     /**
+     * Publish what became of the messenger's message.
+     *
+     * @param result: enum sms_delivery.
+     */
+    void deliveryDone(rtxStatus_t *const status, const uint8_t result);
+
+    /**
+     * Whether the messenger's message is to be sent again now.
+     */
+    bool repeatDue(const rtxStatus_t *const status) const;
+
+    /**
      * Copy the bursts being sent to the host link spy.
      */
     void spyBursts(const rtxStatus_t *const status);
@@ -223,6 +235,13 @@ private:
      * Read a control signalling block just received.
      */
     void csbkReceived(rtxStatus_t *const status, const uint8_t *csbk);
+
+    /**
+     * Send the wake-up burst the roaming asked for, if the channel is quiet.
+     *
+     * @return true if it was handed to the link layer.
+     */
+    bool wakeSend(const rtxStatus_t *const status);
 
     /**
      * Send the next signalling CSBK, once the link layer is free.

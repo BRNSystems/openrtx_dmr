@@ -8,6 +8,7 @@
 
 #ifdef CONFIG_SATELLITES
 
+#include "core/cps.h"
 #include "core/graphics.h"
 #include "core/sat_list.h"
 #include "core/sat_pass.h"
@@ -40,10 +41,17 @@
 #define DEG_RAD 0.01745329f
 #define SHIFT_UNIT_HZ 100 ///< The top bar shows tenths of a kHz.
 
-#define SKY_X 46          ///< Centre of the map of the sky.
+/*
+ * The ISS, its voice and picture downlink: ARISS,
+ * https://www.ariss.org/contact-the-iss.html
+ */
+#define ISS_NUMBER 25544U
+#define ISS_DOWNLINK_HZ 145800000
+
+#define SKY_X 46       ///< Centre of the map of the sky.
 #define SKY_Y 66
-#define SKY_RADIUS 40     ///< The horizon.
-#define SKY_POINTS 24U    ///< Of the way of the satellite.
+#define SKY_RADIUS 40  ///< The horizon.
+#define SKY_POINTS 24U ///< Of the way of the satellite.
 #define SKY_FONT FONT_SIZE_6PT
 #define TEXT_X 98
 #define TEXT_Y 28
@@ -243,6 +251,45 @@ static void follow(bool *home)
     }
 }
 
+static bool isIss(void)
+{
+    return st->list.sat[st->pass[st->selected].satellite].number == ISS_NUMBER;
+}
+
+/*
+ * '#' and '*' on a pass of the ISS: its downlink in the VFO, for pictures or
+ * for voice, receiving only, and follow it.
+ */
+static void tuneIss(const bool pictures, bool *home)
+{
+    channel_t ch = cps_getDefaultChannel();
+    bool sync;
+
+    ch.mode = OPMODE_FM;
+#ifdef CONFIG_SSTV
+    if (pictures)
+        ch.mode = OPMODE_SSTV;
+#else
+    (void)pictures;
+#endif
+    ch.bandwidth = BW_25;
+    ch.rx_only = 1;
+    ch.rx_frequency = ISS_DOWNLINK_HZ;
+    ch.tx_frequency = ISS_DOWNLINK_HZ;
+    ch.fm.rxToneEn = 0;
+    ch.fm.txToneEn = 0;
+    if (!_ui_tuneVfo(&ch, &sync)) {
+        st->note = "Not in our bands";
+        return;
+    }
+
+    // home: the caller configures the radio
+    if (followed())
+        *home = true;
+    else
+        follow(home);
+}
+
 static bool key(const kbd_msg_t msg, bool *home)
 {
     st->note = NULL;
@@ -262,7 +309,9 @@ static bool key(const kbd_msg_t msg, bool *home)
     // The model of one satellite is kept: that of the search first
     if (st->searching)
         return true;
-    if (st->detail && (msg.keys & KEY_ENTER))
+    if (st->detail && isIss() && (msg.keys & (KEY_HASH | KEY_STAR)))
+        tuneIss((msg.keys & KEY_HASH) != 0, home);
+    else if (st->detail && (msg.keys & KEY_ENTER))
         follow(home);
     else if ((st->detail && moved) || (msg.keys & KEY_ENTER))
         showPass();
@@ -441,12 +490,15 @@ static void drawDetail(void)
     drawNow(pos, now);
 
     const char *hint = followed() ? "Ent stops following" : "Ent follows it";
+    if (isIss())
+        hint = followed() ? "Ent stop  # SSTV  * FM" :
+                            "Ent follow  # SSTV  * FM";
     if (((double)now / SECONDS_PER_DAY) > (tle->epoch + OLD_DAYS))
         hint = "Elements are old";
     if (st->note != NULL)
         hint = st->note;
-    gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
-              theme_color(THEME_TEXT), "%s", hint);
+    _ui_printFitted(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
+                    theme_color(THEME_TEXT), _ui_lineWidth(), "%s", hint);
 }
 
 static void draw(void)

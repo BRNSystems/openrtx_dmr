@@ -78,6 +78,7 @@ typedef struct {
 #endif
     uint8_t smsTxRequest;
     uint8_t smsReturnMode;
+    uint8_t smsTag; // Of the message to send, to follow it; 0: none
     uint8_t step_index;
 #ifdef CONFIG_BAND_SCOPE
     freq_t scopeCenter;     // Scope centre frequency
@@ -112,6 +113,9 @@ typedef struct {
 #endif
 #ifdef CONFIG_SCAN
     struct scanReport scanReport; // The scan, for the host link
+#endif
+#ifdef CONFIG_DMR
+    bool dmrMonitor; // Receive every DMR call of the frequency
 #endif
 #ifdef CONFIG_DUAL_WATCH
     struct dualSide dualOther; // Side not shown, core/dualwatch.h

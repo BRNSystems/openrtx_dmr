@@ -39,6 +39,7 @@ enum sms_tx_request
     SMS_TX_REQUEST_DMR_EMERGENCY,  ///< DMR: send or end the emergency.
     SMS_TX_REQUEST_M17_MESH,     ///< Mesh message over M17, core/mesh.h.
     SMS_TX_REQUEST_SSTV,         ///< Picture of sstvImage_queue() over SSTV.
+    SMS_TX_REQUEST_DMR_WAKE,     ///< DMR: wake the repeater up, if quiet.
 };
 
 typedef struct
@@ -128,6 +129,9 @@ typedef struct
     bool     pulsePaHold;                /**< OOK/CW: PA on, key APC only */
 
     uint8_t smsTxRequest;                /**< rtx_requestSmsTx() request  */
+    uint8_t smsTxTag;                    /**< Message to follow, 0: none  */
+    uint8_t smsDeliveryTag;              /**< Message followed last       */
+    uint8_t smsDelivery;                 /**< What became of it, enum sms_delivery */
     uint32_t smsTxGeneration;            /**< Increments when one-shot TX ends */
     uint32_t smsRxGeneration;            /**< Increments on each received SMS */
     uint32_t smsRxSource;                /**< Sender ID or RIC when known     */
@@ -165,7 +169,8 @@ typedef struct
              dmrCcAny     : 1,         /**< DMR receive any CC         */
              dmrRxCc      : 4,         /**< DMR received colour code   */
              dmrRxPrivate : 1;          /**< Received call is private   */
-    uint8_t  dmrMicGain;               /**< DMR mic gain, 3 dB steps   */
+    uint8_t  dmrMicGain   : 7,         /**< DMR mic gain, 3 dB steps   */
+             dmrAnySlot   : 1;         /**< DMR receive either timeslot */
     uint8_t  dmrColorCode : 4,         /**< DMR colour code            */
              dmrTimeslot  : 2,         /**< DMR timeslot, 1 or 2       */
              dmrPrivate   : 1,         /**< DMR TX is a private call   */
@@ -180,7 +185,10 @@ typedef struct
     uint8_t  dmrSeenCc    : 4,         /**< Colour code of the signal  */
              dmrSeenCcValid : 1,       /**< ... heard just now         */
              dmrDataAck   : 1,         /**< DMR answer confirmed data  */
-             dmrUdpCompress : 2;       /**< enum dmrUdpCompress        */
+             dmrUdpCompress : 2,       /**< enum dmrUdpCompress        */
+             dmrRxPosition : 1;        /**< The talker's is below      */
+    int32_t  dmrRxLatitude;            /**< 1e-6 degrees               */
+    int32_t  dmrRxLongitude;           /**< 1e-6 degrees               */
     uint32_t dmrCallId;                /**< Whom PTT calls now         */
     uint8_t  dmrCallPrivate : 1,       /**< ... as a private call      */
              dmrCallKind : 2,          /**< enum dmrTargetKind         */
@@ -194,6 +202,7 @@ typedef struct
 #ifdef CONFIG_YSF
     char     ysfRxSrc[11];             /**< YSF received source        */
     char     ysfRxDst[11];             /**< YSF received destination   */
+    char     ysfRxVia[11];             /**< Repeater or VoIP station   */
     uint8_t  ysfRxDgId : 7,            /**< YSF received DG-ID         */
              ysfRxActive : 1;          /**< YSF call being received    */
 #endif

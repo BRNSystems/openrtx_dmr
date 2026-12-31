@@ -160,6 +160,39 @@ bool aprs_format_message(const char *addressee, const char *text, char *output,
         && (addresseeLength <= 9U);
 }
 
+bool aprs_add_message_number(char *information, const size_t capacity,
+                             const uint16_t number)
+{
+    const size_t length = strlen(information);
+
+    if ((number == 0U) || (number > APRS_MESSAGE_NUMBER_MAX)
+        || ((length + APRS_MESSAGE_NUMBER_SIZE) >= capacity))
+        return false;
+
+    snprintf(information + length, capacity - length, "{%03u", number);
+    return true;
+}
+
+bool aprs_decode_ack(const char *text, uint32_t *number, bool *rejected)
+{
+    uint32_t value = 0U;
+    size_t digits = 0U;
+
+    *rejected = strncmp(text, "rej", 3U) == 0;
+    if (!*rejected && (strncmp(text, "ack", 3U) != 0))
+        return false;
+
+    for (const char *c = text + 3; *c != '\0'; c++) {
+        // Five characters at most are the number of a message
+        if ((*c < '0') || (*c > '9') || (++digits > 5U))
+            return false;
+        value = (value * 10U) + (uint32_t)(*c - '0');
+    }
+
+    *number = value;
+    return digits != 0U;
+}
+
 bool aprs_encode_message_frame(const struct ax25_address *source,
                                const char *addressee, const char *text,
                                uint8_t *output, const size_t capacity,

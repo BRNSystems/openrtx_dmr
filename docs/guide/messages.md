@@ -44,6 +44,12 @@ Only our own test receiver has read these texts so far, no radio of another
 maker.
 
 A sent message does not mean a received message. Most modes have no answer.
+In the first DMR format and in APRS the other radio can confirm a text. In the
+inbox `+` means confirmed, `!` no answer, `>` only sent. **Settings > Repeat**
+sends an unconfirmed text again, 2, 3 or 5 times with longer and longer pauses;
+it is off at first. For APRS the radio stays in APRS until the answer comes, or
+until it gives up after some minutes. Without repeats it goes back at once and
+hears the answer only on an APRS channel.
 
 ## Reading
 

@@ -84,6 +84,56 @@ TEST_CASE("SMS history preserves newest entries across sector rollover",
     REQUIRE(recent[4].sequence == SMS_HISTORY_CAPACITY - 1U);
 }
 
+TEST_CASE("SMS history keeps what became of a message sent", "[sms]")
+{
+    static_assert(SMS_HISTORY_RECORDS_PER_SECTOR
+                          * (SMS_HISTORY_RECORD_SIZE + 1U)
+                      <= SMS_HISTORY_SECTOR_SIZE,
+                  "Room for a byte per record");
+    flash.fill(0xFFU);
+    const struct sms_history_storage storage = { fakeRead, fakeWrite,
+                                                 fakeErase };
+    struct sms_history_store store;
+    REQUIRE(sms_history_init(&store, &storage, nullptr) == 0);
+
+    uint16_t slots[SMS_HISTORY_RECORDS_PER_SECTOR + 1U];
+    for (uint32_t i = 0U; i <= SMS_HISTORY_RECORDS_PER_SECTOR; i++) {
+        struct sms_history_entry entry = makeEntry(i);
+        entry.flags = (i == 3U) ? 0U : (uint8_t)SMS_HISTORY_SENT;
+        REQUIRE(sms_history_append(&store, &entry) == 0);
+        slots[i] = store.last;
+    }
+
+    REQUIRE(sms_history_set_delivery(&store, slots[0], SMS_DELIVERY_CONFIRMED)
+            == 0);
+    // No answer first, then a late one, and not back again
+    REQUIRE(sms_history_set_delivery(&store, slots[1], SMS_DELIVERY_NO_ANSWER)
+            == 0);
+    const uint16_t last = slots[SMS_HISTORY_RECORDS_PER_SECTOR];
+    REQUIRE(sms_history_set_delivery(&store, last, SMS_DELIVERY_NO_ANSWER)
+            == 0);
+    REQUIRE(sms_history_set_delivery(&store, last, SMS_DELIVERY_CONFIRMED)
+            == 0);
+    REQUIRE(sms_history_set_delivery(&store, last, SMS_DELIVERY_NO_ANSWER)
+            == 0);
+    REQUIRE(sms_history_set_delivery(&store, SMS_HISTORY_CAPACITY,
+                                     SMS_DELIVERY_CONFIRMED)
+            == -EINVAL);
+    REQUIRE(sms_history_set_delivery(&store, 0U, SMS_DELIVERY_SENT) == -EINVAL);
+
+    struct sms_history_entry read[4];
+    size_t count = 0U;
+    REQUIRE(sms_history_read_from(&store, slots[0], false, read, 4U, &count)
+            == 0);
+    REQUIRE(count == 4U);
+    REQUIRE(read[0].delivery == SMS_DELIVERY_CONFIRMED);
+    REQUIRE(read[1].delivery == SMS_DELIVERY_NO_ANSWER);
+    REQUIRE(read[2].delivery == SMS_DELIVERY_SENT);
+    REQUIRE(read[3].delivery == SMS_DELIVERY_SENT);
+    REQUIRE(sms_history_read_recent(&store, read, 1U, &count) == 0);
+    REQUIRE(read[0].delivery == SMS_DELIVERY_CONFIRMED);
+}
+
 TEST_CASE("SMS history skips interrupted records without erasing valid data",
           "[sms]")
 {

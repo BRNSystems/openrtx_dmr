@@ -121,7 +121,7 @@
  */
 #define FLCO_MASK 0x3F
 #define FLCO_ALIAS_FIRST 4
-#define FLCO_ALIAS_LAST 7
+#define FLCO_GPS_INFO 8
 #define ALIAS_RING_LCS 4 ///< Received alias LCs queued for the protocol layer.
 #define ALIAS_LEAD_SUPERFRAMES 3 ///< Voice LC alone, then the alias between.
 
@@ -365,6 +365,7 @@ static uint32_t seenTick;     ///< getTick() of that, 0 if none yet.
 /* Flags written by the rtx thread, read by the driver thread */
 static volatile bool txEnabled;
 static volatile bool txActive;
+static volatile bool wakeOnly; ///< The transmission ends with the wake-up.
 static volatile enum dmrRadioState radioState;
 static volatile uint8_t wakeState;
 
@@ -392,6 +393,7 @@ static uint8_t chipColorCode; ///< Colour code the chip is set to.
 static uint8_t lastRxColorCode;
 static bool ccHold;           ///< Any colour code: keep the current one.
 static uint32_t ccIdleSince;
+static int heardSlot = -1;    ///< Timeslot of the call, with anySlot.
 static uint8_t previousLc[LC_LENGTH];
 static uint32_t receivedDst;  ///< From the link control of the call.
 static uint32_t receivedSrc;
@@ -638,10 +640,14 @@ static int txTimeslot()
 }
 
 /*
- * Timeslot filter: only the channel's timeslot, receiving or transmitting.
+ * Timeslot filter of the receiver: only the channel's timeslot, or with
+ * anySlot that of the call heard first, until it ends.
  */
 static bool timeslotOk()
 {
+    if (cfg.anySlot)
+        return (heardSlot < 0) || (timeCode == heardSlot);
+
     return timeCode == txTimeslot();
 }
 
@@ -822,6 +828,7 @@ static void endRx()
     initDigitalRx();
     clearReceivedIds();
     setCallActive(false);
+    heardSlot = -1;
     slotState = IDLE;
     tickCount = 0;
 }
@@ -846,9 +853,14 @@ static bool linkChanged(const struct dmrConfig *a, const struct dmrConfig *b)
 static void applyConfig(const bool force)
 {
     pthread_mutex_lock(&ringMutex);
-    bool link = force || linkChanged(&cfg, &newCfg);
+    // What the wider reception left behind ends with it
+    const bool narrower = (cfg.anySlot && !newCfg.anySlot)
+                       || (cfg.ccAny && !newCfg.ccAny
+                           && (chipColorCode != newCfg.colorCode));
+    bool link = force || narrower || linkChanged(&cfg, &newCfg);
     cfg = newCfg;
     cfgPending = false;
+    seenTick = 0; // Maybe of another channel
     pthread_mutex_unlock(&ringMutex);
 
     // The microphone gain is no link parameter: it applies at once
@@ -925,7 +937,7 @@ static void startTxSequence(const enum SlotState first)
 {
     prepareTx();
     writeCfg(0x40, 0xE3); // TX and RX enabled, active timing
-    if (dataTxPending == false)
+    if ((dataTxPending == false) && (wakeOnly == false))
         startEncoder();
     clearReceivedIds(); // The repeater's echo of our call is read afresh
     slotState = first;
@@ -941,7 +953,7 @@ static void handleAliasLc(const uint8_t *lc)
     uint8_t flco = lc[0] & FLCO_MASK;
 
     if ((lc[1] != DMR_FID_ETSI) || (flco < FLCO_ALIAS_FIRST)
-        || (flco > FLCO_ALIAS_LAST)
+        || (flco > FLCO_GPS_INFO)
         || (memcmp(lastAliasLc, lc, DMR_LC_ALIAS_BYTES) == 0))
         return;
 
@@ -1038,6 +1050,7 @@ static void handleVoiceBurst(const int sequence, const uint8_t syncClass)
     pushRxBurst(burst);
 
     ccHold = true; // Any colour code: keep it while a call plays
+    heardSlot = timeCode;
     STAT_INC(voicePushed);
     setCallActive(true);
 }
@@ -1251,7 +1264,7 @@ static void slotRx1()
         // Transmit once the repeater is stable and the other slot is active
         bool canTx = txEnabled && (wakeState == WAKE_NONE) && (tsDisagree == 0)
                   && (tsLockCount > TS_LOCKED);
-        if (canTx && (timeslotOk() == false))
+        if (canTx && (timeCode != txTimeslot()))
             transitionToTx();
         return;
     }
@@ -1394,6 +1407,8 @@ static void slotWake3()
     if (wakeToggles > WAKE_TOGGLES) {
         slotState = RX_1;
         wakeState = WAKE_NONE;
+        if (wakeOnly)
+            txEnabled = false;
     }
 }
 
@@ -1586,7 +1601,7 @@ static void txTick(const uint32_t now)
     if (txEnabled && (wakeState == WAKE_WAITING)
         && ((int32_t)(now - wakeDeadline) > 0)) {
         wakeTries++;
-        if (wakeTries > WAKEUP_ATTEMPTS)
+        if (wakeOnly || (wakeTries > WAKEUP_ATTEMPTS))
             wakeState = WAKE_FAILED;
         else
             startTxSequence(WAKE_1);
@@ -2081,6 +2096,7 @@ void dmr_startTx(void)
         return;
 
     wakeState = WAKE_NONE;
+    wakeOnly = false;
     txActive = true;
     txEnabled = true;
 }
@@ -2158,6 +2174,7 @@ int dmr_sendData(const struct dmrDataBursts *bursts)
     pthread_mutex_unlock(&ringMutex);
 
     wakeState = WAKE_NONE;
+    wakeOnly = false;
     txActive = true;
     txEnabled = true;
     return 0;
@@ -2178,6 +2195,19 @@ int dmr_sendCsbk(const uint8_t *csbk)
     pthread_mutex_unlock(&ringMutex);
 
     wakeState = WAKE_NONE;
+    wakeOnly = false;
+    txActive = true;
+    txEnabled = true;
+    return 0;
+}
+
+int dmr_wake(void)
+{
+    if (txActive || (cfg.repeater == false))
+        return -EBUSY;
+
+    wakeState = WAKE_NONE;
+    wakeOnly = true;
     txActive = true;
     txEnabled = true;
     return 0;

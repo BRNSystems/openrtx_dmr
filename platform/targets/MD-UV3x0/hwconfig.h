@@ -170,6 +170,7 @@ extern const struct Adc adc1;
 #define CONFIG_BEEP_VOLUME      /* platform_setBeepVolume()      */
 #define CONFIG_SCAN             /* Channel scan, core/scan.h      */
 #define CONFIG_DUAL_WATCH       /* A/B sides, core/dualwatch.h    */
+#define CONFIG_DMR_ROAM         /* Repeater roaming, core/dmr_roam.h */
 #define CONFIG_MASTER_TX_POWER
 #define CONFIG_FORCE_POWER_OFF
 #define CONFIG_FM_MIC_GAIN      /* FM microphone gain setting      */

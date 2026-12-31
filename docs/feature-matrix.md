@@ -342,19 +342,20 @@ than what is online. What was missing here, most useful first:
 | 5 | Talkaround and reverse on a key | done, MONI+0, same |
 | 6 | APRS beacons by time or by movement | open; transmits by itself, so off by default |
 | 7 | DTMF from the keypad during TX, stored sequences, decoder | open |
-| 8 | DMR roaming between repeaters | open, large |
-| 9 | Position inside DMR voice calls | open |
+| 8 | DMR roaming between repeaters | built: [spec](specs/dmr-roaming.md); not tried with real ones |
+| 9 | Position inside DMR voice calls | built: [spec](specs/dmr-extras.md); not tried on the air |
 | 10 | DMR tones: talk, refused, end of call | done, as 1 |
 | 11 | Low battery warnings, time left | warnings done, same; time left open |
 | 12 | Fixed position without GPS | built: [spec](specs/position.md); not in beacons |
 | 13 | SOS over APRS | open; transmits by itself, so off by default |
-| 14 | Even level of DMR voices | open |
-| 15 | Browsing YSF rooms | open |
+| 14 | Even level of DMR voices | built: [spec](specs/dmr-voice-level.md); not heard yet |
+| 15 | Browsing YSF rooms | not possible from the published document; DG-ID sent and filtered: [spec](specs/ysf-dgid.md) |
 | 16 | Locator, sunrise and sunset, day and night theme | locator and sun: [spec](specs/position.md); theme open |
 
-Built here but doing less than elsewhere: delivery status of DMR texts typed
-on the radio, DMR monitor on one key, Doppler and ISS presets for SSTV, span
-of the band scope.
+What did less than elsewhere is done: delivery status of texts, DMR and APRS
+([spec](specs/message-delivery.md)), DMR monitor on F1
+([spec](specs/dmr-calls.md)), ISS presets for SSTV with Doppler
+([spec](specs/satellites.md)), span presets of the band scope.
 
 Not wanted: remote monitor (opens another radio's microphone unnoticed).
 

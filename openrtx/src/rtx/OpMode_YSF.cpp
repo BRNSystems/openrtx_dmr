@@ -54,6 +54,15 @@ static void callsignText(char *dst, const callsign_t &src)
     dst[len] = '\0';
 }
 
+/*
+ * Whether calls with a DG-ID (squelch code) are received. The settings are
+ * read without the state mutex: single bytes.
+ */
+static bool dgIdWanted(const uint8_t id)
+{
+    return (state.settings.ysfDgIdRx == 0) || (state.settings.ysfDgIdRx == id);
+}
+
 OpMode_YSF::OpMode_YSF()
     : rxAudioPath(-1)
     , txAudioPath(-1)
@@ -217,7 +226,8 @@ void OpMode_YSF::rxState(rtxStatus_t *const status)
     if (chain->demodulator.update(invertRxPhase)) {
         const frame_t &frame = chain->demodulator.frame();
 
-        if (chain->decoder.decode(frame)) {
+        if (chain->decoder.decode(frame)
+            && dgIdWanted(chain->decoder.fich().dgId())) {
             switch (chain->decoder.fich().frameType()) {
                 case FrameType::HEADER:
                     endCall(status);
@@ -291,7 +301,8 @@ void OpMode_YSF::startTransmission(const rtxStatus_t *const status)
     // Memory for the encoder's thread; back at the end of txState()
     chain->demodulator.terminate();
 
-    chain->encoder.reset(status->source_address, DESTINATION, 0);
+    chain->encoder.reset(status->source_address, DESTINATION,
+                         state.settings.ysfDgIdTx);
 
     txAudioPath = audioPath_request(SOURCE_MIC, SINK_MCU, PRIO_TX);
     if (dmrCodec_startEncode(txAudioPath) != 0)
@@ -362,6 +373,7 @@ void OpMode_YSF::publishCall(rtxStatus_t *const status)
 #ifdef CONFIG_YSF
     callsignText(status->ysfRxSrc, chain->decoder.source());
     callsignText(status->ysfRxDst, chain->decoder.destination());
+    callsignText(status->ysfRxVia, chain->decoder.downlink());
     status->ysfRxDgId = chain->decoder.fich().dgId();
     status->ysfRxActive = 1;
 #else

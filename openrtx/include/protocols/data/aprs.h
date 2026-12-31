@@ -18,6 +18,8 @@ extern "C" {
 
 #define APRS_POSITION_MAX_LENGTH 160U
 #define APRS_MESSAGE_MAX_LENGTH 67U
+#define APRS_MESSAGE_NUMBER_MAX 999U ///< Largest number of an own message.
+#define APRS_MESSAGE_NUMBER_SIZE 4U  ///< Characters of `{NNN`.
 
 /**
  * Format a standard uncompressed APRS position information field.
@@ -43,6 +45,29 @@ bool aprs_encode_position_frame(const struct ax25_address *source,
 /** Format a directed APRS message information field. */
 bool aprs_format_message(const char *addressee, const char *text, char *output,
                          size_t capacity);
+
+/**
+ * Add a number to a formatted message, which asks its addressee to
+ * acknowledge it: `{NNN`, APRS Protocol Reference 1.0.1 chapter 14.
+ *
+ * @param information: the message, NUL terminated.
+ * @param capacity: its size, room for the number included.
+ * @param number: 1 to APRS_MESSAGE_NUMBER_MAX.
+ * @return true on success.
+ */
+bool aprs_add_message_number(char *information, const size_t capacity,
+                             const uint16_t number);
+
+/**
+ * Read the text of a message as the answer to a numbered one: `ackNNN` or
+ * `rejNNN`, a number and nothing after it.
+ *
+ * @param text: text of the message, NUL terminated.
+ * @param number: filled with the number.
+ * @param rejected: filled with true for `rej`.
+ * @return true if it is one.
+ */
+bool aprs_decode_ack(const char *text, uint32_t *number, bool *rejected);
 
 /** Encode a directed APRS message in an AX.25 UI frame. */
 bool aprs_encode_message_frame(const struct ax25_address *source,

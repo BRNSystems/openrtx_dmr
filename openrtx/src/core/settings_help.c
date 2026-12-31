@@ -51,6 +51,7 @@
 #define DMR "Settings > DMR > "
 #define M17 "Settings > M17 > "
 #define DX "Settings > DMR Extras > "
+#define YS "Settings > System Fusion > "
 #define RT "Settings > RTTY > "
 #define PG "Settings > POCSAG > "
 #define XF "Settings > Radio > File transfer > "
@@ -66,7 +67,7 @@
 #define KEY_ACTION_NAMES                                             \
     "Default|None|Scan|A/B|Dual watch|Scope|Recorder|TX power|Mode|" \
     "Bandwidth|Key lock|Macro menu|Voice|Call alert|Radio check|Emergency|" \
-    "Summary|Sql up|Sql down|Next step|APRS emergency"
+    "Summary|Sql up|Sql down|Next step|APRS emergency|DMR listen all"
 #define RC "Settings > Recorder > "
 
 /*
@@ -1338,6 +1339,46 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                   "How many letters the CW of More tools has: "
                                   "1 is the first two, each step adds one.",
                                   NULL),
+    [SETTING_MSG_REPEAT] =
+        H(SS "Repeat",
+          "How often a DMR or APRS message is sent again, each time after a "
+          "longer time, until the other radio answers that it has it. "
+          "For APRS the radio stays in that mode until then.",
+          "Off|2|3|5"),
+    [SETTING_DMR_ROAM] =
+        H(DX "Search repeater",
+          "When the DMR repeater of the channel is not heard for this long, "
+          "listen for the other repeaters of the zone with its contact, and "
+          "stay on the strongest one.",
+          "Off|10 s|30 s|1 min|2 min|5 min|10 min"),
+    [SETTING_DMR_ROAM_WAKE] =
+        H(DX "Open repeater",
+          "With Search repeater, transmit a short burst to each repeater "
+          "before the radio listens, so that it answers. It is sent once a "
+          "minute or less often, never on a busy channel. Off by default.",
+          OFF_ON),
+    [SETTING_DMR_POSITION_TX] = H(
+        DX "Send position",
+        "Send the own GPS position within DMR voice calls: radios that know "
+        "it show where this radio is. Everyone on the channel receives it. Off by "
+        "default.",
+        OFF_ON),
+    [SETTING_DMR_VOICE_LEVEL] =
+        H(DX "Voice level",
+          "Volume of the DMR calls received: as sent, set by the radio so "
+          "that every caller is as loud as the others, or always lower or "
+          "stronger by some dB.",
+          "As sent|Auto|-6 dB|+6 dB|+12 dB"),
+    [SETTING_YSF_DGID_TX] =
+        H(YS "TX group",
+          "Group number of the System Fusion calls sent, 0 to 99. Some "
+          "repeaters select what they connect to by it; 0 is the default.",
+          NULL),
+    [SETTING_YSF_DGID_RX] =
+        H(YS "RX group",
+          "Receive only the System Fusion calls with this group number. With "
+          "0 all of them are heard.",
+          NULL),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {

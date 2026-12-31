@@ -31,7 +31,9 @@ extern "C" {
 #define DMR_DATA_BLOCK_BYTES 12 ///< Payload of a data burst, before FEC.
 #define DMR_DATA_BLOCK_MAX 24   ///< ... of the largest one, rate 1.
 #define DMR_LC_ALIAS_BYTES 9    ///< An embedded link control: FLCO to data.
-#define DMR_LC_ALIAS_MAX 4      ///< Embedded LCs of one talker alias.
+#define DMR_LC_ALIAS_MAX \
+    5                           ///< Embedded LCs of one talker alias, and
+                                ///  of the position.
 
 /**
  * Data types of the data bursts carried by this interface, ETSI TS 102 361-1
@@ -120,7 +122,7 @@ struct dmrConfig {
     uint8_t tgFilter  : 2,               ///< Call filter, enum dmrTgFilter.
         ccAny         : 1,               ///< Receive on any colour code.
         micGain       : 4,               ///< Mic gain, 3 dB steps, 0: -12 dB.
-        _unused       : 1;
+        anySlot       : 1;               ///< Receive in either timeslot.
 };
 
 /**
@@ -248,6 +250,16 @@ int dmr_popRxData(struct dmrDataBlock *block);
  * @return 0 on success, -EBUSY if a transmission is in progress.
  */
 int dmr_sendCsbk(const uint8_t *csbk);
+
+/**
+ * Send one wake-up burst to the repeater of the channel, and nothing after
+ * it. dmr_txActive() is true until the repeater was heard; without an answer
+ * dmr_txFailed() becomes true and dmr_stopTx() ends the attempt.
+ *
+ * @return 0 on success, -EBUSY if a transmission is in progress or the
+ * channel is no repeater.
+ */
+int dmr_wake(void);
 
 /**
  * Set the talker alias carried in the embedded signalling of the next voice

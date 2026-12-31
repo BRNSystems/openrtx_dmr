@@ -69,6 +69,10 @@ right.
 | [radiosonde.md](radiosonde.md) | Weather balloons, RS41, receive | later |
 | [weather-alerts.md](weather-alerts.md) | Weather alerts of the US (SAME), received in FM | later |
 
+| [ysf-dgid.md](ysf-dgid.md) | System Fusion: DG-ID, station a call comes through | later |
+| [dmr-voice-level.md](dmr-voice-level.md) | gain of received DMR voices | later |
+| [dmr-roaming.md](dmr-roaming.md) | from one DMR repeater to the next | later |
+| [message-delivery.md](message-delivery.md) | confirmed texts and their repeats, DMR and APRS | later |
 | [aprs-auto.md](aprs-auto.md) | APRS beacons, acknowledgements, SOS | later |
 | [kiss-tnc.md](kiss-tnc.md) | KISS for APRS programs | later |
 | [sstv-rx.md](sstv-rx.md) | SSTV reception | M10 |

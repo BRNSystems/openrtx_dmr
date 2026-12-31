@@ -404,6 +404,9 @@ const char *settings_items[] =
 #ifdef CONFIG_M17
     "M17",
 #endif
+#ifdef CONFIG_YSF
+    "System Fusion",
+#endif
 #ifdef CONFIG_RTTY
     "RTTY",
 #endif
@@ -1708,6 +1711,8 @@ static void _ui_fsm_confirmVFOInput(bool *sync_rtx)
         {
             state.channel.rx_frequency = ui_state.new_rx_frequency;
             state.channel.tx_frequency = ui_state.new_tx_frequency;
+            // Set in the VFO by the preset of a frequency only
+            state.channel.rx_only = false;
             *sync_rtx = true;
             // force init to clear any prompts in progress.
             // defer play because play is called at the end of the function
@@ -1777,6 +1782,8 @@ static void _ui_fsm_insertVFONumber(kbd_msg_t msg, bool *sync_rtx)
             {
                 state.channel.rx_frequency = ui_state.new_rx_frequency;
                 state.channel.tx_frequency = ui_state.new_tx_frequency;
+                // Set in the VFO by the preset of a frequency only
+                state.channel.rx_only = false;
                 *sync_rtx = true;
                 // play is called at end.
                 vp_announceFrequencies(state.channel.rx_frequency,
@@ -2651,6 +2658,21 @@ static void _ui_dmrSignalRequest(const uint8_t action, bool *sync_rtx)
 }
 #endif
 
+#ifdef CONFIG_DMR
+/*
+ * Receive every DMR call of the frequency: any talkgroup, colour code and
+ * timeslot.
+ */
+static void _ui_dmrMonitor(const bool on, bool *sync_rtx)
+{
+    if (state.dmrMonitor == on)
+        return;
+
+    state.dmrMonitor = on;
+    *sync_rtx = true;
+}
+#endif
+
 #ifdef CONFIG_RSSI_CAL
 /*
  * Take the next tuning step, shown and announced as the squelch is.
@@ -2763,6 +2785,11 @@ static void _ui_runKeyAction(const uint8_t action, bool *sync_rtx)
         case KEY_ACTION_DMR_EMERGENCY:
             _ui_dmrSignalRequest(action, sync_rtx);
             break;
+        case KEY_ACTION_DMR_MONITOR:
+            _ui_dmrMonitor(!state.dmrMonitor
+                               && rtx_isDmrMode(state.channel.mode),
+                           sync_rtx);
+            break;
 #endif
         default:
             break;
@@ -2826,11 +2853,21 @@ static bool _ui_dtmfKey(const kbd_msg_t msg)
 static bool _ui_keyAssigned(kbd_msg_t msg, bool *sync_rtx)
 {
     static bool shortPending;
+#ifdef CONFIG_DMR
+    static bool monitorHeld;
+#endif
     const uint8_t shortAction = settings_keyAction(&state.settings, false);
     const uint8_t longAction = settings_keyAction(&state.settings, true);
     const bool pending = shortPending;
 
     shortPending = false;
+#ifdef CONFIG_DMR
+    // Switched on by a long press, for as long as the key is held
+    if (monitorHeld && ((msg.keys & KEY_F1) == 0)) {
+        monitorHeld = false;
+        _ui_dmrMonitor(false, sync_rtx);
+    }
+#endif
     if (msg.keys == 0) {
         if (pending == false)
             return false;
@@ -2855,6 +2892,10 @@ static bool _ui_keyAssigned(kbd_msg_t msg, bool *sync_rtx)
             return false;
         if ((ui_state.input_locked == false) || (longAction == KEY_ACTION_LOCK))
             _ui_runKeyAction(longAction, sync_rtx);
+#ifdef CONFIG_DMR
+        monitorHeld = (longAction == KEY_ACTION_DMR_MONITOR)
+                   && state.dmrMonitor;
+#endif
         return true;
     }
 
@@ -2953,6 +2994,9 @@ static const struct menuRow menuRows[] = {
     { MENU_SETTINGS, SETTINGS_FM, S_FM },
 #ifdef CONFIG_SELCALL
     { MENU_SETTINGS, SETTINGS_SELCALL, S_SELCALL },
+#endif
+#ifdef CONFIG_YSF
+    { MENU_SETTINGS, SETTINGS_YSF, S_YSF },
 #endif
 #ifdef CONFIG_DMR
     { MENU_SETTINGS, SETTINGS_DMR, S_DMR },
@@ -3195,7 +3239,7 @@ void _ui_textInputDel(char *buf)
     ui_state.input_set = 0;
 }
 
-#if defined(CONFIG_SELCALL) || defined(CONFIG_PIN_LOCK)
+#if defined(CONFIG_SELCALL) || defined(CONFIG_PIN_LOCK) || defined(CONFIG_YSF)
 /*
  * A settings list of numbers and digit strings: numbers step as on any
  * settings list, strings are typed on the keypad and kept when they have
@@ -4067,6 +4111,7 @@ static void _ui_sms_recordSent(const ui_state_t *ui_state)
         sent.destination = (uint32_t)strtoul(ui_state->new_sms_target, NULL,
                                              10);
 
+    _ui_msgFollow(&sent);
     _ui_sms_queue(&sent);
 }
 
@@ -4803,6 +4848,11 @@ static void _ui_updateTxInhibit(bool *sync_rtx)
         || (ui_state.input_locked && state.settings.lockPtt))
         inhibit = true;
 #endif
+#ifdef CONFIG_DMR_ROAM
+    // PTT first goes back to the channel in use
+    if (ui_roaming())
+        inhibit = true;
+#endif
 
     if (state.uiTxDisable != inhibit) {
         state.uiTxDisable = inhibit;
@@ -4842,6 +4892,9 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #ifdef CONFIG_DUAL_WATCH
     // Dual watch too, and it goes home off the main screens
     ui_dualUpdate(ui_state.edit_mode, sync_rtx);
+#endif
+#ifdef CONFIG_DMR_ROAM
+    ui_roamUpdate(sync_rtx);
 #endif
 
     // Check for events
@@ -4962,6 +5015,9 @@ static void _ui_updateFSMStep(bool *sync_rtx)
         // unless is the MONI key for the MACRO functions
         if (_ui_exitStandby(now) && !(msg.keys & KEY_MONI))
             return;
+#ifdef CONFIG_DMR_ROAM
+        ui_roamCancel(sync_rtx);
+#endif
 #ifdef CONFIG_SSTV_RX
         // The first key press closes a received SSTV picture
         if (ui_state.sstv_picture && (msg.keys != 0))
@@ -5482,6 +5538,8 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                     else if (item == SMS_MENU_PTT_TEXT)
                         state.settings.pttText =
                             (state.settings.pttText + 1U) % PTT_TEXT_MODES;
+                    else if (item == SMS_MENU_REPEAT)
+                        _ui_settingsListChange(SETTING_MSG_REPEAT, true);
 #ifdef CONFIG_SSTV
                     else if (item == SMS_MENU_SSTV_PAGE) {
                         ui_state.msg_page = MSG_PAGE_SSTV;
@@ -6021,6 +6079,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         case S_FM:
                             state.ui_screen = SETTINGS_FM;
                             break;
+#ifdef CONFIG_YSF
+                        case S_YSF:
+                            state.ui_screen = SETTINGS_YSF;
+                            break;
+#endif
 #ifdef CONFIG_SELCALL
                         case S_SELCALL:
                             state.ui_screen = SETTINGS_SELCALL;
@@ -7661,6 +7724,12 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 }
                 break;
 #endif
+#ifdef CONFIG_YSF
+            case SETTINGS_YSF:
+                _ui_digitsListKey(msg, sync_rtx, ui_ysfSettings,
+                                  ui_ysfSettingsNum, 0);
+                break;
+#endif
 #ifdef CONFIG_SELCALL
             case SETTINGS_SELCALL:
                 _ui_digitsListKey(msg, sync_rtx, ui_selcallSettings,
@@ -8150,6 +8219,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
             _ui_sms_queue(&received);
             lastSmsGeneration = status.smsRxGeneration;
         }
+        _ui_msgDelivery(&status);
         const bool mainScreen = (state.ui_screen == MAIN_VFO) ||
                                 (state.ui_screen == MAIN_MEM);
         // Off the main screens the mode in use comes back on leaving them
@@ -8319,10 +8389,12 @@ void ui_flushSmsHistory(void)
     for (size_t i = 0; i < SMS_PENDING; i++) {
         if (pendingSms[i] == NULL)
             continue;
-        sms_history_default_append(pendingSms[i]);
+        if (sms_history_default_append(pendingSms[i]) == 0)
+            _ui_msgStored(pendingSms[i]);
         free(pendingSms[i]);
         pendingSms[i] = NULL;
     }
+    _ui_msgDeliveryStore(&ui_state);
 }
 #endif
 
@@ -8550,6 +8622,12 @@ bool ui_updateGUI()
         case SETTINGS_DMR_EXTRAS:
             _ui_drawSettingsList(&ui_state, "DMR Extras", ui_dmrExtrasSettings,
                                  ui_dmrExtrasSettingsNum);
+            break;
+#endif
+#ifdef CONFIG_YSF
+        case SETTINGS_YSF:
+            _ui_drawSettingsList(&ui_state, "System Fusion", ui_ysfSettings,
+                                 ui_ysfSettingsNum);
             break;
 #endif
 #ifdef CONFIG_SELCALL

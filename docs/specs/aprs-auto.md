@@ -41,8 +41,8 @@ off after power-on.
   text. On a busy channel it waits 10 s at most, then it is sent anyway. It can
   be started in the APRS mode only; the screen shows "SOS beacon on".
 
-Not done: speed dependent and corner beacons, telling when an own message was
-acknowledged (own messages carry no number).
+Not done: speed dependent and corner beacons. Own messages and their
+acknowledgements: [message-delivery.md](message-delivery.md).
 
 Sources: APRS Protocol Reference 1.0.1, chapters 6, 8, 14 and 16 and appendix 2
 (https://hamwaves.com/prs/doc/2000.aprs.1.01.pdf);

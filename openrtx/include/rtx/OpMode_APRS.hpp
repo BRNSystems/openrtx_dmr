@@ -16,6 +16,7 @@
 #include "core/audio_stream.h"
 #include "core/aprs_auto.h"
 #include "core/aprs_digi.h"
+#include "core/msg_delivery.h"
 #include "protocols/data/ax25.h"
 
 #include <cstddef>
@@ -52,6 +53,29 @@ private:
      */
     void sendAutomatic(rtxStatus_t *const status);
 #endif
+    /**
+     * Give the next message its number.
+     */
+    void nextNumber();
+
+    /**
+     * Send the message again when it is due, or give it up.
+     */
+    void followMessage(rtxStatus_t *const status);
+
+    /**
+     * Take the acknowledgement of our message.
+     *
+     * @return true for any acknowledgement: it is no message to show.
+     */
+    bool receiveAck(rtxStatus_t *const status,
+                    const struct ax25_address *source, const char *text);
+
+    /**
+     * Publish what became of the message, and let the UI go back to the
+     * mode it was written in.
+     */
+    void deliveryDone(rtxStatus_t *const status, const uint8_t result);
     void updateTx(rtxStatus_t *const status);
     void stopTx();
     void finishTx(rtxStatus_t *const status);
@@ -88,8 +112,12 @@ private:
     uint8_t flushBlocks;
     bool txRunning;
     bool messengerTx;
-    bool gameTx;  ///< Sending a packet of a game
-    bool replyTx; ///< Sending an acknowledgement
+    bool gameTx;            ///< Sending a packet of a game
+    bool replyTx;           ///< Sending an acknowledgement
+    bool repeatTx;          ///< Sending the message again
+    bool messageHeld;       ///< The UI waits for the message's end
+    uint16_t messageNumber; ///< Of the last message, 0 before the first
+    struct msgDelivery delivery = {}; ///< Of the last message
     bool encoderFinished;
     bool waitPttRelease;
 #ifdef CONFIG_APRS_AUTO

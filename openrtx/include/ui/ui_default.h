@@ -109,6 +109,9 @@ enum uiScreen
 #endif
     SETTINGS_M17,
     SETTINGS_FM,
+#ifdef CONFIG_YSF
+    SETTINGS_YSF,
+#endif
 #ifdef CONFIG_SELCALL
     SETTINGS_SELCALL,
 #endif
@@ -213,6 +216,7 @@ enum smsMenuItem
     SMS_MENU_DMR_POSITION,
 #endif
     SMS_MENU_PTT_TEXT,
+    SMS_MENU_REPEAT,
 #ifdef CONFIG_SSTV
     SMS_MENU_SSTV_PAGE, ///< Opens the SSTV page.
 #endif
@@ -312,6 +316,9 @@ enum settingsItems
 #endif
 #ifdef CONFIG_M17
     S_M17,
+#endif
+#ifdef CONFIG_YSF
+    S_YSF,
 #endif
 #ifdef CONFIG_RTTY
     S_RTTY,
@@ -1827,6 +1834,12 @@ extern const uint16_t ui_dmrExtrasSettings[];
 extern const uint8_t ui_dmrExtrasSettingsNum;
 
 /**
+ * Settings > System Fusion, ui_ysf.c, drawn by ui_settings_list.c.
+ */
+extern const uint16_t ui_ysfSettings[];
+extern const uint8_t ui_ysfSettingsNum;
+
+/**
  * Settings > Selcall, ui_selcall.c, drawn by ui_settings_list.c.
  */
 extern const uint16_t ui_selcallSettings[];
@@ -2290,6 +2303,60 @@ const char *_ui_msgAddressLabel(uint8_t transport);
  */
 const char *_ui_msgPeerName(ui_state_t *ui_state,
                             const struct sms_history_entry *entry, char *buf);
+
+/**
+ * Print where the talker of a DMR call is: distance and direction, or the
+ * locator when the own position is not known.
+ *
+ * @param buf: output buffer.
+ * @param size: its bytes.
+ * @param latitude: of the talker, millionths of a degree.
+ * @param longitude: of the talker, millionths of a degree.
+ */
+void _ui_dmrPlace(char *buf, const size_t size, const int32_t latitude,
+                  const int32_t longitude);
+
+/**
+ * Advance the roaming between DMR repeaters on the MEM screen
+ * (docs/specs/dmr-roaming.md); call it on every pass of the UI thread.
+ *
+ * @param sync_rtx: set when the rtx needs the new channel.
+ */
+void ui_roamUpdate(bool *sync_rtx);
+
+/**
+ * End a round over the repeaters on the channel it began on.
+ *
+ * @param sync_rtx: set when the rtx needs the new channel.
+ */
+void ui_roamCancel(bool *sync_rtx);
+
+/** @return true during a round, when PTT must not transmit. */
+bool ui_roaming(void);
+
+/**
+ * Follow the message about to be sent, if its mode has acknowledgements:
+ * tags it and the request to send it.
+ */
+void _ui_msgFollow(struct sms_history_entry *sent);
+
+/** Note where an entry was just stored: outside the state mutex. */
+void _ui_msgStored(const struct sms_history_entry *entry);
+
+/** Take what became of the message followed from the rtx status. */
+void _ui_msgDelivery(const rtxStatus_t *status);
+
+/**
+ * Store what became of it, and show it in the inbox: outside the state
+ * mutex, as it writes to the flash.
+ */
+void _ui_msgDeliveryStore(ui_state_t *ui_state);
+
+/** Mark of a message in the inbox: received, sent, confirmed, no answer. */
+const char *_ui_msgMark(const struct sms_history_entry *entry);
+
+/** What became of a message sent, or "" when nothing is known. */
+const char *_ui_msgDeliveryName(const struct sms_history_entry *entry);
 
 /** Local date and time of a message, empty when unknown. */
 void _ui_msgTime(const struct sms_history_entry *entry, char *buf,

@@ -52,6 +52,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/position.c',
                'openrtx/src/core/aprs_digi.c',
                'openrtx/src/core/aprs_auto.c',
+               'openrtx/src/core/msg_delivery.c',
                'openrtx/src/core/dsp.cpp',
                'openrtx/src/core/cps.c',
                'openrtx/src/core/crc.c',
@@ -75,6 +76,8 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/foxhunt.c',
                'openrtx/src/core/fs_path.c',
                'openrtx/src/core/scan.c',
+               'openrtx/src/core/dmr_roam.c',
+               'openrtx/src/core/voice_level.c',
                'openrtx/src/core/scan_skip.c',
                'openrtx/src/core/dualwatch.c',
                'openrtx/src/core/mesh.c',
@@ -214,10 +217,13 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_scope_settings.c',
                   'openrtx/src/ui/default/ui_recorder.c',
                   'openrtx/src/ui/default/ui_messenger.c',
+                  'openrtx/src/ui/default/ui_msg_delivery.c',
                   'openrtx/src/ui/default/ui_settings_list.c',
                   'openrtx/src/ui/default/ui_help.c',
                   'openrtx/src/ui/default/ui_scan.c',
                   'openrtx/src/ui/default/ui_dual.c',
+                  'openrtx/src/ui/default/ui_roam.c',
+                  'openrtx/src/ui/default/ui_ysf.c',
                   'openrtx/src/ui/default/ui_strings.c']
 
 ui_src_module17 = ['openrtx/src/ui/module17/ui.c',
@@ -754,6 +760,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/protocols/data/dmr_sms.c',
                'openrtx/src/protocols/data/dmr_lrrp.c',
                'openrtx/src/protocols/data/dmr_alias.c',
+               'openrtx/src/protocols/data/dmr_gps_info.c',
                'openrtx/src/protocols/data/dmr_signal.c',
                'openrtx/src/core/hostlink.c',
                'openrtx/src/core/hostlink_nvm.c',
@@ -1929,6 +1936,18 @@ aprs_digi_test = executable('aprs_digi_test',
                             sources : unit_test_src + ['tests/unit/aprs_digi.cpp'],
                             kwargs  : unit_test_opts)
 
+voice_level_test = executable('voice_level_test',
+                              sources : unit_test_src + ['tests/unit/voice_level.cpp'],
+                              kwargs  : unit_test_opts)
+
+dmr_roam_test = executable('dmr_roam_test',
+                           sources : unit_test_src + ['tests/unit/dmr_roam.cpp'],
+                           kwargs  : unit_test_opts)
+
+msg_delivery_test = executable('msg_delivery_test',
+                               sources : unit_test_src + ['tests/unit/msg_delivery.cpp'],
+                               kwargs  : unit_test_opts)
+
 aprs_auto_test = executable('aprs_auto_test',
                             sources : unit_test_src + ['tests/unit/aprs_auto.cpp'],
                             kwargs  : unit_test_opts)
@@ -2426,8 +2445,11 @@ dmr_opmode_test = executable('dmr_opmode_test',
                                         'openrtx/src/protocols/data/dmr_udp.c',
                                         'openrtx/src/protocols/data/dmr_lrrp.c',
                                         'openrtx/src/protocols/data/dmr_alias.c',
+                                        'openrtx/src/protocols/data/dmr_gps_info.c',
+                                        'openrtx/src/core/gps.c',
                                         'openrtx/src/protocols/data/dmr_signal.c',
                                         'openrtx/src/core/dmr_call.c',
+                                        'openrtx/src/core/msg_delivery.c',
                                         'openrtx/src/core/rssi.c',
                                         'openrtx/src/core/inet.c',
                                        'openrtx/src/core/crc.c',
@@ -2464,6 +2486,11 @@ dmr_lrrp_test = executable('dmr_lrrp_test',
                                                       'openrtx/src/protocols/data/dmr_lrrp.c',
                                                       'tests/unit/dmr_lrrp.cpp'],
                            kwargs  : unit_test_opts)
+
+dmr_gps_info_test = executable('dmr_gps_info_test',
+                               sources : unit_test_src + ['openrtx/src/protocols/data/dmr_gps_info.c',
+                                                          'tests/unit/dmr_gps_info.cpp'],
+                               kwargs  : unit_test_opts)
 
 dmr_alias_test = executable('dmr_alias_test',
                             sources : unit_test_src + ['openrtx/src/protocols/data/dmr_alias.c',
@@ -2678,6 +2705,9 @@ test('Radiosonde RS41 Test', rs41_test)
 test('Radiosonde list Test', sonde_rx_test)
 test('Weather alerts Test', same_test)
 test('APRS automatic frames Test', aprs_auto_test)
+test('DMR voice level',      voice_level_test)
+test('DMR roaming',          dmr_roam_test)
+test('Message delivery',     msg_delivery_test)
 test('AX.25 AFSK modulator Test', ax25_modulator_test)
 test('CW keyer Test', cw_test)
 test('Hellschreiber and DTMF Test', hell_dtmf_test)
@@ -2724,6 +2754,7 @@ test('YSF Frame Test',       ysf_frame_test)
 test('YSF Modem Test',       ysf_modem_test)
 test('DMR LRRP Test',        dmr_lrrp_test)
 test('DMR Alias Test',       dmr_alias_test)
+test('DMR position in voice', dmr_gps_info_test)
 test('DMR Signal Test',      dmr_signal_test)
 test('Host Link Frame Test', hostlink_frame_test)
 test('Host Link NVM Test', hostlink_nvm_test)

@@ -184,3 +184,59 @@ TEST_CASE("YSF frames survive bit errors", "[ysf]")
         byte = rng() & 0xFF;
     REQUIRE_FALSE(decoder.decode(frame));
 }
+
+/*
+ * Put a coded field of another frame into the second half of the payload
+ * blocks, where a header has its CSD2.
+ */
+static void setCsd2(frame_t &frame, const frame_t &from)
+{
+    for (size_t i = 0; i < BLOCKS; i++)
+        for (size_t j = 0; j < 9; j++)
+            frame[PAYLOAD_OFFSET + (i * BLOCK_BYTES) + 9 + j] =
+                from[PAYLOAD_OFFSET + (i * BLOCK_BYTES) + j];
+}
+
+TEST_CASE("YSF station a call comes through", "[ysf]")
+{
+    FrameEncoder encoder;
+    FrameDecoder decoder;
+    frame_t frame;
+    frame_t other;
+    std::array<ambe_t, BLOCKS> voice;
+    voice.fill(DMR_SILENCE);
+
+    SECTION("header")
+    {
+        // CSD2 is coded as CSD1: two callsigns, DownLink and UpLink
+        encoder.reset("UPLINK", "OK0DN", 0);
+        encoder.encodeHeader(other);
+        encoder.reset("OK1ABC", "ALL", 42);
+        encoder.encodeHeader(frame);
+        REQUIRE(decoder.decode(frame));
+        REQUIRE(callsign(decoder.downlink()) == "          ");
+        setCsd2(frame, other);
+        REQUIRE(decoder.decode(frame));
+        REQUIRE(callsign(decoder.downlink()) == "OK0DN     ");
+        REQUIRE(callsign(decoder.source()) == "OK1ABC    ");
+        REQUIRE(callsign(decoder.destination()) == "ALL       ");
+        REQUIRE(decoder.fich().dgId() == 42);
+    }
+
+    SECTION("voice, frame number 2")
+    {
+        // The field of frame number 0, moved to number 2
+        encoder.reset("OK1ABC", "OK0DN", 0);
+        encoder.encodeVoice(other, voice);
+        encoder.encodeVoice(frame, voice);
+        encoder.encodeVoice(frame, voice);
+        for (size_t i = 0; i < BLOCKS; i++)
+            for (size_t j = 0; j < 5; j++)
+                frame[PAYLOAD_OFFSET + (i * BLOCK_BYTES) + j] =
+                    other[PAYLOAD_OFFSET + (i * BLOCK_BYTES) + j];
+        REQUIRE(decoder.decode(frame));
+        REQUIRE(decoder.fich().frameNumber() == 2);
+        REQUIRE(callsign(decoder.downlink()) == "OK0DN     ");
+        REQUIRE(callsign(decoder.destination()) == "          ");
+    }
+}

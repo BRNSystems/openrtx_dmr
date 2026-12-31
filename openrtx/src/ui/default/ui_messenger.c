@@ -1229,7 +1229,7 @@ static const uint8_t pageSstv[] = {
 };
 
 static const uint8_t pageOptions[] = {
-    SMS_MENU_PTT_TEXT,
+    SMS_MENU_PTT_TEXT,     SMS_MENU_REPEAT,
 #ifdef CONFIG_M17
     SMS_MENU_MESH_RELAY,
     SMS_MENU_MESH_ACK,

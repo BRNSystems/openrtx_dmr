@@ -117,6 +117,12 @@ The first of these that applies:
 **Any CC** ignores the colour code. **DMR Extras > CC finder** shows the colour
 code heard, for setting up a channel.
 
+To hear everything for a moment, give F1 the action
+[DMR listen all](screens-and-keys.md#f1).
+
+**DMR Extras > Voice level** makes loud and soft talkers alike (Auto), or adds
+or takes a fixed amount. As delivered voices sound as they were sent.
+
 ### Before and during a call
 
 - **When busy**: refuse the PTT during a call, or on any DMR signal.
@@ -132,7 +138,21 @@ emergency are started by F1 after you assign the key. They were written from
 descriptions of the standard and never tried with another radio. **Do not rely
 on the emergency call.**
 
+When the other radio sends its position within a call, the screen shows how far
+and in which direction it is, or its locator while your own position is not
+known. **Send position** sends yours with every call, off at first: everyone on
+the channel receives it.
+
 There is no encryption. The AES page in the specs is a study only.
+
+### From repeater to repeater
+
+**DMR Extras > Search repeater**, off at first: when the repeater of the channel
+is not heard for the time set, the radio listens on the other repeaters of the
+zone that have the same contact, and changes to the strongest one. Put the
+repeaters of one talkgroup in one zone for it. A repeater nobody uses is silent;
+**Open repeater** sends a short burst to make each one answer. That transmits by
+itself, so it is off at first.
 
 ### DMR data
 
@@ -173,7 +193,12 @@ Only on modified radios. The mode is called YSF on the radio.
 
 - Voice in DN mode (V/D mode 2) is sent and received. Calls go to `ALL`.
 - The callsign is the one of M17.
-- There are no Wires-X functions and no texts.
+- During a call the screen shows the caller, the destination or room, the
+  repeater or internet station it comes through, and the group number (DG-ID).
+- **Settings > System Fusion > TX group** is the DG-ID sent, **RX group** the
+  only one heard; 0 hears all.
+- There are no Wires-X functions, no texts and no positions: Yaesu has not
+  published how they are sent.
 - The recorder does not record this mode.
 
 ## Not there

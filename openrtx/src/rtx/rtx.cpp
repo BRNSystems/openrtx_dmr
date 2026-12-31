@@ -428,6 +428,8 @@ void rtx_task()
             uint8_t tmp = rtxStatus.opStatus;
             const uint8_t pendingSmsRequest = rtxStatus.smsTxRequest;
             const uint32_t smsTxGeneration = rtxStatus.smsTxGeneration;
+            const uint8_t smsDeliveryTag = rtxStatus.smsDeliveryTag;
+            const uint8_t smsDelivery = rtxStatus.smsDelivery;
             const uint32_t smsGeneration = rtxStatus.smsRxGeneration;
             const uint32_t smsSource = rtxStatus.smsRxSource;
             const uint32_t smsDestination = rtxStatus.smsRxDestination;
@@ -456,6 +458,8 @@ void rtx_task()
             rtxStatus.opStatus = tmp;
             rtxStatus.smsTxRequest = pendingSmsRequest;
             rtxStatus.smsTxGeneration = smsTxGeneration;
+            rtxStatus.smsDeliveryTag = smsDeliveryTag;
+            rtxStatus.smsDelivery = smsDelivery;
             rtxStatus.smsRxGeneration = smsGeneration;
             rtxStatus.smsRxSource = smsSource;
             rtxStatus.smsRxDestination = smsDestination;

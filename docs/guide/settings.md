@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 271 settings in use.
+There are 278 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -52,6 +52,7 @@ There are 271 settings in use.
 - [Settings > Radio > File transfer](#settings--radio--file-transfer)
 - [Tools > Scripts > Settings](#tools--scripts--settings)
 - [Tools > More tools > Settings](#tools--more-tools--settings)
+- [Settings > System Fusion](#settings--system-fusion)
 - [Set elsewhere](#set-elsewhere)
 - [Unused](#unused)
 
@@ -87,7 +88,7 @@ There are 271 settings in use.
 | Voice | `vp_level` | ui | 0 = None<br>1 = Beep<br>2 = Low<br>3 = Medium<br>4 = High | 0 = None | Voice prompts. |
 | Phonetic | `vp_phonetic` | ui | 0 = Off<br>1 = On | 0 = Off | Spell letters phonetically (Alfa, Bravo). |
 | Battery beep | `battery_warn` | ui | 0 = Off<br>1 = On | 0 = Off | Two low beeps when the battery reaches 20, 10 and 5 %. |
-| F1 short | `key_f1` | ui | 0 = Default<br>1 = None<br>2 = Scan<br>3 = A/B<br>4 = Dual watch<br>5 = Scope<br>6 = Recorder<br>7 = TX power<br>8 = Mode<br>9 = Bandwidth<br>10 = Key lock<br>11 = Macro menu<br>12 = Voice<br>13 = Call alert<br>14 = Radio check<br>15 = Emergency<br>16 = Summary<br>17 = Sql up<br>18 = Sql down<br>19 = Next step<br>20 = APRS emergency | 0 = Default | What a short press of the side button F1 does on the main screens. Default opens Messages, or replays the last voice prompt when voice is on. When F1 long is not Default, the short action runs on release. |
+| F1 short | `key_f1` | ui | 0 = Default<br>1 = None<br>2 = Scan<br>3 = A/B<br>4 = Dual watch<br>5 = Scope<br>6 = Recorder<br>7 = TX power<br>8 = Mode<br>9 = Bandwidth<br>10 = Key lock<br>11 = Macro menu<br>12 = Voice<br>13 = Call alert<br>14 = Radio check<br>15 = Emergency<br>16 = Summary<br>17 = Sql up<br>18 = Sql down<br>19 = Next step<br>20 = APRS emergency<br>21 = DMR listen all | 0 = Default | What a short press of the side button F1 does on the main screens. Default opens Messages, or replays the last voice prompt when voice is on. When F1 long is not Default, the short action runs on release. |
 | Volume lock | `volume_lock` | radio | 0 to 255 | 0 | On keeps the volume the knob had then; turning the knob changes nothing until it is Off again. volume_lock is the level, 1-255, 0 for the knob. |
 | F1 long | `key_f1_long` | ui | as `key_f1` | 0 = Default | What a long press of the side button F1 does on the main screens. Default opens Messages; Summary speaks what is set on the channel. |
 
@@ -321,6 +322,7 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Mesh hops | `mesh_ttl` | radio | 1 to 7 | 3 | How many relays may forward the mesh messages this radio sends, 1 to 7. |
 | Text PTT | `ptt_text` | radio | 0 = Compose<br>1 = Send last | 0 = Compose | PTT in RTTY, POCSAG and CW. Compose: opens a new message for the mode. Send last: sends again the last message sent in the mode, or opens a new one if there is none. |
 | SSTV TX | `sstv_tx_mode` | sstv | 0 = Martin M1<br>1 = Robot 36<br>2 = Robot 72 | 0 = Martin M1 | Mode SSTV pictures are sent in: Martin M1 (114 s, 320x256), Robot 36 (36 s) or Robot 72 (72 s, both 320x240). |
+| Repeat | `msg_repeat` | radio | 0 = Off<br>1 = 2<br>2 = 3<br>3 = 5 | 0 = Off | How often a DMR or APRS message is sent again, each time after a longer time, until the other radio answers that it has it. For APRS the radio stays in that mode until then. |
 
 ## Settings > Scope & Fox
 
@@ -388,6 +390,10 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | UDP compress | `dmr_udp_compress` | dmr | 0 = Off<br>1 = Auto<br>2 = All | 0 = Off | Shorter headers for the UDP packets a PC sends to other radios, one or two bursts less each. Auto leaves the ports of text and location services alone. In M17 the contents get shorter too. The other radio has to know them. Off by default. |
 | Emergency | `dmr_emergency` | dmr | 0 = Off<br>1 = Alarm<br>2 = Alarm+calls | 0 = Off | What the Emergency key action (Settings > Accessibility > F1) sends: the alarm, or also the emergency bit in the calls until it is pressed again. Off by default. |
 | CC finder | `dmr_cc_finder` | dmr | 0 = Off<br>1 = On | 0 = Off | Receive any colour code and show the colour code of the signal heard. |
+| Search repeater | `dmr_roam` | dmr | 0 = Off<br>1 = 10 s<br>2 = 30 s<br>3 = 1 min<br>4 = 2 min<br>5 = 5 min<br>6 = 10 min | 0 = Off | When the DMR repeater of the channel is not heard for this long, listen for the other repeaters of the zone with its contact, and stay on the strongest one. |
+| Open repeater | `dmr_roam_wake` | dmr | 0 = Off<br>1 = On | 0 = Off | With Search repeater, transmit a short burst to each repeater before the radio listens, so that it answers. It is sent once a minute or less often, never on a busy channel. Off by default. |
+| Send position | `dmr_position_tx` | dmr | 0 = Off<br>1 = On | 0 = Off | Send the own GPS position within DMR voice calls: radios that know it show where this radio is. Everyone on the channel receives it. Off by default. |
+| Voice level | `dmr_voice_level` | dmr | 0 = As sent<br>1 = Auto<br>2 = -6 dB<br>3 = +6 dB<br>4 = +12 dB | 0 = As sent | Volume of the DMR calls received: as sent, set by the radio so that every caller is as loud as the others, or always lower or stronger by some dB. |
 
 ## Settings > Radio > File transfer
 
@@ -418,6 +424,13 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | No answer | `rec_missed` | recorder | 0 = Off<br>1 = List<br>2 = Record | 1 = List | Calls to the own ID or callsign that get no answer: a list of them, and their number on the screen. With Record each call to this radio is also recorded. It needs the event log. |
 | CW speed | `cw_train_speed` | cw | 0 = 8<br>1 = 12<br>2 = 16<br>3 = 24 | 1 = 12 | Speed of the CW letters of More tools, in words per minute (WPM). |
 | CW letters | `cw_train_lesson` | cw | 1 to 35 | 1 | How many letters the CW of More tools has: 1 is the first two, each step adds one. |
+
+## Settings > System Fusion
+
+| Entry | Key | Section | Values | Default | Meaning |
+|---|---|---|---|---|---|
+| TX group | `ysf_dgid_tx` | ysf | 0 to 99 | 0 | Group number of the System Fusion calls sent, 0 to 99. Some repeaters select what they connect to by it; 0 is the default. |
+| RX group | `ysf_dgid_rx` | ysf | 0 to 99 | 0 | Receive only the System Fusion calls with this group number. With 0 all of them are heard. |
 
 ## Set elsewhere
 

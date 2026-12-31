@@ -40,6 +40,10 @@ radio also moves the frequency of your channel, in steps of 500 Hz, while the
 satellite is in sight. Tune the channel to the published frequency. Do the same
 again to stop; at the end of the pass it stops by itself.
 
+On a pass of the ISS `#` tunes the VFO to 145.800 MHz for its SSTV pictures and
+`*` for its voice in FM, and follows it. The VFO then only receives, until you
+type another frequency. The ISS sends pictures on a few announced days a year.
+
 Get new elements every week or two. The radio reads 24 satellites at most.
 Very high ones, such as QO-100, are left out.
 

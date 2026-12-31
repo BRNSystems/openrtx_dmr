@@ -1557,6 +1557,9 @@ static int _ui_getSmsMenuItem(char *buf, uint8_t max_len, uint8_t row)
         case SMS_MENU_PTT_TEXT:
             name = currentLanguage->msgTextPtt;
             break;
+        case SMS_MENU_REPEAT:
+            name = "Repeat"; // Not in the table: no voice prompt has it
+            break;
 #ifdef CONFIG_SSTV
         case SMS_MENU_SSTV_PAGE:
             name = "SSTV";
@@ -1642,6 +1645,9 @@ static int _ui_getSmsMenuValue(char *buf, uint8_t max_len, uint8_t row)
                       (state.settings.pttText == PTT_TEXT_SEND_LAST)
                           ? currentLanguage->msgPttSendLast
                           : currentLanguage->msgPttCompose);
+            break;
+        case SMS_MENU_REPEAT:
+            _ui_settingsListValue(buf, max_len, SETTING_MSG_REPEAT);
             break;
         default:
             break;
@@ -1785,16 +1791,15 @@ void _ui_drawSmsCompose(ui_state_t *ui_state)
 
 /*
  * An inbox row: its other end, by name if it is a contact, and the start of
- * the text; '>' marks a message sent.
+ * the text, after _ui_msgMark().
  */
 static void _ui_smsInboxItem(ui_state_t *ui_state,
                              const struct sms_history_entry *entry, char *buf,
                              const size_t max_len)
 {
     char address[MSG_ADDRESS_SIZE];
-    const bool sent = (entry->flags & SMS_HISTORY_SENT) != 0U;
 
-    sniprintf(buf, max_len, "%s%s: %s", sent ? ">" : "",
+    sniprintf(buf, max_len, "%s%s: %s", _ui_msgMark(entry),
               _ui_msgPeerName(ui_state, entry, address), entry->text);
 }
 
@@ -1950,9 +1955,11 @@ void _ui_drawSmsRead(ui_state_t *ui_state)
                            CONFIG_SCREEN_HEIGHT - layout.bottom_h);
 
     _ui_msgTime(entry, when, sizeof(when));
-    if (when[0] != '\0')
-        gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
-                  theme_color(THEME_TEXT), "%s", when);
+    const char *delivery = _ui_msgDeliveryName(entry);
+    if ((when[0] != '\0') || (delivery[0] != '\0'))
+        _ui_printFitted(layout.bottom_pos, layout.bottom_font,
+                        TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
+                        _ui_lineWidth(), "%s %s", when, delivery);
 }
 #endif
 
@@ -2304,6 +2311,7 @@ static const char *keyActionName(const uint8_t action)
         [KEY_ACTION_SQL_DOWN] = "Sql down",
         [KEY_ACTION_STEP] = "Next step",
         [KEY_ACTION_APRS_SOS] = "APRS emergency",
+        [KEY_ACTION_DMR_MONITOR] = "DMR listen all",
     };
 
     return names[action % KEY_ACTIONS];
@@ -3899,6 +3907,9 @@ static const struct menuHelp menuHelps[] = {
 #endif
 #ifdef CONFIG_VOICE_RECORDER
     { "Recorder", _ui_settingsListEntryName, SETTINGS_RECORDER },
+#endif
+#ifdef CONFIG_YSF
+    { "System Fusion", _ui_settingsListEntryName, SETTINGS_YSF },
 #endif
 #ifdef CONFIG_SELCALL
     { "Selcall", _ui_settingsListEntryName, SETTINGS_SELCALL },

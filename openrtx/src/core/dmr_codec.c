@@ -12,6 +12,8 @@
 #include "core/threads.h"
 #include "core/dsp.h"
 #include "core/utils.h"
+#include "core/state.h"
+#include "core/voice_level.h"
 #include "interfaces/delays.h"
 #include "hwconfig.h"
 #include <pthread.h>
@@ -209,6 +211,8 @@ static void *decodeFunc(void *arg)
         return NULL;
     }
 
+    struct voiceLevel level;
+    voiceLevel_reset(&level);
     outputStream_sync(oStream, false);
 
     /*
@@ -241,6 +245,8 @@ static void *decodeFunc(void *arg)
         if (playing && queuePop(frame)) {
             vocoder->decode(frame, buf);
             hostlink_audioRx(buf);
+            voiceLevel_apply(&level, state.settings.dmrVoiceLevel, buf,
+                             VOCODER_FRAME_SAMPLES);
             DEC_STAT_INC(decoded);
 #ifdef ENABLE_STDIO
             if (decStats.firstMs < 0)

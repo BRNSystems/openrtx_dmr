@@ -15,6 +15,7 @@
 #include "core/state.h"
 #include "core/trace.h"
 #include "core/dmr_net.h"
+#include "core/msg_delivery.h"
 #include "core/net_air.h"
 #include "core/game_link.h"
 #include "core/hostlink.h"
@@ -23,6 +24,7 @@
 #include "core/xfer.h"
 #include "protocols/data/dmr_arq.h"
 #include "protocols/data/dmr_data.h"
+#include "protocols/data/dmr_gps_info.h"
 #include "protocols/data/dmr_signal.h"
 #include "protocols/data/dmr_lrrp.h"
 #include "protocols/data/dmr_sms.h"
@@ -131,9 +133,11 @@ enum dataTx {
     DATA_TX_NONE = 0,
     DATA_TX_ACK,      ///< Ack of a received text message.
     DATA_TX_MESSAGE,  ///< The messenger's text message.
+    DATA_TX_REPEAT,   ///< ... again, no acknowledgement came.
     DATA_TX_HOST,     ///< A packet or bursts of the host link.
     DATA_TX_POSITION, ///< The GPS position, to the APRS gateway.
     DATA_TX_SIGNAL,   ///< A signalling CSBK (docs/specs/dmr-extras.md).
+    DATA_TX_WAKE,     ///< A wake-up burst (docs/specs/dmr-roaming.md).
     DATA_TX_XFER,     ///< A chunk or answer of a file transfer.
     DATA_TX_GAME,     ///< A packet of a game between radios.
     DATA_TX_NET,      ///< A ping of the network tools, or its answer.
@@ -146,6 +150,10 @@ static constexpr uint8_t ALERT_TRIES = 3;
 static constexpr uint8_t ALARM_TRIES = 3;
 static constexpr long long ALERT_RETRY_MS = 1500;
 static constexpr long long ALARM_GAP_MS = 1000;
+/// A repeater already on the air is heard within this time after a retune.
+static constexpr long long WAKE_DELAY_MS = 200;
+/// The position sent with a voice call is not older at its start.
+static constexpr long long POSITION_AGE_MS = 2000;
 /// One caller or alarm is shown once within this time.
 static constexpr long long REPEAT_MS = 10000;
 /// Confirmed data: the terminator of the sender goes before our answer.
@@ -166,6 +174,8 @@ struct dmrDataBuffers {
     struct dmrArq arq;        ///< Confirmed packet of the host link.
     struct dmrDataResponse response; ///< Our answer to a confirmed packet.
     struct dmrDataBursts bursts;     ///< Built by dataNext(), in tx.
+    struct msgDelivery delivery;     ///< Of the messenger's message.
+    uint32_t deliveryDst;            ///< Whom it was sent to.
     uint8_t tx[DMR_DATA_TX_BYTES];   ///< Being sent.
     uint8_t *preamble;               ///< Its preamble, on the heap, or null.
     bool fromNet;                    ///< The PC packet is of USB Network.
@@ -173,21 +183,23 @@ struct dmrDataBuffers {
     long long sentAt;                ///< When the last data went out.
     long long confirmedAt;           ///< When the last confirmed packet came.
     long long responseAt;            ///< When our answer goes out.
-    struct dmrAliasRx alias;  ///< Talker alias of the call being received.
-    struct dmrSignal reply;   ///< Answer waiting for the link layer.
-    long long alertAt;        ///< When the call alert goes out again.
-    long long alarmAt;        ///< When the emergency alarm goes out again.
-    long long shownAt;        ///< When lastShown was shown.
-    uint32_t alertTarget;     ///< Radio our call alert goes to.
-    uint32_t checkTarget;     ///< Radio our radio check goes to.
-    uint32_t alarmTarget;     ///< Talkgroup or radio of the alarm.
-    uint32_t lastShown;       ///< Last call alert or alarm shown, by source.
-    uint32_t lastSrc; ///< Last message received, to drop its repeats.
-    uint32_t ackDst;  ///< Sender of the message to ack.
-    uint16_t ipId;    ///< IPv4 identification of the next position report.
+    struct dmrAliasRx alias; ///< Talker alias of the call being received.
+    struct dmrSignal reply;  ///< Answer waiting for the link layer.
+    long long alertAt;       ///< When the call alert goes out again.
+    long long alarmAt;       ///< When the emergency alarm goes out again.
+    long long shownAt;       ///< When lastShown was shown.
+    long long wakeAt;        ///< When the wake-up burst goes out, 0: none.
+    uint32_t alertTarget;    ///< Radio our call alert goes to.
+    uint32_t checkTarget;    ///< Radio our radio check goes to.
+    uint32_t alarmTarget;    ///< Talkgroup or radio of the alarm.
+    uint32_t lastShown;      ///< Last call alert or alarm shown, by source.
+    uint32_t lastSrc;        ///< Last message received, to drop its repeats.
+    uint32_t ackDst;         ///< Sender of the message to ack.
+    uint16_t ipId; ///< IPv4 identification of the next position report.
     uint8_t lastSeq;
     uint8_t ackSeq;
     uint8_t txSeq;        ///< Sequence number of the next message sent.
+    uint8_t deliverySeq;  ///< Sequence number it was sent with.
     uint8_t sending;      ///< enum dataTx, of the bursts being sent.
     uint8_t next;         ///< enum dataTx, of the bursts dataNext() built.
     bool txReply;         ///< What is sent answers something received.
@@ -207,6 +219,8 @@ struct dmrDataBuffers {
     uint8_t aliasCount;   ///< LCs of the alias to send, 0 for none.
     uint8_t aliasLc[DMR_LC_ALIAS_MAX][DMR_LC_ALIAS_BYTES]; ///< Alias to send.
     char aliasCall[10];   ///< Callsign the alias LCs were built from.
+    bool positionOn;      ///< The last of the LCs is the own position.
+    long long positionAt; ///< When it was taken.
     bool extrasKnown;     ///< Extras were handed to the link layer once.
     bool extrasEmergency; ///< ... with the emergency bit.
     uint8_t csbk[DMR_CSBK_BYTES]; ///< Signalling block being sent.
@@ -439,6 +453,7 @@ void OpMode_DMR::configure(const rtxStatus_t *const status)
     cfg.repeater = (status->rxFrequency != status->txFrequency);
     cfg.tgFilter = status->dmrTgFilter;
     cfg.ccAny = status->dmrCcAny || status->dmrCcFinder;
+    cfg.anySlot = status->dmrAnySlot;
     cfg.micGain = status->dmrMicGain;
     cfg.rxGroupSize = 0;
     cfg.fid = fid;
@@ -535,6 +550,7 @@ void OpMode_DMR::rxState(rtxStatus_t *const status)
             data->emergencyShown = false;
         }
         status->dmrRxAlias[0] = '\0';
+        status->dmrRxPosition = 0;
     }
 
     if ((data != nullptr) && info.active && info.emergency
@@ -756,6 +772,13 @@ void OpMode_DMR::dataState(rtxStatus_t *const status)
         return;
     }
 
+    // The message before is not followed any longer
+    if (requested)
+        msgDelivery_start(
+            &data->delivery,
+            (state.dmrSmsFormat == DMR_SMS_TMS) ? status->smsTxTag : 0,
+            state.settings.msgRepeat);
+
     data->requestPending = data->requestPending || requested;
     data->positionPending = data->positionPending || position;
 
@@ -793,7 +816,23 @@ void OpMode_DMR::dataState(rtxStatus_t *const status)
         packetReceived(status);
 
     confirmedState(status);
+    if (msgDelivery_poll(&data->delivery, getTick()) == MSG_DELIVERY_OVER)
+        deliveryDone(status, SMS_DELIVERY_NO_ANSWER);
     dataSend(status);
+}
+
+void OpMode_DMR::deliveryDone(rtxStatus_t *const status, const uint8_t result)
+{
+    status->smsDeliveryTag = data->delivery.tag;
+    status->smsDelivery = result;
+}
+
+bool OpMode_DMR::repeatDue(const rtxStatus_t *const status) const
+{
+    // The text is the messenger's: gone once it writes to somebody else
+    return data->delivery.due && (data->deliveryDst == state.dmrSmsDestination)
+        && (rtx_txDisabledForFileSend(status, true) == false)
+        && rtx_channelQuiet();
 }
 
 void OpMode_DMR::confirmedState(rtxStatus_t *const status)
@@ -878,6 +917,9 @@ void OpMode_DMR::dataSend(rtxStatus_t *const status)
 
         if (isMessengerTx(data->sending))
             status->smsTxGeneration++;
+        if ((data->sending == DATA_TX_MESSAGE)
+            || (data->sending == DATA_TX_REPEAT))
+            msgDelivery_sent(&data->delivery, getTick());
         if (data->sending == DATA_TX_HOST)
             pcTxDone(data, data->failed ? -ETIMEDOUT : 0);
         if (data->sending == DATA_TX_ARQ) {
@@ -885,7 +927,7 @@ void OpMode_DMR::dataSend(rtxStatus_t *const status)
             if (data->failed)
                 dmrArq_abort(&data->arq, -ETIMEDOUT);
         }
-        if (data->failed == false)
+        if ((data->failed == false) && (data->sending != DATA_TX_WAKE))
             data->sentAt = getTick();
         data->sending = DATA_TX_NONE;
         free(data->preamble);
@@ -896,7 +938,7 @@ void OpMode_DMR::dataSend(rtxStatus_t *const status)
     if (transmitting || dmr_txActive())
         return;
 
-    if (signalSend(status))
+    if (wakeSend(status) || signalSend(status))
         return;
 
     int ret = dataNext(status);
@@ -989,14 +1031,19 @@ int OpMode_DMR::dataNext(const rtxStatus_t *const status)
         msg->seq = data->ackSeq;
         msg->ack = true;
         ret = dmrSms_encode(msg, pkt);
-    } else if (data->requestPending) {
-        data->requestPending = false;
-        data->next = DATA_TX_MESSAGE;
-        msg->dst = state.dmrSmsDestination;
+    } else if (data->requestPending || repeatDue(status)) {
+        data->next = data->requestPending ? DATA_TX_MESSAGE : DATA_TX_REPEAT;
+        if (data->requestPending) {
+            data->requestPending = false;
+            data->deliveryDst = state.dmrSmsDestination;
+            data->deliverySeq = data->txSeq;
+            data->txSeq = (data->txSeq + 1) & 0x7F;
+        }
+        msg->dst = data->deliveryDst;
         msg->format = state.dmrSmsFormat;
-        msg->seq = data->txSeq;
+        msg->seq = data->deliverySeq;
+        msg->ackRequested = (data->delivery.tag != 0);
         strncpy(msg->text, state.dmrSmsText, DMR_SMS_TEXT_MAX);
-        data->txSeq = (data->txSeq + 1) & 0x7F;
         ret = dmrSms_encode(msg, pkt);
     } else if (data->positionPending) {
         data->positionPending = false;
@@ -1022,6 +1069,7 @@ int OpMode_DMR::dataNext(const rtxStatus_t *const status)
 
     // Their screens block the PTT, not what they send
     data->txOwnScreen = (data->next == DATA_TX_XFER)
+                     || (data->next == DATA_TX_REPEAT)
                      || (data->next == DATA_TX_GAME)
                      || (data->next == DATA_TX_NET);
     data->txReply = pkt->reply || (data->next == DATA_TX_ACK);
@@ -1087,6 +1135,11 @@ void OpMode_DMR::packetReceived(rtxStatus_t *const status)
 void OpMode_DMR::smsReceived(rtxStatus_t *const status)
 {
     const struct dmrSmsMessage *msg = &data->msg;
+
+    if (msg->ack && (msg->dst == status->dmrOwnId)
+        && (msg->src == data->deliveryDst) && (msg->seq == data->deliverySeq)
+        && msgDelivery_confirm(&data->delivery))
+        deliveryDone(status, SMS_DELIVERY_CONFIRMED);
 
     // Ours repeated back by a repeater, others' messages, acks: dropped
     if ((msg->dst != status->dmrOwnId) || (msg->src == status->dmrOwnId)
@@ -1304,6 +1357,24 @@ void OpMode_DMR::csbkReceived(rtxStatus_t *const status, const uint8_t *csbk)
     }
 }
 
+bool OpMode_DMR::wakeSend(const rtxStatus_t *const status)
+{
+    if ((data->wakeAt == 0) || (getTick() < data->wakeAt))
+        return false;
+
+    // Asked for by a main screen that blocks the PTT meanwhile
+    data->wakeAt = 0;
+    data->txReply = false;
+    data->txOwnScreen = true;
+    if (dataTxDisabled(data, status) || (status->dmrOwnId == 0) || rxSynced
+        || (rtx_channelQuiet() == false) || (dmr_wake() < 0))
+        return false;
+
+    data->sending = DATA_TX_WAKE;
+    data->failed = false;
+    return true;
+}
+
 bool OpMode_DMR::signalSend(rtxStatus_t *const status)
 {
     struct dmrSignal sig = {};
@@ -1368,6 +1439,9 @@ static void takeRequests(struct dmrDataBuffers *data, rtxStatus_t *status)
             }
             break;
 
+        case SMS_TX_REQUEST_DMR_WAKE:
+            data->wakeAt = getTick() + WAKE_DELAY_MS;
+            break;
         case SMS_TX_REQUEST_DMR_EMERGENCY:
             if (status->dmrEmergencyMode == DMR_EMERGENCY_OFF)
                 break;
@@ -1414,6 +1488,13 @@ void OpMode_DMR::extrasState(rtxStatus_t *const status)
                     sizeof(status->dmrRxAlias) - 1);
             status->dmrRxAlias[sizeof(status->dmrRxAlias) - 1] = '\0';
         }
+
+        struct dmrGpsInfo info;
+        if (dmrGpsInfo_decode(lc, &info)) {
+            status->dmrRxLatitude = info.latitude;
+            status->dmrRxLongitude = info.longitude;
+            status->dmrRxPosition = 1;
+        }
     }
 
     if (transmitting || dmr_txActive())
@@ -1428,7 +1509,14 @@ void OpMode_DMR::extrasState(rtxStatus_t *const status)
                          && (strncmp(call, data->aliasCall,
                                      sizeof(data->aliasCall)) != 0);
 
-    if (data->extrasKnown && (aliasStale == false)
+    // Only a measured position is sent
+    const bool position = state.settings.dmrPositionTx
+                       && gps_hasPosition(&state.gps_data);
+    const long long now = getTick();
+    const bool positionStale = position
+                            && ((now - data->positionAt) >= POSITION_AGE_MS);
+    if (data->extrasKnown && (aliasStale == false) && !positionStale
+        && (position == data->positionOn)
         && ((aliasWanted != false) == (data->aliasCount != 0))
         && (markCalls == data->extrasEmergency))
         return;
@@ -1440,7 +1528,17 @@ void OpMode_DMR::extrasState(rtxStatus_t *const status)
         data->aliasCount = dmrAlias_encode(data->aliasCall, data->aliasLc);
     }
 
-    dmr_setTxExtras(data->aliasLc, data->aliasCount, markCalls);
+    uint8_t count = data->aliasCount;
+    if (position) {
+        const struct dmrGpsInfo info = { state.gps_data.latitude,
+                                         state.gps_data.longitude };
+        dmrGpsInfo_encode(&info, data->aliasLc[count]);
+        count++;
+    }
+
+    data->positionOn = position;
+    data->positionAt = now;
+    dmr_setTxExtras(data->aliasLc, count, markCalls);
     data->extrasKnown = true;
     data->extrasEmergency = markCalls;
 }

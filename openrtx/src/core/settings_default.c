@@ -5,6 +5,9 @@
  */
 
 #include "core/morse_trainer.h"
+#include "core/dmr_roam.h"
+#include "core/voice_level.h"
+#include "core/msg_delivery.h"
 #include "core/dmr_call.h"
 #include "core/usb_sound.h"
 #include "core/settings.h"
@@ -298,4 +301,11 @@ const settings_t default_settings =
     .aprsAck = 0,
     .aprsPath = APRS_PATH_NONE,         // Direct
     .dmrPreamble = 0,                   // DMR data starts with its header
+    .msgRepeat = MSG_REPEAT_OFF,        // Messages are sent once
+    .dmrRoam = DMR_ROAM_OFF,            // Stay on the DMR repeater
+    .dmrRoamWake = 0,                   // ... without transmitting
+    .dmrPositionTx = 0,                 // DMR calls carry no position
+    .dmrVoiceLevel = VOICE_LEVEL_AS_SENT,// DMR voices as decoded
+    .ysfDgIdTx = 0,                     // YSF: DG-ID 00
+    .ysfDgIdRx = 0,                     // YSF: calls of every DG-ID
 };

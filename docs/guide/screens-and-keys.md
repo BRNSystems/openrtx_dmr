@@ -50,9 +50,11 @@ mode, where it sends the picture from any screen.
 **Settings > Accessibility > F1 short** and **F1 long** give the key another
 action: None, Scan, A/B, Dual watch, Scope, Recorder, TX power, Mode,
 Bandwidth, Key lock, Macro menu, Voice, Call alert, Radio check, Emergency,
-Summary, Sql up, Sql down, Next step or APRS emergency. Summary speaks what is
+Summary, Sql up, Sql down, Next step, APRS emergency or DMR listen all. Summary speaks what is
 set on the channel. Sql up, Sql down and Next step change the squelch and the
-tuning step. Call alert, Radio check, Emergency and
+tuning step. DMR listen all plays every call of the frequency, whatever its
+talkgroup, colour code and timeslot: on F1 long while you hold the key, on F1
+short until the next press. Call alert, Radio check, Emergency and
 [APRS emergency](data-modes.md#aprs) transmit. **Long press** on the same page
 sets how long a long press is.
 

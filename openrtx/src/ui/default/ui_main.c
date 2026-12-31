@@ -340,22 +340,33 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                 const char *destination_type = rtxStatus.dmrRxPrivate ? "ID" : "TG";
                 // An emergency call is shown in the warning colour
                 const bool emergency = rtxStatus.dmrRxEmergency;
+                char place[16];
+                if (rtxStatus.dmrRxPosition)
+                    _ui_dmrPlace(place, sizeof(place), rtxStatus.dmrRxLatitude,
+                                 rtxStatus.dmrRxLongitude);
+                else
+                    sniprintf(place, sizeof(place), "CC%d", rtxStatus.dmrRxCc);
                 _ui_printFitted(layout.line2_pos, layout.line2_font,
                                 TEXT_ALIGN_CENTER,
                                 theme_color(emergency ? THEME_WARNING :
                                                         THEME_TEXT),
                                 _ui_lineWidthBeside(layout.line2_symbol_size,
                                                     SYMBOL_CALL_RECEIVED),
-                                "%s%s %lu CC%d", emergency ? "EMERGENCY " : "",
+                                "%s%s %lu %s", emergency ? "EMERGENCY " : "",
                                 destination_type,
-                                (unsigned long)rtxStatus.dmrRxDst,
-                                rtxStatus.dmrRxCc);
+                                (unsigned long)rtxStatus.dmrRxDst, place);
             }
             else if(rtxStatus.dmrOwnId == 0)
             {
                 gfx_print(layout.line2_pos, layout.line2_font,
                           TEXT_ALIGN_CENTER, theme_color(THEME_TEXT), "%s: set ID",
                           modeName);
+            }
+            else if(rtxStatus.dmrAnySlot)
+            {
+                gfx_print(layout.line2_pos, layout.line2_font,
+                          TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
+                          "%s listen all", modeName);
             }
             else if(rtxStatus.dmrCcFinder && rtxStatus.dmrSeenCcValid)
             {
@@ -520,8 +531,13 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
             rtxStatus_t rtxStatus = rtx_getCurrentStatus();
 
             if (rtxStatus.ysfRxActive == 0) {
+                char dgId[12] = "";
+                if (last_state.settings.ysfDgIdTx != 0)
+                    sniprintf(dgId, sizeof(dgId), " DG-ID %u",
+                              last_state.settings.ysfDgIdTx);
                 gfx_print(layout.line2_pos, layout.line2_font,
-                          TEXT_ALIGN_CENTER, theme_color(THEME_TEXT), "YSF DN ALL");
+                          TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
+                          "YSF DN ALL%s", dgId);
                 break;
             }
 
@@ -540,8 +556,9 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                             TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
                             _ui_lineWidthBeside(layout.line2_symbol_size,
                                                 SYMBOL_CALL_RECEIVED),
-                            "%s DG-ID %u", rtxStatus.ysfRxDst,
-                            rtxStatus.ysfRxDgId);
+                            "%s%s%s DG%u", rtxStatus.ysfRxDst,
+                            (rtxStatus.ysfRxVia[0] != '\0') ? " via " : "",
+                            rtxStatus.ysfRxVia, rtxStatus.ysfRxDgId);
             break;
         }
 #endif

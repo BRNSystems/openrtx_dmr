@@ -55,6 +55,43 @@ static uint32_t record_offset(const uint32_t index)
     return sector * SMS_HISTORY_SECTOR_SIZE + slot * SMS_HISTORY_RECORD_SIZE;
 }
 
+/*
+ * A byte for each slot follows the records of a sector, erased in older
+ * ones: 36 records of 112 bytes leave 64 bytes free. Both marks only clear bits of the one before, which flash can do
+ * without an erase.
+ */
+#define DELIVERY_ERASED 0xFFU
+#define DELIVERY_NO_ANSWER 0xF0U
+#define DELIVERY_CONFIRMED 0x00U
+
+static uint32_t delivery_offset(const uint32_t index)
+{
+    const uint32_t sector = index / SMS_HISTORY_RECORDS_PER_SECTOR;
+    const uint32_t slot = index % SMS_HISTORY_RECORDS_PER_SECTOR;
+    return (sector * SMS_HISTORY_SECTOR_SIZE)
+         + (SMS_HISTORY_RECORDS_PER_SECTOR * SMS_HISTORY_RECORD_SIZE) + slot;
+}
+
+static uint8_t read_delivery(struct sms_history_store *store,
+                             const uint32_t index)
+{
+    uint8_t mark = DELIVERY_ERASED;
+
+    if (store->storage.read(store->context, delivery_offset(index), &mark,
+                            sizeof(mark))
+        < 0)
+        return SMS_DELIVERY_SENT;
+
+    switch (mark) {
+        case DELIVERY_NO_ANSWER:
+            return SMS_DELIVERY_NO_ANSWER;
+        case DELIVERY_CONFIRMED:
+            return SMS_DELIVERY_CONFIRMED;
+        default:
+            return SMS_DELIVERY_SENT;
+    }
+}
+
 static uint16_t record_crc(struct sms_history_record *record)
 {
     const uint16_t storedCrc = record->crc;
@@ -251,6 +288,7 @@ int sms_history_init(struct sms_history_store *store,
 
     store->storage = *storage;
     store->context = context;
+    store->last = 0U;
     store->foreign = false;
     return 0;
 }
@@ -319,11 +357,39 @@ int sms_history_append(struct sms_history_store *store,
         record.minutes[2] = (uint8_t)(entry->minutes >> 16);
     }
     record.crc = record_crc(&record);
+    store->last = (uint16_t)targetIndex;
     return store->storage.write(store->context, record_offset(targetIndex),
                                 &record, sizeof(record));
 }
 
-static void entry_from_record(struct sms_history_entry *entry,
+int sms_history_set_delivery(struct sms_history_store *store,
+                             const uint16_t slot, const uint8_t delivery)
+{
+    uint8_t mark;
+
+    if (slot >= SMS_HISTORY_CAPACITY)
+        return -EINVAL;
+
+    switch (delivery) {
+        case SMS_DELIVERY_CONFIRMED:
+            mark = DELIVERY_CONFIRMED;
+            break;
+        case SMS_DELIVERY_NO_ANSWER:
+            mark = DELIVERY_NO_ANSWER;
+            break;
+        default:
+            return -EINVAL;
+    }
+
+    if (read_delivery(store, slot) == SMS_DELIVERY_CONFIRMED)
+        return 0;
+
+    return store->storage.write(store->context, delivery_offset(slot), &mark,
+                                sizeof(mark));
+}
+
+static void entry_from_record(struct sms_history_store *store,
+                              struct sms_history_entry *entry,
                               const struct sms_history_record *record,
                               const uint32_t index)
 {
@@ -334,6 +400,10 @@ static void entry_from_record(struct sms_history_entry *entry,
     entry->transport = record->transport;
     entry->text_length = record->text_length;
     entry->flags = record->flags;
+    entry->tag = 0U;
+    entry->delivery = (record->flags & SMS_HISTORY_SENT) ?
+                          read_delivery(store, index) :
+                          (uint8_t)SMS_DELIVERY_SENT;
     entry->minutes = (uint32_t)record->minutes[0]
                    | ((uint32_t)record->minutes[1] << 8)
                    | ((uint32_t)record->minutes[2] << 16);
@@ -442,7 +512,7 @@ int sms_history_read_from(struct sms_history_store *store, uint16_t slot,
         if ((*count > 0U) && wrapped)
             break;
 
-        entry_from_record(&entries[*count], &record, index);
+        entry_from_record(store, &entries[*count], &record, index);
         previous = record.sequence;
         (*count)++;
     }
@@ -450,7 +520,8 @@ int sms_history_read_from(struct sms_history_store *store, uint16_t slot,
     return 0;
 }
 
-static void insert_recent(struct sms_history_entry *entries, size_t *count,
+static void insert_recent(struct sms_history_store *store,
+                          struct sms_history_entry *entries, size_t *count,
                           const size_t capacity,
                           const struct sms_history_record *record,
                           const uint32_t index)
@@ -469,7 +540,7 @@ static void insert_recent(struct sms_history_entry *entries, size_t *count,
         end--;
     }
 
-    entry_from_record(&entries[position], record, index);
+    entry_from_record(store, &entries[position], record, index);
     if (*count < capacity)
         (*count)++;
 }
@@ -489,7 +560,7 @@ int sms_history_read_recent(struct sms_history_store *store,
         if (valid < 0)
             return valid;
         if (valid > 0)
-            insert_recent(entries, count, capacity, &record, index);
+            insert_recent(store, entries, count, capacity, &record, index);
     }
     return 0;
 }
@@ -657,6 +728,23 @@ int sms_history_default_append(const struct sms_history_entry *entry)
 #else
     (void)wasForeign;
 #endif
+    return ret;
+}
+
+uint16_t sms_history_default_last(void)
+{
+    return defaultStore.last;
+}
+
+int sms_history_default_set_delivery(const uint16_t slot,
+                                     const uint8_t delivery)
+{
+    if (!defaultStoreInitialized)
+        return -ENODEV;
+
+    pthread_mutex_lock(&defaultMutex);
+    const int ret = sms_history_set_delivery(&defaultStore, slot, delivery);
+    pthread_mutex_unlock(&defaultMutex);
     return ret;
 }
 

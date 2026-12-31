@@ -106,6 +106,7 @@ enum tuningLimits {
     YSF_PREAMBLE_MIN     = 1,   ///< YSF preamble, frames.
     YSF_PREAMBLE_MAX     = 8,
     YSF_PREAMBLE_DEFAULT = 2,   ///< As MMDVM's default TX delay.
+    YSF_DGID_MAX         = 99,  ///< Two digits, as shown on the radios.
 };
 
 /**
@@ -426,6 +427,15 @@ typedef struct
             aprsAck        : 1,          // APRS: acknowledge messages
             keyF1LongHigh  : 1,          // Fifth bit of keyF1Long
             _reservedAp2   : 1;
+    uint8_t msgRepeat      : 2,          // enum msgRepeat, core/msg_delivery.h
+            dmrRoam        : 3,          // enum dmrRoamTime, core/dmr_roam.h
+            dmrRoamWake    : 1,          // DMR: wake repeaters while roaming
+            dmrPositionTx  : 1,          // DMR: own position in voice calls
+            _reservedGm1   : 1;
+    uint8_t dmrVoiceLevel  : 3,          // enum voiceLevelMode, core/voice_level.h
+            _reservedGm2   : 5;
+    uint8_t ysfDgIdTx;                   // YSF: DG-ID sent, 0 to 99
+    uint8_t ysfDgIdRx;                   // YSF: DG-ID received, 0 for any
 }
 __attribute__((packed)) settings_t;
 
@@ -602,6 +612,7 @@ enum keyAction
     KEY_ACTION_SQL_DOWN,    ///< Squelch one step down, as MONI+Down.
     KEY_ACTION_STEP,        ///< Next tuning step.
     KEY_ACTION_APRS_SOS,    ///< APRS: start or end the SOS beacon.
+    KEY_ACTION_DMR_MONITOR, ///< DMR: every call, long press while held.
     KEY_ACTIONS,            ///< Number of actions, at most 32.
 };
 

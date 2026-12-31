@@ -10,16 +10,19 @@
  */
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <cerrno>
 #include <cstring>
 #include <deque>
+#include <array>
 #include <vector>
 
 #include "core/dmr_net.h"
 #include "core/game_link.h"
 #include "core/dmr_codec.h"
 #include "core/hostlink.h"
+#include "core/msg_delivery.h"
 #include "core/net_air.h"
 #include "core/netbridge.h"
 #include "core/recorder.h"
@@ -30,6 +33,7 @@
 #include "interfaces/platform.h"
 #include "interfaces/radio.h"
 #include "protocols/data/dmr_arq.h"
+#include "protocols/data/dmr_sms.h"
 #include "protocols/data/dmr_udp.h"
 #include "protocols/data/sms_history.h"
 #include "rtx/OpMode_DMR.hpp"
@@ -153,17 +157,33 @@ int dmr_popRxData(struct dmrDataBlock *block)
     rxBlocks.pop_front();
     return 0;
 }
+static int wakes;
+int dmr_wake()
+{
+    wakes++;
+    return 0;
+}
 int dmr_sendCsbk(const uint8_t *)
 {
     return 0;
 }
-void dmr_setTxExtras(const uint8_t (*)[DMR_LC_ALIAS_BYTES], const size_t,
-                     const bool)
+using EmbeddedLc = std::array<uint8_t, DMR_LC_ALIAS_BYTES>;
+static std::vector<EmbeddedLc> txExtras;
+static std::vector<EmbeddedLc> rxExtras;
+void dmr_setTxExtras(const uint8_t (*lc)[DMR_LC_ALIAS_BYTES],
+                     const size_t count, const bool)
 {
+    txExtras.resize(count);
+    memcpy(txExtras.data(), lc, count * DMR_LC_ALIAS_BYTES);
 }
-int dmr_popRxAlias(uint8_t *)
+int dmr_popRxAlias(uint8_t *lc)
 {
-    return -EAGAIN;
+    if (rxExtras.empty())
+        return -EAGAIN;
+
+    memcpy(lc, rxExtras.back().data(), DMR_LC_ALIAS_BYTES);
+    rxExtras.pop_back();
+    return 0;
 }
 void dmr_getCallInfo(struct dmrCallInfo *info)
 {
@@ -248,6 +268,11 @@ rssi_t rtx_getRssi()
 rssi_t rtx_squelchDbm(const rtxStatus_t *status)
 {
     return rssi_sqlFromLevel(status->sqlLevel);
+}
+static bool quiet = true;
+bool rtx_channelQuiet()
+{
+    return quiet;
 }
 void rtx_ledOn(const led_t)
 {
@@ -608,6 +633,179 @@ TEST_CASE("DMR mode still sends unconfirmed packets", "[dmr][opmode]")
     REQUIRE(peerReceives(sent[0], &rx, &got));
     REQUIRE(got.group);
     REQUIRE(got.len == 60);
+}
+
+/// The next text the peer reads from what the radio sent.
+static struct dmrSmsMessage peerReads(const Transmission &tx)
+{
+    static struct dmrDataRx rx;
+    struct dmrDataPacket pkt;
+    struct dmrSmsMessage msg = {};
+
+    rx = {};
+    REQUIRE(peerReceives(tx, &rx, &pkt));
+    REQUIRE(dmrSms_decode(&pkt, &msg));
+    return msg;
+}
+
+TEST_CASE("DMR mode follows a text until it is acknowledged", "[dmr][opmode]")
+{
+    Radio radio;
+    static uint8_t bursts[DMR_DATA_TX_BYTES];
+    quiet = true;
+    state.dmrSmsDestination = PEER_ID;
+    state.dmrSmsFormat = DMR_SMS_TMS;
+    strcpy(state.dmrSmsText, "hello");
+    state.settings.msgRepeat = MSG_REPEAT_2;
+    radio.status.smsTxTag = 5;
+    radio.status.smsTxRequest = SMS_TX_REQUEST_DMR;
+    radio.run(2000);
+    REQUIRE(sent.size() == 1);
+    const struct dmrSmsMessage first = peerReads(sent[0]);
+    REQUIRE(first.ackRequested);
+
+    struct dmrSmsMessage ack = {};
+    struct dmrDataPacket pkt = {};
+    ack.src = PEER_ID;
+    ack.dst = OWN_ID;
+    ack.seq = first.seq;
+    ack.ack = true;
+
+    SECTION("acknowledged")
+    {
+        REQUIRE(dmrSms_encode(&ack, &pkt) == 0);
+        const int blocks = dmrData_encode(&pkt, bursts);
+        radio.hear(bursts, blocks, pkt.rate);
+        radio.run(60000);
+        REQUIRE(sent.size() == 1);
+        REQUIRE(radio.status.smsDeliveryTag == 5);
+        REQUIRE(radio.status.smsDelivery == SMS_DELIVERY_CONFIRMED);
+        REQUIRE(radio.status.smsRxGeneration == 0);
+    }
+
+    SECTION("the acknowledgement of another message or radio")
+    {
+        ack.seq++;
+        REQUIRE(dmrSms_encode(&ack, &pkt) == 0);
+        int blocks = dmrData_encode(&pkt, bursts);
+        radio.hear(bursts, blocks, pkt.rate);
+        ack.seq--;
+        ack.src = 1234;
+        REQUIRE(dmrSms_encode(&ack, &pkt) == 0);
+        blocks = dmrData_encode(&pkt, bursts);
+        radio.hear(bursts, blocks, pkt.rate);
+        REQUIRE(radio.status.smsDeliveryTag == 0);
+    }
+
+    SECTION("never: the same message again, then given up")
+    {
+        radio.run(120000);
+        REQUIRE(sent.size() == 3);
+        REQUIRE(peerReads(sent[2]).seq == first.seq);
+        REQUIRE(sent[2].keyed);
+        REQUIRE(radio.status.smsDelivery == SMS_DELIVERY_NO_ANSWER);
+        REQUIRE(radio.status.smsTxGeneration == 1);
+    }
+
+    SECTION("not again on a busy channel, with TX off or in standby")
+    {
+        const int why = GENERATE(0, 1, 2);
+        quiet = (why != 0);
+        radio.status.txDisable = (why == 1);
+        radio.status.txRepliesOnly = (why == 2);
+        radio.run(300000);
+        REQUIRE(sent.size() == 1);
+        REQUIRE(radio.status.smsDelivery == SMS_DELIVERY_NO_ANSWER);
+        quiet = true;
+    }
+
+    SECTION("a text nobody follows asks for nothing")
+    {
+        radio.status.smsTxTag = 0;
+        radio.status.smsTxRequest = SMS_TX_REQUEST_DMR;
+        radio.run(120000);
+        REQUIRE(sent.size() == 2);
+        REQUIRE(peerReads(sent[1]).ackRequested == false);
+    }
+}
+
+TEST_CASE("DMR mode sends and shows positions in voice calls", "[dmr][opmode]")
+{
+    Radio radio;
+    rxExtras.clear();
+    state.gps_data = {};
+    state.gps_data.latitude = 50087000;
+    state.gps_data.longitude = 14421000;
+    state.gps_data.fix_quality = 1;
+    state.gps_data.fix_type = FIX_TYPE_3D;
+    state.settings.dmrPositionTx = 0;
+    radio.run(3000);
+    REQUIRE(txExtras.empty());
+
+    state.settings.dmrPositionTx = 1;
+    radio.run(100);
+    REQUIRE(txExtras.size() == 1);
+    REQUIRE(txExtras[0][0] == 0x08);
+    const EmbeddedLc before = txExtras[0];
+
+    // The one at the start of the call is at most 2 s old
+    state.gps_data.latitude += 1000;
+    radio.run(2100);
+    REQUIRE(txExtras[0] != before);
+
+    REQUIRE(radio.status.dmrRxPosition == 0);
+    rxExtras.push_back(before);
+    radio.run(100);
+    REQUIRE(radio.status.dmrRxPosition == 1);
+    REQUIRE(abs(radio.status.dmrRxLatitude - 50087000) <= 6);
+
+    state.gps_data.fix_quality = 0;
+    radio.run(100);
+    REQUIRE(txExtras.empty());
+    state.settings.dmrPositionTx = 0;
+}
+
+TEST_CASE("DMR mode wakes a repeater up only when asked and allowed",
+          "[dmr][opmode]")
+{
+    Radio radio;
+    wakes = 0;
+    quiet = true;
+    radio.run(1000);
+    REQUIRE(wakes == 0);
+
+    radio.status.smsTxRequest = SMS_TX_REQUEST_DMR_WAKE;
+
+    SECTION("allowed")
+    {
+        radio.status.uiTxDisable = 1; // The round itself blocks the PTT
+        radio.run(1000);
+        REQUIRE(wakes == 1);
+        REQUIRE(radio.status.smsTxGeneration == 0);
+    }
+
+    SECTION("TX off")
+    {
+        radio.status.txDisable = 1;
+        radio.run(1000);
+        REQUIRE(wakes == 0);
+    }
+
+    SECTION("standby")
+    {
+        radio.status.txRepliesOnly = 1;
+        radio.run(1000);
+        REQUIRE(wakes == 0);
+    }
+
+    SECTION("busy, and not later either")
+    {
+        quiet = false;
+        radio.run(1000);
+        quiet = true;
+        radio.run(1000);
+        REQUIRE(wakes == 0);
+    }
 }
 
 TEST_CASE("DMR mode wakes receivers up before data", "[dmr][opmode]")

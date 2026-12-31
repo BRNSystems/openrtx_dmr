@@ -6,6 +6,8 @@
 
 #include "core/morse_trainer.h"
 #include "core/dmr_call.h"
+#include "core/dmr_roam.h"
+#include "core/voice_level.h"
 #include "core/m17_speed.h"
 #include "core/usb_sound.h"
 #include "core/settings_table.h"
@@ -14,6 +16,7 @@
 #include "core/log.h"
 #include "core/mesh.h"
 #include "core/mic_vox.h"
+#include "core/msg_delivery.h"
 #include "core/netbridge.h"
 #include "core/ook_presets.h"
 #include "core/pocsag_rx.h"
@@ -472,6 +475,13 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_APRS_MOVE] = NUM("aprs_move", 0, APRS_MOVE_NUM - 1),
     [SETTING_APRS_ACK] = NUM("aprs_ack", 0, 1),
     [SETTING_APRS_PATH] = NUM("aprs_path", 0, APRS_PATH_NUM - 1),
+    [SETTING_MSG_REPEAT] = NUM("msg_repeat", 0, MSG_REPEAT_NUM - 1),
+    [SETTING_DMR_ROAM] = NUM("dmr_roam", 0, DMR_ROAM_NUM - 1),
+    [SETTING_DMR_ROAM_WAKE] = NUM("dmr_roam_wake", 0, 1),
+    [SETTING_DMR_POSITION_TX] = NUM("dmr_position_tx", 0, 1),
+    [SETTING_DMR_VOICE_LEVEL] = NUM("dmr_voice_level", 0, VOICE_LEVEL_NUM - 1),
+    [SETTING_YSF_DGID_TX] = NUM("ysf_dgid_tx", 0, YSF_DGID_MAX),
+    [SETTING_YSF_DGID_RX] = NUM("ysf_dgid_rx", 0, YSF_DGID_MAX),
 };
 // clang-format on
 
@@ -939,6 +949,20 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->aprsAck;
         case SETTING_APRS_PATH:
             return s->aprsPath;
+        case SETTING_MSG_REPEAT:
+            return s->msgRepeat;
+        case SETTING_DMR_ROAM:
+            return s->dmrRoam;
+        case SETTING_DMR_ROAM_WAKE:
+            return s->dmrRoamWake;
+        case SETTING_DMR_POSITION_TX:
+            return s->dmrPositionTx;
+        case SETTING_DMR_VOICE_LEVEL:
+            return s->dmrVoiceLevel;
+        case SETTING_YSF_DGID_TX:
+            return s->ysfDgIdTx;
+        case SETTING_YSF_DGID_RX:
+            return s->ysfDgIdRx;
         case SETTING_SCRIPT_TX:
             return s->scriptTx;
         case SETTING_SCRIPT_BOOT:
@@ -1602,6 +1626,27 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_APRS_PATH:
             s->aprsPath = v;
+            break;
+        case SETTING_MSG_REPEAT:
+            s->msgRepeat = v;
+            break;
+        case SETTING_DMR_ROAM:
+            s->dmrRoam = v;
+            break;
+        case SETTING_DMR_ROAM_WAKE:
+            s->dmrRoamWake = v;
+            break;
+        case SETTING_DMR_POSITION_TX:
+            s->dmrPositionTx = v;
+            break;
+        case SETTING_DMR_VOICE_LEVEL:
+            s->dmrVoiceLevel = v;
+            break;
+        case SETTING_YSF_DGID_TX:
+            s->ysfDgIdTx = v;
+            break;
+        case SETTING_YSF_DGID_RX:
+            s->ysfDgIdRx = v;
             break;
         case SETTING_SCRIPT_TX:
             s->scriptTx = v;
