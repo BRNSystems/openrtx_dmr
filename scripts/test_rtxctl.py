@@ -1917,6 +1917,15 @@ class EventLog(unittest.TestCase):
         self.assertIn("RX  M17", text)
         self.assertIn("12.5 s -87 dBm OK1ABC > ALL", text)
 
+    def test_average(self):
+        r = rtxctl.parse_log_record(LOG_RX)
+        self.assertIsNone(rtxctl.log_average(r))
+        r["extra"] = 256 - 95
+        self.assertIn("-87 dBm (average -95) OK1ABC", rtxctl.log_record_text(r))
+        r["mode"] = next(k for k, v in rtxctl.MODE_NAMES.items() if v == "DMR")
+        r["extra"] = 0x80 | (3 << 4) | 1
+        self.assertEqual(rtxctl.log_average(r), -91)
+
     def test_records(self):
         recs = rtxctl.parse_log_records(bytes([2]) + LOG_RX + LOG_RX)
         self.assertEqual(len(recs), 2)

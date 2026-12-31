@@ -146,6 +146,12 @@ private:
     void dataState(rtxStatus_t *const status);
 
     /**
+     * Put the preamble of the setting before the bursts to send, unless they
+     * answer something or data was on the air just now.
+     */
+    void addPreamble(const rtxStatus_t *const status);
+
+    /**
      * Hand the next packet to the link layer, once it is free.
      */
     void dataSend(rtxStatus_t *const status);

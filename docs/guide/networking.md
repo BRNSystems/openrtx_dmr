@@ -76,6 +76,10 @@ address by itself.
    also counts for M17. **Every packet to a 10.184.x.y address is then
    transmitted.** *Confirmed* asks the other radio to acknowledge.
 
+If the other radio saves battery by sleeping between calls, set **Settings > DMR
+Extras > Preamble** to 8 or more: these bursts keep it awake for the packet.
+Texts and files sent in DMR use it too.
+
 Rules of the radio:
 
 - It waits up to 10 s for a quiet channel, then drops the packet.
@@ -187,7 +191,7 @@ keys, screenshots, PTT, scripts.
 So as delivered **nobody can control your radio over the air**. What others can make the radio
 do is limited to this, each with its own setting that is off as delivered:
 
-- answer a ping, a data packet, a radio check or a call alert,
+- answer a ping, a data packet, a radio check, a call alert or an APRS message,
 - receive a file into `/inbox`,
 - show its web page, and with your password change the channel or a setting,
 - relay an APRS or mesh packet,

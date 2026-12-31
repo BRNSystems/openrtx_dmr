@@ -17,7 +17,7 @@ extern "C" {
 
 /**
  * Every field of settings_t by a stable id, with its name, type and range
- * (docs/specs/hostlink-stores.md). The ids are append-only: a new setting
+ * (docs/specs/config-files.md, MDUV380_HOSTLINK.md). The ids are append-only: a new setting
  * takes the next id before SETTING_COUNT, no id is ever moved or reused.
  * Values are in the unit settings_t stores them in. The functions work on
  * the settings_t given, without locking.
@@ -375,6 +375,15 @@ enum settingId {
     SETTING_REC_MISSED,
     SETTING_CW_TRAIN_SPEED,
     SETTING_CW_TRAIN_LESSON,
+    SETTING_DMR_PREAMBLE,
+    SETTING_DTMF_KEYS,
+    SETTING_FREQ_TRIM,
+    SETTING_STANDBY_START,
+    SETTING_STANDBY_PIN,
+    SETTING_APRS_BEACON,
+    SETTING_APRS_MOVE,
+    SETTING_APRS_ACK,
+    SETTING_APRS_PATH,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

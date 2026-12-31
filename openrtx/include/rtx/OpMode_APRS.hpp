@@ -14,6 +14,7 @@
 #include "OpMode.hpp"
 #include "core/audio_path.h"
 #include "core/audio_stream.h"
+#include "core/aprs_auto.h"
 #include "core/aprs_digi.h"
 #include "protocols/data/ax25.h"
 
@@ -45,6 +46,12 @@ private:
     void wrapIl2p();
     void sendKissFrame(rtxStatus_t *const status);
     void sendGameFrame(rtxStatus_t *const status);
+#ifdef CONFIG_APRS_AUTO
+    /**
+     * Send an acknowledgement or a beacon that is due.
+     */
+    void sendAutomatic(rtxStatus_t *const status);
+#endif
     void updateTx(rtxStatus_t *const status);
     void stopTx();
     void finishTx(rtxStatus_t *const status);
@@ -81,9 +88,13 @@ private:
     uint8_t flushBlocks;
     bool txRunning;
     bool messengerTx;
-    bool gameTx; ///< Sending a packet of a game
+    bool gameTx;  ///< Sending a packet of a game
+    bool replyTx; ///< Sending an acknowledgement
     bool encoderFinished;
     bool waitPttRelease;
+#ifdef CONFIG_APRS_AUTO
+    struct aprsAuto automatic = {}; ///< What is sent without PTT.
+#endif
 #ifdef CONFIG_DATA_RX
     /// AFSK decoder state, about 11 KB: on the heap while the mode is enabled
     std::unique_ptr<struct ax25_afsk_decoder> decoder;

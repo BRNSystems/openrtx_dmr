@@ -201,6 +201,23 @@ private:
     bool resumeMic(rtxStatus_t *const status);
 #endif
 
+#if defined(CONFIG_FM_TX_MCU) && defined(CONFIG_DTMF_KEYS)
+    /**
+     * Send the DTMF digits typed during an over in place of the microphone,
+     * which comes back after them.
+     *
+     * @param status: pointer to the RTX status.
+     * @param newCfg: a new radio configuration has been applied.
+     */
+    void updateDtmf(rtxStatus_t *const status, const bool newCfg);
+
+    /**
+     * @return true if the over sends the microphone now, so that digits may
+     * take its place.
+     */
+    bool dtmfAllowed() const;
+#endif
+
     /**
      * End the transmission: release the microphone, turn the radio off and
      * go back to receive.
@@ -368,6 +385,10 @@ private:
     bool   mcuTx;       ///< TX audio runs through the audio loop.
     bool   sendTx;      ///< The over sends a recording.
     uint8_t fmTxMcu;    ///< fmTxMcu configured when the over began.
+#ifdef CONFIG_DTMF_KEYS
+    bool   inDtmf;      ///< Transmitting DTMF digits.
+    uint8_t micTxMcu;   ///< fmTxMcu of the microphone they replace.
+#endif
 #ifdef CONFIG_SELCALL
     bool   idOver;      ///< The over goes through the MCU for the ID.
     bool   inBurst;     ///< Transmitting the MDC1200 ID.

@@ -99,7 +99,7 @@ bool platform_getPttStatus()
 bool platform_pwrButtonStatus()
 {
     /* Suppose radio is always on */
-    return !emulator_state.powerOff;
+    return !emulator_state.powerOff && !emulator_state.knobOff;
 }
 
 void platform_ledOn(led_t led)

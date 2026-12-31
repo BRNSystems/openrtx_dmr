@@ -34,6 +34,8 @@ struct overLog {
     long long heard;        ///< RX: tick the mode was last heard.
     struct eventRecord rec; ///< The over being followed.
     uint32_t smsGeneration; ///< Messages already recorded.
+    uint32_t levels;        ///< RX: RSSI readings in levelSum.
+    int32_t levelSum;       ///< RX: sum of them, dBm.
     uint8_t state;          ///< Idle, TX or RX.
 };
 
@@ -60,6 +62,14 @@ void overlog_reset(struct overLog *ol, const uint32_t smsGeneration);
 bool overlog_update(struct overLog *ol, const rtxStatus_t *status,
                     const rssi_t rssi, const long long now,
                     const datetime_t *time, struct eventRecord *done);
+
+/**
+ * Average level of a recorded reception (docs/specs/event-log.md).
+ *
+ * @param rec: a record.
+ * @return the level in dBm, 0 when the record has none.
+ */
+int8_t overlog_average(const struct eventRecord *rec);
 
 #ifdef __cplusplus
 }

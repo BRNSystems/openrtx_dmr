@@ -45,7 +45,7 @@ The microphone in these modes was not tried.
 | FM | 1750 Hz tone, CTCSS and DCS with signals, tone search, tone tail, roger beep, 5-tone, MDC1200, FleetSync, weather warnings, VOX, noise squelch with weak signals |
 | DMR | repeaters, private calls and answers, talker alias, call alert, radio check, **emergency**, CC finder, radios of other makers |
 | M17 | microphone, reflectors and hotspots, BERT, fast speeds |
-| Data | SSTV in both directions, Hell, OOK remotes, KISS transmit, digipeater, APRS from real stations, APRS with error correction, weather balloons |
+| Data | SSTV in both directions, Hell, OOK remotes, KISS transmit, digipeater, APRS beacons and acknowledgements, APRS from real stations, APRS with error correction, weather balloons |
 | Between radios | file transfer, mesh, radio games |
 | Network | IP over DMR and M17, ping, confirmed data; USB Network on Windows and macOS; web page and test services, also by radio; password; other addresses than 12.x |
 | Recorder | sending a recording, recording your own FM |
@@ -78,13 +78,10 @@ They may work. Try them with a dummy load or low power before you count on them.
 
 ## Small faults you may notice
 
-- The help text of **F1 long** says it speaks a summary. It always opens
-  Messages, unless you assign another action.
-- The key map in **Menu > Help** misses newer keys.
-- In SSTV mode the main screen says "M1" for the sent picture, also when Robot 36
-  or 72 is chosen.
-- `#` shows no help on some entries, for example VOX (TX), Busy ch. and SSTV TX.
-  The [settings reference](settings.md) has the text.
-- An OOK preset is chosen by opening it and pressing Save Profile.
+- `#` shows no help on entries that do something or belong to the channel, for
+  example Tone search and Offset.
 - Some settings can be changed but have no effect any more. They are listed
   under [Unused](settings.md#unused).
+- In `settings.ini` the settings of mesh, standby, scripts, KISS and receiving
+  files are in the section `[radio]`. They stay there, so that saved files
+  still load.

@@ -20,6 +20,9 @@
 #include "ui/ui_field.h"
 #include <string.h>
 #include "ui/ui_strings.h"
+#ifdef CONFIG_SSTV
+#include "protocols/data/sstv.h"
+#endif
 #include "core/utils.h"
 #include "ui/utils.h"
 #ifdef CONFIG_SSTV_RX
@@ -229,6 +232,14 @@ bool _ui_drawSquelch(const ui_state_t *ui_state, point_t pos,
     }
     if (getTick() >= ui_state->sql_shown_until)
         return false;
+
+    if (ui_state->step_shown) {
+        const uint32_t step = freq_steps[last_state.step_index];
+        gfx_print(pos, font, TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
+                  "Step %lu.%02lu kHz", (unsigned long)(step / 1000),
+                  (unsigned long)((step % 1000) / 10));
+        return true;
+    }
 
     const int8_t sql = last_state.settings.sqlDbm;
     char sunit[RSSI_SUNIT_NAME_SIZE];
@@ -465,14 +476,28 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                 break;
             }
 #endif
+            static const char *const sstvModes[SSTV_MODES] = {
+                [SSTV_MODE_MARTIN_M1] = "M1",
+                [SSTV_MODE_ROBOT_36] = "R36",
+                [SSTV_MODE_ROBOT_72] = "R72",
+            };
             gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                      theme_color(THEME_TEXT), "SSTV M1 %s",
+                      theme_color(THEME_TEXT), "SSTV %s %s",
+                      sstvModes[state.settings.sstvTxMode % SSTV_MODES],
                       state.sstvScreenshot ? "screen" : "test card");
             break;
         }
 #endif
     #ifdef CONFIG_APRS
         case OPMODE_APRS:
+#ifdef CONFIG_APRS_AUTO
+            if (last_state.aprsSos) {
+                gfx_print(layout.line2_pos, layout.line2_font,
+                          TEXT_ALIGN_CENTER, theme_color(THEME_WARNING),
+                          "SOS beacon on");
+                break;
+            }
+#endif
             gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
                   theme_color(THEME_TEXT), "APRS 1200 AFSK");
             break;

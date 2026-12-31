@@ -14,7 +14,7 @@ Follow-up of [sstv-rx.md](sstv-rx.md) on the flash file system of
 - Every picture the SSTV receiver decodes, shown on the screen or not, is
   written to a file in `/sstv/` while it is received, when the setting
   "SSTV Save" asks for it. The picture on the screen is unaffected.
-- "SSTV Save" (messages menu, `settings.sstv_save`): **Off**; **On**, keep
+- "SSTV Save" (Messages > SSTV, `settings.sstv_save`): **Off**; **On**, keep
   every picture with at least 16 received rows (an eighth: a false VIS
   header with no picture after it is not kept); **Full**, keep only
   pictures with at least 120 of the 128 rows. Default **Off**: the file
@@ -24,7 +24,7 @@ Follow-up of [sstv-rx.md](sstv-rx.md) on the flash file system of
 - "SSTV Keep" (`settings.sstv_keep`): how many pictures `/sstv/` holds, 5,
   10, 20, 50 or 100. After a picture is kept, the oldest are removed until
   the count fits. Default 20 (about 0.8 MB).
-- "SSTV Pictures" (messages menu): the saved pictures, newest first; Enter
+- "SSTV Pictures" (Messages > SSTV): the saved pictures, newest first; Enter
   shows one full screen, Up/Down the next older or newer, any other key
   back to the list. "No pictures" when the directory is empty or missing.
 - Rows missing in the middle (signal fade) are black; when the picture ends
@@ -158,7 +158,7 @@ BMP to PNG, settings with four bytes, pulling from a fake volume.
 
 ## Isolation
 `CONFIG_SSTV_SAVE` in `platform/targets/MD-UV3x0/hwconfig.h`. Modules
-`core/sstv_file`, `core/sstv_save`; UI entries in the messages menu.
+`core/sstv_file`, `core/sstv_save`; UI entries in Messages > SSTV.
 
 ## Open
 1. Counter at 99999: rename the directory's files down, or wrap.

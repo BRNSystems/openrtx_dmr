@@ -14,6 +14,7 @@
 #include "rtx/rtx.h"
 #include "core/tone_search.h"
 #include "core/roger_beep.h"
+#include "core/dtmf_keys.h"
 #include "core/mesh.h"
 #include <errno.h>
 #include <stdio.h>
@@ -263,6 +264,18 @@ static void _ui_getTuningValue(char *buf, const uint8_t max_len,
                 [FM_ADMIT_NUM] = "",
             };
             sniprintf(buf, max_len, "%s", admit[s->fmAdmit]);
+            return;
+        }
+#endif
+#ifdef CONFIG_DTMF_KEYS
+        case TUNE_DTMF_KEYS: {
+            static const char *const keys[] = {
+                [DTMF_KEYS_NO_HASH] = "0-9 *",
+                [DTMF_KEYS_ALL] = "0-9 * #",
+                [DTMF_KEYS_OFF] = "Off",
+                [DTMF_KEYS_NUM] = "Off",
+            };
+            sniprintf(buf, max_len, "%s", keys[s->dtmfKeys]);
             return;
         }
 #endif
@@ -862,6 +875,15 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
         case R_STEP:
             value = freq_steps[last_state.step_index];
             break;
+#ifdef CONFIG_FREQ_TRIM
+        case R_FREQ_TRIM: {
+            const int8_t trim = last_state.settings.freqTrim;
+            const uint8_t size = (trim < 0) ? -trim : trim;
+            sniprintf(buf, max_len, "%c%u.%u ppm", (trim < 0) ? '-' : '+',
+                      size / 10U, size % 10U);
+            return 0;
+        }
+#endif
 #ifdef CONFIG_MASTER_TX_POWER
         case R_TX_POWER:
             sniprintf(buf, max_len, "%s",
@@ -2215,6 +2237,12 @@ int _ui_getFMValueName(char* buf, uint8_t max_len, uint8_t index)
             break;
 #endif
 
+#ifdef CONFIG_DTMF_KEYS
+        case FM_DTMF_KEYS:
+            _ui_getTuningValue(buf, max_len, TUNE_DTMF_KEYS);
+            break;
+#endif
+
 #ifdef CONFIG_RSSI_CAL
         case FM_SQL_AUTO:
             if (_ui_sqlAutoListening())
@@ -2271,6 +2299,11 @@ static const char *keyActionName(const uint8_t action)
         [KEY_ACTION_DMR_ALERT] = "Call alert",
         [KEY_ACTION_DMR_CHECK] = "Radio check",
         [KEY_ACTION_DMR_EMERGENCY] = "Emergency",
+        [KEY_ACTION_SUMMARY] = "Summary",
+        [KEY_ACTION_SQL_UP] = "Sql up",
+        [KEY_ACTION_SQL_DOWN] = "Sql down",
+        [KEY_ACTION_STEP] = "Next step",
+        [KEY_ACTION_APRS_SOS] = "APRS emergency",
     };
 
     return names[action % KEY_ACTIONS];
@@ -2310,11 +2343,11 @@ int _ui_getAccessibilityValueName(char *buf, uint8_t max_len, uint8_t index)
             break;
         case A_KEY_F1:
             sniprintf(buf, max_len, "%s",
-                      keyActionName(last_state.settings.keyF1Short));
+                      keyActionName(settings_keyAction(&last_state.settings, false)));
             break;
         case A_KEY_F1_LONG:
             sniprintf(buf, max_len, "%s",
-                      keyActionName(last_state.settings.keyF1Long));
+                      keyActionName(settings_keyAction(&last_state.settings, true)));
             break;
 #ifdef CONFIG_BATTERY_WARN
         case A_BATTERY_WARN:
@@ -3852,6 +3885,12 @@ static const struct menuHelp menuHelps[] = {
     { "DMR", _ui_getDMREntryName, SETTINGS_DMR },
 #endif
     { "FM", _ui_getFMEntryName, SETTINGS_FM },
+#if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
+    { "Scope & Fox", _ui_scopeSettingsName, SETTINGS_SCOPE },
+#endif
+#ifdef CONFIG_SMS_HISTORY
+    { "Messages", _ui_getSmsMenuItem, SMS_MENU },
+#endif
     { "Accessibility", _ui_getAccessibilityEntryName, SETTINGS_ACCESSIBILITY },
 #ifdef CONFIG_SETTINGS_FILE
     // Screens of _ui_drawSettingsList()
@@ -3866,6 +3905,9 @@ static const struct menuHelp menuHelps[] = {
 #endif
 #ifdef CONFIG_PIN_LOCK
     { "Security", _ui_settingsListEntryName, SETTINGS_SECURITY },
+#endif
+#ifdef CONFIG_APRS
+    { "APRS", _ui_settingsListEntryName, SETTINGS_APRS },
 #endif
 #endif
 #if defined(CONFIG_USB_NET) && defined(CONFIG_NET_SERVICES)

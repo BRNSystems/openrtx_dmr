@@ -38,6 +38,7 @@ typedef struct {
     float volumeLevel;
     float chSelector;
     bool PTTstatus;
+    bool knobOff;
     bool powerOff;
 } emulator_state_t;
 

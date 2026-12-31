@@ -117,6 +117,9 @@ typedef struct
 #ifdef CONFIG_FM_MIC_GAIN
     int8_t   fmMicGain;     /**< FM microphone gain, dB        */
 #endif
+#ifdef CONFIG_FREQ_TRIM
+    int8_t   freqTrim;      /**< Oscillator trim, 0.1 ppm      */
+#endif
 #ifdef CONFIG_TX_FREQ_SHIFT
     int16_t  dmrTxShift;    /**< DMR TX shift, Hz              */
     int16_t  pocsagTxShift; /**< POCSAG UHF TX shift, Hz       */
@@ -184,7 +187,8 @@ typedef struct
              dmrQuick    : 1,          /**< dmrDstId was typed in      */
              dmrTones    : 2,          /**< enum dmrTones              */
              dmrAdmit    : 2;          /**< enum dmrAdmit              */
-    uint8_t  dmrReply;                 /**< enum dmrReplyTime          */
+    uint8_t  dmrReply    : 5,          /**< enum dmrReplyTime          */
+             dmrPreamble : 3;          /**< dmrSignal_preambles()      */
     char     dmrRxAlias[32];           /**< Talker alias of the call   */
 #endif
 #ifdef CONFIG_YSF

@@ -20,12 +20,12 @@ Definition 1.0 (the USB transport of PTP) and ISO 15740 (PTP). No code of
 another project was used.
 
 ## Behaviour
-- **Settings > Radio > USB Files** (last entry, on targets with
-  `CONFIG_USB_MTP`): the USB port stops being the serial port and comes back
+- **Menu > USB Files**, also Settings > Radio > USB & screen > USB Files (on
+  targets with `CONFIG_USB_MTP`): the USB port stops being the serial port and comes back
   as an MTP device; the screen says "Open on the PC". **Back** returns to
   the serial port; so does any other screen taking over (low battery).
   At boot the port is always the serial port.
-- **Settings > Radio > USB Files End:** "Back" (default) or "PC Close".
+- **Settings > Radio > USB & screen > USB Files End:** "Back" (default) or "PC Close".
   With "PC Close" the PC's CloseSession (a file manager unmounting the
   device, `jmtpfs` unmounted) or Device Reset also returns to the serial
   port. "Back" is the default because mtp-tools open and close a session

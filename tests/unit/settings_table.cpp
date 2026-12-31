@@ -325,6 +325,15 @@ static const char *const NAMES[] = {
     "rec_missed",
     "cw_train_speed",
     "cw_train_lesson",
+    "dmr_preamble",
+    "dtmf_keys",
+    "freq_trim",
+    "standby_start",
+    "standby_pin",
+    "aprs_beacon",
+    "aprs_move",
+    "aprs_ack",
+    "aprs_path",
 };
 
 static bool isNumber(const struct settingInfo *info)

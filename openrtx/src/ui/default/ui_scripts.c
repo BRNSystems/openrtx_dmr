@@ -239,8 +239,12 @@ static void settingsKey(const kbd_msg_t msg)
 
 bool _ui_scriptsKey(const kbd_msg_t msg)
 {
-    if (msg.long_press)
+    if (msg.long_press) {
+        if ((msg.keys == KEY_HASH) && (sc->view == VIEW_SETTINGS)
+            && (sc->editing == false))
+            _ui_helpShowSetting("Scripts", settingNames[sc->setting]);
         return true;
+    }
 
     sc->message[0] = '\0';
     switch (sc->view) {

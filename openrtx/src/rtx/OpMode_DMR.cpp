@@ -32,6 +32,7 @@
 #include "core/recorder.h"
 #endif
 #include <new>
+#include <stdlib.h>
 #include <string.h>
 #include <errno.h>
 
@@ -151,6 +152,8 @@ static constexpr long long REPEAT_MS = 10000;
 static constexpr long long RESPONSE_DELAY_MS = 120;
 /// ... and its last packet again within this time is a repeat.
 static constexpr long long DATA_REPEAT_MS = 20000;
+/// Receivers stay awake this long after data: no preamble is needed.
+static constexpr long long DATA_AWAKE_MS = 3000;
 
 /*
  * Data state, allocated while the mode is enabled: the reassembly buffer and
@@ -164,8 +167,10 @@ struct dmrDataBuffers {
     struct dmrDataResponse response; ///< Our answer to a confirmed packet.
     struct dmrDataBursts bursts;     ///< Built by dataNext(), in tx.
     uint8_t tx[DMR_DATA_TX_BYTES];   ///< Being sent.
+    uint8_t *preamble;               ///< Its preamble, on the heap, or null.
     bool fromNet;                    ///< The PC packet is of USB Network.
     long long blockAt;               ///< When the last data burst came.
+    long long sentAt;                ///< When the last data went out.
     long long confirmedAt;           ///< When the last confirmed packet came.
     long long responseAt;            ///< When our answer goes out.
     struct dmrAliasRx alias;  ///< Talker alias of the call being received.
@@ -361,6 +366,8 @@ void OpMode_DMR::disable()
             hostlink_dmrTxDone(-ECANCELED);
     }
 
+    if (data != nullptr)
+        free(data->preamble);
     delete data;
     data = nullptr;
 
@@ -836,6 +843,29 @@ void OpMode_DMR::spyBursts(const rtxStatus_t *const status)
     }
 }
 
+void OpMode_DMR::addPreamble(const rtxStatus_t *const status)
+{
+    struct dmrDataBursts *bursts = &data->bursts;
+    const long long now = getTick();
+    const uint8_t count = dmrSignal_preambles(status->dmrPreamble);
+    const bool awake = ((now - data->blockAt) < DATA_AWAKE_MS)
+                    || ((now - data->sentAt) < DATA_AWAKE_MS);
+
+    bursts->preambles = 0;
+    if ((count == 0) || data->txReply || awake)
+        return;
+
+    // Without memory the packet goes out alone
+    free(data->preamble);
+    data->preamble = (uint8_t *)malloc(count * DMR_CSBK_BYTES);
+    if (data->preamble == nullptr)
+        return;
+
+    dmrSignal_preamble(bursts->bytes, bursts->blocks, count, data->preamble);
+    bursts->preamble = data->preamble;
+    bursts->preambles = count;
+}
+
 void OpMode_DMR::dataSend(rtxStatus_t *const status)
 {
     if (data->sending != DATA_TX_NONE) {
@@ -855,7 +885,11 @@ void OpMode_DMR::dataSend(rtxStatus_t *const status)
             if (data->failed)
                 dmrArq_abort(&data->arq, -ETIMEDOUT);
         }
+        if (data->failed == false)
+            data->sentAt = getTick();
         data->sending = DATA_TX_NONE;
+        free(data->preamble);
+        data->preamble = nullptr;
     }
 
     // Wait for the end of a voice transmission
@@ -868,6 +902,9 @@ void OpMode_DMR::dataSend(rtxStatus_t *const status)
     int ret = dataNext(status);
     if (ret == 0)
         return;
+
+    if (ret > 0)
+        addPreamble(status);
 
     if ((ret > 0) && (dmr_sendData(&data->bursts) == 0)) {
         data->sending = data->next;

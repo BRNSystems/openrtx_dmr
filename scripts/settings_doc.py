@@ -37,21 +37,6 @@ NO_MENU = {
     "contrast": "Not used: these displays have no contrast setting.",
 }
 
-# Settings the firmware stores but no longer reads
-UNREAD = ("sql_level", "aprs_to", "aprs_text")
-
-# Entries the menu calls otherwise than settings_help.c
-LABELS = {
-    "vox_level": "VOX (TX)",
-    "fm_admit": "Busy ch.",
-    "sstv_tx_mode": "SSTV TX",
-    "script_tx": "May transmit",
-    "script_boot": "At power-on",
-    "script_tx_share": "Share",
-    "script_tx_low_hz": "From MHz",
-    "script_tx_high_hz": "To MHz",
-}
-
 # Remarks per menu place
 PLACE_NOTES = {
     "Settings > M17": "Only in the `_mod` builds, for modified radios.",
@@ -373,6 +358,9 @@ def read_fields(src, text):
             fields[name] = "netPages"
     # The setting that getField() leaves to its default case
     fields["REC_MIN_FREE"] = "recMinFree"
+    # Two fields each, both 0 by default
+    fields["KEY_F1"] = "keyF1Short"
+    fields["KEY_F1_LONG"] = "keyF1Long"
     return fields
 
 
@@ -472,7 +460,7 @@ def build_page():
     for sid, (where, text, choices) in helps.items():
         info = infos[sid]
         name = info["name"]
-        if text.startswith("Unused") or (name in UNREAD):
+        if text.startswith("Unused"):
             unused.append(name)
             continue
         value = None
@@ -490,7 +478,7 @@ def build_page():
             others.append(["-"] + row)
         elif place.startswith(("Settings", "Messages", "Tools", "Games")):
             groups.setdefault(place, []).append(
-                [cell(LABELS.get(name, label))] + row)
+                [cell(label)] + row)
         else:
             others.append([cell(where or "-")] + row)
 

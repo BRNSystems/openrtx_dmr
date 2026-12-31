@@ -515,9 +515,8 @@ void OpMode_M17::offState(rtxStatus_t *const status)
         return;
     }
 
-    // Sleep for 30ms if there is nothing else to do in order to prevent the
-    // rtx thread looping endlessly and locking up all the other tasks
-    sleepFor(0, 30);
+    // Whatever brought the mode here may not be sent: listen again
+    startRx = true;
 }
 
 void OpMode_M17::rxState(rtxStatus_t *const status)
@@ -707,7 +706,9 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
        && (arqPoll(status, lock) || ((lock == false) && takeNet(status))))
         smsRequest = netReady = true;
     #endif
-    if(voicePtt() || smsRequest)
+    const bool ptt = voicePtt() && !rtx_txDisabledForFileSend(
+                                       status, recordingSendActive());
+    if(ptt || smsRequest)
     {
         demodulator.stopBasebandSampling();
         locked = false;

@@ -257,6 +257,7 @@ static void dmrConfigure(rtxStatus_t *cfg, const channel_t *ch)
     cfg->dmrEmergencyMode = state.settings.dmrEmergency;
     cfg->dmrCcFinder    = state.settings.dmrCcFinder;
     cfg->dmrReply       = state.settings.dmrReply;
+    cfg->dmrPreamble    = state.settings.dmrPreamble;
     cfg->dmrAdmit       = state.settings.dmrAdmit;
     cfg->dmrTones       = state.settings.dmrTones;
 }
@@ -454,6 +455,9 @@ void *ui_threadFunc(void *arg)
 #ifdef CONFIG_FM_MIC_GAIN
             rtx_cfg.fmMicGain     = state.settings.fmMicGain;
 #endif
+#ifdef CONFIG_FREQ_TRIM
+            rtx_cfg.freqTrim      = state.settings.freqTrim;
+#endif
 #ifdef CONFIG_TX_FREQ_SHIFT
             rtx_cfg.dmrTxShift    = state.settings.dmrTxShift
                                   * TX_SHIFT_UNIT_HZ;
@@ -608,6 +612,15 @@ static void watchKnob(struct standbyWatch *knob, struct darkWatch *dark,
 
     if (step != STANDBY_NONE)
         trace_event("knob: step %u, vbat %u mV", step, platform_getVbat());
+
+#ifdef CONFIG_STANDBY
+    if (step == STANDBY_NOTICE)
+        log_write(LOG_LEVEL_WARN, "standby", "off in %u minutes",
+                  STANDBY_NOTICE_MS / 60000U);
+    if ((step == STANDBY_POWER_OFF) && knob->active)
+        log_write(LOG_LEVEL_WARN, "standby", "over, the radio goes off");
+    state.standbyEnds = knob->active && knob->noticed;
+#endif
 
     // Powering down from standby stays silent
     if (step == STANDBY_POWER_OFF) {

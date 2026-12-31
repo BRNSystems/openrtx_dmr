@@ -44,7 +44,7 @@ Object.assign(KEYS, {
 });
 
 export const STATUS_NAMES = {
-  1: 'not in the right mode', 2: 'no such file or area', 5: 'error',
+  1: 'not in the right mode, or TX is disabled', 2: 'no such file or area', 5: 'error',
   9: 'file not open for that', 11: 'try again', 12: 'out of memory',
   16: 'busy', 17: 'file exists', 19: 'no file system on the radio',
   20: 'not a directory', 21: 'is a directory', 22: 'invalid argument',

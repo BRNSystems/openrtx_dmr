@@ -8,6 +8,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "core/freq_trim.h"
 #include "core/tx_power.h"
 
 TEST_CASE("TX power levels expose the GDCKO low-power steps", "[txpower]")
@@ -63,4 +64,13 @@ TEST_CASE("TX power levels step lowest first", "[txpower]")
             == TX_POWER_LEVEL_8);
     REQUIRE(tx_power_level_next(TX_POWER_50_MW, false, false)
             == TX_POWER_25_MW);
+}
+
+TEST_CASE("Frequency trim follows the frequency", "[freqtrim]")
+{
+    REQUIRE(freqTrim_apply(433500000, 0) == 433500000);
+    REQUIRE(freqTrim_apply(433500000, 20) == 433500867);
+    REQUIRE(freqTrim_apply(433500000, -20) == 433499133);
+    REQUIRE(freqTrim_apply(145000000, 100) == 145001450);
+    REQUIRE(freqTrim_apply(480000000, -FREQ_TRIM_MAX) == 479995200);
 }

@@ -404,7 +404,7 @@ HOSTLINK_UDP_PORT = 4007
 
 # enum hostlinkStatus: Linux errno numbers, whatever the PC runs
 STATUS_NAMES = {
-    1: "not in the right mode (EPERM)",
+    1: "not allowed now: TX is disabled, or not in the right mode (EPERM)",
     2: "no such file or NVM area (ENOENT)",
     5: "error (EIO)",
     9: "file not open for that (EBADF)",
@@ -2439,6 +2439,14 @@ def parse_log_record(data: bytes) -> dict:
             "dst": dst.rstrip(b"\0").decode("ascii", "replace")}
 
 
+def log_average(r: dict) -> int | None:
+    """Average level of a reception, dBm, None when the record has none."""
+    if MODE_NAMES.get(r["mode"], "").startswith("DMR"):
+        steps = (r["extra"] >> 4) & 7
+        return r["rssi"] - 2 * (steps - 1) if steps else None
+    return r["extra"] - 256 if r["extra"] else None
+
+
 def log_record_text(r: dict) -> str:
     kind = LOG_KINDS.get(r["kind"], "?")
     text = (f"{log_time(r['time'])} {kind:3s} "
@@ -2448,6 +2456,9 @@ def log_record_text(r: dict) -> str:
         text += f" {r['extra'] * 50} mW"
     elif r["kind"] == 2:
         text += f" {r['rssi']} dBm"
+        average = log_average(r)
+        if average is not None:
+            text += f" (average {average})"
     if r["src"] or r["dst"]:
         text += f" {r['src'] or '-'} > {r['dst'] or '-'}"
     return text
@@ -5053,7 +5064,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_sms)
 
     p = sub.add_parser("rtty", help="send an RTTY text message")
-    p.add_argument("id", type=int, help="station ID, 0 for everybody")
+    p.add_argument("id", type=int, help="station ID, 16777215 for everybody")
     p.add_argument("text")
     p.set_defaults(func=cmd_rtty)
 

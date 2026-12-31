@@ -69,6 +69,10 @@ typedef struct {
     bool txDisable;
     bool uiTxDisable;
     bool standby;           // On but dark, core/standby.h
+    bool standbyEnds;       // Its time limit is near
+#ifdef CONFIG_APRS_AUTO
+    bool aprsSos;           // The SOS beacon runs, core/aprs_auto.h
+#endif
 #ifdef CONFIG_SSTV
     bool sstvScreenshot;
 #endif
@@ -239,6 +243,15 @@ void state_task();
  * @return the new volume, 0 - 255.
  */
 uint8_t state_volume(const uint8_t knob, const uint8_t previous);
+
+/**
+ * Whether the radio would send a message of its own now, or one of the PC's:
+ * not on a receive-only channel, in a menu, locked, or in standby unless
+ * everything may be sent there. The caller holds state_mutex.
+ *
+ * @return true if a message handed to the rtx would be sent.
+ */
+bool state_txAllowed(void);
 
 /**
  * Reset the fields of radio state containing user settings and VFO channel.

@@ -30,6 +30,8 @@ may therefore stay on. Two consequences:
   `state.txDisable`; it never clears it, nor the receive-only flag.
 - Leaving: the knob turned on brings back the screen, sound and keys as they
   were, at once. A message or call received meanwhile is shown.
+- Five minutes before the time limit a line goes into the text log, and
+  scripts get an event.
 - The end: after the time limit the radio saves what it has to and powers
   down, as with the knob today. Switching it on needs the knob, as ever.
 
@@ -39,6 +41,8 @@ may therefore stay on. Two consequences:
 | `standby` | Knob off | Power off, Stay on | Power off |
 | `standby_time` | Stay on for | 1, 4, 12, 24 h | 4 h |
 | `standby_tx` | Stay on, TX | Off, On, Answers | Off |
+| `standby_start` | When dark, do | Nothing, Scan, Dual watch, Script | Nothing |
+| `standby_pin` | PIN after dark | Off, On | Off |
 
 "Answers" sends only what replies to something received: acknowledgements of
 texts and confirmed data, answers to pings, radio checks and call alerts, and
@@ -46,6 +50,21 @@ the receiving side of a file transfer, each if its own setting allows it. PTT,
 beacons, scripts, mesh relays, the PC and own messages stay blocked. The bit
 `txRepliesOnly` of the rtx status counts as a TX inhibit everywhere, except in
 `rtx_replyDisabled()`, which answers ask instead; `txDisable` blocks these too.
+
+"When dark, do" starts something on entering and ends it on leaving:
+- Scan: memories or VFO, as the screen shows. A scan already running goes on
+  and is not ended.
+- Dual watch: as if switched on, its setting is not changed.
+- Both need a main screen: with a menu or tool left open nothing starts.
+- Script: `/scripts/dark.rtx`, from any screen. One that is missing is
+  noted in the log.
+
+"PIN after dark" asks for the power-on PIN on leaving, with TX off until it is
+right. Without a PIN it does nothing. Both settings also apply to the radio
+going dark with the knob on.
+
+Scripts get the event `standby` with the value 1 on entering, 0 on leaving, and
+2 when the time limit is near (docs/specs/automation.md).
 
 ## Dark with the knob on
 Settings > Security > Blackout: "Everything", for a radio that works unseen, as
@@ -98,11 +117,9 @@ the receiver. `CONFIG_RX_SAVE`: MD-UV3x0 and the emulator.
   configuration (`txDisable`, `ledsOff`).
 - `audioPath_muteSpeaker()`: silences the speaker, the audio paths stay, so
   recordings go on.
-- Trace: `knob: step N` (1 enter, 2 leave, 3 power down).
+- Trace: `knob: step N` (1 enter, 2 leave, 3 power down, 4 notice).
+- `ui_standby.c`: what is started and ended.
 - `CONFIG_STANDBY`: MD-UV3x0 and the emulator.
 
 ## Later
 - What the low power watch saves: to be measured with an ammeter.
-- What to do on entering: as left, scan, dual watch, run a script; events for
-  scripts (knob off, knob on, standby about to end).
-- The PIN asked again on leaving.

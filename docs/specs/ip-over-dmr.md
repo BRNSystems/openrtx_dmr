@@ -173,7 +173,7 @@ so the PC's Internet traffic does not come here.
 
 Nothing, unless Settings > DMR Extras > USB net TX (`usb_net_tx`) is On (sent
 once, rate 1/2) or Confirmed (stage 2, rate 3/4). Off by default. Then, in a
-DMR channel only:
+DMR channel, or as [IP over M17](ip-over-m17.md) in an M17 one:
 
 * packets from the PC's own address to a single radio. No broadcast, no
   talkgroup, no other network, no IPv6;

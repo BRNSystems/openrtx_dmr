@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 261 settings in use.
+There are 271 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -34,6 +34,7 @@ There are 261 settings in use.
 - [Settings > Radio > TX & shift](#settings--radio--tx--shift)
 - [Settings > Selcall](#settings--selcall)
 - [Settings > Security](#settings--security)
+- [Settings > APRS](#settings--aprs)
 - [Settings > DMR](#settings--dmr)
 - [Settings > Radio > Modem & debug](#settings--radio--modem--debug)
 - [Settings > Radio > Scan](#settings--radio--scan)
@@ -42,7 +43,6 @@ There are 261 settings in use.
 - [Settings > RTTY](#settings--rtty)
 - [Settings > POCSAG](#settings--pocsag)
 - [Settings > CW](#settings--cw)
-- [Settings > APRS](#settings--aprs)
 - [Games](#games)
 - [Messages](#messages)
 - [Settings > Scope & Fox](#settings--scope--fox)
@@ -87,9 +87,9 @@ There are 261 settings in use.
 | Voice | `vp_level` | ui | 0 = None<br>1 = Beep<br>2 = Low<br>3 = Medium<br>4 = High | 0 = None | Voice prompts. |
 | Phonetic | `vp_phonetic` | ui | 0 = Off<br>1 = On | 0 = Off | Spell letters phonetically (Alfa, Bravo). |
 | Battery beep | `battery_warn` | ui | 0 = Off<br>1 = On | 0 = Off | Two low beeps when the battery reaches 20, 10 and 5 %. |
-| F1 short | `key_f1` | ui | 0 = Default<br>1 = None<br>2 = Scan<br>3 = A/B<br>4 = Dual watch<br>5 = Scope<br>6 = Recorder<br>7 = TX power<br>8 = Mode<br>9 = Bandwidth<br>10 = Key lock<br>11 = Macro menu<br>12 = Voice<br>13 = Call alert<br>14 = Radio check<br>15 = Emergency | 0 = Default | What a short press of the side button F1 does on the main screens. Default opens Messages, or replays the last voice prompt when voice is on. When F1 long is not Default, the short action runs on release. |
+| F1 short | `key_f1` | ui | 0 = Default<br>1 = None<br>2 = Scan<br>3 = A/B<br>4 = Dual watch<br>5 = Scope<br>6 = Recorder<br>7 = TX power<br>8 = Mode<br>9 = Bandwidth<br>10 = Key lock<br>11 = Macro menu<br>12 = Voice<br>13 = Call alert<br>14 = Radio check<br>15 = Emergency<br>16 = Summary<br>17 = Sql up<br>18 = Sql down<br>19 = Next step<br>20 = APRS emergency | 0 = Default | What a short press of the side button F1 does on the main screens. Default opens Messages, or replays the last voice prompt when voice is on. When F1 long is not Default, the short action runs on release. |
 | Volume lock | `volume_lock` | radio | 0 to 255 | 0 | On keeps the volume the knob had then; turning the knob changes nothing until it is Off again. volume_lock is the level, 1-255, 0 for the knob. |
-| F1 long | `key_f1_long` | ui | as `key_f1` | 0 = Default | What a long press of the side button F1 does on the main screens. Default speaks the channel summary, or opens Messages. |
+| F1 long | `key_f1_long` | ui | as `key_f1` | 0 = Default | What a long press of the side button F1 does on the main screens. Default opens Messages; Summary speaks what is set on the channel. |
 
 ## Settings > Radio > USB & screen
 
@@ -118,10 +118,11 @@ Only in the `_mod` builds, for modified radios.
 
 | Entry | Key | Section | Values | Default | Meaning |
 |---|---|---|---|---|---|
-| Sql hyst. | `sql_hysteresis` | radio | 0 = 1 dB<br>1 = 2 dB<br>2 = 3 dB<br>3 = 4 dB | 0 = 1 dB | The squelch closes this much below where it opened. |
+| Sql hyst. | `sql_hysteresis` | radio | 0 = 1 dB<br>1 = 2 dB<br>2 = 3 dB<br>3 = 4 dB | 0 = 1 dB | The squelch opens this much above its level and closes this much below it. |
 | VOX (TX) | `vox_level` | radio | 0 to 9 | 0 | In FM, speech transmits without the PTT: 0 off, 1 loud speech only, 9 the quietest. The radio listens only while nothing is received and its speaker is silent. The start of the first word is not sent. An over ends at the TX timer, or after 3 minutes when the timer is off. |
 | VOX hang | `vox_hang` | radio | 0 = 0.5 s<br>1 = 1 s<br>2 = 2 s<br>3 = 3 s | 1 = 1 s | How long it is quiet before an over started by VOX ends. |
-| Busy ch. | `fm_admit` | fm | 0 = Always send<br>1 = Not on signal<br>2 = Only on RX tone | 0 = Always send | When PTT is refused in FM: never, while the squelch is open, or then only if the signal does not have the RX tone. Press PTT again once the channel is free. |
+| DTMF keys | `dtmf_keys` | fm | 0 = 0-9 and \*<br>1 = 0-9, \* and #<br>2 = Off | 0 = 0-9 and \* | In FM, the keys pressed on the main screens while transmitting are sent as DTMF tones instead of the microphone. The # key sends the tone burst, or DTMF too. |
+| When busy | `fm_admit` | fm | 0 = Always send<br>1 = Not on signal<br>2 = Only on RX tone | 0 = Always send | When PTT is refused in FM: never, while the squelch is open, or then only if the signal does not have the RX tone. Press PTT again once the channel is free. |
 | Mic gain | `fm_mic_gain_db` | fm | -12 to 12, in steps of 3 | -3 | FM microphone gain, dB. |
 | Search sets | `tone_search_tx` | radio | 0 = RX tone<br>1 = RX and TX | 0 = RX tone | Tone search: the tone found becomes the RX tone, or the RX and TX tones. |
 | Sql type | `sql_mode` | radio | 0 = RSSI<br>1 = Noise<br>2 = Both | 0 = RSSI | What opens the squelch: the signal strength, how quiet the received audio is, or both. |
@@ -137,7 +138,7 @@ Only in the `_mod` builds, for modified radios.
 | USB VOX | `usb_vox_hang` | storage | 1 to 30 | 5 | How long the PC's audio is quiet before USB TX Auto stops transmitting, in steps of 0.1 s. Short for packet modes, long for voice. |
 | USB spk | `usb_sound_spk` | storage | 0 = Off<br>1 = On | 0 = Off | While the PC plays on the USB sound card and the radio receives, its audio comes out of the speaker. A received signal, a voice prompt or a playback takes the speaker over; nothing plays during TX. |
 | USB 48k | `usb_sound_48k` | storage | 0 = Off<br>1 = On | 0 = Off | The USB sound card runs at the rate the audio runs at, 8 kHz here (or the recorder's rate), so the radio resamples nothing. 48k shows 48 kHz both ways, for PC software that will not take another rate. A change reconnects the USB port. |
-| USB sound | `usb_sound` | storage | 0 = Off<br>1 = Radio<br>2 = Mic | 1 = Radio | A USB sound card next to the serial port, for fldigi, WSJT-X or Direwolf: 48 kHz mono, it records the received audio or the microphone. On a change the USB port reconnects, so the serial port closes for a moment. |
+| USB sound | `usb_sound` | storage | 0 = Off<br>1 = Radio<br>2 = Mic | 1 = Radio | A USB sound card next to the serial port, for fldigi, WSJT-X or Direwolf. It records the received audio or the microphone. On a change the USB port reconnects, so the serial port closes for a moment. |
 
 ## Settings > Radio > TX & shift
 
@@ -155,6 +156,7 @@ Only in the `_mod` builds, for modified radios.
 | Timer alert | `tot_alert` | radio | 0 = Off<br>1 = 10 s before<br>2 = 30 s before | 0 = Off | Beep before the TX timer runs out. |
 | PTT toggle | `ptt_toggle` | radio | 0 = Off<br>1 = On | 0 = Off | FM: a short PTT press keeps transmitting and the next press ends it; a long press transmits while held. |
 | Low pwr trim | `tx_low_trim` | radio | -8 to 8 | 0 | Power-control steps added to the 25, 10, 5 and 1 mW levels, which are estimates: raise it if they measure low, lower it if high. |
+| Frequency trim | `freq_trim` | radio | -100 to 100 | 0 | Correction of the frequency of the radio, receiving and transmitting: raise it if the radio is low. A step is 43 Hz at 433 MHz. |
 
 ## Settings > Selcall
 
@@ -181,8 +183,23 @@ Only in the `_mod` builds, for modified radios.
 | Knob off | `standby` | radio | 0 = Power off<br>1 = Stay on | 0 = Power off | With the volume knob off the radio is off, or stays on: dark, silent and without keys, while receive, scan and recording go on. The battery level is not shown then. |
 | Stay on for | `standby_time` | radio | 0 = 1 h<br>1 = 4 h<br>2 = 12 h<br>3 = 24 h | 1 = 4 h | The radio goes off after this long with the knob off. |
 | Stay on, TX | `standby_tx` | radio | 0 = Off<br>1 = On<br>2 = Answers | 0 = Off | What the radio may transmit with the knob off or dark. Answers: only answers to what it receives, no beacons and no PTT. |
+| When dark, do | `standby_start` | radio | 0 = Nothing<br>1 = Scan<br>2 = Dual watch<br>3 = Script | 0 = Nothing | What the radio starts as it goes dark or the knob is off, and ends after. Scan and dual watch only from the main screen. Script: the one with the name dark. |
+| PIN after dark | `standby_pin` | radio | 0 = Off<br>1 = On | 0 = Off | The radio asks for the PIN after it was dark or the knob off, not only at power on. |
 | Battery save | `rx_save` | radio | 0 = Off<br>1 = When dark<br>2 = Always | 0 = Off | On a channel quiet for 5 s the receiver is off, and on for a moment every off time to look for a signal above the squelch. The start of a call or a short message may be lost. |
 | Off time | `rx_save_sleep` | radio | 0 = 0.2 s<br>1 = 0.5 s<br>2 = 1 s<br>3 = 2 s | 0 = 0.2 s | How long the receiver is off each time. More time saves more battery, but more of a call may be lost. |
+
+## Settings > APRS
+
+| Entry | Key | Section | Values | Default | Meaning |
+|---|---|---|---|---|---|
+| Beacon | `aprs_beacon` | aprs | 0 = Off<br>1 = 1 min<br>2 = 2 min<br>3 = 5 min<br>4 = 10 min<br>5 = 15 min<br>6 = 30 min<br>7 = 60 min | 0 = Off | APRS mode: send the position by itself after this time. Needs a GPS fix. Transmits without PTT, on a quiet channel. |
+| Beacon after move | `aprs_move` | aprs | 0 = Off<br>1 = 100<br>2 = 200<br>3 = 300<br>4 = 500<br>5 = 1000<br>6 = 2000<br>7 = 3000 | 0 = Off | APRS mode: send the position by itself when this far from the last one, in meter, not more than every 30 s. Transmits without PTT. |
+| Acknowledge | `aprs_ack` | aprs | 0 = Off<br>1 = On | 0 = Off | APRS mode: answer a message to your callsign that asks for it. Transmits without PTT. |
+| Path | `aprs_path` | aprs | 0 = Direct<br>1 = WIDE1-1<br>2 = WIDE1-1, WIDE2-1 | 0 = Direct | Which digipeater relays the beacons and answers. |
+| Digipeater | `aprs_digi` | aprs | 0 = Off<br>1 = Fill-in<br>2 = WIDE | 0 = Off | APRS mode: repeat received frames whose path asks for it. Fill-in repeats WIDE1-1, WIDE also WIDE2-N. Transmits without PTT. |
+| Error correction | `aprs_fec` | aprs | 0 = Off<br>1 = For all<br>2 = Short | 0 = Off | Send APRS with error correction. For all: every receiver can read it. Short: only receivers that know this correction can. Both are always received. |
+| KISS TX | `kiss_tx` | radio | 0 = Off<br>1 = On | 0 = Off | Transmit the AX.25 frames a PC program (Direwolf, Xastir, APRSdroid) sends through rtxctl.py kiss, or straight with KISS serial. Received frames reach the PC whatever this says. Needs the APRS mode. |
+| KISS serial | `kiss_serial` | radio | 0 = Off<br>1 = On | 0 = Off | A KISS program (Direwolf, Xastir) may open the USB serial port of the radio itself. rtxctl.py works as before. |
 
 ## Settings > DMR
 
@@ -286,15 +303,6 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Speed WPM | `cw_wpm` | cw | 5 to 60 | 20 | Words per minute. |
 | Keying Mode | `cw_keying` | cw | 0 = Carrier<br>1 = Audio tone | 0 = Carrier | Key the carrier, or a tone on FM. |
 
-## Settings > APRS
-
-| Entry | Key | Section | Values | Default | Meaning |
-|---|---|---|---|---|---|
-| Digipeater | `aprs_digi` | aprs | 0 = Off<br>1 = Fill-in<br>2 = WIDE | 0 = Off | APRS mode: repeat received frames whose path asks for it. Fill-in repeats WIDE1-1, WIDE also WIDE2-N. Transmits without PTT. |
-| Error correction | `aprs_fec` | aprs | 0 = Off<br>1 = For all<br>2 = Short | 0 = Off | Send APRS with error correction. For all: every receiver can read it. Short: only receivers that know this correction can. Both are always received. |
-| KISS TX | `kiss_tx` | radio | 0 = Off<br>1 = On | 0 = Off | Transmit the AX.25 frames a PC program (Direwolf, Xastir, APRSdroid) sends through rtxctl.py kiss, or straight with KISS serial. Received frames reach the PC whatever this says. Needs the APRS mode. |
-| KISS serial | `kiss_serial` | radio | 0 = Off<br>1 = On | 0 = Off | A KISS program (Direwolf, Xastir) may open the USB serial port of the radio itself. rtxctl.py works as before. |
-
 ## Games
 
 | Entry | Key | Section | Values | Default | Meaning |
@@ -371,9 +379,10 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Radio check reply | `dmr_radio_check_reply` | dmr | 0 = Off<br>1 = On | 0 = Off | Answer a radio check addressed to this radio, which transmits. Off by default. |
 | Call alert ack | `dmr_call_alert_ack` | dmr | 0 = Off<br>1 = On | 0 = Off | Acknowledge a call alert addressed to this radio, which transmits. Off by default. |
 | Data ack | `dmr_data_ack` | dmr | 0 = Off<br>1 = On | 0 = Off | Answer confirmed data packets addressed to this radio, which transmits: received, or which parts to send again. Without it the sender repeats them. Off by default. |
+| Preamble | `dmr_preamble` | dmr | 0 = Off<br>1 = 2<br>2 = 4<br>3 = 8<br>4 = 12<br>5 = 16<br>6 = 24<br>7 = 32 | 0 = Off | Bursts of 60 ms sent before a data packet, for radios that save battery between calls: 16 are one second. Not sent before an answer, or within 3 s of other data. |
 | Answer pings | `dmr_ping_reply` | dmr | 0 = Off<br>1 = On | 0 = Off | Answer the pings of other radios to this one, which transmits. With USB Network on the PC answers instead. Off by default. |
 | Reply time | `dmr_reply` | dmr | 0 = Off<br>1 = 3 s<br>2 = 5 s<br>3 = 10 s<br>4 = 20 s | 0 = Off | For this long after a call PTT answers it: the caller of a private call, else the talkgroup. After that it calls the channel's contact. |
-| Busy channel | `dmr_admit` | dmr | 0 = Always send<br>1 = Not in calls<br>2 = Not on signal | 0 = Always send | When PTT is refused: never, during a call on the timeslot, or while any DMR signal is received. An emergency is never refused. |
+| When busy | `dmr_admit` | dmr | 0 = Always send<br>1 = Not in calls<br>2 = Not on signal | 0 = Always send | When PTT is refused: never, during a call on the timeslot, or while any DMR signal is received. An emergency is never refused. |
 | Call tones | `dmr_tones` | dmr | 0 = Off<br>1 = End, refused<br>2 = All | 0 = Off | Tones at the end of a call and when PTT is refused; All adds one when the transmission starts. |
 | USB net TX | `usb_net_tx` | storage | 0 = Off<br>1 = On<br>2 = Confirmed | 0 = Off | What USB Network sends from the PC to other radios, in a DMR or M17 channel: nothing, packets sent once, or confirmed ones, which are repeated until the other radio answers. Off by default. |
 | UDP compress | `dmr_udp_compress` | dmr | 0 = Off<br>1 = Auto<br>2 = All | 0 = Off | Shorter headers for the UDP packets a PC sends to other radios, one or two bursts less each. Auto leaves the ports of text and location services alone. In M17 the contents get shorter too. The other radio has to know them. Off by default. |
@@ -426,6 +435,7 @@ says, in the file, or with `rtxctl.py config set`.
 | Scan screen > skip key | `scan_skip` | scan | raw data | - | Skipped channels: 32 numbers + 1, 2 bytes each, little endian; 0 is a free slot. |
 | - | `dual_vfo_b` | dual | raw data | - | VFO of side B, in [vfo_b]. |
 | - | `rtty_sms_sequence` | rtty | 0 to 255 | 0 | Sequence number of the next SMS packet; counts up by itself. |
+| - | `aprs_to` | aprs | text, up to 9 characters | empty | Addressee a new APRS message starts with, until one was sent. |
 | OOK screen | `ook_profile` | ook | 0 to 63 | 0 | Preset PTT sends: line of /ook/presets.csv, 0 is the first. |
 | - | `csv_merge` | storage | 0 = Mirror (it is deleted)<br>1 = Merge (it stays) | 0 = Mirror (it is deleted) | What an import of channels.csv and contacts.csv does with a record the file leaves out (USB Files, rtxctl.py config import). |
 | USB Network > Services | `net_services` | storage | 0 = Off<br>1 = Page<br>2 = Page, test | 0 = Off | What the radio itself answers on USB Network: nothing, the page of the radio, or also the test services. By radio: see Answer by radio. |
@@ -460,4 +470,4 @@ says, in the file, or with `rtxctl.py config set`.
 
 ## Unused
 
-Kept only so that old settings files still load: `sql_level`, `rtty_text`, `pocsag_text`, `cw_text`, `aprs_to`, `aprs_text`, `ook1_name`, `ook1_code`, `ook1_pulse_us`, `ook1_repeats`, `ook1_protocol`, `ook1_argument`, `ook1_extra`, `ook1_configured`, `ook2_name`, `ook2_code`, `ook2_pulse_us`, `ook2_repeats`, `ook2_protocol`, `ook2_argument`, `ook2_extra`, `ook2_configured`, `ook3_name`, `ook3_code`, `ook3_pulse_us`, `ook3_repeats`, `ook3_protocol`, `ook3_argument`, `ook3_extra`, `ook3_configured`, `ook4_name`, `ook4_code`, `ook4_pulse_us`, `ook4_repeats`, `ook4_protocol`, `ook4_argument`, `ook4_extra`, `ook4_configured`.
+Kept only so that old settings files still load: `sql_level`, `rtty_text`, `pocsag_text`, `cw_text`, `aprs_text`, `ook1_name`, `ook1_code`, `ook1_pulse_us`, `ook1_repeats`, `ook1_protocol`, `ook1_argument`, `ook1_extra`, `ook1_configured`, `ook2_name`, `ook2_code`, `ook2_pulse_us`, `ook2_repeats`, `ook2_protocol`, `ook2_argument`, `ook2_extra`, `ook2_configured`, `ook3_name`, `ook3_code`, `ook3_pulse_us`, `ook3_repeats`, `ook3_protocol`, `ook3_argument`, `ook3_extra`, `ook3_configured`, `ook4_name`, `ook4_code`, `ook4_pulse_us`, `ook4_repeats`, `ook4_protocol`, `ook4_argument`, `ook4_extra`, `ook4_configured`.

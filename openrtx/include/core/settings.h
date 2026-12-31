@@ -259,7 +259,7 @@ typedef struct
             toneTailDcs     : 1,         // enum toneTailDcs
             sMeterScale     : 1,         // enum sMeterScale
             longPress       : 2,         // enum longPress
-            _reserved13     : 2;
+            dtmfKeys        : 2;         // enum dtmfKeys, core/dtmf_keys.h
     uint8_t usbFilesExit    : 1,         // USB Files ends at the PC's close
             usbNetTx        : 2,         // enum netbridgeTx, netbridge.h
             dmrUdpCompress  : 2,         // enum dmrUdpCompress, dmr_udp.h
@@ -300,8 +300,8 @@ typedef struct
             recMinFree     : 2,          // enum recMinFree
             _reservedRc3   : 4;
     int8_t  txLowTrim;                   // APC units added below 50 mW
-    uint8_t keyF1Short     : 4,          // enum keyAction, short F1
-            keyF1Long      : 4;          // enum keyAction, long F1
+    uint8_t keyF1Short     : 4,          // Short F1, settings_keyAction()
+            keyF1Long      : 4;          // Long F1, the same
     uint8_t gpsFormat      : 2,          // enum gpsFormat, GPS screen
             gpsTripTo      : 1,          // Trip bearing 0: from start, 1: to
             _reservedGp1   : 5;
@@ -323,7 +323,7 @@ typedef struct
             batteryWarn    : 1,          // Beep when the battery runs low
             aprsFec        : 2,          // enum aprsFec, APRS TX
             sameRx         : 2,          // enum sameRx, weather alerts
-            _reservedAp1   : 1;
+            keyF1ShortHigh : 1;          // Fifth bit of keyF1Short
     uint8_t sqlMode        : 2,          // enum sqlMode, what opens the squelch
             noiseSql       : 5,          // Noise squelch level, 1 to 21
             _reservedNs1   : 1;
@@ -381,7 +381,7 @@ typedef struct
     uint8_t standby        : 2,          // enum standbyMode, knob at off
             standbyTime    : 2,          // enum standbyTime
             standbyTx      : 2,          // enum standbyTx
-            _reservedSb1   : 2;
+            standbyStart   : 2;          // enum standbyStart
 #ifdef CONFIG_SCRIPT
     uint8_t scriptTx       : 1,          // Scripts may transmit
             scriptBoot     : 1,          // Scripts start at power-on
@@ -392,7 +392,8 @@ typedef struct
 #endif
     uint8_t rxSave         : 2,          // enum rxSave, low power watch
             rxSaveSleep    : 2,          // enum rxSaveSleep
-            _reservedRs1   : 4;
+            dmrPreamble    : 3,          // Preamble of data, dmr_signal.h
+            standbyPin     : 1;          // The PIN is asked after standby
 #ifdef CONFIG_NET_SERVICES
     uint8_t netServices    : 2,          // enum netServices, on USB Network
             netChange      : 1,          // The web page may change things
@@ -416,8 +417,15 @@ typedef struct
     int32_t gpsFixedLon;                 // + east
     uint8_t recMissed      : 2,          // enum missedMode
             cwTrainSpeed   : 2,          // enum morseSpeed
-            _reservedMc1   : 4;
+            aprsBeacon     : 3,          // enum aprsBeacon, core/aprs_auto.h
+            _reservedMc1   : 1;
     uint8_t cwTrainLesson;               // Of the Morse trainer, 1 to 35
+    int8_t  freqTrim;                    // Oscillator trim, core/freq_trim.h
+    uint8_t aprsMove       : 3,          // enum aprsMove, core/aprs_auto.h
+            aprsPath       : 2,          // enum aprsPath
+            aprsAck        : 1,          // APRS: acknowledge messages
+            keyF1LongHigh  : 1,          // Fifth bit of keyF1Long
+            _reservedAp2   : 1;
 }
 __attribute__((packed)) settings_t;
 
@@ -589,7 +597,12 @@ enum keyAction
     KEY_ACTION_DMR_ALERT,   ///< DMR: call alert to the channel's contact.
     KEY_ACTION_DMR_CHECK,   ///< DMR: radio check of the channel's contact.
     KEY_ACTION_DMR_EMERGENCY, ///< DMR: send or end the emergency.
-    KEY_ACTIONS,            ///< Number of actions.
+    KEY_ACTION_SUMMARY,     ///< Speak the channel summary.
+    KEY_ACTION_SQL_UP,      ///< Squelch one step up, as MONI+Up.
+    KEY_ACTION_SQL_DOWN,    ///< Squelch one step down, as MONI+Down.
+    KEY_ACTION_STEP,        ///< Next tuning step.
+    KEY_ACTION_APRS_SOS,    ///< APRS: start or end the SOS beacon.
+    KEY_ACTIONS,            ///< Number of actions, at most 32.
 };
 
 /**
@@ -737,6 +750,46 @@ enum aprsFec {
 };
 
 /**
+ * Time between two APRS position beacons.
+ */
+enum aprsBeacon {
+    APRS_BEACON_OFF = 0,
+    APRS_BEACON_1M,  ///< A minute.
+    APRS_BEACON_2M,  ///< Two minutes.
+    APRS_BEACON_5M,  ///< Five minutes.
+    APRS_BEACON_10M, ///< Ten minutes.
+    APRS_BEACON_15M, ///< Fifteen minutes.
+    APRS_BEACON_30M, ///< Half an hour.
+    APRS_BEACON_60M, ///< An hour.
+    APRS_BEACON_NUM, ///< Number of choices, not a choice.
+};
+
+/**
+ * Way from the last beacon that causes the next.
+ */
+enum aprsMove {
+    APRS_MOVE_OFF = 0,
+    APRS_MOVE_100M, ///< 100 m.
+    APRS_MOVE_200M, ///< 200 m.
+    APRS_MOVE_300M, ///< 300 m.
+    APRS_MOVE_500M, ///< 500 m.
+    APRS_MOVE_1KM,  ///< 1 km.
+    APRS_MOVE_2KM,  ///< 2 km.
+    APRS_MOVE_3KM,  ///< 3 km.
+    APRS_MOVE_NUM,  ///< Number of choices, not a choice.
+};
+
+/**
+ * Digipeater path of beacons and acknowledgements.
+ */
+enum aprsPath {
+    APRS_PATH_NONE = 0, ///< Direct.
+    APRS_PATH_WIDE1,    ///< WIDE1-1.
+    APRS_PATH_WIDE2,    ///< WIDE1-1,WIDE2-1.
+    APRS_PATH_NUM,      ///< Number of choices, not a choice.
+};
+
+/**
  * What the emergency key action sends, settings_t.dmrEmergency,
  * docs/specs/dmr-extras.md 5.
  */
@@ -810,6 +863,17 @@ enum standbyTx {
     STANDBY_TX_ALL,     ///< Everything.
     STANDBY_TX_REPLIES, ///< Answers to what it receives, nothing else.
     STANDBY_TX_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * What entering standby starts. Leaving it ends that again.
+ */
+enum standbyStart {
+    STANDBY_START_NOTHING = 0, ///< What ran goes on.
+    STANDBY_START_SCAN,        ///< Scan, from a main screen.
+    STANDBY_START_DUAL,        ///< Dual watch, from a main screen.
+    STANDBY_START_SCRIPT,      ///< The script "dark".
+    STANDBY_START_NUM,         ///< Number of choices, not a choice.
 };
 
 /**
@@ -987,5 +1051,40 @@ enum missedMode {
  * Settings of a radio without saved ones (core/settings_default.c).
  */
 extern const settings_t default_settings;
+
+/**
+ * Action of the F1 key on the main screens.
+ *
+ * @param s: the settings.
+ * @param longPress: of the long press, else of the short one.
+ * @return enum keyAction.
+ */
+static inline uint8_t settings_keyAction(const settings_t *s,
+                                         const bool longPress)
+{
+    if (longPress)
+        return (uint8_t)(s->keyF1Long | (s->keyF1LongHigh << 4));
+
+    return (uint8_t)(s->keyF1Short | (s->keyF1ShortHigh << 4));
+}
+
+/**
+ * Set the action of the F1 key on the main screens.
+ *
+ * @param s: the settings.
+ * @param longPress: of the long press, else of the short one.
+ * @param action: enum keyAction.
+ */
+static inline void settings_setKeyAction(settings_t *s, const bool longPress,
+                                         const uint8_t action)
+{
+    if (longPress) {
+        s->keyF1Long = action & 0x0F;
+        s->keyF1LongHigh = (action >> 4) & 1;
+    } else {
+        s->keyF1Short = action & 0x0F;
+        s->keyF1ShortHigh = (action >> 4) & 1;
+    }
+}
 
 #endif /* SETTINGS_H */

@@ -57,7 +57,7 @@ The pages carry no printed number; "p." is the PDF page.
   B = 0.003906 × (298.082 (Y − 16) + 516.411 (BY − 128)).
 
 Transmit (`protocols/data/sstv`) uses the same document for Martin M1,
-Robot 36 and Robot 72 (Messages > SSTV TX, or setting `sstv_tx_mode`;
+Robot 36 and Robot 72 (Messages > SSTV > SSTV TX, or setting `sstv_tx_mode`;
 default M1). The selection applies to test cards, screenshots and queued
 pictures. Each mode is a table of line segments (fixed tone, or a scan of
 R, G, B, Y, R-Y or B-Y),
@@ -142,8 +142,8 @@ one, because it samples each scan by time into the output width.
    samples (int16, 1 KB) and a decode cursor 300 samples behind the newest.
 
 ## Speaker
-A setting (`settings.sstv_rx_speaker`, messages menu "SSTV Speaker: On /
-Off", default off) plays the received audio while receive runs: the OpMode
+A setting (`settings.sstv_rx_speaker`, Messages > SSTV > SSTV Speaker,
+default off) plays the received audio while receive runs: the OpMode
 opens `SOURCE_RTX` → `SINK_SPK` beside the decoder's `SOURCE_RTX` →
 `SINK_MCU` only while the squelch is open, and closes it for TX. The
 squelch is the FM one: the level (0-15) mapped to -127..-61 dBm with 1 dB

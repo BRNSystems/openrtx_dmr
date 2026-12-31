@@ -20,6 +20,8 @@
 #include "core/bandplan.h"
 #include "core/rssi.h"
 #include "core/roger_beep.h"
+#include "core/dtmf_keys.h"
+#include "core/freq_trim.h"
 #include "core/fm_rxid.h"
 #include "core/mdc_tx.h"
 #include "core/selcall.h"
@@ -461,6 +463,15 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_REC_MISSED] = NUM("rec_missed", 0, MISSED_NUM - 1),
     [SETTING_CW_TRAIN_SPEED] = NUM("cw_train_speed", 0, MORSE_SPEED_NUM - 1),
     [SETTING_CW_TRAIN_LESSON] = NUM("cw_train_lesson", 1, MORSE_LESSONS),
+    [SETTING_DMR_PREAMBLE] = NUM("dmr_preamble", 0, 7),
+    [SETTING_DTMF_KEYS] = NUM("dtmf_keys", 0, DTMF_KEYS_NUM - 1),
+    [SETTING_FREQ_TRIM] = NUM("freq_trim", -FREQ_TRIM_MAX, FREQ_TRIM_MAX),
+    [SETTING_STANDBY_START] = NUM("standby_start", 0, STANDBY_START_NUM - 1),
+    [SETTING_STANDBY_PIN] = NUM("standby_pin", 0, 1),
+    [SETTING_APRS_BEACON] = NUM("aprs_beacon", 0, APRS_BEACON_NUM - 1),
+    [SETTING_APRS_MOVE] = NUM("aprs_move", 0, APRS_MOVE_NUM - 1),
+    [SETTING_APRS_ACK] = NUM("aprs_ack", 0, 1),
+    [SETTING_APRS_PATH] = NUM("aprs_path", 0, APRS_PATH_NUM - 1),
 };
 // clang-format on
 
@@ -582,6 +593,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
         return s->txLowTrim;
     if (id == SETTING_BATTERY_TRIM)
         return s->vbatTrim;
+    if (id == SETTING_FREQ_TRIM)
+        return s->freqTrim;
     if ((id >= SETTING_OOK1_NAME) && (id <= SETTING_OOK4_CONFIGURED))
         return ookGet(s, id);
     if ((id >= SETTING_SCAN_LISTEN_FM) && (id <= SETTING_SCAN_LISTEN_YSF))
@@ -835,9 +848,9 @@ static int64_t getField(const settings_t *s, const uint16_t id)
         case SETTING_REC_HANG:
             return s->recHang;
         case SETTING_KEY_F1:
-            return s->keyF1Short;
+            return settings_keyAction(s, false);
         case SETTING_KEY_F1_LONG:
-            return s->keyF1Long;
+            return settings_keyAction(s, true);
         case SETTING_GPS_FORMAT:
             return s->gpsFormat;
         case SETTING_GPS_TRIP_TO:
@@ -890,6 +903,10 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->dmrRadioCheckReply;
         case SETTING_DMR_CALL_ALERT_ACK:
             return s->dmrCallAlertAck;
+        case SETTING_DTMF_KEYS:
+            return s->dtmfKeys;
+        case SETTING_DMR_PREAMBLE:
+            return s->dmrPreamble;
         case SETTING_DMR_DATA_ACK:
             return s->dmrDataAck;
         case SETTING_DMR_PING_REPLY:
@@ -910,6 +927,18 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->standbyTime;
         case SETTING_STANDBY_TX:
             return s->standbyTx;
+        case SETTING_STANDBY_START:
+            return s->standbyStart;
+        case SETTING_STANDBY_PIN:
+            return s->standbyPin;
+        case SETTING_APRS_BEACON:
+            return s->aprsBeacon;
+        case SETTING_APRS_MOVE:
+            return s->aprsMove;
+        case SETTING_APRS_ACK:
+            return s->aprsAck;
+        case SETTING_APRS_PATH:
+            return s->aprsPath;
         case SETTING_SCRIPT_TX:
             return s->scriptTx;
         case SETTING_SCRIPT_BOOT:
@@ -1434,10 +1463,10 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             s->recHang = v;
             break;
         case SETTING_KEY_F1:
-            s->keyF1Short = v;
+            settings_setKeyAction(s, false, v);
             break;
         case SETTING_KEY_F1_LONG:
-            s->keyF1Long = v;
+            settings_setKeyAction(s, true, v);
             break;
         case SETTING_GPS_FORMAT:
             s->gpsFormat = v;
@@ -1517,6 +1546,15 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         case SETTING_DMR_CALL_ALERT_ACK:
             s->dmrCallAlertAck = v;
             break;
+        case SETTING_FREQ_TRIM:
+            s->freqTrim = v;
+            break;
+        case SETTING_DTMF_KEYS:
+            s->dtmfKeys = v;
+            break;
+        case SETTING_DMR_PREAMBLE:
+            s->dmrPreamble = v;
+            break;
         case SETTING_DMR_DATA_ACK:
             s->dmrDataAck = v;
             break;
@@ -1546,6 +1584,24 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_STANDBY_TX:
             s->standbyTx = v;
+            break;
+        case SETTING_STANDBY_START:
+            s->standbyStart = v;
+            break;
+        case SETTING_STANDBY_PIN:
+            s->standbyPin = v;
+            break;
+        case SETTING_APRS_BEACON:
+            s->aprsBeacon = v;
+            break;
+        case SETTING_APRS_MOVE:
+            s->aprsMove = v;
+            break;
+        case SETTING_APRS_ACK:
+            s->aprsAck = v;
+            break;
+        case SETTING_APRS_PATH:
+            s->aprsPath = v;
             break;
         case SETTING_SCRIPT_TX:
             s->scriptTx = v;
@@ -1915,7 +1971,7 @@ static const struct {
     { "usb_", SECTION_STORAGE },   { "rec_", SECTION_RECORDER },  { "audio_", SECTION_RECORDER },
     { "key_", SECTION_UI },        { "theme", SECTION_UI },
     { "roger_", SECTION_FM },      { "selcall_", SECTION_FM },
-    { "mdc_", SECTION_FM },
+    { "mdc_", SECTION_FM },        { "dtmf_", SECTION_FM },
     { "games_", SECTION_UI },      { "home_", SECTION_UI },       { "boot_", SECTION_UI },
     { "pin", SECTION_UI },         { "blackout", SECTION_UI },
     { "auto_lock", SECTION_UI },   { "lock_ptt", SECTION_UI },

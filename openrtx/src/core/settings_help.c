@@ -65,7 +65,8 @@
 #define SR "Tools > Scripts > Settings > "
 #define KEY_ACTION_NAMES                                             \
     "Default|None|Scan|A/B|Dual watch|Scope|Recorder|TX power|Mode|" \
-    "Bandwidth|Key lock|Macro menu|Voice|Call alert|Radio check|Emergency"
+    "Bandwidth|Key lock|Macro menu|Voice|Call alert|Radio check|Emergency|" \
+    "Summary|Sql up|Sql down|Next step|APRS emergency"
 #define RC "Settings > Recorder > "
 
 /*
@@ -128,18 +129,18 @@ static const struct settingHelp help[SETTING_COUNT] = {
                            "RTTY and CW.",
                            NULL),
     [SETTING_SQL_LEVEL] = H(NULL,
-                            "Old squelch level, kept for older files; "
-                            "sql_dbm is the one used.",
+                            "Unused where there is sql_dbm: the old squelch "
+                            "level, kept for older files.",
                             NULL),
     [SETTING_SQL_DBM] = H("Main screen > Moni > Squelch",
                           "Squelch opens "
                           "above this signal, dBm.",
                           NULL),
     [SETTING_SQL_HYSTERESIS] = H(FM "Sql hyst.",
-                                 "The squelch closes this "
-                                 "much below where it opened.",
+                                 "The squelch opens this much above its "
+                                 "level and closes this much below it.",
                                  "1 dB|2 dB|3 dB|4 dB"),
-    [SETTING_VOX_LEVEL] = H(FM "VOX",
+    [SETTING_VOX_LEVEL] = H(FM "VOX (TX)",
                             "In FM, speech transmits without the PTT: 0 off, "
                             "1 loud speech only, 9 the quietest. The radio "
                             "listens only while nothing is received and its "
@@ -151,7 +152,13 @@ static const struct settingHelp help[SETTING_COUNT] = {
                            "How long it is quiet before an over started by "
                            "VOX ends.",
                            "0.5 s|1 s|2 s|3 s"),
-    [SETTING_FM_ADMIT] = H(FM "Busy channel",
+    [SETTING_DTMF_KEYS] = H(FM "DTMF keys",
+                            "In FM, the keys pressed on the main screens "
+                            "while transmitting are sent as DTMF tones "
+                            "instead of the microphone. The # key sends the "
+                            "tone burst, or DTMF too.",
+                            "0-9 and *|0-9, * and #|Off"),
+    [SETTING_FM_ADMIT] = H(FM "When busy",
                            "When PTT is refused in FM: never, while the "
                            "squelch is open, or then only if the signal does "
                            "not have the RX tone. Press PTT again once the "
@@ -341,6 +348,35 @@ static const struct settingHelp help[SETTING_COUNT] = {
                              "or dark. Answers: only answers to what it "
                              "receives, no beacons and no PTT.",
                              "Off|On|Answers"),
+    [SETTING_STANDBY_START] =
+        H("Settings > Security > When dark, do",
+          "What the radio starts as it goes dark or the knob is off, and ends "
+          "after. Scan and dual watch only from the main screen. Script: "
+          "the one with the name dark.",
+          "Nothing|Scan|Dual watch|Script"),
+    [SETTING_STANDBY_PIN] = H("Settings > Security > PIN after dark",
+                              "The radio asks for the PIN after it was dark "
+                              "or the knob off, not only at power on.",
+                              "Off|On"),
+    [SETTING_APRS_BEACON] =
+        H("Settings > APRS > Beacon",
+          "APRS mode: send the position by itself after this time. Needs "
+          "a GPS fix. Transmits without PTT, on a quiet channel.",
+          "Off|1 min|2 min|5 min|10 min|15 min|30 min|60 min"),
+    [SETTING_APRS_MOVE] =
+        H("Settings > APRS > Beacon after move",
+          "APRS mode: send the position by itself when this far from the last "
+          "one, in meter, not more than every 30 s. Transmits without PTT.",
+          "Off|100|200|300|500|1000|2000|3000"),
+    [SETTING_APRS_ACK] =
+        H("Settings > APRS > Acknowledge",
+          "APRS mode: answer a message to your callsign that asks for it. "
+          "Transmits without PTT.",
+          "Off|On"),
+    [SETTING_APRS_PATH] =
+        H("Settings > APRS > Path",
+          "Which digipeater relays the beacons and answers.",
+          "Direct|WIDE1-1|WIDE1-1, WIDE2-1"),
     [SETTING_RX_SAVE] = H("Settings > Security > Battery save",
                           "On a channel quiet for 5 s the receiver is off, "
                           "and on for a moment every off time to look for "
@@ -619,13 +655,13 @@ static const struct settingHelp help[SETTING_COUNT] = {
                             "Carrier|Audio tone"),
 
     // APRS
-    [SETTING_APRS_TO] = H("APRS screen > To",
-                          "Addressee of APRS "
-                          "messages.",
+    [SETTING_APRS_TO] = H(NULL,
+                          "Addressee a new APRS message starts with, until "
+                          "one was sent.",
                           NULL),
-    [SETTING_APRS_TEXT] = H("APRS screen > Text",
-                            "Text of the APRS "
-                            "message.",
+    [SETTING_APRS_TEXT] = H(NULL,
+                            "Unused: APRS messages are written in the "
+                            "messenger.",
                             NULL),
     [SETTING_APRS_DIGI] = H("Settings > APRS > Digipeater",
                             "APRS mode: repeat received frames whose path "
@@ -809,6 +845,11 @@ static const struct settingHelp help[SETTING_COUNT] = {
                               "and 1 mW levels, which are estimates: raise "
                               "it if they measure low, lower it if high.",
                               NULL),
+    [SETTING_FREQ_TRIM] = H(T "Frequency trim",
+                            "Correction of the frequency of the radio, "
+                            "receiving and transmitting: raise it if the "
+                            "radio is low. A step is 43 Hz at 433 MHz.",
+                            NULL),
     [SETTING_KEY_F1] = H(AC "F1 short",
                          "What a short press of the side button F1 does on "
                          "the main screens. Default opens Messages, or "
@@ -824,8 +865,9 @@ static const struct settingHelp help[SETTING_COUNT] = {
                               NULL),
     [SETTING_KEY_F1_LONG] = H(AC "F1 long",
                               "What a long press of the side button F1 "
-                              "does on the main screens. Default speaks the "
-                              "channel summary, or opens Messages.",
+                              "does on the main screens. Default opens "
+                              "Messages; Summary speaks what is set on "
+                              "the channel.",
                               KEY_ACTION_NAMES),
     [SETTING_GPS_FORMAT] = H(G "Format",
                              "How the GPS screen shows the position; "
@@ -943,6 +985,12 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                "which parts to send again. Without it the "
                                "sender repeats them. Off by default.",
                                OFF_ON),
+    [SETTING_DMR_PREAMBLE] = H(DX "Preamble",
+                               "Bursts of 60 ms sent before a data packet, "
+                               "for radios that save battery between calls: "
+                               "16 are one second. Not sent before an answer, "
+                               "or within 3 s of other data.",
+                               "Off|2|4|8|12|16|24|32"),
     [SETTING_DMR_PING_REPLY] = H(DX "Answer pings",
                                  "Answer the pings of other radios to this "
                                  "one, which transmits. With USB Network on "
@@ -953,7 +1001,7 @@ static const struct settingHelp help[SETTING_COUNT] = {
                             "caller of a private call, else the talkgroup. "
                             "After that it calls the channel's contact.",
                             "Off|3 s|5 s|10 s|20 s"),
-    [SETTING_DMR_ADMIT] = H(DX "Busy channel",
+    [SETTING_DMR_ADMIT] = H(DX "When busy",
                             "When PTT is refused: never, during a call on "
                             "the timeslot, or while any DMR signal is "
                             "received. An emergency is never refused.",
@@ -1006,7 +1054,7 @@ static const struct settingHelp help[SETTING_COUNT] = {
                            "again the last message sent in the mode, or "
                            "opens a new one if there is none.",
                            "Compose|Send last"),
-    [SETTING_SSTV_TX_MODE] = H(SS "SSTV TX mode",
+    [SETTING_SSTV_TX_MODE] = H(SS "SSTV TX",
                                "Mode SSTV pictures are sent in: Martin M1 "
                                "(114 s, 320x256), Robot 36 (36 s) or Robot "
                                "72 (72 s, both 320x240).",
@@ -1073,7 +1121,7 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                 "Off|10 dB|15 dB|20 dB"),
     [SETTING_USB_SOUND] = H(FM "USB sound",
                             "A USB sound card next to the serial port, for "
-                            "fldigi, WSJT-X or Direwolf: 48 kHz mono, it "
+                            "fldigi, WSJT-X or Direwolf. It "
                             "records the received audio or the microphone. "
                             "On a change the USB port reconnects, so the "
                             "serial port closes for a moment.",
@@ -1092,26 +1140,26 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                  "the device.",
                                  "Back|PC Close"),
     // Scripts
-    [SETTING_SCRIPT_TX] = H(SR "Scripts may transmit",
+    [SETTING_SCRIPT_TX] = H(SR "May transmit",
                             "Let the scripts on the radio transmit, within "
                             "the limits below. Receive only channels stay so.",
                             OFF_ON),
-    [SETTING_SCRIPT_BOOT] = H(SR "Start at power-on",
+    [SETTING_SCRIPT_BOOT] = H(SR "At power-on",
                               "Start the scripts of /scripts/autostart.txt. A "
                               "key held at power-on skips them.",
                               OFF_ON),
     [SETTING_SCRIPT_TX_TIME] = H(SR "Longest TX",
                                  "When a transmission of a script is ended.",
                                  "5 s|10 s|30 s|1 min|2 min|3 min"),
-    [SETTING_SCRIPT_TX_SHARE] = H(SR "Share of time",
+    [SETTING_SCRIPT_TX_SHARE] = H(SR "Share",
                                   "How much of the time scripts may be on the "
                                   "air. It is counted over five minutes.",
                                   "1 %|5 %|10 %|25 %|50 %"),
-    [SETTING_SCRIPT_TX_LOW] = H(SR "Lowest TX",
+    [SETTING_SCRIPT_TX_LOW] = H(SR "From MHz",
                                 "Lowest frequency scripts may transmit on, "
                                 "Hz.",
                                 NULL),
-    [SETTING_SCRIPT_TX_HIGH] = H(SR "Highest TX",
+    [SETTING_SCRIPT_TX_HIGH] = H(SR "To MHz",
                                  "Highest frequency scripts may transmit on, "
                                  "Hz.",
                                  NULL),

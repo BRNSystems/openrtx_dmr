@@ -11,12 +11,12 @@ file system ([flash-files.md](flash-files.md)).
 
 ## Behaviour
 Every over is recorded with its time: a transmission (mode, frequency,
-length, power), a reception (mode, frequency, length, strongest level;
-caller and destination in DMR, M17 and YSF) and a received message
+length, power), a reception (mode, frequency, length, strongest and
+average level; caller and destination in DMR, M17 and YSF) and a received message
 (transport, sender, addressee). A Last Heard screen (Menu > Last heard)
 lists the latest distinct callers, newest first, with mode and time. The
 host link reads the whole log, the Last Heard list, and can send each new
-record as an event. Settings > Radio > Event log switches recording off.
+record as an event. Settings > Radio > Logging > Event Log switches recording off.
 
 ## Records
 32 bytes, little endian, written as they are:
@@ -29,7 +29,7 @@ record as an event. Settings > Radio > Event log switches recording off.
 | 10 | u8 | kind: 1 TX, 2 RX, 3 message |
 | 11 | u8 | operating mode (`enum opmode`) |
 | 12 | i8 | RX: strongest RSSI of the over, dBm; otherwise 0 |
-| 13 | u8 | TX: power, 50 mW units; RX in DMR: colour code, bit 7 private call; message: transport (`enum sms_transport`) |
+| 13 | u8 | TX: power, 50 mW units; RX in DMR: colour code (bits 0-3), average level (bits 4-6: 0 none, else 1 + steps of 2 dB below the strongest, 6 for 12 dB and more), bit 7 private call; RX in other modes: average RSSI of the over, dBm (i8), 0 when unknown; message: transport (`enum sms_transport`) |
 | 14 | 9 B | source: callsign or decimal ID, NUL padded, not terminated when 9 long |
 | 23 | 9 B | destination, the same way |
 

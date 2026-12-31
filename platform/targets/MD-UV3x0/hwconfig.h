@@ -42,6 +42,7 @@ extern const struct Adc adc1;
 /* Device supports an optional GPS chip */
 #define CONFIG_GPS
 #define CONFIG_APRS
+#define CONFIG_APRS_AUTO        /* APRS beacons and acknowledgements */
 #define CONFIG_GPS_STM32_USART1
 #define CONFIG_NMEA_RBUF_SIZE 128
 
@@ -178,6 +179,7 @@ extern const struct Adc adc1;
  * 3 kHz, POCSAG on the Plus UHF band 6 kHz (radio_UV3x0.cpp).
  */
 #define CONFIG_TX_FREQ_SHIFT
+#define CONFIG_FREQ_TRIM        /* Reference oscillator trim, core/freq_trim.h */
 #define CONFIG_DMR_TX_SHIFT_HZ 3000
 #ifdef PLATFORM_MDUV3x0P
 #define CONFIG_POCSAG_TX_SHIFT_HZ 6000
@@ -219,6 +221,7 @@ extern const struct Adc adc1;
  */
 #define CONFIG_FM_TX_MCU
 #define CONFIG_MIC_VOX /* Speech keys FM, core/mic_vox.h */
+#define CONFIG_DTMF_KEYS      /* DTMF typed in FM TX, core/dtmf_keys.h */
 #define CONFIG_FM_ADMIT       /* PTT refused on a busy FM channel */
 #define CONFIG_BATTERY_WARN   /* Beeps when the battery runs low */
 #define CONFIG_CHANNEL_DIR    /* Talkaround, reverse: core/channel_dir.h */

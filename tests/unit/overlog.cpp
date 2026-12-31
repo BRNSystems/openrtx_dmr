@@ -88,6 +88,8 @@ TEST_CASE("Over log: a reception survives short fades", "[overlog]")
     REQUIRE(f.done.kind == EVENT_RX);
     REQUIRE(f.done.frequency == RX_FREQ);
     REQUIRE(f.done.level == -70);
+    // Two seconds at -100 and one at -70
+    REQUIRE(overlog_average(&f.done) == -90);
     // From the first to the last time heard
     REQUIRE(f.done.duration >= 38);
     REQUIRE(f.done.duration <= 39);
@@ -186,4 +188,24 @@ TEST_CASE("Over log: received messages", "[overlog]")
 
     // Once per message
     REQUIRE(f.run(100) == 0);
+}
+
+TEST_CASE("Over log: the average of DMR shares a byte", "[overlog]")
+{
+    Feed f;
+
+    f.st.opMode = OPMODE_DMR;
+    f.st.rxActivity = 1;
+    REQUIRE(f.run(1000, -80) == 0);
+    REQUIRE(f.run(1000, -90) == 0);
+    f.st.rxActivity = 0;
+    REQUIRE(f.run(OVERLOG_HOLD_MS + 100) == 1);
+
+    REQUIRE(f.done.level == -80);
+    REQUIRE((f.done.info & 0x8F) == 0);
+    // -85, in steps of 2 dB below -80
+    REQUIRE(overlog_average(&f.done) == -86);
+
+    f.done.info = 5;
+    REQUIRE(overlog_average(&f.done) == 0);
 }

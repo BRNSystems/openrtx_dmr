@@ -51,6 +51,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/sonde_rx.c',
                'openrtx/src/core/position.c',
                'openrtx/src/core/aprs_digi.c',
+               'openrtx/src/core/aprs_auto.c',
                'openrtx/src/core/dsp.cpp',
                'openrtx/src/core/cps.c',
                'openrtx/src/core/crc.c',
@@ -64,6 +65,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/data/MskIdDecoder.cpp',
                'openrtx/src/protocols/data/MskModulator.cpp',
                'openrtx/src/core/mdc_tx.cpp',
+               'openrtx/src/core/dtmf_keys.c',
                'openrtx/src/protocols/data/mdc1200.c',
                'openrtx/src/protocols/data/fleetsync.c',
                'openrtx/src/core/fm_rxid.cpp',
@@ -186,6 +188,7 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_dmr_extras.c',
                   'openrtx/src/ui/default/ui_selcall.c',
                   'openrtx/src/ui/default/ui_security.c',
+                  'openrtx/src/ui/default/ui_standby.c',
                   'openrtx/src/ui/default/ui_m17extras.c',
                   'openrtx/src/ui/default/ui_cpsedit.c',
                   'openrtx/src/ui/default/ui_files.c',
@@ -1919,6 +1922,10 @@ aprs_digi_test = executable('aprs_digi_test',
                             sources : unit_test_src + ['tests/unit/aprs_digi.cpp'],
                             kwargs  : unit_test_opts)
 
+aprs_auto_test = executable('aprs_auto_test',
+                            sources : unit_test_src + ['tests/unit/aprs_auto.cpp'],
+                            kwargs  : unit_test_opts)
+
 ax25_modulator_test = executable('ax25_modulator_test',
                                  sources : unit_test_src + ['tests/unit/ax25_modulator.cpp'],
                                  kwargs  : unit_test_opts)
@@ -1947,9 +1954,13 @@ memprof_test = executable('memprof_test',
                             'tests/unit/memprof_mock', 'openrtx/include'),
                           dependencies : [catch2_dep, threads_dep])
 
+m17_refused_test = executable('m17_refused_test',
+                              sources : unit_test_src + ['tests/unit/M17_refused.cpp'],
+                              kwargs  : unit_test_opts)
+
 # Data modes are off on Linux: this test builds the tree with APRS RX on
-opmode_heap_def = ['-DCONFIG_APRS', '-DCONFIG_DATA_RX', '-DCONFIG_RTTY',
-                   '-DCONFIG_POCSAG', '-DCONFIG_SONDE']
+opmode_heap_def = ['-DCONFIG_APRS', '-DCONFIG_APRS_AUTO', '-DCONFIG_DATA_RX',
+                   '-DCONFIG_RTTY', '-DCONFIG_POCSAG', '-DCONFIG_SONDE']
 opmode_heap_test = executable('opmode_heap_test',
                               sources             : unit_test_core_src + ['tests/unit/opmode_heap.cpp'],
                               c_args              : linux_c_args + opmode_heap_def,
@@ -2493,9 +2504,12 @@ fm_tail_test = executable('fm_tail_test',
                                     'openrtx/src/core/roger_beep.c',
                                     'openrtx/src/core/selcall.c',
                                     'openrtx/src/core/mic_vox.c',
+                                    'openrtx/src/core/dtmf_keys.c',
+                                    'openrtx/src/protocols/data/dtmf.c',
                                     'tests/unit/fm_tail.cpp'],
                          c_args : linux_c_args + ['-DCONFIG_TONE_TAIL',
                                                   '-DCONFIG_FM_ADMIT',
+                                                  '-DCONFIG_DTMF_KEYS',
                                                   '-DCONFIG_ROGER_BEEP',
                                                   '-DCONFIG_SELCALL',
                                                   '-DCONFIG_FM_TX_MCU',
@@ -2651,6 +2665,7 @@ test('FX.25 and IL2P Test', aprs_fec_test)
 test('Radiosonde RS41 Test', rs41_test)
 test('Radiosonde list Test', sonde_rx_test)
 test('Weather alerts Test', same_test)
+test('APRS automatic frames Test', aprs_auto_test)
 test('AX.25 AFSK modulator Test', ax25_modulator_test)
 test('CW keyer Test', cw_test)
 test('Hellschreiber and DTMF Test', hell_dtmf_test)
@@ -2678,6 +2693,7 @@ test('RTTY SMS framing Test', rtty_sms_test)
 test('UI Check Standby Test', ui_check_standby_test)
 test('M17 Packet Frame Test', m17_packet_test)
 test('M17 SMS Test', m17_sms_test)
+test('M17 Refused Text Test', m17_refused_test)
 test('M17 BERT Test', m17_bert_test)
 test('DSP Oversampling Test', dsp_oversampling_test)
 test('DSP DC Block Test',    dsp_dcblock_test)

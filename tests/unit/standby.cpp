@@ -119,3 +119,21 @@ TEST_CASE("Without the setting the radio does not go dark", "[standby]")
     // Chosen now: the time starts now
     REQUIRE_FALSE(standby_dark(&watch, true, false, 5 * DARK_IDLE_MS + 1));
 }
+
+TEST_CASE("A notice comes once before the time limit", "[standby]")
+{
+    static constexpr long long HOUR = 3600000;
+    struct standbyWatch watch = {};
+
+    auto at = [&](const long long now) {
+        return standby_update(&watch, false, true, now, HOUR);
+    };
+
+    for (int i = 1; i < STANDBY_READINGS; i++)
+        REQUIRE(at(1000) == STANDBY_NONE);
+    REQUIRE(at(1000) == STANDBY_ENTER);
+    REQUIRE(at(999 + HOUR - STANDBY_NOTICE_MS) == STANDBY_NONE);
+    REQUIRE(at(1000 + HOUR - STANDBY_NOTICE_MS) == STANDBY_NOTICE);
+    REQUIRE(at(1001 + HOUR - STANDBY_NOTICE_MS) == STANDBY_NONE);
+    REQUIRE(at(1000 + HOUR) == STANDBY_POWER_OFF);
+}

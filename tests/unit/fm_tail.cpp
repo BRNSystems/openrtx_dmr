@@ -9,9 +9,11 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <cmath>
 #include <cstring>
 
 #include "core/audio_loop.h"
+#include "core/dtmf_keys.h"
 #include "core/fm_rxid.h"
 #include "core/mdc_tx.h"
 #include "core/hostlink.h"
@@ -78,6 +80,11 @@ void radio_setTxBeep(const uint16_t freqHz)
 void radio_endTxBeep()
 {
     beepFreq = -1;
+}
+static bool lineIn; // The TX audio comes from the MCU
+void radio_setTxLineIn(const bool line)
+{
+    lineIn = line;
 }
 void radio_setToneTail(bool enable)
 {
@@ -251,6 +258,91 @@ static void resetFakes()
     recorderEndWhileRunning = false;
     beepFreq = -1;
     beepCalls = 0;
+    lineIn = false;
+}
+
+/*
+ * Power of a frequency in a block at 8 kHz, by correlation.
+ */
+static float power(const int16_t *samples, const size_t count, const float hz)
+{
+    float re = 0.0f;
+    float im = 0.0f;
+
+    for (size_t i = 0; i < count; i++) {
+        const float angle = 2.0f * 3.14159265f * hz * i / 8000.0f;
+        re += samples[i] * cosf(angle);
+        im += samples[i] * sinf(angle);
+    }
+
+    return sqrtf((re * re) + (im * im)) / count;
+}
+
+TEST_CASE("FM sends the digits typed during an over", "[fm][dtmf]")
+{
+    resetFakes();
+    rtxStatus_t status = {};
+    OpMode_FM fm;
+    int16_t block[AUDIO_LOOP_SAMPLES];
+
+    fm.enable();
+    dtmfKeys_press('1'); // Typed before the over: forgotten
+    fm.update(&status, false);
+    REQUIRE(status.opStatus == RX);
+    REQUIRE_FALSE(dtmfKeys_pending());
+    ptt = true;
+    fm.update(&status, false);
+    REQUIRE(status.opStatus == TX);
+    REQUIRE_FALSE(lineIn);
+
+    const int offCalls = radioOffCalls;
+    dtmfKeys_press('5');
+    fm.update(&status, false);
+    REQUIRE(lineIn);
+    REQUIRE(loopRunning);
+
+    // 50 ms of silence, then 770 and 1336 Hz (ITU-T Q.23)
+    for (int i = 0; i < 5; i++)
+        REQUIRE(loopSource(block, AUDIO_LOOP_SAMPLES));
+    REQUIRE(power(block, AUDIO_LOOP_SAMPLES, 770) > 1000);
+    REQUIRE(power(block, AUDIO_LOOP_SAMPLES, 1336) > 1000);
+    REQUIRE(power(block, AUDIO_LOOP_SAMPLES, 941) < 500);
+
+    SECTION("then the microphone comes back")
+    {
+        int blocks = 0;
+        while (loopSource(block, AUDIO_LOOP_SAMPLES))
+            blocks++;
+        // The rest of the digit and half a second for the next
+        REQUIRE(blocks > 25);
+        REQUIRE(blocks < 40);
+        loopRunning = false;
+        fm.update(&status, false);
+        REQUIRE_FALSE(lineIn);
+        REQUIRE(status.opStatus == TX);
+        REQUIRE(radioOffCalls == offCalls);
+    }
+
+    SECTION("a digit is finished after the PTT is released")
+    {
+        ptt = false;
+        fm.update(&status, false);
+        REQUIRE(status.opStatus == TX);
+        for (int i = 0; i < 12; i++)
+            loopSource(block, AUDIO_LOOP_SAMPLES);
+        fm.update(&status, false);
+        REQUIRE(status.opStatus == OFF);
+        REQUIRE(status.fmTxMcu == 0);
+        REQUIRE_FALSE(loopRunning);
+    }
+
+    SECTION("TX inhibited ends it at once")
+    {
+        status.txDisable = 1;
+        fm.update(&status, false);
+        REQUIRE(status.opStatus == OFF);
+        REQUIRE_FALSE(loopRunning);
+    }
 }
 
 TEST_CASE("FM capture ends after its audio loop stops", "[fm][recorder]")

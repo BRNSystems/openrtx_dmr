@@ -15,6 +15,7 @@
 
 #include "protocols/data/dmr_signal.h"
 #include "core/crc.h"
+#include "core/utils.h"
 #include <errno.h>
 #include <string.h>
 
@@ -26,6 +27,14 @@
 /* Octet 2 of the emergency alarm: the target is a radio, not a talkgroup */
 #define ALARM_TARGET_RADIO 0x80
 
+/* Octet 2 of the preamble: data follows, not a CSBK; for a talkgroup */
+#define PREAMBLE_DATA 0x80
+#define PREAMBLE_GROUP 0x40
+
+/* Data header, ETSI TS 102 361-1 9.2.1: the group bit of octet 0, the IDs */
+#define HEADER_GROUP 0x80
+#define HEADER_IDS 2
+
 /* Octet 3 of the radio check: bit 7 tells the answer from the request */
 #define CHECK_ANSWER 0x80
 
@@ -34,6 +43,7 @@ enum csbkOpcode {
     CSBKO_CALL_ALERT_ACK = 0x20,
     CSBKO_RADIO_CHECK = 0x24,
     CSBKO_EMERGENCY_ALARM = 0x27,
+    CSBKO_PREAMBLE = 0x3D,
 };
 
 /* FID of the radio check form of a commercial portable, the one sent */
@@ -58,13 +68,20 @@ uint16_t dmrSignal_crc(const uint8_t *csbk)
     return ~crc_ccitt(csbk, CSBK_CRC_OCTETS) ^ CSBK_CRC_MASK;
 }
 
+static void putCrc(uint8_t *csbk)
+{
+    const uint16_t crc = dmrSignal_crc(csbk);
+
+    csbk[10] = crc >> 8;
+    csbk[11] = crc & 0xFF;
+}
+
 int dmrSignal_encode(const struct dmrSignal *sig, uint8_t *csbk)
 {
     uint8_t opcode;
     uint8_t fid = sig->fid;
     uint32_t first = sig->dst;
     uint32_t second = sig->src;
-    uint16_t crc;
 
     memset(csbk, 0x00, DMR_CSBK_BYTES);
 
@@ -104,10 +121,32 @@ int dmrSignal_encode(const struct dmrSignal *sig, uint8_t *csbk)
     put24(csbk + 4, first);
     put24(csbk + 7, second);
 
-    crc = dmrSignal_crc(csbk);
-    csbk[10] = crc >> 8;
-    csbk[11] = crc & 0xFF;
+    putCrc(csbk);
     return 0;
+}
+
+uint8_t dmrSignal_preambles(const uint8_t choice)
+{
+    static const uint8_t counts[] = { 0, 2, 4, 8, 12, 16, 24, DMR_PREAMBLE_MAX };
+
+    return counts[choice % ARRAY_SIZE(counts)];
+}
+
+void dmrSignal_preamble(const uint8_t *header, const uint8_t blocks,
+                        const uint8_t count, uint8_t *csbk)
+{
+    for (uint8_t i = 0; i < count; i++) {
+        csbk[0] = CSBK_LAST_BLOCK | CSBKO_PREAMBLE;
+        csbk[1] = FID_ETSI;
+        csbk[2] = PREAMBLE_DATA;
+        if (header[0] & HEADER_GROUP)
+            csbk[2] |= PREAMBLE_GROUP;
+        // The other preambles, the header and the blocks follow
+        csbk[3] = (count - i - 1) + 1 + blocks;
+        memcpy(csbk + 4, header + HEADER_IDS, 6);
+        putCrc(csbk);
+        csbk += DMR_CSBK_BYTES;
+    }
 }
 
 bool dmrSignal_decode(const uint8_t *csbk, struct dmrSignal *sig)

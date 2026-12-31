@@ -50,6 +50,12 @@
 #include "core/mdc_tx.h"
 #endif
 
+// DTMF digits typed while transmitting, through the MCU
+#if defined(CONFIG_FM_TX_MCU) && defined(CONFIG_DTMF_KEYS)
+#define FM_DTMF
+#include "core/dtmf_keys.h"
+#endif
+
 // The PC's audio from the USB sound card sent in FM, through the MCU
 #if defined(CONFIG_FM_TX_MCU) && defined(CONFIG_USB_SOUND)
 #define FM_USB_TX
@@ -127,6 +133,10 @@ OpMode_FM::OpMode_FM() : rfSqlOpen(false), sqlOpen(false), enterRx(true)
     mcuTx     = false;
     sendTx    = false;
     fmTxMcu   = 0;
+#endif
+#ifdef FM_DTMF
+    inDtmf    = false;
+    micTxMcu  = 0;
 #endif
 #ifdef FM_DATA_ID
     idOver    = false;
@@ -385,6 +395,9 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
     }
 
     checkTxEnd(status);
+#ifdef FM_DTMF
+    updateDtmf(status, newCfg);
+#endif
 
     // After the PTT: the roger beep, then the tone tail, then unkey
 #ifdef FM_DATA_ID
@@ -466,6 +479,11 @@ bool OpMode_FM::txKeyed()
 #ifdef FM_SEND
     if (sendTx)
         return audioLoop_running(AUDIO_LOOP_FM_TX);
+#endif
+#ifdef FM_DTMF
+    // Digits typed before the PTT was released still go out
+    if (inDtmf && dtmfKeys_sending())
+        return true;
 #endif
     return pttKeyed;
 }
@@ -676,6 +694,11 @@ void OpMode_FM::stopTxAudio()
     mdcTx_stop();
     inBurst = false;
 #endif
+#ifdef FM_DTMF
+    if (inDtmf)
+        dtmfKeys_stop();
+    inDtmf = false;
+#endif
 #ifdef FM_USB_TX
     if (usbTx) {
         usbSound_giveLoop();
@@ -769,6 +792,80 @@ void OpMode_FM::updateBurst(rtxStatus_t *const status)
 
     if (selcall_sendsAt(status->selcallWhen, false))
         startSeq(status, TONE_SEQ_ID_PRESS);
+}
+#endif
+
+#ifdef FM_DTMF
+bool OpMode_FM::dtmfAllowed() const
+{
+    bool other = (pttKeyed == false) || sendTx;
+#ifdef CONFIG_ROGER_BEEP
+    other = other || inBeep;
+#endif
+#ifdef CONFIG_TONE_TAIL
+    other = other || inTail;
+#endif
+#ifdef FM_DATA_ID
+    other = other || inBurst;
+#endif
+#ifdef FM_USB_TX
+    other = other || usbTx;
+#endif
+#ifdef FM_VOX
+    other = other || voxTx;
+#endif
+#ifdef FM_HOST_TX
+    other = other || (hostlink_ptt() && !platform_getPttStatus());
+#endif
+    return !other;
+}
+
+void OpMode_FM::updateDtmf(rtxStatus_t *const status, const bool newCfg)
+{
+    if (status->opStatus != TX) {
+        if (dtmfKeys_pending())
+            dtmfKeys_stop();
+        return;
+    }
+
+    if (inDtmf) {
+        if (audioLoop_running(AUDIO_LOOP_FM_TX)) {
+            // A new configuration may have put the microphone back
+            if (newCfg) {
+                status->fmTxMcu = 1;
+                radio_setTxLineIn(true);
+            }
+            return;
+        }
+
+        // The microphone again; without the PTT the over ends now
+        stopTxAudio();
+        status->fmTxMcu = micTxMcu;
+        if (pttKeyed)
+            startTxAudio(status, false);
+        radio_setTxLineIn(status->fmTxMcu != 0);
+        return;
+    }
+
+    if (dtmfKeys_pending() == false)
+        return;
+
+    if ((dtmfAllowed() == false) || (dtmfKeys_start() < 0)) {
+        dtmfKeys_stop();
+        return;
+    }
+
+    stopTxAudio();
+    micTxMcu = status->fmTxMcu;
+    status->fmTxMcu = 1;
+    radio_setTxLineIn(true);
+    mcuTx = true;
+    inDtmf = true;
+    txAudioPath = audioPath_request(SOURCE_MCU, SINK_RTX, PRIO_TX);
+    // If the loop does not start the next update brings the microphone back
+    if (txAudioPath >= 0)
+        audioLoop_startSource(AUDIO_LOOP_FM_TX, txAudioPath, AUDIO_RATE_HZ_8K,
+                              dtmfKeys_samples);
 }
 #endif
 

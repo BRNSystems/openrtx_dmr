@@ -10,11 +10,13 @@
 #include "rtx/OpMode_APRS.hpp"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <new>
 
 #include "core/game_link.h"
 #include "core/hostlink_kiss.h"
+#include "core/gps.h"
 #include "core/state.h"
 #include "interfaces/delays.h"
 #include "interfaces/platform.h"
@@ -31,6 +33,7 @@ OpMode_APRS::OpMode_APRS()
     , txRunning(false)
     , messengerTx(false)
     , gameTx(false)
+    , replyTx(false)
     , encoderFinished(false)
     , waitPttRelease(true)
 {
@@ -54,6 +57,9 @@ void OpMode_APRS::enable()
     encoderFinished = false;
     flushBlocks = 0U;
     waitPttRelease = !platform_getPttStatus();
+#ifdef CONFIG_APRS_AUTO
+    aprsAuto_enter(&automatic, (uint32_t)getTick());
+#endif
 #ifdef CONFIG_DATA_RX
     // Held for the whole mode session; without it the mode only transmits
     decoder.reset(new (std::nothrow) struct ax25_afsk_decoder);
@@ -71,12 +77,16 @@ void OpMode_APRS::disable()
     rtx_ledOff(RED);
 }
 
+/*
+ * The own callsign, with its SSID if it was typed as "N0CALL-7".
+ */
 static void ownAddress(struct ax25_address *address)
 {
     *address = {};
     size_t callLength = 0U;
     while ((callLength < sizeof(address->callsign) - 1U)
-           && (state.settings.callsign[callLength] != '\0')) {
+           && (state.settings.callsign[callLength] != '\0')
+           && (state.settings.callsign[callLength] != '-')) {
         char character = state.settings.callsign[callLength];
         if ((character >= 'a') && (character <= 'z'))
             character = (char)(character - 'a' + 'A');
@@ -84,6 +94,10 @@ static void ownAddress(struct ax25_address *address)
         callLength++;
     }
     address->callsign[callLength] = '\0';
+
+    const char *ssid = strchr(state.settings.callsign, '-');
+    if (ssid != nullptr)
+        address->ssid = (uint8_t)(atoi(ssid + 1) & AX25_SSID_MASK);
 }
 
 bool OpMode_APRS::startTx(const bool message)
@@ -329,8 +343,8 @@ void OpMode_APRS::sendGameFrame(rtxStatus_t *const status)
     ownAddress(&source);
     frame = std::make_unique<uint8_t[]>(AX25_FRAME_CAPACITY);
     memset(frame.get(), 0x7e, TX_PREAMBLE_FLAGS);
-    if (!ax25_encode_ui(&destination, &source, nullptr, 0U, information,
-                        length, frame.get() + TX_PREAMBLE_FLAGS,
+    if (!ax25_encode_ui(&destination, &source, nullptr, 0U, information, length,
+                        frame.get() + TX_PREAMBLE_FLAGS,
                         AX25_FRAME_CAPACITY - TX_PREAMBLE_FLAGS, &frameBits)) {
         frame.reset();
         return;
@@ -342,6 +356,52 @@ void OpMode_APRS::sendGameFrame(rtxStatus_t *const status)
         status->opStatus = TX;
     }
 }
+
+#ifdef CONFIG_APRS_AUTO
+void OpMode_APRS::sendAutomatic(rtxStatus_t *const status)
+{
+    const settings_t &s = state.settings;
+    const bool blocked = rtx_txDisabled(status);
+    const uint32_t now = (uint32_t)getTick();
+    struct aprsAutoWant want = {};
+    want.latitude = state.gps_data.latitude;
+    want.longitude = state.gps_data.longitude;
+    want.beacon = blocked ? (uint8_t)APRS_BEACON_OFF : s.aprsBeacon;
+    want.move = blocked ? (uint8_t)APRS_MOVE_OFF : s.aprsMove;
+    want.ack = (s.aprsAck != 0) && !rtx_replyDisabled(status, false);
+    want.sos = state.aprsSos && !blocked;
+    want.hasPosition = gps_hasPosition(&state.gps_data);
+    const enum aprsAutoTask task = aprsAuto_next(&automatic, &want,
+                                                 rtx_channelQuiet(), now);
+    if (task == APRS_AUTO_NONE)
+        return;
+
+    static const struct ax25_address destination = { "APRS", 0U, false };
+    struct ax25_address source;
+    struct ax25_path path;
+    char information[APRS_AUTO_INFO_SIZE];
+    const size_t length = aprsAuto_format(&automatic, task, &want, information);
+    aprsAuto_sent(&automatic, task, &want, now);
+    aprsAuto_path(s.aprsPath, &path);
+    ownAddress(&source);
+
+    frame = std::make_unique<uint8_t[]>(AX25_FRAME_CAPACITY);
+    memset(frame.get(), 0x7e, TX_PREAMBLE_FLAGS);
+    if (!ax25_encode_ui(&destination, &source, path.address, path.length,
+                        (const uint8_t *)information, length,
+                        frame.get() + TX_PREAMBLE_FLAGS,
+                        AX25_FRAME_CAPACITY - TX_PREAMBLE_FLAGS, &frameBits)) {
+        frame.reset();
+        return;
+    }
+
+    frameBits += TX_PREAMBLE_FLAGS * 8U;
+    if (transmitFrame()) {
+        replyTx = (task == APRS_AUTO_ACK);
+        status->opStatus = TX;
+    }
+}
+#endif
 
 void OpMode_APRS::finishTx(rtxStatus_t *const status)
 {
@@ -371,6 +431,7 @@ void OpMode_APRS::stopTx()
     txRunning = false;
     messengerTx = false;
     gameTx = false;
+    replyTx = false;
 }
 
 #ifdef CONFIG_DATA_RX
@@ -570,6 +631,21 @@ void OpMode_APRS::receiveMessage(rtxStatus_t *const status,
         && !callsign_matches(addressee, "ALL"))
         return;
 
+#ifdef CONFIG_APRS_AUTO
+    // Its sender repeats a message until the acknowledgement arrives
+    if (callsign_matches(addressee, state.settings.callsign)) {
+        char from[APRS_AUTO_CALL_SIZE];
+        if (source->ssid != 0U)
+            sniprintf(from, sizeof(from), "%s-%u", source->callsign,
+                      source->ssid & AX25_SSID_MASK);
+        else
+            sniprintf(from, sizeof(from), "%s", source->callsign);
+        if (aprsAuto_message(&automatic, from, information, length,
+                             (uint32_t)getTick()))
+            return;
+    }
+#endif
+
     strncpy(status->smsRxSourceCall, source->callsign,
             sizeof(status->smsRxSourceCall) - 1U);
     if (source->ssid != 0U) {
@@ -639,8 +715,15 @@ void OpMode_APRS::update(rtxStatus_t *const status, const bool newCfg)
     if (!txRunning && !ptt && !rtx_txDisabledForFileSend(status, true))
         sendGameFrame(status);
 
+#ifdef CONFIG_APRS_AUTO
+    if (!txRunning && !ptt)
+        sendAutomatic(status);
+#endif
+
     // TX disabled during a transmission, e.g. by a menu: stop now
-    if (txRunning && rtx_txDisabledForFileSend(status, gameTx)) {
+    const bool blocked = replyTx ? rtx_replyDisabled(status, false) :
+                                   rtx_txDisabledForFileSend(status, gameTx);
+    if (txRunning && blocked) {
         finishTx(status);
         status->opStatus = OFF;
     }

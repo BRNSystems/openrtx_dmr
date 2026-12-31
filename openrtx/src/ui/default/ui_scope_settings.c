@@ -187,7 +187,7 @@ void _ui_scopeSettingsChange(const uint8_t item, const bool up)
     setValue(&state.settings, item, value);
 }
 
-static int itemName(char *buf, uint8_t max_len, uint8_t index)
+int _ui_scopeSettingsName(char *buf, uint8_t max_len, uint8_t index)
 {
     if (index >= settings_scope_num)
         return -1;
@@ -306,7 +306,8 @@ void _ui_drawSettingsScope(ui_state_t *ui_state)
     gfx_clearScreen();
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
               theme_color(THEME_TEXT), "Scope & Fox");
-    _ui_drawMenuListValue(ui_state, ui_state->menu_selected, itemName,
+    _ui_drawMenuListValue(ui_state, ui_state->menu_selected,
+                          _ui_scopeSettingsName,
                           itemValue);
 }
 

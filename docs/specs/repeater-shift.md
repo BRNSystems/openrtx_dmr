@@ -13,12 +13,12 @@ Milestone M12.
   simplex, +, -, simplex. The offset is the band's usual one for the region
   (600 kHz on 2 m; 7.6 MHz on 70 cm in IARU Region 1, 5 MHz in Regions 2 and
   3), or, outside those bands, the offset already set by hand
-  (Settings > Radio > Offset, which stays as it was).
-- Settings > Radio > Auto shift: when the VFO's RX frequency changes (up,
+  (Settings > Radio > TX & shift > Offset, which stays as it was).
+- Settings > Radio > TX & shift > Auto Shift: when the VFO's RX frequency changes (up,
   down, typed without a TX frequency), the TX frequency follows the band
   plan of the region: inside a repeater output sub-band the shift of that
   sub-band, elsewhere simplex. Off by default.
-- Settings > Radio > Shift region: IARU Region 1, 2 or 3 (default 1).
+- Settings > Radio > TX & shift > Shift Region: IARU Region 1, 2 or 3 (default 1).
 - A shift that puts the TX frequency outside the radio's bands is refused:
   the channel stays simplex (and the key gives the error beep).
 

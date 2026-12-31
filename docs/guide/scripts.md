@@ -217,6 +217,7 @@ $altitude $speed $sats $heap $ok $error`
 | `gps_fix`, `gps_lost` | position found, lost |
 | `key` | a key. Value 1 is a long press |
 | `power_off`, `power_on` | the switch of the volume knob |
+| `standby` | value 1 the radio went dark, 0 it is lit again, 2 it goes off in 5 minutes |
 | `any` | all of these |
 
 ### Commands

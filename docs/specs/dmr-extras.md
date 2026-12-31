@@ -121,6 +121,23 @@ attempt on a signal that may be gone. Which radio-side filter drops
 mismatched bursts is **verify on radio**; if register 0x52 is only valid on
 matching bursts, a scan loop is the follow-up.
 
+## Preamble of data
+
+A radio that sleeps between calls misses a data header sent without notice.
+Setting `dmr_preamble` (Settings > DMR Extras > Preamble, default Off): 2, 4, 8,
+12, 16, 24 or 32 CSBKs of 60 ms each before a packet. ETSI TS 102 361-2
+V2.4.1, 7.1.2.5: CSBKO 0x3D, FID 0, octet 2 bit 7 data follows, bit 6 for a
+talkgroup, octet 3 the bursts still to come (preambles, header and blocks),
+octets 4-9 target and source.
+
+- Not before an answer, nor within 3 s of the last data sent or heard: a
+  receiver stays awake that long, and file transfers do not get slower.
+- With Off, or without memory for it (12 bytes each), the packet starts with
+  its header as before.
+- Received ones are ignored.
+
+**Verify on air** against a radio of another make.
+
 ## 5. Emergency
 
 Setting `dmr_emergency`: Off (default) | Alarm | Alarm+calls. The key action

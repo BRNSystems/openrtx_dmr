@@ -150,6 +150,14 @@ public:
     void startAnalogTx(const TxAudioSource source, const FmConfig cfg);
 
     /**
+     * Change the audio source of an analog transmission under way. Only
+     * implemented for the MD-UV3x0.
+     *
+     * @param source: audio source for TX.
+     */
+    void setTxAudioSource(const TxAudioSource source);
+
+    /**
      * Stop analog FM transmission.
      */
     void stopAnalogTx();

@@ -78,6 +78,8 @@
 #include "core/dcs.h"
 #include "core/tone_search.h"
 #include "core/roger_beep.h"
+#include "core/dtmf_keys.h"
+#include "core/freq_trim.h"
 #include "core/selcall.h"
 #include "core/rssi.h"
 #include "hwconfig.h"
@@ -493,6 +495,9 @@ const char *settings_radio_items[] =
     "Offset",
     "Direction",
     "Step",
+#ifdef CONFIG_FREQ_TRIM
+    "Frequency trim",
+#endif
 #ifdef CONFIG_MASTER_TX_POWER
     "TX Power Level",
     "Custom APC",
@@ -712,7 +717,10 @@ const char* settings_fm_items[] =
     "VOX hang",
 #endif
 #ifdef CONFIG_FM_ADMIT
-    "Busy ch.",
+    "When busy",
+#endif
+#ifdef CONFIG_DTMF_KEYS
+    "DTMF keys",
 #endif
 };
 
@@ -827,6 +835,9 @@ static const uint8_t radioTxItems[] = {
 #if defined(CONFIG_OOK) || defined(CONFIG_CW)
     R_PULSE_PA_HOLD,
     R_PULSE_PA_LEAD,
+#endif
+#ifdef CONFIG_FREQ_TRIM
+    R_FREQ_TRIM,
 #endif
 #ifdef CONFIG_TX_STATUS
     R_TX_STATUS,
@@ -1809,6 +1820,19 @@ static uint8_t _ui_cycleChoice(kbd_msg_t msg, const char *const *name,
     return value;
 }
 
+/*
+ * Step the action of the F1 key in Settings > Accessibility.
+ */
+static void _ui_cycleKeyAction(const kbd_msg_t msg, const bool longPress)
+{
+    const char *const *name = longPress ? &currentLanguage->keyF1Long
+                                        : &currentLanguage->keyF1Short;
+    const uint8_t action = settings_keyAction(&state.settings, longPress);
+
+    settings_setKeyAction(&state.settings, longPress,
+                          _ui_cycleChoice(msg, name, action, KEY_ACTIONS));
+}
+
 #ifdef CONFIG_SCREEN_CONTRAST
 static void _ui_changeContrast(int variation)
 {
@@ -1957,10 +1981,22 @@ static void _ui_followKnob(bool *sync_rtx)
 
     knobOff = state.standby;
     *sync_rtx = true;
-    if (knobOff)
+    if (knobOff) {
         _ui_enterStandby();
-    else
-        _ui_exitStandby(getTick());
+#ifdef CONFIG_STANDBY
+        _ui_standbyEnter(sync_rtx);
+#endif
+        return;
+    }
+
+    _ui_exitStandby(getTick());
+#ifdef CONFIG_STANDBY
+    _ui_standbyLeave(sync_rtx);
+#endif
+#ifdef CONFIG_PIN_LOCK
+    if (state.settings.standbyPin && (state.settings.pin[0] != '\0'))
+        ui_state.pin_locked = true;
+#endif
 }
 
 // TODO: find a better home for this function
@@ -2030,6 +2066,7 @@ static void _ui_stepSquelch(const int8_t delta, bool *sync_rtx,
 #endif
 
     ui_state.sql_shown_until = getTick() + SQUELCH_SHOW_MS;
+    ui_state.step_shown = false;
     if (sql == state.settings.sqlDbm)
         return;
 
@@ -2300,6 +2337,11 @@ static void _ui_stepTuning(const enum tuningSetting id, const int8_t dir)
 #ifdef CONFIG_FM_ADMIT
         case TUNE_FM_ADMIT:
             s->fmAdmit = _ui_stepClamp(s->fmAdmit, dir, 0, FM_ADMIT_NUM - 1);
+            break;
+#endif
+#ifdef CONFIG_DTMF_KEYS
+        case TUNE_DTMF_KEYS:
+            s->dtmfKeys = _ui_stepClamp(s->dtmfKeys, dir, 0, DTMF_KEYS_NUM - 1);
             break;
 #endif
     }
@@ -2609,6 +2651,24 @@ static void _ui_dmrSignalRequest(const uint8_t action, bool *sync_rtx)
 }
 #endif
 
+#ifdef CONFIG_RSSI_CAL
+/*
+ * Take the next tuning step, shown and announced as the squelch is.
+ */
+static void _ui_nextStep(void)
+{
+    state.step_index = (state.step_index + 1) % n_freq_steps;
+    ui_state.sql_shown_until = getTick() + SQUELCH_SHOW_MS;
+    ui_state.step_shown = true;
+
+    if (state.settings.vpLevel > vpBeep) {
+        vp_flush();
+        vp_queueFrequency(freq_steps[state.step_index]);
+        vp_play();
+    }
+}
+#endif
+
 /*
  * Run an action of enum keyAction on a main screen. An action the target
  * is built without does nothing.
@@ -2670,6 +2730,33 @@ static void _ui_runKeyAction(const uint8_t action, bool *sync_rtx)
         case KEY_ACTION_VOICE:
             vp_replayLastPrompt();
             break;
+        case KEY_ACTION_SUMMARY:
+            vp_announceChannelSummary(
+                &state.channel,
+                (state.ui_screen == MAIN_MEM) ? state.channel_index : 0,
+                state.bank, vpAllInfo);
+            break;
+#ifdef CONFIG_RSSI_CAL
+        case KEY_ACTION_SQL_UP:
+            _ui_macroSquelch(1, sync_rtx, vp_getVoiceLevelQueueFlags());
+            break;
+        case KEY_ACTION_SQL_DOWN:
+            _ui_macroSquelch(-1, sync_rtx, vp_getVoiceLevelQueueFlags());
+            break;
+        case KEY_ACTION_STEP:
+            _ui_nextStep();
+            break;
+#endif
+#ifdef CONFIG_APRS_AUTO
+        case KEY_ACTION_APRS_SOS:
+            // Started in the mode that sends it, ended anywhere
+            state.aprsSos = !state.aprsSos
+                         && (state.channel.mode == OPMODE_APRS);
+            vp_beep(state.aprsSos ? BEEP_FUNCTION_LATCH_ON :
+                                    BEEP_FUNCTION_LATCH_OFF,
+                    LONG_BEEP);
+            break;
+#endif
 #ifdef CONFIG_DMR
         case KEY_ACTION_DMR_ALERT:
         case KEY_ACTION_DMR_CHECK:
@@ -2698,6 +2785,35 @@ static void _ui_openMessages(void)
     ui_state.last_main_state = state.ui_screen;
     _ui_msgMenuShow(&ui_state, SMS_MENU_NEW);
 }
+
+#ifdef CONFIG_DTMF_KEYS
+/*
+ * A digit typed while an FM over is on the air is sent as DTMF.
+ *
+ * @return true if the key is used.
+ */
+static bool _ui_dtmfKey(const kbd_msg_t msg)
+{
+    static const char digits[] = "0123456789*#";
+    const uint8_t keys = state.settings.dtmfKeys;
+
+    if ((keys >= DTMF_KEYS_OFF) || ui_state.input_locked
+        || (state.channel.mode != OPMODE_FM) || !rtx_isTransmitting())
+        return false;
+
+    const uint8_t used = (keys == DTMF_KEYS_ALL) ? 12 : 11;
+    for (uint8_t i = 0; i < used; i++) {
+        if ((msg.keys & (1U << i)) == 0)
+            continue;
+        // Held, it is sent once
+        if (!msg.long_press)
+            dtmfKeys_press(digits[i]);
+        return true;
+    }
+
+    return false;
+}
+#endif
 #endif
 
 /*
@@ -2710,8 +2826,8 @@ static void _ui_openMessages(void)
 static bool _ui_keyAssigned(kbd_msg_t msg, bool *sync_rtx)
 {
     static bool shortPending;
-    const uint8_t shortAction = state.settings.keyF1Short;
-    const uint8_t longAction = state.settings.keyF1Long;
+    const uint8_t shortAction = settings_keyAction(&state.settings, false);
+    const uint8_t longAction = settings_keyAction(&state.settings, true);
     const bool pending = shortPending;
 
     shortPending = false;
@@ -3299,7 +3415,7 @@ static bool _ui_usbNetShown(void)
  * Enter checks them. Digits are not read aloud. The right PIN gives back
  * the screen below and the TX it allows.
  */
-static void _ui_pinLockKey(const kbd_msg_t msg, bool *sync_rtx)
+static void _ui_pinLockKey(const kbd_msg_t msg)
 {
     char *entry = ui_state.pin_entry;
     const size_t len = strlen(entry);
@@ -3321,9 +3437,6 @@ static void _ui_pinLockKey(const kbd_msg_t msg, bool *sync_rtx)
         ui_state.pin_wrong = !right;
         if (right) {
             ui_state.pin_locked = false;
-            state.uiTxDisable = (state.ui_screen != MAIN_VFO)
-                             && (state.ui_screen != MAIN_MEM);
-            *sync_rtx = true;
         }
     }
 }
@@ -4404,6 +4517,7 @@ static void _ui_menuMemory(const uint8_t prev, const uint8_t sel)
 }
 
 static void _ui_updateFSMStep(bool *sync_rtx);
+static void _ui_updateTxInhibit(bool *sync_rtx);
 
 #ifdef CONFIG_SMS_HISTORY
 #define LAST_SENT_ROWS 16U ///< Newest messages searched for the last sent.
@@ -4661,6 +4775,7 @@ void ui_updateFSM(bool *sync_rtx)
         redraw_needed = true;
 #endif
     _ui_updateFSMStep(sync_rtx);
+    _ui_updateTxInhibit(sync_rtx);
 
     if (state.ui_screen != screen)
         _ui_menuMemory(screen, selected);
@@ -4684,7 +4799,8 @@ static void _ui_updateTxInhibit(bool *sync_rtx)
     if (macro_menu && !state.standby)
         inhibit = true;
 #ifdef CONFIG_PIN_LOCK
-    if (ui_state.input_locked && state.settings.lockPtt)
+    if (ui_state.pin_locked
+        || (ui_state.input_locked && state.settings.lockPtt))
         inhibit = true;
 #endif
 
@@ -4698,7 +4814,7 @@ static void _ui_updateTxInhibit(bool *sync_rtx)
 /*
  * Lock the keys of a main screen left alone for the time set.
  */
-static void _ui_autoLock(const long long now, const bool ptt, bool *sync_rtx)
+static void _ui_autoLock(const long long now, const bool ptt)
 {
     const bool mainScreen = (state.ui_screen == MAIN_VFO)
                          || (state.ui_screen == MAIN_MEM);
@@ -4710,7 +4826,6 @@ static void _ui_autoLock(const long long now, const bool ptt, bool *sync_rtx)
         return;
 
     ui_state.input_locked = true;
-    _ui_updateTxInhibit(sync_rtx);
 }
 #endif
 
@@ -4795,7 +4910,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
             if ((msg.keys & KEY_MONI) && _ui_screenshotKey(msg))
                 return;
 #endif
-            _ui_pinLockKey(msg, sync_rtx);
+            _ui_pinLockKey(msg);
         }
         return;
     }
@@ -4934,6 +5049,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                     f1Handled = true;
                     break;
                 }
+#ifdef CONFIG_DTMF_KEYS
+                if (_ui_dtmfKey(msg))
+                    break;
+#endif
 #ifdef CONFIG_SCAN
                 if (ui_scanKey(msg, ui_state.input_locked, sync_rtx))
                     break;
@@ -5156,6 +5275,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                     f1Handled = true;
                     break;
                 }
+#ifdef CONFIG_DTMF_KEYS
+                if (_ui_dtmfKey(msg))
+                    break;
+#endif
 #ifdef CONFIG_SCAN
                 if (ui_scanKey(msg, ui_state.input_locked, sync_rtx))
                     break;
@@ -6544,6 +6667,22 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                                 state.step_index %= n_freq_steps;
                             }
                             break;
+#ifdef CONFIG_FREQ_TRIM
+                        case R_FREQ_TRIM:
+                            if (msg.keys & (KEY_UP | KEY_RIGHT | KNOB_RIGHT))
+                                state.settings.freqTrim =
+                                    _ui_stepClamp(state.settings.freqTrim, 1,
+                                                  -FREQ_TRIM_MAX,
+                                                  FREQ_TRIM_MAX);
+                            else if (msg.keys
+                                     & (KEY_DOWN | KEY_LEFT | KNOB_LEFT))
+                                state.settings.freqTrim =
+                                    _ui_stepClamp(state.settings.freqTrim, -1,
+                                                  -FREQ_TRIM_MAX,
+                                                  FREQ_TRIM_MAX);
+                            *sync_rtx = true;
+                            break;
+#endif
 #ifdef CONFIG_MASTER_TX_POWER
                         case R_TX_POWER:
                             if (msg.keys & KEY_UP || msg.keys & KEY_RIGHT ||
@@ -7122,6 +7261,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         break;
                     }
                     ui_state.edit_ook_profile_index = index;
+                    // Opening a preset chooses it for the PTT
+                    if (index < ui_state.ook_presets.count) {
+                        state.settings.ook_selected_profile = index;
+                        _ui_ookActivate(sync_rtx);
+                    }
                     ui_state.edit_ook_preset =
                         (index < ui_state.ook_presets.count)
                             ? ui_state.ook_presets.preset[index]
@@ -7743,6 +7887,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             _ui_editTuning(TUNE_FM_ADMIT, msg, sync_rtx);
                             break;
 #endif
+#ifdef CONFIG_DTMF_KEYS
+                        case FM_DTMF_KEYS:
+                            _ui_editTuning(TUNE_DTMF_KEYS, msg, sync_rtx);
+                            break;
+#endif
 #ifdef CONFIG_RSSI_CAL
                         case FM_SQL_AUTO:
                             ui_state.edit_mode = false;
@@ -7805,18 +7954,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             _ui_stepTuning(TUNE_LONG_PRESS, -1);
                             break;
                         case A_KEY_F1:
-                            state.settings.keyF1Short =
-                                _ui_cycleChoice(msg,
-                                                &currentLanguage->keyF1Short,
-                                                state.settings.keyF1Short,
-                                                KEY_ACTIONS);
+                            _ui_cycleKeyAction(msg, false);
                             break;
                         case A_KEY_F1_LONG:
-                            state.settings.keyF1Long =
-                                _ui_cycleChoice(msg,
-                                                &currentLanguage->keyF1Long,
-                                                state.settings.keyF1Long,
-                                                KEY_ACTIONS);
+                            _ui_cycleKeyAction(msg, true);
                             break;
                         case A_VOLUME_LOCK:
                             _ui_toggleVolumeLock();
@@ -7848,18 +7989,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             _ui_stepTuning(TUNE_LONG_PRESS, 1);
                             break;
                         case A_KEY_F1:
-                            state.settings.keyF1Short =
-                                _ui_cycleChoice(msg,
-                                                &currentLanguage->keyF1Short,
-                                                state.settings.keyF1Short,
-                                                KEY_ACTIONS);
+                            _ui_cycleKeyAction(msg, false);
                             break;
                         case A_KEY_F1_LONG:
-                            state.settings.keyF1Long =
-                                _ui_cycleChoice(msg,
-                                                &currentLanguage->keyF1Long,
-                                                state.settings.keyF1Long,
-                                                KEY_ACTIONS);
+                            _ui_cycleKeyAction(msg, true);
                             break;
                         case A_VOLUME_LOCK:
                             _ui_toggleVolumeLock();
@@ -7945,7 +8078,6 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #endif
         }
 
-        _ui_updateTxInhibit(sync_rtx);
         if (!f1Handled && (msg.keys & KEY_F1) && (state.settings.vpLevel > vpBeep))
         {
             vp_replayLastPrompt();
@@ -8018,7 +8150,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
             _ui_sms_queue(&received);
             lastSmsGeneration = status.smsRxGeneration;
         }
-        if (status.smsTxGeneration != lastSmsTxGeneration) {
+        const bool mainScreen = (state.ui_screen == MAIN_VFO) ||
+                                (state.ui_screen == MAIN_MEM);
+        // Off the main screens the mode in use comes back on leaving them
+        if ((status.smsTxGeneration != lastSmsTxGeneration) && mainScreen) {
             lastSmsTxGeneration = status.smsTxGeneration;
             const bool messengerMode =
                 (status.opMode == OPMODE_RTTY) ||
@@ -8029,9 +8164,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 (status.opMode == OPMODE_SSTV) ||
 #endif
                 (status.opMode == OPMODE_CW);
-            const bool mainScreen = (state.ui_screen == MAIN_VFO) ||
-                                    (state.ui_screen == MAIN_MEM);
-            if (messengerMode && mainScreen &&
+            if (messengerMode &&
                 (state.channel.mode == status.opMode)) {
                 state.channel.mode = state.smsReturnMode;
                 *sync_rtx = true;
@@ -8060,7 +8193,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #endif
 
 #ifdef CONFIG_PIN_LOCK
-        _ui_autoLock(now, txOngoing, sync_rtx);
+        _ui_autoLock(now, txOngoing);
 #endif
 
         // Blackout with the screen: RX and TX leave the backlight alone

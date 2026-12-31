@@ -448,6 +448,9 @@ enum settingsRadioItems
     R_OFFSET,
     R_DIRECTION,
     R_STEP,
+#ifdef CONFIG_FREQ_TRIM
+    R_FREQ_TRIM,
+#endif
 #ifdef CONFIG_MASTER_TX_POWER
     R_TX_POWER,
     R_TX_POWER_CUSTOM,
@@ -667,6 +670,9 @@ enum settingsFMItems
 #ifdef CONFIG_FM_ADMIT
     FM_BUSY,
 #endif
+#ifdef CONFIG_DTMF_KEYS
+    FM_DTMF_KEYS,
+#endif
 };
 
 /**
@@ -700,6 +706,9 @@ enum tuningSetting
     TUNE_VOX_LEVEL,
     TUNE_VOX_HANG,
     TUNE_FM_ADMIT,
+#ifdef CONFIG_DTMF_KEYS
+    TUNE_DTMF_KEYS,
+#endif
     TUNE_ROGER_BEEP,
     TUNE_TONE_SEARCH_KIND,
 };
@@ -830,6 +839,8 @@ typedef struct ui_state_t
 #ifdef CONFIG_RSSI_CAL
     // Tick until which the mode line shows the squelch
     long long sql_shown_until;
+    // ... or the tuning step in its place
+    bool step_shown;
     // Auto squelch: end of the listening, 0 when not listening
     long long sql_auto_until;
     // Auto squelch: loudest noise heard, dBm
@@ -1838,6 +1849,20 @@ extern const uint8_t ui_securitySettingsNum;
 bool _ui_autoLockDue(const long long idleMs);
 
 /**
+ * Start what the setting standby_start says, ui_standby.c.
+ *
+ * @param sync_rtx: set if the rtx needs a new configuration.
+ */
+void _ui_standbyEnter(bool *sync_rtx);
+
+/**
+ * End what _ui_standbyEnter() started.
+ *
+ * @param sync_rtx: set if the rtx needs a new configuration.
+ */
+void _ui_standbyLeave(bool *sync_rtx);
+
+/**
  * Draw the power-on lock screen: one asterisk per digit typed, and a
  * notice after a wrong PIN.
  *
@@ -2041,6 +2066,16 @@ void _ui_foxhuntHost(ui_state_t *ui_state, const uint8_t request);
  * @param up: to the next value, else the previous one.
  */
 void _ui_scopeSettingsChange(const uint8_t item, const bool up);
+
+/**
+ * Name of a line of Settings > Scope & Fox.
+ *
+ * @param buf: filled with the name.
+ * @param max_len: size of buf.
+ * @param index: enum scopeSettingsItems.
+ * @return 0, or -1 past the last line.
+ */
+int _ui_scopeSettingsName(char *buf, uint8_t max_len, uint8_t index);
 
 /**
  * Draw Settings > Scope & Fox.

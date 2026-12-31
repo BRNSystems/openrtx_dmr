@@ -27,6 +27,7 @@ voltage and the time.
 | Up, Down, channel knob | next step or channel |
 | 0 to 9 | type a frequency (VFO) |
 | `*` | start a scan |
+| 0-9, `*` | with the PTT held: DTMF in FM |
 | `#` | with the PTT held: 1750 Hz tone in FM; in M17: type the destination |
 | F1 | Messages, see below |
 | PTT | transmit |
@@ -48,8 +49,11 @@ mode, where it sends the picture from any screen.
 
 **Settings > Accessibility > F1 short** and **F1 long** give the key another
 action: None, Scan, A/B, Dual watch, Scope, Recorder, TX power, Mode,
-Bandwidth, Key lock, Macro menu, Voice, Call alert, Radio check or Emergency.
-Call alert, Radio check and Emergency transmit. **Long press** on the same page
+Bandwidth, Key lock, Macro menu, Voice, Call alert, Radio check, Emergency,
+Summary, Sql up, Sql down, Next step or APRS emergency. Summary speaks what is
+set on the channel. Sql up, Sql down and Next step change the squelch and the
+tuning step. Call alert, Radio check, Emergency and
+[APRS emergency](data-modes.md#aprs) transmit. **Long press** on the same page
 sets how long a long press is.
 
 ## MONI macros
@@ -91,7 +95,7 @@ These work in every mode:
 | Up, Down, knob | move |
 | Enter | open, change, accept |
 | Esc | back |
-| `#` held | help on this entry (in settings menus) |
+| `#` held | help on this entry (in settings menus, also Messages and Scripts) |
 
 In a help page F1 reads the text aloud if [voice files](recorder.md#voice-prompts)
 are on the radio. A few entries have no help.
@@ -151,7 +155,7 @@ Menu
 ```
 
 What each setting does is in the [settings reference](settings.md). The key map
-under **Help** on the radio is shorter than this page and a little out of date.
+under **Help** on the radio is shorter than this page.
 
 ## Editing channels, contacts and zones
 

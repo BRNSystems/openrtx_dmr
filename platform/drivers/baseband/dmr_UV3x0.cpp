@@ -1326,11 +1326,13 @@ static void slotTxEnd2()
  */
 static uint8_t dataTxType()
 {
-    if (dataTxCsbk)
+    if (dataTxCsbk || (dataTxPos < dataTx.preambles))
         return DMR_DATA_CSBK;
-    if (dataTxPos == 0)
+
+    const size_t pos = dataTxPos - dataTx.preambles;
+    if (pos == 0)
         return DMR_DATA_HEADER;
-    if (dataTxPos > dataTx.blocks)
+    if (pos > dataTx.blocks)
         return DMR_DATA_TERMINATOR;
 
     return dataTx.rate;
@@ -1349,6 +1351,8 @@ static void slotData2()
     writeCfg(0x50, BURST_DATA(type));
     dataTxNext += len;
     dataTxPos++;
+    if ((dataTxCsbk == false) && (dataTxPos == dataTx.preambles))
+        dataTxNext = dataTx.bytes;
     slotState = DATA_1;
 }
 
@@ -2145,8 +2149,9 @@ int dmr_sendData(const struct dmrDataBursts *bursts)
     // The unlock orders these writes before the flags below
     pthread_mutex_lock(&ringMutex);
     dataTx = *bursts;
-    dataTxNext = bursts->bytes;
-    dataTxCount = 1 + bursts->blocks + (bursts->terminator ? 1 : 0);
+    dataTxNext = (bursts->preambles != 0) ? bursts->preamble : bursts->bytes;
+    dataTxCount = bursts->preambles + 1 + bursts->blocks
+                + (bursts->terminator ? 1 : 0);
     dataTxPos = 0;
     dataTxPending = true;
     dataTxCsbk = false;

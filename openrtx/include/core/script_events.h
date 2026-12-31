@@ -36,6 +36,7 @@ struct scriptWatch {
     uint8_t charge;        ///< Percent.
     uint8_t recorderState; ///< enum recorderState.
     uint8_t switchOff;     ///< Readings in a row that say off.
+    uint8_t standby;       ///< enum standbyValue.
     bool signal;
     bool call;
     bool tx;

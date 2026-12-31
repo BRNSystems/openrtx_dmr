@@ -38,9 +38,11 @@ right.
 | [selcall.md](selcall.md) | 5-tone IDs | later |
 | [msk-id.md](msk-id.md) | MDC1200 and FleetSync IDs | later |
 | [fm-everyday.md](fm-everyday.md) | busy channel, DIRECT and REVERSE, battery beep | later |
+| [dtmf-keys.md](dtmf-keys.md) | DTMF typed while transmitting | later |
 | [mic-vox.md](mic-vox.md) | VOX on the microphone | later |
 | [repeater-shift.md](repeater-shift.md) | repeater shift and band plan | M12 |
 | [tx-status.md](tx-status.md) | line shown while transmitting, TX timer | M12 |
+| [freq-trim.md](freq-trim.md) | correction of the reference oscillator | later |
 | [tx-power-low.md](tx-power-low.md) | power below 50 mW | later |
 
 ## Digital modes
@@ -66,6 +68,8 @@ right.
 | [aprs-fec.md](aprs-fec.md) | APRS with error correction: FX.25, IL2P | later |
 | [radiosonde.md](radiosonde.md) | Weather balloons, RS41, receive | later |
 | [weather-alerts.md](weather-alerts.md) | Weather alerts of the US (SAME), received in FM | later |
+
+| [aprs-auto.md](aprs-auto.md) | APRS beacons, acknowledgements, SOS | later |
 | [kiss-tnc.md](kiss-tnc.md) | KISS for APRS programs | later |
 | [sstv-rx.md](sstv-rx.md) | SSTV reception | M10 |
 | [sstv-save.md](sstv-save.md) | saving SSTV pictures | M10 follow-up |

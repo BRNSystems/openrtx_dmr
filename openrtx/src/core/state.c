@@ -469,3 +469,11 @@ uint8_t state_volume(const uint8_t knob, const uint8_t previous)
      */
     return (uint8_t)(((uint16_t)knob + previous) / 2U);
 }
+
+bool state_txAllowed(void)
+{
+    if (state.channel.rx_only || state.txDisable || state.uiTxDisable)
+        return false;
+
+    return !state.standby || (state.settings.standbyTx == STANDBY_TX_ALL);
+}
