@@ -243,3 +243,5 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
   the text is there. `rtxctl crash` shows `knob: step 1` and `step 2`.
 - [ ] The same with the PTT pressed while the knob is off: nothing is sent.
 - [ ] Knob off set back to Power off: the radio powers down as before.
+- [x] FM with the PC's PTT (`a226ba4f`): the PC's tone on the air, silence without
+  audio (9 Hz deviation, 199 Hz with the tone), never the microphone.

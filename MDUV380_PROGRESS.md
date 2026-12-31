@@ -12,14 +12,15 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
-- **Saved 2026-12-31 (standby with the knob off):** `mduv3x0p` at cf96c94e
-  (merged: standby), 14 targets, 149 tests OK, flashed (same source). Settings
+- **Saved 2026-12-31 (standby with the knob off):** `mduv3x0p` at a226ba4f
+  (merged: standby, fm-pc-audio), 14 targets, 149 tests OK, flashed (same source). Settings
   > Security > Knob off: Stay on. Dark, silent, no keys, no TX, off after the
   time limit. Off by default. **Not tried with the knob: needs a hand**, see
   MDUV380_TESTS.md; that decides whether the low power watch makes sense. M17
   and YSF now end the over when TX gets disabled. Running: branch
-  `automation` (background agent). Next: FM with the PC's PTT sends the
-  microphone; DMR carrier offset and preamble.
+  `automation` (background agent). FM with the PC's PTT sent the live
+  microphone: now the PC's audio or silence, checked on the air at 433.5 MHz,
+  1 mW. Next: DMR carrier offset and preamble.
 
 - **Saved 2026-12-31 (all voice modes on the air):** `mduv3x0p` at 96bfcd37
   (merged: host-ptt, dmr-admit,
@@ -33,8 +34,7 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
     0.2 dB from ideal; a third of the M17 frames were lost before, now none.
   - DMR busy channel "Not on signal" ignored all but DMR signals.
   - The PC's PTT did nothing in M17 and YSF. In M17 it then sent the live
-    microphone; now the PC's audio or silence, checked on the air. FM with the
-    PC's PTT still sends the microphone: to fix.
+    microphone; now the PC's audio or silence, checked on the air. FM: see above.
   Both directions OK now: FM, DMR, DMR2, M17 (text, voice), YSF, POCSAG, APRS,
   RTTY. Refused PTT seen on the air: FM on a signal; DMR in a call, on a DMR
   signal, on an FM signal. Open: the gain was measured on this one radio, so
