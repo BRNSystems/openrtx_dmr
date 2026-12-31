@@ -1004,6 +1004,11 @@ void radio_enableTx()
     // M17 mode because it causes the truncation of the preamble sequence.
     // The transmitter settles in this time too, with the PA still off.
     //
+    // The tone comes first: the chip takes a DCS code only when TX starts.
+    //
+    if (config->txToneEn)
+        enableTxTone();
+
     at1846s.setFuncMode(AT1846S_FuncMode::TX);
     if (!rtx_isDmrMode(config->opMode) && !pulseKeying && !symbols)
         sleepFor(0, 50);
@@ -1041,9 +1046,6 @@ void radio_enableTx()
         gpio_setPin(RF_APC_SW);
     }
 
-    if(config->txToneEn)
-        enableTxTone();
-
     if (config->toneEn)
     {
         at1846s.enableTone(17500);
@@ -1057,8 +1059,11 @@ void radio_setToneTail(const bool enable)
     if ((radioStatus != TX) || (config->txToneEn == 0))
         return;
 
-    if (enable == false)
+    if (enable == false) {
         enableTxTone();
+        if (config->txToneType != TONE_CTCSS)
+            at1846s.restartTx();
+    }
 #ifdef CONFIG_TONE_TAIL
     else if ((config->txToneType == TONE_CTCSS) || config->toneTailNoCode)
 #else
