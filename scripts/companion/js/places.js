@@ -23,7 +23,7 @@ export function between(a, b) {
 
 export const compass = (deg) =>
   ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(deg / 45) % 8];
-export const kmText = (km) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(km < 100 ? 1 : 0)} km`);
+export const kmText = (km) => (km < 1 ? `${Math.round(km * 1000)} m` : `${Number(km.toFixed(km < 100 ? 1 : 0))} km`);
 export const posText = (p) => `${p.lat.toFixed(5)} ${p.lon.toFixed(5)}`;
 
 /** A place typed as "48.14 17.10" or as a locator, null for neither. */
