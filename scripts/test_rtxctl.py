@@ -13,6 +13,7 @@ radio's side of the framing against them.
 import argparse
 import binascii
 import contextlib
+import hmac
 import io
 import json
 import os
@@ -90,23 +91,153 @@ class Framing(unittest.TestCase):
         self.assertIsNone(rtxctl.parse_frame(bytes(frame)))
 
 
+class NetworkRadio(threading.Thread):
+    """The radio's side of the host link over UDP, from the specification,
+    with a host link that sends everything back."""
+
+    PASSWORD = b"correct horse"
+
+    def __init__(self, password=PASSWORD, answer=0, silent=False):
+        super().__init__(daemon=True)
+        self.password = password
+        self.answer = answer        # Result of the login
+        self.silent = silent
+        self.received = []
+        self.largest = 0
+        self.last = None
+        self.key = None
+        self.counter = 0
+        self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.socket.bind(("127.0.0.1", 0))
+        self.start()
+
+    def run(self):
+        while True:
+            try:
+                data, peer = self.socket.recvfrom(2048)
+            except OSError:
+                return
+            if not data:
+                return
+            self.largest = max(self.largest, len(data))
+            for answer in self.take(data):
+                self.last = (answer, peer)
+                self.socket.sendto(answer, peer)
+
+    def mac(self, key, *parts):
+        return hmac.digest(key, b"".join(parts), "sha256")
+
+    def data(self, payload):
+        self.counter += 1
+        counter = struct.pack("<I", self.counter)
+        return b"RL\x05" + counter \
+            + self.mac(self.key, b"\x01", counter, payload)[:12] + payload
+
+    def take(self, data):
+        if self.silent:
+            self.received.append(data)
+            return []
+        if data[:3] == b"RL\x01":
+            self.nonces = data[3:] + os.urandom(16)
+            return [b"RL\x02" + bytes([bool(self.password)]) + self.nonces]
+        if data[:3] == b"RL\x03":
+            self.key = self.mac(self.password, b"OpenRTX host link",
+                                self.nonces)
+            proof = self.mac(self.key, b"login")[:16]
+            head = b"RL\x04" + bytes([self.answer or
+                                      data != b"RL\x03" + self.nonces + proof])
+            head += self.nonces[:16]
+            if head[3]:
+                return [head + bytes([30])]
+            return [head + self.mac(self.key, b"welcome")[:16]]
+        assert data[7:19] == self.mac(self.key, b"\0", data[3:7],
+                                      data[19:])[:12]
+        self.received.append(data[19:])
+        return [self.data(data[19:])]
+
+    def close(self):
+        self.socket.sendto(b"", self.socket.getsockname())
+        self.join()
+        self.socket.close()
+
+
 class Udp(unittest.TestCase):
-    def test_port(self):
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as radio:
-            radio.bind(("127.0.0.1", 0))
-            radio.settimeout(2)
-            with unittest.mock.patch.object(rtxctl, "HOSTLINK_UDP_PORT",
-                                   radio.getsockname()[1]):
-                port = rtxctl.open_port("udp:127.0.0.1")
-            data = bytes(range(250)) * 4
-            port.write(data)
-            parts = [radio.recvfrom(2048) for _ in range(3)]
-            self.assertEqual(b"".join(part for part, _ in parts), data)
-            self.assertLessEqual(max(len(part) for part, _ in parts), 472)
-            self.assertEqual(port.read(), b"")
-            radio.sendto(b"abc", parts[0][1])
-            self.assertEqual(port.read(), b"abc")
-            port.close()
+    def open(self, radio, password="correct horse"):
+        self.addCleanup(radio.close)
+        env = {"OPENRTX_PASSWORD": password} if password else {}
+        with unittest.mock.patch.object(rtxctl, "HOSTLINK_UDP_PORT",
+                                        radio.socket.getsockname()[1]), \
+                unittest.mock.patch.object(rtxctl.UdpPort, "LOGIN_TIMEOUT_S",
+                                           0.05), \
+                unittest.mock.patch.object(rtxctl.sys, "stdin", None), \
+                unittest.mock.patch.dict(os.environ, env):
+            port = rtxctl.open_port("udp:127.0.0.1")
+        self.addCleanup(port.close)
+        port.socket.settimeout(2)
+        return port
+
+    def test_session(self):
+        radio = NetworkRadio()
+        port = self.open(radio)
+        data = bytes(range(250)) * 4
+        port.write(data)
+        self.assertEqual(b"".join(port.read() for _ in range(3)), data)
+        self.assertEqual(b"".join(radio.received), data)
+        self.assertLessEqual(radio.largest, 472)
+
+    def test_only_the_radio_is_believed(self):
+        radio = NetworkRadio()
+        port = self.open(radio)
+        port.write(b"abc")
+        self.assertEqual(port.read(), b"abc")
+        radio.socket.sendto(*radio.last)            # Repeated
+        self.assertEqual(port.read(), b"")
+        forged = bytearray(radio.data(b"evil"))
+        forged[-1] ^= 1
+        radio.socket.sendto(bytes(forged), radio.last[1])
+        self.assertEqual(port.read(), b"")
+        radio.socket.sendto(b"RL\x06", radio.last[1])
+        self.assertRaisesRegex(OSError, "ended", port.read)
+
+    def test_keepalive(self):
+        radio = NetworkRadio()
+        port = self.open(radio)
+        port.last_sent -= port.KEEPALIVE_S + 1
+        self.assertEqual(port.read(), b"")
+        self.assertEqual(radio.received, [b""])
+
+    def test_refused_logins(self):
+        for radio, password, text in (
+                (NetworkRadio(), "wrong horse", "wrong network password"),
+                (NetworkRadio(answer=2), "correct horse", "in 30 s"),
+                (NetworkRadio(), None, "OPENRTX_PASSWORD")):
+            with unittest.mock.patch.dict(os.environ):
+                os.environ.pop("OPENRTX_PASSWORD", None)
+                self.assertRaisesRegex(rtxctl.LinkError, text, self.open,
+                                       radio, password)
+
+    def test_password_file(self):
+        with tempfile.NamedTemporaryFile("w") as file:
+            file.write("from a file\n")
+            file.flush()
+            with unittest.mock.patch.dict(
+                    os.environ, {"OPENRTX_PASSWORD_FILE": file.name}):
+                os.environ.pop("OPENRTX_PASSWORD", None)
+                self.assertEqual(rtxctl.network_password(), "from a file")
+
+    def test_no_password_on_the_radio(self):
+        port = self.open(NetworkRadio(password=b""))
+        self.assertIn("no network password", port.refusal)
+
+    def test_older_firmware(self):
+        radio = NetworkRadio(silent=True)
+        port = self.open(radio)
+        port.write(b"\xc0abc")
+        port.socket.settimeout(0.05)
+        self.assertEqual(port.read(), b"")
+        radio.socket.sendto(b"\xc0def", port.socket.getsockname())
+        port.socket.settimeout(2)
+        self.assertEqual(port.read(), b"\xc0def")
 
 
 class Screen(unittest.TestCase):
