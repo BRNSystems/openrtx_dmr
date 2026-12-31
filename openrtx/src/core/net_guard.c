@@ -169,6 +169,10 @@ bool netGuard_settingWritable(const uint16_t id)
     if (scriptGuard_settingWritable(id) == false)
         return false;
 
+    // Bytes are no text
+    if (settings_info(id)->type == SETTING_BYTES)
+        return false;
+
     const char *name = settings_info(id)->name;
     for (size_t i = 0; i < ARRAY_SIZE(files); i++) {
         if (strncmp(name, files[i], strlen(files[i])) == 0)

@@ -618,8 +618,11 @@ TEST_CASE("The configuration page changes what it may", "[http_server]")
 
     const Answer page = b.get("/radio/config");
     REQUIRE(page.has("name=\"v\" value=\"433.50000\""));
+    for (const char ch : page.body)
+        REQUIRE(((ch >= ' ') && (ch <= '~')));
     for (const char *name : { "pin", "net_password", "net_change", "net_page",
-                              "script_tx", "power" })
+                              "script_tx", "power",
+                              "dual_vfo_b" })
         REQUIRE_FALSE(page.has(std::string("value=\"") + name));
 
     REQUIRE(post("c=freq&v=145.5&w=145.6") == 303);
