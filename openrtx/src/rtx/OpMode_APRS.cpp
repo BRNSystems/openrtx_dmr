@@ -566,7 +566,7 @@ void OpMode_APRS::update(rtxStatus_t *const status, const bool newCfg)
         sendKissFrame(status);
 
     // The screen of the game blocks the PTT, not the game
-    if (!txRunning && !ptt && (status->txDisable == 0))
+    if (!txRunning && !ptt && !rtx_txDisabledForFileSend(status, true))
         sendGameFrame(status);
 
     // TX disabled during a transmission, e.g. by a menu: stop now

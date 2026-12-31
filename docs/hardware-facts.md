@@ -256,3 +256,13 @@ the encoder started by 0x86 (its bits are not documented to us).
     turn-off; tone off with carrier for CTCSS (M3).
 11. HR_C6000 TX RAM dibit mapping, and FM / M17 receive after a symbol TX
     or FM copy session (section 4a).
+
+## AT1846S: from transmit to receive
+Switched straight from TX to RX, the AT1846S received off frequency until the
+next configuration (MD-UV390 Plus, 433.5 MHz, 2026-12-31): the level was right,
+but the HR_C6000 decoded nothing after a packet had been sent. Through "off"
+(register 0x30, bits 5 and 6 clear), with the frequency set there, it decodes
+again: every request sent after an own transmission was answered. The best
+offset of the SDR moved up by several 100 Hz with this.
+`radio_enableRx()` in `radio_UV3x0.cpp` does so for all modes. The drivers of
+the other radios still switch directly; not tried there.
