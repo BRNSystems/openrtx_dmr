@@ -90,6 +90,12 @@
 #define CRC_BYTES 2
 #define HEADER_BYTES 2          ///< Type and sequence number.
 #define BOOTLOADER_DELAY_MS 100 ///< The response leaves before the restart.
+/**
+ * For functions with large local variables: inlined, those would take their
+ * room in hostlinkThread() below every other command too.
+ */
+#define OWN_FRAME __attribute__((noinline))
+
 #define STACKS_MAX 16           ///< Threads in a stack report, 256 bytes.
 
 #define STACK_NAME_BYTES 8      ///< Thread name in a stack report.
@@ -391,7 +397,7 @@ static int cmdPing(uint8_t *resp, size_t *respLen)
     return 0;
 }
 
-static int cmdStatus(uint8_t *resp, size_t *respLen)
+static int OWN_FRAME cmdStatus(uint8_t *resp, size_t *respLen)
 {
     rtxStatus_t st = rtx_getCurrentStatus();
     rssi_t rssi = rtx_getRssi();
@@ -440,7 +446,7 @@ static int cmdMemory(uint8_t *resp, size_t *respLen)
     return 0;
 }
 
-static int cmdStacks(uint8_t *resp, size_t *respLen)
+static int OWN_FRAME cmdStacks(uint8_t *resp, size_t *respLen)
 {
     struct threadStack stacks[STACKS_MAX];
     const size_t count = memprof_threadStacks(stacks, ARRAY_SIZE(stacks));
@@ -564,7 +570,7 @@ static int sstvSetSettings(const uint8_t *arg, const size_t len)
 /*
  * Send a bitmap over SSTV, as the messenger does.
  */
-static int sstvSend(const uint8_t *arg, const size_t len)
+static int OWN_FRAME sstvSend(const uint8_t *arg, const size_t len)
 {
     char path[FS_PATH_MAX + 1];
     struct fsInfo info;
@@ -811,7 +817,7 @@ static int cmdSetSquelch(const uint8_t *arg, const size_t len)
 #endif
 }
 
-static int cmdSetEvents(const uint8_t *arg, const size_t len)
+static int OWN_FRAME cmdSetEvents(const uint8_t *arg, const size_t len)
 {
     if (len != 1)
         return -EINVAL;
@@ -1122,7 +1128,7 @@ static int sendRtty(const uint32_t id, const uint8_t *text, const size_t len)
  * An APRS message: the addressee, a NUL, then the text. The APRS mode sends
  * it, then the UI returns to the mode in use.
  */
-static int sendAprs(const uint8_t *text, const size_t len)
+static int OWN_FRAME sendAprs(const uint8_t *text, const size_t len)
 {
     const uint8_t *nul = memchr(text, '\0', len);
     if (nul == NULL)
@@ -1758,7 +1764,7 @@ static void handleFrame(const size_t len)
     writeFrame(HEADER_BYTES + 1 + respLen);
 }
 
-static void sendMessageEvent(void)
+static void OWN_FRAME sendMessageEvent(void)
 {
     long long now = getTick();
     if ((now - lastMessagePoll) < MESSAGE_POLL_MS)
@@ -1974,7 +1980,7 @@ static bool flushScreen(uint8_t *p, const size_t first, const uint8_t rows,
  * Send the screen rows that changed, consecutive ones in one event while
  * they fit.
  */
-static void sendScreen(void)
+static void OWN_FRAME sendScreen(void)
 {
     uint8_t row[ROW_BYTES];
     long long now = getTick();
