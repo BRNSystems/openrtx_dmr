@@ -55,7 +55,7 @@ More in [Voice modes](voice-modes.md#fm).
 | Noise squelch | opens by noise, or by both | Settings > FM > Sql type | **Tests only** |
 | CTCSS, DCS | tones for sending and receiving | MONI + 1, 2, 3 | **On the air**: SDR, both ways |
 | Tone search | finds the tone of a signal | Settings > FM > Tone search | **Tests only** |
-| Tone tail | no noise at the end of an over | Settings > FM > Tone tail | **Tests only** |
+| Tone tail | no noise at the end of an over: the tone off, or turned by 120 or 180 degrees | Settings > FM > Tone tail | **Tests only** |
 | Roger beep | five patterns at the end of an over | Settings > FM > Roger beep | **On the air**: SDR, High-low only |
 | 1750 Hz tone burst | opens older repeaters | PTT + `#` | **Tests only** |
 | DTMF text | sends digits as tones | Messages > New Message, `rtxctl dtmf` | **On the air**: SDR read all 16 |

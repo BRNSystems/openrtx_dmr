@@ -48,7 +48,7 @@ The noise squelch was not tried with weak signals.
 | Entry | What it does |
 |---|---|
 | Tone search | finds the CTCSS tone or DCS code of a signal and sets it |
-| Tone tail | drops the tone shortly before the end, so the other radio closes without noise. It does not reverse the phase |
+| Tone tail | drops the tone shortly before the end, so the other radio closes without noise. 120 and 180 degrees keep the tone and turn its phase, for radios that listen for that; not measured yet |
 | Roger beep | a short tone pattern after you let go of the PTT |
 | When busy | refuses the PTT while the channel is in use: a low tone and "busy" |
 | VOX (TX) | transmits when you speak, 0 is off |

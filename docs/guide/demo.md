@@ -167,7 +167,7 @@ Of 198 features 79 can be shown alone, 108 with a second station, 11 have no dem
 | Noise squelch | Alone | change Sql type and tune to a weak signal |
 | CTCSS, DCS | Second | an FM radio with the same tone is heard, without it not |
 | Tone search | Second | an FM radio that sends a tone: the tone appears |
-| Tone tail | Second | an FM radio with a tone: compare the end of an over |
+| Tone tail | Second | an FM radio with a tone: compare the end of an over with Off, On and 180 degrees |
 | Roger beep | Second | any FM radio: hears the beep at your end |
 | 1750 Hz tone burst | Second | any FM radio: hears it with PTT + `#` |
 | DTMF text | Second | any FM radio: hears the tones; an own radio shows the digits |
