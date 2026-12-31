@@ -386,6 +386,9 @@ void state_task()
      * benefits.
      */
     uint16_t vbat = battery_trim(platform_getVbat(), state.settings.vbatTrim);
+    // With the knob off it reads 0 V: keep the last value
+    if (!platform_pwrButtonStatus())
+        vbat = state.v_bat;
 #if defined(PLATFORM_GD77) || defined(PLATFORM_DM1801)
     state.v_bat = vbat;
 #else

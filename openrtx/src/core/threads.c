@@ -29,6 +29,8 @@
 #include "core/voicePrompts.h"
 #include "core/trace.h"
 #include "core/usb_sound.h"
+#include "core/audio_path.h"
+#include "core/standby.h"
 #include "core/pocsag_rx.h"
 #include "core/m17_address.h"
 #include "core/ook_presets.h"
@@ -68,12 +70,6 @@ THREAD_MEMORY(log_memory, LOG_THREAD_STKSIZE);
 #ifdef CONFIG_FORCE_POWER_OFF
 #define FORCE_POWER_OFF_HOLD_MS 3000
 #endif
-
-/*
- * Readings of the power switch, 5 ms apart, that must say off before the
- * radio turns off: 100 ms.
- */
-#define POWER_OFF_READINGS 20
 
 /*
  * Steps of the UI thread's loop, marked with trace_step(), so a stall says
@@ -324,7 +320,9 @@ void *ui_threadFunc(void *arg)
                 forceOffHeld = false;
             }
 #endif
-            ui_pushEvent(EVENT_KBD, kbd_msg.value);
+            // In standby the keys do nothing
+            if (!state.standby)
+                ui_pushEvent(EVENT_KBD, kbd_msg.value);
         }
 
 #ifdef CONFIG_FORCE_POWER_OFF
@@ -418,7 +416,7 @@ void *ui_threadFunc(void *arg)
                                       == TONE_TAIL_DCS_NO_CODE);
 #endif
             rtx_cfg.ledsOff        = (state.settings.blackout
-                                      != BLACKOUT_OFF);
+                                      != BLACKOUT_OFF) || state.standby;
 #ifdef CONFIG_ROGER_BEEP
             rtx_cfg.rogerBeep      = state.settings.rogerBeep;
 #endif
@@ -467,7 +465,8 @@ void *ui_threadFunc(void *arg)
             rtx_cfg.chipTimeout = state.settings.chip_timeout;
 #endif
 
-            rtx_cfg.txDisable = ch->rx_only || state.txDisable;
+            rtx_cfg.txDisable = ch->rx_only || state.txDisable
+                             || (state.standby && !state.settings.standbyTx);
             rtx_cfg.uiTxDisable = state.uiTxDisable;
 
             // Copy new M17 CAN, source and destination addresses
@@ -559,6 +558,38 @@ void *ui_threadFunc(void *arg)
     return NULL;
 }
 
+/*
+ * Follow the power knob: off powers the radio down, or puts it in standby.
+ */
+static void watchKnob(struct standbyWatch *knob, const long long now)
+{
+#ifdef CONFIG_STANDBY
+    const bool allowed = (state.settings.standby == STANDBY_MODE_ON);
+#else
+    const bool allowed = false;
+#endif
+    const enum standbyStep step =
+        standby_update(knob, platform_pwrButtonStatus(), allowed, now,
+                       standby_limitMs(state.settings.standbyTime));
+
+    if (step == STANDBY_NONE)
+        return;
+
+    trace_event("knob: step %u, vbat %u mV", step, platform_getVbat());
+    pthread_mutex_lock(&state_mutex);
+    if (step == STANDBY_POWER_OFF)
+        state.devStatus = SHUTDOWN;
+    else
+        state.standby = (step == STANDBY_ENTER);
+    pthread_mutex_unlock(&state_mutex);
+
+#ifdef CONFIG_STANDBY
+    // Powering down from standby stays silent
+    if (step != STANDBY_POWER_OFF)
+        audioPath_muteSpeaker(step == STANDBY_ENTER);
+#endif
+}
+
 /**
  * \internal Thread managing the device and update the global state variable.
  */
@@ -569,7 +600,7 @@ void *main_thread(void *arg)
 
     long long time = 0;
     long long lastBeat = 0;
-    uint8_t offReadings = 0;
+    struct standbyWatch knob = { 0 };
 
     #ifdef CONFIG_WATCHDOG
     watchdog_start(WATCHDOG_TIMEOUT_MS);
@@ -595,28 +626,7 @@ void *main_thread(void *arg)
             watchdog_kick();
         #endif
 
-        // Check if power off is requested: for POWER_OFF_READINGS in a
-        // row, so that one bad reading does not turn the radio off
-        if(platform_pwrButtonStatus() == false)
-        {
-            offReadings++;
-            if(offReadings == 1)
-                trace_event("power off? vbat %u mV", platform_getVbat());
-        }
-        else
-        {
-            if(offReadings > 0)
-                trace_event("power on again, %u off", offReadings);
-            offReadings = 0;
-        }
-
-        if(offReadings >= POWER_OFF_READINGS)
-        {
-            trace_event("power off, vbat %u mV", platform_getVbat());
-            pthread_mutex_lock(&state_mutex);
-            state.devStatus = SHUTDOWN;
-            pthread_mutex_unlock(&state_mutex);
-        }
+        watchKnob(&knob, time);
 
         // Heartbeat of the trace, once a second
         if((time - lastBeat) >= 1000)

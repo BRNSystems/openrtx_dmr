@@ -312,6 +312,21 @@ static const struct settingHelp help[SETTING_COUNT] = {
                            "PTT works with locked keys.",
                            "Off|On"),
 
+    [SETTING_STANDBY] = H("Settings > Security > Knob off",
+                          "With the volume knob off the radio is off, or "
+                          "stays on: dark, silent and without keys, "
+                          "while receive, scan and recording go on. The "
+                          "battery level is not shown then.",
+                          "Power off|Stay on"),
+    [SETTING_STANDBY_TIME] = H("Settings > Security > Stay on for",
+                               "The radio goes off after this long with "
+                               "the knob off.",
+                               "1 h|4 h|12 h|24 h"),
+    [SETTING_STANDBY_TX] = H("Settings > Security > Stay on, TX",
+                             "On: the radio may transmit with the knob off, "
+                             "beacons and answers included.",
+                             "Off|On"),
+
     // DMR
     [SETTING_DMR_ID] = H(DMR "DMR ID", "Your DMR ID, 0 when not set.", NULL),
     [SETTING_DMR_TG_FILTER] = H(DMR "TG filter", "Which calls are heard.",

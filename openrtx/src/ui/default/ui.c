@@ -1927,7 +1927,8 @@ static bool _ui_exitStandby(long long now)
 {
     last_event_tick = now;
 
-    if(!standby)
+    // With the knob off the screen stays dark
+    if(!standby || state.standby)
         return false;
 
     standby = false;
@@ -1935,6 +1936,24 @@ static bool _ui_exitStandby(long long now)
     display_setBacklightLevel(state.settings.brightness);
 
     return true;
+}
+
+/*
+ * The knob turned off or on, core/standby.h: the screen and the radio follow.
+ */
+static void _ui_followKnob(bool *sync_rtx)
+{
+    static bool knobOff = false;
+
+    if (state.standby == knobOff)
+        return;
+
+    knobOff = state.standby;
+    *sync_rtx = true;
+    if (knobOff)
+        _ui_enterStandby();
+    else
+        _ui_exitStandby(getTick());
 }
 
 // TODO: find a better home for this function
@@ -4485,6 +4504,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #ifdef CONFIG_SMS_HISTORY
     static uint32_t lastSmsTxGeneration;
 #endif
+    _ui_followKnob(sync_rtx);
 #ifdef CONFIG_SCAN
     // The scan moves on with or without events
     ui_scanUpdate(sync_rtx);

@@ -16,12 +16,12 @@ may therefore stay on. Two consequences:
 - The battery voltage is unknown in standby, so nothing warns of an empty
   battery: standby ends by time.
 - Not verified: whether the receiver and the flash keep their full supply
-  with the knob off. To be tried by hand before anything else is built.
+  with the knob off. To be tried by hand with this first version.
 
 ## Behaviour
 - Entering: the readings that power the radio off today start standby. The
-  screen, its backlight, the key light and the LEDs go dark, the speaker is
-  muted, beeps and voice prompts are silent, the keys and the PTT are ignored.
+  backlight and the LEDs go dark, the speaker is muted, beeps and voice
+  prompts included, the keys are ignored. An over in progress ends.
 - What was running goes on: receiving, scan, dual watch, recording, the log,
   scripts, GPS, each as its own settings say.
 - Transmitting is off, whoever asks for it: PTT, host link, beacons, automatic
@@ -31,21 +31,27 @@ may therefore stay on. Two consequences:
   were, at once. A message or call received meanwhile is shown.
 - The end: after the time limit the radio saves what it has to and powers
   down, as with the knob today. Switching it on needs the knob, as ever.
-- The PIN, if set, is asked again on leaving.
 
-## Settings (Settings > Radio > Standby)
-| Key | Values | Default |
-|---|---|---|
-| `standby` | Off, On, Low power | Off |
-| `standby_time` | 1, 4, 12, 24 h | 4 h |
-| `standby_tx` | Off, On | Off |
-| `standby_watch` | As left, Scan, Dual watch | As left |
-
-Low power receives part of the time: the receiver sleeps between short looks
-at the channel. The start of a call may be lost. What it saves is to be
-measured before the times are fixed.
+## Settings (Settings > Security)
+| Key | Menu | Values | Default |
+|---|---|---|---|
+| `standby` | Knob off | Power off, Stay on | Power off |
+| `standby_time` | Stay on for | 1, 4, 12, 24 h | 4 h |
+| `standby_tx` | Stay on, TX | Off, On | Off |
 
 ## Interfaces
-- `core/standby.h`: the states and the time limit, no hardware, unit tested.
-- Events for scripts: knob off, knob on, standby about to end.
-- Host link: the settings by their keys; the status tells standby.
+- `core/standby.h`: the knob watch and the time limit, no hardware, unit
+  tested. The main loop feeds it a reading every 5 ms; 20 in a row count.
+- `state.standby`: read by the UI (screen, keys) and for the rtx
+  configuration (`txDisable`, `ledsOff`).
+- `audioPath_muteSpeaker()`: silences the speaker, the audio paths stay, so
+  recordings go on.
+- Trace: `knob: step N` (1 enter, 2 leave, 3 power down).
+- `CONFIG_STANDBY`: MD-UV3x0 and the emulator.
+
+## Later
+- Low power: the receiver sleeps between short looks at the channel. The start
+  of a call may be lost. What it saves is to be measured first.
+- What to do on entering: as left, scan, dual watch, run a script; events for
+  scripts (knob off, knob on, standby about to end).
+- The PIN asked again on leaving.
