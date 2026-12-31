@@ -1720,16 +1720,16 @@ void OpMode_M17::meshOpDeliver(void *context, const struct mesh_frame *frame)
     if(frame->flags & MESH_FLAG_ACK)
     {
         const unsigned acked = (frame->text[0] << 8) | frame->text[1];
-        snprintf(text, size, "ACK of #%u (%uh)", acked, frame->hops);
+        sniprintf(text, size, "ACK of #%u (%uh)", acked, frame->hops);
     }
     else
     {
         // Hops made: "(2h)" after the text, nothing for a direct message
-        snprintf(text, size, "%.*s", frame->length, (const char *) frame->text);
+        sniprintf(text, size, "%.*s", frame->length, (const char *) frame->text);
         if(frame->hops > 0)
         {
             const size_t used = strlen(text);
-            snprintf(text + used, size - used, " (%uh)", frame->hops);
+            sniprintf(text + used, size - used, " (%uh)", frame->hops);
         }
     }
 

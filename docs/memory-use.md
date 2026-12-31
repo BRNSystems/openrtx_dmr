@@ -52,5 +52,12 @@ eight branches.
   by pointer added, and a quarter of that in reserve. The recorder (2636 of
   3072 B) has less, and the host link (3820 of 4608 B) and the UI (3916 of
   4608 B) nearly so: do not make them smaller.
+- The rtx thread (2048 B) had 1790 B in use in APRS mode: relaying a packet
+  opens an audio path, and that writes a trace line. Trace and log lines are
+  now printed with the integer-only `sniprintf` family, 264 B less there
+  (1524 B from `rtx_threadFunc` down, calls by pointer added; about 110 B
+  come on top while an interrupt runs). So no `snprintf` with `%f`, nor
+  plain `snprintf`, in what the rtx thread runs, `trace_event()` or
+  `log_write()`: no larger stack is needed then.
 - DMR has the least heap of the modes measured: what works beside every mode
   has about 25 KB, in one piece less.
