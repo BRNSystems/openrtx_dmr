@@ -1,0 +1,75 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include "hwconfig.h"
+
+#ifdef CONFIG_PARROT
+
+#include "core/settings.h"
+#include "core/settings_table.h"
+#include "core/state.h"
+#include "core/utils.h"
+#include "ui/ui_default.h"
+#include "ui/ui_field.h"
+
+/*
+ * Tools > More tools > Relay: the settings of what the radio sends again by
+ * itself, docs/specs/parrot.md.
+ */
+
+static const uint16_t options[] = {
+    SETTING_PARROT,     SETTING_PARROT_PAUSE, SETTING_PARROT_ID,
+    SETTING_RELAY_TIME, SETTING_RELAY_SHARE,
+};
+
+static uint8_t option;
+
+const char *_ui_relayMark(void)
+{
+    return (last_state.settings.parrot != RELAY_OFF) ? "PARROT" : NULL;
+}
+
+static int enter(void)
+{
+    option = 0;
+    return 0;
+}
+
+static bool onKey(const kbd_msg_t msg, bool *home)
+{
+    (void)home;
+    if (msg.keys & KEY_ESC)
+        return false;
+
+    option = _ui_fieldMove(option, ARRAY_SIZE(options), msg);
+    if (msg.keys & (KEY_ENTER | KEY_RIGHT))
+        _ui_settingsListChange(options[option], true);
+    else if (msg.keys & KEY_LEFT)
+        _ui_settingsListChange(options[option], false);
+
+    return true;
+}
+
+static void optionRow(const size_t index, char *left, char *right,
+                      const size_t size)
+{
+    _ui_settingsListLabel(left, (uint8_t)size, options[index]);
+    _ui_settingsListValue(right, (uint8_t)size, options[index]);
+}
+
+static void draw(void)
+{
+    _ui_fieldList(ui_relayTool.name, ARRAY_SIZE(options), option, optionRow);
+}
+
+const struct fieldTool ui_relayTool = {
+    .name = "Relay",
+    .enter = enter,
+    .key = onKey,
+    .draw = draw,
+};
+
+#endif // CONFIG_PARROT

@@ -139,6 +139,12 @@ enum Mod17Flags {
 /* Scripts on the radio, core/script_run.h, docs/specs/automation.md */
 #define CONFIG_SCRIPT
 
+/*
+ * Relays: the parrot repeater, docs/specs/parrot.md. Needs CONFIG_HOSTLINK,
+ * CONFIG_SCRIPT and CONFIG_VOICE_RECORDER.
+ */
+#define CONFIG_PARROT
+
 /* Services of the USB network, docs/specs/net-services.md */
 #define CONFIG_NET_SERVICES
 

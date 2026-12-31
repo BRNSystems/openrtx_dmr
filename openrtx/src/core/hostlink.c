@@ -65,6 +65,8 @@
 #include "interfaces/platform.h"
 #include "core/net_guard.h"
 #include "core/net_air.h"
+#include "core/parrot.h"
+#include "core/relay_tx.h"
 #include "core/net_hostlink.h"
 #include "core/net_services.h"
 #include "core/netbridge.h"
@@ -2405,6 +2407,10 @@ static void *hostlinkThread(void *arg)
 #ifdef CONFIG_SCRIPT
         script_poll();
 #endif
+#ifdef CONFIG_PARROT
+        relayTx_run((uint32_t)getTick());
+        parrot_run((uint32_t)getTick());
+#endif
 
         bool more = false;
 #ifdef CONFIG_NET_SERVICES
@@ -2424,6 +2430,10 @@ static void *hostlinkThread(void *arg)
 
 int hostlink_init(void)
 {
+#ifdef CONFIG_PARROT
+    parrot_init();
+#endif
+
     pthread_attr_t attr;
 
     hl = &buffers;

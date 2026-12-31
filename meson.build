@@ -201,6 +201,7 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_place.c',
                   'openrtx/src/ui/default/ui_fixed.c',
                   'openrtx/src/ui/default/ui_missed.c',
+                  'openrtx/src/ui/default/ui_relay.c',
                   'openrtx/src/ui/default/ui_morse.c',
                   'openrtx/src/ui/default/ui_totp.c',
                   'openrtx/src/ui/default/ui_scripts.c',
@@ -598,6 +599,8 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/sun.c',
              'openrtx/src/core/missed_calls.c',
              'openrtx/src/core/morse_trainer.c',
+             'openrtx/src/core/parrot.c',
+             'openrtx/src/core/relay_tx.c',
              'openrtx/src/core/sha1.c',
              'openrtx/src/core/totp.c',
              'openrtx/src/core/repeaters.c',
@@ -823,6 +826,8 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/sun.c',
                'openrtx/src/core/missed_calls.c',
                'openrtx/src/core/morse_trainer.c',
+               'openrtx/src/core/parrot.c',
+               'openrtx/src/core/relay_tx.c',
                'openrtx/src/core/sha1.c',
                'openrtx/src/core/totp.c',
                'openrtx/src/core/repeaters.c',
@@ -1991,6 +1996,25 @@ missed_calls_test = executable('missed_calls_test',
                                sources : unit_test_src + ['tests/unit/missed_calls.cpp'],
                                kwargs  : unit_test_opts)
 
+# What relays by itself, with the radio of tests/unit/relay_radio.hpp and DMR
+relay_test_src = ['openrtx/src/core/relay_tx.c',
+                  'openrtx/src/core/script_guard.c',
+                  'openrtx/src/core/settings_default.c',
+                  'openrtx/src/core/settings_table.c',
+                  'tests/unit/relay_radio.cpp']
+relay_test_opts = own_test_opts + {
+  'c_args'             : linux_c_args + ['-DCONFIG_DMR'],
+  'cpp_args'           : linux_cpp_args + ['-DCONFIG_DMR']}
+
+parrot_test = executable('parrot_test',
+                         sources : relay_test_src + ['openrtx/src/core/parrot.c',
+                                                     'tests/unit/parrot.cpp'],
+                         kwargs  : relay_test_opts)
+
+recorder_over_test = executable('recorder_over_test',
+                                sources : unit_test_src + ['tests/unit/recorder_over.cpp'],
+                                kwargs  : unit_test_opts)
+
 morse_trainer_test = executable('morse_trainer_test',
                                 sources : unit_test_src + ['tests/unit/morse_trainer.cpp'],
                                 kwargs  : unit_test_opts)
@@ -2739,6 +2763,8 @@ test('Sun and Locator Test', sun_locator_test)
 test('Position Test', position_test)
 test('Missed Calls Test', missed_calls_test)
 test('Morse Trainer Test', morse_trainer_test)
+test('Parrot Test', parrot_test)
+test('Recorder Overs Test', recorder_over_test)
 test('One-Time Codes Test', totp_test)
 test('Repeaters Test', repeaters_test)
 test('Messenger Contacts Test', msg_contacts_test)

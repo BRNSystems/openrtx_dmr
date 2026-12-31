@@ -247,6 +247,12 @@ extern const struct Adc adc1;
 #define CONFIG_SCRIPT
 
 /*
+ * Relays: the parrot repeater, docs/specs/parrot.md. Needs CONFIG_HOSTLINK,
+ * CONFIG_SCRIPT and CONFIG_VOICE_RECORDER.
+ */
+#define CONFIG_PARROT
+
+/*
  * Settings and VFO in /sys/settings.bin while a volume is mounted
  * (core/settings_file.h), taken once from the MCU settings sector, which is
  * then only read. Without a volume the sector, as before.
