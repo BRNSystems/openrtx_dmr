@@ -235,7 +235,8 @@ static void allocate(const bool wanted)
         fresh = (struct netServer *)calloc(1, sizeof(*fresh));
         if (fresh == NULL)
             return;
-        tcp_init(&fresh->tcp, NETCARD_RADIO_IP, netServices_random, tcpService);
+        tcp_init(&fresh->tcp, NETCARD_RADIO_IP, netServices_random, tcpService,
+                 &tcp_cable);
         httpServer_init(&fresh->http, netServices_random);
     }
 

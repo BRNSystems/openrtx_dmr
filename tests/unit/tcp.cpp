@@ -198,9 +198,9 @@ struct Server {
     struct tcpServer s;
     uint32_t now = 0xFFFFF000; ///< The tick wraps too.
 
-    Server()
+    explicit Server(const struct tcpLink &link = tcp_cable)
     {
-        tcp_init(&s, RADIO, testRandom, testService);
+        tcp_init(&s, RADIO, testRandom, testService, &link);
     }
 };
 
@@ -732,6 +732,107 @@ TEST_CASE("TCP with all places taken", "[tcp]")
         for (const struct tcpConn &c : t.s.conns)
             REQUIRE(c.state == TCP_FREE);
     }
+}
+
+TEST_CASE("TCP by radio sends as few segments as it can", "[tcp]")
+{
+    Server t(tcp_air);
+    Client c(t.s, t.now, PORT_APP);
+    struct tcpConn *conn = &t.s.conns[0];
+
+    c.connect();
+    // The acknowledgement waits for the answer
+    REQUIRE(c.send(ACK, pattern(300)).empty());
+    tcp_startSending(conn);
+    write(conn, pattern(TCP_BLOCK), true);
+    const std::vector<Segment> got = poll(t.s, t.now);
+    REQUIRE(got.size() == 1);
+    REQUIRE(got[0].ack == c.seq);
+    REQUIRE((got[0].flags & FIN) != 0);
+    REQUIRE(c.take(got) == pattern(TCP_BLOCK));
+
+    SECTION("But not for long")
+    {
+        Client other(t.s, t.now, PORT_APP, 40001);
+        other.connect();
+        REQUIRE(other.send(ACK, pattern(300)).empty());
+        t.now += tcp_air.ackDelay - 1;
+        REQUIRE(poll(t.s, t.now).empty());
+        t.now += 1;
+        const std::vector<Segment> late = poll(t.s, t.now);
+        REQUIRE(late.size() == 1);
+        REQUIRE(late[0].ack == other.seq);
+        REQUIRE(poll(t.s, t.now + 1000).empty());
+    }
+    SECTION("A SYN that comes twice has one answer")
+    {
+        Client other(t.s, t.now, PORT_APP, 40001);
+        REQUIRE(other.send(SYN).size() == 1);
+        other.seq--;
+        t.now += 1000;
+        REQUIRE(other.send(SYN).empty());
+        t.now += tcp_air.retryFirst - 1000;
+        REQUIRE(poll(t.s, t.now).size() == 1);
+    }
+}
+
+TEST_CASE("TCP adapts its repetition to the round trip", "[tcp]")
+{
+    Server t(tcp_air);
+    Client c(t.s, t.now, PORT_APP);
+    struct tcpConn *conn = &t.s.conns[0];
+    static constexpr uint32_t TRIP = 7000;
+
+    c.send(SYN);
+    REQUIRE(conn->retry == 10000);
+    c.ack = ISN + 1;
+    t.now += TRIP;
+    c.send(ACK);
+    REQUIRE(conn->trip == TRIP);
+    REQUIRE(conn->retry == (TRIP * 3));
+
+    c.send(ACK, "x");
+    tcp_startSending(conn);
+    for (int i = 0; i < 30; i++) {
+        write(conn, "block", false);
+        REQUIRE(c.take(poll(t.s, t.now)) == "block");
+        // Our own time on the air is not the peer's
+        t.now += 3000;
+        tcp_pause(&t.s, 3000);
+        t.now += TRIP;
+        c.send(ACK);
+    }
+    REQUIRE(conn->trip == TRIP);
+    REQUIRE(conn->retry < (TRIP + 100));
+
+    // A repeated one teaches nothing, and the longer time stays
+    write(conn, "lost", false);
+    const std::vector<Segment> first = poll(t.s, t.now);
+    t.now += conn->retry;
+    REQUIRE(poll(t.s, t.now).size() == 1);
+    const uint32_t doubled = conn->retry;
+    REQUIRE(doubled > (2 * TRIP - 100));
+    c.take(first);
+    c.send(ACK);
+    REQUIRE(conn->trip == TRIP);
+    REQUIRE(conn->retry == doubled);
+}
+
+TEST_CASE("TCP timers rest while the network does", "[tcp]")
+{
+    Server t(tcp_air);
+    Client c(t.s, t.now, PORT_APP);
+    c.connect();
+
+    for (int i = 0; i < 10; i++) {
+        t.now += tcp_air.silence;
+        tcp_pause(&t.s, tcp_air.silence);
+        REQUIRE(poll(t.s, t.now).empty());
+        REQUIRE(t.s.conns[0].state == TCP_ESTABLISHED);
+    }
+    t.now += tcp_air.silence;
+    poll(t.s, t.now);
+    REQUIRE(t.s.conns[0].state == TCP_FREE);
 }
 
 TEST_CASE("TCP survives random segments", "[tcp]")
