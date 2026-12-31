@@ -1,0 +1,281 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cerrno>
+#include <cstring>
+#include <string>
+
+#include "core/http.h"
+#include "core/sha256.h"
+
+static uint32_t testRandom(void)
+{
+    static uint32_t value = 7;
+    return value *= 2654435761U;
+}
+
+/// What a function writes, in a buffer of a size.
+template <typename F>
+static std::string written(F put, const size_t size = 400)
+{
+    std::string buf(size, '\0');
+    struct httpText t = { &buf[0], size, 0, false };
+    put(&t);
+    REQUIRE(t.len <= size);
+    if (t.full)
+        return "full";
+    return buf.substr(0, t.len);
+}
+
+TEST_CASE("Texts from anywhere stay texts", "[http]")
+{
+    const char evil[] = "<script>\"a\" & 'b'\r\n</script>";
+
+    REQUIRE(written([&](struct httpText *t) { http_putEscaped(t, evil); })
+            == "&#60;script&#62;&#34;a&#34; &#38; &#39;b&#39;  "
+               "&#60;/script&#62;");
+    REQUIRE(written([&](struct httpText *t) { http_putJson(t, "a\"\\<\n\xC3"); })
+            == "a\\u0022\\u005c\\u003c\\u000a\\u00c3");
+    REQUIRE(written([&](struct httpText *t) { http_putUrl(t, "a b/\"?#%&"); })
+            == "a%20b/%22%3F%23%25%26");
+}
+
+TEST_CASE("A page never runs over its buffer", "[http]")
+{
+    for (size_t size = 1; size < 20; size++) {
+        written([](struct httpText *t) { http_put(t, "0123456789"); }, size);
+        written([](struct httpText *t) { http_putEscaped(t, "<<<<<"); }, size);
+        written([](struct httpText *t) { http_printf(t, "%d", 123456); }, size);
+    }
+    REQUIRE(written([](struct httpText *t) { http_put(t, "0123456789"); }, 10)
+            == "0123456789");
+    REQUIRE(written([](struct httpText *t) { http_put(t, "0123456789"); }, 9)
+            == "full");
+    // Nothing after what did not fit
+    REQUIRE(written(
+                [](struct httpText *t) {
+                    http_put(t, "0123456789");
+                    http_put(t, "0");
+                },
+                9)
+            == "full");
+}
+
+static int decode(const std::string &in, std::string &out,
+                  const bool form = false, const size_t size = 20)
+{
+    std::string buf(size, 'x');
+    const int ret = http_decode(&buf[0], size, in.data(), in.size(), form);
+    out = (ret >= 0) ? buf.substr(0, ret) : "";
+    return ret;
+}
+
+TEST_CASE("Percent encoding", "[http]")
+{
+    std::string out;
+
+    REQUIRE(decode("/a%20b%2Fc+d", out) == 8);
+    REQUIRE(out == "/a b/c+d");
+    REQUIRE(decode("a+b%0Ac", out, true) == 5);
+    REQUIRE(out == "a b c");
+    for (const char *bad : { "%", "%4", "%zz", "%00", "%0a", "a%1fb", "%7f",
+                             "12345678901234567890" })
+        REQUIRE(decode(bad, out) == -EINVAL);
+    REQUIRE(decode("1234567890123456789", out) == 19);
+}
+
+TEST_CASE("Values of a form", "[http]")
+{
+    const std::string form = "a=1&name=J%C3%B6rg+K&empty=&aa=2&a=3&x";
+    char out[12];
+    const auto value = [&](const char *name) {
+        return http_formValue(form.data(), form.size(), name, out, sizeof(out));
+    };
+
+    REQUIRE(value("a") == 1);
+    REQUIRE(std::string(out) == "1");
+    REQUIRE(value("name") == 7);
+    REQUIRE(std::string(out) == "J\xC3\xB6rg K");
+    REQUIRE(value("empty") == 0);
+    REQUIRE(value("aa") == 1);
+    REQUIRE(value("x") == -ENOENT);
+    REQUIRE(value("nam") == -ENOENT);
+    REQUIRE(value("") == -ENOENT);
+    REQUIRE(out[0] == '\0');
+    REQUIRE(http_formValue("v=1234567890ab", 14, "v", out, sizeof(out))
+            == -EINVAL);
+    REQUIRE(out[0] == '\0');
+}
+
+TEST_CASE("Header lines", "[http]")
+{
+    char line[] = "HOST: \t 12.255.255.1  \r";
+    REQUIRE(http_header(line, "Hos") == nullptr);
+    REQUIRE(http_header(line, "Host:") == nullptr);
+    REQUIRE(std::string(http_header(line, "host")) == "12.255.255.1");
+    char empty[] = "Host:";
+    REQUIRE(std::string(http_header(empty, "Host")) == "");
+}
+
+static std::string hash(const std::string &text)
+{
+    struct sha256 ctx;
+    uint8_t d[SHA256_BYTES];
+    std::string out;
+    char digits[3];
+
+    sha256_init(&ctx);
+    sha256_update(&ctx, text.data(), text.size());
+    sha256_final(&ctx, d);
+    for (const uint8_t byte : d) {
+        snprintf(digits, sizeof(digits), "%02x", byte);
+        out += digits;
+    }
+    return out;
+}
+
+struct Browser {
+    struct httpAuth auth;
+    uint32_t now = 0xFFFFFF00;
+    std::string nonce;
+    std::string password = "correct horse";
+    std::string uri = "/radio/files/?n=2";
+    std::string method = "GET";
+    std::string extra;
+
+    Browser()
+    {
+        httpAuth_init(&auth, testRandom);
+        ask();
+    }
+
+    void ask()
+    {
+        char out[HTTP_NONCE_SIZE];
+        httpAuth_nonce(&auth, now, out);
+        REQUIRE(strlen(out) == (HTTP_NONCE_SIZE - 1));
+        nonce = out;
+    }
+
+    std::string header(const uint32_t count) const
+    {
+        char nc[9];
+        snprintf(nc, sizeof(nc), "%08x", count);
+        const std::string response =
+            hash(hash("me:OpenRTX:" + password) + ":" + nonce + ":" + nc
+                 + ":0a4f:auth:" + hash(method + ":" + uri));
+        return "Digest username=\"me\", realm=\"OpenRTX\", nonce=\"" + nonce
+             + "\", uri=\"" + uri + "\", algorithm=SHA-256, response=\""
+             + response + "\", qop=auth, nc=" + nc + ", cnonce=\"0a4f\""
+             + extra;
+    }
+
+    uint8_t check(std::string value, const char *target = "/radio/files/?n=2",
+                  const char *as = "GET")
+    {
+        return httpAuth_check(&auth, "correct horse", as, target, &value[0],
+                              now);
+    }
+};
+
+TEST_CASE("Digest of the example of RFC 7616", "[http]")
+{
+    // 3.9.1, with its realm, so by the formula alone
+    REQUIRE(hash(hash("Mufasa:http-auth@example.org:Circle of Life")
+                 + ":7ypf/xlj9XXwfDPEoM4URrv/xwf94BcCAzFZH4GiTo0v:00000001:"
+                   "f2/wE4q74E6zIJEtWaHKaf5wv/H5QzzpXusqGemxURZJ:auth:"
+                 + hash("GET:/dir/index.html"))
+            == "753927fa0e85d155564e2e272a28d1802ca10daf4496794697cf8db5856cb6"
+               "c1");
+}
+
+TEST_CASE("Digest authentication", "[http]")
+{
+    Browser b;
+
+    REQUIRE(b.check(b.header(1)) == HTTP_AUTH_OK);
+
+    SECTION("Each count is taken once, in any order")
+    {
+        REQUIRE(b.check(b.header(1)) == HTTP_AUTH_STALE);
+        REQUIRE(b.check(b.header(5)) == HTTP_AUTH_OK);
+        REQUIRE(b.check(b.header(3)) == HTTP_AUTH_OK);
+        REQUIRE(b.check(b.header(3)) == HTTP_AUTH_STALE);
+        REQUIRE(b.check(b.header(2)) == HTTP_AUTH_OK);
+        REQUIRE(b.check(b.header(1)) == HTTP_AUTH_STALE);
+        REQUIRE(b.check(b.header(100)) == HTTP_AUTH_OK);
+        REQUIRE(b.check(b.header(4)) == HTTP_AUTH_STALE);
+        REQUIRE(b.check(b.header(0)) == HTTP_AUTH_STALE);
+    }
+    SECTION("For this request only")
+    {
+        REQUIRE(b.check(b.header(2), "/radio/config") == HTTP_AUTH_NONE);
+        REQUIRE(b.check(b.header(2), b.uri.c_str(), "POST") == HTTP_AUTH_WRONG);
+    }
+    SECTION("A nonce gets too old")
+    {
+        b.now += 599999;
+        REQUIRE(b.check(b.header(2)) == HTTP_AUTH_OK);
+        b.now += 1;
+        REQUIRE(b.check(b.header(3)) == HTTP_AUTH_STALE);
+        b.ask();
+        REQUIRE(b.check(b.header(1)) == HTTP_AUTH_OK);
+    }
+    SECTION("A nonce not ours")
+    {
+        for (const size_t i : { 0, 9, 20, 31 }) {
+            const std::string good = b.nonce;
+            b.nonce[i] = (b.nonce[i] == '1') ? '2' : '1';
+            REQUIRE(b.check(b.header(2)) == HTTP_AUTH_STALE);
+            b.nonce = good;
+        }
+        b.nonce = "short";
+        REQUIRE(b.check(b.header(2)) == HTTP_AUTH_NONE);
+    }
+    SECTION("More nonces than places")
+    {
+        const std::string first = b.nonce;
+        for (int i = 0; i < HTTP_NONCES; i++) {
+            b.ask();
+            REQUIRE(b.check(b.header(1)) == HTTP_AUTH_OK);
+        }
+        b.nonce = first;
+        REQUIRE(b.check(b.header(1)) == HTTP_AUTH_STALE);
+        REQUIRE(b.check(b.header(2)) == HTTP_AUTH_STALE);
+    }
+    SECTION("Wrong passwords have to wait, but not who is in")
+    {
+        Browser other;
+        other.auth = b.auth;
+        const std::string proven = b.nonce;
+        for (int i = 0; i < 3; i++) {
+            b.ask();
+            b.password = "wrong";
+            REQUIRE(b.check(b.header(1)) == HTTP_AUTH_WRONG);
+        }
+        b.password = "correct horse";
+        b.ask();
+        REQUIRE(b.check(b.header(1)) == HTTP_AUTH_WAIT);
+        b.nonce = proven;
+        REQUIRE(b.check(b.header(2)) == HTTP_AUTH_OK);
+    }
+    SECTION("Credentials that make no sense")
+    {
+        const std::string good = b.header(2);
+        for (size_t i = 0; i < good.size(); i++)
+            REQUIRE(b.check(good.substr(0, i)) != HTTP_AUTH_OK);
+        REQUIRE(b.check("Basic bWU6cGFzc3dvcmQ=") == HTTP_AUTH_NONE);
+        std::string other = good;
+        other.replace(other.find("SHA-256"), 7, "MD5    ");
+        REQUIRE(b.check(other) == HTTP_AUTH_NONE);
+        other = good;
+        other.replace(other.find("OpenRTX"), 7, "openrtx");
+        REQUIRE(b.check(other) == HTTP_AUTH_NONE);
+        REQUIRE(b.check(good + ", opaque=\"a\\\"b\"") == HTTP_AUTH_OK);
+    }
+}

@@ -508,6 +508,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/file_browser.c',
              'openrtx/src/core/xfer.c',
              'openrtx/src/core/netcard.c',
+             'openrtx/src/core/http.c',
              'openrtx/src/core/net_guard.c',
              'openrtx/src/core/net_services.c',
              'openrtx/src/core/net_auth.c',
@@ -688,6 +689,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/protocols/data/dmr_data.c',
                'openrtx/src/core/ncm.c',
                'openrtx/src/core/netcard.c',
+               'openrtx/src/core/http.c',
                'openrtx/src/core/net_guard.c',
                'openrtx/src/core/net_services.c',
                'openrtx/src/core/net_auth.c',
@@ -2161,6 +2163,13 @@ net_services_test = executable('net_services_test',
                                sources : unit_test_src + ['tests/unit/net_services.cpp'],
                                kwargs  : unit_test_opts)
 
+http_test = executable('http_test',
+                       sources : ['openrtx/src/core/sha256.c',
+                                  'openrtx/src/core/net_auth.c',
+                                  'openrtx/src/core/http.c',
+                                  'tests/unit/http.cpp'],
+                       kwargs  : unit_test_opts)
+
 mtp_test = executable('mtp_test',
                       sources : unit_test_src + ['tests/unit/mtp.cpp'],
                       kwargs  : unit_test_opts)
@@ -2586,6 +2595,7 @@ test('MTP Test', mtp_test)
 test('NCM Test', ncm_test)
 test('Network Card Test', netcard_test)
 test('Network Bridge Test', netbridge_test)
+test('HTTP Parts Test', http_test)
 test('Network Services Test', net_services_test)
 test('Network Guard Test', net_guard_test)
 test('Network Password Test', net_auth_test)
