@@ -18,9 +18,8 @@ the air.**
 - **Built and tried on the air**: the voice modes FM, DMR, M17 and System
   Fusion, and the common data modes. Always at a short distance and with the
   lowest power, against a software radio or a pager with an own firmware.
-- **Built, but not tried on the air**: the tones of FM (CTCSS, DCS, 5-tone and
-  others), DMR over a repeater, most extras of DMR and M17, SSTV reception,
-  APRS beacons and acknowledgements, file transfer, mesh, games between radios.
+- **Built, but not tried on the air**: DMR over a repeater, most extras of DMR
+  and M17, APRS beacons and acknowledgements, file transfer, mesh, games between radios.
   They passed the automatic tests. Some of them may not work.
 - **Does not work yet**: a whole web page by radio, see
   [Limits](limits.md#what-does-not-work-yet).
@@ -54,15 +53,15 @@ More in [Voice modes](voice-modes.md#fm).
 | Squelch in dBm | opens at a signal strength | MONI + Up, Down | **On the radio** |
 | Auto squelch | sets the squelch just above the noise | hold MONI + 7 or 8 | **Tests only** |
 | Noise squelch | opens by noise, or by both | Settings > FM > Sql type | **Tests only** |
-| CTCSS, DCS | tones for sending and receiving | MONI + 1, 2, 3 | **Tests only** |
+| CTCSS, DCS | tones for sending and receiving | MONI + 1, 2, 3 | **On the air**: SDR, both ways |
 | Tone search | finds the tone of a signal | Settings > FM > Tone search | **Tests only** |
 | Tone tail | no noise at the end of an over | Settings > FM > Tone tail | **Tests only** |
-| Roger beep | five patterns at the end of an over | Settings > FM > Roger beep | **Tests only** |
+| Roger beep | five patterns at the end of an over | Settings > FM > Roger beep | **On the air**: SDR, High-low only |
 | 1750 Hz tone burst | opens older repeaters | PTT + `#` | **Tests only** |
 | DTMF text | sends digits as tones | Messages > New Message, `rtxctl dtmf` | **On the air**: SDR read all 16 |
 | DTMF keys | digits typed while transmitting | PTT + digits, Settings > FM > DTMF keys | **Tests only** |
-| 5-tone IDs | ZVEI1, CCIR, EEA: send yours, show others | Settings > Selcall | **Tests only** |
-| MDC1200 IDs | send yours, show others | Settings > Selcall | **Tests only** |
+| 5-tone IDs | ZVEI1, CCIR, EEA: send yours, show others | Settings > Selcall | **On the air**: sent to the SDR in CCIR, received from the pager |
+| MDC1200 IDs | send yours, show others | Settings > Selcall | **On the air**: received from the pager; sending not checked |
 | FleetSync IDs | show others | Settings > Selcall > Data IDs | **Tests only** |
 | Busy channel | refuses the PTT on a channel in use | Settings > FM > When busy | **On the air**: SDR as the other station |
 | VOX | transmits when you speak | Settings > FM > VOX (TX) | **Tests only** |
@@ -162,8 +161,8 @@ More in [Data modes](data-modes.md#sstv).
 |---|---|---|---|
 | Send, Robot 36 | a stored picture, the screen or a test card | Messages > SSTV, `rtxctl sstv-send` | **On the air**: SDR, whole picture |
 | Send, Martin M1 and M2, Scottie S1 and S2, Robot 72, Wraase SC2-180, PD50 to PD290 | the same | Messages > SSTV > SSTV TX | **Tests only** |
-| Receive | 14 modes, shown as they come | mode SSTV | **Tests only** |
-| Save pictures | as BMP files | Messages > SSTV > SSTV Save | **Tests only** |
+| Receive | 14 modes, shown as they come | mode SSTV | **On the air**: SDR, Robot 36 only |
+| Save pictures | as BMP files | Messages > SSTV > SSTV Save | **On the radio** |
 | Picture of the screen | as a file, or to the PC | MONI + F1, `rtxctl screenshot` | **On the radio** |
 
 ## OOK and decoders
@@ -177,7 +176,7 @@ More in [Data modes](data-modes.md#ook-remotes).
 | Receive sensors (mod) | temperature sensors of eight kinds | mode OOK, `rtxctl ook list` | **Tests only** |
 | Record a signal (mod) | samples or times, to a file on the PC | `rtxctl ook capture`, `ook times` | **Tests only** |
 | Weather balloons (mod) | RS41: position, height, speed | mode SONDE, `rtxctl sonde` | **Tests only** |
-| Weather warnings (USA) | SAME data in FM as a message | Settings > Selcall > Warnings | **Tests only** |
+| Weather warnings (USA) | SAME data in FM as a message | Settings > Selcall > Warnings | **On the air**: a test alert from the SDR |
 
 ## Scanning and scope
 

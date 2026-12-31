@@ -20,7 +20,7 @@ the last message instead.
 | CW | text | text, sent as a tone | sent |
 | Hell | text | - | not tried |
 | DTMF | digits | - | sent |
-| SSTV | pictures | pictures | sent, in Robot 36 |
+| SSTV | pictures | pictures | both ways, in Robot 36 |
 | OOK | remote control codes | remotes, sensors | received an EV1527 code, from a software radio |
 | SONDE | - | weather balloons | not tried |
 

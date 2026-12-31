@@ -30,7 +30,7 @@ A list of every feature with its state is in [All features](features.md).
 | APRS with error correction | yes | yes, one packet of each kind |
 | CW | yes | not tried |
 | DTMF, all 16 digits | yes | not built |
-| SSTV, Robot 36 | yes | not tried |
+| SSTV, Robot 36 | yes | yes |
 | OOK remotes | not tried | an EV1527 code, not from a real remote |
 | Answers to confirmed DMR data, also in the dark | yes | yes |
 | Status by radio in M17, asked by a pager: *Status* | yes | yes |
@@ -68,10 +68,10 @@ looked for in the pager. With a second radio neither was tried.
 
 | Area | Open |
 |---|---|
-| FM | 1750 Hz tone, CTCSS and DCS with signals, tone search, tone tail, roger beep, 5-tone, MDC1200, FleetSync, weather warnings, VOX, noise squelch with weak signals, TX timer, PTT toggle |
+| FM | 1750 Hz tone, tone search, tone tail, roger beeps but High-low, sending MDC1200, FleetSync, VOX, noise squelch with weak signals, TX timer, PTT toggle |
 | DMR | repeaters, private calls and answers, talker alias, call alert, radio check, **emergency**, CC finder, search for repeaters, radios of other makers |
 | M17 | microphone, reflectors and hotspots, BERT, fast speeds, confirmed packets |
-| Data | SSTV reception, sending in all modes but Robot 36, Hell, CW reception, sending OOK codes, sensors, KISS, digipeater, APRS beacons and acknowledgements, APRS from real stations, weather balloons |
+| Data | SSTV in all modes but Robot 36, Hell, CW reception, sending OOK codes, sensors, KISS, digipeater, APRS beacons and acknowledgements, APRS from real stations, weather balloons |
 | Between radios | file transfer, mesh, radio games, *All* of status by radio, encrypted texts in DMR, repeated texts |
 | Network | IP and pings in DMR between two radios; IP of the PC by radio; browser, terminal, command line and `rtxctl.py` by radio; Windows and macOS; pages by scripts; second ID and *Own* addresses; name search |
 | Transmitting | TX without PTT: Also when dark |
