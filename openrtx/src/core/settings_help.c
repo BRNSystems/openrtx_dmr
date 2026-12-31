@@ -1072,10 +1072,14 @@ static const struct settingHelp help[SETTING_COUNT] = {
                            "opens a new one if there is none.",
                            "Compose|Send last"),
     [SETTING_SSTV_TX_MODE] = H(SS "SSTV TX",
-                               "Mode SSTV pictures are sent in: Martin M1 "
-                               "(114 s, 320x256), Robot 36 (36 s) or Robot "
-                               "72 (72 s, both 320x240).",
-                               "Martin M1|Robot 36|Robot 72"),
+                               "Mode SSTV pictures are sent in. Seconds a "
+                               "picture takes: Martin M1 114, M2 58, Robot "
+                               "36 and 72 as named, Scottie S1 110, S2 71, "
+                               "SC2-180 182, PD about the number in the "
+                               "name.",
+                               "Martin M1|Robot 36|Robot 72|Scottie S1|"
+                               "Scottie S2|Martin M2|PD50|PD90|PD120|PD160|"
+                               "PD180|PD240|PD290|SC2-180"),
     [SETTING_AUDIO_RATE] = H(RC "Audio rate",
                              "Sample rate of WAV recordings and of the "
                              "USB sound card's recording stream. Codec2 "

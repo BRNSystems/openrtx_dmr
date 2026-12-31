@@ -11,7 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define SSTV_HEADER_SEGMENTS 13U
+#define SSTV_HEADER_SEGMENTS 13U ///< Leaders, break and VIS code.
 #define SSTV_SCAN_PIXELS 320U
 #define SSTV_AMPLITUDE 12000.0f
 
@@ -32,13 +32,15 @@ struct sstv_segment {
     uint8_t scan;         ///< An enum sstv_scan.
 };
 
-/** Timing of a mode: even and odd lines may differ (Robot 36). */
+/** Timing of a mode: even and odd lines may differ (Robot 36, PD). */
 struct sstv_timing {
     const struct sstv_segment *line[2]; ///< Segments of even, odd lines.
     const char *name;                   ///< Short name.
     uint16_t lines;                     ///< Picture lines.
-    uint8_t segments;                   ///< Segments per line.
+    uint16_t start_sync_us;             ///< Sync before the first line, or 0.
+    uint8_t segments[2];                ///< Segments per even, odd line.
     uint8_t vis;                        ///< VIS code.
+    bool pair_chroma;                   ///< R-Y, B-Y are means of two lines.
 };
 
 #define TONE(us, hz) { (us), (hz), SSTV_SCAN_TONE }
@@ -50,18 +52,56 @@ struct sstv_timing {
  * (see docs/specs/sstv-rx.md for the link).
  *
  * "MARTIN MODES", p. 4: 4.862 ms sync, then green, blue and red scans of
- * 146.432 ms, each after a 0.572 ms 1500 Hz porch, and a last porch.
+ * 146.432 ms (M1) or 73.216 ms (M2), each after a 0.572 ms 1500 Hz porch,
+ * and a last porch.
  */
-#define M1_PORCH TONE(572U, 1500U)
-static const struct sstv_segment MARTIN_1[] = {
-    TONE(4862U, 1200U),
-    M1_PORCH,
-    SCAN(146432U, SSTV_SCAN_GREEN),
-    M1_PORCH,
-    SCAN(146432U, SSTV_SCAN_BLUE),
-    M1_PORCH,
-    SCAN(146432U, SSTV_SCAN_RED),
-    M1_PORCH,
+// clang-format off: one segment per line
+#define MARTIN_LINE(name, scan_us)               \
+    static const struct sstv_segment name[] = {  \
+        TONE(4862U, 1200U),                      \
+        TONE(572U, 1500U),                       \
+        SCAN((scan_us), SSTV_SCAN_GREEN),        \
+        TONE(572U, 1500U),                       \
+        SCAN((scan_us), SSTV_SCAN_BLUE),         \
+        TONE(572U, 1500U),                       \
+        SCAN((scan_us), SSTV_SCAN_RED),          \
+        TONE(572U, 1500U),                       \
+    }
+
+MARTIN_LINE(MARTIN_1, 146432U);
+MARTIN_LINE(MARTIN_2, 73216U);
+
+/*
+ * "SCOTTIE MODES", p. 3: a 9.0 ms starting sync before the first line only,
+ * then each line: 1.5 ms 1500 Hz separator, green, separator, blue, 9.0 ms
+ * sync, 1.5 ms 1500 Hz porch, red. Scans of 138.240 ms (S1), 88.064 ms (S2).
+ */
+#define SCOTTIE_START_US 9000U
+#define SCOTTIE_LINE(name, scan_us)              \
+    static const struct sstv_segment name[] = {  \
+        TONE(1500U, 1500U),                      \
+        SCAN((scan_us), SSTV_SCAN_GREEN),        \
+        TONE(1500U, 1500U),                      \
+        SCAN((scan_us), SSTV_SCAN_BLUE),         \
+        TONE(9000U, 1200U),                      \
+        TONE(1500U, 1500U),                      \
+        SCAN((scan_us), SSTV_SCAN_RED),          \
+    }
+
+SCOTTIE_LINE(SCOTTIE_1, 138240U);
+SCOTTIE_LINE(SCOTTIE_2, 88064U);
+
+/*
+ * "WRASSE SC2-180", p. 7: 5.5225 ms sync, 0.500 ms 1500 Hz porch, red, green
+ * and blue scans of 235.000 ms. The sync is rounded to whole us: the line is
+ * 0.7 ppm longer, far below the error of any clock.
+ */
+static const struct sstv_segment WRAASE_SC2_180[] = {
+    TONE(5523U, 1200U),
+    TONE(500U, 1500U),
+    SCAN(235000U, SSTV_SCAN_RED),
+    SCAN(235000U, SSTV_SCAN_GREEN),
+    SCAN(235000U, SSTV_SCAN_BLUE),
 };
 
 /*
@@ -70,7 +110,6 @@ static const struct sstv_segment MARTIN_1[] = {
  * 1900 Hz porch, 44 ms R-Y (even lines) or B-Y (odd lines), averaged over
  * the two lines.
  */
-// clang-format off: one segment per line
 static const struct sstv_segment ROBOT_36_EVEN[] = {
     TONE(9000U, 1200U),
     TONE(3000U, 1500U),
@@ -106,30 +145,81 @@ static const struct sstv_segment ROBOT_72[] = {
     SCAN(69000U, SSTV_SCAN_BY),
 };
 
+/*
+ * "PD Modes", p. 9-10: two lines per 20.000 ms sync, with a 2.080 ms 1500 Hz
+ * porch, Y of the first line, R-Y and B-Y averaged over the two, Y of the
+ * second line. The second line is that last scan only, the same segment as
+ * the Y of the first (PD_FIRST_Y).
+ */
+#define PD_FIRST_Y 2U
+#define PD_LINE(name, scan_us)                   \
+    static const struct sstv_segment name[] = {  \
+        TONE(20000U, 1200U),                     \
+        TONE(2080U, 1500U),                      \
+        SCAN((scan_us), SSTV_SCAN_Y),            \
+        SCAN((scan_us), SSTV_SCAN_RY),           \
+        SCAN((scan_us), SSTV_SCAN_BY),           \
+    }
+
+PD_LINE(PD_50, 91520U);
+PD_LINE(PD_90, 170240U);
+PD_LINE(PD_120, 121600U);
+PD_LINE(PD_160, 195584U);
+PD_LINE(PD_180, 183040U);
+PD_LINE(PD_240, 244480U);
+PD_LINE(PD_290, 228800U);
+
+#define PD_TIMING(segs, label, line_count, code)      \
+    {                                                 \
+        .line = { (segs), &(segs)[PD_FIRST_Y] },      \
+        .name = (label),                              \
+        .lines = (line_count),                        \
+        .segments = { ARRAY_SIZE(segs), 1U },         \
+        .vis = (code),                                \
+        .pair_chroma = true,                          \
+    }
+
+// All lines of an RGB mode are alike
+#define RGB_TIMING(segs, label, code, start_us)               \
+    {                                                         \
+        .line = { (segs), (segs) },                           \
+        .name = (label),                                      \
+        .lines = 256U,                                        \
+        .start_sync_us = (start_us),                          \
+        .segments = { ARRAY_SIZE(segs), ARRAY_SIZE(segs) },   \
+        .vis = (code),                                        \
+    }
+
 // clang-format on
 
 static const struct sstv_timing TIMINGS[SSTV_MODES] = {
-    [SSTV_MODE_MARTIN_M1] = {
-        .line = { MARTIN_1, MARTIN_1 },
-        .name = "M1",
-        .lines = 256U,
-        .segments = ARRAY_SIZE(MARTIN_1),
-        .vis = 44U,
-    },
+    [SSTV_MODE_MARTIN_M1] = RGB_TIMING(MARTIN_1, "M1", 44U, 0U),
     [SSTV_MODE_ROBOT_36] = {
         .line = { ROBOT_36_EVEN, ROBOT_36_ODD },
         .name = "R36",
         .lines = 240U,
-        .segments = ARRAY_SIZE(ROBOT_36_EVEN),
+        .segments = { ARRAY_SIZE(ROBOT_36_EVEN), ARRAY_SIZE(ROBOT_36_ODD) },
         .vis = 8U,
+        .pair_chroma = true,
     },
     [SSTV_MODE_ROBOT_72] = {
         .line = { ROBOT_72, ROBOT_72 },
         .name = "R72",
         .lines = 240U,
-        .segments = ARRAY_SIZE(ROBOT_72),
+        .segments = { ARRAY_SIZE(ROBOT_72), ARRAY_SIZE(ROBOT_72) },
         .vis = 12U,
     },
+    [SSTV_MODE_SCOTTIE_S1] = RGB_TIMING(SCOTTIE_1, "S1", 60U, SCOTTIE_START_US),
+    [SSTV_MODE_SCOTTIE_S2] = RGB_TIMING(SCOTTIE_2, "S2", 56U, SCOTTIE_START_US),
+    [SSTV_MODE_MARTIN_M2] = RGB_TIMING(MARTIN_2, "M2", 40U, 0U),
+    [SSTV_MODE_PD_50] = PD_TIMING(PD_50, "PD50", 256U, 93U),
+    [SSTV_MODE_PD_90] = PD_TIMING(PD_90, "PD90", 256U, 99U),
+    [SSTV_MODE_PD_120] = PD_TIMING(PD_120, "PD120", 496U, 95U),
+    [SSTV_MODE_PD_160] = PD_TIMING(PD_160, "PD160", 400U, 98U),
+    [SSTV_MODE_PD_180] = PD_TIMING(PD_180, "PD180", 496U, 96U),
+    [SSTV_MODE_PD_240] = PD_TIMING(PD_240, "PD240", 496U, 97U),
+    [SSTV_MODE_PD_290] = PD_TIMING(PD_290, "PD290", 616U, 94U),
+    [SSTV_MODE_SC2_180] = RGB_TIMING(WRAASE_SC2_180, "SC2-180", 55U, 0U),
 };
 
 static const struct sstv_segment *
@@ -138,6 +228,15 @@ line_segment(const struct sstv_encoder *encoder)
     const struct sstv_timing *timing = encoder->timing;
 
     return &timing->line[encoder->line & 1U][encoder->line_segment];
+}
+
+// Segments before the first line: a starting sync may follow the VIS code
+static uint8_t header_segments(const struct sstv_encoder *encoder)
+{
+    if (encoder->timing->start_sync_us != 0U)
+        return SSTV_HEADER_SEGMENTS + 1U;
+
+    return SSTV_HEADER_SEGMENTS;
 }
 
 static uint32_t samples_for_us(const uint32_t duration_us,
@@ -184,6 +283,10 @@ static void set_header_segment(struct sstv_encoder *encoder)
         case 12U:
             frequency = 1200U;
             break;
+        case SSTV_HEADER_SEGMENTS:
+            frequency = 1200U;
+            duration_us = encoder->timing->start_sync_us;
+            break;
         default: {
             const uint8_t vis = encoder->timing->vis;
             const uint8_t bit = encoder->header_segment - 4U;
@@ -225,7 +328,7 @@ bool sstv_encoder_init_mode(struct sstv_encoder *encoder,
         return false;
 
     uint8_t *chroma = NULL;
-    if (mode == SSTV_MODE_ROBOT_36) {
+    if (TIMINGS[mode].pair_chroma) {
         chroma = malloc(2U * SSTV_SCAN_PIXELS);
         if (chroma == NULL)
             return false;
@@ -311,29 +414,31 @@ static uint16_t pixel_frequency(struct sstv_encoder *encoder,
                                       / encoder->segment_samples);
     const uint16_t source_x = pixel * encoder->source_width / SSTV_SCAN_PIXELS;
     uint16_t line = encoder->line;
-    const bool robot36 = encoder->chroma != NULL;
-    if (robot36 && (scan == SSTV_SCAN_RY))
-        line++;
+    const bool paired = encoder->chroma != NULL;
+    const bool chroma = (scan == SSTV_SCAN_RY) || (scan == SSTV_SCAN_BY);
+    if (paired && chroma)
+        line |= 1U;
     const uint16_t source_y = (uint32_t)line * encoder->source_height
                             / encoder->timing->lines;
     const uint32_t rgb = encoder->read_pixel(encoder->ctx, source_x, source_y);
     uint8_t value = component(rgb, scan);
 
     /*
-     * Cache both chroma channels during even-line Y. Its 88 ms scan has
-     * more than 320 samples even at the minimum rate, so every pixel is
-     * cached. Read the odd row for R-Y and keep reading it for odd-line Y
-     * and B-Y; file-backed sources never need to seek back to the even row.
+     * Cache both chroma channels during even-line Y. Its scan of 88 ms or
+     * more has more than 320 samples even at the minimum rate, so every
+     * pixel is cached. Read the odd row for R-Y and keep reading it for
+     * odd-line Y and B-Y; file-backed sources never need to seek back to the
+     * even row.
      */
-    if (robot36 && (scan == SSTV_SCAN_Y) && !(line & 1U)
+    if (paired && (scan == SSTV_SCAN_Y) && !(line & 1U)
         && (pixel != encoder->cached_pixel)) {
         encoder->chroma[pixel] = component(rgb, SSTV_SCAN_RY);
         encoder->chroma[SSTV_SCAN_PIXELS + pixel] = component(rgb,
                                                               SSTV_SCAN_BY);
         encoder->cached_pixel = pixel;
-    } else if (robot36 && (scan == SSTV_SCAN_RY)) {
+    } else if (paired && (scan == SSTV_SCAN_RY)) {
         value = (encoder->chroma[pixel] + value + 1U) / 2U;
-    } else if (robot36 && (scan == SSTV_SCAN_BY)) {
+    } else if (paired && (scan == SSTV_SCAN_BY)) {
         value = (encoder->chroma[SSTV_SCAN_PIXELS + pixel] + value + 1U) / 2U;
     }
 
@@ -342,9 +447,11 @@ static uint16_t pixel_frequency(struct sstv_encoder *encoder,
 
 static void advance_segment(struct sstv_encoder *encoder)
 {
-    if (encoder->header_segment < SSTV_HEADER_SEGMENTS) {
+    const uint8_t header = header_segments(encoder);
+
+    if (encoder->header_segment < header) {
         encoder->header_segment++;
-        if (encoder->header_segment < SSTV_HEADER_SEGMENTS) {
+        if (encoder->header_segment < header) {
             set_header_segment(encoder);
             return;
         }
@@ -355,7 +462,8 @@ static void advance_segment(struct sstv_encoder *encoder)
     }
 
     encoder->line_segment++;
-    if (encoder->line_segment >= encoder->timing->segments) {
+    if (encoder->line_segment
+        >= encoder->timing->segments[encoder->line & 1U]) {
         encoder->line_segment = 0U;
         encoder->line++;
         if (encoder->line >= encoder->timing->lines) {
@@ -375,7 +483,7 @@ size_t sstv_encoder_generate(struct sstv_encoder *encoder, int16_t *samples,
 
     size_t produced = 0U;
     while ((produced < sample_capacity) && encoder->active) {
-        if (encoder->header_segment >= SSTV_HEADER_SEGMENTS) {
+        if (encoder->header_segment >= header_segments(encoder)) {
             const uint8_t scan = line_segment(encoder)->scan;
             if (scan != SSTV_SCAN_TONE) {
                 const uint16_t frequency = pixel_frequency(encoder, scan);
