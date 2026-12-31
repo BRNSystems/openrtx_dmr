@@ -160,6 +160,17 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
       times, YSF rooms, DMR roaming
     - does less than elsewhere: delivery status of typed DMR texts, DMR
       monitor key, SSTV Doppler and ISS presets, scope span
+10h. automation on the radio itself, without a PC (user, 2026-12-31): scripts
+    in /scripts, macros, several in the background, events of the radio
+    (messages, calls, signal, position, time), start at power-on; the same
+    from the CLI. Transmitting off unless allowed, with limits. Branch
+    `automation`.
+10i. standby with the knob off (user, 2026-12-31): a setting keeps the radio on
+    when the volume knob is turned off, dark and silent. What it still does is
+    chosen by settings: receive, low power watch, record, log, run scripts.
+    Transmits nothing by default. With the knob off the battery voltage reads
+    0, so it needs a time limit. Back on: at once, as left. To check by hand:
+    whether receiver and memory keep their supply with the knob off.
 10e. memory (docs/memory-use.md): 142 KB flash free, but 2.5 KB of the fast
     RAM; heap free 27 KB in DMR, 40 KB in M17, 70 KB in FM. New buffers on the heap only. RT-4D: 8
     bytes of flash free, shared code must not grow there.

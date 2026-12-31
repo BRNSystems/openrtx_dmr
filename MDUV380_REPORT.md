@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # MD-UV390 Plus 10 W: what is done and what remains
 
-State of 2026-12-31, `mduv3x0p` at eb7d8419, which the radio
+State of 2026-12-31, `mduv3x0p` at 96bfcd37, which the radio
 runs. Details of each item are in
 `MDUV380_PLAN.md`, the checks to run in `MDUV380_TESTS.md`.
 
@@ -15,11 +15,11 @@ runs. Details of each item are in
 - The planned features are built up to item 10 of 12 in the plan's "Future"
   list, except the parrot repeater,
   FleetSync sending and importing the factory codeplug's scan lists.
-- The software builds for all 14 targets and its 147 tests pass. This firmware
+- The software builds for all 14 targets and its 148 tests pass. This firmware
   is on the radio and runs without a recorded crash.
-- **Most of what transmits, and most of what decodes a signal, has not been
-  tried on the air.** Tests on the PC cannot replace that. It needs the USRP
-  or a second radio.
+- **The voice modes and most data modes work on the air, both directions**,
+  tested with the USRP. Not tried: repeater DMR, private calls, SSTV, file
+  transfer, and M17 and YSF with the real microphone.
 - Nothing has been pushed since 2026-12-25: 422 commits exist only on this PC.
 
 ## Memory left on the radio

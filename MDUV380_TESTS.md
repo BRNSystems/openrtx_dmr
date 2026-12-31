@@ -222,3 +222,14 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
 - `settings.ini` on the radio is the last saved file: `rtxctl config get`
   lacks settings added since (roger_beep, volume_lock) until the next
   save. Not a fault; noted so a missing key is not taken for one.
+
+### Later the same day, `mduv3x0p` 96bfcd37
+
+- [x] Transmit and receive: DMR2 voice, M17 voice, YSF voice.
+- [x] M17 deviation 0.2 dB from ideal, 30 of 30 frames decoded, end marker.
+- [x] FM busy channel Not on signal: sends on a free channel, refuses at -56 dBm.
+- [x] DMR busy channel: Not in calls refuses in a call; Not on signal refuses on
+  DMR and on FM, sends on a free channel.
+- [ ] By hand: M17 and YSF with the PTT key and the microphone (the tests used
+  the PC's PTT, which sends silence).
+- [ ] Repeater DMR, private call and answer, tones, SSTV, Hell text, files.

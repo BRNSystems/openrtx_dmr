@@ -12,6 +12,30 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-31 (all voice modes on the air):** `mduv3x0p` at 96bfcd37
+  (merged: host-ptt, dmr-admit,
+  m17-pc-audio), 14 targets, 148 tests OK, flashed (same
+  source). Found and fixed with the B210:
+  - Talking in M17 restarted the radio: out of memory for Codec2, which does
+    not check its allocations. Speech now frees the packet buffers.
+  - YSF voice was never encoded (no memory for the thread), then had 50 ms
+    gaps (CPU). The AMBE encoder takes 15 of every 20 ms: little is left.
+  - M17 and YSF were 7 dB low in deviation, and too strong below 100 Hz. Now
+    0.2 dB from ideal; a third of the M17 frames were lost before, now none.
+  - DMR busy channel "Not on signal" ignored all but DMR signals.
+  - The PC's PTT did nothing in M17 and YSF. In M17 it then sent the live
+    microphone; now the PC's audio or silence, checked on the air. FM with the
+    PC's PTT still sends the microphone: to fix.
+  Both directions OK now: FM, DMR, DMR2, M17 (text, voice), YSF, POCSAG, APRS,
+  RTTY. Refused PTT seen on the air: FM on a signal; DMR in a call, on a DMR
+  signal, on an FM signal. Open: the gain was measured on this one radio, so
+  it is for the Plus target only; the plain UV3x0 is as before. The level of
+  RTTY, POCSAG and APRS uses the old gain and was not measured. The Codec2
+  decoder leaves 788 B of its stack. DMR carrier and preamble as below. Not
+  tried: repeater DMR, private calls, tones, SSTV, Hell text, file transfer.
+  Radio settings restored, compared equal. Running: branch `automation`
+  (background agent), scripts on the radio itself. Next: 10i.
+
 - **Saved 2026-12-31 (on the air with the B210):** `mduv3x0p` at 4610d78d
   (merged: sdr-port, dmr-air), 14 targets, 147 tests OK, flashed. **DMR never
   transmitted on this radio before:** PC2, the RF transmit interrupt, is not
