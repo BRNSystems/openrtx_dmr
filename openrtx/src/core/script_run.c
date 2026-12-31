@@ -1043,7 +1043,8 @@ void script_poll(void)
             .minute = scriptEvents_minute(),
         };
         for (size_t i = 0; i < SCRIPT_JOBS; i++) {
-            if (mgr->slots[i].job != NULL)
+            // A line waits for the end of a transmission: so does its script
+            if ((mgr->slots[i].job != NULL) && !mgr->slots[i].logging)
                 stepJob(&mgr->slots[i], &clock);
         }
     }
