@@ -95,6 +95,7 @@ static const uint16_t options[] = {
 #endif
 #ifdef CONFIG_EMCOM
     SETTING_SCHEDULE_ALERT,  SETTING_SCHEDULE_TUNE,
+    SETTING_ROLL_QUIET,
 #endif
 };
 
