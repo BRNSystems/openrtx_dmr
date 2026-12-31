@@ -96,21 +96,13 @@ static bool makeSimplex(const char *text, const uint32_t power,
 
 static int findName(const char *name, channel_t *channel, int32_t *position)
 {
-    struct cpsSlots slots;
+    const int ret = cps_findChannel(name);
 
-    if (cps_slots(&slots) < 0)
+    if (ret < 0)
         return -ENOENT;
 
-    for (uint16_t i = 0; i < slots.channels; i++) {
-        // An empty slot is an error, or has no name
-        if ((cps_readChannel(channel, i) == 0)
-            && (strncasecmp(channel->name, name, CPS_STR_SIZE) == 0)) {
-            *position = i;
-            return 0;
-        }
-    }
-
-    return -ENOENT;
+    *position = ret;
+    return (cps_readChannel(channel, (uint16_t)ret) == 0) ? 0 : -ENOENT;
 }
 
 int tuneTarget_check(const char *text)

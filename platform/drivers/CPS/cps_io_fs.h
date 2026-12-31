@@ -116,6 +116,15 @@ int cpsFs_writeRxGroup(const uint16_t pos, const uint32_t *ids,
 int cpsFs_slots(struct cpsSlots *slots);
 
 /**
+ * Find a channel by its name, upper and lower case alike. During a batch the
+ * codeplug as it was before is searched.
+ *
+ * @param name: the name.
+ * @return its position, -ENOENT without one, or the error of the file system.
+ */
+int cpsFs_findChannel(const char *name);
+
+/**
  * Create CPS_FS_CODEPLUG empty, with no records, and CPS_FS_DIR if missing.
  * An existing file is left as it is.
  *

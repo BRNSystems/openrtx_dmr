@@ -88,7 +88,7 @@ At the cable:
   Radio           10.184.255.1
   PC              10.184.214.135
 On the air:
-  Own ID          12.18.214.135
+  ID              12.18.214.135
   Answers         Both
   Ping            PC
 PC by Addresses:

@@ -595,7 +595,7 @@ TEST_CASE("The list of all addresses", "[net_share]")
         w.run(100);
         REQUIRE(row("Radio") == "10.184.255.1");
         REQUIRE(row("PC") == "10.184.55.253");
-        REQUIRE(row("Own ID") == "12.35.55.253");
+        REQUIRE(row("ID") == "12.35.55.253");
         REQUIRE(row("2nd ID") == "-");
         REQUIRE(row("Answers") == "Nobody");
         REQUIRE(row("12.ID") == "12.35.55.253");
@@ -604,7 +604,7 @@ TEST_CASE("The list of all addresses", "[net_share]")
         REQUIRE(row("Ping") == "Nobody");
 
         state.settings.dmr_id = 0;
-        REQUIRE(row("Own ID") == "No DMR ID");
+        REQUIRE(row("ID") == "No DMR ID");
         REQUIRE(row("PC") == "10.184.255.2");
     }
     SECTION("Own addresses")

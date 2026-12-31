@@ -119,6 +119,17 @@ struct cpsSlots {
 int cps_slots(struct cpsSlots *slots);
 
 /**
+ * Find a channel by its name, upper and lower case alike. With the codeplug
+ * in a file this opens it once: reading the channels one after the other
+ * takes seconds. Implemented by the drivers that implement cps_slots().
+ *
+ * @param name: the name.
+ * @return position of the first channel of that name, for cps_readChannel(),
+ * -ENOENT if there is none, or another negative errno value.
+ */
+int cps_findChannel(const char *name);
+
+/**
  * Overwrite one contact to the codeplug stored in nonvolatile memory. A
  * contact whose name is empty empties the slot, and a codeplug with fixed
  * slots keeps the indices of the others. On a codeplug stored packed, pos
