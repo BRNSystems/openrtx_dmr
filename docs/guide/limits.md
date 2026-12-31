@@ -51,7 +51,7 @@ The microphone in these modes was not tried.
 | Recorder | sending a recording, recording your own FM |
 | GPS | waypoints, trip, signal log, nearest repeaters outdoors |
 | Scope | Auto listen with real signals |
-| Standby | the knob turned by hand, how long the battery lasts |
+| Standby | how long the battery lasts, what Battery save saves |
 | Power | the levels Min to 25 mW were never measured. They are estimates |
 
 These features were tested by automatic tests and mostly in an emulator on a PC.

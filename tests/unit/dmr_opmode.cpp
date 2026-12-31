@@ -23,6 +23,7 @@
 #include "core/netbridge.h"
 #include "core/recorder.h"
 #include "core/state.h"
+#include "core/trace.h"
 #include "core/xfer.h"
 #include "interfaces/dmr.h"
 #include "interfaces/platform.h"
@@ -339,6 +340,10 @@ bool dmrNet_takeTx(struct dmrDataPacket *pkt, const uint32_t ownId,
     dmrUdp_wrap(pkt, 20, ownId, 2308093, 7, 1);
     return true;
 }
+void trace_event(const char *, ...)
+{
+}
+
 void xfer_txFailed(const int)
 {
 }
@@ -622,6 +627,28 @@ TEST_CASE("DMR mode answers confirmed packets to it", "[dmr][opmode]")
         radio.run(1000);
         REQUIRE(hostReceived.size() == 2);
         REQUIRE(sent.empty());
+    }
+
+    SECTION("also in standby, where nothing else may be sent")
+    {
+        radio.status.dmrDataAck = 1;
+        radio.status.txRepliesOnly = 1;
+        radio.hear(bursts, blocks, pkt.rate);
+        radio.run(1000);
+        REQUIRE(sent.size() == 1);
+
+        hostPacket = packet(0, PEER_ID, DMR_DATA_UNCONFIRMED, 30);
+        hostPending = true;
+        radio.run(1000);
+        REQUIRE(sent.size() == 1);
+        REQUIRE(hostResults.back() == -EPERM);
+
+        // Standby loosens nothing: a hard inhibit stops the answers too
+        radio.status.txDisable = 1;
+        radio.run(30000);
+        radio.hear(bursts, blocks, pkt.rate);
+        radio.run(1000);
+        REQUIRE(sent.size() == 1);
     }
 
     SECTION("received, and once more when the answer was lost")
