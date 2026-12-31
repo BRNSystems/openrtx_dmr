@@ -109,6 +109,8 @@ scripts/rtxctl.py config import channels
 - **A channel or contact that is missing in the table is deleted.** Set
   `csv_merge=1` to keep it. If any line has a fault, nothing is deleted.
 - Zones are never deleted.
+- `timeslot` of a contact is `channel`, `1` or `2`. A table without this column
+  changes nothing.
 - Make a [backup](installing.md) before a large change.
 - Through USB Files the import runs by itself when you press Back.
 

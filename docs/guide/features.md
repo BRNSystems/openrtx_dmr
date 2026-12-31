@@ -83,6 +83,7 @@ with a radio of another maker.
 | Timeslot, colour code | for this channel | MONI + 1, 2, 3 | **On the air**: SDR |
 | Use of a repeater | calls through a DMR repeater | channel | **Tests only** |
 | Type a target | call any talkgroup or ID | Tools > DMR call, `rtxctl dmr-call` | **On the radio** |
+| Timeslot of a contact | calling it also sets the slot | contact editor | **Tests only** |
 | Private calls, reply time | PTT answers the call just heard | DMR Extras > Reply time | **Tests only** |
 | Busy channel | refuses the PTT in a call, or on any signal | DMR Extras > When busy | **On the air**: SDR as the other station |
 | Call tones | at the start and end of a call | DMR Extras > Call tones | **Tests only** |
@@ -259,6 +260,9 @@ More in [Files on the radio](files.md) and [Recorder](recorder.md).
 | Settings as text | `/config/settings.ini` | `rtxctl config` | **On the radio** |
 | Codeplug as tables | CSV for channels, contacts, zones | `rtxctl config import` | **On the radio** |
 | Codeplug editor | on the radio itself | F1 in the lists | **On the radio** |
+| Save what is tuned | the VFO as a new channel, also into the zone | MONI + Enter, `2` in the channel list, `rtxctl save-channel` | **Tests only** |
+| Channel by number | digits go to a channel | main screen on a channel | **Tests only** |
+| Find by name | channels, contacts, zones | `0` in the lists | **Tests only** |
 | Recorder | records calls or the microphone | Menu > Recorder, `rtxctl rec` | **On the radio** |
 | Auto record | a file for every over | Settings > Recorder > Auto record | **Tests only** |
 | Send a recording | in FM, M17, DMR, DMR2 | Recorder, 5 | **Tests only** |
@@ -267,6 +271,7 @@ More in [Files on the radio](files.md) and [Recorder](recorder.md).
 | Files to a group | one sender, many receivers | Files > Send to group | **Tests only** |
 | Share a zone | its channels as a file | Files > Zone to file, Import zone | **Tests only** |
 | Event log, Last heard | every over with time and level | Menu > Last heard, `rtxctl events` | **On the radio** |
+| Answer a station heard | call, message, call alert, save as contact | Enter in Last heard | **Tests only** |
 
 ## PC tools and companion app
 

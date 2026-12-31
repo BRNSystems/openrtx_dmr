@@ -102,6 +102,19 @@ newest 64 entries of the event log. On the PC: `rtxctl.py events heard`.
 In FM a caller only appears if an ID was sent and
 [Show callers or Data IDs](voice-modes.md#selective-calls) is on.
 
+**Enter** on a station shows what you can do with it. None of it was tried on
+the radio.
+
+| Action | For | What happens |
+|---|---|---|
+| Call | DMR, M17 | the next PTT calls this station |
+| Message | DMR, M17, APRS | a new message to it |
+| Call alert (TX) | DMR | transmits at once: the other radio rings |
+| Save contact | DMR, M17 | the editor with a new contact, or with the one it is already |
+
+Call and Call alert use the channel you are on, which must have the mode of the
+station. "Other frequency" means that you heard it on another one.
+
 ## Text log
 
 A second log holds technical notes of the firmware, for finding faults. It is in
