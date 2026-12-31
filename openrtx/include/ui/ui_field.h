@@ -67,6 +67,27 @@ bool _ui_missedTick(void);
 bool _ui_missedDrawTop(void);
 #endif
 
+#ifdef CONFIG_OVER_REPORT
+extern const struct fieldTool ui_overReportTool;
+
+/**
+ * Follow the event log for the report of each over, at each pass of the UI
+ * thread.
+ *
+ * @return true when the report came or went.
+ */
+bool _ui_overReportTick(void);
+
+/**
+ * The report of the last over, for the main screen.
+ *
+ * @param buf: the text, OVER_REPORT_LINE_SIZE bytes hold any.
+ * @param size: its bytes.
+ * @return false if none is to be shown.
+ */
+bool _ui_overReportLine(char *buf, const size_t size);
+#endif
+
 #ifdef CONFIG_SATELLITES
 extern const struct fieldTool ui_satellitesTool;
 

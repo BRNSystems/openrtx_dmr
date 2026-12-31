@@ -40,6 +40,9 @@ static const struct fieldTool *const tools[] = {
 #ifdef CONFIG_MISSED_CALLS
     &ui_missedTool,
 #endif
+#ifdef CONFIG_OVER_REPORT
+    &ui_overReportTool,
+#endif
 #ifdef CONFIG_SATELLITES
     &ui_satellitesTool,
 #endif
@@ -68,6 +71,9 @@ static const struct fieldTool *const tools[] = {
 static const uint16_t options[] = {
 #ifdef CONFIG_MISSED_CALLS
     SETTING_REC_MISSED,
+#endif
+#ifdef CONFIG_OVER_REPORT
+    SETTING_OVER_REPORT,
 #endif
     SETTING_GPS_FIXED,
 #ifdef CONFIG_CONVERTER
@@ -158,6 +164,10 @@ bool _ui_fieldTick(bool *sync_rtx)
     }
 #ifdef CONFIG_MISSED_CALLS
     redraw = _ui_missedTick();
+#endif
+#ifdef CONFIG_OVER_REPORT
+    if (_ui_overReportTick())
+        redraw = true;
 #endif
     if ((openTool != NULL) && (openTool->tick != NULL) && openTool->tick())
         redraw = true;
