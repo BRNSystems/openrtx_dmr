@@ -1294,6 +1294,11 @@ bool _ui_scriptsNoticeChanged(bool *up);
  * Draw the text of a script over the screen, if there is one.
  */
 void _ui_drawScriptsNotice(void);
+
+/**
+ * Draw a text in a box over the bottom of any screen.
+ */
+void _ui_drawNoticeBox(const char *text);
 #endif
 
 /**
@@ -1770,6 +1775,19 @@ void _ui_drawWaypoints(ui_state_t *ui_state);
  * the radio.
  */
 bool _ui_tuneVfo(const channel_t *channel, bool *sync_rtx);
+
+#ifdef CONFIG_EMCOM
+/**
+ * Tune to a channel or a frequency given as text and show its main screen, the
+ * zone in use left.
+ *
+ * @param where: core/tune_target.h.
+ * @param sync_rtx: set to have the radio follow.
+ * @return 0; or with nothing changed -EINVAL, -ENOENT without such a channel,
+ * -ERANGE outside the bands of the radio, -ENOMEM.
+ */
+int _ui_tuneTarget(const char *where, bool *sync_rtx);
+#endif
 
 /**
  * Look up the repeaters nearest to the position, core/repeaters.h, and open

@@ -408,13 +408,9 @@ static uint16_t charWidth(const char c)
     return gfx_getTextWidth(layout.message_font, buf);
 }
 
-void _ui_drawScriptsNotice(void)
+void _ui_drawNoticeBox(const char *text)
 {
-    char text[SCRIPT_TEXT_SIZE];
     struct textLine lines[NOTICE_LINES];
-
-    if (script_notice(text, sizeof(text)) == 0)
-        return;
 
     size_t count = text_wrap(text, _ui_lineWidth(), charWidth, lines,
                              NOTICE_LINES);
@@ -439,6 +435,14 @@ void _ui_drawScriptsNotice(void)
                   lines[i].start);
         pos.y += pitch;
     }
+}
+
+void _ui_drawScriptsNotice(void)
+{
+    char text[SCRIPT_TEXT_SIZE];
+
+    if (script_notice(text, sizeof(text)) != 0)
+        _ui_drawNoticeBox(text);
 }
 
 #endif // CONFIG_SCRIPT

@@ -13,6 +13,7 @@
 #include "core/state.h"
 #include "ui/ui_default.h"
 #include "ui/ui_dual.h"
+#include "ui/ui_field.h"
 #include "ui/ui_scan.h"
 
 #define SCRIPT_NAME "dark"
@@ -39,6 +40,10 @@ void _ui_standbyEnter(bool *sync_rtx)
                 started = STANDBY_START_NOTHING;
                 break;
             }
+#ifdef CONFIG_EMCOM
+            if (_ui_scheduleDeferScan())
+                break;
+#endif
             ui_scanHostRequest((state.ui_screen == MAIN_MEM) ?
                                    SCAN_REQUEST_START_MEM :
                                    SCAN_REQUEST_START_VFO,
