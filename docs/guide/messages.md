@@ -23,7 +23,7 @@ Open Messages with **F1** on a main screen, or from the menu.
 |---|---|---|
 | DMR (five formats) | DMR ID | 64 |
 | M17 (modified radios) | callsign, empty for all | 64 |
-| Mesh over M17 (modified radios) | station number | 32 |
+| Mesh over M17 (modified radios) | station number or callsign | 32 |
 | APRS | callsign | 67 |
 | POCSAG | RIC | 40 |
 | RTTY | number, 16777215 for all | 20 |
@@ -153,6 +153,9 @@ hops. It uses M17 texts and only this firmware understands it.
   answers texts for you, **Mesh hops** limits your own texts. Relay and answers
   transmit by themselves and are off as delivered.
 - The recipient 16777215 is everybody.
+- For a callsign press `#` when you type the recipient. The radio looks its DMR ID
+  up in your contacts and in the user database. If it says **Has several IDs**,
+  make a contact with the right one.
 - Nothing proves who sent a text.
 
 It was tested by programs only, never on the air.

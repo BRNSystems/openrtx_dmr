@@ -262,6 +262,7 @@ More in [Messages](messages.md).
 | Encrypted texts, M17 (mod) | AES-256 between own radios | Messages > Settings > Private text | **On the air**: SDR, both ways |
 | Encrypted texts, DMR | the same | as above | **Tests only** |
 | Mesh (mod) | texts over radios in between | Messages > Settings > Mesh relay | **Tests only** |
+| Mesh text to a callsign | the DMR ID comes from contacts or the user database | `#` when typing the recipient | **Tests only** |
 
 ## Storage and files
 

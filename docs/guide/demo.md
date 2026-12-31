@@ -350,6 +350,7 @@ Of 198 features 79 can be shown alone, 108 with a second station, 11 have no dem
 | Encrypted texts, M17 (mod) | Second | own radio with the same key, and a third that sees only signs |
 | Encrypted texts, DMR | Second | the same |
 | Mesh (mod) | **None** | needs three radios, two of them out of reach of each other |
+| Mesh text to a callsign | Alone | Messages > New Message > Mesh, `#`, type a callsign of your contacts, Enter: its ID appears |
 
 ### Storage and files
 
