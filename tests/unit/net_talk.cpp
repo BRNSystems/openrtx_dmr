@@ -189,6 +189,37 @@ TEST_CASE("Commands of the command line", "[net_talk]")
     }
 }
 
+TEST_CASE("The password for reading changes nothing", "[net_talk]")
+{
+    Talks on(NET_SHELL_PLAIN, false);
+    strcpy(state.settings.netReadPassword, "only look");
+    state.settings.brightness = 7;
+    {
+        NetClient c(23);
+        c.wait(100);
+        REQUIRE(ask(c, "only look") == "Welcome. Try help\r\n> ");
+        REQUIRE(ask(c, "status").substr(0, 5) == "Mode ");
+        REQUIRE(ask(c, "get brightness") == "7\r\n> ");
+        REQUIRE(ask(c, "get net_read_password") == "No such setting\r\n> ");
+        REQUIRE(ask(c, "help").find("config set") == std::string::npos);
+        for (const char *line : { "config set brightness=5", "freq 145.5",
+                                  "scan start", "nothing" })
+            REQUIRE(ask(c, line) == "This password only reads\r\n> ");
+        REQUIRE(state.settings.brightness == 7);
+        REQUIRE(c.closed == false);
+
+        strcpy(state.settings.netReadPassword, "changed");
+        c.wait(100);
+        REQUIRE(c.closed);
+    }
+
+    // Nor an empty line without such a password
+    state.settings.netReadPassword[0] = '\0';
+    NetClient c(23);
+    c.wait(100);
+    REQUIRE(ask(c, "").substr(0, 5) == "Wrong");
+}
+
 TEST_CASE("Nothing changes by radio", "[net_talk]")
 {
     Talks on(NET_SHELL_PLAIN, false);

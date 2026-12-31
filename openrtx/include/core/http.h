@@ -169,9 +169,10 @@ char *http_parameter(char **text, char **value);
 enum httpAuthResult {
     HTTP_AUTH_NONE = 0, ///< There were none that make sense.
     HTTP_AUTH_OK,
-    HTTP_AUTH_WRONG, ///< Wrong password.
-    HTTP_AUTH_STALE, ///< Right password, but the nonce is old or repeated.
-    HTTP_AUTH_WAIT,  ///< Too many wrong ones: not looked at.
+    HTTP_AUTH_READ,     ///< Right password, but the one that only reads.
+    HTTP_AUTH_WRONG,    ///< Wrong password.
+    HTTP_AUTH_STALE,    ///< Right password, but the nonce is old or repeated.
+    HTTP_AUTH_WAIT,     ///< Too many wrong ones: not looked at.
 };
 
 /**
@@ -215,14 +216,14 @@ void httpAuth_nonce(struct httpAuth *a, const uint32_t now, char *out);
  * Check the credentials of a request.
  *
  * @param a: the state.
- * @param password: the password, not empty.
+ * @param passwords: the passwords, the full one not empty.
  * @param method: method of the request.
  * @param target: its target, as sent.
  * @param value: value of the Authorization header, changed in place.
  * @param now: tick, ms.
  * @return enum httpAuthResult.
  */
-uint8_t httpAuth_check(struct httpAuth *a, const char *password,
+uint8_t httpAuth_check(struct httpAuth *a, const struct netPasswords *passwords,
                        const char *method, const char *target, char *value,
                        const uint32_t now);
 

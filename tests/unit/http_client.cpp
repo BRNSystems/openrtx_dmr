@@ -186,11 +186,12 @@ TEST_CASE("HTTP credentials are what the server takes", "[http_client]")
     strcpy(login.user, "radio");
     strcpy(login.password, "secret");
 
+    const struct netPasswords passwords = { "secret", "" };
     const auto check = [&]() {
         const std::string text = request(r);
         const size_t start = text.find("Authorization: ") + 15;
         std::string value = text.substr(start, text.find('\r', start) - start);
-        return httpAuth_check(&auth, "secret", "GET", "/x?y", &value[0], 200);
+        return httpAuth_check(&auth, &passwords, "GET", "/x?y", &value[0], 200);
     };
     REQUIRE(check() == HTTP_AUTH_OK);
     // The same nonce again, counted

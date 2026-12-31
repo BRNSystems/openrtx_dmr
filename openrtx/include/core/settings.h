@@ -517,6 +517,7 @@ typedef struct
             sameSound      : 2,          // enum sameSound, same.h
             _reservedLf2   : 4;
     char    samePlaces[SETTINGS_SAME_PLACES_MAX + 1]; // Counties of alerts
+    char    netReadPassword[SETTINGS_NET_PASSWORD_MAX + 1]; // Empty: none
 }
 __attribute__((packed)) settings_t;
 

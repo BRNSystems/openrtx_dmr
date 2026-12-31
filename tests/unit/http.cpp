@@ -191,6 +191,7 @@ struct Browser {
     uint32_t now = 0xFFFFFF00;
     std::string nonce;
     std::string password = "correct horse";
+    std::string readPassword; ///< Of the radio.
     std::string uri = "/radio/files/?n=2";
     std::string method = "GET";
     std::string extra;
@@ -225,8 +226,9 @@ struct Browser {
     uint8_t check(std::string value, const char *target = "/radio/files/?n=2",
                   const char *as = "GET")
     {
-        return httpAuth_check(&auth, "correct horse", as, target, &value[0],
-                              now);
+        const struct netPasswords passwords = { "correct horse",
+                                                readPassword.c_str() };
+        return httpAuth_check(&auth, &passwords, as, target, &value[0], now);
     }
 };
 
@@ -336,6 +338,18 @@ TEST_CASE("Digest authentication", "[http]")
         REQUIRE(b.check(other) == HTTP_AUTH_NONE);
         REQUIRE(b.check(good + ", opaque=\"a\\\"b\"") == HTTP_AUTH_OK);
     }
+}
+
+TEST_CASE("The password that only reads", "[http]")
+{
+    Browser b;
+
+    b.password = "only look";
+    REQUIRE(b.check(b.header(1)) == HTTP_AUTH_WRONG);
+    b.readPassword = "only look";
+    REQUIRE(b.check(b.header(2)) == HTTP_AUTH_READ);
+    b.password = "correct horse";
+    REQUIRE(b.check(b.header(3)) == HTTP_AUTH_OK);
 }
 
 TEST_CASE("A text too long for a buffer goes on in the next one", "[http]")

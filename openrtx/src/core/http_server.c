@@ -250,9 +250,10 @@ static void readHeader(struct httpServer *h, struct httpConn *hc, char *line,
         refuse(hc, 501);
     } else if (((value = http_header(line, "Authorization")) != NULL)
                && hasPassword()) {
-        hc->auth = httpAuth_check(&h->auth, state.settings.netPassword,
-                                  methodNames[hc->method], hc->target, value,
-                                  now);
+        const struct netPasswords passwords =
+            netAuth_passwords(&state.settings);
+        hc->auth = httpAuth_check(&h->auth, &passwords, methodNames[hc->method],
+                                  hc->target, value, now);
     }
 }
 
@@ -321,7 +322,8 @@ static void readRequest(struct httpServer *h, struct httpConn *hc,
  */
 static bool isFull(const struct httpConn *hc)
 {
-    return (hasPassword() == false) || (hc->auth == HTTP_AUTH_OK);
+    return (hasPassword() == false) || (hc->auth == HTTP_AUTH_OK)
+        || (hc->auth == HTTP_AUTH_READ);
 }
 
 /*
@@ -538,7 +540,7 @@ static uint16_t decideScript(struct httpServer *h, struct httpConn *hc,
 
     const struct scriptPageRequest request = {
         .form = isPost ? form : query,
-        .token = h->token,
+        .token = isOwner(hc) ? h->token : h->guest,
         .len = isPost ? hc->bodyLen : strlen(query),
         .changes = isPost && mayChange(h, hc),
     };

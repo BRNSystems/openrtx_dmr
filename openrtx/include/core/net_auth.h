@@ -32,6 +32,21 @@ extern "C" {
 #define NET_AUTH_ANSWER_MAX 36  ///< Longest answer of netAuth_input().
 
 /**
+ * The passwords that open the radio.
+ */
+struct netPasswords {
+    const char *full; ///< Reads and changes, empty for none.
+    const char *read; ///< Only reads, empty for none.
+};
+
+/**
+ * @param s: the settings, whose texts are pointed to.
+ * @return the passwords now set. The one for reading counts only together
+ * with the full one.
+ */
+struct netPasswords netAuth_passwords(const settings_t *s);
+
+/**
  * Types of datagrams, after "RL".
  */
 enum netAuthType {
@@ -90,6 +105,7 @@ struct netAuthSession {
     char password[SETTINGS_NET_PASSWORD_MAX + 1]; ///< Logged in with.
     bool hasNonce;
     bool open;
+    bool readOnly; ///< Logged in with the password for reading.
 };
 
 /**
@@ -101,19 +117,19 @@ struct netAuthSession {
 void netAuth_init(struct netAuthSession *s, uint32_t (*random)(void));
 
 /**
- * @param s: the session, ended if it is too old or the password changed.
- * @param password: the password now set.
+ * @param s: the session, ended if it is too old or its password changed.
+ * @param passwords: those now set.
  * @param now: tick, ms.
  * @return true if someone is logged in.
  */
-bool netAuth_open(struct netAuthSession *s, const char *password,
-                  const uint32_t now);
+bool netAuth_open(struct netAuthSession *s,
+                  const struct netPasswords *passwords, const uint32_t now);
 
 /**
  * Take a datagram.
  *
  * @param s: the session.
- * @param password: the password now set, empty for none.
+ * @param passwords: those now set.
  * @param data: the datagram.
  * @param len: its length.
  * @param now: tick, ms.
@@ -123,9 +139,10 @@ bool netAuth_open(struct netAuthSession *s, const char *password,
  * @param payloadLen: set to their number.
  * @return bytes of the answer, 0 for none.
  */
-size_t netAuth_input(struct netAuthSession *s, const char *password,
-                     const uint8_t *data, const size_t len, const uint32_t now,
-                     uint8_t *out, const uint8_t **payload, size_t *payloadLen);
+size_t netAuth_input(struct netAuthSession *s,
+                     const struct netPasswords *passwords, const uint8_t *data,
+                     const size_t len, const uint32_t now, uint8_t *out,
+                     const uint8_t **payload, size_t *payloadLen);
 
 /**
  * Make a datagram of host link bytes, for the program logged in.

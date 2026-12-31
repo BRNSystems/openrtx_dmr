@@ -2262,13 +2262,20 @@ static int refusedOnNetwork(const uint8_t cmd, const uint8_t *arg,
 #ifdef CONFIG_NET_SERVICES
     if (answersAir)
         return netGuard_air(cmd, arg, len,
-                            (state.settings.netChange != 0)
+                            (netHostlink_readOnly() == false)
+                                && (state.settings.netChange != 0)
                                 && (state.settings.netAirChange != 0)) ?
                    0 :
                    -EACCES;
 #endif
-    if (netbridge_active() && (netGuard_hostlink(cmd, arg, len) == false))
-        return -EACCES;
+    if (netbridge_active()) {
+        // The commands by radio without the changes are those that only read
+        const bool allowed = netHostlink_readOnly() ?
+                                 netGuard_air(cmd, arg, len, false) :
+                                 netGuard_hostlink(cmd, arg, len);
+        if (allowed == false)
+            return -EACCES;
+    }
 #else
     (void)cmd;
     (void)arg;

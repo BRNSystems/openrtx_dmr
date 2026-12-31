@@ -1686,6 +1686,12 @@ static const struct settingHelp help[SETTING_COUNT] = {
         H(SE "Warn sound",
           "Sound for a warning that is shown, with the volume of the beeps.",
           "Off|Beeps|Siren 10 s"),
+    [SETTING_NET_READ_PASSWORD] =
+        H(NW "Read password",
+          "A second password for others, 6 to 20 characters: who logs in with it "
+          "sees what the password shows, and changes nothing. It counts only "
+          "while Password is set. Empty: there is none.",
+          NULL),
     [SETTING_NET_SHELL] =
         H(NW "Command line",
           "Take commands as text from the network, on port 23. It needs the "

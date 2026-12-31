@@ -546,7 +546,7 @@ static bool nonceRight(struct httpAuth *a, const struct credentials *c,
     return takeCount(nonce, count);
 }
 
-uint8_t httpAuth_check(struct httpAuth *a, const char *password,
+uint8_t httpAuth_check(struct httpAuth *a, const struct netPasswords *passwords,
                        const char *method, const char *target, char *value,
                        const uint32_t now)
 {
@@ -561,7 +561,10 @@ uint8_t httpAuth_check(struct httpAuth *a, const char *password,
             || !nonceOurs(a, c.nonce, now)))
         return HTTP_AUTH_WAIT;
 
-    if (responseRight(&c, password, method) == false) {
+    const bool full = responseRight(&c, passwords->full, method);
+    if (!full
+        && ((passwords->read[0] == '\0')
+            || !responseRight(&c, passwords->read, method))) {
         netAuth_failed(&a->limit, now);
         return HTTP_AUTH_WRONG;
     }
@@ -570,5 +573,5 @@ uint8_t httpAuth_check(struct httpAuth *a, const char *password,
         return HTTP_AUTH_STALE;
 
     a->limit.failures = 0;
-    return HTTP_AUTH_OK;
+    return full ? HTTP_AUTH_OK : HTTP_AUTH_READ;
 }

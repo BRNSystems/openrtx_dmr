@@ -30,6 +30,7 @@ extern "C" {
 struct netShellSession {
     bool air;      ///< By radio: the password never as text, nothing changes.
     bool open;     ///< Logged in.
+    bool readOnly; ///< With the password for reading.
     uint8_t wrong; ///< Wrong answers on this connection.
     char challenge[NET_SHELL_DIGITS + 1];
     char password[SETTINGS_NET_PASSWORD_MAX + 1]; ///< Logged in with.

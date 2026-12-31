@@ -448,6 +448,7 @@ enum settingId {
     SETTING_LONE_ALARM,
     SETTING_SAME_PLACES,
     SETTING_SAME_SOUND,
+    SETTING_NET_READ_PASSWORD,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

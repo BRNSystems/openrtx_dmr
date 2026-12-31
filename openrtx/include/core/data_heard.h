@@ -54,8 +54,7 @@ void dataHeard_last(struct dataHeard *heard);
  * @param out: filled with the start of the packet as hexadecimal digits.
  * @param size: bytes of out.
  */
-void dataHeard_hex(const struct dataHeard *heard, char *out,
-                   const size_t size);
+void dataHeard_hex(const struct dataHeard *heard, char *out, const size_t size);
 
 #ifdef __cplusplus
 }

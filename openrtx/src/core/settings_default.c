@@ -374,4 +374,5 @@ const settings_t default_settings =
     .loneAlarm = LONE_ALARM_SOUND,      // The alarm is not sent
     .samePlaces = "",                   // Alerts for all places
     .sameSound = SAME_SOUND_BEEPS,      // Three beeps
+    .netReadPassword = "",              // Nobody only reads
 };
