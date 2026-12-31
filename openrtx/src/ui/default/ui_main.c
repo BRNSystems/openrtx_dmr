@@ -19,6 +19,9 @@
 #include "ui/ui_dual.h"
 #include <string.h>
 #include "ui/ui_strings.h"
+#ifdef CONFIG_SSTV
+#include "protocols/data/sstv.h"
+#endif
 #include "core/utils.h"
 #include "ui/utils.h"
 #ifdef CONFIG_SSTV_RX
@@ -460,8 +463,14 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                 break;
             }
 #endif
+            static const char *const sstvModes[SSTV_MODES] = {
+                [SSTV_MODE_MARTIN_M1] = "M1",
+                [SSTV_MODE_ROBOT_36] = "R36",
+                [SSTV_MODE_ROBOT_72] = "R72",
+            };
             gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                      theme_color(THEME_TEXT), "SSTV M1 %s",
+                      theme_color(THEME_TEXT), "SSTV %s %s",
+                      sstvModes[state.settings.sstvTxMode % SSTV_MODES],
                       state.sstvScreenshot ? "screen" : "test card");
             break;
         }
