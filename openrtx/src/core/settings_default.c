@@ -347,4 +347,15 @@ const settings_t default_settings =
     .codeSqlBeep = 1,                   // Nothing without the code squelch
     .dtmfRx = 0,                        // No DTMF digits shown
     .dtmfCode = "",                     // No code
+    .aprsSmart = APRS_SMART_OFF,        // The speed does not count
+    .aprsSlow = APRS_SLOW_30M,          // For when it does
+    .aprsFast = APRS_FAST_2M,
+    .aprsDecay = 0,                     // As often standing still
+    .aprsData = APRS_DATA_BOTH,         // Course, speed and altitude
+    .aprsSsid = 0,                      // That of the callsign
+    .aprsPower = 0,                     // The power of the mode in use
+    .aprsWide = 0,                      // 12.5 kHz
+    .aprsSymbol = "/>",                 // A car
+    .aprsComment = "",
+    .aprsFrequency = 0,                 // No beacons from other modes
 };

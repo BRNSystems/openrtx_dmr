@@ -10,6 +10,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "core/aprs_beacon.h"
 #include "protocols/data/ax25.h"
 
 #ifdef __cplusplus
@@ -24,15 +25,14 @@ extern "C" {
 
 #define APRS_AUTO_LOOK_MS 250U        ///< Between two looks at the channel.
 #define APRS_AUTO_SETTLE_MS 10000U    ///< In the mode before a beacon.
-#define APRS_AUTO_MOVE_MS 30000U      ///< Least time between two beacons.
 #define APRS_AUTO_SOS_MS 60000U       ///< Between two SOS beacons.
 #define APRS_AUTO_SOS_WAIT_MS 10000U  ///< SOS: longest wait for quiet.
 #define APRS_AUTO_ACK_KEEP_MS 30000U  ///< An acknowledgement waits this long.
 #define APRS_AUTO_ACK_AGAIN_MS 30000U ///< Between two for the same message.
 #define APRS_AUTO_REPEAT_MS 600000U   ///< A message again is a repeat.
-#define APRS_AUTO_INFO_SIZE 64U       ///< Information field, with the NUL.
-#define APRS_AUTO_CALL_SIZE 10U       ///< Callsign and SSID, with the NUL.
-#define APRS_AUTO_ID_SIZE 6U          ///< Message number, with the NUL.
+#define APRS_AUTO_INFO_SIZE APRS_BEACON_INFO_SIZE ///< With the NUL.
+#define APRS_AUTO_CALL_SIZE 10U ///< Callsign and SSID, with the NUL.
+#define APRS_AUTO_ID_SIZE 6U    ///< Message number, with the NUL.
 
 /**
  * What to transmit.
@@ -48,13 +48,12 @@ enum aprsAutoTask {
  * What is wanted now: the settings, less what a TX inhibit blocks.
  */
 struct aprsAutoWant {
-    int32_t latitude;  ///< Microdegrees, with hasPosition.
-    int32_t longitude; ///< Microdegrees.
-    uint8_t beacon;    ///< Setting aprs_beacon.
-    uint8_t move;      ///< Setting aprs_move.
+    struct aprsFix fix;         ///< Where the radio is.
+    struct aprsBeaconPlan plan; ///< When beacons are wanted.
+    struct aprsBeaconText text; ///< What they are sent with.
     bool ack;
     bool sos;
-    bool hasPosition;
+    bool away; ///< On the frequency for other modes: a beacon, at once.
 };
 
 /**
@@ -63,22 +62,19 @@ struct aprsAutoWant {
 struct aprsAuto {
     uint32_t entered;     ///< Tick at which the mode was entered, ms.
     uint32_t looked;      ///< Of the last look.
-    uint32_t beaconAt;    ///< Of the last beacon.
     uint32_t sosAt;       ///< Of the last SOS, or of its start.
     uint32_t messageAt;   ///< Of the last message.
     uint32_t ackAt;       ///< Of the last acknowledgement.
     uint32_t messageHash; ///< Of the last message, its sender and number.
-    int32_t latitude;     ///< Of the last beacon.
-    int32_t longitude;
-    char to[APRS_AUTO_CALL_SIZE]; ///< Sender of the last message.
-    char id[APRS_AUTO_ID_SIZE];   ///< Its number.
-    bool messageKnown;            ///< messageHash and messageAt are valid.
-    bool ackWaits;                ///< The message is to be acknowledged.
-    bool ackKnown;                ///< ackAt is valid, for this message.
-    bool beaconKnown;             ///< beaconAt and the position are valid.
-    bool sosOn;                   ///< The SOS runs.
-    bool sosKnown;                ///< One was sent.
-    bool quiet;                   ///< At the last look.
+    struct aprsBeaconMemory beacon; ///< The last beacon.
+    char to[APRS_AUTO_CALL_SIZE];   ///< Sender of the last message.
+    char id[APRS_AUTO_ID_SIZE];     ///< Its number.
+    bool messageKnown;              ///< messageHash and messageAt are valid.
+    bool ackWaits;                  ///< The message is to be acknowledged.
+    bool ackKnown;                  ///< ackAt is valid, for this message.
+    bool sosOn;                     ///< The SOS runs.
+    bool sosKnown;                  ///< One was sent.
+    bool quiet;                     ///< At the last look.
 };
 
 /**

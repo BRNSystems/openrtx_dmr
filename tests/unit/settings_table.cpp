@@ -376,6 +376,17 @@ static const char *const NAMES[] = {
     "code_sql_hold",
     "code_sql_beep",
     "dtmf_code",
+    "aprs_smart",
+    "aprs_slow",
+    "aprs_fast",
+    "aprs_decay",
+    "aprs_symbol",
+    "aprs_comment",
+    "aprs_data",
+    "aprs_ssid",
+    "aprs_frequency",
+    "aprs_power",
+    "aprs_wide",
 };
 
 static bool isNumber(const struct settingInfo *info)
@@ -403,7 +414,7 @@ static int64_t maxOf(const struct settingInfo *info)
 static bool special(const uint16_t id)
 {
     return (id == SETTING_POCSAG_BAUD) || (id == SETTING_SCAN_LOWER)
-        || (id == SETTING_SCAN_UPPER);
+        || (id == SETTING_SCAN_UPPER) || (id == SETTING_APRS_FREQUENCY);
 }
 
 TEST_CASE("Settings table ids and names", "[settings]")

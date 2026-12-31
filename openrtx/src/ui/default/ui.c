@@ -3147,6 +3147,9 @@ static const struct menuRow menuRows[] = {
 #endif
 #ifdef CONFIG_APRS
     { MENU_SETTINGS, SETTINGS_APRS, S_APRS },
+#ifdef CONFIG_APRS_AUTO
+    { SETTINGS_APRS, SETTINGS_APRS_BEACON, 0 },
+#endif
 #endif
 #ifdef CONFIG_PIN_LOCK
     { MENU_SETTINGS, SETTINGS_SECURITY, S_SECURITY },
@@ -3259,7 +3262,7 @@ static void _ui_radioSectionKey(kbd_msg_t msg)
         _ui_menuBack(MENU_SETTINGS);
 }
 
-static void _ui_textInputReset(char *buf, size_t bufSize)
+void _ui_textInputReset(char *buf, size_t bufSize)
 {
     ui_state.input_number = 0;
     ui_state.input_position = 0;
@@ -6668,13 +6671,20 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 break;
             case SETTINGS_APRS:
                 if (ui_state.edit_mode) {
-                    const uint16_t id = ui_aprsSettings[ui_state.menu_selected];
+                    const uint16_t id = _ui_aprsSetting(ui_state.menu_selected);
                     if (msg.keys & (KEY_UP | KEY_RIGHT | KNOB_RIGHT))
                         _ui_settingsListChange(id, true);
                     else if (msg.keys & (KEY_DOWN | KEY_LEFT | KNOB_LEFT))
                         _ui_settingsListChange(id, false);
                     else if (msg.keys & (KEY_ENTER | KEY_ESC))
                         ui_state.edit_mode = false;
+#ifdef CONFIG_APRS_AUTO
+                } else if ((msg.keys & KEY_ENTER)
+                           && (_ui_aprsSetting(ui_state.menu_selected)
+                               == UI_APRS_BEACONS)) {
+                    state.ui_screen = SETTINGS_APRS_BEACON;
+                    ui_state.menu_selected = 0;
+#endif
                 } else if (msg.keys & KEY_ENTER) {
                     ui_state.edit_mode = true;
                 } else if (msg.keys & (KEY_UP | KNOB_LEFT)) {
@@ -6685,6 +6695,20 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                     _ui_menuBack(MENU_SETTINGS);
                 }
                 break;
+#ifdef CONFIG_APRS_AUTO
+            case SETTINGS_APRS_BEACON:
+                if (ui_state.edit_mode)
+                    _ui_aprsBeaconKey(&ui_state, msg);
+                else if (msg.keys & KEY_ENTER)
+                    _ui_aprsBeaconOpen(&ui_state);
+                else if (msg.keys & (KEY_UP | KNOB_LEFT))
+                    _ui_menuUp(ui_aprsBeaconRows);
+                else if (msg.keys & (KEY_DOWN | KNOB_RIGHT))
+                    _ui_menuDown(ui_aprsBeaconRows);
+                else if (msg.keys & KEY_ESC)
+                    _ui_menuBack(SETTINGS_APRS);
+                break;
+#endif
 #endif
 #ifdef CONFIG_M17_DEST
             case M17_DEST:
@@ -9203,9 +9227,13 @@ bool ui_updateGUI()
             _ui_drawAprsStation();
             break;
         case SETTINGS_APRS:
-            _ui_drawSettingsList(&ui_state, "APRS", ui_aprsSettings,
-                                 ui_aprsSettingsNum);
+            _ui_drawAprsSettings(&ui_state);
             break;
+#ifdef CONFIG_APRS_AUTO
+        case SETTINGS_APRS_BEACON:
+            _ui_drawAprsBeacon(&ui_state);
+            break;
+#endif
 #endif
 #ifdef CONFIG_M17_DEST
         case M17_DEST:

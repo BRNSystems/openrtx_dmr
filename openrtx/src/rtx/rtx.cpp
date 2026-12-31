@@ -33,6 +33,11 @@
 #ifdef CONFIG_APRS
 #include "rtx/OpMode_APRS.hpp"
 #endif
+#ifdef CONFIG_APRS_AUTO
+#include "core/aprs_away.h"
+#include "core/aprs_beacon.h"
+#include "rtx/beacon_channel.h"
+#endif
 #ifdef CONFIG_DMR
 #include "core/utils.h"
 #include "interfaces/dmr.h"
@@ -78,6 +83,14 @@ static freq_t             prevRxFrequency; // RX frequency of the last configura
 static uint32_t           txStart;      // Tick the TX began, ms; 0 outside TX
 #ifdef CONFIG_EVENT_LOG
 static struct overLog     overLog;      // Overs for the event log
+#endif
+
+#ifdef CONFIG_APRS_AUTO
+#define BEACON_LOOK_MS 250              // Between two looks for a beacon due
+static const rtxStatus_t *lastCnf;      // Of the UI, to go back to
+static struct aprsAway    away;         // Beacons from other modes
+static uint32_t           beaconLookAt; // Tick of the last look, ms
+static bool               dualWas;      // The last one was of the dual watch
 #endif
 
 #ifdef CONFIG_SCRIPT
@@ -158,12 +171,18 @@ void rtx_init(pthread_mutex_t *m)
     // Initialise mutex for configuration access
     cfgMutex = m;
     newCnf   = NULL;
+#ifdef CONFIG_APRS_AUTO
+    lastCnf  = NULL;
+    away     = {};
+    dualWas  = false;
+#endif
     newSmsTx = SMS_TX_REQUEST_NONE;
 
     /*
      * Default initialisation for rtx status
      */
     rtxStatus.opMode        = OPMODE_NONE;
+    rtxStatus.aprsAway      = 0;
     rtxStatus.bandwidth     = BW_25;
     rtxStatus.txDisable     = 0;
     rtxStatus.uiTxDisable   = 0;
@@ -436,12 +455,114 @@ static bool receiverSleeps(const bool reconfigure)
 }
 #endif
 
+#ifdef CONFIG_APRS_AUTO
+/*
+ * Whether the radio is on the APRS frequency for a beacon and has to go back
+ * now. The PTT comes first.
+ */
+static bool beaconOver()
+{
+    if(rtxStatus.aprsAway == 0)
+        return false;
+
+    struct aprsBeaconStatus beacon;
+    aprsMode.beaconStatus(&beacon);
+    const bool wanted = (beacon.hold == APRS_HOLD_NONE)
+                     && (beacon.due != APRS_REASON_NONE)
+                     && !rtx_ownTxDisabled(&rtxStatus, false);
+
+    return aprsAway_isOver(&away, wanted, rtxStatus.opStatus == TX,
+                           (uint32_t) getTick())
+        || platform_getPttStatus() || hostlink_ptt();
+}
+
+/*
+ * A configuration of the UI was taken. Another channel has to be quiet for
+ * a while too, but for the two dual watch listens to in turn.
+ */
+static void beaconConfigured(const freq_t before)
+{
+    #ifdef CONFIG_DUAL_WATCH
+    const bool dual = state.dualAway || dualWas;
+    dualWas = state.dualAway;
+    #else
+    const bool dual = false;
+    #endif
+
+    if((away.state != APRS_AWAY_HOME)
+       || ((rtxStatus.rxFrequency != before) && !dual))
+        aprsAway_back(&away);
+}
+
+/*
+ * Leave the channel for the APRS frequency if a beacon is due and the radio
+ * is not used.
+ *
+ * @return true if the configuration was changed for it.
+ */
+static bool beaconLeaves()
+{
+    const uint32_t now = (uint32_t) getTick();
+    // The APRS mode sends them on its own channel
+    if((lastCnf == NULL) || (rtxStatus.aprsAway != 0)
+       || (rtxStatus.opMode == OPMODE_APRS))
+        return false;
+
+    const bool quiet = (rtxStatus.opStatus == RX) && rtx_channelQuiet()
+                    && (rtxStatus.smsTxRequest == SMS_TX_REQUEST_NONE)
+                    && !platform_getPttStatus() && !hostlink_ptt();
+    if(!aprsAway_mayLeave(&away, quiet, now)
+       || ((now - beaconLookAt) < BEACON_LOOK_MS))
+        return false;
+    beaconLookAt = now;
+
+    struct aprsBeaconStatus beacon;
+    aprsMode.beaconStatus(&beacon);
+    if((beacon.hold != APRS_HOLD_NONE) || (beacon.due == APRS_REASON_NONE)
+       || (beaconChannel_hold(&rtxStatus) != APRS_HOLD_NONE))
+        return false;
+
+    trace_event("beacon away");
+    aprsAway_leave(&away, now);
+    beaconChannel_tune(&rtxStatus);
+    return true;
+}
+
+void rtx_getBeaconStatus(struct aprsBeaconStatus *status)
+{
+    aprsMode.beaconStatus(status);
+    if(status->hold != APRS_HOLD_NONE)
+        return;
+
+    status->hold = beaconChannel_hold(&rtxStatus);
+    // Due and nothing in its way but the channel
+    if((status->hold == APRS_HOLD_NONE) && (status->due != APRS_REASON_NONE))
+        status->hold = APRS_HOLD_CHANNEL;
+}
+
+bool rtx_beaconAway()
+{
+    return rtxStatus.aprsAway != 0;
+}
+#endif
+
 void rtx_task()
 {
     // Check if there is a pending new configuration and, in case, read it.
     bool reconfigure = false;
+#ifdef CONFIG_APRS_AUTO
+    const bool goBack = beaconOver();
+    const bool wasAway = (rtxStatus.aprsAway != 0);
+#endif
     if(pthread_mutex_trylock(cfgMutex) == 0)
     {
+#ifdef CONFIG_APRS_AUTO
+        // Back to the channel as the UI set it last. A message is not for the
+        // frequency of the beacons
+        if((newCnf == NULL) && wasAway
+           && (goBack || (newSmsTx != SMS_TX_REQUEST_NONE)))
+            newCnf = lastCnf;
+#endif
         if(newCnf != NULL)
         {
             // Copy new configuration and override opStatus flags
@@ -456,6 +577,9 @@ void rtx_task()
             const uint8_t smsTransport = rtxStatus.smsRxTransport;
             // The CW mode sets the keying, not the configuration
             const bool cwCarrierKeying = rtxStatus.cwCarrierKeying;
+#ifdef CONFIG_APRS_AUTO
+            const freq_t frequencyWas = rtxStatus.rxFrequency;
+#endif
 #ifdef CONFIG_RTTY
             const uint8_t rttySmsSent = rtxStatus.rttySmsSent;
 #endif
@@ -498,6 +622,11 @@ void rtx_task()
 #endif
 
             reconfigure = true;
+#ifdef CONFIG_APRS_AUTO
+            rtxStatus.aprsAway = 0;
+            beaconConfigured(frequencyWas);
+            lastCnf = newCnf;
+#endif
             newCnf = NULL;
         }
 
@@ -514,6 +643,11 @@ void rtx_task()
         pthread_mutex_unlock(cfgMutex);
     }
     dropOldRequest();
+
+#ifdef CONFIG_APRS_AUTO
+    if(!reconfigure)
+        reconfigure = beaconLeaves();
+#endif
 
     if(reconfigure)
     {
@@ -621,6 +755,16 @@ void rtx_task()
 
             currMode->enable();
         }
+#ifdef CONFIG_APRS_AUTO
+        // The channel of the user is an APRS one: what was sent on the other
+        // frequency ends too
+        else if(wasAway)
+        {
+            currMode->disable();
+            rtxStatus.opStatus = OFF;
+            currMode->enable();
+        }
+#endif
 
         // Tell radio driver that there was a change in its configuration.
         radio_updateConfiguration();

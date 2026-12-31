@@ -4122,7 +4122,10 @@ static const struct menuHelp menuHelps[] = {
     { "Security", _ui_settingsListEntryName, SETTINGS_SECURITY },
 #endif
 #ifdef CONFIG_APRS
-    { "APRS", _ui_settingsListEntryName, SETTINGS_APRS },
+    { "APRS", _ui_aprsSettingName, SETTINGS_APRS },
+#ifdef CONFIG_APRS_AUTO
+    { "Beacons", _ui_aprsBeaconName, SETTINGS_APRS_BEACON },
+#endif
 #endif
 #endif
 #if defined(CONFIG_USB_NET) && defined(CONFIG_NET_SERVICES)

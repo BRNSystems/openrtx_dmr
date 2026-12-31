@@ -486,6 +486,18 @@ typedef struct
             dtmfRx         : 1,          // FM: show DTMF digits received
             _reservedCs1   : 2;
     char    dtmfCode[SETTINGS_DTMF_CODE_MAX + 1]; // Opens the squelch
+    uint8_t aprsSmart      : 3,          // enum aprsSmart, core/aprs_beacon.h
+            aprsSlow       : 3,          // enum aprsSlow
+            aprsDecay      : 1,          // Longer intervals standing still
+            aprsWide       : 1;          // 25 kHz on aprsFrequency
+    uint8_t aprsFast       : 3,          // enum aprsFast
+            aprsData       : 2,          // enum aprsData, sent with a position
+            _reservedAb1   : 3;
+    uint8_t aprsSsid;                    // SSID + 1, 0: that of the callsign
+    uint8_t aprsPower;                   // enum tx_power_level + 1, 0: as set
+    char    aprsSymbol[3];               // Table and code of the own symbol
+    char    aprsComment[28];             // Of the own position
+    uint32_t aprsFrequency;              // Beacons from other modes, Hz, 0: off
 }
 __attribute__((packed)) settings_t;
 
@@ -838,6 +850,53 @@ enum aprsMove {
     APRS_MOVE_2KM,  ///< 2 km.
     APRS_MOVE_3KM,  ///< 3 km.
     APRS_MOVE_NUM,  ///< Number of choices, not a choice.
+};
+
+/**
+ * How the speed sets the time between two APRS beacons.
+ */
+enum aprsSmart {
+    APRS_SMART_OFF = 0, ///< It does not, enum aprsBeacon does.
+    APRS_SMART_FOOT,    ///< Speeds and turns of somebody on foot.
+    APRS_SMART_BICYCLE, ///< Of a bicycle.
+    APRS_SMART_CAR,     ///< Of a car.
+    APRS_SMART_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * Time between two APRS beacons at a low speed, with enum aprsSmart.
+ */
+enum aprsSlow {
+    APRS_SLOW_5M = 0, ///< Five minutes.
+    APRS_SLOW_10M,    ///< Ten minutes.
+    APRS_SLOW_15M,    ///< Fifteen minutes.
+    APRS_SLOW_20M,    ///< Twenty minutes.
+    APRS_SLOW_30M,    ///< Half an hour.
+    APRS_SLOW_60M,    ///< An hour.
+    APRS_SLOW_NUM,    ///< Number of choices, not a choice.
+};
+
+/**
+ * The same at a high speed.
+ */
+enum aprsFast {
+    APRS_FAST_30S = 0, ///< Half a minute.
+    APRS_FAST_1M,      ///< A minute.
+    APRS_FAST_2M,      ///< Two minutes.
+    APRS_FAST_3M,      ///< Three minutes.
+    APRS_FAST_5M,      ///< Five minutes.
+    APRS_FAST_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * What goes with the own APRS position. The values are bits.
+ */
+enum aprsData {
+    APRS_DATA_NONE = 0,     ///< The position alone.
+    APRS_DATA_COURSE = 1,   ///< Course and speed.
+    APRS_DATA_ALTITUDE = 2, ///< Altitude.
+    APRS_DATA_BOTH = 3,     ///< All of them.
+    APRS_DATA_NUM,          ///< Number of choices, not a choice.
 };
 
 /**

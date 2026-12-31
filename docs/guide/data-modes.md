@@ -32,17 +32,31 @@ inside the radio that has not been tried.
 Frequencies differ by region, for example 144.800 MHz in Europe.
 
 - The radio uses 1200 baud and your callsign from the settings, with an SSID if
-  you write one: `N0CALL-7`.
+  you write one: `N0CALL-7`. **Settings > APRS > SSID** sets one for APRS alone.
 - **PTT** sends one position report. It needs a GPS fix. Nothing is sent
   without one, and nothing is sent at regular times unless you switch it on:
-- **Settings > APRS > Beacon** sends the position every 1 to 60 minutes, and
-  **Beacon after move** after 100 m to 3 km on the way. Both need a GPS fix.
+- **Settings > APRS > Beacons** has all about them, and in the first row,
+  **Status**, when the next one goes out or what it waits for. Enter shows more.
+  - **Beacon** sends the position every 1 to 60 minutes, **After move** after
+    100 m to 3 km on the way. Both need a GPS fix.
+  - **By speed** instead of Beacon: often when fast, rarely when slow, and at a
+    turn. Choose how you move, and the times **When slow** and **When fast**.
+  - **Rarer standing** doubles the time while you stay where you are, up to an
+    hour.
+  - **Symbol**: up and down go through the usual ones, `*` and `#` through all.
+    **Comment** is up to 27 characters. **Send also** adds course, speed and
+    altitude. The PTT sends the same.
+  - **Frequency**: beacons go out in the other modes too. When your channel has
+    been quiet for 5 s the radio changes to this frequency, sends one, and comes
+    back: about 1.5 s in which it hears nothing on your channel. The PTT brings it
+    back at once. Type it in MHz, `*` is the point; nothing typed is off.
+    **TX power** and **Width** are for these.
 - **Acknowledge: On** answers messages to your callsign that ask for it. Without
   it the sender may repeat the message; the radio stores it once.
 - **Path** lets digipeaters relay these. **Direct** is for a short distance;
   WIDE1-1, WIDE2-1 is usual on the road.
 - These transmit by themselves, on a quiet channel, with the radio on its main
-  screen in the APRS mode. An open menu and standby stop them, unless [TX without
+  screen in the APRS mode (beacons with a **Frequency** in others too). An open menu and standby stop them, unless [TX without
   PTT](screens-and-keys.md#transmitting-from-any-screen) allows more. A
   receive-only channel always does.
 - **SOS**: give F1 the action **APRS emergency** (**Settings > Accessibility**).

@@ -53,6 +53,8 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/position.c',
                'openrtx/src/core/aprs_digi.c',
                'openrtx/src/core/aprs_auto.c',
+               'openrtx/src/core/aprs_away.c',
+               'openrtx/src/core/aprs_beacon.c',
                'openrtx/src/core/msg_delivery.c',
                'openrtx/src/core/dsp.cpp',
                'openrtx/src/core/cps.c',
@@ -158,6 +160,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/rtx/rtx.cpp',
                'openrtx/src/rtx/OpMode_FM.cpp',
                'openrtx/src/rtx/OpMode_APRS.cpp',
+               'openrtx/src/rtx/beacon_channel.cpp',
                'openrtx/src/rtx/OpMode_Sonde.cpp',
                'openrtx/src/rtx/OpMode_CW.cpp',
                'openrtx/src/rtx/OpMode_SSTV.cpp',
@@ -210,6 +213,7 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_repeaters.c',
                   'openrtx/src/ui/default/ui_trip.c',
                   'openrtx/src/ui/default/ui_aprs.c',
+                  'openrtx/src/ui/default/ui_aprs_beacon.c',
                   'openrtx/src/ui/default/ui_dmr_extras.c',
                   'openrtx/src/ui/default/ui_selcall.c',
                   'openrtx/src/ui/default/ui_security.c',
@@ -2057,6 +2061,14 @@ aprs_auto_test = executable('aprs_auto_test',
                             sources : unit_test_src + ['tests/unit/aprs_auto.cpp'],
                             kwargs  : unit_test_opts)
 
+aprs_beacon_test = executable('aprs_beacon_test',
+                              sources : unit_test_src + ['tests/unit/aprs_beacon.cpp'],
+                              kwargs  : unit_test_opts)
+
+aprs_away_test = executable('aprs_away_test',
+                            sources : unit_test_src + ['tests/unit/aprs_away.cpp'],
+                            kwargs  : unit_test_opts)
+
 ax25_modulator_test = executable('ax25_modulator_test',
                                  sources : unit_test_src + ['tests/unit/ax25_modulator.cpp'],
                                  kwargs  : unit_test_opts)
@@ -2129,6 +2141,15 @@ aprs_opmode_test = executable('aprs_opmode_test',
                                                                     '-Wl,--wrap=rtx_channelQuiet',
                                                                     '-Wl,--wrap=rtx_getCurrentStatus',
                                                                     '-Wl,--wrap=radio_enableTx'])
+
+beacon_channel_test = executable('beacon_channel_test',
+                                 sources             : unit_test_core_src + ['tests/unit/beacon_channel.cpp'],
+                                 c_args              : linux_c_args + opmode_heap_def,
+                                 cpp_args            : linux_cpp_args + opmode_heap_def,
+                                 include_directories : linux_inc,
+                                 dependencies        : own_test_opts['dependencies'],
+                                 link_args           : linux_l_args + ['-Wl,--wrap=getTick',
+                                                                       '-Wl,--wrap=sleepFor'])
 
 # With the modes that are off on Linux
 tx_everywhere_def = ['-DCONFIG_APRS', '-DCONFIG_APRS_AUTO', '-DCONFIG_CW',
@@ -3006,6 +3027,8 @@ test('Radiosonde RS41 Test', rs41_test)
 test('Radiosonde list Test', sonde_rx_test)
 test('Weather alerts Test', same_test)
 test('APRS automatic frames Test', aprs_auto_test)
+test('APRS Beacon Times and Text Test', aprs_beacon_test)
+test('APRS Away From the Channel Test', aprs_away_test)
 test('DMR voice level',      voice_level_test)
 test('DMR roaming',          dmr_roam_test)
 test('Message delivery',     msg_delivery_test)
@@ -3018,6 +3041,7 @@ test('Memory profiling Test', memprof_test)
 test('SMS history Test', sms_history_test)
 test('OpMode heap Test', opmode_heap_test)
 test('APRS mode', aprs_opmode_test)
+test('APRS beacons from other modes', beacon_channel_test)
 test('TX everywhere', tx_everywhere_test)
 test('TX power levels Test', tx_power_test)
 test('DCS Test', dcs_test)

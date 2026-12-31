@@ -27,12 +27,14 @@
 static struct aprs_station_list stations; ///< Heard, newest first.
 static struct aprs_station shown;         ///< Station of the details screen.
 
-const uint16_t ui_aprsSettings[] = {
+static const uint16_t rows[] = {
+#ifdef CONFIG_APRS_AUTO
+    UI_APRS_BEACONS,
+#endif
+    SETTING_APRS_SSID,
     SETTING_APRS_DIGI,
     SETTING_APRS_FEC,
 #ifdef CONFIG_APRS_AUTO
-    SETTING_APRS_BEACON,
-    SETTING_APRS_MOVE,
     SETTING_APRS_ACK,
     SETTING_APRS_PATH,
 #endif
@@ -40,7 +42,46 @@ const uint16_t ui_aprsSettings[] = {
     SETTING_KISS_SERIAL,
 };
 
-const uint8_t ui_aprsSettingsNum = ARRAY_SIZE(ui_aprsSettings);
+const uint8_t ui_aprsSettingsNum = ARRAY_SIZE(rows);
+
+uint16_t _ui_aprsSetting(const uint8_t row)
+{
+    return rows[row];
+}
+
+int _ui_aprsSettingName(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index >= ui_aprsSettingsNum)
+        return -1;
+
+    if (rows[index] == UI_APRS_BEACONS)
+        snprintf(buf, max_len, "Beacons");
+    else
+        _ui_settingsListLabel(buf, max_len, rows[index]);
+
+    return 0;
+}
+
+static int settingValue(char *buf, uint8_t max_len, uint8_t index)
+{
+    if (index >= ui_aprsSettingsNum)
+        return -1;
+
+    buf[0] = '\0';
+    if (rows[index] != UI_APRS_BEACONS)
+        _ui_settingsListValue(buf, max_len, rows[index]);
+
+    return 0;
+}
+
+void _ui_drawAprsSettings(ui_state_t *ui_state)
+{
+    gfx_clearScreen();
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              theme_color(THEME_TEXT), "APRS");
+    _ui_drawMenuListValue(ui_state, ui_state->menu_selected,
+                          _ui_aprsSettingName, settingValue);
+}
 
 void _ui_aprsHeard(const struct aprs_station *heard)
 {

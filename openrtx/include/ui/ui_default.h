@@ -137,6 +137,9 @@ enum uiScreen
     APRS_STATIONS,
     APRS_STATION,
     SETTINGS_APRS,
+#ifdef CONFIG_APRS_AUTO
+    SETTINGS_APRS_BEACON,
+#endif
 #endif
 #ifdef CONFIG_PIN_LOCK
     SETTINGS_SECURITY,
@@ -1642,6 +1645,14 @@ void _ui_drawCpsEdit(ui_state_t *ui_state);
 #endif
 
 /**
+ * Begin a text typed on the keypad: only the cursor.
+ *
+ * @param buf: the text.
+ * @param bufSize: its size.
+ */
+void _ui_textInputReset(char *buf, size_t bufSize);
+
+/**
  * Type a character into a text buffer with the multi-tap keypad.
  *
  * @param buf: the text.
@@ -1958,12 +1969,70 @@ void _ui_standbyLeave(bool *sync_rtx);
 void _ui_drawPinLock(const ui_state_t *ui_state);
 #endif
 
+#define UI_APRS_BEACONS SETTING_COUNT ///< Row of Settings > APRS, no setting.
+
 #ifdef CONFIG_APRS
 /**
- * Settings > APRS, ui_aprs.c, drawn by ui_settings_list.c.
+ * Number of rows of Settings > APRS, ui_aprs.c.
  */
-extern const uint16_t ui_aprsSettings[];
 extern const uint8_t ui_aprsSettingsNum;
+
+/**
+ * @param row: a row of Settings > APRS.
+ * @return its enum settingId, or UI_APRS_BEACONS.
+ */
+uint16_t _ui_aprsSetting(const uint8_t row);
+
+/**
+ * Name of a row of Settings > APRS.
+ *
+ * @param buf: the name.
+ * @param max_len: its size.
+ * @param index: the row.
+ * @return 0, or -1 after the last row.
+ */
+int _ui_aprsSettingName(char *buf, uint8_t max_len, uint8_t index);
+
+/**
+ * Draw Settings > APRS.
+ *
+ * @param ui_state: UI state.
+ */
+void _ui_drawAprsSettings(ui_state_t *ui_state);
+
+#ifdef CONFIG_APRS_AUTO
+/**
+ * Number of rows of Settings > APRS > Beacons, ui_aprs_beacon.c.
+ */
+extern const uint8_t ui_aprsBeaconRows;
+
+/**
+ * Name of a row of Settings > APRS > Beacons, as _ui_aprsSettingName().
+ */
+int _ui_aprsBeaconName(char *buf, uint8_t max_len, uint8_t index);
+
+/**
+ * Draw Settings > APRS > Beacons, or the status with its row open.
+ *
+ * @param ui_state: UI state.
+ */
+void _ui_drawAprsBeacon(ui_state_t *ui_state);
+
+/**
+ * Open the row selected of Settings > APRS > Beacons for a change.
+ *
+ * @param ui_state: UI state.
+ */
+void _ui_aprsBeaconOpen(ui_state_t *ui_state);
+
+/**
+ * Handle a key while a row of Settings > APRS > Beacons is open.
+ *
+ * @param ui_state: UI state.
+ * @param msg: the key.
+ */
+void _ui_aprsBeaconKey(ui_state_t *ui_state, const kbd_msg_t msg);
+#endif
 
 /**
  * Record an APRS station heard, ui_aprs.c: the list of the APRS screen

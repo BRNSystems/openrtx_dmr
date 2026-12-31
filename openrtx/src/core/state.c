@@ -121,6 +121,26 @@ static void checkSstvSettings(settings_t *s)
         settings_setSstvTxMode(s, settings_sstvTxMode(&default_settings));
 }
 
+/*
+ * Replace the settings of the APRS beacons out of range, as erased fields, by
+ * their defaults, which transmit nothing.
+ */
+static void checkAprsSettings(settings_t *s)
+{
+    if (s->aprsSmart >= APRS_SMART_NUM) {
+        s->aprsSmart = default_settings.aprsSmart;
+        s->aprsFrequency = default_settings.aprsFrequency;
+        s->aprsSsid = default_settings.aprsSsid;
+        s->aprsPower = default_settings.aprsPower;
+        memcpy(s->aprsSymbol, default_settings.aprsSymbol,
+               sizeof(s->aprsSymbol));
+        memcpy(s->aprsComment, default_settings.aprsComment,
+               sizeof(s->aprsComment));
+    }
+    s->aprsSymbol[sizeof(s->aprsSymbol) - 1] = '\0';
+    s->aprsComment[sizeof(s->aprsComment) - 1] = '\0';
+}
+
 void state_init()
 {
     pthread_mutex_init(&state_mutex, NULL);
@@ -163,6 +183,7 @@ void state_init()
 
     checkTuningSettings(&state.settings);
     checkSstvSettings(&state.settings);
+    checkAprsSettings(&state.settings);
 
 #ifdef CONFIG_RSSI_CAL
     // A block saved before the dBm squelch existed
