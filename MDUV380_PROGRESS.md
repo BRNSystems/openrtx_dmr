@@ -20,6 +20,14 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   - Ready, not merged: `leftovers` (df949ce0, check OK, no conflicts).
     Running or paused: `bug-hunt-5` (schedule pairs, PTT while the gateway is
     away, endless reply head), pager `digimodes` (a236ebe or later, not flashed).
+  - All agents have stopped. `bug-hunt-5` (e8631384, base 5b5c646f): full check
+    NOT run, no ARM build, M17 tests not run: check before merging. Open there:
+    fuzz netAir_rx and hostlink_fs; packets queued in M17 while the gateway is
+    away may go out on its channel (suspected).
+  - Pager image to flash: pager-digimodes-b9f49aa.bin (follows drift in M17,
+    DMR frequency correction, RTTY by CRC, DMR data, MDC, 5-tone), PC tests
+    only. Measure with DIGI HEX ON: web page with DIGI SET TRACK 1 and 0, DMR,
+    RTTY. Not started: SSTV send, UI and app lines.
   - Tested on the radio: file writes 12 times faster (100 KB in 1.7 s),
     schedules with TX blocked, PACE, net control, address list, web pages, chat
     and command line at the cable, EV1527 from the SDR (11 times read).
