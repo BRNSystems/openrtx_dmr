@@ -48,6 +48,7 @@ extern "C" {
 #define HOSTLINK_NVM_WRITE_MAX 256 ///< Bytes of HOSTLINK_CMD_NVM_WRITE.
 #define HOSTLINK_FS_READ_MAX 512   ///< Bytes of HOSTLINK_CMD_FS_READ.
 #define HOSTLINK_FS_WRITE_MAX 256  ///< Bytes of HOSTLINK_CMD_FS_WRITE.
+#define HOSTLINK_FS_IDLE_MS 500    ///< A file being written stays open.
 #define HOSTLINK_FS_FORMAT_WORD "FORMAT" ///< Confirms HOSTLINK_CMD_FS_FORMAT.
 #define HOSTLINK_CPS_READ_MAX 512        ///< Bytes of HOSTLINK_CMD_CPS_READ.
 #define HOSTLINK_CPS_ZONE_MAX 64         ///< Channels of a zone in CPS_READ.
@@ -265,7 +266,11 @@ enum hostlinkCmd {
     HOSTLINK_CMD_FS_READ = 0x53,
     /// Offset (4), path length (1), path, bytes (up to
     /// HOSTLINK_FS_WRITE_MAX). Offset 0 creates or truncates the file; any
-    /// other offset must be the file's size, else -EINVAL.
+    /// other offset must be the file's size, else -EINVAL. The first chunk
+    /// is stored when answered. The next ones of HOSTLINK_FS_WRITE_MAX bytes
+    /// are stored with a shorter one, which may be empty, with any other
+    /// command, or after HOSTLINK_FS_IDLE_MS without a chunk; an error then
+    /// is the answer to the next command on files.
     HOSTLINK_CMD_FS_WRITE = 0x54,
     /// Path: remove a file or an empty directory.
     HOSTLINK_CMD_FS_REMOVE = 0x55,

@@ -2535,7 +2535,10 @@ mtp_test = executable('mtp_test',
 
 hostlink_fs_test = executable('hostlink_fs_test',
                               sources : unit_test_src + ['tests/unit/hostlink_fs.cpp'],
-                              kwargs  : unit_test_opts)
+                              kwargs  : unit_test_opts + {
+                                'link_args' : unit_test_opts['link_args'] + [
+                                  '-Wl,--wrap=nvm_read', '-Wl,--wrap=nvm_write',
+                                  '-Wl,--wrap=nvm_erase']})
 
 hostlink_frame_test = executable('hostlink_frame_test',
                                  sources : unit_test_src + ['tests/unit/hostlink_frame.cpp'],

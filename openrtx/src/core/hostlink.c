@@ -1941,6 +1941,12 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
 {
     *respLen = 0;
 
+#ifdef CONFIG_FLASH_FS
+    // Whatever the command does, it finds the file sent before complete
+    if (cmd != HOSTLINK_CMD_FS_WRITE)
+        hostlink_fsRelease();
+#endif
+
     switch (cmd) {
         case HOSTLINK_CMD_PING:
             return cmdPing(resp, respLen);
@@ -2578,6 +2584,9 @@ static void *hostlinkThread(void *arg)
 #endif
 
         freeOldQueues();
+#ifdef CONFIG_FLASH_FS
+        hostlink_fsPoll(getTick());
+#endif
 
         if (bootloaderRequested)
             enterBootloader();
@@ -2631,6 +2640,9 @@ static void *hostlinkThread(void *arg)
             sleepFor(0, ((n > 0) || more) ? POLL_BUSY_MS : POLL_IDLE_MS);
     }
 
+#ifdef CONFIG_FLASH_FS
+    hostlink_fsRelease();
+#endif
     memprof_finishThread();
     return NULL;
 }

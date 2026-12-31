@@ -10,8 +10,11 @@
 #include "core/eventlog.h"
 #include "core/log.h"
 #include "core/utils.h"
+#include "interfaces/delays.h"
 #include "rtx/rtx.h"
 #include <errno.h>
+#include <stdbool.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define INFO_BYTES 12     ///< Block size, block count, blocks used.
@@ -21,6 +24,20 @@
 #define READ_ARG_BYTES 6  ///< Offset (4), length (2).
 #define WRITE_ARG_BYTES 5 ///< Offset (4), path length (1).
 #define LIST_RESP_MAX HOSTLINK_FS_READ_MAX
+
+/**
+ * The file being written, open between two chunks: opening it for each one
+ * makes littlefs copy its last block and write its directory every time.
+ */
+struct upload {
+    struct fsFile *file;
+    long long lastChunk; ///< When the last chunk came, getTick().
+    uint32_t size;       ///< Where the next one goes.
+    char path[];
+};
+
+static struct upload *upload; ///< NULL: none.
+static int lateError;         ///< Of a file closed after its last answer.
 
 /*
  * Copy a path out of the payload, NUL terminated: absolute, with no NUL in
@@ -164,8 +181,82 @@ static int cmdRead(const uint8_t *arg, const size_t len, uint8_t *resp,
 }
 
 /*
+ * Close the file being written: only now are its new bytes part of it.
+ */
+static int closeUpload(void)
+{
+    if (upload == NULL)
+        return 0;
+
+    int ret = fs_close(upload->file);
+    free(upload);
+    upload = NULL;
+
+    return ret;
+}
+
+void hostlink_fsRelease(void)
+{
+    int ret = closeUpload();
+    if (ret < 0) {
+        lateError = ret;
+        log_write(LOG_LEVEL_WARN, "fs", "file from the PC not stored: %d", ret);
+    }
+}
+
+void hostlink_fsPoll(const long long now)
+{
+    if ((upload != NULL) && ((now - upload->lastChunk) >= HOSTLINK_FS_IDLE_MS))
+        hostlink_fsRelease();
+}
+
+static int takeLateError(void)
+{
+    int ret = lateError;
+    lateError = 0;
+    return ret;
+}
+
+/*
+ * Keep an open file for the next chunk, or close it.
+ */
+static int keepOpen(struct fsFile *file, const char *path, const uint32_t size)
+{
+    const size_t pathBytes = strlen(path) + 1;
+
+    upload = malloc(sizeof(*upload) + pathBytes);
+    if (upload == NULL)
+        return fs_close(file);
+
+    upload->file = file;
+    upload->lastChunk = getTick();
+    upload->size = size;
+    memcpy(upload->path, path, pathBytes);
+
+    return 0;
+}
+
+/*
+ * Write the next chunk to the open file. One shorter than it could be is the
+ * last.
+ */
+static int writeNext(const uint8_t *data, const size_t len)
+{
+    int ret = fs_write(upload->file, data, len);
+    if ((ret < 0) || (len < HOSTLINK_FS_WRITE_MAX)) {
+        int closed = closeUpload();
+        return (ret < 0) ? ret : closed;
+    }
+
+    upload->size += len;
+    upload->lastChunk = getTick();
+    return 0;
+}
+
+/*
  * Offset 0 starts the file anew; any other offset appends, and must be where
- * the file ends, so that a lost or repeated chunk is noticed.
+ * the file ends, so that a lost or repeated chunk is noticed. The first chunk
+ * is stored at once: that gives the room of the old file back.
  */
 static int cmdWrite(const uint8_t *arg, const size_t len)
 {
@@ -190,7 +281,18 @@ static int cmdWrite(const uint8_t *arg, const size_t len)
     if (rtx_isTransmitting())
         return -EBUSY;
 
-    uint32_t offset = getLe32(arg);
+    const uint32_t offset = getLe32(arg);
+    const uint8_t *data = arg + WRITE_ARG_BYTES + pathLen;
+    if ((upload != NULL) && (offset != 0) && (offset == upload->size)
+        && (strcmp(path, upload->path) == 0))
+        return writeNext(data, dataLen);
+
+    // Another file, another place in it, or a new start
+    hostlink_fsRelease();
+    ret = takeLateError();
+    if ((ret < 0) && (offset != 0))
+        return ret;
+
     uint8_t flags = FS_O_WRITE;
     if (offset == 0)
         flags |= FS_O_CREATE | FS_O_TRUNC;
@@ -205,10 +307,11 @@ static int cmdWrite(const uint8_t *arg, const size_t len)
     if ((ret >= 0) && ((uint32_t)ret != offset))
         ret = -EINVAL;
 
-    if (ret >= 0) {
-        const uint8_t *data = arg + WRITE_ARG_BYTES + pathLen;
+    if (ret >= 0)
         ret = fs_write(file, data, dataLen);
-    }
+
+    if ((ret >= 0) && (offset != 0) && (dataLen == HOSTLINK_FS_WRITE_MAX))
+        return keepOpen(file, path, offset + dataLen);
 
     int closed = fs_close(file);
     if (ret < 0)
@@ -302,6 +405,13 @@ int hostlink_fsCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
                        uint8_t *resp, size_t *respLen)
 {
     *respLen = 0;
+
+    if (cmd != HOSTLINK_CMD_FS_WRITE) {
+        hostlink_fsRelease();
+        const int ret = takeLateError();
+        if ((ret < 0) && (cmd != HOSTLINK_CMD_FS_FORMAT))
+            return ret;
+    }
 
     switch (cmd) {
         case HOSTLINK_CMD_FS_INFO:
