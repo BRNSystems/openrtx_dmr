@@ -64,8 +64,8 @@ void log_terminate(void)
 static size_t prefix(char *line, const enum logLevel level, const char *module)
 {
     long long now = getTick();
-    int n = snprintf(line, LOG_LINE_MAX, "%6lld.%03lld %c %s: ", now / 1000,
-                     now % 1000, levelLetter[level], module);
+    int n = sniprintf(line, LOG_LINE_MAX, "%6lld.%03lld %c %s: ", now / 1000,
+                      now % 1000, levelLetter[level], module);
 
     return (n < 0) ? 0 : (size_t)n;
 }
@@ -116,7 +116,7 @@ void log_write(const enum logLevel level, const char *module, const char *fmt,
     size_t len = prefix(line, level, module);
     if (len < (LOG_LINE_MAX - 1)) {
         va_start(ap, fmt);
-        int n = vsnprintf(line + len, LOG_LINE_MAX - len, fmt, ap);
+        int n = vsniprintf(line + len, LOG_LINE_MAX - len, fmt, ap);
         va_end(ap);
         if (n > 0)
             len += (size_t)n;
@@ -149,8 +149,8 @@ static int writeDropLine(struct fsFile *file, const uint32_t drops)
     char line[LOG_LINE_MAX];
 
     size_t len = prefix(line, LOG_LEVEL_WARN, "log");
-    int n = snprintf(line + len, LOG_LINE_MAX - len, "%lu lines dropped",
-                     (unsigned long)drops);
+    int n = sniprintf(line + len, LOG_LINE_MAX - len, "%lu lines dropped",
+                      (unsigned long)drops);
     if (n > 0)
         len += (size_t)n;
 

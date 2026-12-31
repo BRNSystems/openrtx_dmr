@@ -124,6 +124,8 @@ static int set(const uint8_t *arg, const size_t len)
     const uint16_t id = findSetting(text);
     if (id >= SETTING_COUNT)
         return -ENOENT;
+    if (rtx_isTransmitting())
+        return -EBUSY;
 
     pthread_mutex_lock(&state_mutex);
     const int ret = settings_setText(&state.settings, id, value);

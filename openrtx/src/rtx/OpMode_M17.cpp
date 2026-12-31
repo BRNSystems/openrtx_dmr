@@ -669,10 +669,14 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
                     demodulator.holdTiming();
                 #endif
 
-                // Open audio path only for a voice stream to us, on our CAN
+                // Open audio path only for a voice stream to us, on our CAN,
+                // and only on a frame whose payload was decoded: a rejected
+                // one repeats the previous, and before the first accepted
+                // frame there is none to repeat.
                 uint8_t pthSts = audioPath_getStatus(rxAudioPath);
                 if((pthSts == PATH_CLOSED) && (canMatch == true) && (callMatch == true)
-                   && (packetMode == false))
+                   && (packetMode == false) && (type == FrameType::STREAM)
+                   && decoder.streamFrameValid())
                 {
                     rxAudioPath = audioPath_request(SOURCE_MCU, SINK_SPK, PRIO_RX);
                     pthSts = audioPath_getStatus(rxAudioPath);
@@ -1716,16 +1720,16 @@ void OpMode_M17::meshOpDeliver(void *context, const struct mesh_frame *frame)
     if(frame->flags & MESH_FLAG_ACK)
     {
         const unsigned acked = (frame->text[0] << 8) | frame->text[1];
-        snprintf(text, size, "ACK of #%u (%uh)", acked, frame->hops);
+        sniprintf(text, size, "ACK of #%u (%uh)", acked, frame->hops);
     }
     else
     {
         // Hops made: "(2h)" after the text, nothing for a direct message
-        snprintf(text, size, "%.*s", frame->length, (const char *) frame->text);
+        sniprintf(text, size, "%.*s", frame->length, (const char *) frame->text);
         if(frame->hops > 0)
         {
             const size_t used = strlen(text);
-            snprintf(text + used, size - used, " (%uh)", frame->hops);
+            sniprintf(text + used, size - used, " (%uh)", frame->hops);
         }
     }
 

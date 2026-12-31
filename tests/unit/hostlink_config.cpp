@@ -13,14 +13,21 @@
 #include "core/hostlink_config.h"
 #include "core/state.h"
 
+static bool transmitting;
+
+extern "C" bool __wrap_rtx_isTransmitting()
+{
+    return transmitting;
+}
+
 static int set(const std::string &text)
 {
     const std::string arg = "\x04" + text;
     uint8_t resp[8];
     size_t respLen;
 
-    return hostlink_configCommand((const uint8_t *)arg.data(), arg.size(),
-                                  resp, &respLen);
+    return hostlink_configCommand((const uint8_t *)arg.data(), arg.size(), resp,
+                                  &respLen);
 }
 
 static std::string line(const char *name, const char *value)
@@ -55,4 +62,19 @@ TEST_CASE("A wrong setting changes nothing", "[hostlink][config]")
     REQUIRE(set(line("brightness", std::string(300, '1').c_str())) == -EINVAL);
     REQUIRE(memcmp(&state.settings, &default_settings, sizeof(settings_t))
             == 0);
+}
+
+TEST_CASE("Nothing is set while transmitting", "[hostlink][config]")
+{
+    state.settings = default_settings;
+
+    transmitting = true;
+    const int refused = set(line("brightness", "35"));
+    const int unknown = set(line("no_such", "1"));
+    transmitting = false;
+    REQUIRE(refused == -EBUSY);
+    REQUIRE(unknown == -ENOENT);
+    REQUIRE(state.settings.brightness == default_settings.brightness);
+    REQUIRE(set(line("brightness", "35")) == 0);
+    REQUIRE(state.settings.brightness == 35);
 }

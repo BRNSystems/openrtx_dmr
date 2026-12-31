@@ -88,7 +88,7 @@ void trace_event(const char *fmt, ...)
     entry->time = (uint32_t)getTick();
     entry->boot = ring.boot;
     va_start(args, fmt);
-    vsnprintf(entry->text, sizeof(entry->text), fmt, args);
+    vsniprintf(entry->text, sizeof(entry->text), fmt, args);
     va_end(args);
 }
 
@@ -127,13 +127,13 @@ uint8_t trace_lastStep(const enum traceThread thread)
  */
 static size_t printAlive(char *line)
 {
-    size_t n = (size_t)snprintf(line, LINE_MAX, "threads last ran:");
+    size_t n = (size_t)sniprintf(line, LINE_MAX, "threads last ran:");
 
     for (size_t i = 0; i < TRACE_THREADS; i++) {
-        n += (size_t)snprintf(line + n, LINE_MAX - n, " %s %lu.%01lu",
-                              threadNames[i],
-                              (unsigned long)(previousAlive[i] / 1000),
-                              (unsigned long)((previousAlive[i] % 1000) / 100));
+        n += (size_t)sniprintf(
+            line + n, LINE_MAX - n, " %s %lu.%01lu", threadNames[i],
+            (unsigned long)(previousAlive[i] / 1000),
+            (unsigned long)((previousAlive[i] % 1000) / 100));
         if (n >= (LINE_MAX - 2))
             break;
     }
@@ -148,17 +148,17 @@ static size_t printBeat(char *line, const char *what,
                         const struct traceBeat *beat)
 {
     if (!beat->valid)
-        return (size_t)snprintf(line, LINE_MAX, "%s: none\n", what);
+        return (size_t)sniprintf(line, LINE_MAX, "%s: none\n", what);
 
-    return (size_t)snprintf(line, LINE_MAX,
-                            "%s: b%u %lu.%03lu s %u mV heap %lu\n", what,
-                            beat->boot, (unsigned long)(beat->time / 1000),
-                            (unsigned long)(beat->time % 1000), beat->vbat,
-                            (unsigned long)beat->heapFree);
+    return (size_t)sniprintf(line, LINE_MAX,
+                             "%s: b%u %lu.%03lu s %u mV heap %lu\n", what,
+                             beat->boot, (unsigned long)(beat->time / 1000),
+                             (unsigned long)(beat->time % 1000), beat->vbat,
+                             (unsigned long)beat->heapFree);
 }
 
 /*
- * Append line to buf if it fits whole. n is what snprintf() returned, more
+ * Append line to buf if it fits whole. n is what sniprintf() returned, more
  * than the line holds when it was cut: the length is taken from the line.
  */
 static bool append(char *buf, const size_t len, size_t *used, const char *line,
@@ -208,9 +208,9 @@ size_t trace_report(char *buf, const size_t len, const size_t first,
         // An event cut by a reset may lack its null byte
         memcpy(text, entry->text, sizeof(text));
         text[sizeof(text) - 1] = '\0';
-        n = (size_t)snprintf(line, LINE_MAX, "b%u %5lu.%03lu %s\n", entry->boot,
-                             (unsigned long)(entry->time / 1000),
-                             (unsigned long)(entry->time % 1000), text);
+        n = (size_t)sniprintf(line, LINE_MAX, "b%u %5lu.%03lu %s\n",
+                              entry->boot, (unsigned long)(entry->time / 1000),
+                              (unsigned long)(entry->time % 1000), text);
         if (!append(buf, len, &used, line, n))
             break;
         (*count)++;

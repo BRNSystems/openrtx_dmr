@@ -2507,6 +2507,28 @@ class ConfigSet(unittest.TestCase):
         with self.assertRaisesRegex(rtxctl.LinkError, "a=1"):
             rtxctl.config_set_direct(link, "a", "1")
 
+    def test_waits_while_the_radio_transmits(self):
+        class Link:
+            busy = 2
+
+            def command(self, cmd, payload, timeout=0.5):
+                if self.busy:
+                    self.busy -= 1
+                    raise rtxctl.LinkError("busy", -rtxctl.EBUSY)
+                return struct.pack("<HHH", 3, 0, 0)
+
+        link = Link()
+        with unittest.mock.patch.object(rtxctl, "CONFIG_TX_POLL_S", 0), \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(rtxctl.config_reload(link), (3, 0, 0))
+        self.assertEqual(err.getvalue().count("waiting"), 1)
+        link.busy = 1000000
+        with unittest.mock.patch.object(rtxctl, "CONFIG_TX_POLL_S", 0), \
+                unittest.mock.patch.object(rtxctl, "CONFIG_TX_WAIT_S", 0.01), \
+                contextlib.redirect_stderr(io.StringIO()), \
+                self.assertRaisesRegex(rtxctl.LinkError, "still transmits"):
+            rtxctl.config_reload(link)
+
     def test_adds_a_new_key_to_its_section(self):
         out = rtxctl.config_set_line(self.TEXT, "pocsag.new_key", "1")
         self.assertIn("new_key = 1", out)

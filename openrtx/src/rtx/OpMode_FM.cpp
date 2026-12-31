@@ -484,7 +484,9 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
                 rtx_ledOn(GREEN);  // Red + green LEDs ("orange"): tone squelch open
                 rtx_ledOn(RED);
             }
-            else if(rfSqlOpen)
+            // With a tone squelch only what it lets through, or a tone search
+            else if(rfSqlOpen
+                    && ((status->rxToneEn == 0) || status->rxActivity))
             {
                 rtx_ledOn(GREEN);  // Green LED only: RF squelch open
                 rtx_ledOff(RED);

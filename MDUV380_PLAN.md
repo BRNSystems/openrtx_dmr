@@ -247,10 +247,13 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
           contact with its own timeslot, actions on a caller in Last heard
     - [ ] C aprs-beacons: own symbol, comment, course and speed, smart
           beaconing and decay, beacon on its own frequency from any mode
-    - [ ] D upstream fixes since our base (118 commits): flash bus access first
-          (cc035136), M17 LSF from one superframe (5f58537b), M17 audio only on
-          a decoded frame (08c30daa), M17 state when TX cannot start (af680628),
-          tone squelch LED (9800dfa1), M17 start detection (PR 536)
+    - [x] D upstream fixes since our base (118 commits, branch upstream-fixes):
+          display transfer race, flash bus access, MDx VHF calibration
+          frequencies (check VHF power and modulation), M17 link data and
+          audio only from whole frames, M17 start (PR 536), tone squelch LED,
+          GDx, CS7000 and Linux fixes. Not taken: the low pass before the
+          microphone's decimation (95f7c420), soft Golay for the LICH
+          (fd7e05c6), the default VFO when out of band (afb280f2)
     - [ ] E comfort: battery time left and history, day/night theme, GPS
           satellite page, safe power-on, power-off when idle, fox hunt history,
           boot picture, QR code of position or callsign, audio spectrum

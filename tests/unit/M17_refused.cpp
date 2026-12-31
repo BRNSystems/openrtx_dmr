@@ -9,6 +9,7 @@
 #include <cstring>
 
 #include "core/state.h"
+#include "emulator.h"
 #include "rtx/OpMode_M17.hpp"
 #include "rtx/rtx.h"
 
@@ -60,6 +61,49 @@ TEST_CASE("M17 receives again after a text refused with TX disabled",
     status.smsTxRequest = SMS_TX_REQUEST_M17;
     REQUIRE(receives(mode, status));
     REQUIRE(status.smsTxGeneration == 1);
+    mode.disable();
+}
+
+TEST_CASE("M17 receives again after a PTT that starts no transmission",
+          "[m17][rtx]")
+{
+    rtxStatus_t status;
+    std::memset(&status, 0, sizeof(status));
+    status.opMode = OPMODE_M17;
+    std::strcpy(status.source_address, "OM1ABC");
+
+    OpMode_M17 mode;
+    emulator_state.PTTstatus = false;
+    mode.enable();
+    REQUIRE(receives(mode, status));
+
+    SECTION("pressed in a menu, which does not stop receiving")
+    {
+        status.uiTxDisable = 1;
+        emulator_state.PTTstatus = true;
+        for (int i = 0; i < STEPS; i++) {
+            mode.update(&status, false);
+            REQUIRE(status.opStatus == RX);
+        }
+    }
+    SECTION("disabled before TX starts")
+    {
+        emulator_state.PTTstatus = true;
+        mode.update(&status, false);
+        REQUIRE(status.opStatus == OFF);
+        status.uiTxDisable = 1;
+        REQUIRE(receives(mode, status));
+    }
+    SECTION("released before TX starts")
+    {
+        emulator_state.PTTstatus = true;
+        mode.update(&status, false);
+        REQUIRE(status.opStatus == OFF);
+        emulator_state.PTTstatus = false;
+        REQUIRE(receives(mode, status));
+    }
+
+    emulator_state.PTTstatus = false;
     mode.disable();
 }
 

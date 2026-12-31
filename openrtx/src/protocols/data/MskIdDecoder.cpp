@@ -35,7 +35,7 @@ bool MskIdDecoder::takeMdc1200()
     if ((packet.op != MDC1200_OP_PTT_ID) && (packet.op != MDC1200_OP_EMERGENCY))
         return false;
 
-    snprintf(lastId.data(), lastId.size(), "%04X", (unsigned)packet.unit);
+    sniprintf(lastId.data(), lastId.size(), "%04X", (unsigned)packet.unit);
     return true;
 }
 
@@ -48,8 +48,8 @@ bool MskIdDecoder::takeFleetsync()
     if ((fleetsync_decode(bits, &packet) == false) || (packet.unit == 0))
         return false;
 
-    snprintf(lastId.data(), lastId.size(), "%u-%u", (unsigned)packet.fleet,
-             (unsigned)packet.unit);
+    sniprintf(lastId.data(), lastId.size(), "%u-%u", (unsigned)packet.fleet,
+              (unsigned)packet.unit);
     return true;
 }
 

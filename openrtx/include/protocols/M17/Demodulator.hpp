@@ -187,7 +187,8 @@ private:
     void unlockedState();
 
     /**
-     * State handler function for DemodState::SYNCED
+     * State handler function for DemodState::SYNCED: lock on a candidate
+     * whose LSF score is high enough, or whose stream syncword matches.
      */
     void syncedState();
 
@@ -222,6 +223,16 @@ private:
     bool validSyncSigns(const frame_t &frame);
 
     /**
+     * Score the end of a preamble and an LSF syncword at a sampling point:
+     * the correlation of their 16 samples with the expected symbols, which
+     * does not depend on the signal level or offset.
+     *
+     * @param samplePoint: sampling point within the symbol period.
+     * @return the correlation coefficient, from -1 to 1.
+     */
+    float lsfScore(const uint32_t samplePoint);
+
+    /**
      * M17 baseband signal sampled at 24kHz, half of an M17 frame is processed
      * at each update of the demodulator.
      */
@@ -230,6 +241,7 @@ private:
     static constexpr size_t  FRAME_SAMPLES      = FRAME_SYMBOLS * SAMPLES_PER_SYMBOL;
     static constexpr size_t  SAMPLE_BUF_SIZE    = FRAME_SAMPLES / 2;
     static constexpr size_t  SYNCWORD_SAMPLES   = SAMPLES_PER_SYMBOL * SYNCWORD_SYMBOLS;
+    static constexpr float   LSF_SCORE          = 0.92f;  ///< Minimum lsfScore() of an LSF lock
     static constexpr size_t  UPSAMPLE_8K        = RX_SAMPLE_RATE / 8000;
     static constexpr int8_t  BERT_SIGN          = 2;  ///< syncSign of a BERT sync word.
 
@@ -302,7 +314,10 @@ private:
     bool                           bert;            ///< Lock on BERT frames too.
 
     Correlator   < SYNCWORD_SYMBOLS, SAMPLES_PER_SYMBOL > correlator;
-    Synchronizer < SYNCWORD_SYMBOLS, SAMPLES_PER_SYMBOL > lsfSync   {{ +3, +3, +3, +3, -3, -3, +3, -3 }};
+    Correlator   < SYNCWORD_SYMBOLS, SAMPLES_PER_SYMBOL > preamble;  ///< The 8 symbols before correlator's
+
+    // LSF syncword minus its mean, times four: an offset does not move the peak
+    Synchronizer < SYNCWORD_SYMBOLS, SAMPLES_PER_SYMBOL > lsfSync   {{ +9, +9, +9, +9, -15, -15, +9, -15 }};
     #ifdef CONFIG_M17_BERT
     Synchronizer < SYNCWORD_SYMBOLS, SAMPLES_PER_SYMBOL > bertSync  {{ -3, +3, -3, -3, +3, +3, +3, +3 }};
     #endif

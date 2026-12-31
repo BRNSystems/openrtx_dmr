@@ -79,8 +79,8 @@ bool aprs_format_position(const int32_t latitude_microdegrees,
     format_coordinate(latitude_microdegrees, 2U, latitude, 'N', 'S');
     format_coordinate(longitude_microdegrees, 3U, longitude, 'E', 'W');
 
-    const int written = snprintf(output, capacity, "!%s%c%s%c%s", latitude,
-                                 symbol_table, longitude, symbol, comment);
+    const int written = sniprintf(output, capacity, "!%s%c%s%c%s", latitude,
+                                  symbol_table, longitude, symbol, comment);
     return (written >= 0) && ((size_t)written < capacity)
         && ((size_t)written <= APRS_POSITION_MAX_LENGTH);
 }
@@ -153,8 +153,8 @@ bool aprs_format_message(const char *addressee, const char *text, char *output,
     }
     normalizedAddressee[addresseeLength] = '\0';
 
-    const int written = snprintf(output, capacity, ":%-9.9s:%s",
-                                 normalizedAddressee, text);
+    const int written = sniprintf(output, capacity, ":%-9.9s:%s",
+                                  normalizedAddressee, text);
     return (written >= 0) && ((size_t)written < capacity)
         && ((size_t)written <= 11U + APRS_MESSAGE_MAX_LENGTH)
         && (addresseeLength <= 9U);
@@ -169,7 +169,7 @@ bool aprs_add_message_number(char *information, const size_t capacity,
         || ((length + APRS_MESSAGE_NUMBER_SIZE) >= capacity))
         return false;
 
-    snprintf(information + length, capacity - length, "{%03u", number);
+    sniprintf(information + length, capacity - length, "{%03u", number);
     return true;
 }
 
@@ -778,7 +778,7 @@ static void append(char *output, const size_t capacity, const char *text)
 {
     const size_t used = strlen(output);
 
-    snprintf(output + used, capacity - used, "%s", text);
+    sniprintf(output + used, capacity - used, "%s", text);
 }
 
 void aprs_format_telemetry(const struct aprs_telemetry *telemetry, char *output,
@@ -795,14 +795,14 @@ void aprs_format_telemetry(const struct aprs_telemetry *telemetry, char *output,
         if (i > 0U)
             append(output, capacity, ",");
         if ((telemetry->channels & (1U << i)) != 0U)
-            snprintf(number, sizeof(number), "%u", telemetry->value[i]);
+            sniprintf(number, sizeof(number), "%u", telemetry->value[i]);
         else
             strcpy(number, "-");
         append(output, capacity, number);
     }
 
     if (telemetry->has_bits) {
-        snprintf(number, sizeof(number), " B%02X", telemetry->bits);
+        sniprintf(number, sizeof(number), " B%02X", telemetry->bits);
         append(output, capacity, number);
     }
 }

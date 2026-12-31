@@ -195,6 +195,8 @@ CONFIG_IMPORT = 0x02
 CODEPLUG_TIMEOUT_S = 300  # A large codeplug, read or written whole
 CONFIG_SAVE = 0x03
 CONFIG_SAVE_TIMEOUT_S = 5
+CONFIG_TX_WAIT_S = 60.0  # For the end of a transmission
+CONFIG_TX_POLL_S = 0.5
 CONFIG_SET = 0x04
 CONFIG_CSV_FILES = {"contacts": 0x01, "channels": 0x02, "zones": 0x04}
 CONFIG_SETTINGS_PATH = "/config/settings.ini"
@@ -3928,11 +3930,32 @@ def fs_mounted(link) -> bool:
     return True
 
 
+def config_command(link, payload: bytes, **options) -> bytes:
+    """A command that changes the settings or the codeplug: refused while
+    the radio transmits, so wait for the end and ask again."""
+    deadline = time.monotonic() + CONFIG_TX_WAIT_S
+    told = False
+    while True:
+        try:
+            return link.command(CMD_CONFIG, payload, **options)
+        except LinkError as err:
+            if err.status != -EBUSY:
+                raise
+            if time.monotonic() > deadline:
+                raise LinkError("the radio still transmits, nothing was "
+                                "changed: try again", -EBUSY) from err
+        if not told:
+            print("the radio transmits: waiting for the end",
+                  file=sys.stderr)
+            told = True
+        time.sleep(CONFIG_TX_POLL_S)
+
+
 def config_reload(link) -> tuple[int, int, int]:
     """Have the radio read settings.ini again: (applied, skipped, first
     skipped line)."""
-    return struct.unpack("<HHH", link.command(
-        CMD_CONFIG, bytes([CONFIG_RELOAD]), timeout=FS_TIMEOUT_S))
+    return struct.unpack("<HHH", config_command(
+        link, bytes([CONFIG_RELOAD]), timeout=FS_TIMEOUT_S))
 
 
 USB_RETURN_S = 10.0  # Until the radio is back on USB
@@ -3999,8 +4022,8 @@ def config_set_direct(link, name: str, value: str) -> bool:
     """Set one setting at once, without the file. False when only the file
     can do it: another key, or an older firmware."""
     try:
-        link.command(CMD_CONFIG, bytes([CONFIG_SET]) + name.encode() + b"\0"
-                     + unquote(value).encode())
+        config_command(link, bytes([CONFIG_SET]) + name.encode() + b"\0"
+                       + unquote(value).encode())
     except LinkError as err:
         if err.status in (-ENOENT, -ENOTSUP):
             return False
@@ -4152,8 +4175,8 @@ def cmd_config(link: Link, args) -> None:
             if name not in CONFIG_CSV_FILES:
                 sys.exit(f"unknown file {name}: channels, contacts or zones")
             mask |= CONFIG_CSV_FILES[name]
-        print_reload(struct.unpack("<HHH", link.command(
-            CMD_CONFIG, bytes([CONFIG_IMPORT, mask]),
+        print_reload(struct.unpack("<HHH", config_command(
+            link, bytes([CONFIG_IMPORT, mask]),
             timeout=CODEPLUG_TIMEOUT_S, once=True)),
             "imported", "rows")
     elif args.op == "get":

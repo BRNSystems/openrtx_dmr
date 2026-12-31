@@ -102,6 +102,18 @@ import { readFileSync } from 'node:fs';
 import { parseIni, setLine } from '../js/settingsini.js';
 const ini = readFileSync(new URL('./settings.ini', import.meta.url), 'utf8');
 
+await test('a settings reload waits for the end of a transmission', async () => {
+  let busy = 2;
+  const command = async () => {
+    if (busy-- > 0) throw Object.assign(new Error('busy'), { status: -16 });
+    return 'done';
+  };
+  const run = (wait) => Link.prototype.configCommand.call({ command }, null, 1, wait, 1);
+  assert.equal(await run(1000), 'done');
+  busy = 1e9;
+  await assert.rejects(run(5), /still transmits/);
+});
+
 await test('settings.ini parse', () => {
   const s = parseIni(ini);
   assert.deepEqual(s.map((x) => x.name), ['ui', 'fm', 'vfo_a']);

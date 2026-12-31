@@ -645,6 +645,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/config_file.c',
              'openrtx/src/core/text_file.c',
              'openrtx/src/core/config_sync.c',
+             'openrtx/src/core/usb_sync.c',
              'openrtx/src/core/csv.c',
              'openrtx/src/core/ook_presets.c',
              'openrtx/src/core/waypoints.c',
@@ -896,6 +897,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/config_file.c',
                'openrtx/src/core/text_file.c',
                'openrtx/src/core/config_sync.c',
+               'openrtx/src/core/usb_sync.c',
                'openrtx/src/core/csv.c',
                'openrtx/src/core/ook_presets.c',
                'openrtx/src/core/waypoints.c',
@@ -2150,6 +2152,10 @@ hostlink_nvm_test = executable('hostlink_nvm_test',
                                sources : unit_test_src + ['tests/unit/hostlink_nvm.cpp'],
                                kwargs  : unit_test_opts)
 
+m17_decoder_test = executable('m17_decoder_test',
+                              sources : unit_test_src + ['tests/unit/M17_decoder.cpp'],
+                              kwargs  : unit_test_opts)
+
 w25qx_security_test = executable('w25qx_security_test',
                                  sources : unit_test_src + ['tests/unit/w25qx_security.cpp',
                                                             'platform/drivers/NVM/W25Qx.c'],
@@ -2401,9 +2407,13 @@ cps_fs_test = executable('cps_fs_test',
                          sources : unit_test_src + ['tests/unit/cps_fs.cpp'],
                          kwargs  : unit_test_opts)
 
+usb_sync_test = executable('usb_sync_test',
+                           sources : unit_test_src + ['tests/unit/usb_sync.cpp'],
+                           kwargs  : unit_test_opts + {'link_args' : linux_l_args + ['-Wl,--wrap=rtx_isTransmitting']})
+
 hostlink_config_test = executable('hostlink_config_test',
                                   sources : unit_test_src + ['tests/unit/hostlink_config.cpp'],
-                                  kwargs  : unit_test_opts)
+                                  kwargs  : unit_test_opts + {'link_args' : linux_l_args + ['-Wl,--wrap=rtx_isTransmitting']})
 
 hostlink_cps_test = executable('hostlink_cps_test',
                                sources : unit_test_src + ['tests/unit/hostlink_cps.cpp'],
@@ -3055,6 +3065,7 @@ test('DMR Signal Test',      dmr_signal_test)
 test('Host Link Frame Test', hostlink_frame_test)
 test('Host Link NVM Test', hostlink_nvm_test)
 test('W25Qx Security Register Test', w25qx_security_test)
+test('M17 Decoder Test', m17_decoder_test)
 test('HR_C6000 Symbol Slots Test', c6000_slots_test)
 test('HR_C6000 FM Copy Halves Test', c6000_halves_test)
 test('Recorder 8 kHz Speaker Test', recorder_speaker_test)
@@ -3125,6 +3136,7 @@ test('Host Link FS Test', hostlink_fs_test)
 test('Codeplug File Test', cps_fs_test)
 test('Host Link Codeplug Test', hostlink_cps_test)
 test('Host link settings Test', hostlink_config_test)
+test('USB Files Sync Test', usb_sync_test)
 test('MTP Test', mtp_test)
 test('NCM Test', ncm_test)
 test('Network Card Test', netcard_test)

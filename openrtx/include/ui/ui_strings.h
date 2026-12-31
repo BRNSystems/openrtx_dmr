@@ -210,6 +210,9 @@ typedef struct
     const char* sstvScottieS1;
     const char* sstvScottieS2;
     const char* sstvMartinM2;
+    const char* usbSyncWriting;
+    const char* usbSyncReading;
+    const char* usbSyncWaiting;
 }
 stringsTable_t;
 

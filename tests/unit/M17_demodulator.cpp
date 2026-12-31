@@ -18,6 +18,7 @@
 #include "protocols/M17/DevEstimator.hpp"
 #include "protocols/M17/DSP.hpp"
 #include "protocols/M17/FrameDecoder.hpp"
+#include "protocols/M17/FrameEncoder.hpp"
 #include "protocols/M17/Synchronizer.hpp"
 #include "core/fir.hpp"
 #include "FmCopy.hpp"
@@ -313,19 +314,16 @@ TEST_CASE("Demodulator stays locked through the packet frames of an SMS",
 }
 
 /**
- * Append a lone LSF syncword after symbols of another 4FSK mode, as noise
+ * Append a lone stream syncword after symbols of another 4FSK mode, as noise
  * sometimes forms one.
  *
  * @param symbols: symbols to append to.
  */
 static void appendFalseSync(std::vector<int8_t> &symbols)
 {
-    static constexpr std::array<int8_t, N> LSF_SYNC = { +3, +3, +3, +3,
-                                                        -3, -3, +3, -3 };
-
     std::vector<int8_t> other = M17Signal::otherSymbols(1, 0.5);
     symbols.insert(symbols.end(), other.begin(), other.end());
-    symbols.insert(symbols.end(), LSF_SYNC.begin(), LSF_SYNC.end());
+    symbols.insert(symbols.end(), STREAM_SYNC.begin(), STREAM_SYNC.end());
 }
 
 /**
@@ -396,6 +394,33 @@ TEST_CASE("Demodulator drops a false lock that fails verification",
     // lost when that frame ends
     REQUIRE(transitions.size() == 2);
     REQUIRE(transitions[1] - transitions[0] < 2 * FRAME_SAMPLES);
+}
+
+TEST_CASE("Demodulator does not lock on a lone LSF syncword",
+          "[m17][demodulator]")
+{
+    // An LSF syncword with no preamble before it, as noise sometimes forms
+    static constexpr std::array<int8_t, N> LSF_SYNC = { +3, +3, +3, +3,
+                                                        -3, -3, +3, -3 };
+
+    std::vector<int8_t> symbols = M17Signal::otherSymbols(1, 0.5);
+    symbols.insert(symbols.end(), LSF_SYNC.begin(), LSF_SYNC.end());
+    std::vector<int8_t> other = M17Signal::otherSymbols(2, 0.5);
+    symbols.insert(symbols.end(), other.begin(), other.end());
+
+    REQUIRE(lockTransitions(M17Signal::rrcBaseband(symbols)).empty());
+}
+
+TEST_CASE("Demodulator decodes an LSF with a syncword symbol misread",
+          "[m17][demodulator]")
+{
+    // The first syncword symbol at an inner level, as noise can leave it
+    std::vector<int8_t> symbols;
+    Transmission tx = appendTransmission(symbols, M17Signal::voiceFrames(10));
+    symbols[tx.lsfStart / SAMPLES_PER_SYM] = +1;
+    symbols.insert(symbols.end(), 400, 0);
+
+    REQUIRE(validLsfs(M17Signal::rrcBaseband(symbols)) == 1);
 }
 
 TEST_CASE("Demodulator decodes the LSF of a voice transmission starting "
@@ -723,5 +748,48 @@ TEST_CASE("Demodulator receives an 8 kHz baseband through sample8k",
     for (size_t f = 0; f < NUM_FRAMES; f++) {
         INFO("Frame " << f);
         REQUIRE(received[f]);
+    }
+}
+
+TEST_CASE("Demodulator locks on BERT frames at every symbol phase",
+          "[m17][demodulator][bert]")
+{
+    M17::FrameEncoder encoder;
+    M17::bert_t bits;
+    M17::frame_t frame;
+    bits.fill(0xA5);
+    encoder.encodeBertFrame(bits, frame);
+
+    // The preamble of a BERT transmission is the one of an LSF, inverted
+    std::vector<int8_t> symbols;
+    for (size_t i = 0; i < M17::FRAME_SYMBOLS; i++)
+        symbols.push_back((i & 1) ? +3 : -3);
+    for (size_t i = 0; i < 6; i++)
+        M17Signal::appendFrame(symbols, frame);
+    symbols.insert(symbols.end(), 100, 0);
+    const std::vector<int16_t> baseband = M17Signal::rrcBaseband(symbols);
+
+    for (size_t phase = 0; phase < SAMPLES_PER_SYM; phase++) {
+        CAPTURE(phase);
+        M17::Demodulator demod;
+        M17::FrameDecoder decoder;
+        demod.init();
+        demod.setBert(true);
+        decoder.reset();
+        decoder.enableBert(true);
+
+        for (size_t i = 0; i < 2000 + phase; i++)
+            demod.sample(0);
+
+        size_t good = 0;
+        for (const int16_t s : baseband) {
+            if (!demod.sample(s))
+                continue;
+            if ((decoder.decodeFrame(demod.getFrame()) == M17::FrameType::BERT)
+                && (decoder.getBertCorrected() == 0))
+                good++;
+        }
+        demod.terminate();
+        REQUIRE(good >= 5);
     }
 }

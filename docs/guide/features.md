@@ -260,6 +260,7 @@ More in [Files on the radio](files.md) and [Recorder](recorder.md).
 | File system | everything is a file on the 16 MB flash | Menu > Files | **On the radio** |
 | USB Files | the radio in the file manager (MTP) | Menu > USB Files | **On the radio**: Linux only |
 | Files over the serial port | copy, list, delete | `rtxctl ls`, `get`, `put` | **On the radio** |
+| File work beside USB Files | runs in the background, and after a transmission | by itself | Tests only |
 | Settings as text | `/config/settings.ini` | `rtxctl config` | **On the radio** |
 | Codeplug as tables | CSV for channels, contacts, zones | `rtxctl config import` | **On the radio** |
 | Codeplug editor | on the radio itself | F1 in the lists | **On the radio** |

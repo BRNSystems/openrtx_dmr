@@ -428,10 +428,25 @@ export class Link {
 
   // -- Configuration ------------------------------------------------------------
 
+  /** Refused while the radio transmits: asked again until it ended. */
+  async configCommand(payload, timeout, waitMs = 60000, pollMs = 500) {
+    const deadline = Date.now() + waitMs;
+    for (;;) {
+      try {
+        return await this.command(CMD.CONFIG, payload, timeout);
+      } catch (err) {
+        if (err.status !== -16) throw err;
+        if (Date.now() > deadline)
+          throw new LinkError('the radio still transmits: try again', -16);
+      }
+      await new Promise((resolve) => setTimeout(resolve, pollMs));
+    }
+  }
+
   /** settings.ini applied again: {applied, skipped, first}. */
   async configReload() {
     const [applied, skipped, first] = unpack('HHH',
-      await this.command(CMD.CONFIG, Uint8Array.of(0), 3000));
+      await this.configCommand(Uint8Array.of(0), 3000));
     return { applied, skipped, first };
   }
 
@@ -439,7 +454,7 @@ export class Link {
 
   async configImport(mask = 7) {
     const [applied, skipped, first] = unpack('HHH',
-      await this.command(CMD.CONFIG, Uint8Array.of(2, mask), 60000));
+      await this.configCommand(Uint8Array.of(2, mask), 60000));
     return { applied, skipped, first };
   }
 
