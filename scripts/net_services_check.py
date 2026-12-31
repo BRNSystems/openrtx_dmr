@@ -262,7 +262,7 @@ def add_loss(percent):
                    stderr=subprocess.DEVNULL)
 
 
-AIR_RADIO = PC  # The ID the tool has; on the cable the PC has its address
+AIR_RADIO = "12.35.55.92"  # The ID the tool has
 AIR_PC = "12.35.55.93"
 
 
@@ -282,7 +282,7 @@ def run_air_checks():
 
     out = subprocess.run(["ping", "-c", "3", "-i", "8", "-W", "20", AIR_RADIO],
                          stdout=subprocess.PIPE, check=False).stdout.decode()
-    good = " 0 received" not in out
+    good = (" received" in out) and (" 0 received" not in out)
     failed += not good
     print("OK  " if good else "FAIL", "ping", out.strip().split("\n")[-1],
           flush=True)
