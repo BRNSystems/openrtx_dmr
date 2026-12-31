@@ -26,7 +26,6 @@
 #include <errno.h>
 
 #define VP_SEQUENCE_BUF_SIZE 128
-#define BEEP_SEQ_BUF_SIZE 256
 
 // Queue entry that is no prompt: the clip of the word being read aloud
 #define PROMPT_WORD 0xFFFFU
@@ -46,11 +45,6 @@ typedef struct {
     uint32_t c2DataIndex;                  // Index into current codec2 data
     uint32_t c2DataLength; // Length of codec2 data for current prompt.
 } vpSequence_t;
-
-typedef struct {
-    uint16_t freq;
-    uint16_t duration;
-} beepData_t;
 
 static const userDictEntry_t userDictionary[] = {
     { "hotspot", PROMPT_CUSTOM1 },   // Hotspot
@@ -77,9 +71,9 @@ static vpSequence_t vpCurrentSequence = {
 static bool initialized = false;
 static bool voicePromptActive = false;
 
-static beepData_t beepSeriesBuffer[BEEP_SEQ_BUF_SIZE];
+static uint16_t singleBeep[4];    ///< Frequency, duration and the end, 0, 0.
+static const uint16_t *beepsLeft; ///< Same, from the beep now played on.
 static uint16_t currentBeepDuration = 0;
-static uint8_t beepSeriesIndex = 0;
 static bool delayBeepUntilTick = false;
 
 #ifdef CONFIG_VOICE_WORDS
@@ -187,9 +181,7 @@ static void beep_flush()
     if (currentBeepDuration > 0)
         platform_beepStop();
 
-    memset(beepSeriesBuffer, 0, sizeof(beepSeriesBuffer));
     currentBeepDuration = 0;
-    beepSeriesIndex = 0;
     disableSpkOutput();
 }
 
@@ -201,7 +193,7 @@ static bool beep_tick()
 {
     if (currentBeepDuration > 0) {
         if (delayBeepUntilTick) {
-            platform_beepStart(beepSeriesBuffer[beepSeriesIndex].freq);
+            platform_beepStart(beepsLeft[0]);
             delayBeepUntilTick = false;
         }
 
@@ -210,12 +202,10 @@ static bool beep_tick()
             platform_beepStop();
 
             // see if there are any more in the series to play.
-            if ((beepSeriesBuffer[beepSeriesIndex + 1].freq != 0)
-                && (beepSeriesBuffer[beepSeriesIndex + 1].duration != 0)) {
-                beepSeriesIndex++;
-                currentBeepDuration =
-                    beepSeriesBuffer[beepSeriesIndex].duration;
-                platform_beepStart(beepSeriesBuffer[beepSeriesIndex].freq);
+            beepsLeft += 2;
+            if ((beepsLeft[0] != 0) && (beepsLeft[1] != 0)) {
+                currentBeepDuration = beepsLeft[1];
+                platform_beepStart(beepsLeft[0]);
             } else {
                 // Clear all variables for beep management
                 beep_flush();
@@ -742,12 +732,10 @@ void vp_tone(uint16_t freq, uint16_t duration)
     if (duration > 20)
         duration = 20;
 
-    beepSeriesBuffer[0].freq = freq;
-    beepSeriesBuffer[0].duration = duration;
-    beepSeriesBuffer[1].freq = 0;
-    beepSeriesBuffer[1].duration = 0;
+    singleBeep[0] = freq;
+    singleBeep[1] = duration;
+    beepsLeft = singleBeep;
     currentBeepDuration = duration;
-    beepSeriesIndex = 0;
     platform_beepStart(freq);
     enableSpkOutput();
 }
@@ -765,13 +753,7 @@ void vp_beepSeries(const uint16_t *beepSeries)
     if (beepSeries == NULL)
         return;
 
-    memcpy(beepSeriesBuffer, beepSeries,
-           BEEP_SEQ_BUF_SIZE * sizeof(beepData_t));
-    // Always ensure that the array is terminated!
-    beepSeriesBuffer[BEEP_SEQ_BUF_SIZE - 1].freq = 0;
-    beepSeriesBuffer[BEEP_SEQ_BUF_SIZE - 1].duration = 0;
-
-    currentBeepDuration = beepSeriesBuffer[0].duration;
-    beepSeriesIndex = 0;
+    beepsLeft = beepSeries;
+    currentBeepDuration = beepsLeft[1];
     delayBeepUntilTick = true;
 }
