@@ -506,7 +506,8 @@ typedef struct
             _reservedNw1   : 4;
 #endif
     uint8_t overReport     : 2,          // enum overReport, over_report.h
-            _reservedOv1   : 6;
+            rollQuiet      : 3,          // enum rollQuiet, roll_call.h
+            _reservedOv1   : 3;
 }
 __attribute__((packed)) settings_t;
 
@@ -1229,6 +1230,19 @@ enum overReport {
     OVER_REPORT_10S,
     OVER_REPORT_NEXT, ///< Until the next over ends.
     OVER_REPORT_NUM,  ///< Number of choices, not a choice.
+};
+
+/**
+ * When a station of a net counts as quiet, core/roll_call.h.
+ */
+enum rollQuiet {
+    ROLL_QUIET_OFF = 0,
+    ROLL_QUIET_5M,
+    ROLL_QUIET_10M,
+    ROLL_QUIET_15M,
+    ROLL_QUIET_30M,
+    ROLL_QUIET_60M,
+    ROLL_QUIET_NUM, ///< Number of choices, not a choice.
 };
 
 /**

@@ -1655,6 +1655,12 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "its average and strongest level: for this time, or until the next "
           "one ends. It needs the event log.",
           "Off|5 s|10 s|Next over"),
+    [SETTING_ROLL_QUIET] =
+        H(MT "Quiet stations",
+          "Net control marks a station that was not heard for this long. "
+          "Heard are callsigns and DMR IDs of the event log, and what you "
+          "mark by hand.",
+          "Off|5 min|10 min|15 min|30 min|60 min"),
     [SETTING_NET_SHELL] =
         H(NW "Command line",
           "Take commands as text from the network, on port 23. It needs the "

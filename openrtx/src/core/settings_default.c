@@ -366,4 +366,5 @@ const settings_t default_settings =
     .netAirWrite = NET_WRITE_OFF,       // By radio nobody writes
 #endif
     .overReport = OVER_REPORT_5S,       // A line after each over
+    .rollQuiet = ROLL_QUIET_30M,        // Of a net, marked in the list
 };

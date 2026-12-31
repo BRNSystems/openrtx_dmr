@@ -338,6 +338,49 @@ TEST_CASE("Net control: check-ins", "[emcom]")
     REQUIRE(roll_checkIn(roll.get(), "FULL", 0, &index) == -ENOSPC);
 }
 
+TEST_CASE("Net control: stations that went quiet", "[emcom]")
+{
+    auto roll = std::make_unique<struct rollCall>();
+    const uint32_t start = 1000000;
+    size_t index;
+
+    REQUIRE(roll_checkIn(roll.get(), "OM0ABC", start, &index) == 0);
+    REQUIRE(roll_checkIn(roll.get(), "OM0DEF", start, &index) == 0);
+    REQUIRE(roll_checkIn(roll.get(), "OM0GHI", 0, &index) == 0);
+    REQUIRE(roll_checkIn(roll.get(), "OM0JKL", start, &index) == 0);
+    roll->entry[3].state = ROLL_LEFT;
+
+    // One is heard; neither a stranger nor an older over counts
+    REQUIRE(roll_heard(roll.get(), "om0def", start + 600));
+    REQUIRE_FALSE(roll_heard(roll.get(), "OM0DEF", start + 600));
+    REQUIRE_FALSE(roll_heard(roll.get(), "OM0DEF", start + 500));
+    REQUIRE_FALSE(roll_heard(roll.get(), "OM0XYZ", start + 600));
+
+    const uint32_t now = start + 900;
+    REQUIRE(roll_quietMinutes(&roll->entry[0], now) == 15);
+    REQUIRE(roll_quietMinutes(&roll->entry[1], now) == 5);
+    REQUIRE(roll_quietMinutes(&roll->entry[2], now) == 0);
+    REQUIRE(roll_quietMinutes(&roll->entry[3], now) == 0);
+    REQUIRE(roll_quietMinutes(&roll->entry[0], 0) == 0);
+    REQUIRE(roll_quietMinutes(&roll->entry[0], start - 60) == 0);
+
+    REQUIRE(roll_countQuiet(roll.get(), now, 15) == 1);
+    REQUIRE(roll_countQuiet(roll.get(), now, 5) == 2);
+    REQUIRE(roll_countQuiet(roll.get(), now, 0) == 0);
+    REQUIRE(roll_nextQuiet(roll.get(), 1, now, 5) == 1);
+    REQUIRE(roll_nextQuiet(roll.get(), 2, now, 5) == 0);
+    REQUIRE(roll_nextQuiet(roll.get(), 0, now, 16) == -ENOENT);
+    REQUIRE(roll_nextQuiet(roll.get(), 0, now, 0) == -ENOENT);
+
+    // A check-in again is heard too
+    REQUIRE(roll_checkIn(roll.get(), "OM0ABC", now, &index) == 1);
+    REQUIRE(roll_countQuiet(roll.get(), now, 15) == 0);
+
+    REQUIRE(roll_quietLimit(ROLL_QUIET_OFF) == 0);
+    REQUIRE(roll_quietLimit(ROLL_QUIET_30M) == 30);
+    REQUIRE(roll_quietLimit(ROLL_QUIET_NUM) == 0);
+}
+
 TEST_CASE("Net control: the file", "[emcom]")
 {
     auto roll = std::make_unique<struct rollCall>();
@@ -353,18 +396,21 @@ TEST_CASE("Net control: the file", "[emcom]")
     REQUIRE(roll_checkIn(roll.get(), "OM0ABC", start, &index) == 0);
     REQUIRE(roll_checkIn(roll.get(), "2308094", 0, &index) == 0);
     roll->entry[0].state = ROLL_TRAFFIC;
+    REQUIRE(roll_heard(roll.get(), "2308094", start + 1200));
     REQUIRE(roll_save(roll.get()) == 0);
     REQUIRE(readFile(ROLL_FILE)
-            == "number,station,state,time_utc\n"
-               "1,OM0ABC,traffic,2026-12-31 19:02:11\n"
-               "2,2308094,in,\n");
+            == "number,station,state,time_utc,heard_utc\n"
+               "1,OM0ABC,traffic,2026-12-31 19:02:11,2026-12-31 19:02:11\n"
+               "2,2308094,in,,2026-12-31 19:22:11\n");
 
     REQUIRE(roll_load(again.get()) == 0);
     REQUIRE(again->count == 2);
     REQUIRE(again->skipped == 0);
     REQUIRE(again->entry[0].time == start);
     REQUIRE(again->entry[0].state == ROLL_TRAFFIC);
+    REQUIRE(again->entry[0].heard == start);
     REQUIRE(again->entry[1].time == 0);
+    REQUIRE(again->entry[1].heard == start + 1200);
 
     // A new net leaves the old one under its time, never over another
     REQUIRE(roll_close(roll.get(), path) == 0);
