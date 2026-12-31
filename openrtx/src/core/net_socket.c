@@ -340,6 +340,7 @@ const char *netSocket_problem(const int error)
         { -ENOTSUP, "Needs DMR or M17" },
         { -EADDRNOTAVAIL, "Set the DMR ID" },
         { -EPERM, "TX is off here" },
+        { -EACCES, "Off in the settings" },
         { -ENOMEM, "No memory" },
         { -EBUSY, "In use already" },
         { -ENETDOWN, "No network" },

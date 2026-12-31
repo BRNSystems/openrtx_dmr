@@ -210,8 +210,7 @@ bool netAir_takeTx(struct dmrDataPacket *pkt, const uint32_t now)
  */
 static bool servicesOn(void)
 {
-    return (state.settings.netAir != 0)
-        && (state.settings.netServices != NET_SERVICES_OFF);
+    return (state.settings.netAir != 0) && netServices_isOn();
 }
 
 /*
@@ -518,6 +517,7 @@ static void endTx(const uint32_t now)
 static void runHostlink(void)
 {
     const bool wanted = (air != NULL) && servicesOn()
+                     && (state.settings.netServices != NET_SERVICES_OFF)
                      && (state.settings.netAirHostlink != 0)
                      && (state.settings.netPassword[0] != '\0');
 

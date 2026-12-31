@@ -139,17 +139,20 @@ bool netOutput_put(struct netOutput *out, const void *data, const size_t len)
 
 bool netOutput_line(struct netOutput *out, const char *format, ...)
 {
-    char line[NET_OUTPUT_SIZE];
+    // Written in place, as the stacks are small
+    char *line = out->buf + out->len;
+    const size_t room = NET_OUTPUT_SIZE - out->len;
     va_list args;
 
     va_start(args, format);
-    const int len = vsniprintf(line, sizeof(line) - 2, format, args);
+    const int len = vsniprintf(line, room, format, args);
     va_end(args);
-    if ((len < 0) || ((size_t)len >= (sizeof(line) - 2)))
+    if ((len < 0) || (((size_t)len + 2) > room))
         return false;
 
     memcpy(line + len, "\r\n", 2);
-    return netOutput_put(out, line, len + 2);
+    out->len += len + 2;
+    return true;
 }
 
 /*

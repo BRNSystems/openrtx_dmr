@@ -9,6 +9,7 @@
 #include "core/net_console.h"
 #include "core/net_shell.h"
 #include "core/net_socket.h"
+#include "core/net_talk.h"
 
 #include <errno.h>
 #include <stdlib.h>
@@ -64,28 +65,42 @@ static bool splitHost(const char *text, const uint8_t kind, char *host,
     return (value > 0) && (value <= UINT16_MAX);
 }
 
-int netTerm_open(const struct netTermTarget *target)
+/*
+ * Get the connection, or the place in the room.
+ */
+static int connectTo(const struct netTermTarget *target)
 {
-    const bool isIrc = (target->kind == NET_TERM_IRC);
+    const uint8_t proto = (target->kind == NET_TERM_UDP) ? NET_SOCKET_UDP :
+                                                           NET_SOCKET_TCP;
     char host[NET_SOCKET_HOST_MAX + 1];
     uint16_t port;
 
-    netTerm_close();
+    if (target->kind == NET_TERM_ROOM)
+        return netTalk_join();
     if (splitHost(target->host, target->kind, host, &port) == false)
         return -EINVAL;
+
+    int ret = netSocket_open(target->link);
+    if (ret != 0)
+        return ret;
+    ret = netSocket_connect(host, port, proto);
+    if (ret != 0)
+        netSocket_close();
+
+    return ret;
+}
+
+int netTerm_open(const struct netTermTarget *target)
+{
+    const bool isIrc = (target->kind == NET_TERM_IRC);
+
+    netTerm_close();
 
     struct netTerm *fresh = (struct netTerm *)calloc(
         1, isIrc ? sizeof(*fresh) : offsetof(struct netTerm, irc));
     if (fresh == NULL)
         return -ENOMEM;
-    int ret = netSocket_open(target->link);
-    if (ret == 0) {
-        ret = netSocket_connect(
-            host, port,
-            (target->kind == NET_TERM_UDP) ? NET_SOCKET_UDP : NET_SOCKET_TCP);
-        if (ret != 0)
-            netSocket_close();
-    }
+    const int ret = connectTo(target);
     if (ret != 0) {
         free(fresh);
         return ret;
@@ -103,7 +118,10 @@ void netTerm_close(void)
     if (t == NULL)
         return;
 
-    netSocket_close();
+    if (t->kind == NET_TERM_ROOM)
+        netTalk_leave();
+    else
+        netSocket_close();
     free(t);
     t = NULL;
 }
@@ -143,7 +161,7 @@ static void takeByte(const uint8_t byte, const uint32_t now)
     const uint16_t before = t->con.len;
     netConsole_put(&t->con, byte);
     if ((byte == '\n') && (t->con.len > 0) && (t->con.len != before)
-        && (t->kind != NET_TERM_UDP))
+        && ((t->kind == NET_TERM_TELNET) || (t->kind == NET_TERM_TCP)))
         findChallenge();
 }
 
@@ -157,8 +175,13 @@ bool netTerm_say(const char *text)
     if (t->out.len > (NET_OUTPUT_SIZE / 2))
         return false;
 
+    if ((t->kind == NET_TERM_ROOM) && (netTalk_say(text) == false))
+        return false;
+
     t->changed = true;
-    if (t->kind == NET_TERM_IRC) {
+    if (t->kind == NET_TERM_ROOM) {
+        netConsole_line(&t->con, "> %s", text);
+    } else if (t->kind == NET_TERM_IRC) {
         irc_say(&t->irc, text, &t->con, &t->out);
     } else if (t->password) {
         netShell_answer(text, t->challenge, answer);
@@ -188,6 +211,25 @@ static void sendOutput(void)
     memmove(t->out.buf, t->out.buf + len, t->out.len);
 }
 
+static void getStatus(struct netSocketStatus *net, const uint32_t now)
+{
+    if (t->kind != NET_TERM_ROOM) {
+        netSocket_status(net);
+        return;
+    }
+
+    memset(net, 0x00, sizeof(*net));
+    net->state = netTalk_isServed(now) ? NET_SOCKET_OPEN : NET_SOCKET_IDLE;
+}
+
+static size_t readSome(uint8_t *buf, const size_t size)
+{
+    if (t->kind == NET_TERM_ROOM)
+        return netTalk_read((char *)buf, size);
+
+    return netSocket_read(buf, size);
+}
+
 bool netTerm_poll(const uint32_t now)
 {
     struct netSocketStatus net;
@@ -196,7 +238,7 @@ bool netTerm_poll(const uint32_t now)
     if (t == NULL)
         return false;
 
-    netSocket_status(&net);
+    getStatus(&net, now);
     if ((net.state != t->state) || (net.limited != t->limited))
         t->changed = true;
     t->state = net.state;
@@ -204,7 +246,7 @@ bool netTerm_poll(const uint32_t now)
     t->limited = net.limited;
 
     for (uint8_t i = 0; i < READS; i++) {
-        const size_t len = netSocket_read(buf, sizeof(buf));
+        const size_t len = readSome(buf, sizeof(buf));
         for (size_t k = 0; k < len; k++)
             takeByte(buf[k], now);
         if (len == 0)
@@ -245,6 +287,9 @@ void netTerm_view(struct netTermView *view)
             break;
         case NET_SOCKET_RESOLVING:
             view->note = "Looking up the name";
+            break;
+        case NET_SOCKET_IDLE: // Only the room
+            view->note = "No network";
             break;
         default:
             view->note = "Connecting";

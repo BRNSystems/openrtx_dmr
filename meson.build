@@ -587,6 +587,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/url.c',
              'openrtx/src/core/net_console.c',
              'openrtx/src/core/net_shell.c',
+             'openrtx/src/core/net_talk.c',
              'openrtx/src/core/net_term.c',
              'openrtx/src/core/irc.c',
              'openrtx/src/core/browser.c',
@@ -804,6 +805,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/url.c',
                'openrtx/src/core/net_console.c',
                'openrtx/src/core/net_shell.c',
+               'openrtx/src/core/net_talk.c',
                'openrtx/src/core/net_term.c',
                'openrtx/src/core/irc.c',
                'openrtx/src/core/browser.c',
@@ -2496,6 +2498,10 @@ net_term_test = executable('net_term_test',
                            sources : unit_test_src + ['tests/unit/net_term.cpp'],
                            kwargs  : unit_test_opts + {'link_args' : linux_l_args + air_link_args})
 
+net_talk_test = executable('net_talk_test',
+                           sources : unit_test_src + ['tests/unit/net_talk.cpp'],
+                           kwargs  : unit_test_opts)
+
 net_auth_test = executable('net_auth_test',
                            sources : ['openrtx/src/core/sha256.c',
                                       'openrtx/src/core/net_auth.c',
@@ -3039,6 +3045,7 @@ test('HTTP Client Test', http_client_test)
 test('Browser Test', browser_test)
 test('Network Console Test', net_console_test)
 test('Network Terminal Test', net_term_test)
+test('Network Talk Test', net_talk_test)
 test('HTML Text Test', html_text_test)
 test('SHA-256 Test', sha256_test)
 test('AES-256 Test', aes256_test)

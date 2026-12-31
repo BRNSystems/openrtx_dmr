@@ -28,6 +28,7 @@ enum netTermKind {
     NET_TERM_TELNET = 0,
     NET_TERM_TCP,   ///< Lines as they are.
     NET_TERM_UDP,   ///< Each line a datagram, without a line end.
+    NET_TERM_ROOM,  ///< The radio's own chat room, core/net_talk.h.
     NET_TERM_IRC,
     NET_TERM_KINDS, ///< Number of kinds, not a kind.
 };
@@ -36,7 +37,8 @@ enum netTermKind {
  * Whom to connect to.
  */
 struct netTermTarget {
-    const char *host;    ///< Name, address or DMR ID, with ":port" or without.
+    /// Name, address or DMR ID, with ":port" or without. Not for NET_TERM_ROOM.
+    const char *host;
     const char *nick;    ///< With NET_TERM_IRC only.
     const char *channel; ///< As nick.
     uint8_t kind;        ///< enum netTermKind.
