@@ -155,7 +155,7 @@ Go to the entry named in [All features](features.md) for where it is.
 station: it has no antenna. To see a screen without a radio it is enough, see
 [For developers](developer.md).
 
-Of 198 features 79 can be shown alone, 108 with a second station, 11 have no demo.
+Of 207 features 88 can be shown alone, 108 with a second station, 11 have no demo.
 
 ### FM and tones
 
@@ -294,6 +294,7 @@ Of 198 features 79 can be shown alone, 108 with a second station, 11 have no dem
 | Band scope | Alone | Menu > Scope, or `demo-tour`. Any transmitter shows as a peak |
 | Auto listen | Second | any FM radio within the scope |
 | Fox hunt | Alone | Menu > Fox hunt, or `demo-tour`; better with a hidden transmitter. The same as a game: Fox hunt in the browser |
+| Fox hunt: history | Alone | `*` in Fox hunt, then walk around a transmitter |
 
 ### Networking and services
 
@@ -398,6 +399,8 @@ Of 198 features 79 can be shown alone, 108 with a second station, 11 have no dem
 | Home screen: Frequency | Alone | change Home screen and go back |
 | Home screen: Channel, boot screen | Alone | the same; the boot screen at the next power-on |
 | Themes, colours | Alone | `demo-tour`, or the setting |
+| Night theme | Alone | Night theme on: By the clock, Night from: the hour it is now. Set it back |
+| Boot picture | Alone | `rtxctl put picture.bmp /config/boot.bmp`, Boot screen: Picture, then switch off and on |
 | MONI macros | Alone | MONI + 5 and MONI + 6 on the main screen |
 | F1 | Alone | press it on the main screen |
 | Other actions of F1 | Alone | choose another one, press F1 |
@@ -421,6 +424,9 @@ Of 198 features 79 can be shown alone, 108 with a second station, 11 have no dem
 | Dark with the knob on | Second | own radio: asks for the status, the dark one answers |
 | Battery save | **None** | nothing to see but a longer life of the battery; `demo-battery` notes it |
 | Battery beep, battery trim | **None** | needs an empty battery, or a voltmeter |
+| Battery time left, history | Alone | More tools > Battery, after 20 minutes on the battery |
+| Safe power-on | Alone | set it to Both, switch off and on: the seconds left are in the top bar |
+| Power off when idle | Alone | set 10 min and wait: it warns one minute before |
 
 ### Security
 
@@ -440,6 +446,7 @@ Of 198 features 79 can be shown alone, 108 with a second station, 11 have no dem
 | Games between radios | Second | own radio with Radio games on; each move transmits |
 | GPS position, trip, waypoints | Alone | `demo-gps` outdoors. Copy `/demo/waypoints.csv`, then GPS, 2 |
 | Nearest repeaters | Alone | copy `/demo/repeaters.csv`, then GPS, 4. Without a fix use Fixed position |
+| Satellites in view | Alone | outdoors: GPS, 5. Enter shows the signals |
 | Track log, signal log | Alone | switch it on, take a walk, open the file in a map program |
 | Calculator, ciphers, RF, units | Alone | Menu > Tools; compare RF calculations with Antenna in the browser |
 | Satellites | Alone | needs a file of elements from the internet, see [Satellites](more-tools.md#satellites). They are old after two weeks, so the demo has none |
@@ -449,6 +456,8 @@ Of 198 features 79 can be shown alone, 108 with a second station, 11 have no dem
 | Missed calls | Second | any DMR radio calls your ID, wait a minute |
 | Morse trainer | Alone | More tools > Morse trainer |
 | One-time codes | Alone | copy `/demo/otp.txt` to `/otp/keys.txt`: the code of the published test key |
+| QR code | Alone | More tools > QR code, read it with a phone. Right shows the next one |
+| Audio spectrum | Alone | in FM with squelch 0: the noise. With a second radio, whistle into it |
 
 ### Not built
 

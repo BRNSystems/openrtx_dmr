@@ -24,6 +24,7 @@ On the GPS screen:
 | 2 | waypoints: Enter leads you there, 9 deletes |
 | 3 | trip: distance, time, average speed, climb; 9 starts again |
 | 4 | nearest repeaters |
+| 5 | satellites in view |
 | Esc | back |
 
 Up to 64 waypoints are kept in `/gps/waypoints.csv` with the columns
@@ -40,6 +41,13 @@ Hill,50.000000,10.000000,145600000,145000000,88.5
 
 Key 4 shows the 16 nearest. Enter tunes the VFO to one, 1 leads you there, 4
 measures again.
+
+### Satellites in view
+
+Key 5 shows the sky as a map: north is up, the ring is the horizon, each square
+a satellite. A full square is used for the position. The colour is the signal:
+red is weak. Enter shows a bar for each satellite with its number below and its
+signal in dB-Hz above. With fewer than four used, go to a place with more sky.
 
 ### Logs
 

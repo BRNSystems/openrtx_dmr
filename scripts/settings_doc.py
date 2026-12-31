@@ -358,7 +358,8 @@ def read_fields(src, text):
             fields[name] = "netPages"  # Or netPagesMore
     # The setting that getField() leaves to its default case
     fields["REC_MIN_FREE"] = "recMinFree"
-    # Two fields each, both 0 by default
+    # Two fields each, the other one 0 by default
+    fields["BOOT_SCREEN"] = "bootScreen"
     fields["KEY_F1"] = "keyF1Short"
     fields["KEY_F1_LONG"] = "keyF1Long"
     fields["SSTV_TX_MODE"] = "sstvTxModeLow"

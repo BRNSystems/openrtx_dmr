@@ -199,6 +199,7 @@ More in [Scan, dual watch, scope, fox hunt](receive-tools.md).
 | Band scope | signals around a frequency, waterfall | Menu > Scope, `rtxctl scope` | **On the radio** |
 | Auto listen | the scope stops at a signal | Settings > Scope & Fox > Auto listen | **Tests only** |
 | Fox hunt | beep and level while you search | Menu > Fox hunt, `rtxctl fox` | **Tests only** |
+| Fox hunt: history | graph of the level over 1 to 60 min, log file | Fox hunt, `*` | **Tests only** |
 
 ## Networking and services
 
@@ -320,6 +321,8 @@ More in [Screens and keys](screens-and-keys.md).
 | Home screen: Frequency | larger digits | Settings > Display > Home screen | **On the radio** |
 | Home screen: Channel, boot screen | larger name, callsign at power-on | Settings > Display | **Tests only** |
 | Themes, colours | also high contrast | Settings > Display > Theme | **Tests only** |
+| Night theme | another theme at night, by the clock or the sun | Settings > Display > Night theme on | **Tests only** |
+| Boot picture | your own picture at power-on | `/config/boot.bmp`, Settings > Display > Boot screen | **Tests only** |
 | MONI macros | tone, mode, power, squelch without menus | MONI + key | **On the radio** |
 | F1 | opens Messages | F1 | **On the radio** |
 | Other actions of F1 | 20 to choose from | Settings > Accessibility | **Tests only** |
@@ -345,6 +348,9 @@ More in [Standby and event log](standby-and-log.md).
 | Dark with the knob on | for a radio that works unseen | Settings > Security > Blackout: Everything | **On the air**: answers sent in the dark |
 | Battery save | the receiver sleeps in between | Settings > Security > Battery save | **On the air**: SDR, calls in four modes |
 | Battery beep, battery trim | warning, correction of the voltage | Settings > Accessibility, Display | **Tests only** |
+| Battery time left, history | graph of 24 hours, log file | More tools > Battery | **Tests only** |
+| Safe power-on | for a while nothing transmits by itself, or the volume is limited | Settings > Security > Safe power on | **Tests only** |
+| Power off when idle | after 10 min to 8 h without use | Settings > Security > Off when idle | **Tests only**: may start again by itself, see [Standby](standby-and-log.md#power-off-when-idle) |
 
 ## Security
 
@@ -367,6 +373,7 @@ More in [GPS and tools](gps-and-tools.md), [More tools](more-tools.md) and
 | Games between radios | by APRS, M17 or DMR | Games > Radio games | **Tests only** |
 | GPS position, trip, waypoints | also UTM and MGRS | Menu > GPS | **Tests only** |
 | Nearest repeaters | from your own list | GPS, 4 | **Tests only** |
+| Satellites in view | map of the sky, signal of each GPS satellite | GPS, 5 | **Tests only** |
 | Track log, signal log | files for a map | Settings > GPS | **Tests only** |
 | Calculator, ciphers, RF, units | small helpers | Menu > Tools | **Tests only** |
 | Satellites | passes, direction, frequency shift | More tools > Satellites | **Tests only** |
@@ -376,6 +383,8 @@ More in [GPS and tools](gps-and-tools.md), [More tools](more-tools.md) and
 | Missed calls | who called, with a recording | More tools > Missed calls | **Tests only** |
 | Morse trainer | hear a letter, type it | More tools > Morse trainer | **Tests only** |
 | One-time codes | login codes (TOTP), keys unprotected | More tools > One-time codes | **Tests only** |
+| QR code | position, callsign, DMR ID or channel for a phone to read | More tools > QR code | **Tests only** |
+| Audio spectrum | tones of the received audio, FM only | More tools > Audio spectrum | **Tests only** |
 
 ## Not built
 
@@ -389,7 +398,6 @@ More in [GPS and tools](gps-and-tools.md), [More tools](more-tools.md) and
 | M17 and System Fusion without the modification | code is there but switched off and unproven | **Not built** |
 | Encrypted voice | study only | **Not built** |
 | Voice scrambler | planned for later | **Not built** |
-| QR code, audio spectrum | planned for later | **Not built** |
 | Support for the program qdmr | planned for later | **Not built** |
 | Signal level of each over on a screen | the event log has it | **Not built** |
 | Beacons that depend on the speed | | **Not built** |

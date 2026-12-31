@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 336 settings in use.
+There are 351 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -72,7 +72,7 @@ There are 336 settings in use.
 | Menu memory | `menu_memory` | ui | 0 = Off<br>1 = On | 1 = On | Going back up a menu returns to the entry it was left from, instead of the top. |
 | Text scroll | `text_scroll` | ui | 0 = Page<br>1 = Line<br>2 = Smooth | 0 = Page | How Up and Down move the text in Files > View: by page, by line, or smoothly (held, it keeps gliding). |
 | Home screen | `home_screen` | ui | 0 = Normal<br>1 = Frequency<br>2 = Channel | 0 = Normal | What the main screen shows large. Channel is the name of the channel, on a VFO the frequency. During a call both show the caller larger. |
-| Boot screen | `boot_screen` | ui | 0 = Logo<br>1 = Callsign | 0 = Logo | What shows at power-on. Callsign shows it large with the DMR ID, or the logo while no callsign is set. |
+| Boot screen | `boot_screen` | ui | 0 = Logo<br>1 = Callsign<br>2 = Picture | 0 = Logo | What shows at power-on. Callsign shows it large with the DMR ID. Picture shows /config/boot.bmp from the radio's files. Without it, or a callsign, the logo shows. |
 | Theme | `theme` | ui | 0 = Default<br>1 = Dark<br>2 = Light<br>3 = Night<br>4 = Mono<br>5 = Custom | 0 = Default | UI colours. Custom uses the colours below; it falls back to Default while its text is too close to its background. Colour screens only. |
 | Bg colour | `theme_background` | ui | 0 = Black<br>1 = White<br>2 = Grey<br>3 = Charcoal<br>4 = Light grey<br>5 = Red<br>6 = Dark red<br>7 = Green<br>8 = Lime<br>9 = Dark green<br>10 = Blue<br>11 = Navy<br>12 = Yellow<br>13 = Amber<br>14 = Orange<br>15 = Cyan<br>16 = Magenta<br>17 = Pink | 0 = Black | Custom theme: colour of the screen background, and of the text on the selection bar. |
 | Text colour | `theme_text` | ui | as `theme_background` | 1 = White | Custom theme: colour of normal text and lines. |
@@ -84,6 +84,11 @@ There are 336 settings in use.
 | Good colour | `theme_good` | ui | as `theme_background` | 8 = Lime | Custom theme: colour of full battery and the signal level. |
 | Grid colour | `theme_grid` | ui | as `theme_background` | 3 = Charcoal | Custom theme: colour of empty cells of the band scope. |
 | Battery trim | `battery_trim` | ui | -30 to 30 | 0 | Added to the battery voltage read, in 10 mV steps, so the voltage and the charge match a meter at the battery terminals. |
+| Night theme on | `night_mode` | ui | 0 = Off<br>1 = By the clock<br>2 = By the sun | 0 = Off | Changes to the night theme and back by itself: between two hours, or from sunset to sunrise at the position of the GPS or the fixed one. The clock must be set. |
+| Night theme | `night_theme` | ui | 0 = Default<br>1 = Dark<br>2 = Light<br>3 = Night<br>4 = Mono<br>5 = Custom | 3 = Night | Colours used at night, when Night theme on is not Off. |
+| Night from | `night_from` | ui | 0 to 23 | 21 | Local hour at which the night theme starts. By the sun it counts only without a position. |
+| Night to | `night_to` | ui | 0 to 23 | 6 | Local hour at which the night theme ends. By the sun it counts only without a position. |
+| Boot time | `boot_time` | ui | 0 = 1 s<br>1 = 2 s<br>2 = 3 s<br>3 = 5 s | 0 = 1 s | How long the boot screen stays. The radio does not receive before it is gone. |
 
 ## Settings > Accessibility
 
@@ -202,6 +207,11 @@ Only in the `_mod` builds, for modified radios.
 | PIN after dark | `standby_pin` | radio | 0 = Off<br>1 = On | 0 = Off | The radio asks for the PIN after it was dark or the knob off, not only at power on. |
 | Battery save | `rx_save` | radio | 0 = Off<br>1 = When dark<br>2 = Always | 0 = Off | On a channel quiet for 5 s the receiver is off, and on for a moment every off time to look for a signal above the squelch. The start of a call or a short message may be lost. |
 | Off time | `rx_save_sleep` | radio | 0 = 0.2 s<br>1 = 0.5 s<br>2 = 1 s<br>3 = 2 s | 0 = 0.2 s | How long the receiver is off each time. More time saves more battery, but more of a call may be lost. |
+| Safe power on | `safe_start` | radio | 0 = Off<br>1 = No TX<br>2 = Quiet<br>3 = Both | 0 = Off | For a while after power on. No TX: only the PTT key transmits; no beacons, answers, messages, VOX or PC. Quiet: the volume is limited. The PTT key ends it. |
+| Safe for | `safe_start_time` | radio | 0 = 10 s<br>1 = 30 s<br>2 = 1 min<br>3 = 2 min<br>4 = 5 min | 1 = 30 s | How long the safe power on lasts. |
+| Safe volume | `safe_start_volume` | radio | 0 = 10 %<br>1 = 25 %<br>2 = 50 % | 1 = 25 % | Highest volume while the safe power on is quiet. The volume lock is not limited. |
+| Off when idle | `idle_off` | radio | 0 = Off<br>1 = 10 min<br>2 = 30 min<br>3 = 1 h<br>4 = 2 h<br>5 = 4 h<br>6 = 8 h | 0 = Off | The radio goes off after this long without a key, the PTT, the volume knob, a transmission or the PC. A beep and a line on the screen come one minute before. If it starts again by itself, this radio cannot do it: choose Off. |
+| Signals count | `idle_off_rx` | radio | 0 = Off<br>1 = On | 1 = On | A signal received keeps the radio on too, as a key does. |
 
 ## Settings > APRS > Beacons
 
@@ -373,6 +383,8 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Fox period | `fox_period` | fox | 0 = 600 ms<br>1 = 300 ms<br>2 = 1000 ms<br>3 = 1500 ms | 0 = 600 ms | Time between beeps. |
 | Peaks | `scope_peaks_off` | scope | 0 = Shown<br>1 = Off | 0 = Shown | Peak hold markers on the scope bars; Peak fall sets how they drop. |
 | Auto listen | `scope_capture` | scope | 0 = Off<br>1 = 10 dB<br>2 = 15 dB<br>3 = 20 dB | 0 = Off | The scope stops and listens on a signal this far above the noise, and moves on after the scan hang time. |
+| Fox history | `fox_history` | fox | 0 = 1 min<br>1 = 5 min<br>2 = 15 min<br>3 = 60 min | 1 = 5 min | Time the history of the level shows; \* on the fox hunt screen opens it. A change starts it again. |
+| Fox log | `fox_log` | fox | 0 = Off<br>1 = On | 0 = Off | During a fox hunt a line per second in /log/foxhunt.csv: time, frequency, level and, with a GPS fix, the position. |
 
 ## Settings > Radio > Logging
 
@@ -463,6 +475,9 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | No answer | `rec_missed` | recorder | 0 = Off<br>1 = List<br>2 = Record | 1 = List | Calls to the own ID or callsign that get no answer: a list of them, and their number on the screen. With Record each call to this radio is also recorded. It needs the event log. |
 | CW speed | `cw_train_speed` | cw | 0 = 8<br>1 = 12<br>2 = 16<br>3 = 24 | 1 = 12 | Speed of the CW letters of More tools, in words per minute (WPM). |
 | CW letters | `cw_train_lesson` | cw | 1 to 35 | 1 | How many letters the CW of More tools has: 1 is the first two, each step adds one. |
+| Battery log | `battery_log` | ui | 0 = Off<br>1 = On | 0 = Off | Writes the time, the voltage and the charge to /log/battery.csv each minute. The page Battery shows the last day without it. |
+| QR code | `qr_content` | ui | 0 = Position<br>1 = Map link<br>2 = Callsign<br>3 = DMR ID<br>4 = Channel | 0 = Position | What the page QR code shows for the camera of a phone. Map link opens openstreetmap.org at the position. Nothing is transmitted. |
+| Audio peaks | `spectrum_peaks` | ui | 0 = Off<br>1 = On | 1 = On | The page Audio spectrum also shows the highest level of the last moments of each frequency. |
 
 ## Settings > System Fusion
 

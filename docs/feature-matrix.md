@@ -218,13 +218,13 @@ needs the M17 mod (audio through the MCU), **no** with the reason.
 | Large home screen, signal history, Q %, TX screen with time-out bar and mic level | TW, PH | yes | large home screen built ([spec](specs/home-screen.md)) |
 | Volume and squelch bar, volume lock | PH, RT3S | yes | volume lock built |
 | Key lock (keys, or keys and PTT), auto lock after a delay | K5 | yes | built ([spec](specs/key-lock.md)) |
-| Power-on PIN and safe power-on (hold a key) | K5, TA8 | yes | PIN built ([spec](specs/pin-lock.md)); a key held at power-on only keeps scripts from starting |
-| Auto power-off after idle | K5 | check | needs a soft power latch on this radio; verify |
+| Power-on PIN and safe power-on (hold a key) | K5, TA8 | yes | PIN built ([spec](specs/pin-lock.md)); a key held at power-on only keeps scripts from starting; a time without automatic TX: [spec](specs/comfort.md) |
+| Auto power-off after idle | K5 | check | built ([spec](specs/comfort.md)); whether the latch cuts the supply with the knob on is not verified |
 | Blackout: screen and LEDs off, silent | RT3S | yes | built ([spec](specs/blackout.md)) |
 | Canned messages | UV390 | yes | built: `/msg/quick.txt` |
 | Boot screen with callsign | TW | yes | built ([spec](specs/home-screen.md)) |
-| QR code of our callsign/contact on the screen | BR | yes | not built; QR encoder; 3 KB |
-| Audio spectrum (FFT) of RX or the mic | BR | yes | not built; the scope's screen code on audio; 3 KB |
+| QR code of our callsign/contact on the screen | BR | yes | built ([spec](specs/comfort.md)) |
+| Audio spectrum (FFT) of RX or the mic | BR | yes | built for RX in FM ([spec](specs/comfort.md)) |
 | Battery voltage calibration from the menu | K5 | yes | built: Settings > Display > Battery trim |
 | Crash log and watchdog | RF | yes | built ([spec](specs/diagnostics.md)): read by `rtxctl.py crash` and in Tools > Diagnostics |
 | Remote control from a phone through a PC (screen, audio, PTT) | TA8 (Link) | yes (host side) | the PC part is built ([spec](specs/companion-app.md)); nothing for phones |
@@ -358,12 +358,12 @@ than what is online. What was missing here, most useful first:
 | 8 | DMR roaming between repeaters | built: [spec](specs/dmr-roaming.md); not tried with real ones |
 | 9 | Position inside DMR voice calls | built: [spec](specs/dmr-extras.md); not tried on the air |
 | 10 | DMR tones: talk, refused, end of call | done, as 1 |
-| 11 | Low battery warnings, time left | warnings done, same; time left open |
+| 11 | Low battery warnings, time left | warnings done, same; time left: [spec](specs/comfort.md) |
 | 12 | Fixed position without GPS | built: [spec](specs/position.md); not in beacons |
 | 13 | SOS over APRS | built, on F1 after you assign it: [spec](specs/aprs-auto.md); not tried on the air |
 | 14 | Even level of DMR voices | built: [spec](specs/dmr-voice-level.md); not heard yet |
 | 15 | Browsing YSF rooms | not possible from the published document; DG-ID sent and filtered: [spec](specs/ysf-dgid.md) |
-| 16 | Locator, sunrise and sunset, day and night theme | locator and sun: [spec](specs/position.md); theme open |
+| 16 | Locator, sunrise and sunset, day and night theme | locator and sun: [spec](specs/position.md); theme: [spec](specs/comfort.md) |
 
 What did less than elsewhere is done: delivery status of texts, DMR and APRS
 ([spec](specs/message-delivery.md)), DMR monitor on F1

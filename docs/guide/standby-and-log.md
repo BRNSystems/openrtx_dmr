@@ -72,6 +72,28 @@ test at 0.2 s calls in four modes were all heard; at 2 s a DMR call of 1.7 s was
 missed. Scan, dual watch and VOX keep the receiver on. How much it saves was not
 measured.
 
+## Safe power-on
+
+**Settings > Security > Safe power on**, for the first 10 s to 5 min after
+switching on (**Safe for**):
+
+- **No TX**: only your PTT transmits. Beacons, answers, relay, scripts, VOX and
+  the PC wait.
+- **Quiet**: the volume stays at **Safe volume** at most, wherever the knob is.
+- **Both**
+
+The top bar counts the seconds. The first press of the PTT ends it.
+
+## Power off when idle
+
+**Settings > Security > Off when idle** switches the radio off after 10 minutes to
+8 hours without use. Keys, the knob, transmitting and the PC count as use, and
+received signals too if **Signals count** is on. With an open squelch the radio
+then never goes off. It warns one minute before; any key keeps it on.
+
+**Not tried on a radio.** With the knob still on, the radio may start again by
+itself. If it does, leave this off.
+
 ## Event log
 
 The radio notes every transmission, every reception and every message: time,

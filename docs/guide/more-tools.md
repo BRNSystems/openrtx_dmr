@@ -297,3 +297,24 @@ A list of who checked in to a net, up to 60 stations.
 The title counts who is there, and who of them has traffic or priority. The list
 survives switching off. It is `/nets/current.csv`; the old ones lie beside it,
 named by date and time in UTC, and open in a spreadsheet.
+
+## Battery
+
+Shows the voltage, the charge, the time left at the present rate, and the charge
+over the last 24 hours, one step each 15 minutes. The time left appears after 20
+minutes and 3 % of use. It is an estimate. The graph starts empty at each power-on.
+
+**Battery log: On**, or Enter on this page, writes voltage and charge each minute
+to `/log/battery.csv`.
+
+## QR code
+
+A code for the camera of a phone. Left and Right choose: the position, a link to
+a map, the callsign, the DMR ID, or the channel. Nothing is transmitted.
+
+## Audio spectrum
+
+The tones in what the receiver gives, from 0 to 4 kHz, in FM only. The top line
+is the strongest frequency and its level below full scale. Enter holds the
+picture, `*` shows or hides the peaks. With the squelch closed there may be
+nothing to see.

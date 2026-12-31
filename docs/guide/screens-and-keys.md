@@ -144,7 +144,8 @@ Menu
 |   |-- SSTV                       send, receive, saved pictures
 |   `-- Settings                   Text PTT, Mesh, Private text, Repeat,
 |                                  Send Position, Clear Inbox
-|-- GPS                            position, waypoints, trip, repeaters
+|-- GPS                            position, waypoints, trip, repeaters,
+|                                  satellites in view
 |-- Scope                          band scope with waterfall
 |-- Fox hunt
 |-- Last heard
@@ -160,7 +161,8 @@ Menu
 |   |-- More tools               missed calls, satellites, radar, locator,
 |   |                            fixed position, converter, Morse trainer,
 |   |                            one-time codes, relay, PACE plan,
-|   |                            schedules, net control
+|   |                            schedules, net control, battery,
+|   |                            QR code, audio spectrum
 |   `-- Scripts, DMR call
 |-- Games
 |-- Settings
@@ -277,3 +279,13 @@ All in **Settings > Security**:
 
 **Settings > Accessibility > Volume lock** fixes the volume so the knob cannot
 change it by accident.
+
+## Night theme and boot picture
+
+**Settings > Display**:
+
+- **Night theme on** changes the colours at night: **By the clock** between the hours
+  **Night from** and **Night to**, or **By the sun** from sunset to sunrise at your
+  position. **Night theme** is the one used then. The clock must be set.
+- **Boot screen: Picture** shows `/config/boot.bmp` at power-on, for **Boot
+  time**. 160 x 128 is best, other sizes are scaled. Without the file the logo is shown.
