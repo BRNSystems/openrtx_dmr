@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include <stdbool.h>
 #include <string.h>
 #include "core/utils.h"
 #include <stdio.h>
@@ -63,6 +64,92 @@ void stripTrailingZeroes(char *str)
             return;
         }
     }
+}
+
+// Digits that fit a double, and a uint64_t, without rounding
+#define DECIMAL_DIGITS 15
+// Beyond it the result is 0 or infinite in any case
+#define DECIMAL_EXPONENT_MAX 400
+
+static bool isDecimal(const char c)
+{
+    return (c >= '0') && (c <= '9');
+}
+
+/*
+ * The power of ten after a number, 0 when no exponent follows.
+ */
+static int parseExponent(const char **text)
+{
+    const char *p = *text;
+    int exponent = 0;
+
+    if ((*p != 'e') && (*p != 'E'))
+        return 0;
+
+    p++;
+    const bool negative = (*p == '-');
+    if ((*p == '-') || (*p == '+'))
+        p++;
+    if (!isDecimal(*p))
+        return 0;
+
+    for (; isDecimal(*p); p++) {
+        if (exponent < DECIMAL_EXPONENT_MAX)
+            exponent = (exponent * 10) + (*p - '0');
+    }
+
+    *text = p;
+    return negative ? -exponent : exponent;
+}
+
+double utils_parseDecimal(const char *text, const char **end)
+{
+    const char *p = text;
+    uint64_t mantissa = 0;
+    int exponent = 0;
+    int digits = 0;
+    bool any = false;
+    bool fraction = false;
+
+    *end = text;
+    while (*p == ' ')
+        p++;
+    const bool negative = (*p == '-');
+    if ((*p == '-') || (*p == '+'))
+        p++;
+
+    for (;; p++) {
+        if ((*p == '.') && !fraction) {
+            fraction = true;
+            continue;
+        }
+        if (!isDecimal(*p))
+            break;
+
+        any = true;
+        if (digits < DECIMAL_DIGITS) {
+            mantissa = (mantissa * 10) + (uint64_t)(*p - '0');
+            digits += (mantissa != 0) ? 1 : 0;
+            exponent -= fraction ? 1 : 0;
+        } else {
+            exponent += fraction ? 0 : 1;
+        }
+    }
+
+    if (!any)
+        return 0.0;
+
+    exponent += parseExponent(&p);
+    *end = p;
+
+    // One rounding only: the mantissa and the power are both exact
+    double power = 1.0;
+    for (int i = (exponent < 0) ? -exponent : exponent; i > 0; i--)
+        power *= 10.0;
+    double value = (double)mantissa;
+    value = (exponent < 0) ? (value / power) : (value * power);
+    return negative ? -value : value;
 }
 
 uint8_t rssiToSlevel(const rssi_t rssi)

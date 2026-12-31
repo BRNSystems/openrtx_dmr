@@ -6,11 +6,13 @@
 
 #include <errno.h>
 #include <stdbool.h>
+#include <stdio.h>
 #include <string.h>
 #include "core/ook_presets.h"
 #include "core/pocsag_rx.h"
 #include "core/settings_help.h"
 #include "core/settings_table.h"
+#include "settings_help_packed.h"
 
 /*
  * The comments of the settings file (core/config_file.h). Labels and value
@@ -90,7 +92,18 @@
     [SETTING_OOK##p##_EXTRA] = H(NULL, OOK_OLD, NULL),    \
     [SETTING_OOK##p##_CONFIGURED] = H(NULL, OOK_OLD, NULL)
 
-static const struct settingHelp help[SETTING_COUNT] = {
+/*
+ * The texts, for scripts/help_pack.py: the build packs them into
+ * settings_help_packed.h, which the code below reads. Not used otherwise, so
+ * that the compiler leaves them out. scripts/settings_doc.py reads them too.
+ */
+struct settingHelp {
+    const char *where;   ///< HELP_WHERE; NULL: none.
+    const char *text;    ///< HELP_TEXT
+    const char *choices; ///< HELP_CHOICES
+};
+
+static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
     // Display and keys
     [SETTING_BRIGHTNESS] = H(D "Brightness", "Backlight level, percent.", NULL),
     [SETTING_CONTRAST] = H(D "Contrast",
@@ -1815,9 +1828,128 @@ static const char *const sectionHelp[SECTION_COUNT] = {
     [SECTION_DSTAR] = "D-STAR",
 };
 
-const struct settingHelp *settings_help(const uint16_t id)
+/*
+ * Reads one text of settings_help_packed.h, a character at a time.
+ */
+struct helpReader {
+    size_t code;               ///< Number of the next code in helpCodes[].
+    uint16_t wait[HELP_DEPTH]; ///< Codes to unpack before it, last first.
+    uint8_t waiting;
+};
+
+static unsigned int codeAt(const size_t number)
 {
-    return &help[id];
+    const size_t bit = number * HELP_CODE_BITS;
+    const uint8_t *p = &helpCodes[bit / 8];
+    const uint32_t bits = p[0] | (p[1] << 8) | ((uint32_t)p[2] << 16);
+
+    return (bits >> (bit % 8)) & ((1U << HELP_CODE_BITS) - 1U);
+}
+
+/*
+ * The next character, 0 after the last.
+ */
+static char nextChar(struct helpReader *r)
+{
+    unsigned int code;
+
+    if (r->waiting > 0)
+        code = r->wait[--r->waiting];
+    else
+        code = codeAt(r->code++);
+
+    while (code >= HELP_FIRST_PAIR) {
+        const size_t pair = (code - HELP_FIRST_PAIR) * 2;
+        r->wait[r->waiting++] = (uint16_t)codeAt(pair + 1);
+        code = codeAt(pair);
+    }
+
+    return (char)code;
+}
+
+/*
+ * The next character of a part, 0 at its end.
+ */
+static char nextOfPart(struct helpReader *r)
+{
+    const char c = nextChar(r);
+    return (c == HELP_PART_END) ? '\0' : c;
+}
+
+static void openPart(struct helpReader *r, const uint16_t id,
+                     const enum settingHelpPart part)
+{
+    r->code = helpStarts[id];
+    r->waiting = 0;
+    for (unsigned int i = 0; i < (unsigned int)part; i++) {
+        while (nextOfPart(r) != '\0')
+            ;
+    }
+}
+
+size_t settings_help(const uint16_t id, const enum settingHelpPart part,
+                     char *buf, const size_t size)
+{
+    struct helpReader reader;
+    size_t len = 0;
+
+    openPart(&reader, id, part);
+    for (char c = nextOfPart(&reader); c != '\0'; c = nextOfPart(&reader)) {
+        if ((len + 1) < size)
+            buf[len] = c;
+        len++;
+    }
+
+    if (size > 0)
+        buf[(len < size) ? len : (size - 1)] = '\0';
+    return len;
+}
+
+void settings_helpLabel(const uint16_t id, char *buf, const size_t size)
+{
+    char where[HELP_LABEL_SIZE];
+
+    if (settings_help(id, HELP_WHERE, where, sizeof(where)) == 0) {
+        snprintf(buf, size, "%s", settings_info(id)->name);
+        return;
+    }
+
+    const char *last = where;
+    const char *next = strstr(last, HELP_PATH_SEPARATOR);
+    while (next != NULL) {
+        last = next + strlen(HELP_PATH_SEPARATOR);
+        next = strstr(last, HELP_PATH_SEPARATOR);
+    }
+    snprintf(buf, size, "%s", last);
+}
+
+bool settings_helpChoice(const uint16_t id, int64_t index, char *buf,
+                         const size_t size)
+{
+    struct helpReader reader;
+    size_t len = 0;
+    char c;
+
+    buf[0] = '\0';
+    openPart(&reader, id, HELP_CHOICES);
+    c = nextOfPart(&reader);
+    if (c == '\0')
+        return false;
+
+    for (; index > 0; index--) {
+        while ((c != '\0') && (c != '|'))
+            c = nextOfPart(&reader);
+        if (c == '\0')
+            return false;
+        c = nextOfPart(&reader);
+    }
+
+    for (; (c != '\0') && (c != '|'); c = nextOfPart(&reader)) {
+        if ((len + 1) < size)
+            buf[len++] = c;
+    }
+    buf[len] = '\0';
+    return true;
 }
 
 const char *settings_sectionHelp(const uint8_t section)
@@ -1870,9 +2002,11 @@ static bool pathMatches(const char *where, const char *menu, const char *label)
 
 int settings_helpFind(const char *menu, const char *label)
 {
+    char where[HELP_LABEL_SIZE];
+
     for (uint16_t id = 0; id < SETTING_COUNT; id++) {
-        const char *where = help[id].where;
-        if ((where != NULL) && pathMatches(where, menu, label))
+        if ((settings_help(id, HELP_WHERE, where, sizeof(where)) > 0)
+            && pathMatches(where, menu, label))
             return id;
     }
 

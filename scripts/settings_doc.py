@@ -338,26 +338,12 @@ def read_help(src, text):
 def read_fields(src, text):
     """The settings_t field, or array element, that holds each setting."""
     fields = {}
-    for case, field in re.findall(
-        r"if \(id == SETTING_(\w+)\)\s*return s->(\w+);", text
-    ):
-        fields[case] = field
-    for case, field in re.findall(
-        r"case SETTING_(\w+):\s*return (?:\(const uint8_t \*\))?s->(\w+);",
-        text
-    ):
-        fields.setdefault(case, field)
-    for prefix, array in (("SCAN_LISTEN_", "scanListen"),
-                          ("THEME_", "themeCustom")):
-        names = [n for n in src.enums if n.startswith("SETTING_" + prefix)]
-        for i, name in enumerate(names):
-            fields[name[len("SETTING_"):]] = f"{array}[{i}]"
+    for sid, value in table_entries(text, r"\bfields\[SETTING_COUNT\]\s*=\s*"):
+        fields[sid] = call(value)[1][0]
     # Bits of one field, all off
     for name in src.enums:
         if name.startswith("NET_PAGE_"):
             fields[name] = "netPages"  # Or netPagesMore
-    # The setting that getField() leaves to its default case
-    fields["REC_MIN_FREE"] = "recMinFree"
     # Two fields each, both 0 by default
     fields["KEY_F1"] = "keyF1Short"
     fields["KEY_F1_LONG"] = "keyF1Long"

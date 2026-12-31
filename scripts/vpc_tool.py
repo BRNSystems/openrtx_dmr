@@ -195,6 +195,7 @@ def speak(text: str, voice: str, trim: bool = False) -> bytes:
 
 def read_text(source: str) -> str:
     """The texts of a C source: its string literals, adjacent ones joined."""
+    source = re.sub(r"(?m)^#include.*$", "", source)
     source = re.sub(r'"\s*\n\s*"', "", source.replace("\\\n", "\n"))
     literals = re.findall(r'"((?:[^"\\\n]|\\.)*)"', source)
     return "\n".join(re.sub(r"\\.", " ", text) for text in literals)

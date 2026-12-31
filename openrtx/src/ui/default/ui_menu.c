@@ -3596,10 +3596,7 @@ void _ui_drawUsbNet(ui_state_t *ui_state)
  */
 static int netSettingName(char *buf, const uint8_t max_len, const uint16_t id)
 {
-    const char *where = settings_help(id)->where;
-    const char *name = strrchr(where, '>');
-
-    sniprintf(buf, max_len, "%s", (name != NULL) ? (name + 2) : where);
+    settings_helpLabel(id, buf, max_len);
     return 0;
 }
 

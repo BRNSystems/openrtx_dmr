@@ -38,13 +38,27 @@ TEST_CASE("Every Golay code word of the DMR voice encoder", "[ambe][golay]")
     }
 }
 
-TEST_CASE("The voice decoder repairs three wrong bits", "[ambe][golay]")
+/*
+ * The code is linear and perfect: the 2048 patterns of up to three wrong bits
+ * give each syndrome once, whatever the data is.
+ */
+TEST_CASE("The voice decoder repairs every pattern of three wrong bits",
+          "[ambe][golay]")
 {
-    for (unsigned int data = 0; data < 4096; data += 37) {
-        for (unsigned int at = 0; at < 21; at++) {
-            long block = (long)(divided(data) ^ (0x5U << at) ^ 0x400000U);
+    static const unsigned int words[] = { 0x000, 0xFFF, 0xA53 };
+    unsigned int patterns = 0;
+
+    for (unsigned int errors = 0; errors < (1U << 23); errors++) {
+        if (__builtin_popcount(errors) > 3)
+            continue;
+
+        patterns++;
+        for (const unsigned int data : words) {
+            long block = (long)(divided(data) ^ errors);
             mbe_checkGolayBlock(&block);
             REQUIRE(block == (long)data);
         }
     }
+
+    REQUIRE(patterns == 2048);
 }

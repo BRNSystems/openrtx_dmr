@@ -33,6 +33,25 @@ openrtx_def += {'FONT_UBUNTU_REGULAR': ''}
 ## OpenRTX core sources
 ##
 
+# The place of the bit fields of settings_t, for core/settings_table.c
+settings_bits_h = custom_target('settings_bits_h',
+                                input   : 'openrtx/include/core/settings.h',
+                                output  : 'settings_bits.h',
+                                command : [find_program('scripts/settings_bits.py'),
+                                           '@INPUT@', '@OUTPUT@'])
+# The help of the settings, packed: 21 KB of flash instead of 53
+settings_help_packed_h = custom_target('settings_help_packed_h',
+                                       input        : 'openrtx/src/core/settings_help.c',
+                                       output       : 'settings_help_packed.h',
+                                       depend_files : ['scripts/settings_doc.py',
+                                                       'openrtx/include/core/settings_table.h',
+                                                       'openrtx/include/core/ook_presets.h',
+                                                       'openrtx/include/core/pocsag_rx.h'],
+                                       command      : [find_program('scripts/help_pack.py'),
+                                                       '@OUTPUT@'])
+settings_gen_dep = declare_dependency(sources : [settings_bits_h,
+                                                 settings_help_packed_h])
+
 openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/settings_default.c',
                'openrtx/src/core/threads.c',
@@ -1439,7 +1458,8 @@ endforeach
 linux_opts = {
   'sources'            : linux_default_src,
   'include_directories': linux_inc,
-  'dependencies'       : [sdl_dep, threads_dep, codec2_dep, littlefs_dep],
+  'dependencies'       : [sdl_dep, threads_dep, codec2_dep, littlefs_dep,
+                          settings_gen_dep],
   'c_args'             : linux_c_args,
   'cpp_args'           : linux_cpp_args,
   'link_args'          : linux_l_args
@@ -1448,7 +1468,8 @@ linux_opts = {
 linux_small_opts = {
     'sources'            : linux_default_src,
     'include_directories': linux_inc,
-    'dependencies'       : [sdl_dep, threads_dep, codec2_dep, littlefs_dep],
+    'dependencies'       : [sdl_dep, threads_dep, codec2_dep, littlefs_dep,
+                          settings_gen_dep],
     'c_args'             : linux_small_c_args,
     'cpp_args'           : linux_small_cpp_args,
     'link_args'          : linux_l_args
@@ -1457,7 +1478,8 @@ linux_small_opts = {
 linux_mod17_opts = {
     'sources'            : linux_mod17_src,
     'include_directories': linux_inc,
-    'dependencies'       : [sdl_dep, threads_dep, codec2_dep, littlefs_dep],
+    'dependencies'       : [sdl_dep, threads_dep, codec2_dep, littlefs_dep,
+                          settings_gen_dep],
     'c_args'             : linux_mod17_c_args,
     'cpp_args'           : linux_mod17_cpp_args,
     'link_args'          : linux_l_args
@@ -1472,15 +1494,25 @@ md3x0_opts = {
   'link_args'          : ['-Wl,-T../platform/mcu/STM32F4xx/linker_script_MDx.ld']
 }
 
+# newlib has a printf family without %f, %e and %g, 15 KB smaller. Nothing
+# in this firmware prints a floating point number: test_printf_formats.py
+integer_printf_args = ['-Wl,-u,iprintf,-u,fiprintf,-u,sniprintf,-u,vsniprintf',
+                       '-Wl,--defsym=printf=iprintf',
+                       '-Wl,--defsym=fprintf=fiprintf',
+                       '-Wl,--defsym=snprintf=sniprintf',
+                       '-Wl,--defsym=vsnprintf=vsniprintf']
+
 mduv3x0_opts = {
   'sources'            : mduv3x0_src,
   'include_directories': mduv3x0_inc,
-  'dependencies'       : [codec2_dep, openambe_dep, littlefs_dep],
+  'dependencies'       : [codec2_dep, openambe_dep, littlefs_dep,
+                          settings_gen_dep],
   'c_args'             : mduv3x0_args,
   'cpp_args'           : mduv3x0_args,
   # Settings are files here: no sector of the MCU flash for them
   'link_args'          : ['-Wl,--defsym=_settings_in_files=1',
                           '-Wl,-T../platform/mcu/STM32F4xx/linker_script_MDx.ld']
+                         + integer_printf_args
 }
 
 mduv3x0p_opts = mduv3x0_opts + {
@@ -1889,7 +1921,8 @@ unit_test_core_opts = {
   'c_args'             : linux_c_args,
   'cpp_args'           : linux_cpp_args,
   'include_directories': linux_inc,
-  'dependencies'       : [sdl_dep, threads_dep, codec2_dep, littlefs_dep]}
+  'dependencies'       : [sdl_dep, threads_dep, codec2_dep, littlefs_dep,
+                          settings_gen_dep]}
 
 # Options of a test which lists all of its sources
 own_test_opts = unit_test_core_opts + {
@@ -2281,6 +2314,10 @@ w25qx_security_test = executable('w25qx_security_test',
                                  sources : unit_test_src + ['tests/unit/w25qx_security.cpp',
                                                             'platform/drivers/NVM/W25Qx.c'],
                                  kwargs  : unit_test_opts)
+
+parse_decimal_test = executable('parse_decimal_test',
+                                sources : unit_test_src + ['tests/unit/parse_decimal.cpp'],
+                                kwargs  : unit_test_opts)
 
 satellites_test = executable('satellites_test',
                              sources : unit_test_src + ['tests/unit/satellites.cpp'],
@@ -2848,7 +2885,9 @@ settings_table_test = executable('settings_table_test',
                                  kwargs  : unit_test_opts)
 
 help_test = executable('help_test',
-                       sources : unit_test_src + ['tests/unit/help.cpp'],
+                       sources : unit_test_src + ['tests/unit/help.cpp',
+                                                  'tests/unit/help_source.c',
+                                                  'tests/unit/help_source_plus.c'],
                        kwargs  : unit_test_opts)
 
 hostlink_kiss_test = executable('hostlink_kiss_test',
@@ -3288,6 +3327,7 @@ test('File Transfer Session Test', xfer_test)
 test('Zone Share Test', zone_share_test)
 test('OOK Presets Test', ook_presets_test)
 test('Waypoints Test', waypoints_test)
+test('Decimal Number Test', parse_decimal_test)
 test('Satellites Test', satellites_test)
 test('Radar Test', radar_test)
 test('Sun and Locator Test', sun_locator_test)

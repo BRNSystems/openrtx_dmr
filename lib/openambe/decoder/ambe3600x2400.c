@@ -19,6 +19,7 @@
 
 #define AMBE3600X2400_TABLES
 #include "ambe3600x2400_const.h"
+#include "ambe3600x2450_const.h" // OpenRTX: the same AmbeLmprbl[]
 #include "ambe_common.h"
 #include "mbe_compiler.h"
 #include "mbelib.h"
@@ -304,9 +305,9 @@ mbe_decodeAmbe2400Parms(char* ambe_d, mbe_parms* cur_mp, mbe_parms* prev_mp) {
     b3 |= ambe_d[16] << 2;
     b3 |= ambe_d[44] << 1;
     b3 |= ambe_d[45];
-    Gm[2] = AmbePlusPRBA24[b3][0];
-    Gm[3] = AmbePlusPRBA24[b3][1];
-    Gm[4] = AmbePlusPRBA24[b3][2];
+    Gm[2] = AmbePlusValues24[AmbePlusPRBA24[b3][0]];
+    Gm[3] = AmbePlusValues24[AmbePlusPRBA24[b3][1]];
+    Gm[4] = AmbePlusValues24[AmbePlusPRBA24[b3][2]];
 
     // load b4 from ambe_d
     b4 = 0;
@@ -317,10 +318,10 @@ mbe_decodeAmbe2400Parms(char* ambe_d, mbe_parms* cur_mp, mbe_parms* prev_mp) {
     b4 |= ambe_d[21] << 2;
     b4 |= ambe_d[46] << 1;
     b4 |= ambe_d[47];
-    Gm[5] = AmbePlusPRBA58[b4][0];
-    Gm[6] = AmbePlusPRBA58[b4][1];
-    Gm[7] = AmbePlusPRBA58[b4][2];
-    Gm[8] = AmbePlusPRBA58[b4][3];
+    Gm[5] = AmbePlusValues[AmbePlusPRBA58[b4][0]];
+    Gm[6] = AmbePlusValues[AmbePlusPRBA58[b4][1]];
+    Gm[7] = AmbePlusValues[AmbePlusPRBA58[b4][2]];
+    Gm[8] = AmbePlusValues[AmbePlusPRBA58[b4][3]];
 
 #ifdef AMBE_DEBUG
     fprintf(stderr, "b3: %i Gm[2]: %f Gm[3]: %f Gm[4]: %f b4: %i Gm[5]: %f Gm[6]: %f Gm[7]: %f Gm[8]: %f\n", b3, Gm[2],
@@ -390,10 +391,10 @@ mbe_decodeAmbe2400Parms(char* ambe_d, mbe_parms* cur_mp, mbe_parms* prev_mp) {
     //b8 |= 0; // least significant bit of hoc3 unused here, and according to the patent is forced to 0 when not used
 
     // lookup Ji
-    Ji[1] = AmbePlusLmprbl[L][0];
-    Ji[2] = AmbePlusLmprbl[L][1];
-    Ji[3] = AmbePlusLmprbl[L][2];
-    Ji[4] = AmbePlusLmprbl[L][3];
+    Ji[1] = AmbeLmprbl[L][0];
+    Ji[2] = AmbeLmprbl[L][1];
+    Ji[3] = AmbeLmprbl[L][2];
+    Ji[4] = AmbeLmprbl[L][3];
 #ifdef AMBE_DEBUG
     fprintf(stderr, "Ji[1]: %i Ji[2]: %i Ji[3]: %i Ji[4]: %i\n", Ji[1], Ji[2], Ji[3], Ji[4]);
     fprintf(stderr, "b5: %i b6: %i b7: %i b8: %i\n", b5, b6, b7, b8);
@@ -406,7 +407,7 @@ mbe_decodeAmbe2400Parms(char* ambe_d, mbe_parms* cur_mp, mbe_parms* prev_mp) {
         if (k > 6) {
             Cik[1][k] = 0;
         } else {
-            Cik[1][k] = AmbePlusHOCb5[b5][k - 3];
+            Cik[1][k] = AmbePlusValues[AmbePlusHOCb5[b5][k - 3]];
 #ifdef AMBE_DEBUG
             fprintf(stderr, "C1,%i: %f ", k, Cik[1][k]);
 #endif
@@ -416,7 +417,7 @@ mbe_decodeAmbe2400Parms(char* ambe_d, mbe_parms* cur_mp, mbe_parms* prev_mp) {
         if (k > 6) {
             Cik[2][k] = 0;
         } else {
-            Cik[2][k] = AmbePlusHOCb6[b6][k - 3];
+            Cik[2][k] = AmbePlusValues[AmbePlusHOCb6[b6][k - 3]];
 #ifdef AMBE_DEBUG
             fprintf(stderr, "C2,%i: %f ", k, Cik[2][k]);
 #endif
@@ -426,7 +427,7 @@ mbe_decodeAmbe2400Parms(char* ambe_d, mbe_parms* cur_mp, mbe_parms* prev_mp) {
         if (k > 6) {
             Cik[3][k] = 0;
         } else {
-            Cik[3][k] = AmbePlusHOCb7[b7][k - 3];
+            Cik[3][k] = AmbePlusValues[AmbePlusHOCb7[b7][k - 3]];
 #ifdef AMBE_DEBUG
             fprintf(stderr, "C3,%i: %f ", k, Cik[3][k]);
 #endif
@@ -436,7 +437,7 @@ mbe_decodeAmbe2400Parms(char* ambe_d, mbe_parms* cur_mp, mbe_parms* prev_mp) {
         if (k > 6) {
             Cik[4][k] = 0;
         } else {
-            Cik[4][k] = AmbePlusHOCb8[b8][k - 3];
+            Cik[4][k] = AmbePlusValues[AmbePlusHOCb8[b8][k - 3]];
 #ifdef AMBE_DEBUG
             fprintf(stderr, "C4,%i: %f ", k, Cik[4][k]);
 #endif

@@ -25,53 +25,13 @@
  * cannot disagree.
  */
 
-#define PATH_SEPARATOR "> "
-
 static const uint16_t *listIds;
 static uint8_t listCount;
 static const ui_state_t *listState;
 
-/*
- * The label of a setting: the last part of its menu path, else its name.
- */
-static const char *label(const uint16_t id)
-{
-    const struct settingHelp *help = settings_help(id);
-
-    if ((help == NULL) || (help->where == NULL))
-        return settings_info(id)->name;
-
-    const char *last = help->where;
-    const char *next = strstr(last, PATH_SEPARATOR);
-    while (next != NULL) {
-        last = next + strlen(PATH_SEPARATOR);
-        next = strstr(last, PATH_SEPARATOR);
-    }
-
-    return last;
-}
-
-bool _ui_settingsChoice(char *buf, const uint8_t max_len, const char *choices,
-                        int64_t index)
-{
-    while (index > 0) {
-        choices = strchr(choices, '|');
-        if (choices == NULL)
-            return false;
-        choices++;
-        index--;
-    }
-
-    const char *end = strchr(choices, '|');
-    const size_t len = (end != NULL) ? (size_t)(end - choices) :
-                                       strlen(choices);
-    snprintf(buf, max_len, "%.*s", (int)len, choices);
-    return true;
-}
-
 void _ui_settingsListLabel(char *buf, uint8_t max_len, const uint16_t id)
 {
-    snprintf(buf, max_len, "%s", label(id));
+    settings_helpLabel(id, buf, max_len);
 }
 
 int _ui_settingsListEntryName(char *buf, uint8_t max_len, uint8_t index)
@@ -79,7 +39,7 @@ int _ui_settingsListEntryName(char *buf, uint8_t max_len, uint8_t index)
     if (index >= listCount)
         return -1;
 
-    snprintf(buf, max_len, "%s", label(listIds[index]));
+    settings_helpLabel(listIds[index], buf, max_len);
     return 0;
 }
 
@@ -108,12 +68,9 @@ int _ui_settingsListText(char *buf, uint8_t max_len, const settings_t *settings,
     if (settings_getNumber(settings, id, &value) < 0)
         return -1;
 
-    const struct settingHelp *help = settings_help(id);
     const struct settingInfo *info = settings_info(id);
     const int64_t step = (info->step > 0) ? info->step : 1;
-    if ((help == NULL) || (help->choices == NULL)
-        || !_ui_settingsChoice(buf, max_len, help->choices,
-                               (value - info->min) / step))
+    if (!settings_helpChoice(id, (value - info->min) / step, buf, max_len))
         snprintf(buf, max_len, "%ld", (long)value);
 
     return 0;

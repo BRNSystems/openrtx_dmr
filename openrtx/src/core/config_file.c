@@ -16,6 +16,7 @@
 #include "core/fs.h"
 #include "core/settings_help.h"
 #include "core/settings_table.h"
+#include "core/utils.h"
 #include "core/text_file.h"
 
 #define CHUNK 128        ///< Bytes of scratch while saving.
@@ -84,6 +85,7 @@ struct parser {
     char line[CONFIG_LINE_MAX + 1];
     char text[CONFIG_LINE_MAX]; ///< A value, unquoted.
     char chunk[CHUNK];          ///< Scratch while saving.
+    char help[HELP_SIZE];       ///< Unpacked while saving.
     uint8_t bytes[BYTES_MAX];
 };
 
@@ -507,16 +509,17 @@ static int putChoices(struct parser *ps, const char *choices, int32_t value)
 
 static int writeHelp(struct parser *ps, const uint16_t id)
 {
-    const struct settingHelp *help = settings_help(id);
+    static const enum settingHelpPart comments[] = { HELP_WHERE, HELP_TEXT };
     const struct settingInfo *info = settings_info(id);
 
     int ret = put(ps, "\n");
-    if ((ret == 0) && (help->where != NULL))
-        ret = putComment(ps, "", help->where);
-    if ((ret == 0) && (help->text != NULL))
-        ret = putComment(ps, "", help->text);
-    if ((ret == 0) && (help->choices != NULL))
-        ret = putChoices(ps, help->choices, info->min);
+    for (size_t i = 0; (i < ARRAY_SIZE(comments)) && (ret == 0); i++) {
+        if (settings_help(id, comments[i], ps->help, sizeof(ps->help)) > 0)
+            ret = putComment(ps, "", ps->help);
+    }
+    if ((ret == 0)
+        && (settings_help(id, HELP_CHOICES, ps->help, sizeof(ps->help)) > 0))
+        ret = putChoices(ps, ps->help, info->min);
 
     return ret;
 }

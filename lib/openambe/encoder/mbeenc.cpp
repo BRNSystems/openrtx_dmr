@@ -25,7 +25,7 @@
 #include "ambe3600x2400_const.h"  // OpenRTX: D-STAR AMBE tables
 
 /* Lookup table for b0 (pitch) encoding */
-static const short b0_lookup[] = {
+static const uint8_t b0_lookup[] = {
 	0, 0, 0, 1, 1, 2, 2, 2,
 	3, 3, 4, 4, 4, 5, 5, 5,
 	6, 6, 7, 7, 7, 8, 8, 8,
@@ -191,17 +191,75 @@ static void encode_dstar_bits(char outp[49], const int b[9]);
 static void encode_ambe(const IMBE_PARAM *imbe_param, int b[], mbe_parms *cur_mp, mbe_parms *prev_mp, float gain_adjust, bool dstar);
 
 /*
+ * OpenRTX: the vectors of a quantizer, row after row, in one of the forms of
+ * the decoder: plain numbers, or one byte each that numbers a value.
+ */
+struct codebook {
+	const float *plain;         /* NULL: index and values hold them */
+	const uint8_t *index;
+	const float *values;
+};
+
+/*
+ * OpenRTX: the row nearest to the target, the first of equals, of every
+ * step-th one, by its first used columns, 1 to 4. value(i) is the i-th
+ * number of the codebook.
+ */
+template <int COLUMNS, typename Value>
+static inline int nearest_row(const Value &value, const float *target,
+                              const int used, const int rows, const int step)
+{
+	float error = 0.0f;
+	int best = 0;
+
+	for (int n = 0; n < rows; n += step) {
+		const int row = n * COLUMNS;
+		float err = 0.0f;
+		float diff = target[0] - value(row); err += diff * diff;
+		/* Not a loop: used is mostly constant, and it is 512 rows */
+		if (used > 1) {
+			diff = target[1] - value(row + 1); err += diff * diff;
+		}
+		if (used > 2) {
+			diff = target[2] - value(row + 2); err += diff * diff;
+		}
+		if (used > 3) {
+			diff = target[3] - value(row + 3); err += diff * diff;
+		}
+		if (n == 0 || err < error) {
+			error = err;
+			best = n;
+		}
+	}
+
+	return best;
+}
+
+template <int COLUMNS>
+static inline int nearest(const struct codebook &book, const float *target,
+                          const int used, const int rows, const int step = 1)
+{
+	if (book.plain != NULL)
+		return nearest_row<COLUMNS>(
+			[&](const int i) { return book.plain[i]; },
+			target, used, rows, step);
+
+	return nearest_row<COLUMNS>(
+		[&](const int i) { return book.values[book.index[i]]; },
+		target, used, rows, step);
+}
+
+/*
  * OpenRTX: the quantizers of AMBE+2 (DMR) and of AMBE (D-STAR), in place of
  * the branches on dstar around every table of encode_ambe() in OP25.
  */
 struct ambe_quantizers {
-	const float *L;             /* harmonics of a pitch */
-	const int (*Vuv)[8];
-	const int (*Lmprbl)[4];
+	const uint8_t *L;           /* harmonics of a pitch */
+	const uint8_t (*Vuv)[8];
 	const float *Dg;
-	const float (*PRBA24)[3];
-	const float (*PRBA58)[4];
-	const float (*HOC[4])[4];
+	struct codebook PRBA24;
+	struct codebook PRBA58;
+	struct codebook HOC[4];
 	uint8_t vuv_max;            /* entries to try */
 	uint8_t dg_max;
 	uint8_t hoc_max[4];
@@ -209,16 +267,22 @@ struct ambe_quantizers {
 };
 
 static const struct ambe_quantizers DMR_QUANTIZERS = {
-	AmbeLtable, AmbeVuv, AmbeLmprbl, AmbeDg, AmbePRBA24, AmbePRBA58,
-	{ AmbeHOCb5, AmbeHOCb6, AmbeHOCb7, AmbeHOCb8 },
+	AmbeLtable, AmbeVuv, AmbeDg,
+	{ AmbePRBA24[0], NULL, NULL }, { AmbePRBA58[0], NULL, NULL },
+	{ { AmbeHOCb5[0], NULL, NULL }, { AmbeHOCb6[0], NULL, NULL },
+	  { AmbeHOCb7[0], NULL, NULL }, { AmbeHOCb8[0], NULL, NULL } },
 	17, 32, { 32, 16, 16, 8 }, { 1, 1, 1, 1 },
 };
 
 /* The least significant bit of b[8] is not sent, and taken for 0 */
 static const struct ambe_quantizers DSTAR_QUANTIZERS = {
-	AmbePlusLtable, AmbePlusVuv, AmbePlusLmprbl, AmbePlusDg,
-	AmbePlusPRBA24, AmbePlusPRBA58,
-	{ AmbePlusHOCb5, AmbePlusHOCb6, AmbePlusHOCb7, AmbePlusHOCb8 },
+	AmbePlusLtable, AmbePlusVuv, AmbePlusDg,
+	{ NULL, AmbePlusPRBA24[0], AmbePlusValues24 },
+	{ NULL, AmbePlusPRBA58[0], AmbePlusValues },
+	{ { NULL, AmbePlusHOCb5[0], AmbePlusValues },
+	  { NULL, AmbePlusHOCb6[0], AmbePlusValues },
+	  { NULL, AmbePlusHOCb7[0], AmbePlusValues },
+	  { NULL, AmbePlusHOCb8[0], AmbePlusValues } },
 	16, 64, { 16, 16, 16, 16 }, { 1, 1, 1, 2 },
 };
 
@@ -402,7 +466,7 @@ static void encode_ambe(const IMBE_PARAM *imbe_param, int b[], mbe_parms *cur_mp
 	}
 
 	/* DCT */
-	const int *J = q.Lmprbl[imbe_param->num_harms];
+	const uint8_t *J = AmbeLmprbl[imbe_param->num_harms];
 	float *c[4];
 	int acc = 0;
 	for (int i = 0; i < 4; i++) {
@@ -415,7 +479,8 @@ static void encode_ambe(const IMBE_PARAM *imbe_param, int b[], mbe_parms *cur_mp
 		for (int k = 1; k <= J[i-1]; k++) {
 			float s = 0.0f;
 			for (int j = 1; j <= J[i-1]; j++) {
-				s += c[i-1][j-1] * cosf((float)M_PI * ((float)k - 1.0f) * ((float)j - 0.5f) / (float)J[i-1]);
+				/* OpenRTX: cosf(0) is 1, one call in k less */
+				s += (k == 1) ? c[i-1][j-1] : c[i-1][j-1] * cosf((float)M_PI * ((float)k - 1.0f) * ((float)j - 0.5f) / (float)J[i-1]);
 			}
 			C[i-1][k-1] = s / (float)J[i-1];
 		}
@@ -436,55 +501,22 @@ static void encode_ambe(const IMBE_PARAM *imbe_param, int b[], mbe_parms *cur_mp
 	for (int m = 1; m <= 8; m++) {
 		G[m-1] = 0.0f;
 		for (int i = 1; i <= 8; i++) {
-			G[m-1] += R[i-1] * cosf((float)M_PI * ((float)m - 1.0f) * ((float)i - 0.5f) / 8.0f);
+			G[m-1] += (m == 1) ? R[i-1] : R[i-1] * cosf((float)M_PI * ((float)m - 1.0f) * ((float)i - 0.5f) / 8.0f);
 		}
 		G[m-1] /= 8.0f;
 	}
 
-	/* b[3] - PRBA24 */
-	for (int i = 0; i < 512; i++) {
-		float err = 0.0f;
-		float diff = G[1] - q.PRBA24[i][0]; err += diff * diff;
-		diff = G[2] - q.PRBA24[i][1]; err += diff * diff;
-		diff = G[3] - q.PRBA24[i][2]; err += diff * diff;
-		if (i == 0 || err < error) {
-			error = err;
-			error_index = i;
-		}
-	}
-	b[3] = error_index;
-
-	/* b[4] - PRBA58 */
-	for (int i = 0; i < 128; i++) {
-		float err = 0.0f;
-		float diff = G[4] - q.PRBA58[i][0]; err += diff * diff;
-		diff = G[5] - q.PRBA58[i][1]; err += diff * diff;
-		diff = G[6] - q.PRBA58[i][2]; err += diff * diff;
-		diff = G[7] - q.PRBA58[i][3]; err += diff * diff;
-		if (i == 0 || err < error) {
-			error = err;
-			error_index = i;
-		}
-	}
-	b[4] = error_index;
+	b[3] = nearest<3>(q.PRBA24, &G[1], 3, 512);
+	b[4] = nearest<4>(q.PRBA58, &G[4], 4, 128);
 
 	/* b[5] to b[8] - higher order coefficients */
 	for (int ii = 1; ii <= 4; ii++) {
 		b[4+ii] = 0;
 		if (J[ii-1] <= 2)
 			continue;
-		for (int n = 0; n < q.hoc_max[ii-1]; n += q.hoc_step[ii-1]) {
-			float err = 0.0f;
-			for (int j = 1; j <= J[ii-1] - 2 && j <= 4; j++) {
-				float diff = q.HOC[ii-1][n][j-1] - C[ii-1][j+2-1];
-				err += diff * diff;
-			}
-			if (n == 0 || err < error) {
-				error = err;
-				error_index = n;
-			}
-		}
-		b[4+ii] = error_index;
+		const int used = (J[ii-1] < 6) ? J[ii-1] - 2 : 4;
+		b[4+ii] = nearest<4>(q.HOC[ii-1], &C[ii-1][2], used,
+		                     q.hoc_max[ii-1], q.hoc_step[ii-1]);
 	}
 
 	/* Update decoder state with quantized values */
