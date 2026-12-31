@@ -18,8 +18,10 @@
 #include <stdio.h>
 #include <string.h>
 
-#define ROW_SIZE 32       ///< Bytes of a text of a row.
-#define CLOCK_YEAR_MIN 25 ///< A clock before 2025 was never set.
+#define ROW_SIZE 32          ///< Bytes of a text of a row.
+#define CLOCK_YEAR_MIN 25    ///< A clock before 2025 was never set.
+#define JUMP_STEPS 10        ///< Steps of a setting for * and #.
+#define LONG_RANGE_STEPS 100 ///< From here on they work.
 
 static int optionsEnter(void);
 static bool optionsKey(const kbd_msg_t msg, bool *home);
@@ -62,6 +64,11 @@ static const uint16_t options[] = {
     SETTING_GPS_FIXED,
 #ifdef CONFIG_CONVERTER
     SETTING_CONVERTER_ON,    SETTING_CONVERTER_TX,
+#endif
+#ifdef CONFIG_RX_FILTER
+    SETTING_RX_BASS,         SETTING_RX_MID,
+    SETTING_RX_TREBLE,       SETTING_RX_NOTCH,
+    SETTING_RX_NOTCH_HZ,
 #endif
 #ifdef CONFIG_SATELLITES
     SETTING_SAT_DOPPLER,     SETTING_SAT_MIN_ELEVATION,
@@ -170,6 +177,20 @@ static int optionsEnter(void)
     return 0;
 }
 
+/*
+ * Many steps at once, for a setting with a long range.
+ */
+static void optionJump(const bool up)
+{
+    const struct settingInfo *info = settings_info(options[option]);
+
+    if ((info->max - info->min) < (info->step * LONG_RANGE_STEPS))
+        return;
+
+    for (size_t i = 0; i < JUMP_STEPS; i++)
+        _ui_settingsListChange(options[option], up);
+}
+
 static bool optionsKey(const kbd_msg_t msg, bool *home)
 {
     (void)home;
@@ -181,6 +202,8 @@ static bool optionsKey(const kbd_msg_t msg, bool *home)
         _ui_settingsListChange(options[option], true);
     else if (msg.keys & KEY_LEFT)
         _ui_settingsListChange(options[option], false);
+    else if (msg.keys & (KEY_STAR | KEY_HASH))
+        optionJump((msg.keys & KEY_HASH) != 0);
 
     return true;
 }
