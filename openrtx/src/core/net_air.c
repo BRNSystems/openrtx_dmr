@@ -336,10 +336,16 @@ static bool inCodeplug(const uint32_t id)
     contact_t contact;
     bool found = false;
 
-    pthread_mutex_lock(&state_mutex);
-    for (uint16_t i = 0; !found && (cps_readContact(&contact, i) == 0); i++)
+    // The mutex for one contact at a time: a long list takes seconds, and the
+    // UI waits for it
+    for (uint16_t i = 0; !found; i++) {
+        pthread_mutex_lock(&state_mutex);
+        const int ret = cps_readContact(&contact, i);
+        pthread_mutex_unlock(&state_mutex);
+        if (ret != 0)
+            break;
         found = rtx_isDmrMode(contact.mode) && (contact.info.dmr.id == id);
-    pthread_mutex_unlock(&state_mutex);
+    }
 
     return found;
 }
