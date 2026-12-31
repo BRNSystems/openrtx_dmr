@@ -66,3 +66,25 @@ TEST_CASE("Over log: the 5-tone ID of the caller", "[overlog][selcall]")
     REQUIRE(records == 2);
     REQUIRE(done.src[0] == '\0');
 }
+
+TEST_CASE("Over log: the ship number of a long ATIS ID", "[overlog][selcall]")
+{
+    static constexpr char ATIS[] = "9000031234";
+    struct overLog ol;
+    struct eventRecord done;
+    rtxStatus_t status = {};
+    datetime_t time = {};
+
+    overlog_reset(&ol, 0);
+    status.opMode = OPMODE_FM;
+    status.opStatus = RX;
+    status.rxActivity = 1;
+    REQUIRE_FALSE(overlog_update(&ol, &status, -90, 1000, &time, &done));
+    REQUIRE_FALSE(overlog_update(&ol, &status, -90, 3000, &time, &done));
+    memcpy(status.fmRxId, ATIS, sizeof(ATIS));
+    status.rxActivity = 0;
+    REQUIRE_FALSE(overlog_update(&ol, &status, -90, 3010, &time, &done));
+    REQUIRE(overlog_update(&ol, &status, -90, 3010 + 2 * OVERLOG_HOLD_MS, &time,
+                           &done));
+    REQUIRE(memcmp(done.src, "000031234", EVENTLOG_PARTY_LEN) == 0);
+}

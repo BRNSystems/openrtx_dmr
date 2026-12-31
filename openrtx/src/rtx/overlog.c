@@ -238,6 +238,22 @@ static bool message(struct overLog *ol, const rtxStatus_t *status,
     return true;
 }
 
+#ifdef CONFIG_SELCALL
+/*
+ * The end of a long ID tells callers apart: an ATIS number is a 9 and the
+ * number of the ship.
+ */
+static void setFmCaller(char *dst, const char *id)
+{
+    const size_t length = strlen(id);
+    const size_t skip = (length > EVENTLOG_PARTY_LEN) ?
+                            (length - EVENTLOG_PARTY_LEN) :
+                            0U;
+
+    setParty(dst, id + skip, length - skip);
+}
+#endif
+
 bool overlog_update(struct overLog *ol, const rtxStatus_t *status,
                     const rssi_t rssi, const long long now,
                     const datetime_t *time, struct eventRecord *done)
@@ -261,7 +277,7 @@ bool overlog_update(struct overLog *ol, const rtxStatus_t *status,
 #ifdef CONFIG_SELCALL
             // An ID sent at PTT release is known only after the signal
             if (status->opMode == OPMODE_FM)
-                setParty(ol->rec.src, status->fmRxId, sizeof(status->fmRxId));
+                setFmCaller(ol->rec.src, status->fmRxId);
 #endif
             if (heard) {
                 ol->heard = now;
