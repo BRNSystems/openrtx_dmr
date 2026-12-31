@@ -9,8 +9,11 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <vector>
 
+#include "ambe3600x2400_const.h"
+#include "ambe3600x2450_const.h"
 #include "core/ambe.h"
 #include "mbeenc.h"
 
@@ -166,4 +169,46 @@ TEST_CASE("The silence frame of D-STAR is silent", "[ambe][dstar]")
 
     CAPTURE(levelOf(pcm));
     CHECK(levelOf(pcm) < 100.0f);
+}
+
+/*
+ * FNV-1a over the bits of the numbers of a table, whose entries are numbers
+ * or number the values.
+ */
+template <size_t ROWS, size_t COLUMNS>
+static uint32_t tableHash(const uint8_t (&table)[ROWS][COLUMNS],
+                          const float *values)
+{
+    uint32_t hash = 2166136261U;
+
+    for (size_t i = 0; i < (ROWS * COLUMNS); i++) {
+        const uint8_t entry = table[i / COLUMNS][i % COLUMNS];
+        const float number = (values != nullptr) ? values[entry] : entry;
+        uint32_t bits;
+        memcpy(&bits, &number, sizeof(bits));
+        for (int shift = 0; shift < 32; shift += 8)
+            hash = (hash ^ ((bits >> shift) & 0xFF)) * 16777619U;
+    }
+
+    return hash;
+}
+
+TEST_CASE("The packed tables hold the numbers of the plain ones", "[ambe]")
+{
+    // The hashes are of the float and int tables of mbelib-neo
+    CHECK(tableHash(AmbePlusPRBA24, AmbePlusValues24) == 0x1BB226E0);
+    CHECK(tableHash(AmbePlusPRBA58, AmbePlusValues) == 0x77B973FB);
+    CHECK(tableHash(AmbePlusHOCb5, AmbePlusValues) == 0x52BDFAAE);
+    CHECK(tableHash(AmbePlusHOCb6, AmbePlusValues) == 0x2FE3EE9E);
+    CHECK(tableHash(AmbePlusHOCb7, AmbePlusValues) == 0x12E0EB5D);
+    CHECK(tableHash(AmbePlusHOCb8, AmbePlusValues) == 0xD401C3FC);
+    CHECK(tableHash(AmbePlusVuv, nullptr) == 0x9CD73CC5);
+    CHECK(tableHash(AmbeVuv, nullptr) == 0xA096F718);
+    CHECK(tableHash(AmbeLmprbl, nullptr) == 0x0B21C905);
+    using plusRow_t = const uint8_t[1][126];
+    using row_t = const uint8_t[1][120];
+    CHECK(tableHash(reinterpret_cast<plusRow_t &>(AmbePlusLtable), nullptr)
+          == 0x729B9D01);
+    CHECK(tableHash(reinterpret_cast<row_t &>(AmbeLtable), nullptr)
+          == 0x51BCE7C1);
 }

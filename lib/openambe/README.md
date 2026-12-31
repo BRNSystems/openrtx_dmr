@@ -71,6 +71,11 @@ Each one is marked `OpenRTX:` in the source.
   `3fbe8120ed38f4261cfd7c9b62d25d6e5a03d787`, GPL-3.0-or-later. The gain takes
   the previous frame into account and b[8] has four bits, as the decoder has
   it.
+- `decoder/ambe3600x2400_const.h`, `ambe3600x2450_const.h`: counts and flags
+  are bytes, and the vectors of D-STAR, which have only 44 and 104 different
+  numbers, are one byte each into a list of them, 10 KB less. The numbers are
+  the same, checked by `tests/unit/ambe_voice.cpp`; `encoder/mbeenc.cpp` reads
+  both forms with `nearest()`.
 
 ## Patents
 
