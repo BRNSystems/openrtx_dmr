@@ -12,9 +12,9 @@ The radio can carry data packets of the internet protocol (IP) over DMR and M17,
 and can be a network card for a PC. This is slow: about 200 bytes a second in
 DMR. It is good for short messages, status reports and tests.
 
-It was tested between simulated radios. **On the air it is untested.** The
-network connection between a Linux PC and the radio was tested on a real radio.
-Windows and macOS were not tried.
+Tested on a real radio: the network connection to a Linux PC, and pings and data
+over M17 on the air. IP over DMR was tested between simulated radios only. Windows
+and macOS were not tried.
 
 ## Addresses
 
@@ -31,6 +31,48 @@ To calculate it: divide the ID by 65536 and keep the rest; that rest / 256 is x,
 what is left is y. Example: ID 1234567 is 10.184.214.135. This works by itself
 with stations whose DMR ID starts like yours (the same country) and with those
 heard lately; for others see the file below.
+
+### Who is reached how
+
+There are two networks, the cable and the air, and the radio stands between them.
+**A radio and the PC on its cable share one DMR ID, so on the air they are one
+address.** Only at the cable they are two.
+
+```
+        cable (USB)                      air (DMR or M17)
+ PC A ================ radio A  - - - - - - - - - -  radio B ======== PC B
+ 10.184.214.135    10.184.255.1                     its own PC sees it as
+                                                     10.184.255.1
+ \_____ together 12.18.214.135 _____/      \____ together 12.18.214.136 ____/
+         (ID 1234567)                               (ID 1234568)
+```
+
+| From | To | Type this | On the air |
+|---|---|---|---|
+| PC A | radio A | 10.184.255.1 | nothing is sent |
+| PC A | station B | 10.184.214.136 | 12.18.214.135 to 12.18.214.136 |
+| PC A | itself | 10.184.214.135 | nothing is sent |
+| radio A, **Tools > Ping** | station B | the ID 1234568, or 12.18.214.136 | the same |
+| station B | station A | 10.184.214.135 on PC B, the ID on radio B | 12.18.214.136 to 12.18.214.135 |
+
+Who answers at station B, the radio or the PC behind it?
+
+| Radio B | Who answers |
+|---|---|
+| USB Network is **not** open | radio B itself: ping with *Answer pings*, page and services with [By radio](#by-radio) > *Answer* |
+| USB Network is open | PC B. The radio only passes packets on; PC B answers only with *USB net TX* on |
+
+- **10.184.255.1 is always the radio on your own cable**, on every PC. Nobody
+  else can reach a radio by it, and it never goes on the air.
+- PC and radio have different addresses at the cable, so a PC always reaches its
+  own radio, whatever happens on the air.
+- While USB Network is open, others cannot reach the page of that radio, only the
+  PC. To show them the page of the radio, leave USB Network.
+- Other computers in your home network reach neither the radio nor the air: the PC
+  passes nothing on unless you set up routing on it.
+- The internet of the PC stays as it was; no packet from the air gets there.
+- For a station whose ID begins differently from yours (another country), and that
+  was not heard lately, write a line in `/config/hosts.txt`, see below.
 
 ### On the air, and other addresses
 
@@ -170,7 +212,8 @@ takes about 10 s.
   or more.
 - After the share of time is used up the radio is silent for some minutes.
 
-This was tested in a simulation only, **never on the air**.
+Pings between two devices work on the air over M17. The web page by radio is still
+being tested.
 
 ## What reaches what
 
