@@ -3456,8 +3456,9 @@ static void _ui_digitsListKey(const kbd_msg_t msg, bool *sync_rtx,
         _ui_textInputDel(buf);
     } else if (letters && input_isCharPressed(msg)) {
         // Callsigns in capitals, the longer texts as they are typed
-        const bool callsign = info->max <= sizeof(state.settings.callsign);
-        _ui_textInputKeypad(buf, (uint8_t)(info->max - 1), msg, callsign);
+        const size_t size = (size_t)info->max;
+        const bool callsign = size <= sizeof(state.settings.callsign);
+        _ui_textInputKeypad(buf, (uint8_t)(size - 1), msg, callsign);
     } else if (!letters && input_isNumberPressed(msg)) {
         _ui_numInputKeypad(buf, (uint8_t)(info->max - 1), msg);
     }
