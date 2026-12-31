@@ -1675,6 +1675,17 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "SOS beacon each minute. Only while the radio is in that mode, on "
           "the channel in use, and where it may transmit.",
           "Siren only|DMR emergency|APRS emergency"),
+    [SETTING_SAME_PLACES] =
+        H(SE "Warn counties",
+          "Only warnings for these counties: five digits each, the state and "
+          "the county (FIPS), such as 39173, one after the other. 39000 is "
+          "the whole state. Empty: all. Warnings for the whole country, and "
+          "those received badly, always count.",
+          NULL),
+    [SETTING_SAME_SOUND] =
+        H(SE "Warn sound",
+          "Sound for a warning that is shown, with the volume of the beeps.",
+          "Off|Beeps|Siren 10 s"),
     [SETTING_NET_SHELL] =
         H(NW "Command line",
           "Take commands as text from the network, on port 23. It needs the "

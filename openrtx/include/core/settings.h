@@ -79,6 +79,7 @@ enum toneTailTime {
  */
 #define SETTINGS_PIN_MIN 4
 #define SETTINGS_PIN_MAX 8
+#define SETTINGS_SAME_PLACES_MAX 30 ///< Characters of samePlaces.
 #define SETTINGS_DTMF_CODE_MAX 8 ///< Digits of dtmfCode, DTMF_CODE_MAX.
 
 /**
@@ -513,7 +514,9 @@ typedef struct
             loneAnswer     : 2,          // enum loneAnswer
             _reservedLf1   : 1;
     uint8_t loneAlarm      : 2,          // enum loneAlarm
-            _reservedLf2   : 6;
+            sameSound      : 2,          // enum sameSound, same.h
+            _reservedLf2   : 4;
+    char    samePlaces[SETTINGS_SAME_PLACES_MAX + 1]; // Counties of alerts
 }
 __attribute__((packed)) settings_t;
 

@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 340 settings in use.
+There are 342 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -188,6 +188,8 @@ Only in the `_mod` builds, for modified radios.
 | DTMF code | `dtmf_code` | fm | text, up to 8 characters | empty | Code squelch: up to 8 of 0-9, A-D, \* and #. It may come after other digits. Without one, or with other characters, nothing opens the squelch. |
 | Show callers | `selcall_rx` | fm | 0 = Off<br>1 = On | 0 = Off | Show the 5-tone ID a station sends in FM on the main screen and in the log. Takes about 8 KB of memory while in FM. |
 | ID | `selcall_id` | fm | 5 digits | `00000` | Own 5-tone ID, five digits; a digit equal to the one before is sent as the repeat tone. |
+| Warn counties | `same_places` | radio | text, up to 30 characters | empty | Only warnings for these counties: five digits each, the state and the county (FIPS), such as 39173, one after the other. 39000 is the whole state. Empty: all. Warnings for the whole country, and those received badly, always count. |
+| Warn sound | `same_sound` | radio | 0 = Off<br>1 = Beeps<br>2 = Siren 10 s | 1 = Beeps | Sound for a warning that is shown, with the volume of the beeps. |
 
 ## Settings > Security
 

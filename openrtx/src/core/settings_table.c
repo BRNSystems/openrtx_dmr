@@ -555,6 +555,8 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_LONE_TIME] = NUM("lone_time", 0, LONE_TIME_NUM - 1),
     [SETTING_LONE_ANSWER] = NUM("lone_answer", 0, LONE_ANSWER_NUM - 1),
     [SETTING_LONE_ALARM] = NUM("lone_alarm", 0, LONE_ALARM_NUM - 1),
+    [SETTING_SAME_PLACES] = TEXT("same_places", FIELD_SIZE(samePlaces)),
+    [SETTING_SAME_SOUND] = NUM("same_sound", 0, SAME_SOUND_NUM - 1),
 };
 // clang-format on
 
@@ -1121,6 +1123,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->txInMenus;
         case SETTING_TX_OWN:
             return s->txOwn;
+        case SETTING_SAME_SOUND:
+            return s->sameSound;
         case SETTING_LONE_ALARM:
             return s->loneAlarm;
         case SETTING_LONE_ANSWER:
@@ -1947,6 +1951,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         case SETTING_TX_OWN:
             s->txOwn = v;
             break;
+        case SETTING_SAME_SOUND:
+            s->sameSound = v;
+            break;
         case SETTING_LONE_ALARM:
             s->loneAlarm = v;
             break;
@@ -2190,6 +2197,8 @@ static const uint8_t *fieldData(const settings_t *s, const uint16_t id)
             return (const uint8_t *)s->mdcId;
         case SETTING_DTMF_CODE:
             return (const uint8_t *)s->dtmfCode;
+        case SETTING_SAME_PLACES:
+            return (const uint8_t *)s->samePlaces;
         case SETTING_PIN:
             return (const uint8_t *)s->pin;
         case SETTING_NET_PASSWORD:

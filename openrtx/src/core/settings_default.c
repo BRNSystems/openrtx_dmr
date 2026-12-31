@@ -18,6 +18,7 @@
 #include "core/rx_filter.h"
 #include "hwconfig.h"
 #include "protocols/data/sstv.h"
+#include "protocols/data/same.h"
 
 const settings_t default_settings =
 {
@@ -371,4 +372,6 @@ const settings_t default_settings =
     .loneTime = LONE_TIME_OFF,          // No timer
     .loneAnswer = LONE_ANSWER_1M,       // Then 30 s of countdown
     .loneAlarm = LONE_ALARM_SOUND,      // The alarm is not sent
+    .samePlaces = "",                   // Alerts for all places
+    .sameSound = SAME_SOUND_BEEPS,      // Three beeps
 };
