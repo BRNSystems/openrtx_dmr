@@ -671,6 +671,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/sat_list.c',
              'openrtx/src/core/sat_track.c',
              'openrtx/src/core/radar.c',
+             'openrtx/src/core/idle_off.c',
              'openrtx/src/core/safe_start.c',
              'openrtx/src/core/theme_auto.c',
              'openrtx/src/core/battery_log.c',
@@ -938,6 +939,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/sat_list.c',
                'openrtx/src/core/sat_track.c',
                'openrtx/src/core/radar.c',
+               'openrtx/src/core/idle_off.c',
                'openrtx/src/core/safe_start.c',
                'openrtx/src/core/theme_auto.c',
                'openrtx/src/core/battery_log.c',
@@ -2236,6 +2238,10 @@ safe_start_test = executable('safe_start_test',
                              sources : unit_test_src + ['tests/unit/safe_start.cpp'],
                              kwargs  : unit_test_opts)
 
+idle_off_test = executable('idle_off_test',
+                           sources : unit_test_src + ['tests/unit/idle_off.cpp'],
+                           kwargs  : unit_test_opts)
+
 sun_locator_test = executable('sun_locator_test',
                               sources : unit_test_src + ['tests/unit/sun_locator.cpp'],
                               kwargs  : unit_test_opts)
@@ -3194,6 +3200,7 @@ test('OOK Presets Test', ook_presets_test)
 test('Waypoints Test', waypoints_test)
 test('Satellites Test', satellites_test)
 test('Radar Test', radar_test)
+test('Idle Power Off Test', idle_off_test)
 test('Safe Start Test', safe_start_test)
 test('Night Theme Test', theme_auto_test)
 test('Battery Log Test', battery_log_test)

@@ -373,4 +373,6 @@ const settings_t default_settings =
     .safeStart = SAFE_START_OFF,        // As ever: all is on at once
     .safeStartTime = SAFE_START_30S,    // For when it is on
     .safeStartVolume = SAFE_START_25,
+    .idleOff = IDLE_OFF_NEVER,          // On until the knob
+    .idleOffRx = 1,                     // Never in the middle of a talk
 };

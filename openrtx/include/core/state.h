@@ -75,6 +75,9 @@ typedef struct {
             _reservedIm : 6;
     bool standby;           // On but dark, core/standby.h
     bool standbyEnds;       // Its time limit is near
+#ifdef CONFIG_IDLE_OFF
+    bool idleEnds;          // Off within a minute if nobody uses it
+#endif
 #ifdef CONFIG_SAFE_START
     uint16_t holdLeft;      // Seconds the safe power-on still lasts
 #endif

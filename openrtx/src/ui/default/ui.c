@@ -5195,6 +5195,30 @@ static void _ui_batteryWarnUpdate(void)
 }
 #endif
 
+#ifdef CONFIG_IDLE_OFF
+/*
+ * Beeps when an idle radio is about to go off, core/idle_off.h.
+ */
+static void _ui_idleUpdate(void)
+{
+    static const uint16_t beeps[] = { 660, 8, 440, 8, 330, 12, 0, 0 };
+    static bool ending;
+
+    if (state.idleEnds == ending)
+        return;
+
+    ending = state.idleEnds;
+    redraw_needed = true;
+    if (!ending)
+        return;
+
+    if (state.settings.blackout < BLACKOUT_SCREEN)
+        _ui_exitStandby(getTick());
+    if (!state.standby)
+        vp_beepSeries(beeps);
+}
+#endif
+
 #define CALLED_TONE_HZ 1400   ///< Called by a code, see code_squelch.h.
 #define CALLED_TONE_TICKS 20  ///< vp_tick() calls, 25 ms each.
 
@@ -5243,6 +5267,9 @@ void ui_updateFSM(bool *sync_rtx)
 #endif
 #ifdef CONFIG_BATTERY_WARN
     _ui_batteryWarnUpdate();
+#endif
+#ifdef CONFIG_IDLE_OFF
+    _ui_idleUpdate();
 #endif
 #ifdef CONFIG_SMS_HISTORY
 #ifdef CONFIG_PIN_LOCK
@@ -9536,6 +9563,10 @@ bool ui_updateGUI()
     if (!ui_state.pin_locked)
 #endif
         _ui_drawScheduleNotice();
+#endif
+#ifdef CONFIG_IDLE_OFF
+    if (last_state.idleEnds)
+        _ui_drawNoticeBox("Off in a minute: press a key");
 #endif
 #ifdef CONFIG_TX_IN_MENUS
     if (txMarked)

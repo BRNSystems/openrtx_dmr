@@ -2066,6 +2066,13 @@ static void sendRecorderEvent(void)
 }
 #endif
 
+static uint32_t framesHeard; ///< Written by the host link thread only.
+
+uint32_t hostlink_frames(void)
+{
+    return framesHeard;
+}
+
 static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
                       uint8_t *resp, size_t *respLen)
 {
@@ -2316,6 +2323,7 @@ static void handleFrame(const size_t len)
     size_t respLen;
     int status = refusedOnNetwork(f[0], f + HEADER_BYTES,
                                   dataLen - HEADER_BYTES);
+    framesHeard++;
     if (status == 0)
         status = runCommand(f[0], f + HEADER_BYTES, dataLen - HEADER_BYTES,
                             resp, &respLen);

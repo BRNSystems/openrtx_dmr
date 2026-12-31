@@ -516,6 +516,9 @@ typedef struct
             safeStartTime   : 3,         // enum safeStartTime
             safeStartVolume : 2,         // enum safeStartVolume
             _reservedSs1    : 1;
+    uint8_t idleOff        : 3,          // enum idleOffTime, idle_off.h
+            idleOffRx      : 1,          // A signal received is use
+            _reservedIo1   : 4;
 }
 __attribute__((packed)) settings_t;
 
@@ -1344,6 +1347,21 @@ enum safeStartVolume
     SAFE_START_25,
     SAFE_START_50,
     SAFE_START_VOLUMES,
+};
+
+/**
+ * Power off after this long without use, core/idle_off.h.
+ */
+enum idleOffTime
+{
+    IDLE_OFF_NEVER = 0,
+    IDLE_OFF_10M,
+    IDLE_OFF_30M,
+    IDLE_OFF_1H,
+    IDLE_OFF_2H,
+    IDLE_OFF_4H,
+    IDLE_OFF_8H,
+    IDLE_OFF_TIMES,
 };
 
 /**

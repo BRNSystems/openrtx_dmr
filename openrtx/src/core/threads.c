@@ -32,6 +32,7 @@
 #include "core/usb_sound.h"
 #include "core/audio_path.h"
 #include "core/battery_log.h"
+#include "core/idle_off.h"
 #include "core/rx_watch.h"
 #include "core/sat_track.h"
 #include "core/standby.h"
@@ -607,12 +608,66 @@ void *ui_threadFunc(void *arg)
     return NULL;
 }
 
+static void powerDown(void)
+{
+    pthread_mutex_lock(&state_mutex);
+    state.devStatus = SHUTDOWN;
+    pthread_mutex_unlock(&state_mutex);
+}
+
+#ifdef CONFIG_IDLE_OFF
+/*
+ * Whether something other than the keys and the PTT uses the radio.
+ */
+static bool workGoesOn(void)
+{
+    if ((state.settings.idleOffRx != 0) && rtx_rxSquelchOpen())
+        return true;
+#ifdef CONFIG_HOSTLINK
+    static uint32_t frames;
+    const uint32_t heard = hostlink_frames();
+    if (heard != frames) {
+        frames = heard;
+        return true;
+    }
+#endif
+#ifdef CONFIG_VOICE_RECORDER
+    struct recorderStatus recorder;
+    recorder_getStatus(&recorder);
+    if (recorder.state != RECORDER_IDLE)
+        return true;
+#endif
+#if defined(CONFIG_FILE_TRANSFER) && defined(CONFIG_USB_MTP)
+    return usbFiles_active();
+#else
+    return false;
+#endif
+}
+
+/*
+ * Power down a radio nobody uses.
+ */
+static void watchIdle(struct idleWatch *idle, const bool used,
+                      const long long now)
+{
+    const enum idleStep step =
+        idleOff_update(idle, state.settings.idleOff, used || workGoesOn(),
+                       platform_getVolumeLevel(), (uint32_t)now);
+
+    state.idleEnds = (step == IDLE_NOTICE);
+    if (step == IDLE_POWER_OFF) {
+        trace_event("idle: power off");
+        powerDown();
+    }
+}
+#endif
+
 /*
  * Follow the power knob: off powers the radio down, or puts it in standby.
  * With the knob on the radio may go dark too.
  */
 static void watchKnob(struct standbyWatch *knob, struct darkWatch *dark,
-                      const long long now)
+                      struct idleWatch *idle, const long long now)
 {
 #ifdef CONFIG_STANDBY
     const bool allowed = (state.settings.standby == STANDBY_MODE_ON);
@@ -637,11 +692,19 @@ static void watchKnob(struct standbyWatch *knob, struct darkWatch *dark,
 
     // Powering down from standby stays silent
     if (step == STANDBY_POWER_OFF) {
-        pthread_mutex_lock(&state_mutex);
-        state.devStatus = SHUTDOWN;
-        pthread_mutex_unlock(&state_mutex);
+        powerDown();
         return;
     }
+
+#ifdef CONFIG_IDLE_OFF
+    // With the knob off standby has its own limit
+    watchIdle(idle,
+              radioUsed || knob->active || (step != STANDBY_NONE)
+                  || platform_getPttStatus() || rtx_isTransmitting(),
+              now);
+#else
+    (void)idle;
+#endif
 
 #ifdef CONFIG_STANDBY
     const bool sending = !state.standby
@@ -662,6 +725,7 @@ static void watchKnob(struct standbyWatch *knob, struct darkWatch *dark,
     audioPath_muteSpeaker(standby);
 #else
     (void) dark;
+    radioUsed = false;
 #endif
 }
 
@@ -693,6 +757,7 @@ void *main_thread(void *arg)
     long long lastBeat = 0;
     struct standbyWatch knob = { 0 };
     struct darkWatch dark = { .since = (uint32_t) getTick() };
+    struct idleWatch idle = { .since = (uint32_t) getTick() };
 
     #ifdef CONFIG_WATCHDOG
     watchdog_start(WATCHDOG_TIMEOUT_MS);
@@ -718,7 +783,7 @@ void *main_thread(void *arg)
             watchdog_kick();
         #endif
 
-        watchKnob(&knob, &dark, time);
+        watchKnob(&knob, &dark, &idle, time);
 
         // Heartbeat of the trace, once a second
         if((time - lastBeat) >= 1000)

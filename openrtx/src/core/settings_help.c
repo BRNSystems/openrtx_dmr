@@ -1715,6 +1715,17 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "Highest volume while the safe power on is quiet. The volume lock "
           "is not limited.",
           "10 %|25 %|50 %"),
+    [SETTING_IDLE_OFF] =
+        H("Settings > Security > Off when idle",
+          "The radio goes off after this long without a key, the PTT, the "
+          "volume knob, a transmission or the PC. A beep and a line on the "
+          "screen come one minute before. If it starts again by itself, this "
+          "radio cannot do it: choose Off.",
+          "Off|10 min|30 min|1 h|2 h|4 h|8 h"),
+    [SETTING_IDLE_OFF_RX] =
+        H("Settings > Security > Signals count",
+          "A signal received keeps the radio on too, as a key does.",
+          OFF_ON),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {

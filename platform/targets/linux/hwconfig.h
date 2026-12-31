@@ -146,6 +146,7 @@ enum Mod17Flags {
 #define CONFIG_BATTERY_LOG /* Time left, history: docs/specs/comfort.md */
 #define CONFIG_THEME_AUTO /* Night theme by itself: docs/specs/comfort.md */
 #define CONFIG_SAFE_START /* Quiet after power-on: docs/specs/comfort.md */
+#define CONFIG_IDLE_OFF /* Off when nobody uses it: docs/specs/comfort.md */
 #define CONFIG_SATELLITES /* Passes, Doppler: docs/specs/satellites.md */
 
 /* Scripts on the radio, core/script_run.h, docs/specs/automation.md */
