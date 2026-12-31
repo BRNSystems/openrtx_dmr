@@ -123,7 +123,8 @@ Menu
 |   |-- Calculator, Ciphers, RF calculations, Unit conversion
 |   |-- Diagnostics, Ping, Packets heard
 |   |-- More tools               missed calls, satellites, radar, locator,
-|   |                            fixed position, Morse trainer
+|   |                            fixed position, Morse trainer,
+|   |                            one-time codes
 |   `-- Scripts, DMR call
 |-- Games
 |-- Settings

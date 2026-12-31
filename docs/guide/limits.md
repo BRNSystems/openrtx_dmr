@@ -70,7 +70,7 @@ They may work. Try them with a dummy load or low power before you count on them.
   so not every format can be recorded in every mode.
 - Nothing proves who sent a digital message. Anybody can use any callsign or ID.
 - The connection from the PC has no password, on the serial port and over UDP.
-- The PIN does not protect the files.
+- The PIN does not protect the files, nor the keys of the one-time codes in them.
 - Factory programming software does not work.
 - The 16 MB flash is shared by all files. With voice files and a user list about
   3.5 MB were free.

@@ -116,3 +116,33 @@ transmitted.
 Lesson 1 has K and M, each lesson adds one letter. Go on when you have about 90 %
 right. **CW speed** in **More tools > Settings** is 8, 12, 16 or 24 words per
 minute.
+
+## One-time codes
+
+The six digits a web site asks for after the password (TOTP), without a phone.
+
+**Warning: the keys are not protected.** They lie readable in a file on the
+radio. Whoever holds the radio, or copies its files, can make your codes. The
+PIN does not help. Do not use it for accounts that matter, and keep the recovery
+codes of the service somewhere else.
+
+Write a file with one account a line: a name, a comma and the key the service
+shows when you ask for "manual entry". Copy it to the radio, then delete it on
+the PC:
+
+```
+Mail,GEZD GNBV GY3T QOJQ
+Server,GEZDGNBVGY3TQOJQ,8,60
+```
+
+```
+scripts/rtxctl.py mkdir /otp
+scripts/rtxctl.py put keys.txt /otp/keys.txt
+```
+
+The two numbers at the end are the digits and the seconds a code lasts; leave
+them out for 6 and 30. Open **One-time codes**, read the warning, Enter, choose
+the account, Enter.
+
+The time must be right to about 30 seconds. "GPS time" is good. With "Time of the
+radio" in red check the clock if a code is refused.

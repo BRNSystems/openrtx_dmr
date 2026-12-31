@@ -86,6 +86,7 @@ right.
 | [position.md](position.md) | fixed position, locator, sunrise and sunset | later |
 | [missed-calls.md](missed-calls.md) | list and recordings of calls nobody answered | later |
 | [morse-trainer.md](morse-trainer.md) | hear and type Morse letters | later |
+| [one-time-codes.md](one-time-codes.md) | login codes by the clock (TOTP), keys unprotected | later |
 | [nearest-repeater.md](nearest-repeater.md) | nearest repeaters by GPS | later |
 
 ## Files, settings, recorder
