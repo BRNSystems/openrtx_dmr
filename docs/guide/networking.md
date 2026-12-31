@@ -215,6 +215,104 @@ takes about 10 s.
 Pings between two devices work on the air over M17. The web page by radio is still
 being tested.
 
+## The radio as a client
+
+The radio can also use the network itself. In **Menu > Tools**:
+
+| Entry | Purpose |
+|---|---|
+| Web pages | a small text browser |
+| Terminal | Telnet, TCP or UDP to another station or computer, and the radio's own chat |
+| IRC | one channel of an IRC server |
+
+Each has the row **Network**. Enter changes it:
+
+- **Radio (TX)**: other stations, over the DMR or M17 channel you are on. Type a
+  DMR ID as the address. **Everything is transmitted**: opening a page, each line
+  you send, and the acknowledgements of what you receive. It starts only when you
+  press a key. In IRC the radio also answers the server's PING while the screen is
+  open. The limits *Longest answer* and *Share of time* count here too; when the
+  time is used up, the screen says that it waits. TX locks count as well.
+- **PC**: over the USB cable, nothing is transmitted. The screen turns USB
+  Network on and off by itself, so `rtxctl.py` on the serial port does not work
+  meanwhile.
+
+By radio 160 bytes take 0.6 s at best, a page of 2000 characters about half a
+minute. The other end needs *Answer* on, see [By radio](#by-radio).
+
+None of it is encrypted. The browser cannot open `https` pages, which most
+websites are now. **Never type a password that you use elsewhere** into the
+terminal or into a form.
+
+### Keys
+
+- **Typing**: as in a message. `#` changes between letters and numbers, Esc
+  deletes, holding Esc leaves, Enter is done.
+- **Web pages**: up and down move through the text and its links and fields,
+  Enter opens or fills in the chosen one, Esc goes back, holding Esc closes. `0`
+  is the next part of a long page, `1` loads again, `*` types an address, `#` adds
+  a bookmark. In the list `*` removes a bookmark. They are in
+  `/config/bookmarks.txt`, one in a line: the address, a space, the name.
+  `file:/www/index.html` shows a page stored on the radio.
+- **Terminal, IRC**: Enter or a key types a line, Enter sends it. Up and down
+  scroll. Hold Esc to end.
+- In the terminal's **Host**, a port follows a colon (`*` twice, while typing letters): `10.184.55.92:4000`. Without
+  one it is 23, for IRC 6667.
+- **IRC** also takes `/me`, `/msg NICK TEXT`, `/nick`, `/join`, `/quit`.
+
+### Through the PC to the internet
+
+The PC itself is reached at once, at its 10.184.x.y address. For more it has to
+pass the packets on. On Linux, until the next restart:
+
+```
+sudo sysctl net.ipv4.ip_forward=1
+sudo iptables -t nat -A POSTROUTING -s 10.184.255.1 -j MASQUERADE
+sudo iptables -I FORWARD -s 10.184.255.1 -j ACCEPT
+sudo iptables -I FORWARD -d 10.184.255.1 -j ACCEPT
+```
+
+With another choice in **Addresses** use that address of the radio. For names such
+as `example.org` set **USB Network > Name search** to a DNS server, as 1.1.1.1.
+Empty, the radio asks the PC, which works only if a DNS server runs there. By
+radio names work only if you enter a station that answers them; numbers always
+work.
+
+### Command line and chat
+
+Two more servers of the radio, in **USB Network**, both off as delivered. They do
+not need *Services* on. By radio they also need *By radio > Answer*, and your
+radio then transmits by itself.
+
+**Command line** (`telnet 10.184.255.1`) needs the network password:
+
+- *Safe*: the radio sends a random number and takes only the right answer to it.
+  The radio's own Terminal gives it when you type the password, and so does
+  `rtxctl.py nc --shell`. The password itself is not sent.
+- *Password*: any telnet program can log in by typing the password. **Everybody
+  between the two can read it.** By radio this is never accepted.
+- `help` lists the commands: `status`, `get`, `config set`, `freq`, `mode` and a
+  few more, the same that the web page may use. *Page may change* has to be on
+  for changes. By radio there is only `status`.
+- The login proves who you are at its start only. Somebody who controls the
+  network between can take over the connection. Whoever records a login can try
+  passwords at home: take a long random one.
+
+**Group messages** is a chat room at port 87: `telnet 10.184.255.1 87`. Type a
+name, then lines. **It has no password.** `/who` lists who is there, `/quit`
+leaves. You take part on the radio with **Terminal > Kind: Own chat**. Three
+connections at most, web pages included. Nothing is stored. By radio each line is
+transmitted once for each station in the room.
+
+### From the PC, by radio
+
+`rtxctl.py nc 1234567 23` uses the serial port to open a connection from your
+radio to another station, and `--udp` sends a datagram for each line. It
+transmits.
+
+All this was tested with programs on Linux in a simulated network and between
+simulated radios, **not yet on a radio or on the air**.
+
 ## What reaches what
 
 "Control" is the full set of commands of `rtxctl.py`: settings, files, codeplug,

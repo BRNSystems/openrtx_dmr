@@ -72,12 +72,12 @@ for each page, `Connection: close`.
   what is used. Content-Length, chunked, or up to the end. Up to 3 redirects
   are followed, which each cost a round trip. Only text is shown.
 - **Page** (`core/html_text.c`, HTML Living Standard, 13.2.5, much
-  simplified): a 2 KB window of text with 16 links and form fields. When it
+  simplified): a 2 KB window of text with 24 links and form fields. When it
   is full the radio stops reading and drops the connection; "More" loads the
   page again and skips what was shown. script, style and comments are left
   out. UTF-8 becomes ASCII where a letter has one.
-- **Forms**: GET, with text fields, hidden ones and buttons. A form with POST
-  or other fields is shown and says that it cannot be sent.
+- **Forms**: GET and POST (urlencoded), with text fields, hidden ones and
+  buttons.
 - **Password**: Digest with SHA-256 (RFC 7616), as the radio's own pages ask
   for. The realm, the nonce and the path are signed; the password is typed
   for a host and forgotten with the screen. Basic would show it to everybody
@@ -91,16 +91,16 @@ Over DMR 160 bytes take 0.6 s in the best case, and the 2 KB of a window about
 
 ## Terminal
 
-`core/net_term.c`: 1 KB of the last lines, and a line typed on the keypad.
-Telnet (RFC 854): every option is refused (RFC 1143 rule: once), commands are
-dropped. Raw TCP sends the line with CR LF as well. UDP sends each line as a
+`core/net_term.c`, with `core/net_console.c`: 1.2 KB of the last lines, and a
+line typed on the keypad. Telnet (RFC 854): every option is refused, at most 40
+times in a connection, and commands are dropped. Raw TCP sends the line with CR LF as well. UDP sends each line as a
 datagram. Control characters and escape sequences are dropped.
 
 ## IRC
 
 `core/irc.c` (RFC 1459, 2812, and modern.ircdocs.horse): NICK, USER, one
 channel, PRIVMSG, NOTICE, JOIN, PART, QUIT, topic and errors; PING gets its
-PONG. A nick in use gets a `_`. CTCP is not answered, but /me is shown.
+PONG, one in 20 s. A nick in use gets a `_`. CTCP is not answered, but /me is shown.
 `/config/irc.txt`: server[:port], nick and channel, a line each. No password,
 as there is no TLS.
 
@@ -109,7 +109,8 @@ open, which says so, and within the limits.
 
 ## Command line
 
-`net_shell`, port 23, telnet or raw TCP; one at a time. Off by default. It
+`core/net_shell.c`, on a connection of `core/net_talk.c`. `net_shell`, port 23,
+telnet or raw TCP; one at a time. Off by default. It
 needs `net_password`.
 
     OpenRTX challenge: 0123456789abcdef0123456789abcdef
@@ -124,12 +125,14 @@ needs `net_password`.
 - The challenge proves who logs in, not who writes later: who controls the
   line can take over the connection. The commands are those that the network
   may give anyway.
-- Commands: `help`, `status`, `exit`, and those of
-  [automation](automation.md) that the web pages allow
-  (`netGuard_page()`, `netGuard_settingWritable()`). None transmits. By
-  radio it only reads: `status` and GET.
+- Commands: `help`, `status`, `exit`, `get SETTING` (no secrets), and those
+  of [automation](automation.md) that the web pages allow
+  (`netGuard_page()`, `netGuard_settingWritable()`), with `net_change` on.
+  None transmits. By radio there is only `status`, as nothing signs a line.
 - Wrong passwords count and wait as those of the pages do (Guessing in
-  net-services.md). 10 minutes of silence end it.
+  net-services.md); the third on a connection ends it. A minute without a
+  login ends it (5 by radio), after it 10 minutes of silence. A new password
+  ends it too.
 
 ## Chat room
 
@@ -137,13 +140,19 @@ needs `net_password`.
 password: a line of one goes to all others, with the name typed first. The
 radio's user takes part in the terminal, as "(radio)". By radio only with
 Answer on (`net_air`), and then the radio transmits each line to each station
-there. 4 at a time, together with the pages. Nothing is stored.
+there. 3 at a time (`TCP_CONNS`), together with the pages. Who does not read
+loses lines. Names have letters, digits, `-`, `_` and `/`, so nobody can be
+"(radio)". Nothing is stored.
+
+Both servers run without `net_services`. A connection takes 0.9 KB of heap,
+and is refused with less than 8 KB free.
 
 ## From the PC
 
 `rtxctl.py nc HOST PORT` opens the radio's connection over the host link, so
 that the PC reaches a station by radio without USB Network. Host link command
-0x5C, first byte the operation: open, status, read, write, close. It closes
+0x5C (`core/hostlink_net.h`), first byte the operation: open, status, read,
+write, close. It closes
 after 60 s without a command. By radio and by the network it is refused
 (`net_guard.c`): else a stranger could make the radio call.
 
@@ -160,6 +169,8 @@ or run a command.
 - `tests/unit/net_socket.cpp`: the client against the firmware's own servers,
   over the cable and the by-radio code, with 0, 10 and 25 % of packets lost
   (`far_station.hpp`).
-- `tests/unit/browser.cpp`, `net_term.cpp`, `irc.cpp`, `net_shell.cpp`.
-- `scripts/net_services_check.py`: against programs of the PC through a
-  network interface.
+- `tests/unit/browser.cpp`, `net_console.cpp`, `net_term.cpp`,
+  `irc.cpp`, `net_talk.cpp`.
+- `scripts/net_clients_check.py`: against programs of the PC through a
+  network interface (python's web server, dnsmasq, busybox telnetd, ncat,
+  telnet).

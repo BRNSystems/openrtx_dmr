@@ -27,7 +27,7 @@ control from a PC.
 | [Files on the radio](files.md) | folders, USB Files, settings.ini, CSV codeplug |
 | [Scripts on the radio](scripts.md) | automation, with worked examples |
 | [Standby and event log](standby-and-log.md) | staying on with the knob off, Last heard |
-| [Networking](networking.md) | USB Network, IP over DMR and M17, KISS, what reaches what |
+| [Networking](networking.md) | USB Network, web pages, terminal, IRC, IP over DMR and M17, KISS, what reaches what |
 | [rtxctl.py](rtxctl.md) | the PC tool, by task |
 | [Settings reference](settings.md) | every setting, key, choices, default |
 | [Limits and what is untested](limits.md) | read this before you rely on something |
@@ -82,6 +82,7 @@ Everything that would transmit without your key press is **off** as delivered:
 | IP packets of the PC | Settings > DMR Extras > USB net TX |
 | APRS digipeater, frames of APRS programs | Settings > APRS |
 | Mesh relay and mesh answers | Messages > Settings |
+| Web page, command line and chat by radio | USB Network > By radio > Answer |
 | Radio games | Games > Radio games |
 | Scripts | Tools > Scripts > Settings > May transmit |
 | Transmitting while the knob is off | Settings > Security > Stay on, TX |
