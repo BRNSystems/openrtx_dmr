@@ -789,6 +789,7 @@ class FakeLink(rtxctl.Link):
             super().__init__("fake")
         finally:
             rtxctl.Port = original
+        self.seq = 0  # Known numbers for drop
 
     def pipeline(self, cmd, payloads, timeout=TIMEOUT_S):
         return super().pipeline(cmd, payloads, timeout)
@@ -818,6 +819,17 @@ class Pipeline(unittest.TestCase):
         self.link.port.drop = {3, 4, 20}
         data = rtxctl.nvm_read(self.link, 0, 0, 64 * 1024)
         self.assertEqual(data, bytes(self.radio.flash[:64 * 1024]))
+
+    def test_once_is_not_sent_again(self):
+        seen = []
+        self.radio.command = lambda cmd, payload: seen.append(cmd) or b""
+        self.link.port.drop = {1, 2}
+        with self.assertRaises(rtxctl.LinkError):
+            self.link.command(rtxctl.CMD_CONFIG, b"\x02\x02", timeout=0.05,
+                              once=True)
+        self.assertEqual(len(seen), 1)
+        self.link.command(rtxctl.CMD_CONFIG, b"\x02\x02", timeout=0.05)
+        self.assertEqual(len(seen), 3)
 
     def test_error_status_raised(self):
         original = self.radio.command

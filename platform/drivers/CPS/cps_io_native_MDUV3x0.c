@@ -563,16 +563,10 @@ int cps_writeContact(const contact_t contact, const uint16_t pos)
     return _writeFlash(address, &contactData, sizeof(contactData));
 }
 
-int cps_writeBank(const bankHdr_t *header, const uint32_t *channels,
-                  const uint16_t pos)
+static int __attribute__((noinline))
+    _writeNativeBank(const bankHdr_t *header, const uint32_t *channels,
+                     const uint16_t pos)
 {
-#ifdef CONFIG_FLASH_FS
-    _createFile();
-    if (source == CPS_SOURCE_FILE)
-        return cpsFs_writeBank(header, channels, pos);
-    if ((source == CPS_SOURCE_NONE) || fs_isMounted())
-        return -EBUSY;
-#endif
     mduv3x0Zone_t zoneData;
     mduv3x0ZoneExt_t zoneExtData;
     const size_t members = ARRAY_SIZE(zoneData.member_a)
@@ -622,6 +616,40 @@ int cps_writeBank(const bankHdr_t *header, const uint32_t *channels,
     return ret;
 }
 
+int cps_writeBank(const bankHdr_t *header, const uint32_t *channels,
+                  const uint16_t pos)
+{
+#ifdef CONFIG_FLASH_FS
+    _createFile();
+    if (source == CPS_SOURCE_FILE)
+        return cpsFs_writeBank(header, channels, pos);
+    if ((source == CPS_SOURCE_NONE) || fs_isMounted())
+        return -EBUSY;
+#endif
+    return _writeNativeBank(header, channels, pos);
+}
+
+int cps_beginBatch(const enum cpsTable table)
+{
+#ifdef CONFIG_FLASH_FS
+    _createFile();
+    if (source == CPS_SOURCE_FILE)
+        return cpsFs_beginBatch(table);
+#else
+    (void) table;
+#endif
+    return 0;
+}
+
+int cps_endBatch(void)
+{
+#ifdef CONFIG_FLASH_FS
+    if (source == CPS_SOURCE_FILE)
+        return cpsFs_endBatch();
+#endif
+    return 0;
+}
+
 int cps_slots(struct cpsSlots *slots)
 {
 #ifdef CONFIG_FLASH_FS
@@ -638,14 +666,13 @@ int cps_slots(struct cpsSlots *slots)
     return 0;
 }
 
-int cps_readBankHeader(bankHdr_t *b_header, uint16_t pos)
+/*
+ * The zone readers of the stock layout keep their frames of about 300 bytes
+ * out of the path to the codeplug file, which goes deep into littlefs.
+ */
+static int __attribute__((noinline))
+    _readNativeBankHeader(bankHdr_t *b_header, uint16_t pos)
 {
-#ifdef CONFIG_FLASH_FS
-    if (source == CPS_SOURCE_FILE)
-        return cpsFs_readBankHeader(b_header, pos);
-    if (source == CPS_SOURCE_NONE)
-        return -ENOENT;
-#endif
     if(pos >= maxNumZones) return -1;
 
     mduv3x0Zone_t zoneData;
@@ -671,14 +698,20 @@ int cps_readBankHeader(bankHdr_t *b_header, uint16_t pos)
     return 0;
 }
 
-int cps_readBankData(uint16_t bank_pos, uint16_t ch_pos)
+int cps_readBankHeader(bankHdr_t *b_header, uint16_t pos)
 {
 #ifdef CONFIG_FLASH_FS
     if (source == CPS_SOURCE_FILE)
-        return cpsFs_readBankData(bank_pos, ch_pos);
+        return cpsFs_readBankHeader(b_header, pos);
     if (source == CPS_SOURCE_NONE)
         return -ENOENT;
 #endif
+    return _readNativeBankHeader(b_header, pos);
+}
+
+static int __attribute__((noinline))
+    _readNativeBankData(uint16_t bank_pos, uint16_t ch_pos)
+{
     if(bank_pos >= maxNumZones) return -1;
 
     mduv3x0Zone_t zoneData;
@@ -697,6 +730,17 @@ int cps_readBankData(uint16_t bank_pos, uint16_t ch_pos)
         return zoneData.member_a[ch_pos] - 1;
     else
         return zoneExtData.ext_a[ch_pos - 16] - 1;
+}
+
+int cps_readBankData(uint16_t bank_pos, uint16_t ch_pos)
+{
+#ifdef CONFIG_FLASH_FS
+    if (source == CPS_SOURCE_FILE)
+        return cpsFs_readBankData(bank_pos, ch_pos);
+    if (source == CPS_SOURCE_NONE)
+        return -ENOENT;
+#endif
+    return _readNativeBankData(bank_pos, ch_pos);
 }
 
 int cps_readContact(contact_t *contact, uint16_t pos)

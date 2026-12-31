@@ -99,3 +99,12 @@ cause of the last reset with the text of the last crash, and the lowest free
 stack of each thread. Up and down scroll, Enter reads the values again, Esc
 leaves. The values and the text are on the heap while the page is open, about
 2 KB, which the free heap shown leaves out.
+
+## Deepest path without running it
+
+`scripts/stack_depth.py ELF hostlinkThread` adds up the stack frames of an
+image along its direct calls. It showed in 2026-12 that the compiler had put
+every command handler into the frame of `hostlinkThread()`, 1496 bytes below
+each command: 4436 of 4108 bytes at worst. Handlers with large locals are not
+inlined any more: 2636 bytes at worst, 2256 used in fact after file transfers
+and an import of 395 channels.

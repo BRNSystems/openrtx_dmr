@@ -34,6 +34,12 @@ enum kind {
     KIND_COUNT,
 };
 
+static const enum cpsTable tables[KIND_COUNT] = {
+    [KIND_CONTACTS] = CPS_TABLE_CONTACTS,
+    [KIND_CHANNELS] = CPS_TABLE_CHANNELS,
+    [KIND_ZONES] = CPS_TABLE_BANKS,
+};
+
 static const char *const paths[KIND_COUNT] = {
     [KIND_CONTACTS] = CODEPLUG_CSV_CONTACTS,
     [KIND_CHANNELS] = CODEPLUG_CSV_CHANNELS,
@@ -139,6 +145,7 @@ struct sink {
     struct textStamp stamp; ///< Size and CRC of what went out.
     int ret;                ///< First error.
     char line[CODEPLUG_CSV_LINE_MAX];
+    char list[CODEPLUG_CSV_LINE_MAX - (2 * CPS_STR_SIZE)]; ///< Of a zone.
 };
 
 static void out(struct sink *sk, const char *text)
@@ -242,25 +249,25 @@ static void writeZones(struct sink *sk, const uint16_t slots)
     for (uint16_t pos = 0; pos < slots; pos++) {
         bankHdr_t hdr;
         char name[CPS_STR_SIZE + 1];
-        char list[CODEPLUG_CSV_LINE_MAX - (2 * CPS_STR_SIZE)] = "";
         size_t len = 0;
 
         if ((cps_readBankHeader(&hdr, pos) < 0) || (hdr.name[0] == '\0'))
             continue;
 
+        sk->list[0] = '\0';
         for (uint16_t i = 0; i < hdr.ch_count; i++) {
             const int ch = cps_readBankData(pos, i);
-            if ((ch < 0) || ((len + 8) >= sizeof(list)))
+            if ((ch < 0) || ((len + 8) >= sizeof(sk->list)))
                 break;
-            len += (size_t)snprintf(list + len, sizeof(list) - len, "%s%d",
-                                    (len > 0) ? " " : "", ch + 1);
+            len += (size_t)snprintf(sk->list + len, sizeof(sk->list) - len,
+                                    "%s%d", (len > 0) ? " " : "", ch + 1);
         }
 
         memcpy(name, hdr.name, CPS_STR_SIZE);
         name[CPS_STR_SIZE] = '\0';
         appendNumber(sk, pos + 1UL);
         csv_append(sk->line, sizeof(sk->line), name);
-        csv_append(sk->line, sizeof(sk->line), list);
+        csv_append(sk->line, sizeof(sk->line), sk->list);
         endLine(sk);
     }
 }
@@ -769,8 +776,13 @@ static int importKind(struct importer *im, const enum kind kind,
     if (im->seen == NULL)
         return -ENOMEM;
 
-    int ret = textFile_read(paths[kind], im->line, sizeof(im->line), onLine,
-                            im);
+    int ret = cps_beginBatch(tables[kind]);
+    if (ret < 0) {
+        free(im->seen);
+        return ret;
+    }
+
+    ret = textFile_read(paths[kind], im->line, sizeof(im->line), onLine, im);
     if (ret == -ENOENT) {
         ret = 0;
     } else if ((ret == 0) && (im->columns == 0)) {
@@ -780,6 +792,10 @@ static int importKind(struct importer *im, const enum kind kind,
                && (im->report.applied > 0) && (im->report.skipped == 0)) {
         ret = deleteUnseen(im);
     }
+
+    const int written = cps_endBatch();
+    if (ret == 0)
+        ret = written;
 
     free(im->seen);
     total->applied += im->report.applied;

@@ -7,19 +7,16 @@
 #include "drivers/CPS/cps_io_fs.h"
 #include "core/fs.h"
 #include <errno.h>
+#include <pthread.h>
+#include <stdbool.h>
+#include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
 
 #define CPS_FS_MOVE_CHUNK 128 ///< Bytes moved at a time to open a gap.
-
-/**
- * Record tables of the file.
- */
-enum recordTable {
-    TABLE_CONTACTS = 0, ///< contact_t records.
-    TABLE_CHANNELS,     ///< channel_t records.
-    TABLE_BANKS,        ///< Bank offsets.
-};
+#define TABLE_PATH CPS_FS_DIR "/table.tmp"  ///< Table of a batch.
+#define NEW_PATH CPS_FS_DIR "/codeplug.tmp" ///< Codeplug of a batch.
+#define OFFSETS_STEP 32 ///< Bank offsets are allocated this many at a time.
 
 /*
  * RTXC layout, as cps_io_libc.c reads and writes it: the header, the
@@ -60,6 +57,29 @@ static int openCodeplug(struct codeplug *cp, const uint8_t flags)
 
     return 0;
 }
+
+/**
+ * Many records of one table on their way to the file: they go to TABLE_PATH
+ * in the order of their positions, with the records between them copied from
+ * the old file. At the end the new codeplug is put together at NEW_PATH.
+ */
+struct batch {
+    struct codeplug old;  ///< The codeplug as it is, open for reading.
+    struct fsFile *table; ///< The new table, NULL before the first record.
+    uint32_t *offsets;    ///< Banks only: offset of each in the table.
+    uint32_t tableBytes;  ///< Bytes in the new table.
+    int ret;              ///< First error: nothing is written after it.
+    enum cpsTable kind;   ///< The table written.
+    uint16_t next;        ///< Records in the new table.
+    uint8_t chunk[CPS_FS_MOVE_CHUNK]; ///< Bytes copied at a time.
+};
+
+static pthread_mutex_t writeLock = PTHREAD_MUTEX_INITIALIZER;
+static struct batch *batch;  ///< The batch under way.
+static pthread_t batchOwner; ///< The thread of the last batch.
+static bool batchActive;     ///< A batch is under way.
+
+static int settleBatch(const enum cpsTable kind, const uint16_t pos);
 
 /*
  * Read len bytes at offset; a short read is a record past the end.
@@ -123,7 +143,11 @@ int cpsFs_readContact(contact_t *contact, const uint16_t pos)
 {
     struct codeplug cp;
 
-    int ret = openCodeplug(&cp, FS_O_READ);
+    int ret = settleBatch(CPS_TABLE_CONTACTS, pos);
+    if (ret < 0)
+        return ret;
+
+    ret = openCodeplug(&cp, FS_O_READ);
     if (ret < 0)
         return ret;
 
@@ -145,7 +169,11 @@ int cpsFs_readChannel(channel_t *channel, const uint16_t pos)
 {
     struct codeplug cp;
 
-    int ret = openCodeplug(&cp, FS_O_READ);
+    int ret = settleBatch(CPS_TABLE_CHANNELS, pos);
+    if (ret < 0)
+        return ret;
+
+    ret = openCodeplug(&cp, FS_O_READ);
     if (ret < 0)
         return ret;
 
@@ -169,7 +197,11 @@ int cpsFs_readBankHeader(bankHdr_t *bHeader, const uint16_t pos)
     struct codeplug cp;
     uint32_t offset;
 
-    int ret = openCodeplug(&cp, FS_O_READ);
+    int ret = settleBatch(CPS_TABLE_BANKS, pos);
+    if (ret < 0)
+        return ret;
+
+    ret = openCodeplug(&cp, FS_O_READ);
     if (ret < 0)
         return ret;
 
@@ -192,7 +224,11 @@ int cpsFs_readBankData(const uint16_t bankPos, const uint16_t pos)
     uint32_t offset;
     uint32_t channel;
 
-    int ret = openCodeplug(&cp, FS_O_READ);
+    int ret = settleBatch(CPS_TABLE_BANKS, bankPos);
+    if (ret < 0)
+        return ret;
+
+    ret = openCodeplug(&cp, FS_O_READ);
     if (ret < 0)
         return ret;
 
@@ -336,7 +372,7 @@ static int openGap(struct fsFile *file, const uint32_t offset,
  */
 static int insertRecord(struct codeplug *cp, const uint32_t offset,
                         const void *record, const size_t len,
-                        const enum recordTable table)
+                        const enum cpsTable table)
 {
     int ret = openGap(cp->file, offset, len);
     if (ret < 0)
@@ -347,10 +383,10 @@ static int insertRecord(struct codeplug *cp, const uint32_t offset,
         return ret;
 
     switch (table) {
-        case TABLE_CONTACTS:
+        case CPS_TABLE_CONTACTS:
             cp->header.ct_count++;
             break;
-        case TABLE_CHANNELS:
+        case CPS_TABLE_CHANNELS:
             cp->header.ch_count++;
             break;
         default:
@@ -385,7 +421,7 @@ int cpsFs_create(void)
     return (ret < 0) ? ret : closed;
 }
 
-int cpsFs_writeContact(const contact_t *contact, const uint16_t pos)
+static int writeContact(const contact_t *contact, const uint16_t pos)
 {
     struct codeplug cp;
 
@@ -398,14 +434,14 @@ int cpsFs_writeContact(const contact_t *contact, const uint16_t pos)
         ret = -ENOENT;
     else if (pos == cp.header.ct_count)
         ret = insertRecord(&cp, offset, contact, sizeof(*contact),
-                           TABLE_CONTACTS);
+                           CPS_TABLE_CONTACTS);
     else
         ret = writeAt(cp.file, offset, contact, sizeof(*contact));
 
     return closeWritten(&cp, ret);
 }
 
-int cpsFs_writeChannel(const channel_t *channel, const uint16_t pos)
+static int writeChannel(const channel_t *channel, const uint16_t pos)
 {
     struct codeplug cp;
 
@@ -419,7 +455,7 @@ int cpsFs_writeChannel(const channel_t *channel, const uint16_t pos)
         ret = -ENOENT;
     else if (pos == cp.header.ch_count)
         ret = insertRecord(&cp, offset, channel, sizeof(*channel),
-                           TABLE_CHANNELS);
+                           CPS_TABLE_CHANNELS);
     else
         ret = writeAt(cp.file, offset, channel, sizeof(*channel));
 
@@ -490,11 +526,11 @@ static int appendBank(struct codeplug *cp)
         return ret;
 
     const uint32_t rel = (uint32_t)ret - tableEnd;
-    return insertRecord(cp, tableEnd, &rel, sizeof(rel), TABLE_BANKS);
+    return insertRecord(cp, tableEnd, &rel, sizeof(rel), CPS_TABLE_BANKS);
 }
 
-int cpsFs_writeBank(const bankHdr_t *bHeader, const uint32_t *channels,
-                    const uint16_t pos)
+static int writeBank(const bankHdr_t *bHeader, const uint32_t *channels,
+                     const uint16_t pos)
 {
     struct codeplug cp;
     uint32_t offset;
@@ -520,4 +556,404 @@ int cpsFs_writeBank(const bankHdr_t *bHeader, const uint32_t *channels,
                       bHeader->ch_count * sizeof(*channels));
 
     return closeWritten(&cp, ret);
+}
+
+/*
+ * Batches. Only the owner of a batch changes the variables below while it
+ * is active, so that it reads them without the lock, and any other thread
+ * sees at worst that the batch is not its own.
+ */
+
+static bool ownBatch(void)
+{
+    return batchActive && pthread_equal(batchOwner, pthread_self());
+}
+
+/*
+ * Copy len bytes from offset of a file to the end of another.
+ */
+static int copyBytes(struct batch *b, struct fsFile *from,
+                     const uint32_t offset, uint32_t len, struct fsFile *to)
+{
+    int ret = fs_seek(from, offset);
+
+    while ((ret >= 0) && (len > 0)) {
+        const size_t count = (len < sizeof(b->chunk)) ? len : sizeof(b->chunk);
+
+        ret = fs_read(from, b->chunk, count);
+        if ((ret >= 0) && ((size_t)ret != count))
+            ret = -EIO;
+        if (ret >= 0)
+            ret = fs_write(to, b->chunk, count);
+        if ((ret >= 0) && ((size_t)ret != count))
+            ret = -EIO;
+        len -= count;
+    }
+
+    return (ret < 0) ? ret : 0;
+}
+
+static uint16_t oldCount(const struct batch *b)
+{
+    switch (b->kind) {
+        case CPS_TABLE_CONTACTS:
+            return b->old.header.ct_count;
+        case CPS_TABLE_CHANNELS:
+            return b->old.header.ch_count;
+        default:
+            return b->old.header.b_count;
+    }
+}
+
+/*
+ * Note where the next bank starts in the new table.
+ */
+static int noteBank(struct batch *b)
+{
+    if ((b->next % OFFSETS_STEP) == 0) {
+        const size_t count = (size_t)b->next + OFFSETS_STEP;
+        uint32_t *grown = realloc(b->offsets, count * sizeof(uint32_t));
+        if (grown == NULL)
+            return -ENOMEM;
+        b->offsets = grown;
+    }
+
+    b->offsets[b->next] = b->tableBytes;
+    return 0;
+}
+
+static int copyBank(struct batch *b)
+{
+    bankHdr_t header;
+    uint32_t offset;
+
+    int ret = bankOffset(&b->old, b->next, &offset);
+    if (ret == 0)
+        ret = readAt(b->old.file, offset, &header, sizeof(header));
+    if (ret == 0)
+        ret = noteBank(b);
+    if (ret < 0)
+        return ret;
+
+    const uint32_t len = sizeof(header) + (header.ch_count * sizeof(uint32_t));
+    b->tableBytes += len;
+    return copyBytes(b, b->old.file, offset, len, b->table);
+}
+
+/*
+ * Copy the old records from the next one up to, not including, pos.
+ */
+static int copyRecords(struct batch *b, const uint16_t pos)
+{
+    int ret = 0;
+
+    if (b->kind == CPS_TABLE_BANKS) {
+        while ((ret == 0) && (b->next < pos)) {
+            ret = copyBank(b);
+            if (ret == 0)
+                b->next++;
+        }
+        return ret;
+    }
+
+    if (b->next >= pos)
+        return 0;
+
+    const bool contacts = (b->kind == CPS_TABLE_CONTACTS);
+    const uint32_t start = contacts ? sizeof(cps_header_t) :
+                                      channelsStart(&b->old.header);
+    const uint32_t size = contacts ? sizeof(contact_t) : sizeof(channel_t);
+    const uint32_t len = (pos - b->next) * size;
+
+    ret = copyBytes(b, b->old.file, start + (b->next * size), len, b->table);
+    b->tableBytes += len;
+    b->next = pos;
+    return ret;
+}
+
+/*
+ * One table of the new codeplug: the gathered one, or the bytes of the old
+ * file from offset.
+ */
+static int putTable(struct batch *b, const enum cpsTable kind,
+                    const uint32_t offset, const uint32_t len,
+                    struct fsFile *out)
+{
+    if (kind == b->kind)
+        return copyBytes(b, b->table, 0, b->tableBytes, out);
+
+    return copyBytes(b, b->old.file, offset, len, out);
+}
+
+static int putCodeplug(struct batch *b, struct fsFile *out)
+{
+    const cps_header_t *old = &b->old.header;
+    const uint32_t channels = channelsStart(old);
+    const uint32_t banks = banksStart(old);
+    cps_header_t header = *old;
+
+    switch (b->kind) {
+        case CPS_TABLE_CONTACTS:
+            header.ct_count = b->next;
+            break;
+        case CPS_TABLE_CHANNELS:
+            header.ch_count = b->next;
+            break;
+        default:
+            header.b_count = b->next;
+            break;
+    }
+
+    const int size = fs_size(b->old.file);
+    int ret = (size < 0) ? size : writeAt(out, 0, &header, sizeof(header));
+    if (ret == 0)
+        ret = putTable(b, CPS_TABLE_CONTACTS, sizeof(header),
+                       channels - sizeof(header), out);
+    if (ret == 0)
+        ret = putTable(b, CPS_TABLE_CHANNELS, channels, banks - channels, out);
+    if ((ret == 0) && (b->kind == CPS_TABLE_BANKS) && (b->next > 0)) {
+        const size_t len = b->next * sizeof(uint32_t);
+        ret = fs_write(out, b->offsets, len);
+        if (ret >= 0)
+            ret = ((size_t)ret == len) ? 0 : -EIO;
+    }
+    if (ret == 0)
+        ret = putTable(b, CPS_TABLE_BANKS, banks, (uint32_t)size - banks, out);
+
+    return ret;
+}
+
+/*
+ * Write the new codeplug from the gathered table and take it into use.
+ */
+static int finishTable(struct batch *b)
+{
+    struct fsFile *out;
+
+    int ret = copyRecords(b, oldCount(b));
+    const int closed = fs_close(b->table);
+    b->table = NULL;
+    if (ret == 0)
+        ret = closed;
+    if (ret == 0)
+        ret = fs_open(&b->table, TABLE_PATH, FS_O_READ);
+    if (ret < 0)
+        return ret;
+
+    ret = fs_open(&out, NEW_PATH, FS_O_WRITE | FS_O_CREATE | FS_O_TRUNC);
+    if (ret == 0) {
+        ret = putCodeplug(b, out);
+        const int outClosed = fs_close(out);
+        if (ret == 0)
+            ret = outClosed;
+    }
+
+    fs_close(b->table);
+    b->table = NULL;
+    fs_close(b->old.file);
+    b->old.file = NULL;
+    if (ret == 0)
+        ret = fs_rename(NEW_PATH, CPS_FS_CODEPLUG);
+
+    return ret;
+}
+
+/*
+ * What was gathered goes to the codeplug, then the batch begins again: for
+ * a step back to a record already gathered.
+ */
+static int restartBatch(struct batch *b)
+{
+    b->ret = finishTable(b);
+    if (b->ret == 0)
+        b->ret = openCodeplug(&b->old, FS_O_READ);
+    if (b->ret < 0)
+        b->old.file = NULL;
+
+    b->tableBytes = 0;
+    b->next = 0;
+    return b->ret;
+}
+
+/*
+ * Before the owner of a batch reads a record: one it gathered must be in
+ * the codeplug.
+ */
+static int settleBatch(const enum cpsTable kind, const uint16_t pos)
+{
+    if (!ownBatch() || (kind != batch->kind) || (batch->table == NULL)
+        || (pos >= batch->next))
+        return 0;
+
+    return restartBatch(batch);
+}
+
+/*
+ * Make the new table ready for the record at pos.
+ */
+static int seekRecord(struct batch *b, const uint16_t pos)
+{
+    if (b->ret < 0)
+        return b->ret;
+    if ((b->table != NULL) && (pos < b->next) && (restartBatch(b) < 0))
+        return b->ret;
+    if ((pos > oldCount(b)) && (pos > b->next))
+        return -ENOENT;
+
+    if (b->table == NULL)
+        b->ret = fs_open(&b->table, TABLE_PATH,
+                         FS_O_WRITE | FS_O_CREATE | FS_O_TRUNC);
+    if (b->ret == 0)
+        b->ret = copyRecords(b, pos);
+
+    return b->ret;
+}
+
+static int putBytes(struct batch *b, const void *buf, const size_t len)
+{
+    const int ret = fs_write(b->table, buf, len);
+
+    if (ret < 0)
+        b->ret = ret;
+    else if ((size_t)ret != len)
+        b->ret = -EIO;
+    b->tableBytes += len;
+
+    return b->ret;
+}
+
+static int batchRecord(struct batch *b, const void *record, const size_t len,
+                       const uint16_t pos)
+{
+    int ret = seekRecord(b, pos);
+    if (ret == 0)
+        ret = putBytes(b, record, len);
+    if (ret == 0)
+        b->next++;
+
+    return ret;
+}
+
+static int batchBank(struct batch *b, const bankHdr_t *header,
+                     const uint32_t *channels, const uint16_t pos)
+{
+    int ret = seekRecord(b, pos);
+    if (ret < 0)
+        return ret;
+
+    b->ret = noteBank(b);
+    if (b->ret == 0)
+        putBytes(b, header, sizeof(*header));
+    if ((b->ret == 0) && (header->ch_count > 0))
+        putBytes(b, channels, header->ch_count * sizeof(*channels));
+    if (b->ret == 0)
+        b->next++;
+
+    return b->ret;
+}
+
+/*
+ * Before a single write: 0 with writeLock taken, or -EBUSY during the batch
+ * of another thread.
+ */
+static int lockWrite(void)
+{
+    pthread_mutex_lock(&writeLock);
+    if (!batchActive)
+        return 0;
+
+    pthread_mutex_unlock(&writeLock);
+    return -EBUSY;
+}
+
+int cpsFs_writeContact(const contact_t *contact, const uint16_t pos)
+{
+    if (ownBatch() && (batch->kind == CPS_TABLE_CONTACTS))
+        return batchRecord(batch, contact, sizeof(*contact), pos);
+
+    int ret = lockWrite();
+    if (ret < 0)
+        return ret;
+
+    ret = writeContact(contact, pos);
+    pthread_mutex_unlock(&writeLock);
+    return ret;
+}
+
+int cpsFs_writeChannel(const channel_t *channel, const uint16_t pos)
+{
+    if (ownBatch() && (batch->kind == CPS_TABLE_CHANNELS))
+        return batchRecord(batch, channel, sizeof(*channel), pos);
+
+    int ret = lockWrite();
+    if (ret < 0)
+        return ret;
+
+    ret = writeChannel(channel, pos);
+    pthread_mutex_unlock(&writeLock);
+    return ret;
+}
+
+int cpsFs_writeBank(const bankHdr_t *bHeader, const uint32_t *channels,
+                    const uint16_t pos)
+{
+    if (ownBatch() && (batch->kind == CPS_TABLE_BANKS))
+        return batchBank(batch, bHeader, channels, pos);
+
+    int ret = lockWrite();
+    if (ret < 0)
+        return ret;
+
+    ret = writeBank(bHeader, channels, pos);
+    pthread_mutex_unlock(&writeLock);
+    return ret;
+}
+
+int cpsFs_beginBatch(const enum cpsTable table)
+{
+    int ret = lockWrite();
+    if (ret < 0)
+        return ret;
+
+    struct batch *b = calloc(1, sizeof(*b));
+    ret = (b == NULL) ? -ENOMEM : openCodeplug(&b->old, FS_O_READ);
+    if (ret == 0) {
+        b->kind = table;
+        batchOwner = pthread_self();
+        batch = b;
+        batchActive = true;
+    } else {
+        free(b);
+    }
+
+    pthread_mutex_unlock(&writeLock);
+    return ret;
+}
+
+int cpsFs_endBatch(void)
+{
+    if (!ownBatch())
+        return -EINVAL;
+
+    struct batch *b = batch;
+    if ((b->ret == 0) && (b->table != NULL))
+        b->ret = finishTable(b);
+    const int ret = b->ret;
+
+    if (b->table != NULL)
+        fs_close(b->table);
+    if (b->old.file != NULL)
+        fs_close(b->old.file);
+    fs_remove(TABLE_PATH);
+    if (ret < 0)
+        fs_remove(NEW_PATH);
+
+    pthread_mutex_lock(&writeLock);
+    batchActive = false;
+    batch = NULL;
+    pthread_mutex_unlock(&writeLock);
+
+    free(b->offsets);
+    free(b);
+    return ret;
 }

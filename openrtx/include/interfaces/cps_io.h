@@ -158,6 +158,38 @@ int cps_writeBank(const bankHdr_t *header, const uint32_t *channels,
                   uint16_t pos);
 
 /**
+ * The record tables of the codeplug.
+ */
+enum cpsTable {
+    CPS_TABLE_CONTACTS = 0, ///< cps_writeContact().
+    CPS_TABLE_CHANNELS,     ///< cps_writeChannel().
+    CPS_TABLE_BANKS,        ///< cps_writeBank().
+};
+
+/**
+ * Begin writing many records of one table. On a codeplug stored packed, the
+ * calling thread's writes are gathered and the codeplug is written once by
+ * cps_endBatch(), if the records come in ascending order; each step back
+ * costs one more write of the codeplug. The calling thread reads what it
+ * wrote; the others read the codeplug as it was, and cannot write it. Does
+ * nothing on a codeplug with fixed slots. Implemented by the codeplug
+ * drivers of the targets with the host link.
+ *
+ * @param table: the table to write.
+ * @return 0 on success, -EBUSY during another batch, or another negative
+ * errno value.
+ */
+int cps_beginBatch(enum cpsTable table);
+
+/**
+ * End the batch of the calling thread, writing the codeplug if a record was
+ * written. On an error the codeplug stays as the last step left it.
+ *
+ * @return 0 on success, or the first error of the batch.
+ */
+int cps_endBatch(void);
+
+/**
  * Overwrite one bank header to the codeplug stored in nonvolatile memory.
  *
  * @param b_header: data structure to be written.
