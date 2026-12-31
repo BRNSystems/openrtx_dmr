@@ -25,7 +25,10 @@
 #define READ_SIZE 128
 #define READS 8           ///< Pieces read in one call.
 #define PAGE_MAX 262144   ///< Bytes read of a page, in the search of the end.
+#define HEAD_MAX 8192     ///< Bytes before a page begins.
 #define SILENCE_MS 300000 ///< Longest wait: by radio others may talk.
+#define HEAD_MS 600000    ///< From the request to the page.
+#define LOAD_MS 1800000   ///< To all that is shown of it.
 
 struct visited {
     char url[URL_SIZE];
@@ -46,6 +49,7 @@ struct browser {
     const char *note;
     uint32_t bytes;
     uint32_t heard; ///< When something came last.
+    uint32_t began;
     uint16_t requestLen;
     uint16_t sent;
     uint16_t loginPort;
@@ -57,7 +61,7 @@ struct browser {
     bool withLogin; ///< The request had credentials.
     bool started;   ///< The head was looked at.
     bool changed;
-    bool timed;     ///< heard is set.
+    bool timed;     ///< heard and began are set.
 };
 
 static struct browser *b;
@@ -529,9 +533,21 @@ static void pollNet(const uint32_t now)
     struct netSocketStatus net;
     uint8_t buf[READ_SIZE];
 
-    if (b->timed == false)
+    if (b->timed == false) {
         b->heard = now;
+        b->began = now;
+    }
     b->timed = true;
+
+    // Whoever sends a little now and then must not hold the radio for ever
+    if ((now - b->began) >= (b->started ? LOAD_MS : HEAD_MS)) {
+        if (b->page.len > 0)
+            finish(BROWSER_SHOWN, "Cut off");
+        else
+            finish(BROWSER_FAILED, netSocket_problem(-ETIMEDOUT));
+        b->changed = true;
+        return;
+    }
 
     netSocket_status(&net);
     if (net.canWrite && (b->request != NULL))
@@ -556,7 +572,7 @@ static void pollNet(const uint32_t now)
             takeHead();
         // A redirect has begun another page
         if ((b->state != BROWSER_LOADING) || !b->started) {
-            if (b->reply.broken)
+            if (b->reply.broken || (b->bytes > HEAD_MAX))
                 finish(BROWSER_FAILED, "Not a web server");
             if ((b->state != BROWSER_LOADING) || (b->bytes == 0))
                 return;

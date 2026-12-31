@@ -297,6 +297,52 @@ TEST_CASE("The browser shows a long page in parts", "[browser]")
     REQUIRE(asked == 2);
 }
 
+TEST_CASE("The browser gives up on a reply without an end", "[browser]")
+{
+    Browser b(false, 0);
+    std::string reply = "HTTP/1.1 200 OK\r\n";
+
+    SECTION("a head that goes on")
+    {
+        while (reply.size() < 200000)
+            reply += "X-Header: value\r\n";
+        b.far.web = [&](const std::string &) {
+            return reply;
+        };
+        browser_go(b.site().c_str());
+        REQUIRE(b.load() == BROWSER_FAILED);
+        REQUIRE(b.note() == "Not a web server");
+        REQUIRE(b.view().bytes < 20000);
+    }
+    SECTION("a head that comes a few bytes at a time")
+    {
+        while (reply.size() < 8000)
+            reply += "X-Header: value\r\n";
+        b.far.dripMs = 5000;
+        b.far.web = [&](const std::string &) {
+            return reply;
+        };
+        browser_go(b.site().c_str());
+        REQUIRE(b.load() == BROWSER_FAILED);
+        REQUIRE(b.view().bytes < 3000);
+    }
+    SECTION("a page that does")
+    {
+        std::string html = "Some text. ";
+        while (html.size() < 8000)
+            html += "<b></b>";
+        reply = page(html);
+        b.far.dripMs = 5000;
+        b.far.web = [&](const std::string &) {
+            return reply;
+        };
+        browser_go(b.site().c_str());
+        REQUIRE(b.load() == BROWSER_SHOWN);
+        REQUIRE(b.note() == "Cut off");
+        REQUIRE(b.text().find("Some text.") == 0);
+    }
+}
+
 TEST_CASE("The browser shows files, but not the secret ones", "[browser]")
 {
     Browser b(true, 0);
