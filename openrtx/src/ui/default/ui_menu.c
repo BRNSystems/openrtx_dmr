@@ -83,7 +83,7 @@ static char priorSelectedMenuValue[MAX_ENTRY_LEN] = "\0";
 static bool priorEditMode = false;
 static uint32_t lastValueUpdate=0;
 
-const char *display_timer_values[] =
+const char *const display_timer_values[] =
 {
     "OFF",
     "5 s",

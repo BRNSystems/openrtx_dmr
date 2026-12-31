@@ -47,7 +47,7 @@ extern void _ui_drawSettingsModule17(ui_state_t* ui_state);
 extern void _ui_drawSettingsReset2Defaults(ui_state_t* ui_state);
 extern bool _ui_drawMacroMenu(ui_state_t* ui_state);
 
-const char *menu_items[] =
+const char *const menu_items[] =
 {
     "Settings",
 #ifdef CONFIG_GPS
@@ -58,7 +58,7 @@ const char *menu_items[] =
     "Shutdown"
 };
 
-const char *settings_items[] =
+const char *const settings_items[] =
 {
     "Display",
 #ifdef CONFIG_RTC
@@ -72,12 +72,12 @@ const char *settings_items[] =
     "Default Settings"
 };
 
-const char *display_items[] =
+const char *const display_items[] =
 {
     "Brightness",
 };
 
-const char *m17_items[] =
+const char *const m17_items[] =
 {
     "Callsign",
     "Meta Txt",
@@ -85,7 +85,7 @@ const char *m17_items[] =
     "CAN RX Check"
 };
 
-const char *module17_items[] =
+const char *const module17_items[] =
 {
     "Mic Gain",
     "PTT In",
@@ -97,7 +97,7 @@ const char *module17_items[] =
 };
 
 #ifdef CONFIG_GPS
-const char *settings_gps_items[] =
+const char *const settings_gps_items[] =
 {
     "GPS Enabled",
     "GPS Set Time",
@@ -105,7 +105,7 @@ const char *settings_gps_items[] =
 };
 #endif
 
-const char *info_items[] =
+const char *const info_items[] =
 {
     "",
     "Used heap",
@@ -114,7 +114,7 @@ const char *info_items[] =
     "BB Tuning Pot",
 };
 
-const char *authors[] =
+const char *const authors[] =
 {
     "Niccolo' IU2KIN",
     "Silvano IU2KWO",

@@ -124,29 +124,38 @@
 #define STACK_NAME_BYTES 8      ///< Thread name in a stack report.
 #define SSTV_MODE_BYTES 8       ///< Mode name in the SSTV status.
 
+/**
+ * One frame of audio of the PC.
+ */
+struct audioFrame {
+    int16_t pcm[HOSTLINK_AUDIO_SAMPLES];
+};
+
+/**
+ * A queue between the PC and another thread. Its items are on the heap, and
+ * only while the PC wants them: see setQueues().
+ */
+struct pcQueue {
+    void *items;   ///< NULL: not wanted, nothing is queued.
+    uint8_t rd;    ///< Oldest item.
+    uint8_t count; ///< Items waiting.
+};
+
 /*
- * Buffers, allocated by hostlink_init(): the rtx thread and the host link
- * thread share the packet and spy queues, under the mutex.
+ * Buffers of the link. The rtx, codec and host link threads share the
+ * queues, under the mutex.
  */
 struct hostlinkBuffers {
-    struct dmrDataPacket txPkt;             ///< From the PC, to send.
-    struct dmrDataPacket rxPkt[RX_PACKETS]; ///< Received, for the PC.
-    struct hostlinkSpy spy[SPY_FRAMES];     ///< Spied, for the PC.
-    int16_t audioRx[AUDIO_RX_FRAMES][HOSTLINK_AUDIO_SAMPLES];
-    int16_t audioTx[AUDIO_TX_FRAMES][HOSTLINK_AUDIO_SAMPLES];
-    uint16_t rowCrc[CONFIG_SCREEN_HEIGHT];           ///< Of the rows last sent.
+    struct dmrDataPacket txPkt; ///< From the PC, to send.
+    struct pcQueue rxPkt;       ///< Received, struct dmrDataPacket.
+    struct pcQueue spy;         ///< Spied, struct hostlinkSpy.
+    struct pcQueue audioRx;     ///< Received, struct audioFrame.
+    struct pcQueue audioTx;     ///< Of the PC, struct audioFrame.
+    struct pcQueue rowCrc;      ///< Of the screen rows last sent, uint16_t.
     uint8_t rxFrame[HOSTLINK_FRAME_MAX];             ///< Frame from the PC.
     uint8_t frame[RESPONSE_MAX];                     ///< Frame to the PC.
     uint8_t encoded[SLIP_ENCODED_MAX(RESPONSE_MAX)]; ///< Frame, encoded.
     struct slipDecoder slip;
-    uint8_t rxPktRd;
-    uint8_t rxPktCount;
-    uint8_t spyRd;
-    uint8_t spyCount;
-    uint8_t audioRxRd;
-    uint8_t audioRxCount;
-    uint8_t audioTxRd;
-    uint8_t audioTxCount;
     bool screenAll;  ///< Send every row, changed or not.
     int8_t txResult; ///< Result of the PC's packet.
     bool txPending;  ///< txPkt waits for the rtx thread.
@@ -158,7 +167,7 @@ struct hostlinkBuffers {
 static uint32_t recorderChanges; ///< recorder_changes() of the last event.
 #endif
 /*
- * Static rather than on the heap: allocated for as long as the firmware
+ * Static rather than on the heap: used for as long as the firmware
  * runs anyway, and on STM32F4 .bss is the core-coupled RAM, which no DMA
  * reads (USB FS and the NVM SPI are not DMA driven), leaving the heap to
  * buffers that come and go, such as Codec2's.
@@ -974,18 +983,127 @@ static int cmdSetSquelch(const uint8_t *arg, const size_t len)
 #endif
 }
 
+/*
+ * Take a queue off the threads that fill or empty it, then free it.
+ */
+static void freeQueue(struct pcQueue *queue)
+{
+    pthread_mutex_lock(&mutex);
+    void *items = queue->items;
+    memset(queue, 0x00, sizeof(*queue));
+    pthread_mutex_unlock(&mutex);
+
+    free(items);
+}
+
+/*
+ * Give a queue its memory, unless it has it.
+ */
+static int allocQueue(struct pcQueue *queue, const size_t size)
+{
+    if (queue->items != NULL)
+        return 0;
+
+    void *items = calloc(1, size);
+    if (items == NULL)
+        return -ENOMEM;
+
+    pthread_mutex_lock(&mutex);
+    queue->items = items;
+    pthread_mutex_unlock(&mutex);
+
+    return 0;
+}
+
+/*
+ * Put the queues of the events in a mask in place, and free the others. Host
+ * link thread only, and not while it reads one.
+ */
+static int setQueues(const uint8_t mask)
+{
+    const struct {
+        struct pcQueue *queue;
+        size_t size;
+        uint8_t event;
+    } queues[] = {
+        { &hl->rxPkt, RX_PACKETS * sizeof(struct dmrDataPacket),
+          HOSTLINK_EVENTS_DMR_DATA },
+        { &hl->spy, SPY_FRAMES * sizeof(struct hostlinkSpy),
+          HOSTLINK_EVENTS_SPY },
+        { &hl->audioRx, AUDIO_RX_FRAMES * sizeof(struct audioFrame),
+          HOSTLINK_EVENTS_AUDIO },
+        { &hl->rowCrc, CONFIG_SCREEN_HEIGHT * sizeof(uint16_t),
+          HOSTLINK_EVENTS_SCREEN },
+    };
+    int ret = 0;
+
+    for (size_t i = 0; (i < ARRAY_SIZE(queues)) && (ret == 0); i++) {
+        if (mask & queues[i].event)
+            ret = allocQueue(queues[i].queue, queues[i].size);
+        else if (queues[i].queue->items != NULL)
+            freeQueue(queues[i].queue);
+    }
+
+    return ret;
+}
+
+/*
+ * Free the queues of a PC that went away or needs them no longer: the events
+ * stop when no one reads the port, the audio when its PTT times out.
+ */
+static void freeOldQueues(void)
+{
+    setQueues(eventMask);
+    if ((hl->audioTx.items != NULL) && ((getTick() - pttUntil) >= 0))
+        freeQueue(&hl->audioTx);
+}
+
+/*
+ * Place for a new item, in the queue of a capacity, or NULL. Under mutex.
+ */
+static void *pushItem(struct pcQueue *queue, const size_t itemSize,
+                      const uint8_t capacity)
+{
+    if ((queue->items == NULL) || (queue->count >= capacity))
+        return NULL;
+
+    const uint8_t wr = (queue->rd + queue->count) % capacity;
+    queue->count++;
+    return (uint8_t *)queue->items + (wr * itemSize);
+}
+
+/*
+ * Take the oldest item, to be copied before the mutex is released, or NULL.
+ */
+static const void *popItem(struct pcQueue *queue, const size_t itemSize,
+                           const uint8_t capacity)
+{
+    if (queue->count == 0)
+        return NULL;
+
+    const uint8_t rd = queue->rd;
+    queue->rd = (rd + 1) % capacity;
+    queue->count--;
+    return (const uint8_t *)queue->items + (rd * itemSize);
+}
+
 static int OWN_FRAME cmdSetEvents(const uint8_t *arg, const size_t len)
 {
     if (len != 1)
         return -EINVAL;
 
+    // Without the memory the events stay as they were: freeOldQueues()
+    int ret = setQueues(eventMask | arg[0]);
+    if (ret < 0)
+        return ret;
+
     // Messages received before are not sent
     messageGeneration = rtx_getCurrentStatus().smsRxGeneration;
 
     pthread_mutex_lock(&mutex);
-    hl->rxPktCount = 0;
-    hl->spyCount = 0;
-    hl->audioRxCount = 0;
+    hl->rxPkt.count = 0;
+    hl->spy.count = 0;
+    hl->audioRx.count = 0;
     pthread_mutex_unlock(&mutex);
 
 #ifdef CONFIG_DUAL_WATCH
@@ -1139,31 +1257,30 @@ static int cmdPtt(const uint8_t *arg, const size_t len)
 
     pttUntil = getTick() + HOSTLINK_PTT_HOLD_MS;
     pttOn = (arg[0] != 0);
-    if (pttOn == false) {
-        pthread_mutex_lock(&mutex);
-        hl->audioTxCount = 0;
-        pthread_mutex_unlock(&mutex);
-    }
+    if (pttOn == false)
+        freeQueue(&hl->audioTx);
 
     return 0;
 }
 
 static int cmdAudio(const uint8_t *arg, const size_t len)
 {
-    int ret = 0;
-
     if (len != (HOSTLINK_AUDIO_SAMPLES * sizeof(int16_t)))
         return -EINVAL;
 
+    // The first frame of a transmission: PTT off or its timeout frees it
+    int ret = allocQueue(&hl->audioTx,
+                         AUDIO_TX_FRAMES * sizeof(struct audioFrame));
+    if (ret < 0)
+        return ret;
+
     pthread_mutex_lock(&mutex);
-    if (hl->audioTxCount < AUDIO_TX_FRAMES) {
-        uint8_t wr = (hl->audioTxRd + hl->audioTxCount) % AUDIO_TX_FRAMES;
-        for (size_t i = 0; i < HOSTLINK_AUDIO_SAMPLES; i++)
-            hl->audioTx[wr][i] = (int16_t)(arg[2 * i] | (arg[2 * i + 1] << 8));
-        hl->audioTxCount++;
-    } else {
+    struct audioFrame *frame = pushItem(&hl->audioTx, sizeof(*frame),
+                                        AUDIO_TX_FRAMES);
+    for (size_t i = 0; (frame != NULL) && (i < HOSTLINK_AUDIO_SAMPLES); i++)
+        frame->pcm[i] = (int16_t)getLe16(arg + (2 * i));
+    if (frame == NULL)
         ret = -EBUSY;
-    }
     pthread_mutex_unlock(&mutex);
 
     // Audio keeps the PTT held
@@ -1824,6 +1941,12 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
 {
     *respLen = 0;
 
+#ifdef CONFIG_FLASH_FS
+    // Whatever the command does, it finds the file sent before complete
+    if (cmd != HOSTLINK_CMD_FS_WRITE)
+        hostlink_fsRelease();
+#endif
+
     switch (cmd) {
         case HOSTLINK_CMD_PING:
             return cmdPing(resp, respLen);
@@ -2131,16 +2254,15 @@ static void sendDataEvents(void)
         size_t len = 0;
 
         pthread_mutex_lock(&mutex);
-        if (hl->rxPktCount > 0) {
-            const struct dmrDataPacket *pkt = &hl->rxPkt[hl->rxPktRd];
+        const struct dmrDataPacket *pkt = popItem(&hl->rxPkt, sizeof(*pkt),
+                                                  RX_PACKETS);
+        if (pkt != NULL) {
             putLe32(p, pkt->src);
             putLe32(p + 4, pkt->dst);
             p[8] = pkt->sap;
             p[9] = flagsOfPacket(pkt);
             memcpy(p + 10, pkt->data, pkt->len);
             len = 10 + pkt->len;
-            hl->rxPktRd = (hl->rxPktRd + 1) % RX_PACKETS;
-            hl->rxPktCount--;
         }
         pthread_mutex_unlock(&mutex);
 
@@ -2153,18 +2275,15 @@ static void sendSpyEvents(void)
 {
     for (;;) {
         struct hostlinkSpy spy;
-        bool have = false;
 
         pthread_mutex_lock(&mutex);
-        if (hl->spyCount > 0) {
-            spy = hl->spy[hl->spyRd];
-            hl->spyRd = (hl->spyRd + 1) % SPY_FRAMES;
-            hl->spyCount--;
-            have = true;
-        }
+        const struct hostlinkSpy *item = popItem(&hl->spy, sizeof(*item),
+                                                 SPY_FRAMES);
+        if (item != NULL)
+            spy = *item;
         pthread_mutex_unlock(&mutex);
 
-        if (have == false)
+        if (item == NULL)
             break;
 
         uint8_t *p = startEvent(HOSTLINK_EVT_SPY);
@@ -2184,21 +2303,16 @@ static void sendAudioEvents(void)
 {
     for (;;) {
         uint8_t *p = startEvent(HOSTLINK_EVT_AUDIO);
-        bool have = false;
 
         pthread_mutex_lock(&mutex);
-        if (hl->audioRxCount > 0) {
-            const int16_t *pcm = hl->audioRx[hl->audioRxRd];
-            for (size_t i = 0; i < HOSTLINK_AUDIO_SAMPLES; i++)
-                putLe16(p + (2 * i), (uint16_t)pcm[i]);
-            hl->audioRxRd = (hl->audioRxRd + 1) % AUDIO_RX_FRAMES;
-            hl->audioRxCount--;
-            have = true;
-        }
+        const struct audioFrame *frame = popItem(&hl->audioRx, sizeof(*frame),
+                                                 AUDIO_RX_FRAMES);
+        for (size_t i = 0; (frame != NULL) && (i < HOSTLINK_AUDIO_SAMPLES); i++)
+            putLe16(p + (2 * i), (uint16_t)frame->pcm[i]);
         pthread_mutex_unlock(&mutex);
 
         size_t len = HOSTLINK_AUDIO_SAMPLES * sizeof(int16_t);
-        if ((have == false) || (writeFrame(HEADER_BYTES + len) == false))
+        if ((frame == NULL) || (writeFrame(HEADER_BYTES + len) == false))
             break;
     }
 }
@@ -2299,6 +2413,7 @@ static void OWN_FRAME sendScreen(void)
 
     screenDirty = false;
     lastScreen = now;
+    uint16_t *lastCrc = hl->rowCrc.items;
 
     uint8_t *p = startEvent(HOSTLINK_EVT_SCREEN);
     size_t used = 0;
@@ -2307,8 +2422,8 @@ static void OWN_FRAME sendScreen(void)
 
     for (size_t y = 0; y < CONFIG_SCREEN_HEIGHT; y++) {
         uint16_t crc = rowCrc(y);
-        bool changed = hl->screenAll || (crc != hl->rowCrc[y]);
-        hl->rowCrc[y] = crc;
+        bool changed = hl->screenAll || (crc != lastCrc[y]);
+        lastCrc[y] = crc;
 
         size_t rowLen = changed ? encodeRow(y, row) : 0;
         bool full = (used + rowLen) > SCREEN_PAYLOAD_MAX;
@@ -2468,6 +2583,11 @@ static void *hostlinkThread(void *arg)
         answersAir = false;
 #endif
 
+        freeOldQueues();
+#ifdef CONFIG_FLASH_FS
+        hostlink_fsPoll(getTick());
+#endif
+
         if (bootloaderRequested)
             enterBootloader();
 
@@ -2520,6 +2640,9 @@ static void *hostlinkThread(void *arg)
             sleepFor(0, ((n > 0) || more) ? POLL_BUSY_MS : POLL_IDLE_MS);
     }
 
+#ifdef CONFIG_FLASH_FS
+    hostlink_fsRelease();
+#endif
     memprof_finishThread();
     return NULL;
 }
@@ -2588,11 +2711,10 @@ void hostlink_dmrRx(const struct dmrDataPacket *pkt)
         return;
 
     pthread_mutex_lock(&mutex);
-    if (hl->rxPktCount < RX_PACKETS) {
-        uint8_t wr = (hl->rxPktRd + hl->rxPktCount) % RX_PACKETS;
-        hl->rxPkt[wr] = *pkt;
-        hl->rxPktCount++;
-    }
+    struct dmrDataPacket *item = pushItem(&hl->rxPkt, sizeof(*item),
+                                          RX_PACKETS);
+    if (item != NULL)
+        *item = *pkt;
     pthread_mutex_unlock(&mutex);
 }
 
@@ -2607,10 +2729,9 @@ void hostlink_spy(const struct hostlinkSpy *spy)
         return;
 
     pthread_mutex_lock(&mutex);
-    if (hl->spyCount < SPY_FRAMES) {
-        hl->spy[(hl->spyRd + hl->spyCount) % SPY_FRAMES] = *spy;
-        hl->spyCount++;
-    }
+    struct hostlinkSpy *item = pushItem(&hl->spy, sizeof(*item), SPY_FRAMES);
+    if (item != NULL)
+        *item = *spy;
     pthread_mutex_unlock(&mutex);
 }
 
@@ -2621,22 +2742,17 @@ bool hostlink_ptt(void)
 
 bool hostlink_takeAudio(int16_t *pcm)
 {
-    bool ret = false;
-
     if (hl == NULL)
         return false;
 
     pthread_mutex_lock(&mutex);
-    if (hl->audioTxCount > 0) {
-        memcpy(pcm, hl->audioTx[hl->audioTxRd],
-               HOSTLINK_AUDIO_SAMPLES * sizeof(int16_t));
-        hl->audioTxRd = (hl->audioTxRd + 1) % AUDIO_TX_FRAMES;
-        hl->audioTxCount--;
-        ret = true;
-    }
+    const struct audioFrame *frame = popItem(&hl->audioTx, sizeof(*frame),
+                                             AUDIO_TX_FRAMES);
+    if (frame != NULL)
+        memcpy(pcm, frame->pcm, sizeof(frame->pcm));
     pthread_mutex_unlock(&mutex);
 
-    return ret;
+    return (frame != NULL);
 }
 
 void hostlink_audioRx(const int16_t *pcm)
@@ -2645,11 +2761,10 @@ void hostlink_audioRx(const int16_t *pcm)
         return;
 
     pthread_mutex_lock(&mutex);
-    if (hl->audioRxCount < AUDIO_RX_FRAMES) {
-        uint8_t wr = (hl->audioRxRd + hl->audioRxCount) % AUDIO_RX_FRAMES;
-        memcpy(hl->audioRx[wr], pcm, HOSTLINK_AUDIO_SAMPLES * sizeof(int16_t));
-        hl->audioRxCount++;
-    }
+    struct audioFrame *frame = pushItem(&hl->audioRx, sizeof(*frame),
+                                        AUDIO_RX_FRAMES);
+    if (frame != NULL)
+        memcpy(frame->pcm, pcm, sizeof(frame->pcm));
     pthread_mutex_unlock(&mutex);
 }
 

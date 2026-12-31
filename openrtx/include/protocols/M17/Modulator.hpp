@@ -16,6 +16,7 @@
 #include "core/low_shelf.hpp"
 #include "protocols/M17/PwmCompensator.hpp"
 #include "protocols/M17/Constants.hpp"
+#include "protocols/M17/DSP.hpp"
 #include "protocols/M17/FastShaper.hpp"
 #include "core/audio_path.h"
 #include "hwconfig.h"
@@ -155,6 +156,7 @@ private:
     FastShaper *fastShaper;       ///< Of the fast packet frames, or nullptr.
     std::array< int8_t, FRAME_SYMBOLS > symbols;
     std::unique_ptr< int16_t[] > baseband_buffer;  ///< Buffer for baseband audio handling.
+    std::unique_ptr< RrcFilter48k > rrcFilter;     ///< Pulse shaping, while initialized.
     stream_sample_t              *idleBuffer;      ///< Half baseband buffer, free for processing.
     streamId                     outStream;        ///< Baseband output stream ID.
     pathId                       outPath;          ///< Baseband output path ID.

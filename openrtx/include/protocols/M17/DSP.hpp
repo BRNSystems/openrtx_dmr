@@ -70,10 +70,11 @@ static constexpr std::array<float, 41> rrc_taps_24k =
 };
 
 /*
- * FIR implementations of the RRC filter for baseband audio generation.
+ * RRC filters for the baseband, made with the taps above. Each holds twice
+ * its length of past samples: 652 and 332 bytes.
  */
-extern Fir< std::tuple_size< decltype(rrc_taps_48k) >::value > rrc_48k;
-extern Fir< std::tuple_size< decltype(rrc_taps_24k) >::value > rrc_24k;
+using RrcFilter48k = Fir< std::tuple_size< decltype(rrc_taps_48k) >::value >;
+using RrcFilter24k = Fir< std::tuple_size< decltype(rrc_taps_24k) >::value >;
 
 } /* M17 */
 

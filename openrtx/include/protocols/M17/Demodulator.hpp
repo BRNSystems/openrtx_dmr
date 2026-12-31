@@ -27,6 +27,7 @@
 #include "protocols/M17/FastShaper.hpp"
 #include "protocols/M17/Synchronizer.hpp"
 #include "protocols/M17/DevEstimator.hpp"
+#include "protocols/M17/DSP.hpp"
 #include "protocols/M17/ClockRecovery.hpp"
 
 namespace M17
@@ -281,6 +282,7 @@ private:
     std::unique_ptr<frame_t >      readyFrame;      ///< Fully demodulated frame to be returned.
     std::unique_ptr<symbols_t >    demodSymbols;    ///< Its symbols as received.
     std::unique_ptr<symbols_t >    readySymbols;    ///< Symbols of the frame to be returned.
+    std::unique_ptr<RrcFilter24k > rrcFilter;       ///< Matched filter, while initialized.
     bool                           newFrame;        ///< A new frame has been fully decoded.
     bool                           resetClockRec;   ///< Clock recovery reset request.
     bool                           hold;            ///< Fast packet frames: no timing from them.

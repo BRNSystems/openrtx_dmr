@@ -48,6 +48,7 @@ extern "C" {
 #define HOSTLINK_NVM_WRITE_MAX 256 ///< Bytes of HOSTLINK_CMD_NVM_WRITE.
 #define HOSTLINK_FS_READ_MAX 512   ///< Bytes of HOSTLINK_CMD_FS_READ.
 #define HOSTLINK_FS_WRITE_MAX 256  ///< Bytes of HOSTLINK_CMD_FS_WRITE.
+#define HOSTLINK_FS_IDLE_MS 500    ///< A file being written stays open.
 #define HOSTLINK_FS_FORMAT_WORD "FORMAT" ///< Confirms HOSTLINK_CMD_FS_FORMAT.
 #define HOSTLINK_CPS_READ_MAX 512        ///< Bytes of HOSTLINK_CMD_CPS_READ.
 #define HOSTLINK_CPS_ZONE_MAX 64         ///< Channels of a zone in CPS_READ.
@@ -123,7 +124,8 @@ enum hostlinkCmd {
     HOSTLINK_CMD_SET_DMR = 0x05,
     /// TX power in mW (4).
     HOSTLINK_CMD_SET_POWER = 0x06,
-    /// Events to send (1), enum hostlinkEventMask.
+    /// Events to send (1), enum hostlinkEventMask. -ENOMEM: no memory for
+    /// their queues, the events stay as they were.
     HOSTLINK_CMD_SET_EVENTS = 0x07,
     /// -, then heap size (4), free heap (4), lowest free heap since boot
     /// (4), in bytes; all 0 where the platform does not count them.
@@ -171,7 +173,7 @@ enum hostlinkCmd {
     HOSTLINK_CMD_PTT = 0x22,
     /// HOSTLINK_AUDIO_SAMPLES samples, 16 bit signed, 8 kHz: transmitted in
     /// place of the microphone while the PC holds the PTT. -EBUSY when the
-    /// queue is full: send it again.
+    /// queue is full: send it again. -ENOMEM: no memory for the queue.
     HOSTLINK_CMD_AUDIO = 0x23,
     /// Area (1), an index of the radio's NVM table, then size (4), erase
     /// unit (4), flags (1), enum hostlinkNvmFlag, name. -ENOENT past the
@@ -264,7 +266,11 @@ enum hostlinkCmd {
     HOSTLINK_CMD_FS_READ = 0x53,
     /// Offset (4), path length (1), path, bytes (up to
     /// HOSTLINK_FS_WRITE_MAX). Offset 0 creates or truncates the file; any
-    /// other offset must be the file's size, else -EINVAL.
+    /// other offset must be the file's size, else -EINVAL. The first chunk
+    /// is stored when answered. The next ones of HOSTLINK_FS_WRITE_MAX bytes
+    /// are stored with a shorter one, which may be empty, with any other
+    /// command, or after HOSTLINK_FS_IDLE_MS without a chunk; an error then
+    /// is the answer to the next command on files.
     HOSTLINK_CMD_FS_WRITE = 0x54,
     /// Path: remove a file or an empty directory.
     HOSTLINK_CMD_FS_REMOVE = 0x55,
@@ -538,11 +544,10 @@ struct hostlinkSpy {
 };
 
 /**
- * Allocate the buffers and start the host link thread. Call once, after
- * the USB serial port is initialised.
+ * Start the host link thread. Call once, after the USB serial port is
+ * initialised.
  *
- * @return 0 on success, -ENOMEM if the buffers or the thread cannot be
- * allocated.
+ * @return 0 on success, -ENOMEM if the thread cannot be started.
  */
 int hostlink_init(void);
 

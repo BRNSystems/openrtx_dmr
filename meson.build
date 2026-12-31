@@ -165,7 +165,6 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/rtx/OpMode_POCSAG.cpp',
                'openrtx/src/rtx/OpMode_RTTY.cpp',
                'openrtx/src/rtx/OpMode_Scope.cpp',
-               'openrtx/src/protocols/M17/DSP.cpp',
                'openrtx/src/protocols/M17/Golay.cpp',
                'openrtx/src/protocols/M17/MetaText.cpp',
                'openrtx/src/protocols/M17/Callsign.cpp',
@@ -2551,7 +2550,10 @@ mtp_test = executable('mtp_test',
 
 hostlink_fs_test = executable('hostlink_fs_test',
                               sources : unit_test_src + ['tests/unit/hostlink_fs.cpp'],
-                              kwargs  : unit_test_opts)
+                              kwargs  : unit_test_opts + {
+                                'link_args' : unit_test_opts['link_args'] + [
+                                  '-Wl,--wrap=nvm_read', '-Wl,--wrap=nvm_write',
+                                  '-Wl,--wrap=nvm_erase']})
 
 hostlink_frame_test = executable('hostlink_frame_test',
                                  sources : unit_test_src + ['tests/unit/hostlink_frame.cpp'],

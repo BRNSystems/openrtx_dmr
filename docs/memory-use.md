@@ -15,7 +15,7 @@ What is left for new features. Image sizes are of `mduv3x0p` at 85b37035,
 | Memory | Used | Size | Free | Remark |
 |---|---|---|---|---|
 | Flash | 798856 B | 976 KB | 200568 B (195 KB) | 2026-12-31; the settings sector (128 KB) is program space now |
-| Fast RAM (`smallram`, CCM) | 62784 B | 64 KB | **2752 B** | static variables and thread stacks; DMA cannot use it |
+| Fast RAM (`smallram`, CCM) | 55080 B | 64 KB | **10456 B** | 2026-12-31; static variables and thread stacks; DMA cannot use it |
 | Main RAM (`largeram`) | 41216 B | 128 KB | 89856 B | 40 KB of it is the screen; the rest is the heap |
 | Heap, FM mode | - | 89600 B | 70408 B | |
 | Heap, M17 mode | - | 89600 B | 40216 B | 2 KB of it for confirmed packets |
@@ -43,8 +43,14 @@ eight branches.
 - Flash is no worry on the MD-UV3x0: most features took 2 to 15 KB.
 - **No new static buffers there.** Memory on the heap, taken when a mode or
   screen opens and given back when it closes, as M17 does it.
-- Room in the fast RAM can be won: the buffers of the host link
-  (`hostlink.c`, 8144 B) are static. On the heap they would cost it 8 KB all
-  the time, as the host link always runs.
+- The queues of the host link are on the heap while the PC uses them: 1.3 KB
+  for received audio, 1.9 KB for audio it sends, 1 KB each for DMR packets and
+  spied frames, 256 B for the screen, 5.4 KB with all of them. Its other
+  buffers (2.7 KB) are in use all the time and stay static. M17 takes 1 KB of
+  heap for its two filters.
+- Thread stacks: the deepest path of `scripts/stack_depth.py`, with the calls
+  by pointer added, and a quarter of that in reserve. The host link (3820 of
+  4096 B) and the recorder (2636 of 3072 B) have less: do not make them
+  smaller.
 - DMR has the least heap of the modes measured: what works beside every mode
   has about 25 KB, in one piece less.

@@ -348,7 +348,7 @@ extern void _ui_drawSettingsRadio(ui_state_t* ui_state);
 extern bool _ui_drawMacroMenu(ui_state_t* ui_state);
 extern void _ui_reset_menu_anouncement_tracking();
 // TODO: get these from ui strings / currentLanguage
-const char *menu_items[] =
+const char *const menu_items[] =
 {
     "Banks",
     "Channels",
@@ -395,7 +395,7 @@ const char *menu_items[] =
     "Help",
 };
 
-const char *settings_items[] =
+const char *const settings_items[] =
 {
     "Display",
 #ifdef CONFIG_RTC
@@ -454,7 +454,7 @@ const char *settings_items[] =
 #endif
 };
 
-const char *display_items[] =
+const char *const display_items[] =
 {
 #ifdef CONFIG_SCREEN_BRIGHTNESS
     "Brightness",
@@ -489,7 +489,7 @@ const char *display_items[] =
 };
 
 #ifdef CONFIG_GPS
-const char *settings_gps_items[] =
+const char *const settings_gps_items[] =
 {
     "GPS Enabled",
 #ifdef CONFIG_RTC
@@ -505,7 +505,7 @@ const char *settings_gps_items[] =
 };
 #endif
 
-const char *settings_radio_items[] =
+const char *const settings_radio_items[] =
 {
     "Offset",
     "Direction",
@@ -605,7 +605,7 @@ const char *settings_radio_items[] =
 };
 
 #ifdef CONFIG_RTTY
-const char *settings_rtty_items[] =
+const char *const settings_rtty_items[] =
 {
     "SMS Mode",
     "SMS Source ID",
@@ -614,7 +614,7 @@ const char *settings_rtty_items[] =
 #endif
 
 #ifdef CONFIG_POCSAG
-const char *settings_pocsag_items[] =
+const char *const settings_pocsag_items[] =
 {
     "Destination RIC",
     "Baud Rate",
@@ -631,7 +631,7 @@ const char *settings_pocsag_items[] =
 #endif
 
 #ifdef CONFIG_OOK
-const char *ook_profile_edit_items[] =
+const char *const ook_profile_edit_items[] =
 {
     "Name",
     "Protocol",
@@ -647,14 +647,14 @@ const char *ook_profile_edit_items[] =
 #endif
 
 #ifdef CONFIG_CW
-const char *settings_cw_items[] =
+const char *const settings_cw_items[] =
 {
     "Speed WPM",
     "Keying Mode",
 };
 #endif
 
-const char * settings_m17_items[] =
+const char *const settings_m17_items[] =
 {
     "Callsign",
     "Meta Txt",
@@ -678,7 +678,7 @@ const char * settings_m17_items[] =
 };
 
 #ifdef CONFIG_DMR
-const char *settings_dmr_items[] =
+const char *const settings_dmr_items[] =
 {
     "DMR ID",
     "TG filter",
@@ -690,7 +690,7 @@ const char *settings_dmr_items[] =
 };
 #endif
 
-const char* settings_fm_items[] =
+const char *const settings_fm_items[] =
 {
     "CTCSS Tone",
     "CTCSS En.",
@@ -739,7 +739,7 @@ const char* settings_fm_items[] =
 #endif
 };
 
-const char * settings_accessibility_items[] =
+const char *const settings_accessibility_items[] =
 {
     "Macro Latch",
     "Voice",
@@ -753,13 +753,13 @@ const char * settings_accessibility_items[] =
 #endif
 };
 
-const char *backup_restore_items[] =
+const char *const backup_restore_items[] =
 {
     "Backup",
     "Restore"
 };
 
-const char *info_items[] =
+const char *const info_items[] =
 {
     "",
     "Built",
@@ -777,7 +777,7 @@ const char *info_items[] =
 #endif
 };
 
-const char *authors[] =
+const char *const authors[] =
 {
     "Niccolo' IU2KIN",
     "Silvano IU2KWO",

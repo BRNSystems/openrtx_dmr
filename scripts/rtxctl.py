@@ -3532,7 +3532,9 @@ def fs_read(link, path: str) -> bytes:
 
 
 def fs_write_file(link, path: str, data: bytes) -> None:
-    """Write data to path in chunks; each appends at the end of the file."""
+    """Write data to path in chunks; each appends at the end of the file. The
+    radio stores the file with a chunk that is not full: an empty one follows
+    where the last is, so that an error of storing it is seen here."""
     raw = fs_path(path)
     head = struct.pack("<B", len(raw)) + raw
     offset = 0
@@ -3548,7 +3550,7 @@ def fs_write_file(link, path: str, data: bytes) -> None:
                     link, path).size == offset + len(chunk)):
                 raise
         offset += len(chunk)
-        if offset >= len(data):
+        if len(chunk) < FS_WRITE_MAX:
             return
 
 

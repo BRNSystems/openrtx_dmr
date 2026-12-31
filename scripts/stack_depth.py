@@ -10,17 +10,19 @@
 Counts the pushes and stack adjustments of each function and follows its
 direct calls. Calls through pointers and recursion are not followed: calls
 through pointers are listed with --indirect, so they can be added by hand
-with --edge caller=callee. Interrupts and the context of a switched-out
+with --edge caller=callee. Functions of the same name in several files are
+told apart by their address, as in finish@8012340. Interrupts and the context of a switched-out
 thread come on top.
 """
 
 import argparse
+import collections
 import re
 import subprocess
 import sys
 
-LABEL = re.compile(r"^[0-9a-f]+ <(.+)>:$")
-CALL = re.compile(r"\t(?:bl|b|b\.n|b\.w|blx)\t[0-9a-f]+ <([^>+]+)>")
+LABEL = re.compile(r"^([0-9a-f]+) <(.+)>:$")
+CALL = re.compile(r"\t(?:bl|b|b\.n|b\.w|blx)\t([0-9a-f]+) <")
 SUB_SP = re.compile(r"\tsub(?:w|\.w)?\tsp, (?:sp, )?#(\d+)")
 STORE_SP = re.compile(r"\tstr(?:\.w)?\t\w+, \[sp, #-(\d+)\]!")
 INDIRECT = re.compile(r"\tblx\tr\d+|\tbx\tr[0-9]+")
@@ -38,14 +40,25 @@ def registers(text: str) -> int:
     return count
 
 
+def function_names(lines) -> dict:
+    """Name of the function at each address. Functions of one name, static in
+    several files, get their address added: finish@8012340."""
+    found = [LABEL.match(line) for line in lines]
+    labels = [(int(m.group(1), 16), m.group(2)) for m in found if m]
+    count = collections.Counter(name for _, name in labels)
+    return {address: name if count[name] == 1 else f"{name}@{address:x}"
+            for address, name in labels}
+
+
 def parse(lines):
     """Frame bytes, calls and pointer calls of every function."""
+    names = function_names(lines)
     frame, calls, indirect = {}, {}, set()
     name = None
     for line in lines:
         label = LABEL.match(line)
         if label:
-            name = label.group(1)
+            name = names[int(label.group(1), 16)]
             frame[name] = 0
             calls[name] = set()
             continue
@@ -63,8 +76,9 @@ def parse(lines):
             if found:
                 frame[name] += int(found.group(1))
         call = CALL.search(line)
-        if call and call.group(1) != name:
-            calls[name].add(call.group(1))
+        callee = names.get(int(call.group(1), 16)) if call else None
+        if callee not in (None, name):
+            calls[name].add(callee)
         elif INDIRECT.search(line):
             indirect.add(name)
     return frame, calls, indirect

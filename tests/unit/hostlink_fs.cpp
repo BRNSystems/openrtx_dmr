@@ -21,6 +21,7 @@
 #include "core/hostlink_nvm.h"
 #include "core/nvmem_access.h"
 #include "core/utils.h"
+#include "interfaces/delays.h"
 #include "interfaces/nvmem.h"
 #include "hwconfig.h"
 
@@ -32,6 +33,53 @@ static constexpr size_t BLOCK_SIZE = 4096;
 static constexpr size_t BLOCK_COUNT = 4096; // 16 MiB
 
 using Bytes = std::vector<uint8_t>;
+
+/*
+ * The flash operations of littlefs, counted, and made to fail on demand: the
+ * linker puts these in front of the NVM layer (--wrap, in meson.build).
+ */
+struct FlashCount {
+    size_t reads;
+    size_t writes;
+    size_t erases;
+};
+
+static struct FlashCount flashCount;
+static bool flashFails;
+
+extern "C" {
+int __real_nvm_read(const uint32_t dev, const uint32_t part, uint32_t address,
+                    void *data, size_t len);
+int __real_nvm_write(const uint32_t dev, const uint32_t part, uint32_t address,
+                     const void *data, size_t len);
+int __real_nvm_erase(const uint32_t dev, const uint32_t part, uint32_t address,
+                     size_t size);
+
+int __wrap_nvm_read(const uint32_t dev, const uint32_t part, uint32_t address,
+                    void *data, size_t len)
+{
+    flashCount.reads++;
+    return __real_nvm_read(dev, part, address, data, len);
+}
+
+int __wrap_nvm_write(const uint32_t dev, const uint32_t part, uint32_t address,
+                     const void *data, size_t len)
+{
+    flashCount.writes++;
+    if (flashFails)
+        return -EIO;
+    return __real_nvm_write(dev, part, address, data, len);
+}
+
+int __wrap_nvm_erase(const uint32_t dev, const uint32_t part, uint32_t address,
+                     size_t size)
+{
+    flashCount.erases++;
+    if (flashFails)
+        return -EIO;
+    return __real_nvm_erase(dev, part, address, size);
+}
+}
 
 static void openNvm()
 {
@@ -407,4 +455,216 @@ TEST_CASE("Host link FS unmount lets the PC write the flash", "[hostlink][fs]")
                 == 0);
     }
     REQUIRE(fs_mount() == -ENODEV);
+}
+
+static Bytes pattern(const size_t size)
+{
+    Bytes data(size);
+    for (size_t i = 0; i < size; i++)
+        data[i] = (i * 13) ^ (i >> 5);
+    return data;
+}
+
+static int writeChunk(const std::string &path, const Bytes &data,
+                      const size_t pos)
+{
+    const size_t n = std::min<size_t>(HOSTLINK_FS_WRITE_MAX, data.size() - pos);
+    const Bytes chunk(data.begin() + pos, data.begin() + pos + n);
+    Bytes resp;
+    return run(HOSTLINK_CMD_FS_WRITE, writeArg(pos, path, chunk), resp);
+}
+
+// Chunks from a place up to the end, as a PC sends them
+static void writeFrom(const std::string &path, const Bytes &data, size_t pos,
+                      const size_t end)
+{
+    for (; pos < end; pos += HOSTLINK_FS_WRITE_MAX)
+        REQUIRE(writeChunk(path, data, pos) == 0);
+}
+
+// Read past the host link, which would close its file
+static Bytes stored(const std::string &path)
+{
+    struct fsFile *file;
+    struct fsInfo info;
+
+    REQUIRE(fs_stat(path.c_str(), &info) == 0);
+    Bytes data(info.size);
+    REQUIRE(fs_open(&file, path.c_str(), FS_O_READ) == 0);
+    REQUIRE(fs_read(file, data.data(), data.size()) == (int)data.size());
+    REQUIRE(fs_close(file) == 0);
+    return data;
+}
+
+TEST_CASE("Host link FS keeps the file open between chunks", "[hostlink][fs]")
+{
+    const Bytes data = pattern(8 * HOSTLINK_FS_WRITE_MAX);
+    const size_t half = data.size() / 2;
+    const Bytes firstHalf(data.begin(), data.begin() + half);
+    Bytes resp;
+
+    freshVolume();
+    writeFrom("/a", data, 0, half);
+
+    // Open: the volume cannot go away, the first chunk is there
+    REQUIRE(stored("/a").size() == HOSTLINK_FS_WRITE_MAX);
+    REQUIRE(fs_unmount() == -EBUSY);
+
+    SECTION("a shorter chunk ends it")
+    {
+        REQUIRE(
+            run(HOSTLINK_CMD_FS_WRITE, writeArg(half, "/a", text("end")), resp)
+            == 0);
+        REQUIRE(stored("/a") == cat(firstHalf, text("end")));
+        REQUIRE(fs_unmount() == 0);
+        REQUIRE(fs_mount() == 0);
+    }
+
+    SECTION("an empty chunk ends it")
+    {
+        REQUIRE(run(HOSTLINK_CMD_FS_WRITE, writeArg(half, "/a", {}), resp)
+                == 0);
+        REQUIRE(stored("/a") == firstHalf);
+    }
+
+    SECTION("a quiet PC ends it, and may go on")
+    {
+        hostlink_fsPoll(getTick());
+        REQUIRE(stored("/a").size() == HOSTLINK_FS_WRITE_MAX);
+        hostlink_fsPoll(getTick() + HOSTLINK_FS_IDLE_MS);
+        REQUIRE(stored("/a") == firstHalf);
+
+        writeFrom("/a", data, half, data.size());
+        hostlink_fsRelease();
+        REQUIRE(stored("/a") == data);
+    }
+
+    SECTION("other commands see all of it")
+    {
+        REQUIRE(run(HOSTLINK_CMD_FS_STAT, text("/a"), resp) == 0);
+        REQUIRE(getLe32(resp.data() + 1) == half);
+
+        writeFrom("/a", data, half, data.size());
+        const Bytes rename = cat(cat(text("/a"), { 0 }), text("/b"));
+        REQUIRE(run(HOSTLINK_CMD_FS_RENAME, rename, resp) == 0);
+        REQUIRE(stored("/b") == data);
+    }
+
+    SECTION("unmount and format close it")
+    {
+        REQUIRE(run(HOSTLINK_CMD_FS_UNMOUNT, {}, resp) == 0);
+        REQUIRE(fs_mount() == 0);
+        REQUIRE(stored("/a") == firstHalf);
+        REQUIRE(run(HOSTLINK_CMD_FS_FORMAT, formatArg(), resp) == 0);
+    }
+
+    SECTION("a repeated or lost chunk is refused, nothing is lost")
+    {
+        REQUIRE(writeChunk("/a", data, half - HOSTLINK_FS_WRITE_MAX)
+                == -EINVAL);
+        REQUIRE(stored("/a") == firstHalf);
+        REQUIRE(writeChunk("/a", data, half) == 0);
+        REQUIRE(writeChunk("/a", data, half + (2 * HOSTLINK_FS_WRITE_MAX))
+                == -EINVAL);
+        writeFrom("/a", data, half + HOSTLINK_FS_WRITE_MAX, data.size());
+        hostlink_fsRelease();
+        REQUIRE(stored("/a") == data);
+    }
+
+    SECTION("another file between two chunks")
+    {
+        writeFrom("/b", data, 0, half);
+        REQUIRE(stored("/a") == firstHalf);
+        writeFrom("/a", data, half, data.size());
+        REQUIRE(stored("/b") == firstHalf);
+        hostlink_fsRelease();
+        REQUIRE(stored("/a") == data);
+    }
+
+    SECTION("a new start")
+    {
+        REQUIRE(run(HOSTLINK_CMD_FS_WRITE, writeArg(0, "/a", text("new")), resp)
+                == 0);
+        REQUIRE(stored("/a") == text("new"));
+    }
+
+    SECTION("the file is removed under it")
+    {
+        REQUIRE(fs_remove("/a") == 0);
+        writeChunk("/a", data, half);
+        hostlink_fsRelease();
+        REQUIRE(run(HOSTLINK_CMD_FS_STAT, text("/a"), resp) == -ENOENT);
+        REQUIRE(fs_unmount() == 0);
+        REQUIRE(fs_mount() == 0);
+    }
+
+    // Closed in every case
+    hostlink_fsRelease();
+    REQUIRE(fs_unmount() == 0);
+    REQUIRE(fs_mount() == 0);
+}
+
+TEST_CASE("Host link FS a power cut leaves what was stored", "[hostlink][fs]")
+{
+    const Bytes data = pattern(40 * HOSTLINK_FS_WRITE_MAX);
+    Bytes resp;
+
+    freshVolume();
+    REQUIRE(
+        run(HOSTLINK_CMD_FS_WRITE, writeArg(0, "/other", text("kept")), resp)
+        == 0);
+    writeFrom("/a", data, 0, data.size());
+
+    // The flash takes nothing more: the file is never closed
+    flashFails = true;
+    hostlink_fsRelease();
+    fs_unmount();
+    flashFails = false;
+    REQUIRE(fs_mount() == 0);
+
+    const Bytes left = stored("/a");
+    REQUIRE(left.size() == HOSTLINK_FS_WRITE_MAX);
+    REQUIRE(std::equal(left.begin(), left.end(), data.begin()));
+    REQUIRE(stored("/other") == text("kept"));
+
+    // Told once, by the next command on files: a rename does not go on
+    const Bytes rename = cat(cat(text("/a"), { 0 }), text("/other"));
+    REQUIRE(run(HOSTLINK_CMD_FS_RENAME, rename, resp) == -EIO);
+    REQUIRE(stored("/other") == text("kept"));
+    REQUIRE(run(HOSTLINK_CMD_FS_STAT, text("/a"), resp) == 0);
+
+    // The volume still works
+    writeFrom("/a", data, 0, data.size());
+    REQUIRE(run(HOSTLINK_CMD_FS_RENAME, rename, resp) == 0);
+    REQUIRE(stored("/other") == data);
+}
+
+TEST_CASE("Host link FS flash operations of a file of 64 KB", "[hostlink][fs]")
+{
+    const Bytes data = pattern(65536);
+
+    // A file closed after each chunk, as before
+    freshVolume();
+    flashCount = {};
+    for (size_t pos = 0; pos < data.size(); pos += HOSTLINK_FS_WRITE_MAX) {
+        REQUIRE(writeChunk("/a", data, pos) == 0);
+        hostlink_fsRelease();
+    }
+    const struct FlashCount each = flashCount;
+    REQUIRE(stored("/a") == data);
+
+    freshVolume();
+    flashCount = {};
+    writeFrom("/a", data, 0, data.size());
+    hostlink_fsRelease();
+    const struct FlashCount once = flashCount;
+    REQUIRE(stored("/a") == data);
+
+    WARN("closed after each chunk: "
+         << each.reads << " reads, " << each.writes << " writes, "
+         << each.erases << " erases; kept open: " << once.reads << ", "
+         << once.writes << ", " << once.erases);
+    REQUIRE((once.erases * 5) < each.erases);
+    REQUIRE((once.writes * 5) < each.writes);
+    REQUIRE((once.reads * 5) < each.reads);
 }

@@ -47,6 +47,7 @@ void Modulator::init()
      */
 
     baseband_buffer = std::make_unique< int16_t[] >(2 * FRAME_SAMPLES);
+    rrcFilter       = std::make_unique< RrcFilter48k >(rrc_taps_48k);
     idleBuffer      = baseband_buffer.get();
     txRunning       = false;
     #if defined(PLATFORM_MD3x0) || defined(PLATFORM_MDUV3x0)
@@ -90,6 +91,7 @@ void Modulator::terminate()
 
     // Deallocate memory.
     baseband_buffer.reset();
+    rrcFilter.reset();
 }
 
 bool Modulator::start()
@@ -247,7 +249,7 @@ void Modulator::symbolsToBaseband()
     for(size_t i = 0; i < FRAME_SAMPLES; i++)
     {
         float elem    = static_cast< float >(idleBuffer[i]);
-        elem          = M17::rrc_48k(elem * rrcGain) - RRC_OFFSET;
+        elem          = rrcFilter->operator()(elem * rrcGain) - RRC_OFFSET;
         if(fastShaper != nullptr)
             elem     += fastShaper->next() * fastGain;
         #ifdef CONFIG_TX_LOW_SHELF

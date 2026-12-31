@@ -344,7 +344,8 @@ void vp_tone(uint16_t freq, uint16_t duration);
 
 /**
  * Play a series of beeps at a given frequency for a given duration.
- * Array is freq, duration, ... 0, 0 to terminate series.
+ * Array is freq, duration, ... 0, 0 to terminate series. It is not copied:
+ * it has to be static.
  */
 void vp_beepSeries(const uint16_t *beepSeries);
 
