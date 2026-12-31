@@ -105,6 +105,8 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/data/ax25.c',
                'openrtx/src/protocols/data/ax25_modulator.c',
                'openrtx/src/protocols/data/ax25_demodulator.c',
+               'openrtx/src/protocols/data/fx25.c',
+               'openrtx/src/protocols/data/il2p.c',
                'openrtx/src/core/reed_solomon.c',
                'openrtx/src/protocols/data/aprs.c',
                'openrtx/src/protocols/data/cw.c',
@@ -1808,6 +1810,10 @@ reed_solomon_test = executable('reed_solomon_test',
                                sources : unit_test_src + ['tests/unit/reed_solomon.cpp'],
                                kwargs  : unit_test_opts)
 
+aprs_fec_test = executable('aprs_fec_test',
+                           sources : unit_test_src + ['tests/unit/aprs_fec.cpp'],
+                           kwargs  : unit_test_opts)
+
 aprs_test = executable('aprs_test',
                        sources : unit_test_src + ['tests/unit/aprs.cpp'],
                        kwargs  : unit_test_opts)
@@ -2450,6 +2456,7 @@ test('APRS position Test', aprs_test)
 test('APRS station list Test', aprs_stations_test)
 test('APRS digipeater Test', aprs_digi_test)
 test('Reed-Solomon Test', reed_solomon_test)
+test('FX.25 and IL2P Test', aprs_fec_test)
 test('AX.25 AFSK modulator Test', ax25_modulator_test)
 test('CW keyer Test', cw_test)
 test('Hellschreiber and DTMF Test', hell_dtmf_test)

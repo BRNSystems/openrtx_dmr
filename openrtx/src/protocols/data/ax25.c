@@ -11,7 +11,6 @@
 #define AX25_CONTROL_UI 0x03U
 #define AX25_PID_NO_LAYER3 0xF0U
 #define AX25_FLAG 0x7EU
-#define AX25_MAX_INFORMATION 256U
 #define AX25_SSID_REPEATED 0x80U ///< H bit of a digipeater address.
 
 static bool valid_address(const struct ax25_address *address)
@@ -32,7 +31,7 @@ static bool valid_address(const struct ax25_address *address)
     return hasCharacter;
 }
 
-static uint16_t ax25_fcs(const uint8_t *data, const size_t length)
+uint16_t ax25_fcs(const uint8_t *data, const size_t length)
 {
     uint16_t crc = 0xFFFFU;
     for (size_t i = 0; i < length; i++) {
@@ -112,38 +111,32 @@ static bool decode_address(const uint8_t *frame, const size_t length,
     return true;
 }
 
-bool ax25_decode_ui(const uint8_t *frame, const size_t frame_capacity,
-                    const size_t frame_bits, struct ax25_address *destination,
-                    struct ax25_address *source, struct ax25_path *path,
-                    uint8_t *information, const size_t information_capacity,
-                    size_t *information_length)
+size_t ax25_unpack(const uint8_t *frame, const size_t frame_capacity,
+                   const size_t frame_bits, uint8_t *output,
+                   const size_t capacity)
 {
-    if ((information_length != NULL) && (information_capacity > 0U))
-        *information_length = 0U;
-    if ((frame == NULL) || (destination == NULL) || (source == NULL)
-        || (information == NULL) || (information_length == NULL)
+    if ((frame == NULL) || (output == NULL)
         || (frame_bits > frame_capacity * 8U) || (frame_bits < 64U))
-        return false;
+        return 0U;
 
     for (uint8_t bit = 0; bit < 8U; bit++) {
         const bool expected = ((AX25_FLAG >> bit) & 1U) != 0U;
         if (read_packed_bit(frame, bit) != expected
             || read_packed_bit(frame, frame_bits - 8U + bit) != expected)
-            return false;
+            return 0U;
     }
 
     const size_t body_start = 8U;
     const size_t body_end = frame_bits - 8U;
-    uint8_t decoded[AX25_MAX_INFORMATION + 2U + 7U * (2U + AX25_MAX_PATH)];
-    memset(decoded, 0, sizeof(decoded));
-    size_t decoded_bits = 0U;
+    memset(output, 0, capacity);
+    size_t output_bits = 0U;
     uint8_t ones = 0U;
 
     for (size_t bit = body_start; bit < body_end; bit++) {
         const bool value = read_packed_bit(frame, bit);
         if (ones == 5U) {
             if (value)
-                return false;
+                return 0U;
             ones = 0U;
             continue;
         }
@@ -153,22 +146,30 @@ bool ax25_decode_ui(const uint8_t *frame, const size_t frame_capacity,
         else
             ones = 0U;
 
-        if (decoded_bits >= sizeof(decoded) * 8U)
-            return false;
-        if (value)
-            decoded[decoded_bits >> 3] |= (uint8_t)(1U << (decoded_bits & 7U));
-        decoded_bits++;
+        if (!append_bit(output, capacity, &output_bits, value))
+            return 0U;
     }
 
-    if ((decoded_bits & 7U) != 0U)
-        return false;
+    const size_t length = output_bits / 8U;
+    if (((output_bits & 7U) != 0U) || (length <= AX25_FCS_BYTES))
+        return 0U;
 
-    const size_t decoded_length = decoded_bits / 8U;
+    const size_t body = length - AX25_FCS_BYTES;
+    const uint16_t received = (uint16_t)(output[body]
+                                         | (output[body + 1U] << 8));
+    return (ax25_fcs(output, body) == received) ? body : 0U;
+}
+
+bool ax25_parse_ui(const uint8_t *body, const size_t length,
+                   struct ax25_address *destination,
+                   struct ax25_address *source, struct ax25_path *path,
+                   uint8_t *information, const size_t information_capacity,
+                   size_t *information_length)
+{
     size_t position = 0U;
     bool last = false;
-    if (!decode_address(decoded, decoded_length, &position, destination, &last)
-        || last
-        || !decode_address(decoded, decoded_length, &position, source, &last))
+    if (!decode_address(body, length, &position, destination, &last) || last
+        || !decode_address(body, length, &position, source, &last))
         return false;
 
     // On the destination and the source that bit is the C bit, not H
@@ -179,31 +180,45 @@ bool ax25_decode_ui(const uint8_t *frame, const size_t frame_capacity,
     decodedPath.length = 0U;
     while (!last) {
         if (decodedPath.length >= AX25_MAX_PATH
-            || !decode_address(decoded, decoded_length, &position,
+            || !decode_address(body, length, &position,
                                &decodedPath.address[decodedPath.length], &last))
             return false;
         decodedPath.length++;
     }
 
-    if ((position + 4U) > decoded_length
-        || (decoded[position++] != AX25_CONTROL_UI)
-        || (decoded[position++] != AX25_PID_NO_LAYER3))
+    if ((position + 2U) > length || (body[position++] != AX25_CONTROL_UI)
+        || (body[position++] != AX25_PID_NO_LAYER3))
         return false;
 
-    const size_t payload_length = decoded_length - position - 2U;
+    const size_t payload_length = length - position;
     if (payload_length > information_capacity)
         return false;
-    const uint16_t expected_fcs = ax25_fcs(decoded, decoded_length - 2U);
-    const uint16_t actual_fcs = (uint16_t)decoded[decoded_length - 2U]
-                              | ((uint16_t)decoded[decoded_length - 1U] << 8);
-    if (expected_fcs != actual_fcs)
-        return false;
 
-    memcpy(information, decoded + position, payload_length);
+    memcpy(information, body + position, payload_length);
     *information_length = payload_length;
     if (path != NULL)
         *path = decodedPath;
     return true;
+}
+
+bool ax25_decode_ui(const uint8_t *frame, const size_t frame_capacity,
+                    const size_t frame_bits, struct ax25_address *destination,
+                    struct ax25_address *source, struct ax25_path *path,
+                    uint8_t *information, const size_t information_capacity,
+                    size_t *information_length)
+{
+    if ((information_length != NULL) && (information_capacity > 0U))
+        *information_length = 0U;
+    if ((destination == NULL) || (source == NULL) || (information == NULL)
+        || (information_length == NULL))
+        return false;
+
+    uint8_t body[AX25_MAX_BODY + AX25_FCS_BYTES];
+    const size_t length = ax25_unpack(frame, frame_capacity, frame_bits, body,
+                                      sizeof(body));
+    return (length != 0U)
+        && ax25_parse_ui(body, length, destination, source, path, information,
+                         information_capacity, information_length);
 }
 
 bool ax25_encode_ui(const struct ax25_address *destination,
@@ -212,7 +227,7 @@ bool ax25_encode_ui(const struct ax25_address *destination,
                     const uint8_t *information, const size_t information_length,
                     uint8_t *output, const size_t capacity, size_t *output_bits)
 {
-    uint8_t frame[AX25_MAX_INFORMATION + 2U + 7U * (2U + AX25_MAX_PATH)];
+    uint8_t frame[AX25_MAX_BODY + AX25_FCS_BYTES];
     size_t frame_length = 0U;
 
     if (output_bits != NULL)
