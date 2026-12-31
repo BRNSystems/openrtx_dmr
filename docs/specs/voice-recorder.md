@@ -123,7 +123,7 @@ commit.
 | 7 | 1 | frame size in bytes: 8 (Codec2), 9 (AMBE+2), 320 (PCM), 160 (µ-law), 84 (IMA ADPCM block, 161 samples); 0 for PCM, as it does not fit (read the format) |
 | 8 | 1 | frame length in ms, 20 |
 | 9 | 1 | mode, `enum opmode` (FM 1, DMR 2, M17 3, DMR2 10), 0 for a memo |
-| 10 | 1 | flags: bit 0 received, bit 1 own TX, bit 2 microphone memo, bit 3 manual |
+| 10 | 1 | flags: bit 0 received, bit 1 own TX, bit 2 microphone memo, bit 3 manual, bit 4 received call to this radio alone |
 | 11 | 1 | reserved, 0 |
 | 12 | 6 | start, local time: year - 2000, month, day, hour, minute, second (all 0 without a clock) |
 | 18 | 2 | reserved, 0 |

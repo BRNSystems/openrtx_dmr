@@ -588,6 +588,9 @@ static bool autoRecords(const struct recCall *call)
 {
     const settings_t *s = &state.settings;
 
+    if ((call->flags & REC_FLAG_OWN) && (s->recMissed == MISSED_RECORD))
+        return true;
+
     if (!directionTakes(s->recAuto, call))
         return false;
 

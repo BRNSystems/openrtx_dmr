@@ -672,7 +672,9 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
                     StreamFrame sf = decoder.getStreamFrame();
                     codec_pushFrame(sf.data(),     false);
                     codec_pushFrame(sf.data() + 8, false);
-                    recordFrames(sf.data(), status->M17_src, REC_FLAG_RX);
+                    const bool toUs = Callsign(status->source_address) == dst;
+                    recordFrames(sf.data(), status->M17_src,
+                                 REC_FLAG_RX | (toUs ? REC_FLAG_OWN : 0));
                 }
             }
         }

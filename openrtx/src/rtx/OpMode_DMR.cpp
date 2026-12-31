@@ -558,6 +558,9 @@ void OpMode_DMR::rxState(rtxStatus_t *const status)
         spied.info = 0;
     }
 
+    const bool toUs = info.privateCall && (info.dstId == status->dmrOwnId);
+    const uint8_t rxFlags = REC_FLAG_RX | (toUs ? REC_FLAG_OWN : 0);
+
     for (int i = 0; i < FRAMES_PER_UPDATE; i++) {
         if (dmr_popRxFrame(frame) < 0)
             break;
@@ -567,7 +570,7 @@ void OpMode_DMR::rxState(rtxStatus_t *const status)
         if (play && dmrCodec_running() && (transmitting == false))
             dmrCodec_pushFrame(frame);
         if (play && (transmitting == false))
-            recordFrame(getID(), frame, info.srcId, info.dstId, REC_FLAG_RX);
+            recordFrame(getID(), frame, info.srcId, info.dstId, rxFlags);
     }
 
     // Call over and queued audio played: close the speaker path
