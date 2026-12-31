@@ -288,6 +288,13 @@ TEST_CASE("Nothing goes out in clear by mistake", "[crypt]")
         files[MSG_CONTACTS_FILE] = "A,m17,OK2XYZ\nB,m17,OK2XYZ,home\n";
         REQUIRE(r.seal("Hello") == MSG_CRYPT_SEALED);
     }
+    SECTION("Another writing of an address with a key")
+    {
+        // M17 sends what it has no code for as a blank, and nine characters
+        files[MSG_CONTACTS_FILE] += "Long,m17,OK2XYZ/P1,home\n";
+        for (const char *to : { "OK2XYZ ", "OK2XYZx", "OK2XYZ_", "OK2XYZ/P12" })
+            REQUIRE(r.seal("Hello", SMS_TRANSPORT_M17, to) == -EINVAL);
+    }
     REQUIRE(strstr(r.frame, "Hello") == nullptr);
 }
 

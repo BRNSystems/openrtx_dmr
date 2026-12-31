@@ -4255,6 +4255,8 @@ static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
     char frame[MSG_CRYPT_FRAME_MAX + 1];
     const int crypt = msgCrypt_seal(ui_state->sms_transport,
                                     ui_state->new_sms_target, text, frame);
+    if (crypt == -EINVAL)
+        return _ui_sms_badRecipient(ui_state);
     if (crypt < 0)
         return _ui_sms_notSent(ui_state, _ui_sms_cryptProblem(crypt));
     if (crypt == MSG_CRYPT_SEALED)

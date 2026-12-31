@@ -32,6 +32,7 @@
 #define LABEL_CHARS 12
 #define PARTY_CHARS (MSG_ADDRESS_SIZE - 1)
 #define EXTRA_BYTES (LABEL_CHARS + 1 + (2 * PARTY_CHARS))
+#define M17_CALL_MAX 9 ///< Characters of a callsign on the air.
 #define KEY_LINE 84 ///< A name, 64 digits and some room.
 #define STATE_LINE 48
 #define STATE_TMP MSG_CRYPT_STATE ".tmp"
@@ -437,6 +438,19 @@ static int seal(struct work *w, const uint8_t transport, const char *address,
     return MSG_CRYPT_SEALED;
 }
 
+/*
+ * M17 sends a callsign of up to nine characters, and one it has no code for
+ * as a blank: with others the text would go to another address than the one
+ * looked up. M17 specification, "Address Encoding".
+ */
+static bool m17Address(const char *address)
+{
+    static const char codes[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-/.";
+    const size_t len = strlen(address);
+
+    return (len <= M17_CALL_MAX) && (strspn(address, codes) == len);
+}
+
 int msgCrypt_seal(const uint8_t transport, const char *address,
                   const char *text, char *frame)
 {
@@ -444,6 +458,9 @@ int msgCrypt_seal(const uint8_t transport, const char *address,
 
     if (state.settings.msgEncrypt == 0)
         return MSG_CRYPT_CLEAR;
+
+    if ((transport == SMS_TRANSPORT_M17) && (m17Address(address) == false))
+        return -EINVAL;
 
     int ret = findKeyName(transport, address, keyName);
     if (ret != 0)
