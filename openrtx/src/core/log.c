@@ -173,7 +173,7 @@ static void rotate(const size_t pending)
     if ((info.size == 0) || ((info.size + pending) < CONFIG_LOG_FILE_MAX))
         return;
 
-    fs_remove(LOG_PATH_PREVIOUS);
+    // Replaces the previous one in one step
     fs_rename(LOG_PATH_CURRENT, LOG_PATH_PREVIOUS);
 }
 
