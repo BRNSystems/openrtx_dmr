@@ -2501,7 +2501,7 @@ net_tap_tool = executable('net_tap_tool',
                           cpp_args            : linux_cpp_args,
                           include_directories : linux_inc,
                           dependencies        : [sdl_dep, threads_dep, codec2_dep, littlefs_dep],
-                          link_args           : linux_l_args)
+                          link_args           : linux_l_args + air_link_args)
 
 m17_replay_test_opts = unit_test_opts + {'include_directories' : m17_replay_inc,
                                          'cpp_args' : linux_cpp_args +

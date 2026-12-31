@@ -55,8 +55,9 @@ public:
     void step()
     {
         now += STEP_MS;
-        netServices_run(netAir_run(now), now);
-        if ((now % 50) == 0)
+        if (hasThread == false)
+            netServices_run(netAir_run(now), now);
+        if ((++steps % 5) == 0)
             dmrNet_poll(now);
 
         if (stop && transmitting) {
@@ -102,6 +103,7 @@ public:
     uint32_t sent = 0; ///< Transmissions of the radio.
     uint32_t sentMs = 0;
     uint32_t cut = 0; ///< Ended by the radio before their time.
+    bool hasThread = false; ///< The host link thread runs by itself.
     bool txDisable = false;
     bool replies = true; ///< All were marked as answers.
 
@@ -124,6 +126,7 @@ private:
     uint32_t txUntil = 0;
     uint32_t otherUntil = 0;
     uint32_t dice = 42;
+    uint32_t steps = 0;
 };
 
 uint32_t AirChannel::now = 1000;

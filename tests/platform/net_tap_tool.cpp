@@ -12,7 +12,7 @@
  *
  * Build:   meson compile -C build_linux net_tap_tool
  * Run:     ./build_linux/net_tap_tool -s STATE [-i DEVICE] [-w PASSWORD]
- *                                     [HOSTFILE=/PATH ...]
+ *                                     [-a LOSS] [HOSTFILE=/PATH ...]
  *
  * STATE is a directory for the file system of the radio, formatted at the
  * start; the files given are copied to it.
@@ -24,6 +24,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <fcntl.h>
 #include <getopt.h>
 #include <linux/if_tun.h>
@@ -42,10 +43,21 @@
 #include "interfaces/nvmem.h"
 #include "rtx/rtx.h"
 
+#include "../unit/air_channel.hpp"
+
 static constexpr uint32_t OWN_ID = 2307932; ///< The PC is 12.35.55.92.
 static constexpr int POLL_MS = 1;           ///< As the USB thread.
+static constexpr size_t TX_PACKETS = 6;     ///< Of the PC's radio, waiting.
+static constexpr uint32_t QUIET_MS = 400;   ///< It listens this long.
 static constexpr uint16_t ALL_PAGES = (1U << NET_PAGE_NUM) - 1;
 static const uint8_t mac[] = { 0x02, 0x4F, 0x52, 0x54, 0x58, 0x01 };
+
+static AirChannel *channel = nullptr;
+
+extern "C" bool __wrap_rtx_channelQuiet()
+{
+    return (channel == nullptr) || !channel->busy();
+}
 
 static void printHelp()
 {
@@ -56,9 +68,17 @@ static void printHelp()
     puts("  -s STATE     directory for the radio's file system, formatted");
     puts("  -i DEVICE    TAP device to open, default radio0");
     puts("  -w PASSWORD  network password; without one changes are off");
+    puts("  -n ADDRESS   private: 10.184.x.y instead of 12.ID, or the own");
+    puts("               address of the PC, as 44.1.2.3/24");
+    puts("  -a LOSS      by radio instead: a TUN device, the radio at the");
+    puts("               address of its ID, through a channel with 200 bytes");
+    puts("               a second that loses LOSS % of the packets");
 }
 
-static int openTap(const char *name)
+/*
+ * @param flags: IFF_TAP for the cable, IFF_TUN for packets without Ethernet.
+ */
+static int openTap(const char *name, const short flags)
 {
     struct ifreq request = {};
     const int fd = open("/dev/net/tun", O_RDWR);
@@ -66,7 +86,7 @@ static int openTap(const char *name)
     if (fd < 0)
         return -errno;
 
-    request.ifr_flags = IFF_TAP | IFF_NO_PI;
+    request.ifr_flags = flags | IFF_NO_PI;
     strncpy(request.ifr_name, name, IFNAMSIZ - 1);
     if (ioctl(fd, TUNSETIFF, &request) < 0) {
         const int ret = -errno;
@@ -159,20 +179,79 @@ static void serve(const int tap)
     }
 }
 
+/*
+ * The radio at the other end of a channel, and on this one the radio of the
+ * PC: it queues packets as core/netbridge.c does.
+ */
+static void serveAir(const int tun, const uint32_t loss)
+{
+    AirChannel air;
+    std::deque<struct dmrDataPacket> waiting;
+    uint32_t quietMs = 0;
+    bool done = false;
+
+    channel = &air;
+    air.loss = loss;
+    air.hasThread = true;
+    if (hostlink_init() < 0) {
+        puts("Error: cannot start the host link");
+        return;
+    }
+    air.heard = [&](const struct dmrDataPacket &pkt) {
+        printf("%u radio sends %u bytes\n", AirChannel::now, pkt.len);
+        fflush(stdout);
+        done = done || (write(tun, pkt.data, pkt.len) < 0);
+    };
+
+    while (!done) {
+        struct dmrDataPacket pkt = {};
+        struct pollfd wait = { tun, POLLIN, 0 };
+
+        if (poll(&wait, 1, AirChannel::STEP_MS) > 0) {
+            const ssize_t got = read(tun, pkt.data, sizeof(pkt.data));
+            if (got <= 0)
+                return;
+            pkt.src = OWN_ID + 1;
+            pkt.dst = OWN_ID;
+            pkt.len = got;
+            pkt.sap = DMR_SAP_IP;
+            // Of IPv6 the kernel speaks unasked
+            if (((pkt.data[0] >> 4) == 4) && (waiting.size() < TX_PACKETS))
+                waiting.push_back(pkt);
+        }
+        while ((int32_t)((uint32_t)getTick() - AirChannel::now) >= 0) {
+            air.step();
+            quietMs = air.busy() ? 0 : (quietMs + AirChannel::STEP_MS);
+            if (!waiting.empty() && (quietMs >= QUIET_MS)
+                && air.send(waiting.front())) {
+                printf("%u PC sends %u bytes\n", AirChannel::now,
+                       waiting.front().len);
+                waiting.pop_front();
+            }
+        }
+    }
+}
+
 int main(int argc, char *argv[])
 {
+    int loss = -1;
     const char *device = "radio0";
     const char *password = "";
+    const char *address = nullptr;
     const char *stateDir = nullptr;
     int opt;
 
-    while ((opt = getopt(argc, argv, "s:i:w:")) != -1) {
+    while ((opt = getopt(argc, argv, "s:i:w:a:n:")) != -1) {
         if (opt == 's') {
             stateDir = optarg;
         } else if (opt == 'i') {
             device = optarg;
         } else if (opt == 'w') {
             password = optarg;
+        } else if (opt == 'n') {
+            address = optarg;
+        } else if (opt == 'a') {
+            loss = atoi(optarg);
         } else {
             printHelp();
             return -1;
@@ -183,7 +262,7 @@ int main(int argc, char *argv[])
         return -1;
     }
 
-    const int tap = openTap(device);
+    const int tap = openTap(device, (loss < 0) ? IFF_TAP : IFF_TUN);
     if (tap < 0) {
         printf("Error: cannot open %s: %s\n", device, strerror(-tap));
         return -1;
@@ -196,6 +275,28 @@ int main(int argc, char *argv[])
             printf("Error: cannot copy %s: %s\n", argv[i], strerror(-ret));
             return -1;
         }
+    }
+
+    if (address != nullptr) {
+        const bool own = strcmp(address, "private") != 0;
+        state.settings.netAddress = own ? NET_ADDRESS_OWN : NET_ADDRESS_PRIVATE;
+        if (own)
+            snprintf(state.settings.netIp, sizeof(state.settings.netIp), "%s",
+                     address);
+    }
+    if (loss >= 0) {
+        state.settings.dmr_id = OWN_ID;
+        state.settings.netAir = 1;
+        state.settings.netAirShare = SCRIPT_TX_50_PERCENT;
+        state.settings.netAirErrors = 1;
+        state.settings.netAirHostlink = 1;
+        state.settings.dmrPingReply = 1;
+        state.channel.mode = OPMODE_DMR;
+        AirChannel::now = (uint32_t)getTick();
+        puts("Ready");
+        fflush(stdout);
+        serveAir(tap, loss);
+        return 0;
     }
 
     if ((netbridge_start(OWN_ID, mac) < 0) || (hostlink_init() < 0)) {
