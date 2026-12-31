@@ -266,3 +266,28 @@ again: every request sent after an own transmission was answered. The best
 offset of the SDR moved up by several 100 Hz with this.
 `radio_enableRx()` in `radio_UV3x0.cpp` does so for all modes. The drivers of
 the other radios still switch directly; not tried there.
+
+## AIS (ships): can this radio receive it?
+From the code and the facts above; nothing was built or measured. The signal is
+that of Recommendation ITU-R M.1371-1
+(<https://www.itu.int/rec/R-REC-M.1371/en>), annex 2, chapters 2 and 3:
+161.975 and 162.025 MHz, 25 kHz channels, 9600 bit/s GMSK with NRZI, transmit
+BT 0.4, modulation index 0.5 (2.4 kHz deviation), slots of 26.67 ms with a
+training sequence of 24 bits.
+
+| Question | Answer |
+|---|---|
+| Tuning | Yes: inside the VHF band |
+| Bandwidth needed after the FM demodulator | Alternating bits are 4800 Hz; the Gaussian filter is 3 dB down at 0.4 x 9600 = 3840 Hz. About 4 kHz has to pass, and the phase with it |
+| Stock radio, FM audio on I2S | No: 300 to 3000 Hz, 12 dB down at 3.8 kHz, 8 kHz sampling |
+| Stock or mod, FM copy of the HR_C6000 | No: 0 to 2750 Hz, 8 kHz sampling, less than one sample a bit |
+| Mod, discriminator to PC3 | Not known. The fastest signals used there are 4800 symbols a second (M17, System Fusion, RS41), so only the band up to 2.4 kHz is proven. The AT1846S has no wider setting than 25 kHz, and its audio output above that was never measured |
+| Sampling with the mod | 24 kHz is 2.5 samples a bit, 48 kHz would be 5, as RS41 has |
+| Short bursts | The path is AC-coupled and our DC filter (`dsp_dcBlockFilter`, pole 0.995) takes 8 ms at 24 kHz to settle, the training sequence lasts 2.5 ms: it needs a receiver of its own that finds the level in each burst |
+| Two channels | One receiver: one of the two, so about half of the reports |
+
+So: not on a stock radio; with the mod only perhaps. Before any code, measure
+the band of the discriminator output: a signal generator or an SDR with FM tones
+of 1 to 6 kHz at 2.4 kHz deviation, 25 kHz bandwidth, and the level at PC3. If
+4 kHz is less than 3 dB down it is worth a decoder; with 6 dB or more an
+equaliser would be needed, and weak ships would be lost.
