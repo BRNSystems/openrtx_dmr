@@ -224,3 +224,28 @@ TEST_CASE("User database: a new file is read again", "[userdb][fs]")
     REQUIRE(fs_remove(USERDB_PATH) == 0);
     REQUIRE(userdb_lookup(2310000, &e) == -ENODEV);
 }
+
+TEST_CASE("User database: ID of a callsign", "[userdb][fs]")
+{
+    uint32_t id = 0;
+
+    freshVolume();
+    REQUIRE(userdb_findCallsign("OK1AAA", &id) == -ENODEV);
+
+    // More than one block, and a record larger than ours
+    std::vector<user> users;
+    for (uint32_t i = 0; i < 200; i++)
+        users.push_back({ 2300000 + i, "OK2XYZ", "Filler" });
+    users.push_back({ 2310000, "OK1AAA", "Last" });
+    users.insert(users.begin(), { 100, "OM8LONG1", "First" });
+
+    for (const uint16_t size : { RECORD_SIZE, RECORD_SIZE + 6 }) {
+        install(database(users, size));
+        REQUIRE(userdb_findCallsign("ok1aaa", &id) == 0);
+        REQUIRE(id == 2310000);
+        REQUIRE(userdb_findCallsign("OM8LONG1", &id) == 0);
+        REQUIRE(id == 100);
+        REQUIRE(userdb_findCallsign("OK2XYZ", &id) == -EEXIST);
+        REQUIRE(userdb_findCallsign("OK1AA", &id) == -ENOENT);
+    }
+}

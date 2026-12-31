@@ -658,6 +658,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/settings_file.c',
              'openrtx/src/protocols/data/sms_history_file.c',
              'openrtx/src/core/userdb.c',
+             'openrtx/src/core/callsign_id.c',
              'openrtx/src/core/voice_words.c',
              'openrtx/src/core/settings_table.c',
              'openrtx/src/core/config_file.c',
@@ -970,6 +971,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/settings_file.c',
                'openrtx/src/protocols/data/sms_history_file.c',
                'openrtx/src/core/userdb.c',
+               'openrtx/src/core/callsign_id.c',
                'openrtx/src/core/voice_words.c',
                'openrtx/src/core/rec_file.c',
                'openrtx/src/core/ima_adpcm.c',
@@ -2098,6 +2100,10 @@ ui_menu_help_test = executable('ui_menu_help_test',
                                sources : unit_test_src + ['tests/unit/ui_menu_help.cpp'],
                                kwargs  : unit_test_opts)
 
+callsign_id_test = executable('callsign_id_test',
+                              sources : unit_test_src + ['tests/unit/callsign_id.cpp'],
+                              kwargs  : unit_test_opts)
+
 mic_comp_test = executable('mic_comp_test',
                            sources : unit_test_src + ['tests/unit/mic_comp.cpp'],
                            kwargs  : unit_test_opts)
@@ -3110,6 +3116,7 @@ test('APRS Beacon Times and Text Test', aprs_beacon_test)
 test('APRS Away From the Channel Test', aprs_away_test)
 test('DMR voice level',      voice_level_test)
 test('Microphone compressor', mic_comp_test)
+test('Callsign to DMR ID', callsign_id_test)
 test('UI Menu Help', ui_menu_help_test)
 test('Crash Event', crash_event_test)
 test('Data heard', data_heard_test)
