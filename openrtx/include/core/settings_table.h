@@ -437,6 +437,16 @@ const uint8_t *settings_getData(const settings_t *s, const uint16_t id);
 int settings_setData(settings_t *s, const uint16_t id, const uint8_t *data,
                      const size_t len);
 
+/**
+ * Set a number or a string from its text.
+ *
+ * @param s: settings.
+ * @param id: setting id.
+ * @param text: decimal number, or the string.
+ * @return as settings_setNumber() and settings_setData().
+ */
+int settings_setText(settings_t *s, const uint16_t id, const char *text);
+
 #ifdef __cplusplus
 }
 #endif

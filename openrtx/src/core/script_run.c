@@ -581,27 +581,15 @@ static void watchTransmission(const uint32_t now)
 
 static int changeSetting(const struct scriptRequest *r)
 {
-    const struct settingInfo *info = settings_info(r->setting);
-    int ret;
-
     if (scriptGuard_settingWritable(r->setting) == false)
         return -EACCES;
 
     pthread_mutex_lock(&state_mutex);
-    if (info->type == SETTING_STRING) {
-        ret = settings_setData(&state.settings, r->setting,
-                               (const uint8_t *)r->value, strlen(r->value));
-    } else {
-        char *end;
-        const long value = strtol(r->value, &end, 10);
-        ret = ((end == r->value) || (*end != '\0')) ?
-                -EINVAL :
-                settings_setNumber(&state.settings, r->setting, value);
-    }
+    const int ret = settings_setText(&state.settings, r->setting, r->value);
     pthread_mutex_unlock(&state_mutex);
+
     if (ret == 0)
         ui_pushEvent(EVENT_HOST, HOST_EVENT(HOST_EVENT_SETTINGS, 0));
-
     return ret;
 }
 

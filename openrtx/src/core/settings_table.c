@@ -33,6 +33,7 @@
 #include "protocols/data/sstv.h"
 #include <errno.h>
 #include <stdbool.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define OOK_FIELDS 8 ///< Settings of one OOK profile.
@@ -1809,4 +1810,21 @@ uint16_t settings_find(const char *name, const size_t len)
     }
 
     return SETTING_COUNT;
+}
+
+int settings_setText(settings_t *s, const uint16_t id, const char *text)
+{
+    const struct settingInfo *info = settings_info(id);
+    char *end;
+
+    if (info == NULL)
+        return -ENOENT;
+    if (info->type == SETTING_STRING)
+        return settings_setData(s, id, (const uint8_t *)text, strlen(text));
+
+    const long long value = strtoll(text, &end, 10);
+    if ((end == text) || (*end != '\0'))
+        return -EINVAL;
+
+    return settings_setNumber(s, id, value);
 }
