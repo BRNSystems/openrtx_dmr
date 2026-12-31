@@ -18,6 +18,9 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
     a failed flash write no longer leads to a reset, contacts only does not hold
     the screen. On the radio: the gateway test again OK. Not tried there: a ping
     or beacon waiting while the gateway is away, a list of many contacts.
+  - Remote status by M17: 3 of 3 answered, none with the setting off. Ask with
+    the pager: DIGI IPADD/IPSEND, addresses 12.35.102.x on the air. `All` with
+    the password: open.
   - Suspected, open: rtx thread stack (1790 of 2048 bytes in APRS), long file
     work in the UI thread (repeaters.csv, codeplug CSV).
   - Merged since 811646dd: leftovers, bug-hunt-5, usb-name (the radio is called
