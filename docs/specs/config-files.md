@@ -117,6 +117,12 @@ every column, so the files stay plain tables.
   still apply even when another line is invalid.
 - Import updates the codeplug in place, not as a transaction. A write error
   or power loss can leave partial changes. Back up the codeplug first.
+- An import writes the codeplug file once per CSV file: the records go in
+  order to `/cps/table.tmp`, the new codeplug to `/cps/codeplug.tmp`, which
+  is then renamed, so a power cut leaves the old one. Rows out of order cost
+  one more write for each step back. 395 changed channels took 3 s on an
+  MD-UV390 Plus (2026-12-31); each on its own rewrote the file: minutes.
+  Meanwhile other threads cannot write the codeplug (`-EBUSY`).
 - USB Files exports before it shows the files and imports the CSV files
   whose stamp changed when it ends; the shown memory channel is loaded
   again (`HOST_EVENT_CODEPLUG`).
