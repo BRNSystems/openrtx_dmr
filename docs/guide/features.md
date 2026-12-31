@@ -146,6 +146,7 @@ More in [Data modes](data-modes.md#aprs).
 | What a position holds | own symbol, comment, SSID, course, speed, altitude | Settings > APRS > Beacons, SSID | **Tests only** |
 | Acknowledge | answers messages | Settings > APRS > Acknowledge | **Tests only** |
 | Digipeater | relays others | Settings > APRS > Digipeater | **Tests only** |
+| iGate, receive only | the PC passes what the radio hears on to APRS-IS; a dry run without server, callsign and passcode | `scripts/rtxctl_igate.py` | **Tests only** |
 | KISS | a modem for APRS programs | Settings > APRS > KISS, `rtxctl kiss` | **Tests only** |
 
 ## Text and paging
@@ -302,6 +303,7 @@ More in [rtxctl.py](rtxctl.md).
 | Companion app | messages, codeplug, heard, scope, pictures, recordings, scripts, satellites, files, settings, backup in the browser | `rtxctl serve` | **Tests only** |
 | rigctld | control by Hamlib programs | `scripts/rtxctl_rigctld.py` | **On the radio** |
 | Fault reports | last crash, memory, stacks | `rtxctl crash`, Tools > Diagnostics | **On the radio** |
+| Crash in the event log | cause and address, at the start after it | `rtxctl log`, the log pages | **Tests only** |
 | Bootloader | update without opening the radio | Settings > Bootloader, `rtxctl dfu` | **On the radio** |
 
 ## Emergency tools
@@ -371,6 +373,7 @@ More in [GPS and tools](gps-and-tools.md), [More tools](more-tools.md) and
 | Seven other games | Breakout, Pong, Blocks, Snake, 2048, Mines, Four in a row | Menu > Games | **Tests only** |
 | Games between radios | by APRS, M17 or DMR | Games > Radio games | **Tests only** |
 | GPS position, trip, waypoints | also UTM and MGRS | Menu > GPS | **Tests only** |
+| Another name for a waypoint | | GPS, 2, `*` | **Tests only** |
 | Nearest repeaters | from your own list | GPS, 4 | **Tests only** |
 | Track log, signal log | files for a map | Settings > GPS | **Tests only** |
 | Calculator, ciphers, RF, units | small helpers | Menu > Tools | **Tests only** |
@@ -405,7 +408,7 @@ More in [GPS and tools](gps-and-tools.md), [More tools](more-tools.md) and
 | Sending FleetSync, sending an MDC1200 emergency | no safe description found | **Not built** |
 | Opening the squelch by your own 5-tone ID | | **Not built** |
 | System Fusion texts, positions, Wires-X | not published by the maker | **Not built** |
-| Import of factory scan lists | | **Not built** |
+| Import of factory scan lists | their layout is described nowhere | **Not built** |
 | Phone app | the companion app runs on a PC | **Not built** |
 | Menus in other languages | English only; a Spanish table is not used | **Not built** |
 | SSB, AM, broadcast FM | the receiver cannot do it | **Not built** |

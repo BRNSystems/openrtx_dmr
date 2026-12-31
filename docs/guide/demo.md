@@ -249,6 +249,7 @@ Of 198 features 79 can be shown alone, 108 with a second station, 11 have no dem
 | What a position holds | Second | an APRS receiver that shows symbol, course and speed |
 | Acknowledge | Second | own radio: its message is marked as received |
 | Digipeater | Second | two APRS stations |
+| iGate, receive only | Second | `scripts/rtxctl_igate.py --aprs` without more: prints what it would send |
 | KISS | Alone | start an APRS program on the PC with `rtxctl kiss`: it shows what is received on 144.800 MHz |
 
 ### Text and paging
@@ -385,6 +386,7 @@ Of 198 features 79 can be shown alone, 108 with a second station, 11 have no dem
 | Companion app | Alone | `rtxctl serve` |
 | rigctld | Alone | start `scripts/rtxctl_rigctld.py`, connect a Hamlib program |
 | Fault reports | Alone | Tools > Diagnostics |
+| Crash in the event log | **None** | needs a crash; it then stands in the log as CRASH |
 | Bootloader | **None** | the radio only goes dark, and it is for updates |
 
 ### Emergency tools
@@ -444,6 +446,7 @@ Of 198 features 79 can be shown alone, 108 with a second station, 11 have no dem
 | Seven other games | Alone | Menu > Games |
 | Games between radios | Second | own radio with Radio games on; each move transmits |
 | GPS position, trip, waypoints | Alone | `demo-gps` outdoors. Copy `/demo/waypoints.csv`, then GPS, 2 |
+| Another name for a waypoint | Alone | GPS, 2, then `*` on a waypoint, type, Enter |
 | Nearest repeaters | Alone | copy `/demo/repeaters.csv`, then GPS, 4. Without a fix use Fixed position |
 | Track log, signal log | Alone | switch it on, take a walk, open the file in a map program |
 | Calculator, ciphers, RF, units | Alone | Menu > Tools; compare RF calculations with Antenna in the browser |
