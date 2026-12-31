@@ -573,6 +573,8 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/sun.c',
              'openrtx/src/core/missed_calls.c',
              'openrtx/src/core/morse_trainer.c',
+             'openrtx/src/core/sha1.c',
+             'openrtx/src/core/totp.c',
              'openrtx/src/core/repeaters.c',
              'openrtx/src/core/pocsag_rx.c',
              'openrtx/src/core/msg_contacts.c',
@@ -781,6 +783,8 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/sun.c',
                'openrtx/src/core/missed_calls.c',
                'openrtx/src/core/morse_trainer.c',
+               'openrtx/src/core/sha1.c',
+               'openrtx/src/core/totp.c',
                'openrtx/src/core/repeaters.c',
                'openrtx/src/core/pocsag_rx.c',
                'openrtx/src/core/msg_contacts.c',
@@ -1917,6 +1921,10 @@ morse_trainer_test = executable('morse_trainer_test',
                                 sources : unit_test_src + ['tests/unit/morse_trainer.cpp'],
                                 kwargs  : unit_test_opts)
 
+totp_test = executable('totp_test',
+                       sources : unit_test_src + ['tests/unit/totp.cpp'],
+                       kwargs  : unit_test_opts)
+
 waypoints_test = executable('waypoints_test',
                             sources : unit_test_src + ['tests/unit/waypoints.cpp'],
                             kwargs  : unit_test_opts)
@@ -2582,6 +2590,7 @@ test('Sun and Locator Test', sun_locator_test)
 test('Position Test', position_test)
 test('Missed Calls Test', missed_calls_test)
 test('Morse Trainer Test', morse_trainer_test)
+test('One-Time Codes Test', totp_test)
 test('Repeaters Test', repeaters_test)
 test('Messenger Contacts Test', msg_contacts_test)
 test('SSTV Image Test', sstv_image_test)
