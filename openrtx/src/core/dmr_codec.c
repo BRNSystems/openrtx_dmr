@@ -7,6 +7,7 @@
 #include "core/audio_stream.h"
 #include "core/memory_profiling.h"
 #include "core/dmr_codec.h"
+#include "core/trace.h"
 #include "core/hostlink.h"
 #include "core/threads.h"
 #include "core/dsp.h"
@@ -126,6 +127,8 @@ static void *encodeFunc(void *arg)
      * stack, far more than the rtx thread has.
      */
     vocoder->reset();
+    uint32_t frames = 0;
+    uint32_t busy = 0;
 
     stream_sample_t *adcBuf = malloc(DMA_BUF_SAMPLES * CONFIG_MIC_OVERSAMPLE
                                      * sizeof(stream_sample_t));
@@ -168,10 +171,16 @@ static void *encodeFunc(void *arg)
         if (hostlink_ptt() && (hostlink_takeAudio(audio.data) == false))
             memset(audio.data, 0x00, VOCODER_FRAME_SAMPLES * sizeof(int16_t));
 
+        const long long start = getTick();
         vocoder->encode(audio.data, frame);
+        busy += getTick() - start;
+        frames++;
         queuePush(frame);
     }
 
+    // Of 20 ms a frame; with what took the CPU meanwhile
+    trace_event("dmr enc %lu f %lu ms", (unsigned long)frames,
+                (unsigned long)busy);
     audioStream_terminate(iStream);
 
 exit:
@@ -317,7 +326,9 @@ static int createThread(void *(*func)(void *))
     running = true;
 
     pthread_attr_init(&attr);
-    pthread_attr_setstacksize(&attr, CODEC2_THREAD_STKSIZE);
+    pthread_attr_setstacksize(&attr, (vocoder->stackSize != 0) ?
+                                         vocoder->stackSize :
+                                         CODEC2_THREAD_STKSIZE);
     param.sched_priority = THREAD_PRIO_HIGH;
     pthread_attr_setschedparam(&attr, &param);
 

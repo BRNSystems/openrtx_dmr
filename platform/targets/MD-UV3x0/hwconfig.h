@@ -100,6 +100,16 @@ extern const struct Adc adc1;
 #define CONFIG_YSF
 #endif
 
+/*
+ * M17 and YSF from the MCU: below about 100 Hz this radio sends 1.7 times the
+ * deviation of the rest, measured with an SDR. The modulators take it back.
+ */
+#ifdef PLATFORM_MDUV3x0P
+#define CONFIG_TX_LOW_SHELF
+#define CONFIG_TX_LOW_SHELF_EXCESS 1.7f
+#define CONFIG_TX_LOW_SHELF_HZ 100
+#endif
+
 /* Deviation of M17, YSF and DMR set in the menu, core/settings.h */
 #define CONFIG_DEVIATION_SETTINGS
 

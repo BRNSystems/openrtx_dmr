@@ -52,6 +52,9 @@ void Modulator::init()
     #if defined(PLATFORM_MD3x0) || defined(PLATFORM_MDUV3x0)
     pwmComp.reset();
     #endif
+    #ifdef CONFIG_TX_LOW_SHELF
+    lowShelf.reset();
+    #endif
 }
 
 void Modulator::setChipPath(const bool chip)
@@ -189,6 +192,9 @@ void Modulator::stop()
     #if defined(PLATFORM_MD3x0) || defined(PLATFORM_MDUV3x0)
     pwmComp.reset();
     #endif
+    #ifdef CONFIG_TX_LOW_SHELF
+    lowShelf.reset();
+    #endif
 }
 
 void Modulator::invertPhase(const bool status)
@@ -244,6 +250,9 @@ void Modulator::symbolsToBaseband()
         elem          = M17::rrc_48k(elem * rrcGain) - RRC_OFFSET;
         if(fastShaper != nullptr)
             elem     += fastShaper->next() * fastGain;
+        #ifdef CONFIG_TX_LOW_SHELF
+        elem          = lowShelf(elem);
+        #endif
         #if defined(PLATFORM_MD3x0) || defined(PLATFORM_MDUV3x0)
         elem          = pwmComp(elem);
         #endif

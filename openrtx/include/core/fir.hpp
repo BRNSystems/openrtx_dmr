@@ -87,4 +87,72 @@ private:
     size_t                        pos;     ///< Current position in history.
 };
 
+/**
+ * FIR filter raising the sample rate L times. As a Fir fed with each input
+ * sample and L - 1 zeros, without multiplying by the zeros: L times faster.
+ */
+template < size_t N, size_t L >
+class InterpolatingFir
+{
+public:
+
+    /**
+     * Constructor.
+     *
+     * @param taps: filter coefficients, at the output rate.
+     */
+    InterpolatingFir(const std::array< float, N >& taps) : taps(taps)
+    {
+        reset();
+    }
+
+    /**
+     * Destructor.
+     */
+    ~InterpolatingFir() { }
+
+    /**
+     * Take the next input sample. L output samples follow, from output().
+     *
+     * @param input: input value.
+     */
+    void input(const float input)
+    {
+        for (size_t i = HISTORY - 1; i > 0; i--)
+            hist[i] = hist[i - 1];
+
+        hist[0] = input;
+    }
+
+    /**
+     * Compute an output sample.
+     *
+     * @param phase: its place after the last input sample, from 0 to L - 1.
+     * @return output value.
+     */
+    float output(const size_t phase) const
+    {
+        float acc = 0.0f;
+        for (size_t i = phase, j = 0; i < N; i += L, j++)
+            acc += hist[j] * taps[i];
+
+        return acc;
+    }
+
+    /**
+     * Reset FIR history, clearing the memory of past values.
+     */
+    void reset()
+    {
+        hist.fill(0);
+    }
+
+private:
+
+    static constexpr size_t HISTORY = (N + L - 1) / L;
+
+    const std::array< float, N >& taps;    ///< FIR filter coefficients.
+    std::array< float, HISTORY >  hist;    ///< Past inputs, newest first.
+};
+
 #endif /* DSP_H */

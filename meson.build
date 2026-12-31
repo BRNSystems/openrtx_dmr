@@ -86,6 +86,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/datetime.c',
                'openrtx/src/core/openrtx.c',
                'openrtx/src/core/audio_codec.c',
+               'openrtx/src/core/codec2_state.c',
                'openrtx/src/core/codec_pipe.c',
                'openrtx/src/core/audio_stream.c',
                'openrtx/src/core/audio_path.cpp',
@@ -1013,7 +1014,8 @@ rt4d_src = ['platform/drivers/NVM/nvmem_rt4d.c',
             'platform/drivers/SPI/spi_bitbang.c',
             'platform/targets/RT-4D/hwconfig.c']
 rt4d_inc = ['platform/targets/RT-4D']
-rt4d_def = {'PLATFORM_RT4D': ''}
+# No voice prompts in the image: its flash is full, and it has no audio driver
+rt4d_def = {'PLATFORM_RT4D': '', 'CONFIG_VP_NO_IMAGE': ''}
 
 rt4d_src += openrtx_src + at32f423_src + ui_src_default
 rt4d_inc += openrtx_inc + at32f423_inc
@@ -2230,6 +2232,10 @@ dmr_signal_test = executable('dmr_signal_test',
                                                         'tests/unit/dmr_signal.cpp'],
                              kwargs  : unit_test_opts)
 
+low_shelf_test = executable('low_shelf_test',
+                            sources : unit_test_src + ['tests/unit/low_shelf.cpp'],
+                            kwargs  : unit_test_opts)
+
 codec2_dmr_test = executable('codec2_dmr_test',
                              sources : unit_test_src + ['openrtx/src/core/codec2_dmr.c',
                                                         'tests/unit/codec2_dmr.cpp'],
@@ -2433,6 +2439,7 @@ test('DSP DC Block Test',    dsp_dcblock_test)
 test('GFX Text Test',        gfx_text_test)
 test('Audio Codec Test',     audio_codec_test)
 test('DMR2 Codec2 Vocoder Test', codec2_dmr_test)
+test('Low shelf filter',     low_shelf_test)
 test('DMR SMS Test',         dmr_sms_test)
 test('DMR confirmed data',   dmr_confirmed_test)
 test('DMR mode data',        dmr_opmode_test)

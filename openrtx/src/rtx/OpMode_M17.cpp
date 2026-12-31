@@ -68,15 +68,27 @@ static uint32_t netOwnId()
 #endif
 
 /*
+ * The PTT of live speech: the key, or the PC's over the host link.
+ */
+static bool livePtt()
+{
+#ifdef CONFIG_HOSTLINK
+    return platform_getPttStatus() || hostlink_ptt();
+#else
+    return platform_getPttStatus();
+#endif
+}
+
+/*
  * The PTT of a voice stream: the key, or a recording sent
  * (core/recorder.h), which transmits like a held key.
  */
 static bool voicePtt()
 {
 #ifdef CONFIG_VOICE_RECORDER
-    return platform_getPttStatus() || recorder_sending();
+    return livePtt() || recorder_sending();
 #else
-    return platform_getPttStatus();
+    return livePtt();
 #endif
 }
 
@@ -145,7 +157,7 @@ OpMode_M17::OpMode_M17() : startRx(false), startTx(false), txFromFile(false),
                            dataValid(false), extendedCall(false),
                            invertTxPhase(false), invertRxPhase(false),
                            packetFrame(0), packetTx(false),
-                           ownScreenTx(false),
+                           ownScreenTx(false), speech(Speech::NONE),
                            meshStatus(nullptr), meshTxPending(false)
 {
     lastHeard[0] = '\0';
@@ -193,6 +205,7 @@ void OpMode_M17::enable()
     startTx      = false;
     packetTx     = false;
     ownScreenTx  = false;
+    speech       = Speech::NONE;
     packet.reset(new (std::nothrow) Packet());
     #ifdef CONFIG_M17_FAST
     fast.reset(new (std::nothrow) FastLink());
@@ -253,6 +266,7 @@ void OpMode_M17::disable()
     modulator.setFastShaper(nullptr);
     fast.reset();
     #endif
+    speech = Speech::NONE;
     mesh.reset();
     rtx_ledOff(GREEN);
     rtx_ledOff(RED);
@@ -262,6 +276,51 @@ void OpMode_M17::disable()
     radio_disableRtx();
     modulator.terminate();
     demodulator.terminate();
+}
+
+void OpMode_M17::speechBegin(const bool tx)
+{
+    if(speech != Speech::NONE)
+        return;
+
+    #ifdef CONFIG_M17_FAST
+    fastTx = nullptr;
+    modulator.setFastShaper(nullptr);
+    fast.reset();
+    #endif
+    #ifdef CONFIG_M17_IP
+    // A packet on its way is worth more than the margin its memory gives
+    if(arq && !arq->sender.busy() && !arq->unpacking && !arqAgain)
+        arq.reset();
+    #endif
+
+    if(tx)
+        demodulator.terminate();
+    else
+        modulator.terminate();
+
+    speech = tx ? Speech::TX : Speech::RX;
+}
+
+void OpMode_M17::speechEnd()
+{
+    if(speech == Speech::NONE)
+        return;
+
+    if(speech == Speech::TX)
+        demodulator.init();
+    else
+        modulator.init();
+
+    #ifdef CONFIG_M17_FAST
+    fast.reset(new (std::nothrow) FastLink());
+    #endif
+    #ifdef CONFIG_M17_IP
+    if(!arq)
+        arq.reset(new (std::nothrow) ArqLink());
+    #endif
+
+    speech = Speech::NONE;
 }
 
 #ifdef CONFIG_M17_CHIP
@@ -378,6 +437,7 @@ void OpMode_M17::offState(rtxStatus_t *const status)
 
     codec_stop(txAudioPath);
     audioPath_release(txAudioPath);
+    speechEnd();
 
     #ifdef CONFIG_M17_IP
     // An IP packet, already in place: before anything that builds another
@@ -479,6 +539,7 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
         // A new transmission opens its own audio path: end a held one
         codec_stop(rxAudioPath);
         audioPath_release(rxAudioPath);
+        speechEnd();
 
         decoder.reset();
         if(packet)
@@ -603,7 +664,10 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
                 {
                     // (re)start codec2 module if not already up
                     if(codec_running() == false)
+                    {
+                        speechBegin(false);
                         codec_startDecode(rxAudioPath);
+                    }
 
                     StreamFrame sf = decoder.getStreamFrame();
                     codec_pushFrame(sf.data(),     false);
@@ -663,6 +727,7 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
         {
             codec_stop(rxAudioPath);
             audioPath_release(rxAudioPath);
+            speechEnd();
         }
     }
 }
@@ -744,9 +809,10 @@ void OpMode_M17::txState(rtxStatus_t *const status)
         encoder.encodeLsf(lsf, m17Frame);
 
         // A recording sent needs neither the microphone nor the encoder
-        txFromFile = voicePtt() && !platform_getPttStatus();
+        txFromFile = voicePtt() && !livePtt();
         if(!txFromFile)
         {
+            speechBegin(true);
             txAudioPath = audioPath_request(SOURCE_MIC, SINK_MCU, PRIO_TX);
             codec_startEncode(txAudioPath);
         }
@@ -769,7 +835,7 @@ void OpMode_M17::txState(rtxStatus_t *const status)
         // Wait until there are 16 bytes of compressed speech, then send them
         codec_popFrame(dataFrame.data(),     true);
         codec_popFrame(dataFrame.data() + 8, true);
-        lastFrame = !platform_getPttStatus();
+        lastFrame = !livePtt();
         recordFrames(dataFrame.data(), state.settings.callsign, REC_FLAG_TX);
     }
 
@@ -1658,7 +1724,7 @@ void OpMode_M17::bertTxState(rtxStatus_t *const status)
     encoder.encodeBertFrame(bits, m17Frame);
     modulator.sendFrame(m17Frame);
 
-    if(platform_getPttStatus() && (rtx_txDisabled(status) == false))
+    if(livePtt() && (rtx_txDisabled(status) == false))
         return;
 
     encoder.encodeEotFrame(m17Frame);

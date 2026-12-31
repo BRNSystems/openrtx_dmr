@@ -9,10 +9,24 @@
 #include "interfaces/radio.h"
 #include "core/ambe.h"
 #include "core/dmr_codec.h"
+#include "core/hostlink.h"
 #include "core/state.h"
+#include "core/trace.h"
 #include "rtx/OpMode_YSF.hpp"
 #include <cstring>
 #include <new>
+
+/*
+ * The PTT of live speech: the key, or the PC's over the host link.
+ */
+static bool livePtt()
+{
+#ifdef CONFIG_HOSTLINK
+    return platform_getPttStatus() || hostlink_ptt();
+#else
+    return platform_getPttStatus();
+#endif
+}
 
 using namespace YSF;
 
@@ -182,7 +196,7 @@ void OpMode_YSF::offState(rtxStatus_t *const status)
         return;
     }
 
-    if (platform_getPttStatus() && (rtx_txDisabled(status) == false)
+    if (livePtt() && (rtx_txDisabled(status) == false)
         && codecOk) {
         startTx = true;
         status->opStatus = TX;
@@ -232,7 +246,7 @@ void OpMode_YSF::rxState(rtxStatus_t *const status)
         && (dmrCodec_queued() == 0))
         endCall(status);
 
-    if (platform_getPttStatus() && (rtx_txDisabled(status) == false)) {
+    if (livePtt() && (rtx_txDisabled(status) == false)) {
         chain->demodulator.stopBasebandSampling();
         endCall(status);
         status->opStatus = OFF;
@@ -249,7 +263,7 @@ void OpMode_YSF::txState(rtxStatus_t *const status)
         return;
     }
 
-    bool last = (platform_getPttStatus() == false) || (popVoice() == false);
+    bool last = (livePtt() == false) || (popVoice() == false);
     if (last == false) {
         chain->encoder.encodeVoice(frame, voice);
         chain->modulator.sendFrame(frame);
@@ -263,6 +277,7 @@ void OpMode_YSF::txState(rtxStatus_t *const status)
     dmrCodec_stop();
     audioPath_release(txAudioPath);
     txAudioPath = -1;
+    chain->demodulator.init();
 
     startRx = true;
     status->opStatus = OFF;
@@ -272,10 +287,14 @@ void OpMode_YSF::startTransmission(const rtxStatus_t *const status)
 {
     frame_t frame;
 
+    // Memory for the encoder's thread; back at the end of txState()
+    chain->demodulator.terminate();
+
     chain->encoder.reset(status->source_address, DESTINATION, 0);
 
     txAudioPath = audioPath_request(SOURCE_MIC, SINK_MCU, PRIO_TX);
-    dmrCodec_startEncode(txAudioPath);
+    if (dmrCodec_startEncode(txAudioPath) != 0)
+        trace_event("ysf: no voice encoder");
 
     radio_enableTx();
     chain->modulator.invertPhase(invertTxPhase);

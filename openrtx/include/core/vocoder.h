@@ -8,6 +8,7 @@
 #define VOCODER_H
 
 #include "interfaces/dmr.h"
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -25,7 +26,7 @@ extern "C" {
  *
  * init() and terminate() run on the rtx thread, whose stack is only
  * RTX_THREAD_STKSIZE bytes; reset(), encode() and decode() run on the codec
- * thread, with CODEC2_THREAD_STKSIZE. Work that needs a large stack, such as
+ * thread, with the stack of stackSize. Work that needs a large stack, such as
  * codec2_create(), belongs in reset().
  */
 
@@ -40,6 +41,7 @@ struct vocoder_ops {
     void (*terminate)(void); ///< Release the state.
     void (*encode)(int16_t *pcm, uint8_t *frame); ///< pcm may be modified.
     void (*decode)(const uint8_t *frame, int16_t *pcm);
+    size_t stackSize; ///< Of the codec thread, 0: CODEC2_THREAD_STKSIZE.
 };
 
 #ifdef __cplusplus

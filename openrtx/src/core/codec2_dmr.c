@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "core/codec2_state.h"
 #include "core/codec2_dmr.h"
 #include "core/crc.h"
 // codec2 system library has a weird include prefix
@@ -33,7 +34,7 @@ static void codec2Dmr_reset(void)
     if (codec2 != NULL)
         codec2_destroy(codec2);
 
-    codec2 = codec2_create(CODEC2_MODE_3200);
+    codec2 = codec2State_create();
 }
 
 static void codec2Dmr_terminate(void)

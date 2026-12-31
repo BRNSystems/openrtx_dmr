@@ -50,6 +50,9 @@ void Modulator::init()
 #if defined(PLATFORM_MD3x0) || defined(PLATFORM_MDUV3x0)
     pwmComp.reset();
 #endif
+#ifdef CONFIG_TX_LOW_SHELF
+    lowShelf.reset();
+#endif
 }
 
 void Modulator::setChipPath(const bool chip)
@@ -158,6 +161,9 @@ void Modulator::stop()
 #if defined(PLATFORM_MD3x0) || defined(PLATFORM_MDUV3x0)
     pwmComp.reset();
 #endif
+#ifdef CONFIG_TX_LOW_SHELF
+    lowShelf.reset();
+#endif
 }
 
 void Modulator::invertPhase(const bool invert)
@@ -183,11 +189,14 @@ void Modulator::sendHalf()
         return;
 
     for (size_t i = 0; i < HALF_SAMPLES; i++) {
-        float in = 0.0f;
-        if ((i % SAMPLES_PER_SYMBOL) == 0)
-            in = symbols[i / SAMPLES_PER_SYMBOL] * rrcGain;
+        const size_t phase = i % SAMPLES_PER_SYMBOL;
+        if (phase == 0)
+            rrc.input(symbols[i / SAMPLES_PER_SYMBOL] * rrcGain);
 
-        float out = rrc(in);
+        float out = rrc.output(phase);
+#ifdef CONFIG_TX_LOW_SHELF
+        out = lowShelf(out);
+#endif
 #if defined(PLATFORM_MD3x0) || defined(PLATFORM_MDUV3x0)
         out = pwmComp(out);
 #endif
