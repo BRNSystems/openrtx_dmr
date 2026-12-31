@@ -1014,7 +1014,8 @@ rt4d_src = ['platform/drivers/NVM/nvmem_rt4d.c',
             'platform/drivers/SPI/spi_bitbang.c',
             'platform/targets/RT-4D/hwconfig.c']
 rt4d_inc = ['platform/targets/RT-4D']
-rt4d_def = {'PLATFORM_RT4D': ''}
+# No voice prompts in the image: its flash is full, and it has no audio driver
+rt4d_def = {'PLATFORM_RT4D': '', 'CONFIG_VP_NO_IMAGE': ''}
 
 rt4d_src += openrtx_src + at32f423_src + ui_src_default
 rt4d_inc += openrtx_inc + at32f423_inc
