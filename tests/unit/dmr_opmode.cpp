@@ -23,6 +23,7 @@
 #include "core/netbridge.h"
 #include "core/recorder.h"
 #include "core/state.h"
+#include "core/trace.h"
 #include "core/xfer.h"
 #include "interfaces/dmr.h"
 #include "interfaces/platform.h"
@@ -43,6 +44,7 @@ struct Transmission {
     uint8_t rate;
     bool terminator;
     long long start;
+    bool keyed; ///< The PA was armed for it.
 };
 
 state_t state;
@@ -104,8 +106,10 @@ enum dmrRadioState dmr_radioState()
 {
     return dmr_txActive() ? DMR_RADIO_TX : DMR_RADIO_RX;
 }
-void dmr_armPa(const bool)
+void dmr_armPa(const bool armed)
 {
+    if (armed && (sent.empty() == false))
+        sent.back().keyed = true;
 }
 int dmr_popRxFrame(uint8_t *)
 {
@@ -130,6 +134,7 @@ int dmr_sendData(const struct dmrDataBursts *bursts)
     tx.rate = bursts->rate;
     tx.terminator = bursts->terminator;
     tx.start = tick;
+    tx.keyed = false;
     sent.push_back(tx);
     txEnd = tick + (count * BURST_MS);
     return 0;
@@ -339,6 +344,10 @@ bool dmrNet_takeTx(struct dmrDataPacket *pkt, const uint32_t ownId,
     dmrUdp_wrap(pkt, 20, ownId, 2308093, 7, 1);
     return true;
 }
+void trace_event(const char *, ...)
+{
+}
+
 void xfer_txFailed(const int)
 {
 }
@@ -624,6 +633,29 @@ TEST_CASE("DMR mode answers confirmed packets to it", "[dmr][opmode]")
         REQUIRE(sent.empty());
     }
 
+    SECTION("also in standby, where nothing else may be sent")
+    {
+        radio.status.dmrDataAck = 1;
+        radio.status.txRepliesOnly = 1;
+        radio.hear(bursts, blocks, pkt.rate);
+        radio.run(1000);
+        REQUIRE(sent.size() == 1);
+        REQUIRE(sent[0].keyed);
+
+        hostPacket = packet(0, PEER_ID, DMR_DATA_UNCONFIRMED, 30);
+        hostPending = true;
+        radio.run(1000);
+        REQUIRE(sent.size() == 1);
+        REQUIRE(hostResults.back() == -EPERM);
+
+        // Standby loosens nothing: a hard inhibit stops the answers too
+        radio.status.txDisable = 1;
+        radio.run(30000);
+        radio.hear(bursts, blocks, pkt.rate);
+        radio.run(1000);
+        REQUIRE(sent.size() == 1);
+    }
+
     SECTION("received, and once more when the answer was lost")
     {
         radio.status.dmrDataAck = 1;
@@ -758,6 +790,7 @@ TEST_CASE("DMR mode carries the packets of a game", "[dmr][opmode][games]")
     radio.run(2000);
     REQUIRE(sent.size() == 1);
     REQUIRE(peerReceives(sent.back(), &rx, &got));
+    REQUIRE(sent.back().keyed);
     REQUIRE(got.group);
     REQUIRE(got.dst == 91);
 
@@ -785,6 +818,7 @@ TEST_CASE("DMR mode carries the pings of the tools", "[dmr][opmode][net]")
     pingPending = true;
     radio.run(2000);
     REQUIRE(sent.size() == 1);
+    REQUIRE(sent.back().keyed);
     REQUIRE(peerReceives(sent.back(), &rx, &got));
     REQUIRE(got.dst == 2308093);
 

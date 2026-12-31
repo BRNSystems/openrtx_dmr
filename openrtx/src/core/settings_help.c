@@ -302,8 +302,11 @@ static const struct settingHelp help[SETTING_COUNT] = {
     [SETTING_BLACKOUT] = H("Settings > Security > Blackout",
                            "Keeps the TX and RX LEDs dark; with Screen, "
                            "receiving and transmitting no longer light "
-                           "the backlight either. Keys still do.",
-                           "Off|LEDs|LEDs and screen"),
+                           "the backlight either. Keys still do. "
+                           "Everything: 30 s after the last key the radio "
+                           "is dark, silent and without keys, but on. Hold "
+                           "the menu key 2 s to use it again.",
+                           "Off|LEDs|LEDs and screen|Everything"),
     [SETTING_AUTO_LOCK] = H("Settings > Security > Auto key lock",
                             "Locks the keys on the main screens this long "
                             "after the last key or PTT. The side key and 9 "
@@ -326,9 +329,21 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                "the knob off.",
                                "1 h|4 h|12 h|24 h"),
     [SETTING_STANDBY_TX] = H("Settings > Security > Stay on, TX",
-                             "On: the radio may transmit with the knob off, "
-                             "beacons and answers included.",
-                             "Off|On"),
+                             "What the radio may transmit with the knob off "
+                             "or dark. Answers: only answers to what it "
+                             "receives, no beacons and no PTT.",
+                             "Off|On|Answers"),
+    [SETTING_RX_SAVE] = H("Settings > Security > Battery save",
+                          "On a channel quiet for 5 s the receiver is off, "
+                          "and on for a moment every off time to look for "
+                          "a signal above the squelch. The start of a call "
+                          "or a short message may be lost.",
+                          "Off|When dark|Always"),
+    [SETTING_RX_SAVE_SLEEP] = H("Settings > Security > Off time",
+                                "How long the receiver is off each time. "
+                                "More time saves more battery, but more of a "
+                                "call may be lost.",
+                                "0.2 s|0.5 s|1 s|2 s"),
 
     // DMR
     [SETTING_DMR_ID] = H(DMR "DMR ID", "Your DMR ID, 0 when not set.", NULL),
@@ -782,8 +797,9 @@ static const struct settingHelp help[SETTING_COUNT] = {
                               NULL),
     [SETTING_KEY_F1] = H(AC "F1 short",
                          "What a short press of the side button F1 does on "
-                         "the main screens. Default replays the last "
-                         "voice prompt. When F1 long is not Default, the "
+                         "the main screens. Default opens Messages, or "
+                         "replays the last voice prompt when voice is on. "
+                         "When F1 long is not Default, the "
                          "short action runs on release.",
                          KEY_ACTION_NAMES),
     [SETTING_VOLUME_LOCK] = H(AC "Volume lock",

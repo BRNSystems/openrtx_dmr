@@ -262,6 +262,7 @@ bool dmrNet_takeTx(struct dmrDataPacket *pkt, const uint32_t ownId,
         taken = false;
     } else if (reply != NULL) {
         *pkt = reply->pkt;
+        pkt->reply = true;
         free(reply);
         reply = NULL;
         taken = true;

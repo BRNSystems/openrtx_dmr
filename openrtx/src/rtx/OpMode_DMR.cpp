@@ -13,6 +13,7 @@
 #include "core/crc.h"
 #include "core/rec_file.h"
 #include "core/state.h"
+#include "core/trace.h"
 #include "core/dmr_net.h"
 #include "core/game_link.h"
 #include "core/hostlink.h"
@@ -183,6 +184,8 @@ struct dmrDataBuffers {
     uint8_t txSeq;        ///< Sequence number of the next message sent.
     uint8_t sending;      ///< enum dataTx, of the bursts being sent.
     uint8_t next;         ///< enum dataTx, of the bursts dataNext() built.
+    bool txReply;         ///< What is sent answers something received.
+    bool txOwnScreen;     ///< Its screen blocks the PTT, but not it.
     bool ackPending;      ///< An ack is waiting for the link layer.
     bool requestPending;  ///< A messenger request is waiting for it.
     bool positionPending; ///< A position request is waiting for it.
@@ -444,14 +447,32 @@ void OpMode_DMR::configure(const rtxStatus_t *const status)
     dmr_configure(&cfg);
 }
 
+/*
+ * Whether a TX inhibit blocks the data being sent, or about to be.
+ */
+static bool dataTxDisabled(const struct dmrDataBuffers *data,
+                           const rtxStatus_t *status)
+{
+    return data->txReply
+             ? rtx_replyDisabled(status, data->txOwnScreen)
+             : rtx_txDisabledForFileSend(status, data->txOwnScreen);
+}
+
 void OpMode_DMR::followRadioState(rtxStatus_t *const status)
 {
     enum dmrRadioState wanted = dmr_radioState();
     if (wanted == radioState)
         return;
 
-    if ((wanted == DMR_RADIO_TX)
-        && (rtx_txDisabledForFileSend(status, recordingSendActive()) == false)) {
+    // Judged as when it was let through: an answer may go where a call may not
+    const bool sendsData = (data != nullptr)
+                        && (data->sending != DATA_TX_NONE);
+    const bool blocked = sendsData
+                           ? dataTxDisabled(data, status)
+                           : rtx_txDisabledForFileSend(status,
+                                                       recordingSendActive());
+
+    if ((wanted == DMR_RADIO_TX) && (blocked == false)) {
         radio_enableTx();
         dmr_armPa(true);
         status->opStatus = TX;
@@ -775,8 +796,14 @@ void OpMode_DMR::confirmedState(rtxStatus_t *const status)
     if (dmrArq_poll(&data->arq, now, &result))
         pcTxDone(data, result);
 
-    if (dmrData_takeAnswer(&data->rx, &rsp) && status->dmrDataAck
+    if (dmrData_takeAnswer(&data->rx, &rsp)
         && (rsp.src == status->dmrOwnId)) {
+        trace_event("dmr ack %x on%u off%u%u%u", rsp.kind,
+                    status->dmrDataAck, status->txDisable,
+                    status->uiTxDisable, status->txRepliesOnly);
+        if (status->dmrDataAck == 0)
+            return;
+
         data->response = rsp;
         data->responseAt = now + RESPONSE_DELAY_MS;
         data->responsePending = true;
@@ -867,7 +894,9 @@ int OpMode_DMR::confirmedNext(const rtxStatus_t *const status)
     if (data->responsePending && (getTick() >= data->responseAt)) {
         data->responsePending = false;
         data->next = DATA_TX_RESPONSE;
-        if (rtx_txDisabled(status))
+        data->txReply = true;
+        data->txOwnScreen = false;
+        if (dataTxDisabled(data, status))
             return -EPERM;
 
         data->pkt.dst = data->response.dst;
@@ -876,7 +905,9 @@ int OpMode_DMR::confirmedNext(const rtxStatus_t *const status)
         bursts->terminator = false;
     } else if (data->arq.state == DMR_ARQ_READY) {
         data->next = DATA_TX_ARQ;
-        if (rtx_txDisabled(status) || (status->dmrOwnId == 0))
+        data->txReply = data->arq.pkt.reply;
+        data->txOwnScreen = false;
+        if (dataTxDisabled(data, status) || (status->dmrOwnId == 0))
             return -EPERM;
 
         data->pkt.dst = data->arq.pkt.dst;
@@ -908,6 +939,7 @@ int OpMode_DMR::dataNext(const rtxStatus_t *const status)
 
     memset(msg, 0x00, sizeof(*msg));
     msg->src = status->dmrOwnId;
+    pkt->reply = false;
 
     if (data->ackPending) {
         data->ackPending = false;
@@ -948,11 +980,11 @@ int OpMode_DMR::dataNext(const rtxStatus_t *const status)
     }
 
     // Their screens block the PTT, not what they send
-    const bool ownScreen = (data->next == DATA_TX_XFER)
-                        || (data->next == DATA_TX_GAME)
-                        || (data->next == DATA_TX_NET);
-    if (rtx_txDisabledForFileSend(status, ownScreen)
-        || (status->dmrOwnId == 0))
+    data->txOwnScreen = (data->next == DATA_TX_XFER)
+                     || (data->next == DATA_TX_GAME)
+                     || (data->next == DATA_TX_NET);
+    data->txReply = pkt->reply || (data->next == DATA_TX_ACK);
+    if (dataTxDisabled(data, status) || (status->dmrOwnId == 0))
         return -EPERM;
     if (ret < 0)
         return ret;
@@ -1233,7 +1265,9 @@ bool OpMode_DMR::signalSend(rtxStatus_t *const status)
     struct dmrSignal sig = {};
     const long long now = getTick();
 
-    if (rtx_txDisabled(status) || (status->dmrOwnId == 0))
+    data->txReply = data->replyPending;
+    data->txOwnScreen = false;
+    if (dataTxDisabled(data, status) || (status->dmrOwnId == 0))
         return false;
 
     if (data->replyPending) {

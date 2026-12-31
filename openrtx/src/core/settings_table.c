@@ -370,7 +370,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
                       .max = FIELD_SIZE(pin),
                       .type = SETTING_STRING,
                       .flags = SETTING_DIGITS | SETTING_SECRET },
-    [SETTING_BLACKOUT] = NUM("blackout", BLACKOUT_OFF, BLACKOUT_SCREEN),
+    [SETTING_BLACKOUT] = NUM("blackout", BLACKOUT_OFF, BLACKOUT_ALL),
     [SETTING_AUTO_LOCK] = NUM("auto_lock", 0, AUTO_LOCK_NUM - 1),
     [SETTING_LOCK_PTT] = FLAG("lock_ptt"),
     [SETTING_VOX_HANG] = NUM("vox_hang", 0, VOX_HANG_NUM - 1),
@@ -389,7 +389,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_BATTERY_WARN] = FLAG("battery_warn"),
     [SETTING_STANDBY] = NUM("standby", 0, STANDBY_MODE_NUM - 1),
     [SETTING_STANDBY_TIME] = NUM("standby_time", 0, STANDBY_TIME_NUM - 1),
-    [SETTING_STANDBY_TX] = FLAG("standby_tx"),
+    [SETTING_STANDBY_TX] = NUM("standby_tx", 0, STANDBY_TX_NUM - 1),
     [SETTING_M17_SPEED] = NUM("m17_speed", 0, M17_SPEED_AUTO),
     [SETTING_M17_PREAMBLE] = NUM("m17_preamble", 0, M17_PREAMBLE_NUM - 1),
     [SETTING_USB_NET_TX] = NUM("usb_net_tx", 0, NETBRIDGE_TX_NUM - 1),
@@ -410,6 +410,8 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_SCRIPT_TX_SHARE] = NUM("script_tx_share", 0, SCRIPT_TX_SHARES - 1),
     [SETTING_SCRIPT_TX_LOW] = UNUM("script_tx_low_hz", UINT32_MAX),
     [SETTING_SCRIPT_TX_HIGH] = UNUM("script_tx_high_hz", UINT32_MAX),
+    [SETTING_RX_SAVE] = NUM("rx_save", 0, RX_SAVE_NUM - 1),
+    [SETTING_RX_SAVE_SLEEP] = NUM("rx_save_sleep", 0, RX_SAVE_SLEEP_NUM - 1),
     [SETTING_NET_SERVICES] = NUM("net_services", 0, NET_SERVICES_NUM - 1),
     [SETTING_NET_CHANGE] = FLAG("net_change"),
     [SETTING_NET_PASSWORD] = { .name = "net_password",
@@ -889,6 +891,10 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->scriptTxLow;
         case SETTING_SCRIPT_TX_HIGH:
             return s->scriptTxHigh;
+        case SETTING_RX_SAVE:
+            return s->rxSave;
+        case SETTING_RX_SAVE_SLEEP:
+            return s->rxSaveSleep;
         case SETTING_NET_SERVICES:
             return s->netServices;
         case SETTING_NET_CHANGE:
@@ -1487,6 +1493,12 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_SCRIPT_TX_HIGH:
             s->scriptTxHigh = v;
+            break;
+        case SETTING_RX_SAVE:
+            s->rxSave = v;
+            break;
+        case SETTING_RX_SAVE_SLEEP:
+            s->rxSaveSleep = v;
             break;
         case SETTING_NET_SERVICES:
             s->netServices = v;

@@ -54,7 +54,9 @@ typedef struct
     uint8_t sqlHyst    : 2, /**< Squelch hysteresis, dB - 1    */
             fmTxMcu    : 1, /**< FM TX audio through the MCU   */
             ledsOff    : 1, /**< Blackout: keep the LEDs dark  */
-            _padding2  : 4; /**< Padding to 8 bits             */
+            rxSave     : 1, /**< Sleep while it is quiet       */
+            txRepliesOnly : 1, /**< Standby: send only answers */
+            _padding2  : 2; /**< Padding to 8 bits             */
 #ifdef CONFIG_NOISE_SQUELCH
     uint8_t sqlMode    : 2, /**< enum sqlMode                  */
             noiseSql   : 5, /**< Noise squelch level           */
@@ -65,6 +67,7 @@ typedef struct
     freq_t txFrequency;     /**< TX frequency, in Hz           */
 
     uint32_t txPower;       /**< TX power, in mW               */
+    uint16_t rxSaveMs;      /**< Sleep between two looks, ms   */
     uint8_t txPowerLevel;   /**< Master RF power level         */
     uint16_t txPowerCustom; /**< Custom 12-bit APC DAC setting  */
     int8_t   txLowTrim;     /**< APC added below 50 mW         */
@@ -257,7 +260,23 @@ rtxStatus_t;
  */
 static inline bool rtx_txDisabled(const rtxStatus_t *status)
 {
-    return (status->txDisable != 0) || (status->uiTxDisable != 0);
+    return (status->txDisable != 0) || (status->uiTxDisable != 0)
+        || (status->txRepliesOnly != 0);
+}
+
+/**
+ * Whether a TX inhibit blocks the answer to something received, for example
+ * an acknowledgement. Standby may allow these alone.
+ *
+ * @param status: current RTX status.
+ * @param ownScreen: true for what the screens that block the PTT send.
+ * @return true when the answer is not to be sent.
+ */
+static inline bool rtx_replyDisabled(const rtxStatus_t *status,
+                                     const bool ownScreen)
+{
+    return (status->txDisable != 0)
+        || ((status->uiTxDisable != 0) && (ownScreen == false));
 }
 
 /**
@@ -270,7 +289,7 @@ static inline bool rtx_txDisabled(const rtxStatus_t *status)
 static inline bool rtx_txDisabledForFileSend(const rtxStatus_t *status,
                                              const bool fileSend)
 {
-    return (status->txDisable != 0)
+    return (status->txDisable != 0) || (status->txRepliesOnly != 0)
         || ((status->uiTxDisable != 0) && (fileSend == false));
 }
 

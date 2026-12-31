@@ -98,3 +98,24 @@ TEST_CASE("Standby time choices", "[standby]")
     REQUIRE(standby_limitMs(STANDBY_24H) == 24 * 3600000LL);
     REQUIRE(standby_limitMs(STANDBY_TIME_NUM) == 3600000LL);
 }
+
+TEST_CASE("The radio goes dark after its last use", "[standby]")
+{
+    struct darkWatch watch = {};
+
+    REQUIRE_FALSE(standby_dark(&watch, true, true, 1000));
+    REQUIRE_FALSE(standby_dark(&watch, true, false, 1000 + DARK_IDLE_MS - 1));
+    REQUIRE(standby_dark(&watch, true, false, 1000 + DARK_IDLE_MS));
+    REQUIRE(standby_dark(&watch, true, false, 900000));
+    REQUIRE_FALSE(standby_dark(&watch, true, true, 900001));
+    REQUIRE_FALSE(standby_dark(&watch, true, false, 900002));
+}
+
+TEST_CASE("Without the setting the radio does not go dark", "[standby]")
+{
+    struct darkWatch watch = {};
+
+    REQUIRE_FALSE(standby_dark(&watch, false, false, 5 * DARK_IDLE_MS));
+    // Chosen now: the time starts now
+    REQUIRE_FALSE(standby_dark(&watch, true, false, 5 * DARK_IDLE_MS + 1));
+}

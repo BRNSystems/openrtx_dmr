@@ -21,39 +21,105 @@ target's `hwconfig.h`, the feature in its own module (`openrtx/src/...` or
 driver, ui, host link, docs), so a feature can be switched off or reverted
 alone.
 
-| Spec | Milestone |
-|---|---|
-| [backup-restore.md](backup-restore.md) | M1 |
-| [size-report.md](size-report.md) | M1 |
-| [review-fixes.md](review-fixes.md) | M2 |
-| [rssi-squelch-dbm.md](rssi-squelch-dbm.md) | M3 |
-| [dcs.md](dcs.md) | M3 |
-| [tone-tail.md](tone-tail.md) | M3 |
-| [scan.md](scan.md) | M4 |
-| [dfu-entry.md](dfu-entry.md) | M1 follow-up |
-| [diagnostics.md](diagnostics.md) | M1 follow-up |
-| [dual-watch.md](dual-watch.md) | M5 |
-| [band-scope.md](band-scope.md) | M6 |
-| [fox-hunt.md](fox-hunt.md) | M6 |
-| [stock-rx-tap.md](stock-rx-tap.md) | M7 |
-| [hrc6000-symbol-tx.md](hrc6000-symbol-tx.md) | M8 |
-| [hrc6000-fm-copy.md](hrc6000-fm-copy.md) | M8 |
-| [digital-on-stock.md](digital-on-stock.md) | M9 |
-| [sstv-rx.md](sstv-rx.md) | M10 |
-| [sstv-save.md](sstv-save.md) | M10 follow-up |
-| [flash-files.md](flash-files.md) | M11 |
-| [mtp.md](mtp.md) | M11 follow-up |
-| [log.md](log.md) | M11 |
-| [event-log.md](event-log.md) | M12 |
-| [repeater-shift.md](repeater-shift.md) | M12 |
-| [tx-status.md](tx-status.md) | M12 |
-| [m17-extras.md](m17-extras.md) | M13 |
-| [dstar.md](dstar.md) | M14 |
-| [aes256.md](aes256.md) | experimental |
-| [file-transfer.md](file-transfer.md) | plan 6 |
-| [ip-over-dmr.md](ip-over-dmr.md) | plan 6b |
-| [ip-over-m17.md](ip-over-m17.md) | after 6b |
-| [m17-fast.md](m17-fast.md) | after 6b, experimental |
-| [net-tools.md](net-tools.md) | ping and packets heard, plan |
-| [games.md](games.md) | plan 10 |
-| [automation.md](automation.md) | scripts on the radio |
+How to use the features is in the [user guide](../guide/README.md). A spec tells
+how a feature was meant and built; when it and the code disagree, the code is
+right.
+
+## Voice and FM
+
+| Spec | About | Milestone |
+|---|---|---|
+| [rssi-squelch-dbm.md](rssi-squelch-dbm.md) | signal and squelch in dBm | M3 |
+| [noise-squelch.md](noise-squelch.md) | squelch by noise | later |
+| [dcs.md](dcs.md) | DCS tones | M3 |
+| [dcs-search.md](dcs-search.md) | tone search for DCS | later |
+| [tone-tail.md](tone-tail.md) | tone tail | M3 |
+| [roger-beep.md](roger-beep.md) | roger beep | later |
+| [selcall.md](selcall.md) | 5-tone IDs | later |
+| [msk-id.md](msk-id.md) | MDC1200 and FleetSync IDs | later |
+| [fm-everyday.md](fm-everyday.md) | busy channel, DIRECT and REVERSE, battery beep | later |
+| [mic-vox.md](mic-vox.md) | VOX on the microphone | later |
+| [repeater-shift.md](repeater-shift.md) | repeater shift and band plan | M12 |
+| [tx-status.md](tx-status.md) | line shown while transmitting, TX timer | M12 |
+| [tx-power-low.md](tx-power-low.md) | power below 50 mW | later |
+
+## Digital modes
+
+| Spec | About | Milestone |
+|---|---|---|
+| [dmr-calls.md](dmr-calls.md) | whom PTT calls, busy channel, tones | later |
+| [dmr-extras.md](dmr-extras.md) | alias, call alert, radio check, emergency, CC finder | later |
+| [m17-extras.md](m17-extras.md) | M17 destinations, BERT, busy wait | M13 |
+| [m17-fast.md](m17-fast.md) | fast M17 packets, experimental | after 6b, experimental |
+| [digital-on-stock.md](digital-on-stock.md) | M17 and YSF without the modification, off | M9 |
+| [hrc6000-symbol-tx.md](hrc6000-symbol-tx.md) | sending symbols with the radio's modem | M8 |
+| [hrc6000-fm-copy.md](hrc6000-fm-copy.md) | FM reception by the radio's modem | M8 |
+| [stock-rx-tap.md](stock-rx-tap.md) | received audio on unmodified radios | M7 |
+| [dstar.md](dstar.md) | D-STAR, **not built** | M14 |
+| [aes256.md](aes256.md) | AES-256 voice, **not built** | experimental |
+
+## Data, messages, network
+
+| Spec | About | Milestone |
+|---|---|---|
+| [aprs-mice.md](aprs-mice.md) | APRS Mic-E and telemetry | later |
+| [kiss-tnc.md](kiss-tnc.md) | KISS for APRS programs | later |
+| [sstv-rx.md](sstv-rx.md) | SSTV reception | M10 |
+| [sstv-save.md](sstv-save.md) | saving SSTV pictures | M10 follow-up |
+| [mesh-messaging.md](mesh-messaging.md) | mesh texts over M17 | later |
+| [file-transfer.md](file-transfer.md) | files and zones between radios | plan 6 |
+| [ip-over-dmr.md](ip-over-dmr.md) | IP over DMR, tun, USB Network | plan 6b |
+| [ip-over-m17.md](ip-over-m17.md) | IP over M17, confirmed packets | after 6b |
+| [net-tools.md](net-tools.md) | ping, packets heard | ping and packets heard, plan |
+| [games.md](games.md) | games, also by radio | plan 10 |
+
+## Finding signals
+
+| Spec | About | Milestone |
+|---|---|---|
+| [scan.md](scan.md) | scan, scan lists, priority | M4 |
+| [dual-watch.md](dual-watch.md) | sides A and B | M5 |
+| [band-scope.md](band-scope.md) | band scope, waterfall | M6 |
+| [fox-hunt.md](fox-hunt.md) | fox hunt | M6 |
+| [nearest-repeater.md](nearest-repeater.md) | nearest repeaters by GPS | later |
+
+## Files, settings, recorder
+
+| Spec | About | Milestone |
+|---|---|---|
+| [flash-files.md](flash-files.md) | file system on the flash | M11 |
+| [storage-on-fs.md](storage-on-fs.md) | all storage as files | later |
+| [mtp.md](mtp.md) | USB Files | M11 follow-up |
+| [config-files.md](config-files.md) | settings.ini, CSV codeplug | later |
+| [settings-candidates.md](settings-candidates.md) | choices made into settings | later |
+| [voice-recorder.md](voice-recorder.md) | recorder | later |
+| [audio-formats.md](audio-formats.md) | WAV formats | later |
+| [audio-rate.md](audio-rate.md) | 8 or 16 kHz | later |
+| [voice-data.md](voice-data.md) | voice prompts on the volume | later |
+| [read-aloud.md](read-aloud.md) | help pages read aloud | later |
+| [log.md](log.md) | text log | M11 |
+| [event-log.md](event-log.md) | event log, Last heard | M12 |
+
+## Use of the radio
+
+| Spec | About | Milestone |
+|---|---|---|
+| [menus.md](menus.md) | layout of the menus | later |
+| [home-screen.md](home-screen.md) | large main screen, boot screen | later |
+| [tools.md](tools.md) | calculator, ciphers, formulas | later |
+| [automation.md](automation.md) | scripts on the radio | scripts on the radio |
+| [standby.md](standby.md) | staying on with the knob off | later |
+| [key-lock.md](key-lock.md) | key lock | later |
+| [pin-lock.md](pin-lock.md) | PIN | later |
+| [blackout.md](blackout.md) | dark LEDs and screen | later |
+
+## PC side, build, faults
+
+| Spec | About | Milestone |
+|---|---|---|
+| [backup-restore.md](backup-restore.md) | backup and restore | M1 |
+| [dfu-entry.md](dfu-entry.md) | entering the bootloader | M1 follow-up |
+| [companion-app.md](companion-app.md) | app in the browser | later |
+| [diagnostics.md](diagnostics.md) | crash log, stacks | M1 follow-up |
+| [size-report.md](size-report.md) | size of the build | M1 |
+| [review-fixes.md](review-fixes.md) | faults found in review | M2 |
