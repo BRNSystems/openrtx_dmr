@@ -5,6 +5,7 @@
  */
 
 #include "core/morse_trainer.h"
+#include "core/msg_delivery.h"
 #include "core/dmr_call.h"
 #include "core/usb_sound.h"
 #include "core/settings.h"
@@ -298,4 +299,5 @@ const settings_t default_settings =
     .aprsAck = 0,
     .aprsPath = APRS_PATH_NONE,         // Direct
     .dmrPreamble = 0,                   // DMR data starts with its header
+    .msgRepeat = MSG_REPEAT_OFF,        // Messages are sent once
 };

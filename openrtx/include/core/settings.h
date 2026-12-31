@@ -426,6 +426,8 @@ typedef struct
             aprsAck        : 1,          // APRS: acknowledge messages
             keyF1LongHigh  : 1,          // Fifth bit of keyF1Long
             _reservedAp2   : 1;
+    uint8_t msgRepeat      : 2,          // enum msgRepeat, core/msg_delivery.h
+            _reservedGm1   : 6;
 }
 __attribute__((packed)) settings_t;
 

@@ -14,6 +14,7 @@
 #include "core/log.h"
 #include "core/mesh.h"
 #include "core/mic_vox.h"
+#include "core/msg_delivery.h"
 #include "core/netbridge.h"
 #include "core/ook_presets.h"
 #include "core/pocsag_rx.h"
@@ -472,6 +473,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_APRS_MOVE] = NUM("aprs_move", 0, APRS_MOVE_NUM - 1),
     [SETTING_APRS_ACK] = NUM("aprs_ack", 0, 1),
     [SETTING_APRS_PATH] = NUM("aprs_path", 0, APRS_PATH_NUM - 1),
+    [SETTING_MSG_REPEAT] = NUM("msg_repeat", 0, MSG_REPEAT_NUM - 1),
 };
 // clang-format on
 
@@ -939,6 +941,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->aprsAck;
         case SETTING_APRS_PATH:
             return s->aprsPath;
+        case SETTING_MSG_REPEAT:
+            return s->msgRepeat;
         case SETTING_SCRIPT_TX:
             return s->scriptTx;
         case SETTING_SCRIPT_BOOT:
@@ -1602,6 +1606,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_APRS_PATH:
             s->aprsPath = v;
+            break;
+        case SETTING_MSG_REPEAT:
+            s->msgRepeat = v;
             break;
         case SETTING_SCRIPT_TX:
             s->scriptTx = v;

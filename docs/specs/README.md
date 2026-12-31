@@ -69,6 +69,7 @@ right.
 | [radiosonde.md](radiosonde.md) | Weather balloons, RS41, receive | later |
 | [weather-alerts.md](weather-alerts.md) | Weather alerts of the US (SAME), received in FM | later |
 
+| [message-delivery.md](message-delivery.md) | confirmed texts and their repeats, DMR and APRS | later |
 | [aprs-auto.md](aprs-auto.md) | APRS beacons, acknowledgements, SOS | later |
 | [kiss-tnc.md](kiss-tnc.md) | KISS for APRS programs | later |
 | [sstv-rx.md](sstv-rx.md) | SSTV reception | M10 |

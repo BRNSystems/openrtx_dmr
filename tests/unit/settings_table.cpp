@@ -334,6 +334,7 @@ static const char *const NAMES[] = {
     "aprs_move",
     "aprs_ack",
     "aprs_path",
+    "msg_repeat",
 };
 
 static bool isNumber(const struct settingInfo *info)

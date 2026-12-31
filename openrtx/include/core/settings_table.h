@@ -384,6 +384,7 @@ enum settingId {
     SETTING_APRS_MOVE,
     SETTING_APRS_ACK,
     SETTING_APRS_PATH,
+    SETTING_MSG_REPEAT,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

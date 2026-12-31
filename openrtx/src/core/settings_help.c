@@ -1338,6 +1338,12 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                   "How many letters the CW of More tools has: "
                                   "1 is the first two, each step adds one.",
                                   NULL),
+    [SETTING_MSG_REPEAT] =
+        H(SS "Repeat",
+          "How often a DMR or APRS message is sent again, each time after a "
+          "longer time, until the other radio answers that it has it. "
+          "For APRS the radio stays in that mode until then.",
+          "Off|2|3|5"),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {

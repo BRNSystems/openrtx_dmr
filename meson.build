@@ -52,6 +52,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/position.c',
                'openrtx/src/core/aprs_digi.c',
                'openrtx/src/core/aprs_auto.c',
+               'openrtx/src/core/msg_delivery.c',
                'openrtx/src/core/dsp.cpp',
                'openrtx/src/core/cps.c',
                'openrtx/src/core/crc.c',
@@ -214,6 +215,7 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_scope_settings.c',
                   'openrtx/src/ui/default/ui_recorder.c',
                   'openrtx/src/ui/default/ui_messenger.c',
+                  'openrtx/src/ui/default/ui_msg_delivery.c',
                   'openrtx/src/ui/default/ui_settings_list.c',
                   'openrtx/src/ui/default/ui_help.c',
                   'openrtx/src/ui/default/ui_scan.c',
@@ -1922,6 +1924,10 @@ aprs_digi_test = executable('aprs_digi_test',
                             sources : unit_test_src + ['tests/unit/aprs_digi.cpp'],
                             kwargs  : unit_test_opts)
 
+msg_delivery_test = executable('msg_delivery_test',
+                               sources : unit_test_src + ['tests/unit/msg_delivery.cpp'],
+                               kwargs  : unit_test_opts)
+
 aprs_auto_test = executable('aprs_auto_test',
                             sources : unit_test_src + ['tests/unit/aprs_auto.cpp'],
                             kwargs  : unit_test_opts)
@@ -2417,6 +2423,7 @@ dmr_opmode_test = executable('dmr_opmode_test',
                                         'openrtx/src/protocols/data/dmr_alias.c',
                                         'openrtx/src/protocols/data/dmr_signal.c',
                                         'openrtx/src/core/dmr_call.c',
+                                        'openrtx/src/core/msg_delivery.c',
                                         'openrtx/src/core/rssi.c',
                                         'openrtx/src/core/inet.c',
                                        'openrtx/src/core/crc.c',
@@ -2666,6 +2673,7 @@ test('Radiosonde RS41 Test', rs41_test)
 test('Radiosonde list Test', sonde_rx_test)
 test('Weather alerts Test', same_test)
 test('APRS automatic frames Test', aprs_auto_test)
+test('Message delivery',     msg_delivery_test)
 test('AX.25 AFSK modulator Test', ax25_modulator_test)
 test('CW keyer Test', cw_test)
 test('Hellschreiber and DTMF Test', hell_dtmf_test)
