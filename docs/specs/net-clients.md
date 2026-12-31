@@ -155,7 +155,9 @@ that the PC reaches a station by radio without USB Network. Host link command
 0x5C (`core/hostlink_net.h`), first byte the operation: open, status, read,
 write, close. It closes
 after 60 s without a command. By radio and by the network it is refused
-(`net_guard.c`): else a stranger could make the radio call.
+(`net_guard.c`): else a stranger could make the radio call. With `-p udp`
+`nc` therefore uses a socket of the PC, without the host link; a DMR ID is then
+12.a.b.c.
 
 ## Security
 

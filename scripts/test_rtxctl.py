@@ -106,6 +106,111 @@ class RadioConnection(unittest.TestCase):
             b"876658779d86a55017700c165d8f3bf1")
 
 
+class PcNetwork(unittest.TestCase):
+    """rtxctl.py -p udp nc against a server on this PC."""
+
+    CHALLENGE = b"0123456789abcdef" * 2
+
+    def nc(self, *args, typed=b""):
+        """Run it; its exit status, output and errors."""
+        out = io.TextIOWrapper(io.BytesIO())
+        err = io.StringIO()
+        with unittest.mock.patch.object(
+                rtxctl, "Link", side_effect=AssertionError("host link")), \
+                unittest.mock.patch.object(
+                    rtxctl, "read_input",
+                    lambda q: [q.put(d) for d in (typed, b"") if d or typed]
+                    ), \
+                unittest.mock.patch.dict(os.environ,
+                                         {"OPENRTX_PASSWORD": "secret"}), \
+                contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(err):
+            status = rtxctl.main(["-p", "udp", "nc", *args])
+        return status, out.buffer.getvalue(), err.getvalue()
+
+    def serve(self, talk):
+        server = socket.create_server(("127.0.0.1", 0))
+        self.addCleanup(server.close)
+        server.settimeout(10)
+
+        def run():
+            conn, _ = server.accept()
+            with conn, conn.makefile("rwb", buffering=0) as stream:
+                conn.settimeout(10)
+                talk(stream)
+        thread = threading.Thread(target=run, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join, 10)
+        return str(server.getsockname()[1])
+
+    def test_shell(self):
+        lines = []
+
+        def talk(stream):
+            stream.write(b"OpenRTX challenge: " + self.CHALLENGE[:9])
+            time.sleep(0.05)
+            stream.write(self.CHALLENGE[9:] + b"\r\nAnswer: ")
+            lines.append(stream.readline())
+            stream.write(b"Welcome\r\n")
+            lines.append(stream.readline())
+            stream.write(b"fine\r\n")
+
+        port = self.serve(talk)
+        status, out, err = self.nc("--shell", "127.0.0.1", port,
+                                   typed=b"status\n")
+        self.assertEqual((status, err), (0, ""))
+        self.assertEqual(lines, [
+            rtxctl.shell_answer("secret", self.CHALLENGE) + b"\r\n",
+            b"status\n"])
+        self.assertTrue(out.endswith(b"Answer: Welcome\r\nfine\r\n"))
+
+    def test_wait_and_length(self):
+        got = []
+
+        def talk(stream):
+            while data := stream.read(4096):
+                got.append(data)
+
+        text = bytes(range(256)) * 50
+        port = self.serve(talk)
+        self.assertEqual(self.nc("127.0.0.1", port, "--wait", "0.3",
+                                 typed=text), (0, b"", ""))
+        self.doCleanups()
+        self.assertEqual(b"".join(got), text)
+
+    def test_datagrams(self):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as server:
+            server.bind(("127.0.0.1", 0))
+            server.settimeout(10)
+            got = []
+
+            def run():
+                for _ in range(2):
+                    data, peer = server.recvfrom(2048)
+                    got.append(data)
+                    server.sendto(data.upper(), peer)
+            thread = threading.Thread(target=run, daemon=True)
+            thread.start()
+            status, out, _ = self.nc(
+                "127.0.0.1", str(server.getsockname()[1]), "--udp",
+                "--wait", "0.3", typed=b"one\ntwo\n")
+            thread.join(10)
+        self.assertEqual((status, got, out), (0, [b"one", b"two"], b"ONETWO"))
+
+    def test_nobody_there(self):
+        with socket.create_server(("127.0.0.1", 0)) as server:
+            port = str(server.getsockname()[1])
+        status, _, err = self.nc("127.0.0.1", port)
+        self.assertEqual(status, 1)
+        self.assertIn("no connection to 127.0.0.1", err)
+
+    def test_dmr_id(self):
+        with unittest.mock.patch.object(socket, "create_connection",
+                                        side_effect=OSError("no")) as connect:
+            self.nc("2308094", "23")
+        self.assertEqual(connect.call_args[0][0], ("12.35.55.254", 23))
+
+
 class Framing(unittest.TestCase):
     def test_crc_check_value(self):
         self.assertEqual(rtxctl.crc16(b"123456789"), 0x31C3)

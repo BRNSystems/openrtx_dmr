@@ -335,7 +335,8 @@ radio then transmits by itself.
 
 - *Safe*: the radio sends a random number and takes only the right answer to it.
   The radio's own Terminal gives it when you type the password, and so does
-  `rtxctl.py nc --shell`. The password itself is not sent.
+  `rtxctl.py -p udp nc --shell 10.184.255.1 23` on the PC. The password itself is
+  not sent.
 - *Password*: any telnet program can log in by typing the password. **Everybody
   between the two can read it.** By radio this is never accepted.
 - `help` lists the commands: `status`, `get`, `config set`, `freq`, `mode` and a
@@ -355,7 +356,8 @@ transmitted once for each station in the room.
 
 `rtxctl.py nc 1234567 23` uses the serial port to open a connection from your
 radio to another station, and `--udp` sends a datagram for each line. It
-transmits.
+transmits. With `-p udp`, `nc` is an ordinary connection of the PC over USB
+Network instead. To your own radio, 10.184.255.1, nothing goes on the air.
 
 All this was tested with programs on Linux in a simulated network and between
 simulated radios, **not yet on a radio or on the air**.

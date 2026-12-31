@@ -171,6 +171,7 @@ See [Scripts](scripts.md).
 | `rtxctl.py xfer-send 91 /share/Zone.zone.csv --group` | (TX) to a talkgroup |
 | `rtxctl.py xfer-cancel` | |
 | `rtxctl.py nc 1234567 23 --shell` | (TX) command line of another radio, [by radio](networking.md#the-radio-as-a-client) |
+| `rtxctl.py -p udp nc 10.184.255.1 23 --shell` | command line of your own radio, over USB Network |
 | `rtxctl.py kiss --aprs` | modem for APRS programs |
 | `rtxctl.py spy` | raw digital frames, for developers |
 
