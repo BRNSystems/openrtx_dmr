@@ -156,6 +156,12 @@ int dmr_popRxData(struct dmrDataBlock *block)
     rxBlocks.pop_front();
     return 0;
 }
+static int wakes;
+int dmr_wake()
+{
+    wakes++;
+    return 0;
+}
 int dmr_sendCsbk(const uint8_t *)
 {
     return 0;
@@ -709,6 +715,49 @@ TEST_CASE("DMR mode follows a text until it is acknowledged", "[dmr][opmode]")
         radio.run(120000);
         REQUIRE(sent.size() == 2);
         REQUIRE(peerReads(sent[1]).ackRequested == false);
+    }
+}
+
+TEST_CASE("DMR mode wakes a repeater up only when asked and allowed",
+          "[dmr][opmode]")
+{
+    Radio radio;
+    wakes = 0;
+    quiet = true;
+    radio.run(1000);
+    REQUIRE(wakes == 0);
+
+    radio.status.smsTxRequest = SMS_TX_REQUEST_DMR_WAKE;
+
+    SECTION("allowed")
+    {
+        radio.status.uiTxDisable = 1; // The round itself blocks the PTT
+        radio.run(1000);
+        REQUIRE(wakes == 1);
+        REQUIRE(radio.status.smsTxGeneration == 0);
+    }
+
+    SECTION("TX off")
+    {
+        radio.status.txDisable = 1;
+        radio.run(1000);
+        REQUIRE(wakes == 0);
+    }
+
+    SECTION("standby")
+    {
+        radio.status.txRepliesOnly = 1;
+        radio.run(1000);
+        REQUIRE(wakes == 0);
+    }
+
+    SECTION("busy, and not later either")
+    {
+        quiet = false;
+        radio.run(1000);
+        quiet = true;
+        radio.run(1000);
+        REQUIRE(wakes == 0);
     }
 }
 

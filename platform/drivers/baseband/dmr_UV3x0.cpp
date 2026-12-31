@@ -365,6 +365,7 @@ static uint32_t seenTick;     ///< getTick() of that, 0 if none yet.
 /* Flags written by the rtx thread, read by the driver thread */
 static volatile bool txEnabled;
 static volatile bool txActive;
+static volatile bool wakeOnly; ///< The transmission ends with the wake-up.
 static volatile enum dmrRadioState radioState;
 static volatile uint8_t wakeState;
 
@@ -849,6 +850,7 @@ static void applyConfig(const bool force)
     bool link = force || linkChanged(&cfg, &newCfg);
     cfg = newCfg;
     cfgPending = false;
+    seenTick = 0; // Maybe of another channel
     pthread_mutex_unlock(&ringMutex);
 
     // The microphone gain is no link parameter: it applies at once
@@ -925,7 +927,7 @@ static void startTxSequence(const enum SlotState first)
 {
     prepareTx();
     writeCfg(0x40, 0xE3); // TX and RX enabled, active timing
-    if (dataTxPending == false)
+    if ((dataTxPending == false) && (wakeOnly == false))
         startEncoder();
     clearReceivedIds(); // The repeater's echo of our call is read afresh
     slotState = first;
@@ -1394,6 +1396,8 @@ static void slotWake3()
     if (wakeToggles > WAKE_TOGGLES) {
         slotState = RX_1;
         wakeState = WAKE_NONE;
+        if (wakeOnly)
+            txEnabled = false;
     }
 }
 
@@ -1586,7 +1590,7 @@ static void txTick(const uint32_t now)
     if (txEnabled && (wakeState == WAKE_WAITING)
         && ((int32_t)(now - wakeDeadline) > 0)) {
         wakeTries++;
-        if (wakeTries > WAKEUP_ATTEMPTS)
+        if (wakeOnly || (wakeTries > WAKEUP_ATTEMPTS))
             wakeState = WAKE_FAILED;
         else
             startTxSequence(WAKE_1);
@@ -2081,6 +2085,7 @@ void dmr_startTx(void)
         return;
 
     wakeState = WAKE_NONE;
+    wakeOnly = false;
     txActive = true;
     txEnabled = true;
 }
@@ -2158,6 +2163,7 @@ int dmr_sendData(const struct dmrDataBursts *bursts)
     pthread_mutex_unlock(&ringMutex);
 
     wakeState = WAKE_NONE;
+    wakeOnly = false;
     txActive = true;
     txEnabled = true;
     return 0;
@@ -2178,6 +2184,19 @@ int dmr_sendCsbk(const uint8_t *csbk)
     pthread_mutex_unlock(&ringMutex);
 
     wakeState = WAKE_NONE;
+    wakeOnly = false;
+    txActive = true;
+    txEnabled = true;
+    return 0;
+}
+
+int dmr_wake(void)
+{
+    if (txActive || (cfg.repeater == false))
+        return -EBUSY;
+
+    wakeState = WAKE_NONE;
+    wakeOnly = true;
     txActive = true;
     txEnabled = true;
     return 0;

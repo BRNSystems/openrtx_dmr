@@ -237,6 +237,13 @@ private:
     void csbkReceived(rtxStatus_t *const status, const uint8_t *csbk);
 
     /**
+     * Send the wake-up burst the roaming asked for, if the channel is quiet.
+     *
+     * @return true if it was handed to the link layer.
+     */
+    bool wakeSend(const rtxStatus_t *const status);
+
+    /**
      * Send the next signalling CSBK, once the link layer is free.
      *
      * @return true if one was handed to it.

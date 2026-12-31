@@ -250,6 +250,16 @@ int dmr_popRxData(struct dmrDataBlock *block);
 int dmr_sendCsbk(const uint8_t *csbk);
 
 /**
+ * Send one wake-up burst to the repeater of the channel, and nothing after
+ * it. dmr_txActive() is true until the repeater was heard; without an answer
+ * dmr_txFailed() becomes true and dmr_stopTx() ends the attempt.
+ *
+ * @return 0 on success, -EBUSY if a transmission is in progress or the
+ * channel is no repeater.
+ */
+int dmr_wake(void);
+
+/**
  * Set the talker alias carried in the embedded signalling of the next voice
  * transmissions, and whether they carry the emergency service option. With
  * neither the embedded signalling is the call's own link control, as
