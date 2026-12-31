@@ -104,11 +104,12 @@ static void secretValue(char *buf, const uint8_t max_len, const char *text)
     buf[used] = '\0';
 }
 
-int _ui_settingsListValue(char *buf, uint8_t max_len, const uint16_t id)
+int _ui_settingsListText(char *buf, uint8_t max_len, const settings_t *settings,
+                         const uint16_t id)
 {
     int64_t value;
 
-    if (settings_getNumber(&last_state.settings, id, &value) < 0)
+    if (settings_getNumber(settings, id, &value) < 0)
         return -1;
 
     const struct settingHelp *help = settings_help(id);
@@ -119,6 +120,11 @@ int _ui_settingsListValue(char *buf, uint8_t max_len, const uint16_t id)
         snprintf(buf, max_len, "%ld", (long)value);
 
     return 0;
+}
+
+int _ui_settingsListValue(char *buf, uint8_t max_len, const uint16_t id)
+{
+    return _ui_settingsListText(buf, max_len, &last_state.settings, id);
 }
 
 static int itemValue(char *buf, uint8_t max_len, uint8_t index)

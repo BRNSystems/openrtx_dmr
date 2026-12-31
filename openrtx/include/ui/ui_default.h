@@ -1531,6 +1531,18 @@ void _ui_drawSettingsList(ui_state_t *ui_state, const char *title,
 int _ui_settingsListValue(char *buf, uint8_t max_len, const uint16_t id);
 
 /**
+ * As _ui_settingsListValue(), of other settings than those in use.
+ *
+ * @param buf: buffer for the text.
+ * @param max_len: bytes in buf.
+ * @param settings: the settings.
+ * @param id: setting id, a number.
+ * @return 0, or -1 if the setting is not a number.
+ */
+int _ui_settingsListText(char *buf, uint8_t max_len, const settings_t *settings,
+                         const uint16_t id);
+
+/**
  * Label of a setting: the end of its menu path in its help.
  *
  * @param buf: filled with the label.

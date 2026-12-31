@@ -137,6 +137,10 @@ const char *_ui_relayMark(void);
 extern const struct fieldTool ui_totpTool;
 #endif
 
+#ifdef CONFIG_PROFILES
+extern const struct fieldTool ui_profileTool;
+#endif
+
 #ifdef CONFIG_EMCOM
 extern const struct fieldTool ui_paceTool;
 

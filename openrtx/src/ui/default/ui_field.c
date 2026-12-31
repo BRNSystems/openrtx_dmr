@@ -65,6 +65,9 @@ static const struct fieldTool *const tools[] = {
 #ifdef CONFIG_EMCOM
     &ui_paceTool,       &ui_scheduleTool,   &ui_rollTool,
 #endif
+#ifdef CONFIG_PROFILES
+    &ui_profileTool,
+#endif
     &optionsTool,
 };
 
