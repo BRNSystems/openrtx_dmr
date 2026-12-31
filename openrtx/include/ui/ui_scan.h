@@ -79,6 +79,12 @@ void ui_scanUpdate(bool *sync_rtx);
 void ui_scanHostRequest(uint32_t request, bool *sync_rtx);
 
 /**
+ * End the scan, if one runs, as for the power-off: on the channel it stopped
+ * on, else on the one it began on.
+ */
+void ui_scanEnd(void);
+
+/**
  * @return true while a scan runs.
  */
 bool ui_scanRunning(void);

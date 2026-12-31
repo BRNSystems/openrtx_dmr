@@ -70,7 +70,8 @@ for each page, `Connection: close`.
   volume, less what `net_guard.c` keeps secret.
 - **Answer** (`core/http_client.c`): read as it comes, nothing is kept but
   what is used. Content-Length, chunked, or up to the end. Up to 3 redirects
-  are followed, which each cost a round trip. Only text is shown.
+  are followed, which each cost a round trip; a login repeated because the
+  server calls it too old counts as one. Only text is shown.
 - **Page** (`core/html_text.c`, HTML Living Standard, 13.2.5, much
   simplified): a 2 KB window of text with 24 links and form fields. When it
   is full the radio stops reading and drops the connection; "More" loads the

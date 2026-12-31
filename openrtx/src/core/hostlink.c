@@ -678,6 +678,7 @@ static int OWN_FRAME sstvSend(const uint8_t *arg, const size_t len)
         return -ENOMEM;
 
     pthread_mutex_lock(&state_mutex);
+    state_ownChannel();
     state.smsReturnMode = state.channel.mode;
     state.channel.mode = OPMODE_SSTV;
     state.smsTxRequest = SMS_TX_REQUEST_SSTV;
@@ -792,6 +793,7 @@ static int cmdSetFreq(const uint8_t *arg, const size_t len)
         return -ERANGE;
 
     pthread_mutex_lock(&state_mutex);
+    state_ownChannel();
     state.channel.rx_frequency = rx;
     state.channel.tx_frequency = tx;
     channelChanged();
@@ -844,6 +846,7 @@ static int cmdSetMode(const uint8_t *arg, const size_t len)
     uint8_t mode = arg[0];
 
     pthread_mutex_lock(&state_mutex);
+    state_ownChannel();
     uint8_t old = state.channel.mode;
     state.channel.mode = mode;
 
@@ -869,6 +872,7 @@ static int setDmrTarget(const uint8_t kind, const uint32_t id)
         return -EINVAL;
 
     pthread_mutex_lock(&state_mutex);
+    state_ownChannel();
     if (rtx_isDmrMode(state.channel.mode) == false) {
         ret = -EPERM;
     } else if (kind == HOSTLINK_DMR_TARGET_CONTACT) {
@@ -901,6 +905,7 @@ static int cmdSetDmr(const uint8_t *arg, const size_t len)
         return -EINVAL;
 
     pthread_mutex_lock(&state_mutex);
+    state_ownChannel();
     if (rtx_isDmrMode(state.channel.mode) == false) {
         pthread_mutex_unlock(&state_mutex);
         return -EPERM;
@@ -923,6 +928,7 @@ static int cmdSetPower(const uint8_t *arg, const size_t len)
         return -EINVAL;
 
     pthread_mutex_lock(&state_mutex);
+    state_ownChannel();
     state.channel.power = power;
     channelChanged();
     return 0;
@@ -934,6 +940,7 @@ static int cmdSetBandwidth(const uint8_t *arg, const size_t len)
         return -EINVAL;
 
     pthread_mutex_lock(&state_mutex);
+    state_ownChannel();
     state.channel.bandwidth = arg[0];
     channelChanged();
     return 0;
@@ -1134,6 +1141,7 @@ static int sendDmrSms(const uint8_t format, const uint32_t dst,
         return -EINVAL;
 
     pthread_mutex_lock(&state_mutex);
+    state_ownChannel();
     if (rtx_isDmrMode(state.channel.mode) == false) {
         pthread_mutex_unlock(&state_mutex);
         return -EPERM;
@@ -1310,6 +1318,7 @@ static int sendKeyed(const uint8_t transport, const uint8_t *text,
         return -EINVAL;
 
     pthread_mutex_lock(&state_mutex);
+    state_ownChannel();
     memset(state.messengerText, 0x00, sizeof(state.messengerText));
     memcpy(state.messengerText, text, len);
     state.smsReturnMode = state.channel.mode;
@@ -1338,6 +1347,7 @@ static int sendM17Sms(const uint8_t *text, const size_t len)
         return -EINVAL;
 
     pthread_mutex_lock(&state_mutex);
+    state_ownChannel();
     memset(state.m17SmsDestination, 0x00, sizeof(state.m17SmsDestination));
     memcpy(state.m17SmsDestination, text, callLen);
     memset(state.m17SmsText, 0x00, sizeof(state.m17SmsText));
@@ -1363,6 +1373,7 @@ static int sendPocsag(const uint32_t ric, const uint8_t *text,
         return -EINVAL;
 
     pthread_mutex_lock(&state_mutex);
+    state_ownChannel();
     memset(state.messengerText, 0x00, sizeof(state.messengerText));
     memcpy(state.messengerText, text, len);
     state.messengerDestination = ric;
@@ -1386,6 +1397,7 @@ static int sendRtty(const uint32_t id, const uint8_t *text, const size_t len)
         return -EINVAL;
 
     pthread_mutex_lock(&state_mutex);
+    state_ownChannel();
     memset(state.messengerText, 0x00, sizeof(state.messengerText));
     memcpy(state.messengerText, text, len);
     state.messengerDestination = id;
@@ -1425,6 +1437,7 @@ static int OWN_FRAME sendAprs(const uint8_t *text, const size_t len)
         return -EINVAL;
 
     pthread_mutex_lock(&state_mutex);
+    state_ownChannel();
     memcpy(state.messengerDestinationCall, call, sizeof(call));
     memset(state.messengerText, 0x00, sizeof(state.messengerText));
     memcpy(state.messengerText, message, msgLen);

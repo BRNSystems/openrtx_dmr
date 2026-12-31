@@ -28,6 +28,24 @@ extern "C" {
 #include "core/settings_table.h"
 
 /*
+ * What the user does while the file is read.
+ */
+static void (*meanwhile)() = nullptr;
+
+extern "C" {
+int __real_configFile_load(settings_t *settings, channel_t *vfo,
+                           struct textReport *report);
+int __wrap_configFile_load(settings_t *settings, channel_t *vfo,
+                           struct textReport *report)
+{
+    const int ret = __real_configFile_load(settings, vfo, report);
+    if (meanwhile != nullptr)
+        meanwhile();
+    return ret;
+}
+}
+
+/*
  * settings.ini on a fresh volume of the emulated external flash.
  */
 static void freshVolume()
@@ -298,4 +316,34 @@ TEST_CASE("Config files changed while the PC had them", "[config]")
     configSync_mark();
     REQUIRE(fs_remove(CONFIG_SETTINGS_PATH) == 0);
     REQUIRE(configSync_changed() == CONFIG_FILE_SETTINGS);
+}
+
+TEST_CASE("Keys pressed while the settings are read again count", "[config]")
+{
+    static int reads;
+
+    freshVolume();
+    REQUIRE(fs_mkdir(CONFIG_DIR) == 0);
+    writeText(CONFIG_SETTINGS_PATH, "[ui]\nbrightness = 30\n");
+    state.settings = default_settings;
+    reads = 0;
+    meanwhile = []() {
+        if (reads++ == 0)
+            state.settings.contrast = 77;
+    };
+
+    SECTION("Once")
+    {
+        REQUIRE(state_reloadSettings(nullptr) == 0);
+        REQUIRE(reads == 2);
+        REQUIRE(state.settings.contrast == 77);
+    }
+    SECTION("A knob that is turned all the time does not keep it")
+    {
+        meanwhile = []() { state.settings.contrast = ++reads; };
+        REQUIRE(state_reloadSettings(nullptr) == 0);
+        REQUIRE(reads == 3);
+    }
+    REQUIRE(state.settings.brightness == 30);
+    meanwhile = nullptr;
 }

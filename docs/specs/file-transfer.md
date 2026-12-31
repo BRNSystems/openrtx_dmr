@@ -80,7 +80,8 @@ One DMR data packet, SAP proprietary (0x09), unconfirmed, private call
   is over, the receiver drops it (file CRC or size wrong, no space, name
   refused, write error).
 - A chunk before the one expected (the ACK was lost) is acknowledged again
-  and not written again; one after it is ignored.
+  and not written again; one after it is ignored. This includes the last chunk
+  for 60 s after the file was saved.
 - The sender sends chunk i, waits for its ACK up to 10 s from when the
   packet was handed to the radio, sends it again up to 5 times, then fails.
   A NAK for the chunk sends it at once; a NAK 0xFFFF fails the transfer.

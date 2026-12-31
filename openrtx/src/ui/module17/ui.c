@@ -961,6 +961,13 @@ void ui_flushSettings(void)
     state_flushSettings(&state.channel);
 }
 
+void ui_hostVfoGet(const bool sideB, channel_t *vfo)
+{
+    // There is one channel here
+    (void)sideB;
+    *vfo = state.channel;
+}
+
 void ui_terminate()
 {
 }

@@ -274,6 +274,14 @@ static inline bool state_listenOnly(void)
 }
 
 /**
+ * Put the channel of the user into state.channel, if the radio has tuned to
+ * another one by itself for a moment (core/gateway.h). To be called before
+ * state.channel is saved, kept to come back to, or changed for the user. The
+ * caller holds state_mutex.
+ */
+void state_ownChannel(void);
+
+/**
  * Reset the fields of radio state containing user settings and VFO channel.
  */
 void state_resetSettingsAndVfo();

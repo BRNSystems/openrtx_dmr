@@ -48,8 +48,8 @@ enum msgCryptResult {
  * encrypted.
  * @return enum msgCryptResult. Negative, the text must not be sent: -EMSGSIZE
  * too long, -ENOENT the key is missing, -ENOTSUP not in this mode, -EBADMSG
- * the contacts have lines that cannot be read, or another error of the
- * memory or the files.
+ * the contacts have lines that cannot be read, -EINVAL a callsign that M17
+ * cannot send as it is, or another error of the memory or the files.
  */
 int msgCrypt_seal(const uint8_t transport, const char *address,
                   const char *text, char *frame);

@@ -5,6 +5,7 @@
  */
 
 #include "core/converter.h"
+#include "core/gateway.h"
 #include "core/mic_vox.h"
 #include "core/usb_sound.h"
 #include "core/ui.h"
@@ -264,7 +265,13 @@ void state_terminate()
         state.settings.brightness = 5;
     }
 
-    saveSettingsAndVfo(&state.channel);
+    // In memory mode state.channel is not the VFO
+    channel_t vfo;
+    pthread_mutex_lock(&state_mutex);
+    state_ownChannel();
+    ui_hostVfoGet(false, &vfo);
+    pthread_mutex_unlock(&state_mutex);
+    saveSettingsAndVfo(&vfo);
     pthread_mutex_destroy(&state_mutex);
 }
 
@@ -428,30 +435,61 @@ void state_m17Command(const char *text, const bool now)
 #endif
 
 #ifdef CONFIG_SETTINGS_INI
+/*
+ * Settings and VFO read from the file over a copy of those in use.
+ */
+struct reload {
+    settings_t settings;
+    channel_t vfo;
+};
+
+/*
+ * Read into a copy: the file system is slow, the state stays unlocked.
+ *
+ * @param last: store the copy whatever was changed meanwhile.
+ * @return 0, -EAGAIN if the state was changed meanwhile, or another error.
+ */
+static int reload(struct reload *copy, struct textReport *report,
+                  const bool last)
+{
+    pthread_mutex_lock(&state_mutex);
+    state_ownChannel();
+    copy->settings = state.settings;
+    ui_hostVfoGet(false, &copy->vfo);
+    const uint16_t crc = settingsCrc(&copy->vfo);
+    pthread_mutex_unlock(&state_mutex);
+
+    int ret = configFile_load(&copy->settings, &copy->vfo, report);
+    if (ret != 0)
+        return ret;
+    checkTuningSettings(&copy->settings);
+
+    channel_t vfo;
+    pthread_mutex_lock(&state_mutex);
+    state_ownChannel();
+    ui_hostVfoGet(false, &vfo);
+    if (last || (settingsCrc(&vfo) == crc)) {
+        state.settings = copy->settings;
+        ui_hostVfoSet(false, &copy->vfo);
+    } else {
+        ret = -EAGAIN;
+    }
+    pthread_mutex_unlock(&state_mutex);
+
+    return ret;
+}
+
 int state_reloadSettings(struct textReport *report)
 {
-    struct copy {
-        settings_t settings;
-        channel_t vfo;
-    } *copy = malloc(sizeof(struct copy));
+    struct reload *copy = malloc(sizeof(*copy));
+    int ret = -EAGAIN;
 
     if (copy == NULL)
         return -ENOMEM;
 
-    // Read into a copy: the file system is slow, the state stays unlocked
-    pthread_mutex_lock(&state_mutex);
-    copy->settings = state.settings;
-    ui_hostVfoGet(false, &copy->vfo);
-    pthread_mutex_unlock(&state_mutex);
-
-    int ret = configFile_load(&copy->settings, &copy->vfo, report);
-    if (ret == 0) {
-        checkTuningSettings(&copy->settings);
-        pthread_mutex_lock(&state_mutex);
-        state.settings = copy->settings;
-        ui_hostVfoSet(false, &copy->vfo);
-        pthread_mutex_unlock(&state_mutex);
-    }
+    // Keys pressed while it reads must not be lost
+    for (uint8_t left = 3; (ret == -EAGAIN) && (left > 0); left--)
+        ret = reload(copy, report, left == 1);
 
     free(copy);
     return ret;
@@ -469,6 +507,13 @@ uint8_t state_volume(const uint8_t knob, const uint8_t previous)
      * follow, without the jitter of the knob when it is not moved.
      */
     return (uint8_t)(((uint16_t)knob + previous) / 2U);
+}
+
+void state_ownChannel(void)
+{
+#ifdef CONFIG_PARROT
+    gateway_comeBack();
+#endif
 }
 
 bool state_txAllowed(void)

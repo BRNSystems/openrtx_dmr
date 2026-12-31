@@ -9,6 +9,7 @@
 #ifdef CONFIG_DMR_ROAM
 
 #include "core/dmr_roam.h"
+#include "core/gateway.h"
 #include "core/scan.h"
 #include "core/state.h"
 #include "interfaces/cps_io.h"
@@ -160,6 +161,11 @@ void ui_roamUpdate(bool *sync_rtx)
 
 #ifdef CONFIG_DUAL_WATCH
     possible = possible && (state.settings.dualWatch == false);
+#endif
+
+#ifdef CONFIG_PARROT
+    // Not from the channel the gateway sends on
+    possible = possible && !gateway_isAway();
 #endif
 
     if (possible == false) {

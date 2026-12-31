@@ -429,6 +429,11 @@ static void askPassword(void)
     url_split(b->url, host, &port);
     // Known already: only the nonce was missing, or too old
     if (loginFits(host, port) && (!hadLogin || b->challenge.stale)) {
+        if (b->redirects == REDIRECTS_MAX) {
+            finish(BROWSER_FAILED, "Leads in circles");
+            return;
+        }
+        b->redirects++;
         load(b->page.from);
         return;
     }

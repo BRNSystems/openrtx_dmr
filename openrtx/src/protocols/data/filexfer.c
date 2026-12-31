@@ -332,6 +332,7 @@ static size_t rxFinish(struct filexferRx *rx, const uint16_t xfer,
     }
 
     rx->state = FILEXFER_DONE;
+    rx->complete = true;
     return answer(rx, xfer, FILEXFER_ACK, rx->count - 1U, reply, replySize);
 }
 
@@ -355,6 +356,7 @@ static size_t rxStart(struct filexferRx *rx, const struct filexferHeader *head,
     rx->crc = 0;
     rx->error = 0;
     rx->state = FILEXFER_IDLE;
+    rx->complete = false;
 
     if (bodyLen > FILEXFER_META_BYTES) {
         size = getLe32(body);
@@ -412,6 +414,18 @@ static size_t rxChunk(struct filexferRx *rx, const struct filexferHeader *head,
     return answer(rx, head->xfer, FILEXFER_ACK, head->chunk, reply, replySize);
 }
 
+/*
+ * The last chunk of the file received last, sent again: our ACK was lost.
+ */
+static bool rxRepeated(const struct filexferRx *rx,
+                       const struct filexferHeader *head, const uint32_t peer,
+                       const uint32_t now)
+{
+    return rx->complete && (peer == rx->peer) && (head->xfer == rx->xfer)
+        && (head->count == rx->count) && (head->chunk == (rx->count - 1U))
+        && (since(now, rx->lastAt) < FILEXFER_IDLE_TIMEOUT_MS);
+}
+
 size_t filexferRx_packet(struct filexferRx *rx, const uint32_t peer,
                          const uint32_t now, const uint8_t *pkt,
                          const size_t len, uint8_t *reply,
@@ -427,6 +441,9 @@ size_t filexferRx_packet(struct filexferRx *rx, const uint32_t peer,
         return 0;
 
     if (rx->state != FILEXFER_ACTIVE) {
+        if (rxRepeated(rx, &head, peer, now))
+            return answer(rx, head.xfer, FILEXFER_ACK, head.chunk, reply,
+                          replySize);
         if (head.chunk != 0)
             return 0;
         return rxStart(rx, &head, body, bodyLen, peer, now, reply, replySize);

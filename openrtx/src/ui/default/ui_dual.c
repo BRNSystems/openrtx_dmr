@@ -12,6 +12,7 @@
 #include "core/converter.h"
 #include "core/crc.h"
 #include "core/dualwatch.h"
+#include "core/gateway.h"
 #include "core/graphics.h"
 #include "core/state.h"
 #include "core/utils.h"
@@ -195,6 +196,8 @@ static void swapSides(bool *sync_rtx)
     _ui_scheduleEnd();
 #endif
     struct dualSide *other = &state.dualOther;
+
+    state_ownChannel();
     const bool shownMem = (state.ui_screen == MAIN_MEM);
     const uint16_t index = state.channel_index;
     const uint16_t bank = state.bank;
@@ -255,7 +258,11 @@ void ui_dualUpdate(bool editMode, bool *sync_rtx)
         && (state.settings.dualPtt == DUAL_PTT_HEARD))
         swapSides(sync_rtx);
 
-    const bool wanted = state.settings.dualWatch || forced;
+    bool wanted = state.settings.dualWatch || forced;
+#ifdef CONFIG_PARROT
+    // It listens and sends on the channel shown
+    wanted = wanted && !gateway_isAway();
+#endif
     const bool active = wanted && mainScreen() && !editMode && !ui_scanRunning()
                      && !platform_getPttStatus() && !rtx_isTransmitting()
                      && watchable(&state.channel);

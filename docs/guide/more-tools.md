@@ -216,7 +216,8 @@ M17.
 3. Turn **Repeat text** on. GATE stands in the top bar.
 
 The radio has one receiver: it changes the mode, waits for a quiet moment,
-sends, and comes back. A message that arrives in these seconds is lost. The text
+sends, and comes back. A message that arrives in these seconds is lost. Any key
+brings your channel back at once; a message being sent then is cut off. The text
 begins with `>` and the address of the sender; such a text is never sent on by
 another radio, so gateways do not play ping-pong. The same text within ten
 minutes is sent on once. Pagers take 40 characters: longer messages are cut.

@@ -39,6 +39,12 @@ bool rtx_channelQuiet()
     return !RelayRadio::it->busy && !RelayRadio::it->transmitting;
 }
 
+void rtx_requestSmsTx(const uint8_t request)
+{
+    RelayRadio::it->status.smsTxRequest =
+        (request == SMS_TX_REQUEST_CANCEL) ? SMS_TX_REQUEST_NONE : request;
+}
+
 void rtx_stopTx()
 {
     RelayRadio::it->transmitting = false;

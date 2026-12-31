@@ -1943,6 +1943,14 @@ ui_check_standby_test = executable('ui_check_standby_test',
                                     sources : unit_test_src + ['tests/unit/ui_check_standby.cpp'],
                                     kwargs  : unit_test_opts)
 
+rtx_request_test = executable('rtx_request_test',
+                              sources : unit_test_src + ['tests/unit/rtx_request.cpp'],
+                              kwargs  : unit_test_opts + {'link_args' : linux_l_args + ['-Wl,--wrap=getTick']})
+
+own_channel_test = executable('own_channel_test',
+                              sources : unit_test_src + ['tests/unit/own_channel.cpp'],
+                              kwargs  : unit_test_opts + {'link_args' : linux_l_args + ['-Wl,--wrap=getTick']})
+
 m17_sms_test = executable('m17_sms_test',
                           sources : unit_test_src + ['tests/unit/M17_sms.cpp'],
                           kwargs  : unit_test_opts)
@@ -2139,6 +2147,9 @@ parrot_test = executable('parrot_test',
 gateway_test = executable('gateway_test',
                           sources : relay_test_src + ['openrtx/src/core/gateway.c',
                                                       'openrtx/src/core/msg_contacts.c',
+                                                      'openrtx/src/core/msg_crypt.c',
+                                                      'openrtx/src/core/aes256.c',
+                                                      'openrtx/src/core/base64.c',
                                                       'openrtx/src/core/text_file.c',
                                                       'openrtx/src/core/csv.c',
                                                       'openrtx/src/protocols/data/sms_history.c',
@@ -2195,7 +2206,7 @@ cps_edit_test = executable('cps_edit_test',
 
 config_file_test = executable('config_file_test',
                               sources : unit_test_src + ['tests/unit/config_file.cpp'],
-                              kwargs  : unit_test_opts)
+                              kwargs  : unit_test_opts + {'link_args' : linux_l_args + ['-Wl,--wrap=configFile_load']})
 
 settings_file_test = executable('settings_file_test',
                                 sources : unit_test_src + ['tests/unit/settings_file.cpp'],
@@ -2958,6 +2969,8 @@ test('RTTY SMS framing Test', rtty_sms_test)
 test('UI Check Standby Test', ui_check_standby_test)
 test('M17 Packet Frame Test', m17_packet_test)
 test('M17 SMS Test', m17_sms_test)
+test('Message Request Test', rtx_request_test)
+test('Own Channel Test', own_channel_test)
 test('M17 Refused Text Test', m17_refused_test)
 test('M17 BERT Test', m17_bert_test)
 test('DSP Oversampling Test', dsp_oversampling_test)
