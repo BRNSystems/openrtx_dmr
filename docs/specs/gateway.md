@@ -1,0 +1,62 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
+# Text gateway
+
+A text message received in one mode is sent on in another (`CONFIG_PARROT`).
+Off by default. Untested on the radio.
+
+## What goes where
+
+- The radio listens in the mode of its channel, as always. A message that goes
+  to its inbox is sent on to the first contact named `Relay`
+  (`/msg/contacts.csv`, also edited in Messages > Contacts) whose mode is another
+  one. With one such contact per side it works in both directions, whichever
+  mode the radio listens in.
+- From: POCSAG, RTTY, APRS, M17, mesh and every DMR format. To: POCSAG, APRS,
+  M17 and every DMR format. RTTY has room for 20 characters, too few; mesh
+  messages are relayed by the mesh itself, and M17 and mesh are one mode.
+- The text becomes `>OK1ABC text`: the address of the sender, or the RIC of a
+  page, comes first. It is cut to what the other mode carries.
+- Not sent on: weather alerts, mesh acknowledgements, positions of other
+  stations, and what the radio decrypted.
+
+## One receiver
+
+`gateway` (Off, Until off, Always) and `gateway_channel`: 0 to send on the
+frequency in use, else the number of the memory channel to send on. DMR needs
+such a channel, for its colour code and timeslot. For each message the radio
+
+1. changes to the other mode or channel, and listens there until it is quiet in
+   three looks; after 5 s it goes back and tries again later,
+2. sends, as the messenger does (`smsTxRequest`),
+3. goes back once the mode is done (`smsTxGeneration`), at the latest after
+   30 s.
+
+Meanwhile it hears nothing in its own mode: a message sent then is lost. A
+change of the channel by the user is left alone. Four messages wait at most,
+each for two minutes.
+
+## Limits
+
+Those of the parrot, from one budget (parrot.md, `core/relay_tx.h`): every TX
+inhibit, scan, scope and dual watch keep it from changing the mode and from
+sending; `relay_time` and `relay_share` hold.
+
+## Loops
+
+- A text that begins with `>`, an address and a space comes from a gateway and
+  is never sent on: one gateway on the way, no more.
+- A gateway of another make may write otherwise: a text that contains one sent
+  on in the last 10 minutes (6 characters or more) is not sent on, nor the same
+  text from the same sender, as when a pager message is repeated.
+- Messages with the own ID or callsign as the sender are not sent on.
+
+## Code
+
+`core/gateway.h`: the UI hands over what it puts in the inbox, the host link
+thread does the rest. Its state is on the heap while it is on.
+`tests/unit/gateway.cpp`.
