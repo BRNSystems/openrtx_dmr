@@ -85,6 +85,8 @@
 #include "core/dtmf_keys.h"
 #include "core/freq_trim.h"
 #include "core/selcall.h"
+#include "core/fm_rxid.h"
+#include "protocols/data/same.h"
 #include "core/rssi.h"
 #include "hwconfig.h"
 #include "core/gateway.h"
@@ -5181,6 +5183,51 @@ static void _ui_dmrToneUpdate(void)
 }
 #endif
 
+#ifdef CONFIG_SELCALL
+#define WARN_LOW_HZ 900
+#define WARN_HIGH_HZ 1500
+#define WARN_TONE_TICKS 16 ///< 400 ms of each half second.
+#define WARN_GAP_MS 500
+#define WARN_BEEPS 3
+#define WARN_SIREN 20 ///< Tones, 10 seconds.
+#define WARN_EMERGENCY 6
+
+static uint8_t warnTones; ///< Still to play.
+
+/*
+ * The sound for a weather alert (setting same_sound).
+ */
+static void _ui_warnAlert(void)
+{
+    if (state.settings.sameSound == SAME_SOUND_SIREN)
+        warnTones = WARN_SIREN;
+    else if (state.settings.sameSound == SAME_SOUND_BEEPS)
+        warnTones = WARN_BEEPS;
+}
+
+/*
+ * Play the tones of a weather alert or an MDC1200 emergency.
+ */
+static void _ui_warnUpdate(void)
+{
+    static long long playedAt;
+    const long long now = getTick();
+
+    if (fmRxId_takeEmergency()) {
+        warnTones = WARN_EMERGENCY;
+        log_write(LOG_LEVEL_WARN, "fm", "MDC1200 emergency received");
+    }
+
+    if ((warnTones == 0) || ((now - playedAt) < WARN_GAP_MS))
+        return;
+
+    playedAt = now;
+    warnTones--;
+    vp_tone(((warnTones % 2) != 0) ? WARN_LOW_HZ : WARN_HIGH_HZ,
+            WARN_TONE_TICKS);
+}
+#endif
+
 #ifdef CONFIG_LONE_WORKER
 /*
  * The timer of a lone worker: the screen follows it.
@@ -5224,6 +5271,9 @@ void ui_updateFSM(bool *sync_rtx)
 #ifdef CONFIG_SELCALL
     if (codeSquelch_takeCall())
         vp_tone(CALLED_TONE_HZ, CALLED_TONE_TICKS);
+#endif
+#ifdef CONFIG_SELCALL
+    _ui_warnUpdate();
 #endif
 #ifdef CONFIG_FM_ADMIT
     _ui_fmRefusedUpdate();
@@ -8930,6 +8980,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 status.smsRxDestinationCall,
                 sizeof(received.destination_call) - 1U);
             _ui_sms_queue(&received, status.smsRxGeneration);
+#ifdef CONFIG_SELCALL
+            if (received.transport == SMS_TRANSPORT_WEATHER)
+                _ui_warnAlert();
+#endif
 #ifdef CONFIG_PARROT
             gateway_received(&received, (uint32_t)getTick());
 #endif

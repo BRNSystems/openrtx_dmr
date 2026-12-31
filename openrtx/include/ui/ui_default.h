@@ -855,7 +855,7 @@ typedef struct ui_state_t
     char new_date_buf[9];
     char new_time_buf[9];
 #endif
-    char new_callsign[10];
+    char new_callsign[SETTINGS_SAME_PLACES_MAX + 1]; ///< Longest typed
 #ifdef CONFIG_CPS_EDIT
     char new_channel_name[CPS_STR_SIZE + 1U];
     bool edit_channel_name;

@@ -302,8 +302,12 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
             // The ID of the caller, in place of the tones
             const rtxStatus_t fmStatus = rtx_getCurrentStatus();
             if (fmStatus.fmRxId[0] != '\0') {
+                // Only an emergency has a word behind the ID
+                const bool emergency = strchr(fmStatus.fmRxId, ' ') != NULL;
                 _ui_printFitted(layout.line2_pos, layout.line2_font,
-                                TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
+                                TEXT_ALIGN_CENTER,
+                                theme_color(emergency ? THEME_WARNING :
+                                                        THEME_TEXT),
                                 _ui_lineWidth(), "%s ID %s%s", bw_str,
                                 fmStatus.fmRxId, level);
                 break;
