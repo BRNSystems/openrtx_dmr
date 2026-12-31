@@ -14,6 +14,7 @@
 #include "core/net_address.h"
 #include "core/net_hostlink.h"
 #include "core/net_services.h"
+#include "core/net_socket.h"
 #include "core/netcard.h"
 #include "core/state.h"
 #include "rtx/rtx.h"
@@ -111,6 +112,7 @@ void netbridge_stop(void)
     br = NULL;
     pthread_mutex_unlock(&mutex);
     netHostlink_stop();
+    netSocket_linkDown(NET_LINK_USB, -ENETDOWN);
 }
 
 bool netbridge_active(void)
@@ -141,12 +143,22 @@ static void queueTx(const struct netcardResult *result)
     pthread_mutex_unlock(&mutex);
 }
 
+/*
+ * The services are for the PC itself only, but for the host link, which has
+ * its password: a network behind the PC gets no answer. Our own connections
+ * go anywhere.
+ */
 static size_t udpInput(const struct netcardResult *in, uint8_t *out)
 {
     const struct netHostlinkPeer from = { .ip = in->srcIp,
                                           .port = in->srcPort };
     uint8_t *payload = out + NETCARD_UDP_OFFSET;
     int len;
+
+    if (netSocket_udp(in->srcIp, in->srcPort, in->dstPort, in->data, in->len))
+        return 0;
+    if (!in->fromPc && (in->dstPort != NETCARD_HOSTLINK_PORT))
+        return 0;
 
     if (in->dstPort == NETCARD_HOSTLINK_PORT)
         len = netHostlink_input(&from, in->data, in->len, br->now, payload);
@@ -178,6 +190,9 @@ size_t netbridge_fromPc(const uint8_t *frame, const size_t len, uint8_t *out)
             return udpInput(&result, out);
 
         case NETCARD_TCP: {
+            if (netSocket_tcp(result.srcIp, result.data, result.len, br->now)
+                || (result.fromPc == false))
+                return 0;
             const size_t segment =
                 netServices_tcp(result.srcIp, result.data, result.len, br->now,
                                 out + NETCARD_TCP_OFFSET);
@@ -302,6 +317,23 @@ static size_t tcpOutput(uint8_t *out)
     return netcard_tcp(&br->net, out, dstIp, len);
 }
 
+/*
+ * The connection of the radio's own, through the PC.
+ */
+static size_t socketOutput(uint8_t *out)
+{
+    struct netSocketPacket packet = { 0 };
+    uint8_t *segment = out + NETCARD_TCP_OFFSET;
+    const size_t len = netSocket_poll(NET_LINK_USB, br->now, segment, &packet);
+
+    if ((len == 0) || (packet.udp == false))
+        return netcard_tcp(&br->net, out, packet.dst, len);
+
+    memmove(out + NETCARD_UDP_OFFSET, segment, len);
+    return netcard_udp(&br->net, out, packet.dst, packet.dstPort,
+                       packet.srcPort, len);
+}
+
 size_t netbridge_poll(uint8_t *out, const long long now)
 {
     size_t len = 0;
@@ -325,6 +357,8 @@ size_t netbridge_poll(uint8_t *out, const long long now)
 
     if (len == 0)
         len = tcpOutput(out);
+    if (len == 0)
+        len = socketOutput(out);
 
     return len;
 }

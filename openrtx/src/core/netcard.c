@@ -417,8 +417,7 @@ static int udpLength(const uint8_t *ip, const uint8_t *udp, const size_t size)
 }
 
 /*
- * A packet for a service: from the PC itself only, but for the host link,
- * which has its password. A network behind the PC gets no answer.
+ * A packet for a service, or for a connection of the radio's own.
  */
 static void forService(const uint8_t *ip, const uint8_t *payload,
                        const size_t len, struct netcardResult *result)
@@ -426,11 +425,10 @@ static void forService(const uint8_t *ip, const uint8_t *payload,
     result->srcIp = getBe32(ip + 12);
     result->data = payload;
     result->len = len;
-    const bool fromPc = (result->srcIp == netAddress_pc());
+    result->fromPc = (result->srcIp == netAddress_pc());
 
     if (ip[9] == IP_TCP) {
-        if (fromPc)
-            result->action = NETCARD_TCP;
+        result->action = NETCARD_TCP;
         return;
     }
 
@@ -442,8 +440,7 @@ static void forService(const uint8_t *ip, const uint8_t *payload,
     result->dstPort = getBe16(payload + 2);
     result->data = payload + UDP_HEADER;
     result->len = size;
-    if (fromPc || (result->dstPort == NETCARD_HOSTLINK_PORT))
-        result->action = NETCARD_UDP;
+    result->action = NETCARD_UDP;
 }
 
 /*

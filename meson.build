@@ -580,6 +580,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/net_auth.c',
              'openrtx/src/core/tcp.c',
              'openrtx/src/core/dns.c',
+             'openrtx/src/core/net_socket.c',
              'openrtx/src/core/sha256.c',
              'openrtx/src/core/netbridge.c',
              'openrtx/src/core/dmr_net.c',
@@ -787,6 +788,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/net_auth.c',
                'openrtx/src/core/tcp.c',
                'openrtx/src/core/dns.c',
+               'openrtx/src/core/net_socket.c',
                'openrtx/src/core/sha256.c',
                'openrtx/src/core/netbridge.c',
                'openrtx/src/core/dmr_net.c',
@@ -2432,6 +2434,10 @@ dns_test = executable('dns_test',
                                  'tests/unit/dns.cpp'],
                       kwargs  : own_test_opts)
 
+net_socket_test = executable('net_socket_test',
+                             sources : unit_test_src + ['tests/unit/net_socket.cpp'],
+                             kwargs  : unit_test_opts + {'link_args' : linux_l_args + air_link_args})
+
 net_auth_test = executable('net_auth_test',
                            sources : ['openrtx/src/core/sha256.c',
                                       'openrtx/src/core/net_auth.c',
@@ -2969,6 +2975,7 @@ test('Network Guard Test', net_guard_test)
 test('Network Password Test', net_auth_test)
 test('TCP Server Test', tcp_test)
 test('DNS Client Test', dns_test)
+test('Network Socket Test', net_socket_test)
 test('SHA-256 Test', sha256_test)
 test('AES-256 Test', aes256_test)
 test('Message Encryption Test', msg_crypt_test)

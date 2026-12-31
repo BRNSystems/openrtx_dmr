@@ -85,6 +85,7 @@ struct netcardResult {
     uint32_t srcIp;      ///< Sender of NETCARD_UDP and NETCARD_TCP.
     uint16_t srcPort;    ///< With NETCARD_UDP, as dstPort.
     uint16_t dstPort;
+    bool fromPc;         ///< The sender is the PC, not a network behind it.
 };
 
 /**

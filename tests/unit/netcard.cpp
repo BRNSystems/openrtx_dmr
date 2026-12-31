@@ -305,15 +305,15 @@ TEST_CASE("Network card passes packets for the radio's services", "[netcard]")
     REQUIRE(netcard_tcp(&card.net, out, PC_IP, 30) == 64);
     REQUIRE(out[23] == 6);
 
-    SECTION("Only from the PC, but for the host link")
+    SECTION("Tells who is not the PC")
     {
+        REQUIRE(card.result.fromPc);
         REQUIRE(card.giveIp(ipPacket(0xC0A80005, RADIO_IP, 17, udp(1, 7, {})))
-                == NETCARD_DROP);
-        REQUIRE(card.giveIp(ipPacket(0xC0A80005, RADIO_IP, 6, segment))
-                == NETCARD_DROP);
-        REQUIRE(card.giveIp(ipPacket(0xC0A80005, RADIO_IP, 17,
-                                     udp(1, NETCARD_HOSTLINK_PORT, {})))
                 == NETCARD_UDP);
+        REQUIRE(card.result.fromPc == false);
+        REQUIRE(card.giveIp(ipPacket(0xC0A80005, RADIO_IP, 6, segment))
+                == NETCARD_TCP);
+        REQUIRE(card.result.fromPc == false);
     }
     SECTION("Not to a broadcast, nor a fragment")
     {
