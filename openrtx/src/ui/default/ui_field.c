@@ -41,8 +41,7 @@ static const struct fieldTool *const tools[] = {
 #ifdef CONFIG_RADAR
     &ui_radarTool,
 #endif
-    &ui_placeTool,
-    &ui_fixedTool,
+    &ui_placeTool,      &ui_fixedTool,
 #ifdef CONFIG_MORSE_TRAINER
     &ui_morseTool,
 #endif
@@ -58,15 +57,13 @@ static const uint16_t options[] = {
 #endif
     SETTING_GPS_FIXED,
 #ifdef CONFIG_SATELLITES
-    SETTING_SAT_DOPPLER,
-    SETTING_SAT_MIN_ELEVATION,
+    SETTING_SAT_DOPPLER,     SETTING_SAT_MIN_ELEVATION,
 #endif
 #ifdef CONFIG_RADAR
     SETTING_RADAR_COURSE_UP,
 #endif
 #ifdef CONFIG_MORSE_TRAINER
-    SETTING_CW_TRAIN_SPEED,
-    SETTING_CW_TRAIN_LESSON,
+    SETTING_CW_TRAIN_SPEED,  SETTING_CW_TRAIN_LESSON,
 #endif
 };
 

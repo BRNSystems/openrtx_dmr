@@ -144,7 +144,8 @@ static void printLength(char *buf, const size_t size)
 static void row(const size_t index, char *left, char *right, const size_t size)
 {
     static const char *const names[PLACE_ROWS] = {
-        "Locator", "Position", "Sunrise", "Sunset", "Day", "Dawn", "Dusk", "Sun noon",
+        "Locator", "Position", "Sunrise", "Sunset",
+        "Day",     "Dawn",     "Dusk",    "Sun noon",
     };
 
     snprintf(left, size, "%s", names[index]);
