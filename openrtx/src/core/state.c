@@ -222,6 +222,8 @@ void state_init()
     state.emergency = false;
     state.txDisable = false;
     state.uiTxDisable = false;
+    state.pttInMenus = 0;
+    state.ownInMenus = 0;
     state.step_index = 4; // Default frequency step 12.5kHz
 
     // Force brightness field to be in range 0 - 100
@@ -519,9 +521,27 @@ void state_ownChannel(void)
 
 bool state_txAllowed(void)
 {
-    if (state.channel.rx_only || state.txDisable || state.uiTxDisable
+    if (state.channel.rx_only || state.txDisable || state_uiBlocksOwn()
         || state_listenOnly() || converter_txBlocked(&state.settings))
         return false;
 
-    return !state.standby || (state.settings.standbyTx == STANDBY_TX_ALL);
+    return !state.standby || (state.settings.standbyTx == STANDBY_TX_ALL)
+        || (state.settings.txOwn == TX_OWN_DARK);
+}
+
+void state_txInhibits(rtxStatus_t *cfg, const channel_t *ch)
+{
+    const uint8_t dark = state.settings.standbyTx;
+    const bool limited = state.standby && (dark != STANDBY_TX_ALL);
+    const bool ownPasses = (state.settings.txOwn == TX_OWN_DARK);
+
+    cfg->txDisable = ch->rx_only || state.txDisable || state_listenOnly()
+                  || converter_txBlocked(&state.settings)
+                  || (state.standby && (dark == STANDBY_TX_OFF) && !ownPasses);
+    cfg->txRepliesOnly = state.standby && (dark == STANDBY_TX_REPLIES)
+                      && !ownPasses;
+    cfg->txOwnOnly = limited && ownPasses;
+    cfg->uiTxDisable = state.uiTxDisable;
+    cfg->pttInMenus = state.pttInMenus;
+    cfg->ownInMenus = state.ownInMenus;
 }

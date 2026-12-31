@@ -543,7 +543,7 @@ static bool dataTxDisabled(const struct dmrDataBuffers *data,
 {
     return data->txReply
              ? rtx_replyDisabled(status, data->txOwnScreen)
-             : rtx_txDisabledForFileSend(status, data->txOwnScreen);
+             : rtx_ownTxDisabled(status, data->txOwnScreen);
 }
 
 void OpMode_DMR::followRadioState(rtxStatus_t *const status)
@@ -726,8 +726,11 @@ void OpMode_DMR::txState(rtxStatus_t *const status)
 {
     uint8_t frame[DMR_VOICE_FRAME_BYTES];
     bool ptt = voicePtt(status);
+    // The key held during a recording sent is a PTT, not the recording
+    const bool live = platform_getPttStatus() || hostlink_ptt();
     bool canTx = codecOk
-              && (rtx_txDisabledForFileSend(status, recordingSendActive()) == false)
+              && !rtx_txDisabledForFileSend(status, !live
+                                                    && recordingSendActive())
               && (status->dmrOwnId != 0);
 
     if (ptt == false)
@@ -741,7 +744,7 @@ void OpMode_DMR::txState(rtxStatus_t *const status)
             configure(status);
         }
         // A recording sent needs neither the microphone nor the encoder
-        txFromFile = !platform_getPttStatus() && !hostlink_ptt();
+        txFromFile = !live;
         if (txFromFile == false)
             txAudioPath = audioPath_request(SOURCE_MIC, SINK_MCU, PRIO_TX);
         dmr_startTx();

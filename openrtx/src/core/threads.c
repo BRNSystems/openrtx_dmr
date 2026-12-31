@@ -5,7 +5,6 @@
  */
 
 #include "hwconfig.h"
-#include "core/converter.h"
 #include "core/dmr_call.h"
 #include "core/gateway.h"
 #include "core/memory_profiling.h"
@@ -500,15 +499,7 @@ void *ui_threadFunc(void *arg)
             rtx_cfg.chipTimeout = state.settings.chip_timeout;
 #endif
 
-            rtx_cfg.txDisable = ch->rx_only || state.txDisable
-                             || state_listenOnly()
-                             || converter_txBlocked(&state.settings)
-                             || (state.standby && (state.settings.standbyTx
-                                                   == STANDBY_TX_OFF));
-            rtx_cfg.txRepliesOnly = state.standby
-                                 && (state.settings.standbyTx
-                                     == STANDBY_TX_REPLIES);
-            rtx_cfg.uiTxDisable = state.uiTxDisable;
+            state_txInhibits(&rtx_cfg, ch);
 #ifdef CONFIG_RX_SAVE
             rtx_cfg.rxSave = (state.settings.rxSave == RX_SAVE_ALWAYS)
                           || ((state.settings.rxSave == RX_SAVE_STANDBY)

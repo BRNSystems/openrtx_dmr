@@ -52,7 +52,7 @@ typedef struct
             scan       : 1, /**< Scan enabled                  */
             opStatus   : 2, /**< Operating status (OFF, ...)   */
             rxActivity : 1, /**< The OpMode hears its mode     */
-            uiTxDisable : 1; /**< Block user TX outside main screens */
+            uiTxDisable : 1; /**< Not on a main screen, or locked    */
     uint8_t sqlHyst    : 2, /**< Squelch hysteresis, dB - 1    */
             fmTxMcu    : 1, /**< FM TX audio through the MCU   */
             ledsOff    : 1, /**< Blackout: keep the LEDs dark  */
@@ -66,6 +66,11 @@ typedef struct
             noiseSql   : 5, /**< Noise squelch level           */
             _padding3  : 1; /**< Padding to 8 bits             */
 #endif
+
+    uint8_t pttInMenus : 1, /**< uiTxDisable is not for the PTT   */
+            ownInMenus : 1, /**< ... nor for what needs no PTT    */
+            txOwnOnly  : 1, /**< Standby: all but the PTT may send */
+            _padding4  : 5; /**< Padding to 8 bits             */
 
     freq_t rxFrequency;     /**< RX frequency, in Hz           */
     freq_t txFrequency;     /**< TX frequency, in Hz           */
@@ -268,16 +273,38 @@ typedef struct
 }
 rtxStatus_t;
 
+/*
+ * What keeps the radio from transmitting depends on what starts it. The PTT of
+ * the key, the headset, the PC and the VOX is one thing: rtx_txDisabled().
+ * All else the radio sends by itself or for somebody, a message, a beacon, an
+ * answer: rtx_ownTxDisabled(). See docs/specs/tx-everywhere.md. Nothing gets
+ * past txDisable.
+ */
+
 /**
- * Whether any TX inhibit is active.
+ * Whether the PTT may not transmit.
  *
  * @param status: current RTX status.
- * @return true when normal TX is disabled.
+ * @return true when a transmission by PTT is disabled.
  */
 static inline bool rtx_txDisabled(const rtxStatus_t *status)
 {
-    return (status->txDisable != 0) || (status->uiTxDisable != 0)
-        || (status->txRepliesOnly != 0);
+    return (status->txDisable != 0) || (status->txRepliesOnly != 0)
+        || (status->txOwnOnly != 0)
+        || ((status->uiTxDisable != 0) && (status->pttInMenus == 0));
+}
+
+/**
+ * Whether speech begun with the PTT has to end now, in the modes where a menu
+ * opened meanwhile does not end it.
+ *
+ * @param status: current RTX status.
+ * @return true when it has to end.
+ */
+static inline bool rtx_overDisabled(const rtxStatus_t *status)
+{
+    return (status->txDisable != 0) || (status->txRepliesOnly != 0)
+        || (status->txOwnOnly != 0);
 }
 
 /**
@@ -292,11 +319,25 @@ static inline bool rtx_replyDisabled(const rtxStatus_t *status,
                                      const bool ownScreen)
 {
     return (status->txDisable != 0)
-        || ((status->uiTxDisable != 0) && (ownScreen == false));
+        || ((status->uiTxDisable != 0) && (status->ownInMenus == 0)
+            && (ownScreen == false));
 }
 
 /**
- * Whether a TX inhibit blocks a confirmed recording send.
+ * Whether a TX inhibit blocks what no PTT started, answers aside.
+ *
+ * @param status: current RTX status.
+ * @param ownScreen: as for rtx_replyDisabled().
+ * @return true when it is not to be sent.
+ */
+static inline bool rtx_ownTxDisabled(const rtxStatus_t *status,
+                                     const bool ownScreen)
+{
+    return (status->txRepliesOnly != 0) || rtx_replyDisabled(status, ownScreen);
+}
+
+/**
+ * Whether a TX inhibit blocks a confirmed recording send, or else the PTT.
  *
  * @param status: current RTX status.
  * @param fileSend: true while an accepted recording is being sent.
@@ -305,8 +346,7 @@ static inline bool rtx_replyDisabled(const rtxStatus_t *status,
 static inline bool rtx_txDisabledForFileSend(const rtxStatus_t *status,
                                              const bool fileSend)
 {
-    return (status->txDisable != 0) || (status->txRepliesOnly != 0)
-        || ((status->uiTxDisable != 0) && (fileSend == false));
+    return fileSend ? rtx_ownTxDisabled(status, true) : rtx_txDisabled(status);
 }
 
 /**

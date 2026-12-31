@@ -15,6 +15,7 @@
 #include "core/dualwatch.h"
 #include "core/gps.h"
 #include "core/foxhunt.h"
+#include "rtx/rtx.h"
 #include "hwconfig.h"
 #ifdef CONFIG_DMR
 #include "protocols/data/dmr_sms.h"
@@ -67,7 +68,10 @@ typedef struct {
     bool backup_eflash;
     bool restore_eflash;
     bool txDisable;
-    bool uiTxDisable;
+    bool uiTxDisable;       // Not on a main screen, or locked
+    uint8_t pttInMenus : 1, // The PTT transmits nevertheless, ui.c
+            ownInMenus : 1, // ... and so does what needs no PTT
+            _reservedIm : 6;
     bool standby;           // On but dark, core/standby.h
     bool standbyEnds;       // Its time limit is near
 #ifdef CONFIG_EMCOM
@@ -256,9 +260,36 @@ void state_task();
 uint8_t state_volume(const uint8_t knob, const uint8_t previous);
 
 /**
+ * Whether the screen shown, or a lock, keeps the PTT from transmitting.
+ */
+static inline bool state_uiBlocksPtt(void)
+{
+    return state.uiTxDisable && (state.pttInMenus == 0);
+}
+
+/**
+ * Whether the screen shown, or a lock, holds back what no PTT started.
+ */
+static inline bool state_uiBlocksOwn(void)
+{
+    return state.uiTxDisable && (state.ownInMenus == 0);
+}
+
+/**
+ * Fill in all that keeps the rtx thread from transmitting: the channel, the
+ * scan, a schedule, a converter, the screen, standby and the settings
+ * tx_in_menus and tx_own (docs/specs/tx-everywhere.md). The caller holds the
+ * mutex of the configuration.
+ *
+ * @param cfg: configuration for the rtx thread.
+ * @param ch: channel it is made from.
+ */
+void state_txInhibits(rtxStatus_t *cfg, const channel_t *ch);
+
+/**
  * Whether the radio would send a message of its own now, or one of the PC's:
- * not on a receive-only channel, in a menu, locked, or in standby unless
- * everything may be sent there. The caller holds state_mutex.
+ * not on a receive-only channel, nor in a menu, locked, or in standby unless
+ * the settings allow it there. The caller holds state_mutex.
  *
  * @return true if a message handed to the rtx would be sent.
  */
