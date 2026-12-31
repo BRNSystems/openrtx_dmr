@@ -18,6 +18,7 @@
 #include "protocols/M17/DevEstimator.hpp"
 #include "protocols/M17/DSP.hpp"
 #include "protocols/M17/FrameDecoder.hpp"
+#include "protocols/M17/FrameEncoder.hpp"
 #include "protocols/M17/Synchronizer.hpp"
 #include "core/fir.hpp"
 #include "FmCopy.hpp"
@@ -747,5 +748,48 @@ TEST_CASE("Demodulator receives an 8 kHz baseband through sample8k",
     for (size_t f = 0; f < NUM_FRAMES; f++) {
         INFO("Frame " << f);
         REQUIRE(received[f]);
+    }
+}
+
+TEST_CASE("Demodulator locks on BERT frames at every symbol phase",
+          "[m17][demodulator][bert]")
+{
+    M17::FrameEncoder encoder;
+    M17::bert_t bits;
+    M17::frame_t frame;
+    bits.fill(0xA5);
+    encoder.encodeBertFrame(bits, frame);
+
+    // The preamble of a BERT transmission is the one of an LSF, inverted
+    std::vector<int8_t> symbols;
+    for (size_t i = 0; i < M17::FRAME_SYMBOLS; i++)
+        symbols.push_back((i & 1) ? +3 : -3);
+    for (size_t i = 0; i < 6; i++)
+        M17Signal::appendFrame(symbols, frame);
+    symbols.insert(symbols.end(), 100, 0);
+    const std::vector<int16_t> baseband = M17Signal::rrcBaseband(symbols);
+
+    for (size_t phase = 0; phase < SAMPLES_PER_SYM; phase++) {
+        CAPTURE(phase);
+        M17::Demodulator demod;
+        M17::FrameDecoder decoder;
+        demod.init();
+        demod.setBert(true);
+        decoder.reset();
+        decoder.enableBert(true);
+
+        for (size_t i = 0; i < 2000 + phase; i++)
+            demod.sample(0);
+
+        size_t good = 0;
+        for (const int16_t s : baseband) {
+            if (!demod.sample(s))
+                continue;
+            if ((decoder.decodeFrame(demod.getFrame()) == M17::FrameType::BERT)
+                && (decoder.getBertCorrected() == 0))
+                good++;
+        }
+        demod.terminate();
+        REQUIRE(good >= 5);
     }
 }

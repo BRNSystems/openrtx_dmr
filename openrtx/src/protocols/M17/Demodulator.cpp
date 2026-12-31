@@ -475,12 +475,15 @@ void Demodulator::unlockedState()
     #ifdef CONFIG_M17_BERT
     int32_t bertThresh = static_cast< int32_t >(corrThreshold * 33.0f);
     if(bert && (syncSign == 0)
-       && (bertSync.update(correlator, bertThresh, INT32_MIN) > 0))
-        syncSign = BERT_SIGN;
+       && (bertSync.update(correlator, bertThresh, INT32_MIN) > 0)) {
+        syncSign      = BERT_SIGN;
+        samplingPoint = bertSync.samplingIndex();
+    }
     #endif
 
     if(syncSign != 0) {
-        samplingPoint = lsfSync.samplingIndex();
+        if(syncSign != BERT_SIGN)
+            samplingPoint = lsfSync.samplingIndex();
         missedSyncs   = 0;
         demodState = DemodState::SYNCED;
     }
