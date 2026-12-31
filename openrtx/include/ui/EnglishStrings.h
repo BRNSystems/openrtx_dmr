@@ -205,5 +205,8 @@ const stringsTable_t englishStrings =
     .sstvScottieS1     = "Scottie S1",
     .sstvScottieS2     = "Scottie S2",
     .sstvMartinM2      = "Martin M2",
+    .usbSyncWriting    = "Writing the files",
+    .usbSyncReading    = "Reading the files",
+    .usbSyncWaiting    = "Waiting until TX ends",
 };
 #endif  // ENGLISHSTRINGS_H

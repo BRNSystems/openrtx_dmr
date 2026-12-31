@@ -60,6 +60,14 @@ from CSV files in the same folder.
   size and CRC of every configuration file (`core/config_sync.h`), and
   only then shows the files to the PC. While they are shown the radio
   writes none of them.
+- Exporting, comparing and reading the files run in a thread of their own
+  (`core/usb_sync.h`, 4.6 KB of heap while it runs), so the radio keeps
+  working; without memory for it, in the UI thread as before. The screen says
+  "Writing the files" or "Reading the files" (a box on other screens), and
+  the settings are not saved until it is done.
+- **While the radio transmits**, or PTT is pressed, nothing of it starts: it
+  waits ("Waiting until TX ends") and is done afterwards, also when USB Files
+  is opened again or the radio is switched off meanwhile.
 - When USB Files ends (Back, or the PC closing the device), a file whose
   size or CRC changed is read again and applied as after RELOAD. A change
   that keeps the size and the 16-bit CRC goes unseen once in 65536.
@@ -140,8 +148,32 @@ Host link ops, added to the table above:
 | 2  | IMPORT | files: bit 0 contacts, 1 channels, 2 zones | applied u16, skipped u16, first skipped line u16 |
 | 3  | SAVE   | -        | u8: 1 while something is not saved yet |
 
-IMPORT is refused (-EBUSY) while transmitting. `rtxctl.py config export`
-and `config import [channels|contacts|zones ...]`.
+RELOAD, SET and IMPORT are refused (-EBUSY) while transmitting and change
+nothing. `rtxctl.py` and the companion page ask again for up to a minute;
+`rtxctl.py` says that it waits. `rtxctl.py config export` and
+`config import [channels|contacts|zones ...]`.
+
+## File work in the UI thread
+
+Counted flash accesses of a host run, times worked out from typical values of
+the W25Q128 (0.6 us a byte read, 1 ms a page, 50 ms a 4 KB erase), not
+measured on the radio:
+
+| Work | 50 channels | 250 | 1000 | Thread |
+|---|---|---|---|---|
+| Export, first time | 0.7 s | 2.6 s | 9.5 s | its own |
+| Export, nothing changed | 0.2 s | 1.0 s | 3.9 s | its own |
+| Import of channels.csv, one changed | 0.4 s | 1.4 s | 5.3 s | its own |
+| Compare the files | 0.05 s | 0.06 s | 0.1 s | its own |
+| Save the settings (64 KB file) | 1.1 s | 1.1 s | 1.1 s | UI |
+| Codeplug editor, save one record | 0.1 s | 0.3 s | 1.0 s | UI |
+
+Left in the UI thread: the save of the settings, 2 s after the last change and
+never while sending or receiving; the codeplug editor, zone files, screenshots
+(41 KB) and formatting, which the user asks for and waits for. The save of the
+settings would be the next to move: it needs a copy of the settings and an
+order against reload, power-off and USB Files. The export at the first start
+runs before the threads do.
 
 SAVE has the UI thread write the settings and the VFO at once; the PC asks
 until it answers 0. `config set`, `get` and `pull` do so before they read the

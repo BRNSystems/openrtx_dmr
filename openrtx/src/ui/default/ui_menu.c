@@ -55,6 +55,7 @@
 #ifdef CONFIG_SSTV_SAVE
 #include "core/sstv_file.h"
 #include "core/sstv_save.h"
+#include "core/usb_sync.h"
 #endif
 
 #ifdef PLATFORM_TTWRPLUS
@@ -3389,10 +3390,38 @@ void _ui_drawSettingsBootloader(const ui_state_t *ui_state)
 #endif
 
 #ifdef CONFIG_USB_MTP
+/*
+ * What the radio does with the files, NULL when nothing.
+ */
+static const char *usbSyncText(void)
+{
+    switch (usbSync_phase()) {
+        case USB_SYNC_WAITING:
+            return currentLanguage->usbSyncWaiting;
+        case USB_SYNC_EXPORT:
+            return currentLanguage->usbSyncWriting;
+        case USB_SYNC_APPLY:
+            return currentLanguage->usbSyncReading;
+        default:
+            return NULL;
+    }
+}
+
+void _ui_drawUsbSyncNotice(void)
+{
+    const char *text = usbSyncText();
+
+    if ((text != NULL) && (state.ui_screen != SETTINGS_USB_FILES))
+        _ui_drawNoticeBox(text);
+}
+
 void _ui_drawSettingsUsbFiles(void)
 {
-    const char *text = usbFiles_active() ? currentLanguage->usbFilesConnect
-                                         : currentLanguage->usbFilesNoFs;
+    const char *text = usbSyncText();
+
+    if (text == NULL)
+        text = usbFiles_active() ? currentLanguage->usbFilesConnect
+                                 : currentLanguage->usbFilesNoFs;
 
     gfx_clearScreen();
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,

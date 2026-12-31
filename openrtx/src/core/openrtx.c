@@ -14,6 +14,7 @@
 #include "core/openrtx.h"
 #include "core/memory_profiling.h"
 #include "core/trace.h"
+#include "core/usb_sync.h"
 #include "core/threads.h"
 #include "core/state.h"
 #include "core/ui.h"
@@ -161,6 +162,11 @@ void *openrtx_run(void *arg)
 
     #ifdef CONFIG_VOICE_RECORDER
     recorder_terminate();
+    #endif
+
+    #ifdef CONFIG_USB_MTP
+    // What the PC changed is applied before the settings are saved over it
+    usbSync_finish();
     #endif
 
     // Device thread terminated, complete shutdown sequence. The settings

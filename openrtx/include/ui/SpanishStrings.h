@@ -205,5 +205,8 @@ const stringsTable_t spanishStrings =
     .sstvScottieS1     = "Scottie S1",
     .sstvScottieS2     = "Scottie S2",
     .sstvMartinM2      = "Martin M2",
+    .usbSyncWriting    = "Escribiendo archivos",
+    .usbSyncReading    = "Leyendo archivos",
+    .usbSyncWaiting    = "Esperando fin de TX",
 };
 #endif  // SPANISHSTRINGS_H

@@ -82,6 +82,7 @@ it, and the [settings reference](settings.md) lists all keys.
 
 - The radio writes the file about two seconds after a change.
 - After you edit it through USB Files, the radio reads it when you press Back.
+  If the radio is transmitting, it waits for the end and says so.
   With `rtxctl.py`:
 
   ```

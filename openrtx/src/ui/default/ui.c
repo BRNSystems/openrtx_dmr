@@ -118,7 +118,7 @@
 #include "core/sstv_save.h"
 #ifdef CONFIG_SETTINGS_INI
 #include "core/codeplug_csv.h"
-#include "core/config_sync.h"
+#include "core/usb_sync.h"
 #endif
 #endif
 #ifdef CONFIG_BANDPLAN
@@ -345,6 +345,7 @@ extern void _ui_drawSettingsReset2Defaults(ui_state_t* ui_state);
 extern void _ui_drawSettingsBootloader(const ui_state_t *ui_state);
 #ifdef CONFIG_USB_MTP
 extern void _ui_drawSettingsUsbFiles(void);
+extern void _ui_drawUsbSyncNotice(void);
 #endif
 extern void _ui_drawSettingsRadio(ui_state_t* ui_state);
 extern bool _ui_drawMacroMenu(ui_state_t* ui_state);
@@ -3197,21 +3198,26 @@ static bool bootloaderAsked;
 static uint8_t usbFilesBackScreen;
 static uint8_t usbFilesBackSelected;
 
+static bool usbFilesRedraw; ///< The screen changes: shown to the PC.
+
 /*
- * What ui_flushSettings() does around USB Files, outside the state lock:
- * the files are written before the PC sees them, and read again after it
- * if the PC changed them.
+ * @return true when what USB Files shows changed since the last call.
  */
-static enum {
-    USB_SYNC_NONE = 0, ///< Nothing to do.
-    USB_SYNC_START,    ///< Save the settings, then show the files.
-    USB_SYNC_CHECK,    ///< Files hidden again: apply what the PC changed.
-} usbFilesSync;
+static bool _ui_usbFilesChanged(void)
+{
+    static enum usbSyncPhase shown;
+    const enum usbSyncPhase phase = usbSync_phase();
+    const bool changed = usbFilesRedraw || (phase != shown);
+
+    shown = phase;
+    usbFilesRedraw = false;
+    return changed;
+}
 
 static void _ui_usbFilesOpen(void)
 {
-    // Started by ui_flushSettings(); on failure the screen says so
-    usbFilesSync = USB_SYNC_START;
+    // Shown by ui_flushSettings(); on failure the screen says so
+    usbSync_open();
     usbFilesBackScreen = state.ui_screen;
     usbFilesBackSelected = ui_state.menu_selected;
     state.ui_screen = SETTINGS_USB_FILES;
@@ -3219,8 +3225,10 @@ static void _ui_usbFilesOpen(void)
 
 static void _ui_usbFilesStop(void)
 {
+    const bool shown = usbFiles_active();
+
     usbFiles_stop();
-    usbFilesSync = USB_SYNC_CHECK;
+    usbSync_close(shown);
 }
 
 static void _ui_usbFilesBack(void)
@@ -5072,6 +5080,10 @@ void ui_updateFSM(bool *sync_rtx)
         redraw_needed = !standby;
     }
     if (_ui_scriptsTick() && !standby)
+        redraw_needed = true;
+#endif
+#ifdef CONFIG_USB_MTP
+    if (_ui_usbFilesChanged() && !standby)
         redraw_needed = true;
 #endif
     _ui_updateFSMStep(sync_rtx);
@@ -8719,35 +8731,23 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 
 #ifdef CONFIG_USB_MTP
 /*
- * Before USB Files: every setting written, the codeplug exported, the files
- * noted. After it: the files the PC changed read again, and applied as
- * after the host link's reload and import.
+ * The files are written before the PC sees them, and read again after it
+ * (core/usb_sync.h).
+ *
+ * @return true while the settings must not be saved: the files are the
+ * PC's, or a change of the PC is not applied yet.
  */
-static void _ui_usbFilesSync(const channel_t *vfo)
+static bool _ui_usbFilesSync(const channel_t *vfo)
 {
-    if (usbFilesSync == USB_SYNC_START) {
-        usbFilesSync = USB_SYNC_NONE;
-        state_saveSettingsNow(vfo);
-#ifdef CONFIG_SETTINGS_INI
-        codeplugCsv_export();
-        configSync_mark();
-#endif
+    const bool sending = platform_getPttStatus() || rtx_isTransmitting();
+
+    if (usbSync_poll(vfo, sending)
+        && (state.ui_screen == SETTINGS_USB_FILES)) {
         usbFiles_start();
-        return;
+        usbFilesRedraw = true;
     }
 
-    usbFilesSync = USB_SYNC_NONE;
-#ifdef CONFIG_SETTINGS_INI
-    const uint8_t changed = configSync_changed();
-    if (((changed & CONFIG_FILE_SETTINGS) != 0)
-        && (state_reloadSettings(NULL) == 0))
-        ui_pushEvent(EVENT_HOST, HOST_EVENT(HOST_EVENT_SETTINGS, 0));
-    if ((changed & CONFIG_FILE_CODEPLUG) != 0) {
-        codeplugCsv_import(changed & CONFIG_FILE_CODEPLUG,
-                           !state.settings.csvMerge, NULL);
-        ui_pushEvent(EVENT_HOST, HOST_EVENT(HOST_EVENT_CODEPLUG, 0));
-    }
-#endif
+    return usbFiles_active() || (usbSync_phase() != USB_SYNC_IDLE);
 }
 #endif
 
@@ -8810,6 +8810,11 @@ void ui_flushSettings(void)
     if (away)
         return;
 
+#ifdef CONFIG_USB_MTP
+    if (_ui_usbFilesSync(vfo))
+        return;
+#endif
+
     // Settings > Save Settings; not while sending, a flash erase stalls
     if (saveAsked && !platform_getPttStatus() && !rtx_isTransmitting()) {
         saveAsked = false;
@@ -8822,15 +8827,6 @@ void ui_flushSettings(void)
         state_saveSettingsNow(vfo);
         platform_rebootToBootloader();
     }
-#endif
-#ifdef CONFIG_USB_MTP
-    if (usbFilesSync != USB_SYNC_NONE) {
-        _ui_usbFilesSync(vfo);
-        return;
-    }
-    // The files are the PC's while it is shown them: saved after
-    if (usbFiles_active())
-        return;
 #endif
     state_flushSettings(vfo);
 }
@@ -9253,6 +9249,12 @@ bool ui_updateGUI()
     if (!ui_state.pin_locked)
 #endif
         _ui_drawScriptsNotice();
+#endif
+#ifdef CONFIG_USB_MTP
+#ifdef CONFIG_PIN_LOCK
+    if (!ui_state.pin_locked)
+#endif
+        _ui_drawUsbSyncNotice();
 #endif
 #ifdef CONFIG_EMCOM
 #ifdef CONFIG_PIN_LOCK
