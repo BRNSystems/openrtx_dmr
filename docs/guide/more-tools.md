@@ -247,6 +247,25 @@ mode (`fm`, `dmr`, `m17`). Nothing behind it means FM.
 | Enter | show the note; again: tune there |
 | F1 | read it aloud, press again to stop. Needs the voice files |
 
+## Lone worker
+
+A timer for somebody who works alone. Off as delivered.
+
+1. Choose **Ask after**: the time without a key or the PTT until the radio asks.
+2. It lights up, beeps every 5 seconds and asks **Are you well?** Press any key.
+3. Without an answer within **Answer in** it counts down 30 seconds on the whole
+   screen, with a beep each second. Any key stops it.
+4. Then the siren sounds until you press **Enter**.
+
+**Alarm (TX)** is **Siren only** at first: nothing is sent. **DMR emergency** and
+**APRS emergency** transmit, on the channel in use, and only while the radio is in
+that mode. The tool tells you when the radio could not send, for example **Not in
+DMR mode**. Locked keys with Lock PTT hold the alarm back, unless
+**TX without PTT** is **Any screen**.
+
+It is a help and no safety device: a radio that is off, empty or out of range
+tells nobody.
+
 ## Schedules
 
 The radio reminds you of a net, and can listen to it for you. Write

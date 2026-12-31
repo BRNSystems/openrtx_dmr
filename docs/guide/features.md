@@ -241,6 +241,7 @@ More in [Scripts](scripts.md) and [More tools](more-tools.md).
 | Scripts that transmit | with limits of time and band | Tools > Scripts > Settings > May transmit | **On the air**: SDR, FM, cut off at the limit |
 | Command files | commands run by the PC | `rtxctl run` | **Tests only** |
 | Schedules | alarm, tunes to a net, only listens | More tools > Schedules | **On the radio** |
+| Lone worker timer | asks for a key press, counts down, then the siren; **(TX)** an emergency of DMR or APRS only if you choose it | More tools > Lone worker | **Tests only** |
 | Parrot | repeats each over | More tools > Relay > Repeat voice | **On the air**: SDR, FM |
 | Text gateway | passes texts on in another mode | More tools > Relay > Repeat text | **On the air**: SDR, POCSAG to M17 and back |
 

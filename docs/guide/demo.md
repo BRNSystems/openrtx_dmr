@@ -391,6 +391,7 @@ Of 198 features 79 can be shown alone, 108 with a second station, 11 have no dem
 | PACE plan | Alone | More tools > PACE plan: Enter shows the note, again tunes |
 | Net control | Alone | `*`, type some callsigns, Enter changes the state |
 | APRS emergency | **None** | it would send an alarm to everyone |
+| Lone worker timer | Alone | leave Alarm at Siren only, set 5 min and wait. Any key answers, Enter ends the siren |
 
 ### Display and controls
 
