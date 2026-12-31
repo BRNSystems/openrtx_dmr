@@ -182,7 +182,7 @@ needs the M17 mod (audio through the MCU), **no** with the reason.
 | Automatic "ALL" mode: hear any mode on one frequency, answer in it | TA8 (planned) | yes | mode detection by sync, cycling the OpModes; large, needs care with timing |
 | Mic gain per digital mode | TA8 | yes | built for FM and DMR |
 | APRS digipeater and iGate-less KISS TNC over USB | RF, MC (KISS modem) | yes | built ([spec](specs/kiss-tnc.md)), over the host link or the serial port |
-| APRS stations list with distance, radar view, messages auto-ack | RT3S | yes | station list built, also Mic-E ([spec](specs/aprs-mice.md)); no radar view |
+| APRS stations list with distance, radar view, messages auto-ack | RT3S | yes | station list built, also Mic-E ([spec](specs/aprs-mice.md)); radar view: [spec](specs/radar.md) |
 | Global APRS beacon on its own TX frequency | TA8, RT3S | yes | beacon QSY and return; 1 KB |
 | Multi-hop text messaging (mesh) over our data modes | K5-aprs (NUNU), MC | yes | built over M17 texts only ([spec](specs/mesh-messaging.md)); not tried on the air |
 | Messenger encryption (ChaCha20) | K5-aprs | yes | needs your approval as a library import or own code; 3 KB |

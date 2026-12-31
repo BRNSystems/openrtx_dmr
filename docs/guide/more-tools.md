@@ -42,3 +42,20 @@ again to stop; at the end of the pass it stops by itself.
 
 Get new elements every week or two. The radio reads 24 satellites at most.
 Very high ones, such as QO-100, are left out.
+
+## Radar
+
+The APRS stations you heard, around you. You are in the middle.
+
+| Key | What it does |
+|---|---|
+| Up, Down | a smaller or larger range, 500 m to 500 km |
+| Left, Right, knob | select another station |
+| Enter | north up, or the direction you move in up |
+
+The top line is the selected station. On the right are the range, what is up,
+and the distance and direction to the station. An open square on the edge is a
+station out of range. The direction needs you to move at 3 km/h or more; when
+you stand still, north is up and it says "Standing".
+
+The stations are those of **Menu > APRS**: the last 12 heard since power on.

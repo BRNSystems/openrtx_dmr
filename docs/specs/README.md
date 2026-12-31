@@ -82,6 +82,7 @@ right.
 | [band-scope.md](band-scope.md) | band scope, waterfall | M6 |
 | [fox-hunt.md](fox-hunt.md) | fox hunt | M6 |
 | [satellites.md](satellites.md) | satellite passes, Doppler | later |
+| [radar.md](radar.md) | APRS stations around the own position | later |
 | [nearest-repeater.md](nearest-repeater.md) | nearest repeaters by GPS | later |
 
 ## Files, settings, recorder
