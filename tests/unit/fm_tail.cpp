@@ -11,6 +11,7 @@
 #include <cerrno>
 #include <cmath>
 #include <cstring>
+#include <string>
 
 #include "core/audio_loop.h"
 #include "core/dtmf_keys.h"
@@ -234,9 +235,19 @@ void usbSound_giveLoop()
     usbOwned = false;
 }
 
+static std::string codeHeard; // Received code not taken yet
+static bool codeTones;        // ... is a 5-tone ID
+
 void fmRxId_update(const uint8_t, const uint8_t, const uint8_t, const bool,
-                   const uint32_t)
+                   const bool, const uint32_t)
 {
+}
+bool fmRxId_takeCode(char id[FM_RXID_BYTES], bool *tones)
+{
+    strcpy(id, codeHeard.c_str());
+    *tones = codeTones;
+    codeHeard.clear();
+    return id[0] != '\0';
 }
 void fmRxId_stop(void)
 {
@@ -1384,4 +1395,63 @@ TEST_CASE("FM is heard through the filters, or else directly", "[fm][filter]")
         REQUIRE_FALSE(filterRunning);
         REQUIRE_FALSE(directOpen);
     }
+}
+
+TEST_CASE("FM is heard only after the code", "[fm][codesql]")
+{
+    OpMode_FM fm;
+    rtxStatus_t status = {};
+    startVox(fm, status, 0);
+    state.settings.codeSql = CODE_SQL_DTMF;
+    state.settings.codeSqlHold = CODE_SQL_HOLD_10S;
+    state.settings.codeSqlBeep = 1;
+    strcpy(state.settings.dtmfCode, "123");
+    signal = true;
+    codeSquelch_takeCall();
+
+    micFor(fm, status, 5, 500);
+    REQUIRE_FALSE(fm.rxSquelchOpen());
+
+    SECTION("Another code")
+    {
+        codeHeard = "124";
+        micFor(fm, status, 5, 100);
+        REQUIRE_FALSE(fm.rxSquelchOpen());
+    }
+
+    SECTION("The code, then until no signal came for a while")
+    {
+        codeHeard = "123";
+        micFor(fm, status, 5, 100);
+        REQUIRE(fm.rxSquelchOpen());
+        REQUIRE(codeSquelch_takeCall());
+        REQUIRE_FALSE(codeSquelch_takeCall());
+        signal = false;
+        micFor(fm, status, 5, 5000);
+        REQUIRE_FALSE(fm.rxSquelchOpen());
+        signal = true;
+        micFor(fm, status, 5, 100);
+        REQUIRE(fm.rxSquelchOpen());
+        signal = false;
+        micFor(fm, status, 5, 11000);
+        signal = true;
+        micFor(fm, status, 5, 100);
+        REQUIRE_FALSE(fm.rxSquelchOpen());
+    }
+
+    SECTION("The own PTT opens it for the answer")
+    {
+        ptt = true;
+        micFor(fm, status, 5, 100);
+        REQUIRE(status.opStatus == TX);
+        ptt = false;
+        micFor(fm, status, 5, 200);
+        REQUIRE(fm.rxSquelchOpen());
+        REQUIRE_FALSE(codeSquelch_takeCall());
+    }
+
+    state.settings.codeSql = CODE_SQL_OFF;
+    codeHeard.clear();
+    signal = false;
+    ptt = false;
 }

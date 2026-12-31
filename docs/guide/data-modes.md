@@ -17,7 +17,7 @@ the last message instead.
 | APRS | messages, position, relay | stations, messages | both ways |
 | RTTY | texts | texts | both ways |
 | POCSAG | pages | pages | both ways |
-| CW | text | text, sent as a tone | sent |
+| CW | text | text, sent as a tone | both ways |
 | Hell | text | - | not tried |
 | DTMF | digits | - | sent |
 | SSTV | pictures | pictures | both ways, in Robot 36 |
@@ -128,8 +128,8 @@ In SSTV mode the radio decodes pictures by itself and shows them.
 - **Sent modes**, chosen in **Messages > SSTV > SSTV TX**: Martin M1 (114 s) and
   M2 (58 s), Scottie S1 (110 s) and S2 (71 s), Robot 36 (36 s) and 72 (72 s),
   Wraase SC2-180 (182 s), PD50 (50 s), PD90 (90 s), PD120 (126 s), PD160 (161 s),
-  PD180 (187 s), PD240 (248 s) and PD290 (289 s). Only Robot 36 has been on the
-  air. The pictures of the radio have 160 x 128 points: a slower mode has less
+  PD180 (187 s), PD240 (248 s) and PD290 (289 s). Sent on the air:
+  all but PD160 and slower. Received on the air: Robot 36. The pictures of the radio have 160 x 128 points: a slower mode has less
   noise, not more detail.
 - **Messages > SSTV** has all options. **SSTV Source** is the present screen or a
   test card. **Send Picture** takes a picture stored on the radio.

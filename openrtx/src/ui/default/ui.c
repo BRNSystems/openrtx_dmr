@@ -80,6 +80,7 @@
 #include "core/mic_vox.h"
 #include "core/dcs.h"
 #include "core/tone_search.h"
+#include "core/code_squelch.h"
 #include "core/roger_beep.h"
 #include "core/dtmf_keys.h"
 #include "core/freq_trim.h"
@@ -4969,6 +4970,9 @@ static void _ui_batteryWarnUpdate(void)
 }
 #endif
 
+#define CALLED_TONE_HZ 1400   ///< Called by a code, see code_squelch.h.
+#define CALLED_TONE_TICKS 20  ///< vp_tick() calls, 25 ms each.
+
 #ifdef CONFIG_DMR
 /*
  * Play the tone the DMR mode asks for (setting dmr_tones).
@@ -5004,6 +5008,10 @@ void ui_updateFSM(bool *sync_rtx)
 #endif
 #ifdef CONFIG_DMR
     _ui_dmrToneUpdate();
+#endif
+#ifdef CONFIG_SELCALL
+    if (codeSquelch_takeCall())
+        vp_tone(CALLED_TONE_HZ, CALLED_TONE_TICKS);
 #endif
 #ifdef CONFIG_FM_ADMIT
     _ui_fmRefusedUpdate();

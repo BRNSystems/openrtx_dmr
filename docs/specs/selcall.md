@@ -31,8 +31,9 @@ standard set, FM receive audio is searched for IDs of that standard:
 - The ID is the source of the over in the event log and in Last heard; one
   sent at PTT release is still taken in the hold time of the log.
 
-Not built: a "call" action that sends another station's ID, opening the
-squelch on the own ID.
+The own ID can open the squelch: code-squelch.md.
+
+Not built: a "call" action that sends another station's ID.
 
 ## Standards
 Tone per digit, Hz; R is the repeat tone, sent in place of a digit equal

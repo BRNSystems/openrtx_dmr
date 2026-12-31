@@ -7,6 +7,8 @@
 #include <cmath>
 #include <cstring>
 #include <string>
+#include <algorithm>
+#include <random>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -17,22 +19,24 @@ static constexpr uint32_t SAMPLE_RATE = 24000U;
 static constexpr uint16_t TONE_HZ = 700U;
 
 /*
- * Keyed audio of a message at 20 wpm: the tone at amplitude around level,
+ * Keyed audio of a message, 20 wpm and 700 Hz unless told: the tone at amplitude around level,
  * level alone between the marks, and 200 ms of level after.
  */
 static std::vector<int16_t> keyedAudio(const char *message,
                                        const double amplitude,
-                                       const int16_t level)
+                                       const int16_t level,
+                                       const uint8_t wpm = 20U,
+                                       const uint16_t toneHz = TONE_HZ)
 {
     struct ook_pulse pulses[CW_MAX_TEXT_LENGTH * 13U];
     size_t pulseCount = 0U;
-    REQUIRE(cw_encode(message, strlen(message), 20U, pulses,
+    REQUIRE(cw_encode(message, strlen(message), wpm, pulses,
                       CW_MAX_TEXT_LENGTH * 13U, &pulseCount));
 
     std::vector<int16_t> samples;
     uint32_t phase = 0U;
     const uint32_t phaseStep =
-        (uint32_t)((uint64_t)TONE_HZ * 0x100000000ULL / SAMPLE_RATE);
+        (uint32_t)((uint64_t)toneHz * 0x100000000ULL / SAMPLE_RATE);
     for (size_t pulse = 0U; pulse < pulseCount; pulse++) {
         const size_t duration = (size_t)pulses[pulse].duration_us * SAMPLE_RATE
                               / 1000000U;
@@ -57,10 +61,15 @@ static std::string decodeKeyed(const std::vector<int16_t> &samples)
 {
     struct cw_decoder decoder;
     REQUIRE(cw_decoder_init(&decoder, SAMPLE_RATE, 20U, TONE_HZ));
-    char decoded[16] = {};
-    const size_t decodedCount = cw_decoder_process(
-        &decoder, samples.data(), samples.size(), decoded, sizeof(decoded));
-    return std::string(decoded, decodedCount);
+    std::string text;
+    for (size_t i = 0U; i < samples.size(); i += 480U) {
+        char decoded[16];
+        const size_t count = cw_decoder_process(
+            &decoder, &samples[i], std::min<size_t>(480U, samples.size() - i),
+            decoded, sizeof(decoded));
+        text.append(decoded, count);
+    }
+    return text;
 }
 
 TEST_CASE("CW encodes dot, dash, and word gaps", "[cw]")
@@ -116,4 +125,59 @@ TEST_CASE("CW audio decoder takes unsigned ADC samples", "[cw]")
     const std::vector<int16_t> keyed = keyedAudio("ET E", 300.0, 2048);
     samples.insert(samples.end(), keyed.begin(), keyed.end());
     REQUIRE(decodeKeyed(samples) == "ET E");
+}
+
+static const char MESSAGE[] = "CQ TEST DE N0CALL THE QUICK BROWN FOX 0123456789";
+
+/// Text of the message after a second of silence, without the space at the end.
+static std::string decodeMessage(std::vector<int16_t> samples)
+{
+    samples.insert(samples.end(), SAMPLE_RATE, 0);
+    std::string text = decodeKeyed(samples);
+    while (!text.empty() && (text.back() == ' '))
+        text.pop_back();
+    return text;
+}
+
+TEST_CASE("CW audio decoder follows the speed of the sender", "[cw]")
+{
+    // Set to 20 words per minute
+    for (uint8_t wpm = 15U; wpm <= 50U; wpm += 5U) {
+        INFO("wpm " << (int)wpm);
+        CHECK(decodeMessage(keyedAudio(MESSAGE, 8000.0, 0, wpm)) == MESSAGE);
+    }
+
+    // Slower than half of it the first characters may be lost
+    for (uint8_t wpm = 5U; wpm < 15U; wpm += 3U) {
+        INFO("wpm " << (int)wpm);
+        const std::string text =
+            decodeMessage(keyedAudio(MESSAGE, 8000.0, 0, wpm));
+        const std::string end = std::string(MESSAGE).substr(8);
+        REQUIRE(text.size() >= end.size());
+        CHECK(text.substr(text.size() - end.size()) == end);
+    }
+}
+
+TEST_CASE("CW audio decoder follows the pitch", "[cw]")
+{
+    for (uint16_t hz = 400U; hz <= 1000U; hz += 25U) {
+        INFO("Hz " << hz);
+        CHECK(decodeMessage(keyedAudio(MESSAGE, 8000.0, 0, 25U, hz)) == MESSAGE);
+    }
+}
+
+TEST_CASE("CW audio decoder in noise", "[cw]")
+{
+    std::mt19937 rng(1);
+    std::normal_distribution<double> noise(0.0, 4000.0);
+    std::vector<int16_t> samples = keyedAudio(MESSAGE, 6000.0, 0, 25U);
+    for (int16_t &sample : samples)
+        sample += (int16_t)noise(rng);
+    CHECK(decodeMessage(samples) == MESSAGE);
+
+    // Noise alone, one minute, gives no text
+    std::vector<int16_t> alone(SAMPLE_RATE * 60U);
+    for (int16_t &sample : alone)
+        sample = (int16_t)noise(rng);
+    CHECK(decodeKeyed(alone) == "");
 }

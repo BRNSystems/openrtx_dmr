@@ -10,6 +10,7 @@
 #include "core/msg_delivery.h"
 #include "core/dmr_call.h"
 #include "core/usb_sound.h"
+#include "core/code_squelch.h"
 #include "core/settings.h"
 #include "core/rx_filter.h"
 #include "hwconfig.h"
@@ -341,4 +342,9 @@ const settings_t default_settings =
     .scheduleTune = 0,                  // The radio stays where it is
     .txInMenus = 0,                     // The PTT works on the main screens
     .txOwn = TX_OWN_MAIN,               // And so does all else that sends
+    .codeSql = CODE_SQL_OFF,            // Every signal opens the squelch
+    .codeSqlHold = CODE_SQL_HOLD_30S,
+    .codeSqlBeep = 1,                   // Nothing without the code squelch
+    .dtmfRx = 0,                        // No DTMF digits shown
+    .dtmfCode = "",                     // No code
 };

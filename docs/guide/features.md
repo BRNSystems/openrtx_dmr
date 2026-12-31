@@ -59,6 +59,8 @@ More in [Voice modes](voice-modes.md#fm).
 | Roger beep | five patterns at the end of an over | Settings > FM > Roger beep | **On the air**: SDR, High-low only |
 | 1750 Hz tone burst | opens older repeaters | PTT + `#` | **Tests only** |
 | DTMF text | sends digits as tones | Messages > New Message, `rtxctl dtmf` | **On the air**: SDR read all 16 |
+| DTMF reception | shows the digits received | Settings > Selcall > Show DTMF | **On the air**: SDR |
+| Code squelch | silent until called by the own 5-tone ID or a DTMF code | Settings > Selcall > Code squelch | **On the air**: SDR, DTMF code; 5-tone in tests only |
 | DTMF keys | digits typed while transmitting | PTT + digits, Settings > FM > DTMF keys | **Tests only** |
 | 5-tone IDs | ZVEI1, CCIR, EEA: send yours, show others | Settings > Selcall | **On the air**: sent to the SDR in CCIR, received from the pager |
 | MDC1200 IDs | send yours, show others | Settings > Selcall | **On the air**: both ways, SDR and pager |
@@ -150,7 +152,7 @@ More in [Data modes](data-modes.md) and [Messages](messages.md).
 | Pager list, saved pages | names, filter, a file of the pages | Settings > POCSAG | **Tests only** |
 | RTTY | texts, 45.45 baud over FM | mode RTTY, `rtxctl rtty` | **On the air**: SDR and pager, both ways |
 | CW, sending | texts as Morse | Messages > New Message, `rtxctl cw` | **On the air**: SDR and pager read it |
-| CW, receiving | shows Morse sent as a tone over FM | mode CW, Keying Mode on audio | **Tests only** |
+| CW, receiving | shows Morse sent as a tone over FM, follows speed and pitch | mode CW, Keying Mode on audio | **On the air**: SDR, a sentence at 25 words a minute |
 | Hell | texts as a picture, sending only | Messages > New Message, `rtxctl hell` | **Tests only** |
 
 ## SSTV and pictures
@@ -160,7 +162,8 @@ More in [Data modes](data-modes.md#sstv).
 | Feature | What it does | Where | State |
 |---|---|---|---|
 | Send, Robot 36 | a stored picture, the screen or a test card | Messages > SSTV, `rtxctl sstv-send` | **On the air**: SDR, whole picture |
-| Send, Martin M1 and M2, Scottie S1 and S2, Robot 72, Wraase SC2-180, PD50 to PD290 | the same | Messages > SSTV > SSTV TX | **Tests only** |
+| Send, Martin M1 and M2, Scottie S1 and S2, Robot 72, Wraase SC2-180, PD50, PD90, PD120 | the same | Messages > SSTV > SSTV TX | **On the air**: SDR, whole pictures |
+| Send, PD160, PD180, PD240, PD290 | the same | Messages > SSTV > SSTV TX | **Tests only** |
 | Receive | 14 modes, shown as they come | mode SSTV | **On the air**: SDR, Robot 36 only |
 | Save pictures | as BMP files | Messages > SSTV > SSTV Save | **On the radio** |
 | Picture of the screen | as a file, or to the PC | MONI + F1, `rtxctl screenshot` | **On the radio** |

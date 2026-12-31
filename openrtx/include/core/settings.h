@@ -76,6 +76,7 @@ enum toneTailTime {
  */
 #define SETTINGS_PIN_MIN 4
 #define SETTINGS_PIN_MAX 8
+#define SETTINGS_DTMF_CODE_MAX 8 ///< Digits of dtmfCode, DTMF_CODE_MAX.
 
 /**
  * Characters of the network password (docs/specs/net-services.md); none is
@@ -479,6 +480,12 @@ typedef struct
     uint8_t txInMenus      : 1,          // The PTT works off the main screens
             txOwn          : 2,          // enum txOwn, what needs no PTT
             _reservedTx1   : 5;
+    uint8_t codeSql        : 2,          // enum codeSqlMode, code_squelch.h
+            codeSqlHold    : 2,          // enum codeSqlHold
+            codeSqlBeep    : 1,          // Beep when the code opens it
+            dtmfRx         : 1,          // FM: show DTMF digits received
+            _reservedCs1   : 2;
+    char    dtmfCode[SETTINGS_DTMF_CODE_MAX + 1]; // Opens the squelch
 }
 __attribute__((packed)) settings_t;
 

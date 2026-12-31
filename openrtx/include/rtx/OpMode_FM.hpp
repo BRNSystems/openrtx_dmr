@@ -9,6 +9,7 @@
 
 #include "core/audio_path.h"
 #include "core/tone_search.h"
+#include "core/code_squelch.h"
 #include "core/tx_timer.h"
 #include "core/roger_beep.h"
 #include "OpMode.hpp"
@@ -99,6 +100,15 @@ public:
 
 private:
 
+#ifdef CONFIG_SELCALL
+    /**
+     * Follow the code squelch.
+     *
+     * @return true if a signal may be heard.
+     */
+    bool updateCodeSquelch();
+
+#endif
     /**
      * Open the way of the received audio to the speaker: through the filters
      * if one is on, else the direct one.
@@ -386,6 +396,9 @@ private:
     struct toneSearch search; ///< CTCSS tone search.
     uint8_t searchReq;  ///< Request count << 1 | start, one byte written.
     uint8_t searchSeen; ///< Last searchReq applied by updateSearch().
+#endif
+#ifdef CONFIG_SELCALL
+    struct codeSquelch codeSql; ///< Opened by a code received.
 #endif
     bool   pttKeyed;    ///< The PTT, through the latch, keys TX.
     bool   rfSqlOpen;   ///< Flag for RF squelch status (analog squelch).

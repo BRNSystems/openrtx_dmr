@@ -19,7 +19,8 @@ extern "C" {
 /**
  * The ID that the station heard in FM sends of itself: 5 tones
  * (docs/specs/selcall.md), MDC1200 or FleetSync (docs/specs/msk-id.md), and the
- * weather alerts of a NOAA station (docs/specs/weather-alerts.md). While on
+ * weather alerts of a NOAA station (docs/specs/weather-alerts.md), and DTMF
+ * digits (docs/specs/code-squelch.md). While on
  * it keeps an audio loop on the received audio, squelch open or not, since
  * the ID starts with the carrier. When the recorder or the USB sound card
  * takes the loop it listens to theirs. For the FM OpMode, all from the rtx
@@ -50,13 +51,14 @@ enum fmDataId {
  *
  * @param standard: 5-tone IDs to look for, enum selcallStd.
  * @param dataId: IDs sent as data to look for, enum fmDataId.
- * @param alerts: weather alerts to look for, enum sameRx. It stops when all
- * three are off.
+ * @param alerts: weather alerts to look for, enum sameRx.
+ * @param dtmf: DTMF digits to look for. It stops when all four are off.
  * @param signal: a signal is received.
  * @param now: ms, any epoch.
  */
 void fmRxId_update(const uint8_t standard, const uint8_t dataId,
-                   const uint8_t alerts, const bool signal, const uint32_t now);
+                   const uint8_t alerts, const bool dtmf, const bool signal,
+                   const uint32_t now);
 
 /**
  * Stop, before a transmission or at the end of the mode; the ID is
@@ -75,6 +77,15 @@ void fmRxId_pause(void);
  * if there is none.
  */
 void fmRxId_get(char id[FM_RXID_BYTES]);
+
+/**
+ * Take a 5-tone ID or DTMF digits received since the last call.
+ *
+ * @param id: filled with the ID or the last digits, NUL terminated.
+ * @param tones: set to true for a 5-tone ID, false for DTMF digits.
+ * @return false if there is nothing new.
+ */
+bool fmRxId_takeCode(char id[FM_RXID_BYTES], bool *tones);
 
 /**
  * Take a weather alert received since the last call.

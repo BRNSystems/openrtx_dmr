@@ -314,6 +314,29 @@ static const struct settingHelp help[SETTING_COUNT] = {
                           "All: with the ones that are only a test. Takes "
                           "memory while in FM.",
                           "Off|Warnings|All"),
+    [SETTING_DTMF_RX] = H(SE "Show DTMF",
+                          "FM: show the DTMF digits received on the main "
+                          "screen and in the log. Takes about 8 KB of memory "
+                          "while in FM.",
+                          OFF_ON),
+    [SETTING_CODE_SQL] = H(SE "Code squelch",
+                           "FM: the speaker stays silent until a station "
+                           "sends this: the own 5-tone ID (Standard has to "
+                           "be set), or the DTMF code. Your own PTT opens it "
+                           "too.",
+                           "Off|5-tone ID|DTMF code"),
+    [SETTING_CODE_SQL_HOLD] = H(SE "Stays open",
+                                "Code squelch: silent again after this time "
+                                "without a signal.",
+                                "10 s|30 s|1 min|5 min"),
+    [SETTING_CODE_SQL_BEEP] = H(SE "Beep when called",
+                                "Code squelch: beeps when the code opens it.",
+                                OFF_ON),
+    [SETTING_DTMF_CODE] = H(SE "DTMF code",
+                            "Code squelch: up to 8 of 0-9, A-D, * and #. It "
+                            "may come after other digits. Without one, or with "
+                            "other characters, nothing opens the squelch.",
+                            NULL),
     [SETTING_SELCALL_RX] = H(SE "Show callers",
                              "Show the 5-tone ID a station sends in FM on "
                              "the main screen and in the log. Takes about "

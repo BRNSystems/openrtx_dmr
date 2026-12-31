@@ -11,6 +11,7 @@
 #include <new>
 #include <pthread.h>
 
+#include "core/DtmfDecoder.hpp"
 #include "core/SelcallDecoder.hpp"
 #include "core/audio_loop.h"
 #include "core/audio_path.h"
@@ -20,6 +21,7 @@
 #include "protocols/data/same.h"
 
 static_assert(MskIdDecoder::ID_BYTES <= FM_RXID_BYTES, "ID too long");
+static_assert(DtmfDecoder::DIGITS_MAX < FM_RXID_BYTES, "too many digits");
 
 #define RETRY_MS 2000 ///< Time between two tries to get the audio.
 
@@ -31,6 +33,9 @@ static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 static std::unique_ptr<SelcallDecoder> toneDecoder;
 static std::unique_ptr<MskIdDecoder> dataDecoder;
 static std::unique_ptr<SameDecoder> alertDecoder;
+static std::unique_ptr<DtmfDecoder> dtmfDecoder;
+static char heardCode[FM_RXID_BYTES]; ///< ID or digits not taken yet, or "".
+static bool codeIsTones;              ///< heardCode is a 5-tone ID.
 static char heardId[FM_RXID_BYTES];
 static bool alertHeard; ///< The alert decoder has a new header.
 
@@ -38,10 +43,18 @@ static char shownId[FM_RXID_BYTES];
 static uint8_t runningTones = SELCALL_OFF;   ///< Standard of the decoder.
 static uint8_t runningData = FM_DATA_ID_OFF; ///< IDs of the other decoder.
 static uint8_t runningAlerts = SAME_RX_OFF;  ///< Alerts looked for.
+static bool runningDtmf;                     ///< DTMF digits looked for.
 static pathId path = -1;
 static uint32_t openedAt;                    ///< Last try to get the audio.
 static uint32_t signalAt;                    ///< Last signal, or ID.
 static bool tried;                           ///< openedAt is valid.
+
+static void setCode(const char *code, const bool tones)
+{
+    strncpy(heardId, code, sizeof(heardId) - 1);
+    strncpy(heardCode, code, sizeof(heardCode) - 1);
+    codeIsTones = tones;
+}
 
 /*
  * Samples at 8 kHz to the decoders that are on, under mutex.
@@ -49,7 +62,9 @@ static bool tried;                           ///< openedAt is valid.
 static void decode(const int16_t *samples, const size_t count)
 {
     if ((toneDecoder != nullptr) && toneDecoder->update(samples, count))
-        strncpy(heardId, toneDecoder->id(), sizeof(heardId) - 1);
+        setCode(toneDecoder->id(), true);
+    if ((dtmfDecoder != nullptr) && dtmfDecoder->update(samples, count))
+        setCode(dtmfDecoder->digits(), false);
     if ((dataDecoder != nullptr) && dataDecoder->update(samples, count))
         strncpy(heardId, dataDecoder->id(), sizeof(heardId) - 1);
     if ((alertDecoder != nullptr) && alertDecoder->update(samples, count))
@@ -115,7 +130,7 @@ static void openAudio(const uint32_t now)
 static bool isRunning(void)
 {
     return (runningTones != SELCALL_OFF) || (runningData != FM_DATA_ID_OFF)
-        || (runningAlerts != SAME_RX_OFF);
+        || (runningAlerts != SAME_RX_OFF) || runningDtmf;
 }
 
 /*
@@ -123,7 +138,7 @@ static bool isRunning(void)
  * or the mode change.
  */
 static void start(const uint8_t standard, const uint8_t dataId,
-                  const uint8_t alerts)
+                  const uint8_t alerts, const bool dtmf)
 {
     pthread_mutex_lock(&mutex);
     if (standard != SELCALL_OFF)
@@ -133,11 +148,14 @@ static void start(const uint8_t standard, const uint8_t dataId,
             dataId != FM_DATA_ID_FLEETSYNC, dataId != FM_DATA_ID_MDC1200));
     if (alerts != SAME_RX_OFF)
         alertDecoder.reset(new (std::nothrow) SameDecoder());
+    if (dtmf)
+        dtmfDecoder.reset(new (std::nothrow) DtmfDecoder());
     pthread_mutex_unlock(&mutex);
 
     runningTones = standard;
     runningData = dataId;
     runningAlerts = alerts;
+    runningDtmf = dtmf;
     audioLoop_setListener(listen);
 }
 
@@ -151,20 +169,21 @@ void fmRxId_pause(void)
 }
 
 void fmRxId_update(const uint8_t standard, const uint8_t dataId,
-                   const uint8_t alerts, const bool signal, const uint32_t now)
+                   const uint8_t alerts, const bool dtmf, const bool signal,
+                   const uint32_t now)
 {
     uint8_t tones = SELCALL_OFF;
     if (standard < SELCALL_COUNT)
         tones = standard;
 
     if ((tones != runningTones) || (dataId != runningData)
-        || (alerts != runningAlerts))
+        || (alerts != runningAlerts) || (dtmf != runningDtmf))
         fmRxId_stop();
     if ((tones == SELCALL_OFF) && (dataId == FM_DATA_ID_OFF)
-        && (alerts == SAME_RX_OFF))
+        && (alerts == SAME_RX_OFF) && !dtmf)
         return;
     if (!isRunning())
-        start(tones, dataId, alerts);
+        start(tones, dataId, alerts, dtmf);
 
     if ((path >= 0) && !audioLoop_running(AUDIO_LOOP_FM_RX))
         closeAudio();
@@ -199,6 +218,8 @@ void fmRxId_stop(void)
     toneDecoder.reset();
     dataDecoder.reset();
     alertDecoder.reset();
+    dtmfDecoder.reset();
+    heardCode[0] = '\0';
     heardId[0] = '\0';
     alertHeard = false;
     pthread_mutex_unlock(&mutex);
@@ -207,12 +228,24 @@ void fmRxId_stop(void)
     runningTones = SELCALL_OFF;
     runningData = FM_DATA_ID_OFF;
     runningAlerts = SAME_RX_OFF;
+    runningDtmf = false;
     tried = false;
 }
 
 void fmRxId_get(char id[FM_RXID_BYTES])
 {
     memcpy(id, shownId, sizeof(shownId));
+}
+
+bool fmRxId_takeCode(char id[FM_RXID_BYTES], bool *tones)
+{
+    pthread_mutex_lock(&mutex);
+    memcpy(id, heardCode, sizeof(heardCode));
+    *tones = codeIsTones;
+    heardCode[0] = '\0';
+    pthread_mutex_unlock(&mutex);
+
+    return id[0] != '\0';
 }
 
 bool fmRxId_takeAlert(char *text, const size_t size, char *sender,
