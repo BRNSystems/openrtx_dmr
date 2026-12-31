@@ -15,7 +15,6 @@
 #include <string.h>
 #include <strings.h>
 
-#define HEX_SIZE ((2 * SHA256_BYTES) + 1)
 #define NONCE_FIELD 8       ///< Digits of the serial number, and the time.
 #define NONCE_MAC_BYTES 8
 #define NONCE_MS 600000     ///< How long a nonce is taken.
@@ -237,7 +236,7 @@ static const char *const parameterNames[] = {
     "algorithm", "cnonce", "qop",   "nc",
 };
 
-static void toHex(char *out, const uint8_t *data, const size_t len)
+void http_hex(char *out, const uint8_t *data, const size_t len)
 {
     for (size_t i = 0; i < len; i++) {
         *out++ = hexDigits[data[i] >> 4];
@@ -264,7 +263,7 @@ static void makeNonce(const struct httpAuth *a, const uint32_t serial,
     hmacSha256_init(&ctx, a->secret, sizeof(a->secret));
     hmacSha256_update(&ctx, out, 2 * NONCE_FIELD);
     hmacSha256_final(&ctx, mac);
-    toHex(out + (2 * NONCE_FIELD), mac, NONCE_MAC_BYTES);
+    http_hex(out + (2 * NONCE_FIELD), mac, NONCE_MAC_BYTES);
 }
 
 void httpAuth_nonce(struct httpAuth *a, const uint32_t now, char *out)
@@ -273,11 +272,7 @@ void httpAuth_nonce(struct httpAuth *a, const uint32_t now, char *out)
     makeNonce(a, a->serial, now, out);
 }
 
-/*
- * The next parameter of the credentials, or NULL. Text after it stays for
- * the next call.
- */
-static char *nextParameter(char **text, char **value)
+char *http_parameter(char **text, char **value)
 {
     char *name = *text + strspn(*text, " \t,");
     char *p = name + strcspn(name, "=");
@@ -315,7 +310,7 @@ static bool readCredentials(char *value, struct credentials *c)
     if (strncasecmp(value, scheme, sizeof(scheme) - 1) != 0)
         return false;
 
-    while ((name = nextParameter(&text, &found)) != NULL) {
+    while ((name = http_parameter(&text, &found)) != NULL) {
         for (size_t i = 0; i < ARRAY_SIZE(parameterNames); i++) {
             if (strcasecmp(name, parameterNames[i]) == 0)
                 fields[i] = found;
@@ -333,10 +328,7 @@ static bool readCredentials(char *value, struct credentials *c)
         && (strlen(c->nonce) == (HTTP_NONCE_SIZE - 1));
 }
 
-/*
- * Hash of texts joined with ":", as hexadecimal digits.
- */
-static void hashJoined(char *out, const char *const *texts, const size_t count)
+void http_hash(char *out, const char *const *texts, const size_t count)
 {
     struct sha256 ctx;
     uint8_t digest[SHA256_BYTES];
@@ -348,7 +340,7 @@ static void hashJoined(char *out, const char *const *texts, const size_t count)
         sha256_update(&ctx, texts[i], strlen(texts[i]));
     }
     sha256_final(&ctx, digest);
-    toHex(out, digest, sizeof(digest));
+    http_hex(out, digest, sizeof(digest));
 }
 
 /*
@@ -357,20 +349,20 @@ static void hashJoined(char *out, const char *const *texts, const size_t count)
 static bool responseRight(const struct credentials *c, const char *password,
                           const char *method)
 {
-    char user[HEX_SIZE];
-    char request[HEX_SIZE];
-    char right[HEX_SIZE];
+    char user[HTTP_HASH_SIZE];
+    char request[HTTP_HASH_SIZE];
+    char right[HTTP_HASH_SIZE];
     const char *const a1[] = { c->username, HTTP_REALM, password };
     const char *const a2[] = { method, c->uri };
     const char *const all[] = { user, c->nonce, c->nc, c->cnonce, c->qop,
                                 request };
 
-    hashJoined(user, a1, ARRAY_SIZE(a1));
-    hashJoined(request, a2, ARRAY_SIZE(a2));
-    hashJoined(right, all, ARRAY_SIZE(all));
+    http_hash(user, a1, ARRAY_SIZE(a1));
+    http_hash(request, a2, ARRAY_SIZE(a2));
+    http_hash(right, all, ARRAY_SIZE(all));
 
-    return (strlen(c->response) == (HEX_SIZE - 1))
-        && sha256_same(c->response, right, HEX_SIZE - 1);
+    return (strlen(c->response) == (HTTP_HASH_SIZE - 1))
+        && sha256_same(c->response, right, HTTP_HASH_SIZE - 1);
 }
 
 /*

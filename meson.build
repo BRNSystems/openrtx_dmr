@@ -581,6 +581,9 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/tcp.c',
              'openrtx/src/core/dns.c',
              'openrtx/src/core/net_socket.c',
+             'openrtx/src/core/url.c',
+             'openrtx/src/core/html_text.c',
+             'openrtx/src/core/http_client.c',
              'openrtx/src/core/sha256.c',
              'openrtx/src/core/netbridge.c',
              'openrtx/src/core/dmr_net.c',
@@ -789,6 +792,9 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/tcp.c',
                'openrtx/src/core/dns.c',
                'openrtx/src/core/net_socket.c',
+               'openrtx/src/core/url.c',
+               'openrtx/src/core/html_text.c',
+               'openrtx/src/core/http_client.c',
                'openrtx/src/core/sha256.c',
                'openrtx/src/core/netbridge.c',
                'openrtx/src/core/dmr_net.c',
@@ -2438,6 +2444,28 @@ net_socket_test = executable('net_socket_test',
                              sources : unit_test_src + ['tests/unit/net_socket.cpp'],
                              kwargs  : unit_test_opts + {'link_args' : linux_l_args + air_link_args})
 
+url_test = executable('url_test',
+                      sources : ['openrtx/src/core/url.c',
+                                 'tests/unit/url.cpp'],
+                      kwargs  : own_test_opts)
+
+http_client_test = executable('http_client_test',
+                              sources : ['openrtx/src/core/http.c',
+                                         'openrtx/src/core/http_client.c',
+                                         'openrtx/src/core/net_auth.c',
+                                         'openrtx/src/core/sha256.c',
+                                         'openrtx/src/core/url.c',
+                                         'tests/unit/http_client.cpp'],
+                              kwargs  : own_test_opts)
+
+html_text_test = executable('html_text_test',
+                            sources : ['openrtx/src/core/html_text.c',
+                                       'openrtx/src/core/http.c',
+                                       'openrtx/src/core/net_auth.c',
+                                       'openrtx/src/core/sha256.c',
+                                       'tests/unit/html_text.cpp'],
+                            kwargs  : own_test_opts)
+
 net_auth_test = executable('net_auth_test',
                            sources : ['openrtx/src/core/sha256.c',
                                       'openrtx/src/core/net_auth.c',
@@ -2976,6 +3004,9 @@ test('Network Password Test', net_auth_test)
 test('TCP Server Test', tcp_test)
 test('DNS Client Test', dns_test)
 test('Network Socket Test', net_socket_test)
+test('URL Test', url_test)
+test('HTTP Client Test', http_client_test)
+test('HTML Text Test', html_text_test)
 test('SHA-256 Test', sha256_test)
 test('AES-256 Test', aes256_test)
 test('Message Encryption Test', msg_crypt_test)
