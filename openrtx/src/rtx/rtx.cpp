@@ -339,6 +339,25 @@ void rtx_stopTx()
 }
 #endif
 
+/*
+ * A message no mode has begun with: the mode was left while it waited for the
+ * channel. It must not be sent when that mode is used again, much later. The
+ * longest wait is 10 s, and dual watch may be away for some time.
+ */
+static constexpr uint32_t REQUEST_WAIT_MS = 30000;
+static uint32_t requestedAt; // Tick of the last request taken
+
+static void dropOldRequest()
+{
+    if((rtxStatus.smsTxRequest == SMS_TX_REQUEST_NONE)
+       || (((uint32_t) getTick() - requestedAt) < REQUEST_WAIT_MS))
+        return;
+
+    trace_event("message %u dropped", rtxStatus.smsTxRequest);
+    rtxStatus.smsTxRequest = SMS_TX_REQUEST_NONE;
+    rtxStatus.smsTxGeneration++;
+}
+
 #ifdef CONFIG_RX_SAVE
 #define RX_SLEEP_STEP_MS 10             // Of the rtx thread, meanwhile
 static struct rxWatch rxWatch;          // Low power watch
@@ -485,12 +504,16 @@ void rtx_task()
         // After the configuration, which may change the mode to send it in
         if(newSmsTx != SMS_TX_REQUEST_NONE)
         {
-            rtxStatus.smsTxRequest = newSmsTx;
+            rtxStatus.smsTxRequest = (newSmsTx == SMS_TX_REQUEST_CANCEL) ?
+                                         SMS_TX_REQUEST_NONE :
+                                         newSmsTx;
             newSmsTx = SMS_TX_REQUEST_NONE;
+            requestedAt = (uint32_t) getTick();
         }
 
         pthread_mutex_unlock(cfgMutex);
     }
+    dropOldRequest();
 
     if(reconfigure)
     {
