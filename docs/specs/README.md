@@ -104,6 +104,7 @@ right.
 | [band-scope.md](band-scope.md) | band scope, waterfall | M6 |
 | [fox-hunt.md](fox-hunt.md) | fox hunt | M6 |
 | [satellites.md](satellites.md) | satellite passes, Doppler | later |
+| [comfort.md](comfort.md) | battery time, day and night theme, satellites, safe power-on, idle power-off, QR codes, audio spectrum | later |
 | [radar.md](radar.md) | APRS stations around the own position | later |
 | [position.md](position.md) | fixed position, locator, sunrise and sunset | later |
 | [missed-calls.md](missed-calls.md) | list and recordings of calls nobody answered | later |
