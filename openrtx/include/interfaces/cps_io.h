@@ -130,6 +130,58 @@ int cps_slots(struct cpsSlots *slots);
 int cps_findChannel(const char *name);
 
 /**
+ * The record tables of the codeplug.
+ */
+enum cpsTable {
+    CPS_TABLE_CONTACTS = 0, ///< cps_writeContact().
+    CPS_TABLE_CHANNELS,     ///< cps_writeChannel().
+    CPS_TABLE_BANKS,        ///< cps_writeBank().
+};
+
+/**
+ * What cps_find() looks for: the station, else the text.
+ */
+struct cpsMatch {
+    const contact_t *station; ///< A contact of this ID or address, or NULL.
+    const char *text; ///< Part of the name, in any case; "" an unused slot.
+};
+
+/**
+ * Check a record against what is looked for.
+ *
+ * @param match: what is looked for.
+ * @param name: name of the record, empty for an unused slot.
+ * @param contact: the record if it is a contact, else NULL.
+ * @return true if it is that.
+ */
+bool cps_matches(const struct cpsMatch *match, const char *name,
+                 const contact_t *contact);
+
+/**
+ * Look for a record from a position on, in small parts: with the codeplug in
+ * a file each call opens it once. Implemented by the drivers that implement
+ * cps_slots().
+ *
+ * @param table: the table to look in.
+ * @param match: what is looked for.
+ * @param pos: the first record looked at; set to the one after the last.
+ * @param count: records to look at, at most.
+ * @return the position of the first match, -EAGAIN if there is none among
+ * those looked at, -ENOENT at the end of the table, or another negative
+ * errno value.
+ */
+int cps_find(enum cpsTable table, const struct cpsMatch *match, uint16_t *pos,
+             uint16_t count);
+
+/**
+ * cps_find() of a driver that can read single records without a delay.
+ *
+ * @param slots: the slots of the codeplug.
+ */
+int cps_findSlots(enum cpsTable table, const struct cpsMatch *match,
+                  uint16_t *pos, uint16_t count, const struct cpsSlots *slots);
+
+/**
  * Overwrite one contact to the codeplug stored in nonvolatile memory. A
  * contact whose name is empty empties the slot, and a codeplug with fixed
  * slots keeps the indices of the others. On a codeplug stored packed, pos
@@ -167,15 +219,6 @@ int cps_writeChannel(channel_t channel, uint16_t pos);
  */
 int cps_writeBank(const bankHdr_t *header, const uint32_t *channels,
                   uint16_t pos);
-
-/**
- * The record tables of the codeplug.
- */
-enum cpsTable {
-    CPS_TABLE_CONTACTS = 0, ///< cps_writeContact().
-    CPS_TABLE_CHANNELS,     ///< cps_writeChannel().
-    CPS_TABLE_BANKS,        ///< cps_writeBank().
-};
 
 /**
  * Begin writing many records of one table. On a codeplug stored packed, the

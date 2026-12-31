@@ -47,6 +47,8 @@ enum mduv3x0ChannelMode {
     MDUV3X0_MODE_DMR2 = 3,    ///< DMR2, Codec2 voice: OpenRTX only.
 };
 
+#define CONTACT_SLOT_CHANNEL 3U ///< Timeslot of a contact as TYT writes it.
+
 extern const struct nvmDevice eflash;
 
 static const uint32_t zoneBaseAddr       = 0x149E0;  /**< Base address of zones                                 */
@@ -551,13 +553,14 @@ int cps_writeContact(const contact_t contact, const uint16_t pos)
         (contact.info.dmr.id > 0xFFFFFFU))
         return -EINVAL;
 
-    // The inverse of cps_readContact(); the unused bits as TYT sets them
+    // The inverse of cps_readContact()
     contactData.id[0] = contact.info.dmr.id & 0xFFU;
     contactData.id[1] = (contact.info.dmr.id >> 8) & 0xFFU;
     contactData.id[2] = (contact.info.dmr.id >> 16) & 0xFFU;
     contactData.type = contact.info.dmr.contactType;
     contactData.receive_tone = contact.info.dmr.rx_tone ? 1U : 0U;
-    contactData._unused2 = 3U;
+    const uint8_t slot = cps_contactSlot(&contact);
+    contactData.timeslot = (slot != 0U) ? slot : CONTACT_SLOT_CHANNEL;
     _encodeName(contact.name, contactData.name,
                 ARRAY_SIZE(contactData.name));
 
@@ -690,6 +693,22 @@ int cps_findChannel(const char *name)
     return -ENOENT;
 }
 
+int cps_find(const enum cpsTable table, const struct cpsMatch *match,
+             uint16_t *pos, const uint16_t count)
+{
+#ifdef CONFIG_FLASH_FS
+    if (source == CPS_SOURCE_FILE)
+        return cpsFs_find(table, match, pos, count);
+#endif
+    struct cpsSlots slots;
+
+    const int ret = cps_slots(&slots);
+    if (ret < 0)
+        return ret;
+
+    return cps_findSlots(table, match, pos, count, &slots);
+}
+
 /*
  * The zone readers of the stock layout keep their frames of about 300 bytes
  * out of the path to the codeplug file, which goes deep into littlefs.
@@ -784,6 +803,8 @@ int cps_readContact(contact_t *contact, uint16_t pos)
 
     // Check if contact is empty
     if(wcslen((wchar_t *) contactData.name) == 0) return -1;
+
+    memset(contact, 0, sizeof(*contact));
     /*
      * Brutally convert channel name from unicode to char by truncating the most
      * significant byte
@@ -803,6 +824,8 @@ int cps_readContact(contact_t *contact, uint16_t pos)
     // Copy contact details
     contact->info.dmr.contactType = contactData.type;
     contact->info.dmr.rx_tone     = contactData.receive_tone ? true : false;
+    if (contactData.timeslot != CONTACT_SLOT_CHANNEL)
+        cps_setContactSlot(contact, contactData.timeslot);
 
     return 0;
 }

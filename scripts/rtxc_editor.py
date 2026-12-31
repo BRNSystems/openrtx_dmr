@@ -430,10 +430,14 @@ class Editor(tk.Tk):
             messagebox.showinfo("Read-only contact", "Only DMR contacts can be edited. This record remains preserved.", parent=self)
             return
         try:
-            self.doc.contacts[selection[0]] = Codeplug.new_contact(
+            record = Codeplug.new_contact(
                 self.contact_fields["contact_name"].get(),
                 int(self.contact_fields["contact_id"].get()),
             )
+            # Call type, receive tone and timeslot have no field here: kept
+            flags = CONTACT_DMR_ID + 4
+            record[flags] = self.doc.contacts[selection[0]][flags]
+            self.doc.contacts[selection[0]] = record
             self._changed()
         except (ValueError, CodeplugError) as error:
             messagebox.showerror("Invalid contact", str(error), parent=self)

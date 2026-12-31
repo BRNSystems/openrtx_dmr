@@ -202,6 +202,40 @@ TEST_CASE("CPS bank overwrite", "[cps]")
     cps_close();
 }
 
+TEST_CASE("CPS contact timeslot in the padding", "[cps]")
+{
+    contact_t ct = {};
+    ct.mode = OPMODE_DMR;
+    REQUIRE(sizeof(contact_t) == 39);
+    REQUIRE(cps_contactSlot(&ct) == 0);
+
+    ct.info.dmr.contactType = PRIVATE;
+    ct.info.dmr.rx_tone = 1;
+    for (uint8_t slot = 0; slot <= 2; slot++) {
+        cps_setContactSlot(&ct, slot);
+        REQUIRE(cps_contactSlot(&ct) == slot);
+        REQUIRE(ct.info.dmr.contactType == PRIVATE);
+        REQUIRE(ct.info.dmr.rx_tone == 1);
+    }
+
+    // What lay in memory when an old codeplug was migrated: zeros, ones,
+    // the fills of a stack, text, addresses
+    uint8_t *flags = reinterpret_cast<uint8_t *>(&ct.info) + 4;
+    for (unsigned junk = 0; junk < 0x90; junk++) {
+        *flags = junk;
+        REQUIRE(cps_contactSlot(&ct) == 0);
+    }
+    for (const uint8_t junk : { 0xAA, 0xBB, 0xFF, 0xFE, 0xE0 }) {
+        *flags = junk;
+        REQUIRE(cps_contactSlot(&ct) == 0);
+    }
+
+    // The address of an M17 contact lies there
+    cps_setContactSlot(&ct, 2);
+    ct.mode = OPMODE_M17;
+    REQUIRE(cps_contactSlot(&ct) == 0);
+}
+
 TEST_CASE("CPS slots and whole bank writes", "[cps]")
 {
     cps_create("/tmp/test7.rtxc");

@@ -80,6 +80,7 @@ enum dmrTargetKind {
 struct dmrCallTarget {
     uint32_t id;      ///< Talkgroup or DMR ID.
     bool privateCall; ///< To a single station.
+    uint8_t timeslot; ///< 1 or 2, 0 for that of the channel.
 };
 
 /**
@@ -150,6 +151,18 @@ void dmrCall_clearQuick(void);
  * @return true if there is one.
  */
 bool dmrCall_getQuick(const channel_t *ch, struct dmrCallTarget *target);
+
+/**
+ * @param ch: a DMR channel.
+ * @return the timeslot to use on it, 1 or 2: that of the target set for it, if
+ * it has one, else that of the channel.
+ */
+uint8_t dmrCall_slot(const channel_t *ch);
+
+/**
+ * Forget the timeslot of the target set: that of the channel was changed.
+ */
+void dmrCall_clearSlot(void);
 
 /**
  * Ask for a tone, from the rtx thread.

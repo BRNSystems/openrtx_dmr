@@ -235,6 +235,8 @@ int cps_readContact(contact_t *contact, uint16_t pos)
     // Check if contact is empty
     if(wcslen((wchar_t *) contactData.name) == 0) return -1;
 
+    memset(contact, 0, sizeof(*contact));
+
     // Copy contact name
     memcpy(contact->name, contactData.name, sizeof(contactData.name));
     // Terminate string with 0x00 instead of 0xFF

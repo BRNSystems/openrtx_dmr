@@ -53,7 +53,7 @@ TEST_CASE("Target typed in for a channel", "[dmr][call]")
     channel_t ch = {};
     ch.rx_frequency = 433500000;
     ch.dmr.contact_index = 3;
-    struct dmrCallTarget target = { 91, false };
+    struct dmrCallTarget target = { 91, false, 0 };
     struct dmrCallTarget got = {};
 
     dmrCall_clearQuick();
@@ -77,6 +77,36 @@ TEST_CASE("Target typed in for a channel", "[dmr][call]")
     REQUIRE(dmrCall_getQuick(&ch, &got));
     dmrCall_clearQuick();
     REQUIRE_FALSE(dmrCall_getQuick(&ch, &got));
+}
+
+TEST_CASE("The timeslot of a target comes before the channel's", "[dmr][call]")
+{
+    channel_t ch = {};
+    ch.rx_frequency = 433500000;
+    ch.dmr.dmr_timeslot = 1;
+    const struct dmrCallTarget target = { 91, false, 2 };
+
+    dmrCall_clearQuick();
+    REQUIRE(dmrCall_slot(&ch) == 1);
+    REQUIRE(dmrCall_setQuick(&ch, &target) == 0);
+    REQUIRE(dmrCall_slot(&ch) == 2);
+
+    channel_t other = ch;
+    other.rx_frequency = 433600000;
+    REQUIRE(dmrCall_slot(&other) == 1);
+
+    // The user changes the slot: the target stays, without its own
+    struct dmrCallTarget got = {};
+    dmrCall_clearSlot();
+    REQUIRE(dmrCall_slot(&ch) == 1);
+    REQUIRE(dmrCall_getQuick(&ch, &got));
+    REQUIRE(got.id == 91);
+
+    const struct dmrCallTarget plain = { 92, false, 0 };
+    REQUIRE(dmrCall_setQuick(&ch, &plain) == 0);
+    ch.dmr.dmr_timeslot = 2;
+    REQUIRE(dmrCall_slot(&ch) == 2);
+    dmrCall_clearQuick();
 }
 
 TEST_CASE("Tones wanted by the setting", "[dmr][call]")

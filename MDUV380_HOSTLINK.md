@@ -744,7 +744,10 @@ first, on `mduv3x0p-features`.
 | 0x6D | XFER: file transfer and zone share | file transfer | op u8 |
 | 0x6E, 0x6F | SCRIPT, CHANNEL | scripts | op u8; index u16 |
 | 0x70 | SONDE: weather balloons heard (docs/specs/radiosonde.md) | decoders | index u8 |
-| 0x71-0x7F | free | | |
+| 0x71 | free | | |
+| 0x72 | OOK_RX: what the mode OOK hears | decoders | op u8 |
+| 0x73 | SAVE_CHANNEL: what is tuned as a new channel (docs/specs/channel-tools.md) | codeplug | flags u8, name |
+| 0x74-0x7F | free | | |
 
 Event codes for features: 0x46 SCAN, 0x47 SCOPE, 0x48 FOX_HUNT, 0x49
 SSTV, 0x4A LOG, 0x4B DUAL_WATCH, 0x4C C6000, 0x4D RECORDER, 0x4E KISS (a received AX.25 frame, sent whatever the mask); 0x4F
@@ -793,6 +796,7 @@ widens the mask to u32, keeping a one-byte payload valid.
 | 0x67 | SHIFT | op u8, then: 0x00 GET —; 0x01 SET direction u8 (0 simplex, 1 plus, 2 minus), offset u32 Hz (0 the band's usual); 0x02 SETTINGS region u8 (0–2), auto u8; 0x03 TX_STATUS — | GET: region u8, auto u8, direction u8, RX u32, TX u32, offset u32, band plan shift i32, usual offset u32; SET: — (ERANGE outside the bands); TX_STATUS: in TX u8, ms u32, power mW u32, battery mV u16, mic level u8, timer s u16 (0 off), status line on u8. ENOTSUP for an op the build lacks |
 | 0x68 | M17 | op u8, then: 0x00 STATUS —; 0x01 BERT mode u8 (0 off, 1 receive, 2 the PTT sends BERT); 0x02 BERT_CLEAR —; 0x03 COMMAND command u8 (0 link, 1 unlink, 2 info, 3 echo), when u8 (0 next PTT, 1 now, 2 as the Cmd Send setting), for a link module u8 then the reflector name (1–8); 0x04 DEST text (0–9 B, empty clears); 0x05 SETTINGS cmd send u8 (0 PTT, 1 now), cmd length u8 (0 240 ms, 1 480 ms, 2 1 s), busy wait u8 (0 off, 1 2 s, 2 5 s, 3 10 s) | STATUS (41 B): BERT mode u8, locked u8, frames u32, bits u32, errors u32, corrected u32, last heard 10 B, destination 10 B, cmd send u8, cmd length u8, busy wait u8; COMMAND: — (EPERM outside M17 or with TX disabled; echo always on the PTT); others —. The destination book is the file `/m17/dest.txt` (FS commands). ENOTSUP for an op the build lacks |
 | 0x70 | SONDE | index u8, 0 the last heard | see 3.5 (EPERM outside the mode SONDE, ENOENT past the last) |
+| 0x73 | SAVE_CHANNEL | flags u8 (1: into the zone in use), name of 0 to 16 characters, none for a proposed one | position u16 from 0, in the zone u8 (EINVAL bad name, ENOENT no zone in use) |
 | 0x50 | FS_INFO | — | block size u32, block count u32, blocks used u32 |
 | 0x51 | FS_LIST | first entry u16, path | entries from that one, as many as fit in 512 B: type u8 (1 file, 2 directory), size u32, name length u8, name; none past the end |
 | 0x52 | FS_STAT | path | type u8, size u32 |

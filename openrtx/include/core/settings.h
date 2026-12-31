@@ -479,7 +479,8 @@ typedef struct
 #endif
     uint8_t txInMenus      : 1,          // The PTT works off the main screens
             txOwn          : 2,          // enum txOwn, what needs no PTT
-            _reservedTx1   : 5;
+            channelDigits  : 3,          // enum channelDigitsMode
+            _reservedTx1   : 2;
     uint8_t codeSql        : 2,          // enum codeSqlMode, code_squelch.h
             codeSqlHold    : 2,          // enum codeSqlHold
             codeSqlBeep    : 1,          // Beep when the code opens it

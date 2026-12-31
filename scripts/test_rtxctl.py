@@ -2564,6 +2564,8 @@ class FakeScriptRadio:
             return b""
         if cmd == rtxctl.CMD_CHANNEL:
             return b""
+        if cmd == rtxctl.CMD_SAVE_CHANNEL:
+            return b"\x04\x00\x00"
         assert cmd == rtxctl.CMD_SCRIPT
         return self.script(payload[0], payload[1:], once)
 
@@ -2649,6 +2651,21 @@ class ScriptsOnTheRadio(unittest.TestCase):
                                       (rtxctl.CMD_CHANNEL, b"\x2b\x01")])
         with self.assertRaises(rtxctl.LinkError):
             self.run_cli(radio, "channel", "0")
+
+
+class TestSaveChannel(unittest.TestCase):
+    def test_bytes_sent(self):
+        radio = FakeScriptRadio()
+        run = ScriptsOnTheRadio.run_cli
+        run(self, radio, "save-channel")
+        run(self, radio, "save-channel", "My repeater")
+        self.assertEqual(radio.sent,
+                         [(rtxctl.CMD_SAVE_CHANNEL, b"\0"),
+                          (rtxctl.CMD_SAVE_CHANNEL, b"\0My repeater")])
+        with self.assertRaises(rtxctl.LinkError):  # The zone was full
+            run(self, radio, "save-channel", "x", "--zone")
+        with self.assertRaises(rtxctl.LinkError):
+            run(self, radio, "save-channel", "x" * 17)
 
 
 class TestSonde(unittest.TestCase):

@@ -121,6 +121,8 @@ CMD_SCRIPT = 0x6E   # core/hostlink_script.h
 SCRIPT_STATUS, SCRIPT_LIST, SCRIPT_START, SCRIPT_CHECK, SCRIPT_STOP, \
     SCRIPT_AUTOSTART, SCRIPT_CLEAR, SCRIPT_OUTPUT = range(8)
 CMD_CHANNEL = 0x6F
+CMD_SAVE_CHANNEL = 0x73
+SAVE_ZONE = 0x01
 CMD_SONDE = 0x70
 CMD_OOK_RX = 0x72
 CMD_NET = 0x5C      # core/hostlink_net.h
@@ -4763,6 +4765,18 @@ def cmd_channel(link: Link, args) -> None:
     link.command(CMD_CHANNEL, struct.pack("<H", args.number - 1))
 
 
+def cmd_save_channel(link: Link, args) -> None:
+    name = args.name.encode("ascii", "replace")
+    if len(name) > 16:
+        raise LinkError("a channel name has up to 16 characters")
+    resp = link.command(CMD_SAVE_CHANNEL,
+                        bytes([SAVE_ZONE if args.zone else 0]) + name)
+    position, zoned = struct.unpack_from("<HB", resp)
+    print(f"stored as channel {position + 1}")
+    if args.zone and not zoned:
+        raise LinkError("the zone did not take it: is it full?")
+
+
 # -- Weather balloons -------------------------------------------------------------
 
 SONDE_FORMAT = "<I8sHBBBiiihHHIH"
@@ -5760,6 +5774,14 @@ def build_parser() -> argparse.ArgumentParser:
                        "number (of the bank in use)")
     p.add_argument("number", type=int)
     p.set_defaults(func=cmd_channel)
+
+    p = sub.add_parser("save-channel", help="store what is tuned now as a "
+                       "new channel")
+    p.add_argument("name", nargs="?", default="",
+                   help="its name; without one the radio proposes it")
+    p.add_argument("--zone", action="store_true",
+                   help="also put it at the end of the zone in use")
+    p.set_defaults(func=cmd_save_channel)
 
     p = sub.add_parser("sonde", help="weather balloons heard in the mode "
                        "sonde")

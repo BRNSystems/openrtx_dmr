@@ -5,6 +5,7 @@
  */
 
 #include "core/morse_trainer.h"
+#include "core/channel_digits.h"
 #include "core/dmr_roam.h"
 #include "core/voice_level.h"
 #include "core/msg_delivery.h"
@@ -358,4 +359,5 @@ const settings_t default_settings =
     .aprsSymbol = "/>",                 // A car
     .aprsComment = "",
     .aprsFrequency = 0,                 // No beacons from other modes
+    .channelDigits = CHANNEL_DIGITS_2S, // Digits go to a channel, after 2 s
 };

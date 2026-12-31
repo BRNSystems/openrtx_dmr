@@ -106,6 +106,7 @@ These work in every mode:
 | `*` | side A or B |
 | `#` | dual watch on or off |
 | Up, Down, knob | squelch |
+| Enter | save what is tuned [as a new channel](#saving-what-is-tuned) |
 | F1 | picture of the screen, stored as `/screens/scrNNNN.bmp` |
 
 - M17, YSF and SONDE are in the mode list only on modified radios.
@@ -196,6 +197,8 @@ Open **Menu > Channels**, **Contacts** or **Banks**.
 | Enter | use the entry |
 | F1 | edit it |
 | 1 | add a new one |
+| 2 (channels) | add one with [what is tuned now](#saving-what-is-tuned) |
+| 0 | [find by name](#finding-by-name) |
 | 9 | delete it (Enter confirms, Esc keeps it) |
 | `*` (channels) | leave it out of scans, marked `x`; again: scan it |
 | `#` (channels) | make it the priority channel, marked `P` |
@@ -216,7 +219,47 @@ In the lists of a zone, an RX group or a scan list, 1 adds a member, 9 removes
 it, and `*` and `#` move it up and down. Enter keeps the list, Esc drops the
 change.
 
+A DMR contact has a **Timeslot**: As channel, 1 or 2. Calling a contact with a
+timeslot of its own also uses that slot, until you choose another target or
+press MONI + 1. Choosing it as the contact of a channel sets the timeslot of the
+channel, which you can still change.
+
 Many channels are quicker on the PC, as [CSV files](files.md#codeplug-as-csv).
+
+### Saving what is tuned
+
+**MONI + Enter** on a main screen opens the editor on a new channel, filled with
+what is tuned now: frequencies, mode, tones, bandwidth, power, and the DMR or M17
+values. Change the name if you like and choose **Save**. If a zone is in use,
+**Add to zone** puts the channel at its end. Esc saves nothing.
+
+A DMR target you typed is not saved with it: a channel calls a contact.
+
+### Finding by name
+
+**0** in one of the three lists opens the search. Type a part of the name with the
+digits, as on an old phone; small and capital letters are the same.
+
+| Key | Action |
+|---|---|
+| Up, Down, knob | choose among the entries found |
+| Enter | use the entry |
+| F1 | edit it |
+| Esc | delete a letter; without letters, back to the list |
+| Esc held | back to the list |
+
+The search shows the first 100 entries it finds, from the whole codeplug. The
+lists themselves show 256.
+
+## Going to a channel by number
+
+On the main screen with a channel, type its number: the one shown before the
+name, in the zone if one is in use. The radio shows the name of that channel, or
+`?` if there is none, and goes there 2 s after the last digit. Enter goes at
+once, `#` deletes a digit, Esc cancels. **Settings > Accessibility > Channel
+digits** changes the time, waits for Enter, or switches it off.
+
+With the PTT held, digits are still DTMF tones.
 
 ## Locks
 

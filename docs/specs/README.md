@@ -135,6 +135,7 @@ right.
 | Spec | About | Milestone |
 |---|---|---|
 | [menus.md](menus.md) | layout of the menus | later |
+| [channel-tools.md](channel-tools.md) | save the VFO as a channel, find by name, channel by number, timeslot of a contact | later |
 | [home-screen.md](home-screen.md) | large main screen, boot screen | later |
 | [tools.md](tools.md) | calculator, ciphers, formulas | later |
 | [automation.md](automation.md) | scripts on the radio | scripts on the radio |

@@ -39,7 +39,9 @@
 #include "core/sstv_image.h"
 #include "core/crc.h"
 #include "core/dualwatch.h"
+#include "core/channel_save.h"
 #include "core/cps.h"
+#include "core/cps_edit.h"
 #include "core/event.h"
 #include "core/graphics.h"
 #include "core/input.h"
@@ -826,6 +828,56 @@ static int cmdSetFreq(const uint8_t *arg, const size_t len)
 }
 
 /*
+ * Store what is tuned as a new channel, core/channel_save.h.
+ */
+static int OWN_FRAME cmdSaveChannel(const uint8_t *arg, const size_t len,
+                                    uint8_t *resp, size_t *respLen)
+{
+#ifdef CONFIG_CHANNEL_TOOLS
+    channel_t channel;
+
+    if ((len < 1) || (len > (1U + CPS_EDIT_NAME_MAX)))
+        return -EINVAL;
+
+    const bool wanted = (arg[0] & HOSTLINK_SAVE_ZONE) != 0;
+    pthread_mutex_lock(&state_mutex);
+    state_ownChannel();
+    channelSave_tuned(&channel);
+    const bool zoned = state.bank_enabled;
+    const uint16_t zone = state.bank;
+    pthread_mutex_unlock(&state_mutex);
+    if (wanted && !zoned)
+        return -ENOENT;
+
+    if (len > 1) {
+        memset(channel.name, 0, sizeof(channel.name));
+        memcpy(channel.name, arg + 1, len - 1);
+        const int ret = cpsEdit_checkName(channel.name);
+        if (ret < 0)
+            return ret;
+    } else {
+        channelSave_name(&channel);
+    }
+
+    const int position = channelSave_store(&channel);
+    if (position < 0)
+        return (position == -1) ? -EIO : position;
+
+    // The channel is stored even if the zone does not take it
+    putLe16(resp, (uint16_t)position);
+    resp[2] = wanted && (channelSave_addToZone(zone, (uint16_t)position) == 0);
+    *respLen = 3;
+    return 0;
+#else
+    (void)arg;
+    (void)len;
+    (void)resp;
+    (void)respLen;
+    return -ENOTSUP;
+#endif
+}
+
+/*
  * The UI tunes it, in the bank in use: the index is checked here, for the
  * status.
  */
@@ -939,6 +991,9 @@ static int cmdSetDmr(const uint8_t *arg, const size_t len)
     state.channel.dmr.rxColorCode = arg[0];
     state.channel.dmr.txColorCode = arg[0];
     state.channel.dmr.dmr_timeslot = arg[1];
+#ifdef CONFIG_DMR
+    dmrCall_clearSlot();
+#endif
     channelChanged();
     return 0;
 }
@@ -2005,6 +2060,8 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
             return cmdSetDmr(arg, len);
         case HOSTLINK_CMD_CHANNEL:
             return cmdChannel(arg, len);
+        case HOSTLINK_CMD_SAVE_CHANNEL:
+            return cmdSaveChannel(arg, len, resp, respLen);
         case HOSTLINK_CMD_SET_POWER:
             return cmdSetPower(arg, len);
         case HOSTLINK_CMD_SET_BANDWIDTH:

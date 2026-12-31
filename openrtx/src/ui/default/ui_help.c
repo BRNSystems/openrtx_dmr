@@ -48,6 +48,9 @@ static const char keyMap[] = "Main screens\n"
                              "Esc: VFO or channel mode\n"
                              "Up/Down: frequency step or next channel\n"
                              "0-9: type a frequency (VFO)\n"
+#ifdef CONFIG_CHANNEL_TOOLS
+                             "   or a channel number\n"
+#endif
                              "*: scan\n"
                              "#: tone (FM),\n"
                              "   M17 destination (M17)\n"
@@ -77,6 +80,9 @@ static const char keyMap[] = "Main screens\n"
 #endif
                              "*: A/B side, #: dual watch\n"
                              "Up/Down: squelch\n"
+#ifdef CONFIG_CHANNEL_TOOLS
+                             "Enter: save as a channel\n"
+#endif
 #ifdef CONFIG_SCREENSHOT
                              "F1: save a screenshot\n"
 #endif
@@ -86,6 +92,11 @@ static const char keyMap[] = "Main screens\n"
                              "Enter: open or edit\n"
                              "Esc: back\n"
                              "# held: help on the entry\n"
+#ifdef CONFIG_CHANNEL_TOOLS
+                             "0 in Channels, Contacts, Banks:\n"
+                             "   search by name\n"
+                             "2 in Channels: add the one on now\n"
+#endif
                              "F1 in the help: read it aloud"
 #ifdef CONFIG_BAND_SCOPE
                              "\n\n"
