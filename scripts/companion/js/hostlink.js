@@ -50,7 +50,7 @@ export const STATUS_NAMES = {
   1: 'not allowed now: TX is disabled, or not in the right mode', 2: 'no such file or area',
   5: 'error', 9: 'file not open for that', 11: 'try again', 12: 'out of memory',
   13: 'refused: over the network this needs the serial port or a password',
-  16: 'busy', 17: 'file exists', 19: 'no file system on the radio',
+  16: 'busy: the radio transmits, or is still at the last thing', 17: 'file exists', 19: 'no file system on the radio',
   20: 'not a directory', 21: 'is a directory', 22: 'invalid argument',
   27: 'file too large', 28: 'file system full', 34: 'out of range',
   36: 'name too long', 39: 'directory not empty', 74: 'broken data',
@@ -536,6 +536,11 @@ export class Link {
 
   configExport() { return this.command(CMD.CONFIG, Uint8Array.of(1), CODEPLUG_TIMEOUT_MS, true); }
 
+  /** Set one setting, by its name in settings.ini, to a value as text. */
+  configSet(name, value) {
+    return this.command(CMD.CONFIG, concat(Uint8Array.of(4), bytesOf(`${name}\0${value}`)), 3000);
+  }
+
   /** Have the radio write what was changed on it to settings.ini. */
   async configSave() {
     for (let i = 0; i < 50; i++) {
@@ -649,13 +654,27 @@ export class Link {
 
   // -- Receiving ---------------------------------------------------------------------------
 
-  channel(number) { return this.command(CMD.CHANNEL, pack('H', number - 1)); }
+  channel(number) { return this.onMain(this.command(CMD.CHANNEL, pack('H', number - 1))); }
+
+  /** What the radio only does while it shows the channel it is on. */
+  async onMain(command) {
+    try { return await command; } catch (err) {
+      if (err.status !== -1) throw err;
+      throw new LinkError('the radio must show its main screen, with a channel and not the VFO (page Screen)', err.status);
+    }
+  }
 
   async scanStatus() { return parseScanStatus(await this.command(CMD.SCAN, Uint8Array.of(0))); }
   /** list 'mem' or 'vfo', the latter from and to in Hz or 0, 0. */
-  scanStart(list, from = 0, to = 0) {
-    return this.command(CMD.SCAN, concat(Uint8Array.of(1, list === 'vfo' ? 1 : 0),
-      from && to ? pack('II', from, to) : new Uint8Array(0)));
+  async scanStart(list, from = 0, to = 0) {
+    const vfo = list === 'vfo';
+    try {
+      return await this.command(CMD.SCAN, concat(Uint8Array.of(1, vfo ? 1 : 0),
+        from && to ? pack('II', from, to) : new Uint8Array(0)));
+    } catch (err) {
+      if (err.status !== -1) throw err;
+      throw new LinkError(`the radio must show its main screen, with ${vfo ? 'the VFO' : 'a channel'} (page Screen)`, err.status);
+    }
   }
   scanStop() { return this.command(CMD.SCAN, Uint8Array.of(2)); }
   scanDelete() { return this.command(CMD.SCAN, Uint8Array.of(3)); }
@@ -908,9 +927,21 @@ export function parseLogRecords(p) {
 export function logTime(t) {
   if (!t) return 'unknown time';
   const p = (n) => String(n).padStart(2, '0');
-  return `${2000 + (t >> 26)}-${p((t >> 22) & 15)}-${p((t >> 17) & 31)} ` +
+  return `${2000 + (t >>> 26)}-${p((t >> 22) & 15)}-${p((t >> 17) & 31)} ` +
     `${p((t >> 12) & 31)}:${p((t >> 6) & 63)}:${p(t & 63)}`;
 }
+
+/** Mean level of a reception in dBm, null when the record has none. */
+export function logAverage(r) {
+  if ((MODE_NAMES[r.mode] || '').startsWith('DMR')) {
+    const steps = (r.extra >> 4) & 7;
+    return steps ? r.rssi - 2 * (steps - 1) : null;
+  }
+  return r.extra ? r.extra - 256 : null;
+}
+
+/** The record of an EVT.LOG, after the count of records. */
+export const parseLogEvent = (p) => parseLogRecords(concat(Uint8Array.of(1), p.subarray(4, 36)))[0];
 
 export const LOG_KINDS = { 1: 'TX', 2: 'RX', 3: 'MSG' };
 
