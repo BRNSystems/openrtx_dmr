@@ -284,14 +284,14 @@ static void readRequest(struct httpServer *h, struct httpConn *hc,
         }
 
         const size_t lineLen = end - c->buf;
-        *end = '\0';
+        size_t textLen = lineLen;
         if ((lineLen > 0) && (c->buf[lineLen - 1] == '\r'))
-            c->buf[lineLen - 1] = '\0';
+            textLen--;
+        c->buf[textLen] = '\0';
 
         if (hc->skipping)
             hc->skipping = 0;
-        else if (memchr(c->buf, '\0', lineLen + 1)
-                 != (c->buf + strlen((char *)c->buf)))
+        else if (strlen((char *)c->buf) != textLen)
             refuse(hc, 400);
         else if (hc->state == HTTP_REQUEST)
             readRequestLine(hc, (char *)c->buf);
