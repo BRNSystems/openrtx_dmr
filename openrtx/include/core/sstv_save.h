@@ -57,6 +57,16 @@ uint32_t sstvSave_keepCount(const uint8_t index);
 bool sstvSave_busy(void);
 
 /**
+ * The last picture kept.
+ *
+ * @param name: filled with its file name, SSTV_FILE_NAME_MAX + 1 bytes, ""
+ * without one.
+ * @param mode: set to the name of its SSTV mode, a static text.
+ * @return pictures kept since boot, as saved below.
+ */
+uint16_t sstvSave_last(char *name, const char **mode);
+
+/**
  * Counters of the saver since boot, for the host link and the tests.
  */
 struct sstvSaveStats {

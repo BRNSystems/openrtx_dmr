@@ -82,6 +82,8 @@ static uint8_t handled;   ///< Last picture the saver thread looked at.
 static uint8_t saveMode;  ///< enum sstvSaveMode of the last picture.
 static const char *mode;  ///< Mode name of the last picture.
 static struct sstvSaveStats stats;
+static char lastName[SSTV_FILE_NAME_MAX + 1]; ///< Last picture kept.
+static const char *lastMode;                  ///< Its mode name.
 
 // Counters the saver thread updates
 static void countFailed(void)
@@ -91,14 +93,28 @@ static void countFailed(void)
     pthread_mutex_unlock(&mutex);
 }
 
-static void countClosed(const bool kept)
+static void countClosed(const struct saverFile *f, const bool kept)
 {
     pthread_mutex_lock(&mutex);
-    if (kept)
+    if (kept) {
         stats.saved++;
-    else
+        memcpy(lastName, f->name, sizeof(lastName));
+        lastMode = f->mode;
+    } else {
         stats.discarded++;
+    }
     pthread_mutex_unlock(&mutex);
+}
+
+uint16_t sstvSave_last(char *name, const char **mode)
+{
+    pthread_mutex_lock(&mutex);
+    const uint16_t saved = stats.saved;
+    memcpy(name, lastName, sizeof(lastName));
+    *mode = lastMode;
+    pthread_mutex_unlock(&mutex);
+
+    return saved;
 }
 
 uint32_t sstvSave_keepCount(const uint8_t index)
@@ -244,7 +260,7 @@ static void closeFile(struct saverFile *f)
 
     if (f->rows < f->minRows) {
         dropFile(f);
-        countClosed(false);
+        countClosed(f, false);
         return;
     }
 
@@ -255,7 +271,7 @@ static void closeFile(struct saverFile *f)
         return;
     }
 
-    countClosed(true);
+    countClosed(f, true);
     sstvFile_prune(sstvSave_keepCount(state.settings.sstv_keep));
 }
 

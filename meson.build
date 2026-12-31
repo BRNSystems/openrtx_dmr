@@ -90,6 +90,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/scan_skip.c',
                'openrtx/src/core/dualwatch.c',
                'openrtx/src/core/mesh.c',
+               'openrtx/src/core/data_heard.c',
                'openrtx/src/core/base64.c',
                'openrtx/src/core/inet.c',
                'openrtx/src/core/ip_packet.c',
@@ -2082,6 +2083,10 @@ lone_worker_test = executable('lone_worker_test',
                               sources : unit_test_src + ['tests/unit/lone_worker.cpp'],
                               kwargs  : unit_test_opts)
 
+data_heard_test = executable('data_heard_test',
+                             sources : unit_test_src + ['tests/unit/data_heard.cpp'],
+                             kwargs  : unit_test_opts)
+
 mic_comp_test = executable('mic_comp_test',
                            sources : unit_test_src + ['tests/unit/mic_comp.cpp'],
                            kwargs  : unit_test_opts)
@@ -2816,7 +2821,8 @@ dmr_opmode_test = executable('dmr_opmode_test',
                                         'openrtx/src/core/msg_delivery.c',
                                         'openrtx/src/core/rssi.c',
                                         'openrtx/src/core/inet.c',
-                                       'openrtx/src/core/crc.c',
+                                       'openrtx/src/core/data_heard.c',
+                                  'openrtx/src/core/crc.c',
                                         'tests/unit/dmr_opmode.cpp'],
                              c_args : linux_c_args + ['-DCONFIG_DMR'],
                              cpp_args : linux_cpp_args + ['-DCONFIG_DMR'],
@@ -3093,6 +3099,7 @@ test('APRS Beacon Times and Text Test', aprs_beacon_test)
 test('APRS Away From the Channel Test', aprs_away_test)
 test('DMR voice level',      voice_level_test)
 test('Microphone compressor', mic_comp_test)
+test('Data heard', data_heard_test)
 test('Lone worker timer', lone_worker_test)
 test('Tone tail',            tone_tail_test)
 test('DMR roaming',          dmr_roam_test)

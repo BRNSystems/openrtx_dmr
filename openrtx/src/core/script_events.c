@@ -5,6 +5,7 @@
  */
 
 #include "core/script_events.h"
+#include "core/data_heard.h"
 #include "core/gps.h"
 #include "core/input.h"
 #include "core/memory_profiling.h"
@@ -13,13 +14,18 @@
 #include "core/scan.h"
 #include "core/script_cmd.h"
 #include "core/settings_table.h"
+#include "core/sstv_file.h"
+#include "core/sstv_save.h"
 #include "core/state.h"
 #include "core/utils.h"
+#include "core/xfer.h"
 #include "interfaces/delays.h"
 #include "interfaces/platform.h"
 #include "protocols/data/sms_history.h"
 #include "rtx/rtx.h"
+#include <errno.h>
 #include <pthread.h>
+#include <stdio.h>
 #include <string.h>
 
 #define SWITCH_READINGS 3 ///< Before the power switch counts as off.
@@ -399,6 +405,115 @@ static void pollRecorder(struct scriptWatch *w, struct scriptEvents *events)
 #endif
 }
 
+/*
+ * A file received or sent, or a transfer that failed.
+ */
+static void pollFiles(struct scriptWatch *w, struct scriptEvents *events)
+{
+#ifdef CONFIG_FILE_TRANSFER
+    struct xferStatus st;
+
+    xfer_status(&st);
+    if (st.generation == w->files)
+        return;
+
+    w->files = st.generation;
+    const bool sent = (st.direction == XFER_SEND);
+    struct scriptEvent event = {
+        .type = SCRIPT_EVT_FILE,
+        .value = st.error,
+        .from = sent ? 0 : st.peer,
+        .to = sent ? st.peer : 0,
+        .freq = rtx_getRxFrequency(),
+        .rssi = rtx_getRssi(),
+        .kind = sent ? "sent" : "received",
+    };
+    if ((st.state == FILEXFER_FAILED) && (st.error == 0))
+        event.value = -EIO;
+    if (sent || (event.value != 0))
+        copyText(event.text, sizeof(event.text), st.name, sizeof(st.name));
+    else
+        snprintf(event.text, sizeof(event.text), "%s/%s", XFER_INBOX, st.name);
+    script_addEvent(events, &event);
+#else
+    (void)w;
+    (void)events;
+#endif
+}
+
+static void pollPictures(struct scriptWatch *w, struct scriptEvents *events)
+{
+#ifdef CONFIG_SSTV_SAVE
+    struct scriptEvent event = {
+        .type = SCRIPT_EVT_PICTURE,
+        .freq = rtx_getRxFrequency(),
+        .rssi = rtx_getRssi(),
+    };
+    char name[SSTV_FILE_NAME_MAX + 1];
+    const uint16_t saved = sstvSave_last(name, &event.kind);
+    if (saved == w->pictures)
+        return;
+
+    w->pictures = saved;
+    snprintf(event.text, sizeof(event.text), "%s/%s", SSTV_FILE_DIR, name);
+    script_addEvent(events, &event);
+#else
+    (void)w;
+    (void)events;
+#endif
+}
+
+/*
+ * The last one heard: of two since the last look the first is left out.
+ */
+static void pollData(struct scriptWatch *w, struct scriptEvents *events)
+{
+    struct dataHeard heard;
+
+    dataHeard_last(&heard);
+    if (heard.generation == w->data)
+        return;
+
+    w->data = heard.generation;
+    struct scriptEvent event = {
+        .type = SCRIPT_EVT_DATA,
+        .value = heard.len,
+        .from = heard.from,
+        .to = heard.to,
+        .freq = rtx_getRxFrequency(),
+        .rssi = rtx_getRssi(),
+        .kind = heard.kind,
+    };
+    copyText(event.fromCall, sizeof(event.fromCall), heard.fromCall,
+             sizeof(heard.fromCall));
+    copyText(event.toCall, sizeof(event.toCall), heard.toCall,
+             sizeof(heard.toCall));
+    dataHeard_hex(&heard, event.text, sizeof(event.text));
+    script_addEvent(events, &event);
+}
+
+/*
+ * What there is already is no event.
+ */
+static void initHeard(struct scriptWatch *w)
+{
+    struct dataHeard heard;
+#ifdef CONFIG_FILE_TRANSFER
+    struct xferStatus st;
+
+    xfer_status(&st);
+    w->files = st.generation;
+#endif
+#ifdef CONFIG_SSTV_SAVE
+    char name[SSTV_FILE_NAME_MAX + 1];
+    const char *kind;
+
+    w->pictures = sstvSave_last(name, &kind);
+#endif
+    dataHeard_last(&heard);
+    w->data = heard.generation;
+}
+
 static void pollSwitch(struct scriptWatch *w, struct scriptEvents *events)
 {
     if (platform_pwrButtonStatus()) {
@@ -456,6 +571,7 @@ void scriptEvents_init(struct scriptWatch *w)
 #ifdef CONFIG_VOICE_RECORDER
     w->recorder = recorder_changes();
 #endif
+    initHeard(w);
     w->standby = standbyNow();
     w->tx = rtx_isTransmitting();
     w->signal = rtx_rxSquelchOpen() || rtx_rxActivity();
@@ -467,6 +583,9 @@ void scriptEvents_poll(struct scriptWatch *w, struct scriptEvents *events)
     pollRtx(w, events, false);
     pollState(w, events);
     pollRecorder(w, events);
+    pollFiles(w, events);
+    pollPictures(w, events);
+    pollData(w, events);
     pollSwitch(w, events);
     pollStandby(w, events);
 }

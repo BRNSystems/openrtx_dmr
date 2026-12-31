@@ -104,6 +104,9 @@ static const char *const eventNames[SCRIPT_EVT_COUNT] = {
     [SCRIPT_EVT_POWER_ON] = "power_on",
     [SCRIPT_EVT_STANDBY] = "standby",
     [SCRIPT_EVT_OOK] = "ook",
+    [SCRIPT_EVT_FILE] = "file",
+    [SCRIPT_EVT_PICTURE] = "picture",
+    [SCRIPT_EVT_DATA] = "data",
 };
 
 static const char *const fieldNames[SCRIPT_FIELD_COUNT] = {

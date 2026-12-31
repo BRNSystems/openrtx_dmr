@@ -85,6 +85,9 @@ statement, a command or another argument.
 | `battery` | value: charge in percent, when it changes |
 | `gps_fix`, `gps_lost` | |
 | `ook` | from, kind, text, value (0.1 degrees C), freq, rssi: heard in the mode OOK |
+| `file` | a transfer between radios ended. kind (received, sent), from or to, text: the path of a file received, else the name; value: 0, or a negative errno |
+| `picture` | text: the path of a received SSTV picture that was saved, kind: its mode |
+| `data` | a data packet that is no text message. kind (dmr, m17, ip), from, to, value: its bytes, text: the first 33 in hexadecimal |
 | `key` | text: 0-9 star hash enter esc up down left right moni f1..., value 1 for a long press |
 | `power_off`, `power_on` | the power switch of the volume knob |
 | `standby` | value: 0 lit, 1 dark, 2 the time limit ends in 5 minutes |
@@ -220,7 +223,6 @@ engine, guard, runner with the host link, rtx, settings, ui, scripts, docs.
 
 ## Open
 
-- No events for received files, SSTV pictures and raw DMR data.
 - Tried on an MD-UV390 Plus: logs, refusals, a PTT of 8 s ended at 5 s in FM,
   start at power-on, an endless script beside each mode (heap free with two
   scripts: FM 67, M17 32, DMR 24, YSF 13 KB; host link stack 1.7 of 4 KB).

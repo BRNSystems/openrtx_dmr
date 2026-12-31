@@ -11,6 +11,7 @@
 #include "core/ambe.h"
 #include "core/codec2_dmr.h"
 #include "core/crc.h"
+#include "core/data_heard.h"
 #include "core/rec_file.h"
 #include "core/state.h"
 #include "core/trace.h"
@@ -1178,6 +1179,20 @@ int OpMode_DMR::dataNext(const rtxStatus_t *const status)
     return 1;
 }
 
+/*
+ * Keep a packet that is no text for the scripts.
+ */
+static void noteData(const struct dmrDataPacket *pkt)
+{
+    struct dataHeard heard = {};
+
+    heard.kind = (pkt->sap == DMR_SAP_IP) ? "ip" : "dmr";
+    heard.from = pkt->src;
+    heard.to = pkt->dst;
+    heard.len = pkt->len;
+    dataHeard_note(&heard, pkt->data);
+}
+
 void OpMode_DMR::packetReceived(rtxStatus_t *const status)
 {
     // The sender missed our answer: it is only answered again
@@ -1204,10 +1219,13 @@ void OpMode_DMR::packetReceived(rtxStatus_t *const status)
     gameLink_rxDmr(&data->pkt, status->dmrOwnId);
     dmrNet_rx(&data->pkt, status->dmrOwnId, getTick());
 
-    if (dmrSms_decode(&data->pkt, &data->msg))
+    if (dmrSms_decode(&data->pkt, &data->msg)) {
         smsReceived(status);
-    else
-        positionReceived(status);
+        return;
+    }
+
+    noteData(&data->pkt);
+    positionReceived(status);
 }
 
 void OpMode_DMR::smsReceived(rtxStatus_t *const status)

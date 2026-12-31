@@ -398,6 +398,13 @@ TEST_CASE("SSTV saver: a picture with a gap, ended early", "[sstv][save]")
     struct sstvSaveStats after;
     sstvSave_getStats(&after);
     REQUIRE(after.saved == before.saved + 1);
+
+    // As the scripts are told
+    char name[SSTV_FILE_NAME_MAX + 1];
+    const char *kind = nullptr;
+    REQUIRE(sstvSave_last(name, &kind) == after.saved);
+    REQUIRE(strstr(name, ".bmp") != nullptr);
+    REQUIRE(kind != nullptr);
     REQUIRE(after.droppedRows == before.droppedRows);
 }
 

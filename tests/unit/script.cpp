@@ -465,9 +465,13 @@ TEST_CASE("Script ON", "[script]")
         r.event(SCRIPT_EVT_POWER_OFF);
         r.event(SCRIPT_EVT_STANDBY, "", 1);
         REQUIRE(r.run(200) == 1);
+        r.event(SCRIPT_EVT_FILE, "/inbox/a.txt");
+        r.event(SCRIPT_EVT_PICTURE);
+        r.event(SCRIPT_EVT_DATA);
+        REQUIRE(r.run(200) == 1);
         REQUIRE(r.radio.done
                 == Lines{ "main", "long f1", "key", "key", "power_off",
-                          "standby" });
+                          "standby", "file", "picture", "data" });
     }
 
     SECTION("the main program goes on between blocks")
