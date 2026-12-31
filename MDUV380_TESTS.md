@@ -243,9 +243,13 @@ and played back to it (port B).
   configuration, with the signal at -66 dBm. After it: 4 of 4 requests in a
   row answered, 2 of 2 received after an own packet.
 - Dark, with Messages left open: `standby_tx` Off: no answer, own packet
-  refused. Answers: request answered, own packet refused. On: both sent. The
-  answers under "Answers" were scheduled but logged "0 keyed" twice: **whether
-  the carrier came on then is open**; later answers were keyed.
+  refused. Answers: the answer was only scheduled ("0 keyed"), **not sent**,
+  own packet refused. On: both sent.
+- Cause found: the check at keying refused what the first check had let
+  through. Also hit pings and game packets sent from their own screens (DMR).
+  Fixed in e3b6621d, unit tests now look at the keying. **To do on the air:**
+  standby "Answers", a ping and a game packet from their screens, a file
+  transfer; the fix is not flashed yet.
 - Many answers said "CRC error": the playback was off frequency (fine from
   +150 Hz, poor at -352 Hz, the offset used in earlier tests).
 - Not tested: the menu key held by hand to wake it, dark mode after power-on,

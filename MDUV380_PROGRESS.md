@@ -12,6 +12,11 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Newest: `mduv3x0p` at e3b6621d** (answers-key: DMR answers in standby,
+  pings and games were never keyed), 14 targets, 153 tests OK, **not flashed**:
+  the pager agent has the radio. After it: flash, repeat the on-air tests
+  listed in MDUV380_TESTS.md. net-services conflicts in the settings files:
+  keep the settings of `mduv3x0p` first, append its own.
 - **Saved 2026-12-31 (dark mode, RX after TX):** `mduv3x0p` at 9438fa71
   (merged: dark-mode, docs-guide, answers-test), 14 targets, 153 tests OK,
   flashed. **Fixed: after every transmission the receiver was off frequency**
