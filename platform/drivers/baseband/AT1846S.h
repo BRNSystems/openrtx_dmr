@@ -203,15 +203,16 @@ public:
     }
 
     /**
-     * Start TX again while it is on, to send a DCS code set in between.
+     * Start RX or TX again while it is on, to use a DCS code set in between.
      */
-    void restartTx()
+    void restart()
     {
         reloadConfig();
     }
 
     /**
-     * Enable the detection of a DCS code during reception.
+     * Enable the detection of a DCS code during reception. The chip takes the
+     * code when RX starts: call this before setFuncMode(), or restart() after.
      *
      * @param word: 23-bit DCS word, from dcs_word().
      * @param inverted: true to detect the code inverted.
