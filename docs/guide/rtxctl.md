@@ -77,6 +77,10 @@ volup, voldown.
 | `rtxctl.py scope watch` | print the sweeps |
 | `rtxctl.py fox start` | open the fox hunt |
 | `rtxctl.py sonde --watch` | print the weather balloons heard, in the mode SONDE |
+| `rtxctl.py ook list --watch` | print the remotes and sensors heard, in the mode OOK |
+| `rtxctl.py ook status` | noise and carrier as the receiver sees them |
+| `rtxctl.py ook capture a.wav --seconds 10` | store what the receiver hears, 24 kHz |
+| `rtxctl.py ook times a.txt` | store the on and off times |
 
 ## Messages
 

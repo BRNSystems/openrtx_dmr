@@ -21,7 +21,7 @@ the last message instead.
 | Hell | text | - | not tried |
 | DTMF | digits | - | sent |
 | SSTV | pictures | pictures | not tried |
-| OOK | remote control codes | - | not tried |
+| OOK | remote control codes | remotes, sensors | not tried |
 | SONDE | - | weather balloons | not tried |
 
 Receiving was tried on one modified radio. Unmodified radios use another path
@@ -124,8 +124,8 @@ A transmission takes up to two minutes. Use low power and let the radio cool.
 
 ## OOK remotes
 
-Sends the codes of simple 433 MHz remote controls. It cannot receive or learn
-codes. Use it only for your own devices and with the power your country allows
+Sends the codes of simple 433 MHz remote controls, and hears them and cheap
+weather sensors. Use it only for your own devices and with the power your country allows
 on that band.
 
 1. **Settings > OOK Remotes > New preset**.
@@ -145,3 +145,30 @@ on that band.
 
 To send another preset, open it in the list and choose Save Profile again. All
 presets, up to 64, are in the file `/ook/presets.csv`.
+
+### What the mode OOK hears
+
+This needs the hardware modification. Choose the mode **OOK**, tune to
+433.920 MHz and press the remote near the radio, for a second or more. The main
+screen shows the last device for a minute. The green light shows a carrier.
+
+**Settings > OOK Remotes** lists the presets, then **Receive** (on or off), **RX
+level**, and the devices heard, the last one first.
+
+- To keep a remote, choose it in the list, check the fields and press **Save
+  Profile**. From then on the PTT sends it. This works for the fixed codes that
+  OOK can send.
+- Read: remotes, sockets, bells and door or motion contacts with a PT2262 or
+  EV1527 code, rc-switch and Intertechno codes, and temperature sensors of the
+  kinds Nexus, La Crosse TX3, Oregon Scientific 2.1 and 3.0, WH2, SL-109H,
+  AcuRite and F007TH.
+- **Rolling code** is all you see of a car key, an alarm or a modern gate
+  remote. Its code is not kept and cannot be sent.
+- **Unknown 28** is a signal with 28 pulses that repeats itself. `rtxctl.py ook
+  list` prints its times. It cannot be sent.
+- Without a checksum a device is shown when its message came twice.
+- **RX level** 0 is for signals near the radio. A higher one reaches further, with
+  more errors.
+
+To record a remote for later study: `rtxctl.py ook capture remote.wav --seconds
+10`, then press it. See the [rtxctl table](rtxctl.md).
