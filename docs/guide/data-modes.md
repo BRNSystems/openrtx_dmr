@@ -17,7 +17,7 @@ the last message instead.
 | APRS | messages, position, relay | stations, messages | both ways |
 | RTTY | texts | texts | both ways |
 | POCSAG | pages | pages | both ways |
-| CW | text | text, sent as a tone | sent |
+| CW | text | text, sent as a tone | both ways |
 | Hell | text | - | not tried |
 | DTMF | digits | - | sent |
 | SSTV | pictures | pictures | both ways, in Robot 36 |
