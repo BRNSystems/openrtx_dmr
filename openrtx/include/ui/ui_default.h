@@ -1198,6 +1198,15 @@ void _ui_drawDmrCall(void);
 bool _ui_dmrCallContact(const uint16_t pos);
 
 /**
+ * Ask the rtx thread for a call alert, a radio check or the emergency, on
+ * the DMR channel in use (docs/specs/dmr-extras.md). Transmits.
+ *
+ * @param action: KEY_ACTION_DMR_ALERT, _CHECK or _EMERGENCY.
+ * @param sync_rtx: set when it was asked for.
+ */
+void _ui_dmrSignalRequest(const uint8_t action, bool *sync_rtx);
+
+/**
  * @param kind: enum dmrTargetKind.
  * @return what the main screen puts before the target, empty for the
  * channel's contact.
@@ -1999,9 +2008,16 @@ void _ui_drawTrip(ui_state_t *ui_state);
 void _ui_lastHeardExit(void);
 
 /**
- * @return the entries of the list shown.
+ * Keys of the Last Heard screen: the list, and with Enter what can be done
+ * with the station selected.
+ *
+ * @param ui_state: the UI state.
+ * @param msg: the key event.
+ * @param sync_rtx: set when the call target changed.
+ * @return true when the screen is to be left with Esc.
  */
-size_t _ui_lastHeardCount(void);
+bool _ui_lastHeardKey(ui_state_t *ui_state, const kbd_msg_t msg,
+                      bool *sync_rtx);
 
 /**
  * Draw the Last Heard screen: caller, mode and UTC time, newest first.

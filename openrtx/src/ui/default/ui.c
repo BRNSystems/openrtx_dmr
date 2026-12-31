@@ -2888,11 +2888,7 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
 }
 
 #ifdef CONFIG_DMR
-/*
- * Ask the rtx thread for a call alert, a radio check or the emergency, on
- * the DMR channel in use (docs/specs/dmr-extras.md).
- */
-static void _ui_dmrSignalRequest(const uint8_t action, bool *sync_rtx)
+void _ui_dmrSignalRequest(const uint8_t action, bool *sync_rtx)
 {
     if (state.channel.rx_only || !rtx_isDmrMode(state.channel.mode))
         return;
@@ -6725,13 +6721,9 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #endif
 #ifdef CONFIG_EVENT_LOG
             case LAST_HEARD:
-                if (msg.keys & KEY_ESC) {
+                if (_ui_lastHeardKey(&ui_state, msg, sync_rtx)) {
                     _ui_lastHeardExit();
                     _ui_menuBack(MENU_TOP);
-                } else if ((msg.keys & KEY_UP) || (msg.keys & KNOB_LEFT)) {
-                    _ui_menuUp(_ui_lastHeardCount());
-                } else if ((msg.keys & KEY_DOWN) || (msg.keys & KNOB_RIGHT)) {
-                    _ui_menuDown(_ui_lastHeardCount());
                 }
                 break;
 #endif
