@@ -4125,7 +4125,10 @@ def config_set_direct(link, name: str, value: str) -> bool:
     except LinkError as err:
         if err.status in (-ENOENT, -ENOTSUP):
             return False
-        raise LinkError(f"{name}={value}: {err}", err.status) from err
+        reason = err
+        if name.endswith("tx_lock") and err.status == -EPERM:
+            reason = "only the keys of the radio switch this off"
+        raise LinkError(f"{name}={value}: {reason}", err.status) from err
     return True
 
 

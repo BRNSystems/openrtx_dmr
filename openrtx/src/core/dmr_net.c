@@ -138,7 +138,7 @@ int dmrNet_check(void)
     if ((state.settings.dmr_id == 0) || (state.settings.dmr_id > STATION_MAX))
         return -EADDRNOTAVAIL;
 
-    return (state.channel.rx_only || state.txDisable
+    return (state_rxOnly() || state.txDisable
             || converter_txBlocked(&state.settings)) ?
                -EPERM :
                0;

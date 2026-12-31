@@ -600,6 +600,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
                                     .max = FIELD_SIZE(netReadPassword),
                                     .type = SETTING_STRING,
                                     .flags = SETTING_SECRET },
+    [SETTING_TX_LOCK] = FLAG("tx_lock"),
 };
 // clang-format on
 
@@ -1050,6 +1051,7 @@ static const struct settingField fields[SETTING_COUNT] = {
     [SETTING_MIC_COMP] = BITS(micComp),
     [SETTING_NET_READ_PASSWORD] = DATA(netReadPassword),
     [SETTING_SAME_PLACES] = DATA(samePlaces),
+    [SETTING_TX_LOCK] = BITS(txLock),
 };
 // clang-format on
 
@@ -1213,6 +1215,8 @@ int settings_setNumber(settings_t *s, const uint16_t id, const int64_t value)
         return -EPERM;
     if ((inRange(info, value) == false) || (valueOk(id, value) == false))
         return -ERANGE;
+    if ((id == SETTING_TX_LOCK) && (value == 0) && (s->txLock != 0))
+        return -EPERM;
 
     setField(s, id, value);
     return 0;

@@ -40,7 +40,7 @@ static bool __attribute__((noinline)) rtxInhibited(void)
  */
 static bool inhibited(void)
 {
-    return state.channel.rx_only || state.txDisable || state_uiBlocksOwn()
+    return state_rxOnly() || state.txDisable || state_uiBlocksOwn()
         || state_listenOnly() || state_txHeld() || rtxInhibited();
 }
 

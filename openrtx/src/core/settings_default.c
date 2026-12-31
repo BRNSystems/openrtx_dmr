@@ -411,4 +411,5 @@ const settings_t default_settings =
     .samePlaces = "",                   // Alerts for all places
     .sameSound = SAME_SOUND_BEEPS,      // Three beeps
     .netReadPassword = "",              // Nobody only reads
+    .txLock = 0,                        // The radio may transmit
 };

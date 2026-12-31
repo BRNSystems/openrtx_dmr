@@ -660,7 +660,10 @@ void state_task()
 
 void state_resetSettingsAndVfo()
 {
+    const uint8_t locked = state.settings.txLock;
+
     state.settings = default_settings;
+    state.settings.txLock = locked; // By its own entry only
     state.channel = cps_getDefaultChannel();
 }
 
@@ -779,7 +782,7 @@ void state_ownChannel(void)
 
 bool state_txAllowed(void)
 {
-    if (state.channel.rx_only || state.txDisable || state_uiBlocksOwn()
+    if (state_rxOnly() || state.txDisable || state_uiBlocksOwn()
         || state_listenOnly() || state_txHeld()
         || converter_txBlocked(&state.settings))
         return false;
@@ -794,7 +797,8 @@ void state_txInhibits(rtxStatus_t *cfg, const channel_t *ch)
     const bool limited = state.standby && (dark != STANDBY_TX_ALL);
     const bool ownPasses = (state.settings.txOwn == TX_OWN_DARK);
 
-    cfg->txDisable = ch->rx_only || state.txDisable || state_listenOnly()
+    cfg->txDisable = ch->rx_only || (state.settings.txLock != 0)
+                  || state.txDisable || state_listenOnly()
                   || converter_txBlocked(&state.settings)
                   || (state.standby && (dark == STANDBY_TX_OFF) && !ownPasses);
     cfg->txRepliesOnly = state.standby && (dark == STANDBY_TX_REPLIES)

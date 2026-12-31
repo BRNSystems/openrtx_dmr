@@ -1098,6 +1098,9 @@ static bool macro_menu = false;
 #define TX_MARK_WIDTH (CONFIG_SCREEN_WIDTH / 6) ///< Of the mark of TX.
 static bool txMarked = false; ///< The mark is on the screen.
 #endif
+#ifdef CONFIG_TX_LOCK
+static bool txRefused = false; ///< PTT with tx_lock on: the notice is shown.
+#endif
 static bool layout_ready = false;
 static bool redraw_needed = true;
 
@@ -3015,7 +3018,7 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
 #ifdef CONFIG_DMR
 void _ui_dmrSignalRequest(const uint8_t action, bool *sync_rtx)
 {
-    if (state.channel.rx_only || !rtx_isDmrMode(state.channel.mode))
+    if (state_rxOnly() || !rtx_isDmrMode(state.channel.mode))
         return;
 
     if (action == KEY_ACTION_DMR_ALERT)
@@ -4702,7 +4705,7 @@ static const char *_ui_sms_cryptProblem(const int error)
 static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
 {
     state_ownChannel();
-    if (state.channel.rx_only)
+    if (state_rxOnly())
         return _ui_sms_notSent(ui_state, currentLanguage->msgRxOnly);
 
     const size_t textLength = strlen(ui_state->new_sms_text);
@@ -4870,7 +4873,7 @@ uint8_t _ui_msgTextMax(const uint8_t transport)
  */
 static void _ui_sms_sendPosition(ui_state_t *ui_state, bool *sync_rtx)
 {
-    if (state.channel.rx_only || !rtx_isDmrMode(state.channel.mode))
+    if (state_rxOnly() || !rtx_isDmrMode(state.channel.mode))
         return;
 
     state.smsReturnMode = state.channel.mode;
@@ -9585,6 +9588,14 @@ bool ui_updateGUI()
         redraw_needed = redraw_needed || !standby;
     }
 #endif
+#ifdef CONFIG_TX_LOCK
+    const bool refused = (last_state.settings.txLock != 0)
+                      && platform_getPttStatus();
+    if (refused != txRefused) {
+        txRefused = refused;
+        redraw_needed = redraw_needed || !standby;
+    }
+#endif
     if(redraw_needed == false)
         return false;
 
@@ -9980,6 +9991,10 @@ bool ui_updateGUI()
     if (!ui_state.pin_locked)
 #endif
         _ui_drawScheduleNotice();
+#endif
+#ifdef CONFIG_TX_LOCK
+    if (txRefused)
+        _ui_drawNoticeBox("Receive only is on: Settings > Security");
 #endif
 #ifdef CONFIG_IDLE_OFF
     if (last_state.idleEnds)

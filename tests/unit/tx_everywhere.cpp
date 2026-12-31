@@ -8,6 +8,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/generators/catch_generators_range.hpp>
 
+#include <cerrno>
 #include <cstdlib>
 #include <cstring>
 #include <functional>
@@ -20,6 +21,8 @@ extern "C" {
 #include "core/hostlink.h"
 #include "core/hostlink_kiss.h"
 #include "core/ook_presets.h"
+#include "core/profile.h"
+#include "core/settings_table.h"
 #include "core/sstv_image.h"
 #include "core/state.h"
 #include "core/ui.h"
@@ -144,6 +147,7 @@ static void start()
     state.settings.lockPtt = 0;
     state.settings.pin[0] = '\0';
     state.settings.converterOn = 0;
+    state.settings.txLock = 0;
     state.settings.converterTx = 0;
     state.settings.converterOffset = 1000;
     std::strcpy(state.settings.callsign, "OM1ABC");
@@ -231,6 +235,7 @@ enum class Hard {
     TX_DISABLE,
     SCHEDULE,
     CONVERTER,
+    LOCK, ///< The setting tx_lock.
 };
 
 static void pressLock()
@@ -275,6 +280,7 @@ static void apply(const Hard hard)
     state.txDisable = (hard == Hard::TX_DISABLE);
     state.scheduleAway = (hard == Hard::SCHEDULE);
     state.settings.converterOn = (hard == Hard::CONVERTER);
+    state.settings.txLock = (hard == Hard::LOCK);
 }
 
 /*
@@ -484,12 +490,12 @@ TEST_CASE("Every source, screen, setting and inhibit", "[rtx][ui][tx]")
         }
         for (const Source &source : sources) {
             state.channel.mode = source.opMode;
-            // 2 x 3 choices of the settings, 3 of standby_tx, 5 inhibits
-            for (int c = 0; c < (2 * 3 * 3 * 5); c++) {
-                const Hard hard = static_cast<Hard>(c % 5);
-                state.settings.standbyTx = (c / 5) % 3;
-                state.settings.txOwn = (c / 15) % 3;
-                state.settings.txInMenus = c / 45;
+            // 2 x 3 choices of the settings, 3 of standby_tx, 6 inhibits
+            for (int c = 0; c < (2 * 3 * 3 * 6); c++) {
+                const Hard hard = static_cast<Hard>(c % 6);
+                state.settings.standbyTx = (c / 6) % 3;
+                state.settings.txOwn = (c / 18) % 3;
+                state.settings.txInMenus = c / 54;
                 apply(hard);
                 go(where);
 
@@ -516,6 +522,37 @@ TEST_CASE("Every source, screen, setting and inhibit", "[rtx][ui][tx]")
         }
     }
     apply(Hard::NONE);
+}
+
+TEST_CASE("Receive only is lifted by the keys of the radio alone", "[ui][tx]")
+{
+    start();
+    settings_t &s = state.settings;
+    REQUIRE(settings_setText(&s, SETTING_TX_LOCK, "1") == 0);
+
+    // A file, the PC, a script, a profile
+    CHECK(settings_setText(&s, SETTING_TX_LOCK, "0") == -EPERM);
+    CHECK(settings_setNumber(&s, SETTING_TX_LOCK, 0) == -EPERM);
+    settings_t home = s;
+    home.txLock = 0;
+    profile_apply(&s, &home, true);
+    state_resetSettingsAndVfo();
+    CHECK(s.txLock == 1);
+
+    // Keys that come from the PC
+    static const uint8_t key[] = { 0, 0, 0, 0, 0 };
+    REQUIRE(hostlink_run(HOSTLINK_CMD_KEY, key, sizeof(key)) == 0);
+    _ui_settingsListChange(SETTING_TX_LOCK, true);
+    CHECK(s.txLock == 1);
+    static const uint8_t ptt[] = { 1 };
+    CHECK(hostlink_run(HOSTLINK_CMD_PTT, ptt, sizeof(ptt)) == -EPERM);
+
+    now += 10000;
+    _ui_settingsListChange(SETTING_TX_LOCK, true);
+    CHECK(s.txLock == 0);
+    _ui_settingsListChange(SETTING_TX_LOCK, false);
+    CHECK(s.txLock == 1);
+    s.txLock = 0;
 }
 
 TEST_CASE("Only the gateway sends on its channel", "[rtx][ui][tx][gateway]")

@@ -2354,8 +2354,7 @@ static int requestSend(const char *path)
     if (strlen(path) >= REC_PATH_SIZE)
         return -ENAMETOOLONG;
     const rtxStatus_t status = rtx_getCurrentStatus();
-    if ((status.txDisable != 0) || state.txDisable
-        || state.channel.rx_only)
+    if ((status.txDisable != 0) || state.txDisable || state_rxOnly())
         return -EPERM;
     if (txWanted())
         return -EBUSY;
@@ -2411,7 +2410,7 @@ int recorder_sendMorse(const char *text)
         return -ENODEV;
     if ((rec->opMode != OPMODE_FM) || !modeSends(OPMODE_FM))
         return -ENOTSUP;
-    if (state.txDisable || state.channel.rx_only)
+    if (state.txDisable || state_rxOnly())
         return -EPERM;
     if (txWanted())
         return -EBUSY;

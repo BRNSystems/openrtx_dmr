@@ -281,6 +281,10 @@ All in **Settings > Security**:
   does not transmit, unless **TX without PTT** lets it send by itself. It is a
   lock against casual use, not security: the PIN is readable in the settings
   file over USB.
+- **Receive only** stops every transmission: PTT, answers, beacons, the PC,
+  scripts, the network. Any of them may switch it on, but only the keys of the
+  radio switch it off. Pressing the PTT shows where. A reset of the settings
+  keeps it.
 - **Blackout** keeps the LEDs, or the LEDs and the screen, dark.
 
 **Settings > Accessibility > Volume lock** fixes the volume so the knob cannot

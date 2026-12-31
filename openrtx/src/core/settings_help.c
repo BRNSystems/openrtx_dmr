@@ -391,6 +391,12 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
                             "after the last key or PTT. The side key and 9 "
                             "unlock them.",
                             "Off|10 s|30 s|1 min|5 min"),
+    [SETTING_TX_LOCK] =
+        H("Settings > Security > Receive only",
+          "On: the radio transmits nothing, whatever asks for it: PTT, "
+          "answers, beacons, PC, scripts, network. Only the keys of the radio "
+          "switch it off again.",
+          OFF_ON),
     [SETTING_LOCK_PTT] = H("Settings > Security > Lock PTT",
                            "On: while the keys are locked the radio does not "
                            "transmit, beacons and answers included, if "

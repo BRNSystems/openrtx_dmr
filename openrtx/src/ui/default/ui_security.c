@@ -21,6 +21,9 @@
  */
 const uint16_t ui_securitySettings[] = {
     SETTING_PIN,
+#ifdef CONFIG_TX_LOCK
+    SETTING_TX_LOCK,
+#endif
     SETTING_BLACKOUT,
     SETTING_AUTO_LOCK,
     SETTING_LOCK_PTT,

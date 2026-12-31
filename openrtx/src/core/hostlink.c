@@ -114,6 +114,7 @@
 #define RESPONSE_MAX (HOSTLINK_FRAME_MAX + 32)
 #define CRC_BYTES 2
 #define HEADER_BYTES 2          ///< Type and sequence number.
+#define KEYS_ACTIVE_MS 10000    ///< Keys of the PC count as recent.
 #define BOOTLOADER_DELAY_MS 100 ///< The response leaves before the restart.
 #define REFUSAL_BYTES 64 ///< An answer to a ping, the longest one.
 /**
@@ -196,6 +197,7 @@ static long long lastScanPoll;
 static long long lastScreen;
 static volatile bool screenDirty;
 static volatile bool pttOn;
+static volatile long long keysUntil; ///< Keys of the PC are recent until then.
 static volatile long long pttUntil; ///< PTT released at this tick.
 static bool bootloaderRequested;    ///< Host link thread only.
 #ifdef CONFIG_CHIP_MODEM
@@ -1341,6 +1343,7 @@ static int cmdKey(const uint8_t *arg, const size_t len)
     msg.value = 0;
     msg.keys = getLe32(arg);
     msg.long_press = arg[4] & 0x01;
+    keysUntil = getTick() + KEYS_ACTIVE_MS;
     return ui_pushEvent(EVENT_KBD, msg.value) ? 0 : -EBUSY;
 }
 
@@ -1355,7 +1358,7 @@ static int cmdPtt(const uint8_t *arg, const size_t len)
 {
     if (len != 1)
         return -EINVAL;
-    if ((arg[0] != 0) && state_txHeld())
+    if ((arg[0] != 0) && (state_txHeld() || (state.settings.txLock != 0)))
         return -EPERM;
 
     pttUntil = getTick() + HOSTLINK_PTT_HOLD_MS;
@@ -2926,6 +2929,11 @@ void hostlink_spy(const struct hostlinkSpy *spy)
 bool hostlink_ptt(void)
 {
     return pttOn && ((getTick() - pttUntil) < 0);
+}
+
+bool hostlink_keysActive(void)
+{
+    return (getTick() - keysUntil) < 0;
 }
 
 bool hostlink_takeAudio(int16_t *pcm)

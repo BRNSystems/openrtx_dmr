@@ -406,6 +406,7 @@ More in [Standby and event log](standby-and-log.md).
 |---|---|---|---|
 | PIN at power-on | against casual use | Settings > Security > PIN | **On the radio**: the menu, not a real power-on |
 | Key lock, PTT lock | by hand or after a time | MONI + 9, Settings > Security | **Tests only** |
+| Receive only | nothing transmits until you switch it off by hand | Settings > Security > Receive only | **Tests only** |
 | Dark LEDs and screen | no light at night | Settings > Security > Blackout | **Tests only** |
 | Network password | for the page, the command line and UDP | USB Network > Password | **On the radio** |
 

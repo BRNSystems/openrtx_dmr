@@ -569,6 +569,8 @@ typedef struct
             _reservedLf2   : 4;
     char    samePlaces[SETTINGS_SAME_PLACES_MAX + 1]; // Counties of alerts
     char    netReadPassword[SETTINGS_NET_PASSWORD_MAX + 1]; // Empty: none
+    uint8_t txLock         : 1,          // Receive only until lifted by hand
+            _reservedTl1   : 7;
 }
 __attribute__((packed)) settings_t;
 

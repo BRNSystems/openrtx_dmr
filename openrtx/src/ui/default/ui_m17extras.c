@@ -96,7 +96,7 @@ static bool commandAllowed(const bool now)
     const bool blocked = now ? state_uiBlocksOwn() : state_uiBlocksPtt();
 
     return (state.channel.mode == OPMODE_M17) && !state.txDisable && !blocked
-        && (state.channel.rx_only == false);
+        && !state_rxOnly();
 }
 
 static void sendCommand(const uint8_t command, const struct m17Dest *refl,
