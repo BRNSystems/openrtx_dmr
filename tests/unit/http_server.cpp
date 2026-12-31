@@ -571,7 +571,11 @@ TEST_CASE("The message board", "[http_server]")
     REQUIRE(a.has("<b>&#60;b&#62;A</b> 2026-12-31 12:34<br>"
                   "Hello &#38; &#34;x&#34;"));
 
-    // Too soon for the flash
+    // Some at once, then too soon
+    for (int i = 0; i < (NET_BOARD_AT_ONCE - 1); i++)
+        REQUIRE(b.request("POST", "/radio/board",
+                          "t=" + token + "&text=2").status
+                == 303);
     REQUIRE(b.request("POST", "/radio/board", "t=" + token + "&text=2").status
             == 429);
     REQUIRE(post("text=", token) == 400);
@@ -594,8 +598,8 @@ TEST_CASE("The message board", "[http_server]")
     b.more = "";
     a = b.get("/radio/board");
     REQUIRE_FALSE(a.has("Hello"));
-    REQUIRE(a.has("note0."));
-    REQUIRE(a.body.find("note31.") < a.body.find("note30."));
+    REQUIRE(a.has("note45."));
+    REQUIRE(a.body.find("note63.") < a.body.find("note62."));
     struct fsInfo info;
     REQUIRE(fs_stat(NET_BOARD_FILE, &info) == 0);
     REQUIRE(info.size == NET_BOARD_NOTES * sizeof(struct netNote));

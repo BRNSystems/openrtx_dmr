@@ -10,6 +10,7 @@
 #include "core/http_server.h"
 #include "core/net_address.h"
 #include "core/net_air.h"
+#include "core/net_board.h"
 #include "core/net_talk.h"
 #include "core/netcard.h"
 #include "core/settings.h"
@@ -18,6 +19,7 @@
 #include "core/utils.h"
 #include "peripherals/rng.h"
 #include "protocols/data/sms_history.h"
+#include "rtx/rtx.h"
 
 #include <errno.h>
 #include <pthread.h>
@@ -336,6 +338,10 @@ static void release(const uint8_t link)
     }
     joinRooms();
     free(old);
+    // What was written meanwhile, before the network is away for long
+    if ((servers[0] == NULL) && (servers[1] == NULL)
+        && (rtx_isTransmitting() == false))
+        netBoard_flush();
 }
 
 static void start(const uint8_t link)
@@ -451,6 +457,8 @@ bool netServices_run(const uint8_t links, const uint32_t now)
 {
     const bool cable = runLink(NET_LINK_USB, (links & NET_LINK_USB) != 0, now);
     const bool air = runLink(NET_LINK_AIR, (links & NET_LINK_AIR) != 0, now);
+
+    netBoard_run(now);
 
     return cable || air;
 }

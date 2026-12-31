@@ -457,8 +457,15 @@ static bool boardRow(struct httpPage *page, const uint32_t index,
         return true;
     }
 
-    if (netBoard_read(index - 1, &note) < 0)
+    // cursor: the newest note of this page and those after it
+    if (page->cursor == 0)
+        page->cursor = netBoard_newest() + 1;
+    if ((page->cursor <= index) || (index > NET_BOARD_NOTES)
+        || (netBoard_read(page->cursor - index, &note) < 0))
         return false;
+    // A deleted one
+    if (note.text[0] == '\0')
+        return true;
 
     http_put(t, "<p><b>");
     http_putEscaped(t, note.name);
@@ -484,6 +491,9 @@ static int postNote(const char *form, const size_t len, const uint32_t now)
 
     note.minutes = sms_history_minutes(2000 + clock.year, clock.month,
                                        clock.date, clock.hour, clock.minute);
+    note.flags = NET_NOTE_OWNER;
+    http_clean(note.name, sizeof(note.name) - 1);
+    http_clean(note.text, sizeof(note.text) - 1);
     return netBoard_add(&note, now);
 }
 

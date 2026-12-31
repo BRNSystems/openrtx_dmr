@@ -2579,6 +2579,10 @@ net_talk_test = executable('net_talk_test',
                            sources : unit_test_src + ['tests/unit/net_talk.cpp'],
                            kwargs  : unit_test_opts)
 
+net_board_test = executable('net_board_test',
+                            sources : unit_test_src + ['tests/unit/net_board.cpp'],
+                            kwargs  : unit_test_opts)
+
 net_auth_test = executable('net_auth_test',
                            sources : ['openrtx/src/core/sha256.c',
                                       'openrtx/src/core/net_auth.c',
@@ -3139,6 +3143,7 @@ test('Browser Test', browser_test)
 test('Network Console Test', net_console_test)
 test('Network Terminal Test', net_term_test)
 test('Network Talk Test', net_talk_test)
+test('Network Board Test', net_board_test)
 test('HTML Text Test', html_text_test)
 test('SHA-256 Test', sha256_test)
 test('AES-256 Test', aes256_test)

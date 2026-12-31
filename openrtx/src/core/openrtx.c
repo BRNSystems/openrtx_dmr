@@ -32,6 +32,7 @@
 #endif
 #ifdef CONFIG_EVENT_LOG
 #include "core/eventlog.h"
+#include "core/net_board.h"
 #include "core/ook_presets.h"
 #include "core/pocsag_rx.h"
 #endif
@@ -176,6 +177,9 @@ void *openrtx_run(void *arg)
     #ifdef CONFIG_FLASH_FS
     gpxLog_flush();
     gpsSurvey_flush();
+    #ifdef CONFIG_NET_SERVICES
+    netBoard_flush();
+    #endif
     log_stop();
     fs_unmount();
     #endif
