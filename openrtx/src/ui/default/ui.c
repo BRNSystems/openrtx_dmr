@@ -704,6 +704,9 @@ const char* settings_fm_items[] =
     "VOX (TX)",
     "VOX hang",
 #endif
+#ifdef CONFIG_FM_ADMIT
+    "Busy ch.",
+#endif
 };
 
 const char * settings_accessibility_items[] =
@@ -715,6 +718,9 @@ const char * settings_accessibility_items[] =
     "F1 short",
     "F1 long",
     "Volume lock",
+#ifdef CONFIG_BATTERY_WARN
+    "Battery beep",
+#endif
 };
 
 const char *backup_restore_items[] =
@@ -2265,6 +2271,11 @@ static void _ui_stepTuning(const enum tuningSetting id, const int8_t dir)
         case TUNE_VOX_HANG:
             s->voxHang = _ui_stepClamp(s->voxHang, dir, 0, VOX_HANG_NUM - 1);
             break;
+#ifdef CONFIG_FM_ADMIT
+        case TUNE_FM_ADMIT:
+            s->fmAdmit = _ui_stepClamp(s->fmAdmit, dir, 0, FM_ADMIT_NUM - 1);
+            break;
+#endif
     }
 }
 
@@ -2388,6 +2399,14 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
     if ((msg.keys & KEY_0) && !msg.long_press && (state.ui_screen == MAIN_VFO))
     {
         _ui_stepShift(sync_rtx, queueFlags);
+        return;
+    }
+#endif
+#ifdef CONFIG_CHANNEL_DIR
+    if ((msg.keys & KEY_0) && !msg.long_press && (state.ui_screen == MAIN_MEM))
+    {
+        if (_ui_stepChannelDir(sync_rtx))
+            vp_beep(BEEP_KEY_GENERIC, SHORT_BEEP);
         return;
     }
 #endif
@@ -4291,6 +4310,50 @@ static void _ui_totAlertUpdate(void)
 }
 #endif
 
+#ifdef CONFIG_FM_ADMIT
+#define BUSY_HZ    330 ///< Pitch of the tone of a refused PTT.
+#define BUSY_TICKS 14  ///< Its length, in vp_tick() calls (350 ms).
+
+/*
+ * Tell a PTT refused on a busy FM channel, once per press.
+ */
+static void _ui_fmRefusedUpdate(void)
+{
+    static bool told;
+    const rtxStatus_t status = rtx_getCurrentStatus();
+    const bool refused = (status.opMode == OPMODE_FM)
+                      && (status.fmTxRefused != 0);
+
+    if (refused && !told)
+        vp_tone(BUSY_HZ, BUSY_TICKS);
+    told = refused;
+}
+#endif
+
+#ifdef CONFIG_BATTERY_WARN
+#define BATTERY_REST_MS 20000 ///< The reading settles after a transmission.
+
+/*
+ * Two low beeps when the battery runs low (setting battery_warn).
+ */
+static void _ui_batteryWarnUpdate(void)
+{
+    static const uint16_t beeps[] = { 440, 8, 330, 12, 0, 0 };
+    static uint8_t warned;
+    static long long restStart;
+    const long long now = getTick();
+
+    if (rtx_isTransmitting())
+        restStart = now;
+    if ((state.settings.batteryWarn == 0)
+        || ((now - restStart) < BATTERY_REST_MS))
+        return;
+
+    if (battery_warning(state.charge, &warned))
+        vp_beepSeries(beeps);
+}
+#endif
+
 #ifdef CONFIG_DMR
 /*
  * Play the tone the DMR mode asks for (setting dmr_tones).
@@ -4326,6 +4389,12 @@ void ui_updateFSM(bool *sync_rtx)
 #endif
 #ifdef CONFIG_DMR
     _ui_dmrToneUpdate();
+#endif
+#ifdef CONFIG_FM_ADMIT
+    _ui_fmRefusedUpdate();
+#endif
+#ifdef CONFIG_BATTERY_WARN
+    _ui_batteryWarnUpdate();
 #endif
 #ifdef CONFIG_SMS_HISTORY
 #ifdef CONFIG_PIN_LOCK
@@ -7432,6 +7501,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             _ui_editTuning(TUNE_VOX_HANG, msg, sync_rtx);
                             break;
 #endif
+#ifdef CONFIG_FM_ADMIT
+                        case FM_BUSY:
+                            _ui_editTuning(TUNE_FM_ADMIT, msg, sync_rtx);
+                            break;
+#endif
 #ifdef CONFIG_RSSI_CAL
                         case FM_SQL_AUTO:
                             ui_state.edit_mode = false;
@@ -7510,6 +7584,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         case A_VOLUME_LOCK:
                             _ui_toggleVolumeLock();
                             break;
+#ifdef CONFIG_BATTERY_WARN
+                        case A_BATTERY_WARN:
+                            state.settings.batteryWarn ^= 1;
+                            break;
+#endif
                         default:
                             state.ui_screen = SETTINGS_ACCESSIBILITY;
                     }
@@ -7548,6 +7627,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         case A_VOLUME_LOCK:
                             _ui_toggleVolumeLock();
                             break;
+#ifdef CONFIG_BATTERY_WARN
+                        case A_BATTERY_WARN:
+                            state.settings.batteryWarn ^= 1;
+                            break;
+#endif
                         default:
                             state.ui_screen = SETTINGS_ACCESSIBILITY;
                     }

@@ -61,7 +61,12 @@ static const char keyMap[] = "Main screens\n"
                              "6: TX power\n"
                              "7/8: brightness or squelch\n"
                              "9: key lock\n"
+#ifdef CONFIG_CHANNEL_DIR
+                             "0: repeater shift (VFO),\n"
+                             "   direct, reverse (channel)\n"
+#else
                              "0: repeater shift\n"
+#endif
                              "*: A/B side, #: dual watch\n"
                              "Up/Down: squelch\n"
                              "\n"

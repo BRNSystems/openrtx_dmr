@@ -183,6 +183,7 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_diag.c',
                   'openrtx/src/ui/default/ui_nettools.c',
                   'openrtx/src/ui/default/ui_dmr_call.c',
+                  'openrtx/src/ui/default/ui_channel_dir.c',
                   'openrtx/src/ui/default/ui_games.c',
                   'openrtx/src/ui/default/ui_games_draw.c',
                   'openrtx/src/ui/default/ui_scope_settings.c',
@@ -500,6 +501,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/netbridge.c',
              'openrtx/src/core/dmr_net.c',
              'openrtx/src/core/dmr_call.c',
+             'openrtx/src/core/channel_dir.c',
              'openrtx/src/protocols/data/dmr_icmp.c',
              'openrtx/src/core/zone_share.c',
              'openrtx/src/protocols/data/filexfer.c',
@@ -674,6 +676,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/netbridge.c',
                'openrtx/src/core/dmr_net.c',
                'openrtx/src/core/dmr_call.c',
+               'openrtx/src/core/channel_dir.c',
                'openrtx/src/protocols/data/dmr_icmp.c',
                'openrtx/src/protocols/data/dmr_arq.c',
                'openrtx/src/protocols/data/dmr_sms.c',
@@ -2111,6 +2114,10 @@ games_test = executable('games_test',
                         sources : unit_test_src + ['tests/unit/games.cpp'],
                         kwargs  : unit_test_opts)
 
+channel_dir_test = executable('channel_dir_test',
+                              sources : unit_test_src + ['tests/unit/channel_dir.cpp'],
+                              kwargs  : unit_test_opts)
+
 dmr_call_test = executable('dmr_call_test',
                            sources : unit_test_src + ['tests/unit/dmr_call.cpp'],
                            kwargs  : unit_test_opts)
@@ -2253,11 +2260,13 @@ fm_tail_test = executable('fm_tail_test',
                                     'openrtx/src/core/mic_vox.c',
                                     'tests/unit/fm_tail.cpp'],
                          c_args : linux_c_args + ['-DCONFIG_TONE_TAIL',
+                                                  '-DCONFIG_FM_ADMIT',
                                                   '-DCONFIG_ROGER_BEEP',
                                                   '-DCONFIG_SELCALL',
                                                   '-DCONFIG_FM_TX_MCU',
                                                   '-DCONFIG_USB_SOUND'],
                          cpp_args : linux_cpp_args + ['-DCONFIG_TONE_TAIL',
+                                                      '-DCONFIG_FM_ADMIT',
                                                       '-DCONFIG_ROGER_BEEP',
                                                       '-DCONFIG_SELCALL',
                                                   '-DCONFIG_FM_TX_MCU',
@@ -2428,6 +2437,7 @@ test('DMR SMS Test',         dmr_sms_test)
 test('DMR confirmed data',   dmr_confirmed_test)
 test('DMR mode data',        dmr_opmode_test)
 test('DMR call targets',     dmr_call_test)
+test('Channel direction',    channel_dir_test)
 test('YSF Frame Test',       ysf_frame_test)
 test('YSF Modem Test',       ysf_modem_test)
 test('DMR LRRP Test',        dmr_lrrp_test)

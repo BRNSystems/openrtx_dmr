@@ -207,6 +207,20 @@ private:
      */
     void checkTxEnd(rtxStatus_t *const status);
 
+#ifdef CONFIG_FM_ADMIT
+    /**
+     * @return true if the setting keeps PTT off the channel now.
+     */
+    bool channelBusy(const rtxStatus_t *const status) const;
+
+    /**
+     * Refuse a PTT pressed on a busy channel, until it is released.
+     *
+     * @param status: pointer to the RTX status, tells the UI.
+     */
+    void checkAdmit(rtxStatus_t *const status);
+#endif
+
 #ifdef CONFIG_TONE_SEARCH
     /**
      * Apply a tone search request and step the search, in RX.
@@ -356,6 +370,9 @@ private:
     bool   voxTx;       ///< The VOX keys the transmitter.
     bool   voxHold;     ///< The VOX waits for quiet before keying.
     bool   micTx;       ///< Speech keyed the over under way.
+#endif
+#ifdef CONFIG_FM_ADMIT
+    bool   txRefused;   ///< This press of the PTT was refused.
 #endif
 };
 

@@ -434,6 +434,9 @@ enum settingsAccessibilityItems
     A_KEY_F1,
     A_KEY_F1_LONG,
     A_VOLUME_LOCK,
+#ifdef CONFIG_BATTERY_WARN
+    A_BATTERY_WARN,
+#endif
 };
 
 enum settingsRadioItems
@@ -657,6 +660,9 @@ enum settingsFMItems
     FM_VOX_LEVEL,
     FM_VOX_HANG,
 #endif
+#ifdef CONFIG_FM_ADMIT
+    FM_BUSY,
+#endif
 };
 
 /**
@@ -689,6 +695,7 @@ enum tuningSetting
     TUNE_USB_48K,
     TUNE_VOX_LEVEL,
     TUNE_VOX_HANG,
+    TUNE_FM_ADMIT,
     TUNE_ROGER_BEEP,
     TUNE_TONE_SEARCH_KIND,
 };
@@ -1066,6 +1073,21 @@ bool _ui_heardKey(const kbd_msg_t msg);
 void _ui_drawPing(void);
 void _ui_drawHeard(void);
 #endif
+
+/**
+ * The next way to use the repeater channel shown: talkaround, reverse, as
+ * stored (docs/specs/fm-everyday.md).
+ *
+ * @param sync_rtx: set when it changed.
+ * @return false on a simplex channel.
+ */
+bool _ui_stepChannelDir(bool *sync_rtx);
+
+/**
+ * @param ch: the channel shown.
+ * @return what the top bar shows for it, "" when used as stored.
+ */
+const char *_ui_channelDirMark(const channel_t *ch);
 
 #ifdef CONFIG_DMR
 /**

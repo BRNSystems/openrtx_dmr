@@ -107,6 +107,10 @@ typedef struct
              _reservedMd : 4;
     char     fmRxId[12];      /**< ID of the caller, "" for none */
 #endif
+#ifdef CONFIG_FM_ADMIT
+    uint8_t  fmTxRefused : 1, /**< FM: PTT held on a busy channel */
+             _reservedFa : 7;
+#endif
 #ifdef CONFIG_FM_MIC_GAIN
     int8_t   fmMicGain;     /**< FM microphone gain, dB        */
 #endif

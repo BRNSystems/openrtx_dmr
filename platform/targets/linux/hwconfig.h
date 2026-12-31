@@ -112,6 +112,9 @@ enum Mod17Flags {
 /* FM TX through the MCU (rec_fmTx), to /tmp/tx.raw: core/audio_loop.h */
 #define CONFIG_FM_TX_MCU
 #define CONFIG_MIC_VOX /* Speech keys FM, core/mic_vox.h */
+#define CONFIG_FM_ADMIT       /* PTT refused on a busy FM channel */
+#define CONFIG_BATTERY_WARN   /* Beeps when the battery runs low */
+#define CONFIG_CHANNEL_DIR    /* Talkaround, reverse: core/channel_dir.h */
 
 /* MONI + a key saves the screen to /screens, core/screenshot.h */
 #define CONFIG_SCREENSHOT
