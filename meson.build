@@ -87,6 +87,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/data/net_pack.c',
                'openrtx/src/core/pack.c',
                'openrtx/src/core/bandplan.c',
+               'openrtx/src/core/converter.c',
                'openrtx/src/core/datetime.c',
                'openrtx/src/core/openrtx.c',
                'openrtx/src/core/audio_codec.c',
@@ -1767,6 +1768,10 @@ thread_watch_test = executable('thread_watch_test',
                                           'openrtx/src/core/trace.c'],
                                kwargs : own_test_opts)
 
+converter_test = executable('converter_test',
+                            sources : unit_test_src + ['tests/unit/converter.cpp'],
+                            kwargs  : unit_test_opts)
+
 noise_squelch_test = executable('noise_squelch_test',
                                 sources : unit_test_src + ['tests/unit/noise_squelch.cpp'],
                                 kwargs  : unit_test_opts)
@@ -2807,6 +2812,7 @@ test('Settings Table Test', settings_table_test)
 test('Theme Test', theme_test)
 test('Audio Rate Test', audio_rate_test)
 test('USB Sound Test', usb_sound_test)
+test('Converter Test', converter_test)
 test('Noise Squelch Test', noise_squelch_test)
 test('Help Test', help_test)
 test('M17 Baseband Replay Test', m17_replay_test, timeout : 120) # ~40 s in CI with coverage

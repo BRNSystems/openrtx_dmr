@@ -384,6 +384,9 @@ enum settingId {
     SETTING_APRS_MOVE,
     SETTING_APRS_ACK,
     SETTING_APRS_PATH,
+    SETTING_CONVERTER_ON,
+    SETTING_CONVERTER_OFFSET,
+    SETTING_CONVERTER_TX,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

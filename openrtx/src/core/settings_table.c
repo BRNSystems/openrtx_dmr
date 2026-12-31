@@ -21,6 +21,7 @@
 #include "core/rssi.h"
 #include "core/roger_beep.h"
 #include "core/dtmf_keys.h"
+#include "core/converter.h"
 #include "core/freq_trim.h"
 #include "core/fm_rxid.h"
 #include "core/mdc_tx.h"
@@ -472,6 +473,9 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_APRS_MOVE] = NUM("aprs_move", 0, APRS_MOVE_NUM - 1),
     [SETTING_APRS_ACK] = NUM("aprs_ack", 0, 1),
     [SETTING_APRS_PATH] = NUM("aprs_path", 0, APRS_PATH_NUM - 1),
+    [SETTING_CONVERTER_ON] = FLAG("converter_on"),
+    [SETTING_CONVERTER_OFFSET] = NUM("converter_offset", -CONVERTER_OFFSET_MAX, CONVERTER_OFFSET_MAX),
+    [SETTING_CONVERTER_TX] = FLAG("converter_tx"),
 };
 // clang-format on
 
@@ -983,6 +987,12 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->radarCourseUp;
         case SETTING_GPS_FIXED:
             return s->gpsFixed;
+        case SETTING_CONVERTER_ON:
+            return s->converterOn;
+        case SETTING_CONVERTER_OFFSET:
+            return s->converterOffset;
+        case SETTING_CONVERTER_TX:
+            return s->converterTx;
         case SETTING_GPS_FIXED_LAT:
             return s->gpsFixedLat;
         case SETTING_GPS_FIXED_LON:
@@ -1668,6 +1678,15 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_GPS_FIXED:
             s->gpsFixed = v;
+            break;
+        case SETTING_CONVERTER_ON:
+            s->converterOn = v;
+            break;
+        case SETTING_CONVERTER_OFFSET:
+            s->converterOffset = v;
+            break;
+        case SETTING_CONVERTER_TX:
+            s->converterTx = v;
             break;
         case SETTING_GPS_FIXED_LAT:
             s->gpsFixedLat = v;

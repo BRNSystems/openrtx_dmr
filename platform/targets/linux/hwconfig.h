@@ -135,6 +135,7 @@ enum Mod17Flags {
 #define CONFIG_TOTP /* One-time codes: docs/specs/one-time-codes.md */
 #define CONFIG_MORSE_TRAINER /* docs/specs/morse-trainer.md */
 #define CONFIG_MISSED_CALLS /* docs/specs/missed-calls.md */
+#define CONFIG_CONVERTER /* Shown offset: docs/specs/converter.md */
 #define CONFIG_SATELLITES /* Passes, Doppler: docs/specs/satellites.md */
 
 /* Scripts on the radio, core/script_run.h, docs/specs/automation.md */

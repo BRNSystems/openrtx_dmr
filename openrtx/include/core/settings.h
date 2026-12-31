@@ -426,6 +426,10 @@ typedef struct
             aprsAck        : 1,          // APRS: acknowledge messages
             keyF1LongHigh  : 1,          // Fifth bit of keyF1Long
             _reservedAp2   : 1;
+    int32_t converterOffset;             // 100 Hz, core/converter.h
+    uint8_t converterOn    : 1,          // Frequencies shown with the offset
+            converterTx    : 1,          // Transmit nevertheless
+            _reservedCv1   : 6;
 }
 __attribute__((packed)) settings_t;
 

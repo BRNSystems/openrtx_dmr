@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 271 settings in use.
+There are 274 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -415,6 +415,8 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Lowest track | `sat_min_elevation` | gps | 0 = 0<br>1 = 5<br>2 = 10<br>3 = 15<br>4 = 20<br>5 = 25<br>6 = 30<br>7 = 35<br>8 = 40<br>9 = 45 | 2 = 10 | A station in space that rises less high than this is not listed. |
 | Top of map | `radar_course_up` | gps | 0 = N<br>1 = Direction | 0 = N | What is at the top of the map of APRS stations: N, or the direction the radio goes in. |
 | Own position | `gps_fixed` | gps | 0 = Off<br>1 = On | 0 = Off | Without GPS, use the position stored in the radio, for what the screen shows. It is never sent. |
+| Display offset | `converter_on` | radio | 0 = Off<br>1 = On | 0 = Off | The radio shows and speaks every frequency with an offset, for a device before the radio that moves the band. The offset is set in More tools. |
+| Transmit with offset | `converter_tx` | radio | 0 = Off<br>1 = On | 0 = Off | Transmit also while the display offset is on. Off protects the device before the radio from its power. |
 | No answer | `rec_missed` | recorder | 0 = Off<br>1 = List<br>2 = Record | 1 = List | Calls to the own ID or callsign that get no answer: a list of them, and their number on the screen. With Record each call to this radio is also recorded. It needs the event log. |
 | CW speed | `cw_train_speed` | cw | 0 = 8<br>1 = 12<br>2 = 16<br>3 = 24 | 1 = 12 | Speed of the CW letters of More tools, in words per minute (WPM). |
 | CW letters | `cw_train_lesson` | cw | 1 to 35 | 1 | How many letters the CW of More tools has: 1 is the first two, each step adds one. |
@@ -467,6 +469,7 @@ says, in the file, or with `rtxctl.py config set`.
 | USB Network > Web pages > All files | `net_page_files` | storage | 0 = Off<br>1 = On | 0 = Off | Show all files but the settings and keys on the web page. Needs the password. |
 | - | `gps_fixed_lat` | gps | -90000000 to 90000000 | 0 | The stored position, N. Set it in More tools. |
 | - | `gps_fixed_lon` | gps | -180000000 to 180000000 | 0 | The stored position. Set it in More tools. |
+| - | `converter_offset` | radio | -1000000000 to 1000000000 | 0 | Added to the frequency of the radio when it is shown, in steps of 100 Hz. Set it in More tools. |
 
 ## Unused
 

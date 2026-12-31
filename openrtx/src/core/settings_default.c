@@ -298,4 +298,7 @@ const settings_t default_settings =
     .aprsAck = 0,
     .aprsPath = APRS_PATH_NONE,         // Direct
     .dmrPreamble = 0,                   // DMR data starts with its header
+    .converterOffset = 0,               // Frequencies as tuned
+    .converterOn = 0,
+    .converterTx = 0,                   // No TX into a converter
 };

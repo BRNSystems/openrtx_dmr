@@ -1324,6 +1324,22 @@ static const struct settingHelp help[SETTING_COUNT] = {
     [SETTING_GPS_FIXED_LON] = H(NULL,
                                 "The stored position. Set it in More tools.",
                                 NULL),
+    [SETTING_CONVERTER_ON] = H(MT "Display offset",
+                               "The radio shows and speaks every "
+                               "frequency with an offset, for a device "
+                               "before the radio that moves the band. The "
+                               "offset is set in More tools.",
+                               OFF_ON),
+    [SETTING_CONVERTER_OFFSET] = H(NULL,
+                                   "Added to the frequency of the radio when "
+                                   "it is shown, in steps of 100 Hz. Set it "
+                                   "in More tools.",
+                                   NULL),
+    [SETTING_CONVERTER_TX] = H(MT "Transmit with offset",
+                               "Transmit also while the display offset is "
+                               "on. Off protects the device before the radio "
+                               "from its power.",
+                               OFF_ON),
     [SETTING_REC_MISSED] = H(MT "No answer",
                              "Calls to the own ID or callsign that get no "
                              "answer: a list of them, and their number on the "
