@@ -6,6 +6,7 @@
 
 #include "hwconfig.h"
 #include "core/net_services.h"
+#include "core/http_server.h"
 #include "core/netcard.h"
 #include "core/settings.h"
 #include "core/state.h"
@@ -40,6 +41,7 @@ enum netPort {
     PORT_DAYTIME = 13,
     PORT_QUOTE = 17,
     PORT_CHARGEN = 19,
+    PORT_HTTP = 80,
     PORT_SNTP = 123,
 };
 
@@ -59,6 +61,7 @@ struct netService {
  */
 struct netServer {
     struct tcpServer tcp;
+    struct httpServer http;
     uint32_t line[TCP_CONNS]; ///< Lines of chargen sent.
 };
 
@@ -152,6 +155,7 @@ static const struct netService services[] = {
     { .port = PORT_DAYTIME, .level = NET_SERVICES_TEST, .tcp = TCP_APP,
       .udp = daytimeUdp },
     { .port = PORT_CHARGEN, .level = NET_SERVICES_TEST, .tcp = TCP_APP },
+    { .port = PORT_HTTP, .level = NET_SERVICES_WEB, .tcp = TCP_APP },
     { .port = PORT_SNTP, .level = NET_SERVICES_TEST, .udp = sntpUdp },
 };
 
@@ -237,6 +241,7 @@ static void allocate(const bool wanted, const uint32_t now)
         if (fresh == NULL)
             return;
         tcp_init(&fresh->tcp, NETCARD_RADIO_IP, netServices_random, tcpService);
+        httpServer_init(&fresh->http, netServices_random);
     }
 
     triedAt = 0;
@@ -271,7 +276,7 @@ static size_t chargen(uint32_t *line, uint8_t *out)
  */
 static bool runSmall(struct tcpConn *c, uint32_t *line)
 {
-    if (c->fresh && (c->state == TCP_ESTABLISHED)) {
+    if (c->fresh && (c->state != TCP_SYN_RECEIVED)) {
         c->fresh = false;
         *line = 0;
         tcp_startSending(c);
@@ -303,9 +308,14 @@ bool netServices_run(const bool link, const uint32_t now)
         struct tcpConn *c = &ns->tcp.conns[i];
 
         pthread_mutex_lock(&mutex);
-        if ((c->state != TCP_FREE) && (c->service == TCP_APP))
+        const bool isOpen = (c->state != TCP_FREE) && (c->service == TCP_APP);
+        const bool isHttp = (c->port == PORT_HTTP);
+        if (isOpen && (isHttp == false))
             more |= runSmall(c, &ns->line[i]);
         pthread_mutex_unlock(&mutex);
+
+        if (isOpen && isHttp)
+            more |= httpServer_run(&ns->http, i, c, &mutex, now);
     }
 
     return more;

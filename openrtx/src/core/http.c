@@ -31,7 +31,14 @@ static const char hexDigits[] = "0123456789abcdef";
 
 static void putBytes(struct httpText *t, const char *text, const size_t len)
 {
-    if (t->full || (len > (t->size - t->len))) {
+    if (t->full)
+        return;
+    if (len <= t->skip) {
+        t->skip -= len;
+        return;
+    }
+    t->skip = 0;
+    if (len > (t->size - t->len)) {
         t->full = true;
         return;
     }
@@ -54,8 +61,16 @@ void http_printf(struct httpText *t, const char *format, ...)
     const int len = vsniprintf(t->buf + t->len, room, format, args);
     va_end(args);
 
+    if (t->full)
+        return;
+    if ((len >= 0) && ((size_t)len <= t->skip)) {
+        t->skip -= len;
+        return;
+    }
+    t->skip = 0;
+
     // The NUL needs its place too
-    if (t->full || (len < 0) || ((size_t)len >= room))
+    if ((len < 0) || ((size_t)len >= room))
         t->full = true;
     else
         t->len += len;

@@ -24,7 +24,7 @@ template <typename F>
 static std::string written(F put, const size_t size = 400)
 {
     std::string buf(size, '\0');
-    struct httpText t = { &buf[0], size, 0, false };
+    struct httpText t = { &buf[0], size, 0, false, 0 };
     put(&t);
     REQUIRE(t.len <= size);
     if (t.full)
@@ -277,5 +277,30 @@ TEST_CASE("Digest authentication", "[http]")
         other.replace(other.find("OpenRTX"), 7, "openrtx");
         REQUIRE(b.check(other) == HTTP_AUTH_NONE);
         REQUIRE(b.check(good + ", opaque=\"a\\\"b\"") == HTTP_AUTH_OK);
+    }
+}
+
+TEST_CASE("A text too long for a buffer goes on in the next one", "[http]")
+{
+    const auto put = [](struct httpText *t) {
+        http_put(t, "<b>");
+        http_putEscaped(t, "a<b>&\"long text\"");
+        http_printf(t, "%d", 12345);
+        http_put(t, "</b>");
+    };
+    const std::string whole = written(put);
+
+    for (size_t size = 6; size < whole.size() + 2; size++) {
+        std::string all;
+        for (int i = 0; i < 40; i++) {
+            char buf[80];
+            struct httpText t = { buf, size, 0, false, all.size() };
+            put(&t);
+            all.append(buf, t.len);
+            if (t.full == false)
+                break;
+            REQUIRE(t.len > 0);
+        }
+        REQUIRE(all == whole);
     }
 }

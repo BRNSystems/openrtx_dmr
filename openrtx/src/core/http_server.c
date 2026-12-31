@@ -1,0 +1,857 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include "core/http_server.h"
+#include "core/fs.h"
+#include "core/net_guard.h"
+#include "core/sha256.h"
+#include "core/state.h"
+#include "core/utils.h"
+
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+
+#define REQUEST_MS 10000 ///< For the whole request.
+#define OWN_PATH "/radio/"
+#define LOGIN_PATH "/radio/login"
+#define INDEX_FILE "index.html"
+#define SCRIPT_TYPE ".rtx"
+#define DECIMAL 10
+
+enum httpState {
+    HTTP_IDLE = 0, ///< Nothing to do for this connection.
+    HTTP_REQUEST,  ///< Waiting for the request line.
+    HTTP_HEADERS,
+    HTTP_FORM,
+    HTTP_DECIDE, ///< The request is complete.
+    HTTP_SEND,
+};
+
+enum httpMethod {
+    HTTP_GET = 0,
+    HTTP_HEAD,
+    HTTP_POST,
+};
+
+enum httpContent {
+    CONTENT_NOTE = 0, ///< The status in words.
+    CONTENT_PAGE,     ///< Rows of a route.
+    CONTENT_FILE,
+    CONTENT_REDIRECT, ///< To the page after a form, or to a directory.
+};
+
+static const char *const methodNames[] = { "GET", "HEAD", "POST" };
+
+/**
+ * What a status is in words.
+ */
+struct httpReason {
+    uint16_t status;
+    const char *reason;
+    const char *text; ///< For who reads it.
+};
+
+static const struct httpReason reasons[] = {
+    { 200, "OK", "" },
+    { 303, "See Other", "" },
+    { 400, "Bad Request", "The radio does not understand this." },
+    { 401, "Unauthorized", "The network password is needed." },
+    { 403, "Forbidden", "This is not allowed over the network." },
+    { 404, "Not Found", "There is no such page." },
+    { 405, "Method Not Allowed", "This page takes no form." },
+    { 413, "Content Too Large", "The form is too long." },
+    { 414, "URI Too Long", "The address is too long." },
+    { 421, "Misdirected Request", "Use the address of the radio." },
+    { 429, "Too Many Requests", "Too soon, wait a little." },
+    { 431, "Request Header Fields Too Large", "The address is too long." },
+    { 500, "Internal Server Error", "It did not work." },
+    { 501, "Not Implemented", "The radio cannot do this." },
+    { 503, "Service Unavailable", "The radio is busy, try again." },
+};
+
+static const struct httpReason *findReason(const uint16_t status)
+{
+    size_t i = 0;
+
+    while ((i < (ARRAY_SIZE(reasons) - 1)) && (reasons[i].status != status))
+        i++;
+
+    return &reasons[i];
+}
+
+void httpServer_init(struct httpServer *h, uint32_t (*random)(void))
+{
+    memset(h, 0x00, sizeof(*h));
+    httpAuth_init(&h->auth, random);
+    const unsigned long high = random();
+    const unsigned long low = random();
+    sniprintf(h->token, sizeof(h->token), "%08lx%08lx", high, low);
+}
+
+static bool hasPassword(void)
+{
+    return state.settings.netPassword[0] != '\0';
+}
+
+/*
+ * Reading the request
+ */
+
+/*
+ * Whether a text is the radio's address, with the port or without, up to an
+ * end character.
+ */
+static bool isOwnHost(const char *text, const char *ends)
+{
+    static const char address[] = "12.255.255.1";
+    static const char port[] = ":80";
+
+    if (strncmp(text, address, sizeof(address) - 1) != 0)
+        return false;
+    text += sizeof(address) - 1;
+    if (strncmp(text, port, sizeof(port) - 1) == 0)
+        text += sizeof(port) - 1;
+
+    return (*text == '\0') || (strchr(ends, *text) != NULL);
+}
+
+static bool isOwnOrigin(const char *text)
+{
+    static const char scheme[] = "http://";
+
+    return (strncasecmp(text, scheme, sizeof(scheme) - 1) == 0)
+        && isOwnHost(text + sizeof(scheme) - 1, "/");
+}
+
+static void refuse(struct httpConn *hc, const uint16_t status)
+{
+    hc->status = status;
+    hc->state = HTTP_DECIDE;
+}
+
+static void readRequestLine(struct httpConn *hc, char *line)
+{
+    // Empty lines before it are no harm, RFC 9112, 2.2
+    if (line[0] == '\0')
+        return;
+
+    char *target = strchr(line, ' ');
+    char *version = (target != NULL) ? strchr(target + 1, ' ') : NULL;
+    if (version == NULL) {
+        refuse(hc, 400);
+        return;
+    }
+    *target++ = '\0';
+    *version++ = '\0';
+
+    const size_t len = strlen(target);
+    if (len > HTTP_TARGET_MAX) {
+        refuse(hc, 414);
+        return;
+    }
+    if ((target[0] != '/') || (strncmp(version, "HTTP/1.", 7) != 0)) {
+        refuse(hc, 400);
+        return;
+    }
+
+    hc->method = 0;
+    while ((hc->method < ARRAY_SIZE(methodNames))
+           && (strcmp(line, methodNames[hc->method]) != 0))
+        hc->method++;
+    if (hc->method == ARRAY_SIZE(methodNames)) {
+        hc->method = HTTP_GET;
+        refuse(hc, 501);
+        return;
+    }
+
+    memcpy(hc->target, target, len + 1);
+    hc->state = HTTP_HEADERS;
+}
+
+static void readLength(struct httpConn *hc, const char *value)
+{
+    char *end;
+    const unsigned long len = strtoul(value, &end, DECIMAL);
+
+    if ((value[0] < '0') || (value[0] > '9') || (*end != '\0'))
+        refuse(hc, 400);
+    else if (len > HTTP_FORM_MAX)
+        refuse(hc, 413);
+    else
+        hc->bodyLen = len;
+}
+
+static void readHeader(struct httpServer *h, struct httpConn *hc, char *line,
+                       const uint32_t now)
+{
+    char *value;
+
+    if (line[0] == '\0') {
+        hc->state = (hc->bodyLen > 0) ? HTTP_FORM : HTTP_DECIDE;
+        return;
+    }
+
+    if ((value = http_header(line, "Host")) != NULL) {
+        hc->hostOk = isOwnHost(value, "");
+    } else if (((value = http_header(line, "Origin")) != NULL)
+               || ((value = http_header(line, "Referer")) != NULL)) {
+        hc->originBad |= (isOwnOrigin(value) == false);
+    } else if ((value = http_header(line, "Content-Length")) != NULL) {
+        readLength(hc, value);
+    } else if (http_header(line, "Transfer-Encoding") != NULL) {
+        refuse(hc, 501);
+    } else if (((value = http_header(line, "Authorization")) != NULL)
+               && hasPassword()) {
+        hc->auth = httpAuth_check(&h->auth, state.settings.netPassword,
+                                  methodNames[hc->method], hc->target, value,
+                                  now);
+    }
+}
+
+/*
+ * A line longer than the buffer: it is no line we need, but for two.
+ */
+static void skipLine(struct httpConn *hc, struct tcpConn *c)
+{
+    static const char important[] = "Authorization";
+
+    if (hc->state == HTTP_REQUEST)
+        refuse(hc, 414);
+    else if ((hc->skipping == 0)
+             && (strncasecmp((char *)c->buf, important, sizeof(important) - 1)
+                 == 0))
+        refuse(hc, 431);
+
+    hc->skipping = 1;
+    tcp_consume(c, tcp_received(c));
+}
+
+/*
+ * Take what came of a request, line by line. Under the lock.
+ */
+static void readRequest(struct httpServer *h, struct httpConn *hc,
+                        struct tcpConn *c, const uint32_t now)
+{
+    while ((hc->state == HTTP_REQUEST) || (hc->state == HTTP_HEADERS)) {
+        const size_t len = tcp_received(c);
+        uint8_t *end = (uint8_t *)memchr(c->buf, '\n', len);
+
+        if (end == NULL) {
+            if (len < TCP_BLOCK)
+                return;
+            skipLine(hc, c);
+            continue;
+        }
+
+        const size_t lineLen = end - c->buf;
+        *end = '\0';
+        if ((lineLen > 0) && (c->buf[lineLen - 1] == '\r'))
+            c->buf[lineLen - 1] = '\0';
+
+        if (hc->skipping)
+            hc->skipping = 0;
+        else if (memchr(c->buf, '\0', lineLen + 1)
+                 != (c->buf + strlen((char *)c->buf)))
+            refuse(hc, 400);
+        else if (hc->state == HTTP_REQUEST)
+            readRequestLine(hc, (char *)c->buf);
+        else
+            readHeader(h, hc, (char *)c->buf, now);
+        tcp_consume(c, lineLen + 1);
+    }
+
+    if ((hc->state == HTTP_FORM) && (tcp_received(c) >= hc->bodyLen))
+        hc->state = HTTP_DECIDE;
+}
+
+/*
+ * Deciding
+ */
+
+/*
+ * Whether who asks gets what needs the password.
+ */
+static bool isFull(const struct httpConn *hc)
+{
+    return (hasPassword() == false) || (hc->auth == HTTP_AUTH_OK);
+}
+
+/*
+ * Whether forms of this request are taken: 0 or the status that says no.
+ */
+static uint16_t checkForm(const struct httpServer *h, const struct httpConn *hc,
+                          const char *form)
+{
+    char token[HTTP_TOKEN_SIZE];
+
+    if ((hasPassword() == false) || (state.settings.netChange == 0)
+        || hc->originBad)
+        return 403;
+    if (hc->auth != HTTP_AUTH_OK)
+        return 401;
+    if ((http_formValue(form, hc->bodyLen, "t", token, sizeof(token))
+         != (HTTP_TOKEN_SIZE - 1))
+        || (sha256_same(token, h->token, HTTP_TOKEN_SIZE - 1) == false))
+        return 403;
+
+    return 0;
+}
+
+static uint16_t errorStatus(const int error)
+{
+    switch (error) {
+        case 0:
+            return 200;
+        case -EINVAL:
+        case -ERANGE:
+        case -ENOENT:
+            return 400;
+        case -EACCES:
+        case -EPERM:
+            return 403;
+        case -EAGAIN:
+            return 429;
+        case -EBUSY:
+            return 503;
+        case -ENOTSUP:
+            return 501;
+        default:
+            return 500;
+    }
+}
+
+/*
+ * The path on the volume of a request for a file or a directory.
+ */
+static bool volumePath(const struct httpConn *hc, char *path)
+{
+    const char *root = HTTP_ROOT "/";
+    const char *rest = hc->target + 1;
+    char joined[FS_PATH_MAX + 1];
+
+    if (hc->route != NULL) {
+        root = hc->route->root;
+        rest = hc->target + sizeof(OWN_PATH) - 1 + strlen(hc->route->path);
+    }
+
+    const char *slash = ((hc->route != NULL)
+                         && ((root[0] == '\0') || (rest[0] != '\0'))) ?
+                            "/" :
+                            "";
+    const int len = sniprintf(joined, sizeof(joined), "%s%s%s", root, slash,
+                              rest);
+    if ((len < 0) || (len >= (int)sizeof(joined))
+        || (netGuard_pathOk(joined) == false))
+        return false;
+
+    memcpy(path, joined, len + 1);
+    return true;
+}
+
+/*
+ * A file, a list of a directory or, without its "/" at the end, the way to
+ * it.
+ */
+static uint16_t decideFile(struct httpConn *hc)
+{
+    char path[FS_PATH_MAX + 1];
+    struct fsInfo info;
+
+    if (volumePath(hc, path) == false)
+        return 404;
+
+    const size_t len = strlen(path);
+    const bool isList = (hc->target[strlen(hc->target) - 1] == '/');
+    if ((len > 1) && (path[len - 1] == '/'))
+        path[len - 1] = '\0';
+
+    if (fs_stat(path, &info) < 0)
+        return 404;
+    if (info.type == FS_TYPE_DIR) {
+        if ((hc->route == NULL) || (hc->route->row == NULL))
+            return 404;
+        hc->content = isList ? CONTENT_PAGE : CONTENT_REDIRECT;
+        return isList ? 200 : 303;
+    }
+    if (isList)
+        return 404;
+
+    hc->content = CONTENT_FILE;
+    hc->size = info.size;
+    return 200;
+}
+
+/*
+ * A page of the user's: a file of /www, of a directory its index.html.
+ */
+static uint16_t decideOwn(struct httpConn *hc)
+{
+    const size_t len = strlen(hc->target);
+    const bool isRoot = (len == 1);
+
+    if (httpPages_allowed(NET_PAGE_WWW) == false)
+        return 404;
+    if (isFull(hc) == false)
+        return 401;
+
+    if (hc->target[len - 1] == '/') {
+        if ((len + sizeof(INDEX_FILE)) > sizeof(hc->target))
+            return 404;
+        memcpy(hc->target + len, INDEX_FILE, sizeof(INDEX_FILE));
+    }
+    const char *type = strrchr(hc->target, '.');
+    const uint16_t status = ((type != NULL)
+                             && (strcasecmp(type, SCRIPT_TYPE) == 0)) ?
+                                404 :
+                                decideFile(hc);
+    // For the page of the radio in its place
+    if (isRoot && (status == 404))
+        hc->target[1] = '\0';
+
+    return status;
+}
+
+static uint16_t decideRoute(struct httpServer *h, struct httpConn *hc,
+                            const char *form, const uint32_t now)
+{
+    const struct httpRoute *route = hc->route;
+
+    if ((route == NULL) || (httpPages_allowed(route->item) == false))
+        return 404;
+    if (route->isPrivate && (hasPassword() == false))
+        return 403;
+    if ((route->item != NET_PAGE_NUM) && (isFull(hc) == false))
+        return 401;
+
+    if (hc->method == HTTP_POST) {
+        if (route->posts == false)
+            return 405;
+        const uint16_t refused = checkForm(h, hc, form);
+        if (refused != 0)
+            return refused;
+        const int ret = httpPages_post(route, form, hc->bodyLen, now);
+        if (ret < 0)
+            return errorStatus(ret);
+        hc->content = CONTENT_REDIRECT;
+        return 303;
+    }
+
+    hc->content = CONTENT_PAGE;
+    if ((route->root != NULL)
+        && ((route->row == NULL)
+            || (strcmp(hc->target + sizeof(OWN_PATH) - 1, route->path) != 0)))
+        return decideFile(hc);
+
+    return 200;
+}
+
+/*
+ * Whether the target, before it is decoded, can be a path: then it is one.
+ */
+static bool decodeTarget(struct httpConn *hc)
+{
+    const size_t len = strcspn(hc->target, "?");
+    const bool hasQuery = (hc->target[len] == '?');
+
+    hc->query = hasQuery ? (len + 1) : strlen(hc->target);
+    if (http_decode(hc->target, len + 1, hc->target, len, false) < 0)
+        return false;
+    // The decoded path is shorter, or its NUL is where the '?' was
+    return true;
+}
+
+static void decide(struct httpServer *h, struct httpConn *hc, const char *form,
+                   const uint32_t now)
+{
+    char number[12];
+
+    hc->content = CONTENT_NOTE;
+    if (hc->status != 0)
+        return;
+
+    hc->status = 400;
+    if (decodeTarget(hc) == false)
+        return;
+    const char *query = hc->target + hc->query;
+    http_formValue(query, strlen(query), "n", number, sizeof(number));
+    hc->first = strtoul(number, NULL, DECIMAL);
+
+    if (hc->hostOk == 0) {
+        hc->status = 421;
+        return;
+    }
+    if (hc->auth == HTTP_AUTH_WAIT) {
+        hc->status = 429;
+        return;
+    }
+    if ((hc->auth == HTTP_AUTH_WRONG) || (hc->auth == HTTP_AUTH_STALE)) {
+        hc->status = 401;
+        return;
+    }
+
+    if (strcmp(hc->target, LOGIN_PATH) == 0) {
+        hc->content = isFull(hc) ? CONTENT_REDIRECT : CONTENT_NOTE;
+        hc->status = isFull(hc) ? 303 : 401;
+        hc->route = httpPages_status();
+        return;
+    }
+
+    if (strncmp(hc->target, OWN_PATH, sizeof(OWN_PATH) - 1) == 0) {
+        hc->route = httpPages_find(hc->target + sizeof(OWN_PATH) - 1);
+        hc->status = decideRoute(h, hc, form, now);
+    } else if (hc->method == HTTP_POST) {
+        hc->status = 405;
+    } else {
+        hc->status = decideOwn(hc);
+        if ((hc->status == 404) && (hc->target[1] == '\0')) {
+            hc->route = httpPages_status();
+            hc->content = CONTENT_PAGE;
+            hc->status = 200;
+        }
+    }
+    if (hc->status >= 400)
+        hc->content = CONTENT_NOTE;
+}
+
+/*
+ * Answering
+ */
+
+static const char *contentType(const struct httpConn *hc)
+{
+    static const char *const types[][2] = {
+        { ".html", "text/html; charset=utf-8" },
+        { ".htm", "text/html; charset=utf-8" },
+        { ".css", "text/css; charset=utf-8" },
+        { ".js", "text/javascript; charset=utf-8" },
+        { ".txt", "text/plain; charset=utf-8" },
+        { ".json", "application/json" },
+        { ".png", "image/png" },
+        { ".bmp", "image/bmp" },
+        { ".wav", "audio/wav" },
+    };
+
+    if (hc->content != CONTENT_FILE)
+        return ((hc->content == CONTENT_PAGE) && hc->route->isJson) ?
+                   "application/json" :
+                   types[0][1];
+
+    const char *type = strrchr(hc->target, '.');
+    for (size_t i = 0; (type != NULL) && (i < ARRAY_SIZE(types)); i++) {
+        if (strcasecmp(type, types[i][0]) == 0)
+            return types[i][1];
+    }
+
+    return "application/octet-stream";
+}
+
+static void putChallenge(struct httpServer *h, const struct httpConn *hc,
+                         const uint32_t now, struct httpText *t)
+{
+    char nonce[HTTP_NONCE_SIZE];
+
+    httpAuth_nonce(&h->auth, now, nonce);
+    http_printf(t,
+                "WWW-Authenticate: Digest realm=\"" HTTP_REALM "\", "
+                "qop=\"auth\", algorithm=SHA-256, nonce=\"%s\"%s\r\n",
+                nonce, (hc->auth == HTTP_AUTH_STALE) ? ", stale=true" : "");
+}
+
+/*
+ * Where to go: after a form its page again, for a directory its own name
+ * with the "/".
+ */
+static void putLocation(const struct httpConn *hc, struct httpText *t)
+{
+    const bool isDir = (hc->method != HTTP_POST)
+                    && (strcmp(hc->target, LOGIN_PATH) != 0);
+
+    http_put(t, "Location: ");
+    if (isDir) {
+        http_put(t, "./");
+        http_putUrl(t, strrchr(hc->target, '/') + 1);
+        http_put(t, "/");
+    } else {
+        http_printf(t, OWN_PATH "%s", hc->route->path);
+    }
+    http_put(t, "\r\n");
+}
+
+static void putHeader(struct httpServer *h, const struct httpConn *hc,
+                      const uint32_t now, struct httpText *t)
+{
+    http_printf(t,
+                "HTTP/1.1 %u %s\r\nConnection: close\r\n"
+                "Cache-Control: no-store\r\n"
+                "X-Content-Type-Options: nosniff\r\nContent-Type: %s\r\n",
+                hc->status, findReason(hc->status)->reason, contentType(hc));
+
+    if (hc->content == CONTENT_FILE) {
+        http_printf(t, "Content-Length: %lu\r\n", (unsigned long)hc->size);
+        if (hc->route != NULL)
+            http_put(t, "Content-Disposition: attachment\r\n");
+    } else {
+        http_put(t, "Content-Security-Policy: default-src 'none'; "
+                    "style-src 'unsafe-inline'; form-action 'self'; "
+                    "frame-ancestors 'none'; base-uri 'none'\r\n");
+    }
+
+    if (hc->status == 401)
+        putChallenge(h, hc, now, t);
+    if (hc->status == 405)
+        http_put(t, "Allow: GET, HEAD\r\n");
+    if (hc->status == 429)
+        http_put(t, "Retry-After: 10\r\n");
+    if (hc->content == CONTENT_REDIRECT)
+        putLocation(hc, t);
+    http_put(t, "\r\n");
+}
+
+static void putNote(const struct httpConn *hc, struct httpText *t)
+{
+    const struct httpReason *reason = findReason(hc->status);
+    const bool closed = (hc->status == 403) && (hasPassword() == false);
+
+    http_printf(t, "<!DOCTYPE html><title>%s</title><p>%s", reason->reason,
+                closed ? "Set a network password on the radio first." :
+                         reason->text);
+}
+
+/*
+ * What is before the rows.
+ */
+static void putTop(const struct httpRoute *route, struct httpText *t)
+{
+    const char *title = (route->title != NULL) ? route->title : "Radio";
+
+    if (route->isJson)
+        return;
+    http_put(t, "<!DOCTYPE html><html lang=\"en\"><meta charset=\"utf-8\">"
+                "<meta name=\"viewport\" content=\"width=device-width\">");
+    http_printf(t, "<title>OpenRTX: %s</title>", title);
+    http_put(t, "<style>body{font-family:sans-serif}td{padding:0 .5em}"
+                "</style>");
+    http_printf(t, "<a href=\"" OWN_PATH "\">OpenRTX</a><h1>%s</h1>%s", title,
+                route->isTable ? "<table>" : "");
+}
+
+/*
+ * A step of a page: 0 for its top, then its rows.
+ *
+ * @return true if there is another one.
+ */
+static bool putStep(const struct httpConn *hc, struct httpPage *page,
+                    struct httpText *t)
+{
+    const struct httpRoute *route = hc->route;
+
+    if (hc->step == 0) {
+        putTop(route, t);
+        return true;
+    }
+
+    const uint32_t index = hc->first + hc->step - 1;
+    if ((route->isTable == false) || (hc->step <= HTTP_PAGE_ROWS))
+        return route->row(page, index, t);
+
+    // Is there one more? Then a link to it, in its place
+    struct httpText probe = *t;
+    if (route->row(page, index, &probe))
+        http_printf(t, "</table><p><a href=\"?n=%lu\">More</a>",
+                    (unsigned long)index);
+    return false;
+}
+
+/*
+ * Fill a block with steps of a page. One that does not fit waits for the
+ * next block; one too long for any block is sent in parts.
+ *
+ * @return true if the page is over.
+ */
+static bool fillPage(const struct httpServer *h, struct httpConn *hc,
+                     struct httpText *t)
+{
+    char path[FS_PATH_MAX + 1] = "";
+    struct httpPage page = {
+        .route = hc->route,
+        .path = path,
+        .token = h->token,
+        .full = isFull(hc),
+        .changes = hasPassword() && (hc->auth == HTTP_AUTH_OK)
+                && (state.settings.netChange != 0),
+    };
+
+    if (hc->route->root != NULL)
+        volumePath(hc, path);
+
+    while (true) {
+        const size_t before = t->len;
+
+        page.cursor = hc->cursor;
+        page.number = hc->number;
+        t->skip = hc->offset;
+        const bool more = putStep(hc, &page, t);
+
+        if (t->full && (before > 0)) {
+            t->len = before;
+            return false;
+        }
+        if (t->full && (t->len > 0)) {
+            hc->offset += t->len;
+            return false;
+        }
+
+        // Also after what fits nowhere: it is left out
+        t->full = false;
+        hc->cursor = page.cursor;
+        hc->number = page.number;
+        hc->offset = 0;
+        hc->step++;
+        if (more == false)
+            return true;
+    }
+}
+
+/*
+ * The next bytes of a file. It is opened each time: nothing is held if the
+ * PC does not come back, and the volume can go meanwhile.
+ *
+ * @return 1 at the end of the file, 0 before, or a negative errno value.
+ */
+static int fillFile(struct httpConn *hc, struct httpText *t)
+{
+    char path[FS_PATH_MAX + 1];
+    struct fsFile *file;
+    const uint32_t left = hc->size - hc->offset;
+    const size_t room = t->size - t->len;
+    const size_t len = (left < room) ? left : room;
+
+    if (len == 0)
+        return left == 0;
+    if (volumePath(hc, path) == false)
+        return -ENOENT;
+
+    int ret = fs_open(&file, path, FS_O_READ);
+    if (ret < 0)
+        return ret;
+    ret = fs_seek(file, hc->offset);
+    if (ret == 0)
+        ret = fs_read(file, t->buf + t->len, len);
+    fs_close(file);
+    if (ret < 0)
+        return ret;
+    // It became shorter: the length told before is wrong
+    if ((size_t)ret != len)
+        return -EIO;
+
+    t->len += len;
+    hc->offset += len;
+    return hc->offset == hc->size;
+}
+
+/*
+ * Fill the next block of the answer.
+ *
+ * @return 1 for the last one, 0 before, or a negative errno value.
+ */
+static int fill(struct httpServer *h, struct httpConn *hc, const uint32_t now,
+                struct httpText *t)
+{
+    if (hc->headerSent == 0) {
+        putHeader(h, hc, now, t);
+        hc->headerSent = 1;
+        if (t->full)
+            return -EMSGSIZE;
+        if (hc->method == HTTP_HEAD)
+            return 1;
+    }
+
+    switch (hc->content) {
+        case CONTENT_PAGE:
+            return fillPage(h, hc, t);
+        case CONTENT_FILE:
+            return fillFile(hc, t);
+        case CONTENT_NOTE:
+            putNote(hc, t);
+            return 1;
+        default:
+            return 1;
+    }
+}
+
+/*
+ * Under the lock: go on reading.
+ *
+ * @return true if the buffer is ours to fill.
+ */
+static bool prepare(struct httpServer *h, struct httpConn *hc,
+                    struct tcpConn *c, const uint32_t now)
+{
+    if (c->fresh) {
+        if (c->state == TCP_SYN_RECEIVED)
+            return false;
+        c->fresh = false;
+        memset(hc, 0x00, sizeof(*hc));
+        hc->state = HTTP_REQUEST;
+        hc->since = now;
+    }
+
+    if ((hc->state != HTTP_IDLE) && (hc->state < HTTP_DECIDE)) {
+        readRequest(h, hc, c, now);
+        if (hc->state < HTTP_DECIDE) {
+            if (c->peerDone || ((now - hc->since) >= REQUEST_MS)) {
+                hc->state = HTTP_IDLE;
+                tcp_abort(c);
+            }
+            return false;
+        }
+        // The form stays in the buffer until the first block is written
+        tcp_startSending(c);
+    }
+
+    if ((hc->state == HTTP_IDLE) || (tcp_canSend(c) == false))
+        return false;
+
+    tcp_hold(c);
+    return true;
+}
+
+bool httpServer_run(struct httpServer *h, const size_t index,
+                    struct tcpConn *c, pthread_mutex_t *mutex,
+                    const uint32_t now)
+{
+    struct httpConn *hc = &h->conns[index];
+
+    pthread_mutex_lock(mutex);
+    const bool ready = prepare(h, hc, c, now);
+    pthread_mutex_unlock(mutex);
+    if (ready == false)
+        return false;
+
+    if (hc->state == HTTP_DECIDE) {
+        decide(h, hc, (const char *)c->buf, now);
+        hc->state = HTTP_SEND;
+    }
+
+    struct httpText t = {
+        .buf = (char *)c->buf,
+        .size = TCP_BLOCK,
+    };
+    const int ret = fill(h, hc, now, &t);
+    if (ret != 0)
+        hc->state = HTTP_IDLE;
+
+    pthread_mutex_lock(mutex);
+    tcp_send(c, t.len, ret == 1);
+    if (ret < 0)
+        tcp_abort(c);
+    pthread_mutex_unlock(mutex);
+
+    return ret == 0;
+}

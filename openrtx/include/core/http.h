@@ -30,7 +30,8 @@ struct httpText {
     char *buf;
     size_t size;
     size_t len;
-    bool full; ///< Something did not fit, and was left out.
+    bool full;   ///< Something did not fit, and was left out.
+    size_t skip; ///< Bytes to leave out first: they were sent before.
 };
 
 /**

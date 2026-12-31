@@ -38,8 +38,16 @@ public:
     /// Send data, in segments of a size.
     void write(const std::string &data, const size_t piece = 440)
     {
-        for (size_t i = 0; i < data.size(); i += piece) {
-            send(ACK, data.substr(i, piece));
+        const uint32_t start = seq;
+
+        // What did not fit in the window goes again
+        for (int tries = 0; !closed && (tries < 100000); tries++) {
+            const size_t done = acked - start;
+            if (done >= data.size())
+                break;
+            seq = acked;
+            send(ACK, data.substr(done, piece));
+            now += 1;
             pump();
         }
     }
@@ -118,6 +126,9 @@ private:
         const uint8_t flags = seg[13];
         const size_t header = (seg[12] >> 4) * 4;
 
+        if (((flags & ACK) != 0) && ((int32_t)(get(seg + 8) - acked) > 0))
+            acked = get(seg + 8);
+
         if ((((seg[2] << 8) | seg[3]) != srcPort))
             return;
         if ((flags & RST) != 0) {
@@ -160,6 +171,7 @@ private:
     uint16_t srcPort;
     uint32_t seq = 1000;
     uint32_t ack = 0;
+    uint32_t acked = 1000; ///< What the radio has of ours.
 };
 
 uint16_t NetClient::nextPort = 40000;
