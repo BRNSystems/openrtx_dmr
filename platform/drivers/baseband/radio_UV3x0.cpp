@@ -231,6 +231,21 @@ static constexpr int8_t MCU_4FSK_GAIN_DB = 6;
 static constexpr uint8_t MCU_4FSK_Q_PERCENT = 100;
 #endif
 
+/*
+ * Level of the modes that send tones from the MCU: APRS, RTTY, CW, Hell, DTMF
+ * and SSTV. On a MD-UV390 Plus at 433.5 MHz APRS had 0.85 kHz of deviation
+ * with +6 dB and the calibrated Q (SDR, 2026-12-31).
+ */
+#ifdef PLATFORM_MDUV3x0P
+static constexpr int8_t MCU_TONE_GAIN_DB = 12;
+static constexpr uint8_t MCU_TONE_Q_PERCENT_25K = 175;
+static constexpr uint8_t MCU_TONE_Q_PERCENT_12K5 = 125;
+#else
+static constexpr int8_t MCU_TONE_GAIN_DB = 6;
+static constexpr uint8_t MCU_TONE_Q_PERCENT_25K = 100;
+static constexpr uint8_t MCU_TONE_Q_PERCENT_12K5 = 100;
+#endif
+
 static constexpr uint16_t DAC_MAX = 4095U;   // 12-bit APC DAC
 static constexpr uint8_t DAC_SHIFT = 4U;     // Left-aligned DAC register
 
@@ -256,6 +271,25 @@ static void enableTxTone()
     else
         at1846s.enableTxCdcss(dcs_word(config->txTone),
                               config->txToneType == TONE_DCS_INV);
+}
+
+/*
+ * Modes whose signal is a tone made by the MCU.
+ */
+static bool isToneMode(const uint8_t mode)
+{
+    return (mode == OPMODE_RTTY) || (mode == OPMODE_APRS)
+        || (mode == OPMODE_CW) || (mode == OPMODE_SSTV);
+}
+
+/*
+ * A modulation amplitude scaled to a percentage of it.
+ */
+static uint8_t scaleQ(const uint8_t q, const uint8_t percent)
+{
+    const uint32_t scaled = (uint32_t)q * percent / 100U;
+
+    return (scaled > UINT8_MAX) ? UINT8_MAX : static_cast<uint8_t>(scaled);
 }
 
 #ifdef CONFIG_ANALOG_TX_SHIFT_HZ
@@ -700,7 +734,7 @@ void radio_setOpmode(const enum opmode mode)
             at1846s.setOpMode(AT1846S_OpMode::DMR);
             at1846s.setBandwidth(AT1846S_BW::_25);
             C6000.fmMode();
-            C6000.setInputGain(+6);
+            C6000.setInputGain(MCU_TONE_GAIN_DB);
             break;
 
 #ifdef CONFIG_SONDE
@@ -718,7 +752,7 @@ void radio_setOpmode(const enum opmode mode)
             at1846s.setOpMode(AT1846S_OpMode::DMR);
             at1846s.setBandwidth(AT1846S_BW::_25);
             C6000.fmMode();
-            C6000.setInputGain(+6);
+            C6000.setInputGain(MCU_TONE_GAIN_DB);
             break;
 #endif
 
@@ -736,7 +770,7 @@ void radio_setOpmode(const enum opmode mode)
             at1846s.setOpMode(AT1846S_OpMode::DMR);
             at1846s.setBandwidth(AT1846S_BW::_25);
             C6000.fmMode();
-            C6000.setInputGain(+6);
+            C6000.setInputGain(MCU_TONE_GAIN_DB);
             break;
 #endif
 
@@ -745,7 +779,7 @@ void radio_setOpmode(const enum opmode mode)
             at1846s.setOpMode(AT1846S_OpMode::DMR);
             at1846s.setBandwidth(AT1846S_BW::_25);
             C6000.fmMode();
-            C6000.setInputGain(+6);
+            C6000.setInputGain(MCU_TONE_GAIN_DB);
             break;
 #endif
 
@@ -1209,8 +1243,10 @@ void radio_updateConfiguration()
     }
 
     if ((config->opMode == OPMODE_M17) || (config->opMode == OPMODE_YSF)) {
-        const uint32_t scaled = (uint32_t) Q * MCU_4FSK_Q_PERCENT / 100;
-        Q = (scaled > UINT8_MAX) ? UINT8_MAX : static_cast<uint8_t>(scaled);
+        Q = scaleQ(Q, MCU_4FSK_Q_PERCENT);
+    } else if (isToneMode(config->opMode)) {
+        Q = scaleQ(Q, (config->bandwidth == BW_25) ? MCU_TONE_Q_PERCENT_25K
+                                                   : MCU_TONE_Q_PERCENT_12K5);
     }
 
     // DMR also uses the second modulation path, as OpenGD77 HRC6000SetDMR()
