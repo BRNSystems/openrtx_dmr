@@ -904,8 +904,8 @@ enum netServices {
  * IP addresses on USB Network, settings_t.netAddress.
  */
 enum netAddressing {
-    NET_ADDRESS_ID = 0,  ///< Radio N is 12.N.
-    NET_ADDRESS_PRIVATE, ///< 10.184 and the lower 16 bits of the ID.
+    NET_ADDRESS_PRIVATE = 0, ///< 10.184 and the lower 16 bits of the ID.
+    NET_ADDRESS_ID,      ///< Radio N is 12.N: hides real Internet addresses.
     NET_ADDRESS_OWN,     ///< settings_t.netIp, and the user's list.
     NET_ADDRESS_NUM,     ///< Number of choices, not a choice.
 };

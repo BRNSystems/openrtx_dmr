@@ -18,29 +18,32 @@ Windows and macOS were not tried.
 
 ## Addresses
 
-A radio with the DMR ID N has the address **12.N**, the ID written as three
-numbers. Example: ID 1234567 is 12.18.214.135.
+Everything on the PC side is private, so no internet address is lost:
 
-| Address | Who |
+| Address on the PC | Who |
 |---|---|
-| 12.x.x.x | the radio, or its PC, with that DMR ID |
-| 12.255.255.1 | your own radio, seen from the PC on its USB cable |
-| 12.255.255.2 | the PC, while the radio has no DMR ID |
-| 225.x.x.x | a talkgroup, in M17 |
+| 10.184.255.1 | your own radio, seen from the PC on its USB cable |
+| 10.184.x.y | your PC, and other radios: x and y are the end of the DMR ID |
+| 10.184.255.2 | the PC, while the radio has no DMR ID |
 
-To calculate it: ID / 65536 is the first number, the rest / 256 the second, what
-is left the third. While the radio is connected, real internet addresses that
-start with 12 cannot be reached from that PC.
+Only 10.184.x.y goes to the radio, the rest of 10.x stays with your home network.
+To calculate it: divide the ID by 65536 and keep the rest; that rest / 256 is x,
+what is left is y. Example: ID 1234567 is 10.184.214.135. This works by itself
+with stations whose DMR ID starts like yours (the same country) and with those
+heard lately; for others see the file below.
 
-### Other addresses
+### On the air, and other addresses
 
-12.x are real addresses on the internet. The PC on the cable can have others:
-**USB Network > Addresses**.
+Inside the radio packets, radio N is **12.N**, as other DMR radios expect it, the
+ID written as three numbers: 1234567 is 12.18.214.135. The radio changes the
+addresses at the cable. A talkgroup is 225.x.x.x in M17.
 
-- **10.184**: private. The PC is 10.184.x.y, x and y the last two numbers of its
-  12.x address, and the radio is 10.184.255.1. Only 10.184.x.y goes to the radio,
-  the rest of 10.x stays with your home network. It works by itself with stations
-  whose DMR ID starts like yours (the same country) and with those heard lately.
+**USB Network > Addresses** chooses what the PC sees:
+
+- **10.184**: as above, the choice as delivered.
+- **12.ID**: the same addresses as on the air, the radio itself is 12.255.255.1.
+  12.x are real addresses on the internet, of AT&T: while the radio is connected,
+  that PC cannot reach them.
 - **Own**: the address you type in **Own IP**, as `44.1.2.3/24` (`*` is the
   dot, `#` the slash). The radio is the last address of that network, here
   44.1.2.254. Any address is taken. Addresses that start with 44 are given to
@@ -67,10 +70,10 @@ address by itself.
 2. Choose a DMR or M17 channel on which data is allowed. Set the lowest power
    that works.
 3. Open **USB Network** on the radio.
-4. On the PC: `ping 12.255.255.1`. Your own radio answers. Nothing is
+4. On the PC: `ping 10.184.255.1`. Your own radio answers. Nothing is
    transmitted.
 5. To send to other stations turn on **Settings > DMR Extras > USB net TX**. This
-   also counts for M17. **Every packet to a 12.x.x.x address is then
+   also counts for M17. **Every packet to a 10.184.x.y address is then
    transmitted.** *Confirmed* asks the other radio to acknowledge.
 
 Rules of the radio:
@@ -111,7 +114,7 @@ Everything is **off** as delivered. In **USB Network**:
 | Password | 6 to 20 characters. Press Enter, type, press Enter. Empty removes it |
 | Web pages | one switch for each thing the page may show |
 
-Then open `http://12.255.255.1/` on the PC. Without any switch it shows the
+Then open `http://10.184.255.1/` on the PC. Without any switch it shows the
 channel, the signal and the clock. With a password set, all else asks for it: any
 user name, and your password. "Locked" at a switch means that this page stays
 closed until there is a password: position, messages, calls, log, contacts,
@@ -126,8 +129,8 @@ recordings, pictures, scripts, configuration, all files.
 - A copy of a settings file under another name is a file like any other, and the
   files page shows it.
 
-Test services: `nc 12.255.255.1 13` (time), `nc 12.255.255.1 7` (echo),
-`ntpdate -q 12.255.255.1`. Details and limits are in
+Test services: `nc 10.184.255.1 13` (time), `nc 10.184.255.1 7` (echo),
+`ntpdate -q 10.184.255.1`. Details and limits are in
 [the specification](../specs/net-services.md).
 
 It was tested against Linux in a simulated network, **not yet on a radio**, nor
@@ -152,8 +155,8 @@ with an antenna connected.
 | Longest answer, Share of time | 10 s and 10 % of the time as delivered |
 
 At the other end: a radio with a PC in USB Network, **USB net TX** on, the same
-channel. There open `http://12.x.x.x/` with the address of your ID. The first page
-takes about 15 to 20 s, a long list a minute. `rtxctl.py -p udp:12.x.x.x status`
+channel. There open `http://10.184.x.y/` with the address of your ID. The first page
+takes about 15 to 20 s, a long list a minute. `rtxctl.py -p udp:10.184.x.y status`
 takes about 10 s.
 
 - While USB Network is open on your radio, the PC has the ID and the radio does
@@ -218,7 +221,7 @@ sudo scripts/rtxctl.py tun --rx-only
 sudo scripts/rtxctl.py tun --group 91
 ```
 
-- Without `--rx-only` every packet to 12.x.x.x is transmitted.
+- Without `--rx-only` every packet to 10.184.x.y is transmitted.
 - `--group 91` also sends packets for 12.0.0.91 to the talkgroup 91.
 - `--confirmed` asks for acknowledgements, `--rate` sets the coding.
 - The interface is `dmr0`. End it with Ctrl-C.
@@ -249,7 +252,7 @@ to APRS.
 
 ## Quick test without a second radio
 
-1. `ping 12.255.255.1` in USB Network: the cable side works.
+1. `ping 10.184.255.1` in USB Network: the cable side works.
 2. **Packets heard** on a busy data channel: receiving works.
 3. A ping to a second station, or a second radio, is the only test of the air
    side. Use an antenna or a dummy load, the lowest power, and a frequency where

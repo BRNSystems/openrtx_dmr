@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # Network services
 
 What the radio itself answers on [USB Network](ip-over-dmr.md), at its
-address 12.255.255.1, and if allowed [by radio](#by-radio): a web page, small
+address 10.184.255.1, and if allowed [by radio](#by-radio): a web page, small
 test services and, since they share
 the password, the host link over UDP. TCP and HTTP are our own, written from
 the RFCs; nothing is imported.
@@ -101,7 +101,7 @@ page with ECHO. Examples: `scripts/examples/www/`.
 | 19 TCP | chargen (RFC 864), to measure the speed |
 | 123 UDP | SNTP server (RFC 4330), from the radio's clock |
 
-UDP answers go only to the PC's own address, sent to 12.255.255.1 and not to
+UDP answers go only to the PC's own address, sent to 10.184.255.1 and not to
 a broadcast, and never to the ports of such services (7, 13, 17, 19), so that
 two of them cannot talk to each other for ever.
 
@@ -109,7 +109,7 @@ two of them cannot talk to each other for ever.
 
 On USB, from RFC 792, 1122 and 1812:
 
-- Echo reply for 12.255.255.1. The PC itself answers for 12.N of the radio's
+- Echo reply for 10.184.255.1. The PC itself answers for 12.N of the radio's
   own ID, as that is the PC's address while USB Network is on. So exactly one
   of the two answers for each address.
 - Port unreachable for a closed UDP port, protocol unreachable, time exceeded
@@ -127,11 +127,11 @@ others, as 12.x are real addresses on the Internet (`core/net_address.h`):
 
 | Addresses, `net_address` | PC | Other stations | Radio itself | Network |
 |---|---|---|---|---|
-| 12.ID (default) | 12.ID | 12.ID | 12.255.255.1 | 12.0.0.0/8 |
-| 10.184 | 10.184.x.y, the lower 16 bits of the ID | the same | 10.184.255.1 | 10.184.0.0/16 |
+| 10.184 (default) | 10.184.x.y, the lower 16 bits of the ID | the same | 10.184.255.1 | 10.184.0.0/16 |
+| 12.ID | 12.ID | 12.ID | 12.255.255.1 | 12.0.0.0/8 |
 | Own | `net_ip`, as 44.1.2.3/24 | only those of `/config/hosts.txt` | the last address of the network, or the one before | by the prefix, 8 to 29; 24 without one |
 
-`net_ip` takes any address of a computer; one that is not valid is as 12.ID.
+`net_ip` takes any address of a computer; one that is not valid is as 10.184.
 `/config/hosts.txt` has up to 32 lines `44.1.2.4 2308094 # who`, in the first
 1024 bytes, and also works with 10.184. Both are read when USB Network
 starts, and the PC gets its address by DHCP as before; one set by hand has to
@@ -287,7 +287,7 @@ asks and never sends the password; any user name does. A nonce lasts 10
 minutes, and each count `nc` of it is taken once.
 
 - The Host header must be the radio's address, so a site that points its own
-  name at 12.255.255.1 gets nothing (421).
+  name at 10.184.255.1 gets nothing (421).
 - Changes are POST only, with Origin and Referer, when sent, of the radio,
   and a random token made anew each time the server starts. No CORS header.
 - Every value is escaped, whoever it came from. Own pages forbid scripts and
