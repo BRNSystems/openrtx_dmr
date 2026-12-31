@@ -10,6 +10,7 @@
 #include "rtx/OpMode_FM.hpp"
 #include "rtx/rtx.h"
 #include "core/state.h"
+#include <cstring>
 #ifdef CONFIG_HOSTLINK
 #include "core/hostlink.h"
 #endif
@@ -61,6 +62,11 @@
 #include "core/fm_rxid.h"
 #include "core/mic_vox.h"
 #include "core/voicePrompts.h"
+#endif
+
+// The PC's audio from the host link, while its PTT is held
+#if defined(CONFIG_FM_TX_MCU) && defined(CONFIG_HOSTLINK)
+#define FM_HOST_TX
 #endif
 
 #if defined(FM_USB_TX) || defined(FM_MIC_VOX)
@@ -484,6 +490,10 @@ bool OpMode_FM::startTxAudio(rtxStatus_t *const status, const bool send)
     if (startUsbTx(status))
         return true;
 #endif
+#ifdef FM_HOST_TX
+    if (hostlink_ptt() && !platform_getPttStatus())
+        return startHostTx(status);
+#endif
 #ifdef CONFIG_FM_TX_MCU
     if (status->fmTxMcu) {
 #ifdef CONFIG_VOICE_RECORDER
@@ -517,6 +527,38 @@ bool OpMode_FM::startTxAudio(rtxStatus_t *const status, const bool send)
     txAudioPath = audioPath_request(SOURCE_MIC, SINK_RTX, PRIO_TX);
     return true;
 }
+
+#ifdef FM_HOST_TX
+static bool hostTxSamples(int16_t *samples, size_t count)
+{
+    static_assert(AUDIO_LOOP_SAMPLES == HOSTLINK_AUDIO_SAMPLES,
+                  "A block of the loop is a frame of the PC");
+
+    if (hostlink_takeAudio(samples) == false)
+        memset(samples, 0x00, count * sizeof(int16_t));
+
+    return true;
+}
+
+bool OpMode_FM::startHostTx(rtxStatus_t *const status)
+{
+    // Also when this fails: the radio must not take the microphone input
+    status->fmTxMcu = 1;
+
+    txAudioPath = audioPath_request(SOURCE_MCU, SINK_RTX, PRIO_TX);
+    if ((txAudioPath < 0)
+        || (audioLoop_startSource(AUDIO_LOOP_FM_TX, txAudioPath,
+                                  AUDIO_RATE_HZ_8K, hostTxSamples)
+            != 0)) {
+        audioPath_release(txAudioPath);
+        txAudioPath = -1;
+        return false;
+    }
+
+    mcuTx = true;
+    return true;
+}
+#endif
 
 #ifdef FM_USB_TX
 bool OpMode_FM::startUsbTx(rtxStatus_t *const status)
