@@ -862,6 +862,7 @@ void radio_enableRx()
     C6000.setModOffset(rxModBias);
     at1846s.setFuncMode(AT1846S_FuncMode::OFF);
     setTrimmedFrequency(config->rxFrequency);
+    armRxTone(); // The chip takes a DCS code only when RX starts
     at1846s.setFuncMode(AT1846S_FuncMode::RX);
 
     if(currRxBand == BND_VHF)
@@ -873,15 +874,28 @@ void radio_enableRx()
         gpio_setPin(UHF_LNA_EN);
     }
 
-    armRxTone();
     radioStatus = RX;
+}
+
+/*
+ * Arm the RX tone detector during reception.
+ */
+static void rearmRxTone()
+{
+    armRxTone();
+
+    // A DCS code is taken only when RX starts
+    if ((probeTone == 0)
+        && ((probeDcs != 0)
+            || (config->rxToneEn && (config->rxToneType != TONE_CTCSS))))
+        at1846s.restart();
 }
 
 void radio_probeRxCtcss(const uint16_t tone)
 {
     probeTone = tone;
     probeDcs  = 0;
-    armRxTone();
+    rearmRxTone();
 }
 
 void radio_probeRxDcs(const uint16_t code, const bool inverted)
@@ -889,7 +903,7 @@ void radio_probeRxDcs(const uint16_t code, const bool inverted)
     probeTone   = 0;
     probeDcs    = code;
     probeDcsInv = inverted;
-    armRxTone();
+    rearmRxTone();
 }
 
 void radio_enableTx()
@@ -1062,7 +1076,7 @@ void radio_setToneTail(const bool enable)
     if (enable == false) {
         enableTxTone();
         if (config->txToneType != TONE_CTCSS)
-            at1846s.restartTx();
+            at1846s.restart();
     }
 #ifdef CONFIG_TONE_TAIL
     else if ((config->txToneType == TONE_CTCSS) || config->toneTailNoCode)
