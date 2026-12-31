@@ -18,7 +18,9 @@
 #include "core/gateway.h"
 #include "core/log.h"
 #include "core/msg_contacts.h"
+#include "core/net_services.h"
 #include "interfaces/cps_io.h"
+#include "peripherals/uid.h"
 
 static constexpr uint32_t OWN_ID = 2308093;
 static constexpr uint32_t OTHER_ID = 2308094;
@@ -75,6 +77,16 @@ int fs_size(struct fsFile *)
 int fs_mkdir(const char *)
 {
     return -EIO;
+}
+
+uint32_t uid_get(void)
+{
+    return 1;
+}
+
+uint32_t netServices_random(void)
+{
+    return 1;
 }
 
 int fs_rename(const char *, const char *)
@@ -255,6 +267,24 @@ TEST_CASE("Nothing encrypted goes through the gateway", "[gateway]")
     SECTION("To a contact with a key")
     {
         contactsFile = "Relay,m17,OK2XYZ,home\n";
+        state.settings.msgEncrypt = 1;
+        g.receive(SMS_TRANSPORT_POCSAG, "Hello there");
+        g.pass(130000);
+        state.settings.msgEncrypt = 0;
+        REQUIRE(g.requests.empty());
+    }
+    SECTION("To a contact whose key stands in another line")
+    {
+        contactsFile = "Relay,m17,OK2XYZ\nPeter,m17,OK2XYZ,home\n";
+        state.settings.msgEncrypt = 1;
+        g.receive(SMS_TRANSPORT_POCSAG, "Hello there");
+        g.pass(130000);
+        state.settings.msgEncrypt = 0;
+        REQUIRE(g.requests.empty());
+    }
+    SECTION("With a line of the contacts that cannot be read")
+    {
+        contactsFile = "Relay,m17,OK2XYZ\nPeter,m17\n";
         state.settings.msgEncrypt = 1;
         g.receive(SMS_TRANSPORT_POCSAG, "Hello there");
         g.pass(130000);

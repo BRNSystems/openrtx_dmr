@@ -12,6 +12,7 @@
 #include "core/event.h"
 #include "core/log.h"
 #include "core/msg_contacts.h"
+#include "core/msg_crypt.h"
 #include "core/relay_tx.h"
 #include "core/state.h"
 #include "interfaces/cps_io.h"
@@ -198,6 +199,18 @@ static void next(void)
 }
 
 /*
+ * As msgCrypt_seal() decides it: the address may stand in the contacts twice,
+ * or in a line that could not be read.
+ */
+static bool mayHaveKey(const struct msgContacts *list,
+                       const struct msgContact *c)
+{
+    const char *key = msgCrypt_keyOf(list, c->transport, c->address);
+
+    return (list->skipped != 0) || ((key != NULL) && (key[0] != '\0'));
+}
+
+/*
  * The first contact with the name of the gateway in another mode than the
  * message came in. Mesh and RTTY are not sent to.
  */
@@ -217,7 +230,7 @@ static int findContact(const uint8_t from)
             || (modeOf(c->transport) == modeOf(from)))
             continue;
         // Its texts may not go out in clear, and ours are too long
-        if ((state.settings.msgEncrypt != 0) && (c->key[0] != '\0'))
+        if ((state.settings.msgEncrypt != 0) && mayHaveKey(&list, c))
             continue;
         gw->to = *c;
         ret = 0;
