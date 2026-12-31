@@ -7,9 +7,16 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cerrno>
+#include <climits>
+#include <cstdlib>
 #include <cstring>
 #include <string>
+#include <unistd.h>
 
+extern "C" {
+#include "interfaces/nvmem.h"
+}
+#include "core/fs.h"
 #include "core/hostlink_config.h"
 #include "core/state.h"
 
@@ -77,4 +84,62 @@ TEST_CASE("Nothing is set while transmitting", "[hostlink][config]")
     REQUIRE(state.settings.brightness == default_settings.brightness);
     REQUIRE(set(line("brightness", "35")) == 0);
     REQUIRE(state.settings.brightness == 35);
+}
+
+/*
+ * Send an operation and return the answer; its status goes to ret.
+ */
+static std::string send(const std::string &arg, int &ret)
+{
+    uint8_t resp[HOSTLINK_PROFILE_DIFF_MAX];
+    size_t respLen;
+
+    ret = hostlink_configCommand((const uint8_t *)arg.data(), arg.size(), resp,
+                                 &respLen);
+    return std::string((const char *)resp, respLen);
+}
+
+TEST_CASE("Settings profiles over the host link", "[hostlink][config]")
+{
+    char cwd[PATH_MAX];
+    int ret;
+
+    REQUIRE(getcwd(cwd, sizeof(cwd)) != nullptr);
+    std::string dir = std::string(cwd) + "/hostlink_config_test_XXXXXX";
+    REQUIRE(mkdtemp(&dir[0]) != nullptr);
+    setenv("XDG_STATE_HOME", dir.c_str(), 1);
+    nvm_init();
+    REQUIRE(fs_format() == 0);
+
+    state.settings = default_settings;
+    state.settings.brightness = 40;
+    state.settings.voxLevel = 2;
+    send("\x05home", ret);
+    REQUIRE(ret == 0);
+
+    state.settings = default_settings;
+    std::string diff = send(std::string("\x07\0\0home", 7), ret);
+    REQUIRE(ret == 0);
+    REQUIRE(diff.substr(0, 2) == std::string("\2\0", 2));
+    REQUIRE(diff.find("\n!vox_level\n") != std::string::npos);
+    diff = send(std::string("\x07\1\0home", 7), ret);
+    REQUIRE(diff.substr(2) == "!vox_level\n");
+
+    REQUIRE(send(std::string("\x06\0home", 6), ret)
+            == std::string("\1\0\1\0\0\0", 6));
+    REQUIRE(state.settings.brightness == 40);
+    REQUIRE(state.settings.voxLevel == 0);
+    send("\x06\x01home", ret);
+    REQUIRE(state.settings.voxLevel == 2);
+
+    transmitting = true;
+    send("\x06\x01home", ret);
+    transmitting = false;
+    REQUIRE(ret == -EBUSY);
+    send("\x06\x01none", ret);
+    REQUIRE(ret == -ENOENT);
+    send("\x05../a", ret);
+    REQUIRE(ret == -EINVAL);
+    send("\x06", ret);
+    REQUIRE(ret == -EINVAL);
 }

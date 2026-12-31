@@ -26,7 +26,13 @@ enum hostlinkConfigOp {
     HOSTLINK_CONFIG_IMPORT = 0x02, ///< Files (1), then read them back.
     HOSTLINK_CONFIG_SAVE = 0x03,   ///< Write what changed to settings.ini.
     HOSTLINK_CONFIG_SET = 0x04,    ///< Set one: name, NUL, value.
+    HOSTLINK_CONFIG_PROFILE_SAVE = 0x05, ///< Save as a profile: its name.
+    HOSTLINK_CONFIG_PROFILE_LOAD = 0x06, ///< Switch: flags (1), name.
+    HOSTLINK_CONFIG_PROFILE_DIFF = 0x07, ///< Changes: first (2), name.
 };
+
+#define HOSTLINK_PROFILE_ALL 0x01     ///< Flag: also what must be asked for.
+#define HOSTLINK_PROFILE_DIFF_MAX 480 ///< Bytes answered by PROFILE_DIFF.
 // clang-format on
 
 /**
@@ -41,12 +47,18 @@ enum hostlinkConfigOp {
  * HOSTLINK_CONFIG_SET takes the name of settings.ini, with or without its
  * section ("ui.brightness"), and the value as text without quotes. It
  * answers nothing.
- * RELOAD, IMPORT and SET change nothing while the radio transmits: the PC
+ * The PROFILE operations work on the settings profiles of core/profile.h.
+ * LOAD answers the settings changed (2), those left out as the flag was not
+ * set (2) and the lines of the file skipped (2). DIFF answers the number of
+ * settings that differ (2) and their names from the first-th on, as many as
+ * fit, each ended by a newline and with a '!' before one to be asked for.
+ * RELOAD, IMPORT, SET and the PROFILE operations change nothing while the radio transmits: the PC
  * asks again once it is done.
  *
  * @param arg: command payload, the operation first.
  * @param len: bytes in arg.
- * @param resp: response payload, after the status byte: room for 6 bytes.
+ * @param resp: response payload, after the status byte: room for
+ * HOSTLINK_PROFILE_DIFF_MAX bytes.
  * @param respLen: set to the bytes in resp.
  * @return 0, -EINVAL, -ENOTSUP, -EBUSY while the UI queue is full or
  * while transmitting, or the error of the load: -ENOENT without a file,

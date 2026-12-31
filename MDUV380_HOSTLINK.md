@@ -737,7 +737,7 @@ first, on `mduv3x0p-features`.
 | 0x66 | LOG | M12 | op u8 |
 | 0x67 | REPEATER_SHIFT / TX_STATUS | M12 | op u8 |
 | 0x68 | M17 extras | M13 | op u8 |
-| 0x69 | CONFIG: reload settings, export or import CSV codeplug | file configuration | op u8 |
+| 0x69 | CONFIG: reload settings, export or import CSV codeplug, settings profiles (docs/specs/settings-profiles.md) | file configuration | op u8 |
 | 0x6A | RECORDER: record, stop, play, list | voice recorder (M11) | op u8 |
 | 0x6B | TRACE (kept trace) | crash diagnostics | index u8 |
 | 0x6C | KISS: AX.25 frames for a KISS TNC on the PC (docs/specs/kiss-tnc.md) | kiss-tnc | op u8 |
