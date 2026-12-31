@@ -18,7 +18,15 @@
 #define AX25_SAMPLES_PER_BIT 20U
 #define AX25_PI 3.14159265358979323846
 #define AX25_SIGNAL_FLOOR 1000.0f
-#define AX25_TONE_RATIO 0.18f
+/*
+ * The two tones do not arrive equally strong: flat transmitters behind the
+ * de-emphasis of a receiver have the space tone some 7 dB weaker (measured on
+ * the MD-UV390), those with pre-emphasis on a flat receiver 5 dB stronger. A
+ * first difference raises the space tone. Half of the phases take a little of
+ * it and the others much, so that one of them reads either.
+ */
+#define AX25_DIFFERENCE_WEAK 0.2f
+#define AX25_DIFFERENCE_STRONG 0.9f
 #define AX25_FLAG_BITS 8U
 #define AX25_FLAG 0x7EU
 #define IL2P_SYNC_MASK 0xFFFFFFU
@@ -285,20 +293,15 @@ static void process_window(struct ax25_afsk_decoder *decoder,
                                            decoder->mark_coefficient);
     const float spacePower = goertzel_power(phase->space_q1, phase->space_q2,
                                             decoder->space_coefficient);
-    const float totalPower = markPower + spacePower;
-    const float energy = phase->energy;
     phase->mark_q1 = 0.0f;
     phase->mark_q2 = 0.0f;
     phase->space_q1 = 0.0f;
     phase->space_q2 = 0.0f;
-    phase->energy = 0.0f;
     phase->sample_count = 0U;
 
-    // Inside a block every bit counts: a wrong one can be corrected, a
-    // missing one moves the rest
+    // Only silence is left out: a bit that is missing moves the rest
     if ((phase->block_bits == 0U)
-        && ((totalPower < AX25_SIGNAL_FLOOR)
-            || (totalPower < energy * AX25_SAMPLES_PER_BIT * AX25_TONE_RATIO)))
+        && ((markPower + spacePower) < AX25_SIGNAL_FLOOR))
         return;
 
     const bool mark = markPower > spacePower;
@@ -348,14 +351,20 @@ bool ax25_afsk_decoder_process(
 
     for (size_t sample = 0U; sample < sample_count; sample++) {
         const uint32_t position = decoder->sample_position++;
-        const float input = (float)dsp_dcBlockFilter(&decoder->dc,
-                                                      samples[sample]);
+        const float audio = (float)dsp_dcBlockFilter(&decoder->dc,
+                                                     samples[sample]);
+        const float inputs[] = {
+            audio - (AX25_DIFFERENCE_WEAK * decoder->last_audio),
+            audio - (AX25_DIFFERENCE_STRONG * decoder->last_audio),
+        };
+        decoder->last_audio = audio;
         for (size_t phaseIndex = 0U; phaseIndex < AX25_AFSK_PHASE_COUNT;
              phaseIndex++) {
             if (position < phaseIndex)
                 continue;
 
             struct ax25_afsk_phase *phase = &decoder->phases[phaseIndex];
+            const float input = inputs[phaseIndex % 2U];
             const float markQ0 = input
                                + decoder->mark_coefficient * phase->mark_q1
                                - phase->mark_q2;
@@ -366,7 +375,6 @@ bool ax25_afsk_decoder_process(
                                 - phase->space_q2;
             phase->space_q2 = phase->space_q1;
             phase->space_q1 = spaceQ0;
-            phase->energy += input * input;
             if (++phase->sample_count == AX25_SAMPLES_PER_BIT)
                 process_window(decoder, phase, &result);
         }
