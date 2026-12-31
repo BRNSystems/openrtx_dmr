@@ -1004,8 +1004,16 @@ void OpMode_DMR::dataSend(rtxStatus_t *const status)
     if (transmitting || dmr_txActive())
         return;
 
-    if (wakeSend(status) || signalSend(status))
+    if (status->pttLocked) {
+        // Kept until the user's channel is back they would come too late
+        data->responsePending = false;
+        data->replyPending = false;
+        data->ackPending = false;
+        if (data->requestPending == false)
+            return;
+    } else if (wakeSend(status) || signalSend(status)) {
         return;
+    }
 
     int ret = dataNext(status);
     if (ret == 0)
@@ -1081,7 +1089,7 @@ int OpMode_DMR::dataNext(const rtxStatus_t *const status)
     struct dmrDataPacket *pkt = &data->pkt;
     struct dmrSmsMessage *msg = &data->msg;
     bool raw = false;
-    int ret = confirmedNext(status);
+    int ret = status->pttLocked ? 0 : confirmedNext(status);
 
     if (ret != 0)
         return ret;

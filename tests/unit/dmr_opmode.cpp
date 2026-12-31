@@ -1465,3 +1465,52 @@ TEST_CASE("DMR mode sends no voice where the radio tuned by itself",
     REQUIRE(callsStarted == 1);
     ptt = false;
 }
+
+TEST_CASE("DMR mode sends the gateway's message alone where it tuned to",
+          "[dmr][opmode]")
+{
+    Radio radio;
+    size_t later = 1;
+
+    radio.status.pttLocked = 1;
+    radio.status.dmrDataAck = 1;
+    radio.status.dmrCheckReply = 1;
+    SECTION("a packet of the PC")
+    {
+        hostPacket = packet(0, PEER_ID, DMR_DATA_UNCONFIRMED, 30);
+        hostPending = true;
+    }
+    SECTION("a packet of USB Network")
+    {
+        netPacket = packet(0, PEER_ID, DMR_DATA_UNCONFIRMED, 30);
+        netPending = true;
+    }
+    SECTION("a ping")
+    {
+        pingPending = true;
+    }
+    SECTION("the answer to a confirmed packet")
+    {
+        uint8_t bursts[DMR_DATA_TX_BYTES];
+        const struct dmrDataPacket pkt = packet(PEER_ID, OWN_ID,
+                                                DMR_DATA_CONFIRMED, 30);
+        const int blocks = dmrData_encode(&pkt, bursts);
+        REQUIRE(blocks > 0);
+        radio.hear(bursts, blocks, pkt.rate);
+        // Too late then
+        later = 0;
+    }
+    radio.run(2000);
+    CHECK(sent.empty());
+
+    strcpy(state.dmrSmsText, "forwarded");
+    state.dmrSmsDestination = PEER_ID;
+    radio.status.smsTxRequest = SMS_TX_REQUEST_DMR;
+    radio.run(2000);
+    CHECK(sent.size() == 1);
+    CHECK(radio.status.smsTxGeneration == 1);
+
+    radio.status.pttLocked = 0;
+    radio.run(2000);
+    CHECK(sent.size() == (1 + later));
+}
