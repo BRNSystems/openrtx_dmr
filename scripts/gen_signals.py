@@ -8,6 +8,7 @@
     gen_signals.py dsc --out dsc.wav                 # distress alert
     gen_signals.py dsc --kind test --out dsc.wav     # test call
     gen_signals.py atis --out atis.wav               # ship identification
+    gen_signals.py flex --out flex.wav               # pager
 
 Each signal is made from its published description alone (docs/specs/), not
 from the firmware, so that a mistake in the firmware shows.
@@ -108,8 +109,9 @@ def cmd_dsc(args) -> tuple:
                    + [DSC_NONE] * 3, 127),
     }
     call = dsc_audio(dsc_sequence(*calls[args.kind]))
-    # A distress alert is sent five times without a pause (11.1)
-    return np.tile(call, 5 if args.kind == "distress" else 1), 4200  # Index 2 (1.3.2)
+    # A distress alert is sent five times without a pause (11.1); the
+    # modulation index is 2 (1.3.2)
+    return np.tile(call, 5 if args.kind == "distress" else 1), 4200
 
 
 def cmd_atis(args) -> tuple:
@@ -257,6 +259,145 @@ def cmd_dfm(args) -> tuple:
     return np.convolve(signal, np.ones(width) / width, "same"), 4000
 
 
+# -- FLEX pagers (docs/specs/flex.md names the pages of the MC68175 data sheet)
+
+# Code in the synchronisation, symbols a second, levels
+FLEX_MODES = {"1600": (0x870C, 1600, 2), "3200": (0x7B18, 3200, 2),
+              "3200-4": (0xB068, 1600, 4), "6400": (0xDEA0, 3200, 4)}
+FLEX_DIGITS = "0123456789?U -]["
+
+
+def flex_word(info: int) -> str:
+    """The 32 bits of a word as they are sent, the lowest first."""
+    first = number_bits(info & 0x1FFFFF, 21)[::-1]
+    word = first + bch(first, "11101101001")
+    return word + str(word.count("1") % 2)
+
+
+def flex_summed(info: int) -> int:
+    """With the check of the first four bits: all groups add up to 15."""
+    total = sum((info >> i) & 15 for i in range(4, 21, 4))
+    return info | (15 - total) & 15
+
+
+def flex_check(words: list, width: int) -> int:
+    """Check character of a message (tables A-3 and A-9)."""
+    total = sum((w & 255) + (w >> 8 & 255) + (w >> 16) for w in words)
+    if width == 6:
+        total = (total & 63) + (total >> 6 & 3)
+    return ~total & ((1 << width) - 1)
+
+
+def flex_packed(values: list, bits: int, head: str, fill: int) -> list:
+    """Characters, low bit first, after some bits, in words of 21."""
+    text = head + "".join(number_bits(v, bits)[::-1] for v in values)
+    while len(text) % 21 and 21 - len(text) % 21 >= bits:
+        text += number_bits(fill, bits)[::-1]
+    text = text.ljust(-(-len(text) // 21) * 21, "0")
+    return [int(text[i:i + 21][::-1], 2) for i in range(0, len(text), 21)]
+
+
+def flex_address(capcode: int) -> list:
+    """One or two words (page A-30)."""
+    if capcode <= 1933312:
+        return [capcode + 32768]
+    if capcode < 2101249:
+        raise SystemExit("Error: no such capcode")
+    first, second = capcode - 2068481, (capcode - 2068481) // 32768
+    if capcode <= 1075843072:
+        return [first % 32768 + 1, 2097151 - second]
+    if capcode <= 3223326720:
+        return [first % 32768 + 1, 1933312 + second]
+    first = capcode - 2068479
+    return [first % 32768 + 2064383, 1867776 + first // 32768]
+
+
+def flex_message(kind: str, text: str) -> tuple:
+    """Type of the vector, its bits 14 to 20 and the words."""
+    if kind == "tone":
+        return 2, 1 << 1, []
+    if kind == "numeric":
+        words = flex_packed([FLEX_DIGITS.index(c) for c in text], 4, "00", 12)
+        check = flex_check(words, 6)
+        words[0] |= check >> 4
+        return 3, (len(words) - 1) | (check & 15) << 3, words
+    values = [ord(c) for c in text]
+    words = flex_packed([~sum(values) & 127] + values, 7, "", 3)
+    words.insert(0, 3 << 11)
+    words[0] |= flex_check(words, 10)
+    return 5, len(words), words
+
+
+def flex_phase(pages: list) -> list:
+    """The 88 words of a phase with these pages (page A-6)."""
+    addresses, vectors, messages = [], [], []
+    count = sum(len(flex_address(capcode)) for capcode, _, _ in pages)
+    place = 1 + 2 * count
+    for capcode, kind, text in pages:
+        address = flex_address(capcode)
+        type_, size, words = flex_message(kind, text)
+        extra = []
+        if len(address) == 2:
+            # The first word of the message is beside the vector
+            extra = [words.pop(0) if words else 0]
+        at = place + len(messages)
+        if kind == "tone":
+            vectors.append(flex_summed(type_ << 4 | 1 << 7))
+        else:
+            vectors.append(flex_summed(type_ << 4 | at << 7 | size << 14))
+        vectors += extra
+        addresses += address
+        messages += words
+    info = flex_summed((1 + count) << 10)
+    words = [info] + addresses + vectors + messages
+    if len(words) > 88:
+        raise SystemExit("Error: too long for a frame")
+    return words + [0x1FFFFF if i % 2 else 0 for i in range(len(words), 88)]
+
+
+def flex_frame(mode: str, phases: list, number: int) -> np.ndarray:
+    """Levels at 3200 a second, -3 to 3."""
+    code, rate, levels = FLEX_MODES[mode]
+    marker = 0xA6C6AAAA
+    # 16 bits more than the 32 of the start, a 1 is the lower frequency
+    sync = "10" * 16 + number_bits(code, 16) + number_bits(marker, 32)
+    sync += number_bits(code ^ 0xFFFF, 16) + "10" * 8
+    head = [-3 if c == "1" else 3 for c in sync]
+    info = flex_word(flex_summed(3 << 4 | (number % 128) << 8))
+    head += [3 if c == "1" else -3 for c in info]
+    out = [np.repeat(head, 2)]
+    out.append(np.repeat([3, -3] * (rate // 80), 3200 // rate))
+
+    sent = [[flex_word(w) for w in phase] for phase in phases]
+    columns = [[p[block * 8 + i][bit] == "1" for block in range(11)
+                for bit in range(32) for i in range(8)] for p in sent]
+    data = []
+    for i in range(2816):
+        for pair in range(rate // 1600):
+            high = columns[pair * 2][i]
+            inner = levels == 4 and columns[pair * 2 + 1][i]
+            data.append((3 if high else -3) // (3 if inner else 1))
+    out.append(np.repeat(data, 3200 // rate))
+    return np.concatenate(out)
+
+
+def cmd_flex(args) -> tuple:
+    page = [(args.capcode, args.kind, args.text)]
+    phases = [flex_phase([]) for _ in range(4)]
+    _, rate, levels = FLEX_MODES[args.mode]
+    # Phases of the mode, by the bit of a symbol and the symbol of a pair
+    used = [i for i in range(4)
+            if (i < 2 or rate == 3200) and (i % 2 == 0 or levels == 4)]
+    phases[used[args.phase % len(used)]] = flex_phase(page)
+    level = np.concatenate([flex_frame(args.mode, phases, i)
+                            for i in range(args.frames)]) / 3
+    n = np.arange(int(len(level) * RATE / 3200))
+    signal = level[n * 3200 // RATE]
+    # Rounded edges, an eighth of a millisecond
+    width = RATE // 8000
+    return np.convolve(signal, np.ones(width) / width, "same"), 4800
+
+
 def write(path: str, signal: np.ndarray, rate: int) -> None:
     """A mono 16-bit WAV file, resampled from RATE, with a quiet carrier
     before and after it."""
@@ -320,6 +461,17 @@ def main() -> int:
     p.add_argument("--lon", type=float, default=14.4167)
     p.add_argument("--height", type=float, default=1000)
     p.add_argument("--climb", type=float, default=5.0, help="m/s")
+
+    p = signal("flex", cmd_flex, "FLEX pager")
+    p.add_argument("--mode", choices=FLEX_MODES, default="1600",
+                   help="bits a second; 3200-4 is 3200 with four levels")
+    p.add_argument("--kind", choices=("alpha", "numeric", "tone"),
+                   default="alpha")
+    p.add_argument("--capcode", type=int, default=1234567)
+    p.add_argument("--text", default="FLEX test")
+    p.add_argument("--phase", type=int, default=0,
+                   help="which of the streams of the mode has the page")
+    p.add_argument("--frames", type=int, default=1, help="1.875 s each")
 
     args = ap.parse_args()
     samples, deviation = args.func(args)
