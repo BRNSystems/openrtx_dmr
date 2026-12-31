@@ -12,6 +12,16 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-31 (scripts on the radio):** `mduv3x0p` at 0557a0ba
+  (merged: automation), 14 targets, 152 tests OK, flashed (same source).
+  `docs/specs/automation.md`, Tools > Scripts, `rtxctl.py script`. Tried on
+  the radio, see MDUV380_TESTS.md; a script lost log lines written during a
+  transmission, fixed. **The DMR carrier is not off:** FM and DMR in one
+  recording lie within 0.1 kHz; the 1 kHz reported before was the USRP's own
+  offset and a mean over uneven symbols. dmr_tx_shift_100hz stays 30. Next:
+  CSBK preamble before DMR data (setting); after the hand check of the knob,
+  the low power watch.
+
 - **Saved 2026-12-31 (standby with the knob off):** `mduv3x0p` at a226ba4f
   (merged: standby, fm-pc-audio), 14 targets, 149 tests OK, flashed (same source). Settings
   > Security > Knob off: Stay on. Dark, silent, no keys, no TX, off after the

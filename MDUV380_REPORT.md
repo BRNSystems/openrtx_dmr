@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # MD-UV390 Plus 10 W: what is done and what remains
 
-State of 2026-12-31, `mduv3x0p` at a226ba4f, which the radio
+State of 2026-12-31, `mduv3x0p` at 0557a0ba, which the radio
 runs. Details of each item are in
 `MDUV380_PLAN.md`, the checks to run in `MDUV380_TESTS.md`.
 
@@ -15,7 +15,7 @@ runs. Details of each item are in
 - The planned features are built up to item 10 of 12 in the plan's "Future"
   list, except the parrot repeater,
   FleetSync sending and importing the factory codeplug's scan lists.
-- The software builds for all 14 targets and its 148 tests pass. This firmware
+- The software builds for all 14 targets and its 152 tests pass. This firmware
   is on the radio and runs without a recorded crash.
 - **The voice modes and most data modes work on the air, both directions**,
   tested with the USRP. Not tried: repeater DMR, private calls, SSTV, file

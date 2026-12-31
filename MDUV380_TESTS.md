@@ -16,7 +16,8 @@ present (shows OFF), Settings > Selcall and its keypad ID entry.
 ## A. With the USRP (B210), ISM 433.05-434.79 MHz, lowest power
 
 Allowed without asking (433.5 MHz, Min or 1 mW, short overs). B210:
-antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
+antenna on TX/RX of channel B (A has the WiFi antenna: never
+transmit there), receive on "TX/RX"; carrier offset
 `--offset 803`; `scripts/sdr_test.py`.
 
 1. Roger beep, each pattern (Beep, High-low, Rising, K, Chirp): hear it,
@@ -245,3 +246,18 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
 - [ ] Knob off set back to Power off: the radio powers down as before.
 - [x] FM with the PC's PTT (`a226ba4f`): the PC's tone on the air, silence without
   audio (9 Hz deviation, 199 Hz with the tone), never the microphone.
+
+### Scripts on the radio, `mduv3x0p` 0557a0ba
+
+- [x] Put, check (error with its line), start, stop, log, output, delete.
+- [x] Refused: TX without permission, on a receive-only channel, out of
+  433.05-434.79 MHz; pressing keys; changing `script_tx`.
+- [x] A PTT of 8 s ended at 5 s, the longest set (433.5 MHz, 1 mW, silence).
+- [x] An endless script and a second one in DMR, M17, YSF, FM: memory left,
+  the radio answers.
+- [x] Start at power-on: runs 6 s after the start.
+- [ ] By hand: a key held at power-on keeps scripts from starting.
+- [ ] By hand: Tools > Scripts on the screen, NOTIFY, BEEP and LED.
+- [ ] `.starting` goes away after a minute and at a normal switch-off.
+- [ ] The time limit in the modes other than FM.
+- [x] DMR carrier against FM in one recording: within 0.1 kHz.

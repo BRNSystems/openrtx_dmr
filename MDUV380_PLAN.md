@@ -165,6 +165,8 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     (messages, calls, signal, position, time), start at power-on; the same
     from the CLI. Transmitting off unless allowed, with limits. Branch
     `automation`.
+    Merged 2026-12-31 (`docs/specs/automation.md`). Left: events for received
+    files, SSTV pictures and raw DMR data.
 10i. standby with the knob off (user, 2026-12-31): a setting keeps the radio on
     when the volume knob is turned off, dark and silent. What it still does is
     chosen by settings: receive, low power watch, record, log, run scripts.
