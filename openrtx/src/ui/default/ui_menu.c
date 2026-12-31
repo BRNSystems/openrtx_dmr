@@ -26,6 +26,7 @@
 #include "ui/ui_default.h"
 #include "ui/ui_scan.h"
 #include "ui/ui_dual.h"
+#include "ui/ui_field.h"
 #include "interfaces/nvmem.h"
 #include "interfaces/cps_io.h"
 #include "core/cps_edit.h"
@@ -2693,6 +2694,9 @@ void _ui_drawMenuGPS(ui_state_t *ui_state)
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
               theme_color(THEME_TEXT), currentLanguage->gps);
     point_t fix_pos = {layout.line2_pos.x, CONFIG_SCREEN_HEIGHT * 2 / 5};
+#ifdef CONFIG_FIELD_TOOLS
+    _ui_fieldDrawFixed();
+#endif
     // Print GPS status, if no fix, hide details
     if(!last_state.gpsDetected)
         gfx_print(fix_pos, layout.line3_large_font, TEXT_ALIGN_CENTER,

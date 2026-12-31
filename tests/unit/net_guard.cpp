@@ -31,11 +31,12 @@ TEST_CASE("Files with passwords are not for the network", "[net_guard]")
 {
     for (const char *path :
          { "/", "/config", "/config/channels.csv", "/system", "/rec/1.wav",
-           "/config/", "/a/.hidden", "/a/..b", "/www/sys/settings.bin" })
+           "/config/", "/otpx", "/a/.hidden", "/a/..b", "/www/sys/settings.bin" })
         REQUIRE(netGuard_pathOk(path));
 
     for (const char *path :
-         { "/sys", "/sys/", "/sys/settings.bin", "/config/settings.ini",
+         { "/sys", "/sys/", "/sys/settings.bin", "/otp", "/otp/keys.txt",
+           "/www/../otp/keys.txt", "/config/settings.ini",
            "/config/settings.ini.bak", "/config/settings.tmp",
            "//sys/settings.bin", "/www/../sys/settings.bin", "/./sys", "/a//b",
            "/..", "/www/..", "/.", "", "sys/settings.bin" })

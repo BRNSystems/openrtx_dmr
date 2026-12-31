@@ -1,0 +1,252 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include "hwconfig.h"
+
+#ifdef CONFIG_FIELD_TOOLS
+
+#include "core/graphics.h"
+#include "core/settings_table.h"
+#include "core/state.h"
+#include "core/utils.h"
+#include "ui/ui_default.h"
+#include "ui/ui_field.h"
+#include <stdio.h>
+#include <string.h>
+
+#define ROW_SIZE 32       ///< Bytes of a text of a row.
+#define CLOCK_YEAR_MIN 25 ///< A clock before 2025 was never set.
+
+static int optionsEnter(void);
+static bool optionsKey(const kbd_msg_t msg, bool *home);
+static void optionsDraw(void);
+
+static const struct fieldTool optionsTool = {
+    .name = "Settings",
+    .enter = optionsEnter,
+    .key = optionsKey,
+    .draw = optionsDraw,
+};
+
+static const struct fieldTool *const tools[] = {
+#ifdef CONFIG_MISSED_CALLS
+    &ui_missedTool,
+#endif
+#ifdef CONFIG_SATELLITES
+    &ui_satellitesTool,
+#endif
+#ifdef CONFIG_RADAR
+    &ui_radarTool,
+#endif
+    &ui_placeTool,      &ui_fixedTool,
+#ifdef CONFIG_MORSE_TRAINER
+    &ui_morseTool,
+#endif
+#ifdef CONFIG_TOTP
+    &ui_totpTool,
+#endif
+    &optionsTool,
+};
+
+static const uint16_t options[] = {
+#ifdef CONFIG_MISSED_CALLS
+    SETTING_REC_MISSED,
+#endif
+    SETTING_GPS_FIXED,
+#ifdef CONFIG_SATELLITES
+    SETTING_SAT_DOPPLER,     SETTING_SAT_MIN_ELEVATION,
+#endif
+#ifdef CONFIG_RADAR
+    SETTING_RADAR_COURSE_UP,
+#endif
+#ifdef CONFIG_MORSE_TRAINER
+    SETTING_CW_TRAIN_SPEED,  SETTING_CW_TRAIN_LESSON,
+#endif
+};
+
+static const struct fieldTool *openTool; ///< NULL for the menu.
+static uint8_t menu;                     ///< Selected in the menu.
+static uint8_t option;                   ///< Selected in the options.
+
+int _ui_fieldEnter(void)
+{
+    openTool = NULL;
+    return 0;
+}
+
+static void closeTool(void)
+{
+    if ((openTool != NULL) && (openTool->leave != NULL))
+        openTool->leave();
+    openTool = NULL;
+}
+
+void _ui_fieldExit(void)
+{
+    closeTool();
+}
+
+uint8_t _ui_fieldMove(const uint8_t selected, const size_t count,
+                      const kbd_msg_t msg)
+{
+    if (msg.keys & (KEY_UP | KNOB_LEFT))
+        return (uint8_t)((selected + count - 1U) % count);
+    if (msg.keys & (KEY_DOWN | KNOB_RIGHT))
+        return (uint8_t)((selected + 1U) % count);
+
+    return selected;
+}
+
+bool _ui_fieldKey(const kbd_msg_t msg, bool *home)
+{
+    if (openTool != NULL) {
+        if (!openTool->key(msg, home))
+            closeTool();
+        return true;
+    }
+
+    if (msg.keys & KEY_ESC)
+        return false;
+
+    menu = _ui_fieldMove(menu, ARRAY_SIZE(tools), msg);
+    if ((msg.keys & KEY_ENTER) && (tools[menu]->enter() == 0))
+        openTool = tools[menu];
+    return true;
+}
+
+bool _ui_fieldTick(bool *sync_rtx)
+{
+    bool redraw = false;
+
+#ifdef CONFIG_SATELLITES
+    _ui_satellitesFollow(sync_rtx);
+#else
+    (void)sync_rtx;
+#endif
+#ifdef CONFIG_MISSED_CALLS
+    redraw = _ui_missedTick();
+#endif
+    if ((openTool != NULL) && (openTool->tick != NULL) && openTool->tick())
+        redraw = true;
+
+    return redraw;
+}
+
+bool _ui_fieldDrawTop(void)
+{
+#ifdef CONFIG_MISSED_CALLS
+    if (_ui_missedDrawTop())
+        return true;
+#endif
+#ifdef CONFIG_SATELLITES
+    return _ui_satellitesDrawTop();
+#else
+    return false;
+#endif
+}
+
+/*
+ * Options: the settings of the tools
+ */
+
+static int optionsEnter(void)
+{
+    option = 0;
+    return 0;
+}
+
+static bool optionsKey(const kbd_msg_t msg, bool *home)
+{
+    (void)home;
+    if (msg.keys & KEY_ESC)
+        return false;
+
+    option = _ui_fieldMove(option, ARRAY_SIZE(options), msg);
+    if (msg.keys & (KEY_ENTER | KEY_RIGHT))
+        _ui_settingsListChange(options[option], true);
+    else if (msg.keys & KEY_LEFT)
+        _ui_settingsListChange(options[option], false);
+
+    return true;
+}
+
+static void optionRow(const size_t index, char *left, char *right,
+                      const size_t size)
+{
+    _ui_settingsListLabel(left, (uint8_t)size, options[index]);
+    _ui_settingsListValue(right, (uint8_t)size, options[index]);
+}
+
+static void optionsDraw(void)
+{
+    _ui_fieldList(optionsTool.name, ARRAY_SIZE(options), option, optionRow);
+}
+
+/*
+ * Drawing
+ */
+
+void _ui_fieldTitle(const char *title)
+{
+    _ui_printFitted(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+                    theme_color(THEME_TEXT), _ui_lineWidth(), "%s", title);
+}
+
+void _ui_fieldList(const char *title, const size_t count, const size_t selected,
+                   fieldRow_t row)
+{
+    const size_t rows = _ui_menuRows();
+    const size_t first = (selected < rows) ? 0 : (selected - rows + 1U);
+    point_t pos = layout.line1_pos;
+    char left[ROW_SIZE];
+    char right[ROW_SIZE];
+
+    _ui_fieldTitle(title);
+    for (size_t i = first; (i < count) && (i < (first + rows)); i++) {
+        left[0] = '\0';
+        right[0] = '\0';
+        row(i, left, right, ROW_SIZE);
+        _ui_toolsRow(pos, i == selected, left, right);
+        pos.y += layout.menu_h;
+    }
+}
+
+void _ui_fieldMessage(const char *title, const char *message)
+{
+    _ui_fieldTitle(title);
+    _ui_printFitted(layout.line2_pos, layout.menu_font, TEXT_ALIGN_CENTER,
+                    theme_color(THEME_TEXT), _ui_lineWidth(), "%s", message);
+}
+
+uint32_t _ui_fieldClock(const datetime_t *time)
+{
+    return (time->year < CLOCK_YEAR_MIN) ? 0 : datetime_toSeconds(time);
+}
+
+void _ui_fieldTime(char *buf, const size_t size, const uint32_t time)
+{
+    const datetime_t local = utcToLocalTime(datetime_fromSeconds(time),
+                                            last_state.settings.utc_timezone);
+
+    snprintf(buf, size, "%02d:%02d", local.hour, local.minute);
+}
+
+static void menuRow(const size_t index, char *left, char *right,
+                    const size_t size)
+{
+    (void)right;
+    snprintf(left, size, "%s", tools[index]->name);
+}
+
+void _ui_drawField(void)
+{
+    if (openTool != NULL)
+        openTool->draw();
+    else
+        _ui_fieldList("More tools", ARRAY_SIZE(tools), menu, menuRow);
+}
+
+#endif // CONFIG_FIELD_TOOLS

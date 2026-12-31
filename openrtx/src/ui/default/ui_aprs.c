@@ -9,6 +9,7 @@
 #include "core/aprs_stations.h"
 #include "core/gps.h"
 #include "core/graphics.h"
+#include "core/position.h"
 #include "core/settings_table.h"
 #include "core/utils.h"
 #include "interfaces/delays.h"
@@ -45,6 +46,11 @@ void _ui_aprsHeard(const struct aprs_station *heard)
 size_t _ui_aprsCount(void)
 {
     return stations.count;
+}
+
+const struct aprs_station_list *_ui_aprsStations(void)
+{
+    return &stations;
 }
 
 void _ui_aprsSelect(const size_t index)
@@ -99,28 +105,31 @@ void _ui_drawAprsStations(ui_state_t *ui_state)
 
 static void printRange(char *buf, const size_t size)
 {
-    const gps_t *gps = &last_state.gps_data;
+    struct position here;
 
     if (!shown.hasPosition) {
         snprintf(buf, size, "No position");
         return;
     }
 
-    if (!gps_hasPosition(gps)) {
+    position_get(&here, &last_state.gps_data, &last_state.settings);
+    if (here.source == POSITION_NONE) {
         snprintf(buf, size, "No GPS fix");
         return;
     }
 
-    const uint32_t m = gps_distance(gps->latitude, gps->longitude,
+    const uint32_t m = gps_distance(here.latitude, here.longitude,
                                     shown.latitude, shown.longitude);
-    const uint16_t deg = gps_bearing(gps->latitude, gps->longitude,
+    const uint16_t deg = gps_bearing(here.latitude, here.longitude,
                                      shown.latitude, shown.longitude);
+    const char *from = (here.source == POSITION_FIXED) ? " fixed" : "";
     if (m < METRES_PER_KM)
-        snprintf(buf, size, "%lum %udeg", (unsigned long)m, deg);
+        snprintf(buf, size, "%lum %udeg%s", (unsigned long)m, deg, from);
     else
-        snprintf(buf, size, "%lu.%lukm %udeg",
+        snprintf(buf, size, "%lu.%lukm %udeg%s",
                  (unsigned long)(m / METRES_PER_KM),
-                 (unsigned long)((m % METRES_PER_KM) / METRES_PER_100M), deg);
+                 (unsigned long)((m % METRES_PER_KM) / METRES_PER_100M), deg,
+                 from);
 }
 
 static void printCoordinate(char *buf, const size_t size,

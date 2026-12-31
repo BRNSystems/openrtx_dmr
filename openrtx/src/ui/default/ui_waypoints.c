@@ -10,6 +10,7 @@
 
 #include "core/gps.h"
 #include "core/graphics.h"
+#include "core/position.h"
 #include "core/state.h"
 #include "core/waypoints.h"
 #include "ui/ui_default.h"
@@ -143,11 +144,12 @@ static int entryValue(char *buf, uint8_t max_len, uint8_t index)
         return -1;
 
     buf[0] = '\0';
-    if (gps_hasPosition(&last_state.gps_data)) {
+    struct position here;
+    if (position_get(&here, &last_state.gps_data, &last_state.settings)
+        != POSITION_NONE) {
         const struct waypoint *point = &list.point[index];
         _ui_waypointsDistance(buf, max_len,
-                              gps_distance(last_state.gps_data.latitude,
-                                           last_state.gps_data.longitude,
+                              gps_distance(here.latitude, here.longitude,
                                            point->latitude, point->longitude));
     }
 
@@ -162,9 +164,15 @@ static void drawLine(const point_t pos, const char *text)
 
 void _ui_drawWaypoints(ui_state_t *ui_state)
 {
+    struct position here;
+    const char *title = "Waypoints";
+
+    if (position_get(&here, &last_state.gps_data, &last_state.settings)
+        == POSITION_FIXED)
+        title = "Waypoints, fixed";
     gfx_clearScreen();
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-              theme_color(THEME_TEXT), deleting ? "Delete?" : "Waypoints");
+              theme_color(THEME_TEXT), "%s", deleting ? "Delete?" : title);
 
     if (message != NULL) {
         drawLine(layout.line2_pos, message);

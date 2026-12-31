@@ -49,6 +49,7 @@ The microphone in these modes was not tried.
 | Between radios | file transfer, mesh, radio games |
 | Network | IP over DMR and M17, ping, confirmed data; USB Network on Windows and macOS; web page and test services, also by radio; password; other addresses than 12.x |
 | Recorder | sending a recording, recording your own FM |
+| More tools | all of them, see [More tools](more-tools.md) |
 | GPS | waypoints, trip, signal log, nearest repeaters outdoors |
 | Scope | Auto listen with real signals |
 | Standby | how long the battery lasts, what Battery save saves |
@@ -70,7 +71,7 @@ They may work. Try them with a dummy load or low power before you count on them.
 - Nothing proves who sent a digital message. Anybody can use any callsign or ID.
 - The serial port asks for no password. UDP and the web page do, but do not
   encrypt. The password is kept as text on the radio.
-- The PIN does not protect the files.
+- The PIN does not protect the files, nor the keys of the one-time codes in them.
 - Factory programming software does not work.
 - The 16 MB flash is shared by all files. With voice files and a user list about
   3.5 MB were free.

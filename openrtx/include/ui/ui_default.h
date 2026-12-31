@@ -1431,6 +1431,15 @@ void _ui_drawSettingsList(ui_state_t *ui_state, const char *title,
 int _ui_settingsListValue(char *buf, uint8_t max_len, const uint16_t id);
 
 /**
+ * Label of a setting: the end of its menu path in its help.
+ *
+ * @param buf: filled with the label.
+ * @param max_len: size of buf.
+ * @param id: enum settingId.
+ */
+void _ui_settingsListLabel(char *buf, uint8_t max_len, const uint16_t id);
+
+/**
  * Label of an entry of the settings list drawn last, for the help of the
  * screen showing it.
  *
@@ -1856,6 +1865,11 @@ void _ui_aprsHeard(const struct aprs_station *heard);
  * @return the stations in the list of the APRS screen.
  */
 size_t _ui_aprsCount(void);
+
+/**
+ * @return the list itself, only for the UI thread.
+ */
+const struct aprs_station_list *_ui_aprsStations(void);
 
 /**
  * Pick the station the details screen shows. The details keep a copy, so a

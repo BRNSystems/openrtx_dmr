@@ -1,0 +1,148 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
+# More tools
+
+[Back to the guide](README.md)
+
+**Menu > Tools > More tools**: tools for use outdoors. Their settings are in
+**More tools > Settings**; Enter changes one.
+
+They were tested by programs and in the emulator, not yet on a radio.
+
+## Satellites
+
+Shows when satellites fly over you, and corrects the frequency for their speed.
+It never transmits.
+
+1. On the PC, download a file of two-line elements (TLE) of amateur satellites.
+2. Pick the ones you want and copy them to the radio:
+
+```
+scripts/tle_select.py amateur.txt -s ISS -s 27607 -o sats.txt
+scripts/rtxctl.py mkdir /sat
+scripts/rtxctl.py put sats.txt /sat/sats.txt
+```
+
+3. Open **Satellites**. The radio needs its position and the right time.
+
+The list shows the passes of the next 24 hours: name, start, highest elevation
+in degrees. Enter shows one: the way over the sky (north is up, east is right),
+then start, highest point and end. Below are the direction, the distance and
+the frequency shift now.
+
+Enter again follows the satellite: you are back on the main screen, and its
+elevation stands in place of the clock. With **Track shift** on RX or RX+TX the
+radio also moves the frequency of your channel, in steps of 500 Hz, while the
+satellite is in sight. Tune the channel to the published frequency. Do the same
+again to stop; at the end of the pass it stops by itself.
+
+Get new elements every week or two. The radio reads 24 satellites at most.
+Very high ones, such as QO-100, are left out.
+
+## Radar
+
+The APRS stations you heard, around you. You are in the middle.
+
+| Key | What it does |
+|---|---|
+| Up, Down | a smaller or larger range, 500 m to 500 km |
+| Left, Right, knob | select another station |
+| Enter | north up, or the direction you move in up |
+
+The top line is the selected station. On the right are the range, what is up,
+and the distance and direction to the station. An open square on the edge is a
+station out of range. The direction needs you to move at 3 km/h or more; when
+you stand still, north is up and it says "Standing".
+
+The stations are those of **Menu > APRS**: the last 12 heard since power on.
+
+## Locator, sun
+
+Your locator with 8 characters, as JO43XN84, and the times of today: sunrise,
+sunset, length of the day, dawn, dusk and the highest sun. They are in the local
+time set on the radio. Hills are not counted.
+
+## Fixed position
+
+Tell the radio where it is, for use indoors or with the GPS off. The satellites,
+the radar, the locator, the waypoints, the APRS stations and the nearest
+repeaters then work without a GPS fix. They say "fixed" while they use it. As
+soon as the GPS has a fix, that one is used.
+
+- **Lat**, **Lon**: Enter, type degrees with decimals, Enter. `*` is the point,
+  `#` the minus sign for south or west, Esc deletes.
+- **Take from GPS** keeps where you are now.
+- **Without a fix** switches it on and off.
+
+The fixed position is never transmitted: beacons need the GPS.
+
+## Missed calls
+
+Somebody called you and you were not there: private DMR calls to your ID and M17
+calls to your callsign that you did not answer within a minute. The main screen
+shows "1 missed" in turns with the clock until you look.
+
+The list has the caller and the time; new ones have a `*`. Enter opens a call,
+Enter again plays its recording, `9` deletes the entry.
+
+In **More tools > Settings**, **No answer**:
+
+| Choice | What it does |
+|---|---|
+| Off | nothing |
+| List | the calls are listed (as delivered) |
+| Record | they are recorded too |
+
+With List there is a recording only if the [recorder](recorder.md) records
+received DMR or M17 by itself. The event log must be on. Calls to a group are
+never listed.
+
+## Morse trainer
+
+The radio plays a letter, you type it. Only the speaker is used, nothing is
+transmitted.
+
+| Key | What it does |
+|---|---|
+| 0 to 9 | type a letter: `2` is A, again B, again C |
+| Enter | answer |
+| `#` | play it again |
+| Up, Down, knob | next or previous lesson |
+
+Lesson 1 has K and M, each lesson adds one letter. Go on when you have about 90 %
+right. **CW speed** in **More tools > Settings** is 8, 12, 16 or 24 words per
+minute.
+
+## One-time codes
+
+The six digits a web site asks for after the password (TOTP), without a phone.
+
+**Warning: the keys are not protected.** They lie readable in a file on the
+radio. Whoever holds the radio, or copies its files, can make your codes. The
+PIN does not help. Do not use it for accounts that matter, and keep the recovery
+codes of the service somewhere else.
+
+Write a file with one account a line: a name, a comma and the key the service
+shows when you ask for "manual entry". Copy it to the radio, then delete it on
+the PC:
+
+```
+Mail,GEZD GNBV GY3T QOJQ
+Server,GEZDGNBVGY3TQOJQ,8,60
+```
+
+```
+scripts/rtxctl.py mkdir /otp
+scripts/rtxctl.py put keys.txt /otp/keys.txt
+```
+
+The two numbers at the end are the digits and the seconds a code lasts; leave
+them out for 6 and 30. Open **One-time codes**, read the warning, Enter, choose
+the account, Enter.
+
+The time must be right to about 30 seconds. "GPS time" is good. With "Time of the
+radio" in red check the clock if a code is refused.

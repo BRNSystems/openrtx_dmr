@@ -316,6 +316,15 @@ static const char *const NAMES[] = {
     "net_ip",
     "aprs_fec",
     "same_rx",
+    "sat_doppler",
+    "sat_min_elevation",
+    "radar_course_up",
+    "gps_fixed",
+    "gps_fixed_lat",
+    "gps_fixed_lon",
+    "rec_missed",
+    "cw_train_speed",
+    "cw_train_lesson",
 };
 
 static bool isNumber(const struct settingInfo *info)

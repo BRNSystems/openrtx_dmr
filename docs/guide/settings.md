@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 252 settings in use.
+There are 261 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -51,6 +51,7 @@ There are 252 settings in use.
 - [Settings > DMR Extras](#settings--dmr-extras)
 - [Settings > Radio > File transfer](#settings--radio--file-transfer)
 - [Tools > Scripts > Settings](#tools--scripts--settings)
+- [Tools > More tools > Settings](#tools--more-tools--settings)
 - [Set elsewhere](#set-elsewhere)
 - [Unused](#unused)
 
@@ -397,6 +398,18 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | From MHz | `script_tx_low_hz` | radio | 0 to 4294967295 | 433050000 | Lowest frequency scripts may transmit on, Hz. |
 | To MHz | `script_tx_high_hz` | radio | 0 to 4294967295 | 434790000 | Highest frequency scripts may transmit on, Hz. |
 
+## Tools > More tools > Settings
+
+| Entry | Key | Section | Values | Default | Meaning |
+|---|---|---|---|---|---|
+| Track shift | `sat_doppler` | gps | 0 = Off<br>1 = RX<br>2 = RX+TX | 0 = Off | Frequency correction for the speed of a station in space, while the radio keeps track of it: when it receives, or also when it transmits. |
+| Lowest track | `sat_min_elevation` | gps | 0 = 0<br>1 = 5<br>2 = 10<br>3 = 15<br>4 = 20<br>5 = 25<br>6 = 30<br>7 = 35<br>8 = 40<br>9 = 45 | 2 = 10 | A station in space that rises less high than this is not listed. |
+| Top of map | `radar_course_up` | gps | 0 = N<br>1 = Direction | 0 = N | What is at the top of the map of APRS stations: N, or the direction the radio goes in. |
+| Own position | `gps_fixed` | gps | 0 = Off<br>1 = On | 0 = Off | Without GPS, use the position stored in the radio, for what the screen shows. It is never sent. |
+| No answer | `rec_missed` | recorder | 0 = Off<br>1 = List<br>2 = Record | 1 = List | Calls to the own ID or callsign that get no answer: a list of them, and their number on the screen. With Record each call to this radio is also recorded. It needs the event log. |
+| CW speed | `cw_train_speed` | cw | 0 = 8<br>1 = 12<br>2 = 16<br>3 = 24 | 1 = 12 | Speed of the CW letters of More tools, in words per minute (WPM). |
+| CW letters | `cw_train_lesson` | cw | 1 to 35 | 1 | How many letters the CW of More tools has: 1 is the first two, each step adds one. |
+
 ## Set elsewhere
 
 These have no entry in a settings menu. Change them where the first column
@@ -442,6 +455,8 @@ says, in the file, or with `rtxctl.py config set`.
 | USB Network > Web pages > Radio settings | `net_page_config` | storage | 0 = Off<br>1 = On | 0 = Off | Show the frequency, the mode and the settings on the web page. Needs the password. |
 | USB Network > Web pages > Page scripts | `net_page_run` | storage | 0 = Off<br>1 = On | 0 = Off | Show what a script in the folder www writes on the web page. Needs the password. |
 | USB Network > Web pages > All files | `net_page_files` | storage | 0 = Off<br>1 = On | 0 = Off | Show all files but the settings and keys on the web page. Needs the password. |
+| - | `gps_fixed_lat` | gps | -90000000 to 90000000 | 0 | The stored position, N. Set it in More tools. |
+| - | `gps_fixed_lon` | gps | -180000000 to 180000000 | 0 | The stored position. Set it in More tools. |
 
 ## Unused
 

@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "core/morse_trainer.h"
 #include "core/dmr_call.h"
 #include "core/usb_sound.h"
 #include "core/settings.h"
@@ -277,4 +278,13 @@ const settings_t default_settings =
     .netAddress = NET_ADDRESS_PRIVATE,  // 12.x is of the Internet
     .netIp = "",
 #endif
+    .satDoppler = SAT_DOPPLER_OFF,      // No Doppler correction
+    .satMinElevation = 2,               // Passes from 10 degrees up
+    .radarCourseUp = false,                // North at the top of the radar
+    .gpsFixed = false,                     // The fixed position is not used
+    .gpsFixedLat = 0,                      // Not set
+    .gpsFixedLon = 0,                      // Not set
+    .recMissed = MISSED_LIST,              // Missed calls are listed
+    .cwTrainSpeed = MORSE_SPEED_12,        // Morse trainer at 12 words a minute
+    .cwTrainLesson = 1,                    // The first two letters
 };

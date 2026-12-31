@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "core/morse_trainer.h"
 #include "core/dmr_call.h"
 #include "core/m17_speed.h"
 #include "core/usb_sound.h"
@@ -23,6 +24,7 @@
 #include "core/mdc_tx.h"
 #include "core/selcall.h"
 #include "core/tone_search.h"
+#include "core/sat_track.h"
 #include "core/scan.h"
 #include "core/sstv_save.h"
 #include "core/utils.h"
@@ -55,6 +57,7 @@ enum settingLimit {
     TIMEZONE_MAX = 28,        ///< UTC+14, in half hours.
     SQL_LEVEL_MAX = 15,       ///< As the menu.
     M17_CAN_MAX = 15,
+    SAT_MIN_ELEVATION_MAX = 9, ///< 45 degrees.
     CW_WPM_MIN = 5,           ///< As the menu.
     CW_WPM_MAX = 60,
     BRIGHTNESS_MIN = 5,       ///< As the menu.
@@ -449,6 +452,15 @@ static const struct settingInfo table[SETTING_COUNT] = {
                          .type = SETTING_STRING },
     [SETTING_APRS_FEC] = NUM("aprs_fec", 0, APRS_FEC_NUM - 1),
     [SETTING_SAME_RX] = NUM("same_rx", 0, SAME_RX_NUM - 1),
+    [SETTING_SAT_DOPPLER] = NUM("sat_doppler", 0, SAT_DOPPLER_NUM - 1),
+    [SETTING_SAT_MIN_ELEVATION] = NUM("sat_min_elevation", 0, SAT_MIN_ELEVATION_MAX),
+    [SETTING_RADAR_COURSE_UP] = FLAG("radar_course_up"),
+    [SETTING_GPS_FIXED] = FLAG("gps_fixed"),
+    [SETTING_GPS_FIXED_LAT] = NUM("gps_fixed_lat", -90000000, 90000000),
+    [SETTING_GPS_FIXED_LON] = NUM("gps_fixed_lon", -180000000, 180000000),
+    [SETTING_REC_MISSED] = NUM("rec_missed", 0, MISSED_NUM - 1),
+    [SETTING_CW_TRAIN_SPEED] = NUM("cw_train_speed", 0, MORSE_SPEED_NUM - 1),
+    [SETTING_CW_TRAIN_LESSON] = NUM("cw_train_lesson", 1, MORSE_LESSONS),
 };
 // clang-format on
 
@@ -934,6 +946,24 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->netAirShare;
         case SETTING_NET_ADDRESS:
             return s->netAddress;
+        case SETTING_SAT_DOPPLER:
+            return s->satDoppler;
+        case SETTING_SAT_MIN_ELEVATION:
+            return s->satMinElevation;
+        case SETTING_RADAR_COURSE_UP:
+            return s->radarCourseUp;
+        case SETTING_GPS_FIXED:
+            return s->gpsFixed;
+        case SETTING_GPS_FIXED_LAT:
+            return s->gpsFixedLat;
+        case SETTING_GPS_FIXED_LON:
+            return s->gpsFixedLon;
+        case SETTING_REC_MISSED:
+            return s->recMissed;
+        case SETTING_CW_TRAIN_SPEED:
+            return s->cwTrainSpeed;
+        case SETTING_CW_TRAIN_LESSON:
+            return s->cwTrainLesson;
         case SETTING_M17_SPEED:
             return s->m17Speed;
         case SETTING_M17_PREAMBLE:
@@ -1571,6 +1601,33 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         case SETTING_NET_ADDRESS:
             s->netAddress = v;
             break;
+        case SETTING_SAT_DOPPLER:
+            s->satDoppler = v;
+            break;
+        case SETTING_SAT_MIN_ELEVATION:
+            s->satMinElevation = v;
+            break;
+        case SETTING_RADAR_COURSE_UP:
+            s->radarCourseUp = v;
+            break;
+        case SETTING_GPS_FIXED:
+            s->gpsFixed = v;
+            break;
+        case SETTING_GPS_FIXED_LAT:
+            s->gpsFixedLat = v;
+            break;
+        case SETTING_GPS_FIXED_LON:
+            s->gpsFixedLon = v;
+            break;
+        case SETTING_REC_MISSED:
+            s->recMissed = v;
+            break;
+        case SETTING_CW_TRAIN_SPEED:
+            s->cwTrainSpeed = v;
+            break;
+        case SETTING_CW_TRAIN_LESSON:
+            s->cwTrainLesson = v;
+            break;
         case SETTING_M17_SPEED:
             s->m17Speed = v;
             break;
@@ -1846,7 +1903,9 @@ static const struct {
     { "m17_", SECTION_M17 },       { "ysf_", SECTION_YSF },
     { "chip_", SECTION_MODEM },    { "scan_", SECTION_SCAN },
     { "dual_", SECTION_DUAL },     { "gps_", SECTION_GPS },
-    { "utc_", SECTION_GPS },       { "rtty_", SECTION_RTTY },
+    { "utc_", SECTION_GPS },       { "sat_", SECTION_GPS },
+    { "radar_", SECTION_GPS },
+    { "rtty_", SECTION_RTTY },
     { "pocsag_", SECTION_POCSAG }, { "cw_", SECTION_CW },
     { "aprs_", SECTION_APRS },     { "ook", SECTION_OOK },
     { "sstv_", SECTION_SSTV },     { "scope_", SECTION_SCOPE },

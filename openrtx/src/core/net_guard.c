@@ -22,8 +22,9 @@
 #define FS_READ_PATH 6
 #define FS_WRITE_PATH 5
 
-/// Holds the PIN and the network password: the directory and all below.
-static const char systemDir[] = "/sys";
+/// Directories with all below: the PIN and the network password, and the keys
+/// of the one-time codes (core/totp.h).
+static const char *const secretDirs[] = { "/sys", "/otp" };
 /// The same as text, its temporary file and its backup.
 static const char settingsFile[] = "/config/settings";
 
@@ -51,13 +52,15 @@ static bool isPlain(const char *path)
 
 bool netGuard_pathOk(const char *path)
 {
-    const size_t len = sizeof(systemDir) - 1;
-
     if (isPlain(path) == false)
         return false;
-    if ((strncmp(path, systemDir, len) == 0)
-        && ((path[len] == '/') || (path[len] == '\0')))
-        return false;
+
+    for (size_t i = 0; i < ARRAY_SIZE(secretDirs); i++) {
+        const size_t len = strlen(secretDirs[i]);
+        if ((strncmp(path, secretDirs[i], len) == 0)
+            && ((path[len] == '/') || (path[len] == '\0')))
+            return false;
+    }
 
     return strncmp(path, settingsFile, sizeof(settingsFile) - 1) != 0;
 }

@@ -63,7 +63,7 @@ what is built is in [guide/](guide/README.md); what was tried on a radio is in
 | NXDN | RF | `docs/spec/nxdn.md`; modem 10.5 | works (RF) | both | no | 2400 sym/s TX via chip, RX via FM copy | AMBE+2 already here (`lib/openambe`) | 15 KB / 5 KB / high | no | high |
 | DMRA AES-256 voice | AES | README "What it adds", "Status" | works | 10 W | no, spec only: [aes256.md](specs/aes256.md) | OFB on AMBE parameters, MI via LFSR and Late-Entry | Optional `CONFIG_DMR_AES256`, off by default; key over host link | 6 KB / 0.5 KB / low | no | high (legal) |
 | DMR SMS | UV390, RT3S | UV390 README (not interoperable); RT3S `dmrSms.c` | exp | both | **yes** (5 formats) | Interop pitfalls | – | – | no | – |
-| Satellites / Doppler | RT3S, OpenGD77 | RT3S `satellite.c` (from OpenGD77) | works | both | no | TLE propagation, Doppler steps | Later; large | 15 KB / 2 KB / med | no | med |
+| Satellites / Doppler | RT3S, OpenGD77 | RT3S `satellite.c` (from OpenGD77) | works | both | yes: [spec](specs/satellites.md); not tried with a satellite | TLE propagation, Doppler steps | Later; large | 15 KB / 2 KB / med | no | med |
 | Home screens, analog S-meter, themes | TW, PH | TW README; PH `uiAnalogMeter.c` | works | both | home screens and themes: [spec](specs/home-screen.md); no analog meter | Layout ideas | Optional large-frequency layout | 4 KB / – / – | no | low |
 | Languages | TA8, PH | README | works | both | EN/ES only | – | Not planned | – | – | – |
 | Web flasher, phone link | TA8 | README "Link" | works | both | no | – | Out of scope (host tools) | – | – | – |
@@ -182,7 +182,7 @@ needs the M17 mod (audio through the MCU), **no** with the reason.
 | Automatic "ALL" mode: hear any mode on one frequency, answer in it | TA8 (planned) | yes | mode detection by sync, cycling the OpModes; large, needs care with timing |
 | Mic gain per digital mode | TA8 | yes | built for FM and DMR |
 | APRS digipeater and iGate-less KISS TNC over USB | RF, MC (KISS modem) | yes | built ([spec](specs/kiss-tnc.md)), over the host link or the serial port |
-| APRS stations list with distance, radar view, messages auto-ack | RT3S | yes | station list built, also Mic-E ([spec](specs/aprs-mice.md)); no radar view |
+| APRS stations list with distance, radar view, messages auto-ack | RT3S | yes | station list built, also Mic-E ([spec](specs/aprs-mice.md)); radar view: [spec](specs/radar.md) |
 | Weather balloons: radiosonde RS41 | | mod | built ([spec](specs/radiosonde.md)); not tried on the air |
 | Weather alerts of NOAA stations (SAME) in FM | | yes | built ([spec](specs/weather-alerts.md)); not tried on the air |
 | Global APRS beacon on its own TX frequency | TA8, RT3S | yes | beacon QSY and return; 1 KB |
@@ -203,7 +203,7 @@ needs the M17 mod (audio through the MCU), **no** with the reason.
 | Coverage survey: signal level with GPS position, logged | RT3S | yes (GPS) | built: Signal log, `/signal/YYYYMMDD.csv` |
 | Radio check screen: each over's length, average and peak level | RT3S | yes | from the RSSI the scope already reads; 2 KB |
 | EMCOM tools: PACE channel plan, schedules, net control list | RT3S | yes | screens over channels and the RTC; 4 KB |
-| Satellites with Doppler | RT3S (section 1) | yes | TLE file in littlefs; large |
+| Satellites with Doppler | RT3S (section 1) | yes | built: [spec](specs/satellites.md) |
 | Scope: peak hold, strongest marker, re-centre the VFO on it, band presets | RT3S, K5 | yes | built ([spec](specs/band-scope.md)) |
 | Scope stops and plays the captured signal | PH | yes | built: Auto listen ([spec](specs/band-scope.md)) |
 | Scan lists, temporary channel exclusion, squelch and step on keys | K5 | yes | built ([spec](specs/scan.md)) |
@@ -346,11 +346,11 @@ than what is online. What was missing here, most useful first:
 | 9 | Position inside DMR voice calls | open |
 | 10 | DMR tones: talk, refused, end of call | done, as 1 |
 | 11 | Low battery warnings, time left | warnings done, same; time left open |
-| 12 | Fixed position without GPS | open |
+| 12 | Fixed position without GPS | built: [spec](specs/position.md); not in beacons |
 | 13 | SOS over APRS | open; transmits by itself, so off by default |
 | 14 | Even level of DMR voices | open |
 | 15 | Browsing YSF rooms | open |
-| 16 | Locator, sunrise and sunset, day and night theme | open |
+| 16 | Locator, sunrise and sunset, day and night theme | locator and sun: [spec](specs/position.md); theme open |
 
 Built here but doing less than elsewhere: delivery status of DMR texts typed
 on the radio, DMR monitor on one key, Doppler and ISS presets for SSTV, span

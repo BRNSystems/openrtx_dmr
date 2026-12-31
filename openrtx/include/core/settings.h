@@ -408,6 +408,16 @@ typedef struct
             netAddress     : 2;          // enum netAddressing, USB Network
     char    netIp[SETTINGS_NET_IP_MAX + 1]; // Own address, "44.1.2.3/24"
 #endif
+    uint8_t satDoppler     : 2,          // enum satDoppler
+            satMinElevation : 4,         // Lowest pass listed, 5 degrees
+            radarCourseUp  : 1,          // Radar of APRS stations: course up
+            gpsFixed       : 1;          // Fixed position without a GPS fix
+    int32_t gpsFixedLat;                 // Millionths of a degree, + north
+    int32_t gpsFixedLon;                 // + east
+    uint8_t recMissed      : 2,          // enum missedMode
+            cwTrainSpeed   : 2,          // enum morseSpeed
+            _reservedMc1   : 4;
+    uint8_t cwTrainLesson;               // Of the Morse trainer, 1 to 35
 }
 __attribute__((packed)) settings_t;
 
@@ -944,6 +954,26 @@ enum netPage {
     NET_PAGE_RUN,            ///< Scripts in /www that write a page.
     NET_PAGE_FILES,          ///< Every file but the secret ones.
     NET_PAGE_NUM,            ///< Number of them, not one.
+};
+
+/**
+ * Frequencies corrected for the Doppler shift, core/sat_track.h.
+ */
+enum satDoppler {
+    SAT_DOPPLER_OFF = 0, ///< None.
+    SAT_DOPPLER_RX,      ///< The receiver's.
+    SAT_DOPPLER_BOTH,    ///< The transmitter's too.
+    SAT_DOPPLER_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * Calls to this radio that nobody answers, core/missed_calls.h.
+ */
+enum missedMode {
+    MISSED_OFF = 0, ///< Not looked for.
+    MISSED_LIST,    ///< Listed, with the recording if there is one.
+    MISSED_RECORD,  ///< Every call to this radio is also recorded.
+    MISSED_NUM,     ///< Number of choices, not a choice.
 };
 
 /// Default range scripts may transmit in, Hz: the 433 MHz ISM band.

@@ -28,6 +28,7 @@
 #define PALETTE_NAMES                                               \
     "Black|White|Grey|Charcoal|Light grey|Red|Dark red|Green|Lime|" \
     "Dark green|Blue|Navy|Yellow|Amber|Orange|Cyan|Magenta|Pink"
+#define MT "Tools > More tools > Settings > "
 #define D "Settings > Display > "
 #define G "Settings > GPS > "
 #define T "Settings > Radio > TX & shift > "
@@ -1248,6 +1249,47 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "Show all files but the settings and keys on the web page. Needs "
           "the password.",
           OFF_ON),
+    [SETTING_SAT_DOPPLER] = H(MT "Track shift",
+                              "Frequency correction for the speed of a "
+                              "station in space, while the radio keeps track "
+                              "of it: when it receives, or also when it "
+                              "transmits.",
+                              "Off|RX|RX+TX"),
+    [SETTING_SAT_MIN_ELEVATION] = H(MT "Lowest track",
+                                    "A station in space that rises less high "
+                                    "than this is not listed.",
+                                    "0|5|10|15|20|25|30|35|40|45"),
+    [SETTING_RADAR_COURSE_UP] = H(MT "Top of map",
+                                  "What is at the top of the map of APRS "
+                                  "stations: N, or the direction the radio "
+                                  "goes in.",
+                                  "N|Direction"),
+    [SETTING_GPS_FIXED] = H(MT "Own position",
+                            "Without GPS, use the position stored in the "
+                            "radio, for what the screen shows. It is never "
+                            "sent.",
+                            OFF_ON),
+    [SETTING_GPS_FIXED_LAT] = H(NULL,
+                                "The stored position, N. Set it in More "
+                                "tools.",
+                                NULL),
+    [SETTING_GPS_FIXED_LON] = H(NULL,
+                                "The stored position. Set it in More tools.",
+                                NULL),
+    [SETTING_REC_MISSED] = H(MT "No answer",
+                             "Calls to the own ID or callsign that get no "
+                             "answer: a list of them, and their number on the "
+                             "screen. With Record each call to this radio "
+                             "is also recorded. It needs the event log.",
+                             "Off|List|Record"),
+    [SETTING_CW_TRAIN_SPEED] = H(MT "CW speed",
+                                 "Speed of the CW letters of More tools, in "
+                                 "words per minute (WPM).",
+                                 "8|12|16|24"),
+    [SETTING_CW_TRAIN_LESSON] = H(MT "CW letters",
+                                  "How many letters the CW of More tools has: "
+                                  "1 is the first two, each step adds one.",
+                                  NULL),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {

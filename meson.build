@@ -49,6 +49,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/gps_grid.c',
                'openrtx/src/core/aprs_stations.c',
                'openrtx/src/core/sonde_rx.c',
+               'openrtx/src/core/position.c',
                'openrtx/src/core/aprs_digi.c',
                'openrtx/src/core/dsp.cpp',
                'openrtx/src/core/cps.c',
@@ -194,6 +195,14 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_tools.c',
                   'openrtx/src/ui/default/ui_diag.c',
                   'openrtx/src/ui/default/ui_nettools.c',
+                  'openrtx/src/ui/default/ui_field.c',
+                  'openrtx/src/ui/default/ui_satellites.c',
+                  'openrtx/src/ui/default/ui_radar.c',
+                  'openrtx/src/ui/default/ui_place.c',
+                  'openrtx/src/ui/default/ui_fixed.c',
+                  'openrtx/src/ui/default/ui_missed.c',
+                  'openrtx/src/ui/default/ui_morse.c',
+                  'openrtx/src/ui/default/ui_totp.c',
                   'openrtx/src/ui/default/ui_scripts.c',
                   'openrtx/src/ui/default/ui_dmr_call.c',
                   'openrtx/src/ui/default/ui_channel_dir.c',
@@ -580,6 +589,17 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/csv.c',
              'openrtx/src/core/ook_presets.c',
              'openrtx/src/core/waypoints.c',
+             'openrtx/src/core/sgp4.c',
+             'openrtx/src/core/sat_pass.c',
+             'openrtx/src/core/sat_list.c',
+             'openrtx/src/core/sat_track.c',
+             'openrtx/src/core/radar.c',
+             'openrtx/src/core/locator.c',
+             'openrtx/src/core/sun.c',
+             'openrtx/src/core/missed_calls.c',
+             'openrtx/src/core/morse_trainer.c',
+             'openrtx/src/core/sha1.c',
+             'openrtx/src/core/totp.c',
              'openrtx/src/core/repeaters.c',
              'openrtx/src/core/pocsag_rx.c',
              'openrtx/src/core/msg_contacts.c',
@@ -794,6 +814,17 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/csv.c',
                'openrtx/src/core/ook_presets.c',
                'openrtx/src/core/waypoints.c',
+               'openrtx/src/core/sgp4.c',
+               'openrtx/src/core/sat_pass.c',
+               'openrtx/src/core/sat_list.c',
+               'openrtx/src/core/sat_track.c',
+               'openrtx/src/core/radar.c',
+               'openrtx/src/core/locator.c',
+               'openrtx/src/core/sun.c',
+               'openrtx/src/core/missed_calls.c',
+               'openrtx/src/core/morse_trainer.c',
+               'openrtx/src/core/sha1.c',
+               'openrtx/src/core/totp.c',
                'openrtx/src/core/repeaters.c',
                'openrtx/src/core/pocsag_rx.c',
                'openrtx/src/core/msg_contacts.c',
@@ -1940,6 +1971,34 @@ w25qx_security_test = executable('w25qx_security_test',
                                                             'platform/drivers/NVM/W25Qx.c'],
                                  kwargs  : unit_test_opts)
 
+satellites_test = executable('satellites_test',
+                             sources : unit_test_src + ['tests/unit/satellites.cpp'],
+                             kwargs  : unit_test_opts)
+
+radar_test = executable('radar_test',
+                        sources : unit_test_src + ['tests/unit/radar.cpp'],
+                        kwargs  : unit_test_opts)
+
+sun_locator_test = executable('sun_locator_test',
+                              sources : unit_test_src + ['tests/unit/sun_locator.cpp'],
+                              kwargs  : unit_test_opts)
+
+position_test = executable('position_test',
+                           sources : unit_test_src + ['tests/unit/position.cpp'],
+                           kwargs  : unit_test_opts)
+
+missed_calls_test = executable('missed_calls_test',
+                               sources : unit_test_src + ['tests/unit/missed_calls.cpp'],
+                               kwargs  : unit_test_opts)
+
+morse_trainer_test = executable('morse_trainer_test',
+                                sources : unit_test_src + ['tests/unit/morse_trainer.cpp'],
+                                kwargs  : unit_test_opts)
+
+totp_test = executable('totp_test',
+                       sources : unit_test_src + ['tests/unit/totp.cpp'],
+                       kwargs  : unit_test_opts)
+
 waypoints_test = executable('waypoints_test',
                             sources : unit_test_src + ['tests/unit/waypoints.cpp'],
                             kwargs  : unit_test_opts)
@@ -2674,6 +2733,13 @@ test('File Transfer Session Test', xfer_test)
 test('Zone Share Test', zone_share_test)
 test('OOK Presets Test', ook_presets_test)
 test('Waypoints Test', waypoints_test)
+test('Satellites Test', satellites_test)
+test('Radar Test', radar_test)
+test('Sun and Locator Test', sun_locator_test)
+test('Position Test', position_test)
+test('Missed Calls Test', missed_calls_test)
+test('Morse Trainer Test', morse_trainer_test)
+test('One-Time Codes Test', totp_test)
 test('Repeaters Test', repeaters_test)
 test('Messenger Contacts Test', msg_contacts_test)
 test('SSTV Image Test', sstv_image_test)

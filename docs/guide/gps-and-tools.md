@@ -61,6 +61,7 @@ are open.
 | Unit conversion | length, temperature, speed, mass, pressure and more |
 | Diagnostics | see below |
 | Ping, Packets heard | see [Networking](networking.md#ping-and-packets-heard) |
+| More tools | see [More tools](more-tools.md) |
 | Scripts | see [Scripts](scripts.md) |
 | DMR call | type a talkgroup or ID to call, see [DMR](voice-modes.md#whom-you-call) |
 

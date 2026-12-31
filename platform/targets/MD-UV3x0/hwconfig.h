@@ -235,6 +235,14 @@ extern const struct Adc adc1;
 /* Ping and packets heard in the Tools menu, docs/specs/net-tools.md */
 #define CONFIG_NET_TOOLS
 
+/* Tools > More tools, ui/ui_field.h */
+#define CONFIG_FIELD_TOOLS
+#define CONFIG_TOTP /* One-time codes: docs/specs/one-time-codes.md */
+#define CONFIG_MORSE_TRAINER /* docs/specs/morse-trainer.md */
+#define CONFIG_MISSED_CALLS /* docs/specs/missed-calls.md */
+#define CONFIG_SATELLITES /* Passes, Doppler: docs/specs/satellites.md */
+#define CONFIG_RADAR      /* APRS stations around: docs/specs/radar.md */
+
 /* Scripts on the radio, core/script_run.h, docs/specs/automation.md */
 #define CONFIG_SCRIPT
 

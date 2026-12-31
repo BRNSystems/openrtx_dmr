@@ -84,6 +84,12 @@ right.
 | [dual-watch.md](dual-watch.md) | sides A and B | M5 |
 | [band-scope.md](band-scope.md) | band scope, waterfall | M6 |
 | [fox-hunt.md](fox-hunt.md) | fox hunt | M6 |
+| [satellites.md](satellites.md) | satellite passes, Doppler | later |
+| [radar.md](radar.md) | APRS stations around the own position | later |
+| [position.md](position.md) | fixed position, locator, sunrise and sunset | later |
+| [missed-calls.md](missed-calls.md) | list and recordings of calls nobody answered | later |
+| [morse-trainer.md](morse-trainer.md) | hear and type Morse letters | later |
+| [one-time-codes.md](one-time-codes.md) | login codes by the clock (TOTP), keys unprotected | later |
 | [nearest-repeater.md](nearest-repeater.md) | nearest repeaters by GPS | later |
 
 ## Files, settings, recorder
