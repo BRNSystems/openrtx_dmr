@@ -151,6 +151,7 @@ minute for the end.
 | `rtxctl.py rec send memo.wav` | (TX) |
 | `rtxctl.py events read --count 20` | log of the overs |
 | `rtxctl.py events heard` | last callers |
+| `rtxctl.py net-control` | the stations of a net, and who went quiet |
 
 ## Scripts
 

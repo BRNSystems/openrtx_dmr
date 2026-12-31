@@ -390,6 +390,7 @@ Of 198 features 79 can be shown alone, 108 with a second station, 11 have no dem
 |---|---|---|
 | PACE plan | Alone | More tools > PACE plan: Enter shows the note, again tunes |
 | Net control | Alone | `*`, type some callsigns, Enter changes the state |
+| Quiet stations of a net | Alone | set Quiet stations to 5 min, check two callsigns in, press `1` on one after 5 minutes: the other one is quiet, `3` goes to it |
 | APRS emergency | **None** | it would send an alarm to everyone |
 
 ### Display and controls

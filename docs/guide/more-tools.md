@@ -312,9 +312,20 @@ A list of who checked in to a net, up to 60 stations.
 | `*` | type a callsign or DMR ID: `2` is A, again B; Down for the next letter on the same key, `#` for digits and back |
 | `#` | pick a station heard lately |
 | Enter | next state: in, tfc (has traffic), prio (priority), left |
+| 1 | the station was heard now, for FM without IDs |
+| 3 | go to the next quiet station |
 | 9 | take the station out |
 | 0 | new net: Enter keeps the old list in a file, 9 deletes it |
 
-The title counts who is there, and who of them has traffic or priority. The list
+The title counts who is there, and who of them has traffic or priority.
+
+**Who went quiet:** a station not heard for 30 minutes shows "q 42m", and the
+title counts them. **Settings > Quiet stations** changes the time or switches it
+off. In DMR, M17 and Fusion the radio hears by itself who talks, also while this
+list is closed (the [event log](standby-and-log.md#event-log) has to be on). In FM
+without an ID it cannot know: press `1` when you hear somebody. Without the clock
+nobody is quiet.
+
+The list
 survives switching off. It is `/nets/current.csv`; the old ones lie beside it,
 named by date and time in UTC, and open in a spreadsheet.

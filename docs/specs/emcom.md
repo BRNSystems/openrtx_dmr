@@ -109,8 +109,8 @@ without the last column is read too.
   leaving.
 
 **Who went quiet:** a station that has not left and was not heard for the time of
-`roll_quiet` (Off, 5, 10, 15, 30, 60 min; 30 min as delivered) shows "quiet 42m" in
-place of its state and time, and the title counts them: "12 in, 2 tfc, 1 quiet".
+`roll_quiet` (Off, 5, 10, 15, 30, 60 min; 30 min as delivered) shows "in q 42m", the
+minutes, in place of its time, and the title counts them: "12 in, 2 tfc, 1 quiet".
 
 - Heard is: the check-in, an over in the [event log](event-log.md) from this
   callsign or DMR ID (a DMR ID also counts for the callsign the user list has for

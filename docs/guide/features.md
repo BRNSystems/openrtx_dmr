@@ -308,6 +308,7 @@ More in [More tools](more-tools.md).
 |---|---|---|---|
 | PACE plan | where to call when a channel fails | More tools > PACE plan | **On the radio** |
 | Net control | who checked in to a net | More tools > Net control | **On the radio** |
+| Quiet stations of a net | who was not heard for 30 minutes | More tools > Net control, `rtxctl net-control` | **Tests only** |
 | APRS emergency | sends your position every minute | F1 > APRS emergency | **Tests only** |
 
 The emergency call of DMR is [above](#dmr).
