@@ -191,7 +191,9 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/YSF/FrameEncoder.cpp',
                'openrtx/src/protocols/YSF/FrameDecoder.cpp',
                'openrtx/src/protocols/YSF/Modulator.cpp',
-               'openrtx/src/protocols/YSF/Demodulator.cpp']
+               'openrtx/src/protocols/YSF/Demodulator.cpp',
+               'openrtx/src/core/BasebandIn.cpp',
+               'openrtx/src/core/BasebandOut.cpp']
 
 openrtx_inc = ['openrtx/include', 'platform']
 
