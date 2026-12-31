@@ -186,7 +186,7 @@ M17.
 2. Set **Text channel** to 0 to send on the same frequency, or to the number of
    a memory channel. DMR always needs a DMR channel here. Type the digits; `#`
    clears it.
-3. Turn **Repeat text** on. GATEWAY stands in the top bar.
+3. Turn **Repeat text** on. GATE stands in the top bar.
 
 The radio has one receiver: it changes the mode, waits for a quiet moment,
 sends, and comes back. A message that arrives in these seconds is lost. The text

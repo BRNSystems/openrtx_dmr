@@ -1535,6 +1535,11 @@ static int _ui_getSmsMenuItem(char *buf, uint8_t max_len, uint8_t row)
         case SMS_MENU_PTT_TEXT:
             name = currentLanguage->msgTextPtt;
             break;
+#ifdef CONFIG_MSG_CRYPT
+        case SMS_MENU_PRIVATE:
+            name = "Private text";
+            break;
+#endif
 #ifdef CONFIG_SSTV
         case SMS_MENU_SSTV_PAGE:
             name = "SSTV";
@@ -1621,6 +1626,11 @@ static int _ui_getSmsMenuValue(char *buf, uint8_t max_len, uint8_t row)
                           ? currentLanguage->msgPttSendLast
                           : currentLanguage->msgPttCompose);
             break;
+#ifdef CONFIG_MSG_CRYPT
+        case SMS_MENU_PRIVATE:
+            sniprintf(buf, max_len, "%s", _ui_onOff(state.settings.msgEncrypt));
+            break;
+#endif
         default:
             break;
     }
@@ -1713,6 +1723,26 @@ static void _ui_smsRecipient(char *buf, const uint8_t max_len)
               _ui_msgPeerName((ui_state_t *)ui, &e, address));
 }
 
+/*
+ * Whether the message will be encrypted: the name of the key.
+ */
+static void _ui_smsPrivacy(char *buf, const uint8_t max_len)
+{
+    buf[0] = '\0';
+#ifdef CONFIG_MSG_CRYPT
+    const ui_state_t *ui = smsDisplayState;
+
+    if (state.settings.msgEncrypt == 0)
+        return;
+    const char *key = _ui_msgKeyName((ui_state_t *)ui, ui->sms_transport,
+                                     ui->new_sms_target);
+    sniprintf(buf, max_len, "%s",
+              (key[0] != '\0') ? key : "In clear");
+#else
+    (void)max_len;
+#endif
+}
+
 static int _ui_getSmsComposeValue(char *buf, uint8_t max_len, uint8_t index)
 {
     switch (index) {
@@ -1730,8 +1760,10 @@ static int _ui_getSmsComposeValue(char *buf, uint8_t max_len, uint8_t index)
                 sniprintf(buf, max_len, "%s", text);
             break;
         }
-        case SMS_COMPOSE_QUICK:
         case SMS_COMPOSE_SEND:
+            _ui_smsPrivacy(buf, max_len);
+            break;
+        case SMS_COMPOSE_QUICK:
             buf[0] = '\0';
             break;
         default:
@@ -1762,8 +1794,23 @@ void _ui_drawSmsCompose(ui_state_t *ui_state)
 }
 
 /*
+ * What the encryption of a message came to, NULL for one in clear.
+ */
+static const char *_ui_smsCryptMark(const struct sms_history_entry *entry)
+{
+    if ((entry->flags & SMS_HISTORY_UNREADABLE) != 0U)
+        return "Not readable";
+    if ((entry->flags & SMS_HISTORY_REPLAYED) != 0U)
+        return "Old copy";
+    if ((entry->flags & SMS_HISTORY_ENCRYPTED) != 0U)
+        return "Encrypted";
+    return NULL;
+}
+
+/*
  * An inbox row: its other end, by name if it is a contact, and the start of
- * the text; '>' marks a message sent.
+ * the text; '>' marks a message sent, '*' one that was encrypted. One that
+ * is not readable says so.
  */
 static void _ui_smsInboxItem(ui_state_t *ui_state,
                              const struct sms_history_entry *entry, char *buf,
@@ -1772,8 +1819,15 @@ static void _ui_smsInboxItem(ui_state_t *ui_state,
     char address[MSG_ADDRESS_SIZE];
     const bool sent = (entry->flags & SMS_HISTORY_SENT) != 0U;
 
-    sniprintf(buf, max_len, "%s%s: %s", sent ? ">" : "",
-              _ui_msgPeerName(ui_state, entry, address), entry->text);
+    const char *mark = _ui_smsCryptMark(entry);
+    const bool failed = (entry->flags
+                         & (SMS_HISTORY_UNREADABLE | SMS_HISTORY_REPLAYED))
+                     != 0U;
+
+    sniprintf(buf, max_len, "%s%s%s: %s", sent ? ">" : "",
+              (mark != NULL) ? "*" : "",
+              _ui_msgPeerName(ui_state, entry, address),
+              failed ? mark : entry->text);
 }
 
 void _ui_drawSmsInbox(ui_state_t *ui_state)
@@ -1928,6 +1982,17 @@ void _ui_drawSmsRead(ui_state_t *ui_state)
                            CONFIG_SCREEN_HEIGHT - layout.bottom_h);
 
     _ui_msgTime(entry, when, sizeof(when));
+    const char *mark = _ui_smsCryptMark(entry);
+    if (mark != NULL) {
+        const uint8_t failed = SMS_HISTORY_UNREADABLE | SMS_HISTORY_REPLAYED;
+        _ui_printFitted(layout.bottom_pos, layout.bottom_font,
+                        TEXT_ALIGN_CENTER,
+                        theme_color(((entry->flags & failed) != 0U) ?
+                                        THEME_WARNING :
+                                        THEME_ACCENT),
+                        _ui_lineWidth(), "%s  %s", mark, when);
+        return;
+    }
     if (when[0] != '\0')
         gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
                   theme_color(THEME_TEXT), "%s", when);

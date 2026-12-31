@@ -34,10 +34,10 @@ const char *_ui_relayMark(void)
     const bool text = last_state.settings.gateway != RELAY_OFF;
 
     if (voice && text)
-        return "PAR+GW";
+        return "P+GW";
     if (voice)
         return "PARROT";
-    return text ? "GATEWAY" : NULL;
+    return text ? "GATE" : NULL;
 }
 
 /*

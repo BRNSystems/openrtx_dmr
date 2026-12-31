@@ -213,6 +213,9 @@ enum smsMenuItem
     SMS_MENU_DMR_POSITION,
 #endif
     SMS_MENU_PTT_TEXT,
+#ifdef CONFIG_MSG_CRYPT
+    SMS_MENU_PRIVATE,
+#endif
 #ifdef CONFIG_SSTV
     SMS_MENU_SSTV_PAGE, ///< Opens the SSTV page.
 #endif
@@ -2309,6 +2312,21 @@ void _ui_msgPickQuick(ui_state_t *ui_state);
 
 /** List the pictures to send over SSTV. */
 void _ui_msgPictures(ui_state_t *ui_state);
+
+#ifdef CONFIG_MSG_CRYPT
+/**
+ * Turn the encryption of texts on, after a warning, or off.
+ */
+void _ui_msgPrivate(ui_state_t *ui_state);
+
+/**
+ * The key a recipient has in the contacts.
+ *
+ * @return its name, "" for none.
+ */
+const char *_ui_msgKeyName(ui_state_t *ui_state, const uint8_t transport,
+                           const char *address);
+#endif
 
 /** Ask to remove every message. */
 void _ui_msgClearInbox(ui_state_t *ui_state);

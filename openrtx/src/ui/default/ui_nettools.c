@@ -337,9 +337,8 @@ static void remoteEnter(void)
     else if (nt->row == REMOTE_ROW_ANSWER)
         _ui_settingsListChange(SETTING_REMOTE_STATUS, true);
     else
-        nt->note = remoteProblem(remoteStatus_ask(dmrNet_station(nt->station),
-                                                  nt->all,
-                                                  (uint32_t)getTick()));
+        nt->note = remoteProblem(remoteStatus_ask(
+            dmrNet_station(nt->station), nt->all, (uint32_t)getTick()));
 }
 
 bool _ui_remoteKey(const kbd_msg_t msg)
@@ -407,8 +406,9 @@ static void drawAnswer(const struct remoteAnswer *a, point_t pos)
         gfx_print(pos, HEARD_FONT, TEXT_ALIGN_LEFT, color, "No position");
         return;
     }
-    gfx_print(pos, HEARD_FONT, TEXT_ALIGN_LEFT, color, "%s%ld.%05ld %s%ld.%05ld",
-              (a->latitude < 0) ? "-" : "", labs((long)a->latitude) / 1000000,
+    gfx_print(pos, HEARD_FONT, TEXT_ALIGN_LEFT, color,
+              "%s%ld.%05ld %s%ld.%05ld", (a->latitude < 0) ? "-" : "",
+              labs((long)a->latitude) / 1000000,
               (labs((long)a->latitude) % 1000000) / 10,
               (a->longitude < 0) ? "-" : "", labs((long)a->longitude) / 1000000,
               (labs((long)a->longitude) % 1000000) / 10);

@@ -17,6 +17,7 @@
 #include "core/graphics.h"
 #include "core/input.h"
 #include "core/msg_contacts.h"
+#include "core/msg_crypt.h"
 #include "core/state.h"
 #include "core/utils.h"
 #include "rtx/rtx.h"
@@ -57,6 +58,7 @@ enum msgConfirm {
     CONFIRM_CLEAR = 0, ///< Remove every message.
     CONFIRM_DELETE,    ///< Delete the contact selected.
     CONFIRM_PICTURE,   ///< Send the picture selected.
+    CONFIRM_PRIVATE,   ///< Encrypt texts, against the law of most countries.
 };
 
 /**
@@ -66,6 +68,9 @@ enum msgEditRow {
     EDIT_NAME = 0,
     EDIT_MODE,
     EDIT_ADDRESS,
+#ifdef CONFIG_MSG_CRYPT
+    EDIT_KEY,
+#endif
     EDIT_SAVE,
     EDIT_ROWS,
 };
@@ -444,6 +449,9 @@ static int editRow(char *buf, uint8_t max_len, uint8_t index)
         currentLanguage->msgName,
         currentLanguage->msgMode,
         currentLanguage->msgAddress,
+#ifdef CONFIG_MSG_CRYPT
+        "Key",
+#endif
         currentLanguage->msgSave,
     };
 
@@ -475,6 +483,12 @@ static int editValue(char *buf, uint8_t max_len, uint8_t index)
                      (c->address[0] != '\0') ? c->address :
                                                currentLanguage->msgNotSet);
             break;
+#ifdef CONFIG_MSG_CRYPT
+        case EDIT_KEY:
+            snprintf(buf, max_len, "%s",
+                     (c->key[0] != '\0') ? c->key : currentLanguage->None);
+            break;
+#endif
         default:
             buf[0] = '\0';
             break;
@@ -603,6 +617,14 @@ static void editKey(ui_state_t *ui_state, const kbd_msg_t msg)
         stepMode(&v->edit, (msg.keys & KEY_RIGHT) != 0);
         return;
     }
+
+#ifdef CONFIG_MSG_CRYPT
+    if ((ui_state->menu_selected == EDIT_KEY)
+        && (msg.keys & (KEY_LEFT | KEY_RIGHT | KEY_ENTER))) {
+        msgCrypt_nextKey(v->edit.key, (msg.keys & KEY_LEFT) == 0);
+        return;
+    }
+#endif
 
     if (listKey(ui_state, msg, EDIT_ROWS))
         return;
@@ -1005,6 +1027,41 @@ void _ui_msgClearInbox(ui_state_t *ui_state)
     openConfirm(ui_state, CONFIRM_CLEAR, SMS_MENU);
 }
 
+#ifdef CONFIG_MSG_CRYPT
+void _ui_msgPrivate(ui_state_t *ui_state)
+{
+    if (state.settings.msgEncrypt != 0)
+        state.settings.msgEncrypt = 0;
+    else if (view(ui_state) != NULL)
+        openConfirm(ui_state, CONFIRM_PRIVATE, SMS_MENU);
+}
+
+const char *_ui_msgKeyName(ui_state_t *ui_state, const uint8_t transport,
+                           const char *address)
+{
+    const struct msgView *v = view(ui_state);
+    const char *key = NULL;
+
+    if (v != NULL)
+        key = msgCrypt_keyOf(&v->contacts, transport, address);
+
+    return (key != NULL) ? key : "";
+}
+#endif
+
+/*
+ * The entry of the menu that a confirmation came from.
+ */
+static uint8_t confirmItem(const struct msgView *v)
+{
+#ifdef CONFIG_MSG_CRYPT
+    if (v->confirm == CONFIRM_PRIVATE)
+        return SMS_MENU_PRIVATE;
+#endif
+    (void)v;
+    return SMS_MENU_CLEAR;
+}
+
 static const char *confirmTitle(const struct msgView *v)
 {
     switch (v->confirm) {
@@ -1012,6 +1069,8 @@ static const char *confirmTitle(const struct msgView *v)
             return currentLanguage->msgClearInbox;
         case CONFIRM_DELETE:
             return currentLanguage->msgDelete;
+        case CONFIRM_PRIVATE:
+            return "Private text";
         default:
             return currentLanguage->msgPicture;
     }
@@ -1042,6 +1101,12 @@ static void confirmed(ui_state_t *ui_state, bool *sync_rtx)
             sendPicture(ui_state, sync_rtx);
             break;
 #endif
+#ifdef CONFIG_MSG_CRYPT
+        case CONFIRM_PRIVATE:
+            state.settings.msgEncrypt = 1;
+            _ui_msgMenuShow(ui_state, SMS_MENU_PRIVATE);
+            break;
+#endif
         default:
             break;
     }
@@ -1059,7 +1124,7 @@ static void confirmKey(ui_state_t *ui_state, const kbd_msg_t msg,
     } else if (msg.keys & KEY_ESC) {
         state.ui_screen = v->confirmBack;
         if (v->confirmBack == SMS_MENU)
-            _ui_msgMenuShow(ui_state, SMS_MENU_CLEAR);
+            _ui_msgMenuShow(ui_state, confirmItem(v));
     }
 }
 
@@ -1074,6 +1139,12 @@ static void drawConfirm(const struct msgView *v, const ui_state_t *ui_state)
     if (v->confirm == CONFIRM_DELETE)
         drawLine(layout.line2_pos, v->contacts.contact[v->contact].name);
     (void)ui_state;
+    if (v->confirm == CONFIRM_PRIVATE) {
+        drawWrapped(layout.line1_pos, "Encryption is forbidden on amateur "
+                                      "bands in most countries.");
+        drawLine(layout.bottom_pos, currentLanguage->pressEnterAgain);
+        return;
+    }
 
     drawLine(layout.line3_pos, currentLanguage->pressEnterAgain);
 }
@@ -1230,6 +1301,9 @@ static const uint8_t pageSstv[] = {
 
 static const uint8_t pageOptions[] = {
     SMS_MENU_PTT_TEXT,
+#ifdef CONFIG_MSG_CRYPT
+    SMS_MENU_PRIVATE,
+#endif
 #ifdef CONFIG_M17
     SMS_MENU_MESH_RELAY,
     SMS_MENU_MESH_ACK,

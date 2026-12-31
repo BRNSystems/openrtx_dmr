@@ -46,7 +46,7 @@ The microphone in these modes was not tried.
 | DMR | repeaters, private calls and answers, talker alias, call alert, radio check, **emergency**, CC finder, radios of other makers |
 | M17 | microphone, reflectors and hotspots, BERT, fast speeds |
 | Data | SSTV in both directions, Hell, OOK remotes, KISS transmit, digipeater, APRS from real stations, APRS with error correction, weather balloons |
-| Between radios | file transfer, mesh, radio games |
+| Between radios | file transfer, mesh, radio games, parrot, text gateway, status by radio, encrypted texts |
 | Network | IP over DMR and M17, ping, confirmed data; USB Network on Windows and macOS; web page and test services, also by radio; password; other addresses than 12.x |
 | Recorder | sending a recording, recording your own FM |
 | More tools | all of them, see [More tools](more-tools.md) |

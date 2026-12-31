@@ -195,7 +195,7 @@ do is limited to this, each with its own setting that is off as delivered:
 - trigger one of your scripts with a message, if you wrote it to do so.
 
 None of these modes proves who the sender is, only the network password does.
-Nothing is encrypted.
+Nothing is encrypted but [texts](messages.md#encrypted-texts), if you turn it on.
 
 ## Ping and Packets heard
 
