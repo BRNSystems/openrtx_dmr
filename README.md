@@ -9,8 +9,14 @@ that it may not have all the expected functionalities. Anyway, contributions and
 
 For hardware and software documentation visit [openrtx.org](https://openrtx.org). For currently supported devices and their features, see the [Development Status](https://openrtx.org/#/dev_status?id=current-support) page.
 
-## Obtaining the firmware
+## This fork
 
+This repository is a fork with many additions for the TYT MD-UV380 and MD-UV390. Its
+[user guide](docs/guide/README.md) tells how to build, install and use it, and the
+[list of features](docs/guide/features.md) what there is and how far it was tested.
+The pre-built images below are those of OpenRTX, without these additions.
+
+## Obtaining the firmware
 **Warning: Read the disclaimer section first!**
 
 Pre-built binary images of the OpenRTX firmware for each one of the supported devices are available on [the releases page](https://github.com/OpenRTX/OpenRTX/releases): to flash them to your radio, you can use the OEM firmware upgrade tool or — alternatively and for TYT MD-3x0 and MD-UV3x0 radios only — you can also use the [radio_tool](https://github.com/v0l/radio_tool) program or tarxvf's web based flashing tool [dmr.tools](https://dmr.tools).
