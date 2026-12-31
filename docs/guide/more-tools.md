@@ -1,0 +1,44 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
+# More tools
+
+[Back to the guide](README.md)
+
+**Menu > Tools > More tools**: tools for use outdoors. Their settings are in
+**More tools > Settings**; Enter changes one.
+
+They were tested by programs and in the emulator, not yet on a radio.
+
+## Satellites
+
+Shows when satellites fly over you, and corrects the frequency for their speed.
+It never transmits.
+
+1. On the PC, download a file of two-line elements (TLE) of amateur satellites.
+2. Pick the ones you want and copy them to the radio:
+
+```
+scripts/tle_select.py amateur.txt -s ISS -s 27607 -o sats.txt
+scripts/rtxctl.py mkdir /sat
+scripts/rtxctl.py put sats.txt /sat/sats.txt
+```
+
+3. Open **Satellites**. The radio needs its position and the right time.
+
+The list shows the passes of the next 24 hours: name, start, highest elevation
+in degrees. Enter shows one: the way over the sky (north is up, east is right),
+then start, highest point and end. Below are the direction, the distance and
+the frequency shift now.
+
+Enter again follows the satellite: you are back on the main screen, and its
+elevation stands in place of the clock. With **Track shift** on RX or RX+TX the
+radio also moves the frequency of your channel, in steps of 500 Hz, while the
+satellite is in sight. Tune the channel to the published frequency. Do the same
+again to stop; at the end of the pass it stops by itself.
+
+Get new elements every week or two. The radio reads 24 satellites at most.
+Very high ones, such as QO-100, are left out.

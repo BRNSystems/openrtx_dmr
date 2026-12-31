@@ -49,6 +49,7 @@ The microphone in these modes was not tried.
 | Between radios | file transfer, mesh, radio games |
 | Network | IP over DMR and M17, ping, confirmed data; USB Network on Windows and macOS |
 | Recorder | sending a recording, recording your own FM |
+| More tools | all of them, see [More tools](more-tools.md) |
 | GPS | waypoints, trip, signal log, nearest repeaters outdoors |
 | Scope | Auto listen with real signals |
 | Standby | how long the battery lasts, what Battery save saves |
