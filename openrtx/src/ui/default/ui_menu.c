@@ -2267,6 +2267,7 @@ static const char *keyActionName(const uint8_t action)
         [KEY_ACTION_DMR_ALERT] = "Call alert",
         [KEY_ACTION_DMR_CHECK] = "Radio check",
         [KEY_ACTION_DMR_EMERGENCY] = "Emergency",
+        [KEY_ACTION_SUMMARY] = "Summary",
     };
 
     return names[action % KEY_ACTIONS];
@@ -2306,11 +2307,11 @@ int _ui_getAccessibilityValueName(char *buf, uint8_t max_len, uint8_t index)
             break;
         case A_KEY_F1:
             sniprintf(buf, max_len, "%s",
-                      keyActionName(last_state.settings.keyF1Short));
+                      keyActionName(settings_keyAction(&last_state.settings, false)));
             break;
         case A_KEY_F1_LONG:
             sniprintf(buf, max_len, "%s",
-                      keyActionName(last_state.settings.keyF1Long));
+                      keyActionName(settings_keyAction(&last_state.settings, true)));
             break;
 #ifdef CONFIG_BATTERY_WARN
         case A_BATTERY_WARN:

@@ -1805,6 +1805,19 @@ static uint8_t _ui_cycleChoice(kbd_msg_t msg, const char *const *name,
     return value;
 }
 
+/*
+ * Step the action of the F1 key in Settings > Accessibility.
+ */
+static void _ui_cycleKeyAction(const kbd_msg_t msg, const bool longPress)
+{
+    const char *const *name = longPress ? &currentLanguage->keyF1Long
+                                        : &currentLanguage->keyF1Short;
+    const uint8_t action = settings_keyAction(&state.settings, longPress);
+
+    settings_setKeyAction(&state.settings, longPress,
+                          _ui_cycleChoice(msg, name, action, KEY_ACTIONS));
+}
+
 #ifdef CONFIG_SCREEN_CONTRAST
 static void _ui_changeContrast(int variation)
 {
@@ -2666,6 +2679,12 @@ static void _ui_runKeyAction(const uint8_t action, bool *sync_rtx)
         case KEY_ACTION_VOICE:
             vp_replayLastPrompt();
             break;
+        case KEY_ACTION_SUMMARY:
+            vp_announceChannelSummary(
+                &state.channel,
+                (state.ui_screen == MAIN_MEM) ? state.channel_index : 0,
+                state.bank, vpAllInfo);
+            break;
 #ifdef CONFIG_DMR
         case KEY_ACTION_DMR_ALERT:
         case KEY_ACTION_DMR_CHECK:
@@ -2706,8 +2725,8 @@ static void _ui_openMessages(void)
 static bool _ui_keyAssigned(kbd_msg_t msg, bool *sync_rtx)
 {
     static bool shortPending;
-    const uint8_t shortAction = state.settings.keyF1Short;
-    const uint8_t longAction = state.settings.keyF1Long;
+    const uint8_t shortAction = settings_keyAction(&state.settings, false);
+    const uint8_t longAction = settings_keyAction(&state.settings, true);
     const bool pending = shortPending;
 
     shortPending = false;
@@ -7635,18 +7654,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             _ui_stepTuning(TUNE_LONG_PRESS, -1);
                             break;
                         case A_KEY_F1:
-                            state.settings.keyF1Short =
-                                _ui_cycleChoice(msg,
-                                                &currentLanguage->keyF1Short,
-                                                state.settings.keyF1Short,
-                                                KEY_ACTIONS);
+                            _ui_cycleKeyAction(msg, false);
                             break;
                         case A_KEY_F1_LONG:
-                            state.settings.keyF1Long =
-                                _ui_cycleChoice(msg,
-                                                &currentLanguage->keyF1Long,
-                                                state.settings.keyF1Long,
-                                                KEY_ACTIONS);
+                            _ui_cycleKeyAction(msg, true);
                             break;
                         case A_VOLUME_LOCK:
                             _ui_toggleVolumeLock();
@@ -7678,18 +7689,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             _ui_stepTuning(TUNE_LONG_PRESS, 1);
                             break;
                         case A_KEY_F1:
-                            state.settings.keyF1Short =
-                                _ui_cycleChoice(msg,
-                                                &currentLanguage->keyF1Short,
-                                                state.settings.keyF1Short,
-                                                KEY_ACTIONS);
+                            _ui_cycleKeyAction(msg, false);
                             break;
                         case A_KEY_F1_LONG:
-                            state.settings.keyF1Long =
-                                _ui_cycleChoice(msg,
-                                                &currentLanguage->keyF1Long,
-                                                state.settings.keyF1Long,
-                                                KEY_ACTIONS);
+                            _ui_cycleKeyAction(msg, true);
                             break;
                         case A_VOLUME_LOCK:
                             _ui_toggleVolumeLock();

@@ -781,9 +781,9 @@ static int64_t getField(const settings_t *s, const uint16_t id)
         case SETTING_REC_HANG:
             return s->recHang;
         case SETTING_KEY_F1:
-            return s->keyF1Short;
+            return settings_keyAction(s, false);
         case SETTING_KEY_F1_LONG:
-            return s->keyF1Long;
+            return settings_keyAction(s, true);
         case SETTING_GPS_FORMAT:
             return s->gpsFormat;
         case SETTING_GPS_TRIP_TO:
@@ -1331,10 +1331,10 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             s->recHang = v;
             break;
         case SETTING_KEY_F1:
-            s->keyF1Short = v;
+            settings_setKeyAction(s, false, v);
             break;
         case SETTING_KEY_F1_LONG:
-            s->keyF1Long = v;
+            settings_setKeyAction(s, true, v);
             break;
         case SETTING_GPS_FORMAT:
             s->gpsFormat = v;

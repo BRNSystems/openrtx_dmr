@@ -48,8 +48,8 @@ mode, where it sends the picture from any screen.
 
 **Settings > Accessibility > F1 short** and **F1 long** give the key another
 action: None, Scan, A/B, Dual watch, Scope, Recorder, TX power, Mode,
-Bandwidth, Key lock, Macro menu, Voice, Call alert, Radio check or Emergency.
-Call alert, Radio check and Emergency transmit. **Long press** on the same page
+Bandwidth, Key lock, Macro menu, Voice, Call alert, Radio check, Emergency or
+Summary. Summary speaks what is set on the channel. Call alert, Radio check and Emergency transmit. **Long press** on the same page
 sets how long a long press is.
 
 ## MONI macros

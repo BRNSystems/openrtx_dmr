@@ -61,7 +61,8 @@
 #define SR "Tools > Scripts > Settings > "
 #define KEY_ACTION_NAMES                                             \
     "Default|None|Scan|A/B|Dual watch|Scope|Recorder|TX power|Mode|" \
-    "Bandwidth|Key lock|Macro menu|Voice|Call alert|Radio check|Emergency"
+    "Bandwidth|Key lock|Macro menu|Voice|Call alert|Radio check|Emergency|" \
+    "Summary"
 #define RC "Settings > Recorder > "
 
 /*
@@ -808,8 +809,9 @@ static const struct settingHelp help[SETTING_COUNT] = {
                               NULL),
     [SETTING_KEY_F1_LONG] = H(AC "F1 long",
                               "What a long press of the side button F1 "
-                              "does on the main screens. Default speaks the "
-                              "channel summary, or opens Messages.",
+                              "does on the main screens. Default opens "
+                              "Messages; Summary speaks what is set on "
+                              "the channel.",
                               KEY_ACTION_NAMES),
     [SETTING_GPS_FORMAT] = H(G "Format",
                              "How the GPS screen shows the position; "

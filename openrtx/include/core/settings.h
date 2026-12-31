@@ -291,8 +291,8 @@ typedef struct
             recMinFree     : 2,          // enum recMinFree
             _reservedRc3   : 4;
     int8_t  txLowTrim;                   // APC units added below 50 mW
-    uint8_t keyF1Short     : 4,          // enum keyAction, short F1
-            keyF1Long      : 4;          // enum keyAction, long F1
+    uint8_t keyF1Short     : 4,          // Short F1, settings_keyAction()
+            keyF1Long      : 4;          // Long F1, the same
     uint8_t gpsFormat      : 2,          // enum gpsFormat, GPS screen
             gpsTripTo      : 1,          // Trip bearing 0: from start, 1: to
             _reservedGp1   : 5;
@@ -312,7 +312,9 @@ typedef struct
             rogerBeep      : 3;          // enum rogerBeep, core/roger_beep.h
     uint8_t aprsDigi       : 2,          // enum aprsDigi, APRS digipeater
             batteryWarn    : 1,          // Beep when the battery runs low
-            _reservedAp1   : 5;
+            keyF1ShortHigh : 1,          // Fifth bit of keyF1Short
+            keyF1LongHigh  : 1,          // Fifth bit of keyF1Long
+            _reservedAp1   : 3;
     uint8_t sqlMode        : 2,          // enum sqlMode, what opens the squelch
             noiseSql       : 5,          // Noise squelch level, 1 to 21
             _reservedNs1   : 1;
@@ -553,7 +555,8 @@ enum keyAction
     KEY_ACTION_DMR_ALERT,   ///< DMR: call alert to the channel's contact.
     KEY_ACTION_DMR_CHECK,   ///< DMR: radio check of the channel's contact.
     KEY_ACTION_DMR_EMERGENCY, ///< DMR: send or end the emergency.
-    KEY_ACTIONS,            ///< Number of actions.
+    KEY_ACTION_SUMMARY,     ///< Speak the channel summary.
+    KEY_ACTIONS,            ///< Number of actions, at most 32.
 };
 
 /**
@@ -877,5 +880,40 @@ enum scriptTxShare {
  * Settings of a radio without saved ones (core/settings_default.c).
  */
 extern const settings_t default_settings;
+
+/**
+ * Action of the F1 key on the main screens.
+ *
+ * @param s: the settings.
+ * @param longPress: of the long press, else of the short one.
+ * @return enum keyAction.
+ */
+static inline uint8_t settings_keyAction(const settings_t *s,
+                                         const bool longPress)
+{
+    if (longPress)
+        return (uint8_t)(s->keyF1Long | (s->keyF1LongHigh << 4));
+
+    return (uint8_t)(s->keyF1Short | (s->keyF1ShortHigh << 4));
+}
+
+/**
+ * Set the action of the F1 key on the main screens.
+ *
+ * @param s: the settings.
+ * @param longPress: of the long press, else of the short one.
+ * @param action: enum keyAction.
+ */
+static inline void settings_setKeyAction(settings_t *s, const bool longPress,
+                                         const uint8_t action)
+{
+    if (longPress) {
+        s->keyF1Long = action & 0x0F;
+        s->keyF1LongHigh = (action >> 4) & 1;
+    } else {
+        s->keyF1Short = action & 0x0F;
+        s->keyF1ShortHigh = (action >> 4) & 1;
+    }
+}
 
 #endif /* SETTINGS_H */

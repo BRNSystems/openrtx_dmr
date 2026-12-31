@@ -366,6 +366,9 @@ def read_fields(src, text):
             fields[name[len("SETTING_"):]] = f"{array}[{i}]"
     # The setting that getField() leaves to its default case
     fields["REC_MIN_FREE"] = "recMinFree"
+    # Two fields each, both 0 by default
+    fields["KEY_F1"] = "keyF1Short"
+    fields["KEY_F1_LONG"] = "keyF1Long"
     return fields
 
 
