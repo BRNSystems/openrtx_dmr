@@ -96,6 +96,10 @@ extern const struct fieldTool ui_fixedTool;
 extern const struct fieldTool ui_morseTool;
 #endif
 
+#ifdef CONFIG_TOTP
+extern const struct fieldTool ui_totpTool;
+#endif
+
 /**
  * Open the field tools.
  *

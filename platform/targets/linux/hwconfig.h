@@ -131,6 +131,7 @@ enum Mod17Flags {
 
 /* Tools > More tools, ui/ui_field.h */
 #define CONFIG_FIELD_TOOLS
+#define CONFIG_TOTP /* One-time codes: docs/specs/one-time-codes.md */
 #define CONFIG_MORSE_TRAINER /* docs/specs/morse-trainer.md */
 #define CONFIG_MISSED_CALLS /* docs/specs/missed-calls.md */
 #define CONFIG_SATELLITES /* Passes, Doppler: docs/specs/satellites.md */

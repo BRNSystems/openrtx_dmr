@@ -46,6 +46,9 @@ static const struct fieldTool *const tools[] = {
 #ifdef CONFIG_MORSE_TRAINER
     &ui_morseTool,
 #endif
+#ifdef CONFIG_TOTP
+    &ui_totpTool,
+#endif
     &optionsTool,
 };
 
