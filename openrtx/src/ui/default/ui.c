@@ -8518,11 +8518,13 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 (status.opMode == OPMODE_SSTV) ||
 #endif
                 (status.opMode == OPMODE_CW);
-            if (messengerMode &&
+            if (messengerMode && (state.smsReturnMode != OPMODE_NONE) &&
                 (state.channel.mode == status.opMode)) {
                 state.channel.mode = state.smsReturnMode;
                 *sync_rtx = true;
             }
+            // Once only: the next message may be one of the gateway
+            state.smsReturnMode = OPMODE_NONE;
         }
 #endif
 #ifdef CONFIG_GPS

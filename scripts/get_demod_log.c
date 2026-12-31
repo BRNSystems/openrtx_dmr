@@ -88,7 +88,7 @@ __attribute__((packed)) log_entry_t;
 
 int main() {
     //char *portname = "/dev/ttyACM0";
-    char *portname = "/dev/serial/by-id/usb-STMicroelectronics_STM32_Virtual_ComPort_in_FS_Mode_00000000050C-if00";
+    char *portname = "/dev/serial/by-id/usb-OpenRTX_MD-UV390_Plus_00000000050C-if00";
     fd = open (portname, O_RDWR | O_NOCTTY | O_SYNC);
     while (fd < 0)
     {

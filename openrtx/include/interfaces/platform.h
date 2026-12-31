@@ -46,7 +46,7 @@ typedef enum
  */
 typedef struct
 {
-    char     name[10];      /* Manufacturer-assigned hardware name.             */
+    char     name[16];      /* Name of the model, NUL terminated.               */
 
     uint16_t hw_version;    /* Hardware version number                          */
     uint16_t flags;         /* Device-specific flags                            */

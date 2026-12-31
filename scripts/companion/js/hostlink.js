@@ -285,7 +285,7 @@ export class Link {
   async ping() {
     const r = await this.command(CMD.PING);
     const [version, max] = unpack('BH', r);
-    return { version, max, name: textOf(r.subarray(3, 13)).replace(/\0+$/, '') };
+    return { version, max, name: textOf(r.subarray(3)).replace(/\0+$/, '') };
   }
 
   async status() { return parseStatus(await this.command(CMD.STATUS)); }
