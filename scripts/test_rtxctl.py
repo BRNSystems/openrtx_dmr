@@ -2756,6 +2756,23 @@ class RadioNameTest(unittest.TestCase):
             self.assertEqual((version, longest), (1, 508))
             self.assertEqual(name.rstrip(b"\0"), b"MD-UV380")
 
+    def test_port_by_name(self):
+        with tempfile.TemporaryDirectory() as folder:
+            emulator = Path(folder) / "emulator"
+            ports = Path(folder) / "by-id"
+            ports.mkdir()
+            with unittest.mock.patch.object(
+                    rtxctl, "DEFAULT_PORTS", (str(emulator), "/dev/ttyACM0")):
+                (ports / "usb-Espressif_USB_JTAG-if00").touch()
+                self.assertEqual(rtxctl.default_port(str(ports)),
+                                 "/dev/ttyACM0")
+                radio = ports / "usb-OpenRTX_MD-UV390_Plus_1-if00"
+                radio.touch()
+                self.assertEqual(rtxctl.default_port(str(ports)), str(radio))
+                emulator.touch()
+                self.assertEqual(rtxctl.default_port(str(ports)),
+                                 str(emulator))
+
     def test_backup_under_the_old_name(self):
         self.assertTrue(rtxctl.same_radio("MD-UV380", "MD-UV390 Plus"))
         self.assertTrue(rtxctl.same_radio("MD-UV390 Plus", "MD-UV390 Plus"))
