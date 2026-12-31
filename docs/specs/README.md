@@ -88,6 +88,7 @@ right.
 | [ip-over-dmr.md](ip-over-dmr.md) | IP over DMR, tun, USB Network | plan 6b |
 | [ip-over-m17.md](ip-over-m17.md) | IP over M17, confirmed packets | after 6b |
 | [net-tools.md](net-tools.md) | ping, packets heard | ping and packets heard, plan |
+| [net-clients.md](net-clients.md) | browser, terminal, IRC, command line, chat room | plan 10i |
 | [games.md](games.md) | games, also by radio | plan 10 |
 
 ## Finding signals

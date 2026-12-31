@@ -40,6 +40,55 @@ ESCAPE_FRAME = "1107c0db00100c"
 ESCAPE_SLIP = "c01107dbdcdbdd00100cc0"
 
 
+class FakeNetLink:
+    """The host link's side of rtxctl.py nc, with an echo at the far end."""
+
+    def __init__(self):
+        self.commands = []
+        self.waiting = b""
+
+    def command(self, cmd, payload=b""):
+        assert cmd == rtxctl.CMD_NET
+        self.commands.append(payload)
+        op, data = payload[0], payload[1:]
+        if op == rtxctl.NET_STATUS:
+            flags = rtxctl.NET_CAN_WRITE
+            flags |= rtxctl.NET_UNREAD if self.waiting else 0
+            return struct.pack("<BBh", 3, flags, 0)
+        if op == rtxctl.NET_READ:
+            data, self.waiting = self.waiting, b""
+            return data
+        if op == rtxctl.NET_WRITE:
+            taken = data[:150]
+            self.waiting += taken
+            return struct.pack("<H", len(taken))
+        return b""
+
+
+class RadioConnection(unittest.TestCase):
+    def test_stream(self):
+        link = FakeNetLink()
+        with contextlib.redirect_stderr(io.StringIO()):
+            conn = rtxctl.RadioConnection(link, "2308094", 7, False)
+            self.assertEqual(link.commands[0], b"\0\0\x07\x002308094")
+            text = bytes(range(256)) * 3
+            conn.send(text)
+            received = b"".join(conn.step() for _ in range(20))
+        self.assertEqual(received, text)
+        self.assertEqual(conn.to_send, [])
+
+    def test_datagrams(self):
+        conn = rtxctl.RadioConnection(FakeNetLink(), "2308094", 7, True)
+        conn.send(b"one\ntwo\n\n")
+        self.assertEqual(conn.to_send, [b"one", b"two"])
+
+    def test_shell_answer(self):
+        # The same as in tests/unit/net_talk.cpp
+        self.assertEqual(
+            rtxctl.shell_answer("secret", b"0123456789abcdef" * 2),
+            b"876658779d86a55017700c165d8f3bf1")
+
+
 class Framing(unittest.TestCase):
     def test_crc_check_value(self):
         self.assertEqual(rtxctl.crc16(b"123456789"), 0x31C3)

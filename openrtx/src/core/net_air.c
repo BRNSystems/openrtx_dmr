@@ -13,6 +13,7 @@
 #include "core/msg_contacts.h"
 #include "core/net_hostlink.h"
 #include "core/net_services.h"
+#include "core/net_socket.h"
 #include "core/netbridge.h"
 #include "core/netcard.h"
 #include "core/remote_status.h"
@@ -63,12 +64,14 @@ struct netAir {
     uint32_t knownAt; ///< Last look at the contacts.
     uint32_t knownId; ///< For whom, 0: none yet.
     freq_t freq;      ///< TX frequency when a packet was last heard.
+    freq_t outFreq;   ///< TX frequency for the packet in out.
     uint8_t mode;     ///< Operating mode the memory was got in.
     uint8_t rxRd;
     uint8_t rxCount;
     uint8_t tx;   ///< enum txState.
     bool isKnown; ///< knownId is in the contacts.
     bool started; ///< The transmission of the packet taken was seen.
+    bool own;     ///< The packet in out is of the user's own connection.
     bool moved;   ///< Heard on another channel: start afresh.
     struct remoteServer remote;
     struct dmrDataPacket rx[RX_PACKETS];
@@ -181,7 +184,10 @@ bool netAir_takeTx(struct dmrDataPacket *pkt, const uint32_t now)
     pthread_mutex_lock(&mutex);
     if ((air != NULL) && (air->tx == TX_WAITING) && (dmrNet_check() == 0)) {
         // Only where it was asked, not where a scan or dual watch is now
-        taken = (rtx_getTxFrequency() == air->freq) && claim(now);
+        const bool here = (rtx_getTxFrequency() == air->outFreq);
+        taken = here && claim(now);
+        if (here && air->own)
+            netSocket_limited(taken == false);
         if (taken)
             *pkt = air->out;
         // Refused, it is lost as on a bad channel: TCP comes again later
@@ -204,16 +210,26 @@ bool netAir_takeTx(struct dmrDataPacket *pkt, const uint32_t now)
  */
 static bool servicesOn(void)
 {
-    return (state.settings.netAir != 0)
-        && (state.settings.netServices != NET_SERVICES_OFF);
+    return (state.settings.netAir != 0) && netServices_isOn();
+}
+
+/*
+ * Whether anything answers other stations.
+ */
+static bool answers(void)
+{
+    return servicesOn()
+        || (state.settings.remoteStatus != REMOTE_STATUS_OFF);
 }
 
 static bool isWanted(void)
 {
     const uint32_t id = state.settings.dmr_id;
+    // The last packet of a connection is still to go out after its end
+    const bool own = netSocket_uses(NET_LINK_AIR)
+                  || ((air != NULL) && air->own && (air->tx != TX_FREE));
 
-    return (servicesOn()
-            || (state.settings.remoteStatus != REMOTE_STATUS_OFF))
+    return (answers() || own)
         && (netbridge_active() == false) && rtx_carriesIp(state.channel.mode)
         && (id != 0) && (id <= STATION_MAX);
 }
@@ -226,17 +242,20 @@ static void release(void)
     air = NULL;
     pthread_mutex_unlock(&mutex);
     free(old);
+    netSocket_linkDown(NET_LINK_AIR, -ENETDOWN);
 }
 
 static void start(void)
 {
-    // 0 on a computer, where nobody counts
-    if ((getHeapSize() != 0) && (getCurrentFreeHeap() < FREE_HEAP_MIN))
-        return;
+    struct netAir *fresh = NULL;
 
-    struct netAir *fresh = (struct netAir *)calloc(1, sizeof(*fresh));
-    if (fresh == NULL)
+    // 0 on a computer, where nobody counts
+    if ((getHeapSize() == 0) || (getCurrentFreeHeap() >= FREE_HEAP_MIN))
+        fresh = (struct netAir *)calloc(1, sizeof(*fresh));
+    if (fresh == NULL) {
+        netSocket_linkDown(NET_LINK_AIR, -ENOMEM);
         return;
+    }
     fresh->mode = state.channel.mode;
 
     pthread_mutex_lock(&mutex);
@@ -299,10 +318,12 @@ static bool isKnown(const uint32_t id, const uint32_t now)
  */
 static void queueOut(const uint32_t now)
 {
-    air->out.reply = true;
+    air->out.reply = (air->own == false);
 
     pthread_mutex_lock(&mutex);
     air->txAt = now;
+    if (air->own == false)
+        air->outFreq = air->freq;
     air->tx = TX_WAITING;
     pthread_mutex_unlock(&mutex);
 }
@@ -383,6 +404,50 @@ static void handleUdp(const uint8_t *ip, const size_t size, const uint32_t now)
         sendUdp(src, from.port, port, answer, now);
 }
 
+/*
+ * A packet for the connection of the user's own.
+ */
+static bool handleOwn(const uint8_t *ip, const size_t size, const uint32_t now)
+{
+    const uint8_t *payload = ip + IP_PACKET_HEADER;
+    const uint32_t src = getBe32(ip + IP_PACKET_SRC);
+    const uint8_t *data;
+
+    if (ip[IP_PACKET_PROTO] == IP_PROTO_TCP)
+        return netSocket_tcp(src, payload, size - IP_PACKET_HEADER, now);
+    if (ip[IP_PACKET_PROTO] != IP_PROTO_UDP)
+        return false;
+
+    const int len = ipPacket_udp(ip, size, &data);
+    return (len >= 0)
+        && netSocket_udp(src, getBe16(payload), getBe16(payload + 2), data,
+                         len);
+}
+
+/*
+ * The next packet of that connection.
+ */
+static bool sendOwn(const uint32_t now)
+{
+    struct netSocketPacket packet;
+    uint8_t *payload = air->out.data + IP_PACKET_HEADER;
+    const size_t len = netSocket_poll(NET_LINK_AIR, now, payload, &packet);
+
+    if (len == 0)
+        return false;
+
+    // Out is free: the rtx thread does not look at it yet
+    air->own = true;
+    air->outFreq = packet.freq;
+    if (packet.udp) {
+        memmove(payload + IP_PACKET_UDP_HEADER, payload, len);
+        sendUdp(packet.dst, packet.dstPort, packet.srcPort, len, now);
+    } else {
+        sendIp(packet.dst, IP_PROTO_TCP, len, now);
+    }
+    return true;
+}
+
 static void handleTcp(const uint8_t *ip, const size_t len, const uint32_t now)
 {
     const uint32_t src = getBe32(ip + IP_PACKET_SRC);
@@ -402,7 +467,8 @@ static void handle(const struct dmrDataPacket *pkt, const uint32_t now)
     const uint8_t *ip = pkt->data;
     const size_t len = ipPacket_length(pkt, state.settings.dmr_id);
 
-    if ((len == 0) || (isKnown(pkt->src, now) == false))
+    if ((len == 0) || handleOwn(ip, len, now) || (answers() == false)
+        || (isKnown(pkt->src, now) == false))
         return;
     if ((servicesOn() == false) && (ip[IP_PACKET_PROTO] != IP_PROTO_UDP))
         return;
@@ -439,8 +505,10 @@ static void endTx(const uint32_t now)
         air->tx = TX_FREE;
     pthread_mutex_unlock(&mutex);
 
-    if (sent || old)
+    if (sent || old) {
         netServices_pause(lasted);
+        netSocket_pause(lasted);
+    }
 }
 
 /*
@@ -449,6 +517,7 @@ static void endTx(const uint32_t now)
 static void runHostlink(void)
 {
     const bool wanted = (air != NULL) && servicesOn()
+                     && (state.settings.netServices != NET_SERVICES_OFF)
                      && (state.settings.netAirHostlink != 0)
                      && (state.settings.netPassword[0] != '\0');
 
@@ -465,6 +534,8 @@ static void serve(const uint32_t now)
     if (air->tx != TX_FREE)
         endTx(now);
 
+    if (air->tx == TX_FREE)
+        air->own = false;
     while ((air->tx == TX_FREE) && (air->rxCount > 0)) {
         handle(&air->rx[air->rxRd], now);
         pthread_mutex_lock(&mutex);
@@ -473,6 +544,8 @@ static void serve(const uint32_t now)
         pthread_mutex_unlock(&mutex);
     }
     if (air->tx != TX_FREE)
+        return;
+    if (sendOwn(now))
         return;
 
     struct netHostlinkPeer to = { 0 };

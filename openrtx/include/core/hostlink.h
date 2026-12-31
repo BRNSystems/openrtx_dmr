@@ -292,6 +292,9 @@ enum hostlinkCmd {
     HOSTLINK_CMD_FS_UNMOUNT = 0x5A,
     /// Bandwidth (1), enum bandwidth: of the current channel or VFO.
     HOSTLINK_CMD_SET_BANDWIDTH = 0x5B,
+    /// Operation (1), enum hostlinkNetOp of core/hostlink_net.h, and its
+    /// payload: a connection of the radio to another station, by radio.
+    HOSTLINK_CMD_NET = 0x5C,
 };
 
 /**

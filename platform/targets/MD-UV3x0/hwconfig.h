@@ -239,6 +239,7 @@ extern const struct Adc adc1;
 
 /* Ping and packets heard in the Tools menu, docs/specs/net-tools.md */
 #define CONFIG_NET_TOOLS
+#define CONFIG_NET_CLIENTS
 
 /* Tools > More tools, ui/ui_field.h */
 #define CONFIG_FIELD_TOOLS

@@ -40,6 +40,11 @@ enum netLink {
 uint32_t netServices_random(void);
 
 /**
+ * @return true if the settings turn on anything that answers.
+ */
+bool netServices_isOn(void);
+
+/**
  * Link thread: a UDP datagram to the radio's own address, from a single
  * station.
  *

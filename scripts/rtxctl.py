@@ -123,6 +123,13 @@ SCRIPT_STATUS, SCRIPT_LIST, SCRIPT_START, SCRIPT_CHECK, SCRIPT_STOP, \
 CMD_CHANNEL = 0x6F
 CMD_SONDE = 0x70
 CMD_OOK_RX = 0x72
+CMD_NET = 0x5C      # core/hostlink_net.h
+NET_OPEN, NET_STATUS, NET_READ, NET_WRITE, NET_CLOSE = range(5)
+NET_CAN_WRITE, NET_UNREAD, NET_LIMITED = 1, 2, 4
+NET_STATES = ("idle", "looking up the name", "connecting", "open", "closed",
+              "failed")
+NET_PIECE = 200     # Bytes of a write
+NET_POLL_S = 0.1
 CMD_STACKS = 0x0B
 STACK_ENTRY = struct.Struct("<8sII")
 CMD_SET_RSSI_CAL = 0x0C
@@ -1781,6 +1788,109 @@ def cmd_zone_import(link: Link, args) -> None:
     added, reused, skipped, zone = struct.unpack("<HHHH", data[:8])
     print(f"zone {zone}: {added} channels added, {reused} already there, "
           f"{skipped} lines skipped")
+
+
+# -- A connection of the radio, by radio -------------------------------------
+
+SHELL_GREETING = re.compile(rb"OpenRTX challenge: ([0-9a-f]{32})\r?\n")
+
+
+def shell_answer(password: str, challenge: bytes) -> bytes:
+    """Answer to the challenge of a radio's command line, which proves the
+    password without sending it (docs/specs/net-clients.md, Command line)."""
+    return hmac.digest(password.encode(), b"OpenRTX shell " + challenge,
+                       "sha256").hex()[:32].encode()
+
+
+def read_input(lines: "queue.Queue[bytes]") -> None:
+    """Standard input, piece by piece; b"" at its end."""
+    while True:
+        data = os.read(sys.stdin.fileno(), 4096)
+        lines.put(data)
+        if not data:
+            return
+
+
+class RadioConnection:
+    """What `nc` does, without its input and output."""
+
+    def __init__(self, link: Link, host: str, port: int, udp: bool) -> None:
+        self.link = link
+        self.udp = udp
+        self.to_send: list[bytes] = []
+        self.state = NET_STATES[0]
+        link.command(CMD_NET, struct.pack("<BBH", NET_OPEN, int(udp), port)
+                     + host.encode())
+
+    def send(self, data: bytes) -> None:
+        if self.udp:    # A line is a datagram
+            self.to_send += [line for line in data.splitlines() if line]
+            return
+        self.to_send += [data[i:i + NET_PIECE]
+                         for i in range(0, len(data), NET_PIECE)]
+
+    def step(self) -> bytes:
+        """Send what can be sent; what was received."""
+        data = self.link.command(CMD_NET, bytes([NET_STATUS]))
+        state, flags, error = struct.unpack("<BBh", data[:4])
+        name = NET_STATES[state] if state < len(NET_STATES) else str(state)
+        if name != self.state:
+            print(name, file=sys.stderr)
+        self.state = name
+        if name == "failed":
+            raise LinkError(f"no connection: {status_text(error)}")
+        received = b""
+        if flags & NET_UNREAD:
+            received = self.link.command(CMD_NET, bytes([NET_READ]))
+        if (flags & NET_CAN_WRITE) and self.to_send:
+            piece = self.to_send[0]
+            taken, = struct.unpack("<H", self.link.command(
+                CMD_NET, bytes([NET_WRITE]) + piece)[:2])
+            if taken >= len(piece):
+                self.to_send.pop(0)
+            else:
+                self.to_send[0] = piece[taken:]
+        return received
+
+    def close(self) -> None:
+        self.link.command(CMD_NET, bytes([NET_CLOSE]))
+
+
+def cmd_nc(link: Link, args) -> None:
+    password = network_password() if args.shell else None
+    typed: "queue.Queue[bytes]" = queue.Queue()
+    seen = b""
+    conn = RadioConnection(link, args.host, args.net_port, args.udp)
+    try:
+        threading.Thread(target=read_input, args=(typed,), daemon=True).start()
+        ended = False
+        last = time.monotonic()
+        while True:
+            received = conn.step()
+            if received:
+                last = time.monotonic()
+                sys.stdout.buffer.write(received)
+                sys.stdout.buffer.flush()
+            if password:
+                seen = (seen + received)[-256:]
+                challenge = SHELL_GREETING.search(seen)
+                if challenge:
+                    conn.send(shell_answer(password, challenge[1]) + b"\r\n")
+                    password = None     # Once: a wrong one is not repeated
+            while not typed.empty() and not password:
+                data = typed.get()
+                ended = ended or not data
+                last = time.monotonic()
+                conn.send(data)
+            if conn.state == "closed" and not received:
+                return
+            if ended and not conn.to_send \
+                    and time.monotonic() - last > args.wait:
+                return
+            time.sleep(0 if received else NET_POLL_S)
+    finally:
+        with contextlib.suppress(LinkError):
+            conn.close()
 
 
 # -- IP over DMR and M17 ------------------------------------------------------------
@@ -5365,6 +5475,19 @@ def build_parser() -> argparse.ArgumentParser:
                    ).set_defaults(func=cmd_xfer_status)
     sub.add_parser("xfer-cancel", help="cancel the radio's file transfer"
                    ).set_defaults(func=cmd_xfer_cancel)
+
+    p = sub.add_parser("nc", help="connect the radio to another station by "
+                       "radio, standard input and output to it (it transmits)")
+    p.add_argument("host", help="DMR ID, address or name")
+    p.add_argument("net_port", metavar="port", type=int, help="1 to 65535")
+    p.add_argument("--udp", action="store_true", help="a datagram per line")
+    p.add_argument("--shell", action="store_true",
+                   help="log in to the command line of another radio with its "
+                   "network password, which is not sent")
+    p.add_argument("--wait", type=float, default=60, metavar="S",
+                   help="after the end of the input: quiet time before it "
+                   "closes (60)")
+    p.set_defaults(func=cmd_nc)
 
     p = sub.add_parser("zone-export", help="write a zone and its channels to "
                        "a CSV file in /share on the radio")

@@ -14,6 +14,7 @@
 #include "core/hostlink.h"
 #include "core/net_auth.h"
 #include "core/net_services.h"
+#include "core/net_socket.h"
 #include "core/inet.h"
 #include "core/net_address.h"
 #include "core/net_hostlink.h"
@@ -79,6 +80,25 @@ size_t netServices_poll(const uint32_t, uint8_t *out, uint32_t *dstIp)
     *dstIp = 0x0C000000 | OWN_ID;
     segment.clear();
     return len;
+}
+// No connection of the radio's own
+bool netSocket_udp(const uint32_t, const uint16_t, const uint16_t,
+                   const uint8_t *, const size_t)
+{
+    return false;
+}
+bool netSocket_tcp(const uint32_t, const uint8_t *, const size_t,
+                   const uint32_t)
+{
+    return false;
+}
+size_t netSocket_poll(const uint8_t, const uint32_t, uint8_t *,
+                      struct netSocketPacket *)
+{
+    return 0;
+}
+void netSocket_linkDown(const uint8_t, const int)
+{
 }
 size_t hostlink_refuse(const uint8_t *, const size_t, uint8_t *out)
 {
@@ -451,6 +471,19 @@ TEST_CASE("Network bridge asks the services", "[netbridge]")
     REQUIRE(b.out[42] == 1);
     REQUIRE(b.send(RADIO, 8, 30, 1) == (14 + 20 + 36));
     REQUIRE(b.refused(NETCARD_NO_PORT));
+
+    // Not for the network behind the PC
+    std::vector<uint8_t> other = frame(OWN_ID, RADIO, 7, 19, 9);
+    other[29]++;
+    other[25]--; // Its checksum
+    b.poll(10);
+    REQUIRE(netbridge_fromPc(other.data(), other.size(), b.out) == 0);
+    // But the host link has its password
+    other[36] = NETCARD_HOSTLINK_PORT >> 8;
+    other[37] = NETCARD_HOSTLINK_PORT & 0xFF;
+    strcpy(state.settings.netPassword, "password");
+    memcpy(other.data() + 42, "RL\x01", 3);
+    REQUIRE(netbridge_fromPc(other.data(), other.size(), b.out) > 0);
 
     segment.assign(20, 0x11);
     REQUIRE(b.poll(10) == 60);

@@ -23,6 +23,7 @@
 #include "core/hostlink_ook.h"
 #include "core/hostlink_sonde.h"
 #ifdef CONFIG_FILE_TRANSFER
+#include "core/hostlink_net.h"
 #include "core/hostlink_xfer.h"
 #endif
 #ifdef CONFIG_VOICE_RECORDER
@@ -1901,6 +1902,11 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
         case HOSTLINK_CMD_XFER:
             return hostlink_xferCommand(arg, len, resp, respLen);
 #endif
+#ifdef CONFIG_NET_CLIENTS
+        case HOSTLINK_CMD_NET:
+            return hostlink_netCommand(arg, len, (uint32_t)getTick(), resp,
+                                       respLen);
+#endif
 #ifdef CONFIG_SETTINGS_INI
         case HOSTLINK_CMD_CONFIG:
             return hostlink_configCommand(arg, len, resp, respLen);
@@ -2503,6 +2509,9 @@ static void *hostlinkThread(void *arg)
 #ifdef CONFIG_NET_SERVICES
         const uint32_t now = (uint32_t)getTick();
         more = netServices_run(netAir_run(now), now);
+#endif
+#ifdef CONFIG_NET_CLIENTS
+        hostlink_netTick(now);
 #endif
 
         // A full chunk: more commands are probably waiting (a backup keeps

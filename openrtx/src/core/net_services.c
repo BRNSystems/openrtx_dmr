@@ -9,6 +9,7 @@
 #include "core/fs.h"
 #include "core/http_server.h"
 #include "core/net_address.h"
+#include "core/net_talk.h"
 #include "core/netcard.h"
 #include "core/settings.h"
 #include "core/state.h"
@@ -46,6 +47,8 @@ enum netPort {
     PORT_SNTP = 123,
 };
 
+#define BY_ITSELF 0xFF ///< Has a setting of its own: netTalk_isOn().
+
 /**
  * A service of the radio.
  */
@@ -53,7 +56,7 @@ struct netService {
     /// Answer to a datagram, as netServices_udp(); NULL: not over UDP.
     int (*udp)(const uint8_t *data, const size_t len, uint8_t *out);
     uint16_t port;
-    uint8_t level; ///< On from this enum netServices on.
+    uint8_t level; ///< On from this enum netServices on, or BY_ITSELF.
     uint8_t tcp;   ///< enum tcpService.
     bool cableOnly; ///< Never by radio.
 };
@@ -63,7 +66,9 @@ struct netService {
  */
 struct netServer {
     struct tcpServer tcp;
+    struct tcpConn conns[TCP_CONNS];
     struct httpServer http;
+    struct netTalks talks;
     uint32_t line[TCP_CONNS]; ///< Lines of chargen sent.
     uint8_t link; ///< enum netLink.
 };
@@ -160,14 +165,30 @@ static const struct netService services[] = {
       .cableOnly = true },
     { .port = PORT_HTTP, .level = NET_SERVICES_WEB, .tcp = TCP_APP },
     { .port = PORT_SNTP, .level = NET_SERVICES_TEST, .udp = sntpUdp },
+    { .port = NET_TALK_SHELL, .level = BY_ITSELF, .tcp = TCP_DUPLEX },
+    { .port = NET_TALK_ROOM, .level = BY_ITSELF, .tcp = TCP_DUPLEX },
 };
+
+static bool isOn(const struct netService *service)
+{
+    if (service->level == BY_ITSELF)
+        return netTalk_isOn(service->port);
+
+    return state.settings.netServices >= service->level;
+}
+
+bool netServices_isOn(void)
+{
+    return (state.settings.netServices != NET_SERVICES_OFF)
+        || netTalk_isOn(NET_TALK_SHELL) || netTalk_isOn(NET_TALK_ROOM);
+}
 
 static const struct netService *findService(const uint8_t link, const uint16_t port)
 {
     for (size_t i = 0; i < ARRAY_SIZE(services); i++) {
         if ((services[i].port == port)
             && ((link != NET_LINK_AIR) || !services[i].cableOnly)
-            && (state.settings.netServices >= services[i].level))
+            && isOn(&services[i]))
             return &services[i];
     }
 
@@ -271,8 +292,10 @@ static void release(void)
     ns = NULL;
     pthread_mutex_unlock(&mutex);
 
-    for (size_t i = 0; i < TCP_CONNS; i++)
+    for (size_t i = 0; i < TCP_CONNS; i++) {
         httpServer_drop(&old->http, i);
+        netTalk_drop(&old->talks, i);
+    }
     free(old);
 }
 
@@ -285,8 +308,9 @@ static void start(const uint8_t link)
         return;
 
     fresh->link = link;
+    fresh->talks.air = air;
     tcp_init(&fresh->tcp, linkIp(link), netServices_random, tcpService,
-             air ? &tcp_air : &tcp_cable);
+             air ? &tcp_air : &tcp_cable, fresh->conns, TCP_CONNS);
     httpServer_init(&fresh->http, netServices_random, linkIp(link), air);
 
     pthread_mutex_lock(&mutex);
@@ -341,8 +365,7 @@ static bool runSmall(struct tcpConn *c, uint32_t *line)
 
 bool netServices_run(const uint8_t link, const uint32_t now)
 {
-    const bool wanted = (link != NET_LINK_NONE)
-                     && (state.settings.netServices != NET_SERVICES_OFF);
+    const bool wanted = (link != NET_LINK_NONE) && netServices_isOn();
     bool more = false;
 
     if ((ns != NULL)
@@ -359,6 +382,8 @@ bool netServices_run(const uint8_t link, const uint32_t now)
         pthread_mutex_lock(&mutex);
         const bool isOpen = (c->state != TCP_FREE) && (c->service == TCP_APP);
         const bool isHttp = (c->port == PORT_HTTP);
+        const bool isTalk = (c->state != TCP_FREE)
+                         && (c->service == TCP_DUPLEX);
         if (isOpen && (isHttp == false))
             more |= runSmall(c, &ns->line[i]);
         pthread_mutex_unlock(&mutex);
@@ -367,7 +392,13 @@ bool netServices_run(const uint8_t link, const uint32_t now)
             more |= httpServer_run(&ns->http, i, c, &mutex, now);
         else
             httpServer_drop(&ns->http, i);
+
+        if (isTalk)
+            more |= netTalk_run(&ns->talks, i, c, &mutex, now);
+        else
+            netTalk_drop(&ns->talks, i);
     }
+    netTalk_runRoom(&ns->talks, now);
 
     return more;
 }

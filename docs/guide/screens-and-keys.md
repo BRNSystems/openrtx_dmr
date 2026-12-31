@@ -128,6 +128,7 @@ Menu
 |-- Tools
 |   |-- Calculator, Ciphers, RF calculations, Unit conversion
 |   |-- Diagnostics, Ping, Packets heard
+|   |-- Web pages, Terminal, IRC
 |   |-- More tools               missed calls, satellites, radar, locator,
 |   |                            fixed position, Morse trainer,
 |   |                            one-time codes

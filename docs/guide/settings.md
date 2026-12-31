@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 297 settings in use.
+There are 301 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -57,6 +57,7 @@ There are 297 settings in use.
 - [Tools > More tools > Relay](#tools--more-tools--relay)
 - [Tools > Status by radio](#tools--status-by-radio)
 - [Messages > Settings](#messages--settings)
+- [Tools > Web pages](#tools--web-pages)
 - [Set elsewhere](#set-elsewhere)
 - [Unused](#unused)
 
@@ -474,6 +475,12 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 |---|---|---|---|---|---|
 | Private text | `msg_encrypt` | radio | 0 = Off<br>1 = On | 0 = Off | Text over M17 and DMR to a contact with a key is sent so that only who has the key can read it, or not at all. Off: all in clear. Warning: by law amateurs may almost never do this. |
 
+## Tools > Web pages
+
+| Entry | Key | Section | Values | Default | Meaning |
+|---|---|---|---|---|---|
+| Network | `net_way` | storage | 0 = Radio<br>1 = PC | 0 = Radio | How the network tools of the radio reach others. Radio: other stations over DMR and M17 data, which TRANSMITS. PC: through the USB port, if the PC lets the radio use its network. |
+
 ## Set elsewhere
 
 These have no entry in a settings menu. Change them where the first column
@@ -523,6 +530,9 @@ says, in the file, or with `rtxctl.py config set`.
 | - | `gps_fixed_lat` | gps | -90000000 to 90000000 | 0 | The stored position, N. Set it in More tools. |
 | - | `gps_fixed_lon` | gps | -180000000 to 180000000 | 0 | The stored position. Set it in More tools. |
 | - | `converter_offset` | radio | -1000000000 to 1000000000 | 0 | Added to the frequency of the radio when it is shown, in steps of 100 Hz. Set it in More tools. |
+| USB Network > Name search | `net_dns` | storage | text, up to 15 characters | empty | IP address of who finds the address of a name for the radio, like 9.9.9.9. Empty: the PC is asked. By radio it is a station, as a DMR ID or an address; without one only addresses are used by radio. |
+| USB Network > Command line | `net_shell` | storage | 0 = Off<br>1 = Safe<br>2 = Password | 0 = Off | Take commands as text from the network, on port 23. It needs the password. Safe: the password itself is never sent. Password: it may also be sent as text, and EVERYONE WHO LISTENS CAN READ IT. By radio it only reads, and only with Answer on. |
+| USB Network > Group messages | `net_chat` | storage | 0 = Off<br>1 = On | 0 = Off | Port 87 takes lines of text from everyone on the network and sends each to all the others. By radio only with Answer on: then the radio TRANSMITS BY ITSELF what others write. |
 
 ## Unused
 

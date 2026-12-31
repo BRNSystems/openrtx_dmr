@@ -12,7 +12,7 @@
  *
  * Build:   meson compile -C build_linux net_tap_tool
  * Run:     ./build_linux/net_tap_tool -s STATE [-i DEVICE] [-w PASSWORD]
- *                                     [-a LOSS] [HOSTFILE=/PATH ...]
+ *                                     [-a LOSS] [-c] [HOSTFILE=/PATH ...]
  *
  * STATE is a directory for the file system of the radio, formatted at the
  * start; the files given are copied to it.
@@ -25,6 +25,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <string>
+#include <thread>
 #include <fcntl.h>
 #include <getopt.h>
 #include <linux/if_tun.h>
@@ -32,8 +34,11 @@
 #include <poll.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
+#include "core/browser.h"
 #include "core/fs.h"
 #include "core/hostlink.h"
+#include "core/net_services.h"
+#include "core/net_term.h"
 #include "core/netbridge.h"
 #include "core/netcard.h"
 #include "core/settings.h"
@@ -53,6 +58,7 @@ static constexpr uint16_t ALL_PAGES = (1U << NET_PAGE_NUM) - 1;
 static const uint8_t mac[] = { 0x02, 0x4F, 0x52, 0x54, 0x58, 0x01 };
 
 static AirChannel *channel = nullptr;
+static bool browsing = false; ///< The browser is open.
 
 extern "C" bool __wrap_rtx_channelQuiet()
 {
@@ -70,6 +76,8 @@ static void printHelp()
     puts("  -w PASSWORD  network password; without one changes are off");
     puts("  -n ADDRESS   id: 12.ID instead of 10.184.x.y, or the own");
     puts("               address of the PC, as 44.1.2.3/24");
+    puts("  -c           read commands for the radio's user: telnet, tcp, udp,");
+    puts("               irc HOST[:PORT], chat, web ADDRESS, say TEXT");
     puts("  -a LOSS      by radio instead: a TUN device, the radio at the");
     puts("               address of its ID, through a channel with 200 bytes");
     puts("               a second that loses LOSS % of the packets");
@@ -148,6 +156,8 @@ static void initRadio(const char *stateDir, const char *password)
     state.channel.tx_frequency = 433500000;
     state.settings.netServices = NET_SERVICES_TEST;
     state.settings.netPages = ALL_PAGES;
+    state.settings.netShell = NET_SHELL_PLAIN;
+    state.settings.netChat = 1;
     state.settings.netChange = (password[0] != '\0');
     snprintf(state.settings.netPassword, sizeof(state.settings.netPassword),
              "%s", password);
@@ -176,6 +186,89 @@ static void serve(const int tap)
             if (write(tap, out, len) < 0)
                 return;
         }
+    }
+}
+
+/*
+ * A command of the radio's user.
+ */
+static void command(const std::string &line)
+{
+    static const char *const kinds[] = { "telnet", "tcp", "udp", "chat",
+                                         "irc" };
+    const size_t space = line.find(' ');
+    const std::string name = line.substr(0, space);
+    const std::string rest = (space == std::string::npos) ?
+                                 "" :
+                                 line.substr(space + 1);
+    int ret = -ENOENT;
+
+    if (name == "say") {
+        ret = netTerm_say(rest.c_str()) ? 0 : -EAGAIN;
+    } else if (name == "web") {
+        netTerm_close();
+        browser_close();
+        ret = browser_open(NET_LINK_USB);
+        browsing = (ret == 0);
+        if (browsing)
+            browser_go(rest.c_str());
+    } else {
+        for (uint8_t kind = 0; kind < NET_TERM_KINDS; kind++) {
+            if (name != kinds[kind])
+                continue;
+            const struct netTermTarget target = { rest.c_str(), "radio",
+                                                  "#test", kind, NET_LINK_USB };
+            browser_close();
+            browsing = false;
+            ret = netTerm_open(&target);
+        }
+    }
+    printf("%s: %d\n", line.c_str(), ret);
+}
+
+/*
+ * The user interface of the radio: what is on its screen is printed at each
+ * change, with the state of the connection.
+ */
+static void runUser()
+{
+    std::string line;
+    std::string shown;
+
+    while (true) {
+        struct pollfd wait = { STDIN_FILENO, POLLIN, 0 };
+        char c;
+        while ((poll(&wait, 1, 0) > 0) && (read(STDIN_FILENO, &c, 1) == 1)) {
+            if (c != '\n') {
+                line += c;
+                continue;
+            }
+            command(line);
+            line.clear();
+        }
+
+        struct browserView page = {};
+        struct netTermView term;
+        if (browsing) {
+            browser_poll(getTick());
+            browser_view(&page);
+        }
+        netTerm_poll(getTick());
+        netTerm_view(&term);
+        std::string now = term.text;
+        now += std::string("[") + term.note + "]\n";
+        if (page.state == BROWSER_SHOWN)
+            now = std::string(page.page->text) + "\n[Page]\n";
+        else if (page.state == BROWSER_FAILED)
+            now = std::string("[") + page.note + "]\n";
+        else if (page.state == BROWSER_LOADING)
+            now = "[Loading]\n";
+        if (now != shown) {
+            printf("--\n%s", now.c_str());
+            fflush(stdout);
+        }
+        shown = now;
+        usleep(10000);
     }
 }
 
@@ -235,13 +328,14 @@ static void serveAir(const int tun, const uint32_t loss)
 int main(int argc, char *argv[])
 {
     int loss = -1;
+    bool hasUser = false;
     const char *device = "radio0";
     const char *password = "";
     const char *address = nullptr;
     const char *stateDir = nullptr;
     int opt;
 
-    while ((opt = getopt(argc, argv, "s:i:w:a:n:")) != -1) {
+    while ((opt = getopt(argc, argv, "s:i:w:a:n:c")) != -1) {
         if (opt == 's') {
             stateDir = optarg;
         } else if (opt == 'i') {
@@ -250,6 +344,8 @@ int main(int argc, char *argv[])
             password = optarg;
         } else if (opt == 'n') {
             address = optarg;
+        } else if (opt == 'c') {
+            hasUser = true;
         } else if (opt == 'a') {
             loss = atoi(optarg);
         } else {
@@ -306,6 +402,8 @@ int main(int argc, char *argv[])
 
     puts("Ready");
     fflush(stdout);
+    if (hasUser)
+        std::thread(runUser).detach();
     serve(tap);
     return 0;
 }

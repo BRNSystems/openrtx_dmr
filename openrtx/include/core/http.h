@@ -117,9 +117,39 @@ char *http_header(char *line, const char *name);
  * Digest authentication
  */
 
+#define HTTP_HASH_SIZE 65  ///< A SHA-256 hash in digits, with the NUL.
 #define HTTP_REALM "OpenRTX"
 #define HTTP_NONCE_SIZE 33 ///< A nonce, with the NUL.
 #define HTTP_NONCES 4      ///< Nonces in use at a time.
+
+/**
+ * Write bytes as hexadecimal digits.
+ *
+ * @param out: 2 * len + 1 characters, filled.
+ * @param data: the bytes.
+ * @param len: how many.
+ */
+void http_hex(char *out, const uint8_t *data, const size_t len);
+
+/**
+ * Hash texts as Digest does, RFC 7616, 3.4.1: SHA-256 of them all with ":"
+ * between.
+ *
+ * @param out: HTTP_HASH_SIZE characters, filled.
+ * @param texts: the texts.
+ * @param count: how many.
+ */
+void http_hash(char *out, const char *const *texts, const size_t count);
+
+/**
+ * Take the next parameter of a challenge or of credentials, name=value or
+ * name="value", with commas between.
+ *
+ * @param text: the text, changed; moved behind the parameter.
+ * @param value: receives the value.
+ * @return its name, NULL if there is none.
+ */
+char *http_parameter(char **text, char **value);
 
 /**
  * What came of the credentials of a request.

@@ -11,6 +11,7 @@
 #error This header is C++ only!
 #endif
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -31,9 +32,18 @@ public:
 
     explicit NetClient(const uint16_t port) : port(port), srcPort(nextPort++)
     {
+        clients.push_back(this);
         send(SYN, "");
         pump();
     }
+
+    ~NetClient()
+    {
+        clients.erase(std::find(clients.begin(), clients.end(), this));
+    }
+
+    NetClient(const NetClient &) = delete;
+    NetClient &operator=(const NetClient &) = delete;
 
     /// Send data, in segments of a size.
     void write(const std::string &data, const size_t piece = 440)
@@ -162,9 +172,21 @@ private:
 
         netServices_run(true, now);
         while ((len = netServices_poll(now, out, &dst)) != 0)
-            take(out, len);
+            deliver(out, len);
     }
 
+    /// To the client it is for: there may be several at a time.
+    static void deliver(const uint8_t *seg, const size_t len)
+    {
+        for (NetClient *client : clients) {
+            if (((seg[2] << 8) | seg[3]) == client->srcPort) {
+                client->take(seg, len);
+                return;
+            }
+        }
+    }
+
+    static std::vector<NetClient *> clients;
     static uint16_t nextPort;
     static uint32_t now;
     uint16_t port;
@@ -174,6 +196,7 @@ private:
     uint32_t acked = 1000; ///< What the radio has of ours.
 };
 
+std::vector<NetClient *> NetClient::clients;
 uint16_t NetClient::nextPort = 40000;
 uint32_t NetClient::now = 1;
 

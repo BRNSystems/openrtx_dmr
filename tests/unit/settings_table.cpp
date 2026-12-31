@@ -360,6 +360,10 @@ static const char *const NAMES[] = {
     "gateway_channel",
     "remote_status",
     "msg_encrypt",
+    "net_dns",
+    "net_way",
+    "net_shell",
+    "net_chat",
 };
 
 static bool isNumber(const struct settingInfo *info)

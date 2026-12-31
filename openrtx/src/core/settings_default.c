@@ -328,4 +328,10 @@ const settings_t default_settings =
     .msgEncrypt = 0,                       // Forbidden on most amateur bands
     .relayTime = SCRIPT_TX_30S,            // Relayed for half a minute at most
     .relayShare = SCRIPT_TX_10_PERCENT,    // and 10 % of the time
+#ifdef CONFIG_NET_SERVICES
+    .netDns = "",                          // The PC answers for names
+    .netWay = NET_WAY_AIR,                 // Browser and terminal by radio
+    .netShell = NET_SHELL_OFF,             // No command line
+    .netChat = 0,                          // No chat room
+#endif
 };

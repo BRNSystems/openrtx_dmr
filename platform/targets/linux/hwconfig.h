@@ -129,6 +129,7 @@ enum Mod17Flags {
 #define CONFIG_TOOLS
 #define CONFIG_GAMES
 #define CONFIG_NET_TOOLS
+#define CONFIG_NET_CLIENTS
 
 /* Tools > More tools, ui/ui_field.h */
 #define CONFIG_FIELD_TOOLS

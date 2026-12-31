@@ -196,11 +196,12 @@ struct Client {
 
 struct Server {
     struct tcpServer s;
+    struct tcpConn conns[TCP_CONNS];
     uint32_t now = 0xFFFFF000; ///< The tick wraps too.
 
     explicit Server(const struct tcpLink &link = tcp_cable)
     {
-        tcp_init(&s, RADIO, testRandom, testService, &link);
+        tcp_init(&s, RADIO, testRandom, testService, &link, conns, TCP_CONNS);
     }
 };
 
@@ -729,7 +730,7 @@ TEST_CASE("TCP with all places taken", "[tcp]")
     {
         t.now += 30000;
         poll(t.s, t.now);
-        for (const struct tcpConn &c : t.s.conns)
+        for (const struct tcpConn &c : t.conns)
             REQUIRE(c.state == TCP_FREE);
     }
 }
@@ -836,6 +837,80 @@ TEST_CASE("TCP timers rest while the network does", "[tcp]")
     REQUIRE(t.s.conns[0].state == TCP_FREE);
 }
 
+/// What the other end of a connection of ours says.
+static Segment fromPeer(const struct tcpConn &c, const uint8_t flags,
+                        const uint32_t seq, const uint32_t ack)
+{
+    return { 80, c.port, seq, ack, flags, 1000, "", "" };
+}
+
+TEST_CASE("TCP connects by itself", "[tcp]")
+{
+    static constexpr uint32_t PEER_ISN = 0xFFFFFFFF;
+    Server t(tcp_cableClient);
+    struct tcpConn &c = t.conns[0];
+    uint8_t inbox[TCP_BLOCK];
+
+    tcp_connect(&t.s, &c, PC, 80, 50000, t.now);
+    tcp_setInbox(&c, inbox, sizeof(inbox));
+    const std::vector<Segment> syn = poll(t.s, t.now);
+    REQUIRE(syn.size() == 1);
+    REQUIRE(syn[0].flags == SYN);
+    REQUIRE(syn[0].src == 50000);
+    REQUIRE(syn[0].dst == 80);
+    REQUIRE(syn[0].options == std::string("\x02\x04\x01\xCC", 4));
+    const uint32_t next = syn[0].seq + 1;
+
+    SECTION("An answer to something else is reset, and changes nothing")
+    {
+        for (const uint8_t flags : { (uint8_t)ACK, (uint8_t)(SYN | ACK) }) {
+            const std::vector<Segment> got =
+                input(t.s, t.now, build(fromPeer(c, flags, 9, next + 5)));
+            REQUIRE(got.size() == 1);
+            REQUIRE(got[0].flags == RST);
+            REQUIRE(got[0].seq == next + 5);
+        }
+        input(t.s, t.now, build(fromPeer(c, RST, 9, 0)));
+        input(t.s, t.now, build(fromPeer(c, RST | ACK, 9, next - 1)));
+        REQUIRE(c.state == TCP_SYN_SENT);
+    }
+    SECTION("Refused")
+    {
+        input(t.s, t.now, build(fromPeer(c, RST | ACK, 0, next)));
+        REQUIRE(c.state == TCP_FREE);
+        REQUIRE(c.ended == TCP_END_RESET);
+    }
+    SECTION("Accepted; then it reads and writes as it likes")
+    {
+        input(t.s, t.now, build(fromPeer(c, SYN | ACK, PEER_ISN, next)));
+        REQUIRE(c.state == TCP_ESTABLISHED);
+        write(&c, "one", false);
+        std::vector<Segment> got = poll(t.s, t.now);
+        REQUIRE(got.size() == 1);
+        REQUIRE(got[0].data == "one");
+        REQUIRE(got[0].ack == PEER_ISN + 1);
+
+        // Data while ours is not acknowledged
+        Segment data = fromPeer(c, ACK, PEER_ISN + 1, next);
+        data.data = "two";
+        input(t.s, t.now, build(data));
+        REQUIRE(tcp_received(&c) == 3);
+        REQUIRE(memcmp(inbox, "two", 3) == 0);
+        REQUIRE(tcp_canSend(&c) == false);
+        tcp_consume(&c, 3);
+        input(t.s, t.now, build(fromPeer(c, ACK, PEER_ISN + 4, next + 3)));
+        REQUIRE(tcp_canSend(&c));
+
+        tcp_reset(&c);
+        tcp_reset(&c);
+        got = poll(t.s, t.now);
+        REQUIRE(got.size() == 1);
+        REQUIRE((got[0].flags & RST) != 0);
+        REQUIRE(got[0].seq == next + 3);
+        REQUIRE(c.state == TCP_FREE);
+    }
+}
+
 TEST_CASE("TCP survives random segments", "[tcp]")
 {
     Server t;
@@ -862,7 +937,7 @@ TEST_CASE("TCP survives random segments", "[tcp]")
         if (tcp_canSend(c))
             write(c, pattern(next() % TCP_BLOCK), (next() % 4) == 0);
         poll(t.s, t.now);
-        for (const struct tcpConn &conn : t.s.conns)
+        for (const struct tcpConn &conn : t.conns)
             REQUIRE(conn.len <= TCP_BLOCK);
         t.now += next() % 300;
     }

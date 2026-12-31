@@ -410,6 +410,10 @@ enum settingId {
     SETTING_GATEWAY_CHANNEL,
     SETTING_REMOTE_STATUS,
     SETTING_MSG_ENCRYPT,
+    SETTING_NET_DNS,
+    SETTING_NET_WAY,
+    SETTING_NET_SHELL,
+    SETTING_NET_CHAT,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

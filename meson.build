@@ -222,6 +222,9 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_tools.c',
                   'openrtx/src/ui/default/ui_diag.c',
                   'openrtx/src/ui/default/ui_nettools.c',
+                  'openrtx/src/ui/default/ui_netclient.c',
+                  'openrtx/src/ui/default/ui_browser.c',
+                  'openrtx/src/ui/default/ui_terminal.c',
                   'openrtx/src/ui/default/ui_field.c',
                   'openrtx/src/ui/default/ui_satellites.c',
                   'openrtx/src/ui/default/ui_radar.c',
@@ -579,6 +582,19 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/net_hostlink.c',
              'openrtx/src/core/net_auth.c',
              'openrtx/src/core/tcp.c',
+             'openrtx/src/core/dns.c',
+             'openrtx/src/core/net_socket.c',
+             'openrtx/src/core/url.c',
+             'openrtx/src/core/net_console.c',
+             'openrtx/src/core/net_shell.c',
+             'openrtx/src/core/net_talk.c',
+             'openrtx/src/core/net_term.c',
+             'openrtx/src/core/irc.c',
+             'openrtx/src/core/hostlink_net.c',
+             'openrtx/src/core/browser.c',
+             'openrtx/src/core/bookmarks.c',
+             'openrtx/src/core/html_text.c',
+             'openrtx/src/core/http_client.c',
              'openrtx/src/core/sha256.c',
              'openrtx/src/core/netbridge.c',
              'openrtx/src/core/dmr_net.c',
@@ -785,6 +801,19 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/net_services.c',
                'openrtx/src/core/net_auth.c',
                'openrtx/src/core/tcp.c',
+               'openrtx/src/core/dns.c',
+               'openrtx/src/core/net_socket.c',
+               'openrtx/src/core/url.c',
+               'openrtx/src/core/net_console.c',
+               'openrtx/src/core/net_shell.c',
+               'openrtx/src/core/net_talk.c',
+               'openrtx/src/core/net_term.c',
+               'openrtx/src/core/irc.c',
+               'openrtx/src/core/hostlink_net.c',
+               'openrtx/src/core/browser.c',
+               'openrtx/src/core/bookmarks.c',
+               'openrtx/src/core/html_text.c',
+               'openrtx/src/core/http_client.c',
                'openrtx/src/core/sha256.c',
                'openrtx/src/core/netbridge.c',
                'openrtx/src/core/dmr_net.c',
@@ -2418,6 +2447,63 @@ tcp_test = executable('tcp_test',
                                  'tests/unit/tcp.cpp'],
                       kwargs  : own_test_opts)
 
+# The radio of tests/unit/air_channel.hpp in the place of the real one
+air_link_args = ['-Wl,--wrap=rtx_isTransmitting',
+                 '-Wl,--wrap=rtx_getTxFrequency',
+                 '-Wl,--wrap=rtx_channelQuiet',
+                 '-Wl,--wrap=rtx_stopTx',
+                 '-Wl,--wrap=platform_getPttStatus']
+
+dns_test = executable('dns_test',
+                      sources : ['openrtx/src/core/dns.c',
+                                 'tests/unit/dns.cpp'],
+                      kwargs  : own_test_opts)
+
+net_socket_test = executable('net_socket_test',
+                             sources : unit_test_src + ['tests/unit/net_socket.cpp'],
+                             kwargs  : unit_test_opts + {'link_args' : linux_l_args + air_link_args})
+
+url_test = executable('url_test',
+                      sources : ['openrtx/src/core/url.c',
+                                 'tests/unit/url.cpp'],
+                      kwargs  : own_test_opts)
+
+http_client_test = executable('http_client_test',
+                              sources : ['openrtx/src/core/http.c',
+                                         'openrtx/src/core/http_client.c',
+                                         'openrtx/src/core/net_auth.c',
+                                         'openrtx/src/core/sha256.c',
+                                         'openrtx/src/core/url.c',
+                                         'tests/unit/http_client.cpp'],
+                              kwargs  : own_test_opts)
+
+html_text_test = executable('html_text_test',
+                            sources : ['openrtx/src/core/html_text.c',
+                                       'openrtx/src/core/http.c',
+                                       'openrtx/src/core/net_auth.c',
+                                       'openrtx/src/core/sha256.c',
+                                       'tests/unit/html_text.cpp'],
+                            kwargs  : own_test_opts)
+
+browser_test = executable('browser_test',
+                          sources : unit_test_src + ['tests/unit/browser.cpp'],
+                          kwargs  : unit_test_opts + {'link_args' : linux_l_args + air_link_args})
+
+net_console_test = executable('net_console_test',
+                              sources : ['openrtx/src/core/irc.c',
+                                         'openrtx/src/core/net_console.c',
+                                         'tests/unit/net_console.cpp',
+                                         'tests/unit/irc.cpp'],
+                              kwargs  : own_test_opts)
+
+net_term_test = executable('net_term_test',
+                           sources : unit_test_src + ['tests/unit/net_term.cpp'],
+                           kwargs  : unit_test_opts + {'link_args' : linux_l_args + air_link_args})
+
+net_talk_test = executable('net_talk_test',
+                           sources : unit_test_src + ['tests/unit/net_talk.cpp'],
+                           kwargs  : unit_test_opts)
+
 net_auth_test = executable('net_auth_test',
                            sources : ['openrtx/src/core/sha256.c',
                                       'openrtx/src/core/net_auth.c',
@@ -2471,13 +2557,6 @@ channel_dir_test = executable('channel_dir_test',
 dmr_call_test = executable('dmr_call_test',
                            sources : unit_test_src + ['tests/unit/dmr_call.cpp'],
                            kwargs  : unit_test_opts)
-
-# The radio of tests/unit/air_channel.hpp in the place of the real one
-air_link_args = ['-Wl,--wrap=rtx_isTransmitting',
-                 '-Wl,--wrap=rtx_getTxFrequency',
-                 '-Wl,--wrap=rtx_channelQuiet',
-                 '-Wl,--wrap=rtx_stopTx',
-                 '-Wl,--wrap=platform_getPttStatus']
 
 net_air_test = executable('net_air_test',
                           sources : unit_test_src + ['tests/unit/net_air.cpp'],
@@ -2961,6 +3040,15 @@ test('Remote Status Test', remote_status_test)
 test('Network Guard Test', net_guard_test)
 test('Network Password Test', net_auth_test)
 test('TCP Server Test', tcp_test)
+test('DNS Client Test', dns_test)
+test('Network Socket Test', net_socket_test)
+test('URL Test', url_test)
+test('HTTP Client Test', http_client_test)
+test('Browser Test', browser_test)
+test('Network Console Test', net_console_test)
+test('Network Terminal Test', net_term_test)
+test('Network Talk Test', net_talk_test)
+test('HTML Text Test', html_text_test)
 test('SHA-256 Test', sha256_test)
 test('AES-256 Test', aes256_test)
 test('Message Encryption Test', msg_crypt_test)
