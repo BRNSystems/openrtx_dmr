@@ -19,7 +19,6 @@
 #define FRAME_MARKS_MIN 12   ///< Fewer are no unknown frame worth keeping.
 #define UNKNOWN_SHORTEST 220 ///< Marks of an unknown frame, us.
 #define FRAME_END_US 8000    ///< No bits are in a pause as long as this.
-#define SAME_LENGTH 50       ///< Frames alike: apart by a share of 1/50.
 #define TIME_LIMIT 32000     ///< Largest time kept, us.
 #define KEEP (OOK_TRAIN_MAX * 3 / 4) ///< History left when it gets full.
 
@@ -183,26 +182,27 @@ static void cleanTimes(struct ookCollector *c, const int16_t shortest)
 }
 
 /*
- * Whether an unknown frame looks like the one before.
+ * Whether an unknown frame is the one before again.
  */
 static bool cameTwice(struct ookCollector *c)
 {
     const struct ookTrain frame = ookCollector_frame(c);
-    const uint32_t before = c->frameLength;
-    const size_t count = c->frameCount;
-    uint32_t length = 0;
 
     if (frame.count < (2U * FRAME_MARKS_MIN))
         return false;
 
-    for (size_t i = 0; i < (frame.count - 1U); i++)
-        length += abs(frame.times[i]);
-    c->frameLength = length;
-    c->frameCount = frame.count;
+    // The pause at the end may differ
+    size_t kept = frame.count - 1U;
+    if (kept > OOK_FRAME_MAX)
+        kept = OOK_FRAME_MAX;
 
-    const uint32_t apart = (length > before) ? (length - before) :
-                                               (before - length);
-    return (count == frame.count) && (apart <= (length / SAME_LENGTH));
+    bool same = c->beforeCount == frame.count;
+    for (size_t i = 0; i < kept; i++) {
+        same = same && ookTime_near(frame.times[i], abs(c->before[i]));
+        c->before[i] = frame.times[i];
+    }
+    c->beforeCount = frame.count;
+    return same;
 }
 
 /*

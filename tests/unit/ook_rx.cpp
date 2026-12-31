@@ -340,7 +340,8 @@ TEST_CASE("Sensors with bits in the pauses", "[ook]")
     SECTION("SL-109H, example of the document")
     {
         const std::string bits = bitsOf("6") + "00" + bitsOf("560C102C");
-        // Sum of 0 5 6 0 C 1 0 2 C is 0x26: the nibbles of the text's values
+        // It prints 560C142C, but the values it reads from that, and the
+        // checksum 6, are those of 560C102C
         const auto heard = collect(pauseFrames(bits, 500, 2000, 4000, 9000, 4));
         REQUIRE(heard.size() == 3);
         REQUIRE(text(heard[0]) == "SL-109H 2C/1 19.3C 56%");
@@ -498,4 +499,34 @@ TEST_CASE("Noise is no device", "[ook][reader]")
 {
     const Times silence(100, -200000);
     REQUIRE(listen(receive(silence, 0, 0, 2)).empty());
+}
+
+TEST_CASE("An unknown frame has to come twice", "[ook]")
+{
+    std::unique_ptr<struct ookCollector> c(new struct ookCollector());
+    struct ookMessage m;
+    std::mt19937 rng(7);
+    Times frame;
+    for (int i = 0; i < 30; i++) {
+        frame.push_back(((rng() & 1) != 0) ? 250 : 750);
+        frame.push_back(-750);
+    }
+    frame.back() = -9000;
+
+    int found = 0;
+    for (int repeat = 0; repeat < 4; repeat++) {
+        // The second one is damaged
+        for (size_t i = 0; i < frame.size(); i++) {
+            const bool damaged = (repeat == 1) && (i == 20);
+            found += ookCollector_add(c.get(), damaged ? 1500 : frame[i], 0, &m)
+                  == OOK_FOUND_FRAME;
+        }
+    }
+    // A pause is looked at with the mark after it: the fourth is not yet
+    REQUIRE(found == 0);
+    REQUIRE(ookCollector_add(c.get(), 750, 0, &m) == OOK_FOUND_FRAME);
+
+    const struct ookTrain train = ookCollector_frame(c.get());
+    REQUIRE(train.count == frame.size());
+    REQUIRE(train.times[0] == frame[0]);
 }

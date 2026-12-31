@@ -21,7 +21,9 @@
 #define BITS_MIN 8
 #define EV1527_BITS 24
 #define CODES 7
-#define SPARE_US 20 ///< Error of a bit that tells no waveforms apart.
+#define SHORT_SYNC 10   ///< Units of a pause that bits can come near to.
+#define SPREAD_SHARE 13 ///< Of a bit: between 1:2 and 1:3 there is a 6th.
+#define SPARE_US 20     ///< Error of a bit that tells no waveforms apart.
 
 /**
  * Where the parts of a frame are in the train.
@@ -80,10 +82,31 @@ static bool findFrame(const struct ookTrain *train, const bool inverted,
     return true;
 }
 
-static uint32_t difference(const int16_t time, const uint32_t expected)
+/*
+ * Whether the two lengths of the first times are as far apart as those of
+ * the waveform, by the length of a bit. Off the frequency the reader makes
+ * all marks longer or shorter by the same time, which does not count here.
+ */
+static bool spreadFits(const struct layout *frame,
+                       const struct ook_rc_protocol *p, const uint32_t code)
 {
-    const uint32_t length = abs(time);
-    return (length > expected) ? (length - expected) : (expected - length);
+    int32_t sum[2] = { 0, 0 };
+    int32_t count[2] = { 0, 0 };
+
+    for (size_t i = 0; i < frame->count; i++) {
+        const uint32_t bit = (code >> (frame->count - 1U - i)) & 1U;
+        sum[bit] += abs(frame->bits[2U * i]);
+        count[bit]++;
+    }
+    // All the same: a piece of something else between two long pauses
+    if ((count[0] == 0) || (count[1] == 0))
+        return false;
+
+    const int32_t spread = (sum[1] / count[1]) - (sum[0] / count[0]);
+    const int32_t expected = (int32_t)frame->period
+                           * ((int32_t)p->one[0] - (int32_t)p->zero[0])
+                           / (int32_t)(p->zero[0] + p->zero[1]);
+    return abs(spread - expected) <= (int32_t)(frame->period / SPREAD_SHARE);
 }
 
 /*
@@ -105,15 +128,15 @@ static bool readFrame(const struct layout *frame,
         const uint8_t *units = one ? p->one : p->zero;
 
         for (size_t k = 0; k < 2U; k++) {
-            if (!ookTime_near(t[k], unit * units[k]))
+            const int32_t expected = (int32_t)(unit * units[k]);
+            if (!ookTime_near(t[k], expected))
                 return false;
-            *error += difference(t[k], unit * units[k]);
+            *error += abs(abs(t[k]) - expected);
         }
         *code = (*code << 1) | (one ? 1U : 0U);
     }
 
-    // All the same: a piece of something else between two long pauses
-    return (*code != 0) && (*code != (UINT32_MAX >> (32U - frame->count)));
+    return spreadFits(frame, p, *code);
 }
 
 /*
@@ -127,6 +150,15 @@ static bool syncFits(const struct ookTrain *train, const struct layout *frame,
     const int16_t *end = &train->times[train->count - 1U];
     const int16_t *before = &frame->bits[p->inverted ? -2 : -1];
     const int16_t syncMark = p->inverted ? frame->bits[-1] : end[-1];
+
+    // Noise after the frame that looks like the mark of one more bit
+    if ((uint32_t)syncMark < (mark * 7U / 10U))
+        return false;
+
+    // A short one looks like bits with a mark missing: both have to fit
+    if ((p->sync[p->inverted ? 0 : 1] < SHORT_SYNC)
+        && !ookTime_near(end[0], pause))
+        return false;
 
     // Long ones are cut at the largest time
     const uint32_t shown = (pause > 31000U) ? 31000U : pause;

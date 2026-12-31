@@ -22,6 +22,7 @@ extern "C" {
  */
 
 #define OOK_TRAIN_MAX 512     ///< Times kept, enough for the longest frame.
+#define OOK_FRAME_MAX 128     ///< Times compared of two unknown frames.
 #define OOK_TRAIN_END_US 2200 ///< A pause this long may end a frame.
 #define OOK_CANDIDATES 4      ///< Messages waiting for a second one.
 #define OOK_REPEAT_MS 2000    ///< In which it has to come.
@@ -89,10 +90,10 @@ struct ookCollector {
     uint32_t candidateTick[OOK_CANDIDATES];      ///< When, ms.
     size_t count;                                ///< Times in the history.
     size_t cleanCount;                           ///< Times in clean.
-    size_t frameCount;    ///< Times of the last unknown frame.
-    uint32_t frameLength; ///< Its length, us.
-    uint8_t next;         ///< Place of the next candidate.
-    bool looked;          ///< The frame at the end was looked at.
+    int16_t before[OOK_FRAME_MAX]; ///< Unknown frame before, its start.
+    size_t beforeCount;            ///< Its times, all of them.
+    uint8_t next;                  ///< Place of the next candidate.
+    bool looked;                   ///< The frame at the end was looked at.
 };
 
 /**
