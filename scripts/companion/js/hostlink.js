@@ -521,7 +521,7 @@ export class Link {
       } catch (err) {
         if (err.status !== -16) throw err;
         if (Date.now() > deadline)
-          throw new LinkError('the radio still transmits: try again', -16);
+          throw new LinkError('the radio transmits or is saving: try again', -16);
       }
       await new Promise((resolve) => setTimeout(resolve, pollMs));
     }

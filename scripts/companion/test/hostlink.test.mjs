@@ -111,7 +111,7 @@ await test('a settings reload waits for the end of a transmission', async () => 
   const run = (wait) => Link.prototype.configCommand.call({ command }, null, 1, wait, 1);
   assert.equal(await run(1000), 'done');
   busy = 1e9;
-  await assert.rejects(run(5), /still transmits/);
+  await assert.rejects(run(5), /transmits or is saving/);
 });
 
 await test('settings.ini parse', () => {

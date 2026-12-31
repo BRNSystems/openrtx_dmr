@@ -6,7 +6,7 @@
 
 import { EVT, EVENTS, MODE_NAMES, textOf, bytesOf, unpack } from '../hostlink.js';
 import {
-  KINDS, ADDRESS_HINT, INBOX_DIR, MSG_CONTACTS, MSG_QUICK, FLAG, BROADCAST, WEATHER,
+  KINDS, ADDRESS_HINT, INBOX_DIR, MSG_CONTACTS, MSG_QUICK, FLAG, BROADCAST, WEATHER, FLEX, RECEIVED,
   kindOf, plainText, messageProblem, buildMessage, parseInbox, parseContacts, parseQuick,
   contactName, peerOf,
 } from '../messages.js';
@@ -26,7 +26,7 @@ export function init(root, app) {
   // -- Inbox -----------------------------------------------------------------------
   const kindFilter = h('select', { 'aria-label': 'Kind', onchange: paintInbox },
     h('option', { value: '' }, 'All kinds'),
-    [...KINDS, WEATHER].filter((k) => k.to !== 'none').map((k) => h('option', { value: k.id }, k.name)));
+    [...KINDS, ...RECEIVED].filter((k) => k.to !== 'none').map((k) => h('option', { value: k.id }, k.name)));
   const boxFilter = h('select', { 'aria-label': 'Inbox or sent', onchange: paintInbox },
     [['', 'Received and sent'], ['in', 'Received'], ['out', 'Sent']].map(([v, t]) => h('option', { value: v }, t)));
   const search = h('input', { type: 'search', placeholder: 'Search', 'aria-label': 'Search messages', oninput: paintInbox });
@@ -74,7 +74,7 @@ export function init(root, app) {
     const name = contactName(contacts, m.transport, peer);
     const who = peer === String(BROADCAST) ? 'everybody' : (name ? `${name} (${peer})` : peer || 'unknown');
     // A page says to which RIC it went, not who sent it
-    const line = m.transport === WEATHER.id ? '' : (sent || m.transport === 2 ? `to ${who}` : `from ${who}`);
+    const line = m.transport === WEATHER.id ? '' : (sent || m.transport === 2 || m.transport === FLEX.id ? `to ${who}` : `from ${who}`);
     const notes = [sent ? m.delivery : null, m.flags & FLAG.ENCRYPTED ? 'encrypted' : null,
       m.flags & FLAG.UNREADABLE ? 'could not be read: other key?' : null,
       m.flags & FLAG.REPLAYED ? 'repeated: maybe a copy sent by somebody else' : null].filter(Boolean);

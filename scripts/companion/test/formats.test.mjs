@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { bytesOf, textOf, concat, pack, crc16, transmits, CMD, Link, slipEncode, buildFrame,
   parseLogRecords, parseSweep } from '../js/hostlink.js';
-import { KINDS, buildMessage, messageProblem, plainText, parseInbox, parseContacts, parseQuick,
+import { KINDS, RECEIVED, buildMessage, messageProblem, plainText, parseInbox, parseContacts, parseQuick,
   peerOf, contactName } from '../js/messages.js';
 import { parseAprs, between, parsePlace } from '../js/places.js';
 import { bmpBytes, parseBmp, sstvName, tarPieces, parseTar, parseUsers, buildUserdb } from '../js/formats.js';
@@ -52,7 +52,7 @@ import sys, json; sys.path.insert(0, sys.argv[1]); import rtxctl as r
 print(json.dumps({"kinds": sorted(r.TRANSPORTS), "mesh": r.MESH_TEXT_MAX,
   "cmd": {k[4:]: v for k, v in vars(r).items() if k.startswith("CMD_")}, "modes": r.MODES}))`,
   new URL('../..', import.meta.url).pathname], { encoding: 'utf8' }));
-  assert.deepEqual([...KINDS.map((k) => k.id), 14].sort((a, b) => a - b), py.kinds);
+  assert.deepEqual([...KINDS, ...RECEIVED].map((k) => k.id).sort((a, b) => a - b), py.kinds);
   assert.equal(kind(13).max, py.mesh);
   for (const [name, value] of Object.entries(CMD)) {
     const there = Object.entries(py.cmd).find(([, v]) => v === value);

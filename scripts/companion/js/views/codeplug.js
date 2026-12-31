@@ -13,7 +13,8 @@ import { h, ask, mhz, parts } from '../ui.js';
 export const id = 'codeplug';
 export const title = 'Codeplug';
 
-const MODES = ['fm', 'dmr', 'm17', 'ysf', 'rtty', 'pocsag', 'ook', 'aprs', 'cw', 'sstv'];
+const MODES = ['fm', 'dmr', 'm17', 'ysf', 'rtty', 'pocsag', 'ook', 'aprs', 'cw', 'sstv',
+  'dmr2', 'sonde', 'nxdn', 'dstar', 'p25'];
 const CTCSS = [67.0, 69.3, 71.9, 74.4, 77.0, 79.7, 82.5, 85.4, 88.5, 91.5, 94.8, 97.4, 100.0,
   103.5, 107.2, 110.9, 114.8, 118.8, 123.0, 127.3, 131.8, 136.5, 141.3, 146.2, 151.4, 156.7,
   162.2, 167.9, 173.8, 179.9, 186.2, 192.8, 203.5, 210.7, 218.1, 225.7, 233.6, 241.8, 250.3];
@@ -89,6 +90,8 @@ export function init(root, app) {
         { key: 'timeslot', label: 'Slot', choices: ['', '1', '2'] },
         { key: 'rx_can', label: 'RX CAN', check: checks.whole(0, 15) },
         { key: 'tx_can', label: 'TX CAN', check: checks.whole(0, 15) },
+        { key: 'rx_ran', label: 'RX RAN', check: checks.whole(0, 63) },
+        { key: 'tx_ran', label: 'TX RAN', check: checks.whole(0, 63) },
         { key: 'contact', label: 'Contact', choices: numbered('contacts', 1), check: checks.whole(0, 65535) },
         { key: 'scan_list', label: 'Scan list', check: checks.whole(0, 255) },
         { key: 'group_list', label: 'Group list', check: checks.whole(0, 255) },

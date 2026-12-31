@@ -32,9 +32,13 @@ export const KINDS = [
 ];
 /** Received only. */
 export const WEATHER = { id: 14, name: 'Weather warning', short: 'Warning' };
+export const FLEX = { id: 18, name: 'FLEX page', short: 'FLEX' };
+export const RECEIVED = [WEATHER, FLEX,
+  { id: 16, name: 'Call of a ship', short: 'Ship' },
+  { id: 17, name: 'Distress beacon', short: 'Beacon' }];
 
-export const kindOf = (id) => KINDS.find((k) => k.id === id) ||
-  (id === WEATHER.id ? WEATHER : { id, name: `kind ${id}`, short: `kind ${id}` });
+export const kindOf = (id) => [...KINDS, ...RECEIVED].find((k) => k.id === id) ||
+  { id, name: `kind ${id}`, short: `kind ${id}` };
 
 const NUMBERS = {
   dmr: { name: 'DMR ID', min: 1, max: 0xFFFFFF },
@@ -126,7 +130,7 @@ export function parseInbox(data) {
 /** The other end of a message, as an address to answer to. */
 export function peerOf(m) {
   if (m.flags & FLAG.SENT) return m.destinationCall || String(m.destination);
-  if (m.transport === 2) return String(m.destination);     // A page: its RIC
+  if (m.transport === 2 || m.transport === FLEX.id) return String(m.destination);     // A page: its RIC
   return m.sourceCall || (m.source ? String(m.source) : '');
 }
 
