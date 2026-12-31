@@ -350,6 +350,8 @@ enum settingId {
     SETTING_SCRIPT_TX_HIGH,
     SETTING_RX_SAVE,
     SETTING_RX_SAVE_SLEEP,
+    SETTING_SAT_DOPPLER,
+    SETTING_SAT_MIN_ELEVATION,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

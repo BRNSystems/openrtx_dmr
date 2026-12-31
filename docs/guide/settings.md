@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 223 settings in use.
+There are 225 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -51,6 +51,7 @@ There are 223 settings in use.
 - [Settings > DMR Extras](#settings--dmr-extras)
 - [Settings > Radio > File transfer](#settings--radio--file-transfer)
 - [Tools > Scripts > Settings](#tools--scripts--settings)
+- [Tools > More tools > Settings](#tools--more-tools--settings)
 - [Set elsewhere](#set-elsewhere)
 - [Unused](#unused)
 
@@ -394,6 +395,13 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Share | `script_tx_share` | radio | 0 = 1 %<br>1 = 5 %<br>2 = 10 %<br>3 = 25 %<br>4 = 50 % | 1 = 5 % | How much of the time scripts may be on the air. It is counted over five minutes. |
 | From MHz | `script_tx_low_hz` | radio | 0 to 4294967295 | 433050000 | Lowest frequency scripts may transmit on, Hz. |
 | To MHz | `script_tx_high_hz` | radio | 0 to 4294967295 | 434790000 | Highest frequency scripts may transmit on, Hz. |
+
+## Tools > More tools > Settings
+
+| Entry | Key | Section | Values | Default | Meaning |
+|---|---|---|---|---|---|
+| Track shift | `sat_doppler` | gps | 0 = Off<br>1 = RX<br>2 = RX+TX | 0 = Off | Frequency correction for the speed of a station in space, while the radio keeps track of it: when it receives, or also when it transmits. |
+| Lowest track | `sat_min_elevation` | gps | 0 = 0<br>1 = 5<br>2 = 10<br>3 = 15<br>4 = 20<br>5 = 25<br>6 = 30<br>7 = 35<br>8 = 40<br>9 = 45 | 2 = 10 | A station in space that rises less high than this is not listed. |
 
 ## Set elsewhere
 

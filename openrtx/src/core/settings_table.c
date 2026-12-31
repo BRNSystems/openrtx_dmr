@@ -23,6 +23,7 @@
 #include "core/mdc_tx.h"
 #include "core/selcall.h"
 #include "core/tone_search.h"
+#include "core/sat_track.h"
 #include "core/scan.h"
 #include "core/sstv_save.h"
 #include "core/utils.h"
@@ -53,6 +54,7 @@ enum settingLimit {
     TIMEZONE_MAX = 28,        ///< UTC+14, in half hours.
     SQL_LEVEL_MAX = 15,       ///< As the menu.
     M17_CAN_MAX = 15,
+    SAT_MIN_ELEVATION_MAX = 9, ///< 45 degrees.
     CW_WPM_MIN = 5,           ///< As the menu.
     CW_WPM_MAX = 60,
     BRIGHTNESS_MIN = 5,       ///< As the menu.
@@ -411,6 +413,8 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_SCRIPT_TX_HIGH] = UNUM("script_tx_high_hz", UINT32_MAX),
     [SETTING_RX_SAVE] = NUM("rx_save", 0, RX_SAVE_NUM - 1),
     [SETTING_RX_SAVE_SLEEP] = NUM("rx_save_sleep", 0, RX_SAVE_SLEEP_NUM - 1),
+    [SETTING_SAT_DOPPLER] = NUM("sat_doppler", 0, SAT_DOPPLER_NUM - 1),
+    [SETTING_SAT_MIN_ELEVATION] = NUM("sat_min_elevation", 0, SAT_MIN_ELEVATION_MAX),
 };
 // clang-format on
 
@@ -868,6 +872,10 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->rxSave;
         case SETTING_RX_SAVE_SLEEP:
             return s->rxSaveSleep;
+        case SETTING_SAT_DOPPLER:
+            return s->satDoppler;
+        case SETTING_SAT_MIN_ELEVATION:
+            return s->satMinElevation;
         case SETTING_M17_SPEED:
             return s->m17Speed;
         case SETTING_M17_PREAMBLE:
@@ -1462,6 +1470,12 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         case SETTING_RX_SAVE_SLEEP:
             s->rxSaveSleep = v;
             break;
+        case SETTING_SAT_DOPPLER:
+            s->satDoppler = v;
+            break;
+        case SETTING_SAT_MIN_ELEVATION:
+            s->satMinElevation = v;
+            break;
         case SETTING_M17_SPEED:
             s->m17Speed = v;
             break;
@@ -1733,7 +1747,8 @@ static const struct {
     { "m17_", SECTION_M17 },       { "ysf_", SECTION_YSF },
     { "chip_", SECTION_MODEM },    { "scan_", SECTION_SCAN },
     { "dual_", SECTION_DUAL },     { "gps_", SECTION_GPS },
-    { "utc_", SECTION_GPS },       { "rtty_", SECTION_RTTY },
+    { "utc_", SECTION_GPS },       { "sat_", SECTION_GPS },
+    { "rtty_", SECTION_RTTY },
     { "pocsag_", SECTION_POCSAG }, { "cw_", SECTION_CW },
     { "aprs_", SECTION_APRS },     { "ook", SECTION_OOK },
     { "sstv_", SECTION_SSTV },     { "scope_", SECTION_SCOPE },

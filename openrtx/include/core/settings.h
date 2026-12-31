@@ -382,6 +382,9 @@ typedef struct
     uint8_t rxSave         : 2,          // enum rxSave, low power watch
             rxSaveSleep    : 2,          // enum rxSaveSleep
             _reservedRs1   : 4;
+    uint8_t satDoppler     : 2,          // enum satDoppler
+            satMinElevation : 4,         // Lowest pass listed, 5 degrees
+            _reservedSa1   : 2;
 }
 __attribute__((packed)) settings_t;
 
@@ -864,6 +867,16 @@ enum scriptTxShare {
     SCRIPT_TX_25_PERCENT,    ///< 25 %.
     SCRIPT_TX_50_PERCENT,    ///< 50 %.
     SCRIPT_TX_SHARES,        ///< Number of choices, not a choice.
+};
+
+/**
+ * Frequencies corrected for the Doppler shift, core/sat_track.h.
+ */
+enum satDoppler {
+    SAT_DOPPLER_OFF = 0, ///< None.
+    SAT_DOPPLER_RX,      ///< The receiver's.
+    SAT_DOPPLER_BOTH,    ///< The transmitter's too.
+    SAT_DOPPLER_NUM,     ///< Number of choices, not a choice.
 };
 
 /// Default range scripts may transmit in, Hz: the 433 MHz ISM band.

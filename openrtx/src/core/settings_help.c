@@ -28,6 +28,7 @@
 #define PALETTE_NAMES                                               \
     "Black|White|Grey|Charcoal|Light grey|Red|Dark red|Green|Lime|" \
     "Dark green|Blue|Navy|Yellow|Amber|Orange|Cyan|Magenta|Pink"
+#define MT "Tools > More tools > Settings > "
 #define D "Settings > Display > "
 #define G "Settings > GPS > "
 #define T "Settings > Radio > TX & shift > "
@@ -1099,6 +1100,16 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                  "Highest frequency scripts may transmit on, "
                                  "Hz.",
                                  NULL),
+    [SETTING_SAT_DOPPLER] = H(MT "Track shift",
+                              "Frequency correction for the speed of a "
+                              "station in space, while the radio keeps track "
+                              "of it: when it receives, or also when it "
+                              "transmits.",
+                              "Off|RX|RX+TX"),
+    [SETTING_SAT_MIN_ELEVATION] = H(MT "Lowest track",
+                                    "A station in space that rises less high "
+                                    "than this is not listed.",
+                                    "0|5|10|15|20|25|30|35|40|45"),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {
