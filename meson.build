@@ -2182,7 +2182,7 @@ cps_edit_test = executable('cps_edit_test',
 
 config_file_test = executable('config_file_test',
                               sources : unit_test_src + ['tests/unit/config_file.cpp'],
-                              kwargs  : unit_test_opts)
+                              kwargs  : unit_test_opts + {'link_args' : linux_l_args + ['-Wl,--wrap=configFile_load']})
 
 settings_file_test = executable('settings_file_test',
                                 sources : unit_test_src + ['tests/unit/settings_file.cpp'],
