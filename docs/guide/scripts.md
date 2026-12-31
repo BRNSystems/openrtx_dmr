@@ -158,9 +158,10 @@ It answers a DMR text at most once in ten minutes. Without this limit two radios
 with the same script would answer each other for ever. It needs **May transmit**
 and a frequency inside the limits.
 
-### Two more
+### Three more
 
-`notify.rtx` also reports calls that ended. `powerknob.rtx` logs when the knob is
+`notify.rtx` also reports calls that ended. `received.rtx` tells
+of files and SSTV pictures, and logs data packets. `powerknob.rtx` logs when the knob is
 turned off and on. That is of use with [standby](standby-and-log.md).
 
 ## The language in short
@@ -218,6 +219,9 @@ $altitude $speed $sats $heap $ok $error`
 | `battery` | the charge changed |
 | `gps_fix`, `gps_lost` | position found, lost |
 | `ook` | a remote or sensor heard in the mode OOK: `$event.kind`, `$event.from` (its ID), `$event.text`, `$event.value` (tenths of a degree) |
+| `file` | a file from or to another radio ended. `$event.kind` is `received` or `sent`, `$event.text` the file, `$event.value` 0 or the error |
+| `picture` | a received SSTV picture was saved (SSTV Save on): `$event.text` is the file, `$event.kind` the mode |
+| `data` | a data packet of DMR or M17 that is no text: `$event.value` bytes, the first 33 as hexadecimal digits in `$event.text` |
 | `key` | a key. Value 1 is a long press |
 | `power_off`, `power_on` | the switch of the volume knob |
 | `standby` | value 1 the radio went dark, 0 it is lit again, 2 it goes off in 5 minutes |

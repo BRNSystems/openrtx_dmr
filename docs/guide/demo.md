@@ -330,6 +330,7 @@ Of 198 features 79 can be shown alone, 108 with a second station, 11 have no dem
 | Start at power-on | Alone | `*` on `demo-clock`, At power-on in the settings of Scripts, then switch off and on |
 | [Demo](demo.md) | Alone | this page |
 | Scripts that transmit | Second | any FM radio hears `demo-send-tx` |
+| Files, pictures, data in scripts | Second | start `received.rtx` from `scripts/examples/automation`, send a file from an own radio |
 | Command files | Alone | `rtxctl run scripts/demo/show.txt`: the PC leads the radio through frequencies and the scope, and takes a picture of the screen |
 | Schedules | Alone | copy `/demo/schedule.txt`, change a time to the next minute |
 | Parrot | Second | any FM radio: hears its own over again. Switch it off after |

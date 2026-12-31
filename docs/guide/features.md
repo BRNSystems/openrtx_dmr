@@ -236,6 +236,7 @@ More in [Scripts](scripts.md) and [More tools](more-tools.md).
 | Feature | What it does | Where | State |
 |---|---|---|---|
 | Scripts on the radio | react to messages, signals, times | Tools > Scripts, `rtxctl script` | **On the radio** |
+| Scripts: files, pictures, data | react to a file, an SSTV picture, a data packet | events `file`, `picture`, `data` | **Tests only** |
 | Start at power-on | without a PC | Tools > Scripts > Settings | **On the radio** |
 | [Demo](demo.md) | scripts, web pages and samples for the flash | `rtxctl demo-install` | **Tests only** |
 | Scripts that transmit | with limits of time and band | Tools > Scripts > Settings > May transmit | **On the air**: SDR, FM, cut off at the limit |
