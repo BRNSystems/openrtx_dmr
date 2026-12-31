@@ -28,7 +28,7 @@ export function init(root, app) {
   // -- Event log ---------------------------------------------------------------------
   let records = [], logCount = 0, live = false;
   const kindIn = h('select', { 'aria-label': 'Kind', onchange: paintLog }, h('option', { value: '' }, 'All kinds'),
-    [['2', 'Received'], ['1', 'Transmitted'], ['3', 'Messages']].map(([v, t]) => h('option', { value: v }, t)));
+    [['2', 'Received'], ['1', 'Transmitted'], ['3', 'Messages'], ['4', 'Crashes']].map(([v, t]) => h('option', { value: v }, t)));
   const modeIn = h('select', { 'aria-label': 'Mode', onchange: paintLog }, h('option', { value: '' }, 'All modes'),
     Object.entries(MODES).map(([k, v]) => h('option', { value: v }, k.toUpperCase())));
   const textIn = h('input', { type: 'search', placeholder: 'Callsign, ID or MHz', 'aria-label': 'Search the log', oninput: paintLog });

@@ -943,7 +943,7 @@ export function logAverage(r) {
 /** The record of an EVT.LOG, after the count of records. */
 export const parseLogEvent = (p) => parseLogRecords(concat(Uint8Array.of(1), p.subarray(4, 36)))[0];
 
-export const LOG_KINDS = { 1: 'TX', 2: 'RX', 3: 'MSG' };
+export const LOG_KINDS = { 1: 'TX', 2: 'RX', 3: 'MSG', 4: 'CRASH' };
 
 export function rgb565(v) {
   const r = (v >> 11) & 31, g = (v >> 5) & 63, b = v & 31;

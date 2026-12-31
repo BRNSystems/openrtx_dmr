@@ -188,7 +188,7 @@ LOG_READ_MAX = 15
 # struct eventRecord, core/eventlog.h: 32 bytes
 LOG_RECORD = struct.Struct("<IIHBBbB9s9s")
 LOG_CONVERTER = 0x80000000  # EVENTLOG_CONVERTER, in the frequency
-LOG_KINDS = {1: "TX", 2: "RX", 3: "MSG"}
+LOG_KINDS = {1: "TX", 2: "RX", 3: "MSG", 4: "CRASH"}
 CMD_SHIFT = 0x67
 CMD_CONFIG = 0x69
 CONFIG_RELOAD = 0x00
@@ -2725,6 +2725,9 @@ def log_record_text(r: dict) -> str:
         average = log_average(r)
         if average is not None:
             text += f" (average {average})"
+    if r["kind"] == 4:
+        return f"{log_time(r['time'])} CRASH {r['src']}" + (
+            f" at {r['dst']}" if r["dst"] else "")
     if r["src"] or r["dst"]:
         text += f" {r['src'] or '-'} > {r['dst'] or '-'}"
     if r["converter"]:
