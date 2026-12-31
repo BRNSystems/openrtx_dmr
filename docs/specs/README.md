@@ -70,6 +70,7 @@ right.
 | [sstv-rx.md](sstv-rx.md) | SSTV reception | M10 |
 | [sstv-save.md](sstv-save.md) | saving SSTV pictures | M10 follow-up |
 | [mesh-messaging.md](mesh-messaging.md) | mesh texts over M17 | later |
+| [remote-status.md](remote-status.md) | mode, battery and position of an own radio | plan 10c |
 | [file-transfer.md](file-transfer.md) | files and zones between radios | plan 6 |
 | [ip-over-dmr.md](ip-over-dmr.md) | IP over DMR, tun, USB Network | plan 6b |
 | [ip-over-m17.md](ip-over-m17.md) | IP over M17, confirmed packets | after 6b |
