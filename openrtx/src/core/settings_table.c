@@ -6,6 +6,7 @@
 
 #include "core/morse_trainer.h"
 #include "core/dmr_call.h"
+#include "core/dmr_roam.h"
 #include "core/m17_speed.h"
 #include "core/usb_sound.h"
 #include "core/settings_table.h"
@@ -474,6 +475,8 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_APRS_ACK] = NUM("aprs_ack", 0, 1),
     [SETTING_APRS_PATH] = NUM("aprs_path", 0, APRS_PATH_NUM - 1),
     [SETTING_MSG_REPEAT] = NUM("msg_repeat", 0, MSG_REPEAT_NUM - 1),
+    [SETTING_DMR_ROAM] = NUM("dmr_roam", 0, DMR_ROAM_NUM - 1),
+    [SETTING_DMR_ROAM_WAKE] = NUM("dmr_roam_wake", 0, 1),
 };
 // clang-format on
 
@@ -943,6 +946,10 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->aprsPath;
         case SETTING_MSG_REPEAT:
             return s->msgRepeat;
+        case SETTING_DMR_ROAM:
+            return s->dmrRoam;
+        case SETTING_DMR_ROAM_WAKE:
+            return s->dmrRoamWake;
         case SETTING_SCRIPT_TX:
             return s->scriptTx;
         case SETTING_SCRIPT_BOOT:
@@ -1609,6 +1616,12 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_MSG_REPEAT:
             s->msgRepeat = v;
+            break;
+        case SETTING_DMR_ROAM:
+            s->dmrRoam = v;
+            break;
+        case SETTING_DMR_ROAM_WAKE:
+            s->dmrRoamWake = v;
             break;
         case SETTING_SCRIPT_TX:
             s->scriptTx = v;

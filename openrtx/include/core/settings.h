@@ -427,7 +427,9 @@ typedef struct
             keyF1LongHigh  : 1,          // Fifth bit of keyF1Long
             _reservedAp2   : 1;
     uint8_t msgRepeat      : 2,          // enum msgRepeat, core/msg_delivery.h
-            _reservedGm1   : 6;
+            dmrRoam        : 3,          // enum dmrRoamTime, core/dmr_roam.h
+            dmrRoamWake    : 1,          // DMR: wake repeaters while roaming
+            _reservedGm1   : 2;
 }
 __attribute__((packed)) settings_t;
 

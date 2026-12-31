@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 272 settings in use.
+There are 274 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -389,6 +389,8 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | UDP compress | `dmr_udp_compress` | dmr | 0 = Off<br>1 = Auto<br>2 = All | 0 = Off | Shorter headers for the UDP packets a PC sends to other radios, one or two bursts less each. Auto leaves the ports of text and location services alone. In M17 the contents get shorter too. The other radio has to know them. Off by default. |
 | Emergency | `dmr_emergency` | dmr | 0 = Off<br>1 = Alarm<br>2 = Alarm+calls | 0 = Off | What the Emergency key action (Settings > Accessibility > F1) sends: the alarm, or also the emergency bit in the calls until it is pressed again. Off by default. |
 | CC finder | `dmr_cc_finder` | dmr | 0 = Off<br>1 = On | 0 = Off | Receive any colour code and show the colour code of the signal heard. |
+| Search repeater | `dmr_roam` | dmr | 0 = Off<br>1 = 10 s<br>2 = 30 s<br>3 = 1 min<br>4 = 2 min<br>5 = 5 min<br>6 = 10 min | 0 = Off | When the DMR repeater of the channel is not heard for this long, listen for the other repeaters of the zone with its contact, and stay on the strongest one. |
+| Open repeater | `dmr_roam_wake` | dmr | 0 = Off<br>1 = On | 0 = Off | With Search repeater, transmit a short burst to each repeater before the radio listens, so that it answers. It is sent once a minute or less often, never on a busy channel. Off by default. |
 
 ## Settings > Radio > File transfer
 

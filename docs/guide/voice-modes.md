@@ -134,6 +134,15 @@ on the emergency call.**
 
 There is no encryption. The AES page in the specs is a study only.
 
+### From repeater to repeater
+
+**DMR Extras > Search repeater**, off at first: when the repeater of the channel
+is not heard for the time set, the radio listens on the other repeaters of the
+zone that have the same contact, and changes to the strongest one. Put the
+repeaters of one talkgroup in one zone for it. A repeater nobody uses is silent;
+**Open repeater** sends a short burst to make each one answer. That transmits by
+itself, so it is off at first.
+
 ### DMR data
 
 - Texts: see [Messages](messages.md).

@@ -385,6 +385,8 @@ enum settingId {
     SETTING_APRS_ACK,
     SETTING_APRS_PATH,
     SETTING_MSG_REPEAT,
+    SETTING_DMR_ROAM,
+    SETTING_DMR_ROAM_WAKE,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

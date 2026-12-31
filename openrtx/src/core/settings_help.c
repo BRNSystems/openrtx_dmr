@@ -1344,6 +1344,18 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "longer time, until the other radio answers that it has it. "
           "For APRS the radio stays in that mode until then.",
           "Off|2|3|5"),
+    [SETTING_DMR_ROAM] =
+        H(DX "Search repeater",
+          "When the DMR repeater of the channel is not heard for this long, "
+          "listen for the other repeaters of the zone with its contact, and "
+          "stay on the strongest one.",
+          "Off|10 s|30 s|1 min|2 min|5 min|10 min"),
+    [SETTING_DMR_ROAM_WAKE] =
+        H(DX "Open repeater",
+          "With Search repeater, transmit a short burst to each repeater "
+          "before the radio listens, so that it answers. It is sent once a "
+          "minute or less often, never on a busy channel. Off by default.",
+          OFF_ON),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {

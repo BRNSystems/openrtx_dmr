@@ -4804,6 +4804,11 @@ static void _ui_updateTxInhibit(bool *sync_rtx)
         || (ui_state.input_locked && state.settings.lockPtt))
         inhibit = true;
 #endif
+#ifdef CONFIG_DMR_ROAM
+    // PTT first goes back to the channel in use
+    if (ui_roaming())
+        inhibit = true;
+#endif
 
     if (state.uiTxDisable != inhibit) {
         state.uiTxDisable = inhibit;
@@ -4843,6 +4848,9 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #ifdef CONFIG_DUAL_WATCH
     // Dual watch too, and it goes home off the main screens
     ui_dualUpdate(ui_state.edit_mode, sync_rtx);
+#endif
+#ifdef CONFIG_DMR_ROAM
+    ui_roamUpdate(sync_rtx);
 #endif
 
     // Check for events
@@ -4963,6 +4971,9 @@ static void _ui_updateFSMStep(bool *sync_rtx)
         // unless is the MONI key for the MACRO functions
         if (_ui_exitStandby(now) && !(msg.keys & KEY_MONI))
             return;
+#ifdef CONFIG_DMR_ROAM
+        ui_roamCancel(sync_rtx);
+#endif
 #ifdef CONFIG_SSTV_RX
         // The first key press closes a received SSTV picture
         if (ui_state.sstv_picture && (msg.keys != 0))

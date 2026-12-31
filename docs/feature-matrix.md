@@ -342,7 +342,7 @@ than what is online. What was missing here, most useful first:
 | 5 | Talkaround and reverse on a key | done, MONI+0, same |
 | 6 | APRS beacons by time or by movement | open; transmits by itself, so off by default |
 | 7 | DTMF from the keypad during TX, stored sequences, decoder | open |
-| 8 | DMR roaming between repeaters | open, large |
+| 8 | DMR roaming between repeaters | built: [spec](specs/dmr-roaming.md); not tried with real ones |
 | 9 | Position inside DMR voice calls | open |
 | 10 | DMR tones: talk, refused, end of call | done, as 1 |
 | 11 | Low battery warnings, time left | warnings done, same; time left open |
@@ -352,9 +352,11 @@ than what is online. What was missing here, most useful first:
 | 15 | Browsing YSF rooms | open |
 | 16 | Locator, sunrise and sunset, day and night theme | locator and sun: [spec](specs/position.md); theme open |
 
-Built here but doing less than elsewhere: delivery status of DMR texts typed
-on the radio, DMR monitor on one key, Doppler and ISS presets for SSTV, span
+Built here but doing less than elsewhere: DMR monitor on one key, Doppler and ISS presets for SSTV, span
 of the band scope.
+
+Since then: delivery status of texts, DMR and APRS
+([spec](specs/message-delivery.md)).
 
 Not wanted: remote monitor (opens another radio's microphone unnoticed).
 

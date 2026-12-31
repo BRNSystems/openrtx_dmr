@@ -76,6 +76,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/foxhunt.c',
                'openrtx/src/core/fs_path.c',
                'openrtx/src/core/scan.c',
+               'openrtx/src/core/dmr_roam.c',
                'openrtx/src/core/scan_skip.c',
                'openrtx/src/core/dualwatch.c',
                'openrtx/src/core/mesh.c',
@@ -220,6 +221,7 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_help.c',
                   'openrtx/src/ui/default/ui_scan.c',
                   'openrtx/src/ui/default/ui_dual.c',
+                  'openrtx/src/ui/default/ui_roam.c',
                   'openrtx/src/ui/default/ui_strings.c']
 
 ui_src_module17 = ['openrtx/src/ui/module17/ui.c',
@@ -1924,6 +1926,10 @@ aprs_digi_test = executable('aprs_digi_test',
                             sources : unit_test_src + ['tests/unit/aprs_digi.cpp'],
                             kwargs  : unit_test_opts)
 
+dmr_roam_test = executable('dmr_roam_test',
+                           sources : unit_test_src + ['tests/unit/dmr_roam.cpp'],
+                           kwargs  : unit_test_opts)
+
 msg_delivery_test = executable('msg_delivery_test',
                                sources : unit_test_src + ['tests/unit/msg_delivery.cpp'],
                                kwargs  : unit_test_opts)
@@ -2673,6 +2679,7 @@ test('Radiosonde RS41 Test', rs41_test)
 test('Radiosonde list Test', sonde_rx_test)
 test('Weather alerts Test', same_test)
 test('APRS automatic frames Test', aprs_auto_test)
+test('DMR roaming',          dmr_roam_test)
 test('Message delivery',     msg_delivery_test)
 test('AX.25 AFSK modulator Test', ax25_modulator_test)
 test('CW keyer Test', cw_test)

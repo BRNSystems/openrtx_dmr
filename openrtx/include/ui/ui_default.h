@@ -2293,6 +2293,24 @@ const char *_ui_msgPeerName(ui_state_t *ui_state,
                             const struct sms_history_entry *entry, char *buf);
 
 /**
+ * Advance the roaming between DMR repeaters on the MEM screen
+ * (docs/specs/dmr-roaming.md); call it on every pass of the UI thread.
+ *
+ * @param sync_rtx: set when the rtx needs the new channel.
+ */
+void ui_roamUpdate(bool *sync_rtx);
+
+/**
+ * End a round over the repeaters on the channel it began on.
+ *
+ * @param sync_rtx: set when the rtx needs the new channel.
+ */
+void ui_roamCancel(bool *sync_rtx);
+
+/** @return true during a round, when PTT must not transmit. */
+bool ui_roaming(void);
+
+/**
  * Follow the message about to be sent, if its mode has acknowledgements:
  * tags it and the request to send it.
  */
