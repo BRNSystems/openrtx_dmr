@@ -388,6 +388,7 @@ static const char *const NAMES[] = {
     "aprs_power",
     "aprs_wide",
     "marine_rx",
+    "pager_rx",
 };
 
 static bool isNumber(const struct settingInfo *info)

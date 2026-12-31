@@ -39,6 +39,7 @@
 #include "core/voicePrompts.h"
 #include "protocols/data/dmr_udp.h"
 #include "protocols/data/dsc.h"
+#include "protocols/data/flex.h"
 #include "interfaces/dmr.h"
 #include "interfaces/platform.h"
 #include "protocols/data/same.h"
@@ -537,6 +538,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_APRS_POWER] = NUM("aprs_power", 0, TX_POWER_LEVEL_COUNT),
     [SETTING_APRS_WIDE] = FLAG("aprs_wide"),
     [SETTING_MARINE_RX] = NUM("marine_rx", 0, MARINE_RX_NUM - 1),
+    [SETTING_PAGER_RX] = NUM("pager_rx", 0, PAGER_RX_NUM - 1),
 };
 // clang-format on
 
@@ -941,6 +943,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->sameRx;
         case SETTING_MARINE_RX:
             return s->marineRx;
+        case SETTING_PAGER_RX:
+            return s->pagerRx;
         case SETTING_SQL_MODE:
             return s->sqlMode;
         case SETTING_NOISE_SQL:
@@ -1667,6 +1671,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_MARINE_RX:
             s->marineRx = v;
+            break;
+        case SETTING_PAGER_RX:
+            s->pagerRx = v;
             break;
         case SETTING_SQL_MODE:
             s->sqlMode = v;

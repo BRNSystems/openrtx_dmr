@@ -359,4 +359,5 @@ const settings_t default_settings =
     .aprsComment = "",
     .aprsFrequency = 0,                 // No beacons from other modes
     .marineRx = 0,                      // No calls of the marine band
+    .pagerRx = 0,                       // POCSAG and FLEX
 };

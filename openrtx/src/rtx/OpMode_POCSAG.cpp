@@ -7,6 +7,7 @@
 #include "rtx/OpMode_POCSAG.hpp"
 
 #include <cstring>
+#include <new>
 
 #include "core/pocsag_rx.h"
 #include "core/state.h"
@@ -31,6 +32,13 @@
 #define CONFIG_POCSAG_TX_COMP_TAU_US 0
 #endif
 
+// The stock voice band audio has no level of 0 Hz, which FLEX needs
+#ifdef CONFIG_RX_TAP_I2S
+static constexpr bool FLEX_POSSIBLE = false;
+#else
+static constexpr bool FLEX_POSSIBLE = true;
+#endif
+
 OpMode_POCSAG::OpMode_POCSAG()
     : txStream(-1)
     , txPath(-1)
@@ -39,6 +47,7 @@ OpMode_POCSAG::OpMode_POCSAG()
     , messengerTx(false)
     , encoderFinished(false)
 #ifdef CONFIG_DATA_RX
+    , pageWait(0U)
     , rxStream(-1)
     , rxPath(-1)
 #endif
@@ -249,19 +258,43 @@ bool OpMode_POCSAG::startRx()
     return true;
 }
 
-/*
- * Keep a received page in the log of core/pocsag_rx.h, with the time.
- */
-static void logPage(const struct pocsag_address &address, const char *message)
+void OpMode_POCSAG::selectPagers()
 {
-    struct pocsagPage page;
+    if (!FLEX_POSSIBLE || (state.settings.pagerRx == PAGER_RX_POCSAG))
+        flex.reset();
+    else if (flex == nullptr)
+        flex.reset(new (std::nothrow) FlexReceiver());
+}
 
+bool OpMode_POCSAG::takePage(rtxStatus_t *const status, const uint32_t ric,
+                             const uint8_t function, const bool isFlex,
+                             const char *text)
+{
+    if (!pocsagRx_filter(state.settings.pocsagRicFilter,
+                         state.settings.pocsag_own_ric, ric))
+        return false;
+
+    struct pocsagPage page;
     memset(&page, 0, sizeof(page));
-    page.ric = address.ric;
-    page.function = address.function;
+    page.ric = ric;
+    page.function = function;
+    page.flex = isFlex;
     page.time = state.time;
-    strncpy(page.text, message, sizeof(page.text) - 1U);
+    strncpy(page.text, text, sizeof(page.text) - 1U);
     pocsagRx_logPage(&page);
+
+    strncpy(status->pocsagRxText, text, sizeof(status->pocsagRxText) - 1U);
+    status->pocsagRxText[sizeof(status->pocsagRxText) - 1U] = '\0';
+    status->smsRxSource = 0U;
+    status->smsRxDestination = ric;
+    status->smsRxTransport = isFlex ? SMS_TRANSPORT_FLEX :
+                                      SMS_TRANSPORT_POCSAG;
+    status->smsRxSourceCall[0] = '\0';
+    status->smsRxDestinationCall[0] = '\0';
+    strncpy(status->smsRxText, text, sizeof(status->smsRxText) - 1U);
+    status->smsRxText[sizeof(status->smsRxText) - 1U] = '\0';
+    status->smsRxGeneration++;
+    return true;
 }
 
 void OpMode_POCSAG::updateRx(rtxStatus_t *const status)
@@ -273,25 +306,31 @@ void OpMode_POCSAG::updateRx(rtxStatus_t *const status)
     if ((block.data == nullptr) || (block.len == 0U))
         return;
 
-    struct pocsag_address address;
-    char message[POCSAG_MAX_MESSAGE_LENGTH + 1U];
-    if (pocsag_demodulator_process(&demodulator, block.data, block.len,
-                                   &address, message, sizeof(message))
-        && pocsagRx_filter(state.settings.pocsagRicFilter,
-                           state.settings.pocsag_own_ric, address.ric)) {
-        const uint32_t sender = address.ric;
-        logPage(address, message);
-        strncpy(status->pocsagRxText, message,
-                sizeof(status->pocsagRxText) - 1U);
-        status->pocsagRxText[sizeof(status->pocsagRxText) - 1U] = '\0';
-        status->smsRxSource = 0U;
-        status->smsRxDestination = sender;
-        status->smsRxTransport = SMS_TRANSPORT_POCSAG;
-        status->smsRxSourceCall[0] = '\0';
-        status->smsRxDestinationCall[0] = '\0';
-        strncpy(status->smsRxText, message, sizeof(status->smsRxText) - 1U);
-        status->smsRxText[sizeof(status->smsRxText) - 1U] = '\0';
-        status->smsRxGeneration++;
+    selectPagers();
+    if (!FLEX_POSSIBLE || (state.settings.pagerRx != PAGER_RX_FLEX)) {
+        struct pocsag_address address;
+        char message[POCSAG_MAX_MESSAGE_LENGTH + 1U];
+        if (pocsag_demodulator_process(&demodulator, block.data, block.len,
+                                       &address, message, sizeof(message)))
+            takePage(status, address.ric, address.function, false, message);
+    }
+
+    if (flex == nullptr)
+        return;
+
+    flex->update(block.data, block.len);
+    if (pageWait > 0U) {
+        pageWait--;
+        return;
+    }
+
+    // One at a time: the UI takes only the last one
+    struct flexPage page;
+    while (flex->nextPage(&page)) {
+        if (takePage(status, page.capcode, page.type, true, page.text)) {
+            pageWait = PAGE_BLOCKS;
+            break;
+        }
     }
 }
 
@@ -306,6 +345,7 @@ void OpMode_POCSAG::stopRx()
         rxPath = -1;
     }
     rxBuffer.reset();
+    flex.reset();
 }
 #endif
 

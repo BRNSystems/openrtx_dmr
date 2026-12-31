@@ -94,7 +94,7 @@ TEST_CASE("POCSAG RIC lines parse", "[pocsag][filter]")
     REQUIRE(parse("ric,name", &ric) == 1);
     REQUIRE(parse("# comment", &ric) == 1);
     REQUIRE(parse("", &ric) == 1);
-    REQUIRE(parse("2097152,Too big", &ric) == -EINVAL);
+    REQUIRE(parse("4292874239,Too big", &ric) == -EINVAL);
     REQUIRE(parse("12x", &ric) == -EINVAL);
     REQUIRE(parse("Club,12", &ric) == -EINVAL);
     REQUIRE(parse("12,A name too long", &ric) == -EINVAL);

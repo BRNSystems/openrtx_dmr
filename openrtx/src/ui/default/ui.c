@@ -629,6 +629,9 @@ const char *const settings_pocsag_items[] =
     "Baud Rate",
     "Own RIC",
 #ifdef CONFIG_DATA_RX
+#ifndef CONFIG_RX_TAP_I2S
+    "Pagers",
+#endif
     "RIC filter",
     "Received",
     "Save pages",
@@ -7713,6 +7716,12 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #endif
                 }
 #ifdef CONFIG_DATA_RX
+#ifndef CONFIG_RX_TAP_I2S
+                else if ((msg.keys & KEY_ENTER) &&
+                         (ui_state.menu_selected == POCSAG_PAGERS))
+                    state.settings.pagerRx =
+                        (state.settings.pagerRx + 1U) % PAGER_RX_NUM;
+#endif
                 else if ((msg.keys & KEY_ENTER) &&
                          (ui_state.menu_selected == POCSAG_RIC_FILTER)) {
                     state.settings.pocsagRicFilter =

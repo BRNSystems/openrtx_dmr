@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 324 settings in use.
+There are 325 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -325,6 +325,7 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Own RIC | `pocsag_own_ric` | pocsag | 0 to 2097151 | 0 | Address received; 0 accepts all. |
 | TX shift | `pocsag_tx_shift_100hz` | pocsag | -99 to 99 | 60 | Frequency correction of POCSAG TX on UHF, 100 Hz units. |
 | RIC filter | `pocsag_ric_filter` | pocsag | 0 = All<br>1 = Listed | 0 = All | Pages kept: All takes the own RIC, or every RIC without one; Listed also the RICs of /pocsag/rics.csv. |
+| Pagers | `pager_rx` | radio | 0 = Both<br>1 = POCSAG<br>2 = FLEX | 0 = Both | Pages received: POCSAG at the baud rate set, FLEX at any of its speeds. FLEX needs the modified radio. |
 | Save pages | `pocsag_save` | pocsag | 0 = Off<br>1 = On | 1 = On | Each page kept is also added to /pocsag/pages.csv (date, time UTC, RIC, name, function, text), so pages stay after the list's 10 and after power off. |
 
 ## Settings > CW

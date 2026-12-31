@@ -59,6 +59,7 @@ static const char *const transportNames[] = {
     [SMS_TRANSPORT_SELCALL] = "selcall",
     [SMS_TRANSPORT_DSC] = "dsc",
     [SMS_TRANSPORT_BEACON] = "beacon",
+    [SMS_TRANSPORT_FLEX] = "flex",
 };
 
 /*

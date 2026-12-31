@@ -65,7 +65,7 @@ int pocsagRx_parseRicLine(char *line, struct pocsagRic *ric)
         return -EINVAL;
 
     const unsigned long n = strtoul(field[COL_RIC], &end, 10);
-    if ((*end != '\0') || (n > POCSAG_MAX_RIC))
+    if ((*end != '\0') || (n > FLEX_CAPCODE_MAX))
         return -EINVAL;
 
     memset(ric, 0, sizeof(*ric));
@@ -249,8 +249,8 @@ static void pageLine(const struct pocsagPage *page, char *line)
              (unsigned)t->hour, (unsigned)t->minute, (unsigned)t->second,
              (unsigned long)page->ric);
     csv_append(line, PAGE_LINE_SIZE, name);
-    char function[2] = { (char)('0' + (page->function & 3U)), '\0' };
-    csv_append(line, PAGE_LINE_SIZE, function);
+    const char function[2] = { (char)('0' + (page->function & 7U)), '\0' };
+    csv_append(line, PAGE_LINE_SIZE, page->flex ? "flex" : function);
     csv_append(line, PAGE_LINE_SIZE, page->text);
     strncat(line, "\n", PAGE_LINE_SIZE - strlen(line) - 1U);
 }

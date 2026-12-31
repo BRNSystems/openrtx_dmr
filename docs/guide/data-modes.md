@@ -16,7 +16,7 @@ the last message instead.
 |---|---|---|---|
 | APRS | messages, position, relay | stations, messages | both ways |
 | RTTY | texts | texts | both ways |
-| POCSAG | pages | pages | both ways |
+| POCSAG | pages | pages, FLEX too | both ways, not FLEX |
 | CW | text | text, sent as a tone | both ways |
 | Hell | text | - | not tried |
 | DTMF | digits | - | sent |
@@ -127,6 +127,7 @@ Pager messages at 512, 1200 or 2400 baud.
 | Destination RIC | pager number for texts you send |
 | Baud Rate | speed for sending |
 | Own RIC | your pager number |
+| Pagers | which pagers to receive: POCSAG, FLEX or both |
 | RIC filter | show all pages, or only those of listed numbers |
 | Save pages | keep received pages in `/pocsag/pages.csv` |
 | TX shift | correction of the transmit frequency. Leave it as delivered |
@@ -134,6 +135,12 @@ Pager messages at 512, 1200 or 2400 baud.
 The list is the file `/pocsag/rics.csv` with the columns `ric,name`, up to 32
 lines. The names are then shown instead of the numbers. **Received** shows the
 last pages. Reading pages that are not for you is restricted in many countries.
+
+With the modification the mode also receives **FLEX**, the later pager system, at
+all of its speeds, which it finds by itself. Set the channel to 25 kHz. Each page is
+a message of the kind "FLEX" to the pager's number (capcode); the RIC filter and
+the list count for it too. A long text comes as several messages, with `...`
+where it goes on. FLEX pages cannot be sent or answered.
 
 ## CW, Hell and DTMF
 

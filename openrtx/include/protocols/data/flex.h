@@ -25,6 +25,8 @@ extern "C" {
 #define FLEX_TEXT_SIZE 68U         ///< Text of a page and a NUL.
 #define FLEX_WORD_BAD 0x80000000UL ///< A word that could not be corrected.
 
+#define FLEX_CAPCODE_MAX 4292874238UL ///< Highest that is read.
+
 /**
  * Pagers whose pages are received, settings_t.pagerRx.
  */

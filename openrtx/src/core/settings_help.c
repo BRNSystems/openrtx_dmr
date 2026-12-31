@@ -1057,6 +1057,11 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                     "or every RIC without one; Listed "
                                     "also the RICs of " POCSAG_RICS_FILE ".",
                                     "All|Listed"),
+    [SETTING_PAGER_RX] = H(PG "Pagers",
+                           "Pages received: POCSAG at the baud rate set, "
+                           "FLEX at any of its speeds. FLEX needs the "
+                           "modified radio.",
+                           "Both|POCSAG|FLEX"),
     [SETTING_POCSAG_SAVE] = H(PG "Save pages",
                               "Each page kept is also added to "
                               POCSAG_PAGES_FILE " (date, time UTC, RIC, "

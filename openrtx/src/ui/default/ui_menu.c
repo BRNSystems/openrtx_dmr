@@ -1370,6 +1370,14 @@ static int _ui_getPOCSAGValueName(char *buf, uint8_t max_len, uint8_t index)
                       (unsigned long)last_state.settings.pocsag_own_ric);
             break;
 #ifdef CONFIG_DATA_RX
+#ifndef CONFIG_RX_TAP_I2S
+        case POCSAG_PAGERS: {
+            static const char *const names[] = { "Both", "POCSAG", "FLEX" };
+            sniprintf(buf, max_len, "%s",
+                      names[last_state.settings.pagerRx % PAGER_RX_NUM]);
+            break;
+        }
+#endif
         case POCSAG_RIC_FILTER:
             sniprintf(buf, max_len, "%s",
                       (last_state.settings.pocsagRicFilter ==
@@ -1438,8 +1446,9 @@ void _ui_drawPOCSAGLog(ui_state_t *ui_state)
     gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_LEFT,
               theme_color(THEME_TEXT), "%lu %s", (unsigned long)page.ric, name);
     gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_LEFT,
-              theme_color(THEME_TEXT), "F%u %02d:%02d %02d/%02d", page.function,
-              local.hour, local.minute, local.date, local.month);
+              theme_color(THEME_TEXT), "%s%u %02d:%02d %02d/%02d",
+              page.flex ? "FLEX " : "F", page.function, local.hour,
+              local.minute, local.date, local.month);
     gfx_printBuffer(layout.line3_pos, layout.line3_font, TEXT_ALIGN_LEFT,
                     theme_color(THEME_TEXT), page.text);
 }
