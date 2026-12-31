@@ -962,6 +962,18 @@ void _ui_drawPOCSAGLog(ui_state_t *ui_state);
 #endif
 #ifdef CONFIG_OOK
 void _ui_drawSettingsOOK(ui_state_t *ui_state);
+
+/**
+ * Entries of the list of OOK presets after New preset, then the devices
+ * heard.
+ */
+enum ookRxEntry {
+    OOK_RX_ENTRY_ON = 0, ///< Setting ook_rx.
+    OOK_RX_ENTRY_LEVEL,  ///< Setting ook_rx_level.
+    OOK_RX_ENTRY_NUM,    ///< Number of them, not one.
+};
+
+#define OOK_RX_LEVEL_MAX 9U ///< As OokReader::LEVEL_MAX.
 #endif
 #ifdef CONFIG_CW
 void _ui_drawSettingsCW(ui_state_t *ui_state);

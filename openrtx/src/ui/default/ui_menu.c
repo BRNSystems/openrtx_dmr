@@ -32,6 +32,7 @@
 #include "core/cps_edit.h"
 #include "interfaces/platform.h"
 #include "interfaces/delays.h"
+#include "core/ook_rx.h"
 #include "core/memory_profiling.h"
 #include "ui/ui_strings.h"
 #include "core/voicePromptUtils.h"
@@ -1947,9 +1948,52 @@ static const char *ookFieldNames[OOK_PROTOCOL_COUNT][3] = {
     [OOK_PROTOCOL_MANCHESTER]  = {"Code", "Bit Count", "Unused"},
 };
 
-// The presets of the file, then New preset
+#ifdef CONFIG_OOK_RX
+static int ookRxEntry(char *buf, const uint8_t size, const size_t index)
+{
+    struct ookHeard heard;
+
+    if (index == OOK_RX_ENTRY_ON)
+        sniprintf(buf, size, "Receive");
+    else if (index == OOK_RX_ENTRY_LEVEL)
+        sniprintf(buf, size, "RX level");
+    else if (ookRx_get(index - OOK_RX_ENTRY_NUM, &heard) == 0)
+        ookMessage_describe(&heard.message, buf, size);
+    else
+        return -1;
+
+    return 0;
+}
+
+static int ookRxValue(char *buf, const uint8_t size, const size_t index)
+{
+    struct ookHeard heard;
+
+    if (index == OOK_RX_ENTRY_ON) {
+        sniprintf(buf, size, "%s",
+                  state.settings.ookRx ? currentLanguage->on
+                                       : currentLanguage->off);
+    } else if (index == OOK_RX_ENTRY_LEVEL) {
+        sniprintf(buf, size, "%u", state.settings.ookRxLevel);
+    } else if (ookRx_get(index - OOK_RX_ENTRY_NUM, &heard) == 0) {
+        const uint32_t age = (uint32_t)getTick() - heard.tick;
+        sniprintf(buf, size, "%lus x%u", (unsigned long)(age / 1000U),
+                  heard.repeats);
+    } else {
+        return -1;
+    }
+
+    return 0;
+}
+#endif
+
+// The presets of the file, New preset, then the receiver and what it heard
 static int _ui_getOOKProfileEntry(char *buf, uint8_t max_len, uint8_t index)
 {
+#ifdef CONFIG_OOK_RX
+    if (index > ookList->count)
+        return ookRxEntry(buf, max_len, index - (ookList->count + 1U));
+#endif
     if (index > ookList->count)
         return -1;
 
@@ -1961,6 +2005,10 @@ static int _ui_getOOKProfileEntry(char *buf, uint8_t max_len, uint8_t index)
 
 static int _ui_getOOKProfileValue(char *buf, uint8_t max_len, uint8_t index)
 {
+#ifdef CONFIG_OOK_RX
+    if (index > ookList->count)
+        return ookRxValue(buf, max_len, index - (ookList->count + 1U));
+#endif
     if (index > ookList->count)
         return -1;
 

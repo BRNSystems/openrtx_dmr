@@ -133,6 +133,7 @@
 #ifdef CONFIG_OOK
 #include <errno.h>
 #include "core/ook_presets.h"
+#include "core/ook_rx.h"
 #endif
 #if defined(CONFIG_POCSAG) && defined(CONFIG_DATA_RX)
 #include "core/pocsag_rx.h"
@@ -1461,6 +1462,53 @@ static const struct ookPreset ookNewPreset = {
         .configured = true,
     },
 };
+
+/*
+ * Entries of the list of presets.
+ */
+static size_t _ui_ookEntries(void)
+{
+    size_t entries = ui_state.ook_presets.count + 1U;
+
+#ifdef CONFIG_OOK_RX
+    struct ookRxStatus status;
+    entries += OOK_RX_ENTRY_NUM;
+    if (ookRx_status(&status) == 0)
+        entries += status.count;
+#endif
+    return entries;
+}
+
+#ifdef CONFIG_OOK_RX
+/*
+ * A key on an entry after New preset: 1 if preset was filled from a code
+ * heard, 0 if a setting changed, negative for what cannot be sent.
+ */
+static int _ui_ookRxEnter(const size_t index, struct ookPreset *preset)
+{
+    struct ookHeard heard;
+
+    if (index == OOK_RX_ENTRY_ON) {
+        state.settings.ookRx = !state.settings.ookRx;
+        return 0;
+    }
+    if (index == OOK_RX_ENTRY_LEVEL) {
+        state.settings.ookRxLevel = (state.settings.ookRxLevel + 1U)
+                                  % (OOK_RX_LEVEL_MAX + 1U);
+        return 0;
+    }
+    if ((ookRx_get(index - OOK_RX_ENTRY_NUM, &heard) < 0)
+        || !ookRx_toRemote(&heard.message, &preset->remote))
+        return -ENOTSUP;
+
+    char text[OOK_RX_TEXT_SIZE];
+    ookMessage_describe(&heard.message, text, sizeof(text));
+    sniprintf(preset->remote.name, sizeof(preset->remote.name), "%s", text);
+    if (ookPresets_frequencyValid(state.channel.rx_frequency))
+        preset->frequency = state.channel.rx_frequency;
+    return 1;
+}
+#endif
 
 /*
  * Make the selected preset of the list the one PTT sends.
@@ -7107,25 +7155,36 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #endif
 #ifdef CONFIG_OOK
             case SETTINGS_OOK: {
-                // The presets, then New preset
-                const uint8_t ookEntries =
-                    (uint8_t)(ui_state.ook_presets.count + 1U);
+                const uint8_t ookEntries = (uint8_t)_ui_ookEntries();
                 if (msg.keys & KEY_UP || msg.keys & KNOB_LEFT)
                     _ui_menuUp(ookEntries);
                 else if (msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT)
                     _ui_menuDown(ookEntries);
                 else if (msg.keys & KEY_ENTER) {
-                    const uint8_t index = ui_state.menu_selected;
+                    uint8_t index = ui_state.menu_selected;
+                    ui_state.edit_ook_preset = ookNewPreset;
+#ifdef CONFIG_OOK_RX
+                    if (index > ui_state.ook_presets.count) {
+                        const int kind = _ui_ookRxEnter(
+                            index - (ui_state.ook_presets.count + 1U),
+                            &ui_state.edit_ook_preset);
+                        if (kind < 0)
+                            vp_announceError(vpqInit);
+                        if (kind <= 0)
+                            break;
+                        // A code heard: edited as a new preset
+                        index = (uint8_t)ui_state.ook_presets.count;
+                    }
+#endif
                     if ((index >= ui_state.ook_presets.count) &&
                         (index >= OOK_PRESETS_MAX)) {
                         vp_announceError(vpqInit);
                         break;
                     }
                     ui_state.edit_ook_profile_index = index;
-                    ui_state.edit_ook_preset =
-                        (index < ui_state.ook_presets.count)
-                            ? ui_state.ook_presets.preset[index]
-                            : ookNewPreset;
+                    if (index < ui_state.ook_presets.count)
+                        ui_state.edit_ook_preset =
+                            ui_state.ook_presets.preset[index];
                     ui_state.menu_selected = 0U;
                     ui_state.edit_mode = false;
                     ui_state.edit_ook_name = false;

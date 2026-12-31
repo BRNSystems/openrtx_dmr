@@ -11,6 +11,7 @@
 #include "interfaces/platform.h"
 #include "interfaces/cps_io.h"
 #include "interfaces/delays.h"
+#include "core/ook_rx.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdint.h>
@@ -36,6 +37,7 @@
  * Longest text of a fitted line, which is cut to the screen width anyway.
  */
 #define FITTED_TEXT_LEN 64
+#define OOK_SHOWN_MS 60000 ///< A device heard, before the preset is back.
 
 /*
  * Font for a line of maxWidth pixels: smaller until the text fits, down to
@@ -412,6 +414,18 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
     #endif
 #ifdef CONFIG_OOK
         case OPMODE_OOK: {
+#ifdef CONFIG_OOK_RX
+            struct ookHeard heard;
+            if ((ookRx_get(0, &heard) == 0)
+                && (((uint32_t)getTick() - heard.tick) < OOK_SHOWN_MS)) {
+                char text[OOK_RX_TEXT_SIZE];
+                ookMessage_describe(&heard.message, text, sizeof(text));
+                _ui_printFitted(layout.line2_pos, layout.line2_font,
+                                TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
+                                _ui_lineWidth(), "%s", text);
+                break;
+            }
+#endif
             struct ookPreset preset;
             const bool set = ookPresets_getActive(&preset);
             if (set && (preset.frequency != 0)) {
