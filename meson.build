@@ -151,6 +151,8 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/data/dfm.c',
                'openrtx/src/protocols/data/DfmReceiver.cpp',
                'openrtx/src/protocols/data/bch31.c',
+               'openrtx/src/protocols/data/flex.c',
+               'openrtx/src/protocols/data/FlexReceiver.cpp',
                'openrtx/src/protocols/data/Rs41Demodulator.cpp',
                'openrtx/src/core/reed_solomon.c',
                'openrtx/src/protocols/data/aprs.c',
@@ -2055,6 +2057,10 @@ dfm_test = executable('dfm_test',
                       sources : unit_test_src + ['tests/unit/dfm.cpp'],
                       kwargs  : signal_test_opts)
 
+flex_test = executable('flex_test',
+                      sources : unit_test_src + ['tests/unit/flex.cpp'],
+                      kwargs  : signal_test_opts)
+
 sonde_rx_test = executable('sonde_rx_test',
                            sources : unit_test_src + ['tests/unit/sonde_rx.cpp'],
                            kwargs  : unit_test_opts)
@@ -3057,6 +3063,7 @@ test('Radiosonde RS41 Test', rs41_test)
 test('Marine DSC and ATIS Test', dsc_test)
 test('406 MHz Beacon Test', beacon406_test)
 test('Radiosonde DFM Test', dfm_test)
+test('FLEX Pager Test', flex_test)
 test('Radiosonde list Test', sonde_rx_test)
 test('Weather alerts Test', same_test)
 test('APRS automatic frames Test', aprs_auto_test)
