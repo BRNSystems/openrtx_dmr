@@ -3674,6 +3674,12 @@ static const struct menuHelp menuHelps[] = {
     { "DMR", _ui_getDMREntryName, SETTINGS_DMR },
 #endif
     { "FM", _ui_getFMEntryName, SETTINGS_FM },
+#if defined(CONFIG_BAND_SCOPE) || defined(CONFIG_FOX_HUNT)
+    { "Scope & Fox", _ui_scopeSettingsName, SETTINGS_SCOPE },
+#endif
+#ifdef CONFIG_SMS_HISTORY
+    { "Messages", _ui_getSmsMenuItem, SMS_MENU },
+#endif
     { "Accessibility", _ui_getAccessibilityEntryName, SETTINGS_ACCESSIBILITY },
 #ifdef CONFIG_SETTINGS_FILE
     // Screens of _ui_drawSettingsList()
@@ -3688,6 +3694,9 @@ static const struct menuHelp menuHelps[] = {
 #endif
 #ifdef CONFIG_PIN_LOCK
     { "Security", _ui_settingsListEntryName, SETTINGS_SECURITY },
+#endif
+#ifdef CONFIG_APRS
+    { "APRS", _ui_settingsListEntryName, SETTINGS_APRS },
 #endif
 #endif
 };

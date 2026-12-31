@@ -1974,6 +1974,16 @@ void _ui_foxhuntHost(ui_state_t *ui_state, const uint8_t request);
 void _ui_scopeSettingsChange(const uint8_t item, const bool up);
 
 /**
+ * Name of a line of Settings > Scope & Fox.
+ *
+ * @param buf: filled with the name.
+ * @param max_len: size of buf.
+ * @param index: enum scopeSettingsItems.
+ * @return 0, or -1 past the last line.
+ */
+int _ui_scopeSettingsName(char *buf, uint8_t max_len, uint8_t index);
+
+/**
  * Draw Settings > Scope & Fox.
  *
  * @param ui_state: the UI state, for the line selected and edit mode.

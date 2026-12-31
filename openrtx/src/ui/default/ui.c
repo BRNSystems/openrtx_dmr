@@ -708,7 +708,7 @@ const char* settings_fm_items[] =
     "VOX hang",
 #endif
 #ifdef CONFIG_FM_ADMIT
-    "Busy ch.",
+    "When busy",
 #endif
 };
 

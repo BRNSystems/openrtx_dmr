@@ -11,7 +11,7 @@ emulator (`CONFIG_FM_ADMIT`, `CONFIG_CHANNEL_DIR`, `CONFIG_BATTERY_WARN`).
 
 ## Busy channel
 
-Setting `fm_admit`, Settings > FM > Busy ch., `OpMode_FM::checkAdmit()`:
+Setting `fm_admit`, Settings > FM > When busy, `OpMode_FM::checkAdmit()`:
 
 - Send: PTT always works, the default.
 - Refuse: not while the squelch is open.

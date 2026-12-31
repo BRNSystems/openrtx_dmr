@@ -125,8 +125,8 @@ static const struct settingHelp help[SETTING_COUNT] = {
                            "RTTY and CW.",
                            NULL),
     [SETTING_SQL_LEVEL] = H(NULL,
-                            "Old squelch level, kept for older files; "
-                            "sql_dbm is the one used.",
+                            "Unused where there is sql_dbm: the old squelch "
+                            "level, kept for older files.",
                             NULL),
     [SETTING_SQL_DBM] = H("Main screen > Moni > Squelch",
                           "Squelch opens "
@@ -136,7 +136,7 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                  "The squelch closes this "
                                  "much below where it opened.",
                                  "1 dB|2 dB|3 dB|4 dB"),
-    [SETTING_VOX_LEVEL] = H(FM "VOX",
+    [SETTING_VOX_LEVEL] = H(FM "VOX (TX)",
                             "In FM, speech transmits without the PTT: 0 off, "
                             "1 loud speech only, 9 the quietest. The radio "
                             "listens only while nothing is received and its "
@@ -148,7 +148,7 @@ static const struct settingHelp help[SETTING_COUNT] = {
                            "How long it is quiet before an over started by "
                            "VOX ends.",
                            "0.5 s|1 s|2 s|3 s"),
-    [SETTING_FM_ADMIT] = H(FM "Busy channel",
+    [SETTING_FM_ADMIT] = H(FM "When busy",
                            "When PTT is refused in FM: never, while the "
                            "squelch is open, or then only if the signal does "
                            "not have the RX tone. Press PTT again once the "
@@ -610,13 +610,13 @@ static const struct settingHelp help[SETTING_COUNT] = {
                             "Carrier|Audio tone"),
 
     // APRS
-    [SETTING_APRS_TO] = H("APRS screen > To",
-                          "Addressee of APRS "
-                          "messages.",
+    [SETTING_APRS_TO] = H(NULL,
+                          "Addressee a new APRS message starts with, until "
+                          "one was sent.",
                           NULL),
-    [SETTING_APRS_TEXT] = H("APRS screen > Text",
-                            "Text of the APRS "
-                            "message.",
+    [SETTING_APRS_TEXT] = H(NULL,
+                            "Unused: APRS messages are written in the "
+                            "messenger.",
                             NULL),
     [SETTING_APRS_DIGI] = H("Settings > APRS > Digipeater",
                             "APRS mode: repeat received frames whose path "
@@ -939,7 +939,7 @@ static const struct settingHelp help[SETTING_COUNT] = {
                             "caller of a private call, else the talkgroup. "
                             "After that it calls the channel's contact.",
                             "Off|3 s|5 s|10 s|20 s"),
-    [SETTING_DMR_ADMIT] = H(DX "Busy channel",
+    [SETTING_DMR_ADMIT] = H(DX "When busy",
                             "When PTT is refused: never, during a call on "
                             "the timeslot, or while any DMR signal is "
                             "received. An emergency is never refused.",
@@ -992,7 +992,7 @@ static const struct settingHelp help[SETTING_COUNT] = {
                            "again the last message sent in the mode, or "
                            "opens a new one if there is none.",
                            "Compose|Send last"),
-    [SETTING_SSTV_TX_MODE] = H(SS "SSTV TX mode",
+    [SETTING_SSTV_TX_MODE] = H(SS "SSTV TX",
                                "Mode SSTV pictures are sent in: Martin M1 "
                                "(114 s, 320x256), Robot 36 (36 s) or Robot "
                                "72 (72 s, both 320x240).",
@@ -1078,26 +1078,26 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                  "the device.",
                                  "Back|PC Close"),
     // Scripts
-    [SETTING_SCRIPT_TX] = H(SR "Scripts may transmit",
+    [SETTING_SCRIPT_TX] = H(SR "May transmit",
                             "Let the scripts on the radio transmit, within "
                             "the limits below. Receive only channels stay so.",
                             OFF_ON),
-    [SETTING_SCRIPT_BOOT] = H(SR "Start at power-on",
+    [SETTING_SCRIPT_BOOT] = H(SR "At power-on",
                               "Start the scripts of /scripts/autostart.txt. A "
                               "key held at power-on skips them.",
                               OFF_ON),
     [SETTING_SCRIPT_TX_TIME] = H(SR "Longest TX",
                                  "When a transmission of a script is ended.",
                                  "5 s|10 s|30 s|1 min|2 min|3 min"),
-    [SETTING_SCRIPT_TX_SHARE] = H(SR "Share of time",
+    [SETTING_SCRIPT_TX_SHARE] = H(SR "Share",
                                   "How much of the time scripts may be on the "
                                   "air. It is counted over five minutes.",
                                   "1 %|5 %|10 %|25 %|50 %"),
-    [SETTING_SCRIPT_TX_LOW] = H(SR "Lowest TX",
+    [SETTING_SCRIPT_TX_LOW] = H(SR "From MHz",
                                 "Lowest frequency scripts may transmit on, "
                                 "Hz.",
                                 NULL),
-    [SETTING_SCRIPT_TX_HIGH] = H(SR "Highest TX",
+    [SETTING_SCRIPT_TX_HIGH] = H(SR "To MHz",
                                  "Highest frequency scripts may transmit on, "
                                  "Hz.",
                                  NULL),

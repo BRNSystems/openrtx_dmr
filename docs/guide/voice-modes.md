@@ -47,7 +47,7 @@ The noise squelch was not tried with weak signals.
 | Tone search | finds the CTCSS tone or DCS code of a signal and sets it |
 | Tone tail | drops the tone shortly before the end, so the other radio closes without noise. It does not reverse the phase |
 | Roger beep | a short tone pattern after you let go of the PTT |
-| Busy ch. | refuses the PTT while the channel is in use: a low tone and "busy" |
+| When busy | refuses the PTT while the channel is in use: a low tone and "busy" |
 | VOX (TX) | transmits when you speak, 0 is off |
 | Mic gain | -12 to +12 dB |
 | USB sound | the radio as a sound card of the PC: received audio or the microphone |
@@ -100,7 +100,7 @@ code heard, for setting up a channel.
 
 ### Before and during a call
 
-- **Busy channel**: refuse the PTT during a call, or on any DMR signal.
+- **When busy**: refuse the PTT during a call, or on any DMR signal.
 - **Call tones**: a tone at the end of a call, when the PTT is refused, and with
   All also when the transmission starts.
 - Names instead of numbers need the [user list](files.md#user-list).
