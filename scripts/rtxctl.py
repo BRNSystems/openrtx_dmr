@@ -114,6 +114,7 @@ CMD_SCRIPT = 0x6E   # core/hostlink_script.h
 SCRIPT_STATUS, SCRIPT_LIST, SCRIPT_START, SCRIPT_CHECK, SCRIPT_STOP, \
     SCRIPT_AUTOSTART, SCRIPT_CLEAR, SCRIPT_OUTPUT = range(8)
 CMD_CHANNEL = 0x6F
+CMD_SONDE = 0x70
 CMD_STACKS = 0x0B
 STACK_ENTRY = struct.Struct("<8sII")
 CMD_SET_RSSI_CAL = 0x0C
@@ -334,6 +335,7 @@ DATA_HEADER = 6
 MODES = {
     "fm": 1, "dmr": 2, "m17": 3, "rtty": 4, "pocsag": 5, "ook": 6,
     "aprs": 7, "cw": 8, "sstv": 9, "dmr2": 10, "ysf": 11,
+    "sonde": 13,
 }
 MODE_NAMES = {v: k.upper() for k, v in MODES.items()}
 MODE_NAMES[0] = "NONE"
@@ -4073,6 +4075,88 @@ def cmd_channel(link: Link, args) -> None:
     link.command(CMD_CHANNEL, struct.pack("<H", args.number - 1))
 
 
+# -- Weather balloons -------------------------------------------------------------
+
+SONDE_FORMAT = "<I8sHBBBiiihHHIH"
+SONDE_FIELDS = ("age_ms", "serial", "frame", "flags", "satellites", "battery",
+                "latitude", "longitude", "altitude", "climb", "speed",
+                "heading", "distance", "bearing")
+SONDE_FLAGS = ("position", "encrypted", "in_flight", "falling")
+SONDE_NO_DISTANCE = 0xFFFFFFFF
+SONDE_POLL_S = 0.5  # A sonde sends every second
+
+
+def parse_sonde(payload: bytes) -> dict:
+    """SONDE response: docs/specs/radiosonde.md."""
+    size = struct.calcsize(SONDE_FORMAT)
+    if len(payload) < size:
+        raise LinkError("short SONDE response")
+    sonde = dict(zip(SONDE_FIELDS,
+                     struct.unpack(SONDE_FORMAT, payload[:size])))
+    sonde["serial"] = sonde["serial"].decode("ascii", errors="replace")
+    for bit, name in enumerate(SONDE_FLAGS):
+        sonde[name] = bool(sonde["flags"] & (1 << bit))
+    if sonde["distance"] == SONDE_NO_DISTANCE:
+        sonde["distance"] = sonde["bearing"] = None
+    return sonde
+
+
+def sonde_text(sonde: dict) -> str:
+    parts = [sonde["serial"], f"frame {sonde['frame']}"]
+    if sonde["position"]:
+        parts += [f"{sonde['latitude'] / 1e6:.5f} "
+                  f"{sonde['longitude'] / 1e6:.5f}",
+                  f"{sonde['altitude']} m", f"{sonde['climb'] / 100:+.1f} m/s",
+                  f"{sonde['speed'] * 0.036:.0f} km/h to "
+                  f"{sonde['heading']} deg",
+                  f"{sonde['satellites']} satellites"]
+    else:
+        parts.append("encrypted" if sonde["encrypted"] else "no position")
+    if sonde["distance"] is not None:
+        parts.append(f"{sonde['distance'] / 1000:.1f} km away at "
+                     f"{sonde['bearing']} deg")
+    if sonde["falling"]:
+        parts.append("falling")
+    parts += [f"battery {sonde['battery'] / 10:.1f} V",
+              f"{sonde['age_ms'] / 1000:.0f} s ago"]
+    return ", ".join(parts)
+
+
+def read_sonde(link: Link, index: int):
+    """A sonde of the radio's list, None past its end."""
+    try:
+        return parse_sonde(link.command(CMD_SONDE, bytes([index])))
+    except LinkError as err:
+        if err.status == -ENOENT:
+            return None
+        if err.status == -EPERM:
+            raise LinkError("the radio is not in the mode SONDE: "
+                            "rtxctl.py mode sonde", err.status) from err
+        raise
+
+
+def cmd_sonde(link: Link, args) -> None:
+    if not args.watch:
+        index = 0
+        while (sonde := read_sonde(link, index)) is not None:
+            print(sonde_text(sonde))
+            index += 1
+        if index == 0:
+            print("no sonde heard")
+        return
+
+    last = None
+    try:
+        while True:
+            sonde = read_sonde(link, 0)
+            if sonde and (sonde["serial"], sonde["frame"]) != last:
+                last = (sonde["serial"], sonde["frame"])
+                print(sonde_text(sonde), flush=True)
+            time.sleep(SONDE_POLL_S)
+    except KeyboardInterrupt:
+        pass
+
+
 # -- KISS TNC ---------------------------------------------------------------------
 #
 # AX.25 frames of the APRS mode as a KISS TNC for Direwolf, Xastir, APRSdroid
@@ -4967,6 +5051,12 @@ def build_parser() -> argparse.ArgumentParser:
                        "number (of the bank in use)")
     p.add_argument("number", type=int)
     p.set_defaults(func=cmd_channel)
+
+    p = sub.add_parser("sonde", help="weather balloons heard in the mode "
+                       "sonde")
+    p.add_argument("--watch", action="store_true",
+                   help="print each frame as it comes, ctrl-C ends")
+    p.set_defaults(func=cmd_sonde)
     return parser
 
 
