@@ -20,8 +20,9 @@ fixed position if `gps_fixed` is on, else none. As delivered it is off.
 - Used by the satellites, the radar view, locator and sun, the distances of the
   waypoints and the APRS stations, and the nearest repeaters. Each of them says
   "fixed" then, and the GPS screen shows it in its bottom line.
-- **Never** used for what is transmitted (APRS beacons, DMR and M17
-  positions), for a new waypoint, the trip, the track, the signal log and the
+- Used for what is transmitted (APRS positions, the position in DMR voice) only
+  with `gps_fixed_send`, off as delivered (`position_toSend()`). Never for the
+  position in M17 or in an answer to a DMR position request, for a new waypoint, the trip, the track, the signal log and the
   fox hunt: they need where the radio really is.
 
 ## Locator and sun

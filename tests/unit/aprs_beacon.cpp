@@ -446,7 +446,8 @@ TEST_CASE("Position from the GPS", "[aprs][beacon]")
 {
     struct aprsFix fix;
     gps_t gps = {};
-    aprsBeacon_fix(&gps, &fix);
+    settings_t settings = default_settings;
+    aprsBeacon_fix(&gps, &settings, &fix);
     REQUIRE_FALSE(fix.valid);
 
     gps.fix_quality = FIX_QUALITY_GPS;
@@ -456,18 +457,32 @@ TEST_CASE("Position from the GPS", "[aprs][beacon]")
     gps.altitude = 152;
     gps.speed = 2;
     gps.tmg_true = 77;
-    aprsBeacon_fix(&gps, &fix);
+    aprsBeacon_fix(&gps, &settings, &fix);
     REQUIRE(fix.valid);
     REQUIRE(fix.hasAltitude);
     REQUIRE(fix.altitude == 152);
     REQUIRE(fix.course == APRS_BEACON_COURSE_NONE);
     gps.speed = 3;
-    aprsBeacon_fix(&gps, &fix);
+    aprsBeacon_fix(&gps, &settings, &fix);
     REQUIRE(fix.course == 77);
     gps.tmg_true = 0;
     gps.fix_type = FIX_TYPE_2D;
-    aprsBeacon_fix(&gps, &fix);
+    aprsBeacon_fix(&gps, &settings, &fix);
     REQUIRE(fix.course == 360);
+    REQUIRE_FALSE(fix.hasAltitude);
+
+    // The fixed position only where the user lets it be sent
+    gps.fix_quality = FIX_QUALITY_NO_FIX;
+    settings.gpsFixed = 1;
+    settings.gpsFixedLat = 48000000;
+    settings.gpsFixedLon = 17000000;
+    aprsBeacon_fix(&gps, &settings, &fix);
+    REQUIRE_FALSE(fix.valid);
+    settings.gpsFixedSend = 1;
+    aprsBeacon_fix(&gps, &settings, &fix);
+    REQUIRE(fix.valid);
+    REQUIRE(fix.latitude == 48000000);
+    REQUIRE(fix.course == APRS_BEACON_COURSE_NONE);
     REQUIRE_FALSE(fix.hasAltitude);
 }
 

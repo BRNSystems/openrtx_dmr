@@ -195,17 +195,16 @@ bool OpMode_APRS::startInformation(const struct ax25_path *path,
 
 bool OpMode_APRS::startPosition()
 {
-    if ((state.gps_data.fix_quality == 0U)
-        || (state.gps_data.fix_type < FIX_TYPE_2D))
-        return false;
-
     struct aprsBeaconPlan plan;
     struct aprsBeaconText text;
     struct aprsFix fix;
     const struct ax25_path direct = {};
     char information[APRS_BEACON_INFO_SIZE];
     aprsBeacon_settings(&state.settings, &plan, &text);
-    aprsBeacon_fix(&state.gps_data, &fix);
+    aprsBeacon_fix(&state.gps_data, &state.settings, &fix);
+    if (!fix.valid)
+        return false;
+
     const size_t length = aprsBeacon_format(&text, &fix, information);
     if ((length == 0U) || !startInformation(&direct, information, length))
         return false;
@@ -442,7 +441,7 @@ void OpMode_APRS::sendAutomatic(rtxStatus_t *const status)
     const uint32_t now = (uint32_t)getTick();
     struct aprsAutoWant want = {};
     aprsBeacon_settings(&s, &want.plan, &want.text);
-    aprsBeacon_fix(&state.gps_data, &want.fix);
+    aprsBeacon_fix(&state.gps_data, &s, &want.fix);
     if (blocked)
         want.plan = {};
     want.ack = (s.aprsAck != 0) && !rtx_replyDisabled(status, false);
@@ -472,7 +471,7 @@ void OpMode_APRS::beaconStatus(struct aprsBeaconStatus *status) const
     struct aprsFix fix;
 
     aprsBeacon_settings(&state.settings, &plan, &text);
-    aprsBeacon_fix(&state.gps_data, &fix);
+    aprsBeacon_fix(&state.gps_data, &state.settings, &fix);
     aprsBeacon_status(&automatic.beacon, &plan, &fix, (uint32_t)getTick(),
                       status);
     if ((status->hold != APRS_HOLD_OFF) && (state.settings.callsign[0] == '\0'))

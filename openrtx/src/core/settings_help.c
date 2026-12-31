@@ -1415,9 +1415,15 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                   "N|Direction"),
     [SETTING_GPS_FIXED] = H(MT "Own position",
                             "Without GPS, use the position stored in the "
-                            "radio, for what the screen shows. It is never "
-                            "sent.",
+                            "radio, for what the screen shows. Send own "
+                            "position decides if it is sent.",
                             OFF_ON),
+    [SETTING_GPS_FIXED_SEND] = H(MT "Send own position",
+                                 "Without GPS, APRS beacons and DMR send the "
+                                 "position stored in the radio too, for a "
+                                 "radio that stays in one place. Everybody "
+                                 "can read it.",
+                                 OFF_ON),
     [SETTING_GPS_FIXED_LAT] = H(NULL,
                                 "The stored position, N. Set it in More "
                                 "tools.",

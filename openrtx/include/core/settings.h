@@ -493,7 +493,8 @@ typedef struct
             aprsWide       : 1;          // 25 kHz on aprsFrequency
     uint8_t aprsFast       : 3,          // enum aprsFast
             aprsData       : 2,          // enum aprsData, sent with a position
-            _reservedAb1   : 3;
+            gpsFixedSend   : 1,          // The fixed position may be sent
+            _reservedAb1   : 2;
     uint8_t aprsSsid;                    // SSID + 1, 0: that of the callsign
     uint8_t aprsPower;                   // enum tx_power_level + 1, 0: as set
     char    aprsSymbol[3];               // Table and code of the own symbol

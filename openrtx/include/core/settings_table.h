@@ -442,6 +442,7 @@ enum settingId {
         SETTING_NET_MORE_FIRST + NET_PAGE_NUM - NET_PAGE_APRS - 1,
     SETTING_NET_WRITE,
     SETTING_NET_AIR_WRITE,
+    SETTING_GPS_FIXED_SEND,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

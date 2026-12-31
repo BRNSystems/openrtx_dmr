@@ -35,8 +35,8 @@ struct position {
 };
 
 /**
- * Where the radio is, for the screens that need a position and never for
- * what is transmitted.
+ * Where the radio is, for the screens that need a position. What is
+ * transmitted uses position_toSend().
  *
  * @param pos: filled with the position, zeros without one.
  * @param gps: the state of the GPS.
@@ -45,6 +45,18 @@ struct position {
  */
 uint8_t position_get(struct position *pos, const gps_t *gps,
                      const settings_t *settings);
+
+/**
+ * The position to transmit: that of the GPS, or the fixed one only if the
+ * setting gps_fixed_send allows it too.
+ *
+ * @param pos: filled with the position, zeros without one.
+ * @param gps: the state of the GPS.
+ * @param settings: the settings.
+ * @return its source, enum positionSource.
+ */
+uint8_t position_toSend(struct position *pos, const gps_t *gps,
+                        const settings_t *settings);
 
 #ifdef __cplusplus
 }

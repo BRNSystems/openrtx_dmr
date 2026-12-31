@@ -86,7 +86,10 @@ soon as the GPS has a fix, that one is used.
 - **Take from GPS** keeps where you are now.
 - **Without a fix** switches it on and off.
 
-The fixed position is never transmitted: beacons need the GPS.
+As delivered the fixed position is never transmitted. For a radio that stays in
+one place switch on **Settings > Send own position** in More tools: APRS beacons,
+the APRS PTT and the position in DMR calls then use it while the GPS has no fix.
+Everybody can read it. M17 always needs the GPS.
 
 ## Converter
 

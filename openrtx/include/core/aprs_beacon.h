@@ -135,12 +135,15 @@ struct aprsBeaconStatus {
 };
 
 /**
- * Take what a beacon needs from the GPS.
+ * Take what a beacon needs from the GPS, or the fixed position where it may
+ * be sent (position_toSend()).
  *
  * @param gps: the GPS.
+ * @param s: the settings.
  * @param fix: filled.
  */
-void aprsBeacon_fix(const gps_t *gps, struct aprsFix *fix);
+void aprsBeacon_fix(const gps_t *gps, const settings_t *s,
+                    struct aprsFix *fix);
 
 /**
  * The plan and the text of the settings.
