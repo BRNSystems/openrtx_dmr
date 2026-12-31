@@ -141,6 +141,43 @@ extern const struct fieldTool ui_totpTool;
 extern const struct fieldTool ui_profileTool;
 #endif
 
+#ifdef CONFIG_ZONE_PLACES
+extern const struct fieldTool ui_zonePlaceTool;
+
+/**
+ * Follow the areas of the zones, docs/specs/zone-places.md, at each pass of
+ * the UI thread.
+ *
+ * @param editing: something is typed on the main screen, or its macro menu
+ * is open.
+ * @param sync_rtx: set when the radio has to be configured again.
+ * @return true if the screen has to be drawn again.
+ */
+bool _ui_zonePlaceTick(const bool editing, bool *sync_rtx);
+
+/**
+ * A key, before the screen gets it: it answers the question.
+ *
+ * @param msg: the key.
+ * @param locked: the keys are locked, it only ends the question.
+ * @param sync_rtx: set when the radio has to be configured again.
+ * @return true if the key was used up.
+ */
+bool _ui_zonePlaceKey(const kbd_msg_t msg, const bool locked, bool *sync_rtx);
+
+/**
+ * Draw the question, or the name of the zone, over any screen.
+ */
+void _ui_drawZonePlaceNotice(void);
+
+/**
+ * Go to the first channel of a zone from a main screen, ui.c.
+ *
+ * @param pos: position in the codeplug.
+ * @param sync_rtx: set when the radio has to be configured again.
+ */
+void _ui_goToZone(const uint16_t pos, bool *sync_rtx);
+#endif
 
 #ifdef CONFIG_SHORTCUTS
 extern const struct fieldTool ui_shortcutTool;

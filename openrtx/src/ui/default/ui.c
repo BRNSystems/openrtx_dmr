@@ -1861,6 +1861,13 @@ static void _ui_useZone(const uint16_t row, bool *sync_rtx)
     state.ui_screen = MAIN_MEM;
 }
 
+#ifdef CONFIG_ZONE_PLACES
+void _ui_goToZone(const uint16_t pos, bool *sync_rtx)
+{
+    ui_state.last_main_state = state.ui_screen;
+    _ui_useZone(pos + 1U, sync_rtx);
+}
+#endif
 
 /*
  * Call a contact, on a DMR channel.
@@ -5362,6 +5369,11 @@ void ui_updateFSM(bool *sync_rtx)
     if (_ui_fieldTick(sync_rtx) && !standby)
         redraw_needed = true;
 #endif
+#ifdef CONFIG_ZONE_PLACES
+    if (_ui_zonePlaceTick(ui_state.edit_mode || macro_menu, sync_rtx)
+        && !standby)
+        redraw_needed = true;
+#endif
 #ifdef CONFIG_EMCOM
     bool remind;
     const bool scheduled = _ui_scheduleTick(ui_state.edit_mode || macro_menu,
@@ -5750,6 +5762,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
             gateway_comeBack();
 #ifdef CONFIG_DMR_ROAM
         ui_roamCancel(sync_rtx);
+#endif
+#ifdef CONFIG_ZONE_PLACES
+        if (_ui_zonePlaceKey(msg, ui_state.input_locked, sync_rtx))
+            return;
 #endif
 #ifdef CONFIG_EMCOM
         if (_ui_scheduleKey(msg, ui_state.input_locked || macro_latched,
@@ -9601,6 +9617,12 @@ bool ui_updateGUI()
     if (!ui_state.pin_locked)
 #endif
         _ui_drawShortcutNotice();
+#endif
+#ifdef CONFIG_ZONE_PLACES
+#ifdef CONFIG_PIN_LOCK
+    if (!ui_state.pin_locked)
+#endif
+        _ui_drawZonePlaceNotice();
 #endif
 #ifdef CONFIG_EMCOM
 #ifdef CONFIG_PIN_LOCK

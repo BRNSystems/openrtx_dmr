@@ -74,6 +74,9 @@ static const struct fieldTool *const tools[] = {
 #ifdef CONFIG_SHORTCUTS
     &ui_shortcutTool,
 #endif
+#ifdef CONFIG_ZONE_PLACES
+    &ui_zonePlaceTool,
+#endif
     &optionsTool,
 };
 
@@ -108,6 +111,9 @@ static const uint16_t options[] = {
 #endif
 #ifdef CONFIG_SHORTCUTS
     SETTING_SHORTCUTS,
+#endif
+#ifdef CONFIG_ZONE_PLACES
+    SETTING_ZONE_AUTO,
 #endif
 };
 

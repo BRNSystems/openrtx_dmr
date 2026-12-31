@@ -255,6 +255,7 @@ extern const struct Adc adc1;
 #define CONFIG_OVER_REPORT /* docs/specs/over-report.md */
 #define CONFIG_PROFILES /* docs/specs/settings-profiles.md */
 #define CONFIG_SHORTCUTS /* Digits: docs/specs/shortcuts.md */
+#define CONFIG_ZONE_PLACES /* docs/specs/zone-places.md */
 #define CONFIG_EMCOM /* PACE, schedules, net control: docs/specs/emcom.md */
 #define CONFIG_CONVERTER  /* Shown offset: docs/specs/converter.md */
 #define CONFIG_TX_IN_MENUS /* docs/specs/tx-everywhere.md */
