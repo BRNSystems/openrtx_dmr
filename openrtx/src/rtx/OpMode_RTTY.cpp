@@ -303,19 +303,20 @@ void OpMode_RTTY::update(rtxStatus_t *const status, const bool newCfg)
 
     // Only the messenger's messages are sent: PTT is the UI's, which
     // opens the compose screen or sends the last message again
-    if (!txRunning && sendRequested && (rtx_txDisabled(status) == false)) {
+    if (!txRunning && sendRequested && !rtx_ownTxDisabled(status, false)) {
         if (startTx(status)) {
             messengerTx = true;
             status->opStatus = TX;
         } else {
             status->smsTxGeneration++;
         }
-    } else if (!txRunning && sendRequested && rtx_txDisabled(status)) {
+    } else if (!txRunning && sendRequested
+               && rtx_ownTxDisabled(status, false)) {
         status->smsTxGeneration++;
     }
 
     // TX disabled during a transmission, e.g. by a menu: stop now
-    if (txRunning && rtx_txDisabled(status)) {
+    if (txRunning && rtx_ownTxDisabled(status, false)) {
         finishTx(status);
         status->opStatus = OFF;
     }

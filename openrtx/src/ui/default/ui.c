@@ -604,6 +604,10 @@ const char *const settings_radio_items[] =
     "File receive",
     "Group spare",
 #endif
+#ifdef CONFIG_TX_IN_MENUS
+    "PTT in menus",
+    "TX without PTT",
+#endif
 };
 
 #ifdef CONFIG_RTTY
@@ -863,6 +867,10 @@ static const uint8_t radioTxItems[] = {
     R_TOT_ALERT,
     R_PTT_TOGGLE,
 #endif
+#ifdef CONFIG_TX_IN_MENUS
+    R_TX_IN_MENUS,
+    R_TX_OWN,
+#endif
 };
 
 #ifdef CONFIG_SCAN
@@ -1036,6 +1044,10 @@ state_t last_state;
 bool macro_latched;
 static ui_state_t ui_state;
 static bool macro_menu = false;
+#ifdef CONFIG_TX_IN_MENUS
+#define TX_MARK_WIDTH (CONFIG_SCREEN_WIDTH / 6) ///< Of the mark of TX.
+static bool txMarked = false; ///< The mark is on the screen.
+#endif
 static bool layout_ready = false;
 static bool redraw_needed = true;
 
@@ -5069,13 +5081,107 @@ void ui_updateFSM(bool *sync_rtx)
         _ui_menuMemory(screen, selected);
 }
 
+#ifdef CONFIG_TX_IN_MENUS
+/*
+ * While a frequency is typed the one shown is not that of TX: the PTT drops
+ * what was typed and transmits from the main screen, as it leaves the scope.
+ */
+static void _ui_pttLeavesEntry(void)
+{
+    if (!state.settings.txInMenus || (state.ui_screen != MAIN_VFO_INPUT)
+        || macro_menu)
+        return;
+#ifdef CONFIG_HOSTLINK
+    const bool ptt = platform_getPttStatus() || hostlink_ptt();
+#else
+    const bool ptt = platform_getPttStatus();
+#endif
+    if (ptt == false)
+        return;
+
+    state.ui_screen = MAIN_VFO;
+    redraw_needed = !standby;
+}
+
+/*
+ * What the settings tx_in_menus and tx_own let through where a menu or a lock
+ * keeps the radio from transmitting. On the channel shown on the main screen,
+ * so not during a roaming round; nor with an empty battery. The PTT not where
+ * it has a meaning of its own, nor past a lock.
+ */
+static void _ui_updateTxInMenus(bool *sync_rtx)
+{
+    bool own = (state.settings.txOwn != TX_OWN_MAIN)
+            && (state.ui_screen != LOW_BAT);
+    bool ptt = state.settings.txInMenus && (state.ui_screen != LOW_BAT)
+            && (state.ui_screen != MAIN_VFO_INPUT)
+            && (state.ui_screen != MENU_BACKUP)
+            && (state.ui_screen != MENU_RESTORE);
+
+#ifdef CONFIG_PIN_LOCK
+    if (ui_state.pin_locked
+        || (ui_state.input_locked && state.settings.lockPtt))
+        ptt = false;
+#endif
+#ifdef CONFIG_DMR_ROAM
+    if (ui_roaming()) {
+        ptt = false;
+        own = false;
+    }
+#endif
+
+    if ((state.pttInMenus != ptt) || (state.ownInMenus != own)) {
+        state.pttInMenus = ptt;
+        state.ownInMenus = own;
+        *sync_rtx = true;
+    }
+}
+
+/*
+ * Whether the radio transmits behind a screen that does not show it. Only with
+ * the settings above: without them no PTT does.
+ */
+static bool _ui_txBehindMenu(void)
+{
+    const bool wanted = state.settings.txInMenus
+                     || (state.settings.txOwn != TX_OWN_MAIN);
+    bool covered = macro_menu || _ui_helpOpen()
+                || ((state.ui_screen != MAIN_VFO)
+                    && (state.ui_screen != MAIN_MEM));
+
+#ifdef CONFIG_PIN_LOCK
+    covered = covered || ui_state.pin_locked;
+#endif
+    return wanted && covered && !standby && rtx_isTransmitting();
+}
+
+/*
+ * Mark a transmission in the corner of the screen, which has no other sign.
+ */
+static void _ui_drawTxMark(void)
+{
+    const point_t corner = { 0, 0 };
+    const point_t text = { TX_MARK_WIDTH / 5, layout.top_pos.y };
+
+    gfx_drawRect(corner, TX_MARK_WIDTH, layout.top_h,
+                 theme_color(THEME_WARNING), true);
+    gfx_print(text, layout.top_font, TEXT_ALIGN_LEFT,
+              theme_color(THEME_BACKGROUND), "TX");
+}
+#endif
+
 /*
  * Enable TX only on the main screens, and with Lock PTT only while the keys
  * are not locked. In standby nobody uses the screen left open: what may be
- * sent then is the setting standby_tx.
+ * sent then is the setting standby_tx. Two settings let more through, see
+ * _ui_updateTxInMenus().
  */
 static void _ui_updateTxInhibit(bool *sync_rtx)
 {
+#ifdef CONFIG_TX_IN_MENUS
+    _ui_pttLeavesEntry();
+    _ui_updateTxInMenus(sync_rtx);
+#endif
     const bool mainScreen = (state.ui_screen == MAIN_VFO)
                          || (state.ui_screen == MAIN_MEM);
     bool inhibit = !mainScreen && !state.standby;
@@ -5122,11 +5228,56 @@ static void _ui_autoLock(const long long now, const bool ptt)
 }
 #endif
 
+#ifdef CONFIG_SMS_HISTORY
+/*
+ * Back to the mode in use after a message was sent in another one. Off the
+ * main screens that waits until they are left, unless the radio may transmit
+ * there: the next transmission is to go out in the mode of the user.
+ */
+static void _ui_smsModeBack(const rtxStatus_t *status, bool *sync_rtx)
+{
+    static uint32_t lastSmsTxGeneration;
+    const bool mainScreen = (state.ui_screen == MAIN_VFO)
+                         || (state.ui_screen == MAIN_MEM);
+
+    if ((status->smsTxGeneration == lastSmsTxGeneration)
+        || (!mainScreen && !state.pttInMenus && !state.ownInMenus))
+        return;
+
+    lastSmsTxGeneration = status->smsTxGeneration;
+    const bool messengerMode = (status->opMode == OPMODE_RTTY)
+                            || (status->opMode == OPMODE_POCSAG)
+                            || (status->opMode == OPMODE_APRS)
+                            || (status->opMode == OPMODE_M17)
+#ifdef CONFIG_SSTV
+                            || (status->opMode == OPMODE_SSTV)
+#endif
+                            || (status->opMode == OPMODE_CW);
+    if (messengerMode && (state.smsReturnMode != OPMODE_NONE)
+        && (state.channel.mode == status->opMode)) {
+        state.channel.mode = state.smsReturnMode;
+        *sync_rtx = true;
+    }
+    // Once only: the next message may be one of the gateway
+    state.smsReturnMode = OPMODE_NONE;
+}
+
+#ifdef CONFIG_PIN_LOCK
+/*
+ * The same behind the lock screen. Not inlined: the copy of the status is
+ * large.
+ */
+static void __attribute__((noinline)) _ui_lockedModeBack(bool *sync_rtx)
+{
+    const rtxStatus_t status = rtx_getCurrentStatus();
+
+    _ui_smsModeBack(&status, sync_rtx);
+}
+#endif
+#endif
+
 static void _ui_updateFSMStep(bool *sync_rtx)
 {
-#ifdef CONFIG_SMS_HISTORY
-    static uint32_t lastSmsTxGeneration;
-#endif
 #ifdef CONFIG_PARROT
     // The PTT does nothing on the channel the gateway sends on (pttLocked):
     // held on, it goes out on that of the user
@@ -5216,6 +5367,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #endif
             _ui_pinLockKey(msg);
         }
+#ifdef CONFIG_SMS_HISTORY
+        if ((event.type == EVENT_STATUS) && state.ownInMenus)
+            _ui_lockedModeBack(sync_rtx);
+#endif
         return;
     }
 #endif
@@ -7325,6 +7480,19 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                                                        false);
                             break;
 #endif
+#ifdef CONFIG_TX_IN_MENUS
+                        case R_TX_IN_MENUS:
+                        case R_TX_OWN: {
+                            const uint16_t id =
+                                (item == R_TX_OWN) ? SETTING_TX_OWN :
+                                                     SETTING_TX_IN_MENUS;
+                            if (msg.keys & (KEY_UP | KNOB_RIGHT))
+                                _ui_settingsListChange(id, true);
+                            else if (msg.keys & (KEY_DOWN | KNOB_LEFT))
+                                _ui_settingsListChange(id, false);
+                            break;
+                        }
+#endif
 #ifdef CONFIG_USB_MTP
                         case R_USB_FILES_END:
                             state.settings.usbFilesExit =
@@ -8504,28 +8672,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
             lastSmsGeneration = status.smsRxGeneration;
         }
         _ui_msgDelivery(&status);
-        const bool mainScreen = (state.ui_screen == MAIN_VFO) ||
-                                (state.ui_screen == MAIN_MEM);
-        // Off the main screens the mode in use comes back on leaving them
-        if ((status.smsTxGeneration != lastSmsTxGeneration) && mainScreen) {
-            lastSmsTxGeneration = status.smsTxGeneration;
-            const bool messengerMode =
-                (status.opMode == OPMODE_RTTY) ||
-                (status.opMode == OPMODE_POCSAG) ||
-                (status.opMode == OPMODE_APRS) ||
-                (status.opMode == OPMODE_M17) ||
-#ifdef CONFIG_SSTV
-                (status.opMode == OPMODE_SSTV) ||
-#endif
-                (status.opMode == OPMODE_CW);
-            if (messengerMode && (state.smsReturnMode != OPMODE_NONE) &&
-                (state.channel.mode == status.opMode)) {
-                state.channel.mode = state.smsReturnMode;
-                *sync_rtx = true;
-            }
-            // Once only: the next message may be one of the gateway
-            state.smsReturnMode = OPMODE_NONE;
-        }
+        _ui_smsModeBack(&status, sync_rtx);
 #endif
 #ifdef CONFIG_GPS
         if ((state.ui_screen == MENU_GPS) &&
@@ -8749,6 +8896,13 @@ bool ui_updateGUI()
     static bool usbNotice = false;
     if (usbNotice != usbSound_blocked()) {
         usbNotice = !usbNotice;
+        redraw_needed = redraw_needed || !standby;
+    }
+#endif
+#ifdef CONFIG_TX_IN_MENUS
+    const bool txMark = _ui_txBehindMenu();
+    if (txMark != txMarked) {
+        txMarked = txMark;
         redraw_needed = redraw_needed || !standby;
     }
 #endif
@@ -9103,6 +9257,10 @@ bool ui_updateGUI()
     if (!ui_state.pin_locked)
 #endif
         _ui_drawScheduleNotice();
+#endif
+#ifdef CONFIG_TX_IN_MENUS
+    if (txMarked)
+        _ui_drawTxMark();
 #endif
 
     redraw_needed = false;

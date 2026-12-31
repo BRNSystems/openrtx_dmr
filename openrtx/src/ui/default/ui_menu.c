@@ -1095,6 +1095,12 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
         case R_SHARE_SPARE:
             return _ui_settingsListValue(buf, max_len, SETTING_SHARE_SPARE);
 #endif
+#ifdef CONFIG_TX_IN_MENUS
+        case R_TX_IN_MENUS:
+            return _ui_settingsListValue(buf, max_len, SETTING_TX_IN_MENUS);
+        case R_TX_OWN:
+            return _ui_settingsListValue(buf, max_len, SETTING_TX_OWN);
+#endif
 #ifdef CONFIG_SCREENSHOT
         case R_SCREENSHOT_KEY: {
             static const char *const names[SCREENSHOT_KEYS] = {

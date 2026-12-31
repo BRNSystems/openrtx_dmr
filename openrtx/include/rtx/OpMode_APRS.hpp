@@ -78,6 +78,11 @@ private:
     void deliveryDone(rtxStatus_t *const status, const uint8_t result);
     void updateTx(rtxStatus_t *const status);
     void stopTx();
+
+    /**
+     * Whether what is being sent has to stop: judged as it was let through.
+     */
+    bool txBlocked(const rtxStatus_t *const status) const;
     void finishTx(rtxStatus_t *const status);
 #ifdef CONFIG_DATA_RX
     bool startRx();
@@ -115,6 +120,7 @@ private:
     bool gameTx;            ///< Sending a packet of a game
     bool replyTx;           ///< Sending an acknowledgement
     bool repeatTx;          ///< Sending the message again
+    bool pttTx;             ///< Sending what the PTT asked for
     bool messageHeld;       ///< The UI waits for the message's end
     uint16_t messageNumber; ///< Of the last message, 0 before the first
     struct msgDelivery delivery = {}; ///< Of the last message

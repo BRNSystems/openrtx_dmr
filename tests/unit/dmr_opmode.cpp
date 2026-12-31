@@ -228,9 +228,10 @@ size_t dmrCodec_queued()
 void recorder_frame(const struct recCall *, const uint8_t *)
 {
 }
+static bool recordingSent;
 bool recorder_sending()
 {
-    return false;
+    return recordingSent;
 }
 int recorder_txPeek(uint8_t *, const size_t)
 {
@@ -1464,6 +1465,101 @@ TEST_CASE("DMR mode sends no voice where the radio tuned by itself",
     radio.run(1000);
     REQUIRE(callsStarted == 1);
     ptt = false;
+}
+
+TEST_CASE("DMR mode sends where the settings of TX let it",
+          "[dmr][opmode][tx]")
+{
+    // Off a main screen, in standby, on the gateway's channel; the settings
+    for (int bits = 0; bits < 64; bits++) {
+        const auto bit = [bits](const int n) { return ((bits >> n) & 1) != 0; };
+        rtxStatus_t inhibits = {};
+        inhibits.uiTxDisable = bit(0);
+        inhibits.pttInMenus = bit(1);
+        inhibits.ownInMenus = bit(2);
+        inhibits.txRepliesOnly = bit(3);
+        inhibits.txOwnOnly = bit(4);
+        inhibits.txDisable = bit(5);
+
+        const bool hard = inhibits.txDisable;
+        const bool pttGoes = !hard && !bit(3) && !bit(4) && (!bit(0) || bit(1));
+        const bool screen = !bit(0) || bit(2);
+        const bool ownGoes = !hard && !bit(3) && screen;
+        INFO("inhibits " << bits);
+
+        for (const bool gateway : { false, true }) {
+            inhibits.pttLocked = gateway;
+            const auto prepare = [&inhibits](Radio &radio) {
+                radio.run(100);
+                radio.status.uiTxDisable = inhibits.uiTxDisable;
+                radio.status.pttInMenus = inhibits.pttInMenus;
+                radio.status.ownInMenus = inhibits.ownInMenus;
+                radio.status.txRepliesOnly = inhibits.txRepliesOnly;
+                radio.status.txOwnOnly = inhibits.txOwnOnly;
+                radio.status.txDisable = inhibits.txDisable;
+                radio.status.pttLocked = inhibits.pttLocked;
+            };
+            INFO("gateway " << gateway);
+            {
+                Radio radio;
+                prepare(radio);
+                ptt = true;
+                radio.run(500);
+                CHECK((callsStarted == 1) == (pttGoes && !gateway));
+                ptt = false;
+                radio.run(500);
+            }
+            {
+                Radio radio;
+                prepare(radio);
+                strcpy(state.dmrSmsText, "Hello");
+                state.dmrSmsDestination = PEER_ID;
+                state.dmrSmsFormat = DMR_SMS_TMS;
+                radio.status.smsTxRequest = SMS_TX_REQUEST_DMR;
+                radio.run(2000);
+                CHECK((sent.size() == 1) == ownGoes);
+                CHECK(((sent.size() == 1) && sent.back().keyed) == ownGoes);
+            }
+            {
+                Radio radio;
+                prepare(radio);
+                hostPending = true;
+                hostPacket = {};
+                dmrUdp_wrap(&hostPacket, 20, OWN_ID, PEER_ID, 7, 1);
+                radio.run(2000);
+                CHECK((sent.size() == 1) == (ownGoes && !gateway));
+                hostPending = false;
+            }
+            {
+                Radio radio;
+                prepare(radio);
+                answerPending = true;
+                radio.run(2000);
+                CHECK((sent.size() == 1) == (!hard && !gateway));
+                answerPending = false;
+            }
+        }
+    }
+}
+
+TEST_CASE("DMR mode makes no call of the PTT during a recording sent",
+          "[dmr][opmode][tx]")
+{
+    Radio radio;
+
+    radio.run(100);
+    radio.status.uiTxDisable = 1;
+    recordingSent = true;
+    ptt = true;
+    radio.run(500);
+    CHECK(callsStarted == 0);
+
+    radio.status.pttInMenus = 1;
+    radio.run(500);
+    CHECK(callsStarted == 1);
+    ptt = false;
+    recordingSent = false;
+    radio.run(500);
 }
 
 TEST_CASE("DMR mode sends the gateway's message alone where it tuned to",

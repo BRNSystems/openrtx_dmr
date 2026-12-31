@@ -551,6 +551,10 @@ enum settingsRadioItems
     R_FILE_RX,
     R_SHARE_SPARE,
 #endif
+#ifdef CONFIG_TX_IN_MENUS
+    R_TX_IN_MENUS,
+    R_TX_OWN,
+#endif
 };
 
 enum settingsM17Items

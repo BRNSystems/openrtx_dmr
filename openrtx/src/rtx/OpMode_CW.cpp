@@ -339,7 +339,7 @@ void OpMode_CW::update(rtxStatus_t *const status, const bool newCfg)
 
     // Only the messenger's messages are sent: PTT is the UI's, which opens
     // the compose screen or sends the last message again
-    if (!transmitting && sendRequested && (rtx_txDisabled(status) == false)) {
+    if (!transmitting && sendRequested && !rtx_ownTxDisabled(status, false)) {
         // Hellschreiber and DTMF are audio, whatever the CW keying setting
         const bool keyed = state.settings.cw_keying != CW_KEYING_AUDIO;
         setCarrierKeying(status, (requestedJob == TxJob::CW) && keyed);
@@ -359,7 +359,7 @@ void OpMode_CW::update(rtxStatus_t *const status, const bool newCfg)
     }
 
     // TX disabled during a transmission, e.g. by a menu: stop now
-    if (transmitting && rtx_txDisabled(status)) {
+    if (transmitting && rtx_ownTxDisabled(status, false)) {
         stopTx();
         status->opStatus = OFF;
     }

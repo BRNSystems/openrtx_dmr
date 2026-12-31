@@ -368,6 +368,8 @@ static const char *const NAMES[] = {
     "schedule_tune",
     "net_air_usb",
     "net_air_id",
+    "tx_in_menus",
+    "tx_own",
 };
 
 static bool isNumber(const struct settingInfo *info)

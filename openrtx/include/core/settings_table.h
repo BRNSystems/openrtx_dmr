@@ -418,6 +418,8 @@ enum settingId {
     SETTING_SCHEDULE_TUNE,
     SETTING_NET_AIR_USB,
     SETTING_NET_AIR_ID,
+    SETTING_TX_IN_MENUS,
+    SETTING_TX_OWN,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

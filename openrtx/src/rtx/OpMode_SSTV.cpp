@@ -425,8 +425,9 @@ void OpMode_SSTV::update(rtxStatus_t *const status, const bool newCfg)
     if (!ptt)
         waitPttRelease = true;
 
-    if (!txRunning && (sendRequested || (ptt && waitPttRelease))
-        && (rtx_txDisabled(status) == false)) {
+    const bool blocked = sendRequested ? rtx_ownTxDisabled(status, false) :
+                                         rtx_txDisabled(status);
+    if (!txRunning && (sendRequested || (ptt && waitPttRelease)) && !blocked) {
         if (!sendRequested)
             waitPttRelease = false;
         if (startTx(sendRequested)) {
@@ -443,7 +444,9 @@ void OpMode_SSTV::update(rtxStatus_t *const status, const bool newCfg)
     }
 
     // TX disabled during a transmission, e.g. by a menu: stop now
-    if (txRunning && rtx_txDisabled(status)) {
+    if (txRunning
+        && (messengerTx ? rtx_ownTxDisabled(status, false) :
+                          rtx_txDisabled(status))) {
         finishTx(status);
         status->opStatus = OFF;
     }

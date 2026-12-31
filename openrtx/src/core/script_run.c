@@ -486,9 +486,9 @@ static int mayTransmit(const uint8_t cmd)
     radio.txDisabled = state.channel.rx_only || state.txDisable
                     || state_listenOnly()
                     || converter_txBlocked(&state.settings);
-    // The PTT works on the main screens only
+    // A script holds the PTT as a user does
     if ((cmd == HOSTLINK_CMD_PTT) || (cmd == HOSTLINK_CMD_AUDIO))
-        radio.txDisabled = radio.txDisabled || state.uiTxDisable;
+        radio.txDisabled = radio.txDisabled || state_uiBlocksPtt();
 #ifdef CONFIG_DUAL_WATCH
     if (state.settings.dualWatch != 0)
         radio.freq[1] = state.dualOther.channel.tx_frequency;

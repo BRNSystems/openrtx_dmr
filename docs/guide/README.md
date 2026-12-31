@@ -86,6 +86,7 @@ Everything that would transmit without your key press is **off** as delivered:
 | Radio games | Games > Radio games |
 | Scripts | Tools > Scripts > Settings > May transmit |
 | Transmitting while the knob is off | Settings > Security > Stay on, TX |
+| All of these in menus, or in the dark too | Settings > Radio > TX & shift > TX without PTT |
 
 One thing works without a setting: a PC connected to the USB port can make the
 radio transmit with `rtxctl.py`. Connect it only to a PC you trust.

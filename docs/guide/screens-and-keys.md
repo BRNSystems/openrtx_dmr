@@ -37,8 +37,32 @@ The first key press on a dark screen only lights it.
 **Settings > Display > Home screen** chooses a larger frequency or a larger
 channel name.
 
-The PTT works only on a main screen. In a menu it does nothing, except in SSTV
-mode, where it sends the picture from any screen.
+As delivered the PTT works only on a main screen. In a menu it does nothing,
+except in SSTV mode, where it sends the picture from any screen.
+
+## Transmitting from any screen
+
+Two settings in **Settings > Radio > TX & shift** change that. Both are off as
+delivered.
+
+| Setting | Choices | What it is for |
+|---|---|---|
+| PTT in menus | Off, On | The PTT, also that of the PC and VOX, transmits whatever is on the screen |
+| TX without PTT | Main screen, Any screen, Also when dark | Messages, answers, beacons, files, scripts, games: all that no PTT starts |
+
+- The radio transmits on **the channel of the main screen**, not on what a menu
+  shows. A "TX" in the top left corner tells that it transmits.
+- If you press the PTT while you type a frequency, what you typed is dropped
+  and you talk on the channel in use.
+- **Any screen** also sends with locked keys and while the radio asks for its
+  PIN. **Also when dark** sends with the knob off or the radio dark, whatever
+  [Stay on, TX](standby-and-log.md#staying-on-with-the-knob-off) says: the
+  radio is then not silent in the dark.
+- They switch nothing on: beacons, answers and the like still need their own
+  setting.
+- The PTT stays blocked by the PIN and by Lock PTT. Nothing is sent on a
+  receive-only channel, in the scope, on the channel of a schedule, or with a
+  converter that has no TX.
 
 ## F1
 
@@ -138,7 +162,8 @@ Menu
 |-- Settings
 |   |-- Display, Time & Date, GPS
 |   |-- Radio
-|   |   |-- TX & shift             offset, power, transmit timer, PTT toggle
+|   |   |-- TX & shift             offset, power, transmit timer, PTT toggle,
+|   |   |                          PTT in menus, TX without PTT
 |   |   |-- Scan
 |   |   |-- Dual watch
 |   |   |-- Logging
@@ -199,8 +224,9 @@ All in **Settings > Security**:
 - **Auto key lock** locks the keys after 10 s to 5 min. **Lock PTT** locks the
   PTT with them. MONI + 9 unlocks.
 - **PIN**: 4 to 8 digits asked at power-on. Until then the radio receives but
-  does not transmit. It is a lock against casual use, not security: the PIN is
-  readable in the settings file over USB.
+  does not transmit, unless **TX without PTT** lets it send by itself. It is a
+  lock against casual use, not security: the PIN is readable in the settings
+  file over USB.
 - **Blackout** keeps the LEDs, or the LEDs and the screen, dark.
 
 **Settings > Accessibility > Volume lock** fixes the volume so the knob cannot

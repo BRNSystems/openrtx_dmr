@@ -273,7 +273,7 @@ void OpMode_YSF::txState(rtxStatus_t *const status)
         return;
     }
 
-    bool last = (livePtt() == false) || rtx_txDisabledForFileSend(status, true)
+    bool last = (livePtt() == false) || rtx_overDisabled(status)
              || (popVoice() == false);
     if (last == false) {
         chain->encoder.encodeVoice(frame, voice);

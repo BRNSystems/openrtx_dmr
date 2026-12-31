@@ -15,7 +15,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
   A wrong PIN clears the entry and shows "Wrong PIN". The right one opens
   the screen the radio would have started on.
 - While locked, the radio receives as configured but does not transmit:
-  the UI's TX inhibit is on from power-on. MONI macros, help pages and
+  the UI's TX inhibit is on from power-on. Only what no PTT starts passes it,
+  if the user chose so ([tx-everywhere.md](tx-everywhere.md)). MONI macros, help pages and
   every other key are ignored. A low-battery screen still shows; the lock
   screen comes back once it is dismissed.
 

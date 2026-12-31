@@ -332,7 +332,7 @@ void OpMode_APRS::sendKissFrame(rtxStatus_t *const status)
         return;
 
     if (!hostlink_kissTxAllowed(state.settings.kissTx != 0, true,
-                                rtx_txDisabled(status)))
+                                rtx_ownTxDisabled(status, false)))
         return;
 
     frame = std::make_unique<uint8_t[]>(AX25_FRAME_CAPACITY);
@@ -388,7 +388,7 @@ void OpMode_APRS::sendGameFrame(rtxStatus_t *const status)
 void OpMode_APRS::sendAutomatic(rtxStatus_t *const status)
 {
     const settings_t &s = state.settings;
-    const bool blocked = rtx_txDisabled(status);
+    const bool blocked = rtx_ownTxDisabled(status, false);
     const uint32_t now = (uint32_t)getTick();
     struct aprsAutoWant want = {};
     want.latitude = state.gps_data.latitude;
@@ -484,6 +484,16 @@ void OpMode_APRS::followMessage(rtxStatus_t *const status)
     }
 }
 
+bool OpMode_APRS::txBlocked(const rtxStatus_t *const status) const
+{
+    if (pttTx)
+        return rtx_txDisabled(status);
+    if (replyTx)
+        return rtx_replyDisabled(status, false);
+
+    return rtx_ownTxDisabled(status, gameTx || repeatTx);
+}
+
 void OpMode_APRS::stopTx()
 {
     if (txStream >= 0) {
@@ -505,6 +515,7 @@ void OpMode_APRS::stopTx()
     gameTx = false;
     replyTx = false;
     repeatTx = false;
+    pttTx = false;
 }
 
 #ifdef CONFIG_DATA_RX
@@ -557,6 +568,16 @@ static bool callsign_matches(const char *left, const char *right)
     return true;
 }
 
+/*
+ * Whether packets of others are repeated now. Not inlined: updateRx() is on
+ * the deepest path of the rtx thread's stack.
+ */
+static bool __attribute__((noinline)) mayDigipeat(const rtxStatus_t *status)
+{
+    return !rtx_ownTxDisabled(status, false) && !status->pttLocked
+        && (state.settings.aprsDigi != APRS_DIGI_OFF);
+}
+
 void OpMode_APRS::updateRx(rtxStatus_t *const status)
 {
     if ((rxStream < 0) && !startRx())
@@ -583,8 +604,7 @@ void OpMode_APRS::updateRx(rtxStatus_t *const status)
                   informationLength);
     receiveMessage(status, &destination, &source, information,
                    informationLength);
-    if ((rtx_txDisabled(status) == false) && !status->pttLocked
-        && (state.settings.aprsDigi != APRS_DIGI_OFF))
+    if (mayDigipeat(status))
         digipeat(status, &destination, &source, &path, information,
                  informationLength);
 }
@@ -806,17 +826,19 @@ void OpMode_APRS::update(rtxStatus_t *const status, const bool newCfg)
     if (!ptt)
         waitPttRelease = true;
 
-    if (!txRunning && (sendRequested || (ptt && waitPttRelease))
-        && (rtx_txDisabled(status) == false)) {
+    const bool blocked = sendRequested ? rtx_ownTxDisabled(status, false) :
+                                         rtx_txDisabled(status);
+    if (!txRunning && (sendRequested || (ptt && waitPttRelease)) && !blocked) {
         if (!sendRequested)
             waitPttRelease = false;
         if (startTx(sendRequested)) {
             messengerTx = sendRequested;
+            pttTx = !sendRequested;
             status->opStatus = TX;
         } else if (sendRequested) {
             status->smsTxGeneration++;
         }
-    } else if (!txRunning && sendRequested && rtx_txDisabled(status)) {
+    } else if (!txRunning && sendRequested) {
         status->smsTxGeneration++;
     }
 
@@ -838,10 +860,7 @@ void OpMode_APRS::update(rtxStatus_t *const status, const bool newCfg)
 #endif
 
     // TX disabled during a transmission, e.g. by a menu: stop now
-    const bool blocked =
-        replyTx ? rtx_replyDisabled(status, false) :
-                  rtx_txDisabledForFileSend(status, gameTx || repeatTx);
-    if (txRunning && blocked) {
+    if (txRunning && txBlocked(status)) {
         finishTx(status);
         status->opStatus = OFF;
     }
