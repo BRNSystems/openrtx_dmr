@@ -254,7 +254,8 @@ TEST_CASE("Chat room", "[net_talk]")
     netTerm_poll(NetClient::clock());
     netTerm_view(&view);
     REQUIRE(std::string(view.text)
-            == "* Here: anna bob (radio)\n> hello\n<anna> x\n* bob left\n");
+            == "* Here: anna bob (radio)\n<bob> hi [2Jall\n> hello\n<anna> x\n"
+               "* bob left\n");
     netTerm_close();
 
     // Off in the settings
@@ -289,6 +290,137 @@ TEST_CASE("One chat room for the cable and the air", "[net_talk]")
     a.wait(100);
     REQUIRE(ask(a, "/who") == "* Here: anna\r\n");
     REQUIRE_FALSE(a.closed);
+}
+
+TEST_CASE("The web page in the chat room", "[net_talk]")
+{
+    Talks on(NET_SHELL_OFF, false);
+    const struct netRoom *room;
+    char who[80];
+    char text[200];
+    const auto say = [&](const char *name, const char *words, bool guest) {
+        strcpy(text, words);
+        return netTalk_write(name, text, guest, NetClient::clock());
+    };
+
+    // The page alone has a room too, without port 87
+    REQUIRE_FALSE(netTalk_getRoom(&room));
+    REQUIRE(say("eva", "hi", false) == -ENOENT);
+    state.settings.netServices = NET_SERVICES_WEB;
+    settings_setNetPage(&state.settings, NET_PAGE_CHAT, true);
+    netServices_run(NET_LINK_USB, NetClient::clock());
+    REQUIRE(netTalk_getRoom(&room));
+    REQUIRE_FALSE(NetClient(87).connected);
+
+    state.settings.netChat = 1;
+    NetClient a(87);
+    ask(a, "anna");
+    REQUIRE(netTalk_visit("eva", NetClient::clock()));
+    REQUIRE_FALSE(netTalk_visit("Anna", NetClient::clock()));
+    REQUIRE_FALSE(netTalk_visit("(radio)", NetClient::clock()));
+    netTalk_who(who, sizeof(who), NetClient::clock());
+    REQUIRE(std::string(who) == "2 anna eva");
+
+    a.received.clear();
+    REQUIRE(say("eva", " Dobr\u00FD den\x1B[2J ", true) == 0);
+    REQUIRE(say("anna", "x", true) == -EINVAL);
+    REQUIRE(say("a b", "x", true) == -EINVAL);
+    REQUIRE(say("eva", " \u200B ", true) == -EINVAL);
+    a.wait(100);
+    REQUIRE(a.received == "<eva> Dobr\u00FD den[2J\r\n");
+    REQUIRE(std::string(netRoom_line(room, room->newest))
+            == "<eva> Dobr\u00FD den[2J");
+
+    // The radio's user gets the last lines, without accents
+    const struct netTermTarget target = { "", "", "", NET_TERM_ROOM, 0 };
+    struct netTermView view;
+    REQUIRE(netTerm_open(&target) == 0);
+    a.wait(100);
+    netTerm_poll(NetClient::clock());
+    netTerm_view(&view);
+    REQUIRE(std::string(view.text)
+            == "* Here: anna eva (radio)\n<eva> Dobry den[2J\n");
+    netTerm_close();
+
+    // Names of the page are taken for port 87
+    NetClient b(87);
+    ask(b, "");
+    REQUIRE(ask(b, "EVA").substr(0, 8) == "Letters ");
+
+    // Guests have a limit, all together
+    int lines = 1;
+    while (say((lines % 2) ? "eva" : "petr", "x", true) == 0)
+        lines++;
+    REQUIRE(lines == 8);
+    REQUIRE(say("jan", "x", true) == -EAGAIN);
+    REQUIRE(say("jan", "x", false) == 0);
+    NetClient::clock() += 2000;
+    REQUIRE(say("jan", "x", true) == 0);
+    REQUIRE(say("jan", "x", true) == -EAGAIN);
+
+    // Off: forgotten
+    state.settings.netChat = 0;
+    settings_setNetPage(&state.settings, NET_PAGE_CHAT, false);
+    netServices_run(NET_LINK_USB, NetClient::clock());
+    REQUIRE_FALSE(netTalk_getRoom(&room));
+}
+
+TEST_CASE("What the chat room remembers", "[net_talk]")
+{
+    static struct netRoom room;
+    uint32_t now = UINT32_MAX - 1000; // It wraps meanwhile
+
+    netRoom_init(&room, now);
+    REQUIRE(netRoom_line(&room, 0) == nullptr);
+    REQUIRE(netRoom_line(&room, 1) == nullptr);
+    for (int i = 1; i <= 500; i++) {
+        netRoom_add(&room, (std::to_string(i) + std::string(i % 170, 'x')).c_str());
+        REQUIRE(room.newest == (uint32_t)i);
+        REQUIRE(room.len <= NET_ROOM_TEXT);
+        for (uint32_t n = i - room.count + 1; n <= room.newest; n++)
+            REQUIRE(atoi(netRoom_line(&room, n)) == (int)n);
+        REQUIRE(netRoom_line(&room, i - room.count) == nullptr);
+        REQUIRE(netRoom_line(&room, i + 1) == nullptr);
+    }
+    REQUIRE(room.count > 8);
+    netRoom_add(&room, std::string(1000, 'y').c_str());
+    REQUIRE(strlen(netRoom_line(&room, 501)) == (NET_ROOM_LINE - 1));
+
+    // 16 in the list, the others counted
+    for (int i = 0; i < 60; i++)
+        netRoom_seen(&room, ("n" + std::to_string(i)).c_str(), now);
+    REQUIRE(netRoom_has(&room, "N15", now));
+    REQUIRE_FALSE(netRoom_has(&room, "n16", now));
+    const size_t others = netRoom_others(&room, now);
+    REQUIRE(others > 30);
+    REQUIRE(others <= 44);
+    // Asking again changes nothing
+    for (int i = 0; i < 60; i++)
+        netRoom_seen(&room, ("n" + std::to_string(i)).c_str(), now + 5000);
+    REQUIRE(netRoom_others(&room, now + 5000) == others);
+
+    // Who does not ask any more is gone; one of the others gets the place
+    now += 5000 + NET_ROOM_AWAY_MS;
+    REQUIRE(netRoom_visitor(&room, 0, now) == nullptr);
+    netRoom_seen(&room, "n40", now);
+    REQUIRE(netRoom_has(&room, "n40", now));
+    REQUIRE(netRoom_others(&room, now + (2 * NET_ROOM_AWAY_MS)) == 0);
+}
+
+TEST_CASE("Some at once, then one in a time", "[net_talk]")
+{
+    struct netBucket b = {};
+    uint32_t now = UINT32_MAX - 1500;
+
+    for (int i = 0; i < 3; i++)
+        REQUIRE(netBucket_take(&b, 3, 1000, now));
+    REQUIRE_FALSE(netBucket_take(&b, 3, 1000, now + 999));
+    REQUIRE(netBucket_take(&b, 3, 1000, now + 1000));
+    REQUIRE_FALSE(netBucket_take(&b, 3, 1000, now + 1999));
+    REQUIRE(netBucket_take(&b, 3, 1000, now + 2000));
+    for (int i = 0; i < 3; i++)
+        REQUIRE(netBucket_take(&b, 3, 1000, now + 900000));
+    REQUIRE_FALSE(netBucket_take(&b, 3, 1000, now + 900000));
 }
 
 TEST_CASE("Talk with nonsense", "[net_talk]")

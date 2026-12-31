@@ -318,10 +318,8 @@ static void joinRooms(void)
     struct netServer *cable = servers[0];
     struct netServer *air = servers[1];
 
-    if (cable != NULL)
-        cable->talks.other = (air != NULL) ? &air->talks : NULL;
-    if (air != NULL)
-        air->talks.other = (cable != NULL) ? &cable->talks : NULL;
+    netTalk_setNetworks((cable != NULL) ? &cable->talks : NULL,
+                        (air != NULL) ? &air->talks : NULL);
 }
 
 static void release(const uint8_t link)

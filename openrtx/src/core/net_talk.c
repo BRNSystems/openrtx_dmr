@@ -5,6 +5,8 @@
  */
 
 #include "core/net_talk.h"
+#include "core/html_text.h"
+#include "core/http.h"
 #include "core/memory_profiling.h"
 #include "core/net_console.h"
 #include "core/net_shell.h"
@@ -17,7 +19,7 @@
 #include <string.h>
 #include <strings.h>
 
-#define NAME_SIZE 17
+#define NAME_SIZE NET_ROOM_NAME
 #define LOGIN_MS 60000  ///< From the connection to the password or name.
 #define LOGIN_AIR_MS 300000
 #define SHELL_MS 600000 ///< Of silence, then it ends.
@@ -26,7 +28,12 @@
 #define HEAP_MIN 8192        ///< Left free for the radio.
 #define SEATS (2 * TCP_CONNS) ///< Of the room.
 #define RADIO_SEAT SEATS
-#define RADIO_NAME "(radio)" ///< Nobody else can have it: see isName().
+#define WEB (SEATS + 1) ///< Not one of the room: of the web page.
+#define RADIO_NAME "(radio)" ///< Nobody else can have it: netRoom_isName().
+#define WHO_SIZE 161         ///< Of the names listed.
+#define HISTORY 3            ///< Lines somebody new gets.
+#define GUEST_LINES 8        ///< Written at once by all guests together,
+#define GUEST_MS 2000        ///< then one in this time.
 
 /**
  * A connection.
@@ -58,6 +65,22 @@ struct radioSeat {
 static pthread_mutex_t seatMutex = PTHREAD_MUTEX_INITIALIZER;
 static struct radioSeat *seat; ///< Under seatMutex.
 
+// Host link thread only
+static struct netTalks *talks; ///< Of any network, NULL without one.
+static struct netRoom *room;   ///< While there is a network.
+
+/*
+ * Whether there is a room, for port 87 or for the web page.
+ */
+static bool hasRoom(void)
+{
+    const settings_t *s = &state.settings;
+
+    return (s->netChat != 0)
+        || ((s->netServices != NET_SERVICES_OFF)
+            && settings_netPage(s, NET_PAGE_CHAT));
+}
+
 bool netTalk_isOn(const uint16_t port)
 {
     switch (port) {
@@ -87,36 +110,60 @@ static struct netTalk *seatOf(const struct netTalks *t, const size_t index)
 }
 
 /*
+ * A line for the radio's user, whose font has no accents.
+ */
+static void putPlain(struct netOutput *out, const char *line)
+{
+    char plain[NET_ROOM_LINE];
+    size_t len = 0;
+
+    for (const uint8_t *p = (const uint8_t *)line; *p != '\0'; p++) {
+        // Two bytes, as clean texts have them: U+0080 to U+07FF
+        const bool isPair = ((p[0] & 0xE0) == 0xC0) && ((p[1] & 0xC0) == 0x80);
+        const char letter = isPair ? htmlText_fold(((p[0] & 0x1FU) << 6)
+                                                   | (p[1] & 0x3FU)) :
+                                     '\0';
+        if (letter != '\0') {
+            plain[len++] = letter;
+            p++;
+        } else {
+            plain[len++] = *p;
+        }
+    }
+    plain[len] = '\0';
+    netOutput_line(out, "%s", plain);
+}
+
+/*
  * A line for all but one. Who does not read loses it.
  *
- * @param from: index of the one, or RADIO_SEAT for the radio's user.
+ * @param from: index of the one, RADIO_SEAT for the radio's user, or WEB.
  */
 static void tellOthers(struct netTalks *t, const size_t from,
                        const char *format, const char *name, const char *text)
 {
+    char line[NET_ROOM_LINE];
+
+    sniprintf(line, sizeof(line), format, name, text);
+    if (room != NULL)
+        netRoom_add(room, line);
+
     for (size_t i = 0; i < SEATS; i++) {
         struct netTalk *talk = seatOf(t, i);
         if ((i != from) && (talk != NULL) && (talk->name[0] != '\0'))
-            netOutput_line(&talk->out, format, name, text);
+            netOutput_line(&talk->out, "%s", line);
     }
 
     pthread_mutex_lock(&seatMutex);
     if ((seat != NULL) && (from != RADIO_SEAT))
-        netOutput_line(&seat->heard, format, name, text);
+        putPlain(&seat->heard, line);
     pthread_mutex_unlock(&seatMutex);
 }
 
-static bool isName(const char *name)
-{
-    static const char chars[] = "abcdefghijklmnopqrstuvwxyz"
-                                "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-                                "0123456789-_/";
-    const size_t len = strspn(name, chars);
-
-    return (len > 0) && (len < NAME_SIZE) && (name[len] == '\0');
-}
-
-static bool isTaken(const struct netTalks *t, const char *name)
+/*
+ * Whether somebody of port 87 has a name.
+ */
+static bool isSeated(const struct netTalks *t, const char *name)
 {
     for (size_t i = 0; i < SEATS; i++) {
         const struct netTalk *talk = seatOf(t, i);
@@ -127,45 +174,110 @@ static bool isTaken(const struct netTalks *t, const char *name)
     return false;
 }
 
-static void putNames(const struct netTalks *t, struct netOutput *out)
+/*
+ * Add a name to a list, if it fits as a whole.
+ */
+static void addName(char *list, const size_t size, const char *name)
 {
-    char names[SEATS * NAME_SIZE] = "";
-    size_t len = 0;
+    const size_t len = strlen(list);
 
-    for (size_t i = 0; i < SEATS; i++) {
-        const struct netTalk *talk = seatOf(t, i);
-        if ((talk != NULL) && (talk->name[0] != '\0'))
-            len += sniprintf(names + len, sizeof(names) - len, " %s",
-                             talk->name);
-    }
-    // Read without the lock: only whether there is one
-    netOutput_line(out, "* Here:%s%s", names,
-                   (seat != NULL) ? " " RADIO_NAME : "");
+    if ((len + 1 + strlen(name)) < size)
+        sniprintf(list + len, size - len, " %s", name);
 }
 
-static void roomLine(struct netTalks *t, const size_t index)
+/*
+ * The names of who is there, each with a space before.
+ *
+ * @return how many are there, also those that did not fit.
+ */
+static size_t listNames(const struct netTalks *t, char *list, const size_t size,
+                        const uint32_t now)
 {
+    size_t count = 0;
+
+    list[0] = '\0';
+    for (size_t i = 0; i < SEATS; i++) {
+        const struct netTalk *talk = seatOf(t, i);
+        if ((talk != NULL) && (talk->name[0] != '\0')) {
+            addName(list, size, talk->name);
+            count++;
+        }
+    }
+    for (size_t i = 0; (room != NULL) && (i < NET_ROOM_VISITORS); i++) {
+        const char *name = netRoom_visitor(room, i, now);
+        if (name != NULL) {
+            addName(list, size, name);
+            count++;
+        }
+    }
+    // Read without the lock: only whether there is one
+    if (seat != NULL) {
+        addName(list, size, RADIO_NAME);
+        count++;
+    }
+
+    return count + ((room != NULL) ? netRoom_others(room, now) : 0);
+}
+
+/*
+ * For somebody new: who is there, and what was said last.
+ *
+ * @param isRadio: it is the radio's user.
+ */
+static void welcome(const struct netTalks *t, struct netOutput *out,
+                    const bool isRadio, const uint32_t now)
+{
+    char names[WHO_SIZE];
+    uint32_t said[HISTORY];
+    size_t count = 0;
+
+    listNames(t, names, sizeof(names), now);
+    netOutput_line(out, "* Here:%s", names);
+    if (room == NULL)
+        return;
+
+    const char *line;
+    for (uint32_t n = room->newest;
+         (count < HISTORY) && ((line = netRoom_line(room, n)) != NULL); n--) {
+        if (line[0] == '<')
+            said[count++] = n;
+    }
+    while (count > 0) {
+        line = netRoom_line(room, said[--count]);
+        if (isRadio)
+            putPlain(out, line);
+        else
+            netOutput_line(out, "%s", line);
+    }
+}
+
+static void roomLine(struct netTalks *t, const size_t index, const uint32_t now)
+{
+    char names[WHO_SIZE];
     struct netTalk *talk = t->talk[index];
     const char *line = talk->line;
 
     if (talk->name[0] != '\0') {
-        if (strcmp(line, "/quit") == 0)
+        if (strcmp(line, "/quit") == 0) {
             talk->ending = true;
-        else if (strcmp(line, "/who") == 0)
-            putNames(t, &talk->out);
-        else if (line[0] != '\0')
+        } else if (strcmp(line, "/who") == 0) {
+            listNames(t, names, sizeof(names), now);
+            netOutput_line(&talk->out, "* Here:%s", names);
+        } else if (line[0] != '\0') {
             tellOthers(t, index, "<%s> %s", talk->name, line);
+        }
         return;
     }
 
-    if (!isName(line) || isTaken(t, line)) {
+    if (!netRoom_isName(line) || isSeated(t, line)
+        || ((room != NULL) && netRoom_has(room, line, now))) {
         netOutput_line(&talk->out, "Letters and digits, up to %d, not in use.",
                        NAME_SIZE - 1);
         netOutput_put(&talk->out, "Name: ", 6);
         return;
     }
     strcpy(talk->name, line);
-    putNames(t, &talk->out);
+    welcome(t, &talk->out, false, now);
     tellOthers(t, index, "* %s joined%s", talk->name, "");
 }
 
@@ -283,7 +395,7 @@ static void takeLine(struct netTalks *t, const size_t index, const uint32_t now)
 
     talk->line[talk->lineLen] = '\0';
     if (talk->port == NET_TALK_ROOM)
-        roomLine(t, index);
+        roomLine(t, index, now);
     else if (netShell_line(&talk->shell, &t->limit, talk->line, now, &talk->out)
              == false)
         talk->ending = true;
@@ -352,19 +464,93 @@ bool netTalk_run(struct netTalks *t, const size_t index, struct tcpConn *c,
  * The radio's user
  */
 
+/*
+ * Get or free what the room remembers.
+ */
+static void keepRoom(const uint32_t now)
+{
+    if ((room != NULL) && !hasRoom()) {
+        free(room);
+        room = NULL;
+    }
+    if ((room != NULL) || !hasRoom()
+        || ((getHeapSize() != 0) && (getCurrentFreeHeap() < HEAP_MIN)))
+        return;
+
+    room = (struct netRoom *)malloc(sizeof(*room));
+    if (room != NULL)
+        netRoom_init(room, now);
+}
+
+void netTalk_setNetworks(struct netTalks *cable, struct netTalks *air)
+{
+    if (cable != NULL)
+        cable->other = air;
+    if (air != NULL)
+        air->other = cable;
+
+    talks = (cable != NULL) ? cable : air;
+    if (talks == NULL) {
+        free(room);
+        room = NULL;
+    }
+}
+
+bool netTalk_getRoom(const struct netRoom **there)
+{
+    *there = room;
+    return room != NULL;
+}
+
+bool netTalk_visit(const char *name, const uint32_t now)
+{
+    if ((room == NULL) || !netRoom_isName(name) || isSeated(talks, name))
+        return false;
+
+    netRoom_seen(room, name, now);
+    return true;
+}
+
+int netTalk_write(const char *name, char *text, const bool guest,
+                  const uint32_t now)
+{
+    if (room == NULL)
+        return -ENOENT;
+    if (!netRoom_isName(name) || isSeated(talks, name)
+        || (http_clean(text, NET_TALK_LINE - 1) == 0))
+        return -EINVAL;
+    if (guest && !netBucket_take(&room->guests, GUEST_LINES, GUEST_MS, now))
+        return -EAGAIN;
+
+    netRoom_seen(room, name, now);
+    tellOthers(talks, WEB, "<%s> %s", name, text);
+    return 0;
+}
+
+void netTalk_who(char *out, const size_t size, const uint32_t now)
+{
+    char names[WHO_SIZE] = "";
+    const size_t count = (talks != NULL) ?
+                             listNames(talks, names, sizeof(names), now) :
+                             0;
+
+    sniprintf(out, size, "%u%s", (unsigned int)count, names);
+}
+
 void netTalk_runRoom(struct netTalks *t, const uint32_t now)
 {
     char said[NET_TALK_LINE] = "";
     bool joined = false;
 
+    keepRoom(now);
     pthread_mutex_lock(&seatMutex);
-    if ((seat != NULL) && netTalk_isOn(NET_TALK_ROOM)) {
+    if ((seat != NULL) && hasRoom()) {
         seat->served = now;
         seat->wasServed = true;
         joined = !seat->greeted;
         seat->greeted = true;
         if (joined)
-            putNames(t, &seat->heard);
+            welcome(t, &seat->heard, true, now);
         strcpy(said, seat->said);
         seat->said[0] = '\0';
     }
@@ -378,7 +564,7 @@ void netTalk_runRoom(struct netTalks *t, const uint32_t now)
 
 int netTalk_join(void)
 {
-    if (netTalk_isOn(NET_TALK_ROOM) == false)
+    if (hasRoom() == false)
         return -EACCES;
 
     struct radioSeat *fresh = (struct radioSeat *)calloc(1, sizeof(*fresh));
