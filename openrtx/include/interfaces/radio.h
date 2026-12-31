@@ -92,7 +92,8 @@ bool radio_ookActive();
 /**
  * While transmitting, replace the TX CTCSS tone or DCS code by its tail
  * signal, so that receivers close their tone squelch before the carrier
- * drops, or bring the tone back. The carrier stays on either way. Only
+ * drops, or bring the tone back. The carrier stays on either way. Turning a
+ * CTCSS tone around takes some 20 ms, in which the call waits. Only
  * targets with CONFIG_TONE_TAIL implement it.
  *
  * @param enable: true for the tail signal, false for the channel's tone.

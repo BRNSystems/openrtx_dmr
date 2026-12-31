@@ -104,6 +104,7 @@ typedef struct
 #ifdef CONFIG_TONE_TAIL
     uint16_t toneTailMs     : 15, /**< FM TX tone tail in ms, 0: none  */
              toneTailNoCode : 1;  /**< DCS tail without turn-off code */
+    uint8_t  toneTailTurn;        /**< Degrees a CTCSS tail is turned by */
 #endif
 #ifdef CONFIG_ROGER_BEEP
     uint8_t  rogerBeep;     /**< FM roger beep, enum rogerBeep  */

@@ -47,6 +47,9 @@ display_timer_t;
 enum toneTailMode {
     TONE_TAIL_OFF = 0, ///< Carrier off at PTT release.
     TONE_TAIL_ON  = 1, ///< DCS turn-off code or no CTCSS tone, then off.
+    TONE_TAIL_120 = 2, ///< As TONE_TAIL_ON, a CTCSS tone moved by 120 degrees.
+    TONE_TAIL_180 = 3, ///< The same by 180 degrees: turned around.
+    TONE_TAILS,        ///< Number of choices, not a choice.
 };
 
 /**

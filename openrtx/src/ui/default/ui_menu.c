@@ -2304,9 +2304,7 @@ int _ui_getFMValueName(char* buf, uint8_t max_len, uint8_t index)
 
 #ifdef CONFIG_TONE_TAIL
         case FM_TONE_TAIL:
-            sniprintf(buf, max_len, "%s",
-                      (last_state.settings.toneTail == TONE_TAIL_ON)
-                          ? currentLanguage->on : currentLanguage->off);
+            _ui_settingsListValue(buf, max_len, SETTING_TONE_TAIL);
             break;
 
         case FM_TONE_TAIL_TIME:

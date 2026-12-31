@@ -14,6 +14,7 @@
 #include "core/freq_trim.h"
 #include "core/utils.h"
 #include "core/tx_power.h"
+#include "core/tone_tail.h"
 #include "radioUtils.h"
 #include "drivers/baseband/HR_C6000.h"
 #include "drivers/baseband/AT1846S.h"
@@ -260,6 +261,8 @@ static void setTrimmedFrequency(const freq_t freq)
     at1846s.setFrequency(freq);
 #endif
 }
+
+static bool toneTurned; ///< The tail has turned the CTCSS tone around.
 
 /*
  * Send the channel's TX CTCSS tone or DCS code.
@@ -1023,6 +1026,7 @@ void radio_enableTx()
     //
     if (config->txToneEn)
         enableTxTone();
+    toneTurned = false;
 
     at1846s.setFuncMode(AT1846S_FuncMode::TX);
     if (!rtx_isDmrMode(config->opMode) && !pulseKeying && !symbols)
@@ -1069,22 +1073,43 @@ void radio_enableTx()
     radioStatus = TX;
 }
 
+#ifdef CONFIG_TONE_TAIL
+/*
+ * Turn the CTCSS tone around, once in a tail: a new configuration writes its
+ * frequency again, which leaves the phase alone.
+ */
+static void turnTxTone()
+{
+    if (toneTurned)
+        return;
+
+    toneTurned = true;
+    at1846s.setTxCtcssFreq(config->txTone * 10
+                           + toneTail_shiftHz100(config->toneTailTurn));
+    sleepFor(0, TONE_TAIL_SHIFT_MS);
+    at1846s.setTxCtcssFreq(config->txTone * 10);
+}
+#endif
+
 void radio_setToneTail(const bool enable)
 {
     if ((radioStatus != TX) || (config->txToneEn == 0))
         return;
 
     if (enable == false) {
+        toneTurned = false;
         enableTxTone();
         if (config->txToneType != TONE_CTCSS)
             at1846s.restart();
     }
 #ifdef CONFIG_TONE_TAIL
+    else if ((config->txToneType == TONE_CTCSS) && (config->toneTailTurn != 0))
+        turnTxTone();
     else if ((config->txToneType == TONE_CTCSS) || config->toneTailNoCode)
 #else
     else if (config->txToneType == TONE_CTCSS)
 #endif
-        at1846s.disableTxSubaudio();    // No phase reversal: tone off
+        at1846s.disableTxSubaudio();
     else
         at1846s.enableTxDcsTurnOff();
 }

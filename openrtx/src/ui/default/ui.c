@@ -2432,8 +2432,7 @@ static void _ui_editToneTail(const kbd_msg_t msg, bool *sync_rtx)
         return;
 
     if (ui_state.menu_selected == FM_TONE_TAIL) {
-        settings->toneTail = (settings->toneTail == TONE_TAIL_ON)
-                           ? TONE_TAIL_OFF : TONE_TAIL_ON;
+        _ui_settingsListChange(SETTING_TONE_TAIL, up);
     } else {
         uint16_t ms = settings->toneTailMs;
         if ((ms < TONE_TAIL_MIN_MS) || (ms > TONE_TAIL_MAX_MS))

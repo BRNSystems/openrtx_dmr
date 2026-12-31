@@ -261,8 +261,10 @@ static const struct settingHelp help[SETTING_COUNT] = {
                             "At PTT release, keep the "
                             "carrier without CTCSS (or with the DCS "
                             "turn-off code) so the receiver squelch closes "
-                            "without a noise burst.",
-                            OFF_ON),
+                            "without a noise burst. 120 or 180 degrees: the "
+                            "CTCSS tone stays, turned by that much, which "
+                            "many radios close on faster.",
+                            "Off|On|120 degrees|180 degrees"),
     [SETTING_TONE_TAIL_MS] = H(FM "Tail time",
                                "Length of the tone tail, "
                                "ms.",

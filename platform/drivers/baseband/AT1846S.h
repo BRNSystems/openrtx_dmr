@@ -167,6 +167,17 @@ public:
     }
 
     /**
+     * Change the frequency of the CTCSS tone being transmitted. Meant to keep
+     * its phase going on: verify on radio, docs/specs/tone-tail.md.
+     *
+     * @param freq: tone frequency in 0.01 Hz.
+     */
+    void setTxCtcssFreq(const uint16_t freq)
+    {
+        i2c_writeReg16(0x4A, freq);
+    }
+
+    /**
      * Send the DCS turn-off code in place of the DCS word, carrier on: a
      * 134.4 Hz tone, the DCS bit rate. Receivers decoding DCS close their
      * squelch on it before the carrier drops (docs/specs/tone-tail.md).

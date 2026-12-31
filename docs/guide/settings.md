@@ -135,7 +135,7 @@ Only in the `_mod` builds, for modified radios.
 | Search sets | `tone_search_tx` | radio | 0 = RX tone<br>1 = RX and TX | 0 = RX tone | Tone search: the tone found becomes the RX tone, or the RX and TX tones. |
 | Sql type | `sql_mode` | radio | 0 = RSSI<br>1 = Noise<br>2 = Both | 0 = RSSI | What opens the squelch: the signal strength, how quiet the received audio is, or both. |
 | Noise sql | `noise_sql` | radio | 1 to 21 | 10 | Noise squelch level: 1 opens on almost anything, 21 only on a clean signal. |
-| Tone tail | `tone_tail` | fm | 0 = Off<br>1 = On | 0 = Off | At PTT release, keep the carrier without CTCSS (or with the DCS turn-off code) so the receiver squelch closes without a noise burst. |
+| Tone tail | `tone_tail` | fm | 0 = Off<br>1 = On<br>2 = 120 degrees<br>3 = 180 degrees | 0 = Off | At PTT release, keep the carrier without CTCSS (or with the DCS turn-off code) so the receiver squelch closes without a noise burst. 120 or 180 degrees: the CTCSS tone stays, turned by that much, which many radios close on faster. |
 | Tail time | `tone_tail_ms` | fm | 50 to 1000, in steps of 50 | 200 | Length of the tone tail, ms. |
 | DCS tail | `tone_tail_dcs` | fm | 0 = Turn-off (134.4 Hz)<br>1 = No code | 0 = Turn-off (134.4 Hz) | What the tail sends on a DCS channel. |
 | Roger beep | `roger_beep` | fm | 0 = Off<br>1 = Beep<br>2 = High-low<br>3 = Rising<br>4 = K<br>5 = Chirp | 0 = Off | Tone pattern sent at PTT release, before the tone tail; PTT again cuts it. |

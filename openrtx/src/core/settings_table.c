@@ -177,7 +177,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
         NUM("rssi_offset_vhf", -RSSI_OFFSET_MAX, RSSI_OFFSET_MAX),
     [SETTING_RSSI_OFFSET_UHF] =
         NUM("rssi_offset_uhf", -RSSI_OFFSET_MAX, RSSI_OFFSET_MAX),
-    [SETTING_TONE_TAIL] = NUM("tone_tail", TONE_TAIL_OFF, TONE_TAIL_ON),
+    [SETTING_TONE_TAIL] = NUM("tone_tail", TONE_TAIL_OFF, TONE_TAILS - 1),
     [SETTING_TONE_TAIL_MS] =
         STEP("tone_tail_ms", TONE_TAIL_MIN_MS, TONE_TAIL_MAX_MS,
              TONE_TAIL_STEP_MS),

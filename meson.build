@@ -2071,6 +2071,10 @@ aprs_digi_test = executable('aprs_digi_test',
                             sources : unit_test_src + ['tests/unit/aprs_digi.cpp'],
                             kwargs  : unit_test_opts)
 
+tone_tail_test = executable('tone_tail_test',
+                            sources : unit_test_src + ['tests/unit/tone_tail.cpp'],
+                            kwargs  : unit_test_opts)
+
 mic_comp_test = executable('mic_comp_test',
                            sources : unit_test_src + ['tests/unit/mic_comp.cpp'],
                            kwargs  : unit_test_opts)
@@ -3082,6 +3086,7 @@ test('APRS Beacon Times and Text Test', aprs_beacon_test)
 test('APRS Away From the Channel Test', aprs_away_test)
 test('DMR voice level',      voice_level_test)
 test('Microphone compressor', mic_comp_test)
+test('Tone tail',            tone_tail_test)
 test('DMR roaming',          dmr_roam_test)
 test('Message delivery',     msg_delivery_test)
 test('AX.25 AFSK modulator Test', ax25_modulator_test)
