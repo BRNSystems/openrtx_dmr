@@ -833,6 +833,8 @@ typedef struct ui_state_t
 #ifdef CONFIG_RSSI_CAL
     // Tick until which the mode line shows the squelch
     long long sql_shown_until;
+    // ... or the tuning step in its place
+    bool step_shown;
     // Auto squelch: end of the listening, 0 when not listening
     long long sql_auto_until;
     // Auto squelch: loudest noise heard, dBm

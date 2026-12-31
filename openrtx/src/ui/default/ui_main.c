@@ -228,6 +228,14 @@ bool _ui_drawSquelch(const ui_state_t *ui_state, point_t pos,
     if (getTick() >= ui_state->sql_shown_until)
         return false;
 
+    if (ui_state->step_shown) {
+        const uint32_t step = freq_steps[last_state.step_index];
+        gfx_print(pos, font, TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
+                  "Step %lu.%02lu kHz", (unsigned long)(step / 1000),
+                  (unsigned long)((step % 1000) / 10));
+        return true;
+    }
+
     const int8_t sql = last_state.settings.sqlDbm;
     char sunit[RSSI_SUNIT_NAME_SIZE];
     rssi_sUnitName(rssi_sMeterLevel(sql, last_state.settings.sMeterScale),

@@ -2296,6 +2296,9 @@ static const char *keyActionName(const uint8_t action)
         [KEY_ACTION_DMR_CHECK] = "Radio check",
         [KEY_ACTION_DMR_EMERGENCY] = "Emergency",
         [KEY_ACTION_SUMMARY] = "Summary",
+        [KEY_ACTION_SQL_UP] = "Sql up",
+        [KEY_ACTION_SQL_DOWN] = "Sql down",
+        [KEY_ACTION_STEP] = "Next step",
     };
 
     return names[action % KEY_ACTIONS];

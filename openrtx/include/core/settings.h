@@ -558,6 +558,9 @@ enum keyAction
     KEY_ACTION_DMR_CHECK,   ///< DMR: radio check of the channel's contact.
     KEY_ACTION_DMR_EMERGENCY, ///< DMR: send or end the emergency.
     KEY_ACTION_SUMMARY,     ///< Speak the channel summary.
+    KEY_ACTION_SQL_UP,      ///< Squelch one step up, as MONI+Up.
+    KEY_ACTION_SQL_DOWN,    ///< Squelch one step down, as MONI+Down.
+    KEY_ACTION_STEP,        ///< Next tuning step.
     KEY_ACTIONS,            ///< Number of actions, at most 32.
 };
 

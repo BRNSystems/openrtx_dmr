@@ -2050,6 +2050,7 @@ static void _ui_stepSquelch(const int8_t delta, bool *sync_rtx,
 #endif
 
     ui_state.sql_shown_until = getTick() + SQUELCH_SHOW_MS;
+    ui_state.step_shown = false;
     if (sql == state.settings.sqlDbm)
         return;
 
@@ -2634,6 +2635,24 @@ static void _ui_dmrSignalRequest(const uint8_t action, bool *sync_rtx)
 }
 #endif
 
+#ifdef CONFIG_RSSI_CAL
+/*
+ * Take the next tuning step, shown and announced as the squelch is.
+ */
+static void _ui_nextStep(void)
+{
+    state.step_index = (state.step_index + 1) % n_freq_steps;
+    ui_state.sql_shown_until = getTick() + SQUELCH_SHOW_MS;
+    ui_state.step_shown = true;
+
+    if (state.settings.vpLevel > vpBeep) {
+        vp_flush();
+        vp_queueFrequency(freq_steps[state.step_index]);
+        vp_play();
+    }
+}
+#endif
+
 /*
  * Run an action of enum keyAction on a main screen. An action the target
  * is built without does nothing.
@@ -2701,6 +2720,17 @@ static void _ui_runKeyAction(const uint8_t action, bool *sync_rtx)
                 (state.ui_screen == MAIN_MEM) ? state.channel_index : 0,
                 state.bank, vpAllInfo);
             break;
+#ifdef CONFIG_RSSI_CAL
+        case KEY_ACTION_SQL_UP:
+            _ui_macroSquelch(1, sync_rtx, vp_getVoiceLevelQueueFlags());
+            break;
+        case KEY_ACTION_SQL_DOWN:
+            _ui_macroSquelch(-1, sync_rtx, vp_getVoiceLevelQueueFlags());
+            break;
+        case KEY_ACTION_STEP:
+            _ui_nextStep();
+            break;
+#endif
 #ifdef CONFIG_DMR
         case KEY_ACTION_DMR_ALERT:
         case KEY_ACTION_DMR_CHECK:

@@ -62,7 +62,7 @@
 #define KEY_ACTION_NAMES                                             \
     "Default|None|Scan|A/B|Dual watch|Scope|Recorder|TX power|Mode|" \
     "Bandwidth|Key lock|Macro menu|Voice|Call alert|Radio check|Emergency|" \
-    "Summary"
+    "Summary|Sql up|Sql down|Next step"
 #define RC "Settings > Recorder > "
 
 /*
