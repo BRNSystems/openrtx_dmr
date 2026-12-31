@@ -90,6 +90,15 @@ enum hostlinkStatus {
 };
 
 /**
+ * Kinds of the target of HOSTLINK_CMD_SET_DMR.
+ */
+enum hostlinkDmrTarget {
+    HOSTLINK_DMR_TARGET_CONTACT = 0, ///< The channel's contact, the ID is 0.
+    HOSTLINK_DMR_TARGET_GROUP,       ///< A talkgroup.
+    HOSTLINK_DMR_TARGET_PRIVATE,     ///< A station.
+};
+
+/**
  * Commands, from the PC. Payloads, then response payloads after the status.
  */
 enum hostlinkCmd {
@@ -106,7 +115,9 @@ enum hostlinkCmd {
     HOSTLINK_CMD_SET_FREQ = 0x03,
     /// Operating mode (1), enum opmode.
     HOSTLINK_CMD_SET_MODE = 0x04,
-    /// Colour code (1), timeslot (1): the channel must be in DMR or DMR2.
+    /// Colour code (1), timeslot (1): the channel must be in DMR or DMR2. Or
+    /// kind (1), ID (4): whom PTT calls on this channel, enum
+    /// hostlinkDmrTarget.
     HOSTLINK_CMD_SET_DMR = 0x05,
     /// TX power in mW (4).
     HOSTLINK_CMD_SET_POWER = 0x06,

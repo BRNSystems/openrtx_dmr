@@ -1072,6 +1072,15 @@ def cmd_dmr(link: Link, args) -> None:
     link.command(CMD_SET_DMR, bytes([args.cc, args.ts]))
 
 
+def cmd_dmr_call(link: Link, args) -> None:
+    """Whom PTT calls on the channel in use."""
+    if args.id is None:
+        kind = 0
+    else:
+        kind = 2 if args.private else 1
+    link.command(CMD_SET_DMR, struct.pack("<BI", kind, args.id or 0))
+
+
 def cmd_power(link: Link, args) -> None:
     link.command(CMD_SET_POWER, struct.pack("<I", args.mw))
 
@@ -4389,6 +4398,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cc", type=int, required=True, choices=range(16))
     p.add_argument("--ts", type=int, required=True, choices=(1, 2))
     p.set_defaults(func=cmd_dmr)
+
+    p = sub.add_parser("dmr-call", help="set whom PTT calls on this DMR "
+                       "channel; without an ID its contact")
+    p.add_argument("id", type=int, nargs="?", help="talkgroup or DMR ID")
+    p.add_argument("--private", action="store_true",
+                   help="a private call to that ID")
+    p.set_defaults(func=cmd_dmr_call)
 
     p = sub.add_parser("rssi-cal", help="set the RSSI offsets of VHF and "
                        "UHF in dB, or measure the one of the RX band")

@@ -747,6 +747,7 @@ widens the mask to u32, keeping a one-byte payload valid.
 | 0x03 | SET_FREQ | RX u32 Hz, TX u32 Hz (0: = RX) | — |
 | 0x04 | SET_MODE | mode u8 (3.6) | — |
 | 0x05 | SET_DMR | colour code u8 (0–15), timeslot u8 (1–2) | — |
+| 0x05 | SET_DMR | target kind u8 (0 the channel's contact, 1 talkgroup, 2 private), ID u32: whom PTT calls for the channel in use | — |
 | 0x06 | SET_POWER | mW u32 | — |
 | 0x07 | SET_EVENTS | mask u8 (3.4) | — |
 | 0x08 | MEMORY | — | heap size u32, free u32, lowest free since boot u32 (0 if not counted) |
