@@ -766,6 +766,12 @@ def open_port(path: str):
                         "Network mode use -p udp") from err
 
 
+def parse_ping(data: bytes) -> tuple[int, int, bytes]:
+    """Version, longest command and name: 10 bytes, 16 of newer firmware."""
+    version, maxlen = struct.unpack_from("<BH", data)
+    return version, maxlen, data[3:]
+
+
 def default_port() -> str:
     for path in DEFAULT_PORTS:
         if os.path.exists(path):
@@ -1211,7 +1217,7 @@ def mhz(value: str) -> int:
 
 
 def cmd_ping(link: Link, args) -> None:
-    version, maxlen, name = struct.unpack("<BH10s", link.command(CMD_PING))
+    version, maxlen, name = parse_ping(link.command(CMD_PING))
     name = name.rstrip(b"\0").decode()
     print(f"{name}: host link v{version}, "
           f"commands up to {maxlen} bytes")
@@ -2445,8 +2451,14 @@ def nvm_restore_area(link, area: NvmArea, image: bytes,
 
 
 def radio_name(link) -> str:
-    _, _, name = struct.unpack("<BH10s", link.command(CMD_PING))
+    _, _, name = parse_ping(link.command(CMD_PING))
     return name.rstrip(b"\0").decode(errors="replace")
+
+
+def same_radio(saved: Optional[str], name: str) -> bool:
+    """Whether a backup of the radio called saved is one of name. Firmware of
+    before 2027 gave the Plus the name in its factory data, MD-UV380."""
+    return saved == name or {saved, name} == {"MD-UV380", "MD-UV390 Plus"}
 
 
 DFU_IDS = ("0483", "df11")  # The TYT bootloader's USB IDs
@@ -3538,7 +3550,7 @@ def cmd_restore(link: Link, args) -> None:
 
     problems = []
     name = radio_name(link)
-    if name != manifest["radio"]:
+    if not same_radio(manifest["radio"], name):
         problems.append(f"the backup is of a {manifest['radio']}, "
                         f"the radio is a {name}")
     if area is None:
@@ -4166,7 +4178,7 @@ def check_backup(link, src: Path, now: Optional[float] = None) -> dict:
     if not manifest.get("verified"):
         problems.append("the backup was made without --verify")
     name = radio_name(link)
-    if manifest.get("radio") != name:
+    if not same_radio(manifest.get("radio"), name):
         problems.append(f"the backup is of a {manifest.get('radio')}, "
                         f"the radio is a {name}")
     try:

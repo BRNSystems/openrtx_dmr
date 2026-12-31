@@ -77,6 +77,7 @@ public:
         AirChannel::jammed = false;
         AirChannel::transmitting = false;
         AirChannel::now += 600000;
+        dice() = 7;
         channel.loss = percent;
         channel.heard = [this](const struct dmrDataPacket &pkt) {
             REQUIRE(pkt.dst == ID);
@@ -171,9 +172,15 @@ public:
 private:
     static uint32_t random()
     {
+        dice() = (dice() * 1103515245U) + 12345U;
+        return dice() ^ (dice() >> 16);
+    }
+
+    /// The same for every station, whatever test ran before.
+    static uint32_t &dice()
+    {
         static uint32_t x = 7;
-        x = (x * 1103515245U) + 12345U;
-        return x ^ (x >> 16);
+        return x;
     }
 
     static uint8_t service(const uint16_t port)

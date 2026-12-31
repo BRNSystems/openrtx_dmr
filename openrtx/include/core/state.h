@@ -80,7 +80,7 @@ typedef struct {
     bool sstvScreenshot;
 #endif
     uint8_t smsTxRequest;
-    uint8_t smsReturnMode;
+    uint8_t smsReturnMode; // After it, once; OPMODE_NONE: stay
     uint8_t smsTag; // Of the message to send, to follow it; 0: none
 #ifdef CONFIG_MSG_CRYPT
     // smsRxGeneration of the last encrypted text that may be acknowledged

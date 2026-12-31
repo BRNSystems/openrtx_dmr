@@ -2748,6 +2748,21 @@ class TestOok(unittest.TestCase):
             self.run_cli("list")
 
 
+class RadioNameTest(unittest.TestCase):
+    def test_ping_of_old_and_new_firmware(self):
+        for size in (10, 16):
+            data = b"\x01\xfc\x01" + b"MD-UV380".ljust(size, b"\0")
+            version, longest, name = rtxctl.parse_ping(data)
+            self.assertEqual((version, longest), (1, 508))
+            self.assertEqual(name.rstrip(b"\0"), b"MD-UV380")
+
+    def test_backup_under_the_old_name(self):
+        self.assertTrue(rtxctl.same_radio("MD-UV380", "MD-UV390 Plus"))
+        self.assertTrue(rtxctl.same_radio("MD-UV390 Plus", "MD-UV390 Plus"))
+        self.assertFalse(rtxctl.same_radio("GD-77", "MD-UV390 Plus"))
+        self.assertFalse(rtxctl.same_radio(None, "MD-UV390 Plus"))
+
+
 if __name__ == "__main__":
     if "--tun-ping-child" in sys.argv:
         tun_ping_child()

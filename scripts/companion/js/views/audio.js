@@ -46,7 +46,7 @@ export function init(root, app) {
   const needsTx = () => !app.txAllowed;
 
   root.append(h('h2', {}, 'Audio: the radio\'s USB sound card'),
-    h('p', { class: 'muted' }, 'Needs USB sound on (below). The radio shows up as a sound card named OpenRTX / MD-UV380 (older firmware: STM32 Virtual ComPort). The browser asks for microphone permission to read it.'),
+    h('p', { class: 'muted' }, 'Needs USB sound on (below). The radio shows up as a sound card named MD-UV390 Plus or MD-UV380 (older firmware: OpenRTX MD-UV380 or STM32 Virtual ComPort). The browser asks for microphone permission to read it.'),
     h('div', { class: 'card' },
       h('div', { class: 'row' }, h('button', { onclick: enable }, 'Enable audio devices'),
         h('label', {}, 'Radio input'), sel.input),
