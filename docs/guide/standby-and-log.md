@@ -19,7 +19,10 @@ keeps working.
 - The keys do nothing, the LEDs and the speaker stay off.
 - **It does not transmit**, whoever asks: PTT, PC, scripts, automatic answers.
   **Stay on, TX: On** allows it. **Answers** allows only replies to what the
-  radio receives, each if its own setting is on: no PTT, no beacons.
+  radio receives, each if its own setting is on: no PTT, no beacons. **TX
+  without PTT: Also when dark** ([Transmitting from any
+  screen](screens-and-keys.md#transmitting-from-any-screen)) allows all but the
+  PTT.
 - Turn the knob on, and the screen and the sound are back as they were.
 
 | Setting | Choices | As delivered |

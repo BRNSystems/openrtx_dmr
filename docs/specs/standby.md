@@ -50,6 +50,8 @@ the receiving side of a file transfer, each if its own setting allows it. PTT,
 beacons, scripts, mesh relays, the PC and own messages stay blocked. The bit
 `txRepliesOnly` of the rtx status counts as a TX inhibit everywhere, except in
 `rtx_replyDisabled()`, which answers ask instead; `txDisable` blocks these too.
+The setting `tx_own`, "Also when dark", lets everything but the PTT through
+whatever is chosen here ([tx-everywhere.md](tx-everywhere.md)).
 
 "When dark, do" starts something on entering and ends it on leaving:
 - Scan: memories or VFO, as the screen shows. A scan already running goes on

@@ -16,7 +16,8 @@ the main screens; a padlock shows it. Settings > Security adds:
 - **Lock PTT** (`lock_ptt`, off by default): while the keys are locked the radio
   does not transmit. It is the inhibit the menus use (`state.uiTxDisable`), so
   beacons, texts and answers wait or fail as they do there; `txDisable` is not
-  touched. An over under way ends first: the lock does not come during a PTT.
+  touched. The setting `tx_own` lets through what no PTT starts
+  ([tx-everywhere.md](tx-everywhere.md)). An over under way ends first: the lock does not come during a PTT.
 
 The lock is not kept over a restart. It is one against pressed keys in a pocket,
 not against people: see [pin-lock.md](pin-lock.md).
