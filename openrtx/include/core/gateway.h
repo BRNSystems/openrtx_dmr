@@ -7,6 +7,7 @@
 #ifndef GATEWAY_H
 #define GATEWAY_H
 
+#include "hwconfig.h"
 #include "protocols/data/sms_history.h"
 #include <stdbool.h>
 #include <stddef.h>
@@ -79,12 +80,18 @@ void gateway_init(void);
  */
 bool gateway_isAway(void);
 
+#ifdef CONFIG_PARROT
 /**
  * Give the channel back at once, if the gateway is away: before anybody else
  * uses, saves or changes state.channel. A transmission of the gateway ends.
  * The UI is told. The caller holds state_mutex.
  */
 void gateway_comeBack(void);
+#else
+static inline void gateway_comeBack(void)
+{
+}
+#endif
 
 /**
  * Do the work, every few ms: host link thread.

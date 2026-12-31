@@ -64,7 +64,8 @@ keeps it dark. The beep waits until nobody is heard and nothing is sent.
 - It goes and comes back only after 5 s without a signal, a transmission or a key,
   from a main screen where nothing is being typed. It waits as long as
   the slot lasts, and to come back as long as needed. It waits too while a
-  satellite is followed, the roaming searches or dual watch is on the other side.
+  satellite is followed, the roaming searches, dual watch is on the other side or a
+  message waits to be sent.
   With the squelch always open it never goes.
 - **While it is there nothing is transmitted**, neither by the PTT nor by
   the radio itself: `state.scheduleAway` counts as `txDisable`.
@@ -73,7 +74,9 @@ keeps it dark. The beep waits until nobody is heard and nothing is sent.
   back first, and then does what it always does; only the macro menu (MONI)
   works on the channel of the slot. The PTT only shows what to do.
 - A scan is stopped before, and goes on after.
-- When something else tunes the radio meanwhile (PC, script), it stays there.
+- When the PC or a script changes the channel meanwhile, starts a scan or swaps the
+  sides of dual watch, the radio goes back first, as for a key. Settings saved or
+  read by the PC do not end the slot.
 - What is stored as the VFO is the user's own, also when the radio is switched
   off meanwhile.
 - Slots that overlap: the earlier one is kept to its end, then the later one for

@@ -279,8 +279,9 @@ static inline bool state_listenOnly(void)
 
 /**
  * Put the channel of the user into state.channel, if the radio has tuned to
- * another one by itself for a moment (core/gateway.h). To be called before
- * state.channel is saved, kept to come back to, or changed for the user. The
+ * another one by itself for a moment (core/gateway.h, core/schedule.h). To be
+ * called before state.channel is kept to come back to, or changed for the
+ * user. ui_hostVfoGet() alone finds the VFO of the user below a schedule. The
  * caller holds state_mutex.
  */
 void state_ownChannel(void);

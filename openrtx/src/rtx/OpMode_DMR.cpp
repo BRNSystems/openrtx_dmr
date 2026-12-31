@@ -47,10 +47,14 @@ static constexpr int FRAMES_PER_UPDATE = 6;
 
 /*
  * The PTT of a voice call: the key, the host link, or a recording sent
- * (core/recorder.h), which transmits like a held key.
+ * (core/recorder.h), which transmits like a held key. Nothing on a
+ * channel the radio tuned to by itself.
  */
-static bool voicePtt()
+static bool voicePtt(const rtxStatus_t *const status)
 {
+    if (status->pttLocked)
+        return false;
+
     bool ptt = platform_getPttStatus() || hostlink_ptt();
 #ifdef CONFIG_VOICE_RECORDER
     ptt = ptt || recorder_sending();
@@ -721,7 +725,7 @@ bool OpMode_DMR::txAdmitted(const rtxStatus_t *const status)
 void OpMode_DMR::txState(rtxStatus_t *const status)
 {
     uint8_t frame[DMR_VOICE_FRAME_BYTES];
-    bool ptt = voicePtt();
+    bool ptt = voicePtt(status);
     bool canTx = codecOk
               && (rtx_txDisabledForFileSend(status, recordingSendActive()) == false)
               && (status->dmrOwnId != 0);

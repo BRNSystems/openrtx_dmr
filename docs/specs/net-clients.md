@@ -71,7 +71,9 @@ for each page, `Connection: close`.
 - **Answer** (`core/http_client.c`): read as it comes, nothing is kept but
   what is used. Content-Length, chunked, or up to the end. Up to 3 redirects
   are followed, which each cost a round trip; a login repeated because the
-  server calls it too old counts as one. Only text is shown.
+  server calls it too old counts as one. Only text is shown. Given up are a
+  head of more than 8 KB or 10 minutes, a page after 30 minutes or 256 KB, and
+  5 minutes without anything.
 - **Page** (`core/html_text.c`, HTML Living Standard, 13.2.5, much
   simplified): a 2 KB window of text with 24 links and form fields. When it
   is full the radio stops reading and drops the connection; "More" loads the

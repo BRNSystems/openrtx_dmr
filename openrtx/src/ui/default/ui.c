@@ -1728,6 +1728,7 @@ int _ui_tuneTarget(const char *where, bool *sync_rtx)
     if (ch == NULL)
         return -ENOMEM;
 
+    state_ownChannel();
     int ret = tuneTarget_find(where, state.channel.power, ch, &position);
     if ((ret == 0) && !_ui_channel_valid(ch))
         ret = -ERANGE;
@@ -5125,6 +5126,14 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #ifdef CONFIG_SMS_HISTORY
     static uint32_t lastSmsTxGeneration;
 #endif
+#ifdef CONFIG_PARROT
+    // The PTT does nothing on the channel the gateway sends on (pttLocked):
+    // held on, it goes out on that of the user
+    if (gateway_isAway() && (platform_getPttStatus() || hostlink_ptt())) {
+        gateway_comeBack();
+        *sync_rtx = true;
+    }
+#endif
     _ui_followKnob(sync_rtx);
 #ifdef CONFIG_SCAN
     // The scan moves on with or without events
@@ -5258,7 +5267,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
             return;
         // What the keys change is the channel of the user
         if ((msg.keys != 0) && !ui_state.input_locked)
-            state_ownChannel();
+            gateway_comeBack();
 #ifdef CONFIG_DMR_ROAM
         ui_roamCancel(sync_rtx);
 #endif
@@ -9125,6 +9134,8 @@ void ui_terminate()
 #endif
 #ifdef CONFIG_EMCOM
     // The channel in use is stored next
-    _ui_scheduleEnd();
+    pthread_mutex_lock(&state_mutex);
+    ui_scheduleEnd();
+    pthread_mutex_unlock(&state_mutex);
 #endif
 }

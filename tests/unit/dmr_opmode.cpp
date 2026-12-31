@@ -1448,3 +1448,20 @@ TEST_CASE("DMR mode sends answers of the services", "[dmr][opmode][net]")
     radio.run(2000);
     REQUIRE(sent.size() == 1);
 }
+
+TEST_CASE("DMR mode sends no voice where the radio tuned by itself",
+          "[dmr][opmode]")
+{
+    Radio radio;
+
+    radio.status.pttLocked = 1;
+    ptt = true;
+    radio.run(1000);
+    REQUIRE(callsStarted == 0);
+
+    // The channel of the user again, the key still down
+    radio.status.pttLocked = 0;
+    radio.run(1000);
+    REQUIRE(callsStarted == 1);
+    ptt = false;
+}

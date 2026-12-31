@@ -69,10 +69,14 @@ static uint32_t netOwnId()
 #endif
 
 /*
- * The PTT of live speech: the key, or the PC's over the host link.
+ * The PTT of live speech: the key, or the PC's over the host link. Not on a
+ * channel the radio tuned to by itself.
  */
-static bool livePtt()
+static bool livePtt(const rtxStatus_t *const status)
 {
+    if (status->pttLocked)
+        return false;
+
 #ifdef CONFIG_HOSTLINK
     return platform_getPttStatus() || hostlink_ptt();
 #else
@@ -84,12 +88,15 @@ static bool livePtt()
  * The PTT of a voice stream: the key, or a recording sent
  * (core/recorder.h), which transmits like a held key.
  */
-static bool voicePtt()
+static bool voicePtt(const rtxStatus_t *const status)
 {
+    if (status->pttLocked)
+        return false;
+
 #ifdef CONFIG_VOICE_RECORDER
-    return livePtt() || recorder_sending();
+    return livePtt(status) || recorder_sending();
 #else
-    return livePtt();
+    return livePtt(status);
 #endif
 }
 
@@ -504,7 +511,7 @@ void OpMode_M17::offState(rtxStatus_t *const status)
         return;
     }
 
-    if(voicePtt()
+    if(voicePtt(status)
        && (rtx_txDisabledForFileSend(status, recordingSendActive()) == false))
     {
         startTx = true;
@@ -702,11 +709,11 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
         smsRequest = true;
     #ifdef CONFIG_M17_IP
     arqUnpack();
-    if(!smsRequest && !voicePtt()
+    if(!smsRequest && !voicePtt(status)
        && (arqPoll(status, lock) || ((lock == false) && takeNet(status))))
         smsRequest = netReady = true;
     #endif
-    const bool ptt = voicePtt() && !rtx_txDisabledForFileSend(
+    const bool ptt = voicePtt(status) && !rtx_txDisabledForFileSend(
                                        status, recordingSendActive());
     if(ptt || smsRequest)
     {
@@ -814,7 +821,7 @@ void OpMode_M17::txState(rtxStatus_t *const status)
         encoder.encodeLsf(lsf, m17Frame);
 
         // A recording sent needs neither the microphone nor the encoder
-        txFromFile = voicePtt() && !livePtt();
+        txFromFile = voicePtt(status) && !livePtt(status);
         if(!txFromFile)
         {
             speechBegin(true);
@@ -840,7 +847,7 @@ void OpMode_M17::txState(rtxStatus_t *const status)
         // Wait until there are 16 bytes of compressed speech, then send them
         codec_popFrame(dataFrame.data(),     true);
         codec_popFrame(dataFrame.data() + 8, true);
-        lastFrame = !livePtt() || rtx_txDisabledForFileSend(status, true);
+        lastFrame = !livePtt(status) || rtx_txDisabledForFileSend(status, true);
         recordFrames(dataFrame.data(), state.settings.callsign, REC_FLAG_TX);
     }
 
@@ -1758,7 +1765,7 @@ void OpMode_M17::bertTxState(rtxStatus_t *const status)
     encoder.encodeBertFrame(bits, m17Frame);
     modulator.sendFrame(m17Frame);
 
-    if(livePtt() && (rtx_txDisabled(status) == false))
+    if(livePtt(status) && (rtx_txDisabled(status) == false))
         return;
 
     encoder.encodeEotFrame(m17Frame);

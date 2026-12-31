@@ -173,12 +173,6 @@ channel_t *_ui_scheduleHome(void);
 void _ui_scheduleSkip(void);
 
 /**
- * Put the user's channel back into the state at once, if the radio is on
- * that of a schedule. The caller has the radio configured.
- */
-void _ui_scheduleEnd(void);
-
-/**
  * Show until when the radio listens to the channel of a schedule in the
  * middle of the top bar.
  *

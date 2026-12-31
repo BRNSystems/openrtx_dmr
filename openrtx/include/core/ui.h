@@ -76,6 +76,14 @@ bool ui_pushEvent(const uint8_t type, const uint32_t data);
 void ui_terminate();
 
 /**
+ * Put the user's channel back into the state at once, if the radio is on that
+ * of a schedule (CONFIG_EMCOM), and have the radio configured. Any thread:
+ * the caller holds the state mutex, under which the UI thread follows the
+ * schedules.
+ */
+void ui_scheduleEnd(void);
+
+/**
  * Read a VFO for the host link: side A is the VFO of the main screen, side
  * B the other side of the A/B display. Call with the state mutex held.
  *

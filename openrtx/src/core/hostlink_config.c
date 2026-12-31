@@ -11,6 +11,7 @@
 #include "core/event.h"
 #include "core/hostlink_config.h"
 #include "core/settings_table.h"
+#include "core/gateway.h"
 #include "core/state.h"
 #include "core/ui.h"
 #include "rtx/rtx.h"
@@ -72,7 +73,7 @@ static int save(uint8_t *resp, size_t *respLen)
     channel_t vfo;
 
     pthread_mutex_lock(&state_mutex);
-    state_ownChannel();
+    gateway_comeBack();
     ui_hostVfoGet(false, &vfo);
     const bool pending = state_settingsPending(&vfo);
     pthread_mutex_unlock(&state_mutex);

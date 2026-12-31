@@ -164,6 +164,7 @@ public:
     uint32_t ip;
     uint32_t questions = 0; ///< To the DNS server.
     uint32_t packets = 0;   ///< Of the radio, that got here.
+    uint32_t dripMs = 0;    ///< Of web: between two pieces of 16 bytes.
     bool hangUp = false;    ///< Close PORT_LINES.
     bool silent = false;    ///< Nobody there.
 
@@ -354,9 +355,10 @@ private:
                 tcp_startSending(c);
             }
         }
-        if (tcp_canSend(c)) {
+        if (tcp_canSend(c) && ((AirChannel::now - dripped) >= dripMs)) {
             const size_t part = std::min<size_t>(answer[index].size(),
-                                                 TCP_BLOCK);
+                                                 dripMs ? 16 : TCP_BLOCK);
+            dripped = AirChannel::now;
             memcpy(c->buf, answer[index].data(), part);
             answer[index].erase(0, part);
             tcp_send(c, part, answer[index].empty());
@@ -387,6 +389,7 @@ private:
     }
 
     static FarStation *current;
+    uint32_t dripped = 0;
     const bool isAir;
     const uint32_t loss;
     uint32_t quietFor = 0;

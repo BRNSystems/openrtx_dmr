@@ -802,7 +802,7 @@ void OpMode_APRS::update(rtxStatus_t *const status, const bool newCfg)
                           state.settings.msgRepeat);
     }
 
-    const bool ptt = platform_getPttStatus();
+    const bool ptt = platform_getPttStatus() && !status->pttLocked;
     if (!ptt)
         waitPttRelease = true;
 

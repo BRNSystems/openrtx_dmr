@@ -7,6 +7,7 @@
 #include "hwconfig.h"
 #include "core/converter.h"
 #include "core/dmr_call.h"
+#include "core/gateway.h"
 #include "core/memory_profiling.h"
 #ifdef CONFIG_HOSTLINK
 #include "core/hostlink.h"
@@ -390,6 +391,10 @@ void *ui_threadFunc(void *arg)
         trace_step(TRACE_UI, UI_STEP_RTX);
         if(sync_rtx)
         {
+#ifdef CONFIG_PARROT
+            // The gateway may leave or return while the channel is read
+            const bool wasAway = gateway_isAway();
+#endif
             // The channel to receive: dual watch may look at the other side
             const channel_t *ch = &state.channel;
 #ifdef CONFIG_DUAL_WATCH
@@ -572,6 +577,10 @@ void *ui_threadFunc(void *arg)
                 rtx_cfg.txFrequency = ook.frequency;
             }
             #endif
+
+#ifdef CONFIG_PARROT
+            rtx_cfg.pttLocked = wasAway || gateway_isAway();
+#endif
 
             pthread_mutex_unlock(&rtx_mutex);
 
