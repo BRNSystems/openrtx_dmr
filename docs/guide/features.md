@@ -135,7 +135,9 @@ More in [Data modes](data-modes.md#aprs).
 | Messages | to a callsign | Messages > New Message, `rtxctl aprs` | **On the air**: SDR and pager, both ways |
 | Station list | distance and direction, Mic-E, telemetry | Menu > APRS | **Tests only** |
 | Error correction | FX.25 and IL2P | Settings > APRS > Error correction | **On the air**: read on a PC, one of each from the pager |
-| Beacons | by time and by distance | Settings > APRS > Beacon, Beacon after move | **Tests only** |
+| Beacons | by time, distance, speed and at turns, rarer standing still | Settings > APRS > Beacons | **Tests only** |
+| Beacons from other modes | on an APRS frequency of its own, for a moment | Settings > APRS > Beacons > Frequency | **Tests only** |
+| What a position holds | own symbol, comment, SSID, course, speed, altitude | Settings > APRS > Beacons, SSID | **Tests only** |
 | Acknowledge | answers messages | Settings > APRS > Acknowledge | **Tests only** |
 | Digipeater | relays others | Settings > APRS > Digipeater | **Tests only** |
 | KISS | a modem for APRS programs | Settings > APRS > KISS, `rtxctl kiss` | **Tests only** |
@@ -376,7 +378,6 @@ More in [GPS and tools](gps-and-tools.md), [More tools](more-tools.md) and
 | QR code, audio spectrum | planned for later | **Not built** |
 | Support for the program qdmr | planned for later | **Not built** |
 | Signal level of each over on a screen | the event log has it | **Not built** |
-| APRS beacon on its own frequency | | **Not built** |
 | Beacons that depend on the speed | | **Not built** |
 | Ships (AIS), packet radio with 9600 baud | the receiver may be too narrow | **Not built** |
 | Sensors with FSK, tyre sensors | the receiver is too narrow | **Not built** |
