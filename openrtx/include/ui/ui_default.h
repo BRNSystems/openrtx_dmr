@@ -1214,6 +1214,54 @@ void _ui_drawGames(void);
 #endif
 
 #ifdef CONFIG_TOOLS
+#ifdef CONFIG_SCRIPT
+/**
+ * Open the scripts of the Tools menu, ui_scripts.c.
+ *
+ * @return 0 or -ENOMEM.
+ */
+int _ui_scriptsEnter(void);
+
+/**
+ * Close them; nothing happens if they are not open.
+ */
+void _ui_scriptsExit(void);
+
+/**
+ * Handle a key.
+ *
+ * @param msg: the key.
+ * @return false when the screen is left.
+ */
+bool _ui_scriptsKey(const kbd_msg_t msg);
+
+/**
+ * Draw the screen.
+ */
+void _ui_drawScripts(void);
+
+/**
+ * Play the beeps scripts ask for and follow their state. Called at each
+ * pass of the UI thread, whatever the screen.
+ *
+ * @return true if the screen has to be drawn again.
+ */
+bool _ui_scriptsTick(void);
+
+/**
+ * Whether the text of a script over the screen came, changed or went.
+ *
+ * @param up: set to whether there is one.
+ * @return true since the last call.
+ */
+bool _ui_scriptsNoticeChanged(bool *up);
+
+/**
+ * Draw the text of a script over the screen, if there is one.
+ */
+void _ui_drawScriptsNotice(void);
+#endif
+
 /**
  * Open the Tools screen, ui_tools.c: calculator, ciphers, RF calculations
  * and unit conversions. Its state is on the heap, about 1.3 KB, until

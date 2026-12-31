@@ -58,6 +58,9 @@
 #include "interfaces/platform.h"
 #include "interfaces/display.h"
 #include "interfaces/cps_io.h"
+#ifdef CONFIG_SCRIPT
+#include "core/script_run.h"
+#endif
 #include "core/dmr_call.h"
 #include "core/cps_edit.h"
 #include "interfaces/nvmem.h"
@@ -3989,6 +3992,12 @@ static void _ui_hostSettings(const uint32_t payload, bool *sync_rtx)
             if (state.ui_screen == MAIN_MEM)
                 _ui_fsm_loadChannel(state.channel_index, sync_rtx);
             break;
+#ifdef CONFIG_HOSTLINK
+        case HOST_EVENT_CHANNEL:
+            if (state.ui_screen == MAIN_MEM)
+                _ui_fsm_loadChannel(HOST_EVENT_REQUEST(payload), sync_rtx);
+            break;
+#endif
         default:
             break;
     }
@@ -4427,6 +4436,16 @@ void ui_updateFSM(bool *sync_rtx)
     if (dmrNet_poll((uint32_t)getTick()) && !standby)
         redraw_needed = true;
 #endif
+#ifdef CONFIG_SCRIPT
+    bool notice;
+    if (_ui_scriptsNoticeChanged(&notice)) {
+        if (notice && (state.settings.blackout != BLACKOUT_SCREEN))
+            _ui_exitStandby(getTick());
+        redraw_needed = !standby;
+    }
+    if (_ui_scriptsTick() && !standby)
+        redraw_needed = true;
+#endif
     _ui_updateFSMStep(sync_rtx);
 
     if (state.ui_screen != screen)
@@ -4598,6 +4617,9 @@ static void _ui_updateFSMStep(bool *sync_rtx)
         kbd_msg_t msg;
         msg.value = event.payload;
         bool f1Handled = false;
+#ifdef CONFIG_SCRIPT
+        script_key(msg.keys, msg.long_press);
+#endif
         if(msg.keys != 0)
             trace_event("key %lx%s scr%u", (unsigned long) msg.keys,
                         msg.long_press ? " long" : "", state.ui_screen);
@@ -8309,6 +8331,12 @@ bool ui_updateGUI()
     {
         screenshotState = SHOT_DRAWN;
     }
+#endif
+#ifdef CONFIG_SCRIPT
+#ifdef CONFIG_PIN_LOCK
+    if (!ui_state.pin_locked)
+#endif
+        _ui_drawScriptsNotice();
 #endif
 
     redraw_needed = false;
