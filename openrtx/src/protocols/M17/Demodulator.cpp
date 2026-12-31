@@ -167,6 +167,7 @@ void Demodulator::init()
     readyFrame      = std::make_unique< frame_t >();
     demodSymbols    = std::make_unique< symbols_t >();
     readySymbols    = std::make_unique< symbols_t >();
+    rrcFilter       = std::make_unique< RrcFilter24k >(rrc_taps_24k);
 
     reset();
 
@@ -192,6 +193,7 @@ void Demodulator::terminate()
     readyFrame.reset();
     demodSymbols.reset();
     readySymbols.reset();
+    rrcFilter.reset();
 
     #ifdef ENABLE_DEMOD_LOG
     logRunning = false;
@@ -282,7 +284,7 @@ bool Demodulator::sample(int16_t rawSample, bool invertPhase)
     // Apply RRC on the baseband sample
     float           elem   = static_cast< float >(sample);
     if(invertPhase) elem   = 0.0f - elem;
-    sample = static_cast< int16_t >(rrc_24k(elem));
+    sample = static_cast< int16_t >(rrcFilter->operator()(elem));
 
     // Clock recovery reset MUST come before sampling
     if((sampleIndex == 0) && resetClockRec) {
@@ -439,7 +441,7 @@ void Demodulator::reset()
     initCount       = RX_SAMPLE_RATE / 50;  // 50ms of init time
 
     dsp_resetState(dcBlock);
-    rrc_24k.reset();
+    rrcFilter->reset();
     correlator.reset();
     lsfSync.reset();
     #ifdef CONFIG_M17_BERT

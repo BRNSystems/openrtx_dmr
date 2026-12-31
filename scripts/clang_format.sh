@@ -106,7 +106,6 @@ openrtx/src/core/threads.c
 openrtx/src/core/utils.c
 openrtx/src/core/xmodem.c
 openrtx/src/main.c
-openrtx/src/protocols/M17/DSP.cpp
 openrtx/src/protocols/M17/Demodulator.cpp
 openrtx/src/protocols/M17/FrameEncoder.cpp
 openrtx/src/protocols/M17/Golay.cpp
