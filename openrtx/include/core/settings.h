@@ -367,6 +367,14 @@ typedef struct
             mdcDelay       : 2,          // enum mdcDelay
             dmrTones       : 2,          // enum dmrTones, core/dmr_call.h
             fmAdmit        : 2;          // enum fmAdmit
+#ifdef CONFIG_SCRIPT
+    uint8_t scriptTx       : 1,          // Scripts may transmit
+            scriptBoot     : 1,          // Scripts start at power-on
+            scriptTxTime   : 3,          // Longest TX, enum scriptTxTime
+            scriptTxShare  : 3;          // Share of time, enum scriptTxShare
+    uint32_t scriptTxLow;                // Lowest TX frequency of scripts, Hz
+    uint32_t scriptTxHigh;               // Highest
+#endif
 }
 __attribute__((packed)) settings_t;
 
@@ -773,6 +781,35 @@ enum shareSpare {
     SHARE_SPARE_100,    ///< Twice as much, half of it may be lost.
     SHARE_SPARE_NUM,    ///< Number of choices, not a choice.
 };
+
+/**
+ * Longest transmission a script may make, settings_t.scriptTxTime.
+ */
+enum scriptTxTime {
+    SCRIPT_TX_5S = 0, ///< 5 seconds.
+    SCRIPT_TX_10S,    ///< 10 seconds.
+    SCRIPT_TX_30S,    ///< 30 seconds.
+    SCRIPT_TX_60S,    ///< A minute.
+    SCRIPT_TX_120S,   ///< 2 minutes.
+    SCRIPT_TX_180S,   ///< 3 minutes, an SSTV picture.
+    SCRIPT_TX_TIMES,  ///< Number of choices, not a choice.
+};
+
+/**
+ * Share of time scripts may be on the air, settings_t.scriptTxShare.
+ */
+enum scriptTxShare {
+    SCRIPT_TX_1_PERCENT = 0, ///< 1 %.
+    SCRIPT_TX_5_PERCENT,     ///< 5 %.
+    SCRIPT_TX_10_PERCENT,    ///< 10 %.
+    SCRIPT_TX_25_PERCENT,    ///< 25 %.
+    SCRIPT_TX_50_PERCENT,    ///< 50 %.
+    SCRIPT_TX_SHARES,        ///< Number of choices, not a choice.
+};
+
+/// Default range scripts may transmit in, Hz: the 433 MHz ISM band.
+#define SCRIPT_TX_LOW_DEFAULT 433050000
+#define SCRIPT_TX_HIGH_DEFAULT 434790000
 
 /// Default gain of the radio modem's 8 kHz receive baseband.
 #define CHIP_RX_GAIN_DEFAULT 3
