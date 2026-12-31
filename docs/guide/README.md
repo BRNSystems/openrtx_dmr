@@ -30,6 +30,7 @@ control from a PC.
 | [Networking](networking.md) | USB Network, web pages, terminal, IRC, IP over DMR and M17, KISS, what reaches what |
 | [rtxctl.py](rtxctl.md) | the PC tool, by task |
 | [Settings reference](settings.md) | every setting, key, choices, default |
+| [All features and their state](features.md) | what there is, where it is, and how far it was tested |
 | [Limits and what is untested](limits.md) | read this before you rely on something |
 | [For developers](developer.md) | where things are, how to add things |
 
