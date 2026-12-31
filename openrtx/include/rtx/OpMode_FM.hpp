@@ -119,6 +119,17 @@ private:
      */
     bool txKeyed();
 
+#if defined(CONFIG_FM_TX_MCU) && defined(CONFIG_HOSTLINK)
+    /**
+     * Send the PC's audio of the host link, or silence without any: the PC
+     * holds the PTT, nobody at the radio does.
+     *
+     * @param status: pointer to the RTX status.
+     * @return false if it could not start, never the microphone instead.
+     */
+    bool startHostTx(rtxStatus_t *const status);
+#endif
+
     /**
      * Close the TX audio opened by startTxAudio().
      */

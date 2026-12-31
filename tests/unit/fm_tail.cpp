@@ -7,6 +7,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <algorithm>
+#include <cerrno>
 #include <cstring>
 
 #include "core/audio_loop.h"
@@ -128,10 +130,26 @@ int audioLoop_start(enum audioLoopUser user, pathId, pathId, uint32_t,
     micUser = user;
     return 0;
 }
-int audioLoop_startSource(enum audioLoopUser, pathId, uint32_t, audioLoopSource)
+static audioLoopSource loopSource; // Source of the loop started last
+static bool sourceFails;           // The loop does not start
+
+int audioLoop_startSource(enum audioLoopUser, pathId, uint32_t,
+                          audioLoopSource source)
 {
+    if (sourceFails)
+        return -ENOMEM;
+
     loopRunning = true;
+    loopSource = source;
     return 0;
+}
+static bool hostAudio; // The PC has sent a frame
+
+bool hostlink_takeAudio(int16_t *pcm)
+{
+    if (hostAudio)
+        std::fill_n(pcm, HOSTLINK_AUDIO_SAMPLES, int16_t(1234));
+    return hostAudio;
 }
 void audioLoop_stop(enum audioLoopUser)
 {
@@ -357,7 +375,7 @@ TEST_CASE("FM tone tail handles TX inhibit and reconfiguration", "[fm]")
         fm.update(&status, true);
         REQUIRE(tail);
         REQUIRE(radioOffCalls == offBefore);
-        hostPtt = true;
+        ptt = true;
         fm.update(&status, false);
         REQUIRE_FALSE(tail);
         REQUIRE(micRequests == 2);
@@ -1044,6 +1062,57 @@ TEST_CASE("After the TX timer the VOX waits for quiet", "[fm][vox]")
     micFor(fm, status, 5, 1500);
     micFor(fm, status, 1000, 200);
     REQUIRE(status.opStatus == TX);
+}
+
+TEST_CASE("The PC's PTT sends the PC's audio in FM", "[fm][host]")
+{
+    OpMode_FM fm;
+    rtxStatus_t status = {};
+    startVox(fm, status, 0);
+    const int before = micRequests;
+    int16_t block[HOSTLINK_AUDIO_SAMPLES];
+
+    SECTION("Its frames, silence between them, no microphone")
+    {
+        hostPtt = true;
+        micFor(fm, status, 5, 100);
+        REQUIRE(status.opStatus == TX);
+        REQUIRE(status.fmTxMcu == 1);
+        REQUIRE(micRequests == before);
+
+        hostAudio = true;
+        REQUIRE(loopSource(block, HOSTLINK_AUDIO_SAMPLES));
+        REQUIRE(block[0] == 1234);
+        hostAudio = false;
+        REQUIRE(loopSource(block, HOSTLINK_AUDIO_SAMPLES));
+        REQUIRE(block[0] == 0);
+        REQUIRE(block[HOSTLINK_AUDIO_SAMPLES - 1] == 0);
+
+        hostPtt = false;
+        micFor(fm, status, 5, 500);
+        REQUIRE(status.opStatus == RX);
+        REQUIRE(status.fmTxMcu == 0);
+    }
+
+    SECTION("Nothing is sent when it cannot start")
+    {
+        sourceFails = true;
+        hostPtt = true;
+        micFor(fm, status, 5, 100);
+        REQUIRE(status.opStatus != TX);
+        REQUIRE(micRequests == before);
+        sourceFails = false;
+        hostPtt = false;
+    }
+
+    SECTION("The key at the radio sends the microphone")
+    {
+        ptt = true;
+        micFor(fm, status, 5, 100);
+        REQUIRE(status.opStatus == TX);
+        REQUIRE(micRequests == before + 1);
+        ptt = false;
+    }
 }
 
 TEST_CASE("PTT is refused on a busy FM channel", "[fm][admit]")
