@@ -26,6 +26,12 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
     The PC's PTT does not start SSTV, `sstv-send` does.
   - Pager at b3bd85d (OVER, 4 samples a symbol), flashed: web page by M17 still
     fails after the login question (401). Logs for its agent: `raw/`.
+  - Cause measured with the USRP: the radio's long packets are good (frames
+    192.0 symbols apart). The pager hears all 9 frames with 0 to 16 symbols
+    wrong, all to the same side: an offset, not clock slips. "45 of 184 wrong"
+    is what noise gives. Its agent works on that.
+  - Pager b3bd85d: RTTY text without an error. DMR texts: one header of three,
+    no block right.
 - **Before (evening of 2026-12-31): `mduv3x0p` at b077141f**, all checks OK,
   flashed. Nothing pushed.
   - `bug-hunt-6` merged: only the gateway sends on its channel (M17, DMR, APRS),
