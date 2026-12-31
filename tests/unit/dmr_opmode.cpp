@@ -368,9 +368,16 @@ void dmrNet_rx(const struct dmrDataPacket *, const uint32_t, const uint32_t)
     toolsReceived++;
 }
 static int servicesReceived;
-void netAir_rx(const struct dmrDataPacket *, const uint32_t)
+static bool forServices;  ///< The services take what comes.
+static uint32_t secondId; ///< Their own ID.
+bool netAir_rx(const struct dmrDataPacket *, const uint32_t)
 {
     servicesReceived++;
+    return forServices;
+}
+bool netAir_isSecond(const uint32_t id)
+{
+    return (secondId != 0) && (id == secondId);
 }
 bool dmrNet_takeTx(struct dmrDataPacket *pkt, const uint32_t ownId,
                    const uint32_t)
@@ -881,6 +888,23 @@ TEST_CASE("DMR mode answers confirmed packets to it", "[dmr][opmode]")
         REQUIRE(sent.empty());
     }
 
+    SECTION("to the second ID of the services, from that ID")
+    {
+        radio.status.dmrDataAck = 1;
+        pkt.dst = 2308099;
+        blocks = dmrData_encode(&pkt, bursts);
+        secondId = pkt.dst;
+        radio.hear(bursts, blocks, pkt.rate);
+        radio.run(1000);
+        secondId = 0;
+        REQUIRE(sent.size() == 1);
+        peerReceives(sent.back(), &rx, &spare);
+        REQUIRE(dmrData_takeResponse(&rx, &rsp));
+        REQUIRE(rsp.kind == DMR_RESPONSE_ACK);
+        REQUIRE(rsp.src == pkt.dst);
+        REQUIRE(rsp.dst == PEER_ID);
+    }
+
     SECTION("also in standby, where nothing else may be sent")
     {
         radio.status.dmrDataAck = 1;
@@ -1083,6 +1107,16 @@ TEST_CASE("DMR mode carries the pings of the tools", "[dmr][opmode][net]")
     radio.hear(bursts, blocks, got.rate);
     REQUIRE(toolsReceived == 1);
     REQUIRE(servicesReceived == 1);
+
+    // What the services take, the PC does not see
+    netReceived = 0;
+    radio.hear(bursts, blocks, got.rate);
+    REQUIRE(netReceived == 1);
+    forServices = true;
+    radio.hear(bursts, blocks, got.rate);
+    REQUIRE(servicesReceived == 3);
+    REQUIRE(netReceived == 1);
+    forServices = false;
 }
 
 /// A voice call heard for a second, then silence.

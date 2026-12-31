@@ -15,6 +15,7 @@
 #include "core/dmr_net.h"
 #include "core/net_air.h"
 #include "core/net_services.h"
+#include "core/netbridge.h"
 #include "core/state.h"
 #include "rtx/rtx.h"
 
@@ -67,15 +68,27 @@ public:
         stop = false;
         if (transmitting && ((int32_t)(now - txUntil) >= 0)) {
             transmitting = false;
+            if (fromPc)
+                netbridge_txDone(0);
+            fromPc = false;
             if (!isLost())
                 heard(out);
         }
         if ((otherUntil != 0) && ((int32_t)(now - otherUntil) >= 0)) {
             otherUntil = 0;
             if (!isLost()) {
-                netAir_rx(&onAir, state.settings.dmr_id);
+                if (!netAir_rx(&onAir, state.settings.dmr_id))
+                    netbridge_rx(&onAir, state.settings.dmr_id);
                 dmrNet_rx(&onAir, state.settings.dmr_id, now);
             }
+        }
+        if (!busy() && netbridge_takeTx(&out)) {
+            out.src = state.settings.dmr_id;
+            out.reply = false;
+            fromPc = true;
+            transmitting = true;
+            sentByPc++;
+            txUntil = now + airtime(out.len);
         }
         if (!busy() && dmrNet_takeTx(&out, state.settings.dmr_id, now)) {
             // As the operating modes do, in one place
@@ -102,6 +115,7 @@ public:
     uint32_t extra = 0; ///< Longer transmissions than they should be.
     uint32_t sent = 0; ///< Transmissions of the radio.
     uint32_t sentMs = 0;
+    uint32_t sentByPc = 0; ///< Transmissions for the PC on USB Network.
     uint32_t cut = 0; ///< Ended by the radio before their time.
     bool hasThread = false; ///< The host link thread runs by itself.
     bool txDisable = false;
@@ -123,6 +137,7 @@ private:
 
     struct dmrDataPacket out = {};
     struct dmrDataPacket onAir = {};
+    bool fromPc = false;
     uint32_t txUntil = 0;
     uint32_t otherUntil = 0;
     uint32_t dice = 42;

@@ -1159,12 +1159,13 @@ void OpMode_M17::netReceived(const PacketProtocol protocol, const uint8_t *data,
     const uint32_t ownId = netOwnId();
     // The PC gets every packet of the channel, and filters them itself
     hostlink_dmrRx(net.get());
-    netbridge_rx(net.get(), ownId);
+    #ifdef CONFIG_NET_SERVICES
+    // One of the two: never two answers
+    if(netAir_rx(net.get(), ownId) == false)
+    #endif
+        netbridge_rx(net.get(), ownId);
     xfer_rxPacket(net.get(), ownId);
     dmrNet_rx(net.get(), ownId, getTick());
-    #ifdef CONFIG_NET_SERVICES
-    netAir_rx(net.get(), ownId);
-    #endif
 }
 
 bool OpMode_M17::takeNet(const rtxStatus_t *const status)
@@ -1222,7 +1223,9 @@ bool OpMode_M17::buildNet()
 {
     size_t len = 0;
 
-    net->src = netOwnId();
+    // The tools and services say themselves which of the two IDs it is
+    if(netSource != NetSource::TOOLS)
+        net->src = netOwnId();
     if(arq)
         len = netPack_make(net.get(), state.settings.dmrUdpCompress,
                            arq->packed.data());
@@ -1409,6 +1412,19 @@ bool OpMode_M17::arqFrame(const streamType_t type)
                          arq->received.size());
 }
 
+bool OpMode_M17::takeAnswer()
+{
+    if(arq->receiver.takeAnswer(netOwnId(), arq->answer))
+        return true;
+
+    #ifdef CONFIG_NET_SERVICES
+    // The services may have an ID of their own
+    return arq->receiver.takeAnswer(netAir_id(), arq->answer);
+    #else
+    return false;
+    #endif
+}
+
 bool OpMode_M17::arqPoll(const rtxStatus_t *const status, const bool lock)
 {
     // The sender needs a moment to listen again
@@ -1429,7 +1445,7 @@ bool OpMode_M17::arqPoll(const rtxStatus_t *const status, const bool lock)
     }
 
     if((now >= arq->answerAt)
-       && arq->receiver.takeAnswer(netOwnId(), arq->answer)
+       && takeAnswer()
        && state.settings.dmrDataAck && !rtx_replyDisabled(status, false))
     {
         arqTx = ArqTx::ANSWER;

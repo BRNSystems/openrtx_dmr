@@ -37,6 +37,7 @@ struct netTalk;
  */
 struct netTalks {
     struct netTalk *talk[TCP_CONNS];
+    struct netTalks *other;    ///< Of the other network, or NULL: one room.
     struct netAuthLimit limit; ///< Wrong passwords.
     bool air;                  ///< By radio.
 };

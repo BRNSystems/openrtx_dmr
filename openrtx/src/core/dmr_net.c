@@ -66,11 +66,13 @@ static uint8_t quiet;       ///< Quiet looks in a row, under the mutex.
 #define REPLY_ALLOWED(now) netAir_claim(now)
 #define REMOTE_TAKE(pkt, id, now) remoteStatus_takeTx(pkt, id, now)
 #define REMOTE_RX(pkt, id) remoteStatus_rx(pkt, id)
+#define IS_SECOND(id) netAir_isSecond(id)
 #else
 #define SERVICES_WAIT() false
 #define SERVICES_TAKE(pkt, now) false
 #define REPLY_ALLOWED(now) true
 #define REMOTE_TAKE(pkt, id, now) false
+#define IS_SECOND(id) false
 #define REMOTE_RX(pkt, id) \
     do {                   \
     } while (0)
@@ -156,7 +158,8 @@ int dmrNet_ping(const uint32_t station, const uint16_t count, const size_t size,
     if (ret != 0)
         return ret;
     if ((station == 0) || (station > STATION_MAX) || (count == 0)
-        || (station == state.settings.dmr_id) || (size > DMR_ICMP_DATA_MAX))
+        || (station == state.settings.dmr_id) || IS_SECOND(station)
+        || (size > DMR_ICMP_DATA_MAX))
         return -EINVAL;
 
     pthread_mutex_lock(&mutex);
@@ -387,12 +390,13 @@ static void refused(const struct dmrDataPacket *pkt, const uint32_t now)
 }
 
 /*
- * Another radio pings this one. With USB Network on, the PC answers.
+ * Another radio pings this one. With USB Network on, the PC answers for the
+ * own ID.
  */
 static void asked(const struct dmrDataPacket *pkt, const uint32_t now)
 {
-    if ((state.settings.dmrPingReply == 0) || netbridge_active()
-        || (reply != NULL))
+    if ((state.settings.dmrPingReply == 0) || (reply != NULL)
+        || (netbridge_active() && !IS_SECOND(pkt->dst)))
         return;
 
     reply = malloc(sizeof(*reply));
@@ -407,15 +411,16 @@ void dmrNet_rx(const struct dmrDataPacket *pkt, const uint32_t ownId,
                const uint32_t now)
 {
     struct dmrEcho echo;
+    const bool toSecond = IS_SECOND(pkt->dst) && !pkt->group;
     const bool toUs = (pkt->dst == ownId) && (pkt->src != ownId);
-    const bool isEcho = toUs && dmrIcmp_parse(pkt, &echo);
+    const bool isEcho = (toUs || toSecond) && dmrIcmp_parse(pkt, &echo);
 
     pthread_mutex_lock(&mutex);
     if (net != NULL)
         remember(pkt);
     if (isEcho && (echo.type == DMR_ICMP_ECHO))
         asked(pkt, now);
-    else if (isEcho && (net != NULL))
+    else if (isEcho && toUs && (net != NULL))
         answered(pkt, &echo, now);
     else if (toUs && (net != NULL))
         refused(pkt, now);

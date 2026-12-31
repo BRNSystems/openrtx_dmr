@@ -8,6 +8,7 @@
 #include "core/net_address.h"
 #include "core/fs.h"
 #include "core/net_guard.h"
+#include "core/netcard.h"
 #include "core/sha256.h"
 #include "core/state.h"
 #include "core/utils.h"
@@ -145,8 +146,7 @@ static bool isOwnHost(const struct httpServer *h, const char *text,
         return false;
     if ((ip != h->ip)
         && ((h->air == false)
-            || (netAddress_isOwn(ip, state.settings.dmr_id,
-                                 state.settings.netIp)
+            || (netAddress_isOwn(ip, h->ip - NETCARD_IP(0), state.settings.netIp)
                 == false)))
         return false;
     if (strncmp(text, port, sizeof(port) - 1) == 0)

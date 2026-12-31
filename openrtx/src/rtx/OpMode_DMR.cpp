@@ -304,6 +304,18 @@ static void pcTxDone(const struct dmrDataBuffers *data, const int result)
         hostlink_dmrTxDone(result);
 }
 
+/*
+ * Whether an ID is ours for data: also the second one of the services.
+ */
+static bool isOwnDataId(const uint32_t id, const rtxStatus_t *const status)
+{
+#ifdef CONFIG_NET_SERVICES
+    if (netAir_isSecond(id))
+        return true;
+#endif
+    return id == status->dmrOwnId;
+}
+
 OpMode_DMR::OpMode_DMR() : OpMode_DMR(&ambe_ops, DMR_FID_ETSI)
 {
 }
@@ -847,8 +859,7 @@ void OpMode_DMR::confirmedState(rtxStatus_t *const status)
     if (dmrArq_poll(&data->arq, now, &result))
         pcTxDone(data, result);
 
-    if (dmrData_takeAnswer(&data->rx, &rsp)
-        && (rsp.src == status->dmrOwnId)) {
+    if (dmrData_takeAnswer(&data->rx, &rsp) && isOwnDataId(rsp.src, status)) {
         trace_event("dmr ack %x on%u off%u%u%u", rsp.kind,
                     status->dmrDataAck, status->txDisable,
                     status->uiTxDisable, status->txRepliesOnly);
@@ -1119,13 +1130,14 @@ void OpMode_DMR::packetReceived(rtxStatus_t *const status)
 
     // The PC gets every packet of the channel, and filters them itself
     hostlink_dmrRx(&data->pkt);
-    netbridge_rx(&data->pkt, status->dmrOwnId);
+#ifdef CONFIG_NET_SERVICES
+    // One of the two: never two answers
+    if (netAir_rx(&data->pkt, status->dmrOwnId) == false)
+#endif
+        netbridge_rx(&data->pkt, status->dmrOwnId);
     xfer_rxPacket(&data->pkt, status->dmrOwnId);
     gameLink_rxDmr(&data->pkt, status->dmrOwnId);
     dmrNet_rx(&data->pkt, status->dmrOwnId, getTick());
-#ifdef CONFIG_NET_SERVICES
-    netAir_rx(&data->pkt, status->dmrOwnId);
-#endif
 
     if (dmrSms_decode(&data->pkt, &data->msg))
         smsReceived(status);

@@ -144,5 +144,5 @@ TEST_CASE("Services end with the network", "[net_services]")
     netServices_run(false, NetClient::clock());
     uint8_t out[TCP_SEGMENT_MAX];
     uint32_t dst;
-    REQUIRE(netServices_poll(NetClient::clock(), out, &dst) == 0);
+    REQUIRE(netServices_poll(NET_LINK_USB, NetClient::clock(), out, &dst) == 0);
 }

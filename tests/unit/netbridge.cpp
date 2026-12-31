@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "core/hostlink.h"
+#include "core/net_air.h"
 #include "core/net_auth.h"
 #include "core/net_services.h"
 #include "core/net_socket.h"
@@ -68,18 +69,24 @@ int netServices_udp(const uint8_t, const uint16_t, const uint16_t port, const ui
     memcpy(out, data, len);
     return (port == 7) ? (int)len : -ECONNREFUSED;
 }
-size_t netServices_tcp(const uint32_t, const uint8_t *, const size_t,
-                       const uint32_t, uint8_t *)
+size_t netServices_tcp(const uint8_t, const uint32_t, const uint8_t *,
+                       const size_t, const uint32_t, uint8_t *)
 {
     return 0;
 }
-size_t netServices_poll(const uint32_t, uint8_t *out, uint32_t *dstIp)
+size_t netServices_poll(const uint8_t, const uint32_t, uint8_t *out,
+                        uint32_t *dstIp)
 {
     const size_t len = segment.size();
     memcpy(out, segment.data(), len);
     *dstIp = 0x0C000000 | OWN_ID;
     segment.clear();
     return len;
+}
+static uint32_t secondId; ///< Of the radio, core/net_air.h.
+bool netAir_isSecond(const uint32_t id)
+{
+    return (secondId != 0) && (id == secondId);
 }
 // No connection of the radio's own
 bool netSocket_udp(const uint32_t, const uint16_t, const uint16_t,
@@ -399,6 +406,19 @@ TEST_CASE("Network bridge tells the PC of failures", "[netbridge]")
     b.send(PEER_ID, 7, 10);
     b.poll(1000);
     REQUIRE(netbridge_takeTx(&b.pkt));
+}
+
+TEST_CASE("Network bridge never sends to the radio's own second ID",
+          "[netbridge]")
+{
+    Bridge b;
+
+    secondId = PEER_ID;
+    b.send(PEER_ID, 7, 10);
+    REQUIRE(b.refused(NETCARD_HOST_UNREACHABLE));
+    b.poll(1000);
+    REQUIRE_FALSE(netbridge_takeTx(&b.pkt));
+    secondId = 0;
 }
 
 TEST_CASE("Network bridge hands received packets to the PC", "[netbridge]")

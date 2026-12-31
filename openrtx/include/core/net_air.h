@@ -19,19 +19,41 @@ extern "C" {
 /**
  * The services of the radio (core/net_services.h) over DMR data and M17
  * packets, docs/specs/net-services.md, By radio. It answers single packets
- * to the own DMR ID and starts nothing by itself. What it sends goes out
+ * to the own DMR ID, or to a second one, and starts nothing by itself. Who
+ * answers while USB Network is open is the setting net_air_usb,
+ * docs/specs/net-addresses.md. What it sends goes out
  * through core/dmr_net.h, as the answers to pings do: on a quiet channel,
  * past every TX inhibit. The memory is on the heap while the setting net_air
  * is on, in a mode that carries IP.
  */
 
 /**
- * rtx thread: a received packet, with full headers.
+ * @return the DMR ID at which the services answer: the own one, or with
+ * NET_AIR_USB_SECOND the second one, if it is valid.
+ */
+uint32_t netAir_id(void);
+
+/**
+ * @param id: a DMR ID.
+ * @return true if it is the second one of this radio, and in use.
+ */
+bool netAir_isSecond(const uint32_t id);
+
+/**
+ * rtx thread: a received packet, with full headers. To be asked before
+ * netbridge_rx(), which must not get what is the radio's: so nothing is
+ * answered twice.
  *
  * @param pkt: the packet.
  * @param ownId: own DMR ID.
+ * @return true if it is the radio's alone, also if it was dropped.
  */
-void netAir_rx(const struct dmrDataPacket *pkt, const uint32_t ownId);
+bool netAir_rx(const struct dmrDataPacket *pkt, const uint32_t ownId);
+
+/**
+ * @return true if other stations get answers of the services now.
+ */
+bool netAir_isUp(void);
 
 /**
  * @return true while a packet waits for a quiet channel.
@@ -62,7 +84,7 @@ bool netAir_claim(const uint32_t now);
  * whatever the settings.
  *
  * @param now: tick, ms.
- * @return enum netLink for netServices_run(): also USB Network, if it is on.
+ * @return bits of enum netLink for netServices_run(), USB Network included.
  */
 uint8_t netAir_run(const uint32_t now);
 

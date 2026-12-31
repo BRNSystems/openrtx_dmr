@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "core/inet.h"
+#include "core/net_air.h"
 #include "core/net_services.h"
 #include "core/netcard.h"
 #include "core/tcp.h"
@@ -30,7 +31,8 @@ class NetClient
 public:
     static constexpr uint32_t PC = 0x0C23373C;
 
-    explicit NetClient(const uint16_t port) : port(port), srcPort(nextPort++)
+    explicit NetClient(const uint16_t port, const uint8_t link = NET_LINK_USB)
+        : link(link), port(port), srcPort(nextPort++)
     {
         clients.push_back(this);
         send(SYN, "");
@@ -83,6 +85,7 @@ public:
         return now;
     }
 
+    static uint8_t links; ///< Networks that are there, enum netLink.
     std::string received;
     bool connected = false;
     bool closed = false; ///< By the radio.
@@ -116,7 +119,9 @@ private:
 
         std::vector<uint8_t> pseudo;
         put(pseudo, PC, 4);
-        put(pseudo, NETCARD_RADIO_IP, 4);
+        put(pseudo,
+            (link == NET_LINK_AIR) ? NETCARD_IP(netAir_id()) : NETCARD_RADIO_IP,
+            4);
         put(pseudo, 6, 2);
         put(pseudo, s.size(), 2);
         const uint16_t sum = inet_fold(
@@ -126,7 +131,8 @@ private:
         seq += data.size() + ((flags & (SYN | FIN)) ? 1 : 0);
 
         uint8_t out[TCP_SEGMENT_MAX];
-        const size_t len = netServices_tcp(PC, s.data(), s.size(), now, out);
+        const size_t len = netServices_tcp(link, PC, s.data(), s.size(), now,
+                                           out);
         if (len > 0)
             take(out, len);
     }
@@ -170,9 +176,11 @@ private:
         uint32_t dst;
         size_t len;
 
-        netServices_run(true, now);
-        while ((len = netServices_poll(now, out, &dst)) != 0)
-            deliver(out, len);
+        netServices_run(links, now);
+        for (const uint8_t from : { NET_LINK_USB, NET_LINK_AIR }) {
+            while ((len = netServices_poll(from, now, out, &dst)) != 0)
+                deliver(out, len);
+        }
     }
 
     /// To the client it is for: there may be several at a time.
@@ -189,6 +197,7 @@ private:
     static std::vector<NetClient *> clients;
     static uint16_t nextPort;
     static uint32_t now;
+    const uint8_t link;
     uint16_t port;
     uint16_t srcPort;
     uint32_t seq = 1000;
@@ -199,5 +208,6 @@ private:
 std::vector<NetClient *> NetClient::clients;
 uint16_t NetClient::nextPort = 40000;
 uint32_t NetClient::now = 1;
+uint8_t NetClient::links = NET_LINK_USB;
 
 #endif // NET_CLIENT_H
