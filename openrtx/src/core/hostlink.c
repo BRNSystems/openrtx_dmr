@@ -64,6 +64,7 @@
 #include "interfaces/platform.h"
 #include "core/net_guard.h"
 #include "core/net_air.h"
+#include "core/net_hostlink.h"
 #include "core/net_services.h"
 #include "core/netbridge.h"
 #include "drivers/usb_vcom.h"
@@ -178,13 +179,40 @@ static long long lastC6000Poll;
 #endif
 
 /*
- * The port of the PC: serial, or UDP while the radio is a network card.
+ * The port of the PC: serial, or UDP while the radio is a network card. By
+ * radio a program is served next to the serial port, which goes first: its
+ * bytes are taken only while no frame is coming in there.
  */
+#ifdef CONFIG_NET_SERVICES
+static bool answersAir; ///< The bytes handled now came by radio.
+static bool airInFrame; ///< A frame that came by radio is not complete.
+
+static ssize_t airRead(void *buf, const size_t len)
+{
+    if (hl->slip.len == 0)
+        airInFrame = false;
+    else if (airInFrame == false)
+        return 0;
+
+    const ssize_t n = netHostlink_read(buf, len);
+    answersAir = (n > 0);
+    airInFrame = airInFrame || (n > 0);
+    return n;
+}
+#endif
+
 static ssize_t portWrite(const void *buf, const size_t len)
 {
+#ifdef CONFIG_NET_SERVICES
+    if (answersAir) {
+        // Lost is lost: the events of the serial port go on
+        netHostlink_write(buf, len);
+        return len;
+    }
+#endif
 #if defined(CONFIG_USB_NET) || defined(CONFIG_NET_SERVICES)
     if (netbridge_active())
-        return netbridge_write(buf, len);
+        return netHostlink_write(buf, len);
 #endif
     return vcom_writeBlock(buf, len);
 }
@@ -193,9 +221,18 @@ static ssize_t portRead(void *buf, const size_t len)
 {
 #if defined(CONFIG_USB_NET) || defined(CONFIG_NET_SERVICES)
     if (netbridge_active())
-        return netbridge_read(buf, len);
+        return netHostlink_read(buf, len);
 #endif
-    return vcom_readBlock(buf, len);
+    const ssize_t n = vcom_readBlock(buf, len);
+#ifdef CONFIG_NET_SERVICES
+    if ((n <= 0) && netHostlink_active(true))
+        return airRead(buf, len);
+    if ((n > 0) && airInFrame) {
+        slip_initDecoder(&hl->slip, hl->rxFrame, sizeof(hl->rxFrame));
+        airInFrame = false;
+    }
+#endif
+    return n;
 }
 
 /*
@@ -1841,6 +1878,14 @@ static int refusedOnNetwork(const uint8_t cmd, const uint8_t *arg,
                             const size_t len)
 {
 #if defined(CONFIG_USB_NET) || defined(CONFIG_NET_SERVICES)
+#ifdef CONFIG_NET_SERVICES
+    if (answersAir)
+        return netGuard_air(cmd, arg, len,
+                            (state.settings.netChange != 0)
+                                && (state.settings.netAirChange != 0)) ?
+                   0 :
+                   -EACCES;
+#endif
     if (netbridge_active() && (netGuard_hostlink(cmd, arg, len) == false))
         return -EACCES;
 #else
@@ -1894,6 +1939,11 @@ static void handleFrame(const size_t len)
     const uint8_t *f = hl->rxFrame;
 
     if (f[0] == HOSTLINK_KISS_DATA) {
+#ifdef CONFIG_NET_SERVICES
+        // It would be transmitted
+        if (answersAir)
+            return;
+#endif
         handleKissFrame(len);
         return;
     }
@@ -2314,6 +2364,9 @@ static void *hostlinkThread(void *arg)
             if (len > 0)
                 handleFrame(len);
         }
+#ifdef CONFIG_NET_SERVICES
+        answersAir = false;
+#endif
 
         if (bootloaderRequested)
             enterBootloader();

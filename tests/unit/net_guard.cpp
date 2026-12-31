@@ -9,6 +9,7 @@
 #include <string>
 
 #include "core/hostlink.h"
+#include "core/hostlink_log.h"
 #include "core/hostlink_recorder.h"
 #include "core/hostlink_scan.h"
 #include "core/hostlink_xfer.h"
@@ -121,4 +122,34 @@ TEST_CASE("Settings of the web page", "[net_guard]")
     }
     REQUIRE(writable > 20);
     REQUIRE_FALSE(netGuard_settingWritable(SETTING_COUNT));
+}
+
+TEST_CASE("Host link by radio reads, and changes with the setting",
+          "[net_guard]")
+{
+    const uint8_t logRead[] = { HOSTLINK_LOG_READ };
+    const uint8_t on[] = { 1 };
+
+    for (const bool changes : { false, true }) {
+        REQUIRE(netGuard_air(HOSTLINK_CMD_STATUS, nullptr, 0, changes));
+        REQUIRE(netGuard_air(HOSTLINK_CMD_LOG, logRead, 1, changes));
+        REQUIRE(netGuard_air(HOSTLINK_CMD_SET_FREQ, on, 1, changes)
+                == changes);
+        for (const uint8_t cmd :
+             { HOSTLINK_CMD_PTT, HOSTLINK_CMD_AUDIO, HOSTLINK_CMD_SEND_SMS,
+               HOSTLINK_CMD_SEND_DMR_DATA, HOSTLINK_CMD_SEND_DMR_BURSTS,
+               HOSTLINK_CMD_BOOTLOADER, HOSTLINK_CMD_NVM_READ,
+               HOSTLINK_CMD_NVM_ERASE, HOSTLINK_CMD_NVM_WRITE,
+               HOSTLINK_CMD_KEY, HOSTLINK_CMD_XFER, HOSTLINK_CMD_SCRIPT,
+               HOSTLINK_CMD_KISS, HOSTLINK_CMD_SSTV, HOSTLINK_CMD_RECORDER,
+               HOSTLINK_CMD_SET_EVENTS, HOSTLINK_CMD_SET_POWER,
+               HOSTLINK_CMD_FS_WRITE, HOSTLINK_CMD_FS_REMOVE,
+               HOSTLINK_CMD_FS_RENAME, HOSTLINK_CMD_FS_FORMAT,
+               HOSTLINK_CMD_CONFIG })
+            REQUIRE_FALSE(netGuard_air(cmd, on, 1, changes));
+    }
+
+    uint8_t secret[] = "\0\0\0\0\0\0/config/settings.ini";
+    REQUIRE_FALSE(netGuard_air(HOSTLINK_CMD_FS_READ, secret, sizeof(secret) - 1,
+                               true));
 }

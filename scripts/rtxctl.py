@@ -603,12 +603,18 @@ class UdpPort:
     CHUNK = 400
     LOGIN_TIMEOUT_S = 1.0
     KEEPALIVE_S = 60
+    # Another radio, through that of this PC: some 200 bytes a second. The
+    # session is not kept: that would transmit
+    AIR_TIMEOUT_S = 25.0
     HELLO, CHALLENGE, LOGIN, WELCOME, DATA, NO_SESSION = (
         b"RL" + bytes([n]) for n in range(1, 7))
 
     def __init__(self, host: str) -> None:
         self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.socket.connect((host or RADIO_ADDRESS, HOSTLINK_UDP_PORT))
+        self.by_radio = host.startswith("12.") and host != RADIO_ADDRESS
+        if self.by_radio:
+            self.LOGIN_TIMEOUT_S = self.AIR_TIMEOUT_S
         self.key: Optional[bytes] = None  # None: no session
         self.refusal: Optional[str] = None  # Why commands are refused
         self.sent = self.received = 0
@@ -694,7 +700,7 @@ class UdpPort:
             self.socket.send(data)
 
     def read(self) -> bytes:
-        if self.key is not None and \
+        if self.key is not None and not self.by_radio and \
                 time.monotonic() - self.last_sent > self.KEEPALIVE_S:
             self.send(b"")
         try:
@@ -758,6 +764,9 @@ class Link:
     def __init__(self, path: str,
                  log: Optional[Callable[[bytes], None]] = None) -> None:
         self.port = open_port(path)
+        self.by_radio = getattr(self.port, "by_radio", False)
+        if self.by_radio:
+            self.PIPELINE_MAX = 1
         self.log = log
         self.events: queue.Queue[Event] = queue.Queue()
         self.responses: queue.Queue[tuple[int, int, bytes]] = queue.Queue()
@@ -773,7 +782,7 @@ class Link:
     def reason(self, status: int) -> str:
         """Text of a status, or why the network gets no more than that."""
         if (status == -EACCES) and isinstance(self.port, UdpPort):
-            return self.port.refusal or ("not over the network: use the "
+            return self.port.refusal or ("not over this network: use the "
                                          "serial port (EACCES)")
         return status_text(status)
 
@@ -802,6 +811,8 @@ class Link:
                 timeout: float = TIMEOUT_S, once: bool = False) -> bytes:
         """Send a command; return the response payload after the status.
         One that must not run twice is sent once only."""
+        if self.by_radio:
+            timeout = max(timeout, UdpPort.AIR_TIMEOUT_S)
         with self.lock:
             for _ in range(1 if once else self.RETRIES):
                 self.seq = (self.seq % 255) + 1
@@ -835,6 +846,8 @@ class Link:
         Only for commands that may run twice: when a response is missing for
         timeout, the commands still unanswered are sent again.
         """
+        if self.by_radio:
+            timeout = max(timeout, UdpPort.AIR_TIMEOUT_S)
         results: list[Optional[bytes]] = [None] * len(payloads)
         pending: dict[int, tuple[int, int]] = {}  # seq: index, bytes
         todo = list(reversed(range(len(payloads))))  # The next one last
@@ -879,7 +892,8 @@ class Link:
 
     def close(self) -> None:
         try:
-            self.set_events(0)
+            if not self.by_radio:  # It has no events there
+                self.set_events(0)
         except (LinkError, OSError):  # Also a port gone with the radio
             pass
         self.running = False

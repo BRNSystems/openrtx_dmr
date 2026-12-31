@@ -11,23 +11,17 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "core/hostlink.h"
-#include "core/net_auth.h"
+#include "core/net_hostlink.h"
 #include "core/net_services.h"
 #include "core/netcard.h"
-#include "core/slip.h"
 #include "core/state.h"
-#include "interfaces/delays.h"
 #include "rtx/rtx.h"
 
 #define TX_PACKETS 6      ///< Packets of the PC waiting for the air.
 #define RX_PACKETS 2      ///< Received packets waiting for the PC.
-#define HOSTLINK_IN 2048  ///< Host link bytes from the PC.
-#define HOSTLINK_OUT 1200 ///< Longest host link frame, encoded.
 #define QUIET_LOOKS 2     ///< Looks in a row that find a quiet channel.
 #define QUIET_LOOK_MS 200 ///< Between them.
 #define TX_WAIT_MS 10000  ///< A packet older than this is dropped.
-#define WRITE_TIMEOUT_MS 500
 
 /*
  * Stage of the packet at the head of the TX queue.
@@ -47,17 +41,11 @@ struct packet {
 
 struct bridge {
     struct netcard net;  ///< USB thread only.
-    struct netAuthSession session; ///< Host link, under the mutex.
     long long waitSince; ///< The head came to the head.
     long long lookAt;    ///< Next look at the channel.
     struct packet tx[TX_PACKETS];
     struct packet rx[RX_PACKETS];
-    uint32_t hostIp;   ///< PC program on the host link.
     uint32_t now;      ///< Tick of the last poll.
-    uint16_t hostPort;
-    uint16_t inRd;
-    uint16_t inCount;
-    uint16_t outLen; ///< Bytes in out, 0 when it is free.
     uint8_t txRd;
     uint8_t txCount;
     uint8_t rxRd;
@@ -66,20 +54,10 @@ struct bridge {
     uint8_t taken; ///< Packets on air together, from the head.
     enum txStage stage;
     int txResult;
-    uint8_t in[HOSTLINK_IN];
-    uint8_t out[HOSTLINK_OUT];
 };
 
 static struct bridge *br;
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
-
-/*
- * Whether a program is logged in to the host link, under the mutex.
- */
-static bool sessionOpen(void)
-{
-    return netAuth_open(&br->session, state.settings.netPassword, br->now);
-}
 
 /*
  * True if a packet may be sent now: the user allows it, in a mode
@@ -106,8 +84,12 @@ int netbridge_start(const uint32_t ownId, const uint8_t *mac)
     if (b == NULL)
         return -ENOMEM;
 
+    const int ret = netHostlink_start(false);
+    if (ret != 0) {
+        free(b);
+        return ret;
+    }
     netcard_init(&b->net, ownId, mac);
-    netAuth_init(&b->session, netServices_random);
 
     pthread_mutex_lock(&mutex);
     br = b;
@@ -121,6 +103,7 @@ void netbridge_stop(void)
     free(br);
     br = NULL;
     pthread_mutex_unlock(&mutex);
+    netHostlink_stop();
 }
 
 bool netbridge_active(void)
@@ -150,55 +133,15 @@ static void queueTx(const struct netcardResult *result)
     pthread_mutex_unlock(&mutex);
 }
 
-/*
- * Queue host link bytes, under the mutex. Whole datagrams only: half a frame
- * is of no use.
- */
-static void queueHostlink(const uint8_t *data, const size_t len)
-{
-    if ((br->inCount + len) > HOSTLINK_IN)
-        return;
-
-    for (size_t i = 0; i < len; i++)
-        br->in[(br->inRd + br->inCount + i) % HOSTLINK_IN] = data[i];
-    br->inCount += len;
-}
-
-/*
- * A datagram for the host link. Only those of the session get to it; a bare
- * frame, as from a program that knows of no password, is refused here.
- *
- * @return bytes of the answer.
- */
-static size_t hostlinkInput(const struct netcardResult *in, uint8_t *out)
-{
-    const uint8_t *frames;
-    size_t framesLen;
-
-    if ((in->len > 0) && (in->data[0] == SLIP_END))
-        return hostlink_refuse(in->data, in->len, out);
-
-    pthread_mutex_lock(&mutex);
-    const size_t len = netAuth_input(&br->session, state.settings.netPassword,
-                                     in->data, in->len, br->now, out, &frames,
-                                     &framesLen);
-    if (frames != NULL) {
-        br->hostIp = in->srcIp;
-        br->hostPort = in->srcPort;
-        queueHostlink(frames, framesLen);
-    }
-    pthread_mutex_unlock(&mutex);
-
-    return len;
-}
-
 static size_t udpInput(const struct netcardResult *in, uint8_t *out)
 {
+    const struct netHostlinkPeer from = { .ip = in->srcIp,
+                                          .port = in->srcPort };
     uint8_t *payload = out + NETCARD_UDP_OFFSET;
     int len;
 
     if (in->dstPort == NETCARD_HOSTLINK_PORT)
-        len = hostlinkInput(in, payload);
+        len = netHostlink_input(&from, in->data, in->len, br->now, payload);
     else
         len = netServices_udp(NET_LINK_USB, in->srcPort, in->dstPort,
                               in->data, in->len, payload);
@@ -327,21 +270,18 @@ static size_t txState(uint8_t *out, const long long now)
 }
 
 /*
- * The host link's frame for its program, under the mutex.
+ * The host link's frame for its program.
  */
 static size_t hostlinkOutput(uint8_t *out)
 {
-    uint8_t *payload = out + NETCARD_UDP_OFFSET;
-    size_t len = br->outLen;
+    struct netHostlinkPeer to = { 0 };
+    const size_t len = netHostlink_output(br->now, out + NETCARD_UDP_OFFSET,
+                                          &to);
 
-    br->outLen = 0;
-    if ((len == 0) || (sessionOpen() == false))
+    if (len == 0)
         return 0;
-
-    memcpy(payload + NET_AUTH_DATA_OFFSET, br->out, len);
-    len = netAuth_seal(&br->session, payload, len);
-    return netcard_udp(&br->net, out, br->hostIp, br->hostPort,
-                       NETCARD_HOSTLINK_PORT, len);
+    return netcard_udp(&br->net, out, to.ip, to.port, NETCARD_HOSTLINK_PORT,
+                       len);
 }
 
 static size_t tcpOutput(uint8_t *out)
@@ -491,50 +431,4 @@ void netbridge_rx(const struct dmrDataPacket *pkt, const uint32_t ownId)
         br->rxCount++;
     }
     pthread_mutex_unlock(&mutex);
-}
-
-ssize_t netbridge_read(void *buf, const size_t len)
-{
-    uint8_t *dst = (uint8_t *)buf;
-    size_t n = 0;
-
-    pthread_mutex_lock(&mutex);
-    if (br != NULL) {
-        n = (br->inCount < len) ? br->inCount : len;
-        for (size_t i = 0; i < n; i++)
-            dst[i] = br->in[(br->inRd + i) % HOSTLINK_IN];
-        br->inRd = (br->inRd + n) % HOSTLINK_IN;
-        br->inCount -= n;
-    }
-    pthread_mutex_unlock(&mutex);
-
-    return n;
-}
-
-ssize_t netbridge_write(const void *buf, const size_t len)
-{
-    if (len > HOSTLINK_OUT)
-        return -1;
-
-    for (int waited = 0; waited < WRITE_TIMEOUT_MS; waited++) {
-        bool done = false;
-
-        pthread_mutex_lock(&mutex);
-        if ((br == NULL) || (sessionOpen() == false)) {
-            pthread_mutex_unlock(&mutex);
-            return -1;
-        }
-        if (br->outLen == 0) {
-            memcpy(br->out, buf, len);
-            br->outLen = len;
-            done = true;
-        }
-        pthread_mutex_unlock(&mutex);
-
-        if (done)
-            return len;
-        sleepFor(0, 1);
-    }
-
-    return -1;
 }

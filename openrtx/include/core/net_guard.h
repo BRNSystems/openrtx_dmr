@@ -39,6 +39,20 @@ bool netGuard_pathOk(const char *path);
 bool netGuard_hostlink(const uint8_t cmd, const uint8_t *arg, const size_t len);
 
 /**
+ * Commands of the host link by radio, from someone with the password: those
+ * that read, and with the setting for changes those of the web page. None
+ * transmits, starts the bootloader or writes the flash or a file.
+ *
+ * @param cmd: enum hostlinkCmd.
+ * @param arg: its payload.
+ * @param len: bytes in arg.
+ * @param changes: changes are allowed.
+ * @return true if it may run.
+ */
+bool netGuard_air(const uint8_t cmd, const uint8_t *arg, const size_t len,
+                  const bool changes);
+
+/**
  * Commands of the web page and of the scripts that write pages: none
  * transmits, writes a file or changes the power.
  *

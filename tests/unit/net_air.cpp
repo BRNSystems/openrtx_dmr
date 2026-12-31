@@ -13,6 +13,7 @@
 
 #include "core/cps.h"
 #include "core/inet.h"
+#include "core/net_hostlink.h"
 #include "core/netcard.h"
 #include "core/settings.h"
 #include "core/sha256.h"
@@ -711,5 +712,97 @@ TEST_CASE("Changes by radio need a setting of their own", "[net_air]")
         INFO(answer);
         REQUIRE(answer.find("HTTP/1.1 403") != 0);
         REQUIRE(answer.find("HTTP/1.1 401") != 0);
+    }
+}
+
+/// Send a datagram to the host link, and return the payload that comes back.
+static std::string hostlink(Radio &radio, const std::string &data)
+{
+    if (radio.ask(udpPacket(NETCARD_HOSTLINK_PORT, data)) == 0)
+        return "";
+    const struct dmrDataPacket &pkt = radio.got[0];
+    REQUIRE(pkt.data[9] == 17);
+    return std::string(pkt.data + 28, pkt.data + pkt.len);
+}
+
+static std::string mac(const std::string &key, const std::string &data,
+                       const size_t len)
+{
+    uint8_t out[SHA256_BYTES];
+    struct hmacSha256 ctx;
+
+    hmacSha256_init(&ctx, key.data(), key.size());
+    hmacSha256_update(&ctx, data.data(), data.size());
+    hmacSha256_final(&ctx, out);
+    return std::string((const char *)out, len);
+}
+
+TEST_CASE("Host link by radio", "[net_air]")
+{
+    using namespace std::string_literals;
+    Radio radio;
+    const std::string nonce(16, 'n');
+    const std::string hello = "RL\x01"s + nonce;
+
+    SECTION("Off, or without a password, it is silent")
+    {
+        REQUIRE(hostlink(radio, hello).empty());
+        state.settings.netAirHostlink = 1;
+        REQUIRE(hostlink(radio, hello).empty());
+        strcpy(state.settings.netPassword, "secret word");
+        state.settings.netAirHostlink = 0;
+        REQUIRE(hostlink(radio, hello).empty());
+    }
+    SECTION("A session")
+    {
+        strcpy(state.settings.netPassword, "secret word");
+        state.settings.netAirHostlink = 1;
+        radio.run(100);
+        // A bare ping, which the cable answers
+        REQUIRE(hostlink(radio, "\xC0\x01\x01\x00\x00\xC0"s).empty());
+        // Not logged in
+        const std::string junk(20, 'x');
+        REQUIRE(hostlink(radio, "RL\x05"s + junk).substr(0, 3) == "RL\x06"s);
+
+        const std::string challenge = hostlink(radio, hello);
+        REQUIRE(challenge.size() == 36);
+        const std::string key = mac(
+            "secret word", "OpenRTX host link" + challenge.substr(4), 32);
+        const std::string welcome =
+            hostlink(radio, "RL\x03"s + challenge.substr(4)
+                                + mac(key, "login", 16));
+        REQUIRE(welcome.substr(20) == mac(key, "welcome", 16));
+
+        const std::string counter = "\x01\0\0\0"s;
+        const std::string body = "\xC0question\xC0";
+        const std::string data = "RL\x05"s + counter
+                               + mac(key, "\0"s + counter + body, 12) + body;
+        REQUIRE(hostlink(radio, data).empty());
+        uint8_t buf[64];
+        REQUIRE(netHostlink_read(buf, sizeof(buf)) == (ssize_t)body.size());
+
+        // A long frame goes in pieces, in order
+        const std::string frame(1000, 'f');
+        radio.got.clear();
+        REQUIRE(netHostlink_write(frame.data(), frame.size()) == 1000);
+        REQUIRE(netHostlink_write(frame.data(), frame.size()) == -1);
+        radio.run(20000);
+        REQUIRE(radio.got.size() == 3);
+        std::string back;
+        for (const struct dmrDataPacket &pkt : radio.got) {
+            const std::string d(pkt.data + 28, pkt.data + pkt.len);
+            REQUIRE(d.substr(7, 12)
+                    == mac(key, "\x01"s + d.substr(3, 4) + d.substr(19), 12));
+            back += d.substr(19);
+        }
+        REQUIRE(back == frame);
+
+        // The same datagram again is an old one
+        hostlink(radio, data);
+        REQUIRE(netHostlink_read(buf, sizeof(buf)) == 0);
+        // Another mode ends it
+        state.channel.mode = OPMODE_FM;
+        radio.run(100);
+        REQUIRE_FALSE(netHostlink_active(true));
     }
 }

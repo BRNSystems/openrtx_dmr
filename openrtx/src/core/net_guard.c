@@ -7,6 +7,7 @@
 #include "core/net_guard.h"
 #include "core/fs.h"
 #include "core/hostlink.h"
+#include "core/hostlink_log.h"
 #include "core/hostlink_scan.h"
 #include "core/hostlink_xfer.h"
 #include "core/script_guard.h"
@@ -130,6 +131,33 @@ bool netGuard_hostlink(const uint8_t cmd, const uint8_t *arg, const size_t len)
             return true;
         default:
             return true;
+    }
+}
+
+bool netGuard_air(const uint8_t cmd, const uint8_t *arg, const size_t len,
+                  const bool changes)
+{
+    switch (cmd) {
+        case HOSTLINK_CMD_PING:
+        case HOSTLINK_CMD_STATUS:
+        case HOSTLINK_CMD_MEMORY:
+        case HOSTLINK_CMD_STACKS:
+        case HOSTLINK_CMD_CRASH_REPORT:
+        case HOSTLINK_CMD_TRACE:
+        case HOSTLINK_CMD_CPS_READ:
+        case HOSTLINK_CMD_FS_INFO:
+            return true;
+        case HOSTLINK_CMD_FS_LIST:
+        case HOSTLINK_CMD_FS_STAT:
+        case HOSTLINK_CMD_FS_READ:
+            return netGuard_hostlink(cmd, arg, len);
+        case HOSTLINK_CMD_LOG:
+            return (len > 0)
+                && ((arg[0] == HOSTLINK_LOG_INFO)
+                    || (arg[0] == HOSTLINK_LOG_READ)
+                    || (arg[0] == HOSTLINK_LOG_HEARD));
+        default:
+            return changes && netGuard_page(cmd, arg, len);
     }
 }
 

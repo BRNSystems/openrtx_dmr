@@ -14,6 +14,7 @@
 #include "core/hostlink.h"
 #include "core/net_auth.h"
 #include "core/net_services.h"
+#include "core/net_hostlink.h"
 #include "core/netbridge.h"
 #include "core/netcard.h"
 #include "core/state.h"
@@ -404,7 +405,7 @@ TEST_CASE("Network bridge hands received packets to the PC", "[netbridge]")
     netbridge_rx(&pkt, OWN_ID);
     b.poll(10);
     uint8_t buf[64];
-    REQUIRE(netbridge_read(buf, sizeof(buf)) == 0);
+    REQUIRE(netHostlink_read(buf, sizeof(buf)) == 0);
 }
 
 TEST_CASE("Network bridge keeps the host link behind the password",
@@ -418,22 +419,22 @@ TEST_CASE("Network bridge keeps the host link behind the password",
     REQUIRE(b.sendHostlink({ 0xC0, 1, 2, 0xC0 }) == 60);
     REQUIRE(b.out[42] == 'X');
     REQUIRE(b.sendHostlink({ 1, 2, 3 }) == 0);
-    REQUIRE(netbridge_read(buf, sizeof(buf)) == 0);
-    REQUIRE(netbridge_write(reply, sizeof(reply)) == -1);
+    REQUIRE(netHostlink_read(buf, sizeof(buf)) == 0);
+    REQUIRE(netHostlink_write(reply, sizeof(reply)) == -1);
 
     b.login();
     b.sendData(3, 5);
-    REQUIRE(netbridge_read(buf, sizeof(buf)) == 3);
+    REQUIRE(netHostlink_read(buf, sizeof(buf)) == 3);
     // Another program without a login does not get the answers
     REQUIRE(b.sendHostlink({ 0xC0, 1, 2, 0xC0 }, PEER_ID) == 60);
-    REQUIRE(netbridge_write(reply, sizeof(reply)) == sizeof(reply));
+    REQUIRE(netHostlink_write(reply, sizeof(reply)) == sizeof(reply));
     REQUIRE(b.poll(10) == (42 + 19 + 3));
     REQUIRE(b.out[33] == (OWN_ID & 0xFF));
     REQUIRE(memcmp(b.out + 42 + 19, reply, 3) == 0);
 
     // A new password ends the session
     strcpy(state.settings.netPassword, "different");
-    REQUIRE(netbridge_write(reply, sizeof(reply)) == -1);
+    REQUIRE(netHostlink_write(reply, sizeof(reply)) == -1);
 }
 
 TEST_CASE("Network bridge asks the services", "[netbridge]")
@@ -462,7 +463,7 @@ TEST_CASE("Network bridge carries the host link", "[netbridge]")
     for (int i = 0; i < 30; i++) {
         REQUIRE(b.sendData(500, i) == 0);
         size_t got = 0;
-        while (ssize_t n = netbridge_read(buf, sizeof(buf))) {
+        while (ssize_t n = netHostlink_read(buf, sizeof(buf))) {
             REQUIRE(buf[0] == i);
             REQUIRE(buf[n - 1] == i);
             got += n;
@@ -474,15 +475,15 @@ TEST_CASE("Network bridge carries the host link", "[netbridge]")
     for (int i = 0; i < 6; i++)
         b.sendData(500, i);
     size_t total = 0;
-    while (ssize_t n = netbridge_read(buf, sizeof(buf)))
+    while (ssize_t n = netHostlink_read(buf, sizeof(buf)))
         total += n;
     REQUIRE(total == 2000);
 
     uint8_t reply[1090];
     memset(reply, 0x33, sizeof(reply));
-    REQUIRE(netbridge_write(reply, sizeof(reply)) == sizeof(reply));
+    REQUIRE(netHostlink_write(reply, sizeof(reply)) == sizeof(reply));
     sleeps = 0;
-    REQUIRE(netbridge_write(reply, sizeof(reply)) == -1); // Nobody polls
+    REQUIRE(netHostlink_write(reply, sizeof(reply)) == -1); // Nobody polls
     REQUIRE(sleeps == 500);
     REQUIRE(b.poll(10)
             == (NETCARD_UDP_OFFSET + NET_AUTH_DATA_OFFSET + sizeof(reply)));
@@ -491,7 +492,7 @@ TEST_CASE("Network bridge carries the host link", "[netbridge]")
             == 0);
     REQUIRE(b.out[36] == 0x13);
     REQUIRE(b.out[37] == 0x88);
-    REQUIRE(netbridge_write(reply, 2000) == -1);
+    REQUIRE(netHostlink_write(reply, 2000) == -1);
 }
 
 TEST_CASE("Network bridge is safe when stopped", "[netbridge]")
@@ -513,8 +514,8 @@ TEST_CASE("Network bridge is safe when stopped", "[netbridge]")
     REQUIRE(netbridge_takeTx(&pkt) == false);
     REQUIRE(netbridge_poll(buf, 0) == 0);
     REQUIRE(netbridge_fromPc(buf, sizeof(buf), buf) == 0);
-    REQUIRE(netbridge_read(buf, 10) == 0);
-    REQUIRE(netbridge_write(buf, 10) == -1);
+    REQUIRE(netHostlink_read(buf, 10) == 0);
+    REQUIRE(netHostlink_write(buf, 10) == -1);
 
     // The result of a packet from before does not end one of now
     Bridge b;

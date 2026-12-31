@@ -10,6 +10,7 @@
 #include "core/inet.h"
 #include "core/memory_profiling.h"
 #include "core/msg_contacts.h"
+#include "core/net_hostlink.h"
 #include "core/net_services.h"
 #include "core/netbridge.h"
 #include "core/netcard.h"
@@ -421,10 +422,30 @@ static uint16_t udpChecksum(const uint32_t ipA, const uint32_t ipB,
     return inet_fold(inet_sum(inet_sum(0, pseudo, sizeof(pseudo)), udp, len));
 }
 
+/*
+ * Complete a UDP datagram in out, whose payload is in place.
+ */
+static void sendUdp(const uint32_t dst, const uint16_t dstPort,
+                    const uint16_t srcPort, const size_t len,
+                    const uint32_t now)
+{
+    uint8_t *udp = air->out.data + IP_HEADER;
+    const size_t total = UDP_HEADER + len;
+
+    put16(udp, srcPort);
+    put16(udp + 2, dstPort);
+    put16(udp + 4, total);
+    put16(udp + 6, 0);
+    const uint16_t sum = udpChecksum(NETCARD_IP(state.settings.dmr_id), dst,
+                                     udp, total);
+    put16(udp + 6, (sum != 0) ? sum : UINT16_MAX);
+    sendIp(dst, PROTO_UDP, total, now);
+}
+
 static void handleUdp(const uint8_t *ip, const size_t size, const uint32_t now)
 {
     const uint8_t *udp = ip + IP_HEADER;
-    uint8_t *out = air->out.data + IP_HEADER;
+    uint8_t *out = air->out.data + IP_HEADER + UDP_HEADER;
     const uint32_t src = get32(ip + IP_SRC);
     const uint32_t own = get32(ip + IP_DST);
 
@@ -435,22 +456,20 @@ static void handleUdp(const uint8_t *ip, const size_t size, const uint32_t now)
         || ((get16(udp + 6) != 0) && (udpChecksum(src, own, udp, len) != 0)))
         return;
 
-    const int answer = netServices_udp(NET_LINK_AIR, get16(udp), get16(udp + 2),
-                                       udp + UDP_HEADER, len - UDP_HEADER,
-                                       out + UDP_HEADER);
+    const struct netHostlinkPeer from = { .ip = src, .port = get16(udp) };
+    const uint16_t port = get16(udp + 2);
+    const uint8_t *data = udp + UDP_HEADER;
+    int answer;
+
+    if ((port == NETCARD_HOSTLINK_PORT) && netHostlink_active(true))
+        answer = netHostlink_input(&from, data, len - UDP_HEADER, now, out);
+    else
+        answer = netServices_udp(NET_LINK_AIR, from.port, port, data,
+                                 len - UDP_HEADER, out);
     if (answer < 0)
         refuse(ip, size, NO_PORT, now);
-    if (answer <= 0)
-        return;
-
-    const size_t outLen = UDP_HEADER + answer;
-    memcpy(out, udp + 2, 2);
-    memcpy(out + 2, udp, 2);
-    put16(out + 4, outLen);
-    put16(out + 6, 0);
-    const uint16_t sum = udpChecksum(own, src, out, outLen);
-    put16(out + 6, (sum != 0) ? sum : UINT16_MAX);
-    sendIp(src, PROTO_UDP, outLen, now);
+    else if (answer > 0)
+        sendUdp(src, from.port, port, answer, now);
 }
 
 static void handleTcp(const uint8_t *ip, const size_t len, const uint32_t now)
@@ -510,6 +529,22 @@ static void endTx(const uint32_t now)
         netServices_pause(lasted);
 }
 
+/*
+ * The host link by radio has its own setting, and needs the password.
+ */
+static void runHostlink(void)
+{
+    const bool wanted = (air != NULL) && (state.settings.netAirHostlink != 0)
+                     && (state.settings.netPassword[0] != '\0');
+
+    if (wanted == netHostlink_active(true))
+        return;
+    if (wanted == false)
+        netHostlink_stop();
+    else if ((getHeapSize() == 0) || (getCurrentFreeHeap() >= FREE_HEAP_MIN))
+        netHostlink_start(true);
+}
+
 static void serve(const uint32_t now)
 {
     if (air->tx != TX_FREE)
@@ -525,8 +560,18 @@ static void serve(const uint32_t now)
     if (air->tx != TX_FREE)
         return;
 
+    struct netHostlinkPeer to = { 0 };
+    size_t len = 0;
+    if (netHostlink_active(true))
+        len = netHostlink_output(now, air->out.data + IP_HEADER + UDP_HEADER,
+                                 &to);
+    if (len != 0) {
+        sendUdp(to.ip, to.port, NETCARD_HOSTLINK_PORT, len, now);
+        return;
+    }
+
     uint32_t dst;
-    const size_t len = netServices_poll(now, air->out.data + IP_HEADER, &dst);
+    len = netServices_poll(now, air->out.data + IP_HEADER, &dst);
     if (len != 0)
         sendIp(dst, PROTO_TCP, len, now);
 }
@@ -541,6 +586,7 @@ uint8_t netAir_run(const uint32_t now)
     if ((air != NULL)
         && (!wanted || air->moved || (air->mode != state.channel.mode))) {
         release();
+        runHostlink();
         return other;
     }
 
@@ -549,6 +595,7 @@ uint8_t netAir_run(const uint32_t now)
     if (air == NULL)
         return other;
 
+    runHostlink();
     serve(now);
     return NET_LINK_AIR;
 }
