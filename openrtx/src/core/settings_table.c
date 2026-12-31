@@ -461,6 +461,8 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_REC_MISSED] = NUM("rec_missed", 0, MISSED_NUM - 1),
     [SETTING_CW_TRAIN_SPEED] = NUM("cw_train_speed", 0, MORSE_SPEED_NUM - 1),
     [SETTING_CW_TRAIN_LESSON] = NUM("cw_train_lesson", 1, MORSE_LESSONS),
+    [SETTING_OOK_RX] = FLAG("ook_rx"),
+    [SETTING_OOK_RX_LEVEL] = NUM("ook_rx_level", 0, 9),
 };
 // clang-format on
 
@@ -964,6 +966,10 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->cwTrainSpeed;
         case SETTING_CW_TRAIN_LESSON:
             return s->cwTrainLesson;
+        case SETTING_OOK_RX:
+            return s->ookRx;
+        case SETTING_OOK_RX_LEVEL:
+            return s->ookRxLevel;
         case SETTING_M17_SPEED:
             return s->m17Speed;
         case SETTING_M17_PREAMBLE:
@@ -1627,6 +1633,12 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_CW_TRAIN_LESSON:
             s->cwTrainLesson = v;
+            break;
+        case SETTING_OOK_RX:
+            s->ookRx = v;
+            break;
+        case SETTING_OOK_RX_LEVEL:
+            s->ookRxLevel = v;
             break;
         case SETTING_M17_SPEED:
             s->m17Speed = v;

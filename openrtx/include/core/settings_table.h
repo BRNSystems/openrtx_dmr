@@ -375,6 +375,8 @@ enum settingId {
     SETTING_REC_MISSED,
     SETTING_CW_TRAIN_SPEED,
     SETTING_CW_TRAIN_LESSON,
+    SETTING_OOK_RX,
+    SETTING_OOK_RX_LEVEL,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

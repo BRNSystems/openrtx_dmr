@@ -418,6 +418,9 @@ typedef struct
             cwTrainSpeed   : 2,          // enum morseSpeed
             _reservedMc1   : 4;
     uint8_t cwTrainLesson;               // Of the Morse trainer, 1 to 35
+    uint8_t ookRx          : 1,          // OOK mode receives
+            ookRxLevel     : 4,          // OokReader sensitivity, 0 to 9
+            _reservedOr1   : 3;
 }
 __attribute__((packed)) settings_t;
 

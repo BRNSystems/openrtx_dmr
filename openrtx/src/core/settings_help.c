@@ -1290,6 +1290,13 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                   "How many letters the CW of More tools has: "
                                   "1 is the first two, each step adds one.",
                                   NULL),
+    [SETTING_OOK_RX] = H("Settings > OOK Remotes > Receive",
+                         "The mode OOK also receives remotes and lists them.",
+                         OFF_ON),
+    [SETTING_OOK_RX_LEVEL] = H("Settings > OOK Remotes > RX level",
+                               "How much noise the OOK receiver takes with a "
+                               "signal: 0 is the least, 9 the longest reach.",
+                               NULL),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {

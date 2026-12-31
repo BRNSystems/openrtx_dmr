@@ -287,4 +287,6 @@ const settings_t default_settings =
     .recMissed = MISSED_LIST,              // Missed calls are listed
     .cwTrainSpeed = MORSE_SPEED_12,        // Morse trainer at 12 words a minute
     .cwTrainLesson = 1,                    // The first two letters
+    .ookRx = 1,                            // Remotes and sensors are heard
+    .ookRxLevel = 4,                       // As the simulations say
 };
