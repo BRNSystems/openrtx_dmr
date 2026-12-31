@@ -81,6 +81,9 @@ enum channelField {
     CH_RX_CAN,
     CH_TX_CAN,
     CH_M17_CONTACT,
+    CH_RX_RAN,
+    CH_TX_RAN,
+    CH_NXDN_CONTACT,
     CH_SCAN_LIST,
     CH_SCAN_CHANNELS,
     CH_FIELDS,
@@ -117,6 +120,9 @@ static const uint8_t editModes[] = {
 #ifdef CONFIG_M17
     OPMODE_M17,
 #endif
+#ifdef CONFIG_NXDN
+    OPMODE_NXDN,
+#endif
 };
 
 static const char *const modeNames[] = {
@@ -127,6 +133,9 @@ static const char *const modeNames[] = {
 #endif
 #ifdef CONFIG_M17
     "M17",
+#endif
+#ifdef CONFIG_NXDN
+    "NXDN",
 #endif
 };
 
@@ -200,6 +209,16 @@ static const struct cpsField channelFields[CH_FIELDS] = {
     [CH_M17_CONTACT] = { .label = "Contact",
                          .max = UINT16_MAX,
                          .type = CPS_FIELD_NUMBER },
+    // 0: that of the settings
+    [CH_RX_RAN] = { .label = "RX RAN",
+                    .max = NXDN_RAN_MAX,
+                    .type = CPS_FIELD_NUMBER },
+    [CH_TX_RAN] = { .label = "TX RAN",
+                    .max = NXDN_RAN_MAX,
+                    .type = CPS_FIELD_NUMBER },
+    [CH_NXDN_CONTACT] = { .label = "Contact",
+                          .max = UINT16_MAX,
+                          .type = CPS_FIELD_NUMBER },
     [CH_SCAN_LIST] = { .label = "Scan list",
                        .max = UINT8_MAX,
                        .type = CPS_FIELD_NUMBER },
@@ -380,6 +399,10 @@ static void buildRows(void)
                 addRow(CH_RX_CAN);
                 addRow(CH_TX_CAN);
                 addRow(CH_M17_CONTACT);
+            } else if (mode == OPMODE_NXDN) {
+                addRow(CH_RX_RAN);
+                addRow(CH_TX_RAN);
+                addRow(CH_NXDN_CONTACT);
             }
             addRow(CH_SCAN_LIST);
             if (ed.rec.ch.scanList_index != 0)
@@ -495,6 +518,12 @@ static uint32_t channelValue(const uint8_t id)
             return ch->m17.txCan;
         case CH_M17_CONTACT:
             return ch->m17.contact_index;
+        case CH_RX_RAN:
+            return ch->nxdn.rxRan;
+        case CH_TX_RAN:
+            return ch->nxdn.txRan;
+        case CH_NXDN_CONTACT:
+            return ch->nxdn.contact_index;
         case CH_SCAN_LIST:
             return ch->scanList_index;
         case CH_SCAN_CHANNELS:
@@ -517,6 +546,8 @@ static void setMode(channel_t *ch, const uint8_t mode)
     } else if (mode == OPMODE_M17) {
         memset(&ch->m17, 0, sizeof(ch->m17));
         ch->m17.mode = DIGITAL_VOICE;
+    } else if (mode == OPMODE_NXDN) {
+        memset(&ch->nxdn, 0, sizeof(ch->nxdn));
     } else if (!wasDmr) {
         cps_setDmrDefaults(ch);
     }
@@ -593,6 +624,15 @@ static void setChannelValue(const uint8_t id, const uint32_t value)
             break;
         case CH_M17_CONTACT:
             ch->m17.contact_index = value;
+            break;
+        case CH_RX_RAN:
+            ch->nxdn.rxRan = value;
+            break;
+        case CH_TX_RAN:
+            ch->nxdn.txRan = value;
+            break;
+        case CH_NXDN_CONTACT:
+            ch->nxdn.contact_index = value;
             break;
         case CH_SCAN_LIST:
             ch->scanList_index = value;
@@ -1337,7 +1377,8 @@ static void channelName(const uint32_t pos, char *buf, const size_t size)
 }
 
 /*
- * The contact's name after its number; contact 0 of an M17 channel is none.
+ * The contact's name after its number; contact 0 of an M17 or NXDN channel is
+ * none.
  */
 static void addContactName(const uint8_t id, char *buf, const size_t size)
 {
@@ -1345,7 +1386,7 @@ static void addContactName(const uint8_t id, char *buf, const size_t size)
     const size_t len = strlen(buf);
     contact_t ct;
 
-    if ((id == CH_M17_CONTACT) && (pos == 0))
+    if ((id != CH_CONTACT) && (pos == 0))
         snprintf(buf, size, "None");
     else if ((cps_readContact(&ct, pos) == 0) && (len < size))
         snprintf(buf + len, size - len, " %s", ct.name);
@@ -1375,7 +1416,8 @@ static int rowValue(char *buf, uint8_t max_len, uint8_t index)
     cpsEdit_format(field, getValue(id), buf, max_len);
 
     if ((ed.kind == CPS_KIND_CHANNEL)
-        && ((id == CH_CONTACT) || (id == CH_M17_CONTACT)))
+        && ((id == CH_CONTACT) || (id == CH_M17_CONTACT)
+            || (id == CH_NXDN_CONTACT)))
         addContactName(id, buf, max_len);
 
     return 0;

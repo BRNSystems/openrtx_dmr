@@ -109,6 +109,9 @@ enum tuningLimits {
     YSF_PREAMBLE_MAX     = 8,
     YSF_PREAMBLE_DEFAULT = 2,   ///< As MMDVM's default TX delay.
     YSF_DGID_MAX         = 99,  ///< Two digits, as shown on the radios.
+    NXDN_RAN_MAX         = 63,  ///< Radio access number, 0 for none.
+    NXDN_ID_MAX          = 65519, ///< Units and groups, NXDN TS 1-A 6.5.
+    NXDN_ID_ALL          = 65535, ///< Everyone.
 };
 
 /**
@@ -486,6 +489,13 @@ typedef struct
             dtmfRx         : 1,          // FM: show DTMF digits received
             _reservedCs1   : 2;
     char    dtmfCode[SETTINGS_DTMF_CODE_MAX + 1]; // Opens the squelch
+    uint16_t nxdnId;                     // NXDN: own unit ID, 0: none
+    uint16_t nxdnDest;                   // NXDN: ID to call without a contact
+    uint8_t nxdnTxRan      : 6,          // NXDN: RAN sent
+            nxdnRate       : 1,          // NXDN: 9600 rather than 4800 bit/s
+            nxdnPrivate    : 1;          // NXDN: nxdnDest is a unit
+    uint8_t nxdnRxRan      : 6,          // NXDN: RAN received, 0 for any
+            _reservedNx1   : 2;
 }
 __attribute__((packed)) settings_t;
 

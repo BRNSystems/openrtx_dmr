@@ -63,6 +63,12 @@ public:
      */
     bool isLocked() const;
 
+    /**
+     * @return true while a frame is being received, which after a single
+     * sync word may be noise.
+     */
+    bool isReceiving() const;
+
 private:
     using sync_t = SymbolSync<FSW_SYMBOLS, 5>;
 

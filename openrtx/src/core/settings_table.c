@@ -521,6 +521,12 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_CODE_SQL_HOLD] = NUM("code_sql_hold", 0, CODE_SQL_HOLD_NUM - 1),
     [SETTING_CODE_SQL_BEEP] = NUM("code_sql_beep", 0, 1),
     [SETTING_DTMF_CODE] = TEXT("dtmf_code", FIELD_SIZE(dtmfCode)),
+    [SETTING_NXDN_RATE] = NUM("nxdn_rate", 0, 1),
+    [SETTING_NXDN_RX_RAN] = NUM("nxdn_rx_ran", 0, NXDN_RAN_MAX),
+    [SETTING_NXDN_TX_RAN] = NUM("nxdn_tx_ran", 0, NXDN_RAN_MAX),
+    [SETTING_NXDN_ID] = NUM("nxdn_id", 0, NXDN_ID_MAX),
+    [SETTING_NXDN_DEST] = NUM("nxdn_dest", 1, NXDN_ID_ALL),
+    [SETTING_NXDN_PRIVATE] = NUM("nxdn_private", 0, 1),
 };
 // clang-format on
 
@@ -1088,6 +1094,18 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->codeSqlHold;
         case SETTING_CODE_SQL_BEEP:
             return s->codeSqlBeep;
+        case SETTING_NXDN_RATE:
+            return s->nxdnRate;
+        case SETTING_NXDN_RX_RAN:
+            return s->nxdnRxRan;
+        case SETTING_NXDN_TX_RAN:
+            return s->nxdnTxRan;
+        case SETTING_NXDN_ID:
+            return s->nxdnId;
+        case SETTING_NXDN_DEST:
+            return s->nxdnDest;
+        case SETTING_NXDN_PRIVATE:
+            return s->nxdnPrivate;
         case SETTING_GPS_FIXED_LAT:
             return s->gpsFixedLat;
         case SETTING_GPS_FIXED_LON:
@@ -1880,6 +1898,24 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         case SETTING_CODE_SQL_BEEP:
             s->codeSqlBeep = v;
             break;
+        case SETTING_NXDN_RATE:
+            s->nxdnRate = v;
+            break;
+        case SETTING_NXDN_RX_RAN:
+            s->nxdnRxRan = v;
+            break;
+        case SETTING_NXDN_TX_RAN:
+            s->nxdnTxRan = v;
+            break;
+        case SETTING_NXDN_ID:
+            s->nxdnId = v;
+            break;
+        case SETTING_NXDN_DEST:
+            s->nxdnDest = v;
+            break;
+        case SETTING_NXDN_PRIVATE:
+            s->nxdnPrivate = v;
+            break;
         case SETTING_GPS_FIXED_LAT:
             s->gpsFixedLat = v;
             break;
@@ -2187,6 +2223,7 @@ static const char *const sectionNames[SECTION_COUNT] = {
     [SECTION_LOG] = "log",
     [SECTION_STORAGE] = "storage",
     [SECTION_RECORDER] = "recorder",
+    [SECTION_NXDN] = "nxdn",
 };
 
 /*
@@ -2205,6 +2242,7 @@ static const struct {
     { "vp_", SECTION_UI },         { "tone_tail", SECTION_FM },
     { "fm_", SECTION_FM },         { "dmr_", SECTION_DMR },
     { "m17_", SECTION_M17 },       { "ysf_", SECTION_YSF },
+    { "nxdn_", SECTION_NXDN },
     { "chip_", SECTION_MODEM },    { "scan_", SECTION_SCAN },
     { "dual_", SECTION_DUAL },     { "gps_", SECTION_GPS },
     { "utc_", SECTION_GPS },       { "sat_", SECTION_GPS },

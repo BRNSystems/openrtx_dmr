@@ -69,6 +69,7 @@ enum settingSection {
     SECTION_LOG,     ///< Logs.
     SECTION_STORAGE, ///< USB and files.
     SECTION_RECORDER, ///< Voice recorder.
+    SECTION_NXDN,    ///< NXDN.
     SECTION_COUNT,   ///< Number of sections.
 };
 
@@ -425,6 +426,12 @@ enum settingId {
     SETTING_CODE_SQL_HOLD,
     SETTING_CODE_SQL_BEEP,
     SETTING_DTMF_CODE,
+    SETTING_NXDN_RATE,
+    SETTING_NXDN_RX_RAN,
+    SETTING_NXDN_TX_RAN,
+    SETTING_NXDN_ID,
+    SETTING_NXDN_DEST,
+    SETTING_NXDN_PRIVATE,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

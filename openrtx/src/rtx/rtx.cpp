@@ -42,6 +42,9 @@
 #ifdef CONFIG_YSF
 #include "rtx/OpMode_YSF.hpp"
 #endif
+#ifdef CONFIG_NXDN
+#include "rtx/OpMode_NXDN.hpp"
+#endif
 #ifdef CONFIG_SONDE
 #include "rtx/OpMode_Sonde.hpp"
 #endif
@@ -119,6 +122,9 @@ static OpMode_DMR2 dmr2Mode;            // DMR with Codec2 mode handler
 #endif
 #ifdef CONFIG_YSF
 static OpMode_YSF ysfMode;              // System Fusion mode handler
+#endif
+#ifdef CONFIG_NXDN
+static OpMode_NXDN nxdnMode;            // NXDN mode handler
 #endif
 #ifdef CONFIG_SONDE
 static OpMode_Sonde sondeMode;          // Weather balloons, receive only
@@ -387,6 +393,7 @@ static bool canSleep()
         case OPMODE_DMR:
         case OPMODE_DMR2:
         case OPMODE_YSF:
+        case OPMODE_NXDN:
         case OPMODE_POCSAG:
         case OPMODE_APRS:
         case OPMODE_RTTY:
@@ -609,6 +616,9 @@ void rtx_task()
                 #endif
                 #ifdef CONFIG_YSF
                 case OPMODE_YSF:  currMode = &ysfMode; break;
+                #endif
+                #ifdef CONFIG_NXDN
+                case OPMODE_NXDN: currMode = &nxdnMode; break;
                 #endif
                 #ifdef CONFIG_SONDE
                 case OPMODE_SONDE: currMode = &sondeMode; break;

@@ -214,6 +214,23 @@ typedef struct
     uint8_t  ysfRxDgId : 7,            /**< YSF received DG-ID         */
              ysfRxActive : 1;          /**< YSF call being received    */
 #endif
+#ifdef CONFIG_NXDN
+    uint16_t nxdnOwnId;                /**< NXDN unit ID, 0: none      */
+    uint16_t nxdnDstId;                /**< NXDN unit or group to call */
+    uint16_t nxdnRxSrc;                /**< NXDN received source       */
+    uint16_t nxdnRxDst;                /**< NXDN received destination  */
+    uint8_t  nxdnRan     : 6,          /**< RAN sent                   */
+             nxdnRate    : 1,          /**< 1: 9600 bit/s              */
+             nxdnPrivate : 1;          /**< nxdnDstId is a unit        */
+    uint8_t  nxdnRanWanted : 6,        /**< RAN received, 0: any       */
+             nxdnRxActive : 1,         /**< NXDN call being received   */
+             nxdnRxEmergency : 1;      /**< It is an emergency call    */
+    uint8_t  nxdnRxRan   : 6,          /**< Its RAN                    */
+             nxdnRxCipher : 2;         /**< Its NXDN::Cipher           */
+    uint8_t  nxdnRxType  : 3,          /**< Its NXDN::CallType         */
+             nxdnRxFullRate : 1,       /**< Its voice is not decoded   */
+             _nxdnUnused : 4;
+#endif
 #ifdef CONFIG_RTTY
     char rttyRxText[53];             /**< Received RTTY text             */
     uint8_t rttySmsSent;             /**< Counts the RTTY SMS sent       */
@@ -401,6 +418,7 @@ enum opmode
     OPMODE_YSF = 11,        /**< System Fusion V/D mode 2 (DN) */
     OPMODE_SCOPE = 12,      /**< Band scope sweep, receive only */
     OPMODE_SONDE = 13,      /**< Weather balloons, receive only */
+    OPMODE_NXDN = 14,       /**< NXDN voice, 4800 or 9600 bit/s */
 };
 
 /**

@@ -215,6 +215,19 @@ typedef struct
 __attribute__((packed)) m17Info_t; // 5B
 
 /**
+ * What NXDN channels keep. The contact is a DMR one: an ID, group or private,
+ * at the same place as that of an M17 channel.
+ */
+struct nxdnInfo
+{
+    uint8_t  rxRan;             //< RAN received, 0: that of the settings
+    uint8_t  txRan;             //< RAN sent, 0: that of the settings
+    uint8_t  _unused;
+    uint16_t contact_index;     //< Contact, 0: the one of the settings
+}
+__attribute__((packed)); // 5B
+
+/**
  * Data structure describing M17-specific contact fields.
  */
 typedef struct
@@ -270,6 +283,7 @@ typedef struct
         fmInfo_t  fm;              //< Information block for FM channels
         dmrInfo_t dmr;             //< Information block for DMR channels
         m17Info_t m17;             //< Information block for M17 channels
+        struct nxdnInfo nxdn;      //< Information block for NXDN channels
     };
 }
 __attribute__((packed)) channel_t; // 59B

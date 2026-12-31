@@ -28,6 +28,8 @@ static const char *modeName(const uint8_t mode)
             return "M17";
         case OPMODE_YSF:
             return "YSF";
+        case OPMODE_NXDN:
+            return "NXDN";
         default:
             return "?";
     }

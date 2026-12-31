@@ -216,7 +216,8 @@ void dualwatch_checkSettings(settings_t *settings)
     if (settings->dualAlert > DUAL_ALERT_NEVER)
         settings->dualAlert = DUAL_ALERT_ONCE;
 
-    if ((vfo->mode == OPMODE_NONE) || (vfo->mode > OPMODE_YSF)
+    const bool modeOk = (vfo->mode <= OPMODE_YSF) || (vfo->mode == OPMODE_NXDN);
+    if ((vfo->mode == OPMODE_NONE) || (modeOk == false)
         || (inBand(vfo->rx_frequency) == false)
         || (inBand(vfo->tx_frequency) == false)) {
         settings->dualVfoB = cps_getDefaultChannel();

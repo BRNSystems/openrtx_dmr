@@ -264,6 +264,9 @@ static const uint8_t cycleModes[] = {
 #ifdef CONFIG_YSF
     OPMODE_YSF,
 #endif
+#ifdef CONFIG_NXDN
+    OPMODE_NXDN,
+#endif
 #ifdef CONFIG_SONDE
     OPMODE_SONDE,
 #endif
@@ -421,6 +424,9 @@ const char *const settings_items[] =
 #endif
 #ifdef CONFIG_YSF
     "System Fusion",
+#endif
+#ifdef CONFIG_NXDN
+    "NXDN",
 #endif
 #ifdef CONFIG_RTTY
     "RTTY",
@@ -2672,6 +2678,8 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
 #ifdef CONFIG_DMR
             if (state.channel.mode == OPMODE_DMR)
                 cps_setDmrDefaults(&state.channel);
+            if (state.channel.mode == OPMODE_NXDN)
+                memset(&state.channel.nxdn, 0, sizeof(state.channel.nxdn));
             // Back in FM: the tones hold DMR data, start from no tone
             if ((state.channel.mode == OPMODE_FM) && _ui_cyclePastDmr(prevMode))
                 memset(&state.channel.fm, 0, sizeof(state.channel.fm));
@@ -3118,6 +3126,9 @@ static const struct menuRow menuRows[] = {
 #ifdef CONFIG_YSF
     { MENU_SETTINGS, SETTINGS_YSF, S_YSF },
 #endif
+#ifdef CONFIG_NXDN
+    { MENU_SETTINGS, SETTINGS_NXDN, S_NXDN },
+#endif
 #ifdef CONFIG_DMR
     { MENU_SETTINGS, SETTINGS_DMR, S_DMR },
     { MENU_SETTINGS, SETTINGS_DMR_EXTRAS, S_DMR_EXTRAS },
@@ -3359,7 +3370,26 @@ void _ui_textInputDel(char *buf)
     ui_state.input_set = 0;
 }
 
-#if defined(CONFIG_SELCALL) || defined(CONFIG_PIN_LOCK) || defined(CONFIG_YSF)
+#if defined(CONFIG_SELCALL) || defined(CONFIG_PIN_LOCK) || defined(CONFIG_YSF) \
+    || defined(CONFIG_NXDN)
+/*
+ * Add a typed digit to a number setting; one too many starts anew.
+ */
+static void _ui_typeNumber(const kbd_msg_t msg, const uint16_t id)
+{
+    const struct settingInfo *info = settings_info(id);
+    const uint8_t digit = input_getPressedNumber(msg);
+    int64_t value;
+
+    if (settings_getNumber(&state.settings, id, &value) < 0)
+        return;
+
+    value = (value * 10) + digit;
+    if (value > info->max)
+        value = digit;
+    settings_setNumber(&state.settings, id, value);
+}
+
 /*
  * A settings list of numbers and digit strings: numbers step as on any
  * settings list, strings are typed on the keypad and kept when they have
@@ -3398,6 +3428,8 @@ static void _ui_digitsListKey(const kbd_msg_t msg, bool *sync_rtx,
             _ui_settingsListChange(id, false);
         else if (msg.keys & KEY_ENTER)
             ui_state.edit_mode = false;
+        else if (input_isNumberPressed(msg))
+            _ui_typeNumber(msg, id);
         *sync_rtx = true;
     } else if (msg.keys & KEY_ENTER) {
         _ui_textInputConfirm(buf);
@@ -6512,6 +6544,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             state.ui_screen = SETTINGS_YSF;
                             break;
 #endif
+#ifdef CONFIG_NXDN
+                        case S_NXDN:
+                            state.ui_screen = SETTINGS_NXDN;
+                            break;
+#endif
 #ifdef CONFIG_SELCALL
                         case S_SELCALL:
                             state.ui_screen = SETTINGS_SELCALL;
@@ -8185,6 +8222,12 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                                   ui_ysfSettingsNum, 0);
                 break;
 #endif
+#ifdef CONFIG_NXDN
+            case SETTINGS_NXDN:
+                _ui_digitsListKey(msg, sync_rtx, ui_nxdnSettings,
+                                  ui_nxdnSettingsNum, 0);
+                break;
+#endif
 #ifdef CONFIG_SELCALL
             case SETTINGS_SELCALL:
                 _ui_digitsListKey(msg, sync_rtx, ui_selcallSettings,
@@ -9109,6 +9152,12 @@ bool ui_updateGUI()
         case SETTINGS_YSF:
             _ui_drawSettingsList(&ui_state, "System Fusion", ui_ysfSettings,
                                  ui_ysfSettingsNum);
+            break;
+#endif
+#ifdef CONFIG_NXDN
+        case SETTINGS_NXDN:
+            _ui_drawSettingsList(&ui_state, "NXDN", ui_nxdnSettings,
+                                 ui_nxdnSettingsNum);
             break;
 #endif
 #ifdef CONFIG_SELCALL

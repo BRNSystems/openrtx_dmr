@@ -53,6 +53,7 @@
 #define M17 "Settings > M17 > "
 #define DX "Settings > DMR Extras > "
 #define YS "Settings > System Fusion > "
+#define NX "Settings > NXDN > "
 #define RT "Settings > RTTY > "
 #define PG "Settings > POCSAG > "
 #define XF "Settings > Radio > File transfer > "
@@ -1558,6 +1559,34 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "Another DMR ID, which only the network services of the radio use. "
           "Never use the ID of another station. 0: none.",
           NULL),
+    [SETTING_NXDN_RATE] =
+        H(NX "Rate",
+          "Bits per second of NXDN: 4800 in 6.25 kHz or 9600 in 12.5 kHz. "
+          "Both stations need the same.",
+          "4800|9600"),
+    [SETTING_NXDN_RX_RAN] =
+        H(NX "RX RAN",
+          "Receive only the NXDN calls with this access number. With 0 all of "
+          "them are heard. The number of a channel comes first.",
+          NULL),
+    [SETTING_NXDN_TX_RAN] =
+        H(NX "TX RAN",
+          "Access number of the NXDN calls sent, 0 to 63. A repeater needs "
+          "its own. The number of a channel comes first.",
+          NULL),
+    [SETTING_NXDN_ID] =
+        H(NX "Own ID",
+          "Your NXDN unit ID, 1 to 65519. With 0 the radio does not transmit "
+          "in NXDN.",
+          NULL),
+    [SETTING_NXDN_DEST] =
+        H(NX "Call to",
+          "Whom the PTT calls in NXDN on a channel without a contact: a group "
+          "or a unit, 65535 for everyone.",
+          NULL),
+    [SETTING_NXDN_PRIVATE] =
+        H(NX "Call type",
+          "Whether the ID to call is a group or one unit.", "Group|Private"),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {
@@ -1582,6 +1611,7 @@ static const char *const sectionHelp[SECTION_COUNT] = {
     [SECTION_LOG] = "Logs",
     [SECTION_STORAGE] = "USB and files",
     [SECTION_RECORDER] = "Voice recorder",
+    [SECTION_NXDN] = "NXDN",
 };
 
 const struct settingHelp *settings_help(const uint16_t id)

@@ -119,6 +119,12 @@ static bool callOf(const rtxStatus_t *st, struct scriptEvent *event)
                      sizeof(st->ysfRxDst));
             return st->ysfRxActive != 0;
 #endif
+#ifdef CONFIG_NXDN
+        case OPMODE_NXDN:
+            event->from = st->nxdnRxSrc;
+            event->to = st->nxdnRxDst;
+            return st->nxdnRxActive != 0;
+#endif
         case OPMODE_M17:
             copyText(event->fromCall, sizeof(event->fromCall), st->M17_src,
                      sizeof(st->M17_src));

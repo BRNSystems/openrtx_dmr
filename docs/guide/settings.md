@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 312 settings in use.
+There are 318 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -58,6 +58,7 @@ There are 312 settings in use.
 - [Tools > Status by radio](#tools--status-by-radio)
 - [Messages > Settings](#messages--settings)
 - [Tools > Web pages](#tools--web-pages)
+- [Settings > NXDN](#settings--nxdn)
 - [Set elsewhere](#set-elsewhere)
 - [Unused](#unused)
 
@@ -489,6 +490,17 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Entry | Key | Section | Values | Default | Meaning |
 |---|---|---|---|---|---|
 | Network | `net_way` | storage | 0 = Radio<br>1 = PC | 0 = Radio | How the network tools of the radio reach others. Radio: other stations over DMR and M17 data, which TRANSMITS. PC: through the USB port, if the PC lets the radio use its network. |
+
+## Settings > NXDN
+
+| Entry | Key | Section | Values | Default | Meaning |
+|---|---|---|---|---|---|
+| Rate | `nxdn_rate` | nxdn | 0 = 4800<br>1 = 9600 | 0 = 4800 | Bits per second of NXDN: 4800 in 6.25 kHz or 9600 in 12.5 kHz. Both stations need the same. |
+| RX RAN | `nxdn_rx_ran` | nxdn | 0 to 63 | 0 | Receive only the NXDN calls with this access number. With 0 all of them are heard. The number of a channel comes first. |
+| TX RAN | `nxdn_tx_ran` | nxdn | 0 to 63 | 0 | Access number of the NXDN calls sent, 0 to 63. A repeater needs its own. The number of a channel comes first. |
+| Own ID | `nxdn_id` | nxdn | 0 to 65519 | 0 | Your NXDN unit ID, 1 to 65519. With 0 the radio does not transmit in NXDN. |
+| Call to | `nxdn_dest` | nxdn | 1 to 65535 | 65535 | Whom the PTT calls in NXDN on a channel without a contact: a group or a unit, 65535 for everyone. |
+| Call type | `nxdn_private` | nxdn | 0 = Group<br>1 = Private | 0 = Group | Whether the ID to call is a group or one unit. |
 
 ## Set elsewhere
 

@@ -352,7 +352,7 @@ DATA_HEADER = 6
 MODES = {
     "fm": 1, "dmr": 2, "m17": 3, "rtty": 4, "pocsag": 5, "ook": 6,
     "aprs": 7, "cw": 8, "sstv": 9, "dmr2": 10, "ysf": 11,
-    "sonde": 13,
+    "sonde": 13, "nxdn": 14,
 }
 MODE_NAMES = {v: k.upper() for k, v in MODES.items()}
 MODE_NAMES[0] = "NONE"

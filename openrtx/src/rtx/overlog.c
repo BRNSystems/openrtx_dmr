@@ -113,6 +113,12 @@ static void beginTx(struct overLog *ol, const rtxStatus_t *status,
         setPartyId(ol->rec.dst, status->dmrCallId);
     }
 #endif
+#ifdef CONFIG_NXDN
+    if (status->opMode == OPMODE_NXDN) {
+        setPartyId(ol->rec.src, status->nxdnOwnId);
+        setPartyId(ol->rec.dst, status->nxdnDstId);
+    }
+#endif
 }
 
 /*
@@ -142,6 +148,12 @@ static void followRx(struct overLog *ol, const rtxStatus_t *status,
     if ((status->opMode == OPMODE_YSF) && status->ysfRxActive) {
         setParty(ol->rec.src, status->ysfRxSrc, sizeof(status->ysfRxSrc));
         setParty(ol->rec.dst, status->ysfRxDst, sizeof(status->ysfRxDst));
+    }
+#endif
+#ifdef CONFIG_NXDN
+    if ((status->opMode == OPMODE_NXDN) && status->nxdnRxActive) {
+        setPartyId(ol->rec.src, status->nxdnRxSrc);
+        setPartyId(ol->rec.dst, status->nxdnRxDst);
     }
 #endif
 }

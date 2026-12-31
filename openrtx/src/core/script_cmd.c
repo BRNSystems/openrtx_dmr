@@ -31,6 +31,7 @@ static const char *const modeNames[] = {
     [OPMODE_APRS] = "aprs",     [OPMODE_CW] = "cw",
     [OPMODE_SSTV] = "sstv",     [OPMODE_DMR2] = "dmr2",
     [OPMODE_YSF] = "ysf",       [OPMODE_SONDE] = "sonde",
+    [OPMODE_NXDN] = "nxdn",
 };
 
 /*

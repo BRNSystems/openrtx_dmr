@@ -719,6 +719,7 @@ void radio_setOpmode(const enum opmode mode)
         // C4FM from and to the MCU, as M17
         case OPMODE_YSF:
 #endif
+        case OPMODE_NXDN:
             at1846s.setOpMode(AT1846S_OpMode::DMR); // AT1846S in DMR mode, disables RX filter
             at1846s.setBandwidth(AT1846S_BW::_25);  // Set bandwidth to 25kHz for proper deviation
             C6000.fmMode();                         // HR_C6000 in FM mode
@@ -961,6 +962,7 @@ void radio_enableTx()
 #ifdef CONFIG_YSF
         case OPMODE_YSF:
 #endif
+        case OPMODE_NXDN:
             // Through the chip's modem the symbol stream sets the chip up
             if (symbols == false)
                 C6000.startAnalogTx(TxAudioSource::LINE_IN,
@@ -1261,7 +1263,8 @@ void radio_updateConfiguration()
         }
     }
 
-    if ((config->opMode == OPMODE_M17) || (config->opMode == OPMODE_YSF)) {
+    if ((config->opMode == OPMODE_M17) || (config->opMode == OPMODE_YSF)
+        || (config->opMode == OPMODE_NXDN)) {
         Q = scaleQ(Q, MCU_4FSK_Q_PERCENT);
     } else if (isToneMode(config->opMode)) {
         Q = scaleQ(Q, (config->bandwidth == BW_25) ? MCU_TONE_Q_PERCENT_25K

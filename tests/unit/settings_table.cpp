@@ -376,6 +376,12 @@ static const char *const NAMES[] = {
     "code_sql_hold",
     "code_sql_beep",
     "dtmf_code",
+    "nxdn_rate",
+    "nxdn_rx_ran",
+    "nxdn_tx_ran",
+    "nxdn_id",
+    "nxdn_dest",
+    "nxdn_private",
 };
 
 static bool isNumber(const struct settingInfo *info)

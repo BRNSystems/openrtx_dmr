@@ -344,6 +344,7 @@ static bool modeTakesAudio(void)
     switch (opMode) {
         case OPMODE_M17:
         case OPMODE_YSF:
+        case OPMODE_NXDN:
         case OPMODE_SONDE:
             return true;
 #ifdef CONFIG_OOK_RX

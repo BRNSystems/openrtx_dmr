@@ -107,6 +107,11 @@ bool Demodulator::isLocked() const
     return confirmed;
 }
 
+bool Demodulator::isReceiving() const
+{
+    return index != SEARCHING;
+}
+
 void Demodulator::lock(const float newest)
 {
     level = sync.peak();

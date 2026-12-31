@@ -112,6 +112,9 @@ enum uiScreen
 #ifdef CONFIG_YSF
     SETTINGS_YSF,
 #endif
+#ifdef CONFIG_NXDN
+    SETTINGS_NXDN,
+#endif
 #ifdef CONFIG_SELCALL
     SETTINGS_SELCALL,
 #endif
@@ -323,6 +326,9 @@ enum settingsItems
 #endif
 #ifdef CONFIG_YSF
     S_YSF,
+#endif
+#ifdef CONFIG_NXDN
+    S_NXDN,
 #endif
 #ifdef CONFIG_RTTY
     S_RTTY,
@@ -1912,6 +1918,18 @@ extern const uint8_t ui_dmrExtrasSettingsNum;
  */
 extern const uint16_t ui_ysfSettings[];
 extern const uint8_t ui_ysfSettingsNum;
+
+/**
+ * Settings > NXDN, ui_nxdn.c, drawn by ui_settings_list.c.
+ */
+extern const uint16_t ui_nxdnSettings[];
+extern const uint8_t ui_nxdnSettingsNum;
+
+/**
+ * Draw the NXDN line of the main screen: whom the PTT calls, or the call
+ * being received.
+ */
+void _ui_drawNxdnInfo(void);
 
 /**
  * Settings > Selcall, ui_selcall.c, drawn by ui_settings_list.c.

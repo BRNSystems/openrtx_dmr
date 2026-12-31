@@ -1007,7 +1007,7 @@ void recorder_fmTxEnd(void)
 
 /*
  * Can the vocoder of a raw source format run in this mode: the Codec2
- * codec belongs to M17, the DMR codec to DMR, DMR2 and YSF.
+ * codec belongs to M17, the DMR codec to DMR, DMR2, YSF and NXDN.
  */
 static bool encoderFree(const uint8_t format, const uint8_t opMode)
 {
@@ -1017,7 +1017,7 @@ static bool encoderFree(const uint8_t format, const uint8_t opMode)
 #ifdef CONFIG_DMR
         case REC_FORMAT_AMBE:
             return (opMode != OPMODE_DMR) && (opMode != OPMODE_DMR2)
-                && (opMode != OPMODE_YSF);
+                && (opMode != OPMODE_YSF) && (opMode != OPMODE_NXDN);
 #endif
         case REC_FORMAT_PCM:
         case REC_FORMAT_ULAW:
@@ -1381,7 +1381,8 @@ static bool startVocoder(struct playback *p)
 #ifdef CONFIG_DMR
     else {
         const bool ownsCodec = (rec->opMode == OPMODE_DMR)
-                            || (rec->opMode == OPMODE_YSF);
+                            || (rec->opMode == OPMODE_YSF)
+                            || (rec->opMode == OPMODE_NXDN);
         p->ownDmrInit = !ownsCodec;
         if (!p->ownDmrInit || (dmrCodec_init(&ambe_ops) == 0)) {
             if (dmrCodec_startDecode(p->path) == 0)
@@ -2236,6 +2237,7 @@ static bool modeRecords(const uint8_t opMode, const bool mic)
         case OPMODE_M17:
         case OPMODE_DMR:
         case OPMODE_DMR2:
+        case OPMODE_NXDN:
             return true;
         default:
             return false;

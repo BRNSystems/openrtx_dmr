@@ -167,6 +167,10 @@ void vp_announceRadioMode(const uint8_t mode, const enum vpQueueFlags flags)
             vp_queueString("YSF", vpAnnounceCommonSymbols);
             break;
 
+        case OPMODE_NXDN:
+            vp_queueString("NXDN", vpAnnounceCommonSymbols);
+            break;
+
         case OPMODE_SONDE:
             vp_queueString("SONDE", vpAnnounceCommonSymbols);
             break;

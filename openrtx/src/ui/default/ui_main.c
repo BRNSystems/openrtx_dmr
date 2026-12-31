@@ -548,6 +548,11 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
             break;
         }
 #endif
+#ifdef CONFIG_NXDN
+        case OPMODE_NXDN:
+            _ui_drawNxdnInfo();
+            break;
+#endif
 #ifdef CONFIG_YSF
         case OPMODE_YSF: {
             rtxStatus_t rtxStatus = rtx_getCurrentStatus();
@@ -897,7 +902,8 @@ static void _ui_drawUsbNotice(const point_t meterPos, const uint16_t height)
 
     const uint8_t mode = last_state.channel.mode;
     const bool meter = (mode == OPMODE_FM) || (mode == OPMODE_M17)
-                    || (mode == OPMODE_YSF) || rtx_isDmrMode(mode);
+                    || (mode == OPMODE_YSF) || (mode == OPMODE_NXDN)
+                    || rtx_isDmrMode(mode);
     const int16_t below = meter ? -1 : (height / 2);
     const point_t textPos = { 0, (uint16_t)(meterPos.y + below) };
     gfx_print(textPos, meter ? FONT_SIZE_5PT : FONT_SIZE_8PT,
@@ -955,6 +961,9 @@ void _ui_drawMainBottom()
             break;
         #ifdef CONFIG_YSF
         case OPMODE_YSF:
+        #endif
+        #ifdef CONFIG_NXDN
+        case OPMODE_NXDN:
         #endif
         #ifdef CONFIG_M17
         case OPMODE_M17:
@@ -1027,13 +1036,23 @@ static bool __attribute__((noinline)) ysfCallShown(void)
 #endif
 }
 
+static bool __attribute__((noinline)) nxdnCallShown(void)
+{
+#ifdef CONFIG_NXDN
+    const rtxStatus_t status = rtx_getCurrentStatus();
+    return (status.opMode == OPMODE_NXDN) && (status.nxdnRxActive != 0);
+#else
+    return false;
+#endif
+}
+
 static bool callShown(void)
 {
 #ifdef CONFIG_DMR
     if (dmrCallShown())
         return true;
 #endif
-    return m17CallShown() || ysfCallShown();
+    return m17CallShown() || ysfCallShown() || nxdnCallShown();
 }
 
 /*

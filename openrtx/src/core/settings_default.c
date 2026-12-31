@@ -347,4 +347,10 @@ const settings_t default_settings =
     .codeSqlBeep = 1,                   // Nothing without the code squelch
     .dtmfRx = 0,                        // No DTMF digits shown
     .dtmfCode = "",                     // No code
+    .nxdnRate = 0,                      // 4800 bit/s, 6.25 kHz
+    .nxdnRxRan = 0,                     // NXDN: calls of every RAN
+    .nxdnTxRan = 0,                     // NXDN: RAN 0
+    .nxdnId = 0,                        // No unit ID: NXDN does not transmit
+    .nxdnDest = NXDN_ID_ALL,            // Everyone
+    .nxdnPrivate = 0,                   // As a group call
 };
